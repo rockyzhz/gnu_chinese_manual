@@ -18,9 +18,11 @@ REPO="${REPO:-rockyzhz/gnu_chinese_manual}"
 BRANCH="${BRANCH:-main}"
 
 # 依赖检查（Ubuntu 26.04）
+# 注意：Ubuntu 最小化镜像里的 /usr/bin/man 可能只是提示卸载内容的占位脚本，
+# 因此不能只用 command -v man 判断，要确认 man --version 真的能报出 man-db 版本。
 need_apt=0
 command -v curl >/dev/null 2>&1 || need_apt=1
-command -v man   >/dev/null 2>&1 || need_apt=1
+if ! man --version 2>/dev/null | grep -qi 'version'; then need_apt=1; fi
 if [ "$need_apt" -eq 1 ]; then
   echo "缺少 curl 或 man，正在尝试安装依赖…"
   if command -v apt-get >/dev/null 2>&1; then
