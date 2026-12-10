@@ -18,22 +18,36 @@ REPO="${REPO:-rockyzhz/gnu_chinese_manual}"
 BRANCH="${BRANCH:-main}"
 
 # 依赖检查（Ubuntu 26.04）
-# 注意：Ubuntu 最小化镜像里的 /usr/bin/man 可能只是提示卸载内容的占位脚本，
-# 因此不能只用 command -v man 判断，要确认 man --version 真的能报出 man-db 版本。
+SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
+
+# 真 man 的判据：man --version 首行形如 "man, version 2.13.1"
+have_man() { man --version 2>/dev/null | head -1 | grep -q '^man'; }
+
 need_apt=0
 command -v curl >/dev/null 2>&1 || need_apt=1
-if ! man --version 2>/dev/null | grep -qi 'version'; then need_apt=1; fi
+have_man || need_apt=1
 if [ "$need_apt" -eq 1 ]; then
   echo "缺少 curl 或 man，正在尝试安装依赖…"
   if command -v apt-get >/dev/null 2>&1; then
-    # root 用户（如容器、服务器）通常没有 sudo，直接执行
-    SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
     $SUDO apt-get update -qq && $SUDO apt-get install -y -qq curl man-db groff-base
   else
     echo "请先安装 curl 与 man-db / groff-base" >&2
     exit 1
   fi
 fi
+
+# Ubuntu 最小化镜像（docker 官方镜像、云镜像）用 dpkg-divert 把真正的 man
+# 换成了提示脚本 /usr/bin/man，真身留在 /usr/bin/man.REAL，需要换回来。
+if [ -x /usr/bin/man.REAL ] && ! have_man; then
+  echo "检测到最小化镜像的 man 占位脚本，正在恢复真正的 man…"
+  if $SUDO rm -f /usr/bin/man && $SUDO dpkg-divert --local --rename --remove /usr/bin/man; then
+    :
+  else
+    echo "自动恢复失败，请手动执行: $SUDO unminimize" >&2
+  fi
+fi
+
+have_man || echo "警告: man 仍不可用，可执行 $SUDO unminimize 后再试" >&2
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
