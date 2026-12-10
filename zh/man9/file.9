@@ -1,0 +1,784 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH FILE 9 "2026-12-11" "file 5.46" "用户命令"
+.ll 140
+.SH NAME
+file \- 确定文件类型
+.SH SYNOPSIS
+.B file
+[
+ [\fB\-bcdEhiklLNnprsSvzZ0\fR]
+ [\fB\-\-apple\fR]
+ [\fB\-\-exclude-quiet\fR]
+ [\fB\-\-extension\fR]
+ [\fB\-\-mime-encoding\fR]
+ [\fB\-\-mime-type\fR]
+ [\fB\-e\fR \fItestname\fR]
+ [\fB\-F\fR \fIseparator\fR]
+ [\fB\-f\fR \fInamefile\fR]
+ [\fB\-m\fR \fImagicfiles\fR]
+ [\fB\-P\fR \fIname=value\fR]
+]
+.B file
+\fB\-C\fR
+ [\fB\-m\fR \fImagicfiles\fR]
+.B file
+ [\fB\-\-help\fR]
+.SH DESCRIPTION
+本手册页描述
+.B file
+命令的 5.46 版本。
+.PP
+.B file
+会尝试检查每个参数以对其进行分类。
+检查分为三组，按如下顺序进行：
+文件系统检查、magic 检查和语言检查。
+第一个成功的检查决定所打印的文件类型。
+.PP
+打印出的类型通常包含以下词语之一：
+\fItext\fR
+（文件只含有可打印字符和少量常见控制字符，
+很可能可以安全地在
+ ASCII
+终端上阅读）、
+\fIexecutable\fR
+（文件含有以某种形式编译的程序的结果，
+这种形式可以由某个
+.Tn UNIX
+内核或别的系统理解），
+或者
+\fIdata\fR
+（指其他任何情况；数据通常是
+"二进制"
+或不可打印的）。
+例外情况是一些广为人知的文件格式（core 文件、tar 归档），
+它们已知包含二进制数据。
+在修改 magic 文件或程序本身时，
+务必
+\fI"保留这些关键字" 。\fR
+用户依赖于这样的知识：目录中所有可读文件都打印出
+"text"
+字样。
+不要像 Berkeley 那样把
+"shell commands text"
+改成
+"shell script"。
+.PP
+文件系统检查基于对
+stat(2)
+系统调用返回值的检查。
+程序会检查文件是否为空，
+或者是否属于某种特殊文件。
+运行该程序所在系统中所有已知的文件类型
+（在实现了套接字、符号链接或命名管道（FIFO）的系统上，
+即套接字、符号链接和命名管道）
+若在系统头文件
+ sys/stat.h
+中定义，就都会被识别出来。
+.PP
+magic 检查用于检查具有特定固定格式数据的文件。
+这方面的典型例子是二进制可执行文件（已编译的程序）
+ a.out
+文件，其格式定义在标准包含目录下的
+ elf.h 、
+ a.out.h
+以及可能的
+ exec.h
+中。
+这些文件在靠近开头的特定位置存放了一个
+"魔数"，
+用于告诉
+.Tn UNIX
+操作系统该文件是二进制可执行文件，
+以及它是哪几种类型中的哪一种。
+"魔数"这一概念
+已被推广到数据文件。
+任何在文件内某个小的固定偏移处带有某种不变标识符的文件，
+通常都可以用这种方式描述。
+识别这些文件的信息取自 /etc/magic
+以及编译好的
+magic 文件
+ /usr/share/misc/magic.mgc ，
+若编译文件不存在，则取自目录
+ /usr/share/misc/magic
+中的文件。
+此外，若
+ $HOME/.magic.mgc
+或
+ $HOME/.magic
+存在，则优先使用它们而不是系统的 magic 文件。
+.PP
+若文件与 magic 文件中的任何条目都不匹配，
+则进一步检查它是否像文本文件。
+ASCII、ISO-8859-x、非 ISO 的 8 位扩展 ASCII 字符集
+（如 Macintosh 和 IBM PC 系统所用的那些）、
+UTF-8 编码的 Unicode、UTF-16 编码的 Unicode 以及 EBCDIC
+字符集，可以根据各字符集中构成可打印文本的
+不同字节范围和字节序列加以区分。
+若文件通过其中任何一项检查，则报告其字符集。
+ASCII、ISO-8859-x、UTF-8 和扩展 ASCII 文件被标识为
+"text"，
+因为它们在几乎任何终端上都基本可读；
+UTF-16 和 EBCDIC 只被标识为
+"字符数据"，
+因为虽然它们含有文本，但那是需要先转换才能阅读的文本。
+此外，
+.B file
+还会尝试确定文本类文件的其他特征。
+若文件的行以 CR、CRLF 或 NEL 结尾，
+而不是 Unix 标准的 LF，则会报告出来。
+含有嵌入转义序列或覆盖打印的文件也会被标识出来。
+.PP
+一旦
+.B file
+确定了文本类文件所用的字符集，
+它就会尝试确定该文件是用什么语言写成的。
+语言检查寻找特定字符串（参见
+ names.h ），
+这些字符串可能出现在文件开头几个块中的任何位置。
+例如关键字
+\fI.br\fR
+表明该文件最可能是
+troff(1)
+输入文件，正如关键字
+\fIstruct\fR
+表明那是一个 C 程序。
+这些检查不如前两组可靠，因此放在最后执行。
+语言检查例程还会检查一些杂项
+（如
+tar(1)
+归档、JSON 文件）。
+.PP
+任何无法被识别为上述任一字符集写成的文件，
+都直接被称为
+"data 。
+.SH OPTIONS
+.TP
+.B \-\-apple
+让
+.B file
+命令输出旧版 MacOS 所用的文件类型和创建者代码。
+该代码由八个字母组成，
+前一个字母描述文件类型，后面的字母描述创建者。
+此选项只对定义了 apple 风格输出格式的文件格式才有效。
+.TP
+.B \-b\fR, \fB\-\-brief
+在输出行前不加文件名（简要模式）。
+.TP
+.B \-C\fR, \fB\-\-compile
+写出一个
+ magic.mgc
+输出文件，其中包含 magic 文件或目录的预解析版本。
+.TP
+.B \-c\fR, \fB\-\-checking-printout
+打印 magic 文件解析形式的检查输出。
+这通常与
+\fB\-m\fR
+选项配合使用，
+用于在安装新的 magic 文件之前调试它。
+.TP
+.B \-d
+把内部调试信息打印到标准错误。
+.TP
+.B \-E
+遇到文件系统错误（文件未找到等）时，
+不按 POSIX 规定把它作为普通输出处理并继续，
+而是发出错误信息并退出。
+.TP
+.B \-e\fR, \fB\-\-exclude Ar testname
+把
+testname
+中命名的测试从用于确定文件类型的测试列表中排除。
+有效的测试名有：
+.TP
+.I apptype
+ EMX
+应用程序类型（仅在 EMX 上）。
+.TP
+.I ascii
+各种类型的文本文件（此测试会尝试猜测文本编码，
+不受
+"encoding"
+选项设置的影响）。
+.TP
+.I encoding
+用于软 magic 检查的不同文本编码。
+.TP
+.I tokens
+出于向后兼容而忽略。
+.TP
+.I cdf
+打印复合文档文件的详细信息。
+.TP
+.I compress
+检查压缩文件并查看其内部。
+.TP
+.I csv
+检查逗号分隔值文件。
+.TP
+.I elf
+打印 ELF 文件的详细信息，
+前提是启用了软 magic 检查且找到了 elf 魔数。
+.TP
+.I json
+通过解析来检查 JSON（RFC-7159）文件是否符合规范。
+.TP
+.I soft
+查询 magic 文件。
+.TP
+.I simh
+检查 SIMH 磁带文件。
+.TP
+.I tar
+通过校验 512 字节 tar 头的校验和来检查 tar 文件。
+排除此测试后，
+可以用软 magic 方法给出更详细的内容描述。
+.TP
+.I text
+"ascii"
+的同义词。
+.TP
+.B \-\-exclude-quiet
+与
+\fB\-\-exclude\fR
+类似，但会忽略
+.B file
+不认识的测试。
+这是为了与更早版本的
+.B file
+保持兼容。
+.TP
+.B \-\-extension
+打印出所找到文件类型的有效扩展名列表，
+各扩展名以斜杠分隔。
+.TP
+.B \-F\fR, \fB\-\-separator Ar separator
+使用指定的字符串作为文件名与返回的文件结果之间的分隔符。
+默认为
+"\&: "。
+.TP
+.B \-f\fR, \fB\-\-files-from Ar namefile
+在处理参数列表之前，
+先从
+namefile
+（每行一个）读取待检查的文件名。
+必须提供
+namefile
+或至少一个文件名参数；
+若要检查标准输入，
+请把
+"\-"
+作为文件名参数。
+请注意，
+namefile
+不会被展开行，
+其中的文件名在遇到该选项时、
+在任何进一步的选项处理之前被处理。
+这使得可以在同一次
+.B file
+调用中
+用不同的命令行参数处理多份文件列表。
+因此，若要设置分隔符，
+必须在指定文件列表之前设置，例如：
+\fB\-F\fR @ \fB\-f\fR namefile ，
+而不是：
+\fB\-f\fR namefile \fB\-F\fR @ 。
+.TP
+.B \-h\fR, \fB\-\-no-dereference
+此选项使符号链接不被跟随
+（在支持符号链接的系统上）。
+若环境变量
+ POSIXLY_CORRECT
+未定义，则这是默认行为。
+.TP
+.B \-i\fR, \fB\-\-mime
+让
+.B file
+命令输出 mime 类型字符串，而不是更传统的人类可读形式。
+例如它可能输出
+"text/plain; charset=us-ascii"
+而不是
+"ASCII text"。
+.TP
+.B \-\-mime-type\fR, \fB\-\-mime-encoding
+与
+\fB\-i\fR
+类似，但只打印指定的元素。
+.TP
+.B \-k\fR, \fB\-\-keep-going
+不要在第一个匹配处停止，而要继续。
+后续的匹配会在前面加上字符串
+""\[rs]012\- "。
+（若想要换行，请参见
+\fB\-r\fR
+选项。）
+强度最高的 magic 模式（参见
+\fB\-l\fR
+选项）排在最前。
+.TP
+.B \-l\fR, \fB\-\-list
+显示模式列表及其强度，
+按用于匹配的
+magic(5)
+强度降序排列（另见
+\fB\-k\fR
+选项）。
+.TP
+.B \-L\fR, \fB\-\-dereference
+此选项使符号链接被跟随，
+与
+ls(1)
+中同名选项类似
+（在支持符号链接的系统上）。
+若环境变量
+ POSIXLY_CORRECT
+已定义，则这是默认行为。
+.TP
+.B \-m\fR, \fB\-\-magic-file Ar magicfiles
+指定另一份包含 magic 的文件和目录列表。
+这可以是单个条目，也可以是用冒号分隔的列表。
+若在某个文件或目录旁边找到了已编译的 magic 文件，
+则改用它。
+.TP
+.B \-N\fR, \fB\-\-no-pad
+不对文件名进行填充，使它们在输出中对齐。
+.TP
+.B \-n\fR, \fB\-\-no-buffer
+强制在检查完每个文件后刷新标准输出。
+这只在检查文件列表时有用。
+它旨在供那些希望从管道获得文件类型输出的程序使用。
+.TP
+.B \-p\fR, \fB\-\-preserve-date
+在支持
+utime(3)
+或
+utimes(2)
+的系统上，
+尝试保留所分析文件的访问时间，
+以假装
+.B file
+从未读过它们。
+.TP
+.B \-P\fR, \fB\-\-parameter Ar name=value
+设置各种参数上限：
+.TP
+.B bytes
+默认值 1M；从文件中读取的最大字节数
+.TP
+.B elf_notes
+默认值 256；处理的 ELF note 最大数量
+.TP
+.B elf_phnum
+默认值 2K；处理的 ELF 程序段最大数量
+.TP
+.B elf_shnum
+默认值 32K；处理的 ELF 段最大数量
+.TP
+.B elf_shsize
+默认值 128MB；处理的 ELF 段大小上限
+.TP
+.B encoding
+默认值 65K；用于确定编码的最大字节数
+.TP
+.B indir
+默认值 50；间接 magic 的递归深度上限
+.TP
+.B name
+默认值 100；name/use magic 的使用次数上限
+.TP
+.B regex
+默认值 8K；正则搜索的长度上限
+.TP
+.B \-r\fR, \fB\-\-raw
+不把不可打印字符转换为 \eooo。
+通常
+.B file
+会把不可打印字符转换成它们的八进制表示。
+.TP
+.B \-s\fR, \fB\-\-special-files
+通常
+.B file
+只尝试读取并确定那些
+stat(2)
+报告为普通文件的参数文件的类型。
+这样可以避免问题，
+因为读取特殊文件可能产生奇怪的后果。
+指定
+\fB\-s\fR
+选项会让
+.B file
+也读取作为块设备或字符设备特殊文件的参数文件。
+这对于确定原始磁盘分区中数据的文件系统类型很有用，
+因为它们是块特殊文件。
+此选项还让
+.B file
+忽略
+stat(2)
+所报告的文件大小，
+因为在某些系统上它对原始磁盘分区报告大小为零。
+.TP
+.B \-S\fR, \fB\-\-no-sandbox
+在提供了 libseccomp
+ ( https://github.com/seccomp/libseccomp )
+的系统上，
+\fB\-S\fR
+选项会禁用默认开启的沙箱机制。
+当
+.B file
+需要执行外部解压程序时需要此选项，
+即指定了
+\fB\-z\fR
+选项而内置解压器不可用时。
+在没有沙箱机制的系统上，此选项不起作用。
+.PP
+\fI注意：\fR
+这个 Debian 版本的 file 是在没有 seccomp 支持的情况下构建的，
+因此此选项不起作用。
+.TP
+.B \-v\fR, \fB\-\-version
+打印程序版本并退出。
+.TP
+.B \-z\fR, \fB\-\-uncompress
+尝试查看压缩文件内部。
+.TP
+.B \-Z\fR, \fB\-\-uncompress-noreport
+尝试查看压缩文件内部，
+但只报告内容的信息而不报告压缩方式。
+.TP
+.B \-0\fR, \fB\-\-print0
+在文件名结尾之后输出一个空字符
+"\e0"。
+这便于用
+cut(1)
+处理输出。
+这不影响分隔符，分隔符仍会打印。
+.PP
+若此选项被重复多次，
+.B file
+则对每个条目只打印文件名，
+后跟一个 NUL，
+再跟描述（或 ERROR: 文本），
+最后跟第二个 NUL。
+.TP
+.B \-\-help
+打印帮助信息并退出。
+.SH 环境变量
+环境变量
+ MAGIC
+可用于设置默认的 magic 文件名。
+若设置了该变量，
+.B file
+就不会尝试打开
+ $HOME/.magic 。
+.B file
+会视情况给该变量的值加上
+".mgc"
+后缀。
+环境变量
+ POSIXLY_CORRECT
+控制（在支持符号链接的系统上）
+.B file
+是否跟随符号链接。
+若设置该变量，
+.B file
+会跟随符号链接，否则不会。
+这也由
+\fB\-L\fR
+和
+\fB\-h\fR
+选项控制。
+.SH 文件
+.TP
+ /usr/share/misc/magic.mgc
+默认编译好的 magic 列表。
+.TP
+ /usr/share/misc/magic
+包含默认 magic 文件的目录。
+.SH 退出状态
+若操作成功，
+.B file
+以
+ 0
+退出；
+若遇到错误，则以
+ >0
+退出。
+以下错误会产生诊断信息，
+但按 POSIX 要求不影响程序退出码，
+除非指定了
+\fB\-E\fR
+：
+.TP
+找不到某个文件
+.TP
+没有读取某个文件的权限
+.TP
+无法确定某个文件的类型
+.SH 示例
+.nf
+$ file file.c file /dev/{wd0a,hda}
+file.c:	  C program text
+file:	  ELF 32-bit LSB executable, Intel 80386, version 1 (SYSV),
+	  dynamically linked (uses shared libs), stripped
+/dev/wd0a: block special (0/0)
+/dev/hda: block special (3/0)
+
+$ file -s /dev/wd0{b,d}
+/dev/wd0b: data
+/dev/wd0d: x86 boot sector
+
+$ file -s /dev/hda{,1,2,3,4,5,6,7,8,9,10}
+/dev/hda:   x86 boot sector
+/dev/hda1:  Linux/i386 ext2 filesystem
+/dev/hda2:  x86 boot sector
+/dev/hda3:  x86 boot sector, extended partition table
+/dev/hda4:  Linux/i386 ext2 filesystem
+/dev/hda5:  Linux/i386 swap file
+/dev/hda6:  Linux/i386 swap file
+/dev/hda7:  Linux/i386 swap file
+/dev/hda8:  Linux/i386 swap file
+/dev/hda9:  empty
+/dev/hda10: empty
+
+$ file -i file.c file /dev/{wd0a,hda}
+file.c:	     text/x-c
+file:	     application/x-executable
+/dev/hda:    application/x-not-regular-file
+/dev/wd0a:   application/x-not-regular-file
+.fi
+.SH 相关命令
+hexdump(1) 、
+od(1) 、
+strings(1) 、
+magic(5)
+.SH 标准符合性
+据其中含糊的措辞所能判断的，
+本程序超出了 System V 对 FILE(CMD) 的接口定义。
+它的行为与同名的 System V 程序基本兼容。
+不过这个版本知道更多的 magic，
+因此在许多情况下会产生不同（尽管更准确）的输出。
+.PP
+本版本与 System V 唯一的显著差别在于，
+本版本把任何空白都当作分隔符，
+因此模式字符串中的空格必须转义。
+例如，现有 magic 文件中的
+
+      >10	string	language impress	(imPRESS data)
+
+必须改为
+
+      >10	string	language\e impress	(imPRESS data)
+
+.PP
+此外，在本版本中，若模式字符串含有反斜杠，
+则必须转义。
+例如现有 magic 文件中的
+
+      0	string		\ebegindata	Andrew Toolkit document
+
+必须改为
+
+      0	string		\e\ebegindata	Andrew Toolkit document
+
+.PP
+Sun Microsystems 的 SunOS 3.2 及更高版本包含一个
+.B file
+命令，它派生自 System V 的版本，但带有一些扩展。
+本版本与 Sun 的版本只在细微之处有所不同。
+它包含
+.Sq \*[Am]
+运算符的扩展，其用法例如
+
+      >16	long\*[Am]0x7fffffff	>0		not stripped
+.SH 安全性
+在提供了 libseccomp
+.Pa ( https://github.com/seccomp/libseccomp )
+的系统上，
+.B file
+会强制把系统调用限制为仅执行该程序操作所必需的那些。
+当
+.B file
+被要求用
+.Fl z
+选项解压输入文件并运行外部程序时，
+这种限制并不提供任何安全收益。
+要允许执行外部解压器，必须用
+.Fl S
+选项禁用沙箱。
+.SH MAGIC 目录
+magic 文件中的条目收集自各种来源，主要是 USENET，
+并由各位作者贡献。
+Christos Zoulas（地址见下文）将收集额外的
+或更正后的 magic 文件条目。
+magic 文件条目的整合版本会定期发布。
+.PP
+magic 文件中条目的顺序是有意义的。
+根据你所用系统的不同，
+这些条目组合在一起的顺序可能是不正确的。
+.SH 历史
+至少从 Research Version 4（手册页日期为 1973 年 11 月）开始，
+每一个
+.Dv UNIX
+中都有一个
+.B file
+命令。
+System V 版本引入了一项重大变化：
+magic 类型的外部列表。
+这稍微降低了程序速度，但使它灵活得多。
+.PP
+本程序基于 System V 版本，
+由 Ian Darwin
+.Aq ian@darwinsys.com
+编写，
+他没有参考任何其他人的源代码。
+.PP
+John Gilmore 大幅改进了代码，
+使其优于最初的版本。
+Geoff Collyer 发现了若干不足之处
+并提供了一些 magic 文件条目。
+Rob McMahon
+.Aq cudcv@warwick.ac.uk
+于 1989 年贡献了
+.Sq \*[Am]
+运算符。
+.PP
+Guy Harris
+.Aq guy@netapp.com
+从 1993 年至今作了许多修改。
+.PP
+1990 年至今的主要开发和维护由
+Christos Zoulas
+.Aq christos@astron.com
+负责。
+.PP
+2000 年由 Chris Lowth
+.Aq chris@lowth.com
+修改：
+处理
+.Fl i
+选项以输出 mime 类型字符串，
+使用另一份 magic 文件和内部逻辑。
+.PP
+2000 年 7 月由 Eric Fischer
+.Aq enf@pobox.com
+修改，
+以标识字符编码并尝试识别非 ASCII 文件的语言。
+.PP
+2007 至 2011 年由 Reuben Thomas
+.Aq rrt@sc3d.org
+修改，
+改进 MIME 支持、合并 MIME 与非 MIME 的 magic、
+支持目录以及文件形式的 magic、应用大量缺陷修复、
+更新并修正大量 magic、改进构建系统、改进文档，
+并用纯 Python 重写 Python 绑定。
+.PP
+magic 目录（magic 文件）的贡献者名单太长，此处无法列出。
+你知道你是谁；感谢你。
+许多贡献者列在源文件中。
+.SH 法律声明
+Copyright (c) Ian F. Darwin, Toronto, Canada, 1986-1999.
+Copyright (c) 1996-1999
+受标准 Berkeley 软件发行版版权声明保护；
+参见源码发行版中的 COPYING 文件。
+.PP
+文件
+.Pa tar.h
+和
+.Pa is_tar.c
+由 John Gilmore 根据他那个公有领域
+.Xr tar 1
+程序编写，
+不受上述许可的约束。
+.SH BUGS
+请把缺陷报告和补丁发送到缺陷跟踪器
+.Pa https://bugs.astron.com/
+或邮件列表
+.Aq file@astron.com
+（请先访问
+.Pa https://mailman.astron.com/mailman/listinfo/file
+订阅）。
+.SH TODO
+修正输出，使 MIME 和 APPLE 标志的测试不必到处都需要，
+实际输出只在一处完成。
+这需要重新设计。
+建议：把可能的输出推入一个列表，
+然后在最后取出最后推入的（希望是最具体的那个）值，
+若列表为空则使用默认值。
+这不应减慢求值过程。
+.PP
+对
+.Dv MAGIC_CONTINUE
+的处理以及在条目之间打印 \e012- 的做法很笨拙复杂，
+需要重构并集中处理。
+.PP
+部分编码逻辑硬编码在 encoding.c 中，
+如果我们有 !:charset 标注，就可以把它们移到 magic 文件中。
+.PP
+继续消除所有 magic 缺陷。
+参见 Debian BTS 以获得好的来源。
+.PP
+存储任意长的字符串，例如用于 %s 模式的字符串，
+以便把它们打印出来。
+这修复了 Debian 缺陷 #271672。
+做法是在字符串池中分配字符串，
+把字符串池存放在 magic 文件末尾，
+并把所有字符串指针转换为相对于字符串池的偏移。
+.PP
+增加相对于当前层级的偏移语法（Debian 缺陷 #466037）。
+.PP
+让 file -ki 能工作，即给出多个 MIME 类型。
+.PP
+加入 zip 库，这样我们可以窥探 Office2007 文档内部，
+打印出关于其内容的更多细节。
+.PP
+增加一个选项，打印文件描述来源的 URL。
+.PP
+合并脚本搜索，
+并加入把可执行文件名映射到 MIME 类型的方法
+（例如为 !:mime 设置一个 magic 值，
+使产生的字符串在表中查找）。
+这样就不必为每个新的 hash-bang 解释器重复添加相同的 magic。
+.PP
+当文件描述符可用时，
+我们可以跳过并调整缓冲区，
+而不必像现在这样使用粗糙的缓冲区管理。
+.PP
+修正
+.Dq name
+和
+.Dq use
+以便在编译时检查一致性
+（重复的
+.Dq name 、
+.Dq use
+指向未定义的
+.Dq name ）。
+通过维护一个排序的名称列表，
+使
+.Dq name
+/
+.Dq use
+更高效。
+对 ^ 作特例处理，
+在解析器中用它来翻转字节序，
+这样就不必转义它，并加以文档说明。
+.PP
+若文件内部指定的偏移超出缓冲区大小
+（file.h 中的
+.Dv HOWMANY
+变量），
+我们不会定位到该偏移，而是放弃。
+更好的做法是在文件描述符可用时进行缓冲区管理，
+以便在文件中定位。
+不过必须小心，因为这涉及性能以及安全方面的考虑：
+反复定位可以拖慢程序。
+.PP
+现在已经支持保留独立的缓冲区，
+以及使用从文件末尾起算的偏移，
+但内部的缓冲区管理仍需彻底重构。
+.SH 可获得性
+你可以通过匿名 FTP 在
+.Pa ftp.astron.com
+的目录
+.Pa /pub/file/file-X.YZ.tar.gz
+中获得原作者的最新版本。

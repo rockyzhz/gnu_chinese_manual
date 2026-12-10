@@ -1,0 +1,702 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH PING 9 "2026-12-11" "iputils 20250605" "系统管理命令"
+.SH "名称"
+ping \- 向网络主机发送 ICMP ECHO_REQUEST
+.SH "概要"
+.HP \w'\fBping\fR\ 'u
+\fBping\fR [\fB\-aAbBdCDfhHLnOqrRUvV346\fR] [\fB\-c\ \fR\fB\fIcount\fR\fR] [\fB\-e\ \fR\fB\fIidentifier\fR\fR] [\fB\-F\ \fR\fB\fIflowlabel\fR\fR] [\fB\-i\ \fR\fB\fIinterval\fR\fR] [\fB\-I\ \fR\fB\fIinterface\fR\fR] [\fB\-l\ \fR\fB\fIpreload\fR\fR] [\fB\-m\ \fR\fB\fImark\fR\fR] [\fB\-M\ \fR\fB\fIpmtudisc_option\fR\fR] [\fB\-N\ \fR\fB\fInodeinfo_option\fR\fR] [\fB\-w\ \fR\fB\fIdeadline\fR\fR] [\fB\-W\ \fR\fB\fItimeout\fR\fR] [\fB\-p\ \fR\fB\fIpattern\fR\fR] [\fB\-Q\ \fR\fB\fItos\fR\fR] [\fB\-s\ \fR\fB\fIpacketsize\fR\fR] [\fB\-S\ \fR\fB\fIsndbuf\fR\fR] [\fB\-t\ \fR\fB\fIttl\fR\fR] [\fB\-T\ \fR\fB\fItimestamp\ option\fR\fR] [hop\&.\&.\&.] {destination}
+.SH "描述"
+.PP
+\fBping\fR
+使用 ICMP 协议\*(Aqs 必需的 ECHO_REQUEST 数据报，
+以引出主机或网关返回的 ICMP ECHO_RESPONSE\&。
+ECHO_REQUEST 数据报（\(lqpings\(rq）包含一个 IP 头与一个 ICMP 头，
+其后是一个 struct timeval，再之后是任意数量的 \(lqpad\(rq 字节，
+用来填充数据包\&.
+.PP
+\fBping\fR
+同时支持 IPv4 与 IPv6\&。
+通过指定 \fB\-4\fR 或 \fB\-6\fR 可以强制只使用其中之一\&.
+.PP
+\fBping\fR
+还可以发送 IPv6 节点信息查询（RFC4620）\&.
+中间 \fIhop\fRs 可能不被允许，
+因为 IPv6 源路由已被废弃（RFC5095）\&.
+.SH "选项"
+.PP
+\fB\-3\fR
+.RS 4
+RTT 精度（不对结果时间向上取整）\&.
+.RE
+.PP
+\fB\-4\fR
+.RS 4
+只使用 IPv4\&.
+.RE
+.PP
+\fB\-6\fR
+.RS 4
+只使用 IPv6\&.
+.RE
+.PP
+\fB\-a\fR
+.RS 4
+有声音的 ping\&.
+.RE
+.PP
+\fB\-A\fR
+.RS 4
+自适应 ping\&.
+包间隔会适应往返时间，
+从而使网络中实际上最多只有一个（或在设置了 preload 时多于一个）
+尚未得到应答的探测包\&.
+默认间隔为 2 ms，更多信息参见选项
+\fB\-i\fR\&.
+在 RTT 较低的网络上，该模式基本等同于泛洪模式\&.
+.RE
+.PP
+\fB\-b\fR
+.RS 4
+允许 ping 广播地址\&.
+.RE
+.PP
+\fB\-B\fR
+.RS 4
+不允许 \fBping\fR 改变探测包的源地址\&.
+该地址绑定到 \fBping\fR 启动时选定的地址\&.
+.RE
+.PP
+\fB\-c\fR \fIcount\fR
+.RS 4
+发送 \fIcount\fR 个 ECHO_REQUEST 包后停止\&.
+与 \fIdeadline\fR 选项一起使用时，
+\fBping\fR 将等待 \fIcount\fR 个 ECHO_REPLY 包，直到超时到期\&.
+.RE
+.PP
+\fB\-C\fR
+.RS 4
+在创建套接字时调用 connect() 系统调用\&.
+.RE
+.PP
+\fB\-d\fR
+.RS 4
+在所用套接字上设置 SO_DEBUG 选项\&.
+基本上，Linux 内核并不使用这个套接字选项\&.
+.RE
+.PP
+\fB\-D\fR
+.RS 4
+在每行之前打印时间戳（unix 时间加上如 gettimeofday 的微秒数）\&.
+.RE
+.PP
+\fB\-e\fR \fIidentifier\fR
+.RS 4
+设置 ECHO_REQUEST 的标识字段\&.
+取值 0 表示使用
+\fIraw socket\fR
+（在
+\fIICMP datagram socket\fR 上不受支持）\&.
+该字段的取值可以通过
+\fB\-v\fR
+选项打印出来\&.
+.RE
+.PP
+\fB\-f\fR
+.RS 4
+泛洪 ping\&.
+每发送一个 ECHO_REQUEST 就打印一个 \(lq\&.\(rq，
+每收到一个 ECHO_REPLY 就打印一个退格符\&.
+这可以快速显示丢包情况\&.
+若未给出 interval，则把间隔设为零，
+并以数据包返回的速度或每秒一百次（取更快者）输出\&.
+只有超级用户才能以零间隔使用该选项\&.
+.RE
+.PP
+\fB\-F\fR \fIflow label\fR
+.RS 4
+仅用于 IPv6\&.
+在 echo request 包上分配并设置 20 位流标签（十六进制）\&.
+若取值为零，则由内核分配随机流标签\&.
+.RE
+.PP
+\fB\-h\fR
+.RS 4
+显示帮助\&.
+.RE
+.PP
+\fB\-H\fR
+.RS 4
+强制对输出进行 DNS 名字解析\&.
+这对数字形式的目标地址或默认不做解析的
+\fB\-f\fR
+选项很有用\&.
+它也可以帮助绕开 DNS 解析问题\&.
+该选项会覆盖先前定义的
+\fB\-n\fR
+选项\&.
+另请参见环境变量
+\fIIPUTILS_PING_PTR_LOOKUP\fR\&.
+.RE
+.PP
+\fB\-i\fR \fIinterval\fR
+.RS 4
+每发送一个数据包之间等待
+\fIinterval\fR
+秒\&.
+允许使用带小数点作为小数分隔符的实数（无论区域设置如何）\&.
+默认情况下每个数据包之间等待一秒，
+在泛洪模式下则不等待\&.
+只有超级用户才能把间隔设为小于 2 ms 的值\&.
+对普通用户而言，广播与多播 ping 的限制更高：最小为 1 秒\&.
+.RE
+.PP
+\fB\-I\fR \fIinterface\fR
+.RS 4
+\fIinterface\fR
+可以是地址、接口名或 VRF 名\&.
+若 \fIinterface\fR 是地址，则把源地址设为指定的接口地址\&.
+若 \fIinterface\fR 是接口名，则把源接口设为指定接口\&.
+若 \fIinterface\fR 是 VRF 名，则每个包都使用相应的路由表进行路由；
+此时可以重复给出
+\fB\-I\fR
+选项以指定源地址\&.
+注意：对于 IPv6，当 ping 链路本地作用域地址时，
+可以使用链路限定（在 \fIdestination\fR 中用 \*(Aq%\*(Aq 记号，
+或使用本选项），但已不再是必需的\&.
+.RE
+.PP
+\fB\-l\fR \fIpreload\fR
+.RS 4
+若指定了
+\fIpreload\fR，
+\fBping\fR
+会发送这么多个包而不等待应答\&.
+只有超级用户才能选择大于 3 的 preload\&.
+.RE
+.PP
+\fB\-L\fR
+.RS 4
+抑制多播包的回环\&.
+该标志仅在 ping 目标是多播地址时适用\&.
+.RE
+.PP
+\fB\-m\fR \fImark\fR
+.RS 4
+使用
+\fImark\fR
+给发出的数据包打标签\&.
+在内核中这有多种用途，
+例如使用策略路由来选择特定的出站处理方式\&.
+需要 CAP_NET_ADMIN 或 CAP_NET_RAW（自 Linux 5\&.17 起）能力，
+参见
+\fBsocket\fR(7)\&.
+.RE
+.PP
+\fB\-M\fR \fIpmtudisc_opt\fR
+.RS 4
+选择路径 MTU 发现策略\&.
+\fIpmtudisc_option\fR
+可以是
+\fIdo\fR
+（设置 DF 标志，但仍受内核 PMTU 检查约束，过大的包会被拒绝）、
+\fIwant\fR
+（进行 PMTU 发现，包过大时在本地分片）、
+\fIprobe\fR
+（设置 DF 标志并绕过 PMTU 检查，适用于探测），或
+\fIdont\fR
+（不设置 DF 标志）\&.
+.RE
+.PP
+\fB\-N\fR \fInodeinfo_option\fR
+.RS 4
+仅用于 IPv6\&.
+发送 IPv6 节点信息查询（RFC4620）而不是 Echo Request\&.
+需要 CAP_NET_RAW 能力\&.
+.PP
+\fBhelp\fR
+.RS 4
+显示 NI 支持的帮助信息\&.
+.RE
+.PP
+\fBname\fR
+.RS 4
+查询节点名\&.
+.RE
+.PP
+\fBipv6\fR
+.RS 4
+查询 IPv6 地址\&.
+有若干个 IPv6 专用标志\&.
+.PP
+\fBipv6\-global\fR
+.RS 4
+请求 IPv6 全局作用域地址\&.
+.RE
+.PP
+\fBipv6\-sitelocal\fR
+.RS 4
+请求 IPv6 站点本地地址\&.
+.RE
+.PP
+\fBipv6\-linklocal\fR
+.RS 4
+请求 IPv6 链路本地地址\&.
+.RE
+.PP
+\fBipv6\-all\fR
+.RS 4
+请求其它接口上的 IPv6 地址\&.
+.RE
+.RE
+.PP
+\fBipv4\fR
+.RS 4
+查询 IPv4 地址\&.
+有一个 IPv4 专用标志\&.
+.PP
+\fBipv4\-all\fR
+.RS 4
+请求其它接口上的 IPv4 地址\&.
+.RE
+.RE
+.PP
+\fBsubject\-ipv6=\fR\fIipv6addr\fR
+.RS 4
+IPv6 主体地址\&.
+.RE
+.PP
+\fBsubject\-ipv4=\fR\fIipv4addr\fR
+.RS 4
+IPv4 主体地址\&.
+.RE
+.PP
+\fBsubject\-name=\fR\fInodename\fR
+.RS 4
+主体名\&.
+若其中包含多个点号，则假定为完全限定域名\&.
+.RE
+.PP
+\fBsubject\-fqdn=\fR\fInodename\fR
+.RS 4
+主体名\&.
+始终假定为完全限定域名\&.
+.RE
+.RE
+.PP
+\fB\-n\fR
+.RS 4
+只输出数字形式\&.
+不会尝试为主机地址查找符号名（不做反向 DNS 解析）\&.
+对于数字形式的目标地址或
+\fB\-f\fR
+选项，这是默认行为\&.
+该选项会覆盖先前定义的
+\fB\-H\fR
+选项\&.
+另请参见环境变量
+\fIIPUTILS_PING_PTR_LOOKUP\fR\&.
+.RE
+.PP
+\fB\-O\fR
+.RS 4
+在发送下一个数据包之前报告尚未确认的 ICMP ECHO 应答\&.
+这与时间戳
+\fB\-D\fR
+一起使用很有用，
+可以把输出记录到诊断文件并查找缺失的应答\&.
+.RE
+.PP
+\fB\-p\fR \fIpattern\fR
+.RS 4
+最多可以指定 16 个 \(lqpad\(rq 字节来填充所发送的数据包\&.
+这有助于诊断网络中与数据相关的问题\&.
+例如，
+\fB\-p ff\fR
+会使所发送的数据包全部由 1 填充\&.
+.RE
+.PP
+\fB\-q\fR
+.RS 4
+安静输出\&.
+除了启动时和结束时的汇总行之外不显示任何内容\&.
+.RE
+.PP
+\fB\-Q\fR \fItos\fR
+.RS 4
+设置 ICMP 数据报中与服务质量相关的位\&.
+\fItos\fR
+可以是十进制数（仅 \fBping\fR 支持）或十六进制数\&.
+.sp
+在 RFC2474 中，这些字段被解释为 8 位的区分服务（DS），
+包括：单独数据的第 0\-1 位（最低 2 位），
+以及区分服务代码点（DSCP）的第 2\-7 位（最高 6 位）\&.
+在 RFC2481 与 RFC3168 中，第 0\-1 位用于 ECN\&.
+.sp
+历史上（RFC1349，已被 RFC2474 废弃），
+这些位被解释为：第 0 位（最低位）为保留位
+（目前正被重新定义为拥塞控制），
+第 1\-4 位为服务类型（Type of Service），
+第 5\-7 位（最高位）为优先级（Precedence）\&.
+.RE
+.PP
+\fB\-r\fR
+.RS 4
+绕过常规路由表，直接发送到已连接接口上的主机\&.
+若该主机不在直接连接的网络上，则返回错误\&.
+在同时使用
+\fB\-I\fR
+选项的前提下，
+可以用该选项 ping 一个没有路由通往它的接口上的本地主机\&.
+.RE
+.PP
+\fB\-R\fR
+.RS 4
+仅 \fBping\fR 支持\&.
+记录路由\&.
+在 ECHO_REQUEST 包中包含 RECORD_ROUTE 选项，
+并显示返回包上的路由缓冲区\&.
+请注意，IP 头只够容纳九条这样的路由\&.
+许多主机会忽略或丢弃该选项\&.
+.RE
+.PP
+\fB\-s\fR \fIpacketsize\fR
+.RS 4
+指定要发送的数据字节数\&.
+默认为 56，加上 8 字节的 ICMP 头数据后即 64 个 ICMP 数据字节\&.
+IPv4 的最大允许值为 65507（在使用
+\fB\-R\fR
+或
+\fB\-T\fR
+或经过中间
+\fIhop\fRs 时为 65467），
+IPv6 为 65527，
+但多数系统会把它限制为更小的、与系统相关的数值\&.
+.RE
+.PP
+\fB\-S\fR \fIsndbuf\fR
+.RS 4
+设置套接字 sndbuf\&.
+若未指定，则选择为最多只缓冲一个数据包\&.
+.RE
+.PP
+\fB\-t\fR \fIttl\fR
+.RS 4
+仅 \fBping\fR 支持\&.
+设置 IP 生存时间（Time to Live）\&.
+.RE
+.PP
+\fB\-T\fR \fItimestamp option\fR
+.RS 4
+设置特殊的 IP 时间戳选项\&.
+\fItimestamp option\fR
+可以是
+\fItsonly\fR
+（只含时间戳）、
+\fItsandaddr\fR
+（时间戳与地址），或
+\fItsprespec host1 [host2 [host3 [host4]]]\fR
+（预先指定跳的时间戳）\&.
+.RE
+.PP
+\fB\-U\fR
+.RS 4
+打印完整的用户到用户延迟（旧有行为）\&.
+通常 \fBping\fR 打印的是网络往返时间，
+该值可能因 DNS 失败等原因而不同\&.
+.RE
+.PP
+\fB\-v\fR
+.RS 4
+啰嗦输出\&.
+ping 多播地址时不抑制 DUP 应答\&.
+.RE
+.PP
+\fB\-V\fR
+.RS 4
+显示版本并退出\&.
+.RE
+.PP
+\fB\-w\fR \fIdeadline\fR
+.RS 4
+指定以秒为单位的超时，
+无论已发送或接收了多少数据包，
+\fBping\fR
+都会在该超时后退出\&.
+此时 \fBping\fR 不会在发送
+\fIcount\fR
+个包后停止，
+而是等待 \fIdeadline\fR 到期、
+或直到 \fIcount\fR
+个探测包得到应答、
+或收到来自网络的某种错误通知\&.
+.RE
+.PP
+\fB\-W\fR \fItimeout\fR
+.RS 4
+等待应答的时间，单位为秒\&.
+该选项只影响在完全没有应答时的超时，
+否则 \fBping\fR 会等待两个 RTT\&.
+允许使用带小数点作为小数分隔符的实数（无论区域设置如何）\&.
+0 表示无限超时\&.
+.RE
+.PP
+当使用
+\fBping\fR
+进行故障隔离时，
+应先在本机上运行它，
+以确认本地网络接口已正常工作\&.
+然后再逐步 ping 更远的主机和网关\&.
+系统会计算往返时间与丢包统计\&.
+若收到重复的数据包，
+它们不计入丢包计算，
+不过这些数据包的往返时间
+会用于计算最小/平均/最大/mdev 往返时间数值\&.
+.PP
+总体标准差（mdev），本质上就是各个 ping RTT 与平均 RTT 相差多少的平均值\&.
+mdev 越大，RTT 随时间的波动就越大\&.
+RTT 波动大时，大批量传输会出现速度问题
+（由于波动最终会导致发送方等待 ACK，
+传输时间会长于严格来说所必需的时间），
+VoIP 质量也会中等甚至变差\&.
+.PP
+当指定数量的数据包已发送（并接收），
+或程序被 SIGINT 终止时，
+会显示一段简要的汇总\&.
+也可以用信号 SIGQUIT 在不终止进程的情况下
+获得当前的简要统计\&.
+.PP
+本程序用于网络测试、测量与管理\&.
+考虑到它会给网络带来的负载，
+不宜在正常业务运行期间或在自动化脚本中使用
+\fBping\fR\&.
+.SH "环境变量"
+.PP
+把环境变量
+\fIIPUTILS_PING_PTR_LOOKUP\fR
+设为 0 可默认禁用反向 DNS 解析（PTR 查询）\&.
+它会被
+\fB\-H\fR
+或
+\fB\-n\fR
+选项覆盖\&.
+.SH "退出状态"
+.PP
+如果
+\fBping\fR
+完全没有收到任何应答包，则以代码 1 退出\&.
+若同时指定了包
+\fIcount\fR
+与
+\fIdeadline\fR，
+而在
+\fIdeadline\fR
+到期时收到的数据包少于
+\fIcount\fR
+个，同样以代码 1 退出\&.
+发生其它错误时以代码 2 退出\&.
+否则以代码 0 退出\&.
+这样就可以通过退出码判断主机是否存活\&.
+.SH "IPV6 链路本地目标"
+.PP
+对于 IPv6，当目标地址具有链路本地作用域，
+且 \fBping\fR 使用
+\fIICMP datagram sockets\fR
+时，必须指定输出接口\&.
+当 \fBping\fR 使用
+\fIraw sockets\fR
+时，严格来说不一定要指定输出接口，
+但仍建议指定，以免在存在多个可能的输出接口时产生歧义\&.
+.PP
+有两种指定输出接口的方式：
+.PP
+\(bu 使用 \fI% 记号\fR
+.RS 4
+目标地址后面加上
+\fI%\fR
+以及输出接口名或 ifindex，例如：
+.sp
+\fBping fe80::5054:ff:fe70:67bc%eth0\fR
+.sp
+\fBping fe80::5054:ff:fe70:67bc%2\fR
+.RE
+.PP
+\(bu 使用 \fI\-I 选项\fR
+.RS 4
+在使用
+\fIICMP datagram sockets\fR
+时，自以下内核版本起支持该方法：
+5\&.17、5\&.15\&.19、5\&.10\&.96、5\&.4\&.176、4\&.19\&.228、4\&.14\&.265\&.
+此外在 musl libc 上也不支持\&.
+.RE
+.SH "ICMP 数据包细节"
+.PP
+不带选项的 IP 头为 20 字节\&.
+ICMP ECHO_REQUEST 包还包含额外的 8 字节 ICMP 头，
+其后是任意数量的数据\&.
+给出
+\fIpacketsize\fR
+时，表示的就是这部分额外数据的大小（默认为 56）\&.
+因此，在类型为 ICMP ECHO_REPLY 的 IP 包内收到的数据量，
+总是比请求的数据空间多 8 字节（即 ICMP 头）\&.
+.PP
+如果数据空间至少有一个 struct timeval 的大小，
+\fBping\fR
+会使用该空间开头的字节放入一个时间戳，
+并用它来计算往返时间\&.
+若数据空间较短，则不给出往返时间\&.
+.SH "重复与损坏的数据包"
+.PP
+\fBping\fR
+会报告重复与损坏的数据包\&.
+重复的数据包本不应出现，
+似乎是由不恰当的链路层重传造成的\&.
+重复可能出现在多种情形中，
+而且极少（如果有的话）是好兆头，
+尽管出现少量重复未必就值得警惕\&.
+.PP
+损坏的数据包显然是严重的问题，
+往往表明 \fBping\fR
+数据包的传输路径上某处硬件损坏
+（在网络中或在主机上）\&.
+.SH "ID 冲突"
+.PP
+与使用端口唯一标识接收方以便投递数据的 TCP 和 UDP 不同，
+ICMP 使用标识字段（ID）进行标识\&.
+因此，若在同一台机器上、同一时刻有两个 ping 进程使用相同的 ID，
+回显应答可能会被投递到错误的接收方\&.
+这是 16 位 ID 字段长度有限所导致的已知问题\&.
+这是该协议的历史遗留限制，
+目前无法修复，除非把某个 ID 编码进 ping 数据包的载荷中\&.
+\fBping\fR
+会打印
+\fBDIFFERENT ADDRESS\fR
+错误，并且丢包率会为负数\&.
+.PP
+\fBping\fR
+使用 PID 来获得唯一编号\&.
+\fI/proc/sys/kernel/pid_max\fR
+的默认值为 32768\&.
+在大量使用 ping 且 \fIpid_max\fR
+大于 65535 的系统上，冲突必然会发生\&.
+.SH "尝试不同的数据模式"
+.PP
+（互）网络层绝不应当因为数据部分所含内容不同而区别对待数据包\&.
+遗憾的是，数据相关的问题早就会潜入网络，
+并在很长一段时间内无法被发现\&.
+在许多情况下，
+会出问题的特定模式是那些
+\(lqtransitions\(rq 数量不足的模式，
+例如全 1 或全 0，
+或者处于临界状态的模式，例如几乎全 0\&.
+仅在命令行上指定一个全 0 之类的数据模式未必够用，
+因为真正有意义的模式位于数据链路层，
+而你输入的内容与控制器实际发送的内容之间的关系可能很复杂\&.
+.PP
+这意味着，若你遇到与数据相关的问题，
+很可能得做大量测试才能找到它\&.
+运气好的话，
+你也许能找到一个文件，
+它要么无法在你的网络上发送，
+要么传输时间远长于其它长度相近的文件\&.
+然后就可以用
+\fBping\fR
+的
+\fB\-p\fR
+选项来检查该文件中可用来测试的重复模式\&.
+.SH "TTL 细节"
+.PP
+IP 数据包的 TTL 值表示该数据包在被丢弃之前
+最多能经过多少个 IP 路由器\&.
+按照目前的惯例，可以预期 Internet 中的每个路由器
+都恰好把 TTL 字段减一\&.
+.PP
+TCP 数据包的 TTL 字段取值可能各不相同\&.
+该字段的最大可能值是 255，推荐的初始值是 64\&.
+更多信息参见 RFC9293 的 TCP/低层接口一节\&.
+.PP
+在正常运行时，
+\fBping\fR
+打印从所收到的数据包中取得的 TTL 值\&.
+远端系统收到 ping 数据包时，
+可以对其响应中的 TTL 字段做以下三种处理之一：
+.PP
+.RS 4
+\(bu 不做修改；这是 4\&.3BSD Tahoe 发布之前 Berkeley Unix 系统的做法\&.
+此时所收到数据包中的 TTL 值等于 255 减去往返路径上的路由器数量\&.
+.RE
+.PP
+.RS 4
+\(bu 设为 255；这是当前 Berkeley Unix 系统的做法\&.
+此时所收到数据包中的 TTL 值等于 255 减去
+\fBfrom\fR
+远端系统
+\fBto\fR
+\fBping\fR
+主机
+路径上的路由器数量\&.
+.RE
+.PP
+.RS 4
+\(bu 设为其它某个值\&.
+有些机器对 ICMP 数据包使用与 TCP 数据包相同的值，
+例如 30 或 60\&.
+另一些则可能使用完全随意的数值\&.
+.RE
+.SH "缺陷"
+.PP
+.RS 4
+\(bu 许多主机与网关会忽略 RECORD_ROUTE 选项\&.
+.RE
+.PP
+.RS 4
+\(bu IP 头最大长度太小，
+以致 RECORD_ROUTE 之类的选项难以充分发挥作用\&.
+不过对此也没什么好办法\&.
+.RE
+.PP
+.RS 4
+\(bu 一般不建议进行泛洪 ping，
+而对广播地址进行泛洪 ping 更只能在非常受控的条件下进行\&.
+.RE
+.SH "相关命令"
+.PP
+\fBip\fR(8),
+\fBss\fR(8)\&.
+.SH "历史"
+.PP
+\fBping\fR
+命令最早出现在 4\&.3BSD\&.
+.PP
+这里描述的版本是它专用于 Linux 的后代版本\&.
+.PP
+自 s20150815 版本起，
+\fBping6\fR
+二进制文件已不再存在\&.
+它已被合并进
+\fBping\fR\&.
+创建一个指向
+\fBping\fR
+的名为
+\fBping6\fR
+的符号链接，
+将获得与以前相同的功能\&.
+.SH "安全性"
+.PP
+\fBping\fR
+需要 CAP_NET_RAW 能力才能在以下情形下执行：
+1) 程序用于非 echo 查询时（参见
+\fB\-N\fR
+选项），
+或 ECHO_REQUEST 的标识字段被设为 0 时（参见
+\fB\-e\fR）；
+2) 内核不支持 ICMP 数据报套接字时；
+3) 用户无权创建 ICMP echo 套接字时\&.
+本程序也可以以 set\-uid root 方式使用\&.
+.SH "获取方式"
+.PP
+\fBping\fR
+是
+\fIiputils\fR
+软件包的一部分\&.

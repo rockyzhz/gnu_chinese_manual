@@ -41,18 +41,18 @@ zman ls       # 中文手册（便捷命令）
 
 这样既不覆盖系统英文手册，也不会让 `man <命令>` 的默认行为被中文页抢走。
 
-## 已翻译命令列表（72 个）
+## 已翻译命令列表（91 个）
 
 | 分类 | 命令 |
 | --- | --- |
 | 文件与目录 | `ls` `cp` `mv` `rm` `ln` `mkdir` `rmdir` `mktemp` `touch` `truncate` `chmod` `chown` `install` `stat` `readlink` `realpath` `basename` `dirname` |
-| 文本处理与查找 | `cat` `head` `tail` `sort` `uniq` `wc` `cut` `paste` `join` `tr` `sed` `grep` `nl` `od` `split` `tee` `printf` `comm` `cmp` `diff` `xargs` |
-| 进程与系统信息 | `ps` `free` `kill` `pgrep` `pkill` `vmstat` `uname` `arch` `hostid` `whoami` `id` `env` `stty` `date` `sleep` `seq` `expr` `true` `false` `dd` |
+| 文本处理与查找 | `cat` `head` `tail` `sort` `uniq` `wc` `cut` `paste` `join` `tr` `sed` `grep` `nl` `od` `split` `tee` `printf` `comm` `cmp` `diff` `xargs` `file` |
+| 进程与系统信息 | `ps` `free` `kill` `pgrep` `pkill` `vmstat` `uname` `arch` `hostid` `whoami` `id` `env` `stty` `date` `sleep` `seq` `expr` `true` `false` `dd` `nice` `nohup` `timeout` `uptime` `who` `w` `groups` `users` `base64` `watch` |
 | 用户与权限 | `useradd` `usermod` `groupadd` `passwd` |
 | 服务与计划任务 | `systemctl` `crontab` |
-| 网络 | `ip` `ss` |
-| 磁盘与文件系统 | `mount` `lsblk` `df` `du` |
-| 压缩归档 | `tar` |
+| 网络 | `ip` `ss` `netstat` `nslookup` `host` `ping` `dig` |
+| 磁盘与文件系统 | `mount` `lsblk` `blkid` `df` `du` |
+| 压缩归档 | `tar` `gzip` `bzip2` |
 
 ## 目录结构
 

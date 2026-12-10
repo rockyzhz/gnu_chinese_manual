@@ -1,0 +1,350 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH BLKID 9 "2026-12-11" "util-linux 2.41.3" "系统管理命令"
+.SH "名称"
+blkid \- 定位/打印块设备属性
+.SH "概要"
+.sp
+\fBblkid\fP \fB\-\-label\fP \fIlabel\fP | \fB\-\-uuid\fP \fIuuid\fP
+.sp
+\fBblkid\fP [\fB\-\-no\-encoding\fP \fB\-\-garbage\-collect\fP \fB\-\-list\-one\fP \fB\-\-cache\-file\fP \fIfile\fP] [\fB\-\-output\fP \fIformat\fP] [\fB\-\-match\-tag\fP \fItag\fP] [\fB\-\-match\-token\fP \fINAME=value\fP] [\fIdevice\fP...]
+.sp
+\fBblkid\fP \fB\-\-probe\fP [\fB\-\-offset\fP \fIoffset\fP] [\fB\-\-output\fP \fIformat\fP] [\fB\-\-size\fP \fIsize\fP] [\fB\-\-match\-tag\fP \fItag\fP] [\fB\-\-match\-types\fP \fIlist\fP] [\fB\-\-usages\fP \fIlist\fP] [\fB\-\-no\-part\-details\fP] \fIdevice\fP...
+.sp
+\fBblkid\fP \fB\-\-info\fP [\fB\-\-output format\fP] [\fB\-\-match\-tag\fP \fItag\fP] \fIdevice\fP...
+.SH "描述"
+.sp
+\fBblkid\fP 程序是使用 \fBlibblkid\fP(3) 库的命令行接口。
+它能够判断块设备中内容的类型（例如文件系统或交换空间），
+也能获取内容元数据（例如 LABEL 或 UUID 字段）中的属性
+（token，即 NAME=value 对）。
+.sp
+建议使用 \fBlsblk\fP(8) 命令获取块设备信息，
+用 lsblk \-\-fs 概览文件系统，
+或用 \fBfindmnt\fP(8) 在已挂载的文件系统中进行搜索。
+.RS 3
+.ll -.6i
+.sp
+\fBlsblk\fP(8) 提供的信息更多，对输出格式的控制更好，
+便于在脚本中使用，而且获取真实信息并不需要 root 权限。
+\fBblkid\fP 直接从设备读取信息，对非 root 用户则返回未经校验的缓存信息。
+\fBblkid\fP 主要面向系统服务，以及用于测试 \fBlibblkid\fP(3) 的功能。
+.br
+.RE
+.ll
+.sp
+当指定了 \fIdevice\fP 时，只显示该设备的 token。
+可以在命令行上指定多个 \fIdevice\fP 参数。
+若一个都没有给出，则显示 \fI/proc/partitions\fP 中出现的
+所有分区或未分区设备（前提是它们能被识别）。
+.sp
+\fBblkid\fP 有两种主要工作方式：
+要么搜索具有某个特定 NAME=value 对的设备，
+要么为一个或多个指定设备显示 NAME=value 对。
+.sp
+出于安全原因，\fBblkid\fP 会静默忽略所有探测结果存在歧义
+（检测到多个相互冲突的文件系统）的设备。
+底层探测模式（\fB\-p\fP）在这种情况下会提供更多信息和额外的退出状态。
+建议使用 \fBwipefs\fP(8) 获取详细概览，
+并清除设备中已失效的内容（magic strings）。
+.SH "选项"
+.sp
+\fIsize\fP 与 \fIoffset\fP 参数后可跟乘数后缀，
+例如 KiB（=1024）、MiB（=1024*1024），
+以及 GiB、TiB、PiB、EiB、ZiB 与 YiB（其中 “iB” 可省略，
+例如 “K” 与 “KiB” 含义相同），
+或者 KB（=1000）、MB（=1000*1000），
+以及 GB、TB、PB、EB、ZB 与 YB。
+.sp
+\fB\-c\fP, \fB\-\-cache\-file\fP \fIcachefile\fP
+.RS 4
+从 \fIcachefile\fP 读取，而不是从默认缓存文件读取
+（详情参见 \fB配置文件\fP 一节）。
+若想从干净的缓存开始（即不报告先前扫描过、
+但此刻未必可用的设备），请指定 \fI/dev/null\fP。
+.RE
+.sp
+\fB\-d\fP, \fB\-\-no\-encoding\fP
+.RS 4
+不对不可打印字符进行编码。默认情况下，
+不可打印字符使用 ^ 与 M\- 记号法编码。
+请注意，\fB\-\-output udev\fP 输出格式使用另一种编码，
+该编码无法禁用。
+.RE
+.sp
+\fB\-D\fP, \fB\-\-no\-part\-details\fP
+.RS 4
+在底层探测模式下不打印来自分区表的信息（PART_ENTRY_* 标签）。
+.RE
+.sp
+\fB\-g\fP, \fB\-\-garbage\-collect\fP
+.RS 4
+对 blkid 缓存执行一次垃圾回收，移除已不存在的设备。
+.RE
+.sp
+\fB\-H\fP, \fB\-\-hint\fP \fIsetting\fP
+.RS 4
+设置探测提示。提示是一种可选手段，
+用来强制探测函数去检查其它位置，例如。
+目前支持的是 “session_offset=\fInumber\fP”，
+用于在多会话 UDF 上设置会话偏移。
+.RE
+.sp
+\fB\-i\fP, \fB\-\-info\fP
+.RS 4
+显示有关 I/O Limits（即 I/O 拓扑）的信息。
+\*(Aqexport\*(Aq 输出格式会自动启用。
+该选项可与 \fB\-\-probe\fP 选项一起使用。
+.RE
+.sp
+\fB\-k\fP, \fB\-\-list\-filesystems\fP
+.RS 4
+列出所有已知的文件系统与 RAID，然后退出。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-list\-one\fP
+.RS 4
+只查找一个与 \fB\-\-match\-token\fP 选项所指定搜索参数
+相匹配的设备。若有多个设备匹配该搜索参数，
+则返回优先级最高的设备，
+或在该优先级下找到的第一个设备（关于 udev 另见下文注意事项）。
+按优先级递减排列的设备类型为：Device Mapper、EVMS、LVM、MD，
+最后是普通块设备。若未指定该选项，
+\fBblkid\fP 将打印所有匹配该搜索参数的设备。
+.sp
+当 \fB\-\-match\-token\fP 中使用 LABEL 或 UUID token 时，
+该选项会强制 \fBblkid\fP 使用 udev。
+其目的是在同一个标签被用于多个设备的系统上，
+提供与其它工具（如 \fBmount\fP(8) 等）一致的输出。
+.RE
+.sp
+\fB\-L\fP, \fB\-\-label\fP \fIlabel\fP
+.RS 4
+查找使用该文件系统 \fIlabel\fP 的设备；
+这等同于 \fB\-\-list\-one \-\-output device \-\-match\-token LABEL=\fP\fIlabel\fP。
+这种查找方式能够可靠地使用 /dev/disk/by\-label 的 udev 符号链接
+（取决于 \fI/etc/blkid.conf\fP 中的设置）。
+请避免直接使用这些符号链接：不经验证直接使用符号链接并不可靠。
+\fB\-\-label\fP 选项在有无 udev 的系统上都能工作。
+.sp
+遗憾的是，e2fsprogs 中的原始 \fBblkid\fP(8) 把 \fB\-L\fP 选项
+用作 \fB\-o list\fP 的同义词。为了更好的可移植性，
+请在脚本中使用 \fB\-l \-o device \-t LABEL=\fP\fIlabel\fP
+与 \fB\-o list\fP，而不是 \fB\-L\fP 选项。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-match\-types\fP \fIlist\fP
+.RS 4
+把探测函数限制为指定的（以逗号分隔的）超级块类型（名称）\fIlist\fP。
+列表项可以加上 “no” 前缀，以指定应被忽略的类型。例如：
+.sp
+\fBblkid \-\-probe \-\-match\-types vfat,ext3,ext4 /dev/sda1\fP
+.sp
+探测 vfat、ext3 与 ext4 文件系统，以及
+.sp
+\fBblkid \-\-probe \-\-match\-types nominix /dev/sda1\fP
+.sp
+探测除 minix 文件系统之外的所有受支持格式。
+该选项只有与 \fB\-\-probe\fP 一起使用时才有意义。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-output\fP \fIformat\fP
+.RS 4
+使用指定的输出格式。请注意，变量与设备的顺序并不固定。
+另请参见选项 \fB\-s\fP。\fIformat\fP 参数可以是：
+.sp
+\fBfull\fP
+.RS 4
+打印所有标签（默认）。
+.RE
+.sp
+\fBvalue\fP
+.RS 4
+打印标签的值。
+.RE
+.sp
+\fBlist\fP
+.RS 4
+以便于阅读的格式打印设备；
+该输出格式在底层探测（\fB\-\-probe\fP 或 \fB\-\-info\fP）
+下不受支持。
+.sp
+该输出格式已\fB废弃\fP，推荐改用 \fBlsblk\fP(8) 命令。
+.RE
+.sp
+\fBdevice\fP
+.RS 4
+只打印设备名；
+该输出格式对 \fB\-\-label\fP 与 \fB\-\-uuid\fP 选项总是启用。
+.RE
+.sp
+\fBudev\fP
+.RS 4
+打印 key="value" 对，便于导入 udev 环境；
+键名前缀为 ID_FS_ 或 ID_PART_。
+值可以被修改为对 udev 环境安全的形式：
+允许使用纯 ASCII、十六进制转义与有效的 UTF\-8，
+其它内容（包括空白字符）都会被替换为 \*(Aq_\*(Aq。
+带 \fI_ENC\fP 后缀的键对不安全字符使用十六进制转义。
+.sp
+当检测到多个超级块时，udev 输出会返回 ID_FS_AMBIVALENT 标签；
+而 ID_PART_ENTRY_* 标签对包括空分区在内的所有分区都会返回。
+.sp
+该输出格式已\fB废弃\fP。
+.RE
+.sp
+\fBexport\fP
+.RS 4
+打印 key=value 对，便于导入环境；
+当请求 I/O Limits（\fB\-\-info\fP 选项）时，
+该输出格式会自动启用。
+.sp
+不可打印字符使用 ^ 与 M\- 记号法编码，
+所有可能不安全的字符都会被转义。
+.RE
+.sp
+\fBjson\fP
+.RS 4
+以 JSON 对象打印标签条目。
+.RE
+.RE
+.sp
+\fB\-O\fP, \fB\-\-offset\fP \fIoffset\fP
+.RS 4
+在给定的 \fIoffset\fP 处进行探测（仅在与 \fB\-\-probe\fP 一起使用时有用）。
+该选项可与 \fB\-\-info\fP 选项一起使用。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-probe\fP
+.RS 4
+切换到底层超级块探测模式（绕过缓存）。
+.sp
+请注意，底层探测还会返回分区表类型（PTTYPE 标签）
+与分区（PART_ENTRY_* 标签）的信息。
+底层探测产生的标签名基于 libblkid 内部使用的名称，
+可能与不使用 \fB\-\-probe\fP 执行时不同
+（例如 PART_ENTRY_UUID= 与 PARTUUID=）。
+另请参见 \fB\-\-no\-part\-details\fP。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-match\-tag\fP \fItag\fP
+.RS 4
+对每个（指定的）设备，只显示与 \fItag\fP 匹配的标签。
+可以指定多个 \fB\-\-match\-tag\fP 选项。
+若未指定标签，则显示所有（指定的）设备的全部 token。
+若只想刷新缓存而不显示任何 token，
+请使用 \fB\-\-match\-tag none\fP 并配合其它选项。
+.RE
+.sp
+\fB\-S\fP, \fB\-\-size\fP \fIsize\fP
+.RS 4
+覆盖设备/文件的大小（仅在与 \fB\-\-probe\fP 一起使用时有用）。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-match\-token\fP \fINAME=value\fP
+.RS 4
+搜索具有名为 \fINAME\fP 且值为 \fIvalue\fP 的 token 的块设备，
+并显示找到的任何设备。
+\fINAME\fP 的常见取值包括 \fBTYPE\fP、\fBLABEL\fP 与 \fBUUID\fP。
+若命令行上没有指定设备，则搜索所有块设备；
+否则只搜索指定的设备。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-usages\fP \fIlist\fP
+.RS 4
+把探测函数限制为指定的（以逗号分隔的）“usage” 类型 \fIlist\fP。
+受支持的 usage 类型有：filesystem、raid、crypto 与 other。
+列表项可以加上 “no” 前缀，以指定应被忽略的 usage 类型。例如：
+.sp
+\fBblkid \-\-probe \-\-usages filesystem,other /dev/sda1\fP
+.sp
+探测所有文件系统与 other（例如交换空间）格式，以及
+.sp
+\fBblkid \-\-probe \-\-usages noraid /dev/sda1\fP
+.sp
+探测除 RAID 之外的所有受支持格式。
+该选项只有与 \fB\-\-probe\fP 一起使用时才有意义。
+.RE
+.sp
+\fB\-U\fP, \fB\-\-uuid\fP \fIuuid\fP
+.RS 4
+查找使用该文件系统 \fIuuid\fP 的设备。
+详情参见 \fB\-\-label\fP 选项。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "退出状态"
+.sp
+如果找到了指定的设备，或由指定 token（选项 \fB\-\-match\-token\fP）
+所对应的设备，并且能够收集到该设备的任何信息，
+则返回退出状态 0。
+请注意，选项 \fB\-\-match\-tag\fP 只过滤输出的标签，
+不影响退出状态。
+.sp
+如果未找到指定的 token，或无法识别任何（指定的）设备，
+或无法收集有关设备标识符或设备内容的任何信息，
+则返回退出状态 2。
+.sp
+对于用法错误或其它错误，返回退出状态 4。
+.sp
+如果底层探测模式（\fB\-p\fP）检测到有歧义的探测结果，
+则返回退出状态 8。
+.SH "配置文件"
+.sp
+\fI/etc/blkid.conf\fP 配置文件的标准位置
+可以通过环境变量 \fBBLKID_CONF\fP 覆盖。
+下列选项用于控制 libblkid 库：
+.sp
+\fISEND_UEVENT=<yes|not>\fP
+.RS 4
+当 \fI/dev/disk/by\-{label,uuid,partuuid,partlabel}/\fP 符号链接
+与设备上的 LABEL、UUID、PARTUUID 或 PARTLABEL 不匹配时发送 uevent。
+默认为 “yes”。
+.RE
+.sp
+\fICACHE_FILE=<path>\fP
+.RS 4
+覆盖缓存文件的标准位置。该设置可由环境变量 \fBBLKID_FILE\fP 覆盖。
+默认为 \fI/run/blkid/blkid.tab\fP，
+在没有 \fI/run\fP 目录的系统上则为 \fI/etc/blkid.tab\fP。
+.RE
+.sp
+\fIEVALUATE=<methods>\fP
+.RS 4
+定义 LABEL 与 UUID 的评估方法。目前 libblkid 库支持
+“udev” 与 “scan” 方法。
+可以用逗号分隔的列表指定多个方法。默认为 “udev,scan”。
+“udev” 方法使用 udev 的 \fI/dev/disk/by\-*\fP 符号链接，
+“scan” 方法则从 \fI/proc/partitions\fP 文件扫描所有块设备。
+.RE
+.SH "环境变量"
+.sp
+设置 \fILIBBLKID_DEBUG=all\fP 可启用调试输出。
+.SH "作者"
+.sp
+\fBblkid\fP 由 Andreas Dilger 为 libblkid 编写，
+并由 Theodore Ts\(cqo 与 Karel Zak 改进。
+.SH "相关命令"
+.sp
+\fBlibblkid\fP(3),
+\fBfindfs\fP(8),
+\fBlsblk\fP(8),
+\fBwipefs\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 issue tracker：
+https://github.com/util-linux/util-linux/issues
+.SH "获取方式"
+.sp
+\fBblkid\fP 命令是 util-linux 软件包的一部分，可从
+Linux Kernel Archive 下载：
+https://www.kernel.org/pub/linux/utils/util-linux/

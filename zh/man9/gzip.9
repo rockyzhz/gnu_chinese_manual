@@ -1,0 +1,552 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH GZIP 9 "2026-12-11" "GNU gzip 1.13" "用户命令"
+.ll 140
+.SH NAME
+gzip, gunzip, zcat \- 压缩或解压缩文件
+.SH SYNOPSIS
+.ll +8
+.B gzip
+.RB [ " \-acdfhklLnNrtvV19 " ]
+.RB [ \-S\ suffix ]
+[
+.I "name \&..."
+]
+.ll -8
+.br
+.B gunzip
+.RB [ " \-acfhklLnNrtvV " ]
+.RB [ \-S\ suffix ]
+[
+.I "name \&..."
+]
+.br
+.B zcat
+.RB [ " \-fhLV " ]
+[
+.I "name \&..."
+]
+.SH DESCRIPTION
+.B gzip
+命令使用 Lempel-Ziv 编码（LZ77）压缩指定文件的大小。
+只要可能，每个文件都会被替换为一个带
+.BR "\&.gz" 
+扩展名的文件，同时保持相同的属主权限模式、访问时间和修改时间。
+（在 MSDOS、OS/2 FAT、Windows NT FAT 和 Atari 系统上，
+默认扩展名为
+.BR "z" 。）
+若未指定任何文件，或文件名为 "\-"，
+则把标准输入压缩到标准输出。
+.B gzip
+命令只尝试压缩普通文件。
+特别是，它会忽略符号链接。
+.PP
+若压缩后的文件名对其文件系统而言过长，
+.B gzip
+会将其截断。
+.B gzip
+命令只尝试截断文件名中超过 3 个字符的部分。
+（各部分以点号分隔。）若文件名仅由较短的部分组成，
+则截断其中最长的部分。
+例如，若文件名被限制为 14 个字符，
+gzip.msdos.exe 会被压缩为 gzi.msd.exe.gz。
+在文件名长度不受限制的系统上，文件名不会被截断。
+.PP
+默认情况下，
+.B gzip
+会在压缩文件中保留原始文件名和时间戳。
+当使用
+.B \-N
+选项解压时会用到它们。
+当压缩文件名被截断，或文件传输后时间戳未被保留时，
+这一功能很有用。
+.PP
+可以使用
+.B "gzip \-d"
+或
+.B gunzip
+或
+.BR zcat
+把压缩文件还原为原始形式。
+若压缩文件中保存的原始名字不适合其文件系统，
+则会基于原名重新构造一个合法的新名字。
+.PP
+.B gunzip
+接受命令行上的文件列表，
+并把其中每个以 .gz、\-gz、.z、\-z 或 _z 结尾（忽略大小写）
+且以正确魔数开头的文件替换为不带原扩展名的未压缩文件。
+.B gunzip
+还把特殊扩展名
+.B "\&.tgz"
+和
+.B "\&.taz"
+分别视为
+.B "\&.tar.gz"
+和
+.B "\&.tar.Z"
+的简写。
+压缩时，
+.B gzip
+在必要时使用
+.B "\&.tgz"
+扩展名，而不是截断带
+.B "\&.tar"
+扩展名的文件。
+.PP
+.B gunzip
+目前可以解压由
+.BR gzip 、
+.BR zip 、
+.BR compress 、
+.B "compress \-H"
+或
+.BR pack
+创建的文件。
+输入格式的检测是自动的。
+对于前两种格式，
+.B gunzip
+会检查 32 位 CRC。
+对于
+.B pack
+格式，
+.B gunzip
+会检查未压缩长度。
+标准
+.B compress
+格式的设计并不包含一致性检查。
+然而
+.B gunzip
+有时仍能检测出损坏的 .Z 文件。
+若解压 .Z 文件时出现错误，
+不要仅仅因为标准的
+.B uncompress
+没有抱怨就认为 .Z 文件是正确的。
+这通常意味着标准的
+.B uncompress
+根本不检查输入，只是高高兴兴地生成一堆垃圾输出。
+SCO compress \-H 格式（lzh 压缩方法）不含 CRC，
+但也允许进行一些一致性检查。
+.PP
+由
+.B zip
+创建的文件只有在只含单个成员、
+且该成员用 'deflation' 方法压缩时，
+才能被 gzip 解压。
+此功能仅用于帮助把 tar.zip 文件转换为 tar.gz 格式。
+若要解压只含单个成员的
+.B zip
+文件，可使用类似
+.RB ' "gunzip <foo.zip" '
+或
+.RB ' "gunzip \-S .zip foo.zip" '
+的命令。
+若要解压含多个成员的 zip 文件，
+请使用
+.B unzip
+而不是
+.BR gunzip 。
+.PP
+.B zcat
+命令等同于
+.B gunzip
+.BR \-c 。
+（在某些系统上，
+.B zcat
+可能以
+.B gzcat
+安装，以保留与
+.BR compress
+的原有链接。）
+.B zcat
+会解压命令行上的文件列表或它的标准输入，
+并把未压缩数据写到标准输出。
+.B zcat
+会解压那些魔数正确的文件，
+无论它们是否带
+.B "\&.gz"
+后缀。
+.PP
+.B gzip
+命令使用
+.B zip
+和 PKZIP 所采用的 Lempel-Ziv 算法。
+压缩效果取决于输入的大小和公共子串的分布。
+通常，源代码或英文文本之类的内容可缩减 60\(en70%。
+压缩效果一般远好于
+LZW（如
+.BR compress
+所用）、霍夫曼编码（如
+.BR pack
+所用）或自适应霍夫曼编码
+.RB ( compact )。
+.PP
+压缩总是会执行，即使压缩后的文件略大于原文件。
+最坏情况下，gzip 文件头增加几个字节，
+再加上每 32\ KiB 块 5 字节，
+对于大文件而言膨胀比率约为 0.015%。
+实际使用的磁盘块数几乎从不增加。
+.PP
+.B gzip
+在压缩或解压时通常会保留文件的模式和修改时间戳。
+若你拥有相应权限，它还会保留文件的属主和属组。
+.SH OPTIONS
+.TP
+.B \-a \-\-ascii
+ASCII 文本模式：按本地约定转换行结束符。
+此选项仅在某些非 Unix 系统上受支持。
+在 MSDOS 上，压缩时把 CR LF 转换为 LF，
+解压时把 LF 转换为 CR LF。
+.TP
+.B \-c \-\-stdout \-\-to-stdout
+把输出写到标准输出；保持原文件不变。
+若有多个输入文件，输出由一系列各自独立压缩的成员组成。
+为获得更好的压缩效果，
+请在压缩前把所有输入文件连接起来。
+.TP
+.B \-d \-\-decompress \-\-uncompress
+解压。
+.TP
+.B \-f \-\-force
+即使文件有多个硬链接、对应的文件已经存在，
+或压缩数据是从终端读入或写到终端，
+也强制压缩或解压。
+若输入数据不是
+.BR gzip
+能识别的格式，
+且同时给出了 \-\-stdout 选项，
+则把输入数据原样拷贝到标准输出：
+此时
+.B zcat
+的行为如同
+.BR cat 。
+若未给出
+.B \-f
+选项，
+且不是以后台方式运行，
+.B gzip
+会提示确认是否覆盖已存在的文件。
+.TP
+.B \-h \-\-help
+显示帮助信息并退出。
+.TP
+.B \-k \-\-keep
+压缩或解压时保留（不删除）输入文件。
+.TP
+.B \-l \-\-list
+对每个压缩文件列出下列字段：
+
+    compressed size：压缩文件的大小
+    uncompressed size：未压缩文件的大小
+    ratio：压缩比（未知时为 0.0%）
+    uncompressed_name：未压缩文件的名称
+
+对于非 gzip 格式的文件（例如压缩的 .Z 文件），
+未压缩大小给出为 \-1。
+要获得这类文件的未压缩大小，可以使用：
+
+    zcat file.Z | wc \-c
+
+与 \-\-verbose 选项结合使用时，
+还会显示下列字段：
+
+    method：压缩方法
+    crc：未压缩数据的 32 位 CRC
+    date & time：未压缩文件的时间戳
+
+目前支持的压缩方法有 deflate、compress、lzh
+（SCO compress \-H）和 pack。
+对于非 gzip 格式的文件，crc 给出为 ffffffff。
+
+使用 \-\-name 时，未压缩名字、日期和时间
+取自 compress 文件中保存的值（若存在）。
+
+使用 \-\-verbose 时，还会显示所有文件的总计大小和压缩比，
+除非某些大小未知。
+使用 \-\-quiet 时，不显示标题行和总计行。
+.TP
+.B \-L \-\-license
+显示
+.B gzip
+的许可证并退出。
+.TP
+.B \-n \-\-no-name
+压缩时默认不保存原始文件名和时间戳。
+（若文件名必须被截断，则总是保存原名。）
+解压时若存在原始文件名则不恢复它
+（只去掉压缩文件名的
+.B gzip
+后缀），
+若存在原始时间戳也不恢复它
+（改为从压缩文件复制）。
+解压时此选项为默认选项。
+.TP
+.B \-N \-\-name
+压缩时总是保存原始文件名，
+并且在原文件是普通文件、
+其时间戳不早于 1（1970-01-01 00:00:01 UTC）
+且小于 2**32（2106-02-07 06:28:16 UTC，
+假定不计入闰秒）时，
+保存原修改时间戳的秒数部分；
+这是默认行为。
+解压时，若保存了文件名和时间戳，则据此恢复。
+此选项在文件名长度受限的系统上，
+或文件传输后时间戳丢失时很有用。
+.TP
+.B \-q \-\-quiet
+抑制所有警告。
+.TP
+.B \-r \-\-recursive
+递归遍历目录结构。
+若命令行上指定的任一文件名是目录，
+.B gzip
+将进入该目录并压缩其中找到的所有文件
+（在
+.B gunzip
+的情况下则是解压它们）。
+.TP
+.B \-S .suf   \-\-suffix .suf
+压缩时使用后缀 .suf 代替 .gz。
+虽然可以给出任何非空后缀（只要不含 "/"），
+但应避免使用 .z 和 .gz 之外的后缀，
+以免文件被传到其他系统时产生混淆。
+
+解压时，把 .suf 加到尝试列表的最前面，
+以便从输入文件名推导出输出文件名。
+.TP
+.B \-\-synchronous
+使用同步输出。
+使用此选项时，
+.B gzip
+在系统崩溃时丢失数据的可能性较小，
+但速度可能明显变慢。
+.TP
+.B \-t \-\-test
+测试。
+检查压缩文件的完整性然后退出。
+.TP
+.B \-v \-\-verbose
+详细模式。
+显示每个被压缩或解压文件的名称和缩减百分比。
+.TP
+.B \-V \-\-version
+版本信息。
+显示版本号和编译选项然后退出。
+.TP
+.B \-# \-\-fast \-\-best
+用指定的数字
+.BR # 
+调节压缩速度，
+其中
+.B \-1
+或
+.B \-\-fast
+表示最快的压缩方法（压缩率较低），
+.B \-9
+或
+.B \-\-best
+表示最慢的压缩方法（压缩率最高）。
+默认压缩级别为
+.B \-6
+（即偏向高压缩率而牺牲速度）。
+.TP
+.B \-\-rsyncable
+当你在两台计算机之间同步压缩文件时，
+此选项允许 rsync 只传输归档中发生变化的文件，
+而不是整个归档。
+通常，在归档中任意文件发生改动后，
+压缩算法可能生成一个与归档先前版本不匹配的新版本。
+此时 rsync 会把归档的整个新版本传输到远程计算机。
+使用此选项后，rsync 也能只传输变化的文件，
+以及更新变化区域归档结构所需的一点点元数据。
+SH "高级用法"
+多个压缩文件可以连接在一起。
+此时，
+.B gunzip
+会一次性解出所有成员。
+例如：
+
+      gzip \-c file1  > foo.gz
+      gzip \-c file2 >> foo.gz
+
+之后
+
+      gunzip \-c foo
+
+等价于
+
+      cat file1 file2
+
+若 .gz 文件中的某个成员损坏，其余成员仍可恢复
+（前提是已删除损坏的成员）。
+不过，一次性压缩所有成员可以获得更好的压缩效果：
+
+      cat file1 file2 | gzip > foo.gz
+
+其压缩效果优于
+
+      gzip \-c file1 file2 > foo.gz
+
+若想重新压缩连接在一起的文件以获得更好的压缩效果，请执行：
+
+      gzip \-cd old.gz | gzip > new.gz
+
+若一个压缩文件由多个成员组成，
+\-\-list 选项报告的未压缩大小和 CRC 只适用于最后一个成员。
+若需要所有成员的未压缩大小，可以使用：
+
+      gzip \-cd file.gz | wc \-c
+
+若希望创建一个含多个成员的单一归档文件，
+以便以后能独立解出各成员，
+请使用 tar 或 zip 之类的归档工具。
+GNU tar 支持
+.B \-z
+选项来透明地调用 gzip。
+gzip 被设计为 tar 的补充，而不是替代品。
+.SH "环境变量"
+环境变量
+.B GZIP
+可以保存一组
+.BR gzip
+的默认选项。
+这些选项最先被解释，并且可以被显式的命令行参数覆盖。
+由于这在使用脚本时可能引发问题，
+此功能只对 \-\-rsyncable、\-\-synchronous
+以及像 \-9 这样设定压缩级别的选项有效；
+.B GZIP
+中的其他选项或操作数会被静默忽略。
+.PP
+你可以改用别名或脚本。
+例如，与其把 GZIP="\-9" 写入环境，
+若
+.B gzip
+位于
+.B /usr/bin
+目录中，
+你可以把
+.B $HOME/bin
+加到
+.B PATH
+前面，
+并创建可执行脚本
+.B $HOME/bin/gzip
+，内容如下：
+
+      #! /bin/sh
+      export PATH=/usr/bin
+      exec gzip \-9 "$@"
+.SH "相关命令"
+.BR znew (1)、
+.BR zcmp (1)、
+.BR zmore (1)、
+.BR zforce (1)、
+.BR gzexe (1)、
+.BR zip (1)、
+.BR unzip (1)、
+.BR compress (1)
+.PP
+.B gzip
+文件格式在 P. Deutsch 的
+\s-1GZIP\s0 文件格式规范 4.3 版
+.BR <https://www.ietf.org/rfc/rfc1952.txt> ，
+即 Internet RFC 1952（1996 年 5 月）中有明确规定。
+.B zip
+的 deflate 格式在 P. Deutsch 的
+\s-1DEFLATE\s0 压缩数据格式规范 1.3 版
+.BR <https://www.ietf.org/rfc/rfc1951.txt> ，
+即 Internet RFC 1951（1996 年 5 月）中有明确规定。
+.SH "诊断"
+退出状态通常为 0；
+若发生错误，退出状态为 1。
+若发生警告，退出状态为 2。
+.TP
+Usage: gzip [\-cdfhklLnNrtvV19] [\-S suffix] [file ...]
+命令行上指定了无效的选项。
+.TP
+\fIfile\fP\^: not in gzip format
+指定给
+.B gunzip
+的文件没有被压缩。
+.TP
+\fIfile\fP\^: Corrupt input.
+用 zcat 可以恢复部分数据。
+压缩文件已损坏。
+可以用下面的方法恢复失败点之前的数据：
+
+      zcat \fIfile\fP > recover
+.TP
+\fIfile\fP\^: compressed with \fIxx\fP bits, can only handle \fIyy\fP bits
+该文件是由某个能处理更多位的程序压缩的（使用 LZW），
+超过了本机解压代码所能处理的位数。
+请用 gzip 重新压缩该文件，它压缩得更好且占用内存更少。
+.TP
+\fIfile\fP\^: already has .gz suffix \-\- unchanged
+假定该文件已经是压缩过的。
+请重命名该文件后重试。
+.TP
+\fIfile\fP already exists; do you wish to overwrite (y or n)?
+若希望替换输出文件请回答 "y"，否则回答 "n"。
+.TP
+gunzip: corrupt input
+检测到 SIGSEGV 违规，这通常意味着输入文件已损坏。
+.TP
+\fIxx.x%\fP Percentage of the input saved by compression.
+压缩所节省的输入百分比。
+（仅对
+.B \-v
+和
+.BR \-l \. 有意义）
+.TP
+\-\- not a regular file or directory: ignored
+当输入文件不是普通文件或目录时
+（例如符号链接、套接字、FIFO、设备文件），
+它保持原样不变。
+.TP
+\-\- has \fIxx\fP other links: unchanged
+输入文件有多个硬链接；它保持不变。
+更多信息请参见
+.BR ln "(1)"。
+使用
+.B \-f
+选项可强制压缩具有多个链接的文件。
+.SH 注意事项
+把压缩数据写入磁带时，通常需要用零把输出填充到块边界。
+当数据被读出且整个块被传给
+.B gunzip
+解压时，
+.B gunzip
+会检测到压缩数据之后有多余的尾部垃圾，
+并默认发出警告。
+你可以用 \-\-quiet 选项抑制该警告。
+.SH BUGS
+在某些罕见情况下，\-\-best 选项的压缩效果比默认压缩级别（\-6）更差。
+对于某些高度冗余的文件，
+.B compress
+的压缩效果优于
+.BR gzip 。
+.SH "报告缺陷"
+请将缺陷报告给：bug\-gzip@gnu.org
+.br
+GNU gzip 主页：<https://www.gnu.org/software/gzip/>
+.br
+使用 GNU 软件时的一般帮助：<https://www.gnu.org/gethelp/>
+.SH "版权声明"
+Copyright \(co 1998\(en1999, 2001\(en2002, 2012, 2015\(en2025 Free Software
+Foundation, Inc.
+.br
+Copyright \(co 1992, 1993 Jean-loup Gailly
+.PP
+本手册允许在所有副本中都保留版权声明和本许可声明的前提下，
+制作并分发本手册的逐字副本。
+.ig
+允许把本文件交给 troff 处理并打印其结果，
+条件是打印出的文档带有与本声明相同的复制许可声明，
+只是去掉了本段（因为本段与印刷版手册无关）。
+..
+.PP
+在上述条件下，允许以逐字复制的方式复制和分发本手册的修改版本，
+前提是整个衍生作品须以与本声明相同的许可声明分发。
+.PP
+在上述条件下，允许将本手册翻译成其他语言并分发，
+但对修改版本的规定同样适用，
+并且该翻译可由基金会批准后另行声明其许可声明。

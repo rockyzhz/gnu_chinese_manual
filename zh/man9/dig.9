@@ -1,0 +1,999 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH DIG 9 "2026-12-11" "BIND 9.20.24" "用户命令"
+.SH "名称"
+dig \- DNS 查询工具
+.SH "概要"
+.sp
+\fBdig\fP [@server] [\fB\-b\fP address] [\fB\-c\fP class] [\fB\-f\fP filename] [\fB\-k\fP filename] [\fB\-m\fP] [\fB\-p\fP port#] [\fB\-q\fP name] [\fB\-t\fP type] [\fB\-v\fP] [\fB\-x\fP addr] [\fB\-y\fP [hmac:]name:key] [ [\fB\-4\fP] | [\fB\-6\fP] ] [name] [type] [class] [queryopt...]
+.sp
+\fBdig\fP [\fB\-h\fP]
+.sp
+\fBdig\fP [global\-queryopt...] [query...]
+.SH "描述"
+.sp
+\fBdig\fP 是一个用于查询 DNS 域名服务器的灵活工具\&.
+它执行 DNS 查询，并显示被查询的域名服务器所返回的答案\&.
+大多数 DNS 管理员使用 \fBdig\fR 来排查 DNS 问题，
+因为它灵活、易用且输出清晰\&.
+其它查询工具的功能通常不如 \fBdig\fR\&.
+.sp
+虽然 \fBdig\fR 通常与命令行参数一起使用，
+但它也支持批量模式，可从文件中读取查询请求\&.
+给出 \fB\-h\fP 选项时，会打印其命令行参数与选项的简要概要\&.
+BIND 9 版本的 \fBdig\fR 允许从命令行发出多个查询\&.
+.sp
+除非被告知要查询某个特定的域名服务器，
+\fBdig\fR 会依次尝试 \fB/etc/resolv.conf\fP\& 中列出的各个服务器\&.
+若找不到可用的服务器地址，
+\fBdig\fR 会把查询发送到本地主机\&.
+.sp
+当没有给出任何命令行参数或选项时，
+\fBdig\fR 会对 \(dq.\(dq（根）执行一次 NS 查询\&.
+.sp
+可以通过 $\{HOME\}/.digrc 为 \fBdig\fR 设置按用户的默认值\&.
+该文件会被读取，其中的选项会在命令行参数之前生效\&.
+\fB\-r\fP 选项可禁用此特性，供需要可预期行为的脚本使用\&.
+.sp
+IN 与 CH 类名同 IN 与 CH 顶级域名重名\&.
+请使用 \fB\-t\fP 与 \fB\-c\fP 选项指定类型与类别，
+使用 \fB\-q\fP 指定域名，
+或在查询这些顶级域名时使用 \(dqIN.\(dq 与 \(dqCH.\(dq\&.
+.SH "简单用法"
+.sp
+\fBdig\fR 的典型调用形式如下：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+dig @server name type
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+其中：
+.INDENT 0.0
+.TP
+.B server
+是要查询的域名服务器的名称或 IP 地址\&.
+它可以是点分十进制记法的 IPv4 地址，
+也可以是冒号分隔记法的 IPv6 地址\&.
+当给出的 \fBserver\fP 参数是主机名时，
+\fBdig\fR 会先解析该名字，然后查询该域名服务器\&.
+.sp
+若没有提供 \fBserver\fP 参数，
+\fBdig\fR 会查阅 \fB/etc/resolv.conf\fP\&；
+若在其中找到地址，就查询该地址上的域名服务器\&.
+若正在使用 \fB\-4\fP 或 \fB\-6\fP 选项，
+则只尝试相应传输方式的地址\&.
+若找不到可用地址，
+\fBdig\fR 会把查询发送到本地主机\&.
+作出应答的域名服务器的回复会被显示出来\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B name
+是要查找的资源记录的名称\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B type
+表示需要何种类型的查询 —— ANY、A、MX、SIG 等\&.
+\fBtype\fP 可以是任何有效的查询类型\&.
+若没有提供 \fBtype\fP 参数，
+\fBdig\fR 会执行一次 A 记录查询\&.
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.TP
+.B \-4
+该选项表示只使用 IPv4\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-6
+该选项表示只使用 IPv6\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-b address[#port]
+该选项设置查询的源 IP 地址\&.
+\fBaddress\fP 必须是主机某个网络接口上的有效地址，
+或者是 \(dq0.0.0.0\(dq 或 \(dq::\(dq\&.
+可以在末尾附加 \fB#port\fP 来指定端口\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-c class
+该选项设置查询类别\&.
+默认的 \fBclass\fP 是 IN\&；
+其它类别还有 HS（Hesiod 记录）与 CH（Chaosnet 记录）\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-f file
+该选项设置批量模式，
+\fBdig\fR 会从给定的 \fBfile\fP\& 中读取待处理的查询请求列表\&.
+文件中的每一行都应按照与通过命令行接口
+向 \fBdig\fR 提交查询时相同的方式组织\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-h
+打印用法概要\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-k keyfile
+该选项指示 \fBdig\fR 使用从给定文件读取的密钥，
+以 TSIG 或 SIG(0) 对查询进行签名\&.
+密钥文件可以用 \fBtsig\-keygen\fP(8) 生成\&.
+在 \fBdig\fR 使用 TSIG 认证时，
+被查询的域名服务器需要知道所使用的密钥与算法\&.
+在 BIND 中，
+对 TSIG 是在 \fBnamed.conf\fP(5) 中提供相应的 \fBkey\fP 与 \fBserver\fP 语句，
+对 SIG(0) 则是在区域数据中查找 KEY 记录\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m
+该选项启用内存使用调试\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-p port
+该选项把查询发送到服务器上的非标准端口，
+而不是默认的 53 端口\&.
+该选项用于测试被配置为在非标准端口号上
+监听查询的域名服务器\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-q name
+该选项指定要查询的域名\&.
+这有助于把 \fBname\fP 与其它参数区分开来\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-r
+该选项表示不应读取 $\{HOME\}/.digrc 中的选项\&.
+这供需要可预期行为的脚本使用\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-t type
+该选项指明要查询的资源记录类型，
+可以是任何有效的查询类型\&.
+若它是 BIND 9 支持的资源记录类型，
+则可以用类型助记符给出，例如 \fBNS\fP 或 \fBAAAA\fP\&.
+默认查询类型是 \fBA\fP，
+除非提供 \fB\-x\fP 选项以指示反向查询\&.
+指定 AXFR 类型即可请求区域传送\&.
+需要增量区域传送（IXFR）时，
+把 \fBtype\fP 设为 \fBixfr=N\fP\&.
+增量区域传送包含自区域 SOA 记录中的序列号为 \fBN\fP
+以来对该区域所做的全部更改\&.
+.sp
+所有资源记录类型都可以写成 \fBTYPEnn\fP，
+其中 \fBnn\fP 是类型编号\&.
+若 BIND 9 不支持该资源记录类型，
+结果将按照 RFC 3597 所述的方式显示\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-u
+该选项表示打印查询时间时应使用微秒而不是毫秒\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-v
+该选项打印版本号并退出\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-x addr
+该选项设置简化的反向查询，把地址映射为名字\&.
+\fBaddr\fP 是点分十进制记法的 IPv4 地址，
+或冒号分隔记法的 IPv6 地址\&.
+使用 \fB\-x\fP 选项时，
+无须提供 \fBname\fP、\fBclass\fP 与 \fBtype\fP 参数\&.
+\fBdig\fR 会自动对形如
+\fB94.2.0.192.in\-addr.arpa\fP 的名字执行查询，
+并把查询类型与类别分别设为 PTR 与 IN\&.
+IPv6 地址则使用 IP6.ARPA 域下的半字节格式进行查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-y [hmac:]keyname:secret
+该选项使用给定认证密钥以 TSIG 对查询进行签名\&.
+\fBkeyname\fP 是密钥的名称，
+\fBsecret\fP 是 base64 编码的共享密钥\&.
+\fBhmac\fP 是密钥算法的名称，
+有效取值为 \fBhmac\-md5\fP、\fBhmac\-sha1\fP、\fBhmac\-sha224\fP、
+\fBhmac\-sha256\fP、\fBhmac\-sha384\fP 或 \fBhmac\-sha512\fP\&.
+若未指定 \fBhmac\fP，默认是 \fBhmac\-md5\fP；
+若 MD5 已被禁用，默认则是 \fBhmac\-sha256\fP\&.
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+只应使用 \fB\-k\fP 选项而不是 \fB\-y\fP 选项，
+因为使用 \fB\-y\fP 时共享密钥以明文形式
+作为命令行参数给出\&.
+它可能会出现在 \fBps1\fP 的输出中，
+或出现在用户 shell 维护的历史文件中\&.
+.UNINDENT
+.UNINDENT
+.SH "查询选项"
+.sp
+\fBdig\fR 提供了许多查询选项，
+它们影响查询的执行方式与结果的显示方式\&.
+其中一些用于设置或清除查询头中的标志位，
+一些决定答案的哪些部分会被打印，
+还有一些决定超时与重试策略\&.
+.sp
+每个查询选项都由一个带加号的关键字标识（\fB+\fP）\&.
+有些关键字用于设置或清除某个选项，
+它们前面可以加字符串 \fBno\fP 以否定该关键字的含义\&.
+另一些关键字用于给选项赋值，例如超时间隔\&.
+它们的形式为 \fB+keyword=value\fP\&.
+只要缩写没有歧义，关键字就可以缩写；
+例如 \fB+cd\fP 等价于 \fB+cdflag\fP\&.
+查询选项对顺序敏感\&.
+可用的查询选项如下：
+.INDENT 0.0
+.TP
+.B +aaflag, +noaaflag
+该选项是 \fB+aaonly\fP、\fB+noaaonly\fP\& 的同义词\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +aaonly, +noaaonly
+该选项设置查询中的 \fBaa\fP 标志\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +additional, +noadditional
+该选项显示（或不显示）应答的附加部分\&.
+默认是显示它\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +adflag, +noadflag
+该选项设置（或不设置）查询中的 AD（authentic data，认证数据）位\&.
+它请求服务器按服务器的安全策略
+返回答案部分与权威部分是否全部通过验证\&.
+\fBAD=1\fP 表示所有记录都已通过验证，
+且答案不来自 OPT\-OUT 范围\&.
+\fBAD=0\fP 表示答案的某部分不安全或未经验证\&.
+该位默认被设置\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +all, +noall
+该选项设置或清除所有显示标志\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +answer, +noanswer
+该选项显示（或不显示）应答的答案部分\&.
+默认是显示它\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +authority, +noauthority
+该选项显示（或不显示）应答的权威部分\&.
+默认是显示它\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +badcookie, +nobadcookie
+该选项在收到 BADCOOKIE 响应时，
+使用新的服务器 cookie 重试查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +besteffort, +nobesteffort
+该选项尝试显示格式错误消息的内容\&.
+默认不显示格式错误的答案\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +bufsize[=B]
+该选项把通过 EDNS0 通告的 UDP 消息缓冲区大小设为 \fBB\fP 字节\&.
+该缓冲区的最大值与最小值分别为 65535 与 0\&.
+\fB+bufsize\fP 会恢复默认缓冲区大小\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +cd, +cdflag, +nocdflag
+该选项设置（或不设置）查询中的 CD（checking disabled，关闭检查）位\&.
+它请求服务器不要对响应执行 DNSSEC 验证\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +class, +noclass
+该选项在打印记录时显示（或不显示）CLASS\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +cmd, +nocmd
+该选项切换是否在输出开头打印初始注释，
+其中标明 \fBdig\fP 的版本以及已应用的查询选项\&.
+该选项总是具有全局效力，
+不能先全局设置再按单次查询覆盖\&.
+默认是打印该注释\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +coflag, +co, +nocoflag, +noco
+该选项设置（或不设置）查询中的
+CO（Compact denial of existence Ok，压缩否认存在 OK）EDNS 位\&.
+若设置，则告诉服务器在回复查询时
+可以接受压缩否认存在（Compact Denial of Existence）响应\&.
+默认为 \fB+nocoflag\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +comments, +nocomments
+该选项切换输出中若干注释行的显示，
+这些注释包含数据包头与 OPT 伪节的信息，
+以及各应答部分的名称\&.
+默认是打印这些注释\&.
+.sp
+输出中其它类型的注释不受该选项影响，
+但可以用其它命令行开关控制，
+包括 \fB+cmd\fP、\fB+question\fP、\fB+stats\fP 与 \fB+rrcomments\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +cookie=####, +nocookie
+该选项发送（或不发送）带可选值的 COOKIE EDNS 选项\&.
+重放上一次应答中的 COOKIE 可让服务器识别出先前的客户端\&.
+默认是 \fB+cookie\fP\&.
+.sp
+设置 \fB+trace\fP 时也会设置 \fB+cookie\fP，
+以更好地模拟域名服务器的默认查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +crypto, +nocrypto
+该选项切换是否显示 DNSSEC 记录中的加密字段\&.
+这些字段的内容对调试大多数 DNSSEC 验证失败没有必要，
+去掉它们更容易看清常见故障\&.
+默认是显示这些字段\&.
+省略时，它们会被字符串 \fB[omitted]\fP 替代；
+在 DNSKEY 的情形下则以密钥 ID 作为替代内容显示，
+例如 \fB[ key id = value ]\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +defname, +nodefname
+该选项已废弃，
+被视为 \fB+search\fP、\fB+nosearch\fP\& 的同义词\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +dns64prefix, +nodns64prefix
+查询 IPV4ONLY.ARPA 的 AAAA 记录并打印找到的 DNS64 前缀\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +dnssec, +do, +nodnssec, +nodo
+该选项通过在查询附加部分的 OPT 记录中设置
+DNSSEC OK（DO）位，请求发送 DNSSEC 记录\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +domain=somename
+该选项把搜索列表设为只含单个域 \fBsomename\fP，
+就如同在 \fB/etc/resolv.conf\fP 中用 \fBdomain\fP 指令指定了一样，
+并启用搜索列表处理，就如同给出了 \fB+search\fP 选项\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +edns[=#], +noedns
+该选项指定查询所用的 EDNS 版本\&.
+有效取值为 0 到 255\&.
+设置 EDNS 版本会导致发送 EDNS 查询\&.
+\fB+noedns\fP 清除已记住的 EDNS 版本\&.
+EDNS 默认设为 0\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ednsflags[=#], +noednsflags
+该选项把必须为零的 EDNS 标志位（Z 位）设为指定值\&.
+接受十进制、十六进制与八进制编码\&.
+设置具名标志（例如 DO、CO）会被静默忽略\&.
+默认不设置任何 Z 位\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ednsnegotiation, +noednsnegotiation
+该选项启用或禁用 EDNS 版本协商\&.
+默认启用 EDNS 版本协商\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ednsopt[=code[:value]], +noednsopt
+该选项指定代码点为 \fBcode\fP 的 EDNS 选项，
+以及可选的十六进制字符串负载 \fBvalue\fP\&.
+\fBcode\fP 可以是 EDNS 选项名称（例如 \fBNSID\fP 或 \fBECS\fP），
+也可以是任意数值\&.
+\fB+noednsopt\fP 清除要发送的 EDNS 选项\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +expire, +noexpire
+该选项发送 EDNS Expire 选项\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +fail, +nofail
+该选项表示在收到 SERVFAIL 时
+\fBnamed\fP(8) 应（不应）尝试下一个服务器\&.
+默认是不尝试下一个服务器，
+这与普通桩解析器的行为相反\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +fuzztime[=value], +nofuzztime
+该选项允许在生成签名消息时指定签名时间\&.
+若指定了取值，
+则是自 1970 年 1 月 1 日 00:00:00 UTC 起的秒数（不计闰秒）\&.
+若未指定取值，则使用 1646972129（Fri 11 Mar 2022 04:15:29 UTC）\&.
+默认为 \fB+nofuzztime\fP，即使用当前时间\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +header\-only, +noheader\-only
+该选项发送不带问题部分的 DNS 头查询\&.
+默认会添加问题部分\&.
+设置该选项时，查询类型与查询名字会被忽略\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +https[=value], +nohttps
+该选项表示查询域名服务器时是否使用
+DNS over HTTPS（DoH）\&.
+使用该选项时，端口号默认为 443\&.
+发送查询时使用 HTTP POST 请求模式\&.
+.sp
+若指定了 \fBvalue\fP，
+它将作为查询 URI 中的 HTTP 端点使用；
+默认为 \fB/dns\-query\fP\&.
+因此，例如 \fBdig @example.com +https\fP 会使用 URI
+\fBhttps://example.com/dns\-query\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +https\-get[=value], +nohttps\-get
+与 \fB+https\fP 类似，
+只是发送查询时使用 HTTP GET 请求模式\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +https\-post[=value], +nohttps\-post
+与 \fB+https\fP 相同\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +http\-plain[=value], +nohttp\-plain
+与 \fB+https\fP 类似，
+只是 HTTP 查询通过未加密的信道发送\&.
+使用该选项时，端口号默认为 80，HTTP 请求模式为 POST\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +http\-plain\-get[=value], +nohttp\-plain\-get
+与 \fB+http\-plain\fP 类似，
+只是 HTTP 请求模式为 GET\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +http\-plain\-post[=value], +nohttp\-plain\-post
+与 \fB+http\-plain\fP 相同\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +identify, +noidentify
+该选项在启用 \fB+short\fP 选项时，
+显示（或不显示）提供答案的服务器的 IP 地址与端口号\&.
+若请求简短形式的答案，
+默认不显示提供答案的服务器的源地址与端口号\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +idn, +noidn
+启用或禁用 IDN 处理\&.
+默认对输入的查询名字启用 IDN，
+并在输出为终端时启用 IDN 显示\&.
+.sp
+也可以通过设置 \fBIDN_DISABLE\fP 环境变量
+关闭 \fBdig\fR 的 IDN 处理\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ignore, +noignore
+该选项忽略（或不忽略）UDP 响应中的截断，
+而不使用 TCP 重试\&.
+默认会执行 TCP 重试\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +keepalive, +nokeepalive
+该选项发送（或不发送）EDNS Keepalive 选项\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +keepopen, +nokeepopen
+该选项在查询之间保持（或不保持）TCP 套接字打开，
+并复用它而不是为每次查询新建一个 TCP 套接字\&.
+默认为 \fB+nokeepopen\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +multiline, +nomultiline
+该选项以带有人类可读注释的啰嗦多行格式
+打印（或不打印）SOA 记录之类的记录\&.
+默认把每条记录打印在一行上，
+以便于对 \fBdig\fR 输出做机器解析\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ndots=D
+该选项设置 \fBname\fP 中必须出现的点号个数（\fBD\fP），
+以使其被视为绝对名字\&.
+默认值为 \fB/etc/resolv.conf\fP 中 \fBndots\fP 语句所定义的值，
+若没有该语句则为 1\&.
+点号较少的名字被解释为相对名字，
+若设置了 \fB+search\fP，
+则会在 \fB/etc/resolv.conf\fP 的 \fBsearch\fP 或 \fBdomain\fP 指令
+所列出的域中搜索\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +nsid, +nonsid
+启用该选项时，发送查询会带上 EDNS name server ID 请求\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +nssearch, +nonssearch
+设置该选项时，
+\fBdig\fR 会尝试找到包含被查询名字的区域的权威域名服务器，
+并显示每个域名服务器所保存的该区域的 SOA 记录\&.
+未作出应答的服务器地址也会被打印出来\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +onesoa, +noonesoa
+启用该选项时，执行 AXFR 只打印一条（起始的）SOA 记录\&.
+默认同时打印起始与结束的 SOA 记录\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +opcode=value, +noopcode
+启用该选项时，
+会把 DNS 消息的操作码设为（或恢复为）指定值\&.
+默认值为 QUERY（0）\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +padding=value
+该选项使用 EDNS Padding 选项把查询包的大小填充到
+\fBvalue\fP 字节的整数倍\&.
+例如 \fB+padding=32\fP 会把 48 字节的查询填充到 64 字节\&.
+默认块大小为 0，即禁用填充；最大值为 512\&.
+取值通常应为 2 的幂，例如 128，
+但这并非强制要求\&.
+对填充过的查询的应答也可能被填充，
+但仅当查询使用 TCP 或 DNS COOKIE 时\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +proxy[=src_addr[#src_port]\-dst_addr[#dst_port]], +noproxy
+设置该选项时，\fBdig\fR 会给查询加上 PROXYv2 头\&.
+当指定了源地址与目的地址时，
+这些头部包含它们并使用 \fBPROXY\fP 命令\&.
+这对远端对端而言意味着查询是代表另一个节点发出的，
+且 PROXYv2 头反映了原始连接的端点\&.
+默认源端口为 \fB0\fP，目的端口为 53\&.
+.sp
+对于加密的 DNS 传输，
+为防止意外的信息泄漏，
+会对 PROXYv2 头进行加密：
+这些头部在握手过程完成之后立即发送\&.
+.sp
+对于明文 DNS 传输，则不对 PROXYv2 头加密\&.
+.sp
+若省略收件方地址，
+则改为添加使用 \fBLOCAL\fP 命令集的 PROXYv2 头\&.
+对远端对端而言，
+这意味着查询是故意不经中继直接发出的，
+因此必须使用真实连接端点的地址\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +proxy\-plain[=src_addr[#src_port]\-dst_addr[#dst_port], +noproxy\-plain
+与 \fB+[no]proxy\fP 相同，
+但指示 \fBdig\fR 在任何加密之前、在任何握手消息发出之前
+发送 PROXYv2 头\&.
+这使得 \fBdig\fR 的行为与 PROXY 协议规范中的描述完全一致，
+但并非所有软件都期待这样的行为\&.
+.sp
+请查阅相关软件文档以确定是否需要该选项\&.
+（例如 \fBdnsdist\fP 期望在使用加密时
+通过 TLS 发送加密的 PROXYv2 头，
+而 \fBHAProxy\fP 与许多其它软件包则期望明文的头\&.
+.sp
+对于明文 DNS 传输，
+该选项实际上是上述 \fB+[no]proxy\fP 的别名\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +qid=value
+该选项指定发送查询时使用的查询 ID\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +qr, +noqr
+该选项切换是否打印发出时的查询消息\&.
+默认不打印查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +question, +noquestion
+该选项切换在返回答案时是否显示查询的问题部分\&.
+默认是把问题部分作为注释打印出来\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +raflag, +noraflag
+该选项设置（或不设置）查询中的 RA（Recursion Available，允许递归）位\&.
+默认为 \fB+noraflag\fP\&.
+对于 QUERY，服务器会忽略该位\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +rdflag, +nordflag
+该选项是 \fB+recurse\fP、\fB+norecurse\fP\& 的同义词\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +recurse, +norecurse
+该选项切换查询中 RD（recursion desired，希望递归）位的设置\&.
+该位默认被设置，
+这意味着 \fBdig\fR 通常发送递归查询\&.
+使用 \fB+nssearch\fP 或 \fB+trace\fP 查询选项时，
+递归会自动被禁用\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +retry=T
+该选项把对服务器发起 UDP 与 TCP 查询的重试次数设为 \fBT\fP，
+而不是默认的 2\&.
+与 \fB+tries\fP 不同，它不包含最初的那次查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +rrcomments, +norrcomments
+该选项切换输出中按条记录的注释的显示
+（例如关于 DNSKEY 记录的人类可读密钥信息）\&.
+默认不打印记录注释，除非多行模式处于活动状态\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +search, +nosearch
+该选项使用（或不使用）\fBresolv.conf\fP 中
+searchlist 或 domain 指令所定义的搜索列表（如果有）\&.
+默认不使用搜索列表\&.
+.sp
+\fBndots\fP 取自 \fBresolv.conf\fP（默认为 1），
+可以被 \fB+ndots\fP 覆盖，
+它决定名字是否被当作相对名字，
+从而最终是否会执行搜索\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +short, +noshort
+该选项切换是否给出简洁的答案\&.
+默认以啰嗦形式打印答案\&.
+该选项总是具有全局效力，
+不能先全局设置再按单次查询覆盖\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +showbadcookie, +noshowbadcookie
+该选项切换在重试请求之前
+是否显示包含 BADCOOKIE rcode 的消息\&.
+默认不显示这些消息\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +showbadvers, +noshowbadvers
+该选项切换在重试请求之前
+是否显示包含 BADVERS rcode 的消息\&.
+默认不显示这些消息\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +showsearch, +noshowsearch
+该选项执行（或不执行）一次搜索，并显示中间结果\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +split=W
+该选项把资源记录中以十六进制或 base64 格式表示的长字段
+拆成 \fBW\fP 个字符的块
+（其中 \fBW\fP 向上取整到最接近的 4 的倍数）\&.
+\fB+nosplit\fP 或 \fB+split=0\fP 会让字段完全不被拆分\&.
+默认为 56 个字符，
+多行模式处于活动状态时为 44 个字符\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +stats, +nostats
+该选项切换是否打印统计信息：
+查询何时发出、应答大小等等\&.
+默认行为是在每次查询之后
+以注释形式打印查询统计信息\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +subnet=addr[/prefix\-length], +nosubnet
+该选项发送（或不发送）带指定 IP 地址或网络前缀的
+EDNS CLIENT\-SUBNET 选项\&.
+.sp
+\fBdig +subnet=0.0.0.0/0\fP，
+或简写为 \fBdig +subnet=0\fP，
+会发送一个地址为空、源前缀长度为 0 的 EDNS CLIENT\-SUBNET 选项，
+向解析器表明解析此查询时
+客户端的地址信息\fInot\fP 不得被使用\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tcflag, +notcflag
+该选项设置（或不设置）查询中的 TC（TrunCation，截断）位\&.
+默认为 \fB+notcflag\fP\&.
+对于 QUERY，服务器会忽略该位\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tcp, +notcp
+该选项表示查询域名服务器时是否使用 TCP\&.
+默认行为是使用 UDP，
+除非请求了 \fBany\fP 类型或 \fBixfr=N\fP 查询，
+此时默认为 TCP\&.
+AXFR 查询始终使用 TCP\&.
+若要避免在 UDP 查询返回 TC=1 时改用 TCP 重试，
+请使用 \fB+ignore\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +timeout=T
+该选项把查询超时设为 \fBT\fP 秒\&.
+默认超时为 5 秒\&.
+试图把 \fBT\fP 设为小于 1 的值时会被静默设为 1\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tls, +notls
+该选项表示查询域名服务器时是否使用
+DNS over TLS（DoT）\&.
+使用该选项时，端口号默认为 853\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tls\-ca[=file\-name], +notls\-ca
+该选项为依赖 TLS 的 DNS 传输启用远端服务器 TLS 证书验证\&.
+证书颁发机构的证书从指定的 PEM 文件（\fBfile\-name\fP）加载\&.
+若未指定该文件，则使用全局证书存储中的默认证书\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tls\-certfile=file\-name, +tls\-keyfile=file\-name, +notls\-certfile, +notls\-keyfile
+这些选项为依赖 TLS 的 DNS 传输设置基于证书的客户端认证状态\&.
+证书链文件与私钥文件都应当是 PEM 格式\&.
+两个选项必须同时指定\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tls\-hostname=hostname, +notls\-hostname
+该选项使 \fBdig\fP 在验证远端服务器 TLS 证书时
+使用所提供的 hostname\&.
+否则使用 DNS 服务器名\&.
+若未指定 \fB+tls\-ca\fP，该选项无效\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +trace, +notrace
+该选项切换是否跟踪从根域名服务器到被查询名字的委派路径\&.
+默认禁用跟踪\&.
+启用跟踪时，
+\fBdig\fR 会通过迭代查询来解析被查询的名字\&.
+它跟随根服务器的委派，
+显示解析过程中所用的每个服务器给出的答案\&.
+.sp
+若同时指定了 \fB@server\fP，
+它只影响针对根区域域名服务器的初始查询\&.
+.sp
+设置 \fB+trace\fP 时会同时设置 \fB+dnssec\fP，
+以更好地模拟域名服务器的默认查询\&.
+.sp
+请注意，也可以用 \fBdelv +ns\fP 选项
+从根开始跟踪名字的解析（参见 \fBdelv\fP(1)）\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tries=T
+该选项把对服务器发起 UDP 与 TCP 查询的尝试次数设为 \fBT\fP，
+而不是默认的 3\&.
+若 \fBT\fP 小于或等于零，
+尝试次数会被静默向上取整为 1\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ttlid, +nottlid
+该选项在打印记录时显示（或不显示）TTL\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ttlunits, +nottlunits
+该选项以友好的、人类可读的时间单位显示（或不显示）TTL，
+单位包括 \fBs\fP、\fBm\fP、\fBh\fP、\fBd\fP 与 \fBw\fP，
+分别表示秒、分钟、小时、天与周\&.
+这意味着启用了 \fB+ttlid\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +unknownformat, +nounknownformat
+该选项以未知 RR 类型表示格式（RFC 3597）
+打印所有 RDATA\&.
+默认对已知类型按该类型的表示格式打印 RDATA\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +vc, +novc
+该选项在查询域名服务器时使用（或不使用）TCP\&.
+这是为向后兼容而提供的 \fB+tcp\fP 的另一种写法\&.
+\fBvc\fP 代表 \(dqvirtual circuit.\(dq（虚电路）\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +yaml, +noyaml
+启用该选项时，
+以详细的 YAML 格式打印应答
+（若使用 \fB+qr\fP，也打印发出的查询）\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +zflag, +nozflag
+该选项设置（或不设置）DNS 查询头中最后一个未分配的标志位\&.
+该标志默认关闭\&.
+.UNINDENT
+.SH "多个查询"
+.sp
+BIND 9 版本的 \fBdig\fR 支持在命令行上指定多个查询
+（除支持 \fB\-f\fP 批处理文件选项之外）\&.
+这些查询中的每一个都可以配有自己的标志、
+选项与查询选项\&.
+.sp
+在这种情况下，每个 \fBquery\fP 参数都代表上述命令行语法中的
+一次独立查询\&.
+它由若干标准选项与标志、
+待查询的名字、可选的查询类型与类别，
+以及应用于该查询的查询选项组成\&.
+.sp
+也可以提供一组全局查询选项，
+它们应应用于所有查询\&.
+这些全局查询选项必须位于命令行上
+第一组名字、类别、类型、选项、标志与查询选项之前\&.
+任何全局查询选项（\fB+cmd\fP 与 \fB+short\fP 选项除外）
+都可以被针对某个查询的查询选项覆盖\&.
+例如：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+dig +qr www.isc.org any \-x 127.0.0.1 isc.org ns +noqr
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+它展示了如何从命令行使用 \fBdig\fR 完成三次查询：
+对 \fBwww.isc.org\fP 的 ANY 查询、
+对 127.0.0.1 的反向查询，
+以及对 \fBisc.org\fP 的 NS 记录查询\&.
+应用了全局查询选项 \fB+qr\fP，
+因此 \fBdig\fR 会显示每次查询最初发出的查询\&.
+最后一次查询带有本地查询选项 \fB+noqr\fP，
+表示 \fBdig\fR 在查询 \fBisc.org\fP 的 NS 记录时
+不打印最初的查询\&.
+.SH "返回码"
+.sp
+\fBdig\fR 的返回码有：
+.INDENT 0.0
+.TP
+.B \fB0\fP
+已收到 DNS 响应，包括 NXDOMAIN 状态
+.TP
+.B \fB1\fP
+用法错误
+.TP
+.B \fB8\fP
+无法打开批处理文件
+.TP
+.B \fB9\fP
+服务器没有应答
+.TP
+.B \fB10\fP
+内部错误
+.UNINDENT
+.SH "文件"
+.sp
+\fB/etc/resolv.conf\fP
+.sp
+$\{HOME\}/.digrc
+.SH "示例"
+.sp
+只显示 example.com 的 IP 地址：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+dig +short example.com
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+向域名服务器 f.gtld\-servers.net 查询 example.com：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+dig @f.gtld\-servers.net example.com
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+查找 example.com 的 TXT 记录：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+dig txt example.com
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+用反向 DNS 查找某个 IP 对应的主机名：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+dig \-x 192.0.2.1
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+显示短得多的输出，只给出每个答案的名字、记录类型、TTL 与取值：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+dig +noall +answer example.com
+.EE
+.UNINDENT
+.UNINDENT
+.SH "相关命令"
+.sp
+\fBdelv(1)\fP、\fBhost(1)\fP、\fBnamed(8)\fP、\fBdnssec\-keygen(8)\fP、RFC 1035\&.
+.SH "缺陷"
+.sp
+查询选项可能确实太多了\&.
+.SH "作者"
+Internet Systems Consortium
+.SH "版权"
+2026, Internet Systems Consortium

@@ -1,0 +1,85 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TIMEOUT 9 "2026-12-11" "uutils coreutils 0.10.0" "用户命令"
+.ll 140
+.SH NAME
+timeout \- 启动 COMMAND，若在 DURATION 之后仍在运行则将其杀死
+.SH SYNOPSIS
+\fBtimeout\fR [\fB\-f\fR|\fB\-\-foreground\fR] [\fB\-k\fR|\fB\-\-kill\-after\fR]
+[\fB\-p\fR|\fB\-\-preserve\-status\fR] [\fB\-s\fR|\fB\-\-signal\fR]
+[\fB\-v\fR|\fB\-\-verbose\fR] [\fB\-h\fR|\fB\-\-help\fR]
+[\fB\-V\fR|\fB\-\-version\fR] <\fIduration\fR> <\fIcommand\fR>
+.SH DESCRIPTION
+启动 COMMAND，若在 DURATION 之后仍在运行则将其杀死。
+.SH OPTIONS
+.TP
+\fB\-f\fR, \fB\-\-foreground\fR
+当并非直接从 shell 提示符运行 timeout 时，允许 COMMAND 从 TTY 读取
+并接收 TTY 信号；在此模式下，COMMAND 的子进程不会被超时终止
+.TP
+\fB\-k\fR, \fB\-\-kill\-after\fR
+在初次发送信号之后，若 COMMAND 仍运行了这么久，则再发送一个 KILL 信号
+.TP
+\fB\-p\fR, \fB\-\-preserve\-status\fR
+即使命令超时，也以与 COMMAND 相同的状态退出
+.TP
+\fB\-s\fR, \fB\-\-signal\fR \fI<SIGNAL>\fR
+指定超时时发送的信号；SIGNAL 可以是 \*(AqHUP\*(Aq 之类的名称或一个编号；
+可用 \*(Aqkill \-l\*(Aq 查看信号列表
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+把超时时所发送信号的信息输出到标准错误
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印帮助信息
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本信息
+.TP
+<\fIduration\fR>
+一个浮点数，可带可选后缀：\*(Aqs\*(Aq 表示秒（默认），
+\*(Aqm\*(Aq 表示分钟，\*(Aqh\*(Aq 表示小时，\*(Aqd\*(Aq 表示天；
+时长为 0 表示禁用相应的超时
+.TP
+<\fIcommand\fR>
+要执行的命令及其可选参数
+.SH EXTRA
+超时时，若未指定其他 SIGNAL，则向 COMMAND 发送 TERM 信号。
+TERM 信号会杀死任何不阻塞也不捕获该信号的进程。
+由于该信号无法被捕获，可能需要使用 KILL 信号。
+
+退出状态：
+  124  若 COMMAND 超时，且未指定 \-\-preserve\-status
+  125  若 timeout 命令自身失败
+  126  若找到了 COMMAND 但无法调用
+  127  若找不到 COMMAND
+  137  若 COMMAND（或 timeout 自身）收到 KILL（9）信号（128+9）
+  \-    否则为 COMMAND 的退出状态
+.SH VERSION
+v(uutils coreutils) 0.10.0
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH EXAMPLES
+运行 \fBsleep 10\fR 并在 3 秒后终止它：
+.PP
+\fBtimeout 3s sleep 10\fR
+.PP
+在时限到期后向命令发送信号（默认为 \fBTERM\fR，
+用 \fBkill \-l\fR 列出所有信号）：
+.PP
+\fBtimeout [\-s|\-\-signal] INT|HUP|KILL|... 5s sleep 10\fR
+.PP
+把超时时所发信号的详细信息输出到 \fBstderr\fR：
+.PP
+\fBtimeout [\-v|\-\-verbose] 0.5s|1m|1h|1d|... command\fR
+.PP
+无论是否超时都保留命令的退出状态：
+.PP
+\fBtimeout [\-p|\-\-preserve\-status] 1s|1m|1h|1d|... command\fR
+.PP
+若命令在超时时忽略初始信号，则在指定时长后发送强制性的 \fBKILL\fR 信号：
+.PP
+\fBtimeout [\-k|\-\-kill\-after] 5m 30s command\fR
+.PP
+这些示例由 tldr\-pages 项目提供 <https://tldr.sh>，采用 CC BY 4.0 许可。
+请注意 uutils 仍在开发中，部分示例可能无法正常工作。

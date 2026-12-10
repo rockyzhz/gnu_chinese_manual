@@ -1,0 +1,127 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH W "9" "2026-12-11" "procps-ng" "用户命令"
+.SH "名称"
+w \- 显示当前登录的用户以及他们正在做什么。
+.SH "概述"
+.B w
+[\fIoptions\fR] [\fIuser\fR]
+.SH "描述"
+.B w
+显示当前在本机上的用户及其进程的信息。标题行依次显示：
+当前时间、系统已运行的时间、当前登录的用户数，
+以及过去 1 分钟、5 分钟和 15 分钟的系统负载平均值。
+.PP
+为每个用户显示的条目包括：登录名、tty 名称、远程主机名、
+登录时间、空闲时间、JCPU、PCPU，以及其当前进程的命令行。
+.PP
+JCPU 时间是所有附着在该 tty 上的进程所使用的时间。
+它不包含过去已结束的后台作业，但包含当前正在运行的后台作业。
+.PP
+PCPU 时间是当前进程（即 "what" 字段中指明的那一个）所使用的时间。
+.SH "命令行选项"
+.TP
+\fB\-h\fR, \fB\-\-no\-header\fR
+不打印标题行。
+.TP
+\fB\-u\fR, \fB\-\-no\-current\fR
+在确定当前进程和 CPU 时间时忽略用户名。
+为演示这一点，可以执行
+.B su
+然后执行
+.B w
+以及
+.BR "w \-u" 。
+.TP
+\fB\-s\fR, \fB\-\-short\fR
+使用短格式。不打印登录时间以及 JCPU、PCPU 时间。
+.TP
+\fB\-t\fR, \fB\-\-terminal\fR
+通常
+.B w
+会使用 systemd 的会话表或 utmp 文件来定位用户。
+在
+.I terminal
+模式下，
+.B w
+会扫描终端设备并以此方式定位用户会话。
+这并非用户的真实计数，例如一个用户打开两个 xterm 就会出现两次，
+因此标题行中的用户数会与实际不同。
+目前扫描的终端设备为
+.I /dev/tty*
+和
+.IR /dev/pts/* 。
+.TP
+\fB\-f\fR, \fB\-\-from\fR
+切换是否打印
+.B from
+（远程主机名）字段。
+发行版中的默认行为是不打印
+.B from
+字段，但你的系统管理员或发行版维护者可能编译了
+默认显示
+.B from
+字段的版本。
+.TP
+\fB\-\-help\fR
+显示帮助文本并退出。
+.TP
+\fB\-i\fR, \fB\-\-ip\-addr\fR
+对
+.B from
+字段显示 IP 地址而不是主机名。
+.TP
+\fB\-p\fR, \fB\-\-pids\fR
+在 "what" 字段中显示登录进程（即 "what" 进程）的 pid。
+登录进程也称为会话首进程。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示版本信息。
+.TP
+\fB\-o\fR, \fB\-\-old\-style\fR
+旧式输出。对于空闲时间不足一分钟的情况打印空白。
+.TP
+.B "user "
+仅显示指定用户的信息。
+.SH "环境变量"
+.TP
+PROCPS_USERLEN
+覆盖用户名列的默认宽度。默认为 8。
+.TP
+PROCPS_FROMLEN
+覆盖 from 列的默认宽度。默认为 16。
+.SH "文件"
+.TP
+.I /var/run/utmp
+当前登录用户的信息，仅用于非 systemd 主机。
+.TP
+.I /proc
+进程信息
+.TP
+.IR /dev/tty* " , " /dev/pts/*
+使用
+.B \-\-terminal
+模式时扫描的终端设备文件。
+.SH "缺陷"
+使用
+.B \-\-terminal
+选项时，
+.B w
+假定父 PID 为 0 或 1 的进程是
+.BR agetty (8)
+进程，因而不会显示它们。
+这容易产生漏报和误报两类错误。
+.SH "报告缺陷"
+请将缺陷报告发送到
+.MT procps@freelists.org
+.ME
+.SH "相关命令"
+.BR free (1),
+.BR loginctl (1),
+.BR ps (1),
+.BR top (1),
+.BR uptime (1),
+.BR who (1),
+.BR utmp (5),
+.BR agetty (8)

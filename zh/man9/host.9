@@ -1,0 +1,186 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH HOST 9 "2026-12-11" "BIND 9.20.24" "用户命令"
+.SH "名称"
+host \- DNS 查询工具
+.SH "概要"
+.sp
+\fBhost\fP [\fB\-aACdlnrsTUwv\fP] [\fB\-c\fP class] [\fB\-N\fP ndots] [\fB\-p\fP port] [\fB\-R\fP number] [\fB\-t\fP type] [\fB\-W\fP wait] [\fB\-m\fP flag] [ [\fB\-4\fP] | [\fB\-6\fP] ] [\fB\-v\fP] [\fB\-V\fP] {name} [server]
+.SH "描述"
+.sp
+\fBhost\fP 是一个用于执行 DNS 查询的简单工具，通常用来
+把名字转换为 IP 地址，反之亦然。当没有给出任何参数或选项时，
+\fBhost\fP 会简要打印其命令行参数与选项的概要。
+.sp
+\fBname\fP 是要查询的域名。它也可以是点分十进制的 IPv4 地址
+或以冒号分隔的 IPv6 地址，此时 \fBhost\fP 默认对该地址
+执行反向查询。
+\fBserver\fP 是一个可选参数，它是 \fBhost\fP 应当查询的
+域名服务器的名称或 IP 地址，用来代替 \fB/etc/resolv.conf\fP\&
+中列出的服务器。
+.SH "选项"
+.INDENT 0.0
+.TP
+.B \-4
+该选项指定查询传输只使用 IPv4。另请参见 \fB\-6\fP 选项。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-6
+该选项指定查询传输只使用 IPv6。另请参见 \fB\-4\fP 选项。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-a
+\fB\-a\fP （\(dqall\(dq）选项通常等价于 \fB\-v\fP \fB\-t ANY\fP\&。
+它还会影响 \fB\-l\fP 列出区域选项的行为。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-A
+\fB\-A\fP （\(dqalmost all\(dq）选项等价于 \fB\-a\fP，
+只是输出中会省略 RRSIG、NSEC 与 NSEC3 记录。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-c class
+该选项指定查询类别，可用于查找 HS（Hesiod）或 CH（Chaosnet）
+类资源记录。默认类别为 IN（Internet）。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-C
+该选项表示 \fBnamed\fP(8) 应进行一致性检查，
+也就是 \fBhost\fP 向该区域列出的所有权威域名服务器
+查询区域 \fBname\fP 的 SOA 记录。
+域名服务器列表由该区域中找到的 NS 记录确定。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d
+该选项打印调试跟踪信息，等价于 \fB\-v\fP 啰嗦选项。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-l
+该选项指示 \fBnamed\fP(8) 列出该区域，也就是 \fBhost\fP 命令
+对区域 \fBname\fP 执行一次区域传送，并打印其中的
+NS、PTR 与地址记录（A/AAAA）。
+.sp
+\fB\-l\fP 与 \fB\-a\fP 选项一起使用时会打印该区域中的全部记录。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-N ndots
+该选项指定 \fBname\fP 中必须含有多少个点号（\fBndots\fP）
+才被视为绝对名字。默认值为 \fB/etc/resolv.conf\fP 中
+\fBndots\fP 语句所定义的数值；若没有 \fBndots\fP 语句则为 1。
+点号较少的名字被解释为相对名字，
+并在 \fB/etc/resolv.conf\fP 的 \fBsearch\fP 或 \fBdomain\fP 指令
+所列出的域中进行搜索。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-p port
+该选项指定在服务器上查询时使用的端口。默认为 53。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-r
+该选项指定非递归查询；设置该选项会清除查询中的
+RD（recursion desired）位。这意味着接收查询的域名服务器
+不会尝试解析 \fBname\fP\&。\fB\-r\fP 选项使 \fBhost\fP
+能够模仿域名服务器的行为：发出非递归查询，
+并期望收到对这些查询的应答，这些应答可能是指向其它
+域名服务器的委派。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-R number
+该选项指定 UDP 查询的重试次数。若 \fBnumber\fP 为负数或零，
+则重试次数被静默设为 1。默认值为 1，
+或者取 \fB/etc/resolv.conf\fP 中 \fBattempts\fP 选项的值（若已设置）。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-s
+该选项指示 \fBnamed\fP(8) \fInot\fP 在任一服务器返回
+SERVFAIL 响应时把查询发给下一个域名服务器，
+这与普通桩解析器的行为相反。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-t type
+该选项指定查询类型。\fBtype\fP 参数可以是任何可识别的查询类型：
+CNAME、NS、SOA、TXT、DNSKEY、AXFR 等。
+.sp
+未指定查询类型时，\fBhost\fP 会自动选择一个合适的查询类型。
+默认会查找 A、AAAA、MX 与 HTTPS 记录。若给出了 \fB\-C\fP 选项，
+则查询 SOA 记录。若 \fBname\fP 是点分十进制的 IPv4 地址
+或以冒号分隔的 IPv6 地址，\fBhost\fP 会查询 PTR 记录。
+.sp
+若选择的查询类型是 IXFR，可以在后面附加等号（=）
+再加上起始序列号来指定它，例如 \fB\-t IXFR=12345678\fP\&。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-T, \-U
+该选项指定使用 TCP 还是 UDP。默认情况下 \fBhost\fP 使用 UDP 发起查询；
+\fB\-T\fP 选项使其在查询域名服务器时使用 TCP 连接。
+对于需要 TCP 的查询（例如区域传送 AXFR 请求），
+系统会自动选择 TCP。\fBANY\fP 查询默认使用 TCP，
+但可以通过 \fB\-U\fP\& 强制其初始使用 UDP。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m flag
+该选项设置内存使用调试：flag 可以是 \fBrecord\fP、\fBusage\fP
+或 \fBtrace\fP\&。\fB\-m\fP 选项可以多次指定以设置多个标志。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-v
+该选项设置啰嗦输出，等价于 \fB\-d\fP 调试选项。
+也可以通过在 \fB/etc/resolv.conf\fP 中设置 \fBdebug\fP 选项
+来启用啰嗦输出。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-V
+该选项打印版本号并退出。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-w
+该选项设置 \(dq永远等待\(dq：把查询超时设为可能的最大值。
+另请参见 \fB\-W\fP 选项。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-W wait
+该选项设置等待超时的长度，表示 \fBnamed\fP(8) 最多等待
+\fBwait\fP 秒以获取应答。若 \fBwait\fP 小于 1，等待间隔设为 1 秒。
+.sp
+默认情况下，\fBhost\fP 等待 UDP 响应 5 秒、等待 TCP 连接 10 秒。
+这些默认值可由 \fB/etc/resolv.conf\fP 中的 \fBtimeout\fP 选项覆盖。
+.sp
+另请参见 \fB\-w\fP 选项。
+.UNINDENT
+.SH "IDN 支持"
+.sp
+如果 \fBhost\fP 编译时带有 IDN（国际化域名）支持，
+它就能接受并显示非 ASCII 的域名。在向 DNS 服务器发送请求
+或显示服务器应答之前，\fBhost\fP 会恰当地转换域名的字符编码。
+要关闭 IDN 支持，请定义 \fBIDN_DISABLE\fP 环境变量。
+当 \fBhost\fP 运行时该变量已设置时，IDN 支持将被禁用。
+.SH "文件"
+.sp
+\fB/etc/resolv.conf\fP
+.SH "相关命令"
+.sp
+\fBdig(1)\fP、\fBnamed(8)\fP\&。
+.SH "作者"
+Internet Systems Consortium
+.SH "版权"
+2026, Internet Systems Consortium

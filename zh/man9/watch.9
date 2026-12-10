@@ -1,0 +1,241 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH WATCH "9" "2026-12-11" "procps-ng" "用户命令"
+.SH "名称"
+watch \- 周期性地执行程序，并以全屏方式显示其输出
+.SH "概述"
+.B watch
+[\fIoptions\fR] \fIcommand\fR
+.SH "描述"
+.B watch
+反复运行
+.I command
+并显示其输出和错误信息（第一屏内容）。
+这使你可以观察程序输出随时间的变化。
+默认情况下，
+.I command
+每 2 秒运行一次，
+.B watch
+会一直运行直到被中断。
+.SH "选项"
+.TP
+\fB\-b\fR, \fB\-\-beep\fR
+当命令以非零状态退出时发出蜂鸣声。
+.TP
+\fB\-c\fR, \fB\-\-color\fR
+解释 ANSI 颜色和样式序列。
+.TP
+\fB\-C\fR, \fB\-\-no\-color\fR
+不解释 ANSI 颜色和样式序列。
+.TP
+\fB\-d\fR, \fB\-\-differences\fR[=\fIpermanent\fR]
+高亮显示连续各次更新之间的差异。
+若指定可选参数
+.I permanent
+，则
+.B watch
+会显示自第一次迭代以来的所有变化。
+.TP
+\fB\-e\fR, \fB\-\-errexit\fR
+命令出错时冻结更新，按下某个键后退出。
+.TP
+\fB\-g\fR, \fB\-\-chgexit\fR
+当
+.I command
+的可见输出发生变化时退出。
+由于屏幕过小或输出过大而未显示在屏幕上的变化不会使
+.B watch
+退出。
+.TP
+\fB\-n\fR, \fB\-\-interval\fR \fIseconds\fR
+指定更新间隔。该命令不允许小于 0.1 秒的间隔，
+更小的取值会被换算。在任何 locale 下
+.B \&.
+和
+.B \&,
+都可以使用。
+也可以使用
+.B WATCH_INTERVAL
+环境变量持久地设置非默认的间隔
+（遵循相同的规则和格式）。
+.TP
+\fB\-p\fR, \fB\-\-precise\fR
+使
+.B watch
+尝试每隔
+.B \-\-interval
+.I seconds
+运行一次
+.IR command 。
+可以尝试
+.B ntptime
+（若存在），并注意小数秒部分保持（几乎）不变，
+这与普通模式形成对比，普通模式下该部分会持续增加。
+.TP
+\fB\-q\fR, \fB\-\-equexit\fR <cycles>
+当
+.I command
+的输出在给定的周期数内没有变化时退出。
+.TP
+\fB\-r\fR, \fB\-\-no\-rerun\fR
+终端尺寸变化时不重新运行程序。
+输出会在下一次常规运行时重新出现。
+.TP
+\fB\-t\fR, \fB\-\-no\-title\fR
+关闭显示在顶部、包含间隔、命令和当前时间的标题行，
+以及其后的空行。
+.TP
+\fB\-w\fR, \fB\-\-no\-wrap\fR
+关闭自动换行。长行将被截断，而不是换到下一行。
+.TP
+\fB\-x\fR, \fB\-\-exec\fR
+把
+.I command
+直接传给
+.BR exec (2)
+而不是
+.BR "sh \-c"，
+这样可以减少为达到预期效果而额外使用引号的需要。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示帮助文本并退出。
+.TP
+\fB\-v\fR, \fB\-\-version\fR
+显示版本信息并退出。
+.SH "退出状态"
+.PP
+.RS
+.PD 0
+.TP
+.B 0
+成功。
+.TP
+.B 1
+各种失败。
+.TP
+.B 2
+为监视而 fork 进程失败。
+.TP
+.B 3
+用写端管道替换子进程的标准输出失败。
+.TP
+.B 4
+命令执行失败。
+.TP
+.B 5
+关闭子进程的写管道失败。
+.TP
+.B 7
+创建 IPC 管道失败。
+.TP
+.B 8
+使用
+.BR waitpid (2)
+获取子进程返回值失败，或者命令因错误而退出。
+.TP
+.B other
+watch 会将命令的退出状态作为自身的子进程退出状态传递出去。
+.SH "环境变量"
+.B watch
+的行为受下列环境变量影响。
+.TP
+.B WATCH_INTERVAL
+更新间隔，遵循与命令行选项
+.B \-\-interval
+相同的规则。
+.sp
+.SH "注意事项"
+使用 POSIX 方式的选项处理（即在遇到第一个非选项参数时停止处理选项）。
+这意味着
+.I command
+之后的标志不会由
+.B watch
+自身解释。
+.sp
+.SH "缺陷"
+终端尺寸变化后，屏幕不会被正确重绘，
+直到下一次计划更新为止。
+在该次更新中，所有
+.B \-\-differences
+高亮也会丢失。
+使用
+.B \-\-no\-rerun
+选项时，将看不到任何输出。
+.PP
+程序输出中的不可打印字符会被剔除。
+如果希望看到它们，请在命令管道中使用
+.B cat -v
+。
+.PP
+本应显示在屏幕最后一列字符上的组合字符，
+可能会提前一列显示，或者根本不显示。
+.PP
+在
+.B \-\-differences
+模式下，组合字符始终不算作不同字符。
+只有基字符才参与比较。
+.PP
+紧接在以最后一列结尾的行之后的空行不会显示。
+.PP
+.B \-\-precise
+模式尚未具备先进的时间畸变技术来补偿
+.I command
+执行时间超过
+.B \-\-interval
+.I seconds
+的情况。
+.B watch
+也可能进入这样的状态：
+它会快速连续执行
+.I command
+以追补上一次执行耗时超过
+.B \-\-interval
+所欠下的次数
+（例如
+.BR netstat (8)
+在 DNS 查询上耗时很久）。
+.sp
+.SH "示例"
+.PP
+要监视邮件，你可以执行
+.IP
+watch \-n 60 from
+.PP
+要观察目录内容的变化，可以使用
+.IP
+watch \-d ls \-l
+.PP
+如果你只关心由用户 joe 拥有的文件，可以使用
+.IP
+watch \-d \&'ls \-l | fgrep joe\&'
+.PP
+要看看引号带来的效果，试试下面几条命令
+.IP
+watch echo $
+.br
+watch echo \&'$\&'
+.br
+watch echo \&'"\&'$\&'"\&'
+.PP
+要观察精确计时带来的效果，可以尝试在
+.IP
+watch \-n 10 sleep 1
+中加入
+.B \-p
+.PP
+你可以用它监视管理员是否安装了最新的内核
+.IP
+watch uname \-r
+.PP
+（请注意，
+.B \-p
+并不保证能跨重启正常工作，
+在存在
+.B ntpdate
+（若已安装）或其他改变开机时间的机制时尤其如此）
+.sp
+.SH "报告缺陷"
+请将缺陷报告发送到
+.UR procps@freelists.org
+.UE
