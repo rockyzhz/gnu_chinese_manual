@@ -26,7 +26,9 @@ if ! man --version 2>/dev/null | grep -qi 'version'; then need_apt=1; fi
 if [ "$need_apt" -eq 1 ]; then
   echo "缺少 curl 或 man，正在尝试安装依赖…"
   if command -v apt-get >/dev/null 2>&1; then
-    sudo apt-get update -qq && sudo apt-get install -y -qq curl man-db groff-base
+    # root 用户（如容器、服务器）通常没有 sudo，直接执行
+    SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
+    $SUDO apt-get update -qq && $SUDO apt-get install -y -qq curl man-db groff-base
   else
     echo "请先安装 curl 与 man-db / groff-base" >&2
     exit 1
