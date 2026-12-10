@@ -31,22 +31,23 @@ done
 [ -n "$DEST" ] || DEST="$PREFIX"
 [ -d "$ROOT/zh" ] || { echo "找不到 $ROOT/zh"; exit 1; }
 
-SEC=""
+SECNUM=""
 for d in "$ROOT"/zh/man*/; do
   [ -d "$d" ] || continue
-  SEC="$(basename "$d")"; break
+  SECNUM="$(basename "$d")"; break
 done
-[ -n "$SEC" ] || { echo "找不到 $ROOT/zh/man* 目录"; exit 1; }
+[ -n "$SECNUM" ] || { echo "找不到 $ROOT/zh/man* 目录"; exit 1; }
+SEC="${SECNUM#man}"
 
 n=0
-mkdir -p "$DEST/$SEC"
+mkdir -p "$DEST/$SECNUM"
 for f in "$ROOT"/zh/"$SEC"/*; do
   [ -f "$f" ] || continue
   base="$(basename "$f")"
-  gzip -9 -c "$f" > "$DEST/$SEC/$base.gz"
+  gzip -9 -c "$f" > "$DEST/$SECNUM/$base.gz"
   n=$((n+1))
 done
-echo "已安装 $n 个中文 man 页面到 $DEST/$SEC"
+echo "已安装 $n 个中文 man 页面到 $DEST/$SECNUM"
 
 # 便捷命令 zman <命令>  →  man 9 <命令>
 if [ "$WANT_ZMAN" -eq 1 ]; then
