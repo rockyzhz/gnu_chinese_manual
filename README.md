@@ -77,7 +77,7 @@ cd gnu_chinese_manual
 用户级安装会：
 
 1. 把中文页 gzip 后放进 `~/.local/share/man/man9/`；
-2. 写入 `~/.manpath`（man-db 会自动把它加入 MANPATH）；
+2. 写入 `~/.manpath`（追加一行 `MANDATORY_MANPATH <目录>`，man-db 会自动把它加入 MANPATH）；
 3. 在 `~/.bashrc` / `~/.profile` 追加幂等的 `export MANPATH=...`；
 4. 安装 `~/.local/bin/zman` 便捷命令。
 
