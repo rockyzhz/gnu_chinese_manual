@@ -44,11 +44,13 @@ SEC="${SECNUM#man}"                   # 9
 if [ -z "$DEST" ]; then
   DEST="$HOME/.local/share/man"
   mkdir -p "$DEST"
-  # man-db 会读取 ~/.manpath，把用户目录排在系统目录之前
-  if [ -f "$HOME/.manpath" ]; then
-    grep -qx "$DEST" "$HOME/.manpath" || printf '%s\n' "$DEST" >> "$HOME/.manpath"
+  # ~/.manpath 不是 MANPATH 字符串，而是 man 的用户配置文件（等价于 man -C），
+  # 格式同 manpath.config：每行一条指令。正确写法是追加一行 MANDATORY_MANPATH <目录>。
+  entry="$(printf 'MANDATORY_MANPATH\t%s' "$DEST")"
+  if [ -f "$HOME/.manpath" ] && grep -qxF "$entry" "$HOME/.manpath"; then
+    :
   else
-    printf '%s\n' "$DEST" > "$HOME/.manpath"
+    printf '%s\n' "$entry" >> "$HOME/.manpath"
   fi
   # 兜底：在 shell 启动文件里导出 MANPATH（幂等）
   for rc in "$HOME/.bashrc" "$HOME/.profile"; do
