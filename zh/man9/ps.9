@@ -1,0 +1,2192 @@
+." Copyright (c) 2004-2023 Craig Small <csmall@dropbear.xyz>
+." Copyright (c) 2011-2023 Jim Warner <james.warner@comcast.net>
+." Copyright (c) 2011-2012 Sami Kerola <kerolasa@iki.fi>
+." Copyright (c) 1998-2003 Albert Cahalan
+."
+." This program is free software; you can redistribute it and/or modify
+." it under the terms of the GNU General Public License as published by
+." the Free Software Foundation; either version 2 of the License, or
+." (at your option) any later version.
+."
+.TH PS "9" "2023-08-19" "procps-ng" "用户命令"
+."
+.na
+.ll 140
+.nh
+.SH 名称
+ps\-  显示当前进程的快照。
+.SH 概述
+\fBps\fR [\,\fI选项\fR]
+.SH 描述
+.B ps
+显示一组活动进程的信息。如果希望反复刷新这组进程及其显示信息，请改用
+.B top
+。
+.P
+本版本的
+.B ps
+接受以下几类选项：
+.IP
+.PD 0
+.IP 1 4
+UNIX
+选项，可以分组使用，且必须带前导短横线。
+.IP 2 4
+BSD
+选项，可以分组使用，且不得带前导短横线。
+.IP 3 4
+GNU 长选项，带两个前导短横线。
+.PD
+.PP
+不同类型的选项可以自由混用，但可能出现冲突。有些选项是同义选项，由于本
+.B ps
+兼容了许多标准和
+.B ps
+实现，它们在功能上是完全相同的。
+.P
+默认情况下，
+.B ps
+选择与当前用户具有相同有效用户
+ID（euid=EUID）且与调用者关联于同一终端的
+所有进程。它显示进程
+ID（pid=PID）、与进程关联的终端（tname=TTY）、以
+[DD\-]hh:mm:ss 格式表示的累计 CPU
+时间（time=TIME），以及可执行文件名
+（ucmd=CMD）。默认输出不排序。
+.P
+使用 BSD
+风格选项会在默认显示中增加进程状态（stat=STAT），并显示命令参数
+（args=COMMAND）而非可执行文件名。可以用
+.B PS_FORMAT
+环境变量覆盖这一点。使用 BSD
+风格选项还会改变进程选择范围，使其包含您拥有的
+其他终端（TTY）上的进程；换句话说，就是把所有进程过滤掉那些属于其他用户或
+不关联终端的进程后剩下的集合。下文描述某些选项"完全相同"时并不考虑这些
+差异，因此
+.B \-M
+被视为与 \fBZ\fR 相同，依此类推。
+.P
+除下文另有说明外，进程选择选项是累加的：默认选择集被丢弃，随后选中的进程
+被加入待显示的进程集合。因此，只要进程满足所给选择条件中的任意一个，就会
+被显示出来。
+.SH "示例"
+.TP 3
+用标准语法查看系统上的所有进程：
+.B ps\ \-e
+.br
+.B ps\ \-ef
+.br
+.B ps\ \-eF
+.br
+.B ps\ \-ely
+.TP
+用 BSD 语法查看系统上的所有进程：
+.B ps\ ax
+.br
+.B ps\ axu
+.TP
+打印进程树：
+.B ps\ \-ejH
+.br
+.B ps\ axjf
+.TP
+获取线程信息：
+.B ps\ \-eLf
+.br
+.B ps\ axms
+.TP
+获取安全信息：
+.B ps\ \-eo\ euser,ruser,suser,fuser,f,comm,label
+.br
+.B ps\ axZ
+.br
+.B ps\ \-eM
+.TP
+以用户格式查看所有以 root（真实 ID
+与有效 ID）身份运行的进程：
+.B ps\ \-U\ root\ \-u\ root\ u
+.TP
+以自定义格式查看进程：
+.B ps\ \-eo\ pid,tid,class,rtprio,ni,pri,psr,pcpu,stat,wchan:14,comm
+.br
+.B ps\ axo\ stat,euid,ruid,tty,tpgid,sess,pgrp,ppid,pid,pcpu,comm
+.br
+.B ps\ \-Ao\ pid,tt,user,fname,tmout,f,wchan
+.TP
+只打印 syslogd 的进程 ID：
+.B ps\ \-C\ syslogd\ \-o\ pid=
+.TP
+只打印 PID 42 的名称：
+.B ps\ \-q\ 42\ \-o\ comm=
+.SH "简单进程选择"
+.TP
+.B a
+解除 BSD
+风格的"仅限自身"限制。当使用某些 BSD
+风格（不带 "\-"）选项，或
+.B ps
+的 personality 设置为 BSD
+风格时，该限制会作用于全部进程集合。以此方式
+选出的进程集合是对其他方式所选集合的补充。另一种说法是：该选项使
+.B ps
+列出所有带终端（tty）的进程，或者与
+.B x
+选项一起使用时列出所有进程。
+.TP
+.B \-A
+选择所有进程。与
+.BR \-e
+相同。
+.TP
+.B \-a
+选择除会话首进程（参见
+.IR getsid (2)）
+和不关联终端的进程之外的所有进程。
+.TP
+.B \-d
+选择除会话首进程之外的所有进程。
+.TP
+.B \-\-deselect
+选择所有不满足所给条件的进程（即选择的反向）。与
+.BR \-N
+相同。
+.TP
+.B \-e
+选择所有进程。与
+.BR \-A
+相同。
+.TP
+.B g
+真正地选择全部，包括会话首进程。该标志已废弃，可能在将来的版本中取消。
+它通常由
+.B a
+标志隐含，仅在 sunos4 personality
+下运行时才有用。
+.TP
+.B \-N
+选择所有不满足所给条件的进程（即选择的反向）。与
+.BR \-\-deselect
+相同。
+.TP
+.B T
+选择与本终端关联的所有进程。与不带参数的
+.B t
+选项相同。
+.TP
+.B r
+把选择限制为仅运行中的进程。
+.TP
+.B x
+解除 BSD 风格的"必须有
+tty"限制。当使用某些 BSD 风格（不带
+"\-"）选项， 或
+.B ps
+的 personality 设置为 BSD
+风格时，该限制会作用于全部进程集合。以此方式
+选出的进程集合是对其他方式所选集合的补充。另一种说法是：该选项使
+.B ps
+列出您拥有的进程（与
+.B ps
+具有相同的 EUID），或者与
+.B a
+选项一起使用时列出所有进程。
+.PD
+.SH "按列表选择进程"
+这些选项接受单个参数，参数形式为以空格或逗号分隔的列表，可以多次使用。
+例如：
+.B ps\ \-p\ "1\ 2"\ \-p\ 3,4
+.TP
+.I 123
+与
+.B \-\-pid\ \fI123\fR 相同。
+.TP
+.RI \+ 123
+与
+.B \-\-sid\ \fI123\fR 相同。
+.TP
+.RI \- 123
+按进程组 ID（PGID）选择。
+.TP
+.BI \-C \ cmdlist
+按命令名选择，选择可执行名出现在
+.I cmdlist
+中的进程。注意：命令名与命令行并不相同。procps
+的旧版本和内核曾把该命令名 截断到 15
+个字符，现在两者都不再有此限制。如果此前依赖只匹配
+15 个字符， 现在可能不再匹配。
+.TP
+.BI \-G \ grplist
+按真实组
+ID（RGID）或组名选择，选择真实组名或 ID
+位于
+.I grplist
+列表中的进程。真实组 ID
+标识创建该进程的用户所属的组，参见
+.IR getgid (2)。
+.TP
+.BI \-g \ grplist
+按会话或有效组名选择。许多标准都规定了按会话选择，而按有效组选择则是若干
+其他操作系统采用的行为。当列表完全由数字组成时（会话即如此），本
+.B ps
+按会话选择。只有同时给出某些组名时，组
+ID 编号才会生效。参见
+.B \-s
+和
+.B \-\-group
+选项。
+.TP
+.BI \-\-Group \ grplist
+按真实组 ID（RGID）或组名选择。与
+.BR \-G
+相同。
+.TP
+.BI \-\-group \ grplist
+按有效组
+ID（EGID）或组名选择，选择有效组名或 ID
+位于
+.I grplist
+中的进程。有效组 ID
+描述用于进程文件访问权限的组（参见
+.IR getegid (2)）。
+.B \-g
+选项常作为
+.BR \-\-group
+的替代写法。
+.TP
+.BI p \ pidlist
+按进程 ID 选择。与
+.B \-p
+和
+.BR \-\-pid
+相同。
+.TP
+.BI \-p \ pidlist
+按 PID 选择，选择进程 ID 出现在
+.IR pidlist
+中的进程。与
+.B p
+和
+.BR \-\-pid
+相同。
+.TP
+.BI \-\-pid \ pidlist
+按进程 ID 选择。与
+.B \-p
+和
+.BR p
+相同。
+.TP
+.BI \-\-ppid \ pidlist
+按父进程 ID 选择，选择父进程 ID 位于
+.IR pidlist
+中的进程，也就是选择
+.IR pidlist
+中那些进程的子进程。
+.TP
+.BI q \ pidlist
+按进程 ID 选择（快速模式）。与
+.B \-q
+和
+.BR \-\-quick\-pid
+相同。
+.TP
+.BI \-q \ pidlist
+按 PID 选择（快速模式）。选择进程 ID
+出现在
+.IR pidlist
+中的进程。使用该选项时， \fBps\fR 只为
+\fIpidlist\fR 中列出的 pid
+读取必要信息，不施加额外的过滤规则。pid
+的顺序
+不排序并予以保留。此模式下不允许使用其他选择选项、排序和森林型列表。
+与
+.B q
+和
+.BR \-\-quick\-pid
+相同。
+.TP
+.BI \-\-quick\-pid \ pidlist
+按进程 ID 选择（快速模式）。与
+.B \-q
+和
+.B q
+相同。
+.TP
+.BI \-s \ sesslist
+按会话 ID 选择，选择会话 ID 在
+.IR sesslist
+中指定的进程。
+.TP
+.BI \-\-sid \ sesslist
+按会话 ID 选择。与
+.BR \-s
+相同。
+.TP
+.BI t \ ttylist
+按 tty 选择。与
+.B \-t
+和
+.BR \-\-tty
+几乎相同，但也可以使用空的
+.I ttylist
+表示与
+.BR ps
+关联的终端。使用
+.B T
+选项比使用带空
+.IR ttylist
+的
+.B t
+更清晰。
+.TP
+.BI \-t \ ttylist
+按 tty 选择，选择与
+.IR ttylist
+中给出的终端关联的进程。终端（ttys，或文本输出的屏幕）可以用多种形式
+指定：/dev/ttyS1、ttyS1、S1。可用普通的
+"\-" 选择不附着于任何终端的进程。
+.TP
+.BI \-\-tty \ ttylist
+按终端选择。与
+.B \-t
+和
+.BR t
+相同。
+.TP
+.BI U \ userlist
+按有效用户
+ID（EUID）或用户名选择，选择有效用户名或
+ID 位于
+.IR userlist
+中的进程。有效用户 ID
+描述用于进程文件访问权限的用户（参见
+.IR  geteuid (2)）。
+与
+.B \-u
+和
+.BR \-\-user
+相同。
+.TP
+.BI \-U \ userlist
+按真实用户
+ID（RUID）或用户名选择，选择真实用户名或
+ID 位于
+.I userlist
+列表中的进程。真实用户 ID
+标识创建该进程的用户，参见
+.IR getuid (2)。
+.TP
+.BI \-u \ userlist
+按有效用户
+ID（EUID）或用户名选择，选择有效用户名或
+ID 位于
+.IR userlist
+中的进程。有效用户 ID
+描述用于进程文件访问权限的用户（参见
+.IR geteuid (2)）。
+与
+.B U
+和
+.BR \-\-user
+相同。
+.TP
+.BI \-\-User \ userlist
+按真实用户 ID（RUID）或用户名选择。与
+.BR \-U
+相同。
+.TP
+.BI \-\-user \ userlist
+按有效用户 ID（EUID）或用户名选择。与
+.B \-u
+和
+.BR U
+相同。
+.PD
+.SH "输出格式控制"
+这些选项用于选择
+.BR ps
+显示的信息。输出内容可能因 personality
+而异。
+.TP
+.B \-c
+为
+.B \-l
+选项显示不同的调度器信息。
+.TP
+.B \-\-context
+显示安全上下文格式（用于 SELinux）。
+.TP
+.B \-f
+使用完整格式列表。该选项可与许多其他
+UNIX 风格选项组合，以增加额外的列，
+并使命令参数被打印出来。与
+.BR \-L
+一起使用时，会增加 NLWP（线程数）和
+LWP（线程 ID）列。参见
+.B c
+选项、格式关键字
+.BR args
+和格式关键字
+.BR comm 。
+.TP
+.B \-F
+额外的完整格式。参见
+.B \-f
+选项，
+.B \-F
+隐含该选项。
+.TP
+.BI \-\-format \ format
+用户自定义格式。与
+.B \-o
+和
+.BR o
+相同。
+.TP
+.B j
+BSD 作业控制格式。
+.TP
+.B \-j
+作业格式。
+.TP
+.B l
+显示 BSD 长格式。
+.TP
+.B \-l
+长格式。
+.B \-y
+选项常与此一起使用。
+.TP
+.B \-M
+增加一列安全数据。与
+.B Z
+（用于 SELinux）相同。
+.TP
+.BI O \ format
+预置了
+.B o
+（重载）。BSD 的
+.B O
+选项可以像
+.B \-O
+（预定义若干常用字段的用户自定义输出格式）那样使用，也可以用来指定
+排序顺序。程序使用启发式规则来判断该选项的行为。若要确保得到期望的行为
+（排序或格式化），请换用其他方式指定该选项（例如使用
+.B \-O
+或
+.BR \-\-sort
+）。作为格式化选项使用时，在 BSD
+personality 下与
+.BR \-O
+相同。
+.TP
+.BI \-O \ format
+与
+.BR \-o
+类似，但预置了一些默认列。与
+.BI \-o\ pid,\: format ,\:state,\:tname,\:time,\:command
+或
+.BI \-o\ pid,\: format ,\:tname,\:time,\:cmd \fR
+相同，参见下文
+.B \-o
+选项。
+.TP
+.BI o \ format
+指定用户自定义格式。与
+.B \-o
+和
+.BR \-\-format
+相同。
+.TP
+.BI \-o \ format
+用户自定义格式。
+.I format
+是单个参数，形式为以空格或逗号分隔的列表，用来指定各个输出列。可识别的
+关键字见下文
+.B "标准格式说明符"
+一节。列标题可按需重命名
+.RB ( "ps \-o pid,\:ruser=RealUser \-o comm=Command" )。
+若所有列标题都为空
+.RB ( "ps \-o pid= \-o comm=" )
+则不会输出标题行。列宽会随宽标题自动加宽，可借此加宽诸如
+WCHAN 之类的列
+.RB ( "ps \-o pid,\:wchan=\:WIDE\-\:WCHAN\-\:COLUMN \-o comm" )。
+也提供显式的宽度控制
+.RB ( "ps opid,\:wchan:42,\:cmd" )。
+.B ps \-o pid=X,\:comm=Y
+的行为随 personality
+而异，输出可能是一列名为
+"X,\:comm=Y"，也可能是名为 "X" 和 "Y"
+的两列。不确定时请使用多个
+.B \-o
+选项。可用
+.B PS_FORMAT
+环境变量指定默认格式；
+.B DefSysV
+和
+.B DefBSD
+是宏，可用于选择默认的 UNIX 或 BSD 列。
+.TP
+.B \-P
+增加一列显示 \fBpsr\fR。
+.TP
+.B s
+显示信号格式。
+.TP
+.B u
+显示面向用户的格式。
+.TP
+.B v
+显示虚拟内存格式。
+.TP
+.B X
+寄存器格式。
+.TP
+.B \-y
+不显示标志；以 rss 取代
+addr。此选项只能与
+.BR \-l
+一起使用。
+.TP
+.B Z
+增加一列安全数据。与
+.B \-M
+（用于 SELinux）相同。
+.PD
+.SH "输出修饰"
+.TP
+.B c
+显示真实命令名。该名字来自可执行文件名，而非
+argv 的值，因此不显示命令
+参数及其修改。此选项实际上把
+.B args
+格式关键字变为
+.B comm
+格式关键字；它与
+.B \-f
+格式选项以及各种 BSD
+风格格式选项（它们通常显示命令参数）配合使用很有用。
+参见
+.B \-f
+选项、格式关键字
+.BR args
+和格式关键字
+.BR comm 。
+.TP
+.BI \-\-cols \ n
+设置屏幕宽度。
+.TP
+.BI \-\-columns \ n
+设置屏幕宽度。
+.TP
+.B \-\-cumulative
+包含部分已结束的子进程数据（与父进程求和）。
+.TP
+.BI \-D \ format
+把 \fBlstart\fR 字段的日期格式设为
+\fIformat\fR。该格式由
+.BR strftime (3)
+解析，最长应为 24 个字符，以免列错位。
+.TP
+.BI \-\-date-format \ format
+与 \fB\-D\fR 相同。
+.TP
+.B e
+在命令之后显示环境。
+.TP
+.B f
+ASCII 字符画的进程层次结构（森林）。
+.TP
+.B \-\-forest
+ASCII 字符画的进程树。
+.TP
+.B h
+不输出表头。（在 BSD personality
+下为每屏输出一行表头。）该
+.B h
+选项存在问题：标准 BSD
+.B ps
+用它在每页输出上打印表头，而较老的 Linux
+.B ps
+用它彻底关闭表头。本版本的
+.B ps
+遵循 Linux 的用法：除非选择 BSD
+personality，否则不打印表头；选择 BSD
+personality
+时则在每页输出上打印表头。无论当前
+personality 如何，都可以 使用长选项
+.B \-\-headers
+和
+.B \-\-no\-headers
+分别启用每页打印表头或彻底禁用表头。
+.TP
+.B \-H
+显示进程层次结构（森林）。
+.TP
+.B \-\-headers
+重复表头行，每页输出一行。
+.TP
+.BI k \ spec
+指定排序顺序。排序语法为
+.RB [ + | \- ]\c
+.I key\/\c
+.RB [,[ + | \- ]\c
+.IR key [,...]]。
+从
+.B "标准格式说明符"
+一节中选择多字母关键字。由于默认方向是数值或字典序递增，"+"
+是可选的。 与
+.BR \-\-sort
+相同。
+.RS 8
+.IP
+示例：
+.br
+.B ps jaxkuid,\-ppid,+pid
+.br
+.B ps axk comm o comm,args
+.br
+.B ps kstart_time \-ef
+.RE
+.TP
+.BI \-\-lines \ n
+设置屏幕高度。
+.TP
+.B n
+对 WCHAN 和 USER
+以数值方式输出（包括各种类型的 UID 和
+GID）。
+.TP
+.B \-\-no\-headers
+完全不打印表头行。
+.B \-\-no\-heading
+是本选项的别名。
+.TP
+.BI O \ order
+排序顺序（重载）。BSD 的
+.B O
+选项可以像
+.B \-O
+那样使用，也可以用来指定排序顺序。程序使用启发式规则来判断该选项的
+行为。若要确保得到期望的行为，请换用其他方式指定该选项（例如使用
+.B \-O
+或
+.BR \-\-sort
+）。
+.IP
+用于排序时，已废弃的 BSD
+.B O
+选项语法为
+.BR O [ + | \- ]\c
+.IR k1 ,[,\c
+.BR + | \- ]\c
+.IR k2 [,...]]。
+它按下文
+.B "废弃的排序关键字"
+一节所述的单字母短关键字
+.IR k1 , k2 ", ...\&"
+序列所指定的多级排序排列进程。当前 "\+"
+是可选的，只是重复某个关键字的
+默认方向，但有助于区分
+.B O
+排序与
+.B O
+格式。"\-"
+只反转它所前置的那个关键字的方向。
+.TP
+.BI \-\-rows \ n
+设置屏幕高度。
+.TP
+.B S
+把某些信息（如 CPU
+使用率）从已结束的子进程累加到其父进程。这对于考察
+父进程反复派生短命子进程来干活之类的系统很有用。
+.TP
+.BI \-\-sort \ spec
+指定排序顺序。排序语法为
+.RI [ + | \- ]\c
+.IR key [,[\c
+.BR + | \- ]\c
+.IR key [,...]]。
+从
+.B "标准格式说明符"
+一节中选择多字母关键字。由于默认方向是数值或字典序递增，"+"
+是可选的。 与
+.BR k
+相同。例如：
+.B ps jax \-\-sort=\:uid,\:\-ppid,\:+pid
+.TP
+.B \-\-signames
+用缩写信号名显示信号掩码并展开该列。若列宽无法显示全部信号，该列以加号
+"\fI+\fR" 结尾。只有连字符的列表示没有信号。
+.TP
+.B w
+宽输出。连续使用两次可获得不限宽度。
+.TP
+.B \-w
+宽输出。连续使用两次可获得不限宽度。
+.TP
+.BI \-\-width \ n
+设置屏幕宽度。
+.PD
+.SH "线程显示"
+.TP
+.B H
+像显示进程一样显示线程。
+.TP
+.B \-L
+显示线程，可能带有 LWP 和 NLWP 列。
+.TP
+.B m
+在进程之后显示线程。
+.TP
+.B \-m
+在进程之后显示线程。
+.TP
+.B \-T
+显示线程，可能带有 SPID 列。
+.SH "其他信息"
+.TP
+.BI \-\-help \ section
+打印帮助信息。\fIsection\fR 参数可以是
+.IR s imple,
+.IR l ist,
+.IR o utput,
+.IR t hreads,
+.IR m "isc, or"
+.IR a ll
+之一。参数可缩写成带下划线的字母，如：
+s\^|\^l\^|\^o\^|\^t\^|\^m\^|\^a。
+.TP
+.B \-\-info
+打印调试信息。
+.TP
+.B L
+列出所有格式说明符。
+.TP
+.B V
+打印 procps-ng 版本。
+.TP
+.B \-V
+打印 procps-ng 版本。
+.TP
+.B \-\-version
+打印 procps-ng 版本。
+.SH 注意事项
+本
+.B ps
+通过读取 /proc 中的虚拟文件工作。它
+.B ps
+不需要 setuid 为
+kmem，也不需要任何特权即可运行。请不要给本
+.B ps
+任何特殊权限。
+.PP
+CPU
+使用率目前表示为进程整个生命周期中运行所占时间的百分比。这并不理想，
+.B ps
+在其它方面所遵循的标准也不要求如此。CPU
+使用率不太可能正好加总到 100%。
+.PP
+SIZE 和 RSS
+字段未计入进程的某些部分，包括页表、内核栈、struct
+thread_info 和 struct
+task_struct。这通常是至少 20\ KiB
+始终驻留的内存。SIZE 是进程的
+虚拟大小（code+\:data+\:stack）。
+.PP
+标记为 <defunct>
+的进程是已死进程（所谓的"僵尸"），由于父进程没有正确回收
+它们而残留。若父进程退出，这些进程将由
+.IR init (8)
+销毁。
+.PP
+如果用户名长度大于显示列宽，用户名将被截断。参见
+.B \-o
+和
+.B \-O
+格式化选项以自定义长度。
+.PP
+不建议使用
+.B ps \-aux
+这类命令选项，因为它是两套不同标准的混合。按照
+POSIX 和 UNIX 标准，上述
+命令要求显示所有带 TTY
+的进程（通常是用户正在运行的命令），加上所有属于名为
+\fIx\fR 的用户拥有的进程。若该用户不存在，
+.B ps
+会认为您真正想用的是
+.RB """" ps
+.IR aux """."
+.SH "进程标志"
+这些值的和显示在 "F" 列中，由
+.B flags
+输出说明符提供：
+.PP
+.RS 8
+.PD 0
+.TP 5
+1 已 fork 但未 exec
+.TP
+4 使用了超级用户特权
+.PD
+.RE
+.SH "进程状态代码"
+下面是
+.BR s ", " stat " 和 " state
+输出说明符（表头为 "STAT" 或
+"S"）显示的不同取值，用于描述进程状态：
+.PP
+.RS 8
+.PD 0
+.TP 5
+D 不可中断睡眠（通常是 IO）
+.TP
+I 空闲内核线程
+.TP
+R 正在运行或可运行（在运行队列中）
+.TP
+S 可中断睡眠（等待某事件完成）
+.TP
+T 被作业控制信号停止
+.TP
+t 在跟踪期间被调试器停止
+.TP
+W 换页（自 2.6.xx 内核起无效）
+.TP
+X 已死亡（不应出现）
+.TP
+Z
+已废弃（"僵尸"）进程，已终止但父进程未回收
+.PD
+.RE
+.PP
+对于 BSD 格式以及使用
+.B stat
+关键字时，还可能显示附加字符：
+.PP
+.RS 8
+.PD 0
+.TP 5
+< 高优先级（对其他用户不友好）
+.TP
+N 低优先级（对其他用户友好）
+.TP
+L 有页面被锁定在内存中（用于实时和定制
+IO）
+.TP
+s 是会话首进程
+.TP
+l 是多线程的（使用 CLONE_THREAD，如 NPTL
+pthread 所做）
+.TP
++ 处于前台进程组中
+.PD
+.RE
+.SH "废弃的排序关键字"
+这些关键字供 BSD
+.B O
+选项（用作排序时）使用。GNU 的
+.B \-\-sort
+选项不使用这些关键字，而是使用下文
+.B "标准格式说明符"
+一节所述的说明符。注意排序时用的是
+.B ps
+内部使用的值，而不是某些输出格式字段中所用的"加工后"值（例如按
+tty
+排序是按设备编号排序，而不是按显示的终端名排序）。若想按加工后的值排序，
+请把
+.B ps
+的输出通过管道传给
+.BR sort (1)
+命令。
+.TP
+.B c
+.I cmd
+可执行文件的简单名称
+.TP
+.B C
+.I pcpu
+CPU 利用率
+.TP
+.B f
+.I flags
+长格式中的 F 字段标志
+.TP
+.B g
+.I pgrp
+进程组 ID
+.TP
+.B G
+.I tpgid
+控制 tty 的进程组 ID
+.TP
+.B j
+.I cutime
+累计用户时间
+.TP
+.B J
+.I cstime
+累计系统时间
+.TP
+.B k
+.I utime
+用户时间
+.TP
+.B m
+.I min_flt
+次要缺页次数
+.TP
+.B M
+.I maj_flt
+主要缺页次数
+.TP
+.B n
+.I cmin_flt
+累计次要缺页次数
+.TP
+.B N
+.I cmaj_flt
+累计主要缺页次数
+.TP
+.B o
+.I session
+会话 ID
+.TP
+.B p
+.I pid
+进程 ID
+.TP
+.B P
+.I ppid
+父进程 ID
+.TP
+.B r
+.I rss
+常驻集大小
+.TP
+.B R
+.I resident
+常驻页面数
+.TP
+.B s
+.I size
+以 KB 计的内存大小
+.TP
+.B S
+.I share
+共享页面数量
+.TP
+.B t
+.I tty
+控制 tty 的设备号
+.TP
+.B T
+.I start_time
+进程启动时间
+.TP
+.B U
+.I uid
+用户 ID 编号
+.TP
+.B u
+.I user
+用户名
+.TP
+.B v
+.I vsize
+以 KiB 计的虚拟机总大小
+.TP
+.B y
+.I priority
+内核调度优先级
+.SH "AIX 格式描述符"
+本
+.B ps
+支持 AIX 格式描述符，其工作方式与
+.IR printf (1)
+和
+.IR printf (3)
+的格式代码有些类似。例如，正常默认输出可用下面的方式产生：
+.B ps \-eo """%p %y %x %c""\fR.
+下面的
+.B NORMAL
+代码在下一节中描述。
+.TP
+.B %C
+.I pcpu
+表头 %CPU
+.TP
+.B %G
+.I group
+表头 GROUP
+.TP
+.B %P
+.I ppid
+表头 PPID
+.TP
+.B %U
+.I user
+表头 USER
+.TP
+.B %a
+.I args
+表头 COMMAND
+.TP
+.B %c
+.I comm
+表头 COMMAND
+.TP
+.B %g
+.I rgroup
+表头 RGROUP
+.TP
+.B %n
+.I nice
+表头 NI
+.TP
+.B %p
+.I pid
+表头 PID
+.TP
+.B %r
+.I pgid
+表头 PGID
+.TP
+.B %t
+.I etime
+表头 ELAPSED
+.TP
+.B %u
+.I ruser
+表头 RUSER
+.TP
+.B %x
+.I time
+表头 TIME
+.TP
+.B %y
+.I tty
+表头 TTY
+.TP
+.B %z
+.I vsz
+表头 VSZ
+.SH "标准格式说明符"
+下面是可用于控制输出格式（例如通过选项
+.BR \-o
+）或用 GNU 风格的
+.B \-\-sort
+选项对选中进程排序的关键字。
+.PP
+例如：
+.B ps \-eo pid,\:user,\:args \-\-sort user
+.PP
+本版本的
+.B ps
+尽量识别其它
+.BR ps
+实现中使用的大多数关键字。
+.PP
+以下用户自定义格式说明符可能包含空格：
+.BR args ", " cmd ", " comm ", " command ", " fname ", " ucmd ", " ucomm ,
+.BR lstart ", " bsdstart ", " start 。
+.PP
+有些关键字可能无法用于排序。
+.TP
+.B %cpu
+表头 %CPU 进程 CPU 利用率，采用 "##.#"
+格式。目前它是 CPU 时间除以进程运行时间
+（cputime/realtime
+比值）并以百分比表示。除非运气极好，否则总和不会达到
+100%。（别名
+.BR pcpu 。）
+.TP
+.B %mem
+表头 %MEM
+进程常驻集大小与机器物理内存之比，以百分比表示。（别名
+.BR pmem 。）
+.TP
+.B ag_id
+表头 AGID 与进程关联的 autogroup
+标识符，它与 CFS
+调度器配合工作以改善交互式桌面性能。
+.TP
+.B ag_nice
+表头 AGNI autogroup 的 nice
+值，影响该组中所有进程的调度。
+.TP
+.B args
+表头 COMMAND
+命令及其全部参数组成的字符串。可能显示对参数的修改。该列输出可能包含空格。
+标记为 <defunct>
+的进程部分已死，正等待父进程彻底销毁。有时进程参数不可用，
+此时
+.B ps
+改为在方括号中打印可执行名。（别名
+.BR cmd ", " command 。）
+另参见
+.B comm
+格式关键字、
+.B \-f
+选项和
+.B c
+选项。
+.br
+当该列指定在最后时，它会延伸到显示区域边缘。若
+.B ps
+无法确定显示宽度（例如输出被重定向（管道）到文件或另一命令），输出宽度
+未定义（可能是 80、无限制、由
+.B TERM
+变量决定等）。此时可用
+.B COLUMNS
+环境变量或
+.B \-\-cols
+选项精确确定宽度，也可用
+.B w
+或
+.B \-w
+选项调整宽度。
+.TP
+.B blocked
+表头 BLOCKED 被阻塞信号的掩码，参见
+.IR signal (7)。
+视字段宽度而定，以十六进制显示 32 位或
+64 位掩码，除非使用
+.B \-\-signames
+选项。（别名
+.BR sig_block ", " sigmask 。）
+.TP
+.B bsdstart
+表头 START
+命令启动的时间。若进程启动不足 24
+小时，输出格式为 "\ HH:MM"，否则为 "
+Mmm:SS"（Mmm 为月份的三个字母）。另参见
+.BR lstart ", \ start , \ start_time ", and" \ stime 。
+.TP
+.B bsdtime
+表头 TIME 累计 CPU 时间（用户 +
+系统）。显示格式通常为
+"MMM:SS"，但当进程使用了 超过 999 分钟
+CPU 时间时会右移。
+.TP
+.B c
+表头 C
+处理器利用率。目前是进程生命周期内使用百分比的整数值。（参见
+.BR %cpu 。）
+.TP
+.B caught
+表头 CAUGHT 被捕获信号的掩码，参见
+.IR signal (7)。
+视字段宽度而定，以十六进制显示 32 位或
+64 位掩码，除非使用
+.B \-\-signames
+选项。（别名
+.BR sig_catch ", " sigcatch 。）
+.TP
+.B cgname
+表头 CGNAME 进程所属控制组的显示名称。
+.TP
+.B cgroup
+表头 CGROUP 进程所属控制组的显示。
+.TP
+.B cgroupns
+表头 CGROUPNS 描述进程所属命名空间的唯一
+inode 号。参见
+.IR namespaces (7)。
+.TP
+.B class
+表头 CLS 进程的调度类。（别名
+.BR policy ", " cls 。）
+可能取值为：
+.sp 1
+.in +9n
+\-	未报告
+.br
+TS	SCHED_OTHER
+.br
+FF	SCHED_FIFO
+.br
+RR	SCHED_RR
+.br
+B	SCHED_BATCH
+.br
+ISO	SCHED_ISO
+.br
+IDL	SCHED_IDLE
+.br
+DLN	SCHED_DEADLINE
+.br
+?	未知值
+.in
+.TP
+.B cls
+表头 CLS 进程的调度类。（别名
+.BR policy ", " cls 。）
+可能取值为：
+.sp 1
+.in +9n
+\-	未报告
+.br
+TS	SCHED_OTHER
+.br
+FF	SCHED_FIFO
+.br
+RR	SCHED_RR
+.br
+B	SCHED_BATCH
+.br
+ISO	SCHED_ISO
+.br
+IDL	SCHED_IDLE
+.br
+DLN	SCHED_DEADLINE
+.br
+?	未知值
+.in
+.TP
+.B cmd
+表头 CMD 参见
+.BR args 。
+（别名
+.BR args ", " command 。）
+.TP
+.B comm
+表头 COMMAND
+命令名（仅可执行名）。该列输出可能包含空格。
+（别名
+.BR ucmd ", " ucomm 。）
+另参见
+.B args
+格式关键字、
+.B \-f
+选项和
+.B c
+选项。
+.br
+当该列指定在最后时，它会延伸到显示区域边缘。若
+.B ps
+无法确定显示宽度（例如输出被重定向（管道）到文件或另一命令），输出宽度
+未定义（可能是 80、无限制、由
+.B TERM
+变量决定等）。此时可用
+.B COLUMNS
+环境变量或
+.B \-\-cols
+选项精确确定宽度，也可用
+.BR w \ or \ \-w
+选项调整宽度。
+.TP
+.B command
+表头 COMMAND 参见
+.BR args 。
+（别名
+.BR args ", " command 。）
+.TP
+.B cp
+表头 CP
+千分之一百分比（百分之一的十分之一）的
+CPU 使用率。（参见
+.BR %cpu 。）
+.TP
+.B cputime
+表头 TIME 累计 CPU 时间，格式为
+"[DD\-]hh:mm:ss"。（别名
+.BR time 。）
+.TP
+.B cputimes
+表头 TIME 以秒计的累计 CPU 时间（别名
+.BR times ）。
+.TP
+.B cuc
+表头 %CUC 包含已死子进程在内的进程 CPU
+利用率，采用扩展的 "##.###" 格式。
+（另参见
+.BR %cpu ,
+.BR c ,
+.BR cp ,
+.BR cuu ,
+.BR pcpu 。）
+.TP
+.B cuu
+表头 %CUU 进程 CPU 利用率，采用扩展的
+"##.###" 格式。（另参见
+.BR %cpu ,
+.BR c ,
+.BR cp ,
+.BR cuc ,
+.BR pcpu 。）
+.TP
+.B drs
+表头 DRS 数据常驻集大小，即进程 \fI保留\fR
+的私有内存量，也称
+DATA。此内存可能尚未映射到
+.B rss
+，但始终计入
+.B vsz
+总量。
+.TP
+.B egid
+表头 EGID 进程的有效组 ID
+号（十进制整数）。（别名
+.BR gid 。）
+.TP
+.B egroup
+表头 EGROUP 进程的有效组
+ID。若能获取且字段宽度允许，则为文本形式的组
+ID，否则为十进制 表示。（别名
+.BR group 。）
+.TP
+.B eip
+表头 EIP 指令指针。自内核 4.9.xx
+起，除非任务正在退出或被生成核心转储，否则该值被
+清零。
+.TP
+.B esp
+表头 ESP 栈指针。自内核 4.9.xx
+起，除非任务正在退出或被生成核心转储，否则该值被
+清零。
+.TP
+.B etime
+表头 ELAPSED
+进程启动以来经过的时间，形式为
+[[DD\-]hh:]mm:ss。
+.TP
+.B etimes
+表头 ELAPSED
+进程启动以来经过的时间，以秒计。
+.TP
+.B euid
+表头 EUID 有效用户 ID（别名
+.BR uid ）。
+.TP
+.B euser
+表头 EUSER
+有效用户名。若能获取且字段宽度允许，则为文本形式的用户
+ID，否则为十进制 表示。可用
+.B n
+选项强制使用十进制表示。（别名
+.BR uname ", "  user 。）
+.TP
+.B exe
+表头 EXE 可执行文件的路径。当无法通过
+.BR cmd ", " comm
+或
+.BR args
+格式选项打印路径时有用。
+.TP
+.B f
+表头 F 与进程关联的标志，参见
+.B "进程标志"
+一节。（别名
+.BR flag ", " flags 。）
+.TP
+.B fgid
+表头 FGID 文件系统访问组 ID。（别名
+.BR fsgid 。）
+.TP
+.B fgroup
+表头 FGROUP 文件系统访问组
+ID。若能获取且字段宽度允许，则为文本形式的组
+ID，否则为十进制 表示。（别名
+.BR fsgroup 。）
+.TP
+.B flag
+表头 F 参见
+.BR f 。
+（别名
+.BR f ", " flags 。）
+.TP
+.B flags
+表头 F 参见
+.BR f 。
+（别名
+.BR f ", " flag 。）
+.TP
+.B fname
+表头 COMMAND 进程可执行文件基本名称的前
+8 个字节。该列输出可能包含空格。
+.TP
+.B fuid
+表头 FUID 文件系统访问用户 ID。（别名
+.BR fsuid 。）
+.TP
+.B fuser
+表头 FUSER 文件系统访问用户
+ID。若能获取且字段宽度允许，则为文本形式的用户
+ID，否则为 十进制表示。
+.TP
+.B gid
+表头 GID 参见
+.BR egid 。
+（别名
+.BR egid 。）
+.TP
+.B group
+表头 GROUP 参见
+.BR egroup 。
+（别名
+.BR egroup 。）
+.TP
+.B ignored
+表头 IGNORED 被忽略信号的掩码，参见
+.IR signal (7)。
+视字段宽度而定，以十六进制显示 32 位或
+64 位掩码，除非使用
+.B \-\-signames
+选项。（别名
+.BR sig_ignore ", " sigignore 。）
+.TP
+.B ipcns
+表头 IPCNS 描述进程所属命名空间的唯一
+inode 号。参见
+.IR namespaces (7)。
+.TP
+.B label
+表头 LABEL 安全标签，最常用于 SELinux
+上下文数据，用于高安全系统上的
+.I Mandatory Access Control
+（"MAC"）。
+.TP
+.B lstart
+表头 STARTED 命令启动的时间。形式为 "DDD
+mmm HH:MM:SS YYY"，除非被
+.B \-D
+选项改变。
+.TP
+.B lsession
+表头 SESSION
+显示进程的登录会话标识符（若编译时包含
+systemd 支持）。
+.TP
+.B luid
+表头 LUID 显示与进程关联的 Login ID。
+.TP
+.B lwp
+表头 LWP 可调度实体（线程）的轻量进程
+ID（别名
+.BR spid ", \ tid ）。
+另参见
+.B tid
+以了解更多信息。
+.TP
+.B lxc
+表头 LXC 任务所运行的 lxc
+容器名称。若进程不在容器内运行，则显示短横线（"\-"）。
+.TP
+.B machine
+表头 MACHINE
+显示分配给虚拟机或容器的进程的机器名（若编译时包含
+systemd 支持）。
+.TP
+.B maj_flt
+表头 MAJFLT 该进程发生的主要缺页次数。
+.TP
+.B min_flt
+表头 MINFLT 该进程发生的次要缺页次数。
+.TP
+.B mntns
+表头 MNTNS 描述进程所属命名空间的唯一
+inode 号。参见
+.IR namespaces (7)。
+.TP
+.B netns
+表头 NETNS 描述进程所属命名空间的唯一
+inode 号。参见
+.IR namespaces (7)。
+.TP
+.B ni
+表头 NI nice 值。取值范围从
+19（最友好）到 \-20（对他人不友好），参见
+.IR nice (1)。
+（别名
+.BR nice 。）
+.TP
+.B nice
+表头 NI 参见
+.BR ni 。 （别名
+.BR ni ）。
+.TP
+.B nlwp
+表头 NLWP 进程中的
+lwp（线程）数量。（别名
+.BR thcount 。）
+.TP
+.B numa
+表头 NUMA
+最近使用的处理器所属的节点。\fI\-1\fR 表示
+NUMA 信息不可用。
+.TP
+.B nwchan
+表头 WCHAN
+进程睡眠所在内核函数的地址（若需要内核函数名，请用
+.B wchan
+）。
+.TP
+.B oom
+表头 OOM 内存耗尽评分（Out of Memory
+Score）。取值范围 0 到
++1000，用于在内存耗尽时
+选择要杀掉的任务。
+.TP
+.B oomadj
+表头 OOMADJ 内存耗尽调整因子（Out of
+Memory Adjustment
+Factor）。该值加到当前内存耗尽
+评分上，随后用于决定内存耗尽时杀掉哪个任务。
+.TP
+.B ouid
+表头 OWNER 显示进程会话所有者的 Unix
+用户标识符（若编译时包含 systemd
+支持）。
+.TP
+.B pcpu
+表头 %CPU 参见
+.BR %cpu 。
+（别名
+.BR %cpu 。）
+.TP
+.B pending
+表头 PENDING 待处理信号的掩码。参见
+.IR signal (7)。
+进程上待处理的信号与各线程上待处理的信号是不同的。使用
+.B m
+选项或
+.B \-m
+选项可同时看到两者。视字段宽度而定，以十六进制显示
+32 位或 64 位掩码， 除非使用
+.B \-\-signames
+选项。（别名
+.BR sig 。）
+.TP
+.B pgid
+表头 PGID 进程组
+ID，或等价地，进程组首进程的进程
+ID。（别名
+.BR pgrp 。）
+.TP
+.B pgrp
+表头 PGRP 参见
+.BR pgid 。
+（别名
+.BR pgid 。）
+.TP
+.B pid
+表头 PID 表示进程 ID 的编号（别名
+.BR tgid ）。
+.TP
+.B pidns
+表头 PIDNS 描述进程所属命名空间的唯一
+inode 号。参见
+.IR namespaces (7)。
+.TP
+.B pmem
+表头 %MEM 参见
+.BR %mem 。
+（别名
+.BR %mem 。）
+.TP
+.B policy
+表头 POL 进程的调度类。（别名
+.BR class ", " cls 。）
+可能取值为：
+.sp 1
+.in +9n
+\-	未报告
+.br
+TS	SCHED_OTHER
+.br
+FF	SCHED_FIFO
+.br
+RR	SCHED_RR
+.br
+B	SCHED_BATCH
+.br
+ISO	SCHED_ISO
+.br
+IDL	SCHED_IDLE
+.br
+DLN	SCHED_DEADLINE
+.br
+?	未知值
+.in
+.TP
+.B ppid
+表头 PPID 父进程 ID。
+.TP
+.B pri
+表头 PRI
+进程优先级。数字越大优先级越高。
+.TP
+.B psr
+表头 PSR 进程最后执行所在的处理器。
+.TP
+.B pss
+表头 PSS
+按比例计算的共享大小，即未换出的物理内存，共享内存按比例计入所有映射它的
+任务。
+.TP
+.B rbytes
+表头 RBYTES
+该进程实际导致从存储层取回的字节数。
+.TP
+.B rchars
+表头 RCHARS
+该任务导致从存储层读取的字节数。
+.TP
+.B rgid
+表头 RGID 真实组 ID。
+.TP
+.B rgroup
+表头 RGROUP
+真实组名。若能获取且字段宽度允许，则为文本形式的组
+ID，否则为十进制表示。
+.TP
+.B rops
+表头 ROPS 读 I/O 操作次数，即诸如
+.BR read "(2) and " pread (2)
+之类的系统调用。
+.TP
+.B rss
+表头 RSS
+常驻集大小，即任务已使用的未换出物理内存（以
+KB 计）。（别名
+.BR rssize ", " rsz 。）
+.TP
+.B rssize
+表头 RSS 参见
+.BR rss 。
+（别名
+.BR rss ", " rsz 。）
+.TP
+.B rsz
+表头 RSZ 参见
+.BR rss 。
+（别名
+.BR rss ", " rssize 。）
+.TP
+.B rtprio
+表头 RTPRIO 实时优先级。
+.TP
+.B ruid
+表头 RUID 真实用户 ID。
+.TP
+.B ruser
+表头 RUSER 真实用户
+ID。若能获取且字段宽度允许，则为文本形式的用户
+ID，否则为十进制 表示。
+.TP
+.B s
+表头 S
+最简状态显示（一个字符）。不同取值参见
+.B "进程状态代码"
+一节。若想显示附加信息，另参见
+.B stat
+。（别名
+.BR state 。）
+.TP
+.B sched
+表头 SCH 进程的调度策略。策略
+SCHED_OTHER（SCHED_NORMAL）、SCHED_FIFO、
+SCHED_RR、SCHED_BATCH、SCHED_ISO、SCHED_IDLE
+和 SCHED_DEADLINE 分别显示 为
+0、1、2、3、4、5 和 6。
+.TP
+.B seat
+表头 SEAT
+显示与分配给特定工作场所的所有硬件设备关联的标识符（若编译时包含
+systemd 支持）。
+.TP
+.B sess
+表头 SESS 会话
+ID，或等价地，会话首进程的进程
+ID。（别名
+.BR session ", " sid ）。
+.TP
+.B sgi_p
+表头 P
+进程当前执行所在的处理器。若进程当前未运行也不可运行，则显示
+"*"。
+.TP
+.B sgid
+表头 SGID 保存的组 ID。（别名
+.BR svgid 。）
+.TP
+.B sgroup
+表头 SGROUP
+保存的组名。若能获取且字段宽度允许，则为文本形式的组
+ID，否则为十进制表示。
+.TP
+.B sid
+表头 SID 参见
+.BR sess 。
+（别名
+.BR sess ", " session ）。
+.TP
+.B sig
+表头 PENDING 参见
+.BR pending 。
+（别名
+.BR pending ", " sig_pend ）。
+.TP
+.B sigcatch
+表头 CAUGHT 参见
+.BR caught 。
+（别名
+.BR caught ", " sig_catch ）。
+.TP
+.B sigignore
+表头 IGNORED 参见
+.BR ignored 。
+（别名
+.BR ignored ", " sig_ignore ）。
+.TP
+.B sigmask
+表头 BLOCKED 参见
+.BR blocked 。
+（别名
+.BR blocked ", " sig_block ）。
+.TP
+.B size
+表头 SIZE
+若进程写脏所有可写页并被换出，所需交换空间的近似量。此数值非常粗糙！
+.TP
+.B slice
+表头 SLICE 显示进程所属的 slice
+单元（若编译时包含 systemd 支持）。
+.TP
+.B spid
+表头 SPID 参见
+.BR lwp 。
+（别名
+.BR lwp ", " tid ）。
+.TP
+.B stackp
+表头 STACKP 进程栈底部（起始）的地址。
+.TP
+.B start
+表头 STARTED
+命令启动的时间。若进程启动不足 24
+小时，输出格式为 "HH:MM:SS"，否则为 "\ \
+Mmm\ dd"（Mmm 为三字母月份名）。另参见
+.BR bsdstart ", " start ", " start_time ", and " stime 。
+.TP
+.B start_time
+表头 START
+进程的启动时间或日期。若进程不是在与
+.B ps
+调用同一年启动，则只显示年份；若不是同一天启动，则显示
+"MmmDD"；否则显示 "HH:MM"。另参见
+.BR bsdstart ", " start ", " lstart ", and "  stime 。
+.TP
+.B stat
+表头 STAT
+多字符进程状态。不同取值的含义参见
+.B "进程状态代码"
+一节。若只想显示首字符，另参见
+.BR s \ and \ state
+。
+.TP
+.B state
+表头 S 参见
+.BR s ".& (alias" \ s ）。
+.TP
+.B stime
+表头 STIME 参见 \fBstart_time\fR。（别名
+\fBstart_time\fR。）
+.TP
+.B suid
+表头 SUID 保存的用户 ID。（别名
+.BR svuid 。）
+.TP
+.B supgid
+表头 SUPGID 附加组的组 ID（若有）。参见
+.BR getgroups (2)。
+.TP
+.B supgrp
+表头 SUPGRP 附加组的组名（若有）。参见
+.BR getgroups (2)。
+.TP
+.B suser
+表头 SUSER
+保存的用户名。若能获取且字段宽度允许，则为文本形式的用户
+ID，否则为十进制 表示。（别名
+.BR svuser 。）
+.TP
+.B svgid
+表头 SVGID 参见
+.BR sgid 。
+（别名
+.BR sgid 。）
+.TP
+.B svuid
+表头 SVUID 参见
+.BR suid 。
+（别名
+.BR suid 。）
+.TP
+.B sz
+表头 SZ
+进程核心映像以物理页计的大小，包括文本、数据和栈空间。目前不包括设备映射，
+这一点可能变化。参见
+.BR vsz \ and \ rss 。
+.TP
+.B tgid
+表头 TGID 表示任务所属线程组的编号（别名
+.BR pid ）。
+即线程组首进程的进程 ID。
+.TP
+.B thcount
+表头 THCNT 参见
+.BR nlwp 。
+（别名
+.BR nlwp 。）
+进程拥有的内核线程数。
+.TP
+.B tid
+表头 TID 表示可调度实体的唯一编号（别名
+.BR spid ", " tid ）。
+该值也可能以其它形式出现：进程
+ID（pid）；进程组
+ID（pgrp）；会话首进程的会话
+ID（sid）；线程组首进程的线程组
+ID（tgid）；以及进程组首进程的 tty
+进程组 ID （tpgid）。
+.TP
+.B time
+表头 TIME 累计 CPU 时间，格式为
+"[DD\-]HH:MM:SS"。（别名
+.BR cputime 。）
+.TP
+.B timens
+表头 TIMENS 描述进程所属命名空间的唯一
+inode 号。参见
+.IR namespaces (7)。
+.TP
+.B times
+表头 TIME 以秒计的累计 CPU 时间（别名
+.BR cputimes ）。
+.TP
+.B tname
+表头 TTY 控制 tty（终端）。（别名
+.BR tt ", " tty ）。
+.TP
+.B tpgid
+表头 TPGID 进程所连接的
+tty（终端）上前台进程组的
+ID；若进程未连接到 tty，则为 \-1。
+.TP
+.B trs
+表头 TRS
+文本常驻集大小，即用于可执行代码的物理内存量。
+.TP
+.B tt
+表头 TT 控制 tty（终端）。（别名
+.BR tname ", " tty ）。
+.TP
+.B tty
+表头 TTY 控制 tty（终端）。（别名
+.BR tname ", " tt ）。
+.TP
+.B ucmd
+表头 CMD 参见
+.BR comm 。
+（别名
+.BR comm ", " ucomm ）。
+.TP
+.B ucomm
+表头 COMMAND 参见
+.BR comm 。
+（别名
+.BR comm ", " ucmd ）。
+.TP
+.B uid
+表头 UID 参见
+.BR euid 。
+（别名
+.BR euid ）。
+.TP
+.B uname
+表头 USER 参见
+.BR euser 。
+（别名
+.BR euser ", " user ）。
+.TP
+.B unit
+表头 UNIT 显示进程所属的
+unit（若编译时包含 systemd 支持）。
+.TP
+.B user
+表头 USER 参见
+.BR euser 。
+（别名
+.BR euser ", " uname ）。
+.TP
+.B userns
+表头 USERNS 描述进程所属命名空间的唯一
+inode 号。参见
+.IR namespaces (7)。
+.TP
+.B uss
+表头 USS
+唯一集大小，即未换出且不与其它任务共享的物理内存。
+.TP
+.B utsns
+表头 UTSNS 描述进程所属命名空间的唯一
+inode 号。参见
+.IR namespaces (7)。
+.TP
+.B uunit
+表头 UUNIT 显示进程所属的 user
+unit（若编译时包含 systemd 支持）。
+.TP
+.B vsize
+表头 VSZ 参见
+.BR vsz 。
+（别名
+.BR vsz ）。
+.TP
+.B vsz
+表头 VSZ 进程虚拟内存大小，以 KiB（1024
+字节）为单位。目前不包括设备映射，这一点
+可能变化。（别名
+.BR vsize ）。
+.TP
+.B wbytes
+表头 WBYTES
+该进程导致发送到存储层的字节数。
+.TP
+.B wcbytes
+表头 WCBYTES 被取消的写入字节数。
+.TP
+.B wchan
+表头 WCHAN 进程睡眠所在内核函数的名称。
+.TP
+.B wchars
+表头 WCHARS
+该任务已导致或将导致写入磁盘的字节数。
+.TP
+.B wops
+表头 WOPS 写 I/O 操作次数，即诸如
+.BR write "(2) and " pwrite (2)
+之类的系统调用。
+.SH "环境变量"
+下列环境变量可能影响
+.BR ps ：
+.TP 3
+.B COLUMNS
+覆盖默认显示宽度。
+.TP
+.B LINES
+覆盖默认显示高度。
+.TP
+.B PS_PERSONALITY
+设为
+posix、old、linux、bsd、sun、digital
+等之一（参见下文
+.B personality
+一节）。
+.TP
+.B CMD_ENV
+设为
+posix、old、linux、bsd、sun、digital
+等之一（参见下文
+.B personality
+一节）。
+.TP
+.B I_WANT_A_BROKEN_PS
+强制使用废弃的命令行解释方式。
+.TP
+.B LC_TIME
+日期格式。
+.TP
+.B LIBPROC_HIDE_KERNEL
+设为任意值即可隐藏通常由
+.B -e
+选项显示的内核线程。这等价于使用
+.B --ppid 2 -p 2 --deselect
+进行选择。在 BSD 模式下同样有效。
+.TP
+.B PS_COLORS
+目前尚不支持。
+.TP
+.B PS_FORMAT
+覆盖默认输出格式。可设为
+.B \-o
+选项所用类型的格式串。
+.B DefSysV
+和
+.B DefBSD
+这两个值尤为有用。
+.TP
+.B POSIXLY_CORRECT
+不要为忽略糟糕的"特性"找借口。
+.TP
+.B POSIX2
+设为 "on" 时行为与
+.BR POSIXLY_CORRECT
+相同。
+.TP
+.B UNIX95
+不要为忽略糟糕的"特性"找借口。
+.TP
+.B _XPG
+取消
+.BR CMD_ENV =\c
+.I irix
+的非标准行为。
+.PP
+一般来说，设置这些变量不是好主意。例外是
+.B CMD_ENV
+或
+.BR PS_PERSONALITY
+，在普通系统上可设为
+Linux。若不这样设置，
+.B ps
+会遵循 Unix98 标准中无用而糟糕的部分。
+.SH "PERSONALITY"
+.TP
+.B 390
+类似 OS/390 OpenEdition 的 \fBps\fR
+.TP
+.B aix
+类似 AIX 的 \fBps\fR
+.TP
+.B bsd
+类似 FreeBSD 的 \fBps\fR（完全非标准）
+.TP
+.B compaq
+类似 Digital Unix 的 \fBps\fR
+.TP
+.B debian
+类似旧版 Debian 的 \fBps\fR
+.TP
+.B digital
+类似 Tru64（原 Digital Unix，原 OSF/1）的 \fBps\fR
+.TP
+.B gnu
+类似旧版 Debian 的 \fBps\fR
+.TP
+.B hp
+类似 HP\-UX 的 \fBps\fR
+.TP
+.B hpux
+类似 HP\-UX 的 \fBps\fR
+.TP
+.B irix
+类似 Irix 的 \fBps\fR
+.TP
+.B linux
+***** \fBrecommended\fR *****
+.TP
+.B old
+类似最初的 Linux 的 \fBps\fR（完全非标准）
+.TP
+.B os390
+类似 OS/390 Open Edition 的 \fBps\fR
+.TP
+.B posix
+标准
+.TP
+.B s390
+类似 OS/390 Open Edition 的 \fBps\fR
+.TP
+.B sco
+类似 SCO 的 \fBps\fR
+.TP
+.B sgi
+类似 Irix 的 \fBps\fR
+.TP
+.B solaris2
+类似 Solaris 2+（SunOS 5）的 \fBps\fR
+.TP
+.B sunos4
+类似 SunOS 4（Solaris 1）的 \fBps\fR（完全非标准）
+.TP
+.B svr4
+标准
+.TP
+.B sysv
+标准
+.TP
+.B tru64
+类似 Tru64（原 Digital Unix，原 OSF/1）的 \fBps\fR
+.TP
+.B unix
+标准
+.TP
+.B unix95
+标准
+.TP
+.B unix98
+标准
+.SH BUGS
+字段 \fBbsdstart\fR 和 \fBstart\fR
+只显示英文的缩写月份名。字段 \fBlstart\fR 和
+\fBstime\fR
+显示配置区域设置中的缩写月份名，但由于各语言中
+缩写月份名和日名长度不同，可能超出列宽。
+.PP
+.SH "参见"
+.BR pgrep (1),
+.BR pstree (1),
+.BR top (1),
+.BR strftime (3),
+.BR proc (5)。
+.SH 标准
+本
+.B ps
+符合：
+.PP
+.PD 0
+.IP 1 4
+Single Unix Specification 第 2 版
+.IP 2 4
+The Open Group Technical Standard Base
+Specifications, Issue\ 6
+.IP 3 4
+IEEE Std 1003.1, 2004\ Edition
+.IP 4 4
+X/Open System Interfaces Extension [UP\
+XSI]
+.IP 5 4
+ISO/IEC 9945:2003
+.PD
+.SH 作者
+.B ps
+最初由
+.MT lankeste@\:fwi.\:uva.\:nl
+Branko Lankester
+.ME
+编写。
+.MT johnsonm@\:redhat.\:com
+Michael K. Johnson
+.ME
+对它做了大幅重写，以使用 proc
+文件系统，并改变了进程中的若干处理方式。
+.MT mjshield@\:nyx.\:cs.\:du.\:edu
+Michael Shields
+.ME
+加入了 pid 列表功能。
+.MT cblake@\:bbn.\:com
+Charles Blake
+.ME
+加入了多级排序、dirent
+风格的库、设备名到编号的 mmap
+映射数据库、直接在 System.map
+上进行的近似二分查找，以及大量的代码与文档清理。David
+Mossberger\-Tang 为 psupdate 编写了通用的
+BFD 支持。
+.MT albert@\:users.\:sf.\:net
+Albert Cahalan
+.ME
+为完整的 Unix98 和 BSD 支持重写了
+ps，并加了一些针对废弃语法和外来语法的
+权宜之计。
+.PP
+请将错误报告发送到
+.MT procps@\:freelists.\:org
+.ME 。
+无需（也不建议）订阅邮件列表。
+
+

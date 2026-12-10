@@ -1,0 +1,452 @@
+.TH IP 9 "2011年12月20日" "iproute2" "系统管理命令"
+.SH 名称
+ip \- 显示/操纵路由、网络设备、接口和隧道
+.SH 概述
+
+.ad l
+.in +8
+.ti -8
+.B ip
+.RI "[ " 选项 " ] " 对象 " { " 命令 " | "
+.BR help " }"
+.sp
+
+.ti -8
+.B ip
+.RB "[ " -force " ] "
+.BI "-batch " 文件名
+.sp
+
+.ti -8
+.IR 对象 " := { "
+.BR address " | " addrlabel " | " fou " | " help " | " ila " | " ioam " | "\
+ l2tp " | " link " | " macsec " | " maddress " | " monitor " | " mptcp " | "\
+ mroute " | " mrule " | " neighbor " | " neighbour " | " netconf " | "\
+ netns " | " nexthop " | " ntable " | " ntbl " | " route " | " rule " | "\
+ sr " | " tap " | " tcpmetrics " | " token " | " tunnel " | " tuntap " | "\
+ vrf " | " xfrm " }"
+.sp
+
+.ti -8
+.IR 选项 " := { "
+\fB\-V\fR[\fIersion\fR] |
+\fB\-h\fR[\fIuman-readable\fR] |
+\fB\-s\fR[\fI tatistics\fR] |
+\fB\-d\fR[\fIetails\fR] |
+\fB\-r\fR[\fIesolve\fR] |
+\fB\-iec\fR |
+\fB\-f\fR[\fIamily\fR] {
+.BR inet " | " inet6 " | " link " } | "
+\fB\-4\fR |
+\fB\-6\fR |
+\fB\-B\fR |
+\fB\-0\fR |
+\fB\-l\fR[\fIoops\fR] { \fBmaximum-addr-flush-attempts\fR } |
+\fB\-o\fR[\fIneline\fR] |
+\fB\-rc\fR[\fIvbuf\fR] [\fBsize\fR] |
+\fB\-t\fR[\fIimestamp\fR] |
+\fB\-ts\fR[\fIhort\fR] |
+\fB\-n\fR[\fIetns\fR] name |
+\fB\-N\fR[\fIumeric\fR] |
+\fB\-a\fR[\fIll\fR] |
+\fB\-c\fR[\fIolor\fR] |
+\fB\-br\fR[\fIief\fR] |
+\fB\-j\fR[son\fR] |
+\fB\-p\fR[retty\fR] }
+
+.SH 选项
+
+.TP
+.BR "\-V" , " -Version"
+打印
+.B ip
+工具的版本并退出。
+
+.TP
+.BR "\-h", " \-human", " \-human-readable"
+以人类可读的数值加上后缀的形式输出统计信息。
+
+.TP
+.BR "\-b", " \-batch " <文件名>
+从指定文件或标准输入读取命令并执行。
+第一次失败将导致 ip 终止。
+
+.TP
+.BR "\-force"
+在批处理模式下不因错误而终止 ip。如果执行命令期间出现任何错误，
+程序的返回码将非零。
+
+.TP
+.BR "\-s" , " \-stats" , " \-statistics"
+输出更多信息。若该选项出现两次或更多次，信息量随之增加。
+通常这些信息是统计数据或某些时间值。
+
+.TP
+.BR "\-d" , " \-details"
+输出更详细的信息。
+
+.TP
+.BR "\-l" , " \-loops " <次数>
+指定 "ip address flush" 逻辑在放弃之前最多尝试的循环次数，默认为 10。
+零（0）表示一直循环直到所有地址都被移除。
+
+.TP
+.BR "\-f" , " \-family " <协议族>
+指定要使用的协议族。协议族标识符可以是
+.BR "inet" , " inet6" , " bridge" ,  " mpls"
+或
+.BR link 。
+若未给出该选项，则从其他参数推测协议族。如果命令行其余部分提供的信息
+不足以推断协议族，
+.B ip
+将回退到默认协议族，通常是
+.B inet
+或
+.BR "any" 。
+.B link
+是一个特殊的协议族标识符，表示不涉及任何网络协议。
+
+.TP
+.B \-4
+等价于
+.BR "-family inet" 。
+
+.TP
+.B \-6
+等价于
+.BR "\-family inet6" 。
+
+.TP
+.B \-B
+等价于
+.BR "\-family bridge" 。
+
+.TP
+.B \-M
+等价于
+.BR "\-family mpls" 。
+
+.TP
+.B \-0
+等价于
+.BR "\-family link" 。
+
+.TP
+.BR "\-o" , " \-oneline"
+将每条记录输出在单独一行，用
+.B \(aq\e\(aq
+字符替换换行符。当你想用
+.BR wc (1)
+统计记录条数或用
+.BR grep (1)
+过滤输出时，这很方便。
+
+.TP
+.BR "\-r" , " \-resolve"
+使用系统的名称解析器打印 DNS 名称，而不是主机地址。
+
+.TP
+.BR "\-n" , " \-netns " <NETNS>
+将
+.B ip
+切换到指定的网络命名空间
+.IR NETNS 。
+实际上这只是简化了执行：
+
+.B ip netns exec
+.IR NETNS
+.B ip
+.RI "[ " 选项 " ] " 对象 " { " 命令 " | "
+.BR help " }"
+
+即：
+
+.B ip
+.RI "-n[etns] " NETNS " [ " 选项 " ] " 对象 " { " 命令 " | "
+.BR help " }"
+
+.TP
+.BR "\-N" , " \-Numeric"
+直接打印协议、作用域、dsfield 等的数值，而不是转换成人类可读的名称。
+
+.TP
+.BR "\-a" , " \-all"
+对所有对象执行指定命令，取决于该命令是否支持此选项。
+
+.TP
+.BR \-c [ color ][ = { always | auto | never }
+配置彩色输出。若省略参数或参数为
+.BR always ，
+则无论标准输出状态如何都启用彩色输出。若参数为
+.BR auto ，
+则先检查标准输出是否为终端再启用彩色输出。若参数为
+.BR never ，
+则禁用彩色输出。若多次指定，则以最后一次为准。若同时给出
+.B \-json
+则忽略该标志。
+
+所使用的调色板可受
+.BR COLORFGBG
+环境变量影响（参见
+.BR 环境变量 ）。
+.TP
+.BR "\-t" , " \-timestamp"
+使用 monitor 选项时显示当前时间。
+
+.TP
+.BR "\-ts" , " \-tshort"
+类似于
+.BR \-timestamp ，
+但使用较短的格式。
+
+.TP
+.BR "\-rc" , " \-rcvbuf" <大小>
+设置 netlink 套接字的接收缓冲区大小，默认为 1MB。
+
+.TP
+.BR "\-iec"
+以 IEC 单位打印人类可读的速率（例如 1Ki = 1024）。
+
+.TP
+.BR "\-br" , " \-brief"
+以表格形式仅打印基本信息，以便于阅读。目前该选项仅被
+.BR "ip addr show ", " ip link show " 与 " ip neigh show " 命令支持。
+
+.TP
+.BR "\-j", " \-json"
+以 JavaScript 对象表示法（JSON）输出结果。
+
+.TP
+.BR "\-p", " \-pretty"
+默认的 JSON 格式是紧凑的，更易于解析，但对多数用户来说不易阅读。
+该标志通过添加缩进来提高可读性。
+
+.TP
+.BR "\-echo"
+请求内核回传所应用的配置。
+
+.SH IP - 命令语法
+
+.SS
+.I 对象
+
+.TP
+.B address
+- 设备上的协议（IP 或 IPv6）地址。
+
+.TP
+.B addrlabel
+- 用于协议地址选择的标签配置。
+
+.TP
+.B fou
+- Foo-over-UDP 接收端口配置。
+
+.TP
+.B ila
+- 管理标识符定位地址（ILA）。
+
+.TP
+.B ioam
+- 管理 IOAM 命名空间和 IOAM 模式。
+
+.TP
+.B l2tp
+- 在 IP 之上隧道传输以太网（L2TPv3）。
+
+.TP
+.B link
+- 网络设备。
+
+.TP
+.B macsec
+- MACsec 设备配置。
+
+.TP
+.B maddress
+- 多播地址。
+
+.TP
+.B monitor
+- 监视 netlink 消息。
+
+.TP
+.B mptcp
+- 管理 MPTCP 路径管理器。
+
+.TP
+.B mroute
+- 多播路由缓存项。
+
+.TP
+.B mrule
+- 多播路由策略数据库中的规则。
+
+.TP
+.B neighbour
+- 管理 ARP 或 NDISC 缓存项。
+
+.TP
+.B netconf
+- 网络配置监视。
+
+.TP
+.B netns
+- 管理网络命名空间。
+
+.TP
+.B nexthop
+- 管理 nexthop 对象。
+
+.TP
+.B ntable
+- 管理邻居缓存的操作。
+
+.TP
+.B route
+- 路由表项。
+
+.TP
+.B rule
+- 路由策略数据库中的规则。
+
+.TP
+.B sr
+- 管理 IPv6 分段路由。
+
+.TP
+.B stats
+- 管理并显示接口统计信息。
+
+.TP
+.B tcp_metrics/tcpmetrics
+- 管理 TCP Metrics。
+
+.TP
+.B token
+- 管理带令牌的接口标识符。
+
+.TP
+.B tunnel
+- 在 IP 之上建立隧道。
+
+.TP
+.B tuntap
+- 管理 TUN/TAP 设备。
+
+.TP
+.B vrf
+- 管理虚拟路由与转发设备。
+
+.TP
+.B xfrm
+- 管理 IPSec 策略。
+
+.PP
+所有对象名称都可以写全称或缩写形式，例如
+.B address
+可以缩写为
+.B addr
+甚至
+.B a。
+
+.SS
+.I 命令
+
+指定对对象执行的动作。可选动作集合取决于对象类型。
+一般来说，可以对对象
+.BR "add" 、 " delete"
+和
+.B show
+（或
+.B list
+），但某些对象并不允许全部这些操作，或者还有一些额外的命令。
+.B help
+命令对所有对象都可用，它会打印出可用命令列表以及参数语法约定。
+.sp
+如果未给出命令，则假定使用某个默认命令，通常是
+.B list
+；如果该类对象无法列出，则为
+.BR "help" 。
+
+.SH 环境变量
+.TP
+.B COLORFGBG
+若已设置，其值用于检测背景色是深色还是浅色，并据此采用对比颜色。
+
+COLORFGBG 环境变量通常包含由分号分隔的两个或三个值；
+我们希望在两种情况下都取最后一个值。
+若该值为 0-6 或 8，则选择适合深色背景的颜色：
+
+COLORFGBG=";0" ip -c a
+
+.SH 退出状态
+命令成功时退出状态为 0，出现语法错误时为 1。
+如果内核报告了错误，则退出状态为 2。
+
+.SH "示例"
+.PP
+ip addr
+.RS 4
+显示分配给所有网络接口的地址。
+.RE
+.PP
+ip neigh
+.RS 4
+显示内核中当前的邻居表。
+.RE
+.PP
+ip link set x up
+.RS 4
+启用接口 x。
+.RE
+.PP
+ip link set x down
+.RS 4
+禁用接口 x。
+.RE
+.PP
+ip route
+.RS 4
+显示路由表中的路由。
+.RE
+
+.SH 历史
+.B ip
+由 Alexey N. Kuznetsov 编写，并在 Linux 2.2 中加入。
+.SH 相关命令
+.BR ip-address (8),
+.BR ip-addrlabel (8),
+.BR ip-fou (8),
+.BR ip-ioam (8),
+.BR ip-l2tp (8),
+.BR ip-link (8),
+.BR ip-macsec (8),
+.BR ip-maddress (8),
+.BR ip-monitor (8),
+.BR ip-mptcp (8),
+.BR ip-mroute (8),
+.BR ip-neighbour (8),
+.BR ip-netconf (8),
+.BR ip-netns (8),
+.BR ip-nexthop (8),
+.BR ip-ntable (8),
+.BR ip-route (8),
+.BR ip-rule (8),
+.BR ip-sr (8),
+.BR ip-stats (8),
+.BR ip-tcp_metrics (8),
+.BR ip-token (8),
+.BR ip-tunnel (8),
+.BR ip-vrf (8),
+.BR ip-xfrm (8)
+.br
+.RB "IP 命令参考 " ip-cref.ps
+.SH 报告缺陷
+请将任何缺陷报告给 Network Developers 邮件列表
+.B <netdev@vger.kernel.org>
+该列表是开发与维护工作的主要场所。
+你不必订阅该列表即可向其发送消息。
+
+.SH 作者
+原始 man 页作者 Michail Litvak <mci@owl.openwall.com>

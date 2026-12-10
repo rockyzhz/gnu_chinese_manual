@@ -1,0 +1,3887 @@
+.TH "SYSTEMCTL" "9" "" "systemd 259.9" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.nh
+.ad l
+.SH "名称"
+systemctl \- 控制 systemd 系统与服务管理器
+.SH "概述"
+.HP \w'\fBsystemctl\fR\ 'u
+\fBsystemctl\fR [选项...] 命令 [单元...]
+.SH "描述"
+.PP
+\fBsystemctl\fR
+可用于内省并控制 "systemd" 系统与服务管理器的状态。
+关于本工具所管理的基本概念与功能的介绍，请参见
+\fBsystemd\fR(1)。
+.SH "命令"
+.PP
+可识别的命令如下：
+.SS "单元命令（内省与修改）"
+.PP
+\fBlist\-units\fR [\fI模式\fR...]
+.RS 4
+列出
+\fBsystemd\fR
+当前在内存中拥有的单元。
+这包括被直接引用或通过依赖关系引用的单元、被应用程序以编程方式固定的单元，
+以及过去处于活动状态并已失败的单元。
+默认只显示处于活动状态、有待处理作业或已失败的单元，
+可用
+\fB\-\-all\fR
+选项改变这一点。
+若指定了一个或多个
+\fI模式\fR，则只显示匹配其中之一的单元。
+若还指定了
+\fB\-\-type=\fR
+和
+\fB\-\-state=\fR
+选项，显示的单元会进一步按这些条件过滤。
+.sp
+注意该命令不显示单元模板，只显示单元模板的实例。
+未实例化的单元模板不可运行，因此永远不会出现在该命令的输出中。
+具体来说，
+foo@\&.service
+永远不会出现在此列表中，除非它已被实例化，例如作为
+foo@bar\&.service。
+若要列出已安装的单元模板文件，请使用
+\fBlist\-unit\-files\fR
+（见下文）。
+.sp
+输出形式类似：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+  UNIT                         LOAD   ACTIVE SUB     DESCRIPTION
+  sys\-module\-fuse\&.device       loaded active plugged /sys/module/fuse
+  \-\&.mount                      loaded active mounted Root Mount
+  boot\-efi\&.mount               loaded active mounted /boot/efi
+  systemd\-journald\&.service     loaded active running Journal Service
+  systemd\-logind\&.service       loaded active running Login Service
+● user@1000\&.service            loaded failed failed  User Manager for UID 1000
+  \&...
+  systemd\-tmpfiles\-clean\&.timer loaded active waiting Daily Cleanup of Temporary Directories
+
+LOAD   = 反映单元定义是否被正确加载。
+ACTIVE = 单元的高层激活状态，即 SUB 的概括。
+SUB    = 单元的低层激活状态，取值取决于单元类型。
+
+共列出 123 个已加载单元。传入 \-\-all 还可查看已加载但未活动的单元。
+若要查看所有已安装的单元文件，请使用 \*(Aqsystemctl list\-unit\-files\*(Aq。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+若终端支持，则某个类型的标题和最后一个单元会被加下划线。
+被屏蔽、未找到或以其它方式失败的服务旁边会显示一个彩色圆点。
+.sp
+LOAD 列显示加载状态，取值为
+\fBloaded\fR、
+\fBnot\-found\fR、
+\fBbad\-setting\fR、
+\fBerror\fR、
+\fBmasked\fR 之一。
+ACTIVE 列显示单元的一般状态，取值如下：
+.RS 4
+.TP
+\fIactive\fR
+已启动、已绑定、已插入等，取决于单元类型。
+.TP
+\fIinactive\fR
+已停止、未绑定、未拔出等，取决于单元类型。
+.TP
+\fIfailed\fR
+与 \fBinactive\fR 类似，但单元以某种方式失败了（进程退出时返回错误码、崩溃、操作超时，或重启次数过多）。
+.TP
+\fIactivating\fR
+正在从 \fBinactive\fR 变为 \fBactive\fR。
+.TP
+\fIdeactivating\fR
+正在从 \fBactive\fR 变为 \fBinactive\fR。
+.TP
+\fImaintenance\fR
+单元为 \fBinactive\fR，且正在执行维护操作。
+.TP
+\fIreloading\fR
+单元为 \fBactive\fR，正在重新加载其配置。
+.TP
+\fIrefreshing\fR
+单元为 \fBactive\fR，正在其命名空间中激活新的挂载。
+.RE
+.sp
+SUB 列显示单元类型特定的详细状态，可能取值随单元类型而异。
+LOAD、ACTIVE 和 SUB 状态的取值列表并非固定不变，
+新的 systemd 版本可能既增加也删除某些取值。
+.sp
+.sp
+systemctl \-\-state=help
+命令可用于显示当前可能的取值集合。
+.sp
+这是默认命令。
+.RE
+.PP
+\fBlist\-automounts\fR [\fI模式\fR...]
+.RS 4
+列出当前在内存中的自动挂载单元，按挂载路径排序。
+若指定一个或多个
+\fI模式\fR，则只显示匹配其中之一的自动挂载单元。输出形式类似：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+WHAT        WHERE                    MOUNTED IDLE TIMEOUT UNIT
+/dev/sdb1   /mnt/test                no      120s         mnt\-test\&.automount
+binfmt_misc /proc/sys/fs/binfmt_misc yes     0            proc\-sys\-fs\-binfmt_misc\&.automount
+
+2 automounts listed\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+另见
+\fB\-\-show\-types\fR、
+\fB\-\-all\fR 和
+\fB\-\-state=\fR。
+.sp
+自 252 版本起新增。
+.RE
+.PP
+\fBlist\-paths\fR [\fI模式\fR...]
+.RS 4
+列出当前在内存中的路径单元，按路径排序。
+若指定一个或多个
+\fI模式\fR，则只显示匹配其中之一的路径单元。输出形式类似：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+PATH                           CONDITION         UNIT                               ACTIVATES
+/run/systemd/ask\-password      DirectoryNotEmpty systemd\-ask\-password\-plymouth\&.path systemd\-ask\-password\-plymouth\&.service
+/run/systemd/ask\-password      DirectoryNotEmpty systemd\-ask\-password\-wall\&.path     systemd\-ask\-password\-wall\&.service
+/var/cache/cups/org\&.cups\&.cupsd PathExists        cups\&.path                          cups\&.service
+
+3 paths listed\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+另见
+\fB\-\-show\-types\fR、
+\fB\-\-all\fR 和
+\fB\-\-state=\fR。
+.sp
+自 254 版本起新增。
+.RE
+.PP
+\fBlist\-sockets\fR [\fI模式\fR...]
+.RS 4
+列出当前在内存中的套接字单元，按监听地址排序。
+若指定一个或多个
+\fI模式\fR，则只显示匹配其中之一的套接字单元。输出形式类似：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+LISTEN           UNIT                        ACTIVATES
+kobject\-uevent 1 systemd\-udevd\-kernel\&.socket systemd\-udevd\&.service
+/dev/rfkill      systemd\-rfkill\&.socket       systemd\-rfkill\&.service
+\&...
+
+5 sockets listed\&.
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+注意：由于地址可能包含空格，该输出不适合以编程方式消费。
+.sp
+另见
+\fB\-\-show\-types\fR、
+\fB\-\-all\fR 和
+\fB\-\-state=\fR。
+.sp
+自 202 版本起新增。
+.RE
+.PP
+\fBlist\-timers\fR [\fI模式\fR...]
+.RS 4
+列出当前在内存中的定时器单元，按下次触发时间排序。
+若指定一个或多个
+\fI模式\fR，则只显示匹配其中之一的单元。输出形式类似：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+NEXT                         LEFT          LAST                         PASSED     UNIT                         ACTIVATES
+\-                            \-             Thu 2017\-02\-23 13:40:29 EST  3 days ago ureadahead\-stop\&.timer        ureadahead\-stop\&.service
+Sun 2017\-02\-26 18:55:42 EST  1min 14s left Thu 2017\-02\-23 13:54:44 EST  3 days ago systemd\-tmpfiles\-clean\&.timer systemd\-tmpfiles\-clean\&.service
+Sun 2017\-02\-26 20:37:16 EST  1h 42min left Sun 2017\-02\-26 11:56:36 EST  6h ago     apt\-daily\&.timer              apt\-daily\&.service
+Sun 2017\-02\-26 20:57:49 EST  2h 3min left  Sun 2017\-02\-26 11:56:36 EST  6h ago     snapd\&.refresh\&.timer          snapd\&.refresh\&.service
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+\fINEXT\fR
+显示定时器下次运行的时间。
+.sp
+\fILEFT\fR
+显示距离下次运行还有多长时间。
+.sp
+\fILAST\fR
+显示定时器上次运行的时间。
+.sp
+\fIPASSED\fR
+显示距离定时器上次运行已经过去多久。
+.sp
+\fIUNIT\fR
+显示定时器的名称。
+.sp
+\fIACTIVATES\fR
+显示定时器运行时所激活的服务的名称。
+.sp
+另见
+\fB\-\-all\fR
+和
+\fB\-\-state=\fR。
+.sp
+自 209 版本起新增。
+.RE
+.PP
+\fBis\-active \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+检查指定的单元中是否有处于活动状态（即正在运行）的。
+若至少有一个处于活动状态则返回退出码
+\fB0\fR
+，否则返回非零值。
+除非指定
+\fB\-\-quiet\fR，
+否则还会把当前单元状态打印到标准输出。
+.RE
+.PP
+\fBis\-failed \fR\fB[\fI模式\fR\&...]\fR
+.RS 4
+检查指定的单元中是否有处于 "failed" 状态的。
+若未指定单元，则检查是否存在失败的单元或排序循环，
+这对应于
+\fBis\-system\-running\fR
+返回的
+"degraded"
+状态。
+若至少有一个失败则返回退出码
+\fB0\fR
+，否则返回非零值。
+除非指定
+\fB\-\-quiet\fR，
+否则还会把当前单元或系统状态打印到标准输出。
+.sp
+自 197 版本起新增。
+.RE
+.PP
+\fBstatus\fR [\fI模式\fR\&...|\fIPID\fR\&...]
+.RS 4
+显示整个系统或一个或多个单元的运行时状态信息，随后是来自日志的最新日志数据。
+若未指定位置参数，且未用
+\fB\-\-type=\fR、
+\fB\-\-state=\fR 或
+\fB\-\-failed\fR
+给出单元过滤器，则显示整个系统的状态。
+若与
+\fB\-\-all\fR
+结合使用，则随后显示所有单元的状态。
+若指定了位置参数，则每个位置参数被视为要显示的单元名称、
+或匹配该模式的 glob 模式、或要显示其所属单元的 PID。
+使用
+\fB\-\-type=\fR、
+\fB\-\-state=\fR 或
+\fB\-\-failed\fR
+时，单元还会按 TYPE 和 ACTIVE 状态过滤。
+.sp
+该函数用于生成人类可读的输出。
+若需要计算机可解析的输出，请改用
+\fBshow\fR。
+默认该函数只显示 10 行输出，并将超出终端窗口的行省略显示。
+可用
+\fB\-\-lines\fR
+和
+\fB\-\-full\fR
+改变这一点，见上文。
+此外，
+\fBjournalctl \-\-unit=\fR\fB\fINAME\fR\fR
+或
+\fBjournalctl \-\-user\-unit=\fR\fB\fINAME\fR\fR
+使用了类似的消息过滤器，可能更方便。
+.sp
+注意该操作只显示
+\fI运行时\fR
+状态，即关于单元当前一次调用（若正在运行）
+或最近一次调用（若已不再运行且尚未从内存中释放）的信息。
+关于更早的调用、之前系统启动期间的调用，
+或已被释放出内存的先前调用的信息，
+可通过
+\fBjournalctl \-\-unit=\fR
+获取。
+.sp
+systemd 会隐式按需加载单元，因此仅运行
+\fBstatus\fR
+就会尝试加载某个文件。
+所以该命令对判断某物是否已被加载没有用。
+操作完成后单元也可能很快被卸载（若此后没有理由将其保留在内存中）。
+.PP
+\fB示例 1. systemctl status 的输出示例\fR
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+$ systemctl status bluetooth
+● bluetooth\&.service \- Bluetooth service
+   Loaded: loaded (/usr/lib/systemd/system/bluetooth\&.service; enabled; preset: enabled)
+   Active: active (running) since Wed 2017\-01\-04 13:54:04 EST; 1 weeks 0 days ago
+     Docs: man:bluetoothd(8)
+ Main PID: 930 (bluetoothd)
+   Status: "Running"
+    Tasks: 1
+   Memory: 648\&.0K
+      CPU: 435ms
+   CGroup: /system\&.slice/bluetooth\&.service
+           └─930 /usr/lib/bluetooth/bluetoothd
+
+Jan 12 10:46:45 example\&.com bluetoothd[8900]: Not enough free handles to register service
+Jan 12 10:46:45 example\&.com bluetoothd[8900]: Current Time Service could not be registered
+Jan 12 10:46:45 example\&.com bluetoothd[8900]: gatt\-time\-server: Input/output error (5)
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+圆点（"●"）在受支持的终端上使用颜色来一目了然地概括单元状态。
+除颜色之外，其形状也随状态而变化：
+"inactive"
+或
+"maintenance"
+是白色圆圈（"○"），
+"active"
+是绿色实心点（"●"），
+"deactivating"
+是白点，
+"failed"
+或
+"error"
+是红色叉号（"\(mu"），
+"reloading"
+或
+"refreshing"
+是绿色顺时针圆圈箭头（"↻"）。
+.sp
+输出中的 "Loaded:" 行会在单元已加载进内存时显示
+"loaded"。
+"Loaded:" 的其它可能取值包括：
+加载出问题时为
+"error"，
+未找到该单元的单元文件时为
+"not\-found"，
+无法解析某个必需的单元文件设置时为
+"bad\-setting"，
+单元文件被屏蔽时为
+"masked"。
+除显示单元文件路径外，该行还会显示使能状态。
+已使能的单元被包含在单元之间的依赖网络中，因而会在启动时
+或通过其它某种激活方式被启动。
+关于全部可能的使能状态（包括
+"masked"
+的定义），请参见
+\fBis\-enabled\fR
+命令的文档。
+.sp
+"Active:" 行显示活动状态，取值通常是
+"active"
+或
+"inactive"。
+取决于单元类型，active 可能表示已启动、已绑定、已插入等。
+单元也可能正处于状态转换过程中，报告
+"activating"
+或
+"deactivating"
+状态。
+当服务以某种方式失败（如崩溃、带错误码退出或超时）时会进入特殊的
+"failed"
+状态。
+一旦进入失败状态，原因会被记录以备日后查阅。
+.RE
+.PP
+\fBshow\fR [\fI模式\fR\&...|\fI作业\fR\&...]
+.RS 4
+显示一个或多个单元、作业或管理器自身的属性。
+若未指定参数，则显示管理器的属性。
+若指定单元名称，则显示该单元的属性；若指定作业 ID，则显示该作业的属性。
+默认抑制空属性，使用
+\fB\-\-all\fR
+可一并显示。
+要选择要显示的特定属性，请用
+\fB\-\-property=\fR。
+只要需要计算机可解析的输出，就应使用该命令。
+若需要格式化的人类可读输出，请使用
+\fBstatus\fR。
+.sp
+\fBsystemctl show\fR
+显示的许多属性直接对应于系统与服务管理器及其单元文件的配置设置。
+注意该命令显示的属性通常是原始配置设置的更底层、规范化版本，
+除配置之外还暴露运行时状态。
+例如，服务单元显示的属性包括该服务当前主进程的标识符
+"MainPID"
+（属于运行时状态），
+而时间设置始终以
+"&...USec"
+后缀作为属性暴露，
+即使相应的配置选项以
+"&...Sec"
+结尾，
+因为微秒是系统与服务管理器内部使用的规范化时间单位。
+.sp
+关于许多此类属性的细节，
+请参见支撑这些属性的 D-Bus 接口文档，即
+\fBorg.freedesktop.systemd1\fR(5)。
+.RE
+.PP
+\fBcat \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+显示一个或多个单元的后备文件。
+打印单元的 "fragment" 和 "drop\-ins"（源文件）。
+每个文件前都有一条包含文件名的注释。
+注意这显示的是磁盘上后备文件的内容，
+若单元文件已在磁盘上更新而自那以后未执行
+\fBdaemon\-reload\fR
+命令，
+则可能与系统管理器对这些单元的理解不一致。
+.sp
+自 209 版本起新增。
+.RE
+.PP
+\fBhelp \fR\fB\fI模式\fR\fR\fB\&...|\fR\fB\fIPID\fR\fR\fB\&...\fR
+.RS 4
+显示一个或多个单元的手册页（如果有）。
+若给出 PID，则显示该进程所属单元的手册页。
+.sp
+自 185 版本起新增。
+.RE
+.PP
+\fBlist\-dependencies\fR [\fI单元\fR...]
+.RS 4
+显示指定单元所要求和想要的单元。
+这会递归列出沿
+\fIRequires=\fR、
+\fIRequisite=\fR、
+\fIWants=\fR、
+\fIConsistsOf=\fR、
+\fIBindsTo=\fR 和
+\fIUpholds=\fR
+依赖关系追踪的单元。
+若未指定单元，则隐含
+default\&.target。
+.sp
+若指定了
+\fB\-\-type=\fR
+和
+\fB\-\-state=\fR
+选项，显示的单元会进一步按其过滤。
+注意此时无法使用树形结构，因此隐含
+\fB\-\-plain\fR。
+.sp
+默认只递归展开 target 单元。
+传入
+\fB\-\-all\fR
+时，其它所有单元也会被递归展开。
+.sp
+选项
+\fB\-\-reverse\fR、
+\fB\-\-after\fR、
+\fB\-\-before\fR
+可用于改变所显示的依赖关系类型。
+.sp
+注意该命令只列出服务管理器当前已加载到内存中的单元。
+特别地，该命令不适合获取某个特定单元的全部反向依赖，
+因为它不会列出当前未加载单元所声明的依赖关系。
+.sp
+自 198 版本起新增。
+.RE
+.PP
+\fBstart \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+启动（激活）命令行上指定的一个或多个单元。
+.sp
+注意单元 glob 模式会展开为当前内存中单元的名称。
+未活动且不处于失败状态的单元通常不在内存中，因此不会被任何模式匹配。
+此外，对于实例化的单元，systemd 通常在实例启动之前并不知晓其实例名称。
+因此用
+\fBstart\fR
+配合 glob 模式用途有限。
+另外也不考虑单元的次要别名。
+.sp
+选项
+\fB\-\-all\fR
+可用于同时操作被其它已加载单元引用的未活动单元。
+注意这与操作"所有"可能的单元并不相同，
+因为如上一段所述这样的列表本身定义不良。
+不过，若所有应匹配该模式的单元都被某个已知已加载的 target 引入，
+那么
+\fBsystemctl start \-\-all \fR\fB\fI模式\fR\fR
+可能是有用的。
+.RE
+.PP
+\fBstop \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+停止（停用）命令行上指定的一个或多个单元。
+.sp
+若单元不存在或禁止停止该单元（参见
+\fBsystemd.unit\fR(5)
+中的
+\fIRefuseManualStop=\fR），
+该命令将失败。
+若配置用于停止该单元的任何命令（\fIExecStop=\fR 等）失败，
+它\fI不会\fR失败，因为管理器仍会强制终止该单元。
+.sp
+若被停止的单元仍可被其它单元触发，则会显示一条包含触发单元名称的警告。
+可用
+\fB\-\-no\-warn\fR
+抑制该警告。
+.RE
+.PP
+\fBreload \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+要求命令行上列出的所有单元重新加载其配置。
+注意这会重载服务特定的配置，而不是 systemd 的单元配置文件。
+若希望 systemd 重载某个单元的配置文件，请使用
+\fBdaemon\-reload\fR
+命令。
+换句话说：以 Apache 为例，这会重载 Web 服务器中的 Apache
+\fBhttpd\.conf
+，而不是
+apache\&.service
+这个 systemd 单元文件。
+.sp
+该命令不应与
+\fBdaemon\-reload\fR
+命令混淆。
+.RE
+.PP
+\fBrestart \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+先停止再启动命令行上指定的一个或多个单元。
+若单元尚未运行，则会被启动。
+.sp
+注意用该命令重启单元并不一定会在再次启动前清空该单元的所有资源。
+例如按服务划分的文件描述符存储机制（参见
+\fBsystemd.service\fR(5)
+中的
+\fIFileDescriptorStoreMax=\fR）
+只要该单元还有待处理作业就会保持不变，
+只在单元完全停止且不再有待处理作业时才被清除。
+若希望重启时也清空文件描述符存储，
+应显式执行
+\fBsystemctl stop\fR
+命令后再执行
+\fBsystemctl start\fR。
+.RE
+.PP
+\fBtry\-restart \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+若命令行上指定的单元正在运行，则先停止再启动它们。
+若单元未运行则什么也不做。
+.RE
+.PP
+\fBreload\-or\-restart \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+若一个或多个单元支持重载则重载它们，否则改为先停止再启动。
+若单元尚未运行，则会被启动。
+.sp
+与
+\fB\-\-marked\fR
+结合使用时功能略有不同，见下文。
+.RE
+.PP
+\fBtry\-reload\-or\-restart \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+若一个或多个单元支持重载则重载它们，否则改为先停止再启动。
+若单元未运行则什么也不做。
+.sp
+自 229 版本起新增。
+.RE
+.PP
+\fBisolate \fR\fB\fI单元\fR\fR
+.RS 4
+启动命令行上指定的单元及其依赖，并停止其它所有单元，
+除非它们设置了
+\fBIgnoreOnIsolate=yes\fR
+（参见
+\fBsystemd.unit\fR(5)）。
+若给出没有扩展名的单元名称，则假定扩展名为
+"\&.target"。
+.sp
+该命令是危险的，因为它会立即停止新 target 中未启用的进程，
+其中可能包括你当前正在使用的图形环境或终端。
+.sp
+注意该操作只允许用于启用了
+\fBAllowIsolate=\fR
+的单元。详见
+\fBsystemd.unit\fR(5)
+以了解详情。
+.RE
+.PP
+\fBkill \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+向该单元的一个或多个进程发送 UNIX 进程信号。
+用
+\fB\-\-kill\-whom=\fR
+选择要向哪个进程发送信号。
+用
+\fB\-\-signal=\fR
+选择要发送的信号。
+与
+\fB\-\-kill\-value=\fR
+结合使用可入队一个带有关联值的 POSIX 实时信号。
+.RE
+.PP
+\fBclean \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+删除指定单元的配置、状态、缓存、日志、运行时或文件描述符存储数据。
+用
+\fB\-\-what=\fR
+选择要删除哪类资源。
+对服务单元，可用它删除通过
+\fIConfigurationDirectory=\fR、
+\fIStateDirectory=\fR、
+\fICacheDirectory=\fR、
+\fILogsDirectory=\fR
+和
+\fIRuntimeDirectory=\fR
+配置的目录，详见
+\fBsystemd.exec\fR(5)。
+它也可用于清除通过
+\fIFileDescriptorStoreMax=\fR
+启用的文件描述符存储，详见
+\fBsystemd.service\fR(5)。
+对定时器单元，若使用了
+\fIPersistent=\fR
+并选择了
+\fB\-\-what=state\fR，
+可用它清除持久化时间戳数据，详见
+\fBsystemd.timer\fR(5)。
+该命令只适用于使用上述设置的单元。
+若未指定
+\fB\-\-what=\fR，
+则删除缓存和运行时数据以及文件描述符存储
+（因为这三类资源通常是冗余的，且在单元下次调用时可重新生成）。
+多个值可用逗号分隔。
+注意必须先停止指定单元才能执行该操作。
+.sp
+\fB\-\-what=\fR 的可能取值及其对应的单元设置：
+.RS 4
+.TP
+"runtime"
+\fIRuntimeDirectory=\fR
+.TP
+"state"
+\fIStateDirectory=\fR
+.TP
+"cache"
+\fICacheDirectory=\fR
+.TP
+"logs"
+\fILogsDirectory=\fR
+.TP
+"configuration"
+\fIConfigurationDirectory=\fR
+.TP
+"fdstore"
+\fIFileDescriptorStorePreserve=\fR
+.TP
+"all"
+以上全部
+.TP
+"help"
+显示支持的值并退出
+.RE
+.sp
+自 243 版本起新增。
+.RE
+.PP
+\fBfreeze \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+使用 cgroup freezer 冻结命令行上指定的一个或多个单元。
+.sp
+冻结单元会使该单元对应的 cgroup 内所有进程被挂起。
+挂起意味着该单元的进程在解冻之前不会被调度到 CPU 上运行。
+注意该命令仅在使用统一 cgroup 层级结构的系统上受支持。
+在对该单元执行作业之前（例如停止该单元之前），单元会自动解冻。
+.sp
+自 246 版本起新增。
+.RE
+.PP
+\fBthaw \fR\fB\fI模式\fR\fR\fB\&...\fR
+.RS 4
+解冻（取消冻结）命令行上指定的一个或多个单元。
+.sp
+这是
+\fBfreeze\fR
+命令的逆操作，恢复该单元 cgroup 中进程的执行。
+.sp
+自 246 版本起新增。
+.RE
+.PP
+\fBset\-property \fR\fB\fI单元\fR\fR\fB \fR\fB\fI属性\fR\fR\fB=\fR\fB\fI值\fR\fR\fB\&...\fR
+.RS 4
+在运行时设置指定的单元属性（若受支持）。
+这允许在运行时更改配置参数属性，例如资源控制设置。
+并非所有属性都能在运行时更改，但许多资源控制设置
+（主要是
+\fBsystemd.resource-control\fR(5)
+中的那些）可以。
+更改会立即生效，并存储在磁盘上供以后启动使用，
+除非传入
+\fB\-\-runtime\fR，
+此时设置仅在下一次重启前有效。
+属性赋值的语法与单元文件中的赋值语法高度一致。
+.sp
+示例：
+\fBsystemctl set\-property foobar\&.service CPUWeight=200\fR
+.sp
+若指定单元看起来处于未活动状态，则更改只会按前述方式存储在磁盘上，
+因此将在该单元启动时生效。
+.sp
+注意该命令允许一次更改多个属性，这优于逐个设置。
+.sp
+示例：
+\fBsystemctl set\-property foobar\&.service CPUWeight=200 MemoryMax=2G IPAccounting=yes\fR
+.sp
+与单元文件配置设置一样，赋一个空值通常会把属性重置为默认值。
+.sp
+示例：
+\fBsystemctl set\-property avahi\-daemon\&.service IPAddressDeny=\fR
+.sp
+自 206 版本起新增。
+.RE
+.PP
+\fBbind\fR \fI单元\fR \fI路径\fR [\fI路径\fR]
+.RS 4
+把主机上的文件或目录绑定挂载到指定单元的挂载命名空间中。
+第一个路径参数是主机上的源文件或目录，
+第二个路径参数是单元挂载命名空间中的目标文件或目录。
+若省略后者，则单元挂载命名空间中的目标路径与主机上的源路径相同。
+与
+\fB\-\-read\-only\fR
+开关结合使用时会创建只读绑定挂载。
+与
+\fB\-\-mkdir\fR
+开关结合使用时会先创建目标路径，然后再应用挂载。
+.sp
+注意该选项目前仅支持在挂载命名空间中运行的单元
+（例如使用
+\fBRootImage=\fR、
+\fBPrivateMounts=\fR
+等的单元）。
+该命令支持绑定挂载目录、普通文件、设备节点、
+\fBAF_UNIX\fR
+套接字节点以及 FIFO。
+绑定挂载是临时的，当前单元进程退出后立即撤销。
+注意此处提到的命名空间（即绑定挂载被加入的命名空间）
+是主服务进程所在的命名空间。
+其它进程（由
+\fBExecReload=\fR、
+\fBExecStartPre=\fR
+等执行的进程）运行在不同的命名空间中。
+.sp
+若内核支持，选定目标上已有的任何挂载都会被新挂载替换。
+若不支持，则已有挂载会被覆盖挂载，但仍保持固定且不可访问。
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fBmount\-image\fR \fI单元\fR \fI映像\fR [\fI路径\fR [\fI分区名\fR:\fI挂载选项\fR]]
+.RS 4
+把主机上的映像挂载到指定单元的挂载命名空间中。
+第一个路径参数是主机上的源映像，
+第二个路径参数是单元挂载命名空间中的目标目录
+（即
+\fBRootImage=\fR/\fBRootDirectory=\fR
+之内）。
+随后的参数（如果有）解释为由分区名和该分区挂载选项的逗号分隔列表
+组成的、以冒号分隔的元组。
+其格式与服务
+\fBMountImages=\fR
+设置相同。
+与
+\fB\-\-read\-only\fR
+开关结合使用时会创建只读挂载。
+与
+\fB\-\-mkdir\fR
+开关结合使用时会先创建目标路径，然后再应用挂载。
+.sp
+注意该选项目前仅支持在挂载命名空间中运行的单元
+（即使用
+\fBRootImage=\fR、
+\fBPrivateMounts=\fR
+等的单元）。
+注意此处提到的、加入映像挂载的命名空间
+是主服务进程所在的命名空间。
+其它进程（由
+\fBExecReload=\fR、
+\fBExecStartPre=\fR
+等执行的进程）运行在不同的命名空间中。
+.sp
+若内核支持，选定目标上已有的任何挂载都会被新挂载替换。
+若不支持，则已有挂载会被覆盖挂载，但仍保持固定且不可访问。
+.sp
+示例：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+systemctl mount\-image foo\&.service /tmp/img\&.raw /var/lib/image root:ro,nosuid
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+systemctl mount\-image \-\-mkdir bar\&.service /tmp/img\&.raw /var/lib/baz/img
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fBservice\-log\-level\fR \fI服务\fR [\fI级别\fR]
+.RS 4
+若未给出
+\fI级别\fR
+参数，则打印服务
+\fI服务\fR
+报告的当前日志级别。
+.sp
+若提供了可选参数
+\fI级别\fR
+，则把该服务的当前日志级别改为
+\fI级别\fR。
+日志级别应为典型的 syslog 日志级别，即 0\&...7 范围内的值，
+或字符串
+\fBemerg\fR、
+\fBalert\fR、
+\fBcrit\fR、
+\fBerr\fR、
+\fBwarning\fR、
+\fBnotice\fR、
+\fBinfo\fR、
+\fBdebug\fR 之一，详见
+\fBsyslog\fR(3)。
+.sp
+该服务必须具有适当的
+\fIBusName=\fR\fI\fIdestination\fR\fR
+属性，并实现通用的
+\fBorg.freedesktop.LogControl1\fR(5)
+接口。
+（systemctl
+将使用通用 D\-Bus 协议访问 D\-Bus 名称
+\fIdestination\fR
+的
+org\&.freedesktop\&.LogControl1\&.LogLevel
+接口。）
+.sp
+自 247 版本起新增。
+.RE
+.PP
+\fBservice\-log\-target\fR \fI服务\fR [\fI目标\fR]
+.RS 4
+若未给出
+\fI目标\fR
+参数，则打印服务
+\fI服务\fR
+报告的当前日志目标。
+.sp
+若提供了可选参数
+\fI目标\fR
+，则把该服务的当前日志目标改为
+\fI目标\fR。
+日志目标应为下列字符串之一：
+\fBconsole\fR
+（把日志输出到服务的标准错误流）、
+\fBkmsg\fR
+（把日志输出到内核日志缓冲区）、
+\fBjournal\fR
+（使用原生日志协议把日志输出到
+\fBsystemd-journald.service\fR(8)）、
+\fBsyslog\fR
+（把日志输出到传统 syslog 套接字
+/dev/log）、
+\fBnull\fR
+（完全不输出日志）或
+\fBauto\fR
+（自动确定，通常在服务被交互式调用时等价于
+\fBconsole\fR，
+否则为
+\fBjournal\fR
+或
+\fBsyslog\fR）。
+.sp
+对大多数服务，只有少数日志目标才有意义。
+特别是大多数"普通"服务只应实现
+\fBconsole\fR、
+\fBjournal\fR
+和
+\fBnull\fR。
+其它选择只适用于在日志系统建立之前的极早期启动阶段就活跃的底层服务。
+.sp
+该服务必须具有适当的
+\fIBusName=\fR\fI\fIdestination\fR\fR
+属性，并实现通用的
+\fBorg.freedesktop.LogControl1\fR(5)
+接口。
+（systemctl
+将使用通用 D\-Bus 协议访问 D\-Bus 名称
+\fIdestination\fR
+的
+org\&.freedesktop\&.LogControl1\&.LogLevel
+接口。）
+.sp
+自 247 版本起新增。
+.RE
+.PP
+\fBreset\-failed [\fR\fB\fI模式\fR\fR\fB\&...]\fR
+.RS 4
+重置指定单元的
+"failed"
+状态；若未传入单元名称，则重置所有单元的状态。
+当单元以某种方式失败时（即进程以非零错误码退出、异常终止或超时），
+它会自动进入
+"failed"
+状态，其退出码和状态会被记录以供管理员内省，
+直到该服务被停止/重启或用本命令重置。
+.sp
+除重置单元的
+"failed"
+状态外，它还重置其它各种按单元划分的属性：
+所有单元类型的启动速率限制计数器被重置为零，
+服务单元的重启计数器同样如此。
+因此，若某单元的启动限制
+（由
+\fIStartLimitIntervalSec=\fR/\fIStartLimitBurst=\fR
+配置）被触及且该单元拒绝再次启动，
+用本命令可使其重新可启动。
+.RE
+.PP
+\fBwhoami [\fR\fB\fIPID\fR\fR\fB\&...]\fR
+.RS 4
+返回给定 PID 所引用的进程所属的单元（每行一个）。
+若未指定 PID，则返回
+\fBsystemctl\fR
+命令所在的单元。
+.sp
+自 254 版本起新增。
+.RE
+.SS "单元文件命令"
+.PP
+\fBlist\-unit\-files\fR [\fI模式\&...\fR]
+.RS 4
+列出系统中已安装的单元文件及其使能状态
+（由
+\fBis\-enabled\fR
+报告）。
+若指定一个或多个
+\fI模式\fR，则只显示名称匹配其中之一的单元文件
+（不支持匹配单元文件系统路径的模式）。
+.sp
+与
+\fBlist\-units\fR
+不同，该命令除显式实例化的单元外，还会列出模板单元。
+.sp
+自 233 版本起新增。
+.RE
+.PP
+\fBenable \fR\fB\fI单元\fR\fR\fB\&...\fR, \fBenable \fR\fB\fI路径\fR\fR\fB\&...\fR
+.RS 4
+启用一个或多个单元或单元实例。
+这会按照所指示单元文件的 [Install] 段所编码的内容创建一组符号链接。
+符号链接创建后，系统管理器配置会被重新加载
+（其方式等价于
+\fBdaemon\-reload\fR），
+以确保更改立即生效。
+注意这\fI不会\fR同时启动被启用的任何单元。
+若需要这样做，可将该命令与
+\fB\-\-now\fR
+开关结合使用，或稍后用适当的参数调用
+\fBstart\fR。
+注意在启用单元实例时（即形如
+foo@bar\&.service
+的单元），会在单元配置目录中创建与实例同名的符号链接，
+但它们指向实例所源自的那一个模板单元文件。
+.sp
+该命令接受有效的单元名称（此时会自动在各个单元文件目录中搜索相应名称的单元文件），
+或单元文件的绝对路径（此时直接读取这些文件）。
+若指定的单元文件位于常规单元文件目录之外，
+则会额外创建一个符号链接，把它链接到单元配置路径中，
+从而确保
+\fBstart\fR
+之类的命令请求时能找到它。
+链接单元文件所在的文件系统在 systemd 启动时必须可访问
+（例如
+/home/
+或
+/var/
+下的内容不允许，除非这些目录位于根文件系统上）。
+.sp
+该命令会打印所执行的文件系统操作。
+可用
+\fB\-\-quiet\fR
+抑制该输出。
+.sp
+注意该操作只创建单元文件 [Install] 段中建议的符号链接。
+虽然该命令是操作单元配置目录的推荐方式，
+管理员仍可自由在该目录下放置或移除符号链接以作额外更改。
+这对于创建偏离建议默认安装方式的配置尤其有用。
+这种情况下，管理员必须按需手动调用
+\fBdaemon\-reload\fR
+，以确保更改被计入。
+.sp
+对没有安装信息的单元使用该操作时，会显示一条相关警告。
+可用
+\fB\-\-no\-warn\fR
+抑制该警告。
+.sp
+启用单元不应与启动（激活）单元相混淆，后者由
+\fBstart\fR
+命令完成。
+启用与启动是正交的：单元可以启用而不启动，也可以启动而不启用。
+启用只是把单元挂接到各种建议的位置
+（例如使该单元在启动时自动运行，或在插入某类硬件时自动运行）。
+启动则实际会派生守护进程（服务单元情形）、
+绑定套接字（套接字单元情形），等等。
+.sp
+根据是否指定
+\fB\-\-system\fR、
+\fB\-\-user\fR、
+\fB\-\-runtime\fR
+或
+\fB\-\-global\fR，
+该命令分别为系统、仅为调用者用户、仅为本次系统启动、或所有用户以后所有登录启用该单元。
+注意最后一种情况下不会重新加载 systemd 守护进程配置。
+.sp
+对被屏蔽的单元使用
+\fBenable\fR
+不受支持，会导致错误。
+.RE
+.PP
+\fBdisable \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+禁用一个或多个单元。
+这会从单元配置目录中移除指向指定单元后备单元文件的所有符号链接，
+从而撤销
+\fBenable\fR
+或
+\fBlink\fR
+所做的任何更改。
+注意这会移除指向匹配单元文件的\fI所有\fR符号链接，
+包括手动创建的，而不仅仅是
+\fBenable\fR
+或
+\fBlink\fR
+实际创建的那些。
+注意虽然
+\fBdisable\fR
+撤销了
+\fBenable\fR
+的效果，但这两个命令在其它方面并不对称，
+因为
+\fBdisable\fR
+可能移除比先前对同一单元执行的
+\fBenable\fR
+所创建的更多的符号链接。
+.sp
+该命令只接受有效的单元名称，不接受单元文件路径。
+.sp
+除作为参数指定的单元外，
+被操作单元文件的 [Install] 段中
+\fIAlso=\fR
+设置里列出的所有单元也会被禁用。
+.sp
+该命令在操作完成后隐式重新加载系统管理器配置。
+注意该命令不会隐式停止被禁用的单元。
+若需要这样做，可将该命令与
+\fB\-\-now\fR
+开关结合使用，或稍后用适当的参数调用
+\fBstop\fR
+命令。
+.sp
+该命令会打印关于所执行文件系统操作（移除符号链接）的信息。
+可用
+\fB\-\-quiet\fR
+抑制该输出。
+.sp
+若某单元被禁用但其触发单元仍处于活动状态，则会显示一条包含触发单元名称的警告。
+可用
+\fB\-\-no\-warn\fR
+抑制该警告。
+.sp
+当该命令与
+\fB\-\-user\fR
+一起使用时，被操作的单元可能仍在全局作用域中处于启用状态，
+因而即便在用户作用域中成功禁用后仍会被自动启动。
+这种情况下会显示一条相关警告，可用
+\fB\-\-no\-warn\fR
+抑制。
+.sp
+该命令以与
+\fBenable\fR
+类似的方式遵循
+\fB\-\-system\fR、
+\fB\-\-user\fR、
+\fB\-\-runtime\fR、
+\fB\-\-global\fR
+和
+\fB\-\-no\-warn\fR。
+.sp
+自 238 版本起新增。
+.RE
+.PP
+\fBreenable \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+重新启用命令行上指定的一个或多个单元。
+这是
+\fBdisable\fR
+与
+\fBenable\fR
+的组合，
+用于把单元文件的启用符号链接重置为其 [Install] 段中配置的默认值。
+该命令只接受单元名称，不接受单元文件路径。
+.sp
+该命令在操作完成后隐式重新加载系统管理器配置。
+注意该命令不会隐式重启被禁用的单元。
+若需要这样做，可将该命令与
+\fB\-\-now\fR
+开关结合使用，或稍后用适当的参数调用
+\fBtry\-restart\fR
+命令。
+.sp
+自 238 版本起新增。
+.RE
+.PP
+\fBpreset \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+把命令行上指定的一个或多个单元文件的启用/禁用状态，
+重置为预设策略文件中配置的默认值。
+其效果与
+\fBdisable\fR
+或
+\fBenable\fR
+相同，取决于单元在预设文件中的列举方式。
+.sp
+用
+\fB\-\-preset\-mode=\fR
+控制单元是启用并禁用、只启用，还是只禁用。
+.sp
+若单元没有安装信息，本命令会静默忽略它。
+\fI单元\fR
+必须是真实的单元名称，任何别名名称都会被静默忽略。
+.sp
+关于预设策略格式的更多信息，请参见
+\fBsystemd.preset\fR(5)。
+.sp
+自 238 版本起新增。
+.RE
+.PP
+\fBpreset\-all\fR
+.RS 4
+把所有已安装的单元文件重置为预设策略文件中配置的默认值（见上文）。
+.sp
+用
+\fB\-\-preset\-mode=\fR
+控制单元是启用并禁用、只启用，还是只禁用。
+.sp
+自 215 版本起新增。
+.RE
+.PP
+\fBis\-enabled \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+检查指定的单元文件中是否有已启用的（与
+\fBenable\fR
+含义相同）。
+若至少有一个已启用则返回退出码 0，否则返回非零值。
+会打印当前的启用状态（见表）。
+要用
+\fB\-\-quiet\fR
+抑制该输出。
+要用
+\fB\-\-full\fR
+显示安装目标。
+.sp
+\fBis\-enabled\fR 的输出取值：
+.RS 4
+.TP
+"enabled"
+通过 \&.wants/、\&.requires/ 或 \fIAlias=\fR 符号链接启用
+（永久位于 /etc/systemd/system/ 或临时位于 /run/systemd/system/）。退出码 0。
+.TP
+"enabled\-runtime"
+同上，但为运行时启用。退出码 0。
+.TP
+"linked"
+通过一个或多个指向该单元文件的符号链接提供
+（永久位于 /etc/systemd/system/ 或临时位于 /run/systemd/system/），
+即使该单元文件可能位于单元文件搜索路径之外。退出码大于 0。
+.TP
+"linked\-runtime"
+同上，但为运行时链接。退出码大于 0。
+.TP
+"alias"
+该名称是别名（指向另一个单元文件的符号链接）。退出码 0。
+.TP
+"masked"
+完全被禁用，对其的任何启动操作都会失败
+（永久位于 /etc/systemd/system/ 或临时位于 /run/systemd/systemd/）。退出码大于 0。
+.TP
+"masked\-runtime"
+同上，但为运行时屏蔽。退出码大于 0。
+.TP
+"static"
+单元文件未启用，且 [Install] 单元文件段中没有启用相关设置。退出码 0。
+.TP
+"indirect"
+单元文件本身未启用，但其 [Install] 单元文件段中有非空的 \fIAlso=\fR 设置，
+列出了可能被启用的其它单元文件，
+或它通过 \fIAlso=\fR 中未指定的符号链接以别的名称存在别名。
+对模板单元文件，启用的实例与 \fIDefaultInstance=\fR 中指定的不同。退出码 0。
+.TP
+"disabled"
+单元文件未启用，但包含带安装说明的 [Install] 段。退出码大于 0。
+.TP
+"generated"
+单元文件由生成器工具动态生成。参见 \fBsystemd.generator\fR(7)。
+生成的单元文件不可启用，它们由各自的生成器隐式启用。退出码 0。
+.TP
+"transient"
+单元文件由运行时 API 动态创建。瞬态单元不可启用。退出码 0。
+.TP
+"bad"
+单元文件无效或发生了其它错误。
+注意 \fBis\-enabled\fR 实际不会返回该状态，而是打印一条错误信息。
+不过 \fBlist\-unit\-files\fR 打印的单元文件列表可能显示该状态。退出码大于 0。
+.TP
+"not\-found"
+单元文件不存在。退出码 4。
+.RE
+.sp
+自 238 版本起新增。
+.RE
+.PP
+\fBmask \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+屏蔽命令行上指定的一个或多个单元。
+这会把这些单元文件链接到
+/dev/null，使其无法启动。
+这是
+\fBdisable\fR
+的更强制版本，因为它禁止该单元的所有种类激活，包括启用和手动激活。
+请谨慎使用。
+该命令遵循
+\fB\-\-runtime\fR
+选项，仅临时屏蔽直到下次系统重启。
+\fB\-\-now\fR
+选项可用于确保这些单元也被停止。
+该命令只接受有效的单元名称，不接受单元文件路径。
+.sp
+注意这会在
+/etc/systemd/system/
+（未指定
+\fB\-\-runtime\fR
+时）或
+/run/systemd/system/
+（指定了
+\fB\-\-runtime\fR
+时）下按单元名称创建符号链接。
+若这些目录下已存在匹配的单元文件，该操作因此会失败。
+这意味着该操作主要对屏蔽厂商提供的单元有用
+（那些单元位于
+/usr/lib/systemd/system/
+而非上述两个目录），
+但通常不适用于本地创建的单元（那些单元通常恰好放在上述两个目录中）。
+\fB\-\-user\fR
+模式有类似限制，不过此时相关目录位于用户主目录下。
+.sp
+若某单元被屏蔽但其触发单元仍处于活动状态，则会显示一条包含触发单元名称的警告。
+可用
+\fB\-\-no\-warn\fR
+抑制该警告。
+.sp
+自 238 版本起新增。
+.RE
+.PP
+\fBunmask \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+取消屏蔽命令行上指定的一个或多个单元文件。
+这会撤销
+\fBmask\fR
+的效果。
+该命令只接受有效的单元名称，不接受单元文件路径。
+.sp
+自 238 版本起新增。
+.RE
+.PP
+\fBlink \fR\fB\fI路径\fR\fR\fB\&...\fR
+.RS 4
+把不在单元文件搜索路径中的单元文件链接到单元文件搜索路径。
+该命令接受单元文件的绝对路径。
+其效果可用
+\fBdisable\fR
+撤销。
+该命令的效果是使单元文件可用于
+\fBstart\fR
+之类的命令，尽管它并未直接安装在单元搜索路径中。
+链接单元文件所在的文件系统在 systemd 启动时必须可访问
+（例如
+/home/
+或
+/var/
+下的内容不允许，除非这些目录位于根文件系统上）。
+.sp
+自 233 版本起新增。
+.RE
+.PP
+\fBrevert \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+把一个或多个单元文件还原为厂商版本。
+该命令会删除修改指定单元的 drop\-in 配置文件，
+以及覆盖匹配厂商单元文件的任何用户自定义单元文件。
+具体来说，对于单元
+"foo\&.service"，
+会删除匹配的目录
+"foo\&.service\&.d/"
+及其中的全部文件，
+在持久配置目录和运行时配置目录
+（即
+/etc/systemd/system
+和
+/run/systemd/system）下都会删除；
+若该单元文件有厂商提供的版本（即位于
+/usr/
+下的单元文件），
+则覆盖它的任何持久或运行时单元文件也会被删除。
+注意若单元文件没有厂商提供的版本
+（即只在
+/etc/systemd/system
+或
+/run/systemd/system
+下定义，而不在
+/usr/
+下的单元文件中），
+则不会被删除。
+此外，若某单元被屏蔽，则会被取消屏蔽。
+.sp
+实际上，该命令可用于撤销用
+\fBsystemctl edit\fR、
+\fBsystemctl set\-property\fR
+和
+\fBsystemctl mask\fR
+所做的全部更改，
+使原始单元文件及其设置重新生效。
+.sp
+自 230 版本起新增。
+.RE
+.PP
+\fBadd\-wants \fR\fB\fI目标\fR\fR\fB \fR\fB\fI单元\fR\fR\fB\&...\fR, \fBadd\-requires \fR\fB\fI目标\fR\fR\fB \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+分别为指定
+\fI目标\fR
+的一个或多个单元添加
+"Wants="
+或
+"Requires="
+依赖。
+.sp
+该命令以与
+\fBenable\fR
+类似的方式遵循
+\fB\-\-system\fR、
+\fB\-\-user\fR、
+\fB\-\-runtime\fR
+和
+\fB\-\-global\fR。
+.sp
+自 217 版本起新增。
+.RE
+.PP
+\fBedit \fR\fB\fI单元\fR\fR\fB\&...\fR
+.RS 4
+编辑或替换 drop\-in 片段或主单元文件，以扩展或覆盖指定单元的定义。
+.sp
+根据是否指定
+\fB\-\-system\fR
+（默认）、
+\fB\-\-user\fR
+或
+\fB\-\-global\fR，
+该命令将作用于系统单元文件、调用者用户的单元文件，或所有用户共享的单元文件。
+.sp
+编辑器（参见下文"环境变量"一节）会在临时文件上启动，
+若编辑器成功退出，临时文件内容会写入真实位置。
+编辑完成后配置会被重新加载，
+等价于
+\fBsystemctl daemon\-reload \-\-system\fR
+或
+\fBsystemctl daemon\-reload \-\-user\fR。
+对于
+\fBedit \-\-global\fR，不执行重新加载，编辑结果仅对后续登录（或以其它方式请求重新加载之后）生效。
+.sp
+若指定
+\fB\-\-full\fR
+，则创建或编辑主单元文件的替代版本。
+否则创建或编辑一个 drop\-in 文件。
+.sp
+若指定
+\fB\-\-drop\-in=\fR
+，则使用给定的 drop\-in 文件名，而不是默认的
+override\&.conf\&.
+.sp
+该单元必须存在，即其主单元文件必须存在。
+若指定
+\fB\-\-force\fR
+，则忽略该要求，可创建新单元（配合
+\fB\-\-full\fR），
+或为不存在的单元创建 drop\-in。
+.sp
+若指定
+\fB\-\-runtime\fR
+，则更改临时性地在
+/run/
+中进行，并会在下次重启时丢失。
+.sp
+若指定
+\fB\-\-stdin\fR
+，则从标准输入读取新内容。
+在此模式下，文件的旧内容会被丢弃。
+.sp
+若临时文件在退出时为空，则取消对相关单元的修改。
+.sp
+注意该命令不能用于远程编辑单元，
+也不能临时编辑位于
+/etc/
+中的单元，因为它们优先于
+/run/。
+.sp
+自 218 版本起新增。
+.RE
+.PP
+\fBget\-default\fR
+.RS 4
+返回启动时进入的默认目标。
+这返回的是目标单元名
+default\&.target
+所别名（符号链接）指向的目标。
+.sp
+自 205 版本起新增。
+.RE
+.PP
+\fBset\-default \fR\fB\fI目标\fR\fR
+.RS 4
+设置启动时进入的默认目标。
+这会把
+default\&.target
+别名（符号链接）设置为指向给定目标单元。
+.sp
+自 205 版本起新增。
+.RE
+.SS "机器命令"
+.PP
+\fBlist\-machines\fR [\fI模式\fR...]
+.RS 4
+列出主机和所有正在运行的本地容器及其状态。
+若指定一个或多个
+\fI模式\fR，则只显示匹配其中之一的容器。
+.sp
+自 212 版本起新增。
+.RE
+.SS "作业命令"
+.PP
+\fBlist\-jobs \fR\fB[\fI模式\&...\fR]\fR
+.RS 4
+列出正在进行的作业。
+若指定一个或多个
+\fI模式\fR，则只显示匹配其中之一的单元的作业。
+.sp
+与
+\fB\-\-after\fR
+或
+\fB\-\-before\fR
+结合使用时，
+列表会附加每个作业在等待哪些其它作业、以及哪些作业在等待它的信息，见上文。
+.sp
+自 233 版本起新增。
+.RE
+.PP
+\fBcancel \fR\fB[\fI作业\fR\&...]\fR
+.RS 4
+按命令行上指定的数字作业 ID 取消一个或多个作业。
+若未指定作业 ID，则取消所有待处理作业。
+.sp
+自 233 版本起新增。
+.RE
+.SS "环境变量命令"
+.PP
+\fBsystemd\fR
+支持一个环境块，它会被传递给管理器所派生的进程。
+变量名可以包含 ASCII 字母、数字和下划线字符。
+变量名不能为空，也不能以数字开头。
+变量值中大多数字符都是允许的，但整个序列必须是有效的 UTF\-8。
+（注意像换行（\fBNL\fR）、制表符（\fBTAB\fR）
+或转义字符（\fBESC\fR）
+这类控制字符\fI是\fR
+有效的 ASCII，因此也是有效的 UTF\-8。）
+环境块的总长度限制为
+\fB_SC_ARG_MAX\fR
+值，由
+\fBsysconf\fR(3)
+定义。
+.PP
+\fBshow\-environment\fR
+.RS 4
+转储 systemd 管理器的环境块。
+这是传递给管理器所派生的所有进程的环境块。
+环境块会以直白形式转储，适合被大多数 shell 引用。
+若变量值中没有特殊字符或空白，则不做转义，
+赋值形式为
+"VARIABLE=value"。
+若存在空白或对 shell 有特殊含义的字符，
+则使用美元-单引号转义，赋值形式为
+"VARIABLE=$\*(Aqvalue\*(Aq"。
+已知
+\fBbash\fR(1)、
+\fBzsh\fR(1)、
+\fBksh\fR(1)
+以及
+\fBbusybox\fR(1) 的
+\fBash\fR(1)
+支持该语法，但
+\fBdash\fR(1)
+或
+\fBfish\fR(1)
+不支持。
+.sp
+注意这显示的是\fI生效的\fR
+环境块，即通过配置文件、环境生成器以及 IPC
+（即通过下文所述的
+\fBset\-environment\fR）
+配置的环境变量的组合。
+在派生单元进程的那一刻，该组合环境块还会与各单元的环境变量进一步合并，
+而后者在本命令中不可见。
+.RE
+.PP
+\fBset\-environment \fR\fB\fI变量=值\fR\fR\fB\&...\fR
+.RS 4
+设置命令行上指定的一个或多个服务管理器环境变量。
+若变量名和值不符合上面列出的规则，该命令将失败。
+.sp
+注意这操作的是一个与由服务管理器配置和环境生成器配置的环境块相分离的环境块。
+每当派生进程时，两个环境块会被合并（还会并入各服务的环境变量）并传给它。
+\fBshow\-environment\fR
+动词会显示合并后的环境块，见上文。
+.sp
+自 233 版本起新增。
+.RE
+.PP
+\fBunset\-environment \fR\fB\fI变量\fR\fR\fB\&...\fR
+.RS 4
+取消设置一个或多个 systemd 管理器环境变量。
+若只指定变量名，则无论其值如何都会被移除。
+若同时指定变量和值，则只有当变量具有该指定值时才会被移除。
+.sp
+注意这操作的是一个与由服务管理器配置和环境生成器配置的环境块相分离的环境块。
+每当派生进程时，两个环境块会被合并（还会并入各服务的环境变量）并传给它。
+\fBshow\-environment\fR
+动词会显示合并后的环境块，见上文。
+注意这意味着该命令不能用于取消服务管理器配置文件或生成器中定义的环境变量。
+.sp
+自 233 版本起新增。
+.RE
+.PP
+\fBimport\-environment\fR \fI变量\&...\fR
+.RS 4
+把客户端上设置的全部或部分环境变量导入 systemd 管理器的环境块。
+若传入环境变量名列表，则客户端侧的值会被导入管理器\*(Aqs 的环境块。
+若任何名称不是有效的环境变量名，
+或按上述规则其值无效，则会报错。
+若不传参数，则导入
+\fBsystemctl\fR
+进程继承的整个环境块。
+在此模式下，任何继承来的无效环境变量都会被静默忽略。
+.sp
+导入完整的继承环境块（不带参数调用本命令）已被弃用。
+shell 会设置几十个只在本地有意义、且只供 shell 的后代进程使用的变量。
+这类变量出现在全局环境块中会令其它进程困惑。
+.sp
+自 209 版本起新增。
+.RE
+.SS "管理器状态命令"
+.PP
+\fBdaemon\-reload\fR
+.RS 4
+重新加载 systemd 管理器配置。
+这会重新运行所有生成器（见
+\fBsystemd.generator\fR(7)），
+重新加载所有单元文件，并重建整个依赖树。
+在守护进程被重新加载期间，
+systemd 代表用户配置监听的全部套接字仍保持可访问。
+.sp
+该命令不应与
+\fBreload\fR
+命令混淆。
+.RE
+.PP
+\fBdaemon\-reexec\fR
+.RS 4
+重新执行 systemd 管理器。
+这会序列化管理器状态，重新执行进程并再次反序列化状态。
+除调试和软件包升级外，该命令用处不大。
+有时它可作为一种"重量级"的
+\fBdaemon\-reload\fR
+使用。
+在守护进程被重新执行期间，
+systemd 代表用户配置监听的全部套接字仍保持可访问。
+.RE
+.PP
+\fBlog\-level\fR [\fI级别\fR]
+.RS 4
+若未给出参数，则打印管理器当前的日志级别。
+若提供了可选参数
+\fI级别\fR
+，则把管理器当前的日志级别改为
+\fI级别\fR
+（接受与
+\fBsystemd\fR(1)
+中所述
+\fB\-\-log\-level=\fR
+相同的值）。
+.sp
+自 244 版本起新增。
+.RE
+.PP
+\fBlog\-target\fR [\fI目标\fR]
+.RS 4
+若未给出参数，则打印管理器当前的日志目标。
+若提供了可选参数
+\fI目标\fR
+，则把管理器当前的日志目标改为
+\fI目标\fR
+（接受与
+\fBsystemd\fR(1)
+中所述
+\fB\-\-log\-target=\fR
+相同的值）。
+.sp
+自 244 版本起新增。
+.RE
+.PP
+\fBservice\-watchdogs\fR [yes|no]
+.RS 4
+若未给出参数，则打印管理器当前的服务运行时看门狗状态。
+若提供了可选的布尔参数，
+则全局启用或禁用服务运行时看门狗（\fBWatchdogSec=\fR）
+和紧急动作（例如
+\fBOnFailure=\fR
+或
+\fBStartLimitAction=\fR），参见
+\fBsystemd.service\fR(5)。
+硬件看门狗不受此设置影响。
+.sp
+自 244 版本起新增。
+.RE
+.SS "系统命令"
+.PP
+\fBis\-system\-running\fR
+.RS 4
+检查系统是否处于可运行状态。
+当系统完全启动并正在运行（特别是不处于启动、关机或维护模式，
+且没有失败的服务）时返回成功（退出码 0），
+否则返回失败（退出码非零）。
+此外，当前状态会以简短字符串打印到标准输出，见下表。
+用
+\fB\-\-quiet\fR
+抑制该输出。
+.sp
+用
+\fB\-\-wait\fR
+可等待启动过程完成后再打印当前状态并返回相应的错误状态。
+若使用了
+\fB\-\-wait\fR，
+则不会报告
+\fIinitializing\fR
+或
+\fIstarting\fR
+状态，
+而是会阻塞直到达到更晚的状态（例如
+\fIrunning\fR
+或
+\fIdegraded\fR）。
+.sp
+\fBis\-system\-running\fR 的输出取值：
+.RS 4
+.TP
+\fIinitializing\fR
+早期启动，尚未到达 basic\&.target 或进入 \fImaintenance\fR 状态。退出码大于 0。
+.TP
+\fIstarting\fR
+后期启动，作业队列尚未首次变为空闲，或尚未到达某个 rescue 目标。退出码大于 0。
+.TP
+\fIrunning\fR
+系统完全可运行。退出码 0。
+.TP
+\fIdegraded\fR
+系统可运行，但有一个或多个单元失败。退出码大于 0。
+.TP
+\fImaintenance\fR
+rescue 或 emergency 目标处于活动状态。退出码大于 0。
+.TP
+\fIstopping\fR
+管理器正在关机。退出码大于 0。
+.TP
+\fIoffline\fR
+管理器未在运行。
+具体来说，当有不兼容的程序作为系统管理器（PID 1）运行时即为此状态。退出码大于 0。
+.TP
+\fIunknown\fR
+因资源不足或其它错误原因无法确定可运行状态。退出码大于 0。
+.RE
+.sp
+自 215 版本起新增。
+.RE
+.PP
+\fBdefault\fR
+.RS 4
+进入默认模式。
+这等价于
+\fBsystemctl isolate default\&.target\fR。
+该操作默认阻塞，可用
+\fB\-\-no\-block\fR
+请求异步行为。
+.RE
+.PP
+\fBrescue\fR
+.RS 4
+进入救援模式。
+这等价于
+\fBsystemctl isolate rescue\&.target\fR。
+该操作默认阻塞，可用
+\fB\-\-no\-block\fR
+请求异步行为。
+.RE
+.PP
+\fBemergency\fR
+.RS 4
+进入紧急模式。
+这等价于
+\fBsystemctl isolate emergency\&.target\fR。
+该操作默认阻塞，可用
+\fB\-\-no\-block\fR
+请求异步行为。
+.RE
+.PP
+\fBhalt\fR
+.RS 4
+关机并停止系统。
+这大体等价于
+\fBsystemctl start halt\&.target \-\-job\-mode=replace\-irreversibly \-\-no\-block\fR，
+但还会向所有用户发送 wall 消息。
+该命令是异步的；它会在停机操作入队后返回，不等待其完成。
+注意该操作只是在内核关机后停止操作系统内核，硬件保持通电。
+要关闭系统电源请使用
+\fBsystemctl poweroff\fR
+（见下文）。
+.sp
+若与
+\fB\-\-force\fR
+结合使用，将跳过关闭所有正在运行的服务，
+但所有进程会被杀死、所有文件系统会被卸载或以只读方式重新挂载，
+随后立即停止系统。
+若
+\fB\-\-force\fR
+被指定两次，则该操作会立即执行，不终止任何进程也不卸载任何文件系统。
+这可能导致数据丢失。
+注意当
+\fB\-\-force\fR
+被指定两次时，停机操作由
+\fBsystemctl\fR
+自身执行，并不联系系统管理器。
+这意味着即使系统管理器已崩溃，该命令也应成功。
+.sp
+若与
+\fB\-\-when=\fR
+结合使用，关机将在给定时间戳之后安排。
+而
+\fB\-\-when=cancel\fR
+将取消该关机。
+.RE
+.PP
+\fBpoweroff\fR
+.RS 4
+关机并关闭系统电源。
+这大体等价于
+\fBsystemctl start poweroff\&.target \-\-job\-mode=replace\-irreversibly \-\-no\-block\fR，
+但还会向所有用户发送 wall 消息。
+该命令是异步的；它会在关机操作入队后返回，不等待其完成。
+.sp
+该命令以与
+\fBhalt\fR
+类似的方式遵循
+\fB\-\-force\fR
+和
+\fB\-\-when=\fR。
+.RE
+.PP
+\fBreboot\fR
+.RS 4
+关机并重启系统。
+.sp
+该命令大体等价于
+\fBsystemctl start reboot\&.target \-\-job\-mode=replace\-irreversibly \-\-no\-block\fR，
+但还会向所有用户发送 wall 消息。
+该命令是异步的；它会在重启操作入队后返回，不等待其完成。
+.sp
+若给出开关
+\fB\-\-reboot\-argument=\fR，
+它会作为可选参数传给
+\fBreboot\fR(2)
+系统调用。
+.sp
+选项
+\fB\-\-boot\-loader\-entry=\fR、
+\fB\-\-boot\-loader\-menu=\fR
+和
+\fB\-\-firmware\-setup\fR
+可用于选择在重启\fI之后\fR执行什么，详见各选项的说明。
+.sp
+该命令以与
+\fBhalt\fR
+类似的方式遵循
+\fB\-\-force\fR
+和
+\fB\-\-when=\fR。
+.sp
+若已通过
+\fBkexec \-\-load\fR
+加载了新内核，则将执行
+\fBkexec\fR
+而非重启，
+除非设置了
+"SYSTEMCTL_SKIP_AUTO_KEXEC=1"。
+若已在
+"/run/nextroot/"
+上建立了新的根文件系统，则将执行
+\fBsoft\-reboot\fR
+而非重启，
+除非设置了
+"SYSTEMCTL_SKIP_AUTO_SOFT_REBOOT=1"。
+.sp
+自 246 版本起新增。
+.RE
+.PP
+\fBkexec\fR
+.RS 4
+通过
+\fBkexec\fR
+关机并重启系统。
+若尚未加载 kexec 内核，该命令会加载一个，否则失败。
+也可以通过单独的步骤提前加载内核，
+这在需要自定义 initrd 或额外的内核命令行选项时特别有用。
+可用
+\fB\-\-force\fR
+在没有 kexec 内核时继续执行，即执行普通重启。
+最后的重启步骤等价于
+\fBsystemctl start kexec\&.target \-\-job\-mode=replace\-irreversibly \-\-no\-block\fR。
+.sp
+为加载内核，会按照
+\m[blue]\fBUAPI\&.1 Boot Loader Specification\fR\m[]
+执行一次枚举并加载默认引导项。
+此步骤要成功，系统必须使用 UEFI 且引导项已适当配置。
+可用
+\fBbootctl list\fR
+列出引导项，参见
+\fBbootctl\fR(1)。
+.sp
+该命令是异步的；它会在重启操作入队后返回，不等待其完成。
+.sp
+该命令以与
+\fBhalt\fR
+类似的方式遵循
+\fB\-\-force\fR
+和
+\fB\-\-when=\fR。
+.sp
+若已通过
+\fBkexec \-\-load\fR
+加载了新内核，则在调用
+\fBreboot\fR
+时会执行
+\fBkexec\fR
+而非重启，
+除非设置了
+"SYSTEMCTL_SKIP_AUTO_KEXEC=1"。
+.RE
+.PP
+\fBsoft\-reboot\fR
+.RS 4
+关机并重启用户空间。
+这等价于
+\fBsystemctl start soft\-reboot\&.target \-\-job\-mode=replace\-irreversibly \-\-no\-block\fR。
+该命令是异步的；它会在重启操作入队后返回，不等待其完成。
+.sp
+该命令以与
+\fBhalt\fR
+类似的方式遵循
+\fB\-\-force\fR
+和
+\fB\-\-when=\fR。
+.sp
+该操作只重启用户空间，内核继续运行。
+详见
+\fBsystemd-soft-reboot.service\fR(8)。
+.sp
+若已在
+"/run/nextroot/"
+上建立了新的根文件系统，则在调用
+\fBreboot\fR
+时会执行
+\fBsoft\-reboot\fR
+而非重启，
+除非设置了
+"SYSTEMCTL_SKIP_AUTO_SOFT_REBOOT=1"。
+.sp
+自 254 版本起新增。
+.RE
+.PP
+\fBexit\fR [\fI退出码\fR]
+.RS 4
+请求服务管理器退出。
+这只对用户服务管理器（即与
+\fB\-\-user\fR
+选项配合使用）或在容器中受支持，
+其它情况下等价于
+\fBpoweroff\fR。
+该命令是异步的；它会在退出操作入队后返回，不等待其完成。
+.sp
+若传入了
+\fI退出码\fR
+，服务管理器将以该退出码退出。
+.sp
+自 227 版本起新增。
+.RE
+.PP
+\fBswitch\-root\fR [\fI根目录\fR [\fI初始化程序\fR]]
+.RS 4
+切换到不同的根目录，并在其下执行一个新的系统管理器进程。
+这用于 initrd 中，
+会从 initrd\*(Aqs 的系统管理器进程
+（也称 "init" 进程，PID 1）
+过渡到从实际主机根文件系统加载的主系统管理器进程。
+该调用接受两个参数：将作为新根目录的目录，
+以及其下要作为 PID 1 执行的新系统管理器二进制文件的路径。
+若两者都省略，或前者为空字符串，则默认为
+/sysroot/。
+若后者省略或为空字符串，则会自动搜索并使用 systemd 二进制文件作为服务管理器。
+若系统管理器路径被省略、为空字符串，或与 systemd 二进制文件路径相同，
+则 initrd\*(Aqs 的系统管理器进程的状态会被传递给主系统管理器，
+从而可以在之后内省 initrd 启动阶段所涉服务的状态。
+.sp
+自 209 版本起新增。
+.RE
+.PP
+\fBsleep\fR
+.RS 4
+使系统进入睡眠，通过
+\fBsuspend\fR、
+\fBhibernate\fR、
+\fBhybrid\-sleep\fR
+或
+\fBsuspend\-then\-hibernate\fR。
+使用哪种睡眠操作由
+\fBsystemd-logind.service\fR(8)
+自动选择。
+默认使用
+\fBsuspend\-then\-hibernate\fR，
+若不受支持则回退到
+\fBsuspend\fR
+再回退到
+\fBhibernate\fR。
+更多细节请参见
+\fBlogind.conf\fR(5)
+中的
+\fISleepOperation=\fR
+设置。
+该命令是异步的，会在睡眠操作成功入队后返回，
+不会等待睡眠/唤醒周期完成。
+.sp
+自 256 版本起新增。
+.RE
+.PP
+\fBsuspend\fR
+.RS 4
+挂起系统。
+这会触发特殊目标单元
+suspend\&.target
+的激活。
+该命令是异步的，会在挂起操作成功入队后返回，
+不会等待挂起/恢复周期完成。
+.sp
+若指定
+\fB\-\-force\fR
+且
+\fBsystemd\-logind\fR
+对该操作返回错误，则忽略该错误，
+直接通过启动目标单元再次尝试该操作。
+.RE
+.PP
+\fBhibernate\fR
+.RS 4
+使系统进入休眠。
+这会触发特殊目标单元
+hibernate\&.target
+的激活。
+该命令是异步的，会在休眠操作成功入队后返回，
+不会等待休眠/解冻周期完成。
+.sp
+该命令以与
+\fBsuspend\fR
+相同的方式遵循
+\fB\-\-force\fR。
+.RE
+.PP
+\fBhybrid\-sleep\fR
+.RS 4
+使系统进入休眠并挂起。
+这会触发特殊目标单元
+hybrid\-sleep\&.target
+的激活。
+该命令是异步的，会在混合睡眠操作成功入队后返回，
+不会等待睡眠/唤醒周期完成。
+.sp
+该命令以与
+\fBsuspend\fR
+相同的方式遵循
+\fB\-\-force\fR。
+.sp
+自 196 版本起新增。
+.RE
+.PP
+\fBsuspend\-then\-hibernate\fR
+.RS 4
+挂起系统，并在电量不足或
+systemd\-sleep\&.conf
+中指定的延迟过去后使其进入休眠。
+这会触发特殊目标单元
+suspend\-then\-hibernate\&.target
+的激活。
+该命令是异步的，会在混合睡眠操作成功入队后返回，
+不会等待睡眠/唤醒或休眠/解冻周期完成。
+.sp
+该命令以与
+\fBsuspend\fR
+相同的方式遵循
+\fB\-\-force\fR。
+.sp
+自 240 版本起新增。
+.RE
+.SS "参数语法"
+.PP
+上面列出的单元命令接受单个单元名称（记作
+\fI单元\fR）
+或多个单元指定（记作
+\fI模式\fR\&...）。
+在第一种情况下，必须给出带或不带后缀的单元名称。
+若未指定后缀（单元名称被"缩写"），systemctl 会追加一个合适的后缀，
+默认是
+"\&.service"，
+对于只作用于特定单元类型的命令则追加类型特定的后缀。
+例如：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl start sshd
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+与
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl start sshd\&.service
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+是等价的，以下两者亦然：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl isolate default
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+与
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl isolate default\&.target
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+注意指向设备节点的（绝对）路径会自动转换为设备单元名，
+其它（绝对）路径则转换为挂载单元名。
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl status /dev/sda
+# systemctl status /home
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+等价于：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl status dev\-sda\&.device
+# systemctl status home\&.mount
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+在第二种情况下，shell 风格的 glob 会与当前内存中所有单元的主名称匹配；
+带或不带后缀的字面单元名称则按第一种情况处理。
+这意味着字面单元名称总是恰好指代一个单元，
+但 glob 可能匹配零个单元，这不算错误。
+.PP
+glob 模式使用
+\fBfnmatch\fR(3)，
+因此遵循常规的 shell 风格 glob 规则，
+可使用
+"*"、"?" 和
+"[]"。
+更多细节参见
+\fBglob\fR(7)。
+模式与当前内存中单元的主名称匹配，
+不匹配任何内容的模式会被静默跳过。
+例如：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl stop "sshd@*\&.service"
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+将停止所有
+sshd@\&.service
+实例。
+注意单元的别名以及不在内存中的单元不参与 glob 展开。
+.PP
+对单元文件命令，指定的
+\fI单元\fR
+应为单元文件的名称（可缩写，见上文），或单元文件的绝对路径：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl enable foo\&.service
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+或
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+# systemctl link /path/to/foo\&.service
+.fi
+.if n \{\}
+.RE
+.\}
+.SH "选项"
+.PP
+可识别的选项如下：
+.PP
+\fB\-t\fR, \fB\-\-type=\fR
+.RS 4
+参数是一个以逗号分隔的单元类型列表，例如
+\fBservice\fR
+和
+\fBsocket\fR。
+用
+\fBlist\-units\fR、
+\fBlist\-dependencies\fR、
+\fBshow\fR
+或
+\fBstatus\fR
+列出单元时，只显示指定类型的单元。
+默认显示所有类型的单元。
+.sp
+作为特例，若某个参数是
+\fBhelp\fR，
+则打印允许值的列表并退出程序。
+.RE
+.PP
+\fB\-\-state=\fR
+.RS 4
+参数是一个以逗号分隔的单元 LOAD、SUB 或 ACTIVE 状态列表。
+用
+\fBlist\-units\fR、
+\fBlist\-dependencies\fR、
+\fBshow\fR
+或
+\fBstatus\fR
+列出单元时，只显示处于指定状态的单元。
+用
+\fB\-\-state=failed\fR
+或
+\fB\-\-failed\fR
+只显示失败的单元。
+.sp
+作为特例，若某个参数是
+\fBhelp\fR，
+则打印允许值的列表并退出程序。
+.sp
+自 206 版本起新增。
+.RE
+.PP
+\fB\-p\fR, \fB\-\-property=\fR
+.RS 4
+用
+\fBshow\fR
+命令显示单元/作业/管理器属性时，只显示参数中指定的属性。
+参数应为以逗号分隔的属性名列表，例如
+"MainPID"。
+除非指定，否则显示所有已知属性。
+若多次指定，则显示所有具有这些名称的属性。
+属性名实现了 shell 补全。
+.sp
+对管理器自身，
+\fBsystemctl \&show\fR
+会显示所有可用属性，其中大多数派生自或与
+\fBsystemd-system.conf\fR(5)
+中描述的选项密切相关。
+.sp
+单元的属性随单元类型而异，
+因此显示任意单元（即使是不存在的单元）也是列出该类型相关属性的一种方法。
+类似地，显示任意作业会列出与所有作业相关的属性。
+单元的属性文档见
+\fBsystemd.unit\fR(5)，
+以及各单元类型的手册页
+\fBsystemd.service\fR(5)、
+\fBsystemd.socket\fR(5) 等。
+.RE
+.PP
+\fB\-P\fR
+.RS 4
+等价于
+\fB\-\-value\fR
+\fB\-\-property=\fR，
+即显示属性值而不显示属性名和
+"="。
+注意使用一次
+\fB\-P\fR
+也会影响用
+\fB\-p\fR/\fB\-\-property=\fR
+列出的所有属性。
+.sp
+自 246 版本起新增。
+.RE
+.PP
+\fB\-a\fR, \fB\-\-all\fR
+.RS 4
+用
+\fBlist\-units\fR
+列出单元时，也显示未活动的单元和跟随其它单元的单元。
+显示单元/作业/管理器属性时，无论是否已设置都显示所有属性。
+.sp
+要列出文件系统中安装的所有单元，请改用
+\fBlist\-unit\-files\fR
+命令。
+.sp
+用
+\fBlist\-dependencies\fR
+列出单元时，递归显示所有依赖单元的依赖关系
+（默认只显示 target 单元的依赖关系）。
+.sp
+与
+\fBstatus\fR
+一起使用时，即使日志消息包含不可打印字符或非常长，也完整显示。
+默认情况下，含不可打印字符的字段会缩写为 "blob data"。
+（注意分页器可能会再次转义不可打印字符。）
+.RE
+.PP
+\fB\-r\fR, \fB\-\-recursive\fR
+.RS 4
+列出单元时，也显示本地容器的单元。
+本地容器的单元会以容器名为前缀，中间用单个冒号字符（"："）分隔。
+.sp
+自 212 版本起新增。
+.RE
+.PP
+\fB\-\-reverse\fR
+.RS 4
+用
+\fBlist\-dependencies\fR
+显示单元间的反向依赖关系，
+即跟随
+\fIWantedBy=\fR、
+\fIRequiredBy=\fR、
+\fIUpheldBy=\fR、
+\fIPartOf=\fR、
+\fIBoundBy=\fR
+类型的依赖关系，而不是
+\fIWants=\fR
+等。
+.sp
+自 203 版本起新增。
+.RE
+.PP
+\fB\-\-after\fR
+.RS 4
+与
+\fBlist\-dependencies\fR
+一起使用时，显示排在指定单元之前的单元。
+换句话说，递归列出跟随
+\fIAfter=\fR
+依赖关系的单元。
+.sp
+注意任何
+\fIAfter=\fR
+依赖都会自动镜像产生一个
+\fIBefore=\fR
+依赖。
+时间依赖可以显式指定，
+但也会为
+\fIWantedBy=\fR
+的目标单元（见
+\fBsystemd.target\fR(5)）
+以及其它指令（例如
+\fIRequiresMountsFor=\fR）
+隐式创建。
+显式和隐式引入的依赖都会由
+\fBlist\-dependencies\fR
+显示。
+.sp
+传给
+\fBlist\-jobs\fR
+命令时，对每个打印出的作业显示哪些其它作业在等待它。
+可与
+\fB\-\-before\fR
+结合使用，同时显示等待每个作业的作业以及每个作业所等待的作业。
+.sp
+自 203 版本起新增。
+.RE
+.PP
+\fB\-\-before\fR
+.RS 4
+与
+\fBlist\-dependencies\fR
+一起使用时，显示排在指定单元之后的单元。
+换句话说，递归列出跟随
+\fIBefore=\fR
+依赖关系的单元。
+.sp
+传给
+\fBlist\-jobs\fR
+命令时，对每个打印出的作业显示它在等待哪些其它作业。
+可与
+\fB\-\-after\fR
+结合使用，同时显示等待每个作业的作业以及每个作业所等待的作业。
+.sp
+自 212 版本起新增。
+.RE
+.PP
+\fB\-\-with\-dependencies\fR
+.RS 4
+与
+\fBstatus\fR、
+\fBcat\fR、
+\fBlist\-units\fR
+和
+\fBlist\-unit\-files\fR
+一起使用时，这些命令会打印所有指定单元以及这些单元的依赖关系。
+.sp
+选项
+\fB\-\-reverse\fR、
+\fB\-\-after\fR、
+\fB\-\-before\fR
+可用于改变所显示的依赖关系类型。
+.sp
+自 245 版本起新增。
+.RE
+.PP
+\fB\-l\fR, \fB\-\-full\fR
+.RS 4
+在
+\fBstatus\fR、
+\fBlist\-units\fR、
+\fBlist\-jobs\fR
+和
+\fBlist\-timers\fR
+的输出中，不省略单元名称、进程树条目、日志输出，也不截断单元描述。
+.sp
+此外，在
+\fBis\-enabled\fR
+的输出中显示安装目标。
+.RE
+.PP
+\fB\-\-value\fR
+.RS 4
+用
+\fBshow\fR
+打印属性时，只打印值，跳过属性名和
+"="。
+另见上文选项
+\fB\-P\fR。
+.sp
+自 230 版本起新增。
+.RE
+.PP
+\fB\-\-show\-types\fR
+.RS 4
+显示套接字时，显示套接字的类型。
+.sp
+自 202 版本起新增。
+.RE
+.PP
+\fB\-\-job\-mode=\fR
+.RS 4
+入队新作业时，该选项控制如何处理已入队的作业。
+其取值可以是
+"fail"、"lenient"、"replace"、"replace\-irreversibly"、"isolate"、
+"ignore\-dependencies"、"ignore\-requirements"、"flush"、"triggering"
+或
+"restart\-dependencies" 之一。
+默认为
+"replace"，
+但使用
+\fBisolate\fR
+命令时隐含
+"isolate"
+作业模式。
+.sp
+若指定
+"fail"，
+而对弱依赖的请求操作与待处理作业冲突
+（更确切地说：使一个已在待处理的启动作业被反转为停止作业，或反之），
+则该操作失败。
+.sp
+若指定
+"lenient"，
+而请求操作与任何活动/正在激活的单元冲突，则该操作失败。
+.sp
+若指定
+"replace"
+（默认），则任何冲突的待处理作业会按需被替换。
+.sp
+若指定
+"replace\-irreversibly"，
+则行为类似
+"replace"，
+但还会把新作业标记为不可逆。
+这会阻止以后冲突的事务替换这些作业
+（甚至在不可逆作业仍待处理时阻止其入队）。
+不可逆作业仍可用
+\fBcancel\fR
+命令取消。
+任何拉入
+shutdown\&.target
+的事务都应使用该作业模式。
+.sp
+"isolate"
+只对启动操作有效，会在启动指定单元时停止其它所有单元。
+使用
+\fBisolate\fR
+命令时总是使用该模式。
+.sp
+"flush"
+会在新作业入队时取消所有已入队的作业。
+.sp
+若指定
+"ignore\-dependencies"，
+则新作业会忽略所有单元依赖关系，操作立即执行。
+若传入该选项，被传入单元的任何必需单元都不会被拉入，
+任何顺序依赖关系也不会被遵守。
+这主要是给管理员用的调试和救援工具，不应由应用程序使用。
+.sp
+"ignore\-requirements"
+与
+"ignore\-dependencies"
+类似，但只忽略需求依赖关系，顺序依赖关系仍会被遵守。
+.sp
+"triggering"
+只能与
+\fBsystemctl stop\fR
+一起使用。
+在此模式下，指定单元以及触发它的任何活动单元都会被停止。
+关于触发单元的更多讨论，参见
+\fBsystemd.unit\fR(5)
+中
+\fITriggers=\fR
+的说明。
+.sp
+"restart\-dependencies"
+只能与
+\fBsystemctl start\fR
+一起使用。
+在此模式下，指定单元的依赖关系会收到重启传播，
+就像已为该单元入队了一个重启作业。
+.sp
+自 209 版本起新增。
+.RE
+.PP
+\fB\-T\fR, \fB\-\-show\-transaction\fR
+.RS 4
+入队单元作业时（例如
+\fBsystemctl start\fR
+调用或其它类似方式的效果），
+显示所有已入队作业的简要信息，
+既包括请求的作业，也包括因单元依赖关系而添加的作业。
+注意输出只包含请求事务中直接涉及的作业。
+作为已入队作业效果而运行的服务启动程序代码，可能会请求进一步拉入作业。
+这意味着所列作业的完成最终可能涉及比所列更多的作业。
+.sp
+自 242 版本起新增。
+.RE
+.PP
+\fB\-\-fail\fR
+.RS 4
+是
+\fB\-\-job\-mode=\fRfail\&.
+的简写。
+.sp
+与
+\fBkill\fR
+命令一起使用时，若没有单元被杀死，该操作会产生错误。
+.sp
+自 227 版本起新增。
+.RE
+.PP
+\fB\-\-check\-inhibitors=\fR
+.RS 4
+请求系统关机或睡眠状态时，该选项控制是否检查抑制锁。
+其取值可以是
+"auto"、"yes" 和
+"no"
+之一。
+默认为
+"auto"，
+这意味着 logind 会执行检查并遵守生效的抑制锁，
+但
+\fBsystemctl\fR
+只对交互式调用（即来自 TTY 的调用）做客户端侧检查，
+以便向用户返回更友好、更有信息量的错误。
+"no"
+会同时在
+\fBsystemctl\fR
+和
+\fBsystemd-logind\fR(8)
+中禁用检查。
+.sp
+应用程序可以建立抑制锁，以防止某些重要操作（如 CD 刻录）
+被系统关机或睡眠打断。
+任何用户都可以获取这些锁，特权用户可以覆盖这些锁。
+若获取了任何锁，关机和睡眠状态请求通常会失败
+（除非用
+"no"
+显式覆盖）。
+.sp
+选项
+\fB\-\-force\fR
+提供了覆盖抑制锁的另一种方式。
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fB\-i\fR
+.RS 4
+是
+\fB\-\-check\-inhibitors=no\fR
+的简写。
+.sp
+自 198 版本起新增。
+.RE
+.PP
+\fB\-\-dry\-run\fR
+.RS 4
+只打印将会执行的内容。
+目前受以下动词支持：
+\fBhalt\fR、
+\fBpoweroff\fR、
+\fBreboot\fR、
+\fBkexec\fR、
+\fBsuspend\fR、
+\fBhibernate\fR、
+\fBhybrid\-sleep\fR、
+\fBsuspend\-then\-hibernate\fR、
+\fBdefault\fR、
+\fBrescue\fR、
+\fBemergency\fR
+和
+\fBexit\fR。
+.sp
+自 236 版本起新增。
+.RE
+.PP
+\fB\-q\fR, \fB\-\-quiet\fR
+.RS 4
+抑制打印各种命令的结果，也抑制关于日志行被截断的提示。
+但不会抑制那些打印输出即为唯一结果的命令（如
+\fBshow\fR）的输出。
+错误始终会被打印。
+.RE
+.PP
+\fB\-v\fR, \fB\-\-verbose\fR
+.RS 4
+执行单元操作时显示单元日志输出。
+.sp
+自 258 版本起新增。
+.RE
+.PP
+\fB\-\-no\-warn\fR
+.RS 4
+不在下列情况中生成默认会显示的警告：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+在
+/proc/
+未挂载 procfs 的情况下调用
+\fBsystemctl\fR
+时，
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+对没有安装信息（即没有或为空的 [Install] 段）的单元使用
+\fBenable\fR
+或
+\fBdisable\fR
+时，
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+将
+\fBdisable\fR
+与
+\fB\-\-user\fR
+结合用于在全局作用域中已启用的单元时，
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+被
+\fBstop\fR 停止、
+\fBdisable\fR 禁用
+或
+\fBmask\fR 屏蔽
+的单元仍有活动触发单元时，
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.sp -1
+.IP \(bu 2.3
+.\}
+单元文件被更改而需要
+\fBdaemon\-reload\fR
+时。
+.RE
+.sp
+自 253 版本起新增。
+.RE
+.PP
+\fB\-\-no\-block\fR
+.RS 4
+不同步等待所请求的操作完成。
+若不指定该选项，作业会被验证、入队，并且
+\fBsystemctl\fR
+会等待单元的启动完成。
+传入该参数则只验证并入队。
+该选项不能与
+\fB\-\-wait\fR
+结合使用。
+.RE
+.PP
+\fB\-\-wait\fR
+.RS 4
+与
+\fBstart\fR
+或
+\fBrestart\fR
+一起使用时，同步等待已启动的单元再次终止。
+该选项不能与
+\fB\-\-no\-block\fR
+结合使用。
+注意若任何给定单元始终不终止（无论是自行结束还是被显式停止），
+则会永远等待；
+特别是使用
+"RemainAfterExit=yes"
+的服务。
+.sp
+与
+\fBis\-system\-running\fR
+一起使用时，等待启动过程完成后才返回。
+.sp
+与
+\fBkill\fR
+一起使用时，等待收到信号的单元终止。
+注意若任何给定单元始终不终止，则会永远等待。
+.sp
+自 232 版本起新增。
+.RE
+.PP
+\fB\-\-user\fR
+.RS 4
+与调用者的服务管理器通信，而不是系统的服务管理器。
+.RE
+.PP
+\fB\-\-system\fR
+.RS 4
+与系统的服务管理器通信。
+这是隐含的默认值。
+.RE
+.PP
+\fB\-\-failed\fR
+.RS 4
+列出处于失败状态的单元。
+这等价于
+\fB\-\-state=failed\fR。
+.sp
+自 233 版本起新增。
+.RE
+.PP
+\fB\-\-no\-wall\fR
+.RS 4
+在停止、关机和重启之前不发送 wall 消息。
+.RE
+.PP
+\fB\-\-global\fR
+.RS 4
+与
+\fBenable\fR
+和
+\fBdisable\fR
+一起使用时，操作全局的用户配置目录，
+即为所有用户以后的所有登录全局启用或禁用某个单元文件。
+.RE
+.PP
+\fB\-\-no\-reload\fR
+.RS 4
+与
+\fBenable\fR、
+\fBdisable\fR、
+\fBpreset\fR、
+\fBmask\fR
+或
+\fBunmask\fR
+一起使用时，执行更改后不隐式重新加载守护进程配置。
+.RE
+.PP
+\fB\-\-kill\-whom=\fR
+.RS 4
+与
+\fBkill\fR
+一起使用时，选择要向哪些进程发送 UNIX 进程信号。
+必须是
+\fBmain\fR、
+\fBcontrol\fR、
+\fBcgroup\fR
+或
+\fBall\fR
+之一，用于选择只终止主进程、控制进程、单元控制组中的所有进程，
+还是该单元的所有进程。
+单元的主进程是定义其生命周期的进程。
+单元的控制进程是由管理器调用以引发其状态变化的进程。
+例如，因服务单元的
+\fIExecStartPre=\fR、
+\fIExecStop=\fR
+或
+\fIExecReload=\fR
+设置而启动的所有进程都是控制进程。
+注意每个单元同一时刻只有一个控制进程，因为一次只执行一个状态变化。
+对
+\fIType=forking\fR
+类型的服务，管理器为
+\fIExecStart=\fR
+启动的初始进程是控制进程，
+而由它最终派生出的进程则被视为该单元的主进程（若能确定）。
+这与其它类型的服务单元不同：对那些单元，
+管理器为
+\fIExecStart=\fR
+派生的进程始终就是主进程本身。
+一个服务单元由零个或一个主进程、零个或一个控制进程
+以及属于该单元控制组的任意数量附加进程组成。
+不过并非所有单元类型都管理这些类型的进程。
+例如对挂载单元定义了控制进程（即
+/usr/bin/mount
+和
+/usr/bin/umount
+的调用），但没有定义主进程。
+若省略，默认为
+\fBall\fR，
+但若使用了
+\fB\-\-kill\-subgroup=\fR
+则默认为
+\fBcgroup\fR。
+.sp
+自 252 版本起新增。
+.RE
+.PP
+\fB\-\-kill\-value=\fR\fB\fI整数\fR\fR
+.RS 4
+与
+\fBkill\fR
+命令一起使用时，向指定进程入队一个信号，并附带指定的整数值参数。
+该操作仅适用于 POSIX 实时信号
+（即
+\fB\-\-signal=SIGRTMIN+\&...\fR
+或
+\fB\-\-signal=SIGRTMAX\-\&...\fR），
+并确保信号通过
+\fBsigqueue\fR(3)
+系统调用产生，而不是
+\fBkill\fR(3)。
+指定的值必须是 32 位有符号整数，
+可以十进制给出，
+也可以在带
+"0x"
+前缀时为十六进制、带
+"0o"
+前缀时为八进制、带
+"0b"
+前缀时为二进制。
+.sp
+若使用该选项，信号只会入队到该单元的控制进程或主进程，
+绝不会入队到属于该单元的其它进程，
+即
+\fB\-\-kill\-whom=all\fR
+只影响主进程和控制进程，而不影响其它进程。
+.sp
+自 254 版本起新增。
+.RE
+.PP
+\fB\-\-kill\-subgroup=\fR\fB\fI路径\fR\fR
+.RS 4
+指定一个控制组子路径，用于向其发送信号，配合
+\fBkill\fR
+命令使用。
+默认所选信号会送达该单元各 cgroup 的所有进程
+（以及主进程/控制进程（若在其外部）——但受
+\fB\-\-kill\-whom=\fR
+约束）。
+使用该选项则可以改为选择一个子组。
+该功能仅在
+\fB\-\-kill\-whom=\fR
+使用
+"cgroup"
+或
+"cgroup\-fail"
+时可用，
+事实上使用
+\fB\-\-kill\-subgroup=\fR
+时前者即为默认。
+.sp
+指定路径可以带斜杠前缀，也可以不带，
+有无该前缀没有影响，路径无论如何都相对于该单元的主控制组路径。
+.sp
+该功能仅在启用了控制组委派的单元上可用
+（参见
+\fBsystemd.resource-control\fR(5)
+中的
+\fIDelegate=\fR）。
+.sp
+自 258 版本起新增。
+.RE
+.PP
+\fB\-s\fR, \fB\-\-signal=\fR
+.RS 4
+与
+\fBkill\fR
+一起使用时，选择要发送给所选进程的信号。
+必须是众所周知的信号说明符之一，例如
+\fBSIGTERM\fR、
+\fBSIGINT\fR
+或
+\fBSIGSTOP\fR。
+若省略，默认为
+\fBSIGTERM\fR。
+.sp
+特殊值
+"help"
+会列出已知值并立即退出程序，
+特殊值
+"list"
+会列出已知值及其数值信号编号并立即退出程序。
+.RE
+.PP
+\fB\-\-what=\fR
+.RS 4
+选择调用
+\fBclean\fR
+命令时要删除的按单元划分的资源类型，见上文。
+其取值可以是
+\fBconfiguration\fR、
+\fBstate\fR、
+\fBcache\fR、
+\fBlogs\fR、
+\fBruntime\fR、
+\fBfdstore\fR
+之一，用于选择资源类型。
+该选项可多次指定，此时会删除所有指定的资源类型。
+也接受特殊值
+\fBall\fR
+作为指定全部六种资源类型的简写。
+若未指定该选项，默认是
+\fBcache\fR、
+\fBruntime\fR
+和
+\fBfdstore\fR
+的组合，
+即通常被认为是冗余且可在下次调用时重建的那三类资源。
+注意显式删除
+\fBfdstore\fR
+资源类型只有在
+\fIFileDescriptorStorePreserve=\fR
+选项启用时才有意义，
+因为否则文件描述符存储会在单元停止时自动清理。
+.sp
+自 243 版本起新增。
+.RE
+.PP
+\fB\-f\fR, \fB\-\-force\fR
+.RS 4
+与
+\fBenable\fR
+一起使用时，覆盖任何已存在的冲突符号链接。
+.sp
+与
+\fBedit\fR
+一起使用时，创建所有尚不存在的指定单元。
+.sp
+与
+\fBsuspend\fR、
+\fBhibernate\fR、
+\fBhybrid\-sleep\fR
+或
+\fBsuspend\-then\-hibernate\fR
+一起使用时，忽略
+\fBsystemd\-logind\fR
+返回的错误，
+直接通过启动相应单元执行该操作。
+.sp
+与
+\fBhalt\fR、
+\fBpoweroff\fR、
+\fBreboot\fR
+或
+\fBkexec\fR
+一起使用时，不关闭所有单元即执行所选操作。
+不过所有进程会被强制杀死，所有文件系统会被卸载或以只读方式重新挂载。
+因此这是一个请求立即重启的激烈但相对安全的选项。
+若这些操作（\fBkexec\fR 除外）中
+\fB\-\-force\fR
+被指定两次，则会立即执行，
+不终止任何进程也不卸载任何文件系统。
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB警告\fR
+.ps -1
+.br
+对这些操作中任意一个两次指定
+\fB\-\-force\fR
+可能导致数据丢失。
+注意当
+\fB\-\-force\fR
+被指定两次时，所选操作由
+\fBsystemctl\fR
+自身执行，并不联系系统管理器。
+这意味着即使系统管理器已崩溃，该命令也应成功。
+.sp .5v
+.RE
+.RE
+.PP
+\fB\-\-message=\fR
+.RS 4
+与
+\fBhalt\fR、
+\fBpoweroff\fR
+或
+\fBreboot\fR
+一起使用时，设置一条解释操作原因的简短消息。
+该消息会与默认的关机消息一起被记录。
+.sp
+自 225 版本起新增。
+.RE
+.PP
+\fB\-\-now\fR
+.RS 4
+与
+\fBenable\fR、
+\fBdisable\fR、
+\fBmask\fR
+或
+\fBreenable\fR
+一起使用时，
+在指定的单元文件操作成功后，还启动/停止/尝试重启这些单元。
+.sp
+自 220 版本起新增。
+.RE
+.PP
+\fB\-\-root=\fR
+.RS 4
+与
+\fBenable\fR/\fBdisable\fR/\fBis\-enabled\fR
+（及相关命令）一起使用时，查找单元文件时使用指定的根路径。
+若存在该选项，
+\fBsystemctl\fR
+将直接操作文件系统，
+而不是与
+\fBsystemd\fR
+守护进程通信来完成更改。
+.RE
+.PP
+\fB\-\-image=\fR\fB\fI映像\fR\fR
+.RS 4
+接受一个磁盘映像文件路径或块设备节点路径。
+若指定，则所有操作都应用于所指示磁盘映像中的文件系统。
+该选项与
+\fB\-\-root=\fR
+类似，但操作的是存储在磁盘映像或块设备中的文件系统。
+磁盘映像应只包含一个文件系统，
+或包含 GPT 分区表内的一组文件系统，
+遵循
+\m[blue]\fBUAPI\&.2 Discoverable Partitions Specification\fR\m[]。
+关于支持的磁盘映像的更多信息，
+参见
+\fBsystemd-nspawn\fR(1) 的同名开关。
+.sp
+自 252 版本起新增。
+.RE
+.PP
+\fB\-\-image\-policy=\fR\fB\fI策略\fR\fR
+.RS 4
+接受一个映像策略字符串，按
+\fBsystemd.image-policy\fR(7)
+所述。
+该策略在操作通过
+\fB\-\-image=\fR
+指定的磁盘映像时被强制执行，见上文。
+若未指定，默认为
+"*"
+策略，即使用映像中所有可识别的文件系统。
+.RE
+.PP
+\fB\-\-runtime\fR
+.RS 4
+与
+\fBenable\fR、
+\fBdisable\fR、
+\fBedit\fR
+（及相关命令）一起使用时，只做临时性更改，使其在下次重启时丢失。
+这意味着更改不会在
+/etc/
+的子目录中生效，而是在
+/run/
+中生效，即时效果相同，
+但由于后者会随重启丢失，更改也随之丢失。
+.sp
+类似地，与
+\fBset\-property\fR
+一起使用时，只做临时性更改，使其在下次重启时丢失。
+.RE
+.PP
+\fB\-\-preset\-mode=\fR
+.RS 4
+接受
+"full"（默认）、
+"enable\-only"、
+"disable\-only"
+之一。
+与
+\fBpreset\fR
+或
+\fBpreset\-all\fR
+命令一起使用时，
+控制单元是按预设规则同时禁用和启用、只启用，还是只禁用。
+.sp
+自 215 版本起新增。
+.RE
+.PP
+\fB\-n\fR, \fB\-\-lines=\fR
+.RS 4
+与
+\fBstatus\fR
+一起使用时，控制要显示的日志行数，从最近的开始计数。
+接受一个正整数参数，或 0 表示禁用日志输出。
+默认为 10。
+.RE
+.PP
+\fB\-o\fR, \fB\-\-output=\fR
+.RS 4
+与
+\fBstatus\fR
+一起使用时，控制所显示日志条目的格式。
+可用选项参见
+\fBjournalctl\fR(1)。
+默认为
+"short"。
+.RE
+.PP
+\fB\-\-firmware\-setup\fR
+.RS 4
+与
+\fBreboot\fR、
+\fBpoweroff\fR
+或
+\fBhalt\fR
+命令一起使用时，指示系统固件在下次启动时重启进入固件设置界面。
+注意该功能并非在所有系统上都可用。
+.sp
+自 220 版本起新增。
+.RE
+.PP
+\fB\-\-boot\-loader\-menu=\fR\fB\fI超时\fR\fR
+.RS 4
+与
+\fBreboot\fR、
+\fBpoweroff\fR
+或
+\fBhalt\fR
+命令一起使用时，指示系统引导加载器在下次启动时显示引导菜单。
+接受一个时间值参数，即菜单超时时间。
+传入零以禁用菜单超时。
+注意并非所有引导加载器都支持该功能。
+.sp
+自 242 版本起新增。
+.RE
+.PP
+\fB\-\-boot\-loader\-entry=\fR\fB\fIID\fR\fR
+.RS 4
+与
+\fBreboot\fR、
+\fBpoweroff\fR
+或
+\fBhalt\fR
+命令一起使用时，指示系统引导加载器在下次启动时引导进入特定的引导项。
+接受一个引导项标识符作为参数，
+或
+"help"
+以列出可用引导项。
+注意并非所有引导加载器都支持该功能。
+.sp
+自 242 版本起新增。
+.RE
+.PP
+\fB\-\-reboot\-argument=\fR
+.RS 4
+该开关与
+\fBreboot\fR
+一起使用。
+其取值与架构和固件相关。
+例如
+"recovery"
+可用于触发系统恢复，
+"fota"
+可用于触发
+\(lq固件空中升级\(rq。
+.sp
+自 246 版本起新增。
+.RE
+.PP
+\fB\-\-plain\fR
+.RS 4
+与
+\fBlist\-dependencies\fR、
+\fBlist\-units\fR
+或
+\fBlist\-machines\fR
+一起使用时，输出以列表而非树形打印，并省略圆点标记。
+.sp
+自 203 版本起新增。
+.RE
+.PP
+\fB\-\-timestamp=\fR
+.RS 4
+改变所打印时间戳的格式。
+可使用下列取值：
+.PP
+\fBpretty\fR（默认）
+.RS 4
+"Day YYYY\-MM\-DD HH:MM:SS TZ"
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fBunix\fR
+.RS 4
+"@seconds\-since\-the\-epoch"
+.sp
+自 251 版本起新增。
+.RE
+.PP
+\fBus\fR, \fBμs\fR
+.RS 4
+"Day YYYY\-MM\-DD HH:MM:SS\&.UUUUUU TZ"
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fButc\fR
+.RS 4
+"Day YYYY\-MM\-DD HH:MM:SS UTC"
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fBus+utc\fR, \fBμs+utc\fR
+.RS 4
+"Day YYYY\-MM\-DD HH:MM:SS\&.UUUUUU UTC"
+.sp
+自 248 版本起新增。
+.RE
+.sp
+自 247 版本起新增。
+.RE
+.PP
+\fB\-\-mkdir\fR
+.RS 4
+与
+\fBbind\fR
+一起使用时，在应用绑定挂载之前创建目标文件或目录。
+注意尽管该选项名称暗示它只适用于目录，
+但当待挂载对象不是目录而是普通文件、设备节点、套接字或 FIFO 时，
+该选项同样会创建要挂载覆盖的目标文件节点。
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fB\-\-marked\fR
+.RS 4
+只允许与
+\fBreload\-or\-restart\fR
+一起使用。
+为所有带 "needs\-restart" 标记的单元入队重启作业，
+为带 "needs\-reload" 标记的单元入队重载作业。
+当被标记为重载的单元不支持重载时，则改为入队重启。
+这些属性可用
+\fBset\-property Markers=\&...\fR
+设置。
+.sp
+除非使用
+\fB\-\-no\-block\fR，
+否则
+\fBsystemctl\fR
+会等待所入队的作业完成。
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fB\-\-read\-only\fR
+.RS 4
+与
+\fBbind\fR
+一起使用时，创建只读绑定挂载。
+.sp
+自 248 版本起新增。
+.RE
+.PP
+\fB\-\-drop\-in=\fR\fB\fI名称\fR\fR
+.RS 4
+与
+\fBedit\fR
+一起使用时，使用
+\fI名称\fR
+作为 drop\-in 文件名，而不是
+override\&.conf\&.
+.sp
+自 253 版本起新增。
+.RE
+.PP
+\fB\-\-when=\fR
+.RS 4
+与
+\fBhalt\fR、
+\fBpoweroff\fR、
+\fBreboot\fR
+或
+\fBkexec\fR
+一起使用时，把动作安排在给定时间戳执行，
+该时间戳应遵循
+\fBsystemd.time\fR(7)
+中 "PARSING TIMESTAMPS" 一节所记录的语法。
+特别地，若给出
+"show"，
+则显示当前已安排的动作，
+可通过传入空字符串或
+"cancel"
+取消它。
+"auto"
+会按维护窗口或未来一分钟来安排该动作。
+.sp
+指定的时间戳只是下界：它声明了所请求动作可能发生的最早时间点，
+即动作会尽快执行，但不会早于给定时间戳。
+它\fI不是\fR一个会被检查的条件，
+指定过去的时间戳也不是错误：此时动作会立即执行。
+这是有意为之，因为另一种做法会带来竞态和意外——请考虑
+\fB\-\-when=now\fR，
+在请求被处理时它必然指向过去，
+或
+\fB\-\-when=+50ms\fR，
+由于调度延迟它在请求发出前可能早已过去。
+在两种情况下所请求的动作仍会执行，因为用户就是这样要求的。
+.sp
+若不希望过去的时间戳导致动作被执行，
+必须在调用
+\fBsystemctl\fR
+之前显式检查。
+.sp
+自 254 版本起新增。
+.RE
+.PP
+\fB\-\-stdin\fR
+.RS 4
+与
+\fBedit\fR
+一起使用时，从标准输入读取文件内容，不启动编辑器。
+在此模式下，文件的旧内容会被完全替换。
+这便于用脚本"编辑"单元文件：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+$ systemctl edit \-\-drop\-in=limits\&.conf \-\-stdin some\-service\&.service <<EOF
+[Unit]
+AllowedCPUs=7,11
+EOF
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+在此模式下可以"编辑"多个 drop\-in；
+同样的内容会写入所有这些文件。
+.sp
+自 256 版本起新增。
+.RE
+.PP
+\fB\-H\fR, \fB\-\-host=\fR
+.RS 4
+远程执行该操作。
+指定要连接的主机名，或以
+"@"
+分隔的用户名和主机名。
+主机名之后可选地带有 ssh 监听的端口（以
+":"
+分隔），再之后可选地带有容器名（以
+"/"
+分隔），后者会直接连接到指定主机上的特定容器。
+这将使用 SSH 与远程的机器管理器实例通信。
+可用
+\fBmachinectl \-H \fR\fB\fI主机\fR\fR
+枚举容器名。
+IPv6 地址请放在方括号中。
+.RE
+.PP
+\fB\-M\fR, \fB\-\-machine=\fR
+.RS 4
+在本地容器上执行该操作。
+指定要连接的容器名，
+可选地以用户名加分隔符
+"@"
+为前缀以指定连接身份。
+若在容器名的位置使用特殊字符串
+"\&.host"，
+则连接到本地系统
+（这有助于连接到某个特定用户的用户总线：
+"\-\-user \-\-machine=lennart@\&.host"）。
+若不使用
+"@"
+语法，则以 root 用户身份连接。
+若使用
+"@"
+语法，则左边或右边之一可以省略（但不能都省略），
+此时隐含使用本地用户名和
+"\&.host"。
+.RE
+.PP
+\fB\-C\fR, \fB\-\-capsule=\fR
+.RS 4
+在 capsule 上执行该操作。
+指定要连接的 capsule 名称。
+关于 capsule 的详情参见
+\fBcapsule@.service\fR(5)。
+.sp
+自 256 版本起新增。
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+对特权操作不向用户询问认证信息。
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出送入分页器。
+.RE
+.PP
+\fB\-\-legend=\fR\fB\fI布尔值\fR\fR
+.RS 4
+启用或禁用图例（即列标题和带提示的页脚）的打印。
+默认打印图例，除非用
+\fB\-\-quiet\fR
+或类似方式禁用。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出。
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短版本字符串并退出。
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0，失败时返回非零失败码。
+.PP
+\fBsystemctl\fR
+使用 LSB 定义的返回码，见
+\m[blue]\fBLSB 3\&.0\&.0\fR\m[]。
+.sp
+LSB 返回码：
+.RS 4
+.TP
+\fB0\fR
+"program is running or service is OK"
+在 systemd 中表示：单元处于活动状态。
+.TP
+\fB1\fR
+"program is dead and /var/run pid file exists"
+在 systemd 中表示：单元\fI未\fR失败（供
+\fBis\-failed\fR
+使用）。
+.TP
+\fB2\fR
+"program is dead and /var/lock lock file exists"
+在 systemd 中表示：未使用。
+.TP
+\fB3\fR
+"program is not running"
+在 systemd 中表示：单元不处于活动状态。
+.TP
+\fB4\fR
+"program or service status is unknown"
+在 systemd 中表示：没有这样的单元。
+.RE
+.sp
+.PP
+LSB 服务状态与 systemd 单元状态的映射并不完美，
+因此最好不要依赖这些返回值，而应查找特定的单元状态和子状态。
+.SH "环境变量"
+.PP
+\fI$SYSTEMD_EDITOR\fR
+.RS 4
+编辑单元时使用的编辑器，优先于
+\fI$EDITOR\fR
+和
+\fI$VISUAL\fR。
+若
+\fI$SYSTEMD_EDITOR\fR、
+\fI$EDITOR\fR
+和
+\fI$VISUAL\fR
+都不存在，
+或其值为空字符串，或执行失败，
+systemctl 会按以下顺序尝试执行常见的编辑器：
+\fBeditor\fR(1)、
+\fBnano\fR(1)、
+\fBvim\fR(1)、
+\fBvi\fR(1)。
+.sp
+自 218 版本起新增。
+.RE
+.PP
+\fI$SYSTEMD_LOG_LEVEL\fR
+.RS 4
+所发出消息的最大日志级别
+（级别更高即更不重要的消息将被抑制）。
+接受以逗号分隔的值列表。
+每个值可以是（按重要性递减排列）
+\fBemerg\fR、
+\fBalert\fR、
+\fBcrit\fR、
+\fBerr\fR、
+\fBwarning\fR、
+\fBnotice\fR、
+\fBinfo\fR、
+\fBdebug\fR
+之一，或 0\&...7 范围内的整数。
+更多信息参见
+\fBsyslog\fR(3)。
+每个值可选地以
+\fBconsole\fR、
+\fBsyslog\fR、
+\fBkmsg\fR
+或
+\fBjournal\fR
+之一加冒号为前缀，
+以设置该特定日志目标的最大日志级别
+（例如
+\fBSYSTEMD_LOG_LEVEL=debug,console:info\fR
+表示除输出到控制台时按 info 级别外，其它均按 debug 级别记录）。
+注意全局最大日志级别优先于各目标的单独最大日志级别。
+.RE
+.PP
+\fI$SYSTEMD_LOG_COLOR\fR
+.RS 4
+布尔值。
+若为真，写入 tty 的消息将按优先级着色。
+.sp
+该设置仅在消息直接写入终端时有用，
+因为
+\fBjournalctl\fR(1)
+等显示日志的工具会自行按日志级别着色。
+.RE
+.PP
+\fI$SYSTEMD_LOG_TIME\fR
+.RS 4
+布尔值。
+若为真，控制台日志消息会带时间戳前缀。
+.sp
+该设置仅在消息直接写入终端或文件时有用，
+因为
+\fBjournalctl\fR(1)
+等显示日志的工具会自行根据条目元数据附加时间戳。
+.RE
+.PP
+\fI$SYSTEMD_LOG_LOCATION\fR
+.RS 4
+布尔值。
+若为真，消息会带上源文件名和行号前缀，标明消息的来源。
+.sp
+注意日志位置通常 anyways 会作为元数据附在日志条目上。
+不过在消息文本中直接包含它，在调试程序时仍然很方便。
+.RE
+.PP
+\fI$SYSTEMD_LOG_TARGET\fR
+.RS 4
+日志消息的目的地。可为
+\fBconsole\fR
+（记录到所附的 tty）、
+\fBconsole\-prefixed\fR
+（记录到所附的 tty，但带编码日志级别和 "facility" 的前缀，参见
+\fBsyslog\fR(3)）、
+\fBkmsg\fR
+（记录到内核环形日志缓冲区）、
+\fBjournal\fR
+（记录到日志）、
+\fBjournal\-or\-kmsg\fR
+（若日志可用则记录到日志，否则记录到 kmsg）、
+\fBauto\fR
+（自动确定合适的日志目标，默认值）、
+\fBnull\fR
+（禁用日志输出）之一。
+.RE
+.PP
+\fI$SYSTEMD_PAGER\fR, \fI$PAGER\fR
+.RS 4
+未给出
+\fB\-\-no\-pager\fR
+时使用的分页器。
+若设置了
+\fI$SYSTEMD_PAGER\fR
+则使用它，否则使用
+\fI$PAGER\fR。
+若
+\fI$SYSTEMD_PAGER\fR
+和
+\fI$PAGER\fR
+都未设置，
+则依次尝试一组常见的分页器实现，包括
+\fBless\fR(1)
+和
+\fBmore\fR(1)，
+直到找到一个。
+若未发现任何分页器实现，则不调用分页器。
+把这些环境变量设为空字符串或值
+"cat"
+等价于传入
+\fB\-\-no\-pager\fR。
+.sp
+注意：若未设置
+\fI$SYSTEMD_PAGERSECURE\fR，
+则
+\fI$SYSTEMD_PAGER\fR
+和
+\fI$PAGER\fR
+只能用于禁用分页器（用
+"cat"
+或
+""），其它情况下会被忽略。
+.RE
+.PP
+\fI$SYSTEMD_LESS\fR
+.RS 4
+覆盖传给
+\fBless\fR
+的选项（默认为
+"FRSXMK"）。
+.sp
+用户可能特别想修改两个选项：
+.PP
+\fBK\fR
+.RS 4
+该选项指示分页器在按下
+Ctrl+C
+时立即退出。
+若要让
+\fBless\fR
+自行处理
+Ctrl+C
+以切回分页器命令提示符，请取消该选项。
+.sp
+若
+\fI$SYSTEMD_LESS\fR
+的值不包含
+"K"，
+且调用的分页器是
+\fBless\fR，
+则
+Ctrl+C
+会被可执行文件忽略，需要由分页器处理。
+.RE
+.PP
+\fBX\fR
+.RS 4
+该选项指示分页器不向终端发送 termcap 初始化和反初始化字符串。
+默认设置了该选项，以便分页器退出后命令输出仍能在终端上保持可见。
+不过这会妨碍分页器的某些功能，特别是分页输出无法用鼠标滚动。
+.RE
+.sp
+注意设置常规的
+\fI$LESS\fR
+环境变量对 systemd 工具调用
+\fBless\fR
+没有影响。
+.sp
+更多讨论参见
+\fBless\fR(1)。
+.RE
+.PP
+\fI$SYSTEMD_LESSCHARSET\fR
+.RS 4
+覆盖传给
+\fBless\fR
+的字符集（默认为
+"utf\-8"，
+若确定调用的终端兼容 UTF\-8）。
+.sp
+注意设置常规的
+\fI$LESSCHARSET\fR
+环境变量对 systemd 工具调用
+\fBless\fR
+没有影响。
+.RE
+.PP
+\fI$SYSTEMD_PAGERSECURE\fR
+.RS 4
+常见的分页器命令如
+\fBless\fR(1)，
+除"分页"即滚动浏览输出之外，
+还支持打开或写入其它文件以及执行任意 shell 命令。
+当以提升的权限调用命令时，例如在
+\fBsudo\fR(8)
+或
+\fBpkexec\fR(1)
+之下，分页器就成为一道安全边界。
+必须确保只使用功能受限的程序作为分页器，
+且不允许打开或创建新文件、启动子进程等非预期的交互式功能。
+若分页器支持，可以按下述方式启用分页器的"安全模式"
+（大多数分页器并非按考虑这一点的方式编写）。
+建议在允许不受信任的用户以提升权限执行命令时，
+要么显式启用"安全模式"，
+要么用
+\fB\-\-no\-pager\fR
+或
+\fIPAGER=cat\fR
+完全禁用分页器。
+.sp
+该选项接受一个布尔参数。
+设为真时启用分页器的"安全模式"。
+在"安全模式"下，调用分页器时会设置
+\fBLESSSECURE=1\fR，
+这指示分页器禁用打开或创建新文件、启动新子进程的命令。
+目前已知只有
+\fBless\fR(1)
+理解该变量并实现了"安全模式"。
+.sp
+设为假时不对分页器施加任何限制。
+设置
+\fISYSTEMD_PAGERSECURE=0\fR
+或不将其从继承的环境中移除，可能允许用户执行任意命令。
+.sp
+当
+\fI$SYSTEMD_PAGERSECURE\fR
+未设置时，
+systemd 工具会尝试自动判断是否应启用"安全模式"以及分页器是否支持它。
+若有效 UID 与登录会话的所有者不同
+（参见
+\fBgeteuid\fR(2)
+和
+\fBsd_pid_get_owner_uid\fR(3)），
+或在
+\fBsudo\fR(8)
+或类似工具下运行时
+（\fI$SUDO_UID\fR
+已设置），则启用"安全模式"。
+在这些情况下会设置
+\fISYSTEMD_PAGERSECURE=1\fR
+，并且完全不会使用那些已知未实现"安全模式"的分页器。
+注意该自动检测只覆盖最常见的提权机制，其目的是提供便利。
+建议显式设置
+\fI$SYSTEMD_PAGERSECURE\fR
+或禁用分页器。
+.sp
+注意若要尊重
+\fI$SYSTEMD_PAGER\fR
+或
+\fI$PAGER\fR
+变量（而不仅仅是禁用分页器），
+则必须同时设置
+\fI$SYSTEMD_PAGERSECURE\fR。
+.RE
+.PP
+\fI$SYSTEMD_COLORS\fR
+.RS 4
+接受一个布尔参数。
+为真时，
+\fBsystemd\fR
+及相关工具会在输出中使用颜色，否则输出为单色。
+此外，该变量还可取下列特殊值之一：
+"16"、
+"256"，
+分别把颜色的使用限制为基本的 16 色或 256 色 ANSI 颜色。
+可指定该值以覆盖基于
+\fI$TERM\fR
+和控制台连接情况的自动判断。
+.RE
+.PP
+\fI$SYSTEMD_URLIFY\fR
+.RS 4
+该值必须是布尔值。
+控制是否在支持该功能的终端模拟器输出中生成可点击链接。
+可指定该值以覆盖
+\fBsystemd\fR
+基于
+\fI$TERM\fR
+和其它条件所作的判断。
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBjournalctl\fR(1), \fBloginctl\fR(1), \fBmachinectl\fR(1), \fBsystemd.unit\fR(5), \fBsystemd.resource-control\fR(5), \fBsystemd.special\fR(7), \fBwall\fR(1), \fBsystemd.preset\fR(5), \fBsystemd.generator\fR(7), \fBglob\fR(7)
+.SH "注意事项"
+.IP " 1." 4
+UAPI.1 Boot Loader Specification
+.RS 4
+\%https://uapi-group.org/specifications/specs/boot_loader_specification
+.RE
+.IP " 2." 4
+UAPI.2 Discoverable Partitions Specification
+.RS 4
+\%https://uapi-group.org/specifications/specs/discoverable_partitions_specification
+.RE
+.IP " 3." 4
+LSB 3.0.0
+.RS 4
+\%http://refspecs.linuxbase.org/LSB_3.0.0/LSB-PDA/LSB-PDA/iniscrptact.html
+.RE
+.IP " 4." 4
+建议其它工具按需设置并检查
+\fI$SUDO_UID\fR
+，把它当作一种通用接口。

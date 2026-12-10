@@ -1,0 +1,257 @@
+.TH "GROUPADD" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "系统管理命令"
+.nh
+.ad l
+.SH "名称"
+groupadd \- 创建一个新组
+.SH "概述"
+.HP \w'\fBgroupadd\fR\ \&'u
+\fBgroupadd\fR [\fIOPTIONS\fR] \fINEWGROUP\fR
+.SH "描述"
+.PP
+\fBgroupadd\fR
+命令使用命令行给出的值加上系统的默认值创建一个新的组账户。新组会按需写入系统文件。
+.PP
+组名只能包含大小写字母、数字、下划线或短横线，可以以美元符号结尾。组名开头不允许使用短横线。纯数字的组名以及名为 \&. 或 \&.\&. 的组名同样不允许。
+.PP
+在 Ubuntu 上，适用与 Debian 相同的限制，并额外要求组名不能是纯数字，包括八进制和十六进制写法。
+.PP
+组名最长为 32 个字符。
+.SH "选项"
+.PP
+适用于
+\fBgroupadd\fR
+命令的选项有：
+.PP
+\fB\-f\fR, \fB\-\-force\fR
+.RS 4
+该选项使命令在指定组已存在时直接以成功状态退出。与
+\fB\-g\fR
+一起使用且指定的 GID 已存在时，将另选一个（唯一的）GID（即关闭
+\fB\-g\fR
+的作用）。
+.RE
+.PP
+\fB\-g\fR, \fB\-\-gid\fR\ \&\fIGID\fR
+.RS 4
+组的 ID 数值。
+\fIGID\fR
+必须唯一，除非使用
+\fB\-o\fR
+选项。该值必须为非负数。默认使用大于或等于
+\fBGID_MIN\fR
+且大于所有其他组的最小 ID 值。
+.sp
+另见
+\fB\-r\fR
+选项以及
+\fBGID_MAX\fR
+的说明。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示帮助信息并退出。
+.RE
+.PP
+\fB\-K\fR, \fB\-\-key\fR\ \&\fIKEY\fR=\fIVALUE\fR
+.RS 4
+覆盖
+/etc/login\&.defs
+中的默认值（GID_MIN、GID_MAX 等）。可以指定多个
+\fB\-K\fR
+选项。
+.sp
+示例：
+\fB\-K\fR\ \&\fIGID_MIN\fR=\fI100\fR\ \&
+\fB\-K\fR\ \&\fIGID_MAX\fR=\fI499\fR
+.sp
+注意：
+\fB\-K\fR\ \&\fIGID_MIN\fR=\fI10\fR,\fIGID_MAX\fR=\fI499\fR
+尚不可用。
+.RE
+.PP
+\fB\-o\fR, \fB\-\-non\-unique\fR
+.RS 4
+允许创建使用已被占用的数值 ID 的组。因此对于该
+\fIGID\fR，
+到组
+\fINEWGROUP\fR
+的映射可能不是唯一的。
+.RE
+.PP
+\fB\-p\fR, \fB\-\-password\fR\ \&\fIPASSWORD\fR
+.RS 4
+定义组账户的初始密码。PASSWORD 应为加密后的形式，例如
+\fBcrypt \fR(3)
+返回的结果。
+.sp
+不使用该选项时，组账户将被锁定且未定义密码，即在系统账户文件
+/etc/group
+或
+/etc/gshadow
+的相应字段中只有一个感叹号。
+.sp
+\fB注意：\fR
+不推荐使用该选项，因为密码（或加密后的密码）会对列出进程的用户可见。
+.sp
+你应确保密码符合系统的密码策略。
+.RE
+.PP
+\fB\-r\fR, \fB\-\-system\fR
+.RS 4
+创建系统组。
+.sp
+新系统组的数字标识符在 login\&.defs 中定义的
+\fBSYS_GID_MIN\fR\-\fBSYS_GID_MAX\fR
+范围内选取，而不是
+\fBGID_MIN\fR\-\fBGID_MAX\fR。
+.RE
+.PP
+\fB\-R\fR, \fB\-\-root\fR\ \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，并使用
+\fICHROOT_DIR\fR
+目录中的配置文件。只支持绝对路径。
+.RE
+.PP
+\fB\-P\fR, \fB\-\-prefix\fR\ \&\fIPREFIX_DIR\fR
+.RS 4
+将更改应用到位于
+\fIPREFIX_DIR\fR
+目录下的根文件系统中的配置文件。该选项不执行 chroot，用于准备交叉编译目标。存在一些限制：不校验 NIS 和 LDAP 用户/组；PAM 认证使用宿主机的文件；不支持 SELINUX。
+.RE
+.PP
+\fB\-U\fR, \fB\-\-users\fR
+.RS 4
+以逗号分隔的用户名列表，作为该组的新增成员。
+.sp
+默认行为（未指定
+\fB\-g\fR、
+\fB\-N\fR
+和
+\fB\-U\fR
+选项时）由
+/etc/login\&.defs
+中的
+\fBUSERGROUPS_ENAB\fR
+变量定义。
+.RE
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的以下配置变量会改变本工具的行为：
+.PP
+\fBGID_MAX\fR（数值），\fBGID_MIN\fR（数值）
+.RS 4
+\fBuseradd\fR、
+\fBgroupadd\fR
+或
+\fBnewusers\fR
+创建普通组时使用的组 ID 范围。
+.sp
+\fBGID_MIN\fR
+（相应地
+\fBGID_MAX\fR）的默认值为 1000（相应地 60000）。
+.RE
+.PP
+\fBMAX_MEMBERS_PER_GROUP\fR（数值）
+.RS 4
+每个组条目中的最大成员数。达到上限时，会在
+/etc/group
+中开始一个新的组条目（行）（名称、密码和 GID 均相同）。
+.sp
+默认值为 0，表示组成员数量没有限制。
+.sp
+该特性（拆分组）可用来限制组文件中的行长。这对于确保 NIS 组的行不超过 1024 个字符很有用。
+.sp
+如果需要强制这样的限制，可以使用 25\&。
+.sp
+注意：并非所有工具（即使是 Shadow 工具集）都支持拆分组。除非确实需要，否则不应使用该变量。
+.RE
+.PP
+\fBSYS_GID_MAX\fR（数值），\fBSYS_GID_MIN\fR（数值）
+.RS 4
+\fBuseradd\fR、
+\fBgroupadd\fR
+或
+\fBnewusers\fR
+创建系统组时使用的组 ID 范围。
+.sp
+\fBSYS_GID_MIN\fR
+（相应地
+\fBSYS_GID_MAX\fR）的默认值为 101（相应地
+\fBGID_MIN\fR\-1）。
+.RE
+.SH "文件"
+.PP
+/etc/group
+.RS 4
+组账户信息。
+.RE
+.PP
+/etc/gshadow
+.RS 4
+安全的组账户信息。
+.RE
+.PP
+/etc/login\&.defs
+.RS 4
+Shadow 密码套件配置。
+.RE
+.SH "注意事项"
+.PP
+你不能添加 NIS 或 LDAP 组。这必须在相应的服务器上完成。
+.PP
+如果组名在诸如 NIS 或 LDAP 这样的外部组数据库中已存在，
+\fBgroupadd\fR
+将拒绝创建该组。
+.SH "退出值"
+.PP
+\fBgroupadd\fR
+命令以下列值退出：
+.PP
+\fI0\fR
+.RS 4
+成功
+.RE
+.PP
+\fI2\fR
+.RS 4
+命令语法无效
+.RE
+.PP
+\fI3\fR
+.RS 4
+选项参数无效
+.RE
+.PP
+\fI4\fR
+.RS 4
+GID 已被使用（在未使用
+\fB\-o\fR
+时）
+.RE
+.PP
+\fI9\fR
+.RS 4
+组名已被使用
+.RE
+.PP
+\fI10\fR
+.RS 4
+无法更新组文件
+.RE
+.SH "相关命令"
+.PP
+\fBchfn\fR(1),
+\fBchsh\fR(1),
+\fBpasswd\fR(1),
+\fBgpasswd\fR(8),
+\fBgroupdel\fR(8),
+\fBgroupmod\fR(8),
+\fBlogin.defs\fR(5),
+\fBuseradd\fR(8),
+\fBuserdel\fR(8),
+\fBusermod\fR(8)\&.

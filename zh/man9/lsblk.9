@@ -1,0 +1,458 @@
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.TH "LSBLK" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.SH "名称"
+lsblk \- 列出块设备
+.SH "概述"
+.sp
+\fBlsblk\fP [选项] [\fI设备\fP...]
+.SH "描述"
+.sp
+\fBlsblk\fP 列出所有可用块设备或指定块设备的信息。
+\fBlsblk\fP 命令读取 \fBsysfs\fP 文件系统和 \fBudev db\fP 来收集信息。
+如果 udev db 不可用，或 \fBlsblk\fP 编译时未启用 udev 支持，
+则它尝试直接从块设备读取 LABEL、UUID 和文件系统类型。这种情况下需要 root 权限。
+.sp
+默认情况下，命令以树状格式打印所有块设备（RAM 磁盘除外）。
+如果某个设备与其他设备相关联，它可能在树中重复出现。
+对于较复杂的配置，推荐使用 \fB\-\-merge\fP 选项来收集设备分组并描述复杂的 N:M 关系。
+.sp
+树状输出（或 JSON 输出中的 \fBchildren[]\fP 数组）
+仅在输出中存在 NAME 列或使用了 \fB\-\-tree\fP 命令行选项时才启用。
+另见 \fB\-\-nodeps\fP 和 \fB\-\-list\fP 以控制树形格式。
+.sp
+默认输出以及 \fB\-\-fs\fP、\fB\-\-topology\fP 等选项的默认输出都可能发生变化。
+因此只要可能，就应避免在脚本中使用默认输出。
+在需要稳定输出的环境中，请始终用 \fB\-\-output\fP \fIcolumns\-list\fP 和
+\fB\-\-list\fP 明确定义预期的列。
+.sp
+使用 \fBlsblk \-\-list\-columns\fP 可获取所有可用列的列表。
+.sp
+注意 \fBlsblk\fP 可能在 udev 尚未掌握最近添加或修改的设备的全部信息时被执行。
+这种情况下推荐先使用 \fBudevadm settle\fP 再使用 \fBlsblk\fP，以与 udev 同步。
+.sp
+块设备与文件系统之间的关系并不总是一对一。
+一个文件系统可能使用多个块设备，或者同一个文件系统可能通过多条路径访问。
+这就是 \fBlsblk\fP 提供 MOUNTPOINT 和 MOUNTPOINTS（复数）两列的原因。
+MOUNTPOINT 列只显示一个挂载点（通常是该文件系统最后挂载的实例），
+MOUNTPOINTS 列则以多行单元格显示与该设备关联的所有挂载点。
+.SH "选项"
+.sp
+\fB\-A\fP, \fB\-\-noempty\fP
+.RS 4
+不打印空设备。
+.RE
+.sp
+\fB\-a\fP, \fB\-\-all\fP
+.RS 4
+禁用所有内置过滤器，同时列出空设备和 RAM 磁盘设备。
+.RE
+.sp
+\fB\-b\fP, \fB\-\-bytes\fP
+.RS 4
+以字节而不是人类可读格式打印大小。
+.sp
+默认情况下，尺寸所用的单位是字节，单位前缀是 2 的 10 次方（1024）次幂。
+为提高可读性，符号缩写会被截断显示，仅展示其首字母；
+例如 "1 KiB" 和 "1 MiB" 分别显示为 "1 K" 和 "1 M"，
+有意省略了属于这些缩写的 "iB"。
+.RE
+.sp
+\fB\-H\fP, \fB\-\-list\-columns\fP
+.RS 4
+列出可用列，与 \fB\-\-json\fP 或 \fB\-\-raw\fP 一起使用可得到机器可读格式的输出。
+.RE
+.sp
+\fB\-D\fP, \fB\-\-discard\fP
+.RS 4
+打印每个设备的丢弃能力（TRIM、UNMAP）信息。
+.RE
+.sp
+\fB\-d\fP, \fB\-\-nodeps\fP
+.RS 4
+不打印持有者设备或从属设备。例如，\fBlsblk \-\-nodeps /dev/sda\fP 只打印 sda 设备的信息。
+.RE
+.sp
+\fB\-E\fP, \fB\-\-dedup\fP \fI列\fP
+.RS 4
+使用 \fI列\fP 作为去重键，对输出树去重。
+如果该设备没有该键，或者该设备是分区且其父级整盘设备提供相同的键，
+则该设备始终会被打印。
+.sp
+常见用法是在系统的多路径设备上去重输出，例如 \fB\-E WWN\fP。
+.RE
+.sp
+\fB\-e\fP, \fB\-\-exclude\fP \fI列表\fP
+.RS 4
+排除由逗号分隔的主设备号 \fI列表\fP 指定的设备。
+注意若未指定 \fB\-\-all\fP，RAM 磁盘（major=1）默认被排除。
+该过滤器仅应用于顶层设备。
+对于 \fB\-\-list\fP 输出格式，这可能会令人困惑，因为设备的层次关系并不明显。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-fs\fP
+.RS 4
+输出文件系统信息。该选项等价于 \fB\-o NAME,FSTYPE,FSVER,LABEL,UUID,FSAVAIL,FSUSE%,MOUNTPOINTS\fP。
+关于文件系统和 RAID 的权威信息由 \fBblkid\fP(8) 命令提供。
+.RE
+.sp
+\fB\-\-hyperlink\fP[\fB=\fP\fI模式\fP]
+.RS 4
+将挂载点路径打印为终端超链接。
+\fI模式\fP 可设为 "always"、"never" 或 "auto"。
+可选参数 \fIwhen\fP 可设为 "auto"、"never" 或 "always"。
+若省略 \fIwhen\fP 参数，默认取 "auto"。
+"auto" 设置表示仅当输出位于终端上时才使用超链接。
+.RE
+.sp
+\fB\-I\fP, \fB\-\-include\fP \fI列表\fP
+.RS 4
+包含由逗号分隔的主设备号 \fI列表\fP 指定的设备。
+该过滤器仅应用于顶层设备。
+对于 \fB\-\-list\fP 输出格式，这可能会令人困惑，因为设备的层次关系并不明显。
+.RE
+.sp
+\fB\-i\fP, \fB\-\-ascii\fP
+.RS 4
+使用 ASCII 字符进行树形排版。
+.RE
+.sp
+\fB\-J\fP, \fB\-\-json\fP
+.RS 4
+使用 JSON 输出格式。
+强烈建议同时使用 \fB\-\-output\fP，并在必要时加上 \fB\-\-tree\fP。
+注意 \fBchildren[]\fP 仅在使用 NAME 列或 \fB\-\-tree\fP 时才使用。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-list\fP
+.RS 4
+以列表形式产生输出。该输出不提供设备之间关系的信息；
+自 2.34 版本起，若未指定 \fB\-\-pairs\fP 或 \fB\-\-raw\fP，
+每个设备只打印一次（可解析输出保持向后兼容）。
+.RE
+.sp
+\fB\-M\fP, \fB\-\-merge\fP
+.RS 4
+对子树的父节点分组，为 RAID 和多路径设备提供更易读的输出。
+需要树状输出。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-perms\fP
+.RS 4
+输出设备所有者、所属组和权限模式信息。
+该选项等价于 \fB\-o NAME,SIZE,OWNER,GROUP,MODE\fP。
+.RE
+.sp
+\fB\-N\fP, \fB\-\-nvme\fP
+.RS 4
+只输出 NVMe 设备信息。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-virtio\fP
+.RS 4
+只输出 virtio 设备信息。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-noheadings\fP
+.RS 4
+不打印标题行。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-output\fP \fI列表\fP
+.RS 4
+指定要打印的输出列。使用 \fB\-\-list\-columns\fP 获取所有支持的列的列表。
+列的选择会影响树状输出。默认对 NAME 列使用树状格式（另见 \fB\-\-tree\fP）。
+.sp
+如果 \fI列表\fP 以 \fI+list\fP 格式给出，默认列列表可以扩展
+（例如 \fBlsblk \-o +UUID\fP）。
+.RE
+.sp
+\fB\-O\fP, \fB\-\-output\-all\fP
+.RS 4
+输出所有可用列。
+.RE
+.sp
+\fB\-P\fP, \fB\-\-pairs\fP
+.RS 4
+以 key="value" 键值对的形式产生输出。
+输出行仍按依赖关系排序。所有可能不安全的字符都进行十六进制转义（\(rsx<code>）。
+另见选项 \fB\-\-shell\fP。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-paths\fP
+.RS 4
+打印完整的设备路径。
+.RE
+.sp
+\fB\-Q\fP, \fB\-\-filter\fP \fI表达式\fP
+.RS 4
+只打印满足 expr 所指定条件的设备。
+过滤器在 lsblk 收集所有输出列的数据之前进行评估。
+只从系统检索表达式惰性求值所必需的数据。
+与后置过滤（如 grep(1) 等工具常用做法）相比，这种方式可以提升性能。
+.sp
+该特性是实验性的。另见 \fBscols\-filter\fP(5)。
+例如排除 sda 和 sdb，而打印其他所有内容
+（\*(Aq!~\*(Aq 是负正则表达式匹配运算符）：
+.RE
+.RS 3
+.ll -.6i
+.sp
+.if n .RS 4
+.nf
+.fam C
+lsblk \-\-filter \*(AqNAME !~ "sd[ab]"\*(Aq
+.fam
+.fi
+.if n .RE
+.br
+.RE
+.ll
+.sp
+\fB\-\-highlight\fP \fI表达式\fP
+.RS 4
+对匹配表达式的行着色。
+该特性是实验性的。另见 \fBscols\-filter\fP(5)。
+.RE
+.sp
+\fB\-\-ct\fP \fI名称\fP [: \fI参数\fP [: \fI函数\fP ]]
+.RS 4
+定义一个自定义计数器。计数器在标准输出之后打印。
+\fI名称\fP 是计数器的自定义名称，可选的 \fI参数\fP 是用于计数的列名，
+可选的 \fI函数\fP 指定聚合函数，支持的函数有：count、min、max 或 sum，默认为 count。
+.sp
+如果未指定 \fI参数\fP，则计数器统计行数。
+该特性是实验性的。另见 \fB\-\-ct\-filter\fP。
+.sp
+例如 \fB\-\-ct MyCounter:SIZE:sum\fP 将汇总所有行的 SIZE；
+若要统计 SATA 磁盘数量，可以使用：
+.RE
+.RS 3
+.ll -.6i
+.sp
+.if n .RS 4
+.nf
+.fam C
+lsblk \-\-ct\-filter \*(AqTYPE=="disk" && TRAN=="sata"\*(Aq \-\-ct "Number of SATA devices"
+.fam
+.fi
+.if n .RE
+.br
+.RE
+.ll
+.sp
+\fB\-\-ct\-filter\fP \fI表达式\fP
+.RS 4
+为下一个计数器定义限制条件。
+该特性是实验性的。另见 \fB\-\-ct\fP 和 \fBscols\-filter\fP(5)。
+例如按设备类型聚合大小：
+.RE
+.RS 3
+.ll -.6i
+.sp
+.if n .RS 4
+.nf
+.fam C
+lsblk \-\-ct\-filter \*(AqTYPE=="part"\*(Aq \-\-ct Partitions:SIZE:sum \(rs
+      \-\-ct\-filter \*(AqTYPE=="disk"\*(Aq \-\-ct WholeDisks:SIZE:sum
+.fam
+.fi
+.if n .RE
+.br
+.RE
+.ll
+.sp
+\fB\-r\fP, \fB\-\-raw\fP
+.RS 4
+以原始格式产生输出。输出行仍按依赖关系排序。
+NAME、KNAME、LABEL、PARTLABEL 和 MOUNTPOINT 列中所有可能不安全的字符
+都进行十六进制转义（\(rsx<code>）。
+.RE
+.sp
+\fB\-S\fP, \fB\-\-scsi\fP
+.RS 4
+只输出 SCSI 设备信息。所有分区、从属设备和持有者设备均被忽略。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-inverse\fP
+.RS 4
+以相反顺序打印依赖关系。
+如果请求了 \fB\-\-list\fP 输出，则各行仍按依赖关系排序。
+.RE
+.sp
+\fB\-T\fP, \fB\-\-tree\fP[\fB=\fP\fI列\fP]
+.RS 4
+强制使用树状输出格式。
+如果指定了 \fI列\fP，则在该列中打印树，默认为 NAME 列。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-topology\fP
+.RS 4
+输出块设备拓扑信息。该选项等价于
+.sp
+\fB\-o NAME,ALIGNMENT,MIN\-IO,OPT\-IO,PHY\-SEC,LOG\-SEC,ROTA,SCHED,RQ\-SIZE,RA,WSAME\fP.
+.RE
+.sp
+\fB\-w\fP, \fB\-\-width\fP \fI数字\fP
+.RS 4
+以字符数指定输出宽度。
+默认为终端的列数；若不在终端上执行，则默认完全不限制输出宽度。
+该选项还强制 \fBlsblk\fP 假定不允许出现终端控制字符和不安全字符。
+预期用例例如 \fBlsblk\fP 被 \fBwatch\fP(1) 命令使用时。
+.RE
+.sp
+\fB\-x\fP, \fB\-\-sort\fP \fI列\fP
+.RS 4
+按 \fI列\fP 对输出行排序。该选项默认启用 \fB\-\-list\fP 输出格式。
+可以使用 \fB\-\-tree\fP 选项强制使用树状输出，此时树分支按 \fI列\fP 排序。
+.RE
+.sp
+\fB\-y\fP, \fB\-\-shell\fP
+.RS 4
+列名将只包含 shell 变量标识符允许的字符，
+例如使用 MIN_IO 和 FSUSE_PCT 而不是 MIN\-IO 和 FSUSE%。
+这例如可与 \fB\-\-pairs\fP 一起使用。
+注意自 2.37 版本起该特性对 \fB\-\-pairs\fP 自动启用，
+但出于兼容性问题，现在需要用 \fB\-\-shell\fP 显式请求此行为。
+.RE
+.sp
+\fB\-z\fP, \fB\-\-zoned\fP
+.RS 4
+打印每个设备的分区（zone）相关信息。
+.RE
+.sp
+\fB\-\-sysroot\fP \fI目录\fP
+.RS 4
+收集与执行 \fBlsblk\fP 命令的实例不同的 Linux 实例的数据。
+指定的目录是待检查 Linux 实例的系统根目录。
+目标目录中的真实设备节点可以被带有 udev 属性的文本文件替代。
+.RE
+.sp
+\fB\-\-properties\-by\fP \fI列表\fP
+.RS 4
+该选项指定 \fBlsblk\fP 收集文件系统与分区表信息所用的方法。
+该列表是以逗号分隔的方法名列表，默认设置为 "file,udev,blkid"。
+支持的方法有：
+.sp
+\fBudev\fP
+.RS 4
+从 udev 数据库读取数据。若不成功，则继续使用下一种探测方法。
+.RE
+.sp
+\fBblkid\fP
+.RS 4
+使用 libblkid 直接从设备读取数据。若不成功，则继续使用下一种探测方法。
+.RE
+.sp
+\fBfile\fP
+.RS 4
+从文件读取数据。该方法仅在指定 \-\-sysroot 选项时使用。
+一旦使用该方法，总会停止探测。
+.RE
+.sp
+\fBnone\fP
+.RS 4
+不进行探测。该方法总是停止探测。
+.RE
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "退出状态"
+.sp
+0
+.RS 4
+成功
+.RE
+.sp
+1
+.RS 4
+失败
+.RE
+.sp
+32
+.RS 4
+未找到任何指定的设备
+.RE
+.sp
+64
+.RS 4
+找到了部分指定设备，另一些未找到
+.RE
+.SH "环境变量"
+.sp
+\fBLSBLK_DEBUG\fP=all
+.RS 4
+启用 \fBlsblk\fP 调试输出。
+.RE
+.sp
+\fBLIBBLKID_DEBUG\fP=all
+.RS 4
+启用 \fBlibblkid\fP 调试输出。
+.RE
+.sp
+\fBLIBMOUNT_DEBUG\fP=all
+.RS 4
+启用 \fBlibmount\fP 调试输出。
+.RE
+.sp
+\fBLIBSMARTCOLS_DEBUG\fP=all
+.RS 4
+启用 \fBlibsmartcols\fP 调试输出。
+.RE
+.sp
+\fBLIBSMARTCOLS_DEBUG_PADDING\fP=on
+.RS 4
+使用可见的填充字符。
+.RE
+.SH "注意事项"
+.sp
+对于分区，部分信息（例如队列属性）继承自父设备。
+.sp
+\fBlsblk\fP 命令需要能够按 major:minor 号查找每个块设备，
+这通过使用 \fI/sys/dev/block\fP 实现。
+该 sysfs 块设备目录出现在内核 2.6.27（2008 年 10 月）中。
+若在内核足够新的情况下出现问题，请检查内核构建时是否启用了 \fBCONFIG_SYSFS\fP。
+.SH "作者"
+.sp
+.MTO "gmazyland\(atgmail.com" "Milan Broz" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+\fBblkid\fP(8),
+\fBfindmnt\fP(8)
+\fBls\fP(1),
+\fBscols\-filter\fP(5)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "."
+.SH "可获得性"
+.sp
+\fBlsblk\fP 命令属于 util\-linux 软件包，可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核归档站" "."
+下载。

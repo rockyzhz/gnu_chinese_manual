@@ -1,0 +1,4646 @@
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.TH "MOUNT" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.SH "名称"
+mount \- 挂载文件系统
+.SH "概述"
+.sp
+\fBmount\fP [\fB\-h\fP|\fB\-V\fP]
+.sp
+\fBmount\fP [\fB\-l\fP] [\fB\-t\fP \fIfstype\fP]
+.sp
+\fBmount\fP \fB\-a\fP [\fB\-fFnrsvw\fP] [\fB\-t\fP \fIfstype\fP] [\fB\-O\fP \fIoptlist\fP]
+.sp
+\fBmount\fP [\fB\-fnrsvw\fP] [\fB\-o\fP \fIoptions\fP] \fIdevice\fP|\fImountpoint\fP
+.sp
+\fBmount\fP [\fB\-fnrsvw\fP] [\fB\-t\fP \fIfstype\fP] [\fB\-o\fP \fIoptions\fP] \fIdevice mountpoint\fP
+.sp
+\fBmount\fP \fB\-\-bind\fP|\fB\-\-rbind\fP|\fB\-\-move\fP \fIolddir newdir\fP
+.sp
+\fBmount\fP \fB\-\-make\-\fP[\fBshared\fP|\fBslave\fP|\fBprivate\fP|\fBunbindable\fP|\fBrshared\fP|\fBrslave\fP|\fBrprivate\fP|\fBrunbindable\fP] \fImountpoint\fP
+.SH "描述"
+.sp
+Unix 系统中所有可访问的文件都组织在一棵以
+\fI/\fP
+为根的大树里，即文件层次结构。
+这些文件可能分布在多个设备上。
+\fBmount\fP
+命令用于把某个设备上找到的文件系统挂接到这棵大文件树上；
+反过来，\fBumount\fP(8) 命令会再次将其卸载。
+文件系统用于控制数据如何存储在设备上，或以虚拟方式由网络及其它服务提供。
+.sp
+\fBmount\fP
+命令的标准形式是：
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-t\fP \fItype device dir\fP
+.br
+.RE
+.ll
+.sp
+这指示内核把
+\fIdevice\fP
+（类型为
+\fItype\fP）
+上找到的文件系统挂接到目录
+\fIdir\fP
+上。
+选项
+\fB\-t\fP \fItype\fP
+是可选的，
+\fBmount\fP
+命令通常能够检测出文件系统类型。
+默认情况下挂载文件系统需要 root 权限。
+更多细节参见下文"非超级用户挂载"一节。
+\fIdir\fP
+原有内容（若有）以及其属主和权限将变得不可见；
+只要该文件系统保持挂载，路径名
+\fIdir\fP
+就指向
+\fIdevice\fP
+上文件系统的根。
+.sp
+若只给出目录或设备之一，例如：
+.RS 3
+.ll -.6i
+.sp
+\fBmount\fP \fI/dir\fP
+.br
+.RE
+.ll
+.sp
+则
+\fBmount\fP
+会在
+\fI/etc/fstab\fP
+文件中查找挂载点（若未找到则查找设备）。
+可用
+\fB\-\-target\fR
+或
+\fB\-\-source\fR
+选项避免对给定参数产生歧义解释。
+例如：
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-\-target\fP \fI/mountpoint\fP
+.br
+.RE
+.ll
+.sp
+同一个文件系统可以挂载多次，在某些情况下（例如网络文件系统）
+同一个文件系统可能在同一挂载点上多次挂载。
+\fBmount\fP
+命令没有实现任何控制这种行为的策略。
+所有行为都由内核控制，并且通常是文件系统驱动特有的。
+例外是
+\fB\-\-all\fP，
+此时已挂载的文件系统会被忽略（详见下文
+\fB\-\-all\fP）。
+.SS "列出挂载"
+.sp
+列出模式仅为向后兼容而保留。
+.sp
+若需要更健壮、可定制的输出，请使用
+\fBfindmnt\fP(8)，
+\fB尤其是在你的脚本中\fP。
+注意挂载点名称中的控制字符会被替换为
+\*(Aq?\*(Aq。
+.sp
+下列命令列出所有已挂载的文件系统（类型为
+\fItype\fP）：
+.RS 3
+.ll -.6i
+.sp
+\fBmount\fP [\fB\-l\fP] [\fB\-t\fP \fItype\fP]
+.br
+.RE
+.ll
+.sp
+选项
+\fB\-l\fP
+会在此列表中加上标签。见下文。
+.SS "指定设备与文件系统"
+.sp
+大多数设备用文件名（块特殊设备）表示，例如
+\fI/dev/sda1\fP，
+但也有其它可能。
+例如在 NFS 挂载的情况下，
+\fIdevice\fP
+可能形如
+\fIknuth.cwi.nl:/dir\fP。
+.sp
+磁盘分区的设备名并不稳定；
+硬件重新配置以及添加或移除设备都可能引起名称变化。
+这就是强烈建议使用 UUID 或 LABEL 等文件系统或分区标识符的原因。
+目前支持的标识符（标签）有：
+.sp
+LABEL=\fIlabel\fP
+.RS 4
+人类可读的文件系统标识符。另见
+\fB\-L\fP。
+.RE
+.sp
+UUID=\fIuuid\fP
+.RS 4
+文件系统的全局唯一标识符。
+UUID 的格式通常是一串以连字符分隔的十六进制数字。
+另见
+\fB\-U\fP。
+.sp
+注意
+\fBmount\fP
+把 UUID 当作字符串使用。
+来自命令行或
+\fBfstab\fP(5)
+的 UUID 不会被转换成内部的二进制表示。
+UUID 的字符串表示应基于小写字符。
+.RE
+.sp
+PARTLABEL=\fIlabel\fP
+.RS 4
+人类可读的分区标识符。
+该标识符与文件系统无关，且不会因
+\fBmkfs\fP
+或
+\fBmkswap\fP
+操作而改变。
+例如 GUID 分区表（GPT）支持该标识符。
+.RE
+.sp
+PARTUUID=\fIuuid\fP
+.RS 4
+分区的全局唯一标识符。
+该标识符与文件系统无关，且不会因
+\fBmkfs\fP
+或
+\fBmkswap\fP
+操作而改变。
+例如 GUID 分区表（GPT）支持该标识符。
+.RE
+.sp
+ID=\fIid\fP
+.RS 4
+由 udevd 生成的硬件块设备 ID。
+该标识符通常基于 WWN（唯一存储标识符），由硬件制造商分配。
+更多细节参见
+\fBls /dev/disk\-by\-id\fP，
+该目录需要 udevd 正在运行。
+不推荐在通用场合使用该标识符，因为它没有严格定义，
+且依赖于 udev、udev 规则和硬件。
+.RE
+.sp
+命令
+\fBlsblk \-\-fs\fP
+提供了可用块设备上文件系统、LABEL 和 UUID 的概览。
+命令
+\fBblkid \-p <device>\fP
+提供指定设备上文件系统的详细信息。
+.sp
+别忘了无法保证 UUID 和标签真的唯一，
+尤其是在你移动、共享或复制设备时。
+用
+\fBlsblk \-o +UUID,PARTUUID\fP
+验证你的系统中 UUID 确实唯一。
+.sp
+推荐的配置方式是在
+\fI/etc/fstab\fP
+文件中使用标签（例如
+\fBUUID\fP=\fIuuid\fP），
+而不是
+\fI/dev/disk/by\-{label,uuid,id,partuuid,partlabel}\fP
+这样的 udev 符号链接。
+标签更易读、更健壮、更可移植。
+\fBmount\fP(8) 命令内部本就使用 udev 符号链接，
+因此在
+\fI/etc/fstab\fP
+中使用符号链接相对标签并无优势。
+更多细节参见
+\fBlibblkid\fP(3)。
+.sp
+\fIproc\fP
+文件系统不与特定设备关联，
+挂载它时可以用任意关键字（例如
+\fIproc\fP）代替设备说明。
+（惯用选择
+\fInone\fP
+不太理想：
+\fBmount\fP
+给出的错误消息
+\*(Aqnone already mounted\*(Aq
+可能令人困惑。）
+.SS "文件 /etc/fstab、/etc/mtab 和 /proc/mounts"
+.sp
+文件
+\fI/etc/fstab\fP
+（见
+\fBfstab\fP(5)）
+可包含描述设备通常挂载到哪里、使用哪些选项的行。
+\fBfstab\fP(5)
+文件的默认位置可用
+\fB\-\-fstab\fP \fIpath\fP
+命令行选项覆盖（更多细节见下文）。
+.sp
+命令
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-a\fP [\fB\-t\fP \fItype\fP] [\fB\-O\fP \fIoptlist\fP]
+.br
+.RE
+.ll
+.sp
+（通常在启动脚本中给出）
+会按指示挂载
+\fIfstab\fP
+中提到的所有文件系统（类型和/或选项符合要求者），
+但那些行中含有
+\fBnoauto\fR
+关键字的除外。
+加上
+\fB\-\-F\fP
+选项会让
+\fBmount\fP
+分叉，从而并行挂载文件系统。
+.sp
+挂载
+\fIfstab\fP
+或
+\fImtab\fP
+中提到的文件系统时，
+只需在命令行上指定设备，或只指定挂载点即可。
+.sp
+程序
+\fBmount\fP
+和
+\fBumount\fP(8)
+传统上在文件
+\fI/etc/mtab\fP
+中维护当前已挂载文件系统的列表。
+默认在编译时完全禁用了对常规
+\fI/etc/mtab\fP
+的支持，
+因为在当前的 Linux 系统上，
+把
+\fI/etc/mtab\fP
+做成指向
+\fI/proc/mounts\fP
+的符号链接更好。
+在用户空间维护的常规
+\fImtab\fP
+文件无法可靠地与命名空间、容器及其它高级 Linux 特性协同工作。
+若启用了常规
+\fImtab\fP
+支持，则该文件与符号链接都可使用。
+.sp
+若未给
+\fBmount\fP
+任何参数，则打印已挂载文件系统的列表。
+.sp
+若要覆盖
+\fI/etc/fstab\fP
+中的挂载选项，必须使用
+\fB\-o\fP
+选项：
+.RS 3
+.ll -.6i
+.sp
+\fBmount\fP \fIdevice\fP|\fIdir\fP \fB\-o\fP \fIoptions\fP
+.br
+.RE
+.ll
+.sp
+随后命令行上的挂载选项会被追加到
+\fI/etc/fstab\fP
+中的选项列表之后。
+这一默认行为可用
+\fB\-\-options\-mode\fP
+命令行选项改变。
+通常的行为是：若选项互相冲突，则最后一个选项生效。
+.sp
+若同时指定了
+\fIdevice\fP
+（或 LABEL、UUID、ID、PARTUUID 或 PARTLABEL）
+和
+\fIdir\fP，
+则
+\fBmount\fP
+程序不读取
+\fI/etc/fstab\fP
+文件。
+例如，要把设备
+\fBfoo\fP
+挂载到
+\fB/dir\fP
+：
+.RS 3
+.ll -.6i
+.sp
+\fBmount /dev/foo /dir\fP
+.br
+.RE
+.ll
+.sp
+这一默认行为可用
+\fB\-\-options\-source\-force\fP
+命令行选项改变，使它总是从
+\fIfstab\fP
+读取配置。
+对非 root 用户，
+\fBmount\fP
+总是读取
+\fIfstab\fP
+配置。
+.SS "非超级用户挂载"
+.sp
+通常只有超级用户才能挂载文件系统。
+但当
+\fIfstab\fP
+中的某一行含有
+\fBuser\fR
+选项时，任何人都可以挂载相应的文件系统。
+.sp
+因此，给定如下行
+.RS 3
+.ll -.6i
+.sp
+\fB/dev/cdrom /cd iso9660 ro,user,noauto,unhide\fP
+.br
+.RE
+.ll
+.sp
+任何用户都可以用下列命令挂载插入的 CDROM 上的 iso9660 文件系统：
+.RS 3
+.ll -.6i
+.sp
+\fBmount /cd\fP
+.br
+.RE
+.ll
+.sp
+注意
+\fBmount\fP
+对非 root 用户非常严格：
+在解析
+\fIfstab\fP
+或执行辅助程序之前，会先校验命令行上指定的全部路径。
+强烈建议使用有效的挂载点来指定文件系统，
+否则
+\fBmount\fP
+可能失败。
+例如在命令行上使用 NFS 或 CIFS 源是个坏主意。
+.sp
+自 util\-linux 2.35 起，
+当用户权限按 libmount 的内部安全规则不足时，
+\fBmount\fP
+不会退出，
+而是去掉 suid 权限并以普通非 root 用户继续运行。
+该行为支持那些不需要 root 权限的用例
+（例如 fuse 文件系统、用户命名空间等）。
+.sp
+更多细节参见
+\fBfstab\fP(5)。
+只有挂载某文件系统的用户才能再次卸载它。
+若希望任何用户都能卸载它，
+请在
+\fIfstab\fP
+行中使用
+\fBusers\fR
+而不是
+\fBuser\fR。
+\fBowner\fR
+选项与
+\fBuser\fR
+选项类似，
+限制是该用户必须是该特殊文件的所有者。
+这可能有用，例如用于
+\fI/dev/fd\fP，
+若某个登录脚本使控制台用户成为该设备的所有者。
+\fBgroup\fR
+选项类似，限制是该用户必须是该特殊文件所属组的成员。
+.sp
+若未指定用户名，也接受
+\fBuser\fR
+挂载选项。
+若以
+\fBuser=someone\fP
+格式使用，该选项会被静默忽略，
+仅对外部挂载辅助程序（/sbin/mount.<type>）可见，
+以兼容某些网络文件系统。
+.SS "绑定挂载操作"
+.sp
+把文件层次结构的一部分重新挂载到别处。调用方式为：
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-\-bind\fP \fIolddir newdir\fP
+.br
+.RE
+.ll
+.sp
+或使用如下
+\fIfstab\fP
+条目：
+.RS 3
+.ll -.6i
+.sp
+\fB/\fP\fIolddir\fP \fB/\fP\fInewdir\fP \fBnone bind\fP
+.br
+.RE
+.ll
+.sp
+调用之后，同样的内容可在两处访问。
+.sp
+重要的是要理解："绑定"不会在内核 VFS 中创建任何二等或特殊节点。
+"绑定"只是挂接文件系统的另一种操作。
+内核中没有任何地方存储"该文件系统是通过绑定操作挂接的"这一信息。
+\fIolddir\fP
+与
+\fInewdir\fP
+是彼此独立的，
+\fIolddir\fP
+可以被卸载。
+.sp
+也可以重新挂载单个文件（到单个文件上）。
+同样可以用绑定挂载从一个普通目录创建挂载点，例如：
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-\-bind foo foo\fP
+.br
+.RE
+.ll
+.sp
+绑定挂载调用只挂接单个文件系统的（部分），不包括可能的子挂载。
+若要第二次挂接整个文件层次结构（含子挂载），可使用：
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-\-rbind\fP \fIolddir newdir\fP
+.br
+.RE
+.ll
+.sp
+注意内核维护的文件系统挂载选项将保持与原挂载点上相同。
+用户空间的挂载选项（例如 _netdev）不会被
+\fBmount\fP
+复制，
+因此有必要在
+\fBmount\fP
+命令行上显式指定这些选项。
+.sp
+自 util\-linux 2.27 起，
+\fBmount\fP
+允许在
+\fB\-\-bind\fP
+的同时传入相关选项来更改挂载选项。
+例如：
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-o bind,ro foo foo\fP
+.br
+.RE
+.ll
+.sp
+该功能不受 Linux 内核支持；
+它在用户空间中通过额外的
+\fBmount\fP(2)
+重新挂载系统调用实现。
+该方案不是原子的。
+.sp
+创建只读绑定挂载的另一种（经典）方式是使用重新挂载操作，例如：
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-\-bind\fP \fIolddir newdir\fP
+.sp
+\fBmount \-o remount,bind,ro\fP \fIolddir newdir\fP
+.br
+.RE
+.ll
+.sp
+注意只读绑定会创建一个只读挂载点（VFS 条目），
+但原文件系统超级块仍可写，
+这意味着
+\fIolddir\fP
+仍可写，而
+\fInewdir\fP
+是只读的。
+.sp
+也可以通过 "remount,bind" 操作更改 nosuid、nodev、noexec、noatime、
+nodiratime、relatime 和 nosymfollow 等 VFS 条目标志。
+其它标志（例如文件系统专用标志）会被静默忽略。
+经典的
+\fBmount\fP(2)
+系统调用不允许递归地更改挂载选项（例如
+\fB\-o rbind,ro\fP）。
+递归语义可通过新的
+\fBmount_setattr\fP(2)
+内核系统调用实现，
+自 util\-linux v2.39 的 libmount 起
+通过新的实验性 "recursive" 选项参数支持
+（例如
+\fB\-o rbind,ro=recursive\fP）。
+更多细节参见
+\fBFILESYSTEM\-INDEPENDENT MOUNT OPTIONS\fP
+一节。
+.sp
+自 util\-linux 2.31 起，
+在执行
+\fBremount\fP
+操作时
+\fBmount\fP
+会忽略
+\fI/etc/fstab\fP
+中的
+\fBbind\fR
+标志
+（若命令行上指定了
+\fB\-o remount\fP）。
+这是必要的，以便在重新挂载时完全通过命令行控制挂载选项。
+在先前版本中该绑定标志总是被应用，
+不与绑定语义交互就无法重新定义挂载选项。
+当
+\fI/etc/fstab\fP
+文件中指定了 "remount,bind" 时，
+这一
+\fBmount\fP
+行为不受影响。
+.sp
+自 util\-linux 2.39 起，
+若新的内核挂载 API 可用，
+\fBmount\fP
+可能会使用它。
+这个新的内核接口提供了处理挂载点属性的更精确方式。
+例如
+\fB\-o bind,rw\fP
+操作会创建读写节点，
+即使原节点是只读的。
+在旧的经典 mount(2) 系统调用下这是做不到的，
+那时只读 VFS 标志是从原节点继承的。
+.SS "移动操作"
+.sp
+把\fB已挂载的树\fR（原子地）移到别处。调用方式为：
+.RS 3
+.ll -.6i
+.sp
+\fBmount \-\-move\fP \fIolddir newdir\fP
+.br
+.RE
+.ll
+.sp
+这会使原先出现在
+\fIolddir\fP
+下的内容现在可在
+\fInewdir\fP
+下访问。
+文件的物理位置不变。
+注意
+\fIolddir\fP
+必须是挂载点。
+.sp
+还要注意，移动位于共享挂载之下的挂载是无效且不受支持的。
+用
+\fBfindmnt \-o TARGET,PROPAGATION\fP
+查看当前的传播标志。
+.SS "共享子树操作"
+.sp
+自 Linux 2.6.15 起，
+可以把一个挂载及其子挂载标记为共享、私有、从属或不可绑定。
+共享挂载可以创建该挂载的镜像，
+使得任一镜像内的挂载与卸载都会传播到其它镜像。
+从属挂载从其主挂载接收传播，但反向则不然。
+私有挂载不带任何传播能力。
+不可绑定挂载是私有挂载，无法通过绑定操作克隆。
+详细语义见内核源码树中的
+\fIDocumentation/filesystems/sharedsubtree.txt\fP
+文件；另见
+\fBmount_namespaces\fP(7)。
+.sp
+支持的操作有：
+.sp
+.if n .RS 4
+.nf
+.fam C
+mount \-\-make\-shared mountpoint
+mount \-\-make\-slave mountpoint
+mount \-\-make\-private mountpoint
+mount \-\-make\-unbindable mountpoint
+.fam
+.fi
+.if n .RE
+.sp
+下列命令允许递归地更改给定挂载点下所有挂载的类型。
+.sp
+.if n .RS 4
+.nf
+.fam C
+mount \-\-make\-rshared mountpoint
+mount \-\-make\-rslave mountpoint
+mount \-\-make\-rprivate mountpoint
+mount \-\-make\-runbindable mountpoint
+.fam
+.fi
+.if n .RE
+.sp
+请求
+\fB\-\-make\-\fP* 操作时，
+\fBmount\fP \fBdoes not read\fP
+\fBfstab\fP(5)。
+所有必要信息都必须在命令行上指定。
+.sp
+注意 Linux 内核不允许在单次
+\fBmount\fP(2)
+系统调用中更改多个传播标志，
+且这些标志不能与其它挂载选项和操作混用。
+.sp
+自 util\-linux 2.23 起，
+\fBmount\fP
+命令可用一次
+\fBmount\fP(8)
+调用完成更多传播（拓扑）更改，
+也可与其它挂载操作一起完成。
+当先前的挂载操作成功时，传播标志通过额外的
+\fBmount\fP(2)
+系统调用应用。
+注意该用例不是原子的。
+可以在
+\fBfstab\fP(5)
+中把传播标志作为挂载选项指定
+（\fBprivate\fP、\fBslave\fP、\fBshared\fP、\fBunbindable\fP、
+\fBrprivate\fP、\fBrslave\fP、\fBrshared\fP、\fBrunbindable\fP）。
+.sp
+例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+mount \-\-make\-private \-\-make\-unbindable /dev/sda1 /foo
+.fam
+.fi
+.if n .RE
+.sp
+等价于：
+.sp
+.if n .RS 4
+.nf
+.fam C
+mount /dev/sda1 /foo
+mount \-\-make\-private /foo
+mount \-\-make\-unbindable /foo
+.fam
+.fi
+.if n .RE
+.SH "命令行选项"
+.sp
+一次
+\fBmount\fP
+调用所使用的全部挂载选项，按如下顺序确定：
+先从
+\fIfstab\fP
+表中提取该文件系统的挂载选项，
+再应用
+\fB\-o\fP
+参数指定的任何选项，
+最后在存在时应用
+\fB\-r\fP
+或
+\fB\-w\fP
+选项。
+.sp
+\fBmount\fP
+命令不会把所有命令行选项传给
+\fB/sbin/mount.\fP\fIsuffix\fP
+挂载辅助程序。
+\fBmount\fP
+与挂载辅助程序之间的接口见下文
+\fBEXTERNAL HELPERS\fP
+一节。
+.sp
+\fBmount\fP
+命令可用的命令行选项有：
+.sp
+\fB\-a\fP, \fB\-\-all\fP
+.RS 4
+挂载
+\fIfstab\fP
+中提到的所有文件系统（给定类型），
+但那些行中含有
+\fBnoauto\fR
+关键字的除外。
+文件系统按其在
+\fIfstab\fP
+中的顺序挂载。
+\fBmount\fP
+命令通过比较文件系统源、目标
+（对绑定挂载或 btrfs 还包括 fs root）
+来检测已挂载的文件系统。
+已挂载文件系统的内核表在
+\fBmount \-\-all\fP
+期间被缓存。
+这意味着所有重复的
+\fIfstab\fP
+条目都会被挂载。
+.sp
+正确工作依赖于
+\fI/proc\fP
+（用于检测已挂载的文件系统）
+和
+\fI/sys\fP
+（用于求值 UUID= 或 LABEL= 之类的文件系统标签）。
+强烈建议在执行
+\fBmount \-a\fP
+之前先挂载
+\fI/proc\fP
+和
+\fI/sys\fP
+文件系统，
+或把 /proc 和 /sys 放在
+\fIfstab\fP
+的开头。
+.sp
+\fB\-\-all\fP
+选项也可用于重新挂载操作。
+此时所有过滤器（\fB\-t\fP
+和
+\fB\-O\fP）
+都应用于已挂载文件系统的表。
+.sp
+自 2.35 版起，
+可用命令行选项
+\fB\-o\fP
+更改来自
+\fIfstab\fP
+的挂载选项（另见
+\fB\-\-options\-mode\fP）。
+.sp
+注意用
+\fBmount \-a\fP
+检查
+\fIfstab\fP
+是个坏习惯。
+推荐的解决方案是
+\fBfindmnt \-\-verify\fP。
+.RE
+.sp
+\fB\-B\fP, \fB\-\-bind\fP
+.RS 4
+把子树重新挂载到别处（使其内容在两处都可用）。
+见上文
+\fBBind mount operation\fP。
+.RE
+.sp
+\fB\-c\fP, \fB\-\-no\-canonicalize\fP
+.RS 4
+在挂载过程中不对任何路径或标签做规范化。
+\fBmount\fP
+命令会自动规范化所有路径
+（来自命令行或
+\fIfstab\fP）。
+该选项可与
+\fB\-f\fP
+标志配合使用，适用于已经规范化的路径。
+该选项面向调用
+\fBmount \-i\fP
+的挂载辅助程序。
+强烈不建议在常规挂载操作中使用该命令行选项。
+另见 X\-mount.nocanonicalize 挂载选项。
+.sp
+注意
+\fBmount\fP
+不会把该选项传给
+\fB/sbin/mount.\fP\fItype\fP
+辅助程序。
+.RE
+.sp
+\fB\-F\fP, \fB\-\-fork\fP
+.RS 4
+（与
+\fB\-a\fP
+配合使用。）
+为每个设备派生一个新的
+\fBmount\fP
+实例。
+这样可以并行地对不同设备或不同 NFS 服务器执行挂载。
+其优点是更快，NFS 超时也并行进行。
+缺点是挂载操作的顺序未定义。
+因此，若想同时挂载
+\fI/usr\fP
+和
+\fI/usr/spool\fP
+，就不能使用该选项。
+.RE
+.sp
+\fB\-f, \-\-fake\fP
+.RS 4
+除与挂载相关的系统调用外，其它一切照常执行。
+\fB\-\-fake\fP
+选项最初是为了在不真正挂载的情况下向
+\fI/etc/mtab\fP
+写入一条记录而设计的。
+.sp
+\fI/etc/mtab\fP
+已不再在用户空间中维护，
+自 2.39 版起，
+挂载操作可能是一串带有系统调用间依赖关系的复杂操作。
+\fB\-\-fake\fP
+选项强制 libmount 跳过所有挂载源准备、挂载选项分析以及实际的挂载过程。
+.sp
+伪执行与非伪执行之间的差别很大。
+这就是
+\fB\-\-fake\fP
+选项对当前
+\fBmount\fP(8)
+实现意义甚微的原因，
+它主要是为向后兼容而保留的。
+.RE
+.sp
+\fB\-i, \-\-internal\-only\fP
+.RS 4
+即使
+\fB/sbin/mount.\fP\fIfilesystem\fP
+辅助程序存在，也不调用它。
+.RE
+.sp
+\fB\-L\fP, \fB\-\-label\fP \fIlabel\fP
+.RS 4
+挂载具有指定
+\fIlabel\fP
+的分区。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-show\-labels\fP
+.RS 4
+在挂载输出中加入标签。
+要使其生效，
+\fBmount\fP
+必须有读取磁盘设备的权限（例如设置为 set\-user\-ID root）。
+可用
+\fBe2label\fP(8)
+工具为 ext2、ext3 或 ext4 设置这样的标签，
+用
+\fBxfs_admin\fP(8)
+为 XFS 设置，
+用
+\fBreiserfstune\fP(8)
+为 reiserfs 设置。
+.RE
+.sp
+\fB\-M\fP, \fB\-\-move\fP
+.RS 4
+把子树移到别处。
+见上文小节
+\fBThe move operation\fP。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-mkdir\fP[\fB=\fP\fImode\fP]
+.RS 4
+允许在目标目录（挂载点）尚不存在时创建它。
+是 "\-o X\-mount.mkdir[=mode]" 的别名，默认模式为 0755。
+更多细节见下文
+\fBX\-mount.mkdir\fP。
+.RE
+.sp
+\fB\-\-map\-groups\fP, \fB\-\-map\-users\fP \fIinner\fP:_outer_:_count_
+.RS 4
+把指定的用户/组映射添加到
+\fBX\-mount.idmap\fP
+映射中。
+这些选项可多次给出，以建立完整的用户和组映射。
+更多细节见下文
+\fBX\-mount.idmap\fP。
+.RE
+.sp
+\fB\-\-map\-users\fP /proc/\fIPID\fP/ns/user
+.RS 4
+在 id\-mapped 挂载中使用指定的用户命名空间进行用户和组映射。
+这是 "\-o X\-mount.idmap=/proc/\fIPID\fP/ns/user" 的别名，
+不能使用两次，也不能与上文的
+\fIinner\fP:_outer_:_count_
+选项格式同时使用。
+更多细节见下文
+\fBX\-mount.idmap\fP。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-no\-mtab\fP
+.RS 4
+挂载时不写入
+\fI/etc/mtab\fP。
+例如当
+\fI/etc\fP
+位于只读文件系统上时就需要这样做。
+.RE
+.sp
+\fB\-N\fP, \fB\-\-namespace\fP \fIns\fP
+.RS 4
+在由
+\fIns\fP
+指定的挂载命名空间中执行挂载操作。
+\fIns\fP
+可以是在该命名空间中运行的进程的 PID，
+或是代表该命名空间的特殊文件。
+.sp
+\fBmount\fP
+在读取
+\fI/etc/fstab\fP
+、写入
+\fI/etc/mtab
+（或写入
+_/run/mount\fP）
+以及调用
+\fBmount\fP(2)
+时会切换到该挂载命名空间，
+否则它在原来的挂载命名空间中运行。
+这意味着目标命名空间不必包含执行
+\fBmount\fP(2)
+调用所需的任何库或其它条件。
+.sp
+更多信息参见
+\fBmount_namespaces\fP(7)。
+.RE
+.sp
+\fB\-O\fP, \fB\-\-test\-opts\fP \fIopts\fP
+.RS 4
+限制
+\fB\-a\fP
+选项适用的文件系统集合。
+这方面它与
+\fB\-t\fP
+选项类似，
+只是
+\fB\-O\fP
+离开
+\fB\-a\fP
+就毫无用处。
+例如，命令
+.sp
+\fBmount \-a \-O no_netdev\fP
+.sp
+会挂载除那些在
+\fI/etc/fstab\fP
+文件的选项字段中指定了
+\fInetdev\fP
+选项之外的所有文件系统。
+.sp
+它与
+\fB\-t\fP
+的不同之处在于每个选项都是精确匹配的；
+某个选项开头的
+\fBno\fP
+不会否定其余部分。
+.sp
+\fB\-t\fP
+和
+\fB\-O\fP
+选项的效果是累积的；
+也就是说，命令
+.sp
+\fBmount \-a \-t ext2 \-O  _netdev\fP
+.sp
+挂载的是所有带 _netdev 选项的 ext2 文件系统，
+而不是所有既是 ext2 或是指定了 _netdev 选项的文件系统。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-options\fP \fIopts\fP
+.RS 4
+使用指定的挂载选项。
+\fIopts\fP
+参数是一个以逗号分隔的列表。例如：
+.sp
+\fBmount LABEL=mydisk \-o noatime,nodev,nosuid\fP
+.sp
+注意选项顺序很重要，
+若选项互相冲突，则最后一个选项生效。
+默认情况下命令行上的选项也会覆盖 fstab 中的选项。
+.sp
+更多细节参见
+\fBFILESYSTEM\-INDEPENDENT MOUNT OPTIONS\fP
+和
+\fBFILESYSTEM\-SPECIFIC MOUNT OPTIONS\fP
+两节。
+.RE
+.sp
+\fB\-\-onlyonce\fP
+.RS 4
+强制
+\fBmount\fP
+命令检查文件系统是否已被挂载。
+对
+\fB\-\-all\fP
+这是默认行为；
+否则取决于内核文件系统驱动。
+某些文件系统可能在同一挂载点上被挂载多次（例如 tmpfs）。
+.RE
+.sp
+\fB\-\-options\-mode\fP \fImode\fP
+.RS 4
+控制如何把
+\fIfstab\fP/\fImtab\fP
+中的选项与命令行上的选项组合。
+\fImode\fP
+可以是
+\fBignore\fP、
+\fBappend\fP、
+\fBprepend\fP
+或
+\fBreplace\fP
+之一。
+例如
+\fBappend\fP
+表示把
+\fIfstab\fP
+中的选项追加到命令行选项之后。
+默认值为
+\fBprepend\fP
+——即命令行选项在
+\fIfstab\fP
+选项之后被求值。
+注意若选项互相冲突，则最后一个选项生效。
+.RE
+.sp
+\fB\-\-options\-source\fP \fIsource\fP
+.RS 4
+默认选项的来源。
+\fIsource\fP
+是以逗号分隔的
+\fBfstab\fP、
+\fBmtab\fP
+和
+\fBdisable\fP
+列表。
+\fBdisable\fP
+会禁用
+\fBfstab\fP
+和
+\fBmtab\fP
+并启用
+\fB\-\-options\-source\-force\fP。
+默认值为
+\fBfstab,mtab\fP。
+.RE
+.sp
+\fB\-\-options\-source\-force\fP
+.RS 4
+即使同时指定了
+\fIdevice\fP
+和
+\fIdir\fP
+，也使用
+\fIfstab\fP/\fImtab\fP
+中的选项。
+.RE
+.sp
+\fB\-R\fP, \fB\-\-rbind\fP
+.RS 4
+把子树及其所有可能的子挂载重新挂载到别处
+（使其内容在两处都可用）。
+见上文小节
+\fBBind mount operation\fP。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-read\-only\fP
+.RS 4
+以只读方式挂载文件系统。
+\fB\-o ro\fP
+是同义词。
+.sp
+注意，取决于文件系统类型、状态和内核行为，
+系统仍可能写入设备。
+例如若文件系统是脏的，ext3 和 ext4 会重放日志。
+为防止这类写访问，
+你可以用
+\fBro,noload\fP
+挂载选项挂载 ext3 或 ext4 文件系统，
+或把块设备本身设为只读模式，
+参见
+\fBblockdev\fR(8)
+命令。
+.RE
+.sp
+\fB\-s\fP
+.RS 4
+容忍不严格的挂载选项而不是失败。
+这会忽略某文件系统类型不支持的挂载选项。
+并非所有文件系统都支持该选项。
+目前只有
+\fBmount.nfs\fP
+挂载辅助程序支持它。
+.RE
+.sp
+\fB\-\-source\fP \fIdevice\fP
+.RS 4
+若只给
+\fBmount\fP
+命令一个参数，该参数可能被解释为目标（挂载点）或源（设备）。
+该选项允许你明确声明该参数是挂载源。
+.RE
+.sp
+\fB\-\-target\fP \fIdirectory\fP
+.RS 4
+若只给 mount 命令一个参数，该参数可能被解释为目标（挂载点）或源（设备）。
+该选项允许你明确声明该参数是挂载目标。
+.RE
+.sp
+\fB\-\-target\-prefix\fP \fIdirectory\fP
+.RS 4
+把指定目录加到所有挂载目标之前。
+该选项可用于跟随
+\fIfstab\fP
+但把挂载操作做到别处，例如：
+.sp
+\fBmount \-\-all \-\-target\-prefix /chroot \-o X\-mount.mkdir\fP
+.sp
+会把系统
+\fIfstab\fP
+中的所有内容挂载到
+\fI/chroot\fP
+下，所有缺失的挂载点都会被创建（因为有 X\-mount.mkdir）。
+另见
+\fB\-\-fstab\fP
+以使用备用的
+\fIfstab\fP。
+.RE
+.sp
+\fB\-T\fP, \fB\-\-fstab\fP \fIpath\fP
+.RS 4
+指定备用的
+\fIfstab\fP
+文件。
+若
+\fIpath\fP
+是目录，则目录中的文件按
+\fBstrverscmp\fP(3)
+排序；
+以 "." 开头或没有
+\fI.fstab\fP
+扩展名的文件会被忽略。
+该选项可以多次指定。
+该选项主要面向 initramfs 或 chroot 脚本，
+在这些场景中会在标准系统配置之外指定额外配置。
+.sp
+注意
+\fBmount\fP
+不会把
+\fB\-\-fstab\fP
+选项传给
+\fB/sbin/mount.\fP\fItype\fP
+辅助程序，
+这意味着备用的
+\fIfstab\fP
+文件对辅助程序不可见。
+这对普通挂载不成问题，
+但用户（非 root）挂载始终需要
+\fIfstab\fP
+来验证用户权限。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-types\fP \fIfstype\fP
+.RS 4
+\fB\-t\fP
+之后的参数用于指示文件系统类型。
+目前支持哪些文件系统类型取决于正在运行的内核。
+完整列表参见
+\fI/proc/filesystems\fP
+和
+\fI/lib/modules/$(uname \-r)/kernel/fs\fP。
+最常见的有 ext2、ext3、ext4、xfs、btrfs、vfat、sysfs、proc、nfs 和 cifs。
+.sp
+程序
+\fBmount\fP
+和
+\fBumount\fP(8)
+支持文件系统子类型。
+子类型由
+\*(Aq.subtype\*(Aq
+后缀定义。
+例如
+\*(Aqfuse.sshfs\*(Aq。
+建议使用子类型记法，
+而不是给挂载源添加任何前缀
+（例如
+\*(Aqsshfs#example.com\*(Aq
+已废弃）。
+.sp
+若未给出
+\fB\-t\fP
+选项，或指定了
+\fBauto\fP
+类型，
+\fBmount\fP
+会尝试猜测期望的类型。
+\fBmount\fP
+使用
+\fBlibblkid\fP(3)
+库来猜测文件系统类型；
+若没有发现看起来熟悉的内容，
+\fBmount\fP
+会尝试读取文件
+\fI/etc/filesystems\fP，
+若该文件不存在则读
+\fI/proc/filesystems\fP。
+其中列出的所有文件系统类型都会被尝试，
+但标为 "nodev" 的除外
+（例如
+\fIdevpts\fP、
+\fIproc\fP
+和
+\fInfs\fP）。
+若
+\fI/etc/filesystems\fP
+以一行只有一个 * 结尾，
+mount 随后会读取
+\fI/proc/filesystems\fP。
+尝试过程中，所有文件系统类型都会带上挂载选项
+\fBsilent\fP
+进行挂载。
+.sp
+\fBauto\fP
+类型对用户挂载的软盘可能有用。
+创建
+\fI/etc/filesystems\fP
+文件可用于改变探测顺序
+（例如先试 vfat 再试 msdos，或先试 ext3 再试 ext2），
+或在使用内核模块自动加载器时使用。
+.sp
+\fB\-t\fP
+选项和
+\fI/etc/fstab\fP
+条目中都可以用逗号分隔的列表指定多个类型。
+\fB\-t\fP
+选项的文件系统类型列表可用
+\fBno\fP
+前缀，以指定不应对其采取动作的文件系统类型。
+在
+\fI/etc/fstab\fP
+条目中指定该前缀无效。
+.sp
+\fBno\fP
+前缀与
+\fB\-a\fP
+选项配合时可能有意义。
+例如命令
+.sp
+\fBmount \-a \-t nomsdos,smbfs\fP
+.sp
+会挂载除类型为
+\fImsdos\fP
+和
+\fIsmbfs\fP
+之外的所有文件系统。
+.sp
+对大多数类型，
+\fBmount\fP
+程序所要做的只是发出一次简单的
+\fBmount\fP(2)
+系统调用，
+不需要了解该文件系统类型的细节。
+但少数类型（例如 nfs、nfs4、cifs、smbfs、ncpfs）需要专门代码。
+nfs、nfs4、cifs、smbfs 和 ncpfs 文件系统有各自的挂载程序。
+为了能够统一地处理所有类型，
+\fBmount\fP
+在以类型
+\fItype\fP
+调用时会执行程序
+\fB/sbin/mount.\fP\fItype\fP
+（若存在）。
+由于
+\fBsmbmount\fP
+程序的不同版本调用约定不同，
+\fB/sbin/mount.smbfs\fP
+可能必须是一个设置好期望调用的 shell 脚本。
+.RE
+.sp
+\fB\-U\fP, \fB\-\-uuid\fP \fIuuid\fP
+.RS 4
+挂载具有指定
+\fIuuid\fP
+的分区。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+启用详细模式。
+自 2.41 版起，
+若新的内核挂载 API 可用，
+它还会打印内核信息消息。
+.RE
+.sp
+\fB\-w\fP, \fB\-\-rw\fP, \fB\-\-read\-write\fP
+.RS 4
+以读写方式挂载文件系统。
+读写是内核默认行为，
+而
+\fBmount\fP
+的默认行为是：
+若此前带读写标志在写保护设备上的
+\fBmount\fP(2)
+系统调用失败，则尝试只读挂载。
+.sp
+\fB\-o rw\fP
+是同义词。
+.sp
+注意在命令行上指定
+\fB\-w\fP
+会强制
+\fBmount\fP
+永不在写保护设备或已只读挂载的文件系统上尝试只读挂载。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "与文件系统无关的挂载选项"
+.sp
+其中一些选项只有出现在
+\fI/etc/fstab\fP
+文件中时才有用。
+.sp
+其中一些选项在系统内核中可能默认启用或禁用。
+要查看当前设置，请看
+\fI/proc/mounts\fP
+中的选项。
+注意文件系统还有各自的特定默认挂载选项
+（例如 ext\fIN\fP 文件系统可参见
+\fBtune2fs \-l\fP
+的输出）。
+.SS "虚拟文件系统说明"
+.sp
+虚拟文件系统（VFS）是内核中的抽象层，
+为用户空间程序提供文件系统接口。
+它还在内核内部提供了一种抽象，
+使不同的文件系统实现得以共存。
+其中一些挂载选项只作用于这一层。
+.sp
+选项
+\fBnosuid\fP、
+\fBnoexec\fP、
+\fBnodiratime\fP、
+\fBrelatime\fP、
+\fBnoatime\fP、
+\fBstrictatime\fP
+和
+\fBnosymfollow\fP
+只由虚拟文件系统内核层解释，
+并作用于挂载点节点而非文件系统本身。
+要获得文件系统与 VFS 选项的完整概览，可尝试：
+.RS 3
+.ll -.6i
+.sp
+.if n .RS 4
+.nf
+.fam C
+findmnt \-o TARGET,VFS\-OPTIONS,FS\-OPTIONS
+.fam
+.fi
+.if n .RE
+.br
+.RE
+.ll
+.sp
+自 v2.39 起，
+libmount 可使用新的内核挂载接口递归地设置 VFS 属性。
+出于向后兼容，
+该功能默认不启用，
+即使请求了递归操作（例如 rbind）也是如此。
+可以指定新的选项参数 "recursive"，例如：
+.RS 3
+.ll -.6i
+.sp
+.if n .RS 4
+.nf
+.fam C
+mount \-orbind,ro=recursive,noexec=recursive,nosuid /foo /bar
+.fam
+.fi
+.if n .RE
+.br
+.RE
+.ll
+.sp
+这会把文件系统从 /foo 递归绑定到 /bar，
+使 /bar 及其所有子挂载变为只读且 noexec，
+但只有 /bar 本身会是 "nosuid"。
+VFS 挂载选项的 "recursive" 可选参数是实验性特性。
+.SS "只读设置说明"
+.sp
+只读设置（\fBro\fP
+或
+\fBrw\fP）
+由虚拟文件系统和文件系统共同解释，
+具体取决于该选项在
+\fBmount\fP(8)
+命令行上的指定方式。
+出于向后兼容，
+在标准挂载操作中默认对这两层都使用它。
+.sp
+操作 "\-o bind,remount,ro" 只作用于 VFS 挂载点，
+而操作 "\-o remount,ro" 则同时作用于 VFS 和文件系统超级块。
+这一语义允许创建只读挂载点，
+同时保持该文件系统可从另一个挂载点写入。
+.sp
+自 2.41 版起，
+libmount 能够使用可选参数
+\fIvfs\fP
+和
+\fIfs\fP
+（例如 ro=fs）来指定只读设置应应用于哪一层。
+例如使用命令：
+.RS 3
+.ll -.6i
+.sp
+mount \-o ro=vfs /dev/sdc1 /A
+.br
+.RE
+.ll
+.sp
+会以读写方式在超级块层挂载该文件系统，
+但 /A 节点会被设为只读。
+在先前版本中，
+这需要额外的 "\-o bind,remount,ro" 操作才能达到同样效果。
+.SS "通用挂载选项"
+.sp
+下列选项适用于任何被挂载的文件系统，
+但并非每个文件系统都真正遵守它们。
+例如
+\fBsync\fP
+选项只在 ext2、ext3、ext4、fat、vfat、ufs 和 xfs 文件系统上有效果。
+.sp
+\fBasync\fP
+.RS 4
+对文件系统的所有 I/O 都应异步进行。
+（另见
+\fBsync\fP
+选项。）
+.RE
+.sp
+\fBatime\fP
+.RS 4
+不使用
+\fBnoatime\fP
+特性，
+因此 inode 的访问时间由内核默认值控制。
+另见
+\fBrelatime\fP
+和
+\fBstrictatime\fP
+挂载选项的说明。
+.RE
+.sp
+\fBnoatime\fP
+.RS 4
+不在此文件系统上更新 inode 访问时间
+（例如为了加快新闻服务器的访问速度而加快新闻 spool 的访问）。
+这对所有 inode 类型都有效（目录也一样），因此它隐含
+\fBnodiratime\fP。
+.RE
+.sp
+\fBauto\fP
+.RS 4
+可用
+\fB\-a\fP
+选项挂载。
+.RE
+.sp
+\fBnoauto\fP
+.RS 4
+只能显式挂载
+（即
+\fB\-a\fP
+选项不会导致该文件系统被挂载）。
+.RE
+.sp
+\fBcontext=\fP\fIcontext\fP, \fBfscontext=\fP\fIcontext\fP, \fBdefcontext=\fP\fIcontext\fP, and \fBrootcontext=\fP\fIcontext\fP
+.RS 4
+\fBcontext=\fP
+选项在挂载不支持扩展属性的文件系统时很有用，
+例如软盘或以 VFAT 格式化的硬盘，
+或平时不在 SELinux 下运行的系统，
+例如来自非 SELinux 工作站的 ext3 或 ext4 格式化磁盘。
+你也可以在你不信任的文件系统上使用
+\fBcontext=\fP
+，例如软盘。
+在较早的 2.4.<x> 内核版本上，
+它还有助于与支持 xattr 的文件系统保持兼容。
+即使在支持 xattr 的地方，
+通过给整个磁盘指定一个安全上下文，
+也可以省去为每个文件打标签的时间。
+.sp
+可移动介质常用的选项是
+\fBcontext="system_u:object_r:removable_t\fP。
+.sp
+\fBfscontext=\fP
+选项对所有文件系统都有效，无论其是否支持 xattr。
+fscontext 选项把总体的文件系统标签设为特定的安全上下文。
+该文件系统标签与各个文件上的标签是分开的。
+它代表整个文件系统，用于某些权限检查，例如挂载时或创建文件时。
+单个文件的标签仍从文件自身的 xattr 获得。
+context 选项实际上设置的是 fscontext 提供的聚合上下文，
+此外还给单个文件提供相同的标签。
+.sp
+可用
+\fBdefcontext=\fP
+选项为未打标签的文件设置默认安全上下文。
+它会覆盖策略中为未打标签文件设置的值，
+并要求文件系统支持 xattr 标签。
+.sp
+\fBrootcontext=\fP
+选项允许你在被挂载文件系统的根 inode
+对用户空间可见之前就显式为其打标签。
+这对无状态 Linux 之类的场景很有用。
+特殊值
+\fB@target\fP
+可用于指定目标挂载点位置当前的上下文。
+.sp
+注意内核会拒绝任何包含 context 选项的重新挂载请求，
+\fB即使\fR该选项与当前上下文相比没有变化。
+.sp
+\fB警告：\fP
+\fIcontext\fP
+\fB的值可能包含逗号\fP，
+这种情况下必须正确加引号，
+否则
+\fBmount\fP
+会把逗号当作挂载选项之间的分隔符。
+别忘了 shell 会去掉引号，因此\fB需要使用双引号\fP。
+例如：
+.RS 3
+.ll -.6i
+.sp
+.if n .RS 4
+.nf
+.fam C
+mount \-t tmpfs none /mnt \-o \(rs
+\*(Aqcontext="system_u:object_r:tmp_t:s0:c127,c456",noexec\*(Aq
+.fam
+.fi
+.if n .RE
+.br
+.RE
+.ll
+.RE
+.sp
+更多细节参见
+\fBselinux\fP(8)。
+.RE
+.sp
+\fBdefaults\fP
+.RS 4
+使用默认选项：
+\fBrw\fP、
+\fBsuid\fP、
+\fBdev\fP、
+\fBexec\fP、
+\fBauto\fP、
+\fBnouser\fP
+和
+\fBasync\fP。
+.sp
+注意所有默认挂载选项的实际集合取决于内核和文件系统类型。
+更多细节见本节开头。
+.RE
+.sp
+\fBdev\fP
+.RS 4
+解释文件系统上的字符或块特殊设备。
+.RE
+.sp
+\fBnodev\fP
+.RS 4
+不解释文件系统上的字符或块特殊设备。
+.RE
+.sp
+\fBdiratime\fP
+.RS 4
+在此文件系统上更新目录 inode 的访问时间。
+这是默认行为。
+（设置
+\fBnoatime\fP
+时该选项被忽略。）
+.RE
+.sp
+\fBnodiratime\fP
+.RS 4
+不在此文件系统上更新目录 inode 的访问时间。
+（设置
+\fBnoatime\fP
+时隐含该选项。）
+.RE
+.sp
+\fBdirsync\fP
+.RS 4
+文件系统内所有目录更新都应同步进行。
+这会影响以下系统调用：
+\fBcreat\fP(2)、\fBlink\fP(2)、\fBunlink\fP(2)、\fBsymlink\fP(2)、
+\fBmkdir\fP(2)、\fBrmdir\fP(2)、\fBmknod\fP(2)
+和
+\fBrename\fP(2)。
+.RE
+.sp
+\fBexec\fP
+.RS 4
+允许执行二进制文件和其它可执行文件。
+.RE
+.sp
+\fBnoexec\fP
+.RS 4
+不允许在已挂载的文件系统上直接执行任何二进制文件。
+.RE
+.sp
+\fBgroup\fP
+.RS 4
+若该普通用户所属的某个组与设备的组匹配，
+则允许该普通用户挂载该文件系统。
+该选项隐含
+\fBnosuid\fP
+和
+\fBnodev\fP
+选项
+（除非被后续选项覆盖，
+如选项行
+\fBgroup,dev,suid\fP）。
+.RE
+.sp
+\fBiversion\fP
+.RS 4
+每次修改 inode 时，i_version 字段都会递增。
+.RE
+.sp
+\fBnoiversion\fP
+.RS 4
+不递增 i_version inode 字段。
+.RE
+.sp
+\fBmand\fP
+.RS 4
+允许在此文件系统上使用强制锁定。
+见
+\fBfcntl\fP(2)。
+该选项在 Linux 5.15 中被废弃。
+.RE
+.sp
+\fBnomand\fP
+.RS 4
+不允许在此文件系统上使用强制锁定。
+.RE
+.sp
+\fB_netdev\fP
+.RS 4
+该文件系统位于需要网络访问的设备上
+（用于阻止系统在网络启用之前尝试挂载这些文件系统）。
+.RE
+.sp
+\fBnofail\fP
+.RS 4
+若该设备不存在，也不报告错误。
+.RE
+.sp
+\fBrelatime\fP
+.RS 4
+相对于修改时间或更改时间更新 inode 访问时间。
+只有当先前的访问时间早于或等于当前的修改时间或更改时间时才更新访问时间。
+（类似
+\fBnoatime\fP，
+但它不会破坏
+\fBmutt\fP(1)
+或其它需要知道文件自上次修改以来是否被读取过的应用程序。）
+.sp
+自 Linux 2.6.30 起，
+内核默认采用该选项提供的行为
+（除非指定了
+\fBnoatime\fP），
+而要获得传统语义则需要
+\fBstrictatime\fP
+选项。
+此外，自 Linux 2.6.30 起，
+若文件的最后访问时间超过 1 天，就会总是被更新。
+.RE
+.sp
+\fBnorelatime\fP
+.RS 4
+不使用
+\fBrelatime\fP
+特性。
+另见
+\fBstrictatime\fP
+挂载选项。
+.RE
+.sp
+\fBstrictatime\fP
+.RS 4
+允许显式请求完整的 atime 更新。
+这使得内核可以默认使用
+\fBrelatime\fP
+或
+\fBnoatime\fP，
+同时仍允许用户空间覆盖它。
+关于系统默认挂载选项的更多细节，请见
+\fI/proc/mounts\fP。
+.RE
+.sp
+\fBnostrictatime\fP
+.RS 4
+使用内核对 inode 访问时间更新的默认行为。
+.RE
+.sp
+\fBlazytime\fP
+.RS 4
+只在内存中的文件 inode 版本上更新时间（atime、mtime、ctime）。
+.sp
+对频繁对预分配文件进行随机写入的工作负载，
+该挂载选项可显著减少对 inode 表的写入。
+.sp
+只有出现以下情况时，磁盘上的时间戳才会被更新：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+inode 因某个与文件时间戳无关的变更而需要更新
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+应用程序调用了
+\fBfsync\fP(2)、
+\fBsyncfs\fP(2)
+或
+\fBsync\fP(2)
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+未删除的 inode 从内存中被逐出
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+自 inode 写入磁盘以来已超过 24 小时
+.RE
+.RE
+.sp
+\fBnolazytime\fP
+.RS 4
+不使用 lazytime 特性。
+.RE
+.sp
+\fBsuid\fP
+.RS 4
+从该文件系统执行程序时，遵守 set\-user\-ID 和 set\-group\-ID 位或文件能力。
+.RE
+.sp
+\fBnosuid\fP
+.RS 4
+从该文件系统执行程序时，不遵守 set\-user\-ID 和 set\-group\-ID 位或文件能力。
+此外，SELinux 域转换需要
+\fInosuid_transition\fP
+权限，
+而这又需要策略能力
+\fInnp_nosuid_transition\fP。
+.RE
+.sp
+\fBsilent\fP
+.RS 4
+打开 silent 标志。
+.RE
+.sp
+\fBloud\fP
+.RS 4
+关闭 silent 标志。
+.RE
+.sp
+\fBowner\fP
+.RS 4
+若该普通用户是设备的所有者，则允许其挂载该文件系统。
+该选项隐含
+\fBnosuid\fP
+和
+\fBnodev\fP
+选项
+（除非被后续选项覆盖，
+如选项行
+\fBowner,dev,suid\fP）。
+.RE
+.sp
+\fBremount\fP
+.RS 4
+尝试重新挂载一个已挂载的文件系统。
+这常用于更改文件系统的挂载标志，
+尤其是把只读文件系统变为可写。
+它不改变设备或挂载点。
+.sp
+重新挂载操作与
+\fBbind\fP
+标志结合使用时有特殊语义。
+见上文小节
+\fBBind mount operation\fP。
+.sp
+内核对 VFS 挂载标志（nodev、nosuid、noexec、ro）的默认行为是
+在重新挂载时重置所有未指定的标志。
+这就是
+\fBmount\fP(8)
+试图按
+\fIfstab\fP
+或
+\fI/proc/self/mountinfo\fP
+保持当前设置的原因。
+该默认行为可用
+\fB\-\-options\-mode\fP
+改变。
+挂载标志的递归更改
+（在带
+\fBmount_setattr\fP(2)
+系统调用的系统上自 v2.39 起支持），
+例如
+\fBmount \-o remount,ro=recursive\fP，
+不使用 "reset\-unspecified" 行为，
+而是作为简单的添加/移除操作工作，未指定的标志不被修改。
+.sp
+重新挂载功能遵循
+\fBmount\fP
+命令处理
+\fIfstab\fP
+选项的标准方式。
+这意味着只有在同时指定了
+\fIdevice\fP
+和
+\fIdir\fP
+时，
+\fBmount\fP
+才不会读取
+\fIfstab\fP
+（或
+\fImtab\fP）。
+.sp
+\fBmount \-o remount,rw /dev/foo /dir\fP
+.sp
+调用之后，所有旧的挂载选项都被替换，
+来自
+\fIfstab\fP
+（或
+\fImtab\fP）
+的任意内容都被忽略，
+但
+\fBloop=\fP
+选项除外，它由
+\fBmount\fP
+命令在内部生成和维护。
+.sp
+\fBmount \-o remount,rw /dir\fP
+.sp
+调用之后，
+\fBmount\fP
+会读取
+\fIfstab\fP
+并把这些选项与命令行上的选项（\fB\-o\fP）合并。
+若在
+\fIfstab\fP
+中找不到挂载点，
+则默认使用
+\fI/proc/self/mountinfo\fP
+中的挂载选项。
+.sp
+\fBmount\fP
+允许使用
+\fB\-\-all\fP
+重新挂载所有匹配指定过滤器（\fB\-O\fP
+和
+\fB\-t\fP）
+的已挂载文件系统。例如：
+.sp
+\fBmount \-\-all \-o remount,ro \-t vfat\fP
+.sp
+会以只读模式重新挂载所有已挂载的 vfat 文件系统。
+每个文件系统都按
+\fBmount \-o remount,ro\fP \fI/dir\fP
+语义重新挂载。
+这意味着
+\fBmount\fP
+命令会读取
+\fIfstab\fP
+或
+\fImtab\fP
+并把这些选项与命令行上的选项合并。
+.RE
+.sp
+\fBro\fP[\fB=\fP(\fBrecursive\fP|\fBvfs\fP|\fBfs\fP)]
+.RS 4
+以只读方式挂载文件系统。
+可选参数是仅由基于文件描述符的内核挂载 API 支持的实验性特性，
+对旧的
+\fBmount\fP(2)
+系统调用会被静默忽略。
+.sp
+\fBrecursive\fP
+参数强制递归应用该 VFS 属性。
+.sp
+\fBvfs\fP
+和
+\fBfs\fP
+参数指定只读标志应应用于哪一层。
+\fBfs\fP
+指定文件系统超级块（内核中唯一的文件系统实例），
+\fBvfs\fP
+指定挂载节点。
+若未指定属性，则两层都设为只读。
+.sp
+更多细节请参见
+\fBRead\-only Setting Notes\fP
+一节。
+.RE
+.sp
+\fBrw\fP[\fB=\fP(\fBrecursive\fP|\fBvfs\fP|\fBfs\fP)]
+.RS 4
+以读写方式挂载文件系统。
+.RE
+.sp
+\fBsync\fP
+.RS 4
+对文件系统的所有 I/O 都应同步进行。
+对于写入次数有限的介质（例如某些闪存盘），
+\fBsync\fP
+可能缩短使用寿命。
+.RE
+.sp
+\fBuser\fP
+.RS 4
+允许普通用户挂载该文件系统。
+挂载用户的名字会被写入
+\fImtab\fP
+文件
+（在没有常规
+\fImtab\fP
+的系统上则写入
+\fI/run/mount\fP
+中的 libmount 私有文件），
+以便同一用户可以再次卸载该文件系统。
+该选项隐含
+\fBnoexec\fP、
+\fBnosuid\fP
+和
+\fBnodev\fP
+选项
+（除非被后续选项覆盖，
+如选项行
+\fBuser,exec,dev,suid\fP）。
+.RE
+.sp
+\fBnouser\fP
+.RS 4
+禁止普通用户挂载该文件系统。
+这是默认值；它不隐含任何其它选项。
+.RE
+.sp
+\fBusers\fP
+.RS 4
+允许任何用户挂载和卸载该文件系统，
+即使该文件系统是由其它普通用户挂载的。
+该选项隐含
+\fBnoexec\fP、
+\fBnosuid\fP
+和
+\fBnodev\fP
+选项
+（除非被后续选项覆盖，
+如选项行
+\fBusers,exec,dev,suid\fP）。
+.RE
+.sp
+\fBX\-\fP*
+.RS 4
+所有以 "X\-" 为前缀的选项都被解释为注释或用户空间应用程序专用选项。
+这些选项不会存储在用户空间中（例如
+\fImtab\fP
+文件），
+也不会发送给 mount.\fItype\fP
+辅助程序或
+\fBmount\fP(2)
+系统调用。
+建议的格式是
+\fBX\-\fP\fIappname\fP.\fIoption\fP。
+.RE
+.sp
+\fBx\-\fP*
+.RS 4
+与
+\fBX\-\fP*
+选项相同，但在用户空间中永久保存。
+这意味着这些选项对
+\fBumount\fP(8)
+或其它操作也可用。
+注意在用户空间中维护挂载选项很棘手，
+因为必须使用基于 libmount 的工具，
+且无法保证这些选项始终可用
+（例如在移动挂载操作之后或在未共享的命名空间中）。
+.sp
+注意在 util\-linux v2.30 之前，
+x\-* 选项并不由 libmount 维护并存储在用户空间中
+（功能与现在的 X\-* 相同），
+但由于用例日益增多（在 initrd、systemd 等中），
+该功能被扩展，以便现有的
+\fIfstab\fP
+配置无需改动即可继续使用。
+.RE
+.sp
+\fBX\-mount.auto\-fstypes\fP=\fIlist\fP
+.RS 4
+指定自动文件系统检测所允许或禁止的文件系统类型。
+.sp
+\fIlist\fP
+是一个以逗号分隔的文件系统名称列表。
+自动文件系统检测由 "auto" 文件系统类型触发，
+或在未指定文件系统类型时触发。
+.sp
+\fIlist\fP
+遵循 mount 求值类型模式的方式
+（更多细节见
+\fB\-t\fP）。
+只允许指定的文件系统类型；
+若列表以 "no" 为前缀，则禁止所有指定类型。
+.sp
+例如
+X\-mount.auto\-fstypes="ext4,btrfs"
+只接受 ext4 和 btrfs，
+而
+X\-mount.auto\-fstypes="novfat,xfs"
+接受除 vfat 和 xfs 之外的所有文件系统。
+.sp
+注意逗号被用作挂载选项之间的分隔符，
+这意味着 auto\-fstypes 的值必须正确加引号，
+别忘了 shell 会去掉引号，因此需要使用双引号。
+例如：
+.RE
+.RS 3
+.ll -.6i
+.sp
+mount \-t auto \-o\(cqX\-mount.auto\-fstypes="noext2,ext3"\*(Aq  /dev/sdc1 /mnt/test
+.br
+.RE
+.ll
+.sp
+\fBX\-mount.mkdir\fP[\fB=\fP\fImode\fP]
+.RS 4
+允许在目标目录（挂载点）尚不存在时创建它。
+可选参数
+\fImode\fP
+指定
+\fBmkdir\fP(2)
+使用的文件系统访问模式，以八进制表示。
+默认模式为 0755。
+该功能仅对 root 用户支持，
+或在
+\fBmount\fP
+不带 suid 权限执行时支持。
+该选项也写作
+\fBx\-mount.mkdir\fP，
+但自 v2.30 起该写法已废弃。
+另见
+\fB\-\-mkdir\fP
+命令行选项。
+.RE
+.sp
+\fBX\-mount.nocanonicalize\fP[\fB=\fP\fItype\fP]
+.RS 4
+允许禁用对挂载源路径和目标路径的规范化。
+默认情况下，
+\f(CRmount\fP
+命令会把所有路径解析为不含符号链接的绝对路径。
+但在某些情形下这可能并不合适，
+例如把挂载绑定到符号链接上，
+或把符号链接绑定到目录或另一个符号链接上。
+可选参数
+\fItype\fP
+可以是 "source" 或 "target"（挂载点）。
+若未指定
+\fItype\fP，
+则两类路径的规范化都被禁用。
+该挂载选项不影响源标签（例如 LABEL= 或 UUID=）的转换和 fstab 处理。
+.sp
+命令行选项
+\fB\-\-no\-canonicalize\fP
+会覆盖该挂载选项，
+并在所有情形下影响所有路径和标签转换，
+但出于向后兼容，它不修改 open_tree 系统调用标志，
+也不允许"把绑定挂载到符号链接上"这一用例。
+.sp
+注意无论 X\-mount.nocanonicalize 如何设置，
+\fBmount\fP(8)
+仍会清理并规范化非 root 用户在命令行上指定的源和目标路径。
+.RE
+.sp
+\fBX\-mount.noloop\fP
+.RS 4
+即使挂载源是普通文件，也不创建并挂载 loop 设备。
+.RE
+.sp
+\fBX\-mount.subdir=\fP\fIdirectory\fP
+.RS 4
+允许挂载文件系统的子目录而不是根目录。
+这仅在文件系统的新实例被挂接到系统时有效。
+对重新挂载、绑定挂载或移动之类的操作，该选项会被静默忽略。
+.sp
+目前该特性通过在未共享的命名空间中临时挂载文件系统根目录实现，
+然后把子目录绑定到最终挂载点并卸载文件系统根来实现。
+虽然它由多个
+\fBmount\fP(2)
+系统调用实现，
+该子目录挂载对系统的其余部分来说是原子地出现的。
+.sp
+注意在旧内核上以未共享的私有挂载命名空间会话运行
+（在
+\fBunshare \-\-mount\fP
+之后），
+或使用不支持基于文件描述符的挂载内核 API 的
+\fBmount\fP(8)
+时，该特性无法工作。
+这种情况下你需要
+\fBunshare \-\-mount \-\-propagation shared\fP。
+.sp
+该特性是实验性的。
+.RE
+.sp
+\fBX\-mount.owner\fP=\fIusername\fP|\fIUID\fP, \fBX\-mount.group\fP=\fIgroup\fP|\fIGID\fP
+.RS 4
+设置挂载后
+\fImountpoint\fP
+的属主。
+名称在目标挂载命名空间中解析，见
+\fB\-N\fP。
+.RE
+.sp
+\fBX\-mount.mode\fP=\fImode\fP
+.RS 4
+设置挂载后
+\fImountpoint\fP
+的模式。
+.RE
+.sp
+\fBX\-mount.idmap\fP=\fIid\-type\fP:\fIid\-mount\fP:\fIid\-host\fP:\fIid\-range\fP [\fIid\-type\fP:\fIid\-mount\fP:\fIid\-host\fP:\fIid\-range\fP], \fBX\-mount.idmap\fP=\fIfile\fP
+.RS 4
+用该选项创建 idmapped 挂载。
+idmapped 挂载允许按与某用户命名空间关联的 ID 映射
+更改挂载点下所有文件的所有权。
+所有权更改与挂载的生命周期绑定，并局限于相关挂载。
+相关 ID 映射可用两种方式指定：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+用户可以直接指定 ID 映射。
+.sp
+ID 映射必须使用
+\fIid\-type\fP:\fIid\-mount\fP:\fIid\-host\fP:\fIid\-range\fP
+语法指定。
+指定
+\fBu\fP
+作为
+\fIid\-type\fP
+前缀会创建 UID 映射，
+\fBg\fP
+创建 GID 映射，
+省略
+\fIid\-type\fP
+或指定
+\fBb\fP
+则同时创建 UID 和 GID 映射。
+\fIid\-mount\fP
+参数表示新挂载中的起始 ID。
+\fIid\-host\fP
+参数表示文件系统中的起始 ID。
+\fIid\-range\fP
+参数表示要映射多少个 ID。
+可以指定多个 ID 映射。
+.sp
+各个 ID 映射之间必须用空格分隔。
+注意在
+\fI/etc/fstab\fP
+文件中，空格被解释为字段之间的分隔符。
+为避免这一点，必须用
+\(rs040
+转义。
+例如
+X\-mount.idmap=0:0:1\(rs040500:1000:1。
+.sp
+例如 ID 映射
+\fBX\-mount.idmap=u:1000:0:1 g:1001:1:2 5000:1000:2\fP
+会创建一个 idmapped 挂载，其中
+UID 0 映射到 UID 1000，GID 1 映射到 GUID 1001，GID 2 映射到 GID 1002，
+UID 和 GID 1000 映射到 5000，
+UID 和 GID 1001 在该挂载中映射到 5001。
+.sp
+直接指定 ID 映射时，
+会分配一个新的用户命名空间并使用所请求的 ID 映射。
+新创建的用户命名空间会被附加到该挂载。
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+用户可以指定用户命名空间文件。
+.sp
+该用户命名空间随后会被附加到挂载，
+用户命名空间的 ID 映射将成为该挂载的 ID 映射。
+.sp
+例如
+\fBX\-mount.idmap=/proc/PID/ns/user\fP
+会把进程 PID 的用户命名空间附加到该挂载。
+.RE
+.RE
+.sp
+\fBnosymfollow\fP
+.RS 4
+解析路径时不跟随符号链接。
+仍然可以创建符号链接，
+\fBreadlink\fP(1)、\fBreadlink\fP(2)、\fBrealpath\fP(1)
+和
+\fBrealpath\fP(3)
+仍能正常工作。
+.RE
+.SH "文件系统专用的挂载选项"
+.sp
+本节列出特定于某些文件系统的选项。
+在可能的情况下，应先查阅文件系统专用的手册页以了解细节。
+其中一些页面列于下表。
+.TS
+allbox tab(:);
+lt lt.
+T{
+.sp
+\fB文件系统\fP
+T}:T{
+.sp
+\fB手册页\fP
+T}
+T{
+.sp
+btrfs
+T}:T{
+.sp
+\fBbtrfs\fP(5)
+T}
+T{
+.sp
+cifs
+T}:T{
+.sp
+\fBmount.cifs\fP(8)
+T}
+T{
+.sp
+ext2, ext3, ext4
+T}:T{
+.sp
+\fBext4\fP(5)
+T}
+T{
+.sp
+fuse
+T}:T{
+.sp
+\fBfuse\fP(8)
+T}
+T{
+.sp
+nfs
+T}:T{
+.sp
+\fBnfs\fP(5)
+T}
+T{
+.sp
+tmpfs
+T}:T{
+.sp
+\fBtmpfs\fP(5)
+T}
+T{
+.sp
+xfs
+T}:T{
+.sp
+\fBxfs\fP(5)
+T}
+.TE
+.sp
+.sp
+注意上面列出的一些页面可能只有在你安装了相应的用户空间工具后才可用。
+.sp
+下列选项只适用于某些文件系统。
+我们按文件系统分类列出。所有选项都跟在
+\fB\-o\fP
+标志之后。
+.sp
+支持哪些选项在某种程度上取决于正在运行的内核。
+更多信息可能见于内核源码子目录
+\fIDocumentation/filesystems\fP
+中的文件系统专用文件。
+.SS "adfs 的挂载选项"
+.sp
+\fBuid=\fP\fIvalue\fP and \fBgid=\fP\fIvalue\fP
+.RS 4
+设置文件中文件的所有者和所属组（默认：uid=gid=0）。
+.RE
+.sp
+\fBownmask=\fP\fIvalue\fP and \fBothmask=\fP\fIvalue\fP
+.RS 4
+分别设置 ADFS \*(Aqowner\*(Aq 权限和 \*(Aqother\*(Aq 权限的权限掩码
+（默认分别为 0700 和 0077）。
+另见
+\fI/usr/src/linux/Documentation/filesystems/adfs.rst\fP。
+.RE
+.SS "affs 的挂载选项"
+.sp
+\fBuid=\fP\fIvalue\fP and \fBgid=\fP\fIvalue\fP
+.RS 4
+设置文件系统根目录的所有者和所属组
+（默认：uid=gid=0，
+但若使用不带指定值的
+\fBuid\fP
+或
+\fBgid\fP
+选项，则取当前进程的 UID 和 GID）。
+.RE
+.sp
+\fBsetuid=\fP\fIvalue\fP and \fBsetgid=\fP\fIvalue\fP
+.RS 4
+设置所有文件的所有者和所属组。
+.RE
+.sp
+\fBmode=\fP\fIvalue\fP
+.RS 4
+把所有文件的模式设为
+\fIvalue\fP & 0777
+，不考虑原有权限。
+为具有读权限的目录添加搜索权限。
+该值以八进制给出。
+.RE
+.sp
+\fBprotect\fP
+.RS 4
+不允许对文件系统上的保护位做任何更改。
+.RE
+.sp
+\fBusemp\fP
+.RS 4
+在首次同步或卸载时，把文件系统根目录的 UID 和 GID 设为挂载点的 UID 和 GID，
+随后清除该选项。真是奇怪……
+.RE
+.sp
+\fBverbose\fP
+.RS 4
+为每次成功挂载打印一条信息性消息。
+.RE
+.sp
+\fBprefix=\fP\fIstring\fP
+.RS 4
+跟随链接时置于卷名之前的前缀。
+.RE
+.sp
+\fBvolume=\fP\fIstring\fP
+.RS 4
+跟随符号链接时置于 \*(Aq/\*(Aq 之前的前缀（长度最多 30）。
+.RE
+.sp
+\fBreserved=\fP\fIvalue\fP
+.RS 4
+（默认：2。）设备开头处未使用的块数。
+.RE
+.sp
+\fBroot=\fP\fIvalue\fP
+.RS 4
+显式给出根块的位置。
+.RE
+.sp
+\fBbs=\fP\fIvalue\fP
+.RS 4
+给出块大小。允许的值为 512、1024、2048、4096。
+.RE
+.sp
+\fBgrpquota\fP|\fBnoquota\fP|\fBquota\fP|\fBusrquota\fP
+.RS 4
+这些选项被接受但被忽略。
+（不过，配额工具可能会对
+\fI/etc/fstab\fP
+中的这类字符串作出反应。）
+.RE
+.SS "debugfs 的挂载选项"
+.sp
+debugfs 文件系统是一个伪文件系统，传统上挂载在
+\fI/sys/kernel/debug\fP
+上。
+自内核版本 3.4 起，debugfs 有以下选项：
+.sp
+\fBuid=\fP\fIn\fP\fB, gid=\fP\fIn\fP
+.RS 4
+设置挂载点的所有者和所属组。
+.RE
+.sp
+\fBmode=\fP\fIvalue\fP
+.RS 4
+设置挂载点的模式。
+.RE
+.SS "devpts 的挂载选项"
+.sp
+devpts 文件系统是一个伪文件系统，传统上挂载在
+\fI/dev/pts\fP
+上。
+为获得一个伪终端，进程打开
+\fI/dev/ptmx\fP；
+随后该伪终端的编号提供给该进程，
+伪终端从设备可作为
+\fI/dev/pts/\fP<number>
+访问。
+.sp
+\fBuid=\fP\fIvalue\fP and \fBgid=\fP\fIvalue\fP
+.RS 4
+把新建伪终端的所有者或所属组设为指定值。
+未指定任何值时，将设为创建进程的 UID 和 GID。
+例如，若存在 GID 为 5 的 tty 组，
+则
+\fBgid=5\fP
+会使新建的伪终端属于 tty 组。
+.RE
+.sp
+\fBmode=\fP\fIvalue\fP
+.RS 4
+把新建伪终端的模式设为指定值。
+默认为 0600。
+取值
+\fBmode=620\fP
+和
+\fBgid=5\fP
+会使新建伪终端默认执行 "mesg y"。
+.RE
+.sp
+\fBnewinstance\fP
+.RS 4
+创建 devpts 文件系统的私有实例，
+使得该新实例中分配的伪终端索引独立于 devpts 其它实例中创建的索引。
+.sp
+未使用该
+\fBnewinstance\fP
+选项的所有 devpts 挂载共享同一套伪终端索引
+（即传统模式）。
+带
+\fBnewinstance\fP
+选项的每次 devpts 挂载都有自己的一套伪终端索引。
+.sp
+该选项主要用于支持 Linux 内核中的容器。
+它自 2.6.29 起的 Linux 内核版本中实现。
+此外，只有在内核配置中启用了
+\fBCONFIG_DEVPTS_MULTIPLE_INSTANCES\fP
+时该挂载选项才有效。
+.sp
+要有效使用该选项，
+\fI/dev/ptmx\fP
+必须是指向
+\fIpts/ptmx\fP
+的符号链接。
+详情见 Linux 内核源码树中的
+\fIDocumentation/filesystems/devpts.txt\fP。
+.RE
+.sp
+\fBptmxmode=\fP\fIvalue\fP
+.RS 4
+设置 devpts 文件系统中新建
+\fIptmx\fP
+设备节点的模式。
+.sp
+在支持 devpts 多实例的情况下（见上文的
+\fBnewinstance\fP
+选项），
+每个实例在 devpts 文件系统根目录下都有自己的
+\fIptmx\fP
+节点（通常是
+\fI/dev/pts/ptmx\fP）。
+.sp
+为兼容较旧的内核版本，
+新
+\fIptmx\fP
+节点的默认模式为 0000。
+\fBptmxmode=\fP\fIvalue\fP
+为
+\fIptmx\fP
+节点指定更有用的模式，
+在指定
+\fBnewinstance\fP
+选项时强烈推荐使用它。
+.sp
+该选项只在自 2.6.29 起的 Linux 内核版本中实现。
+此外，只有在内核配置中启用了
+\fBCONFIG_DEVPTS_MULTIPLE_INSTANCES\fP
+时该选项才有效。
+.RE
+.SS "fat 的挂载选项"
+.sp
+（注意：
+\fIfat\fP
+不是独立的文件系统，
+而是
+\fImsdos\fP、
+\fIumsdos\fP
+和
+\fIvfat\fP
+文件系统的共同部分。）
+.sp
+\fBblocksize=\fP{\fB512\fP|\fB1024\fP|\fB2048\fP}
+.RS 4
+设置块大小（默认 512）。该选项已废弃。
+.RE
+.sp
+\fBuid=\fP\fIvalue\fP and \fBgid=\fP\fIvalue\fP
+.RS 4
+设置所有文件的所有者和所属组。
+（默认：当前进程的 UID 和 GID。）
+.RE
+.sp
+\fBumask=\fP\fIvalue\fP
+.RS 4
+设置 umask（即\fB不\fR存在的权限的位掩码）。
+默认为当前进程的 umask。
+该值以八进制给出。
+.RE
+.sp
+\fBdmask=\fP\fIvalue\fP
+.RS 4
+设置仅应用于目录的 umask。
+默认为当前进程的 umask。
+该值以八进制给出。
+.RE
+.sp
+\fBfmask=\fP\fIvalue\fP
+.RS 4
+设置仅应用于普通文件的 umask。
+默认为当前进程的 umask。
+该值以八进制给出。
+.RE
+.sp
+\fBallow_utime=\fP\fIvalue\fP
+.RS 4
+该选项控制 mtime/atime 的权限检查。
+.sp
+\fB20\fP
+.RS 4
+若当前进程属于文件的组 ID 所在组，则可以更改时间戳。
+.RE
+.sp
+\fB2\fP
+.RS 4
+其它用户可以更改时间戳。
+.RE
+.RE
+.sp
+默认值取自
+\*(Aqdmask\*(Aq
+选项。
+（若目录可写，则也允许
+\fButime\fP(2)，即 ~dmask & 022）
+.sp
+通常
+\fButime\fP(2)
+会检查当前进程是否为文件所有者，
+或是否具有
+\fBCAP_FOWNER\fP
+能力。
+但 FAT 文件系统在磁盘上没有 UID/GID，
+因此正常检查过于死板。
+该选项可以放宽这一点。
+.RE
+.sp
+\fBcheck=\fP\fIvalue\fP
+.RS 4
+可选三种不同严格程度：
+.sp
+\fBr\fP[\fBelaxed\fP]
+.RS 4
+接受并等同对待大小写，
+长名部分被截断
+（例如
+\fIverylongname.foobar\fP
+变为
+\fIverylong.foo\fP），
+每个名称部分（名称和扩展名）中允许开头和嵌入的空格。
+.RE
+.sp
+\fBn\fP[\fBormal\fP]
+.RS 4
+与 "relaxed" 类似，但拒绝许多特殊字符（*、?、<、空格等）。
+这是默认值。
+.RE
+.sp
+\fBs\fP[\fBtrict\fP]
+.RS 4
+与 "normal" 类似，但拒绝含有长名部分或特殊字符的名称，
+这些字符有时在 Linux 上使用但不被 MS\-DOS 接受（+、= 等）。
+.RE
+.RE
+.sp
+\fBcodepage=\fP\fIvalue\fP
+.RS 4
+设置 FAT 和 VFAT 文件系统上转换为短名字符时使用的代码页。
+默认使用代码页 437。
+.RE
+.sp
+\fBconv=\fP\fImode\fP
+.RS 4
+该选项已废弃，可能失败或被忽略。
+.RE
+.sp
+\fBcvf_format=\fP\fImodule\fP
+.RS 4
+强制驱动使用 CVF（压缩卷文件）模块 cvf\fI_module\fP
+而不自动检测。
+若内核支持
+\fBkmod\fP，
+则
+\fBcvf_format=\fP\fIxxx\fP
+选项还控制按需加载 CVF 模块。
+该选项已废弃。
+.RE
+.sp
+\fBcvf_option=\fP\fIoption\fP
+.RS 4
+传递给 CVF 模块的选项。该选项已废弃。
+.RE
+.sp
+\fBdebug\fP
+.RS 4
+打开
+\fIdebug\fP
+标志。
+会打印版本字符串和文件系统参数列表
+（若参数看起来不一致也会打印这些数据）。
+.RE
+.sp
+\fBdiscard\fP
+.RS 4
+若设置，则在释放块时向块设备发出 discard/TRIM 命令。
+这对 SSD 设备和稀疏/精简配置的 LUN 有用。
+.RE
+.sp
+\fBdos1xfloppy\fP
+.RS 4
+若设置，则使用由后备设备大小决定的回退默认 BIOS 参数块配置。
+这些静态参数与 DOS 1.x 对 160 kiB、180 kiB、320 kiB 和 360 kiB
+软盘及软盘镜像所假设的默认值一致。
+.RE
+.sp
+\fBerrors=\fP{\fBpanic\fP|\fBcontinue\fP|\fBremount\-ro\fP}
+.RS 4
+指定 FAT 遇到严重错误时的行为：
+panic、什么都不做继续，或以只读模式重新挂载该分区（默认行为）。
+.RE
+.sp
+\fBfat=\fP{\fB12\fP|\fB16\fP|\fB32\fP}
+.RS 4
+指定 12、16 或 32 位 fat。
+这会覆盖自动 FAT 类型检测例程。
+请谨慎使用！
+.RE
+.sp
+\fBiocharset=\fP\fIvalue\fP
+.RS 4
+用于在 8 位字符和 16 位 Unicode 字符之间转换的字符集。
+默认为 iso8859\-1。
+长文件名以 Unicode 格式存储在磁盘上。
+.RE
+.sp
+\fBnfs=\fP{\fBstale_rw\fP|\fBnostale_ro\fP}
+.RS 4
+仅当你想通过 NFS 导出 FAT 文件系统时才启用它。
+.sp
+\fBstale_rw\fP：
+该选项维护一个目录 inode 的索引（缓存），
+供 nfs 相关代码用来改进查找。
+支持经 NFS 的完整文件操作（读/写），
+但在 NFS 服务器端有缓存驱逐的情况下，
+这可能导致虚假的
+\fBESTALE\fP
+错误。
+.sp
+\fBnostale_ro\fP：
+该选项以文件在 FAT 目录项中的磁盘位置为基础确定 inode 号和文件句柄。
+这确保文件从 inode 缓存中被逐出后不会返回
+\fBESTALE\fP。
+但这意味着诸如 rename、create 和 unlink 之类的操作
+可能使原先指向某个文件的文件句柄指向另一个文件，
+可能造成数据损坏。
+因此该选项也会以只读方式挂载文件系统。
+.sp
+为保持向后兼容，也接受
+\fB\-o nfs\fP，
+默认为
+\fBstale_rw\fP。
+.RE
+.sp
+\fBtz=UTC\fP
+.RS 4
+该选项禁用本地时间（Windows 在 FAT 上使用）与
+UTC（Linux 内部使用）之间的时间戳转换。
+这在挂载被设置为 UTC 的设备（如数码相机）时特别有用，
+可避免本地时间的陷阱。
+.RE
+.sp
+\fBtime_offset=\fP\fIminutes\fP
+.RS 4
+设置从 FAT 使用的本地时间转换为 UTC 时的偏移量。
+即从每个时间戳中减去
+\fIminutes\fP
+以转换为 Linux 内部使用的 UTC。
+当通过
+\fBsettimeofday\fP(2)
+在内核中设置的时区不是该文件系统所使用的时区时，这很有用。
+注意在存在夏令时的情况下，该选项仍不能在所有情形下提供正确的时间戳
+——处于不同时令设置下的时间戳会偏差一小时。
+.RE
+.sp
+\fBquiet\fP
+.RS 4
+打开
+\fIquiet\fP
+标志。
+尝试 chown 或 chmod 文件时即使失败也不返回错误。
+请谨慎使用！
+.RE
+.sp
+\fBrodir\fP
+.RS 4
+FAT 有
+\fBATTR_RO\fP
+（只读）属性。
+在 Windows 上，目录的
+\fBATTR_RO\fP
+会被直接忽略，
+只被应用程序用作标志
+（例如为自定义文件夹设置）。
+.sp
+若你想对目录也使用
+\fBATTR_RO\fP
+作为只读标志，请设置该选项。
+.RE
+.sp
+\fBshowexec\fP
+.RS 4
+若设置，文件的执行权限位只有在名称的扩展名部分为
+.EXE、.COM 或 .BAT 时才被允许。
+默认不设置。
+.RE
+.sp
+\fBsys_immutable\fP
+.RS 4
+若设置，FAT 上的
+\fBATTR_SYS\fP
+属性会被当作 Linux 上的
+\fBIMMUTABLE\fP
+标志处理。
+默认不设置。
+.RE
+.sp
+\fBflush\fP
+.RS 4
+若设置，文件系统会比正常情况更早地尝试刷新到磁盘。
+默认不设置。
+.RE
+.sp
+\fBusefree\fP
+.RS 4
+使用存储在
+\fBFSINFO\fP
+中的 "free clusters" 值。
+它可用于在不扫描磁盘的情况下确定空闲簇的数量。
+但默认不使用它，
+因为近期的 Windows 在某些情况下不能正确更新该值。
+若你确信
+\fBFSINFO\fP
+上的 "free clusters" 是正确的，
+该选项可让你避免扫描磁盘。
+.RE
+.sp
+\fBdots\fP, \fBnodots\fP, \fBdotsOK=\fP[\fByes\fP|\fBno\fP]
+.RS 4
+各种把 Unix 或 DOS 约定强加到 FAT 文件系统上的 misguided 尝试。
+.RE
+.SS "hfs 的挂载选项"
+.sp
+\fBcreator=\fP\fIcccc\fP\fB, type=\fP\fIcccc\fP
+.RS 4
+设置创建新文件时 MacOS finder 所显示的 creator/type 值。
+默认值：
+\*(Aq????\*(Aq。
+.RE
+.sp
+\fBuid=\fP\fIn\fP\fB, gid=\fP\fIn\fP
+.RS 4
+设置所有文件的所有者和所属组。
+（默认：当前进程的 UID 和 GID。）
+.RE
+.sp
+\fBdir_umask=\fP\fIn\fP\fB, file_umask=\fP\fIn\fP\fB, umask=\fP\fIn\fP
+.RS 4
+设置用于所有目录、所有普通文件或所有文件和目录的 umask。
+默认为当前进程的 umask。
+.RE
+.sp
+\fBsession=\fP\fIn\fP
+.RS 4
+选择要挂载的 CDROM 会话。
+默认把该决定交给 CDROM 驱动。
+若底层设备不是 CDROM，该选项会失败。
+.RE
+.sp
+\fBpart=\fP\fIn\fP
+.RS 4
+从设备中选择分区号 n。
+这只对 CDROM 有意义。
+默认完全不解析分区表。
+.RE
+.sp
+\fBquiet\fP
+.RS 4
+不对无效的挂载选项抱怨。
+.RE
+.SS "hpfs 的挂载选项"
+.sp
+\fBuid=\fP\fIvalue\fP and \fBgid=\fP\fIvalue\fP
+.RS 4
+设置所有文件的所有者和所属组。
+（默认：当前进程的 UID 和 GID。）
+.RE
+.sp
+\fBumask=\fP\fIvalue\fP
+.RS 4
+设置 umask（即\fB不\fR存在的权限的位掩码）。
+默认为当前进程的 umask。
+该值以八进制给出。
+.RE
+.sp
+\fBcase=\fP{\fBlower\fP|\fBasis\fP}
+.RS 4
+把所有文件名转换为小写，或保持原样。
+（默认：
+\fBcase=lower\fP。）
+.RE
+.sp
+\fBconv=\fP\fImode\fP
+.RS 4
+该选项已废弃，可能失败或被忽略。
+.RE
+.sp
+\fBnocheck\fP
+.RS 4
+当某些一致性检查失败时不中止挂载。
+.RE
+.SS "iso9660 的挂载选项"
+.sp
+ISO 9660 是描述用于 CD\-ROM 的文件系统结构的标准。
+（在某些 DVD 上也会见到该文件系统类型。
+另见
+\fIudf\fP
+文件系统。）
+.sp
+普通
+\fIiso9660\fP
+文件名以 8.3 格式出现
+（即 DOS 式的文件名长度限制），
+此外所有字符都是大写。
+同时也没有用于文件属主、保护、链接数、块/字符设备等字段。
+.sp
+Rock Ridge 是 iso9660 的扩展，提供了所有这些类 UNIX 的特性。
+基本上，每个目录记录都有扩展来提供全部附加信息，
+使用 Rock Ridge 时，
+该文件系统与普通 UNIX 文件系统无法区分
+（当然，它是只读的）。
+.sp
+\fBnorock\fP
+.RS 4
+即使可用也禁用 Rock Ridge 扩展的使用。参见
+\fBmap\fP。
+.RE
+.sp
+\fBnojoliet\fP
+.RS 4
+即使可用也禁用 Microsoft Joliet 扩展的使用。参见
+\fBmap\fP。
+.RE
+.sp
+\fBcheck=\fP{\fBr\fP[\fBelaxed\fP]|\fBs\fP[\fBtrict\fP]}
+.RS 4
+使用
+\fBcheck=relaxed\fP
+时，查找前会先把文件名转换为小写。
+这大概只有与
+\fBnorock\fP
+和
+\fBmap=normal\fP
+一起使用才有意义。
+（默认：
+\fBcheck=strict\fP。）
+.RE
+.sp
+\fBuid=\fP\fIvalue\fP and \fBgid=\fP\fIvalue\fP
+.RS 4
+给文件系统中的所有文件指定所示的用户或组 ID，
+可能覆盖 Rock Ridge 扩展中找到的信息。
+（默认：
+\fBuid=0,gid=0\fP。）
+.RE
+.sp
+\fBmap=\fP{\fBn\fP[\fBormal\fP]|\fBo\fP[\fBff\fP]|\fBa\fP[\fBcorn\fP]}
+.RS 4
+对非 Rock Ridge 卷，
+normal 名称转换把大写映射为小写 ASCII，
+去掉结尾的
+\*(Aq;1\*(Aq，
+并把
+\*(Aq;\*(Aq
+转换为
+\*(Aq.\*(Aq。
+使用
+\fBmap=off\fP
+时不做名称转换。
+见
+\fBnorock\fP。
+（默认：
+\fBmap=normal\fP。）
+\fBmap=acorn\fP
+与
+\fBmap=normal\fP
+类似，但若存在 Acorn 扩展也会应用。
+.RE
+.sp
+\fBmode=\fP\fIvalue\fP
+.RS 4
+对非 Rock Ridge 卷，给所有文件所示的模式。
+（默认：所有人都有读和执行权限。）
+八进制模式值需要前导 0。
+.RE
+.sp
+\fBunhide\fP
+.RS 4
+同时显示隐藏文件和关联文件。
+（若普通文件与关联或隐藏文件同名，这可能使普通文件无法访问。）
+.RE
+.sp
+\fBblock=\fP{\fB512\fP|\fB1024\fP|\fB2048\fP}
+.RS 4
+把块大小设为所示值。
+（默认：
+\fBblock=1024\fP。）
+.RE
+.sp
+\fBconv=\fP\fImode\fP
+.RS 4
+该选项已废弃，可能失败或被忽略。
+.RE
+.sp
+\fBcruft\fP
+.RS 4
+若文件长度的高字节包含其它垃圾数据，
+设置该挂载选项以忽略文件长度的高位。
+这意味着文件不能大于 16 MB。
+.RE
+.sp
+\fBsession=\fP\fIx\fP
+.RS 4
+选择多会话 CD 上的会话号。
+.RE
+.sp
+\fBsbsector=\fP\fIxxx\fP
+.RS 4
+会话从扇区 xxx 开始。
+.RE
+.sp
+以下选项与 vfat 的相同，
+指定它们只有在使用 Microsoft\*(Aqs Joliet 扩展编码的光盘时才有意义。
+.sp
+\fBiocharset=\fP\fIvalue\fP
+.RS 4
+用于把 CD 上的 16 位 Unicode 字符转换为 8 位字符的字符集。
+默认为 iso8859\-1。
+.RE
+.sp
+\fButf8\fP
+.RS 4
+把 CD 上的 16 位 Unicode 字符转换为 UTF\-8。
+.RE
+.SS "jfs 的挂载选项"
+.sp
+\fBiocharset=\fP\fIname\fP
+.RS 4
+用于从 Unicode 转换为 ASCII 的字符集。
+默认不做转换。
+使用
+\fBiocharset=utf8\fP
+进行 UTF8 转换。
+这要求内核
+\fI.config\fP
+文件中设置了
+\fBCONFIG_NLS_UTF8\fP。
+.RE
+.sp
+\fBresize=\fP\fIvalue\fP
+.RS 4
+把卷大小调整为
+\fIvalue\fP
+个块。
+JFS 只支持扩大卷，不支持缩小。
+该选项仅在重新挂载时有效，且卷须以读写方式挂载。
+不带值的
+\fBresize\fP
+关键字会把卷扩大到分区的完整大小。
+.RE
+.sp
+\fBnointegrity\fP
+.RS 4
+不写入日志。
+该选项的主要用途是从备份介质恢复卷时获得更高性能。
+若系统异常结束，则不保证卷的完整性。
+.RE
+.sp
+\fBintegrity\fP
+.RS 4
+默认值。
+把元数据更改提交到日志。
+用该选项重新挂载此前指定了
+\fBnointegrity\fP
+选项的卷，以恢复正常行为。
+.RE
+.sp
+\fBerrors=\fP{\fBcontinue\fP|\fBremount\-ro\fP|\fBpanic\fP}
+.RS 4
+定义遇到错误时的行为
+（要么忽略错误并只把文件系统标记为出错后继续，
+要么以只读方式重新挂载文件系统，
+要么 panic 并让系统停止）。
+.RE
+.sp
+\fBnoquota\fP|\fBquota\fP|\fBusrquota\fP|\fBgrpquota\fP
+.RS 4
+这些选项被接受但被忽略。
+.RE
+.SS "msdos 的挂载选项"
+.sp
+参见 fat 的挂载选项。
+若
+\fImsdos\fP
+文件系统检测到不一致，
+它会报告错误并把文件系统设为只读。
+重新挂载即可让文件系统重新变为可写。
+.SS "ncpfs 的挂载选项"
+.sp
+与
+\fInfs\fP
+一样，
+\fIncpfs\fP
+实现期望
+\fBmount\fP(2)
+系统调用带一个二进制参数
+（一个
+\fIstruct ncp_mount_data\fP）。
+该参数由
+\fBncpmount\fP(8)
+构造，
+当前版本的
+\fBmount\fP
+（2.12）并不了解 ncpfs。
+.SS "ntfs 的挂载选项"
+.sp
+\fBiocharset=\fP\fIname\fP
+.RS 4
+返回文件名时使用的字符集。
+与 VFAT 不同，NTFS 会抑制含不可转换字符的名称。
+已废弃。
+.RE
+.sp
+\fBnls=\fP\fIname\fP
+.RS 4
+先前称为
+\fIiocharset\fP
+选项的新名称。
+.RE
+.sp
+\fButf8\fP
+.RS 4
+使用 UTF\-8 转换文件名。
+.RE
+.sp
+\fBuni_xlate=\fP{\fB0\fP|\fB1\fP|\fB2\fP}
+.RS 4
+为 0（或
+\*(Aqno\*(Aq
+或
+\*(Aqfalse\*(Aq）
+时，
+对未知 Unicode 字符不使用转义序列。
+为 1（或
+\*(Aqyes\*(Aq
+或
+\*(Aqtrue\*(Aq）
+或 2 时，
+使用以 ":" 开头的 vfat 风格 4 字节转义序列。
+这里 2 给出小端编码，1 给出字节交换的大端编码。
+.RE
+.sp
+\fBposix=[0|1]\fP
+.RS 4
+若启用（posix=1），
+文件系统区分大小写。
+8.3 别名名称会作为硬链接呈现，而不是被抑制。
+该选项已废弃。
+.RE
+.sp
+\fBuid=\fP\fIvalue\fP, \fBgid=\fP\fIvalue\fP and \fBumask=\fP\fIvalue\fP
+.RS 4
+设置文件系统上的文件权限。
+umask 值以八进制给出。
+默认情况下文件归 root 所有，且他人不可读。
+.RE
+.SS "overlay 的挂载选项"
+.sp
+自 Linux 3.18 起，
+overlay 伪文件系统为其它文件系统实现了联合挂载。
+.sp
+overlay 文件系统组合两个文件系统
+—— 一个
+\fBupper\fP
+文件系统和一个
+\fBlower\fP
+文件系统。
+当某个名称在两个文件系统中都存在时，
+上层文件系统中的对象可见，
+而下层文件系统中的对象要么被隐藏，
+要么在目录的情况下与上层对象合并。
+.sp
+下层文件系统可以是 Linux 支持的任何文件系统，
+且不必可写。
+下层文件系统甚至可以是另一个 overlayfs。
+上层文件系统通常可写，
+若可写则它必须支持创建 trusted.* 扩展属性，
+并且必须在 readdir 响应中提供有效的 d_type，
+因此 NFS 不适合。
+.sp
+两个只读文件系统的只读 overlay 可以使用任何文件系统类型。
+选项
+\fBlowerdir\fP
+和
+\fBupperdir\fP
+通过以下方式合并为一个合并目录：
+.RS 3
+.ll -.6i
+.sp
+.if n .RS 4
+.nf
+.fam C
+mount \-t overlay  overlay  \(rs
+  \-olowerdir=/lower,upperdir=/upper,workdir=/work  /merged
+.fam
+.fi
+.if n .RE
+.br
+.RE
+.ll
+.sp
+\fBlowerdir=\fP\fIdirectory\fP
+.RS 4
+任意文件系统，不必位于可写文件系统上。
+.RE
+.sp
+\fBupperdir=\fP\fIdirectory\fP
+.RS 4
+upperdir 通常位于可写文件系统上。
+.RE
+.sp
+\fBworkdir=\fP\fIdirectory\fP
+.RS 4
+workdir 需要是与 upperdir 同一文件系统上的空目录。
+.RE
+.sp
+\fBuserxattr\fP
+.RS 4
+使用 "\fBuser.overlay.\fP" xattr 命名空间，
+而不是 "\fBtrusted.overlay.\fP"。
+这对于非特权挂载 overlayfs 有用。
+.RE
+.sp
+\fBredirect_dir=\fP{\fBon\fP|\fBoff\fP|\fBfollow\fP|\fBnofollow\fP}
+.RS 4
+若启用
+\fIredirect_dir\fP
+特性，
+则该目录会被复制上来（但其内容不会）。
+随后 "{\fBtrusted\fP|\fBuser\fP}.overlay.redirect" 扩展属性
+被设为该目录相对于 overlay 根的原始位置路径。
+最后该目录被移动到新位置。
+.sp
+\fBon\fP
+.RS 4
+启用重定向。
+.RE
+.sp
+\fBoff\fP
+.RS 4
+不创建重定向，且只有在内核/模块配置中启用了 "redirect_always_follow" 特性时才跟随。
+.RE
+.sp
+\fBfollow\fP
+.RS 4
+不创建重定向，但会跟随。
+.RE
+.sp
+\fBnofollow\fP
+.RS 4
+既不创建也不跟随重定向
+（若未启用 "redirect_always_follow" 特性，则等价于 "redirect_dir=off"）。
+.RE
+.RE
+.sp
+\fBindex=\fP{\fBon\fP|\fBoff\fP}
+.RS 4
+inode 索引。
+若禁用该特性且复制上来一个具有多个硬链接的文件，
+则会"破坏"该链接。
+更改不会传播到引用同一 inode 的其它名称。
+.RE
+.sp
+\fBuuid=\fP{\fBon\fP|\fBoff\fP}
+.RS 4
+可用于把文件句柄中底层文件系统的 UUID 替换为空，
+从而实际禁用 UUID 检查。
+当底层磁盘被复制且副本的 UUID 改变时，这可能有用。
+这仅在所有 lower/upper/work 目录都位于同一文件系统上时适用，
+否则会回退到正常行为。
+.RE
+.sp
+\fBnfs_export=\fP{\fBon\fP|\fBoff\fP}
+.RS 4
+当底层文件系统支持 NFS 导出且启用了 "nfs_export" 特性时，
+overlay 文件系统可以导出到 NFS。
+.sp
+使用 "nfs_export" 特性时，
+任何下层对象被复制上来时，
+都会在索引目录下创建一个索引项。
+索引项名称是复制上来源文件句柄的十六进制表示。
+对非目录对象，
+索引项是指向上层 inode 的硬链接。
+对目录对象，
+索引项带有扩展属性
+"{\fBtrusted\fP|\fBuser\fP}.overlay.upper"，
+其中包含上层目录 inode 的编码文件句柄。
+.sp
+为 overlay 文件系统对象编码文件句柄时适用下列规则
+.RS 4
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+对非上层对象，从下层 inode 编码下层文件句柄
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+对已索引对象，从复制上来源编码下层文件句柄
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+对纯上层对象以及已存在的非索引上层对象，从上层 inode 编码上层文件句柄
+.RE
+.RE
+.sp
+编码后的 overlay 文件句柄包括
+.RS 4
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+包含路径类型信息（例如 lower/upper）的头部
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+底层文件系统的 UUID
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+底层 inode 的底层文件系统编码
+.RE
+.RE
+.sp
+该编码格式与存储在扩展属性
+"{\fBtrusted\fP|\fBuser\fP}.overlay.origin"
+中的文件句柄编码格式相同。
+解码 overlay 文件句柄时遵循下列步骤
+.RS 4
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+通过 UUID 和路径类型信息找出底层层次。
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+把底层文件系统的文件句柄解码为底层 dentry。
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+对下层文件句柄，按名称在索引目录中查找该句柄。
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+若在索引中找到 whiteout，则返回
+\fBESTALE\fP。
+这表示该 overlay 对象在其文件句柄被编码之后已被删除。
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+对非目录，从解码出的底层 dentry、路径类型和索引 inode（若找到）
+实例化一个未连接的 overlay dentry。
+.RE
+.sp
+.RS 4
+.ie n \{\}
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\}
+.  sp -1
+.  IP \(bu 2.3
+.\}
+对目录，使用已连接的底层解码 dentry、路径类型和索引，
+查找一个已连接的 overlay dentry。
+.RE
+.RE
+.sp
+解码非目录文件句柄可能返回未连接的 dentry。
+对该未连接 dentry 的复制上来会创建一个没有上层别名的上层索引项。
+.sp
+当 overlay 文件系统有多个下层时，
+中间层目录可能有一个指向下层目录的"重定向"。
+由于中间层的"重定向"未被索引，
+从"重定向"源目录编码得到的下层文件句柄
+不能用于查找中间层或上层目录。
+同样，从"重定向"源目录的后代编码得到的下层文件句柄
+不能用于重建已连接的 overlay 路径。
+为缓解这些无法从下层文件句柄解码的目录的情形，
+这些目录在编码时会被复制上来并编码为上层文件句柄。
+在没有上层层的 overlay 文件系统上无法使用这一缓解手段，
+这种设置下的 NFS 导出要求关闭重定向跟随
+（例如
+\fIredirect_dir=nofollow\fP）。
+.sp
+overlay 文件系统不支持非目录的可连接文件句柄，
+因此使用
+\fIsubtree_check\fP
+exportfs 配置导出时会导致经 NFS 查找文件失败。
+.sp
+启用 NFS 导出特性时，
+所有目录索引项在挂载时都会被校验，
+以检查上层文件句柄是否已失效。
+在某些情况下该校验可能带来显著开销。
+.sp
+注意：挂载选项
+\fIindex=off,nfs_export=on\fP
+对读写挂载是冲突的，会导致错误。
+.RE
+.sp
+\fBxino=\fP{\fBon\fP|\fBoff\fP|\fBauto\fP}
+.RS 4
+"xino" 特性由真实对象的 st_ino 和一个底层 fsid 索引组合出唯一的对象标识符。
+"xino" 特性使用 inode 号的高位比特表示 fsid，
+因为底层文件系统很少使用 inode 号的高位比特。
+若底层 inode 号溢出到 xino 高位，
+overlay 文件系统会为该 inode 回退到非 xino 行为。
+.sp
+关于该选项效果的详细说明，请参见 \c
+.URL "https://docs.kernel.org/filesystems/overlayfs.html" "" ""
+.RE
+.sp
+\fBmetacopy=\fP{\fBon\fP|\fBoff\fP}
+.RS 4
+启用仅元数据复制上来特性后，
+overlayfs 只在执行 chown/chmod 这类元数据专用操作时才复制元数据
+（而不是整个文件）。
+当文件被以 WRITE 操作打开时，完整文件才会被复制上来。
+.sp
+换句话说，这是延迟的数据复制上来操作，
+数据只在真正需要修改数据时才被复制上来。
+.RE
+.sp
+\fBvolatile\fP
+.RS 4
+易失挂载不保证能在崩溃后幸存。
+强烈建议只有在写入 overlay 的数据可以不费吹灰之力地重建时才使用易失挂载。
+.sp
+使用 "volatile" 选项挂载的优点是省略了对上层文件系统的所有形式的同步调用。
+.sp
+为避免造成虚假的安全感，
+易失挂载的 syncfs（和 fsync）语义与 VFS 其余部分略有不同。
+若易失挂载发生后上层目录的文件系统上出现任何回写错误，
+所有同步函数都会返回错误。
+一旦达到该状态，文件系统不会恢复，
+此后每次同步调用都会返回错误，
+即使自上次同步调用以来上层目录并未出现新错误。
+.sp
+以 "volatile" 选项挂载 overlay 时，
+会创建目录 "$workdir/work/incompat/volatile"。
+下次挂载时，overlay 会检查该目录并在存在时拒绝挂载。
+这是用户应当丢弃上层目录和工作目录并重新创建的强烈信号。
+在用户确信系统没有崩溃且上层目录内容完好的极少数情况下，
+可以删除该 "volatile" 目录。
+.RE
+.SS "reiserfs 的挂载选项"
+.sp
+Reiserfs 是一个日志文件系统。
+.sp
+\fBconv\fP
+.RS 4
+指示 3.6 版的 reiserfs 软件挂载 3.5 版文件系统，
+新建对象时使用 3.6 格式。
+该文件系统将不再与 reiserfs 3.5 工具兼容。
+.RE
+.sp
+\fBhash=\fP{\fBrupasov\fP|\fBtea\fP|\fBr5\fP|\fBdetect\fP}
+.RS 4
+选择 reiserfs 在目录中查找文件时使用的哈希函数。
+.sp
+\fBrupasov\fP
+.RS 4
+由 Yury Yu. Rupasov 发明的哈希。
+它速度快且保持局部性，把字典序相近的文件名映射到相近的哈希值。
+不应使用该选项，因为它导致哈希冲突的概率很高。
+.RE
+.sp
+\fBtea\fP
+.RS 4
+由 Jeremy Fitzhardinge 实现的 Davis\-Meyer 函数。
+它对名字中的比特做哈希置换。
+它随机性很高，因此哈希冲突概率低，但会付出一些 CPU 代价。
+若使用 r5 哈希时遇到
+\fBEHASHCOLLISION\fP
+错误，可以使用它。
+.RE
+.sp
+\fBr5\fP
+.RS 4
+rupasov 哈希的修改版本。
+它是默认值，除非文件系统有巨大的目录和不寻常的文件名模式，
+否则是最佳选择。
+.RE
+.sp
+\fBdetect\fP
+.RS 4
+指示
+\fBmount\fP
+通过检查被挂载的文件系统来检测正在使用哪个哈希函数，
+并把该信息写入 reiserfs 超级块。
+这只在首次挂载旧格式文件系统时有用。
+.RE
+.RE
+.sp
+\fBhashed_relocation\fP
+.RS 4
+调整块分配器。这在某些情况下可能提升性能。
+.RE
+.sp
+\fBno_unhashed_relocation\fP
+.RS 4
+调整块分配器。这在某些情况下可能提升性能。
+.RE
+.sp
+\fBnoborder\fP
+.RS 4
+禁用由 Yury Yu. Rupasov 发明的边界分配器算法。
+这在某些情况下可能提升性能。
+.RE
+.sp
+\fBnolog\fP
+.RS 4
+禁用日志。这在某些情况下会略微提升性能，
+代价是失去 reiserfs 从崩溃中快速恢复的能力。
+即使开启该选项，
+reiserfs 仍会执行所有日志操作，
+只是不真正写入其日志区域。
+\fInolog\fP
+的实现仍在进行中。
+.RE
+.sp
+\fBnotail\fP
+.RS 4
+默认情况下，reiserfs 把小文件和 "file tails" 直接存储在其树中。
+这会让某些工具（如
+\fBlilo\fP(8)）困惑。
+该选项用于禁用把文件打包进树中。
+.RE
+.sp
+\fBreplayonly\fP
+.RS 4
+重放日志中的事务，但不实际挂载文件系统。
+主要由
+\fIreiserfsck\fP
+使用。
+.RE
+.sp
+\fBresize=\fP\fInumber\fP
+.RS 4
+一个允许在线扩展 reiserfs 分区的重新挂载选项。
+指示 reiserfs 假定设备有
+\fInumber\fP
+个块。
+该选项用于配合处于逻辑卷管理（LVM）之下的设备。
+有一个特殊的
+\fIresizer\fP
+工具可从\c
+.URL "ftp://ftp.namesys.com/pub/reiserfsprogs" "" "\fP"
+获取。
+.RE
+.sp
+\fBuser_xattr\fP
+.RS 4
+启用扩展用户属性。见
+\fBattr\fP(1)
+手册页。
+.RE
+.sp
+\fBacl\fP
+.RS 4
+启用 POSIX 访问控制列表。见
+\fBacl\fP(5)
+手册页。
+.RE
+.sp
+\fBbarrier=none\fP / \fBbarrier=flush\fP
+.RS 4
+禁用/启用日志代码中写屏障的使用。
+\fBbarrier=none\fP
+禁用，
+\fBbarrier=flush\fP
+启用（默认）。
+这还要求 IO 栈支持屏障，
+若 reiserfs 在屏障写入时出错，它会再次禁用屏障并给出警告。
+写屏障保证日志提交在磁盘上的正确顺序，
+使易失磁盘写缓存可以安全使用，但会有一些性能代价。
+若你的磁盘以某种方式有电池备份，禁用屏障可能安全地提升性能。
+.RE
+.SS "ubifs 的挂载选项"
+.sp
+UBIFS 是工作在 UBI 卷之上的闪存文件系统。
+注意
+\fBatime\fP
+不受支持，始终被关闭。
+.sp
+设备名可以指定为：
+.RS 3
+.ll -.6i
+.sp
+\fBubiX_Y\fP
+.RS 4
+UBI 设备号
+\fBX\fP
+，卷号
+\fBY\fP
+.RE
+.sp
+\fBubiY\fP
+.RS 4
+UBI 设备号
+\fB0\fP
+，卷号
+\fBY\fP
+.RE
+.sp
+\fBubiX:NAME\fP
+.RS 4
+UBI 设备号
+\fBX\fP
+，名称为
+\fBNAME\fP
+的卷
+.RE
+.sp
+\fBubi:NAME\fP
+.RS 4
+UBI 设备号
+\fB0\fP
+，名称为
+\fBNAME\fP
+的卷
+.RE
+.br
+.RE
+.ll
+.sp
+也可以用备用的
+\fB!\fP
+分隔符代替
+\fB:\fP。
+.sp
+可用的挂载选项有：
+.sp
+\fBbulk_read\fP
+.RS 4
+启用批量读。
+VFS 预读被禁用，因为它会拖慢文件系统。
+批量读是一种内部优化。
+某些闪存若一次性读取数据而不是分多次读请求，可能会更快。
+例如 OneNAND 在读取超过一个 NAND 页时可以进行 "read\-while\-load"。
+.RE
+.sp
+\fBno_bulk_read\fP
+.RS 4
+不使用批量读。这是默认值。
+.RE
+.sp
+\fBchk_data_crc\fP
+.RS 4
+检查数据 CRC\-32 校验和。这是默认值。
+.RE
+.sp
+\fBno_chk_data_crc\fP
+.RS 4
+不检查数据 CRC\-32 校验和。
+使用该选项时文件系统不检查数据的 CRC\-32 校验和，
+但会检查内部索引信息的校验和。
+该选项只影响读取，不影响写入。
+写入数据时总会计算 CRC\-32。
+.RE
+.sp
+\fBcompr=\fP{\fBnone\fP|\fBlzo\fP|\fBzlib\fP}
+.RS 4
+选择写入新文件时使用的默认压缩器。
+若以
+\fBnone\fP
+选项挂载，仍可读取已压缩的文件。
+.RE
+.SS "udf 的挂载选项"
+.sp
+UDF 是由 OSTA（Optical Storage Technology Association，光存储技术协会）
+定义的 "Universal Disk Format"（通用磁盘格式）文件系统，
+常用于 DVD\-ROM，
+通常以 UDF/ISO\-9660 混合文件系统的形式出现。
+不过它本身完全可以用于硬盘、闪存盘和其它块设备。
+另见
+\fIiso9660\fP。
+.sp
+\fBuid=\fP
+.RS 4
+使文件系统中的所有文件归给定用户所有。
+可独立于（或通常除此外还）uid=<user> 指定 uid=forget，
+结果是 UDF 不把 uid 存储到介质上。
+实际上记录的 uid 是 UDF 标准定义的 32 位溢出 uid \-1。
+该值可以是有效用户名
+<user> 或相应的十进制用户 ID，
+也可以是特殊字符串 "forget"。
+.RE
+.sp
+\fBgid=\fP
+.RS 4
+使文件系统中的所有文件归给定组所有。
+可独立于（或通常除此外还）gid=<group> 指定 gid=forget，
+结果是 UDF 不把 gid 存储到介质上。
+实际上记录的 gid 是 UDF 标准定义的 32 位溢出 gid \-1。
+该值可以是有效组名
+<group> 或相应的十进制组 ID，
+也可以是特殊字符串 "forget"。
+.RE
+.sp
+\fBumask=\fP
+.RS 4
+从文件系统读出的所有 inode 中屏蔽掉给定权限。
+该值以八进制给出。
+.RE
+.sp
+\fBmode=\fP
+.RS 4
+若设置了
+\fBmode=\fP
+，则从文件系统读出的所有非目录 inode 的权限会被设为给定模式。
+该值以八进制给出。
+.RE
+.sp
+\fBdmode=\fP
+.RS 4
+若设置了
+\fBdmode=\fP
+，则从文件系统读出的所有目录 inode 的权限会被设为给定的 dmode。
+该值以八进制给出。
+.RE
+.sp
+\fBbs=\fP
+.RS 4
+设置块大小。
+内核版本 2.6.30 之前的默认值是 2048。
+自 2.6.30 起至 4.11 之前是逻辑设备块大小，回退到 2048。
+自 4.11 起是逻辑块大小，回退到逻辑设备块大小与 4096 之间的任意有效块大小。
+.sp
+其它细节参见
+\fBmkudffs\fP(8) 2.0+ 手册页的
+\fBCOMPATIBILITY\fP
+和
+\fBBLOCK SIZE\fP
+两节。
+.RE
+.sp
+\fBunhide\fP
+.RS 4
+显示其它情况下隐藏的文件。
+.RE
+.sp
+\fBundelete\fP
+.RS 4
+在列表中显示已删除的文件。
+.RE
+.sp
+\fBadinicb\fP
+.RS 4
+把数据嵌入 inode。（默认）
+.RE
+.sp
+\fBnoadinicb\fP
+.RS 4
+不把数据嵌入 inode。
+.RE
+.sp
+\fBshortad\fP
+.RS 4
+使用短 UDF 地址描述符。
+.RE
+.sp
+\fBlongad\fP
+.RS 4
+使用长 UDF 地址描述符。（默认）
+.RE
+.sp
+\fBnostrict\fP
+.RS 4
+取消严格一致性要求。
+.RE
+.sp
+\fBiocharset=\fP
+.RS 4
+设置 NLS 字符集。
+这要求内核编译时启用
+\fBCONFIG_UDF_NLS\fP
+选项。
+.RE
+.sp
+\fButf8\fP
+.RS 4
+设置 UTF\-8 字符集。
+.RE
+.SS "用于调试和灾难恢复的挂载选项"
+.sp
+\fBnovrs\fP
+.RS 4
+忽略卷识别序列，仍尝试挂载。
+.RE
+.sp
+\fBsession=\fP
+.RS 4
+为多会话记录的光学介质选择会话号。
+（默认 = 最后一个会话）
+.RE
+.sp
+\fBanchor=\fP
+.RS 4
+覆盖标准锚点位置。（默认 = 256）
+.RE
+.sp
+\fBlastblock=\fP
+.RS 4
+设置文件系统的最后一个块。
+.RE
+.SS "可能遇到并应予删除的未使用的历史挂载选项"
+.sp
+\fBuid=ignore\fP
+.RS 4
+被忽略，请改用 uid=<user>。
+.RE
+.sp
+\fBgid=ignore\fP
+.RS 4
+被忽略，请改用 gid=<group>。
+.RE
+.sp
+\fBvolume=\fP
+.RS 4
+未实现，被忽略。
+.RE
+.sp
+\fBpartition=\fP
+.RS 4
+未实现，被忽略。
+.RE
+.sp
+\fBfileset=\fP
+.RS 4
+未实现，被忽略。
+.RE
+.sp
+\fBrootdir=\fP
+.RS 4
+未实现，被忽略。
+.RE
+.SS "ufs 的挂载选项"
+.sp
+\fBufstype=\fP\fIvalue\fP
+.RS 4
+UFS 是在不同操作系统中广泛使用的文件系统。
+问题在于各实现之间存在差异。
+某些实现的特性没有文档，
+因此很难自动识别 ufs 的类型。
+这就是用户必须通过挂载选项指定 ufs 类型的原因。
+可能的取值有：
+.sp
+\fBold\fP
+.RS 4
+旧格式的 ufs，这是默认值，只读。
+（别忘了给出
+\fB\-r\fP
+选项。）
+.RE
+.sp
+\fB44bsd\fP
+.RS 4
+用于由类 BSD 系统（NetBSD、FreeBSD、OpenBSD）创建的文件系统。
+.RE
+.sp
+\fBufs2\fP
+.RS 4
+用于 FreeBSD 5.x，支持读写。
+.RE
+.sp
+\fB5xbsd\fP
+.RS 4
+ufs2 的同义词。
+.RE
+.sp
+\fBsun\fP
+.RS 4
+用于 Sparc 上由 SunOS 或 Solaris 创建的文件系统。
+.RE
+.sp
+\fBsunx86\fP
+.RS 4
+用于 x86 上由 Solaris 创建的文件系统。
+.RE
+.sp
+\fBhp\fP
+.RS 4
+用于由 HP\-UX 创建的文件系统，只读。
+.RE
+.sp
+\fBnextstep\fP
+.RS 4
+用于由 NeXTStep（NeXT 工作站）创建的文件系统（当前只读）。
+.RE
+.sp
+\fBnextstep\-cd\fP
+.RS 4
+用于 NextStep CDROM（block_size == 2048），只读。
+.RE
+.sp
+\fBopenstep\fP
+.RS 4
+用于由 OpenStep 创建的文件系统（当前只读）。
+macOS 也使用同样的文件系统类型。
+.RE
+.RE
+.sp
+\fBonerror=\fP\fIvalue\fP
+.RS 4
+设置出错时的行为：
+.sp
+\fBpanic\fP
+.RS 4
+遇到错误时引起内核 panic。
+.RE
+.sp
+[\fBlock\fP|\fBumount\fP|\fBrepair\fP]
+.RS 4
+这些挂载选项目前不起作用；
+遇到错误时只打印一条控制台消息。
+.RE
+.RE
+.SS "umsdos 的挂载选项"
+.sp
+参见 msdos 的挂载选项。
+\fBdotsOK\fP
+选项被
+\fIumsdos\fP
+明确禁用。
+.SS "vfat 的挂载选项"
+.sp
+首先，
+\fIfat\fP
+的挂载选项会被识别。
+\fBdotsOK\fP
+选项被
+\fIvfat\fP
+明确禁用。
+此外还有：
+.sp
+\fBuni_xlate\fP
+.RS 4
+把无法处理的 Unicode 字符转换为特殊的转义序列。
+这让你能够备份和恢复用任意 Unicode 字符创建的文件名。
+没有该选项时，无法转换的字符会用
+\*(Aq?\*(Aq
+表示。
+转义字符是
+\*(Aq:\*(Aq
+因为它在 vfat 文件系统上本身是非法的。
+所使用的转义序列（u 为 Unicode 字符）是：
+\*(Aq:\*(Aq, (u & 0x3f), ((u>>6) & 0x3f), (u>>12)。
+.RE
+.sp
+\fBposix\fP
+.RS 4
+允许存在仅大小写不同的两个同名文件。
+该选项已废弃。
+.RE
+.sp
+\fBnonumtail\fP
+.RS 4
+先尝试生成不带序列号的短名，
+再尝试
+\fIname~num.ext\fP。
+.RE
+.sp
+\fButf8\fP
+.RS 4
+UTF8 是控制台使用的 Unicode 的文件系统安全的 8 位编码。
+可以用该选项为文件系统启用，
+或用 utf8=0、utf8=no 或 utf8=false 禁用。
+若设置了
+\fIuni_xlate\fP
+，则 UTF8 被禁用。
+.RE
+.sp
+\fBshortname=\fP\fImode\fP
+.RS 4
+定义可容纳进 8.3 个字符的文件名的创建与显示行为。
+若某文件存在长名，显示时总是优先使用长名。
+共有四种
+\fImode\fP：
+.sp
+\fBlower\fP
+.RS 4
+显示时强制把短名转为小写；
+当短名并非全大写时存储一个长名。
+.RE
+.sp
+\fBwin95\fP
+.RS 4
+显示时强制把短名转为大写；
+当短名并非全大写时存储一个长名。
+.RE
+.sp
+\fBwinnt\fP
+.RS 4
+原样显示短名；
+当短名既非全小写也非全大写时存储一个长名。
+.RE
+.sp
+\fBmixed\fP
+.RS 4
+原样显示短名；
+当短名并非全大写时存储一个长名。
+自 Linux 2.6.32 起这是默认模式。
+.RE
+.RE
+.SS "usbfs 的挂载选项"
+.sp
+\fBdevuid=\fP\fIuid\fP and \fBdevgid=\fP\fIgid\fP and \fBdevmode=\fP\fImode\fP
+.RS 4
+设置 usbfs 文件系统中设备文件的所有者、所属组和模式
+（默认：uid=gid=0，mode=0644）。
+模式以八进制给出。
+.RE
+.sp
+\fBbusuid=\fP\fIuid\fP and \fBbusgid=\fP\fIgid\fP and \fBbusmode=\fP\fImode\fP
+.RS 4
+设置 usbfs 文件系统中总线目录的所有者、所属组和模式
+（默认：uid=gid=0，mode=0555）。
+模式以八进制给出。
+.RE
+.sp
+\fBlistuid=\fP\fIuid\fP and \fBlistgid=P\fIgid\fP and \fBlistmode=\fP\fImode\fP
+.RS 4
+设置文件
+\fIdevices\fP
+的所有者、所属组和模式
+（默认：uid=gid=0，mode=0444）。
+模式以八进制给出。
+.RE
+.SH "DM\-VERITY 支持"
+.sp
+device\-mapper verity 目标使用内核 crypto API
+为块设备提供只读的透明完整性检查。
+\fBmount\fP
+命令可以打开 dm\-verity 设备，
+并在挂载设备文件系统之前完成完整性验证。
+需要 libmount 中带有 libcryptsetup
+（可选地通过
+\fBdlopen\fP(3)）。
+若 libcryptsetup 支持提取已挂载设备的根哈希，
+则匹配的已有设备会被自动复用。
+dm\-verity 的挂载选项：
+.sp
+\fBverity.hashdevice=\fP\fIpath\fP
+.RS 4
+与源卷关联、要传递给 dm\-verity 的哈希树设备路径。
+.RE
+.sp
+\fBverity.roothash=\fP\fIhex\fP
+.RS 4
+\fIverity.hashdevice\fP
+根的十六进制编码哈希。
+与
+\fIverity.roothashfile.\fP
+互斥。
+.RE
+.sp
+\fBverity.roothashfile=\fP\fIpath\fP
+.RS 4
+包含
+\fIverity.hashdevice\fP
+根的十六进制编码哈希的文件路径。
+与
+\fIverity.roothash.\fP
+互斥。
+.RE
+.sp
+\fBverity.hashoffset=\fP\fIoffset\fP
+.RS 4
+若哈希树设备嵌入在源卷中，
+dm\-verity 使用
+\fIoffset\fP
+（默认：0）到达该树。
+.RE
+.sp
+\fBverity.fecdevice=\fP\fIpath\fP
+.RS 4
+与源卷关联、要传递给 dm\-verity 的前向纠错（FEC）设备路径。
+可选。要求内核以
+\fBCONFIG_DM_VERITY_FEC\fP
+构建。
+.RE
+.sp
+\fBverity.fecoffset=\fP\fIoffset\fP
+.RS 4
+若 FEC 设备嵌入在源卷中，
+dm\-verity 使用
+\fIoffset\fP
+（默认：0）到达 FEC 区域。可选。
+.RE
+.sp
+\fBverity.fecroots=\fP\fIvalue\fP
+.RS 4
+FEC 的校验字节数（默认：2）。可选。
+.RE
+.sp
+\fBverity.roothashsig=\fP\fIpath\fP
+.RS 4
+根哈希十六进制字符串的
+\fBpkcs7\fP(1ssl)
+签名路径。
+需要 cryptsetup 的 crypt_activate_by_signed_key()
+以及以
+\fBCONFIG_DM_VERITY_VERIFY_ROOTHASH_SIG\fP
+构建的内核。
+为复用设备，签名必须被该设备的所有挂载使用，或都不使用。可选。
+.RE
+.sp
+\fBverity.oncorruption=\fP\fIignore\fP|\fIrestart\fP|\fIpanic\fP
+.RS 4
+指示内核在检测到损坏时忽略、重启或 panic。
+默认情况下 I/O 操作只是失败。
+要求 Linux 4.1 或更新版本，
+以及 libcryptsetup 2.3.4 或更新版本。可选。
+.RE
+.sp
+自 util\-linux v2.35 起支持。
+.sp
+例如以下命令：
+.sp
+.if n .RS 4
+.nf
+.fam C
+mksquashfs /etc /tmp/etc.raw
+veritysetup format /tmp/etc.raw /tmp/etc.verity \-\-root\-hash\-file=/tmp/etc.roothash
+openssl smime \-sign \-in /tmp/etc.roothash \-nocerts \-inkey private.key \(rs
+\-signer private.crt \-noattr \-binary \-outform der \-out /tmp/etc.roothash.p7s
+mount \-o verity.hashdevice=/tmp/etc.verity,verity.roothashfile=/tmp/etc.roothash,\(rs
+verity.roothashsig=/tmp/etc.roothash.p7s /tmp/etc.raw /mnt
+.fam
+.fi
+.if n .RE
+.sp
+从
+\fI/etc\fP
+目录创建 squashfs 映像、
+verity 哈希设备，
+并把已验证的文件系统映像挂载到
+\fI/mnt\fP。
+若使用了 roothashsig，内核会验证根哈希是否由内核密钥环中的某个密钥签名。
+.SH "LOOP\-DEVICE 支持"
+.sp
+另一种可能的类型是通过 loop 设备挂载。
+例如命令
+.RS 3
+.ll -.6i
+.sp
+\fBmount /tmp/disk.img /mnt \-t vfat \-o loop=/dev/loop3\fP
+.br
+.RE
+.ll
+.sp
+会设置 loop 设备
+\fI/dev/loop3\fP
+对应文件
+\fI/tmp/disk.img\fP，
+然后把该设备挂载到
+\fI/mnt\fP
+上。
+.sp
+若未指定具体的 loop 设备
+（只给出选项
+\*(Aq\fB\-o loop\fP\*(Aq），
+则
+\fBmount\fP
+会尝试找到某个未使用的 loop 设备并使用它，例如
+.RS 3
+.ll -.6i
+.sp
+\fBmount /tmp/disk.img /mnt \-o loop\fP
+.br
+.RE
+.ll
+.sp
+若未指定文件系统类型，或该文件系统对 libblkid 已知，
+\fBmount\fP
+命令会\fB自动\fP从普通文件创建 loop 设备，例如：
+.RS 3
+.ll -.6i
+.sp
+\fBmount /tmp/disk.img /mnt\fP
+.sp
+\fBmount \-t ext4 /tmp/disk.img /mnt\fP
+.br
+.RE
+.ll
+.sp
+这种类型的挂载认识三个选项，
+即
+\fBloop\fP、
+\fBoffset\fP
+和
+\fBsizelimit\fP，
+它们实际上是
+\fBlosetup\fP(8)
+的选项。
+（这些选项可与该文件系统类型特有的选项一起使用。）
+.sp
+自 Linux 2.6.25 起支持 loop 设备自动销毁，
+这意味着由
+\fBmount\fP
+分配的 loop 设备会由
+\fBumount\fP
+释放，与
+\fI/etc/mtab\fP
+无关。
+.sp
+你也可以用
+\fBlosetup \-d\fP
+或
+\fBumount \-d\fP
+手动释放 loop 设备。
+.sp
+自 util\-linux v2.29 起，
+若同一后备文件已用于某个具有相同 offset 和 sizelimit 的 loop 设备，
+\fBmount\fP
+会重用该 loop 设备而不是初始化新设备。
+这是为了避免文件系统损坏。
+.SH "退出状态"
+.sp
+\fBmount\fP
+有以下退出状态值（各位可以按位或）：
+.sp
+\fB0\fP
+.RS 4
+成功
+.RE
+.sp
+\fB1\fP
+.RS 4
+调用方式错误或权限不足
+.RE
+.sp
+\fB2\fP
+.RS 4
+系统错误（内存不足、无法 fork、没有更多 loop 设备）
+.RE
+.sp
+\fB4\fP
+.RS 4
+\fBmount\fP
+内部缺陷
+.RE
+.sp
+\fB8\fP
+.RS 4
+用户中断
+.RE
+.sp
+\fB16\fP
+.RS 4
+写入或锁定
+\fI/etc/mtab\fP
+出现问题
+.RE
+.sp
+\fB32\fP
+.RS 4
+挂载失败
+.RE
+.sp
+\fB64\fP
+.RS 4
+部分挂载成功
+.RE
+.sp
+命令
+\fBmount \-a\fP
+返回 0（全部成功）、32（全部失败）或 64（部分失败、部分成功）。
+.RE
+.sp
+\fB126\fP
+.RS 4
+执行外部 /sbin/mount.<type> 挂载辅助程序失败
+（自 util\-linux v2.41 起）
+.RE
+.SH "外部辅助程序"
+.sp
+外部挂载辅助程序的语法为：
+.sp
+\fB/sbin/mount.\fP\fIsuffix\fP \fIspec dir\fP [\fB\-sfnv\fP] [\fB\-N\fP \fInamespace\fP] [\fB\-o\fP \fIoptions\fP] [\fB\-t\fP \fItype\fP\fB.\fP\fIsubtype\fP]
+.sp
+其中
+\fIsuffix\fP
+是文件系统类型，
+\fB\-sfnvoN\fP
+选项与常规 mount 选项含义相同。
+\fB\-t\fP
+选项用于支持子类型的文件系统
+（例如
+\fB/sbin/mount.fuse \-t fuse.sshfs\fP）。
+.sp
+\fBmount\fP
+命令不会把挂载选项
+\fBunbindable\fP、
+\fBrunbindable\fP、
+\fBprivate\fP、
+\fBrprivate\fP、
+\fBslave\fP、
+\fBrslave\fP、
+\fBshared\fP、
+\fBrshared\fP、
+\fBauto\fP、
+\fBnoauto\fP、
+\fBcomment\fP、
+\fBx\-\fP*、
+\fBloop\fP、
+\fBoffset\fP
+和
+\fBsizelimit\fP
+传给 mount.<suffix> 辅助程序。
+其它所有选项以逗号分隔的列表形式作为
+\fB\-o\fP
+选项的参数使用。
+.sp
+辅助程序的退出状态值会作为
+\fBmount\fP(8)
+的退出状态返回。
+若找到了挂载辅助程序但 execl() 失败，则该值为 126。
+.SH "环境变量"
+.sp
+\fBLIBMOUNT_FORCE_MOUNT2\fP={always|never|auto}
+.RS 4
+强制使用经典的
+\fBmount\fP(2)
+系统调用
+（要求支持新的基于文件描述符的挂载 API）。
+默认为
+\fBauto\fP；
+此时 libmount 会尽量聪明，只在已知问题的情况下才使用经典
+\fBmount\fP(2)。
+若新的挂载 API 不可用，
+即使 LIBMOUNT_FORCE_MOUNT2 设为
+\fBnever\fP
+，libmount 仍可使用传统的
+\fBmount\fP(2)。
+.RE
+.sp
+\fBLIBMOUNT_FSTAB\fP=<path>
+.RS 4
+覆盖
+\fIfstab\fP
+文件的默认位置（对 suid 忽略）
+.RE
+.sp
+\fBLIBMOUNT_DEBUG\fP=all
+.RS 4
+启用 libmount 调试输出
+.RE
+.sp
+\fBLIBBLKID_DEBUG\fP=all
+.RS 4
+启用 libblkid 调试输出
+.RE
+.sp
+\fBLOOPDEV_DEBUG\fP=all
+.RS 4
+启用 loop 设备设置调试输出
+.RE
+.SH "文件"
+.sp
+另见上文"文件 /etc/fstab、/etc/mtab 和 /proc/mounts"一节。
+.sp
+\fI/etc/fstab\fP
+.RS 4
+文件系统表
+.RE
+.sp
+\fI/run/mount\fP
+.RS 4
+libmount 私有运行时目录
+.RE
+.sp
+\fI/etc/mtab\fP
+.RS 4
+已挂载文件系统表，或指向
+\fI/proc/mounts\fP
+的符号链接
+.RE
+.sp
+\fI/etc/mtab~\fP
+.RS 4
+锁文件（在有
+\fImtab\fP
+符号链接的系统上未使用）
+.RE
+.sp
+\fI/etc/mtab.tmp\fP
+.RS 4
+临时文件（在有
+\fImtab\fP
+符号链接的系统上未使用）
+.RE
+.sp
+\fI/etc/filesystems\fP
+.RS 4
+要尝试的文件系统类型列表
+.RE
+.SH "历史"
+.sp
+Version 5 AT&T UNIX 中就已有
+\fBmount\fP
+命令。
+.SH "缺陷"
+.sp
+损坏的文件系统可能导致崩溃。
+.sp
+某些 Linux 文件系统不支持
+\fB\-o sync\fP
+和
+\fB\-o dirsync\fP
+（ext2、ext3、ext4、fat 和 vfat 文件系统\fI确实\fP
+支持同步更新（类似 BSD），
+但需以
+\fBsync\fP
+选项挂载）。
+.sp
+\fB\-o remount\fP
+可能无法更改挂载参数
+（所有
+\fIext2fs\fP
+专用参数中除
+\fBsb\fP
+外都可以通过 remount 更改，
+但你不能为
+\fIfatfs\fP
+更改
+\fBgid\fP
+或
+\fBumask\fP）。
+.sp
+在有常规
+\fImtab\fP
+文件的系统上，
+文件
+\fI/etc/mtab\fP
+和
+\fI/proc/mounts\fP
+可能不匹配。
+第一个文件只基于
+\fBmount\fP
+命令选项，
+而第二个文件的内容还取决于内核和其它设置
+（例如在远程 NFS 服务器上——
+某些情况下
+\fBmount\fP
+命令可能报告关于 NFS 挂载点的不可靠信息，
+而
+\fI/proc/mount\fP
+文件通常包含更可靠的信息。）
+这是把
+\fImtab\fP
+文件替换为指向
+\fI/proc/mounts\fP
+文件符号链接的又一理由。
+.sp
+通过文件描述符引用的 NFS 文件系统上的文件检查
+（即
+\fBfcntl\fP
+和
+\fBioctl\fP
+函数族）
+可能因内核缺少一致性检查而产生不一致的结果，
+即使使用了
+\fBnoac\fP
+挂载选项。
+.sp
+带
+\fBoffset\fP
+或
+\fBsizelimit\fP
+选项使用的
+\fBloop\fP
+选项，
+在使用较旧内核时可能失败，
+若
+\fBmount\fP
+命令无法确认块设备的大小已按要求配置。
+可以在调用带已配置 loop 设备的
+\fBmount\fP
+之前，
+手动使用
+\fBlosetup\fP(8)
+命令来绕过这种情况。
+.SH "作者"
+.sp
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+\fBmount\fP(2),
+\fBumount\fP(2),
+\fBfilesystems\fP(5),
+\fBfstab\fP(5),
+\fBnfs\fP(5),
+\fBxfs\fP(5),
+\fBmount_namespaces\fP(7),
+\fBxattr\fP(7),
+\fBe2label\fP(8),
+\fBfindmnt\fP(8),
+\fBlosetup\fP(8),
+\fBlsblk\fP(8),
+\fBmke2fs\fP(8),
+\fBmountd\fP(8),
+\fBnfsd\fP(8),
+\fBswapon\fP(8),
+\fBtune2fs\fP(8),
+\fBumount\fP(8),
+\fBxfs_admin\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "."
+.SH "可获得性"
+.sp
+\fBmount\fP
+命令属于 util\-linux 软件包，可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核归档站" "."
+下载。

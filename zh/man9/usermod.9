@@ -1,0 +1,471 @@
+.TH "USERMOD" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "系统管理命令"
+.nh
+.ad l
+.SH "名称"
+usermod \- 修改用户账户
+.SH "概述"
+.HP \w'\fBusermod\fR\ \&'u
+\fBusermod\fR [\fIoptions\fR] \fILOGIN\fR
+.SH "描述"
+.PP
+\fBusermod\fR
+命令用于修改系统账户文件。
+.SH "选项"
+.PP
+适用于
+\fBusermod\fR
+命令的选项有：
+.PP
+\fB\-a\fR, \fB\-\-append\fR
+.RS 4
+把用户加入附加组。仅可与
+\fB\-G\fR
+选项一起使用。
+.RE
+.PP
+\fB\-b\fR, \fB\-\-badname\fR
+.RS 4
+允许不符合标准的名称。
+.RE
+.PP
+\fB\-c\fR, \fB\-\-comment\fR\ \&\fICOMMENT\fR
+.RS 4
+更新
+/etc/passwd 中用户的注释字段，该字段通常使用
+\fBchfn\fR(1)
+工具修改。
+.RE
+.PP
+\fB\-d\fR, \fB\-\-home\fR\ \&\fIHOME_DIR\fR
+.RS 4
+用户新的登录目录。
+.sp
+如果给出
+\fB\-m\fR
+选项，当前主目录的内容将被移动到新的主目录，如果新目录尚不存在则创建它。如果当前主目录不存在，则不会创建新主目录。
+.RE
+.PP
+\fB\-e\fR, \fB\-\-expiredate\fR\ \&\fIEXPIRE_DATE\fR
+.RS 4
+禁用该用户账户的日期。日期格式为
+\fIYYYY\-MM\-DD\fR。输入整数时被解释为 1970\-01\-01 之后的天数。
+.sp
+输入 \-1 或空字符串将清空影子密码文件中的账户过期字段。账户将保持可用且没有日期限制。
+.sp
+该选项需要
+/etc/shadow
+文件。如果原来没有，将创建一个
+/etc/shadow
+条目。
+.RE
+.PP
+\fB\-f\fR, \fB\-\-inactive\fR\ \&\fIINACTIVE\fR
+.RS 4
+定义密码超过最大有效期之后，用户仍可通过立即更换密码登录的天数。账户变为不活动之前的这段宽限期保存在影子密码文件中。输入 0 表示立即禁用过期密码且无延迟。输入 \-1 将清空影子密码文件中的相应字段。更多信息参见
+\fBshadow\fR(5)。
+.sp
+该选项需要
+/etc/shadow
+文件。如果原来没有，将创建一个
+/etc/shadow
+条目。
+.RE
+.PP
+\fB\-g\fR, \fB\-\-gid\fR\ \&\fIGROUP\fR
+.RS 4
+用户新的主组名称或数值 ID。该组必须存在。
+.sp
+用户主目录中属于其原主组的任何文件都将改为属于这个新组。
+.sp
+用户主目录之外文件的组所有权必须手动修改。
+.sp
+如果主目录的所有者 uid 与当前或新的用户 id 不同，则用户主目录内文件的组所有权也不会被更改。这是对
+/\&.
+这类特殊主目录采取的安全措施。
+.RE
+.PP
+\fB\-G\fR, \fB\-\-groups\fR\ \&\fIGROUP1\fR[\fI,GROUP2,\&.\&.\&.\fR[\fI,GROUPN\fR]]]
+.RS 4
+用户同时所属的附加组列表。各组之间用逗号分隔，中间不能有空白。这些组必须存在。
+.sp
+如果用户当前是某个未列出的组的成员，用户将被移出该组。可以通过
+\fB\-a\fR
+选项改变此行为，该选项把用户追加到当前的附加组列表。
+.RE
+.PP
+\fB\-l\fR, \fB\-\-login\fR\ \&\fINEW_LOGIN\fR
+.RS 4
+用户名称将从
+\fILOGIN\fR
+改为
+\fINEW_LOGIN\fR。其他内容都不改变。特别是，用户的主目录或邮件 spool 很可能需要手动重命名以反映新的登录名。
+.RE
+.PP
+\fB\-L\fR, \fB\-\-lock\fR
+.RS 4
+锁定用户的密码。这会在加密密码前加上 \*(Aq!\*(Aq，从而有效地禁用密码。不能与
+\fB\-p\fR
+或
+\fB\-U\fR
+一起使用。
+.sp
+注意：如果你想锁定账户（而不只是禁止用密码访问），还应把
+\fIEXPIRE_DATE\fR
+设为
+\fI1\fR。
+.RE
+.PP
+\fB\-m\fR, \fB\-\-move\-home\fR
+.RS 4
+把用户主目录的内容移动到新位置。如果当前主目录不存在，则不会创建新主目录。
+.sp
+该选项只能与
+\fB\-d\fR
+（或
+\fB\-\-home\fR）选项组合使用。
+.sp
+\fBusermod\fR
+会尝试调整文件的所有权并复制权限模式、ACL 和扩展属性，但之后可能仍需手动修改。
+.RE
+.PP
+\fB\-o\fR, \fB\-\-non\-unique\fR
+.RS 4
+允许把用户 ID 改为非唯一值。
+.sp
+该选项只能与
+\fB\-u\fR
+选项组合使用。由于用户标识一方面是在用户之间映射的键，另一方面是决定系统行为的权限、文件所有权等因素的键，因此有多个登录名将访问同一 UID 的账户。
+.RE
+.PP
+\fB\-p\fR, \fB\-\-password\fR\ \&\fIPASSWORD\fR
+.RS 4
+定义用户的新密码。PASSWORD 应为加密后的形式，例如
+\fBcrypt \fR(3)
+返回的结果。
+.sp
+\fB注意：\fR
+避免在命令行上使用该选项，因为密码（或加密后的密码）会对列出进程的用户可见。
+.sp
+密码将被写入本地的
+/etc/passwd
+或
+/etc/shadow
+文件。这可能与你 PAM 配置中指定的密码数据库不同。
+.sp
+你应确保密码符合系统的密码策略。
+.RE
+.PP
+\fB\-r\fR, \fB\-\-remove\fR
+.RS 4
+把用户从指定的附加组中移除。仅可与
+\fB\-G\fR
+选项一起使用。
+.RE
+.PP
+\fB\-R\fR, \fB\-\-root\fR\ \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，并使用
+\fICHROOT_DIR\fR
+目录中的配置文件。只支持绝对路径。
+.RE
+.PP
+\fB\-P\fR, \fB\-\-prefix\fR\ \&\fIPREFIX_DIR\fR
+.RS 4
+在以
+\fIPREFIX_DIR\fR
+开始的目录树中应用更改，并同时使用位于那里的配置文件。该选项不执行 chroot，用于准备交叉编译目标。存在一些限制：不校验 NIS 和 LDAP 用户/组；PAM 认证使用宿主机的文件；不支持 SELINUX。
+.RE
+.PP
+\fB\-s\fR, \fB\-\-shell\fR\ \&\fISHELL\fR
+.RS 4
+更改用户的登录 shell。SHELL 为空字符串时会清空
+/etc/passwd
+中的该字段，并让用户登录到系统的默认 shell。
+.RE
+.PP
+\fB\-u\fR, \fB\-\-uid\fR\ \&\fIUID\fR
+.RS 4
+用户 ID 的新值。
+.sp
+该值必须唯一，除非使用
+\fB\-o\fR
+选项。该值必须为非负数。
+.sp
+用户的邮箱以及位于用户主目录中的、由该用户拥有的任何文件，其文件用户 ID 将被自动更改。
+.sp
+用户主目录之外文件的所有权必须手动修改。
+.sp
+如果主目录的所有者 uid 与当前或新的用户 id 不同，则用户主目录内文件的用户所有权也不会被更改。这是对
+/\&.
+这类特殊主目录采取的安全措施。
+.sp
+不会对
+/etc/login\&.defs
+中的
+\fBUID_MIN\fR、
+\fBUID_MAX\fR、
+\fBSYS_UID_MIN\fR
+或
+\fBSYS_UID_MAX\fR
+进行任何检查。
+.RE
+.PP
+\fB\-U\fR, \fB\-\-unlock\fR
+.RS 4
+解锁用户的密码。这会去掉加密密码前的 \*(Aq!\*(Aq。不能与
+\fB\-p\fR
+或
+\fB\-L\fR
+一起使用。
+.sp
+注意：如果你想解锁账户（而不只是允许用密码访问），还应设置
+\fIEXPIRE_DATE\fR
+（例如设为
+\fI99999\fR，或设为
+/etc/default/useradd
+中的
+\fBEXPIRE\fR
+值）。
+.RE
+.PP
+\fB\-v\fR, \fB\-\-add\-subuids\fR\ \&\fIFIRST\fR\-\fILAST\fR
+.RS 4
+向用户账户添加一段 subordinate uid 范围。
+.sp
+该选项可以多次指定，以向用户账户添加多段范围。
+.sp
+不会对 /etc/login\&.defs 中的
+\fBSUB_UID_MIN\fR、
+\fBSUB_UID_MAX\fR
+或
+\fBSUB_UID_COUNT\fR
+进行任何检查。
+.RE
+.PP
+\fB\-V\fR, \fB\-\-del\-subuids\fR\ \&\fIFIRST\fR\-\fILAST\fR
+.RS 4
+从用户账户中删除一段 subordinate uid 范围。
+.sp
+该选项可以多次指定，以从用户账户中删除多段范围。当同时指定
+\fB\-\-del\-subuids\fR
+和
+\fB\-\-add\-subuids\fR
+时，先删除所有 subordinate uid 范围，然后再添加任何 subordinate uid 范围。
+.sp
+不会对 /etc/login\&.defs 中的
+\fBSUB_UID_MIN\fR、
+\fBSUB_UID_MAX\fR
+或
+\fBSUB_UID_COUNT\fR
+进行任何检查。
+.RE
+.PP
+\fB\-w\fR, \fB\-\-add\-subgids\fR\ \&\fIFIRST\fR\-\fILAST\fR
+.RS 4
+向用户账户添加一段 subordinate gid 范围。
+.sp
+该选项可以多次指定，以向用户账户添加多段范围。
+.sp
+不会对 /etc/login\&.defs 中的
+\fBSUB_GID_MIN\fR、
+\fBSUB_GID_MAX\fR
+或
+\fBSUB_GID_COUNT\fR
+进行任何检查。
+.RE
+.PP
+\fB\-W\fR, \fB\-\-del\-subgids\fR\ \&\fIFIRST\fR\-\fILAST\fR
+.RS 4
+从用户账户中删除一段 subordinate gid 范围。
+.sp
+该选项可以多次指定，以从用户账户中删除多段范围。当同时指定
+\fB\-\-del\-subgids\fR
+和
+\fB\-\-add\-subgids\fR
+时，先删除所有 subordinate gid 范围，然后再添加任何 subordinate gid 范围。
+.sp
+不会对 /etc/login\&.defs 中的
+\fBSUB_GID_MIN\fR、
+\fBSUB_GID_MAX\fR
+或
+\fBSUB_GID_COUNT\fR
+进行任何检查。
+.RE
+.PP
+\fB\-Z\fR, \fB\-\-selinux\-user\fR\ \&\fISEUSER\fR
+.RS 4
+定义与
+\fILOGIN\fR
+映射的 SELinux 用户。空字符串（""）将删除相应的条目（如有）。注意 shadow 系统不保存 selinux\-user，它使用 semanage(8) 处理。
+.RE
+.PP
+\fB\-\-selinux\-range\fR\ \&\fISERANGE\fR
+.RS 4
+定义新账户的 SELinux MLS 范围。注意 shadow 系统不保存 selinux\-range，它使用
+\fBsemanage\fR(8)
+处理。
+.sp
+该选项仅在指定
+\fB\-Z\fR
+（或
+\fB\-\-selinux\-user\fR）选项时有效。
+.RE
+.SH "注意事项"
+.PP
+如果正在更改用户的数值用户 ID、用户名或用户主目录，你必须确保在执行该命令时该用户没有运行任何进程。
+\fBusermod\fR
+在 Linux 上会检查这一点。在其他操作系统上它只使用 utmp 检查用户是否已登录。
+.PP
+你必须手动更改任何
+\fBcrontab\fR
+文件或
+\fBat\fR
+作业的所有者。
+.PP
+任何涉及 NIS 的更改都必须在 NIS 服务器上进行。
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的以下配置变量会改变本工具的行为：
+.PP
+\fBLASTLOG_UID_MAX\fR（数值）
+.RS 4
+应更新 lastlog 条目的最高用户 ID 号。由于更高的用户 ID 通常由远程用户身份和认证服务跟踪，因此无需为它们创建巨大的稀疏 lastlog 文件。
+.sp
+配置中不存在
+\fBLASTLOG_UID_MAX\fR
+选项表示写入 lastlog 条目时没有用户 ID 上限。
+.RE
+.PP
+\fBMAIL_DIR\fR（字符串）
+.RS 4
+邮件 spool 目录。当相应用户账户被修改或删除时需要它来处理邮箱。如果未指定，则使用编译时的默认值。
+/etc/default/useradd
+中的参数 CREATE_MAIL_SPOOL 决定是否创建邮件 spool。
+.RE
+.PP
+\fBMAIL_FILE\fR（字符串）
+.RS 4
+定义用户邮件 spool 文件相对于其主目录的位置。
+.RE
+.PP
+\fBMAIL_DIR\fR
+和
+\fBMAIL_FILE\fR
+变量由
+\fBuseradd\fR、
+\fBusermod\fR
+和
+\fBuserdel\fR
+用于创建、移动或删除用户的邮件 spool。
+.PP
+\fBMAX_MEMBERS_PER_GROUP\fR（数值）
+.RS 4
+每个组条目中的最大成员数。达到上限时，会在
+/etc/group
+中开始一个新的组条目（行）（名称、密码和 GID 均相同）。
+.sp
+默认值为 0，表示组成员数量没有限制。
+.sp
+该特性（拆分组）可用来限制组文件中的行长。这对于确保 NIS 组的行不超过 1024 个字符很有用。
+.sp
+如果需要强制这样的限制，可以使用 25\&。
+.sp
+注意：并非所有工具（即使是 Shadow 工具集）都支持拆分组。除非确实需要，否则不应使用该变量。
+.RE
+.PP
+\fBSUB_GID_MIN\fR（数值），\fBSUB_GID_MAX\fR（数值），\fBSUB_GID_COUNT\fR（数值）
+.RS 4
+如果
+/etc/subuid
+存在，命令
+\fBuseradd\fR
+和
+\fBnewusers\fR
+（除非用户已有 subordinate group ID）会为每个新用户从
+\fBSUB_GID_MIN\fR
+到
+\fBSUB_GID_MAX\fR
+范围中分配
+\fBSUB_GID_COUNT\fR
+个未使用的组 ID。
+.sp
+\fBSUB_GID_MIN\fR、
+\fBSUB_GID_MAX\fR、
+\fBSUB_GID_COUNT\fR
+的默认值分别为 100000、600100000 和 65536\&。
+.RE
+.PP
+\fBSUB_UID_MIN\fR（数值），\fBSUB_UID_MAX\fR（数值），\fBSUB_UID_COUNT\fR（数值）
+.RS 4
+如果
+/etc/subuid
+存在，命令
+\fBuseradd\fR
+和
+\fBnewusers\fR
+（除非用户已有 subordinate user ID）会为每个新用户从
+\fBSUB_UID_MIN\fR
+到
+\fBSUB_UID_MAX\fR
+范围中分配
+\fBSUB_UID_COUNT\fR
+个未使用的用户 ID。
+.sp
+\fBSUB_UID_MIN\fR、
+\fBSUB_UID_MAX\fR、
+\fBSUB_UID_COUNT\fR
+的默认值分别为 100000、600100000 和 65536\&。
+.RE
+.SH "文件"
+.PP
+/etc/group
+.RS 4
+组账户信息
+.RE
+.PP
+/etc/gshadow
+.RS 4
+安全的组账户信息
+.RE
+.PP
+/etc/login\&.defs
+.RS 4
+Shadow 密码套件配置
+.RE
+.PP
+/etc/passwd
+.RS 4
+用户账户信息
+.RE
+.PP
+/etc/shadow
+.RS 4
+安全的用户账户信息
+.RE
+.PP
+/etc/subgid
+.RS 4
+每用户的 subordinate group ID
+.RE
+.PP
+/etc/subuid
+.RS 4
+每用户的 subordinate user ID
+.RE
+.SH "相关命令"
+.PP
+\fBchfn\fR(1),
+\fBchsh\fR(1),
+\fBpasswd\fR(1),
+\fBcrypt\fR(3),
+\fBgpasswd\fR(8),
+\fBgroupadd\fR(8),
+\fBgroupdel\fR(8),
+\fBgroupmod\fR(8),
+\fBlogin.defs\fR(5),
+\fBsubgid\fR(5), \fBsubuid\fR(5),
+\fBuseradd\fR(8),
+\fBuserdel\fR(8)\&.

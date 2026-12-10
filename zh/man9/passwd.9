@@ -1,0 +1,236 @@
+.TH "PASSWD" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "用户命令"
+.nh
+.ad l
+.SH "名称"
+passwd \- 更改用户密码
+.SH "概述"
+.HP \w'\fBpasswd\fR\ \&'u
+\fBpasswd\fR [\fIoptions\fR] [\fILOGIN\fR]
+.SH "描述"
+.PP
+\fBpasswd\fR
+命令用于更改用户账户的密码。普通用户只能更改自己账户的密码，而超级用户可以更改任意账户的密码。
+\fBpasswd\fR
+还用于更改账户本身或密码的有效期。
+.SS "密码更改"
+.PP
+如果用户已有密码，会先提示输入旧密码。该密码随后被加密并与存储的密码比较。用户只有一次输入正确密码的机会。超级用户可以绕过这一步，以便更改被遗忘的密码。
+.PP
+输入密码后，会检查密码老化信息，以确定用户此时是否被允许更改密码。如果不允许，
+\fBpasswd\fR
+将拒绝更改密码并退出。
+.PP
+随后提示用户两次输入新密码。第二次输入会与第一次比较，两者必须一致才会更改密码。
+.PP
+接着测试密码的复杂度。
+\fBpasswd\fR
+会拒绝任何复杂度不合适的密码。请注意不要包含系统默认的擦除字符或终止字符。
+.SS "用户密码提示"
+.PP
+密码的安全性取决于加密算法的强度和密钥空间的大小。传统的
+\fIUNIX\fR
+系统加密方法基于 NBS DES 算法。现在推荐使用较新的方法（见
+\fBENCRYPT_METHOD\fR）。密钥空间的大小取决于所选密码的随机性。
+.PP
+密码安全方面的失误通常源于密码选择或处理上的粗心。因此你不应选择出现在字典中的密码，也不应选择必须写下来的密码。密码也不应是专有名词、你的驾照号、出生日期或街道地址。这些都可能被用作猜测手段来破坏系统安全。
+.PP
+作为一般性指导，密码应当足够长且足够随机。如果使用简单的字符集（例如只含小写字母的密码）有助于记住更长的密码，那也没有问题。对于一个只由随机选取的小写英文字母组成、长度为 32 的密码，共有 26^32（约 2^150）种可能组合。由于这是一个指数关系，显然指数（长度）比底数（字符集大小）更重要。
+.PP
+关于如何选择强密码的建议，可参见 https://en\&.wikipedia\&.org/wiki/Password_strength
+.SH "选项"
+.PP
+适用于
+\fBpasswd\fR
+命令的选项有：
+.PP
+\fB\-a\fR, \fB\-\-all\fR
+.RS 4
+该选项只能与
+\fB\-S\fR
+一起使用，用于显示所有用户的状态。
+.RE
+.PP
+\fB\-d\fR, \fB\-\-delete\fR
+.RS 4
+删除用户的密码（置为空）。这是禁用某账户密码的快捷方式，它会把指定账户设为无密码。
+.RE
+.PP
+\fB\-e\fR, \fB\-\-expire\fR
+.RS 4
+立即使账户的密码过期。这实际上可以强制用户在下次登录时更改密码。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示帮助信息并退出。
+.RE
+.PP
+\fB\-i\fR, \fB\-\-inactive\fR\ \&\fIINACTIVE\fR
+.RS 4
+该选项用于在密码过期若干天后禁用账户。当用户账户的密码过期
+\fIINACTIVE\fR
+天后，该用户将不能再登录该账户。
+.RE
+.PP
+\fB\-k\fR, \fB\-\-keep\-tokens\fR
+.RS 4
+表示只对已过期的认证令牌（密码）执行密码更改。用户希望保留其未过期的令牌不变。
+.RE
+.PP
+\fB\-l\fR, \fB\-\-lock\fR
+.RS 4
+锁定指定账户的密码。该选项通过把密码改为一个不匹配任何可能的加密值的值来禁用密码（即在密码开头加上 \(aa!\(aa）。
+.sp
+注意这并不禁用账户本身。用户仍可能使用其他认证令牌（例如 SSH 密钥）登录。要禁用账户，管理员应使用
+\fBusermod \-\-expiredate 1\fR
+（这会把账户的过期日期设为 1970 年 1 月 2 日）。
+.sp
+密码被锁定的用户不允许更改自己的密码。
+.RE
+.PP
+\fB\-n\fR, \fB\-\-mindays\fR\ \&\fIMIN_DAYS\fR
+.RS 4
+设置两次密码更改之间的最小天数为
+\fIMIN_DAYS\fR。该字段取值为零表示用户可以随时更改密码。
+.RE
+.PP
+\fB\-q\fR, \fB\-\-quiet\fR
+.RS 4
+安静模式。
+.RE
+.PP
+\fB\-r\fR, \fB\-\-repository\fR\ \&\fIREPOSITORY\fR
+.RS 4
+在
+\fIREPOSITORY\fR
+存储库中更改密码
+.RE
+.PP
+\fB\-R\fR, \fB\-\-root\fR\ \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，并使用
+\fICHROOT_DIR\fR
+目录中的配置文件。只支持绝对路径。
+.RE
+.PP
+\fB\-P\fR, \fB\-\-prefix\fR\ \&\fIPREFIX_DIR\fR
+.RS 4
+将更改应用到位于
+\fIPREFIX_DIR\fR
+目录下的根文件系统中的配置文件。该选项不执行 chroot，用于准备交叉编译目标。存在一些限制：不校验 NIS 和 LDAP 用户/组；不支持 PAM；不支持 SELINUX。
+.RE
+.PP
+\fB\-S\fR, \fB\-\-status\fR
+.RS 4
+显示账户状态信息。状态信息包含 7 个字段。第一个字段是用户的登录名。第二个字段指示用户账户的密码被锁定（L）、无密码（NP）还是密码可用（P）。第三个字段给出最后一次密码更改的日期。接下来四个字段分别是密码的最小年龄、最大年龄、警告期和不活动期。这些年龄以天为单位表示。
+.RE
+.PP
+\fB\-u\fR, \fB\-\-unlock\fR
+.RS 4
+解锁指定账户的密码。该选项通过把密码改回其先前的值（即使用
+\fB\-l\fR
+选项之前的值）来重新启用密码。
+.RE
+.PP
+\fB\-w\fR, \fB\-\-warndays\fR\ \&\fIWARN_DAYS\fR
+.RS 4
+设置在要求更改密码之前的警告天数。
+\fIWARN_DAYS\fR
+选项表示在密码到期前多少天向用户发出即将到期的警告。
+.RE
+.PP
+\fB\-x\fR, \fB\-\-maxdays\fR\ \&\fIMAX_DAYS\fR
+.RS 4
+设置密码保持有效的最大天数。超过
+\fIMAX_DAYS\fR
+天后必须更改密码。
+.sp
+把数字
+\fI\-1\fR
+作为
+\fIMAX_DAYS\fR
+传入将取消对密码有效期的检查。
+.RE
+.PP
+\fB\-s\fR, \fB\-\-stdin\fR
+.RS 4
+该选项表示 passwd 应从标准输入读取新密码，标准输入可以是管道。
+.RE
+.SH "注意事项"
+.PP
+密码复杂度检查可能因站点而异。建议用户选择自己感觉合适且足够复杂的密码。
+.PP
+如果启用了 NIS 而用户没有登录到 NIS 服务器上，则可能无法更改密码。
+.PP
+\fBpasswd\fR
+使用 PAM 来认证用户并更改其密码。
+.SH "文件"
+.PP
+/etc/passwd
+.RS 4
+用户账户信息。
+.RE
+.PP
+/etc/shadow
+.RS 4
+安全的用户账户信息。
+.RE
+.PP
+/etc/pam\&.d/passwd
+.RS 4
+\fBpasswd\fR
+的 PAM 配置。
+.RE
+.SH "退出值"
+.PP
+\fBpasswd\fR
+命令以下列值退出：
+.PP
+\fI0\fR
+.RS 4
+成功
+.RE
+.PP
+\fI1\fR
+.RS 4
+权限拒绝
+.RE
+.PP
+\fI2\fR
+.RS 4
+无效的选项组合
+.RE
+.PP
+\fI3\fR
+.RS 4
+意外失败，未做任何更改
+.RE
+.PP
+\fI4\fR
+.RS 4
+意外失败，
+passwd
+文件缺失
+.RE
+.PP
+\fI5\fR
+.RS 4
+passwd
+文件忙，请重试
+.RE
+.PP
+\fI6\fR
+.RS 4
+选项参数无效
+.RE
+.SH "相关命令"
+.PP
+\fBchpasswd\fR(8),
+\fBmakepasswd\fR(1),
+\fBpasswd\fR(5),
+\fBshadow\fR(5),
+\fBusermod\fR(8)\&.
+.PP
+下面的网页以诙谐（但准确）的方式比较了两种不同密码选择方法的强度："https://xkcd\&.com/936/"

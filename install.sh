@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# 一键安装中文 man 页
+#
+# 约定：中文页统一放在 man 第 9 节（系统 man9 只有 vmxnet.9.gz，无同名冲突），
+#       因此：
+#         man <命令>      → 仍是系统英文页
+#         man 9 <命令>    → 本项目的中文页
+#         man <命令>.9    → 同样是中文页
+#
+# 用法: ./install.sh [--prefix DIR] [--dest DIR] [--system] [--no-zman]
+#   --prefix DIR  安装前缀，默认 /usr/local/share/man
+#   --dest DIR    直接指定安装目标 man 根目录
+#   --system      安装到 /usr/share/man（需 root）
+#   --no-zman     不安装 zman 便捷命令
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PREFIX="/usr/local/share/man"
+DEST=""
+WANT_ZMAN=1
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --prefix) shift; PREFIX="${1:?--prefix 需要参数}";;
+    --dest)   shift; DEST="${1:?--dest 需要参数}";;
+    --system) DEST="/usr/share/man";;
+    --no-zman) WANT_ZMAN=0;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+    *) echo "未知参数: $1"; exit 1;;
+  esac
+  shift
+done
+[ -n "$DEST" ] || DEST="$PREFIX"
+[ -d "$ROOT/zh" ] || { echo "找不到 $ROOT/zh"; exit 1; }
+
+SEC=""
+for d in "$ROOT"/zh/man*/; do
+  [ -d "$d" ] || continue
+  SEC="$(basename "$d")"; break
+done
+[ -n "$SEC" ] || { echo "找不到 $ROOT/zh/man* 目录"; exit 1; }
+
+n=0
+mkdir -p "$DEST/$SEC"
+for f in "$ROOT"/zh/"$SEC"/*; do
+  [ -f "$f" ] || continue
+  base="$(basename "$f")"
+  gzip -9 -c "$f" > "$DEST/$SEC/$base.gz"
+  n=$((n+1))
+done
+echo "已安装 $n 个中文 man 页面到 $DEST/$SEC"
+
+# 便捷命令 zman <命令>  →  man 9 <命令>
+if [ "$WANT_ZMAN" -eq 1 ]; then
+  bindir="/usr/local/bin"
+  if [ -w "$bindir" ] || [ -w "$(dirname "$bindir")" ]; then
+    cat > "$bindir/zman" <<EOF
+#!/usr/bin/env bash
+# 查看中文 man 页：zman <命令>
+exec man $SEC "$@"
+EOF
+    chmod +x "$bindir/zman"
+    echo "已安装便捷命令 $bindir/zman（zman find 等价于 man $SEC find）"
+  else
+    echo "提示: 无权写 $bindir，未安装 zman。可自行 alias zman='man $SEC'"
+  fi
+fi
+
+if ! manpath | tr ':' '\n' | grep -qx "$DEST"; then
+  echo "提示: $DEST 不在 MANPATH 中，请执行 export MANPATH=$DEST:\$MANPATH"
+fi
+if ! locale -a 2>/dev/null | grep -qi '^zh_CN'; then
+  echo "提示: 系统未生成 zh_CN.UTF-8 locale，可执行 locale-gen zh_CN.UTF-8（需 root）"
+fi
+echo "完成。使用方式："
+echo "  man <命令>      查看系统英文手册"
+echo "  man $SEC <命令>    查看中文手册"
+echo "  zman <命令>     查看中文手册（便捷命令）"

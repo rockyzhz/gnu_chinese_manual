@@ -1,0 +1,597 @@
+.TH SS 9
+.SH 名称
+ss \- 另一个用于查看套接字信息的工具
+.SH 概述
+.B ss
+.RI [ 选项 ] " [ 过滤器 ]"
+.SH 描述
+.B ss
+用于转储套接字统计信息。它可以显示与
+.IR netstat
+类似的信息，并且能比其它工具显示更多的 TCP 和状态信息。
+
+.SH 选项
+未使用任何选项时，ss 显示已建立连接的打开的非监听套接字（例如 TCP/UNIX/UDP）列表。
+.TP
+.B \-h, \-\-help
+显示选项摘要。
+.TP
+.B \-V, \-\-version
+输出版本信息。
+.TP
+.B \-H, \-\-no-header
+抑制标题行。
+.TP
+.B \-Q, \-\-no-queues
+抑制发送队列和接收队列列。
+.TP
+.B \-O, \-\-oneline
+把每个套接字的数据打印在单独一行。
+.TP
+.B \-n, \-\-numeric
+不尝试解析服务名。显示精确的带宽数值，而不是人类可读的形式。
+.TP
+.B \-r, \-\-resolve
+尝试解析数字形式的地址/端口。
+.TP
+.B \-a, \-\-all
+同时显示监听和非监听（对 TCP 而言即已建立的连接）套接字。
+.TP
+.B \-l, \-\-listening
+只显示监听套接字（默认不显示这些）。
+.TP
+.B \-B, \-\-bound-inactive
+只显示已绑定但非活动的 TCP 套接字（未监听、未连接等，默认不显示这些）。
+.TP
+.B \-o, \-\-options
+显示定时器信息。对 TCP 协议，输出格式为：
+.RS
+.P
+timer:(<timer_name>,<expire_time>,<retrans>)
+.P
+.TP
+.B <timer_name>
+定时器名称，共有五类定时器名称：
+.RS
+.P
+.B on
+：表示以下定时器之一：TCP 重传定时器、TCP 早期重传定时器和尾丢包探测定时器
+.P
+.BR keepalive ": tcp keep alive timer"
+.P
+.BR timewait ": timewait stage timer"
+.P
+.BR persist ": zero window probe timer"
+.P
+.BR unknown ": none of the above timers"
+.RE
+.TP
+.B <expire_time>
+定时器距过期还有多长时间
+.P
+.TP
+.B <retrans>
+发生了多少次重传
+.RE
+.TP
+.B \-e, \-\-extended
+显示详细的套接字信息。输出格式为：
+.RS
+.P
+uid:<uid_number> ino:<inode_number> sk:<cookie>
+.P
+.TP
+.B <uid_number>
+套接字所属的用户 id
+.P
+.TP
+.B <inode_number>
+套接字在 VFS 中的 inode 号
+.P
+.TP
+.B <cookie>
+套接字的 uuid
+.RE
+.TP
+.B \-m, \-\-memory
+显示套接字内存使用情况。输出格式为：
+.RS
+.P
+skmem:(r<rmem_alloc>,rb<rcv_buf>,t<wmem_alloc>,tb<snd_buf>,
+.br
+.RS
+.RS
+f<fwd_alloc>,w<wmem_queued>,o<opt_mem>,
+.RE
+.RE
+.br
+.RS
+.RS
+bl<back_log>,d<sock_drop>)
+.RE
+.RE
+.P
+.TP
+.B <rmem_alloc>
+为接收包分配的内存
+.P
+.TP
+.B <rcv_buf>
+为接收包可分配的内存总量
+.P
+.TP
+.B <wmem_alloc>
+用于发送包的内存（已发送到第 3 层）
+.P
+.TP
+.B <snd_buf>
+为发送包可分配的内存总量
+.P
+.TP
+.B <fwd_alloc>
+套接字作为缓存分配的内存，但尚未用于接收/发送包。
+如果发送/接收包需要内存，会先使用该缓存中的内存，然后再分配额外内存。
+.P
+.TP
+.B <wmem_queued>
+为发送包分配的内存（尚未发送到第 3 层）
+.P
+.TP
+.B <opt_mem>
+用于存储套接字选项的内存，例如 TCP MD5 签名的密钥
+.P
+.TP
+.B <back_log>
+sk 积压队列使用的内存。在进程上下文中，如果进程正在接收包，
+又收到新包，该包会被放入 sk 积压队列，从而可被进程立即接收
+.P
+.TP
+.B <sock_drop>
+在解复用（demultiplex）到套接字之前被丢弃的包数
+.RE
+.TP
+.B \-p, \-\-processes
+显示使用该套接字的进程。
+.TP
+.B \-T, \-\-threads
+显示使用该套接字的线程。隐含
+.BR \-p 。
+.TP
+.B \-i, \-\-info
+显示 TCP 内部信息。可能出现以下字段：
+.RS
+.P
+.TP
+.B ts
+若设置了 timestamp 选项则显示字符串 "ts"
+.P
+.TP
+.B sack
+若设置了 sack 选项则显示字符串 "sack"
+.P
+.TP
+.B ecn
+若设置了显式拥塞通知选项则显示字符串 "ecn"
+.P
+.TP
+.B ecnseen
+若在收到的包中发现 ecn 标志则显示字符串 "ecnseen"
+.P
+.TP
+.B fastopen
+若设置了 fastopen 选项则显示字符串 "fastopen"
+.P
+.TP
+.B cong_alg
+拥塞算法名称，默认拥塞算法为 "cubic"
+.P
+.TP
+.B wscale:<snd_wscale>:<rcv_wscale>
+若使用了窗口缩放选项，该字段显示发送缩放因子和接收缩放因子
+.P
+.TP
+.B rto:<icsk_rto>
+TCP 重传超时值，单位为毫秒
+.P
+.TP
+.B backoff:<icsk_backoff>
+用于指数退避重传，实际重传超时值为 icsk_rto << icsk_backoff
+.P
+.TP
+.B rtt:<rtt>/<rttvar>
+rtt 是平均往返时间，rttvar 是 rtt 的平均偏差，单位均为毫秒
+.P
+.TP
+.B ato:<ato>
+确认超时，单位为毫秒，用于延迟 ACK 模式
+.P
+.TP
+.B mss:<mss>
+最大段长
+.P
+.TP
+.B cwnd:<cwnd>
+拥塞窗口大小
+.P
+.TP
+.B pmtu:<pmtu>
+路径 MTU 值
+.P
+.TP
+.B ssthresh:<ssthresh>
+TCP 拥塞窗口慢启动阈值
+.P
+.TP
+.B bytes_acked:<bytes_acked>
+已确认的字节数
+.P
+.TP
+.B bytes_received:<bytes_received>
+已接收的字节数
+.P
+.TP
+.B segs_out:<segs_out>
+已发送的段数
+.P
+.TP
+.B segs_in:<segs_in>
+已接收的段数
+.P
+.TP
+.B send <send_bps>bps
+出口 bps
+.P
+.TP
+.B lastsnd:<lastsnd>
+距上一个包发出已过多久，单位为毫秒
+.P
+.TP
+.B lastrcv:<lastrcv>
+距上一个包收到已过多久，单位为毫秒
+.P
+.TP
+.B lastack:<lastack>
+距上一个 ack 收到已过多久，单位为毫秒
+.P
+.TP
+.B pacing_rate <pacing_rate>bps/<max_pacing_rate>bps
+pacing 速率和最大 pacing 速率
+.P
+.TP
+.B rcv_space:<rcv_space>
+TCP 内部自动调整套接字接收缓冲区的辅助变量
+.P
+.TP
+.B tcp-ulp-mptcp flags:[MmBbJjecv] token:<rem_token(rem_id)/loc_token(loc_id)> seq:<sn> sfseq:<ssn> ssnoff:<off> maplen:<maplen>
+MPTCP 子流信息
+.P
+.RE
+.TP
+.B \-\-tos
+显示 ToS 和优先级信息。可能出现以下字段：
+.RS
+.P
+.TP
+.B tos
+IPv4 Type-of-Service 字节
+.P
+.TP
+.B tclass
+IPv6 Traffic Class 字节
+.P
+.TP
+.B class_id
+由 net_cls cgroup 设置的类别 id。若类别为零，则显示由 SO_PRIORITY 设置的优先级。
+.RE
+.TP
+.B \-\-cgroup
+显示 cgroup 信息。可能出现以下字段：
+.RS
+.P
+.TP
+.B cgroup
+Cgroup v2 路径名。该路径名相对于层级结构的挂载点。
+.RE
+.TP
+.B \-\-tipcinfo
+显示 tipc 套接字内部信息。
+.TP
+.B \-K, \-\-kill
+尝试强制关闭套接字。
+该选项显示被成功关闭的套接字，并静默跳过内核不支持关闭的套接字。
+仅支持 IPv4 和 IPv6 套接字。
+.TP
+.B \-s, \-\-summary
+打印汇总统计信息。
+该选项不解析套接字列表，而是从各种来源获得汇总。
+当套接字数量巨大、解析 /proc/net/tcp 很痛苦时很有用。
+.TP
+.B \-E, \-\-events
+持续显示套接字被销毁的过程
+.TP
+.B \-Z, \-\-context
+与
+.B \-p
+选项相同，但还显示进程安全上下文。
+若使用
+.B \-T
+选项，也显示线程安全上下文。
+.sp
+对于
+.BR netlink (7)
+套接字，发起进程上下文显示如下：
+.RS
+.RS
+.IP "1." 4
+若 pid 有效则显示进程上下文。
+.IP "2." 4
+若目标是内核（pid = 0）则显示内核初始上下文。
+.IP "3." 4
+若内核或 netlink 用户分配了唯一标识符，则上下文显示为 "unavailable"。
+这通常表示某个进程有多个活动的 netlink 套接字。
+.RE
+.RE
+.TP
+.B \-z, \-\-contexts
+与
+.B \-Z
+选项相同，但还显示套接字上下文。
+套接字上下文取自关联的 inode，并非内核实际持有的套接字上下文。
+套接字通常以创建进程的上下文标记，
+但所显示的上下文会体现已应用的各种策略角色、类型和/或范围转换规则，
+因此是一个有用的参考。
+.TP
+.B \-N NSNAME, \-\-net=NSNAME
+切换到指定的网络命名空间名称。
+.TP
+.B \-b, \-\-bpf
+显示套接字的传统 BPF 过滤器（仅允许管理员获取这些信息）。
+.TP
+.B \-4, \-\-ipv4
+只显示 IP 版本 4 套接字（-f inet 的别名）。
+.TP
+.B \-6, \-\-ipv6
+只显示 IP 版本 6 套接字（-f inet6 的别名）。
+.TP
+.B \-0, \-\-packet
+显示 PACKET 套接字（-f link 的别名）。
+.TP
+.B \-t, \-\-tcp
+显示 TCP 套接字。
+.TP
+.B \-u, \-\-udp
+显示 UDP 套接字。
+.TP
+.B \-d, \-\-dccp
+显示 DCCP 套接字。
+.TP
+.B \-w, \-\-raw
+显示 RAW 套接字。
+.TP
+.B \-x, \-\-unix
+显示 Unix 域套接字（-f unix 的别名）。
+.TP
+.B \-S, \-\-sctp
+显示 SCTP 套接字。
+.TP
+.B \-\-tipc
+显示 tipc 套接字（-f tipc 的别名）。
+.TP
+.TP
+.B \-\-vsock
+显示 vsock 套接字（-f vsock 的别名）。
+.TP
+.B \-\-xdp
+显示 XDP 套接字（-f xdp 的别名）。
+.TP
+.B \-M, \-\-mptcp
+显示 MPTCP 套接字。
+.TP
+.B \-\-inet-sockopt
+显示 inet 套接字选项。
+.TP
+.B \-f FAMILY, \-\-family=FAMILY
+显示类型为 FAMILY 的套接字。目前支持以下协议族：
+unix、inet、inet6、link、netlink、vsock、tipc、xdp。
+.TP
+.B \-A QUERY, \-\-query=QUERY, \-\-socket=QUERY
+要转储的套接字表列表，以逗号分隔。可识别的标识符有：
+all、inet、tcp、udp、raw、unix、packet、netlink、unix_dgram、
+unix_stream、unix_seqpacket、packet_raw、packet_dgram、dccp、sctp、tipc、
+vsock_stream、vsock_dgram、xdp、mptcp。
+列表中任何一项都可选用感叹号
+.RB ( ! )
+作前缀，以排除该套接字表不被转储。
+.TP
+.B \-D FILE, \-\-diag=FILE
+不显示任何内容，只在应用过滤器后把 TCP 套接字的原始信息转储到 FILE。
+若 FILE 为 - 则使用标准输出。
+.TP
+.B \-F FILE, \-\-filter=FILE
+从 FILE 读取过滤信息。FILE 的每一行都按单个命令行选项来解释。
+若 FILE 为 - 则使用标准输入。
+.TP
+.B \-\-bpf-maps
+以易读格式打印每个套接字的所有 BPF socket-local 数据条目。
+.TP
+.B \-\-bpf-map-id=MAP_ID
+以易读格式打印所请求 map ID 的 BPF socket-local 数据条目。可多次使用。
+.TP
+.B 过滤器 := [ state STATE-FILTER ] [ 表达式 ]
+关于过滤器的细节请查阅官方文档。
+
+.SH 状态过滤器
+
+.B STATE-FILTER
+允许构造任意状态集合进行匹配。
+其语法是由 state 和 exclude 关键字后跟状态标识符组成的序列。
+.TP
+可用的标识符有：
+
+所有标准 TCP 状态：
+.BR established ", " syn-sent ", " syn-recv ", " fin-wait-1 ", " fin-wait-2 ", " time-wait ", " closed ", " close-wait ", " last-ack ", "
+.BR  listening " 与 " closing 。
+
+.B all
+- 所有状态
+
+.B connected
+- 除
+.BR listening " 与 " closed 之外的所有状态
+
+.B synchronized
+- 除
+.B syn-sent
+之外的所有
+.B connected
+状态
+
+.B bucket
+- 以 minisocket 形式维护的状态，即
+.BR time-wait " 与 " syn-recv
+
+.B big
+- 与
+.B bucket
+相对
+
+.B bound-inactive
+- 已绑定但其他方面不活动的套接字（未监听、未连接等）
+
+.SH 表达式
+
+.B 表达式
+允许按特定条件过滤。
+.B 表达式
+由一系列谓词经布尔运算符组合而成。
+按优先级递增，可能用到的运算符为
+.B or
+（或 | 或 ||）、
+.B and
+（或 & 或 &&）以及
+.B not
+（或 !）。
+若相邻谓词之间没有运算符，则假定为隐含的
+.B and
+运算符。子表达式可用 "(" 和 ")" 分组。
+.P
+支持以下谓词：
+
+.TP
+.B {dst|src} [=] HOST
+测试目的地址或源地址是否匹配 HOST。详见 HOST 语法。
+.TP
+.B {dport|sport} [OP] [FAMILY:]:PORT
+将目的端口或源端口与 PORT 比较。
+OP 可以是 "<"、"<="、"="、"!="、">=" 和 ">" 之一，遵循通常的算术规则。
+FAMILY 和 PORT 如下文 HOST 语法所述。
+.TP
+.B dev [=|!=] DEVICE
+根据连接所使用的设备进行匹配。
+DEVICE 可以是设备名，也可以是接口索引。
+.TP
+.B fwmark [=|!=] MASK
+根据连接的 fwmark 值进行匹配。
+可以是具体的标记值，也可以是标记值后跟 "/" 及用于比较的位掩码。
+例如 "fwmark = 0x01/0x03" 在 fwmark 的最低两位为 0x01 时匹配。
+.TP
+.B cgroup [=|!=] PATH
+若连接属于给定路径上的某个 cgroup 则匹配。
+.TP
+.B autobound
+若源地址的端口或路径是自动分配的（而非显式指定）则匹配。
+.PP
+大多数运算符都有别名。若未指定运算符，则假定为 "="。
+以下每一组内的运算符彼此等价：
+.RS
+.IP \(bu 2
+= == eq
+.IP \(bu
+!= ne neq
+.IP \(bu
+> gt
+.IP \(bu
+< lt
+.IP \(bu
+>= ge geq
+.IP \(bu
+<= le leq
+.IP \(bu
+! not
+.IP \(bu
+| || or
+.IP \(bu
+& && and
+.RE
+.SH HOST 语法
+.P
+通用主机语法为 [FAMILY:]ADDRESS[:PORT]。
+.P
+FAMILY 必须是 -f 选项支持的协议族之一。
+若未给出，则默认为 -f 选项给出的协议族；若该选项也缺失，则假定为 inet 或 inet6。
+注意表达式中所有主机条件应当属于同一协议族，或者仅由 inet 和 inet6 组成。
+若混有其它协议族，结果很可能出乎意料。
+.P
+ADDRESS 和 PORT 的形式取决于所用协议族。
+"*" 可作为地址或端口的通配符。各协议族的细节如下：
+.TP
+.B unix
+ADDRESS 是 glob 模式（参见
+.BR fnmatch (3)），
+将不区分大小写地与 unix 套接字地址匹配。
+同时支持路径名和抽象名。Unix 地址不支持端口，也不能用 "*" 作通配符。
+.TP
+.B link
+ADDRESS 是要匹配的以太网协议名称（不区分大小写）。
+PORT 是所需链路设备的设备名或设备索引，如 ip link 输出所示。
+.TP
+.B netlink
+ADDRESS 是 netlink 协议族的描述符。
+可能的取值来自 /etc/iproute2/nl_protos。
+PORT 是套接字的端口 id，通常与拥有者进程 id 相同。
+值 "kernel" 可用于表示内核（端口 id 为 0）。
+.TP
+.B vsock
+ADDRESS 是表示 CID 地址的整数，PORT 是端口。
+.TP
+.BR inet \ 和\  inet6
+ADDRESS 是 IP 地址（v4 或 v6 取决于协议族），
+或解析为所需版本 IP 地址的 DNS 主机名。
+IPv6 地址必须用 "[" 和 "]" 括起来，以避免与端口分隔符混淆。
+地址还可以附带 CIDR 表示法给出的前缀长度（斜杠后跟以位为单位的前缀长度）。
+PORT 是套接字端口号，或要匹配端口的服务名。
+
+.SH 使用示例
+.TP
+.B ss -t -a
+显示所有 TCP 套接字。
+.TP
+.B ss -t -a -Z
+显示所有 TCP 套接字及其进程的 SELinux 安全上下文。
+.TP
+.B ss -u -a
+显示所有 UDP 套接字。
+.TP
+.B ss -o state established '( dport = :ssh or sport = :ssh )'
+显示所有已建立的 ssh 连接。
+.TP
+.B ss -x src /tmp/.X11-unix/*
+查找所有连接到 X 服务器的本地进程。
+.TP
+.B ss -o state fin-wait-1 '( sport = :http or sport = :https )' dst 193.233.7/24
+列出我们的 apache 连接到 193.233.7/24 网络且处于 FIN-WAIT-1 状态的所有 tcp 套接字，并查看其定时器。
+.TP
+.B ss -a -A 'all,!tcp'
+列出所有套接字表中的套接字（TCP 除外）的各种状态。
+.SH 相关命令
+.BR ip (8),
+.br
+.BR RFC " 793 "
+- https://tools.ietf.org/rfc/rfc793.txt (TCP 状态)
+
+.SH 作者
+.I ss
+由 Alexey Kuznetsov 编写，<kuznet@ms2.inr.ac.ru>。
+.PP
+本手册页由 Michael Prokop <mika@grml.org>
+为 Debian 项目编写（但其他人也可使用）。

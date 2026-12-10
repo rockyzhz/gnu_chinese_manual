@@ -1,0 +1,578 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH XARGS 9 "2026-12-10" "GNU findutils" "用户命令"
+.SH "名称"
+xargs \- 从标准输入构建并执行命令行
+.SH "概述"
+.B xargs
+.nh
+[\fIoptions\fR]
+[\fIcommand\fR [\fIinitial-arguments\fR]]
+.hy
+.SH "描述"
+本手册页介绍 GNU 版本的
+.BR xargs 。
+.B xargs
+从标准输入读取条目，条目之间以空白字符（可以用双引号、单引号或反斜杠加以保护）或换行符分隔，
+然后执行
+.I command
+（默认为
+.IR echo ）
+一次或多次，每次带上若干
+.I initial-arguments
+以及从标准输入读入的条目。
+标准输入中的空行会被忽略。
+.P
+.B command
+的命令行会被不断构造，直到达到系统定义的限制（除非使用了
+.B \-n
+和
+.B \-L
+选项）。
+所指定的
+.I command
+将被调用足够多次，以用完整个输入条目列表。
+一般来说，
+.I command
+的调用次数会远少于输入中的条目数。
+这通常会带来显著的性能收益。
+有些命令也可以并行执行；参见
+.B \-P
+选项。
+.P
+由于 Unix 文件名可能包含空白和换行，默认行为往往会有问题；
+包含空白和/或换行的文件名会被
+.BR xargs
+错误地处理。
+在这种情况下最好使用
+.B \-0
+选项，它可以避免此类问题。
+使用该选项时，你需要确保为
+.B xargs
+产生输入的那个程序同样使用空字符作为分隔符。
+例如，如果那个程序是 GNU
+.BR find ，
+那么
+.B \-print0
+选项就能为你做到这一点。
+.P
+如果命令的某次调用以状态 255 退出，
+.B xargs
+会立即停止，不再读取任何后续输入。
+发生这种情况时，会在标准错误输出上打印一条错误信息。
+.
+.SH "选项"
+.TP
+.B \-0, \-\-null
+输入条目以空字符结尾，而不是以空白字符结尾，并且引号和反斜杠不再具有特殊含义
+（每个字符都按字面意义处理）。
+这也会禁用结束文件字符串，该字符串与其他任何参数一样处理。
+当输入条目可能含有空白字符、引号或反斜杠时，此选项很有用。
+GNU find 的 \-print0 选项产生的输入适合这种模式。
+.TP
+.BI "\-a " file ", \-\-arg\-file=" file
+从
+.I file
+读取条目，而不从标准输入读取。
+如果使用该选项，运行命令时标准输入保持不变。
+否则，标准输入会被重定向自
+.IR /dev/null 。
+.TP
+.BI "\-\-delimiter=" delim ", \-d" " delim"
+输入条目以指定的字符结束。
+指定的分隔符可以是单个字符、C 风格的字符转义（例如
+.BR \en ），
+也可以是八进制或十六进制转义码。
+八进制和十六进制转义码的含义与
+.B printf
+命令相同。
+不支持多字节字符。
+处理输入时，引号和反斜杠不具有特殊含义；输入中的每个字符都按字面意义处理。
+.B \-d
+选项会禁用任何结束文件字符串，该字符串与其他任何参数一样处理。
+当输入仅由以换行符分隔的条目组成时，可以使用该选项，
+不过只要有可能，通常更好的做法是让你的程序使用
+.B \-\-null
+。
+.TP
+.BI \-E " eof-str"
+把结束文件字符串设置为 \fIeof-str\fR。
+如果结束文件字符串作为一整行输入出现，则其余输入被忽略。
+如果既未使用
+.B \-E
+也未使用
+.B \-e
+，则不使用结束文件字符串。
+.TP
+.BR \-e "[\fIeof-str\fR], " "\-\-eof" [\fI=eof-str\fR]
+该选项是
+.B \-E
+选项的同义词。
+请改用
+.BR \-E ，
+因为它符合 POSIX，而本选项不符合。
+如果省略 \fIeof-str\fR，则不存在结束文件字符串。
+如果既未使用
+.B \-E
+也未使用
+.B \-e
+，则不使用结束文件字符串。
+.TP
+.BI \-I " replace-str"
+把
+.I initial-arguments
+中出现的 \fIreplace-str\fR 替换为从标准输入读入的名字。
+另外，未加引号的空白不再终止输入条目，分隔符改为换行符。
+隐含
+.B \-x
+和
+.B \-L
+1。
+.TP
+.BR \-i "[\fIreplace-str\fR], " "\-\-replace" [\fI=replace-str\fR]
+如果指定了
+.I replace-str
+，该选项就是
+.BI \-I replace-str
+的同义词。
+如果缺少
+.I replace-str
+参数，其效果等同于
+.BR \-I {}。
+.B \-i
+选项已被废弃；请改用
+.BR \-I 。
+.TP
+.BI \-L " max-lines"
+每条命令行至多使用 \fImax-lines\fR 行非空输入行。
+行尾的空白会使该输入行在逻辑上延续到下一个输入行。
+隐含
+.BR \-x 。
+.TP
+.BR \-l "[\fImax-lines\fR], " \-\-max-lines "[=\fImax-lines\fR]"
+.B \-L
+选项的同义词。
+与
+.BR \-L
+不同的是，
+.I max-lines
+参数是可选的。
+如果未指定
+.IR max-lines ，
+则默认为 1。
+由于 POSIX 标准规定的是
+.B \-L
+，
+所以
+.B \-l
+选项自 POSIX 标准以来已被废弃。
+.TP
+.BI \-n " max-args\fR, \fI" "\-\-max\-args" \fR=\fImax-args
+每条命令行至多使用 \fImax-args\fR 个参数。
+如果大小（见
+.B \-s
+选项）超出限制，则使用的参数会少于
+.I max-args
+；除非给出了
+.B \-x
+选项，此时
+.B xargs
+将退出。
+.TP
+.BI \-P " max-procs\fR, \fI" \-\-max\-procs "\fR=\fImax-procs"
+一次最多运行
+.I max-procs
+个进程；默认值为 1。
+如果
+.I max-procs
+为 0，
+.B xargs
+会一次运行尽可能多的进程。
+请将
+.B \-n
+选项或
+.B \-L
+选项与
+.BR \-P
+一起使用；
+否则很可能只会执行一次 exec。
+当
+.B xargs
+正在运行时，你可以向它的进程发送 SIGUSR1 信号以增加同时运行的命令数，
+或发送 SIGUSR2 信号以减少命令数。
+你不能把该数值提高到实现定义的限制之上
+（该限制可用 \-\-show-limits 查看）。
+也不能把它降到 1 以下。
+.B xargs
+绝不会终止其命令；当被要求减少时，它只是等待已有的命令中多于一个结束之后，
+再启动另一个。
+.B xargs
+总是等待所有子进程退出后自身才退出
+（但请参见“缺陷”一节）。
+.P
+如果不使用
+.B \-P
+选项，
+.B xargs
+将不处理 SIGUSR1 和 SIGUSR2 信号，
+这意味着这些信号会终止程序
+（除非在
+.B xargs
+启动之前它们已被父进程屏蔽）。
+.P
+请注意，
+正确管理对共享资源的并行访问由被调用的进程自行负责。
+例如，如果其中多个进程都试图向标准输出打印内容，
+除非这些进程以某种方式相互协作加以避免，
+否则输出将是不确定的顺序（而且很可能混杂在一起）。
+使用某种锁机制是避免此类问题的一种办法。
+一般来说，使用锁机制有助于保证输出正确，但会降低性能。
+如果你不想承受性能上的差异，
+只需让每个进程产生各自独立的输出文件
+（或者使用其它相互独立的资源）即可。
+.TP
+.B \-o, \-\-open\-tty
+在子进程中执行命令之前，把标准输入重新打开为
+.IR /dev/tty 。
+如果希望
+.B xargs
+运行交互式应用程序，此选项会很有用。
+.TP
+.B \-p, \-\-interactive
+就每一条命令行是否运行询问用户，并从终端读取一行。
+只有当回答以 y 或 Y 开头时才运行该命令行。
+隐含
+.BR \-t 。
+.TP
+.BR \-\-process\-slot\-var "=\fIname\fR"
+在每个运行中的子进程里，把环境变量
+.I name
+设置为一个唯一的值。
+子进程退出后该值可以被复用。
+例如，这可以用于一种简单的负载分配方案。
+.TP
+.B \-r, \-\-no\-run\-if\-empty
+如果标准输入不包含任何非空白字符，则不运行该命令。
+通常即使没有输入，命令也会运行一次。
+该选项是 GNU 扩展。
+.TP
+.BI \-s " max-chars\fR, \fI" \-\-max\-chars "=\fImax-chars\fR"
+每条命令行至多使用 \fImax-chars\fR 个字符，
+其中包括命令和 initial-arguments，以及各参数串末尾的终止空字符。
+允许的最大值取决于系统，
+其计算方式为：exec 的参数长度上限减去环境的大小，
+再减去 2048~字节的余量。
+如果该值大于 128~KiB，则以 128~KiB 作为默认值；
+否则默认值即为该最大值。
+1~KiB 为 1024 字节。
+.B xargs
+会自动适应更严格的限制。
+.TP
+.B "\-\-show\-limits"
+显示操作系统对命令行长度施加的限制，
+以及
+.B xargs
+自身对缓冲区大小的选择和
+.B \-s
+选项。
+把输入从
+.I /dev/null
+导入
+（并且可以指定
+.BR \-\-no-run-if-empty ），
+这样
+.B xargs
+就不会做任何事情。
+.TP
+.B \-t, \-\-verbose
+在执行命令之前，把该命令行打印到标准错误输出。
+.TP
+.B \-x, \-\-exit
+如果大小（见
+.B \-s
+选项）超出限制，则退出。
+.TP
+.B "\-\-"
+终止选项列表。
+其后的参数（如果有）一律被视为操作数，即使它们以
+.IR \- 
+开头也是如此。
+例如，
+.B xargs \-\- \-\-help
+会运行
+.I \-\-help
+命令
+（在
+.I PATH
+中查找），
+而不是打印使用说明；
+.B xargs \-\- \-\-mycommand
+会运行
+.I \-\-mycommand
+命令，
+而不是把它当作无法识别的选项而报错。
+.TP
+.B "\-\-help"
+打印
+.B xargs
+各选项的摘要并退出。
+.TP
+.B "\-\-version"
+打印
+.B xargs
+的版本号并退出。
+.PP
+选项
+.B \-\-max-lines
+（\fB\-L\fP，\fB\-l\fP）、
+.B \-\-replace
+（\fB\-I\fP，\fB\-i\fP）
+和
+.B \-\-max-args
+（\fB\-n\fP）
+是互斥的。
+如果同时指定了其中若干个，
+那么
+.B xargs
+一般会采用命令行上最后指定的那个选项，
+也就是说，它会把先前给出的那个冲突选项重置为默认值。
+此外，
+.B xargs
+会在
+.IR stderr
+上发出警告信息。
+这条规则的一个例外是特殊的
+.I max-args
+值
+.I 1
+（\fB\-n\fP\fI1\fP），
+在
+.B \-\-replace
+选项及其别名
+.B \-I
+和
+.BR \-i
+之后它会被忽略，
+因为这实际上并不构成冲突。
+.
+.SH "示例"
+.nf
+.B find /tmp \-name core \-type f \-print | xargs /bin/rm \-f
+
+.fi
+在目录
+.B /tmp
+中或其下查找名为
+.B core
+的文件并删除它们。
+注意，如果存在任何包含换行符或空格的文件名，这种做法将无法正确工作。
+.P
+.B find /tmp \-name core \-type f \-print0 | xargs \-0 /bin/rm \-f
+
+在目录
+.B /tmp
+中或其下查找名为
+.B core
+的文件并删除它们，
+处理文件名时采用了一种方式，使包含空格或换行符的文件名也能被正确处理。
+.P
+.B find /tmp \-depth \-name core \-type f \-delete
+
+在目录
+.B /tmp
+中或其下查找名为
+.B core
+的文件并删除它们，
+但比前一个例子更高效
+（因为我们避免了使用
+.BR fork (2)
+和
+.BR exec (2)
+来启动
+.BR rm ，
+而且也不需要额外的
+.B xargs
+进程）。
+.P
+.nf
+.B cut \-d: \-f1 < /etc/passwd | sort | xargs echo
+
+.fi
+生成系统中所有用户的紧凑列表。
+.
+.SH "退出状态"
+.B xargs
+以如下状态退出：
+.RS
+.IP 0
+成功时
+.IP 123
+如果命令的某次调用以状态 1\(en125 退出
+.IP 124
+如果命令以状态 255 退出
+.IP 125
+如果命令被信号杀死
+.IP 126
+如果命令无法运行
+.IP 127
+如果找不到命令
+.IP 1
+如果发生了其它错误。
+.RE
+.P
+大于 128 的退出码由 shell 用来表示
+某个程序因致命信号而终止。
+.
+.SH "标准符合性"
+截至 GNU xargs 4.2.9 版本，
+.B xargs
+的默认行为是不带逻辑结束文件标记。
+POSIX（IEEE Std 1003.1，2004 版）允许带有该标记。
+.P
+.B \-l
+和
+.B \-i
+选项出现在 1997 版的 POSIX 标准中，
+但没有出现在 2004 版的该标准中。
+因此你应当分别改用
+.B \-L
+和
+.BR \-I 。
+.P
+.B \-o
+选项是对 POSIX 标准的扩展，
+以更好地兼容 BSD。
+.P
+POSIX 标准允许实现对传给
+.B exec
+函数的参数大小设限。
+该限制可能低至 4096 字节，其中还包括环境的大小。
+为了使脚本具有可移植性，它们不能依赖更大的数值。
+不过，据我所知没有任何实现的实际限制会那么小。
+可以使用
+.B \-\-show\-limits
+选项来查明当前系统上实际生效的限制。
+.P
+在
+.B xargs
+4.9.0 及更早的版本中，
+即使没有使用
+.B \-P
+选项，
+SIGUSR1 和 SIGUSR2 也不会导致
+.B xargs
+终止。
+.
+.SH "历史"
+.B xargs
+程序由贝尔实验室的 Herb Gellis 发明。
+更多信息请参见 findutils 的 Texinfo 手册
+.IR "Finding Files" 。
+.
+.SH "缺陷"
+.B xargs
+不可能被安全地使用，
+因为在生成输入文件列表与在
+.B xargs
+发出的命令中使用它们之间，总会存在时间差。
+如果其他用户也能访问该系统，
+他们就可以在这段时间内操纵文件系统，
+使
+.B xargs
+所运行命令的作用对象变成你并未打算处理的文件。
+关于这一点及相关问题的更详细讨论，
+请参见 findutils Texinfo 文档中的“安全性考虑”一章。
+.B find
+的
+.B \-execdir
+选项通常可以作为更安全的替代方案。
+.P
+使用
+.B \-I
+选项时，从输入读入的每一行都会在内部被缓冲。
+这意味着配合
+.B \-I
+选项使用时，
+.B xargs
+所能接受的输入行长度存在上限。
+为绕过这一限制，
+你可以用
+.B \-s
+选项增大
+.B xargs
+所使用的缓冲区空间，
+也可以额外再调用一次
+.B xargs
+以确保不会出现过长的行。
+例如：
+.P
+.B somecommand | xargs \-s 50000 echo | xargs \-I '{}' \-s 100000 rm '{}'
+.P
+这里，第一次调用
+.B xargs
+没有输入行长度的限制，
+因为它没有使用
+.B \-i
+选项。
+第二次调用
+.B xargs
+确实有这样的限制，
+但我们已经确保它不会遇到超出其处理能力的行。
+这不是理想的解决方案。
+相反，
+.B \-i
+选项本不应强加行长限制，
+这正是本段讨论出现在“缺陷”一节中的原因。
+用
+.BR find (1)
+的输出时不会出现这个问题，
+因为它每行只输出一个文件名。
+.P
+在
+.B xargs
+4.9.0 及更早的版本中，
+如果
+.B xargs -P
+的某个子进程以状态 255 退出，
+那么
+.B xargs
+会在部分子进程仍在运行时退出。
+.
+.SH "报告缺陷"
+GNU findutils 在线帮助：<https://www.gnu.org/software/findutils/#get-help>
+.br
+请向 <https://translationproject.org/team/> 报告任何翻译缺陷
+.PP
+其它问题请通过 GNU Savannah 缺陷跟踪器的表单报告：
+.RS
+<https://savannah.gnu.org/bugs/?group=findutils>
+.RE
+关于 GNU findutils 软件包的一般性讨论可在
+.I bug\-findutils
+邮件列表中进行：
+.RS
+<https://lists.gnu.org/mailman/listinfo/bug-findutils>
+.RE
+.
+.SH "版权"
+Copyright \(co 1990\(en2024 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.
+.br
+这是自由软件：你可以自由地修改和重新发布它。
+在法律允许的范围内，本软件不附带任何担保。
+.
+.SH "相关命令"
+.BR find (1),
+.BR kill (1),
+.BR locate (1),
+.BR updatedb (1),
+.BR fork (2),
+.BR execvp (3),
+.BR locatedb (5),
+.BR signal (7)
+.PP
+完整文档见 <https://www.gnu.org/software/findutils/xargs>
+.br
+或者可通过以下方式在本地获取：
+.B info xargs

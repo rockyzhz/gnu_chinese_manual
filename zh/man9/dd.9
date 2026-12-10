@@ -1,0 +1,135 @@
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH DD "9" "2026-09-03" "uutils coreutils 0.10.0" "用户命令"
+.SH NAME
+dd \- 复制并可选地转换文件系统资源
+.SH SYNOPSIS
+\fBdd\fR [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fIoperands\fR]
+.SH DESCRIPTION
+复制并可选地转换文件系统资源
+.SH OPTIONS
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印帮助
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本
+.TP
+[\fIoperands\fR]
+
+.SH EXTRA
+.SS "操作数"
+\- bs=BYTES ：每次最多读写 BYTES 字节（默认：512）；
+   会覆盖 ibs 和 obs。
+\- cbs=BYTES ：以字节为单位的“转换块大小”。适用于
+   conv=block 和 conv=unblock 操作。
+\- conv=CONVS ：以逗号分隔的转换选项（出于遗留原因也可以是文件标志）列表。
+\- count=N ：在执行 N 次 ibs 大小的读取操作后停止读取输入，
+   而不是一直读取到 EOF。如果希望在 N 字节后停止，请参见 iflag=count_bytes
+\- ibs=N ：用于读取的缓冲区大小（默认：512）
+\- if=FILE ：用作输入的文件。未指定时改用 stdin
+\- iflag=FLAGS ：以逗号分隔的输入标志列表，指定如何处理输入源。
+   FLAGS 可以是下面指定的任何输入标志或通用标志。
+\- skip=N（或 iseek=N）：在开始复制/转换操作之前，跳过输入中 N 条 ibs 大小的记录。
+   如果希望定位 N 字节，请参见 iflag=seek_bytes。
+\- obs=N ：用于写入的缓冲区大小（默认：512）
+\- of=FILE ：用作输出的文件。未指定时改用 stdout
+\- oflag=FLAGS ：以逗号分隔的输出标志列表，指定如何处理输出源。
+   FLAGS 可以是下面指定的任何输出标志或通用标志
+\- seek=N（或 oseek=N）：在开始复制/转换操作之前，在输出中定位 N 条 obs 大小的记录。
+   如果希望定位 N 字节，请参见 oflag=seek_bytes
+\- status=LEVEL ：控制是否把卷统计和性能统计写入 stderr。
+
+  未指定时，dd 将在完成时打印统计信息。示例如下。
+
+.nf
+  6+0 records in
+  16+0 records out
+  8192 bytes (8.2 kB, 8.0 KiB) copied, 0.00057009 s,
+  14.4 MB/s
+.fi
+
+  前两行是“卷”统计，最后一行是“性能”统计。
+  卷统计给出复制过程中完成的和部分的 ibs 大小的读取次数，
+  或 obs 大小的写入次数。卷统计的格式为 <complete>+<partial>。
+  如果记录被截断（参见 conv=block），卷统计中将包含被截断记录的数量。
+
+  LEVEL 的可能取值有：
+  \- progress ：在复制进行过程中定期打印性能统计。
+  \- noxfer ：打印最终的卷统计，但不打印性能统计。
+  \- none ：不打印任何统计。
+
+  在支持的平台上，INFO 信号（以及 USR1 信号）也会触发打印性能统计。
+  把 POSIXLY_CORRECT 环境变量设置为任意值（包括空值）会导致忽略 USR1 信号。
+.SS "转换选项"
+\- ascii ：从 EBCDIC 转换为 ASCII。这是 ebcdic 选项的逆操作。
+  隐含 conv=unblock。
+\- ebcdic ：从 ASCII 转换为 EBCDIC。这是 ascii 选项的逆操作。
+  隐含 conv=block。
+\- ibm ：从 ASCII 转换为 EBCDIC，并应用 POSIX 中为 [、] 和 ~ 规定的约定。
+  隐含 conv=block。
+
+\- ucase ：从小写转换为大写。
+\- lcase ：从大写转换为小写。
+
+\- block ：对于每个小于 cbs=BYTES 所指示大小的换行符，删除该换行符
+  并用空格填充至 cbs。超过 cbs 的行会被截断。
+\- unblock ：对于每个大小为 cbs=BYTES 的输入块，删除末尾的空格
+  并用一个换行字符替换。
+
+\- sparse ：当一个 obs 大小的块只含零时，尝试在输出中定位（跳过）。
+\- swab ：交换每一对相邻字节。若字节数为奇数，则最后一个字节被丢弃。
+\- sync ：用零填充每个 ibs 大小的块。如果指定了 block 或 unblock，
+  则改用空格填充。
+\- excl ：输出文件必须被创建。若输出文件已存在则失败。
+\- nocreat ：不会创建输出文件。若输出文件尚不存在则失败。
+\- notrunc ：输出文件不会被截断。若没有该选项，打开时输出将被截断。
+\- noerror ：所有读取错误都将被忽略。若没有该选项，
+  dd 只会忽略 Error::Interrupted。
+\- fdatasync ：结束前写入数据。
+\- fsync ：结束前写入数据和元数据。
+.SS "输入标志"
+\- count_bytes ：count=N 的值将按字节解释。
+\- skip_bytes ：skip=N 的值将按字节解释。
+\- fullblock ：每次读取都等待 ibs 字节。零长度读取仍被视为 EOF。
+.SS "输出标志"
+\- append ：以追加模式打开文件。可考虑同时设置 conv=notrunc。
+\- seek_bytes ：seek=N 的值将按字节解释。
+.SS "通用标志"
+\- direct ：对数据使用直接 I/O。
+\- directory ：除非给定的输入（用作 iflag 时）或输出（用作 oflag 时）
+  是目录，否则失败。
+\- dsync ：对数据使用同步 I/O。
+\- sync ：对数据和元数据使用同步 I/O。
+\- nonblock ：使用非阻塞 I/O。
+\- noatime ：不更新访问时间。
+\- nocache ：请求操作系统丢弃缓存。
+\- noctty ：不分配控制终端。
+\- nofollow ：不跟随系统链接。
+.SH VERSION
+v(uutils coreutils) 0.10.0
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.SH EXAMPLES
+从一个 isohybrid 文件（例如 “archlinux\-xxx.iso”）制作可引导的 USB 驱动器，并显示进度：
+.PP
+\fBdd if=path/to/file.iso of=/dev/usb_drive status=progress\fR
+.PP
+以 4 MiB 块大小把一个驱动器克隆到另一个驱动器，并在命令终止前刷新写入：
+.PP
+\fBdd bs=4194304 conv=fsync if=/dev/source_drive of=/dev/dest_drive\fR
+.PP
+使用内核随机数驱动生成包含特定数量随机字节的文件：
+.PP
+\fBdd bs=100 count=1 if=/dev/urandom of=path/to/random_file\fR
+.PP
+评测磁盘的顺序写入性能：
+.PP
+\fBdd bs=1024 count=1000000 if=/dev/zero of=path/to/file_1GB\fR
+.PP
+创建系统备份并保存到 IMG 文件中（之后可以通过交换 “if” 和 “of” 来恢复），并显示进度：
+.PP
+\fBdd if=/dev/drive_device of=path/to/file.img status=progress\fR
+.PP
+这些示例由 tldr\-pages 项目 <https://tldr.sh> 在 CC BY 4.0 许可协议下提供。
+请注意，由于 uutils 仍在开发中，某些示例可能会失败。

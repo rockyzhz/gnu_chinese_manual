@@ -1,0 +1,295 @@
+.TH PGREP "9" "2023-01-16" "procps-ng" "用户命令"
+.SH "名称"
+pgrep, pkill, pidwait \- 按名称和其他属性查找、发信号或等待进程
+.SH "概述"
+.B pgrep
+[options] pattern
+.br
+.B pkill
+[options] pattern
+.br
+.B pidwait
+[options] pattern
+.SH "描述"
+.B pgrep
+遍历当前正在运行的进程，并把符合选择条件的进程 ID 列出到标准输出。所有条件都必须匹配。例如，
+.IP
+$ pgrep \-u root sshd
+.PP
+只会列出既名为
+.B sshd
+又属于
+.B root
+所有的进程。另一方面，
+.IP
+$ pgrep \-u root,daemon
+.PP
+将列出属于
+.B root
+或
+.B daemon
+的进程。
+.PP
+.B pkill
+将把指定的信号（默认为
+.BR SIGTERM ）
+发送给每个进程，而不是把它们列出到标准输出。
+.PP
+.B pidwait
+将等待每个进程，而不是把它们列出到标准输出。
+.SH "选项"
+.TP
+\fB\-\fR\fIsignal\fP
+.TQ
+\fB\-\-signal\fR \fIsignal\fR
+定义发送给每个匹配进程的信号。可以使用数字或符号化的信号名称。在
+.B pgrep
+或
+.B pidwait
+模式下只能使用长选项，并且除非与
+\fB\-\-require\-handler\fR
+一起使用来筛选出对特定信号存在用户态信号处理程序的进程，否则它没有作用。
+.TP
+\fB\-c\fR, \fB\-\-count\fR
+抑制常规输出；改为打印匹配进程的计数。当计数没有匹配到任何内容时（例如返回零），该命令将返回非零值。注意对于 pkill 和 pidwait，该计数是匹配进程的数量，而不是成功发送信号或成功等待的进程数量。
+.TP
+\fB\-d\fR, \fB\-\-delimiter\fR \fIdelimiter\fP
+设置输出中用于分隔各进程 ID 的字符串（默认为换行符）。
+.RB ( pgrep
+专有。)
+.TP
+\fB\-e\fR, \fB\-\-echo\fR
+显示被杀死进程的名称和 PID。
+.RB ( pkill
+专有。)
+.TP
+\fB\-f\fR, \fB\-\-full\fR
+.I pattern
+通常只与进程名匹配。设置
+.B \-f
+后，将使用完整命令行进行匹配。
+.TP
+\fB\-g\fR, \fB\-\-pgroup\fR \fIpgrp\fP,...
+只匹配进程组 ID 在所列范围内的进程。进程组 0 被转换为
+.BR pgrep \&'s、
+.BR pkill \&'s
+或
+.BR pidwait \&'s
+自身的进程组。
+.TP
+\fB\-G\fR, \fB\-\-group\fR \fIgid\fP,...
+只匹配真实组 ID 在所列范围内的进程。可以使用数值或符号化取值。
+.TP
+\fB\-i\fR, \fB\-\-ignore\-case\fR
+以不区分大小写的方式匹配进程。
+.TP
+\fB\-l\fR, \fB\-\-list\-name\fR
+除进程 ID 外还列出进程名。
+.RB ( pgrep
+专有。)
+.TP
+\fB\-a\fR, \fB\-\-list\-full\fR
+除进程 ID 外还列出完整命令行。
+.RB ( pgrep
+专有。)
+.TP
+\fB\-n\fR, \fB\-\-newest\fR
+只选择匹配进程中最新（最近启动）的一个。
+.TP
+\fB\-o\fR, \fB\-\-oldest\fR
+只选择匹配进程中最早（最久之前启动）的一个。
+.TP
+\fB\-O\fR, \fB\-\-older\fR \fIsecs\fP
+选择比 secs 更老的进程。
+.TP
+\fB\-P\fR, \fB\-\-parent\fR \fIppid\fP,...
+只匹配父进程 ID 在所列范围内的进程。
+.TP
+\fB\-s\fR, \fB\-\-session\fR \fIsid\fP,...
+只匹配会话 ID 在所列范围内的进程。会话 ID 0 被转换为
+.BR pgrep \&'s、
+.BR pkill \&'s
+或
+.BR pidwait \&'s
+自身的会话 ID。
+.TP
+\fB\-t\fR, \fB\-\-terminal\fR \fIterm\fP,...
+只匹配控制终端在所列范围内的进程。终端名应不带 "/dev/" 前缀指定。
+.TP
+\fB\-u\fR, \fB\-\-euid\fR \fIeuid\fP,...
+只匹配有效用户 ID 在所列范围内的进程。可以使用数值或符号化取值。
+.TP
+\fB\-U\fR, \fB\-\-uid\fR \fIuid\fP,...
+只匹配真实用户 ID 在所列范围内的进程。可以使用数值或符号化取值。
+.TP
+\fB\-v\fR, \fB\-\-inverse\fR\fR
+对匹配取反。该选项通常用于
+.BR pgrep \&'s
+或
+.BR pidwait \&'s
+语境。在
+.BR pkill \&'s
+语境中该短选项被禁用，以避免误用。
+.TP
+\fB\-w\fR, \fB\-\-lightweight\fR\fR
+在
+.BR pgrep \&'s
+或
+.BR pidwait \&'s
+语境中显示所有线程 ID 而不是 PID。在
+.BR pkill \&'s
+语境中该选项被禁用。
+.TP
+\fB\-x\fR, \fB\-\-exact\fR\fR
+只匹配名称（或在指定 \fB\-f\fR 时的命令行）
+.B 完全
+等于
+.IR pattern
+的进程。
+.TP
+\fB\-F\fR, \fB\-\-pidfile\fR \fIfile\fR
+从 \fIfile\fR 读取 \fIPID\fR。该选项对
+.B pkill
+或
+.B pidwait
+比
+.BR pgrep
+更有用。
+.TP
+\fB\-L\fR, \fB\-\-logpidfile\fR
+如果 pidfile（见 \fB\-F\fR）未被锁定则失败。
+.TP
+\fB\-r\fR, \fB\-\-runstates\fR \fID,R,S,Z,\fP...
+只匹配进程状态符合所列条件的进程。
+.TP
+\fB\-A\fR, \fB\-\-ignore-ancestors\fR\fR
+忽略
+.BR pgrep 、
+.BR pkill
+或
+.BR pidwait
+的所有祖先进程。例如，当使用
+.BR sudo
+或类似工具提权时，这可能很有用。
+.TP
+\fB\-H\fR, \fB\-\-require\-handler\fR\fR
+只匹配对将要发送的信号存在用户态信号处理程序的进程。
+.TP
+\fB\-\-cgroup \fIname\fP,...
+按提供的控制组（cgroup）v2 名称匹配。参见
+.BR cgroups (8)
+.TP
+\fB\-\-ns \fIpid\fP
+匹配属于相同命名空间的进程。要匹配其他用户的进程必须以 root 运行。参见 \fB\-\-nslist\fR 以了解如何限制要匹配的命名空间。
+.TP
+\fB\-\-nslist \fIname\fP,...
+只匹配所提供的命名空间。可用的命名空间有：ipc、mnt、net、pid、user、uts。
+.TP
+\fB\-q\fR, \fB\-\-queue \fIvalue\fP
+使用
+.BR sigqueue (3)
+而不是
+.BR kill (2)，
+并使用 value 参数指定随信号一起发送的一个整数。如果接收进程使用 SA_SIGINFO 标志通过
+.BR sigaction (2)
+安装了该信号的处理程序，那么它可以通过 siginfo_t 结构体的 si_value 域取得该数据。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示版本信息并退出。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示帮助信息并退出。
+.PD
+.SH "操作数"
+.TP
+.I pattern
+指定用于与进程名或命令行匹配的扩展正则表达式。
+.SH "示例"
+示例 1：查找名为
+.B named
+的守护进程的进程 ID：
+.IP
+$ pgrep \-u root named
+.PP
+示例 2：让
+.B syslog
+重新读取其配置文件：
+.IP
+$ pkill \-HUP syslogd
+.PP
+示例 3：给出所有
+.B xterm
+进程的详细信息：
+.IP
+$ ps \-fp $(pgrep \-d, \-x xterm)
+.PP
+示例 4：让所有
+.B chrome
+进程以更低的优先级运行：
+.IP
+$ renice +4 $(pgrep chrome)
+.SH "退出状态"
+.PD 0
+.TP
+0
+有一个或多个进程匹配了条件。对于
+.B pkill
+和
+.BR pidwait ，
+还必须有一个或多个进程被成功发送信号或成功等待。
+.TP
+1
+没有进程匹配，或没有进程能被发送信号。
+.TP
+2
+命令行语法错误。
+.TP
+3
+致命错误：内存不足等。
+.PD
+.SH "注意事项"
+用于匹配的进程名仅限于 /proc/\fIpid\fP/stat 输出中出现的 15 个字符。使用 \fB\-f\fR 选项可与完整命令行 /proc/\fIpid\fP/cmdline 匹配。线程可能与父进程同名，但会拥有相同的命令行。
+.PP
+正在运行的
+.BR pgrep 、
+.BR pkill
+或
+.BR pidwait
+进程绝不会把自己报告为匹配项。
+.PP
+如果 \fI/proc\fR 挂载时带有 \fIsubset=pid\fR 选项，则
+.B \-O \-\-older
+选项会静默失效。
+.SH "已知问题"
+选项
+.B \-n
+、
+.B \-o
+和
+.B \-v
+不能组合使用。如果你需要这样做请告知。
+.PP
+僵尸进程会被报告出来。
+.PP
+.B pidwait
+需要
+.BR pidfd_open (2)
+系统调用，该调用首次出现于 Linux 5.3。
+.SH "相关命令"
+.BR ps (1),
+.BR regex (7),
+.BR signal (7),
+.BR sigqueue (3),
+.BR killall (1),
+.BR skill (1),
+.BR kill (1),
+.BR kill (2),
+.BR cgroups (8).
+.SH "作者"
+.UR kjetilho@ifi.uio.no
+Kjetil Torgrim Homme
+.UE
+.SH "报告错误"
+请将错误报告发送到
+.UR procps@freelists.org
+.UE

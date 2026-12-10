@@ -1,0 +1,97 @@
+.TH KILL 9 "2023-01-16" "procps-ng" "用户命令"
+.SH "名称"
+kill \- 向进程发送信号
+.SH "概述"
+.B kill
+[options] <pid> [...]
+.SH "描述"
+.B kill
+的默认信号为 TERM。使用
+.B \-l
+或
+.B \-L
+可列出可用信号。特别有用的信号有 HUP、INT、KILL、STOP、CONT 和 0。信号可用三种方式指定：
+.BR \-9 ", " \-SIGKILL
+或
+.BR \-KILL 。
+可以使用负的 PID 值来选择整个进程组；参见
+.B ps
+命令输出中的 PGID 列。PID 为
+.B \-1
+是特殊的：它表示除 kill 进程自身和 init 之外的所有进程。
+.SH "选项"
+.TP
+.B <pid> [...]
+向列出的每一个 <pid> 发送信号。
+.TP
+.B \-<signal>
+.TQ
+.B \-s <signal>
+.TQ
+.B \-\-signal <signal>
+指定要发送的
+.BR signal 。
+信号可以用名称或编号来指定。信号的行为在
+.BR signal (7)
+手册页中说明。
+.TP
+\fB\-q\fR, \fB\-\-queue \fIvalue\fP
+使用
+.BR sigqueue (3)
+而不是
+.BR kill (2)，
+并使用 value 参数指定随信号一起发送的一个整数。如果接收进程使用 SA_SIGINFO 标志通过
+.BR sigaction (2)
+安装了该信号的处理程序，那么它可以通过 siginfo_t 结构体的 si_value 域取得该数据。
+.TP
+\fB\-l\fR, \fB\-\-list\fR [\fIsignal\fR]
+列出信号名称。该选项带一个可选参数，用于把信号号转换为信号名，或反过来。
+.TP
+.BR \-L , " " \-\-table
+以表格形式列出信号名称。
+.PD
+.SH "注意事项"
+你的 shell（命令行解释器）可能内置了 kill 命令。你可能需要以 /bin/kill 运行此处描述的命令来解决冲突。
+.PP
+如果使用负的 PID 值，你还必须指定一个信号，这样
+.B kill
+才知道该选项是针对 PID 还是针对信号编号。例如，仅给出选项 \fB\-9\fR 时，
+无法确定你指的是信号 9（SIGKILL）还是进程组 9。
+.SH "示例"
+.TP
+.B kill \-9 \-1
+杀掉所有你能杀掉的进程。
+.TP
+.B kill \-l 11
+把编号 11 转换成信号名称。
+.TP
+.B kill \-L
+以整齐的表格列出可用的信号选项。
+.TP
+.B kill 123 543 2341 3453
+向所有这些进程发送默认信号 SIGTERM。
+.TP
+.B kill -SIGTERM -123
+向进程组 123 发送信号 SIGTERM。用负 PID 指定进程组时必须给出信号名或编号。
+.SH "相关命令"
+.BR kill (2),
+.BR killall (1),
+.BR nice (1),
+.BR pkill (1),
+.BR renice (1),
+.BR signal (7),
+.BR sigqueue (3),
+.BR skill (1)
+.SH "标准"
+该命令符合相应标准。其中
+.B \-L
+标志是 Linux 特有的。
+.SH "作者"
+.UR albert@users.sf.net
+Albert Cahalan
+.UE
+于 1999 年编写 kill 以取代一个不符合标准的 bsdutils 版本。util-linux 的那个版本也可能工作正常。
+.SH "报告错误"
+请将错误报告发送到
+.UR procps@freelists.org
+.UE

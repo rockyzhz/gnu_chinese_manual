@@ -1,0 +1,175 @@
+.TH VMSTAT 9 "2024-07-19" "procps-ng" "系统管理命令"
+.SH "名称"
+vmstat \- 报告虚拟内存统计信息
+.SH "概述"
+.B vmstat
+[options]
+.RI [ delay " [" count ]]
+.SH "描述"
+.B vmstat
+报告有关进程、内存、分页、块 I/O、陷阱、磁盘和 CPU 活动的信息。
+.PP
+第一份报告给出自上次重启以来的平均值。随后的报告给出长度为
+.IR delay
+的采样周期内的信息。两种情况下的进程和内存报告都是瞬时值。
+.SH "选项"
+.TP
+.I delay
+更新的间隔秒数。如果未指定
+.IR delay ，
+则只打印一份报告，内容为自启动以来的平均值。
+.TP
+.I count
+更新次数。若未给出
+.IR count ，
+且指定了
+.IR delay ，
+则默认无限次。
+.TP
+\fB\-a\fR, \fB\-\-active\fR
+显示活动和非活动内存，需要 2.5.41 或更新的内核。
+.TP
+\fB\-f\fR, \fB\-\-forks\fR
+.B \-f
+开关显示自启动以来的 fork 次数。它包含 fork、vfork 和 clone 系统调用，等价于创建的任务总数。每个进程按线程使用情况对应一个或多个任务。该显示不会重复。
+.TP
+\fB\-m\fR, \fB\-\-slabs\fR
+显示 slabinfo。
+.TP
+\fB\-n\fR, \fB\-\-one-header\fR
+只显示一次表头，而不是周期性显示。
+.TP
+\fB\-s\fR, \fB\-\-stats\fR
+显示各种事件计数器和内存统计信息的表格。该显示不会重复。
+.TP
+\fB\-d\fR, \fB\-\-disk\fR
+报告磁盘统计信息（需要 2.5.70 或更高版本）。
+.TP
+\fB\-D\fR, \fB\-\-disk-sum\fR
+报告关于磁盘活动的一些汇总统计信息。
+.TP
+\fB\-p\fR, \fB\-\-partition\fR \fIdevice\fR
+分区的详细统计信息（需要 2.5.70 或更高版本）。
+.TP
+\fB\-S\fR, \fB\-\-unit\fR \fIcharacter\fR
+在 1000
+.RI ( k ),
+1024
+.RI ( K ),
+1000000
+.RI ( m ),
+或 1048576
+.RI ( M )
+字节之间切换输出单位。注意这不会改变块（bi/bo）字段。
+.TP
+\fB\-t\fR, \fB\-\-timestamp\fR
+在每行末尾附加时间戳
+.TP
+\fB\-w\fR, \fB\-\-wide\fR
+宽输出模式（对内存较多的系统有用，此时默认输出模式会出现不希望的列折行）。输出每行超过 80 个字符。
+.TP
+\fB\-y\fR, \fB\-\-no-first\fR
+省略自系统启动以来的第一份统计报告。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示版本信息并退出。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示帮助信息并退出。
+.PD
+.SH "VM 模式的字段说明"
+.SS "进程"
+.nf
+r: 可运行进程的数量（正在运行或等待运行时间）。
+b: 阻塞等待 I/O 完成的进程数量。
+.fi
+.SS "内存"
+这些字段受 \fB\-\-unit\fR 选项影响。
+.nf
+swpd: 已使用的交换内存量。
+free: 空闲内存量。
+buff: 用作缓冲区的内存量。
+cache: 用作缓存的内存量。
+inact: 非活动内存量。（\fB\-a\fR 选项）
+active: 活动内存量。（\fB\-a\fR 选项）
+.fi
+.SS "交换"
+这些字段受 \fB\-\-unit\fR 选项影响。
+.nf
+si: 从磁盘换入的内存量（/s）。
+so: 换出到磁盘的内存量（/s）。
+.fi
+.SS "IO"
+.nf
+bi: 从块设备接收的 kibibyte 数（KiB/s）。
+bo: 发送到块设备的 kibibyte 数（KiB/s）。
+.fi
+.SS "系统"
+.nf
+in: 每秒中断次数，包括时钟中断。
+cs: 每秒上下文切换次数。
+.fi
+.SS "CPU"
+这些是占总 CPU 时间的百分比。
+.nf
+us: 运行非内核代码所花的时间。（用户时间，包含 nice 时间）
+sy: 运行内核代码所花的时间。（系统时间）
+id: 空闲所花的时间。在 Linux 2.5.41 之前，这包含 IO 等待时间。
+wa: 等待 I/O 所花的时间。在 Linux 2.5.41 之前，包含在空闲中。
+st: 从虚拟机窃取的时间。在 Linux 2.6.11 之前该值未知。
+gu: 运行 KVM 客户机代码所花的时间（客户机时间，包含客户机 nice 时间）。
+.fi
+.SH "磁盘模式的字段说明"
+.SS "读取"
+.nf
+total: 成功完成的读取总数
+merged: 合并的读取（合并为一次 I/O）
+sectors: 成功读取的扇区数
+ms: 读取所花的毫秒数
+.fi
+.SS "写入"
+.nf
+total: 成功完成的写入总数
+merged: 合并的写入（合并为一次 I/O）
+sectors: 成功写入的扇区数
+ms: 写入所花的毫秒数
+.fi
+.SS "IO"
+.nf
+cur: 正在进行的 I/O
+s: I/O 所花的秒数
+.fi
+.SH "磁盘分区模式的字段说明"
+.nf
+reads: 发往该分区的读取总次数
+read sectors: 该分区读取的扇区总数
+writes : 发往该分区的写入总次数
+requested writes: 该分区的写请求总次数
+.fi
+.SH "SLAB 模式的字段说明"
+slab 模式按 slab 显示统计信息，有关这些信息的更多说明参见
+.BR slabinfo (5)
+.PP
+.nf
+cache: 缓存名称
+num: 当前活动对象的数量
+total: 可用对象的总数
+size: 每个对象的大小
+pages: 至少含一个活动对象的页数
+.fi
+.SH "注意事项"
+.B vmstat
+需要对 \fI/proc\fR 下文件的读权限。\fB\-m\fR 需要读取 \fI/proc/slabinfo\fR 的权限，标准用户可能没有该权限。
+\fI/proc\fR 的挂载选项（如 \fIsubset=pid\fR）也可能影响可见内容。
+.SH "相关命令"
+.BR free (1),
+.BR iostat (1),
+.BR mpstat (1),
+.BR ps (1),
+.BR sar (1),
+.BR top (1),
+.BR slabinfo (5)
+.SH "报告错误"
+请将错误报告发送到
+.UR procps@freelists.org
+.UE

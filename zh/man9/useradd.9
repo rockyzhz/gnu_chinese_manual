@@ -1,0 +1,814 @@
+.TH "USERADD" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "系统管理命令"
+.nh
+.ad l
+.SH "名称"
+useradd \- 创建一个新用户或更新新用户的默认信息
+.SH "概述"
+.HP \w'\fBuseradd\fR\ \&'u
+\fBuseradd\fR [\fIoptions\fR] \fILOGIN\fR
+.HP \w'\fBuseradd\fR\ \&'u
+\fBuseradd\fR \-D
+.HP \w'\fBuseradd\fR\ \&'u
+\fBuseradd\fR \-D [\fIoptions\fR]
+.SH "描述"
+.PP
+\fBuseradd\fR
+是添加用户的底层工具。在 Debian 上，管理员通常应改用
+\fBadduser\fR(8)。
+.PP
+不带
+\fB\-D\fR
+选项调用时，
+\fBuseradd\fR
+命令使用命令行给出的值加上系统默认值创建一个新的用户账户。根据命令行选项的不同，
+\fBuseradd\fR
+命令将更新系统文件，并且可能还会创建新用户的主目录并复制初始文件。
+.PP
+默认情况下，还会为新用户创建一个组（见
+\fB\-g\fR、
+\fB\-N\fR、
+\fB\-U\fR
+和
+\fBUSERGROUPS_ENAB\fR）。
+.SH "选项"
+.PP
+适用于
+\fBuseradd\fR
+命令的选项有：
+.PP
+\fB\-\-badname\fR\ \&
+.RS 4
+允许不符合标准的名称。
+.RE
+.PP
+\fB\-b\fR, \fB\-\-base\-dir\fR\ \&\fIBASE_DIR\fR
+.RS 4
+未指定
+\fB\-d\fR\ \&\fIHOME_DIR\fR
+时系统的默认基础目录。
+\fIBASE_DIR\fR
+与账户名连接起来构成主目录。
+.sp
+如果未指定该选项，
+\fBuseradd\fR
+将使用
+/etc/default/useradd 中
+\fBHOME\fR
+变量指定的基础目录，默认是
+/home。
+.RE
+.PP
+\fB\-c\fR, \fB\-\-comment\fR\ \&\fICOMMENT\fR
+.RS 4
+任意文本字符串。它通常是账户的简短描述，目前用作用户全名字段。
+.RE
+.PP
+\fB\-d\fR, \fB\-\-home\-dir\fR\ \&\fIHOME_DIR\fR
+.RS 4
+新用户将以
+\fIHOME_DIR\fR
+作为登录目录创建。默认做法是把
+\fILOGIN\fR
+名附加到
+\fIBASE_DIR\fR
+之后并以此作为登录目录名。如果目录
+\fIHOME_DIR\fR
+不存在，则会被创建，除非指定了
+\fB\-M\fR
+选项。
+.RE
+.PP
+\fB\-D\fR, \fB\-\-defaults\fR
+.RS 4
+参见下文 "Changing the default values"（更改默认值）小节。
+.RE
+.PP
+\fB\-e\fR, \fB\-\-expiredate\fR\ \&\fIEXPIRE_DATE\fR
+.RS 4
+禁用该用户账户的日期。日期格式为
+\fIYYYY\-MM\-DD\fR。
+.sp
+如果未指定，
+\fBuseradd\fR
+将使用
+/etc/default/useradd 中
+\fBEXPIRE\fR
+变量指定的默认过期日期，默认是空字符串（不过期）。
+.RE
+.PP
+\fB\-f\fR, \fB\-\-inactive\fR\ \&\fIINACTIVE\fR
+.RS 4
+定义密码超过最大有效期之后，用户应在此天数内更换密码。该值保存在影子密码文件中。输入 0 表示立即禁用过期密码且无延迟。输入 \-1 将清空影子密码文件中的相应字段。更多信息参见
+\fBshadow\fR(5)。
+.sp
+如果未指定，
+\fBuseradd\fR
+将使用
+/etc/default/useradd 中
+\fBINACTIVE\fR
+变量指定的不活动期，默认是 \-1。
+.RE
+.PP
+\fB\-F\fR, \fB\-\-add\-subids\-for\-system\fR
+.RS 4
+即使使用
+\fB\-r\fR
+选项创建系统账户，也更新
+/etc/subuid
+和
+/etc/subgid。
+.RE
+.PP
+\fB\-g\fR, \fB\-\-gid\fR\ \&\fIGROUP\fR
+.RS 4
+用户主组的名称或编号。组名必须存在。组编号必须指向一个已存在的组。
+.sp
+如果未指定，
+\fBuseradd\fR
+的行为取决于
+/etc/login\&.defs 中的
+\fBUSERGROUPS_ENAB\fR
+变量。如果该变量设为
+\fIyes\fR
+（或命令行指定了
+\fB\-U/\-\-user\-group\fR），将为该用户创建一个与登录名同名的组。如果该变量设为
+\fIno\fR
+（或命令行指定了
+\fB\-N/\-\-no\-user\-group\fR），useradd 将把新用户的主组设为
+/etc/default/useradd 中
+\fBGROUP\fR
+变量指定的值，默认是 100。
+.RE
+.PP
+\fB\-G\fR, \fB\-\-groups\fR\ \&\fIGROUP1\fR[\fI,GROUP2,\&.\&.\&.\fR[\fI,GROUPN\fR]]]
+.RS 4
+用户同时所属的附加组列表。各组之间用逗号分隔，中间不能有空白。这些组受到与
+\fB\-g\fR
+选项给出的组相同的限制。默认情况下用户只属于初始组。除了传入 \-G 标志外，你还可以把选项
+\fBGROUPS\fR
+加入文件
+/etc/default/useradd，
+这样所有用户都会被加入那些附加组。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示帮助信息并退出。
+.RE
+.PP
+\fB\-k\fR, \fB\-\-skel\fR\ \&\fISKEL_DIR\fR
+.RS 4
+骨架目录，当主目录由
+\fBuseradd\fR
+创建时，其中的文件和目录会被复制到用户主目录。
+.sp
+该选项仅在指定
+\fB\-m\fR
+（或
+\fB\-\-create\-home\fR）选项时有效。
+.sp
+如果未设置该选项，骨架目录由
+/etc/default/useradd
+中的
+\fBSKEL\fR
+变量定义，默认是
+/etc/skel。
+.sp
+指回骨架目录的绝对符号链接，其
+/etc/skel
+前缀会被替换为用户的主目录。
+.sp
+如果可能，ACL 和扩展属性也会被复制。
+.RE
+.PP
+\fB\-K\fR, \fB\-\-key\fR\ \&\fIKEY\fR=\fIVALUE\fR
+.RS 4
+覆盖
+/etc/login\&.defs
+中的默认值（\fBUID_MIN\fR、
+\fBUID_MAX\fR、
+\fBUMASK\fR、
+\fBPASS_MAX_DAYS\fR
+等）。
+.sp
+示例：
+\fB\-K\fR\ \&\fIPASS_MAX_DAYS \fR=\fI\-1\fR
+可在创建账户时用于关闭密码老化。可以指定多个
+\fB\-K\fR
+选项，例如：
+\fB\-K\fR\ \&\fIUID_MIN\fR
+=\fI100\fR\ \&\fB\-K\fR\ \&
+\fIUID_MAX\fR=\fI499\fR
+.RE
+.PP
+\fB\-l\fR, \fB\-\-no\-log\-init\fR
+.RS 4
+不把用户加入 lastlog 和 faillog 数据库。
+.sp
+默认情况下，用户在 lastlog 和 faillog 数据库中的条目会被重置，以避免复用之前已删除用户的条目。
+.sp
+如果未指定该选项，
+\fBuseradd\fR
+还会查看
+/etc/default/useradd
+中的
+\fBLOG_INIT\fR
+变量，若设为 no，则该用户不会被加入 lastlog 和 faillog 数据库。
+.RE
+.PP
+\fB\-m\fR, \fB\-\-create\-home\fR
+.RS 4
+如果用户主目录不存在则创建它。骨架目录（可用
+\fB\-k\fR
+选项定义）中的文件和目录将被复制到主目录。
+.sp
+默认情况下，如果未指定该选项且未启用
+\fBCREATE_HOME\fR，则不创建主目录。
+.sp
+创建用户主目录的目录必须存在，并具有正确的 SELinux 上下文和权限。否则无法创建或访问该用户的主目录。
+.RE
+.PP
+\fB\-M\fR, \fB\-\-no\-create\-home\fR
+.RS 4
+不创建用户主目录，即使
+/etc/login\&.defs 中的系统全局设置（\fBCREATE_HOME\fR）设为
+\fIyes\fR。
+.RE
+.PP
+\fB\-N\fR, \fB\-\-no\-user\-group\fR
+.RS 4
+不创建与用户名同名的组，而是把用户加入
+\fB\-g\fR
+选项指定的组或
+/etc/default/useradd 中
+\fBGROUP\fR
+变量指定的组。
+.sp
+默认行为（未指定
+\fB\-g\fR、
+\fB\-N\fR
+和
+\fB\-U\fR
+选项时）由
+/etc/login\&.defs 中的
+\fBUSERGROUPS_ENAB\fR
+变量定义。
+.RE
+.PP
+\fB\-o\fR, \fB\-\-non\-unique\fR
+.RS 4
+允许创建使用已存在 UID 的账户。
+.sp
+该选项只能与
+\fB\-u\fR
+选项组合使用。由于用户标识一方面是在用户之间映射的键，另一方面是决定系统行为的权限、文件所有权等因素的键，因此有多个登录名将访问同一 UID 的账户。
+.RE
+.PP
+\fB\-p\fR, \fB\-\-password\fR\ \&\fIPASSWORD\fR
+.RS 4
+定义账户的初始密码。PASSWORD 应为加密后的形式，例如
+\fBcrypt \fR(3)
+返回的结果。在 shell 脚本中，该选项可让你高效地批量创建用户。
+.sp
+不使用该选项时，新账户将被锁定且未定义密码，即
+/etc/shadow
+中相应字段只有一个感叹号。这种状态下用户将无法访问该账户，也无法自行设置密码。
+.sp
+\fB注意：\fR
+避免在命令行上使用该选项，因为密码（或加密后的密码）会对列出进程的用户可见。
+.sp
+你应确保密码符合系统的密码策略。
+.RE
+.PP
+\fB\-r\fR, \fB\-\-system\fR
+.RS 4
+创建系统账户。
+.sp
+系统用户在
+/etc/shadow 中不带有老化信息，其数字标识符在
+/etc/login\&.defs
+定义的
+\fBSYS_UID_MIN\fR\-\fBSYS_UID_MAX\fR
+范围内选取，而不是
+\fBUID_MIN\fR\-\fBUID_MAX\fR
+（创建组时对应的是它们的
+\fBGID\fR
+）。
+.sp
+注意，无论
+/etc/login\&.defs 中的默认设置（\fBCREATE_HOME\fR）如何，
+\fBuseradd\fR
+都不会为这类用户创建主目录。如果希望为系统账户创建主目录，你必须指定
+\fB\-m\fR
+选项。
+.sp
+注意该选项不会更新
+/etc/subuid
+和
+/etc/subgid。如果希望为系统账户更新这些文件，你必须指定
+\fB\-F\fR
+选项。
+.RE
+.PP
+\fB\-R\fR, \fB\-\-root\fR\ \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，并使用
+\fICHROOT_DIR\fR
+目录中的配置文件。只支持绝对路径。
+.RE
+.PP
+\fB\-P\fR, \fB\-\-prefix\fR\ \&\fIPREFIX_DIR\fR
+.RS 4
+将更改应用到位于
+\fIPREFIX_DIR\fR
+目录下的根文件系统中的配置文件。该选项不执行 chroot，用于准备交叉编译目标。存在一些限制：不校验 NIS 和 LDAP 用户/组；PAM 认证使用宿主机的文件；不支持 SELINUX。
+.RE
+.PP
+\fB\-s\fR, \fB\-\-shell\fR\ \&\fISHELL\fR
+.RS 4
+设置用户登录 shell 的路径。不使用该选项时，系统会使用
+/etc/default/useradd 中指定的
+\fBSHELL\fR
+变量；如果该变量也未设置，则
+/etc/passwd
+中的登录 shell 字段保持为空。
+.RE
+.PP
+\fB\-u\fR, \fB\-\-uid\fR\ \&\fIUID\fR
+.RS 4
+用户 ID 的数值。该值必须唯一，除非使用
+\fB\-o\fR
+选项。该值必须为非负数。默认使用大于或等于
+\fBUID_MIN\fR
+且大于所有其他用户的最小 ID 值。
+.sp
+另见
+\fB\-r\fR
+选项以及
+\fBUID_MAX\fR
+的说明。
+.RE
+.PP
+\fB\-U\fR, \fB\-\-user\-group\fR
+.RS 4
+创建一个与用户名同名的组，并把用户加入该组。
+.sp
+默认行为（未指定
+\fB\-g\fR、
+\fB\-N\fR
+和
+\fB\-U\fR
+选项时）由
+/etc/login\&.defs 中的
+\fBUSERGROUPS_ENAB\fR
+变量定义。
+.RE
+.PP
+\fB\-Z\fR, \fB\-\-selinux\-user\fR\ \&\fISEUSER\fR
+.RS 4
+定义新账户的 SELinux 用户。不使用该选项时，SELinux 使用默认用户。注意 shadow 系统不保存 selinux\-user，它使用
+\fBsemanage\fR(8)
+处理。
+.RE
+.PP
+\fB\-\-selinux\-range\fR\ \&\fISERANGE\fR
+.RS 4
+定义新账户的 SELinux MLS 范围。不使用该选项时，SELinux 使用默认范围。注意 shadow 系统不保存 selinux\-range，它使用
+\fBsemanage\fR(8)
+处理。
+.sp
+该选项仅在指定
+\fB\-Z\fR
+（或
+\fB\-\-selinux\-user\fR）选项时有效。
+.RE
+.SS "更改默认值"
+.PP
+仅带
+\fB\-D\fR
+选项调用时，
+\fBuseradd\fR
+将显示当前的默认值。带
+\fB\-D\fR
+并附带其他选项调用时，
+\fBuseradd\fR
+将更新所指定选项的默认值。可用于更改默认值的选项有：
+.PP
+\fB\-b\fR, \fB\-\-base\-dir\fR\ \&\fIBASE_DIR\fR
+.RS 4
+设置新用户主目录的路径前缀。如果创建新账户时未使用
+\fB\-d\fR
+选项，用户名将被附加到
+\fIBASE_DIR\fR
+末尾以形成新用户主目录名。
+.sp
+该选项设置
+/etc/default/useradd 中的
+\fBHOME\fR
+变量。
+.RE
+.PP
+\fB\-e\fR, \fB\-\-expiredate\fR\ \&\fIEXPIRE_DATE\fR
+.RS 4
+设置新建用户账户被禁用的日期。
+.sp
+该选项设置
+/etc/default/useradd 中的
+\fBEXPIRE\fR
+变量。
+.RE
+.PP
+\fB\-f\fR, \fB\-\-inactive\fR\ \&\fIINACTIVE\fR
+.RS 4
+定义密码超过最大有效期之后，用户应在此天数内更换密码。更多信息参见
+\fBshadow\fR(5)。
+.sp
+该选项设置
+/etc/default/useradd 中的
+\fBINACTIVE\fR
+变量。
+.RE
+.PP
+\fB\-g\fR, \fB\-\-gid\fR\ \&\fIGROUP\fR
+.RS 4
+设置新建用户的默认主组，可接受组名或数值组 ID。指定的组必须存在，且该 GID 必须已有对应条目。
+.sp
+该选项设置
+/etc/default/useradd 中的
+\fBGROUP\fR
+变量。
+.RE
+.PP
+\fB\-s\fR, \fB\-\-shell\fR\ \&\fISHELL\fR
+.RS 4
+定义新用户的默认登录 shell。
+.sp
+该选项设置
+/etc/default/useradd 中的
+\fBSHELL\fR
+变量。
+.RE
+.SH "注意事项"
+.PP
+系统管理员负责把默认用户文件放入
+/etc/skel/
+目录（或
+/etc/default/useradd
+中指定的其他骨架目录，或命令行上指定的其他骨架目录）。
+.SH "注意事项"
+.PP
+你不能把用户加入 NIS 或 LDAP 组。这必须在相应的服务器上完成。
+.PP
+同样，如果用户名在诸如 NIS 或 LDAP 这样的外部用户数据库中已存在，
+\fBuseradd\fR
+将拒绝创建该用户账户。
+.PP
+用户名只能包含大小写字母、数字、下划线或短横线，可以以美元符号结尾。用户名开头不允许使用短横线。纯数字的用户名以及名为 \&. 或 \&.\&. 的用户名同样不允许。不建议使用以 \&. 开头的用户名，因为它们的主目录会在
+\fBls\fR
+输出中被隐藏。
+.PP
+在 Ubuntu 上，适用与 Debian 相同的限制，并额外要求用户名不能是纯数字，包括八进制和十六进制写法。
+.PP
+用户名最长为 256 个字符。
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的以下配置变量会改变本工具的行为：
+.PP
+\fBCREATE_HOME\fR（布尔值）
+.RS 4
+指示是否为新用户默认创建主目录。
+.sp
+该设置不适用于系统用户，并且可以在命令行上覆盖。
+.RE
+.PP
+\fBGID_MAX\fR（数值），\fBGID_MIN\fR（数值）
+.RS 4
+\fBuseradd\fR、
+\fBgroupadd\fR
+或
+\fBnewusers\fR
+创建普通组时使用的组 ID 范围。
+.sp
+\fBGID_MIN\fR
+（相应地
+\fBGID_MAX\fR）的默认值为 1000（相应地 60000）。
+.RE
+.PP
+\fBHOME_MODE\fR（数值）
+.RS 4
+新主目录的模式。如果未指定，则使用
+\fBUMASK\fR
+创建该模式。
+.sp
+\fBuseradd\fR
+和
+\fBnewusers\fR
+使用它来设置所创建主目录的模式。
+.RE
+.PP
+\fBLASTLOG_UID_MAX\fR（数值）
+.RS 4
+应更新 lastlog 条目的最高用户 ID 号。由于更高的用户 ID 通常由远程用户身份和认证服务跟踪，因此无需为它们创建巨大的稀疏 lastlog 文件。
+.sp
+配置中不存在
+\fBLASTLOG_UID_MAX\fR
+选项表示写入 lastlog 条目时没有用户 ID 上限。
+.RE
+.PP
+\fBMAIL_DIR\fR（字符串）
+.RS 4
+邮件 spool 目录。当相应用户账户被修改或删除时需要它来处理邮箱。如果未指定，则使用编译时的默认值。
+/etc/default/useradd
+中的参数 CREATE_MAIL_SPOOL 决定是否创建邮件 spool。
+.RE
+.PP
+\fBMAIL_FILE\fR（字符串）
+.RS 4
+定义用户邮件 spool 文件相对于其主目录的位置。
+.RE
+.PP
+\fBMAIL_DIR\fR
+和
+\fBMAIL_FILE\fR
+变量由
+\fBuseradd\fR、
+\fBusermod\fR
+和
+\fBuserdel\fR
+用于创建、移动或删除用户的邮件 spool。
+.PP
+\fBMAX_MEMBERS_PER_GROUP\fR（数值）
+.RS 4
+每个组条目中的最大成员数。达到上限时，会在
+/etc/group
+中开始一个新的组条目（行）（名称、密码和 GID 均相同）。
+.sp
+默认值为 0，表示组成员数量没有限制。
+.sp
+该特性（拆分组）可用来限制组文件中的行长。这对于确保 NIS 组的行不超过 1024 个字符很有用。
+.sp
+如果需要强制这样的限制，可以使用 25\&。
+.sp
+注意：并非所有工具（即使是 Shadow 工具集）都支持拆分组。除非确实需要，否则不应使用该变量。
+.RE
+.PP
+\fBPASS_MAX_DAYS\fR（数值）
+.RS 4
+密码可使用的最大天数。如果密码比这更旧，将强制更改密码。如果未指定，假定为 \-1（这会禁用该限制）。
+.RE
+.PP
+\fBPASS_MIN_DAYS\fR（数值）
+.RS 4
+两次密码更改之间允许的最小天数。比这更早的密码更改请求将被拒绝。如果未指定，假定为 0（这会禁用该限制）。
+.RE
+.PP
+\fBPASS_WARN_AGE\fR（数值）
+.RS 4
+密码到期前给出警告的天数。零表示只在到期当天给出警告，值 \-1 表示不给警告。如果未指定，则不提供警告。
+.RE
+.PP
+\fBSUB_GID_MIN\fR（数值），\fBSUB_GID_MAX\fR（数值），\fBSUB_GID_COUNT\fR（数值）
+.RS 4
+如果
+/etc/subuid
+存在，命令
+\fBuseradd\fR
+和
+\fBnewusers\fR
+（除非用户已有 subordinate group ID）会为每个新用户从
+\fBSUB_GID_MIN\fR
+到
+\fBSUB_GID_MAX\fR
+范围中分配
+\fBSUB_GID_COUNT\fR
+个未使用的组 ID。
+.sp
+\fBSUB_GID_MIN\fR、
+\fBSUB_GID_MAX\fR、
+\fBSUB_GID_COUNT\fR
+的默认值分别为 100000、600100000 和 65536\&。
+.RE
+.PP
+\fBSUB_UID_MIN\fR（数值），\fBSUB_UID_MAX\fR（数值），\fBSUB_UID_COUNT\fR（数值）
+.RS 4
+如果
+/etc/subuid
+存在，命令
+\fBuseradd\fR
+和
+\fBnewusers\fR
+（除非用户已有 subordinate user ID）会为每个新用户从
+\fBSUB_UID_MIN\fR
+到
+\fBSUB_UID_MAX\fR
+范围中分配
+\fBSUB_UID_COUNT\fR
+个未使用的用户 ID。
+.sp
+\fBSUB_UID_MIN\fR、
+\fBSUB_UID_MAX\fR、
+\fBSUB_UID_COUNT\fR
+的默认值分别为 100000、600100000 和 65536\&。
+.RE
+.PP
+\fBSYS_GID_MAX\fR（数值），\fBSYS_GID_MIN\fR（数值）
+.RS 4
+\fBuseradd\fR、
+\fBgroupadd\fR
+或
+\fBnewusers\fR
+创建系统组时使用的组 ID 范围。
+.sp
+\fBSYS_GID_MIN\fR
+（相应地
+\fBSYS_GID_MAX\fR）的默认值为 101（相应地
+\fBGID_MIN\fR\-1）。
+.RE
+.PP
+\fBSYS_UID_MAX\fR（数值），\fBSYS_UID_MIN\fR（数值）
+.RS 4
+\fBuseradd\fR
+或
+\fBnewusers\fR
+创建系统用户时使用的用户 ID 范围。
+.sp
+\fBSYS_UID_MIN\fR
+（相应地
+\fBSYS_UID_MAX\fR）的默认值为 101（相应地
+\fBUID_MIN\fR\-1）。
+.RE
+.PP
+\fBUID_MAX\fR（数值），\fBUID_MIN\fR（数值）
+.RS 4
+\fBuseradd\fR
+或
+\fBnewusers\fR
+创建普通用户时使用的用户 ID 范围。
+.sp
+\fBUID_MIN\fR
+（相应地
+\fBUID_MAX\fR）的默认值为 1000（相应地 60000）。
+.RE
+.PP
+\fBUMASK\fR（数值）
+.RS 4
+文件模式创建掩码被初始化为该值。如果未指定，掩码将被初始化为 022\&。
+.sp
+如果未设置
+\fBHOME_MODE\fR，
+\fBuseradd\fR
+和
+\fBnewusers\fR
+使用该掩码设置所创建主目录的模式。
+.sp
+它也被
+\fBpam_umask\fR
+用作默认的 umask 值。
+.RE
+.PP
+\fBUSERGROUPS_ENAB\fR（布尔值）
+.RS 4
+如果设为
+\fIyes\fR，
+\fBuserdel\fR
+将在用户的组不再有成员时删除该组，
+\fBuseradd\fR
+将默认创建一个与用户名相同的组。
+.RE
+.SH "文件"
+.PP
+/etc/passwd
+.RS 4
+用户账户信息。
+.RE
+.PP
+/etc/shadow
+.RS 4
+安全的用户账户信息。
+.RE
+.PP
+/etc/group
+.RS 4
+组账户信息。
+.RE
+.PP
+/etc/gshadow
+.RS 4
+安全的组账户信息。
+.RE
+.PP
+/etc/default/useradd
+.RS 4
+创建账户的默认值。
+.RE
+.PP
+/etc/shadow\-maint/useradd\-pre\&.d/*, /etc/shadow\-maint/useradd\-post\&.d/*
+.RS 4
+添加用户期间执行的 run\-part 文件。环境变量
+\fBACTION\fR
+将被赋值为 useradd，
+\fBSUBJECT\fR
+被赋值为
+\fBusername\fR。
+useradd\-pre\&.d
+在任何用户添加之前执行。
+useradd\-post\&.d
+在用户添加之后执行。如果脚本以非零状态退出，则执行将终止。
+.RE
+.PP
+/etc/skel/
+.RS 4
+包含默认文件的目录。
+.RE
+.PP
+/etc/subgid
+.RS 4
+每用户的 subordinate group ID。
+.RE
+.PP
+/etc/subuid
+.RS 4
+每用户的 subordinate user ID。
+.RE
+.PP
+/etc/login\&.defs
+.RS 4
+Shadow 密码套件配置。
+.RE
+.SH "退出值"
+.PP
+\fBuseradd\fR
+命令以下列值退出：
+.PP
+\fI0\fR
+.RS 4
+成功
+.RE
+.PP
+\fI1\fR
+.RS 4
+无法更新密码文件
+.RE
+.PP
+\fI2\fR
+.RS 4
+命令语法无效
+.RE
+.PP
+\fI3\fR
+.RS 4
+选项参数无效
+.RE
+.PP
+\fI4\fR
+.RS 4
+UID 已被使用（且未使用
+\fB\-o\fR）
+.RE
+.PP
+\fI6\fR
+.RS 4
+指定的组不存在
+.RE
+.PP
+\fI9\fR
+.RS 4
+用户名或组名已被使用
+.RE
+.PP
+\fI10\fR
+.RS 4
+无法更新组文件
+.RE
+.PP
+\fI12\fR
+.RS 4
+无法创建主目录
+.RE
+.PP
+\fI14\fR
+.RS 4
+无法更新 SELinux 用户映射
+.RE
+.PP
+\fI19\fR
+.RS 4
+无效的用户名或组名
+.RE
+.SH "相关命令"
+.PP
+\fBchfn\fR(1),
+\fBchsh\fR(1),
+\fBpasswd\fR(1),
+\fBcrypt\fR(3),
+\fBgroupadd\fR(8),
+\fBgroupdel\fR(8),
+\fBgroupmod\fR(8),
+\fBlogin.defs\fR(5),
+\fBnewusers\fR(8),
+\fBsubgid\fR(5), \fBsubuid\fR(5),
+\fBuserdel\fR(8),
+\fBusermod\fR(8)\&.
