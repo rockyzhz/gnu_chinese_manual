@@ -1,0 +1,236 @@
+.ll 140
+.TH "USERDEL" "9" "2026年12月" "shadow\-utils 4.17.4" "系统管理命令"
+.SH "名称"
+userdel \- 删除用户账号及相关文件
+.SH "概述"
+.HP \w'\fBuserdel\fR\ 'u
+\fBuserdel\fR [options] \fILOGIN\fR
+.SH "描述"
+.PP
+\fBuserdel\fR
+是一个用于删除用户的底层工具。在 Debian 上，管理员通常应改用
+\fBdeluser\fR(8)。
+.PP
+\fBuserdel\fR
+命令修改系统账号文件，删除所有引用用户名
+\fILOGIN\fR
+的条目。指定的用户必须存在。
+.SH "选项"
+.PP
+适用于
+\fBuserdel\fR
+命令的选项如下：
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+该选项强制删除用户账号以及所请求的其他操作，跳过所有安全检查。
+.sp
+\fINote:\fR
+该选项很危险，可能使系统处于不一致的状态。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示帮助信息并退出。
+.TP
+\fB\-r\fR, \fB\-\-remove\fR
+删除用户主目录中的文件以及主目录本身和用户的邮件缓冲区。
+位于其他文件系统中的文件必须手工搜索并删除。
+.sp
+邮件缓冲区由
+\fBlogin\&.defs\fR
+文件中的
+\fBMAIL_DIR\fR
+变量定义。
+.TP
+\fB\-R\fR, \fB\-\-root\fR \&\fICHROOT_DIR\fR
+在
+\fICHROOT_DIR\fR
+目录中应用更改，并使用
+\fICHROOT_DIR\fR
+目录中的配置文件。仅支持绝对路径。
+.TP
+\fB\-P\fR, \fB\-\-prefix\fR \&\fIPREFIX_DIR\fR
+在
+\fIPREFIX_DIR\fR
+目录中应用更改，并使用
+\fIPREFIX_DIR\fR
+目录中的配置文件。该选项不会执行 chroot，用于准备交叉编译目标。
+存在一些限制：不校验 NIS 和 LDAP 的用户/组；PAM 认证使用宿主机的文件；
+不支持 SELinux。
+.TP
+\fB\-Z\fR, \fB\-\-selinux\-user\fR
+删除该用户登录名对应的所有 SELinux 用户映射。
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的下列配置变量会改变本工具的行为：
+.TP
+\fBMAIL_DIR\fR (字符串)
+邮件缓冲区目录。在修改或删除相应的用户账号时需要用它来操作邮箱。
+如果未指定，则使用编译期默认值。
+/etc/default/useradd
+中的参数 CREATE_MAIL_SPOOL 决定是否创建邮件缓冲区。
+.TP
+\fBMAIL_FILE\fR (字符串)
+定义用户邮件缓冲区文件相对于其主目录的位置。
+.PP
+\fBMAIL_DIR\fR
+和
+\fBMAIL_FILE\fR
+变量由
+\fBuseradd\fR、
+\fBusermod\fR
+和
+\fBuserdel\fR
+用于创建、移动或删除用户的邮件缓冲区。
+.TP
+\fBMAX_MEMBERS_PER_GROUP\fR (数字)
+每个组条目的最大成员数。当达到该上限时，将在
+/etc/group
+中开始新的组条目（行）（具有相同的名称、相同的口令和相同的 GID）。
+.sp
+默认值为 0，表示组成员数量没有限制。
+.sp
+该功能（拆分组）可用来限制组文件中行的长度。这有助于确保 NIS 组的行不超过 1024 个字符。
+.sp
+如果需要强制实施这样的限制，可以使用 25。
+.sp
+注意：并非所有工具（即使是 Shadow 工具集）都支持拆分组。
+除非确实需要，否则不应使用该变量。
+.TP
+\fBUSERDEL_CMD\fR (字符串)
+如果已定义，则在删除用户时运行该命令。
+该命令应当删除被删除用户所拥有的
+at/cron/打印任务等（该用户名作为第一个参数传入）。
+.sp
+脚本的返回码不予考虑。
+.sp
+下面是一个示例脚本，用于删除该用户的 cron、at 和打印任务：
+.sp
+.RS 4
+.nf
+#! /bin/sh
+
+# 检查所需的参数。
+if [ $# != 1 ]; then
+	echo "Usage: $0 username"
+	exit 1
+fi
+
+# 删除 cron 任务。
+crontab \-r \-u $1
+
+# 删除 at 任务。
+# 注意，它会删除同一 UID 所拥有的所有任务，
+# 即使这些任务由不同的用户名共享。
+AT_SPOOL_DIR=/var/spool/cron/atjobs
+find $AT_SPOOL_DIR \-name "[^\&.]*" \-type f \-user $1 \-delete \e;
+
+# 删除打印任务。
+lprm $1
+
+# 全部完成。
+exit 0
+      
+.fi
+.RE
+.TP
+\fBUSERGROUPS_ENAB\fR (布尔值)
+如果设为
+\fIyes\fR，
+\fBuserdel\fR
+将删除不再含其他成员的同名用户组，并且
+\fBuseradd\fR
+默认会创建一个与该用户名同名的组。
+.SH "文件"
+.TP
+/etc/group
+组账号信息。
+.TP
+/etc/login\&.defs
+Shadow 口令套件配置文件。
+.TP
+/etc/passwd
+用户账号信息。
+.TP
+/etc/shadow
+安全的用户账号信息。
+.TP
+/etc/shadow\-maint/userdel\-pre\&.d/*, /etc/shadow\-maint/userdel\-post\&.d/*
+在删除用户期间执行的 run-part 文件。环境变量
+\fBACTION\fR
+将被设置为
+\fBuserdel\fR，
+\fBSUBJECT\fR
+被设置为用户名。
+userdel\-pre\&.d
+在任何用户删除操作之前执行。
+userdel\-post\&.d
+在用户删除之后执行。如果脚本以非零值退出，则执行将终止。
+.TP
+/etc/subgid
+按用户的附属组 ID。
+.TP
+/etc/subuid
+按用户的附属用户 ID。
+.SH "退出值"
+.PP
+\fBuserdel\fR
+命令以以下值退出：
+.TP
+\fI0\fR
+成功。
+.TP
+\fI1\fR
+无法更新口令文件。
+.TP
+\fI2\fR
+命令语法无效。
+.TP
+\fI6\fR
+指定的用户不存在。
+.TP
+\fI8\fR
+用户当前已登录。
+.TP
+\fI10\fR
+无法更新组文件。
+.TP
+\fI12\fR
+无法删除主目录。
+.SH "注意事项"
+.PP
+如果存在属于该账号的正在运行的进程，
+\fBuserdel\fR
+将不允许删除该账号。这种情况下，您可能必须终止这些进程，
+或者锁定该用户的口令或账号，并在稍后再删除该账号。
+\fB\-f\fR
+选项可以强制删除该账号。
+.PP
+您应当手工检查所有文件系统，以确保没有留下该用户拥有的文件。
+.PP
+在 NIS 客户端上无法删除任何 NIS 属性。这必须在 NIS 服务器上完成。
+.PP
+如果在
+/etc/login\&.defs
+中把
+\fBUSERGROUPS_ENAB\fR
+定义为
+\fIyes\fR，
+\fBuserdel\fR
+将删除与该用户名同名的组。为避免 passwd 与 group 数据库之间不一致，
+\fBuserdel\fR
+会检查该组没有被用作另一个用户的主组，
+否则只发出警告而不删除该组。
+\fB\-f\fR
+选项可以强制删除该组。
+.SH "相关命令"
+\fBchfn\fR(1),
+\fBchsh\fR(1),
+\fBpasswd\fR(1),
+\fBlogin.defs\fR(5),
+\fBgpasswd\fR(8),
+\fBgroupadd\fR(8),
+\fBgroupdel\fR(8),
+\fBgroupmod\fR(8),
+\fBsubgid\fR(5), \fBsubuid\fR(5),
+\fBuseradd\fR(8),
+\fBusermod\fR(8)。

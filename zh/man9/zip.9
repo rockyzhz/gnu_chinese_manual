@@ -1,0 +1,3005 @@
+.ll 140
+.TH "ZIP" "9" "2026年12月" "Info-ZIP" "文件归档与压缩"
+.SH "名称"
+zip \- 打包并压缩（归档）文件
+.SH "用法"
+.B zip
+.RB [\- aABcdDeEfFghjklLmoqrRSTuvVwXyz!@$ ]
+[\-\-longoption ...]
+.RB [\- b " path"]
+.RB [\- n " suffixes"]
+.RB [\- t " date"]
+.RB [\- tt " date"]
+[\fIzipfile\fR [\fIfile\fR \.\|.\|.]]
+[\fB-xi\fR list]
+.PP
+.B zipcloak
+（参见单独的 man 页）
+.PP
+.B zipnote
+（参见单独的 man 页）
+.PP
+.B zipsplit
+（参见单独的 man 页）
+.PP
+注意：
+.I zip
+中的命令行处理方式已经改变，以支持长选项并更一致地处理
+所有选项和参数。某些依赖旧命令行不一致行为的旧命令行
+可能不再可用。
+.SH "描述"
+.I zip
+是一个适用于 Unix、VMS、MSDOS、OS/2、Windows 9x/NT/XP、
+Minix、Atari、Macintosh、Amiga 和 Acorn RISC OS 的压缩与文件
+打包工具。它类似于 Unix 命令
+.IR tar (1)
+与
+.IR compress (1)
+的组合，并与 PKZIP（Phil Katz 为 MSDOS 系统编写的 ZIP）
+兼容。
+.LP
+配套程序
+.RI ( unzip (1))
+用于解包
+.I zip
+归档。
+.I zip
+与
+.IR unzip (1)
+程序可以处理由 PKZIP 生成的归档（支持到 PKZIP 4.6 版本为止的
+大多数 PKZIP 特性），而 PKZIP 与 PKUNZIP 也可以处理由
+\fIzip\fP 生成的归档（有少量例外，主要是分卷归档，不过 zip
+文件标准的近期改动可能带来更好的兼容性）。
+.I zip
+3.0 版本与 PKZIP 2.04 兼容，并且支持 PKZIP 4.5 的 Zip64
+扩展，使归档和文件都能突破原先的 2 GB 限制（某些情况下为
+4 GB）。若编译
+\fIzip\fP 时包含了
+\fBbzip2\fP 库，则
+\fIzip\fP 现在也支持
+\fBbzip2\fP 压缩。注意 PKUNZIP 1.10 无法解压由 PKZIP 2.04 或
+\fIzip\ 3.0\fP 生成的文件，必须使用 PKUNZIP 2.04g 或
+\fIunzip\ 5.0p1\fP（或更新版本）来解压。
+.PP
+有关
+\fIzip\fP 和
+\fIunzip\fP
+的简要帮助，请在命令行不带任何参数运行它们。
+.PP
+参见本页底部的
+\fB示例\fP
+一节，其中给出了一些
+\fIzip\fP
+的典型用法示例。
+.PP
+\fB大归档与 Zip64。\fP
+当加入归档的文件超过 4 GB、更新含 Zip64 条目的归档（若更新后
+的归档仍需 Zip64）、归档大小将超过 4 GB，或归档中的条目数
+将超过约 64K 时，
+.I zip
+会自动使用 Zip64 扩展。由于从标准输入流式生成的归档事先
+未知大小，Zip64 同样用于这类归档，但可用
+\fB\-fz\-\fP 选项强制
+\fIzip\fP
+创建与 PKZIP 2 兼容的归档（前提是不需要 Zip64 扩展）。要
+解压使用 Zip64 扩展的文件，必须使用兼容 PKZIP 4.5 的 unzip，
+例如
+\fIunzip\ 6.0\fP
+或更新版本。
+.PP
+另外，流式归档、使用标准加密的条目，或用暂停选项创建的分卷
+归档可能与 PKZIP 不兼容，因为这些情况使用了数据描述符，而本文
+写作时的 PKZIP 尚不支持数据描述符（不过 PKWare 发布的 zip
+标准近期的改动已经包含对
+\fIzip\fP
+所使用的数据描述符格式的部分支持）。
+.PP
+\fBMac OS X。\fP
+虽然早期 Mac 版本有各自的
+\fIzip\fP
+移植版，但
+\fIzip\fP
+把 Mac OS X 作为 Unix 移植版的一部分支持，大多数 Unix 特性
+同样适用。下文提到的 "MacOS" 一般指早于 OS X 的 MacOS 版本。
+Unix Mac OS X 移植版中对某些 Mac OS 特性（例如资源分支）的
+支持，预计会在
+\fIzip\fP
+的下一版本中提供。
+.SH "用途"
+.PP
+本程序可用于打包一组文件以便分发；用于归档文件；以及通过
+临时压缩不使用的文件或目录来节省磁盘空间。
+.LP
+.I zip
+程序把一个或多个压缩后的文件放进同一个
+.I zip
+归档中，同时记录这些文件的信息（名称、路径、日期、最后
+修改时间、保护属性，以及用于验证文件完整性的校验信息）。
+整个目录结构可以用一条命令打包进
+.I zip
+归档。文本文件的压缩比通常为 2:1 到 3:1。
+.I zip
+只有一种压缩方法（deflation），也可以不压缩直接存储文件。
+（若加入
+\fBbzip2\fP 支持，
+\fIzip\fP
+也能使用
+\fBbzip2\fP
+压缩，但这类条目需要较新的 unzip 才能解压。选择
+\fBbzip2\fP
+压缩时，它将取代 deflation 成为默认方法。）
+.I zip
+会为每个待压缩文件自动在两者中（deflation 或 store；若选择了
+\fBbzip2\fP
+则为
+\fBbzip2\fP
+或 store）选择较优者。
+.LP
+\fB命令格式。\fP
+基本命令格式为
+.IP
+\fBzip\fR options archive inpath inpath ...
+.LP
+其中
+\fBarchive\fR
+是一个新建或已存在的
+.I zip
+归档，
+\fBinpath\fR
+是一个目录或文件路径，可以包含通配符。给出已存在的
+.I zip
+归档名时，
+.I zip
+会替换归档中同名的条目（按归档中存储的相对名称匹配），
+或者为新名称添加条目。例如，若
+.I foo.zip
+已存在并包含
+.I foo/file1
+和
+.IR foo/file2 ,
+而目录
+.I foo
+包含文件
+.I foo/file1
+和
+.IR foo/file3 ,
+则：
+.IP
+\fBzip -r foo.zip foo\fP
+.LP
+或者更简洁地
+.IP
+\fBzip -r foo foo\fP
+.LP
+将替换
+.I foo.zip
+中的
+.I foo/file1
+，并把
+.I foo/file3
+加入
+.IR foo.zip .
+此后
+.I foo.zip
+包含
+.IR foo/file1 ,
+.IR foo/file2 ,
+和
+.IR foo/file3 ,
+其中
+.I foo/file2
+与之前相同。
+.LP
+因此，若在执行 zip 命令之前
+\fIfoo.zip\fP
+内容为：
+.IP
+\fB foo/file1 foo/file2
+.LP
+而目录 foo 中有：
+.IP
+\fB file1 file3\fP
+.LP
+则
+\fIfoo.zip\fP
+将包含：
+.IP
+\fB foo/file1 foo/file2 foo/file3\fP
+.LP
+其中
+\fIfoo/file1\fP
+被替换，
+\fIfoo/file3\fP
+是新增的。
+.LP
+\fB\-@\ 文件列表。\fP
+若以
+\fB\-@\fP
+[在 MacOS 上不支持] 指定文件列表，
+.I zip
+从标准输入而非命令行读取输入文件列表。例如，
+.IP
+\fBzip -@ foo\fP
+.LP
+将把标准输入上每行一个的文件列表存入
+\fIfoo.zip\fP。
+.LP
+在 Unix 下，此选项与
+\fIfind\fP\ (1)
+命令结合使用效果显著。例如，要把当前目录及其子目录中
+所有 C 源文件归档：
+.IP
+\fBfind . -name "*.[ch]" -print | zip source -@\fP
+.LP
+（注意该模式必须加引号，以免被 shell 展开）。
+.LP
+\fB流式输入与输出。\fP
+.I zip
+也接受单个短划线 ("-") 作为 zip 文件名，此时它把 zip 文件
+写到标准输出，从而可将输出管道给另一个程序。例如：
+.IP
+\fBzip -r - . | dd of=/dev/nrst0 obs=16k\fP
+.LP
+会按指定的块大小把 zip 输出直接写入磁带，用于备份当前
+目录。
+.LP
+.I zip
+也接受单个短划线 ("-") 作为待压缩文件名，此时它从标准
+输入读取该文件，从而可从另一个程序接收输入。例如：
+.IP
+\fBtar cf - . | zip backup -\fP
+.LP
+会压缩 tar 命令的输出，用于备份当前目录。由于
+.I zip
+能利用文件之间的冗余，这通常比前一个使用
+\fB\-r\fP
+选项的例子压缩效果更好。备份可用如下命令恢复：
+.IP
+\fBunzip -p backup | tar xf -\fP
+.LP
+当未给出 zip 文件名且标准输出不是终端时，
+.I zip
+充当过滤器，把标准输入压缩到标准输出。例如：
+.IP
+\fBtar cf - . | zip | dd of=/dev/nrst0 obs=16k\fP
+.LP
+等价于
+.IP
+\fBtar cf - . | zip - - | dd of=/dev/nrst0 obs=16k\fP
+.LP
+以这种方式创建的
+.I zip
+归档可以用
+.I funzip
+程序解压，它包含在
+.I unzip
+软件包中；也可以用
+.I gunzip
+解压，它包含在
+.I gzip
+软件包中（但若
+.I zip
+使用了 Zip64 扩展，某些
+.I gunzip
+可能不支持）。例如：
+.IP
+\fPdd if=/dev/nrst0  ibs=16k | funzip | tar xvf -\fB
+.LP
+该数据流也可以保存到文件中再用
+.I unzip
+解压。
+.LP
+若启用对大文件和大归档的 Zip64 支持，且以
+\fIzip\fR
+作为过滤器使用，
+\fIzip\fR
+会创建需要兼容 PKZIP 4.5 或更新版本的 unzip 才能读取的
+Zip64 归档。这是为了避免当前 zip 标准（PKWARE AppNote）中
+所定义的 zip 文件结构产生歧义：在该标准中，是否使用 Zip64
+必须在写入条目数据之前决定，而对于流式归档，此刻数据大小
+尚不可知。若已知数据小于 4 GB，可用
+\fB\-fz\-\fP
+选项避免使用 Zip64，但若实际上确需 Zip64，
+\fIzip\fP
+将报错退出。
+\fIzip\ 3\fR
+以及
+\fIunzip\ 6\fR
+及更新版本可以读取含 Zip64 条目的归档。此外，在复制
+归档条目时，若不需要 Zip64 则
+\fIzip\fP
+会移除 Zip64 扩展（参见
+\fB\-U\fP
+（\fB\-\-copy\fP）选项）。
+.LP
+把输出重定向到另一个文件时，请注意所有选项都应放在重定向
+之前，包括
+\fB-x\fP。
+例如：
+.IP
+\fPzip archive "*.h" "*.c" -x donotinclude.h orthis.h > tofile\fB
+.LP
+\fBZip 文件。\fP
+更改已存在的
+.I zip
+归档时，
+.I zip
+会先把新内容写入一个临时文件，只有在创建新版本
+的过程无错误完成时才替换旧文件。
+.LP
+若
+.I zip
+归档名中不含扩展名，则会添加
+\fB.zip\fP
+扩展名。若名称已含
+\fB.zip\fP
+以外的扩展名，则保持该扩展名不变。不过，分卷归档
+（拆分成多个文件的归档）要求最后一个分卷带
+\fB.zip\fP
+扩展名。
+.PP
+\fB扫描与读取文件。\fP
+.I zip
+启动时会扫描要处理的文件（如果需要）。若扫描耗时超过
+约 5 秒，
+\fIzip\fP
+会显示 "Scanning files" 提示信息，并开始每 2 秒或每处理
+若干条目显示一次进度点，以较慢者为准。若两个点之间间隔超过
+2 秒，可能说明查找每个文件耗时较长，例如可能意味着网络连接
+较慢。（实际上初始文件扫描分两步进行，先扫描目录再排序，
+这两步在进度点之间以空格分隔。若更新已存在的归档，
+原有文件扫描与新文件扫描之间也会出现空格。）扫描文件的
+进度点不受
+\fB\-ds\fP
+点大小选项控制，但可由
+\fB\-q\fP
+安静选项关闭。
+\fB\-sf\fP
+显示文件选项可用于只扫描文件并列出扫描到的文件，而不实际
+处理它们。
+.LP
+若
+\fIzip\fR
+无法读取某个文件，它会给出警告但继续运行。关于
+\fIzip\fP
+如何处理未匹配的模式和不可读的文件，参见下文
+\fB\-MM\fP
+选项。若跳过了某些文件，zip 操作结束时会给出警告，说明
+读取了多少文件、跳过了多少文件。
+.PP
+\fB命令模式。\fP
+\fIzip\fP 现在支持两类不同的命令模式：\fB外部\fP 与
+\fB内部\fP。\fB外部\fP模式（add、update 和 freshen）从
+文件系统（以及已有归档）读取文件，而\fB内部\fP模式（delete
+和 copy）只操作已有归档中的条目。
+.LP
+.TP
+.BI add\ \ \ \ \ 
+更新已有条目并添加新文件。若归档不存在则创建。这是默认模式。
+.TP
+.BI update\ \fP(\fB\-u\fP)
+若文件系统上的版本更新则更新已有条目，并添加新文件。若
+归档不存在则给出警告，然后创建新归档。
+.TP
+.BI freshen\ \fP(\fB\-f\fP)
+若文件系统上的版本更新则更新归档中的已有条目。不向归档
+添加新文件。
+.TP
+.BI delete\ \fP(\fB\-d\fP)
+选择已有归档中的条目并将其删除。
+.TP
+.BI copy\ \fP(\fB\-U\fP)
+选择已有归档中的条目并复制到新归档。该新模式与
+\fBupdate\fP 类似，但命令行模式匹配的是已有归档中的条目，
+而非文件系统中的文件，并且使用
+\fB\-\-out\fP
+选项把结果归档写入新文件，而不是更新已有归档，从而保持
+原归档不变。
+.LP
+新的文件同步选项（\fB\-FS\fP）也算一种新模式，不过它与
+\fBupdate\fP 类似。该模式使归档与操作系统上的文件同步：
+只在操作系统文件的时间或大小不同时才替换归档中的文件，添加
+新文件，并删除归档中没有对应文件的条目。由于该模式可能删除
+归档中的条目，考虑先制作归档的备份副本。
+.PP
+另见
+\fB\-DF\fP
+，用于创建差异归档。
+.PP
+各选项的详细说明见下文，示例见下文
+\fB示例\fP
+一节。
+.PP
+\fB分卷归档。\fP
+\fIzip\fP 3.0 及更新版本可以创建分卷归档。分卷归档是
+拆分为多个文件的标准 zip 归档。（注意分卷归档不只是把归档
+切成若干块，因为条目的偏移量现在以各分卷的起点为基准。把各
+片段拼接起来会使这些偏移量失效，不过
+\fIunzip\fP
+通常仍能处理。除非使用
+\fB\-FF\fP
+修正选项来修正偏移量，
+\fIzip\fP
+通常会拒绝处理这类拼接归档。）
+.LP
+分卷归档的一个用途是把大归档存放到多个可移动介质上。
+对于含 20 个分卷文件的分卷归档，文件名通常为（用 ARCHIVE
+替换为你的归档名）ARCHIVE.z01、ARCHIVE.z02、...、ARCHIVE.z19、
+ARCHIVE.zip。注意最后一个文件是
+\fB.zip\fP
+文件。相比之下，
+\fB跨盘归档\fP
+是原始的多磁盘归档，通常需要软盘并使用卷标存储盘号。
+\fIzip\fP
+支持分卷归档但不支持跨盘归档，不过存在把尺寸合适的
+分卷归档转换为跨盘归档的流程。反向转换同样可行，即按顺序
+把跨盘归档的各文件复制为上述名称的文件来创建分卷归档。
+.LP
+用
+\fB\-s\fP
+设置分卷大小并创建分卷归档。大小为一个数字后接可选的
+单位 k（kB）、m（MB）、g（GB）或 t（TB）（默认为 m）。
+\fB\-sp\fP
+选项可让
+\fIzip\fP
+在各分卷之间暂停，以便更换可移动介质等，但请阅读下文
+\fB\-s\fP
+与
+\fB\-sp\fP
+的说明和警告。
+.LP
+虽然
+\fIzip\fP
+不更新分卷归档，但
+\fIzip\fP
+提供新选项
+\fB\-O\fP
+（\fB\-\-output\-file\fP
+或
+\fB\-\-out\fP），
+允许更新分卷归档并保存为新归档。例如：
+.IP
+\fBzip inarchive.zip foo.c bar.c \-\-out outarchive.zip\fP
+.LP
+读取归档
+\fBinarchive.zip\fP
+（即使是分卷的），加入文件
+\fBfoo.c\fP
+和
+\fBbar.c\fP
+，并把结果归档写入
+\fBoutarchive.zip\fP
+。若
+\fBinarchive.zip\fP
+是分卷的，则
+\fBoutarchive.zip\fP
+默认采用相同的分卷大小。请注意，若
+\fBoutarchive.zip\fP
+以及随之创建的任何分卷文件已经存在，它们总是会按需要
+被覆盖，而不会
+覆盖而不会
+给出警告。此行为未来可能改变。
+.PP
+\fBUnicode。\fP
+尽管 zip 标准要求归档中的路径使用特定字符集存储，但实际上
+zip 往往使用本地字符集存储路径。这在用某字符集的系统上创建
+归档、随后在用另一字符集的系统上解压时会造成问题。在支持
+宽字符的平台上以启用 Unicode 支持的方式编译后，
+\fIzip\fP 现在除保留标准本地路径以向后兼容外，还会存储路径的
+UTF-8 表示。这为路径存储提供了通用的统一字符集，使这些路径
+能在其他支持 Unicode 的系统上完整解压，并在不支持的系统上
+尽可能匹配。
+.PP
+在 Win32 系统上，路径内部以 Unicode 存储但以本地字符集显示，
+因此在扫描本地字符集目录时可能跳过某些路径。带 Unicode
+支持的
+\fIzip\fP
+现在可以读取并存储这些路径。注意 Win 9x 系统和 FAT 文件
+系统并不完全支持 Unicode。
+.PP
+请注意，Win32 和 Unix 上的控制台窗口有时不能准确显示所有
+字符，这与各操作系统为显示而切换字符集的方式有关。不过，
+若所需字体已加载，目录浏览工具应能显示正确的路径。
+.PP
+\fB命令行格式。\fP
+本版本的
+.I zip
+更新了命令行处理方式并支持长选项。
+.PP
+短选项的形式为
+.IP
+\fB-s[-][s[-]...][value][=value][\ value]\fP
+.LP
+其中 s 是一个或两个字符的短选项。带取值的短选项位于参数的
+最后，其后的内容被当作取值。若该选项可以取反且选项后紧跟
+"-"，则该选项被取反。
+短选项也可以作为独立参数给出
+.IP
+\fB-s[-][value][=value][\ value]\ -s[-][value][=value][\ value]\ ...\fP
+.LP
+一般而言，短选项的取值既可作为同一参数的一部分，也可作为
+紧随其后的参数。也支持可选的 =。因此
+.IP
+\fB-ttmmddyyyy\fP
+.LP
+与
+.IP
+\fB-tt=mmddyyyy\fP
+.LP
+和
+.IP
+\fB-tt mmddyyyy\fP
+.LP
+均可工作。\fB\-x\fP 和 \fB\-i\fP 选项接受取值列表，
+采用下文说明的略有不同的格式。参见
+\fB\-x\fP
+和
+\fB\-i\fP
+选项。
+.PP
+长选项的形式为
+.IP
+\fB--longoption[-][=value][ value]\fP
+.LP
+其中选项以 -- 开头，名称为多字符，可以带一个尾随短划线以
+取反该选项（若该选项支持取反），取值（选项参数）通过在其前
+加 = 指定（不留空格）。取值也可跟在参数之后。因此
+.IP
+\fB--before-date=mmddyyyy\fP
+.LP
+与
+.IP
+\fB--before-date mmddyyyy\fP
+.LP
+均可工作。
+.PP
+长选项名可以缩写为唯一的最短形式。哪些选项支持长选项，
+参见下文各选项说明。为避免混淆，若打算对某个可取反的选项
+取反，不要在选项名中间的短划线处缩写（解析器会把尾随的
+短划线（例如选项
+\fB\-\-some\-option\fP
+使用
+\fB\-\-some\-\fP
+作为选项）视为名称的一部分而非取反短划线）。未来可能改为
+强制
+\fB\-\-some\-\fP
+中的最后一个短划线表示取反。
+.SH "选项"
+.TP
+.PD 0
+.BI \-a
+.TP
+.PD
+.B \-\-ascii
+[使用 EBCDIC 的系统] 把文件转换为 ASCII 格式。
+.TP
+.PD 0
+.B \-A
+.TP
+.PD
+.B \-\-adjust-sfx
+调整自解压可执行归档。
+自解压可执行归档是在已有归档前面加上 SFX 存根（stub）创建的。
+.B \-A
+选项指示
+.I zip
+调整归档中存储的条目偏移量，以计入这段"前导"数据。
+.LP
+注意：Amiga 的自解压归档是一个特例。目前只有
+\fIzip\fP
+的 Amiga 移植版能够在不损坏它们的前提下调整或更新这些
+归档。若还需要做其他更新，可用 \-J 移除 SFX 存根。
+.TP
+.PD 0
+.B \-AC
+.TP
+.PD
+.B \-\-archive-clear
+[WIN32] 归档创建（若使用
+\fB\-T\fP
+则经过测试，推荐使用）完成后，清除已处理文件的归档位。
+警告：这些位一旦清除即永久清除。你可能希望使用
+\fB\-sf\fP
+显示文件选项保存已处理文件的列表，以备归档操作需要重做时
+使用。也可考虑使用
+\fB\-MM\fP
+必须匹配选项。另外请看看
+\fB\-DF\fP
+，它可能是更好的增量备份方式。
+.TP
+.PD 0
+.B \-AS
+.TP
+.PD
+.B \-\-archive-set
+[WIN32]  只包含设置了归档位的文件。使用
+\fB\-AS\fP
+时不存储目录，不过默认情况下条目（含目录）的路径会照常
+存储，大多数 unzip 可用它们重建目录。
+操作系统在文件被修改时会设置归档位；若与
+\fB\-AC\fP
+配合使用，
+\fB\-AS\fP
+可提供增量备份能力。但其他应用也可能修改归档位，
+它未必是可靠的自上次归档操作以来哪些文件已更改的指示。
+创建增量备份的其他方法包括用
+\fB\-t\fP
+使用文件日期（但这无法发现被复制到待归档目录中的旧文件），
+以及用
+\fB\-DF\fP
+创建差异归档。
+.TP
+.PD 0
+.B \-B
+.TP
+.PD
+.B \-\-binary
+[VM/CMS 和 MVS] 强制以二进制方式读取文件（默认为文本）。
+.TP
+.B \-B\fRn
+[TANDEM] 设置 Edit/Enscribe 格式化选项，n 定义为
+.RS
+位 0：不添加分隔符（Edit/Enscribe）
+.RE
+.RS
+位 1：使用 LF 而非 CR/LF 作为分隔符（Edit/Enscribe）
+.RE
+.RS
+位 2：以空格填充记录至最大记录长度（Enscribe）
+.RE
+.RS
+位 3：去掉尾部空格（Enscribe）
+.RE
+.RS
+位 8：对非结构化文件强制 30K（Expand）大读
+.RE
+.TP
+.PD 0
+.BI \-b\ \fRpath
+.TP
+.PD
+.B \-\-temp\-path\ \fRpath
+使用指定的
+.I path
+作为临时
+.I zip
+归档的路径。例如：
+.RS
+.IP
+\fBzip -b /tmp stuff *\fP
+.RE
+.IP
+会把临时
+.I zip
+归档放在目录
+.IR /tmp ,
+完成后把
+.I stuff.zip
+复制到当前目录。当更新已有归档、而包含旧归档的文件系统
+没有足够空间同时容纳新旧归档时，此选项很有用。在某些流式
+场景下它也有用，可以避免使用数据描述符。注意，使用此选项
+可能导致
+\fIzip\fP
+在结束时额外花费时间把归档文件复制到目标文件系统。
+.TP
+.PD 0
+.B \-c
+.TP
+.PD
+.B \-\-entry-comments
+为每个文件添加单行注释。
+文件操作（添加、更新）先完成，随后会提示用户为每个文件输入
+一行注释。输入注释后回车，或直接回车表示无注释。
+.TP
+.PD 0
+.B \-C
+.TP
+.PD
+.B \-\-preserve-case
+[VMS]  在 VMS 上保留大小写。对该选项取反
+（\fB\-C-\fP）则转为小写。
+.TP
+.PD 0
+.B \-C2
+.TP
+.PD
+.BI \-\-preserve-case-2
+[VMS]  在 VMS 上保留 ODS2 的大小写。对该选项取反
+（\fB\-C2-\fP）则转为小写。
+.TP
+.PD 0
+.B \-C5
+.TP
+.PD
+.B \-\-preserve-case-5
+[VMS]  在 VMS 上保留 ODS5 的大小写。对该选项取反
+（\fB\-C5-\fP）则转为小写。
+.TP
+.PD 0
+.B \-d
+.TP
+.PD
+.B \-\-delete
+从
+.I zip
+归档中移除（删除）条目。例如：
+.RS
+.IP
+\fBzip -d foo foo/tom/junk foo/harry/\\* \\*.o\fP
+.RE
+.IP
+将移除条目
+.IR foo/tom/junk ,
+所有以
+.IR foo/harry/ ,
+开头的文件，以及所有以
+.B \&.o
+结尾的文件（在任意路径下）。
+注意使用了反斜杠来抑制 shell 的路径名展开，使
+.I zip
+能够看到星号，从而
+.I zip
+匹配的是
+.I zip
+归档中的内容而非当前目录的内容。（在基于 MSDOS 的平台上
+不使用这些反斜杠。）
+也可以用引号转义星号，例如：
+.RS
+.IP
+\fBzip -d foo foo/tom/junk "foo/harry/*" "*.o"\fP
+.RE
+.IP
+在 shell 会展开通配符的系统上不转义星号，可能导致星号被
+展开为当前目录中的文件列表，而该列表被用来删除归档中的条目。
+.IP
+在 MSDOS 下，
+.B \-d
+匹配
+.I zip
+归档中的名称时区分大小写。这意味着文件名必须以大写
+输入，若它们是在 MSDOS 系统上用 PKZIP 压缩的。（我们曾考虑
+在路径不区分大小写的系统上也忽略大小写，但归档可能来自
+大小写有意义的系统，且归档中可能同时含有
+\fBBar\fP
+和
+\fBbar\fP
+两个不同文件。）但请看新选项
+\fB\-ic\fP
+，它可使归档中忽略大小写。
+.TP
+.PD 0
+.B \-db
+.TP
+.PD
+.B \-\-display-bytes
+显示累计字节数，包括已压缩字节数和剩余字节数。
+.TP
+.PD 0
+.B \-dc
+.TP
+.PD
+.B \-\-display-counts
+显示已压缩条目数与剩余条目数的累计计数。
+.TP
+.PD 0
+.B \-dd
+.TP
+.PD
+.B \-\-display-dots
+压缩每个条目时显示进度点（自带进度指示器的移植版除外）。
+设置点的大小参见下文
+\fB-ds\fR
+。默认为每处理 10 MB 输入文件显示一个点。
+\fB-v\fR
+选项也会显示进度点（以前频率高得多，现在
+\fB\-v\fP
+也默认为 10 MB），该频率同样由
+\fB-ds\fR
+控制。
+.TP
+.PD 0
+.B \-df
+.TP
+.PD
+.B \-\-datafork
+[MacOS] 只把文件的数据分支（data fork）存入归档。适用于把
+文件导出到其它操作系统。资源分支（resource fork）一律忽略。
+.TP
+.PD 0
+.B \-dg
+.TP
+.PD
+.B \-\-display-globaldots
+显示整个归档的进度点，而不是每个文件一个。命令
+.RS
+.IP
+    zip -qdgds 10m
+.RE
+.IP
+将关闭除每 10 MB 一个进度点以外的大部分输出。
+.TP
+.PD 0
+.B \-ds\ \fRsize
+.TP
+.PD
+.B \-\-dot\-size\ \fRsize
+设置每显示一个进度点所处理的输入文件数量。参见
+\fB-dd\fR
+以启用进度点显示。设置该选项即隐含
+\fB-dd\fR。
+大小格式为 nm，其中 n 为数字，m 为倍数。目前 m 可以是
+k（KB）、m（MB）、g（GB）或 t（TB），因此若 n 为 100、m 为 k，
+则大小为 100k，即 100 KB。默认为 10 MB。
+.IP
+\fB-v\fR
+选项也会显示进度点，现在同样默认为 10 MB。该频率也由
+本选项控制。大小为 0 时关闭进度点。
+.IP
+本选项不控制
+\fIzip\fP
+扫描输入文件时 "Scanning files" 消息带来的进度点。该进度
+点的大小固定为 2 秒或固定条目数，以较长者为准。
+.TP
+.PD 0
+.B \-du
+.TP
+.PD
+.B \-\-display-usize
+显示每个条目未压缩时的大小。
+.TP
+.PD 0
+.B \-dv
+.TP
+.PD
+.B \-\-display-volume
+显示每个条目正从哪个卷（磁盘）读取（读取已有归档时）以及
+正写入哪个卷。
+.TP
+.PD 0
+.B \-D
+.TP
+.PD
+.B \-\-no-dir-entries
+不为目录在
+.I zip
+归档中创建条目。默认会创建目录条目，以便把它们的属性
+保存到 zip 归档中。
+可以用环境变量 ZIPOPT 改变默认选项。例如在 Unix 下用 sh：
+.RS
+.IP
+ZIPOPT="-D"; export ZIPOPT
+.RE
+.IP
+（变量 ZIPOPT 可用于任何选项，包括使用下文详述的新选项格式的
+\fB\-i\fP
+和
+\fB\-x\fP
+，并且可以包含多个选项。）选项
+.B \-D
+是
+.B \-x
+"*/" 的简写，但后者此前不能在 ZIPOPT 环境变量中设为
+默认值，因为 ZIPOPT 的内容会被插入到命令行靠前的位置，而文件
+列表必须位于行末。
+.IP
+本版本的
+.I zip
+确实允许在 ZIPOPT 中使用
+.B \-x
+和
+.B \-i
+选项，条件是采用如下形式
+.IP
+\fB
+.BR \-x \ file\ file\ ... \ @\fP
+.IP
+其中 @（一个恰好为 @ 的参数）终止该列表。
+.TP
+.PD 0
+.B \-DF
+.TP
+.PD
+.B \-\-difference-archive
+创建一个归档，包含自原始归档创建以来所有新增和更改的文件。
+要使其工作，输入文件列表和当前目录必须与当初执行
+\fIzip\fP
+操作时相同。
+.IP
+例如，若已有归档是在
+.I bar
+目录中用如下命令创建的
+.RS
+.IP
+\fBzip -r foofull .
+.RE
+.IP
+那么同样在
+.I bar
+目录中执行
+.RS
+.IP
+\fBzip -r foofull . -DF --out foonew
+.RE
+.IP
+将创建归档
+\fIfoonew\fP
+，其中只含不在
+\fIfoofull\fP
+中的文件，以及大小或文件时间与
+\fIfoofull\fP
+中不一致的文件。
+.PP
+注意，为使该选项正确工作，应按本地时区设置时区环境变量 TZ。
+自原始归档创建以来时区的变化可能导致没有任何时间匹配，从而
+所有文件都被包含。
+.PP
+备份目录的一种可行做法是：先创建目录内容的普通归档作为完整
+备份，再用本选项创建增量备份。
+.TP
+.PD 0
+.B \-e
+.TP
+.PD
+.B \-\-encrypt
+用密码加密
+.I zip
+归档的内容，密码在终端上按提示输入
+（输入不会回显；若标准错误不是 tty，
+.I zip
+将报错退出）。
+密码提示会重复一次，以防用户输入出错。
+.TP
+.PD 0
+.B \-E
+.TP
+.PD
+.B \-\-longnames
+[OS/2] 使用 .LONGNAME 扩展属性（若找到）作为文件名。
+.TP
+.PD 0
+.B \-f
+.TP
+.PD
+.B \-\-freshen
+仅当
+.I zip
+归档中已有条目的版本比文件系统上的版本更旧时，才替换
+（更新）该条目；与更新选项
+.RB ( \-u )
+不同，它不会添加不在
+.I zip
+归档中的新文件。
+例如：
+.RS
+.IP
+\fBzip -f foo\fP
+.RE
+.IP
+该命令应当在当初运行
+.I zip
+命令的同一目录下执行，因为
+.I zip
+归档中存储的路径总是相对的。
+.IP
+注意，为使
+\fB\-f\fP、
+\fB\-u\fP
+和
+\fB\-o\fP
+选项正确工作，应按本地时区设置时区环境变量 TZ。
+.IP
+其原因有些微妙，涉及 Unix 格式文件时间（始终为 GMT）与
+大多数其它操作系统（始终为本地时间）之间的差异，以及必须
+对两者进行比较这一点。
+.PP
+典型的 TZ 取值形如 \(aqMET-1MEST\(aq（中欧时间，并自动调整为
+\(aq夏令时\(aq 或夏时制）。
+.IP
+格式为 TTThhDDD，其中 TTT 是时区名如 MET，hh 是 GMT 与本地
+时间之差（如上面的 -1），DDD 是夏令时生效时使用的时区。若
+没有夏令时则省略 DDD。美国东部时区为 EST5EDT。
+.TP
+.PD 0
+.B \-F
+.TP
+.B \-\-fix\ \ \ \ \ 
+.TP
+.B \-FF
+.TP
+.PD
+.B \-\-fixfix\ \ 
+修复
+.I zip
+归档。如果归档的某些部分丢失，可以使用
+\fB\-F\fP
+选项，但它要求中央目录基本完好。
+输入归档会照常扫描，但
+\fIzip\fP
+会忽略一些问题。得到的归档应当是有效的，但任何不一致的
+条目会被丢弃。
+.IP
+像
+\fB\-FF\fP
+这样写两个 F 时，归档从头开始扫描，
+\fIzip\fP
+扫描特殊签名以确定归档成员之间的界限。若归档损坏不严重，
+单个
+.B \-F
+更可靠，因此请先尝试该选项。
+.IP
+若归档损坏严重或末尾被截断，必须使用
+\fB\-FF\fP
+。这与
+\fIzip\ 2.32\fP
+不同，在该版本中
+\fB\-F\fP
+选项可以读取被截断的归档。现在
+\fB\-F\fP
+选项更可靠地修复轻微损坏的归档，而
+\fB\-FF\fP
+选项用于修复此前
+\fB\-F\fP
+本可修复的归档。
+.IP
+这两个选项都无法恢复以 ASCII 模式而非二进制模式错误传输的
+归档。修复后，
+.I unzip
+的
+.B \-t
+选项可能显示某些文件的 CRC 错误。这些文件无法恢复；可用
+\fIzip\fP
+的
+.B \-d
+选项将它们从归档中移除。
+.IP
+注意，
+\fB\-FF\fP
+在修复包含"以未压缩方式存入归档的内嵌 zip 归档"的归档时
+可能遇到麻烦，视损坏情况，它可能找到的是内嵌归档中的条目
+而非归档本身的条目。先试
+\fB\-F\fP
+，因为它没有这个问题。
+.IP
+修复命令的格式已改变。例如，要修复损坏的归档
+\fIfoo.zip\fP，
+.RS
+.IP
+\fBzip -F foo --out foofix
+.RE
+.IP
+尝试正常读取条目，把完好的条目复制到新归档
+\fIfoofix.zip\fP
+中。若这不起作用（例如归档被截断，或你知道在归档中的某些
+条目被遗漏），则尝试
+.RS
+.IP
+\fBzip -FF foo --out foofixfix
+.RE
+.IP
+并把得到的归档与
+\fB\-F\fP
+创建的归档作比较。
+\fB\-FF\fP
+选项可能创建一个不一致的归档。根据损坏情况，你可以随后用
+\fB\-F\fP
+选项修复该归档。
+.IP
+若缺失了某些分卷文件，只要你有归档的最后一个分卷
+（\fB\.zip\fP
+文件），就可以用
+\fB\-F\fP
+修复分卷归档。若该文件缺失，必须用
+\fB\-FF\fP
+修复归档，它会提示你输入已有的分卷。
+.IP
+目前修复选项无法恢复校验和错误或以其它方式损坏的条目。
+.TP
+.PD 0
+.B \-FI
+.TP
+.PD
+.B \-\-fifo
+[Unix]  通常
+\fIzip\fP
+会跳过遇到的任何 FIFO（命名管道），因为若没有数据送入
+FIFO，
+\fIzip\fP
+可能挂起。本选项指示
+\fIzip\fP
+读取它找到的任何 FIFO 的内容。
+.TP
+.PD 0
+.B \-FS
+.TP
+.PD
+.B \-\-filesync
+使归档内容与操作系统上的文件同步。
+通常更新归档时会添加新文件、更新已更改的文件，但操作系统上
+已不存在的文件不会从归档中删除。本选项启用一种新模式，把
+归档中的条目与文件系统比对。若条目的文件时间和文件大小与
+操作系统上的文件一致，则该条目直接从旧归档复制，而不从文件
+系统读取并压缩。若操作系统上的文件已更改，则照常读取并压缩
+该条目。若归档中的条目在操作系统上没有对应文件，则删除该
+条目。启用该选项应能创建与新建归档相同的结果，但由于现有
+条目是复制而非压缩，用
+\fB\-FS\fP
+更新已有归档可能比创建新归档快得多。也可考虑用
+\fB\-u\fP
+更新归档。
+.IP
+要使本选项工作，应在与创建归档相同的目录下更新归档，以使
+相对路径匹配。若从旧归档复制的文件很少，创建新归档可能
+反而更快。
+.IP
+注意，为使该选项正确工作，应按本地时区设置时区环境变量 TZ。
+自原始归档创建以来时区的变化可能导致没有任何时间匹配，从而
+所有文件都被重新压缩。
+.IP
+本选项会从归档中删除文件。若需要保留原始归档，请先复制一份
+归档，或使用
+\fB\-\-out\fP
+选项把更新后的归档输出到新文件。
+尽管可能更慢，但以新归档名创建新归档更安全，可避免归档与
+操作系统路径不匹配，因此更受推荐。
+.TP
+.PD 0
+.B \-g
+.TP
+.PD
+.B \-\-grow \ \ \ \ \ 
+扩展（追加到）指定的
+.I zip
+归档，而不是创建新归档。若该操作失败，
+.I zip
+会尝试把归档恢复到原始状态；若恢复失败，归档可能损坏。
+当没有已有归档，或至少有一个归档成员必须更新或删除时，
+本选项被忽略。
+.TP
+.PD 0
+.B \-h
+.TP
+.PD 0
+.B \-?
+.TP
+.PD
+.B \-\-help \ \ \ \ \ 
+显示
+.I zip
+的帮助信息（不带参数运行
+.I zip
+时也会显示此信息）。
+.TP
+.PD 0
+.B \-h2
+.TP
+.PD
+.B \-\-more-help
+显示扩展帮助，其中包含更多关于命令行格式、模式匹配以及
+较少见选项的内容。
+.TP
+.PD 0
+.B \-i\ \fRfiles
+.TP
+.PD
+.B \-\-include\ \fRfiles
+只包含指定的文件，例如：
+.RS
+.IP
+\fBzip -r foo . -i \\*.c\fP
+.RE
+.IP
+它只包含当前目录及其子目录中以
+.IR \& .c
+结尾的文件。（给 PKZIP 用户的提示：等价命令为
+.RS
+.IP
+\fBpkzip -rP foo *.c\fP
+.RE
+.IP
+PKZIP 不允许在当前目录以外的目录中递归。）
+反斜杠避免 shell 替换文件名，从而由
+.I zip
+在所有目录层级上完成名称匹配。
+[这适用于 Unix 以及其它用 \\ 转义下一个字符的系统。对于
+shell 不处理 * 的其它系统，不要用 \\，上面的
+.RS
+.IP
+\fBzip -r foo . -i *.c\fP
+.RE
+.IP
+即可。除非另有说明，示例均针对 Unix。] 因此要包含当前目录
+下的一个目录 dir，使用
+.RS
+.IP
+\fBzip -r foo . -i dir/\\*
+.RE
+.IP
+或
+.RS
+.IP
+\fBzip -r foo . -i "dir/*"
+.RE
+.IP
+以匹配 dir/a 和 dir/b/file.c 之类的路径（在 shell 不展开
+通配符的移植版上，如 MSDOS 和 Windows，使用
+.RS
+.IP
+\fBzip -r foo . -i dir/*
+.RE
+.IP
+。] 注意目前目录需要尾随的 /（如
+.RS
+.IP
+\fBzip -r foo . -i dir/
+.RE
+.IP
+用于包含目录 dir）。
+.IP
+第一个示例的长选项形式为
+.RS
+.IP
+\fBzip -r foo . --include \\*.c
+.RE
+.IP
+其作用与短选项形式相同。
+.IP
+尽管命令语法过去要求
+\fB-i\fR
+位于命令行末尾，本版本实际上允许
+\fB\-i\fP
+（或
+\fB\-\-include\fP
+）出现在任何位置。文件列表在下一个以
+\fB-\fR
+开头的参数处、命令行末尾或列表结束符
+\fB@\fR
+（一个恰好为 @ 的参数）处终止。因此上面的例子也可以写成
+.RS
+.IP
+zip -i \\*.c @ -r foo .\fP
+.RE
+.IP
+选项与列表的第一个文件之间必须有空格。若只有一个文件，可用
+单值形式
+.RS
+.IP
+\fBzip -i\\*.c -r foo .\fP
+.RE
+.IP
+（选项与取值之间无空格）或
+.RS
+.IP
+\fBzip --include=\\*.c -r foo .\fP
+.RE
+.IP
+作为补充示例。不推荐单值形式，因为它们容易混淆；特别是
+\fB\-ifile\fP
+格式在
+\fBfile\fP
+的首字母与
+\fBi\fP
+组合成以
+\fBi\fP
+开头的两字母选项时可能出问题。用
+\fB\-sc\fP
+可查看你的命令行将被如何解析。
+.IP
+还可以这样写：
+.RS
+.IP
+\fBzip -r foo  . -i@include.lst\fP
+.RE
+.IP
+它只包含当前目录及其子目录中与文件 include.lst 中模式
+匹配的文件。
+.IP
+\fB\-i\fR
+和
+\fB\-x\fR
+的文件是匹配归档内部路径的模式。关于模式的更多说明，
+参见
+\fB-R\fR。
+.TP
+.PD 0
+.B \-I
+.TP
+.PD
+.B \-\-no-image
+[Acorn RISC OS] 不扫描 Image 文件。使用时，
+\fIzip\fP
+不会把 Image 文件（例如 DOS 分区，或加载了 SparkFS 时的
+Spark 归档）视为目录，而是作为单个文件存储。
+例如，若加载了 SparkFS，压缩一个 Spark 归档会得到包含一个
+目录（及其内容）的 zip 文件，而使用 \(aqI\(aq 选项会得到包含
+Spark 归档的 zip 文件。显然，若未加载 SparkFS，也会（在没有
+\(aqI\(aq 选项的情况下）得到后一种结果。
+.TP
+.PD 0
+.B \-ic
+.TP
+.PD
+.B \-\-ignore-case
+[VMS, WIN32] 匹配归档条目时忽略大小写。此选项仅在文件名
+大小写被忽略的系统上可用。在大小写不敏感的文件系统上，
+匹配文件系统中的文件时通常忽略大小写，但在与归档条目匹配
+时（例如 \-f（freshen）、\-d（delete）、\-U（copy）等模式）
+并不忽略大小写（目前 VMS 上 \-f 忽略大小写），因为归档条目
+可能来自大小写有意义的系统，且除大小写外完全相同的名称可以
+同时存在于归档中。
+\fB\-ic\fR
+选项使所有匹配都不区分大小写。这可能导致多个归档条目
+匹配同一个命令行模式。
+.TP
+.PD 0
+.B \-j
+.TP
+.PD
+.B \-\-junk-paths
+只存储被保存文件的名称（丢弃路径），不存储目录名。默认情况下
+.I zip
+会存储完整路径（相对于当前目录）。
+.TP
+.PD 0
+.B \-jj
+.TP
+.PD
+.B \-\-absolute-path
+[MacOS] 记录完整路径（含卷名）。将存储包含卷的完整路径。
+默认存储相对路径。
+.TP
+.PD 0
+.B \-J
+.TP
+.PD
+.B \-\-junk-sfx
+从归档中剥离任何前置数据（例如 SFX 存根）。
+.TP
+.PD 0
+.B \-k
+.TP
+.PD
+.B \-\-DOS-names
+尝试把名称和路径转换为符合 MSDOS 的形式，只存储 MSDOS
+属性（仅 Unix 的用户可写属性），并把条目标记为在 MSDOS 下
+创建（即使实际并非如此）；这是为了与 MSDOS 下的 PKUNZIP
+兼容，后者无法处理某些名称，例如带两个点的名称。
+.TP
+.PD 0
+.B \-l
+.TP
+.PD
+.B \-\-to-crlf
+把 Unix 行尾字符 LF 转换为 MSDOS 约定的 CR LF。该选项不
+应用于二进制文件。若 zip 文件供 MSDOS 下的 PKUNZIP 使用，可在
+Unix 上使用该选项。若输入文件已含 CR LF，该选项会再添加一个
+CR。这是为了确保 Unix 上的
+\fBunzip -a\fP
+能恢复出原文件的精确副本，以抵消
+\fBzip -l\fP
+的效果。二进制文件的处理方式参见
+\fB-ll\fR。
+.TP
+.PD 0
+.B \-la
+.TP
+.PD
+.B \-\-log-append
+追加到已有的日志文件。默认为覆盖。
+.TP
+.PD 0
+.B \-lf\ \fPlogfilepath
+.TP
+.PD
+.B \-\-logfile\-path\ \fPlogfilepath
+在给定路径打开日志文件。默认会覆盖该位置上的已有文件，但
+\fB\-la\fP
+选项会打开已有文件并把新的日志信息追加到已有信息之后。
+除非同时给出
+\fB\-li\fP
+选项（此时所有信息消息也会写入日志），否则只有警告和
+错误会写入日志。
+.TP
+.PD
+.B \-\-log-info
+把信息消息（例如正在压缩的文件名）也写入日志。默认只记录命令行、
+警告和错误，以及最终状态。
+.TP
+.PD 0
+.B \-ll
+.TP
+.PD
+.B \-\-from-crlf
+把 MSDOS 行尾 CR LF 转换为 Unix LF。
+该选项不应用于二进制文件。
+若 zip 文件供 Unix 下的 unzip 使用，可在 MSDOS 上使用该选项。
+若文件已转换，而后来被判定为二进制文件，则会给出警告，该文件
+可能已损坏。在本版本中，若
+\fB-ll\fR
+在首次读取文件缓冲区时就检测到二进制内容，
+\fIzip\fR
+会发出警告并跳过该文件的行尾转换。这一检查似乎能捕获
+所有测试过的二进制文件，但原有检查仍保留：若转换后的文件
+后来被判定为二进制，仍会发出警告。现在使用了一种新的二进制
+检测算法，应当允许对
+\fBUTF-8\fR
+等编码的文本文件进行行尾转换。
+.TP
+.PD 0
+.B \-L
+.TP
+.PD
+.B \-\-license
+显示
+.I zip
+的许可协议。
+.TP
+.PD 0
+.B \-m
+.TP
+.PD
+.B \-\-move \ \ \ 
+把指定文件移入
+.I zip
+归档；实际上这是在创建好指定的
+.I zip
+归档后删除目标目录/文件。若某个目录在移除文件后变空，该
+目录也会被删除。在
+.I zip
+无错误地创建归档之前不会做任何删除。
+这有助于节省磁盘空间，但可能有风险，因此建议与
+.B \-T
+结合使用，在删除所有输入文件之前先测试归档。
+.TP
+.PD 0
+.B \-MM
+.TP
+.PD
+.B \-\-must-match
+所有输入模式都必须至少匹配一个文件，且所有找到的输入文件
+必须可读。通常当输入模式未匹配到文件时会给出 "name not
+matched"（名称未匹配）警告；当输入文件已找到但后来消失或
+不可读时，会给出缺失或不可读的警告。在这两种情况下
+.I zip
+都继续创建归档，跳过缺失或不可读的新文件，已有归档中的文件
+保持不变。归档创建后，若有任何文件不可读，
+.I zip
+返回 OPEN 错误码（多数系统为 18），而不是正常的成功返回码
+（多数系统为 0）。设置了
+\fB\-MM\fP
+时，一旦有输入模式未匹配（也就是本来会发出 "name not
+matched" 警告时）或输入文件不可读，
+.I zip
+就立即退出。在这两种情况下
+\fIzip\fR
+以 OPEN 错误退出，且不创建归档。
+.IP
+当已知要压缩的文件列表时，本选项很有用，任何缺失或不可读的
+文件都会导致错误。与通配符一起使用时用处较小，但若有任何
+输入模式未匹配至少一个文件，或任何匹配到的文件不可读，
+\fIzip\fR
+仍会报错退出。若你想无论如何都创建归档、只想知道是否跳过了
+文件，则不要使用
+.B \-MM
+而只需检查返回码。此外
+\fB\-lf\fP
+也可能有用。
+.TP
+.PD 0
+.BI \-n\ \fRsuffixes
+.TP
+.PD
+.B \-\-suffixes\ \fRsuffixes
+不尝试压缩具有给定
+\fBsuffixes\fR
+的文件。
+这类文件在输出的 zip 文件中直接存储（0% 压缩），这样
+.I zip
+就不会浪费时间尝试压缩它们。
+后缀之间用冒号或分号分隔。例如：
+.RS
+.IP
+\fBzip -rn .Z:.zip:.tiff:.gif:.snd  foo foo\fP
+.RE
+.IP
+会把
+.I foo
+中的一切复制到
+.IR foo.zip ,
+但对以
+.IR .Z ,
+.IR .zip ,
+.IR .tiff ,
+.IR .gif
+或
+.I .snd
+结尾的文件不做压缩尝试，直接存储
+（图像和声音文件通常有自己的专用压缩方法）。
+默认情况下，
+.I zip
+不压缩扩展名在列表
+.I .Z:.zip:.zoo:.arc:.lzh:.arj
+中的文件。这类文件直接存入输出归档。
+可以用环境变量 ZIPOPT 改变默认选项。例如在 Unix 下用 csh：
+.RS
+.IP
+setenv ZIPOPT "-n .gif:.zip"
+.RE
+.IP
+要尝试压缩所有文件，使用：
+.RS
+.IP
+zip -n : foo
+.RE
+.IP
+最大压缩选项
+.B \-9
+也会无视扩展名尝试压缩所有文件。
+.IP
+在 Acorn RISC OS 系统上，后缀其实是文件类型（3 位十六进制格式）。
+默认情况下，
+\fIzip\fP
+不压缩文件类型在列表
+DDC:D96:68E 中的文件（即归档、CFS 文件和 PackDir 文件）。
+.TP
+.PD 0
+.B \-nw
+.TP
+.PD
+.B \-\-no-wild
+不进行内部通配符处理（shell 对通配符的处理仍照常进行，除非参数
+被转义）。当读取一批路径且不希望做通配符替换时很有用。
+.TP
+.PD 0
+.B \-N
+.TP
+.PD
+.B \-\-notes
+[Amiga, MacOS] 把 Amiga 或 MacOS 的文件注释保存为 zip 文件注释。
+可用
+\fIunzip\fP
+的 \-N 选项恢复。若同时使用 \-c，则只会对那些没有文件
+注释的文件提示输入注释。
+.TP
+.PD 0
+.B \-o
+.TP
+.PD
+.B \-\-latest-time
+把
+.I zip
+归档的"最后修改"时间设为
+.I zip
+归档中各条目"最后修改"时间里的最新（最旧）值。
+本选项可以单独使用而无需其它操作。例如：
+.IP
+\fBzip -o foo\fP
+.IP
+会把
+\fBfoo.zip\fP
+的最后修改时间改为
+.BR foo.zip
+中各条目的最新时间。
+.TP
+.PD 0
+.B \-O \fPoutput-file
+.TP
+.PD
+.B \-\-output-file \fPoutput-file
+照常处理归档的更改，但不再更新已有归档，而是把新归档输出到
+output-file。适合在不改动已有归档的情况下更新归档，且输入
+归档必须与输出归档是不同的文件。
+.IP
+本选项可用于创建更新后的分卷归档。也可与
+\fB\-U\fP
+配合使用，把已有归档中的条目复制到新归档。参见下文
+\fB示例\fP
+一节。
+.PP
+另一个用途是把
+\fIzip\fP
+文件从一种分卷大小转换为另一种。例如，要把 700 MB 的
+CD 分卷归档转换为 2 GB 的 DVD 分卷归档，可用：
+.RS
+.IP
+zip -s 2g cd-split.zip --out dvd-split.zip
+.RE
+.IP
+这使用复制模式，参见下文
+\fB\-U\fP
+。另外：
+.RS
+.IP
+zip -s 0 split.zip --out unsplit.zip
+.RE
+.IP
+会把分卷归档转换为单文件归档。
+.PP
+复制模式会把流式条目（使用数据描述符，应该兼容大多数 unzip）
+转换为普通条目（应该兼容所有 unzip），但使用标准加密的情况
+除外。对于含加密条目的归档，
+\fIzipcloak\fP
+会解密这些条目并把它们转换为普通条目。
+.TP
+.PD 0
+.B \-p
+.TP
+.PD
+.B \-\-paths
+把相对文件路径作为所存文件名称的一部分包含进来。这是默认
+行为。\fB\-j\fP 选项丢弃路径，只存储文件名。
+.TP
+.PD 0
+.B \-P\ \fRpassword
+.TP
+.PD
+.B \-\-password\ \fRpassword
+用
+\fIpassword\fP
+加密 zip 文件中的条目（若有）。\fB这不安全！\fP
+许多多用户操作系统都提供让任何用户查看其他用户当前命令行的
+途径；即使在独立系统上也始终存在被人从肩后窥视的威胁。在自动化
+脚本中把明文密码作为命令行一部分存储则更糟。
+只要可能，请使用不回显的交互式提示输入密码。
+（若安全性确实重要，请使用 PGP 之类的强加密，而不是 zip 工具
+提供的相对较弱的标准加密。）
+.TP
+.PD 0
+.B \-q
+.TP
+.PD
+.B \-\-quiet
+安静模式；去掉信息消息和注释提示。
+（例如在 shell 脚本和后台任务中很有用。）
+.TP
+.PD 0
+.BI \-Q\fRn
+.TP
+.PD
+.B \-\-Q\-flag\ \fRn
+[QDOS] 在文件头中存储文件信息，n 定义为
+.RS
+位 0：不为任何文件添加文件头
+.RE
+.RS
+位 1：为所有文件添加文件头
+.RE
+.RS
+位 2：退出时不等待交互式按键
+.RE
+.TP
+.PD 0
+.B \-r
+.TP
+.PD
+.B \-\-recurse\-paths
+递归遍历目录结构；例如：
+.RS
+.IP
+zip -r foo.zip foo
+.RE
+.IP
+或者更简洁地
+.RS
+.IP
+zip -r foo foo
+.RE
+.IP
+此时
+.B foo
+中的所有文件和目录都存入名为
+\fBfoo.zip\fP
+的
+.I zip
+归档，包括以
+\fB"."\fP
+开头的文件，因为递归不使用 shell 的文件名替换机制。
+若只想包含目录
+\fBfoo\fP
+及其子目录中特定的文件子集，请使用
+\fB\-i\fP
+选项指定要包含的文件模式。
+不要把
+\fB\-r\fP
+与名称
+\fB".*"\fP
+一起使用，因为它会匹配
+\fB".."\fP
+从而试图把上级目录也压缩进去（多半不是你的本意）。
+.IP
+可以指定多个源目录，例如
+.RS
+.IP
+\fBzip -r foo foo1 foo2\fP
+.RE
+.IP
+它先压缩
+\fBfoo1\fP
+再压缩
+\fBfoo2\fP
+，逐个进入各目录。
+.IP
+注意：虽然
+\fB-r\fR
+的通配符通常在递归下降文件系统目录时解析，但任何
+\fB-R\fB、
+\fB-x\fR
+和
+\fB-i\fR
+通配符是在目录扫描完成后应用于归档内部路径名的。
+要在 Unix 等 shell 会做通配符替换的系统上，让通配符在递归
+时也作用于子目录中的文件，要么转义所有通配符，要么把所有含
+通配符的参数加上引号。这样
+\fIzip\fR
+就能看到通配符，并在递归过程中用它们匹配子目录中的文件。
+.TP
+.PD 0
+.B \-R
+.TP
+.PD
+.B \-\-recurse\-patterns
+从当前目录开始递归遍历目录结构；例如：
+.RS
+.IP
+\fBzip -R foo "*.c"\fP
+.RE
+.IP
+此时，从当前目录开始的目录树中所有匹配
+\fB*.c\fP
+的文件都存入名为
+\fBfoo.zip\fP
+的
+.I zip
+归档。
+注意
+\fB*.c\fP
+会匹配
+\fBfile.c\fP、
+\fBa/file.c\fP
+和
+\fBa/b/.c\fP。
+可以列出多个模式作为独立参数。
+给 PKZIP 用户的提示：等价命令为
+.RS
+.IP
+\fBpkzip -rP foo *.c\fP
+.RE
+.IP
+模式是归档中显示（或压缩后显示）的相对文件路径，可以包含
+可选的通配符。例如，设当前目录为
+\fBfoo\fP
+，其下有目录
+\fBfoo1\fP
+和
+\fBfoo2\fP
+，且
+\fBfoo1\fP
+中有文件
+\fBbar.c\fP，
+.RS
+.IP
+\fBzip -R foo/*\fP
+.RE
+.IP
+会压缩
+\fBfoo\fP、
+\fBfoo/foo1\fP、
+\fBfoo/foo1/bar.c\fP
+和
+\fBfoo/foo2\fP。
+.RS
+.IP
+\fBzip -R */bar.c\fP
+.RE
+.IP
+会压缩
+\fBfoo/foo1/bar.c\fP
+。有关转义通配符的说明，参见
+\fB-r\fR
+的注意事项。
+.TP
+.PD 0
+.B \-RE
+.TP
+.PD
+.B \-\-regex
+[WIN32]  在
+\fIzip\fP \fI3.0\fP
+之前，Windows 平台上默认启用正则表达式列表匹配。由于
+需要在名称中转义 "[" 和 "]" 引起混乱，现在 Windows 上默认关闭，
+因此 "[" 和 "]" 只是名称中的普通字符。本选项重新启用 []
+匹配。
+.TP
+.PD 0
+.B \-s\ \fPsplitsize
+.TP
+.PD
+.B \-\-split\-size\ \fPsplitsize
+启用创建分卷归档并设置分卷大小。分卷归档是可能被拆分成多个
+文件的归档。创建归档时，若归档大小达到指定的分卷大小，该
+分卷即告结束并开始下一个分卷。一般来说除最后一个分卷外
+所有分卷都等于分卷大小，最后一个是剩余部分。若整个归档小于
+分卷大小，则创建单文件归档。
+.PP
+分卷归档存放在带编号的文件中。例如输出归档名为
+\fBarchive\fP
+且需要三个分卷时，结果归档会放在三个文件
+\fBarchive.z01\fP、
+\fBarchive.z02\fP
+和
+\fBarchive.zip\fP
+中。不要改动这些文件的编号，否则归档将无法读取，因为编号
+用于确定读取分卷的顺序。
+.PP
+分卷大小是一个数字，可选地后跟一个倍数。目前该数字必须是
+整数。倍数目前可以是
+\fBk\fP
+（千字节）、
+\fBm\fP
+（兆字节）、
+\fBg\fP
+（吉字节）或
+\fBt\fP
+（太字节）。由于 64k 是最小分卷大小，不带倍数的数字默认
+按兆字节计。例如，要创建一个名为
+\fBfoo\fP
+的分卷归档，内容为
+\fBbar\fP
+目录、分卷大小 670 MB（便于刻录到 CD），可用命令：
+.RS
+.IP
+zip -s 670m -r foo bar
+.RE
+.IP
+.PP
+目前，分卷归档的旧分卷不会自动从新归档中排除，但可以
+专门排除它们。若可能，创建分卷归档时应让输入归档和输出
+归档都位于被压缩的路径之外。
+.PP
+像上面那样只用
+\fB\-s\fP
+而不加
+\fB\-sp\fP
+时，会在写入
+\fBfoo\fP
+所在的位置（本例为当前目录）创建全部分卷。该分卷
+模式在创建归档的同时更新分卷，要求所有分卷保持可写，但创建
+出的分卷归档可被任何支持分卷归档的 unzip 读取。参见下文
+\fB\-sp\fP
+，它启用分卷暂停模式，允许把分卷直接写入可移动
+介质。
+.PP
+\fB\-sv\fP 选项可用于启用详细分卷并给出分卷方式的细节。
+\fB\-sb\fP 选项可在
+\fIzip\fP
+暂停等待下一个分卷目标时响铃。
+.PP
+分卷归档无法更新，但参见
+\fB\-O\fP
+（\fB\-\-out\fP）选项，了解如何在把分卷归档复制到新归档时
+更新它。
+也可以用分卷大小 0 或对
+\fB\-s\fP
+选项取反，把分卷归档转换为单文件归档：
+.RS
+.IP
+zip -s 0 split.zip --out single.zip
+.RE
+.IP
+关于复制模式的更多内容，另见
+\fB\-U\fP
+（\fB\-\-copy\fP）。
+.TP
+.PD 0
+.B \-sb
+.TP
+.PD
+.B \-\-split\-bell
+若启用分卷并使用分卷暂停模式，则在
+\fIzip\fP
+为每个分卷目标暂停时响铃。
+.TP
+.PD 0
+.B \-sc
+.TP
+.PD
+.B \-\-show\-command
+显示
+\fIzip\fP
+处理后的命令行并退出。新的命令解析器会调整参数顺序，把所有
+选项及其关联取值放到非选项参数之前。这样选项可以出现在命令行
+的任意位置，只要该选项的取值跟着它即可。本选项显示
+\fIzip\fP
+所看到的命令行，包括来自环境（如
+\fBZIPOPT\fP
+变量）的参数。在允许的情况下，命令行中靠后的选项会覆盖
+靠前的选项。
+.TP
+.PD 0
+.B \-sf
+.TP
+.PD
+.B \-\-show\-files
+显示将要操作的文件，然后退出。例如创建新归档时，会列出将被
+加入的文件。若该选项取反为
+\fB\-sf\-\fP
+，则只输出到打开的日志文件。文件列表很长时不建议在屏幕上
+显示。
+.TP
+.PD 0
+.B \-so
+.TP
+.PD
+.B \-\-show\-options
+显示在当前系统上编译的
+\fIzip\fP
+所支持的全部可用选项。由于此命令要读取选项表，它应当包含
+所有选项。每行包含短选项（若有定义）、长选项（若有定义）、
+该选项取值的格式（若有）、该选项是否可取反，以及一小段说明。
+取值格式可以是无取值、必需取值、可选取值、单字符取值、
+数值取值或取值列表。本选项的输出并非用于说明如何使用某个
+选项，而只是显示有哪些选项可用。
+.TP
+.PD 0
+.B \-sp
+.TP
+.PD
+.B \-\-split\-pause
+若用
+\fB\-s\fP
+启用了分卷，则启用分卷暂停模式。该模式与
+\fB\-s\fP
+一样创建分卷归档，但使用流式写入，因此每个分卷写完即可
+关闭，且
+\fIzip\fP
+会在分卷之间暂停，以便更换分卷目标或介质。
+.PP
+虽然该分卷模式允许把分卷直接写入可移动介质，但它使用的流式
+归档格式可能不被某些 unzip 读取。在依赖用
+\fB\-sp\fP
+创建的分卷之前，请用你将要使用的 unzip 测试一下分卷归档。
+.PP
+要把流式分卷归档（用
+\fB\-sp\fP
+创建）转换为标准归档，参见
+\fB\-\-out\fP
+选项。
+.TP
+.PD 0
+.B \-su
+.TP
+.PD
+.B \-\-show\-unicode
+与
+\fB\-sf\fP
+相同，但若存在 Unicode 版本的路径，还显示它。
+.TP
+.PD 0
+.B \-sU
+.TP
+.PD
+.B \-\-show\-just\-unicode
+与
+\fB\-sf\fP
+相同，但只显示 Unicode 版本的路径（若存在），否则显示
+路径的标准版本。
+.TP
+.PD 0
+.B \-sv
+.TP
+.PD
+.B \-\-split\-verbose
+在分卷时启用各种详细消息，显示分卷是如何进行的。
+.TP
+.PD 0
+.B \-S
+.TP
+.PD
+.B \-\-system-hidden
+[MSDOS, OS/2, WIN32 和 ATARI] 包含系统文件和隐藏文件。
+.RS
+[MacOS] 包含 finder 不可见文件，这些文件默认被忽略。
+.RE
+.TP
+.PD 0
+.BI \-t\ \fRmmddyyyy
+.TP
+.PD
+.B \-\-from\-date\ \fRmmddyyyy
+不处理在指定日期之前修改的文件，其中
+.B mm
+是月份（00-12），
+.B dd
+是月中日（01-31），
+.B yyyy
+是年份。
+.I ISO\ 8601
+日期格式
+.B yyyy\-mm\-dd
+同样被接受。
+例如：
+.RS
+.IP
+\fBzip -rt 12071991 infamy foo\fP
+
+\fBzip -rt 1991-12-07 infamy foo\fP
+.RE
+.IP
+会把
+.B foo
+及其子目录中最后修改时间在 1991 年 12 月 7 日或之后的
+所有文件加入
+.I zip
+归档
+.BR infamy.zip .
+.TP
+.PD 0
+.BI \-tt\ \fRmmddyyyy
+.TP
+.PD
+.B \-\-before\-date\ \fRmmddyyyy
+不处理在指定日期当日或之后修改的文件，其中
+.B mm
+是月份（00-12），
+.B dd
+是月中日（01-31），
+.B yyyy
+是年份。
+.I ISO\ 8601
+日期格式
+.B yyyy\-mm\-dd
+同样被接受。
+例如：
+.RS
+.IP
+\fBzip -rtt 11301995 infamy foo\fP
+
+\fBzip -rtt 1995-11-30 infamy foo\fP
+.RE
+.IP
+会把
+.B foo
+及其子目录中最后修改时间在 1995 年 11 月 30 日之前的
+所有文件加入
+.I zip
+归档
+.BR infamy.zip .
+.TP
+.PD 0
+.B \-T
+.TP
+.PD
+.B \-\-test\ \ \ \ 
+测试新 zip 文件的完整性。若检查失败，旧的 zip 文件保持不变，
+且（与
+.B \-m
+选项一起使用时）不会删除任何输入文件。
+.TP
+.PD 0
+.B \-TT\ \fPcmd
+.TP
+.PD
+.B \-\-unzip\-command\ \fPcmd
+使用命令 cmd 代替 \(aqunzip -tqq\(aq 来测试使用
+\fB\-T\fP
+选项时的归档。在 Unix 上，若想用当前目录中的 unzip 副本
+代替系统的标准 unzip，可用：
+.IP
+\fB zip archive file1 file2 -T -TT "./unzip -tqq"\fP
+.IP
+在 cmd 中，{} 会被替换为临时归档名，否则归档名会附加到命令
+末尾。
+返回码会被检查以判断是否成功（Unix 上为 0）。
+.TP
+.PD 0
+.B \-u
+.TP
+.PD
+.B \-\-update
+仅当已有条目比
+.I zip
+归档中的版本修改时间更近时，才替换（更新）
+.I zip
+归档中的已有条目。
+例如：
+.RS
+.IP
+\fBzip -u stuff *\fP
+.RE
+.IP
+会加入当前目录中的任何新文件，并更新自
+.I zip
+归档
+.I stuff.zip
+上次创建/修改以来被修改过的任何文件（注意这样做的
+.I zip
+不会试图把
+.I stuff.zip
+打包进它自己）。
+.IP
+注意，
+.B \-u
+选项在没有输入文件参数时行为与
+.B \-f
+（freshen）选项相同。
+.TP
+.PD 0
+.B \-U
+.TP
+.PD
+.B \-\-copy\-entries
+把条目从一个归档复制到另一个归档。要求使用
+\fB\-\-out\fP
+选项指定与输入归档不同的输出文件。复制模式与
+\fB\-d\fP
+删除模式相反：删除模式与
+\fB\-\-out\fP
+一起使用时，选中的条目从归档中删除，其余所有条目被复制到
+新归档；而复制模式是选择要包含在新归档中的文件。与
+\fB\-u\fP
+更新模式不同，命令行上的输入模式只与归档条目匹配，不与
+文件系统中的文件匹配。例如：
+.RS
+.IP
+\fBzip inarchive "*.c" --copy --out outarchive\fP
+.RE
+.IP
+把
+\fBinarchive\fP
+中名称以
+\fB\.c\fP
+结尾的条目复制到
+\fBoutarchive\fP
+。在某些系统上必须转义通配符，以防 shell 替换成文件系统
+中与归档条目无关的文件名。
+.PP
+若命令行上没有输入文件却使用了
+\fB\-\-out\fP
+，则假定为复制模式：
+.RS
+.IP
+\fBzip inarchive --out outarchive\fP
+.RE
+.IP
+这在例如更改分卷大小时很有用。复制模式尚不支持对条目
+加密和解密，请使用
+\fIzipcloak\fP
+。
+.TP
+.PD 0
+.B \-UN\ \fRv
+.TP
+.PD
+.B \-\-unicode\ \fRv
+确定
+\fIzip\fP
+对 Unicode 文件名应如何处理。
+\fIzip\ 3.0\fP
+除标准文件路径外，若条目路径并非完全是 7 位 ASCII，现在还会
+包含该路径的 UTF\-8 表示。当条目缺少 Unicode 路径时，
+\fIzip\fP
+退回使用标准文件路径。使用标准路径的问题在于：该路径
+采用创建该条目的 zip 的本地字符集，其中可能包含在 unzip 所用
+字符集中无效的字符。当
+\fIzip\fP
+读取归档时，若某条目同时有 Unicode 路径，
+\fIzip\fP
+现在默认使用 Unicode 路径，用当前本地字符集重建标准路径。
+.PP
+若存储的标准路径与存储的 UTF-8 路径不一致（例如标准路径被
+更新过），本选项可用于确定
+\fIzip\fP
+应如何处理该路径。在所有情况下，若存在不一致，则假定标准
+路径更新，
+\fIzip\fP
+使用它。
+\fBv\fP
+的取值为
+.RS
+.IP
+q \- 路径不匹配时退出
+.IP
+w \- 警告，继续使用标准路径
+.IP
+i \- 忽略，继续使用标准路径
+.IP
+n \- 不使用 Unicode，不使用 Unicode 路径
+.RE
+.IP
+默认为警告并继续。
+.PP
+在当前字符集中无效的字符被转义为
+\fB#Uxxxx\fP
+和
+\fB#Lxxxxxx\fP
+，其中 x 是十六进制数字对应的 ASCII 字符。若 16 位字符号足以
+表示该 Unicode 字符则用前者，若需要超过 16 位表示其 Unicode
+字符码则用后者。把
+\fB\-UN\fP
+设为
+.RS
+.IP
+e \- 转义
+.RE
+.IP
+如
+.RS
+.IP
+\fBzip archive -sU -UN=e\fP
+.RE
+.IP
+会强制
+\fIzip\fP
+转义所有不可打印的 7 位 ASCII 字符。
+.PP
+通常在 UTF\-8 是当前字符集的系统上，
+\fIzip\fP
+直接把 UTF\-8 存进标准路径字段，否则存在新的额外字段中。
+取值
+.RS
+.IP
+u \- UTF\-8
+.RE
+.IP
+如
+.RS
+.IP
+\fBzip archive dir -r -UN=UTF8\fP
+.RE
+.IP
+会强制
+\fIzip\fP
+把 UTF\-8 以原生形式存入归档。注意在支持 UTF\-8 的 Unix
+系统上直接存储 UTF\-8 是默认行为。该选项在 Windows 系统上
+可能有用：那里转义后的路径可能过长而无效，而路径的 UTF\-8
+版本更短，但原生 UTF\-8 在 Windows 系统上不向后兼容。
+.TP
+.PD 0
+.B \-v
+.TP
+.PD
+.B \-\-verbose
+详细模式，或打印诊断版本信息。
+.IP
+通常用于实际操作时，该选项会在压缩期间显示进度指示器
+（关于进度点参见
+\fB-dd\fR
+），并请求输出关于 zip 文件结构异常情况的详细诊断
+信息。
+.IP
+不过，当
+.B \-v
+是命令行上唯一的参数时，会改为打印诊断屏幕。现在即使
+stdout 被重定向到文件也能正常工作，方便保存信息随错误报告
+发送给 Info-ZIP。版本屏幕提供帮助屏幕的标题（含程序名、版本
+和发布日期）、指向 Info-ZIP 主页和发布站点的一些说明，以及
+目标环境的信息（编译器类型和版本、操作系统版本、编译日期，
+以及构建
+.I zip
+可执行文件时启用的可选特性）。
+.TP
+.PD 0
+.B \-V
+.TP
+.PD
+.B \-\-VMS\-portable
+[VMS] 保存 VMS 文件属性。
+（文件在 EOF 处被截断。）当 \-V 归档在非 VMS 系统上解包时，
+某些文件类型（尤其是 Stream_LF
+文本文件以及固定 512 的纯二进制文件）
+应当能完整解出。索引文件和带嵌入记录长度的文件类型
+（尤其是变长记录类型）在别处可能会被视为损坏。
+.TP
+.PD 0
+.B \-VV
+.TP
+.PD
+.B \-\-VMS\-specific
+[VMS] 保存 VMS 文件属性，以及文件中所有已分配的块，包括
+EOF 之后的任何数据。
+适用于在 VMS 系统之间移动格式错误的文件。当 \-VV 归档在
+非 VMS 系统上解包时，几乎所有文件都会显示为损坏。
+.TP
+.PD 0
+.B \-w
+.TP
+.PD
+.B \-\-VMS\-versions
+[VMS] 把文件的版本号附加到名称上，包括文件的多个版本。默认
+只使用指定文件的最新版本。
+.TP
+.PD 0
+.B \-ww
+.TP
+.PD
+.B \-\-VMS\-dot\-versions
+[VMS] 把文件的版本号附加到名称上，包括文件的多个版本，使用
+\&.nnn 格式。默认只使用指定文件的最新版本。
+.TP
+.PD 0
+.BI \-ws
+.TP
+.PD
+.B \-\-wild\-stop\-dirs
+通配符只在目录层级上匹配。通常
+\fIzip\fP
+把路径当作字符串处理，给定路径
+.RS
+.IP
+/foo/bar/dir/file1.c
+.IP
+/foo/bar/file2.c
+.RE
+.IP
+这样的输入模式
+.RS
+.IP
+/foo/bar/*
+.RE
+.IP
+通常会同时匹配两条路径，* 匹配
+\fBdir/file1.c\fP
+和
+\fBfile2.c\fP
+。注意第一种情况下匹配跨越了目录边界（/）。使用
+\fB\-ws\fP
+时匹配中不包含目录界限，使通配符只在特定目录层级内局部
+生效。因此启用
+\fB\-ws\fP
+后只会匹配第二条路径。
+.PP
+使用
+\fB\-ws\fP
+时，请用 ** 跨越目录边界匹配，其作用相当于通常的 *。
+.TP
+.PD 0
+.BI \-x\ \fRfiles
+.TP
+.PD
+.B \-\-exclude\ \fRfiles
+明确排除指定的文件，例如：
+.RS
+.IP
+\fBzip -r foo foo -x \\*.o\fP
+.RE
+.IP
+它会把
+.B foo
+的内容包含进
+.B foo.zip
+，同时排除所有以
+\fB.o\fP
+结尾的文件。
+反斜杠避免 shell 替换文件名，从而由
+.I zip
+在所有目录层级上完成名称匹配。
+.IP
+也可以这样写：
+.RS
+.IP
+\fBzip -r foo foo -x@exclude.lst\fP
+.RE
+.IP
+它会把
+.B foo
+的内容包含进
+.B foo.zip
+，同时排除所有与文件
+\fBexclude.lst\fP
+中模式匹配的文件。
+.IP
+上述命令的长选项形式为
+.RS
+.IP
+\fBzip -r foo foo --exclude \\*.o\fP
+.RE
+.IP
+和
+.RS
+.IP
+\fBzip -r foo foo --exclude @exclude.lst\fP
+.RE
+.IP
+可以指定多个模式，例如：
+.RS
+.IP
+\fBzip -r foo foo -x \\*.o \\*.c\fP
+.RE
+.IP
+若
+\fB\-x\fP
+与模式之间没有空格，则只假定一个取值（不是列表）：
+.RS
+.IP
+\fBzip -r foo foo -x\\*.o\fP
+.RE
+.IP
+关于包含与排除的更多内容，参见
+\fB-i\fR。
+.TP
+.PD 0
+.B \-X
+.TP
+.PD
+.B \-\-no\-extra
+不保存额外的文件属性（OS/2 上的扩展属性，Unix 上的
+uid/gid 和文件时间）。zip 格式使用额外字段为每个条目附带
+附加信息。有些额外字段针对特定系统，另一些则适用于所有
+系统。通常当
+\fIzip\fP
+从已有归档读取条目时，它读取自己认识的额外字段，剥离其余
+部分，并加上适用于本系统的额外字段。使用
+\fB\-X\fP
+时，
+\fIzip\fP
+剥离所有旧字段，只包含 Unicode 和 Zip64 额外字段
+（目前这两种额外字段无法禁用）。
+.PP
+对该选项取反，即
+\fB\-X\-\fP
+，则包含所有默认额外字段，同时也会复制任何无法识别的
+额外字段。
+.TP
+.PD 0
+.B \-y
+.TP
+.PD
+.B \-\-symlinks
+对于 UNIX 和 VMS（V8.3 及更新版本），在
+.I zip
+归档中把符号链接按链接本身存储，而不是压缩并存储链接所
+指向的文件。这样可以避免
+\fIzip\fP
+递归遍历目录树、直接访问文件及通过链接访问时把同一文件的
+多份副本收入归档。
+.TP
+.PD 0
+.B \-z
+.TP
+.PD
+.B \-\-archive\-comment
+提示输入整个
+.I zip
+归档的多行注释。
+注释以只含一个句点的一行或文件结束条件（Unix 上为 ^D，
+MSDOS、OS/2 和 VMS 上为 ^Z）结束。
+注释可以从文件中读入：
+.RS
+.IP
+\fBzip -z foo < foowhat\fP
+.RE
+.TP
+.PD 0
+.B \-Z\ \fRcm
+.TP
+.PD
+.B \-\-compression\-method\ \fRcm
+设置默认压缩方法。目前
+\fIzip\fP
+支持的主要方法是
+\fBstore\fP
+和
+\fBdeflate\fP
+。压缩方法可设置为：
+.PP
+\fBstore\fP \- 把压缩方法设为
+\fBstore\fP
+会强制
+\fIzip\fP
+以不压缩的方式存储条目。这通常比压缩条目更快，但不会
+节省空间。这与使用
+\fB\-0\fP
+（压缩级别为零）相同。
+.PP
+\fBdeflate\fP \- 这是
+\fIzip\fP
+的默认方法。若
+\fIzip\fP
+判断存储比 deflation 更好，则改为存储该条目。
+.PP
+\fBbzip2\fP \- 若编译时包含
+\fBbzip2\fP
+支持，则该压缩方法也可用。目前只有部分较新的 unzip
+支持
+\fBbzip2\fP
+压缩方法，因此在你依赖使用该方法的归档之前，请先
+测试你将要使用的 unzip（压缩方法 12）。
+.PP
+例如，用
+\fBbzip2\fP
+压缩把
+\fBbar.c\fP
+加入归档
+\fBfoo\fP
+：
+.RS
+.IP
+zip -Z bzip2 foo bar.c
+.RE
+.IP
+压缩方法可以缩写：
+.RS
+.IP
+zip -Zb foo bar.c
+.RE
+.IP
+.TP
+.PD 0
+.BI \-#
+.TP
+.PD
+.B (\-0, \-1, \-2, \-3, \-4, \-5, \-6, \-7, \-8, \-9)
+用指定数字
+.BR # ,
+调节压缩速度，其中
+.B \-0
+表示不压缩（存储所有文件），
+.B \-1
+表示最快的压缩速度（压缩率较低），
+.B \-9
+表示最慢的压缩速度（最优压缩，忽略后缀列表）。默认压缩
+级别为
+.BR \-6.
+.PP
+该设置仍在完善之中，其意图是控制所有压缩方法的压缩速度。
+目前只控制 deflation。
+.TP
+.PD 0
+.B \-!
+.TP
+.PD
+.B \-\-use\-privileges
+[WIN32] 使用权限（若已授予）以获得 WinNT 安全机制的全部
+方面。
+.TP
+.PD 0
+.B \-@
+.TP
+.PD
+.B \-\-names\-stdin
+从标准输入读取输入文件列表，每行一个文件名。
+.TP
+.PD 0
+.B \-\(Do
+.TP
+.PD
+.B \-\-volume\-label
+[MSDOS, OS/2, WIN32] 包含保存第一个待压缩文件的驱动器的卷标。
+若只想包含卷标或想强制使用某个驱动器，请把驱动器名作为第一
+个文件名，如：
+.RS
+.IP
+\fBzip -$ foo a: c:bar\fP
+.RE
+.IP
+.SH "示例"
+最简单的例子：
+.IP
+\fBzip stuff *\fP
+.LP
+创建归档
+.I stuff.zip
+（假定它尚不存在），并把当前目录中的所有文件以压缩形式放入
+其中（除非归档名中已有点号，否则会自动添加
+\fB\&.zip\fP
+后缀；这允许显式指定其它后缀）。
+.LP
+由于 Unix 上 shell 进行文件名替换的方式，以 "." 开头的文件
+不会被包含；要同时包含它们：
+.IP
+\fBzip stuff .* *\fP
+.LP
+这样仍不会包含当前目录下的任何子目录。
+.LP
+要压缩整个目录，命令：
+.IP
+\fBzip -r foo foo\fP
+.LP
+创建归档
+.IR foo.zip ,
+其中包含当前目录内
+.I foo
+目录中的所有文件和目录。
+.LP
+你可能希望创建一个
+.I zip
+归档，其中包含
+.IR foo ,
+中的文件，但不记录目录名
+.IR foo .
+可以使用
+.B \-j
+选项去掉路径，如：
+.IP
+\fBzip -j foo foo/*\fP
+.LP
+若磁盘空间不足，可能没有足够空间同时容纳原目录和相应的
+压缩
+.I zip
+归档。
+此时可以用
+.B \-m
+选项分步创建归档。
+若
+.I foo
+包含子目录
+.IR tom ,
+.IR dick ,
+和
+.IR harry ,
+可以这样：
+.IP
+\fBzip -rm foo foo/tom\fP
+.br
+\fBzip -rm foo foo/dick\fP
+.br
+\fBzip -rm foo foo/harry\fP
+.LP
+第一条命令创建
+.IR foo.zip ,
+后两条向其中添加内容。
+每个
+.I zip
+命令结束时，最后创建的归档会被删除，从而为下一条
+.I zip
+命令腾出空间。
+.LP
+用
+\fB\-s\fP
+设置分卷大小并创建分卷归档。大小为一个数字后接可选的
+k（kB）、m（MB）、g（GB）或 t（TB）。
+命令
+.IP
+\fBzip -s 2g -r split.zip foo\fP
+.LP
+创建目录 foo 的分卷归档，每个分卷不超过 2 GB。若 foo 中
+有 5 GB 内容，且内容以未压缩方式存入分卷归档（为简单起见
+如此假设），这将创建三个分卷：split.z01 为 2 GB，
+split.z02 为 2 GB，split.zip 略大于 1 GB。
+.LP
+\fB\-sp\fP
+选项可让
+\fIzip\fP
+在分卷之间暂停以便更换可移动介质等，但请阅读下文
+\fB\-s\fP
+与
+\fB\-sp\fP
+的说明和警告。
+.LP
+虽然
+\fIzip\fP
+不更新分卷归档，
+\fIzip\fP
+提供新选项
+\fB\-O\fP
+（\fB\-\-output\-file\fP），
+允许更新分卷归档并保存为新归档。例如：
+.IP
+\fBzip inarchive.zip foo.c bar.c \-\-out outarchive.zip\fP
+.LP
+读取归档
+\fBinarchive.zip\fP
+（即使是分卷的），加入文件
+\fBfoo.c\fP
+和
+\fBbar.c\fP
+，并把结果归档写入
+\fBoutarchive.zip\fP
+。若
+\fBinarchive.zip\fP
+是分卷的，则
+\fBoutarchive.zip\fP
+默认采用相同的分卷大小。请注意，
+\fBoutarchive.zip\fP
+以及随之创建的任何分卷文件总是会被覆盖且不发出警告。
+此行为未来可能改变。
+.SH "模式匹配"
+本节仅适用于 Unix。
+MSDOS 和 VMS 的操作细节请留意本节更新。
+不过下面提到的特殊通配符字符
+\fB*\fR
+和
+\fB[]\fR
+至少也适用于 MSDOS。
+.LP
+Unix shell（\fIsh\fP、
+\fIcsh\fP、
+\fIbash\fP
+等）通常会对命令参数做文件名替换（也叫 "globbing"）。
+一般而言，特殊字符为：
+.TP
+.B ?
+匹配任意单个字符
+.TP
+.B *
+匹配任意数量的字符（包括零个）
+.TP
+.B []
+匹配方括号内所指示范围内的任意字符
+（例如 [a\-f]、[0\-9]）。这种通配符匹配形式允许用户
+在方括号中指定字符列表，若其中任一字符匹配则整体匹配。例如：
+.RS
+.IP
+\fBzip archive "*.[hc]"\fP
+.RE
+.IP
+会归档当前目录中所有以
+\fB.h\fP
+或
+\fB.c\fP
+结尾的文件。
+.PP
+支持字符范围：
+.RS
+.IP
+\fBzip archive "[a\-f]*"\fP
+.RE
+.IP
+会把所有以 "a" 到 "f" 开头的文件加入归档。
+.PP
+同样支持取反，即该位置处不在列表中的任意字符都匹配。
+通过在列表开头加上
+\fB!\fP
+或
+\fB^\fP
+来支持取反：
+.RS
+.IP
+\fBzip archive "*.[!o]"\fP
+.RE
+.IP
+匹配不以 ".o" 结尾的文件。
+.PP
+在 WIN32 上，需要用 \-RE 选项打开 [] 匹配，以避免带有 [ 或 ]
+的名称造成的混乱。
+.LP
+遇到这些字符时（未用反斜杠或引号转义），
+shell 会查找当前路径下匹配该模式的文件，并把参数替换为
+匹配到的文件名列表。
+.LP
+.I zip
+程序可以对正在修改的
+.I zip
+归档中的名称做同样的匹配；在
+.B \-x
+（exclude）或
+.B \-i
+（include）选项的情况下，也可对要操作的文件列表做匹配，
+方法是使用反斜杠或引号告诉 shell 不要做名称展开。
+一般来说，当
+.I zip
+遇到文件列表中的某个名称时，它先在文件系统中查找该
+名称。若找到，则把它加入待处理文件列表。若没找到，则在正在
+修改的
+.I zip
+归档中（若存在）用上述模式匹配字符查找该名称。
+对每个匹配项，它会把该名称加入待处理文件列表，除非该名称
+与
+.B \-x
+选项给出的某个名称匹配，或与
+.B \-i
+选项给出的任何名称都不匹配。
+.LP
+模式匹配包含路径，因此像 \*.o 这样的模式匹配以 ".o" 结尾
+的名称，无论路径前缀是什么。
+注意反斜杠必须出现在每个特殊字符（即可 ?*[]）之前，或者
+整个参数用双引号（""）括起来。
+.LP
+一般来说，对含通配符的路径请使用反斜杠或双引号，让
+.I zip
+自己对文件路径做模式匹配；对
+\fB\-\i\fP、
+\fB\-x\fP、
+\fB\-R\fP、
+\fB\-d\fP
+和
+\fB\-U\fP
+的路径与字符串，以及
+\fIzip\fP
+需要处理通配符的任何地方，都应始终如此。
+.SH "环境变量"
+.LP
+以下环境变量会被
+.I zip
+读取并按描述方式使用。
+.TP
+.B ZIPOPT\ \ 
+包含运行
+\fIzip\fR
+时使用的默认选项。该环境变量的内容会被添加到命令行中
+\fBzip\fR
+命令之后。
+.TP
+.B ZIP\ \ \ \ 
+[在 RISC OS 和 VMS 上不可用] 参见 ZIPOPT
+.TP
+.B Zip$Options
+[RISC OS] 参见 ZIPOPT
+.TP
+.B Zip$Exts
+[RISC OS] 包含以 : 分隔的扩展名；具有其中某个扩展名的本地
+文件名会被加入 zip 文件，且基本名与扩展名互换。
+.TP
+.B ZIP_OPTS
+[VMS] 参见 ZIPOPT
+.SH "相关命令"
+compress(1),
+shar(1),
+tar(1),
+unzip(1),
+gzip(1)
+.SH "退出状态"
+退出状态（或错误级别）大致沿用 PKWARE 定义的退出码，取以下
+数值，但在 VMS 下例外：
+.RS
+.IP 0
+正常；未检测到错误或警告。
+.IP 2
+zip 文件意外结束。
+.IP 3
+检测到 zip 文件格式的一般错误。处理仍有可能成功完成；其它
+归档程序生成的某些损坏 zip 文件有简单的变通办法。
+.IP 4
+程序初始化期间
+\fIzip\fP
+无法为一个或多个缓冲区分配内存。
+.IP 5
+检测到 zip 文件格式的严重错误，处理很可能立即失败。
+.IP 6
+条目过大而无法处理（例如未使用 Zip64 时输入文件大于 2 GB，
+或试图读取过大的已有归档），或用
+\fIzipsplit\fP
+分卷时条目过大
+.IP 7
+注释格式无效
+.IP 8
+\fIzip\fP -T 失败或内存不足
+.IP 9
+用户用 control-C（或类似方式）提前中止了
+\fIzip\fP
+.IP 10
+\fIzip\fP
+使用临时文件时遇到错误
+.IP 11
+读或定位错误
+.IP 12
+\fIzip\fP
+无事可做
+.IP 13
+zip 文件缺失或为空
+.IP 14
+写入文件时出错
+.IP 15
+\fIzip\fP
+无法创建要写入的文件
+.IP 16
+命令行参数错误
+.IP 18
+\fIzip\fP
+无法打开指定文件进行读取
+.IP 19
+\fIzip\fP
+编译时使用了本系统不支持的选项
+.RE
+.PP
+VMS 会把标准 Unix（或 PC）返回值解释成别的、更吓人的东西，
+因此
+\fIzip\fP
+把它们映射为 VMS 风格的状态码。一般而言，
+\fIzip\fP
+设置 VMS Facility = 1955（0x07A3），Code = 2 * Unix_status，
+以及适当的 Severity（见 ziperr.h）。更多细节见 VMS 专用文档，
+参见 [.vms]NOTES.TXT 和 [.vms]vms_msg_gen.c。
+.PD
+.SH "缺陷"
+.I zip
+3.0 与 PKUNZIP 1.10 不兼容。请用
+.I zip
+1.1 生成可由 PKUNZIP 1.10 解压的
+.I zip
+文件。
+.PP
+若
+.I zip
+3.0 生成的
+.I zip
+文件含有加密成员，或是在管道中、不可定位的设备上生成的，
+就不应由
+.I zip
+1.1
+或 PKZIP 1.10
+更新
+.I
+。旧版本的
+.I zip
+或 PKZIP 会创建格式错误的归档。
+这些旧版本能列出 zip 文件的内容，但反正也无法解压它（因为
+采用了新的压缩算法）。
+若不使用加密并使用常规磁盘文件，就不必担心这个问题。
+.LP
+在 VMS 下，并非所有奇怪的文件格式都被正确处理。
+只有 stream-LF 格式的
+.I zip
+文件预期能与
+.IR zip .
+配合工作。其它格式可用 Rahul Dhesi 的 BILF 程序转换。
+本版本的
+.I zip
+在内部处理了部分转换。
+用 Kermit 把 zip 文件从 VMS 传到 MSDOS 时，在 VMS 上输入
+"set file type block"。从 MSDOS 传到 VMS 时，在 VMS 上输入
+"set file type fixed"。两种情况下都在 MSDOS 上输入 "set file
+type binary"。
+.LP
+在某些较老的 VMS 版本上，
+\fIzip\fP
+对使用 DECnet 语法的文件说明符
+.I foo::*.*
+可能挂起。
+.LP
+在 OS/2 上，zip 无法匹配某些名称，例如含感叹号或井号的名称。
+这是 OS/2 自身的缺陷：32 位的 DosFindFirst/Next 找不到这类
+名称。GNU tar 等其它程序也受此缺陷影响。
+.LP
+在 OS/2 下，DIR 显示的扩展属性数量（为兼容起见）是
+16 位版本的
+DosQueryPathInfo()
+返回的数量。否则 OS/2 1.3 和 2.0 在 DIR 文件时会报告不同的
+EA 大小。
+不过 32 位
+DosQueryPathInfo()
+返回的结构布局略有不同，它使用额外的填充字节和链接指针
+（一个链表），使所有字段位于 4 字节边界上，以便移植到未来的
+OS/2 版本。因此
+.I zip
+报告的值（它使用这种 32 位模式的大小）与 DIR 报告的不同。
+.I zip
+为移植性而存储 32 位格式，即使在 OS/2 1.3 上用 MS-C 编译
+的 16 位版本也是如此，因此它同样显示 32 位模式的大小。
+.SH "作者"
+Copyright (C) 1997-2008 Info-ZIP.
+.LP
+目前按 Info-ZIP 许可协议分发。
+.LP
+Copyright (C) 1990-1997 Mark Adler, Richard B. Wales, Jean-loup Gailly,
+Onno van der Linden, Kai Uwe Rommel, Igor Mandrichenko, John Bush and
+Paul Kienitz.
+.LP
+原始版权声明：
+.LP
+特此许可任何个人或机构使用、复制或再分发本软件，条件是
+包含全部原始文件、不以营利为目的销售，并保留本版权声明。
+.LP
+与其它任何免费软件一样，ZIP 及其相关工具按"现状"提供，
+不含任何明示或隐含的担保。在任何情况下，版权持有者都不对
+因使用本软件而造成的任何损害承担责任。
+.LP
+请通过以下网页发送错误报告和意见：
+.IR www.info-zip.org .
+提交错误报告时请包含
+.IR zip
+的版本（见
+\fIzip\ -h\fR
+）、编译时使用的 make 选项（见
+\fIzip\ -v\fR
+）、所用机器和操作系统，以及尽可能多的其它信息。
+.SH "致谢"
+感谢 R. P. Byrne 的
+.I Shrink.Pas
+程序，它启发了本项目，其收缩算法也借鉴自该程序；
+感谢 Phil Katz 把
+.I zip
+文件格式、压缩格式和 .ZIP 文件名扩展置于公有领域，并接受
+对文件格式的小幅改动；感谢 Steve Burg 对 deflate 格式的
+澄清；感谢 Haruhiko Okumura 和 Leonid Broukhis 为压缩算法
+提出的一些有用思路；感谢 Keith Petersen、Rich Wales、Hunter
+Goatley 和 Mark Adler 为 Info-ZIP 小组提供邮件列表和
+.I ftp
+站点；最重要的是感谢 Info-ZIP 小组本身（列于文件
+.IR infozip.who
+中），没有他们不懈的测试和查错努力，就不可能有可移植的
+.I zip
+。
+最后我们应当感谢（责怪）Info-ZIP 的第一任主持人 David
+Kirschbaum，是他让我们一开始就把事情弄成这样。
+本手册页由 R. P. C. Rodgers 为 Unix 重写，并由 E. Gordon 为
+\fIzip\fR 3.0 更新。

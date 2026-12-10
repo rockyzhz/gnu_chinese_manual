@@ -1,0 +1,6898 @@
+.ll 140
+.TH "CURL" "9" "2026年12月" "GNU curl" "网络工具"
+.SH "名称"
+curl \- 传输 URL
+.SH "概要"
+\fBcurl [options / URLs]\fP
+.SH "概述"
+\fBcurl\fP 是使用 URL 从服务器接收数据或向服务器发送数据的工具。它
+支持以下协议：DICT、 FILE、 FTP、 FTPS、 GOPHER、 GOPHERS、 HTTP、
+HTTPS、 IMAP、 IMAPS、 LDAP、 LDAPS、 MQTT、 POP3、 POP3S、 RTMP、
+RTMPS、 RTSP、 SCP、 SFTP、 SMB、 SMBS、 SMTP、 SMTPS、 TELNET、 TFTP、
+WS 和 WSS。
+
+curl 的所有与传输相关的功能都由 libcurl 提供。详见
+\fIlibcurl(3)\fP。
+.SH "URL"
+URL 的语法依协议而定。RFC 3986 中有详细描述。
+
+如果给出的 URL 没有 \fBprotocol://\fP 这样的前导方案，curl 会猜测
+你想要什么协议。它随后默认使用 HTTP，但会根据常用的主机名前缀推测
+其它协议。例如，对于以 "ftp." 开头的主机名，curl 假定你想要 FTP。
+
+你可以在命令行上给出任意数量的 URL。除非使用 \fI\-\-parallel\fP，
+否则它们会按指定的顺序依次获取。命令行上可以任意顺序混排命令行
+选项和 URL。
+
+curl 在执行多次传输时会尝试复用连接，这样从同一服务器获取许多文件
+时就不必多次建立连接并完成握手。这可以提高速度。连接复用只能在
+同一次命令行调用中指定的 URL 之间进行，无法在多次独立的 curl 运行
+之间进行。
+
+可以在 URL 中用转义的百分号给出 IPv6 区域标识符。例如：
+
+.nf
+http://[fe80::3%25eth0]/
+.fi
+
+命令行上给出的一切不属于命令行选项或其参数的内容，curl 都假定它是
+URL 并按 URL 对待。
+.SH "通配符"
+你可以在大括号中写入列表或在方括号中写入范围，从而指定多个 URL 或
+URL 的一部分。我们称之为“通配符”。
+
+像下面这样给出三个不同的名字：
+
+.nf
+https://fun.example/{one,two,three}.jpg
+
+sftp://{one,two,three}.example/README
+.fi
+
+用 [] 指定字母数字序列，例如：
+
+.nf
+ftp://ftp.example.com/file[1\-100].txt
+.fi
+
+带前导零：
+
+.nf
+ftp://ftp.example.com/file[001\-100].txt
+.fi
+
+用字母覆盖整个字母表：
+
+.nf
+ftp://ftp.example.com/file[a\-z].txt
+.fi
+
+不支持嵌套序列，但可以把多个序列并排使用：
+
+.nf
+https://example.com/archive[1996\-1999]/vol[1\-4]/part{a,b,c}.html
+.fi
+
+你可以为范围指定一个步长计数器，以得到每隔 N 个的数字或字母：
+
+.nf
+https://example.com/file[1\-100:10].txt
+
+https://example.com/file[a\-z:2].txt
+.fi
+
+在命令行提示符下使用 [] 或 {} 序列时，你多半需要把完整的 URL 放进
+双引号中，以免 shell 干扰它。对其它被视为特殊的字符也一样，例如
+\(aq&\(aq、 \(aq?\(aq 和 \(aq*\(aq。
+
+用 \fI\-\-globoff\fP 可以关闭通配符功能。
+.SH "变量"
+curl 支持命令行变量（在 8.3.0 中加入）。用 \fI\-\-variable\fP
+name=content 或 \fI\-\-variable\fP name@file 设置变量（其中 "file"
+可以是 stdin，若设置为单个短横线（\-））。
+
+如果选项名带有 "\fI\-\-expand\-\fP" 前缀，就可以在选项参数中使用
+"{{name}}" 展开变量内容。这会把变量 "name" 的内容插入进来；若该名字
+不是变量则插入空白。要在字符串中原样插入 "{{"，可以给它加一个反斜
+杠前缀，例如 "\\{{"。
+
+访问并展开环境变量之前必须先导入它们。你可以选择要求该环境变量必须
+已被设置，也可以提供一个默认值以备未设置时使用。普通的
+"\fI\-\-variable\fP %name" 会导入名为 "name" 的变量，但如果该环境变量
+尚未设置则以错误退出。若要在未设置时提供默认值，请使用
+\&"\fI\-\-variable\fP %name=content" 或 "\fI\-\-variable\fP %name@content"。
+
+示例。把 USER 环境变量取入 URL，若 USER 未设置则失败：
+
+.nf
+\-\-variable \(aq%USER\(aq
+\-\-expand\-url = "https://example.com/api/{{USER}}/method"
+.fi
+
+展开变量时，curl 支持一组函数，可以让变量内容更方便使用。“trim”
+可以去除首尾空白，“json”可以把内容输出为 JSON 引用字符串，“url”
+可以对字符串做 URL 编码，“b64”可以对其做 base64 编码，“64dec”可以
+对其做 base64 解码。要把函数应用到变量展开上，在变量右侧用冒号分隔
+追加即可。若变量内容中含有展开时未被编码的空字节，则会报错。
+
+示例：把名为 $HOME/.secret 的文件内容取入名为 "fix" 的变量。确保内容
+在作为 POST 数据发送时被去除空白并进行百分号编码：
+
+.nf
+\-\-variable %HOME
+\-\-expand\-variable fix@{{HOME}}/.secret
+\-\-expand\-data "{{fix:trim:url}}"
+https://example.com/
+.fi
+
+命令行变量与展开功能是在 8.3.0 中加入的。
+.SH "输出"
+除非另有说明，curl 把收到的数据写到 stdout。可以使用 \fI\-\-output\fP
+或 \fI\-\-remote\-name\fP 选项让它把数据保存到本地文件。若在命令行上
+给出多个要传输的 URL，同样需要用多个选项指定各自的保存位置。
+
+curl 不会解析或以其它方式“理解”它收到或写出的内容。除非明确用专用
+的命令行选项要求，否则它不做任何编码或解码。
+.SH "协议"
+curl 支持众多协议，用 URL 的说法就是方案。你所得到的特定构建版本
+可能并不支持全部协议。
+.IP DICT
+让你使用在线词典查找单词。
+.IP FILE
+读取或写入本地文件。curl 不支持以远程方式访问 file:// URL，但在
+Microsoft Windows 上以原生 UNC 方式运行时则可以。只支持绝对路径。
+.IP FTP(S)
+curl 支持文件传输协议，并提供了大量调整与开关。可以使用或不使用 TLS。
+.IP GOPHER(S)
+获取文件。
+.IP HTTP(S)
+curl 支持 HTTP，并提供了众多选项与变体。取决于构建选项和恰当的命令行
+选项，它可以讲 HTTP 版本 0.9、 1.0、 1.1、 2 和 3。
+.IP IMAP(S)
+使用邮件读取协议，curl 可以为你下载邮件。可以使用或不使用 TLS。
+.IP LDAP(S)
+curl 可以为你做目录查询，可以使用或不使用 TLS。
+.IP MQTT
+curl 支持 MQTT 版本 3。通过 MQTT 下载相当于订阅某个主题，而上传/发布
+相当于在某个主题上发布。暂不支持基于 TLS 的 MQTT。
+.IP POP3(S)
+从 pop3 服务器下载意味着获取一封邮件。可以使用或不使用 TLS。
+.IP RTMP(S)
+\fBRealtime Messaging Protocol\fP 主要用于提供流媒体服务，curl 可以
+下载它。
+.IP RTSP
+curl 支持 RTSP 1.0 下载。
+.IP SCP
+curl 支持 SSH 版本 2 的 scp 传输。
+.IP SFTP
+curl 支持在 SSH 版本 2 之上的 SFTP（草案 5）。
+.IP SMB(S)
+curl 支持 SMB 版本 1 的上传和下载。
+.IP SMTP(S)
+把内容上传到 SMTP 服务器意味着发送一封邮件。可以使用或不使用 TLS。
+.IP TELNET
+获取 telnet URL 会启动一个交互式会话：它把从 stdin 读到的内容发送
+出去，并输出服务器发给它的内容。
+.IP TFTP
+curl 可以进行 TFTP 下载和上传。
+.IP WS(S)
+通过 HTTP/1 实现的 WebSocket。WSS 意味着它工作于 HTTPS 之上。
+.SH "进度表"
+curl 通常在操作期间显示一个进度表，指示已传输的数据量、传输速度以及
+预计剩余时间等。进度表以每秒字节数显示传输速率。所用的后缀（"k"
+表示千、 "M" 表示兆、 "G" 表示吉、 "T" 表示太、 "P" 表示拍、
+"E" 表示艾）以 1024 为基数。例如 1k 是 1024 字节， 1M 是 1048576
+字节。严格说来，这些单位是 kibibyte 和 mebibyte 之类。
+
+curl 默认把这些数据显示到终端，因此当你调用 curl 执行某项操作而它即将
+向终端写入数据时，它会\fIdisable\fP进度表，否则进度表会与响应数据混杂
+而破坏输出。
+
+如果你希望 HTTP POST 或 PUT 请求也显示进度表，就需要用 shell 重定向
+（>）、 \fI\-\-output\fP 或类似方式把响应输出重定向到文件。
+
+这不适用于 FTP 上传，因为该操作不会向终端输出任何响应数据。
+
+如果你更喜欢进度条而不是常规的进度表，\fI\-\-progress\-bar\fP 正合
+你意。你也可以用 \fI\-\-silent\fP 选项完全关闭进度表。
+.SH "版本"
+本 man 页描述 curl 8.18.0。若你使用的是更晚的版本，很可能本 man 页
+没有完整记录它。若你使用的是较早的版本，本文档会尽量包含说明某个
+改动由哪个特定版本引入的信息。
+
+你随时可以运行
+
+.nf
+curl https://curl.se/info
+.fi
+
+来了解最新的 curl 版本。
+
+本 man 页的在线版本始终展示最新形态：
+https://curl.se/docs/manpage.html
+.SH "选项"
+选项以一个或两个短横线开头。许多选项还需要在其后附带一个值。如果
+给出的文本不以短横线开头，则推定它是 URL 并按 URL 对待。
+
+选项的短“单短横线”形式，例如 \-d，可以与其值之间加空格也可以不加，
+不过推荐用空格分隔。长“双短横线”形式，例如 \fI\-\-data\fP，则要求
+与其值之间有一个空格。
+
+不需要额外取值的短选项可以紧接着彼此使用，例如你可以一次性给出
+\fI\-O\fP、 \fI\-L\fP 和 \fI\-v\fP 三个选项，写成 \fI\-OLv\fP。
+
+一般来说，所有布尔选项都用 \--\fBoption\fP 启用，再用
+\--\fBno\-\fPoption 禁用。也就是说，你使用同一个选项名，但在前面加上
+"no\-"。不过在本列表中，我们大多只列出并显示 -\-\fBoption\fP 形式。
+
+使用 \fI\-\-next\fP 时会重置解析器状态，你重新开始于一个干净的选项
+状态，只有全局选项例外。全局选项即使在 \fI\-\-next\fP 之后仍保留其
+取值和含义。
+
+如果长选项名以等号（"="）结尾，其参数就是其右侧的文本。（在 8.16.0
+中加入）
+
+第一个恰好是两个短横线（"\--"）的参数标志着选项结束；选项结束之后的
+任何参数都被解释为 URL 参数，即使它以短横线开头。
+
+curl 几乎不校验命令行参数的内容。传入换行符之类的“创造性字节”可能
+触发意料之外的结果。
+
+以下选项是全局选项：\fI\-\-fail\-early\fP、 \fI\-\-libcurl\fP、
+\fI\-\-parallel\-immediate\fP、 \fI\-\-parallel\-max\-host\fP、
+\fI\-\-parallel\-max\fP、 \fI\-\-parallel\fP、
+\fI\-\-progress\-bar\fP、 \fI\-\-rate\fP、 \fI\-\-show\-error\fP、
+\fI\-\-stderr\fP、 \fI\-\-styled\-output\fP、 \fI\-\-trace\-ascii\fP、
+\fI\-\-trace\-config\fP、 \fI\-\-trace\-ids\fP、 \fI\-\-trace\-time\fP、
+\fI\-\-trace\fP 和 \fI\-\-verbose\fP。
+.SH "所有选项"
+.IP "\-\-abstract\-unix\-socket <path>"
+(HTTP) 通过抽象 Unix 域套接字连接服务器，而不使用网络。注意：netstat
+显示抽象套接字的路径时前面带有 "@" 字符，但 <path> 参数不应当带上这个
+前导字符。
+
+如果多次给出 \fI\-\-abstract\-unix\-socket\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --abstract-unix-socket socketpath https://example.com
+.fi
+
+另见 \fI\-\-unix\-socket\fP。
+.IP "\-\-alt\-svc <filename>"
+(HTTPS) 启用 alt\-svc 解析器。如果该文件名指向一个已存在的 alt\-svc
+缓存文件，就使用该文件。一次传输完成后，如果缓存被修改过，则再次保存
+到该文件名。
+
+给出一个空（长度为 0）的文件名可以避免加载/保存，让 curl 只在内存中
+处理缓存。
+
+你可能需要限制 umask，以防同一系统上的其他用户访问所创建的文件。
+
+如果多次使用该选项，curl 会从所有这些文件加载内容，但保存时使用最后
+一个。
+
+\fI\-\-alt\-svc\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl --alt-svc svc.txt https://example.com
+.fi
+
+另见 \fI\-\-resolve\fP 和 \fI\-\-connect\-to\fP。
+.IP "\-\-anyauth"
+(HTTP) 自动判定认证方式，并使用远端站点声称支持的最安全的方式。做法是
+先发出一次请求并检查响应头，因此可能引入一次额外的网络往返。使用该
+选项代替指定具体的认证方式，后者可以用 \fI\-\-basic\fP、
+\fI\-\-digest\fP、 \fI\-\-ntlm\fP 和 \fI\-\-negotiate\fP 来设置。
+
+如果你从 stdin 上传数据，不建议使用 \fI\-\-anyauth\fP，因为它可能
+需要把数据发送两次，而客户端必须能够回卷。若在从 stdin 上传时确实
+出现这种情况，上传操作会失败。
+
+与 \fI\-\-user\fP 一起使用。
+
+示例：
+.nf
+curl --anyauth --user me:pwd https://example.com
+.fi
+
+另见 \fI\-\-proxy\-anyauth\fP、 \fI\-\-basic\fP 和 \fI\-\-digest\fP。
+.IP "\-a, \-\-append"
+(FTP SFTP) 在上传中使用该选项时，curl 会把数据追加到目标文件而不是
+覆盖它。若远端文件不存在，则会创建它。注意某些 SFTP 服务器（包括
+OpenSSH）会忽略该标志。
+
+多次给出 \fI\-\-append\fP 不会产生额外效果。
+
+用 \-\-no-append 可再次禁用它。
+
+示例：
+.nf
+curl --upload-file local --append ftp://example.com/
+.fi
+
+另见 \fI\-\-range\fP 和 \fI\-\-continue\-at\fP。
+.IP "\-\-aws\-sigv4 <provider1[:prvdr2[:reg[:srv]]]>"
+(HTTP) 在传输中使用 AWS V4 签名认证。
+
+provider 参数是一个字符串，算法在创建发出的认证头时会用到它。
+
+region 参数是一个字符串，当端点中省略了区域名时，它指向资源集合的
+某个地理区域（region\-code）。
+
+service 参数是一个字符串，当端点中省略了服务名时，它指向某个云提供
+的功能（service\-code）。
+
+如果多次给出 \fI\-\-aws\-sigv4\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --aws-sigv4 "aws:amz:us-east-2:es" --user "key:secret" https://example.com
+.fi
+
+在 7.75.0 中加入。另见 \fI\-\-basic\fP 和 \fI\-\-user\fP。
+.IP "\-\-basic"
+(HTTP) 与远端主机使用 HTTP Basic 认证。这是默认方式，通常这个选项
+没有意义，除非你用它来覆盖先前设置的、采用其它认证方式的选项（例如
+\fI\-\-ntlm\fP、 \fI\-\-digest\fP 或 \fI\-\-negotiate\fP）。
+
+与 \fI\-\-user\fP 一起使用。
+
+多次给出 \fI\-\-basic\fP 不会产生额外效果。
+
+用 \-\-no-basic 可再次禁用它。
+
+示例：
+.nf
+curl -u name:password --basic https://example.com
+.fi
+
+另见 \fI\-\-proxy\-basic\fP。
+.IP "\-\-ca\-native"
+(TLS) 使用操作系统的原生 CA 存储来验证证书。
+
+该选项独立于在运行时或构建时设置的其他 CA 证书位置。那些位置是在
+原生 CA 存储之外额外搜索的。
+
+在 Windows 上，该选项对 OpenSSL 及其分支（LibreSSL、BoringSSL 等）
+有效（7.71.0 中加入）；当 libcurl 构建时启用了 Apple SecTrust，它在
+Apple OS 上也有效。（8.17.0 中加入）
+
+在 Windows、 Linux（Debian、 Ubuntu、 Gentoo、 Fedora、 RHEL）、
+macOS、 Android 和 iOS 上，该选项对 wolfSSL 有效。（8.3.0 中加入）
+
+该选项对 GnuTLS 有效（8.5.0 中加入），当 libcurl 构建时启用了它，
+也会使用 Apple SecTrust。（8.17.0 中加入）
+
+在 Windows、 macOS、 Android 和 iOS 上，该选项对 Rustls 有效。在
+Linux 上它等价于使用 Mozilla CA 证书包。与 Rustls 一起使用时，
+\fI只有\fP原生 CA 存储会被查询，而不会查询运行时或构建时设置的其他
+位置。（8.13.0 中加入）
+
+该选项目前对 Schannel 没有效果。Schannel 是微软的原生 TLS 库，
+默认使用原生 CA 存储进行验证，除非被 CA 证书位置设置覆盖。
+
+多次给出 \fI\-\-ca\-native\fP 不会产生额外效果。
+
+用 \-\-no-ca-native 可再次禁用它。
+
+示例：
+.nf
+curl --ca-native https://example.com
+.fi
+
+在 8.2.0 中加入。另见 \fI\-\-cacert\fP、 \fI\-\-capath\fP、
+\fI\-\-dump\-ca\-embed\fP、 \fI\-\-insecure\fP 和 \fI\-\-proxy\-ca\-native\fP。
+.IP "\-\-cacert <file>"
+(TLS) 使用指定的证书文件来验证对端。该文件可以包含多个 CA 证书。
+证书必须为 PEM 格式。curl 通常构建时带有用于此目的的默认文件，因此
+该选项一般用于改变那个默认文件。
+
+如果设置了名为 \(aqCURL_CA_BUNDLE\(aq 的环境变量且 TLS 后端不是
+Schannel，curl 会识别它并把给定路径当作 CA 证书包的路径。该选项会
+覆盖这个变量。
+
+(Windows) curl 会自动查找名为 \(aqcurl\-ca\-bundle.crt\(aq 的 CA 证书
+文件，它或者位于 curl.exe 所在目录，或者位于当前工作目录，或者位于
+PATH 沿途的任意文件夹中。
+
+curl 8.11.0 增加了一个构建时选项来禁用这一查找行为，并增加了另一个
+选项把查找限制在应用程序所在目录。
+
+(Schannel) 该选项在 Windows 7 或更高版本的 Schannel 上受支持（7.60.0
+中加入）。该选项是为与其它 SSL 引擎向后兼容而提供的；更好的做法是
+使用 Windows 的根证书存储（Schannel 的默认方式）。
+
+如果多次给出 \fI\-\-cacert\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --cacert CA-file.txt https://example.com
+.fi
+
+另见 \fI\-\-capath\fP、 \fI\-\-dump\-ca\-embed\fP 和 \fI\-\-insecure\fP。
+.IP "\-\-capath <dir>"
+(TLS) 使用指定的证书目录来验证对端。若 curl 是针对 OpenSSL 构建的，
+可以给出多个路径，用相应平台的分隔符分开（例如 Unix 风格平台上用
+"path1:path2:path3"，Windows 上用 "path1;path2;path3"）。
+
+证书必须为 PEM 格式；若 curl 是针对 OpenSSL 构建的，该目录必须已用
+OpenSSL 附带的 c_rehash 工具处理过。当 \fI\-\-cacert\fP 文件包含许多
+CA 证书时，使用 \fI\-\-capath\fP 可以让基于 OpenSSL 的 curl 建立
+SSL 连接更加高效。
+
+如果设置了该选项，默认的 capath 值会被忽略。
+
+如果多次给出 \fI\-\-capath\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --capath /local/directory https://example.com
+.fi
+
+另见 \fI\-\-cacert\fP、 \fI\-\-dump\-ca\-embed\fP 和 \fI\-\-insecure\fP。
+.IP "\-E, \-\-cert <certificate[:password]>"
+(TLS) 在用 HTTPS、 FTPS 或其它基于 SSL 的协议获取文件时，使用指定的
+客户端证书文件。证书必须为 PEM 格式。如果未指定可选的口令，则会在
+终端上询问。注意该选项假定证书文件是私钥与客户端证书的拼接。参见
+\fI\-\-cert\fP 和 \fI\-\-key\fP 以分别指定它们。
+
+在参数的 <certificate> 部分，必须把字符 \&":" 转义为 "\\:"，以免它
+被当作口令分隔符。同样，必须把双引号字符转义为 \\"，以免它被当作
+转义字符。
+
+如果 curl 是针对 OpenSSL 构建的，并且可用的引擎 pkcs11 或 pkcs11
+provider 存在，那么可以使用 PKCS#11 URI（RFC 7512）来指定位于
+PKCS#11 设备上的证书。以 "pkcs11:" 开头的字符串会被解释为 PKCS#11
+URI。若给出了 PKCS#11 URI 且此前未提供，则 \fI\-\-engine\fP 选项被设为
+"pkcs11"，\fI\-\-cert\-type\fP 选项被设为 "ENG" 或 "PROV"（取决于
+OpenSSL 版本）。
+
+如果 curl 是针对 GnuTLS 构建的，可以使用 PKCS#11 URI 指定位于
+PKCS#11 设备上的证书。以 "pkcs11:" 开头的字符串会被解释为 PKCS#11 URI。
+
+(Schannel) 客户端证书必须用指向证书存储的路径表达式来指定。（不支持
+加载 \fIPFX\fP；你可以先把它导入某个存储。）你可以用
+"<store location>\\<store name>\\<thumbprint>" 引用系统证书存储中的
+证书，例如 \fI"CurrentUser\\MY\\934a7ac6f8a5d579285a74fa61e19f23ddfe8d7a"\fP。
+指纹通常是一个 SHA\-1 十六进制字符串，可以在证书详情中看到。支持以下
+存储位置：\fICurrentUser\fP、 \fILocalMachine\fP、 \fICurrentService\fP、
+\fIServices\fP、 \fICurrentUserGroupPolicy\fP、
+\fILocalMachineGroupPolicy\fP 和 \fILocalMachineEnterprise\fP。
+
+如果多次给出 \fI\-\-cert\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --cert certfile --key keyfile https://example.com
+.fi
+
+另见 \fI\-\-cert\-type\fP、 \fI\-\-key\fP 和 \fI\-\-key\-type\fP。
+.IP "\-\-cert\-status"
+(TLS) 使用证书状态请求（又称 OCSP stapling）TLS 扩展来验证服务器
+证书的状态。
+
+如果启用该选项而服务器发来无效的（例如已过期的）响应，若响应表明
+服务器证书已被吊销，或者根本没有收到响应，则验证失败。
+
+该支持目前只在 OpenSSL 和 GnuTLS 后端中实现。
+
+多次给出 \fI\-\-cert\-status\fP 不会产生额外效果。
+
+用 \-\-no-cert-status 可再次禁用它。
+
+示例：
+.nf
+curl --cert-status https://example.com
+.fi
+
+另见 \fI\-\-pinnedpubkey\fP。
+.IP "\-\-cert\-type <type>"
+(TLS) 设置所提供客户端证书的类型。可识别的类型有 PEM、 DER、 ENG、
+PROV 和 P12。
+
+默认类型取决于 TLS 后端，通常是 PEM。对 Schannel 而言是 P12。若
+\fI\-\-cert\fP 是 pkcs11: URI，则默认类型为 ENG 或 PROV（取决于
+OpenSSL 版本）。
+
+如果多次给出 \fI\-\-cert\-type\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --cert-type PEM --cert file https://example.com
+.fi
+
+另见 \fI\-\-cert\fP、 \fI\-\-key\fP 和 \fI\-\-key\-type\fP。
+.IP "\-\-ciphers <list>"
+(TLS) 指定在连接协商 TLS 1.2（1.1、 1.0）时要使用的加密套件。
+加密套件列表必须给出有效的密码套件。密码套件的细节参见此网址：
+
+https://curl.se/docs/ssl\-ciphers.html
+
+如果多次给出 \fI\-\-ciphers\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256 https://example.com
+.fi
+
+另见 \fI\-\-tls13\-ciphers\fP、 \fI\-\-proxy\-ciphers\fP 和 \fI\-\-curves\fP。
+.IP "\-\-compressed"
+(HTTP) 使用 curl 所支持的某种算法请求压缩过的响应，并自动解压内容。
+
+保存时不会修改响应头，因此若它们日后被单独“解读”，看起来可能仍在说
+内容是（依然）压缩的，而事实上它已经被解压了。
+
+如果使用该选项而服务器发送了不支持的编码，curl 会报告错误。这只是一
+个请求而非命令；服务器可能发送也可能不发送压缩数据。
+
+\fB警告\fP：解压数据时，即使很小的传输也可能被膨胀成大量字节。
+
+多次给出 \fI\-\-compressed\fP 不会产生额外效果。
+
+用 \-\-no-compressed 可再次禁用它。
+
+示例：
+.nf
+curl --compressed https://example.com
+.fi
+
+另见 \fI\-\-compressed\-ssh\fP。
+.IP "\-\-compressed\-ssh"
+(SCP SFTP) 启用 SSH 压缩。这只是一个请求而非命令；服务器可能压缩也可能
+不压缩。这允许数据在链路上以压缩形式发送，并在接收端自动解压，从而
+节省带宽。
+
+多次给出 \fI\-\-compressed\-ssh\fP 不会产生额外效果。
+
+用 \-\-no-compressed-ssh 可再次禁用它。
+
+示例：
+.nf
+curl --compressed-ssh sftp://example.com/
+.fi
+
+另见 \fI\-\-compressed\fP。
+.IP "\-K, \-\-config <file>"
+指定一个文本文件，从其中读取 curl 参数。在该文本文件中找到的命令行
+参数就像是在命令行上给出的一样使用。
+
+选项及其参数必须在文件中写在同一行上，用空白、冒号或等号分隔。长
+选项名在配置文件中可以省略开头的双短横线，此时可以用冒号或等号作
+为分隔符。如果选项写成一个或两个短横线的形式，那么选项与其参数之间
+不能有冒号或等号。
+
+如果参数含有空白，或以冒号（:）或等号（=）开头，就必须用双引号括起来
+（形如 "like this"）。在双引号内可以使用以下转义序列：\\\\、 \\"、
+\\t、 \\n、 \\r 和 \\v。反斜杠后跟其它任何字母将被忽略。
+
+如果配置行中第一个非空白字符是 \(aq#\(aq，则该行被视为注释。
+
+在配置文件中每个物理行只写一个选项。单行长度不得超过 10 兆字节
+（自 8.2.0 起）。
+
+把 \fI\-\-config\fP 的文件名指定为减号 "\-"，可让 curl 从 stdin
+读取该文件。
+
+注意，要在配置文件中指定 URL，必须使用 \fI\-\-url\fP 选项，而不是
+仅仅把 URL 单独写在一行。它可能类似这样：
+
+.nf
+url = "https://curl.se/docs/"
+
+# \--\- 示例文件 \-\-
+# 这是一行注释
+url = "example.com"
+output = "curlhere.html"
+user\-agent = "superagent/1.0"
+
+# 再获取另一个 URL
+url = "example.com/docs/manpage.html"
+-O
+referer = "http://nowhereatall.example.com/"
+# \--\- 示例文件结束 \-\-
+.fi
+
+调用 curl 时，它（除非使用 \fI\-\-disable\fP）会检查是否存在默认配置
+文件，若找到则使用它，即便同时使用了 \fI\-\-config\fP。默认配置文件
+按以下顺序在下列位置查找：
+
+1) \fB"$CURL_HOME/.curlrc"\fP
+
+2) \fB"$XDG_CONFIG_HOME/curlrc"\fP（在 7.73.0 中加入）
+
+3) \fB"$HOME/.curlrc"\fP
+
+4) Windows：\fB"%USERPROFILE%\\.curlrc"\fP
+
+5) Windows：\fB"%APPDATA%\\.curlrc"\fP
+
+6) Windows：\fB"%USERPROFILE%\\Application Data\\.curlrc"\fP
+
+7) 非 Windows：用 getpwuid 查找主目录
+
+8) 在 Windows 上，若在上述顺序中没找到 \fI.curlrc\fP 文件，则检查
+curl 可执行文件所在目录中是否有该文件。
+
+在 Windows 上每个位置会检查两个文件名：\fI.curlrc\fP 和 \fI_curlrc\fP，
+优先使用前者。Windows 上较早的版本只检查 \fI_curlrc\fP。
+
+\fI\-\-config\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl --config file.txt https://example.com
+.fi
+
+另见 \fI\-\-disable\fP。
+.IP "\-\-connect\-timeout <seconds>"
+你允许 curl 的连接所占用的最长时间（秒）。这只限制连接阶段，因此如果
+curl 在给定时间内连上了就继续，否则退出。
+
+该选项接受小数值。小数值必须用点号（.）作为小数分隔符给出，而不是
+本地化的版本，即便本地可能使用其它分隔符。
+
+当 DNS 查找以及所请求的 TCP、 TLS 或 QUIC 握手完成时，连接阶段即视为
+结束。
+
+如果多次给出 \fI\-\-connect\-timeout\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --connect-timeout 20 https://example.com
+curl --connect-timeout 3.14 https://example.com
+.fi
+
+另见 \fI\-\-max\-time\fP。
+.IP "\-\-connect\-to <HOST1:PORT1:HOST2:PORT2>"
+对于本打算发往 "HOST1:PORT1" 的请求，改为连接到 "HOST2:PORT2"。
+该选项只用于建立网络连接。它\fI不\fP影响用于 TLS/SSL（例如 SNI、
+证书验证）或应用协议的主机名/端口号。
+
+\&"HOST1" 和 "PORT1" 可以是空字符串，表示任意主机或任意端口号。
+\&"HOST2" 和 "PORT2" 也可以是空字符串，表示使用请求原本的主机名和
+端口号。
+
+给该选项指定的主机名按字符串比较，因此它必须与请求 URL 中使用的
+名字相同。它可以是形如 \&"127.0.0.1" 的数字形式，也可以是形如
+"example.org" 的完整主机名。
+
+示例：不论端口号如何，把连接从 example.com 主机名重定向到 127.0.0.1：
+
+.nf
+curl \--connect\-to example.com::127.0.0.1: https://example.com/
+.fi
+
+示例：不论端口号如何，把所有主机名的连接重定向到 127.0.0.1：
+
+.nf
+curl \--connect\-to ::127.0.0.1: http://example.com/
+.fi
+
+\fI\-\-connect\-to\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl --connect-to example.com:443:example.net:8443 https://example.com
+.fi
+
+另见 \fI\-\-resolve\fP 和 \fI\-\-header\fP。
+.IP "\-C, \-\-continue\-at <offset>"
+从给定的字节偏移处继续先前的传输。给定的偏移是从源文件开头算起、
+在传输到目标之前被跳过的确切字节数。若与上传一起使用，curl 不会使用
+FTP 服务器的 SIZE 命令。
+
+用 "\-C \-" 让 curl 自动找出从哪里以及如何继续传输。它会利用给定的
+输出/输入文件来判断。
+
+用该选项进行 HTTP POST 或 PUT 上传时，功能不保证可用。HTTP 协议
+没有标准的、可互操作的续传上传，curl 使用一组头部来实现这一目的，
+它们已被证明对某些服务器有效，并保留下来供觉得有用的人使用。
+
+该命令行选项与 \fI\-\-range\fP 互斥：一次传输只能使用其中之一。
+
+\fI\-\-no\-clobber\fP 和 \fI\-\-remove\-on\-error\fP 选项不能与
+\fI\-\-continue\-at\fP 一起使用。
+
+如果多次给出 \fI\-\-continue\-at\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl -C - https://example.com
+curl -C 400 https://example.com
+.fi
+
+另见 \fI\-\-range\fP。
+.IP "\-b, \-\-cookie <data|filename>"
+(HTTP) 该选项有两个略有区别的发送 cookie 的功能。
+
+其一：直接给出要通过 Cookie 头发给 HTTP 服务器的确切数据。它应该是
+此前从服务器收到的 "Set\-Cookie:" 行中的数据。数据格式应为
+"NAME1=VALUE1; NAME2=VALUE2"。给出一组特定的 cookie 时，curl 会在
+所有发出的请求中明确地用该内容填充其 cookie 头。由于认证、重定向
+等原因发出了多个请求时，它们都会带上这个 cookie 头。
+
+其二：如果参数中没有使用 "=" 符号，则它被视为一个文件名，用来读取先前
+存储的 cookie。该选项同时会激活 cookie 引擎，使 curl 记录传入的
+cookie；如果你把它与 \fI\-\-location\fP 选项一起使用，或在同一次调用
+中进行多次 URL 传输，这会很有用。
+
+如果文件名是单个减号（"\-"），curl 从 stdin 读取内容。如果文件名是
+空字符串（""）且它是唯一的 cookie 输入，curl 会激活 cookie 引擎但
+不带任何 cookie。
+
+用来读取 cookie 的文件应采用纯 HTTP 头（Set\-Cookie 风格）或
+Netscape/Mozilla cookie 文件格式。
+
+用 \fI\-\-cookie\fP 指定的文件只用作输入。不会把 cookie 写入该文件。
+要存储 cookie，请使用 \fI\-\-cookie\-jar\fP 选项。
+
+如果你使用 Set\-Cookie 文件格式却没有指定域，那么该 cookie 不会被
+发送，因为域永远不匹配。要解决这一点，可以在 Set\-Cookie 行中设置
+一个域（这样做也包含子域），或者更好：使用 Netscape 格式。
+
+用户常常既想从文件读取 cookie，又想把更新后的 cookie 写回文件，因此
+在同一条命令行上同时使用 \fI\-\-cookie\fP 和 \fI\-\-cookie\-jar\fP
+是常见做法。
+
+如果 curl 构建时带 PSL（\fBPublic Suffix List\fP）支持，它会检测并
+丢弃那些为不允许拥有 cookie 的后缀域所指定的 cookie。如果 curl \fI没有\fP
+构建时带 PSL 支持，它就没有阻止超级 cookie 的能力。
+
+\fI\-\-cookie\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl -b "" https://example.com
+curl -b cookiefile https://example.com
+curl -b cookiefile -c cookiefile https://example.com
+curl -b name=Jane https://example.com
+.fi
+
+另见 \fI\-\-cookie\-jar\fP 和 \fI\-\-junk\-session\-cookies\fP。
+.IP "\-c, \-\-cookie\-jar <filename>"
+(HTTP) 指定在操作完成后 curl 把所有 cookie 写入哪个文件。curl 在操作
+结束时把内存 cookie 存储中的所有 cookie 写入给定文件。即使没有已知的
+cookie，也会创建一个文件，从而清除该文件中原有的 cookie。该文件使用
+Netscape cookie 文件格式。若把文件名设为单个减号 "\-"，则 cookie 写到
+stdout。
+
+用 \fI\-\-cookie\-jar\fP 指定的文件只用于输出。不会从该文件读取 cookie。
+要读取 cookie，请使用 \fI\-\-cookie\fP 选项。两个选项可以指定同一个
+文件。
+
+该命令行选项会激活 cookie 引擎，使 curl 记录并使用 cookie。
+\fI\-\-cookie\fP 选项同样会激活它。
+
+如果 cookie jar 无法创建或写入，整个 curl 操作不会失败，甚至不会清楚地
+报告错误。使用 \fI\-\-verbose\fP 会显示一条警告，但这就是你能得到的
+全部可见反馈，而这种情况可能是致命的。
+
+你可能需要限制 umask，以防同一系统上的其他用户访问所创建的文件。
+
+如果多次给出 \fI\-\-cookie\-jar\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl -c store-here.txt https://example.com
+curl -c store-here.txt -b read-these https://example.com
+.fi
+
+另见 \fI\-\-cookie\fP 和 \fI\-\-junk\-session\-cookies\fP。
+.IP "\-\-create\-dirs"
+与 \fI\-\-output\fP 选项一起使用时，curl 会按需创建所需的本地目录
+层次结构。该选项创建的是 \fI\-\-output\fP 选项中提到的目录与
+\fI\-\-output\-dir\fP 可能设置的路径组合出来的目录。若组合出的输出
+文件名不含目录，或它提到的目录已经存在，则不创建任何目录。
+
+在 Unix 风格文件系统上，创建的目录使用 0750 模式。
+
+若要在使用 FTP 或 SFTP 时创建远端目录，请试 \fI\-\-ftp\-create\-dirs\fP。
+
+多次给出 \fI\-\-create\-dirs\fP 不会产生额外效果。
+
+用 \-\-no-create-dirs 可再次禁用它。
+
+示例：
+.nf
+curl --create-dirs --output local/dir/file https://example.com
+.fi
+
+另见 \fI\-\-ftp\-create\-dirs\fP 和 \fI\-\-output\-dir\fP。
+.IP "\-\-create\-file\-mode <mode>"
+(SFTP SCP FILE) 当 curl 使用受支持的协议之一在远端创建文件时，该选项
+允许用户设置创建文件时所用的‘mode’，而不用默认的 0644。
+
+该选项接受一个八进制数作为参数。
+
+如果多次给出 \fI\-\-create\-file\-mode\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --create-file-mode 0777 -T localfile sftp://example.com/new
+.fi
+
+在 7.75.0 中加入。另见 \fI\-\-ftp\-create\-dirs\fP。
+.IP "\-\-crlf"
+(FTP SMTP) 上传时把换行符转换为回车加换行。对 \fBMVS (OS/390)\fP
+有用。
+
+多次给出 \fI\-\-crlf\fP 不会产生额外效果。
+
+用 \-\-no-crlf 可再次禁用它。
+
+示例：
+.nf
+curl --crlf -T file ftp://example.com/
+.fi
+
+另见 \fI\-\-use\-ascii\fP。
+.IP "\-\-crlfile <file>"
+(TLS) 提供一个 PEM 格式的文件，其中含有证书吊销列表，可以指定应被
+视为已吊销的对端证书。
+
+如果多次给出 \fI\-\-crlfile\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --crlfile rejects.txt https://example.com
+.fi
+
+另见 \fI\-\-cacert\fP 和 \fI\-\-capath\fP。
+.IP "\-\-curves <list>"
+(TLS) 按 RFC 8422 第 5.1 节设置在建立 SSL 会话期间使用的特定曲线。
+可以提供多种算法，用 ":" 分隔（例如 "X25519:P\-521"）。该参数在
+OpenSSL 的 "s_client" 和 "s_server" 工具中同样可用。
+
+\fI\-\-curves\fP 让基于 OpenSSL 的 curl 恰好用客户端所请求的（EC）
+曲线建立 SSL 连接，避免不透明的客户端/服务器协商。
+
+如果设置了该选项，OpenSSL 内建的默认曲线列表会被忽略。
+
+如果多次给出 \fI\-\-curves\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --curves X25519 https://example.com
+.fi
+
+在 7.73.0 中加入。另见 \fI\-\-ciphers\fP。
+.IP "\-d, \-\-data <data>"
+(HTTP MQTT) 以 POST 请求把指定的数据发送给 HTTP 服务器，就像浏览器中
+用户填写完 HTML 表单并按下提交按钮时那样。该选项让 curl 使用
+content\-type application/x\-www\-form\-urlencoded 把数据传给服务器。
+与 \fI\-\-form\fP 相比。
+
+\fI\-\-data\-raw\fP 几乎相同，但对 @ 字符没有特殊解释。若要发布纯二进制
+数据，应改用 \fI\-\-data\-binary\fP 选项。若要对表单字段的值做 URL
+编码，可以使用 \fI\-\-data\-urlencode\fP。
+
+若在同一命令行上多次使用其中任一选项，所指定的数据片段会以 & 符号
+分隔合并。因此，使用 \(aq\-d name=daniel \-d skill=lousy\(aq 会生成
+看起来像 \(aqname=daniel&skill=lousy\(aq 的 post 数据块。
+
+若数据以字母 @ 开头，其余部分应是一个文件名，用从中读取数据；或者
+是 \-，表示希望 curl 从 stdin 读取数据。因此，发布来自名为
+\(aqfoobar\(aq 文件的数据应写作 \fI\-\-data\fP @foobar。当 \fI\-\-data\fP
+被告知从这样的文件读取时，回车、换行和空字节都会被去掉。若不希望 @
+字符有特殊解释，请改用 \fI\-\-data\-raw\fP。
+
+该选项的数据会原封不动地传给服务器。curl 不会转换、修改或改进它。
+用户有责任提供形式正确的数据。
+
+\fI\-\-data\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl -d "name=curl" https://example.com
+curl -d "name=curl" -d "tool=cmdline" https://example.com
+curl -d @filename https://example.com
+.fi
+
+该选项与 \fI\-\-form\fP、 \fI\-\-head\fP 和 \fI\-\-upload\-file\fP 互斥。
+另见 \fI\-\-data\-binary\fP、 \fI\-\-data\-urlencode\fP 和
+\fI\-\-data\-raw\fP。
+.IP "\-\-data\-ascii <data>"
+(HTTP) 该选项只是 \fI\-\-data\fP 的别名。
+
+\fI\-\-data\-ascii\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl --data-ascii @file https://example.com
+.fi
+
+另见 \fI\-\-data\-binary\fP、 \fI\-\-data\-raw\fP 和
+\fI\-\-data\-urlencode\fP。
+.IP "\-\-data\-binary <data>"
+(HTTP) 完全按指定内容发布数据，不做任何额外处理。
+
+若数据以字母 @ 开头，其余部分应为文件名。\&"@\-" 让 curl 从 stdin
+读取数据。数据的发布方式与 \fI\-\-data\fP 类似，只是换行和回车会被
+保留，且从不做任何转换。
+
+与 \fI\-\-data\fP 一样，默认发送给服务器的 content\-type 是
+application/x\-www\-form\-urlencoded。若希望服务器把数据当作任意二进制
+数据处理，请把 content\-type 设为 octet\-stream：
+-H "Content\-Type: application/octet\-stream"。
+
+如果多次使用该选项，第一个之后的会像 \fI\-\-data\fP 中描述的那样追加
+数据。
+
+\fI\-\-data\-binary\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl --data-binary @filename https://example.com
+.fi
+
+另见 \fI\-\-data\-ascii\fP。
+.IP "\-\-data\-raw <data>"
+(HTTP) 类似 \fI\-\-data\fP 那样发布数据，但对 @ 字符没有特殊解释。
+
+\fI\-\-data\-raw\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl --data-raw "hello" https://example.com
+curl --data-raw "@at@at@" https://example.com
+.fi
+
+另见 \fI\-\-data\fP。
+.IP "\-\-data\-urlencode <data>"
+(HTTP) 发布数据，与其它 \fI\-\-data\fP 选项类似，区别在于本选项会进行
+URL 编码。
+
+为符合 CGI 规范，<data> 部分应以 \fIname\fP 开头，后跟一个分隔符和
+内容说明。<data> 部分可以用以下语法之一传给 curl：
+.RS
+.IP content
+对内容做 URL 编码后传递。只需注意内容中不要含有 "=" 或 "@" 符号，
+否则会与下面其它情形之一混淆。
+.IP =content
+对内容做 URL 编码后传递。前面的 "=" 符号不包含在数据中。
+.IP name=content
+对内容部分做 URL 编码后传递。注意 name 部分本身应当已经是 URL
+编码过的。
+.IP @filename
+从给定文件加载数据（含其中的换行），对该数据做 URL 编码，并在 POST
+中传递。用 "@\-" 让 curl 从 stdin 读取数据。
+.IP name@filename
+从给定文件加载数据（含其中的换行），对该数据做 URL 编码，并在 POST
+中传递。name 部分会被追加一个等号，结果为
+\fIname=urlencoded\-file\-content\fP。注意 name 应当已经是 URL 编码过的。
+.RE
+.IP
+
+\fI\-\-data\-urlencode\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl --data-urlencode name=val https://example.com
+curl --data-urlencode =encodethis https://example.com
+curl --data-urlencode name@file https://example.com
+curl --data-urlencode @fileonly https://example.com
+.fi
+
+另见 \fI\-\-data\fP 和 \fI\-\-data\-raw\fP。
+.IP "\-\-delegation <LEVEL>"
+(GSS/kerberos) 设置在涉及用户凭据时允许 curl 委派的级别。
+.RS
+.IP none
+不允许任何委派。
+.IP policy
+仅当 Kerberos 服务票据中设置了 OK\-AS\-DELEGATE 标志时才委派，这取决于
+realm 策略。
+.IP always
+无条件允许服务器委派。
+.RE
+.IP
+
+如果多次给出 \fI\-\-delegation\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --delegation "none" https://example.com
+.fi
+
+另见 \fI\-\-insecure\fP 和 \fI\-\-ssl\fP。
+.IP "\-\-digest"
+(HTTP) 启用 HTTP Digest 认证。该认证方案避免以明文在链路上发送密码。
+把它与普通的 \fI\-\-user\fP 选项一起使用以设置用户名和密码。
+
+多次给出 \fI\-\-digest\fP 不会产生额外效果。
+
+用 \-\-no-digest 可再次禁用它。
+
+示例：
+.nf
+curl -u name:password --digest https://example.com
+.fi
+
+另见 \fI\-\-user\fP、 \fI\-\-proxy\-digest\fP 和 \fI\-\-anyauth\fP。
+.IP "\-q, \-\-disable"
+若作为命令行上的\fB第一个\fP参数使用，则不读取也不使用 \fIcurlrc\fP
+配置文件。默认配置文件的查找路径详见 \fI\-\-config\fP。
+
+多次给出 \fI\-\-disable\fP 不会产生额外效果。
+
+用 \-\-no-disable 可再次禁用它。
+
+示例：
+.nf
+curl -q https://example.com
+.fi
+
+另见 \fI\-\-config\fP。
+.IP "\-\-disable\-eprt"
+(FTP) 进行主动 FTP 传输时禁用 EPRT 和 LPRT 命令的使用。curl 通常先
+尝试使用 EPRT 再使用 PORT，但有了该选项，它会直接使用 PORT。EPRT 是
+原始 FTP 协议的扩展，并非所有服务器都支持，但它能以更好的方式提供比
+传统 PORT 命令更多的功能。
+
+\fI\-\-eprt\fP 可用于显式地再次启用 EPRT，而 \fI\-\-no\-eprt\fP 是
+\fI\-\-disable\-eprt\fP 的别名。
+
+如果使用 IPv6 访问服务器，该选项无效，因为那时 EPRT 是必需的。
+
+禁用 EPRT 只会改变主动模式行为。若想切换到被动模式，需要不使用
+\fI\-\-ftp\-port\fP，或用 \fI\-\-ftp\-pasv\fP 强制指定。
+
+多次给出 \fI\-\-disable\-eprt\fP 不会产生额外效果。
+
+用 \-\-no-disable-eprt 可再次禁用它。
+
+示例：
+.nf
+curl --disable-eprt ftp://example.com/
+.fi
+
+另见 \fI\-\-disable\-epsv\fP 和 \fI\-\-ftp\-port\fP。
+.IP "\-\-disable\-epsv"
+(FTP) 进行被动 FTP 传输时禁用 EPSV 命令的使用。curl 通常先尝试使用
+EPSV 再使用 PASV，但有了该选项，它不会尝试 EPSV。
+
+\fI\-\-epsv\fP 可用于显式地再次启用 EPSV，而 \fI\-\-no\-epsv\fP 是
+\fI\-\-disable\-epsv\fP 的别名。
+
+如果服务器是 IPv6 主机，该选项无效，因为那时 EPSV 是必需的。
+
+禁用 EPSV 只会改变被动模式行为。若想切换到主动模式，需要使用
+\fI\-\-ftp\-port\fP。
+
+多次给出 \fI\-\-disable\-epsv\fP 不会产生额外效果。
+
+用 \-\-no-disable-epsv 可再次禁用它。
+
+示例：
+.nf
+curl --disable-epsv ftp://example.com/
+.fi
+
+另见 \fI\-\-disable\-eprt\fP 和 \fI\-\-ftp\-port\fP。
+.IP "\-\-disallow\-username\-in\-url"
+若传入的 URL 中含有用户名则以错误退出。当 URL 是在运行时给出的或类似
+情形时，这多半最有用。
+
+在 URL 中接受并使用凭据通常被视为安全隐患，因为它们很容易就这样泄露。
+
+多次给出 \fI\-\-disallow\-username\-in\-url\fP 不会产生额外效果。
+
+用 \-\-no-disallow-username-in-url 可再次禁用它。
+
+示例：
+.nf
+curl --disallow-username-in-url https://example.com
+.fi
+
+另见 \fI\-\-proto\fP。
+.IP "\-\-dns\-interface <interface>"
+(DNS) 通过给定的接口发送外发的 DNS 请求。该选项与 \fI\-\-interface\fP
+相对应（后者不影响 DNS）。给出的字符串必须是接口名（而不是地址）。
+
+如果多次给出 \fI\-\-dns\-interface\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --dns-interface eth0 https://example.com
+.fi
+
+\fI\-\-dns\-interface\fP 生效需要底层的 libcurl 构建时支持 c-ares。
+另见 \fI\-\-dns\-ipv4\-addr\fP 和 \fI\-\-dns\-ipv6\-addr\fP。
+.IP "\-\-dns\-ipv4\-addr <address>"
+(DNS) 发出 IPv4 DNS 请求时绑定到特定 IP 地址，使这些 DNS 请求从该
+地址发出。参数应是单个 IPv4 地址。
+
+如果多次给出 \fI\-\-dns\-ipv4\-addr\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --dns-ipv4-addr 10.1.2.3 https://example.com
+.fi
+
+\fI\-\-dns\-ipv4\-addr\fP 生效需要底层的 libcurl 构建时支持 c-ares。
+另见 \fI\-\-dns\-interface\fP 和 \fI\-\-dns\-ipv6\-addr\fP。
+.IP "\-\-dns\-ipv6\-addr <address>"
+(DNS) 发出 IPv6 DNS 请求时绑定到特定 IP 地址，使这些 DNS 请求从该
+地址发出。参数应是单个 IPv6 地址。
+
+如果多次给出 \fI\-\-dns\-ipv6\-addr\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --dns-ipv6-addr 2a04:4e42::561 https://example.com
+.fi
+
+\fI\-\-dns\-ipv6\-addr\fP 生效需要底层的 libcurl 构建时支持 c-ares。
+另见 \fI\-\-dns\-interface\fP 和 \fI\-\-dns\-ipv4\-addr\fP。
+.IP "\-\-dns\-servers <addresses>"
+(DNS) 设置要使用的 DNS 服务器列表，取代系统默认设置。IP 地址列表
+应用逗号分隔。也可以选择性地给出端口号，用冒号分隔附在 IP 地址
+之后。
+
+如果多次给出 \fI\-\-dns\-servers\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --dns-servers 192.168.0.1,192.168.0.2 https://example.com
+curl --dns-servers 10.0.0.1:53 https://example.com
+.fi
+
+\fI\-\-dns\-servers\fP 生效需要底层的 libcurl 构建时支持 c-ares。
+另见 \fI\-\-dns\-interface\fP 和 \fI\-\-dns\-ipv4\-addr\fP。
+.IP "\-\-doh\-cert\-status"
+(DNS) 与 \fI\-\-cert\-status\fP 相同，但用于 DoH（DNS\-over\-HTTPS）。
+
+使用证书状态请求（又称 OCSP stapling）TLS 扩展来验证 DoH 服务器
+证书的状态。
+
+如果启用该选项而 DoH 服务器发来无效的（例如已过期的）响应，若响应
+表明服务器证书已被吊销，或者根本没有收到响应，则验证失败。
+
+该支持目前只在 OpenSSL 和 GnuTLS 后端中实现。
+
+多次给出 \fI\-\-doh\-cert\-status\fP 不会产生额外效果。
+
+用 \-\-no-doh-cert-status 可再次禁用它。
+
+示例：
+.nf
+curl --doh-cert-status --doh-url https://doh.example https://example.com
+.fi
+
+在 7.76.0 中加入。另见 \fI\-\-doh\-insecure\fP。
+.IP "\-\-doh\-insecure"
+(DNS) 默认情况下，curl 对 DoH 服务器发起的每个连接都会在传输开始前
+验证其安全性。该选项让 curl 跳过验证步骤，不作检查直接继续。
+
+\fB警告\fP：使用该选项会使 DoH 传输和名称解析不安全。
+
+该选项等价于 \fI\-\-insecure\fP 和 \fI\-\-proxy\-insecure\fP，但仅用于
+DoH（DNS\-over\-HTTPS）。
+
+多次给出 \fI\-\-doh\-insecure\fP 不会产生额外效果。
+
+用 \-\-no-doh-insecure 可再次禁用它。
+
+示例：
+.nf
+curl --doh-insecure --doh-url https://doh.example https://example.com
+.fi
+
+在 7.76.0 中加入。另见 \fI\-\-doh\-url\fP、 \fI\-\-insecure\fP 和
+\fI\-\-proxy\-insecure\fP。
+.IP "\-\-doh\-url <URL>"
+(DNS) 指定用哪个 DNS\-over\-HTTPS（DoH）服务器来解析主机名，取代
+默认的名称解析机制。该 URL 必须是 HTTPS。
+
+由于名称查找是通过 SSL 进行的，你为传输设置的一些 SSL 选项同样适用于
+DoH。但证书验证设置不会被继承，而是通过 \fI\-\-doh\-insecure\fP 和
+\fI\-\-doh\-cert\-status\fP 单独控制。
+
+默认情况下，最初查找 DoH 服务器的 DNS 记录时会绕过 DoH。你可以用
+\fI\-\-resolve\fP 指定 DoH 服务器的 IP 地址来避免这一点。
+
+若 URL 使用空字符串 ""，该选项被取消设置。（在 7.85.0 中加入）
+
+如果多次给出 \fI\-\-doh\-url\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --doh-url https://doh.example https://example.com
+curl --doh-url https://doh.example --resolve doh.example:443:192.0.2.1 https://example.com
+.fi
+
+另见 \fI\-\-doh\-insecure\fP。
+.IP "\-\-dump\-ca\-embed"
+(TLS) 把 curl 内嵌的 CA 证书包写到标准输出，然后退出。
+
+如果 curl 构建时没有内嵌默认的 CA 证书包，输出为空。
+
+多次给出 \fI\-\-dump\-ca\-embed\fP 不会产生额外效果。
+
+用 \-\-no-dump-ca-embed 可再次禁用它。
+
+示例：
+.nf
+curl --dump-ca-embed
+.fi
+
+在 8.10.0 中加入。另见 \fI\-\-ca\-native\fP、 \fI\-\-cacert\fP、
+\fI\-\-capath\fP、 \fI\-\-proxy\-ca\-native\fP、 \fI\-\-proxy\-cacert\fP
+和 \fI\-\-proxy\-capath\fP。
+.IP "\-D, \-\-dump\-header <filename>"
+(HTTP FTP) 把收到的协议头写入指定文件。若没有收到任何头，使用该选项
+也会创建一个空文件。指定 "\-"（单个减号）作为文件名可把它写到
+stdout。
+
+从 curl 8.10.0 开始，指定 "%"（单个百分号）作为文件名会把输出写到
+stderr。
+
+用于 FTP 时，FTP 服务器的响应行被视为“头”，因此也会保存在其中。
+
+从 curl 8.11.0 开始，使用 \fI\-\-create\-dirs\fP 选项还可以为
+\fI\-\-dump\-header\fP 中给出的路径创建缺失的目录部分。
+
+在一组操作中进行多次传输时（即一个 \fI\-\-next\fP 子句中的那些
+URL），它们会被追加到同一个文件中，各次之间用一个空行分隔。
+
+如果多次给出 \fI\-\-dump\-header\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --dump-header store.txt https://example.com
+curl --dump-header - https://example.com -o save
+.fi
+
+另见 \fI\-\-output\fP。
+.IP "\-\-ech <config>"
+(HTTPS) 指定如何进行 ECH（Encrypted Client Hello）。
+
+<config> 允许的取值有：
+.RS
+.IP false
+不尝试 ECH。这是默认值。
+.IP grease
+发送一个 GREASE ECH 扩展
+.IP true
+在可能时尝试 ECH，但若未尝试 ECH 也不因此失败。
+（若尝试了 ECH 但失败，则连接失败。）
+.IP hard
+尝试 ECH，若无法做到则失败。ECH 只在 TLS 1.3 下有效，并且还需要
+使用 DoH 或在命令行上提供 ECHConfigList。
+.IP ecl:<b64val>
+用于 ECH 的 base64 编码的 ECHConfigList。
+.IP pn:<name>
+用于覆盖 ECHConfigList 中 "public_name" 字段的名字（仅在使用 OpenSSL
+TLS 支持时可用）
+.RE
+.IP
+大多数与 ECH 相关的错误都会导致错误 \fICURLE_ECH_REQUIRED\fP（101）。
+
+如果多次给出 \fI\-\-ech\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --ech true https://example.com
+.fi
+
+在 8.8.0 中加入。另见 \fI\-\-doh\-url\fP。
+.IP "\-\-egd\-file <file>"
+(TLS) 已废弃的选项（7.84.0 中加入）。在此之前，只有当 curl 构建为
+使用旧版本 OpenSSL 时它才有作用。
+
+指定 Entropy Gathering Daemon 套接字的路径名。该套接字用于为 SSL
+连接的随机引擎提供种子。
+
+如果多次给出 \fI\-\-egd\-file\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --egd-file /random/here https://example.com
+.fi
+
+另见 \fI\-\-random\-file\fP。
+.IP "\-\-engine <name>"
+(TLS) 选择用于密码运算的 OpenSSL 加密引擎。用 "\fI\-\-engine\fP list"
+打印构建时支持的引擎列表。注意并非所有引擎（也可能一个都没有）在
+运行时都可用。
+
+OpenSSL 中的“引擎”概念在 OpenSSL 3 中已被“provider”取代，该选项
+同样可以用来指定这类对象。
+
+如果多次给出 \fI\-\-engine\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --engine flavor https://example.com
+.fi
+
+另见 \fI\-\-ciphers\fP 和 \fI\-\-curves\fP。
+.IP "\-\-etag\-compare <file>"
+(HTTP) 用给定文件中读到的特定 ETag 发送自定义的 If\-None\-Match 头，
+从而发出一次有条件的 HTTP 请求。
+
+为得到正确结果，请确保指定文件中只有一行，内容是所需的 ETag。不存在
+或为空的文件被视为空 ETag。
+
+先用选项 \fI\-\-etag\-save\fP 保存响应中的 ETag，然后用本选项在后续
+请求中与之比较。
+
+本选项只能配合单个 URL 使用。
+
+如果多次给出 \fI\-\-etag\-compare\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --etag-compare etag.txt https://example.com
+.fi
+
+在 7.68.0 中加入。另见 \fI\-\-etag\-save\fP 和 \fI\-\-time\-cond\fP。
+.IP "\-\-etag\-save <file>"
+(HTTP) 把 HTTP ETag 保存到指定文件。ETag 是一个与缓存相关的响应头，
+通常在响应中返回。本选项只能配合单个 URL 使用。
+
+若服务器没有发送 ETag，则创建一个空文件。
+
+在许多情况下，你希望在请求中使用已有的 etag 以避免再次下载同一资源，
+同时若 etag 确实发生了变化也要保存新的 etag，做法是在同一条命令行上
+用同一个文件名同时使用两个 etag 选项 \fI\-\-etag\-save\fP 和
+\fI\-\-etag\-compare\fP。
+
+从 curl 8.12.0 开始，使用 \fI\-\-create\-dirs\fP 选项还可以为
+\fI\-\-etag\-save\fP 中给出的路径创建缺失的目录部分。
+
+如果多次给出 \fI\-\-etag\-save\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --etag-save storetag.txt https://example.com
+.fi
+
+在 7.68.0 中加入。另见 \fI\-\-etag\-compare\fP。
+.IP "\-\-expect100\-timeout <seconds>"
+(HTTP) 当 curl 在请求中发出 Expects: 100\-continue 头时，你允许 curl
+等待 100\-continue 响应的最长时间（秒）。curl 默认等待一秒。该选项
+接受小数值。当 curl 停止等待时，它会像收到响应一样继续。
+
+小数值必须用点号（"."）作为小数分隔符给出，而不是本地化的版本，
+即便本地可能使用其它分隔符。
+
+如果多次给出 \fI\-\-expect100\-timeout\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --expect100-timeout 2.5 -T file https://example.com
+.fi
+
+另见 \fI\-\-connect\-timeout\fP。
+.IP "\-f, \-\-fail"
+(HTTP) 对于返回 400 或更高 HTTP 响应码的 HTTP 传输，以错误码 22 失败，
+并且完全不输出响应体。
+
+在正常情况下，当 HTTP 服务器无法提供文档时，它会返回一个说明此事的
+文本体（通常还描述了原因等）以及一个 4xx HTTP 响应码。该命令行选项
+阻止 curl 输出该数据，而是提前返回错误 22。默认情况下，curl 不把
+HTTP 响应码视为失败。
+
+若想既得到错误码又保存内容，请改用 \fI\-\-fail\-with\-body\fP。
+
+这种方法并非万无一失，有些情况下不成功的响应码会漏过去，尤其是在
+涉及认证时（响应码 401 和 407）。
+
+多次给出 \fI\-\-fail\fP 不会产生额外效果。
+
+用 \-\-no-fail 可再次禁用它。
+
+示例：
+.nf
+curl --fail https://example.com
+.fi
+
+该选项与 \fI\-\-fail\-with\-body\fP 互斥。
+另见 \fI\-\-fail\-with\-body\fP 和 \fI\-\-fail\-early\fP。
+.IP "\-\-fail\-early"
+在检测到第一个传输错误时失败并退出。
+
+当在命令行上用 curl 进行多次传输时，它会尝试逐个处理给出的每个 URL。
+默认情况下，若给出了多个 URL，curl 会忽略错误，最后一个 URL 的成功
+决定 curl 返回的错误码。早期的失败会被后续成功的传输“掩盖”。
+
+使用该选项后，curl 会在第一个失败的传输上返回错误，与命令行上给出的
+URL 数量无关。这样脚本之类的工具就不会漏掉任何传输失败。
+
+该选项并不隐含 \fI\-\-fail\fP，后者是因服务器的 HTTP 状态码而使传输
+失败。不过你可以把两者组合起来使用，但要注意 \fI\-\-fail\fP 不是全局
+选项，因此受 \fI\-\-next\fP 限制。
+
+该选项是全局选项，不必为每次使用 \fI\-\-next\fP 而指定。
+
+多次给出 \fI\-\-fail\-early\fP 不会产生额外效果。
+
+用 \-\-no-fail-early 可再次禁用它。
+
+示例：
+.nf
+curl --fail-early https://example.com https://two.example
+.fi
+
+另见 \fI\-\-fail\fP 和 \fI\-\-fail\-with\-body\fP。
+.IP "\-\-fail\-with\-body"
+(HTTP) 在服务器错误（HTTP 响应码为 400 或更高）时返回错误。在正常
+情况下，当 HTTP 服务器无法提供文档时，它会返回一个说明此事的 HTML
+文档（通常还描述了原因等）。该选项允许 curl 输出并保存该内容，同时
+也返回错误 22。
+
+这是 \fI\-\-fail\fP 的替代选项，在相同情形下使 curl 失败，但不保存
+内容。
+
+多次给出 \fI\-\-fail\-with\-body\fP 不会产生额外效果。
+
+用 \-\-no-fail-with-body 可再次禁用它。
+
+示例：
+.nf
+curl --fail-with-body https://example.com
+.fi
+
+该选项与 \fI\-\-fail\fP 互斥。
+在 7.76.0 中加入。另见 \fI\-\-fail\fP 和 \fI\-\-fail\-early\fP。
+.IP "\-\-false\-start"
+(TLS) 目前没有 TLS 后端支持该特性。
+
+在 TLS 握手中使用提前发送（false start）。提前发送是一种模式：TLS
+客户端在验证服务器的 Finished 消息之前就开始发送应用数据，从而在执行
+完整握手时节省一次往返。
+
+多次给出 \fI\-\-false\-start\fP 不会产生额外效果。
+
+用 \-\-no-false-start 可再次禁用它。
+
+示例：
+.nf
+curl --false-start https://example.com
+.fi
+
+另见 \fI\-\-tcp\-fastopen\fP。
+.IP "\-\-follow"
+(HTTP) 指示 curl 跟随 HTTP 重定向，并按照 HTTP 规范在跟随重定向时
+使用 \fI\-\-request\fP 设置的自定义请求方法。
+
+用 \fI\-\-request\fP 设置的方法字符串会用于状态码 307 或 308 之后的
+后续请求，但对 301、 302 和 303 可能被重置为 GET。
+
+这与 \fI\-\-location\fP 略有不同，因为后者无论响应码如何总是在所有
+后续请求中设置自定义方法。
+
+用 \fI\-\-proto\-redir\fP 限制允许跟随重定向的协议。
+
+多次给出 \fI\-\-follow\fP 不会产生额外效果。
+
+用 \-\-no-follow 可再次禁用它。
+
+示例：
+.nf
+curl -X POST --follow https://example.com
+.fi
+
+在 8.16.0 中加入。另见 \fI\-\-request\fP、 \fI\-\-location\fP、
+\fI\-\-proto\-redir\fP 和 \fI\-\-max\-redirs\fP。
+.IP "\-F, \-\-form <name=content>"
+(HTTP SMTP IMAP) 对 HTTP 协议族，模拟一个用户按下提交按钮的已填写
+表单。这使 curl 按 RFC 2388 使用 Content\-Type multipart/form\-data
+POST 数据。
+
+对 SMTP 和 IMAP 协议，它会组合出一封要发送的 multipart 邮件。
+
+这支持上传二进制文件等。若要强制使‘content’部分为文件，在文件名前
+加 @ 符号。若只想从文件获取 content 部分，则在文件名前加符号 <。
+@ 与 < 的区别在于：@ 使文件作为文件上传附加在 post 中，而 < 则创建
+一个文本字段，并从文件中取得该文本字段的内容。
+
+用单个 "\-" 作为文件名可从 stdin 而不是文件读取内容。这对 @ 和 <
+两种写法都适用。使用 stdin 时，curl 会先把内容缓存在内存中，以确定
+其大小并允许可能的重发。若用某个命名非普通文件（如命名管道之类）
+定义某个部分的数据，则不做缓冲，而是在传输时读取；由于传输开始前
+无法得知完整大小，这类数据由 HTTP 以分块方式发送，并被 IMAP 拒绝。
+
+示例：向 HTTP 服务器发送一幅图像，其中‘profile’是表单字段名，输入
+文件为 \fBportrait.jpg\fP：
+
+.nf
+curl \-F profile=@portrait.jpg https://example.com/upload.cgi
+.fi
+
+示例：把你的姓名和鞋码作为两个文本字段发送给服务器：
+
+.nf
+curl \-F name=John \-F shoesize=11 https://example.com/
+.fi
+
+示例：把你的文章作为一个文本字段发送给服务器。把它作为普通文本字段
+发送，但内容从本地文件取得：
+
+.nf
+curl \-F "story=<hugefile.txt" https://example.com/
+.fi
+
+你也可以用 "type=" 告诉 curl 使用哪种 Content\-Type，方式类似：
+
+.nf
+curl \-F "web=@index.html;type=text/html" example.com
+.fi
+
+或者
+
+.nf
+curl \-F "name=daniel;type=text/foo" example.com
+.fi
+
+你还可以通过设置 filename= 明确更改文件上传部分的 filename 字段，
+例如：
+
+.nf
+curl \-F "file=@localfile;filename=nameinpost" example.com
+.fi
+
+如果 filename/path 中含有 \(aq,\(aq 或 \(aq;\(aq，必须像下面这样用
+双引号括起来：
+
+.nf
+curl \-F "file=@\\"local,file\\";filename=\\"name;in;post\\"" \\
+    https://example.com
+.fi
+
+或者
+
+.nf
+curl \-F \(aqfile=@"local,file";filename="name;in;post"\(aq \\
+    https://example.com
+.fi
+
+注意，如果 filename/path 用双引号括起来了，那么文件名中的任何双引号
+或反斜杠都必须用反斜杠转义。
+
+非文件数据若含有分号、首尾空格或开头的双引号，也必须加引号：
+
+.nf
+curl \-F \(aqcolors="red; green; blue";type=text/x\-myapp\(aq \\
+   https://example.com
+.fi
+
+你可以通过设置 headers= 给该字段添加自定义头，例如
+
+.nf
+curl \-F "submit=OK;headers=\\"X\-submit\-type: OK\\"" example.com
+.fi
+
+或者
+
+.nf
+curl \-F "submit=OK;headers=@headerfile" example.com
+.fi
+
+headers= 关键字可以出现多次，上面关于加引号的注意事项同样适用。当
+头从文件读取时，空行和以 \(aq#\(aq 开头的行会被忽略；每个头都可以
+在两个单词之间折行，续行以一个空格开头；嵌入的回车和行尾空格会被
+去掉。下面是一个头文件内容的示例：
+
+.nf
+# This file contains two headers.
+X\-header\-1: this is a header
+
+# The following header is folded.
+X\-header\-2: this is
+ another header
+.fi
+
+为支持发送 multipart 邮件，语法扩展如下：
+
+- name 可以省略：等号是参数的第一个字符，
+
+- 若数据以 \(aq(\(aq 开头，这表示开始一个新的 multipart：其后可以跟
+一个内容类型说明。
+
+- multipart 可以用 \(aq=)\(aq 参数结束。
+
+示例：下面的命令发送一封 SMTP mime 邮件，其中包含一个由两种可选格式
+（纯文本和 HTML）组成的内嵌部分，并附带一个文本文件：
+
+.nf
+curl \-F \(aq=(;type=multipart/alternative\(aq \\
+     \-F \(aq=plain text message\(aq \\
+     \-F \(aq= <body>HTML message</body>;type=text/html\(aq \\
+     \-F \(aq=)\(aq \-F \(aq=@textfile.txt\(aq ... smtp://example.com
+.fi
+
+可以使用 encoder= 对数据进行传输编码。可用的编码有 \fIbinary\fP 和
+\fI8bit\fP，它们除了添加相应的 Content\-Transfer\-Encoding 头之外
+什么也不做；\fI7bit\fP 只用传输错误拒绝 8 位字符；\fIquoted\-printable\fP
+和 \fIbase64\fP 按相应的方案编码数据，把行长限制为 76 个字符。
+
+示例：发送一封 multipart 邮件，含一段 quoted\-printable 文本消息和一个
+base64 编码的附件：
+
+.nf
+curl \-F \(aq=text message;encoder=quoted\-printable\(aq \\
+     \-F \(aq=@localfile;encoder=base64\(aq ... smtp://example.com
+.fi
+
+\fI\-\-form\fP 可以在命令行上使用多次。
+
+示例：
+.nf
+curl --form "name=curl" --form "file=@loadthis" https://example.com
+.fi
+
+该选项与 \fI\-\-data\fP、 \fI\-\-head\fP 和 \fI\-\-upload\-file\fP 互斥。
+另见 \fI\-\-data\fP、 \fI\-\-form\-string\fP 和 \fI\-\-form\-escape\fP。
+.IP "\-\-form\-escape"
+(HTTP IMAP SMTP) 传递多部分表单字段和文件的名称时使用反斜杠转义，
+而不是百分号编码。
+
+如果多次提供 \fI\-\-form\-escape\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --form-escape -F \&'field\\name=curl' -F \&'file=@load"this' https://example.com
+.fi
+
+7.81.0 新增。另见 \fI\-\-form\fP。
+.IP "\-\-form\-string <name=string>"
+(HTTP SMTP IMAP) 与 \fI\-\-form\fP 类似，但指定名称参数的值字符串
+按字面使用。值中开头的 @ 和 < 字符，以及值中的 ";type=" 字符串
+都没有特殊含义。如果字符串值有可能意外触发 \fI\-\-form\fP 的
+@ 或 < 特性，请优先使用本选项而不是 \fI\-\-form\fP。
+
+\fI\-\-form\-string\fP 可以在命令行中使用多次。
+
+示例：
+.nf
+curl --form-string "name=data" https://example.com
+.fi
+
+另见 \fI\-\-form\fP。
+.IP "\-\-ftp\-account <data>"
+(FTP) 当 FTP 服务器在收到用户名和密码之后又索要"账号数据"时，
+该数据通过 ACCT 命令发送。
+
+如果多次提供 \fI\-\-ftp\-account\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --ftp-account "mr.robot" ftp://example.com/
+.fi
+
+另见 \fI\-\-user\fP。
+.IP "\-\-ftp\-alternative\-to\-user <command>"
+(FTP) 如果使用 USER 和 PASS 命令进行认证失败，则发送该命令。
+通过 FTPS 使用客户端证书连接到 Tumbleweed 的安全传输服务器时，
+使用 "SITE AUTH" 会让服务器从证书中获取用户名。
+
+如果多次提供 \fI\-\-ftp\-alternative\-to\-user\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --ftp-alternative-to-user "U53r" ftp://example.com
+.fi
+
+另见 \fI\-\-ftp\-account\fP 和 \fI\-\-user\fP。
+.IP "\-\-ftp\-create\-dirs"
+(FTP SFTP) 当 FTP 或 SFTP 的 URL 或操作使用了服务器上当前不存在的
+路径时，curl 的标准行为是失败。使用本选项时，curl 会尝试创建
+缺失的目录。
+
+多次提供 \fI\-\-ftp\-create\-dirs\fP 不会产生额外效果。
+可以用 \-\-no-ftp-create-dirs 再次禁用它。
+
+示例：
+.nf
+curl --ftp-create-dirs -T file ftp://example.com/remote/path/file
+.fi
+
+另见 \fI\-\-create\-dirs\fP。
+.IP "\-\-ftp\-method <method>"
+(FTP) 控制 curl 应当使用哪种方法来访问 FTP(S) 服务器上的文件。
+method 参数应当是以下选项之一：
+.RS
+.IP multicwd
+对给定 URL 中的每一段路径分别执行一次 CWD 操作。对于较深的
+层次结构，这意味着要发送许多命令。RFC 1738 规定应当这样做。
+这是默认行为，但也是最慢的行为。
+.IP nocwd
+完全不执行 CWD。curl 执行 SIZE、RETR、STOR 等命令，并把完整
+路径交给服务器。这种方式速度最快。
+.IP singlecwd
+用完整的目标目录执行一次 CWD，然后以"正常"方式操作文件
+（与 multicwd 情形相同）。它比 "nocwd" 更符合规范一些，
+但又没有 "multicwd" 的全部代价。
+.RE
+.IP
+
+如果多次提供 \fI\-\-ftp\-method\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --ftp-method multicwd ftp://example.com/dir1/dir2/file
+curl --ftp-method nocwd ftp://example.com/dir1/dir2/file
+curl --ftp-method singlecwd ftp://example.com/dir1/dir2/file
+.fi
+
+另见 \fI\-\-list\-only\fP。
+.IP "\-\-ftp\-pasv"
+(FTP) 对数据连接使用被动模式。被动模式是内部默认行为，但使用
+本选项可以覆盖之前设置的 \fI\-\-ftp\-port\fP 选项。
+
+强制被动模式实际上是无法撤销的，此时你必须改为再次强制设置
+正确的 \fI\-\-ftp\-port\fP。
+
+被动模式意味着 curl 先尝试 EPSV 命令，然后才是 PASV，
+除非使用了 \fI\-\-disable\-epsv\fP。
+
+多次提供 \fI\-\-ftp\-pasv\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --ftp-pasv ftp://example.com/
+.fi
+
+本选项与 \fI\-\-ftp\-port\fP 互斥。
+另见 \fI\-\-disable\-epsv\fP。
+.IP "\-P, \-\-ftp\-port <address>"
+(FTP) 用 FTP 连接时，反转默认的发起方/监听方角色。本选项使
+curl 使用主动模式。此时 curl 命令服务器回连到客户端指定的
+地址和端口，而被动模式则是要求服务器设置一个 IP 地址和端口
+供其连接。<address> 应当是以下之一：
+.RS
+.IP interface
+例如 \fBeth0\fP，指定要使用哪个接口的 IP 地址（仅 Unix）
+.IP "IP address"
+例如 \fB192.168.10.1\fP，指定确切的 IP 地址
+.IP hostname
+例如 \fBmy.host.domain\fP，指定主机
+.IP -
+让 curl 选用与控制连接所使用的相同的 IP 地址。这是推荐的选择。
+.RE
+.IP
+用 \fI\-\-ftp\-pasv\fP 可禁用 PORT 的使用。通过使用
+\fI\-\-disable\-eprt\fP 可禁用尝试用 EPRT 命令代替 PORT。
+EPRT 基本上就是 PORT 的增强版。
+
+你也可以在地址右侧追加 ":[start]\-[end]"，告诉 curl 要使用
+哪个 TCP 端口范围。也就是说，你指定的是一个端口范围，从较小的
+编号到较大的编号。单个编号也可以，但请注意这样会增加失败
+的风险，因为该端口可能不可用。
+
+
+如果多次提供 \fI\-\-ftp\-port\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl -P - ftp:/example.com
+curl -P eth0 ftp:/example.com
+curl -P 192.168.0.2 ftp:/example.com
+.fi
+
+另见 \fI\-\-ftp\-pasv\fP 和 \fI\-\-disable\-eprt\fP。
+.IP "\-\-ftp\-pret"
+(FTP) 在 PASV（以及 EPSV）之前发送 PRET 命令。某些 FTP 服务器，
+主要是 drftpd，在被动模式下进行目录列表以及上传和下载时都要求
+这个非标准命令。
+
+多次提供 \fI\-\-ftp\-pret\fP 不会产生额外效果。
+可以用 \-\-no-ftp-pret 再次禁用它。
+
+示例：
+.nf
+curl --ftp-pret ftp://example.com/
+.fi
+
+另见 \fI\-\-ftp\-port\fP 和 \fI\-\-ftp\-pasv\fP。
+.IP "\-\-ftp\-skip\-pasv\-ip"
+(FTP) 当 curl 建立数据连接时，不使用服务器在响应 curl 的 PASV
+命令时建议的 IP 地址，而是复用它已用于控制连接的同一个
+IP 地址。
+
+本选项默认启用（7.74.0 新增）。
+
+如果使用 PORT、EPRT 或 EPSV 而非 PASV，本选项无效。
+
+多次提供 \fI\-\-ftp\-skip\-pasv\-ip\fP 不会产生额外效果。
+可以用 \-\-no-ftp-skip-pasv-ip 再次禁用它。
+
+示例：
+.nf
+curl --ftp-skip-pasv-ip ftp://example.com/
+.fi
+
+另见 \fI\-\-ftp\-pasv\fP。
+.IP "\-\-ftp\-ssl\-ccc"
+(FTP) 使用 CCC（Clear Command Channel）。在认证之后关闭
+SSL/TLS 层。控制通道通信的其余部分不再加密。这使 NAT 路由器
+能够跟踪 FTP 会话。默认模式是被动模式。
+
+多次提供 \fI\-\-ftp\-ssl\-ccc\fP 不会产生额外效果。
+可以用 \-\-no-ftp-ssl-ccc 再次禁用它。
+
+示例：
+.nf
+curl --ftp-ssl-ccc ftps://example.com/
+.fi
+
+另见 \fI\-\-ssl\fP 和 \fI\-\-ftp\-ssl\-ccc\-mode\fP。
+.IP "\-\-ftp\-ssl\-ccc\-mode <active/passive>"
+(FTP) 设置 CCC 模式。被动模式不发起关闭，而是等待服务器来关闭，
+并且不回复服务器发来的关闭。主动模式则发起关闭并等待服务器的
+回复。
+
+多次提供 \fI\-\-ftp\-ssl\-ccc\-mode\fP 不会产生额外效果。
+可以用 \-\-no-ftp-ssl-ccc-mode 再次禁用它。
+
+示例：
+.nf
+curl --ftp-ssl-ccc-mode active --ftp-ssl-ccc ftps://example.com/
+.fi
+
+另见 \fI\-\-ftp\-ssl\-ccc\fP。
+.IP "\-\-ftp\-ssl\-control"
+(FTP) FTP 登录要求使用 SSL/TLS，传输时使用明文。这样可以实现
+安全的认证，但传输的数据不加密以提高效率。如果服务器不支持
+SSL/TLS，则传输失败。
+
+多次提供 \fI\-\-ftp\-ssl\-control\fP 不会产生额外效果。
+可以用 \-\-no-ftp-ssl-control 再次禁用它。
+
+示例：
+.nf
+curl --ftp-ssl-control ftp://example.com
+.fi
+
+另见 \fI\-\-ssl\fP。
+.IP "\-G, \-\-get"
+(HTTP) 使用本选项时，所有通过 \fI\-\-data\fP、\fI\-\-data\-binary\fP
+或 \fI\-\-data\-urlencode\fP 指定的数据都会用于 HTTP GET 请求，
+而不是原本会使用的 POST 请求。curl 会把提供的数据作为查询
+字符串追加到 URL 之后。
+
+如果与 \fI\-\-head\fP 一起使用，则 POST 数据改为随 HEAD 请求
+追加到 URL 之后。
+
+多次提供 \fI\-\-get\fP 不会产生额外效果。
+可以用 \-\-no-get 再次禁用它。
+
+示例：
+.nf
+curl --get https://example.com
+curl --get -d "tool=curl" -d "age=old" https://example.com
+curl --get -I -d "tool=curl" https://example.com
+.fi
+
+另见 \fI\-\-data\fP 和 \fI\-\-request\fP。
+.IP "\-g, \-\-globoff"
+关闭 URL 的通配功能。设置本选项后，你可以指定包含 {}[] 字符的
+URL，而不让 curl 自身去解释它们。请注意这些字符并非通常合法的
+URL 内容，但按照 URI 标准它们应当被编码。
+
+curl 在 URL 中使用时会检测数值形式的 IPv6 地址并将其排除在
+该处理之外，因此仍然可以直接使用它们而不必禁用通配功能。
+
+多次提供 \fI\-\-globoff\fP 不会产生额外效果。
+可以用 \-\-no-globoff 再次禁用它。
+
+示例：
+.nf
+curl -g "https://example.com/{[]}}}}"
+.fi
+
+另见 \fI\-\-config\fP 和 \fI\-\-disable\fP。
+.IP "\-\-happy\-eyeballs\-timeout\-ms <ms>"
+设置 Happy Eyeballs 的超时时间。
+
+Happy Eyeballs 是一种算法，尝试为双栈主机同时连接 IPv4 和 IPv6
+地址，并让 IPv6 提前指定数量的毫秒。如果在该时间内无法连上
+IPv6 地址，则并行尝试连接 IPv4 地址。先建立起来的那个连接
+被采用。
+
+建议的有用取值范围有限。Happy Eyeballs RFC 6555 中说：
+"建议将各次连接尝试间隔 150\-250 毫秒，以在人为因素与网络负载
+之间取得平衡。" libcurl 当前默认使用 200 毫秒。Firefox 和 Chrome
+当前默认使用 300 毫秒。
+
+如果多次提供 \fI\-\-happy\-eyeballs\-timeout\-ms\fP，则使用最后
+设置的值。
+
+示例：
+.nf
+curl --happy-eyeballs-timeout-ms 500 https://example.com
+.fi
+
+另见 \fI\-\-max\-time\fP 和 \fI\-\-connect\-timeout\fP。
+.IP "\-\-haproxy\-clientip <ip>"
+(HTTP) 在连接开始时，在 HAProxy PROXY protocol v1 头部中设置一个
+客户端 IP。
+
+对于合法的请求，IPv4 地址必须表示为恰好 4 个整数，每个都在
+[0..255] 范围内（含端点），以十进制书写，之间用恰好一个点号
+分隔。数字前面不允许有前导零，以免与八进制数混淆。IPv6 地址
+必须表示为 4 位十六进制数字（大小写均可），各组之间用冒号
+分隔，允许出现一个双冒号序列来代替最长的连续零区间。解码后
+的位数总数必须恰好为 128 位。
+
+除此之外，客户端 IP 可以接受任意字符串并照常发送。
+
+如果同时使用了 \fI\-\-haproxy\-protocol\fP，本选项会取代它，
+无需同时指定两个标志。
+
+如果多次提供 \fI\-\-haproxy\-clientip\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --haproxy-clientip $IP
+.fi
+
+8.2.0 新增。另见 \fI\-\-proxy\fP。
+.IP "\-\-haproxy\-protocol"
+(HTTP) 在连接开始时发送 HAProxy PROXY protocol v1 头部。某些负载
+均衡器和反向代理使用它来标明客户端的真实 IP 地址和端口。
+
+本选项主要用于向需要该头部的服务发送测试请求时。
+
+多次提供 \fI\-\-haproxy\-protocol\fP 不会产生额外效果。
+可以用 \-\-no-haproxy-protocol 再次禁用它。
+
+示例：
+.nf
+curl --haproxy-protocol https://example.com
+.fi
+
+另见 \fI\-\-proxy\fP。
+.IP "\-I, \-\-head"
+(HTTP FTP FILE) 只取回头部。HTTP 服务器提供 HEAD 命令，本选项
+用它只获取文档的头部。当用于 FTP 或 FILE URL 时，curl 只显示
+文件大小和最后修改时间。
+
+多次提供 \fI\-\-head\fP 不会产生额外效果。
+可以用 \-\-no-head 再次禁用它。
+
+示例：
+.nf
+curl -I https://example.com
+.fi
+
+另见 \fI\-\-get\fP、\fI\-\-verbose\fP 和 \fI\-\-trace\-ascii\fP。
+.IP "\-H, \-\-header <header/@file>"
+(HTTP IMAP SMTP) 额外加入发送信息中的头部。在 HTTP 请求中使用时，
+它被添加到常规请求头部里。
+
+对于用 \fI\-\-form\fP 选项构造的 IMAP 或 SMTP MIME 上传邮件，
+它会被前置到生成的 MIME 文档中，实际上相当于把它放在邮件的
+全局层级上。它不影响原始上传的邮件。
+
+你可以指定任意数量的额外头部。请注意，如果你要添加一个与 curl
+内部使用的某个头部同名的自定义头部，那么外部设置的头部会取代
+内部的那个。这允许你做出比 curl 通常行为更 tricksome 的事情。
+在完全清楚自己在做什么之前，不应替换内部设置的头部。要移除
+某个内部头部，只需在冒号右侧给出不带内容的替换值，例如：
+\-H "Host:"。如果你发送的是无值的自定义头部，那么其头部必须
+以分号结尾，例如 \-H \&"X\-Custom\-Header;"，以发送
+"X\-Custom\-Header:"。
+
+curl 会确保你添加或替换的每个头部都带有正确的行尾标记，因此
+你\fB不\fP应把该标记作为头部内容的一部分：不要添加换行符或
+回车符，它们只会把事情弄乱。curl 会原样传递你给出的字符串，
+不做任何过滤或其他安全处理，其中也包括空白字符和控制字符。
+
+本选项可以采用 @filename 形式的参数，此时会为输入文件中的每一行
+添加一个头部。使用 @\- 可让 curl 从标准输入读取头部文件。
+
+请注意，大多数反垃圾邮件工具会检查若干 MIME 邮件头部的存在
+与取值，其中包括 "From:"、"To:"、"Date:" 和 "Subject:" 等，
+应当用本选项添加这些头部。
+
+若要向 HTTP 代理发送自定义头部，你需要使用 \fI\-\-proxy\-header\fP。
+
+
+在带请求体的 HTTP 请求中传递 "Transfer\-Encoding: chunked" 头部，
+会让 curl 使用分块编码发送数据。
+
+\fB警告\fP：用本选项设置的头部会出现在所有 HTTP 请求中 ——
+即使在跟随重定向之后也是如此，例如指定了 \fI\-\-location\fP 时。
+这可能导致头部被发送到原始主机之外的其他主机，因此在跟随重定向
+时应谨慎使用敏感的头部。
+
+在跟随重定向到其他源时，"Authorization:" 和 "Cookie:" 头部明确
+\fI不会\fP被继续传递，除非使用了 \fI\-\-location\-trusted\fP。
+
+\fI\-\-header\fP 可以在命令行中使用多次。
+
+示例：
+.nf
+curl -H "X-First-Name: Joe" https://example.com
+curl -H "User-Agent: yes-please/2000" https://example.com
+curl -H "Host:" https://example.com
+curl -H @headers.txt https://example.com
+.fi
+
+另见 \fI\-\-user\-agent\fP、\fI\-\-referer\fP 和
+\fI\-\-proxy\-header\fP。
+.IP "\-h, \-\-help <subject>"
+使用帮助。为作为可选参数给出的主题提供帮助信息。
+
+如果不提供参数，curl 显示最重要的命令行参数。
+
+该参数可以是 \fBcategory\fP（类别），也可以是
+\fBcommand line option\fP（命令行选项）。提供类别时，curl
+显示该类别内的所有命令行选项。指定类别 "all" 可列出所有
+可用选项。
+
+如果指定 "category"，curl 会显示所有可用的帮助类别。
+
+如果所给主题其实是一个已知的命令行选项——可以是单破折号加
+单字母的短格式，也可以是双破折号加较长名字的长格式——
+curl 会在终端显示该选项的帮助文本。
+
+某些选项的帮助输出非常长。
+
+如果给出的命令行选项不被认识，curl 会说明这一点。
+
+示例：
+.nf
+curl --help all
+curl --help --insecure
+curl --help -f
+.fi
+
+另见 \fI\-\-verbose\fP。
+.IP "\-\-hostpubmd5 <md5>"
+(SFTP SCP) 传入一个包含 32 个十六进制数字的字符串。该字符串应当
+是远程主机公钥的 128 位 \fBMD5\fP 校验和，除非校验和匹配，
+否则 curl 会拒绝与该主机的连接。
+
+如果多次提供 \fI\-\-hostpubmd5\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --hostpubmd5 e5c1c49020640a5ab0f2034854c321a8 sftp://example.com/
+.fi
+
+另见 \fI\-\-hostpubsha256\fP。
+.IP "\-\-hostpubsha256 <sha256>"
+(SFTP SCP) 传入一个字符串，其中包含远程主机公钥的 Base64 编码
+SHA256 哈希。除非哈希匹配，否则 curl 会拒绝与该主机的连接。
+
+此特性要求 libcurl 使用 libssh2 构建，对其它 SSH 后端无效。
+
+如果多次提供 \fI\-\-hostpubsha256\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --hostpubsha256 NDVkMTQxMGQ1ODdmMjQ3MjczYjAyOTY5MmRkMjVmNDQ= sftp://example.com/
+.fi
+
+7.80.0 新增。另见 \fI\-\-hostpubmd5\fP。
+.IP "\-\-hsts <filename>"
+(HTTPS) 为本次传输启用 HSTS。如果该文件名指向一个已存在的
+HSTS 缓存文件，就使用该文件。传输完成后，如果缓存被修改过，
+则再次保存到该文件名。
+
+如果 curl 被要求对涉及 HSTS 缓存中已有主机名的传输使用 HTTP://，
+它会把传输升级为使用 HTTPS。每个 HSTS 缓存条目都有各自的生存
+期，超过之后就不再进行这种升级。
+
+指定空字符串文件名（长度为 零）可避免加载/保存，让 curl 只在
+内存中处理 HSTS。
+
+你可能需要限制 umask，以防同一系统上的其他用户访问所创建的
+文件。
+
+如果多次使用本选项，curl 会从所有文件中加载内容，但保存时
+只使用最后一个文件。
+
+\fI\-\-hsts\fP 可以在命令行中使用多次。
+
+示例：
+.nf
+curl --hsts cache.txt https://example.com
+.fi
+
+7.74.0 新增。另见 \fI\-\-proto\fP。
+.IP "\-\-http0.9"
+(HTTP) 接受 HTTP 0.9 版本的响应。
+
+HTTP/0.9 是不带头部的响应，因此你也可以用它连接非 HTTP 服务器
+并得到响应，因为 curl 只是在允许时透明地降级。
+
+HTTP/0.9 默认禁用（7.66.0 新增）。
+
+多次提供 \fI\-\-http0.9\fP 不会产生额外效果。
+可以用 \-\-no-http0.9 再次禁用它。
+
+示例：
+.nf
+curl --http0.9 https://example.com
+.fi
+
+另见 \fI\-\-http1.1\fP、\fI\-\-http2\fP 和 \fI\-\-http3\fP。
+.IP "\-0, \-\-http1.0"
+(HTTP) 使用 HTTP 1.0 版本，而不是使用其内部偏好的 HTTP 版本。
+
+多次提供 \fI\-\-http1.0\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --http1.0 https://example.com
+.fi
+
+本选项与 \fI\-\-http1.1\fP、\fI\-\-http2\fP、
+\fI\-\-http2\-prior\-knowledge\fP 和 \fI\-\-http3\fP 互斥。
+另见 \fI\-\-http0.9\fP 和 \fI\-\-http1.1\fP。
+.IP "\-\-http1.1"
+(HTTP) 使用 HTTP 1.1 版本。对于 HTTP:// URL 这是默认版本。
+
+多次提供 \fI\-\-http1.1\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --http1.1 https://example.com
+.fi
+
+本选项与 \fI\-\-http1.0\fP、\fI\-\-http2\fP、
+\fI\-\-http2\-prior\-knowledge\fP 和 \fI\-\-http3\fP 互斥。
+另见 \fI\-\-http1.0\fP 和 \fI\-\-http0.9\fP。
+.IP "\-\-http2"
+(HTTP) 使用 HTTP/2。
+
+对于 HTTPS，这意味着 curl 在 TLS 握手中协商 HTTP/2。curl
+默认这样做。
+
+对于 HTTP，这意味着 curl 尝试用 Upgrade: 请求头部把请求升级
+到 HTTP/2。
+
+当 curl 在 HTTPS 上使用 HTTP/2 时，即使规范要求 TLS 1.2 或更高
+版本，它本身也不会坚持这一点。用户可以用 \fI\-\-tlsv1.2\fP
+添加该版本要求。
+
+多次提供 \fI\-\-http2\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --http2 https://example.com
+.fi
+
+要使 \fI\-\-http2\fP 生效，底层的 libcurl 必须构建为支持 HTTP/2。
+本选项与 \fI\-\-http1.1\fP、\fI\-\-http1.0\fP、
+\fI\-\-http2\-prior\-knowledge\fP 和 \fI\-\-http3\fP 互斥。
+另见 \fI\-\-http1.1\fP、\fI\-\-http3\fP、\fI\-\-no\-alpn\fP
+和 \fI\-\-proxy\-http2\fP。
+.IP "\-\-http2\-prior\-knowledge"
+(HTTP) 直接以 HTTP/2 发起非 TLS 的 HTTP 请求，不经过 HTTP/1.1
+的 Upgrade。它要求事先已知服务器支持 HTTP/2。HTTPS 请求仍然
+按标准方式在 TLS 握手中协商协议版本后使用 HTTP/2。
+
+自 8.10.0 起，若对 HTTPS 请求设置了本选项，则提供给服务器的
+应用层协议版本（ALPN）只有 HTTP/2。在此之前同时提供 HTTP/1.1
+和 HTTP/2。
+
+多次提供 \fI\-\-http2\-prior\-knowledge\fP 不会产生额外效果。
+可以用 \-\-no-http2-prior-knowledge 再次禁用它。
+
+示例：
+.nf
+curl --http2-prior-knowledge https://example.com
+.fi
+
+要使 \fI\-\-http2\-prior\-knowledge\fP 生效，底层的 libcurl 必须
+构建为支持 HTTP/2。本选项与 \fI\-\-http1.1\fP、
+\fI\-\-http1.0\fP、\fI\-\-http2\fP 和 \fI\-\-http3\fP 互斥。
+另见 \fI\-\-http2\fP 和 \fI\-\-http3\fP。
+.IP "\-\-http3"
+(HTTP) 尝试用 HTTP/3 访问 URL 中的主机，但若 HTTP/3 连接建立
+失败或过慢，则回退到较早的 HTTP 版本。HTTP/3 只适用于 HTTPS，
+不适用于 HTTP URL。
+
+当你确知或怀疑目标在给定主机和端口上使用 HTTP/3 时，本选项
+让你可以避开用 Alt-Svc 方式升级到 HTTP/3。
+
+当被要求使用 HTTP/3 时，curl 会稍作延迟后另外尝试使用较旧的
+HTTP 版本，因此若 HTTP/3 传输失败或过慢，curl 仍会尝试用较旧的
+HTTP 版本继续。回退过程会执行 HTTP/1 与 HTTP/2 之间的常规协商。
+
+想要类似功能但\fI不\fP带回退时，请使用 \fI\-\-http3\-only\fP。
+
+curl 无法通过任何代理使用 HTTP/3。
+
+多次提供 \fI\-\-http3\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --http3 https://example.com
+.fi
+
+要使 \fI\-\-http3\fP 生效，底层的 libcurl 必须构建为支持 HTTP/3。
+本选项与 \fI\-\-http1.1\fP、\fI\-\-http1.0\fP、\fI\-\-http2\fP、
+\fI\-\-http2\-prior\-knowledge\fP 和 \fI\-\-http3\-only\fP 互斥。
+7.66.0 新增。另见 \fI\-\-http1.1\fP 和 \fI\-\-http2\fP。
+.IP "\-\-http3\-only"
+(HTTP) 指示 curl 对 URL 中的主机使用 HTTP/3，不回退到较早的
+HTTP 版本。HTTP/3 只能用于 HTTPS，不能用于 HTTP URL。对 HTTP
+使用本选项会触发错误。
+
+当你确知目标在给定主机和端口上使用 HTTP/3 时，本选项让你可以
+避开用 Alt-Svc 方式升级到 HTTP/3。
+
+如果无法建立 QUIC 连接，本选项会使 curl 失败，它不会自行尝试
+其它 HTTP 版本。想要带回退的类似功能请使用 \fI\-\-http3\fP。
+
+多次提供 \fI\-\-http3\-only\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --http3-only https://example.com
+.fi
+
+要使 \fI\-\-http3\-only\fP 生效，底层的 libcurl 必须构建为
+支持 HTTP/3。本选项与 \fI\-\-http1.1\fP、\fI\-\-http1.0\fP、
+\fI\-\-http2\fP、\fI\-\-http2\-prior\-knowledge\fP 和
+\fI\-\-http3\fP 互斥。7.88.0 新增。另见 \fI\-\-http1.1\fP、
+\fI\-\-http2\fP 和 \fI\-\-http3\fP。
+.IP "\-\-ignore\-content\-length"
+(FTP HTTP) 对于 HTTP，忽略 Content-Length 头部。这对运行
+Apache 1.x 的服务器尤其有用，它对大于 2 GB 的文件会报告错误的
+Content-Length。
+
+对于 FTP，这让 curl 在下载文件前跳过 SIZE 命令以确定大小。
+
+多次提供 \fI\-\-ignore\-content\-length\fP 不会产生额外效果。
+可以用 \-\-no-ignore-content-length 再次禁用它。
+
+示例：
+.nf
+curl --ignore-content-length https://example.com
+.fi
+
+另见 \fI\-\-ftp\-skip\-pasv\-ip\fP。
+.IP "\-k, \-\-insecure"
+(TLS SFTP SCP) 默认情况下，curl 所建立的每个安全连接都会在传输
+开始前经过安全验证。本选项让 curl 跳过验证步骤，不作检查直接
+继续。
+
+当本选项未用于使用 TLS 的协议时，curl 会在继续之前验证服务器
+的 TLS 证书：证书包含与 URL 中主机名相匹配的正确名称，且证书
+由证书库中某个 CA 证书签发。更多细节参见此在线资源：
+\fBhttps://curl.se/docs/sslcerts.html\fP
+
+对于 SFTP 和 SCP，本选项让 curl 跳过 \fIknown_hosts\fP 验证。
+\fIknown_hosts\fP 是通常存放在用户主目录 ".ssh" 子目录中的
+文件，其中包含主机名及其公钥。
+
+\fB警告\fP：使用本选项会使传输不安全。
+
+当 curl 使用安全协议时，它会信任响应，并允许存储 HSTS 和
+Alt-Svc 信息供以后使用。使用 \fI\-\-insecure\fP 可能让 curl
+信任并使用来自恶意服务器的这���信息。
+
+多次提供 \fI\-\-insecure\fP 不会产生额外效果。
+可以用 \-\-no-insecure 再次禁用它。
+
+示例：
+.nf
+curl --insecure https://example.com
+.fi
+
+另见 \fI\-\-proxy\-insecure\fP、\fI\-\-cacert\fP 和
+\fI\-\-capath\fP。
+.IP "\-\-interface <name>"
+使用指定的接口执行操作。可以填写接口名、IP 地址或主机名。如果
+你想更精确，可以使用以下特殊语法：
+.RS
+.IP if!<name>
+接口名。如果给出的名称与某个已存在的接口不匹配，curl 返回
+错误 45。
+.IP host!<name>
+IP 地址或主机名。
+.IP ifhost!<interface>!<host>
+接口名以及 IP 地址或主机名。该语法需要 libcurl 8.9.0 或更高版本。
+
+如果给出的名称与某个已存在的接口不匹配，curl 返回错误 45。
+.RE
+.IP
+在 Windows 上，curl 不支持为本选项使用网络接口名称。
+
+如果提供的是主机名，那么该名称解析操作\fB不\fP使用
+DNS-over-HTTPS，即使设置了 \fI\-\-doh\-url\fP。
+
+在 Linux 上，本选项可用于指定 \fBVRF\fP（Virtual Routing and
+Forwarding）设备，但该二进制文件需要设置 \fBCAP_NET_RAW\fP
+能力，或者以 root 身份运行。
+
+如果多次提供 \fI\-\-interface\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --interface eth0 https://example.com
+curl --interface "host!10.0.0.1" https://example.com
+curl --interface "if!enp3s0" https://example.com
+.fi
+
+另见 \fI\-\-dns\-interface\fP。
+.IP "\-\-ip\-tos <string>"
+设置 IPv4 的服务类型（TOS）或 IPv6 的流量类别。
+
+<string> 允许的值可以是 1 到 255 之间的数值，或以下之一：
+
+CS0, CS1, CS2, CS3, CS4, CS5, CS6, CS7, AF11, AF12, AF13, AF21, AF22, AF23,
+AF31, AF32, AF33, AF41, AF42, AF43, EF, VOICE\-ADMIT, ECT1, ECT0, CE, LE,
+LOWCOST, LOWDELAY, THROUGHPUT, RELIABILITY, MINCOST
+
+如果多次提供 \fI\-\-ip\-tos\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --ip-tos CS5 https://example.com
+.fi
+
+8.9.0 新增。另见 \fI\-\-tcp\-nodelay\fP 和
+\fI\-\-vlan\-priority\fP。
+.IP "\-\-ipfs\-gateway <URL>"
+(IPFS) 指定用于 IPFS 和 IPNS URL 的网关。不指定本选项时，
+curl 会检查是否设置了 IPFS_GATEWAY 环境变量，或者是否存在保存
+网关 URL 的 "~/.ipfs/gateway" 文件。
+
+如果你运行着本地 IPFS 节点，该网关默认位于
+\&"http://localhost:8080"。一个完整的示例 URL 看起来像这样：
+
+.nf
+curl \--ipfs\-gateway http://localhost:8080 \\
+   ipfs://bafybeigagd5nmnn2iys2f3
+.fi
+
+有许多公开的 IPFS 网关。例如参见：
+https://ipfs.github.io/public\-gateway\-checker/
+
+如果你选择使用远程网关，需要清楚你是完全信任该网关的。对于
+你自己托管的本地网关，这也许没问题。但使用远程网关时，可能
+存在恶意行为者返回与你请求不符的数据、窥探甚至干扰你的请求。
+使用 curl 时你可能察觉不到这一点。一种缓解办法是选择"无需信任"
+的网关。这意味着数据由你在本地验证。请查阅关于可信与无需信任
+的文档页面：
+https://docs.ipfs.tech/reference/http/gateway/#trusted\-vs\-trustless
+
+如果多次提供 \fI\-\-ipfs\-gateway\fP，则使用最后设置的值。
+
+示例：
+.nf
+curl --ipfs-gateway https://example.com ipfs://
+.fi
+
+8.4.0 新增。另见 \fI\-\-help\fP 和 \fI\-\-manual\fP。
+.IP "\-4, \-\-ipv4"
+解析主机名时只使用 IPv4 地址，例如不去尝试 IPv6。
+
+多次提供 \fI\-\-ipv4\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --ipv4 https://example.com
+.fi
+
+本选项与 \fI\-\-ipv6\fP 互斥。
+另见 \fI\-\-http1.1\fP 和 \fI\-\-http2\fP。
+.IP "\-6, \-\-ipv6"
+解析主机名时只使用 IPv6 地址，例如不去尝试 IPv4。
+
+你的解析器可能会对仅请求 IPv6 的解析作出回应，返回为兼容性
+而包含"映射"IPv4 地址的 IPv6 地址。已知 macOS 会这样做。
+
+多次提供 \fI\-\-ipv6\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --ipv6 https://example.com
+.fi
+
+本选项与 \fI\-\-ipv4\fP 互斥。
+另见 \fI\-\-http1.1\fP 和 \fI\-\-http2\fP。
+.IP "\-\-json <data>"
+(HTTP) 在 POST 请求中把指定的 JSON 数据发送给 HTTP 服务器。
+\fI\-\-json\fP 是传递以下三个选项的快捷方式：
+
+.nf
+\-\-data\-binary [arg]
+\-\-header "Content\-Type: application/json"
+\-\-header "Accept: application/json"
+.fi
+
+传入的数据是否确实是 JSON、语法是否正确，\fB不会\fP有任何校验。
+
+如果数据以字母 @ 开头，其余部分应当是读取数据的文件名，或者
+是单个短横线（\-），表示让 curl 从标准输入读取数据。因此，
+要提交名为 \(aqfoobar\(aq 的文件中的数据，可以写成
+\fI\-\-json\fP @foobar；要改为从标准输入读取数据，则使用
+\fI\-\-json\fP @\-。
+
+如果本选项在同一命令行中使用多次，额外的数据片段会在发送前
+与之前的数据拼接在一起。
+
+本选项设置的头部照例可以用 \fI\-\-header\fP 覆盖。
+
+\fI\-\-json\fP 可以在命令行中使用多次。
+
+示例：
+.nf
+curl --json '{ "drink": "coffee" }' https://example.com
+curl --json '{ "drink":' --json ' "coffee" }' https://example.com
+curl --json @prepared https://example.com
+curl --json @- https://example.com < json.txt
+.fi
+
+本选项与 \fI\-\-form\fP、\fI\-\-head\fP 和 \fI\-\-upload\-file\fP
+互斥。7.82.0 新增。另见 \fI\-\-data\-binary\fP 和
+\fI\-\-data\-raw\fP。
+.IP "\-j, \-\-junk\-session\-cookies"
+(HTTP) 当 curl 被要求从指定文件读取 cookie 时，本选项使其
+丢弃所有会话 cookie。其效果等同于开始了一个新会话。
+典型的浏览器在关闭时会丢弃会话 cookie。
+
+会话 cookie 是没有设置过期时间的 cookie，它们只打算
+在“一个会话”期间存在。
+
+多次提供 \fI\-\-junk\-session\-cookies\fR 不会产生额外效果。
+可用 \-\-no-junk-session-cookies 再次禁用它。
+
+示例:
+.nf
+curl --junk-session-cookies -b cookies.txt https://example.com
+.fi
+
+另见 \fI\-\-cookie\fR 和 \fI\-\-cookie\-jar\fR。
+.IP "\-\-keepalive\-cnt <integer>"
+设置 TCP 在放弃连接之前可以发送但未收到响应的 keepalive
+探测的最大次数。此选项通常与 \fI\-\-keepalive\-time\fR 一起使用。
+
+本选项在 Linux、*BSD/macOS、Windows >=10.0.16299、Solaris 11.4
+以及较新的 AIX、HP\-UX 等系统上受支持。若使用
+\fI\-\-no\-keepalive\fR，则本选项无效。
+
+若未指定，本选项默认为 9。
+
+若多次提供 \fI\-\-keepalive\-cnt\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --keepalive-cnt 3 https://example.com
+.fi
+
+自 8.9.0 起加入。另见 \fI\-\-keepalive\-time\fR 和
+\fI\-\-no\-keepalive\fR。
+.IP "\-\-keepalive\-time <seconds>"
+设置连接在发送 keepalive 探测之前可以保持空闲的时间，
+以及各个 keepalive 探测之间的时间间隔。目前在提供
+“TCP_KEEPIDLE”和“TCP_KEEPINTVL”套接字选项的操作系统上
+有效（即 Linux、*BSD/macOS、Windows、Solaris 以及较新的
+AIX、HP\-UX 等）。
+
+keepalive 由 TCP 协议栈用于检测空闲连接上的网络中断。
+在宣告连接断开之前允许丢失的 keepalive 探测次数取决于操作系统，
+通常为 8（*BSD/macOS/AIX）、9（Linux/AIX）或 5/10（Windows），
+该数目可以通过指定 curl 选项 “keepalive\-cnt” 来改变。
+请注意，若使用 \fI\-\-no\-keepalive\fR，则本选项无效。
+
+若未指定，本选项默认为 60 秒。
+
+若多次提供 \fI\-\-keepalive\-time\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --keepalive-time 20 https://example.com
+.fi
+
+另见 \fI\-\-no\-keepalive\fR、\fI\-\-keepalive\-cnt\fR 和
+\fI\-\-max\-time\fR。
+.IP "\-\-key <key>"
+(TLS SCP SFTP) 私钥文件名。允许你在这个单独的文件中提供
+你的私钥。对于 SSH，若未指定，curl 会按顺序尝试下列候选:
+\&"~/.ssh/id_rsa"、"~/.ssh/id_dsa"、"./id_rsa"、"./id_dsa"。
+
+如果 curl 是基于 OpenSSL 库构建的，并且有 pkcs11 引擎或
+pkcs11 provider 可用，那么可以使用 PKCS#11 URI (RFC 7512)
+来指定位于 PKCS#11 设备中的私钥。以 “pkcs11:” 开头的字符串
+会被解释为 PKCS#11 URI。若提供了 PKCS#11 URI，则在未指定时
+\fI\-\-engine\fR 选项被设为 “pkcs11”，\fI\-\-key\-type\fR 选项
+被设为 “ENG” 或 “PROV”（取决于 OpenSSL 版本）。
+
+如果 curl 是基于 Schannel 构建的，那么对 TLS 协议（HTTPS 等）
+本选项会被忽略。该后端要求私钥已经存在于密钥链或包含证书的
+PKCS#12 文件中。
+
+若多次提供 \fI\-\-key\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --cert certificate --key here https://example.com
+.fi
+
+另见 \fI\-\-key\-type\fR 和 \fI\-\-cert\fR。
+.IP "\-\-key\-type <type>"
+(TLS) 私钥文件类型。指定你所提供的 \fI\-\-key\fR 私钥属于
+哪一种类型。支持 DER、PEM 和 ENG。若未指定，则假定为 PEM。
+
+若多次提供 \fI\-\-key\-type\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --key-type DER --key here https://example.com
+.fi
+
+另见 \fI\-\-key\fR。
+.IP "\-\-knownhosts <file>"
+(SCP SFTP) 进行 SCP 和 SFTP 传输时，curl 会自动检查一个
+数据库，其中保存有它曾经使用过的所有主机的标识信息，用以验证
+它所连接的主机与此前相同。主机密钥就保存在这样的
+known hosts 文件中。curl 默认使用用户主目录下的
+~/.ssh/known_hosts。
+
+本选项允许用户指定用于核对主机的特定文件。
+
+known hosts 检查可以通过 \fI\-\-insecure\fR 禁用，但这会使
+传输变得不安全，强烈不建议这样做。
+
+若多次提供 \fI\-\-knownhosts\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --knownhosts filename --key here https://example.com
+.fi
+
+自 8.17.0 起加入。另见 \fI\-\-hostpubsha256\fR、
+\fI\-\-hostpubmd5\fR、\fI\-\-insecure\fR 和 \fI\-\-key\fR。
+.IP "\-\-krb <level>"
+(FTP) 已废弃的选项（自 8.17.0 起加入）。它已不再有任何功能。
+
+启用并使用 Kerberos 认证。级别必须给出，应为
+“clear”、“safe”、“confidential” 或 “private” 之一。
+若使用不属于这些的级别，则使用 “private”。
+
+若多次提供 \fI\-\-krb\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --krb clear ftp://example.com/
+.fi
+
+要使 \fI\-\-krb\fR 生效，需要底层的 libcurl 构建时支持 Kerberos。
+另见 \fI\-\-delegation\fR 和 \fI\-\-ssl\fR。
+.IP "\-\-libcurl <file>"
+把本选项附加到任何普通的 curl 命令行上，你会得到一段
+使用 libcurl 的 C 源代码被写入该文件，它所做的操作与
+你的命令行操作等价。
+
+本选项是全局选项，不必为每次使用 \fI\-\-next\fR 都单独指定。
+
+若多次提供 \fI\-\-libcurl\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --libcurl client.c https://example.com
+.fi
+
+另见 \fI\-\-verbose\fR。
+.IP "\-\-limit\-rate <speed>"
+指定你希望 curl 使用的最大传输速率（无论下载还是上传）。
+如果你使用的是带宽有限的管道，并希望传输不要占满全部带宽，
+本功能就很有用。可以让它比原本的速度更慢。
+
+除非附加了后缀，给出的速度以字节/秒为单位。
+附加 \(aqk\(aq 或 \(aqK\(aq 表示以千字节计，
+\(aqm\(aq 或 \(aqM\(aq 表示以兆字节计，
+\(aqg\(aq 或 \(aqG\(aq 表示以吉字节计。
+这些后缀（k、M、G、T、P）基于 1024。例如 1k 就是 1024。
+示例：200K、3m 和 1G。
+
+限速逻辑通过对传输速度取平均的方式工作，使其在若干秒的
+时间段内不超过设定的阈值。
+
+如果你同时使用 \fI\-\-speed\-limit\fR 选项，则该选项优先，
+并且可能会略微削弱限速效果，以帮助保持 speed\-limit
+逻辑正常工作。
+
+若多次提供 \fI\-\-limit\-rate\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --limit-rate 100K https://example.com
+curl --limit-rate 1000 https://example.com
+curl --limit-rate 10M https://example.com
+curl --limit-rate 200K --max-time 60 https://example.com
+.fi
+
+另见 \fI\-\-rate\fR、\fI\-\-speed\-limit\fR 和
+\fI\-\-speed\-time\fR。
+.IP "\-l, \-\-list\-only"
+(FTP POP3 SFTP FILE) 列出 FTP 目录时，强制只显示名字的视图。
+如果用户希望以机器可解析的方式处理 FTP 目录的内容，这可能
+特别有用，因为普通的目录视图并不使用标准的样式或格式。
+这样使用时，该选项会导致向服务器发送 NLST 命令而不是 LIST。
+
+注意：有些 FTP 服务器在响应 NLST 时只列出文件，它们不包含
+子目录和符号链接。
+
+列出 SFTP 目录时，本开关强制使用只显示名字的视图，每行一个。
+如果用户希望以机器可解析的方式处理 SFTP 目录的内容，这尤其
+有用，因为普通的目录视图提供的信息不止文件名。
+
+从 POP3 取回特定邮件时，本开关强制执行 LIST 命令而不是 RETR。
+如果用户想查看服务器上是否存在某个特定 message\-id 及其大小，
+这特别有用。
+
+对于 FILE，本选项尚无效果，因为目录总是以这种模式列出。
+
+注意：与 \fI\-\-request\fR 结合使用时，本选项可用于改为发送
+UIDL 命令，这样用户可以用邮件的唯一标识符而不是其
+message\-id 发起请求。
+
+多次提供 \fI\-\-list\-only\fR 不会产生额外效果。
+可用 \-\-no-list-only 再次禁用它。
+
+示例:
+.nf
+curl --list-only ftp://example.com/dir/
+.fi
+
+另见 \fI\-\-quote\fR 和 \fI\-\-request\fR。
+.IP "\-\-local\-port <range>"
+设置用于连接的本地端口号的单个号码或范围（FROM\-TO）。
+请注意端口号天然是稀缺资源，因此把该范围设置得过窄
+可能导致不必要的连接建立失败。
+
+若多次提供 \fI\-\-local\-port\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --local-port 1000-3000 https://example.com
+.fi
+
+另见 \fI\-\-globoff\fR。
+.IP "\-L, \-\-location"
+(HTTP) 如果服务器报告所请求的页面已移动到别处
+（以 Location: 标头和 3XX 响应码表示），本选项让 curl
+对新位置重新发起请求。若与 \fI\-\-show\-headers\fR 或
+\fI\-\-head\fR 一起使用，则会显示所有被请求页面的标头。
+
+在使用认证时，或者用 “\-H Cookie:” 发送 cookie 时，curl
+只把它的凭据发送给最初的主机。如果重定向把 curl 带到另一个
+主机，这些凭据不会随之传递。参见 \fI\-\-location\-trusted\fR
+以了解如何改变这一行为。
+
+使用 \fI\-\-max\-redirs\fR 选项可以限制跟随的重定向数量。
+
+当 curl 跟随重定向时，如果请求是 POST 且 HTTP 响应为
+301、302 或 303，则后续请求以 GET 方式发送。如果响应码是
+其他任何 3xx 代码，curl 会以相同的未修改方法重发后续请求。
+
+你可以使用专门的选项 \fI\-\-post301\fR、\fI\-\-post302\fR 和
+\fI\-\-post303\fR，让 curl 在收到 30x 响应后不把 POST 请求
+改成 GET。
+
+用 \fI\-\-request\fR 设置的方法会覆盖 curl 本来会选用的方法。
+
+用 \fI\-\-proto\-redir\fR 可以限制重定向允许跟随的协议。
+
+多次提供 \fI\-\-location\fR 不会产生额外效果。
+可用 \-\-no-location 再次禁用它。
+
+示例:
+.nf
+curl -L https://example.com
+.fi
+
+另见 \fI\-\-resolve\fR、\fI\-\-alt\-svc\fR、\fI\-\-follow\fR、
+\fI\-\-proto\-redir\fR 和 \fI\-\-max\-redirs\fR。
+.IP "\-\-location\-trusted"
+(HTTP) 指示 curl 像 \fI\-\-location\fR 那样跟随 HTTP 重定向，
+但允许 curl 把凭据和其他机密信息也发送到最初主机之外的其他
+主机。
+
+如果站点把你重定向到某个你把这些敏感数据发给它的站点，
+这可能引入安全漏洞，也可能不会。所谓另一个主机，是指主机名、
+协议方案或端口号中有一个或多个发生了变化。
+
+本选项还允许 curl 传递用 \fI\-\-header\fR 显式设置的长 cookie。
+
+多次提供 \fI\-\-location\-trusted\fR 不会产生额外效果。
+可用 \-\-no-location-trusted 再次禁用它。
+
+示例:
+.nf
+curl --location-trusted -u user:password https://example.com
+curl --location-trusted -H "Cookie: session=abc" https://example.com
+.fi
+
+另见 \fI\-\-user\fR 和 \fI\-\-follow\fR。
+.IP "\-\-login\-options <options>"
+(IMAP LDAP POP3 SMTP) 指定服务器认证期间使用的登录选项。
+
+你可以用登录选项指定认证过程中可能使用的协议专用选项。
+目前只有 IMAP、POP3 和 SMTP 支持登录选项。关于登录选项的
+更多信息，请参见 RFC 2384、RFC 5092 和 IETF 草案
+https://datatracker.ietf.org/doc/html/draft\-earhart\-url\-smtp\-00
+
+自 8.2.0 起，IMAP 支持登录选项 “AUTH=+LOGIN”。使用该选项时，
+即使服务器声明支持 SASL 认证，curl 也会使用普通的（非 SASL 的）
+“LOGIN IMAP” 命令。使用本选项时应当谨慎，因为它会以明文
+在网络上发送你的密码。如果 IMAP 服务器禁用了普通的 “LOGIN”
+（例如为防止密码被窃听），则此功能无效。
+
+若多次提供 \fI\-\-login\-options\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --login-options \(aqAUTH=*\(aq imap://example.com
+.fi
+
+另见 \fI\-\-user\fR。
+.IP "\-\-mail\-auth <address>"
+(SMTP) 指定单个地址。用于指定被转发到另一台服务器的
+所提交邮件的认证地址（身份）。
+
+若多次提供 \fI\-\-mail\-auth\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --mail-auth user@example.com -T mail smtp://example.com/
+.fi
+
+另见 \fI\-\-mail\-rcpt\fR 和 \fI\-\-mail\-from\fR。
+.IP "\-\-mail\-from <address>"
+(SMTP) 指定所给邮件发出时使用的单个地址。
+
+若多次提供 \fI\-\-mail\-from\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --mail-from user@example.com -T mail smtp://example.com/
+.fi
+
+另见 \fI\-\-mail\-rcpt\fR 和 \fI\-\-mail\-auth\fR。
+.IP "\-\-mail\-rcpt <address>"
+(SMTP) 指定单个电子邮件地址、用户名或邮件列表名。
+重复本选项若干次即可发送给多个收件人。
+
+执行地址验证（\fBVRFY\fR 命令）时，收件人应按 RFC 5321
+第 3.5 节的规定指定为用户名或用户名与域名。
+
+执行邮件列表展开（EXPN 命令）时，收件人应使用邮件列表名
+来指定，例如 “Friends” 或 “London\-Office”。
+
+\fI\-\-mail\-rcpt\fR 可以在一条命令行中使用多次。
+
+示例:
+.nf
+curl --mail-rcpt user@example.net smtp://example.com
+.fi
+
+另见 \fI\-\-mail\-rcpt\-allowfails\fR。
+.IP "\-\-mail\-rcpt\-allowfails"
+(SMTP) 向多个收件人发送数据时，默认情况下只要有某个收件人
+导致 RCPT TO 命令返回错误，curl 就会中止 SMTP 会话。
+
+可以传入 \fI\-\-mail\-rcpt\-allowfails\fR 命令行选项来改变
+默认行为，它让 curl 忽略错误并继续处理其余有效收件人。
+
+如果所有收件人都触发 RCPT TO 失败并且指定了本标志，curl
+仍会中止 SMTP 会话，并返回最后一个 RCPT TO 命令收到的错误。
+
+多次提供 \fI\-\-mail\-rcpt\-allowfails\fR 不会产生额外效果。
+可用 \-\-no-mail-rcpt-allowfails 再次禁用它。
+
+示例:
+.nf
+curl --mail-rcpt-allowfails --mail-rcpt dest@example.com smtp://example.com
+.fi
+
+自 7.69.0 起加入。另见 \fI\-\-mail\-rcpt\fR。
+.IP "\-M, \-\-manual"
+手动模式。显示庞大的帮助文本。
+
+示例:
+.nf
+curl --manual
+.fi
+
+另见 \fI\-\-verbose\fR、\fI\-\-libcurl\fR 和 \fI\-\-trace\fR。
+.IP "\-\-max\-filesize <bytes>"
+(FTP HTTP MQTT) 设为非零值时，它指定要下载的文件的
+最大大小（以字节计）。如果请求的文件大于该值，
+则不会开始传输，curl 以退出码 63 返回。
+
+把最大值设为零表示不限制该上限。
+
+可以使用大小修饰符。例如，附加 \(aqk\(aq 或 \(aqK\(aq 表示以
+千字节计，\(aqm\(aq 或 \(aqM\(aq 表示以兆字节计，
+\(aqg\(aq 或 \(aqG\(aq 表示以吉字节计。
+示例：200K、3m 和 1G。
+
+\fBNOTE\fR：在 curl 8.4.0 之前，如果文件大小在下载前未知，
+那么对于这类文件本选项无效，即使文件传输最终大于
+所给的上限也一样。
+
+从 curl 8.4.0 开始，若传输过程中达到该阈值，本选项会中止传输。
+
+若多次提供 \fI\-\-max\-filesize\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --max-filesize 100K https://example.com
+.fi
+
+另见 \fI\-\-limit\-rate\fR。
+.IP "\-\-max\-redirs <num>"
+(HTTP) 设置要跟随的重定向的最大数量。当使用
+\fI\-\-location\fR 或 \fI\-\-follow\fR 时，本选项可以防止 curl
+跟随过多重定向。默认上限为 50 次重定向。把本选项设为 \-1
+表示不限制。
+
+若多次提供 \fI\-\-max\-redirs\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --max-redirs 3 --location https://example.com
+.fi
+
+另见 \fI\-\-location\fR 和 \fI\-\-follow\fR。
+.IP "\-m, \-\-max\-time <seconds>"
+设置你允许每次传输花费的最长时间（秒）。它可以防止
+你的批处理作业因网络缓慢或链路中断而挂上数小时。
+本选项接受小数值。
+
+如果你启用了传输重试（\fI\-\-retry\fR），那么最长计时器
+会在每次重试传输时重置。你可以用 \fI\-\-retry\-max\-time\fR
+来限制重试时间。
+
+小数值必须用点号 (.) 作为小数分隔符提供，而不是使用
+本地版本的分隔符，即使本地环境可能使用其他分隔符。
+
+若多次提供 \fI\-\-max\-time\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --max-time 10 https://example.com
+curl --max-time 2.92 https://example.com
+.fi
+
+另见 \fI\-\-connect\-timeout\fR 和 \fI\-\-retry\-max\-time\fR。
+.IP "\-\-metalink"
+本选项过去用于指定 Metalink 资源。出于安全原因，curl 中
+已禁用 Metalink 支持（自 7.78.0 起加入）。
+
+若多次提供 \fI\-\-metalink\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --metalink file https://example.com
+.fi
+
+另见 \fI\-\-parallel\fR。
+.IP "\-\-mptcp"
+为连接启用多路径 TCP (MPTCP)。MPTCP 是标准 TCP 的扩展，
+允许在同一源和目的之间通过不同的网络路径传输多个 TCP 流。
+这可以提高带宽并通过同时使用多条路径改善可靠性。
+
+在客户端与服务器之间存在多条路径的网络中 MPTCP 很有用，
+例如移动网络中设备可能在 WiFi 与蜂窝数据之间切换，
+或者在有多个互联网服务提供商的有线网络中。
+
+本选项目前仅在 Linux 上受支持，需要内核 5.6 或更高版本。
+只有 TCP 连接会被修改，因此本选项不影响 HTTP/3 (QUIC)
+或 UDP 连接。
+
+curl 所连接的服务器也必须支持 MPTCP。否则连接会平滑地
+回退到 TCP。
+
+多次提供 \fI\-\-mptcp\fR 不会产生额外效果。
+可用 \-\-no-mptcp 再次禁用它。
+
+示例:
+.nf
+curl --mptcp https://example.com
+.fi
+
+自 8.9.0 起加入。另见 \fI\-\-tcp\-fastopen\fR。
+.IP "\-\-negotiate"
+(HTTP) 启用 Negotiate (SPNEGO) 认证。
+
+本选项需要一个以 GSS\-API 或 SSPI 支持构建的库。用
+\fI\-\-version\fR 查看你的 curl 是否支持 GSS\-API/SSPI 或 SPNEGO。
+
+使用本选项时，你还必须提供一个假的 \fI\-\-user\fR 选项以正确
+激活认证代码。发送 \(aq\-u :\(aq 就足够了，因为
+\fI\-\-user\fR 选项中的用户名和密码实际上不会被使用。
+
+多次提供 \fI\-\-negotiate\fR 不会产生额外效果。
+可用 \-\-no-negotiate 再次禁用它。
+
+示例:
+.nf
+curl --negotiate -u : https://example.com
+.fi
+
+另见 \fI\-\-basic\fR、\fI\-\-ntlm\fR、\fI\-\-anyauth\fR 和
+\fI\-\-proxy\-negotiate\fR。
+.IP "\-n, \-\-netrc"
+让 curl 扫描用户主目录下的 \fI.netrc\fR 文件以获取登录名
+和密码。这在 Unix 上通常用于 FTP。若与 HTTP 一起使用，curl
+会启用用户认证。关于文件格式的细节请参见
+\fInetrc(5)\fR 和 \fIftp(1)\fR。若该文件的权限不正确
+（它既不应当对其他用户可读，也不应当对同组用户可读），
+curl 不会报错。环境变量 “HOME” 用于查找主目录。如果设置了
+“NETRC” 环境变量，则该文件名被用作 netrc 文件。
+（自 8.16.0 起加入）
+
+如果使用 \fI\-\-netrc\-file\fR，它会覆盖所有其他确定该文件的
+方式。
+
+netrc 文件提供的凭据与使用哪种协议和哪个端口号无关。
+
+在 Windows 上会检查主目录中的两个文件名：\fI.netrc\fR 和
+\fI_netrc\fR，优先使用前者。Windows 上较早的版本只检查
+\fI_netrc\fR。
+
+一个简单快速的例子，说明如何设置 \fI.netrc\fR 以允许 curl
+以用户名 \(aqmyself\(aq 和密码 \(aqsecret\(aq 通过 FTP 访问
+主机 host.example.com，类似于：
+
+.nf
+machine host.example.com
+login myself
+password secret
+.fi
+
+多次提供 \fI\-\-netrc\fR 不会产生额外效果。
+可用 \-\-no-netrc 再次禁用它。
+
+示例:
+.nf
+curl --netrc https://example.com
+.fi
+
+本选项与 \fI\-\-netrc\-file\fR 和 \fI\-\-netrc\-optional\fR
+互斥。
+另见 \fI\-\-netrc\-file\fR、\fI\-\-config\fR 和 \fI\-\-user\fR。
+.IP "\-\-netrc\-file <filename>"
+设置要使用的 netrc 文件。与 \fI\-\-netrc\fR 类似，但你还要
+提供其路径（绝对或相对）。
+
+如果指定了 \fI\-\-netrc\-optional\fR，则遵从该设置。
+
+若多次提供 \fI\-\-netrc\-file\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --netrc-file netrc https://example.com
+.fi
+
+本选项与 \fI\-\-netrc\fR 互斥。
+另见 \fI\-\-netrc\fR、\fI\-\-user\fR 和 \fI\-\-config\fR。
+.IP "\-\-netrc\-optional"
+与 \fI\-\-netrc\fR 类似，但本选项使 .netrc 的使用成为
+\fB可选\fR的，而不像 \fI\-\-netrc\fR 选项那样是必需的。
+
+多次提供 \fI\-\-netrc\-optional\fR 不会产生额外效果。
+可用 \-\-no-netrc-optional 再次禁用它。
+
+示例:
+.nf
+curl --netrc-optional https://example.com
+.fi
+
+本选项与 \fI\-\-netrc\fR 互斥。
+另见 \fI\-\-netrc\-file\fR。
+.IP "\-:, \-\-next"
+为后面的 URL 及其相关选项使用单独的操作。这允许你发送
+多个 URL 请求，每个请求都有自己特定的选项，例如各自不同的
+用户名或自定义请求。
+
+\fI\-\-next\fR 会重置所有本地选项，只有全局选项的值会被保留
+到 \fI\-\-next\fR 指令之后的操作中。全局选项包括
+\fI\-\-verbose\fR、\fI\-\-trace\fR、\fI\-\-trace\-ascii\fR 和
+\fI\-\-fail\-early\fR。
+
+例如，你可以在一条命令行中同时完成一次 GET 和一次 POST：
+
+.nf
+curl www1.example.com \--next \-d postthis www2.example.com
+.fi
+
+\fI\-\-next\fR 可以在一条命令行中使用多次。
+
+示例:
+.nf
+curl https://example.com --next -d postthis www2.example.com
+curl -I https://example.com --next https://example.net/
+.fi
+
+另见 \fI\-\-parallel\fR 和 \fI\-\-config\fR。
+.IP "\-\-no\-alpn"
+(HTTPS) 禁用 ALPN TLS 扩展。如果 libcurl 是用支持 ALPN 的
+SSL 库构建的，ALPN 默认启用。支持 HTTP/2 的 libcurl 使用
+ALPN 在 https 会话期间与服务器协商 HTTP/2 支持。
+
+请注意，这里记录的是取反后的选项名。你可以用 \fI\-\-alpn\fR
+来启用 ALPN。
+
+多次提供 \fI\-\-no\-alpn\fR 不会产生额外效果。
+可用 \-\-alpn 再次禁用它。
+
+示例:
+.nf
+curl --no-alpn https://example.com
+.fi
+
+要使 \fI\-\-no\-alpn\fR 生效，需要底层的 libcurl 构建时支持 TLS。
+另见 \fI\-\-no\-npn\fR 和 \fI\-\-http2\fR。
+.IP "\-N, \-\-no\-buffer"
+禁用输出流的缓冲。在通常的工作情形下，curl 使用标准的
+带缓冲输出流，其效果是它以块为单位输出数据，而不一定在
+数据到达的那一刻立即输出。使用本选项可以禁用这种缓冲。
+
+请注意，这里记录的是取反后的选项名。你可以用 \fI\-\-buffer\fR
+重新启用缓冲。
+
+多次提供 \fI\-\-no\-buffer\fR 不会产生额外效果。
+可用 \-\-buffer 再次禁用它。
+
+示例:
+.nf
+curl --no-buffer https://example.com
+.fi
+
+另见 \fI\-\-progress\-bar\fR。
+.IP "\-\-no\-clobber"
+与 \fI\-\-output\fR、\fI\-\-remote\-header\-name\fR、
+\fI\-\-remote\-name\fR 或 \fI\-\-remote\-name\-all\fR 选项一起
+使用时，curl 会避免覆盖已存在的文件。相反，一个点和数字会
+被追加到将要创建的文件名上，直到 filename.100，此后就不再
+创建任何文件。
+
+请注意，这里记录的是取反后的选项名。因此你可以在指定了
+\fI\-\-remote\-header\-name\fR 的情况下仍然使用
+\fI\-\-clobber\fR 来强制覆盖。
+
+\fI\-\-continue\-at\fR 选项不能与 \fI\-\-no\-clobber\fR 一起使用。
+
+多次提供 \fI\-\-no\-clobber\fR 不会产生额外效果。
+可用 \-\-clobber 再次禁用它。
+
+示例:
+.nf
+curl --no-clobber --output local/dir/file https://example.com
+.fi
+
+自 7.83.0 起加入。另见 \fI\-\-output\fR 和 \fI\-\-remote\-name\fR。
+.IP "\-\-no\-keepalive"
+禁用 TCP 连接上的 keepalive 消息。否则 curl 默认启用它们。
+
+请注意，这里记录的是取反后的选项名。因此你可以用
+\fI\-\-keepalive\fR 强制启用 keepalive。
+
+多次提供 \fI\-\-no\-keepalive\fR 不会产生额外效果。
+可用 \-\-keepalive 再次禁用它。
+
+示例:
+.nf
+curl --no-keepalive https://example.com
+.fi
+
+另见 \fI\-\-keepalive\-time\fR 和 \fI\-\-keepalive\-cnt\fR。
+.IP "\-\-no\-npn"
+(HTTPS) curl 从不使用 NPN，本选项无效（自 7.86.0 起加入）。
+
+禁用 NPN TLS 扩展。如果 libcurl 是用支持 NPN 的 SSL 库构建的，
+NPN 默认启用。支持 HTTP/2 的 libcurl 使用 NPN 在 https 会话期间
+与服务器协商 HTTP/2 支持。
+
+多次提供 \fI\-\-no\-npn\fR 不会产生额外效果。
+可用 \-\-npn 再次禁用它。
+
+示例:
+.nf
+curl --no-npn https://example.com
+.fi
+
+要使 \fI\-\-no\-npn\fR 生效，需要底层的 libcurl 构建时支持 TLS。
+另见 \fI\-\-no\-alpn\fR 和 \fI\-\-http2\fR。
+.IP "\-\-no\-progress\-meter"
+关闭进度仪表输出的选项，它不会像 \fI\-\-silent\fR 那样屏蔽或
+以其他方式影响警告和信息性消息。
+
+请注意，这里记录的是取反后的选项名。因此你可以用
+\fI\-\-progress\-meter\fR 重新启用进度仪表。
+
+多次提供 \fI\-\-no\-progress\-meter\fR 不会产生额外效果。
+可用 \-\-progress-meter 再次禁用它。
+
+示例:
+.nf
+curl --no-progress-meter -o store https://example.com
+.fi
+
+自 7.67.0 起加入。另见 \fI\-\-verbose\fR 和 \fI\-\-silent\fR。
+.IP "\-\-no\-sessionid"
+(TLS) 禁用 curl 对 SSL 会话 ID 缓存的使用。默认所有传输
+都使用该缓存。请注意，虽然尝试复用 SSL 会话 ID 通常不会
+造成损害，但现实中确实存在一些有缺陷的 SSL 实现，可能
+需要你禁用它才能成功。
+
+请注意，这里记录的是取反后的选项名。因此你可以用
+\fI\-\-sessionid\fR 强制启用会话 ID 缓存。
+
+多次提供 \fI\-\-no\-sessionid\fR 不会产生额外效果。
+可用 \-\-sessionid 再次禁用它。
+
+示例:
+.nf
+curl --no-sessionid https://example.com
+.fi
+
+另见 \fI\-\-insecure\fR。
+.IP "\-\-noproxy <no\-proxy\-list>"
+以逗号分隔的主机列表，对于这些主机即使指定了代理也不使用
+代理。唯一的通配符是单个 “*” 字符，它匹配所有主机，
+实际上禁用了代理。列表中的每个名字按域名（包含主机名）
+或主机名本身来匹配。例如，“local.com” 会匹配 “local.com”、
+“local.com:80” 和 “www.local.com”，但不匹配
+“www.notlocal.com”。
+
+本选项会覆盖禁用代理的环境变量（“no_proxy” 和 “NO_PROXY”）。
+如果存在禁用代理的环境变量，你可以把不使用代理的列表设为
+“” 来覆盖它。
+
+给本选项指定的 IP 地址可以使用 CIDR 表示法
+（自 7.86.0 起加入）：附加的斜杠加数字指定比较时要使用的
+地址中的网络位数。例如 “192.168.0.0/16” 会匹配所有以
+“192.168” 开头的地址。
+
+若多次提供 \fI\-\-noproxy\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --noproxy "www.example" https://example.com
+.fi
+
+另见 \fI\-\-proxy\fR。
+.IP "\-\-ntlm"
+(HTTP) 使用 NTLM 认证。NTLM 认证方法由 Microsoft 设计，
+供 IIS Web 服务器使用。它是一种私有协议，由聪明人逆向
+分析出来，curl 基于他们的成果实现了它。这类行为不应被
+认可，你应当鼓励所有使用 NTLM 的人转而使用公开且有文档的
+认证方法，例如 Digest。
+
+如果你想为代理认证启用 NTLM，请使用 \fI\-\-proxy\-ntlm\fR。
+
+多次提供 \fI\-\-ntlm\fR 不会产生额外效果。
+可用 \-\-no-ntlm 再次禁用它。
+
+示例:
+.nf
+curl --ntlm -u user:password https://example.com
+.fi
+
+要使 \fI\-\-ntlm\fR 生效，需要底层的 libcurl 构建时支持 TLS。
+另见 \fI\-\-proxy\-ntlm\fR。
+.IP "\-\-ntlm\-wb"
+(HTTP) 已废弃的选项（自 8.8.0 起加入）。
+
+像 \fI\-\-ntlm\fR 那样启用 NTLM，但把认证交给一个单独的
+可执行程序，在需要时执行它。
+
+多次提供 \fI\-\-ntlm\-wb\fR 不会产生额外效果。
+
+示例:
+.nf
+curl --ntlm-wb -u user:password https://example.com
+.fi
+
+另见 \fI\-\-ntlm\fR 和 \fI\-\-proxy\-ntlm\fR。
+.IP "\-\-oauth2\-bearer <token>"
+(IMAP LDAP POP3 SMTP HTTP) 指定用于 OAUTH 2.0 服务器认证的
+Bearer Token。Bearer Token 与用户名一起使用，用户名可以作为
+\fI\-\-url\fR 或 \fI\-\-user\fR 选项的一部分来指定。
+
+Bearer Token 和用户名按 RFC 6750 格式化。
+
+若多次提供 \fI\-\-oauth2\-bearer\fR，则使用最后设置的值。
+
+示例:
+.nf
+curl --oauth2-bearer "mF_9.B5f-4.1JqM" https://example.com
+.fi
+
+另见 \fI\-\-basic\fR、\fI\-\-ntlm\fR 和 \fI\-\-digest\fR。
+.IP "\-\-out\-null"
+静默丢弃一次传输的所有响应输出。这是下面这种写法的
+更高效、更可移植的版本：
+
+.nf
+curl https://host.example \-o /dev/null
+.fi
+
+传输会完整进行，所有数据都被接收并校验，但这些字节
+不会被写到任何地方。
+
+\fI\-\-out\-null\fR 与单个 URL 关联。当你在一条命令行中使用
+多个 URL 时，每个 URL 使用一次。
+
+示例:
+.nf
+curl "https://example.com" --out-null
+.fi
+
+自 8.16.0 起加入。另见 \fI\-\-output\fR、\fI\-\-remote\-name\fR、
+\fI\-\-remote\-name\-all\fR 和 \fI\-\-remote\-header\-name\fR。
+.IP "\-o, \-\-output <file>"
+将输出写入指定文件，而不是标准输出。如果你使用通配符来获取多个文档，
+应当给 URL 加引号，并可以在文件名中使用 "#" 后跟一个数字。该变量随后
+会被替换为当前正在获取的 URL 中对应的字符串。例如：
+
+.nf
+curl "http://{one,two}.example.com" \-o "file_#1.txt"
+.fi
+
+或者使用多个变量，例如：
+
+.nf
+curl "http://{site,host}.host[1\-5].example" \-o "#1_#2"
+.fi
+
+你可以按 URL 的个数多次使用该选项。例如，若在同一条命令行中指定了
+两个 URL，可以这样使用：
+
+.nf
+curl \-o aa example.com \-o bb example.net
+.fi
+
+\-o 选项与 URL 的先后顺序无关，只要第一个 \-o 对应第一个 URL 即可，
+因此上面的命令行也可以写成：
+
+.nf
+curl example.com example.net \-o aa \-o bb
+.fi
+
+另请参见 \fI\-\-create\-dirs\fP 选项，它可动态创建本地目录。将输出
+指定为 \(aq\-\(aq（单个短横线）会把输出送到标准输出。
+
+要抑制响应正文，可以把输出重定向到 /dev/null：
+
+.nf
+curl example.com \-o /dev/null
+.fi
+
+对于 Windows：
+
+.nf
+curl example.com \-o nul
+.fi
+
+或者，使用更高效且可移植的方式：
+
+.nf
+curl example.com \--out\-null
+.fi
+
+把文件名指定为单个短横线，可以强制输出到标准输出，并覆盖 curl 在
+终端上防止二进制输出的内部机制：
+
+.nf
+curl https://example.com/jpeg \-o \-
+.fi
+
+注意，二进制输出可能是由响应被压缩所致，这种情况下你可能需要使用
+\fI\-\-compressed\fP 选项。
+
+\fI\-\-output\fP 与单个 URL 相关联。当你在一条命令行中使用多个 URL
+时，每个 URL 使用一次该选项。
+
+示例：
+.nf
+curl -o file https://example.com
+curl "http://{one,two}.example.com" -o "file_#1.txt"
+curl "http://{site,host}.host[1-5].example" -o "#1_#2"
+curl -o file https://example.com -o file2 https://example.net
+.fi
+
+另请参见 \fI\-\-out\-null\fP、\fI\-\-remote\-name\fP、
+\fI\-\-remote\-name\-all\fP、\fI\-\-remote\-header\-name\fP 和
+\fI\-\-compressed\fP。
+.IP "\-\-output\-dir <dir>"
+指定存放文件的目录，在使用 \fI\-\-remote\-name\fP 或 \fI\-\-output\fP
+时生效。
+
+指定的输出目录适用于命令行上所有 URL 和输出选项，直到遇到第一个
+\fI\-\-next\fP 为止。
+
+如果指定的目标目录不存在，则操作会失败，除非同时使用了
+\fI\-\-create\-dirs\fP。
+
+如果多次提供 \fI\-\-output\-dir\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --output-dir "tmp" -O https://example.com
+.fi
+
+7.73.0 新增。另请参见 \fI\-\-remote\-name\fP 和
+\fI\-\-remote\-header\-name\fP。
+.IP "\-Z, \-\-parallel"
+让 curl 以并行方式执行所有传输，而不是通常的串行方式。并行传输
+意味着 curl 最多同时运行 N 个并发传输；若需要处理的传输多于 N 个，
+则先前的传输完成后会启动新的传输。
+
+使用并行传输时，进度表的输出与串行传输时不同，因为它会在一行中
+显示多个传输的状态。
+
+并发传输的最大数量由 \fI\-\-parallel\-max\fP 设定，默认为 50。
+
+该选项是全局选项，无需在每次使用 \fI\-\-next\fP 时都指定。
+
+多次提供 \fI\-\-parallel\fP 不会产生额外效果。可用 \-\-no-parallel
+再次禁用它。
+
+示例：
+.nf
+curl --parallel https://example.com -o file1 https://example.com -o file2
+.fi
+
+7.66.0 新增。另请参见 \fI\-\-next\fP、\fI\-\-verbose\fP、
+\fI\-\-parallel\-max\fP 和 \fI\-\-parallel\-immediate\fP。
+.IP "\-\-parallel\-immediate"
+进行并行传输时，该选项指示 curl 优先一次性并行打开更多连接，而不是
+等待看能否作为多路复用流在其他连接上添加新的传输。
+
+默认情况下，若不设置该选项，curl 更倾向于稍作等待，把新传输多路复用到
+已有连接上。它以牺牲一点传输启动速度为代价，保持连接数量较少。
+
+该选项是全局选项，无需在每次使用 \fI\-\-next\fP 时都指定。
+
+多次提供 \fI\-\-parallel\-immediate\fP 不会产生额外效果。可用
+\-\-no-parallel-immediate 再次禁用它。
+
+示例：
+.nf
+curl --parallel-immediate -Z https://example.com -o file1 https://example.com -o file2
+.fi
+
+7.68.0 新增。另请参见 \fI\-\-parallel\fP 和 \fI\-\-parallel\-max\fP。
+.IP "\-\-parallel\-max <num>"
+当被要求使用 \fI\-\-parallel\fP 进行并行传输时，该选项控制同时执行的
+传输数量上限。
+
+默认为 50。65535 是支持的最大值。
+
+该选项是全局选项，无需在每次使用 \fI\-\-next\fP 时都指定。
+
+如果多次提供 \fI\-\-parallel\-max\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --parallel-max 100 -Z https://example.com ftp://example.com/
+.fi
+
+7.66.0 新增。另请参见 \fI\-\-parallel\fP 和
+\fI\-\-parallel\-max\-host\fP。
+.IP "\-\-parallel\-max\-host <num>"
+当被要求使用 \fI\-\-parallel\fP 进行并行传输时，该选项控制 curl 允许
+针对同一"协议 + 主机名 + 端口号"目标所建立的最大并发连接数。
+
+该限制由 libcurl 强制执行并在"内部"排队，这意味着等待可用连接的传输
+在进度表中看起来仍像是已开始的传输。
+
+默认为 0（无限制）。65535 是支持的最大值。
+
+该选项是全局选项，无需在每次使用 \fI\-\-next\fP 时都指定。
+
+如果多次提供 \fI\-\-parallel\-max\-host\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --parallel-max-host 5 -Z https://example.com ftp://example.com/
+.fi
+
+8.16.0 新增。另请参见 \fI\-\-parallel\fP 和 \fI\-\-parallel\-max\fP。
+.IP "\-\-pass <phrase>"
+(TLS SCP SFTP) 用于 SSH 或 TLS 的私钥口令。
+
+如果多次提供 \fI\-\-pass\fP，则以最后设置的值���准。
+
+示例：
+.nf
+curl --pass secret --key file https://example.com
+.fi
+
+另请参见 \fI\-\-key\fP 和 \fI\-\-user\fP。
+.IP "\-\-path\-as\-is"
+不处理给定 URL 路径中的 /../ 或 /./ 序列。正常情况下 curl 会按照
+标准将其压缩或合并，但设置该选项即表示不要这样做。
+
+多次提供 \fI\-\-path\-as\-is\fP 不会产生额外效果。可用
+\-\-no-path-as-is 再次禁用它。
+
+示例：
+.nf
+curl --path-as-is https://example.com/../../etc/passwd
+.fi
+
+另请参见 \fI\-\-request\-target\fP。
+.IP "\-\-pinnedpubkey <hashes>"
+(TLS) 使用指定的公钥文件（或哈希值）来校验对端。它可以是包含单个
+PEM 或 DER 格式公钥的文件路径，也可以是任意数量的 base64 编码的
+sha256 哈希值，每个以 \(aqsha256//\(aq 开头并以 \(aq;\(aq 分隔。
+
+协商 TLS 或 SSL 连接时，服务器会发送表明其身份的证书。curl 会从该
+证书中提取公钥，若与本选项提供的公钥不完全匹配，则在发送或接收任何
+数据之前中止连接。
+
+该选项与 \fI\-\-insecure\fP 选项相互独立。若同时使用两个选项，对端
+仍会通过公钥进行校验。
+
+PEM/DER 支持：
+
+OpenSSL 与 GnuTLS、wolfSSL、
+mbedTLS、Schannel
+
+sha256 支持：
+
+OpenSSL、GnuTLS 与 wolfSSL、mbedTLS、
+Schannel
+
+不支持其它 SSL 后端。
+
+如果多次提供 \fI\-\-pinnedpubkey\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --pinnedpubkey keyfile https://example.com
+curl --pinnedpubkey 'sha256//ce118b51897f4452dc' https://example.com
+.fi
+
+另请参见 \fI\-\-hostpubsha256\fP。
+.IP "\-\-post301"
+(HTTP) 遵循 RFC 7231/6.4.2，在跟随 301 重定向时不把 POST 请求转换为
+GET 请求。非 RFC 的行为在 Web 浏览器中十分普遍，因此 curl 默认执行
+该转换以保持一致性。不过，服务器可能要求在这种重定向之后 POST 仍
+保持为 POST。该选项仅在使用 \fI\-\-location\fP 时有意义。
+
+多次提供 \fI\-\-post301\fP 不会产生额外效果。可用 \-\-no-post301
+再次禁用它。
+
+示例：
+.nf
+curl --post301 --location -d "data" https://example.com
+.fi
+
+另请参见 \fI\-\-post302\fP、\fI\-\-post303\fP 和 \fI\-\-location\fP。
+.IP "\-\-post302"
+(HTTP) 遵循 RFC 7231/6.4.3，在跟随 302 重定向时不把 POST 请求转换为
+GET 请求。非 RFC 的行为在 Web 浏览器中十分普遍，因此 curl 默认执行
+该转换以保持一致性。不过，服务器可能要求在这种重定向之后 POST 仍
+保持为 POST。该选项仅在使用 \fI\-\-location\fP 时有意义。
+
+多次提供 \fI\-\-post302\fP 不会产生额外效果。可用 \-\-no-post302
+再次禁用它。
+
+示例：
+.nf
+curl --post302 --location -d "data" https://example.com
+.fi
+
+另请参见 \fI\-\-post301\fP、\fI\-\-post303\fP 和 \fI\-\-location\fP。
+.IP "\-\-post303"
+(HTTP) 违反 RFC 7231/6.4.4，在跟随 303 重定向时不把 POST 请求转换为
+GET 请求。服务器可能要求在 303 重定向之后 POST 仍保持为 POST。该选项
+仅在使用 \fI\-\-location\fP 时有意义。
+
+多次提供 \fI\-\-post303\fP 不会产生额外效果。可用 \-\-no-post303
+再次禁用它。
+
+示例：
+.nf
+curl --post303 --location -d "data" https://example.com
+.fi
+
+另请参见 \fI\-\-post302\fP、\fI\-\-post301\fP 和 \fI\-\-location\fP。
+.IP "\-\-preproxy <[protocol://]host[:port]>"
+在连接到 HTTP 或 HTTPS \fI\-\-proxy\fP 之前，先使用指定的 SOCKS 代理。
+这种情况下 curl 先连接到 SOCKS 代理，再通过 SOCKS 连接到 HTTP 或
+HTTPS 代理，因此称为"前置代理"。
+
+前置代理字符串应使用 protocol:// 前缀以指定其它代理协议。使用
+socks4://、socks4a://、socks5:// 或 socks5h:// 来请求使用特定的
+SOCKS 版本。未指定协议时，curl 默认为 SOCKS4。
+
+若代理字符串中未指定端口号，则假定为 1080。
+
+代理字符串中可能提供的用户名和密码会被 curl 作 URL 解码。这样你就可以
+用 %40 传入诸如 @ 之类的特殊字符，或用 %3a 传入冒号。
+
+如果多次提供 \fI\-\-preproxy\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --preproxy socks5://proxy.example -x http://http.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\fP 和 \fI\-\-socks5\fP。
+.IP "\-#, \-\-progress\-bar"
+让 curl 用简单的进度条显示传输进度，而不是标准的、信息更丰富的
+进度表。
+
+该进度条在屏幕上画出一行 \(aq#\(aq 字符；若传输大小已知，则显示
+百分比。对于大小未知的传输，会出现一个来回移动的飞船（\-=o=\-），但
+仅在数据正在传输时移动，其上方是一串飞行的井号符号。
+
+该选项是全局选项，无需在每次使用 \fI\-\-next\fP 时都指定。
+
+多次提供 \fI\-\-progress\-bar\fP 不会产生额外效果。可用
+\-\-no-progress-bar 再次禁用它。
+
+示例：
+.nf
+curl -# -O https://example.com
+.fi
+
+另请参见 \fI\-\-styled\-output\fP。
+.IP "\-\-proto <protocols>"
+限制允许用于传输的协议。协议从左到右求值，以逗号分隔，每项可以是
+协议名称或 \(aqall\(aq，前面可带零个或多个修饰符。可用的修饰符有：
+.RS
+.IP +
+在已允许的协议之外 additionally 允许该协议（不使用修饰符时即为默认
+行为）。
+.IP -
+拒绝该协议，将其从已允许的协议列表中移除。
+.IP =
+只允许该协议（忽略已允许的列表），但仍可受逗号分隔列表中后续条目
+的修改影响。
+.RE
+.IP
+例如：\fI\-\-proto\fP \-ftps 使用默认协议，但禁用 ftps
+
+\fI\-\-proto\fP \-all,https,+http 只启用 http 和 https
+
+\fI\-\-proto\fP =http,https 同样只启用 http 和 https
+
+未知和被禁用的协议会产生警告。这让脚本可以安全地依赖禁用潜在危险
+协议的效果，而不必依赖 curl 本身内置对该协议的支持来避免出错。
+
+该选项可以多次使用，此时效果等同于把多个协议合并到一个选项实例中。
+
+如果多次提供 \fI\-\-proto\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proto =http,https,sftp https://example.com
+.fi
+
+另请参见 \fI\-\-proto\-redir\fP 和 \fI\-\-proto\-default\fP。
+.IP "\-\-proto\-default <protocol>"
+对缺少 scheme 的 URL 使用 \fIprotocol\fP。名称不区分大小写，且不应带
+任何 "://" 后缀。
+
+未知或不支持的协议会导致错误 \fICURLE_UNSUPPORTED_PROTOCOL\fP。
+
+该选项不改变默认代理协议（http）。
+
+不设置该选项时，curl 根据主机名猜测协议，详见 \fI\-\-url\fP。
+
+默认协议不能设为 "ipfs" 或 "ipns"。这些 scheme 必须在 URL 中显式
+使用。
+
+如果多次提供 \fI\-\-proto\-default\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proto-default https ftp.example.com
+.fi
+
+另请参见 \fI\-\-proto\fP 和 \fI\-\-proto\-redir\fP。
+.IP "\-\-proto\-redir <protocols>"
+限制重定向时允许使用的协议。被 \fI\-\-proto\fP 拒绝的协议不会被本选项
+覆盖。协议如何表示请参见 \fI\-\-proto\fP。
+
+例如，只允许在重定向中使用 HTTP 和 HTTPS：
+
+.nf
+curl \--proto\-redir \-all,http,https \--follow http://example.com
+.fi
+
+默认情况下，curl 在重定向中只允许 HTTP、HTTPS、FTP 和 FTPS
+\&. 指定 \fIall\fP 或 \fI+all\fP 会在重定向中启用所有协议，这对安全性
+不利。
+
+如果多次提供 \fI\-\-proto\-redir\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proto-redir =http,https --follow https://example.com
+.fi
+
+另请参见 \fI\-\-proto\fP 和 \fI\-\-follow\fP。
+.IP "\-x, \-\-proxy <[protocol://]host[:port]>"
+使用指定的代理。
+
+代理字符串可以带 protocol:// 前缀。未指定协议或指定为 http:// 时，
+按 HTTP 代理处理。使用 socks4://、socks4a://、socks5:// 或
+socks5h:// 来请求使用特定的 SOCKS 版本。
+
+SOCKS 代理支持 Unix 域套接字。将主机部分设为 localhost。例如：
+socks5h://localhost/path/to/socket.sock
+
+在 OpenSSL 和 GnuTLS 下，使用 https:// 协议前缀可支持 HTTPS 代理。
+对 mbedTLS、Rustls、Schannel 和 wolfSSL 也同样有效（7.87.0 新增）。
+
+无法识别或不支持的代理协议 scheme 会导致错误。
+
+若代理字符串中未指定端口号，则假定为 1080。
+
+该选项会覆盖设置要使用的代理的现有环境变量。若存在设置代理的环境
+变量，你可以把代理设为 \&"" 来覆盖它。
+
+所有通过 HTTP 代理进行的操作都会被透明地转换为 HTTP，这意味着某些
+特定于协议的操作可能不可用。如果你能通过代理建立隧道则不在此限，
+例如使用 \fI\-\-proxytunnel\fP 选项。
+
+代理字符串中可能提供的用户名和密码会被 curl 作 URL 解码。这样你就可以
+用 %40 传入诸如 @ 之类的特殊字符，或用 %3a 传入冒号。
+
+代理主机名的指定方式与代理环境变量相同，包括协议前缀（http://）和
+内嵌的用户名 + 密码。
+
+使用代理时，无法使用由 \fI\-\-ftp\-port\fP 设置的活动 FTP 模式。
+
+不带 \fI\-\-proxytunnel\fP 通过 HTTP 代理执行 FTP 时，curl 会通过代理
+对 FTP URL 执行 HTTP。对于这类传输，常见的 FTP 专用选项不起作用，
+包括 \fI\-\-ssl\-reqd\fP 和 \fI\-\-ftp\-ssl\-control\fP。
+
+如果多次提供 \fI\-\-proxy\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy http://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-socks5\fP 和 \fI\-\-proxy\-basic\fP。
+.IP "\-\-proxy\-anyauth"
+与给定的 HTTP 代理通信时自动挑选一种合适的认证方法。这可能导致额外
+的一次请求/响应往返。
+
+示例：
+.nf
+curl --proxy-anyauth --proxy-user user:passwd -x proxy https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\fP、\fI\-\-proxy\-basic\fP 和
+\fI\-\-proxy\-digest\fP。
+.IP "\-\-proxy\-basic"
+与给定的代理通信时使用 HTTP Basic 认证。与远程主机启用 HTTP Basic
+请使用 \fI\-\-basic\fP。Basic 是 curl 与代理通信时默认使用的认证方法。
+
+多次提供 \fI\-\-proxy\-basic\fP 不会产生额外效果。可用
+\-\-no-proxy-basic 再次禁用它。
+
+示例：
+.nf
+curl --proxy-basic --proxy-user user:passwd -x proxy https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\fP、\fI\-\-proxy\-anyauth\fP 和
+\fI\-\-proxy\-digest\fP。
+.IP "\-\-proxy\-ca\-native"
+(TLS) 使用操作系统的原生 CA 存储来校验 HTTPS 代理的证书。
+
+该选项与运行时或构建时设置的其他 HTTPS 代理 CA 证书位置相互独立。
+搜索时会在原生 CA 存储之外一并搜索这些位置。
+
+等同于 \fI\-\-ca\-native\fP，但用于 HTTPS 代理的场合。TLS 后端的限制
+请参见 \fI\-\-ca\-native\fP。
+
+多次提供 \fI\-\-proxy\-ca\-native\fP 不会产生额外效果。可用
+\-\-no-proxy-ca-native 再次禁用它。
+
+示例：
+.nf
+curl --proxy-ca-native https://example.com
+.fi
+
+8.2.0 新增。另请参见 \fI\-\-ca\-native\fP、\fI\-\-cacert\fP、
+\fI\-\-capath\fP、\fI\-\-dump\-ca\-embed\fP 和 \fI\-\-insecure\fP。
+.IP "\-\-proxy\-cacert <file>"
+使用指定的证书文件来校验 HTTPS 代理。该文件可以包含多个 CA 证书。
+证书必须是 PEM 格式。
+
+这样你就可以对代理使用与通过代理连接的远程服务器不同的信任链。
+
+等同于 \fI\-\-cacert\fP，但用于 HTTPS 代理的场合。
+
+如果多次提供 \fI\-\-proxy\-cacert\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-cacert CA-file.txt -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\-capath\fP、\fI\-\-cacert\fP、\fI\-\-capath\fP、
+\fI\-\-dump\-ca\-embed\fP 和 \fI\-\-proxy\fP。
+.IP "\-\-proxy\-capath <dir>"
+与 \fI\-\-capath\fP 相同，但用于 HTTPS 代理的场合。
+
+使用指定的证书目录来校验代理。可以提供多个路径，用冒号（":"）分隔
+（例如 "path1:path2:path3"）。证书必须是 PEM 格式，并且如果 curl 是
+针对 OpenSSL 构建的，该目录必须已用 OpenSSL 附带的 c_rehash 工具处理过。
+当 \fI\-\-proxy\-cacert\fP 文件包含大量 CA 证书时，使用
+\fI\-\-proxy\-capath\fP 可以让基于 OpenSSL 的 curl 更高效地建立 SSL
+连接。
+
+若设置了该选项，默认的 capath 值将被忽略。
+
+如果多次提供 \fI\-\-proxy\-capath\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-capath /local/directory -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\-cacert\fP、\fI\-\-proxy\fP、\fI\-\-capath\fP 和
+\fI\-\-dump\-ca\-embed\fP。
+.IP "\-\-proxy\-cert <cert[:passwd]>"
+与 HTTPS 代理通信时使用指定的客户端证书文件。证书必须是 PEM 格式。
+若未指定可选的口令，则会在终端上询问。使用 \fI\-\-proxy\-key\fP 提供
+私钥。
+
+该选项等同于 \fI\-\-cert\fP，但用于 HTTPS 代理的场合。
+
+如果多次提供 \fI\-\-proxy\-cert\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-cert file -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\fP、\fI\-\-proxy\-key\fP 和
+\fI\-\-proxy\-cert\-type\fP。
+.IP "\-\-proxy\-cert\-type <type>"
+使用 HTTPS 代理时设置所提供客户端证书的类型。可识别的类型有 PEM、DER、
+ENG、PROV 和 P12。
+
+默认类型取决于 TLS 后端，通常为 PEM。对 Schannel 而言是 P12。若
+\fI\-\-proxy\-cert\fP 是 pkcs11: URI，则默认类型为 ENG 或 PROV
+（取决于 OpenSSL 版本）。
+
+等同于 \fI\-\-cert\-type\fP，但用于 HTTPS 代理的场合。
+
+如果多次提供 \fI\-\-proxy\-cert\-type\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-cert-type PEM --proxy-cert file -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\-cert\fP 和 \fI\-\-proxy\-key\fP。
+.IP "\-\-proxy\-ciphers <list>"
+(TLS) 与 \fI\-\-ciphers\fP 相同，但用于 HTTPS 代理的场合。
+
+指定与 HTTPS 代理协商 TLS 1.2（1.1、1.0）时连接所使用的密码套件。
+密码套件列表必须指定有效的密码套件。有关密码套件的详情请阅读该
+URL：
+
+https://curl.se/docs/ssl\-ciphers.html
+
+如果多次提供 \fI\-\-proxy\-ciphers\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256 -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\-tls13\-ciphers\fP、\fI\-\-ciphers\fP 和
+\fI\-\-proxy\fP。
+.IP "\-\-proxy\-crlfile <file>"
+提供 PEM 格式的证书吊销列表文件名，其中列出在与 HTTPS 代理通信时
+被视为已吊销的对端证书。
+
+等同于 \fI\-\-crlfile\fP，但仅用于 HTTPS 代理的场合。
+
+如果多次提供 \fI\-\-proxy\-crlfile\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-crlfile rejects.txt -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-crlfile\fP 和 \fI\-\-proxy\fP。
+.IP "\-\-proxy\-digest"
+与给定的代理通信时使用 HTTP Digest 认证。与远程主机启用 HTTP Digest
+请使用 \fI\-\-digest\fP。
+
+多次提供 \fI\-\-proxy\-digest\fP 不会产生额外效果。可用
+\-\-no-proxy-digest 再次禁用它。
+
+示例：
+.nf
+curl --proxy-digest --proxy-user user:passwd -x proxy https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\fP、\fI\-\-proxy\-anyauth\fP 和
+\fI\-\-proxy\-basic\fP。
+.IP "\-\-proxy\-header <header/@file>"
+(HTTP) 向代理发送 HTTP 请求时要在请求中包含的额外标头。你可以指定任意
+数量的额外标头。它等同于 \fI\-\-header\fP，但仅用于与代理的通信，例如
+在 CONNECT 请求中，当你想让发往代理的标头与发往实际远程主机的标头
+不同的时候。
+
+curl 会确保你添加或替换的每个标头都带有正确的行尾标记，因此你
+\fB不\fP应把它作为标头内容的一部分添加：不要添加换行符或回车符，
+它们只会把事情弄乱。
+
+用该选项指定的标头不会出现在 curl 已知不会发往代理的请求中。
+
+该选项可以采用 @filename 形式的参数，此时会为输入文件的每一行添加
+一个标头。使用 @\- 可让 curl 从标准输入读取标头。
+
+该选项可以多次使用，以添加、替换或删除多个标头。
+
+\fI\-\-proxy\-header\fP 可以在一条命令行中使用多次。
+
+示例：
+.nf
+curl --proxy-header "X-First-Name: Joe" -x http://proxy https://example.com
+curl --proxy-header "User-Agent: surprise" -x http://proxy https://example.com
+curl --proxy-header "Host:" -x http://proxy https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\fP 和 \fI\-\-header\fP。
+.IP "\-\-proxy\-http2"
+(HTTP) 与 HTTPS 代理协商 HTTP/2。代理可能仍只提供 HTTP/1，此时 curl
+就继续使用该版本。
+
+该选项对其它类型的代理没有影响。
+
+多次提供 \fI\-\-proxy\-http2\fP 不会产生额外效果。可用
+\-\-no-proxy-http2 再次禁用它。
+
+示例：
+.nf
+curl --proxy-http2 -x proxy https://example.com
+.fi
+
+要让 \fI\-\-proxy\-http2\fP 生效，底层的 libcurl 必须构建为支持 HTTP/2。
+8.1.0 新增。另请参见 \fI\-\-proxy\fP。
+.IP "\-\-proxy\-insecure"
+与 \fI\-\-insecure\fP 相同，但用于 HTTPS 代理的场合。
+
+curl 所建立的每个安全连接都会在传输开始前验证其安全性。该选项让
+curl 跳过与代理之间的验证步骤，未经检查直接继续。
+
+当对一个使用 HTTPS 的代理不使用该选项时，curl 会先验证代理的 TLS
+证书再继续：证书中包含与主机名匹配的正确名称，且证书由证书库中
+存在的 CA 证书签发。更多细节请参见这个在线资源：
+\fBhttps://curl.se/docs/sslcerts.html\fP
+
+\fB警告\fP：使用该选项会使到代理的传输变得不安全。
+
+多次提供 \fI\-\-proxy\-insecure\fP 不会产生额外效果。可用
+\-\-no-proxy-insecure 再次禁用它。
+
+示例：
+.nf
+curl --proxy-insecure -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\fP 和 \fI\-\-insecure\fP。
+.IP "\-\-proxy\-key <key>"
+使用 HTTPS 代理的客户端证书时，指定私钥文件名。该选项等同于
+\fI\-\-key\fP，但用于 HTTPS 代理的场合。
+
+如果多次提供 \fI\-\-proxy\-key\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-key here -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\-key\-type\fP 和 \fI\-\-proxy\fP。
+.IP "\-\-proxy\-key\-type <type>"
+指定 \fI\-\-proxy\-key\fP 所提供私钥的文件类型。支持 DER、PEM 和 ENG。
+未指定时假定为 PEM。
+
+等同于 \fI\-\-key\-type\fP，但用于 HTTPS 代理的场合。
+
+如果多次提供 \fI\-\-proxy\-key\-type\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-key-type DER --proxy-key here -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\-key\fP 和 \fI\-\-proxy\fP。
+.IP "\-\-proxy\-negotiate"
+与给定的代理通信时使用 HTTP Negotiate（SPNEGO）认证。与远程主机启用
+HTTP Negotiate（SPNEGO）请使用 \fI\-\-negotiate\fP。
+
+多次提供 \fI\-\-proxy\-negotiate\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --proxy-negotiate --proxy-user user:passwd -x proxy https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\-anyauth\fP、\fI\-\-proxy\-basic\fP 和
+\fI\-\-proxy\-service\-name\fP。
+.IP "\-\-proxy\-ntlm"
+与给定的代理通信时使用 HTTP NTLM 认证。与远程主机启用 NTLM 请使用
+\fI\-\-ntlm\fP。
+
+多次提供 \fI\-\-proxy\-ntlm\fP 不会产生额外效果。可用
+\-\-no-proxy-ntlm 再次禁用它。
+
+示例：
+.nf
+curl --proxy-ntlm --proxy-user user:passwd -x http://proxy https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\-negotiate\fP、\fI\-\-proxy\-anyauth\fP 和
+\fI\-\-proxy\-user\fP。
+.IP "\-\-proxy\-pass <phrase>"
+HTTPS 代理客户端证书私钥的口令。
+
+等同于 \fI\-\-pass\fP，但用于 HTTPS 代理的场合。
+
+如果多次提供 \fI\-\-proxy\-pass\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-pass secret --proxy-key here -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-proxy\fP 和 \fI\-\-proxy\-key\fP。
+.IP "\-\-proxy\-pinnedpubkey <hashes>"
+(TLS) 使用指定的公钥文件（或哈希值）来校验代理。它可以是包含单个
+PEM 或 DER 格式公钥的文件路径，也可以是任意数量的 base64 编码的
+sha256 哈希值，每个以 \(aqsha256//\(aq 开头并以 \(aq;\(aq 分隔。
+
+协商 TLS 或 SSL 连接时，服务器会发送表明其身份的证书。curl 会从该
+证书中提取公钥，若与本选项提供的公钥不完全匹配，则在发送或接收任何
+数据之前中止连接。
+
+在 curl 8.10.0 之前，由于一个缺陷，该选项无法正常工作。
+
+如果多次提供 \fI\-\-proxy\-pinnedpubkey\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-pinnedpubkey keyfile https://example.com
+curl --proxy-pinnedpubkey 'sha256//ce118b51897f4452dc' https://example.com
+.fi
+
+另请参见 \fI\-\-pinnedpubkey\fP 和 \fI\-\-proxy\fP。
+.IP "\-\-proxy\-service\-name <name>"
+进行代理认证时设置 SPNEGO 的服务名。
+
+如果多次提供 \fI\-\-proxy\-service\-name\fP，则以最后设置的值��准。
+
+示例：
+.nf
+curl --proxy-service-name "shrubbery" -x proxy https://example.com
+.fi
+
+另请参见 \fI\-\-service\-name\fP、\fI\-\-proxy\fP 和
+\fI\-\-proxy\-negotiate\fP。
+.IP "\-\-proxy\-ssl\-allow\-beast"
+与 HTTPS 代理通信时，不绕过 TLS1.0 协议中称为 BEAST 的安全缺陷。
+如果不使用该选项，TLS 层可能会使用已知的变通方法，这些方法会与
+某些较老的服务器实现产生互操作问题。
+
+该选项只改变 curl 与 HTTPS 代理之间使用 TLS 1.0 的方式，对更高版本的
+TLS 没有影响。
+
+\fB警告\fP：该选项会放宽 TLS 安全性，使用此标志即表示你明确要求这样做。
+
+等同于 \fI\-\-ssl\-allow\-beast\fP，但用于 HTTPS 代理的场合。
+
+多次提供 \fI\-\-proxy\-ssl\-allow\-beast\fP 不会产生额外效果。可用
+\-\-no-proxy-ssl-allow-beast 再次禁用它。
+
+示例：
+.nf
+curl --proxy-ssl-allow-beast -x https://proxy.example https://example.com
+.fi
+
+另请参见 \fI\-\-ssl\-allow\-beast\fP 和 \fI\-\-proxy\fP。
+.IP "\-\-proxy\-ssl\-auto\-client\-cert"
+同 \fI\-\-ssl\-auto\-client\-cert\fP，但用于 HTTPS 代理场景。
+
+仅 Schannel 支持此选项。
+
+多次提供 \fI\-\-proxy\-ssl\-auto\-client\-cert\fP 不会产生
+额外效果。可再用 \-\-no-proxy-ssl-auto-client-cert 禁用它。
+
+示例：
+.nf
+curl --proxy-ssl-auto-client-cert -x https://proxy.example https://example.com
+.fi
+
+7.77.0 中新增。另见 \fI\-\-ssl\-auto\-client\-cert\fP 与
+\fI\-\-proxy\fP。
+.IP "\-\-proxy\-tls13\-ciphers <list>"
+(TLS) 同 \fI\-\-tls13\-ciphers\fP，但用于 HTTPS 代理场景。
+
+指定在与你的 HTTPS 代理协商 TLS 1.3 时所使用的密码套件。
+密码套件列表必须指定有效的密码套件。
+TLS 1.3 密码套件的详细说明请参见以下 URL：
+
+https://curl.se/docs/ssl\-ciphers.html
+
+当 curl 构建为使用 OpenSSL 1.1.1 或更高版本、Schannel、
+wolfSSL，或 mbedTLS 3.6.0 或更高版本时，此选项可用。
+
+在 curl 8.10.0 之前，使用 mbedTLS 或 wolfSSL 时，
+TLS 1.3 密码套件是通过 \fI\-\-proxy\-ciphers\fP 选项设置的。
+
+若多次提供 \fI\-\-proxy\-tls13\-ciphers\fP，则以最后设置的
+值为准。
+
+示例：
+.nf
+curl --proxy-tls13-ciphers TLS_AES_128_GCM_SHA256 -x proxy https://example.com
+.fi
+
+另见 \fI\-\-proxy\-ciphers\fP、\fI\-\-tls13\-ciphers\fP 与
+\fI\-\-proxy\fP。
+.IP "\-\-proxy\-tlsauthtype <type>"
+设置与 HTTPS 代理一起使用的 TLS 认证类型。唯一受支持的取值是
+\&"SRP"，用于 TLS\-SRP (RFC 5054)。只有当底层的 libcurl
+构建时带有 TLS\-SRP 支持，此选项才有效。
+
+同 \fI\-\-tlsauthtype\fP，但用于 HTTPS 代理场景。
+
+若多次提供 \fI\-\-proxy\-tlsauthtype\fP，则以最后设置的值
+为准。
+
+示例：
+.nf
+curl --proxy-tlsauthtype SRP -x https://proxy.example https://example.com
+.fi
+
+另见 \fI\-\-proxy\fP、\fI\-\-proxy\-tlsuser\fP 与
+\fI\-\-proxy\-tlspassword\fP。
+.IP "\-\-proxy\-tlspassword <string>"
+设置在使用 HTTPS 代理时，配合 \fI\-\-proxy\-tlsauthtype\fP
+所指定的 TLS 认证方法所使用的密码。要求同时设置
+\fI\-\-proxy\-tlsuser\fP。
+
+此选项不适用于 TLS 1.3。
+
+同 \fI\-\-tlspassword\fP，但用于 HTTPS 代理场景。
+
+若多次提供 \fI\-\-proxy\-tlspassword\fP，则以最后设置的值
+为准。
+
+示例：
+.nf
+curl --proxy-tlspassword passwd -x https://proxy.example https://example.com
+.fi
+
+另见 \fI\-\-proxy\fP 与 \fI\-\-proxy\-tlsuser\fP。
+.IP "\-\-proxy\-tlsuser <name>"
+设置在使用 HTTPS 代理时，配合 \fI\-\-proxy\-tlsauthtype\fP
+所指定的 TLS 认证方法所使用的用户名。要求同时设置
+\fI\-\-proxy\-tlspassword\fP。
+
+此选项不适用于 TLS 1.3。
+
+若多次提供 \fI\-\-proxy\-tlsuser\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --proxy-tlsuser smith -x https://proxy.example https://example.com
+.fi
+
+另见 \fI\-\-proxy\fP 与 \fI\-\-proxy\-tlspassword\fP。
+.IP "\-\-proxy\-tlsv1"
+在与 HTTPS 代理协商时使用至少 TLS 1.x 版本。
+即 TLS 版本 1.0 或更高。
+
+同 \fI\-\-tlsv1\fP，但用于 HTTPS 代理场景。
+
+多次提供 \fI\-\-proxy\-tlsv1\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --proxy-tlsv1 -x https://proxy.example https://example.com
+.fi
+
+另见 \fI\-\-proxy\fP。
+.IP "\-U, \-\-proxy\-user <user:password>"
+指定用于代理认证的用户名和密码。
+
+如果你使用启用了 Windows SSPI 的 curl 二进制文件，并且采用
+Negotiate 或 NTLM 认证，则可以让 curl 从你的环境中选择用户名
+和密码，方法是用此选项指定一个单独的冒号："\-U :"。
+
+在支持的系统上，curl 会把给出的选项参数从进程列表中隐藏。
+这不足以保护凭据不被同一系统上的其他用户看到，因为在
+被清除之前它们仍会短暂可见。这类敏感数据应当改从文件中
+获取或以类似方式获取，绝不要以明文形式用于命令行。
+
+若多次提供 \fI\-\-proxy\-user\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --proxy-user smith:secret -x proxy https://example.com
+.fi
+
+另见 \fI\-\-proxy\-pass\fP。
+.IP "\-\-proxy1.0 <host[:port]>"
+使用指定的 HTTP 1.0 代理。若未指定端口号，则假定为 1080 端口。
+
+它与 HTTP 代理选项 \fI\-\-proxy\fP 的唯一区别在于：
+通过代理使用 CONNECT 时，指定的是 HTTP 1.0 协议，
+而不是默认的 HTTP 1.1。
+
+多次提供 \fI\-\-proxy1.0\fP 不会产生额外效果。
+
+示例：
+.nf
+curl --proxy1.0 http://proxy https://example.com
+.fi
+
+另见 \fI\-\-proxy\fP、\fI\-\-socks5\fP 与 \fI\-\-preproxy\fP。
+.IP "\-p, \-\-proxytunnel"
+使用 HTTP 代理 \fI\-\-proxy\fP 时，此选项使 curl 通过代理为
+流量建立隧道。隧道方式通过 HTTP 代理的 CONNECT 请求完成，
+并要求代理允许直接连接到 curl 想要隧道穿过的远端端口号。
+
+当 curl 被设置为输出响应头时，要抑制代理 CONNECT 的响应头，
+请使用 \fI\-\-suppress\-connect\-headers\fP。
+
+多次提供 \fI\-\-proxytunnel\fP 不会产生额外效果。
+可再用 \-\-no-proxytunnel 禁用它。
+
+示例：
+.nf
+curl --proxytunnel -x http://proxy https://example.com
+.fi
+
+另见 \fI\-\-proxy\fP。
+.IP "\-\-pubkey <key>"
+(SFTP SCP) 公钥文件名。允许你在这个单独的文件中提供你的公钥。
+
+curl 会尝试自动从私钥文件中提取公钥，因此通常不需要传入
+此选项。注意，此公钥提取功能要求 libcurl 链接到
+libssh2 1.2.8 或更高版本，且该版本自身链接了 OpenSSL。
+
+若多次提供 \fI\-\-pubkey\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --pubkey file.pub sftp://example.com/
+.fi
+
+另见 \fI\-\-pass\fP。
+.IP "\-Q, \-\-quote <command>"
+(FTP SFTP) 向远端 FTP 或 SFTP 服务器发送任意命令。引号命令在
+传输开始之前发送（确切地说，是在 FTP 传输中初始的 \fBPWD\fP
+命令之后）。要使命令在成功传输之后执行，请在命令前加前缀
+\(aq\-\(aq。
+
+(仅 FTP) 要使命令在 curl 改变工作目录之后、文件传输命令之前
+发送，请在命令前加前缀 \(aq+\(aq。
+
+你可以指定任意数量的命令。
+
+默认情况下 curl 在首次失败时即停止。要让 curl 在命令失败时
+仍然继续，请在该命令前加上星号 (*)。否则，若服务器对其中
+某条命令返回失败，整个操作都会被中止。
+
+你必须按 RFC 959 的定义向 FTP 服务器发送语法正确的 FTP 命令，
+或向下述列表中的命令之一发送给 SFTP 服务器。
+
+SFTP 是二进制协议。与 FTP 不同，curl 会自行解释 SFTP 引号命令
+再将其发送给服务器。文件名必须放在双引号内，以便嵌入空格、
+反斜杠、引号或双引号。在双引号内可使用以下转义序列：
+\\, \" 和 \(aq。
+
+以下是所有受支持的 SFTP 引号命令列表：
+.RS
+.IP "atime date file"
+atime 命令设置由 file 操作数所指定文件的最后访问时间。
+日期表达式可以是各种日期字符串，详见
+\fIcurl_getdate(3)\fP man 页。(7.73.0 中新增)
+.IP "chgrp group file"
+chgrp 命令把由 file 操作数所指定文件的组 ID 设置为
+group 操作数所指定的组 ID。group 操作数是一个十进制
+整数形式的组 ID。
+.IP "chmod mode file"
+chmod 命令修改所指定文件的文件模式位。
+mode 操作数是一个八进制整数形式的模式号。
+.IP "chown user file"
+chown 命令把由 file 操作数所指定文件的所有者设置为
+user 操作数所指定的用户 ID。user 操作数是一个十进制
+整数形式的用户 ID。
+.IP "ln source_file target_file"
+ln 与 symlink 命令在 target_file 位置创建指向
+source_file 位置的符号链接。
+.IP "mkdir directory_name"
+mkdir 命令创建由 directory_name 操作数所指定的目录。
+.IP "mtime date file"
+mtime 命令设置由 file 操作数所指定文件的最后修改时间。
+日期表达式可以是各种日期字符串，详见
+\fIcurl_getdate(3)\fP man 页。(7.73.0 中新增)
+.IP pwd
+pwd 命令返回当前工作目录的绝对路径名。
+.IP "rename source target"
+rename 命令把由 source 操作数所指定的文件或目录
+重命名为 target 操作数所指定的目标路径。
+.IP "rm file"
+rm 命令删除由 file 操作数所指定的文件。
+.IP "rmdir directory"
+rmdir 命令删除由 directory 操作数所指定的目录项，
+前提是该目录为空。
+.IP "symlink source_file target_file"
+见 ln。
+.RE
+.IP
+
+\fI\-\-quote\fP 可以在一条命令行中使用多次。
+
+示例：
+.nf
+curl --quote "DELE file" ftp://example.com/foo
+.fi
+
+另见 \fI\-\-request\fP。
+.IP "\-\-random\-file <file>"
+已废弃的选项。此选项会被忽略（7.84.0 中新增）。在此之前，
+只有当 curl 构建为使用旧版本 OpenSSL 时，此选项才有作用。
+
+指定包含随机数据的文件的路径名。该数据可用于为 SSL 连接的
+随机引擎提供种子。
+
+若多次提供 \fI\-\-random\-file\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --random-file rubbish https://example.com
+.fi
+
+另见 \fI\-\-egd\-file\fP。
+.IP "\-r, \-\-range <range>"
+(HTTP FTP SFTP FILE) 从 HTTP/1.1、FTP 或 SFTP 服务器或本地
+FILE 获取一个字节范围（即部分文档）。范围可以用多种方式指定。
+.RS
+.IP 0-499
+指定前 500 个字节
+.IP 500-999
+指定接下来的 500 个字节
+.IP -500
+指定最后 500 个字节
+.IP 9500-
+指定从偏移量 9500 开始的字节
+.IP 0-0,-1
+仅指定第一个和最后一个字节(*)(HTTP)
+.IP 100-199,500-599
+指定两个独立的 100 字节范围(*) (HTTP)
+.RE
+.IP
+(*) = 注意，若指定多个范围且服务器支持，则服务器会回复一个
+多部分响应，curl 将其原样返回。除所请求的字节之外，
+该响应还包含元信息。解析该响应或以其它方式转换该响应
+是调用者的责任。
+
+在 \(aqstart\(aq 与 \(aqstop\(aq 字段中只有数字字符 (0\-9)
+有效，这是 \(aqstart\-stop\(aq 范围语法的要求。若范围中给出
+了非数字字符，服务器的响应未定义，取决于服务器的配置。
+
+许多 HTTP/1.1 服务器没有启用此功能，因此当你尝试获取某个
+范围时，curl 反而会得到整个文档。
+
+FTP 和 SFTP 的范围下载只支持简单的 \(aqstart\-stop\(aq 语法
+（可以省略其中一个数字）。FTP 的使用依赖扩展的 FTP 命令 SIZE。
+
+将此选项用于通过 POST 或 PUT 进行 HTTP 上传时，功能无法保证。
+HTTP 协议没有标准的、可互操作的续传上传机制，curl 为此
+使用了一组请求头，它们曾对某些服务器证明有效，并被保留下来
+供认为有用者使用。
+
+此命令行选项与 \fI\-\-continue\-at\fP 互斥：一次传输中
+你只能使用其中之一。
+
+若多次提供 \fI\-\-range\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --range 22-44 https://example.com
+.fi
+
+另见 \fI\-\-continue\-at\fP 与 \fI\-\-append\fP。
+.IP "\-\-rate <max request rate>"
+指定允许 curl 使用的最大传输频率，即每个时间单位内启动的
+传输次数（有时称为请求速率）。不使用此选项时，curl 会尽快
+启动下一个传输。
+
+若给出多个 URL 且某次传输完成的速度快于允许的速率，curl 会
+等待到该速率所允许的时刻再启动下一个传输。使用
+\fI\-\-parallel\fP 时此选项无效。
+
+请求速率以 "N/U" 形式给出，其中 N 是整数，U 是时间单位。
+支持的时间单位有 \(aqs\(aq（秒）、\(aqm\(aq（分）、
+\(aqh\(aq（时）和 \(aqd\(aq（日，即 24 小时单位）。
+若未提供 "/U"，默认时间单位为每小时传输次数。
+
+若 curl 被允许每分钟 10 个请求，它在上一次传输启动后满
+6 秒之前不会启动下一个请求。
+
+此功能使用毫秒级分辨率。若允许的频率设为每秒超过 1000 次，
+则改为不受限制地运行。
+
+重试传输时（通过 \fI\-\-retry\fP 启用），使用的是单独的重试
+延迟逻辑，而不是此设置。
+
+从 8.10.0 版本开始，你可以在速率表达式中指定时间单位的数量。
+用 "5/15s" 让 curl 每 15 秒最多进行 5 次传输，或用 "3/4h"
+限制为每 4 小时 3 次传输。不允许有空格。
+
+此选项是全局选项，不需要为每次使用 \fI\-\-next\fP 而单独
+指定。
+
+若多次提供 \fI\-\-rate\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --rate 2/s https://example.com ...
+curl --rate 3/h https://example.com ...
+curl --rate 14/m https://example.com ...
+.fi
+
+7.84.0 中新增。另见 \fI\-\-limit\-rate\fP 与
+\fI\-\-retry\-delay\fP。
+.IP "\-\-raw"
+(HTTP) 使用时禁用 curl 内部对内容或传输编码的所有解码，
+而是将其原样、未经改动地传递。
+
+多次提供 \fI\-\-raw\fP 不会产生额外效果。
+可再用 \-\-no-raw 禁用它。
+
+示例：
+.nf
+curl --raw https://example.com
+.fi
+
+另见 \fI\-\-tr\-encoding\fP。
+.IP "\-e, \-\-referer <URL>"
+(HTTP) 设置 HTTP 请求中的 referrer URL。当然也可以用
+\fI\-\-header\fP 标志来设置。与 \fI\-\-location\fP 一起
+使用时，可在 \fI\-\-referer\fP URL 后追加 ";auto"，使 curl 在
+跟随 Location: 响应头时自动设置先前的 URL。即使你未设置
+初始的 \fI\-\-referer\fP，也可以单独使用 ";auto" 这个字符串。
+
+若多次提供 \fI\-\-referer\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --referer "https://fake.example" https://example.com
+curl --referer "https://fake.example;auto" -L https://example.com
+curl --referer ";auto" -L https://example.com
+.fi
+
+另见 \fI\-\-user\-agent\fP 与 \fI\-\-header\fP。
+.IP "\-J, \-\-remote\-header\-name"
+(HTTP) 告诉 \fI\-\-remote\-name\fP 选项使用服务器指定的
+Content-Disposition 文件名，而不是从 URL 中提取文件名。如果
+服务器提供的文件名中包含路径，则在使用该文件名之前会把
+路径部分去掉。
+
+文件保存在当前目录，或 \fI\-\-output\-dir\fP 所指定的目录中。
+
+如果服务器指定了文件名，而目标目录中已存在同名文件，则不会
+覆盖它并会产生错误 — 除非你使用 \fI\-\-clobber\fP 选项
+允许覆盖。如果服务器没有指定文件名，则此选项无效。
+
+当前还不会对所提供的文件名中的 %\-序列进行解码，因此此
+选项可能给出相当出人意料的文件名。
+
+此功能使用 "filename" 字段中的名称，尚不支持 "filename*"
+字段（带显式字符集的文件名）。
+
+\fB警告\fP：请审慎使用此选项，在 Windows 上尤其如此。
+恶意服务器可能发送一个 DLL 或其它文件的名称，而该文件
+可能会被 Windows 或某些第三方软件自动加载。
+
+多次提供 \fI\-\-remote\-header\-name\fP 不会产生额外效果。
+可再用 \-\-no-remote-header-name 禁用它。
+
+示例：
+.nf
+curl -OJ https://example.com/file
+.fi
+
+另见 \fI\-\-remote\-name\fP。
+.IP "\-O, \-\-remote\-name"
+把输出写入一个本地文件，文件名与获取到的远端文件同名。
+（只使用远端文件名的文件部分，路径会被截去。）
+
+文件保存在当前工作目录。若希望把文件保存到其它目录，请确保
+在带此选项调用 curl 之前先改变当前工作目录，或使用
+\fI\-\-output\-dir\fP。
+
+用于保存的远端文件名从给定 URL 中提取，仅此而已；若该文件
+已存在则会被覆盖。若希望由服务器选择文件名，请参见
+\fI\-\-remote\-header\-name\fP，它可以与本选项一起使用。
+若服务器选择了文件名而该名称已存在，则不会被覆盖。
+
+文件名不做 URL 解码。若其中含有 %20 或名称中其它 URL 编码的
+部分，它们会原样出现在文件名中。
+
+你可以按 URL 的个数多次使用此选项。
+
+在 curl 8.10.0 之前，若 URL 以斜杠结尾，curl 会返回错误，
+因为这意味着 URL 中没有文件名部分。从 8.10.0 开始，curl 会
+把文件名设为 URL 的最后一段目录名，若该部分也缺失，则在
+这种情况下设为 "curl_response"（不带扩展名）。
+
+\fI\-\-remote\-name\fP 与单个 URL 关联。当你在一条命令行中
+使用多个 URL 时，每个 URL 都要用一次。
+
+示例：
+.nf
+curl -O https://example.com/filename
+curl -O https://example.com/filename -O https://example.com/file2
+.fi
+
+另见 \fI\-\-remote\-name\-all\fP、\fI\-\-output\-dir\fP 与
+\fI\-\-remote\-header\-name\fP。
+.IP "\-\-remote\-name\-all"
+把所有给定 URL 的默认处理方式改为：就每一个 URL 而言，都像
+使用了 \fI\-\-remote\-name\fP 一样处理。若在使用
+\fI\-\-remote\-name\-all\fP 之后想为某个特定 URL 禁用该行为，
+必须使用 "\-o \-" 或 \fI\-\-no\-remote\-name\fP。
+
+多次提供 \fI\-\-remote\-name\-all\fP 不会产生额外效果。
+可再用 \-\-no-remote-name-all 禁用它。
+
+示例：
+.nf
+curl --remote-name-all ftp://example.com/file1 ftp://example.com/file2
+.fi
+
+另见 \fI\-\-remote\-name\fP。
+.IP "\-R, \-\-remote\-time"
+让 curl 尝试确定正在下载的远端文件的时间戳，若可获得，则让
+本地文件具有相同的时间戳。
+
+多次提供 \fI\-\-remote\-time\fP 不会产生额外效果。
+可再用 \-\-no-remote-time 禁用它。
+
+示例：
+.nf
+curl --remote-time -o foo https://example.com
+.fi
+
+另见 \fI\-\-remote\-name\fP 与 \fI\-\-time\-cond\fP。
+.IP "\-\-remove\-on\-error"
+发生错误时删除输出文件。当 curl 被要求把输出保存到本地文件时
+若返回错误，则会删除该文件。这可防止在传输过程中出错时
+留下残缺的文件。
+
+若输出不是普通文件，此选项无效。
+
+\fI\-\-continue\-at\fP 选项不能与 \fI\-\-remove\-on\-error\fP
+一起使用。
+
+多次提供 \fI\-\-remove\-on\-error\fP 不会产生额外效果。
+可再用 \-\-no-remove-on-error 禁用它。
+
+示例：
+.nf
+curl --remove-on-error -o output https://example.com
+.fi
+
+7.83.0 中新增。另见 \fI\-\-fail\fP。
+.IP "\-X, \-\-request <method>"
+改变启动传输时使用的方法。
+
+curl 会把你给出的字符串原样传给请求，不做任何过滤或其它安全
+保护。这包括空白字符和控制字符。
+.RS
+.IP HTTP
+指定与 HTTP 服务器通信时使用的自定义请求方法。所指定的
+请求方法会取代原本使用的方法（默认为 \fIGET\fP）。细节与
+说明请阅读 HTTP 1.1 规范。常见的附加 HTTP 请求包括
+\fIPUT\fP 和 \fIDELETE\fP，而 WebDAV 等相关技术提供
+\fIPROPFIND\fP、\fICOPY\fP、\fIMOVE\fP 等。
+.IP FTP
+指定用 FTP 列出文件时要使用的自定义 FTP 命令，以取代
+\fILIST\fP。
+.IP POP3
+指定要使用的自定义 POP3 命令，以取代 \fILIST\fP 或 \fIRETR\fP。
+.IP IMAP
+指定要使用的自定义 IMAP 命令，以取代 \fILIST\fP。
+.IP SMTP
+指定要使用的自定义 SMTP 命令，以取代 \fIHELP\fP 或 \fBVRFY\fP。
+.RE
+.IP
+通常你不需要这个选项。\fIGET\fP、\fIHEAD\fP、\fIPOST\fP 和
+\fIPUT\fP 等请求有各自的专用命令行选项来调用。
+
+此选项只改变 HTTP 请求中实际使用的词，不会改变 curl 的行为。
+例如，如果你想发出一个正确的 HEAD 请求，仅用 \-X HEAD 是不够的，
+你需要使用 \fI\-\-head\fP 选项。
+
+若使用 \fI\-\-location\fP，你用 \fI\-\-request\fP 设置的方法
+字符串会用于所有请求，当 curl 不根据 HTTP 30x 响应码等情况
+改变请求方法时，这可能产生非预期的副作用。可以考虑改用
+\fI\-\-follow\fP 与 \fI\-\-request\fP 组合使用。
+
+若多次提供 \fI\-\-request\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --request "DELETE" https://example.com
+curl -X NLST ftp://example.com/
+.fi
+
+另见 \fI\-\-request\-target\fP 与 \fI\-\-follow\fP。
+.IP "\-\-request\-target <path>"
+(HTTP) 使用替代的目标（路径），而不使用 URL 中提供的路径。
+当你想发出不带前导斜杠或其它不符合常规 URL 模式的数据的
+HTTP 请求时，这尤其有用，比如 \&"OPTIONS *"。
+
+curl 会把你给出的字符串原样传给请求，不做任何过滤或其它安全
+保护。这包括空白字符和控制字符。
+
+若多次提供 \fI\-\-request\-target\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --request-target "*" -X OPTIONS https://example.com
+.fi
+
+另见 \fI\-\-request\fP。
+.IP "\-\-resolve <[+]host:port:addr[,addr]...>"
+为特定的主机与端口组合提供自定义地址。使用它，你可以让
+curl 的请求使用指定的地址，而不使用通常解析出的地址。可以把它
+看作在命令行上提供的一种 /etc/hosts 替代方案。端口号应为该
+主机所用协议对应的端口号。这意味着，如果你要为同一主机但不同
+端口提供地址，就需要多条记录。
+
+通过把主机指定为 "*"，你可以让 curl 把任意主机与特定端口组合
+解析到指定地址。通配符最后解析，因此任何带有具体主机和端口
+的 \fI\-\-resolve\fP 会先被使用。
+
+即使 \fI\-\-ipv4\fP 或 \fI\-\-ipv6\fP 被设置为让 curl 使用
+另一种 IP 版本，此选项提供的地址仍会被使用。
+
+通过在主机前加前缀 \(aq+\(aq，你可以让该记录在 curl 的默认
+超时（1 分钟）后超时。注意，这只对长时间运行的、包含大量文件的
+并行传输才有意义。在这种情况下，若使用此选项，curl 会在超时后
+像平常一样尝试解析该主机。
+
+IPv6 地址请写在 [方括号] 内。
+
+若要把来自特定主机名或任意主机名的连接重定向，且与端口号无关，
+请考虑 \fI\-\-connect\-to\fP 选项。
+
+7.64.0 中新增对使用通配符解析的支持。
+
+7.75.0 中新增对 \(aq+\(aq 前缀的支持。
+
+8.13.0 中新增对把主机部分指定为 IPv6 地址的支持。
+
+\fI\-\-resolve\fP 可以在一条命令行中使用多次。
+
+示例：
+.nf
+curl --resolve example.com:443:127.0.0.1 https://example.com
+curl --resolve example.com:443:[2001:db8::252f:efd6] https://example.com
+.fi
+
+另见 \fI\-\-connect\-to\fP 与 \fI\-\-alt\-svc\fP。
+.IP "\-\-retry <num>"
+当 curl 执行传输时若返回暂时性错误，它会在放弃之前重试这么
+多次。把该数字设为 0 表示 curl 不重试（这也是默认值）。
+暂时性错误指以下之一：超时、FTP 4xx 响应码，或 HTTP 408、
+429、500、502、503、504、522 或 524 响应码。
+
+当 curl 准备重试一次传输时，它先等待一秒，此后每次重试的等待
+时间翻倍，直到达到 10 分钟，此后便保持固定的延迟时间。
+使用 \fI\-\-retry\-delay\fP 可禁用这一指数退避算法。
+另见 \fI\-\-retry\-max\-time\fP 以限制重试所允许的总时间。
+
+若响应中存在 Retry\-After: 响应头，curl 会遵守它以确定何时
+发起下一次重试（7.66.0 中新增）。
+
+若多次提供 \fI\-\-retry\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --retry 7 https://example.com
+.fi
+
+另见 \fI\-\-retry\-max\-time\fP、\fI\-\-retry\-connrefused\fP 与
+\fI\-\-retry\-delay\fP。
+.IP "\-\-retry\-all\-errors"
+在任何错误时重试。此选项与 \fI\-\-retry\fP 一起使用。
+
+此选项是重试的「大锤」。不要默认使用它（例如不要写在你的
+\fBcurlrc\fP 中），否则可能产生非预期的后果，例如发送或接收
+重复数据。不要与重定向的输入或输出一起使用。你或许更适合在
+shell 脚本中处理自己的特殊问题。请阅读下面的示例。
+
+\fB警告\fP：为兼容服务器，curl 尝试尽可能按原始启动方式重试
+失败的、不稳定的传输，但在使用重定向输入或输出时这做不到。
+例如，重试之前它会从输出文件中移除失败的部分传输所写入的
+输出数据。但重定向到 | 管道或 > 文件的数据并不如此，它们不会
+被重置。我们强烈建议不要将此选项与通过重定向来解析或记录输出
+结合使用，因为你可能会收到重复的数据。
+
+默认情况下，如果传输本身成功，curl 不会因表示 HTTP 错误的
+HTTP 响应码而返回错误。例如，若服务器回复 404 Not Found
+且回复被完整接收，那就不算错误。使用 \fI\-\-retry\fP 时，
+curl 会对某些表示暂时性 HTTP 错误的响应码进行重试，但这不
+包括 404 之类的大多数 4xx 响应码。若你想对所有表示 HTTP
+错误的响应码（4xx 和 5xx）都重试，请与 \fI\-\-fail\fP 结合使用。
+
+多次提供 \fI\-\-retry\-all\-errors\fP 不会产生额外效果。
+可再用 \-\-no-retry-all-errors 禁用它。
+
+示例：
+.nf
+curl --retry 5 --retry-all-errors https://example.com
+.fi
+
+7.71.0 中新增。另见 \fI\-\-retry\fP。
+.IP "\-\-retry\-connrefused"
+除其它条件外，也把 ECONNREFUSED 视为 \fI\-\-retry\fP 的暂时性
+错误。此选项与 \fI\-\-retry\fP 一起使用。通常，被拒绝的连接
+不算暂时性错误，因此不会触发重试。
+
+多次提供 \fI\-\-retry\-connrefused\fP 不会产生额外效果。
+可再用 \-\-no-retry-connrefused 禁用它。
+
+示例：
+.nf
+curl --retry-connrefused --retry 7 https://example.com
+.fi
+
+另见 \fI\-\-retry\fP 与 \fI\-\-retry\-all\-errors\fP。
+.IP "\-\-retry\-delay <seconds>"
+当传输因暂时性错误而失败时，让 curl 在每次重试前休眠这段时间
+（这会改变重试之间默认的退避时间算法）。只有同时使用
+\fI\-\-retry\fP 时此选项才有意义。把该延迟设为零会让 curl
+使用默认的退避时间。
+
+默认情况下，curl 在重试之间使用指数增长的超时。
+
+从 curl 8.16.0 开始，此选项接受以小数表示的秒数部分。小数
+必须使用点号 (.) 作为小数分隔符提供 — 而不是本地版本所使用的
+其它分隔符，即使本地版本可能使用别的分隔符。
+
+若多次提供 \fI\-\-retry\-delay\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --retry-delay 5 --retry 7 https://example.com
+.fi
+
+另见 \fI\-\-retry\fP 与 \fI\-\-retry\-max\-time\fP。
+.IP "\-\-retry\-max\-time <seconds>"
+重试计时器在第一次传输尝试之前被重置。只要计时器未达到给定
+的上限，重试就照常进行（见 \fI\-\-retry\fP）。
+
+注意，若计时器未达到上限，请求仍会被发出，而在执行过程中，
+它可能耗时超过给定的时间段。要限制单次请求的最长时间，请使用
+\fI\-\-max\-time\fP。把此选项设为零表示对重试不使用超时。
+
+从 curl 8.16.0 开始，此选项接受以小数表示的秒数部分。小数
+必须使用点号 (.) 作为小数分隔符提供 — 而不是本地版本所使用的
+其它分隔符，即使本地版本可能使用别的分隔符。
+
+若多次提供 \fI\-\-retry\-max\-time\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --retry-max-time 30 --retry 10 https://example.com
+.fi
+
+另见 \fI\-\-retry\fP 与 \fI\-\-retry\-delay\fP。
+.IP "\-\-sasl\-authzid <identity>"
+(LDAP IMAP POP3 SMTP) 在 SASL PLAIN 认证期间，除由 \fI\-\-user\fP
+指定的认证身份（\fBauthcid\fP）之外，还使用此授权身份
+（\fBauthzid\fP）。
+
+若未指定此选项，服务器会从 \fBauthcid\fP 推导出 \fBauthzid\fP；
+但若指定了它，取决于服务器的实现，它可能被用来访问另一个
+用户的收件箱（即该用户已被授权访问的），或例如一个共享邮箱。
+
+若多次提供 \fI\-\-sasl\-authzid\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --sasl-authzid zid imap://example.com/
+.fi
+
+7.66.0 中新增。另见 \fI\-\-login\-options\fP。
+.IP "\-\-sasl\-ir"
+(LDAP IMAP POP3 SMTP) 在 SASL 认证中启用初始响应。这样的
+「初始响应」是客户端在选择认证机制之后发送给服务器的一条消息。
+
+多次提供 \fI\-\-sasl\-ir\fP 不会产生额外效果。
+可再用 \-\-no-sasl-ir 禁用它。
+
+示例：
+.nf
+curl --sasl-ir imap://example.com/
+.fi
+
+另见 \fI\-\-sasl\-authzid\fP。
+.IP "\-\-service\-name <name>"
+设置 SPNEGO 的服务名称。
+
+若多次提供 \fI\-\-service\-name\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --service-name sockd/server https://example.com
+.fi
+
+另见 \fI\-\-negotiate\fP 与 \fI\-\-proxy\-service\-name\fP。
+.IP "\-S, \-\-show\-error"
+与 \fI\-\-silent\fP 一起使用时，若 curl 失败则让它显示一条
+错误消息。
+
+此选项是全局选项，不需要为每次使用 \fI\-\-next\fP 而单独指定。
+
+多次提供 \fI\-\-show\-error\fP 不会产生额外效果。
+可再用 \-\-no-show-error 禁用它。
+
+示例：
+.nf
+curl --show-error --silent https://example.com
+.fi
+
+另见 \fI\-\-no\-progress\-meter\fP。
+.IP "\-i, \-\-show\-headers"
+(HTTP FTP) 在输出中显示响应头。HTTP 响应头可以包含服务器名、
+cookie、文档日期、HTTP 版本等信息。对于非 HTTP 协议，
+"headers" 指的是服务器通信的其它内容。
+
+此选项使响应头与数据一同保存在同一个输出流中。
+\fI\-\-dump\-header\fP 用于把响应头保存到单独的流中。
+
+要查看请求头，请考虑 \fI\-\-verbose\fP 选项。
+
+在 7.75.0 之前，若 \fI\-\-fail\fP 与本选项一起使用且服务器
+报告了错误，curl 不会打印响应头。
+
+在 8.10.0 之前，此选项名为 \fI\-\-include\fP。旧名称仍然有效。
+
+多次提供 \fI\-\-show\-headers\fP 不会产生额外效果。
+可再用 \-\-no-show-headers 禁用它。
+
+示例：
+.nf
+curl -i https://example.com
+.fi
+
+另见 \fI\-\-verbose\fP 与 \fI\-\-dump\-header\fP。
+.IP "\-\-sigalgs <list>"
+(TLS) 按 RFC 5246, 7.4.1.4.1 的规定，设置在 SSL 会话建立期间
+使用的特定签名算法。
+
+一个算法可以使用由 \&"+" 分隔的签名算法与散列算法组合
+（例如 "ECDSA+SHA224"），或使用其 TLS 1.3 签名方案名称
+（例如 "ed25519"）。
+
+多个算法可用 ":" 分隔提供（例如 "DSA+SHA256:rsa_pss_pss_sha256"）。
+该参数在 OpenSSL 的 "s_client" 和 "s_server" 工具中以
+"\-sigalgs" 提供。
+
+\&"\fI\-\-sigalgs\fP" 允许使用 OpenSSL 的 curl 用客户端所请求的
+确切签名算法建立 SSL 连接，从而避免不透明的客户端/服务器协商。
+
+若设置了此选项，OpenSSL 内建的默认签名算法列表会被忽略。
+
+若多次提供 \fI\-\-sigalgs\fP，则以最后设置的值为准。
+
+示例：
+.nf
+curl --sigalgs ecdsa_secp256r1_sha256 https://example.com
+.fi
+
+8.14.0 中新增。另见 \fI\-\-ciphers\fP。
+.sp
+.IP "\-s, \-\-silent"
+静默或安静模式。不显示进度表（progress meter）或错误消息，
+使 curl 保持无声。它仍然输出你所请求的数据，若不做重定向，
+甚至可能输出到终端/标准输出。
+
+在本选项之外再加上 \fI\-\-show\-error\fP，可以禁用进度表，
+但仍然显示错误消息。
+
+多次提供 \fI\-\-silent\fP 不会产生额外的效果。
+用 \-\-no-silent 可以再次禁用它。
+
+示例：
+.nf
+curl -s https://example.com
+.fi
+
+另见 \fI\-\-verbose\fP、\fI\-\-stderr\fP 和
+\fI\-\-no\-progress\-meter\fP。
+.IP "\-\-skip\-existing"
+当请求下载时若本地已存在相应文件，则跳过该操作。注意 curl
+无法知道本地文件此前是否下载完整，也无法知道它是否残缺等等，
+它只能知道文件系统中是否存在该文件名；若存在就跳过传输。
+
+多次提供 \fI\-\-skip\-existing\fP 不会产生额外的效果。
+用 \-\-no-skip-existing 可以再次禁用它。
+
+示例：
+.nf
+curl --skip-existing --output local/dir/file https://example.com
+.fi
+
+自 8.10.0 起加入。另见 \fI\-\-output\fP、\fI\-\-remote\-name\fP
+和 \fI\-\-no\-clobber\fP。
+.IP "\-\-socks4 <host[:port]>"
+使用指定的 SOCKS4 代理。若未指定端口号，则假定为 1080 端口。
+使用这种套接字类型时，curl 会自行解析主机名，并把地址传给代理。
+
+要在 Unix 域套接字上指定代理，请把主机设为 localhost，并附上
+域套接字的绝对路径。例如：
+\&"socks4://localhost/path/to/socket.sock"（协议前缀可省略）。
+
+本选项会覆盖先前对 \fI\-\-proxy\fP 的任何使用，二者互斥。
+
+本选项是多余的，因为你可以用 \fI\-\-proxy\fP 加上
+socks4:// 协议前缀来指定 socks4 代理。
+
+在使用 HTTP/HTTPS 代理的同时，还可以用 \fI\-\-preproxy\fP
+指定一个 SOCKS 代理。此时 curl 先连接 SOCKS 代理，
+再（通过 SOCKS）连接 HTTP 或 HTTPS 代理。
+
+若多次提供 \fI\-\-socks4\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --socks4 hostname:4096 https://example.com
+.fi
+
+本选项与 \fI\-\-proxy\fP、\fI\-\-socks4a\fP、\fI\-\-socks5\fP
+和 \fI\-\-socks5\-hostname\fP 互斥。
+另见 \fI\-\-socks4a\fP、\fI\-\-socks5\fP 和
+\fI\-\-socks5\-hostname\fP。
+.IP "\-\-socks4a <host[:port]>"
+使用指定的 SOCKS4a 代理。若未指定端口号，则假定为 1080 端口。
+这会让代理解析主机名。
+
+要在 Unix 域套接字上指定代理，请把主机设为 localhost，并附上
+域套接字的绝对路径。例如：
+\&"socks4a://localhost/path/to/socket.sock"（协议前缀可省略）。
+
+本选项会覆盖先前对 \fI\-\-proxy\fP 的任何使用，二者互斥。
+
+本选项是多余的，因为你可以用 \fI\-\-proxy\fP 加上
+socks4a:// 协议前缀来指定 socks4a 代理。
+
+在使用 HTTP/HTTPS 代理的同时，还可以用 \fI\-\-preproxy\fP
+指定一个 SOCKS 代理。此时 curl 先连接 SOCKS 代理，
+再（通过 SOCKS）连接 HTTP 或 HTTPS 代理。
+
+若多次提供 \fI\-\-socks4a\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --socks4a hostname:4096 https://example.com
+.fi
+
+本选项与 \fI\-\-proxy\fP、\fI\-\-socks4\fP、\fI\-\-socks5\fP
+和 \fI\-\-socks5\-hostname\fP 互斥。
+另见 \fI\-\-socks4\fP、\fI\-\-socks5\fP 和
+\fI\-\-socks5\-hostname\fP。
+.IP "\-\-socks5 <host[:port]>"
+使用指定的 SOCKS5 代理，但主机名在本地解析。若未指定端口号，
+则假定为 1080 端口。
+
+要在 Unix 域套接字上指定代理，请把主机设为 localhost，并附上
+域套接字的绝对路径。例如：
+\&"socks5://localhost/path/to/socket.sock"（协议前缀可省略）。
+
+本选项会覆盖先前对 \fI\-\-proxy\fP 的任何使用，二者互斥。
+
+本选项是多余的，因为你可以用 \fI\-\-proxy\fP 加上
+socks5:// 协议前缀来指定 socks5 代理。
+
+在使用 HTTP/HTTPS 代理的同时，还可以用 \fI\-\-preproxy\fP
+指定一个 SOCKS 代理。此时 curl 先连接 SOCKS 代理，
+再（通过 SOCKS）连接 HTTP 或 HTTPS 代理。
+
+本选项不适用于 FTPS 或 LDAP。
+
+若多次提供 \fI\-\-socks5\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --socks5 proxy.example:7000 https://example.com
+curl --socks5 localhost/path/unix-domain https://example.com
+.fi
+
+本选项与 \fI\-\-proxy\fP、\fI\-\-socks4\fP、\fI\-\-socks4a\fP
+和 \fI\-\-socks5\-hostname\fP 互斥。
+另见 \fI\-\-socks5\-hostname\fP 和 \fI\-\-socks4a\fP。
+.IP "\-\-socks5\-basic"
+连接 SOCKS5 代理时使用用户名/密码认证。用户名/密码认证默认启用。
+使用 \fI\-\-socks5\-gssapi\fP 可强制对 SOCKS5 代理使用
+GSS\-API 认证。
+
+多次提供 \fI\-\-socks5\-basic\fP 不会产生额外的效果。
+
+示例：
+.nf
+curl --socks5-basic --socks5 hostname:4096 https://example.com
+.fi
+
+另见 \fI\-\-socks5\fP。
+.IP "\-\-socks5\-gssapi"
+（GSS/kerberos）连接 SOCKS5 代理时使用 GSS\-API 认证。
+GSS\-API 认证默认启用（前提是 curl 编译时带有 GSS\-API 支持）。
+使用 \fI\-\-socks5\-basic\fP 可强制对 SOCKS5 代理使用
+用户名/密码认证。
+
+多次提供 \fI\-\-socks5\-gssapi\fP 不会产生额外的效果。
+用 \-\-no-socks5-gssapi 可以再次禁用它。
+
+示例：
+.nf
+curl --socks5-gssapi --socks5 hostname:4096 https://example.com
+.fi
+
+另见 \fI\-\-socks5\fP。
+.IP "\-\-socks5\-gssapi\-nec"
+（GSS/kerberos）作为 GSS\-API 协商的一部分，会协商出一种保护模式。
+RFC 1961 在第 4.3/4.4 节中说明它应当受到保护，但 NEC 的参考实现
+并没有这样做。选项 \fI\-\-socks5\-gssapi\-nec\fP 允许以未受保护的
+方式交换保护模式的协商结果。
+
+多次提供 \fI\-\-socks5\-gssapi\-nec\fP 不会产生额外的效果。
+用 \-\-no-socks5-gssapi-nec 可以再次禁用它。
+
+示例：
+.nf
+curl --socks5-gssapi-nec --socks5 hostname:4096 https://example.com
+.fi
+
+另见 \fI\-\-socks5\fP。
+.IP "\-\-socks5\-gssapi\-service <name>"
+设置 socks 服务器的服务名。默认为 \fBrcmd/server\-fqdn\fP。
+
+若多次提供 \fI\-\-socks5\-gssapi\-service\fP，
+以最后一次设置的值为准。
+
+示例：
+.nf
+curl --socks5-gssapi-service sockd --socks5 hostname:4096 https://example.com
+.fi
+
+另见 \fI\-\-socks5\fP。
+.IP "\-\-socks5\-hostname <host[:port]>"
+使用指定的 SOCKS5 代理（并让代理去解析主机名）。若未指定端口号，
+则假定为 1080 端口。
+
+要在 Unix 域套接字上指定代理，请把主机设为 localhost，并附上
+域套接字的绝对路径。例如：
+\&"socks5h://localhost/path/to/socket.sock"（协议前缀可省略）。
+
+本选项会覆盖先前对 \fI\-\-proxy\fP 的任何使用，二者互斥。
+
+本选项是多余的，因为你可以用 \fI\-\-proxy\fP 加上
+socks5h:// 协议前缀来指定 socks5 主机名代理。
+
+在使用 HTTP/HTTPS 代理的同时，还可以用 \fI\-\-preproxy\fP
+指定一个 SOCKS 代理。此时 curl 先连接 SOCKS 代理，
+再（通过 SOCKS）连接 HTTP 或 HTTPS 代理。
+
+若多次提供 \fI\-\-socks5\-hostname\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --socks5-hostname proxy.example:7000 https://example.com
+.fi
+
+本选项与 \fI\-\-proxy\fP、\fI\-\-socks4\fP、\fI\-\-socks4a\fP
+和 \fI\-\-socks5\fP 互斥。
+另见 \fI\-\-socks5\fP 和 \fI\-\-socks4a\fP。
+.IP "\-Y, \-\-speed\-limit <speed>"
+若传输速度（以字节每秒计）在给定秒数内低于此设置的速度，
+则传输被中止。该时间段由 \fI\-\-speed\-time\fP 设置，
+默认为 30 秒。
+
+若多次提供 \fI\-\-speed\-limit\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --speed-limit 300 --speed-time 10 https://example.com
+.fi
+
+另见 \fI\-\-speed\-time\fP、\fI\-\-limit\-rate\fP 和
+\fI\-\-max\-time\fP。
+.IP "\-y, \-\-speed\-time <seconds>"
+若在一个 speed\-time 周期内传输速度低于 speed\-limit 字节每秒，
+则传输被中止。若使用了 speed\-time，则默认的 speed\-limit 为 1，
+除非用 \fI\-\-speed\-limit\fP 另行设置。
+
+本选项控制传输（双向皆然），但不影响缓慢的连接等情形。
+若你担心这一点，可以尝试使用 \fI\-\-connect\-timeout\fP 选项。
+
+若多次提供 \fI\-\-speed\-time\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --speed-limit 300 --speed-time 10 https://example.com
+.fi
+
+另见 \fI\-\-speed\-limit\fP 和 \fI\-\-limit\-rate\fP。
+.IP "\-\-ssl"
+（FTP IMAP POP3 SMTP LDAP）警告：这是一个被认为不安全的选项。
+请考虑改用 \fI\-\-ssl\-reqd\fP，以确保 curl 会升级为安全连接。
+
+尝试对该连接使用 SSL/TLS——由于涉及相应命令，通常称之为
+STARTTLS 或 STLS。若服务器不支持 SSL/TLS，则退回到非安全连接。
+关于所需的不同加密级别，另见 \fI\-\-ftp\-ssl\-control\fP 和
+\fI\-\-ssl\-reqd\fP。
+
+在 LDAP 中该选项是有效的（自 7.81.0 起加入）。OpenLDAP 后端
+完全支持它，而通用的 ldap 后端会忽略它。
+
+请注意，若协商失败，服务器可能会关闭连接。
+
+本选项过去称为 \fI\-\-ftp\-ssl\fP。该选项名仍可使用，
+但将来可能会被移除。
+
+多次提供 \fI\-\-ssl\fP 不会产生额外的效果。
+用 \-\-no-ssl 可以再次禁用它。
+
+示例：
+.nf
+curl --ssl pop3://example.com/
+.fi
+
+另见 \fI\-\-ssl\-reqd\fP、\fI\-\-insecure\fP 和
+\fI\-\-ciphers\fP。
+.IP "\-\-ssl\-allow\-beast"
+（TLS）不要规避 TLS1.0 协议中名为 BEAST 的安全缺陷。
+若不使用本选项，TLS 层可能会采用某些已知的规避办法，
+而这些办法会与部分较老的服务器实现产生互操作性问题。
+
+本选项只改变 curl 处理 TLS 1.0 的方式，对更高版本的 TLS 没有影响。
+
+\fB警告\fP：本选项会放宽 TLS 的安全性，使用此标志就等于明确要求
+这种放宽。
+
+多次提供 \fI\-\-ssl\-allow\-beast\fP 不会产生额外的效果。
+用 \-\-no-ssl-allow-beast 可以再次禁用它。
+
+示例：
+.nf
+curl --ssl-allow-beast https://example.com
+.fi
+
+另见 \fI\-\-proxy\-ssl\-allow\-beast\fP 和 \fI\-\-insecure\fP。
+.IP "\-\-ssl\-auto\-client\-cert"
+（TLS）（Schannel）当服务器请求时，自动查找并使用客户端证书
+进行认证。由于服务器可以请求操作系统证书库中任意支持客户端
+认证的证书，因此这样做可能侵犯隐私，也出乎意料。
+
+多次提供 \fI\-\-ssl\-auto\-client\-cert\fP 不会产生额外的效果。
+用 \-\-no-ssl-auto-client-cert 可以再次禁用它。
+
+示例：
+.nf
+curl --ssl-auto-client-cert https://example.com
+.fi
+
+自 7.77.0 起加入。另见 \fI\-\-proxy\-ssl\-auto\-client\-cert\fP。
+.IP "\-\-ssl\-no\-revoke"
+（TLS）（Schannel）禁用证书吊销检查。警告：本选项会放宽 SSL 的
+安全性，使用此标志就等于明确要求这种放宽。
+
+多次提供 \fI\-\-ssl\-no\-revoke\fP 不会产生额外的效果。
+用 \-\-no-ssl-no-revoke 可以再次禁用它。
+
+示例：
+.nf
+curl --ssl-no-revoke https://example.com
+.fi
+
+另见 \fI\-\-crlfile\fP。
+.IP "\-\-ssl\-reqd"
+（FTP IMAP POP3 SMTP LDAP）要求该连接使用 SSL/TLS——由于涉及
+相应命令，通常称之为 STARTTLS 或 STLS。若传输无法升级为使用
+SSL/TLS，则终止该连接。
+
+在 LDAP 中该选项是有效的（自 7.81.0 起加入）。OpenLDAP 后端
+完全支持它；若明确要求使用 TLS，则通用的 ldap 后端会拒绝该选项。
+
+若你使用的 URL 方案本身就隐含地立即使用 TLS（例如 FTPS、
+IMAPS、POP3S、SMTPS 和 LDAPS），则本选项没有必要。此类传输
+在 TLS 握手失败时总会失败。
+
+本选项过去称为 \fI\-\-ftp\-ssl\-reqd\fP。
+
+多次提供 \fI\-\-ssl\-reqd\fP 不会产生额外的效果。
+用 \-\-no-ssl-reqd 可以再次禁用它。
+
+示例：
+.nf
+curl --ssl-reqd ftp://example.com
+.fi
+
+另见 \fI\-\-ssl\fP 和 \fI\-\-insecure\fP。
+.IP "\-\-ssl\-revoke\-best\-effort"
+（TLS）（Schannel）当证书吊销检查因缺少或离线而无法获取吊销
+检查列表的分发点而失败时，忽略证书吊销检查。
+
+多次提供 \fI\-\-ssl\-revoke\-best\-effort\fP 不会产生额外的效果。
+用 \-\-no-ssl-revoke-best-effort 可以再次禁用它。
+
+示例：
+.nf
+curl --ssl-revoke-best-effort https://example.com
+.fi
+
+自 7.70.0 起加入。另见 \fI\-\-crlfile\fP 和 \fI\-\-insecure\fP。
+.IP "\-\-ssl\-sessions <filename>"
+（TLS）\fB警告\fP：本选项是实验性的，请勿在生产环境中使用。
+
+使用给定的文件，在开始任何传输之前把 SSL 会话票据加载到
+curl\(aqs 缓存中。在 curl 成功运行结束时，缓存中的 SSL 会话票据
+会被保存到该文件，覆盖原有内容。
+
+该文件不必事先存在，但若 curl 无法创建它，会报告错误。未被使用的
+已加载票据会再次被保存，除非它们因空间原因被替换或从缓存中清除。
+
+使用会话文件可以使得在找到具备该特性的 SSL 会话时，
+\fI\-\-tls\-earlydata\fP 能以 \&"0\-RTT\&" 模式发送第一个请求。
+请注意，服务器可能不支持早期数据。另外请注意，早期数据
+不提供前向保密，例如其安全性没有那么高。
+
+SSL 会话票据以 base64 编码的文本存储，每张票据各占一行。
+主机名经过加密加盐和散列处理。虽然这样可以防止他人轻易看出
+你联系过哪些主机，但他们仍可检查某个特定主机名是否与其中的
+某个值相符。
+
+本特性要求底层 libcurl 编译时启用了实验性的 SSL 会话导入/导出
+特性（SSLS\-EXPORT）。
+
+若多次提供 \fI\-\-ssl\-sessions\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --ssl-sessions sessions.txt https://example.com
+.fi
+
+自 8.12.0 起加入。另见 \fI\-\-tls\-earlydata\fP。
+.IP "\-2, \-\-sslv2"
+（SSL）本选项过去要求 curl 使用 SSLv2，现已被忽略
+（自 7.77.0 起加入）。SSLv2 被普遍认为不安全（参见 RFC 6176）。
+
+多次提供 \fI\-\-sslv2\fP 不会产生额外的效果。
+
+示例：
+.nf
+curl --sslv2 https://example.com
+.fi
+
+要使 \fI\-\-sslv2\fP 生效，需要底层 libcurl 编译时支持 TLS。
+本选项与 \fI\-\-sslv3\fP、\fI\-\-tlsv1\fP、\fI\-\-tlsv1.1\fP
+和 \fI\-\-tlsv1.2\fP 互斥。
+另见 \fI\-\-http1.1\fP 和 \fI\-\-http2\fP。
+.IP "\-3, \-\-sslv3"
+（SSL）本选项过去要求 curl 使用 SSLv3，现已被忽略
+（自 7.77.0 起加入）。SSLv3 被普遍认为不安全（参见 RFC 7568）。
+
+多次提供 \fI\-\-sslv3\fP 不会产生额外的效果。
+
+示例：
+.nf
+curl --sslv3 https://example.com
+.fi
+
+要使 \fI\-\-sslv3\fP 生效，需要底层 libcurl 编译时支持 TLS。
+本选项与 \fI\-\-sslv2\fP、\fI\-\-tlsv1\fP、\fI\-\-tlsv1.1\fP
+和 \fI\-\-tlsv1.2\fP 互斥。
+另见 \fI\-\-http1.1\fP 和 \fI\-\-http2\fP。
+.IP "\-\-stderr <file>"
+把所有写入 stderr 的内容改为输出到指定的文件。若文件名只是普通的
+\(aq\-\(aq，则改为写入 stdout。
+
+本选项是全局选项，无需为每次使用 \fI\-\-next\fP 都重新指定。
+
+若多次提供 \fI\-\-stderr\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --stderr output.txt https://example.com
+.fi
+
+另见 \fI\-\-verbose\fP 和 \fI\-\-silent\fP。
+.IP "\-\-styled\-output"
+在向终端写入 HTTP 头时，自动使用粗体字型。使用
+\fI\-\-no\-styled\-output\fP 可将其关闭。
+
+样式化输出需要终端支持粗体。curl 的 Windows 版本因缺乏此能力
+而不具备本特性。
+
+本选项是全局选项，无需为每次使用 \fI\-\-next\fP 都重新指定。
+
+多次提供 \fI\-\-styled\-output\fP 不会产生额外的效果。
+用 \-\-no-styled-output 可以再次禁用它。
+
+示例：
+.nf
+curl --styled-output -I https://example.com
+.fi
+
+另见 \fI\-\-head\fP 和 \fI\-\-verbose\fP。
+.IP "\-\-suppress\-connect\-headers"
+当使用 \fI\-\-proxytunnel\fP 并发出 CONNECT 请求时，不输出代理的
+CONNECT 响应头。本选项用于与 \fI\-\-dump\-header\fP 或
+\fI\-\-show\-headers\fP 一起使用，它们用于在输出中显示协议头。
+它对 \fI\-\-verbose\fP、\fI\-\-trace\fP 等调试选项或任何统计信息
+都没有影响。
+
+多次提供 \fI\-\-suppress\-connect\-headers\fP 不会产生额外的效果。
+用 \-\-no-suppress-connect-headers 可以再次禁用它。
+
+示例：
+.nf
+curl --suppress-connect-headers --show-headers -x proxy https://example.com
+.fi
+
+另见 \fI\-\-dump\-header\fP、\fI\-\-show\-headers\fP 和
+\fI\-\-proxytunnel\fP。
+.IP "\-\-tcp\-fastopen"
+启用 TCP Fast Open（RFC 7413）。TCP Fast Open 是 TCP 的一个扩展，
+如果客户端与服务器此前已经连接过，它允许在连接上更早地发送数据
+（在最终握手的 ACK 之前）。
+
+多次提供 \fI\-\-tcp\-fastopen\fP 不会产生额外的效果。
+用 \-\-no-tcp-fastopen 可以再次禁用它。
+
+示例：
+.nf
+curl --tcp-fastopen https://example.com
+.fi
+
+另见 \fI\-\-false\-start\fP。
+.IP "\-\-tcp\-nodelay"
+打开 TCP_NODELAY 选项。
+
+本选项禁用 TCP 连接上的 Nagle 算法。该算法的目的是尽量减少网络上
+小数据包的数量（这里的小数据包是指小于该网络最大段长（MSS）的
+TCP 段）。
+
+尽量让每个 TCP 段携带更多数据是有好处的，因为这样可以摊薄发送
+开销。但在某些情况下，小段可能必须立即发送而不加延迟。这比一次
+发送大量数据效率更低，若过度使用还可能加剧网络拥塞。
+
+curl 默认设置本选项，若你不需要它，必须显式将其关闭。
+
+多次提供 \fI\-\-tcp\-nodelay\fP 不会产生额外的效果。
+用 \-\-no-tcp-nodelay 可以再次禁用它。
+
+示例：
+.nf
+curl --tcp-nodelay https://example.com
+.fi
+
+另见 \fI\-\-no\-buffer\fP。
+.IP "\-t, \-\-telnet\-option <opt=val>"
+（TELNET）向 telnet 协议传递选项。支持以下选项：
+.RS
+.IP TTYPE=<term>
+设置终端类型。
+.IP "XDISPLOC=<X display>"
+设置 X 显示位置。
+.IP NEW_ENV=<var,val>
+设置一个环境变量。
+.RE
+.IP
+
+\fI\-\-telnet\-option\fP 在一条命令行中可以多次使用。
+
+示例：
+.nf
+curl -t TTYPE=vt100 telnet://example.com/
+.fi
+
+另见 \fI\-\-config\fP。
+.IP "\-\-tftp\-blksize <value>"
+（TFTP）设置 TFTP 的 \fBBLKSIZE\fP 选项（必须为 512 或更大）。
+这是 curl 在与 TFTP 服务器之间传输数据时尝试使用的块大小。
+默认使用 512 字节。
+
+若多次提供 \fI\-\-tftp\-blksize\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --tftp-blksize 1024 tftp://example.com/file
+.fi
+
+另见 \fI\-\-tftp\-no\-options\fP。
+.IP "\-\-tftp\-no\-options"
+（TFTP）不发送 TFTP 选项请求。这可以改善与某些不确认或未正确实现
+TFTP 选项的老旧服务器之间的互操作性。使用本选项时
+\fI\-\-tftp\-blksize\fP 会被忽略。
+
+多次提供 \fI\-\-tftp\-no\-options\fP 不会产生额外的效果。
+用 \-\-no-tftp-no-options 可以再次禁用它。
+
+示例：
+.nf
+curl --tftp-no-options tftp://192.168.0.1/
+.fi
+
+另见 \fI\-\-tftp\-blksize\fP。
+.IP "\-z, \-\-time\-cond <time>"
+（HTTP FTP）请求修改时间晚于给定时间与日期的文件，或修改时间早于
+该时间的文件。日期表达式可以是各种形式的日期字符串；若它与任何
+内部格式都不匹配，则被视为文件名，curl 会改为从该文件获取修改
+时间（mtime）。日期表达式的细节请参见 \fIcurl_getdate(3)\fP
+手册页。
+
+用短横线（\-）开始日期表达式，表示请求比给定日期/时间更旧的文档；
+默认则是请求更新的文档。
+
+若提供的是不存在的文件，curl 会就此输出警告，并继续执行不带时间
+条件的传输。
+
+若多次提供 \fI\-\-time\-cond\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl -z "Wed 01 Sep 2021 12:18:00" https://example.com
+curl -z "-Wed 01 Sep 2021 12:18:00" https://example.com
+curl -z file https://example.com
+.fi
+
+另见 \fI\-\-etag\-compare\fP 和 \fI\-\-remote\-time\fP。
+.IP "\-\-tls\-earlydata"
+（TLS）在可能的情况下启用 TLSv1.3 早期数据（也称为 \(aq0RTT\(aq）。
+这样发送请求会带来安全方面的影响。
+
+当 curl 构建时使用 GnuTLS、wolfSSL、quictls 或 OpenSSL 作为 TLS
+提供方时，才可使用本选项（BoringSSL、AWS\-LC 和 Rustls 不行）。
+
+服务器是否支持这一 TLSv1.3 特性以及支持程度，会在回送给 curl 的
+TLS \&"session\&" 中一并告知。在 curl 于先前请求中看到这样的会话
+之前，无法使用早期数据。
+
+当使用已知的 TLSv1.3 会话发起新连接，且该会话声明支持早期数据时，
+此连接上的第一个请求会在 TLS 握手完成\fI之前\fP发送。尽管早期
+数据同样经过加密，但它并不能抵御重放攻击。攻击者可以把你的早期
+数据再次发送给服务器，而服务器会接受它。
+
+如果你的请求只是访问公共服务器并取回一个文件，或许没什么危害。
+但如果第一个请求是替你订购一台冰箱，那么用早期数据大概不是个好
+主意。curl 无法推断你的请求究竟会带来什么安全影响，也无法替你
+做这个决定。
+
+所发送早期数据的大小可以通过 \fI\-\-write\-out\fP 变量
+\&"tls_earlydata\&" 来查看。
+
+\fB警告\fP：本选项有安全方面的影响。更多细节见上文。
+
+多次提供 \fI\-\-tls\-earlydata\fP 不会产生额外的效果。
+用 \-\-no-tls-earlydata 可以再次禁用它。
+
+示例：
+.nf
+curl --tls-earlydata https://example.com
+.fi
+
+自 8.11.0 起加入。另见 \fI\-\-tlsv1.3\fP、\fI\-\-tls\-max\fP
+和 \fI\-\-ssl\-sessions\fP。
+.IP "\-\-tls\-max <VERSION>"
+（TLS）设置允许的最高 TLS 版本。可接受的最低版本由 tlsv1.0、
+tlsv1.1、tlsv1.2 或 tlsv1.3 设定。
+
+若连接未使用 TLS，本选项没有效果。这包括使用 QUIC 的
+（HTTP/3）传输。
+.RS
+.IP default
+最多使用推荐的 TLS 版本。
+.IP 1.0
+最多使用 TLSv1.0。
+.IP 1.1
+最多使用 TLSv1.1。
+.IP 1.2
+最多使用 TLSv1.2。
+.IP 1.3
+最多使用 TLSv1.3。
+.RE
+.IP
+
+若多次提供 \fI\-\-tls\-max\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --tls-max 1.2 https://example.com
+curl --tls-max 1.3 --tlsv1.2 https://example.com
+.fi
+
+要使 \fI\-\-tls\-max\fP 生效，需要底层 libcurl 编译时支持 TLS。
+另见 \fI\-\-tlsv1.0\fP、\fI\-\-tlsv1.1\fP、\fI\-\-tlsv1.2\fP
+和 \fI\-\-tlsv1.3\fP。
+.IP "\-\-tls13\-ciphers <list>"
+（TLS）若连接协商出 TLS 1.3，则设置该连接使用的密码套件列表。
+所列密码套件必须是有效的密码套件。关于 TLS 1.3 密码套件的细节，
+请阅读该 URL：
+
+https://curl.se/docs/ssl\-ciphers.html
+
+本选项适用于 curl 构建时使用 OpenSSL 1.1.1 或更高版本、wolfSSL，
+或 mbedTLS 3.6.0 或更高版本的情形。
+
+在 curl 8.10.0 之前使用 mbedTLS 或 wolfSSL 时，TLS 1.3 密码套件
+是用 \fI\-\-ciphers\fP 选项设置的。
+
+若多次提供 \fI\-\-tls13\-ciphers\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --tls13-ciphers TLS_AES_128_GCM_SHA256 https://example.com
+.fi
+
+另见 \fI\-\-ciphers\fP、\fI\-\-proxy\-tls13\-ciphers\fP
+和 \fI\-\-curves\fP。
+.IP "\-\-tlsauthtype <type>"
+（TLS）设置 TLS 认证类型。目前唯一支持的选项是 \&"SRP\&"，
+即 TLS\-SRP（RFC 5054）。若指定了 \fI\-\-tlsuser\fP 和
+\fI\-\-tlspassword\fP 但未指定 \fI\-\-tlsauthtype\fP，
+则本选项默认为 \&"SRP\&"。本选项仅在底层 libcurl 编译时带有
+TLS\-SRP 支持才有效，这要求 OpenSSL 或 GnuTLS 支持 TLS\-SRP。
+
+若多次提供 \fI\-\-tlsauthtype\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --tlsauthtype SRP https://example.com
+.fi
+
+另见 \fI\-\-tlsuser\fP。
+.IP "\-\-tlspassword <string>"
+（TLS）设置用于 \fI\-\-tlsauthtype\fP 所指定 TLS 认证方法的密码。
+要求同时设置 \fI\-\-tlsuser\fP。
+
+本选项不适用于 TLS 1.3。
+
+若多次提供 \fI\-\-tlspassword\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --tlspassword pwd --tlsuser user https://example.com
+.fi
+
+另见 \fI\-\-tlsuser\fP。
+.IP "\-\-tlsuser <name>"
+（TLS）设置用于 \fI\-\-tlsauthtype\fP 所指定 TLS 认证方法的用户名。
+要求同时设置 \fI\-\-tlspassword\fP。
+
+本选项不适用于 TLS 1.3。
+
+若多次提供 \fI\-\-tlsuser\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --tlspassword pwd --tlsuser user https://example.com
+.fi
+
+另见 \fI\-\-tlspassword\fP。
+.IP "\-1, \-\-tlsv1"
+（TLS）与远端 TLS 服务器协商时至少使用 1.x 版本的 TLS。
+这意味着 TLS 版本 1.0 或更高。
+
+多次提供 \fI\-\-tlsv1\fP 不会产生额外的效果。
+
+示例：
+.nf
+curl --tlsv1 https://example.com
+.fi
+
+要使 \fI\-\-tlsv1\fP 生效，需要底层 libcurl 编译时支持 TLS。
+本选项与 \fI\-\-tlsv1.1\fP、\fI\-\-tlsv1.2\fP 和
+\fI\-\-tlsv1.3\fP 互斥。
+另见 \fI\-\-http1.1\fP 和 \fI\-\-http2\fP。
+.IP "\-\-tlsv1.0"
+（TLS）强制 curl 在连接远端 TLS 服务器时使用 TLS 版本 1.0 或更高。
+
+在 curl 的旧版本中，本选项被文档描述为只允许 TLS 1.0。
+该行为因 TLS 库不同而存在差异。若你想设置最高的 TLS 版本，
+请使用 \fI\-\-tls\-max\fP。
+
+多次提供 \fI\-\-tlsv1.0\fP 不会产生额外的效果。
+
+示例：
+.nf
+curl --tlsv1.0 https://example.com
+.fi
+
+另见 \fI\-\-tlsv1.3\fP。
+.IP "\-\-tlsv1.1"
+（TLS）强制 curl 在连接远端 TLS 服务器时使用 TLS 版本 1.1 或更高。
+
+在 curl 的旧版本中，本选项被文档描述为只允许 TLS 1.1。
+该行为因 TLS 库不同而存在差异。若你想设置最高的 TLS 版本，
+请使用 \fI\-\-tls\-max\fP。
+
+多次提供 \fI\-\-tlsv1.1\fP 不会产生额外的效果。
+
+示例：
+.nf
+curl --tlsv1.1 https://example.com
+.fi
+
+另见 \fI\-\-tlsv1.3\fP 和 \fI\-\-tls\-max\fP。
+.IP "\-\-tlsv1.2"
+（TLS）强制 curl 在连接远端 TLS 服务器时使用 TLS 版本 1.2 或更高。
+
+在 curl 的旧版本中，本选项被文档描述为只允许 TLS 1.2。
+该行为因 TLS 库不同而存在差异。若你想设置最高的 TLS 版本，
+请使用 \fI\-\-tls\-max\fP。
+
+多次提供 \fI\-\-tlsv1.2\fP 不会产生额外的效果。
+
+示例：
+.nf
+curl --tlsv1.2 https://example.com
+.fi
+
+另见 \fI\-\-tlsv1.3\fP 和 \fI\-\-tls\-max\fP。
+.IP "\-\-tlsv1.3"
+（TLS）强制 curl 在连接远端 TLS 服务器时使用 TLS 版本 1.3 或更高。
+
+若连接未使用 TLS，本选项没有效果。这包括使用 QUIC 的
+（HTTP/3）传输。
+
+请注意，并非所有 TLS 后端都支持 TLS 1.3。
+
+多次提供 \fI\-\-tlsv1.3\fP 不会产生额外的效果。
+
+示例：
+.nf
+curl --tlsv1.3 https://example.com
+.fi
+
+另见 \fI\-\-tlsv1.2\fP 和 \fI\-\-tls\-max\fP。
+.IP "\-\-tr\-encoding"
+（HTTP）使用 curl 所支持的某种算法请求压缩过的 Transfer\-Encoding
+响应，并在接收数据时对其解压。
+
+这种方法曾经是 HTTP 自动数据压缩的预期方式，但就一切实际用途而言，
+像 \fI\-\-compressed\fP 那样使用 Content\-Encoding 已经取代了
+transfer encoding。因此 \fI\-\-tr\-encoding\fP 选项通常并不是
+你所需要的。
+
+多次提供 \fI\-\-tr\-encoding\fP 不会产生额外的效果。
+用 \-\-no-tr-encoding 可以再次禁用它。
+
+示例：
+.nf
+curl --tr-encoding https://example.com
+.fi
+
+另见 \fI\-\-compressed\fP。
+.IP "\-\-trace <file>"
+把所有收发数据的完整跟踪转储（包括描述性信息）保存到给定的
+输出文件中。用 \&"-\&" 作为文件名可将输出送到 stdout，
+用 \&"%\&" 作为文件名可将输出送到 stderr。
+
+请注意，curl 活动和网络流量的详细输出可能含有敏感数据，
+包括用户名、凭据或机密数据内容。与他人共享跟踪日志时请务必
+留意并谨慎处理。
+
+本选项是全局选项，无需为每次使用 \fI\-\-next\fP 都重新指定。
+
+若多次提供 \fI\-\-trace\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl --trace log.txt https://example.com
+.fi
+
+本选项与 \fI\-\-verbose\fP 和 \fI\-\-trace\-ascii\fP 互斥。
+另见 \fI\-\-trace\-ascii\fP、\fI\-\-trace\-config\fP、
+\fI\-\-trace\-ids\fP 和 \fI\-\-trace\-time\fP。.IP "\-\-trace\-ascii <file>"
+把所有收发数据的完整跟踪转储（含描述性信息）
+写入指定的输出文件。文件名用 "\-" 表示把输出送到
+stdout，用 "%" 表示送到 stderr。
+.PP
+这与 \fI\-\-trace\fP 类似，但省去十六进制部分，
+只显示转储的 ASCII 部分。输出更小，
+对不熟悉十六进制的人可能更易读。
+.PP
+注意，curl 活动的详细输出和网络流量可能包含敏感数据，
+包括用户名、凭据或机密数据内容。
+与他人分享跟踪日志时请务必小心。
+.PP
+此选项是全局的，每次使用 \fI\-\-next\fP 时无需重复指定。
+.PP
+如果多次提供 \fI\-\-trace\-ascii\fP，则使用最后设置的值。
+.PP
+示例：
+.nf
+curl --trace-ascii log.txt https://example.com
+.fi
+.PP
+此选项与 \fI\-\-trace\fP 和 \fI\-\-verbose\fP 互斥。
+另见 \fI\-\-verbose\fP 和 \fI\-\-trace\fP。
+.IP "\-\-trace\-config <string>"
+设置跟踪输出的配置。取值为以逗号分隔的组件列表，
+这些组件可提供详细输出。名称不区分大小写。
+指定 \(aqall\(aq 可启用所有跟踪组件。
+.PP
+除跟踪组件名外，还可指定 "ids" 和 "time"，
+从而免去额外的 \fI\-\-trace\-ids\fP 或
+\fI\-\-trace\-time\fP 参数。
+.PP
+更多细节参见 \fIcurl_global_trace(3)\fP 手册页。
+.PP
+此选项是全局的，每次使用 \fI\-\-next\fP 时无需重复指定。
+.PP
+\fI\-\-trace\-config\fP 可在同一命令行中使用多次。
+.PP
+示例：
+.nf
+curl --trace-config ids,http/2 https://example.com
+.fi
+.PP
+8.3.0 版本加入。另见 \fI\-\-verbose\fP 和 \fI\-\-trace\fP。
+.IP "\-\-trace\-ids"
+在 curl 显示的每条跟踪输出或详细输出行前，
+加上传输标识和连接标识。
+.PP
+这些标识是为每个连接和传输分配的唯一编号，
+便于用户更好地理解每一行详细输出
+指的是哪个传输和连接。
+.PP
+此选项是全局的，每次使用 \fI\-\-next\fP 时无需重复指定。
+.PP
+多次提供 \fI\-\-trace\-ids\fP 没有额外效果。
+用 \-\-no-trace-ids 可再次禁用它。
+.PP
+示例：
+.nf
+curl --trace-ids --trace-ascii output https://example.com
+.fi
+.PP
+8.2.0 版本加入。另见 \fI\-\-trace\fP 和 \fI\-\-verbose\fP。
+.IP "\-\-trace\-time"
+在 curl 显示的每条跟踪输出或详细输出行前加上时间戳。
+.PP
+此选项是全局的，每次使用 \fI\-\-next\fP 时无需重复指定。
+.PP
+多次提供 \fI\-\-trace\-time\fP 没有额外效果。
+用 \-\-no-trace-time 可再次禁用它。
+.PP
+示例：
+.nf
+curl --trace-time --trace-ascii output https://example.com
+.fi
+.PP
+另见 \fI\-\-trace\fP 和 \fI\-\-verbose\fP。
+.IP "\-\-unix\-socket <path>"
+(HTTP) 通过该 Unix 域套接字连接服务器，而不使用网络。
+.PP
+要通过 Unix 域套接字连接代理，参见 \fI\-\-proxy\fP。
+.PP
+如果多次提供 \fI\-\-unix\-socket\fP，则使用最后设置的值。
+.PP
+示例：
+.nf
+curl --unix-socket socket-path https://example.com
+.fi
+.PP
+另见 \fI\-\-abstract\-unix\-socket\fP。
+.IP "\-T, \-\-upload\-file <file>"
+把指定的本地文件上传到远程 URL。
+.PP
+如果指定的 URL 中没有文件部分，curl 会在操作开始前
+把本地文件名追加到 URL 末尾。最后一个目录必须带
+结尾斜杠（/），以此向 curl 证明没有文件名；
+否则 curl 会认为最后的目录名就是要使用的远程文件名。
+.PP
+把本地文件名放在 URL 末尾时，curl 会忽略文件名中
+任一斜杠（/）或反斜杠（\\）左侧的内容，
+只追加最右侧此类字符右边的内容。
+.PP
+文件名用 "\-"（单个连字符）表示使用 stdin 而不是给定文件。
+也可以用文件名 "."（单个句点）代替 \&"\-"，
+以非阻塞模式使用 stdin，
+从而在上传 stdin 的同时读取服务器输出。
+.PP
+若此选项与 HTTP(S) URL 一起使用，则使用 PUT 方法。
+.PP
+命令行上可为每个 URL 指定一个 \fI\-\-upload\-file\fP。
+每个 \fI\-\-upload\-file\fP 加 URL 的组合
+指定上传什么、上传到哪里。curl 还支持对
+\fI\-\-upload\-file\fP 参数做通配展开，
+即用与 URL 相同的通配风格把多个文件上传到单个 URL。
+.PP
+上传到 SMTP 服务器时：上传的数据被假定为 RFC 5322 格式。
+用户必须正确设置所需的头部集与邮件正文，
+因为 curl 不会以任何方式对其转码或编码。
+.PP
+\fI\-\-upload\-file\fP 与单个 URL 关联。
+若命令行中使用多个 URL，则每个 URL 使用一次。
+.PP
+示例：
+.nf
+curl -T file https://example.com
+curl -T "img[1-1000].png" ftp://ftp.example.com/
+curl --upload-file "{file1,file2}" https://example.com
+curl -T file -T file2 https://example.com https://example.com
+.fi
+.PP
+另见 \fI\-\-get\fP、\fI\-\-head\fP、\fI\-\-request\fP
+和 \fI\-\-data\fP。
+.IP "\-\-upload\-flags <flags>"
+(IMAP) 指定对上传文件施加的附加行为。标志可以写成单个
+标志值，也可以写成逗号分隔的标志值列表。这些值区分大小写，
+可在前面加上 \(aq\-\(aq 字符表示取反。目前接受以下标志值：
+answered、deleted、draft、flagged 和 seen。
+当前接受的标志值用于设置 IMAP 上传时的标志。
+.PP
+如果多次提供 \fI\-\-upload\-flags\fP，则使用最后设置的值。
+.PP
+示例：
+.nf
+curl --upload-flags Flagged,!Seen --upload-file local/dir/file https://example.com
+.fi
+.PP
+8.13.0 版本加入。另见 \fI\-\-upload\-file\fP。
+.IP "\-\-url <url/file>"
+指定要获取或向其发送数据的 URL。
+.PP
+如果给定的 URL 缺少方案（如 "http://" 或 "ftp://" 等），
+curl 会根据主机名猜测使用哪个方案。若最外层子域名
+不区分大小写地匹配 DICT、FTP、IMAP、LDAP、POP3 或 SMTP，
+则使用该协议，否则假定为 HTTP。提供包含方案的完整 URL
+可避免猜测；也可通过设置默认协议来禁用猜测，
+详见 \fI\-\-proto\-default\fP。
+.PP
+要控制把获取到的 URL 内容写到何处（而不是默认的 stdout），
+请使用 \fI\-\-output\fP 或 \fI\-\-remote\-name\fP 选项。
+在一次调用中获取多个 URL 时，除非使用
+\fI\-\-remote\-name\-all\fP，每个 URL 都需要各自专用的目标选项。
+.PP
+在 Windows 上，"file://" 访问可能被操作系统转换为网络访问。
+.PP
+从 curl 8.13.0 开始，可以让 curl 下载文本文件中给出的 URL，
+每行一个 URL。写法是 "\fI\-\-url\fP @filename"：
+即不用 URL，而是指定一个以 "@" 符号开头的文件名。
+也可传入类似 "@\-" 的参数，从 stdin 加载 URL 列表。
+.PP
+从文件下载 URL 时，隐含为每个提供的 URL 使用
+\fI\-\-remote\-name\fP。这些 URL 都是完整的，
+不对其做通配展开。\fI\-\-skip\-existing\fP 等功能
+可与此良好配合。
+.PP
+URL 文件中以 "#" 开头的行视为注释并被跳过。
+.PP
+\fI\-\-url\fP 可在同一命令行中使用多次。
+.PP
+示例：
+.nf
+curl --url https://example.com
+curl --url @file
+.fi
+.PP
+另见 \fI\-\-next\fP、\fI\-\-config\fP、
+\fI\-\-path\-as\-is\fP 和
+\fI\-\-disallow\-username\-in\-url\fP。
+.IP "\-\-url\-query <data>"
+在 URL 查询部分的末尾添加一段数据，通常是一个名称加值对。
+语法与 \fI\-\-data\-urlencode\fP 完全相同，只多一个扩展：
+.PP
+如果参数以 \(aq+\(aq（加号）开头，字符串的其余部分
+按原样提供，不做编码。
+.PP
+URL 的查询部分是右端问号之后的那一段。
+.PP
+\fI\-\-url\-query\fP 可在同一命令行中使用多次。
+.PP
+示例：
+.nf
+curl --url-query name=val https://example.com
+curl --url-query =encodethis http://example.net/foo
+curl --url-query name@file https://example.com
+curl --url-query @fileonly https://example.com
+curl --url-query "+name=%20foo" https://example.com
+.fi
+.PP
+7.87.0 版本加入。另见 \fI\-\-data\-urlencode\fP
+和 \fI\-\-get\fP。
+.IP "\-B, \-\-use\-ascii"
+(FTP LDAP TFTP) 启用 ASCII 传输模式。对 FTP，
+也可通过使用以 ";type=A" 结尾的 URL 来强制。对 TFTP，
+也可通过使用以 ";mode=netascii" 结尾的 URL 来强制。
+在 Win32 系统上，此选项使发送到 stdout 的数据采用文本模式。
+.PP
+多次提供 \fI\-\-use\-ascii\fP 没有额外效果。
+用 \-\-no-use-ascii 可再次禁用它。
+.PP
+示例：
+.nf
+curl -B ftp://example.com/README
+.fi
+.PP
+另见 \fI\-\-crlf\fP 和 \fI\-\-data\-ascii\fP。
+.IP "\-u, \-\-user <user:password>"
+指定用于服务器认证的用户名和密码。
+会覆盖 \fI\-\-netrc\fP 和 \fI\-\-netrc\-optional\fP。
+.PP
+如果只指定用户名，curl 会提示输入密码。
+.PP
+用户名和密码在第一个冒号处分割，因此在此选项下
+用户名中无法使用冒号，密码中仍可以使用。
+.PP
+在支持的系统上，curl 会把给定的选项参数从进程列表中隐藏。
+但这不足以保护凭据不被同一系统上的其他用户看到，
+因为在被清除之前它们仍会短暂可见。
+此类敏感数据应从文件或类似来源读取，
+绝不要在命令行中以明文使用。
+.PP
+在 Windows 服务器上使用 Kerberos V5 时，应在用户名中
+包含 Windows 域名，以便服务器成功获取 Kerberos 票据。
+否则初始认证握手可能失败。
+.PP
+使用 NTLM 时，如果例如你的环境中只有一个域和一个林，
+用户名可以只写用户名而不带域名。
+.PP
+要指定域名，请使用 Down\-Level Logon Name 或
+UPN（User Principal Name）格式。例如分别为
+EXAMPLE\\user 和 user@example.com。
+.PP
+如果使用启用了 Windows SSPI 的 curl 二进制程序，
+并进行 Kerberos V5、Negotiate、NTLM 或 Digest 认证，
+则可通过此选项只指定一个冒号，让 curl 从环境中
+选择用户名和密码："\-u :"。
+.PP
+如果多次提供 \fI\-\-user\fP，则使用最后设置的值。
+.PP
+示例：
+.nf
+curl -u user:secret https://example.com
+.fi
+.PP
+另见 \fI\-\-netrc\fP 和 \fI\-\-config\fP。
+.IP "\-A, \-\-user\-agent <name>"
+(HTTP) 指定发送给 HTTP 服务器的 User\-Agent 字符串。
+要对字符串中的空格编码，请用单引号把字符串括起来。
+此头部也可用 \fI\-\-header\fP 或
+\fI\-\-proxy\-header\fP 选项设置。
+.PP
+如果给 \fI\-\-user\-agent\fP 传入空参数（""），
+会从请求中完全移除该头部。如果希望保留空头部，
+可以将其设为单个空格（" "）。
+.PP
+默认情况下，curl 使用 curl/VERSION，
+例如 User\-Agent: curl/8.18.0。
+.PP
+如果多次提供 \fI\-\-user\-agent\fP，则使用最后设置的值。
+.PP
+示例：
+.nf
+curl -A "Agent 007" https://example.com
+.fi
+.PP
+另见 \fI\-\-header\fP 和 \fI\-\-proxy\-header\fP。
+.IP "\-\-variable <[%]name=text/@file>"
+用 "name=content" 或 "name@file" 设置变量
+（其中 "file" 若设为单个连字符（"\-"）则可以是 stdin）。
+名称是区分大小写的标识符，只能由 a\-z、A\-Z、0\-9
+或下划线组成。指定的内容随后与该标识符关联。
+.PP
+再次设置同名变量会用新内容覆盖旧内容。
+.PP
+变量内容可在后续的命令行选项中引用：该选项名需以
+"\fI\-\-expand\-\fP" 为前缀，变量名写作 \&"{{name}}"。
+.PP
+\fI\-\-variable\fP 可以把环境变量导入命名空间。
+可以选择要求该环境变量必须已设置，
+或在它尚未设置时给变量提供默认值。
+.PP
+\fI\-\-variable\fP %name 导入名为 "name" 的变量，
+但如果该环境变量尚未设置则以错误退出。
+要在环境变量未设置时提供默认值，可使用
+\fI\-\-variable\fP %name=content 或
+\fI\-\-variable\fP %name@content。
+注意在某些系统上（但并非所有系统）环境变量不区分大小写。
+.PP
+curl 8.12.0 起加入：可以在变量名后附加 "[start\-end]"
+以从源中取一个字节范围，其中 \fIstart\fP 和 \fIend\fP
+是要包含的字节偏移量。例如请求偏移 "2\-10"
+表示从偏移 2 到偏移 10（含两端），共 9 个字节。
+"2\-2" 表示偏移 2 处的单个字节。不提供第二个数字
+表示直到数据末尾。起始偏移不能大于结束偏移。
+请求超出文件大小的范围会使变量内容为空。
+例如，从给定文件取前一百个字节：
+.nf
+curl \--variable "fraction[0\-99]@filename"
+.fi
+.PP
+给定的字节范围没有数据时，结果为空字符串。
+请求的范围大于内容时，curl 使用实际存在的那部分数据。
+.PP
+要用另一个变量的内容给变量赋值，请使用
+\fI\-\-expand\-variable\fP。例如用另外两个变量的内容
+赋给一个新变量：
+.nf
+curl \--expand\-variable "user={{firstname}} {{lastname}}"
+.fi
+.PP
+展开变量时，curl 支持一组函数，可使变量内容更便于使用。
+对变量展开应用函数的方法是：加一个冒号，
+然后以逗号分隔列出所需函数，按从左到右的顺序求值。
+变量内容若含有展开时未编码的空字节，会导致错误。
+.PP
+可用的函数有：
+.RS
+.IP trim
+删除所有前导和尾随空白。
+.PP
+示例：
+.nf
+curl \--expand\-url https://example.com/{{var:trim}}
+.fi
+.IP json
+按 JSON 字符串引用规则输出内容。
+.PP
+示例：
+.nf
+curl \--expand\-data {{data:json}} https://example.com
+.fi
+.IP url
+以 URL（百分号）编码显示内容。
+.PP
+示例：
+.nf
+curl \--expand\-url https://example.com/{{path:url}}
+.fi
+.IP b64
+把变量以 base64 编码展开。
+.PP
+示例：
+.nf
+curl \--expand\-url https://example.com/{{var:b64}}
+.fi
+.IP 64dec
+解码 base64 编码的字符序列。若该序列无法解码，
+则改为输出 "[64dec\-fail]"。
+.PP
+示例：
+.nf
+curl \--expand\-url https://example.com/{{var:64dec}}
+.fi
+.PP
+（8.13.0 加入）
+.RE
+.IP
+.PP
+\fI\-\-variable\fP 可在同一命令行中使用多次。
+.PP
+示例：
+.nf
+curl --variable name=smith --expand-url "https://example.com/{{name}}"
+.fi
+.PP
+8.3.0 版本加入。另见 \fI\-\-config\fP。
+.IP "\-v, \-\-verbose"
+让 curl 在操作期间输出详细信息。用于调试、
+了解底层发生了什么很有用。以 > 开头的行
+表示 curl 发送的头部数据，< 表示 curl 收到的、
+正常情况下隐藏的头部数据，以 * 开头的行
+表示 curl 提供的附加信息。
+.PP
+如果只想要输出中的 HTTP 头部，\fI\-\-show\-headers\fP
+或 \fI\-\-dump\-header\fP 可能是更合适的选项。
+.PP
+自 curl 8.10 起，在同一参数中多次提及此选项
+会提高跟踪输出的级别。但与以往一样，
+单个 \fI\-\-verbose\fP 或 \fI\-\-no\-verbose\fP
+会再次撤销先前 "\-vv" 的累加。
+这意味着 "\-vv \-v" 等效于单个 \-v。
+这样可避免在命令行 \fI和\fP curl 配置文件中
+都提到该选项时产生多余的详细输出。
+.PP
+使用两次，例如 "\-vv"，会输出时间
+（\fI\-\-trace\-time\fP）和传输标识
+（\fI\-\-trace\-ids\fP），并启用所有协议的跟踪
+（\fI\-\-trace\-config\fP protocol）。
+.PP
+再加第三次详细输出会输出传输内容
+（\fI\-\-trace\-ascii\fP %），并启用更多组件的跟踪
+（\fI\-\-trace\-config\fP read,write,ssl）。
+.PP
+第四次会加入所有网络组件的跟踪
+（\fI\-\-trace\-config\fP network）。
+.PP
+此后再次添加详细选项没有任何效果。
+.PP
+如果觉得此选项给出的细节不合适，
+可考虑改用 \fI\-\-trace\fP 或 \fI\-\-trace\-ascii\fP。
+或者只用一次，并用 \fI\-\-trace\-config\fP
+跟踪你希望查看的特定组件。
+.PP
+注意，curl 活动的详细输出和网络流量可能包含敏感数据，
+包括用户名、凭据或机密数据内容。
+与他人分享跟踪日志时请务必小心。
+.PP
+当输出包含协议头部时，这些行可能含有回车
+（ASCII 码 13）字符，即使在通常只用换行表示行分隔的
+平台上也是如此 —— 因为 curl 显示的是服务器送来的
+确切内容。
+.PP
+此选项是全局的，每次使用 \fI\-\-next\fP 时无需重复指定。
+.PP
+多次提供 \fI\-\-verbose\fP 没有额外效果。
+用 \-\-no-verbose 可再次禁用它。
+.PP
+示例：
+.nf
+curl --verbose https://example.com
+.fi
+.PP
+此选项与 \fI\-\-trace\fP 和 \fI\-\-trace\-ascii\fP 互斥。
+另见 \fI\-\-show\-headers\fP、\fI\-\-silent\fP、
+\fI\-\-trace\fP 和 \fI\-\-trace\-ascii\fP。
+.IP "\-V, \-\-version"
+显示 curl 及其所用 libcurl 版本的信息。
+.PP
+第一行包含 curl、libcurl 以及与该可执行文件链接的
+其他第三方库的完整版本。
+.PP
+该行可能包含一个或多个 TLS 库。curl 可被构建为支持
+多个 TLS 库，此时 curl 会在启动时为本次调用
+选择使用哪个具体的后端。
+.PP
+如果 curl 这样支持多个 TLS 库，未默认选中的那些
+会列在括号中。因此，如果不指定使用哪个后端
+（通过 "CURL_SSL_BACKEND" 环境变量），
+就会使用不带括号列出的那个。此类构建的特性中
+还会带有 "MultiSSL"。
+.PP
+第二行（以 "Release\-Date:" 开头）显示发布日期。
+.PP
+第三行（以 "Protocols:" 开头）显示 libcurl 报告支持的
+所有协议。
+.PP
+第四行（以 "Features:" 开头）显示 libcurl 报告提供的
+特定特性。可用特性包括：
+.RS
+.IP alt-svc
+提供对 Alt\-Svc: 头部的支持。
+.IP AsynchDNS
+此 curl 使用异步名称解析。异步名称解析可用
+c\-ares 或线程化解析器后端完成。
+.IP brotli
+支持在 HTTP(S) 上自动进行 brotli 压缩。
+.IP CharConv
+curl 构建时带有字符集转换（如 EBCDIC）支持。
+.IP Debug
+此 curl 使用带 Debug 的 libcurl 构建。这会启用更多
+错误跟踪、内存调试等功能。仅供 curl 开发者使用。
+.IP ECH
+具备 ECH 支持。
+.IP gsasl
+内置 SASL 认证包含支持 SCRAM 的扩展，
+因为 libcurl 是用 libgsasl 构建的。
+.IP GSS-API
+支持 GSS\-API。
+.IP HSTS
+具备 HSTS 支持。
+.IP HTTP2
+已内置 HTTP/2 支持。
+.IP HTTP3
+已内置 HTTP/3 支持。
+.IP HTTPS-proxy
+此 curl 构建为支持 HTTPS 代理。
+.IP IDN
+此 curl 支持 IDN —— 国际化域名。
+.IP IPv6
+可以配合它使用 IPv6。
+.IP Kerberos
+支持 Kerberos V5 认证。
+.IP Largefile
+此 curl 支持传输大文件，即大于 2GB 的文件。
+.IP libz
+支持对 HTTP 上的压缩文件自动解压
+（通过 gzip、deflate）。
+.IP MultiSSL
+此 curl 支持多个 TLS 后端。
+.IP NTLM
+支持 NTLM 认证。
+.IP NTLM_WB
+支持把 NTLM 委托给 winbind 辅助程序。
+此特性在 8.8.0 中已从 curl 移除。
+.IP PSL
+PSL 是 Public Suffix List 的缩写，意思是此 curl
+构建时带有关于 "public suffixes" 的知识。
+.IP SPNEGO
+支持 SPNEGO 认证。
+.IP SSL
+支持各种协议的 SSL 版本，如 HTTPS、FTPS、
+POP3S 等。
+.IP SSLS-EXPORT
+此构建支持 TLS 会话导出/导入，
+例如配合 \fI\-\-ssl\-sessions\fP 使用。
+.IP SSPI
+支持 SSPI。
+.IP TLS-SRP
+TLS 支持 SRP（Secure Remote Password）认证。
+.IP TrackMemory
+支持调试内存跟踪。
+.IP Unicode
+Windows 上的 Unicode 支持。
+.IP UnixSockets
+提供 Unix 套接字支持。
+.IP zstd
+支持对 HTTP 上的压缩文件自动解压（通过 zstd）。
+.RE
+.IP
+.PP
+示例：
+.nf
+curl --version
+.fi
+.PP
+另见 \fI\-\-help\fP 和 \fI\-\-manual\fP。
+.IP "\-\-vlan\-priority <priority>"
+按 IEEE 802.1Q 的定义设置 VLAN 优先级。
+.PP
+此字段设置在以太网层，只在本地网络内有效。
+.PP
+<priority> 的有效范围是 0 到 7。
+.PP
+如果多次提供 \fI\-\-vlan\-priority\fP，则使用最后设置的值。
+.PP
+示例：
+.nf
+curl --vlan-priority 4 https://example.com
+.fi
+.PP
+8.9.0 版本加入。另见 \fI\-\-ip\-tos\fP。
+.IP "\-w, \-\-write\-out <format>"
+让 curl 在传输完成后向 stdout 显示信息。格式是一个字符串，
+可包含纯文本与任意数量的变量。格式可以作为字面
+"string" 指定，也可以用 "@filename" 让 curl 从文件读取，
+写 "@\-" 则让 curl 从 stdin 读取格式。
+.PP
+输出格式中的变量会被 curl 认为合适的值或文本替换，
+具体如下。所有变量都写作 %{variable_name}，
+要输出普通 % 就写成 %%。可以用 \\n 输出换行，
+用 \\r 输出回车，用 \\t 输出制表符。
+.PP
+输出默认写到标准输出，但可用 %{stderr} 和 %output{} 改变。
+.PP
+要输出传输最近一次服务器响应的 HTTP 头部值，
+可使用 \fI%header{name}\fP，其中 \fIname\fP 是头部名称
+（不区分大小写，不含结尾冒号）。头部内容与网络上传送的
+完全一致，但会去掉前导和尾随空白及换行
+（7.84.0 加入）。
+.PP
+要用 \fI%output{name}\fP（curl 8.3.0 加入）选择把输出
+写入的特定目标文件，其中 \fIname\fP 是完整文件名。
+该指令之后的输出便写入该文件。同一 write\-out 参数中
+可以指定多个 \fI%output{}\fP 指令。如果文件名无法创建，
+curl 保持使用 \fI%output{}\fP 指令之前的目标。
+用 \fI%output{>>name}\fP 向已有文件追加数据。
+.PP
+无论文件传输是否成功，都会进行此输出。
+.PP
+如果此选项指定的动作或输出以任何方式失败，
+都不会使 curl 返回（不同的）错误。
+.PP
+\fB注意：\fP在 Windows 上，% 符号是用于展开环境变量的
+特殊符号。在批处理文件中使用此选项时，
+所有出现的 % 都必须写成双份才能正确转义。
+如果在命令提示符下使用此选项，% 无法转义，
+可能出现非预期的展开。
+.PP
+可用的变量有：
+.RS
+.IP certs
+输出带详情的证书链。仅 OpenSSL、GnuTLS、Schannel
+和 Rustls 后端支持。（7.88.0 加入）
+.IP conn_id
+传输最后使用的连接标识。连接 id 是在使用同一连接缓存的
+所有连接中唯一的编号。（8.2.0 加入）
+.IP content_type
+所请求文档的 Content\-Type，如果有的话。
+.IP errormsg
+错误消息。（7.75.0 加入）
+.IP exitcode
+传输的数字退出码。（7.75.0 加入）
+.IP filename_effective
+curl 最终写入的文件名。只有在通过
+\fI\-\-remote\-name\fP 或 \fI\-\-output\fP 选项
+让 curl 写入文件时才有意义。它最常用于与
+\fI\-\-remote\-header\-name\fP 选项组合。
+.IP ftp_entry_path
+登录远程 FTP 服务器后 curl 所处的初始路径。
+.IP header{name}
+传输最近一次服务器响应中头部 "name" 的值。
+与其他变量不同，变量名 "header" 不带花括号。
+例如 "%header{date}"。参见 \fI\-\-write\-out\fP
+的说明。（7.84.0 加入）
+.PP
+从 8.17.0 开始，在头部名称后附加 ":all:[separator]"，
+可以用指定名称输出\fI所有\fP头部字段的内容 ——
+甚至跨越整个重定向 "链"。若有多个头部，
+"[separator]" 字符串（若非空）会在头部之间输出。
+显示多个头部时，按它们在线路上出现的时间顺序输出。
+要在分隔符中包含右花括号（"}"），
+请用反斜杠转义："\\}"。
+.IP header_json
+包含最近一次传输所有 HTTP 响应头部的 JSON 对象。
+值以数组形式提供，因为多个头部可能有多个值。
+（7.83.0 加入）
+.PP
+提供的头部名称小写，按在线路上出现的顺序列出。
+重复的头部除外：它们归并到该头部首次出现的位置，
+每个值放在 JSON 数组中。
+.IP http_code
+上次获取的 HTTP(S) 或 FTP(s) 传输中得到的数字响应码。
+.IP http_connect
+curl CONNECT 请求上次响应（来自代理）中得到的数字码。
+.IP http_version
+实际使用的 http 版本。
+.IP json
+包含除 "header_json" 之外所有可用键的 JSON 对象。
+（7.70.0 加入）
+.IP local_ip
+最近一次连接的本地端 IP 地址 —— 可以是 IPv4 或 IPv6。
+.IP local_port
+最近一次连接的本地端口号。
+.IP method
+最近一次 HTTP 请求中使用的 http 方法。（7.72.0 加入）
+.IP num_certs
+TLS 握手期间收到的服务器证书数量。仅 OpenSSL、
+GnuTLS、Schannel 和 Rustls 后端支持。（7.88.0 加入）
+.IP num_connects
+最近一次传输中新建连接的次数。
+.IP num_headers
+最近一次请求中的响应头部数量（每次重定向时重新计数）。
+注意状态行\fB不是\fP头部。（7.73.0 加入）
+.IP num_redirects
+请求中跟随的重定向次数。
+.IP num_retries
+使用 "\fI\-\-retry\fP" 时实际执行的重试次数。
+（8.9.0 加入）
+.IP onerror
+仅当传输返回非零错误时才显示其余输出。（7.75.0 加入）
+.IP output{filename}
+从此处开始，\fI\-\-write\-out\fP 输出写入花括号中
+指定的文件名。文件名可加 ">>" 前缀以追加到文件。
+与其他变量不同，变量名 "output" 不带花括号。
+例如 \&"%output{>>stats.txt}"。参见
+\fI\-\-write\-out\fP 的说明。（8.3.0 加入）
+.IP proxy_ssl_verify_result
+所请求的 HTTPS 代理 SSL 对端证书验证结果。
+0 表示验证成功。
+.IP proxy_used
+如果上一次传输使用了代理则返回 1，否则返回 0。
+例如可用于判断 "NOPROXY" 模式是否匹配主机名。
+（8.7.0 加入）
+.IP redirect_url
+当 HTTP 请求未用 \fI\-\-location\fP 跟随重定向时
+（或已达 \fI\-\-max\-redirs\fP），此变量显示重定向
+\fI本会\fP前往的实际 URL。
+.IP referer
+Referer: 头部，如果有的话。（7.76.0 加入）
+.IP remote_ip
+最近一次连接的远程 IP 地址 —— 可以是 IPv4 或 IPv6。
+.IP remote_port
+最近一次连接的远程端口号。
+.IP response_code
+上次传输中得到的数字响应码（旧称 "http_code"）。
+.IP scheme
+实际使用的 URL 方案（有时称为协议）。
+.IP size_download
+下载的总字节数。这是所传输主体/数据的大小，不含头部。
+.IP size_header
+下载的头部总字节数。
+.IP size_request
+HTTP 请求中发送的总字节数。
+.IP size_upload
+上传的总字节数。这是所传输主体/数据的大小，不含头部。
+.IP speed_download
+curl 测得的整个下载过程的平均下载速度。单位：字节/秒。
+.IP speed_upload
+curl 测得的整个上传过程的平均上传速度。单位：字节/秒。
+.IP ssl_verify_result
+所请求的 SSL 对端证书验证结果。0 表示验证成功。
+.IP stderr
+从此处开始，\fI\-\-write\-out\fP 输出写入标准错误。
+.IP stdout
+从此处开始，\fI\-\-write\-out\fP 输出写入标准输出。
+这是默认值，但可用于在切换到 stderr 后切回。
+.IP time{format}
+以 "strftime()" 格式输出当前 UTC 时间。
+详见下文"时间输出格式"一节。（8.16.0 加入）
+.IP time_appconnect
+从开始到与远程主机的 SSL/SSH 等连接或握手完成
+所花的秒数。
+.IP time_connect
+从开始到与远程主机（或代理）的 TCP 连接完成
+所花的秒数。
+.IP time_namelookup
+从开始到名称解析完成所花的秒数。
+.IP time_posttransfer
+从开始到 libcurl 发出最后一个字节所花的秒数。
+（8.10.0 加入）
+.IP time_pretransfer
+从开始到文件传输即将开始所花的秒数。其中包括
+所有特定于相关协议的传输前命令与协商。
+.IP time_queue
+传输运行期间排队所花的时间（秒）。这会累加每次
+可能发生的重定向步骤的排队时间。当存在连接或并行
+限制时，传输可能排队相当长的时间。（8.12.0 加入）
+.IP time_redirect
+所有重定向步骤（包括名称查找、连接、传输前准备
+和传输）完成、最终事务开始之前所花的秒数。
+"time_redirect" 显示多次重定向的完整执行时间。
+.IP time_starttransfer
+从开始到收到第一个字节所花的秒数。其中包括
+time_pretransfer，以及服务器计算所需结果的时间。
+.IP time_total
+整个操作持续的总时间（秒）。
+.IP tls_earlydata
+以 TLSv1.3 early data 形式发送的字节数。如果未使用
+此 TLS 特性则为 0；如果发送的数据被服务器拒绝，
+则为负值。early data 的使用通过命令行选项
+"\fI\-\-tls\-earlydata\fP" 启用。（8.12.0 加入）
+.IP url
+所获取的 URL。（7.75.0 加入）
+.IP url.scheme
+所获取 URL 的方案部分。（8.1.0 加入）
+.IP url.user
+所获取 URL 的用户部分。（8.1.0 加入）
+.IP url.password
+所获取 URL 的密码部分。（8.1.0 加入）
+.IP url.options
+所获取 URL 的选项部分。（8.1.0 加入）
+.IP url.host
+所获取 URL 的主机部分。（8.1.0 加入）
+.IP url.port
+所获取 URL 的端口号。如果没有指定端口号
+且 URL 方案已知，则显示该方案的默认端口号。
+（8.1.0 加入）
+.IP url.path
+所获取 URL 的路径部分。（8.1.0 加入）
+.IP url.query
+所获取 URL 的查询部分。（8.1.0 加入）
+.IP url.fragment
+所获取 URL 的片段部分。（8.1.0 加入）
+.IP url.zoneid
+所获取 URL 的 zone id 部分。（8.1.0 加入）
+.IP urle.scheme
+所获取的有效（即最后一个）URL 的 scheme 部分。（8.1.0 版加入）
+.IP urle.user
+所获取的有效（即最后一个）URL 的 user 部分。（8.1.0 版加入）
+.IP urle.password
+所获取的有效（即最后一个）URL 的 password 部分。（8.1.0 版加入）
+.IP urle.options
+所获取的有效（即最后一个）URL 的 options 部分。（8.1.0 版加入）
+.IP urle.host
+所获取的有效（即最后一个）URL 的 host 部分。（8.1.0 版加入）
+.IP urle.port
+所获取的有效（即最后一个）URL 的端口号。若未指定端口号，
+但该 URL 的 scheme 已知，则显示此 scheme 的默认端口号。
+（8.1.0 版加入）
+.IP urle.path
+所获取的有效（即最后一个）URL 的 path 部分。（8.1.0 版加入）
+.IP urle.query
+所获取的有效（即最后一个）URL 的 query 部分。（8.1.0 版加入）
+.IP urle.fragment
+所获取的有效（即最后一个）URL 的 fragment 部分。（8.1.0 版加入）
+.IP urle.zoneid
+所获取的有效（即最后一个）URL 的 zone id 部分。（8.1.0 版加入）
+.IP urlnum
+本次传输的 URL 索引号，从 0 开始计数。经通配展开得到的
+各个 URL 与原始通配 URL 共用同一索引号。（7.75.0 版加入）
+.IP url_effective
+最后获取的 URL。若你让 curl 跟随 location: 头，
+这个值最有意义。
+.IP xfer_id
+最后一次完成的传输的数字标识。若该句柄尚未开始任何传输，
+则为 \-1。传输 id 在共用同一连接缓存进行的所有传输中唯一。
+（8.2.0 版加入）
+.RE
+.IP
+\&"时间输出格式"\&
+
+要用 "%time{}" 显示时间，"{}" 内的字符构成一个特殊的格式字符串，
+其中可包含称为转换说明（conversion specification）的特殊字符序列。
+每个转换说明以 "%" 开头，后跟一个字符，
+指示 curl 输出某个特定的时间细节。
+其他用到的字符都按原样显示。
+
+下列转换说明可供使用：
+.RS
+.IP %a
+按当前 locale，星期几的缩写名称。
+.IP %A
+按当前 locale，星期几的全称。
+.IP %b
+按当前 locale，月份的缩写名称。
+.IP %B
+按当前 locale，月份的全称。
+.IP %c
+当前 locale 首选的日期与时间表示。
+（在 POSIX locale 下等价于 "%a %b %e %H:%M:%S %Y"。）
+.IP %C
+世纪数（年份/100），两位十进制整数。
+.IP %d
+一个月中的第几天，十进制数（范围 01 至 31）。
+.IP %D
+等价于 "%m/%d/%y"。在国际化场合这种格式有歧义，
+应避免使用。
+.IP %e
+与 "%d" 类似，即一个月中的第几天，
+但前导零换成空格。
+.IP %f
+当前这一秒内已流逝的微秒数。
+（这是 curl 特有的代码，并非标准代码。）
+.IP %F
+等价于 "%Y\-%m\-%d"（ISO 8601 日期格式）。
+.IP %G
+ISO 8601 的按周计年（含世纪），十进制数。
+即与 ISO 周数（见 "%V"）对应的四位年份。
+其格式与取值同 "%Y"，只是若 ISO 周数属于上一年或下一年，
+则改用该年。
+.IP %g
+与 "%G" 类似，但不含世纪，即两位年份（00\-99）。
+.IP %h
+等价于 "%b"。
+.IP %H
+小时，十进制数，24 小时制（范围 00 至 23）。
+.IP %I
+小时，十进制数，12 小时制（范围 01 至 12）。
+.IP %j
+一年中的第几天，十进制数（范围 001 至 366）。
+.IP %k
+小时（24 小时制），十进制数（范围 0 至 23）；
+个位数前加一个空格。
+.IP %l
+小时（12 小时制），十进制数（范围 1 至 12）；
+个位数前加一个空格。
+.IP %m
+月份，十进制数（范围 01 至 12）。
+.IP %M
+分钟，十进制数（范围 00 至 59）。
+.IP %p
+按给定的时间值取 "AM" 或 "PM"，
+或当前 locale 中对应的字符串。
+正午视为 "PM"，午夜视为 "AM"。
+.IP %P
+与 "%p" 类似，但用小写："am" 或 "pm"，
+或当前 locale 中对应的字符串。
+.IP %r
+以 am 或 pm 记法表示的时间。
+.IP %R
+以 24 小时记法表示的时间（"%H:%M"）。
+若要包含秒，见下面的 "%T"。
+.IP %s
+自 Epoch（1970\-01\-01 00:00:00 +0000 UTC）以来的秒数。
+.IP %S
+秒，十进制数（范围 00 至 60）。
+（上限为 60 是为偶尔出现的闰秒留出余地。）
+微秒见 "%f"。
+.IP %T
+以 24 小时记法表示的时间（"%H:%M:%S"）。
+.IP %u
+星期几，十进制数，范围 1 至 7，星期一为 1。
+.IP %U
+当前年份的周数，十进制数，范围 00 至 53，
+以第一个星期日作为第 01 周的第一天。
+另见 "%V" 和 "%W"。
+.IP %V
+当前年份的 ISO 8601 周数（见“注意事项”），
+十进制数，范围 01 至 53，
+其中第 1 周是新一年中至少有 4 天的那一周。
+另见 "%U" 和 "%W"。
+.IP %w
+星期几，十进制数，范围 0 至 6，星期日为 0。
+另见 "%u"。
+.IP %W
+当前年份的周数，十进制数，范围 00 至 53，
+以第一个星期一作为第 01 周的第一天。
+.IP %x
+当前 locale 首选的日期表示，不含时间。
+.IP %X
+当前 locale 首选的时间表示，不含日期。
+.IP %y
+年份，十进制数，不含世纪（范围 00 至 99）。
+.IP %Y
+年份，十进制数，含世纪。
+.IP %z
+形如 \&"+hhmm"\& 或 \&"\-hhmm"\& 的数字时区，
+即相对 UTC 的小时与分钟偏移。
+由于时间始终是 UTC，这里输出 \&"+0000"\&。
+.IP %Z
+时区名称。由于某些原因，输出 "GMT"。
+.IP %%
+字面字符 "%"。
+.RE
+.IP
+
+若多次提供 \fI\-\-write\-out\fP，以最后一次设置的值为准。
+
+示例：
+.nf
+curl -w \&'%{response_code}\\n\&' https://example.com
+.fi
+
+另见 \fI\-\-verbose\fP 和 \fI\-\-head\fP。
+.IP "\-\-xattr"
+把元数据存入扩展文件属性。
+
+把输出保存到文件时，让 curl 把文件元数据存放在扩展文件属性中。
+目前 "curl" 存入 "creator" 属性，URL 存入 "xdg.origin.url" 属性，
+对 HTTP 而言内容类型存入 "mime_type" 属性。
+若文件系统不支持扩展属性，则给出警告。
+
+多次提供 \fI\-\-xattr\fP 不会产生额外的效果。
+用 \-\-no-xattr 可以再次禁用它。
+
+示例：
+.nf
+curl --xattr -o storage https://example.com
+.fi
+
+另见 \fI\-\-remote\-time\fP、\fI\-\-write\-out\fP 和 \fI\-\-verbose\fP。
+.SH "文件"
+\fI~/.curlrc\fP
+
+默认配置文件，详见 \fI\-\-config\fP。
+.SH "环境变量"
+环境变量可以用小写或大写指定，小写版本优先。
+"http_proxy" 是例外，它只有小写形式可用。
+
+用环境变量设置代理，与使用 \fI\-\-proxy\fP 选项效果相同。
+.IP "http_proxy [protocol://]<host>[:port]"
+设置用于 HTTP 的代理服务器。
+.IP "HTTPS_PROXY [protocol://]<host>[:port]"
+设置用于 HTTPS 的代理服务器。
+.IP "[url-protocol]_PROXY [protocol://]<host>[:port]"
+设置用于 [url\-protocol] 的代理服务器，
+其中协议是 curl 所支持的、在 URL 中指定的协议。
+如 FTP、FTPS、POP3、IMAP、SMTP、LDAP 等。
+.IP "ALL_PROXY [protocol://]<host>[:port]"
+在未设置针对具体协议的代理时，设置所用的代理服务器。
+.IP "NO_PROXY <comma-separated list of hosts/domains>"
+不应经过任何代理的主机名列表。若只设为一个星号
+\(aq*\(aq，则匹配所有主机。
+列表中每个名称按两种方式之一匹配：
+包含该主机名的域名，或主机名本身。
+
+即使已用 \fI\-\-proxy\fP 选项指定代理，
+此环境变量也会禁用代理。也就是说
+
+.nf
+NO_PROXY=direct.example.com curl \-x http://proxy.example.com
+https://direct.example.com
+.fi
+
+会直接访问目标 URL，而
+
+.nf
+NO_PROXY=direct.example.com curl \-x http://proxy.example.com
+https://somewhere.example.com
+.fi
+
+会通过代理访问目标 URL。
+
+主机名列表也可以包含数字 IP 地址，
+此时 IPv6 地址应不带外层方括号。
+
+可以用 CIDR 记法指定 IP 地址：在地址后附加斜杠和数字，
+表示比较时使用该地址中的多少位“网络位”（7.86.0 版加入）。
+例如 "192.168.0.0/16" 会匹配所有以 "192.168" 开头的地址。
+.IP "APPDATA <directory>"
+在 Windows 上，当所有主要的家目录变量都未设置时，
+用此变量来寻找家目录。
+.IP "COLUMNS <terminal width>"
+若设置，在显示替代进度条时，用指定的字符数作为终端宽度。
+若未设置，curl 会尝试通过其他方式判断。
+.IP "CURL_CA_BUNDLE <file>"
+若设置，则作为 \fI\-\-cacert\fP 的值使用。
+若使用 Schannel 作为 TLS 后端，则忽略此环境变量。
+.IP "CURL_HOME <directory>"
+若设置，是 curl 寻找其家目录时检查的第一个变量。
+若未设置，则继续检查 \fIXDG_CONFIG_HOME\fP。
+.IP "CURL_SSL_BACKEND <TLS backend>"
+若 curl 构建时支持 "MultiSSL"，
+即内置支持多个 TLS 后端，
+则可将此环境变量设为某个具体后端的不区分大小写的名称，
+供调用 curl 时使用。
+若设为并非内置选项的名称，curl 将沿用默认后端。
+
+SSL 后端名称（不区分大小写）：\fBgnutls\fP、\fBmbedtls\fP、
+\fBopenssl\fP、\fBrustls\fP、\fBschannel\fP、\fBwolfssl\fP
+.IP "HOME <directory>"
+若设置，在需要寻找家目录时使用它，
+例如查找默认的 .curlrc 时。
+\fICURL_HOME\fP 和 \fIXDG_CONFIG_HOME\fP 优先。
+.IP "NETRC <path>"
+若设置，用来查找 \&".netrc"\& 文件。
+它覆盖其他所有 netrc 文件定位机制，
+应设为完整的文件路径。（curl 8.16.0 版加入）
+.IP "QLOGDIR <directory>"
+若 curl 构建时支持 HTTP/3，
+把此环境变量设为某个本地目录，
+curl 就会在该目录中生成 \fBqlogs\fP，
+文件名以目标连接 id（十六进制）命名。
+请注意这些文件可能变得相当大。
+适用于 ngtcp2 和 quiche 两种 QUIC 后端。
+.IP SHELL
+在 VMS 上用来检测使用的是 \fBDCL\fP 还是 \fBUnix\fP shell。
+.IP "SSL_CERT_DIR <directory>"
+若设置，则作为 \fI\-\-capath\fP 的值使用。
+若使用 Schannel 作为 TLS 后端，则忽略此环境变量。
+.IP "SSL_CERT_FILE <path>"
+若设置，则作为 \fI\-\-cacert\fP 的值使用。
+若使用 Schannel 作为 TLS 后端，则忽略此环境变量。
+.IP "SSLKEYLOGFILE <path>"
+若把此环境变量设为某个文件名，
+curl 在运行时会把各连接中的 TLS 密钥存入该文件，
+以便你用 Wireshark 之类的网络分析工具
+实时分析 TLS 流量。
+适用于以下 TLS 后端：OpenSSL、LibreSSL（最高 TLS 1.2）、
+BoringSSL、GnuTLS、wolfSSL 和 Rustls。
+.IP "USERPROFILE <directory>"
+在 Windows 上，当其他主要变量都未设置时，
+用此变量来寻找家目录。
+若设置，curl 使用路径
+\fB"$USERPROFILE\\Application Data"\fP。
+.IP "XDG_CONFIG_HOME <directory>"
+若未设置 \fICURL_HOME\fP，
+在查找默认 .curlrc 文件时检查此变量。
+.SH "代理协议前缀"
+代理字符串可以带 protocol:// 前缀，
+以指定替代的代理协议。
+
+若代理字符串中未指定协议，
+或所给字符串与受支持的协议不匹配，
+则把该代理当作 HTTP 代理处理。
+
+受支持的代理协议前缀如下：
+.IP http://
+使它被用作 HTTP 代理。未使用 scheme 前缀时的默认值。
+.IP https://
+使它被当作 \fBHTTPS\fP 代理。
+.IP socks4://
+等价于 \fI\-\-socks4\fP
+.IP socks4a://
+等价于 \fI\-\-socks4a\fP
+.IP socks5://
+等价于 \fI\-\-socks5\fP
+.IP socks5h://
+等价于 \fI\-\-socks5\-hostname\fP
+.SH "退出码"
+出错时会出现许多不同的错误码及其对应的错误消息。
+截至本文写作时，退出码如下：
+.IP 0
+成功。操作按指令顺利完成。
+.IP 1
+不支持的协议。此构建版本的 curl 不支持该协议。
+.IP 2
+初始化失败。
+.IP 3
+URL 格式错误。语法不正确。
+.IP 4
+执行所需请求所需的某个特性或选项在构建时未启用，
+或被显式禁用。要让 curl 能做到这一点，
+你大概需要另一个构建版本的 libcurl。
+.IP 5
+无法解析代理。给定的代理主机无法解析。
+.IP 6
+无法解析主机。给定的远程主机无法解析。
+.IP 7
+连接主机失败。
+.IP 8
+服务器回复异常。服务器发来了 curl 无法解析的数据。
+.IP 9
+FTP 访问被拒绝。服务器拒绝登录，
+或拒绝对你想要访问的特定资源或目录的访问。
+最常见的情况是试图切换到服务器上不存在的目录。
+.IP 10
+FTP accept 失败。使用主动 FTP 会话时，
+在等待服务器回连的过程中，
+控制连接上收到错误码或类似情况。
+.IP 11
+FTP 的 PASS 回复异常。curl 无法解析对 PASS 请求的回复。
+.IP 12
+在主动 FTP 会话中等待服务器回连 curl 时，超时到期。
+.IP 13
+FTP 的 PASV 回复异常，curl 无法解析对 PASV 请求的回复。
+.IP 14
+FTP 的 227 格式异常。curl 无法解析服务器发来的 227 行。
+.IP 15
+FTP 无法使用主机。无法解析在 227 行中得到的主机 IP。
+.IP 16
+HTTP/2 错误。在 HTTP/2 分帧层（framing layer）中检测到问题。
+这比较笼统，可能是若干问题之一，详见错误消息。
+.IP 17
+FTP 无法设置二进制模式。无法把传输方式改为二进制。
+.IP 18
+文件不完整。只传输了文件的一部分。
+.IP 19
+FTP 无法下载或访问给定文件，RETR（或类似）命令失败。
+.IP 21
+FTP quote 错误。某个 quote 命令从服务器返回了错误。
+.IP 22
+未能取回 HTTP 页面。请求的 URL 未找到，
+或返回了其他错误，HTTP 错误码为 400 或以上。
+只有使用 \fI\-\-fail\fP 时才会出现此返回码。
+.IP 23
+写入错误。curl 无法把数据写入本地文件系统或类似位置。
+.IP 25
+无法开始上传。对 FTP 而言，服务器通常拒绝了 STOR 命令。
+.IP 26
+读取错误。各种读取问题。
+.IP 27
+内存不足。某个内存分配请求失败。
+.IP 28
+操作超时。按当时的条件，已到达指定的超时期限。
+.IP 30
+FTP PORT 失败。PORT 命令失败。
+并非所有 FTP 服务器都支持 PORT 命令，
+可以改用 PASV 进行传输。
+.IP 31
+FTP 无法使用 REST。REST 命令失败。
+该命令用于 FTP 续传。
+.IP 33
+HTTP 范围错误。range“命令”未起作用。
+.IP 34
+HTTP POST 错误。内部生成 POST 请求时出错。
+.IP 35
+SSL 连接错误。SSL 握手失败。
+.IP 36
+下载续传无效。无法继续此前中止的下载。
+.IP 37
+FILE 无法读取文件。打开文件失败。权限问题？
+.IP 38
+LDAP 无法 bind。LDAP bind 操作失败。
+.IP 39
+LDAP 搜索失败。
+.IP 41
+未找到函数。未找到所需的 LDAP 函数。
+.IP 42
+被回调中止。某个应用程序告知 curl 中止操作。
+.IP 43
+内部错误。某个函数被以错误的参数调用。
+.IP 45
+接口错误。无法使用指定的出站接口。
+.IP 47
+重定向过多。跟随重定向时，curl 达到了上限。
+.IP 48
+向 libcurl 指定了未知选项。这说明你给 curl 传了
+一个古怪的选项，它被转给 libcurl 后遭到拒绝。
+请查阅手册。
+.IP 49
+telnet 选项格式错误。
+.IP 52
+服务器没有回复任何内容，此处视为错误。
+.IP 53
+未找到 SSL 加密引擎。
+.IP 54
+无法把 SSL 加密引擎设为默认。
+.IP 55
+发送网络数据失败。
+.IP 56
+接收网络数据失败。
+.IP 58
+本地证书有问题。
+.IP 59
+无法使用指定的 SSL 加密套件。
+.IP 60
+无法用已知的 CA 证书验证对端证书。
+.IP 61
+无法识别的传输编码。
+.IP 63
+超出最大文件大小。
+.IP 64
+请求的 FTP SSL 级别失败。
+.IP 65
+发送数据需要回退（rewind），但回退失败。
+.IP 66
+初始化 SSL 引擎失败。
+.IP 67
+用户名、密码或类似凭据未被接受，curl 登录失败。
+.IP 68
+在 TFTP 服务器上未找到文件。
+.IP 69
+TFTP 服务器上有权限问题。
+.IP 70
+TFTP 服务器磁盘空间不足。
+.IP 71
+非法的 TFTP 操作。
+.IP 72
+未知的 TFTP 传输 ID。
+.IP 73
+文件已存在（TFTP）。
+.IP 74
+无此用户（TFTP）。
+.IP 77
+读取 SSL CA 证书时出现问题（路径？访问权限？）。
+.IP 78
+URL 中引用的资源不存在。
+.IP 79
+SSH 会话期间发生了未指明的错误。
+.IP 80
+关闭 SSL 连接失败。
+.IP 82
+无法加载 CRL 文件，文件缺失或格式错误。
+.IP 83
+颁发者检查失败。
+.IP 84
+FTP PRET 命令失败。
+.IP 85
+RTSP CSeq 编号不匹配。
+.IP 86
+RTSP 会话标识符不匹配。
+.IP 87
+无法解析 FTP 文件列表。
+.IP 88
+FTP 数据块回调报告了错误。
+.IP 89
+没有可用连接，会话已排队。
+.IP 90
+SSL 公钥与固定的公钥不匹配。
+.IP 91
+无效的 SSL 证书状态。
+.IP 92
+HTTP/2 分帧层中的流错误。
+.IP 93
+在回调内部调用了某个 API 函数。
+.IP 94
+某个认证函数返回了错误。
+.IP 95
+在 HTTP/3 层中检测到问题。这比较笼统，
+可能是若干问题之一，详见错误消息。
+.IP 96
+QUIC 连接错误。此错误可能由某个 SSL 库错误引起。
+QUIC 是 HTTP/3 传输所使用的协议。
+.IP 97
+代理握手错误。
+.IP 98
+完成 TLS 握手需要客户端证书。
+.IP 99
+poll 或 select 返回了致命错误。
+.IP 100
+某个值或数据字段增长到超出允许的范围。
+.IP XX
+将来的版本中这里可能出现更多错误码。
+现有的错误码保证不会改变。
+.SH "缺陷"
+如果你在使用 curl 时遇到任何问题，
+请在项目的 GitHub 缺陷跟踪器上提交 issue：
+https://github.com/curl/curl/issues
+.SH "作者"
+Daniel Stenberg 是主要作者，
+完整的贡献者名单见单独的 THANKS 文件。
+.SH "网址"
+https://curl.se/
+.SH "相关命令"
+\fBftp(1)\fP, \fBwget(1)\fP

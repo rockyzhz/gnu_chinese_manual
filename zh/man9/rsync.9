@@ -1,0 +1,5224 @@
+.ll 140
+.TH "RSYNC" "9" "2026年12月" "rsync 3.5.2" "文件同步工具"
+.SH "名称"
+.P
+rsync \- 快速、多用途的本地/远程文件复制工具
+.SH "概述"
+.P
+.nf
+本地：
+    rsync [OPTION...] SRC... [DEST]
+
+通过远程 shell 访问：
+    拉取：
+        rsync [OPTION...] [USER@]HOST:SRC... [DEST]
+    推送：
+        rsync [OPTION...] SRC... [USER@]HOST:DEST
+
+通过 rsync 守护进程访问：
+    拉取：
+        rsync [OPTION...] [USER@]HOST::SRC... [DEST]
+        rsync [OPTION...] rsync://[USER@]HOST[:PORT]/SRC... [DEST]
+    推送：
+        rsync [OPTION...] SRC... [USER@]HOST::DEST
+        rsync [OPTION...] SRC... rsync://[USER@]HOST[:PORT]/DEST
+.fi
+.P
+只给出一个 SRC 参数而不给出 DEST 参数时，将列出源文件而不是复制它们。
+.P
+本手册页的在线版本（含各主题之间的交叉链接）位于
+.UR https://download.samba.org/pub/rsync/rsync.1
+.UE 。
+.SH "描述"
+.P
+rsync 是一个快速且极其多用途的文件复制工具。它可以在本地复制，
+可以通过远程 shell 与另一台主机相互复制，也可以与远程 rsync 守护进程
+相互复制。它提供了大量选项，可以控制其行为的各个方面，并允许以非常
+灵活的方式指定待复制的文件集合。它以 delta 传输算法闻名，该算法只发送
+源文件与目标位置中已有文件之间的差异，从而减少通过网络发送的数据量。
+rsync 被广泛用于备份和镜像，也作为日常使用中更好的复制命令。
+.P
+rsync 使用一种“快速检查”算法（默认方式）来查找需要传输的文件，
+该算法查找大小或最后修改时间发生变化的文件。当快速检查表明文件数据
+不需要更新时，其余被保留的属性（按选项要求保留的那些）的任何变化
+都会直接施加到目标文件上。
+.P
+rsync 的一些附加特性如下：
+.P
+.IP o
+支持复制硬链接、符号链接、设备、属主、属组和权限
+.IP o
+提供类似于 GNU tar 的 exclude 与 exclude-from 选项
+.IP o
+提供 CVS 排除模式，可忽略与 CVS 会忽略的相同的文件
+.IP o
+可使用任意透明远程 shell，包括 ssh 或 rsh
+.IP o
+不需要超级用户特权
+.IP o
+对文件传输进行流水线处理，以尽量减小延迟开销
+.IP o
+支持匿名或带认证的 rsync 守护进程（非常适合镜像）
+.SH "通用"
+.P
+rsync 可以把文件复制到远程主机、从远程主机复制，或在当前主机本地复制。
+它不支持在两个不同的远程主机之间复制文件。
+.P
+rsync 与远程系统通信有两种不同方式：使用远程 shell 程序作为传输通道
+（例如 ssh 或 rsh），或者直接通过 TCP 联系 rsync 守护进程。当源路径或
+目标路径在主机说明之后含有一个单冒号（:）分隔符时，就使用远程 shell
+传输通道。在这种情况下，本地的 rsync 进程使用远程 shell 程序在远程系统
+上启动一个 rsync 进程。这两个 rsync 进程随后通过远程 shell 程序通信，
+以完成所需的传输。在这种情况下，可访问的远程文件是远程 shell 启动远程
+rsync 进程时所使用的用户 ID 能够访问的文件。
+.P
+当源路径或目标路径在主机说明之后含有双冒号（::）分隔符时，或者指定了
+rsync:// URL 时，就会直接联系 rsync 守护进程。
+在这种情况下，远程 rsync 守护进程进程将根据其配置
+仅提供对特定文件集合（称为模块）的访问。
+也可以通过远程 shell 传输通道联系 rsync 守护进程；
+细节请参见“通过远程 shell 连接使用 rsync 守护进程特性”一节。
+.P
+作为一种特殊情况，如果指定了单个源参数而没有目标，
+则将以类似于“\fBls\ \-l\fP”的输出格式列出文件。
+.P
+如果源路径和目标路径都没有指定远程主机，
+则复制在本地进行（另见 \fB\-\-list\-only\fP 选项）。
+.P
+rsync 把本地一端称为客户端，把远程一端称为服务器。
+这里的服务器不要与 rsync 守护进程混淆。
+守护进程总是服务器，但服务器既可以是守护进程，也可以是由远程 shell
+派生出来的进程。如果传输是本地的，那么接收被传输文件内容的
+rsync 子进程就是服务器。
+.SH "安装"
+.P
+大多数 Linux 发行版都把 rsync 打包为可用包管理器安装的软件包。
+如果出于任何原因你需要从源代码构建并安装 rsync，
+请参阅文件 README.md 中的安装说明。
+.P
+安装之后，你可以把 rsync 用于任何你能通过远程 shell 访问的机器，
+或者任何提供了 rsync 守护进程的机器。
+对于远程传输，rsync 通常使用 ssh 进行通信。
+另外，
+你可以通过使用 \fB\-e\fP 命令行选项，或者设置
+\fBRSYNC_RSH\fP 环境变量，来指定任意你喜欢的远程 shell。
+.P
+请注意，rsync 必须同时安装在源机器和目标机器上。
+.SH "用法"
+.P
+你使用 rsync 的方式与其他文件复制命令（如 cp 和 rcp）类似。
+你必须指定一个源和一个
+目标，其中之一可以是远程的。
+.P
+解释其语法的最佳方式大概是给出一些例子：
+.RS 4
+.P
+.nf
+rsync -t *.c foo:src/
+.fi
+.RE
+.P
+这会将当前目录中所有匹配 \fB*.c\fP 的文件传输到主机 foo 上的目录 src。
+如果其中某些文件在远程系统上已经存在，那么就会使用 rsync 的远程更新协议
+来更新文件，只发送数据中的差异。请注意，
+命令行上通配符（\fB*.c\fP）展开为文件列表是由 shell 在运行 rsync
+之前完成的，而不是由 rsync 自身完成的（与其他 Posix 风格的程序一样）。
+.RS 4
+.P
+.nf
+rsync -avz foo:src/bar /data/tmp
+.fi
+.RE
+.P
+这会将主机 foo 上目录 src/bar 中的所有文件递归传输到本地机器的
+/data/tmp/bar 目录中。文件以归档模式传输，
+这确保符号链接、设备、属性、权限、属主等在传输过程中得以保留。
+此外，还会使用压缩来减小传输中数据部分的大小。
+.RS 4
+.P
+.nf
+rsync -avz foo:src/bar/ /data/tmp
+.fi
+.RE
+.P
+源末尾加斜杠会改变这一行为，避免在目标处多创建一层目录。
+你可以把源末尾的 / 理解为“复制该目录的内容”，
+而不是“按名字复制该目录”，但在这两种情况下，
+包含目录的属性都会被传输到目标处的包含目录上。
+换句话说，下列命令都以相同方式复制文件，
+包括它们对 /dest/foo 属性的设置：
+.RS 4
+.P
+.nf
+rsync -av /src/foo /dest
+rsync -av /src/foo/ /dest/foo
+.fi
+.RE
+.P
+另请注意，主机与模块引用不需要末尾斜杠也能复制默认目录的内容。
+例如，下列两条命令都把远程目录的内容复制到“/dest”：
+.RS 4
+.P
+.nf
+rsync -av host: /dest
+rsync -av host::module /dest
+.fi
+.RE
+.P
+你也可以在纯本地模式下使用 rsync，此时源和目标的名字中都没有 ':'。
+在这种情况下，它的行为类似于一个更好的复制命令。
+.P
+最后，你可以省略模块名，从而列出某个 rsync 守护进程上所有
+（可列出的）模块：
+.RS 4
+.P
+.nf
+rsync somehost.mydomain.com::
+.fi
+.RE
+.SH "复制为不同的名字"
+.P
+当你想把一个目录复制为另一个名字时，请在源目录末尾加斜杠，
+以便把该目录的内容放入任意你希望的目标目录：
+.RS 4
+.P
+.nf
+rsync -ai foo/ bar/
+.fi
+.RE
+.P
+rsync 还可以把单个文件复制为一个名字不同的目标文件。
+其规则如下：
+.IP o
+传输列表必须只包含一项（一个文件或一个空
+目录）
+.IP o
+目标路径的最后一项不能以目录形式存在
+.IP o
+目标路径不得以末尾斜杠指定
+.P
+在上述情况下，rsync 将使用指定的目标
+路径作为目标文件的文件名（而不是用源路径的最后一项
+构造文件名）。这一惯用法最好只在复制文件时使用，
+复制目录时请使用上述末尾斜杠的惯用法。
+.P
+下面的例子把 \fBfoo.c\fP 文件复制为 \fBsave\fP 目录中的 \fBbar.c\fP
+（假定 \fBbar.c\fP 不是目录）：
+.RS 4
+.P
+.nf
+rsync -ai src/foo.c save/bar.c
+.fi
+.RE
+.P
+如果源的通配符模式只匹配到一项，而目标虽然没有以末尾斜杠指定、
+本意却是目录但该目录又不存在，那么单项复制规则可能给出
+出乎意料的结果。
+例如，如果 \fBsrc/*.c\fP 匹配到一个文件而 \fBsave/dir\fP
+不存在，那么目标文件可能会被令人困惑地命名为
+\fBsave/dir\fP：
+.RS 4
+.P
+.nf
+rsync -ai src/*.c save/dir
+.fi
+.RE
+.P
+为避免这种意外，要么确保目标目录存在，
+要么在指定目标路径时加上末尾斜杠：
+.RS 4
+.P
+.nf
+rsync -ai src/*.c save/dir/
+.fi
+.RE
+.SH "排序的传输顺序"
+.P
+rsync 总是把指定的文件名排序后放入其内部传输列表。
+这样可以把同名目录的内容合并起来，也便于去除重复的文件名。
+不过，这可能导致文件的传输顺序与
+命令行上给出的顺序不同。
+.P
+如果你需要某个文件先于另一个文件传输，
+唯一能够保证的办法是把文件拆分到
+不同的 rsync 调用中。如果只是要求目标文件几乎同时出现，
+可以考虑使用 \fB\-\-delay\-updates\fP，
+它不会影响排序后的传输顺序，但确实能让
+最后的文件更新阶段快得多。
+.SH "安全性"
+.P
+rsync 经常在网络上并以提升的权限运行，因此
+值得思考你在信任谁、以及信任到什么程度。本节是
+安全使用的实用指南；项目的 \fBSECURITY.md\fP 描述了完整的
+威胁模型以及各平台上的残余风险。
+.SS "使用经过认证且加密的传输通道"
+.P
+普通的 \fBhost:path\fP 传输通过你的远程 shell（默认为 ssh）进行，
+它会对对端进行认证并加密连接——这是安全的默认方式。
+直接的守护进程连接（\fBhost::module\fP 或 \fBrsync://\fP）\fB不加密\fP，
+其认证相对薄弱，因此不要在不可信网络上发送敏感数据。
+请改为通过 ssh 建立隧道
+（参见“通过远程 shell 连接使用 rsync 守护进程特性”），
+或使用 \fBrsync-ssl\fP(1) 用 TLS 包装，并设置 \fBRSYNC_SSL_CA_CERT\fP，
+以便校验服务器证书的证书链\fB和\fP主机名。当必须以非交互方式
+提供守护进程口令时，请把它放在只有你能读取的
+\fB\-\-password\-file\fP 文件中（权限 600），而不要放在命令行上。
+.SS "从不可信的发送方主机复制"
+.P
+从远程主机接收时，rsync 会采取若干措施，以确保损坏或被攻陷的
+远程 rsync 进程无法导致本地 rsync 进程访问超出请求范围的文件。
+rsync 保证待传输的文件列表
+始终位于所请求的目录树之内，并且当
+文件列表中包含试图逃出传输顶层的绝对或相对路径时会中止。
+它还会验证没有额外的源参数被加入传输，
+以及文件列表遵守发送给发送方的排除规则。
+.P
+对于想要格外谨慎的人，
+最安全的做法是把不可信的远程文件复制到一个专用的
+目标目录。例如，不要复制到你的主
+目录：
+.RS 4
+.P
+.nf
+rsync -aiv host1:dir1 ~
+.fi
+.RE
+.P
+而应为远程内容专门准备一个“host1-files”目录：
+.RS 4
+.P
+.nf
+rsync -aiv host1:dir1 ~/host1-files
+.fi
+.RE
+.P
+更多细节请参见 \fB\-\-trust\-sender\fP 选项。
+.SS "在保留大小写与不区分大小写的文件系统之间复制"
+.P
+从保留大小写的文件系统复制到不区分大小写的文件系统需要
+谨慎，因为一旦去除大小写区别，
+符号链接的名称有可能与文件或目录的名称重叠，
+从而导致潜在危险的结果，例如文件被写到目标目录
+层级之外。
+如果你必须执行
+这样的复制，要么通过 \fB\-\-no\-links\fP 禁用符号链接，
+要么通过 \fB\-\-munge\-links\fP 启用对符号链接的改名处理
+（并确保使用正确的本地或远程选项）。
+不过，这并不能保证
+你得到所有文件的完整副本（因为名称重叠时这可能无法做到）；
+一个可能更好的办法是构造一份安全的文件名列表，
+并通过 \fB\-\-files\-from\fP 传入。
+.SS "符号链接"
+.P
+恶意发送方可以包含指向目标树之外的符号链接
+（例如指向 \fB/etc/passwd\fP）。请使用 \fB\-\-safe\-links\fP 忽略任何
+指向正在传输的文件集合之外的符号链接，
+或使用 \fB\-\-munge\-links\fP 把每个符号链接存储为
+一种在磁盘上不可用但日后可恢复的形式；
+\fB\-\-no\-links\fP 则完全丢弃符号链接。
+这些选项如何相互作用，请参见“符号链接”一节。
+.P
+此外，你在命令行上给出的目录与文件路径——\fB\-\-backup\-dir\fP、
+\fB\-\-temp\-dir\fP、\fB\-\-partial\-dir\fP、
+\fB\-\-link\-dest\fP/\fB\-\-compare\-dest\fP/\fB\-\-copy\-dest\fP 基准目录、
+\fB\-\-log\-file\fP、\fB\-\-password\-file\fP、
+\fB\-\-files\-from\fP/\fB\-\-include\-from\fP/\fB\-\-exclude\-from\fP、
+\fB\-\-filter\fP 合并文件、\fB\-\-write\-batch\fP/\fB\-\-read\-batch\fP，
+以及目标本身——都会被解析成只有在符号链接组件
+由你或 root 拥有时才跟随它；攻击者 planted 在这些路径上的符号链接
+会被拒绝。\fB\-\-insecure\-links\fP 会关闭这一保护
+（恢复历史上跟随任意符号链接的行为）；只有在这些路径上的每个目录
+都可信时才使用它，绝不要用在非特权用户可写的路径上。
+.SS "使用强校验和"
+.P
+rsync 会自动协商两端都支持的最强校验和，因此通常只需
+让本地和远端的 rsync 版本保持足够新即可。
+你可以
+用 \fB\-\-checksum\-choice\fP 固定这一选择
+（\fB\-\-cc\fP，例如 \fB\-\-cc=sha1\fP 或
+xxHash 的某个变体），或用
+\fBRSYNC_CHECKSUM_LIST\fP 环境变量限制协商范围；
+只有非常老的对端才会回退到 MD4/MD5。
+这种传输前的“这个文件需要更新吗？”校验和，与 rsync 通常为
+验证每个已传输文件而计算的整文件校验和是两回事
+（当强制使用 \fB\-\-checksum\-choice=none\fP 时验证功能被关闭）。
+.SS "协议版本"
+.P
+客户端与服务器会自动协商双方都支持的最新协议，
+因此只要两端都是当前版本，就已经在使用最新的协议；
+\fB\-\-protocol\fP 只是\fI强制使用较旧的\fP版本以保持兼容，
+不应当被用来降级连接。因此，避免使用旧协议
+只需在两端都运行当前的 rsync（低于 30 的协议还会强制
+守护进程连接使用弱 MD4 认证摘要——参见 \fBrsyncd.conf\fP(5) 的
+“认证强度”一节）。
+.SH "高级用法"
+.P
+请求从远程主机获取多个文件的语法，是用与第一个相同风格指定
+额外的远程主机参数，或者省略主机名来实现。
+例如，下列命令都可以工作：
+.RS 4
+.P
+.nf
+rsync -aiv host:file1 :file2 host:file{3,4} /dest/
+rsync -aiv host::modname/file{1,2} host::modname/extra /dest/
+rsync -aiv host::modname/first ::extra-file{1,2} /dest/
+.fi
+.RE
+.P
+请注意，守护进程连接只支持每条复制命令访问一个模块，
+因此如果后续路径的开头不是第一个路径中的
+modname，就假定它是该模块内的一个路径
+（就像上面抓取的 extra-file1 与 extra-file2）。
+.P
+由于非常老的 rsync 版本（3.0.0 之前，发布于
+2008 年 3 月）只允许指定一个
+远程源参数，一些人因此依赖远程 shell
+按空格拆分，把单个参数拆成多个路径。
+这种不直观的行为默认已不再支持，不过你仍然可以要求
+启用它，如下一段所述。
+rsync 现在（自 3.2.4 起）以
+保留你给出的字符的方式把文件名传给远程
+shell。因此，如果你请求一个名字中带空格的文件，
+远程 rsync 查找的就是这个名字：
+.RS 4
+.P
+.nf
+rsync -aiv host:'a simple file.pdf' /dest/
+.fi
+.RE
+.P
+如果你使用的脚本是为手动给远程 rsync 参数加上额外的引号
+而编写的，或者依赖远程参数拆分，你可以要求 rsync
+让脚本自行处理额外的转义。
+做法是在脚本中的 rsync 运行加上
+\fB\-\-old\-args\fP 选项（这需要较新的 rsync），
+或者导出 RSYNC_OLD_ARGS=1 和 RSYNC_PROTECT_ARGS=0
+（这对新旧 rsync 版本都有效）。
+.SH "连接 rsync 守护进程"
+.P
+rsync 守护进程提供了一种以受控方式向系统上的一个或多个目录
+层级开放访问的办法，而不必提供对该系统的
+shell 访问权限。每个目录层级称为一个
+“模块”。每个模块的名称、目录、访问权限等
+都由 rsync 守护进程配置文件定义，
+该文件在 \fBrsyncd.conf\fP(5) 中有详细说明。
+连接 rsync 守护进程通常使用 TCP 端口 873。
+系统管理员通常会安排让 rsync
+守护进程运行起来；
+有关如何做到这一点，请参见下面的“启动接受连接的 rsync 守护进程”
+一节。
+.P
+从客户端的角度看，用 rsync 访问 rsync 守护进程
+与配合远程 shell 使用类似，只不过：
+.P
+.IP o
+使用双冒号语法或 rsync:// URL 语法，
+而不是单冒号（远程 shell）语法。
+.IP o
+“路径”的第一个元素实际上是模块名。
+.IP o
+额外的远程源参数可以使用省略主机名和/或模块名的
+缩写语法，如“高级用法”一节所述。
+.IP o
+远程守护进程可能在你连接时打印一条“每日消息”。
+.IP o
+如果你只指定主机（没有模块或路径），则会输出
+守护进程上可访问模块的列表。
+.IP o
+如果你指定了远程源路径但没有目标，则会输出
+远程守护进程上匹配文件的列表。
+.IP o
+要直接联系 rsync 守护进程，必须省略 \fB\-\-rsh\fP（\fB\-e\fP）
+选项。如果使用了它，rsync 会用指定的
+远程 shell 程序在远程系统上启动一个 rsync 守护进程。
+有关这种工作方式的信息，请参见“通过远程 shell 连接使用 rsync 守护进程
+特性”一节。
+.P
+一个复制远程模块“src”中所有文件的例子：
+.RS 4
+.P
+.nf
+rsync -av host::src /dest
+.fi
+.RE
+.P
+远程守护进程上的某些模块可能需要认证。
+如果需要，你连接时会收到口令提示。
+你可以通过把环境变量 \fBRSYNC_PASSWORD\fP 设为你想使用的口令，
+或使用 \fB\-\-password\-file\fP 选项来避免口令提示。
+这在编写 rsync 脚本时可能很有用。
+.P
+警告：在某些系统上，环境变量对所有用户都是可见的。在
+这些系统上建议使用 \fB\-\-password\-file\fP。
+.P
+如果 rsync 是带 IDN 支持构建的（在 \fBrsync\ \-\-version\fP 中查找“IDN”），
+那么守护进程主机名可以含有非 ASCII 字符：这些标签在查找名称之前
+会被转换成其 IDNA A-label（“Punycode”）形式。
+该名称使用你本地环境的字符编码读取，
+因此请确保你的 locale 设置正确。
+用组合字符键入的名称会在过程中被规范化，
+因而与它的预组合拼写形式查找结果相同。
+只有非 ASCII 标签会发生变化，因此地址字面量、
+你自己做过 punycode 的名称，以及不是有效 IDN 的名称，
+都会按你键入的样子查找。
+.P
+这只适用于守护进程连接的主机名。普通远程 shell 传输
+（单冒号语法）的主机名会原样传给你的远程 shell 程序，
+因为该名称很可能是 ssh_config 中的“Host”别名
+而不是 DNS 名称。
+.P
+你可以通过把环境变量 \fBRSYNC_PROXY\fP 设置为指向你的 web 代理的
+hostname:port 对来经由 web 代理建立连接。
+请注意，你的 web 代理配置必须支持到 873 端口的代理连接。
+.P
+你还可以把环境变量 \fBRSYNC_CONNECT_PROG\fP 设置为若干命令，
+用程序作为代理来建立守护进程连接，而不是直接建立套接字连接。
+该字符串可以包含转义“%H”，代表 rsync 命令中指定的主机名
+（所以如果需要字符串中出现单个“%”，请使用“%%”）。例如：
+.RS 4
+.P
+.nf
+export RSYNC_CONNECT_PROG='ssh proxyhost nc %H 873'
+rsync -av targethost1::module/src/ /dest/
+rsync -av rsync://targethost2/module/src/ /dest/
+.fi
+.RE
+.P
+上面指定的命令使用 ssh 在代理主机 proxyhost 上运行 nc（netcat），
+后者把所有数据转发到目标主机（%H）的 873 端口（rsync 守护进程）。
+.P
+另请注意，如果设置了 \fBRSYNC_SHELL\fP 环境变量，
+那么运行 \fBRSYNC_CONNECT_PROG\fP 命令时将使用该程序，
+而不是使用 \fBsystem()\fP 调用的默认 shell。
+.SH "通过远程 shell 连接使用 rsync 守护进程特性"
+.P
+有时你希望使用 rsync 守护进程的各种特性（例如命名模块），
+却并不想真正开放任何新的套接字连接进入系统，
+除了允许远程 shell 访问所必需的那些之外。
+rsync 支持通过远程 shell 连接到主机，然后派生出一个
+一次性的“守护进程”服务进程，它期望在远程用户的主目录中
+读取自己的配置文件。
+如果你想加密守护进程式传输的数据，这可能很有用。
+不过，由于守护进程是由远程用户启动的，
+你可能无法使用那些需要 root 特性的功能，
+例如 chroot 或设置守护进程所使用的用户 ID。
+（另一种加密守护进程传输的办法是考虑用 ssh
+把本地端口隧道到远程机器，并在该远程主机上配置一个普通的 rsync 守护进程，
+只允许来自“localhost”的连接。）
+.P
+从用户的角度看，通过远程 shell 连接的守护进程传输
+使用的命令行语法与普通的 rsync 守护进程传输几乎相同，
+唯一的区别是你必须用 \fB\-\-rsh=COMMAND\fP 选项在命令行上
+显式设置远程 shell 程序。（在环境中设置
+RSYNC_RSH 并不会启用这一功能。）例如：
+.RS 4
+.P
+.nf
+rsync -av --rsh=ssh host::module /dest
+.fi
+.RE
+.P
+在这种模式下，主机前的“user@”前缀同时具有两个用途：
+它既是 rsync-user 值（用于登录到需要基于用户认证的模块），
+默认情况下也会作为登录用户传给远程 shell。
+因此简单形式
+.RS 4
+.P
+.nf
+rsync -av --rsh=ssh user@host::module /dest
+.fi
+.RE
+.P
+会运行 \fBssh\ \-l\ user\ host\fP，并把“user”作为 rsync-user 提供给模块；
+两者被强制为同一个名字。
+.P
+如果你需要远程 shell（ssh）的登录名与
+rsync-user 不同，请在远程 shell 命令中给 ssh 显式加上
+\&'\-l' 选项。
+当 ssh 已被告知以哪个用户登录时，rsync 不会加上自己的
+\&'\-l'，于是“user@”前缀就只用作 rsync-user。
+例如，使用 \fB\-\-rsh\fP 选项的短版本：
+.RS 4
+.P
+.nf
+rsync -av -e "ssh -l ssh-user" rsync-user@host::module /dest
+.fi
+.RE
+.P
+这里“ssh-user”用在 ssh 这一层，而“rsync-user”用于登录到
+“module”。
+.P
+在这种设置下，守护进程由访问该系统的 ssh 命令启动
+（如果需要，可以通过 \fB~/.ssh/authorized_keys\fP 文件强制实现）。
+不过，直接访问守护进程时，需要事先启动它。
+.SH "启动接受连接的 rsync 守护进程"
+.P
+为了连接 rsync 守护进程，远程系统需要已经有一个
+正在运行的守护进程（或者需要配置诸如 inetd 之类的东西，
+以便在特定端口上为传入的连接派生 rsync 守护进程）。
+关于如何启动一个能够处理传入套接字
+连接的守护进程的完整信息，请参阅 \fBrsyncd.conf\fP(5) 的手册页，
+该文件是守护进程的配置文件。
+手册页中包含了运行守护进程的完整细节，
+包括独立运行和 inetd 配置两种方式。
+.P
+如果你使用某种远程 shell 传输方式进行传输，
+就不需要手动启动 rsync 守护进程。
+.SH "示例"
+.P
+下面是一些 rsync 的使用示例。
+.P
+要备份一个主目录（其中包含大量 MS Word 文件和邮件
+文件夹），可以使用一个按用户运行的 cron 任务每天执行如下命令：
+.RS 4
+.P
+.nf
+rsync -aiz . bkhost:backup/joe/
+.fi
+.RE
+.P
+要把某些文件从远程主机移动到本地主机，可以运行：
+.RS 4
+.P
+.nf
+rsync -aiv --remove-source-files rhost:/tmp/{file1,file2}.c ~/src/
+.fi
+.RE
+.SH "选项概要"
+.P
+下面是 rsync 可用选项的简要概要。每个选项在本手册页后文
+都有自己更详细的说明。
+.P
+.nf
+--verbose, -v            提高详细程度
+--info=FLAGS             细粒度的信息详细程度
+--debug=FLAGS            细粒度的调试详细程度
+--stderr=e|a|c           改变 stderr 输出模式（默认：errors）
+--quiet, -q              抑制非错误消息
+--no-motd                抑制守护进程模式的 MOTD
+--checksum, -c           依据校验和而非修改时间与大小来跳过
+--archive, -a            归档模式为 -rlptgoD（不含 -A,-X,-U,-N,-H）
+--no-OPTION              关闭隐含的 OPTION（例如 --no-D）
+--recursive, -r          递归进入目录
+--inc-recursive, --i-r   启用增量式递归
+--no-inc-recursive       禁用增量式递归
+--no-i-r                 与 --no-inc-recursive 相同
+--relative, -R           使用相对路径名
+--no-implied-dirs        使用 --relative 时不发送隐含目录
+--backup, -b             创建备份（见 --suffix 与 --backup-dir）
+--backup-dir=DIR         以 DIR 为基础建立备份层级
+--suffix=SUFFIX          备份后缀（默认 ~ ，除非用 --backup-dir）
+--update, -u             跳过在接收端更新的文件
+--inplace                就地更新目标文件
+--append                 把数据追加到较短的文件之后
+--append-verify          --append 并用文件校验和验证旧数据
+--dirs, -d               传输目录但不递归
+--old-dirs               与旧版 rsync 通信时行为类似 --dirs
+--old-d                  与 --old-dirs 相同
+--mkpath                 创建目标中缺失的路径组成部分
+--links, -l              把符号链接复制为符号链接
+--copy-links, -L         把符号链接转换为所指的文件/目录
+--copy-unsafe-links      只转换“不安全”的符号链接
+--safe-links             忽略指向树之外的符号链接
+--insecure-links         在操作者路径中跟随攻击者拥有的符号链接
+--confine-root=DIR       拒绝解析结果超出 DIR 的操作者路径
+--munge-links            改名符号链接使其安全且不可用
+--copy-dirlinks, -k      把指向目录的符号链接转换为所指目录
+--keep-dirlinks, -K      把接收端的符号链接目录当作目录处理
+--hard-links, -H         保留硬链接
+--perms, -p              保留权限
+--executability, -E      保留可执行性
+--chmod=CHMOD            影响文件和/或目录的权限
+--acls, -A               保留 ACL（隐含 --perms）
+--xattrs, -X             保留扩展属性
+--owner, -o              保留属主（仅限超级用户）
+--group, -g              保留属组
+--devices                保留设备文件（仅限超级用户）
+--copy-devices           把设备内容复制为普通文件
+--write-devices          以文件方式写入设备（隐含 --inplace）
+--specials               保留特殊文件
+--drop-D                 接收端拒绝创建设备/特殊文件
+-D                       与 --devices --specials 相同
+--times, -t              保留修改时间
+--atimes, -U             保留访问（使用）时间
+--open-noatime           避免改变已打开文件的 atime
+--crtimes, -N            保留创建时间（新旧标志）
+--omit-dir-times, -O     使目录不参与 --times
+--omit-link-times, -J    使符号链接不参与 --times
+--super                  接收端尝试执行超级用户操作
+--fake-super             用 xattrs 存储/恢复特权属性
+--sparse, -S             把连续的零字节转成稀疏块
+--preallocate            写入前先为目标文件分配空间
+--dry-run, -n            进行一次演练，不作任何改动
+--whole-file, -W         整体复制文件（不用 delta 传输算法）
+--no-whole-file, --no-W  使用 delta 传输算法
+--checksum-choice=STR    选择校验和算法（亦即 --cc）
+--one-file-system, -x    不跨越文件系统边界
+--block-size=SIZE, -B    强制使用固定的校验和块大小
+--rsh=COMMAND, -e        指定要使用的远程 shell
+--rsync-path=PROGRAM     指定在远程机器上运行的 rsync
+--existing               跳过在接收端创建新文件
+--ignore-non-existing    跳过在接收端创建新文件
+--ignore-existing        跳过更新接收端已存在的文件
+--remove-source-files    发送端删除已同步的文件（非目录）
+--del                    --delete-during 的别名
+--delete                 从目标目录中删除多余文件
+--delete-before          接收端在传输前删除，而不是传输中删除
+--delete-during          接收端在传输过程中删除
+--delete-delay           传输中发现要删除的内容，传输后删除
+--delete-after           接收端在传输后删除，而不是传输中删除
+--delete-excluded        也从目标目录中删除被排除的文件
+--ignore-missing-args    忽略缺失的源参数而不报错
+--delete-missing-args    从目标中删除缺失的源参数
+--ignore-errors          即使出现 I/O 错误也执行删除
+--force                  即使目录非空也强制删除
+--max-delete=NUM         删除的文件数不超过 NUM 个
+--max-size=SIZE          不传输大于 SIZE 的文件
+--min-size=SIZE          不传输小于 SIZE 的文件
+--max-alloc=SIZE         更改与内存分配有关的一个限制
+--partial                保留部分传输的文件
+--partial-dir=DIR        把部分传输的文件放入 DIR
+--delay-updates          把所有已更新的文件最后统一就位
+--delay-symlinks         在所有文件就位后再创建符号链接
+--prune-empty-dirs, -m   从文件列表中剪除空目录链
+--numeric-ids            不按用户名/组名映射 uid/gid 值
+--usermap=STRING         自定义用户名映射
+--groupmap=STRING        自定义组名映射
+--chown=USER:GROUP       简单的用户名/组名映射
+--timeout=SECONDS        以秒为单位设置 I/O 超时
+--contimeout=SECONDS     以秒为单位设置守护进程连接超时
+--ignore-times, -I       不跳过大小和时间都匹配的文件
+--size-only              跳过大小匹配的文件
+--modify-window=NUM, -@  设置修改时间比较的精度
+--temp-dir=DIR, -T       在目录 DIR 中创建临时文件
+--fuzzy, -y              没有目标文件时寻找相似的基准文件
+--compare-dest=DIR       同时相对 DIR 比较目标文件
+--copy-dest=DIR          ……并包含未更改文件的副本
+--link-dest=DIR          未更改时硬链接到 DIR 中的文件
+--compress, -z           传输过程中压缩文件数据
+--compress-choice=STR    选择压缩算法（亦即 --zc）
+--compress-level=NUM     显式设置压缩级别（亦即 --zl）
+--compress-threads=NUM   显式设置压缩线程数（亦即 --zt）
+--skip-compress=LIST     跳过压缩后缀在 LIST 中的文件
+--cvs-exclude, -C        以与 CVS 相同的方式自动忽略文件
+--filter=RULE, -f        添加一条文件过滤 RULE
+-F                       与 --filter='dir-merge /.rsync-filter' 相同
+                         重复使用：--filter='- .rsync-filter'
+--exclude=PATTERN        排除匹配 PATTERN 的文件
+--exclude-from=FILE      从 FILE 读取排除模式
+--include=PATTERN        不排除匹配 PATTERN 的文件
+--include-from=FILE      从 FILE 读取包含模式
+--files-from=FILE        从 FILE 读取源文件名列表
+--from0, -0              所有 *-from/过滤文件均以 0 分隔
+--old-args               禁用现代的参数保护做法
+--secluded-args, -s      使用协议安全地发送参数
+--trust-sender           信任远程发送方的文件列表
+--copy-as=USER[:GROUP]   指定复制的用户及可选的组
+--address=ADDRESS        为到守护进程的出站套接字绑定地址
+--port=PORT              指定双冒号语法的备用端口号
+--sockopts=OPTIONS       指定自定义 TCP 选项
+--blocking-io            对远程 shell 使用阻塞 I/O
+--outbuf=N|L|B           把输出缓冲设为无、行或块方式
+--stats                  给出一些文件传输统计
+--8-bit-output, -8       输出时不转义高位字符
+--human-readable, -h     以便于阅读的格式输出数字
+--progress               传输期间显示进度
+-P                       与 --partial --progress 相同
+--itemize-changes, -i    为所有更新输出变更摘要
+--remote-option=OPT, -M  只把 OPTION 发送到远端
+--out-format=FORMAT      使用指定的 FORMAT 输出更新
+--log-file=FILE          把我们的动作记录到指定的 FILE
+--log-file-format=FMT    使用指定的 FMT 记录更新
+--password-file=FILE     从 FILE 读取守护进程访问口令
+--early-input=FILE       用 FILE 作为守护进程早期 exec 的输入
+--list-only              列出文件而不是复制它们
+--bwlimit=RATE           限制套接字 I/O 带宽
+--stop-after=MINS        经过 MINS 分钟后停止 rsync
+--stop-at=y-m-dTh:m      在指定的时间点停止 rsync
+--fsync                  对每个写入的文件执行 fsync
+--write-batch=FILE       把批量更新写入 FILE
+--only-write-batch=FILE  类似 --write-batch，但不更新目标
+--read-batch=FILE        从 FILE 读取批量更新
+--protocol=NUM           强制使用较旧的协议版本
+--iconv=CONVERT_SPEC     请求对文件名做字符集转换
+--checksum-seed=NUM      设置块/文件校验和种子（高级）
+--ipv4, -4               优先使用 IPv4
+--ipv6, -6               优先使用 IPv6
+--nice=SETTINGS          调整 rsync 的 CPU 与 I/O 优先级
+--no-nice                清除先前的 --nice 设置
+--version, -V            打印版本与其他信息并退出
+--help, -h (*)           显示此帮助（* -h 仅在单独使用时表示帮助）
+.fi
+.P
+rsync 也可以作为守护进程运行，此时接受以下
+选项：
+.P
+.nf
+--daemon                 作为 rsync 守护进程运行
+--address=ADDRESS        绑定到指定地址
+--bwlimit=RATE           限制套接字 I/O 带宽
+--config=FILE            指定备用的 rsyncd.conf 文件
+--dparam=OVERRIDE, -M    覆盖全局守护进程配置参数
+--no-detach              不与父进程分离
+--port=PORT              监听备用端口号
+--log-file=FILE          覆盖“log file”设置
+--log-file-format=FMT    覆盖“log format”设置
+--sockopts=OPTIONS       指定自定义 TCP 选项
+--nice=SETTINGS          调整守护进程 CPU 与 I/O 优先级
+--no-nice                清除先前的 --nice 设置
+--verbose, -v            提高详细程度
+--ipv4, -4               优先使用 IPv4
+--ipv6, -6               优先使用 IPv6
+--help, -h               显示此帮助（与 --daemon 一起使用时）
+.fi
+.SH "选项"
+.P
+rsync 同时接受长选项（双破折号加单词）和短选项（单破折号加字母）。
+下面完整列出可用选项。若某个选项能用多种方式指定，各种写法之间用逗号
+分隔。有些选项只有长写法，没有短写法。
+.P
+如果选项带参数，参数只列在长写法之后，尽管使用短写法时也必须给出
+参数。指定参数时，可以用 \fB\-\-option=param\fP、\fB\-\-option\ param\fP、
+\fB\-o=param\fP、\fB\-o\ param\fP 或 \fB\-oparam\fP 等形式（后几种写法
+假定该选项有短写法）。
+.P
+参数有时需要以某种方式加引号，才能躲过 shell 的命令行解析。还要记住，
+路径名开头的波浪号（\fB~\fP）会由你的 shell 替换，所以若想让本地 shell
+展开它，请用空格（而不是等号）把选项名和路径名分开。
+.P
+.IP "\fB\-\-help\fP"
+打印一页简短帮助，说明 rsync 可用的选项，然后退出。当 \fB\-h\fP 不与
+任何其他选项或参数一起使用时，它也可以表示 \fB\-\-help\fP（否则它表示
+\fB\-\-human\-readable\fP）。
+.IP "\fB\-\-version\fP, \fB\-V\fP"
+打印 rsync 版本及其他信息后退出。重复指定时，信息以 JSON 格式输出，
+该格式仍然相当易读（仅客户端）。
+.IP
+输出包括编译进来的能力列表、优化列表、默认校验和算法列表、默认压缩
+算法列表、守护进程认证摘要的默认列表、rsync 网站链接，以及若干其他
+条目。
+.IP "\fB\-\-verbose\fP, \fB\-v\fP"
+该选项增加传输过程中给出的信息量。默认情况下 rsync 静默工作。一个
+\fB\-v\fP 会告知正在传输哪些文件，并在结束时给出简要汇总。两个
+\fB\-v\fP 会给出被跳过文件的信息，结束时的信息也稍多一些。只有在调试
+rsync 时才应使用两个以上的 \fB\-v\fP。
+.IP
+运行结束时的汇总会告诉你：发送给远端 rsync 的字节数（本地复制时即
+接收端）、从远端主机接收的字节数，以及按整个 rsync 运行时长计算的平均
+每秒字节数。第二行显示总大小（字节），即 rsync 认为需要传输的所有文件
+大小之和。它还显示一个“speedup”值，即总文件大小除以发送与接收字节数
+之和的比值（其实只是个让人感觉良好的越大越好的数字）。注意，用
+\fB\-\-human\-readable\fP（或 \fB\-\-no\-human\-readable\fP）选项可以
+让这些字节值更（或更不）便于人阅读。
+.IP
+\fB\-v\fP 选项等价于设置若干组 \fB\-\-info\fP 和 \fB\-\-debug\fP
+选项。你可以在使用 \fB\-\-verbose\fP 的同时或代替它使用这些较新的
+选项，因为任何细粒度设置都会覆盖 \fB\-v\fP 隐含的设置。\fB\-\-info\fP
+和 \fB\-\-debug\fP 都有帮助文本，准确说明每提高一级详细程度会设置哪些
+标志（用 \fB\-\-info=help\fP 或 \fB\-\-debug=help\fP 查看）。
+.IP
+不过要记住，守护进程的“\fBmax\ verbosity\fP”设置会限制守护进程一侧
+各个标志能设到的最大级别。例如，若上限为 2，则任何被设置得高于
+\fB\-vv\fP 所对应级别的 info 和/或 debug 标志，在守护进程的日志中都
+会降到 \fB\-vv\fP 级别。
+.IP "\fB\-\-info=FLAGS\fP"
+该选项让你对想看到的信息输出进行细粒度控制。单个标志名后面可以跟一个
+级别数字：0 表示静默该输出，1 是默认输出级别，更大的数字会提高该标志
+的输出（对支持更高级别的标志而言）。用 \fB\-\-info=help\fP 查看所有
+可用标志名、它们输出什么，以及每提高一级详细程度会添加哪些标志名。
+示例：
+.RS 4
+.IP
+.nf
+rsync -a --info=progress2 src/ dest/
+rsync -avv --info=stats2,misc1,flist0 src/ dest/
+.fi
+.RE
+.IP
+注意 \fB\-\-info=name\fP 的输出受 \fB\-\-out\-format\fP 和
+\fB\-\-itemize\-changes\fP（\fB\-i\fP）选项影响。关于输出什么、何时
+输出，参见这两个选项。
+.IP
+该选项在 3.1.0（2013 年 9 月发布）中加入，因此服务端的旧版 rsync
+可能会拒绝你的细粒度控制请求。与守护进程打交道时，另见上文关于
+“\fBmax\ verbosity\fP”的说明。
+.IP "\fB\-\-debug=FLAGS\fP"
+该选项让你对想看到的调试输出进行细粒度控制。单个标志名后面可以跟一个
+级别数字：0 表示静默该输出，1 是默认输出级别，更大的数字会提高该标志
+的输出（对支持更高级别的标志而言）。用 \fB\-\-debug=help\fP 查看所有
+可用标志名、它们输出什么，以及每提高一级详细程度会添加哪些标志名。
+示例：
+.RS 4
+.IP
+.nf
+rsync -avvv --debug=none src/ dest/
+rsync -avA --del --debug=del2,acl src/ dest/
+.fi
+.RE
+.IP
+注意有些调试消息只有在指定 \fB\-\-stderr=all\fP 选项时才会输出，
+尤其是与 I/O 和缓冲区调试有关的消息。
+.IP
+该选项不会由客户端转发给服务端，因此你可以为传输两端指定不同的调试
+值。这也让你能指定只存在于某一方 rsync 版本中的调试选项。若想在两端
+使用同一选项，花括号展开是省去一些敲字的好办法。这在 zsh 和 bash 中
+有效：
+.RS 4
+.IP
+.nf
+rsync -aiv {-M,}--debug=del2 src/ dest/
+.fi
+.RE
+.IP "\fB\-\-stderr=errors|all|client\fP"
+该选项控制哪些进程向 stderr 输出，以及是否把 info 消息输出到 stderr
+而不是 stdout。模式字符串可以缩写到只剩一个字母。三种可能的选择是：
+.IP
+.RS
+.IP o
+\fBerrors\fP \-（默认）让所有 rsync 进程把错误直接送到 stderr，即使
+该进程位于传输的远端也是如此。info 消息则通过协议流送到客户端。如果
+stderr 不可用（例如通过套接字直接连接守护进程时），错误会改为通过
+协议流发送。
+.IP o
+\fBall\fP \- 让所有（可能的）进程把所有 rsync 消息（info 和 error）
+直接写到 stderr。这会使 stderr 变为行缓冲（而不是无缓冲），并失去按
+文件句柄区分 info 与 error 消息的能力。对于做调试或使用多级详细程度
+的人，该选项有助于避免堵塞传输流（应当能防止任何死锁缺陷把一切卡住）。
+它还允许 \fB\-\-debug\fP 启用一些额外的 I/O 相关消息。
+.IP o
+\fBclient\fP \- 让所有 rsync 消息通过协议流送到客户端。由一个客户端
+进程输出所有消息，错误走 stderr，info 走 stdout。在旧版 rsync 中这
+\fB曾\fP是默认值，但当大量传输数据排在消息之前时可能导致错误延迟。
+如果你要向旧版 rsync 推送文件，可能想用 \fB\-\-stderr=all\fP，因为
+这种用法已经存在好几个版本了。
+.RE
+.IP
+rsync 也接受旧的 \fB\-\-msgs2stderr\fP 和 \fB\-\-no\-msgs2stderr\fP
+选项，分别等价于 \fBall\fP 和 \fBclient\fP 设置；在向远端转发非默认
+设置时它会使用这两个选项，以防远端 rsync 是旧版本。
+.IP "\fB\-\-quiet\fP, \fB\-q\fP"
+该选项减少传输过程中给出的信息量，特别是抑制来自远端服务器的信息
+消息。从 cron 中调用 rsync 时该选项很有用。
+.IP "\fB\-\-no\-motd\fP"
+该选项影响守护进程传输开始时客户端输出的信息。它会抑制每日消息
+（MOTD）文本，但也会影响守护进程响应“rsync host::”请求时发送的模块
+列表（这是 rsync 协议的限制），所以若想从守护进程请求模块列表，就不要
+加这个选项。
+.IP "\fB\-\-ignore\-times\fP, \fB\-I\fP"
+通常 rsync 会跳过大小相同且修改时间戳也相同的文件。该选项关闭这种
+“快速检查”行为，使所有文件都被更新。
+.IP
+与 \fB\-\-ignore\-existing\fP 和 \fB\-\-ignore\-non\-existing\fP 相比，
+该选项容易让人困惑：那两个选项让 rsync 传输更少的文件，而该选项让
+rsync 传输更多的文件。
+.IP "\fB\-\-size\-only\fP"
+该选项修改 rsync 用于判断哪些文件需要传输的“快速检查”算法：默认做法
+是传输大小改变或最后修改时间改变的文件，而它改为只查找大小发生变化的
+文件。当你从使用另一套镜像系统（可能不会精确保留时间戳）转而开始使用
+rsync 时，这很有用。
+.IP "\fB\-\-modify\-window=NUM\fP, \fB\-@\fP"
+比较两个时间戳时，只要二者差值不超过 modify-window 值，rsync 就认为
+它们相等。默认值为 0，即只匹配整数秒。若指定负值（且接收端至少是
+3.1.3 版，2018 年 1 月发布），则纳秒也会被计入。指定 1 对于向 MS
+Windows FAT 文件系统复制或从其复制很有用，因为 FAT 以 2 秒为分辨率
+表示时间（允许时间与原始值相差最多 1 秒）。
+.IP
+若想让你所有的传输默认比较纳秒，可以创建一个 \fB~/.popt\fP 文件，
+在其中写入以下行：
+.RS 4
+.IP
+.nf
+rsync alias -a -a@-1
+rsync alias -t -t@-1
+.fi
+.RE
+.IP
+以此为默认值后，你需要指定 \fB\-\-modify\-window=0\fP（即 \fB\-@0\fP）
+来覆盖它并忽略纳秒，例如在 ext3 与 ext4 之间复制，或者接收端 rsync
+早于 3.1.3 时。
+.IP "\fB\-\-checksum\fP, \fB\-c\fP"
+该选项改变 rsync 检查文件是否已改变、是否需要传输的方式。不加该选项
+时，rsync 使用“快速检查”，默认比较发送端与接收端每个文件的大小和最后
+修改时间是否相同。该选项改为对大小相同的每个文件比较校验和。生成校验
+和意味着两端都要花费大量磁盘 I/O 去读取传输中文件的全部数据，因此可能
+显著拖慢速度（而且这还是发生在为传输已改变文件而进行的任何读取之前）。
+.IP
+发送端在构建可用文件列表的文件系统扫描过程中生成校验和。接收端在扫描
+已改变文件时生成校验和，并会对与发送端对应文件大小相同的任何文件计算
+校验和：大小改变或校验和改变的文件都会被选中传输。
+.IP
+注意 rsync 通常会在文件传输过程中生成整个文件的校验和，以验证每个
+\fI已传输\fP文件在接收端被正确重建；但这种传输后的自动验证与该选项
+在传输前的“此文件是否需要更新？”检查毫无关系。
+.IP
+所用的校验和由客户端与服务器自动协商，但可以用
+\fB\-\-checksum\-choice\fP（\fB\-\-cc\fP）选项或该选项小节中讨论的
+某个环境变量覆盖。
+.IP "\fB\-\-archive\fP, \fB\-a\fP"
+该选项等价于 \fB\-rlptgoD\fP。它是一种简写，表示你要递归并想保留几乎
+所有东西。要注意它\fB不\fP包括保留 ACL（\fB\-A\fP）、xattr
+（\fB\-X\fP）、atime（\fB\-U\fP）、crtime（\fB\-N\fP），也不包括查找
+并保留硬链接（\fB\-H\fP）。
+.IP
+上述等价关系唯一的例外是指定了 \fB\-\-files\-from\fP 的情形，此时
+不会隐含 \fB\-r\fP。
+.IP "\fB\-\-no\-OPTION\fP"
+你可以在选项名前加“no-”来关闭一个或多个隐含选项。并非所有正向选项
+都有对应的否定形式，但很多都有，包括那些用于禁用某个隐含选项的（例如
+\fB\-\-no\-D\fP、\fB\-\-no\-perms\fP），或在不同情形下默认值不同的
+（例如 \fB\-\-no\-whole\-file\fP、\fB\-\-no\-blocking\-io\fP、
+\fB\-\-no\-dirs\fP）。每个有效的否定选项在“no-”前缀之后都同时接受
+短选项名和长选项名（例如 \fB\-\-no\-R\fP 与 \fB\-\-no\-relative\fP
+相同）。
+.IP
+举例来说，如果你想用 \fB\-\-archive\fP（\fB\-a\fP）但不想用
+\fB\-\-owner\fP（\fB\-o\fP），不必把 \fB\-a\fP 拆成 \fB\-rlptgD\fP，
+可以指定 \fB\-a\ \-\-no\-o\fP（即
+\fB\-\-archive\ \-\-no\-owner\fP）。
+.IP
+选项的顺序很重要：如果你指定 \fB\-\-no\-r\ \-a\fP，\fB\-r\fP 选项
+最终会被打开，与 \fB\-a\ \-\-no\-r\fP 相反。还要注意
+\fB\-\-files\-from\fP 选项的副作用\fB不\fP按位置生效，因为它影响若干
+选项的默认状态，并略微改变 \fB\-a\fP 的含义（详见
+\fB\-\-files\-from\fP 选项）。
+.IP "\fB\-\-recursive\fP, \fB\-r\fP"
+该选项告诉 rsync 递归复制目录。另见 \fB\-\-dirs\fP（\fB\-d\fP），
+它允许只扫描单个目录。
+.IP
+关于为构建待传输文件列表而使用的增量递归，参见
+\fB\-\-inc\-recursive\fP 选项中的讨论。
+.IP "\fB\-\-inc\-recursive\fP, \fB\-\-i\-r\fP"
+该选项在扫描文件时显式启用增量递归；当使用 \fB\-\-recursive\fP 选项
+且传输两端运行的 rsync 都是 3.0.0（2008 年 3 月发布）或更新版本时，
+增量递归默认启用。
+.IP
+与非增量递归相比，增量递归使用的内存少得多，同时还能更快开始传输
+（因为它不需要在开始传输文件前扫描整个传输层次结构）。如果源文件未
+启用递归，该选项没有效果。
+.IP
+有些选项要求 rsync 知道完整的文件列表，因此这些选项会禁用增量递归
+模式。包括：
+.IP
+.RS
+.IP o
+\fB\-\-delete\-before\fP（\fB\-\-delete\fP 的旧默认值）
+.IP o
+\fB\-\-delete\-after\fP
+.IP o
+\fB\-\-prune\-empty\-dirs\fP
+.IP o
+\fB\-\-delay\-updates\fP
+.IP o
+\fB\-\-delay\-symlinks\fP
+.RE
+.IP
+为了与增量递归兼容，\fB\-\-delete\-during\fP 成为 \fB\-\-delete\fP
+的默认删除模式。
+.IP
+增量递归的一个副作用是：在递归扫描的目录中，任何缺失的子目录都会
+（默认）在递归进入子目录之前被创建。与增量递归相比，这个创建时刻更早，
+使 rsync 能够立即为完成的目录设置修改时间（不必推迟到一大批递归复制
+完成之后）。不过，这些提前创建的目录还没有设置最终的模式、mtime 或
+属主\ \-\- 在子目录的复制真正开始之前，它们的权限更严格。使用
+\fB\-\-omit\-dir\-times\fP 选项可以避免这种提前创建的做法。
+.IP
+可以用 \fB\-\-no\-inc\-recursive\fP（\fB\-\-no\-i\-r\fP）选项禁用增量
+递归。
+.IP "\fB\-\-no\-inc\-recursive\fP, \fB\-\-no\-i\-r\fP"
+禁用 \fB\-\-recursive\fP 选项的增量递归算法。这会使 rsync 在开始传输
+文件之前扫描完整的文件列表。更多信息见
+\fB\-\-inc\-recursive\fP。
+.IP "\fB\-\-relative\fP, \fB\-R\fP"
+使用相对路径。这意味着命令行中指定的完整路径名会被发送给服务器，而
+不只是文件名的最后几部分。当你想同时发送几个不同的目录时，这特别
+有用。例如，下面的命令：
+.RS 4
+.IP
+.nf
+rsync -av /foo/bar/baz.c remote:/tmp/
+.fi
+.RE
+.IP
+会在远端机器的 /tmp/ 中创建一个名为 baz.c 的文件。如果改用
+.RS 4
+.IP
+.nf
+rsync -avR /foo/bar/baz.c remote:/tmp/
+.fi
+.RE
+.IP
+则会在远端机器上创建名为 /tmp/foo/bar/baz.c 的文件，保留其完整路径。
+这些额外的路径成分叫作“隐含目录”（即上例中的“foo”和“foo/bar”
+目录）。
+.IP
+rsync 总是把这些隐含目录作为真实目录发送到文件列表中，即使某个路径
+成分在发送端实际上是符号链接。这可以避免在复制路径中含有符号链接的
+文件之完整路径时出现一些非常意外的行为。若想复制服务端的符号链接，
+既要通过其路径包含该符号链接，又要通过其真实路径包含所指的目录。如果
+发送端是旧版 rsync，你可能需要用 \fB\-\-no\-implied\-dirs\fP 选项。
+.IP
+也可以限制为你指定的每条路径作为隐含目录发送的路径信息量。在发送端
+使用较新的 rsync（从 2.6.7 开始，2006 年 3 月发布）时，可以在源路径中
+插入一个点加一个斜杠，像这样：
+.RS 4
+.IP
+.nf
+rsync -avR /foo/./bar/baz.c remote:/tmp/
+.fi
+.RE
+.IP
+这样会在接收机器上创建 /tmp/bar/baz.c。（注意点后面必须跟一个斜杠，
+所以“/foo/.”不会被缩写。）对于旧版 rsync，你需要改变目录来限制源
+路径。例如，推送文件时：
+.RS 4
+.IP
+.nf
+(cd /foo; rsync -avR bar/baz.c remote:/tmp/)
+.fi
+.RE
+.IP
+（注意括号把两条命令放进一个子 shell，这样“cd”命令不会对后续命令
+继续生效。）如果要从旧版 rsync 拉取文件，请使用这种写法（但只适用于
+非守护进程传输）：
+.RS 4
+.IP
+.nf
+rsync -avR --rsync-path="cd /foo; rsync" \\
+     remote:bar/baz.c /tmp/
+.fi
+.RE
+.IP "\fB\-\-no\-implied\-dirs\fP"
+该选项影响 \fB\-\-relative\fP 选项的默认行为。指定它时，来自源名字的
+隐含目录的属性不会包含在传输中。这意味着目标系统上对应的路径成分若
+已存在则保持原样，任何缺失的隐含目录都会以默认属性创建。这甚至允许
+这些隐含路径成分有巨大差异，例如在接收端是指向目录的符号链接。
+.IP
+例如，如果某个命令行参数或 files-from 条目告诉 rsync 传输文件
+“path/foo/file”，那么使用 \fB\-\-relative\fP 时“path”和“path/foo”
+都是隐含目录。若“path/foo”在目标系统上是指向“bar”的符号链接，
+接收端 rsync 通常会删除“path/foo”，把它重新创建为目录，再把文件接收
+进新目录。使用 \fB\-\-no\-implied\-dirs\fP 时，接收端 rsync 会保留
+现有的“path/foo”符号链接并跟随它，于是文件通过该符号链接写入，最终
+落在“path/bar”中。注意其安全含义：接收端树内预先存在的指向目录的
+符号链接会改变文件的写入位置，所以只有在你信任目标端现有路径成分时
+才使用 \fB\-\-no\-implied\-dirs\fP。（目标为绝对路径或会逃出目标树的
+符号链接仍会被安全的路径解析器拒绝，而不是被跟随。）实现这种链接保留
+的另一种办法是使用 \fB\-\-keep\-dirlinks\fP 选项（它还会影响传输其余
+部分中指向目录的符号链接）。
+.IP
+当从早于 3.0.0（2008 年 3 月）的 rsync 拉取文件时，如果你请求的路径
+中发送端含有符号链接，而你希望隐含目录作为普通目录传输，就可能需要用
+这个选项。
+.IP "\fB\-\-backup\fP, \fB\-b\fP"
+使用该选项时，已存在的目标文件会在每个文件被传输或删除时重命名（也
+就是说，每个要删除或覆盖的文件都会被改名）。你可以用
+\fB\-\-backup\-dir\fP 和 \fB\-\-suffix\fP 选项控制备份文件放到哪里、
+附加什么（如果有的话）后缀。
+.IP
+如果你不指定 \fB\-\-backup\-dir\fP：
+.RS
+.IP
+.IP 1.
+\fB\-\-omit\-dir\-times\fP 选项会被强制打开
+.IP 2.
+使用 \fB\-\-delete\fP（不带 \fB\-\-delete\-excluded\fP）会使 rsync
+在你的所有现有过滤规则末尾添加一条针对备份后缀的“protect”过滤规则，
+形如：\fB\-f\ "P\ *~"\fP。这条规则防止先前备份的文件被删除。
+.RE
+.IP
+注意，如果你自己提供过滤规则，可能需要手动把你自己的排除/保护规则
+插到列表中更靠前的位置，使它的优先级足够高而生效（例如，若你的规则
+指定了末尾的包含/排除 \fB*\fP，自动添加的规则就永远轮不到）。
+.IP "\fB\-\-backup\-dir=DIR\fP"
+该选项隐含 \fB\-\-backup\fP 选项，并告诉 rsync 把所有备份存放在接收端
+指定的目录中。这可用于增量备份。你还可以用 \fB\-\-suffix\fP 选项
+指定备份后缀（否则备份到指定目录中的文件会保留原来的文件名）。
+.IP
+注意，如果你指定的是相对路径，备份目录会相对于目标目录，所以你大概
+应该指定绝对路径或以“../”开头的路径。如果接收端是 rsync 守护进程，
+备份目录不能超出模块的路径层次，因此要格外小心，不要无意中删除或复制
+到备份目录里。
+.IP "\fB\-\-suffix=SUFFIX\fP"
+该选项让你覆盖与 \fB\-\-backup\fP（\fB\-b\fP）选项配合使用的默认备份
+后缀。若未指定 \fB\-\-backup\-dir\fP，默认后缀是 \fB~\fP，否则是空
+字符串。
+.IP "\fB\-\-update\fP, \fB\-u\fP"
+该选项强制 rsync 跳过目标端已存在且修改时间比源文件更新的任何文件。
+（若已存在的目标文件修改时间与源文件相同，则在大小不同时会被更新。）
+.IP
+注意这不会影响目录、符号链接或其他特殊文件的复制。此外，发送端与
+接收端对象类型不同时，无论对象上的日期是什么，总被认为重要到需要更新。
+例如，若源端是目录而目标端是文件，则不管时间戳如何都会进行传输。
+.IP
+该选项是一条传输规则（TRANSFER RULE），所以不要指望它产生任何排除
+副作用。
+.IP
+对于选择把 \fB\-\-inplace\fP 与 \fB\-\-update\fP 组合使用的人有一个
+警告：传输被中断会在接收端留下一个修改时间非常新的不完整文件，因此
+重新运行传输大概\fB不会\fP继续那个被中断的文件。因此，通常最好避免
+把它与 \fB\-\-inplace\fP 组合，除非你已经实现了处理任何被中断的进行中
+文件的手动步骤。
+.IP "\fB\-\-inplace\fP"
+该选项改变 rsync 在文件数据需要更新时的传输方式：默认做法是创建文件的
+新副本，完成后再把它移到目标位置；改用该选项后，rsync 把更新后的数据
+直接写入目标文件。
+.IP
+这有几个影响：
+.IP
+.RS
+.IP o
+硬链接不会被断开。这意味着新数据会通过指向目标文件的其他硬链接可见。
+而且，把不同的源文件复制到一个有多个链接的目标文件上，会导致一场
+“拔河”，目标数据来回变化。
+.IP o
+正在使用的二进制文件无法更新（操作系统会阻止这样做，或者试图换入其
+数据的二进制程序会出现异常或崩溃）。
+.IP o
+文件数据在传输期间会处于不一致状态，若传输被中断或更新失败，就会
+一直保持这种状态。
+.IP o
+rsync 无法写入的文件无法更新。超级用户可以更新任何文件，而普通用户
+需要被授予写权限，以写方式打开文件才能成功。
+.IP o
+如果目标文件中的某些数据在被复制到文件中更靠后的位置之前就被覆盖，
+rsync 增量传输算法的效率可能会降低。使用 \fB\-\-backup\fP 时不适用，
+因为 rsync 足够聪明，会用备份文件作为传输的基础文件。
+.RE
+.IP
+警告：不应使用该选项更新正被他人访问的文件，所以选择用它来做复制时
+要小心。
+.IP
+该选项适用于传输有块级变化或追加数据的大文件，也适用于磁盘受限而非
+网络受限的系统。它还有助于避免写时复制文件系统的快照把仅有细微变化的
+文件整体内容分叉出去。
+.IP
+该选项隐含 \fB\-\-partial\fP（因为被中断的传输不会删除文件），但与
+\fB\-\-partial\-dir\fP 和 \fB\-\-delay\-updates\fP 冲突。
+.IP "\fB\-\-append\fP"
+这种特殊复制模式只适用于更新已知会变大的文件，即接收端任何已存在内容
+也已知与发送端内容相同的情况。如果你不是 100% 确定传输中的所有文件
+都是共享的、正在增长的文件，使用 \fB\-\-append\fP \fB可能有危险\fP。
+因此应当使用过滤规则，确保剔除任何不符合这一条件的文件。
+.IP
+rsync 会原地更新这些增长中的文件，不验证文件中任何已存在的内容（它
+只验证正在追加的内容）。rsync 会跳过接收端已存在、且不比发送端对应
+文件短的文件。它也会跳过那些在发送协商期间发送端大小变小的文件（发生
+这种情况时 rsync 会警告文件“变小”）。
+.IP
+当文件不需要传输时，这不会妨碍其非内容属性（如权限、属主等）的更新，
+也不影响任何目录或非普通文件的更新。
+.IP "\fB\-\-append\-verify\fP"
+这种特殊复制模式与 \fB\-\-append\fP 类似，区别在于文件中所有数据都
+纳入校验和验证，效率较低，但也可能更安全。如果你不是 100% 确定传输
+中的所有文件都是共享的、正在增长的文件，该选项\fB可能有危险\fP。
+详见 \fB\-\-append\fP 选项。
+.IP
+注意：在 rsync 3.0.0（2008 年 3 月）之前，\fB\-\-append\fP 选项的
+工作方式与 \fB\-\-append\-verify\fP 相同，因此如果你与旧版 rsync 打
+交道（或传输使用的协议早于 30），指定任一 append 选项都会发起
+\fB\-\-append\-verify\fP 传输。
+.IP "\fB\-\-dirs\fP, \fB\-d\fP"
+告诉发送端包含所遇到的任何目录。与 \fB\-\-recursive\fP 不同，除非指定
+的目录名是“.”或以斜杠结尾（例如“.”、“dir/.”、“dir/”等），否则
+目录的内容不会被复制。不加该选项或 \fB\-\-recursive\fP 选项时，rsync
+会跳过遇到的所有目录（并为每个目录输出一条相应消息）。如果同时指定
+\fB\-\-dirs\fP 和 \fB\-\-recursive\fP，以 \fB\-\-recursive\fP 为准。
+.IP
+若未指定 \fB\-\-recursive\fP，\fB\-\-files\-from\fP 选项或
+\fB\-\-list\-only\fP 选项（包括隐含使用 \fB\-\-list\-only\fP 的情形）
+会隐含 \fB\-\-dirs\fP（以便在列表清单中看到目录）。若想关闭这一点，
+请指定 \fB\-\-no\-dirs\fP（或 \fB\-\-no\-d\fP）。
+.IP
+另见向后兼容辅助选项 \fB\-\-old\-dirs\fP。
+.IP "\fB\-\-old\-dirs\fP, \fB\-\-old\-d\fP"
+这个向后兼容辅助选项告诉 rsync 使用
+\fB\-r\ \-\-exclude=\(aq/*/*\(aq\fP 这种技巧，让旧版远端 rsync 在不
+递归的情况下列出一个目录。
+.IP "\fB\-\-mkpath\fP"
+创建目标路径中所有缺失的路径成分。
+.IP
+默认情况下，rsync 只会在目标路径的最后一部分不存在时创建它。若其他
+任何成分不存在则是错误，这有助于发现目标路径指定中的错误。使用该选项
+时，rsync 会创建目标路径中所有缺失的成分，就像在接收端运行过
+\fBmkdir\ \-p\ $DEST_PATH\fP 一样。
+.IP
+指定目标路径时，带上结尾斜杠可确保整个路径都被当作要创建的目录名，
+即使文件列表中只有一项。关于 rsync 如何决定最终的目标路径成分是否
+应创建为目录，详见“复制到不同名称”（COPYING TO A DIFFERENT NAME）
+一节。
+.IP
+如果你希望新创建的目标目录与发送端的目录一致，应该用
+\fB\-\-relative\fP（\fB\-R\fP）而不是 \fB\-\-mkpath\fP。例如，下面
+两条命令得到相同的目标树，但只有第二条命令能确保“some/extra/path”
+成分与发送端的目录一致：
+.RS 4
+.IP
+.nf
+rsync -ai --mkpath host:some/extra/path/*.c some/extra/path/
+rsync -aiR host:some/extra/path/*.c ./
+.fi
+.RE
+.IP "\fB\-\-links\fP, \fB\-l\fP"
+把符号链接加入传输文件，而不是为遇到的每个符号链接输出“非普通文件”
+警告而吵闹地忽略它们。你也可以用 \fB\-\-info=nonreg0\fP 来静默该
+警告。
+.IP
+符号链接的默认处理方式是在接收端重新创建每个符号链接不变的值。
+.IP
+关于多选项的信息，见“符号链接”（SYMBOLIC LINKS）一节。
+.IP "\fB\-\-copy\-links\fP, \fB\-L\fP"
+发送端把传输中遇到的每个符号链接转换为所指对象，沿符号链接链一直
+追到它引用的文件或目录。如果符号链接链断开，会输出错误，该文件被从
+传输中丢弃。
+.IP
+该选项取代传输中影响符号链接的任何其他选项，因为传输中已不再有符号
+链接。
+.IP
+该选项不改变接收端现有符号链接的处理方式。
+.IP
+如果你需要在接收端把指向目录的符号链接当作真实目录处理，见
+\fB\-\-keep\-dirlinks\fP（\fB\-K\fP）。
+.IP
+关于多选项的信息，见“符号链接”一节。
+.IP "\fB\-\-copy\-unsafe\-links\fP"
+该选项告诉 rsync 复制指向被复制树之外的符号链接的目标。绝对符号链接
+也被当作普通文件处理，使用 \fB\-\-relative\fP 时源路径本身的任何符号
+链接也是如此。
+.IP
+判断符号链接是否不安全，是按其值做词法检查，而不在磁盘上解析它。
+绝对目标或空目标总是不安全的。相对目标若其“..”成分会爬到传输顶部
+之上，则不安全；出现在前导前缀以外任何位置的“..”（即嵌入的或结尾的
+“/..”）也被视为不安全。顶部的设定取决于源的指定方式：源带结尾斜杠
+（例如把“/src/subdir/”复制到“/dest/subdir”）时，该目录本身即为顶部，
+符号链接不得指向其上方；不带结尾斜杠（例如把“/src/subdir”复制到
+“/dest/”）时，源的父目录（“/src”）是顶部，于是“subdir”是传输内的
+一个名字，相对符号链接可以指向其中任何其他名字。
+.IP
+注意，安全符号链接只有在也指定或隐含了 \fB\-\-links\fP 时才会被复制。
+与 \fB\-\-copy\-links\fP 组合时，\fB\-\-copy\-unsafe\-links\fP 没有
+额外效果。
+.IP
+关于多选项的信息，见“符号链接”一节。
+.IP "\fB\-\-safe\-links\fP"
+该选项告诉接收端 rsync 忽略传输中任何指向被复制树之外的符号链接。
+所有绝对符号链接也会被忽略。
+.IP
+由于这种忽略发生在接收端，即使发送端处理过（munge）符号链接（使用
+\fB\-\-munge\-links\fP 时），它仍然有效。它也会影响删除：当符号链接
+被认为不安全而被跳过时，文件仍存在于传输中，这阻止接收端任何匹配的
+文件被删除。
+.IP
+除非与 \fB\-\-links\fP（或隐含 \fB\-\-links\fP 的选项，如
+\fB\-\-archive\fP）组合，该选项没有效果，因为没有 \fB\-\-links\fP
+时传输中根本不会有符号链接。它的效果会被
+\fB\-\-copy\-unsafe\-links\fP 取代。
+.IP
+把该选项与 \fB\-\-relative\fP 一起使用可能得到意外的结果。
+.IP
+关于多选项的信息，见“符号链接”一节。
+.IP "\fB\-\-insecure\-links\fP"
+默认情况下，rsync 解析\fB操作者\fP（operator）在命令行上给出的目录与
+文件路径时，会做防御性的目录树遍历，\fB仅当某个符号链接成分属于
+uid\ 0 或属于运行用户时才跟随它\fP，而拒绝属于其他任何用户的符号链接
+成分。这可以阻止能在这些目录之一中写入的攻击者植入符号链接，把有特权
+的 rsync 重定向到预期树之外的目标，同时仍尊重操作者自己的符号链接。
+该规则对绝对路径和相对路径相同。它适用于目标目录，也适用于以下选项的
+参数：\fB\-\-backup\-dir\fP、\fB\-\-temp\-dir\fP/\fB\-T\fP、
+\fB\-\-partial\-dir\fP、\fB\-\-link\-dest\fP、\fB\-\-compare\-dest\fP、
+\fB\-\-copy\-dest\fP、\fB\-\-log\-file\fP、\fB\-\-password\-file\fP、
+\fB\-\-files\-from\fP、\fB\-\-include\-from\fP、
+\fB\-\-exclude\-from\fP、\fB\-\-filter\fP 合并文件、
+\fB\-\-write\-batch\fP 和 \fB\-\-read\-batch\fP。
+.IP
+\fB\-\-insecure\-links\fP 关闭该防御，恢复历史上跟随这些路径中任何
+符号链接的行为。只有当你知道操作者给出的每条路径沿途每个目录都完全
+可信时才使用它，因为这会重新暴露遍历所防止的符号链接重定向攻击。
+.IP
+该选项\fB仅限本地\fP：它不会被发送到传输的远端。需要退出该机制的
+远程 shell 对端必须在那边自行设置，例如通过 \fB\-\-rsync\-path\fP；
+守护进程则从不遵从它\ \-\- 守护进程若从客户端收到
+\fB\-\-insecure\-links\fP 会拒绝该请求。守护进程管理员若想为某个可信
+模块保留旧行为，应改为在该模块的 \fBrsyncd.conf\fP(5) 节中设置
+“\fBinsecure\ links\ =\ yes\fP”；客户端永远无法启用它。
+.IP
+关于多选项的信息，见“符号链接”一节。
+.IP "\fB\-\-confine\-root=DIR\fP"
+在默认符号链接模式下，该选项限定操作者选项路径以及从
+\fB\-\-files\-from\fP 列表中选出的路径允许解析到哪里：最终落在 DIR
+之外的路径会被拒绝，即使沿途每个符号链接都属于可信用户。显式给出的
+源根仍是由操作者选定的传输根。属主遍历问的是谁植入了链接；该选项问的
+是路径最终落在哪里。
+.IP
+DIR 必须是绝对路径。默认不做任何限制，\fB\-\-confine\-root=/\fP 不做
+任何事。
+.IP
+它存在是为了让通过远程 shell 提供受限目录的包装程序使用，这里随附的
+\fBrrsync\fP 就是这样一个程序，只要其受限目录不是“\fB/\fP”它就会
+自动传入该选项。这类包装程序可以审查交给它的 argv，但过滤规则是通过
+协议传输的：客户端可以在 dir-merge 规则中指定受限目录之外的合并文件，
+让服务器把它当作过滤规则读入。在拉取时，如果既不需要 \fB\-\-delete\fP
+也不需要任何详细输出，那么仅排除的合并（“\fB\-\fP”修饰符）会让每一行
+都成为模式，客户端就能根据自己哪些名字消失了读出文件内容。限制打开
+操作才能堵住这一点；DIR 之内的合并文件仍照旧工作。
+.IP
+守护进程会忽略该选项\ \-\- 它的模块目录已经是边界，而且该选项是通过
+客户端提供的 argv 到达的，遵从它只会扩大模块范围。
+.IP
+\fB\-\-insecure\-links\fP 会与它一起被拒绝。那个退出机制恢复历史上的
+打开方式，跳过强制根限制的遍历，因此两者合用会悄然变成完全没有限制。
+.IP
+与 \fB\-\-drop\-D\fP 一样，它不会被转发到远端：它本意是单独应用于
+连接的一端。
+.IP "\fB\-\-munge\-links\fP"
+该选项只影响传输的一侧：在接收文件时告诉 rsync 处理（munge）符号
+链接的值，在发送文件时则还原（unmunge）符号链接的值。“Munging”会
+改变符号链接目标，使该符号链接无法被成功跟随，但又允许恢复其原始
+目标。“Unmunging”逆转这一过程，使符号链接指回原始目标。
+.IP
+该选项可以在客户端不知情的情况下在服务端启用，例如在 rsync 守护
+进程的配置文件中，或通过传给 rrsync（受限 rsync）脚本的某个选项。
+在客户端指定时，如果拥有或需要被处理符号链接的是客户端一侧，就正常
+指定该选项；如果拥有或需要被处理符号链接的是服务端，就用
+\fB\-M\-\-munge\-links\fP 把该选项交给服务器。注意在本地传输中，客户端
+就是发送端，因此直接指定该选项会还原符号链接，而作为远端选项指定则会
+处理符号链接。
+.IP
+当通过 \fB\-\-remote\-option\fP 把该选项发给守护进程时，它没有效果，
+因为守护进程通过自己的“\fBmunge\ symlinks\fP”参数决定是否要处理
+符号链接。
+.IP
+符号链接的值一进入传输就已处于处理或还原之后的状态，因此任何把符号
+链接变成非符号链接的选项都发生在处理/还原之前，\fB但\fP
+\fB\-\-safe\-links\fP 例外：那是接收端做出的选择，所以它基于处理/还原
+之后的值来判断。这确实意味着，如果接收端启用了处理，使用
+\fB\-\-safe\-links\fP 会导致所有符号链接被忽略（因为处理会把它们都变成
+绝对路径）。
+.IP
+rsync 处理符号链接的方法是在其值前面加上字符串 "/rsyncd-munged/"。
+只要 /rsyncd-munged 目录不存在，该链接就无法被使用。启用该选项时，
+如果该路径是目录或指向目录的符号链接，rsync 会拒绝运行（不过只在
+启动时检查）。关于原地处理/还原一个或多个符号链接的办法，另见源码
+support 目录中的 "munge-symlinks" Python 脚本。
+.IP "\fB\-\-copy\-dirlinks\fP, \fB\-k\fP"
+该选项让发送端把指向目录的符号链接当作真实目录对待。如果你不想影响
+指向非目录的符号链接（使用 \fB\-\-copy\-links\fP 时它们会受影响），
+这很有用。
+.IP
+没有该选项时，如果发送端用指向目录的符号链接替换了目录，接收端会
+删除任何挡在新符号链接前面的东西，包括整个目录层次（只要
+\fB\-\-force\fP 或 \fB\-\-delete\fP 生效）。
+.IP
+另见 \fB\-\-keep\-dirlinks\fP，那是接收端的类似选项。
+.IP
+\fB\-\-copy\-dirlinks\fP 适用于源中所有指向目录的符号链接。若只想
+跟随少数几个指定的符号链接，有个技巧：把它们作为额外的源参数传入，
+并带上结尾斜杠，同时用 \fB\-\-relative\fP 让路径正确匹配。例如：
+.RS 4
+.IP
+.nf
+rsync -r --relative src/./ src/./follow-me/ dest/
+.fi
+.RE
+.IP
+关于多个选项的相互作用，参见“符号链接”一节。
+.IP "\fB\-\-keep\-dirlinks\fP, \fB\-K\fP"
+该选项让接收端把指向目录的符号链接当作真实目录对待，但仅当它与发送
+端的某个真实目录匹配时才如此。没有该选项时，接收端的符号链接会被
+删除，替换成一个真实目录。
+.IP
+举例来说，假设你传输一个目录 "foo"，其中含有一个文件 "file"，但在
+接收端，"foo" 是指向目录 "bar" 的符号链接。没有
+\fB\-\-keep\-dirlinks\fP 时，接收端会删除符号链接 "foo"，把它重建为
+目录，并把文件接收到新目录中。使用 \fB\-\-keep\-dirlinks\fP 时，
+接收端保留该符号链接，"file" 最终落在 "bar" 里。
+.IP
+需要提醒一句：如果使用 \fB\-\-keep\-dirlinks\fP，你必须信任副本中的
+所有符号链接，或者在接收端启用 \fB\-\-munge\-links\fP 选项！如果不
+受信任的用户有机会创建指向任意真实目录的符号链接，那么该用户就可能
+在后续某次复制中用真实目录替换该符号链接，从而影响该符号链接所指向
+目录的内容。对于备份副本，最好用绑定挂载之类的办法来改变接收端的
+目录层次，而不是用符号链接。
+.IP
+另见 \fB\-\-copy\-dirlinks\fP，那是发送端的类似选项。
+.IP
+关于多个选项的相互作用，参见“符号链接”一节。
+.IP "\fB\-\-hard\-links\fP, \fB\-H\fP"
+该选项告诉 rsync 在源中查找硬链接文件，并在目标端把相应的文件链接
+在一起。没有该选项时，源中的硬链接文件被当作彼此独立的文件。
+.IP
+该选项\fB不\fP保证目标端的硬链接模式与源完全一致。目标端最终可能
+多出一些硬链接，情形包括：
+.IP
+.RS
+.IP o
+如果目标端含有额外的硬链接（链接数多于源文件列表中的情况），复制
+算法不会显式拆开它们。但如果其中一个或多个路径的内容有差异，正常的
+文件更新过程会拆开这些多余的链接（除非你使用了 \fB\-\-inplace\fP
+选项）。
+.IP o
+如果你指定了一个含有硬链接的 \fB\-\-link\-dest\fP 目录，那么把目标
+文件与 \fB\-\-link\-dest\fP 文件链接起来时，由于
+\fB\-\-link\-dest\fP 的关联，目标端的某些路径可能会变成相互链接。
+.RE
+.IP
+注意 rsync 只能检测传输集合内部的文件之间的硬链接。如果 rsync 更新
+一个与传输集合外的文件存在额外硬链接关联的文件，该关联会被拆断。
+如果你很想用 \fB\-\-inplace\fP 选项来避免这种拆断，务必小心，弄清
+文件是如何被更新的，从而确保不会因为残留的硬链接而发生意外改动
+（更多注意事项见 \fB\-\-inplace\fP 选项）。
+.IP
+如果增量递归处于活动状态（参见 \fB\-\-inc\-recursive\fP），rsync 可能
+在找到该文件内容的另一个链接位于层次结构别处之前，就已经传输了一个
+缺失的硬链接文件。这不影响传输的准确性（即哪些文件被硬链接在一起），
+只影响其效率（即为一个提前出现的新副本复制了数据，而该硬链接文件
+集合的另一个成员本可在传输稍后找到）。避免这种低效的一个办法是用
+\fB\-\-no\-inc\-recursive\fP 选项禁用增量递归。
+.IP "\fB\-\-perms\fP, \fB\-p\fP"
+该选项让接收端的 rsync 把目标权限设置得与源权限相同。（另见
+\fB\-\-chmod\fP 选项，它可以修改 rsync 眼中什么是源权限。）
+.IP
+当该选项处于\fI关闭\fP状态时，权限按如下方式设置：
+.IP
+.RS
+.IP o
+已有文件（包括被更新的文件）保留其现有权限，不过
+\fB\-\-executability\fP 选项可能只改变该文件的可执行权限。
+.IP o
+新文件的“常规”权限位设为源文件权限与接收目录默认权限的掩码
+（接收进程的 umask，或目标目录默认 ACL 指定的权限），其特殊权限位
+被禁用，只有新目录从其父目录继承 setgid 位的情况例外。
+.RE
+.IP
+因此，当 \fB\-\-perms\fP 和 \fB\-\-executability\fP 都关闭时，
+rsync 的行为与其他文件复制工具（如 \fBcp\fP(1) 和 \fBtar\fP(1)）
+相同。
+.IP
+总结：要让目标文件（新文件和旧文件）获得源权限，使用
+\fB\-\-perms\fP。要让新文件获得目标默认权限（已有文件保持不变），
+请确保 \fB\-\-perms\fP 选项关闭，并使用
+\fB\-\-chmod=ugo=rwX\fP（它确保所有未被掩码的位都被启用）。若想让
+后一种行为更容易输入，可以为它定义一个 popt 别名，比如在文件
+\fB~/.popt\fP 中放入下面这一行（它定义了 \fB\-Z\fP 选项，并包含
+\fB\-\-no\-g\fP 以使用目标目录的默认组）：
+.RS 4
+.IP
+.nf
+rsync alias -Z --no-p --no-g --chmod=ugo=rwX
+.fi
+.RE
+.IP
+然后就可以在类似下面的命令中使用这个新选项：
+.RS 4
+.IP
+.nf
+rsync -avZ src/ dest/
+.fi
+.RE
+.IP
+（注意：确保 \fB\-a\fP 不跟在 \fB\-Z\fP 之后，否则它会重新启用
+上面提到的两个 \fB\-\-no\-*\fP 选项。）
+.IP
+注意，如果远端 rsync 早于 2.6.7（2006 年 3 月）且它是接收端，那么
+\fB\-\-perms\fP 关闭时的行为可能与上面描述的不同。
+.IP "\fB\-\-executability\fP, \fB\-E\fP"
+该选项让 rsync 在未启用 \fB\-\-perms\fP 时保留普通文件的可执行性
+或不可执行性。只要权限中至少有一个 \&\(aqx\&\(aq 被打开，普通文件就
+被视为可执行。当已有目标文件的可执行性与对应源文件不同时，rsync 按
+如下方式修改目标文件的权限：
+.IP
+.RS
+.IP o
+要让文件不可执行，rsync 关闭其所有 \&\(aqx\&\(aq 权限。
+.IP o
+要让文件可执行，rsync 打开每个对应的 \&\(aqr\&\(aq 权限已启用的
+\&\(aqx\&\(aq 权限。
+.RE
+.IP
+如果启用了 \fB\-\-perms\fP，该选项被忽略。
+.IP "\fB\-\-acls\fP, \fB\-A\fP"
+该选项让 rsync 把目标 ACL 更新为与源 ACL 相同。该选项也隐含
+\fB\-\-perms\fP。
+.IP
+源系统与目标系统必须有兼容的 ACL 条目，该选项才能正常工作。关于
+备份和恢复不兼容 ACL 的办法，参见 \fB\-\-fake\-super\fP 选项。
+.IP "\fB\-\-xattrs\fP, \fB\-X\fP"
+该选项让 rsync 把目标的扩展属性更新为与源相同。
+.IP
+对于支持扩展属性命名空间的系统，超级用户执行的复制会复制除
+system.* 之外的所有命名空间。普通用户只复制 user.* 命名空间。若想
+以普通用户身份备份和恢复非 user 命名空间，参见 \fB\-\-fake\-super\fP
+选项。
+.IP
+可以用一个或多个带 \fBx\fP 修饰符的过滤选项覆盖上述名称过滤。指定
+影响 xattr 的过滤规则时，rsync 要求你自己完成 system/user 过滤，以及
+针对复制哪些 xattr 名称、允许删除哪些名称的额外过滤。例如，要跳过
+system 命名空间，可以这样写：
+.RS 4
+.IP
+.nf
+--filter='-x system.*'
+.fi
+.RE
+.IP
+要跳过除 user 命名空间之外的所有命名空间，可以使用反向 user 匹配：
+.RS 4
+.IP
+.nf
+--filter='-x! user.*'
+.fi
+.RE
+.IP
+要阻止任何属性被删除，可以指定一条仅接收端的规则，排除所有名称：
+.RS 4
+.IP
+.nf
+--filter='-xr *'
+.fi
+.RE
+.IP
+注意 \fB\-X\fP 选项不会复制 rsync 的特殊 xattr 值（例如
+\fB\-\-fake\-super\fP 所使用的那些），除非你重复该选项（例如
+\fB\-XX\fP）。这种“复制所有 xattr”模式不能与 \fB\-\-fake\-super\fP
+一起使用。
+.IP "\fB\-\-chmod=CHMOD\fP"
+该选项告诉 rsync 把一个或多个以逗号分隔的“chmod”模式应用到传输中
+文件的权限上。结果值会被当作发送端为该文件提供的权限，这意味着如果
+没有启用 \fB\-\-perms\fP，该选项对已有文件似乎没有效果。
+.IP
+除了 \fBchmod\fP(1) 手册页中规定的常规解析规则，你还可以指定仅适用
+于目录的项（加前缀 \&\(aqD\&\(aq），或仅适用于文件的项（加前缀
+\&\(aqF\&\(aq）。例如，下面这行会确保所有目录都标记 set-gid、没有
+文件对其他用户可写、两者都对用户和组可写，并且两者在所有位上具有
+一致的可执行性：
+.RS 4
+.IP
+.nf
+--chmod=Dg+s,ug+w,Fo-w,+X
+.fi
+.RE
+.IP
+也允许使用八进制模式数字：
+.RS 4
+.IP
+.nf
+--chmod=D2775,F664
+.fi
+.RE
+.IP
+也允许使用符号形式的权限复制模式，例如 \fBg=u\fP、\fBo=g\fP 或
+\fBg-o\fP。权限复制项只能从一个类别复制（\fBu\fP、\fBg\fP 或
+\fBo\fP），并且不能在同一项中与 \fBrwxXst\fP 权限字母组合。如果
+两种行为都需要，就使用以逗号分隔的项，例如 \fBg=o,o=\fP。
+.IP
+权限复制 \fB=\fP 项还会清除它所更新的每个目标类别的特殊位
+（\fBu\fP 清除 setuid，\fBg\fP 清除 setgid，\fBo\fP 清除 sticky），
+与 GNU \fBchmod\fP 的行为一致。
+.IP
+指定多个 \fB\-\-chmod\fP 选项也是合法的，因为每多一个选项只是追加到
+要做的修改列表之后。
+.IP
+关于最终权限值如何应用到传输中的文件，参见 \fB\-\-perms\fP 和
+\fB\-\-executability\fP 选项。
+.IP "\fB\-\-owner\fP, \fB\-o\fP"
+该选项让 rsync 把每个目标文件系统对象（文件、目录等）的所有者设为与
+源对象相同，但仅当接收端的 rsync 以超级用户身份运行时才如此（另见
+\fB\-\-super\fP 和 \fB\-\-fake\-super\fP 选项）。没有该选项时，新
+文件和/或被传输文件的所有者被设为接收端的调用用户。
+.IP
+所有权的保留默认按名称匹配，但在某些情况下可能回退到使用 ID 编号
+（详细讨论见 \fB\-\-numeric\-ids\fP 选项）。
+.IP "\fB\-\-group\fP, \fB\-g\fP"
+该选项让 rsync 把每个目标文件系统对象（文件、目录等）的组设为与源
+对象相同。如果接收程序不是以超级用户身份运行（或指定了
+\fB\-\-no\-super\fP），则只保留接收端调用用户所属的那些组。没有该
+选项时，组被设为接收端调用用户的默认组。
+.IP
+组信息的保留默认按名称匹配，但在某些情况下可能回退到使用 ID 编号
+（详细讨论见 \fB\-\-numeric\-ids\fP 选项）。
+.IP "\fB\-\-devices\fP"
+该选项让 rsync 把字符设备文件和块设备文件传输到远端系统，以重建这些
+设备。如果接收端的 rsync 不是以超级用户身份运行，且
+\fB\-\-super\fP 与 \fB\-\-fake\-super\fP 都未生效，该选项没有效果。
+.IP
+当设备文件未被创建时，rsync 会给出通常的“非常规文件”警告。可以
+指定 \fB\-\-info=nonreg0\fP 来消除该警告。
+.IP "\fB\-\-specials\fP"
+该选项让 rsync 传输特殊文件，例如命名套接字和 fifo。创建这些文件
+通常不需要超级用户权限。使用 \fB\-\-drop\-D\fP 可以让接收端的 rsync
+拒绝创建它们，不论传输请求了什么。
+.IP
+默认情况下，未设置该选项时，rsync 每遇到一个特殊文件就给出一个
+“非常规文件”警告。可以指定 \fB\-\-info=nonreg0\fP 来消除该警告。
+.IP "\fB\-D\fP"
+\fB\-D\fP 选项等价于“\fB\-\-devices\fP \fB\-\-specials\fP”。
+.IP "\fB\-\-drop\-D\fP"
+该选项告诉接收端的 rsync 拒绝创建设备文件和特殊文件，不论传输请求了
+什么。这些条目会被跳过，就像没有使用 \fB\-D\fP 一样，并给出通常的
+“非常规文件”警告。
+.IP
+它与 \fB\-\-no\-D\fP 的区别在于，它只改变创建什么，不改变文件列表的
+编码方式。\fB\-\-no\-D\fP 还会关闭设备和特殊文件在传输中携带的 rdev
+字段，因此单独把它应用于连接的一端，会让两端对编码的理解不一致，
+传输随之失败。所以 \fB\-\-drop\-D\fP 可以单独加在接收端，这也正是它
+存在的理由\ \-\- \fBrrsync\fP 包装程序用它阻止受限目录的客户端在其中
+创建设备和特殊文件。那里已经存在的节点保持不动。
+.IP
+由于它只是不创建，因此对发送端的 rsync 没有影响。
+.IP
+该选项不会被转发到远端，因为它的全部目的就是单独应用于连接的一端。
+因此它只影响你把它交给的那个 rsync 进程：在本地复制中，或在
+\fB\-\-server\fP 调用的接收端（例如 rrsync 构建的那种调用）。要从
+命令行在远端接收端上设置它，请用 \fB\-\-remote\-option\fP（\fB\-M\fP）
+显式发送：
+.RS 4
+.IP
+.nf
+rsync -av -M--drop-D src/ host:dest/
+.fi
+.RE
+.IP
+在推送时传入一个普通的 \fB\-\-drop\-D\fP 只影响本地发送端，在那里它
+什么都不做。
+.IP "\fB\-\-copy\-devices\fP"
+该选项告诉 rsync 把发送端的设备当作普通文件对待，从而可以把它复制到
+普通的目标文件（如果还指定了 \fB\-\-write\-devices\fP，也可以是另一个
+设备）。
+.IP
+默认情况下，rsync 守护进程会拒绝该选项。
+.IP "\fB\-\-write\-devices\fP"
+该选项告诉 rsync 把接收端的设备当作普通文件对待，从而可以把文件数据
+写入设备。
+.IP
+该选项隐含 \fB\-\-inplace\fP 选项。
+.IP
+使用时务必小心，因为你应当清楚传输接收端存在哪些设备，尤其是在以
+root 身份运行 rsync 时。
+.IP
+默认情况下，rsync 守护进程会拒绝该选项。
+.IP "\fB\-\-times\fP, \fB\-t\fP"
+该选项告诉 rsync 把目标文件（包括目录、符号链接、设备等）的修改时间
+设为与源文件相同。注意，如果不使用该选项，排除未修改文件的优化就
+无法生效；换句话说，缺少 \fB\-t\fP（或 \fB\-a\fP）会使下一次传输
+表现得就像使用了 \fB\-\-ignore\-times\fP（\fB\-I\fP），导致所有文件
+都被更新。（虽然如果文件实际上没有变化，rsync 的增量传输算法会让
+更新相当高效，但使用 \fB\-t\fP 要好得多。）
+.IP
+如果协商的协议早于 30\ \-\- 通常是因为远端 rsync 早于 3.0.0
+（2008 年 3 月），但也可能是 \fB\-\-protocol\fP 强制如此\ \-\- 那么
+可传递的修改时间范围受到限制。如果有文件的日期早于 1970 年，请确保
+升级你的 rsync 可执行文件，以便传递完整的日期范围。
+.IP "\fB\-\-atimes\fP, \fB\-U\fP"
+该选项告诉 rsync 把目标文件的访问（使用）时间设为与源文件相同的值。
+.IP
+如果重复指定，它还会设置 \fB\-\-open\-noatime\fP 选项，这有助于让
+发送系统和接收系统在传输后的文件上具有相同的访问时间，而不必在文件
+传输完成后再跑一次 rsync。
+.IP "\fB\-\-open\-noatime\fP"
+该选项告诉 rsync 用 O_NOATIME 标志打开文件（在支持该标志的系统上），
+以避免改变正在传输的文件的访问时间。如果你的操作系统不支持
+O_NOATIME 标志，rsync 会静默忽略该选项。还要注意，有些文件系统即使
+未设置 O_NOATIME 标志，挂载时也会避免在读访问时更新 atime。
+.IP "\fB\-\-crtimes\fP, \fB\-N,\fP"
+该选项告诉 rsync 把目标文件的创建时间（newness）设为与源文件相同的
+值。你的操作系统和文件系统必须支持设置任意创建（出生）时间，该选项
+才能得到支持。
+.IP "\fB\-\-omit\-dir\-times\fP, \fB\-O\fP"
+该选项告诉 rsync 在保留修改时间、访问时间和创建时间时忽略目录。如果
+接收端的目录是通过 NFS 共享的，使用 \fB\-O\fP 是个好主意。如果你在
+使用 \fB\-\-backup\fP 而没有使用 \fB\-\-backup\-dir\fP，该选项会被
+自动推断。
+.IP
+该选项还有一个副作用：启用增量递归时，它会避免过早创建缺失的子目录，
+参见 \fB\-\-inc\-recursive\fP 一节中的讨论。
+.IP "\fB\-\-omit\-link\-times\fP, \fB\-J\fP"
+该选项告诉 rsync 在保留修改时间、访问时间和创建时间时忽略符号链接。
+.IP "\fB\-\-super\fP"
+该选项告诉接收端即使不是由超级用户运行，也尝试执行超级用户操作。这些
+操作包括：通过 \fB\-\-owner\fP 选项保留用户，通过 \fB\-\-group\fP
+选项保留所有组（不只是当前用户的组），以及通过 \fB\-\-devices\fP
+选项复制设备。对于那些允许非超级用户执行此类操作的系统很有用，也
+可以确保在接收端不是以超级用户运行时你会得到错误。要关闭超级用户
+操作，超级用户可以使用 \fB\-\-no\-super\fP。
+.IP "\fB\-\-fake\-super\fP"
+启用该选项时，rsync 通过附着在每个文件上的特殊扩展属性（按需）保存
+和恢复特权属性，以此模拟超级用户操作。这包括文件的所有者和组（如果
+不是默认值）、文件的设备信息（设备和特殊文件被创建为空文本文件），
+以及任何我们不允许在真实文件上设置的权限位（例如出于安全，真实文件
+得到 u-s,g-s,o-t），或会限制所有者访问的权限位（因为真实超级用户
+总能访问/修改文件，所以我们创建的文件总可以由创建它的用户访问/
+修改）。该选项还处理 ACL（如果指定了 \fB\-\-acls\fP）和非 user 扩展
+属性（如果指定了 \fB\-\-xattrs\fP）。
+.IP
+这是不用超级用户备份数据、以及保存来自不兼容系统的 ACL 的好办法。
+.IP
+\fB\-\-fake\-super\fP 选项只影响使用该选项的那一侧。要影响
+remote-shell 连接的远端一侧，使用 \fB\-\-remote\-option\fP
+（\fB\-M\fP）选项：
+.RS 4
+.IP
+.nf
+rsync -av -M--fake-super /src/ host:/dest/
+.fi
+.RE
+.IP
+对于本地复制，该选项同时影响源和目标。如果你希望本地复制只对目标
+文件启用该选项，请指定 \fB\-M\-\-fake\-super\fP。如果你希望本地复制
+只对源文件启用该选项，请把 \fB\-\-fake\-super\fP 与
+\fB\-M\-\-super\fP 组合使用。
+.IP
+该选项会被 \fB\-\-super\fP 和 \fB\-\-no\-super\fP 两者覆盖。
+.IP
+另见守护进程 rsyncd.conf 文件中的 \fBfake\ super\fP 设置。
+.IP "\fB\-\-sparse\fP, \fB\-S\fP"
+尝试高效处理稀疏文件，使它们在目标端占用更少空间。这依赖目标文件
+系统支持稀疏文件，即文件的某些部分因全为零字节而没有分配对应的磁盘
+块。
+.IP
+如果与 \fB\-\-inplace\fP 组合使用，创建出的文件可能最终没有稀疏块
+（取决于文件系统类型和内核版本），除非同时启用了
+\fB\-\-whole\-file\fP 选项。注意早于 3.1.3（2018 年 1 月）的 rsync
+版本会拒绝 \fB\-\-sparse\fP 与 \fB\-\-inplace\fP 的组合。
+.IP "\fB\-\-preallocate\fP"
+该选项告诉接收端在向文件写入数据之前，先把每个目标文件分配为其最终
+大小。rsync 只会使用 Linux 的 \fBfallocate\fP(2) 系统调用或 Cygwin 的
+\fBposix_fallocate\fP(3) 提供的真正文件系统级预分配支持，而不会用
+那个向每个块写入空字节的缓慢 glibc 实现。
+.IP
+没有该选项时，较大的文件在文件系统上可能不是完全连续的，但使用该
+选项时 rsync 可能复制得更慢。如果目标不是支持 extent 的文件系统
+（例如 ext4、xfs、NTFS 等），该选项可能完全没有正面效果。
+.IP
+如果与 \fB\-\-sparse\fP 组合使用，只有当内核版本和文件系统类型支持
+在已分配数据中创建空洞时，文件才会有稀疏块（而不是已分配的连续空
+字节序列）。
+.IP "\fB\-\-dry\-run\fP, \fB\-n\fP"
+该选项让 rsync 执行一次不做任何更改的试运行，产生的输出与真实运行
+大体相同。它最常与 \fB\-\-verbose\fP（\fB\-v\fP）和/或
+\fB\-\-itemize\-changes\fP（\fB\-i\fP）选项组合使用，以便在真正运行
+rsync 命令之前看清它将做什么。
+.IP
+\fB\-\-itemize\-changes\fP 的输出在试运行和随后的真实运行中应当完全
+相同（除非源或目标发生了外部变化，或系统调用失败）；如果不同，那是
+缺陷。其他输出应当大体不变，但某些地方可能不同。特别是，试运行不会
+发送文件传输的实际数据，因此 \fB\-\-progress\fP 没有效果，
+“bytes sent”、“bytes received”、“literal data”和“matched data”
+统计值偏小，而“speedup”值相当于一次不需要传输任何文件的运行。
+.IP "\fB\-\-whole\-file\fP, \fB\-W\fP"
+该选项禁用 rsync 的增量传输算法，导致所有被传输文件的全部内容都被
+发送。当源与目标机器之间的带宽高于到磁盘的带宽时（尤其是当“磁盘”
+实际上是网络文件系统时），使用该选项可能更快。当源和目标都指定为
+本地路径时，这是默认行为，但仅在没有批次写入选项生效时如此。
+.IP "\fB\-\-no\-whole\-file\fP, \fB\-\-no\-W\fP"
+在本地传输默认启用整文件更新时将其禁用。这通常会让 rsync 变慢，但
+如果你想尽量减少对目标文件的写入（如果与 \fB\-\-inplace\fP 组合），
+或想测试基于校验和的更新算法，它可能有用。
+.IP
+另见 \fB\-\-whole\-file\fP 选项。
+.IP "\fB\-\-checksum\-choice=STR\fP, \fB\-\-cc=STR\fP"
+该选项覆盖校验和算法。如果只指定一个算法名，它同时用于传输校验和与
+传输前校验和（注意，只有指定 \fB\-\-checksum\fP 时才会执行传输前
+校验和）。如果提供两个以逗号分隔的名称，第一个名称影响传输校验和，
+第二个名称影响传输前校验和。
+.IP
+你可以使用的校验和选项有：
+.IP
+.RS
+.IP o
+\fBauto\fP（默认的自动选择）
+.IP o
+\fBxxh128\fP
+.IP o
+\fBxxh3\fP
+.IP o
+\fBxxh64\fP（又称 \fBxxhash\fP）
+.IP o
+\fBmd5\fP
+.IP o
+\fBmd4\fP
+.IP o
+\fBsha1\fP
+.IP o
+\fBnone\fP
+.RE
+.IP
+运行 \fBrsync\ \-\-version\fP 可查看编译进你所用版本的默认校验和列表
+（可能与上面的列表不同）。
+.IP
+如果第一个（或唯一一个）名称指定为 "none"，则强制启用
+\fB\-\-whole\-file\fP 选项，并且不对传输的数据做校验和验证。如果
+第二个（或唯一一个）名称指定为 "none"，则不能使用 \fB\-\-checksum\fP
+选项。
+.IP
+"auto" 选项是默认值，此时 rsync 根据客户端与服务器之间的协商来决定
+算法，方式如下：
+.IP
+当传输两端都至少是 3.2.0（2020 年 6 月发布）时，每一侧选择自己最偏好
+且也出现在对端列表中的算法。两侧都把自己的列表按从强到弱排序，因此
+他们会收敛到最强的共同选择。如果没有找到共同的校验和选择，rsync 以
+错误退出。如果远端 rsync 太旧，不支持校验和协商，则根据协议版本选择
+一个值（依据协议的新旧在 MD5 和 MD4 的各个变体之间选择）。
+.IP
+可以通过把环境变量 \fBRSYNC_CHECKSUM_LIST\fP 设为一个以空格分隔的
+可接受校验和名称列表，来自定义默认顺序。如果字符串中含有“\fB&\fP”
+字符，它会被分成“客户端字符串 & 服务器字符串”，否则同一字符串适用
+于两端。如果该字符串（或字符串的某部分）不含任何非空白字符，则使用
+默认校验和列表。这种方法不允许把传输校验和与传输前校验和分开指定，
+并且会丢弃 "auto" 和所有未知的校验和名称。只含无效名称的列表会导致
+协商失败。
+.IP
+使用 \fB\-\-checksum\-choice\fP 选项会覆盖这个环境变量列表。
+.IP "\fB\-\-one\-file\-system\fP, \fB\-x\fP"
+该选项告诉 rsync 在递归时避免跨越文件系统边界。这并不限制用户从
+多个文件系统指定要复制的项目，只限制 rsync 在用户指定的每个目录层次
+中的递归，以及删除期间接收端的类似递归。还要记住，rsync 把到同一
+设备的“绑定”挂载视为位于同一文件系统。
+.IP
+如果重复指定该选项，rsync 会从副本中省略所有挂载点目录。否则，它
+会在遇到的每个挂载点包含一个空目录（使用挂载目录的属性，因为底层
+挂载点目录的属性不可访问）。
+.IP
+如果已告诉 rsync 折叠符号链接（通过 \fB\-\-copy\-links\fP 或
+\fB\-\-copy\-unsafe\-links\fP），则位于另一设备上的指向目录的符号
+链接会像挂载点一样处理。指向非目录的符号链接不受该选项影响。
+.IP "\fB\-\-ignore\-non\-existing\fP, \fB\-\-existing\fP"
+该选项告诉 rsync 跳过创建目标端尚不存在的文件（包括目录）。如果
+该选项与 \fB\-\-ignore\-existing\fP 选项组合使用，则不会有任何文件
+被更新（如果你只想删除多余文件，这很有用）。
+.IP
+该选项是一条 TRANSFER RULE，所以不要指望任何排除副作用。
+.IP "\fB\-\-ignore\-existing\fP"
+该选项告诉 rsync 跳过更新目标端已存在的文件（这\fI不\fP忽略已存在
+的目录，否则什么也做不了）。另见 \fB\-\-ignore\-non\-existing\fP。
+.IP
+该选项是一条 TRANSFER RULE，所以不要指望任何排除副作用。
+.IP
+对于使用 \fB\-\-link\-dest\fP 选项做备份、需要继续一次被中断的备份
+运行的人来说，该选项可能有用。因为 \fB\-\-link\-dest\fP 运行会被
+复制到新的目录层次中（正确使用时），使用 \fB\-\-ignore\-existing\fP
+可以确保已经处理过的文件不被改动（从而避免硬链接文件上的权限变化）。
+这确实意味着该选项只查看目标层次本身中已存在的文件。
+.IP
+使用 \fB\-\-info=skip2\fP 时，rsync 会输出“FILENAME exists (INFO)”
+消息，其中 INFO 表示“type change”、“sum change”（需要 \fB\-c\fP）、
+“file change”（基于快速检查）、“attr change”或“uptodate”之一。
+使用 \fB\-\-info=skip1\fP（两个 \fB\-v\fP 选项也会隐含它）会输出
+不带 INFO 后缀的 exists 消息。
+.IP "\fB\-\-remove\-source\-files\fP"
+该选项告诉 rsync 从发送端删除那些属于传输的一部分、并已在接收端成功
+复制的文件（指非目录）。
+.IP
+注意，只应对处于静止状态的源文件使用该选项。如果你用它把出现在某个
+目录中的文件移到另一主机，请确保完成的文件是被重命名进源目录，而
+不是直接写入其中，这样 rsync 就不可能传输尚未完全写完的文件。如果
+你无法先把文件写入另一个目录，就应使用一种命名约定，让 rsync 避开
+尚未完成的文件（例如写入时把文件命名为 "foo.new"，完成后改名为
+"foo"，然后对 rsync 传输使用 \fB\-\-exclude=\&\(aq*.new\&\(aq\fP
+选项）。
+.IP
+如果文件的大小或修改时间未能保持不变，rsync 会跳过发送端的删除，并
+输出一个错误。
+.IP
+如果复制是本地复制，rsync 会确保发送端不会删除接收端刚刚验证过的
+文件，例如用户不小心把源目录和目标目录设成同一路径时。
+.IP "\fB\-\-delete\fP"
+该选项告诉 rsync 从接收端删除多余文件（即发送端不存在的文件），但
+只针对正在同步的目录。你必须让 rsync 发送整个目录（例如 "\fBdir\fP"
+或 "\fBdir/\fP"），而不是通过通配符请求目录中的所有文件（例如
+"\fBdir/*\fP"），因为通配符由 shell 展开，rsync 于是收到的是传输
+单个文件的请求，而不是文件父目录的请求。被排除在传输之外的文件也
+不会被删除，除非你使用 \fB\-\-delete\-excluded\fP 选项，或把规则
+标记为只在发送端匹配（参见“过滤规则”一节中的 include/exclude
+修饰符）。
+.IP
+除非启用了 \fB\-\-recursive\fP 或 \fB\-\-dirs\fP（\fB\-d\fP），
+否则该选项没有效果。在后一种情况下，删除只发生在正在复制其内容的
+目录中。
+.IP
+该选项如果使用不当可能很危险！最好先用 \fB\-\-dry\-run\fP
+（\fB\-n\fP）选项试运行一次，看看哪些文件将被删除。
+.IP
+如果发送端检测到任何 I/O 错误，那么目标端的文件删除会被自动禁用。
+这是为了防止发送端临时的文件系统故障（例如 NFS 错误）导致目标端
+大规模删除文件。可以用 \fB\-\-ignore\-errors\fP 选项覆盖这一行为。
+.IP
+\fB\-\-delete\fP 选项可以与某个 \-\-delete\-WHEN 选项组合而不冲突，
+也可以与 \fB\-\-delete\-excluded\fP 组合。但是，如果没有指定任何
+\fB\-\-delete\-WHEN\fP 选项，在与 rsync 3.0.0（2008 年 3 月）或更新
+版本通信时，rsync 会选择 \fB\-\-delete\-during\fP 算法；在与更老的
+rsync 通信时，则选择 \fB\-\-delete\-before\fP 算法。另见
+\fB\-\-delete\-delay\fP 和 \fB\-\-delete\-after\fP。
+.IP "\fB\-\-delete\-before\fP"
+请求在传输开始前完成接收端的文件删除。关于文件删除的更多细节，参见
+\fB\-\-delete\fP（该选项会被隐含）。
+.IP
+在传输前删除在文件系统空间紧张、删除多余文件有助于让传输得以完成时
+很有用。然而，它确实会在传输开始前引入延迟，这个延迟可能导致传输
+超时（如果指定了 \fB\-\-timeout\fP）。它还会强制 rsync 使用旧的、
+非增量的递归算法，该算法要求 rsync 一次性把所有要传输的文件扫描进
+内存（参见 \fB\-\-recursive\fP）。
+.IP "\fB\-\-delete\-during\fP, \fB\-\-del\fP"
+请求在传输进行时增量地完成接收端的文件删除。逐目录的删除扫描就在
+检查每个目录是否有更新之前进行，因此它的行为像更高效的
+\fB\-\-delete\-before\fP，包括在任何逐目录过滤文件被更新之前完成删除。
+关于文件删除的更多细节，参见 \fB\-\-delete\fP（该选项会被隐含）。
+.IP "\fB\-\-delete\-delay\fP"
+请求在传输期间计算接收端的文件删除（像 \fB\-\-delete\-during\fP
+那样），然后在传输完成后执行删除。与 \fB\-\-delay\-updates\fP 和/或
+\fB\-\-fuzzy\fP 组合时很有用，也比使用 \fB\-\-delete\-after\fP 更高
+效，但行为可能不同，因为 \fB\-\-delete\-after\fP 是在所有更新完成
+后的单独一遍中计算删除。如果被删除文件的数量溢出内部缓冲区，会在
+接收端创建一个临时文件来保存这些名称（它在打开状态下被删除，因此
+传输期间你不应看到它）。如果临时文件创建失败，rsync 会尝试回退到
+\fB\-\-delete\-after\fP（如果 \fB\-\-recursive\fP 正在进行增量扫描，
+则无法回退）。关于文件删除的更多细节，参见 \fB\-\-delete\fP（该选项
+会被隐含）。
+.IP "\fB\-\-delete\-after\fP"
+请求在传输完成后完成接收端的文件删除。如果你在传输中发送了新的逐
+目录合并文件，并希望它们的排除规则对本次传输的删除阶段生效，这很有
+用。它还会强制 rsync 使用旧的、非增量的递归算法，该算法要求 rsync
+一次性把所有要传输的文件扫描进内存（参见 \fB\-\-recursive\fP）。
+关于文件删除的更多细节，参见 \fB\-\-delete\fP（该选项会被隐含）。
+.IP
+另见 \fB\-\-delete\-delay\fP 选项，对于只希望删除发生在传输末尾的人
+来说，它可能是更快的选择。
+.IP "\fB\-\-delete\-excluded\fP"
+该选项把任何未限定作用侧的 exclude/include 规则变成不影响接收端删除
+的服务器端规则。
+.IP
+默认情况下，exclude 或 include 既有服务器端效果（在构建服务器文件
+列表时“隐藏”和“显示”文件），也有接收端效果（在发生删除时“保护”
+和“置险”文件）。任何没有修饰符来指定在哪些侧执行的规则，都会被当作
+仅服务器端规则，从而避免任何“保护”效果。
+.IP
+即使指定了该选项，如果规则同时带有发送端和接收端修饰符字母（例如
+\fB\-f\&\(aq\-sr\ foo\&\(aq\fP），规则仍可应用于两侧。也可以显式
+指定接收端 protect/risk 规则来限制删除。这样你就不必把一堆
+\fB\-f\&\(aq\-\ foo\&\(aq\fP 规则改成
+\fB\-f\&\(aq\-s\ foo\&\(aq\fP（也就是
+\fB\-f\&\(aqH\ foo\&\(aq\fP）规则（更不用说相应的 include 规则了）。
+.IP
+更多信息参见 "过滤规则" 一节。关于删除的更多细节，参见
+\fB\-\-delete\fP（该选项是隐含的）。
+.IP "\fB\-\-ignore\-missing\-args\fP"
+当 rsync 首次处理显式请求的源文件（例如命令行参数或
+\fB\-\-files\-from\fP 中的条目）时，通常只要找不到文件就算
+错误。此选项抑制该错误，并且不尝试传输该文件。这不会影响
+后续的"文件已消失"错误：如果文件最初被认定存在、之后又
+不见了，仍会报错。
+.IP "\fB\-\-delete\-missing\-args\fP"
+此选项把（隐含的）\fB\-\-ignore\-missing\-args\fP 选项的行为
+再推进一步：每个缺失的参数都会变成对接收端相应目标文件的
+删除请求（如果该文件存在）。如果目标文件是非空目录，则只有
+在 \fB\-\-force\fP 或 \fB\-\-delete\fP 生效时才能成功删除。
+除此之外，此选项与任何其它类型的删除处理无关。
+.IP
+缺失的源文件由特殊的文件列表条目表示，在 \fB\-\-list\-only\fP
+输出中显示为“\fB*missing\fP”条目。
+.IP "\fB\-\-ignore\-errors\fP"
+告诉 \fB\-\-delete\fP 即使在出现 I/O 错误时也继续删除文件。
+.IP "\fB\-\-force\fP"
+此选项告诉 rsync，当非空目录将被替换为非目录时，允许删除该
+目录。只有在删除功能未启用时才有意义（详见
+\fB\-\-delete\fP）。
+.IP "\fB\-\-max\-delete=NUM\fP"
+告诉 rsync 最多删除 NUM 个文件或目录。若超出该限制，本次
+传输余下的所有删除都会被跳过。结束时 rsync 会输出一条警告
+（其中包含被跳过的删除计数），并以错误码 25 退出（除非还
+发生了更严重的错误）。
+.IP
+可以指定 \fB\-\-max\-delete=0\fP，这样只对目标端的多余文件
+发出警告而不删除任何文件。注意：早于 3.0.0（2008 年 3 月）
+的客户端 rsync 会把 \fB\-\-max\-delete=0\fP 当作无限制，因此
+如果命令可能被这种老版本执行，请改用
+\fB\-\-max\-delete=\-1\fP。（3.0.0 或更新的客户端在把该选项
+转发给老远端时会把它当作 \fB\-\-max\-delete=\-1\fP，从而保护
+老版本。）
+.IP "\fB\-\-max\-size=SIZE\fP"
+告诉 rsync 不要传输大于指定 SIZE 的文件。数值后面可以跟一个
+字符串表示数值单位，也可以不带后缀表示字节；数值可以带小数
+部分，例如 \fB\-\-max\-size=1.5m\fP。
+.IP
+此选项是一条传输规则（TRANSFER RULE），所以不要指望它会
+产生排除（exclude）副作用。
+.IP
+单位字符串的首字母可以是 \fBB\fP（字节）、\fBK\fP（千）、
+\fBM\fP（兆）、\fBG\fP（吉）、\fBT\fP（太）或 \fBP\fP
+（拍）。如果该字符串只有一个字符，或者带上了 "ib"（例如
+"G" 或 "GiB"），则单位是 1024 的倍数。如果使用以 "B" 结尾
+的两字母后缀（例如 "kb"），则单位是 1000 的倍数。字符串中
+字母的大小写可以任意混用。
+.IP
+最后，如果字符串以 "+1" 或 "\-1" 结尾，则会按指示方向偏移
+一个字节。最大值通常是 \fB8192P-1\fP。
+.IP
+示例：\fB\-\-max\-size=1.5mb-1\fP 等于 1499999 字节，
+\fB\-\-max\-size=2g+1\fP 等于 2147483649 字节。
+.IP "\fB\-\-min\-size=SIZE\fP"
+告诉 rsync 不要传输小于指定 SIZE 的文件，这有助于避免传输
+小的无用文件。SIZE 的写法及其它信息参见 \fB\-\-max\-size\fP
+选项。
+.IP "\fB\-\-max\-alloc=SIZE\fP"
+默认情况下，rsync 把单次 malloc/realloc 限制在约 1GB。对多数
+人来说这个限制正合适，能防止协议错误导致 rsync 请求巨量
+内存。不过，如果你一次传输中有数百万个文件、服务器内存很
+大，又不想把传输拆成多段，可以把单次分配上限调大，让 rsync
+消耗更多内存。
+.IP
+请记住，这不是已分配内存总量的上限，而是每次单独分配的
+健康检查值。
+.IP
+关于 SIZE 如何指定，参见 \fB\-\-max\-size\fP 选项。若不给
+后缀，默认单位是字节。
+.IP
+值为 0 是一种简便写法，表示“本构建支持的最大上限”。它解析
+到的正是显式 SIZE 所对照的同一上限，因此绝不会比你亲自写出
+的值更高。
+.IP
+由于该选项按你书写的样子传给远端 rsync，两端各自用自己的
+最大值来解析 0。这使得 0 成为唯一一种在字长不同的主机之间
+传输时对两端都正确的写法：一个在 64 位客户端上足够有用的
+字面值，会被 32 位守护进程以“太大”为由拒绝。
+.IP
+0 值自 3.2.3 起被接受，在 3.5.0 中被拒绝；3.5.0 之后的版本
+又重新接受它。
+.IP
+不希望客户端改变已配置分配上限的守护进程管理员，可以在
+模块的 \fBrsyncd.conf\fP 中设置
+\fBrefuse\ options\ =\ max-alloc\fP。这会拒绝客户端提供的
+每个值，包括 0。
+.IP
+你可以用环境变量 \fBRSYNC_MAX_ALLOC\fP 设置默认值，SIZE 取值
+与本选项支持的相同。如果远端 rsync 不认识
+\fB\-\-max\-alloc\fP 选项，可以指定 \fB\-\-max\-alloc=1g\fP
+覆盖环境变量值，这会让 rsync 避免把该选项发给远端（因为
+"1G" 是默认值）。
+.IP "\fB\-\-block\-size=SIZE\fP, \fB\-B\fP"
+强制把 rsync 增量传输算法使用的块大小设为固定值。通常它会
+根据每个被更新文件的大小自动选择。细节参见技术报告。
+.IP
+SIZE 可以带后缀，具体见 \fB\-\-max\-size\fP 选项。
+.IP "\fB\-\-rsh=COMMAND\fP, \fB\-e\fP"
+此选项让你选择另一个远程 shell 程序，用于本地与远端 rsync
+副本之间的通信。通常 rsync 默认配置为使用 ssh。
+.IP
+如果此选项与 \fB[user@]host::module/path\fP 一起使用，则
+远程 shell \fICOMMAND\fP 将被用来在远端主机上运行 rsync
+守护进程，所有数据都通过该远程 shell 连接传输，而不是直接
+通过套接字连接远端主机上正在运行的 rsync 守护进程。参见上文
+"通过远程 shell 连接使用 rsync 守护进程功能"一节。
+.IP
+当通过远程 shell 连接建立守护进程连接时，会设置
+\fBRSYNC_PORT\fP 环境变量。若采用默认守护进程端口，它被设为
+0；否则设为通过 \fB\-\-port\fP 选项或 \fBrsync://\fP URL 中
+非空端口值（例如 \fBrsync://host.example.com:984\fP）指定的
+rsync 端口值。如果实际运行的程序不是 rsync，而是类似 SSL 或
+stunnel 的辅助脚本，这个变量很有用：脚本可以用
+\fBRSYNC_PORT\fP 判断它该连接默认端口还是备用端口。
+.IP
+只要 COMMAND 作为单个参数传给 rsync，就允许在其中带命令行
+参数。必须用空格（而不是制表符或其它空白）分隔命令与参数，
+并且可以用单引号和/或双引号保留参数中的空格（但不能用反
+斜杠）。注意，在单引号字符串中把单引号写两遍就得到一个单
+引号；双引号亦然（不过要注意哪些引号由你的 shell 解析，
+哪些引号由 rsync 解析）。例如：
+.RS 4
+.IP
+.nf
+-e \&'ssh -p 2234\&'
+-e \&'ssh -o "ProxyCommand nohup ssh firewall nc -w1 %h %p"\&'
+.fi
+.RE
+.IP
+（注意，ssh 用户也可以在自己的 .ssh/config 文件中定制针对
+站点的连接选项。）
+.IP
+你也可以用 \fBRSYNC_RSH\fP 环境变量选择远程 shell 程序，
+它接受与 \fB\-e\fP 相同的取值范围。
+.IP
+另请参见受此选项影响的 \fB\-\-blocking\-io\fP 选项。
+.IP "\fB\-\-rsync\-path=PROGRAM\fP"
+用它指定在远端机器上启动 rsync 时要运行的程序。常用于 rsync
+不在默认远程 shell 路径中的情况（例如
+\fB\-\-rsync\-path=/usr/local/bin/rsync\fP）。注意 PROGRAM 是
+借助 shell 运行的，因此可以是任意程序、脚本或命令序列，
+只要它不破坏 rsync 用于通信的标准输入和标准输出。
+.IP
+一个巧妙的例子是为 \fB\-\-relative\fP 选项在远端机器上设置
+不同的默认目录。例如：
+.RS 4
+.IP
+.nf
+rsync -avR --rsync-path="cd /a/b && rsync" host:c/d /e/
+.fi
+.RE
+.IP "\fB\-\-remote\-option=OPTION\fP, \fB\-M\fP"
+此选项用于更高级的场合：你希望某些效果只限于传输的一端。
+例如，若想把 \fB\-\-log\-file=FILE\fP 和 \fB\-\-fake\-super\fP
+传给远端系统，可以这样写：
+.RS 4
+.IP
+.nf
+rsync -av -M --log-file=foo -M--fake-super src/ dest/
+.fi
+.RE
+.IP
+如果你希望某个通常影响两端的选项只影响本地端，可以把它的
+否定形式发给远端。像这样：
+.RS 4
+.IP
+.nf
+rsync -av -x -M--no-x src/ dest/
+.fi
+.RE
+.IP
+使用时要谨慎，因为有可能切换了某个选项，导致 rsync 对套接字
+上接下来该收到什么数据产生不同预期，从而以难以理解的方式
+失败。
+.IP
+注意，每个要传递的远端选项都应使用单独的 \fB\-M\fP 选项。
+在老版本 rsync 中，remote-option 参数里出现空格会导致它被
+拆成多个远端参数，但在现代 rsync 中这需要配合
+\fB\-\-old\-args\fP 才会发生。
+.IP
+进行本地传输时，“本地”端是发送端，“远端”端是接收端。
+.IP
+注意某些版本的 popt 选项解析库有 bug，无法在短选项字母后面
+紧跟一个含等号的参数（例如
+\fB\-M\-\-log\-file=/tmp/foo\fP）。如果该 bug 影响你使用的
+popt 版本，可以使用 rsync 附带的 popt 版本。
+.IP "\fB\-\-cvs\-exclude\fP, \fB\-C\fP"
+这是一个有用的简写，用于排除大量通常不希望在系统之间传输的
+文件。它使用与 CVS 类似的算法判断文件是否应被忽略。
+.IP
+排除列表初始包含以下条目（这些初始条目被标记为易失的
+（perishable）\ \-\- 参见 "过滤规则" 一节）：
+.RS 4
+.IP
+\fBRCS\fP
+\fBSCCS\fP
+\fBCVS\fP
+\fBCVS.adm\fP
+\fBRCSLOG\fP
+\fBcvslog.*\fP
+\fBtags\fP
+\fBTAGS\fP
+\fB.make.state\fP
+\fB.nse_depinfo\fP
+\fB*~\fP
+\fB#*\fP
+\fB.#*\fP
+\fB,*\fP
+\fB_$*\fP
+\fB*$\fP
+\fB*.old\fP
+\fB*.bak\fP
+\fB*.BAK\fP
+\fB*.orig\fP
+\fB*.rej\fP
+\fB.del-*\fP
+\fB*.a\fP
+\fB*.olb\fP
+\fB*.o\fP
+\fB*.obj\fP
+\fB*.so\fP
+\fB*.exe\fP
+\fB*.Z\fP
+\fB*.elc\fP
+\fB*.ln\fP
+\fBcore\fP
+\fB.svn/\fP
+\fB.git/\fP
+\fB.hg/\fP
+\fB.bzr/\fP
+.RE
+.IP
+然后，$HOME/.cvsignore 中列出的文件会加入该列表，
+\fBCVSIGNORE\fP 环境变量中列出的文件也会加入（所有
+cvsignore 名称以空白分隔）。
+.IP
+最后，如果某个文件与 .cvsignore 文件位于同一目录，且匹配
+其中列出的某个模式，该文件就会被忽略。与 rsync 的
+filter/exclude 文件不同，这些模式是按空白拆分的。更多信息
+参见 \fBcvs\fP(1) 手册。
+.IP
+如果你把 \fB\-C\fP 与自己的 \fB\-\-filter\fP 规则一起使用，
+要注意这些 CVS 排除项会附加在你自己的规则末尾，无论
+\fB\-C\fP 在命令行上出现在哪里。这使它们的优先级低于你显式
+指定的任何规则。如果你想控制这些 CVS 排除项插入过滤规则的
+位置，就不要在命令行使用 \fB\-C\fP，而改用
+\fB\-\-filter=:C\fP 与 \fB\-\-filter=\-C\fP 的组合（可以放在
+命令行上，也可以把 ":C" 和 "\-C" 规则连同其它规则一起写进
+过滤文件）。第一个选项开启对 .cvsignore 文件的逐目录扫描，
+第二个选项一次性导入上面提到的 CVS 排除项。
+.IP "\fB\-\-filter=RULE\fP, \fB\-f\fP"
+此选项允许你添加规则，从待传输文件列表中按需排除某些文件。
+它与递归传输配合使用时最有用。
+.IP
+命令行上可以使用任意多个 \fB\-\-filter\fP 选项来构建排除
+列表。如果过滤规则含空白，务必加引号，以便 shell 把该规则
+作为单个参数交给 rsync。可以用下划线代替空格来分隔规则和
+它的参数。
+.IP
+该选项的详细信息参见 "过滤规则" 一节。
+.IP "\fB\-F\fP"
+\fB\-F\fP 选项是向命令中添加两条 \fB\-\-filter\fP 规则的
+简写。第一次使用时，它等价于这条规则：
+.RS 4
+.IP
+.nf
+--filter=\&'dir-merge /.rsync-filter\&'
+.fi
+.RE
+.IP
+这告诉 rsync 去查找散布在各层目录中的 .rsync-filter 文件，
+并用其中的规则过滤传输的文件。如果重复使用 \fB\-F\fP，它
+等价于这条规则：
+.RS 4
+.IP
+.nf
+--filter=\&'exclude .rsync-filter\&'
+.fi
+.RE
+.IP
+这会把 .rsync-filter 文件本身从传输中过滤掉。
+.IP
+这些选项如何工作的详细信息参见 "过滤规则" 一节。
+.IP "\fB\-\-exclude=PATTERN\fP"
+此选项是 \fB\-\-filter\fP 的简化形式，用于指定一条排除规则，
+不支持普通过滤规则的完整解析语法。它等价于指定
+\fB\-f\&'\-\ PATTERN\&'\fP。
+.IP
+该选项的详细信息参见 "过滤规则" 一节。
+.IP "\fB\-\-exclude\-from=FILE\fP"
+此选项与 \fB\-\-exclude\fP 相关，但它指定一个包含排除模式的
+FILE（每行一个）。文件中的空行会被忽略，以 \&'\fB;\fP\&'
+或 \&'\fB#\fP\&' 开头的整行注释也会被忽略（文件名规则中
+含这些字符则不受影响）。
+.IP
+如果某行以 "\fB\-\ \fP"（减号、空格）或 "\fB+\ \fP"（加号、
+空格）开头，则明确指定该规则是排除还是包含。没有这种前缀的
+规则一律视为排除。
+.IP
+如果某行仅由 "\fB!\fP" 组成，则先清除当前过滤规则，再加入
+后续规则。
+.IP
+如果 \fIFILE\fP 是 \&'\fB\-\fP\&'，则从标准输入读取列表。
+.IP "\fB\-\-include=PATTERN\fP"
+此选项是 \fB\-\-filter\fP 的简化形式，用于指定一条包含规则，
+不支持普通过滤规则的完整解析语法。它等价于指定
+\fB\-f\&'+\ PATTERN\&'\fP。
+.IP
+该选项的详细信息参见 "过滤规则" 一节。
+.IP "\fB\-\-include\-from=FILE\fP"
+此选项与 \fB\-\-include\fP 相关，但它指定一个包含包含模式的
+FILE（每行一个）。文件中的空行会被忽略，以 \&'\fB;\fP\&'
+或 \&'\fB#\fP\&' 开头的整行注释也会被忽略（文件名规则中
+含这些字符则不受影响）。
+.IP
+如果某行以 "\fB\-\ \fP"（减号、空格）或 "\fB+\ \fP"（加号、
+空格）开头，则明确指定该规则是排除还是包含。没有这种前缀的
+规则一律视为包含。
+.IP
+如果某行仅由 "\fB!\fP" 组成，则先清除当前过滤规则，再加入
+后续规则。
+.IP
+如果 \fIFILE\fP 是 \&'\fB\-\fP\&'，则从标准输入读取列表。
+.IP "\fB\-\-files\-from=FILE\fP"
+使用此选项让 rsync 从 FILE 中读取要传输的文件确切列表（若
+FILE 是 \&'\fB\-\fP\&'，则从标准输入读取）。它还会调整
+rsync 的默认行为，使只传输指定的文件和目录更方便：
+.IP
+.RS
+.IP o
+\fB\-\-relative\fP（\fB\-R\fP）选项被隐含，从而保留文件中
+为每个条目指定的路径信息（若要关闭，用
+\fB\-\-no\-relative\fP 或 \fB\-\-no\-R\fP）。
+.IP o
+\fB\-\-dirs\fP（\fB\-d\fP）选项被隐含，它会在目标端创建列表
+中指定的目录，而不是吵闹地跳过它们（若要关闭，用
+\fB\-\-no\-dirs\fP 或 \fB\-\-no\-d\fP）。
+.IP o
+\fB\-\-archive\fP（\fB\-a\fP）选项的行为并不隐含
+\fB\-\-recursive\fP（\fB\-r\fP），所以如果需要，要显式指定。
+.IP o
+这些副作用改变了 rsync 的默认状态，因此
+\fB\-\-files\-from\fP 选项在命令行上的位置不影响其它选项如何
+解析（例如 \fB\-a\fP 在 \fB\-\-files\-from\fP 前后效果相同，
+\fB\-\-no\-R\fP 以及所有其它选项也是如此）。
+.RE
+.IP
+用 \fB\-\-files\-from\fP 列出单个文件，并不会让未列出的同级
+文件有资格被删除。\fB\-\-delete\fP 选项只从内容被完整同步的
+目录中删除条目，所以如果确实需要那样的删除范围，就列出目录
+本身并启用递归。
+.IP
+从 FILE 读取的文件名都相对于源目录：开头的斜杠会被去掉，
+".." 成分会被解析消解，因此条目无法越过源目录\ \-\- 例如
+"../foo" 在源目录内会被当作 "foo"。若某个条目在解析后仍含有
+无法折叠的有效 ".."，就会以错误拒绝。空条目会被忽略，以
+\&'\fB;\fP\&' 或 \&'\fB#\fP\&' 开头的整条注释也会被
+忽略。例如，执行下面的命令：
+.RS 4
+.IP
+.nf
+rsync -a --files-from=/tmp/foo /usr remote:/backup
+.fi
+.RE
+.IP
+如果 /tmp/foo 中含有字符串 "bin"（甚至 "/bin"），则 /usr/bin
+目录会在远端主机上被创建为 /backup/bin。如果含有 "bin/"
+（注意末尾斜杠），该目录的直接内容也会被发送，无需在文件中
+显式提及。两种情况下，如果启用了 \fB\-r\fP 选项，该目录的
+整个层级也会被传输（记住，使用 \fB\-\-files\-from\fP 时必须
+显式指定 \fB\-r\fP，因为 \fB\-a\fP 并不隐含它）。还要注意，
+（默认启用的）\fB\-r\fP 选项的效果只是复制从文件中读到的
+路径信息\ \-\- 它不会强制复制源路径（此例中的 /usr）。
+.IP
+此外，如果在文件名前指定 "host:"（主机必须是传输的一端），
+\fB\-\-files\-from\fP 文件可以从远端主机而不是本地主机读取。
+作为捷径，只写前缀 ":" 表示“使用传输的远端”。例如：
+.RS 4
+.IP
+.nf
+rsync -a --files-from=:/path/file-list src:/ /tmp/copy
+.fi
+.RE
+.IP
+这会复制位于远端 "src" 主机上 /path/file-list 文件中指定的
+所有文件。
+.IP
+如果同时指定了 \fB\-\-iconv\fP 和 \fB\-\-secluded\-args\fP
+选项，且 \fB\-\-files\-from\fP 的文件名从一个主机发往另一个
+主机，则文件名会从发送主机的字符集转换为接收主机的字符集。
+.IP
+注意：对 \fB\-\-files\-from\fP 输入中的文件列表排序有助于
+rsync 提高效率，因为这样可以避免重复访问相邻条目之间共享的
+路径元素。如果输入未排序，某些路径元素（隐含目录）可能会被
+多次扫描，rsync 最终会在它们转成文件列表元素后去重。
+.IP "\fB\-\-from0\fP, \fB\-0\fP"
+告诉 rsync，它从文件中读取的规则或文件名以空字符
+（\&'\\0\&'）结尾，而不是 NL、CR 或 CR+LF。这影响
+\fB\-\-exclude\-from\fP、\fB\-\-include\-from\fP、
+\fB\-\-files\-from\fP，以及 \fB\-\-filter\fP 规则中指定的
+任何合并文件。它不影响 \fB\-\-cvs\-exclude\fP（因为从
+.cvsignore 文件读取的所有名称都按空白拆分）。
+.IP "\fB\-\-old\-args\fP"
+此选项告诉 rsync，不要保护发往远端的参数值免遭意外的分词或
+其它误解。它还允许客户端把空参数当作 "." 处理，而不是报错。
+.IP
+现代 rsync 的默认做法是对发往远程 shell 的参数中的“shell
+活动”字符（包括空格）加反斜杠转义。通配符 \fB*\fP、\fB?\fP、
+\fB[\fP 以及 \fB]\fP 在文件名参数中不转义（以便展开为多个
+文件名），而在选项参数（例如 \fB\-\-usermap\fP）中受保护。
+.IP
+如果你的脚本希望在文件名中使用旧式参数拆分，指定一次此选项
+即可。如果远程 shell 完全无法处理反斜杠转义，则指定两次。
+.IP
+你也可以通过 \fBRSYNC_OLD_ARGS\fP 环境变量控制该设置。若值
+为 "1"，rsync 默认采用单次选项设置；若值为 "2"（或更大），
+默认采用重复选项设置；若为 "0"，则采用默认的转义行为。手动
+指定的肯定或否定选项总是覆盖环境变量（否定形式是
+\fB\-\-no\-old\-args\fP）。
+.IP
+注意，此选项还会禁用一项额外的安全检查，该检查确保远端
+发送端不会在文件列表中加入你未请求的多余顶层条目。这个副
+作用是必要的，因为当远程 shell 解析参数时，我们无法确定会
+出现哪些名称。
+.IP
+此选项与 \fB\-\-secluded\-args\fP 选项冲突。
+.IP "\fB\-\-secluded\-args\fP, \fB\-s\fP"
+此选项通过协议（而不是远程 shell 命令行）把所有文件名和
+大多数选项发送给远端 rsync，从而避免远程 shell 修改它们。
+通配符由 rsync 在远端主机上展开，而不是由 shell 展开。
+.IP
+不启用此选项时，rsync 会对参数做反斜杠转义，以防止空格拆分
+和不需要的特殊字符副作用，这通常足以避免 shell 造成意外
+改动。在你需要为远端主机转换参数字符集、或远程 shell 与
+默认反斜杠转义方法不兼容、或有其它理由希望大多数选项和参数
+绕过远程 shell 命令行时，此选项很有用。
+.IP
+此选项与 3.0.0（2008 年 3 月）之前的远端 rsync 版本不兼容。
+它还有个缺点：一些为了安全而想检查所有选项值的受限 shell 会
+拒绝它。
+.IP
+如果将此选项与 \fB\-\-iconv\fP 组合使用，与远端相关的参数
+会从本地字符集转换为远端字符集。转换发生在通配符展开之前。
+另请参见 \fB\-\-files\-from\fP 选项。
+.IP
+你也可以通过 \fBRSYNC_PROTECT_ARGS\fP 环境变量控制该设置。
+若其值非零，则该设置默认启用，否则默认禁用。手动指定的肯定
+或否定版本选项会覆盖任一状态（注意 \fB\-\-no\-s\fP 和
+\fB\-\-no\-secluded\-args\fP 是否定版本）。此环境变量也会被
+非零的 \fBRSYNC_OLD_ARGS\fP 环境变量取代。
+.IP
+此选项与 \fB\-\-old\-args\fP 选项冲突。
+.IP
+此选项过去叫 \fB\-\-protect\-args\fP（3.2.6 之前，2022 年
+9 月），旧名仍可使用（不过写成 \fB\-s\fP 始终是最简单、
+最兼容的选择）。
+.IP "\fB\-\-trust\-sender\fP"
+此选项禁用本地客户端对远端发送端生成的文件列表所做的两项
+额外校验。只有在你信任发送端不会在文件列表中放入恶意内容时
+才应使用（这类内容可能通过修改过的 rsync、修改过的 shell 或
+其它类似手段实现）。
+.IP
+通常，rsync 客户端从远端 rsync 拉取文件时会执行两项额外
+校验：
+.IP
+.RS
+.IP o
+它验证传输顶部没有加入额外的参数条目。
+.IP o
+它验证文件列表中没有本应被排除的名称（如果指定了过滤规则）。
+.RE
+.IP
+注意，多种选项会在与校验冲突时关闭其中一项或两项校验。例如：
+.IP
+.RS
+.IP o
+使用逐目录过滤文件会读取只有服务端才知道的过滤规则，因此
+过滤校验被禁用。
+.IP o
+使用 \fB\-\-old\-args\fP 选项允许发送端操纵请求的参数，因此
+参数校验被禁用。
+.IP o
+从服务端读取 files-from 列表意味着客户端不知道参数列表，
+因此参数校验被禁用。
+.IP o
+使用 \fB\-\-read\-batch\fP 会禁用两项校验，因为批处理文件的
+内容在创建时已经验证过。
+.RE
+.IP
+如果额外的模式匹配让大规模传输变慢，此选项或许对性能不足的
+客户端或服务端有帮助。也可以在从可信发送端传输时，作为校验
+逻辑疑似有 bug 的变通办法。
+.IP
+使用此选项时，最好指定一个专用的目标目录，如 "安全性" 一节
+所述。
+.IP "\fB\-\-copy\-as=USER[:GROUP]\fP"
+此选项指示 rsync 为复制操作使用 USER 以及（若在冒号后指定）
+GROUP。只有当运行 rsync 的用户有能力切换用户时才有效。若未
+指定组，则使用用户的默认组。
+.IP
+此选项有助于降低风险：当 rsync 以 root 运行，要向可能正发生
+实时变化的目录写入或从中复制，而你想确保不可能以 root 级别
+读写系统文件时。虽然你也可以改用指定用户来运行整个 rsync，
+但有时你需要 root 级的主机访问凭证，因此此选项允许 rsync 在
+建立远程 shell 或守护进程连接之后，为复制部分的操作放弃 root
+身份。
+.IP
+除非是本地传输，否则该选项只影响传输的一端；本地传输时它
+影响两端。可用 \fB\-\-remote\-option\fP 影响远端，例如
+\fB\-M\-\-copy\-as=joe\fP。对于本地传输，lsh（或 lsh.sh）
+支持文件提供了一个本地 shell 辅助脚本，可用它指定
+"localhost:" 或 "lh:" 主机说明而无需设置任何远程 shell，从而
+能够指定影响使用该主机说明那一端的远程选项（使用主机名
+"lh" 可避免远端目录被覆盖为用户的主目录）。
+.IP
+例如，下面的 rsync 以用户 "joe" 写入本地文件：
+.RS 4
+.IP
+.nf
+sudo rsync -aiv --copy-as=joe host1:backups/joe/ /home/joe/
+.fi
+.RE
+.IP
+这会让所有文件归用户 "joe" 所有，把组限制为该用户可用的组，
+并使 joe 用户不可能对路径做定时攻击，诱使修改 joe 用户无权
+修改的文件。
+.IP
+下面的命令以用户 "joe" 把文件本地复制到 "dest/" 目录（假设
+你已把 support/lsh 安装到 $PATH 中的某个目录）：
+.RS 4
+.IP
+.nf
+sudo rsync -aive lsh -M--copy-as=joe src/ lh:dest/
+.fi
+.RE
+.IP "\fB\-\-temp\-dir=DIR\fP, \fB\-T\fP"
+此选项指示 rsync 在接收端为传输的文件创建临时副本时，使用
+DIR 作为暂存目录。默认行为是在与目标文件相同的目录中创建
+每个临时文件。指定 DIR 中的临时文件名不会额外加一个点前缀，
+但仍会加上随机后缀。
+.IP
+当接收端磁盘分区没有足够空间容纳传输中最大文件的一份副本
+时，最常用此选项。在这种情况下（即暂存目录位于不同的磁盘
+分区），rsync 无法把每个接收到的临时文件重命名覆盖到相应
+目标文件之上，而必须把它复制到位。rsync 的做法是把文件复制
+覆盖目标文件，这意味着复制期间目标文件包含的是被截断的
+数据。若不这样做，旧文件可能继续占用磁盘空间（如果有人
+打开着它），于是磁盘上可能没有足够空间同时容纳新版本。
+.IP
+如果你使用此选项的原因不是磁盘空间不足，不妨把它与
+\fB\-\-delay\-updates\fP 选项结合，后者确保所有已复制文件先
+放入目标层级中的子目录，等待传输结束。如果你没有足够空间在
+目标分区上复制所有到达的文件，另一种告诉 rsync 你并不太在意
+磁盘空间的办法是：给 \fB\-\-partial\-dir\fP 选项使用相对路径；
+因为这会告诉 rsync 可以把单个文件的副本暂存在目标层级中的
+子目录里，rsync 就会用 partial-dir 作为暂存区把复制的文件
+搬过来，再从那里重命名到位。（给 \fB\-\-partial\-dir\fP 指定
+绝对路径没有这个副作用。）
+.IP "\fB\-\-fuzzy\fP, \fB\-y\fP"
+此选项告诉 rsync，对任何缺失的目标文件都应查找基准文件。
+启用后，rsync 会在目标文件所在目录中查找大小与修改时间完全
+相同的文件，或名称相似的文件。若找到，rsync 会用这个模糊
+基准文件来尝试加速传输。
+.IP
+如果重复指定该选项，模糊扫描还会在通过
+\fB\-\-compare\-dest\fP、\fB\-\-copy\-dest\fP 或
+\fB\-\-link\-dest\fP 指定的任何匹配的备用目标目录中进行。
+.IP
+注意，使用 \fB\-\-delete\fP 选项可能会删掉潜在的模糊匹配
+文件，所以如果需要防止这种情况，请改用
+\fB\-\-delete\-after\fP 或指定一些文件名排除规则。
+.IP "\fB\-\-compare\-dest=DIR\fP"
+此选项指示 rsync 把目标机器上的 \fIDIR\fP 作为额外的层级，
+在传输时用来与目标文件比较（如果目标目录中缺少这些文件）。
+如果在 \fIDIR\fP 中找到与发送端文件相同的文件，则该文件
+不会被传输到目标目录。这对于只备份相对上一次备份发生变化
+的文件、创建稀疏备份很有用。此选项通常用于向空（或新建）
+目录复制。
+.IP
+可以提供多个 \fB\-\-compare\-dest\fP 目录，rsync 会按指定
+顺序搜索列表以寻找完全匹配。若找到仅在属性上有差异的匹配，
+则做一次本地复制并更新属性。若未找到匹配，则从某个 \fIDIR\fP
+中选择基准文件以尝试加速传输。
+.IP
+如果 \fIDIR\fP 是相对路径，它相对于目标目录。另请参见
+\fB\-\-copy\-dest\fP 和 \fB\-\-link\-dest\fP。
+.IP
+注意：如果在某个 compare-dest 层级中找到完全匹配，rsync 会
+从非空目标层级中移除相应文件，使最终结果更接近全新复制。
+.IP "\fB\-\-copy\-dest=DIR\fP"
+此选项行为类似 \fB\-\-compare\-dest\fP，但 rsync 还会把在
+\fIDIR\fP 中找到的未变化文件以本地复制方式复制到目标目录。
+这适用于向新目标传输并保持现有文件不动，等所有文件成功传输
+后再做快速切换。
+.IP
+可以提供多个 \fB\-\-copy\-dest\fP 目录，rsync 会按指定顺序
+搜索列表以寻找未变化的文件。若未找到匹配，则从某个 \fIDIR\fP
+中选择基准文件以尝试加速传输。
+.IP
+如果 \fIDIR\fP 是相对路径，它相对于目标目录。另请参见
+\fB\-\-compare\-dest\fP 和 \fB\-\-link\-dest\fP。
+.IP "\fB\-\-link\-dest=DIR\fP"
+此选项行为类似 \fB\-\-copy\-dest\fP，但未变化的文件会从
+\fIDIR\fP 硬链接到目标目录。文件必须在所有保留属性（例如
+权限，可能还有所有者）上完全相同，才能被链接在一起。例如：
+.RS 4
+.IP
+.nf
+rsync -av --link-dest=$PWD/prior_dir host:src_dir/ new_dir/
+.fi
+.RE
+.IP
+如果文件没有链接，请再检查它们的属性。还要检查某些属性是否
+被 rsync 控制之外的因素强制改变，例如把 root 映射为单个用户
+的挂载选项，或以通用所有权挂载可移动磁盘（例如 OS X 的
+"Ignore ownership on this volume" 选项）。
+.IP
+可以提供多个 \fB\-\-link\-dest\fP 目录，rsync 会按指定顺序
+搜索列表以寻找完全匹配（这类目录最多 20 个）。若找到仅在
+属性上有差异的匹配，则做一次本地复制并更新属性。若未找到
+匹配，则从某个 \fIDIR\fP 中选择基准文件以尝试加速传输。
+.IP
+并非每种文件系统都能为符号链接、设备节点、FIFO 或套接字
+创建硬链接，目标端也不必与 rsync 构建时所用的文件系统一致
+\ \-\- macOS 在 APFS 上构建（可以），却可能写入 HFS+
+（不可以）。当目标端拒绝链接这类条目时，它会改为被复制，
+传输继续进行，只有该条目失去节省空间的好处。这适用于任何
+拒绝情形，因为单凭错误无法区分原因：对于没有硬链接的文件
+系统和普通的权限拒绝，link(2) 都会报告 \fBEPERM\fP。普通
+文件一直是这种行为。
+.IP
+有一种情况未被覆盖。使用 \fB\-\-hard\-links\fP（\fB\-H\fP）
+时，源端一组彼此硬链接的此类条目需要在目标端内部再建立一条
+从第一个成员到其余成员的链接。若该链接同样被拒绝\ \-\- 目标
+端根本无法为此类条目创建硬链接\ \-\- 则第一个之后的成员不会
+被创建，传输失败。位于另一文件系统上的 \fB\-\-link\-dest\fP
+没问题：那里只是无法建立指向 \fIDIR\fP 的链接，而目标端内部
+的链接仍然成功。
+.IP
+此选项在向空目标层级复制时效果最好，因为现有文件的属性可能
+被调整，而这会通过硬链接影响备用目标目录中的文件。另外，
+变更条目化（itemizing）的输出可能有点混乱。注意，在 3.1.0
+（2013 年 9 月）之前，如果目标文件已存在，就永远找不到备用
+目录中的完全匹配（也不会链接到目标目录）。
+.IP
+注意，如果将此选项与 \fB\-\-ignore\-times\fP 结合使用，rsync
+不会把任何文件链接在一起，因为它只把相同文件链接起来作为
+传输文件的替代，而绝不会在文件更新后再做额外检查。
+.IP
+如果 \fIDIR\fP 是相对路径，它相对于目标目录。另请参见
+\fB\-\-compare\-dest\fP 和 \fB\-\-copy\-dest\fP。
+.IP
+注意，2.6.1（2004 年 4 月）之前的 rsync 版本有一个 bug，
+当指定（或隐含）\fB\-\-owner\fP（\fB\-o\fP）时，可能使
+\fB\-\-link\-dest\fP 对非超级用户无法正常工作。向非常老的
+远端 rsync 发送时，避免使用 \fB\-o\fP 选项（或使用
+\fB\-\-no\-o\fP）可以绕过这个 bug。
+.IP "\fB\-\-compress\fP, \fB\-z\fP"
+使用该选项时，rsync 在把文件数据发送到目标机器
+的过程中对其进行压缩，从而减少传输的数据量——
+在慢速连接上这一点很有用。
+.IP
+rsync 支持多种压缩方法，会为你自动选择一种，
+除非你用 \fB\-\-compress\-choice\fP（\fB\-\-zc\fP）
+选项强制指定。
+.IP
+运行 \fBrsync\ \-\-version\fP 可查看你的版本中
+编译进去的默认压缩方法列表。
+.IP
+当传输两端都至少是 3.2.0（2020 年 6 月）时，
+每一端各自从对端的列表中选择自己最偏好的算法。
+两端的列表都按从强到弱排序，因此会收敛到
+双方共有的最强选择。如果找不到共同的压缩方法，
+rsync 会报错退出。如果远端 rsync 太旧、
+不支持校验和协商，则假定其列表为 "zlib"。
+.IP
+可以通过把环境变量 \fBRSYNC_COMPRESS_LIST\fP
+设为以空格分隔的可接受压缩方法名列表，
+来定制默认顺序。若该字符串中含有 "\fB&\fP" 字符，
+则被分为"客户端字符串 & 服务端字符串"，
+否则同一字符串同时适用于两端。若该字符串
+（或字符串部分）不含非空白字符，则使用默认
+压缩列表。任何未知的压缩方法名都会从列表中
+丢弃，但如果列表中只剩下无效名字，
+则协商会失败。
+.IP
+有些较老的 rsync 版本在编译时被设置为拒绝
+\fB\-z\fP 选项并要求使用 \fB\-zz\fP，因为它们的
+压缩库与默认的 zlib 压缩方法不兼容。通常你
+可以忽略这种古怪行为，除非 rsync 服务器
+报错并要求你指定 \fB\-zz\fP。
+.IP "\fB\-\-compress\-choice=STR\fP, \fB\-\-zc=STR\fP"
+该选项可用于覆盖使用 \fB\-\-compress\fP 时
+进行的压缩算法自动协商。该选项隐含
+\fB\-\-compress\fP，除非指定了 "none"，
+此时反而隐含 \fB\-\-no\-compress\fP。
+.IP
+你可能可以使用的压缩选项有：
+.IP
+.RS
+.IP o
+\fBzstd\fP
+.IP o
+\fBlz4\fP
+.IP o
+\fBzlibx\fP
+.IP o
+\fBzlib\fP
+.IP o
+\fBnone\fP
+.RE
+.IP
+运行 \fBrsync\ \-\-version\fP 可查看你的版本中
+编译进去的默认压缩列表（可能与上面的列表不同）。
+.IP
+注意，如果你看到关于名为 \fB\-\-old\-compress\fP
+或 \fB\-\-new\-compress\fP 的选项的错误，
+那是 rsync 在以更多 rsync 版本能理解的
+向后兼容方式发送 \fB\-\-compress\-choice=zlib\fP
+或 \fB\-\-compress\-choice=zlibx\fP 选项。
+该错误表示服务器上较老的 rsync 版本
+不允许你强制指定压缩类型。
+.IP
+注意，"zlibx" 压缩算法就是 "zlib" 算法
+把匹配数据排除在压缩流之外
+（以尽量与外部 zlib 实现更兼容）。
+.IP "\fB\-\-compress\-level=NUM\fP, \fB\-\-zl=NUM\fP"
+显式设置要使用的压缩级别（参见 \fB\-\-compress\fP、
+\fB\-z\fP），而不用默认值。只要所选的级别
+不是当前生效的压缩算法的"不压缩"级别
+（例如 zlib 压缩把级别 0 视为"关闭"），
+该选项就隐含 \fB\-\-compress\fP。
+.IP
+级别值随生效的校验和而不同。因为 rsync
+默认会协商校验和选择（当远端 rsync 足够新时），
+所以除非你确定当前生效的是哪种选择，
+把该选项与 \fB\-\-compress\-choice\fP（\fB\-\-zc\fP）
+选项结合使用会比较好。例如：
+.RS 4
+.IP
+.nf
+rsync -aiv --zc=zstd --zl=22 host:src/ dest/
+.fi
+.RE
+.IP
+对于 zlib 和 zlibx 压缩，有效值从 1 到 9，
+默认是 6。指定 \fB\-\-zl=0\fP 关闭压缩，
+指定 \fB\-\-zl=\-1\fP 选择默认级别 6。
+.IP
+对于 zstd 压缩，有效值从 \-131072 到 22，
+默认是 3。指定 0 即选择默认的 3。
+.IP
+lz4 压缩没有级别，因此该值总是 0。
+.IP
+如果你指定的值过大或过小，数字会被静默
+限制到有效值。这让你可以指定诸如
+\fB\-\-zl=999999999\fP 这样的值，并确保
+无论选中哪种算法最终都得到最大压缩级别。
+.IP
+如果你想知道当前生效的压缩级别，指定
+\fB\-\-debug=nstr\fP 查看"协商字符串"结果。
+它会报告类似 "\fBClient\ compress:\ zstd\ (level\ 3)\fP"
+的内容（以及当前生效的校验和选择）。
+.IP "\fB\-\-compress\-threads=NUM\fP, \fB\-\-zt=NUM\fP"
+设置压缩数据时要派生的线程数。把该选项
+设为 1 或更大，会指示压缩库派生 1 个或更多
+线程进行压缩。理想情况下，如果传输在发送端
+受 CPU 限制，增加线程数会提升传输速度。
+.IP
+该选项不影响解压缩。
+.IP
+允许线程化的压缩算法：
+.IP
+.RS
+.IP o
+\fBzstd\fP（仅当 libzstd 编译时带线程支持）
+.RE
+.IP
+如果上面这些算法没有作为 \fB\-\-compression\-choice\fP
+被选中，或者没有启用压缩，该选项会被忽略。
+.IP "\fB\-\-skip\-compress=LIST\fP"
+\fBNOTE:\fP 目前没有任何压缩方法支持逐文件
+改变压缩方式，因此该选项没有效果。
+.IP
+覆盖那些应尽量少压缩的文件后缀列表。
+rsync 可以基于文件后缀逐文件设置压缩级别。
+如果压缩算法有"关闭"级别，那么这些文件
+不会被压缩。其它支持动态改变流级别的算法
+会把级别降到最低，以尽可能减少匹配文件的
+CPU 使用。
+.IP
+\fBLIST\fP 应为一个或多个文件后缀（不含点），
+用斜杠（\fB/\fP）分隔。你可以指定空字符串
+来表示不应跳过任何文件。
+.IP
+支持简单的字符类匹配：每个字符类必须是
+方括号内的一组字母（例如不支持 "[:alpha:]"
+之类的特殊类，\&'\-' 没有特殊含义）。
+.IP
+星号（\fB*\fP）和问号（\fB?\fP）字符没有特殊含义。
+.IP
+下面是一个指定 6 个要跳过的后缀的例子
+（因为 5 条规则中有 1 条匹配 2 个后缀）：
+.RS 4
+.IP
+.nf
+--skip-compress=gz/jpg/mp[34]/7z/bz2
+.fi
+.RE
+.IP
+此版本 rsync 的 skip-compress 列表中的
+默认文件后缀为：
+.RS 4
+.IP
+3g2
+3gp
+7z
+aac
+ace
+apk
+avi
+bz2
+deb
+dmg
+ear
+f4v
+flac
+flv
+gpg
+gz
+iso
+jar
+jpeg
+jpg
+lrz
+lz
+lz4
+lzma
+lzo
+m1a
+m1v
+m2a
+m2ts
+m2v
+m4a
+m4b
+m4p
+m4r
+m4v
+mka
+mkv
+mov
+mp1
+mp2
+mp3
+mp4
+mpa
+mpeg
+mpg
+mpv
+mts
+odb
+odf
+odg
+odi
+odm
+odp
+ods
+odt
+oga
+ogg
+ogm
+ogv
+ogx
+opus
+otg
+oth
+otp
+ots
+ott
+oxt
+png
+qt
+rar
+rpm
+rz
+rzip
+spx
+squashfs
+sxc
+sxd
+sxg
+sxm
+sxw
+sz
+tbz
+tbz2
+tgz
+tlz
+ts
+txz
+tzo
+vob
+war
+webm
+webp
+xz
+z
+zip
+zst
+.RE
+.IP
+除一种情况外，该列表都会被你的
+\fB\-\-skip\-compress\fP 列表替换：从守护进程
+rsync 复制时，你的跳过后缀会被添加到它的
+不压缩文件列表中（而它的列表可能被配置为
+不同的默认值）。
+.IP "\fB\-\-numeric\-ids\fP"
+使用该选项时，rsync 传输数字形式的组 ID 和
+用户 ID，而不是使用用户名和组名并在两端
+进行映射。
+.IP
+默认情况下 rsync 使用用户名和组名来决定
+赋予文件的所有权。即使没有指定
+\fB\-\-numeric\-ids\fP 选项，特殊的 uid 0 和
+特殊的组 0 也从不通过用户/组名映射。
+.IP
+如果某个用户或组在源系统上没有名字，
+或者在目标系统上没有匹配项，则改用源系统的
+数字 ID。关于 chroot 设置如何影响 rsync
+查找用户和组名字的能力以及你可以采取的
+对策，另见 rsyncd.conf 手册页中的
+\fBuse\ chroot\fP 设置。
+.IP "\fB\-\-usermap=STRING\fP, \fB\-\-groupmap=STRING\fP"
+这些选项允许你指定应由接收端映射为其它
+值的用户和组。\fBSTRING\fP 是一个或多个
+由逗号分隔的 \fBFROM\fP:\fBTO\fP 值对。
+来自发送端的任何匹配 \fBFROM\fP 值都会被
+接收端的 \fBTO\fP 值替换。\fBFROM\fP 和
+\fBTO\fP 值可以是用户名或用户 ID，\fBFROM\fP
+值还可以是通配符字符串，它会与发送端的
+名字匹配（通配符不匹配 ID 数字，不过关于
+为什么 \&'\fB*\fP' 会匹配一切，见下文）。
+你也可以用包含两端的范围 LOW-HIGH 来指定
+一组 ID 数字。例如：
+.RS 4
+.IP
+.nf
+--usermap=0-99:nobody,wayne:admin,*:normal --groupmap=usr:1,1:usr
+.fi
+.RE
+.IP
+列表中第一个匹配项会被使用。你应该用单个
+\fB\-\-usermap\fP 选项指定所有用户映射，
+和/或用单个 \fB\-\-groupmap\fP 选项指定所有
+组映射。
+.IP
+注意，发送端关于 0 用户和组的名字不会被
+传输到接收端，因此你应当用 0 来匹配这些值，
+或者使用接收端生效的名字（通常是 "root"）。
+所有其它 \fBFROM\fP 名字匹配发送端使用的名字。
+所有 \fBTO\fP 名字匹配接收端使用的名字。
+.IP
+发送端没有名字的任何 ID，在匹配时都被视为
+具有空名字。这使它们可以通过 "\fB*\fP"
+或空名字来匹配。例如：
+.RS 4
+.IP
+.nf
+--usermap=:nobody --groupmap=*:nobody
+.fi
+.RE
+.IP
+空的 \fBFROM\fP 值只匹配发送端没有名字的 ID。
+它不是有名字的用户或组的通配符；若想映射
+发送端的所有名字，请使用 "\fB*\fP"。
+.IP
+使用 \fB\-\-numeric\-ids\fP 选项时，发送端不发送
+任何名字，因此所有 ID 都被视为具有空名字。
+这意味着如果你想把这类无名 ID 映射为其它值，
+就需要指定数字形式的 \fBFROM\fP 值。
+.IP
+要使 \fB\-\-usermap\fP 选项生效，接收端需要以
+超级用户身份运行（另见 \fB\-\-super\fP 和
+\fB\-\-fake\-super\fP 选项）。要使 \fB\-\-groupmap\fP
+选项生效，接收端需要有设置该组的权限。
+.IP
+\fB\-\-usermap\fP 选项隐含 \fB\-\-owner\fP
+（\fB\-o\fP）选项，\fB\-\-groupmap\fP 选项隐含
+\fB\-\-group\fP（\fB\-g\fP）选项（因为 rsync
+需要启用这些选项，映射选项才能工作）。
+.IP
+较老的 rsync 客户端可能需要使用 \fB\-s\fP
+以避免关于通配符的报错，但现代 rsync
+会自动处理这一点。
+.IP "\fB\-\-chown=USER:GROUP\fP"
+该选项强制所有文件归属于 USER，组为 GROUP。
+这比直接使用 \fB\-\-usermap\fP 和 \fB\-\-groupmap\fP
+更简单，但它内部就是用这些选项实现的，
+因此二者不能混用。如果 USER 或 GROUP 为空，
+则省略的用户/组不会发生映射。如果 GROUP
+为空，末尾的冒号可以省略；但如果 USER 为空，
+必须提供开头的冒号。
+.IP
+如果你指定 "\fB\-\-chown=foo:bar\fP"，这与指定
+"\fB\-\-usermap=*:foo\ \-\-groupmap=*:bar\fP"
+完全相同，只是更简单（并且隐含同样的
+\fB\-\-owner\fP 和/或 \fB\-\-group\fP 选项）。
+.IP
+较老的 rsync 客户端可能需要使用 \fB\-s\fP
+以避免关于通配符的报错，但现代 rsync
+会自动处理这一点。
+.IP "\fB\-\-timeout=SECONDS\fP"
+该选项允许你设置以秒为单位的最大 I/O 超时。
+如果在指定时间内没有传输任何数据，rsync
+就会退出。默认值为 0，表示没有超时。
+.IP "\fB\-\-contimeout=SECONDS\fP"
+该选项允许你设置 rsync 等待与 rsync 守护进程
+建立连接成功的时间。如果达到该超时，
+rsync 会报错退出。
+.IP "\fB\-\-address=ADDRESS\fP"
+默认情况下 rsync 在连接到 rsync 守护进程时
+绑定通配地址。\fB\-\-address\fP 选项允许你
+指定要绑定的特定 IP 地址（或主机名）。
+.IP
+另见守护进程版本的 \fB\-\-address\fP 选项。
+.IP "\fB\-\-port=PORT\fP"
+指定要使用的替代 TCP 端口号，而不用默认的
+873。只有在你使用双冒号（::）语法连接
+rsync 守护进程时才需要它（因为 URL 语法
+有办法把端口作为 URL 的一部分指定）。
+.IP
+另见守护进程版本的 \fB\-\-port\fP 选项。
+.IP "\fB\-\-sockopts=OPTIONS\fP"
+该选项能为喜欢把系统调到极致的人带来
+无穷乐趣。你可以设置各种套接字选项，
+它们可能让传输更快（或更慢！）。关于
+你可能可以设置的某些选项的细节，请阅读
+\fBsetsockopt()\fP 系统调用的手册页。
+默认不设置任何特殊套接字选项。这只影响
+与远端 rsync 守护进程的直接套接字连接。
+.IP
+另见守护进程版本的 \fB\-\-sockopts\fP 选项。
+.IP "\fB\-\-blocking\-io\fP"
+这告诉 rsync 在启动远程 shell 传输时使用
+阻塞 I/O。如果远程 shell 是 rsh 或 remsh，
+rsync 默认使用阻塞 I/O，否则默认使用
+非阻塞 I/O。（注意 ssh 偏好非阻塞 I/O。）
+.IP "\fB\-\-outbuf=MODE\fP"
+设置输出缓冲模式。模式可以是 None
+（又称 Unbuffered）、Line 或 Block（又称 Full）。
+模式可以只写单个字母，大小写均可。
+.IP
+该选项的主要用途是当 rsync 的输出送往文件
+或管道时，把 Full 缓冲改为 Line 缓冲。
+.IP "\fB\-\-itemize\-changes\fP, \fB\-i\fP"
+请求给出对每个文件所做更改的简单逐项列表，
+包括属性更改。这与指定
+\fB\-\-out\-format='%i\ %n%L'\fP 完全相同。
+如果重复该选项，未更改的文件也会输出，
+但仅当接收端 rsync 至少为 2.6.7
+（2006 年 3 月）时。对较老的 rsync 版本
+你可以使用 \fB\-vv\fP，但那也会打开其它
+详细消息的输出。
+.IP
+"%i" 转义的输出很隐晦，长度为 11 个字母。
+一般格式类似字符串 \fBYXcstpoguax\fP，
+其中 \fBY\fP 被替换为所做更新的类型，
+\fBX\fP 被替换为文件类型，其它字母表示
+若被修改则可能输出的各项属性。
+.IP
+替换 \fBY\fP 的更新类型如下：
+.IP
+.RS
+.IP o
+\fB<\fP 表示文件正被传输到远端主机（发送）。
+.IP o
+\fB>\fP 表示文件正被传输到本地主机（接收）。
+.IP o
+\fBc\fP 表示该项目正发生本地更改/创建
+（例如创建目录或改变符号链接等）。
+.IP o
+\fBh\fP 表示该项目是指向另一项目的硬链接
+（需要 \fB\-\-hard\-links\fP）。
+.IP o
+\fB.\fP 表示该项目未被更新（尽管它可能有
+正在被修改的属性）。
+.IP o
+\fB*\fP 表示逐项输出区域的其余部分
+包含一条消息（例如 "deleting"）。
+.RE
+.IP
+替换 \fBX\fP 的文件类型为：\fBf\fP 表示文件，
+\fBd\fP 表示目录，\fBL\fP 表示符号链接，
+\fBD\fP 表示设备，\fBS\fP 表示特殊文件
+（例如命名套接字和 fifo）。
+.IP
+字符串中的其它字母表示文件的某些属性
+是否已改变，如下：
+.IP
+.RS
+.IP o
+"\fB.\fP" \- 该属性未改变。
+.IP o
+"\fB+\fP" \- 该文件是新创建的。
+.IP o
+"\fB\ \fP" \- 所有属性都未改变
+（所有点都变成空格）。
+.IP o
+"\fB?\fP" \- 更改未知（当远端 rsync 较旧时）。
+.IP o
+某个字母表示某属性正被更新。
+.RE
+.IP
+每个字母所对应的属性如下：
+.IP
+.RS
+.IP o
+\fBc\fP 表示要么普通文件的校验和不同
+（需要 \fB\-\-checksum\fP），要么符号链接、
+设备或特殊文件的值发生了改变。注意，
+如果你向早于 3.0.1（2008 年 4 月）的 rsync
+发送文件，则该更改标志只会出现在校验和
+不同的普通文件上。
+.IP o
+\fBs\fP 表示普通文件的大小不同，将被文件
+传输更新。
+.IP o
+\fBt\fP 表示修改时间不同，正被更新为发送端
+的值（需要 \fB\-\-times\fP）。替代值 \fBT\fP
+表示修改时间将被设为传输时间，这种情况
+发生在未使用 \fB\-\-times\fP 而文件/符号链接/
+设备被更新时，以及符号链接发生改变而接收端
+无法设置其时间时。
+.IP o
+\fBp\fP 表示权限不同，正被更新为发送端
+的值（需要 \fB\-\-perms\fP）。
+.IP o
+\fBo\fP 表示所有者不同，正被更新为发送端
+的值（需要 \fB\-\-owner\fP 和超级用户权限）。
+.IP o
+\fBg\fP 表示组不同，正被更新为发送端
+的值（需要 \fB\-\-group\fP 以及设置该组的权限）。
+.IP o
+.IP
+.RS
+.IP o
+\fBu\fP|\fBn\fP|\fBb\fP 表示以下信息：
+
+\fBu\fP 表示访问（使用）时间不同，正被更新为
+发送端的值（需要 \fB\-\-atimes\fP）
+.IP o
+\fBn\fP 表示创建时间（新旧程度）不同，正被更新为
+发送端的值（需要 \fB\-\-crtimes\fP）
+.IP o
+\fBb\fP 表示访问时间和创建时间都在被更新
+.RE
+.IP o
+\fBa\fP 表示 ACL 信息正在改变。
+.IP o
+\fBx\fP 表示扩展属性信息正在改变。
+.RE
+.IP
+还可能有一种输出：删除文件时，"%i" 会为
+每个被移除的条目输出字符串 "\fB*deleting\fP"
+（前提是你与之通信的 rsync 足够新，它会把
+删除记录到日志，而不是作为详细消息输出）。
+.IP "\fB\-\-out\-format=FORMAT\fP"
+这让你精确指定 rsync 客户端在每次更新时
+向用户输出的内容。格式是一个文本字符串，
+其中内嵌了以百分号（%）开头的单字符
+转义序列。如果指定了 \fB\-\-info=name\fP
+或 \fB\-v\fP，则假定默认格式为 "%n%L"
+（它只告诉你文件名，若该条目是链接，
+还告诉它指向何处）。关于可能转义字符的
+完整列表，见 rsyncd.conf 手册页中的
+\fBlog\ format\fP 设置。
+.IP
+指定 \fB\-\-out\-format\fP 选项隐含
+\fB\-\-info=name\fP 选项，它会提及每个以
+显著方式被更新的文件、目录等（被传输的
+文件、被重建的符号链接/设备，或被触及的
+目录）。此外，如果字符串中包含
+itemize-changes 转义（%i）（例如使用了
+\fB\-\-itemize\-changes\fP 选项），名字的记录
+会扩展到提及任何以任何方式被更改的条目
+（只要接收端至少是 2.6.4）。关于 "%i"
+输出的说明，见 \fB\-\-itemize\-changes\fP 选项。
+.IP
+rsync 会在文件传输之前输出 out-format 字符串，
+除非请求了某个传输统计转义，此时记录会在
+文件传输结束时进行。当这种延迟记录生效
+并且还指定了 \fB\-\-progress\fP 时，rsync 还会
+在进度信息之前输出正在传输的文件名
+（后面当然跟着 out-format 输出）。
+.IP "\fB\-\-log\-file=FILE\fP"
+该选项使 rsync 把它正在做什么的日志写入文件。
+这类似于守护进程所做的日志记录，但可以为
+非守护进程传输的客户端侧和/或服务器侧请求。
+如果作为客户端选项指定，则启用传输日志，
+默认格式为 "%i %n%L"。如果想覆盖它，
+见 \fB\-\-log\-file\-format\fP 选项。
+.IP
+下面是一个请求远端记录正在发生什么的命令例子：
+.RS 4
+.IP
+.nf
+rsync -av --remote-option=--log-file=/tmp/rlog src/ dest/
+.fi
+.RE
+.IP
+如果你需要调试连接为何意外关闭，这非常有用。
+.IP
+另见守护进程版本的 \fB\-\-log\-file\fP 选项。
+.IP "\fB\-\-log\-file\-format=FORMAT\fP"
+这让你精确指定每次更新时写入
+\fB\-\-log\-file\fP 选项所指定文件的日志内容
+（必须同时指定该选项，本选项才会有效果）。
+如果你指定空字符串，更新过的文件不会在
+日志文件中被提及。关于可能转义字符的列表，
+见 rsyncd.conf 手册页中的 \fBlog\ format\fP 设置。
+.IP
+如果指定了 \fB\-\-log\-file\fP 而没指定本选项，
+使用的默认 FORMAT 为 '%i %n%L'。
+.IP
+另见守护进程版本的 \fB\-\-log\-file\-format\fP 选项。
+.IP "\fB\-\-stats\fP"
+这告诉 rsync 打印一组详细的文件传输统计信息，
+让你能判断 rsync 的增量传输算法对你的数据
+有多有效。若与 0 个或 1 个 \fB\-v\fP 选项组合，
+该选项等价于 \fB\-\-info=stats2\fP；若与 2 个或
+更多 \fB\-v\fP 选项组合，则等价于
+\fB\-\-info=stats3\fP。
+.IP
+当前的统计信息如下：
+.IP
+.RS
+.IP o
+\fBNumber\ of\ files\fP 是所有"文件"（泛指）
+的计数，其中包括目录、符号链接等。总数后面
+会跟着按文件类型分列的计数（如果总数非零）。
+例如："(reg: 5, dir: 3, link: 2, dev: 1, special: 1)"
+列出了普通文件、目录、符号链接、设备和特殊
+文件的总数。如果某个值为 0，则完全从列表中
+省略。
+.IP o
+\fBNumber\ of\ created\ files\fP 是创建（相对于
+更新）了多少个"文件"（泛指）的计数。总数
+后面会跟着按文件类型分列的计数（如果总数
+非零）。
+.IP o
+\fBNumber\ of\ deleted\ files\fP 是删除了多少个
+"文件"（泛指）的计数。总数后面会跟着按
+文件类型分列的计数（如果总数非零）。注意，
+该行只在启用删除时才输出，并且只在协商的
+协议版本至少为 31 时输出（当两端都是 3.1.0
+或更新版本，即 2013 年 9 月及以后时的默认值）。
+.IP o
+\fBNumber\ of\ 4\ KiB\ logical\ blocks\ touched\fP 是
+rsync 自身写操作所覆盖的唯一 4 KiB 逻辑文件
+区域的数目。该指标把网络负载与本地文件修改
+的范围解耦。例如，如果修改高度分散在一个
+文件中，少量 \fILiteral data\fP 也可能导致大量
+被触及的块，尤其是在使用 \fB\-\-inplace\fP 时。
+.IP o
+\fBNumber\ of\ regular\ files\ transferred\fP 是通过
+rsync 的增量传输算法更新的普通文件的计数，
+不包括目录、符号链接等。
+.IP o
+\fBTotal\ file\ size\fP 是传输中所有文件大小的
+总和。它不计目录或特殊文件的任何大小，
+但包括符号链接的大小。
+.IP o
+\fBTotal\ transferred\ file\ size\fP 是仅针对被传输
+文件的全部文件大小总和。
+.IP o
+\fBLiteral\ data\fP 是发送端为了重建更新后的文件
+而不得不发送给接收端的不匹配文件更新数据量。
+.IP o
+\fBMatched\ data\fP 是接收端在重建更新后的文件时
+本地获得的数据量。
+.IP o
+\fBFile\ list\ size\fP 是发送端把文件列表发给接收端
+时文件列表数据的大小。它比文件列表在内存中
+的大小要小，因为 rsync 发送列表时会对重复
+数据做一些压缩。
+.IP o
+\fBFile\ list\ generation\ time\fP 是发送端创建文件
+列表所花的秒数。这需要发送端使用较新的 rsync
+才会出现。
+.IP o
+\fBFile\ list\ transfer\ time\fP 是发送端把文件列表
+发送给接收端所花的秒数。
+.IP o
+\fBTotal\ bytes\ sent\fP 是 rsync 从客户端侧发送到
+服务器侧的所有字节数。
+.IP o
+\fBTotal\ bytes\ received\fP 是客户端侧从服务器侧
+收到的所有非消息字节数。"非消息"字节是指
+我们不计服务器发给我们的详细消息所占的字节，
+这使统计更一致。
+.RE
+.IP "\fB\-\-8\-bit\-output\fP, \fB\-8\fP"
+这告诉 rsync 在输出（到标准输出或标准错误）
+中不转义所有高位字符，而不是尝试测试它们在
+当前 locale 中是否有效并转义无效的字符。
+所有控制字符（但从不包括制表符）总是被
+转义，无论该选项如何设置。
+.IP
+始于 2.6.7（2006 年 3 月）的转义习惯是输出
+一个字面反斜杠（\fB\\\fP）和一个井号（\fB#\fP），
+后面紧跟恰好 3 个八进制数字。例如，换行符
+会输出为 "\fB\\#012\fP"。文件名中的字面反斜杠
+不会被转义，除非它后面跟着井号和 3 个数字
+（0-9）。
+.IP "\fB\-\-human\-readable\fP, \fB\-h\fP"
+以更便于阅读的格式输出数字。有 3 个可能的级别：
+.RS
+.IP
+.IP 1.
+在每 3 位数字之间加分隔符输出数字（分隔符
+是逗号还是句点，取决于是用句点还是逗号
+表示小数点）。
+.IP 2.
+以 1000 为单位输出数字（更大单位带字符
+后缀——见下文）。
+.IP 3.
+以 1024 为单位输出数字。
+.RE
+.IP
+默认是人类可读级别 1。每多一个 \fB\-h\fP 选项
+级别加一。你可以通过指定
+\fB\-\-no\-human\-readable\fP（\fB\-\-no\-h\fP）选项
+把级别降到 0（把数字输出为纯数字）。进度速率
+是个例外：默认和 \fB\-h\fP 使用级别 2，
+\fB\-\-no\-h\fP 使用级别 0，\fB\-hh\fP 使用级别 3。
+.IP
+级别 2 和级别 3 中追加的单位字母为：\fBK\fP
+（kilo）、\fBM\fP（mega）、\fBG\fP（giga）、
+\fBT\fP（tera）、\fBP\fP（peta）或 \fBE\fP（exa）。
+例如，一个 1234567 字节的文件在级别 2 会输出为
+1.23M（假定句点是你本地的十进制小数点）。
+会应用动态精度，因此显示三位最高有效数字
+（例如：3.45M \-> 46.7M \-> 523M \-> 1.24G \-> ...）。
+此外在级别 3 中会追加一个 \fBi\fP，表示二进制
+基数。同一个文件在级别 3 会输出为 1.17Mi。
+计数（例如文件数目）从不加单位后缀：在级别 2
+和 3 中它们按级别 1 的方式显示（例如：
+523,297,101 files to consider）。
+.IP
+向后兼容性说明：早于 3.1.0（2013 年 9 月）的
+rsync 版本不支持人类可读级别 1，它们默认为
+级别 0。因此，只要你在一个或多个 \fB\-h\fP 选项
+之前没有指定 \fB\-\-no\-h\fP 选项，指定一个或两个
+\fB\-h\fP 选项在旧版和新版中的行为是可比的。
+关于一处差异，见 \fB\-\-list\-only\fP 选项。
+.IP "\fB\-\-partial\fP"
+默认情况下，如果传输被中断，rsync 会删除
+任何部分传输的文件。在某些情况下，保留部分
+传输的文件更可取。使用 \fB\-\-partial\fP 选项
+告诉 rsync 保留该部分文件，这应能让后续对
+该文件剩余部分的传输快得多。
+.IP "\fB\-\-partial\-dir=DIR\fP"
+该选项修改 \fB\-\-partial\fP 选项的行为，同时
+隐含启用它。这种增强的部分文件方法把任何
+部分传输的文件放进指定的 \fIDIR\fP，而不是把
+部分文件写到目标文件处。下次传输时，rsync
+会把该目录中找到的文件用作数据，以加快传输的
+恢复，并在它发挥作用之后将其删除。
+.IP
+注意，如果指定了（或隐含了）\fB\-\-whole\-file\fP，
+那么为正在更新的文件发现的任何 partial-dir
+文件都会被直接移除（因为 rsync 发送文件时
+没有使用 rsync 的增量传输算法）。
+.IP
+如果 \fIDIR\fP 不存在，rsync 会创建它，但只创建
+最后一级目录——而不是整个路径。这使得使用
+相对路径（例如
+"\fB\-\-partial\-dir=.rsync-partial\fP"）很容易：
+需要时让 rsync 在目标文件所在目录中创建该
+partial 目录，然后在部分文件被删除后再把它
+删掉。注意，这种目录删除只对相对路径名进行，
+因为预期绝对路径指向的是专供 partial-dir
+工作的目录。
+.IP
+如果 partial-dir 的值不是绝对路径，rsync 会在
+你现有所有排除规则的最后添加一条排除规则。
+这会阻止发送端可能存在的任何 partial-dir 文件
+被发送，也会阻止接收端上的 partial-dir 条目
+被过早删除。一个例子：上面的
+\fB\-\-partial\-dir\fP 选项会在任何其它过滤规则
+之后添加等价的"易失"排除规则：
+\fB\-f\ '\-p\ .rsync-partial/'\fP
+.IP
+如果你自己提供了排除规则，你可能需要为
+partial-dir 添加自己的 exclude/hide/protect
+规则，因为：
+.RS
+.IP
+.IP 1.
+自动添加的规则在你其它规则的末尾可能无效，或者
+.IP 2.
+你可能希望覆盖 rsync 的排除选择。
+.RE
+.IP
+例如，如果你想让 rsync 清理可能残留的
+partial 目录，你应指定 \fB\-\-delete\-after\fP
+并添加一条"风险"过滤规则，例如
+\fB\-f\ 'R\ .rsync-partial/'\fP。避免使用
+\fB\-\-delete\-before\fP 或 \fB\-\-delete\-during\fP，
+除非你不需要 rsync 在当前运行期间使用任何
+残留的 partial-dir 数据。
+.IP
+重要：partial-dir 目录不应被其他用户可写，
+否则存在安全风险！例如，避免 "/tmp"！
+.IP
+你也可以通过 \fBRSYNC_PARTIAL_DIR\fP 环境变量
+设置 partial-dir 的值。在环境中设置它并不会
+强制启用 \fB\-\-partial\fP，而是影响指定
+\fB\-\-partial\fP 时部分文件去往何处。例如，
+与其把 \fB\-\-partial\-dir=.rsync-tmp\fP 和
+\fB\-\-progress\fP 一起使用，你可以在环境中设置
+\fBRSYNC_PARTIAL_DIR=.rsync-tmp\fP，然后使用
+\fB\-P\fP 选项来启用为部分传输使用 .rsync-tmp
+目录。\fB\-\-partial\fP 选项不查找该环境值的
+仅有以下情况：
+.RS
+.IP
+.IP 1.
+指定了 \fB\-\-inplace\fP 时（因为 \fB\-\-inplace\fP
+与 \fB\-\-partial\-dir\fP 冲突），以及
+.IP 2.
+指定了 \fB\-\-delay\-updates\fP 时（见下文）。
+.RE
+.IP
+当现代 rsync 恢复 partial-dir 中某文件的传输时，
+该部分文件现在会被就地更新，而不是再创建
+另一个临时文件副本（因此最多占用
+dest + tmp，而不是 dest + partial + tmp）。
+这要求传输两端都至少是 3.2.0 版本
+（2020 年 6 月）。
+.IP
+就守护进程配置中的 "\fBrefuse\ options\fP" 设置而言，
+\fB\-\-partial\-dir\fP \fI并不\fP隐含 \fB\-\-partial\fP。
+这样，禁止 \fB\-\-partial\fP 选项便可用来
+不允许以部分传输覆盖目标文件，
+同时仍允许 \fB\-\-partial\-dir\fP
+所提供的更安全的用法。
+.IP "\fB\-\-delay\-updates\fP"
+此选项把每个被更新文件的临时文件放入一个暂存目录，
+直到传输结束时，再把这些文件快速连续地
+重命名到最终位置。这试图让文件的更新
+更接近原子操作。默认情况下，文件被放入
+每个文件目标目录下名为 \fB.~tmp~\fP 的目录，
+但如果你指定了 \fB\-\-partial\-dir\fP 选项，
+则改用该目录。关于此 \fB.~tmp~\fP 目录
+如何被排除在传输之外，以及若想让 rsync
+清理可能残留的旧 \fB.~tmp~\fP 目录该怎么做，
+请参阅 \fB\-\-partial\-dir\fP 一节的说明。
+与 \fB\-\-inplace\fP 和 \fB\-\-append\fP 冲突。
+.IP
+此选项隐含 \fB\-\-no\-inc\-recursive\fP，
+因为它需要在内存中保留完整文件列表，
+以便在结束时遍历该列表。
+.IP
+此选项在接收端占用更多内存（每个传输的文件一位），
+并且接收端需要有足够的空闲磁盘空间，
+以容纳所有被更新文件的额外副本。
+另请注意，不要对 \fB\-\-partial\-dir\fP
+使用绝对路径，除非：
+.RS
+.IP
+.IP 1.
+传输中不会有任何文件同名
+（因为若路径为绝对路径，所有被更新的文件
+都会放入同一个目录），并且
+.IP 2.
+层级中不存在挂载点
+（因为延迟更新若无法重命名到位就会失败）。
+.RE
+.IP
+另请参阅 "support" 子目录中的 "atomic-rsync"
+Python 脚本，其更新算法甚至更接近原子性
+（它使用 \fB\-\-link\-dest\fP 和并行的文件层级）。
+.IP "\fB\-\-delay\-symlinks\fP"
+此选项让接收端 rsync 推迟创建新建和变更的符号链接，
+直到传输中的所有其他文件都已就位，
+包括 \fB\-\-delay\-updates\fP 完成的重命名。
+若没有此选项，rsync 在文件列表中
+一遇到符号链接就会创建它，
+于是在接下来的传输过程中，
+它可能指向一个尚未到达的文件。
+.IP
+这缩小了目标端不一致的时间窗口，
+但并不会使更新成为原子操作。
+若传输在结束前被中断，
+会留下缺失的新符号链接，
+以及仍指向旧目标的已变更符号链接。
+.IP
+如果符号链接被改为新目标且旧目标被删除，
+还应使用 \fB\-\-delete\-delay\fP 或
+\fB\-\-delete\-after\fP，因为
+\fB\-\-delete\-before\fP 和默认的
+\fB\-\-delete\-during\fP 可能会在旧符号链接
+仍指向旧目标时将其删除。
+.IP
+此选项隐含 \fB\-\-no\-inc\-recursive\fP，
+因为它需要在内存中保留完整文件列表，
+以便在结束时遍历该列表。
+.IP
+与 \fB\-\-remove\-source\-files\fP、\fB\-\-hard\-links\fP、
+\fB\-\-compare\-dest\fP、\fB\-\-copy\-dest\fP 和
+\fB\-\-link\-dest\fP 冲突。此选项与 2.6.4
+（2005 年 3 月）之前的 rsync 版本不兼容；
+当接收端为远程时，远程 rsync 也必须支持此选项。
+.IP "\fB\-\-prune\-empty\-dirs\fP, \fB\-m\fP"
+此选项让接收端 rsync 从文件列表中删除空目录，
+包括那些没有非目录子项的嵌套目录。
+当发送端 rsync 使用包含/排除/过滤规则
+递归扫描文件层级时，这有助于避免创建
+一堆无用的目录。
+.IP
+如果你使用了 TRANSFER_RULES，此选项仍可能在
+接收端留下空目录。
+.IP
+由于文件列表确实被修剪，此选项还会影响
+在启用删除时哪些目录会被删除。不过请记住，
+被排除的文件和目录可能阻止现有项目被删除，
+因为排除规则既隐藏源文件，又保护目标文件。
+如何避免这种情况，请参阅易腐（perishable）
+过滤规则选项。
+.IP
+你可以使用全局 "protect" 过滤器，
+阻止某些空目录被从文件列表中修剪。
+例如，下面的选项可确保目录 "emptydir"
+保留在文件列表中：
+.RS 4
+.IP
+.nf
+--filter 'protect emptydir/'
+.fi
+.RE
+.IP
+下面是一个示例：它复制一个层级中的所有 .pdf 文件，
+只创建容纳这些 .pdf 文件所需的目标目录，
+并确保目标端任何多余的文件和目录都被删除
+（注意此处使用了对非目录的 hide 过滤器，
+而不是 exclude）：
+.RS 4
+.IP
+.nf
+rsync -avm --del --include='*.pdf' -f 'hide,! */' src/ dest
+.fi
+.RE
+.IP
+如果你不想删除目标端的多余文件，
+那么更传统的选项
+\fB\-\-include=\(aq*/\(aq\ \-\-exclude=\(aq*\(aq\fP
+也完全可用，可替代 hide 过滤器
+（如果你觉得那样更自然的话）。
+.IP "\fB\-\-progress\fP"
+此选项让 rsync 打印显示传输进度的信息。
+这给无聊的用户提供了可看的东西。
+在较新的 rsync 中，这等同于指定
+\fB\-\-info=flist2,name,progress\fP，
+但用户为这些 info 标志提供的设置优先
+（例如 \fB\-\-info=flist0\ \-\-progress\fP）。
+.IP
+当 rsync 正在传输一个常规文件时，
+它会更新一行如下所示的进度信息：
+.RS 4
+.IP
+.nf
+782,448B  63%    113KB/s    0:00:04
+.fi
+.RE
+.IP
+在此示例中，接收端已重建发送端文件的
+782,448 字节，即 63%，重建速度为
+每秒 113 千字节，如果当前速率保持到结束，
+传输将在 4 秒后完成。
+.IP
+进度速率默认按十进制单位换算。
+\fB\-\-no\-h\fP 保持以字节/秒表示速率，
+而 \fB\-hh\fP 使用二进制单位，
+如 \fBKiB/s\fP 和 \fBMiB/s\fP。
+.IP
+如果 rsync 使用了增量传输算法，
+这些统计可能产生误导。例如，
+若发送端文件由基文件后接额外数据组成，
+则当接收端处理到字面数据时，
+报告的速率可能会急剧下降，
+传输实际完成所需的时间也可能远多于
+接收端在完成匹配部分时所估计的时间。
+.IP
+文件传输结束时，rsync 会用一行摘要
+替换进度行，如下所示：
+.RS 4
+.IP
+.nf
+1,238,099B 100%    150KB/s    0:00:08  (xfr#5, to-chk=169/396)
+.fi
+.RE
+.IP
+在此示例中，文件总长为 1,238,099 字节，
+整个文件的平均传输速率为每秒 150 千字节，
+耗时 8 秒；这是当前 rsync 会话中
+第 5 次常规文件传输；文件列表中
+总共 396 个文件，还有 169 个文件
+待接收端检查（看它们是否为最新）。
+.IP
+在增量递归扫描中，rsync 在扫描到末尾之前
+不知道文件列表中的文件总数，但由于它
+在扫描期间就开始传输文件，因此会显示
+文本 "ir-chk"（表示增量递归检查）
+而不是 "to-chk"，直到它知道列表的完整大小，
+之后才改用 "to-chk"。因此，看到 "ir-chk"
+就说明文件列表中的文件总数还会增加
+（每增加一次，待检查文件数也会按加入
+列表的文件数相应增加）。
+.IP "\fB\-P\fP"
+\fB\-P\fP 选项等价于
+"\fB\-\-partial\fP \fB\-\-progress\fP"。
+其目的是让为可能被中断的长时间传输
+指定这两个选项变得容易得多。
+.IP
+还有一个 \fB\-\-info=progress2\fP 选项，
+它基于整个传输而非单个文件输出统计信息。
+若想在不被大量文件名刷屏的情况下
+查看传输进展，可配合不输出文件名使用
+（例如避免 \fB\-v\fP 或指定
+\fB\-\-info=name0\fP）。（使用
+\fB\-\-info=progress2\fP 时无需再指定
+\fB\-\-progress\fP 选项。）
+.IP
+最后，向 rsync 发送 SIGINFO 或 SIGVTALRM 信号
+可以获得即时的进度报告。在 BSD 系统上，
+输入 Ctrl+T 会产生 SIGINFO（Linux 目前
+不支持 SIGINFO 信号）。当客户端进程收到
+这些信号之一时，它会设置一个标志，在当前
+文件传输结束时输出一份进度报告（因此如果
+信号到达时正在处理大文件，可能要等一会儿）。
+输出会先给出文件名（如需要），随后是
+\fB\-\-info=progress2\fP 格式的进度信息。
+如果你不知道 3 个 rsync 进程中哪个是客户端进程，
+可以给所有进程都发信号（非客户端进程会忽略该信号）。
+.IP
+注意：向旧版 rsync（3.2.0 之前，2020 年 6 月）
+发送 SIGVTALRM 会将其杀死。
+.IP "\fB\-\-password\-file=FILE\fP"
+此选项允许你通过文件或标准输入
+（当 \fBFILE\fP 为 \fB\-\fP 时）提供访问
+rsync 守护进程所需的密码。该文件应只在
+第一行包含密码（其他行均被忽略）。
+如果 \fBFILE\fP 对所有用户可读，或者以 root
+运行的 rsync 命令发现该文件不属于 root，
+rsync 将报错退出。
+.IP
+此选项不会为 ssh 之类的远程 shell 传输提供密码；
+要了解如何做到这一点，请查阅远程 shell 的文档。
+当使用远程 shell 作为传输方式访问 rsync 守护进程时，
+此选项只有在远程 shell 完成其身份验证之后
+才会生效（也就是说，前提是你还在守护进程的
+配置文件中指定了密码）。
+.IP "\fB\-\-early\-input=FILE\fP"
+此选项允许 rsync 向 "early exec" 脚本的标准输入
+发送最多 5K 的数据。这些数据的一种可能用途是
+给脚本一个密钥，用来挂载加密文件系统
+（你应该在 "post-xfer exec" 脚本中卸载它）。
+.IP
+守护进程必须至少为 3.2.1 版（2020 年 6 月）。
+.IP "\fB\-\-list\-only\fP"
+此选项会列出源文件而不传输它们。如果只有一个
+源参数且未指定目标，则推断使用此选项，
+因此它的主要用途是：
+.RS
+.IP
+.IP 1.
+把包含目标参数的复制命令变成文件列表命令，或者
+.IP 2.
+能够指定多个源参数。注意：务必包含目标。
+.RE
+.IP
+注意：请记住，带通配符的源参数会被 shell
+展开成多个参数，因此试图用单个通配符参数
+来推断此选项永远不安全。一个安全的示例是：
+.RS 4
+.IP
+.nf
+rsync -av --list-only foo* dest/
+.fi
+.RE
+.IP
+此选项始终使用类似下面的输出格式：
+.RS 4
+.IP
+.nf
+drwxrwxr-x          4,096 2022/09/30 12:53:11 support
+-rw-rw-r--             80 2005/01/11 10:37:37 support/Makefile
+.fi
+.RE
+.IP
+影响这种输出风格的唯一选项是
+\fB\-\-human\-readable\fP（\fB\-h\fP）选项。
+默认以带数字分隔符的字节数（列宽 14 个字符）
+输出大小。至少指定一个 \fB\-h\fP 选项
+会使大小带单位后缀输出。若想要不带数字分隔符
+的旧式字节计数（列宽 11 个字符），
+请使用 \fB\-\-no\-h\fP。
+.IP
+兼容性说明：当从 2.6.3 或更旧（即 2005 年之前）
+的 rsync 请求远程文件列表时，如果你请求的是
+非递归列表，可能会遇到错误。这是因为文件列表
+隐含了不带 \fB\-\-recursive\fP 的 \fB\-\-dirs\fP
+选项，而旧版 rsync 没有该选项。要避免此问题，
+可以指定 \fB\-\-no\-dirs\fP 选项（如果你不需要
+展开目录内容），或者开启递归并排除子目录内容：
+\fB\-r\ \-\-exclude=\(aq/*/*\(aq\fP。
+.IP "\fB\-\-bwlimit=RATE\fP"
+此选项允许你指定通过套接字发送数据的最大传输速率，
+以每秒单位数表示。RATE 值可以带后缀字符串
+表示大小倍数，也可以是小数（例如
+\fB\-\-bwlimit=1.5m\fP）。若未指定后缀，
+该值将被视为以 1024 字节为单位
+（如同附加了 "K" 或 "KiB"）。
+所有可用后缀的说明见 \fB\-\-max\-size\fP 选项。
+值为 0 表示不限速。
+.IP
+出于向后兼容的原因，速率限制会取整到
+最接近的 KiB 单位，因此不可能有
+小于每秒 1024 字节的速率。
+.IP
+rsync 以块为单位通过套接字写出数据，
+此选项既限制 rsync 写出的块大小，
+又尽量把平均传输速率保持在所请求的限制上。
+可能会出现一些突发：rsync 写出一块数据后
+休眠，以使平均速率符合要求。
+.IP
+由于内部会缓冲数据，\fB\-\-progress\fP 选项
+可能无法准确反映数据发送的快慢。这是因为
+当数据被快速缓冲时，一些文件会显示发送得很快；
+而当输出缓冲区刷新时，另一些文件又会显示得很慢。
+这可能在未来版本中修复。
+.IP
+另请参阅守护进程版的 \fB\-\-bwlimit\fP 选项。
+.IP "\fB\-\-stop\-after=MINS\fP, (\fB\-\-time\-limit=MINS\fP)"
+此选项告诉 rsync 在指定的分钟数过去后停止复制。
+.IP
+为了最大的灵活性，rsync 不将此选项传达给
+远程 rsync，因为通常连接的一端按指定时间
+退出就足够了。这使得即使连接只有一端支持
+该选项也能使用。如有需要，你可以用
+\fB\-\-remote\-option\fP（\fB\-M\fP）告知远程端
+时间限制。
+.IP
+此选项的 \fB\-\-time\-limit\fP 版本已弃用。
+.IP "\fB\-\-stop\-at=y-m-dTh:m\fP"
+此选项告诉 rsync 在到达指定的时间点时停止复制。
+日期和时间可按年-月-日T时:分 的数字格式
+完整指定（例如 2000-12-31T23:59），
+使用本地时区。你可以选择用斜杠
+而非连字符分隔日期数字。
+.IP
+该值还可以用多种方式简写，例如指定两位数年份
+和/或省略某些值。在所有情况下，该值都会被
+理解为所给信息能够匹配的下一个可能时间点。
+如果该值指定的是当前时间或过去时间，
+rsync 将报错退出。
+.IP
+例如，"1-30" 表示下一个 1 月 30 日（本地时间午夜），
+"14:00" 表示下一个下午 2 点，"1" 表示下个月
+1 日午夜，"31" 表示下一个有 31 日的
+月份的该日，而 ":59" 表示下一个小时的第 59 分钟。
+.IP
+为了最大的灵活性，rsync 不将此选项传达给
+远程 rsync，因为通常连接的一端按指定时间
+退出就足够了。这使得即使连接只有一端支持
+该选项也能使用。如有需要，你可以用
+\fB\-\-remote\-option\fP（\fB\-M\fP）告知远程端
+时间限制。请记住，远程主机的默认时区
+可能与本地主机不同。
+.IP "\fB\-\-fsync\fP"
+让接收端对每个完成的文件执行 fsync。
+这可能会降低传输速度，但在更新关键文件时
+有助于让人安心。
+.IP "\fB\-\-write\-batch=FILE\fP"
+记录一个文件，之后可用 \fB\-\-read\-batch\fP
+将其应用到另一个完全相同的目标上。
+详情见 "批处理模式" 一节，另请参阅
+\fB\-\-only\-write\-batch\fP 选项。
+.IP
+此选项会覆盖协商的校验和与压缩列表，
+始终基于旧式的 md5/md4/zlib 选项协商选择。
+这意味着批处理模式不兼容 zstd 或 lz4 等
+较新的压缩选项。
+.IP "\fB\-\-only\-write\-batch=FILE\fP"
+工作方式与 \fB\-\-write\-batch\fP 类似，
+只是在创建批处理文件时不对目标系统做任何更新。
+这让你可以通过其他方式把变更传送到目标系统，
+然后用 \fB\-\-read\-batch\fP 应用这些变更。
+.IP
+请注意，你可以放心地把批处理直接写到某种
+便携介质上：如果该介质在传输结束前就写满，
+你只需把这次部分传输应用到目标端，
+并重复整个过程以取得其余变更
+（只要你不介意在多次更新循环期间
+目标系统处于部分更新状态）。
+.IP
+另请注意，只有在向远程系统推送变更时
+才能节省带宽，因为这可以让批处理数据
+从发送端直接转入批处理文件，
+而不必经过网络传给接收端（拉取时，
+发送端在远程，因而无法写批处理文件）。
+.IP "\fB\-\-read\-batch=FILE\fP"
+应用 FILE 中存储的所有变更，该文件先前
+由 \fB\-\-write\-batch\fP 生成。如果
+\fIFILE\fP 为 \fB\-\fP，则从标准输入
+读取批处理数据。详情见 "批处理模式" 一节。
+.IP "\fB\-\-protocol=NUM\fP"
+强制使用较旧的协议版本。这对于创建与旧版
+rsync 兼容的批处理文件很有用。例如，
+如果使用 rsync 2.6.4 并指定 \fB\-\-write\-batch\fP
+选项，但运行 \fB\-\-read\-batch\fP 选项的是
+rsync 2.6.3，则应在创建批处理文件时使用
+"\-\-protocol=28"，以强制批处理文件使用
+较旧的协议版本（假设你无法升级读取端的 rsync）。
+.IP "\fB\-\-iconv=CONVERT_SPEC\fP"
+rsync 可以用此选项在字符集之间转换文件名。
+CONVERT_SPEC 为 "." 时，告诉 rsync 通过
+locale 设置查找默认字符集。或者，你可以按
+\fB\-\-iconv=LOCAL,REMOTE\fP 的顺序，
+用逗号分隔本地和远程字符集来完整指定
+要做的转换，例如 \fB\-\-iconv=utf8,iso88591\fP。
+这个顺序确保无论推送还是拉取文件，
+选项都保持一致。最后，你可以指定
+\fB\-\-no\-iconv\fP 或 CONVERT_SPEC 为 "\-"
+来关闭任何转换。此选项的默认设置因站点而异，
+也可通过 \fBRSYNC_ICONV\fP 环境变量影响。
+.IP
+要查看本地 iconv 库支持哪些字符集名称，
+可运行 "\fBiconv\ \-\-list\fP"。
+.IP
+如果你指定了 \fB\-\-secluded\-args\fP
+（\fB\-s\fP）选项，rsync 会转换你在命令行上
+指定并发送给远程主机的文件名。
+另请参阅 \fB\-\-files\-from\fP 选项。
+.IP
+注意，rsync 不会转换过滤文件（包括
+包含/排除文件）中的名称。你需要自行确保
+所指定的匹配规则能够匹配传输两端。
+例如，如果两端存在文件名差异需要处理，
+你可以指定额外的包含/排除规则。
+.IP
+当你向允许该选项的 rsync 守护进程传递
+\fB\-\-iconv\fP 选项时，守护进程会使用其
+"charset" 配置参数中指定的字符集，
+而不管你实际传入的远程字符集是什么。
+因此，对于守护进程传输，你可以只指定
+本地字符集（例如 \fB\-\-iconv=utf8\fP）。
+.IP "\fB\-\-ipv4\fP, \fB\-4\fP 或 \fB\-\-ipv6\fP, \fB\-6\fP"
+告诉 rsync 在创建套接字或运行 ssh 时
+优先使用 IPv4/IPv6。这会影响 rsync
+直接控制的套接字，例如直接联系 rsync
+守护进程时的出站套接字，也会影响在
+rsync 能推断出 ssh 被用作远程 shell 时
+把 \fB\-4\fP 或 \fB\-6\fP 选项转发给 ssh。
+对于其他远程 shell，你需要直接指定
+"\fB\-\-rsh\ SHELL\ \-4\fP" 选项
+（或它使用的相应 IPv4/IPv6 提示选项）。
+.IP
+另请参阅这些选项的守护进程版本。
+.IP
+如果 rsync 编译时未支持 IPv6，
+则 \fB\-\-ipv6\fP 选项将不起作用。
+在这种情况下，\fBrsync\ \-\-version\fP
+的输出会包含 "no IPv6"。
+.IP "\fB\-\-checksum\-seed=NUM\fP"
+把校验和种子设为整数 NUM。这个 4 字节的
+校验和种子会参与每个块和 MD4 文件校验和
+的计算（更现代的文件校验和不使用种子）。
+默认情况下，校验和种子由服务器生成，
+默认为当前的 \fBtime\fP()。此选项用于
+设置特定的校验和种子，这对于需要可重复
+块校验和的应用程序很有用，也适用于用户
+想要更随机的校验和种子的情况。把 NUM
+设为 0 会让 rsync 使用默认的 \fBtime\fP()
+作为校验和种子。
+.IP "\fB\-\-nice=SETTINGS\fP"
+调整本地进程、远程进程或两者的 CPU 与 I/O
+调度优先级。SETTINGS 是以逗号分隔的列表。
+每项设置为 \fBTARGET\fP、\fBPRIORITY\fP 或
+\fBTARGET:PRIORITY\fP。\fBTARGET\fP 是
+\fBlocal\fP、\fBremote\fP 或 \fBall\fP。
+省略 \fBTARGET\fP 会把优先级应用于两个进程。
+只指定目标的设置使用 \fB19/idle\fP。
+目标名称和 I/O 值不区分大小写。
+.IP
+\fBPRIORITY\fP 是 \-20 到 19 的 CPU nice 值、
+一个 I/O 值，或两者用 \fB/\fP 分隔。
+I/O 值为 \fBnone\fP、\fBidle\fP、\fBrt_0\fP
+到 \fBrt_7\fP 以及 \fBbe_0\fP 到 \fBbe_7\fP。
+\fBnone\fP 恢复内核推导的 I/O 优先级。
+nice 值越大，以及 \fBrt\fP 或 \fBbe\fP
+后缀数字越大，优先级越低。
+提高优先级可能需要额外权限。
+.IP
+只指定 CPU 或只指定 I/O 优先级的设置，
+会让另一部分保持不变。例如，
+\fB\-\-nice=remote:5\ \-\-nice=remote:idle\fP
+请求远程 CPU 优先级 5 和远程空闲 I/O 优先级。
+后面的设置会替换同一组成部分的先前值。
+\fB\-\-no\-nice\fP 会清除所有先前的设置。
+.IP
+示例：
+.IP
+.nf
+--nice=19/idle
+--nice=local:10,remote:idle
+--nice=local:19/be_7,remote:5
+.fi
+.IP
+远程 rsync 必须支持此选项，才能使用远程设置。
+守护进程客户端只能请求 CPU nice 19、
+空闲 I/O 优先级或两者兼有。守护进程管理员
+也可以用 \fBrefuse\ options\ =\ nice\fP
+拒绝该选项。启动守护进程时，本地设置在它
+接受客户端设置之前就已应用。独立监听进程
+会把该优先级传递给其工作进程。
+守护进程的远程设置没有意义。
+.IP
+如果优先级更改不受支持或失败，
+rsync 会发出警告并继续传输。
+.P
+.SH "守护进程选项"
+.P
+启动 rsync 守护进程时允许的选项如下：
+.P
+.IP "\fB\-\-daemon\fP"
+这告诉 rsync 它要作为守护进程运行。
+你启动运行的守护进程可由 rsync 客户端
+使用 \fBhost::module\fP 或
+\fBrsync://host/module/\fP 语法访问。
+.IP
+如果标准输入是一个套接字，rsync 将假定
+它是由 inetd 运行的；否则它将脱离当前终端
+并成为后台守护进程。守护进程会在客户端
+每次连接时读取配置文件（rsyncd.conf），
+并据此响应请求。
+.IP
+详情请参阅 \fBrsyncd.conf\fP(5) 手册页。
+.IP "\fB\-\-address=ADDRESS\fP"
+默认情况下，使用 \fB\-\-daemon\fP 选项
+以守护进程运行时，rsync 会绑定到通配地址。
+\fB\-\-address\fP 选项允许你指定要绑定的
+特定 IP 地址（或主机名）。配合
+\fB\-\-config\fP 选项，这可实现虚拟主机。
+.IP
+另请参阅 rsyncd.conf 手册页中的 address
+全局选项以及 \fB\-\-address\fP 选项的客户端版本。
+.IP "\fB\-\-bwlimit=RATE\fP"
+此选项允许你指定守护进程通过套接字发送数据的
+最大传输速率。客户端仍可指定更小的
+\fB\-\-bwlimit\fP 值，但不允许更大的值。
+.IP
+更多细节请参阅 \fB\-\-bwlimit\fP 选项的客户端版本。
+.IP "\fB\-\-config=FILE\fP"
+这指定一个替代默认值的配置文件。
+仅在指定 \fB\-\-daemon\fP 时相关。默认值为
+/etc/rsyncd.conf，除非守护进程通过远程 shell
+程序运行且远程用户不是超级用户；在这种情况下，
+默认值是当前目录（通常是 $HOME）中的 rsyncd.conf。
+.IP "\fB\-\-dparam=OVERRIDE\fP, \fB\-M\fP"
+此选项可用于在以守护进程模式启动 rsync 时
+设置守护进程配置参数。它等价于在第一个
+模块定义之前把该参数添加到全局设置的末尾。
+如果需要，参数名可以不带空格指定。例如：
+.RS 4
+.IP
+.nf
+rsync --daemon -M pidfile=/path/rsync.pid
+.fi
+.RE
+.IP "\fB\-\-no\-detach\fP"
+以守护进程运行时，此选项指示 rsync 不要脱离
+并成为后台进程。在 Cygwin 上作为服务运行时
+需要此选项，当 rsync 由 \fBdaemontools\fP
+或 AIX 的 \fBSystem\ Resource\ Controller\fP
+之类的程序监管时，此选项也可能有用。
+在调试器下运行 rsync 时也建议使用
+\fB\-\-no\-detach\fP。如果 rsync 由 inetd
+或 sshd 运行，此选项无效。
+.IP "\fB\-\-port=PORT\fP"
+这指定守护进程监听的替代 TCP 端口号，
+而不是默认的 873。
+.IP
+另请参阅 \fB\-\-port\fP 选项的客户端版本
+以及 rsyncd.conf 手册页中的 port 全局设置。
+.IP "\fB\-\-log\-file=FILE\fP"
+此选项告诉 rsync 守护进程使用给定的日志文件名，
+而不是配置文件中的 "log file" 设置。
+.IP
+另请参阅 \fB\-\-log\-file\fP 选项的客户端版本。
+.IP "\fB\-\-log\-file\-format=FORMAT\fP"
+此选项告诉 rsync 守护进程使用给定的 FORMAT
+字符串，而不是配置文件中的 "log format" 设置。
+除非该字符串为空（此时会关闭传输日志），
+否则它还会启用 "transfer logging"。
+.IP
+另请参阅 \fB\-\-log\-file\-format\fP 选项的客户端版本。
+.IP "\fB\-\-sockopts\fP"
+这会覆盖 rsyncd.conf 文件中的
+\fBsocket options\fP 设置，语法相同。
+.IP
+另请参阅 \fB\-\-sockopts\fP 选项的客户端版本。
+.IP "\fB\-\-verbose\fP, \fB\-v\fP"
+此选项增加守护进程在启动阶段记录的信息量。
+客户端连接后，守护进程的详细级别将由客户端
+使用的选项以及模块配置段中的
+"max verbosity" 设置控制。
+.IP
+另请参阅 \fB\-\-verbose\fP 选项的客户端版本。
+.IP "\fB\-\-ipv4\fP, \fB\-4\fP 或 \fB\-\-ipv6\fP, \fB\-6\fP"
+告诉 rsync 在创建 rsync 守护进程用于监听连接的
+入站套接字时优先使用 IPv4/IPv6。在较旧的
+Linux 版本中，可能需要其中之一来绕过内核的
+IPv6 缺陷（如果在没有其他程序占用端口时
+看到 "address already in use" 错误，
+请在启动守护进程时尝试指定 \fB\-\-ipv6\fP
+或 \fB\-\-ipv4\fP）。
+.IP
+另请参阅这些选项的客户端版本。
+.IP
+如果 rsync 编译时未支持 IPv6，
+则 \fB\-\-ipv6\fP 选项将不起作用。
+在这种情况下，\fBrsync\ \-\-version\fP
+的输出会包含 "no IPv6"。
+.IP "\fB\-\-help\fP, \fB\-h\fP"
+在 \fB\-\-daemon\fP 之后指定时，打印简短的
+帮助页，说明启动 rsync 守护进程可用的选项。
+.P
+.SH "过滤规则"
+.P
+过滤规则允许自定义控制文件处理方式的多个方面：
+.P
+.IP o
+控制发送端把哪些文件放入描述传输层级的文件列表
+.IP o
+控制当文件不在发送端文件列表中时，
+接收端保护哪些文件不被删除
+.IP o
+控制复制 xattr 时跳过哪些扩展属性名
+.P
+规则可以直接通过选项参数指定，也可以从一个
+或多个文件中读取。过滤规则文件甚至可以是被复制
+文件层级的一部分，以不同方式影响树的不同部分。
+.P
+.SS "简单的包含/排除规则"
+.P
+我们先介绍包含与排除规则如何影响传输哪些文件的
+基本知识，暂不考虑任何删除方面的副作用。
+过滤规则主要影响 rsync "递归"进入的目录内容，
+但它们也可能影响作为参数指定的顶层项目。
+.P
+对于任何未匹配的文件/目录，默认是将其纳入传输，
+也就是把该文件/目录放入发送端的文件列表。
+使用排除规则会使一个或多个匹配的文件/目录
+被排除在发送端文件列表之外。包含规则可用于
+限制匹配了过多文件的排除规则的影响。
+.P
+规则的顺序很重要，因为第一条匹配的规则生效。
+因此，如果较早的规则排除了某个文件，
+其后任何包含规则都不会起作用。这意味着
+你必须把任何包含覆盖放在它想要限制的
+排除规则之前。
+.P
+当一个目录被排除时，其所有内容和子内容
+也会被排除。发送端完全不会扫描它，
+这在跳过大型无用子树时能节省大量时间。
+.P
+同样重要的是要理解，包含/排除规则会应用于
+发送端递归进入的每个文件和目录。因此，
+如果你想要包含某个很深的文件，就必须确保
+通往该文件途中必须经过的目录都没有被排除，
+否则该文件永远不会被发现并包含。举例来说，
+如果目录 "\fBa/path\fP" 作为传输参数给出，
+而你想确保文件
+"\fBa/path/down/deep/wanted.txt\fP"
+是传输的一部分，那么发送端在扫描文件树时
+就不能排除目录 "\fBa/path\fP"、
+"\fBa/path/down\fP" 或 "\fBa/path/down/deep\fP"。
+.P
+在编写规则时，让 rsync 告诉你什么被排除/包含
+以及原因会很有帮助。指定 \fB\-\-debug=FILTER\fP
+或（拉取文件时）\fB\-M\-\-debug=FILTER\fP
+会开启 FILTER 调试信息的 1 级，每当文件或目录
+被包含或排除时输出一条消息，并说明它匹配了
+哪条规则。从 3.2.4 起，如果过滤规则末尾有空白，
+它还会发出警告，因为排除 "foo\ "（末尾带空格）
+不会排除名为 "foo" 的文件。
+.P
+排除和包含规则可以指定通配符模式匹配规则
+（类似于 shell 通配符），允许你匹配文件后缀
+或文件名的一部分之类的东西。
+.P
+在文件名末尾加上斜杠，可以将规则限制为
+只影响目录。
+.P
+.SS "简单的包含/排除示例"
+.P
+在发送端创建如下文件树：
+.RS 4
+.P
+.nf
+mkdir x/
+touch x/file.txt
+mkdir x/y/
+touch x/y/file.txt
+touch x/y/zzz.txt
+mkdir x/z/
+touch x/z/file.txt
+.fi
+.RE
+.P
+那么下面的 rsync 命令将传输文件
+"\fBx/y/file.txt\fP" 以及容纳它所需的目录，
+从而在远程主机上产生路径
+"\fB/tmp/x/y/file.txt\fP"：
+.RS 4
+.P
+.nf
+rsync -ai -f'+ x/' -f'+ x/y/' -f'+ x/y/file.txt' -f'- *' x host:/tmp/
+.fi
+.RE
+.P
+题外话：这次复制也可以用 \fB\-R\fP 选项完成
+（不过如果启用了删除，这两条命令的行为会不同）：
+.RS 4
+.P
+.nf
+rsync -aiR x/y/file.txt host:/tmp/
+.fi
+.RE
+.P
+下面的命令不需要包含 "x" 目录，因为它不是
+传输的一部分（注意末尾的斜杠）。
+运行此命令只会复制 "\fB/tmp/x/file.txt\fP"，
+因为 "y" 和 "z" 目录被排除：
+.RS 4
+.P
+.nf
+rsync -ai -f'+ file.txt' -f'- *' x/ host:/tmp/x/
+.fi
+.RE
+.P
+下面的命令会复制 "x" 及其包含的所有内容，
+但省略 zzz.txt 文件：
+.RS 4
+.P
+.nf
+rsync -ai -f'- zzz.txt' x host:/tmp/
+.fi
+.RE
+.P
+.SS "删除时的过滤规则"
+.P
+默认情况下，包含和排除过滤规则同时影响发送端
+（在它创建文件列表时）和接收端（在它创建用于
+计算删除的文件列表时）。如果没有生效的删除选项，
+接收端会跳过创建与删除相关的文件列表。
+这种双侧默认行为可以手动覆盖，以便只指定
+发送端规则或接收端规则，详见"深入过滤规则"一节。
+.P
+删除时，排除规则保护文件不被接收端移除，
+而包含规则会覆盖这种保护（使文件面临被删除的
+风险）。默认情况下，文件是面临风险的——
+它的安全取决于它是否匹配发送端的对应文件。
+.P
+两侧排除效果的一个例子，可以用在两台系统之间
+复制一个 C 开发目录来说明。做修补式复制时，
+你可能想跳过复制已构建的可执行文件和
+\fB.o\fP 文件（发送端隐藏），这样接收端
+可以自行构建，而不会丢失任何已经正确的
+目标文件（接收端保护）。例如：
+.RS 4
+.P
+.nf
+rsync -ai --del -f'- *.o' -f'- cmd' src host:/dest/
+.fi
+.RE
+.P
+注意，如果目录结构可能发生变化，使用
+\fB\-f\(aq\-p\ *.o\(aq\fP 甚至比
+\fB\-f\(aq\-\ *.o\(aq\fP 更好。"p" 修饰符
+在"过滤规则修饰符"一节中讨论。
+.P
+最后一点，如果你的 shell 不介意未展开的通配符，
+你可以用下划线代替空格并去掉引号，
+从而简化过滤选项的输入。例如，
+可以用 \fB\-f\ \-_*.o\ \-f\ \-_cmd\fP
+（及类似写法）代替上面的过滤选项。
+.P
+.SS "深入过滤规则"
+.P
+Rsync 支持旧式包含/排除规则和新式过滤规则。
+旧式规则使用 \fB\-\-include\fP 和
+\fB\-\-exclude\fP 以及 \fB\-\-include\-from\fP
+和 \fB\-\-exclude\-from\fP 指定。
+它们的行为有限，但不需要 "\-" 或 "+" 前缀。
+旧式排除规则会转换为 "\fB\-\ name\fP" 过滤规则
+（不带修饰符），旧式包含规则会转换为
+"\fB+\ name\fP" 过滤规则（不带修饰符）。
+.P
+Rsync 按命令行指定和/或从文件读入的顺序
+构建过滤规则的有序列表。新式过滤规则
+具有以下语法：
+.RS 4
+.P
+.nf
+RULE [PATTERN_OR_FILENAME]
+RULE,MODIFIERS [PATTERN_OR_FILENAME]
+.fi
+.RE
+.P
+你可以选择使用短规则名或长规则名，如下所述。
+如果使用短名规则，分隔 RULE 和 MODIFIERS
+的 ',' 是可选的。其后的 PATTERN 或 FILENAME
+（若有）必须位于单个空格或下划线（_）之后。
+任何额外的空格和/或下划线都被视为
+模式名的一部分。可用的规则前缀如下：
+.P
+.IP "\fBexclude,\ \(aq\-\&\(aq\fP"
+指定一个排除模式，它（默认）既是
+\fBhide\fP 又是 \fBprotect\fP。
+.IP "\fBinclude,\ \(aq+\&\(aq\fP"
+指定一个包含模式，它（默认）既是
+\fBshow\fP 又是 \fBrisk\fP。
+.IP "\fBmerge,\ \(aq.\&\(aq\fP"
+指定客户端侧的合并文件，从中读取更多规则。
+.IP "\fBdir-merge,\ \(aq:\&\(aq\fP"
+指定按目录的合并文件。使用这种过滤规则
+要求你信任发送端的过滤检查，因此它具有
+\fB\-\-trust\-sender\fP 选项下所述的副作用。
+.IP "\fBhide,\ \(aqH\(aq\fP"
+指定一个模式，用于在传输中隐藏文件。
+它等价于仅发送端的排除，因此
+\fB\-f\(aqH\ foo\(aq\fP 也可以写成
+\fB\-f\(aq\-s\ foo\(aq\fP。
+.IP "\fBshow,\ \(aqS\(aq\fP"
+匹配该模式的文件不会被隐藏。它等价于
+仅发送端的包含，因此
+\fB\-f\(aqS\ foo\(aq\fP 也可以写成
+\fB\-f\(aq+s\ foo\(aq\fP。
+.IP "\fBprotect,\ \(aqP\(aq\fP"
+指定一个模式，用于保护文件免遭删除。
+它等价于仅接收端的排除，因此
+\fB\-f\(aqP\ foo\(aq\fP 也可以写成
+\fB\-f\(aq\-r\ foo\(aq\fP。
+.IP "\fBrisk,\ \(aqR\(aq\fP"
+匹配该模式的文件不受保护。它等价于
+仅接收端的包含，因此
+\fB\-f\(aqR\ foo\(aq\fP 也可以写成
+\fB\-f\(aq+r\ foo\(aq\fP。
+.IP "\fBclear,\ \(aq!\(aq\fP"
+清空当前的包含/排除列表（不带参数）。
+.P
+从文件读取规则时（使用 merge 或 dir-merge），
+空行会被忽略，以 "\fB#\fP" 开头的整行
+注释也会被忽略（含井号字符的文件名规则
+不受影响）。
+.P
+另请注意，\fB\-\-filter\fP、\fB\-\-include\fP
+和 \fB\-\-exclude\fP 选项每个只接受一条
+规则/模式。要添加多条，可以在命令行上
+重复这些选项，使用 \fB\-\-filter\fP 选项的
+合并文件语法，或使用 \fB\-\-include\-from\fP /
+\fB\-\-exclude\-from\fP 选项。
+.P
+.SS "模式匹配规则"
+.P
+上述大多数规则都带一个参数，用于指定
+规则应匹配什么。如果 rsync 正在递归遍历
+目录层次，请记住：每个模式都会与 rsync
+在查找要发送的文件名时所经过路径中
+每个目录的名字进行匹配。
+.P
+模式参数的匹配规则有几种形式：
+.P
+.IP o
+如果模式包含 \fB/\fP（不计末尾斜杠）或
+"\fB**\fP"（可匹配斜杠），则该模式与完整
+路径名匹配，包括传输内的所有前导目录。
+如果模式不包含（非末尾的）\fB/\fP 或
+"\fB**\fP"，则只与文件名或路径名的最后
+一个组成部分匹配。例如，\fBfoo\fP 表示
+最后一层路径必须是 "foo"，而
+\fBfoo/bar\fP 会匹配路径的最后两个元素
+（只要这两个元素都在传输范围内）。
+.IP o
+以 \fB/\fP 结尾的模式只匹配目录，不匹配
+普通文件、符号链接或设备。
+.IP o
+以 \fB/\fP 开头的模式锚定在传输路径的
+开头，而不是末尾。例如，\fB/foo/**\fP
+或 \fB/foo/bar/**\fP 只匹配路径的前导
+元素。如果规则是从按目录的过滤文件中
+读取的，则被匹配的传输路径从该过滤文件
+所在层开始，而不是从传输顶部开始。关于
+如何指定在传输根匹配的模式的完整讨论，
+参见"包含/排除模式的锚定"一节。
+.P
+Rsync 通过检查模式是否包含以下三个
+通配符之一，来决定使用简单字符串匹配
+还是通配符匹配：\(aq\fB*\fP\(aq、
+\(aq\fB?\fP\(aq 和 \(aq\fB[\fP\(aq：
+.P
+.IP o
+\(aq\fB?\fP\(aq 匹配除斜杠（\fB/\fP）
+以外的任意单个字符。
+.IP o
+\(aq\fB*\fP\(aq 匹配零个或多个非斜杠字符。
+.IP o
+\(aq\fB**\fP\(aq 匹配零个或多个字符，
+包括斜杠。
+.IP o
+\(aq\fB[\fP\(aq 引入一个字符类，例如
+\fB[a-z]\fP 或 \fB[[:alpha:]]\fP，
+它必须匹配一个字符。
+.IP o
+模式末尾的 \fB***\fP 是一种简写，允许
+用单条规则匹配一个目录及其全部内容。
+例如，指定 "\fBdir_name/***\fP" 会同时
+匹配 "dir_name" 目录（如同指定了
+"\fBdir_name/\fP"）和该目录中的一切
+（如同指定了 "\fBdir_name/**\fP"）。
+.IP o
+反斜杠可用于转义通配符，但只有匹配
+模式中至少存在一个通配符时，它才会
+被解释为转义符。例如，模式
+"\fBfoo\\bar\fP" 按字面匹配单个反斜杠，
+而模式 "\fBfoo\\bar*\fP" 需要改成
+"\fBfoo\\\\bar*\fP"，以免 "\fB\\b\fP"
+变成单纯的 "b"。
+.P
+以下是一些排除/包含匹配的示例：
+.P
+.IP o
+选项 \fB\-f\(aq\-\ *.o\(aq\fP 会排除所有
+以 \fB.o\fP 结尾的文件名。
+.IP o
+选项 \fB\-f\(aq\-\ /foo\(aq\fP 会排除传输根
+目录中名为 foo 的文件（或目录）。
+.IP o
+选项 \fB\-f\(aq\-\ foo/\(aq\fP 会排除任何
+名为 foo 的目录。
+.IP o
+选项 \fB\-f\(aq\-\ foo/*/bar\(aq\fP 会排除
+任何位于名为 foo 的目录下两层的、名为
+bar 的文件/目录（前提是 foo 在传输内）。
+.IP o
+选项 \fB\-f\(aq\-\ /foo/**/bar\(aq\fP 会排除
+任何位于顶层目录 foo 下两层或更多层的、
+名为 bar 的文件/目录（注意 /foo/bar
+\fB不会\fP被此规则排除）。
+.IP o
+选项 \fB\-f\(aq+\ */\(aq\ \-f\(aq+\ *.c\(aq\ \-f\(aq\-\ *\(aq\fP
+会包含所有目录和 .c 源文件，但不包含
+其他内容。
+.IP o
+选项 \fB\-f\(aq+\ foo/\(aq\ \-f\(aq+\ foo/bar.c\(aq\ \-f\(aq\-\ *\(aq\fP
+只会包含 foo 目录和 foo/bar.c
+（foo 目录必须显式包含，否则会被
+"\fB\-\ *\fP" 排除）。
+.P
+.SS "过滤规则修饰符"
+.P
+以下修饰符可以放在包含（+）或排除（\-）
+规则之后：
+.P
+.IP o
+\fB/\fP 表示该包含/排除规则应与当前项目
+的绝对路径名匹配。例如，
+\fB\-f\(aq\-/\ /etc/passwd\(aq\fP 会在传输从
+"/etc" 目录发送文件时排除 passwd 文件，
+而 "\-/ subdir/foo" 会在 "foo" 位于名为
+"subdir" 的目录中时始终排除它，即使
+"foo" 位于当前传输的根目录。
+.IP o
+\fB!\fP 表示如果模式不匹配，则包含/排除
+应当生效。例如，\fB\-f\(aq\-!\ */\(aq\fP
+会排除所有非目录。
+.IP o
+\fBC\fP 用于表示所有全局 CVS 排除规则应
+作为排除项插入到 "\-C" 的位置。后面不应
+带参数。
+.IP o
+\fBs\fP 用于表示该规则适用于发送端。当
+规则影响发送端时，它影响哪些文件被放入
+发送端的文件列表。默认情况下，规则影响
+两侧，除非指定了 \fB\-\-delete\-excluded\fP，
+此时默认规则变为仅发送端。另见 hide（H）
+和 show（S）规则，它们是指定发送端
+包含/排除的另一种方式。
+.IP o
+\fBr\fP 用于表示该规则适用于接收端。当
+规则影响接收端时，它会阻止文件被删除。
+更多信息参见 \fBs\fP 修饰符。另见 protect
+（P）和 risk（R）规则，它们是指定接收端
+包含/排除的另一种方式。
+.IP o
+\fBp\fP 表示规则是易失的（perishable），
+意即在正在被删除的目录中会被忽略。
+例如，\fB\-\-cvs\-exclude\fP（\fB\-C\fP）
+选项的默认规则会排除 "CVS" 和 "\fB*.o\fP"
+之类的内容，它们被标记为易失，因而不会
+阻止源端已删除的目录在目标端被删除。
+.IP o
+\fBx\fP 表示规则影响 xattr 复制/删除操作
+中的 xattr 名称（因此在匹配文件/目录名
+时被忽略）。如果未指定任何 xattr 匹配
+规则，则使用默认的 xattr 过滤规则
+（参见 \fB\-\-xattrs\fP 选项）。
+.P
+.SS "合并文件的过滤规则"
+.P
+通过指定 merge（.）或 dir-merge（:）过滤
+规则（如前面的"过滤规则"一节所述），你
+可以把整个文件合并进过滤规则。
+.P
+有两种合并文件——单实例（\(aq.\(aq）和
+按目录（\(aq:\(aq）。单实例合并文件只读取
+一次，其规则会插入到 "." 规则所在的位置。
+对于按目录合并文件，rsync 会扫描它遍历
+的每个目录以查找指定文件，文件存在时把
+其内容合并进当前继承的规则列表。这些
+按目录规则文件必须创建在发送端，因为
+扫描可用待传文件的是发送端。如果你希望
+它们影响哪些文件不被删除，这些规则文件
+也可能需要传送到接收端（参见下面的
+"按目录规则与删除"）。
+.P
+一些示例：
+.RS 4
+.P
+.nf
+merge /etc/rsync/default.rules
+\&. /etc/rsync/default.rules
+dir-merge .per-dir-filter
+dir-merge,n- .non-inherited-per-dir-excludes
+:n- .non-inherited-per-dir-excludes
+.fi
+.RE
+.P
+merge 或 dir-merge 规则之后可以接受以下
+修饰符：
+.P
+.IP o
+\fB\-\fP 表示文件应只包含排除模式，除
+文件内注释外不做其他规则解析。
+.IP o
+\fB+\fP 表示文件应只包含包含模式，除
+文件内注释外不做其他规则解析。
+.IP o
+\fBC\fP 是让文件以 CVS 兼容方式读取的
+一种方式。它会开启 \(aqn\(aq、\(aqw\(aq 和
+\(aq\-\&\(aq，但也允许指定清空列表记号
+（!）。如果未提供文件名，则假定为
+".cvsignore"。
+.IP o
+\fBe\fP 会把合并文件名从传输中排除；
+例如，"dir-merge,e .rules" 相当于
+"dir-merge .rules" 加上 "\- .rules"。
+.IP o
+\fBn\fP 表示规则不被子目录继承。
+.IP o
+\fBw\fP 表示规则按空白分词，而不是通常
+的按行拆分。这也会关闭注释。注意：分隔
+前缀与规则的空格会被特殊处理，因此
+"\- foo + bar" 会被解析为两条规则（假定
+前缀解析没有同时被禁用）。
+.IP o
+你还可以指定上文 "+" 或 "\-" 规则的任何
+修饰符，使从文件读入的规则默认带有该
+修饰符（\fB!\fP 修饰符除外，因为它没有
+用处）。例如，"merge,\-/ .excl" 会把
+\&.excl 的内容当作绝对路径排除规则，而
+"dir-merge,s .filt" 和 ":sC" 都会让其
+所有按目录规则只在发送端生效。如果
+merge 规则指定了影响的侧（通过 \fBs\fP
+或 \fBr\fP 修饰符或两者），则文件中的
+规则不得再指定侧（通过修饰符或诸如
+\fBhide\fP 的规则前缀）。
+.P
+按目录规则会被合并文件所在目录的所有
+子目录继承，除非使用了 \(aqn\(aq 修饰符。
+每个子目录的规则会加在其父目录继承来的
+按目录规则之前，从而使最新的规则比继承
+的规则优先级更高。整套 dir-merge 规则会
+集中放在指定合并文件的位置，因此有可能
+通过全局规则列表中更早指定的规则覆盖
+dir-merge 规则。当从按目录文件中读到
+清空列表规则（"!"）时，它只清空当前
+合并文件的继承规则。
+.P
+防止 dir-merge 文件中的单条规则被继承
+的另一种方法，是用前导斜杠将其锚定。
+按目录合并文件中的锚定规则相对于该合并
+文件所在目录，因此模式 "/foo" 只会匹配
+dir-merge 过滤文件所在目录中的文件
+"foo"。
+.P
+下面是一个过滤文件示例，你可以通过
+\fB\-\-filter=".\ file":\fP 指定它：
+.RS 4
+.P
+.nf
+merge /home/user/.global-filter
+- *.gz
+dir-merge .rules
++ *.[ch]
+- *.o
+- foo*
+.fi
+.RE
+.P
+这会在列表开头合并
+/home/user/.global-filter 文件的内容，
+同时把 ".rules" 文件名变成按目录过滤
+文件。目录扫描开始之前读入的所有规则都
+遵循全局锚定规则（即前导斜杠匹配传输根）。
+.P
+如果按目录合并文件指定的路径是第一个
+传输目录的父目录，rsync 会从该起点到
+传输目录之间的所有父目录中扫描指定的
+按目录文件。例如，这里有一个常用过滤器
+（参见 \fB\-F\fP）：
+.RS 4
+.P
+.nf
+--filter=': /.rsync-filter'
+.fi
+.RE
+.P
+该规则让 rsync 在开始正常扫描传输目录
+之前，先从根目录向下直到传输目录的父
+目录扫描 .rsync-filter 文件，然后再在作为
+传输一部分发送的各目录中扫描该文件。
+（注意：对于 rsync 守护进程，根始终与
+模块的 "path" 相同。）
+.P
+以下是这种按目录文件预扫描的一些示例：
+.RS 4
+.P
+.nf
+rsync -avF /src/path/ /dest/dir
+rsync -av --filter=': ../../.rsync-filter' /src/path/ /dest/dir
+rsync -av --filter=': .rsync-filter' /src/path/ /dest/dir
+.fi
+.RE
+.P
+上面前两条命令会先在 "/" 和 "/src" 中
+查找 ".rsync-filter"，然后才开始在
+"/src/path" 及其子目录中正常扫描该文件。
+最后一条命令避开父目录扫描，只在作为
+传输一部分的每个目录中查找
+".rsync-filter" 文件。
+.P
+如果想把 ".cvsignore" 的内容纳入模式，
+应使用规则 ":C"，它创建 .cvsignore 文件
+的 dir-merge，但以 CVS 兼容方式解析。
+你可以利用它来影响 \fB\-\-cvs\-exclude\fP
+（\fB\-C\fP）选项所包含的按目录
+.cvsignore 文件在规则中的位置——只需把
+":C" 放在过滤规则中你想要的任何位置。
+否则，rsync 会把 .cvsignore 文件的
+dir-merge 规则加到你所有其他规则之后
+（使其优先级低于命令行规则）。例如：
+.RS 4
+.P
+.nf
+cat <<EOT | rsync -avC --filter='. -' a/ b
++ foo.o
+:C
+- *.old
+EOT
+rsync -avC --include=foo.o -f :C --exclude='*.old' a/ b
+.fi
+.RE
+.P
+上面两条 rsync 命令完全等价。每条命令
+都会把所有按目录的 .cvsignore 规则合并到
+列表中间，而不是末尾。这样，它们的目录
+特定规则可以取代 :C 之后的规则，而不是
+从属于你的所有规则。要影响其他 CVS 排除
+规则（即默认排除列表、$HOME/.cvsignore
+的内容和 $CVSIGNORE 的值），应省略
+\fB\-C\fP 命令行选项，改为在过滤规则中
+插入一条 "\-C" 规则；例如
+"\fB\-\-filter=\-C\fP"。
+.P
+.SS "清空列表的过滤规则"
+.P
+你可以使用 "!" 过滤规则（如前面"过滤
+规则"一节所述）清空当前的包含/排除列表。
+"当前"列表要么是全局规则列表（如果在
+解析过滤选项时遇到该规则），要么是一组
+按目录规则（它们在自己的子列表中继承，
+因此子目录可以用它清空父目录的规则）。
+.P
+.SS "包含/排除模式的锚定"
+.P
+如前所述，全局包含/排除模式锚定在
+"传输根"（而按目录模式锚定在合并文件
+所在目录）。如果把传输看作从发送端
+发往接收端的名称子树，传输根就是这棵
+树在目标目录中开始被复制的起点。这个
+根决定了以 / 开头的模式在哪里匹配。
+.P
+由于匹配相对于传输根，改变源路径的
+末尾斜杠或改变 \fB\-\-relative\fP 选项的
+用法，都会影响匹配时需要使用的路径
+（此外还会改变目标主机上复制的文件树
+范围）。下面的示例演示了这一点。
+.P
+假设我们要匹配两个源文件，一个的绝对
+路径是 "/home/me/foo/bar"，另一个的路径
+是 "/home/you/bar/baz"。对于双源传输，
+各种命令选择的差异如下：
+.RS 4
+.P
+.nf
+示例命令: rsync -a /home/me /home/you /dest
++/+ 模式: /me/foo/bar
++/+ 模式: /you/bar/baz
+目标文件: /dest/me/foo/bar
+目标文件: /dest/you/bar/baz
+.fi
+.RE
+.RS 4
+.P
+.nf
+示例命令: rsync -a /home/me/ /home/you/ /dest
++/+ 模式: /foo/bar               （注意缺少 "me"）
++/+ 模式: /bar/baz               （注意缺少 "you"）
+目标文件: /dest/foo/bar
+目标文件: /dest/bar/baz
+.fi
+.RE
+.RS 4
+.P
+.nf
+示例命令: rsync -a --relative /home/me/ /home/you /dest
++/+ 模式: /home/me/foo/bar       （注意完整路径）
++/+ 模式: /home/you/bar/baz      （同上）
+目标文件: /dest/home/me/foo/bar
+目标文件: /dest/home/you/bar/baz
+.fi
+.RE
+.RS 4
+.P
+.nf
+示例命令: cd /home; rsync -a --relative me/foo you/ /dest
++/+ 模式: /me/foo/bar      （从指定路径开始）
++/+ 模式: /you/bar/baz     （同上）
+目标文件: /dest/me/foo/bar
+目标文件: /dest/you/bar/baz
+.fi
+.RE
+.P
+查看应该过滤哪个名称的最简单方法，是
+直接看使用 \fB\-\-verbose\fP 时的输出，并在
+名称前加一个 \fB/\fP（如果还没准备好复制
+任何文件，可使用 \fB\-\-dry\-run\fP 选项）。
+.P
+.SS "按目录规则与删除"
+.P
+在没有删除选项时，按目录规则只在发送端
+相关，因此你可以放心排除合并文件本身
+而不影响传输。为方便起见，\(aqe\(aq
+修饰符会替你添加这个排除，如下面两条
+等价命令所示：
+.RS 4
+.P
+.nf
+rsync -av --filter=': .excl' --exclude=.excl host:src/dir /dest
+rsync -av --filter=':e .excl' host:src/dir /dest
+.fi
+.RE
+.P
+然而，如果你想在接收端执行删除，同时又
+希望某些文件不被删除，就需要确保接收端
+知道要排除哪些文件。最简单的办法是把
+按目录合并文件纳入传输并使用
+\fB\-\-delete\-after\fP，因为这样可以确保
+接收端在尝试删除任何东西之前，获得与
+发送端完全相同的排除规则：
+.RS 4
+.P
+.nf
+rsync -avF --delete-after host:src/dir /dest
+.fi
+.RE
+.P
+但是，如果合并文件不属于传输的一部分，
+你就需要指定一些全局排除规则（即在
+命令行上指定），或者需要在接收端维护
+自己的按目录合并文件。第一种情况的
+示例如下（假定远程 .rules 文件排除了
+自身）：
+.RS 4
+.P
+.nf
+rsync -av --filter=': .rules' --filter='. /my/extra.rules'
+   --delete host:src/dir /dest
+.fi
+.RE
+.P
+在上面的示例中，extra.rules 文件可以
+影响传输的两侧，但（在发送端）这些规则
+从属于 .rules 文件合并来的规则，因为它们
+是在按目录合并规则之后指定的。
+.P
+最后一个示例中，远程端把 .rsync-filter
+文件排除在传输之外，但我们想用自己的
+\&.rsync-filter 文件来控制接收端哪些内容
+会被删除。为此，必须显式排除按目录合并
+文件（以免它们被删除），然后把规则写入
+本地文件，以控制还有哪些内容不应被删除。
+如下面命令之一：
+.RS 4
+.P
+.nf
+rsync -av --filter=':e /.rsync-filter' --delete \\
+    host:src/dir /dest
+rsync -avFF --delete host:src/dir /dest
+.fi
+.RE
+.P
+.SH "传输规则"
+.P
+除了影响递归文件扫描（在发送端以及删除时
+的接收端生成文件列表）的过滤规则之外，
+还有传输规则。这些规则影响生成器决定
+哪些文件需要传输，而不会带来排除过滤
+规则的副作用。传输规则只影响文件，从不
+影响目录。
+.P
+由于传输规则不影响进入发送端（和接收端）
+文件列表的内容，它不会对接收端删除哪些
+文件产生任何影响。例如，如果文件 "foo"
+存在于发送端列表中，但其大小使其因某条
+传输规则被省略，接收端不会请求该文件。
+然而，它在文件列表中的存在意味着删除
+阶段不会删除接收端同名匹配文件 "foo"。
+另一方面，服务器端对文件 "foo" 的排除
+（hide）会使该文件不进入服务器端的文件
+列表；若没有接收端排除（protect），在
+请求删除时接收端会删除同名匹配文件
+"foo"。
+.P
+由于这些文件仍在发送端文件列表中，
+\fB\-\-prune\-empty\-dirs\fP 选项不会把某个
+目录判为空目录，即使它只包含被传输规则
+省略的文件。
+.P
+同样，传输规则不会对接收端删除哪些文件
+产生额外影响，因此设置传输的最大文件
+大小并不会阻止大文件被删除。
+.P
+传输规则的例子包括默认的"快速检查"
+算法（比较大小和修改时间）、
+\fB\-\-update\fP 选项、\fB\-\-max\-size\fP
+选项、\fB\-\-ignore\-non\-existing\fP 选项
+以及其他一些选项。
+.P
+.SH "批处理模式"
+.P
+批处理模式可用于把同一组更新应用到许多
+相同的系统。假设有一棵目录树在若干主机
+上复制了副本。现在假设对这棵源树做了
+一些改动，需要传播到其他主机。要用批
+处理模式做到这一点，需带上 write-batch
+选项运行 rsync，把对源树所做的改动应用
+到其中一个目标树。write-batch 选项会让
+rsync 客户端把所有必要信息存入一个
+"批处理文件"，以便对其他相同目标树
+重复这一操作。
+.P
+一次生成批处理文件，可以避免在更新多个
+目标树时重复执行文件状态、校验和与数据
+块的生成。多播传输协议可用于把批处理
+更新文件并行传送到许多主机，而不必向
+每台主机单独发送相同数据。
+.P
+要把记录的改动应用到另一个目标树，需
+用 read-batch 选项运行 rsync，指定同一个
+批处理文件的名称以及目标树。rsync 会
+利用批处理文件中存储的信息更新目标树。
+.P
+为方便起见，使用 write-batch 选项时还会
+创建一个脚本文件：其名称与批处理文件
+相同，并追加 ".sh"。该脚本文件包含一条
+命令行，适合使用关联的批处理文件更新
+目标树。可以用 Bourne（或类 Bourne）
+shell 执行它，并可选择传入另一个目标树
+路径名，以替代原来的目标路径。当当前
+主机上的目标树路径与创建批处理文件时
+所用的路径不同时，这很有用。
+.P
+示例：
+.RS 4
+.P
+.nf
+$ rsync --write-batch=foo -a host:/source/dir/ /adest/dir/
+$ scp foo* remote:
+$ ssh remote ./foo.sh /bdest/dir/
+.fi
+.RE
+.RS 4
+.P
+.nf
+$ rsync --write-batch=foo -a /source/dir/ /adest/dir/
+$ ssh remote rsync --read-batch=- -a /bdest/dir/ <foo
+.fi
+.RE
+.P
+在这些示例中，rsync 用于从 /source/dir/
+更新 /adest/dir/，重复此操作所需的信息
+存于 "foo" 和 "foo.sh"。随后主机 "remote"
+会用批处理数据更新 /bdest/dir 目录。两个
+示例的差异揭示了处理批处理数据时的一些
+灵活性：
+.P
+.IP o
+第一个示例表明初始复制不必在本地——你
+可以根据需要用远程 shell 语法或 rsync
+守护进程语法，向远程主机推送数据或从中
+拉取数据。
+.IP o
+第一个示例使用生成的 "foo.sh" 文件，
+以便在远程主机上运行 read-batch 命令时
+获得正确的 rsync 选项。
+.IP o
+第二个示例通过标准输入读取批处理数据，
+因此不必先把批处理文件复制到远程机器。
+该示例避开了 foo.sh 脚本，因为它需要
+使用修改过的 \fB\-\-read\-batch\fP 选项，
+但如果你愿意利用该脚本，也可以编辑它
+（只需确保没有其他选项试图使用标准
+输入，例如 \fB\-\-exclude\-from=\-\fP 选项）。
+.P
+注意事项：
+.P
+read-batch 选项要求它所更新的目标树与
+创建批处理更新文件集时所用的目标树完全
+相同。当发现目标树之间存在差异时，更新
+可能被丢弃并给出警告（如果文件看起来
+已经是最新的），或者先尝试更新文件，
+然后若文件校验失败，则以错误丢弃该更新。
+这意味着如果命令被中断，重新运行
+read-batch 操作应当是安全的。如果你希望
+无论文件大小和日期如何都强制尝试批处理
+更新，请在读取批处理时使用 \fB\-I\fP
+选项。如果发生错误，目标树很可能处于
+部分更新的状态。此时可以用 rsync 的
+常规（非批处理）模式修复目标树。
+.P
+所有目标上使用的 rsync 版本必须至少与
+生成批处理文件时所用的版本一样新。如果
+批处理文件中的协议版本太新，读取批处理
+的 rsync 无法处理，rsync 会报错退出。
+另见 \fB\-\-protocol\fP 选项，它可以让创建
+批处理的 rsync 生成旧版 rsync 也能理解
+的批处理文件。（注意批处理文件在 2.6.3 版
+（2004 年 9 月）改变了格式，因此把比该
+版本更旧的版本与更新的版本混用将无法
+工作。）
+.P
+读取批处理文件时，如果你没有把某些选项
+设置得与写入批处理命令相同，rsync 会强制
+这些选项的值与批处理文件中的数据一致。
+其他选项可以（也应当）更改。例如，
+\fB\-\-write\-batch\fP 变为
+\fB\-\-read\-batch\fP，\fB\-\-files\-from\fP
+被丢弃，除非指定了某个 \fB\-\-delete\fP
+选项，否则不需要 \fB\-\-filter\fP /
+\fB\-\-include\fP / \fB\-\-exclude\fP 选项。
+.P
+创建 BATCH.sh 文件的代码会把所有过滤/
+包含/排除选项转换成一个列表，作为 "here"
+文档附加到 shell 脚本文件中。高级用户可以
+利用这一点，在希望改变 \fB\-\-delete\fP
+删除内容时修改排除列表。普通用户可忽略
+这一细节，直接把该 shell 脚本当作运行
+相应 \fB\-\-read\-batch\fP 命令的便捷方式。
+.P
+.SH "符号链接"
+.P
+当 rsync 在源目录中遇到符号链接时，可能
+有三种基本行为。
+.P
+默认情况下，符号链接完全不会被传输。
+对于存在的任何符号链接，会发出
+"skipping non-regular" 消息。
+.P
+如果指定了 \fB\-\-links\fP，则符号链接会
+被加入传输（而不是被喧闹地忽略），默认
+处理方式是在目标端以相同目标重新创建
+它们。注意 \fB\-\-archive\fP 隐含
+\fB\-\-links\fP。
+.P
+如果指定了 \fB\-\-copy\-links\fP，则符号
+链接会被"折叠"——复制其指向的对象，
+而不是保留符号链接本身。
+.P
+Rsync 还可以区分"安全"和"不安全"的
+符号链接。一个可能用到此特性的例子是
+网站镜像：它希望确保所复制的 rsync 模块
+在站点公共部分不包含指向 \fB/etc/passwd\fP
+的符号链接。使用 \fB\-\-copy\-unsafe\-links\fP
+会让任何链接在目标端按其指向的文件进行
+复制。使用 \fB\-\-safe\-links\fP 会让接收端
+省略不安全的链接。（注意必须指定或隐含
+\fB\-\-links\fP，\fB\-\-safe\-links\fP 才会
+生效。）
+.P
+如果符号链接是绝对链接（以 \fB/\fP 开头）、
+空链接，或包含足够多的 ".." 组件以致能
+爬出传输顶部，则被视为不安全。
+.P
+以下是符号链接选项解释方式的概要。列表
+按优先顺序排列，因此如果你的选项组合未
+被提及，请使用第一行是你选项完整子集的
+那一条：
+.P
+.IP "\fB\-\-copy\-links\fP"
+把所有符号链接变成普通文件和目录
+（传输中不留下任何符号链接供其他选项
+处理）。
+.IP "\fB\-\-copy\-dirlinks\fP"
+只把指向目录的符号链接变成真实目录，
+其余符号链接按下文所述处理。
+.IP "\fB\-\-links\ \-\-copy\-unsafe\-links\fP"
+把所有不安全的符号链接变成文件，并创建
+所有安全的符号链接。
+.IP "\fB\-\-copy\-unsafe\-links\fP"
+把所有不安全的符号链接变成文件，并喧闹
+地跳过所有安全的符号链接。
+.IP "\fB\-\-links\ \-\-safe\-links\fP"
+接收端跳过传输中不安全符号链接的创建，
+只创建安全链接。
+.IP "\fB\-\-links\fP"
+创建所有符号链接。
+.P
+关于 \fB\-\-munge\-links\fP 的效果，参见该
+选项一节的讨论。
+.P
+注意 \fB\-\-keep\-dirlinks\fP 选项不影响
+传输中的符号链接，而是影响 rsync 如何
+处理接收端已经存在的指向目录的符号链接。
+警告参见该选项一节。
+.P
+.SH "诊断"
+.P
+Rsync 偶尔会产生一些看起来有点隐晦的
+错误消息。最令人困惑的一条是
+"protocol version mismatch\ \-\- is your
+shell clean?"。
+.P
+该消息通常由启动脚本或远程 shell 设施
+在 rsync 用于传输的流上产生不需要的
+垃圾数据引起。诊断此问题的方法是像这样
+运行远程 shell：
+.RS 4
+.P
+.nf
+ssh remotehost /bin/true > out.dat
+.fi
+.RE
+.P
+然后查看 out.dat。如果一切正常，out.dat
+应该是一个零长度文件。如果你从 rsync
+得到上述错误，大概会发现 out.dat 中含有
+一些文本或数据。查看其内容，设法弄清楚
+是什么在产生它。最常见的原因是配置不当
+的 shell 启动脚本（如 .cshrc 或 .profile）
+中包含针对非交互式登录的输出语句。
+.P
+如果在调试过滤模式时遇到困难，可以尝试
+指定 \fB\-vv\fP 选项。在这种详细级别下，
+rsync 会显示每个文件为什么被包含或排除。
+.P
+.SH "退出值"
+.P
+.IP o
+\fB0\fP \- 成功
+.IP o
+\fB1\fP \- 语法或用法错误
+.IP o
+\fB2\fP \- 协议不兼容
+.IP o
+\fB3\fP \- 选择输入/输出文件、目录时出错
+.IP o
+.P
+.RS
+.IP o
+\fB4\fP \- 不支持所请求的操作。可能是：
+.P
+.RS
+尝试在无法支持 64 位文件的平台上操作
+64 位文件
+.RE
+.IP o
+所指定的选项客户端支持但服务器不支持
+.RE
+.IP o
+\fB5\fP \- 启动客户端-服务器协议时出错
+.IP o
+\fB10\fP \- 套接字 I/O 错误
+.IP o
+\fB11\fP \- 文件 I/O 错误
+.IP o
+\fB12\fP \- rsync 协议数据流错误
+.IP o
+\fB13\fP \- 程序诊断错误
+.IP o
+\fB14\fP \- IPC 代码中的错误
+.IP o
+\fB15\fP \- 兄弟进程崩溃（例如核心转储）。
+.IP o
+\fB16\fP \- 兄弟进程被信号杀死。
+.IP o
+\fB19\fP \- 收到 SIGUSR1。
+.IP o
+\fB20\fP \- 收到 SIGINT、SIGTERM 或 SIGHUP。
+.IP o
+\fB21\fP \- \fBwaitpid()\fP 返回某种错误
+.IP o
+\fB22\fP \- 分配核心内存缓冲区时出错
+.IP o
+\fB23\fP \- 由于错误导致部分传输
+.IP o
+\fB24\fP \- 由于源文件消失导致部分传输
+.IP o
+\fB25\fP \- \fB\-\-max\-delete\fP 限制停止了删除
+.IP o
+\fB30\fP \- 数据发送/接收超时
+.IP o
+\fB35\fP \- 等待守护进程连接超时
+.P
+.SH "环境变量"
+.P
+.IP "\fBCVSIGNORE\fP"
+CVSIGNORE 环境变量补充 .cvsignore 文件中
+的忽略模式。更多细节参见
+\fB\-\-cvs\-exclude\fP 选项。
+.IP "\fBRSYNC_ICONV\fP"
+使用此环境变量指定默认的 \fB\-\-iconv\fP
+设置。
+.IP "\fBRSYNC_OLD_ARGS\fP"
+如果希望默认启用 \fB\-\-old\-args\fP 选项，
+指定 "1"；如果希望在重复选项状态下启用
+它，指定 "2"（或更大）；指定 "0" 则确保
+默认禁用它。当此环境变量设为非零值时，
+它会取代 \fBRSYNC_PROTECT_ARGS\fP 变量。
+.IP
+如果在命令行上指定了 \fB\-\-old\-args\fP、
+\fB\-\-no\-old\-args\fP 或
+\fB\-\-secluded\-args\fP，则忽略此变量。
+.IP
+3.2.4 版（2022 年 4 月）起支持。
+.IP "\fBRSYNC_PROTECT_ARGS\fP"
+如果希望默认启用 \fB\-\-secluded\-args\fP
+选项，指定一个非零数值；指定零值则确保
+默认禁用它。
+.IP
+如果在命令行上指定了
+\fB\-\-secluded\-args\fP、
+\fB\-\-no\-secluded\-args\fP 或
+\fB\-\-old\-args\fP，则忽略此变量。
+.IP
+从 3.2.4 版（2022 年 4 月）起，如果
+\fBRSYNC_OLD_ARGS\fP 设为非零值，则忽略
+此变量。
+.IP "\fBRSYNC_RSH\fP"
+此环境变量允许你覆盖用作 rsync 传输的
+默认 shell。命令名之后允许出现命令行
+选项，与 \fB\-\-rsh\fP（\fB\-e\fP）选项
+中的情形一样。
+.IP "\fBRSYNC_PROXY\fP"
+此环境变量允许你在连接 rsync 守护进程时，
+让 rsync 客户端改经 Web 代理连接。你应把
+\fBRSYNC_PROXY\fP 设为 hostname:port 形式的值。
+.IP "\fBRSYNC_PASSWORD\fP"
+此环境变量用于设置 rsync \fBdaemon\fP 连接的密码，
+从而免除密码提示。注意它\fB并不\fP为 ssh 之类的
+远程 shell 传输提供密码（具体做法请查阅该程序的文档）。
+.IP "\fBUSER\fP or \fBLOGNAME\fP"
+环境变量 USER 或 LOGNAME 用于确定发送给
+rsync 守护进程的默认用户名。若两者都未设置，
+用户名默认为 “nobody”。若两者都设置，
+则 \fBUSER\fP 优先。
+.IP "\fBRSYNC_PARTIAL_DIR\fP"
+此环境变量指定 \fB\-\-partial\fP 传输所用的目录，
+但并不意味着启用部分传输。完整细节请参见
+\fB\-\-partial\-dir\fP 选项。
+.IP "\fBRSYNC_COMPRESS_LIST\fP"
+此环境变量让你通过给出替代的先后次序或精简的
+名称列表，来定制压缩算法的协商过程。可用命令
+\fBrsync\ \-\-version\fP 查看可用的压缩算法名称。
+完整细节请参见 \fB\-\-compress\fP 选项。
+.IP "\fBRSYNC_CHECKSUM_LIST\fP"
+此环境变量让你通过给出替代的先后次序或精简的
+名称列表，来定制校验和算法的协商过程。可用命令
+\fBrsync\ \-\-version\fP 查看可用的校验和名称。
+完整细节请参见 \fB\-\-checksum\-choice\fP 选项。
+.IP "\fBRSYNC_MAX_ALLOC\fP"
+此环境变量设置分配上限，其效果等同于使用了
+\fB\-\-max\-alloc\fP 选项。
+.IP "\fBRSYNC_PORT\fP"
+rsync 本身并不读取此环境变量，而是在 rsync
+配合守护进程连接来运行远程 shell 时，
+把它设置到自己的子环境中。这样，像
+\fBrsync-ssl\fP 这样的脚本就能知道用户在
+命令行上指定的端口号。
+.IP "\fBHOME\fP"
+此环境变量用于查找用户默认的 .cvsignore 文件。
+.IP "\fBRSYNC_CONNECT_PROG\fP"
+此环境变量主要用于调试环境，用来指定建立
+守护进程连接时使用的程序。完整细节请参见
+“连接到 rsync 守护进程”（CONNECTING TO AN RSYNC
+DAEMON）一节。
+.IP "\fBRSYNC_SHELL\fP"
+此环境变量主要用于调试环境，用来指定运行
+\fBRSYNC_CONNECT_PROG\fP 所指定程序时使用的程序。
+完整细节请参见 “连接到 rsync 守护进程”
+（CONNECTING TO AN RSYNC DAEMON）一节。
+.P
+.SH "文件"
+.P
+/etc/rsyncd.conf 或 rsyncd.conf
+.P
+.SH "相关命令"
+.P
+\fBrsync-ssl\fP(1), \fBrsyncd.conf\fP(5), \fBrrsync\fP(1)
+.P
+.SH "缺陷"
+.P
+.IP o
+时间以 *nix 的 time_t 值形式传输。
+.IP o
+向 FAT 文件系统传输时，rsync 可能会重新同步
+未经修改的文件。参见 \fB\-\-modify\-window\fP
+选项的说明。
+.IP o
+文件权限、设备等以本地数值形式传输。
+.IP o
+另见 \fB\-\-delete\fP 选项的说明。
+.P
+欢迎报告缺陷！请访问网站
+.UR https://rsync.samba.org/
+.UE .
+.P
+.SH "版本"
+.P
+本手册页适用于 rsync 3.5.2 版。
+.P
+.SH "内部选项"
+.P
+\fB\-\-server\fP 与 \fB\-\-sender\fP 这两个选项由
+rsync 内部使用，正常情况下用户绝不应手动输入。
+某些场景下可能需要了解这些选项，例如设置一个
+只能运行 rsync 命令的登录账户。举例来说，
+rsync 发行版的 support 目录中有一个名为 rrsync
+（restricted rsync）的示例脚本，可与受限的
+ssh 登录配合使用。
+.P
+.SH "致谢"
+.P
+Rsync 在 GNU 通用公共许可证下发布，
+详见 COPYING 文件。
+.P
+rsync 的网站位于
+.UR https://rsync.samba.org/
+.UE 。
+该站点包含一个 FAQ-O-Matic，其中可能涵盖
+本手册页未能解答的问题。
+.P
+rsync 的 github 项目位于
+.UR https://github.com/RsyncProject/rsync
+.UE 。
+.P
+如果你喜欢这个程序，我们很乐意听到你的消息。
+请通过邮件列表联系我们：
+.UR mailto:rsync@lists.samba.org
+rsync@lists.samba.org
+.UE 。
+.P
+本程序使用了 Jean-loup Gailly 与 Mark Adler
+编写的优秀 zlib 压缩库。
+.P
+.SH "鸣谢"
+.P
+特别感谢：John Van Essen、Matt McCutchen、
+Wesley W. Terpstra、David Dykstra、Jos Backus、
+Sebastian Krahmer、Martin Pool，以及我们那位
+虽已离去却未被遗忘的伙伴 J.W. Schultz。
+.P
+同时感谢 Richard Brent、Brendan Mackay、
+Bill Waite、Stephen Rothwell 和 David Bell。
+我大概还漏掉了一些人，若有遗漏，敬请谅解。
+.P
+.SH "作者"
+.P
+Rsync 最初由 Andrew Tridgell 和 Paul Mackerras 编写。
+世界各地有许多人协助维护并改进它。
+.P
+特别感谢 Wayne Davison，他在 2004 年至 2024 年
+间维护 rsync。
+.P
+支持与开发邮件列表见
+.UR https://lists.samba.org/
+.UE 。

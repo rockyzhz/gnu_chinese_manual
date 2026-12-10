@@ -1,0 +1,867 @@
+.ll 140
+.TH "SFDISK" "9" "2026年12月" "util-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq \(aq
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+\}
+.SH "名称"
+sfdisk \- 显示或操作磁盘分区表
+.SH "语法概要"
+.sp
+\fBsfdisk\fP [选项] \fIdevice\fP [\fB\-N\fP \fIpartition\-number\fP]
+.sp
+\fBsfdisk\fP [选项] \fIcommand\fP
+.SH "描述"
+.sp
+\fBsfdisk\fP 是一个面向脚本的分区工具，可用于任意块设备。
+如果在终端上执行（即 stdin 指向终端），它将以交互模式运行。
+.sp
+自 2.26 版起，\fBsfdisk\fP 支持 MBR (DOS)、GPT、SUN 和 SGI
+磁盘标签，但不再提供任何 CHS (Cylinder\-Head\-Sector)
+寻址功能。CHS 对 Linux 从来就不重要，
+这一寻址概念对新设备也毫无意义。
+.sp
+\fBsfdisk\fP 在创建新的磁盘标签时会保护磁盘的第一个扇区。
+选项 \fB\-\-wipe always\fP 总是会禁用该保护。
+请注意 \fBfdisk\fP(8) 与 \fBcfdisk\fP(8) 默认会完全擦除该区域。
+.sp
+自 2.26 版起，当指定相对大小、使用默认值或使用乘法后缀
+（例如 MiB）表示大小时，\fBsfdisk\fP 会\fB将分区的起始位置与结束位置
+对齐到块设备的 I/O 限制\fP。
+若起始偏移量以扇区精确给出，而分区大小是相对值或带乘法后缀，
+则有可能因为对齐而对分区大小进行优化（缩小或增大）。
+.sp
+推荐的做法是完全不指定起始偏移量，而以 MiB、GiB（或类似单位）
+来指定分区大小。在这种情况下，\fBsfdisk\fP 会将所有分区
+对齐到块设备的 I/O 限制（若 I/O 限制过小，则对齐到兆字节边界，
+以保持磁盘布局的可移植性）。
+如果不希望这种默认行为（通常出现在极小的分区上），
+则应以扇区为单位指定偏移量与大小。
+在这种情况下，\fBsfdisk\fP 将完全遵循所给的数值，不做任何优化。
+.sp
+对于 SGI 和 SUN 磁盘标签，\fBsfdisk\fP 不像 \fBfdisk\fP(8)
+那样创建标准的系统分区。
+必须显式创建所有分区，包括整块磁盘的系统分区。
+.sp
+\fBsfdisk\fP 使用 \fBBLKRRPART\fP（重读分区表）ioctl
+以确认设备未被系统或其他工具占用（另见 \fB\-\-no\-reread\fP）。
+有可能该功能或 \fBsfdisk\fP 的其他操作与 \fBsystemd\-udevd\fP(8)
+发生竞争。避免潜在冲突的推荐方法是使用 \fB\-\-lock\fP 选项。
+该排他锁会使 \fBsystemd\-udevd\fP 跳过对该设备的事件处理。
+.sp
+\fBsfdisk\fP 的提示符只是给用户的提示；
+显示的分区号并不意味着会创建同一分区表项
+（若未指定 \fB\-N\fP），对于存在空隙的分区表尤其如此。
+.SH "命令"
+.sp
+这些命令互斥。
+.sp
+.TP
+[\fB\-N\fP \fIpartition\-number\fP] \fIdevice\fP
+\fBsfdisk\fP 的默认命令是从标准输入读取 \fIdevice\fP
+所需分区方案的说明，然后按该说明创建分区表。
+输入格式见下文描述。若标准输入是终端，
+则 \fBsfdisk\fP 会启动一个交互会话。
+.sp
+若指定了选项 \fB\-N\fP，则改动将作用于 \fIpartition\-number\fP
+所指定的分区，该分区未指定的字段不会被修改。
+.sp
+请注意，可以用 \fB\-N\fP 寻址一个未使用的分区。
+例如，MBR 总是包含 4 个分区，但实际使用的分区数可能更少。
+在这种情况下，\fBsfdisk\fP 遵循分区表中的默认值，
+而不会对通过 \fB\-N\fP 给出的未使用分区套用内置默认值。
+另见 \fB\-\-append\fP。
+.sp
+.TP
+\fB\-A\fP, \fB\-\-activate\fP \fIdevice\fP [\fIpartition\-number\fP...]
+为指定的分区打开可启动标志，并关闭所有未指定分区的可启动标志。
+可以用特殊占位符 \*(Aq\-\*(Aq 代替分区号，
+以关闭所有分区的可启动标志。
+.sp
+该激活命令仅支持 MBR 与 PMBR。
+若检测到 GPT 标签，\fBsfdisk\fP 会打印警告并自动进入 PMBR。
+.sp
+若未指定 \fIpartition\-number\fP，则列出已启用该标志的分区。
+.sp
+.TP
+\fB\-\-backup\-pt\-sectors\fP \fIdevice\fP
+以二进制格式备份当前的分区表扇区并退出。
+参见\fB备份分区表\fP一节。
+.sp
+.TP
+\fB\-\-delete\fP \fIdevice\fP [\fIpartition\-number\fP...]
+删除全部分区或指定的分区。
+.sp
+.TP
+\fB\-d\fP, \fB\-\-dump\fP \fIdevice\fP
+以可用作 \fBsfdisk\fP 输入的格式导出设备的分区。
+参见\fB备份分区表\fP一节。
+.sp
+.TP
+\fB\-g\fP, \fB\-\-show\-geometry\fP [\fIdevice\fP...]
+列出全部或指定设备的几何信息。
+为保持向后兼容，已废弃的选项 \fB\-\-show\-pt\-geometry\fP
+与此选项含义相同。
+.sp
+.TP
+\fB\-J\fP, \fB\-\-json\fP \fIdevice\fP
+以 JSON 格式导出设备的分区。
+请注意 \fBsfdisk\fP 不能把 JSON 作为输入格式。
+.sp
+.TP
+\fB\-l\fP, \fB\-\-list\fP [\fIdevice\fP...]
+列出全部或指定设备的分区。
+该命令可与 \fB\-\-verify\fP 一起使用。
+.sp
+.TP
+\fB\-F\fP, \fB\-\-list\-free\fP [\fIdevice\fP...]
+列出全部或指定设备上未分区的空闲区域。
+.sp
+.TP
+\fB\-\-part\-attrs\fP \fIdevice partition\-number\fP [\fIattributes\fP]
+修改 GPT 分区属性位。
+若未指定 \fIattributes\fP，则打印当前的分区设置。
+\fIattributes\fP 参数是以逗号或空格分隔的位编号或位名称列表。
+例如，字符串 "RequiredPartition,50,51" 会设置三个位。
+当前支持的属性位为：
+.sp
+.RS 4
+.TP
+\fBBit 0 (RequiredPartition)\fP
+若设置该位，表示该分区是平台正常工作的必要组成部分。
+分区的创建者指出，删除该分区或修改其内容
+可能导致平台特性丢失，或平台无法启动、无法运行。
+若移除该分区，系统将无法正常工作，
+因此应将其视为系统硬件的一部分。
+.sp
+.TP
+\fBBit 1 (NoBlockIOProtocol)\fP
+EFI 固件应当忽略该分区内容，不尝试从中读取数据。
+.sp
+.TP
+\fBBit 2 (LegacyBIOSBootable)\fP
+该分区可由传统 BIOS 固件启动。
+.sp
+.TP
+\fBBits 3\-47\fP
+未定义，必须为零。保留给未来版本的 UEFI 规范扩展使用。
+.sp
+.TP
+\fBBits 48\-63\fP
+保留给 GUID 专用。这些位的用法依分区类型而异。
+例如 Microsoft 使用第 60 位表示只读，第 61 位表示另一分区的影子副本，
+第 62 位表示隐藏分区，第 63 位表示禁用自动挂载。
+.sp
+.RE
+.sp
+.TP
+\fB\-\-part\-label\fP \fIdevice partition\-number\fP [\fIlabel\fP]
+修改 GPT 分区名（标签）。
+若未指定 \fIlabel\fP，则打印当前的分区标签。
+.sp
+.TP
+\fB\-\-part\-type\fP \fIdevice partition\-number\fP [\fItype\fP]
+修改分区类型。若未指定 \fItype\fP，则打印当前的分区类型。
+.sp
+\fItype\fP 参数对 MBR 而言是十六进制数，对 GPT 而言是 GUID，
+也可以是类型别名（例如 "linux"）或类型简写（例如 \*(AqL\*(Aq）。
+为保持向后兼容，选项 \fB\-c\fP 与 \fB\-\-id\fP
+与此选项含义相同。
+.sp
+.TP
+\fB\-\-part\-uuid\fP \fIdevice partition\-number\fP [\fIuuid\fP]
+修改 GPT 分区 UUID。
+若未指定 \fIuuid\fP，则打印当前的分区 UUID。
+.sp
+.TP
+\fB\-\-disk\-id\fP \fIdevice\fP [\fIid\fP]
+修改磁盘标识符。若未指定 \fIid\fP，则打印当前的标识符。
+GPT 下该标识符为 UUID，MBR 下为无符号整数。
+.sp
+.TP
+\fB\-\-discard\-free\fP \fIdevice\fP
+丢弃设备上所有未使用（未分区）的扇区。
+用 \fB\-\-list\-free\fP 选项可获得空闲区域列表。
+另见 \fBblkdiscard\fP(8)。
+.sp
+.RS 4
+.br
+.B 警告
+.br
+.sp
+设备上被丢弃区域中的所有数据都将丢失！
+若不确定，请不要使用此选项。
+.sp .5v
+.RE
+.sp
+请注意，\fBfdisk\fP 中的 \*(AqT\*(Aq 命令会提供一个对话框，
+用来指定要丢弃哪些未使用区域。
+然而 \fBsfdisk\fP 总是丢弃所有未分区区域
+（除无法创建分区的区域，例如设备的起始部分）。
+.sp
+.TP
+\fB\-r\fP, \fB\-\-reorder\fP \fIdevice\fP
+重新编号各分区，按其起始偏移量排序。
+.sp
+.TP
+\fB\-s\fP, \fB\-\-show\-size\fP [\fIdevice\fP...]
+以 1024 字节为单位列出全部或指定设备的大小。
+该命令已废弃，请改用 \fBblockdev\fP(8)。
+.sp
+.TP
+\fB\-T\fP, \fB\-\-list\-types\fP
+打印当前磁盘标签或由 \fB\-\-label\fP 指定的标签所支持的全部类型。
+.sp
+.TP
+\fB\-V\fP, \fB\-\-verify\fP [\fIdevice\fP...]
+测试分区表与分区是否看起来正确。
+.sp
+.TP
+\fB\-\-relocate\fP \fIoper\fP \fIdevice\fP
+重新定位分区表头。该命令目前仅支持 GPT 头。
+参数 \fIoper\fP 可以是：
+.sp
+.RS 4
+.TP
+\fBgpt\-bak\-std\fP
+将 GPT 备份头移动到设备末尾的标准位置。
+.sp
+.TP
+\fBgpt\-bak\-mini\fP
+将 GPT 备份头移动到最后一个分区之后。
+请注意，UEFI 标准要求备份头位于设备末尾，
+分区工具可以自动把该头重新定位到符合标准的位置。
+.sp
+.RE
+.SH "选项"
+.sp
+.TP
+\fB\-a\fP, \fB\-\-append\fP
+不要创建新的分区表，只追加指定的分区。
+.sp
+请注意，在这种情况下未使用的分区可能被重用，
+尽管它并不是分区表中的最后一个分区。
+另见 \fB\-N\fP，用于指定分区表中的表项。
+.sp
+.TP
+\fB\-b\fP, \fB\-\-backup\fP
+在开始分区之前备份当前的分区表扇区。
+默认的备份文件名为 \fI~/sfdisk\-<device>\-<offset>.bak\fP；
+若要使用其他文件名，请见选项 \fB\-O\fP, \fB\-\-backup\-file\fP。
+更多细节参见\fB备份分区表\fP一节。
+.sp
+.TP
+\fB\-\-color\fP[\fB=\fP\fIwhen\fP]
+为输出着色。可选参数 \fIwhen\fP 可以是 \fBauto\fP、\fBnever\fP
+或 \fBalways\fP。若省略 \fIwhen\fP 参数，默认为 \fBauto\fP。
+颜色可以关闭；当前内置的默认值请见 \fB\-\-help\fP 输出。
+另见\fB颜色\fP一节。
+.sp
+.TP
+\fB\-f\fP, \fB\-\-force\fP
+禁用所有一致性检查。
+.sp
+.TP
+\fB\-\-Linux\fP
+已废弃并被忽略的选项。
+与 Linux（及其他现代操作系统）兼容的分区方式是默认方式。
+.sp
+.TP
+\fB\-\-lock\fP[\fB=\fP\fImode\fP]
+对其操作的设备或文件使用排他 BSD 锁。
+可选参数 \fImode\fP 可以是 \fByes\fP、\fBno\fP（或 1 和 0）
+或 \fBnonblock\fP。
+若省略 \fImode\fP 参数，默认为 \fByes\fP。
+该选项会覆盖环境变量 \fB$LOCK_BLOCK_DEVICE\fP。
+默认是完全不使用任何锁，但建议使用，
+以避免与 \fBsystemd\-udevd\fP(8) 或其他工具发生冲突。
+.sp
+.TP
+\fB\-n\fP, \fB\-\-no\-act\fP
+执行除写入设备之外的所有操作。
+.sp
+.TP
+\fB\-\-no\-reread\fP
+不要通过重读分区表的 ioctl 检查设备是否正在使用中。
+.sp
+.TP
+\fB\-\-no\-tell\-kernel\fP
+不要把分区改动通知内核。
+在已使用的磁盘上修改分区时，建议与 \fB\-\-no\-reread\fP 一起使用。
+被修改的分区不应处于使用状态（例如已被挂载）。
+.sp
+.TP
+\fB\-O\fP, \fB\-\-backup\-file\fP \fIpath\fP
+覆盖默认的备份文件名。
+请注意，设备名与偏移量总会附加在文件名之后。
+.sp
+.TP
+\fB\-\-move\-data\fP[\fB=\fP\fIpath\fP]
+在分区重新定位之后移动数据，
+例如把分区的起始位置移动到磁盘上的其他位置。
+分区大小必须保持不变，新旧位置可以重叠。
+该选项需要配合 \fB\-N\fP 选项，
+以便只对某个特定分区进行处理。
+.sp
+可选的 \fIpath\fP 指定日志文件名。
+该日志文件包含对分区数据的所有读/写操作信息。
+把 "@default" 作为 \fIpath\fP 会强制 \fBsfdisk\fP
+使用 \fI~/sfdisk\-<devname>.move\fP 作为日志。
+自 v2.35 起该日志为可选项。
+.sp
+请注意，该操作有风险且不是原子性的。
+\fB不要忘记备份你的数据！\fP
+.sp
+另见 \fB\-\-move\-use\-fsync\fP。
+.sp
+在下面的例子中，第一条命令在第一个分区之前创建 100MiB 的空闲区
+并移动其中的数据（例如文件系统）；
+下一条命令用空闲空间创建新分区（偏移量为 2048）；
+最后一条命令重新排序分区以匹配磁盘顺序
+（原来的 sdc1 将变成 sdc2）。
+.RS 3
+.ll -.6i
+.sp
+\fBecho \*(Aq+100M,\*(Aq | sfdisk \-\-move\-data /dev/sdc \-N 1\fP
+.sp
+\fBecho \*(Aq2048,\*(Aq | sfdisk /dev/sdc \-\-append\fP
+.sp
+\fBsfdisk /dev/sdc \-\-reorder\fP
+.br
+.RE
+.ll
+.sp
+.TP
+\fB\-\-move\-use\-fsync\fP
+通过 \fB\-\-move\-data\fP 把数据移动到新位置之后，
+每次写入都使用 \fBfsync\fP(2) 系统调用。
+.sp
+.TP
+\fB\-o\fP, \fB\-\-output\fP \fIlist\fP
+指定要打印的输出列。
+用 \fB\-\-help\fP 可获得所有支持的列的列表。
+.sp
+若 \fIlist\fP 以 \fI+list\fP 的形式给出（例如 \fB\-o +UUID\fP），
+则默认的列列表会被扩展。
+.sp
+.TP
+\fB\-q\fP, \fB\-\-quiet\fP
+抑制额外的信息消息。
+.sp
+.TP
+\fB\-\-sector\-size\fP \fIsectorsize\fP
+指定磁盘的扇区大小。有效值为 512、1024、2048 和 4096。
+内核了解常规块设备的扇区大小。
+仅在非常老的内核上、处理磁盘映像时，
+或需要覆盖内核默认扇区大小时才使用该选项。
+自 util\-linux\-2.17 起，\fBfdisk\fP 区分逻辑扇区大小与物理扇区大小。
+该选项会把两种扇区大小都改为指定的 \fIsectorsize\fP。
+.sp
+.TP
+\fB\-u\fP, \fB\-\-unit S\fP
+已废弃的选项。仅支持扇区单位。
+使用 \fB\-\-show\-size\fP 命令时不支持该选项。
+.sp
+.TP
+\fB\-X\fP, \fB\-\-label\fP \fItype\fP
+指定磁盘标签类型（例如 \fBdos\fP、\fBgpt\fP 等）。
+若不给出该选项，\fBsfdisk\fP 默认为使用现有标签；
+但若设备上尚无标签，则类型默认为 \fBdos\fP。
+默认标签或当前标签可由脚本头行 "label: <name>" 覆盖。
+\fB\-\-label\fP 选项并不强制 \fBsfdisk\fP 创建空磁盘标签
+（见下文的\fB空磁盘标签\fP一节）。
+.sp
+.TP
+\fB\-Y\fP, \fB\-\-label\-nested\fP \fItype\fP
+强制编辑嵌套的磁盘标签。主磁盘标签必须已经存在。
+该选项允许编辑设备上 GPT 的混合/保护性 MBR 等内容。
+.sp
+.TP
+\fB\-w\fP, \fB\-\-wipe\fP \fIwhen\fP
+从设备上擦除文件系统、RAID 和分区表签名，以避免可能的冲突。
+参数 \fIwhen\fP 可以是 \fBauto\fP、\fBnever\fP 或 \fBalways\fP。
+不给出该选项时默认为 \fBauto\fP，
+此时仅在交互模式下才擦除签名；
+但旧分区表签名除外，当参数 \fIwhen\fP 不是 \fBnever\fP 时，
+在创建新分区表之前总是会被擦除。
+\fBauto\fP 模式也不会擦除第一个扇区（引导扇区），
+必须使用 \fBalways\fP 模式才能擦除该区域。
+在任何情况下，检测到的签名都会在创建新分区表之前
+以警告消息报告。另见 \fBwipefs\fP(8) 命令。
+.sp
+.TP
+\fB\-W\fP, \fB\-\-wipe\-partitions\fP \fIwhen\fP
+从新建的分区上擦除文件系统、RAID 和分区表签名，
+以避免可能的冲突。
+参数 \fIwhen\fP 可以是 \fBauto\fP、\fBnever\fP 或 \fBalways\fP。
+不给出该选项时默认为 \fBauto\fP，
+此时仅在交互模式下并经用户确认后才擦除签名。
+在任何情况下，检测到的签名都会在新建分区之后以警告消息报告。
+另见 \fBwipefs\fP(8) 命令。
+.sp
+.TP
+\fB\-v\fP, \fB\-\-version\fP
+显示版本信息并退出。
+.sp
+.TP
+\fB\-h\fP, \fB\-\-help\fP
+显示帮助信息并退出。
+.SH "输入格式"
+.sp
+\fBsfdisk\fP 支持两种输入格式以及通用头行。
+.SS "头行"
+.sp
+可选的头行给出适用于整个分区表的通用信息。
+头行格式为：
+.sp
+\fB<name>: <value>\fP
+.sp
+当前可识别的头行为：
+.sp
+.RS 4
+.TP
+\fBunit\fP
+指定分区单位。唯一支持的单位是 \fBsectors\fP。
+.sp
+.TP
+\fBlabel\fP
+指定分区表类型。例如 \fBdos\fP 或 \fBgpt\fP。
+.sp
+.TP
+\fBlabel\-id\fP
+指定分区表标识符。
+MBR 下应为十六进制数（带 0x 前缀），GPT 下应为 UUID。
+.sp
+.TP
+\fBfirst\-lba\fP
+指定 GPT 分区的第一个可用扇区。
+若脚本与设备的扇区大小不同，则该头行被忽略，
+此时 \fBsfdisk\fP 使用该标签特有的默认值。
+.sp
+.TP
+\fBlast\-lba\fP
+指定 GPT 分区的最后一个可用扇区。
+若脚本与设备的扇区大小不同，则该头行被忽略，
+此时 \fBsfdisk\fP 使用该标签特有的默认值。
+若指定了 \fB\-\-force\fP，则 last\-lba 头行被忽略，
+从而使脚本可用于容量不同的磁盘。
+.sp
+.TP
+\fBtable\-length\fP
+指定 GPT 分区的最大数目。
+.sp
+.TP
+\fBgrain\fP
+指定用于计算分区对齐的最小字节数。
+默认为 1MiB，强烈建议使用默认值。
+若不确定，请勿修改该变量。
+.sp
+.TP
+\fBsector\-size\fP
+指定输入中所用的扇区大小。
+\fBsfdisk\fP 内部始终使用内核为该块设备提供的设备扇区大小，
+或用户在命令行上指定的大小（见 \fB\-\-sector\-size\fP）。
+自 2.39 版起，若 \fBsector\-size\fP 头行与设备扇区大小不同，
+\fBsfdisk\fP 会根据输入重新计算大小。
+.sp
+.RE
+.sp
+请注意，只有在输入中指定第一个分区之前才能使用头行。
+.SS "未命名字段格式"
+.RS 3
+.ll -.6i
+.sp
+\fIstart size type bootable\fP
+.br
+.RE
+.ll
+.sp
+其中每一行填写一个分区描述符。
+.sp
+字段之间以空白、逗号（推荐）或分号分隔，
+其后可以跟空白；开头和结尾的空白会被忽略。
+数字可以是八进制、十进制或十六进制，默认为十进制。
+当某个字段缺失、为空或写作 \*(Aq\-\*(Aq 时使用默认值。
+但当给出 \fB\-N\fP 选项（修改单个分区）时，
+每个字段的默认值就是它原先的值。
+.sp
+\fIstart\fP 的默认值是按设备 I/O 限制对齐后的第一个未分配扇区。
+第一个分区的默认起始偏移量为 1 MiB。
+若偏移量后跟乘法后缀（KiB、MiB、GiB、TiB、PiB、EiB、ZiB 和 YiB），
+则该数字被解释为以字节计的偏移量。
+自 v2.38 起，当给出 \fB\-N\fP 选项（修改单个分区）时，
+可使用 \*(Aq+\*(Aq，通过移动分区起始位置来扩大分区，
+前提是分区之前存在空闲空间。
+.sp
+\fIsize\fP 的默认值表示"尽可能大"，
+即直到下一个分区或设备末尾。
+数字参数默认被解释为扇区数；
+但若大小后跟乘法后缀（KiB、MiB、GiB、TiB、PiB、EiB、ZiB 和 YiB），
+则该数字被解释为以字节计的分区大小，并按设备 I/O 限制对齐。
+可以用 \*(Aq+\*(Aq 代替数字，以尽可能扩大分区。
+请注意，对新分区而言 \*(Aq+\*(Aq 等价于默认行为；
+已有分区则会按需要调整大小。
+.sp
+分区 \fItype\fP 对 MBR (DOS) 以十六进制给出（0x 前缀可选），
+对 GPT 以 GUID 字符串给出，也可以是简写或别名。
+建议 MBR 十六进制码使用两个字母，
+以避免已废弃的简写 \*(AqE\*(Aq 与 MBR 十六进制码 0E 冲突。
+为保持向后兼容，\fBsfdisk\fP 在分区脚本中会首先尝试把
+\fItype\fP 解释为简写，
+尽管在其他场合（例如 \fB\-\-part\-type\fP 命令）
+它把简写作为最后的选择。
+.sp
+自 v2.36 起，libfdisk 支持把分区类型别名作为简写的扩展。
+别名是一个简单可读的单词（例如 "linux"）。
+.sp
+自 v2.37 起，libfdisk 支持在输入中使用分区类型名称，
+忽略字符大小写以及名称中所有非字母数字、非数字字符
+（例如 "Linux /usr x86" 与 "linux usr\-x86" 相同）。
+.sp
+支持的简写与别名：
+.sp
+.RS 4
+.TP
+\fBL \- alias \*(Aqlinux\*(Aq\fP
+Linux；对 MBR 表示 83，对 GPT 表示
+0FC63DAF\-8483\-4772\-8E79\-3D69D8477DE4。
+.sp
+.TP
+\fBS \- alias \*(Aqswap\*(Aq\fP
+交换区；对 MBR 表示 82，对 GPT 表示
+0657FD6D\-A4AB\-43C4\-84E5\-0933C84B4F4F。
+.sp
+.TP
+\fBEx \- alias \*(Aqextended\*(Aq\fP
+MBR 扩展分区；对 MBR 表示 05。
+原简写 \*(AqE\*(Aq 因与 MBR 分区类型 0x0E 冲突而已废弃。
+.sp
+.TP
+\fBH \- alias \*(Aqhome\*(Aq\fP
+主分区（home）；对 GPT 表示
+933AC7E1\-2EB4\-4F13\-B844\-0E14E2AEF915。
+.sp
+.TP
+\fBU \- alias \*(Aquefi\*(Aq\fP
+EFI 系统分区；对 MBR 表示 EF，对 GPT 表示
+C12A7328\-F81F\-11D2\-BA4B\-00A0C93EC93B。
+.sp
+.TP
+\fBR \- alias \*(Aqraid\*(Aq\fP
+Linux RAID；对 MBR 表示 FD，对 GPT 表示
+A19D880F\-05FC\-4D3B\-A006\-743F0F84911E。
+.sp
+.TP
+\fBV \- alias \*(Aqlvm\*(Aq\fP
+LVM；对 MBR 表示 8E，对 GPT 表示
+E6D6D379\-F507\-44C2\-A23C\-238F2A3DF928。
+.sp
+.RE
+.sp
+\fItype\fP 的默认值是 \fIlinux\fP。
+.sp
+表示 Linux 扩展分区的简写 \*(AqX\*(Aq (85) 已废弃，
+请改用 \*(AqEx\*(Aq。
+.sp
+\fIbootable\fP 写作 [\fB*\fP|\fB\-\fP]，默认为不可启动。
+该字段的值对 Linux 无关紧要（Linux 运行时已经完成引导），
+但对某些引导加载器和其他操作系统可能起作用。
+.SS "命名字段格式"
+.sp
+该格式更易读、更稳健、更可扩展，
+并允许指定额外信息（例如 UUID）。
+建议使用该格式，让脚本更易读。
+.RS 3
+.ll -.6i
+.sp
+[\fIdevice\fP \fB:\fP] \fIname\fP[\fB=\fP\fIvalue\fP], ...
+.br
+.RE
+.ll
+.sp
+\fIdevice\fP 字段是可选的。
+\fBsfdisk\fP 从设备名中提取分区号。
+它允许以任意顺序指定分区，该功能多用于 \fB\-\-dump\fP。
+若不确定，请不要使用它。
+.sp
+\fIvalue\fP 可以放在引号之间
+（例如 name="This is partition name"）。
+字段 \fBstart=\fP 与 \fBsize=\fP
+与\fB未命名字段格式\fP一样支持 \*(Aq+\*(Aq 和 \*(Aq\-\*(Aq。
+.sp
+当前支持的字段为：
+.sp
+.RS 4
+.TP
+\fBstart=\fP\fInumber\fP
+按设备 I/O 限制对齐后的第一个未分配扇区。
+第一个分区的默认起始偏移量为 1 MiB。
+若偏移量后跟乘法后缀（KiB、MiB、GiB、TiB、PiB、EiB、ZiB 和 YiB），
+则该数字被解释为以字节计的偏移量。
+.sp
+.TP
+\fBsize=\fP\fInumber\fP
+以扇区为单位指定分区大小。
+该数字后可以跟乘法后缀（KiB、MiB、GiB、TiB、PiB、EiB、ZiB 和 YiB），
+此时被解释为以字节计的大小，并按设备 I/O 限制对齐。
+.sp
+.TP
+\fBbootable\fP
+把该分区标记为可启动。
+.sp
+.TP
+\fBattrs=\fP\fIstring\fP
+分区属性，通常是 GPT 分区属性位。
+关于 GPT 位字符串格式的更多细节，见 \fB\-\-part\-attrs\fP。
+.sp
+.TP
+\fBuuid=\fP\fIstring\fP
+GPT 分区 UUID。
+.sp
+.TP
+\fBname=\fP\fIstring\fP
+GPT 分区名。
+.sp
+.TP
+\fBtype=\fP\fIcode\fP
+MBR 分区为十六进制数（不带 0x），GPT 分区为 GUID，
+也可以是如未命名字段格式那样的简写，
+或类型名（例如 type="Linux /usr (x86)"）。
+更多细节见上文关于未命名字段格式的说明。
+为保持向后兼容，\fBId=\fP 字段含义相同。
+.sp
+.RE
+.SH "空磁盘标签"
+.sp
+\fBsfdisk\fP 默认不创建不含分区的分区表。
+默认情况下脚本中应包含带分区的行。
+空分区表必须通过不带任何分区行的脚本头行
+"label: <name>" 显式请求。例如：
+.RS 3
+.ll -.6i
+.sp
+\fBecho \*(Aqlabel: gpt\*(Aq | sfdisk /dev/sdb\fP
+.br
+.RE
+.ll
+.sp
+这会创建空的 GPT 分表。
+请注意 \fB\-\-append\fP 会禁用该功能。
+.SH "备份分区表"
+.sp
+建议保存设备的布局。\fBsfdisk\fP 支持两种方式。
+.SS "以 sfdisk 兼容格式导出"
+.sp
+使用 \fB\-\-dump\fP 命令把设备布局的描述保存到文本文件。
+该导出格式适合日后作为 \fBsfdisk\fP 的输入。例如：
+.RS 3
+.ll -.6i
+.sp
+\fBsfdisk \-\-dump /dev/sda > sda.dump\fP
+.br
+.RE
+.ll
+.sp
+日后可用如下方式恢复：
+.RS 3
+.ll -.6i
+.sp
+\fBsfdisk /dev/sda < sda.dump\fP
+.br
+.RE
+.ll
+.sp
+请注意，\fBsfdisk\fP 会完整恢复分区类型与分区 UUID。
+若把同一布局复制到不同磁盘上，这可能带来问题，
+因为系统内可能出现重复的 UUID。
+.SS "完整的二进制备份"
+.sp
+若要对保存分区表的所有扇区做完整的二进制备份，
+请使用 \fB\-\-backup\-pt\-sectors\fP 命令。
+它把这些扇区写入 \fI~/sfdisk\-<device>\-<offset>.bak\fP 文件。
+备份文件的默认名称可用 \fB\-\-backup\-file\fP 选项更改。
+备份文件只包含来自 \fIdevice\fP 的原始数据。例如：
+.RS 3
+.ll -.6i
+.sp
+\fBsfdisk \-\-backup\-pt\-sectors /dev/sda\fP
+.br
+.RE
+.ll
+.sp
+GPT 头日后可用如下方式恢复：
+.RS 3
+.ll -.6i
+.sp
+\fBdd if=~/sfdisk\-sda\-0x00000200.bak of=/dev/sda seek=$((0x00000200)) bs=1 conv=notrunc\fP
+.br
+.RE
+.ll
+.sp
+也可以使用 \fB\-\-backup\fP 选项，
+在启动后立即为其他 \fBsfdisk\fP 命令创建同样的备份。
+例如，在删除分区表中的所有分区之前备份分区表：
+.RS 3
+.ll -.6i
+.sp
+\fBsfdisk \-\-backup \-\-delete /dev/sda\fP
+.br
+.RE
+.ll
+.sp
+\fBwipefs\fP(8) 使用的是同样的备份文件概念。
+.sp
+请注意，自 2.26 版起，\fBsfdisk\fP 不再提供用于恢复扇区的
+\fB\-I\fP 选项。\fBdd\fP(1) 提供了全部所需功能。
+.SH "颜色"
+.sp
+输出的着色由 \fBterminal\-colors.d\fP(5) 功能实现。
+可以用一个空文件为 \fBsfdisk\fP 命令禁用隐式着色：
+.RS 3
+.ll -.6i
+.sp
+\fI/etc/terminal\-colors.d/sfdisk.disable\fP
+.br
+.RE
+.ll
+.sp
+或为所有工具禁用：
+.RS 3
+.ll -.6i
+.sp
+\fI/etc/terminal\-colors.d/disable\fP
+.br
+.RE
+.ll
+.sp
+自 2.41 版起，也支持 $NO_COLOR 环境变量，
+除非通过命令行选项显式启用，否则它会禁用输出着色。
+.sp
+用户专属的 \fI$XDG_CONFIG_HOME/terminal\-colors.d\fP
+或 \fI$HOME/.config/terminal\-colors.d\fP 会覆盖全局设置。
+.sp
+请注意，输出着色可能默认是启用的，
+在这种情况下 \fIterminal\-colors.d\fP 目录不必事先存在。
+.sp
+\fBsfdisk\fP 支持的逻辑颜色名称为：
+.sp
+.RS 4
+.TP
+\fBheader\fP
+输出表格的表头。
+.sp
+.TP
+\fBwarn\fP
+警告消息。
+.sp
+.TP
+\fBwelcome\fP
+欢迎消息。
+.sp
+.RE
+.SH "环境变量"
+.sp
+.RS 4
+.TP
+\fBSFDISK_DEBUG\fP=all
+启用 \fBsfdisk\fP 调试输出。
+.sp
+.TP
+\fBLIBFDISK_DEBUG\fP=all
+启用 libfdisk 调试输出。
+.sp
+.TP
+\fBLIBBLKID_DEBUG\fP=all
+启用 libblkid 调试输出。
+.sp
+.TP
+\fBLIBSMARTCOLS_DEBUG\fP=all
+启用 libsmartcols 调试输出。
+.sp
+.TP
+\fBLOCK_BLOCK_DEVICE\fP=<mode>
+使用排他 BSD 锁。模式为 "1" 或 "0"。
+更多细节见 \fB\-\-lock\fP。
+.sp
+.RE
+.SH "注意"
+.sp
+自 2.26 版起，\fBsfdisk\fP 不再提供 \fB\-R\fP 或
+\fB\-\-re\-read\fP 选项来强制内核重读分区表。
+请改用 \fBblockdev \-\-rereadpt\fP。
+.sp
+自 2.26 版起，\fBsfdisk\fP 不提供 \fB\-\-DOS\fP、\fB\-\-IBM\fP、
+\fB\-\-DOS\-extended\fP、\fB\-\-unhide\fP、\fB\-\-show\-extended\fP、
+\fB\-\-cylinders\fP、\fB\-\-heads\fP、\fB\-\-sectors\fP、
+\fB\-\-inside\-outer\fP、\fB\-\-not\-inside\-outer\fP 选项。
+.SH "示例"
+.sp
+.RS 4
+.TP
+\fBsfdisk \-\-list \-\-label\-nested=mbr /dev/sda\fP
+打印带 GPT 磁盘标签设备上的保护性 MBR。
+.sp
+.TP
+\fBecho \-e \*(Aq,10M,L\(rsn,10M,L\(rsn,+,\(rsn\*(Aq | sfdisk /dev/sdc\fP
+创建三个 Linux 分区：前两个分区使用默认起始位置、大小为 10MiB，
+最后一个分区占满设备上所有可用空间。
+.sp
+.TP
+\fBecho \-e \*(Aqsize=10M, type=L\(rsn size=10M, type=L\(rsn size=+\(rsn\*(Aq | sfdisk /dev/sdc\fP
+与上一个例子相同，但采用命名字段格式。
+.sp
+.TP
+\fBecho \-e \*(Aqtype=swap\*(Aq | sfdisk \-N 3 /dev/sdc\fP
+把第 3 个分区的类型设为 \*(Aqswap\*(Aq。
+.sp
+.TP
+\fBsfdisk \-\-part\-type /dev/sdc 3 swap\fP
+与上一个例子相同，但不使用脚本。
+.sp
+.TP
+\fBsfdisk \-\-delete /dev/sdc 2\fP
+删除第 2 个分区。
+.sp
+.TP
+\fBecho "+,+" | sfdisk \-N 3 \-\-move\-data /dev/sdc\fP
+向两个方向扩大第 3 个分区：
+移动起始位置以利用分区之前的空闲空间，
+并扩大大小以利用分区之后的全部空闲空间，同时移动分区数据。
+.sp
+.RE
+.SH "作者"
+.sp
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.sp
+当前的 \fBsfdisk\fP 实现基于 Andries E. Brouwer 的原始
+\fBsfdisk\fP。
+.SH "相关命令"
+.sp
+\fBfdisk\fP(8),
+\fBcfdisk\fP(8),
+\fBparted\fP(8),
+\fBpartprobe\fP(8),
+\fBpartx\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "issue tracker" "."
+.SH "获取途径"
+.sp
+\fBsfdisk\fP 命令是 util\-linux 软件包的一部分，可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."

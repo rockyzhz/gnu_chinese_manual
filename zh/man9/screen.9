@@ -1,0 +1,6025 @@
+.ll 140
+.TH "SCREEN" "9" "2026年12月" "GNU Screen" "终端工具"
+.ds Q \(lq
+.ds U \(rq
+.SH "名称"
+screen \- 带 VT100/ANSI 终端仿真的屏幕管理器
+.SH "概要"
+.B screen
+[
+.B \-\fIoptions\fP
+] [
+.B \fIcmd\fP
+[
+.B \fIargs\fP
+] ]
+.br
+.B screen \-r
+[[\fIpid\fP\fB.\fP]\fItty\fP[\fB.\fP\fIhost\fP]]
+.br
+.B screen \-r
+\fIsessionowner\fP\fB/\fP[[\fIpid\fP\fB.\fP]\fItty\fP[\fB.\fP\fIhost\fP]]
+.ta .5i 1.8i
+.SH "描述"
+.I Screen
+是一个全屏窗口管理器，它在多个进程（通常是交互式 shell）
+之间复用同一个物理终端。
+每个虚拟终端都提供 DEC VT100 终端的功能，此外还提供
+ISO 6429（ECMA 48、ANSI X3.64）与 ISO 2022 标准中的若干控制功能
+（例如插入/删除行，以及对多种字符集的支持）。
+每个虚拟终端都带有回滚历史缓冲区，并提供复制粘贴机制，
+可在各窗口之间移动文本区域。
+.PP
+调用
+.I screen
+时，它会创建一个带有 shell（或指定命令）的窗口，
+随后便退出前台，让你可以像平常一样使用这个程序。
+此后你可以随时创建新的（全屏）窗口并在其中运行其它程序
+（包括更多的 shell）、杀掉已有窗口、查看窗口列表、
+开关输出日志、在窗口之间复制粘贴文本、查看回滚历史、
+以任意方式在窗口间切换，等等。
+所有窗口都完全独立地运行各自的程序。
+即使某个窗口当前不可见，甚至整个
+.I screen
+会话已与用户终端分离，其中的程序仍会继续运行。
+当一个程序结束时，
+.I screen
+（默认情况下）会杀掉容纳它的窗口。
+如果该窗口在前台，显示会切换到上一个窗口；
+若已无窗口可切换，则
+.I screen
+退出。
+Shell 通常区分以登录 shell 还是子 shell 方式运行，
+除非另有说明（参见
+.I screenrc
+命令
+.IR shell ），
+Screen 会以子 shell 方式运行它们。
+.PP
+你输入的一切都会送给当前窗口中运行的程序。
+唯一的例外是用来启动窗口管理器命令的那一次按键。
+默认情况下，每条命令以 control-a（从今往后缩写为 C-a）
+开头，后面跟另一个按键。
+命令字符及全部键绑定都可以完全自定义成你喜欢的形式，
+不过它们始终是两个字符的长度。
+.PP
+.I Screen
+并不理解前缀
+\*QC-\*U
+表示控制键，虽然本手册为了易读使用了这种记法。
+请改用脱字符记法（用
+\*Q^A\*U
+代替
+\*QC-a\*U
+），例如在
+.I escape
+命令或
+\fI-e\fP
+选项的参数中。
+.I Screen
+也会以脱字符记法打印控制字符。
+.PP
+创建新窗口的标准方式是键入
+\fBC-a c\fP。
+这会创建一个运行 shell 的新窗口，并立即切换到该窗口，
+不论当前窗口中运行的进程处于何种状态。
+同理，如果你想创建一个带自定义命令的新窗口，
+可以先把该命令绑定到某个按键上（在你的 .screenrc 文件中，
+或在
+\fBC-a :\fP
+命令行中），然后像使用
+\fBC-a c\fP
+命令那样使用它。
+此外，还可以在先前创建的窗口内、从 shell 提示符下运行
+如下命令来创建新窗口：
+.IP
+screen emacs prog.c
+.PP
+这不会启动另一份
+.IR screen ，
+而是把命令名及其参数交给窗口管理器
+（由环境变量 $STY 指定），由它据此创建新窗口。
+上面的例子会启动 emacs 编辑器（编辑 prog.c）并切换到其窗口。
+注意，你无法把环境变量从调用它的 shell 传递给应用程序
+（此例中即 emacs），因为该程序是从父
+screen 进程派生而来，而不是从调用它的 shell 派生。
+.PP
+若
+.IR screen
+对
+\*Q/run/utmp\*U
+具有写权限，它会为每个窗口向该文件写入相应记录，
+并在窗口结束时删除该记录。
+这对使用 utmp 文件判断身份的
+\*Qtalk\*U、
+\*Qscript\*U、
+\*Qshutdown\*U、
+\*Qrsend\*U、
+\*Qsccs\*U
+及其它类似程序很有用。
+只要
+.I screen
+在你的终端上处于活动状态，
+该终端自身的记录就会从 utmp 文件中删除。
+另见
+\*QC-a L\*U。
+.SH "快速入门"
+在开始使用
+.I screen
+之前，你需要确认已正确选择终端类型，
+就像使用其它任何 termcap/terminfo 程序时一样
+（例如可以用
+.IR test
+来检测）。
+.PP
+如果你迫不及待想上手而不愿读太多内容，
+请记住这一条命令：
+\fBC-a ?\fP。
+键入这两个字符会显示一份可用的
+.I screen
+命令及其绑定的列表。
+每个按键都在
+\*Q默认键绑定\*U
+一节中讨论。
+手册的
+\*Q定制\*U
+一节则讲述 .screenrc 的内容。
+.PP
+如果你的终端是\*Q真正的\*U自动边界终端
+（不允许在滚动屏幕之前更新屏幕最末一个位置），
+请考虑使用将自动边界设为
+\fIoff\fP
+的终端 termcap。
+这可确保在各种情况下屏幕都得到准确而最佳的刷新。
+如今大多数终端都具备\*Q魔术\*U边界
+（自动边界加上可用的最后一列）。
+这属于 VT100 风格类型，非常适合
+.IR screen 。
+如果你只有一台\*Q真正的\*U自动边界终端，
+.I screen
+也会满意地使用它，但更新位于屏幕最末位置的字符
+可能要等到屏幕滚动、或该字符以别的方式移到安全位置
+之后才成为可能。
+使用具备插入字符能力的终端可以缩短这一延迟。
+.SH "命令行选项"
+Screen 有下列命令行选项：
+.TP 5
+.B \-a
+在每个窗口的 termcap 中包含
+\fI所有\fP
+能力（有少量例外），
+即使
+.I screen
+必须重画显示的某些部分来实现某项功能。
+.TP 5
+.B \-A
+把所有窗口的大小调整为当前终端的大小。
+默认情况下，
+.I screen
+在连接到可调整大小的终端时
+（描述中含有
+\*QWS\*U
+的终端，例如 suncmd 或某些 xterm）
+会尝试恢复其原有的窗口尺寸。
+.TP 5
+.BI "\-c " file
+把默认配置文件
+\*Q$HOME/.screenrc\*U
+覆盖为
+\fIfile\fP。
+.TP 5
+.BR \-d | \-D " [" \fIpid.tty.host\fR ]
+不启动
+.IR screen ，
+而是分离别处正在运行的
+.I screen
+会话。
+其效果等同于在
+.IR screen '
+的控制终端上键入
+\*QC-a d\*U。
+\fB\-D\fP
+等价于电源分离键。
+若没有可分离的会话，该选项被忽略。
+与
+\fB\-r\fP/\fB\-R\fP
+选项组合使用可获得更强的效果：
+.TP 8
+.B \-d \-r
+重新挂接一个会话，必要时先将其分离。
+.TP 8
+.B \-d \-R
+重新挂接一个会话，必要时先将其分离甚至创建它。
+.TP 8
+.B \-d \-RR
+重新挂接一个会话，必要时先将其分离或创建它。
+若有多个会话可用，使用第一个会话。
+.TP 8
+.B \-D \-r
+重新挂接一个会话。
+必要时先将其分离并在远端注销。
+.TP 8
+.B \-D \-R
+立刻在此挂接。
+具体来说：若有一个会话正在运行，则重新挂接；
+必要时先将其分离并在远端注销；
+若它并未运行，则创建它并通知用户。
+这是作者最常用的方式。
+.TP 8
+.B \-D \-RR
+立刻在此挂接。
+不管那究竟是什么意思，直接照做就是。
+.IP "" 5
+注意：始终值得用
+\*Qscreen \-list\*U
+检查你的会话状态。
+.TP 5
+.BI "\-e " xy
+指定命令字符为
+\fIx\fP
+，以及生成字面命令字符的字符为
+\fIy\fP
+（在命令字符之后键入时生效）。
+默认值为
+\*QC-a\*U
+和
+\&'a\&'，
+可写作
+\*Q-e^Aa\*U
+来指定。
+创建
+.I screen
+会话时，该选项设置默认命令字符。
+在多用户会话中，所有加入的用户都以此命令字符开始。
+但当挂接到已在运行的会话时，该选项只改变挂接用户的命令字符。
+该选项分别等价于
+\*Qdefescape\*U
+或
+\*Qescape\*U
+命令。
+.TP 5
+.BR \-f\fP ", " \-fn ", and " \-fa
+打开、关闭流控，或设置为\*Q自动切换模式\*U。
+这也可以通过 .screenrc 命令
+\*Qdefflow\*U
+定义。
+.TP 5
+.BI "\-h " num
+指定回滚历史缓冲区的高度为
+\fInum\fP
+行。
+.TP 5
+.B \-i
+在流控打开时，使中断键（通常是 C-c）
+立即中断显示。
+细节参见 .screenrc 命令
+\*Qdefflow\*U。
+不建议使用该选项。
+.TP 5
+.BR \-l " and " \-ln
+打开或关闭登录模式（用于更新 /run/utmp）。
+这也可以通过 .screenrc 命令
+\*Qdeflogin\*U
+定义。
+.TP 5
+.BR \-ls " [" \fImatch ]
+.PD 0
+.TP 5
+.BR \-list " [" \fImatch ]
+.PD
+不启动
+.IR screen ，
+而是打印一份
+.I pid.tty.host
+字符串及创建时间戳，用以标识你的
+.I screen
+会话。
+标记为
+\&'detached\&'
+的会话可以用
+\*Qscreen \-r\*U
+恢复。
+标记为
+\&'attached\&'
+的会话正在运行并拥有控制终端。
+若会话以多用户模式运行，则标记为
+\&'multi\&'。
+标记为
+\&'unreachable\&'
+的会话要么位于另一台主机上，要么是\&'dead\&'。
+当一个不可达会话的名称与本地主机名相符，
+或与指定参数（如果有）相符时，该会话被视为已死。
+如何构造匹配，请参见
+\fB-r\fP
+标志的说明。
+标记为
+\&'dead\&'
+的会话应当彻底检查并清除。
+若不确定，请询问系统管理员。
+用
+\fB-wipe\fP
+选项删除会话。
+.TP 5
+.B \-L
+指示
+.I screen
+为窗口打开自动输出日志。
+.TP 5
+.BI "\-Logfile " file
+默认的日志文件名是
+\*Qscreenlog.0\*Q。
+可以用
+\*Q-Logfile\*Q
+选项设置新的日志文件名。
+.TP 5
+.B \-m
+使
+.I screen
+忽略 $STY 环境变量。
+使用
+\*Qscreen \-m\*U
+时，无论
+.I screen
+是否从另一个
+.I screen
+会话中调用，都会强制创建新会话。
+该标志与
+\&'\-d\&'
+选项结合时有特殊含义：
+.TP 8
+.B \-d \-m
+以
+\*Qdetached\*U
+模式启动
+.I screen。
+这会创建一个新会话但不挂接到它。
+这适用于系统启动脚本。
+.TP 8
+.B \-D \-m
+同样以
+\*Qdetached\*U
+模式启动 screen，但不派生新进程。
+会话终止时该命令退出。
+.TP 5
+.B \-O
+为你的终端选择一种最佳输出模式，而不是真正的 VT100 仿真
+（仅影响没有
+\&'LP\&'
+的自动边界终端）。
+这也可以在 .screenrc 中通过
+\*Qtermcap\*U
+命令指定
+\&'OP\&'
+来设置。
+.TP 5
+.BI "\-p " number_or_name|-|=|+
+预选一个窗口。
+当你想重新挂接到某个特定窗口，
+或想通过
+\*Q-X\*U
+选项向某个特定窗口发送命令时，这很有用。
+与 screen 的 select 命令一样，
+\*Q-\*U
+选择空白窗口。
+作为重新挂接的特殊情形，
+\*Q=\*U
+会在空白窗口上弹出窗口列表，而
+\*Q+\*U
+则会创建一个新窗口。
+若找不到指定的窗口，该命令不会执行。
+.TP 5
+.B \-q
+禁止打印错误信息。
+与
+\*Q-ls\*U
+结合使用时，退出值如下：
+9 表示目录中没有会话；
+10 表示目录中有正在运行但不可挂接的会话；
+11（或更大）表示有 1 个（或更多）可用会话。
+与
+\*Q-r\*U
+结合使用时，退出值如下：
+10 表示没有可恢复的会话；
+12（或更大）表示有 2 个（或更多）可恢复的会话，
+你应当指定要选择哪一个。
+在所有其他情形下，
+\*Q-q\*U
+不起作用。
+.TP 5
+.B \-Q
+现在可以用此标志从远程会话查询某些命令，
+例如
+\*Qscreen \-Q windows\*U。
+这些命令会把响应发送到查询进程的 stdout。
+若命令中存在错误，查询进程将以非零状态退出。
+目前可查询的命令有：
+ \fBecho\fP
+ \fBinfo\fP
+ \fBlastmsg\fP
+ \fBnumber\fP
+ \fBselect\fP
+ \fBtime\fP
+ \fBtitle\fP
+ \fBwindows\fP
+.TP 5
+.BR \-r " [" \fIpid.tty.host ]
+.PD 0
+.TP 5
+.BR \-r " \fIsessionowner/[" \fIpid.tty.host ]
+.PD
+恢复一个已分离的
+.I screen
+会话。
+除与
+\fB\-d\fP/\fB\-D\fP
+的组合外，不能指定其它选项，
+不过可能需要加上
+[\fIpid.\fP]\fItty.host\fP
+这样的前缀，以区分多个已分离的
+.I screen
+会话。
+第二种形式用于连接以多用户模式运行的另一个用户的 screen 会话，
+它表示 screen 应当在另一个用户的目录中查找会话。
+这需要 setuid-root 权限。
+.TP 5
+.B \-R
+仅当要挂接的会话唯一明确时才恢复 screen，
+通常是指只有一个
+.I screen
+处于分离状态时。
+否则会列出可用会话。
+.B \-RR
+尝试恢复它所找到的创建时间最晚的已分离
+.I screen
+会话。
+若成功，其它所有命令行选项均被忽略。
+若不存在已分离的会话，则使用指定的选项启动一个新会话，
+就像没有指定
+.B \-R
+一样。
+当
+.I screen
+以登录 shell 运行时，该选项默认为开启
+（实际上此时 screen 使用
+\*Q\-xRR\*U
+）。
+与
+\fB\-d\fP/\fB\-D\fP
+选项的组合参见该处。
+.B 注意：
+基于时间的会话选择是 Debian 的增补。
+.TP 5
+.BI "\-s " program
+把默认 shell 设为指定的程序，
+而不是环境变量 $SHELL 中的值
+（若未定义则为
+\*Q/bin/sh\*U
+）。
+这也可以通过 .screenrc 命令
+\*Qshell\*U
+定义。
+参见该处。
+.TP 5
+.BI "\-S " sessionname
+创建新会话时，可用该选项为会话指定一个有意义的名称。
+该名称用于标识
+\*Qscreen \-list\*U
+和
+\*Qscreen \-r\*U
+操作中的会话。
+它取代默认的
+[\fItty.host\fP]
+后缀。
+该名称长度不应超过 80 个符号。
+.TP 5
+.BI "\-t " name
+为默认 shell 或指定程序设置标题（又称 a.\|.\|a.）。
+另见 .screenrc 命令
+\*Qshelltitle\*U。
+.TP 5
+.BI "\-T " term
+用指定的 term 设置 $TERM 环境变量，
+而不是使用默认的
+\fBscreen\fP。
+.TP 5
+.B \-U
+以 UTF-8 模式运行 screen。
+该选项告诉 screen：你的终端发送并能理解 UTF-8 编码的字符。
+它同时把新窗口的默认编码设为
+\&'utf8\&'。
+.TP 5
+.B \-v
+打印版本号。
+.TP 5
+.BR \-wipe " [" \fImatch ]
+作用与
+\*Qscreen \-ls\*U
+相同，但它会删除已销毁的会话，
+而不是把它们标记为
+\&'dead\&'。
+当一个不可达会话的名称与本地主机名相符，
+或与显式给出的参数（如果有）相符时，该会话被视为已死。
+如何构造匹配，请参见
+\fB-r\fP
+标志的说明。
+.TP 5
+.B \-x
+挂接到一个未分离的
+.I screen
+会话（多显示模式）。
+.I Screen
+拒绝从其自身内部挂接。
+但在层叠多个 screen 时，检测不到循环；请当心。
+.TP 5
+.B \-X
+把指定命令发送给正在运行的 screen 会话。
+如果你有多个 screen 会话在运行，
+可以用
+\fB-S\fP
+选项指定要使用的 screen 会话。
+可以用
+\fB-d\fP
+或
+\fB-r\fP
+选项让 screen 只查找已挂接或已分离的 screen 会话。
+注意，若会话受密码保护，该命令不起作用。
+.TP 5
+.B \-4
+只把主机名解析为 IPv4 地址。
+.TP 5
+.B \-6
+只把主机名解析为 IPv6 地址。
+.SH "默认键绑定"
+.ta 12n 26n
+如前所述，每条
+.I screen
+命令都由
+\*QC-a\*U
+加上另一个字符构成。
+为方便起见，所有绑定到小写字母的命令
+也绑定了相应的控制字符形式
+（\*QC-a a\*U
+除外，见下文），
+因此
+\*QC-a c\*U
+与
+\*QC-a C-c\*U
+都可用来创建窗口。
+关于该命令的说明参见
+\*Q定制\*U
+一节。
+.PP
+下表列出默认键绑定。
+含有多个按键条目的方框中，末尾的逗号只是分隔符，
+不属于绑定本身。
+.TP 12n
+\fBC-a \&'\fP
+\fBselect\fP
+提示输入窗口名或编号以切换过去。
+.TP 12n
+\fBC-a \[dq]\fP
+\fBwindowlist -b\fP
+显示所有窗口的列表供选择。
+.TP 12n
+\fBC-a \fIdigit\fP
+\fBselect 0-9\fP
+切换到编号为 0 \- 9 的窗口。
+.TP 12n
+\fBC-a -\fP
+\fBselect -\fP
+切换到编号为 0 \- 9 的窗口，或切换到空白窗口。
+.TP 12n
+\fBC-a tab\fP
+\fBfocus\fP
+把输入焦点切换到下一个区域。
+另见
+\fIsplit、remove、only\fP。
+.TP 12n
+\fBC-a C-a\fP
+\fBother\fP
+切换到先前显示过的窗口。
+注意，除非被覆盖，该绑定默认为连按两次命令字符。
+例如，若你使用选项
+\*Q\fB\-e]x\fP\*U，
+该命令变为
+\*Q]]\*U。
+.TP 12n
+\fBC-a a\fP
+\fBmeta\fP
+把命令字符（C-a）发送给窗口。
+参见
+\fIescape\fP
+命令。
+.TP 12n
+\fBC-a A\fP
+\fBtitle\fP
+允许用户为当前窗口输入一个名称。
+.TP 12n
+\fBC-a b\fP
+\fBC-a C-b\fP
+\fBbreak\fP
+向窗口发送 break。
+.TP 12n
+\fBC-a B\fP
+\fBpow_break\fP
+重新打开终端行并发送 break。
+.TP 12n
+\fBC-a c\fP
+\fBC-a C-c\fP
+\fBscreen\fP
+创建一个带 shell 的新窗口并切换到该窗口。
+.TP 12n
+\fBC-a C\fP
+\fBclear\fP
+清屏。
+.TP 12n
+\fBC-a d\fP
+\fBC-a C-d\fP
+\fBdetach\fP
+把
+.I screen
+从本终端分离。
+.TP 12n
+\fBC-a D D\fP
+\fBpow_detach\fP
+分离并注销。
+.TP 12n
+\fBC-a f\fP
+\fBC-a C-f\fP
+\fBflow\fP
+在
+\fIon\fP、
+\fIoff\fP
+和
+\fIauto\fP
+之间切换流控。
+.TP 12n
+\fBC-a F\fP
+\fBfit\fP
+把窗口调整到当前区域的大小。
+.TP 12n
+\fBC-a C-g\fP
+\fBvbell\fP
+切换
+.I screen
+的可视响铃模式。
+.TP 12n
+\fBC-a h\fP
+\fBhardcopy\fP
+把当前窗口的硬拷贝写入文件
+\*Qhardcopy.\fIn\fP\*U。
+.TP 12n
+\fBC-a H\fP
+\fBlog\fP
+开始/结束把当前窗口记录到文件
+\*Qscreenlog.\fIn\fP\*U。
+.TP 12n
+\fBC-a i\fP
+\fBC-a C-i\fP
+\fBinfo\fP
+显示该窗口的信息。
+.TP 12n
+\fBC-a k\fP
+\fBC-a C-k\fP
+\fBkill\fP
+销毁当前窗口。
+.TP 12n
+\fBC-a l\fP
+\fBC-a C-l\fP
+\fBredisplay\fP
+完全刷新当前窗口。
+.TP 12n
+\fBC-a L\fP
+\fBlogin\fP
+切换本窗口的登录槽位。
+仅当
+.I screen
+被配置为更新 utmp 数据库时才可用。
+.TP 12n
+\fBC-a m\fP
+\fBC-a C-m\fP
+\fBlastmsg\fP
+重复显示消息行上最后一条消息。
+.TP 12n
+\fBC-a M\fP
+\fBmonitor\fP
+切换对当前窗口的监控。
+.TP 12n
+\fBC-a space\fP
+\fBC-a n\fP
+\fBC-a C-n\fP
+\fBnext\fP
+切换到下一个窗口。
+.TP 12n
+\fBC-a N\fP
+\fBnumber\fP
+显示当前窗口的编号（及标题）。
+.TP 12n
+\fBC-a backspace\fP
+\fBC-a C-h\fP
+\fBC-a p\fP
+\fBC-a C-p\fP
+\fBprev\fP
+切换到上一个窗口（与
+\fBC-a n\fP
+相反）。
+.TP 12n
+\fBC-a q\fP
+\fBC-a C-q\fP
+\fBxon\fP
+向当前窗口发送 control-q。
+.TP 12n
+\fBC-a Q\fP
+\fBonly\fP
+删除除当前区域以外的所有区域。
+另见
+\fIsplit、remove、focus\fP。
+.TP 12n
+\fBC-a r\fP
+\fBC-a C-r\fP
+\fBwrap\fP
+切换当前窗口的换行设置
+（打开或关闭当前窗口的自动边界）。
+.TP 12n
+\fBC-a s\fP
+\fBC-a C-s\fP
+\fBxoff\fP
+向当前窗口发送 control-s。
+.TP 12n
+\fBC-a S\fP
+\fBsplit\fP
+把当前区域水平分成两个新区域。
+另见
+\fIonly、remove、focus\fP。
+.TP 12n
+\fBC-a t\fP
+\fBC-a C-t\fP
+\fBtime\fP
+显示系统信息。
+.TP 12n
+\fBC-a v\fP
+\fBversion\fP
+显示版本与编译日期。
+.TP 12n
+\fBC-a C-v\fP
+\fBdigraph\fP
+进入 digraph（双字符输入）模式。
+.TP 12n
+\fBC-a w\fP
+\fBC-a C-w\fP
+\fBwindows\fP
+显示窗口列表。
+.TP 12n
+\fBC-a W\fP
+\fBwidth\fP
+在 80/132 列之间切换。
+.TP 12n
+\fBC-a x\fP 或 \fBC-a C-x\fP
+\fBlockscreen\fP
+锁定本终端。
+.TP 12n
+\fBC-a X\fP
+\fBremove\fP
+杀掉当前区域。
+另见
+\fIsplit、only、focus\fP。
+.TP 12n
+\fBC-a z\fP
+\fBC-a C-z\fP
+\fBsuspend\fP
+挂起
+.IR screen 。
+你的系统必须支持 BSD 风格的作业控制。
+.TP 12n
+\fBC-a Z\fP
+\fBreset\fP
+把虚拟终端复位到其\*Q上电\*U默认值。
+.TP 12n
+\fBC-a .\fP
+\fBdumptermcap\fP
+写出一个
+\*Q.termcap\*U
+文件。
+.TP 12n
+\fBC-a ?\fP
+\fBhelp\fP
+显示键绑定。
+.TP 12n
+\fBC-a \e\fP
+\fBquit\fP
+杀掉所有窗口并终止
+.IR screen 。
+.TP 12n
+\fBC-a :\fP
+\fBcolon\fP
+进入命令行模式。
+.TP 12n
+\fBC-a [\fP
+\fBC-a C-[\fP
+\fBC-a esc\fP
+\fBcopy\fP
+进入复制/回滚模式。
+.TP 12n
+\fBC-a C-]\fP
+\fBC-a ]\fP
+\fBpaste .\fP
+把粘贴缓冲区的内容写入当前窗口的 stdin 队列。
+.TP 12n
+\fBC-a {\fP
+\fBC-a }\fP
+\fBhistory\fP
+复制并粘贴先前的一行（命令）行。
+.TP 12n
+\fBC-a >\fP
+\fBwritebuf\fP
+把粘贴缓冲区写入文件。
+.TP 12n
+\fBC-a <\fP
+\fBreadbuf\fP
+把屏幕交换文件读入粘贴缓冲区。
+.TP 12n
+\fBC-a =\fP
+\fBremovebuf\fP
+删除
+\fBC-a <\fP
+和
+\fPC-a >\fP
+所用的文件。
+.TP 12n
+\fBC-a ,\fP
+\fBlicense\fP
+显示
+.I screen
+的来源、去向，以及你为何可以使用它。
+.TP 12n
+\fBC-a _\fP
+\fBsilence\fP
+开始/停止监控当前窗口的空闲状态。
+.TP 12n
+\fBC-a |\fP
+\fBsplit -v\fP
+把当前区域垂直分成两个新区域。
+.TP 12n
+\fBC-a *\fP
+\fBdisplays\fP
+列出当前所有已挂接的显示。
+.SH "定制"
+\*Qsocket 目录\*U
+默认为 $HOME/.screen，或 /tmp/screens，
+最好是编译时选定的 /run/screen。
+若
+.I screen
+以 setuid-root 安装，管理员应当用合适的
+（未挂载于 NFS 上的）socket 目录来编译
+.I screen。
+若
+.I screen
+不是以 setuid-root 运行，用户可以在环境变量 $SCREENDIR
+中指定任意一个模式为 700 的目录。
+.PP
+调用
+.I screen
+时，它会执行
+\*Q/etc/screenrc\*U
+和用户主目录下的
+\*Q.screenrc\*U
+文件中的初始化命令。
+这些是\*Q程序员默认值\*U，
+可以按下列方式覆盖：
+对于全局 screenrc 文件，
+.I screen
+会查找环境变量 $SYSSCREENRC
+（该覆盖功能可能在编译时被禁用）；
+用户专用的 screenrc 文件在 $SCREENRC 中查找，
+然后是 $HOME/.screenrc。
+命令行选项
+\fB\-c\fP
+的优先级高于上述用户 screenrc 文件。
+.PP
+这些文件中的命令用于设置选项、把功能绑定到按键，
+以及在你的
+.I screen
+会话开始时自动建立一个或多个窗口。
+命令每行一条，空行被忽略。
+命令的参数以制表符或空格分隔，
+也可以用单引号或双引号括起来。
+\&'#\&'
+使其余部分成为注释，但在引号内除外。
+无法理解的行会给出警告并被忽略。
+命令中可以包含对环境变量的引用，
+语法类似 shell 的 "$VAR " 或 "${VAR}"。
+注意，这会与早期版本的
+.I screen
+不兼容，
+因为现在若不做变量替换，'$' 字符必须用 '\e' 保护。
+单引号中的字符串同样受到保护，不作变量替换。
+.PP
+screen 发行版随附两个作为示例的配置文件：
+\*Qetc/screenrc\*U
+和
+\*Qetc/etcscreenrc\*U。
+它们包含了许多命令的有用示例。
+.PP
+也可以\&'在线\&'进行定制。
+要进入命令模式，请键入
+\&'C-a :\&'。
+注意，以
+\*Qdef\*U
+开头的命令修改默认值，
+而其它命令修改当前设置。
+.PP
+可用命令如下：
+.TP
+.BI acladd " usernames " \fR[\fP crypted-pw \fR]\fR
+.TP
+.BI addacl " usernames"
+.RS 0
+.PP
+允许用户完全访问此 screen 会话。
+\fIUsernames\fP 可以是一个用户，也可以是用逗号分隔的用户列表。
+该命令允许用户连接到该
+.I screen
+会话，其作用等同于执行
+“aclchg \fIusernames\fP +rwx \&"#?\&"”。
+要添加一个访问受限的用户，请使用下面的 “aclchg” 命令。
+如果提供了可选的第二个参数，它应当是为指定用户设置的加密口令。
+“Addacl” 是 “acladd” 的同义词。
+仅限多用户模式。
+.RE
+.TP
+.BI aclchg " usernames permbits list"
+.TP
+.BI chacl " usernames permbits list"
+.RS 0
+.PP
+更改逗号分隔的用户列表的权限。权限位用 “r”、“w” 和 “x” 表示。
+前缀 “+” 表示授予该权限，前缀 “\-” 表示取消该权限。
+第三个参数是命令和/或窗口的逗号分隔列表
+（窗口可以用编号或标题来指定）。
+特殊列表 “#” 指向所有窗口，“?” 指向所有命令。
+如果 \fIusernames\fP 只含一个 “*”，则所有已知用户都会受到影响。
+.PP
+当用户对某条命令拥有 “x” 位时，该命令就可以被执行。
+当用户设置了某个窗口的 “w” 位，且没有其他用户
+取得该窗口的写锁时，用户可以向该窗口输入内容。
+其它权限位目前被忽略。
+要从另一个用户手中收回窗口 2 的写锁：
+“aclchg \fIusername\fP \-w+w 2”。
+要允许以只读方式访问会话：“aclchg \fIusername\fP
+\-w \&"#\&"”。一旦某个用户的名字为
+.I screen
+所知，他就可以连接到该会话，并且（默认情况下）
+对所有命令和窗口拥有完整权限。
+acl 命令（“at” 等）的执行权限也应被取消，
+否则该用户可能重新获得写权限。
+特殊用户名
+.B nobody
+的权限无法更改（参见 \*Qsu\*U 命令）。
+“Chacl” 是 “aclchg” 的同义词。
+仅限多用户模式。
+.RE
+.TP
+.BI acldel " username"
+.RS 0
+.PP
+从
+.IR screen \&'s
+访问控制列表中移除某个用户。
+如果该用户当前处于连接状态，其所有显示都会从会话中分离，
+他将无法再次连接。
+仅限多用户模式。
+.RE
+.TP
+.BI aclgrp " username " \fR[\fP groupname \fR]\fP
+.RS 0
+.PP
+创建共享公共访问权限的用户组。组名就是组长的用户名。
+组内每个成员都继承授予组长的权限。
+也就是说，如果某个用户未通过访问检查，
+还会针对组长再做一次检查。
+若要把某个用户从所有组中移除，
+须在
+.IR groupname .
+处使用特殊值 \*Qnone\*U。
+如果省略第二个参数，则列出该用户所属的所有组。
+.RE
+.TP
+\fBaclumask\fP [[ \fIusers\fP ] \fI+bits\fP | [ \fIusers\fR ] \fI-bits...\fP ]
+.TP
+\fBumask\fP [[ \fIusers\fP ] \fI+bits\fP | [ \fIusers\fR ] \fI-bits...\fP ]
+.RS 0
+.PP
+本命令规定其它用户对由本命令的调用者所创建的窗口
+具有的访问权限。
+.I Users
+可以是不指定、一个已知用户名，或逗号分隔的已知用户名列表。
+若不指定用户，则假定为所有当前已知用户的列表。
+.I Bits
+是用 \*Qaclchg\*U 命令定义的任意合法访问控制位组合。
+特殊用户名 \*Q?\*U 预先规定了尚不为人知的用户
+最初可对任何窗口获得的访问权限。
+特殊用户名 \*Q??\*U 预先规定了尚不为人知的用户
+可对任何命令获得的访问权限。
+特殊用户名
+.B nobody
+的权限无法更改（参见 \*Qsu\*U 命令）。
+“Umask” 是 “aclumask” 的同义词。
+.RE
+.TP
+.BI activity " message"
+.RS 0
+.PP
+当被监视的后台窗口中出现任何活动时，
+.I screen
+会在消息行上显示一条通知。
+该通知消息可以用 \*Qactivity\*U 命令重新定义。
+\fImessage\fP 中每出现一个 “%”，
+就被替换为发生活动的窗口编号；
+每出现一个 “^G”，就被替换为你的 termcap 中
+响铃的定义（通常是可听见的铃声）。
+默认消息为
+.PP
+.nf
+	\&'Activity in window %n\&'
+.fi
+.PP
+注意默认情况下所有窗口的监视都是关闭的，
+但可以用 \*Qmonitor\*U 命令（C-a M）更改。
+.RE
+.TP
+.BR "allpartial [ on | off ]"
+.RS 0
+.PP
+若设为 on，则切换窗口时只刷新当前光标所在的行。
+该设置影响所有窗口，对较慢的终端线路很有用。
+用 \*Qallpartial off\*U 可以恢复每个窗口原有的
+全屏/局部刷新设置。
+这是一个全局标志，会立即在所有窗口上生效，
+覆盖 \*Qpartial\*U 的设置。
+它不会改变新建窗口的默认重绘行为。
+.RE
+.TP
+.BR "altscreen [ on | off ]"
+.RS 0
+.PP
+若设为 on，则在虚拟终端中启用“备用屏幕”支持，
+就像在 xterm 中那样。初始设置为 “off”。
+.RE
+.TP
+.BR "at " "[\fIidentifier\fP][" "#\fP|\fP*\fP|\fP%\fP] " "command " [ \fIargs\fP " ... ]"
+.RS 0
+.PP
+在其它显示或窗口中执行命令，就如同该命令是在那里输入的一样。
+\*QAt\*U 会改变命令的上下文（“当前窗口”或“当前显示”的设置）。
+如果第一个参数描述的不是唯一的上下文，
+该命令将被执行多次。
+如果第一个参数的形式为 “\fIidentifier\fP*”，
+则 identifier 与用户名匹配。
+该命令针对所选用户的每个显示各执行一次。
+如果第一个参数的形式为 “\fIidentifier\fP%”，
+则 identifier 与显示匹配。
+显示以其所连接的 tty 命名。
+标识符中可以省略 “/dev/” 或 “/dev/tty” 前缀。
+如果 \fIidentifier\fP 后面带有 “#” 或什么都没带，
+则与窗口编号和标题匹配。
+在 “#”、“*” 或 “%” 前省略标识符，
+会选中所有用户、显示或窗口，因为进行的是前缀匹配。
+注意在受影响的显示上会有一条简短消息说明发生了什么。
+权限检查针对的是 \*Qat\*U 命令的发起者，
+而不是受影响显示的所有者。
+注意当 “#” 字符前面有空白字符时，它会被当作注释引导符。
+可以用前缀 “\e” 将其转义。
+权限检查针对的是 \*Qat\*U 命令的发起者，
+而不是受影响显示的所有者。
+.PP
+注意事项：
+在与窗口匹配时，该命令对每个窗口至少执行一次。
+改变窗口内部排列的命令（例如 \*Qother\*U）可能会被再次调用。
+在共享窗口中，该命令会针对每个已连接的显示重复执行。
+发出诸如 \*Qlogin\*U 之类的切换命令时请务必小心！
+某些命令（例如 \*Qprocess\*U）要求目标窗口关联有一个显示。
+在 \*Qat\*U 遍历窗口时，这些命令可能无法正常工作。
+.RE
+.TP
+.BI "attrcolor " "attrib " \fR[\fP "attribute/color-modifier" \fR]\fP
+.RS 0
+.PP
+该命令可以通过改变文本颜色来突出显示属性。
+如果属性
+.I attrib
+正在使用，则同时应用指定的属性/颜色修饰符。
+若未给出修饰符，则删除当前的修饰符。
+修饰符的语法参见 \*QSTRING ESCAPES\*U 一章。
+Screen 理解两个伪属性：
+\*Qi\*U 表示高强度前景色，
+\*QI\*U 表示高强度背景色。
+.sp
+示例：
+.IP
+attrcolor b "R"
+.PP
+如果以粗体打印文本，则把颜色改为亮红色。
+.IP
+attrcolor u "\-u b"
+.PP
+用蓝色文本代替下划线。
+.IP
+attrcolor b ".I"
+.PP
+对粗体文本使用亮色。
+大多数终端模拟器已经这样做了。
+.IP
+attrcolor i "+b"
+.PP
+让亮色文本同时以粗体显示。
+.RE
+.TP
+.BR "autodetach [ on | off ]"
+.RS 0
+.PP
+设置
+.I screen
+在挂断时是否自动分离，
+这会保存你正在运行的全部程序，
+直到用
+.B "screen \-r"
+命令恢复它们。
+关闭后，挂断信号将终止
+.I screen
+及其包含的所有进程。
+自动分离默认开启。
+.RE
+.TP
+.BR "autonuke [ on | off ]"
+.RS 0
+.PP
+设置清屏序列是否应当清除所有尚未写入终端的输出。
+另见
+\*Qobuflimit\*U。
+.RE
+.TP
+.BI "backtick " "id lifespan autorefresh cmd args..."
+.TP
+.BI "backtick " id
+.RS 0
+.PP
+用数字编号 \fIid\fP 编写 backtick 命令。
+此类命令的输出用于替换
+\*Q%`\*U 字符串转义。
+指定的 \fIlifespan\fP 是输出被视为有效的秒数。
+超过该时间后，若遇到相应的字符串转义，
+命令会重新运行。
+\fIautorefresh\fP 参数在指定的秒数之后
+触发对 caption 和 hardstatus 字符串的自动刷新。
+只使用输出的最后一行进行替换。
+.PP
+如果 \fIlifespan\fP 和 \fIautorefresh\fP 参数都为零，
+则预期 backtick 程序驻留在后台并偶尔产生输出。
+此时命令会立即执行，screen 保存输出的最后一行。
+如果打印出新的行，screen 会自动刷新 hardstatus 或 caption。
+.PP
+该命令的第二种形式删除数字编号为 \fIid\fP 的 backtick 命令。
+.RE
+.TP
+.BR "bce [ on | off ]"
+.RS 0
+.PP
+更改 background-color-erase 设置。
+若 \*Qbce\*U 设为 on，
+则所有被擦除/插入/滚动/清空操作清除的字符
+都以当前背景色显示；
+否则使用默认背景色。
+.RE
+.TP
+.BR "bell_msg " [ \fImessage\fP ]
+.RS 0
+.PP
+当响铃字符被发送到后台窗口时，
+.I screen
+会在消息行上显示一条通知。
+该通知消息可以用本命令重新定义。
+\fImessage\fP 中每出现一个 “%”，
+就被替换为收到响铃的窗口编号，
+每出现一个 “^G”，就被替换为你的 termcap 中
+响铃的定义（通常是可听见的铃声）。
+默认消息为
+.PP
+.nf
+	\&'Bell in window %n\&'
+.fi
+.PP
+可以给 \*Qbell_msg\*U 命令提供一个空消息以抑制消息行的输出
+（bell_msg ""）。
+不带参数时，显示当前消息。
+.RE
+.TP
+.BR "bind " [ \fIclass\fP ] " \fIkey\fP " [ \fIcommand\fP " [" \fIargs\fP ]]
+.RS 0
+.PP
+把一条命令绑定到某个按键。
+默认情况下，
+.I screen
+提供的大多数命令都按 \*QDEFAULT KEY BINDINGS\*U 一节所述
+绑定到一个或多个按键，例如
+新建窗口的命令绑定到 \*QC-c\*U 和 \*Qc\*U。
+\*Qbind\*U 命令可用于重新定义按键绑定并定义新的绑定。
+\fIkey\fP 参数可以是单个字符、形式为 \*Q^x\*U 的双字符序列
+（含义为 \*QC-x\*U）、
+反斜杠后跟一个八进制数（指定该字符的 ASCII 码），
+或反斜杠后跟另一个字符，例如 \*Q\e^\*U 或 \*Q\e\e\*U。
+该参数也可以加上引号。
+如果不再给出其它参数，则删除此前为该按键建立的绑定。
+\fIcommand\fP 参数可以是本节列出的任意命令。
+.PP
+如果通过 \*Q\-c\*U 选项指定了命令类，
+则该按键是为指定类绑定的。
+使用 \*Qcommand\*U 命令可以激活一个类。
+命令类可用于创建多个命令键或多字符绑定。
+.PP
+一些示例：
+.PP
+.nf
+	bind \&' \&' windows
+	bind ^k
+	bind k
+	bind K kill
+	bind ^f screen telnet foobar
+	bind \e033 screen \-ln \-t root \-h 1000 9 su
+.fi
+.PP
+这会把空格键绑定到显示窗口列表的命令
+（因此通常用 \*QC-a C-w\*U 调用的命令
+也可以用 \*QC-a space\*U 调用）。
+接下来的三行把 \*QC-a C-k\*U 和 \*QC-a k\*U 的默认 kill 绑定删除，
+然后把 \*QC-a K\*U 绑定到 kill 命令。
+接着把 \*QC-f\*U 绑定到“创建一个到 foobar 的 TELNET
+连接的窗口”的命令，
+并把 “escape” 绑定到在第 9 号位置创建一个
+以 root 身份运行、带超级用户 shell
+且回滚缓冲区为 1000 行的非登录窗口的命令。
+.PP
+.nf
+	bind \-c demo1 0 select 10
+	bind \-c demo1 1 select 11
+	bind \-c demo1 2 select 12
+	bindkey "^B" command \-c demo1
+.fi
+.PP
+这使得 \*QC-b 0\*U 选中窗口 10，\*QC-b 1\*U 选中窗口 11，依此类推。
+.PP
+.nf
+	bind \-c demo2 0 select 10
+	bind \-c demo2 1 select 11
+	bind \-c demo2 2 select 12
+	bind \- command \-c demo2
+.fi
+.PP
+这使得 \*QC-a \- 0\*U 选中窗口 10，\*QC-a \- 1\*U 选中窗口 11，依此类推。
+.RE
+.TP
+.BR "bindkey " [ \-d "] [" \-m "] [" \-a "] [[" \-k | \-t ] " \fIstring\fR " [ "\fIcmd-args\fP" ]]
+.RS 0
+.PP
+该命令管理 screen 的输入转换表。
+表中的每一项都告诉 screen 遇到某个字符序列时该如何反应。
+共有三张表：
+一张存放用户编写的动作，
+一张存放终端模拟所用的默认动作，
+还有一张供 screen 的复制模式进行光标移动。
+默认按键绑定列表参见 \*QINPUT TRANSLATION\*U 一节。
+.PP
+如果给出
+.B \-d
+选项，bindkey 修改默认表；
+.B \-m
+修改复制模式表；
+两个选项都不给时选择用户表。
+参数
+.I string
+是绑定动作的字符序列，
+它可以是固定字符串，
+也可以是 termcap 的键盘功能名
+（用
+.B \-k
+选项选择）。
+.PP
+VT100 终端上的某些按键在打开应用模式时
+会发送不同的字符串（例如光标键）。
+这类按键在转换表中有两项。
+可以通过指定
+.B \-a
+选项选择应用模式的那一项。
+.PP
+.B \-t
+选项告诉 screen 不要进行字符间计时。
+使用 termcap 功能名时无法关闭计时。
+.PP
+.I Cmd
+可以是 screen 的任意命令，并带任意数量的
+.IR args 。
+若省略
+.I cmd
+，则从表中删除该按键绑定。
+.PP
+以下是一些按键绑定的示例：
+.sp
+.nf
+        bindkey \-d
+.fi
+.sp
+显示所有默认按键绑定。应用模式的条目以 [A] 标记。
+.sp
+.nf
+        bindkey \-k k1 select 1
+.fi
+.sp
+使 “F1” 键切换到第一个窗口。
+.sp
+.nf
+        bindkey \-t foo stuff barfoo
+.fi
+.sp
+使 “foo” 成为单词 “barfoo” 的缩写。
+超时被禁用，因此用户可以慢慢地输入。
+.sp
+.nf
+        bindkey "\e024" mapdefault
+.fi
+.sp
+该按键绑定使 \*Q^T\*U 成为按键绑定的转义字符。
+如果做了上面的 “stuff barfoo” 绑定，
+就可以通过键入 \*Q^Tfoo\*U 输入单词 \*Qfoo\*U。
+如果想输入 \*Q^T\*U 本身，
+必须按两次该键（即转义这个转义绑定）。
+.sp
+.nf
+        bindkey \-k F1 command
+.fi
+.sp
+使 F11（不是 F1！）键成为 screen 的另一个转义键
+（除 ^A 之外）。
+.RE
+.TP
+.BR "break " [ \fIduration\fR ]
+.RS 0
+.PP
+向该窗口发送持续 \fIduration\fP*0.25 秒的中断信号。
+对于非 Posix 系统，该时间间隔可能被向上取整到整秒。
+当窗口中连接的是字符设备而不是 shell 进程时，
+该命令最为有用（另见 \*QWINDOW TYPES\*U 一章）。
+中断信号的最长持续时间限制为 15 秒。
+.RE
+.TP
+.B blanker
+.RS 0
+.PP
+启动屏幕保护程序。
+首先清屏。如果没有定义保护程序，则关闭光标；
+否则启动该程序，并把它自己的输出写到屏幕上。
+第一次按键会终止屏幕保护程序，被读入的按键将被丢弃。
+.PP
+本命令通常与 \*Qidle\*U 命令配合使用。
+.RE
+.TP
+.IR "\fBblankerprg\fR " [ "program-args" ]
+.RS 0
+.PP
+定义屏幕保护程序。
+给出空参数则禁用该保护程序。
+不给参数则显示当前设置的屏幕保护程序。
+.RE
+.TP
+.IR "\fBbreaktype\fP " [ tcsendbreak | TIOCSBRK | TCSBRK ]
+.RS 0
+.PP
+从可用的方法中选择一种为终端设备产生中断信号的方法。
+本命令应当只影响当前窗口，
+但它的行为仍与 \*Qdefbreaktype\*U 相同。
+这一点将来会改变。
+不带参数调用 \*Qbreaktype\*U 会显示当前窗口的中断方法。
+.RE
+.TP
+.IR "\fBbufferfile\fP " [ exchange-file ]
+.RS 0
+.PP
+更改用于读写粘贴缓冲区的文件名。
+如果省略 \*Qbufferfile\*U 命令的可选参数，
+则重新启用默认设置（\*Q/tmp/screen\-exchange\*U）。
+下面的示例会把系统的口令文件粘贴到
+.I screen
+窗口中（使用粘贴缓冲区，其中保留一份副本）：
+.PP
+.nf
+	C-a : bufferfile /etc/passwd
+	C-a < C-a ]
+	C-a : bufferfile
+.fi
+.sp
+.ne 3
+.BR bumpleft
+.PP
+把窗口与窗口列表中的上一个窗口交换。
+.RE
+.TP
+.BR bumpright
+.RS 0
+.PP
+把窗口与窗口列表中的下一个窗口交换。
+.RE
+.TP
+.BR "c1 [ on | off ]"
+.RS 0
+.PP
+更改 c1 码的处理方式。
+\fBC1 on\fP 告诉 screen 把 128 到 159 之间的输入字符当作控制功能处理。
+这种 8 位码通常等同于 ESC 后跟相应的 7 位码。
+默认设置是处理 c1 码，可以用 \*Qdefc1\*U 命令更改。
+字体在 c1 位置上有可用字符的用户可能希望关闭该功能。
+.RE
+.TP
+.BR "caption [ top | bottom ] always" | splitonly [ string ]
+.TP
+.IR "\fBcaption string\fP " [ string ]
+.RS 0
+.PP
+该命令控制窗口标题的显示。
+通常只有在显示上存在多个窗口时
+（分屏模式）才使用标题。
+但若类型设为
+.B always
+即使只显示一个窗口，screen 也会显示标题。
+默认为
+.BR splitonly .
+.P
+第二种形式更改用于标题的文本。
+可以使用 \*QSTRING ESCAPES\*U 一章中的所有转义。
+Screen 默认使用 “%3n %t”。
+.P
+可以通过附加一个字符串参数来混合使用两种形式。
+.P
+标题可以显示在窗口的顶部或底部。
+默认为
+.BR bottom .
+.RE
+.TP
+.BI "charset " set
+.RS 0
+.PP
+更改当前的字符集槽位指定和字符集映射。
+.I set
+的前四个字符被视为字符集设计符，
+第五和第六个字符必须位于 “0” 到 “3” 范围内，
+用于设置 GL/GR 字符集映射。
+每个位置都可以用 “.” 表示不对相应的字符集/映射作更改
+（\fIset\fP 在内部通过追加 “.” 字符补足为六个字符）。
+新窗口默认以 “BBBB02” 作为字符集，
+除非 \*Qencoding\*U 命令处于生效状态。
+.br
+当前设置可用 \*Qinfo\*U 命令查看。
+.RE
+.TP
+.IR "\fBchdir\fP " [ directory ]
+.RS 0
+.PP
+把
+.I screen
+的\fI当前目录\fP 改为指定目录；
+若不带参数调用，则改为你的主目录
+（环境变量 $HOME 的值）。
+通过在 \*Q.screenrc\*U 中使用 \*Qscreen\*U 命令，
+或通过 \*QC-a : screen ...\*U 或 \*QC-a c\*U
+创建的所有窗口，都以此作为它们的默认目录。
+如果没有 chdir 命令，默认目录将是启动
+.I screen
+时所在的目录。
+.PP
+硬拷贝和日志文件总是写入\fI窗口的\fP默认目录，
+而\fI不是\fP在窗口中运行的进程的当前目录。
+你可以在 .screenrc 中多次使用该命令，
+以不同的默认目录启动各个窗口，
+但最后一个 chdir 值会影响你交互式创建的所有窗口。
+.RE
+.TP
+.B cjkwidth [ on | off ]
+.RS 0
+.PP
+把宽度模糊的字符视为全角/半角字符。
+.RE
+.TP
+.B clear
+.RS 0
+.PP
+清空当前窗口，并把其图像保存到回滚缓冲区。
+.RE
+.TP
+.B collapse
+.RS 0
+.PP
+重新排列窗口列表中的窗口，消除编号之间的空隙。
+.RE
+.TP
+.IR "\fBcolon " [ prefix ]
+.RS 0
+.PP
+允许你输入 \*Q.screenrc\*U 命令行。
+这对于即时修改按键绑定、
+创建特定窗口以及更改设置很有用。
+注意 \*Qset\*U 关键字已不再存在！
+通常命令作用于当前窗口，而不是将来窗口的默认设置。
+请用以 “def...” 开头的命令更改默认值。
+.PP
+如果你把它看作
+.IR screen
+的“Ex 命令模式”，
+那么可以把 \*QC-a esc\*U（复制模式）看作它的“Vi 命令模式”。
+.RE
+.TP
+.BR "command [ \-c " "\fIclass\fP" ]"
+.RS 0
+.PP
+该命令与键入 screen 转义字符（^A）的效果相同。
+它可能只对按键绑定有用。
+如果给出 \*Q\-c\*U 选项，则选择指定的命令类。
+另见 \*Qbind\*U 和 \*Qbindkey\*U。
+.RE
+.TP
+.BR "compacthist [ on | off ]"
+.RS 0
+.PP
+该设置告诉 screen 在把文本向上滚动到历史缓冲区时，
+是否抑制末尾的空行。
+.RE
+.TP
+.BR "console [ on | off ]"
+.RS 0
+.PP
+把机器的控制台输出抓取（或取消抓取）到某个窗口。
+.IR 注意：
+只有 /dev/console 的属主才能抓取控制台输出。
+只有当机器支持 ioctl TIOCCONS 时才有该命令。
+.RE
+.TP
+.B copy
+.RS 0
+.PP
+进入复制/回滚模式。
+这允许你把当前窗口及其历史中的文本复制到粘贴缓冲区。
+在此模式下，一个类似 vi 的“全屏编辑器”处于活动状态：
+.br
+编辑器的移动按键为：
+.TP
+\fBh\fP、\fBC-h\fP、\fB左箭头\fP
+把光标左移。
+.TP
+\fBj\fP、\fBC-n\fP、\fB下箭头\fP
+把光标下移。
+.TP
+\fBk\fP、\fBC-p\fP、\fB上箭头\fP
+把光标上移。
+.TP
+\fBl\fP（“el”）、\fB右箭头\fP
+把光标右移。
+.TP
+\fB0\fP（零）、\fBC-a\fP
+移到最左列。
+.TP
+\fB+\fP 和 \fB\-\fP
+上移或下移一行。
+.TP
+\fBH\fP、\fBM\fP 和 \fBL\fP
+把光标移到窗口最上、中间或最下行的最左列。
+.TP
+\fB|\fP
+移到指定的绝对列。
+.TP
+\fBg\fP 或 \fBhome\fP
+移到缓冲区的开头。
+.TP
+\fBG\fP 或 \fBend\fP
+移到指定的绝对行（默认为缓冲区末尾）。
+.TP
+\fB%\fP
+跳到缓冲区中指定的百分比位置。
+.TP
+\fB^\fP 或 \fB$\fP
+移到最左列，或该行第一个/最后一个非空白字符处。
+.TP
+\fBw\fP、\fBb\fP 和 \fBe\fP
+逐个词移动光标。
+.TP
+\fBB\fP、\fBE\fP
+逐个 WORD 移动光标（如同 vi 中那样）。
+.TP
+\fBf/F\fP、\fBt/T\fP
+把光标向前/向后移到目标的下一次出现处。
+（例如 “3fy” 会把光标移到右边第 3 个 “y” 处。）
+.TP
+\fB;\fP 和 \fB,\fP
+以相同/相反方向重复上一次的 f/F/t/T 命令。
+.TP
+\fBC-e\fP 和 \fBC-y\fP
+在保持光标位置不变的前提下向上/向下滚动显示一行。
+.TP
+\fBC-u\fP 和 \fBC-d\fP
+在保持光标位置不变的前提下向上/向下滚动指定的行数。
+（默认为半屏。）
+.TP
+\fBC-b\fP 和 \fBC-f\fP
+向上/向下滚动整屏。
+.PP
+注意：Emacs 风格的移动按键可以通过 .screenrc 命令自定义。
+（例如 markkeys "h=^B:l=^F:$=^E"）
+由于涉及多字符编码，没有简单的方法实现完整的 emacs 风格键映射。
+.PP
+有些按键被定义为执行标记和替换操作。
+.PP
+复制范围通过设置两个标记来指定。
+这两个标记之间的文本将被高亮显示。按下：
+.IP
+\fBspace\fP 或 \fBenter\fP 分别设置第一个或第二个标记。
+如果 \fBmousetrack\fP 设为 “on”，也可以用\fP鼠标左键点击\fP来设置标记。
+.PP
+.IP
+\fBY\fP 和 \fBy\fP 用于标记整个行或从行首开始标记。
+.IP
+\fBW\fP 精确地标记一个词。
+.PP
+上述任何命令都可以在前面加上重复次数，
+即按下数字
+.IP
+\fB0\fP..\fB9\fP
+该数字被当作重复次数。
+.PP
+示例：\*QC-a C-[ H 10 j 5 Y\*U 将把第 11 行到第 15 行
+复制到粘贴缓冲区。
+.PP
+定义了以下搜索按键：
+.IP
+\fB/\fP 类似 \fIVi\fP 的向前搜索。
+.IP
+\fB?\fP 类似 \fIVi\fP 的向后搜索。
+.IP
+\fBC-a s\fP \fIEmacs\fP 风格的增量向前搜索。
+.IP
+\fBC-r\fP \fIEmacs\fP 风格的反向增量搜索。
+.IP
+\fBn\fP 查找下一个搜索模式。
+.IP
+\fBN\fP 查找上一个搜索模式。
+.PP
+不过有些按键的行为与
+.IR vi
+中不同。
+.I Vi
+不允许抽取矩形文本块，而
+.I screen
+允许。按下：\fBc\fP 或 \fBC\fP 分别设置左边界或右边界。
+如果不给出重复次数，两者都默认为当前光标位置。
+.PP
+示例：在一个相当满的文本屏幕上试试：
+.sp 1
+.RS
+\*QC-a [ M 20 l SPACE c 10 l 5 j C SPACE\*U.
+.RE
+.sp 1
+这会移动到屏幕的中间一行，向左移动 20 列，
+标记粘贴缓冲区的开头，设置左边界，
+下移 5 列，设置右边界，然后标记粘贴缓冲区的末尾。
+现在试试：
+.sp 1
+.RS
+\*QC-a [ M 20 l SPACE 10 l 5 j SPACE\*U
+.RE
+.sp 1
+并注意所复制文本数量的差别。
+.PP
+\fBJ\fP 合并行。它在 4 种模式之间切换：
+以换行字符（012）分隔的行、
+无缝拼接的行、
+以单个空白字符分隔的行，
+以及以逗号分隔的行。
+注意通过发出 \*Qcrlf on\*U，
+可以在换行字符前加上回车字符。
+.PP
+\fBv\fP 或 \fBV\fP 是给所有
+.I vi
+用户的 \*Q:set numbers\*U \- 命令：
+它在第 9 列和第 1 列之间切换左边界。
+在按下最后的空格键之前先按
+.PP
+\fBa\fP 可以切换到追加模式。
+这样粘贴缓冲区的内容不会被覆盖，而是被追加。
+.PP
+\fBA\fP 切换到追加模式并设置（第二个）标记。
+.PP
+\fB>\fP 设置（第二个）标记，并在复制模式结束时
+把粘贴缓冲区的内容写入 screen-exchange 文件
+（默认为 /tmp/screen\-exchange）。
+.PP
+下面的示例演示如何把整个回滚缓冲区
+转储到该文件：\*QC-A [ g SPACE G $ >\*U。
+.PP
+\fBC-g\fP 给出当前行和列的信息。
+.PP
+\fBx\fP 或 \fBo\fP 交换第一个标记和当前光标位置。
+你可以用它调整已经放置好的标记。
+.PP
+\fBC-l\fP（“el”）会重绘屏幕。
+.PP
+\fB@\fP 什么都不做，甚至不会退出复制模式。
+.PP
+此处未描述的所有按键都会退出复制模式。
+.RE
+.TP
+.BI "attrcolor " "attrib " \fR[\fP "attribute/color-modifier" \fR]\fP
+.RS 0
+.PP
+此命令可以通过改变文本颜色来突出显示属性。如果属性
+.I attrib
+正在使用，则同时应用指定的属性/颜色修饰符。如果未给出修饰符，
+则删除当前的修饰符。修饰符的语法参见 \*QSTRING ESCAPES\*U 章节。
+Screen 理解两个伪属性，\*Qi\*U 表示高强度前景色，\*QI\*U 表示
+高强度背景色。
+.sp
+示例：
+.IP
+attrcolor b "R"
+.PP
+如果要打印粗体文本，就把颜色改为亮红色。
+.IP
+attrcolor u "\-u b"
+.PP
+使用蓝色文本代替下划线。
+.IP
+attrcolor b ".I"
+.PP
+对粗体文本使用亮色。大多数终端模拟器已经这样做了。
+.IP
+attrcolor i "+b"
+.PP
+使亮色文本同时也是粗体。
+.RE
+.TP
+.BR "autodetach [ on | off ]"
+.RS 0
+.PP
+设置
+.I screen
+在挂断时是否自动分离，这可以保存你所有正在运行的程序，
+直到用
+.B "screen \-r"
+命令恢复它们。
+关闭后，挂断信号将终止
+.I screen
+及其包含的所有进程。自动分离默认开启。
+.RE
+.TP
+.BR "autonuke [ on | off ]"
+.RS 0
+.PP
+设置清屏序列是否应当清除所有尚未写入终端的输出。
+另见 \*Qobuflimit\*U。
+.RE
+.TP
+.BI "backtick " "id lifespan autorefresh cmd args..."
+.TP
+.BI "backtick " id
+.RS 0
+.PP
+用数值编号 \fIid\fP 编写 backtick 命令。
+此类命令的输出用于替换 \*Q%\u0060\*U 字符串转义。指定的 \fIlifespan\fP
+是输出被视为有效的秒数。超时后，如果遇到相应的字符串转义，
+命令会再次运行。\fIautorefresh\fP 参数会在指定的秒数之后
+自动刷新 caption 和 hardstatus 字符串。只有输出的最后一行被
+用于替换。
+.PP
+如果 \fIlifespan\fP 和 \fIautorefresh\fP 参数都为零，
+则期望 backtick 程序保持在后台运行，并不时产生输出。
+此时命令立即执行，screen 保存输出的最后一行。如果打印出新的一行，
+screen 将自动刷新 hardstatus 或 caption。
+.PP
+该命令的第二种形式删除编号为 \fIid\fP 的 backtick 命令。
+.RE
+.TP
+.BR "bce [ on | off ]"
+.RS 0
+.PP
+更改背景色擦除设置。如果 \*Qbce\*U 设为 on，则所有
+被擦除/插入/滚动/清除操作清除的字符都将以当前背景色显示；
+否则使用默认背景色。
+.RE
+.TP
+.BR "bell_msg " [ \fImessage\fP ]
+.RS 0
+.PP
+当响铃字符被发送到后台窗口时，
+.I screen
+会在消息行显示一条通知。
+可以用此命令重新定义该通知消息。
+\fImessage\fP 中每出现一次 \(aq%\(aq，就替换为收到响铃的
+窗口编号；每出现一次 \(aq^G\(aq，就替换为 termcap 中
+响铃的定义（通常是可听见的铃声）。
+默认消息为
+.PP
+.nf
+	\&'Activity in window %n\&'
+.fi
+.PP
+可以给 \*Qbell_msg\*U 命令提供空消息，以抑制消息行的输出
+（bell_msg ""）。
+不带参数时，显示当前消息。
+.RE
+.TP
+.BR "bind " [ \fIclass\fP ] " \fIkey\fP " [ \fIcommand\fP " [" "\fIargs\fP ]]
+.RS 0
+.PP
+把一个命令绑定到某个按键上。
+默认情况下，
+.I screen
+提供的大多数命令都按 \*QDEFAULT KEY BINDINGS\*U 章节所述绑定到
+一个或多个按键，例如创建新窗口的命令绑定在 \*QC-c\*U 和 \*Qc\*U 上。
+\*Qbind\*U 命令可用于重新定义按键绑定并定义新的绑定。
+\fIkey\fP 参数可以是单个字符、形式为 \*Q^x\*U 的双字符序列
+（即 \*QC-x\*U）、反斜杠加八进制数（指定该字符的 ASCII 码），
+或者反斜杠加第二个字符，例如 \*Q\e^\*U 或 \*Q\e\e\*U。
+该参数也可以加上引号。
+如果不给出更多参数，则删除此前为该按键建立的绑定。
+\fIcommand\fP 参数可以是本章节列出的任意命令。
+.PP
+如果通过 \*Q\-c\*U 选项指定了命令类，则该按键绑定到指定的类。
+用 \*Qcommand\*U 命令激活某个类。命令类可用于创建多个命令键
+或多字符绑定。
+.PP
+一些示例：
+.PP
+.nf
+	bind \&'\ \&' windows
+	bind ^k
+	bind k
+	bind K kill
+	bind ^f screen telnet foobar
+	bind \e033 screen \-ln \-t root \-h 1000 9 su
+.fi
+.PP
+上面的例子会把空格键绑定到显示窗口列表的命令
+（因此通常由 \*QC-a C-w\*U 调用的命令也可以用 \*QC-a space\*U 调用）。
+接下来的三行从 \*QC-a C-k\*U 和 \*QC-a k\*U 上删除默认的 kill 绑定，
+随后 \*QC-a K\*U 绑定到 kill 命令。接着它
+把 \*QC-f\*U 绑定到命令 \*Qcreate a window with a TELNET
+connection to foobar\*U，并把 \*Qescape\*U 绑定到创建一个
+非登录窗口的命令，该窗口在第 9 号槽位中以 a.\|k.\|a. \*Qroot\*U
+运行，拥有超级用户 shell 和 1000 行的回滚缓冲区。
+.PP
+.nf
+	bind \-c demo1 0 select 10
+	bind \-c demo1 1 select 11
+	bind \-c demo1 2 select 12
+	bindkey "^B" command \-c demo1
+.fi
+.PP
+使 \*QC-b 0\*U 选择窗口 10，\*QC-b 1\*U 选择窗口 11，依此类推。
+.PP
+.nf
+	bind \-c demo2 0 select 10
+	bind \-c demo2 1 select 11
+	bind \-c demo2 2 select 12
+	bind \- command \-c demo2
+.fi
+.PP
+使 \*QC-a \- 0\*U 选择窗口 10，\*QC-a \- 1\*U 选择窗口 11，依此类推。
+.RE
+.TP
+.BR "bindkey " [ \-d "] [" \-m "] [" \-a "] [[" \-k | \-t ] " \fIstring\fR " [ "\fIcmd-args\fP" ]]
+.RS 0
+.PP
+此命令管理 screen 的输入转换表。表中的每个条目都告诉 screen
+遇到某个字符序列时该如何反应。共有三张表：
+一张存放用户编程设定的动作，一张用于终端模拟的默认动作，
+一张供 screen 的复制模式进行光标移动。
+默认按键绑定列表参见 \*QINPUT TRANSLATION\*U 章节。
+.PP
+如果给出
+.B \-d
+选项，bindkey 修改默认表；
+.B \-m
+修改复制模式表；两个选项都不给则选择用户表。
+参数
+.I string
+是动作所绑定的字符序列。它可以是固定字符串，也可以是 termcap
+键盘功能名（用
+.B \-k
+选项选择）。
+.PP
+VT100 终端上的某些按键在打开应用模式时会发送不同的字符串
+（例如光标键）。这类按键在转换表中有两个条目，可以用
+.B \-a
+选项选择应用模式条目。
+.PP
+.B \-t
+选项告诉 screen 不做字符间的计时。如果使用了 termcap 功能名，
+则无法关闭计时。
+.PP
+.I Cmd
+可以是 screen 的任意命令，并带任意数量的
+.IR args
+参数。
+如果省略
+.I cmd
+，则从表中删除该按键绑定。
+.PP
+下面是一些按键绑定的例子：
+.sp
+.nf
+        bindkey \-d
+.fi
+.sp
+显示所有默认的按键绑定。应用模式的条目标有 [A]。
+.sp
+.nf
+        bindkey \-k k1 select 1
+.fi
+.sp
+使 “F1” 键切换到窗口一。
+.sp
+.nf
+        bindkey \-t foo stuff barfoo
+.fi
+.sp
+使 “foo” 成为单词 “barfoo” 的缩写。超时被禁用，
+因此用户可以慢慢地输入。
+.sp
+.nf
+        bindkey "\e024" mapdefault
+.fi
+.sp
+此按键绑定使 \*Q^T\*U 成为按键绑定的转义字符。如果
+你做了上面的 \*Qstuff barfoo\*U 绑定，可以通过输入
+\*Q^Tfoo\*U 来输入单词 \*Qfoo\*U。如果想插入 \*Q^T\*U，
+则必须按两次该键（即转义这个转义绑定）。
+.sp
+.nf
+        bindkey \-k F1 command
+.fi
+.sp
+使 F11（不是 F1！）键成为备用的屏幕转义键（除 ^A 之外）。
+.RE
+.TP
+.BR "break " [ \fIduration\fR ]
+.RS 0
+.PP
+向此窗口发送一个持续 \fIduration\fP*0.25 秒的 break 信号。
+在非 Posix 系统上，该时间间隔可能被向上取整到整秒。
+如果窗口中连接的是字符设备而不是 shell 进程，此命令最为有用
+（另见 \*QWINDOW TYPES\*U 章节）。break 信号的最长持续时间
+限制为 15 秒。
+.RE
+.TP
+.B blanker
+.RS 0
+.PP
+启动屏幕空白程序。首先清屏。如果没有定义空白程序，
+则关闭光标；否则启动该程序，并将其输出写到屏幕。
+按下第一个键会终止屏幕空白程序，该次按键被丢弃。
+.PP
+此命令通常与 \*Qidle\*U 命令一起使用。
+.RE
+.TP
+.IR "\fBblankerprg\fR " [ "program-args" ]
+.RS 0
+.PP
+定义空白程序。给出空参数则禁用空白程序。不带参数则显示当前
+设置的空白程序。
+.RE
+.TP
+.IR "\fBbreaktype\fP " [ tcsendbreak | TIOCSBRK | TCSBRK ]
+.RS 0
+.PP
+从可用的方法中选择一种为终端设备产生 break 信号的方式。
+此命令本应只影响当前窗口，但其行为仍与 \*Qdefbreaktype\*U 相同，
+这一点将来会改变。
+不带参数调用 \*Qbreaktype\*U 会显示当前窗口的 break 方法。
+.RE
+.TP
+.IR "\fBbufferfile\fP " [ exchange-file ]
+.RS 0
+.PP
+更改用于读写粘贴缓冲区的文件名。如果省略 \*Qbufferfile\*U 命令的
+可选参数，则重新启用默认设置（\*Q/tmp/screen\-exchange\*U）。
+下面的例子将把系统的口令文件粘贴到
+.I screen
+窗口中（使用粘贴缓冲区，其中保留一份副本）：
+.PP
+.nf
+	C-a : bufferfile /etc/passwd
+	C-a < C-a ]
+	C-a : bufferfile
+.fi
+.sp
+.ne 3
+.BR bumpleft
+.PP
+把当前窗口与窗口列表中的前一个窗口交换。
+.RE
+.TP
+.BR bumpright
+.RS 0
+.PP
+把当前窗口与窗口列表中的后一个窗口交换。
+.RE
+.TP
+.BR "c1 [ on | off ]"
+.RS 0
+.PP
+更改 c1 代码的处理方式。\fBC1 on\fP 让 screen 把 128 到 159 之间的
+输入字符当作控制功能处理。这类 8 位代码通常等同于 ESC 后跟
+相应的 7 位代码。默认设置是处理 c1 代码，可用 \*Qdefc1\*U 命令更改。
+字体在 c1 位置上有可用字符的用户可能希望关闭此功能。
+.RE
+.TP
+.BR "caption [ top | bottom ] always" | splitonly [ string ]
+.TP
+.IR "\fBcaption string\fP " [ string ]
+.RS 0
+.PP
+此命令控制窗口标题的显示。通常只有在显示上有多个窗口
+（分屏模式）时才使用标题。但如果类型设为
+.B always
+，即使只显示一个窗口，screen 也会显示标题。默认值为
+\*Qsplitonly\*U。
+.P
+第二种形式更改标题所使用的文字。可以使用
+\*QSTRING ESCAPES\*U 章节中的所有转义。Screen 的默认值为
+\(aq%3n %t\(aq。
+.P
+两种形式可以混用，只要额外提供一个字符串参数即可。
+.P
+标题可以显示在窗口的顶部或底部，默认是
+\*Qbottom\*U。
+.RE
+.TP
+.BI "charset " set
+.RS 0
+.PP
+更改当前的字符集槽位标识和字符集映射。
+.I set
+的前四个字符被视为字符集指定符，第五和第六个字符必须在
+\(aq0\(aq 到 \(aq3\(aq 之间，用于设置 GL/GR 字符集映射。
+在每个位置上都可以使用 \(aq.\(aq 表示不应更改相应的
+字符集/映射（\fIset\fP 在内部会通过追加 \(aq.\(aq 字符
+补足到六个字符）。新窗口的默认字符集为 “BBBB02”，除非
+\*Qencoding\*U 命令处于激活状态。
+.br
+当前设置可用 \*Qinfo\*U 命令查看。
+.RE
+.TP
+.IR "\fBchdir\fP " [ directory ]
+.RS 0
+.PP
+把
+.I screen
+的 \fIcurrent directory\fP 更改为指定目录；若不带参数调用，
+则改为你自己的主目录（环境变量 $HOME 的值）。
+凡是在 \*Q.screenrc\*U 中用 \*Qscreen\*U 命令创建的窗口，
+或用 \*QC-a : screen ...\*U、\*QC-a c\*U 创建的窗口，
+都以该目录作为默认目录。
+如果没有 chdir 命令，默认就是启动
+.I screen
+时所使用的目录。
+.PP
+硬拷贝和日志文件始终写入窗口的默认目录，
+而不是窗口中运行进程的当前目录。
+你可以在 .screenrc 中多次使用此命令，让各个窗口以不同的
+默认目录启动，但最后一条 chdir 的取值会影响你交互式创建的所有
+窗口。
+.RE
+.TP
+.B cjkwidth [ on | off ]
+.RS 0
+.PP
+将宽度模糊的字符视为全宽/半宽字符。
+.RE
+.TP
+.B clear
+.RS 0
+.PP
+清空当前窗口，并将其映像保存到回滚缓冲区。
+.RE
+.TP
+.B collapse
+.RS 0
+.PP
+重新排列窗口列表中的窗口，消除它们之间的编号空隙。
+.RE
+.TP
+.IR "\fBcolon " [ prefix ]
+.RS 0
+.PP
+允许你输入 \*Q.screenrc\*U 命令行。对于即时修改按键绑定、
+创建特定窗口以及更改设置很有用。注意 \*Qset\*U 关键字已经不存在！
+通常命令影响的是当前窗口，而不是将来窗口的默认设置。
+请用以 \(aqdef...\(aq 开头的命令更改默认值。
+.PP
+如果你把它看作
+.IR screen ,
+的 \(aqEx 命令模式\(aq，那么就可以把 \*QC-a esc\*U（复制模式）
+看作它的 \(aqVi 命令模式\(aq。
+.RE
+.TP
+.BR "command [ \-c " "\fIclass\fP" ]"
+.RS 0
+.PP
+此命令与输入 screen 转义字符（^A）效果相同。它可能只对
+按键绑定有用。
+如果给出 \*Q\-c\*U 选项，则选择指定的命令类。
+另见 \*Qbind\*U 和 \*Qbindkey\*U。
+.RE
+.TP
+.BR "compacthist [ on | off ]"
+.RS 0
+.PP
+告诉 screen 在把文本向上滚动到历史缓冲区时是否抑制末尾的空行。
+.RE
+.TP
+.BR "console [ on | off ]"
+.RS 0
+.PP
+把机器的控制台输出抓取或释放到某个窗口。
+.IR 注意 :
+只有 /dev/console 的拥有者才能抓取控制台输出。
+此命令仅在机器支持 ioctl TIOCCONS 时可用。
+.RE
+.TP
+.B copy
+.RS 0
+.PP
+进入复制/回滚模式。这允许你把当前窗口及其历史中的文本
+复制到粘贴缓冲区。在此模式下有一个类似 vi 的
+\(aq全屏编辑器\(aq 处于活动状态：
+.br
+编辑器的移动键为：
+.IP
+\fBh\fP、\fBC-h\fP、\fBleft arrow\fP：把光标向左移动。
+.IP
+\fBj\fP、\fBC-n\fP、\fBdown arrow\fP：把光标向下移动。
+.IP
+\fBk\fP、\fBC-p\fP、\fBup arrow\fP：把光标向上移动。
+.IP
+\fBl\fP（\(aqel\(aq）、\fBright arrow\fP：把光标向右移动。
+.IP
+\fB0\fP（zero）、\fBC-a\fP：移到最左边一列。
+.IP
+\fB+\fP 和 \fB\-\fP：上移或下移一行。
+.IP
+\fBH\fP、\fBM\fP 和 \fBL\fP：把光标移到窗口顶行、中间行或
+底行的最左边一列。
+.IP
+\fB|\fP：移到指定的绝对列。
+.IP
+\fBg\fP 或 \fBhome\fP：移到缓冲区的开头。
+.IP
+\fBG\fP 或 \fBend\fP：移到指定的绝对行（默认：缓冲区末尾）。
+.IP
+\fB%\fP：跳到缓冲区的指定百分比位置。
+.IP
+\fB^\fP 或 \fB$\fP：移到最左边一列，或该行第一个/最后一个
+非空白字符处。
+.IP
+\fBw\fP、\fBb\fP 和 \fBe\fP：逐词移动光标。
+.IP
+\fBB\fP、\fBE\fP：逐 WORD 移动光标（如同 vi 中一样）。
+.IP
+\fBf\fP/\fBF\fP、\fBt\fP/\fBT\fP：把光标向前/向后移到目标的
+下一次出现处。（例如，\(aq3fy\(aq 会把光标移到右边第 3 个
+\(aqy\(aq 处。）
+.IP
+\fB;\fP 和 \fB,\fP：在相同/相反方向上重复上一次的 f/F/t/T 命令。
+.IP
+\fBC-e\fP 和 \fBC-y\fP：在保持光标位置的同时把显示向上/向下
+滚动一行。
+.IP
+\fBC-u\fP 和 \fBC-d\fP：在保持光标位置的同时把显示向上/向下
+滚动指定行数。（默认：半个屏幕高。）
+.IP
+\fBC-b\fP 和 \fBC-f\fP：把显示向上/向下滚动整整一屏。
+.PP
+注意：Emacs 风格的移动键可以用 .screenrc 命令定制。
+（例如 markkeys "h=^B:l=^F:$=^E"）由于涉及多字符代码，
+没有简单的方法实现完整的 emacs 风格键位表。
+.PP
+有些键被定义为执行标记和替换操作。
+.PP
+复制范围通过设置两个标记来指定。这两个标记之间的文本
+会被高亮显示。按下：
+.IP
+\fBspace\fP 或 \fBenter\fP 分别设置第一个或第二个标记。
+如果 \fBmousetrack\fP 设为 \(aqon\(aq，也可以用
+\fPleft mouse click\fP 设置标记。
+.PP
+.IP
+\fBY\fP 和 \fBy\fP 分别用于标记整个行，或从行首开始标记。
+.IP
+\fBW\fP 精确地标记一个词。
+.PP
+上述任何命令都可以加上重复次数，即按下数字键
+.IP
+\fB0\fP..\fB9\fP，该数字被当作重复次数。
+.PP
+示例：\*QC-a C-[ H 10 j 5 Y\*U 将把第 11 行到第 15 行
+复制到粘贴缓冲区。
+.PP
+定义了以下查找键：
+.IP
+\fB/\fP 类似 \fIVi\fP 的向前查找。
+.IP
+\fB?\fP 类似 \fIVi\fP 的向后查找。
+.IP
+\fBC-a s\fP \fIEmacs\fP 风格的增量式向前查找。
+.IP
+\fBC-r\fP \fIEmacs\fP 风格的反向增量查找。
+.IP
+\fBn\fP 查找下一个查找模式。
+.IP
+\fBN\fP 查找上一个查找模式。
+.PP
+不过有些键的行为与
+.IR vi .
+不同。
+.I Vi
+不允许抽取矩形文本块，而
+.I screen
+允许。按下：\fBc\fP 或 \fBC\fP 分别设置左边距或右边距。
+如果不给出重复次数，两者都默认为当前光标位置。
+.PP
+示例：在一个文本相当满的屏幕上试试：
+.sp 1
+.RS
+\*QC-a [ M 20 l SPACE c 10 l 5 j C SPACE\*U。
+.RE
+.sp 1
+这会移到屏幕的中间一行，向左移 20 列，标记粘贴缓冲区的开头，
+设置左边列，向下移 5 列，设置右边列，然后标记粘贴缓冲区的
+结尾。现在试试：
+.sp 1
+.RS
+\*QC-a [ M 20 l SPACE 10 l 5 j SPACE\*U
+.RE
+.sp 1
+注意所复制文本数量的差别。
+.PP
+\fBJ\fP 连接行。它在 4 种模式之间切换：以换行字符（012）
+分隔的行、无缝连接的行、以单个空白分隔的行，以及以逗号分隔的行。
+注意你可以通过给出 \*Qcrlf on\*U 在换行字符前加上回车字符。
+.PP
+\fBv\fP 或 \fBV\fP 是给所有
+.I vi
+用户准备的 \(aq:set numbers\*U \- 它在第 9 列和第 1 列之间切换左边距。按下
+.PP
+\fBa\fP 可在最后按空格键之前切换到追加模式。这样
+粘贴缓冲区的内容就不会被覆盖，而是被追加。
+.PP
+\fBA\fP 切换到追加模式并设置（第二个）标记。
+.PP
+\fB>\fP 设置（第二个）标记，并在复制模式结束时把粘贴缓冲区的
+内容写入屏幕交换文件（默认为 /tmp/screen\-exchange）。
+.PP
+下面的例子演示如何把整个回滚缓冲区转储到该文件：
+\*QC-A [ g SPACE G $ >\*U。
+.PP
+\fBC-g\fP 给出当前行和列的信息。
+.PP
+\fBx\fP 或 \fBo\fP 交换第一个标记与当前光标位置。你可以用它
+调整已经放置的标记。
+.PP
+\fBC-l\fP（\(aqel\(aq）会重绘屏幕。
+.PP
+\fB@\fP 什么都不做，甚至不会退出复制模式。
+.PP
+此处未描述的所有按键都会退出复制模式。
+.RE
+.TP
+.IR "\fBcopy_reg " [ key ]
+.RS 0
+.PP
+已不再存在，请改用 \*Qreadreg\*U。
+.RE
+.TP
+.BR "crlf [ on | off ]"
+.RS 0
+.PP
+该项影响使用 \*QC-a [\(aq 命令复制文本区域的方式。
+若设为 “on”，各行之间将用两个字符序列
+“CR”-“LF” 分隔；否则（默认）只使用 “LF”。
+不给出参数时切换该状态。
+.RE
+.TP
+.BR "debug [ on | off ]"
+.RS 0
+.PP
+开启或关闭运行时调试。如果
+.I screen
+是带选项 \-DDEBUG 编译的，则调试功能可用并默认开启。
+注意该命令只能正确影响主
+\*QSCREEN\*U 进程的调试输出；attacher 进程的调试输出
+只能被关闭一次并且永久失效。
+.RE
+.TP
+.BR "defc1 [ on | off ]"
+.RS 0
+.PP
+与 \fBc1\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 “on”。
+.RE
+.TP
+.BR "defautonuke [ on | off ]"
+.RS 0
+.PP
+与 \fBautonuke\fP 命令相同，但改变新显示的默认设置。
+初始设置为 “off”。
+注意如果希望依赖终端类型，可以使用特殊的
+“AN” 终端能力。
+.RE
+.TP
+.BR "defbce [ on | off ]"
+.RS 0
+.PP
+与 \fBbce\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 “off”。
+.RE
+.TP
+.IR "\fBdefbreaktype\fP " [ tcsendbreak | TIOCSBRK | TCSBRK ]
+.RS 0
+.PP
+从若干可用方法中选取一种来为终端设备产生 break 信号。
+首选方法是
+.IR tcsendbreak " 和 " TIOCSBRK 。
+第三种方法
+.IR TCSBRK ,
+会在 break 持续期间阻塞整个
+.I screen
+会话，但产生长时间 break 时它可能是唯一的办法。
+.IR Tcsendbreak " 和 " TIOCSBRK
+可能产生也可能不产生带尖峰的长时间 break（例如每秒 4 次）。
+这不仅取决于系统，不同的串口板驱动之间也有所差异。
+不带参数调用 \*Qdefbreaktype\*U 会显示当前设置。
+.RE
+.TP
+.BR "defcharset " [ \fIset ]
+.RS 0
+.PP
+与 \fBcharset\fP 命令相同，但改变新窗口的默认设置。
+不带参数调用时显示当前默认值。
+.RE
+.TP
+.BR "defdynamictitle [ on | off ]"
+.RS 0
+.PP
+设置新窗口的默认行为：遇到正确的转义序列时，
+screen 是否更改窗口标题。
+另见 “TITLES (naming windows)” 一节。
+.RE
+.TP
+.BI "defescape " xy
+.RS 0
+.PP
+设置默认命令字符。这与 \*Qescape\*U 等价，
+但只在多用户会话中才有意义。在多用户会话中，
+\*Qescape\*U 改变调用者的命令字符，而
+\*Qdefescape\*U 改变以后才加入的用户的默认命令字符。
+.RE
+.TP
+.BR "defflow [ on | off | auto [ interrupt ]]"
+.RS 0
+.PP
+与 \fBflow\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 “auto”。
+指定 \fBdefflow auto interrupt\fP 等同于命令行选项
+.B \-fa
+和
+.BR \-i 。
+.RE
+.TP
+.BR "defgr [ on | off ]"
+.RS 0
+.PP
+与 \fBgr\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 “off”。
+.RE
+.TP
+.BR "defhstatus " [ \fIstatus ]
+.RS 0
+.PP
+所有新窗口的 hardstatus 行被设置为
+.I status\fR。
+该命令可用于让每个窗口的 hardstatus 显示窗口号或标题之类内容。
+.I Status
+可以包含与窗口消息中相同的指示符，但指示符的转义字符是
+“^E”（八进制 005）而不是 “%”。
+这样处理是为了使程序生成的 hardstatus 行不可能被误解。
+如果省略参数
+.I status
+，则显示当前的默认字符串。
+默认情况下新窗口的 hardstatus 行为空。
+.RE
+.TP
+.BI "defencoding " enc
+.RS 0
+.PP
+与 \fBencoding\fP 命令相同，但改变新窗口的默认设置。
+初始设置为取自终端的编码。
+.RE
+.TP
+.BR "deflog [ on | off ]"
+.RS 0
+.PP
+与 \fBlog\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 “off”。
+.RE
+.TP
+.BR "deflogin [ on | off ]"
+.RS 0
+.PP
+与 \fBlogin\fP 命令相同，但改变新窗口的默认设置。
+发布版本中初始化为 “on”（见 config.h.in）。
+.RE
+.TP
+.BI "defmode " mode
+.RS 0
+.PP
+每个新分配的伪 tty 的模式被设置为 \fImode\fP。
+\fIMode\fP 是八进制数。
+没有给出 \*Qdefmode\*U 命令时，使用 0622 模式。
+.RE
+.TP
+.BR "defmonitor [ on | off]"
+.RS 0
+.PP
+与 \fBmonitor\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 “off”。
+.RE
+.TP
+.BR "defmousetrack [ on | off ]"
+.RS 0
+.PP
+与 \fBmousetrack\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 “off”。
+.RE
+.TP
+.BR "defnonblock [ on | off | \fInumsecs\fP]"
+.RS 0
+.PP
+与 \fBnonblock\fP 命令相同，但改变显示的默认设置。
+初始设置为 “off”。
+.RE
+.TP
+.BI "defobuflimit " limit
+.RS 0
+.PP
+与 \fBobuflimit\fP 命令相同，但改变新显示的默认设置。
+初始设置为 256 字节。
+注意如果希望依赖终端类型，可以使用特殊的 “OL” 终端能力。
+.RE
+.TP
+.BI "defscrollback " num
+.RS 0
+.PP
+与 \fBscrollback\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 100。
+.RE
+.TP
+.BI "defshell " command
+.RS 0
+.PP
+与 \fBshell\fP .screenrc 命令同义。参见该处。
+.RE
+.TP
+.BR "defsilence [ on | off ]"
+.RS 0
+.PP
+与 \fBsilence\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 “off”。
+.RE
+.TP
+.BI "defslowpaste " msec
+.RS 0
+.PP
+与 \fBslowpaste\fP 命令相同，但改变新窗口的默认设置。
+初始设置为 0 毫秒，即 “off”。
+.RE
+.TP
+.BR "defutf8 [ on | off ]"
+.RS 0
+.PP
+与 \fButf8\fP 命令相同，但改变新窗口的默认设置。
+如果 screen 以 \*Q\-U\*U 启动，初始设置为 “on”，否则为 “off”。
+.RE
+.TP
+.BR "defwrap [ on | off ]"
+.RS 0
+.PP
+与 \fBwrap\fP 命令相同，但改变新窗口的默认设置。
+初始时自动换行为开启状态，可用 \*Qwrap\*U 命令
+（\*QC-a r\*U）或 “C-a : wrap on|off” 切换。
+.RE
+.TP
+.BR "defwritelock [ on | off | auto ]"
+.RS 0
+.PP
+与 \fBwritelock\fP 命令相同，但改变新窗口的默认设置。
+初始时 writelock 为关闭。
+.RE
+.TP
+.BR "detach " [ \-h ]
+.RS 0
+.PP
+分离
+.I screen
+会话（断开它与终端的连接并把它放到后台）。
+这会把你送回调用
+.IR screen .
+的那个 shell。
+已分离的
+.I screen
+可以通过带
+.B \-r
+选项调用
+.I screen
+来恢复（另见 \*QCOMMAND-LINE OPTIONS\*U 一节）。
+.B \-h
+选项让 screen 立即关闭与终端的连接（\*Qhangup\*U）。
+.RE
+.TP
+.B dinfo
+.RS 0
+.PP
+显示 screen 对你的终端的看法。
+如果你想知道为什么颜色或备用字符集之类的功能不起作用，
+此命令很有用。
+.RE
+.TP
+.B displays
+.RS 0
+.PP
+以表格形式列出当前连接的所有用户前端（显示）。
+这对多用户会话最为有用。
+在 displays 列表中可以使用下列按键：
+.IP
+\fBk\fP、\fBC-p\fP 或 \fBup\fP
+上移一行。
+.IP
+\fBj\fP、\fBC-n\fP 或 \fBdown\fP
+下移一行。
+.IP
+\fBC-a\fP 或 \fBhome\fP
+移到第一行。
+.IP
+\fBC-e\fP 或 \fBend\fP
+移到最后一行。
+.IP
+\fBC-u\fP 或 \fBC-d\fP
+上移或下移半页。
+.IP
+\fBC-b\fP 或 \fBC-f\fP
+上移或下移整页。
+.IP
+\fBmouseclick\fP
+移到选中的行。当 \*Qmousetrack\*U 设为 on 时可用。
+.IP
+\fBspace\fP
+刷新列表。
+.IP
+\fBd\fP
+分离该显示。
+.IP
+\fBD\fP
+强制分离该显示。
+.IP
+\fBC-g\fP、\fBenter\fP 或 \fBescape\fP
+退出列表。
+.PP
+下面是 \*Qdisplays\*U 输出可能的样子：
+.RS
+.nf
+\f(CW
+xterm 80x42 jnweiger@/dev/ttyp4     0(m11)   &rWx
+facit 80x24 mlschroe@/dev/ttyhf nb 11(tcsh)   rwx
+xterm 80x42 jnhollma@/dev/ttyp5     0(m11)   &R.x
+ (A)   (B)     (C)     (D)     (E) (F)(G)   (H)(I)
+\fR
+.fi
+.RE
+.PP
+各列含义如下：
+.IP
+(A) screen 为该显示所知的终端类型。
+.IP
+(B) 显示的几何尺寸，格式为 宽 x 高。
+.IP
+(C) 登录在该显示上的用户名。
+.IP
+(D) 该显示的设备名或所连接的设备名。
+.IP
+(E) 该显示处于阻塞模式还是非阻塞模式。
+可用模式为 “nb”、“NB”、“Z<”、“Z>” 和 “BL”。
+.IP
+(F) 窗口号。
+.IP
+(G) 窗口名称/标题。
+.IP
+(H) 该窗口是否被共享。
+.IP
+(I) 窗口权限，由三个字符组成。
+.IP
+窗口权限指示符
+第 1 个字符：第 2 个字符：第 3 个字符
+\fB\-\fR：无读权限：\fB\-\fR：无写权限：\fB\-\fR：无执行权限
+\fBr\fR：可读：\fBw\fR：可写：\fBx\fR：可执行
+：\fBW\fR：自己的 wlock：
+.IP
+被外部 wlock 抑制的权限指示符
+\fBR\fR：只读：\fB.\fR：无写权限：
+.PP
+.RS
+\*Qdisplays\*U 需要至少 10 个字符宽、5 个字符高的区域才能显示。
+.RE
+.RE
+.TP
+.IR "\fBdigraph\fR " [ preset [ unicode-value ]]
+.RS 0
+.PP
+该命令提示用户输入一个双字符序列。接下来输入的两个字符
+在内置表中查找，得到的字符被插入输入流。
+例如，用户输入 “a" 时会插入一个 a-umlaut。
+如果输入的第一个字符是 0（零），
+.I screen
+会把随后的字符（最多三个）当作八进制数处理。
+可选参数
+.I preset
+被视为用户输入，因此可以创建一个 \*Qumlaut\*U 键。
+例如命令 “bindkey ^K digraph \(aq" 允许用户通过输入
+CTRL-K a 来生成 a-umlaut。
+当指定非零的
+.I unicode-value
+时，将以指定的 preset 创建一个新的双字符组合。
+如果为
+.I unicode-value
+提供零值，则取消设置该双字符组合。
+.RE
+.TP
+.B dumptermcap
+.RS 0
+.PP
+把针对当前活动窗口优化过的虚拟终端的 termcap 条目
+写入用户
+\*Q$HOME/.screen\*U 目录下的 \*Q.termcap\*U 文件
+（或
+.I screen
+存放其套接字的其它位置。见下文 \*QFILES\*U 一节）。
+该 termcap 条目与
+.I screen
+为每个窗口设置的环境变量 $TERMCAP 的值完全相同。
+对于基于 terminfo 的系统，你需要运行
+.IR captoinfo
+之类的转换器，然后用
+.IR tic
+编译该条目。
+.RE
+.TP
+.BR "dynamictitle [ on | off ]"
+.RS 0
+.PP
+改变窗口的行为：遇到正确的转义序列时，
+screen 是否更改窗口标题。
+另见 “TITLES (naming windows)” 一节。
+.RE
+.TP
+.BR "echo " [ \-n ] " \fImessage\fP"
+.RS 0
+.PP
+echo 命令可用于用“每日消息”骚扰
+.I screen
+用户，通常安装在全局 /etc/screenrc 中。
+选项 \*Q\-n\*U 可用于抑制换行。
+另见 \*Qsleep\*U。
+echo 也可用于在线检查环境变量。
+.RE
+.TP
+.BI "encoding " "enc " \fR[\fP enc \fR]\fP
+.RS 0
+.PP
+告诉
+.I screen
+如何解释输入/输出。第一个参数设置当前窗口的编码。
+每个窗口可以模拟不同的编码。
+可选的第二个参数覆盖所连接终端的编码。
+通常永远不需要它，因为 screen 使用区域设置来检测编码。
+也可以利用 \*QKJ\*U termcap 条目根据终端类型
+选择终端编码。
+.PP
+支持的编码有 eucJP、SJIS、eucKR、eucCN、Big5、GBK、
+KOI8-R、KOI8-U、CP1251、UTF-8、
+ISO8859-2、ISO8859-3、ISO8859-4、ISO8859-5、ISO8859-6、
+ISO8859-7、ISO8859-8、ISO8859-9、ISO8859-10、ISO8859-15、jis。
+.PP
+另见 \*Qdefencoding\*U，它改变新窗口的默认设置。
+.RE
+.TP
+.BI "escape " xy
+.RS 0
+.PP
+把命令字符设为 \fIx\fP，把产生字面命令字符的字符
+（通过触发 \*Qmeta\*U 命令）设为 \fIy\fP
+（类似于 \-e 选项）。
+每个参数或是单个字符，或是形如 \*Q^x\*U（表示 \*QC-x\*U）
+的两字符序列，或是反斜杠后跟一个八进制数
+（指定该字符的 ASCII 码），或是反斜杠后跟第二个字符，
+例如 \*Q\e^\*U 或 \*Q\e\e\*U。
+默认值是 \*Q^Aa\*U。
+.RE
+.TP
+.RI "\fBeval\fP " command1 [ "command2 ..." ]
+.RS 0
+.PP
+把每个参数分别解析并作为独立的命令执行。
+.RE
+.TP
+.IR "\fBexec\fP " [[ fdpat ] "newcommand " [ "args ..." ]]
+.RS 0
+.PP
+在当前窗口中运行一个 unix 子进程（由可执行文件路径
+\fInewcommand\fP 及其可选参数指定）。
+newcommand 的标准输入/标准输出/标准错误、
+窗口中最初启动的进程（姑且称其为“应用进程”）以及
+screen 自身（窗口）之间的数据流，由文件描述符模式 fdpat 控制。
+该模式基本上是三个字符的序列，代表 newcommand 的 stdin、
+stdout 和 stderr。句点 (.) 把文件描述符连接到
+.IR screen .
+感叹号 (!) 使文件描述符连接到应用进程。
+冒号 (:) 把两者结合起来。
+除非 newcommand 收到应用进程的
+输出（fdpat 的首字符是 ‘!’ 或 ‘:’），
+或在 fdpat 末尾加上管道符号 (|)（作为第四个字符），
+否则用户输入将送入 newcommand。
+.PP
+不带参数调用 “exec” 会显示当前窗口中正在运行的子进程的
+名称和参数。每个窗口同一时刻只能运行一个子进程。
+.PP
+当子进程正在运行时，“kill” 命令将作用于它，而不是窗口的进程。
+.PP
+关于全部 21 种可能组合的一份令人费解的图示，
+请参见 postscript 文件 “doc/fdpat.ps”。
+每幅图都用数字 2、1、0 表示 newcommand 的三个文件描述符。
+标为 “W” 的方框是通常的 pty，应用进程位于它的从属端。
+标为 “P” 的方框是次级 pty，现在
+.I screen
+位于它的主控端。
+.PP
+缩写：在 “exec” 与 fdpat 以及命令之间的空白可以省略。
+末尾的点以及仅由点组成的 fdpat 可以省略。
+单独的 “|” 与模式 “!..|” 同义；此处 “exec” 一词可以省略，
+并且随时可以用 “!” 代替。
+.PP
+示例：
+.RS
+.TP
+exec ... /bin/sh
+.TP
+exec /bin/sh
+.TP
+!/bin/sh
+.sp
+在同一窗口中创建另一个 shell，而原来的 shell 仍在运行。
+两个 shell 的输出都会显示，用户输入送入新的 /bin/sh。
+.TP
+exec !.. stty 19200
+.TP
+exec ! stty 19200
+.TP
+!!stty 19200
+.sp 1
+设置窗口 tty 的速率。如果你的 stty 命令作用于 stdout，
+则再添加一个 “!”。
+.TP
+exec !..| less
+.TP
+|less
+.sp 1
+这会为窗口输出加上一个分页器。
+虽然分页器的输入来自窗口的进程，但仍需要特殊字符 “|”
+才能让用户控制该分页器。
+之所以可行，是因为当 stdin 不是 tty 时，
+.I less
+会监听 stderr（若没有 “|”，screen 不会预料到这种行为）。
+177 之后的
+.I Less
+版本在此完全失效；老而好用的
+.I pg
+仍然可用。
+.TP
+!:sed \-n s/.*Error.*/\e007/p
+.sp 1
+把窗口输出同时送给用户和 sed 命令。
+sed 会在
+.I screen
+所看到的窗口输出中额外插入一个响铃字符（八进制 007）。
+这样每当窗口中出现字符串 “Error” 时，
+就会产生 “Bell in window x” 消息。
+.RE
+.RE
+.TP
+.B fit
+.RS 0
+.PP
+把窗口尺寸改为当前区域的尺寸。
+需要此命令是因为当窗口被显示多次时，
+screen 不会自动调整窗口尺寸。
+.RE
+.TP
+.BR "flow [ on | off | auto]"
+.RS 0
+.PP
+设置本窗口的流控制模式。
+不带参数时，在 “automatic”、“on” 和 “off” 之间循环切换
+当前窗口的流控制设置。
+完整细节见本文后面 \*QFLOW-CONTROL\*U 一节的讨论，
+并注意未来版本中此行为可能变化。
+默认值由 “defflow” 设定。
+.RE
+.TP
+.BR "focus [ next | prev | up | down | left | right | top | bottom ]"
+.RS 0
+.PP
+把输入焦点移到下一个区域。这是循环进行的，
+因此在右下角区域之后会选中左上角的区域。
+不给选项时默认为 “next”。
+下一个被选中的区域由各区域的层叠方式决定。
+通常会选中同一层中的下一个区域。
+但如果该下一个区域包含一个或多个层，
+则先选中最高层中的第一个区域。
+如果你正处于当前层的最后一个区域，“next” 会把焦点移到
+下一层中的区域（如果存在更低层）。
+“Prev” 按相反顺序循环。层的更多信息参见 \*Qsplit\*U。
+
+其余选项（“up”、“down”、“left”、
+“right”、“top” 和 “bottom”）对层次不那么敏感。
+选项 “up” 会把焦点上移到与当前区域左上角相接的区域。
+“Down” 会下移到与当前区域左下角相接的区域。
+选项 “left” 会把焦点左移到与当前区域左上角相接的区域，
+而 “right” 会右移到与当前区域右上角相接的区域。
+从最左侧区域向左移动，或从最右侧区域向右移动，都不会有任何动作。
+
+选项 “top” 会把焦点移到屏幕左上角最靠前的区域，
+“bottom” 则移到右下角的区域。
+从最上层区域向上移动，或从最下层区域向下移动，都不会有任何动作。
+
+常用绑定如下（h、j、k、l 与 vi 中相同）：
+.nf
+    bind h focus left
+    bind j focus down
+    bind k focus up
+    bind l focus right
+    bind t focus top
+    bind b focus bottom
+.fi
+注意 \fBk\fP 传统上绑定到 \fIkill\fP 命令。
+.RE
+.TP
+.BI "focusminsize [ ( " width "|max|_ ) ( " height "|max|_ ) ]"
+.RS 0
+.PP
+这会强制任何当前选中的区域自动调整到至少
+\fIwidth\fP 宽、\fIheight\fP 高。
+所有其它周边区域都将随之调整以腾出空间。
+每次使用 \*Qfocus\*U 命令都会应用该约束。
+\*Qresize\*U 命令可增大区域的任一维度，
+但绝不会小于 \*Qfocusminsize\*U 所设定的值。
+下划线 “_” 是 \fBmax\fP 的同义词。
+把 \fIwidth\fP 和 \fIheight\fP 设为 “0 0”（零零）
+将解除所有约束，并允许手动调整。
+不带任何参数时，显示最小宽度和最小高度。
+.RE
+.TP
+.BR "gr [ on | off ]"
+.RS 0
+.PP
+开启或关闭 GR 字符集切换。
+每当 screen 看到第 8 位被置位的输入字符时，
+它会使用存放在 GR 槽中的字符集，并去掉第 8 位后打印该字符。
+默认值（另见 \*Qdefgr\*U）是不处理 GR 切换，
+否则 ISO88591 字符集将无法工作。
+.RE
+.TP
+.IR "\fBgroup\fP " [ grouptitle ]
+.RS 0
+.PP
+更改或显示当前窗口所属的组。
+通过指定目标组的名称，可以在不同组之间移动窗口。
+不指定组时，显示当前组的标题。
+.RE
+.TP
+.IR "\fBhardcopy\fP " [ \-h "] [" file ]
+.RS 0
+.PP
+把当前显示的画面写入文件 \fIfile\fP；
+若未指定文件名，则写入默认目录下的 \fIhardcopy.n\fP，
+其中 \fIn\fP 是当前窗口的编号。
+若该文件已存在，则进行追加或覆盖。参见下文。
+若指定选项 \fB\-h\fP，还会转储回滚缓冲区的内容。
+.RE
+.TP
+.BR "hardcopy_append [ on | off ]"
+.RS 0
+.PP
+若设为 “on”，
+.I screen
+将向命令 \*QC-a h\*U 创建的 “hardcopy.n” 文件追加内容，
+否则每次都覆盖这些文件。
+默认值是 “off”。
+.RE
+.TP
+.BI "hardcopydir "directory
+.RS 0
+.PP
+定义存放硬拷贝文件的目录。
+若未设置，硬拷贝将被转储到
+.IR screen 's
+当前工作目录。
+.RE
+.TP
+.BR "hardstatus [ on | off ]"
+.TP
+.BR "hardstatus [ always ] firstline | lastline | message | ignore [ string ]"
+.TP
+.BR "hardstatus string [ string ]"
+.RS 0
+.PP
+该命令配置终端 hardstatus 行的使用与模拟。
+第一种形式切换
+.I screen
+是否使用硬件状态行来显示消息。
+若该标志设为 “off”，这些消息会以反显模式叠加显示在显示行上。
+默认设置为 “on”。
+.P
+第二种形式告诉
+.I screen
+在终端没有 hardstatus 行时该怎么办
+（即 termcap/terminfo 能力
+“hs”、“ts”、“fs” 和 “ds” 未被设置）。
+使用 \*Qfirstline/lastline\*U 时，
+.I screen
+会为 hardstatus 保留显示的第一行或最后一行。
+\*Qmessage\*U 使用
+.I screen's
+消息机制，而 \*Qignore\*U 告诉
+.I screen
+永不显示 hardstatus。
+如果在类型前加上单词 \*Qalways\*U（例如 \*Qalwayslastline\*U），
+即使终端支持 hardstatus，
+.I screen
+也会使用该类型。
+.P
+第三种形式指定 hardstatus 行的内容。
+“%h” 用作默认字符串，即显示当前窗口所保存的 hardstatus
+（可通过 \*QESC]0;<string>^G\*U 或 \*QESC_<string>ESC\e\*U 设置）。
+你可以把它定制成任意想要的字符串，
+包括来自 \*QSTRING ESCAPES\*U 一章的转义。
+如果省略参数
+.IR string ,
+则显示当前字符串。
+.P
+你可以提供字符串作为附加参数，从而把第二和第三种形式混合使用。
+.RE
+.TP
+.BR "height " [ \-w | \-d "] [" \fIlines\fR " [" \fIcols\fR ]]
+.RS 0
+.PP
+把显示高度设置为指定的行数。
+不给参数时，在 24 行和 42 行显示之间切换。
+你也可以指定宽度，以便同时改变两个值。
+.B \-w
+选项让 screen 保持显示尺寸不变而只设置窗口尺寸，
+.B \-d
+则相反。
+.RE
+.TP
+.BR help [ \fIclass\fP ]
+.RS 0
+.PP
+这并不是真正的在线帮助，而是显示一个 screen 帮助页面，
+列出所有键绑定。
+前几页列出所有内部命令及其当前绑定。
+后续页面显示自定义命令，每个键一条。
+读完每一页后按空格，或按回车提前退出。
+其它字符均被忽略。
+如果给出 \*Q\-c\*U 选项，则显示指定命令类的所有已绑定命令。
+另见 \*QDEFAULT KEY BINDINGS\*U 一节。
+.RE
+.TP
+.B history
+.RS 0
+.PP
+通常用户使用可以方便访问先前命令的 shell。
+例如 csh 有 \*Q!!\*U 命令用来重复最后执行的命令。
+.I Screen
+允许你用一种笨拙的方式重新调用“启动……的那条命令”：
+只需键入该命令的首字母，然后按
+“C-a {”，
+.I screen
+就会尝试在光标左侧的“提示符字符”处寻找匹配的先前行。
+该行被粘贴到本窗口的输入队列中。
+这样你就得到了一个粗糙的命令历史
+（由可见窗口及其回滚缓冲区构成）。
+.RE
+.TP
+.BI "hstatus " status
+.RS 0
+.PP
+把窗口的 hardstatus 行改为字符串 \fIstatus\fP。
+.RE
+.TP
+.IR "\fBidle\fR " [ timeout [ "cmd-args" ]]
+.RS 0
+.PP
+设置一个命令，在达到指定秒数的无活动状态后运行。
+该命令通常是 \*Qblanker\*U 命令，用于创建屏幕保护程序，
+但也可以是任意 screen 命令。
+若未指定命令，则只设置超时。
+零超时（或特殊超时值 \fBoff\fP）会禁用该计时器。
+若不给参数，则显示当前设置。
+.RE
+.TP
+.BR "ignorecase [ on | off ]"
+.RS 0
+.PP
+告诉 screen 在搜索时忽略字符的大小写。
+默认值为 “off”。
+不带任何选项时，切换 ignorecase 的状态。
+.RE
+.TP
+.B info
+.RS 0
+.PP
+使用消息行显示当前窗口的一些信息：
+光标位置，形式为 \*Q(column,row)\*U，起点为 \*Q(1,1)\*U；
+终端的宽度和高度，以及回滚缓冲区的大小（以行为单位），
+形如 \*Q(80,24)+50\*U；
+当前窗口的 XON/XOFF 流控制状态显示如下
+（另见 FLOW CONTROL 一节）：
+.IP
++flow
+自动流控制，当前开启。
+.IP
+\-flow
+自动流控制，当前关闭。
+.IP
++(+)flow
+流控制已启用。与自动控制一致。
+.IP
+\-(+)flow
+流控制已禁用。与自动控制不一致。
+.IP
++(\-)flow
+流控制已启用。与自动控制不一致。
+.IP
+\-(\-)flow
+流控制已禁用。与自动控制一致。
+
+当前的行换行设置（“+wrap” 表示启用，“\-wrap” 表示未启用）
+也会显示出来。
+当窗口处于插入模式、原点模式、
+应用键盘模式、启用了输出日志、
+活动监视或部分重绘时，
+会显示标志 “ins”、“org”、“app”、“log”、“mon” 或 “nored”。
+
+当前活动的字符集（\fIG0\fP、\fIG1\fP、\fIG2\fP
+或 \fIG3\fP），以及用方括号括起来的、
+当前被指定为 \fIG0\fP 到 \fIG3\fP 的终端字符集也会显示。
+若窗口处于 UTF-8 模式，则改为显示字符串 \*QUTF-8\*U。
+
+取决于窗口类型的附加模式显示在状态行末尾
+（另见 \*QWINDOW TYPES\*U 一章）。
+.PP
+如果终端模拟器的状态机处于非默认状态，
+info 行会以标识当前状态的字符串开头。
+.PP
+若要获取系统信息，请使用 \*Qtime\*U 命令。
+.RE
+.TP
+.BR ins_reg " [" \fIkey ]
+.RS 0
+.PP
+已不再存在，请改用 \*Qpaste\*U。
+.RE
+.TP
+.B kill
+.RS 0
+.PP
+杀掉当前窗口。
+.PP
+如果有 “exec” 命令正在运行，则它会被杀掉。否则，窗口中运行的进程
+（shell）会收到 HANGUP 条件，窗口结构被移除，
+.I screen
+（你的显示）切换到另一个窗口。当最后一个窗口被销毁时，
+.I screen
+退出。
+执行 kill 之后，
+.I screen
+会切换回先前显示的窗口。
+.PP
+注意：
+.I Emacs
+用户在做行终止操作时应记住这条命令。
+建议不要把 \*QC-a\*U 作为
+.I screen
+的转义键，也不要把 kill 重新绑定到 \*QC-a K\*U。
+.RE
+.TP
+.B lastmsg
+.RS 0
+.PP
+重新显示消息/状态行的最后内容。
+当你在输入时出现一条消息，此命令很有用，因为按任意键后
+该消息就会消失（除非你的终端有硬件状态行）。
+精细调节请参考命令 \*Qmsgwait\*U 和 \*Qmsgminwait\*U。
+.RE
+.TP
+.BR "layout new " [\fItitle\fP]
+.RS 0
+.PP
+创建一个新的布局。screen 会切换到一个完整的区域，
+并切换到空白窗口。从这里开始，你可以按自己的需要
+建立区域以及区域中显示的窗口。
+新布局将用最小的可用整数编号，从零开始。
+你可以选择为新布局指定一个标题，
+否则它将使用默认标题 \*Qlayout\*U。
+你随时可以用命令
+\fBlayout title\fP
+更改该标题。
+.RE
+.TP
+.BR "layout remove " [\fIn|title\fP]
+.RS 0
+.PP
+删除指定的布局，换句话说就是移除它。
+可以指定编号或标题。两者都不指定时，
+\fIscreen\fP 将删除当前布局。
+
+删除布局不会影响你已有的窗口或区域。
+.RE
+.TP
+.B layout next
+.RS 0
+.PP
+切换到下一个可用布局。
+.RE
+.TP
+.B layout prev
+.RS 0
+.PP
+切换到上一个可用布局。
+.RE
+.TP
+.BR "layout select " [\fIn|title\fP]
+.RS 0
+.PP
+选择所需的布局。可以指定编号或标题。
+两者都不指定时，\fIscreen\fP 会提示并询问需要哪个屏幕。
+要查看有哪些可用布局，请使用 \fBlayout show\fP 命令。
+.RE
+.TP
+.B layout show
+.RS 0
+.PP
+在消息行上列出可用布局的编号和标题。
+当前布局会被标记出来。
+.RE
+.TP
+.BR "layout title " [\fItitle\fP]
+.RS 0
+.PP
+更改或显示当前布局的标题。
+给出的字符串将用作该布局的名称。
+不带任何选项时，在消息行上显示当前标题和编号。
+.RE
+.TP
+.BR "layout number " [\fIn\fP]
+.RS 0
+.PP
+更改或显示当前布局的编号。
+给出的整数将用作该布局的编号。
+不带任何选项时，在消息行上显示当前编号和标题。
+.RE
+.TP
+.BR "layout attach " [\fItitle\fP|\fB:last\fP]
+.RS 0
+.PP
+更改或显示要重新连接回哪个布局。
+默认为 \fB:last\fP，即告诉 \fIscreen\fP
+在分离之前重新连接回最后使用的那个布局。
+通过给出标题，你可以指示 \fIscreen\fP
+重新连接到某个特定布局，而不管分离时使用的是哪一个。
+不带任何选项时，将在消息行上显示要重新连接回的布局。
+.RE
+.TP
+.BR "layout save " [\fIn|title\fP]
+.RS 0
+.PP
+记住当前区域的排列方式。
+使用时，\fIscreen\fP 会记住垂直和水平分割区域的排列方式。
+当 \fIscreen\fP 会话被重新连接、
+或从其它布局切换回来时，该排列方式会被恢复。
+如果会话结束或 \fIscreen\fP 进程消亡，
+这些布局排列就会丢失。
+\fBlayout dump\fP 命令在这种情况下会有帮助。
+如果提供了编号或标题，
+\fIscreen\fP 将记住那个特定布局的排列方式。
+不带任何选项时，\fIscreen\fP 将记住当前布局。
+
+也可以用 \fBlayout autosave\fP 命令自动保存你的区域。
+.RE
+.TP
+.BR "layout autosave [ on | off]"
+.RS 0
+.PP
+更改或显示自动保存布局的状态。
+默认为 \fBon\fP，即当 \fIscreen\fP 被分离
+或切换到其它布局时，区域和窗口的排列方式
+会在切换时被记下，并在返回时恢复。
+若 autosave 设为 \fBoff\fP，那么该排列方式
+只能被恢复到最后一次手动保存（即使用 \fBlayout save\fP）
+的状态，或该布局刚创建时的状态，即一个区域加一个窗口。
+若既没有 \fBon\fP 也没有 \fBoff\fP，
+则当前状态显示在消息行上。
+.RE
+.TP
+.BR "layout dump " [\fIfilename\fP]
+.RS 0
+.PP
+把当前布局中所做分割的顺序写入文件。
+这有助于重建当前布局中所用区域的顺序。
+只记录当前布局。记录区域顺序时，
+并不记录这些区域的大小，也不记录哪个窗口对应哪个区域。
+若未指定文件名，默认使用 \fIlayout-dump\fP，
+保存在启动 \fIscreen\fP 进程时所在的目录中。
+若该文件已存在，\fBlayout dump\fP 将追加到该文件。
+示例：
+.PP
+.nf
+	C-a : layout dump /home/user/.screenrc
+.fi
+.PP
+这会把布局保存或追加到用户的 \fI.screenrc\fP 文件中。
+.RE
+.TP
+.B license
+.RS 0
+.PP
+显示免责声明页面。
+每当不带选项启动
+.I screen
+时都会这样做，这应该已经足够频繁了。
+另见 \fBstartup_message\fP 命令。
+.RE
+.TP
+.B lockscreen
+.RS 0
+.PP
+锁定此显示。
+调用一个 screenlock 程序。
+在该程序终止之前，screen 不接受任何命令键。
+与此同时窗口中的进程可以继续运行，因为这些窗口处于
+“detached” 状态。
+screenlock 程序可以通过环境变量 $LOCKPRG 更改
+（该变量必须在启动
+.I screen
+的那个 shell 中设置），
+并以用户的 uid 和 gid 执行。
+.PP
+警告：
+如果你没有给
+.IR screen ,
+设置口令，却让其它 shell 保持未锁定，
+那么该锁定是无效的：别人很容易从未锁定的 shell 重新连接进来。
+这个功能更应该叫做 “lockterminal”。
+.RE
+.TP
+.BR "log [ on | off ]"
+.RS 0
+.PP
+开始或停止把当前窗口的输出写入窗口默认目录下的文件
+\*Qscreenlog.\fIn\fP\*U，其中 \fIn\fP 是当前窗口的编号。
+该文件名可以用 “logfile” 命令更改。
+若不给参数，则切换日志记录状态。
+若该文件已存在，会话日志将追加到文件原有内容之后。
+当前内容和回滚历史的内容都不包含在会话日志中。
+默认为 “off”。
+.RE
+.TP
+.BI "logfile " filename
+.TP
+.BI "logfile flush " secs
+.RS 0
+.PP
+定义日志文件将使用的名称。
+默认为 \*Qscreenlog.%n\*U。
+第二种形式更改
+.I screen
+在把日志文件缓冲区刷新到文件系统之前
+所等待的秒数。默认值为 10 秒。
+.RE
+.TP
+.BR "login [ on | off ]"
+.RS 0
+.PP
+在当前窗口的 utmp 数据库文件中添加或删除条目。
+这决定该窗口是否处于 “logged in” 状态。
+不给参数时，切换窗口的登录状态。
+除切换之外，设置一个 “log in” 和一个 “log out” 键也很方便。
+例如 “bind I login on” 和 “bind O login off”
+会把这些键映射为 C-a I 和 C-a O。
+默认设置（见 config.h.in）对以 suid-root 运行的
+.I screen
+应当是 \*Qon\*U。
+用 \*Qdeflogin\*U 命令可更改新窗口的默认登录状态。
+只有当
+.I screen
+编译时带有 utmp 支持，这两个命令才会存在。
+.RE
+.TP
+.BR "logtstamp " [ on | off ]
+.TP
+.IR "\fBlogtstamp after\fR " [ secs ]
+.TP
+.B "logtstamp string"
+.RS 0
+: .RI [ string ]
+.PP
+该命令控制
+.I screen
+的日志文件时间戳机制。
+如果时间戳被打开（\*Qon\*U），
+.I screen
+会在两分钟无输出之后，向日志文件中添加一个包含
+当前时间的字符串。
+当输出继续且又过了超过两分钟时，
+会再添加一个时间戳，以记录输出的重新开始。
+你可以用该命令的第二种形式更改这个超时时间。
+第三种形式用于自定义时间戳字符串
+（默认为 \*(lq\-\- %n:%t \-\- time-stamp \-\- %M/%d/%y %c:%s \-\-\en\*(rq）。
+.RE
+.TP
+.B mapdefault
+.RS 0
+.PP
+告诉
+.I screen
+：下一个输入字符只在默认的 bindkey 表中查找。
+另见 \*Qbindkey\*U。
+.RE
+.TP
+.B mapnotnext
+.RS 0
+.PP
+与 mapdefault 类似，但根本不去默认的 bindkey 表中查找。
+.RE
+.TP
+.IR "\fImaptimeout\fR " [ timeout ]
+.RS 0
+.PP
+把用于检测输入序列的字符间隔计时器设置为
+.I timeout
+毫秒。默认超时为 300ms。
+不带参数调用 maptimeout 会显示当前设置。
+另见 \*Qbindkey\*U。
+.RE
+.TP
+.BI "markkeys " string
+.RS 0
+.PP
+这是一种更改 copy/history 模式所用键映射的方法。
+该字符串由以 “:” 分隔的 \fIoldchar\fP=\fInewchar\fP 对组成。
+例如：字符串 \*QB=^B:F=^F\*U 会把键
+“C-b” 和 “C-f” 改为 vi 风格的绑定（上下翻页）。
+这恰好是 “B” 和 “F” 的默认绑定。
+命令 \*Qmarkkeys h=^B:l=^F:$=^E\*U 会设置 emacs 风格的绑定模式。
+如果你的终端会发送某些导致你中止 copy 模式的字符，
+那么此命令可能有用：把这些字符绑定为不做任何事。
+空操作字符是 “@”，用法如下：
+如果你不再想使用 “H” 或 “L” 命令，就用
+\*Qmarkkeys @=L=H\*U。
+如这个例子所示，一条语句中可以把多个键指派给同一个功能。
+.RE
+.TP
+.BI "maxwin " num
+.RS 0
+.PP
+设置 screen 将要创建的最大窗口号。
+这不影响已经存在的窗口。
+只有在没有已存在窗口时才能增大该编号。
+.RE
+.TP
+.B meta
+.RS 0
+.PP
+把命令字符（C-a）插入当前窗口的输入流。
+.RE
+.TP
+.BR "monitor [ on | off ]"
+.RS 0
+.PP
+切换窗口的活动监视。
+开启监视后，当受监视的窗口被切换到后台时，
+你会首次看到输出时在状态行上收到活动通知消息，
+该窗口在窗口状态显示中也会被标记一个 “@”。
+所有窗口的监视初始都是关闭的。
+.RE
+.TP
+.BR "mousetrack [ on | off ]"
+.RS 0
+.PP
+该命令决定
+.I screen
+是否监视鼠标点击。
+启用该命令后，以各种方式分割出来的区域
+可以用鼠标指向并左键点击来选中。
+不指定 \fBon\fP 或 \fBoff\fP 时，
+显示当前状态。默认状态由 \fBdefmousetrack\fP 命令决定。
+.RE
+.TP
+.BI "msgminwait " sec
+.RS 0
+.PP
+定义当前正在显示一条消息时，
+.I screen
+在显示新消息之前延迟的时间。
+默认为 1 秒。
+.RE
+.TP
+.BI "msgwait " sec
+.RS 0
+.PP
+定义当
+.I screen
+没有其它活动打扰时，一条消息显示多长时间。
+默认为 5 秒。
+.RE
+.TP
+.BR "multiuser [ on | off ]"
+.RS 0
+.PP
+在单用户模式和多用户模式之间切换。
+.I screen
+的标准操作是单用户模式。
+在多用户模式下，可以使用命令 “acladd”、
+“aclchg”、“aclgrp” 和 “acldel”
+来允许（以及禁止）其它用户访问本
+.I screen
+会话。
+.RE
+.TP
+.BR "nethack [ on | off ]"
+.RS 0
+.PP
+更改
+.IR screen .
+所使用的错误消息种类。
+当你熟悉游戏 \*Qnethack\*U 时，你可能会喜欢
+nethack 风格的消息：它们常常会把事实说得有点含糊，
+但读起来有趣得多。无论如何，标准消息往往也同样不清楚。
+.br
+该选项只有在
+.I screen
+编译时定义了 NETHACK 标志才可用。
+此时默认设置由环境变量 $NETHACKOPTIONS 和文件 ~/.nethackrc
+的存在与否决定——只要其中之一存在，默认即为 \fBon\fP。
+.RE
+.TP
+.B next
+.RS 0
+.PP
+切换到下一个窗口。
+可以反复使用该命令在窗口列表中循环。
+.RE
+.PP
+.BR "nonblock [ on | off | numsecs ]"
+.RS 0
+.PP
+告诉 screen 如何处理不再接受输出的用户界面（显示）。
+如果用户按下 ^S，或 TCP/调制解调器连接被切断
+却没有收到 hangup，就可能发生这种情况。
+若 nonblock 为 \fBoff\fP（这是默认值），
+screen 会等待该显示重新开始接受输出。
+若 nonblock 为 \fBon\fP，screen 会一直等到超时到达
+（\fBon\fP 按 1s 处理）。
+如果该显示仍未收到字符，screen 会认为它
+\*Qblocked\*U 并停止向它发送字符。
+若该显示在某个时刻重新开始接受字符，
+screen 会解除对该显示的阻塞，并重新显示更新后的窗口内容。
+.RE
+.TP
+.BR "number " [[+|\-] \fIn ]
+.RS 0
+.PP
+更改当前窗口的编号。
+如果给出的编号 \fIn\fP 已被另一个窗口使用，
+两个窗口交换编号。
+不指定参数时，显示当前窗口的编号（和标题）。
+使用 “+” 或 “\-” 会按给定的相对量更改窗口编号。
+.RE
+.TP
+.BR "obuflimit " [ \fIlimit ]
+.RS 0
+.PP
+如果输出缓冲区包含的字节数超过指定上限，
+就不再从窗口读取更多数据。
+默认值为 256。如果你有较快的显示设备（如 xterm），
+可以把它设得更大一些。
+不指定参数时显示当前设置。
+.RE
+.TP
+.B only
+.RS 0
+.PP
+杀掉除当前区域之外的所有区域。
+.RE
+.TP
+.B other
+.RS 0
+.PP
+切换到先前显示的窗口。
+如果该窗口已不存在，\fIother\fP 的效果与 \fInext\fP 相同。
+.RE
+.TP
+.BR "partial [ on | off ]"
+.RS 0
+.PP
+定义在切换到当前窗口之后是否应刷新显示
+（如同 \fIredisplay\fP）。
+该命令只影响当前窗口。
+若要立即影响所有窗口，请使用 \fIallpartial\fP 命令。
+默认当然为 “off”。
+这个默认值是固定的，因为目前没有
+\fIdefpartial\fP 命令。
+.RE
+.TP
+.BR "password " [ \fIcrypted_pw ]
+.RS 0
+.PP
+在你的 \*Q.screenrc\*U 文件中给出一个加密口令，
+每当有人试图恢复一个已分离的会话时，
+.I screen
+就会要求输入该口令。
+如果你有以特权用户身份在
+.I screen
+下运行的特权程序，
+并希望防止其它用户假冒你的 uid（即任何超级用户）
+尝试重新连接你的会话，此功能会很有用。
+若未指定加密口令，
+.I screen
+会提示输入两次口令，并把其加密结果放入粘贴缓冲区。
+默认为 “none”，即禁用口令检查。
+.RE
+.TP
+.IR "\fBpaste\fR " [ registers " [" dest_reg ]]
+.RS 0
+.PP
+把指定寄存器中（拼接后的）内容写入当前窗口的 stdin 队列。
+寄存器 “.” 被视为粘贴缓冲区。
+不给参数时，会提示用户输入一个要粘贴的寄存器。
+粘贴缓冲区可以用 \fBcopy\fP、\fBhistory\fP 和
+\fBreadbuf\fP 命令填充。
+其它寄存器可以用 \fBregister\fP、\fBreadreg\fP 和
+\fBpaste\fP 命令填充。
+如果 \fBpaste\fP 带第二个参数调用，
+则把指定寄存器的内容粘贴到命名的目标寄存器中，
+而不是粘贴到窗口。
+若第二个参数使用 “.”，则显示的粘贴缓冲区就是目标。
+注意，\fBpaste\fP 使用了多种多样的资源：
+只要指定了第二个参数，就不需要当前窗口。
+当源说明中只包含寄存器（而不含粘贴缓冲区）时，
+也不需要有当前显示（连接着的终端），
+因为寄存器是全局资源。
+粘贴缓冲区每个用户只有一个。
+.RE
+.TP
+.BR "pastefont [ on | off ]"
+.RS 0
+.PP
+告诉
+.I screen
+在粘贴缓冲区中包含字体信息。
+默认不这样做。
+该命令对汉字这类多字节字体尤其有用。
+.RE
+.TP
+.B pow_break
+.RS 0
+.PP
+重新打开窗口的终端线路并发送一个 break 条件。
+参见 “break”。
+.RE
+.TP
+.B pow_detach
+.RS 0
+.PP
+强制分离。
+基本与 \fIdetach\fP 相同，但还会向
+.IR screen .
+的父进程发送 HANGUP 信号。
+注意：如果
+.I screen
+是从你的登录 shell 启动的，这会导致注销。
+.RE
+.TP
+.IR "\fBpow_detach_msg\fP " [ message ]
+.RS 0
+.PP
+此处指定的 \fImessage\fP 会在每次执行 “Power detach” 时输出。
+它可以用作注销消息的替代品，或用于重置波特率等。
+不给参数时显示当前消息。
+.RE
+.TP
+.B prev
+.RS 0
+.PP
+切换到编号小一个的窗口。
+可以反复使用该命令在窗口列表中循环。
+.RE
+.TP
+.IR "\fBprintcmd\fP " [ cmd ]
+.RS 0
+.PP
+如果
+.I cmd
+不是空字符串，
+.I screen
+在检测到 ansi 打印序列
+.BR "ESC [ 5 i" ,
+时就不使用终端能力 \*Qpo/pf\*U，
+而是把输出送入
+.IR cmd .
+这通常应该是像 \*Qlpr\*U 这样的命令，
+或 \*Q\(aqcat > /tmp/scrprint\(aq\*U。
+不带命令的
+.B printcmd
+会显示当前设置。
+ansi 序列
+.BR "ESC [ 4 i"
+结束打印并关闭管道。
+.PP
+警告：请小心使用该命令！
+如果其它用户对你的终端有写权限，
+他们就能触发打印命令。
+.RE
+.TP
+.BR process " [" \fIkey ]
+.RS 0
+.PP
+把指定寄存器的内容塞入
+.IR screen 's
+输入队列。
+不给参数时，会提示你输入寄存器名。
+该文本按仿佛由用户在键盘上输入的方式解析。
+该命令可用于把多个动作绑定到单个键。
+.RE
+.TP
+.B quit
+.RS 0
+.PP
+杀掉所有窗口并终止
+.IR screen .
+注意在 VT100 风格的终端上，C-4 和 C-\e 是相同的。
+这使得默认绑定很危险：
+选择 4 号窗口时，当心不要键入 C-a C-4。
+用空的 bind 命令（如 \*Qbind \(aq^\e\(aq\*U）可移除某个键绑定。
+.RE
+.TP
+.IR "\fBreadbuf\fP " [ encoding "] [" filename ]
+.RS 0
+.PP
+把指定文件的内容读入粘贴缓冲区。
+可以用 \fB\-e\fP 选项告诉 screen 该文件的编码。
+若未指定文件，则使用 screen 交换文件名。
+另见 \fBbufferfile\fP 命令。
+.RE
+.TP
+.IR "\fBreadreg\fP " [ encoding "] [" register " [" filename ]]
+.RS 0
+.PP
+根据参数个数做两件事之一：
+带零个或一个参数时，把粘贴缓冲区的内容复制到指定
+或在提示符下输入的寄存器中；
+带两个参数时，把具名文件的内容读入该寄存器，
+就像 \fIreadbuf\fP 把 screen 交换文件读入粘贴缓冲区那样。
+可以用 \fB\-e\fP 选项告诉 screen 该文件的编码。
+下面的示例会把系统的口令文件粘贴到
+.I screen
+窗口中（使用寄存器 p，并保留一份副本）：
+.PP
+.nf
+	C-a : readreg p /etc/passwd
+	C-a : paste p
+.fi
+.RE
+.TP
+.B redisplay
+.RS 0
+.PP
+重新显示当前窗口。
+在部分重绘模式下需要用它来获得完整重绘。
+.RE
+.TP
+.RI "\fBregister\fP " \fR[\fP \fB\-e\fR encoding ] key-string
+.RS 0
+.PP
+把指定的 \fIstring\fP 保存到寄存器 \fIkey\fP。
+该字符串的编码可用 \fB\-e\fP 选项指定。
+另见 \*Qpaste\*U 命令。
+.RE
+.TP
+.B "remove"
+.RS 0
+.PP
+杀掉当前区域。如果只有一个区域，则该命令不做任何事。
+.RE
+.TP
+.B "removebuf"
+.RS 0
+.PP
+删除（unlink）由命令
+\fBwritebuf\fP 和 \fBreadbuf\fP 使用的 screen 交换文件。
+.RE
+.TP
+.B "rendition [ bell | monitor | silence | so ] attr [ color ]"
+.RS 0
+.PP
+更改
+.I screen
+渲染那些在 caption、hardstatus 或 windowlist 中
+设置了 monitor 或 bell 标志的窗口标题的方式。
+修饰符的语法见 \*QSTRING ESCAPES\*U 一章。
+monitor 的当前默认值为 \*Q=b \*U（粗体、激活颜色），
+bell 为 \*Q=ub \*U（下划线、粗体并激活颜色），
+silence 为 \*Q=u \*U。
+.RE
+.TP
+.B "reset"
+.RS 0
+.PP
+把虚拟终端重置为它的 \*Qpower-on\*U 取值。
+当应用程序遗留了奇怪的设置
+（如滚动区域或图形字符集）时，此命令很有用。
+.RE
+.TP
+.B "resize"
+.RB [ -h | -v | -b | -l | -p ]
+.RB [[ + | - ]
+.IR n "[%]"
+.RB | = | max | min | _ | 0 ]
+.RS 0
+.PP
+调整当前区域的尺寸。
+空间会根据分割的顺序从周围区域中移除或加入。
+可用的调整选项有 “-h”（水平）、
+“-v”（垂直）、“-b”（两者）、
+“-l”（相对于层次）和 “-p”（垂直于层次）。
+水平调整会给区域增加或减少宽度，
+垂直调整会增加或减少高度，
+两者都会在两个维度上增减尺寸。
+层次内调整与垂直于层次的调整类似于水平与垂直调整，
+但它们要考虑区域是如何被分割的。
+如果一个区域最后一次是水平分割的，
+层次内调整的效果类似垂直调整；
+如果最后一次是垂直分割的，
+层次内调整的效果类似水平调整。
+垂直于层次的调整与层次内调整的效果相反。
+若不指定选项，默认为层次内调整。
+
+要增加或减少的行数可以用几种不同方式表达。
+单独指定数字 \fIn\fP 会按该绝对量调整区域。
+可以在数量前加上加号 “+” 或减号 “-” 表示相对量，
+例如增加 +\fIn\fP 行或减少 -\fIn\fP 行。
+调整也可以写成绝对百分比或相对百分比，
+即在后面加上百分号 “%”。
+使用零 “0” 与 “min” 同义，
+使用下划线 “_” 与 “max” 同义。
+
+一些示例：
+.TP
+resize +N
+把当前区域增大 N
+.TP
+resize \-N
+把当前区域减小 N
+.TP
+resize  N
+把当前区域设为 N
+.TP
+resize 20%
+把当前区域设为原始尺寸的 20%
+.TP
+resize +20%
+把当前区域增大 20%
+.TP
+resize -b =
+让所有窗口大小相等
+.TP
+resize  max
+把当前区域最大化
+.TP
+resize  min
+把当前区域最小化
+.PP
+不带任何参数时，
+.I screen
+会提示你希望如何调整当前区域。
+
+若想限制区域可拥有的最小尺寸，请参见 \*Qfocusminsize\*U。
+.RE
+.RE
+.TP
+.B "screen \fP[\fI\-opts\fP] [\fIn\fP] [\fIcmd\fP [\fIargs\fP]|\fB//group\fP]"
+.RS 0
+.PP
+建立一个新窗口。
+流控制选项（\fB\-f\fP、\fB\-fn\fP 和 \fB\-fa\fP）、
+标题（a.\|k.\|a.）选项（\fB\-t\fP）、
+登录选项（\fB\-l\fP 和 \fB\-ln\fP）、
+终端类型选项（\fB\-T\fP <term>）、
+全功能标志（\fB\-a\fP）
+以及回滚选项（\fB\-h\fP <num>）都可以随每个命令一起指定。
+选项（\fB\-M\fP）为本窗口开启监视。
+选项（\fB\-L\fP）为本窗口开启输出日志。
+如果给出范围在 0..MAXWIN-1 之间的可选编号 \fIn\fP，
+则窗口号 \fIn\fP 被指派给新建的窗口
+（若该编号已被占用，则使用下一个可用编号）。
+如果在 \*Qscreen\*U 之后指定了命令，
+就在该窗口中启动这个命令（带上给定的参数）；
+否则创建一个 shell。
+如果提供了 \fB//group\fP，则创建一个容器类型的窗口，
+可以在其中创建其它窗口。
+.PP
+因此，如果你的 \*Q.screenrc\*U 含有下列行
+.sp
+.nf
+	# example for .screenrc:
+	screen 1
+	screen \-fn \-t foobar \-L 2 telnet foobar
+.fi
+.sp
+.I screen
+会创建一个 shell 窗口（在 1 号窗口）和一个到主机 foobar
+的 TELNET 连接窗口（在 2 号窗口，不使用流控制，
+标题为 \*Qfoobar\*U），
+并会写出 telnet 会话的日志文件（\*Qscreenlog.2\*U）。
+注意，与
+.I screen
+的早期版本不同，当你的 \*Q.screenrc\*U 文件中包含
+\*Qscreen\*U 命令时，不会再创建额外的默认窗口。
+初始化完成后，
+.I screen
+会切换到 .screenrc 文件中指定的最后一个窗口，
+如果没有指定，则打开默认的 0 号窗口。
+.PP
+Screen 内置了 \*Qcu\*U 和 \*Qtelnet\*U 的部分功能。
+另见 \*QWINDOW TYPES\*U 一章。
+.RE
+.TP
+.B "scrollback \fP\fInum\fP"
+.RS 0
+.PP
+把当前窗口的回滚缓冲区大小设为 \fInum\fP 行。
+默认回滚为 100 行。
+另见 \*Qdefscrollback\*U 命令，并可用 \*Qinfo\*U 查看当前设置。
+若要访问和使用回滚缓冲区中的内容，请使用 \*Qcopy\*U 命令。
+.RE
+.TP
+.BR "select " [ \fIWindowID ]
+.RS 0
+.PP
+切换到由 \fIWindowID\fP 标识的窗口。
+它可以是窗口标题（字母数字窗口名）的前缀，
+也可以是窗口号。
+该参数是可选的，省略时会提示你输入标识符。
+建立新窗口时，会给它分配第一个可用编号。
+因此，第一个窗口可以通过 \*Qselect 0\*U 激活。
+窗口数量由 MAXWIN 配置参数决定（默认为 100），
+但可以用 “maxwin” 命令更改。
+有两个特殊的 WindowID：\*Q\-\*U 选择内部的空白窗口，
+\*Q.\*U 选择当前窗口。
+后者在配合 screen 的 \*Q\-X\*U 选项使用时很有用。
+.RE
+.TP
+.BR "sessionname " [ \fIname ]
+.RS 0
+.PP
+重命名当前会话。
+注意，对于 \*Qscreen \-list\*U，
+该名称显示时会带上进程号前缀。
+如果省略参数 \*Qname\*U，则显示本会话的名称。
+注意：$STY 环境变量在已经存在的 shell 中
+仍会反映旧名称，这可能造成混乱。
+一般不推荐使用此命令。
+如果你想给新会话命名，请使用 \*Q\-S\*U 命令行选项。
+默认名称由 tty 名和主机名构成。
+.RE
+.TP
+.IR "\fBsetenv\fR " [ var " [" string ]]
+.RS 0
+.PP
+将环境变量 \fIvar\fP 设为值 \fIstring\fP。
+如果只指定 \fIvar\fP，则会提示用户输入该值。
+如果不指定任何参数，则会提示用户输入变量名和值。
+该环境由随后 fork 出来的所有 shell 继承。
+.RE
+.TP
+.BR "setsid [ on | off ]"
+.RS 0
+.PP
+通常 screen 为各个窗口使用不同的会话和进程组。
+若把 setsid 设为 \fIoff\fP，就不再这样做，
+所有窗口将与 screen 后端进程处于同一进程组。
+这也会破坏作业控制，因此请谨慎使用。
+默认当然是 \fIon\fP。
+此命令大概只在极少数场合才有用。
+.RE
+.TP
+.B "shell \fIcommand\fP"
+.RS 0
+.PP
+设置用于创建新 shell 的命令。
+这会覆盖环境变量 $SHELL 的值。
+如果你希望运行某个 tty 增强程序，而它期望执行
+$SHELL 中所指定的程序，此功能会很有用。
+如果命令以 \&'\-\&' 字符开头，则 shell 将以登录
+shell 的方式启动。普通 shell 在不是作为登录 shell
+启动时只做极少量初始化。
+例如，Bash 除非作为登录 shell，否则不会读取你的
+\*Q~/.bash_profile\*U。
+.RE
+.TP
+.B "shelltitle \fItitle\fP"
+.RS 0
+.PP
+设置启动期间创建或由 C-A C-c 命令创建的所有 shell
+的标题。
+关于标题是什么，请参见标题为
+\*QTITLES (naming windows)\*U 的讨论。
+.RE
+.TP
+.BR "silence [ on | off | sec ]"
+.RS 0
+.PP
+切换对窗口的静默监控。
+当静默被打开且某个受监控的窗口被切换到后台时，
+在经历了一段指定的无活动期（静默）之后，
+你会在状态行看到静默通知消息。
+默认的超时时间可以用 \&'silencewait\&' 命令更改，
+也可以改为指定秒数来代替 \&'on\&' 或 \&'off\&'。
+所有窗口的静默初始均为关闭。
+.RE
+.TP
+.BI "silencewait " sec
+.RS 0
+.PP
+定义所有受静默监控的窗口在显示消息之前应等待的时间。
+默认为 30 秒。
+.sp
+.ne
+.B "sleep \fP\fInum\fP"
+.RS 0
+.PP
+此命令将把 .screenrc 文件的执行暂停 \fInum\fP 秒。
+键盘上的活动会终止这次暂停。
+它可以用来给用户一个机会阅读由 \*Qecho\*U 输出的消息。
+.RE
+.TP
+.B "slowpaste \fImsec\fP"
+.RS 0
+.PP
+定义文本通过 paste ("C-a ]") 命令插入当前窗口时的速度。
+如果 slowpaste 的值不为零，文本将逐字符写入。
+.I screen
+会在每次写入单个字符之后暂停 \fImsec\fP 毫秒，
+以留给应用程序处理其输入。
+只有当你的底层系统在粘贴大量文本时暴露出流控问题时，
+才应使用 slowpaste。
+.RE
+.TP
+.B sort
+.RS 0
+.PP
+按窗口标题的字母顺序排列窗口。
+.RE
+.TP
+.BI "source " file
+.RS 0
+.PP
+读取并执行文件 \fIfile\fP 中的命令。
+source 命令可以嵌套，最大递归深度为十层。
+如果 file 不是绝对路径，且 screen 正在处理某个 source 命令，
+则先在正在运行的 source 命令文件所在的父目录中
+查找新的命令文件，然后才使用 screen 的当前目录。
+
+请注意，termcap/terminfo/termcapinfo 命令只在启动时和
+重新附着时有效，因此必须通过默认的 screenrc 文件
+才能起作用。
+.RE
+.TP
+.IR "\fBsorendition\fR " [ attr [ color ]]
+.RS 0
+.PP
+此命令已废弃。请改用 "rendition so"。
+.RE
+.TP
+.BR split [ \-v ]
+.RS 0
+.PP
+把当前区域分割成两个新区域。显示上的所有区域都会
+重新调整大小以给新区域腾出空间。空白窗口显示在
+新区域中。默认创建水平分割，即两个新区域上下排列。
+使用 \&'-v\&' 将创建垂直分割，使两个新区域左右并列。
+使用 \*Qremove\*U 或 \*Qonly\*U 命令删除区域。
+使用 \*Qfocus\*U 在区域之间切换。
+
+当某个区域的分割方向与此前相反时
+（即先垂直后水平，或先水平后垂直），
+就会创建一个新的层。层用于把以相同方式分割的区域
+归为一组。作为用户，通常既看不到层也不必操心层，
+但它们会影响某些命令（\*Qfocus\*U 和 \*Qresize\*U）
+的行为。
+
+在目前这个 screen 实现中，在垂直分割的区域里滚动数据
+会比在未分割的区域里慢得多。
+如果你需要使用 \fBcat\fP 或 \fBtail -f\fP 之类的系统命令，
+应当考虑到这一点。
+.RE
+.TP
+.B "startup_message [ on | off ]"
+.RS 0
+.PP
+选择是否在启动时显示版权声明。
+默认为 \&'on\&'，正如你可能已经注意到的那样。
+.RE
+.PP
+.BR "status [ top | up | down | bottom ] [ left | right ]"
+.RS 0
+.PP
+状态窗口默认位于左下角。此命令可把状态消息移到
+屏幕的任意角落。\fBtop\fR 与 \fBup\fR 相同，
+\fBdown\fR 与 \fBbottom\fR 相同。
+.RE
+.TP
+.BR "stuff " [ "\fIstring\fR" ]
+.RS 0
+.PP
+把字符串
+.I string
+塞入当前窗口的输入缓冲区。
+这类似于 \*Qpaste\*U 命令，但开销小得多。
+不带参数时，screen 会提示输入要塞入的字符串。
+你不能用 \*Qstuff\*U 命令粘贴大块缓冲区。
+它对键绑定最为有用。另见 \*Qbindkey\*U。
+.RE
+.TP
+.IR "\fBsu \fR" [ username " [" password " [" password2 ]]]
+.RS 0
+.PP
+替换某个显示上的用户。命令会提示输入所有省略的参数。
+如果把密码作为参数给出，它们必须以未加密的形式写出。
+第一个密码与系统的 passwd 数据库比对，
+第二个密码与由 \*Qacladd\*U 或 \*Qpassword\*U 命令设置的
+.I screen
+密码比对。
+\*QSu\*U 对
+.I screen
+管理员测试多用户设置可能有用。
+.\"						XXX removed in 3.8.0 XXX
+.\" but it is mainly used implicitly
+.\" by the \*Qconnect\*U command to identify users that access a remote session.
+当身份识别失败时，该用户只能使用以下命令：
+.BR nobody .
+这些命令是 \*Qdetach\*U、\*Qlicense\*U、\*Qversion\*U、
+\*Qhelp\*U 和 \*Qdisplays\*U。
+.RE
+.TP
+.B "suspend"
+.RS 0
+.PP
+挂起
+.IR screen .
+在
+.I screen
+被挂起期间，各窗口处于 \&'detached\&' 状态。
+此功能依赖于 shell 能够进行作业控制。
+.RE
+.TP
+.B "term \fIterm\fP"
+.RS 0
+.PP
+在每个窗口被
+.I screen
+打开的环境中，$TERM 变量默认被设为 \*Qscreen\*U。
+但如果本地的 termcap 或 terminfo 数据库中没有安装
+\*Qscreen\*U 的描述条目，你就得把 $TERM 设为 —— 比如说 ——
+\*Qvt100\*U。这不会造成太大损害，因为
+.I screen
+兼容 VT100/ANSI。
+不建议把 \*Qterm\*U 命令用于非默认用途。
+也就是说，你可能想为下一条
+\*Qscreen rlogin othermachine\*U 命令指定特殊的 $TERM 设置
+（例如 vt100）。请使用命令
+\*Qscreen \-T vt100 rlogin othermachine\*U，
+而不是设置后再重置默认值。
+.RE
+.TP
+.BI termcap " term terminal\-tweaks" \fR[\fP \fIwindow-tweaks\fR \fI]\fR
+.TP
+.BI terminfo " term terminal\-tweaks" \fR[\fP \fIwindow-tweaks\fR \fI]\fR
+.TP
+.BI termcapinfo " term terminal\-tweaks" \fR[\fP \fIwindow-tweaks\fR \fI]\fR
+.RS 0
+.PP
+用此命令修改你终端的 termcap 条目，而不必费心去创建
+自定义的 termcap 条目。此外，你还可以选择性地定制
+为窗口生成的 termcap。
+你必须把这些命令放在某个 screenrc 启动文件中，
+因为终端模拟器启动之后它们就没有意义了。
+.PP
+如果你的系统使用 terminfo 数据库而不是 termcap，
+.I screen
+也能识别 \&'terminfo\&' 命令，其效果与
+\&'termcap\&' 命令相同。
+之所以提供两个独立的命令，是因为它们的语法存在细微差别，
+例如在需要参数插值（使用 \&'%\&'）时。
+请注意，在使用 \&'terminfo\&' 命令时
+必须使用能力的 termcap 名称。
+.PP
+在许多情况下，如果参数在 terminfo 和 termcap 两种语法中
+都有效，你可以使用 \&'termcapinfo\&' 命令，
+它只是 \&'termcap\&' 与 \&'terminfo\&' 命令的简写，
+两者使用相同的参数。
+.PP
+第一个参数指定该定义要影响哪些终端。
+可以用 \&'|'\&' 分隔多个终端名。
+用 \&'*\&' 匹配所有终端，用 \&'vt*\&' 匹配所有以
+\*Qvt\*U 开头的终端。
+.PP
+每个 \fItweak\fP 参数包含一个或多个 termcap 定义
+（用 \&':'\&' 分隔），它们将被插入到相应 termcap 条目的开头，
+以增强该条目或覆盖其中已有的取值。
+第一个 tweak 修改你自己终端的 termcap，其中包含
+你的终端用来完成某些功能的定义。
+若要保持不变，请指定一个空字符串（例如 \&''\&'）。
+第二个（可选的）tweak 修改所有窗口的 termcap，
+其中应当包含
+.I screen
+能够理解的定义（参见 \*QVIRTUAL TERMINAL\*U 一节）。
+.PP
+一些例子：
+.IP
+termcap xterm*  LP:hs@
+.PP
+告诉
+.I screen
+所有以 \&'xterm\&' 开头的终端具有硬边距，
+允许更新屏幕上的最后一个位置（LP），
+但它们实际上没有状态行（没有 \&'hs\&' ——
+追加 \&'@\&' 以关闭该条目）。
+请注意，对所有以 \*Qvt\*U 开头的终端名我们都假定
+\&'LP\&'，但前提是你没有为该终端指定 termcap 命令。
+.RS
+.nf
+termcap vt*  LP
+.fi
+.RE
+.sp 1
+termcap vt102|vt220  Z0=\eE[?3h:Z1=\eE[?3l
+.PP
+为所有以 \&'vt\&' 开头的终端指定硬边距 \&'LP\&' 能力，
+第二行还会在终端是 VT102 或 VT220 时，
+加入切换进入（Z0）和切换退出（Z1）
+每行 132 字符模式的转义序列。
+（你必须在 termcap 中给出 Z0 和 Z1 才能使用改变宽度的命令。）
+.IP
+termcap vt100  ""  l0=PF1:l1=PF2:l2=PF3:l3=PF4
+.PP
+这会保持你的 vt100 termcap 不变，
+并为每个窗口的 termcap 条目添加功能键标签。
+.IP
+termcap h19|z19  am@:im=\eE@:ei=\eEO  dc=\eE[P
+.PP
+取一个 h19 或 z19 的 termcap，关掉自动边距（am@），
+并启用插入模式（im）和结束插入（ei）能力
+（\&'im\&' 字符串中的 \&'@\&' 位于 \&'=\&' 之后，
+所以它属于该字符串的一部分）。
+把 \&'im\&' 和 \&'ei\&' 定义放进你终端的 termcap 后，
+.I screen
+就会在每个窗口的 termcap 中自动声明字符插入能力。
+每个窗口的 termcap 中还会加入删除字符能力（dc），
+.I screen
+会把它转换成终端的整行更新
+（我们假装终端不支持删除字符）。
+.PP
+如果你想完整地指定每个窗口的 termcap 条目，
+则应当在运行
+.IR screen .
+之前设置 $SCREENCAP 变量。
+更多信息请参见本手册中关于 \*QVIRTUAL TERMINAL\*U 的讨论，
+以及 termcap(5) 手册页中关于 termcap 定义的说明。
+.RE
+.TP
+.B time
+.RI [ string ]
+.RS 0
+.PP
+使用消息行显示当前时间、主机名以及 1 分钟、5 分钟和
+15 分钟的系统平均负载（如果你的系统提供此项）。
+若要获取与特定窗口有关的信息，请使用 \*Qinfo\*U。
+
+如果给出了字符串，它会按照 \*QSTRING ESCAPES\*U 一节所述
+改变时间报告的格式。Screen 的默认值是
+"%c:%s %M %d %H%? %l%?"。
+.RE
+.TP
+.BR "title " [ \fIwindowtitle ]
+.RS 0
+.PP
+把当前窗口的名称设为 \fIwindowtitle\fP。如果未指定名称，
+.I screen
+会提示输入。此命令在以前的版本中称为 \&'aka\&'。
+.RE
+.TP
+.BI "unbindall "
+.RS 0
+.PP
+解除所有键绑定。当 screen 仅用于其分离能力时，
+这会很有用，例如让一个控制台应用程序以守护进程方式运行时。
+若因某种原因必须在此之后再绑定命令，请使用
+\&'screen \-X\&'。
+.RE
+.TP
+.BI "unsetenv " var
+.RS 0
+.PP
+取消设置一个环境变量。
+.RE
+.TP
+.BR "utf8 [ on | off [ on | off ]]"
+.RS 0
+.PP
+改变当前窗口所用的编码。若启用 utf8，发送给窗口的字符串
+将按 UTF-8 编码，反之亦然。省略参数则在两种状态间切换。
+若给出第二个参数，显示的编码也会被改变
+（这其实更适合用 screen 的 \*Q\-U\*U 选项来做）。
+另见 \*Qdefutf8\*U，它改变新窗口的默认设置。
+.RE
+.TP
+.BR "vbell [ on | off ]"
+.RS 0
+.PP
+设置当前窗口的可视响铃选项。省略参数则在两种状态间切换。
+若 vbell 被打开，但你的终端不支持可视响铃，
+则收到响铃字符 (^G) 时会在状态行显示
+\&'vbell-message\&'。
+终端的可视响铃支持由 termcap 变量 \&'vb\&'
+（terminfo 中为 \&'flash\&'）定义。
+.PP
+默认情况下 vbell 为关闭，因此使用可听响铃。
+另见 \&'bell_msg\&'。
+.RE
+.TP
+.IR "\fBvbell_msg\fR " [ message ]
+.RS 0
+.PP
+设置可视响铃消息。如果窗口收到响铃字符 (^G)、
+vbell 被设为 \*Qon\*U，而终端又不支持可视响铃，
+则 \fImessage\fP 会被打印到状态行。
+默认消息是 \*QWuff, Wuff!!\*U。
+不带参数时显示当前消息。
+.RE
+.TP
+.BI "vbellwait " sec
+.RS 0
+.PP
+定义每次显示
+.IR screen 's
+可视响铃消息之后的延时（秒）。默认为 1 秒。
+.RE
+.TP
+.BR "verbose [ on | off ]"
+.RS 0
+.PP
+如果 verbose 被打开，则在创建窗口
+（或从僵尸状态恢复窗口）时会回显命令名。默认为关闭。
+不带参数时显示当前设置。
+.RE
+.TP
+.B version
+.RS 0
+.PP
+在状态行打印当前版本号和编译日期。
+.RE
+.TP
+.BI "wall " "message"
+.RS 0
+.PP
+向所有显示写出一条消息。该消息会出现在终端的状态行中。
+.RE
+.TP
+.BR "width " [ \-w | \-d "] [" "\fIcols\fR " [ \fIlines\fR ]]
+.RS 0
+.PP
+在 80 列和 132 列之间切换窗口宽度；若指定了参数，
+则把宽度设为 \fIcols\fP 列。
+这需要终端具备相应能力以及 termcap 条目 \*QZ0\*U 和 \*QZ1\*U。
+更多信息请参见 \*Qtermcap\*U 命令。
+你也可以在需要同时改变两个值时指定新的高度。
+.B \-w
+选项让 screen 保持显示尺寸不变而只设置窗口尺寸，
+.B \-d
+则正好相反。
+.RE
+.TP
+.BR "windowlist [ \-b ] [ \-m ] [ \-g ]"
+.TP
+.IR "\fBwindowlist string\fR " [ string ]
+.TP
+.IR "\fBwindowlist title\fR " [ title ]
+.RS 0
+.PP
+以表格形式显示所有窗口，供可视化选择。
+如果 screen 处于某个窗口组中，screen 将先退出该组，
+然后显示该组中的窗口。
+如果给出
+.B \-b
+选项，screen 会在给出列表之前切换到空白窗口，
+这样当前窗口也可以被选中。
+.B \-m
+选项改变窗口的排列顺序：screen 不再按窗口编号排序，
+而是使用其内部的最久未使用（MRU）列表。
+.B \-g
+选项将显示该层及其以下各组内部的窗口。
+.PP
+在 \*Qwindowlist\*U 中使用下列按键进行导航：
+
+.TP
+\fBk\fP、\fBC-p\fP 或 \fBup\fP
+上移一行。
+.TP
+\fBj\fP、\fBC-n\fP 或 \fBdown\fP
+下移一行。
+.TP
+\fBC-g\fP 或 \fBescape\fP
+退出 windowlist。
+.TP
+\fBC-a\fP 或 \fBhome\fP
+移到第一行。
+.TP
+\fBC-e\fP 或 \fBend\fP
+移到最后一行。
+.TP
+\fBC-u\fP 或 \fBC-d\fP
+上移或下移半页。
+.TP
+\fBC-b\fP 或 \fBC-f\fP
+上移或下移整页。
+.TP
+\fB0..9\fP
+使用数字键移到所选行。
+.TP
+\fBmouseclick\fP
+移到所选行。当 \*Qmousetrack\*U 设为 \*Qon\*U 时可用。
+.TP
+\fB/\fP
+搜索。
+.TP
+\fBn\fP
+向前重复搜索。
+.TP
+\fBN\fP
+向后重复搜索。
+.TP
+\fBm\fP
+切换 MRU。
+.TP
+\fBg\fP
+切换组的嵌套。
+.TP
+\fBa\fP
+显示所有窗口的视图。
+.TP
+\fBC-h\fP 或退格键
+退出当前组。
+.TP
+\fB,\fP
+与上一个窗口交换编号。
+.TP
+\fB.\fP
+与下一个窗口交换编号。
+.TP
+\fBK\fP
+杀掉该窗口。
+.TP
+\fBspace\fP 或 \fBenter\fP
+选择该窗口。
+.sp 1
+表格格式可用 \fBstring\fP 和
+\fBtitle\fP 选项改变，标题显示为表头，
+各行则按字符串设置生成。
+标题的默认设置为 \*QNum Name%=Flags\*U，
+各行的默认设置为 \*Q%3n %t%=%f\*U。
+更多代码（例如颜色设置）请参见 \*QSTRING ESCAPES\*U 一节。
+
+\*QWindowlist\*U 需要至少 10 个字符宽、6 个字符高的区域
+才能显示。
+.RE
+.TP
+.B windows [ string ]
+.RS 0
+.PP
+使用消息行显示所有窗口的列表。
+每个窗口都按编号列出，并附带在该窗口中启动的进程的名称
+（或其标题）；
+当前窗口用 \&'*\&' 标记；
+上一个窗口用 \&'\-\&' 标记；
+所有处于 \*Qlogged in\*U 状态的窗口用 \&'$\&' 标记；
+收到过响铃的后台窗口用 \&'!\&' 标记；
+正在被监控且发生过活动的后台窗口用 \&'@\&' 标记；
+开启了输出记录的窗口用 \&'(L)\&' 标记；
+被其他用户占用的窗口用 \&'&\&' 标记；
+处于僵尸状态的窗口用 \&'Z\&' 标记。
+如果该列表过长而无法放在终端的状态行上，
+则只显示当前窗口附近的部分。
+可选的字符串参数遵循 \*QSTRING ESCAPES\*U 格式。
+如果传入了字符串参数，输出长度不受限制。
+不带任何参数的默认命令限制为 1024 字节。
+.RE
+.TP
+.BR "wrap [ on | off ]"
+.RS 0
+.PP
+设置当前窗口的自动换行选项。
+当自动换行打开时，在行末最后一列输出的第二个连续可打印字符
+会换行到下一行的开头。
+作为附加功能，退格符 (^H) 也会越过左边距换到上一行。
+默认为 \&'on\&'。不带任何选项时则在两种状态间切换。
+.RE
+.TP
+.BR "writebuf " [ \-e " \fIencoding\fP" "" "] [" \fIfilename\fR ]
+.RS 0
+.PP
+把粘贴缓冲区的内容写入指定的文件；若未给出文件名，
+则写入可公开访问的 screen 交换文件。
+这可以看作同一主机上
+.I screen
+用户之间一种原始的通信手段。
+如果指定了编码，则粘贴缓冲区会即时重新编码以与之匹配。
+文件名可用 \fIbufferfile\fP
+命令设置，默认为 \*Q/tmp/screen\-exchange\*U。
+.RE
+.TP
+.BR "writelock [ on | off | auto]"
+.RS 0
+.PP
+除了访问控制列表之外，并非所有用户都能同时写入同一个窗口。
+默认情况下 writelock 处于 \&'auto\&' 模式，
+把独占输入权限授予最先切换到该特定窗口的用户。
+当他离开该窗口时，其他用户可以（自动）获得 writelock。
+当前窗口的 writelock 可由命令 \*Qwritelock off\*U 禁用。
+如果用户发出命令
+\*Qwritelock on\*U，则他在切换到其他窗口时仍保留独占写权限。
+.RE
+.TP
+.B xoff
+.TP
+.B xon
+.RS 0
+.PP
+向当前窗口的 stdin 队列中插入 CTRL-s / CTRL-q 字符。
+.RE
+.TP
+.BR "zmodem [ off | auto | catch | pass ]"
+.TP
+.IR "\fBzmodem sendcmd\fR " [ string ]
+.TP
+.IR "\fBzmodem recvcmd\fR " [ string ]
+.RS 0
+.PP
+定义 screen 对 zmodem 的支持。当 screen 检测到 zmodem 请求时，
+它能识别两种模式：\*Qpass\*U 和 \*Qcatch\*U。
+若模式设为 \*Qpass\*U，screen 会把所有数据中继给
+attach 者，直到传输结束。
+在 \*Qcatch\*U 模式下，screen 充当 zmodem 端点，
+并启动相应的 rz/sz 命令。
+若模式设为 \*Qauto\*U，则当窗口是 tty（例如串口线路）时
+screen 使用 \*Qcatch\*U，否则使用 \*Qpass\*U。
+.PP
+你可以通过第二种和第三种形式定义 screen 在 \*Qcatch\*U
+模式下所用的命令模板。
+.PP
+另请注意，这是一项实验性功能。
+.RE
+.TP
+.BR "zombie " [\fIkeys\fP [ onerror ] ]
+.RS 0
+.PP
+默认情况下，当窗口的进程（例如 shell）退出时，
+.I screen
+窗口会从窗口列表中删除。
+当给 zombie 命令指定两个字符组成的字符串时，
+\&'dead\&' 窗口会保留在列表中。
+可用 \fBkill\fP 命令删除这类窗口。
+在死亡窗口中按下第一个键也有同样效果。
+按下第二个键时，
+.I screen
+会尝试复活该窗口，最初在窗口中运行的进程会被再次启动。
+不带参数调用 \fBzombie\fP 会清除僵尸设置，
+从而使窗口在其进程退出时消失。
+
+由于僵尸设置是对所有窗口全局操作的，
+此命令本应命名为 \fBdefzombie\fP，但它并不是。
+
+你可以在键之后可选地加上单词 \*Qonerror\*U。
+这会使 screen 监控窗口中运行进程的退出状态。
+若它正常退出（\&'0\&'），窗口就消失；
+任何其他退出值都会使该窗口变成僵尸。
+.RE
+.TP
+.BR "zombie_timeout"[\fIseconds\fP]
+.RS 0
+.PP
+默认情况下，当窗口的进程（例如 shell）退出时，
+.I screen
+窗口会从窗口列表中删除。
+如果定义了 \fBzombie\fP 键（参见上面的 \fBzombie\fP 命令），
+还可以设置 screen 尝试自动重新连接一个死亡窗口时的超时时间。
+.RE
+
+.SH "消息行"
+.I Screen
+在一行\fImessage line\fP 中显示信息消息和其他诊断信息。
+虽然这一行被设计为显示在屏幕底部，
+但也可以在编译时定义为显示在屏幕顶部。
+如果你的终端在 termcap 中定义了状态行，
+.I screen
+就用它显示消息；否则会临时覆盖当前屏幕的某一行，
+输出也会被短暂中断。
+消息行会在几秒延时后自动消失，
+也可以通过开始输入来提前消除它
+（在没有状态行的终端上）。
+.PP
+当前窗口中运行的应用程序可以利用 ANSI
+\fIPrivacy message\fP
+控制序列来使用消息行功能。
+例如，在 shell 中可以试试：
+.IP
+echo \&'<esc>^Hello world from window '\&'$WINDOW\&'<esc>\e\e\&'
+.PP
+其中 \&'<esc>\&' 是一个\fIescape\fP，
+\&'^\&' 是字面的上箭头，
+而 \&'\e\e\&' 会变成一个反斜杠。
+
+.SH "窗口类型"
+Screen 提供三种不同的窗口类型。
+新窗口通过
+.IR screen 's
+.B screen
+命令创建（另见 \*QCUSTOMIZATION\*U 一章中的相关条目）。
+.B screen
+命令的第一个参数决定创建哪种类型的窗口。
+不同的窗口类型都是普通类型的特例。
+它们被加入是为了让
+.I screen
+能够高效地用作带有 100 个或更多窗口的控制台多路复用器。
+
+.IP \(bu 3
+普通窗口包含一个 shell（默认，未给出参数时），
+或任何其他可以从 shell 执行的系统命令（例如
+.BR slogin ,
+等等）
+
+.IP \(bu
+如果把一个 tty（字符专用设备）名（例如 \*Q/dev/ttya\*U）
+作为第一个参数指定，则该窗口直接连接到这台设备。
+这种窗口类型类似于 \*Qscreen cu \-l /dev/ttya\*U。
+需要对设备节点有读写权限，并会尝试以独占方式打开该节点，
+以把该连接线路标记为忙。
+还可以带一个可选参数，它是由逗号分隔的标志列表，
+采用 stty(1) 所用的记法：
+.RS
+.IP <baud_rate>
+通常是 300、1200、9600 或 19200。这同时影响发送和接收速度。
+.IP "cs8 or cs7"
+指定每字节传输八位（或七位）。
+.IP "cstopb or \-cstopb"
+指定每个字符两个停止位（带 \&'-\&' 者为一个）
+.IP "parenb or \-parenb"
+输出时产生校验位，输入时期望校验位
+.IP "parodd or \-parodd"
+设为奇校验（带 \&'-\&' 者为偶校验）
+.IP "ixon or \-ixon"
+启用（或禁用）发送数据的软件流控（CTRL-S/CTRL-Q）。
+.IP "ixoff or \-ixoff"
+启用（或禁用）接收数据的软件流控。
+.IP "istrip or \-istrip"
+清除（或保留）每个接收字节中的第八位。
+.PP
+你可能希望指定上述所有适用的选项。
+未指定的选项会让终端驱动自行决定连接的参数值。
+这些值依赖于系统，可能是默认值，也可能是
+从先前某次连接保存下来的值。
+.PP
+对于 tty 窗口，
+.B info
+命令会在状态行中显示某些调制解调器控制线。
+其中可能包括 \&'RTS\&'、\&'CTS\&'、\&'DTR\&'、\&'DSR\&'、
+\&'CD\&' 等等。
+这取决于可用的 ioctl() 和系统头文件，
+以及串口板本身的物理能力。
+逻辑上为低（未激活）的信号，其名字前面会加一个感叹号 (!)，
+否则该信号就是逻辑高（激活）。
+硬件不支持但 ioctl() 接口可用的信号通常显示为低。
+.PP
+当 CLOCAL 状态位为真时，整组调制解调器信号会被放在
+花括号（{ 和 }）内。
+当 CRTSCTS 或 TIOCSOFTCAR 位被设置时，
+信号 \&'CTS\&' 或 \&'CD\&' 分别显示在圆括号内。
+.PP
+对于 tty 窗口，命令
+.B break
+会使数据发送线 (TxD) 在指定时间内变为低电平。
+对端通常会把它解释为 break 信号。
+发出
+.B break
+时不会发送任何数据，也不会改变任何调制解调器控制线。
+.RE
+
+.IP \(bu
+如果第一个参数是 \*Q//telnet\*U，则第二个参数应为主机名，
+可选的第三个参数可指定 TCP 端口号（默认十进制 23）。
+Screen 将连接到远程主机上监听的服务器，
+并使用 telnet 协议与该服务器通信。
+.PP
+对于 telnet 窗口，命令
+.B info
+会在状态行末尾以方括号（[ 和 ]）显示连接的详情。
+.RS
+.IP b
+BINARY。连接处于二进制模式。
+.IP e
+ECHO。本地回显被禁用。
+.IP c
+SGA。连接处于 \&'character mode\&'（默认：\&'line mode\&'）。
+.IP t
+TTYPE。终端类型已被远程主机请求。
+除非另有指示，Screen 会发送名称 \*Qscreen\*U
+（另见命令 \&'term\&'）。
+.IP w
+NAWS。远程站点会获知窗口尺寸的变化。
+.IP f
+LFLOW。远程主机会发送流控信息。
+（目前被忽略。）
+.PP
+用于调试的附加标志是 x、t 和 n（XDISPLOC、TSPEED 和 NEWENV）。
+.PP
+对于 telnet 窗口，命令
+.B break
+会向远程主机发送 telnet 代码 IAC BREAK（十进制 243）。
+
+这种窗口类型只有在编译 screen 时定义了 ENABLE_TELNET 选项
+才可用。
+.RE
+
+
+.SH "字符串转义"
+Screen 提供了一种转义机制，可把当前时间之类的信息
+插入到消息或文件名中。
+转义字符是 \&'%\&'，只有一个例外：
+在窗口的 hardstatus 内部使用的是 \&'^%\&'（\&'^E\&'）。
+
+下面是受支持的转义完整列表：
+.IP %
+转义字符自身
+.IP E
+若转义字符已被按下，则把 %? 置为真。
+.IP e
+编码
+.IP f
+窗口的标志，各标志的含义见 \*Qwindows\*U
+.IP F
+若窗口拥有焦点，则把 %? 置为真
+.IP h
+窗口的 hardstatus
+.IP H
+系统的主机名
+.IP n
+窗口编号
+.IP P
+若当前区域处于复制/粘贴模式，则把 %? 置为真
+.IP S
+会话名称
+.IP s
+窗口尺寸
+.IP t
+窗口标题
+.IP u
+本窗口上的所有其他用户
+.IP w
+所有窗口的编号和名称。使用 \&'\-' 限定符时：直到当前
+窗口为止；使用 '+' 限定符时：从当前窗口之后的第一个
+窗口开始。
+.IP W
+除当前窗口之外的所有窗口编号和名称
+.IP x
+本窗口中正在运行的命令及其参数
+.IP X
+本窗口中正在运行的命令，不含参数
+.IP ?
+仅当该部分中某个 '%' 转义展开为非空字符串时，
+才显示到下一个 '%?' 之前的这一部分
+.IP :
+'%?' 的 else 部分
+.IP =
+把字符串填充到显示区域的宽度（类似 TeX 的 hfill）。
+若指定了数字，则填充到窗口宽度的相应百分比。
+\&'0' 限定符让 screen 把该数字视为绝对位置。
+加上 '+' 限定符可相对于上一次绝对填充位置填充，
+使用 \&'\-' 则相对于右边距填充。若指定的位置位于
+当前位置之前，填充就会截断该字符串。加上 \&'L' 限定符
+可以改变这一行为。
+.IP <
+与 \&'%=' 相同，但只做截断，不用空格填充
+.IP >
+为下一次截断标记当前的文本位置。当 screen 需要
+截断时，它会设法使被标记的位置移动到输出区域
+指定百分比处。（该区域从上一次绝对填充位置开始，
+到截断操作符所指定的位置结束。）\&'L' 限定符让
+screen 用 \&'...' 标记被截断的部分。
+.IP {
+属性/颜色修饰字符串，由下一个 \*Q}\*U 结束
+.IP `
+用一条 'backtick' 命令的输出作替换。长度限定符
+被误用来标识其中一条命令。
+.P
+\&'c' 和 \&'C' 转义可以用 \&'0' 限定，使
+.I screen
+以零而不是空格作为填充字符。\&'0' 限定符还使
+\&'=' 转义使用绝对位置。\&'n' 和 \&'=' 转义接受
+长度限定符（例如 \&'%3n'），\&'D' 和 \&'M' 可加上
+前缀 \&'L' 以生成长名称，给出 \&'L' 时 \&'w' 和
+\&'W' 也会显示窗口标志。
+.PP
+属性/颜色修饰符用于改变属性或颜色设置。其格式为
+\*Q[attribute modifier] [color description]\*U。如果属性
+修饰符可能与颜色描述相混淆，则必须加上变更类型
+指示符前缀。已知的变更类型如下：
+.IP +
+把指定的集合加入当前属性
+.IP \-
+从当前属性中移除该集合
+.IP !
+在当前属性中反转该集合
+.IP =
+把当前属性改为指定的集合
+.PP
+属性集合既可以用十六进制数字指定，也可以用下列
+字母的组合指定：
+.IP d
+dim
+.PD 0
+.IP u
+underline
+.IP b
+bold
+.IP r
+reverse
+.IP s
+/standout
+.IP B
+blinking
+.PD
+.PP
+颜色既可用十六进制数字编码，也可用两个字母分别
+指定所需的后景色与前景色（按此顺序）。已知颜色
+如下：
+.IP k
+black
+.PD 0
+.IP r
+red
+.IP g
+green
+.IP y
+yellow
+.IP b
+blue
+.IP m
+magenta
+.IP c
+cyan
+.IP w
+white
+.IP d
+default color
+.IP .
+保持颜色不变
+.PD
+.PP
+字母的大写形式表示明亮的颜色。你也可以使用
+伪颜色 \&'i' 来只设置亮度而不改变颜色。
+.br
+只有一个数字或字母的颜色描述，会依据当前属性
+被视为前景色或背景色：若设置了反向模式，则改变的是
+背景色而非前景色。若你不希望如此，可在颜色前加上
+\*Q.\*U。若希望两个字母的颜色描述也有同样的行为，
+同样在它们前面加上 \*Q.\*U。
+.br
+作为特例，\&\*Q%{\-}\*U 恢复上一次变更之前所设置的
+属性和颜色（即从颜色变更栈中弹出一层）。
+.PP
+示例：
+.IP "\*QG\*U"
+将颜色设为明亮的绿色
+.IP "\*Q+b r\*U"
+使用粗体红色
+.IP "\*Q= yd\*U"
+清除所有属性，以默认色在黄色背景上书写。
+.IP "%\-Lw%{= BW}%50>%n%f* %t%{\-}%+Lw%<"
+可用窗口居中于当前窗口，并截断到可用宽度。
+当前窗口显示为蓝底白字。可与
+\*Qhardstatus alwayslastline\*U 一起使用。
+.IP "%?%F%{.R.}%?%3n %t%? [%h]%?"
+窗口编号与标题，以及该窗口的 hardstatus（若有设置）。
+若该窗口是当前焦点，还使用红色背景。适用于
+\*Qcaption string\*U。
+.SH "流量控制"
+每个窗口都有一个流量控制设置，用来决定
+.I screen
+如何处理 XON 与 XOFF 字符（以及可能的中断字符）。
+当流量控制关闭时，
+.I screen
+忽略 XON 和 XOFF 字符，
+这样用户只需直接键入它们就能把它们送给当前程序
+（例如对 \fIemacs\fP 编辑器很有用）。其代价是，
+\*Qnormal\*U 程序的输出在响应 XOFF 时暂停所需时间更长。
+打开流量控制后，XON 与 XOFF 字符被用来立即暂停
+当前窗口的输出。你仍可把这些字符送给当前程序，
+但必须使用相应的双字符
+.I screen
+命令（通常是 \*QC-a q\*U（xon）
+和 \*QC-a s\*U（xoff））。xon/xoff 命令对于在会
+截获这些字符的终端上键入 C-s 和 C-q 也很有用。
+.PP
+每个窗口都有一个初始流量控制值，可通过
+.B \-f
+选项或 \*Qdefflow\*U .screenrc 命令设置。默认情况下
+各窗口设为自动流量切换。随后可以用绑定到 "C-a f"
+的 \*Qflow\*U 命令在 \&'fixed on'、\&'fixed off'
+和 \&'automatic' 三种状态之间交互切换。
+.PP
+自动流量切换模式使用 TIOCPKT 模式来处理流量控制
+（正如 \*Qrlogin\*U 所做的）。如果 tty 驱动不支持
+TIOCPKT，
+.I screen
+会依据应用程序键盘当前设置来尝试判断合适的
+模式——当它被启用时，流量控制被关闭，反之亦然。
+当然，必要时你仍可手工操纵流量控制。
+.PP
+如果你启用流量控制后发现按中断键（通常是 C-c）
+并不能立即中断显示，要等另外 6-8 行滚动过去才生效，
+请尝试用
+.I screen
+的 \*Qinterrupt\*U
+选项运行（在 .screenrc 的 \*Qflow\*U 命令里加上
+\*Qinterrupt\*U 标志，或使用
+.B \-i
+命令行选项）。这会使
+.I screen
+所累积的来自被中断程序的输出被清空冲刷掉。
+其缺点之一是虚拟终端的内存中保留的是未被冲刷的
+输出版本，这偶尔会导致输出出现细微不准确。
+例如，如果你切换屏幕后再返回，或用 \*QC-a l\*U
+刷新屏幕，你看到的就是未启用 \*Qinterrupt\*U 时会
+得到的输出版本。另外，运行那些要求你把中断字符
+作为输入键入的程序时，你可能需要关闭流量控制
+（或用自动流量模式自动关闭它），因为启用流量控制
+时有可能把虚拟终端的输出中断到你所在的物理终端。
+若发生这种情况，用 \*QC-a l\*U 简单刷新一下屏幕
+即可恢复。各种模式都试试看，选你觉得更顺手的那种。
+
+
+.SH "标题（窗口命名）"
+你可以通过若干标题命令来设置各窗口在窗口显示
+（用 \*Qwindows\*U 命令（C-a w）查看）中的名称，
+从而自定义每个窗口的名字。
+通常显示的名称是窗口中创建的程序的真实命令名。
+不过，有时需要区分同名的不同程序，或即时更改名称
+以反映窗口的当前状态。
+.PP
+所有 shell 窗口的默认名称可用 .screenrc 文件中的
+\*Qshelltitle\*U 命令设置，而其他窗口都是用
+\*Qscreen\*U 命令创建的，因此可用
+.B \-t
+选项设置其名称。
+交互方式下，有标题字符串转义序列
+(<esc>k\fIname\fP<esc>\e) 和 \*Qtitle\*U 命令（C-a A）。
+前者可由应用程序输出以在软件控制下改变窗口名称，
+后者在键入时会提示输入名称。你也可以用
+\*Qtitle\*U 命令把预定义名称绑定到按键上，
+以便快速设置而无须提示。是否允许通过该转义序列
+更改标题，可由 \fBdefdynamictitle\fP 和
+\fBdynamictitle\fP 命令控制。
+.PP
+最后，
+.I screen
+还有一个针对 shell 的启发式机制：把窗口名称设为
+\*Q\fIsearch|name\fP\*U，并安排在提示符中输出一段
+空标题转义序列，即可启用它。
+\fIsearch\fP 部分指定提示符末尾的搜索字符串，
+而 \fIname\fP 部分指定该窗口的默认 shell 名。
+如果 \fIname\fP 以 `:' 结尾，
+.I screen
+会把它认为正在窗口中运行的当前命令名追加到
+窗口 shell 名的末尾（例如 \*Q\fIname:cmd\fP\*U）。
+否则在当前命令运行期间，当前命令名会取代 shell 名。
+.PP
+其工作方式如下：你必须修改 shell 提示符，使其作为
+提示符的一部分输出空标题转义序列
+(<esc>k<esc>\e)。提示符的最后一部分必须与为标题的
+\fIsearch\fP 部分所指定的字符串相同。
+一旦这样设置好，
+.I screen
+就会用标题转义序列清除先前的命令名，
+为下一条命令做好准备。
+然后，当从 shell 收到换行时，就搜索提示符的末尾。
+若找到，它会取走匹配字符串之后的第一个单词，
+并用它作为命令名。
+若命令名以 \&'!'、\&'%' 或 \&'^' 开头，
+.I screen
+会优先使用下一行上的第一个单词（若找到），
+而不是刚找到的那个名字。
+这有助于 csh 用户在使用作业控制或历史回忆命令时
+得到更好的命令名。
+.PP
+下面是一些 .screenrc 示例：
+.sp
+.nf
+	screen \-t top 2 nice top
+.fi
+.sp
+把这一行加入你的 .screenrc，会在窗口 2 中以
+名为 \*Qtop\*U（而非 \*Qnice\*U）的名称启动一个
+低优先级的 \*Qtop\*U 命令版本。
+.sp
+.nf
+	shelltitle '> |csh'
+	screen 1
+.fi
+.sp
+这些命令会启动一个带有指定 shelltitle 的 shell。
+所指定的标题是一个自动标题，它要求提示符和键入的
+命令看起来像下面这样：
+.sp
+.nf
+	/usr/joe/src/dir> trn
+.fi
+.sp
+（它在 \&'> ' 之后查找命令名）。
+命令运行期间窗口状态显示名称 \*Qtrn\*U，
+完成后恢复为 \*Qcsh\*U。
+.sp
+.nf
+	bind R screen \-t '% |root:' su
+.fi
+.sp
+在 .screenrc 中含有该命令时，会把按键序列
+\*QC-a R\*U 绑定到 \*Qsu\*U 命令，并给它一个
+自动标题名 \*Qroot:\*U。
+要使这一自动标题生效，屏幕内容应类似这样：
+.sp
+.nf
+	% !em
+	emacs file.c
+.fi
+.sp
+这里用户键入了 csh 历史命令 \*Q!em\*U，
+它运行了先前输入的 \*Qemacs\*U 命令。
+命令执行期间窗口状态显示 \*Qroot:emacs\*U，
+完成后恢复为单纯的 \*Qroot:\*U。
+.PP
+.nf
+	bind o title
+	bind E title ""
+	bind u title (unknown)
+.fi
+.sp
+第一个绑定没有任何参数，因此键入 \*QC-a o\*U 时
+会提示你输入标题。
+第二个绑定会清除自动标题的当前设置（C-a E）。
+第三个绑定会把当前窗口的标题设为 \*Q(unknown)\*U
+（C-a u）。
+.PP
+在提示符中加入空标题转义序列时，有一点需要注意：
+有些 shell（比如 csh）把所有非控制字符都算作
+提示符长度的一部分。如果这些不可见字符的数量不是
+8 的倍数，那么在制表符上回退会导致显示不正确。
+一种变通办法是使用如下提示符：
+.sp
+.nf
+	set prompt='^[[0000m^[k^[\e% '
+.fi
+.sp
+转义序列 \*Q<esc>[0000m\*U 不仅能规范字符属性，
+其中所有的零还会把不可见字符的长度向上取整到 8。
+Bash 用户大概希望在
+PROMPT_COMMAND 中回显该转义序列：
+.sp
+.nf
+	PROMPT_COMMAND='printf "\e033k\e033\e134"'
+.fi
+.sp
+（我用了 \*Q\e134\*U 来输出一个 \(aq\e\(aq，
+因为 bash v1.04 中存在一个缺陷）。
+.SH "虚拟终端"
+一个
+.I screen
+会话中的每个窗口都模拟一台 VT100 终端，并额外增加了
+一些功能。VT100 模拟器是硬编码的，不能模拟其它终端类型。
+.br
+通常
+.I screen
+会尽可能模拟 VT100/ANSI 标准的大部分内容。但如果你的
+终端缺少某些能力，模拟可能就不完整。这时
+.I screen
+必须告诉应用程序某些功能不可用。在使用 termcap 的机器上
+这不是问题，因为
+.I screen
+可以利用 $TERMCAP 变量来定制标准的
+.I screen
+termcap。
+.PP
+但如果你在另一台机器上做 rlogin，或者你的机器只支持
+terminfo，这一方法就会失效。为此，
+.I screen
+提供了处理这些情况的办法。
+其工作方式如下：
+.PP
+当
+.I screen
+试图为自己确定终端名称时，它首先查找名为
+\*Qscreen.<term>\*U 的条目，其中 <term> 是你的 $TERM
+变量的内容。
+如果不存在这样的条目，
+.I screen
+会尝试 \*Qscreen\*U（若终端较宽，即 132 列或更多，
+则用 \*Qscreen\-w\*U）。
+如果连这个条目也找不到，就用 \*Qvt100\*U 作为替代。
+.PP
+其思路是：如果你有一台不支持某项重要功能（例如删除字符
+或清除到行尾）的终端，你可以为
+.I screen
+新建一个 termcap/terminfo 条目（命名为
+\*Qscreen.<dumbterm>\*U），在该条目中禁用这些能力。
+如果这个条目安装在你的机器上，你就可以在 rlogin 之后
+仍保持正确的 termcap/terminfo 条目。
+该终端名称会被放入所有新窗口的 $TERM 变量中。
+.I Screen
+还会设置 $TERMCAP 变量，以反映所模拟的虚拟终端的能力。
+但请注意，在使用 terminfo 数据库的机器上该变量不起作用。
+此外，变量 $WINDOW 被设置为各窗口的窗口编号。
+.PP
+虚拟终端实际支持的能力集合取决于物理终端所支持的能力。
+例如，若物理终端不支持下划线模式，
+.I screen
+就不会把 \*Qus\*U 和 \*Que\*U 能力放入窗口的
+$TERMCAP 变量中。
+不过，终端必须支持最低限度的能力才能运行
+.IR screen ；
+即滚动、清屏和直接光标寻址（此外，
+.I screen
+不能在硬拷贝终端上或会产生叠印的终端上运行）。
+.PP
+另外，你可以用 \*Qtermcap\*U .screenrc 命令，或通过在
+启动前定义变量 $SCREENCAP，来定制
+.I screen
+所使用的 $TERMCAP 值。
+定义后者时，其值会被逐字复制到各窗口的 $TERMCAP 变量中。
+它可以是完整的终端定义，也可以是终端 \*Qscreen\*U
+（和/或 \*Qscreen\-w\*U）所在的文件名。
+.PP
+请注意，如果系统使用 terminfo 数据库而非 termcap，
+.I screen
+会遵循 \*Qterminfo\*U .screenrc 命令。
+.PP
+当调用
+.I screen
+的终端 termcap 条目中存在布尔型 \*QG0\*U 能力时，
+.I screen
+的终端模拟支持多种字符集。
+这使应用程序可以使用例如 VT100 图形字符集或国家字符集。
+支持以下 ISO 2022 控制功能：
+\fIlock shift G0\fP（\fISI\fP）、\fIlock shift G1\fP（\fISO\fP）、
+\fIlock shift G2\fP、\fIlock shift G3\fP、\fIsingle shift G2\fP
+和 \fIsingle shift G3\fP。
+创建或复位虚拟终端时，ASCII 字符集被指定为
+\fIG0\fP 至 \fIG3\fP。
+当存在 \*QG0\*U 能力时，
+.I screen
+会求值存在的能力 \*QS0\*U、\*QE0\*U 和 \*QC0\*U。
+\*QS0\*U 是终端用于启用并启动图形字符集（而非 \fISI\fP）
+的序列。\*QE0\*U 是 \fISO\fP 的对应替代。
+\*QC0\*U 给出半图形模式下使用的逐字符转换字符串。
+该字符串的构造方式与 \*Qacsc\*U terminfo 能力相同。
+.PP
+当终端的 termcap 条目中存在 \*Qpo\*U 和 \*Qpf\*U 能力时，
+运行在
+.I screen
+窗口中的应用程序可以把输出发送到终端的打印机端口。
+这允许用户在一个窗口中运行应用程序并把输出送到接在
+终端上的打印机，而其他所有窗口仍然处于活动状态
+（打印机端口会为每一块输出而使能、随后再禁用）。
+其副作用是，运行在不同窗口中的程序可以同时向打印机
+发送输出。
+送往打印机的数据不会显示在窗口中。当打印机处于活动状态时，
+.I info
+命令会显示以 \*QPRIN\*U 开头的一行。
+.PP
+.I Screen
+为每个窗口维护一条硬状态行。当某个窗口被选中时，
+显示器的硬状态会被更新为与该窗口的硬状态行一致。
+如果显示器没有硬状态，该行将作为一条标准的
+.I screen
+消息显示。
+硬状态行可通过 ANSI 应用程序命令（APC）更改：
+\*QESC_<string>ESC\e\*U。出于对 xterm 用户的便利，
+序列 \*QESC]0..2;<string>^G\*U 也被接受。
+.PP
+有些能力只有在物理终端能够高效实现时才会被放入虚拟终端的
+$TERMCAP 变量。
+例如，只有当终端自身支持删除行或支持滚动区域时，
+\*Qdl\*U（delete line）才会被放入 $TERMCAP 变量。
+请注意，当会话在另一个终端上重新挂接时，这可能引起混淆，
+因为 $TERMCAP 的值无法被父进程修改。
+.PP
+"alternate screen"（备用屏幕）能力默认不启用。
+设置 \fBaltscreen\fP .screenrc 命令即可启用它。
+.PP
+下面是
+.IR screen 。
+所识别的一系列控制序列。
+\*Q(V)\*U 和 \*Q(A)\*U 分别表示 VT100 专有功能和
+ANSI 或 ISO 专有功能。
+.PP
+.ta 22n
+.TP 27
+.B "ESC E"
+下一行
+.TP 27
+.B "ESC D"
+索引
+.TP 27
+.B "ESC M"
+反向索引
+.TP 27
+.B "ESC H"
+设置水平制表位
+.TP 27
+.B "ESC Z"
+发送 VT100 标识字符串
+.TP 27
+.BR "ESC 7" "	(V)"
+保存光标及属性
+.TP 27
+.BR "ESC 8" "	(V)"
+恢复光标及属性
+.TP 27
+.BR "ESC [s" "	(A)"
+保存光标及属性
+.TP 27
+.BR "ESC [u" "	(A)"
+恢复光标及属性
+.TP 27
+.B "ESC c"
+复位到初始状态
+.TP 27
+.B "ESC g"
+可视响铃
+.TP 27
+.B "ESC \fPPn\fB p"
+光标可见性 (97801)
+.RS
+.TP 27
+Pn = \fB6\fP
+不可见
+.TP 27
+Pn = \fB7\fP
+可见
+.RE
+.TP 27
+.BR "ESC =" "	(V)"
+应用键盘模式
+.TP 27
+.BR "ESC >" "	(V)"
+数字键盘模式
+.TP 27
+.BR "ESC # 8" "	(V)"
+用 E 填充屏幕
+.TP 27
+.BR "ESC \e" "	(A)"
+字符串终止符
+.TP 27
+.BR "ESC ^" "	(A)"
+隐私消息字符串（消息行）
+.TP 27
+.B "ESC !"
+全局消息字符串（消息行）
+.TP 27
+.B "ESC k"
+A.\|k.\|a. 定义字符串
+.TP 27
+.BR "ESC P" "	(A)"
+设备控制字符串。
+把字符串直接输出到宿主终端而不作解释。
+.TP 27
+.BR "ESC _" "	(A)"
+应用程序命令（硬状态行）
+.TP 27
+.BR "ESC ] 0 ; string ^G" "	(A)"
+操作系统命令（硬状态行，xterm 标题技巧）
+.TP 27
+.BR "ESC ] 83 ; cmd ^G" "	(A)"
+执行 screen 命令。这仅在编译进了多用户支持时才有效。
+伪用户 \*Q:window:\*U 用于检查访问控制列表。
+用 \*Qaddacl :window: \-rwx #?\*U 创建一个无任何权限的用户，
+并只允许所需的命令。
+.TP 27
+.BR "Control-N" "	(A)"
+锁定移位 G1 (SO)
+.TP 27
+.BR "Control-O" "	(A)"
+锁定移位 G0 (SI)
+.TP 27
+.BR "ESC n" "	(A)"
+锁定移位 G2
+.TP 27
+.BR "ESC o" "	(A)"
+锁定移位 G3
+.TP 27
+.BR "ESC N" "	(A)"
+单移位 G2
+.TP 27
+.BR "ESC O" "	(A)"
+单移位 G3
+.TP 27
+.BR "ESC ( \fPPcs" "	(A)"
+指定字符集为 G0
+.TP 27
+.BR "ESC ) \fPPcs" "	(A)"
+指定字符集为 G1
+.TP 27
+.BR "ESC * \fPPcs" "	(A)"
+指定字符集为 G2
+.TP 27
+.BR "ESC + \fPPcs" "	(A)"
+指定字符集为 G3
+.TP 27
+.B "ESC [ \fPPn\fB ; \fPPn\fB H"
+直接寻址光标
+.TP 27
+.B "ESC [ \fPPn\fB ; \fPPn\fB f"
+同上
+.TP 27
+.B "ESC [ \fPPn\fB J"
+清除显示区
+.RS
+.TP 27
+Pn = None 或 \fB0\fP
+从光标到屏幕末尾
+.TP 27
+Pn = \fB1\fP
+从屏幕开头到光标
+.TP 27
+Pn = \fB2\fP
+整个屏幕
+.RE
+.TP 27
+.B "ESC [ \fPPn\fB K"
+清除行
+.RS
+.TP 27
+Pn = None 或 \fB0\fP
+从光标到行末
+.TP 27
+Pn = \fB1\fP
+从行首到光标
+.TP 27
+Pn = \fB2\fP
+整行
+.RE
+.TP 27
+.B "ESC [ \fPPn\fB X"
+擦除字符
+.TP 27
+.B "ESC [ \fPPn\fB A"
+光标上移
+.TP 27
+.B "ESC [ \fPPn\fB B"
+光标下移
+.TP 27
+.B "ESC [ \fPPn\fB C"
+光标右移
+.TP 27
+.B "ESC [ \fPPn\fB D"
+光标左移
+.TP 27
+.B "ESC [ \fPPn\fB E"
+光标移到下一行
+.TP 27
+.B "ESC [ \fPPn\fB F"
+光标移到上一行
+.TP 27
+.B "ESC [ \fPPn\fB G"
+光标水平位置
+.TP 27
+.B "ESC [ \fPPn\fB `"
+同上
+.TP 27
+.B "ESC [ \fPPn\fB d"
+光标垂直位置
+.TP 27
+.B "ESC [ \fPPs\fB ;\fP...\fB; \fPPs\fB m"
+选择图形显示方式
+.RS
+.TP 27
+Ps = None 或 \fB0\fP
+默认显示方式
+.TP 27
+Ps = \fB1\fP
+粗体
+.TP 27
+Ps = \fB2\fP	(A)
+微弱
+.TP 27
+Ps = \fB3\fP	(A)
+\fIStandout\fP 模式（ANSI：斜体）
+.TP 27
+Ps = \fB4\fP
+下划线
+.TP 27
+Ps = \fB5\fP
+闪烁
+.TP 27
+Ps = \fB7\fP
+反显
+.TP 27
+Ps = \fB22\fP	(A)
+正常亮度
+.TP 27
+Ps = \fB23\fP	(A)
+关闭 \fIStandout\fP 模式（ANSI：取消斜体）
+.TP 27
+Ps = \fB24\fP	(A)
+无下划线
+.TP 27
+Ps = \fB25\fP	(A)
+不闪烁
+.TP 27
+Ps = \fB27\fP	(A)
+正显
+.TP 27
+Ps = \fB30\fP	(A)
+前景黑色
+.TP 27
+Ps = \fB31\fP	(A)
+前景红色
+.TP 27
+Ps = \fB32\fP	(A)
+前景绿色
+.TP 27
+Ps = \fB33\fP	(A)
+前景黄色
+.TP 27
+Ps = \fB34\fP	(A)
+前景蓝色
+.TP 27
+Ps = \fB35\fP	(A)
+前景品红色
+.TP 27
+Ps = \fB36\fP	(A)
+前景青色
+.TP 27
+Ps = \fB37\fP	(A)
+前景白色
+.TP 27
+Ps = \fB39\fP	(A)
+前景默认色
+.TP 27
+Ps = \fB40\fP	(A)
+背景黑色
+.TP 27
+Ps = \fB...\fP
+……
+.TP 27
+Ps = \fB49\fP	(A)
+背景默认色
+.RE
+.TP 27
+.B "ESC [ \fPPn\fB g"
+清除制表位
+.RS
+.TP 27
+Pn = None 或 \fB0\fP
+清除当前位置的制表位
+.TP 27
+Pn = \fB3\fP
+清除所有制表位
+.RE
+.TP 27
+.BR "ESC [ \fPPn\fB ; \fPPn\fB r" "	(V)"
+设置滚动区域
+.TP 27
+.BR "ESC [ \fPPn\fB I" "	(A)"
+水平制表
+.TP 27
+.BR "ESC [ \fPPn\fB Z" "	(A)"
+反向制表
+.TP 27
+.BR "ESC [ \fPPn\fB L" "	(A)"
+插入行
+.TP 27
+.BR "ESC [ \fPPn\fB M" "	(A)"
+删除行
+.TP 27
+.BR "ESC [ \fPPn\fB @" "	(A)"
+插入字符
+.TP 27
+.BR "ESC [ \fPPn\fB P" "	(A)"
+删除字符
+.TP 27
+.B "ESC [ \fPPn\fB S"
+滚动区域向上滚动
+.TP 27
+.B "ESC [ \fPPn\fB T"
+滚动区域向下滚动
+.TP 27
+.B "ESC [ \fPPn\fB ^"
+同上
+.TP 27
+.B "ESC [ \fPPs\fB ;\fP...\fB; \fPPs\fB h"
+设置模式
+.TP 27
+.B "ESC [ \fPPs\fB ;\fP...\fB; \fPPs\fB l"
+重置模式
+.RS
+.TP 27
+Ps = \fB4\fP	(A)
+插入模式
+.TP 27
+Ps = \fB20\fP	(A)
+\fI自动换行\fP模式
+.TP 27
+Ps = \fB34\fP
+普通光标可见性
+.TP 27
+Ps = \fB?1\fP	(V)
+应用光标键
+.TP 27
+Ps = \fB?3\fP	(V)
+将终端宽度改为 132 列
+.TP 27
+Ps = \fB?5\fP	(V)
+反向视频
+.TP 27
+Ps = \fB?6\fP	(V)
+\fI原点\fP模式
+.TP 27
+Ps = \fB?7\fP	(V)
+\fI自动换行\fP模式
+.TP 27
+Ps = \fB?9\fP
+X10 鼠标跟踪
+.TP 27
+Ps = \fB?25\fP	(V)
+可见光标
+.TP 27
+Ps = \fB?47\fP
+备用屏幕（旧的 xterm 代码）
+.TP 27
+Ps = \fB?1000\fP	(V)
+VT200 鼠标跟踪
+.TP 27
+Ps = \fB?1047\fP
+备用屏幕（新的 xterm 代码）
+.TP 27
+Ps = \fB?1049\fP
+备用屏幕（新的 xterm 代码）
+.RE
+.TP 27
+.BR "ESC [ 5 i" "	(A)"
+开始向打印机转发数据（ANSI Media Copy）
+.TP 27
+.BR "ESC [ 4 i" "	(A)"
+停止向打印机转发数据（ANSI Media Copy）
+.TP 27
+.B "ESC [ 8 ; \fPPh\fB ; \fPPw\fB t"
+把窗口调整为 \fPPh\fB 行、\fPPw\fB 列（SunView 专用）
+.TP 27
+.B "ESC [ c"
+发送 VT100 标识字符串
+.TP 27
+.B "ESC [ x"
+发送终端参数报告
+.TP 27
+.B "ESC [ > c"
+发送 VT220 次级设备属性字符串
+.TP 27
+.B "ESC [ 6 n"
+发送光标位置报告
+
+.SH "输入转换"
+为了实现完整的 VT100 仿真，
+.I screen
+必须能够检测出输入流中的某个字符序列是由用户键盘按键产生的，
+并插入 VT100 风格的转义序列。\fIScreen\fP 提供了一种非常灵活的做法：
+可以把任意命令映射到任意字符序列上。对于标准的 VT100 仿真，
+该命令总是会向窗口的输入缓冲区插入一个字符串
+（另见命令表中的 \fBstuff\fP 命令）。
+由于按键所产生的序列在从另一种终端类型重新连接之后可能发生变化，
+因此可以把命令绑定到按键的 termcap 名称上。
+\fIScreen\fP 会在每次重新连接之后插入正确的绑定。
+有关语法和示例，请参见 \fBbindkey\fP 命令。
+.PP
+下面是默认按键绑定表。第四列给出的是当键盘切换到
+应用模式时所执行的命令。
+.PP
+.TP
+光标上移（\fBku\fR）：\fI\e033[A\fR，应用模式 \fI\e033OA\fR
+.TP
+光标下移（\fBkd\fR）：\fI\e033[B\fR，应用模式 \fI\e033OB\fR
+.TP
+光标右移（\fBkr\fR）：\fI\e033[C\fR，应用模式 \fI\e033OC\fR
+.TP
+光标左移（\fBkl\fR）：\fI\e033[D\fR，应用模式 \fI\e033OD\fR
+.TP
+功能键 0（\fBk0\fR）：\fI\e033[10~\fR
+.TP
+功能键 1（\fBk1\fR）：\fI\e033OP\fR
+.TP
+功能键 2（\fBk2\fR）：\fI\e033OQ\fR
+.TP
+功能键 3（\fBk3\fR）：\fI\e033OR\fR
+.TP
+功能键 4（\fBk4\fR）：\fI\e033OS\fR
+.TP
+功能键 5（\fBk5\fR）：\fI\e033[15~\fR
+.TP
+功能键 6（\fBk6\fR）：\fI\e033[17~\fR
+.TP
+功能键 7（\fBk7\fR）：\fI\e033[18~\fR
+.TP
+功能键 8（\fBk8\fR）：\fI\e033[19~\fR
+.TP
+功能键 9（\fBk9\fR）：\fI\e033[20~\fR
+.TP
+功能键 10（\fBk;\fR）：\fI\e033[21~\fR
+.TP
+功能键 11（\fBF1\fR）：\fI\e033[23~\fR
+.TP
+功能键 12（\fBF2\fR）：\fI\e033[24~\fR
+.TP
+Home（行首，\fBkh\fR）：\fI\e033[1~\fR
+.TP
+End（行尾，\fBkH\fR）：\fI\e033[4~\fR
+.TP
+Insert（插入，\fBkI\fR）：\fI\e033[2~\fR
+.TP
+Delete（删除，\fBkD\fR）：\fI\e033[3~\fR
+.TP
+Page up（上翻页，\fBkP\fR）：\fI\e033[5~\fR
+.TP
+Page down（下翻页，\fBkN\fR）：\fI\e033[6~\fR
+.TP
+小键盘 0（\fBf0\fR）：\fI0\fR，应用模式 \fI\e033Op\fR
+.TP
+小键盘 1（\fBf1\fR）：\fI1\fR，应用模式 \fI\e033Oq\fR
+.TP
+小键盘 2（\fBf2\fR）：\fI2\fR，应用模式 \fI\e033Or\fR
+.TP
+小键盘 3（\fBf3\fR）：\fI3\fR，应用模式 \fI\e033Os\fR
+.TP
+小键盘 4（\fBf4\fR）：\fI4\fR，应用模式 \fI\e033Ot\fR
+.TP
+小键盘 5（\fBf5\fR）：\fI5\fR，应用模式 \fI\e033Ou\fR
+.TP
+小键盘 6（\fBf6\fR）：\fI6\fR，应用模式 \fI\e033Ov\fR
+.TP
+小键盘 7（\fBf7\fR）：\fI7\fR，应用模式 \fI\e033Ow\fR
+.TP
+小键盘 8（\fBf8\fR）：\fI8\fR，应用模式 \fI\e033Ox\fR
+.TP
+小键盘 9（\fBf9\fR）：\fI9\fR，应用模式 \fI\e033Oy\fR
+.TP
+小键盘 +（\fBf+\fR）：\fI+\fR，应用模式 \fI\e033Ok\fR
+.TP
+小键盘 \-（\fBf\-\fR）：\fI\-\fR，应用模式 \fI\e033Om\fR
+.TP
+小键盘 *（\fBf*\fR）：\fI*\fR，应用模式 \fI\e033Oj\fR
+.TP
+小键盘 /（\fBf/\fR）：\fI/\fR，应用模式 \fI\e033Oo\fR
+.TP
+小键盘 =（\fBfq\fR）：\fI\&= \fR，应用模式 \fI\e033OX\fR
+.TP
+小键盘 .（\fBf.\fR）：\fI.\fR，应用模式 \fI\e033On\fR
+.TP
+小键盘 ,（\fBf,\fR）：\fI,\fR，应用模式 \fI\e033Ol\fR
+.TP
+小键盘回车（\fBfe\fR）：\fI\e015\fR，应用模式 \fI\e033OM\fR
+
+.SH "特殊终端能力"
+下表描述了所有被
+.I screen
+识别、但未收录在 termcap(5) 手册中的终端能力。
+你可以把这些能力写入自己的 termcap 条目
+（位于 \fI/etc/termcap\fP 中），或者在 screenrc 文件中
+使用 \fBtermcap\fP、\fBterminfo\fP 和 \fBtermcapinfo\fP 命令来使用它们。
+这些能力通常无法放入 terminfo 数据库中。
+.PP
+.ta 5n
+.TP 13
+.BI LP "	(bool)"
+终端具有 VT100 风格的边距（\&'magic margins\&'）。请注意，
+该能力已经废弃，因为
+.I screen
+改用标准的 \&'xn\&'。
+.TP 13
+.BI Z0 "	(str)"
+将宽度改为 132 列。
+.TP 13
+.BI Z1 "	(str)"
+将宽度改为 80 列。
+.TP 13
+.BI WS "	(str)"
+调整显示尺寸。该能力的参数是期望的宽度和高度。
+\fISunView(tm)\fP 示例：\&'\eE[8;%d;%dt\&'。
+.TP 13
+.BI NF "	(bool)"
+终端不需要流量控制。将 ^S 和 ^Q 直接发送给
+应用程序。等同于 \&'flow off\&'。与之相反的能力是
+\&'nx\&'。
+.TP 13
+.BI G0 "	(bool)"
+终端能够处理 ISO 2022 字体选择序列。
+.TP 13
+.BI S0 "	(str)"
+把字符集 \&'G0\&' 切换到指定的字符集。默认值
+为 \&'\eE(%\&'。
+.TP 13
+.BI E0 "	(str)"
+把字符集 \&'G0\&' 切换回标准字符集。默认值
+为 \&'\eE(B\&'。
+.TP 13
+.BI C0 "	(str)"
+使用该字符串作为字体 \&'0\&' 的转换表。更多
+细节请参见 \&'ac\&' 能力。
+.TP 13
+.BI CS "	(str)"
+把光标键切换到应用模式。
+.TP 13
+.BI CE "	(str)"
+把光标键切换回正常模式。
+.TP 13
+.BI AN "	(bool)"
+打开 autonuke。更多细节请参见 \&'autonuke\&' 命令。
+.TP 13
+.BI OL "	(num)"
+设置输出缓冲区上限。更多细节请参见
+\&'obuflimit\&' 命令。
+.TP 13
+.BI KJ "	(str)"
+设置终端的编码。有效的编码请参见
+\&'encoding\&' 命令。
+.TP 13
+.BI AF "	(str)"
+以符合 ANSI 的方式改变字符的前景色。该
+能力几乎总是被设置为 \&'\eE[3%dm\&'（在 terminfo
+机器上为 \&'\eE[3%p1%dm\&'）。
+.TP 13
+.BI AB "	(str)"
+与 \&'AF\&' 相同，但改变的是背景色。
+.TP 13
+.BI AX "	(bool)"
+能够理解 ANSI 设置默认前景色/背景色的序列
+（\eE[39m / \eE[49m）。
+.TP 13
+.BI XC "	(str)"
+描述根据当前字体把字符翻译为字符串的映射。
+更多细节见下一节。
+.TP 13
+.BI XT "	(bool)"
+终端理解特殊的 xterm 序列（OSC、鼠标跟踪）。
+.TP 13
+.BI C8 "	(bool)"
+终端需要用粗体来显示高亮度颜色（例如 Eterm）。
+.TP 13
+.BI TF "	(bool)"
+向 termcap/terminfo 条目中补充缺失的能力。（默认设置。）
+
+.SH "字符转换"
+\fIScreen\fP 拥有一套强大的机制，可根据当前字体和终端类型
+把字符翻译为任意字符串。
+如果你希望在那些把比较生僻的字符分散到多个国别语言字体页上的
+终端上仍然使用常见的标准字符集（例如 ISO8851-latin1），
+就可以使用这一特性。
+.PP
+语法：
+.nf
+    \fBXC=\fP\fI<charset-mapping>\fP{\fB,,\fP\fI<charset-mapping>\fP}
+    \fI<charset-mapping>\fP := \fI<designator><template>\fP{\fB,\fP\fI<mapping>\fP}
+    \fI<mapping>\fP := \fI<char-to-be-mapped><template-arg>\fP
+.fi
+.PP
+花括号中的内容可以重复任意多次。
+.PP
+一个 \fI<charset-mapping>\fP 告诉
+.I screen
+如何把字体 \fI<designator>\fP（\&'B\&'：ASCII，\&'A\&'：英国，
+\&'K\&'：德文，等等）中的字符映射为字符串。
+每一个 \fI<mapping>\fP 描述单个字符将被翻译成哪个字符串。
+这里使用了一种模板机制，因为大多数情况下这些代码有大量共同之处
+（例如切换到另一种字符集以及从其切回的字符串）。
+\fI<template>\fP 中每出现一个 \&'%\&'，都会被替换为与该字符
+一同指定的 \fI<template-arg>\fP。
+如果你的字符串毫不相干，那么就把 \&'%\&' 作为模板，
+并把完整的字符串放在 \fI<template-arg>\fP 中。
+另外还加入了一种引用机制，从而可以使用真正的 \&'%\&' 字符。
+\&'\e\&' 字符用于引用特殊字符 \&'\e\&'、\&'%\&' 和 \&',\&'。
+.PP
+下面是一个示例：
+.PP
+.nf
+    termcap hp700 'XC=B\eE(K%\eE(B,\e304[,\e326\e\e\e\e,\e334]'
+.fi
+.PP
+这告诉
+.I screen
+如何在一台具有德文字符集的 hp700 终端上
+翻译 ISOlatin1（字符集 \&'B\&'）中的大写变音字符。
+\&'\e304\&' 被翻译为 \&'\eE(K[\eE(B\&'，依此类推。
+请注意，这一行在构建内部查找表之前会被解析
+*三次*，因此需要大量引用才能得到一个 \&'\e\&'。
+.PP
+另外还加入了一项扩展以支持更多仿真：如果某个映射
+会翻译未加引号的 \&'%\&' 字符，那么每当
+.I screen
+切换到相应的 \fI<designator>\fP 时，该字符就会被发送给终端。
+在这种特殊情况下，模板被假定为只有 \&'%\&'，因为
+字符集切换序列与字符映射通常没有多少共同之处。
+.PP
+下面的示例展示了该扩展的一种用法：
+.PP
+.nf
+    termcap xterm 'XC=K%,%\eE(B,[\e304,\e\e\e\e\e326,]\e334'
+.fi
+.PP
+这里是在 xterm 上模拟德文（\&'K\&'）字符集的一部分。
+如果
+.I screen
+需要切换到 \&'K\&' 字符集，就会向终端发送 \&'\eE(B\&'，
+也就是说实际使用的是 ASCII 字符集。
+模板只有 \&'%\&'，因此映射很直接：\&'[' 映射为 \&'\e304\&'，
+\&'\e\&' 映射为 \&'\e326\&'，\&']\&' 映射为 \&'\e334\&'。
+
+.SH "环境变量"
+.PD 0
+.IP COLUMNS 15
+终端的列数（覆盖 termcap 条目中的设置）。
+.IP HOME
+在其中查找 .screenrc 的目录。
+.IP LINES 
+终端的行数（覆盖 termcap 条目中的设置）。
+.IP LOCKPRG
+屏幕锁定程序。
+.IP NETHACKOPTIONS
+打开 nethack 选项。
+.IP PATH
+用于定位要运行的程序。
+.IP SCREENCAP
+用于自定义终端的 TERMCAP 值。
+.IP SCREENDIR
+备用的套接字目录。
+.IP SCREENRC
+备用的用户 screenrc 文件。
+.IP SHELL
+打开窗口时使用的默认 shell 程序（默认为 \*Q/bin/sh\*U）。
+另请参见 screenrc 的 \*Qshell\*U 命令。
+.IP STY
+备用的套接字名称。
+.IP SYSSCREENRC
+备用的系统 screenrc 文件。
+.IP TERM
+终端名称。
+.IP TERMCAP
+终端描述。
+.IP WINDOW
+窗口的编号（创建时）。
+
+.SH "文件"
+.PD 0
+.IP .../screen-4.?.??/etc/screenrc 34
+.IP .../screen-4.?.??/etc/etcscreenrc
+.I screen
+发行包中针对私有和全局初始化文件的示例。
+.IP $SYSSCREENRC 
+.IP /etc/screenrc
+.I screen
+初始化命令
+.IP $SCREENRC
+.IP $HOME/.screenrc
+在 /etc/screenrc 之后读取
+.IP $SCREENDIR/S\-<login>
+.IP /run/screen/S\-<login>
+套接字目录（默认）
+.IP /usr/tmp/screens/S\-<login>
+备用的套接字目录。
+.IP "<socket directory>/.termcap"
+由 “termcap” 输出函数写入
+.IP /usr/tmp/screens/screen\-exchange
+或
+.IP /tmp/screen\-exchange
+.I screen
+的“进程间通信缓冲区”
+.IP hardcopy.[0-9]
+由 hardcopy 功能创建的屏幕映像
+.IP screenlog.[0-9]
+由 log 功能创建的输出日志文件
+.IP /usr/lib/terminfo/?/*
+或
+.IP /etc/termcap
+终端能力数据库
+.IP /run/utmp
+登录记录
+.IP $LOCKPRG
+用于锁定终端的程序。
+
+.SH "作者"
+最初由 Oliver Laumann 创建。长期以来由 Juergen Weigert、
+Michael Schroeder、Micah Cowan 和 Sadrul Habib Chowdhury
+维护和开发。自 2015 年起由 Amadeusz Slawinski
+<amade@asmblr.net> 和 Alexander Naumov
+<alexander_naumov@opensuse.org> 维护和开发。
+
+.SH "版权"
+.nf
+Copyright (c) 2018-2023
+	Alexander Naumov <alexander_naumov@opensuse.org>
+	Amadeusz Slawinski <amade@asmblr.net>
+Copyright (c) 2015-2017
+	Juergen Weigert <jnweiger@immd4.informatik.uni\-erlangen.de>
+	Alexander Naumov <alexander_naumov@opensuse.org>
+	Amadeusz Slawinski <amade@asmblr.net>
+Copyright (c) 2010-2015
+	Juergen Weigert <jnweiger@immd4.informatik.uni\-erlangen.de>
+	Sadrul Habib Chowdhury <sadrul@users.sourceforge.net>
+Copyright (c) 2008, 2009
+	Juergen Weigert <jnweiger@immd4.informatik.uni\-erlangen.de>
+	Michael Schroeder <mlschroe@immd4.informatik.uni\-erlangen.de>
+	Micah Cowan <micah@cowan.name>
+	Sadrul Habib Chowdhury <sadrul@users.sourceforge.net>
+Copyright (C) 1993-2003
+	Juergen Weigert <jnweiger@immd4.informatik.uni\-erlangen.de>
+	Michael Schroeder <mlschroe@immd4.informatik.uni\-erlangen.de>
+Copyright (C) 1987 Oliver Laumann
+.fi
+.PP
+本程序是自由软件；你可以依据自由软件基金会发布的
+GNU 通用公共许可证第 3 版，或（由你选择）任何更新版本
+的条款对它进行再分发和/或修改。
+.PP
+本程序分发时希望它有用，但不附带任何担保；
+包括但不限于对适销性和特定用途适用性的默示担保。
+有关详情，请参阅 GNU 通用公共许可证。
+.PP
+你应当已经随本程序收到 GNU 通用公共许可证的一份副本
+（见文件 COPYING）；如果没有，请写信给
+Free Software Foundation, Inc.,
+59 Temple Place - Suite 330, Boston, MA  02111-1307, USA
+
+.SH "贡献者"
+.nf
+Vincent Lefevre <vincent@vinc17.net>,
+Carl Drougge <bearded@longhaired.org>,
+Maarten ter Huurne <maarten@treewalker.org>,
+Jussi Kukkonen <jussi.kukkonen@intel.com>,
+Eric S. Raymond <esr@thyrsus.com>,
+Thomas Renninger <treen@suse.com>,
+Axel Beckert <abe@deuxchevaux.org>,
+Ken Beal <kbeal@amber.ssd.csd.harris.com>,
+Rudolf Koenig <rfkoenig@immd4.informatik.uni\-erlangen.de>,
+Toerless Eckert <eckert@immd4.informatik.uni\-erlangen.de>,
+Wayne Davison <davison@borland.com>,
+Patrick Wolfe <pat@kai.com, kailand!pat>,
+Bart Schaefer <schaefer@cse.ogi.edu>,
+Nathan Glasser <nathan@brokaw.lcs.mit.edu>,
+Larry W. Virden <lvirden@cas.org>,
+Howard Chu <hyc@hanauma.jpl.nasa.gov>,
+Tim MacKenzie <tym@dibbler.cs.monash.edu.au>,
+Markku Jarvinen <mta@{cc,cs,ee}.tut.fi>,
+Marc Boucher <marc@CAM.ORG>,
+Doug Siebert <dsiebert@isca.uiowa.edu>,
+Ken Stillson <stillson@tsfsrv.mitre.org>,
+Ian Frechett <frechett@spot.Colorado.EDU>,
+Brian Koehmstedt <bpk@gnu.ai.mit.edu>,
+Don Smith <djs6015@ultb.isc.rit.edu>,
+Frank van der Linden <vdlinden@fwi.uva.nl>,
+Martin Schweikert <schweik@cpp.ob.open.de>,
+David Vrona <dave@sashimi.lcu.com>,
+E. Tye McQueen <tye%spillman.UUCP@uunet.uu.net>,
+Matthew Green <mrg@eterna.com.au>,
+Christopher Williams <cgw@pobox.com>,
+Matt Mosley <mattm@access.digex.net>,
+Gregory Neil Shapiro <gshapiro@wpi.WPI.EDU>,
+Johannes Zellner <johannes@zellner.org>,
+Pablo Averbuj <pablo@averbuj.com>.
+.fi
+
+.SH "获取途径"
+最新的正式发行版可通过匿名 ftp 从 ftp.gnu.org/gnu/screen/
+或任何其它
+.I GNU 
+发行站点获取。
+.I screen
+的主页是 https://savannah.gnu.org/projects/screen/ ，
+其 git 仓库是 https://git.savannah.gnu.org/cgit/screen.git。
+如果你愿意提供帮助，请发信给
+.BR screen-devel@gnu.org 。
+
+.SH "缺陷"
+.PD
+.IP \(bu 3
+\&'dm\&'（删除模式）和 \&'xs\&' 没有被正确
+处理（它们被忽略了）。\&'xn\&' 被当作魔术边距
+指示符。
+.IP \(bu
+.I Screen
+完全不了解双倍高或双倍宽字符。
+不过这是唯一允许
+.I vttest
+失败的地方。
+.IP \(bu
+在以不同终端类型重新连接时，无法修改环境变量 $TERMCAP。
+.IP \(bu
+对基于 terminfo 的系统支持非常有限。向 $TERMCAP
+添加额外的能力可能不会产生任何效果。
+.IP \(bu
+.I Screen
+不会使用硬件制表位。
+.IP \(bu
+在大多数系统上，
+.I Screen
+必须以 set-uid 方式安装且所有者为 root，
+才能正确地为每个窗口更改 tty 设备文件的所有者。
+写入文件 \*Q/run/utmp\*U 可能还需要特殊权限。
+.IP \(bu
+当
+.I screen
+被 SIGKILL 杀死时，\*Q/run/utmp\*U 中的记录
+不会被删除。
+这会导致某些程序（比如 “w” 或 “rwho”）
+宣称某个实际上并未登录的用户仍然在线。
+.IP \(bu
+当你的 tty 没有 utmp 记录时，
+.I Screen
+可能会给出奇怪的警告。
+.IP \(bu
+当调制解调器线路被挂断时，
+.I screen
+可能不会自动分离（或退出），
+除非设备驱动程序被配置为发送 HANGUP 信号。
+要分离一个
+.I screen
+会话，请使用 \-D 或 \-d 命令行选项。
+.IP \(bu
+如果设置了口令，命令行选项 \-d 和 \-D 仍会在
+不询问的情况下分离会话。
+.IP \(bu
+\*Qbreaktype\*U 和 \*Qdefbreaktype\*U 都会改变所有终端设备
+所使用的产生 break 的方法。前者应当改变某个窗口的
+特定设置，而后者应当只改变新窗口的默认值。
+.IP \(bu
+连接到多用户会话时，用户的 .screenrc 文件不会被读取。
+每个用户的个人设置都必须包含在该会话启动时使用的
+.screenrc 文件中，或者必须手动修改。
+.IP \(bu
+奇特的想象力最有助于充分发挥所有特性的优势。
+.PP
+请把缺陷报告、修复、改进、T 恤、钱、啤酒与披萨寄给
+.BR screen-devel@gnu.org 。
+
+.SH "相关命令"
+.BR termcap(5),
+.BR utmp(5),
+.BR vi(1),
+.BR captoinfo(1),
+.BR tic(1),
+.BR tty(4),
+.BR pty(7)

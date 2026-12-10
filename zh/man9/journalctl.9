@@ -1,0 +1,1549 @@
+.ll 140
+.TH "JOURNALCTL" "9" "2026年12月" "systemd 259.9" "系统管理命令"
+.SH "名称"
+journalctl \- 打印 systemd 日志中的条目
+.SH "概要"
+.HP \w'\fBjournalctl\fR\ 'u
+\fBjournalctl\fR [选项...] [匹配条件...]
+.SH "描述"
+.PP
+\fBjournalctl\fR
+用于打印由
+\fBsystemd-journald.service\fR(8)
+和
+\fBsystemd-journal-remote.service\fR(8)
+存储在日志中的条目。
+.PP
+不带参数调用时，将显示调用用户有权访问的日志内容，
+从最早收集的条目开始。
+.PP
+若传入一个或多个匹配参数，则输出将据此过滤。匹配条件
+采用
+“字段=值”
+的格式，例如
+“_SYSTEMD_UNIT=httpd.service”，
+指的是结构化日志条目的各组成部分。常见字段列表参见
+\fBsystemd.journal-fields\fR(7)。
+若指定多个匹配条件且涉及不同字段，则日志条目须同时满足
+所有这些匹配条件才被过滤出来，即输出中只显示全部匹配条件的
+交集。若两个匹配条件作用于同一字段，则它们自动作为可选
+择条件处理，即输出中显示满足该字段任一匹配条件的条目。
+此外，字符
+“+”
+可以作为独立单词出现在命令行其他词之间，这会使其前后所有
+匹配条件以析取（逻辑或）方式组合。
+.PP
+也可以通过给出绝对文件路径作为参数来过滤条目。该路径可以是
+普通文件或符号链接，并且查询时该文件必须存在。若文件路径
+指向一个可执行二进制文件，则查询中会追加一条针对规范化后
+二进制路径的
+“_EXE=”
+匹配。若文件路径指向一个可执行脚本，则会追加一条针对脚本
+名称的
+“_COMM=”
+匹配。若文件路径指向一个设备节点，则会追加针对该设备的
+内核名称以及它各级祖先设备的
+“_KERNEL_DEVICE=”
+匹配。符号链接会被解引用，内核名称会被合成，父设备则根据
+查询时的环境信息识别。一般来说，设备节点是实际设备的最佳
+代理，因为日志条目通常不包含标识实际设备的字段。要使所得
+日志条目对实际设备而言正确，记录该条目时环境的有关部分，
+尤其是设备节点所对应的实际设备，必须与查询时相同。由于设备
+节点在重启后通常会指向不同设备，指定设备节点路径会导致结果
+仅限于本次启动产生的条目。
+.PP
+还可以使用
+\fB\-\-boot\fR、
+\fB\-\-unit=\fR
+等选项增加额外限制条件，以进一步限定所显示的条目
+（逻辑与）。
+.PP
+输出会交错来自所有可访问日志文件的内容，无论这些文件是
+已轮转还是正在写入，也无论它们属于系统本身还是可访问的用户
+日志。可用
+\fB\-\-header\fR
+选项标识正在显示的是
+哪些文件。
+.PP
+要使用的日志文件集合可以通过
+\fB\-\-user\fR、
+\fB\-\-system\fR、
+\fB\-\-directory=\fR
+和
+\fB\-\-file=\fR
+选项修改，参见下文。
+.PP
+所有用户都获准访问各自私有的按用户划分的日志。但默认情况下，
+只有 root 以及少数几个特殊组的成员才获准访问系统日志和其他
+用户的日志。
+“systemd-journal”、
+“adm”
+和
+“wheel”
+组的成员可以读取所有日志文件。请注意后两个组按惯例还
+拥有发行版所赋予的额外权限，
+“wheel”
+组成员通常可以执行管理性任务。
+.PP
+输出默认通过
+\fBless\fR
+分页显示，过长的行会被“截断”到屏幕宽度。隐藏部分可用
+左右方向键查看。分页可以关闭，参见
+\fB\-\-no\-pager\fR
+选项及下文“环境”一节。
+.PP
+输出到终端时，各行会按优先级着色：ERROR 及更高优先级的行
+显示为红色；WARNING 级别的行显示为黄色；NOTICE 级别的行
+高亮显示；INFO 级别的行正常显示；DEBUG 级别的行显示为灰色。
+.PP
+若要
+向
+日志写入条目，可采用若干方法。一般而言，systemd 单元的输出
+会自动连接到日志，参见
+\fBsystemd-journald.service\fR(8)。
+此外，还可以用
+\fBsystemd-cat\fR(1)
+直接把消息发送到日志。
+.SH "来源选项"
+.PP
+以下选项控制从何处读取日志记录：
+.TP
+\fB\-\-system\fR, \fB\-\-user\fR
+显示来自系统服务和内核的消息（使用
+\fB\-\-system\fR）。
+显示来自当前用户服务的消息（使用
+\fB\-\-user\fR）。
+若两者均未指定，则显示该用户可见的所有消息。
+.sp
+\fB\-\-user\fR
+选项会影响
+\fB\-\-unit=\fR
+参数的处理方式，参见
+\fB\-\-unit=\fR。
+.sp
+请注意，只有启用了持久化日志记录（即在
+\fBjournald.conf\fR(5)
+中设置了
+\fIStorage=\fR），
+\fB\-\-user\fR
+才会生效。
+.sp
+自版本 205 起加入。
+.TP
+\fB\-M\fR, \fB\-\-machine=\fR
+显示来自正在运行的本地容器的消息。需指定要连接的容器名称。
+.sp
+自版本 209 起加入。
+.TP
+\fB\-m\fR, \fB\-\-merge\fR
+交错显示来自所有可用日志（包括远程日志）的条目。
+.sp
+自版本 190 起加入。
+.TP
+\fB\-D \fR\fB\fIDIR\fR\fR, \fB\-\-directory=\fR\fB\fIDIR\fR\fR
+接受一个目录路径作为参数。若指定该选项，journalctl 将在
+指定的日志目录
+\fIDIR\fR
+上操作，而不是默认的运行时和系统日志路径。
+.sp
+自版本 187 起加入。
+.TP
+\fB\-i \fR\fB\fIGLOB\fR\fR, \fB\-\-file=\fR\fB\fIGLOB\fR\fR
+接受一个文件通配模式作为参数。若指定该选项，journalctl 将在
+与
+\fIGLOB\fR
+匹配的指定日志文件上操作，而不是默认的运行时和系统日志
+路径。该选项可以多次指定，此时各文件会以适当方式交错显示。
+.sp
+自版本 205 起加入。
+.TP
+\fB\-\-root=\fR\fB\fIROOT\fR\fR
+接受一个目录路径作为参数。若指定该选项，
+\fBjournalctl\fR
+将在指定目录下的日志目录及目录数据库层次结构上操作，
+而不是根目录（例如
+\fB\-\-update\-catalog\fR
+将创建
+\fIROOT\fR/var/lib/systemd/catalog/database，
+并显示
+\fIROOT\fR/run/journal/
+或
+\fIROOT\fR/var/log/journal/
+下的日志文件）。
+.sp
+自版本 201 起加入。
+.TP
+\fB\-\-image=\fR\fB\fIIMAGE\fR\fR
+接受一个磁盘映像文件路径或块设备节点作为参数。若指定该选项，
+\fBjournalctl\fR
+将在所指明磁盘映像中的文件系统上操作。该选项与
+\fB\-\-root=\fR
+类似，但作用于存放在磁盘映像或块设备中的文件系统，从而为从
+磁盘映像中提取日志数据提供了便捷方式。磁盘映像应当只包含一个
+文件系统，或者包含 GPT 分区表中的一组文件系统，遵循
+UAPI.2 Discoverable Partitions Specification。关于受支持的磁盘
+映像，参见
+\fBsystemd-nspawn\fR(1)
+中同名的选项。
+.sp
+自版本 247 起加入。
+.TP
+\fB\-\-image\-policy=\fR\fB\fIpolicy\fR\fR
+接受一个映像策略字符串作为参数，其含义参见
+\fBsystemd.image-policy\fR(7)。
+该策略在通过
+\fB\-\-image=\fR
+指定的磁盘映像上操作时生效，参见上文。若未指定，默认为
+“*”
+策略，即使用映像中所有可识别的文件系统。
+.TP
+\fB\-\-namespace=\fR\fB\fINAMESPACE\fR\fR
+接受一个日志命名空间标识字符串作为参数。若未指定，则显示默认
+命名空间所收集的数据。若指定，则改为显示该命名空间的日志数据。
+若命名空间指定为
+“*”，
+则交错显示所有命名空间的数据。若命名空间标识符带有
+“+”
+前缀，则交错显示指定命名空间和默认命名空间的数据，但不包括
+其他命名空间。关于日志命名空间的细节参见
+\fBsystemd-journald.service\fR(8)。
+.sp
+自版本 245 起加入。
+.SH "过滤选项"
+.PP
+以下选项控制如何过滤日志记录：
+.TP
+\fB\-S\fR, \fB\-\-since=\fR, \fB\-U\fR, \fB\-\-until=\fR
+分别从指定日期当次或更新的时间开始显示条目，以及从指定日期
+当次或更早的时间开始显示条目。日期格式应为
+“2012-10-30 18:17:16”。
+若省略时间部分，则假定为
+“00:00:00”。
+若仅省略秒部分，则假定为
+“:00”。
+若省略日期部分，则假定为当天。另外也可以使用
+“yesterday”、
+“today”、
+“tomorrow”
+这三个字符串，它们分别指前一天的 00:00:00、当天的 00:00:00
+以及次日的 00:00:00。
+“now”
+指当前时刻。最后，还可以指定相对时间，以
+“\-”
+或
+“+”
+作前缀，分别指当前时刻之前或之后的时间。关于完整的时间与日期
+表示法，参见
+\fBsystemd.time\fR(7)。
+请注意
+\fB\-\-output=short\-full\fR
+所打印的时间戳恰好遵循此格式。
+.sp
+自版本 195 起加入。
+.TP
+\fB\-c\fR, \fB\-\-cursor=\fR
+从给定游标所指定的日志位置开始显示条目。
+.sp
+自版本 193 起加入。
+.TP
+\fB\-\-after\-cursor=\fR
+从给定游标所指定位置
+之后
+的日志位置开始显示条目。使用
+\fB\-\-show\-cursor\fR
+选项时会显示该游标。
+.sp
+自版本 206 起加入。
+.TP
+\fB\-\-cursor\-file=\fR\fB\fIFILE\fR\fR
+若
+\fIFILE\fR
+存在且其中含有游标，则从该位置
+之后
+开始显示条目；否则按其他给定选项显示条目。结束时，将最后一条
+目的游标写入
+\fIFILE\fR。
+可用该选项通过连续调用
+\fBjournalctl\fR
+来不断读取日志。
+.sp
+自版本 242 起加入。
+.TP
+\fB\-b \fR\fB[[\fIID\fR][\fI\(+-offset\fR]|\fBall\fR]\fR, \fB\-\-boot\fR\fB[=[\fIID\fR][\fI\(+-offset\fR]|\fBall\fR]\fR
+显示来自某一次特定启动的消息。这会追加一条
+“_BOOT_ID=”
+匹配。
+.sp
+参数可以为空，此时显示当前这次启动的日志。
+.sp
+若省略启动 ID，则正的
+\fIoffset\fR
+表示从日志开头处开始查找启动次数，而小于等于零的
+\fIoffset\fR
+表示从日志末尾处开始查找。因此
+\fB1\fR
+表示按时间顺序在日志中找到的第一次启动，
+\fB2\fR
+表示第二次，依此类推；而
+\fB\-0\fR
+是最后一次启动，
+\fB\-1\fR
+是倒数第二次启动，依此类推。空的
+\fIoffset\fR
+等价于指定
+\fB\-0\fR，
+但当前启动并非最后一次启动的情形除外（例如用
+\fB\-\-directory=\fR
+查看另一台机器的日志时）。
+.sp
+若指定 32 字符的
+\fIID\fR，
+其后可以附带
+\fIoffset\fR，
+用以标识相对于给定启动
+\fIID\fR
+的启动。负值表示更早的启动，正值表示更晚的启动。若未指定
+\fIoffset\fR，
+则假定其值为零，此时显示由
+\fIID\fR
+给出的那次启动的日志。
+.sp
+特殊参数
+\fBall\fR
+可用于抵消此前使用
+\fB\-b\fR
+所产生的效果。
+.sp
+自版本 186 起加入。
+.TP
+\fB\-u\fR, \fB\-\-unit=\fR\fB\fIUNIT\fR\fR\fB|\fR\fB\fIPATTERN\fR\fR
+显示指定 systemd 单元
+\fIUNIT\fR
+（例如某个服务单元）的消息，或显示与
+\fIPATTERN\fR
+匹配的所有单元的消息。若指定模式，则将日志中找到的单元名称
+列表与该模式比较，所有匹配者均被采用。对每个单元名称，都会
+追加一条针对该单元消息的匹配（“_SYSTEMD_UNIT=\fIUNIT\fR”），
+外加针对 systemd 消息以及针对该单元的 coredump 消息的额外匹配。
+还会追加一条
+“_SYSTEMD_SLICE=\fIUNIT\fR”
+匹配，这样若所提供的
+\fIUNIT\fR
+是一个
+\fBsystemd.slice\fR(5)
+单元，则会显示该 slice 下所有子单元的日志。
+.sp
+配合
+\fB\-\-user\fR
+使用时，所有
+\fB\-\-unit=\fR
+参数都会转换为匹配用户消息，就如同用
+\fB\-\-user\-unit=\fR
+指定一样。
+.sp
+该参数可以多次指定。
+.sp
+自版本 195 起加入。
+.TP
+\fB\-\-user\-unit=\fR
+显示指定用户会话单元的消息。这会追加针对该单元消息的匹配
+（“_SYSTEMD_USER_UNIT=”
+和
+“_UID=”），
+外加针对会话 systemd 消息以及针对该单元的 coredump 消息的
+额外匹配。还会追加一条
+“_SYSTEMD_USER_SLICE=\fIUNIT\fR”
+匹配，这样若所提供的
+\fIUNIT\fR
+是一个
+\fBsystemd.slice\fR(5)
+单元，则会显示该单元下所有子单元的日志。
+.sp
+该参数可以多次指定。
+.sp
+自版本 198 起加入。
+.TP
+\fB\-I\fR, \fB\-\-invocation=\fR\fB\fIID\fR\fR\fB[\fI\(+-offset\fR]\fR\fB|\fR\fB\fIoffset\fR\fR
+显示来自某一次特定单元调用的消息。这会追加针对
+“_SYSTEMD_INVOCATION_ID=”、
+“OBJECT_SYSTEMD_INVOCATION_ID=”、
+“INVOCATION_ID=”、
+“USER_INVOCATION_ID=”
+的匹配。
+.sp
+正的
+\fIoffset\fR
+表示从日志开头处开始查找某 systemd 单元的各次调用，零或负的
+偏移量则表示从日志末尾处开始查找调用。因此
+\fB1\fR
+表示按时间顺序在日志中找到的第一次调用，
+\fB2\fR
+表示第二次，依此类推；而
+\fB0\fR
+是最近一次调用，
+\fB\-1\fR
+是最近一次之前的调用，依此类推。
+.sp
+若指定 32 字符的
+\fIID\fR，
+其后可以附带
+\fI\(+-offset\fR，
+用以标识相对于给定调用
+\fIID\fR
+的调用。负值表示更早的调用，正值表示更晚的调用。若未指定
+\fI\(+-offset\fR，
+则假定其值为零，此时显示由
+\fIID\fR
+给出的那次调用的日志。
+.sp
+\fB\-I\fR
+等价于
+\fB\-\-invocation=0\fR，
+此时显示最近一次调用的日志。
+.sp
+指定偏移量时，必须同时用
+\fB\-u/\-\-unit=\fR
+或
+\fB\-\-user\-unit=\fR
+选项指定单元名称。
+.sp
+与
+\fB\-b/\-\-boot=\fR
+一起指定时，则在指定的启动内查找各次调用。
+.sp
+自版本 257 起加入。
+.TP
+\fB\-t\fR, \fB\-\-identifier=\fR\fB\fISYSLOG_IDENTIFIER\fR\fR
+显示指定 syslog 标识符
+\fISYSLOG_IDENTIFIER\fR
+的消息。
+.sp
+该参数可以多次指定。
+.sp
+自版本 217 起加入。
+.TP
+\fB\-T\fR, \fB\-\-exclude\-identifier=\fR\fB\fISYSLOG_IDENTIFIER\fR\fR
+排除指定 syslog 标识符
+\fISYSLOG_IDENTIFIER\fR
+的消息。
+.sp
+该参数可以多次指定。
+.sp
+自版本 256 起加入。
+.TP
+\fB\-p\fR, \fB\-\-priority=\fR
+按消息优先级或优先级区间过滤输出。可取单个数字或文本形式的
+日志级别（即 0/“emerg” 到 7/“debug” 之间），也可取形如
+FROM.TO 的数字或文本日志级别区间。这些日志级别就是
+\fBsyslog\fR(3)
+中记载的常见 syslog 日志级别，即
+“emerg” (0)、
+“alert” (1)、
+“crit” (2)、
+“err” (3)、
+“warning” (4)、
+“notice” (5)、
+“info” (6)、
+“debug” (7)。
+若指定单个日志级别，则显示所有该级别或更低（即更重要）级别的
+消息。若指定区间，则显示区间内的所有消息，包含区间的起始值和
+结束值。这会为所指定的优先级追加
+“PRIORITY=”
+匹配。
+.sp
+自版本 188 起加入。
+.TP
+\fB\-\-facility=\fR
+按 syslog facility 过滤输出。接受以逗号分隔的数字或 facility
+名称列表。这些名称就是
+\fBsyslog\fR(3)
+中记载的常见 syslog facility。可以用
+\fB\-\-facility=help\fR
+显示已知 facility 名称列表并退出。
+.sp
+自版本 245 起加入。
+.TP
+\fB\-g\fR, \fB\-\-grep=\fR
+过滤输出，只保留
+\fIMESSAGE=\fR
+字段匹配所指定正则表达式的条目。使用的是兼容 PERL 的正则
+表达式，语法详见
+\fBpcre2pattern\fR(3)。
+.sp
+若模式全部为小写，则匹配不区分大小写；否则匹配区分大小写。
+可用
+\fB\-\-case\-sensitive\fR
+选项覆盖此行为，参见下文。
+.sp
+与
+\fB\-\-lines=\fR
+（不带
+“+”
+前缀）一起使用时，隐含
+\fB\-\-reverse\fR。
+.sp
+自版本 237 起加入。
+.TP
+\fB\-\-case\-sensitive\fR\fB[=BOOLEAN]\fR
+使模式匹配区分大小写或不区分大小写。
+.sp
+自版本 237 起加入。
+.TP
+\fB\-k\fR, \fB\-\-dmesg\fR
+只显示内核消息。这会追加匹配
+“_TRANSPORT=kernel”。
+除非另有明确指定，否则这隐含
+\fB\-\-boot=0\fR。
+.sp
+自版本 205 起加入。
+.SH "输出选项"
+.PP
+以下选项控制日志记录的打印方式：
+.TP
+\fB\-o\fR, \fB\-\-output=\fR
+控制所显示日志条目的格式。可取以下之一：
+.RS 4
+.TP
+\fBshort\fR
+为默认值，生成的输出与经典 syslog 文件的格式基本相同，
+每条日志条目一行。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBshort\-full\fR
+与之非常相似，但时间戳采用
+\fB\-\-since=\fR
+和
+\fB\-\-until=\fR
+选项所接受的格式。与
+\fBshort\fR
+输出模式所显示的时间戳信息不同，该模式在输出中包含星期、
+年份和时区信息，且与 locale 无关。
+.sp
+自版本 232 起加入。
+.RE
+.TP
+\fBshort\-iso\fR
+与之非常相似，但时间戳采用 ISO 8601 的 RFC 3339 规范格式。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBshort\-iso\-precise\fR
+与
+\fBshort\-iso\fR
+相同，但包含完整的微秒精度。
+.sp
+自版本 234 起加入。
+.RE
+.TP
+\fBshort\-precise\fR
+与之非常相似，但显示经典 syslog 时间戳并带有完整的微秒精度。
+.sp
+自版本 207 起加入。
+.RE
+.TP
+\fBshort\-monotonic\fR
+与之非常相似，但显示单调递增时间戳而非挂钟时间戳。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBshort\-delta\fR
+与
+\fBshort\-monotonic\fR
+相同，但包含与上一条目之间的时间差。不可靠的时间差会以
+“*”
+标记。
+.sp
+自版本 252 起加入。
+.RE
+.TP
+\fBshort\-unix\fR
+与之非常相似，但显示自 1970 年 1 月 1 日 UTC 起经过的秒数而非
+挂钟时间戳（即“UNIX 时间”）。时间以微秒精度显示。
+.sp
+自版本 230 起加入。
+.RE
+.TP
+\fBverbose\fR
+显示包含所有字段的完整结构化条目内容。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBexport\fR
+把日志序列化为二进制（但主要基于文本）流，适用于备份和网络传输
+（更多信息参见
+Journal Export Format）。
+若要把该二进制流重新导入为原生 journald 格式，请使用
+\fBsystemd-journal-remote\fR(8)。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBjson\fR
+把条目格式化为 JSON 对象，各对象之间以换行字符分隔
+（更多信息参见
+Journal JSON Format）。
+字段值一般编码为 JSON 字符串，但有三种例外：
+.RS 4
+.TP
+(1.)
+大于 4096 字节的字段被编码为
+\fBnull\fR
+值。（可通过传入
+\fB\-\-all\fR
+关闭此行为，但请注意这样可能会分配过长的 JSON 对象。）
+.RE
+.TP
+(2.)
+同一条日志条目内允许存在同名字段，而 JSON 对象不允许存在
+同名字段。因此遇到同名字段时，将使用 JSON 数组作为字段值，
+把该字段的所有取值列为数组元素。
+.RE
+.TP
+(3.)
+含有不可打印字节或非 UTF8 字节的字段，被编码为数组，其中每个
+原始字节单独格式化为无符号数。
+.RE
+.sp
+请注意这种编码是可逆的（大小上限除外）。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBjson\-pretty\fR
+把条目格式化为 JSON 数据结构，但排版为多行，以便人们更易阅读。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBjson\-sse\fR
+把条目格式化为 JSON 数据结构，但包装成适合
+Server-Sent Events
+的格式。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBjson\-seq\fR
+把条目格式化为 JSON 数据结构，但依
+JavaScript Object Notation (JSON) Text Sequences
+（“application/json-seq”）的规定，在前面加上 ASCII 记录分隔符
+字符（0x1E），在后面加上 ASCII 换行符字符（0x0A）。
+.sp
+自版本 240 起加入。
+.RE
+.TP
+\fBcat\fR
+生成非常简洁的输出，只显示每条日志条目的实际消息，不带任何
+元数据，连时间戳也没有。若与
+\fB\-\-output\-fields=\fR
+选项组合使用，则会为每条日志记录输出所列出的字段，而不是消息。
+.sp
+自版本 206 起加入。
+.RE
+.TP
+\fBwith\-unit\fR
+与
+\fBshort\-full\fR
+类似，但前缀显示单元名和用户单元名，而非传统的 syslog
+标识符。使用模板化实例时很有用，因为这样会把参数也包含在
+单元名中。
+.sp
+自版本 239 起加入。
+.RE
+.RE
+.TP
+\fB\-\-truncate\-newline\fR
+输出时在每个日志消息的第一个换行符处截断，使每条消息只显示
+第一行。
+.sp
+自版本 254 起加入。
+.RE
+.TP
+\fB\-\-output\-fields=\fR
+以逗号分隔的字段列表，这些字段应包含在输出中。该选项只对
+通常会显示全部字段的输出模式
+（\fBverbose\fR、
+\fBexport\fR、
+\fBjson\fR、
+\fBjson\-pretty\fR、
+\fBjson\-sse\fR
+和
+\fBjson\-seq\fR），
+以及
+\fBcat\fR
+有效。对于前者，
+“__CURSOR”、
+“__REALTIME_TIMESTAMP”、
+“__MONOTONIC_TIMESTAMP”
+和
+“_BOOT_ID”
+字段始终会被打印。
+.sp
+自版本 236 起加入。
+.RE
+.TP
+\fB\-n\fR, \fB\-\-lines=\fR
+显示最近的日志事件，并限制所显示事件的数量。参数为正整数，或
+“all”
+表示不限制。此外，若该数字带有
+“+”
+前缀，则改用最旧的日志事件。若未给出参数，默认值为 10。
+.sp
+若使用
+\fB\-\-follow\fR
+，则该选项隐含成立。当不带
+“+”
+前缀且与
+\fB\-\-grep=\fR
+一起使用时，隐含
+\fB\-\-reverse\fR。
+.RE
+.TP
+\fB\-r\fR, \fB\-\-reverse\fR
+反转输出，使最新的条目显示在最前面。
+.sp
+自版本 198 起加入。
+.RE
+.TP
+\fB\-\-show\-cursor\fR
+游标显示在最后一个条目之后，以两个短横线开头：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\-\- cursor: s=0639\&...
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+游标的格式是私有的，可能随时变更。
+.sp
+自版本 209 起加入。
+.RE
+.TP
+\fB\-\-utc\fR
+以协调世界时（UTC）表示时间。
+.sp
+自版本 217 起加入。
+.RE
+.TP
+\fB\-x\fR, \fB\-\-catalog\fR
+用消息目录中的说明文字扩充日志行。这会在输出中为日志消息附加
+解释性帮助文字（如果有的话）。这些简短帮助文字会解释错误或
+日志事件的上下文、可能的解决办法，以及指向支持论坛、开发者
+文档和其他相关手册的线索。请注意并非所有消息都有帮助文字，
+只有选定的消息才有。关于消息目录的更多信息，参见
+Journal Message Catalogs。
+.sp
+注意：将
+\fBjournalctl\fR
+的输出附加到缺陷报告时，请
+不要
+使用
+\fB\-x\fR。
+.sp
+自版本 196 起加入。
+.RE
+.TP
+\fB\-W\fR, \fB\-\-no\-hostname\fR
+不显示日志消息的主机名字段。该开关只对
+\fBshort\fR
+系列输出模式有效（参见上文）。
+.sp
+注意：该选项不会从日志条目本身移除主机名的出现，因此并不能
+阻止主机名在日志中可见。
+.sp
+自版本 230 起加入。
+.RE
+.TP
+\fB\-\-no\-full\fR, \fB\-\-full\fR, \fB\-l\fR
+当字段无法容纳于可用列宽时，用省略号缩写。默认是显示完整字段，
+允许其换行，或在使用分页器时被分页器截断。
+.sp
+旧选项
+\fB\-l\fR/\fB\-\-full\fR
+已不再有用，除非用于撤销
+\fB\-\-no\-full\fR。
+.sp
+自版本 196 起加入。
+.RE
+.TP
+\fB\-a\fR, \fB\-\-all\fR
+完整显示所有字段，即使其中含有不可打印字符或非常长。默认情况下，
+含有不可打印字符的字段会被缩写为 “blob data”。（注意分页器可能
+会再次转义不可打印字符。）
+.RE
+.TP
+\fB\-f\fR, \fB\-\-follow\fR
+只显示最近的日志条目，并在新条目追加到日志时持续打印，直到按下
+Ctrl\-C（或以其他方式终止该工具）。
+.sp
+\fBjournalctl\fR
+在初始化并成功建立对日志的监视之后，会发送一条
+\fBsd_notify\fR(3)
+的 “READY=1”
+消息。
+.RE
+.TP
+\fB\-\-no\-tail\fR
+显示所有已存储的输出行，即使在跟随模式下也是如此。这会撤销
+\fB\-\-lines=\fR
+的效果。
+.RE
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+抑制所有提示性消息（即“\-\- Journal begins at \&...”、
+“\-\- Reboot \-\-”），以及以普通用户身份运行时关于无法访问
+系统日志的警告消息。
+.RE
+.TP
+\fB\-\-synchronize\-on\-exit=\fR
+接受一个布尔参数。若为真且处于
+\fB\-\-follow\fR
+模式，则在收到
+\fBSIGTERM\fR/\fBSIGINT\fR
+时会发出日志同步请求（等价于
+\fBjournalctl \-\-sync\fR），
+并继续输出日志直到该请求完成。这对于把日志输出与服务或外部
+事件的运行时间同步很有用，可确保在
+\fBSIGTERM\fR/\fBSIGINT\fR
+发出时已排入日志子系统的所有日志数据，都保证在日志输出结束前
+被处理并显示出来。默认为 false。
+.sp
+自版本 258 起加入。
+.RE
+.SH "分页器控制选项"
+.PP
+以下选项控制分页支持：
+.TP
+\fB\-\-no\-pager\fR
+不把输出送入分页器。
+.RE
+.TP
+\fB\-e\fR, \fB\-\-pager\-end\fR
+立即跳到隐含分页器工具中日志的末尾。除非另有明确指定，否则这
+隐含
+\fB\-\-lines=1000\fR
+和
+\fB\-\-boot=0\fR，
+以保证分页器不会缓冲大小无界的日志。请注意该选项只被
+\fBless\fR(1)
+分页器支持。
+.sp
+自版本 198 起加入。
+.RE
+.SH "前向安全封装（FSS）选项"
+.PP
+以下选项可与下文所述的
+\fB\-\-setup\-keys\fR
+命令一起使用：
+.TP
+\fB\-\-interval=\fR
+指定用
+\fB\-\-setup\-keys\fR
+生成 FSS 密钥对时封装密钥的变更间隔。间隔越短，CPU 消耗越大，
+但无法察觉的日志篡改的时间范围也越短。默认为 15min。
+.sp
+注意，
+\fB\-\-output=json\-sse\fR
+和
+\fB\-\-output=json\-seq\fR
+会被静默地迁移为
+\fB\-\-output=json\fR。
+.sp
+自版本 189 起加入。
+.RE
+.TP
+\fB\-\-verify\-key=\fR
+指定用于
+\fB\-\-verify\fR
+操作的 FSS 验证密钥。
+.sp
+自版本 189 起加入。
+.RE
+.TP
+\fB\-\-force\fR
+当传入
+\fB\-\-setup\-keys\fR
+且前向安全封装（FSS）已经配置过时，重新生成 FSS 密钥。
+.sp
+自版本 206 起加入。
+.RE
+.SH "命令"
+.PP
+可识别以下命令。若未指定任何一个，默认显示日志记录：
+.TP
+\fB\-N\fR, \fB\-\-fields\fR
+打印日志所有条目中当前使用的全部字段名称。
+.sp
+自版本 229 起加入。
+.RE
+.TP
+\fB\-F\fR, \fB\-\-field=\fR
+打印指定字段在日志所有条目中可能取到的全部数据值。
+.sp
+自版本 195 起加入。
+.RE
+.TP
+\fB\-\-list\-boots\fR
+以表格形式列出启动编号（相对于当前启动）、它们的 ID，以及与
+该次启动有关的第一条和最后一条消息的时间戳。与
+\fB\-n/\-\-lines=\fR\fB[+]\fR\fB\fIN\fR\fR
+选项一起指定时，只显示前
+\fIN\fR
+条（数字带
+“+”
+前缀时）或最后
+\fIN\fR
+条（不带前缀时）条目。与
+\fB\-r/\-\-reverse\fR
+一起指定时，该列表以相反顺序显示。
+.sp
+自版本 209 起加入。
+.RE
+.TP
+\fB\-\-list\-invocations\fR
+列出某单元各次调用的 ID。需要用
+\fB\-u/\-\-unit=\fR
+或
+\fB\-\-user\-unit=\fR
+给出单元名称。以表格形式列出调用编号（相对于当前或最近一次
+调用）、它们的 ID，以及与该次调用有关的第一条和最后一条消息的
+时间戳。指定
+\fB\-b/\-boot\fR
+时，显示该次启动内的各次调用。与
+\fB\-n/\-\-lines=\fR\fB[+]\fR\fB\fIN\fR\fR
+选项一起指定时，只显示前
+\fIN\fR
+条（数字带
+“+”
+前缀时）或最后
+\fIN\fR
+条（不带前缀时）条目。与
+\fB\-r/\-\-reverse\fR
+一起指定时，该列表以相反顺序显示。
+.sp
+自版本 257 起加入。
+.RE
+.TP
+\fB\-\-disk\-usage\fR
+显示所有日志文件当前的磁盘占用情况。这显示的是所有已归档和
+当前活跃日志文件磁盘占用的总和。
+.sp
+自版本 190 起加入。
+.RE
+.TP
+\fB\-\-vacuum\-size=\fR, \fB\-\-vacuum\-time=\fR, \fB\-\-vacuum\-files=\fR
+\fB\-\-vacuum\-size=\fR
+删除最旧的已归档日志文件，直至其占用的磁盘空间低于指定大小。
+接受常见的
+“K”、
+“M”、
+“G”
+和
+“T”
+后缀（以 1024 为基数）。
+.sp
+\fB\-\-vacuum\-time=\fR
+删除比指定时间跨度更早的已归档日志文件。接受常见的
+“s”（默认）、
+“m”、
+“h”、
+“days”、
+“weeks”、
+“months”
+和
+“years”
+后缀，详见
+\fBsystemd.time\fR(7)。
+.sp
+\fB\-\-vacuum\-files=\fR
+只保留指定数量的独立日志文件。
+.sp
+请注意，运行
+\fB\-\-vacuum\-size=\fR
+对
+\fB\-\-disk\-usage\fR
+所显示的输出只有间接影响，因为后者包含活跃日志文件，而清理操作
+只作用于已归档的日志文件。同样，
+\fB\-\-vacuum\-files=\fR
+未必真能把日志文件数量减少到指定数量以下，因为它不会删除
+活跃的日志文件。
+.sp
+\fB\-\-vacuum\-size=\fR、
+\fB\-\-vacuum\-time=\fR
+和
+\fB\-\-vacuum\-files=\fR
+可以在一次调用中组合使用，从而对已归档日志文件同时施加大小、
+时间和文件数量限制。这三个参数中任何一个指定为零都等价于不施加
+该项限制，因而是多余的。
+.sp
+这三个开关也可以与
+\fB\-\-rotate\fR
+合并为一条命令使用。此时会先轮转所有活跃文件，紧接着执行所请求
+的清理操作。轮转的效果是当前所有活跃文件被归档（并可能打开
+新的空日志文件作为替代），因此清理操作的效果最大，它可以把
+迄今为止写入的所有日志数据都纳入考虑。
+.sp
+自版本 218 起加入。
+.RE
+.TP
+\fB\-\-verify\fR
+检查日志文件的内部一致性。若该文件是在启用 FSS 的情况下生成的，
+且已用
+\fB\-\-verify\-key=\fR
+指定了 FSS 验证密钥，则还会验证日志文件的真实性。
+.sp
+自版本 189 起加入。
+.RE
+.TP
+\fB\-\-sync\fR
+要求日志守护进程把尚未写入的日志数据全部写入后备文件系统，
+并同步所有日志。该调用在同步操作完成之前不会返回。此命令保证
+在其调用之前写入的所有日志消息，在其返回时都已安全地存放到磁盘上。
+.sp
+自版本 228 起加入。
+.RE
+.TP
+\fB\-\-relinquish\-var\fR
+要求日志守护进程执行与
+\fB\-\-flush\fR
+相反的操作：若有请求，守护进程将把后续日志数据写入
+/run/log/journal/，
+并停止写入
+/var/log/journal/。
+随后调用
+\fB\-\-flush\fR
+会使日志输出切换回
+/var/log/journal/，参见上文。
+.sp
+自版本 243 起加入。
+.RE
+.TP
+\fB\-\-smart\-relinquish\-var\fR
+与
+\fB\-\-relinquish\-var\fR
+类似，但若根文件系统和
+/var/log/journal/
+位于同一挂载点，则不执行任何操作。系统关机期间会使用该操作，
+以便在
+/var/log/journal/
+所在的挂载点需要卸载时，让日志守护进程停止向
+/var/log/journal/
+写入数据。
+.sp
+自版本 243 起加入。
+.RE
+.TP
+\fB\-\-flush\fR
+要求日志守护进程把存放在
+/run/log/journal/
+中的日志数据冲刷到
+/var/log/journal/，
+前提是已启用持久化存储。该调用在操作完成之前不会返回。请注意
+该调用是幂等的：数据在系统运行期间只会从
+/run/log/journal/
+冲刷到
+/var/log/journal/
+一次（但参见下文的
+\fB\-\-relinquish\-var\fR），
+若已完成，则该命令不做任何操作并正常退出。此命令实际上保证
+在其返回时所有数据都已冲刷到
+/var/log/journal/。
+.sp
+自版本 217 起加入。
+.RE
+.TP
+\fB\-\-rotate\fR
+要求日志守护进程轮转日志文件。该调用在轮转操作完成之前不会返回。
+日志文件轮转的效果是当前所有活跃日志文件被标记为已归档并改名，
+因此以后不会再被写入。随后会在原地创建新的（空的）日志文件。
+该操作可与
+\fB\-\-vacuum\-size=\fR、
+\fB\-\-vacuum\-time=\fR
+和
+\fB\-\-vacuum\-file=\fR
+合并为一条命令，参见上文。
+.sp
+自版本 227 起加入。
+.RE
+.TP
+\fB\-\-header\fR
+不显示日志内容，而是显示所访问日志字段的内部头部信息。
+.sp
+该选项在试图找出乱序的日志条目时特别有用，例如以错误的系统
+时间启动机器时就会出现这种情况。
+.sp
+自版本 187 起加入。
+.RE
+.TP
+\fB\-\-list\-catalog \fR\fB[\fI128\-bit\-ID\&...]\fR
+以表格形式列出消息目录的内容，包含消息 ID 及其简短描述字符串。
+.sp
+若指定了任何
+\fI128\-bit\-ID\fR，
+则只显示相应条目。
+.sp
+自版本 196 起加入。
+.RE
+.TP
+\fB\-\-dump\-catalog \fR\fB[\fI128\-bit\-ID\&...]\fR
+显示消息目录的内容，各条目之间以一行两个短横线加 ID 分隔
+（格式与 .catalog 文件相同）。
+.sp
+若指定了任何
+\fI128\-bit\-ID\fR，
+则只显示相应条目。
+.sp
+自版本 199 起加入。
+.RE
+.TP
+\fB\-\-update\-catalog\fR
+更新消息目录索引。每次安装、删除或更新目录文件时都需要执行该
+命令，以重建二进制目录索引。
+.sp
+自版本 196 起加入。
+.RE
+.TP
+\fB\-\-setup\-keys\fR
+不显示日志内容，而是为前向安全封装（FSS）生成新的密钥对。
+这会生成一个封装密钥和一个验证密钥。封装密钥存放在日志数据
+目录中，应当留在本机上；验证密钥则应当存放在外部。关于前向安全
+封装的说明以及一篇详述其密码学基础的学术论文的链接，请参考
+\fBjournald.conf\fR(5)
+中的
+\fBSeal=\fR
+选项。
+.sp
+自版本 189 起加入。
+.RE
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印简短帮助信息并退出。
+.RE
+.TP
+\fB\-\-version\fR
+打印简短版本字符串并退出。
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0；否则返回非零的失败码。
+.SH "环境"
+.TP
+\fI$SYSTEMD_LOG_LEVEL\fR
+所发出消息的最大日志级别（级别更高即更不重要的消息将被抑制）。
+接受以逗号分隔的值列表。每个值可以是（按重要性递减的顺序）
+\fBemerg\fR、
+\fBalert\fR、
+\fBcrit\fR、
+\fBerr\fR、
+\fBwarning\fR、
+\fBnotice\fR、
+\fBinfo\fR、
+\fBdebug\fR，
+也可以是 0 至 7 之间的整数。更多信息参见
+\fBsyslog\fR(3)。
+每个值还可以选择加上
+\fBconsole\fR、
+\fBsyslog\fR、
+\fBkmsg\fR
+或
+\fBjournal\fR
+之一并跟一个冒号，以设置该特定日志目标的最大日志级别
+（例如
+\fBSYSTEMD_LOG_LEVEL=debug,console:info\fR
+表示以 debug 级别记录，但写入控制台时使用 info 级别）。
+请注意全局最大日志级别的优先级高于各目标的单独最大日志级别。
+.TP
+\fI$SYSTEMD_LOG_COLOR\fR
+布尔值。若为真，则写入终端的消息将按优先级着色。
+.sp
+该设置仅在消息直接写入终端时才有意义，因为
+\fBjournalctl\fR(1)
+以及其他显示日志的工具会自行根据日志级别着色。
+.TP
+\fI$SYSTEMD_LOG_TIME\fR
+布尔值。若为真，则控制台日志消息将带时间戳前缀。
+.sp
+该设置仅在消息直接写入终端或文件时才有意义，因为
+\fBjournalctl\fR(1)
+以及其他显示日志的工具会自行依据条目元数据附加时间戳。
+.TP
+\fI$SYSTEMD_LOG_LOCATION\fR
+布尔值。若为真，则消息将带上消息产生处在源代码中的文件名和
+行号前缀。
+.sp
+请注意，日志位置通常本来也会作为元数据附加到日志条目上。
+但把它直接写进消息文本在调试程序时仍然很方便。
+.TP
+\fI$SYSTEMD_LOG_TID\fR
+布尔值。若为真，则消息将带上当前的数值线程 ID（TID）前缀。
+.sp
+请注意，该信息通常本来也会作为元数据附加到日志条目上。
+但把它直接写进消息文本在调试程序时仍然很方便。
+.TP
+\fI$SYSTEMD_LOG_TARGET\fR
+日志消息的目的地。可取
+\fBconsole\fR
+（记录到所附终端）、
+\fBconsole\-prefixed\fR
+（记录到所附终端，但带有编码日志级别和 “facility” 的前缀，
+参见
+\fBsyslog\fR(3)）、
+\fBkmsg\fR
+（记录到内核环形日志缓冲区）、
+\fBjournal\fR
+（记录到日志）、
+\fBjournal\-or\-kmsg\fR
+（若日志可用则记录到日志，否则记录到 kmsg）、
+\fBauto\fR
+（自动决定合适的日志目标，默认值）、
+\fBnull\fR
+（禁用日志输出）之一。
+.TP
+\fI$SYSTEMD_LOG_RATELIMIT_KMSG\fR
+是否对 kmsg 限流。接受布尔值。默认为
+“true”。
+若禁用，systemd 将不对写入 kmsg 的消息限流。
+.TP
+\fI$SYSTEMD_PAGER\fR, \fI$PAGER\fR
+未给出
+\fB\-\-no\-pager\fR
+时所使用的分页器。若已设置
+\fI$SYSTEMD_PAGER\fR
+则使用它，否则使用
+\fI$PAGER\fR。
+若
+\fI$SYSTEMD_PAGER\fR
+和
+\fI$PAGER\fR
+都未设置，则会依次尝试一组众所周知的分页器实现，包括
+\fBless\fR(1)
+和
+\fBmore\fR(1)，
+直到找到一个为止。若未发现任何分页器实现，则不调用分页器。
+把这两个环境变量设为空字符串或值
+“cat”
+等价于传入
+\fB\-\-no\-pager\fR。
+.sp
+注意：若未设置
+\fI$SYSTEMD_PAGERSECURE\fR，
+则
+\fI$SYSTEMD_PAGER\fR
+和
+\fI$PAGER\fR
+只能用于禁用分页器（用
+“cat”
+或空字符串），其余情况下均被忽略。
+.TP
+\fI$SYSTEMD_LESS\fR
+覆盖传给
+\fBless\fR
+的选项（默认为
+“FRSXMK”）。
+.sp
+用户可能特别想改动其中两个选项：
+.RS 4
+.TP
+\fBK\fR
+该选项指示分页器在按下
+Ctrl+C
+时立即退出。若希望
+\fBless\fR
+自行处理
+Ctrl+C
+以返回分页器命令提示符，请取消该选项。
+.sp
+若
+\fI$SYSTEMD_LESS\fR
+的值中不含
+“K”，且被调用的分页器是
+\fBless\fR，
+则可执行文件将忽略
+Ctrl+C，
+需要由分页器自行处理。
+.RE
+.TP
+\fBX\fR
+该选项指示分页器不向终端发送 termcap 初始化和反初始化字符串。
+默认设置该选项是为了让命令输出在分页器退出后仍留在终端上可见。
+不过这也会妨碍分页器的某些功能，特别是分页输出无法用鼠标滚动。
+.RE
+.sp
+请注意，对 systemd 工具调用
+\fBless\fR
+而言，设置普通的
+\fI$LESS\fR
+环境变量没有作用。
+.sp
+更多讨论参见
+\fBless\fR(1)。
+.TP
+\fI$SYSTEMD_LESSCHARSET\fR
+覆盖传给
+\fBless\fR
+的字符集（默认为
+“utf-8”，若判定所调用的终端兼容 UTF-8）。
+.sp
+请注意，对 systemd 工具调用
+\fBless\fR
+而言，设置普通的
+\fI$LESSCHARSET\fR
+环境变量没有作用。
+.TP
+\fI$SYSTEMD_PAGERSECURE\fR
+常见的分页器命令如
+\fBless\fR(1)，
+除“分页”（即滚动输出）之外，还支持打开或写入其他文件以及运行
+任意 shell 命令。当以提升的权限调用命令时，例如在
+\fBsudo\fR(8)
+或
+\fBpkexec\fR(1)
+之下，分页器就成为一道安全边界。必须注意只使用功能受到严格
+限制的程序作为分页器，不允许诸如打开或创建新文件、启动子进程
+这类非预期的交互功能。可以按下文所述启用分页器的“安全模式”，
+如果分页器支持该模式的话（大多数分页器并非以此为前提编写的）。
+建议在允许不受信任的用户以提升权限执行命令时，或者显式启用
+“安全模式”，或者用
+\fB\-\-no\-pager\fR
+或
+\fIPAGER=cat\fR
+彻底禁用分页器。
+.sp
+该选项接受布尔参数。设为 true 时启用分页器的“安全模式”。
+在“安全模式”下，调用分页器时会设置
+\fBLESSSECURE=1\fR，
+这指示分页器禁用打开或创建新文件、启动新子进程之类的命令。
+目前只有
+\fBless\fR(1)
+被知晓能够理解该变量并实现“安全模式”。
+.sp
+设为 false 时，不对分页器施加任何限制。设置
+\fISYSTEMD_PAGERSECURE=0\fR
+或者不把它从继承来的环境中移除，可能允许用户调用任意命令。
+.sp
+若未设置
+\fI$SYSTEMD_PAGERSECURE\fR，
+systemd 工具会尝试自动判断是否应启用“安全模式”以及分页器是否
+支持它。当有效 UID 与登录会话的所有者不同（参见
+\fBgeteuid\fR(2)
+和
+\fBsd_pid_get_owner_uid\fR(3)），
+或在
+\fBsudo\fR(8)
+之类工具下运行时（此时会设置
+\fI$SUDO_UID\fR），
+则启用“安全模式”。在这些情况下会设置
+\fISYSTEMD_PAGERSECURE=1\fR，
+并且完全不会使用那些已知未实现“安全模式”的分页器。请注意
+这种自动检测只覆盖最常见的权限提升机制，其目的是提供便利。
+建议显式设置
+\fI$SYSTEMD_PAGERSECURE\fR
+或禁用分页器。
+.sp
+注意，若希望
+\fI$SYSTEMD_PAGER\fR
+或
+\fI$PAGER\fR
+变量被采纳（而非仅用于禁用分页器），则必须同时设置
+\fI$SYSTEMD_PAGERSECURE\fR。
+.TP
+\fI$SYSTEMD_COLORS\fR
+接受布尔参数。为真时
+\fBsystemd\fR
+及相关工具将在输出中使用颜色，否则输出为单色。此外，该变量
+还可取以下特殊值之一：
+“16”、
+“256”，
+分别表示把颜色的使用限制为基础 16 色或 256 色 ANSI 颜色。
+可指定该值以覆盖基于
+\fI$TERM\fR
+以及控制台连接情况所作的自动判断。
+.TP
+\fI$SYSTEMD_URLIFY\fR
+取值必须是布尔值。控制是否在输出中为支持该功能的终端模拟器
+生成可点击链接。可指定该值以覆盖
+\fBsystemd\fR
+基于
+\fI$TERM\fR
+及其他条件所作的判断。
+.SH "示例"
+.PP
+不带参数时，显示所有收集到的日志，不作过滤：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+journalctl
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+指定一个匹配条件时，显示字段与该表达式匹配的所有条目：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+journalctl _SYSTEMD_UNIT=avahi\-daemon\&.service
+journalctl _SYSTEMD_CGROUP=/user\&.slice/user\-42\&.slice/session\-c1\&.scope
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+若匹配的是两个不同字段，则只显示同时满足两个表达式的条目：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+journalctl _SYSTEMD_UNIT=avahi\-daemon\&.service _PID=28097
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+若两个匹配条件指向同一字段，则显示匹配任一表达式的所有条目：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+journalctl _SYSTEMD_UNIT=avahi\-daemon\&.service _SYSTEMD_UNIT=dbus\&.service
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+若使用分隔符
+“+”，
+则两个表达式可以按逻辑或组合。以下命令将显示 PID 为 28097 的
+Avahi 服务进程的所有消息，加上 D\-Bus 服务（其任一进程）的
+所有消息：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+journalctl _SYSTEMD_UNIT=avahi\-daemon\&.service _PID=28097 + _SYSTEMD_UNIT=dbus\&.service
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+若要显示某个单元
+产生
+以及
+关于
+该单元的所有字段，应使用
+\fB\-u\fR/\fB\-\-unit=\fR
+选项。
+\fBjournalctl \-u \fR\fB\fIname\fR\fR
+会展开为类似下面的复杂过滤器：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+_SYSTEMD_UNIT=\fIname\fR\&.service
+  + UNIT=\fIname\fR\&.service _PID=1
+  + OBJECT_SYSTEMD_UNIT=\fIname\fR\&.service _UID=0
+  + COREDUMP_UNIT=\fIname\fR\&.service _UID=0 MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+（关于这些模式的说明参见
+\fBsystemd.journal-fields\fR(7)）。
+.PP
+显示由 D\-Bus 可执行文件生成的所有日志：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+journalctl /usr/bin/dbus\-daemon
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+显示上一次启动的所有内核日志：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+journalctl \-k \-b \-1
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+实时显示系统服务 apache\&.service 的日志：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+journalctl \-f \-u apache
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-cat\fR(1), \fBsystemd-journald.service\fR(8), \fBsystemctl\fR(1), \fBcoredumpctl\fR(1), \fBsystemd.journal-fields\fR(7), \fBjournald.conf\fR(5), \fBsystemd.time\fR(7), \fBsystemd-journal-remote.service\fR(8), \fBsystemd-journal-upload.service\fR(8)
+.SH "注记"
+.IP " 1." 4
+UAPI.2 Discoverable Partitions Specification
+.RS 4
+\%https://uapi-group.org/specifications/specs/discoverable_partitions_specification
+.RE
+.IP " 2." 4
+RFC 3339
+.RS 4
+\%https://tools.ietf.org/html/rfc3339
+.RE
+.IP " 3." 4
+Journal Export Format
+.RS 4
+\%https://systemd.io/JOURNAL_EXPORT_FORMATS#journal-export-format
+.RE
+.IP " 4." 4
+Journal JSON Format
+.RS 4
+\%https://systemd.io/JOURNAL_EXPORT_FORMATS#journal-json-format
+.RE
+.IP " 5." 4
+Server-Sent Events
+.RS 4
+\%https://developer.mozilla.org/en-US/docs/Server-sent_events/Using_server-sent_events
+.RE
+.IP " 6." 4
+JavaScript Object Notation (JSON) Text Sequences
+.RS 4
+\%https://tools.ietf.org/html/rfc7464
+.RE
+.IP " 7." 4
+Journal Message Catalogs
+.RS 4
+\%https://systemd.io/CATALOG
+.RE
+.IP " 8." 4
+建议其他工具按需设置并检查
+\fI$SUDO_UID\fR，
+把它当作一种通用接口。
+

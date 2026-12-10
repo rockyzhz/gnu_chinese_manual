@@ -1,0 +1,5844 @@
+.ll 140
+.TH "TMUX" "9" "2026年12月" "tmux" "终端复用工具"
+.na
+.nh
+.SH "名称"
+.na
+tmux \- 终端复用器
+.SH "语法"
+.na
+\fBtmux\fR [\fB\-2CDhlNuVv\fR] [\fB\-c\fR \fIshell\-command\fR]
+[\fB\-f\fR \fIfile\fR] [\fB\-L\fR \fIsocket\-name\fR]
+[\fB\-S\fR \fIsocket\-path\fR] [\fB\-T\fR \fIfeatures\fR]
+[\fIcommand\fR [\fIflags\fR]]
+.SH "描述"
+.na
+\fBtmux\fR 是一个终端复用器：它允许在一个屏幕中创建、访问
+和控制多个终端。\fBtmux\fR 可以从屏幕分离并在后台继续运行，
+之后再重新接回。
+.PP
+\fBtmux\fR 启动时会创建一个新的\fI会话\fR（session），
+其中包含一个\fI窗口\fR（window），并把它显示在屏幕上。
+屏幕底部的状态行显示当前会话的信息，也用于输入交互命令。
+.PP
+会话是 \fBtmux\fR 管理下的一组\fI伪终端\fR（pseudo terminal）。
+每个会话都关联一个或多个窗口。窗口占据整个屏幕，
+可以分割成若干矩形窗格（pane），每个窗格都是一个独立的
+伪终端（伪终端的技术细节见 pty(4) 手册页）。
+任意多个 \fBtmux\fR 实例可以连接到同一个会话，
+同一会话中也可以有任意多个窗口。
+一旦所有会话都被杀死，\fBtmux\fR 就会退出。
+.PP
+每个会话都是持久的，能承受意外断开（例如 ssh(1)
+连接超时）或有意分离（使用 \&'C\-b d' 组合键）。
+可以用下面的命令重新接回 \fBtmux\fR：
+.PP
+.RS 4
+.nf
+$ tmux attach
+.fi
+.RE
+.PP
+在 \fBtmux\fR 中，会话由\fI客户端\fR（client）显示在屏幕上，
+所有会话由单个\fI服务器\fR（server）管理。服务器与每个客户端
+是独立的进程，它们通过位于 /tmp 中的套接字通信。
+.PP
+选项如下：
+.TP
+\fB\-2\fR
+强制 \fBtmux\fR 假定终端支持 256 色。这等价于
+\fB\-T\fR \fI256\fR。
+.TP
+\fB\-C\fR
+以控制模式启动（见 \fB控制模式\fR 一节）。
+给出两次（\fB\-CC\fR）会关闭回显。
+.TP
+\fB\-c\fR \fIshell\-command\fR
+用默认 shell 执行 \fIshell\-command\fR。必要时会启动
+\fBtmux\fR 服务器以获取 \fBdefault\-shell\fR 选项。
+当 \fBtmux\fR 用作登录 shell 时，此选项用于与 sh(1) 兼容。
+.TP
+\fB\-D\fR
+不把 \fBtmux\fR 服务器作为守护进程启动。这也会关闭
+\fBexit\-empty\fR 选项。使用 \fB\-D\fR 时不能指定 \fIcommand\fR。
+.TP
+\fB\-f\fR \fIfile\fR
+指定替代的配置文件。默认情况下，\fBtmux\fR 先从
+/etc/tmux.conf 加载系统配置文件（如果存在），
+然后在 ~/.tmux.conf 或 $XDG_CONFIG_HOME/tmux/tmux.conf
+中查找用户配置文件。
+.PP
+配置文件是一组 \fBtmux\fR 命令，在服务器首次启动时依次执行。
+\fBtmux\fR 只在服务器进程启动时加载一次配置文件。
+之后可以用 \fBsource\-file\fR 命令加载文件。
+.PP
+对于配置文件中命令产生的错误信息，\fBtmux\fR 会在创建的第一个
+会话中显示，并继续处理配置文件的其余部分。
+.TP
+\fB\-h\fR
+打印用法信息并退出。
+.TP
+\fB\-L\fR \fIsocket\-name\fR
+\fBtmux\fR 把服务器套接字存放在 $TMUX_TMPDIR 下的目录中；
+若该变量未设置，则存放在 /tmp 下。默认套接字名为
+\fIdefault\fR。此选项允许指定不同的套接字名，
+从而运行多个互相独立的 \fBtmux\fR 服务器。与 \fB\-S\fR 不同，
+这里不需要完整路径：所有套接字都创建在 $TMUX_TMPDIR
+或 /tmp 下名为 tmux-UID 的目录中。tmux-UID 目录由
+\fBtmux\fR 创建，不得为全局可读、可写或可执行。
+.PP
+如果套接字被意外删除，可以向 \fBtmux\fR 服务器进程发送
+SIGUSR1 信号以重新创建它（注意：若任一父目录缺失，
+此操作会失败）。
+.TP
+\fB\-l\fR
+作为登录 shell 运行。此标志目前没有效果，
+只是在把 tmux 用作登录 shell 时与其他 shell 保持兼容。
+.TP
+\fB\-N\fR
+即使命令通常会启动服务器（例如 \fBnew\-session\fR 或
+\fBstart\-server\fR），也不要启动服务器。
+.TP
+\fB\-S\fR \fIsocket\-path\fR
+指定服务器套接字的完整替代路径。若指定了 \fB\-S\fR，
+则不再使用默认套接字目录，并且忽略 \fB\-L\fR 标志。
+.TP
+\fB\-T\fR \fIfeatures\fR
+为客户端设置终端特性。这是一个以逗号分隔的特性列表。
+参见 \fBterminal\-features\fR 选项。
+.TP
+\fB\-u\fR
+即使 LC_ALL、LC_CTYPE 或 LANG 中第一个被设置的环境变量
+不包含 \&"UTF\-8" 或 \&"UTF8"，也向终端输出 UTF-8。
+.TP
+\fB\-V\fR
+报告 \fBtmux\fR 版本。
+.TP
+\fB\-v\fR
+请求详细日志。日志消息会保存到当前目录下的
+tmux-client-PID.log 和 tmux-server-PID.log 文件中，
+其中 \fIPID\fR 是服务器或客户端进程的 PID。
+若两次指定 \fB\-v\fR，还会额外生成 tmux-out-PID.log 文件，
+其中包含 \fBtmux\fR 写入终端的所有内容的副本。
+.PP
+可以向 \fBtmux\fR 服务器进程发送 SIGUSR2 信号，
+在开启日志（相当于给出 \fB\-v\fR）和关闭日志之间切换。
+.TP
+\fIcommand\fR [\fIflags\fR]
+指定用于控制 \fBtmux\fR 的若干命令之一，
+具体见后续各节。若没有指定命令，则假定为
+\fBdefault\-client\-command\fR 中的命令，其默认为
+\fBnew\-session\fR。
+.SH "默认键绑定"
+.na
+\fBtmux\fR 可以在已连接的客户端中，用前缀键加命令键的组合
+来控制，前缀键默认为 \&'C\-b'（Ctrl-b）。
+.PP
+默认的命令键绑定如下：
+.TP
+\fBC\-b\fR
+把前缀键（C-b）原样发送给应用程序。
+.TP
+\fBC\-o\fR
+向前轮换当前窗口中的窗格。
+.TP
+\fBC\-z\fR
+挂起 \fBtmux\fR 客户端。
+.TP
+\fB!\fR
+把当前窗格从窗口中断开（独立出来）。
+.TP
+\fB\&"\fR
+把当前窗格上下分割为两个。
+.TP
+\fB#\fR
+列出所有粘贴缓冲区。
+.TP
+\fB$\fR
+重命名当前会话。
+.TP
+\fB%\fR
+把当前窗格左右分割为两个。
+.TP
+\fB&\fR
+杀死当前窗口。
+.TP
+\fB\&'\fR
+提示输入要选择的窗口索引。
+.TP
+\fB(\fR
+把已连接的客户端切换到上一个会话。
+.TP
+\fB)\fR
+把已连接的客户端切换到下一个会话。
+.TP
+\fB,\fR
+重命名当前窗口。
+.TP
+\fB\-\fR
+删除最近复制的文本缓冲区。
+.TP
+\fB.\fR
+提示输入索引，以移动当前窗口。
+.TP
+\fB0\fR 到 \fB9\fR
+选择窗口 0 到 9。
+.TP
+\fB:\fR
+进入 \fBtmux\fR 命令提示符。
+.TP
+\fB;\fR
+移动到上一个活动窗格。
+.TP
+\fB=\fR
+从列表中交互式选择要粘贴的缓冲区。
+.TP
+\fB?\fR
+列出所有键绑定。
+.TP
+\fBD\fR
+选择要分离的客户端。
+.TP
+\fBL\fR
+把已连接的客户端切回上一个会话。
+.TP
+\fB[\fR
+进入复制模式，以复制文本或查看历史。
+.TP
+\fB]\fR
+粘贴最近复制的文本缓冲区。
+.TP
+\fBc\fR
+创建新窗口。
+.TP
+\fBd\fR
+分离当前客户端。
+.TP
+\fBf\fR
+提示在已打开的窗口中搜索文本。
+.TP
+\fBi\fR
+显示当前窗口的一些信息。
+.TP
+\fBl\fR
+移动到上一个选中的窗口。
+.TP
+\fBm\fR
+标记当前窗格（见 \fBselect\-pane\fR \fB\-m\fR）。
+.TP
+\fBM\fR
+清除被标记的窗格。
+.TP
+\fBn\fR
+切换到下一个窗口。
+.TP
+\fBo\fR
+选择当前窗口中的下一个窗格。
+.TP
+\fBp\fR
+切换到上一个窗口。
+.TP
+\fBq\fR
+短暂显示窗格索引。
+.TP
+\fBr\fR
+强制重绘已连接的客户端。
+.TP
+\fBs\fR
+为已连接的客户端交互式选择新会话。
+.TP
+\fBt\fR
+显示时间。
+.TP
+\fBw\fR
+交互式选择当前窗口。
+.TP
+\fBx\fR
+杀死当前窗格。
+.TP
+\fBz\fR
+切换当前窗格的缩放状态。
+.TP
+\fB{\fR
+把当前窗格与上一个窗格交换。
+.TP
+\fB}\fR
+把当前窗格与下一个窗格交换。
+.TP
+\fB\[ti]\fR
+显示 \fBtmux\fR 之前的消息（如果有）。
+.TP
+\fBPage Up\fR
+进入复制模式并向上滚动一页。
+.TP
+\fBUp\fR, \fBDown\fR
+.TP
+\fBLeft\fR, \fBRight\fR
+切换到当前窗格上、下、左、右方向的窗格。
+.TP
+\fBM\-1\fR 到 \fBM\-7\fR
+按七种预设布局之一排列窗格：even-horizontal、
+even-vertical、main-horizontal、main-horizontal-mirrored、
+main-vertical、main-vertical-mirrored 或 tiled。
+.TP
+\fBSpace\fR
+按下一个预设布局排列当前窗口。
+.TP
+\fBM\-n\fR
+移动到下一个带响铃或活动标记的窗口。
+.TP
+\fBM\-o\fR
+向后轮换当前窗口中的窗格。
+.TP
+\fBM\-p\fR
+移动到上一个带响铃或活动标记的窗口。
+.TP
+\fBC\-Up\fR, \fBC\-Down\fR
+.TP
+\fBC\-Left\fR, \fBC\-Right\fR
+以单格为步长调整当前窗格的大小。
+.TP
+\fBM\-Up\fR, \fBM\-Down\fR
+.TP
+\fBM\-Left\fR, \fBM\-Right\fR
+以五格为步长调整当前窗格的大小。
+.PP
+键绑定可以用 \fBbind\-key\fR 和 \fBunbind\-key\fR 命令修改。
+.SH "命令解析与执行"
+.na
+\fBtmux\fR 支持大量命令，可用于控制它的行为。
+每条命令都有名称，可以接受零个或多个标志和参数。
+命令可以用 \fBbind\-key\fR 命令绑定到键，也可以从 shell 提示符、
+shell 脚本、配置文件或命令提示符运行。例如，同一条
+\fBset\-option\fR 命令从 shell 提示符运行、在 ~/.tmux.conf
+中运行、以及绑定到键时，可能如下所示：
+.RS 4
+.nf
+$ tmux set-option -g status-style bg=cyan
+
+set-option -g status-style bg=cyan
+
+bind-key C set-option -g status-style bg=cyan
+.fi
+.RE
+.PP
+这里命令名是 \fBset\-option\fR，\fB\-g\fR 是标志，
+\fBstatus\-style\fR 和 \fBbg=cyan\fR 是参数。
+.PP
+\fBtmux\fR 区分命令解析与命令执行。为了执行命令，
+\fBtmux\fR 需要把它拆分成名称和参数，这就是命令解析。
+如果命令是从 shell 运行的，由 shell 解析；在 \fBtmux\fR
+内部或配置文件中，则由 \fBtmux\fR 解析。
+\fBtmux\fR 解析命令的情形包括：
+.IP \(bu 2
+在配置文件中；
+.IP \(bu 2
+在命令提示符中输入（见 \fBcommand\-prompt\fR）；
+.IP \(bu 2
+传给 \fBbind\-key\fR；
+.IP \(bu 2
+作为参数传给 \fBif\-shell\fR 或 \fBconfirm\-before\fR。
+.PP
+为了执行命令，每个客户端都有一个「命令队列」
+（command queue）。启动时处理 ~/.tmux.conf 这类配置文件
+使用的是不依附于任何客户端的全局命令队列。
+加入队列的已解析命令按顺序执行。
+有些命令（如 \fBif\-shell\fR 和 \fBconfirm\-before\fR）
+会解析自己的参数以创建新命令，并把它紧接在自己之后插入。
+这意味着参数可能被解析两次或更多次——一次是在父命令
+（如 \fBif\-shell\fR）被解析时，另一次是在它解析并执行
+自己的命令时。像 \fBif\-shell\fR、\fBrun\-shell\fR 和
+\fBdisplay\-panes\fR 这样的命令会暂停队列中后续命令的执行，
+直到发生某件事——\fBif\-shell\fR 和 \fBrun\-shell\fR 等到
+shell 命令结束，\fBdisplay\-panes\fR 等到按键。
+例如，下列命令：
+.RS 4
+.nf
+new-session; new-window
+if-shell "true" "split-window"
+kill-session
+.fi
+.RE
+.PP
+将按此顺序执行 \fBnew\-session\fR、\fBnew\-window\fR、
+\fBif\-shell\fR、shell 命令 true(1)、\fBsplit\-window\fR
+以及 \fBkill\-session\fR。
+.PP
+\fB命令\fR 一节列出 \fBtmux\fR 的各条命令及其参数。
+.SH "解析语法"
+.na
+本节介绍 \fBtmux\fR 解析命令所用的语法，
+例如在配置文件中或命令提示符处输入的命令。
+注意，命令在 shell 中输入时由 shell 解析——参见
+ksh(1) 或 csh(1)。
+.PP
+每条命令以换行符或分号（;）结束。以分号分隔的命令共同构成
+一个「命令序列」（command sequence）——若序列中某条命令出错，
+其后的命令都不会执行。
+.PP
+建议把用作命令分隔符的分号写成独立的词，例如在 sh(1) 中：
+.RS 4
+.nf
+$ tmux neww \; splitw
+.fi
+.RE
+.PP
+或者：
+.RS 4
+.nf
+$ tmux neww ';' splitw
+.fi
+.RE
+.PP
+或者在 tmux 命令提示符处：
+.RS 4
+.nf
+neww ; splitw
+.fi
+.RE
+.PP
+不过行尾的分号也会被解释为命令分隔符，例如下面这些
+sh(1) 命令：
+.RS 4
+.nf
+$ tmux neww\; splitw
+.fi
+.RE
+.PP
+或者：
+.RS 4
+.nf
+$ tmux 'neww;' splitw
+.fi
+.RE
+.PP
+正如这些例子所示，在 shell 中运行 tmux 时必须格外小心，
+以便正确引用分号：
+.IP "1." 4
+应解释为命令分隔符的分号，要按 shell 的约定转义。
+对 sh(1) 来说，通常意味着加引号（如
+\&'neww \(aq;\(aq splitw'）或转义（如 \&'neww \e; splitw'）。
+.IP "2." 4
+应解释为参数的单个分号或行尾分号必须转义两次：
+一次按 shell 的约定，另一次是为 \fBtmux\fR；例如：
+.RS 4
+.nf
+$ tmux neww 'foo\;' bar
+$ tmux neww foo\\\; bar
+.fi
+.RE
+.IP "3." 4
+不是独立词、也不跟在某个词末尾的分号，只需按 shell 的约定
+转义一次；例如：
+.RS 4
+.nf
+$ tmux neww 'foo-;-bar'
+$ tmux neww foo-\;-bar
+.fi
+.RE
+.PP
+注释以未加引号的 # 字符标记——注释之后直到行尾的文本都被忽略。
+.PP
+若一行的最后一个字符是 \e，该行会与下一行连接
+（\e 和换行符被完全删除）。这称为续行，
+在引号字符串内外以及注释中都有效，但在花括号内无效。
+.PP
+命令参数可以写成由单引号（\(aq）或双引号（\(dq）包围的字符串，
+也可以写成由花括号（{}）包围的命令列表。当参数含有任何特殊字符时，
+必须这样做。单引号字符串和双引号字符串不能跨行，
+除非使用续行。花括号则可以跨行。
+.PP
+在引号外以及双引号内，会进行以下替换：
+.IP \(bu 2
+以 $ 开头的环境变量会被替换为全局环境中的值
+（见 \fB全局与会话环境\fR 一节）。
+.IP \(bu 2
+开头的 ~ 或 ~user 会展开为当前用户或指定用户的主目录。
+.IP \(bu 2
+\euXXXX 或 \euXXXXXXXX 会被替换为给定的四位或八位十六进制数
+所对应的 Unicode 码点。
+.IP \(bu 2
+当前面有 \e（即被转义）时，下列字符会被替换：\ee 替换为
+转义字符；\er 替换为回车；\en 替换为换行；\et 替换为制表符。
+.IP \(bu 2
+\eooo 会被替换为八进制值 ooo 对应的字符。
+必须给出三位八进制数字，例如 \e001。合法的最大字符是 \e377。
+.IP \(bu 2
+前面带 \e 的其他任何字符都会被替换为它本身（即 \e 被删除），
+不再具有任何特殊含义——因此 \e; 不会标记命令序列，
+\e$ 也不会展开环境变量。
+.PP
+花括号会按配置文件解析（因此 \fB%if\fR 之类的条件会被处理），
+然后转换为字符串。其设计目的是：在把一组 \fBtmux\fR 命令
+作为参数（例如传给 \fBif\-shell\fR）时，无需额外的转义。
+下面两个例子生成完全相同的命令——注意使用 {} 时不需要转义：
+.RS 4
+.nf
+if-shell true {
+    display -p 'brace-dollar-foo: }$foo'
+}
+
+if-shell true "display -p 'brace-dollar-foo: }\e$foo'"
+.fi
+.RE
+.PP
+花括号可以嵌套在花括号内，例如：
+.RS 4
+.nf
+bind x if-shell "true" {
+    if-shell "true" {
+        display "true!"
+    }
+}
+.fi
+.RE
+.PP
+可以用 \fBname=value\fR 语法设置环境变量，
+例如 \fBHOME=/home/user\fR。解析期间设置的变量会加入全局环境。
+可以用 \fB%hidden\fR 设置隐藏变量，例如：
+.RS 4
+.nf
+%hidden MYVAR=42
+.fi
+.RE
+.PP
+隐藏变量不会传给 \fBtmux\fR 创建的进程的环境。
+见 \fB全局与会话环境\fR 一节。
+.PP
+命令可以用 \fB%if\fR、\fB%elif\fR、\fB%else\fR 和 \fB%endif\fR
+包围起来，从而按条件解析。\fB%if\fR 和 \fB%elif\fR 的参数
+会作为格式展开（见 \fB格式\fR 一节），若结果为假
+（零或空），则其后的文本会被忽略，直到闭合的 \fB%elif\fR、
+\fB%else\fR 或 \fB%endif\fR。例如：
+.RS 4
+.nf
+%if "#{==:#{host},myhost}"
+set -g status-style bg=red
+%elif "#{==:#{host},myotherhost}"
+set -g status-style bg=green
+%else
+set -g status-style bg=blue
+%endif
+.fi
+.RE
+.PP
+如果运行在 \fBmyhost\fR 上，就把状态行改为红色；
+运行在 \fBmyotherhost\fR 上改为绿色；运行在其他主机上则改为蓝色。
+条件也可以写在一行内，例如：
+.RS 4
+.nf
+%if #{==:#{host},myhost} set -g status-style bg=red %endif
+.fi
+.RE
+.SH "命令"
+.na
+本节介绍 \fBtmux\fR 支持的命令。
+大多数命令接受可选的 \fB\-t\fR 参数（有时还有 \fB\-s\fR 参数），
+其值为 \fItarget\-client\fR、\fItarget\-session\fR、
+\fItarget\-window\fR 或 \fItarget\-pane\fR 之一。
+它们指定命令应作用于哪个客户端、会话、窗口或窗格。
+.PP
+\fItarget\-client\fR 应为客户端的名称，通常是客户端所连接的
+pty(4) 文件，例如对于连接到 /dev/ttyp1 的客户端，
+写成 /dev/ttyp1 或 ttyp1 均可。若未指定客户端，
+\fBtmux\fR 会尝试推断当前正在使用的客户端；
+若推断失败则报告错误。客户端可以用 \fBlist\-clients\fR
+命令列出。
+.PP
+\fItarget\-session\fR 按以下顺序尝试：
+.IP "1." 4
+以 $ 为前缀的会话 ID。
+.IP "2." 4
+会话的完整名称（即 \fBlist\-sessions\fR 命令列出的名称）。
+.IP "3." 4
+会话名的开头部分，例如 \fBmysess\fR 会匹配名为
+\fBmysession\fR 的会话。
+.IP "4." 4
+与会话名匹配的 glob(7) 模式。
+.PP
+若会话名以 \fB=\fR 为前缀，则只接受完全匹配
+（因此 \fB=mysess\fR 只匹配 \fBmysess\fR，
+不匹配 \fBmysession\fR）。
+.PP
+若只找到一个会话，就把它作为目标会话；匹配到多个会话则报错。
+若省略会话，则使用当前会话（若可用）；若没有当前会话，
+则选用最近使用过的会话。
+.PP
+\fItarget\-window\fR（或 \fIsrc\-window\fR、\fIdst\-window\fR）
+按 \fIsession\fR:\fIwindow\fR 的形式指定窗口。
+\fIsession\fR 遵循与 \fItarget\-session\fR 相同的规则，
+\fIwindow\fR 则按以下顺序查找：
+.IP "1." 4
+下面列出的特殊 token。
+.IP "2." 4
+窗口索引，例如 \fBmysession:1\fR 表示会话 \fBmysession\fR
+中的窗口 1。
+.IP "3." 4
+窗口 ID，例如 @1。
+.IP "4." 4
+完整的窗口名，例如 \fBmysession:mywindow\fR。
+.IP "5." 4
+窗口名的开头部分，例如 \fBmysession:mywin\fR。
+.IP "6." 4
+与窗口名匹配的 glob(7) 模式。
+.PP
+与会话类似，\fB=\fR 前缀只做完全匹配。
+空窗口名在合适时会指定下一个未使用的索引
+（例如 \fBnew\-window\fR 和 \fBlink\-window\fR 命令），
+否则选用 \fIsession\fR 中的当前窗口。
+.PP
+以下特殊 token 可用于指代特定的窗口。每个都有一个
+单字符的替代形式。
+.TP
+\fB{start}\fR, \fB^\fR
+编号最小的窗口。
+.TP
+\fB{end}\fR, \fB$\fR
+编号最大的窗口。
+.TP
+\fB{last}\fR, \fB!\fR
+上一个（此前为当前的）窗口。
+.TP
+\fB{next}\fR, \fB+\fR
+按编号的下一个窗口。
+.TP
+\fB{previous}\fR, \fB\-\fR
+按编号的上一个窗口。
+.PP
+\fItarget\-pane\fR（或 \fIsrc\-pane\fR、\fIdst\-pane\fR）
+可以是窗格 ID，也可以采用与 \fItarget\-window\fR 类似的形式，
+但可以选择性地追加一个句点，后接窗格索引或窗格 ID，例如
+\fBmysession:mywindow.1\fR。若省略窗格索引，
+则使用指定窗口中当前活动的窗格。
+窗格索引可以使用以下特殊 token：
+.TP
+\fB{last}\fR, \fB!\fR
+上一个（此前为活动的）窗格。
+.TP
+\fB{next}\fR, \fB+\fR
+按编号的下一个窗格。
+.TP
+\fB{previous}\fR, \fB\-\fR
+按编号的上一个窗格。
+.TP
+\fB{top}\fR
+最上方的窗格。
+.TP
+\fB{bottom}\fR
+最下方的窗格。
+.TP
+\fB{left}\fR
+最左侧的窗格。
+.TP
+\fB{right}\fR
+最右侧的窗格。
+.TP
+\fB{top-left}\fR
+左上方的窗格。
+.TP
+\fB{top-right}\fR
+右上方的窗格。
+.TP
+\fB{bottom-left}\fR
+左下方的窗格。
+.TP
+\fB{bottom-right}\fR
+右下方的窗格。
+.TP
+\fB{up-of}\fR
+活动窗格上方的窗格。
+.TP
+\fB{down-of}\fR
+活动窗格下方的窗格。
+.TP
+\fB{left-of}\fR
+活动窗格左侧的窗格。
+.TP
+\fB{right-of}\fR
+活动窗格右侧的窗格。
+.PP
+token \fB+\fR 和 \fB\-\fR 后面可以跟偏移量，例如：
+.RS 4
+.nf
+select-window -t:+2
+.fi
+.RE
+.PP
+此外，\fItarget\-session\fR、\fItarget\-window\fR 或
+\fItarget\-pane\fR 也可以完全由 token \fB{mouse}\fR
+（替代形式为 \fB=\fR）组成，表示最近一次鼠标事件所在的
+会话、窗口或窗格（见 \fB鼠标支持\fR 一节），
+或者由 token \fB{marked}\fR（替代形式为 \fB\[ti]\fR）组成，
+表示被标记的窗格（见 \fBselect\-pane\fR \fB\-m\fR）。
+.PP
+会话、窗口和窗格各自用一个唯一的 ID 编号；会话 ID 以 \fB$\fR
+为前缀，窗口以 \fB@\fR 为前缀，窗格以 \fB%\fR 为前缀。
+这些 ID 是唯一的，并且在 \fBtmux\fR 服务器中该会话、窗口或窗格的
+整个生命周期内保持不变。窗格 ID 通过 \fBTMUX_PANE\fR
+环境变量传给窗格的子进程。ID 可以用 \fBsession_id\fR、
+\fBwindow_id\fR 或 \fBpane_id\fR 格式（见 \fB格式\fR 一节）
+以及 \fBdisplay\-message\fR、\fBlist\-sessions\fR、
+\fBlist\-windows\fR 或 \fBlist\-panes\fR 命令显示。
+.PP
+\fIshell\-command\fR 参数是 sh(1) 命令。它可以作为单个参数
+传给 shell，例如：
+.RS 4
+.nf
+new-window 'vi ~/.tmux.conf'
+.fi
+.RE
+.PP
+将运行：
+.RS 4
+.nf
+/bin/sh -c 'vi ~/.tmux.conf'
+.fi
+.RE
+.PP
+此外，\fBnew\-window\fR、\fBnew\-session\fR、\fBsplit\-window\fR、
+\fBrespawn\-window\fR 和 \fBrespawn\-pane\fR 命令允许把
+\fIshell\-command\fR 作为多个参数给出并直接执行（不经过
+\fBsh \-c\fR）。这样可以避免 shell 引用方面的问题。例如：
+.RS 4
+.nf
+$ tmux new-window vi ~/.tmux.conf
+.fi
+.RE
+.PP
+将直接运行 vi(1)，而不调用 shell。
+.PP
+\fIcommand\fR [\fIargument\fR ...] 指的是 \fBtmux\fR 命令，
+它既可以连同参数分别传入，例如：
+.RS 4
+.nf
+bind-key F1 set-option status off
+.fi
+.RE
+.PP
+也可以在 .tmux.conf 中作为单个字符串参数传入，例如：
+.RS 4
+.nf
+bind-key F1 { set-option status off }
+.fi
+.RE
+.PP
+\fBtmux\fR 命令的示例包括：
+.RS 4
+.nf
+refresh-client -t/dev/ttyp2
+
+rename-session -tfirst newname
+
+set-option -wt:0 monitor-activity on
+
+new-window ; split-window -d
+
+bind-key R source-file ~/.tmux.conf \; \e
+	display-message "source-file done"
+.fi
+.RE
+.PP
+或者从 sh(1) 中：
+.RS 4
+.nf
+$ tmux kill-window -t :1
+
+$ tmux new-window \; split-window -d
+
+$ tmux new-session -d 'vi ~/.tmux.conf' \; split-window -d \; attach
+.fi
+.RE
+.SH "客户端与会话"
+.na
+\fBtmux\fR 服务器管理客户端、会话、窗口和窗格。
+客户端连接到会话以便与它们交互，这可以在创建会话时用
+\fBnew\-session\fR 命令完成，也可以之后用 \fBattach\-session\fR
+命令完成。每个会话都有一个或多个窗口\fI链接\fR其中。
+窗口可以链接到多个会话，并由一个或多个窗格组成，
+每个窗格都包含一个伪终端。
+创建、链接以及以其他方式操作窗口的命令
+见 \fB窗口与窗格\fR 一节。
+.PP
+以下命令用于管理客户端与会话：
+.TP
+\fBattach\-session\fR [\fB\-dErx\fR]
+[\fB\-c\fR \fIworking\-directory\fR] [\fB\-f\fR \fIflags\fR]
+[\fB\-t\fR \fItarget\-session\fR]
+.br
+(别名：\fBattach\fR)
+.br
+若在 \fBtmux\fR 外部运行，则连接到当前终端中的
+\fItarget\-session\fR。\fItarget\-session\fR 必须已经存在——
+若要创建新会话，见 \fBnew\-session\fR 命令（配合 \fB\-A\fR
+可以创建或连接）。若在内部使用，则把当前连接的会话
+切换为 \fItarget\-session\fR。若指定了 \fB\-d\fR，
+连接到该会话的其他客户端都会被分离。若给出 \fB\-x\fR，
+则在分离客户端的同时向客户端的父进程发送 SIGHUP，
+通常会使它退出。\fB\-f\fR 设置一个逗号分隔的客户端标志列表。
+这些标志是：
+.RS 4
+.TP
+\fBactive-pane\fR
+客户端拥有独立的活动窗格
+.TP
+\fBignore-size\fR
+客户端不影响其他客户端的大小
+.TP
+\fBno-detach-on-destroy\fR
+当客户端所连接的会话被销毁时，如果还有其他会话，
+则不分离该客户端
+.TP
+\fBno-output\fR
+客户端在控制模式下不接收窗格输出
+.TP
+\fBpause-after=\fR\fIseconds\fR
+在控制模式下，当窗格落后 \fIseconds\fR 时暂停输出
+.TP
+\fBread-only\fR
+客户端为只读
+.TP
+\fBwait-exit\fR
+在控制模式下退出前等待输入一个空行
+.RE
+.PP
+若客户端已经连接，开头的 \fB!\fR 会关闭某个标志。
+\fB\-r\fR 是 \fB\-f\fR \fIread\-only,ignore\-size\fR 的别名。
+客户端为只读时，只有绑定到 \fBdetach\-client\fR 或
+\fBswitch\-client\fR 命令的键才有效。带有 \fIactive\-pane\fR
+标志的客户端可以独立于未带该标志的客户端所用的窗口活动窗格，
+选择自己的活动窗格。这只影响光标位置和从该客户端发出的命令；
+钩子和样式等其他功能仍然使用窗口的活动窗格。
+.PP
+若尚未启动服务器，\fBattach\-session\fR 会尝试启动它；
+除非在配置文件中创建了会话，否则这一操作会失败。
+.PP
+\fBattach\-session\fR 的 \fItarget\-session\fR 规则略有调整：
+若 \fBtmux\fR 需要选择最近使用过的会话，它会优先选择
+最近的\fI未连接\fR会话。
+.PP
+\fB\-c\fR 会把会话的工作目录（用于新窗口）设为
+\fIworking\-directory\fR。
+.PP
+若使用了 \fB\-E\fR，则不会应用 \fBupdate\-environment\fR 选项。
+.TP
+\fBdetach\-client\fR [\fB\-aP\fR]
+[\fB\-E\fR \fIshell\-command\fR]
+[\fB\-s\fR \fItarget\-session\fR]
+[\fB\-t\fR \fItarget\-client\fR]
+.br
+(别名：\fBdetach\fR)
+.br
+如果该命令绑定到键，则分离当前客户端；否则分离用 \fB\-t\fR
+指定的客户端，或者分离当前连接到 \fB\-s\fR 指定会话的所有客户端。
+\fB\-a\fR 选项会杀死除 \fB\-t\fR 给定客户端之外的所有客户端。
+若给出 \fB\-P\fR，则向客户端的父进程发送 SIGHUP，
+通常会使它退出。使用 \fB\-E\fR 时，运行 \fIshell\-command\fR
+来替换该客户端。
+.TP
+\fBhas\-session\fR [\fB\-t\fR \fItarget\-session\fR]
+.br
+(别名：\fBhas\fR)
+.br
+若指定的会话不存在，则报告错误并以 1 退出；若存在，则以 0 退出。
+.TP
+\fBkill\-server\fR
+杀死 \fBtmux\fR 服务器和客户端，并销毁所有会话。
+.TP
+\fBkill\-session\fR [\fB\-aC\fR] [\fB\-t\fR \fItarget\-session\fR]
+销毁给定的会话，关闭链接到它的窗口（不影响其他会话），
+并分离连接到它的所有客户端。若给出 \fB\-a\fR，
+则杀死除指定会话之外的所有会话。\fB\-C\fR 标志会清除
+链接到该会话的所有窗口中的警报（响铃、活动或静默）。
+.TP
+\fBlist\-clients\fR [\fB\-F\fR \fIformat\fR]
+[\fB\-f\fR \fIfilter\fR] [\fB\-t\fR \fItarget\-session\fR]
+.br
+(别名：\fBlsc\fR)
+.br
+列出连接到服务器的所有客户端。\fB\-F\fR 指定每行的格式，
+\fB\-f\fR 指定过滤器，只显示过滤器为真的客户端。
+见 \fB格式\fR 一节。若指定了 \fItarget\-session\fR，
+则只列出连接到该会话的客户端。
+.TP
+\fBlist\-commands\fR [\fB\-F\fR \fIformat\fR] [\fIcommand\fR]
+.br
+(别名：\fBlscm\fR)
+.br
+列出 \fIcommand\fR 的语法；若省略 \fIcommand\fR，
+则列出 \fBtmux\fR 支持的所有命令的语法。
+.TP
+\fBlist\-sessions\fR [\fB\-F\fR \fIformat\fR]
+[\fB\-f\fR \fIfilter\fR]
+.br
+(别名：\fBls\fR)
+.br
+列出服务器管理的所有会话。\fB\-F\fR 指定每行的格式，
+\fB\-f\fR 指定过滤器，只显示过滤器为真的会话。
+见 \fB格式\fR 一节。
+.TP
+\fBlock\-client\fR [\fB\-t\fR \fItarget\-client\fR]
+.br
+(别名：\fBlockc\fR)
+.br
+锁定 \fItarget\-client\fR，见 \fBlock\-server\fR 命令。
+.TP
+\fBlock\-session\fR [\fB\-t\fR \fItarget\-session\fR]
+.br
+(别名：\fBlocks\fR)
+.br
+锁定连接到 \fItarget\-session\fR 的所有客户端。
+.TP
+\fBnew\-session\fR [\fB\-AdDEPX\fR]
+[\fB\-c\fR \fIstart\-directory\fR]
+[\fB\-e\fR \fIenvironment\fR] [\fB\-f\fR \fIflags\fR]
+[\fB\-F\fR \fIformat\fR] [\fB\-n\fR \fIwindow\-name\fR]
+[\fB\-s\fR \fIsession\-name\fR] [\fB\-t\fR \fIgroup\-name\fR]
+[\fB\-x\fR \fIwidth\fR] [\fB\-y\fR \fIheight\fR]
+[\fIshell\-command\fR [\fIargument\fR ...]]
+.br
+(别名：\fBnew\fR)
+.br
+创建一个名为 \fIsession\-name\fR 的新会话。
+.PP
+除非给出 \fB\-d\fR，否则新会话会连接到当前终端。
+\fIwindow\-name\fR 和 \fIshell\-command\fR 分别是初始窗口的名称
+以及要在其中执行的 shell 命令。使用 \fB\-d\fR 时，
+初始大小取自全局的 \fBdefault\-size\fR 选项；
+可以用 \fB\-x\fR 和 \fB\-y\fR 指定不同的大小。
+\fB\-\fR 表示使用当前客户端的大小（如果有）。
+若给出 \fB\-x\fR 或 \fB\-y\fR，则会为该会话设置
+\fBdefault\-size\fR 选项。\fB\-f\fR 设置逗号分隔的客户端标志列表
+（见 \fBattach\-session\fR）。
+.PP
+若从终端运行，termios(4) 的所有特殊字符都会被保存，
+并用于新会话中的新窗口。
+.PP
+若 \fIsession\-name\fR 已存在，\fB\-A\fR 标志会让
+\fBnew\-session\fR 的行为与 \fBattach\-session\fR 相同；
+若给出 \fB\-A\fR，则 \fB\-D\fR 的作用相当于
+\fBattach\-session\fR 的 \fB\-d\fR，\fB\-X\fR 的作用相当于
+\fBattach\-session\fR 的 \fB\-x\fR。
+.PP
+若给出 \fB\-t\fR，它指定一个\fI会话组\fR（session group）。
+同一组中的会话共享同一组窗口——新窗口会链接到组内所有会话，
+被关闭的窗口也会从所有会话中移除。当前窗口、上一个窗口以及
+会话选项仍各自独立，组内任一会话都可以被杀死而不影响其他会话。
+\fIgroup\-name\fR 参数可以是：
+.IP "1." 4
+现有组的名称，此时新会话被加入该组；
+.IP "2." 4
+现有会话的名称——新会话被加入该会话所在的组，
+必要时会创建新组；
+.IP "3." 4
+一个新组的名称，该组只包含这个新会话。
+.PP
+若使用了 \fB\-t\fR，则 \fB\-n\fR 和 \fIshell\-command\fR 无效。
+.PP
+\fB\-P\fR 选项会在新会话创建后打印其信息。
+默认使用格式 \fB#{session_name}:\fR，
+但可以用 \fB\-F\fR 指定其他格式。
+.PP
+若使用了 \fB\-E\fR，则不会应用 \fBupdate\-environment\fR 选项。
+\fB\-e\fR 采用 \fIVARIABLE=value\fR 的形式，
+为新创建的会话设置环境变量；它可以多次指定。
+.TP
+\fBrefresh\-client\fR [\fB\-cDLRSU\fR]
+[\fB\-A\fR \fIpane:state\fR]
+[\fB\-B\fR \fIname:what:format\fR]
+[\fB\-C\fR \fIsize\fR] [\fB\-f\fR \fIflags\fR]
+[\fB\-l\fR [\fItarget\-pane\fR]]
+[\fB\-r\fR \fIpane:report\fR]
+[\fB\-t\fR \fItarget\-client\fR] [\fIadjustment\fR]
+.br
+(别名：\fBrefresh\fR)
+.br
+如果该命令绑定到键，则刷新当前客户端；若用 \fB\-t\fR
+指定了单个客户端，则刷新该客户端。若指定了 \fB\-S\fR，
+则只更新客户端的状态行。
+.PP
+\fB\-U\fR、\fB\-D\fR、\fB\-L\fR、\fB\-R\fR 和 \fB\-c\fR
+标志用于改变比客户端更大的窗口的可见部分。
+\fB\-U\fR 把可见部分上移 \fIadjustment\fR 行，\fB\-D\fR 下移，
+\fB\-L\fR 左移 \fIadjustment\fR 列，\fB\-R\fR 右移。
+\fB\-c\fR 恢复为自动跟随光标。若省略 \fIadjustment\fR，
+则使用 1。注意可见位置是客户端的属性而非窗口的属性，
+切换所连接会话中的当前窗口会重置它。
+.PP
+\fB\-C\fR 设置控制模式客户端（或其某个窗口）的宽度和高度，
+\fIsize\fR 必须是 \fIwidthxheight\fR 或
+\fIwindow ID:widthxheight\fR 之一，例如 \fI80x24\fR
+或 \fI@0:80x24\fR。\fB\-A\fR 允许控制模式客户端触发窗格上的操作。
+其参数是窗格 ID（带前导 \fB%\fR）、一个冒号，
+然后是 \fIon\fR、\fIoff\fR、\fIcontinue\fR 或 \fIpause\fR
+之一。若为 \fIoff\fR，\fBtmux\fR 将不把该窗格的输出发送给
+客户端；若所有客户端都关闭了该窗格，还会停止从该窗格读取数据。
+若为 \fIcontinue\fR，且该窗格此前（手动或因 \fIpause\-after\fR
+标志）被暂停，\fBtmux\fR 会恢复向它发送输出。若为 \fIpause\fR，
+\fBtmux\fR 会暂停该窗格。\fB\-A\fR 可以针对不同窗格多次给出。
+.PP
+\fB\-B\fR 为控制模式客户端设置一个格式订阅。
+参数按冒号分成三项：\fIname\fR 是订阅的名称；
+\fIwhat\fR 是要订阅的项目类型；\fIformat\fR 是格式。
+添加订阅后，格式的变化会通过 \fB%subscription\-changed\fR
+通知报告，每秒最多一次。若只给出名称，则移除该订阅。
+\fIwhat\fR 可以为空，表示只检查所连接会话的格式；
+也可以是下列之一：窗格 ID（如 \fB%0\fR）；
+\fB%*\fR 表示所连接会话中的所有窗格；窗口 ID（如 \fB@0\fR）；
+或者 \fB@*\fR 表示所连接会话中的所有窗口。
+.PP
+\fB\-f\fR 设置逗号分隔的客户端标志列表，见 \fBattach\-session\fR。
+\fB\-r\fR 允许控制模式客户端通过报告（例如对 OSC 10 的响应）
+提供窗格信息。其参数是窗格 ID（带前导 \fB%\fR）、一个冒号，
+然后是一个报告转义序列。
+.PP
+\fB\-l\fR 使用 xterm(1) 转义序列向客户端请求剪贴板。
+若给出 \fItarget\-pane\fR，则把剪贴板（以编码形式）发送过去；
+否则存入新的粘贴缓冲区。
+.PP
+若窗口比客户端大，\fB\-L\fR、\fB\-R\fR、\fB\-U\fR 和 \fB\-D\fR
+会把窗口的可见部分左移、右移、上移或下移 \fIadjustment\fR。
+\fB\-c\fR 会重置为跟随光标的位置。
+见 \fBwindow\-size\fR 选项。
+.TP
+\fBrename\-session\fR [\fB\-t\fR \fItarget\-session\fR] \fInew\-name\fR
+.br
+(别名：\fBrename\fR)
+.br
+把会话重命名为 \fInew\-name\fR。
+.TP
+\fBserver\-access\fR [\fB\-adlrw\fR] [\fIuser\fR]
+更改 \fIuser\fR 的访问权限或读写权限。
+运行 \fBtmux\fR 服务器的用户（即其所有者）和 root 用户
+无法更改，且始终允许访问。
+.PP
+\fB\-a\fR 和 \fB\-d\fR 用于授予或撤销指定用户的访问权限。
+若该用户已经连接，\fB\-d\fR 标志会分离其客户端。
+.PP
+\fB\-r\fR 和 \fB\-w\fR 更改 \fIuser\fR 的权限：
+\fB\-r\fR 使其客户端只读，\fB\-w\fR 使其可写。
+\fB\-l\fR 列出当前的访问权限。
+.PP
+默认情况下访问列表为空，\fBtmux\fR 创建套接字时的文件系统权限
+会阻止除所有者（及 root）以外的任何用户访问。
+必须手动更改这些权限。务必小心，不要让不受信任的用户获得访问权，
+即使是只读访问也不行。
+.TP
+\fBshow\-messages\fR [\fB\-JT\fR] [\fB\-t\fR \fItarget\-client\fR]
+.br
+(别名：\fBshowmsgs\fR)
+.br
+显示服务器消息或信息。消息会被保存，
+数量上限由 \fImessage\-limit\fR 服务器选项设定。
+\fB\-J\fR 和 \fB\-T\fR 显示关于任务和终端的调试信息。
+.TP
+\fBsource\-file\fR [\fB\-Fnqv\fR]
+[\fB\-t\fR \fItarget\-pane\fR] \fIpath\fR ...
+.br
+(别名：\fBsource\fR)
+.br
+执行 \fIpath\fR 指定的一个或多个文件中的命令
+（\fIpath\fR 可以是 glob(7) 模式）。若给出 \fB\-F\fR，
+则 \fIpath\fR 会作为格式展开。若给出 \fB\-q\fR，
+则 \fIpath\fR 不存在时不返回错误。使用 \fB\-n\fR 时，
+文件会被解析但不执行任何命令。\fB\-v\fR 会显示解析出的命令
+以及行号（如果可能）。
+.TP
+\fBstart\-server\fR
+.br
+(别名：\fBstart\fR)
+.br
+启动 \fBtmux\fR 服务器（若尚未运行），但不创建任何会话。
+.PP
+注意，由于默认情况下没有会话时 \fBtmux\fR 服务器会退出，
+因此只有满足以下条件时该命令才有用：在 ~/.tmux.conf 中创建了会话、
+关闭了 \fBexit\-empty\fR，或者在同一命令序列中还运行了别的命令。
+例如：
+.RS 4
+.nf
+$ tmux start \; show -g
+.fi
+.RE
+.TP
+\fBsuspend\-client\fR [\fB\-t\fR \fItarget\-client\fR]
+.br
+(别名：\fBsuspendc\fR)
+.br
+通过发送 SIGTSTP（tty 停止）挂起客户端。
+.TP
+\fBswitch\-client\fR [\fB\-ElnprZ\fR]
+[\fB\-c\fR \fItarget\-client\fR]
+[\fB\-t\fR \fItarget\-session\fR]
+[\fB\-T\fR \fIkey\-table\fR]
+.br
+(别名：\fBswitchc\fR)
+.br
+把客户端 \fItarget\-client\fR 的当前会话切换为
+\fItarget\-session\fR。作为一种特殊情况，\fB\-t\fR 可以指向一个
+窗格（即包含 \fB:\fR、\fB.\fR 或 \fB%\fR 的目标），
+以同时切换会话、窗口和窗格。此时，若窗口原本处于缩放状态，
+\fB\-Z\fR 会保持其缩放。若使用 \fB\-l\fR、\fB\-n\fR 或 \fB\-p\fR，
+客户端会分别移到上一个、下一个或前一个会话。
+\fB\-r\fR 切换客户端的 \fBread\-only\fR 和 \fBignore\-size\fR
+标志（见 \fBattach\-session\fR 命令）。
+.PP
+若使用了 \fB\-E\fR，则不会应用 \fBupdate\-environment\fR 选项。
+.PP
+\fB\-T\fR 设置客户端的键表；来自客户端的下一个键将按
+\fIkey\-table\fR 解释。这可用于配置多个前缀键，
+或把命令绑定到键序列。例如，要让输入 \fBabc\fR 运行
+\fBlist\-keys\fR 命令：
+.RS 4
+.nf
+bind-key -Ttable2 c list-keys
+bind-key -Ttable1 b switch-client -Ttable2
+bind-key -Troot   a switch-client -Ttable1
+.fi
+.RE
+.SH "窗口与窗格"
+.PP
+tmux 显示的每个窗口都可以分割成一个或多个\fI窗格\fR（pane）；
+每个窗格占据显示区域的一块特定面积，
+并且是独立的终端。
+窗口可以用 \fBsplit-window\fR 命令分割成窗格。
+窗口可以水平分割（使用 \fB\-h\fR 标志）或垂直分割。
+窗格可以用 \fBresize-pane\fR 命令调整大小
+（默认绑定到 \fBC-Up\fR、\fBC-Down\fR、\fBC-Left\fR
+和 \fBC-Right\fR），
+当前窗格可以用 \fBselect-pane\fR 命令切换，
+\fBrotate-window\fR 和 \fBswap-pane\fR 命令
+可以在不改变位置的情况下交换窗格。
+窗格按创建顺序从零开始编号。
+.PP
+默认情况下，tmux 窗格允许直接访问其中包含的终端。
+窗格也可以置于下列几种模式之一：
+.IP \(bu 4
+复制模式（copy mode），
+允许把窗口的一部分内容或其历史记录复制到
+\fI粘贴缓冲区\fR（paste buffer），
+以便随后插入到另一个窗口。
+该模式用 \fBcopy-mode\fR 命令进入，
+默认绑定到 \fB\&[\fR。
+复制的文本可以用 \fBpaste-buffer\fR 命令粘贴，
+默认绑定到 \fB\&]\fR。
+.IP \(bu 4
+视图模式（view mode），类似复制模式，
+但在从键绑定执行会产生输出的命令
+（例如 \fBlist-keys\fR）时进入。
+.IP \(bu 4
+选择模式（choose mode），
+允许从列表中选择一项。
+该项可以是客户端、会话、窗口或窗格，
+也可以是缓冲区。
+该模式用 \fBchoose-buffer\fR、
+\fBchoose-client\fR 和 \fBchoose-tree\fR 命令进入。
+.PP
+在复制模式中，窗格右上角会显示一个指示器，
+标出当前位置和历史记录中的行数。
+.PP
+命令通过 \fBsend-keys\fR 命令的 \fB\-X\fR 标志
+发送给复制模式。
+按下按键时，复制模式会根据 \fBmode-keys\fR 选项
+自动使用两张键表之一：
+emacs 使用 \fBcopy-mode\fR，
+vi 使用 \fBcopy-mode-vi\fR。
+键表可以用 \fBlist-keys\fR 命令查看。
+.PP
+复制模式支持以下命令：
+.TP
+\fBappend-selection\fR
+把选区追加到最上面的粘贴缓冲区。
+.TP
+\fBappend-selection-and-cancel\fR（vi: A）
+把选区追加到最上面的粘贴缓冲区并退出复制模式。
+.TP
+\fBback-to-indentation\fR（vi: ^）（emacs: M-m）
+把光标移回缩进处。
+.TP
+\fBbegin-selection\fR（vi: Space）（emacs: C-Space）
+开始选择。
+.TP
+\fBbottom-line\fR（vi: L）
+移动到最底行。
+.TP
+\fBcancel\fR（vi: q）（emacs: Escape）
+退出复制模式。
+.TP
+\fBclear-selection\fR（vi: Escape）（emacs: C-g）
+清除当前选区。
+.TP
+\fBcopy-end-of-line\fR [\fB\-CP\fR] [\fIprefix\fR]
+从光标位置复制到行尾。
+\fIprefix\fR 用于命名新的粘贴缓冲区。
+.TP
+\fBcopy-end-of-line-and-cancel\fR [\fB\-CP\fR] [\fIprefix\fR]
+从光标位置复制并退出复制模式。
+.TP
+\fBcopy-pipe-end-of-line\fR [\fB\-CP\fR] [\fIcommand\fR] [\fIprefix\fR]
+从光标位置复制到行尾，
+并把文本通过管道传给 \fIcommand\fR。
+\fIprefix\fR 用于命名新的粘贴缓冲区。
+.TP
+\fBcopy-pipe-end-of-line-and-cancel\fR [\fB\-CP\fR]
+[\fIcommand\fR] [\fIprefix\fR]
+与 \fBcopy-pipe-end-of-line\fR 相同，
+但还会退出复制模式。
+.TP
+\fBcopy-line\fR [\fB\-CP\fR] [\fIprefix\fR]
+复制整行。
+.TP
+\fBcopy-line-and-cancel\fR [\fB\-CP\fR] [\fIprefix\fR]
+复制整行并退出复制模式。
+.TP
+\fBcopy-pipe-line\fR [\fB\-CP\fR] [\fIcommand\fR] [\fIprefix\fR]
+复制整行并把文本通过管道传给 \fIcommand\fR。
+\fIprefix\fR 用于命名新的粘贴缓冲区。
+.TP
+\fBcopy-pipe-line-and-cancel\fR [\fB\-CP\fR]
+[\fIcommand\fR] [\fIprefix\fR]
+与 \fBcopy-pipe-line\fR 相同，
+但还会退出复制模式。
+.TP
+\fBcopy-pipe\fR [\fB\-CP\fR] [\fIcommand\fR] [\fIprefix\fR]
+复制选区、清除选区，
+并把其文本通过管道传给 \fIcommand\fR。
+\fIprefix\fR 用于命名新的粘贴缓冲区。
+.TP
+\fBcopy-pipe-no-clear\fR [\fB\-CP\fR] [\fIcommand\fR] [\fIprefix\fR]
+与 \fBcopy-pipe\fR 相同，但不清除选区。
+.TP
+\fBcopy-pipe-and-cancel\fR [\fB\-CP\fR]
+[\fIcommand\fR] [\fIprefix\fR]
+与 \fBcopy-pipe\fR 相同，但还会退出复制模式。
+.TP
+\fBcopy-selection\fR [\fB\-CP\fR] [\fIprefix\fR]
+复制当前选区。
+.TP
+\fBcopy-selection-no-clear\fR [\fB\-CP\fR] [\fIprefix\fR]
+与 \fBcopy-selection\fR 相同，但不清除选区。
+.TP
+\fBcopy-selection-and-cancel\fR [\fB\-CP\fR] [\fIprefix\fR]
+（vi: Enter）（emacs: M-w）
+复制当前选区并退出复制模式。
+.TP
+\fBcursor-down\fR（vi: j）（emacs: Down）
+把光标下移。
+.TP
+\fBcursor-down-and-cancel\fR
+与 \fBcursor-down\fR 相同，
+但到达底部时还会退出复制模式。
+.TP
+\fBcursor-left\fR（vi: h）（emacs: Left）
+把光标左移。
+.TP
+\fBcursor-right\fR（vi: l）（emacs: Right）
+把光标右移。
+.TP
+\fBcursor-up\fR（vi: k）（emacs: Up）
+把光标上移。
+.TP
+\fBcursor-centre-vertical\fR（emacs: C-l）
+把光标移到窗格的垂直中央。
+.TP
+\fBcursor-centre-horizontal\fR（emacs: M-l）
+把光标移到窗格的水平中央。
+.TP
+\fBend-of-line\fR（vi: $）（emacs: C-e）
+把光标移到行尾。
+.TP
+\fBgoto-line\fR \fIline\fR（vi: :）（emacs: g）
+把光标移到指定行。
+.TP
+\fBhalfpage-down\fR（vi: C-d）（emacs: M-Down）
+向下滚动半页。
+.TP
+\fBhalfpage-down-and-cancel\fR
+与 \fBhalfpage-down\fR 相同，
+但到达底部时还会退出复制模式。
+.TP
+\fBhalfpage-up\fR（vi: C-u）（emacs: M-Up）
+向上滚动半页。
+.TP
+\fBhistory-bottom\fR（vi: G）（emacs: M->）
+滚动到历史记录的底部。
+.TP
+\fBhistory-top\fR（vi: g）（emacs: M-<）
+滚动到历史记录的顶部。
+.TP
+\fBjump-again\fR（vi: ;）（emacs: ;）
+重复上一次跳转。
+.TP
+\fBjump-backward\fR \fIto\fR（vi: F）（emacs: F）
+向后跳转到指定文本。
+.TP
+\fBjump-forward\fR \fIto\fR（vi: f）（emacs: f）
+向前跳转到指定文本。
+.TP
+\fBjump-reverse\fR（vi: ,）（emacs: ,）
+反向重复上一次跳转
+（向前变为向后，向后变为向前）。
+.TP
+\fBjump-to-backward\fR \fIto\fR（vi: T）
+向后跳转，但少移动一个字符，
+把光标放在目标之后的字符上。
+.TP
+\fBjump-to-forward\fR \fIto\fR（vi: t）
+向前跳转，但少移动一个字符，
+把光标放在目标之前的字符上。
+.TP
+\fBjump-to-mark\fR（vi: M-x）（emacs: M-x）
+跳转到上一个标记。
+.TP
+\fBmiddle-line\fR（vi: M）（emacs: M-r）
+移动到中间行。
+.TP
+\fBnext-matching-bracket\fR（vi: %）（emacs: M-C-f）
+移到下一个匹配的括号。
+.TP
+\fBnext-paragraph\fR（vi: }）（emacs: M-}）
+移到下一段。
+.TP
+\fBnext-prompt\fR [\fB\-o\fR]
+移到下一个提示符。
+.TP
+\fBnext-word\fR（vi: w）
+移到下一个单词。
+.TP
+\fBnext-word-end\fR（vi: e）（emacs: M-f）
+移到下一个单词的末尾。
+.TP
+\fBnext-space\fR（vi: W）
+与 \fBnext-word\fR 相同，
+但只把空格当作单词分隔符。
+.TP
+\fBnext-space-end\fR（vi: E）
+与 \fBnext-word-end\fR 相同，
+但只把空格当作单词分隔符。
+.TP
+\fBother-end\fR（vi: o）
+在选区的两端之间切换光标所在的一端。
+.TP
+\fBpage-down\fR（vi: C-f）（emacs: PageDown）
+向下滚动一页。
+.TP
+\fBpage-down-and-cancel\fR
+与 \fBpage-down\fR 相同，
+但到达底部时还会退出复制模式。
+.TP
+\fBpage-up\fR（vi: C-b）（emacs: PageUp）
+向上滚动一页。
+.TP
+\fBpipe\fR [\fIcommand\fR]
+把选中的文本通过管道传给 \fIcommand\fR，
+并清除选区。
+.TP
+\fBpipe-no-clear\fR [\fIcommand\fR]
+与 \fBpipe\fR 相同，但不清除选区。
+.TP
+\fBpipe-and-cancel\fR [\fIcommand\fR] [\fIprefix\fR]
+与 \fBpipe\fR 相同，但还会退出复制模式。
+.TP
+\fBprevious-matching-bracket\fR（emacs: M-C-b）
+移到上一个匹配的括号。
+.TP
+\fBprevious-paragraph\fR（vi: {）（emacs: M-{）
+移到上一段。
+.TP
+\fBprevious-prompt\fR [\fB\-o\fR]
+移到上一个提示符。
+.TP
+\fBprevious-word\fR（vi: b）（emacs: M-b）
+移到上一个单词。
+.TP
+\fBprevious-space\fR（vi: B）
+与 \fBprevious-word\fR 相同，
+但只把空格当作单词分隔符。
+.TP
+\fBrectangle-on\fR
+开启矩形选区模式。
+.TP
+\fBrectangle-off\fR
+关闭矩形选区模式。
+.TP
+\fBrectangle-toggle\fR（vi: v）（emacs: R）
+切换矩形选区模式。
+.TP
+\fBrefresh-from-pane\fR（vi: r）（emacs: r）
+从窗格刷新内容。
+.TP
+\fBscroll-bottom\fR
+向上滚动，直到当前行位于底部，
+同时把光标保持在该行上。
+.TP
+\fBscroll-down\fR（vi: C-e）（emacs: C-Down）
+向下滚动。
+.TP
+\fBscroll-down-and-cancel\fR
+与 \fBscroll-down\fR 相同，
+但光标到达底部时还会退出复制模式。
+.TP
+\fBscroll-middle\fR（vi: z）
+滚动使当前行成为中间一行，
+同时把光标保持在该行上。
+.TP
+\fBscroll-top\fR
+向下滚动，直到当前行位于顶部，
+同时把光标保持在该行上。
+.TP
+\fBscroll-up\fR（vi: C-y）（emacs: C-Up）
+向上滚动。
+.TP
+\fBsearch-again\fR（vi: n）（emacs: n）
+重复上一次搜索。
+.TP
+\fBsearch-backward\fR \fItext\fR（vi: ?）
+向后搜索指定文本。
+.TP
+\fBsearch-backward-incremental\fR \fItext\fR（emacs: C-r）
+向后增量搜索指定文本。
+预期与 \fBcommand-prompt\fR 命令的 \fB\-i\fR 标志
+一起使用。
+.TP
+\fBsearch-backward-text\fR \fItext\fR
+向后搜索指定的纯文本。
+.TP
+\fBsearch-forward\fR \fItext\fR（vi: /）
+向前搜索指定文本。
+.TP
+\fBsearch-forward-incremental\fR \fItext\fR（emacs: C-s）
+向前增量搜索指定文本。
+预期与 \fBcommand-prompt\fR 命令的 \fB\-i\fR 标志
+一起使用。
+.TP
+\fBsearch-forward-text\fR \fItext\fR
+向前搜索指定的纯文本。
+.TP
+\fBsearch-reverse\fR（vi: N）（emacs: N）
+反向重复上一次搜索
+（向前变为向后，向后变为向前）。
+.TP
+\fBselect-line\fR（vi: V）
+选择当前行。
+.TP
+\fBselect-word\fR
+选择当前单词。
+.TP
+\fBselection-mode\fR [\fBchar\fR|\fBword\fR|\fBline\fR]
+更改选择模式。
+.TP
+\fBset-mark\fR（vi: X）（emacs: X）
+标记当前行。
+.TP
+\fBstart-of-line\fR（vi: 0）（emacs: C-a）
+把光标移到行首。
+.TP
+\fBstop-selection\fR
+停止选择，但不清除当前选区。
+.TP
+\fBtoggle-position\fR（vi: P）（emacs: P）
+切换右上角位置指示器的可见性。
+.TP
+\fBtop-line\fR（vi: H）（emacs: M-R）
+移动到最顶行。
+.PP
+搜索命令有几种变体：
+\fBsearch-forward\fR 和 \fBsearch-backward\fR
+搜索正则表达式；
+\fB\-text\fR 变体搜索普通文本字符串，
+而不是正则表达式；
+\fB\-incremental\fR 执行增量搜索，
+预期与 \fBcommand-prompt\fR 命令的 \fB\-i\fR 标志
+一起使用。
+\fBsearch-again\fR 重复上一次搜索，
+\fBsearch-reverse\fR 做同样的事但反转方向
+（向前变为向后，向后变为向前）。
+.PP
+默认的增量搜索键绑定 \fBC-r\fR 和 \fBC-s\fR
+设计用来模仿 \fBemacs\fR(1)。
+首次按下时允许输入新的搜索词；
+如果在搜索词为空时按下，
+则重复上一次使用的搜索词。
+.PP
+\fBnext-prompt\fR 和 \fBprevious-prompt\fR
+在 shell 提示符之间移动，
+但要求 shell 发出转义序列
+（\e033]133;A\e033\e\e）告诉 tmux 提示符的位置；
+如果 shell 不这样做，这些命令不会做任何事。
+\fB\-o\fR 标志跳到命令输出的开头，
+而不是 shell 提示符。
+要找到命令输出的开头，
+需要 shell 发出转义序列
+（\e033]133;C\e033\e\e）告诉 tmux 输出从哪里开始。
+如果 shell 不发送这些转义序列，
+这些命令什么也不做。
+.PP
+复制命令可以带一个可选的缓冲区前缀参数，
+用于生成缓冲区名（默认是 \fBbuffer\fR，
+因此缓冲区命名为 \fBbuffer0\fR、
+\fBbuffer1\fR 等）。
+管道命令接受一个 \fIcommand\fR 参数，
+即把选中文本通过管道传给的目标命令。
+\fBcopy-pipe\fR 的各变体还会复制选区。
+某些命令的 \fB\-and-cancel\fR 变体
+在完成后（对于复制命令）
+或光标到达底部时（对于滚动命令）
+退出复制模式。
+\fB\-no-clear\fR 变体不清除选区。
+所有复制命令都可以接受
+\fB\-C\fR 和 \fB\-P\fR 标志。
+\fB\-C\fR 标志在复制时禁止设置终端剪贴板，
+而 \fB\-P\fR 标志禁止添加包含该文本的粘贴缓冲区。
+.PP
+next 和 previous word 键会跳过空白，
+并把连续的一段单词分隔符或其他字母
+分别当作一个单词。
+单词分隔符可以用 \fBword-separators\fR
+会话选项自定义。
+next word 移到下一个单词的开头，
+next word end 移到下一个单词的末尾，
+previous word 移到上一个单词的开头。
+三个 next/previous space 键行为类似，
+但只把空格当作单词分隔符。
+把 \fBword-separators\fR 设为空字符串，
+会使 next/previous word
+等价于 next/previous space。
+.PP
+跳转命令可以在行内快速移动。
+例如，输入 \fBf\fR 后再输入 \fB/\fR，
+会把光标移到当前行中下一个 \fB/\fR 字符。
+接着按 \fB;\fR 会跳到下一次出现的位置。
+.PP
+复制模式中的命令可以带一个可选的重复次数前缀。
+使用 vi 键绑定时，用数字键输入前缀；
+使用 emacs 时，用 Alt（meta）键加数字
+开始输入前缀。
+.PP
+\fBcopy-mode\fR 命令的语法概要如下：
+.TP
+.B copy-mode
+[\fB\-deHMqSu\fR] [\fB\-s\fR \fIsrc-pane\fR] [\fB\-t\fR \fItarget-pane\fR]
+.br
+进入复制模式。
+.PP
+\fB\-u\fR 进入复制模式并向上滚动一页，
+\fB\-d\fR 进入复制模式并向下滚动一页。
+\fB\-H\fR 隐藏右上角的位置指示器。
+\fB\-q\fR 取消复制模式及其他模式。
+.PP
+\fB\-M\fR 开始鼠标拖拽（只有在绑定到鼠标键绑定时才有效，
+参见 \fBMOUSE SUPPORT\fR 一节）。
+\fB\-S\fR 在绑定到鼠标拖拽事件时滚动；
+例如 \fBcopy-mode \-Se\fR 默认绑定到
+\fIMouseDrag1ScrollbarSlider\fR。
+.PP
+\fB\-s\fR 从 \fIsrc-pane\fR 复制，而不是从
+\fItarget-pane\fR 复制。
+.PP
+\fB\-e\fR 指定滚动到历史末尾（可见屏幕）时应退出复制模式。
+在复制模式中，按下滚动键以外的键会禁用此行为。
+这样可以在窗格历史中快速滚动浏览，例如：
+.RS
+.nf
+bind PageUp copy-mode -eu
+bind PageDown copy-mode -ed
+.fi
+.RE
+.PP
+窗格有若干种预设的排布方式，这些方式称为布局。
+可以用 \fBselect-layout\fR 命令选择布局，
+也可以用 \fBnext-layout\fR 循环切换（默认绑定到
+\fBSpace\fR）；选定布局后，其中的窗格照常移动和缩放即可。
+.PP
+支持以下布局：
+.TP
+.B even-horizontal
+窗格在窗口中从左到右均匀分布。
+.TP
+.B even-vertical
+窗格在窗口中从上到下均匀分布。
+.TP
+.B main-horizontal
+窗口顶部显示一个大的（主）窗格，
+其余窗格在底部的剩余空间中从左到右分布。
+用窗口选项 \fImain-pane-height\fR 指定顶部窗格的高度。
+.TP
+.B main-horizontal-mirrored
+与 \fBmain-horizontal\fR 相同，
+但方向镜像，主窗格位于窗口底部。
+.TP
+.B main-vertical
+窗口左侧显示一个大的（主）窗格，
+其余窗格在右侧的剩余空间中从上到下分布。
+用窗口选项 \fImain-pane-width\fR 指定左侧窗格的宽度。
+.TP
+.B main-vertical-mirrored
+与 \fBmain-vertical\fR 相同，
+但方向镜像，主窗格位于窗口右侧。
+.TP
+.B tiled
+窗格在窗口的行和列两个方向上都尽可能均匀地分布。
+.PP
+此外，\fBselect-layout\fR 还可以应用之前用过的布局——
+\fBlist-windows\fR 命令会以适合 \fBselect-layout\fR 使用的形式
+显示每个窗口的布局。例如：
+.RS
+.nf
+$ tmux list-windows
+0: ksh [159x48]
+    layout: bb62,159x48,0,0{79x48,0,0,79x48,80,0}
+$ tmux select-layout \[aq]bb62,159x48,0,0{79x48,0,0,79x48,80,0}\[aq]
+.fi
+.RE
+.PP
+\fBtmux\fR 会自动根据当前窗口大小调整布局尺寸。
+注意，如果窗口的窗格数多于定义该布局时所用的窗格数，
+就无法把该布局应用到该窗口。
+.PP
+与窗口和窗格相关的命令如下：
+.TP
+.B break-pane
+[\fB\-abdP\fR] [\fB\-F\fR \fIformat\fR] [\fB\-n\fR \fIwindow-name\fR]
+[\fB\-s\fR \fIsrc-pane\fR] [\fB\-t\fR \fIdst-window\fR]
+.br
+（别名：\fBbreakp\fR）
+.br
+把 \fIsrc-pane\fR 从其所属窗口中分离出来，
+使它成为 \fIdst-window\fR 中唯一的窗格。
+使用 \fB\-a\fR 或 \fB\-b\fR 时，窗口被移到之后或之前的索引处
+（必要时移动已有窗口）。
+若给出 \fB\-d\fR，新窗口不会成为当前窗口。
+\fB\-P\fR 选项在创建新窗口后打印其信息，
+默认使用格式
+\fB#{session_name}:#{window_index}.#{pane_index}\fR，
+可用 \fB\-F\fR 指定其他格式。
+.TP
+.B capture-pane
+[\fB\-aepPqCJMN\fR] [\fB\-b\fR \fIbuffer-name\fR]
+[\fB\-E\fR \fIend-line\fR] [\fB\-S\fR \fIstart-line\fR]
+[\fB\-t\fR \fItarget-pane\fR]
+.br
+（别名：\fBcapturep\fR）
+.br
+捕获窗格的内容。若给出 \fB\-p\fR，输出送到标准输出，
+否则送到 \fB\-b\fR 指定的缓冲区；未指定时新建缓冲区。
+若给出 \fB\-a\fR，则使用备用屏幕，历史不可访问。
+若不存在备用屏幕，除非给出 \fB\-q\fR，否则返回错误。
+类似地，若窗格处于某种模式中，
+\fB\-M\fR 使用该模式对应的屏幕。
+若给出 \fB\-e\fR，输出中包含文本和背景属性的转义序列。
+\fB\-C\fR 还会把不可打印字符转义为八进制 \fB\exxx\fR。
+\fB\-T\fR 忽略末尾不含字符的位置。
+\fB\-N\fR 保留每行末尾的空格，
+\fB\-J\fR 保留末尾空格并连接被折行的行；\fB\-J\fR 隐含 \fB\-T\fR。
+\fB\-P\fR 只捕获窗格收到的、属于某个尚未结束的转义序列开头的
+那部分输出。
+.PP
+\fB\-S\fR 和 \fB\-E\fR 指定起始与结束行号，
+零表示可见窗格的第一行，负数表示历史中的行。
+给 \fB\-S\fR 传 \fB\-\fR 表示历史开头，
+给 \fB\-E\fR 传 \fB\-\fR 表示可见窗格的末尾。
+默认只捕获窗格可见的内容。
+.TP
+.B choose-client
+[\fB\-NryZ\fR] [\fB\-F\fR \fIformat\fR] [\fB\-f\fR \fIfilter\fR]
+[\fB\-K\fR \fIkey-format\fR] [\fB\-O\fR \fIsort-order\fR]
+[\fB\-t\fR \fItarget-pane\fR] [\fItemplate\fR]
+.br
+把窗格置入客户端模式，可以从列表中以交互方式选择客户端。
+每个客户端显示在一行中。左侧方括号内显示快捷键，可立即选择；
+也可以用下列按键浏览列表，选择或以其他方式操作条目。
+\fB\-Z\fR 缩放窗格。
+\fB\-y\fR 禁用任何确认提示。
+.PP
+客户端模式下可以使用以下按键：
+.IP "\fBEnter\fR" 4
+选择选中的客户端
+.IP "\fBUp\fR" 4
+选择上一个客户端
+.IP "\fBDown\fR" 4
+选择下一个客户端
+.IP "\fBC-s\fR" 4
+按名称搜索
+.IP "\fBn\fR" 4
+向前重复上次搜索
+.IP "\fBN\fR" 4
+向后重复上次搜索
+.IP "\fBt\fR" 4
+切换客户端是否被标记
+.IP "\fBT\fR" 4
+取消所有客户端的标记
+.IP "\fBC-t\fR" 4
+标记所有客户端
+.IP "\fBd\fR" 4
+分离选中的客户端
+.IP "\fBD\fR" 4
+分离已标记的客户端
+.IP "\fBx\fR" 4
+分离选中的客户端并发送 HUP
+.IP "\fBX\fR" 4
+分离已标记的客户端并发送 HUP
+.IP "\fBz\fR" 4
+挂起选中的客户端
+.IP "\fBZ\fR" 4
+挂起已标记的客户端
+.IP "\fBf\fR" 4
+输入用于过滤条目的格式
+.IP "\fBO\fR" 4
+更改排序字段
+.IP "\fBr\fR" 4
+反转排序顺序
+.IP "\fBv\fR" 4
+切换预览
+.IP "\fBq\fR" 4
+退出模式
+.PP
+选定客户端后，\fItemplate\fR 中的 \fB%%\fR
+会被替换为客户端名，结果作为命令执行。
+若未给出 \fItemplate\fR，则使用
+\fBdetach-client \-t \[aq]%%\[aq]\fR。
+.PP
+\fB\-O\fR 指定初始排序字段：
+\fBname\fR、\fBsize\fR、\fBcreation\fR（创建时间）
+或 \fBactivity\fR（活动时间）之一。
+\fB\-r\fR 反转排序顺序。
+\fB\-f\fR 指定初始过滤器：过滤器是一个格式，
+若它求值为零，则不显示列表中的该条目，否则显示。
+若过滤器会导致空列表，则忽略该过滤器。
+\fB\-F\fR 指定列表中每个条目的格式，
+\fB\-K\fR 指定每个快捷键的格式；两者对每一行各求值一次。
+\fB\-N\fR 开始时不要预览，给出两次则使用更大的预览。
+只有在至少连接了一个客户端时此命令才有效。
+.TP
+.B choose-tree
+[\fB\-GNrswyZ\fR] [\fB\-F\fR \fIformat\fR] [\fB\-f\fR \fIfilter\fR]
+[\fB\-K\fR \fIkey-format\fR] [\fB\-O\fR \fIsort-order\fR]
+[\fB\-t\fR \fItarget-pane\fR] [\fItemplate\fR]
+.br
+把窗格置入树模式，可以从树中以交互方式选择会话、窗口或窗格。
+每个会话、窗口或窗格显示在一行中。左侧方括号内显示快捷键，可立
+即
+选择；也可以用下列按键浏览树，选择或以其他方式操作条目。
+\fB\-s\fR 开始时折叠会话，\fB\-w\fR 开始时折叠窗口。
+\fB\-Z\fR 缩放窗格。
+\fB\-y\fR 禁用任何确认提示。
+.PP
+树模式下可以使用以下按键：
+.IP "\fBEnter\fR" 4
+选择选中的条目
+.IP "\fBUp\fR" 4
+选择上一条目
+.IP "\fBDown\fR" 4
+选择下一条目
+.IP "\fBS-Up\fR" 4
+把当前窗口与前一个窗口交换
+.IP "\fBS-Down\fR" 4
+把当前窗口与后一个窗口交换
+.IP "\fB+\fR" 4
+展开选中条目
+.IP "\fB\-\fR" 4
+折叠选中条目
+.IP "\fBM-+\fR" 4
+展开所有条目
+.IP "\fBM--\fR" 4
+折叠所有条目
+.IP "\fBx\fR" 4
+杀死选中条目
+.IP "\fBX\fR" 4
+杀死已标记条目
+.IP "\fB<\fR" 4
+向左滚动预览列表
+.IP "\fB>\fR" 4
+向右滚动预览列表
+.IP "\fBC-s\fR" 4
+按名称搜索
+.IP "\fBm\fR" 4
+设置标记窗格
+.IP "\fBM\fR" 4
+清除标记窗格
+.IP "\fBn\fR" 4
+向前重复上次搜索
+.IP "\fBN\fR" 4
+向后重复上次搜索
+.IP "\fBt\fR" 4
+切换条目的标记状态
+.IP "\fBT\fR" 4
+取消所有条目的标记
+.IP "\fBC-t\fR" 4
+标记所有条目
+.IP "\fB\&:\fR" 4
+对每个已标记条目运行一条命令
+.IP "\fBf\fR" 4
+输入用于过滤条目的格式
+.IP "\fBH\fR" 4
+跳到起始窗格
+.IP "\fBO\fR" 4
+更改排序字段
+.IP "\fBr\fR" 4
+反转排序顺序
+.IP "\fBv\fR" 4
+切换预览
+.IP "\fBq\fR" 4
+退出模式
+.PP
+选定会话、窗口或窗格后，\fItemplate\fR 中第一处 \fB%%\fR
+和所有 \fB%1\fR 都会被替换为目标，结果作为命令执行。
+若未给出 \fItemplate\fR，则使用
+\fBswitch-client \-t \[aq]%%\[aq]\fR。
+.PP
+\fB\-O\fR 指定初始排序字段：
+\fBindex\fR、\fBname\fR 或 \fBtime\fR（活动时间）之一。
+\fB\-r\fR 反转排序顺序。
+\fB\-f\fR 指定初始过滤器：过滤器是一个格式，
+若它求值为零，则不显示列表中的该条目，否则显示。
+若过滤器会导致空列表，则忽略该过滤器。
+\fB\-F\fR 指定树中每个条目的格式，
+\fB\-K\fR 指定每个快捷键的格式；两者对每一行各求值一次。
+\fB\-N\fR 开始时不要预览，给出两次则使用更大的预览。
+\fB\-G\fR 在树中包含任何会话组中的所有会话，
+而不只是第一个。
+只有在至少连接了一个客户端时此命令才有效。
+.TP
+.B customize-mode
+[\fB\-NZ\fR] [\fB\-F\fR \fIformat\fR] [\fB\-f\fR \fIfilter\fR]
+[\fB\-t\fR \fItarget-pane\fR] [\fItemplate\fR]
+.br
+把窗格置入定制模式，可以从列表中浏览并修改选项和键绑定。
+列表中的选项值显示的是当前窗口中活动窗格的值。
+\fB\-Z\fR 缩放窗格。
+.PP
+定制模式下可以使用以下按键：
+.IP "\fBEnter\fR" 4
+设置窗格、窗口、会话或全局选项的值
+.IP "\fBUp\fR" 4
+选择上一条目
+.IP "\fBDown\fR" 4
+选择下一条目
+.IP "\fB+\fR" 4
+展开选中条目
+.IP "\fB\-\fR" 4
+折叠选中条目
+.IP "\fBM-+\fR" 4
+展开所有条目
+.IP "\fBM--\fR" 4
+折叠所有条目
+.IP "\fBs\fR" 4
+设置选项值或按键属性
+.IP "\fBS\fR" 4
+设置全局选项值
+.IP "\fBw\fR" 4
+设置窗口选项值（若该选项同时适用于窗格和窗口）
+.IP "\fBd\fR" 4
+把选项或按键设为默认值
+.IP "\fBD\fR" 4
+把已标记的选项和已标记的按键设为默认值
+.IP "\fBu\fR" 4
+取消设置选项（全局时设为默认值）或解除按键绑定
+.IP "\fBU\fR" 4
+取消设置已标记的选项并解除已标记按键的绑定
+.IP "\fBC-s\fR" 4
+按名称搜索
+.IP "\fBn\fR" 4
+向前重复上次搜索
+.IP "\fBN\fR" 4
+向后重复上次搜索
+.IP "\fBt\fR" 4
+切换条目的标记状态
+.IP "\fBT\fR" 4
+取消所有条目的标记
+.IP "\fBC-t\fR" 4
+标记所有条目
+.IP "\fBf\fR" 4
+输入用于过滤条目的格式
+.IP "\fBv\fR" 4
+切换选项信息显示
+.IP "\fBq\fR" 4
+退出模式
+.PP
+\fB\-f\fR 指定初始过滤器：过滤器是一个格式，
+若它求值为零，则不显示列表中的该条目，否则显示。
+若过滤器会导致空列表，则忽略该过滤器。
+\fB\-F\fR 指定树中每个条目的格式。
+\fB\-N\fR 开始时不要显示选项信息。
+只有在至少连接了一个客户端时此命令才有效。
+.TP
+.B display-panes
+[\fB\-bN\fR] [\fB\-d\fR \fIduration\fR]
+[\fB\-t\fR \fItarget-client\fR] [\fItemplate\fR]
+.br
+（别名：\fBdisplayp\fR）
+.br
+显示 \fItarget-client\fR 所显示各窗格的可见指示。
+参见 \fIdisplay-panes-colour\fR 与
+\fIdisplay-panes-active-colour\fR 会话选项。
+按下按键（除非给出 \fB\-N\fR）或经过 \fIduration\fR 毫秒后，
+指示关闭。若未给出 \fB\-d\fR，则使用 \fIdisplay-panes-time\fR。
+\fIduration\fR 为零表示指示一直保留到按下按键。
+指示显示在屏幕上时，可以用 \fB0\fR 到 \fB9\fR 键选择窗格，
+这会使 \fItemplate\fR 作为命令执行，其中的 \fB%%\fR
+被替换为窗格 ID。默认的 \fItemplate\fR 是
+\fBselect-pane \-t \[aq]%%\[aq]\fR。
+给出 \fB\-b\fR 时，在指示关闭之前不会阻止其他命令运行。
+.TP
+.B find-window
+[\fB\-iCNrTZ\fR] [\fB\-t\fR \fItarget-pane\fR] \fImatch-string\fR
+.br
+（别名：\fBfindw\fR）
+.br
+在窗口名称、标题和可见内容（不含历史）中搜索
+\fBglob\fR(7) 模式，或在使用 \fB\-r\fR 时搜索正则表达式
+\fImatch-string\fR。各标志控制匹配行为：
+\fB\-C\fR 只匹配可见的窗口内容，
+\fB\-N\fR 只匹配窗口名称，
+\fB\-T\fR 只匹配窗口标题。
+\fB\-i\fR 使搜索忽略大小写。默认是 \fB\-CNT\fR。
+\fB\-Z\fR 缩放窗格。
+.PP
+只有在至少连接了一个客户端时此命令才有效。
+.TP
+.B join-pane
+[\fB\-bdfhv\fR] [\fB\-l\fR \fIsize\fR] [\fB\-s\fR \fIsrc-pane\fR]
+[\fB\-t\fR \fIdst-pane\fR]
+.br
+（别名：\fBjoinp\fR）
+.br
+与 \fBsplit-window\fR 类似，但不是分割
+\fIdst-pane\fR 并创建新窗格，而是分割它并把
+\fIsrc-pane\fR 移到该空间中。
+这可以用来撤销 \fBbreak-pane\fR。
+\fB\-b\fR 选项使 \fIsrc-pane\fR 连接到
+\fIdst-pane\fR 的左侧或上方。
+.PP
+若省略 \fB\-s\fR 且存在标记窗格（参见
+\fBselect-pane \-m\fR），则使用标记窗格而不是当前窗格。
+.TP
+.B kill-pane
+[\fB\-a\fR] [\fB\-t\fR \fItarget-pane\fR]
+.br
+（别名：\fBkillp\fR）
+.br
+销毁指定的窗格。若所属窗口中没有剩余窗格，该窗口也会被销毁。
+\fB\-a\fR 选项杀死除 \fB\-t\fR 指定窗格之外的所有窗格。
+.TP
+.B kill-window
+[\fB\-a\fR] [\fB\-t\fR \fItarget-window\fR]
+.br
+（别名：\fBkillw\fR）
+.br
+杀死当前窗口或 \fItarget-window\fR 处的窗口，
+并从所有链接到它的会话中移除该窗口。
+\fB\-a\fR 选项杀死除 \fB\-t\fR 指定窗口之外的所有窗口。
+.TP
+.B last-pane
+[\fB\-deZ\fR] [\fB\-t\fR \fItarget-window\fR]
+.br
+（别名：\fBlastp\fR）
+.br
+选择上一个（先前选中的）窗格。
+\fB\-Z\fR 在窗口原来处于缩放状态时保持其缩放。
+\fB\-e\fR 启用或 \fB\-d\fR 禁用对该窗格的输入。
+.TP
+.B last-window
+[\fB\-t\fR \fItarget-session\fR]
+.br
+（别名：\fBlast\fR）
+.br
+选择上一个（先前选中的）窗口。
+若未指定 \fItarget-session\fR，则选择当前会话的最后一个窗口。
+.TP
+.B link-window
+[\fB\-abdk\fR] [\fB\-s\fR \fIsrc-window\fR]
+[\fB\-t\fR \fIdst-window\fR]
+.br
+（别名：\fBlinkw\fR）
+.br
+把 \fIsrc-window\fR 处的窗口链接到指定的
+\fIdst-window\fR。
+若指定了 \fIdst-window\fR 且不存在这样的窗口，
+则把 \fIsrc-window\fR 链接到那里。
+使用 \fB\-a\fR 或 \fB\-b\fR 时，窗口被移到
+\fIdst-window\fR 之后或之前的索引处（必要时移动已有窗口）。
+若给出 \fB\-k\fR 且 \fIdst-window\fR 已存在，
+则将其杀死，否则产生错误。
+若给出 \fB\-d\fR，则新链接的窗口不会被选中。
+.TP
+.B list-panes
+[\fB\-as\fR] [\fB\-F\fR \fIformat\fR] [\fB\-f\fR \fIfilter\fR]
+[\fB\-t\fR \fItarget\fR]
+.br
+（别名：\fBlsp\fR）
+.br
+若给出 \fB\-a\fR，则忽略 \fItarget\fR，
+列出服务器上的所有窗格。
+若给出 \fB\-s\fR，则 \fItarget\fR 是一个会话（或当前会话）。
+若两者都未给出，则 \fItarget\fR 是一个窗口（或当前窗口）。
+\fB\-F\fR 指定每行的格式，\fB\-f\fR 指定过滤器。
+只显示过滤器为真的窗格。参见 \fBFORMATS\fR 一节。
+.TP
+.B list-windows
+[\fB\-a\fR] [\fB\-F\fR \fIformat\fR] [\fB\-f\fR \fIfilter\fR]
+[\fB\-t\fR \fItarget-session\fR]
+.br
+（别名：\fBlsw\fR）
+.br
+若给出 \fB\-a\fR，则列出服务器上的所有窗口。
+否则列出当前会话或 \fItarget-session\fR 中的窗口。
+\fB\-F\fR 指定每行的格式，\fB\-f\fR 指定过滤器。
+只显示过滤器为真的窗口。参见 \fBFORMATS\fR 一节。
+.TP
+.B move-pane
+[\fB\-bdfhv\fR] [\fB\-l\fR \fIsize\fR] [\fB\-s\fR \fIsrc-pane\fR]
+[\fB\-t\fR \fIdst-pane\fR]
+.br
+（别名：\fBmovep\fR）
+.br
+与 \fBjoin-pane\fR 作用相同。
+.TP
+.B move-window
+[\fB\-abrdk\fR] [\fB\-s\fR \fIsrc-window\fR]
+[\fB\-t\fR \fIdst-window\fR]
+.br
+（别名：\fBmovew\fR）
+.br
+这与 \fBlink-window\fR 类似，
+不同之处在于 \fIsrc-window\fR 处的窗口被移动到
+\fIdst-window\fR。
+使用 \fB\-r\fR 时，会话中的所有窗口按顺序重新编号，
+并遵循 \fIbase-index\fR 选项。
+.TP
+.B new-window
+[\fB\-abdkPS\fR] [\fB\-c\fR \fIstart-directory\fR]
+[\fB\-e\fR \fIenvironment\fR] [\fB\-F\fR \fIformat\fR]
+[\fB\-n\fR \fIwindow-name\fR] [\fB\-t\fR \fItarget-window\fR]
+[\fIshell-command\fR [\fIargument\fR ...]]
+.br
+（别名：\fBneww\fR）
+.br
+创建新窗口。使用 \fB\-a\fR 或 \fB\-b\fR 时，
+新窗口插入到指定 \fItarget-window\fR 之后或之前的索引处，
+必要时把窗口上移；否则 \fItarget-window\fR 就是新窗口的位置。
+.PP
+若给出 \fB\-d\fR，会话不会把新窗口设为当前窗口。
+\fItarget-window\fR 表示要创建的窗口；若目标已存在则显示错误，
+除非使用 \fB\-k\fR 标志，此时该目标会被销毁。
+若给出 \fB\-S\fR 且名为 \fIwindow-name\fR 的窗口已存在，
+则选中该窗口（若同时给出 \fB\-d\fR，则命令什么也不做）。
+.PP
+\fIshell-command\fR 是要执行的命令。
+若未指定 \fIshell-command\fR，则使用
+\fIdefault-command\fR 选项的值。
+\fB\-c\fR 指定创建新窗口时使用的工作目录。
+.PP
+shell 命令执行完毕后，窗口关闭。参见 \fIremain-on-exit\fR
+选项以改变此行为。
+.PP
+\fB\-e\fR 的参数形式为 \fBVARIABLE=value\fR，
+用于为新创建的窗口设置环境变量；可以指定多次。
+.PP
+在 \fBtmux\fR 内部运行的所有程序都必须把环境变量
+\fBTERM\fR 设为 \fBscreen\fR 或 \fBtmux\fR。
+新窗口会自动在其环境中加入 \fBTERM=screen\fR，
+但要注意不要在 shell 启动文件或通过 \fB\-e\fR 选项把它重置掉。
+.PP
+\fB\-P\fR 选项在创建新窗口后打印其信息。默认使用格式
+\fB#{session_name}:#{window_index}\fR，
+可用 \fB\-F\fR 指定其他格式。
+.TP
+.B next-layout
+[\fB\-t\fR \fItarget-window\fR]
+.br
+（别名：\fBnextl\fR）
+.br
+把窗口切换到下一个布局，并重新排列窗格以适应布局。
+.TP
+.B next-window
+[\fB\-a\fR] [\fB\-t\fR \fItarget\-session\fR]
+.br
+（别名：\fBnext\fR）
+.br
+移到会话中的下一个窗口。
+若使用 \fB\-a\fR，则移到下一个带有提醒的窗口。
+.TP
+.B pipe-pane
+[\fB\-IOo\fR] [\fB\-t\fR \fItarget\-pane\fR] [\fIshell\-command\fR]
+.br
+（别名：\fBpipep\fR）
+.br
+把 \fItarget\-pane\fR 中程序发送的输出通过管道传给
+shell 命令，或反向传输。
+一个窗格同一时刻只能连接一条命令，
+执行 \fIshell\-command\fR 之前会关闭已有的管道。
+\fIshell\-command\fR 字符串中可以包含
+\fBstatus\-left\fR 选项支持的特殊字符序列。
+若未给出 \fIshell\-command\fR，则关闭当前的管道（若有）。
+.PP
+\fB\-I\fR 和 \fB\-O\fR 指定 \fIshell\-command\fR 的
+哪些输出流连接到窗格：
+使用 \fB\-I\fR 时连接 stdout
+（因此 \fIshell\-command\fR 打印的任何内容
+都如同被键入一样写入窗格）；
+使用 \fB\-O\fR 时连接 stdin
+（因此窗格中的任何输出都通过管道传给
+\fIshell\-command\fR）。
+两者可以同时使用；若都未指定，则使用 \fB\-O\fR。
+.PP
+\fB\-o\fR 选项只在之前不存在管道时打开新管道，
+从而使管道可以用单个按键切换，例如：
+.RS
+.nf
+bind-key C-p pipe-pane -o \[aq]cat >>\[ti]/output.#I-#P\[aq]
+.fi
+.RE
+.TP
+.B previous-layout
+[\fB\-t\fR \fItarget\-window\fR]
+.br
+（别名：\fBprevl\fR）
+.br
+移到会话中的上一个布局。
+.TP
+.B previous-window
+[\fB\-a\fR] [\fB\-t\fR \fItarget\-session\fR]
+.br
+（别名：\fBprev\fR）
+.br
+移到会话中的上一个窗口。
+使用 \fB\-a\fR 时，移到上一个带有提醒的窗口。
+.TP
+.B rename-window
+[\fB\-t\fR \fItarget\-window\fR] \fInew\-name\fR
+.br
+（别名：\fBrenamew\fR）
+.br
+重命名当前窗口，若指定了 \fItarget\-window\fR，
+则重命名该位置的窗口，新名称为 \fInew\-name\fR。
+.TP
+.B resize-pane
+[\fB\-DLMRTUZ\fR] [\fB\-t\fR \fItarget\-pane\fR]
+[\fB\-x\fR \fIwidth\fR] [\fB\-y\fR \fIheight\fR]
+[\fIadjustment\fR]
+.br
+（别名：\fBresizep\fR）
+.br
+调整窗格大小：用 \fB\-U\fR、\fB\-D\fR、\fB\-L\fR 或 \fB\-R\fR
+按 \fIadjustment\fR 向上、下、左、右调整，
+或用 \fB\-x\fR 或 \fB\-y\fR 调整为绝对尺寸。
+\fIadjustment\fR 以行或列为单位（默认为 1）；
+\fB\-x\fR 和 \fB\-y\fR 既可以给出为行数或列数，
+也可以在数字后加 \fB%\fR 表示占窗口大小的百分比
+（例如 \fB\-x 10%\fR）。
+使用 \fB\-Z\fR 时，活动窗格在放大（占满整个窗口）
+与未放大（处于布局中的正常位置）之间切换。
+.PP
+\fB\-M\fR 开始鼠标调整大小
+（只有在绑定到鼠标键绑定时才有效，
+参见 \fB鼠标支持\fR 一节）。
+.PP
+\fB\-T\fR 裁掉当前光标位置以下的所有行，
+并从历史记录中移入行来替换它们。
+.TP
+.B resize-window
+[\fB\-aADLRU\fR] [\fB\-t\fR \fItarget\-window\fR]
+[\fB\-x\fR \fIwidth\fR] [\fB\-y\fR \fIheight\fR]
+[\fIadjustment\fR]
+.br
+（别名：\fBresizew\fR）
+.br
+调整窗口大小：用 \fB\-U\fR、\fB\-D\fR、\fB\-L\fR 或 \fB\-R\fR
+按 \fIadjustment\fR 向上、下、左、右调整，
+或用 \fB\-x\fR 或 \fB\-y\fR 调整为绝对尺寸。
+\fIadjustment\fR 以行或单元格为单位（默认为 1）。
+\fB\-A\fR 设置包含该窗口的最大会话的尺寸；
+\fB\-a\fR 设置最小会话的尺寸。
+该命令会自动把窗口选项中的 \fBwindow\-size\fR 置为 manual。
+.TP
+.B respawn-pane
+[\fB\-k\fR] [\fB\-c\fR \fIstart\-directory\fR]
+[\fB\-e\fR \fIenvironment\fR] [\fB\-t\fR \fItarget\-pane\fR]
+[\fIshell\-command\fR [\fIargument\fR ...]]
+.br
+（别名：\fBrespawnp\fR）
+.br
+重新激活命令已经退出的窗格
+（参见 \fBremain\-on\-exit\fR 窗口选项）。
+若未给出 \fIshell\-command\fR，
+则执行窗格创建时或上次重新激活时所用的命令。
+窗格必须已经处于非活动状态，除非给出 \fB\-k\fR，
+此时会杀掉已有的命令。
+\fB\-c\fR 为窗格指定新的工作目录。
+\fB\-e\fR 选项的含义与 \fBnew\-window\fR 命令相同。
+.TP
+.B respawn-window
+[\fB\-k\fR] [\fB\-c\fR \fIstart\-directory\fR]
+[\fB\-e\fR \fIenvironment\fR] [\fB\-t\fR \fItarget\-window\fR]
+[\fIshell\-command\fR [\fIargument\fR ...]]
+.br
+（别名：\fBrespawnw\fR）
+.br
+重新激活命令已经退出的窗口
+（参见 \fBremain\-on\-exit\fR 窗口选项）。
+若未给出 \fIshell\-command\fR，
+则执行窗口创建时或上次重新激活时所用的命令。
+窗口必须已经处于非活动状态，除非给出 \fB\-k\fR，
+此时会杀掉已有的命令。
+\fB\-c\fR 为窗口指定新的工作目录。
+\fB\-e\fR 选项的含义与 \fBnew\-window\fR 命令相同。
+.TP
+.B rotate-window
+[\fB\-DUZ\fR] [\fB\-t\fR \fItarget\-window\fR]
+.br
+（别名：\fBrotatew\fR）
+.br
+旋转窗口内各窗格的位置：
+用 \fB\-U\fR 向上（数值上更小），
+或用 \fB\-D\fR 向下（数值上更大）旋转。
+若窗口处于放大状态，\fB\-Z\fR 会保持其放大。
+.TP
+.B select-layout
+[\fB\-Enop\fR] [\fB\-t\fR \fItarget\-pane\fR]
+[\fIlayout\-name\fR]
+.br
+（别名：\fBselectl\fR）
+.br
+为窗口选择特定的布局。
+若未给出 \fIlayout\-name\fR，
+则重新应用上次用过的预设布局（若有）。
+\fB\-n\fR 和 \fB\-p\fR 分别等价于
+\fBnext\-layout\fR 和 \fBprevious\-layout\fR 命令。
+\fB\-o\fR 尽可能应用上次设置的布局
+（撤销最近一次布局更改）。
+\fB\-E\fR 把当前窗格及其相邻窗格均匀铺开。
+.TP
+.B select-pane
+[\fB\-DdeLlMmRUZ\fR] [\fB\-T\fR \fItitle\fR]
+[\fB\-t\fR \fItarget\-pane\fR]
+.br
+（别名：\fBselectp\fR）
+.br
+使窗格 \fItarget\-pane\fR 成为其窗口中的活动窗格。
+若使用 \fB\-D\fR、\fB\-L\fR、\fB\-R\fR 或 \fB\-U\fR 之一，
+则分别使用目标窗格下方、左侧、右侧或上方的窗格。
+若窗口处于放大状态，\fB\-Z\fR 会保持其放大。
+\fB\-l\fR 与使用 \fBlast\-pane\fR 命令相同。
+\fB\-e\fR 启用、\fB\-d\fR 禁用向该窗格的输入。
+\fB\-T\fR 设置窗格标题。
+.PP
+\fB\-m\fR 和 \fB\-M\fR 用于设置和清除\fB标记窗格\fR。
+同一时刻只有一个标记窗格，
+设置新的标记窗格会清除上一个。
+标记窗格是 \fBjoin\-pane\fR、\fBmove\-pane\fR、
+\fBswap\-pane\fR 和 \fBswap\-window\fR 的 \fB\-s\fR
+选项的默认目标。
+.TP
+.B select-window
+[\fB\-lnpT\fR] [\fB\-t\fR \fItarget\-window\fR]
+.br
+（别名：\fBselectw\fR）
+.br
+选择位于 \fItarget\-window\fR 的窗口。
+\fB\-l\fR、\fB\-n\fR 和 \fB\-p\fR 分别等价于
+\fBlast\-window\fR、\fBnext\-window\fR
+和 \fBprevious\-window\fR 命令。
+若给出 \fB\-T\fR 且所选的窗口已经是当前窗口，
+则该命令的行为与 \fBlast\-window\fR 相同。
+.TP
+.B split-window
+[\fB\-bdfhIvPZ\fR] [\fB\-c\fR \fIstart\-directory\fR]
+[\fB\-e\fR \fIenvironment\fR] [\fB\-F\fR \fIformat\fR]
+[\fB\-l\fR \fIsize\fR] [\fB\-t\fR \fItarget\-pane\fR]
+[\fIshell\-command\fR [\fIargument\fR ...]]
+.br
+（别名：\fBsplitw\fR）
+.br
+通过拆分 \fItarget\-pane\fR 创建新窗格：
+\fB\-h\fR 进行水平拆分，\fB\-v\fR 进行垂直拆分；
+两者都未指定时假定为 \fB\-v\fR。
+\fB\-l\fR 选项指定新窗格的尺寸，
+垂直拆分时以行计，水平拆分时以列计；
+\fIsize\fR 后可以加 \fB%\fR 表示可用空间的百分比。
+\fB\-b\fR 选项使新窗格创建在 \fItarget\-pane\fR 的
+左侧或上方。
+\fB\-f\fR 选项创建跨满窗口高度（配合 \fB\-h\fR）
+或跨满窗口宽度（配合 \fB\-v\fR）的新窗格，
+而不是拆分活动窗格。
+\fB\-Z\fR 在窗口未放大时将其放大，已放大则保持放大。
+.PP
+空的 \fIshell\-command\fR（\&\(aq\(aq）
+会创建一个没有运行任何命令的窗格。
+可以用 \fBdisplay\-message\fR 命令向这样的窗格发送输出。
+\fB\-I\fR 标志（在未指定 \fIshell\-command\fR
+或其为空时）会创建一个空窗格，
+并把来自 stdin 的任何输出转发给它。例如：
+.RS
+.nf
+$ make 2>&1|tmux splitw -dI &
+.fi
+.RE
+.PP
+其他所有选项的含义与 \fBnew\-window\fR 命令相同。
+.TP
+.B swap-pane
+[\fB\-dDUZ\fR] [\fB\-s\fR \fIsrc\-pane\fR]
+[\fB\-t\fR \fIdst\-pane\fR]
+.br
+（别名：\fBswapp\fR）
+.br
+交换两个窗格。
+若使用 \fB\-U\fR 且未用 \fB\-s\fR 指定源窗格，
+则把 \fIdst\-pane\fR 与上一个窗格
+（数值上位于它之前）交换；
+\fB\-D\fR 与下一个窗格（数值上位于它之后）交换。
+\fB\-d\fR 指示 \fBtmux\fR 不改变活动窗格；
+若窗口处于放大状态，\fB\-Z\fR 会保持其放大。
+.PP
+若省略 \fB\-s\fR 且存在标记窗格
+（参见 \fBselect\-pane\fR \fB\-m\fR），
+则使用标记窗格而不是当前窗格。
+.TP
+.B swap-window
+[\fB\-d\fR] [\fB\-s\fR \fIsrc\-window\fR]
+[\fB\-t\fR \fIdst\-window\fR]
+.br
+（别名：\fBswapw\fR）
+.br
+这与 \fBlink\-window\fR 类似，
+区别是源窗口与目标窗口互换。
+若 \fIsrc\-window\fR 处不存在窗口，则报错。
+若给出 \fB\-d\fR，新窗口不会成为当前窗口。
+.PP
+若省略 \fB\-s\fR 且存在标记窗格
+（参见 \fBselect\-pane\fR \fB\-m\fR），
+则使用包含标记窗格的窗口而不是当前窗口。
+.TP
+.B unlink-window
+[\fB\-k\fR] [\fB\-t\fR \fItarget\-window\fR]
+.br
+（别名：\fBunlinkw\fR）
+.br
+取消链接 \fItarget\-window\fR。
+除非给出 \fB\-k\fR，
+窗口只有在链接到多个会话时才能被取消链接——
+窗口至少要链接到一个会话；
+若指定 \fB\-k\fR 且窗口只链接到一个会话，
+则它会被取消链接并销毁。
+.SH "键绑定"
+\fBtmux\fR 允许把命令绑定到大多数按键，
+可以带前缀键，也可以不带。
+指定按键时，大多数字符代表它们本身
+（例如 \fBA\fR 到 \fBZ\fR）。
+Ctrl 键可以加前缀 \fBC\-\fR 或 \fB^\fR，
+Shift 键加 \fBS\-\fR，Alt（meta）键加 \fBM\-\fR。
+此外还接受以下特殊键名：
+\fBUp\fR、\fBDown\fR、\fBLeft\fR、\fBRight\fR、
+\fBBSpace\fR、\fBBTab\fR、\fBDC\fR（Delete）、
+\fBEnd\fR、\fBEnter\fR、\fBEscape\fR、
+\fBF1\fR 到 \fBF12\fR、\fBHome\fR、
+\fBIC\fR（Insert）、
+\fBNPage/PageDown/PgDn\fR、
+\fBPPage/PageUp/PgUp\fR、\fBSpace\fR 和 \fBTab\fR。
+.PP
+注意，要绑定 \fB\(dq\fR 或 \fB\(aq\fR 键，
+必须加引号，例如：
+.RS
+.nf
+bind-key \[aq]"\[aq] split-window
+bind-key "\[aq]" new-window
+.fi
+.RE
+.PP
+绑定到 \fBAny\fR 键的命令
+会对所有没有更具体绑定的按键执行。
+.PP
+与键绑定相关的命令如下：
+.TP
+.B bind-key
+[\fB\-nr\fR] [\fB\-N\fR \fInote\fR]
+[\fB\-T\fR \fIkey\-table\fR] \fIkey\fR
+[\fIcommand\fR [\fIargument\fR ...]]
+.br
+（别名：\fBbind\fR）
+.br
+把按键 \fIkey\fR 绑定到 \fIcommand\fR。
+按键在键表中绑定。
+默认情况下（不带 \fB\-T\fR），按键绑定在
+\fBprefix\fR 键表中。
+该表用于按下前缀键之后按下的键
+（例如默认情况下 \fBc\fR 在 \fBprefix\fR 表中
+绑定到 \fBnew\-window\fR，所以 \fBC\-b c\fR
+会创建新窗口）。
+\fBroot\fR 表用于不带前缀键按下的键：
+在 \fBroot\fR 表中把 \fBc\fR 绑定到 \fBnew\-window\fR
+（不推荐）意味着直接按 \fBc\fR 就会创建新窗口。
+\fB\-n\fR 是 \fB\-T root\fR 的别名。
+按键也可以绑定到自定义键表，
+并用 \fBswitch\-client\fR \fB\-T\fR 命令
+从键绑定中切换到这些表。
+\fB\-r\fR 标志表示该键可以重复，
+参见 \fBinitial\-repeat\-time\fR 和 \fBrepeat\-time\fR 选项。
+\fB\-N\fR 给按键附加一条注释
+（用 \fBlist\-keys\fR \fB\-N\fR 显示），
+传入空字符串可将其清除。
+\fB\-r\fR 和 \fB\-N\fR 标志可以在不带 \fIcommand\fR
+的情况下使用，以修改已有的绑定。
+.PP
+要查看默认绑定和可用的命令，
+参见 \fBlist\-keys\fR 命令。
+.TP
+.B list-keys
+[\fB\-1aN\fR] [\fB\-P\fR \fIprefix\-string\fR]
+[\fB\-T\fR \fIkey\-table\fR] [\fIkey\fR]
+.br
+（别名：\fBlsk\fR）
+.br
+列出键绑定。
+有两种形式：默认形式以 \fBbind\-key\fR 命令的形式
+列出按键；\fB\-N\fR 只列出带有注释的按键，
+并且对每个按键只显示键和注释。
+.PP
+默认形式下，默认列出所有键表。
+\fB\-T\fR 只列出 \fIkey\-table\fR 中的按键。
+.PP
+使用 \fB\-N\fR 形式时，
+默认只列出 \fBroot\fR 和 \fBprefix\fR 键表中的按键；
+\fB\-T\fR 同样只列出 \fIkey\-table\fR 中的按键。
+\fB\-P\fR 指定在每个按键之前打印的前缀，
+\fB\-1\fR 只列出第一个匹配的按键。
+\fB\-a\fR 对没有注释的按键列出其命令，
+而不是跳过它们。
+.TP
+.B send-keys
+[\fB\-FHKlMRX\fR] [\fB\-c\fR \fItarget\-client\fR]
+[\fB\-N\fR \fIrepeat\-count\fR] [\fB\-t\fR \fItarget\-pane\fR]
+[\fIkey\fR ...]
+.br
+（别名：\fBsend\fR）
+.br
+向窗口或客户端发送一个或多个按键。
+每个参数 \fIkey\fR 是要发送的键名
+（例如 \fBC\-a\fR 或 \fBNPage\fR）；
+若该字符串不能被识别为按键名，
+则按一串字符发送。
+若给出 \fB\-K\fR，按键发送给 \fItarget\-client\fR，
+因而在客户端的键表中查找，
+而不是发送给 \fItarget\-pane\fR。
+所有参数按从第一个到最后一个的顺序依次发送。
+若未给出任何按键，
+且该命令绑定在某个按键上，则使用该按键。
+.PP
+\fB\-l\fR 标志禁用键名查找，
+把按键当作字面 UTF-8 字符处理。
+\fB\-H\fR 标志要求每个键都是
+某个 ASCII 字符的十六进制数。
+.PP
+\fB\-R\fR 标志使终端状态被重置。
+.PP
+\fB\-M\fR 传递鼠标事件
+（只有在绑定到鼠标键绑定时才有效，
+参见 \fB鼠标支持\fR 一节）。
+.PP
+\fB\-X\fR 用于把命令发送到复制模式——
+参见 \fB窗口与窗格\fR 一节。
+\fB\-N\fR 指定重复次数，
+\fB\-F\fR 在适当的地方展开参数中的格式。
+.TP
+.B send-prefix
+[\fB\-2\fR] [\fB\-t\fR \fItarget\-pane\fR]
+.br
+把前缀键（使用 \fB\-2\fR 时为第二前缀键）
+发送到窗口，如同按下了该键。
+.TP
+.B unbind-key
+[\fB\-anq\fR] [\fB\-T\fR \fIkey\-table\fR] \fIkey\fR
+.br
+（别名：\fBunbind\fR）
+.br
+解除 \fIkey\fR 上绑定的命令。
+\fB\-n\fR 和 \fB\-T\fR 与 \fBbind\-key\fR 相同。
+若给出 \fB\-a\fR，则移除所有键绑定。
+\fB\-q\fR 选项防止返回错误。
+.SH "选项"
+可以通过修改各种选项的值
+来改变 \fBtmux\fR 的外观和行为。
+每个选项属于一个或多个作用域
+（\fBserver\fR、\fBsession\fR、\fBwindow\fR 和 \fBpane\fR），
+并具有一种类型
+（\fBstring\fR、\fBnumber\fR、\fBkey\fR、\fBcolour\fR、
+\fBflag\fR、\fBchoice\fR 或 \fBcommand\fR）。
+\fBflag\fR 类型选项的值可以是：
+\fB1\fR、\fBon\fR、\fByes\fR、\fB0\fR、\fBoff\fR 或 \fBno\fR；
+\fBchoice\fR 的可能值参见相应选项；
+\fBkey\fR 选项参见 \fB键绑定\fR 一节；
+\fBcolour\fR 选项参见 \fB样式\fR 一节。
+.PP
+\fBtmux\fR 服务器有一组全局服务器选项，
+它们不适用于任何特定的窗口、会话或窗格。
+这些选项用 \fBset\-option\fR \fB\-s\fR 命令修改，
+或用 \fBshow\-options\fR \fB\-s\fR 命令显示。
+.PP
+此外，每个会话可以有一组会话选项，
+另外还有一组全局会话选项。
+没有配置某个特定选项的会话
+会从全局会话选项继承其值。
+会话选项用 \fBset\-option\fR 命令设置或取消设置，
+可以用 \fBshow\-options\fR 命令列出。
+可用的服务器选项和会话选项
+列在 \fBset\-option\fR 命令之下。
+.PP
+类似地，每个窗口附带一组窗口选项，
+每个窗格附带一组窗格选项。
+窗格选项继承自窗口选项。
+这意味着任何窗格选项都可以作为窗口选项设置，
+从而把该选项应用到窗口中所有未设置该选项的窗格；
+例如下面的命令会把除窗格 0 之外的所有窗格的
+背景色设为红色：
+.RS
+.nf
+set -w window-style bg=red
+set -pt:.0 window-style bg=blue
+.fi
+.RE
+.PP
+另外还有一组全局窗口选项，
+未设置的窗口选项或窗格选项都从其中继承。
+窗口选项和窗格选项用 \fBset\-option\fR \fB\-w\fR
+和 \fB\-p\fR 命令修改，
+用 \fBshow\-option\fR \fB\-w\fR 和 \fB\-p\fR 显示。
+.PP
+\fBtmux\fR 还支持以 \fB@\fR 为前缀的用户选项。
+用户选项可以取任意名称，
+只要以 \fB@\fR 为前缀，并且可以设为任意字符串。
+例如：
+.RS
+.nf
+$ tmux set -wq @foo "abc123"
+$ tmux show -wv @foo
+abc123
+.fi
+.RE
+.PP
+选项由以下命令管理：
+.TP
+.B set\-option
+[\fB\-aFgopqsuUw\fR] [\fB\-t\fR \fItarget\-pane\fR] \fIoption\fR [\fIvalue\fR]
+.br
+（别名：\fBset\fR）
+.br
+带 \fB\-p\fR 时设置窗格选项，带 \fB\-w\fR 时设置窗口选项，
+带 \fB\-s\fR 时设置服务器选项，否则设置会话选项。
+若该选项不是用户选项，则 \fB\-w\fR 或 \fB\-s\fR 可能不必给出——
+tmux 会按选项名推断其作用域，对窗格选项则假定为 \fB\-w\fR。
+若给出 \fB\-g\fR，则设置全局的会话或窗口选项。
+.PP
+\fB\-F\fR 会在选项值中展开格式。
+\fB\-u\fR 取消设置某个选项，使会话从全局选项继承该选项
+（若同时给出 \fB\-g\fR，则把全局选项恢复为默认值）。
+\fB\-U\fR 同样取消设置选项（如同 \fB\-u\fR），但如果该选项是
+窗格选项，还会取消窗口中所有窗格上的该选项。
+\fIvalue\fR 取决于选项及其类型；对开关型与取值型选项可省略，
+此时会在其取值间切换（取值型选项在前两个取值之间切换）。
+.PP
+\fB\-o\fR 阻止设置已经设置过的选项；\fB\-q\fR 抑制关于
+未知或含义不明确选项的错误。
+.PP
+若给出 \fB\-a\fR，且该选项期望字符串或样式，则把 \fIvalue\fR
+追加到现有设置之后。例如：
+.RS
+.nf
+set -g status-left "foo"
+set -ag status-left "bar"
+.fi
+.RE
+.PP
+结果为 \fBfoobar\fR。又如：
+.RS
+.nf
+set -g status-style "bg=red"
+set -ag status-style "fg=blue"
+.fi
+.RE
+.PP
+结果为红色背景\fI和\fR蓝色前景。若不带 \fB\-a\fR，
+结果会是默认背景加蓝色前景。
+.TP
+.B show\-options
+[\fB\-AgHpqsvw\fR] [\fB\-t\fR \fItarget\-pane\fR] [\fIoption\fR]
+.br
+（别名：\fBshow\fR）
+.br
+带 \fB\-p\fR 显示窗格选项（若给出 \fIoption\fR 则只显示该项），
+带 \fB\-w\fR 显示窗口选项，带 \fB\-s\fR 显示服务器选项，
+否则显示会话选项。
+若该选项不是用户选项，则 \fB\-w\fR 或 \fB\-s\fR 可能不必给出——
+tmux 会按选项名推断其作用域，对窗格选项则假定为 \fB\-w\fR。
+若使用 \fB\-g\fR，则列出全局会话或窗口选项。
+\fB\-v\fR 只显示选项值，不显示名称。
+若设置 \fB\-q\fR，则 \fIoption\fR 未设置时不返回错误。
+\fB\-H\fR 包含钩子（默认省略）。
+\fB\-A\fR 包含从父选项集继承的选项，此类选项以星号标记。
+.PP
+可用的服务器选项有：
+.TP
+\fBbackspace\fR \fIkey\fR
+设置 tmux 在退格时发送的按键。
+.TP
+\fBbuffer-limit\fR \fInumber\fR
+设置缓冲区数量；新缓冲区加到栈顶，必要时从栈底移除旧缓冲区，
+以维持该最大长度。
+.TP
+\fBcommand-alias[]\fR \fIname\fR=\fIvalue\fR
+命令自定义别名的数组。若未知命令与 \fIname\fR 匹配，
+则替换为 \fIvalue\fR。例如执行以下命令后：
+.RS
+.nf
+set -s command-alias[100] zoom=\[aq]resize-pane -Z\[aq]
+.fi
+.RE
+.PP
+使用：
+.RS
+.nf
+zoom -t:.1
+.fi
+.RE
+.PP
+等价于：
+.RS
+.nf
+resize-pane -Z -t:.1
+.fi
+.RE
+.PP
+注意别名在命令解析时而非执行时展开，因此用 \fBbind-key\fR
+绑定别名会绑定展开后的形式。
+.TP
+\fBcodepoint-widths[]\fR \fIstring\fR
+数组选项，允许覆盖 Unicode 码点的宽度。注意新宽度对所有
+客户端生效。每个条目的形式为 \fIcodepoint\fR=\fIwidth\fR，
+其中 \fIcodepoint\fR 可以是 UTF-8 字符，也可以是形如
+\fBU+number\fR 的标识符，其中 \fInumber\fR 为十六进制数。
+.TP
+\fBcopy-command\fR \fIshell-command\fR
+当 \fBcopy-pipe\fR 复制模式命令不带参数使用时，
+指定要管道传入的命令。
+.TP
+\fBdefault-client-command\fR \fIcommand\fR
+设置不带命令调用 tmux 时运行的默认命令。默认为
+\fBnew-session\fR。
+.TP
+\fBdefault-terminal\fR \fIterminal\fR
+设置此会话中新建窗口的默认终端，即 \fBTERM\fR 环境变量的
+默认值。为使 tmux 正常工作，必须把它设为 \fBscreen\fR、
+\fBtmux\fR 或它们的衍生值。
+.TP
+\fBescape-time\fR \fItime\fR
+设置输入转义后 tmux 等待的毫秒数，以判断它是功能键序列
+还是元键序列的一部分。
+.TP
+\fBeditor\fR \fIshell-command\fR
+设置 tmux 运行编辑器时使用的命令。
+.TP
+\fBexit-empty\fR [\fBon\fR|\fBoff\fR]
+若启用（默认），服务器在没有活动会话时退出。
+.TP
+\fBexit-unattached\fR [\fBon\fR|\fBoff\fR]
+若启用，服务器在没有已附加客户端时退出。
+.TP
+\fBextended-keys\fR [\fBon\fR|\fBoff\fR|\fBalways\fR]
+控制修改键（与 Control、Meta 或 Shift 同时按下的键）
+如何上报。这等价于 xterm(1) 的 \fBmodifyOtherKeys\fR 资源。
+.PP
+设为 \fBon\fR 时，窗格内程序可请求两种模式之一：模式 1
+只改变缺少既有公认表示的键的序列；模式 2 改变所有键的
+序列。设为 \fBalways\fR 时，模式 1 和 2 仍可由应用请求，
+但会强制使用模式 1 而非标准模式。设为 \fBoff\fR 时，
+该特性被禁用，只上报标准按键。
+.PP
+若终端支持扩展键，tmux 自身总会请求扩展键。另见
+\fBterminal-features\fR 选项的 \fBextkeys\fR 特性、
+\fBextended-keys-format\fR 选项以及 \fBpane_key_mode\fR 变量。
+.TP
+\fBextended-keys-format\fR [\fBcsi-u\fR|\fBxterm\fR]
+选择向应用上报修改键的两种可能格式之一。这等价于
+xterm(1) 的 \fBformatOtherKeys\fR 资源。例如 \fBC-S-a\fR
+在设为 \fBxterm\fR 时上报为 \fB^[[27;6;65~\fR，
+在设为 \fBcsi-u\fR 时上报为 \fB^[[65;6u\fR。
+.TP
+\fBfocus-events\fR [\fBon\fR|\fBoff\fR]
+启用后，若终端支持，则从终端请求焦点事件并传递给
+tmux 中运行的应用。更改此选项后，已附加的客户端应分离
+再重新附加。
+.TP
+\fBhistory-file\fR \fIpath\fR
+若非空，tmux 退出时把命令提示符历史写入该文件，
+启动时从该文件加载。
+.TP
+\fBinput-buffer-size\fR \fIbytes\fR
+在转义和控制序列中允许读取的最大字节数。一旦达到，
+该序列将被丢弃。
+.TP
+\fBmessage-limit\fR \fInumber\fR
+设置每个客户端在消息日志中保存的错误或信息消息数量。
+.TP
+\fBprompt-history-limit\fR \fInumber\fR
+设置每种命令提示符在历史文件中保存的历史条目数。
+.TP
+\fBset-clipboard\fR [\fBon\fR|\fBexternal\fR|\fBoff\fR]
+若 terminfo(5) 描述中有 \fBMs\fR 条目，则尝试用 xterm(1)
+转义序列设置终端剪贴板内容（参见“终端信息扩展”一节）。
+.PP
+设为 \fBon\fR 时，tmux 既接受创建缓冲区的转义序列，
+也尝试设置终端剪贴板。设为 \fBexternal\fR 时，tmux 尝试
+设置终端剪贴板，但忽略应用设置 tmux 缓冲区的尝试。
+设为 \fBoff\fR 时，tmux 既不接受剪贴板转义序列，
+也不尝试设置剪贴板。
+.PP
+注意此特性需在 xterm(1) 中通过设置以下资源启用：
+.RS
+.nf
+disallowedWindowOps: 20,21,SetXprop
+.fi
+.RE
+.PP
+或在需要时从 xterm(1) 的交互菜单更改此属性。
+.TP
+\fBterminal-features[]\fR \fIstring\fR
+为从 terminfo(5) 读取的终端类型设置终端特性。tmux
+有一组具名终端特性，每个都会对所用的 terminfo(5) 条目
+施加相应更改。
+.PP
+tmux 能为少数常见终端检测特性；此选项可用于方便地告知
+tmux 那些它无法检测的终端所支持的特性。
+\fBterminal-overrides\fR 选项允许改为设置单个 terminfo(5)
+能力，\fBterminal-features\fR 则面向以标准方式支持、
+但 terminfo(5) 未上报的功能类别。必须谨慎，只用终端
+实际支持的特性来配置。
+.PP
+这是一个数组选项，每个条目是由终端类型模式（用
+glob(7) 模式匹配）后接终端特性列表组成的、以冒号分隔的
+字符串。可用特性有：
+.RS
+.TP
+\fB256\fR
+支持使用 SGR 转义序列的 256 色。
+.TP
+\fBclipboard\fR
+允许设置系统剪贴板。
+.TP
+\fBccolour\fR
+允许设置光标颜色。
+.TP
+\fBcstyle\fR
+允许设置光标样式。
+.TP
+\fBextkeys\fR
+支持扩展键。
+.TP
+\fBfocus\fR
+支持焦点上报。
+.TP
+\fBhyperlinks\fR
+支持 OSC 8 超链接。
+.TP
+\fBignorefkeys\fR
+忽略 terminfo(5) 中的功能键，仅使用 tmux 内部集合。
+.TP
+\fBmargins\fR
+支持 DECSLRM 边距。
+.TP
+\fBmouse\fR
+支持 xterm(1) 鼠标序列。
+.TP
+\fBosc7\fR
+支持 OSC 7 工作目录扩展。
+.TP
+\fBoverline\fR
+支持上划线 SGR 属性。
+.TP
+\fBrectfill\fR
+支持 DECFRA 矩形填充转义序列。
+.TP
+\fBRGB\fR
+支持使用 SGR 转义序列的 RGB 颜色。
+.TP
+\fBsixel\fR
+支持 SIXEL 图形。
+.TP
+\fBstrikethrough\fR
+支持删除线 SGR 转义序列。
+.TP
+\fBsync\fR
+支持同步更新。
+.TP
+\fBtitle\fR
+支持 xterm(1) 标题设置。
+.TP
+\fBusstyle\fR
+允许设置下划线样式与颜色。
+.RE
+.TP
+\fBterminal-overrides[]\fR \fIstring\fR
+允许覆盖用 terminfo(5) 读取的终端描述。每个条目是由终端
+类型模式（用 glob(7) 模式匹配）与一组 \fIname\fR=\fIvalue\fR
+条目组成的、以冒号分隔的字符串。
+.PP
+例如，为所有匹配 \fBrxvt*\fR 的终端类型把 terminfo(5)
+的 \fBclear\fR 条目设为 \fB\ee[H\ee[2J\fR：
+.RS
+.nf
+rxvt*:clear=\ee[H\ee[2J
+.fi
+.RE
+.PP
+终端条目值在解释之前会经过 strunvis(3) 处理。
+.TP
+\fBuser-keys[]\fR \fIkey\fR
+设置用户定义按键转义序列的列表。每一项与名为
+\fBUser0\fR、\fBUser1\fR 等的键关联。
+.PP
+例如：
+.RS
+.nf
+set -s user-keys[0] "\ee[5;30012\[ti]"
+bind User0 resize-pane -L 3
+.fi
+.RE
+.TP
+\fBvariation-selector-always-wide\fR [\fBon\fR|\fBoff\fR]
+始终把 Unicode 变体选择符 16 视为宽字符标记。这是某些
+终端作为 Unicode 14 支持的一部分所具有的特性。
+.PP
+可用的会话选项有：
+.TP
+\fBactivity-action\fR [\fBany\fR|\fBnone\fR|\fBcurrent\fR|\fBother\fR]
+设置 \fBmonitor-activity\fR 开启时对窗口活动采取的动作。
+\fBany\fR 表示任何链接到该会话的窗口中的活动都会在该会话
+的当前窗口触发响铃或消息（取决于 \fBvisual-activity\fR）；
+\fBnone\fR 表示忽略所有活动（等价于关闭
+\fBmonitor-activity\fR）；\fBcurrent\fR 表示只忽略非当前
+窗口中的活动；\fBother\fR 表示忽略当前窗口中的活动，
+但不忽略其他窗口中的活动。
+.TP
+\fBassume-paste-time\fR \fImilliseconds\fR
+若按键的输入间隔短于 \fImilliseconds\fR 毫秒，则假定是粘贴
+而非键入，不处理 tmux 键绑定。默认值为 1 毫秒，设为 0 则禁用。
+.TP
+\fBbase-index\fR \fIindex\fR
+设置新建窗口时搜索未使用索引的基准索引。默认值为 0。
+.TP
+\fBbell-action\fR [\fBany\fR|\fBnone\fR|\fBcurrent\fR|\fBother\fR]
+设置 \fBmonitor-bell\fR 开启时对窗口响铃采取的动作。
+取值与 \fBactivity-action\fR 相同。
+.TP
+\fBdefault-command\fR \fIshell-command\fR
+把新建窗口（窗口创建时未指定命令）使用的命令设为
+\fIshell-command\fR，它可以是任意 sh(1) 命令。默认值为空
+字符串，指示 tmux 使用 \fBdefault-shell\fR 选项的值创建
+登录 shell。
+.TP
+\fBdefault-shell\fR \fIpath\fR
+指定默认 shell。当 \fBdefault-command\fR 选项为空时，
+它被用作新窗口的登录 shell，且必须是可执行文件的完整路径。
+tmux 启动时会依次尝试从 \fBSHELL\fR 环境变量、
+getpwuid(3) 返回的 shell 或 \fB/bin/sh\fR 中取第一个合适者
+作为默认值。当 tmux 用作登录 shell 时应配置此选项。
+.TP
+\fBdefault-size\fR \fIXxY\fR
+当 \fBwindow-size\fR 选项设为 manual，或用
+\fBnew-session\fR \fB\-d\fR 创建会话时，设置新窗口的默认
+大小。值为用字符 \fBx\fR 分隔的宽度与高度。默认值为
+\fB80x24\fR。
+.TP
+\fBdestroy-unattached\fR [\fBoff\fR|\fBon\fR|\fBkeep-last\fR|\fBkeep-group\fR]
+若为 \fBon\fR，在最后一个客户端分离后销毁会话。若为
+\fBoff\fR（默认），会话保留为孤立状态。若为
+\fBkeep-last\fR，仅当会话位于某个组中且该组还有其他会话
+时才销毁。若为 \fBkeep-group\fR，除非会话位于某个组中
+且是该组唯一的会话，否则销毁它。
+.TP
+\fBdetach-on-destroy\fR [\fBoff\fR|\fBon\fR|\fBno-detached\fR|\fBprevious\fR|\fBnext\fR]
+若为 \fBon\fR（默认），当客户端所附加的会话被销毁时，
+客户端分离。若为 \fBoff\fR，客户端切换到其余会话中最近
+活动的那个。若为 \fBno-detached\fR，仅当不存在已分离
+会话时客户端才分离；若存在已分离会话，客户端切换到最近
+活动的那个。若为 \fBprevious\fR 或 \fBnext\fR，客户端按
+字母顺序切换到上一个或下一个会话。
+.TP
+\fBdisplay-panes-active-colour\fR \fIcolour\fR
+设置 \fBdisplay-panes\fR 命令显示活动窗格指示符所用的颜色。
+.TP
+\fBdisplay-panes-colour\fR \fIcolour\fR
+设置 \fBdisplay-panes\fR 命令显示非活动窗格指示符所用的
+颜色。
+.TP
+\fBdisplay-panes-time\fR \fItime\fR
+设置 \fBdisplay-panes\fR 命令所显示指示符持续显示的
+毫秒数。
+.TP
+\fBdisplay-time\fR \fItime\fR
+设置状态行消息及其他屏幕指示符显示的时长。若设为 0，
+消息与指示符会一直显示到按键为止。\fItime\fR 以毫秒为单位。
+.TP
+\fBhistory-limit\fR \fIlines\fR
+设置窗口历史中保留的最大行数。此设置仅对新窗口生效——
+现有窗口历史不会调整大小，仍保留创建时的上限。
+.TP
+\fBinitial-repeat-time\fR \fItime\fR
+设置用 \fB\-r\fR 标志绑定按键时首次重复的毫秒数。这允许
+不必再次按前缀键即可输入多个命令。另见 \fBrepeat-time\fR
+选项。若 \fBinitial-repeat-time\fR 为零，首次按键使用
+\fBrepeat-time\fR。
+.TP
+\fBkey-table\fR \fIkey-table\fR
+把默认键表设为 \fIkey-table\fR 而非 \fBroot\fR。
+.TP
+\fBlock-after-time\fR \fInumber\fR
+在无活动 \fInumber\fR 秒后锁定会话（类似 \fBlock-session\fR
+命令）。默认不锁定（设为 0）。
+.TP
+\fBlock-command\fR \fIshell-command\fR
+锁定每个客户端时运行的命令。默认运行 lock(1) 并带
+\fB\-np\fR 参数。
+.TP
+\fBmenu-style\fR \fIstyle\fR
+设置菜单样式。如何指定 \fIstyle\fR，参见“样式”一节。
+.TP
+\fBmenu-selected-style\fR \fIstyle\fR
+设置选中菜单项的样式。如何指定 \fIstyle\fR 参见“样式”
+一节。
+.TP
+\fBmenu-border-style\fR \fIstyle\fR
+设置菜单边框样式。如何指定 \fIstyle\fR 参见“样式”一节。
+.TP
+\fBmenu-border-lines\fR \fItype\fR
+设置绘制菜单边框所用字符的类型。\fIborder-lines\fR 的
+可能取值参见 \fBpopup-border-lines\fR。
+.TP
+\fBmessage-command-style\fR \fIstyle\fR
+设置状态行消息命令样式。用于在命令模式下使用 vi(1) 键时
+的命令提示符。如何指定 \fIstyle\fR，参见“样式”一节。
+.TP
+\fBmessage-line\fR [\fB0\fR|\fB1\fR|\fB2\fR|\fB3\fR|\fB4\fR]
+设置状态行消息与命令提示符显示在哪一行。
+.TP
+\fBmessage-style\fR \fIstyle\fR
+设置状态行消息样式。用于消息与命令提示符。如何指定
+\fIstyle\fR，参见“样式”一节。
+.TP
+\fBmouse\fR [\fBon\fR|\fBoff\fR]
+若开启，tmux 捕获鼠标并允许把鼠标事件绑定为键绑定。
+详见“鼠标支持”一节。
+.TP
+\fBprefix\fR \fIkey\fR
+设置作为前缀键接受的按键。除“键绑定”一节所述标准键
+之外，\fBprefix\fR 还可设为特殊键 \fBNone\fR 以不设前缀。
+.TP
+\fBprefix2\fR \fIkey\fR
+设置作为前缀键接受的辅助键。与 \fBprefix\fR 一样，
+\fBprefix2\fR 也可设为 \fBNone\fR。
+.TP
+\fBprefix-timeout\fR \fItime\fR
+设置输入 \fBprefix\fR 之后 tmux 在放弃它之前等待的毫秒数。
+可设为 0 以禁用超时。
+.TP
+\fBprompt-cursor-colour\fR \fIcolour\fR
+设置命令提示符中光标的颜色。
+.TP
+\fBprompt-cursor-style\fR \fIstyle\fR
+设置命令提示符中光标的样式。可用样式参见
+\fBcursor-style\fR 选项。
+.TP
+\fBrenumber-windows\fR [\fBon\fR|\fBoff\fR]
+若开启，会话中关闭窗口时，按数字顺序自动重新编号其他
+窗口。若已设置 \fBbase-index\fR 选项，会遵守它。若关闭，
+则不重新编号。
+.TP
+\fBrepeat-time\fR \fItime\fR
+允许在指定的 \fItime\fR 毫秒内不必再次按前缀键即可输入
+多个命令（默认 500）。某个键是否重复可在用 \fBbind-key\fR
+的 \fB\-r\fR 标志绑定时设置。绑定到 \fBresize-pane\fR
+命令的默认键启用了重复。另见 \fBinitial-repeat-time\fR
+选项。
+.TP
+\fBset-titles\fR [\fBon\fR|\fBoff\fR]
+若存在 \fBtsl\fR 与 \fBfsl\fR 这两个 terminfo(5) 条目，
+则尝试用它们设置客户端终端标题。若终端看起来是 xterm(1)，
+tmux 会自动把它们设为 \fB\ee]0;...\e007\fR 序列。此选项
+默认关闭。
+.TP
+\fBset-titles-string\fR \fIstring\fR
+若 \fBset-titles\fR 开启，用于设置客户端终端标题的字符串。
+格式会被展开，参见“格式”一节。
+.TP
+\fBsilence-action\fR [\fBany\fR|\fBnone\fR|\fBcurrent\fR|\fBother\fR]
+设置 \fBmonitor-silence\fR 开启时对窗口静默采取的动作。
+取值与 \fBactivity-action\fR 相同。
+.TP
+\fBstatus\fR [\fBoff\fR|\fBon\fR|\fB2\fR|\fB3\fR|\fB4\fR|\fB5\fR]
+显示或隐藏状态行，或指定其大小。使用 \fBon\fR 时状态行
+高为一行；\fB2\fR、\fB3\fR、\fB4\fR 或 \fB5\fR 则为其
+指定更多行。
+.TP
+.B status-format[] \fIformat\fR
+指定状态行每一行所用的格式。
+默认情况下，顶部状态行由下面的各个独立状态选项组合而成。
+.TP
+.B status-interval \fIinterval\fR
+每隔 \fIinterval\fR 秒更新一次状态行。
+默认每 15 秒更新一次。
+设为 0 会禁用按间隔重绘。
+.TP
+.B status-justify
+[\fIleft\fR | \fIcentre\fR | \fIright\fR | \fIabsolute-centre\fR]
+设置窗口列表在状态行中的位置：靠左、居中或靠右。
+centre 把窗口列表放在可用空白区域的相对中心；
+absolute-centre 使用整个水平空间的中心。
+.TP
+.B status-keys
+[\fIvi\fR | \fIemacs\fR]
+在状态行中使用 vi 或 emacs 风格的键绑定，
+例如在命令提示符处。
+默认是 emacs，除非设置了
+\fBVISUAL\fR 或 \fBEDITOR\fR
+环境变量，且其中包含字符串 vi。
+.TP
+.B status-left \fIstring\fR
+在状态行左侧显示 \fIstring\fR（默认为会话名）。
+\fIstring\fR 会传给 \fBstrftime\fR(3)。
+另请参见“格式”和“样式”章节；
+关于名称和标题如何设置的细节，
+参见“名称与标题”章节。例如：
+.RS
+.nf
+#(sysctl vm.loadavg)
+#[fg=yellow,bold]#(apm -l)%%#[default] [#S]
+.fi
+.RE
+默认是 “[#S] ”。
+.TP
+.B status-left-length \fIlength\fR
+设置状态行左侧组件的最大长度。
+默认是 10。
+.TP
+.B status-left-style \fIstyle\fR
+设置状态行左侧部分的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B status-position
+[\fItop\fR | \fIbottom\fR]
+设置状态行的位置。
+.TP
+.B status-right \fIstring\fR
+在状态行右侧显示 \fIstring\fR。
+默认显示双引号中的当前窗格标题、日期和时间。
+与 \fBstatus-left\fR 一样，
+\fIstring\fR 会传给 \fBstrftime\fR(3)，
+字符对会被替换。
+.TP
+.B status-right-length \fIlength\fR
+设置状态行右侧组件的最大长度。
+默认是 40。
+.TP
+.B status-right-style \fIstyle\fR
+设置状态行右侧部分的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B status-style \fIstyle\fR
+设置状态行的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B update-environment[] \fIvariable\fR
+设置在新会话创建或附加到已有会话时，
+要复制到会话环境中的环境变量列表。
+源环境中不存在的变量会被设置为从会话环境中移除
+（如同给 \fBset-environment\fR 命令指定了 \fB\-r\fR）。
+.TP
+.B visual-activity
+[\fIon\fR | \fIoff\fR | \fIboth\fR]
+如果为 on，当启用了 \fBmonitor-activity\fR
+窗口选项的窗口中出现活动时，
+显示消息而不发送响铃。
+如果设为 both，则同时产生响铃和消息。
+.TP
+.B visual-bell
+[\fIon\fR | \fIoff\fR | \fIboth\fR]
+如果为 on，当启用了 \fBmonitor-bell\fR
+窗口选项的窗口中收到响铃时，
+显示消息而不把响铃传送到终端
+（终端通常会发出声音）。
+如果设为 both，则同时产生响铃和消息。
+另请参见 \fBbell-action\fR 选项。
+.TP
+.B visual-silence
+[\fIon\fR | \fIoff\fR | \fIboth\fR]
+如果启用了 \fBmonitor-silence\fR，
+在给定窗口的间隔到期后打印消息，
+而不发送响铃。
+如果设为 both，则同时产生响铃和消息。
+.TP
+.B word-separators \fIstring\fR
+设置会话对哪些字符算作单词分隔符的理解，
+用于复制模式中的下一个单词和上一个单词命令。
+.PP
+可用的窗口选项有：
+.TP
+.B aggressive-resize
+[\fIon\fR | \fIoff\fR]
+积极调整所选窗口的大小。
+这意味着 tmux 会把窗口调整为它是当前窗口的
+最小或最大会话（参见 \fBwindow-size\fR 选项）的大小，
+而不是它所属的会话。
+当另一个会话上的当前窗口改变时，窗口可能调整大小；
+此选项对支持 \fBSIGWINCH\fR 的全屏程序有利，
+对 shell 等交互式程序则不利。
+.TP
+.B automatic-rename
+[\fIon\fR | \fIoff\fR]
+控制窗口自动重命名。
+启用此设置时，tmux 会使用
+\fBautomatic-rename-format\fR 指定的格式自动重命名窗口。
+如果在创建时用 \fBnew-window\fR 或 \fBnew-session\fR
+指定了名称，或之后用 \fBrename-window\fR 指定，
+或通过终端转义序列指定，
+则此标志会在单个窗口上自动禁用。
+可以用以下设置全局关闭：
+.RS
+.nf
+set-option \-wg automatic-rename off
+.fi
+.RE
+.TP
+.B automatic-rename-format \fIformat\fR
+启用 \fBautomatic-rename\fR 选项时使用的格式
+（参见“格式”）。
+.TP
+.B clock-mode-colour \fIcolour\fR
+设置时钟颜色。
+.TP
+.B clock-mode-style
+[\fI12\fR | \fI24\fR | \fI12-with-seconds\fR | \fI24-with-seconds\fR]
+设置时钟的小时格式。
+.TP
+.B fill-character \fIcharacter\fR
+设置用于填充窗口中未被使用的终端区域的字符。
+.TP
+.B main-pane-height \fIheight\fR
+.br
+.B main-pane-width \fIwidth\fR
+设置 \fBmain-horizontal\fR、\fBmain-horizontal-mirrored\fR、
+\fBmain-vertical\fR 或 \fBmain-vertical-mirrored\fR
+布局中主窗格（左侧或顶部）的宽度或高度。
+若后缀为 %，则表示窗口大小的百分比。
+.TP
+.B copy-mode-match-style \fIstyle\fR
+设置复制模式中搜索匹配项的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B copy-mode-mark-style \fIstyle\fR
+设置复制模式中包含标记的那一行的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B copy-mode-current-match-style \fIstyle\fR
+设置复制模式中当前搜索匹配项的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B copy-mode-position-format \fIformat\fR
+复制模式中位置指示器的格式。
+.TP
+.B mode-keys
+[\fIvi\fR | \fIemacs\fR]
+在复制模式中使用 vi 或 emacs 风格的键绑定。
+默认是 emacs，除非 \fBVISUAL\fR 或 \fBEDITOR\fR
+中包含 vi。
+.TP
+.B copy-mode-position-style \fIstyle\fR
+设置复制模式中位置指示器的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B copy-mode-selection-style \fIstyle\fR
+设置复制模式中选中区域的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B mode-style \fIstyle\fR
+设置窗口模式（window modes）的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B monitor-activity
+[\fIon\fR | \fIoff\fR]
+监视窗口中的活动。
+有活动的窗口会在状态行中高亮显示。
+.TP
+.B monitor-bell
+[\fIon\fR | \fIoff\fR]
+监视窗口中的响铃。
+收到响铃的窗口会在状态行中高亮显示。
+.TP
+.B monitor-silence
+[\fIinterval\fR]
+在 \fIinterval\fR 秒内监视窗口是否静默（无活动）。
+静默时间达到该间隔的窗口会在状态行中高亮显示。
+间隔为 0 会禁用监视。
+.TP
+.B other-pane-height \fIheight\fR
+设置 \fBmain-horizontal\fR 和
+\fBmain-horizontal-mirrored\fR 布局中
+其他窗格（非主窗格）的高度。
+如果此选项设为 0（默认值），则不起作用。
+如果同时设置了 \fBmain-pane-height\fR 和
+\fBother-pane-height\fR，主窗格会增高，
+以让其他窗格达到指定高度，但绝不会为了做到这一点而缩小。
+若后缀为 %，则表示窗口大小的百分比。
+.TP
+.B other-pane-width \fIwidth\fR
+类似 \fBother-pane-height\fR，
+但设置 \fBmain-vertical\fR 和
+\fBmain-vertical-mirrored\fR 布局中其他窗格的宽度。
+.TP
+.B pane-active-border-style \fIstyle\fR
+设置当前活动窗格的边框样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+属性会被忽略。
+.TP
+.B pane-base-index \fIindex\fR
+类似 \fBbase-index\fR，但设置窗格编号的起始索引。
+.TP
+.B pane-border-format \fIformat\fR
+设置窗格边框状态行中显示的文本。
+.TP
+.B pane-border-indicators
+[\fIoff\fR | \fIcolour\fR | \fIarrows\fR | \fIboth\fR]
+在恰好有两个窗格的窗口中，通过只给边框的一半着色、
+显示箭头标记、两者都显示或都不显示来指示活动窗格。
+.TP
+.B pane-border-lines \fItype\fR
+设置绘制窗格边框所用的字符类型。
+\fItype\fR 可以是以下之一：
+.RS
+.IP "\fBsingle\fR" 12
+使用 ACS 或 UTF-8 字符的单线
+.IP "\fBdouble\fR" 12
+使用 UTF-8 字符的双线
+.IP "\fBheavy\fR" 12
+使用 UTF-8 字符的粗线
+.IP "\fBsimple\fR" 12
+简单的 ASCII 字符
+.IP "\fBnumber\fR" 12
+窗格编号
+.IP "\fBspaces\fR" 12
+空格字符
+.RE
+.PP
+在不支持 UTF-8 时，\fBdouble\fR 和 \fBheavy\fR
+会回退到标准的 ACS 画线方式。
+.TP
+.B pane-border-status
+[\fIoff\fR | \fItop\fR | \fIbottom\fR]
+关闭窗格边框状态行，或设置其位置。
+.TP
+.B pane-border-style \fIstyle\fR
+设置除活动窗格以外的窗格边框样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+属性会被忽略。
+.TP
+.B popup-style \fIstyle\fR
+设置弹出窗口的样式。
+如何指定 \fIstyle\fR，参见“样式”章节。
+属性会被忽略。
+.TP
+.B popup-border-style \fIstyle\fR
+设置弹出窗口边框的样式。
+如何指定 \fIstyle\fR，参见“样式”章节。
+属性会被忽略。
+.TP
+.B popup-border-lines \fItype\fR
+设置绘制弹出窗口边框所用的字符类型。
+\fItype\fR 可以是以下之一：
+.RS
+.IP "\fBsingle\fR" 12
+使用 ACS 或 UTF-8 字符的单线（默认）
+.IP "\fBrounded\fR" 12
+使用 UTF-8 字符、带圆角的 single 变体
+.IP "\fBdouble\fR" 12
+使用 UTF-8 字符的双线
+.IP "\fBheavy\fR" 12
+使用 UTF-8 字符的粗线
+.IP "\fBsimple\fR" 12
+简单的 ASCII 字符
+.IP "\fBpadded\fR" 12
+简单的 ASCII 空格字符
+.IP "\fBnone\fR" 12
+无边框
+.RE
+.PP
+在不支持 UTF-8 时，\fBdouble\fR 和 \fBheavy\fR
+会回退到标准的 ACS 画线方式。
+.TP
+.B pane-scrollbars
+[\fIoff\fR | \fImodal\fR | \fIon\fR]
+启用后，每个窗格的左侧或右侧会出现基于字符的滚动条。
+滚动条中被填满的一段称为滑块（slider），
+表示窗格内容可见部分的位置和大小。
+设为 on 时滚动条始终可见；
+设为 modal 时，滚动条仅在窗格处于复制模式或查看模式时出现。
+滚动条可见时，窗格会按滚动条的宽度变窄，
+窗格中的文本会重新排版；
+若设为 modal，则仅在滚动条可见时窗格才变窄。
+另请参见 \fBpane-scrollbars-style\fR。
+.TP
+.B pane-scrollbars-style \fIstyle\fR
+设置滚动条样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+前景色用于滑块，背景色用于滚动条的其余部分。
+\fIwidth\fR 属性设置滚动条的宽度，
+\fIpad\fR 属性设置滚动条与窗格之间的间距。
+其他属性会被忽略。
+.TP
+.B pane-scrollbars-position
+[\fIleft\fR | \fIright\fR]
+设置窗格滚动条显示在窗格的哪一侧。
+.TP
+.B pane-status-current-style \fIstyle\fR
+设置当前活动窗格的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B pane-status-style \fIstyle\fR
+设置单个窗格的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B session-status-current-style \fIstyle\fR
+设置当前活动会话的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B session-status-style \fIstyle\fR
+设置单个会话的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B tiled-layout-max-columns \fInumber\fR
+设置 \fBtiled\fR 布局中的最大列数。
+值为 0（默认）表示不限制。
+设置限制后，窗格排列不会超过该列数，
+多出的窗格会堆叠在额外的行中。
+.TP
+.B window-status-activity-style \fIstyle\fR
+设置有活动提醒的窗口的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B window-status-bell-style \fIstyle\fR
+设置有响铃提醒的窗口的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B window-status-current-format \fIstring\fR
+类似 \fBwindow-status-format\fR，
+但用于窗口是当前窗口时的格式。
+.TP
+.B window-status-current-style \fIstyle\fR
+设置当前活动窗口的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B window-status-format \fIstring\fR
+设置窗口在状态行窗口列表中的显示格式。
+参见“格式”和“样式”章节。
+.TP
+.B window-status-last-style \fIstyle\fR
+设置上一个活动窗口的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B window-status-separator \fIstring\fR
+设置状态行中窗口之间绘制的分隔符。
+默认是一个空格字符。
+.TP
+.B window-status-style \fIstyle\fR
+设置单个窗口的状态行样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B window-size
+\fIlargest\fR | \fIsmallest\fR | \fImanual\fR | \fIlatest\fR
+配置 tmux 如何确定窗口大小。
+如果设为 \fIlargest\fR，则使用最大的已附加会话的大小；
+如果设为 \fIsmallest\fR，则使用最小的会话的大小。
+如果设为 \fImanual\fR，新窗口的大小由
+\fBdefault-size\fR 选项设定，窗口会自动调整大小。
+如果设为 \fIlatest\fR，tmux 使用最近有活动的客户端的大小。
+另请参见 \fBresize-window\fR 命令和
+\fBaggressive-resize\fR 选项。
+.TP
+.B wrap-search
+[\fIon\fR | \fIoff\fR]
+如果设置此选项，搜索会在窗格内容末尾回绕。
+默认开启。
+.PP
+可用的窗格选项有：
+.TP
+.B allow-passthrough
+[\fIon\fR | \fIoff\fR | \fIall\fR]
+允许窗格中的程序使用终端转义序列
+（\eePtmux;...\ee\ee）绕过 tmux。
+如果设为 \fIon\fR，仅当窗格可见时才允许直通序列。
+如果设为 \fIall\fR，即使窗格不可见也允许。
+.TP
+.B allow-rename
+[\fIon\fR | \fIoff\fR]
+允许窗格中的程序使用终端转义序列
+（\eek...\ee\ee）更改窗口名称。
+.TP
+.B allow-set-title
+[\fIon\fR | \fIoff\fR]
+允许窗格中的程序使用终端转义序列
+（\ee]2;...\ee\ee 或 \ee]0;...\ee\ee）更改标题。
+.TP
+.B alternate-screen
+[\fIon\fR | \fIoff\fR]
+此选项配置窗格内运行的程序是否可以使用终端的
+备用屏幕特性，该特性允许 \fBsmcup\fR 和 \fBrmcup\fR
+这两个 \fBterminfo\fR(5) 能力。
+备用屏幕特性在交互式应用程序启动时保留窗口内容，
+并在其退出时恢复，
+因此应用程序启动前可见的任何输出会在其退出后原样重现。
+.TP
+.B cursor-colour \fIcolour\fR
+设置光标的颜色。
+.TP
+.B cursor-style \fIstyle\fR
+设置光标的样式。可用的样式有：
+\fBdefault\fR、\fBblinking-block\fR、\fBblock\fR、
+\fBblinking-underline\fR、\fBunderline\fR、
+\fBblinking-bar\fR、\fBbar\fR。
+.TP
+.B pane-colours[] \fIcolour\fR
+默认调色板。
+数组中的每个条目定义当请求具有该索引的颜色时
+tmux 使用的颜色。索引可以从 0 到 255。
+.TP
+.B remain-on-exit
+[\fIon\fR | \fIoff\fR | \fIfailed\fR]
+设置了此标志的窗格，在其中的程序退出时不会被销毁。
+如果设为 \fIfailed\fR，
+则仅在程序退出状态非零时如此。
+可以用 \fBrespawn-pane\fR 命令重新激活该窗格。
+.TP
+.B remain-on-exit-format \fIstring\fR
+设置启用 \fBremain-on-exit\fR 时，
+在已退出窗格底部显示的文本。
+.TP
+.B scroll-on-clear
+[\fIon\fR | \fIoff\fR]
+当整个屏幕被清除且此选项开启时，
+在清除之前先把屏幕内容滚入历史记录。
+.TP
+.B synchronize-panes
+[\fIon\fR | \fIoff\fR]
+把输入复制到同一窗口中同样开启此选项的所有其他窗格
+（仅限不在任何模式中的窗格）。
+.TP
+.B window-active-style \fIstyle\fR
+设置窗格作为活动窗格时的样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.TP
+.B window-style \fIstyle\fR
+设置窗格样式。
+如何指定 \fIstyle\fR，请参见“样式”章节。
+.SH "钩子"
+tmux 允许命令在各种触发器上运行，
+这些触发器称为\fB钩子\fR（hook）。
+大多数 tmux 命令都有一个 \fBafter\fR 钩子，
+此外还有一些与命令无关的钩子。
+.PP
+钩子以数组选项的形式存储，
+钩子触发时，数组的成员按顺序执行。
+与选项类似，不同的钩子可以是全局的，
+也可以属于某个会话、窗口或窗格。
+钩子可以用 \fBset-hook\fR 或 \fBset-option\fR
+命令配置，用 \fBshow-hooks\fR 或
+\fBshow-options \-H\fR 显示。
+下面两条命令是等价的：
+.RS
+.nf
+set-hook \-g pane-mode-changed[42] \(aqset \-g status-left-style bg=red\(aq
+set-option \-g pane-mode-changed[42] \(aqset \-g status-left-style bg=red\(aq
+.fi
+.RE
+.PP
+设置钩子时若不指定数组索引，
+会清除该钩子并设置数组的第一个成员。
+.PP
+命令的 \fBafter\fR 钩子在该命令完成后运行，
+除非该命令本身是作为钩子的一部分运行的。
+它们以 \fBafter-\fR 前缀命名。
+例如，下面的命令添加一个钩子，
+在每次 \fBsplit-window\fR 之后选择
+\fBeven-vertical\fR 布局：
+.RS
+.nf
+set-hook \-g after-split-window "selectl even-vertical"
+.fi
+.RE
+.PP
+如果命令失败，会触发 \fBcommand-error\fR 钩子。
+例如，可以用它写入日志文件：
+.RS
+.nf
+set-hook \-g command-error "run-shell \\"echo \(aqa tmux command failed\(aq >>/tmp/log\\""
+.fi
+.RE
+.PP
+“控制模式”章节中列出的所有通知都是钩子
+（不带任何参数），但 \fB%exit\fR 除外。
+此外还有以下钩子可用：
+.TP
+.B alert-activity
+当窗口出现活动时运行。参见 \fBmonitor-activity\fR。
+.TP
+.B alert-bell
+当窗口收到响铃时运行。参见 \fBmonitor-bell\fR。
+.TP
+.B alert-silence
+当窗口长时间静默时运行。参见 \fBmonitor-silence\fR。
+.TP
+.B client-active
+当客户端成为其会话中最新活动的客户端时运行。
+.TP
+.B client-attached
+当客户端被附加时运行。
+.TP
+.B client-detached
+当客户端被分离时运行。
+.TP
+.B client-focus-in
+当焦点进入客户端时运行。
+.TP
+.B client-focus-out
+当焦点离开客户端时运行。
+.TP
+.B client-resized
+当客户端尺寸改变时运行。
+.TP
+.B client-session-changed
+当客户端附加的会话改变时运行。
+.TP
+.B client-light-theme
+当客户端切换到浅色主题时运行。
+.TP
+.B client-dark-theme
+当客户端切换到深色主题时运行。
+.TP
+.B command-error
+当命令失败时运行。
+.TP
+.B pane-died
+当窗格中运行的程序退出、但因 \fBremain-on-exit\fR 开启而窗格尚未
+.br
+关闭时运行。
+.TP
+.B pane-exited
+当窗格中运行的程序退出时运行。
+.TP
+.B pane-focus-in
+当焦点进入窗格时运行，需开启 \fBfocus-events\fR 选项。
+.TP
+.B pane-focus-out
+当焦点离开窗格时运行，需开启 \fBfocus-events\fR 选项。
+.TP
+.B pane-set-clipboard
+当使用 \fBxterm\fR(1) 转义序列设置终端剪贴板时运行。
+.TP
+.B session-created
+当新会话创建时运行。
+.TP
+.B session-closed
+当会话关闭时运行。
+.TP
+.B session-renamed
+当会话重命名时运行。
+.TP
+.B window-layout-changed
+当窗口布局改变时运行。
+.TP
+.B window-linked
+当窗口被链接进会话时运行。
+.TP
+.B window-renamed
+当窗口重命名时运行。
+.TP
+.B window-resized
+当窗口尺寸改变时运行。这可能发生在 \fBclient-resized\fR 钩子运行
+.br
+之后。
+.TP
+.B window-unlinked
+当窗口从会话中解除链接时运行。
+.PP
+钩子通过下列命令管理：
+.TP
+.B set-hook\fI [\-agpRuw] [\-t target-pane] hook-name [command]\fR
+不带 \fB\-R\fR 时，把钩子 \fIhook-name\fR 设为 \fIcommand\fR（配合 \fB\-u\fR 则取
+.br
+消设置）。各标志与 \fBset-option\fR 相同。
+.PP
+带 \fB\-R\fR 时，立即运行 \fIhook-name\fR。
+.TP
+.B show-hooks\fI [\-gpw] [\-t target-pane] [hook]\fR
+显示钩子。各标志与 \fBshow-options\fR 相同。
+.SH "鼠标支持"
+若开启 \fBmouse\fR 选项（默认为关闭），\fBtmux\fR 允许把鼠标事件绑定为按键。
+.br
+每个按键名由一个鼠标事件（如 \fBMouseUp1\fR）和一个位置后缀构成，后
+.br
+缀为下列之一：
+.TP
+.B Pane
+窗格的内容
+.TP
+.B Border
+窗格边框
+.TP
+.B Status
+状态行中的窗口列表
+.TP
+.B StatusLeft
+状态行的左部
+.TP
+.B StatusRight
+状态行的右部
+.TP
+.B StatusDefault
+状态行的其他部分
+.TP
+.B ScrollbarSlider
+滚动条滑块
+.TP
+.B ScrollbarUp
+滚动条滑块上方
+.TP
+.B ScrollbarDown
+滚动条滑块下方
+.PP
+可用的鼠标事件有：
+.IP
+\fBWheelUp\fR、\fBWheelDown\fR、\fBMouseDown1\fR、\fBMouseUp1\fR
+.br
+\fBMouseDrag1\fR、\fBMouseDragEnd1\fR、\fBMouseDown2\fR
+.br
+\fBMouseUp2\fR、\fBMouseDrag2\fR、\fBMouseDragEnd2\fR
+.br
+\fBMouseDown3\fR、\fBMouseUp3\fR、\fBMouseDrag3\fR
+.br
+\fBMouseDragEnd3\fR、\fBSecondClick1\fR、\fBSecondClick2\fR
+.br
+\fBSecondClick3\fR、\fBDoubleClick1\fR、\fBDoubleClick2\fR
+.br
+\fBDoubleClick3\fR、\fBTripleClick1\fR、\fBTripleClick2\fR
+.br
+\fBTripleClick3\fR。
+.PP
+\fBSecondClick\fR 事件在双击的第二次单击时触发，即使可能还有第三次单
+.br
+击，那种情况下触发的是 \fBTripleClick\fR 而不是 \fBDoubleClick\fR。
+.PP
+每个事件都应加上位置后缀，例如 \fBMouseDown1Status\fR。
+.PP
+特殊记号 \fB{mouse}\fR 或 \fB=\fR 可在绑定到鼠标按键的命令中用作
+.br
+\fItarget-window\fR 或 \fItarget-pane\fR。它解析为鼠标事件发生所在的窗口或
+.br
+窗格（例如对 \fBMouseUp1Status\fR 绑定而言，是状态行中释放按键 1 时
+.br
+所在的窗口；对 \fBWheelDownPane\fR 绑定而言，是滚轮滚动时所在的窗格）。
+.PP
+\fBsend-keys\fR 的 \fB\-M\fR 标志可用于把鼠标事件转发给窗格。
+.PP
+默认键绑定允许用鼠标选择与调整窗格、复制文本，以及通过状态行切
+.br
+换窗口。这些功能在开启 \fBmouse\fR 选项后生效。
+.SH "格式"
+某些命令接受 \fB\-F\fR 标志并带一个 \fIformat\fR 参数。该字符串控制命令的
+.br
+输出格式。格式变量用 \fB#{\fR 与 \fB}\fR 括起，例如 \fB#{session_name}\fR。可用
+.br
+变量列于下表；也可用某个 \fBtmux\fR 选项名表示该选项的值，或用环境变
+.br
+量名。有些变量有更短的别名，如 \fB#S\fR；\fB##\fR 替换为单个 \fB#\fR，\fB#,\fR 替换为
+.br
+\fB,\fR，\fB#}\fR 替换为 \fB}\fR。
+.PP
+条件式可用前缀 \fB?\fR 表示。对每两个参数组成的一对，若前者的变量存
+.br
+在且非零，则取后者，否则继续。若没有任何成对条件匹配，则取默认
+.br
+值；若末尾有未成对的参数，该参数即默认值；否则默认值为空字符串。
+.br
+例如 \fB#{?session_attached,attached,not attached}\fR 在会话已附加时
+.br
+包含字符串 \fBattached\fR，未附加时包含 \fBnot attached\fR；
+.br
+\fB#{?automatic-rename,yes,no}\fR 在启用 \fBautomatic-rename\fR 时包含
+.br
+\fByes\fR，否则包含 \fBno\fR。\fB#{?#{n:window_name},#{window_name} - }\fR 在窗
+.br
+口名存在时包含窗口名并带短横线分隔，窗口名为空时包含空字符串。
+.br
+\fB#{?session_format,format1,window_format,format2,format3}\fR 对
+.br
+会话格式包含 format1，对窗口格式包含 format2，两者皆非则包含
+.br
+format3。条件式可任意嵌套。在条件式内部，\fB,\fR 与 \fB}\fR 必须转义为 \fB#,\fR
+.br
+与 \fB#}\fR，除非它们是 \fB#{...}\fR 替换的一部分。例如：
+.nf
+#{?pane_in_mode,#[fg=white#,bg=red],#[fg=red#,bg=white]}#W
+.fi
+.PP
+字符串比较可在两个逗号分隔的候选项前加 \fB==\fR、\fB!=\fR、\fB<\fR、\fB>\fR、\fB<=\fR 或 \fB>=\fR
+.br
+以及冒号来表示。例如 \fB#{==:#{host},myhost}\fR 在主机为 \fBmyhost\fR 时替
+.br
+换为 \fB1\fR，否则为 \fB0\fR。\fB||\fR 与 \fB&&\fR 在任一或全部候选项为真时求值为真，
+.br
+例如 \fB#{||:#{pane_in_mode},#{alternate_on}}\fR。\fB!\fR 在值为假时求值为
+.br
+真，反之亦然，例如 \fB#{!:#{pane_in_mode}}\fR。\fB!!\fR 把值转换为规范布尔
+.br
+形式，真为 1、假为 0，例如 \fB#{!!:non-empty string}\fR 求值为 1。
+.PP
+\fBm\fR 指定 \fBglob\fR(7) 模式或正则表达式比较。第一个参数是模式，第二个
+.br
+是要比较的字符串。可选参数用于指定标志：\fBr\fR 表示模式为正则表达式
+.br
+而非默认的 \fBglob\fR(7) 模式，\fBi\fR 表示忽略大小写。例如：
+.br
+\fB#{m:*foo*,#{host}}\fR 或
+.br
+\fB#{m/ri:^A,MYVAR}\fR。\fBC\fR 在窗格内容中搜索 \fBglob\fR(7) 模式或正则表达式，
+.br
+未找到求值为零，找到则求值为行号。与 \fBm\fR 类似，\fBr\fR 标志表示按正则
+.br
+表达式搜索，\fBi\fR 表示忽略大小写。例如：\fB#{C/r:^Start}\fR。
+.PP
+数值运算可在两个逗号分隔的候选项前加
+.br
+\fBe\fR 和一个运算符。运算符后可给可选的 \fBf\fR 标志以使用浮点数，
+.br
+否则使用整数。其后还可跟一个数字，表示结果保留的小数位数。
+.br
+可用的运算符有：加法 \fB+\fR、减法 \fB\-\fR、乘法 \fB*\fR、除法 \fB/\fR、
+.br
+取模 \fBm\fR 或 \fB%\fR（注意 \fB%\fR 在同时会经 \fBstrftime\fR(3)
+.br
+展开的格式中必须转义为 \fB%%\fR），以及数值比较运算符 \fB==\fR、
+.br
+\fB!=\fR、\fB<\fR、\fB<=\fR、\fB>\fR 和 \fB>=\fR。例如 \fB#{e|*|f|4:5.5,3}\fR 把 5.5 乘以 3，结
+.br
+果保留四位小数；\fB#{e|%%:7,3}\fR 返回 7 与 3 的模。\fBa\fR 把数值参数替换
+.br
+为其 ASCII 等价字符，因此 \fB#{a:98}\fR 得到 \fBb\fR。\fBc\fR 把 \fBtmux\fR 颜色替换为
+.br
+其六位十六进制 RGB 值。
+.PP
+在字符串前加 \fB=\fR、一个数字和冒号，可限制结果字符串的长度。正数从
+.br
+字符串开头计数，负数从末尾计数，因此 \fB#{=5:pane_title}\fR 至多包含
+.br
+窗格标题的前五个字符，而 \fB#{=-5:pane_title}\fR 包含后五个字符。第
+.br
+二个参数可给出后缀或前缀 \[em] 若提供，则在字符串被截短时追加
+.br
+或前置，例如 \fB#{=/5/...:pane_title}\fR 在窗格标题超过五个字符时追
+.br
+加 \fB...\fR。类似地，\fBp\fR 把字符串填充到给定宽度，例如
+.br
+\fB#{p10:pane_title}\fR 的结果至少 10 个字符宽。正宽度在左侧填充，负
+.br
+宽度在右侧填充。\fBn\fR 展开为变量的长度，\fBw\fR 展开为其显示宽度，例如
+.br
+\fB#{n:window_name}\fR。\fBR\fR 按第二个参数给出的次数重复第一个参数，因此
+.br
+\fB#{R:a,3}\fR 得到 \fBaaa\fR。
+.PP
+在时间变量前加
+.br
+\fBt:\fR 会把它转换为字符串，因此若 \fB#{window_activity}\fR 给出
+.br
+\fB1445765102\fR，\fB#{t:window_activity}\fR 则给出
+.br
+\fBSun Oct 25 09:25:02 2015\fR。加上 \fBp\fR（\fB\(gat/p\(ga\fR）
+.br
+会对过去的时间使用更短但不够精确的时间格式。
+.br
+自定义格式可用 \fBf\fR 后缀给出（注意若格式还会单独经过
+.br
+\fBstrftime\fR(3)，
+.br
+例如在
+.br
+\fBstatus-left\fR 选项中，\fB%\fR 必须转义为 \fB%%\fR）：
+.br
+\fB#{t/f/%%H#:%%M:window_activity}\fR，参见 \fBstrftime\fR(3)。
+.PP
+\fBb:\fR 与 \fBd:\fR 前缀分别取变量的 \fBbasename\fR(3) 与 \fBdirname\fR(3)。\fBq:\fR 会转义
+.br
+\fBsh\fR(1) 的特殊字符，加
+.br
+\fBh\fR 后缀则转义散列字符（使 \fB#\fR 变成 \fB##\fR）。
+.br
+\fBE:\fR 会把格式展开两次，例如 \fB#{E:status-left}\fR 是展开
+.br
+\fBstatus-left\fR 选项内容的结果，而不是该选项本身。
+.br
+\fBT:\fR 类似 \fBE:\fR，但还会展开 \fBstrftime\fR(3)
+.br
+的转换符。\fBS:\fR、\fBW:\fR、\fBP:\fR 或 \fBL:\fR 会遍历每个会话、窗口、窗格或客户端，
+.br
+并为每个各插入一次格式。\fBL:\fR、\fBS:\fR 和 \fBW:\fR 可带可选的排序参数 \fB/i\fR、
+.br
+\fB/n\fR、\fB/t\fR，按索引、名称或最后活动时间排序；
+.br
+此外 \fB/r\fR 表示逆序排序。
+.br
+\fB/r\fR 也可与 \fBP:\fR 一起使用，按窗格索引逆序排列。
+.br
+例如 \fBS/nr:\fR 表示按
+.br
+名称逆序排列会话。对每一项可给出两个逗号分隔的格式：第二个用于
+.br
+当前窗口、活动窗格或活动会话。例如，要得到按状态行格式排布的窗
+.br
+口列表：
+.nf
+#{W:#{E:window-status-format} ,#{E:window-status-current-format} }
+.fi
+.PP
+\fBN:\fR 检查窗口（不带后缀或带 \fBw\fR 后缀）或会话（带 \fBs\fR 后缀）的名称是
+.br
+否存在，例如若存在名为 \fBfoo\fR 的窗口，\fB\(gaN/w:foo\(ga\fR 替换为 1。
+.PP
+形如 \fBs/foo/bar/:\fR 的前缀会把 \fBfoo\fR 全部替换为 \fBbar\fR。第一个参数可为
+.br
+扩展正则表达式，最后一个参数可为 \fBi\fR 表示忽略大小写，例如
+.br
+\fBs/a(.)/\e1x/i:\fR 会把 \fBabABab\fR 变成 \fBbxBxbx\fR。也可使用不同的分隔字符，
+.br
+以避免与模式中的字面斜杠冲突。例如 \fBs|foo/|bar/|:\fR 会把 \fBfoo/\fR 全
+.br
+部替换为 \fBbar/\fR。
+.PP
+多个修饰符可用分号（;）分隔，如
+.br
+\fB#{T;=10:status-left}\fR，它把经 \fBstrftime\fR(3) 展开后的结果字符串限
+.br
+制为至多 10 个字符。
+.PP
+此外，shell 命令输出的最后一行可用 \fB#()\fR 插入。例如 \fB#(uptime)\fR 会
+.br
+插入系统的运行时间。构造格式时，\fBtmux\fR 不会等待 \fB#()\fR 命令完成；它
+.br
+使用同一命令上次运行的结果，若该命令从未运行过则使用占位符。若
+.br
+命令尚未退出，则使用最近一行输出，但状态行每秒至多更新一次。命
+.br
+令通过 \fB/bin/sh\fR 执行，并设置 \fBtmux\fR 全局环境（见 \fB全局与会话环境\fR
+.br
+一节）。
+.PP
+\fBl\fR 表示字符串应按字面解释而不展开。例如
+.br
+\fB#{l:#{?pane_in_mode,yes,no}}\fR 会替换为 \fB#{?pane_in_mode,yes,no}\fR。
+.PP
+下列变量在适用时可用：
+.TP
+.B active_window_index
+会话中活动窗口的索引
+.TP
+.B alternate_on
+若窗格处于备用屏幕则为 1
+.TP
+.B alternate_saved_x
+备用屏幕中保存的光标 X 位置
+.TP
+.B alternate_saved_y
+备用屏幕中保存的光标 Y 位置
+.TP
+.B buffer_created
+缓冲区创建时间
+.TP
+.B buffer_full
+缓冲区的完整内容
+.TP
+.B buffer_name
+缓冲区名称
+.TP
+.B buffer_sample
+缓冲区开头的样本
+.TP
+.B buffer_size
+指定缓冲区的大小（字节）
+.TP
+.B client_activity
+客户端最后活动时间
+.TP
+.B client_cell_height
+客户端每个单元格的高度（像素）
+.TP
+.B client_cell_width
+客户端每个单元格的宽度（像素）
+.TP
+.B client_control_mode
+若客户端处于控制模式则为 1
+.TP
+.B client_created
+客户端创建时间
+.TP
+.B client_discarded
+客户端落后时丢弃的字节数
+.TP
+.B client_flags
+客户端标志列表
+.TP
+.B client_height
+客户端高度
+.TP
+.B client_key_table
+当前键表
+.TP
+.B client_last_session
+客户端上一个会话的名称
+.TP
+.B client_name
+客户端名称
+.TP
+.B client_pid
+客户端进程的 PID
+.TP
+.B client_prefix
+若已按下前缀键则为 1
+.TP
+.B client_readonly
+若客户端为只读则为 1
+.TP
+.B client_session
+客户端所在会话的名称
+.TP
+.B client_termfeatures
+客户端的终端特性（若有）
+.TP
+.B client_termname
+客户端的终端名称
+.TP
+.B client_termtype
+客户端的终端类型（若可用）
+.TP
+.B client_tty
+客户端的伪终端
+.TP
+.B client_uid
+客户端进程的 UID
+.TP
+.B client_user
+客户端进程的用户
+.TP
+.B client_utf8
+若客户端支持 UTF-8 则为 1
+.TP
+.B client_width
+客户端宽度
+.TP
+.B client_written
+写入客户端的字节数
+.TP
+.B command
+正在使用的命令名称（若有）
+.TP
+.B command_list_alias
+列出命令时的命令别名
+.TP
+.B command_list_name
+列出命令时的命令名称
+.TP
+.B command_list_usage
+列出命令时的命令用法
+.TP
+.B config_files
+已加载的配置文件列表
+.TP
+.B cursor_blinking
+若光标闪烁则为 1
+.TP
+.B copy_cursor_hyperlink
+复制模式下光标处的超链接
+.TP
+.B copy_cursor_line
+复制模式下光标所在行
+.TP
+.B copy_cursor_word
+复制模式下光标处的单词
+.TP
+.B copy_cursor_x
+复制模式下光标的 X 位置
+.TP
+.B copy_cursor_y
+复制模式下光标的 Y 位置
+.TP
+.B current_file
+当前配置文件
+.TP
+.B cursor_character
+窗格中光标处的字符
+.TP
+.B cursor_colour
+窗格中光标的颜色
+.TP
+.B cursor_flag
+窗格光标标志
+.TP
+.B cursor_shape
+窗格中光标的形状
+.TP
+.B cursor_very_visible
+若光标处于“非常可见”模式则为 1
+.TP
+.B cursor_x
+窗格中光标的 X 位置
+.TP
+.B cursor_y
+窗格中光标的 Y 位置
+.TP
+.B history_bytes
+窗口历史缓冲区中的字节数
+.TP
+.B history_limit
+窗口历史的最大行数
+.TP
+.B history_size
+历史大小（行数）
+.TP
+.B hook
+正在运行的钩子名称（若有）
+.TP
+.B hook_client
+运行钩子的客户端名称（若有）
+.TP
+.B hook_pane
+运行钩子的窗格 ID（若有）
+.TP
+.B hook_session
+运行钩子的会话 ID（若有）
+.TP
+.B hook_session_name
+运行钩子的会话名称（若有）
+.TP
+.B hook_window
+运行钩子的窗口 ID（若有）
+.TP
+.B hook_window_name
+运行钩子的窗口名称（若有）
+.TP
+.B host
+别名 \fB#H\fR。本机主机名
+.TP
+.B host_short
+别名 \fB#h\fR。本机主机名（不含域名）
+.TP
+.B insert_flag
+窗格插入标志
+.TP
+.B keypad_cursor_flag
+窗格键盘光标标志
+.TP
+.B keypad_flag
+窗格键盘标志
+.TP
+.B last_session_index
+上一个会话的索引
+.TP
+.B last_window_index
+会话中上一个窗口的索引
+.TP
+.B line
+列表中的行号
+.TP
+.B loop_last_flag
+若为 W:、P:、S: 或 L: 循环中的最后一个窗口、窗格、会话、客户端则为 1
+.TP
+.B mouse_all_flag
+窗格鼠标 all 标志
+.TP
+.B mouse_any_flag
+窗格鼠标 any 标志
+.TP
+.B mouse_button_flag
+窗格鼠标按键标志
+.TP
+.B mouse_hyperlink
+鼠标下的超链接（若有）
+.TP
+.B mouse_line
+鼠标下的行（若有）
+.TP
+.B mouse_sgr_flag
+窗格鼠标 SGR 标志
+.TP
+.B mouse_standard_flag
+窗格鼠标标准标志
+.TP
+.B mouse_status_line
+鼠标事件发生的状态行
+.TP
+.B mouse_status_range
+状态行上鼠标事件的区域类型或参数
+.TP
+.B mouse_utf8_flag
+窗格鼠标 UTF-8 标志
+.TP
+.B mouse_word
+鼠标下的单词（若有）
+.TP
+.B mouse_x
+鼠标 X 位置（若有）
+.TP
+.B mouse_y
+鼠标 Y 位置（若有）
+.TP
+.B next_session_id
+下一个新会话的唯一 ID
+.TP
+.B origin_flag
+窗格 origin 标志
+.TP
+.B pane_active
+若为活动窗格则为 1
+.TP
+.B pane_at_bottom
+若窗格位于窗口底部则为 1
+.TP
+.B pane_at_left
+若窗格位于窗口左侧则为 1
+.TP
+.B pane_at_right
+若窗格位于窗口右侧则为 1
+.TP
+.B pane_at_top
+若窗格位于窗口顶部则为 1
+.TP
+.B pane_bg
+窗格背景颜色
+.TP
+.B pane_bottom
+窗格底部位置
+.TP
+.B pane_current_command
+当前命令（若可用）
+.TP
+.B pane_current_path
+当前路径（若可用）
+.TP
+.B pane_dead
+若窗格已死则为 1
+.TP
+.B pane_dead_signal
+已死窗格中进程的退出信号
+.TP
+.B pane_dead_status
+已死窗格中进程的退出状态
+.TP
+.B pane_dead_time
+已死窗格中进程的退出时间
+.TP
+.B pane_fg
+窗格前景颜色
+.TP
+.B pane_format
+若格式用于窗格则为 1
+.TP
+.B pane_height
+窗格高度
+.TP
+.B pane_id
+别名 \fB#D\fR。唯一窗格 ID
+.TP
+.B pane_in_mode
+窗格所处的模式数量
+.TP
+.B pane_index
+别名 \fB#P\fR。窗格索引
+.TP
+.B pane_input_off
+若窗格输入已禁用则为 1
+.TP
+.B pane_key_mode
+该窗格中的扩展按键报告模式
+.TP
+.B pane_last
+若为上一个窗格则为 1
+.TP
+.B pane_left
+窗格左边界
+.TP
+.B pane_marked
+若这是被标记的窗格则为 1
+.TP
+.B pane_marked_set
+若已设置标记窗格则为 1
+.TP
+.B pane_mode
+窗格模式名称（若有）
+.TP
+.B pane_path
+窗格路径（可由应用程序设置）
+.TP
+.B pane_pid
+窗格中第一个进程的 PID
+.TP
+.B pane_pipe
+若窗格正被管道传输则为 1
+.TP
+.B pane_right
+窗格右边界
+.TP
+.B pane_search_string
+复制模式下最后一次搜索字符串
+.TP
+.B pane_start_command
+窗格启动时的命令
+.TP
+.B pane_start_path
+窗格启动时的路径
+.TP
+.B pane_synchronized
+若窗格已同步则为 1
+.TP
+.B pane_tabs
+窗格的制表位
+.TP
+.B pane_title
+别名 \fB#T\fR。窗格标题（可由应用程序设置）
+.TP
+.B pane_top
+窗格顶部
+.TP
+.B pane_tty
+窗格的伪终端
+.TP
+.B pane_unseen_changes
+若处于模式期间窗格有变化则为 1
+.TP
+.B pane_width
+窗格宽度
+.TP
+.B pid
+服务器 PID
+.TP
+.B rectangle_toggle
+若已启用矩形选择则为 1
+.TP
+.B scroll_position
+复制模式下的滚动位置
+.TP
+.B scroll_region_lower
+窗格滚动区域底部
+.TP
+.B scroll_region_upper
+窗格滚动区域顶部
+.TP
+.B search_count
+搜索结果数量
+.TP
+.B search_count_partial
+若搜索计数为部分计数则为 1
+.TP
+.B search_match
+搜索匹配项（若有）
+.TP
+.B search_present
+若在复制模式中已开始搜索则为 1
+.TP
+.B selection_active
+若复制模式下已开始选择且随光标变化则为 1
+.TP
+.B selection_end_x
+选择终点的 X 位置
+.TP
+.B selection_end_y
+选择终点的 Y 位置
+.TP
+.B selection_present
+若在复制模式中已开始选择则为 1
+.TP
+.B selection_start_x
+选择起点的 X 位置
+.TP
+.B selection_start_y
+选择起点的 Y 位置
+.TP
+.B server_sessions
+会话数量
+.TP
+.B session_active
+若会话活动则为 1
+.TP
+.B session_activity
+会话最后活动时间
+.TP
+.B session_activity_flag
+若会话中任一窗口有活动则为 1
+.TP
+.B session_alerts
+有告警的窗口索引列表
+.TP
+.B session_attached
+会话附加的客户端数量
+.TP
+.B session_attached_list
+会话附加的客户端列表
+.TP
+.B session_bell_flag
+若会话中任一窗口有响铃则为 1
+.TP
+.B session_created
+会话创建时间
+.TP
+.B session_format
+若格式用于会话则为 1
+.TP
+.B session_group
+会话组名称
+.TP
+.B session_group_attached
+组中会话所附加的客户端数量
+.TP
+.B session_group_attached_list
+组中会话所附加的客户端列表
+.TP
+.B session_group_list
+组中的会话列表
+.TP
+.B session_group_many_attached
+若有多客户端附加到组中会话则为 1
+.TP
+.B session_group_size
+会话组大小
+.TP
+.B session_grouped
+若会话在组中则为 1
+.TP
+.B session_id
+唯一会话 ID
+.TP
+.B session_index
+会话索引
+.TP
+.B session_last_attached
+会话最后附加时间
+.TP
+.B session_many_attached
+若有多客户端附加则为 1
+.TP
+.B session_marked
+若该会话包含被标记的窗格则为 1
+.TP
+.B session_name
+别名 \fB#S\fR。会话名称
+.TP
+.B session_path
+会话的工作目录
+.TP
+.B session_silence_flag
+若会话中任一窗口有静默告警则为 1
+.TP
+.B session_stack
+按最近使用顺序排列的窗口索引
+.TP
+.B session_windows
+会话中的窗口数量
+.TP
+.B socket_path
+服务器套接字路径
+.TP
+.B sixel_support
+若服务器支持 SIXEL 则为 1
+.TP
+.B start_time
+服务器启动时间
+.TP
+.B uid
+服务器 UID
+.TP
+.B user
+服务器用户
+.TP
+.B version
+服务器版本
+.TP
+.B window_active
+若窗口活动则为 1
+.TP
+.B window_active_clients
+查看该窗口的客户端数量
+.TP
+.B window_active_clients_list
+查看该窗口的客户端列表
+.TP
+.B window_active_sessions
+以该窗口为活动窗口的会话数量
+.TP
+.B window_active_sessions_list
+以该窗口为活动窗口的会话列表
+.TP
+.B window_activity
+窗口最后活动时间
+.TP
+.B window_activity_flag
+若窗口有活动则为 1
+.TP
+.B window_bell_flag
+若窗口有响铃则为 1
+.TP
+.B window_bigger
+若窗口大于客户端则为 1
+.TP
+.B window_cell_height
+每个单元格的高度（像素）
+.TP
+.B window_cell_width
+每个单元的宽度（像素）
+.TP
+.B window_end_flag
+若窗口的索引最高，则为 1
+.TP
+.B window_flags
+窗口标志，其中 \fB#\fR 以 \fB##\fR 转义（别名 \fB#F\fR）
+.TP
+.B window_format
+若格式用于窗口，则为 1
+.TP
+.B window_height
+窗口高度
+.TP
+.B window_id
+窗口的唯一 ID
+.TP
+.B window_index
+窗口的索引（别名 \fB#I\fR）
+.TP
+.B window_last_flag
+若窗口是最后使用的，则为 1
+.TP
+.B window_layout
+窗口布局描述，忽略已缩放的窗格
+.TP
+.B window_linked
+若窗口跨会话链接，则为 1
+.TP
+.B window_linked_sessions
+此窗口链接到的会话数
+.TP
+.B window_linked_sessions_list
+此窗口链接到的会话列表
+.TP
+.B window_marked_flag
+若窗口包含标记的窗格，则为 1
+.TP
+.B window_name
+窗口名称（别名 \fB#W\fR）
+.TP
+.B window_offset_x
+窗口大于客户端时，进入窗口的 X 偏移
+.TP
+.B window_offset_y
+窗口大于客户端时，进入窗口的 Y 偏移
+.TP
+.B window_panes
+窗口中的窗格数
+.TP
+.B window_raw_flags
+窗口标志，不做任何转义
+.TP
+.B window_silence_flag
+若窗口有静默提醒，则为 1
+.TP
+.B window_stack_index
+在会话最近使用栈中的索引
+.TP
+.B window_start_flag
+若窗口的索引最低，则为 1
+.TP
+.B window_visible_layout
+窗口布局描述，兼顾已缩放的窗格
+.TP
+.B window_width
+窗口宽度
+.TP
+.B window_zoomed_flag
+若窗口已缩放，则为 1
+.TP
+.B wrap_flag
+窗格换行标志
+.SH "样式"
+\fBtmux\fR 提供多种选项，用来指定界面各部分的
+颜色与属性，例如状态行的 \fBstatus-style\fR。
+此外，还可以在格式选项（如 \fBstatus-left\fR）
+中嵌入样式，办法是用 \fB#[\fR 与 \fB]\fR
+把样式括起来。
+.PP
+样式可以是单个词 \fBdefault\fR，表示默认样式
+（它可能来自某个选项，例如状态行的
+\fBstatus-style\fR）；也可以是由空格或逗号
+分隔的下列各项组成的列表：
+.TP
+.B fg=colour
+设置前景色。颜色可以是：\fBblack\fR、
+\fBred\fR、\fBgreen\fR、\fByellow\fR、\fBblue\fR、
+\fBmagenta\fR、\fBcyan\fR、\fBwhite\fR；
+若终端支持，还有明亮变体 \fBbrightblack\fR、
+\fBbrightred\fR 等；256 色集中的 \fBcolour0\fR
+到 \fBcolour255\fR；\fBdefault\fR 表示默认颜色；
+\fBterminal\fR 表示终端的默认颜色；
+或十六进制 RGB 串，如 \fB#ffffff\fR。
+.TP
+.B bg=colour
+设置背景色。
+.TP
+.B us=colour
+设置下划线颜色。
+.TP
+.B none
+不设置任何属性（关闭所有活动属性）。
+.TP
+.B acs
+以及 \fBbright\fR（或 \fBbold\fR）、\fBdim\fR、
+\fBunderscore\fR、\fBblink\fR、\fBreverse\fR、
+\fBhidden\fR、\fBitalics\fR、\fBoverline\fR、
+\fBstrikethrough\fR、\fBdouble-underscore\fR、
+\fBcurly-underscore\fR、\fBdotted-underscore\fR、
+\fBdashed-underscore\fR：设置一个属性。
+任一属性前都可以加 \fBno\fR 前缀以取消该属性。
+\fBacs\fR 是终端的替代字符集。
+.TP
+.B align=left
+把文本左对齐；\fBalign=centre\fR 居中，
+\fBalign=right\fR 右对齐，\fBnoalign\fR
+则取消对齐。仅在适当的情况下才对齐到
+可用空间。
+.TP
+.B fill=colour
+在适当的情况下，用背景色填充可用空间。
+.TP
+.B list=on
+\fBlist=focus\fR、\fBlist=left-marker\fR、
+\fBlist=right-marker\fR、\fBnolist\fR：
+标记 \fBstatus-format\fR 选项中窗口列表
+各组成部分的位置：\fBlist=on\fR 标记列表的
+起点；\fBlist=focus\fR 是整份列表放不进
+可用空间时应保持聚焦的部分（通常是当前
+窗口）；\fBlist=left-marker\fR 与
+\fBlist=right-marker\fR 标记空间不足、列表
+左端或右端有内容被裁掉时用来提示的文本。
+.TP
+.B noattr
+不从默认样式复制属性。
+.TP
+.B push-default
+与 \fBpop-default\fR：把当前的颜色与属性存为
+默认，或恢复到前一个默认。\fBpush-default\fR
+会影响此后对 \fBdefault\fR 一词的任何使用，
+直到出现 \fBpop-default\fR 为止。只能压入
+一个默认（每次 \fBpush-default\fR 都会替换
+先前保存的默认）。
+.TP
+.B range=left
+\fBrange=right\fR、\fBrange=session|X\fR、
+\fBrange=window|X\fR、\fBrange=pane|X\fR、
+\fBrange=user|X\fR、\fBnorange\fR：
+在 \fBstatus-format\fR 选项中标记供鼠标
+事件使用的区域。当鼠标事件发生在
+\fBrange=left\fR 或 \fBrange=right\fR 区域时，
+会触发 \fBStatusLeft\fR 与 \fBStatusRight\fR
+键绑定。
+.PP
+\fBrange=session|X\fR、\fBrange=window|X\fR
+与 \fBrange=pane|X\fR 分别是会话、窗口或
+窗格的区域。它们用 \fBX\fR 参数给出的目标
+会话、窗口或窗格触发 \fBStatus\fR 鼠标键。
+\fBX\fR 是会话 ID、当前会话中的窗口索引或
+窗格 ID。对这些区域，格式变量
+\fBmouse_status_range\fR 会被设为
+\fBsession\fR、\fBwindow\fR 或 \fBpane\fR。
+.PP
+\fBrange=user|X\fR 是用户自定义的区域；
+它触发 \fBStatus\fR 鼠标键。参数 \fBX\fR
+可在格式变量 \fBmouse_status_range\fR 中
+取得。\fBX\fR 的长度最多 15 字节。
+.TP
+.B set-default
+把当前的颜色与属性设为默认，覆盖先前的
+默认。先前的默认无法恢复。
+.PP
+例如：
+.RS
+.nf
+fg=yellow bold underscore blink
+bg=black,fg=default,noreverse
+.fi
+.RE
+.SH "名称与标题"
+\fBtmux\fR 区分名称（name）与标题（title）。
+窗口与会话都有名称，名称可用于在目标中
+指定它们，并显示在状态行和各种列表中：
+名称是 \fBtmux\fR 对窗口或会话的标识符。
+只有窗格有标题。窗格的标题通常由窗格内
+运行的程序通过转义序列设置（如同它在
+\fBX\fR(7) 中设置 \fBxterm\fR(1) 的窗口标题
+那样）。窗口本身没有标题——窗口的标题
+就是其活动窗格的标题。\fBtmux\fR 本身也可以
+设置客户端所在终端的标题，参见
+\fBset-titles\fR 选项。
+.PP
+会话的名称用 \fBnew-session\fR 与
+\fBrename-session\fR 命令设置。窗口的名称
+可由下列方式之一设置：
+.IP "1." 4
+命令参数（例如 \fBnew-window\fR 或
+\fBnew-session\fR 的 \fB\-n\fR）。
+.IP "2." 4
+转义序列（若开启 \fBallow-rename\fR 选项）：
+.RS
+.nf
+$ printf \(aq\e033kWINDOW_NAME\e033\e\e\(aq
+.fi
+.RE
+.IP "3." 4
+自动重命名，即把名称设为窗口的活动窗格中
+正在运行的命令。参见 \fBautomatic-rename\fR
+选项。
+.PP
+窗格首次创建时，其标题是主机名。窗格的
+标题可以通过标题设置转义序列设置，例如：
+.RS
+.nf
+$ printf \(aq\e033]2;My Title\e033\e\e\(aq
+.fi
+.RE
+.PP
+也可以用 \fBselect-pane\fR 的 \fB\-T\fR 命令
+修改。
+.SH "全局环境与会话环境"
+服务器启动时，\fBtmux\fR 把环境复制到
+\fI全局环境\fR中；此外，每个会话还有一个
+\fI会话环境\fR。创建窗口时，会话环境与
+全局环境会合并。若某个变量在两者中都
+存在，则使用会话环境中的值。合并的结果
+就是传给新进程的初始环境。
+.PP
+\fBupdate-environment\fR 会话选项可用于在
+创建新会话或重新附加旧会话时，从客户端
+更新会话环境。\fBtmux\fR 还会用一些内部
+信息初始化 \fBTMUX\fR 变量，以便从内部
+执行命令；并用 \fBscreen\fR 的正确终端
+设置初始化 \fBTERM\fR 变量。
+.PP
+会话环境与全局环境中的变量都可以标记为
+隐藏。隐藏变量不会传入新进程的环境，
+而只能由 \fBtmux\fR 自身使用（例如在格式中，
+参见“格式”章节）。
+.PP
+用于修改和查看环境的命令如下：
+.TP
+.B set-environment
+[\fB\-Fhgru\fR] [\fB\-t\fR \fItarget\-session\fR]
+\fIvariable\fR [\fIvalue\fR]
+.br
+（别名：\fBsetenv\fR）
+.br
+设置或取消设置一个环境变量。
+若使用 \fB\-g\fR，则改动在全局环境中进行；
+否则改动作用于 \fItarget-session\fR 的
+会话环境。若给出 \fB\-F\fR，则 \fIvalue\fR
+作为格式展开。\fB\-u\fR 标志取消设置变量。
+\fB\-r\fR 表示在启动新进程之前把该变量从
+环境中移除。\fB\-h\fR 把变量标记为隐藏。
+.TP
+.B show-environment
+[\fB\-hgs\fR] [\fB\-t\fR \fItarget\-session\fR]
+[\fIvariable\fR]
+.br
+（别名：\fBshowenv\fR）
+.br
+显示 \fItarget-session\fR 的环境，或用
+\fB\-g\fR 显示全局环境。若省略 \fIvariable\fR，
+则显示所有变量。已从环境中移除的变量
+前面带有 \fB\-\fR 前缀。若使用 \fB\-s\fR，
+输出会格式化为一组 Bourne shell 命令。
+\fB\-h\fR 显示隐藏变量（默认省略）。
+.SH "状态行"
+\fBtmux\fR 包含一个可选的状态行，显示在
+每个终端的最后一行。
+.PP
+默认情况下，状态行是启用的，高度为一行
+（可用 \fBstatus\fR 会话选项禁用，或设为
+多行），从左到右依次包含：方括号中的当前
+会话名称；窗口列表；双引号中的活动窗格
+标题；以及时间和日期。
+.PP
+状态行的每一行由 \fBstatus-format\fR 选项
+配置。默认值由三部分组成：可配置的左侧与
+右侧区段（其中可包含动态内容，如时间或
+shell 命令的输出，参见下面的 \fBstatus-left\fR、
+\fBstatus-left-length\fR、\fBstatus-right\fR
+与 \fBstatus-right-length\fR 选项），以及
+中间的窗口列表。默认情况下，窗口列表按
+索引升序列出当前会话中存在的窗口的索引、
+名称和（若有）标志。它可以用
+\fBwindow-status-format\fR 与
+\fBwindow-status-current-format\fR 选项定制。
+标志是附加在窗口名后的下列符号之一：
+.TP
+.B *
+表示当前窗口。
+.TP
+.B \-
+标记上一个窗口（先前选中的窗口）。
+.TP
+.B #
+已监视窗口活动，且检测到活动。
+.TP
+.B \&!
+已监视窗口响铃，且窗口中发生过响铃。
+.TP
+.B \[ti]
+窗口在 \fBmonitor-silence\fR 间隔内一直静默。
+.TP
+.B M
+窗口包含标记的窗格。
+.TP
+.B Z
+窗口的活动窗格已缩放。
+.PP
+\fB#\fR 符号与 \fBmonitor-activity\fR 窗口
+选项有关。若存在提醒（响铃、活动或静默），
+窗口名会以反显颜色显示。
+.PP
+状态行的颜色与属性可以配置：整条状态行用
+\fBstatus-style\fR 会话选项，单个窗口用
+\fBwindow-status-style\fR 窗口选项。
+.PP
+状态行在内容变化时按间隔自动刷新，刷新
+间隔可由 \fBstatus-interval\fR 会话选项控制。
+.PP
+与状态行相关的命令如下：
+.TP
+.B clear-prompt-history
+[\fB\-T\fR \fIprompt\-type\fR]
+.br
+（别名：\fBclearphist\fR）
+.br
+清除 \fIprompt-type\fR 类型的提示符历史。
+若省略 \fB\-T\fR，则清除所有类型的历史。
+\fIprompt-type\fR 的可取值参见
+\fBcommand-prompt\fR。
+.TP
+.B command-prompt
+[\fB\-1bFiklN\fR] [\fB\-I\fR \fIinputs\fR]
+[\fB\-p\fR \fIprompts\fR]
+[\fB\-t\fR \fItarget\-client\fR]
+[\fB\-T\fR \fIprompt\-type\fR]
+[\fItemplate\fR]
+.br
+在客户端中打开命令提示符。可在 \fBtmux\fR
+内部用它交互式执行命令。
+.PP
+若给出 \fItemplate\fR，则把它用作命令。
+使用 \fB\-F\fR 时，\fItemplate\fR 作为格式展开。
+.PP
+若给出 \fB\-I\fR，\fIinputs\fR 是逗号分隔的
+列表，依次给出每个提示符的初始文本。若给出
+\fB\-p\fR，\fIprompts\fR 是逗号分隔的提示符
+列表，按顺序显示；否则只显示一个提示符，
+它由 \fItemplate\fR 构造（若给出），否则由
+\fB:\fR 构造。\fB\-l\fR 禁用按逗号拆分
+\fIinputs\fR 与 \fIprompts\fR，把它们按字面
+处理。
+.PP
+命令执行之前，字符串 \fB%%\fR 的第一次出现
+以及所有 \fB%1\fR 都被第一个提示符的响应
+替换，所有 \fB%2\fR 被第二个提示符的响应
+替换，后续提示符依此类推。最多可替换九个
+提示符响应（\fB%1\fR 到 \fB%9\fR）。\fB%%%\fR
+与 \fB%%\fR 类似，但其中的引号会被转义。
+.PP
+\fB\-1\fR 使提示符只接受一次按键，此时得到
+的输入是单个字符。\fB\-k\fR 与 \fB\-1\fR
+类似，但按键会被转换为键名。\fB\-N\fR 使
+提示符只接受数字按键。\fB\-i\fR 使命令在
+提示符输入每次变化时执行，而不是在用户
+退出命令提示符时才执行。
+.PP
+\fB\-T\fR 告诉 \fBtmux\fR 提示符的类型。
+这会影响按下 \fBTab\fR 时提供哪些补全内容。
+可用的类型有：\fBcommand\fR、\fBsearch\fR、
+\fBtarget\fR 与 \fBwindow-target\fR。
+.PP
+下列按键在命令提示符中有特殊含义，具体
+取决于 \fBstatus-keys\fR 选项的值：
+.TP
+.B 取消命令提示符
+vi：\fBq\fR；emacs：\fBEscape\fR
+.TP
+.B 从光标删除到词首
+emacs：\fBC-w\fR
+.TP
+.B 删除整条命令
+vi：\fBd\fR；emacs：\fBC-u\fR
+.TP
+.B 从光标删除到末尾
+vi：\fBD\fR；emacs：\fBC-k\fR
+.TP
+.B 执行命令
+vi：\fBEnter\fR；emacs：\fBEnter\fR
+.TP
+.B 从历史中取下一条命令
+emacs：\fBDown\fR
+.TP
+.B 从历史中取上一条命令
+emacs：\fBUp\fR
+.TP
+.B 插入粘贴缓冲区顶部内容
+vi：\fBp\fR；emacs：\fBC-y\fR
+.TP
+.B 查找补全
+vi：\fBTab\fR；emacs：\fBTab\fR
+.TP
+.B 光标左移
+vi：\fBh\fR；emacs：\fBLeft\fR
+.TP
+.B 光标右移
+vi：\fBl\fR；emacs：\fBRight\fR
+.TP
+.B 光标移到末尾
+vi：\fB$\fR；emacs：\fBC-e\fR
+.TP
+.B 光标移到下一个词
+vi：\fBw\fR；emacs：\fBM-f\fR
+.TP
+.B 光标移到上一个词
+vi：\fBb\fR；emacs：\fBM-b\fR
+.TP
+.B 光标移到开头
+vi：\fB0\fR；emacs：\fBC-a\fR
+.TP
+.B 交换字符
+emacs：\fBC-t\fR
+.PP
+使用 \fB\-b\fR 时，提示符在后台显示，调用
+它的客户端在提示符关闭之前不会退出。
+.TP
+.B confirm-before
+[\fB\-by\fR] [\fB\-c\fR \fIconfirm\-key\fR]
+[\fB\-p\fR \fIprompt\fR]
+[\fB\-t\fR \fItarget\-client\fR] \fIcommand\fR
+.br
+（别名：\fBconfirm\fR）
+.br
+在执行 \fIcommand\fR 之前请求确认。若给出
+\fB\-p\fR，\fIprompt\fR 是要显示的提示符；
+否则由 \fIcommand\fR 构造提示符。它可以包含
+\fBstatus-left\fR 选项支持的特殊字符序列。
+使用 \fB\-b\fR 时，提示符在后台显示，调用
+它的客户端在提示符关闭之前不会退出。
+\fB\-y\fR 把提示符的默认行为（仅按
+\fBEnter\fR 时）改为执行命令。\fB\-c\fR 把
+确认键改为 \fIconfirm-key\fR，默认为
+\fBy\fR。
+.TP
+.B display-menu
+[\fB\-OM\fR] [\fB\-b\fR \fIborder\-lines\fR]
+[\fB\-c\fR \fItarget\-client\fR]
+[\fB\-C\fR \fIstarting\-choice\fR]
+[\fB\-H\fR \fIselected\-style\fR]
+[\fB\-s\fR \fIstyle\fR]
+[\fB\-S\fR \fIborder\-style\fR]
+[\fB\-t\fR \fItarget\-pane\fR]
+[\fB\-T\fR \fItitle\fR]
+[\fB\-x\fR \fIposition\fR]
+[\fB\-y\fR \fIposition\fR]
+\fIname\fR \fIkey\fR \fIcommand\fR
+[\fIname\fR \fIkey\fR \fIcommand\fR ...]
+.br
+（别名：\fBmenu\fR）
+.br
+在 \fItarget-client\fR 上显示菜单。
+\fItarget-pane\fR 为从菜单中运行的任何命令
+提供目标。
+.PP
+菜单以一系列参数给出：第一是菜单项的名称，
+第二是键快捷方式（没有则为空），第三是选中
+该菜单项时要运行的命令。名称与命令都是格式，
+参见“格式”和“样式”章节。若名称以连字符
+（\fB\-\fR）开头，则该菜单项被禁用（以暗淡
+样式显示），且不能被选择。名称可以为空，
+表示一条分隔线，此时应同时省略键与命令。
+.PP
+\fB\-b\fR 设置绘制菜单边框所用的字符类型。
+\fIborder-lines\fR 的可能取值参见
+\fBpopup-border-lines\fR。
+.PP
+\fB\-H\fR 设置选中菜单项的样式（参见
+“样式”章节）。
+.PP
+\fB\-s\fR 设置菜单的样式，\fB\-S\fR 设置菜单
+边框的样式（参见“样式”章节）。
+.PP
+\fB\-T\fR 是菜单标题的格式（参见“格式”章节）。
+.PP
+\fB\-C\fR 设置默认选中的菜单项，前提是菜单
+未绑定到鼠标键绑定。
+.PP
+\fB\-x\fR 与 \fB\-y\fR 给出菜单的位置。两者
+都可以是行号或列号，也可以是下列特殊值
+之一：
+.TP
+.B C
+\fB\-x\fR 与 \fB\-y\fR 均可；终端中央。
+.TP
+.B R
+仅 \fB\-x\fR；终端右侧。
+.TP
+.B P
+两者均可；窗格的左下角。
+.TP
+.B M
+两者均可；鼠标位置。
+.TP
+.B W
+两者均可；窗口在状态行上的位置。
+.TP
+.B S
+仅 \fB\-y\fR；状态行的上一行或下一行。
+.PP
+也可以是一个格式，展开时还包含下列额外
+变量：
+.TP
+.B popup_centre_x
+客户端中水平居中
+.TP
+.B popup_centre_y
+客户端中垂直居中
+.TP
+.B popup_height
+菜单或弹出框的高度
+.TP
+.B popup_mouse_bottom
+鼠标所在位置的下边界
+.TP
+.B popup_mouse_centre_x
+以鼠标为中心的水平位置
+.TP
+.B popup_mouse_centre_y
+以鼠标为中心的垂直位置
+.TP
+.B popup_mouse_top
+鼠标所在位置的上边界
+.TP
+.B popup_mouse_x
+鼠标的 X 位置
+.TP
+.B popup_mouse_y
+鼠标的 Y 位置
+.TP
+.B popup_pane_bottom
+窗格的下边界
+.TP
+.B popup_pane_left
+窗格的左边界
+.TP
+.B popup_pane_right
+窗格的右边界
+.TP
+.B popup_pane_top
+窗格的上边界
+.TP
+.B popup_status_line_y
+状态行的上方或下方
+.TP
+.B popup_width
+菜单或弹出框的宽度
+.TP
+.B popup_window_status_line_x
+状态行中窗口所在位置的横坐标
+.TP
+.B popup_window_status_line_y
+在状态行中显示该窗口的位置
+.PP
+每个菜单由若干菜单项组成，每项后面跟着
+显示在方括号中的键快捷方式。若菜单太大，
+放不进终端，则不会显示。按对应的键快捷
+方式即可选择该项。若启用了鼠标，且菜单是
+由鼠标键绑定打开的，则选中某项时释放鼠标
+键会选择该项，未选中任何项就释放鼠标键会
+关闭菜单。\fB\-O\fR 改变这一行为，使得未
+选中任何项时释放鼠标键不会关闭菜单，而
+必须单击鼠标键来选择项。
+.PP
+\fB\-M\fR 告诉 \fBtmux\fR 该菜单应处理鼠标
+事件；默认只有由鼠标键绑定打开的菜单才
+这样做。
+.PP
+菜单中可用的按键如下：
+.TP
+.B Enter
+选择选中的项
+.TP
+.B Up
+选择上一项
+.TP
+.B Down
+选择下一项
+.TP
+.B q
+退出菜单
+.TP
+.B display-message
+[\fB\-aCIlNpv\fR]
+[\fB\-c\fR \fItarget\-client\fR]
+[\fB\-d\fR \fIdelay\fR]
+[\fB\-t\fR \fItarget\-pane\fR] [\fImessage\fR]
+.br
+（别名：\fBdisplay\fR）
+.br
+显示一条消息。若给出 \fB\-p\fR，输出打印到
+stdout，否则显示在 \fItarget-client\fR 的
+状态行中，最多持续 \fIdelay\fR 毫秒。若未
+给出 \fIdelay\fR，则使用 \fBdisplay-time\fR
+选项；延迟为零表示等待一次按键。\fBN\fR
+忽略按键，只在延迟结束后关闭。若给出
+\fB\-C\fR，则在显示消息期间窗格会继续更新。
+若给出 \fB\-l\fR，\fImessage\fR 按原样打印。
+否则 \fImessage\fR 是格式，其说明见“格式”
+章节；若给出 \fB\-t\fR，则从 \fItarget-pane\fR
+取信息，否则从活动窗格取。
+.PP
+\fB\-v\fR 在解析格式时打印详细日志，
+\fB\-a\fR 列出格式变量及其值。
+.PP
+\fB\-I\fR 把从 stdin 读取的任何输入转发给
+\fItarget-pane\fR 给出的空窗格。
+.TP
+.B display-popup
+[\fB\-BCEkN\fR] [\fB\-b\fR \fIborder\-lines\fR]
+[\fB\-c\fR \fItarget\-client\fR]
+[\fB\-d\fR \fIstart\-directory\fR]
+[\fB\-e\fR \fIenvironment\fR]
+[\fB\-h\fR \fIheight\fR] [\fB\-s\fR \fIstyle\fR]
+[\fB\-S\fR \fIborder\-style\fR]
+[\fB\-t\fR \fItarget\-pane\fR]
+[\fB\-T\fR \fItitle\fR] [\fB\-w\fR \fIwidth\fR]
+[\fB\-x\fR \fIposition\fR]
+[\fB\-y\fR \fIposition\fR]
+[\fIshell\-command\fR [\fIargument\fR ...]]
+.br
+（别名：\fBpopup\fR）
+.br
+在 \fItarget-client\fR 上显示一个弹出框，
+其中运行 \fIshell-command\fR（省略时为
+\fIdefault-command\fR）。弹出框是绘制在所有
+窗格之上的矩形框。弹出框存在期间窗格不会
+更新。若该命令在已有的弹出框内运行，则
+修改那个弹出框。此时只接受 \fB\-b\fR、
+\fB\-B\fR、\fB\-C\fR、\fB\-E\fR、\fB\-EE\fR、
+\fB\-K\fR、\fB\-N\fR、\fB\-s\fR 与 \fB\-S\fR
+选项；其他选项均被忽略。
+.PP
+\fB\-E\fR 在 \fIshell-command\fR 退出时自动
+关闭弹出框。两个 \fB\-E\fR 则仅在
+\fIshell-command\fR 成功退出时才关闭弹出框。
+\fB\-k\fR 允许用任意键关闭弹出框，而不仅
+限于 \fBEscape\fR 或 \fBC-c\fR。
+.PP
+\fB\-x\fR 与 \fB\-y\fR 给出弹出框的位置，
+含义与 \fBdisplay-menu\fR 命令相同。
+\fB\-w\fR 与 \fB\-h\fR 给出宽度和高度——两者
+都可以是百分比（后跟 \fB%\fR）。若省略，
+则使用终端尺寸的一半。
+.PP
+\fB\-B\fR 不为弹出框加边框。
+.PP
+\fB\-b\fR 设置绘制弹出框边框所用的字符类型。
+指定 \fB\-B\fR 时会忽略 \fB\-b\fR 选项。
+\fIborder-lines\fR 的可能取值参见
+\fBpopup-border-lines\fR。
+.PP
+\fB\-s\fR 设置弹出框的样式，\fB\-S\fR 设置
+弹出框边框的样式（参见“样式”章节）。
+.PP
+\fB\-e\fR 的形式为 \fBVARIABLE=value\fR，
+为弹出框设置环境变量；可以多次指定。
+.PP
+\fB\-T\fR 是弹出框标题的格式（参见“格式”
+章节）。
+.PP
+\fB\-C\fR 标志关闭该客户端上的任何弹出框。
+.PP
+\fB\-N\fR 禁用先前指定的 \fB\-E\fR、
+\fB\-EE\fR 或 \fB\-k\fR 选项。
+.TP
+\fBshow\-prompt\-history\fR [\fB\-T\fR \fIprompt\-type\fR]
+.RS
+\fI(别名: showphist)\fR
+.PP
+显示提示类型 \fIprompt\-type\fR 的状态提示历史。
+如果省略 \fB\-T\fR，则显示所有类型的历史。
+\fIprompt\-type\fR 的可能取值参见 \fBcommand\-prompt\fR。
+.RE
+.SH "缓冲区"
+tmux 维护一组具名的粘贴缓冲区（paste buffer）。
+每个缓冲区既可以显式命名，也可以自动命名。
+显式命名的缓冲区在创建时由 \fBset\-buffer\fR 或
+\fBload\-buffer\fR 命令命名，也可以用 \fBset\-buffer\fR
+\fB\-n\fR 重命名自动命名的缓冲区。
+自动命名的缓冲区会得到 \fBbuffer0001\fR、
+\fBbuffer0002\fR 之类的名称，依此类推。
+当达到 \fBbuffer\-limit\fR 选项的上限时，
+最旧的自动命名缓冲区会被删除。
+显式命名的缓冲区不受 \fBbuffer\-limit\fR 限制，
+可以用 \fBdelete\-buffer\fR 命令删除。
+.PP
+可以用 \fBcopy\-mode\fR 或 \fBset\-buffer\fR、
+\fBload\-buffer\fR 命令添加缓冲区，并用
+\fBpaste\-buffer\fR 命令将其粘贴到窗口中。
+如果使用缓冲区命令时未指定缓冲区，
+则假定使用最近添加的自动命名缓冲区。
+.PP
+每个窗口还维护一个可配置的历史缓冲区。
+默认最多保留 2000 行；这个上限可以用
+\fBhistory\-limit\fR 选项修改（参见上文的
+\fBset\-option\fR 命令）。
+.PP
+缓冲区命令如下：
+.TP
+\fBchoose\-buffer\fR
+.RS 4
+[\fB\-NryZ\fR] [\fB\-F\fR \fIformat\fR] [\fB\-f\fR \fIfilter\fR]
+.br
+[\fB\-K\fR \fIkey\-format\fR] [\fB\-O\fR \fIsort\-order\fR]
+.br
+[\fB\-t\fR \fItarget\-pane\fR] [\fItemplate\fR]
+.PP
+将窗格置入缓冲区模式，此时可以从列表中
+交互选择缓冲区。每个缓冲区显示为一行。
+左侧方括号内显示快捷键，可以直接选择；
+也可以用下列按键浏览列表，选择或操作条目。
+\fB\-Z\fR 放大窗格。
+\fB\-y\fR 禁用所有确认提示。
+.PP
+缓冲区模式下可使用以下按键：
+.TP
+\fBEnter\fR
+粘贴所选缓冲区。
+.TP
+\fBUp\fR
+选择上一个缓冲区。
+.TP
+\fBDown\fR
+选择下一个缓冲区。
+.TP
+\fBC\-s\fR
+按名称或内容搜索。
+.TP
+\fBn\fR
+向前重复上次搜索。
+.TP
+\fBN\fR
+向后重复上次搜索。
+.TP
+\fBt\fR
+切换缓冲区是否被标记。
+.TP
+\fBT\fR
+取消所有缓冲区的标记。
+.TP
+\fBC\-t\fR
+标记所有缓冲区。
+.TP
+\fBp\fR
+粘贴所选缓冲区。
+.TP
+\fBP\fR
+粘贴带标记的缓冲区。
+.TP
+\fBd\fR
+删除所选缓冲区。
+.TP
+\fBD\fR
+删除带标记的缓冲区。
+.TP
+\fBe\fR
+在编辑器中打开缓冲区。
+.TP
+\fBf\fR
+输入用于过滤条目的格式。
+.TP
+\fBO\fR
+更改排序字段。
+.TP
+\fBr\fR
+反转排序顺序。
+.TP
+\fBv\fR
+切换预览。
+.TP
+\fBq\fR
+退出模式。
+.PP
+选定缓冲区后，\fItemplate\fR 中的 \fB%%\fR
+会被替换为缓冲区名，结果作为命令执行。
+如果没有给出 \fItemplate\fR，则使用
+"\fBpaste\-buffer \-p \-b \&'%%\&'\fR"。
+.PP
+\fB\-O\fR 指定初始排序字段：\fBtime\fR（创建时间）、
+\fBname\fR 或 \fBsize\fR 之一。
+\fB\-r\fR 反转排序顺序。
+\fB\-f\fR 指定初始过滤器：过滤器是一个格式，
+如果其值为零，则列表中的条目不显示，
+否则显示。如果过滤器会使列表为空，则忽略它。
+\fB\-F\fR 指定列表中每个条目的格式，
+\fB\-K\fR 指定每个快捷键的格式；
+二者对每一行各求值一次。
+\fB\-N\fR 启动时不显示预览。
+此命令仅在至少有一个客户端连接时有效。
+.RE
+.TP
+\fBclear\-history\fR [\fB\-H\fR] [\fB\-t\fR \fItarget\-pane\fR]
+.RS
+\fI(别名: clearhist)\fR
+.PP
+移除并释放指定窗格的历史。
+\fB\-H\fR 还会移除所有超链接。
+.RE
+.TP
+\fBdelete\-buffer\fR [\fB\-b\fR \fIbuffer\-name\fR]
+.RS
+\fI(别名: deleteb)\fR
+.PP
+删除名为 \fIbuffer\-name\fR 的缓冲区；
+如果未指定，则删除最近添加的自动命名缓冲区。
+.RE
+.TP
+\fBlist\-buffers\fR [\fB\-F\fR \fIformat\fR] [\fB\-f\fR \fIfilter\fR]
+.RS
+\fI(别名: lsb)\fR
+.PP
+列出全局缓冲区。
+\fB\-F\fR 指定每行的格式，\fB\-f\fR 指定过滤器。
+只显示过滤器为真的缓冲区。
+参见 \fBFORMATS\fR 节。
+.RE
+.TP
+\fBload\-buffer\fR
+.RS 4
+[\fB\-w\fR] [\fB\-b\fR \fIbuffer\-name\fR]
+.br
+[\fB\-t\fR \fItarget\-client\fR] \fIpath\fR
+.PP
+\fI(别名: loadb)\fR
+.PP
+从 \fIpath\fR 加载指定粘贴缓冲区的内容。
+如果给出 \fB\-w\fR，还会尽可能通过
+\fBxterm\fR(1) 转义序列将缓冲区发送到
+\fItarget\-client\fR 的剪贴板。
+如果 \fIpath\fR 为 \fB\-\fR，则从标准输入读取内容。
+.RE
+.TP
+\fBpaste\-buffer\fR
+.RS 4
+[\fB\-dpr\fR] [\fB\-b\fR \fIbuffer\-name\fR]
+.br
+[\fB\-s\fR \fIseparator\fR] [\fB\-t\fR \fItarget\-pane\fR]
+.PP
+\fI(别名: pasteb)\fR
+.PP
+将粘贴缓冲区的内容插入指定窗格。
+如果未指定，则粘贴到当前窗格。
+使用 \fB\-d\fR 时，同时删除该粘贴缓冲区。
+输出时，粘贴缓冲区中的换行符（LF）
+会被替换为分隔符，默认是回车（CR）。
+可以用 \fB\-s\fR 标志指定自定义分隔符。
+\fB\-r\fR 标志表示不做替换
+（等价于以 LF 作为分隔符）。
+如果指定 \fB\-p\fR，且应用程序请求了括号粘贴模式，
+则在缓冲区前后插入括号粘贴控制码。
+.RE
+.TP
+\fBsave\-buffer\fR [\fB\-a\fR] [\fB\-b\fR \fIbuffer\-name\fR] \fIpath\fR
+.RS
+\fI(别名: saveb)\fR
+.PP
+将指定粘贴缓冲区的内容保存到 \fIpath\fR。
+\fB\-a\fR 选项表示追加到文件，而不是覆盖文件。
+如果 \fIpath\fR 为 \fB\-\fR，则内容写到标准输出。
+.RE
+.TP
+\fBset\-buffer\fR
+.RS 4
+[\fB\-aw\fR] [\fB\-b\fR \fIbuffer\-name\fR]
+.br
+[\fB\-t\fR \fItarget\-client\fR] [\fB\-n\fR \fInew\-buffer\-name\fR]
+.br
+\fIdata\fR
+.PP
+\fI(别名: setb)\fR
+.PP
+将指定缓冲区的内容设为 \fIdata\fR。
+如果给出 \fB\-w\fR，还会尽可能通过
+\fBxterm\fR(1) 转义序列将缓冲区发送到
+\fItarget\-client\fR 的剪贴板。
+\fB\-a\fR 选项表示追加到缓冲区，而不是覆盖缓冲区。
+\fB\-n\fR 选项将缓冲区重命名为
+\fInew\-buffer\-name\fR。
+.RE
+.TP
+\fBshow\-buffer\fR [\fB\-b\fR \fIbuffer\-name\fR]
+.RS
+\fI(别名: showb)\fR
+.PP
+显示指定缓冲区的内容。
+.RE
+.SH "杂项"
+杂项命令如下：
+.TP
+\fBclock\-mode\fR [\fB\-t\fR \fItarget\-pane\fR]
+显示一个大时钟。
+.TP
+\fBif\-shell\fR
+.RS 4
+[\fB\-bF\fR] [\fB\-t\fR \fItarget\-pane\fR]
+.br
+\fIshell\-command\fR \fIcommand\fR [\fIcommand\fR]
+.PP
+\fI(别名: if)\fR
+.PP
+如果 \fIshell\-command\fR（用 \fB/bin/sh\fR 运行）
+返回成功，则执行第一个 \fIcommand\fR，
+否则执行第二个 \fIcommand\fR。
+执行前，\fIshell\-command\fR 会按照
+\fBFORMATS\fR 节的规则展开，
+包括与 \fItarget\-pane\fR 相关的规则。
+使用 \fB\-b\fR 时，\fIshell\-command\fR 在后台运行。
+.PP
+如果给出 \fB\-F\fR，则不执行 \fIshell\-command\fR，
+而是只要它非空且非零（在格式展开之后），
+就认为执行成功。
+.RE
+.TP
+\fBlock\-server\fR
+.RS
+\fI(别名: lock)\fR
+.PP
+通过运行 \fBlock\-command\fR 选项指定的命令，
+分别锁定每个客户端。
+.RE
+.TP
+\fBrun\-shell\fR
+.RS 4
+[\fB\-bCE\fR] [\fB\-c\fR \fIstart\-directory\fR]
+.br
+[\fB\-d\fR \fIdelay\fR] [\fB\-t\fR \fItarget\-pane\fR]
+.br
+[\fIshell\-command\fR]
+.PP
+\fI(别名: run)\fR
+.PP
+使用 \fB/bin/sh\fR 执行 \fIshell\-command\fR，
+或者（配合 \fB\-C\fR）在后台执行一个 tmux 命令，
+而不创建窗口。执行前，\fIshell\-command\fR 会按照
+\fBFORMATS\fR 节的规则展开。
+使用 \fB\-b\fR 时，命令在后台运行。
+\fB\-d\fR 在启动命令前等待 \fIdelay\fR 秒。
+\fB\-E\fR 将命令的 stderr 重定向到 stdout，
+而不是忽略它。
+如果给出 \fB\-c\fR，则将当前工作目录设为
+\fIstart\-directory\fR。
+如果没有给出 \fB\-C\fR，命令结束后任何标准输出
+都会以视图模式显示（在 \fB\-t\fR 指定的窗格中；
+如果省略，则为当前窗格）。
+如果命令失败，还会显示退出状态。
+.RE
+.TP
+\fBwait\-for\fR [\fB\-L\fR | \fB\-S\fR | \fB\-U\fR] \fIchannel\fR
+.RS
+\fI(别名: wait)\fR
+.PP
+不带选项使用时，阻止客户端退出，
+直到用相同 \fIchannel\fR 的 \fBwait\-for\fR \fB\-S\fR
+将其唤醒。
+使用 \fB\-L\fR 时，通道被锁定，
+任何尝试锁定同一通道的客户端都会等待，
+直到用 \fBwait\-for\fR \fB\-U\fR 解锁该通道。
+.RE
+.SH "退出消息"
+tmux 客户端分离时会打印一条消息。可能是以下之一：
+.TP
+detached (from session ...)
+客户端正常分离。
+.TP
+detached and SIGHUP
+客户端被分离，其父进程发送了 \fBSIGHUP\fR 信号
+（例如使用 \fBdetach\-client\fR \fB\-P\fR）。
+.TP
+lost tty
+客户端的 \fBtty\fR(4) 或 \fBpty\fR(4) 被意外销毁。
+.TP
+terminated
+客户端被 \fBSIGTERM\fR 杀死。
+.TP
+too far behind
+客户端处于控制模式，无法跟上来自 tmux 的数据。
+.TP
+exited
+服务器在没有会话时退出。
+.TP
+server exited
+服务器收到 \fBSIGTERM\fR 时退出。
+.TP
+server exited unexpectedly
+服务器崩溃，或以其他方式退出，而没有告知客户端原因。
+.SH "TERMINFO 扩展"
+tmux 理解 \fBterminfo\fR(5) 的一些非官方扩展。
+通常不需要手动设置这些扩展，
+而应使用 \fBterminal\-features\fR 选项。
+.TP
+\fBAX\fR
+一个已有的扩展，告知 tmux 终端支持默认颜色。
+.TP
+\fBBidi\fR
+告知 tmux 终端支持 VTE 双向文本扩展。
+.TP
+\fBCs\fR, \fBCr\fR
+设置光标颜色。前者接受一个字符串参数，
+用于设置颜色；后者不接受参数，
+恢复默认光标颜色。如果设置了该能力，
+可以在 tmux 内使用如下序列改变光标颜色：
+.RS 4
+.nf
+$ printf \&'\e033]12;red\e033\e\e\&'
+.fi
+.RE
+.PP
+颜色是 \fBX\fR(7) 颜色，参见 \fBXParseColor\fR(3)。
+.TP
+\fBCmg\fR, \fBClmg\fR, \fBDsmg\fR, \fBEnmg\fR
+设置、清除、禁用或启用 DECSLRM 边距。
+如果终端报告自己兼容 \fBVT420\fR，
+这些能力会被自动设置。
+.TP
+\fBDsbp\fR, \fBEnbp\fR
+禁用和启用括号粘贴。
+如果存在 \fBXT\fR 能力，这些会被自动设置。
+.TP
+\fBDseks\fR, \fBEneks\fR
+禁用和启用扩展键。
+.TP
+\fBDsfcs\fR, \fBEnfcs\fR
+禁用和启用焦点报告。
+如果存在 \fBXT\fR 能力，这些会被自动设置。
+.TP
+\fBHls\fR
+设置或清除超链接注释。
+.TP
+\fBNobr\fR
+告知 tmux 终端不使用亮色显示粗体。
+.TP
+\fBRect\fR
+告知 tmux 终端支持矩形操作。
+.TP
+\fBSmol\fR
+启用上划线属性。
+.TP
+\fBSmulx\fR
+设置带样式的下划线。唯一参数是以下之一：
+0 表示无下划线，1 表示普通下划线，
+2 表示双下划线，3 表示曲线下划线，
+4 表示点线下划线，5 表示虚线下划线。
+.TP
+\fBSetulc\fR, \fBSetulc1\fR, \fBol\fR
+设置下划线颜色或恢复默认。
+\fBSetulc\fR 用于 RGB 颜色，
+\fBSetulc1\fR 用于 ANSI 或 256 色。
+\fBSetulc\fR 的参数为
+(red * 65536) + (green * 256) + blue，
+其中每个值在 0 到 255 之间。
+.TP
+\fBSs\fR, \fBSe\fR
+设置或重置光标样式。如果设置了，
+可以使用如下序列将光标改为下划线：
+.RS 4
+.nf
+$ printf \&'\e033[4 q\&'
+.fi
+.RE
+.PP
+如果未设置 \fBSe\fR，则改用参数为 0 的
+\fBSs\fR 来重置光标样式。
+.TP
+\fBSwd\fR
+设置工作目录通知的起始序列。
+该序列用标准的 \fBfsl\fR 能力终止。
+.TP
+\fBSxl\fR
+表示终端支持 SIXEL。
+.TP
+\fBSync\fR
+开始（参数为 1）或结束（参数为 2）同步更新。
+.TP
+\fBTc\fR
+表示终端支持 \fBdirect colour\fR RGB 转义序列
+（例如 \ee[38;2;255;255;255m）。
+.PP
+如果支持，此能力用于初始化颜色转义序列
+（可以通过将 \fBinitc\fR 和 \fBccc\fR 能力
+添加到 tmux 的 \fBterminfo\fR(5) 条目中启用）。
+.PP
+这等价于 \fBterminfo\fR(5) 的 \fBRGB\fR 能力。
+.TP
+\fBMs\fR
+将当前缓冲区存入宿主终端的选区（剪贴板）。
+参见上文的 \fBset\-clipboard\fR 选项和
+\fBxterm\fR(1) 手册页。
+.TP
+\fBXT\fR
+这是一个已有的扩展能力，tmux 用它表示终端
+支持 \fBxterm\fR(1) 标题设置序列，
+并自动设置上述某些能力。
+.SH "控制模式"
+tmux 提供一种称为控制模式（control mode）的文本接口。
+它允许应用程序使用简单的纯文本协议
+与 tmux 通信。
+.PP
+在控制模式下，客户端在标准输入上发送
+以换行符终止的 tmux 命令或命令序列。
+每条命令会在标准输出上产生一个输出块。
+输出块由一行 \fB%begin\fR 开头，
+随后是输出（可能为空）。
+输出块以 \fB%end\fR 或 \fB%error\fR 结束。
+\fB%begin\fR 和匹配的 \fB%end\fR 或 \fB%error\fR
+有三个参数：整数时间（自纪元起的秒数）、
+命令编号和标志（目前未使用）。例如：
+.RS 4
+.nf
+%begin 1363006971 2 1
+0: ksh* (1 panes) [80x24] [layout b25f,80x24,0,0,2] @2 (active)
+%end 1363006971 2 1
+.fi
+.RE
+.PP
+可以使用 \fBrefresh\-client\fR \fB\-C\fR 命令
+设置控制模式下客户端的大小。
+.PP
+在控制模式下，tmux 会输出通知。
+通知绝不会出现在输出块内部。
+.PP
+定义了以下通知：
+.TP
+\fB%client\-detached\fR \fIclient\fR
+客户端已分离。
+.TP
+\fB%client\-session\-changed\fR \fIclient\fR \fIsession\-id\fR \fIname\fR
+客户端现在连接到 ID 为 \fIsession\-id\fR、
+名称为 \fIname\fR 的会话。
+.TP
+\fB%config\-error\fR \fIerror\fR
+配置文件发生了错误。
+.TP
+\fB%continue\fR \fIpane\-id\fR
+窗格在暂停后已继续（如果设置了
+\fIpause\-after\fR 标志，参见
+\fBrefresh\-client\fR \fB\-A\fR）。
+.TP
+\fB%exit\fR [\fIreason\fR]
+tmux 客户端立即退出，原因可能是未连接到
+任何会话，或者发生了错误。
+如果给出 \fIreason\fR，它描述客户端退出的原因。
+.TP
+\fB%extended\-output\fR \fIpane\-id\fR \fIage\fR ... \&: \fIvalue\fR
+当设置 \fIpause\-after\fR 标志时，
+发送的 \fB%output\fR 的新形式。
+\fIage\fR 是 tmux 在输出被发送前
+缓冲该输出所花的时间（毫秒）。
+在单个 \fB\&:\fR 之前的任何后续参数
+都保留将来使用，应忽略。
+.TP
+\fB%layout\-change\fR
+.RS 4
+\fIwindow\-id\fR \fIwindow\-layout\fR
+.br
+\fIwindow\-visible\-layout\fR \fIwindow\-flags\fR
+.PP
+ID 为 \fIwindow\-id\fR 的窗口布局改变了。
+新布局为 \fIwindow\-layout\fR。
+窗口的可见布局为 \fIwindow\-visible\-layout\fR，
+窗口标志为 \fIwindow\-flags\fR。
+.RE
+.TP
+\fB%message\fR \fImessage\fR
+用 \fBdisplay\-message\fR 命令发送的消息。
+.TP
+\fB%output\fR \fIpane\-id\fR \fIvalue\fR
+某个窗口窗格产生了输出。
+\fIvalue\fR 将不可打印字符和反斜杠
+转义为八进制 \exxx。
+.TP
+\fB%pane\-mode\-changed\fR \fIpane\-id\fR
+ID 为 \fIpane\-id\fR 的窗格已更改模式。
+.TP
+\fB%paste\-buffer\-changed\fR \fIname\fR
+粘贴缓冲区 \fIname\fR 已更改。
+.TP
+\fB%paste\-buffer\-deleted\fR \fIname\fR
+粘贴缓冲区 \fIname\fR 已删除。
+.TP
+\fB%pause\fR \fIpane\-id\fR
+窗格已暂停（如果设置了 \fIpause\-after\fR 标志）。
+.TP
+\fB%session\-changed\fR \fIsession\-id\fR \fIname\fR
+客户端现在连接到 ID 为 \fIsession\-id\fR、
+名称为 \fIname\fR 的会话。
+.TP
+\fB%session\-renamed\fR \fIname\fR
+当前会话被重命名为 \fIname\fR。
+.TP
+\fB%session\-window\-changed\fR \fIsession\-id\fR \fIwindow\-id\fR
+ID 为 \fIsession\-id\fR 的会话
+将其活动窗口改为 ID 为 \fIwindow\-id\fR 的窗口。
+.TP
+\fB%sessions\-changed\fR
+创建或销毁了一个会话。
+.TP
+\fB%subscription\-changed\fR
+.RS 4
+\fIname\fR \fIsession\-id\fR \fIwindow\-id\fR
+.br
+\fIwindow\-index\fR \fIpane\-id\fR ... \&: \fIvalue\fR
+.PP
+与订阅 \fIname\fR 关联的格式的值已变为
+\fIvalue\fR。参见 \fBrefresh\-client\fR \fB\-B\fR。
+\fIpane\-id\fR 之后直到单个 \fB\&:\fR 的任何参数
+都保留将来使用，应忽略。
+.RE
+.TP
+\fB%unlinked\-window\-add\fR \fIwindow\-id\fR
+ID 为 \fIwindow\-id\fR 的窗口已创建，
+但未链接到当前会话。
+.TP
+\fB%unlinked\-window\-close\fR \fIwindow\-id\fR
+ID 为 \fIwindow\-id\fR、未链接到当前会话的窗口
+已关闭。
+.TP
+\fB%unlinked\-window\-renamed\fR \fIwindow\-id\fR
+ID 为 \fIwindow\-id\fR、未链接到当前会话的窗口
+已重命名。
+.TP
+\fB%window\-add\fR \fIwindow\-id\fR
+ID 为 \fIwindow\-id\fR 的窗口已链接到当前会话。
+.TP
+\fB%window\-close\fR \fIwindow\-id\fR
+ID 为 \fIwindow\-id\fR 的窗口已关闭。
+.TP
+\fB%window\-pane\-changed\fR \fIwindow\-id\fR \fIpane\-id\fR
+ID 为 \fIwindow\-id\fR 的窗口中的活动窗格
+已变为 ID 为 \fIpane\-id\fR 的窗格。
+.TP
+\fB%window\-renamed\fR \fIwindow\-id\fR \fIname\fR
+ID 为 \fIwindow\-id\fR 的窗口已重命名为 \fIname\fR。
+.SH "环境变量"
+启动 tmux 时，会检查以下环境变量：
+.TP
+\fBEDITOR\fR
+如果此变量指定的命令包含字符串 \fBvi\fR，
+且未设置 \fBVISUAL\fR，则使用 vi 风格的按键绑定。
+会被 \fBmode\-keys\fR 和 \fBstatus\-keys\fR 选项覆盖。
+.TP
+\fBHOME\fR
+用户的登录目录。如果未设置，
+则查询 \fBpasswd\fR(5) 数据库。
+.TP
+\fBLC_CTYPE\fR
+字符编码的 \fBlocale\fR(1)。
+它用于两个不同的目的。
+对于终端输出，如果给出 \fB\-u\fR 选项，
+或者 \fBLC_CTYPE\fR 包含 \fBUTF\-8\fR 或
+\fBUTF8\fR，则使用 UTF-8。
+否则只写出 ASCII 字符，
+非 ASCII 字符替换为下划线（\fB_\fR）。
+对于输入，tmux 始终在 UTF-8 区域设置下运行。
+如果操作系统提供 en_US.UTF-8，则使用它，
+输入时忽略 \fBLC_CTYPE\fR。
+否则，\fBLC_CTYPE\fR 告诉 tmux
+当前系统上 UTF-8 区域设置的名称。
+如果 \fBLC_CTYPE\fR 指定的区域设置不可用，
+或者不是 UTF-8 区域设置，
+tmux 会带着错误信息退出。
+.TP 12
+.B LC_TIME
+日期和时间格式取自
+\fBlocale\fR(1)。
+它用于依赖区域设置的
+\fBstrftime\fR(3)
+格式说明符。
+.TP 12
+.B PWD
+要在全局环境中设置的当前工作目录。
+该目录包含符号链接时，此项可能有用。
+若变量值与当前工作目录不一致，则忽略该变量，
+改用
+\fBgetcwd\fR(3)
+的结果。
+.TP 12
+.B SHELL
+新窗口所用默认 shell 的绝对路径。
+详见
+.I default-shell
+选项。
+.TP 12
+.B TMUX_TMPDIR
+存放服务器套接字的目录的父目录。
+详见
+\fB\-L\fR
+选项。
+.TP 12
+.B VISUAL
+若该变量指定的命令包含字符串
+\(aqvi\(aq，
+则使用 vi 风格键绑定。
+该设置会被
+.I mode-keys
+和
+.I status-keys
+选项覆盖。
+.SH "文件"
+.PD 0
+.TP
+.B \[ti]/.tmux.conf
+.TP
+.B $XDG_CONFIG_HOME/tmux/tmux.conf
+.TP
+.B \[ti]/.config/tmux/tmux.conf
+.PD
+默认的
+\fBtmux\fR
+配置文件。
+.TP
+.B /etc/tmux.conf
+系统级配置文件。
+.SH "示例"
+要创建一个运行
+\fBvi\fR(1)
+的新
+\fBtmux\fR
+会话：
+.PP
+.RS 4
+.nf
+$ tmux new-session vi
+.fi
+.RE
+.PP
+大多数命令都有较短的形式，称为别名。
+new-session 的别名是
+.I new
+：
+.PP
+.RS 4
+.nf
+$ tmux new vi
+.fi
+.RE
+.PP
+也接受命令的最短无歧义形式。
+若有多个候选，会全部列出：
+.PP
+.RS 4
+.nf
+$ tmux n
+ambiguous command: n, could be: new-session, new-window, next-window
+.fi
+.RE
+.PP
+在活动会话中，输入
+\(aqC-b c\(aq
+（先按 Ctrl，再按
+\(aqb\(aq
+键，然后按
+\(aqc\(aq
+键）即可新建窗口。
+.PP
+窗口可用下列按键切换：
+\(aqC-b 0\(aq
+（选择窗口 0）、
+\(aqC-b 1\(aq
+（选择窗口 1），依此类推；
+\(aqC-b n\(aq
+选择下一个窗口；
+\(aqC-b p\(aq
+选择上一个窗口。
+.PP
+会话可用
+\(aqC-b d\(aq
+分离（或因
+\fBssh\fR(1)
+断开等外部事件而分离），再用下面的命令重新连接：
+.PP
+.RS 4
+.nf
+$ tmux attach-session
+.fi
+.RE
+.PP
+输入
+\(aqC-b ?\(aq
+可列出当前窗口的当前键绑定；可用上下方向键浏览列表，
+或按
+\(aqq\(aq
+退出。
+.PP
+启动
+\fBtmux\fR
+服务器时要执行的命令可放入
+.I \[ti]/.tmux.conf
+配置文件。常见示例如下。
+.PP
+更改默认前缀键：
+.PP
+.RS 4
+.nf
+set-option -g prefix C-a
+unbind-key C-b
+bind-key C-a send-prefix
+.fi
+.RE
+.PP
+关闭状态行，或更改其颜色：
+.PP
+.RS 4
+.nf
+set-option -g status off
+set-option -g status-style bg=blue
+.fi
+.RE
+.PP
+设置其它选项，例如默认命令，
+或在空闲 30 分钟后锁定：
+.PP
+.RS 4
+.nf
+set-option -g default-command "exec /bin/ksh"
+set-option -g lock-after-time 1800
+.fi
+.RE
+.PP
+创建新的键绑定：
+.PP
+.RS 4
+.nf
+bind-key b set-option status
+bind-key / command-prompt "split-window \(aqexec man %%\(aq"
+bind-key S command-prompt "new-window -n %1 \(aqssh %1\(aq"
+.fi
+.RE
+.SH "相关命令"
+\fBpty\fR(4)
+.SH "作者"
+.PP
+Nicholas Marriott
+<nicholas.marriott@gmail.com>
