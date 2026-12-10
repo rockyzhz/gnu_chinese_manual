@@ -17,6 +17,17 @@ man 9 ls      # 中文手册
 zman ls       # 中文手册（便捷命令）
 ```
 
+### 环境说明
+
+在 **Ubuntu 26.04 LTS**（含官方 Docker 镜像 `ubuntu:26.04`）实测通过：
+
+- **最小化镜像**：Ubuntu 官方 docker 镜像和部分云镜像用 `dpkg-divert` 把真正的 `man`
+  换成了 "This system has been minimized…" 提示脚本。安装脚本会自动装 `man-db` 并把
+  真 `man` 恢复到位，无需手工处理；若自动恢复失败，执行 `sudo unminimize` 后重跑即可。
+- **没有 curl**：先 `sudo apt-get install -y curl`，再执行上面的命令。
+- **中文显示**：容器里默认 locale 可能不是 UTF-8，脚本会提示；`export LANG=C.UTF-8` 即可
+  正常显示中文，想要完整中文 locale 可执行 `sudo locale-gen zh_CN.UTF-8`。
+
 ## 章节约定
 
 中文页统一放在 **man 第 9 节**（系统 man9 只有 `vmxnet.9.gz`，与本项目无任何同名冲突）：
