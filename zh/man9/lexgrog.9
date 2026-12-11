@@ -1,0 +1,244 @@
+.\" Man page for lexgrog
+.\"
+.\" Copyright (c) 2001 Colin Watson <cjwatson@debian.org>
+.\"
+.\" You may distribute under the terms of the GNU General Public
+.\" License as specified in the file docs/COPYING.GPLv2 that comes with the
+.\" man-db distribution.
+.\"
+.ds mC CW
+.if t .if \n(.g .ds mC CR
+.if n .ds mC R
+.
+.nr mE 0 \" in an example (EX/EE)?
+.
+.if !\n(.g \{\
+.de EX
+.  br
+.  if !\\n(mE \{\
+.    nr mF \\n(.f
+.    nr mP \\n(PD
+.    nr PD 1v
+.    nf
+.    ft \\*(mC
+.    nr mE 1
+.  \}
+..
+.\}
+.
+.
+.\" End example.
+.if !\n(.g \{\
+.de EE
+.  br
+.  if \\n(mE \{\
+.    ft \\n(mF
+.    nr PD \\n(mP
+.    fi
+.    nr mE 0
+.  \}
+..
+.\}
+.
+.pc
+.ll 140
+.TH LEXGROG "9" "2025-05-02" "2.13.1" "用户命令"
+.SH "名称"
+lexgrog \- 解析手册页中的头信息
+.SH "概述"
+.B lexgrog
+.RB [\| \-m \||\| -c \|]
+.RB [\| \-dfw?V \|]
+.RB [\| \-E
+.IR encoding \|]
+.I file
+\&.\|.\|.
+.SH "描述"
+.B lexgrog
+是传统「groff guess」工具的一个实现，由
+.BR lex
+编写。
+它读取命令行上给出的文件列表，这些文件可以是手册页源文件，
+也可以是预格式化的「cat」页；它显示
+.B apropos
+和
+.BR whatis
+所使用的名称与描述、该手册页在传给
+.B nroff
+或
+.BR troff
+之前所需的预处理过滤器列表，或者两者都显示。
+.PP
+如果输入格式有误，
+.B lexgrog
+会输出「parse failed」；这对需要检查手册页正确性的外部程序可能有用。
+如果
+.BR lexgrog
+的某个输入文件是「\-」，它将从标准输入读取；
+如果某个输入文件是压缩的，它会自动读取其解压后的版本。
+.SH "选项"
+.TP
+.BR \-d ", " \-\-debug
+输出调试信息。
+.TP
+.BR \-m ", " \-\-man
+把输入作为手册页源文件解析。
+如果既没有给出
+.B \-\-man
+也没有给出
+.BR \-\-cat ，
+这是默认行为。
+.TP
+.BR \-c ", " \-\-cat
+把输入作为预格式化的手册页（「cat 页」）解析。
+.B \-\-man
+和
+.B \-\-cat
+不能同时给出。
+.TP
+.BR \-w ", " \-\-whatis
+显示手册页头中的名称与描述，
+即
+.B apropos
+和
+.BR whatis
+所使用的内容。
+如果既没有给出
+.B \-\-whatis
+也没有给出
+.BR \-\-filters ，
+这是默认行为。
+.TP
+.BR \-f ", " \-\-filters
+显示该手册页在用
+.B nroff
+或
+.BR troff
+格式化之前所需的预处理过滤器列表。
+.TP
+\fB\-E\fP \fIencoding\fP, \fB\-\-encoding\fP \fIencoding\fP
+把为该页猜测的字符集覆盖为
+.IR encoding 。
+.TP
+.BR \-? ", " \-\-help
+输出一条帮助信息并退出。
+.TP
+.B \-\-usage
+输出一条简短的用法信息并退出。
+.TP
+.BR \-V ", " \-\-version
+显示版本信息。
+.SH "退出状态"
+.TP
+.B 0
+程序成功执行。
+.TP
+.B 1
+用法错误。
+.TP
+.B 2
+.B lexgrog
+未能解析其一个或多个输入文件。
+.SH "示例"
+.nf
+  $ lexgrog man.1
+  man.1: "man \- an interface to the system reference manuals"
+  $ lexgrog \-fw man.1
+  man.1 (t): "man \- an interface to the system reference manuals"
+  $ lexgrog \-c whatis.cat1
+  whatis.cat1: "whatis \- display manual page descriptions"
+  $ lexgrog broken.1
+  broken.1: parse failed
+.fi
+.SH "WHATIS 解析"
+.B mandb
+（它与
+.BR lexgrog
+使用相同的代码）解析每个手册页顶部的
+.B NAME
+节，查找其中所记载的各功能的名字与描述。
+解析器相当宽容，因为它必须应付历史上用过的多种不同形式；
+但它有时仍可能无法提取出所需信息。
+.PP
+使用传统的
+.I man
+宏集时，一个正确的
+.B NAME
+节大致如下所示：
+.PP
+.RS
+.EX
+\&.SH NAME
+foo \e\- program to do something
+.EE
+.RE
+.PP
+有些手册页查看器要求 \(oq\e\-\(cq 必须与所示完全一致；
+.B mandb
+更为宽容，但为了与其他系统兼容，保留反斜杠仍然是个好主意。
+.PP
+左侧可以有多个名字，用逗号分隔。
+包含空白的名字会被忽略，以免在某些格式不良的
+.B NAME
+节上出现病态行为。
+右侧的文字是自由格式的，可以跨多行书写。
+如果同一个手册页记载了多个描述不同的功能，就会使用如下形式：
+.PP
+.RS
+.EX
+\&.SH NAME
+foo, bar \e\- programs to do something
+\&.br
+baz \e\- program to do nothing
+.EE
+.RE
+.PP
+（可以用一个开始新段落的宏，如 \fB.PP\fP，来代替断行宏 \fB.br\fP。）
+.PP
+使用源自 BSD 的
+.I mdoc
+宏集时，一个正确的
+.B NAME
+节大致如下所示：
+.PP
+.RS
+.EX
+\&.Sh NAME
+\&.Nm foo
+\&.Nd program to do something
+.EE
+.RE
+
+whatis 解析失败有几个常见原因。
+有时手册页的作者把 \(oq.SH NAME\(cq 换成
+\(oq.SH MYPROGRAM\(cq，于是
+.B mandb
+找不到可从中提取所需信息的节。
+有时作者确实写了 NAME 节，但在那里放的是自由格式的文字，
+而不是 \(oqname \e\- description\(cq。
+不过，任何与上述形式相像的语法都应被接受。
+.SH "相关命令"
+.IR apropos (1),
+.IR man (1),
+.IR whatis (1),
+.IR mandb (8)
+.SH "备注"
+.B lexgrog
+会尝试解析包含 .so 请求的文件，
+但只有当这些文件被正确安装在手册页目录层次结构中时，
+它才能正确地做到这一点。
+.SH "作者"
+.B lexgrog
+用来扫描手册页的代码由以下作者编写：
+.PP
+.nf
+Wilf.\& (G.Wilford@ee.surrey.ac.uk).
+Fabrizio Polacco (fpolacco@debian.org).
+Colin Watson (cjwatson@debian.org).
+.fi
+.PP
+Colin Watson 编写了当前版本的命令行前端，以及本手册页。
+.SH "缺陷报告"
+https://gitlab.com/man-db/man-db/\-/issues
+.br
+https://savannah.nongnu.org/bugs/?group=man\-db
