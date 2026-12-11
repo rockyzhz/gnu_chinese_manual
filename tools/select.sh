@@ -3,7 +3,7 @@
 # 由 install.sh / install-user.sh source 使用，也可单独运行做预览。
 #
 # 数据源：tools/categories.tsv（命令 <TAB> 分类 slug <TAB> 中文类别名）
-#         由 tools/gen_categories.py 生成，与本文件同目录。
+#         生成脚本在 agent 分支（tools/gen_categories.py）；此处只管使用。
 #
 # 用法：
 #   tools/select.sh --list                    列出全部分类及待装数量
