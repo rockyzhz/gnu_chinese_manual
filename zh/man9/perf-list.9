@@ -1,0 +1,636 @@
+'\" t
+.ll 140
+.\"     Title: perf-list
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-LIST" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-list \- 列出所有符号化的事件类型
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf list\fR [<options>]
+            [hw|sw|cache|tracepoint|pmu|sdt|metric|metricgroup|event_glob]
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+该命令显示各 perf 命令中用 \-e 选项可以选择的符号化事件类型。
+.SH "选项"
+.sp
+\fB\-d\fR, \fB\-\-desc\fR
+.RS 4
+打印额外的事件说明（默认）。
+.RE
+.sp
+\fB\-\-no\-desc\fR
+.RS 4
+不打印说明。
+.RE
+.sp
+\fB\-v\fR, \fB\-\-long\-desc\fR
+.RS 4
+打印更长的事件说明，以及所有带字母数字后缀的同类 PMU。
+.RE
+.sp
+\fB\-\-debug\fR
+.RS 4
+打开调试输出。
+.RE
+.sp
+\fB\-\-details\fR
+.RS 4
+打印具名事件在内部如何解析为 perf 事件，以及 perf stat 计算的
+额外表达式。
+.RE
+.sp
+\fB\-\-deprecated\fR
+.RS 4
+打印已废弃的事件。默认隐藏已废弃事件。
+.RE
+.sp
+\fB\-\-unit\fR
+.RS 4
+只打印限定于指定 PMU 名称的 PMU 事件与度量
+（如 \-\-unit cpu、\-\-unit msr、\-\-unit cpu_core、\-\-unit cpu_atom）。
+.RE
+.sp
+\fB\-j\fR, \fB\-\-json\fR
+.RS 4
+以 JSON 格式输出。
+.RE
+.sp
+\fB\-o\fR, \fB\-\-output=\fR
+.RS 4
+输出文件名。默认输出到标准输出。
+.RE
+.SH "事件修饰符"
+.sp
+事件可以在后面加冒号再加一个或多个修饰符。
+修饰符用于限定事件的计数范围。现有修饰符如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+u \- 用户空间计数
+k \- 内核计数
+h \- 虚拟机监控器（hypervisor）计数
+I \- 非空闲计数
+G \- 客户机（KVM guest）计数
+H \- 宿主机（非 KVM guest）计数
+p \- 精确级别
+P \- 使用探测到的最大精确级别
+S \- 读取样本值（PERF_SAMPLE_READ）
+D \- 把事件固定到该 PMU
+W \- 组是弱组，无法调度时回退为非组模式
+e \- 组或事件是独占的，不共享 PMU
+b \- 使用 BPF 聚合（见 perf stat \-\-bpf\-counters）
+R \- 事件的 retire 延迟值
+X \- 不要为匹配 PMU 而重新分组事件
+.fam
+.fi
+.if n .RE
+.sp
+\fIp\fR 修饰符用于指定指令地址应有多精确，可重复给出：
+.sp
+.if n .RS 4
+.nf
+.fam C
+0 \- SAMPLE_IP 可以有任意滑移（skid）
+1 \- SAMPLE_IP 必须有固定滑移
+2 \- SAMPLE_IP 要求零滑移
+3 \- SAMPLE_IP 必须零滑移，或使用随机化以避免
+    样本遮蔽（shadowing）效应
+.fam
+.fi
+.if n .RE
+.sp
+在 Intel 系统上，精确事件采样由 PEBS 实现，最多支持精确级别 2，
+某些特殊情况下支持精确级别 3。
+.sp
+在 AMD 系统上由 IBS OP 实现（最多精确级别 2）。与提供多级精确度的
+Intel PEBS 不同，AMD 的 core pmu 本身就不精确，而 IBS 本身就是精确的
+（也就是说 ibs_op//、ibs_op//p、ibs_op//pp 与 ibs_op//ppp 完全相同）。
+精确修饰符适用于事件类型 0x76（cpu\-cycles，未停机的 CPU 时钟）与
+0xC1（已退休微操作）。这两个事件分别映射到 IBS 执行采样（IBS op），
+并设置 IBS Op 计数器控制位（IbsOpCntCtl）（与所用处理器的 family、
+model、stepping 相对应的说明，见 [AMD Processor Programming Reference
+(PPR)] 的 Core Complex (CCX) \-> Processor x86 Core \-> Instruction Based
+Sampling (IBS) 一节）。
+.sp
+（另见 [Intel 64 与 IA\-32 架构软件开发手册第 3B 卷：系统编程指南]
+第 30 章，以及 [AMD Processor Programming Reference (PPR)] 的 Manual
+Volume 2: System Programming, 13\&.3 Instruction\-Based Sampling。）
+使用 IBS 的示例：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-a \-e cpu\-cycles:p ....    # 用 ibs op 计数周期
+perf record \-a \-e r076:p ....          # 同 \-e cpu\-cycles:p
+perf record \-a \-e r0C1:p ....          # 用 ibs op 计数微操作
+.fam
+.fi
+.if n .RE
+.SH "原始硬件事件描述符"
+.sp
+即使某个事件目前还没有在 perf 中的符号形式，也可以用各处理器特定的方式编码。
+.sp
+例如在 x86 CPU 上，N 是一个十六进制值，表示按 IA32_PERFEVTSELx MSR
+布局的原始寄存器编码（见 [Intel 64 与 IA\-32 架构软件开发手册第 3B 卷：
+系统编程指南] 图 30\-1 IA32_PERFEVTSELx MSR 的布局），或 AMD 的
+PERF_CTL MSR（与所用处理器的 family、model、stepping 相对应的说明，
+见 [AMD Processor Programming Reference (PPR)] 的 Core Complex (CCX)
+\-> Processor x86 Core \-> MSR Registers 一节）。
+.sp
+注意：在 x86 计数器寄存器中只能设置下列位域：event、umask、edge、inv、
+cmask。例如仅客户机/宿主机、以及操作系统/用户模式标志，必须通过
+「事件修饰符」设置。
+.sp
+示例：若 QM720 Core i7 的 Intel 文档把某事件描述为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Event  Umask  Event Mask
+Num.   Value  Mnemonic    Description                        Comment
+
+A8H      01H  LSD.UOPS    Counts the number of micro\-ops     Use cmask=1 and
+                          delivered by loop stream detector  invert to count
+                                                             cycles
+.fam
+.fi
+.if n .RE
+.sp
+则可以使用 0x1A8 的原始编码：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf stat \-e r1a8 \-a sleep 1
+perf record \-e r1a8 ....
+.fam
+.fi
+.if n .RE
+.sp
+也可以使用 pmu 语法：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e r1a8 \-a sleep 1
+perf record \-e cpu/r1a8/ ....
+perf record \-e cpu/r0x1a8/ ....
+.fam
+.fi
+.if n .RE
+.sp
+某些处理器（如 AMD 的）支持大于一字节的事件码与单元掩码。
+此时可以用下列命令查看事件配置参数对应的位：
+.sp
+.if n .RS 4
+.nf
+.fam C
+cat /sys/bus/event_source/devices/<pmu>/format/<config>
+.fam
+.fi
+.if n .RE
+.sp
+示例：若 EPYC 7713 处理器的 AMD 文档把某事件描述为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Event  Umask  Event Mask
+Num.   Value  Mnemonic                        Description
+
+28FH     03H  op_cache_hit_miss.op_cache_hit  Counts Op Cache micro\-tag
+                                              hit events.
+.fam
+.fi
+.if n .RE
+.sp
+则不能直接使用 0x0328F 的原始编码，因为 EventSelect 位的高半字节必须
+通过第 32\-35 位指定，可用下列命令查看：
+.sp
+.if n .RS 4
+.nf
+.fam C
+cat /sys/bus/event_source/devices/cpu/format/event
+.fam
+.fi
+.if n .RE
+.sp
+而应使用 0x20000038F 的原始编码：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf stat \-e r20000038f \-a sleep 1
+perf record \-e r20000038f ....
+.fam
+.fi
+.if n .RE
+.sp
+也可以使用 pmu 语法：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e r20000038f \-a sleep 1
+perf record \-e cpu/r20000038f/ ....
+perf record \-e cpu/r0x20000038f/ ....
+.fam
+.fi
+.if n .RE
+.sp
+这些细节请参阅处理器特定的文档，其中一部分列在下面的「相关命令」中。
+.SH "任意 PMU"
+.sp
+perf 还支持扩展语法，用于向 PMU 传入原始参数。使用它通常需要查 CPU
+厂商的特定文档。
+.sp
+可用的 PMU 及其原始参数可以用下列命令列出：
+.sp
+.if n .RS 4
+.nf
+.fam C
+ls /sys/bus/event_source/devices/*/format
+.fam
+.fi
+.if n .RE
+.sp
+例如上面那个原始事件 "LSD.UOPS" 的 core pmu 事件可以写成：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf stat \-e cpu/event=0xa8,umask=0x1,name=LSD.UOPS_CYCLES,cmask=0x1/ ....
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+或使用扩展名称语法：
+perf stat \-e cpu/event=0xa8,umask=0x1,cmask=0x1,name=\e\*(AqLSD.UOPS_CYCLES:cmask=0x1\e\*(Aq/ ....
+.fam
+.fi
+.if n .RE
+.SH "每插槽 PMU"
+.sp
+有些 PMU 不是与某个核关联，而是与整个 CPU 插槽关联。这类 PMU 上的事件
+一般不能采样，只能用 perf stat \-a 做全局计数。它们可以绑定到一个逻辑
+CPU，但测量的是同一插槽内的所有 CPU。
+.sp
+下面这个例子在 Intel Xeon 系统的 0 号插槽第一个内存控制器上每秒测量
+一次内存带宽：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf stat \-C 0 \-a uncore_imc_0/cas_count_read/,uncore_imc_0/cas_count_write/ \-I 1000 ....
+.fam
+.fi
+.if n .RE
+.sp
+每个内存控制器都有自己的 PMU。要测量整个系统的带宽，需要指定所有 imc
+PMU（见 perf list 的输出），再把数值相加。为便于创建多个事件，PMU 名称
+支持前缀与 glob 匹配，匹配时会忽略前缀 \fIuncore_\fR。因此上一条命令
+可以用下列语法扩展到所有内存控制器：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf stat \-C 0 \-a imc/cas_count_read/,imc/cas_count_write/ \-I 1000 ....
+perf stat \-C 0 \-a *imc*/cas_count_read/,*imc*/cas_count_write/ \-I 1000 ....
+.fam
+.fi
+.if n .RE
+.sp
+下面这个例子每秒测量一次各核合计的功耗：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf stat \-I 1000 \-e power/energy\-cores/  \-a
+.fam
+.fi
+.if n .RE
+.SH "访问限制"
+.sp
+非 root 用户一般只能使用随上下文切换的 PMU 事件，通常只有 cpu PMU 中的
+事件、cycles 与 instructions 这类预定义事件，以及部分软件事件。
+.sp
+其它 PMU 与全局测量一般只有 root 可用。某些事件限定符（如 "any"）也只有
+root 可用。
+.sp
+可以把内核的 kernel\&.perf_event_paranoid sysctl 设为 \-1 来改变这一点，
+从而允许非 root 用户使用这些事件。
+.sp
+访问跟踪点事件时，即使 perf_event_paranoid 已放宽，perf 也需要对
+/sys/kernel/tracing 有读权限。
+.SH "工具/hwmon 事件"
+.sp
+有些事件没有关联的 PMU，而是读取无需 perf_event_open 就能被软件获得的
+数值。由于这类事件不支持采样，实际只能由 perf stat 之类的工具读取。
+.sp
+工具事件提供时间与某些系统参数，例如 duration_time、user_time、
+system_time 与 num_cpus_online。
+.sp
+hwmon 事件便于访问 hwmon sysfs 数据（通常位于 /sys/class/hwmon），
+包括温度、风扇转速与能耗。
+.SH "跟踪"
+.sp
+有些 PMU 控制高级硬件跟踪能力（如 Intel PT），可实现低开销的执行跟踪。
+相关内容见独立的 intel\-pt\&.txt 文档。
+.SH "参数化事件"
+.sp
+\fIperf\-list\fR 列出的部分 pmu 事件中会带 \fI?\fR。例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+hv_gpci/dtbp_ptitc,phys_processor_idx=?/
+.fam
+.fi
+.if n .RE
+.sp
+这表示把该事件用作事件时，还必须为 \fI?\fR 提供取值。例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf stat \-C 0 \-e \*(Aqhv_gpci/dtbp_ptitc,phys_processor_idx=0x2/\*(Aq ....
+.fam
+.fi
+.if n .RE
+.SH "事件限定符"
+.sp
+也可以给事件加额外限定符。
+.sp
+\fBpercore:\fR
+.sp
+.RS 4
+把一个核内所有硬件线程的事件计数相加，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+  perf stat \-e cpu/event=0,umask=0x3,percore=1/
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+\fBcpu:\fR
+.sp
+.RS 4
+指定在哪个 CPU 或哪个 CPU 范围上打开事件；也可以引用某个 PMU
+以复制它的 CPU 掩码。该取值可重复给出，以在多个 CPU 上打开事件。
+.RE
+
+.sp
+例 1：在 CPU 0 与 2 上打开 instructions 事件，在 CPU 1 与 2 上打开
+cycles 事件：
+.sp
+.if n .RS 4
+.nf
+.fam C
+  perf stat \-e instructions/cpu=0,cpu=2/,cycles/cpu=1\-2/ \-a sleep 1
+.fam
+.fi
+.if n .RE
+
+.sp
+.RS 4
+例 2：在 CPU 0 上打开 uncore 事件 data_read，在 CPU 1 上打开
+data_write：
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+  perf stat \-e data_read/cpu=0/,data_write/cpu=1/ \-a sleep 1
+.fam
+.fi
+.if n .RE
+.sp
+.RS 4
+例 3：只在 cpu_core PMU 所对应的 CPU 上打开软件事件 msr/tsc/：
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+  perf stat \-e msr/tsc,cpu=cpu_core/ \-a sleep 1
+.fam
+.fi
+.if n .RE
+
+.SH "事件组"
+.SH "事件组"
+.sp
+当活动事件数超过硬件性能计数器数量时，perf 支持按时间对事件做多路复用。
+工作负载的执行特征变化时，多路复用会带来测量误差。
+.sp
+用事件计数按公式计算度量时，把某些事件始终作为一组一起测量可以减小
+多路复用误差。事件组用 { } 指定：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf stat \-e \*(Aq{instructions,cycles}\*(Aq ....
+.fam
+.fi
+.if n .RE
+.sp
+可用的性能计数器数量取决于 CPU。一个组包含的事件数不能超过可用计数器数。
+例如 Intel Core CPU 通常有四个通用性能计数器，外加 instructions、
+cycles 与 ref\-cycles 三个固定计数器。某些特殊事件对能调度到的计数器
+有限制，也可能不支持在同一个组中放多个实例。组内指定的事件过多时，
+其中一部分不会被测量。
+.sp
+全局固定的（pinned）事件会限制其它组可用的计数器数量。在 x86 系统上，
+NMI 看门狗默认固定一个计数器。root 可以用下列命令禁用 NMI 看门狗：
+.sp
+.if n .RS 4
+.nf
+.fam C
+echo 0 > /proc/sys/kernel/nmi_watchdog
+.fam
+.fi
+.if n .RE
+.sp
+来自多个不同 PMU 的事件不能混在同一组里，软件事件有少量例外。
+.SH "领头事件采样"
+.sp
+perf 也支持用 :S 说明符做组领头事件采样：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e \*(Aq{cycles,instructions}:S\*(Aq ....
+perf report \-\-group
+.fam
+.fi
+.if n .RE
+.sp
+通常事件组内所有事件都采样，但加了 :S 后只有第一个事件（领头事件）
+采样，并且只读取组内其它事件的值。
+.sp
+不过在使用 AUX 区域事件（如 Intel PT 或 CoreSight）时，AUX 区域事件
+必须是领头事件，此时采样的是第二个事件而不是第一个。
+.SH "选项"
+.sp
+不带选项时列出所有已知事件。
+.sp
+要限定列表范围，可用：
+.sp
+.RS 4
+\fB1.\fR \fIhw\fR 或 \fIhardware\fR：列出 cache\-misses 之类的硬件事件。
+.RE
+.sp
+.RS 4
+\fB2.\fR \fIsw\fR 或 \fIsoftware\fR：列出上下文切换之类的软件事件。
+.RE
+.sp
+.RS 4
+\fB3.\fR \fIcache\fR 或 \fIhwcache\fR：列出 L1\-dcache\-loads 之类的硬件缓存事件。
+.RE
+.sp
+.RS 4
+\fB4.\fR \fItracepoint\fR：列出所有跟踪点事件；也可以用 \fIsubsys_glob:event_glob\fR
+按 sched、block 等跟踪点子子系统过滤。
+.RE
+.sp
+.RS 4
+\fB5.\fR \fIpmu\fR：打印内核提供的 PMU 事件。
+.RE
+.sp
+.RS 4
+\fB6.\fR \fIsdt\fR：列出所有静态定义跟踪点（SDT）事件。
+.RE
+.sp
+.RS 4
+\fB7.\fR \fImetric\fR：列出度量（metric）。
+.RE
+.sp
+.RS 4
+\fB8.\fR \fImetricgroup\fR：列出带度量的度量组。
+.RE
+.sp
+.RS 4
+\fB9.\fR 以上都没匹配上时，会把所给的 glob 应用到所有事件，打印匹配的那些。
+.RE
+.sp
+.RS 4
+\fB10.\fR 最后手段是在所有事件名中做子串搜索。
+.RE
+.sp
+可以同时使用一种或多种类型，列出所指定类型的事件。
+.sp
+支持原始格式：
+.sp
+.RS 4
+\fB1.\fR \fI\-\-raw\-dump\fR：显示所有事件的原始转储。
+.RE
+.sp
+.RS 4
+\fB2.\fR \fI\-\-raw\-dump [hw|sw|cache|tracepoint|pmu|event_glob]\fR：显示某一类
+事件的原始转储。
+.RE
+.SH "Intel 自动计数器重载（Auto Counter Reload）支持"
+.sp
+perf 工具支持 Intel 自动计数器重载。
+.sp
+自动计数器重载让软件可以告诉硬件：若支持，
+则可在指定计数器溢出时自动重载某些计数器。
+它只在一个事件的速率相对另一事件超过阈值时才采样，
+从而支持按两个或多个事件的相对速率采样。
+要启用它，用户必须为每个相关事件提供采样周期项，
+以及位掩码（"acr_mask"），
+指明该事件超过指定采样周期时要重载组内哪些计数器。
+.sp
+例如，若想测量 IPC > 2 的场景，事件组可以写成：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e {cpu_atom/instructions,period=200000,acr_mask=0x2/, \e
+cpu_atom/cycles,period=100000,acr_mask=0x3/} \-\- true
+.fam
+.fi
+.if n .RE
+.sp
+在这种情况下，若 "instructions" 计数器超过采样周期 200000，则第二个计数器
+"cycles" 会被重置并采样。若 "cycles" 先超限，则组内两个计数器都会重置。
+这样，只有 IPC > 2 的情况下才会采样。
+.sp
+acr_mask 项是一个十六进制值，表示周期超限时要重置的组内事件的位掩码。
+上例中 "instructions" 的 acr_mask 为 0x2，表示只重载组内第二个事件并为
+第一个事件采样；"cycles" 的 acr_mask 为 0x3，表示若它的采样周期先超限，
+两个事件计数器都会被重置。
+.SH "相对前一事件的项（ratio\-to\-prev）"
+.sp
+为简化上述用法，提供了一个事件项 "ratio\-to\-prev"，与采样周期项 n 或
+\-c/\-\-count 选项配合使用，让用户以比例形式指定事件之间期望的相对速率。
+注意：参与比较的两个事件必须属于同一个 PMU。
+.sp
+上一条命令于是写成
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e {cpu_atom/instructions/, \e
+cpu_atom/cycles,period=100000,ratio\-to\-prev=0\&.5/} \-\- true
+.fam
+.fi
+.if n .RE
+.sp
+ratio\-to\-prev 是使用该项的事件相对组内前一事件的比值（前一事件恒为 1），
+因此 1:0\&.5 即 2:1 的比例。
+.sp
+例如要采样 IPC < 2 的情况，需要把事件顺序调换：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e {cpu_atom/cycles/, \e
+cpu_atom/instructions,period=200000,ratio\-to\-prev=2\&.0/} \-\- true
+.fam
+.fi
+.if n .RE
+.SH "相关命令"
+.sp
+\fBperf\-stat\fR(1)、\fBperf\-top\fR(1)、\fBperf\-record\fR(1)、
+\m[blue]\fBIntel 64 与 IA\-32 架构软件开发手册第 3B 卷：系统编程指南\fR\m[]、
+\m[blue]\fBAMD Processor Programming Reference (PPR)\fR\m[]
