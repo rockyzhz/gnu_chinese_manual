@@ -1,0 +1,87 @@
+.ll 140
+.TH "CPUPOWER-SET" "9" "22/02/2011" "" "cpupower 手册"
+.SH "名称"
+cpupower\-set \- 设置与处理器功耗相关的内核或硬件配置
+.SH "语法"
+.ft B
+.B cpupower set [ \-b VAL | \-e POLICY | \-m MODE | \-t BOOL ]
+
+
+.SH "描述"
+\fBcpupower set \fP 设置内核配置，或直接访问影响处理器节能策略的硬件寄存器。
+
+有些选项是平台范围的，有些只影响单个核心。默认情况下，值会应用到所有核心。
+如何修改单个核心的配置请参见 cpupower(1) 手册页的 \-\-cpu 选项一节。
+某个选项是影响整个系统还是可以应用到单个核心，在各选项一节中有说明。
+
+使用 \fBcpupower info \fP 可以读出当前设置，以及系统是否支持这些设置。
+
+.SH "选项"
+.PP
+\-\-perf-bias, \-b
+.RS 4
+在受支持的 Intel 处理器上设置一个寄存器，使软件能够传达自己的策略，
+即在性能与节能之间体现相对的侧重。
+
+有效数值的范围是 0-15，其中 0 表示最高性能，15 表示最高能效。
+
+处理器在必须在性能与能效之间取舍时，会以各型号特有的方式使用这一信息。
+
+这一策略提示不能取代处理器性能状态（P\-state）或 CPU 空闲电源状态（C\-state），
+但可以让软件在原本无法表达偏好的地方施加影响。
+
+例如，这项设置可以告诉硬件，在操作系统明确控制的 P\-state 频率范围之上的
+"turbo range"（睿频范围）内，应以多激进或多保守的方式来控制频率。
+它也可以告诉硬件，应以多激进的方式进入操作系统所请求的 C\-state。
+
+这个选项只能通过 \-\-cpu 选项（cpupower(1)）应用到单个核心。
+
+由于硬件限制，在某个 CPU 上设置性能偏置值也可能同时改变相关 CPU 的设置
+（例如同一插槽上的所有 CPU）。
+可使用 \fBcpupower -c all info -b\fP 进行验证。
+
+这个选项需要加载 msr 内核驱动（CONFIG_X86_MSR）。
+.RE
+
+.PP
+\-\-epp, \-e
+.RS 4
+在受支持的 Intel 或 AMD 处理器上设置能效性能策略偏好，
+这些处理器分别使用 Intel 或 AMD P\-State cpufreq 驱动。
+
+可用策略可用以下命令查看：
+\fBcat /sys/devices/system/cpu/cpufreq/policy0/energy_performance_available_preferences\fP :
+.RS 4
+default performance balance_performance balance_power power
+.RE
+
+.RE
+
+.PP
+\-\-amd\-pstate\-mode, \-m
+.RS 4
+为受支持的 AMD 处理器设置 AMD P\-State 模式。
+可用模式有 "active"、"guided" 或 "passive"。
+
+更多信息请参阅 AMD P\-State 内核文档。
+
+.RE
+
+.PP
+\-\-turbo\-boost, \-\-boost, \-t
+.RS 4
+这个选项用于在受支持的 Intel 和 AMD 处理器以及其它支持加速功能的系统上
+启用或禁用加速特性。
+（--boost 选项是 --turbo\-boost 选项的别名）
+
+这个选项的参数为 \fB1\fP 表示启用，\fB0\fP 表示禁用该特性。
+
+.RE
+
+.SH "相关命令"
+cpupower-info(1), cpupower-monitor(1), powertop(1)
+.PP
+.SH "作者"
+.nf
+\-\-perf\-bias 相关内容由 Len Brown <len.brown@intel.com> 撰写
+Thomas Renninger <trenn@suse.de>
