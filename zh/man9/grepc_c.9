@@ -1,0 +1,138 @@
+.ll 140
+.\" Copyright, the authors of the Linux man-pages project
+.\"
+.\" SPDX-License-Identifier: Linux-man-pages-copyleft
+.\"
+.TH GREPC_C "9" "2026-01-06" "Linux man-pages 6.17" "用户命令"
+.SH "名称"
+grepc_c \- 打印用于搜索 C 代码的 PCRE 模式
+.SH "概述"
+.B grepc_c
+.RI [ option\~ .\|.\|.\&]
+.I pattern
+.SH "描述"
+.BR grepc_c (1)
+是
+.BR grepc (1)
+的驱动程序。
+它打印
+.BR grepc (1)
+将用来在 C 源代码中搜索
+.I pattern
+的声明、定义和/或使用位置的 PCRE 模式。
+.PP
+.I pattern
+是一个 PCRE 模式。
+它通常表示一个 C 标识符，
+大多数情况下会隐式地为它添加单词边界。
+.SS "代码类型"
+本程序可以为多种类型的代码生成 PCRE 模式。
+以下参数可以传给
+.B \-t
+选项，以选择要搜索的代码类型。
+.TP
+.B e
+枚举常量的定义。
+.TP
+.B f
+函数原型和定义。
+可以进一步细分为：
+.RS
+.TP
+.B fp
+函数原型。
+.TP
+.B fd
+函数定义。
+.TP
+.B fl
+Linux 内核系统调用。
+可以进一步细分为：
+.RS
+.TP
+.B flp
+Linux 内核系统调用原型。
+.TP
+.B fld
+Linux 内核系统调用定义。
+.RE
+.TP
+.B fg
+libc 函数的 glibc 内部名称。
+可以进一步细分为：
+.RS
+.TP
+.B fgp
+glibc 原型。
+.TP
+.B fgd
+glibc 定义。
+.RE
+.RE
+.TP
+.B m
+宏定义。
+.RS
+.TP
+.B mf
+类函数宏的定义。
+.TP
+.B mo
+其他宏定义。
+.RE
+.TP
+.B t
+类型定义。
+.TP
+.B u
+使用位置。
+搜索
+.I pattern
+在枚举、函数体、宏替换文本和类型定义中的出现位置，
+并打印整个枚举、函数、宏和/或类型定义。
+在这种情况下默认不设置单词边界，
+因此如果
+.I pattern
+是
+.BR open ，
+.B fopen
+也会被找到；
+这样做是为了允许搜索包含任意字符序列的模式。
+.PP
+可以进一步细分为：
+.RS
+.TP
+.B ue
+枚举定义中的使用位置（作为枚举常量者除外）。
+.TP
+.B uf
+函数定义体中的使用位置。
+.TP
+.B um
+宏替换文本中的使用位置。
+.TP
+.B ut
+类型定义中的使用位置
+（枚举除外；即 typedef、struct 或 union）。
+.RE
+.SH "选项"
+.TP
+.BI \-t " type"
+将搜索限制为特定类型的代码（见「描述」下的「代码类型」）。
+此选项可以多次传递，以搜索多种类型的代码。
+默认：
+.BR "e f m t" 。
+.SH "示例"
+.EX
+.RB alx@devuan:\[ti]$ " grepc_c \-tm alignof" ;
+(?s)\[ha][ \[rs]t]*#\[rs]s*define\[rs]s[\[rs]s\[rs]\[rs]]*alignof\[rs](.*?[\[ha]\[rs]\[rs]]$
+(?s)\[ha][ \[rs]t]*#\[rs]s*define\[rs]s[\[rs]s\[rs]\[rs]]*alignof\[rs]b(?!\[rs]().*?(?<!\[rs]\[rs])$
+.RB alx@devuan:\[ti]$ " cd /usr/lib/gcc/" ;
+.RB alx@devuan:/usr/lib/gcc$ " pcre2grep \-rnMf <(grepc_c \-tm alignof) .";
+\&./x86_64\-linux\-gnu/15/include/stdalign.h:33:#define alignof _Alignof
+.EE
+.SH "参见"
+.BR grepc (1),
+.BR pcre2grep (1),
+.BR pcre2syntax (3),
+.BR pcre2pattern (3)
