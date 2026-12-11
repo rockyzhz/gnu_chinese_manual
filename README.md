@@ -65,6 +65,7 @@ zman ls       # 中文手册（便捷命令）
     install-user.sh   用户级安装（无需 root）
     install.sh        系统级安装（/usr/local/share/man，需 root）
     TRANSLATE.md      翻译规范
+    AGENT-SETUP.md    多 agent 协作接入说明
 
 ## 其它安装方式
 
