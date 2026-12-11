@@ -1,0 +1,270 @@
+.TH "fwupdmgr" "9" "" 2.1.6 "fwupdmgr 手册"
+.ll 140
+.hy
+.SH "名称"
+.PP
+\f[B]fwupdmgr\f[R] \- 固件更新管理器客户端工具
+.SH "语法"
+.PP
+\f[B]fwupdmgr\f[R] [CMD]
+.SH "描述"
+.PP
+\f[B]fwupdmgr\f[R] 是一个命令行方式的 fwupd 客户端，
+设计为交互式使用。不同版本 fwupd 之间的终端输出并不
+保证保持稳定；但如果你打算解析结果，那么加上
+\f[B]--json\f[R] 可能正合你意。
+.PP
+此外，各种桌面环境还提供了图形化的固件工具。
+与使用命令行相比，这些应用对许多用户可能更为方便。
+.PP
+.IP \[bu] 2
+\f[B]GNOME Software\f[R]：<https://wiki.gnome.org/Apps/Software>
+.PP
+.IP \[bu] 2
+\f[B]GNOME Firmware\f[R]：<https://gitlab.gnome.org/World/gnome-firmware>
+.PP
+.IP \[bu] 2
+\f[B]KDE Discover\f[R]：<https://userbase.kde.org/Discover>
+.PP
+.IP \[bu] 2
+\f[B]Canonical Firmware Updater\f[R]：<https://github.com/canonical/firmware-updater>
+.PP
+.IP \[bu] 2
+\f[B]System76 Firmware Manager\f[R]：<https://github.com/pop-os/firmware-manager>
+.PP
+在大多数系统上，fwupd 被配置为从 Linux Vendor Firmware
+Service <https://fwupd.org/> 下载元数据，有关 LVFS 的更多信息
+请见：<https://lvfs.readthedocs.io/>
+.PP
+多数只想把所有设备更新到最新版本的用户，可以执行
+\f[B]fwupdmgr refresh\f[R]，然后执行 \f[B]fwupdmgr update\f[R]。
+此时系统会请求确认、更新部分设备，随后可能重启以部署
+那些需要重启才能生效的更新。
+.SH "选项"
+.PP
+fwupdmgr 命令会根据具体动作接受不同的选项。这些动作
+按大致行为分组如下：
+.SH "与已发现设备交互"
+.PP
+可以使用以下动作查看系统中已枚举出的设备的详细信息：
+.PP
+\f[B]get-devices\f[R]：显示所有设备，并可使用
+\f[B]--filter\f[R] 或 \f[B]--filter-protocol\f[R] 进行过滤。
+.PP
+\f[B]get-updates\f[R]：显示指定设备所有可用的更新。
+.PP
+\f[B]get-upgrades\f[R]：get-updates 的别名。
+.PP
+\f[B]get-releases\f[R]：显示指定设备所有可安装的版本
+（更旧、相同或更新的版本）。
+.PP
+\f[B]get-details\f[R]：查看指定 .cab 归档的详细信息，
+即使未在本系统中找到目标设备也可以查看。
+.PP
+\f[B]search\f[R]：查找元数据中存在的更新，无论该设备
+是否已在系统中被枚举。搜索将按以下方式匹配固件发布：
+.PP
+.IP \[bu] 2
+设备的完整 GUID，例如
+\f[B]eb68dbae-3aef-5077-92ae-9016d1f0c856\f[R]
+.PP
+.IP \[bu] 2
+设备的 AppStream ID，例如
+\f[B]work.frame.Desktop.RyzenAIMax300.BIOS.firmware\f[R]
+.PP
+.IP \[bu] 2
+固件更新的名称（完整或部分），例如
+\f[B]Desktop Ryzen AI MAX 300\f[R]
+.PP
+.IP \[bu] 2
+固件厂商的名称（完整或部分），例如
+\f[B]Framework\f[R]
+.PP
+.IP \[bu] 2
+固件所使用的协议，例如
+\f[B]org.uefi.capsule\f[R]
+.PP
+.IP \[bu] 2
+任何被报告为已由该更新解决的问题，例如
+\f[B]CVE-2022-21894\f[R]
+.PP
+.IP \[bu] 2
+随更新附带的所有 cabinet 校验和，格式为 SHA-1
+或 SHA-256，例如
+\f[B]b34950fc65dabc0cb50e4c5f081829e40bf92e13\f[R]
+.SH "部署固件"
+.PP
+可以使用以下动作将固件安装到设备上：
+.PP
+\f[B]update\f[R]：依次将每个设备更新到可用的最新版本。
+.PP
+\f[B]install\f[R]：向指定设备安装任意可用的发布版本。
+.PP
+\f[B]reinstall\f[R]：如果可用，向指定设备重新安装
+同一版本。
+.PP
+\f[B]downgrade\f[R]：如果可用，向指定设备安装较旧的
+发布版本。
+.PP
+\f[B]switch-branch\f[R]：在指定设备的不同固件“分支”之间
+切换。例如，对于完全相同的硬件，可能既存在“社区支持”分支，
+也存在“非自由的上游厂商”分支，两者都在 LVFS 上提供。
+.PP
+\f[B]local-install\f[R]：安装本地固件归档。如果第一个参数
+是一个确实存在的本地文件，普通的 \f[B]install\f[R] 也会退回到
+这一行为。
+.PP
+\f[B]activate\f[R]：将已安装的固件版本设为当前运行的版本，
+这可能使设备短暂离线或无响应。
+.PP
+\f[B]sync\f[R]：如果本地机器设置过“最佳已知配置”，
+则安装所有带有匹配 BKC 标签的发布版本。
+.SH "已批准的固件"
+.PP
+可以使用以下动作允许特定的固件发布版本被安装：
+.PP
+可以使用以下动作管理特定固件的允许列表：
+.PP
+\f[B]set-approved-firmware\f[R]：设置远程仓库的已批准固件
+列表。一旦允许列表被设置为非空，只有与这些校验和匹配的固件
+才会被标记为可安装。仍然可以通过 \f[B]fwupdmgr install\f[R]
+“手动”安装固件——该设置只影响已启用的远程仓库中带有
+\f[B]ApprovalRequired=true\f[R] 设置的固件更新。
+.PP
+\f[B]get-approved-firmware\f[R]：获取已批准固件的列表，
+如果没有允许列表则返回空列表。
+.PP
+用于允许的校验和是 SHA-1 或 SHA-256 格式的 cabinet
+归档校验和。
+.SH "仿真"
+.PP
+设备仿真允许记录设备的行为，从而可以重放设备的响应，
+并在没有实际硬件接入的情况下测试固件写入。
+.PP
+仿真设备时可以使用以下动作：
+.PP
+\f[B]emulation-tag\f[R]：添加设备以供将来的仿真观察。
+.PP
+\f[B]emulation-save\f[R]：将捕获的设备仿真数据保存到
+JSON 文件。只有此前已被标记为仿真的设备数据才会被返回。
+.PP
+\f[B]emulation-load\f[R]：从 JSON 文件加载设备仿真数据。
+.PP
+\f[B]emulation-untag\f[R]：移除设备，使其不再被将来的仿真
+观察。
+.PP
+标记设备时，可以使用设备 ID 或 GUID 来标识设备。
+.PP
+运行自动化设备测试时可以使用以下动作：
+.PP
+\f[B]device-emulate\f[R]：使用 JSON 清单仿真一个设备，
+该动作只作用于被仿真的设备。
+.PP
+\f[B]device-test\f[R]：使用 JSON 清单测试一个设备，
+该清单会下载并校验 cabinet 归档，并将其部署到实际的物理设备上。
+.SH "远程仓库"
+.PP
+可以使用以下动作管理守护进程中配置的远程仓库
+（在线固件元数据存储）：
+.PP
+\f[B]refresh\f[R]：从已配置并已启用的远程仓库下载最新的
+在线元数据。
+.PP
+\f[B]get-remotes\f[R]：获取已配置的远程仓库列表，
+这些仓库可能已启用也可能未启用。
+.PP
+\f[B]enable-remote\f[R]：启用一个预先配置好的远程仓库，
+以便对其进行刷新和使用。
+.PP
+\f[B]disable-remote\f[R]：禁用某个远程仓库，但不删除该仓库
+已存储的元数据。
+.PP
+\f[B]modify-remote\f[R]：编辑远程仓库，例如开启
+\f[B]AutomaticReports\f[R] 之类的属性。
+.PP
+\f[B]clean-remote\f[R]：清理远程仓库，必要时删除元数据。
+.PP
+\f[B]enable-remote-auth\f[R]：启用一个需要认证的远程仓库
+（通常是禁运仓库），以便对其进行刷新和使用。
+.SH "历史数据"
+.PP
+可以使用以下动作上传、导出或清除历史数据：
+.PP
+\f[B]report-export\f[R]：将固件历史导出为离线文件，
+供手动上传到 LVFS 之类的服务。
+.PP
+\f[B]report-history\f[R]：与远程仓库的所有者共享固件历史，
+通常用于表明某次更新的成功率。在某些情况下，共享历史会
+返回指向描述失败细节的网页的结果，其中一些还带有变通办法。
+.PP
+\f[B]get-history\f[R]：显示 fwupd 所存储的固件更新历史。
+.PP
+\f[B]get-results\f[R]：显示指定设备上一次固件更新的结果。
+.PP
+\f[B]clear-results\f[R]：在可能的情况下清除上一次更新的结果。
+.PP
+\f[B]report-devices\f[R]：将可更新设备的列表上传到远程服务器，
+以便他们向厂商施压，要求支持 Linux 用户。
+.SH "平台安全"
+.PP
+可以使用以下动作查看或修复平台安全问题：
+.PP
+\f[B]security\f[R]：获取主机安全属性的列表，这些属性用于
+评估本机的安全等级。
+.PP
+\f[B]security-fix\f[R]：修复某个主机安全属性故障。
+.PP
+\f[B]security-undo\f[R]：撤销主机安全属性的修复，
+如果 \f[B]security-fix\f[R] 引起回退，可能需要此操作。
+.PP
+可以使用以下动作列出或设置固件 BIOS 设置：
+.PP
+\f[B]get-bios-settings\f[R]：获取 BIOS 固件设置及其可用取值。
+.PP
+\f[B]set-bios-setting\f[R]：设置一项或多项 BIOS 固件设置。
+.PP
+\f[B]verify-update\f[R]：更新由 \f[B]verify\f[R] 动作所使用的
+已存储校验和。
+.SH "其它"
+.PP
+以下动作可用于非交互式脚本或持续集成环境：
+.PP
+\f[B]check-reboot-needed\f[R]：检查是否有设备正等待重启以
+完成更新。
+.PP
+\f[B]device-wait\f[R]：等待某个设备出现在守护进程的设备列表中。
+.PP
+\f[B]download\f[R]：使用与固件和元数据相同的机制下载文件。
+.PP
+\f[B]modify-config\f[R]：修改守护进程的配置值，例如
+\f[B]IgnorePower\f[R]。完整的变量列表请见
+\f[B]man fwupd.conf\f[R]。
+.PP
+\f[B]reset-config\f[R]：将某个守护进程配置小节重置为默认值。
+.PP
+\f[B]quit\f[R]：请求守护进程在完成正在进行的固件更新后退出。
+.PP
+\f[B]inhibit\f[R]：抑制系统升级，以防意外的手动或自动升级。
+.PP
+\f[B]uninhibit\f[R]：解除系统升级抑制，以允许升级。
+.PP
+\f[B]unlock\f[R]：解锁设备以允许访问固件，某些平台设备
+可能需要此操作。
+.PP
+\f[B]get-plugins\f[R]：显示所有已向守护进程注册的插件。
+.PP
+\f[B]hwids\f[R]：返回本机的所有硬件 ID。在使用 Microsoft
+Windows 时，这些 GUID 有时被称为 CHIDs，而 fwupd 返回的值
+应当与 \f[B]ComputerHardwareIds.exe\f[R] 的返回值一致。
+.SH "退出状态"
+.PP
+成功执行的命令将返回“0”，一般性失败返回“1”。
+.PP
+此外还使用其他若干退出码：返回码“2”用于没有实际动作但
+执行成功的命令，返回码“3”用于未找到资源的情况。
+.SH "已知问题"
+.PP
+参见 GitHub Issues：<https://github.com/fwupd/fwupd/issues>
+.SH "相关命令"
+.PP
+<fwupdtool(1)> <fwupd.conf(5)>
