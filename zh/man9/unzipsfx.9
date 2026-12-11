@@ -1,0 +1,274 @@
+.\"  Copyright (c) 1990-2009 Info-ZIP.  All rights reserved.
+.\"
+.\"  See the accompanying file LICENSE, version 2009-Jan-02 or later
+.\"  (the contents of which are also included in unzip.h) for terms of use.
+.\"  If, for some reason, all these files are missing, the Info-ZIP license
+.\"  also may be found at:  ftp://ftp.info-zip.org/pub/infozip/license.html
+.\"
+.\" unzipsfx.1 by Greg Roelofs
+.\"
+.ll 140
+.TH UNZIPSFX "9" "20 April 2009 (v6.0)" "Info-ZIP" "用户命令"
+.de EX
+.in +4n
+.nf
+.ft CW
+..
+.de EE
+.ft R
+.fi
+.in -4n
+..
+.SH "名称"
+unzipsfx \- 供前置于 ZIP 归档的自解压存根程序
+.PD
+.SH "概要"
+\fB<unzipsfx+归档组合的名称>\fP [\fB\-cfptuz\fP[\fBajnoqsCLV$\fP]]
+[\fIfile(s)\fP\ .\|.\|. [\fB\-x\fP\ \fIxfile(s)\fP\ .\|.\|.]]
+.PD
+.SH "描述"
+\fIunzipsfx\fP 是 \fIunzip\fP(1) 的一个修改版本，设计用于前置到现有的
+ZIP 归档之前，从而形成自解压归档。它不把第一个非标志参数当作要解压的
+zip 文件，而是以被调用时所用的名称寻找自身，然后测试或解压所附归档的
+内容。由于可执行存根会给归档增加体积（而归档的全部目的就是尽可能小），
+常规 \fIunzip\fP 中一些不太重要的功能已被移除。其中包括用法（即帮助）
+画面、列出与诊断功能（\fB\-l\fP 与 \fB\-v\fP），以及解压较旧压缩格式
+（\&``reduce\&''、\&``shrink\&'' 与 \&``implode\&'' 方法）的能力。
+解压到当前目录以外其他目录的能力可以选择为一个编译时选项，自
+UnZipSFX 5.5 版起默认启用。同样，解密也作为编译时选项受到支持，但除非
+所附归档包含加密文件，否则应避免使用。从 5.5 版开始，另一个编译时选项
+添加了一个简单的\&``解压后运行命令\&''功能。此功能目前与\&``解压到
+不同目录\&''功能不兼容，且默认保持禁用。
+.PP
+\fB请注意，用\fP \fIunzipsfx\fP \fB制作的自解压归档，在不同操作系统
+之间的可移植性并不比\fP \fIunzip\fP \fB可执行文件本身更好（也不更差）。\fP
+一般来说，例如在某个特定 Unix 系统上制作的自解压归档，只能在同一种
+Unix 上自解压。常规 \fIunzip\fP 仍可像处理任何普通 zip 文件一样解压
+内嵌的归档，尽管它会生成一条关于 zip 文件开头多余字节的无害警告。
+\fI尽管如此\fP，自解压归档在技术上\fI不是\fP有效的 ZIP 归档，PKUNZIP
+可能无法测试或解压它。这一限制源于归档创建方式的简单粗糙：内部目录
+结构没有更新，以反映前置到原 zip 文件的那些多余字节。
+.PD
+.SH "参数"
+.IP [\fIfile(s)\fP]
+一个可选的待处理归档成员列表。可以使用与 Unix \fIegrep\fP(1) 类似的
+正则表达式（通配符）来匹配多个成员。这些通配符可以包含：
+.RS
+.IP *
+匹配 0 个或多个字符的序列
+.IP ?
+恰好匹配 1 个字符
+.IP [.\|.\|.]
+匹配方括号内找到的任意单个字符；范围由起始字符、连字符与结束字符
+指定。如果左方括号后跟感叹号或脱字符（\&`!\&' 或 \&`^\&'），则方括号
+内的字符范围被取反（也就是说，\fI除了\fP方括号内字符以外的任何字符
+都被视为匹配）。
+.RE
+.IP
+（请确保对任何可能被操作系统另行解释或修改的字符加引号，尤其是在 Unix
+与 VMS 下。）
+.IP [\fB\-x\fP\ \fIxfile(s)\fP]
+一个可选的要从处理中排除的归档成员列表。由于通配符会匹配目录分隔符
+（\&`/\&'），此选项可用于排除子目录中的任何文件。例如，
+\&``foosfx *.[ch] \-x */*\&'' 会解压主目录中的所有 C 源文件，但不解压
+任何子目录中的文件。若没有 \fB\-x\fP 选项，则 zip 文件内所有目录中的
+所有 C 源文件都会被解压。
+.PP
+如果 \fIunzipsfx\fP 在编译时定义了 SFX_EXDIR，则以下选项也被启用：
+.IP [\fB\-d\fP\ \fIexdir\fP]
+一个可选的、用于解压文件的目标目录。默认情况下，所有文件与子目录都会
+在当前目录中重建；\fB\-d\fP 选项允许解压到任意目录（当然前提是拥有
+该目录的写权限）。选项与目录可以连写、中间不加空白，但请注意，这可能
+导致正常的 shell 行为被抑制。特别是，\&``\-d\ ~\&''（波浪号）会被
+Unix C shell 展开为用户主目录的名称，但 \&``\-d~\&'' 则被视为当前目录
+下的字面子目录 \&``\fB~\fP\&''。
+.PD
+.SH "选项"
+\fIunzipsfx\fP 支持以下 \fIunzip\fP(1) 选项：\fB\-c\fP 与 \fB\-p\fP
+（解压到标准输出/屏幕）、\fB\-f\fP 与 \fB\-u\fP（解压时刷新与更新
+现有文件）、\fB\-t\fP（测试归档）与 \fB\-z\fP（打印归档注释）。所有
+常规的列出选项（\fB\-l\fP、\fB\-v\fP 与 \fB\-Z\fP）都已被移除，但
+测试选项（\fB\-t\fP）可用作一种\&``穷人版\&''列表。或者，创建自解压
+归档的人可能希望在 zip 文件注释中包含一个简短的列表。
+.PP
+有关这些选项更完整的说明，请参见 \fIunzip\fP(1)。
+.PD
+.SH "修饰符"
+\fIunzipsfx\fP 目前支持全部 \fIunzip\fP(1) 修饰符：\fB\-a\fP（转换
+文本文件）、\fB\-n\fP（从不覆盖）、\fB\-o\fP（不提示直接覆盖）、
+\fB\-q\fP（安静运行）、\fB\-C\fP（不区分大小写匹配名称）、\fB\-L\fP
+（将大写操作系统的名称转换为小写）、\fB\-j\fP（丢弃路径）与 \fB\-V\fP
+（保留版本号）；外加以下特定于操作系统的选项：\fB\-X\fP（恢复 VMS
+所有者/保护信息）、\fB\-s\fP（将文件名中的空格转换为下划线
+[DOS、OS/2、NT]）与 \fB\-$\fP（恢复卷标 [DOS、OS/2、NT、Amiga]）。
+.PP
+（对常规 ASCII 文本转换的支持可能在未来版本中移除，因为归档创建者
+很容易确保文本文件具有适合本地操作系统的格式。EBCDIC 转换当然会继续
+得到支持，因为 zip 文件格式意味着文本文件以 ASCII 存储。）
+.PP
+有关这些修饰符更完整的说明，请参见 \fIunzip\fP(1)。
+.PD
+.SH "环境变量选项"
+\fIunzipsfx\fP 使用与 \fIunzip\fP(1) 相同的环境变量，不过这多半只对
+创建与测试自解压归档的人才有关系。详情请参见 \fIunzip\fP(1)。
+.PD
+.SH "解密"
+解密的支持方式与 \fIunzip\fP(1) 完全相同；即以不回显的提示交互式输入
+密码。详情请参见 \fIunzip\fP(1)。再次提醒，如果归档没有加密文件，
+就没有理由使用带解密支持的 \fIunzipsfx\fP 版本；那只会增加归档的体积。
+.PD
+.SH "自动运行命令"
+当 \fIunzipsfx\fP 在编译时定义了 CHEAP_SFX_AUTORUN 时，一个简单的
+\&``命令自动运行\&''功能受到支持。您可以使用以下格式把命令写入 Zip
+归档注释：
+.PP
+.EX
+$AUTORUN$>[command line string]
+.EE
+.PP
+当 \fIunzipsfx\fP 识别出 Zip 归档注释开头的 \&``$AUTORUN$>\&'' 标记时，
+注释第一行的其余部分（直到第一个换行符为止）会通过 C 运行时库的
+\&``system\&''函数作为 shell 命令传递给操作系统。执行命令之前，
+\fIunzipsfx\fP 会在控制台上显示该命令，并提示用户确认。当用户通过指定
+\fB\-q\fP 选项关闭了提示时，自动运行命令永远不会执行。
+.PP
+如果归档注释还包含其他行文本，注释第一行之后的部分会正常显示，除非
+通过 \fB\-q\fP 选项要求了安静运行。
+.PD
+.SH "示例"
+要在 Unix 下从常规 zip 文件 \fIletters.zip\fP 创建自解压归档 \fIletters\fP，
+并将新归档的权限改为全局可执行：
+.PP
+.EX
+cat unzipsfx letters.zip > letters
+chmod 755 letters
+zip -A letters
+.EE
+.PP
+要在 MS-DOS、OS/2 或 NT 下创建同样的归档（注意 \fIcopy\fP 命令的
+\fB/b\fP [二进制] 选项）：
+.PP
+.EX
+copy /b unzipsfx.exe+letters.zip letters.exe
+zip -A letters.exe
+.EE
+.PP
+在 VMS 下：
+.PP
+.EX
+copy unzipsfx.exe,letters.zip letters.exe
+letters == "$currentdisk:[currentdir]letters.exe"
+zip -A letters.exe
+.EE
+.PP
+（也可以使用 VMS 的 \fIappend\fP 命令。第二个命令把新程序安装为一个
+能够接受参数的\&``外部命令\&''。第三行假定 Zip 已经安装为外部命令。）
+在 AmigaDOS 下：
+.PP
+.EX
+MakeSFX letters letters.zip UnZipSFX
+.EE
+.PP
+（MakeSFX 随 UnZip 源代码发行包以及 Amiga 二进制发行包一起提供。
+\&``zip \-A\&'' 对 Amiga 自解压归档不起作用。）
+测试（或列出）新建的自解压归档：
+.PP
+.EX
+letters \-t
+.EE
+.PP
+安静地测试 \fIletters\fP，只打印一条指示归档是否正常的汇总信息：
+.PP
+.EX
+letters \-tqq
+.EE
+.PP
+将全部内容解压到当前目录，按需要重建所有文件与子目录：
+.PP
+.EX
+letters
+.EE
+.PP
+解压所有 *.txt 文件（在 Unix 下要对 \&`*\&' 加引号）：
+.PP
+.EX
+letters *.txt
+.EE
+.PP
+解压\fI除\fP *.txt 文件之外的所有内容：
+.PP
+.EX
+letters -x *.txt
+.EE
+.PP
+只把 README 文件解压到标准输出（屏幕）：
+.PP
+.EX
+letters -c README
+.EE
+.PP
+只打印 zip 文件注释：
+.PP
+.EX
+letters \-z
+.EE
+.PD
+.SH "限制"
+\fIunzipsfx\fP 的主要与根本限制在于它不能跨体系结构或操作系统移植，
+因此生成的归档也不能。不过对某些体系结构存在有限的可移植性（例如某些
+基于 Intel 的 Unix 之间）。
+.PP
+当前实现的另一个问题是，任何在开头前置了\&``垃圾\&''的归档在技术上
+都不再是 zip 文件（除非如上所述，用 \fIzip\fP(1) 适当调整 zip 文件
+的偏移量）。\fIunzip\fP(1) 会注意到前置的字节并忽略它们，因为某些
+文件传输协议（尤其是 MacBinary）也以会前置垃圾而著称。但 PKWARE 的
+归档工具套件可能无法处理修改过的归档，除非其偏移量已被调整。
+.PP
+\fIunzipsfx\fP 不了解用户的 PATH，因此一般来说，归档在被调用时必须
+位于当前目录中，否则必须给出完整或相对路径。如果用户试图从 PATH 中
+当前目录以外的某个目录解压归档，\fIunzipsfx\fP 会打印一条大意为
+\&``can't find myself\&''（找不到我自己）的警告。这在 Unix 下总是如此，
+在 MS-DOS 下某些情况下也可能如此，取决于所用的编译器（Microsoft C 会
+完全限定程序名，但其他编译器可能不会）。在 OS/2 与 NT 下，有操作系统
+调用可以提供完整路径名，因此归档可以从用户路径中的任何位置调用。
+AmigaDOS、Atari TOS、MacOS 等的情况则不清楚。
+.PP
+如上所述，为了使 \fIunzipsfx\fP 更小，\fIunzip\fP(1) 的许多正常功能
+已被移除：用法与诊断信息、列出功能以及解压到其他目录。另外，只支持
+存储与 deflate 压缩的文件。不过，后一个限制主要与创建 SFX 归档的人有关。
+.PP
+VMS 用户必须知道如何把自解压归档设置为外部命令，才能使用
+\fIunzipsfx\fP 的任何选项。简单解压并不需要这样做，但那时命令就变成
+例如 \&``run letters\&''（沿用上面的例子）。
+.PP
+Amiga 上的 \fIunzipsfx\fP 需要使用一个特殊程序 MakeSFX 才能创建
+可用的自解压归档；简单的拼接不起作用。（对技术型用户而言，所附归档
+被定义为一个\&``debug hunk\&''。）较旧的 Amiga 与较新的 Amiga 的
+ROM 级别之间可能存在兼容性问题。
+.PP
+\fIunzip\fP(1) 中现有的所有缺陷在 \fIunzipsfx\fP 中也都存在。
+.PD
+.SH "诊断信息"
+\fIunzipsfx\fP 的退出状态（错误级别）与 \fIunzip\fP(1) 相同；请参见
+相应的手册页。
+.PD
+.SH "参见"
+\fIfunzip\fP(1)、\fIunzip\fP(1)、\fIzip\fP(1)、\fIzipcloak\fP(1)、
+\fIzipgrep\fP(1)、\fIzipinfo\fP(1)、\fIzipnote\fP(1)、\fIzipsplit\fP(1)
+.PD
+.PD
+.SH "网址"
+Info-ZIP 主页目前位于
+.EX
+http://www.info-zip.org/pub/infozip/
+.EE
+或
+.EX
+ftp://ftp.info-zip.org/pub/infozip/ .
+.EE
+.PD
+.SH "作者"
+Greg Roelofs 负责为创建 UnZipSFX 而对 UnZip 所做的基本修改。Zip-Bugs
+作者的现行名单请参见 \fIunzip\fP(1)，Info-ZIP 贡献者的完整名单请参见
+UnZip 源代码发行包中的 CONTRIBS 文件。
+.PD
