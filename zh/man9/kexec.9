@@ -1,0 +1,391 @@
+.ll 140
+.\" Process this file with
+.\" groff -man -Tascii kexec.8
+.\"
+.TH KEXEC "9" "April 2006" "Linux" "系统管理命令"
+.SH "名称"
+kexec \- 直接引导进入新内核
+.SH "概述"
+.B /sbin/kexec
+.B [-v (\-\-version)] [-f (\-\-force)] [-x (\-\-no-ifdown)] [-y (\-\-no-sync)] [-l (\-\-load)] [-p (\-\-load-panic)] [-u (\-\-unload)] [-e (\-\-exec)] [-t (\-\-type)]
+.BI [\-\-mem\-min= addr ]
+.BI [\-\-mem\-max= addr ]
+.SH "描述"
+.B kexec
+是一个系统调用，让你能从当前运行的内核加载并引导进入另一个内核。
+.B kexec
+在内核内部完成引导加载程序的功能。标准系统引导与
+.B kexec
+引导的主要区别在于，
+.B kexec
+引导时不执行通常由 BIOS 或固件（视架构而定）完成的硬件初始化。
+这样可以缩短重启所需的时间。
+.PP
+配置内核时，请确保选了
+.B CONFIG_KEXEC=y
+。
+.B CONFIG_KEXEC
+选项启用
+.B kexec
+系统调用。
+.SH "用法"
+使用
+.B kexec
+包括两个步骤：
+.RS
+(1) 把要重启进入的内核加载到内存中，以及
+.RE
+.RS
+(2) 真正重启到预先加载的内核。
+.RE
+.PP
+加载内核的语法如下：
+.RS
+.B kexec
+.RI \-l\  kernel-image
+.RI "\-\-append=" command\-line\-options
+.RI "\-\-initrd=" initrd\-image
+.RE
+其中
+.I kernel\-image
+是你打算重启进入的内核文件。
+.PP
+把必须传递给新内核的命令行参数填入
+.IR command\-line\-options 。
+把 /proc/cmdline 的内容原样传给
+.I command\-line\-options
+，是确保重启后的内核收到正确参数的最稳妥做法。
+.PP
+可选的
+.I initrd-image
+是引导时要用的 initrd 映像。
+.PP
+也可以不带任何选项参数调用
+.B kexec
+。此时 kexec 加载指定的内核，然后调用
+.BR shutdown (8)。
+如果你的 Linux 发行版的关机脚本支持基于 kexec 的重启，
+它们会在真正重启机器之前调用
+.B kexec
+.I -e
+。这样机器就能干净地关机，包括执行全部关机脚本。
+.SH "示例"
+.PP
+例如，你要重启进入的内核映像是
+.BR /boot/vmlinux ，
+/proc/cmdline 的内容是
+.BR "root\=/dev/hda1" ，
+initrd 的路径是
+.BR /boot/initrd ，
+那么加载内核的命令是：
+.RS
+.B kexec
+.RB \-l\  /boot/vmlinux
+.RB "\-\-append=" "root=/dev/hda1" "\ \-\-initrd=" /boot/initrd
+.RE
+.PP
+内核加载后，假设用户空间支持基于 kexec 的重启，
+可以用下面的命令干净关机并引导进入它：
+.RS
+.BR reboot
+.RE
+.PP
+也可以不调用 shutdown(8)，用下面的命令引导进入它：
+.RS
+.BR kexec \ \-e
+.RE
+.SH "选项"
+.TP
+.B \-d\ (\-\-debug)
+启用调试消息。
+.TP
+.B \-S\ (\-\-status)
+若指定类型（默认为 crash）的内核已加载则返回 1，未加载则返回 0。
+可与 -l 或 -p 一起使用以切换类型。注意，此选项优先于其他选项，
+.BR 不会加载或卸载内核。
+.TP
+.B \-e\ (\-\-exec)
+运行当前已加载的内核。注意，它会重启进入已加载的内核，不调用 shutdown(8)。
+.TP
+.B \-f\ (\-\-force)
+强制立即调用
+.B kexec
+，不调用
+.BR shutdown (8)
+（与不带任何选项参数时的默认动作相反）。
+此选项在一次调用中完成与执行
+.IR -l
+和
+.IR -e
+相同的动作。
+.TP
+.B \-h\ (\-\-help)
+打开
+.BR kexec
+的帮助文件。
+.TP
+.B \-\-hotplug
+以内核能在 CPU/内存热添加、热移除事件时安全更新 kexec 段的方式
+设置这些段。启用此选项后，内核会在 CPU/内存热添加、热移除事件时
+在内核内更新 kexec 段，从而无需重新加载 kdump 内核。
+.TP
+.B \-i\ (\-\-no-checks)
+快速重启，不做内存完整性检查。
+.TP
+.BI \-l\ (\-\-load) \ kernel
+把指定的
+.I kernel
+加载到当前内核中。
+.TP
+.B \-p\ (\-\-load\-panic)
+加载新内核，供 panic 时使用。
+.TP
+.BI \-t\ (\-\-type= type )
+指定新内核为该
+.I type
+类型。
+.TP
+.BI \-s\ (\-\-kexec-file-syscall)
+指定只使用新的 KEXEC_FILE_LOAD 系统调用。
+在 XEN 上被忽略。
+.TP
+.BI \-c\ (\-\-kexec-syscall)
+指定只使用旧的 KEXEC_LOAD 系统调用。
+.TP
+.BI \-a\ (\-\-kexec-syscall-auto)
+先尝试新的 KEXEC_FILE_LOAD 系统调用；当它不受支持、
+或内核不理解所给的映像时，回退到旧的 KEXEC_LOAD 接口。
+.PP
+没有任何一个接口在所有情况下都能用，所以这是默认方式。
+.PP
+在使用锁定安全引导（locked-down secure boot）校验内核签名的系统上，
+必须使用 KEXEC_FILE_LOAD。KEXEC_LOAD 也可能在内核配置中被禁用。
+.PP
+某些内核映像格式以及未实现 KEXEC_FILE_LOAD 的架构，
+必须使用 KEXEC_LOAD。
+.TP
+.B \-u\ (\-\-unload)
+卸载当前
+.B kexec
+目标内核。若要卸载的是捕获内核（capture kernel），
+请把 -p 与 -u 一起指定。
+.TP
+.B \-v\ (\-\-version)
+返回所装工具的版本号。
+.TP
+.B \-x\ (\-\-no\-ifdown)
+关闭正在运行的内核，但重新加载时恢复接口。
+.TP
+.B \-y\ (\-\-no\-sync)
+关闭正在运行的内核，但跳过文件系统同步。
+.TP
+.BI \-\-mem\-min= addr
+指定加载代码的最低内存地址
+.IR addr 。
+.TP
+.BI \-\-mem\-max= addr
+指定加载代码的最高内存地址
+.IR addr 。
+.TP
+.BI \-\-entry= addr
+指定跳回地址。（0 表示不跳回、也不保留上下文）
+.TP
+.BI \-\-load\-preserve\-context
+加载新内核，并在 kexec 期间保留当前内核的上下文。
+.TP
+.BI \-\-load\-jump\-back\-helper
+加载一个辅助映像，用于跳回原内核。
+.TP
+.BI \-\-reuseinitrd
+复用首次引导时的 initrd。
+.TP
+.BI \-\-print-ckr-size
+打印崩溃内核区域（crash kernel region）的大小（如果有）。
+.SH "支持的内核文件类型与选项"
+.B Beoboot-x86
+.RS
+.TP
+.B \-\-args\-elf
+传递 ELF 引导注释（boot notes）。
+.TP
+.B \-\-args\-linux
+传递 Linux 内核风格的选项。
+.TP
+.B \-\-real\-mode
+使用内核的实模式入口点。
+.RE
+.PP
+.B elf-x86
+.RS
+.TP
+.BI \-\-append= string
+把
+.I string
+追加到内核命令行。
+.TP
+.BI \-\-command\-line= string
+把内核命令行设为
+.IR string 。
+.TP
+.BI \-\-reuse-cmdline
+使用运行中系统的命令行。加载 panic 内核时，
+会自动去掉
+.I
+crashkernel
+参数。
+.I BOOT_IMAGE
+参数也会被去掉。
+.TP
+.BI \-\-initrd= file
+把
+.I file
+用作内核的初始 RAM 磁盘。
+.TP
+.BI \-\-ramdisk= file
+把
+.I file
+用作内核的初始 RAM 磁盘。
+.RE
+.PP
+.B bzImage-x86
+.RS
+.TP
+.BI \-\-append= string
+把
+.I string
+追加到内核命令行。
+.TP
+.BI \-\-command\-line= string
+把内核命令行设为
+.IR string 。
+.TP
+.BI \-\-reuse-cmdline
+使用运行中系统的命令行。加载 panic 内核时，
+会自动去掉
+.I
+crashkernel
+参数。
+.I BOOT_IMAGE
+参数也会被去掉。
+.TP
+.BI \-\-initrd= file
+把
+.I file
+用作内核的初始 RAM 磁盘。
+.TP
+.BI \-\-ramdisk= file
+把
+.I file
+用作内核的初始 RAM 磁盘。
+.TP
+.BI \-\-real-mode
+使用实模式入口点。
+.RE
+.PP
+.B multiboot-x86
+.RS
+.TP
+.BI \-\-command\-line= string
+把内核命令行设为
+.IR string 。
+.TP
+.BI \-\-reuse-cmdline
+使用运行中系统的命令行。加载 panic 内核时，
+会自动去掉
+.I
+crashkernel
+参数。
+.I BOOT_IMAGE
+参数也会被去掉。
+.TP
+.BI \-\-module= "mod arg1 arg2 ..."
+加载模块
+.I mod
+，并带上命令行参数
+.I "arg1 arg2 ..."
+。此参数可多次指定。
+.RE
+.PP
+.B multiboot2-x86
+.RS
+.TP
+.BI \-\-command\-line= string
+把内核命令行设为
+.IR string 。
+.TP
+.BI \-\-reuse-cmdline
+使用运行中系统的命令行。加载 panic 内核时，
+会自动去掉
+.I
+crashkernel
+参数。
+.I BOOT_IMAGE
+参数也会被去掉。
+.TP
+.BI \-\-module= "mod arg1 arg2 ..."
+加载模块
+.I mod
+，并带上命令行参数
+.I "arg1 arg2 ..."
+。此参数可多次指定。
+.RE
+.PP
+.B elf-ppc64
+.RS
+.TP
+.BI \-\-reuse-cmdline
+使用运行中系统的内核命令行。
+.TP
+.BI \-\-command\-line= string
+把内核命令行设为
+.IR string 。
+.TP
+.BI \-\-append= string
+把内核命令行设为
+.IR string 。
+.TP
+.BI \-\-ramdisk= file
+把
+.IR file
+用作初始 RAM 磁盘。
+.TP
+.BI \-\-initrd= file
+把
+.IR file
+用作初始 RAM 磁盘。
+.TP
+.BI \-\-devicetreeblob= file
+指定设备树 blob 文件。使用 --kexec-file-syscall 时不适用。
+.TP
+.BI \-\-dtb= file
+指定设备树 blob 文件。使用 --kexec-file-syscall 时不适用。
+.RE
+.SH "架构相关选项"
+.TP
+.B \-\-console\-serial
+启用串口控制台。
+.TP
+.B \-\-console\-vga
+启用 VGA 控制台。
+.TP
+.B \-\-elf32\-core\-headers
+以 ELF32 格式准备 core 头。
+.TP
+.B \-\-elf64\-core\-headers
+以 ELF64 格式准备 core 头。
+.TP
+.B \-\-reset\-vga
+尝试重置标准 VGA 设备。
+.TP
+.BI \-\-serial= port
+指定用于调试输出的串口
+.IR port 。
+.TP
+.BI \-\-serial\-baud= baud_rate
+指定串口的
+.I 波特率
+。
+.TP
+.BI \-\-dt\-no\-old\-root
+创建扁平设备树（flatten device tree）时，
+不复用旧内核的 root=<device> 参数。
