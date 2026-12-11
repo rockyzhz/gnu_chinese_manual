@@ -1,0 +1,117 @@
+.TH "USBIP" "9" "February 2009" "usbip" "系统管理命令"
+.SH "名称"
+usbipd \- USB/IP 服务器守护进程
+.SH "语法"
+.B usbipd
+[\fIoptions\fR]
+
+.SH "描述"
+.B usbipd
+为 USB/IP 客户端提供访问已导出 USB 设备的途径。
+
+必须先用
+.B usbip bind
+显式导出设备，usbipd 才会把它们提供给其他主机。
+
+守护进程默认在 TCP 端口 3240 上接受来自
+USB/IP 客户端的连接。
+
+.SH "选项"
+.HP
+\fB\-4\fR, \fB\-\-ipv4\fR
+.IP
+绑定到 IPv4。默认两者都绑定。
+.PP
+
+.HP
+\fB\-6\fR, \fB\-\-ipv6\fR
+.IP
+绑定到 IPv6。默认两者都绑定。
+.PP
+
+.HP
+\fB\-e\fR, \fB\-\-device\fR
+.IP
+以设备模式运行。不驱动已连接的设备，而是
+创建一个虚拟 UDC 供 gadget 绑定。
+.PP
+
+.HP
+\fB\-D\fR, \fB\-\-daemon\fR
+.IP
+以守护进程方式运行。
+.PP
+
+.HP
+\fB\-d\fR, \fB\-\-debug\fR
+.IP
+输出调试信息。
+.PP
+
+.HP
+\fB\-PFILE\fR, \fB\-\-pid FILE\fR
+.IP
+将进程号写入 FILE。
+.br
+如果未指定 FILE，则使用 /var/run/usbipd.pid
+.PP
+
+\fB\-tPORT\fR, \fB\-\-tcp\-port PORT\fR
+.IP
+在 TCP/IP 端口 PORT 上侦听。
+.PP
+
+\fB\-h\fR, \fB\-\-help\fR
+.IP
+输出程序的帮助信息并退出。
+.PP
+
+.HP
+\fB\-v\fR, \fB\-\-version\fR
+.IP
+显示版本号。
+.PP
+
+.SH "限制"
+
+.B usbipd
+不为 USB/IP 提供任何认证或授权机制。任何
+USB/IP 客户端都可以连接并使用已导出的设备。
+
+.SH "示例"
+
+    server:# modprobe usbip-host
+
+    server:# usbipd -D
+        - Start usbip daemon.
+
+    server:# usbip list --local
+        - List driver assignments for usb devices.
+
+    server:# usbip bind --busid=1-2
+        - Bind usbip-host.ko to the device of busid 1-2.
+        - A usb device 1-2 is now exportable to other hosts!
+        - Use 'usbip unbind --busid=1-2' when you want to shutdown exporting and use the device locally.
+
+下面的示例展示设备模式的用法
+
+    server:# modprobe usbip-vudc
+        - Use /sys/class/udc/ interface.
+        - usbip-host is independent of this module.
+
+    server:# usbipd -e -D
+        - Start usbip daemon in device mode.
+
+    server:# modprobe g_mass_storage file=/tmp/tmp.img
+        - Bind a gadget to usbip-vudc.
+        - in this example, a mass storage gadget is bound.
+
+    server:# usbip list --device
+        - List gadgets exported by local usbipd server.
+
+    server:# modprobe -r g_mass_storage
+        - Unbind a gadget from usbip-vudc.
+        - in this example, the previous mass storage gadget is unbound.
+
+.SH "相关命令"
+\fBusbip\fP\fB(8)\fB\fP
