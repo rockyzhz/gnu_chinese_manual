@@ -1,0 +1,715 @@
+'\" t
+.ll 140
+.\"     Title: agetty
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "AGETTY" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+agetty \- 另一种 Linux getty
+.SH "概述"
+.sp
+\fBagetty\fP [选项] \fI端口\fP [\fI波特率\fP...] [\fI终端类型\fP]
+.SH "描述"
+.sp
+\fBagetty\fP 打开一个 tty 端口，提示输入登录名，并调用 /bin/login 命令。
+它通常由 \fBinit\fP(8) 调用。
+.sp
+\fBagetty\fP 有几项\fI非标准\fP特性，对硬接线线路与拨号线路很有用：
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+在读取登录名时，让 tty 设置适配校验位，以及删除、终止、
+行尾与大写字符。本程序可以处理带偶校验、奇校验、无校验或空格校验的 7 位字符，
+以及无校验的 8 位字符。可识别的特殊字符有：Control\-U（终止）；
+DEL 与退格（删除）；回车与换行（行尾）。另见 \fB\-\-erase\-chars\fP 与
+\fB\-\-kill\-chars\fP 选项。
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+可选地从 Hayes(tm) 兼容调制解调器产生的 CONNECT 消息中推断波特率。
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+可选地在拿到已经打开的线路时不挂断（对回呼应用很有用）。
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+可选地不显示 \fI/etc/issue\fP 文件的内容。
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+可选地显示替代的 issue 文件或目录，而不是 \fI/etc/issue\fP 或 \fI/etc/issue.d\fP。
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+可选地不询问登录名。
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+可选地调用非标准的登录程序，而不是 \fI/bin/login\fP。
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+可选地打开硬件流控。
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+可选地强制把线路设为本地线路，从而无需载波检测。
+.RE
+.sp
+.sp
+本程序不使用 \fI/etc/gettydefs\fP（System V）或 \fI/etc/gettytab\fP（SunOS 4）文件。
+.SH "参数"
+.sp
+\fI端口\fP
+.RS 4
+相对于 \fI/dev\fP 目录的路径名。若指定为“\-”，则 \fBagetty\fP 假定其标准输入
+已连接到一个 tty 端口，且与远程用户的连接已经建立。
+.sp
+在 System V 下，作为 \fI端口\fP 参数的“\-”应前置一个“\-\-”。
+.RE
+.sp
+\fI波特率\fP,...
+.RS 4
+以一个或多个波特率组成的逗号分隔列表。\fBagetty\fP 每收到一个 BREAK 字符，
+就在列表中前进一项，列表按循环方式处理。
+.sp
+波特率应按降序排列，这样空字符（Ctrl\-@）也可以用来切换波特率。
+.sp
+本参数是可选的，对\fB虚拟终端\fP不必要。
+.sp
+对\fB串口终端\fP，默认保持当前波特率（见 \fB\-\-keep\-baud\fP），
+若失败则默认取 \*(Aq9600\*(Aq。
+.RE
+.sp
+\fI终端类型\fP
+.RS 4
+用作 \fBTERM\fP 环境变量的值。它会覆盖 \fBinit\fP(1) 可能设置的任何值，
+并被登录程序与 shell 继承。
+.sp
+默认为 \*(Aqvt100\*(Aq；在虚拟终端上运行 Linux 时为 \*(Aqlinux\*(Aq；
+在虚拟终端上运行 GNU Hurd 时为 \*(Aqhurd\*(Aq。
+.RE
+.SH "选项"
+.sp
+\fB\-8\fP, \fB\-\-8bits\fP
+.RS 4
+假定该 tty 对 8 位字符完全透明，因此禁用校验位检测。
+.RE
+.sp
+\fB\-a\fP, \fB\-\-autologin\fP \fI用户名\fP
+.RS 4
+不询问用户名或密码，自动登录指定用户。使用本选项会把 \fB\-f\fP \fI用户名\fP
+选项及其参数加到 \fB/bin/login\fP 命令行上。见 \fB\-\-login\-options\fP，
+可用它修改本选项的行为。
+.sp
+注意 \fB\-\-autologin\fP 可能影响 \fBgetty\fP 初始化串口线路的方式：
+自动登录时 \fBagetty\fP 不从线路上读取，也就没有机会优化线路设置。
+.RE
+.sp
+\fB\-c\fP, \fB\-\-noreset\fP
+.RS 4
+不重置终端的 cflag（控制模式）。详情见 \fBtermios\fP(3)。
+.RE
+.sp
+\fB\-E\fP, \fB\-\-remote\fP
+.RS 4
+通常 \fBlogin\fP(1) 命令在被 \fBtelnetd\fP(8) 之类的程序调用时会拿到远程主机名。
+本选项允许 \fBagetty\fP 把它正在使用的主机名传给 \fBlogin\fP(1)，
+以供 \fButmp\fP(5) 使用。见 \fB\-\-host\fP、\fBlogin\fP(1) 与 \fButmp\fP(5)。
+.sp
+若给出了 \fB\-\-host\fP \fI伪造主机\fP 选项，则会把 \fB\-h\fP \fI伪造主机\fP
+选项及其参数加到 \fI/bin/login\fP 命令行上。
+.sp
+若给出了 \fB\-\-nohostname\fP 选项，则会把 \fB\-H\fP 选项加到 \fB/bin/login\fP
+命令行上。
+.sp
+见 \fB\-\-login\-options\fP。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-issue\-file\fP \fI路径\fP
+.RS 4
+指定以“:”分隔的文件与目录列表，用以替代 \fI/etc/issue\fP（或其它）来显示。
+所有指定的文件与目录都会显示，缺失或空的文件会被悄悄忽略。
+若指定路径是目录，则按版本排序显示该目录中所有扩展名为 \fI.issue\fP 的文件。
+这样便可在不同终端上显示自定义消息。\fB\-\-noissue\fP 选项会覆盖本选项。
+.RE
+.sp
+\fB\-\-show\-issue\fP
+.RS 4
+在当前终端上显示当前的 issue 文件（或其它），然后退出。
+用本选项来查看当前设置，它并非为其它目的设计。
+注意输出可能带有默认或不完整的信息，因为正确的输出取决于终端与
+\fBagetty\fP 命令行。
+.RE
+.sp
+\fB\-h, \-\-flow\-control\fP
+.RS 4
+启用硬件（RTS/CTS）流控。是否在适当时禁用
+软件（XON/XOFF）流控协议，交给应用程序自行决定。
+.RE
+.sp
+\fB\-H\fP, \fB\-\-host\fP \fI伪造主机\fP
+.RS 4
+把指定的 \fI伪造主机\fP 写入 utmp 文件。通常不会给出登录主机，
+因为 \fBagetty\fP 用于本地硬接线连接与控制台。
+不过本选项对标识终端集中器等设备很有用。
+.RE
+.sp
+\fB\-i\fP, \fB\-\-noissue\fP
+.RS 4
+在输出登录提示之前不显示 \fI/etc/issue\fP（或其它）的内容。
+若在错误的波特率下收到大量文本，终端或通信硬件可能陷入混乱；
+若登录提示之前有过多的文本，拨号脚本也可能失败。
+.RE
+.sp
+\fB\-I\fP, \fB\-\-init\-string\fP \fI初始串\fP
+.RS 4
+设置在发送其它任何内容之前先发给 tty 或调制解调器的初始串。
+这可用于初始化调制解调器。不可打印字符可以通过写出反斜杠（\(rs）
+加其八进制码来发送。例如，要发送换行字符（ASCII 10，八进制 012），写作 \(rs12。
+.RE
+.sp
+\fB\-J\fP, \fB\-\-noclear\fP
+.RS 4
+在提示输入登录名之前不清屏。默认会清屏。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-login\-program\fP \fI登录程序\fP
+.RS 4
+调用指定的 \fI登录程序\fP 而不是 /bin/login。
+这样便可使用非标准的登录程序，例如该程序可以询问拨号密码
+或使用另一个密码文件。见 \fB\-\-login\-options\fP。
+.RE
+.sp
+\fB\-L\fP, \fB\-\-local\-line\fP[\fB=\fP\fI模式\fP]
+.RS 4
+控制 CLOCAL 线路标志。可选的 \fI模式\fP 参数为 \fBauto\fP、\fBalways\fP
+或 \fBnever\fP。若省略 \fI模式\fP 参数，默认为 \fBalways\fP。
+若完全不给 \fB\-\-local\-line\fP 选项，则默认为 \fBauto\fP。
+.sp
+\fIalways\fP
+.RS 4
+强制把线路设为本地线路，从而无需载波检测。
+当本地连接的终端所在串口线路不接载波检测信号时，这很有用。
+.RE
+.sp
+\fInever\fP
+.RS 4
+显式地从线路设置中清除 CLOCAL 标志，并要求线路上存在载波检测信号。
+.RE
+.sp
+\fIauto\fP
+.RS 4
+这是 \fBagetty\fP 的默认值。不修改 CLOCAL 设置，沿用内核所启用的设置。
+.RE
+.RE
+.sp
+\fB\-m\fP, \fB\-\-extract\-baud\fP
+.RS 4
+尝试从 Hayes(tm) 兼容调制解调器产生的 CONNECT 状态消息中提取波特率。
+这类状态消息的形式为：“<杂项><速率><杂项>”。\fBagetty\fP 假定调制解调器
+以命令行上（第一个）\fI波特率\fP 值所指定的相同速率发出该状态消息。
+.sp
+由于 \fB\-\-extract\-baud\fP 特性在高负载系统上可能失败，
+仍应在命令行上枚举所有预期的波特率，以启用 BREAK 处理。
+.RE
+.sp
+\fB\-\-list\-speeds\fP
+.RS 4
+显示受支持的波特率。它们在编译时确定。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-skip\-login\fP
+.RS 4
+不向用户提示登录名。本选项可与 \fB\-\-login\-program\fP 选项一起使用，
+以调用非标准的登录流程，例如 BBS 系统。注意使用 \fB\-\-skip\-login\fP
+选项时，\fBagetty\fP 不从登录用户取得任何输入，因而无法判断连接的校验方式、
+字符大小与换行处理。它默认采用空格校验、7 位字符，并以 ASCII CR（13）
+作为行尾字符。当心 \fBagetty\fP 启动的程序（通常是 /bin/login）是以 root 身份运行的。
+.RE
+.sp
+\fB\-N\fP, \fB\-\-nonewline\fP
+.RS 4
+在写出 \fI/etc/issue\fP 之前不打印换行。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-login\-options\fP \fI登录选项\fP
+.RS 4
+传给 \fBlogin\fP(1) 的选项与参数。其中 \(rsu 会被替换为登录名。例如：
+.sp
+\fB\-\-login\-options \*(Aq\-h darkstar \-\- \(rsu\*(Aq\fP
+.sp
+见 \fB\-\-autologin\fP、\fB\-\-login\-program\fP 与 \fB\-\-remote\fP。
+.sp
+使用本选项前请先阅读下文的\fB安全提示\fP。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-login\-pause\fP
+.RS 4
+在进入登录提示之前等待任意按键。可与 \fB\-\-autologin\fP 组合使用，
+以通过延迟启动 shell 的方式节省内存。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-chroot\fP \fI目录\fP
+.RS 4
+把根目录切换到指定目录。
+.RE
+.sp
+\fB\-R\fP, \fB\-\-hangup\fP
+.RS 4
+调用 \fBvhangup\fP(2) 对指定终端做虚拟挂断。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-keep\-baud\fP
+.RS 4
+尝试保持现有波特率。\fBagetty\fP 收到 BREAK 字符时改用命令行上的波特率。
+若还指定了其它波特率，原始波特率也会被保存到所需波特率列表的末尾。
+这可用于在意外 BREAK 之后回到原始波特率。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-timeout\fP \fI超时\fP
+.RS 4
+若在 \fI超时\fP 秒内读不到用户名则终止。不建议在硬接线终端线路上使用本选项。
+.RE
+.sp
+\fB\-U\fP, \fB\-\-detect\-case\fP
+.RS 4
+启用对仅大写终端的检测支持。该设置会把只含大写的登录名
+判定为来自仅大写终端，并开启某些大写转小写的转换。
+注意它不支持任何 Unicode 字符。
+.RE
+.sp
+\fB\-w\fP, \fB\-\-wait\-cr\fP
+.RS 4
+在发送 \fI/etc/issue\fP 文件（或其它）与登录提示之前，等待用户或调制解调器
+发送回车或换行字符。本选项与 \fB\-\-init\-string\fP 选项配合时很有用。
+.RE
+.sp
+\fB\-\-nohints\fP
+.RS 4
+不打印关于 Num、Caps 与 Scroll Lock 键的提示。
+.RE
+.sp
+\fB\-\-nohostname\fP
+.RS 4
+默认会打印主机名。启用本选项后完全不显示主机名。
+该设置也可以通过 \fI/etc/login.defs\fP 配置文件中的 LOGIN_PLAIN_PROMPT 选项启用
+（详见下文）。
+.RE
+.sp
+\fB\-\-long\-hostname\fP
+.RS 4
+默认主机名只打印到第一个点为止。启用本选项后，显示 \fBgethostname\fP(3P)
+解析出的完全限定主机名，或者（若未找到）用 \fBgetaddrinfo\fP(3) 解析出的主机名。
+.RE
+.sp
+\fB\-\-erase\-chars\fP \fI字符串\fP
+.RS 4
+本选项指定额外的字符：用户输入登录名时，它们应被解释为退格（“忽略前一个字符”）。
+默认的额外“删除”字符曾是“\*(Aq#\*(Aq”，但自 util\-linux 2.23 起，
+默认不再启用任何额外的删除字符。
+.RE
+.sp
+\fB\-\-kill\-chars\fP \fI字符串\fP
+.RS 4
+本选项指定额外的字符：用户输入登录名时，它们应被解释为终止（“忽略此前所有字符”）。
+默认的额外“终止”字符曾是“\*(Aq@\*(Aq”，但自 util\-linux 2.23 起，
+默认不再启用任何额外的终止字符。
+.RE
+.sp
+\fB\-\-chdir\fP \fI目录\fP
+.RS 4
+在登录之前切换目录。
+.RE
+.sp
+\fB\-\-delay\fP \fI数值\fP
+.RS 4
+打开 tty 之前休眠该秒数。
+.RE
+.sp
+\fB\-\-nice\fP \fI数值\fP
+.RS 4
+以该优先级运行登录程序。
+.RE
+.sp
+\fB\-\-reload\fP
+.RS 4
+请求所有正在运行的 \fBagetty\fP 实例重新加载并更新其显示的提示，
+前提是用户尚未开始登录。完成后本命令退出。
+在没有 Linux \fBinotify\fP(7) 的系统上，本特性可能不受支持。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "配置文件项"
+.sp
+\fBagetty\fP 会读取 \fI/etc/login.defs\fP 配置文件（见 \fBlogin.defs\fP(5)）。
+注意该配置文件可能由其它软件包（通常是 shadow\-utils）发布。
+与 \fBagetty\fP 相关的配置项如下：
+.sp
+\fBLOGIN_PLAIN_PROMPT\fP（布尔值）
+.RS 4
+告知 \fBagetty\fP 在 login: 提示中不打印主机名。
+它是命令行选项 \fB\-\-nohostname\fP 的替代方式。默认值为 \fIno\fP。
+.RE
+.SH "示例"
+.sp
+本节给出 \fI/etc/inittab\fP 文件中条目 process 字段的示例。
+其它字段需要你自行前置合适的值。详情见 \fBinittab\fP(5)。
+.sp
+对硬接线线路或控制台 tty：
+.RS 3
+.ll -.6i
+.sp
+\fB/sbin/agetty 9600 ttyS1\fP
+.br
+.RE
+.ll
+.sp
+对载波检测接线不当、直接连接的终端
+（若你的终端只是一直挂起而不给出 password: 提示，可试试这个）：
+.RS 3
+.ll -.6i
+.sp
+\fB/sbin/agetty \-\-local\-line 9600 ttyS1 vt100\fP
+.br
+.RE
+.ll
+.sp
+对使用 9600/2400/1200 波特率调制解调器的旧式拨号线路：
+.RS 3
+.ll -.6i
+.sp
+\fB/sbin/agetty \-\-extract\-baud \-\-timeout 60 ttyS1 9600,2400,1200\fP
+.br
+.RE
+.ll
+.sp
+对与机器以固定 115200 bps 接口相连的 Hayes 调制解调器
+（示例初始串会关闭调制解调器的回显与结果码，让调制解调器与计算机的 DCD
+跟随调制解调器与调制解调器之间的 DCD，使 DTR 掉线导致断连，
+并在 1 次振铃后开启自动应答）：
+.RS 3
+.ll -.6i
+.sp
+\fB/sbin/agetty \-\-wait\-cr \-\-init\-string \*(AqATE0Q1&D2&C1S0=1\(rs015\*(Aq 115200 ttyS1\fP
+.br
+.RE
+.ll
+.SH "安全提示"
+.sp
+若使用 \fB\-\-login\-program\fP 与 \fB\-\-login\-options\fP 选项，请注意：
+恶意用户可能尝试输入内嵌选项的登录名，这些选项随后会被传给所用的登录程序。
+\fBagetty\fP 确实会检查开头的“\-”，并确保登录名作为单个参数传入
+（因此内嵌的空格不会产生新参数），但登录程序的二进制如何解析命令行，
+取决于它自身，这可能仍不够。请检查所用的登录程序无法被这种方式滥用。
+.sp
+某些程序用“\-\-”表示命令行其余部分不应被解释为选项。
+若可用，请在用户经 \(rsu 传入之前先传“\-\-”，以利用该特性。
+.SH "ISSUE 文件"
+.sp
+默认的 issue 文件是 \fI/etc/issue\fP。若该文件存在，\fBagetty\fP 还会检查
+\fI/etc/issue.d\fP 目录。该目录是对默认 issue 文件的可选扩展，
+其中的内容会打印在 \fI/etc/issue\fP 内容之后。若 \fI/etc/issue\fP 不存在，
+则该目录被忽略。目录中\fB扩展名为 .issue\fP 的所有文件会按版本排序打印。
+该目录可用于独立于系统主 \fI/etc/issue\fP 文件维护第三方消息。
+.sp
+自 2.35 版本起，还支持 issue 文件与目录的其它位置。\fBagetty\fP 会依次检查
+\fI/run/issue\fP 与 \fI/run/issue.d\fP，然后检查 \fI/usr/lib/issue\fP 与
+\fI/usr/lib/issue.d\fP。\fI/etc\fP 目录用于主机特定的配置，\fI/run\fP
+用于生成的内容，\fI/usr/lib\fP 用于发行版维护的静态配置。
+.sp
+注意在 2.35 到 2.40 版本中，只有当默认的 \fI/etc/issue\fP 文件不存在时才会读取其它位置。
+但是自 2.41 版本起，无论 \fI/etc/issue\fP 文件是否存在，其它位置总会被读取。
+这一变更使得 issue 文件可以默认生成。
+.sp
+默认路径可以被 \fB\-\-issue\-file\fP 选项完全覆盖。此时指定路径必须是文件或目录，
+且所有默认的 issue 文件与目录位置都被忽略。
+.sp
+\fB\-\-noissue\fP 选项可以完全禁用 issue 文件特性。
+.sp
+在当前终端上运行 \fBagetty \-\-show\-issue\fP 可以查看当前的 issue 文件。
+.sp
+issue 文件可以包含某些转义码，用以显示系统名、日期、时间等。
+所有转义码都由一个反斜杠（\(rs）紧跟下列字符之一组成。
+.sp
+4 或 4{\fI接口\fP}
+.RS 4
+插入指定网络接口的 IPv4 地址（例如：\(rs4{eth0}）。
+若未指定 \fI接口\fP 参数，则选择第一个完全配置好的（UP、非 LOCALBACK、RUNNING）接口。
+若找不到已配置的接口，则退回到机器主机名对应的 IP 地址。
+.RE
+.sp
+6 或 6{\fI接口\fP}
+.RS 4
+与 \(rs4 相同，但用于 IPv6。
+.RE
+.sp
+b
+.RS 4
+插入当前线路的波特率。
+.RE
+.sp
+d
+.RS 4
+插入当前日期。
+.RE
+.sp
+e 或 e{\fI名称\fP}
+.RS 4
+把可读的 \fI名称\fP 转换为转义序列并插入
+（例如：\(rse{red}警示文本。\(rse{reset}）。若未指定 \fI名称\fP 参数，
+则插入 \(rs033。目前支持的名称为：black、blink、blue、
+bold、brown、cyan、darkgray、gray、green、halfbright、
+lightblue、lightcyan、lightgray、lightgreen、lightmagenta、
+lightred、magenta、red、reset、reverse、yellow 与 white。
+所有未知名称都被悄悄忽略。
+.RE
+.sp
+s
+.RS 4
+插入系统名（操作系统的名称）。与 \*(Aquname \-s\*(Aq 相同。另见 \(rsS 转义码。
+.RE
+.sp
+S 或 S{VARIABLE}
+.RS 4
+插入 \fI/etc/os\-release\fP 中的 VARIABLE 数据。若该文件不存在，
+则退回到 \fI/usr/lib/os\-release\fP。若未指定 VARIABLE 参数，
+则使用文件中的 PRETTY_NAME，或使用系统名（见 \(rss）。
+本转义码可用于让 \fI/etc/issue\fP 与发行版和版本无关。
+注意 \(rsS{ANSI_COLOR} 会被转换为真正的终端转义序列。
+.RE
+.sp
+l
+.RS 4
+插入当前 tty 线路的名称。
+.RE
+.sp
+m
+.RS 4
+插入机器的架构标识。与 \fBuname \-m\fP 相同。
+.RE
+.sp
+n
+.RS 4
+插入机器的节点名，也称主机名。与 \fBuname \-n\fP 相同。
+.RE
+.sp
+o
+.RS 4
+插入机器的 NIS 域名。与 \fBhostname \-d\fP 相同。
+.RE
+.sp
+O
+.RS 4
+插入机器的 DNS 域名。
+.RE
+.sp
+r
+.RS 4
+插入操作系统的发行版本号。与 \fBuname \-r\fP 相同。
+.RE
+.sp
+t
+.RS 4
+插入当前时间。
+.RE
+.sp
+u
+.RS 4
+插入当前登录的用户数。
+.RE
+.sp
+U
+.RS 4
+插入字符串“1 user”或“<n> users”，其中 <n> 是当前登录的用户数。
+.RE
+.sp
+v
+.RS 4
+插入操作系统的版本，即构建日期等信息。
+.RE
+.sp
+一个示例。在我的系统上，下面的 \fI/etc/issue\fP 文件：
+.sp
+.if n .RS 4
+.nf
+.fam C
+This is \(rsn.\(rso (\(rss \(rsm \(rsr) \(rst
+.fam
+.fi
+.if n .RE
+.sp
+显示为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+This is thingol.orcan.dk (Linux i386 1.1.9) 18:29:30
+.fam
+.fi
+.if n .RE
+.SH "文件"
+.sp
+\fI/var/run/utmp\fP
+.RS 4
+系统状态文件。
+.RE
+.sp
+\fI/etc/issue\fP
+.RS 4
+在登录提示之前打印。
+.RE
+.sp
+\fI/etc/os\-release /usr/lib/os\-release\fP
+.RS 4
+操作系统标识数据。
+.RE
+.sp
+\fI/dev/console\fP
+.RS 4
+问题报告（若未使用 \fBsyslog\fP(3)）。
+.RE
+.sp
+\fI/etc/inittab\fP
+.RS 4
+SysV 风格 init 守护进程的 \fBinit\fP(8) 配置文件。
+.RE
+.SH "凭据"
+.sp
+\fBagetty\fP 支持通过 systemd 凭据进行配置（见 \c
+.URL "https://systemd.io/CREDENTIALS/" "" "）。"
+\fBagetty\fP 会读取以下 systemd 凭据：
+.sp
+\fBagetty.autologin\fP（字符串）
+.RS 4
+若已设置，则让 \fBagetty\fP 不询问用户名或密码而自动登录指定用户，
+效果类似 \fB\-\-autologin\fP 选项。
+.RE
+.SH "缺陷"
+.sp
+波特率检测特性（\fB\-\-extract\-baud\fP 选项）要求 \fBagetty\fP
+在拨号呼叫完成后足够快地被调度起来（对以 2400 波特通信的调制解调器而言是 30 毫秒内）。
+为稳妥起见，始终把 \fB\-\-extract\-baud\fP 选项与多波特率的命令行参数一起使用，
+以便启用 BREAK 处理。
+.sp
+\fI/etc/issue\fP 文件（或其它）中的文本与登录提示始终以 7 位字符、空格校验输出。
+.sp
+波特率检测特性（\fB\-\-extract\-baud\fP 选项）要求调制解调器在拉起 DCD 线路\fI之后\fP
+发出其状态消息。
+.SH "诊断信息"
+.sp
+视程序配置方式而定，所有诊断信息都被写入控制台设备，或通过 \fBsyslog\fP(3)
+设施上报。当 \fI端口\fP 参数未指定终端设备时、当前进程没有 utmp 条目时（仅 System V），
+等等情况下会产生错误消息。
+.SH "作者"
+.sp
+.MTO "werner\(atsuse.de" "Werner Fink" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.sp
+用于串口终端的原始 \fBagetty\fP 由 \c
+.MTO "wietse\(atwzv.win.tue.nl" "W.Z. Venema" ""
+编写，并由
+.MTO "poe\(atdaimi.aau.dk" "Peter Orbaek" " 移植到 Linux。"
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBagetty\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
