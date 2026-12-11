@@ -1,0 +1,79 @@
+.ll 140
+.TH "CPUPOWER-IDLE-INFO" "9" "0.1" "" "cpupower 手册"
+.SH "名称"
+.LP
+cpupower\-idle\-info \- 获取 CPU 空闲内核信息的工具
+.SH "语法"
+.LP
+cpupower [ \-c cpulist ] idle\-info [\fIoptions\fP]
+.SH "描述"
+.LP
+一个打印各 CPU 空闲信息的工具，对开发者和感兴趣的用户都有帮助。
+.SH "选项"
+.LP
+.TP
+\fB\-f\fR \fB\-\-silent\fR
+只打印系统中所有可用 C-state 的概要。
+.TP
+\fB\-e\fR \fB\-\-proc\fR
+已废弃。
+以旧的 /proc/acpi/processor/*/power 格式打印空闲信息。
+这个接口早已从内核中移除，不要让后续代码依赖这个选项，最好不要使用它。
+
+.SH "IDLE\-INFO 说明"
+CPU 睡眠状态统计和描述取自 cpuidle 内核子系统导出的 sysfs 文件。内核只在进入或
+离开某个空闲状态时更新这些统计，因此在非常空闲或非常繁忙的系统上，这些统计可能
+不够准确。它们仍然能很好地概览平台上处理器睡眠状态的使用情况和可用性。
+
+请注意，硬件或 BIOS 导出、Linux 内核所使用的睡眠状态未必精确反映处理器的能力。
+在 X86 架构上使用 acpi_idle 驱动时经常出现这种情况。也可能由于内部活动监视器
+或其它原因，硬件会推翻内核的请求。
+在近期的 X86 平台上，通常可以读出用于监视处理器处于各睡眠状态时长的硬件寄存器。
+cpupower 监视工具（cpupower\-monitor(1)）可用于显示真实的睡眠状态驻留时间。
+请参见下文针对各架构的说明一节。
+
+.SH "IDLE\-INFO 架构相关说明"
+.SS "X86"
+POLL 空闲状态
+
+如果 cpuidle 处于活动状态，X86 平台有一个特殊的空闲状态。
+POLL 空闲状态并不是真正的空闲状态，它不节省任何电源。
+相反，它执行一段什么也不做的忙循环，持续一小段时间。
+当内核知道很快就必须处理工作时，就会使用这个状态，因为进入任何真正的硬件空闲状态
+都可能带来轻微的性能损失。
+
+X86 架构平台上存在两个不同的 cpuidle 驱动：
+
+"acpi_idle" cpuidle 驱动
+
+acpi_idle cpuidle 驱动从 ACPI BIOS 表中获取可用的睡眠状态（C\-state）
+（在近期的平台上来自 _CST ACPI 函数，在较老的平台上来自 FADT BIOS 表）。
+C1 状态不是从 ACPI 表中获取的。如果进入 C1 状态，内核会调用 hlt 指令
+（在 Intel 上则是 mwait）。
+
+"intel_idle" cpuidle 驱动
+
+intel_idle 驱动在 2.6.36 版内核中引入。
+它只服务于近期的 Intel CPU（Nehalem、Westmere、Sandybridge、Atom 或更新型号）。
+在较老的 Intel CPU 上仍然使用 acpi_idle 驱动（如果 BIOS 提供了 C\-state 的 ACPI 表）。
+intel_idle 驱动了解处理器的睡眠状态能力，并忽略 ACPI BIOS 导出的处理器睡眠状态表。
+
+.SH "备注"
+.LP
+默认只显示零号核心的值。其它核心的设置如何显示，见 cpupower(1) 手册页的
+\-\-cpu 选项一节。
+.SH "参考文献"
+https://uefi.org/specifications
+.SH "文件"
+.nf
+\fI/sys/devices/system/cpu/cpu*/cpuidle/state*\fP
+\fI/sys/devices/system/cpu/cpuidle/*\fP
+.fi
+.SH "作者"
+.nf
+Thomas Renninger <trenn@suse.de>
+.fi
+.SH "相关命令"
+.LP
+cpupower(1), cpupower\-monitor(1), cpupower\-info(1), cpupower\-set(1),
+cpupower\-idle\-set(1)
