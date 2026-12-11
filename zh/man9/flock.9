@@ -1,0 +1,205 @@
+'\" t
+.ll 140
+.\"     Title: flock
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "FLOCK" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+flock \- 在 shell 脚本中管理锁
+.SH "概述"
+.sp
+\fBflock\fP [选项] \fI文件\fP|\fI目录\fP \fI命令\fP [\fI参数\fP]
+.sp
+\fBflock\fP [选项] \fI文件\fP|\fI目录\fP \fB\-c\fP \fI命令\fP
+.sp
+\fBflock\fP [选项] \fI描述符号\fP
+.SH "描述"
+.sp
+本工具用于在 shell 脚本中或命令行上管理 \fBflock\fP(2) 锁。
+.sp
+上面第一、第二种形式把锁包裹在 \fI命令\fP 的一次执行之上，
+方式类似 \fBsu\fP(1) 或 \fBnewgrp\fP(1)。它们锁住指定的 \fI文件\fP 或 \fI目录\fP，
+若该对象尚不存在则会被创建（前提是有相应权限）。
+默认情况下，若锁不能立即取得，\fBflock\fP 会等到锁可用为止。
+.sp
+第三种形式使用已打开文件的文件描述符编号 \fI描述符号\fP。
+用法见下面的示例。
+.SH "选项"
+.sp
+\fB\-c\fP, \fB\-\-command\fP \fI命令\fP
+.RS 4
+把单个不带参数的 \fI命令\fP 交给 shell，以 \fB\-c\fP 方式执行。
+.RE
+.sp
+\fB\-E\fP, \fB\-\-conflict\-exit\-code\fP \fI数值\fP
+.RS 4
+使用 \fB\-n\fP 选项而存在冲突锁时，
+或使用 \fB\-w\fP 选项而等待超时时的退出状态。默认值为 \fB1\fP。
+\fI数值\fP 必须在 0 到 255 范围内。
+.RE
+.sp
+\fB\-F\fP, \fB\-\-no\-fork\fP
+.RS 4
+执行 \fI命令\fP 前不 fork。执行时 flock 进程会被 \fI命令\fP 取代，
+并由后者继续持有锁。本选项与 \fB\-\-close\fP 不兼容，
+否则将没有任何进程继续持有锁。
+.RE
+.sp
+\fB\-e\fP, \fB\-x\fP, \fB\-\-exclusive\fP
+.RS 4
+取得排他锁，有时也称写锁。这是默认行为。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-nb\fP, \fB\-\-nonblock\fP
+.RS 4
+若锁不能立即取得则失败而不是等待。所用退出状态见 \fB\-E\fP 选项。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-close\fP
+.RS 4
+执行 \fI命令\fP 前关闭持有锁的文件描述符。
+如果 \fI命令\fP 会派生不应持有锁的子进程，这很有用。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-shared\fP
+.RS 4
+取得共享锁，有时也称读锁。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-unlock\fP
+.RS 4
+释放锁。通常并不需要，因为文件关闭时锁会自动释放。
+但在某些特殊情况下可能是必需的，例如被包裹的命令组可能派生了
+不应持有锁的后台进程。
+.RE
+.sp
+\fB\-w\fP, \fB\-\-wait\fP, \fB\-\-timeout\fP \fI秒数\fP
+.RS 4
+若在 \fI秒数\fP 内无法取得锁则失败。允许小数。所用退出状态见 \fB\-E\fP 选项。
+\fI秒数\fP 取 0 等同于 \fB\-\-nonblock\fP。
+.RE
+.sp
+\fB\-\-fcntl\fP
+.RS 4
+不使用 flock(2)，而施加 fcntl(2) 打开文件描述锁
+（即使用 F_OFD_SETLK（非阻塞）或 F_OFD_SETLKW（阻塞）命令）。
+这类锁与通过 flock(2) 施加的锁彼此独立，但与传统的 POSIX fcntl() 锁
+（F_SETLK、F_SETLKW）不同，其语义与 flock(2) 一致。
+.RE
+.sp
+本功能仅在 3.15 或更高版本的内核上可用。
+.sp
+\fB\-\-verbose\fP
+.RS 4
+报告取得锁花了多长时间，或者锁为何无法取得。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "退出状态"
+.sp
+本命令一律使用 <sysexits.h> 中的退出状态值；
+但使用 \fB\-n\fP 或 \fB\-w\fP 选项报告取锁失败时例外，
+此时使用 \fB\-E\fP 选项给出的退出状态，默认是 1。
+\fB\-E\fP 给出的退出状态必须在 0 到 255 范围内。
+.sp
+使用 \fI命令\fP 形式且子进程正常执行时，退出状态就是子命令的退出状态。
+.SH "备注"
+.sp
+\fBflock\fP 不检测死锁。详情见 \fBflock\fP(2)。
+.sp
+某些文件系统（例如 NFS 与 CIFS）对 \fBflock\fP(2) 的实现有限，
+flock 可能总是失败。详情见 \fBflock\fP(2)、\fBnfs\fP(5) 与 \fBmount.cifs\fP(8)。
+取决于挂载选项，在那里 flock 可能一直失败。
+.SH "示例"
+.sp
+注意例子中的“shell> ”是命令行提示符。
+.sp
+shell1> flock /tmp \-c cat; shell2> flock \-w .007 /tmp \-c echo; /bin/echo $?
+.RS 4
+对目录 \fI/tmp\fP 加排他锁，第二条命令会失败。
+.RE
+.sp
+shell1> flock \-s /tmp \-c cat; shell2> flock \-s \-w .007 /tmp \-c echo; /bin/echo $?
+.RS 4
+对目录 \fI/tmp\fP 加共享锁，第二条命令不会失败。
+注意若第二条命令试图取排他锁则会失败。
+.RE
+.sp
+shell> flock \-x local\-lock\-file echo \*(Aqa b c\*(Aq
+.RS 4
+先取“local\-lock\-file”的排他锁，再用参数 \*(Aqa b c\*(Aq 运行 echo。
+.RE
+.sp
+(; flock \-n 9 || exit 1; # ... 在锁保护下执行的命令 ...; ) 9>/var/lock/mylockfile
+.RS 4
+这种形式在 shell 脚本里很方便。打开文件所用的模式对 \fBflock\fP 没有影响；
+用 \fI>\fP 或 \fI>>\fP 允许在锁文件不存在时创建它，但需要写权限。
+用 \fI<\fP 则要求文件已经存在，且只需要读权限。
+.RE
+.sp
+[ "${FLOCKER}" != "$0" ] && exec env FLOCKER="$0" flock \-en "$0" "$0" "$@" || :
+.RS 4
+这是 shell 脚本里很有用的样板代码。把它放在想要加锁的 shell 脚本开头，
+脚本就会在首次运行时自动给自己加锁。若环境变量 \fB$FLOCKER\fP
+不等于正在运行的 shell 脚本，则执行 \fBflock\fP 并取排他非阻塞锁
+（用脚本自身作为锁文件），然后带正确参数重新执行自身。
+它还会把 \fBFLOCKER\fP 环境变量设为正确的值，使脚本不会再次执行这段代码。
+.RE
+.sp
+shell> exec 4<>/var/lock/mylockfile; shell> flock \-n 4
+.RS 4
+这种形式适合在不派生新进程的情况下给文件加锁。
+shell 以文件描述符 4 打开锁文件用于读写，随后 \fBflock\fP 锁住该描述符。
+.RE
+.SH "作者"
+.sp
+.MTO "hpa\(atzytor.com" "H. Peter Anvin" ""
+.SH "版权"
+.sp
+Copyright © 2003\-2006 H. Peter Anvin. 这是自由软件；
+源代码的复制条件见源码本身。本程序不作任何担保，
+甚至不担保适销性或适用于特定用途。
+.SH "相关命令"
+.sp
+\fBflock\fP(2),
+\fBfcntl\fP(2)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBflock\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
