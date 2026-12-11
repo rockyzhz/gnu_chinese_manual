@@ -1,0 +1,2607 @@
+.ds PX \s-1POSIX\s+1
+.ds UX \s-1UNIX\s+1
+.ds GN \s-1GNU\s+1
+.ds AK \s-1AWK\s+1
+.ds EP \fIGAWK: Effective AWK Programming\fP
+.if !\w@\*(lq@ \{\
+.\" Recent-enough groff an.tmac does not seem to be in use,
+.\" so define the strings lq and rq.
+.	ie \n(.g \{\
+.		ds lq \(lq"
+.		ds rq \(rq"
+.	\}
+.	el \{\
+.		ds lq ``
+.		ds rq ''
+.	\}
+.\}
+.TH "GAWK" "9" "March 23 2025" "Free Software Foundation" "用户命令"
+.SH "名称"
+gawk \- 模式扫描与处理语言
+.SH "概要"
+.B gawk
+[ \*(PX 或 \*(GN 风格选项 ]
+.B \-f
+.I program-file
+[
+.B \-\^\-
+] file .\|.\|.
+.br
+.B gawk
+[ \*(PX 或 \*(GN 风格选项 ]
+[
+.B \-\^\-
+]
+.I program-text
+file .\|.\|.
+.SH "请先阅读"
+本手册页仅作为便利提供。
+请注意，\*(GN 唯一权威来源
+.I gawk
+是 Texinfo 手册，它在线上以多种格式提供，
+地址为
+.IR https://www.gnu.org/software/gawk/manual 。
+它也可能安装在您的系统的 Info 子系统中，
+因而可通过
+.IR info (1)
+命令访问。
+.PP
+如果 Texinfo 手册与本手册页之间
+存在任何矛盾，应以该手册为准。
+.SH "描述"
+.I Gawk
+是 \*(GN 项目对 \*(AK 编程语言的实现。
+它符合
+\*(PX 1003.1 标准中对该语言的定义。
+这一版本又是基于
+.IR "The AWK Programming Language" ,
+由 Aho、Kernighan 和 Weinberger 所著一书的
+描述。
+.I Gawk
+提供了 Brian Kernighan 的
+.I awk
+当前版本中所具有的额外特性，
+以及众多 \*(GN 专有扩展。
+.PP
+命令行由以下部分组成：给
+.I gawk
+本身的选项、\*(AK 程序文本（若不是通过
+.B \-f
+或
+.B \-\^\-include
+选项提供），以及要放入预定义 \*(AK 变量
+.B ARGC
+和
+.B ARGV
+中的值。
+.SH "前言"
+本手册页有意写得尽量简略。
+完整细节见 \*(EP，任何具体特性的完整说明
+都应到那里查阅。
+在可能的情况下，会给出手册在线版本的
+链接。
+.SH "选项格式"
+.I Gawk
+选项可以是传统的 \*(PX 风格单字母选项，
+也可以是 \*(GN 风格长选项。\*(PX 选项以单个
+\*(lq\-\*(rq 开头，而长选项以
+\*(lq\-\^\-\*(rq 开头。
+\*(GN 专有特性和 \*(PX 强制要求的特性
+都提供了长选项。
+.PP
+.IR Gawk -specific
+选项通常以长选项形式使用。
+长选项的参数要么用
+.B =
+号与选项相连，中间不留空格，
+要么在下一个命令行参数中给出。
+长选项可以缩写，只要缩写仍然唯一。
+.PP
+此外，每个长选项都有对应的短选项，
+以便在
+.B #!\&
+可执行脚本中使用该选项的功能。
+.SH "选项"
+.I Gawk
+接受下列选项。
+先列出标准选项，随后是
+.I gawk
+扩展的选项，按短选项字母顺序排列。
+.TP
+.BI \-f " program-file\fR,\fP " \-\^\-file " program-file"
+从文件
+.IR program-file ,
+而非从第一个命令行参数读取
+\*(AK 程序源代码。
+可以使用多个
+.B \-f
+选项。
+用
+.B \-f
+读取的文件被视为
+以隐式的
+.TP
+.BI \-F " fs\fR, \fP" \-\^\-field-separator " fs"
+使用
+.I fs
+作为输入字段分隔符（
+即预定义变量
+.B FS
+的值）。
+.TP
+\fB\-v\fI var\fB\^=\^\fIval\fR, \fB\-\^\-assign \fIvar\fB\^=\^\fIval\fR
+在程序开始执行之前，把值
+.I val
+赋给变量
+.IR var ,
+这样的变量值对 \*(AK 程序的
+.B BEGIN
+规则可用。
+.TP
+.BR \-b ", " \-\^\-characters\-as\-bytes
+把所有输入数据当作单字节字符处理。
+.B \-\^\-posix
+选项会覆盖此选项。
+.TP
+.BR \-c ", " \-\^\-traditional
+以
+.I compatibility
+模式运行。在兼容模式下，
+.I gawk
+的行为与 Brian Kernighan 的
+.IR awk ;
+完全相同，\*(GN 专有扩展一概不被识别。
+.TP
+.BR \-C ", " \-\^\-copyright
+在标准输出上打印 \*(GN 版权信息的简短版本，
+然后成功退出。
+.TP
+\fB\-d\fR[\fIfile\fR], \fB\-\^\-dump-variables\fR[\fB=\fIfile\fR]
+把全局变量的列表、
+它们的类型和最终值
+排序后打印到
+.IR file .
+默认文件是当前目录下的
+.B awkvars.out
+。
+.TP
+\fB\-D\fR[\fIfile\fR], \fB\-\^\-debug\fR[\fB=\fIfile\fR]
+启用 \*(AK 程序的调试。
+默认情况下，调试器从键盘
+（标准输入）
+交互式地读取命令。
+可选的
+.I file
+参数指定一个文件，
+其中列出
+供调试器非交互式执行的命令。
+.sp .5
+在这种执行模式下，
+.I gawk
+载入 AWK 源代码，
+然后提示输入调试命令。
+.I Gawk
+只能调试通过
+.B \-f
+和
+.B \-\^\-include
+选项提供的 AWK 程序源代码。
+调试器的文档见 \*(EP；参见
+.IR https://www.gnu.org/software/gawk/manual/html_node/Debugger.html#Debugger .
+.TP
+.BI \-e " program-text\fR, \fP" \-\^\-source " program-text"
+使用
+.I program-text
+作为 \*(AK 程序源代码。
+通过
+.B \-e
+提供的每个参数都被视为以隐式的
+\fB@namespace "awk"\fR 语句开头。
+.TP
+\fB\-E \fIfile\fR, \fB\-\^\-exec \fIfile\fR
+类似于
+.BR \-f ,
+但该选项是最后被处理的。
+它应当与
+.B #!\&
+脚本一起使用，
+特别是用于 CGI 应用，
+以避免从 URL 在命令行上传入
+选项或源代码（!\&）。
+该选项禁用命令行上的变量赋值。
+.TP
+.BR \-g ", " \-\^\-gen\-pot
+扫描并解析 \*(AK 程序，
+并在标准输出上
+生成 \*(GN
+.B \&.pot
+（Portable Object Template）格式文件，
+其中包含程序中所有
+可本地化字符串的条目。
+程序本身不会被执行。
+.TP
+.BR \-h ", " \-\^\-help
+在标准输出上打印可用选项的一份
+相对简短的摘要。
+按照
+.IR "GNU Coding Standards" ,
+这些选项会立即成功退出。
+.TP
+\fB\-i \fIinclude-file\fR, \fB\-\^\-include \fIinclude-file\fR
+载入一个 awk 源库。
+使用
+.B AWKPATH
+环境变量来查找该库。
+如果初次查找失败，
+则会在附加
+.B \&.awk
+后缀后再尝试一次。
+该文件只会被
+载入一次（
+即重复项会被消除），
+其中的代码不构成主程序源代码。
+用
+.B \-\^\-include
+读取的文件被视为
+以隐式的
+\fB@namespace "awk"\fR 语句开头。
+.TP
+.BR \-I ", " \-\^\-trace
+运行程序时，
+打印被执行的内部字节码名称。
+跟踪信息打印到标准错误。
+输出中每个 \*(lqop code\*(rq 之前
+都有一个
+.B +
+号。
+.TP
+\fB\-k\fR, \fB\-\^\-csv\fR
+启用 CSV 特殊处理。
+更多细节参见下文的
+.BR "Comma Separated Values" ,
+。
+.TP
+.BI \-l " lib\fR, " \-\^\-load " lib"
+从共享库
+.IR lib .
+中载入一个
+.I gawk
+扩展。
+使用
+.B AWKLIBPATH
+环境变量来查找该库。
+如果初次查找失败，
+则会在附加该平台默认的共享库
+后缀后再尝试一次。
+库初始化例程应命名为
+.BR dl_load() .
+.TP
+\fB\-L \fR[\fIvalue\fR], \fB\-\^\-lint\fR[\fB=\fIvalue\fR]
+对那些可疑或对其他 \*(AK 实现不可移植的
+构造给出警告。
+关于
+.IR value .
+的可能取值列表，参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Options.html#Options
+。
+.TP
+.BR \-M ", " \-\^\-bignum
+强制对数值使用任意精度算术。
+如果
+.I gawk
+不是以使用 GNU MPFR 和 GMP 库的方式编译的，
+该选项无效。
+（在这种情况下，
+.I gawk
+会给出警告。）
+.sp
+.B 注意：
+此功能目前仍处于试用性质
+.IR "on parole" 。
+主要维护者
+.I gawk
+已不再支持它，
+尽管开发团队中
+还有一位成员在支持。
+如果这种情况发生变化，
+该功能将从
+.IR gawk .
+中移除。
+.ig
+在环境中设置
+.B GAWK_NO_MPFR_WARN
+以消除该警告。
+..
+.TP
+.BR \-n ", " \-\^\-non\-decimal\-data
+识别输入数据中的八进制
+和十六进制数值。
+.I "请极其谨慎地使用此选项！"
+.TP
+.BR \-N ", " \-\^\-use\-lc\-numeric
+强制
+.I gawk
+在解析输入数据时使用当前
+区域设置的小数点字符。
+.TP
+\fB\-o\fR[\fIfile\fR], \fB\-\^\-pretty\-print\fR[\fB=\fIfile\fR]
+把程序的漂亮打印版本输出到
+.IR file .
+默认文件是当前目录下的
+.B awkprof.out
+。
+该选项隐含
+.BR \-\^\-no\-optimize .
+.TP
+.BR \-O ", " \-\^\-optimize
+启用
+.IR gawk\& 's
+针对程序内部表示的默认优化。
+该选项默认开启。
+.TP
+\fB\-p\fR[\fIprof-file\fR], \fB\-\^\-profile\fR[\fB=\fIprof-file\fR]
+开始一次性能分析会话，
+并把性能分析数据送到
+.IR prof-file .
+默认是当前目录下的
+.B awkprof.out
+。
+分析结果在左边距给出程序中每个语句的
+执行次数，
+以及每个用户自定义函数的
+函数调用次数。
+.I Gawk
+在此模式下运行较慢。
+该选项隐含
+.BR \-\^\-no\-optimize .
+.TP
+.BR \-P ", " \-\^\-posix
+这会开启
+.I compatibility
+模式，
+并禁用若干常见扩展。
+.TP
+.BR \-r ", " \-\^\-re\-interval
+允许在正则表达式匹配中使用
+.I "interval expressions"
+。
+间隔表达式默认已启用，
+但保留此选项是为了
+向后兼容。
+.TP
+.BR \-s ", " \-\^\-no\-optimize
+禁用
+.IR gawk\& 's
+针对程序内部表示的默认优化。
+.TP
+.BR \-S ", " \-\^\-sandbox
+以沙箱模式运行
+.I gawk
+，禁用
+.B system()
+函数、带
+.BR getline ,
+的输入重定向、带
+.BR print " and " printf ,
+的输出重定向，
+以及加载动态扩展。
+命令执行（通过管道）
+也被禁用。
+.TP
+.BR \-t ", " \-\^\-lint\-old
+对那些不可移植到 \*(UX
+.IR awk .
+原版的构造给出警告。
+.TP
+.BR \-V ", " \-\^\-version
+在标准输出上打印这一份
+.I gawk
+副本的版本信息。
+在报告缺陷时这很有用。
+按照
+.IR "GNU Coding Standards" ,
+这些选项会立即成功退出。
+.TP
+.B \-\^\-
+表示选项结束。
+这有助于让其余参数以
+\*(lq\-\*(rq
+开头传给 \*(AK 程序本身。
+.PP
+在兼容模式下，
+其他所有选项都被标记为无效，但除此以外
+会被忽略。在正常运行时，只要提供了程序文本，
+未知选项就会传给 \*(AK 程序，
+放在
+.B ARGV
+数组中处理。
+.PP
+为兼容 \*(PX，可以使用
+.B \-W
+选项，后跟长选项的名称。
+.SH "AWK 程序的执行"
+一个 \*(AK 程序由以下部分依次组成：
+可选的指令、
+模式\-动作语句，
+以及可选的函数定义。
+.RS
+.PP
+\fB@include "\fIfilename\^\fB"
+.br
+\fB@load "\fIfilename\^\fB"
+.br
+\fB@namespace "\fIname\^\fB"
+.br
+\fIpattern\fB { \fIaction statements\fB }\fR
+.br
+\fBfunction \fIname\fB(\fIparameter list\fB) { \fIstatements\fB }\fR
+.RE
+.PP
+.I Gawk
+首先从
+.IR program-file (s)
+（如果已指定）
+读取程序源码，
+或者从
+.BR \-\^\-source
+的参数读取，
+又或者从命令行上的第一个非选项参数读取。
+.B \-f
+和
+.B \-\^\-source
+选项可以在命令行上多次使用。
+.I Gawk
+读取程序文本的方式，
+就如同所有
+.IR program-file s
+和命令行上的源码文本
+被拼接在一起一样。
+.PP
+此外，
+以
+.B @include
+开头的行可用于把其它源文件包含进你的程序。
+这等价于使用
+.B \-\^\-include
+选项。
+.PP
+以
+.B @load
+开头的行可用于把扩展函数载入你的程序。
+这等价于使用
+.B \-\^\-load
+选项。
+.PP
+环境变量
+.B AWKPATH
+指定了一条搜索路径，
+在查找用
+.B \-f
+和
+.B \-\^\-include
+选项命名的源文件时使用。
+若该变量不存在，
+默认路径为
+\fB".:/usr/local/share/awk"\fR。
+（实际的目录可能有所不同，
+取决于
+.I gawk
+是如何构建和安装的。）
+若传给
+.B \-f
+选项的文件名中含有 \*(lq/\*(rq 字符，
+则不进行路径搜索。
+.PP
+环境变量
+.B AWKLIBPATH
+指定了一条搜索路径，
+在查找用
+.B \-\^\-load
+选项命名的源文件时使用。
+若该变量不存在，
+默认路径为
+\fB"/usr/local/lib/gawk"\fR。
+（实际的目录可能有所不同，
+取决于
+.I gawk
+是如何构建和安装的。）
+.PP
+.I Gawk
+按如下顺序执行 \*(AK 程序。
+首先，
+执行由
+.B \-v
+选项指定的所有变量赋值。
+接着，
+.I gawk
+把程序编译成内部形式。
+然后，
+.I gawk
+执行
+.B BEGIN
+规则中的代码（如果有），
+再接着读取
+.B ARGV
+数组中命名的每个文件（直到
+.BR ARGV[ARGC\-1] ）。
+若命令行上没有指定任何文件，
+.I gawk
+读取标准输入。
+.PP
+若命令行上的文件名形式为
+.IB var = val
+则把它当作变量赋值。
+变量
+.I var
+将被赋予值
+.IR val 。
+（这发生在任何
+.B BEGIN
+规则运行之后。）
+.PP
+若
+.B ARGV
+中某个元素的值是空（\fB""\fR），
+.I gawk
+就跳过它。
+.PP
+对于每个输入文件，
+若存在
+.B BEGINFILE
+规则，
+.I gawk
+就在处理该文件的内容之前执行相应的代码。
+类似地，
+.I gawk
+在处理完文件之后执行与
+.B ENDFILE
+规则关联的代码。
+.PP
+对于输入中的每条记录，
+.I gawk
+测试它是否匹配 \*(AK 程序中的任何
+.I pattern
+。
+对于每条匹配该记录的模式，
+.I gawk
+执行相应的
+.IR action 。
+这些模式按它们在程序中出现的顺序进行测试。
+.PP
+最后，
+在所有输入都处理完之后，
+.I gawk
+执行
+.B END
+规则中的代码（如果有）。
+.SS "命令行目录"
+依照 POSIX，
+在
+.I awk
+命令行上命名的文件必须是文本文件。
+若不是，
+其行为是 \*(lqundefined\*(rq。
+大多数
+.I awk
+版本把命令行上的目录当作致命错误。
+.PP
+对于
+.IR gawk ，
+命令行上的目录会产生警告，
+但除此之外会被跳过。
+若给出了
+.B \-\^\-posix
+或
+.B \-\^\-traditional
+选项，
+则
+.I gawk
+恢复为把命令行上的目录当作致命错误。
+.SH "变量、记录与字段"
+\*(AK 变量是动态的；
+它们在首次被使用时才存在。
+其值可以是浮点数，
+也可以是字符串，
+或两者兼有，
+取决于如何使用它们。
+此外，
+.I gawk
+允许变量具有正则表达式类型。
+\*(AK 还有一维数组；
+多维数组可以模拟出来。
+然而，
+.I gawk
+提供了真正的数组的数组。
+随着程序运行，
+若干预定义变量会被赋值；
+它们将在需要时加以说明，
+并在下面汇总。
+.SS "记录"
+通常，
+记录由换行字符分隔。
+你可以通过给内置变量
+.BR RS .
+赋值来控制记录如何分隔。
+参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Records.html
+了解详情。
+.SS "字段"
+当每条输入记录被读入时，
+.I gawk
+把该记录切分为
+.IR fields ,
+并使用
+.B FS
+变量的值作为字段分隔符。
+此外，
+.B FIELDWIDTHS
+和
+.B FPAT
+可用于控制输入字段的切分。
+细节请参见
+.IR https://www.gnu.org/software/gawk/manual/html_node/Fields.html 。
+.PP
+输入记录中的每个字段都可以按位置引用：
+.BR $1 ,
+.BR $2 ,
+依此类推。
+.B $0
+是整条记录，
+包含前导和尾随的空白字符。
+.PP
+变量
+.B NF
+被设置为输入记录中字段的总数。
+.PP
+引用不存在的字段（即
+.BR $NF )
+之后的字段）
+会产生空字符串。
+然而，
+给不存在的字段赋值（例如
+.BR "$(NF+2) = 5" ）
+会增大
+.BR NF ,
+的值，
+以空字符串作为值创建中间的字段，
+并导致
+.B $0
+的值被重新计算，
+字段之间用
+.BR OFS .
+的值分隔。
+引用负编号的字段会导致致命错误。
+减小
+.B NF
+会使超出新值的字段值丢失，
+并使
+.B $0
+的值被重新计算，
+字段之间用
+.BR OFS .
+的值分隔。
+.PP
+给已有的字段赋值
+会导致在引用
+.B $0
+时整条记录被重建。
+类似地，
+给
+.B $0
+赋值会使记录重新切分，
+从而为各字段生成新值。
+.SS "逗号分隔值"
+当使用
+.B \-k
+或
+.B \-\^\-csv
+选项调用时，
+.I gawk
+不使用上面所述的常规记录判定与字段切分方式。
+取而代之，
+记录由未加引号的换行符终止，
+字段由逗号分隔。
+双引号可用于把含有逗号、
+换行符或双写双引号的字段括起来。
+更多细节请参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Comma-Separated-Fields.html
+。
+.SS "内置变量"
+.IR Gawk\^ "'s"
+的内置变量列于如下。
+这份列表刻意写得很简略。
+有关细节请参见
+.IR https://www.gnu.org/software/gawk/manual/html_node/Built_002din-Variables 。
+.TP "\w'\fBFIELDWIDTHS\fR'u+1n"
+.B ARGC
+命令行参数的数量。
+.TP
+.B ARGIND
+当前正在处理的文件在
+.B ARGV
+中的索引。
+.TP
+.B ARGV
+命令行参数组成的数组。
+该数组的索引从 0 到
+.B ARGC
+\- 1.
+.TP
+.B BINMODE
+在非 POSIX 系统上，
+指定所有文件输入/输出都使用 \*(lqbinary\*(rq 模式。
+细节请参见
+.I https://www.gnu.org/software/gawk/manual/html_node/PC-Using.html
+。
+.TP
+.B CONVFMT
+数值的转换格式，
+默认是 \fB"%.6g"\fR。
+.TP
+.B ENVIRON
+含有当前环境各变量值的数组。
+该数组以环境变量为索引，
+每个元素是该变量的值。
+.TP
+.B ERRNO
+若在为
+.BR getline
+做输出重定向时、
+在为
+.BR getline
+读取时，
+或在执行
+.BR close()
+时发生系统错误，
+则
+.B ERRNO
+被设置为描述该错误的字符串。
+该值在非英语区域设置中会被翻译。
+.TP
+.B FIELDWIDTHS
+以空白符分隔的字段宽度列表。
+设置后，
+.I gawk
+按固定宽度把输入解析为各字段，
+而不使用
+.B FS
+变量的值作为字段分隔符。
+每个字段宽度前可以选带一个用冒号分隔的值，
+用于指定在该字段开始之前要跳过的字符数。
+.TP
+.B FILENAME
+当前输入文件的名称。
+若命令行上没有指定任何文件，
+.B FILENAME
+的值是 \*(lq\-\*(rq。
+不过，
+在
+.B BEGIN
+规则内部
+.B FILENAME
+是未定义的
+（除非由
+.BR getline
+设置）。
+.TP
+.B FNR
+当前输入文件中的输入记录编号。
+.TP
+.B FPAT
+描述记录中各字段内容的正则表达式。
+设置后，
+.I gawk
+按匹配该正则表达式的边界把输入解析为各字段，
+而不使用
+.B FS
+的值作为字段分隔符。
+.TP
+.B FS
+输入字段分隔符，
+默认是一个空格。
+细节请参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Field-Separators.html
+。
+.TP
+.B FUNCTAB
+一个数组，
+其索引及对应的值是程序中所有用户自定义函数
+或扩展函数的名称。
+.BR NOTE :
+不能对
+.B FUNCTAB
+数组使用
+.B delete
+语句。
+.TP
+.B IGNORECASE
+控制所有正则表达式操作
+和字符串操作的大小写敏感性。
+细节请参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Case_002dsensitivity.html
+。
+.TP
+.B LINT
+允许在 \*(AK 程序内部
+动态控制
+.B \-\^\-lint
+选项。
+.TP
+.B NF
+当前输入记录中字段的数量。
+.TP
+.B NR
+到目前为止已读到的输入记录总数。
+.TP
+.B OFMT
+数值的输出格式，
+默认是 \fB"%.6g"\fR。
+.TP
+.B OFS
+输出字段分隔符，
+默认是一个空格。
+.TP
+.B ORS
+输出记录分隔符，
+默认是换行符。
+.TP
+.B PREC
+任意精度浮点数的工作精度，
+默认是 53。
+.TP
+.B PROCINFO
+该数组的元素提供了
+对正在运行的 \*(AK 程序的
+信息的访问。
+细节请参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Auto_002dset
+。
+.TP
+.B ROUNDMODE
+对数值进行任意精度运算时
+使用的舍入模式，
+默认是 \fB"N"\fR
+（IEEE-754 的 roundTiesToEven 模式）。
+细节请参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Setting-the-rounding-mode
+。
+.TP
+.B RS
+输入记录分隔符，
+默认是换行符。
+.TP
+.B RT
+记录终止符。
+.I Gawk
+把
+.B RT
+设置为与
+.BR RS
+所指定的字符或正则表达式
+相匹配的输入文本。
+.TP
+.B RSTART
+被
+.BR match()
+匹配的首个字符的索引；
+无匹配时为 0。
+.TP
+.B RLENGTH
+被
+.BR match()
+匹配的字符串的长度；
+无匹配时为 \-1。
+.TP
+.B SUBSEP
+用于分隔数组元素中
+多个下标的字符串，
+默认是 \fB"\e034"\fR。
+.TP
+.B SYMTAB
+一个数组，
+其索引是程序中当前定义的所有
+全局变量和数组的名称。
+不能对
+.B SYMTAB
+数组使用
+.B delete
+语句，
+也不能给下标不是变量名的元素赋值。
+.TP
+.B TEXTDOMAIN
+\*(AK 程序的文本域；
+用于查找该程序字符串的本地化翻译。
+.SS "数组"
+数组用方括号中的表达式下标
+.RB ( [ " and " ] )。
+若该表达式是表达式列表
+.RI ( expr ", " expr " .\|.\|.)"
+则数组下标是一个字符串，
+由各表达式的（字符串）值拼接而成，
+并以
+.B SUBSEP
+变量的值分隔。
+这一机制用来模拟多维数组。
+例如：
+.PP
+.RS
+.ft B
+i = "A";\^ j = "B";\^ k = "C"
+.br
+x[i, j, k] = "hello, world\en"
+.ft R
+.RE
+.PP
+即把字符串 \fB"hello,\ world\en"\fR 赋给数组
+.B x
+中以字符串 \fB"A\e034B\e034C"\fR
+为索引的那个元素。
+\*(AK 中所有数组都是关联数组，
+即以字符串值作为索引。
+.PP
+特殊运算符
+.B in
+可用于测试某个数组是否具有
+由特定值构成的索引：
+.PP
+.RS
+.ft B
+.nf
+if (val in array)
+	print array[val]
+.fi
+.ft
+.RE
+.PP
+若数组有多个下标，
+使用
+.BR "(i, j) in array" 。
+.PP
+.B in
+构造还可用于
+.B for
+循环中，
+遍历数组的所有元素。
+不过，
+.B "(i, j) in array"
+构造只在测试中有效，
+在
+.B for
+循环中无效。
+.PP
+可以用
+.B delete
+语句从数组中删除一个元素。
+.B delete
+语句也可用于删除数组的全部内容，
+只需指定数组名而不带下标即可。
+.PP
+.I gawk
+支持真正的多维数组。
+它并不要求这类数组像 C 或 C++ 中那样
+是 \*(lq矩形\*(rq 的。
+细节请参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Arrays
+。
+.SS "命名空间"
+.I Gawk
+提供了一个简单的
+.I namespace
+机制，
+用来解决 AWK 中所有变量都是全局变量
+这一事实带来的不便。
+.PP
+一个
+.I "qualified name"
+由两个简单标识符用双冒号连接而成
+.RB ( :: )。
+左侧的标识符表示命名空间，
+右侧的标识符是其中的变量。
+所有简单（非限定）名称都被视为位于
+\*(lq当前\*(rq 命名空间中；
+默认的命名空间是
+.BR awk 。
+不过，
+仅由大写字母组成的简单标识符
+会被强制放入
+.B awk
+命名空间，
+即使当前命名空间并非如此。
+.PP
+用
+\fB@namespace "\fIname\^\fB"\fR
+指令更改当前命名空间。
+.PP
+标准的预定义内置函数名
+不能用作命名空间名。
+.I gawk
+所提供附加函数的名称
+可以用作命名空间名，
+也可以用作其它命名空间中的简单标识符。
+更多细节参见
+.IR https://www.gnu.org/software/gawk/manual/html_node/Namespaces.html#Namespaces 。
+.SS "变量类型与转换"
+变量和字段
+可以是（浮点）数值，
+也可以是字符串，
+或两者兼有。
+它们也可以是正则表达式。
+变量的值如何解释取决于其上下文。
+若用在数值表达式中，
+它会被当作数值；
+若用作字符串，
+它会被当作字符串。
+.PP
+要强制把变量当作数值，
+就给它加上零；
+要强制把它当作字符串，
+就把它与空字符串连接。
+.PP
+未初始化的变量其数值值为零，
+字符串值为 ""
+（即空字符串）。
+.PP
+当必须把字符串转换为数值时，
+该转换使用
+.IR strtod (3)
+来完成。
+数值转换为字符串时，
+使用
+.B CONVFMT
+的值作为
+.IR sprintf (3)
+的格式字符串，
+并以该变量的数值作为参数。
+不过，
+尽管 \*(AK 中所有数值都是浮点数，
+整数值
+.I always
+总是按整数来转换。
+.PP
+.I Gawk
+按如下方式进行比较：
+若两个变量都是数值型，
+则按数值进行比较。
+若一个值是数值型，
+而另一个具有字符串值且是
+\*(lqnumeric string,\*(rq
+则也按数值进行比较。
+否则，
+把数值转换为字符串，
+再进行字符串比较。
+当然，
+两个字符串就是按字符串比较的。
+.PP
+注意，
+诸如 \fB"57"\fP 这样的字符串常量
+.I not
+不是数值字符串，
+它们是字符串常量。
+\*(lqnumeric string\*(rq
+这一概念只适用于字段、
+.B getline
+输入、
+.BR FILENAME ,
+.B ARGV
+元素、
+.B ENVIRON
+元素，
+以及由
+.B split()
+或
+.B patsplit()
+创建的数组中那些是数值字符串的元素。
+基本思路是，
+只有看起来像数值的
+.IR "user input" ,
+且仅仅是用户输入，
+才应当这样处理。
+.SS "八进制与十六进制常量"
+你可以在 AWK 程序源码中
+使用 C 风格的八进制和十六进制常量。
+例如，
+八进制值
+.B 011
+等于十进制的
+.BR 9 ,
+十六进制值
+.B 0x11
+等于十进制的 17。
+.SS "字符串常量"
+\*(AK 中的字符串常量
+是被双引号括起来的字符序列
+（形如 \fB"value"\fR）。
+在字符串内部，
+某些
+.I "escape sequences"
+会被识别，
+与 C 中一样。
+细节请参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Escape-Sequences
+。
+.SS "正则表达式常量"
+正则表达式常量
+是被正斜杠括起来的字符序列
+（形如
+.BR /value/ ）。
+.PP
+手册中描述的转义序列
+也可以用在常量正则表达式内部
+（例如，
+.B "/[\ \et\ef\en\er\ev]/"
+匹配空白字符）。
+.PP
+.I Gawk
+提供
+.I "strongly typed"
+正则表达式常量。
+它们以一个前导的
+.B @
+符号书写（形如：
+.BR @/value/ ）。
+这类常量可以赋给标量（变量、数组元素），
+也可以传给用户自定义函数。
+这样赋值过的变量具有正则表达式类型。
+.SH "模式与动作"
+\*(AK 是一种面向行的语言。模式在前，动作在后。
+动作语句用
+.B {
+和
+.BR } .
+括起来。模式可以省略，动作也可以省略，当然不能两
+者都省。如果模式省略了，动作就会对输入的每一条记
+录执行。动作省略等价于
+.RS
+.PP
+.B "{ print }"
+.RE
+.PP
+它会打印整条记录。
+.PP
+注释以
+.B #
+字符开始，一直延续到行尾。空行可以用来分隔语句。
+通常语句以换行结束，但以逗号、
+.BR { ,
+.BR ? ,
+.BR : ,
+.BR && ,
+或
+.BR || .
+结尾的行除外。以
+.B do
+或
+.B else
+结尾的行，其语句也会自动在下一行继续。其它情况下
+，可以在行尾加上
+\*(lq\e\*(rq
+来续行，此时换行被忽略。不过
+.B #
+之后的
+\*(lq\e\*(rq
+并无特殊作用。
+.PP
+多个语句可以放在同一行，用
+\*(lq;\*(rq
+分隔。
+这既适用于模式\-动作对的动作部分中的语句
+（常见情形），也适用于模式\-动作语句本身。
+.SS "模式"
+\*(AK 的模式可以是下列之一：
+.PP
+.RS
+.nf
+.B BEGIN
+.B END
+.B BEGINFILE
+.B ENDFILE
+.BI / "regular expression" /
+.I "relational expression"
+.IB pattern " && " pattern
+.IB pattern " || " pattern
+.IB pattern " ?\& " pattern " : " pattern
+.BI ( pattern )
+.BI !\& " pattern"
+.IB pattern1 ", " pattern2
+.fi
+.RE
+.PP
+.B BEGIN
+和
+.B END
+是两种特殊的模式，它们不与输入做匹配。所有
+.B BEGIN
+模式的动作部分会被合并，如同所有语句都写在同一条
+.B BEGIN
+规则里一样。它们在任何输入被读取之前执行。同样，
+所有
+.B END
+规则也会被合并，并在全部输入读完之后（或执行
+.B exit
+语句时）执行。
+.B BEGIN
+和
+.B END
+模式不能与其它模式组合成模式表达式。
+.B BEGIN
+和
+.B END
+模式的动作部分不能省略。
+.PP
+.B BEGINFILE
+和
+.B ENDFILE
+是另外两种特殊模式，其动作在读取每个命令行输入文
+件的第一条记录之前、以及读取完该文件最后一条记录
+之后执行。在
+.B BEGINFILE
+规则内部，若文件成功打开，则
+.B ERRNO
+的值为空字符串。否则说明文件有问题，代码应当用
+.B nextfile
+跳过它。如果不这样做，
+.I gawk
+会照常为无法打开的文件产生致命错误。
+.PP
+对于
+.BI / "正则表达式" /
+模式，只要某条输入记录与该正则表达式匹配，相应的
+语句就会执行。正则表达式基本上与
+.IR egrep (1)
+中的相同。关于正则表达式的细节，请见
+.I https://www.gnu.org/software/gawk/manual/html_node/Regexp.html
+。
+.PP
+.I "关系表达式"
+可以使用下面"动作"一节中定义的任何运算符。
+它们通常用来测试某些字段是否匹配某些正则表达式。
+.PP
+.BR && ,
+.BR || ,
+和
+.B !
+运算符分别是逻辑与、逻辑或和逻辑非，与
+C 语言相同。
+它们同样与 C 语言一样采用短路求值，
+用于组合更基本的模式表达式。与多数语言一样，
+可以使用圆括号改变求值顺序。
+.PP
+.B ?\^:
+运算符与 C 语言中的同名运算符类似。
+若第一个模式为真，则用于测试的模式是第二个模式，
+否则是第三个。第二个和第三个模式中只有一个会被求
+值。
+.PP
+.IB pattern1 ", " pattern2
+这种表达式形式称为
+.IR "范围模式" 。
+它匹配从第一条匹配
+.IR pattern1
+的输入记录开始，直到一条匹配
+.IR pattern2
+的输入记录为止的所有记录，含两端。它不能与其它任
+何形式的模式表达式组合。
+.SS "动作"
+动作语句用花括号
+.B {
+和
+.BR } .
+括起来。动作语句由大多数语言中常见的赋值、条件与
+循环语句组成。
+可用的运算符、控制语句以及输入/输出语句
+都仿照 C 语言设计。
+.SS "运算符"
+\*(AK 中的运算符按优先级从高到低排列如下：
+.TP "\w'\fB*= /= %= ^=\fR'u+1n"
+.BR ( \&.\|.\|. )
+分组
+.TP
+.B $
+字段引用。
+.TP
+.B "++ \-\^\-"
+自增与自减，前缀和后缀形式都支持。
+.TP
+.B ^
+幂运算。
+.TP
+.B "+ \- !"
+一元正号、一元负号和逻辑非。
+.TP
+.B "* / %"
+乘法、除法和取余。
+.TP
+.B "+ \-"
+加法和减法。
+.TP
+.I space
+字符串连接。
+.TP
+.B "|   |&"
+用于
+.BR getline ,
+.BR print ,
+和
+.BR printf .
+的管道输入/输出。
+.TP
+.B "< > <= >= == !="
+通常的关系运算符。
+.TP
+.B "~ !~"
+正则表达式匹配、取反匹配。
+.TP
+.B in
+数组成员测试。
+.TP
+.B &&
+逻辑与。
+.TP
+.B ||
+逻辑或。
+.TP
+.B ?:
+C 语言的条件表达式，其形式为
+.IB expr1 " ? " expr2 " : " expr3\/\fR.
+若
+.I expr1
+为真，表达式的值是
+.IR expr2 ,
+否则是
+.IR expr3 .
+.I expr2
+和
+.I expr3
+中只有一个会被求值。
+.TP
+.B "= += \-= *= /= %= ^="
+赋值。既支持绝对赋值
+.BI ( var " = " value )
+也支持运算符赋值（其余形式）。
+.SS "控制语句"
+控制语句如下：
+.PP
+.RS
+.nf
+\fBif (\fIcondition\fB) \fIstatement\fR [ \fBelse\fI statement \fR]
+\fBwhile (\fIcondition\fB) \fIstatement\fR
+\fBdo \fIstatement \fBwhile (\fIcondition\fB)\fR
+\fBfor (\fIexpr1\fB; \fIexpr2\fB; \fIexpr3\fB) \fIstatement\fR
+\fBfor (\fIvar \fBin\fI array\fB) \fIstatement\fR
+\fBbreak\fR
+\fBcontinue\fR
+\fBdelete \fIarray\^\fB[\^\fIindex\^\fB]\fR
+\fBdelete \fIarray\^\fR
+\fBexit\fR [ \fIexpression\fR ]
+\fB{ \fIstatements \fB}\fR
+\fBswitch (\fIexpression\fB) {
+\fBcase \fIvalue\fB|\fIregex\fB : \fIstatement
+\&.\^.\^.
+\fR[ \fBdefault: \fIstatement \fR]
+\fB}\fR
+.fi
+.RE
+.SS "输入/输出语句"
+输入/输出语句如下：
+.TP "\w'\fBprintf \fIfmt, expr-list\fR'u+1n"
+\fBclose(\fIfile \fR[\fB, \fIhow\fR]\fB)\fR
+关闭已打开的文件、管道或协进程。可选的
+.I how
+只应在关闭与协进程之间双向管道的一端时使用。
+它必须是字符串值，即
+\fB"to"\fR 或 \fB"from"\fR。
+.TP
+.B getline
+把下一条输入记录置入
+.B $0
+；同时设置
+.BR NF ,
+.BR NR ,
+.BR FNR ,
+.BR RT 。
+.TP
+.BI "getline <" file
+把
+.IR file ;
+的下一条记录置入
+.B $0
+；同时设置
+.BR NF ,
+.BR RT 。
+.TP
+.BI getline " var"
+把下一条输入记录置入
+.I var
+；同时设置
+.BR NR ,
+.BR FNR ,
+.BR RT 。
+.TP
+.BI getline " var" " <" file
+把
+.IR file ;
+的下一条记录置入
+.I var
+；同时设置
+.BR RT 。
+.TP
+\fIcommand\fB | getline \fR[\fIvar\fR]
+运行
+.IR command ,
+像上面那样把输出送入
+.B $0
+或
+.IR var ,
+并设置
+.BR RT 。
+.TP
+\fIcommand\fB |& getline \fR[\fIvar\fR]
+把
+.I command
+作为协进程运行，像上面那样把输出送入
+.B $0
+或
+.IR var ,
+并设置
+.BR RT 。
+.RI "(The " command
+也可以是套接字。参见下面的
+.BR "特殊文件名" ,
+一节。
+.TP
+&\fBfflush(\fR[\fIfile\^\fR]\fB)\fR
+刷新与已打开的输出文件或管道
+.IR file .
+关联的所有缓冲区。若
+.I file
+缺失，或它是空字符串，则刷新所有已打开的输出文件
+和管道。
+.TP
+.B next
+停止处理当前输入记录。读取下一条输入记录，并从
+\*(AK 程序
+的第一个模式重新开始处理。到达输入数据末尾时，
+执行所有
+.B END
+规则。
+.TP
+.B nextfile
+停止处理当前输入文件。下一条读取的输入记录来自下
+一个输入文件。更新
+.B FILENAME
+和
+.BR ARGIND ,
+把
+.B FNR
+重置为 1，并从
+\*(AK 程序
+的第一个模式重新开始处理。到达输入数据末尾时，
+执行所有
+.B ENDFILE
+和
+.B END
+规则。
+.TP
+.B print
+打印当前记录。输出记录以
+.BR ORS .
+的值结束。
+.TP
+.BI print " expr-list"
+打印各表达式。各表达式之间用
+.BR OFS .
+的值分隔。输出记录以
+.BR ORS .
+的值结束。
+.TP
+.BI print " expr-list" " >" file
+把各表达式打印到
+.IR file .
+各表达式之间用
+.BR OFS .
+的值分隔。输出记录以
+.BR ORS .
+的值结束。
+.TP
+.BI printf " fmt, expr-list"
+格式化并打印。
+.TP
+.BI printf " fmt, expr-list" " >" file
+格式化并打印到
+.IR file .
+.TP
+.BI system( cmd-line )
+执行命令
+.IR cmd-line ,
+并返回其退出状态。（在非
+\*(PX 系统上可能没有此功能。
+关于退出状态的完整说明，请见
+.I https://www.gnu.org/software/gawk/manual/html_node/I_002fO-Functions.html#I_002fO-Functions
+。）
+.PP
+.B print
+和
+.BR printf .
+还允许使用额外的输出重定向。
+.TP
+.BI "print .\|.\|.\& >>" " file"
+把输出追加到
+.IR file .
+.TP
+.BI "print .\|.\|.\& |" " command"
+在管道上写入。
+.TP
+.BI "print .\|.\|.\& |&" " command"
+把数据发送给协进程或套接字。（另请参见下面的
+.BR "特殊文件名" ,
+一节。）
+.PP
+.B getline
+函数成功时返回 1，遇到文件末尾时返回 0，
+出错时返回 \-1。
+如果
+.IR errno (3)
+的值表明该输入/输出操作可以重试，且
+\fBPROCINFO["\fIinput\^\fP", "RETRY"]\fR
+已设置，则返回 \-2 而不是 \-1，并且可以继续尝试调用
+.B getline
+。出错时，
+.B ERRNO
+被设置为描述问题的字符串。
+.PP
+.BR NOTE :
+打开双向套接字失败时，会向调用函数返回非致命错误
+。如果在循环中使用管道、协进程或套接字进行
+.BR getline ,
+或者从
+.B print
+或
+.B printf
+中进行，则
+.I must
+必须使用
+.B close()
+来创建该命令或套接字的新实例。
+\*(AK 在管道、套接字或协进程返回 EOF 时
+并不会自动关闭它们。
+.PP
+\*(AK 版本的
+.B printf
+语句和
+.B sprintf()
+函数与 C 语言中的类似。
+详情请见
+.IR https://www.gnu.org/software/gawk/manual/html_node/Printf.html .
+.SS "特殊文件名"
+当从
+.B print
+或
+.B printf
+向文件做输出重定向，或者通过
+.B getline
+从文件读取时，
+.I gawk
+会在内部识别某些特殊文件名。这些文件名可用于访问
+从
+.IR gawk\^ "\(aqs"
+父进程（通常是 shell）继承而来的已打开文件描述符。
+这些文件名也可以在命令行上用来指称数据文件。
+这些文件名为：
+.TP "\w'\fB/dev/stdout\fR'u+1n"
+.B \-
+标准输入。
+.TP
+.B /dev/stdin
+标准输入。
+.TP
+.B /dev/stdout
+标准输出。
+.TP
+.B /dev/stderr
+标准错误输出。
+.TP
+.BI /dev/fd/\^ n
+与已打开的文件描述符
+.IR n .
+关联的文件。
+.PP
+下面的特殊文件名可与
+.B |&
+协进程运算符一起使用，以创建 TCP/IP 网络连接：
+.TP
+.PD 0
+.BI /inet/tcp/ lport / rhost / rport
+.TP
+.PD 0
+.BI /inet4/tcp/ lport / rhost / rport
+.TP
+.PD
+.BI /inet6/tcp/ lport / rhost / rport
+用于 TCP/IP 连接的本地端口
+.I lport
+到远程主机
+.I rhost
+的远程端口
+.IR rport .
+使用端口
+.B 0
+可让系统自行挑选一个端口。用
+.B /inet4
+可强制使用 IPv4 连接，
+用
+.B /inet6
+可强制使用 IPv6 连接。
+普通的
+.B /inet
+使用系统默认方式（很可能是 IPv4）。
+只能与
+.B |&
+双向输入/输出运算符一起使用。
+.TP
+.PD 0
+.BI /inet/udp/ lport / rhost / rport
+.TP
+.PD 0
+.BI /inet4/udp/ lport / rhost / rport
+.TP
+.PD
+.BI /inet6/udp/ lport / rhost / rport
+类似，但使用 UDP/IP 而非 TCP/IP。
+.SS "数值函数"
+\*(AK 有以下内建算术函数：
+.TP "\w'\fBsrand(\fR[\fIexpr\^\fR]\fB)\fR'u+1n"
+.BI atan2( y , " x" )
+返回
+.I y/x
+的反正切值，以弧度为单位。
+.TP
+.BI cos( expr )
+返回
+.I expr
+的余弦值，
+.I expr
+以弧度为单位。
+.TP
+.BI exp( expr )
+指数函数。
+.TP
+.BI int( expr )
+截断为整数。
+.ig
+.TP
+.BI intdiv( num ", " denom ", " result )
+将
+.I num
+和
+.I denom
+截断为整数。
+返回
+.I num
+除以
+.I denom
+的商放入
+\fIresult\fB["quotient"]\fR，
+余数放入
+\fIresult\fB["remainder"]\fR。
+这是
+.I gawk
+的扩展，在处理任意大的整数时
+尤其有用。
+..
+.TP
+.BI log( expr )
+自然对数函数。
+.TP
+.B rand()
+返回一个零到一之间的随机数
+.IR N ,
+使得 0 \(<= \fIN\fP < 1。
+.TP
+.BI sin( expr )
+返回
+.I expr
+的正弦值，
+.I expr
+以弧度为单位。
+.TP
+.BI sqrt( expr )
+返回
+.I expr
+的平方根。
+.TP
+\&\fBsrand(\fR[\fIexpr\^\fR]\fB)\fR
+使用
+.I expr
+作为随机数生成器的新种子。
+若未提供
+.I expr
+，则使用当天的时间。
+返回随机数生成器先前的种子。
+.SS "字符串函数"
+.I Gawk
+有以下内建字符串函数；详见
+.IR https://www.gnu.org/software/gawk/manual/html_node/String-Functions .
+.TP "\w'\fBsprintf(\fIfmt\^\fB, \fIexpr-list\^\fB)\fR'u+1n"
+\fBasort(\fIs \fR[\fB, \fId\fR [\fB, \fIhow\fR] ]\fB)\fR
+返回源数组
+.IR s .
+中的元素个数。
+按
+.I gawk\^ "'s"
+比较数值的通常规则对
+.I s
+的内容排序，并把排序后各值的
+索引替换为从 1 开始的连续整数。
+若指定了可选的目标数组
+.I d
+，则先把
+.I s
+复制到
+.IR d ,
+然后再对
+.IR d
+排序，源数组
+.I s
+的索引保持不变。
+可选字符串
+.I how
+控制排序方向与比较模式。
+.I how
+的有效取值见
+.IR https://www.gnu.org/software/gawk/manual/html_node/String-Functions.html#String-Functions .
+.IR s
+和
+.I d
+可以是同一个数组；但这只有在
+同时提供第三个参数时才有意义。
+.TP
+\fBasorti(\fIs \fR[\fB, \fId\fR [\fB, \fIhow\fR] ]\fB)\fR
+返回源数组
+.IR s .
+中的元素个数。
+其行为与
+.BR asort() ,
+相同，只是排序时使用数组的索引
+.I indices
+而非数组的值。
+完成后，数组按下标编号，其值
+就是原来的索引值。
+原来的值会丢失；因此若想保留原值，
+请提供第二个数组。
+可选字符串
+.I how
+的作用与
+.BR asort() .
+相同。这里同样地，
+.IR s
+和
+.I d
+可以是同一个数组；但这只有在
+同时提供第三个参数时才有意义。
+.TP
+\fBgensub(\fIr\fB, \fIs\fB, \fIh \fR[\fB, \fIt\fR]\fB)\fR
+在目标字符串
+.I t
+中查找正则表达式
+.IR r .
+的匹配。
+若
+.I h
+是以
+.B g
+或
+.BR G ,
+开头的字符串，则把所有匹配
+.I r
+替换为
+.IR s .
+否则，
+.I h
+是一个数值，表示要替换
+.I r
+的第几个匹配。
+若未提供
+.I t
+，则使用
+.B $0
+代替。
+在替换文本
+.IR s ,
+中，可以使用序列
+.BI \e n\fR,
+其中
+.I n
+是 1 到 9 的数字，用来表示仅
+与第
+.IR n 'th
+个括号子表达式匹配的那部分文本。
+序列
+.B \e0
+表示整个匹配文本，字符
+.BR & .
+也一样。与
+.B sub()
+和
+.BR gsub() ,
+不同，修改后的字符串作为函数的
+结果返回，而原目标字符串
+.I 不
+会改变。
+.TP
+\fBgsub(\fIr\fB, \fIs \fR[\fB, \fIt\fR]\fB)\fR
+对字符串
+.I t
+中每个匹配正则表达式
+.I r
+的子串，用字符串
+.IR s ,
+替换，并返回替换的次数。
+若未提供
+.I t
+，则使用
+.BR $0 .
+替换文本中的
+.B &
+会被替换为实际匹配到的文本。
+使用
+.B \e&
+可得到字面的
+.BR & .
+（必须写成 \fB"\e\e&"\fP；关于替换文本中
+& 和反斜杠规则的更详细讨论，见
+.I https://www.gnu.org/software/gawk/manual/html_node/Gory-Details.html#Gory-Details
+以及
+.BR sub() ,
+.BR gsub() ,
+和
+.BR gensub() .）
+.TP
+.BI index( s , " t" )
+返回字符串
+.I t
+在字符串
+.IR s ,
+中的索引，若
+.I t
+不存在则返回零。
+（这意味着字符索引从 1 开始。）
+.TP
+\fBlength(\fR[\fIs\fR]\fB)
+返回字符串
+.IR s ,
+的长度；若未提供
+.I s
+，则返回
+.B $0
+的长度。
+当参数为数组时，
+.B length()
+返回数组中的元素个数。
+.TP
+\fBmatch(\fIs\fB, \fIr \fR[\fB, \fIa\fR]\fB)\fR
+返回正则表达式
+.I r
+在
+.I s
+中出现的位置，若
+.I r
+不存在则返回零，并设置
+.B RSTART
+和
+.BR RLENGTH .
+注意参数顺序与
+.B ~
+运算符相同：
+.IB str " ~"
+.IR re .
+.ft R
+参见
+.I https://www.gnu.org/software/gawk/manual/html_node/String-Functions.html#String-Functions
+了解若提供数组
+.I a
+时它是如何被填充的。
+.TP
+\fBpatsplit(\fIs\fB, \fIa \fR[\fB, \fIr\fR [\fB, \fIseps\fR] ]\fB)\fR
+把字符串
+.I s
+按正则表达式
+.IR r ,
+分割到数组
+.I a
+和分隔符数组
+.I seps
+中，并返回字段数。
+各元素的值是
+.I s
+中匹配
+.IR r .
+的部分。
+.BI seps[ i ]
+的值是
+.BI a[ i ]\fR
+之后出现的那个可能为空的分隔符。
+.B seps[0]
+的值是可能为空的前导分隔符。
+若省略
+.I r
+，
+.B FPAT
+将被使用。
+数组
+.I a
+和
+.I seps
+会先被清空。
+这种分割与使用
+.BR FPAT .
+的字段分割行为完全相同。
+.TP
+\fBsplit(\fIs\fB, \fIa \fR[\fB, \fIr\fR [\fB, \fIseps\fR] ]\fB)\fR
+把字符串
+.I s
+按正则表达式
+.IR r ,
+分割到数组
+.I a
+和分隔符数组
+.I seps
+中，并返回字段数。若省略
+.I r
+，
+.B FS
+将被使用。
+数组
+.I a
+和
+.I seps
+会先被清空。
+.BI seps[ i ]
+是匹配
+.I r
+的分隔符，即
+.BI a[ i ]
+与
+.BI a[ i +1]\fR
+之间的那个。
+这种分割与字段分割行为完全相同。
+.TP
+.BI sprintf( fmt\^ , " expr-list\^" )
+按
+.IR fmt ,
+打印
+.I expr-list
+并返回生成的字符串。
+.TP
+.BI strtonum( str )
+检查
+.IR str ,
+并返回其数值。
+若
+.I str
+以
+.BR 0 ,
+开头，则按八进制数处理。
+若
+.I str
+以
+.B 0x
+或
+.BR 0X ,
+开头，则按十六进制数处理。
+否则假定它是十进制数。
+.TP
+\fBsub(\fIr\fB, \fIs \fR[\fB, \fIt\fR]\fB)\fR
+与
+.BR gsub() ,
+一样，但只替换第一个匹配的子串。
+返回零或一。
+.TP
+\fBsubstr(\fIs\fB, \fIi \fR[\fB, \fIn\fR]\fB)\fR
+返回
+.I s
+中从
+.IR i .
+开始、长度最多为
+.IR n -character
+的子串。
+若省略
+.I n
+，则使用
+.IR s .
+的其余部分。
+.TP
+.BI tolower( str )
+返回字符串
+.IR str ,
+的副本，其中
+.I str
+中的所有大写字符被转换为相应
+的小写字符。
+非字母字符保持不变。
+.TP
+.BI toupper( str )
+返回字符串
+.IR str ,
+的副本，其中
+.I str
+中的所有小写字符被转换为相应的
+大写字符。
+非字母字符保持不变。
+.PP
+.I Gawk
+支持多字节。这意味着
+.BR index() ,
+.BR length() ,
+.B substr()
+和
+.B match()
+都按字符而非字节工作。
+.SS "时间函数"
+.I Gawk
+提供以下函数用于获取时间戳并
+格式化它们。
+详见
+.IR https://www.gnu.org/software/gawk/manual/html_node/Time-Functions .
+.TP "\w'\fBsystime()\fR'u+1n"
+\fBmktime(\fIdatespec\fR [\fB, \fIutc-flag\fR]\fB)\fR
+把
+.I datespec
+转换为与
+.BR systime() ,
+返回形式相同的时间戳，并返回该结果。
+若
+.I utc-flag
+存在且非零或非空，则假定该时间
+为 UTC 时区的时间；否则假定为本地
+时区的时间。
+若
+.I datespec
+包含的元素不足，或得到的时间
+超出范围，
+.B mktime()
+返回 \-1。
+关于
+.IR datespec .
+的细节见
+.I https://www.gnu.org/software/gawk/manual/html_node/Time-Functions.html#Time-Functions
+.TP
+\fBstrftime(\fR[\fIformat \fR[\fB, \fItimestamp\fR[\fB, \fIutc-flag\fR]]]\fB)\fR
+按
+.IR format .
+中的规定格式化
+.I timestamp
+。
+若
+.I utc-flag
+存在且非零或非空，结果为 UTC 时间，
+否则结果为本地时间。
+.I timestamp
+应与
+.BR systime() .
+返回的形式相同。
+若缺少
+.I timestamp
+，则使用当天当前时间。
+若缺少
+.I format
+，则使用与
+.IR date (1)
+输出等价的默认格式。
+默认格式可在
+.BR PROCINFO["strftime"] .
+中获得。
+参见 ISO C 中
+.B strftime()
+函数的规范，了解保证可用的格式转换。
+.TP
+.B systime()
+返回当天当前时间，即自 Epoch
+（\*(PX 系统上为 1970-01-01 00:00:00 UTC）
+以来的秒数。
+.SS "位操作函数"
+.I Gawk
+提供以下位操作函数。
+它们先把双精度浮点值转换为
+.B uintmax_t
+整数，进行运算，然后再把结果
+转换回浮点数。
+向这些函数中的任何一个传入负的
+操作数都会导致致命错误。
+.PP
+这些函数是：
+.TP "\w'\fBrshift(\fIval\fB, \fIcount\fB)\fR'u+2n"
+\fBand(\fIv1\fB, \fIv2 \fR[, ...]\fB)\fR
+返回参数列表中各值的按位与。
+至少需要两个参数。
+.TP
+\fBcompl(\fIval\fB)\fR
+返回
+.IR val .
+的按位取反。
+.TP
+\fBlshift(\fIval\fB, \fIcount\fB)\fR
+返回
+.IR val ,
+左移
+.I count
+位后的值。
+.TP
+\fBor(\fIv1\fB, \fIv2 \fR[, ...]\fB)\fR
+返回参数列表中各值的按位或。
+至少需要两个参数。
+.TP
+\fBrshift(\fIval\fB, \fIcount\fB)\fR
+返回
+.IR val ,
+右移
+.I count
+位后的值。
+.TP
+\fBxor(\fIv1\fB, \fIv2 \fR[, ...]\fB)\fR
+返回参数列表中各值的按位异或。
+至少需要两个参数。
+.SS "类型函数"
+以下函数提供与其参数有关的类型信息。
+.TP \w'\fBisarray(\fIx\fB)\fR'u+1n
+\fBisarray(\fIx\fB)\fR
+若
+.I x
+是数组则返回真，否则返回假。
+.TP
+\fBtypeof(\fIx\fB)\fR
+返回一个字符串，指明
+.IR x .
+的类型。该字符串是
+\fB"array"\fP、
+\fB"number"\fP、
+\fB"regexp"\fP、
+\fB"string"\fP、
+\fB"strnum"\fP、
+\fB"unassigned"\fP
+或
+\fB"undefined"\fP
+之一。
+.SS "国际化函数"
+以下函数可在 AWK 程序中用于在运行时
+翻译字符串。
+完整细节见
+.IR https://www.gnu.org/software/gawk/manual/html_node/I18N-Functions.html#I18N-Functions .
+.TP
+\fBbindtextdomain(\fIdirectory \fR[\fB, \fIdomain\fR]\fB)\fR
+指定
+.I gawk
+查找
+.B \&.gmo
+文件的目录，以防这些文件不能
+或不被放置在 \*(lqstandard\*(rq 位置。
+它返回
+.I domain
+所\*(lqbound.\*(rq 的目录
+.sp 0.5
+默认的
+.I domain
+是
+.BR TEXTDOMAIN .
+的值。
+若
+.I directory
+是空字符串（\fB""\fR），则
+.B bindtextdomain()
+返回给定
+.IR domain .
+当前的绑定。
+.TP
+\fBdcgettext(\fIstring \fR[\fB, \fIdomain \fR[\fB, \fIcategory\fR]]\fB)\fR
+返回
+.I string
+在文本域
+.I domain
+中、区域设置类别
+.IR category .
+下的译文。
+.I domain
+的默认值是
+.BR TEXTDOMAIN .
+的当前值。
+.I category
+的默认值为 \fB"LC_MESSAGES"\fR。
+.TP
+\fBdcngettext(\fIstring1\fB, \fIstring2\fB, \fInumber \fR[\fB, \fIdomain \fR[\fB, \fIcategory\fR]]\fB)\fR
+返回
+.I string1
+和
+.I string2
+的译文中用于
+.I number
+的复数形式，该译文位于文本域
+.I domain
+中、区域设置类别
+.IR category .
+下。
+.I domain
+的默认值是
+.BR TEXTDOMAIN .
+的当前值。
+.I category
+的默认值为 \fB"LC_MESSAGES"\fR。
+.SS "布尔值函数"
+您可以创建特殊的布尔类型值；它们的
+工作方式以及存在的原因请参见手册。
+.TP
+.BI mkbool( expression\^ )
+根据
+.I expression
+的布尔值，返回真值或假值。
+真值的数值为一。
+假值的数值为零。
+.SH "用户自定义函数"
+\*(AK 中的函数定义如下：
+.PP
+.RS
+\fBfunction \fIname\fB(\fIparameter list\fB) { \fIstatements \fB}\fR
+.RE
+.PP
+函数在模式或动作中的表达式里被调用时执行。
+函数调用中给出的实参用于实例化函数中声明的
+形参。数组按引用传递，其它变量按值传递。
+.PP
+局部变量在参数列表中作为额外的参数来声明。
+约定是在参数列表中用多余的空格把局部变量
+与真正的参数分开。例如：
+.PP
+.RS
+.ft B
+.nf
+function  f(p, q,     a, b)	# a and b are local
+{
+	\&.\|.\|.
+}
+
+/abc/	{ .\|.\|.\& ; f(1, 2) ; .\|.\|.\& }
+.fi
+.ft R
+.RE
+.PP
+函数调用中的左括号必须紧跟在函数名之后，
+中间不能有任何空白字符。这一限制不适用于
+上面列出的内建函数。
+.PP
+函数之间可以互相调用，也可以递归。
+作为局部变量使用的函数参数在函数被调用时
+初始化为空字符串和数值零。
+.PP
+使用
+.BI return " expr"
+可以从函数返回一个值。如果没有提供值，
+或者函数\*(lq落出末尾\*(rq而返回，
+则返回值未定义。
+.PP
+函数也可以间接调用。为此，先把要调用的
+函数名作为一个字符串赋给某个变量，然后
+像使用函数名那样使用该变量，并在前面加上
+.B @
+号，如下：
+.RS
+.ft B
+.nf
+function myfunc()
+{
+	print "myfunc called"
+	\&.\|.\|.
+}
+
+{	.\|.\|.
+	the_func = "myfunc"
+	@the_func()	# call through the_func to myfunc
+	.\|.\|.
+}
+.fi
+.ft R
+.RE
+.PP
+如果提供了
+.B \-\^\-lint
+，
+.I gawk
+就会在解析时而不是在运行时警告对未定义
+函数的调用。在运行时调用未定义函数是致命错误。
+.SH "动态加载新函数"
+你可以用
+.B @load
+语句把用 C 或 C++ 编写的新函数动态加入正在
+运行的
+.I gawk
+解释器。完整细节超出本手册页的范围；参见
+.IR https://www.gnu.org/software/gawk/manual/html_node/Dynamic-Extensions.html#Dynamic-Extensions .
+.SH "信号"
+.I gawk
+性能分析器接受两个信号。
+.B SIGUSR1
+使它把性能分析报告和函数调用栈转储到
+性能分析文件中，该文件要么是
+.BR awkprof.out ,
+要么是用
+.B \-\^\-profile
+选项指定的文件。随后它继续运行。
+.B SIGHUP
+使
+.I gawk
+转储性能分析报告和函数调用栈，然后退出。
+.SH "国际化"
+字符串常量是被双引号括起来的字符序列。在
+非英语的环境中，可以把 \*(AK 程序中的字符串
+标记为需要翻译成当地自然语言。这类字符串
+在 \*(AK 程序中用前导下划线（\*(lq_\*(rq）标记。
+例如，
+.sp
+.RS
+.ft B
+gawk 'BEGIN { print "hello, world" }'
+.RE
+.sp
+.ft R
+总是输出
+.BR "hello, world" .
+但是，
+.sp
+.RS
+.ft B
+gawk 'BEGIN { print _"hello, world" }'
+.RE
+.sp
+.ft R
+在法国可能输出
+.B "bonjour, monde"
+。参见
+.I https://www.gnu.org/software/gawk/manual/html_node/Internationalization.html#Internationalization
+了解生成并运行可本地化 \*(AK 程序所需的步骤。
+.SH "GNU 扩展"
+.I Gawk
+相对于 \*(PX
+.IR awk .
+的扩展多得没法一一列举。它们在
+.IR https://www.gnu.org/software/gawk/manual/html_node/POSIX_002fGNU.html .
+中有描述。用
+.B \-\^\-traditional
+或
+.B \-\^\-posix
+选项调用
+.I gawk
+可以禁用所有这些扩展。
+.SH "环境变量"
+.B AWKPATH
+环境变量可以用来提供一个目录列表，
+.I gawk
+在查找由
+.BR \-f ,
+.BR \-\^\-file ,
+.B \-i
+和
+.B \-\^\-include
+选项以及
+.B @include
+指令指定名字的文件时，会搜索这些目录。如果
+初次搜索失败，在文件名后追加
+.B \&.awk
+还会再搜索一次该路径。
+.PP
+.B AWKLIBPATH
+环境变量可以用来提供一个目录列表，
+.I gawk
+在查找由
+.B \-l
+和
+.B \-\^\-load
+选项指定名字的文件时，会搜索这些目录。
+.PP
+.B GAWK_PERSIST_FILE
+环境变量如果存在，就指定一个文件用作持久
+内存的后备存储。详见 \*(EP。
+.PP
+.B GAWK_READ_TIMEOUT
+环境变量可以用来指定从终端、管道或包括
+套接字在内的双向通信读取输入的超时时间，
+单位为毫秒。
+.PP
+对于通过套接字连接到远程主机，
+.B GAWK_SOCK_RETRIES
+控制重试的次数，
+.B GAWK_MSEC_SLEEP
+控制两次重试之间的间隔。间隔以毫秒计。
+在不支持
+.IR usleep (3)
+的系统上，该值会向上取整为整数秒。
+.PP
+如果环境中存在
+.B POSIXLY_CORRECT
+，那么
+.I gawk
+的行为就完全像在命令行上指定了
+.B \-\^\-posix
+一样。如果指定了
+.B \-\^\-lint
+，
+.I gawk
+会就此发出警告消息。
+.ig
+.PP
+在环境中设置
+.B GAWK_NO_MPFR_WARN
+可以抑制关于 MPFR 模式已被废弃的警告。
+..
+.SH "退出状态"
+如果
+.B exit
+语句带值使用，那么
+.I gawk
+就以给定的数值退出。
+.PP
+否则，如果执行过程中没有出现问题，
+.I gawk
+以 C 常量
+.BR EXIT_SUCCESS .
+的值退出，这通常是零。
+.PP
+如果发生了错误，
+.I gawk
+以 C 常量
+.BR EXIT_FAILURE .
+的值退出，这通常是一。
+.PP
+如果
+.I gawk
+因致命错误而退出，退出状态为 2。在非 POSIX
+系统上，这个值可能会被映射为
+.BR EXIT_FAILURE .
+.SH "版本信息"
+本手册页记录的是
+.IR gawk ,
+版本 5.3。
+.SH "作者"
+\*(UX
+.I awk
+最初版本由贝尔实验室的 Alfred Aho、
+Peter Weinberger 和 Brian Kernighan 设计并实现。
+Ozan Yigit 是现任维护者。Brian Kernighan 偶尔
+也参与它的开发。
+.PP
+自由软件基金会的 Paul Rubin 和 Jay Fenlason
+编写了
+.IR gawk ,
+以兼容第七版 \*(UX 中发布的
+.I awk
+原始版本。John Woods 贡献了若干缺陷修复。
+David Trueman 在 Arnold Robbins 的协助下，使
+.I gawk
+兼容了新版 \*(UX
+.IR awk .
+Arnold Robbins 是现任维护者。
+.PP
+关于
+.I gawk
+及其文档的全部贡献者名单，参见 \*(EP。
+.PP
+有关维护者以及当前支持哪些移植版本的最新信息，
+请见
+.I gawk
+发行版中的
+.B README
+文件。
+.SH "缺陷报告与问题"
+如果你在
+.IR gawk ,
+中发现缺陷，请使用
+.IR gawkbug (1)
+程序来报告。
+.PP
+完整的缺陷报告说明见
+.IR https://www.gnu.org/software/gawk/manual/html_node/Bugs.html .
+.I 请
+仔细阅读并遵循那里给出的说明。这会让所有相关人员
+报告和解决缺陷都容易得多。真的。
+.PP
+另一方面，如果你有关于如何用
+.I awk
+或
+.IR gawk ,
+完成某项特定任务的疑问，请发邮件到
+.B help-gawk@gnu.org
+说明你的求助请求。
+.SH "已知缺陷"
+既然有了命令行变量赋值功能，
+.B \-F
+选项就不必要了；它保留下来只是为了向后兼容。
+.PP
+本手册页太长了；
+.I gawk
+的特性太多了。
+.SH "参见"
+.IR egrep (1),
+.IR sed (1),
+.IR gawkbug (1),
+.IR printf (3),
+以及
+.IR strftime (3).
+.PP
+.IR "The AWK Programming Language" ,
+第二版，Alfred V.\& Aho、Brian W.\& Kernighan、
+Peter J.\& Weinberger，Addison-Wesley，2023 年。
+ISBN 9-780138-269722。
+.PP
+\*(EP，
+第 5.3 版，随
+.I gawk
+源代码一同发布。本文档的当前版本可在线获取：
+.IR https://www.gnu.org/software/gawk/manual .
+.PP
+GNU
+.B gettext
+文档，可在线获取：
+.IR https://www.gnu.org/software/gettext .
+.SH "示例"
+.nf
+Print and sort the login names of all users:
+
+.ft B
+	BEGIN	{ FS = ":" }
+		{ print $1 | "sort" }
+
+.ft R
+Count lines in a file:
+
+.ft B
+		{ nlines++ }
+	END	{ print nlines }
+
+.ft R
+Precede each line by its number in the file:
+
+.ft B
+	{ print FNR, $0 }
+
+.ft R
+Concatenate and line number (a variation on a theme):
+
+.ft B
+	{ print NR, $0 }
+
+.ft R
+Run an external command for particular lines of data:
+
+.ft B
+	tail \-f access_log |
+	awk '/myhome.html/ { system("nmap " $1 ">> logdir/myhome.html") }'
+.ft R
+.fi
+.ig
+.SH "致谢"
+Brian Kernighan
+在测试和调试过程中提供了宝贵的帮助。
+我们感谢他。
+..
+.SH COPYING PERMISSIONS
+Copyright \(co 1989, 1991, 1992, 1993, 1994, 1995, 1996,
+1997, 1998, 1999, 2001, 2002, 2003, 2004, 2005, 2007, 2009,
+2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019,
+2020, 2021, 2022, 2023, 2024, 2025
+Free Software Foundation, Inc.
+.PP
+Permission is granted to make and distribute verbatim copies of
+this manual page provided the copyright notice and this permission
+notice are preserved on all copies.
+.ig
+Permission is granted to process this file through troff and print the
+results, provided the printed document carries copying permission
+notice identical to this one except for the removal of this paragraph
+(this paragraph not being relevant to the printed manual page).
+..
+.PP
+Permission is granted to copy and distribute modified versions of this
+manual page under the conditions for verbatim copying, provided that
+the entire resulting derived work is distributed under the terms of a
+permission notice identical to this one.
+.PP
+Permission is granted to copy and distribute translations of this
+manual page into another language, under the above conditions for
+modified versions, except that this permission notice may be stated in
+a translation approved by the Foundation.
