@@ -1,0 +1,264 @@
+.\" Man page for whatis
+.\"
+.\" Copyright (C), 1994, 1995, Graeme W. Wilford. (Wilf.)
+.\"
+.\" You may distribute under the terms of the GNU General Public
+.\" License as specified in the file docs/COPYING.GPLv2 that comes with the
+.\" man-db distribution.
+.\"
+.\" Sat Oct 29 13:09:31 GMT 1994  Wilf. (G.Wilford@ee.surrey.ac.uk)
+.\"
+.pc
+.ll 140
+.TH WHATIS "9" "2025-05-02" "2.13.1" "用户命令"
+.SH "名称"
+whatis \- 显示手册页的一行简短描述
+.SH "概述"
+.B whatis
+.RB [\| \-dlv?V \|]
+.RB [\| \-r \||\| \-w\c
+\|]
+.RB [\| \-s
+.IR list \|]
+.RB [\| \-m
+.IR system \|[\|,.\|.\|.\|]\|]
+.RB [\| \-M
+.IR path \|]
+.RB [\| \-L
+.IR locale \|]
+.RB [\| \-C
+.IR file \|]
+.I name
+\&.\|.\|.
+.SH "描述"
+每个手册页内都有一段简短的描述。
+.B whatis
+会搜索手册页的名称，并显示所有与
+.I name
+匹配的手册页的描述。
+
+.I name
+可以包含通配符
+.RB ( \-w )，
+也可以是正则表达式
+.RB ( \-r )。
+使用这些选项时，可能需要给
+.I name
+加上引号，或者转义（\\）其中的特殊字符，
+以免 shell 对它们进行解释。
+
+搜索时使用的是
+.B index
+数据库，它由
+.B mandb
+程序更新。
+根据安装情况，更新可能由定期的 cron 任务运行，
+也可能需要在安装新的手册页后手动运行。
+要从相应的
+.B index
+数据库生成旧式的文本
+.B whatis
+数据库，可执行以下命令：
+
+.B whatis \-M
+.I manpath
+.B \-w  '*' | sort >
+.I manpath/whatis
+
+其中
+.I manpath
+是手册页的层次结构目录，例如
+.IR /usr/man 。
+.SH "选项"
+.TP
+.BR \-d ", " \-\-debug
+打印调试信息。
+.TP
+.BR \-v ", " \-\-verbose
+打印详细的警告信息。
+.TP
+.BR \-r ", " \-\-regex
+把每个
+.I name
+解释为正则表达式。
+只要
+.I name
+与页名的任意一部分匹配，即算匹配成功。
+由于数据库搜索的特性，此选项会使
+.B whatis
+稍慢一些。
+.TP
+.BR \-w ", " \-\-wildcard
+把每个
+.I name
+解释为包含 shell 风格通配符的模式。
+要匹配成功，展开后的
+.I name
+必须与整个页名完全匹配。
+由于数据库搜索的特性，此选项会使
+.B whatis
+稍慢一些。
+.TP
+.BR \-l ", " \-\-long
+不把输出裁剪到终端宽度。
+通常输出会被截断到终端宽度，
+以避免写得不好的
+.B NAME
+节造成难看的结果。
+.TP
+\fB\-s\fR \fIlist\/\fR, \
+\fB\-\-sections=\fIlist\/\fR, \
+\fB\-\-section=\fIlist\fR
+仅搜索给定的手册节。
+.I list
+是以冒号或逗号分隔的节列表。
+如果
+.I list
+中的一项是简单的节号，例如 \&'3\&'，
+则显示的描述列表会包含 \&'3\&'、\&'3perl\&'、\&'3x\&' 等节中的页；
+而如果一项带有扩展名，例如 \&'3perl\&'，
+则列表只包含该手册节中确切对应部分的页。
+.TP
+\fB\-m\fR \fIsystem\fR\|[\|,.\|.\|.\|]\|, \
+\fB\-\-systems=\fIsystem\fR\|[\|,.\|.\|.\|]
+如果本系统能访问其他操作系统的手册页名称，
+可以用此选项访问它们。
+要搜索 NewOS 的手册页名称，
+使用选项
+.B \-m
+.BR NewOS 。
+
+所指定的
+.I system
+可以是多个以逗号分隔的操作系统名称的组合。
+要把本操作系统的手册页名称也纳入搜索，
+在参数字符串中包含系统名
+.B man
+即可。
+此选项会覆盖
+.RB $ SYSTEM
+环境变量。
+.TP
+.BI \-M\  path \fR,\ \fB\-\-manpath= path
+指定另一组以冒号分隔的手册页层次结构来进行搜索。
+默认情况下，
+.B whatis
+使用
+.RB $ MANPATH
+环境变量；若该变量为空或未设置，
+则根据你的
+.RB $ PATH
+环境变量确定合适的 manpath。
+此选项覆盖
+.RB $ MANPATH
+的内容。
+.TP
+.BI \-L\  locale \fR,\ \fB\-\-locale= locale
+.B whatis
+通常通过调用 C 函数
+.BR setlocale (3)
+来确定你当前的区域设置，
+该函数会查询各种环境变量，
+可能包括
+.RB $ LC_MESSAGES
+和
+.RB $ LANG 。
+要临时覆盖所确定的值，
+可用此选项直接向
+.B whatis
+提供一个
+.I locale
+字符串。
+注意，它要到真正开始搜索页时才会生效。
+帮助信息等输出始终以最初确定的区域设置显示。
+.TP
+.BI \-C\  file \fR,\ \fB\-\-config\-file= file
+使用这个用户配置文件，
+而不是默认的
+.IR \(ti/.manpath 。
+.TP
+.BR \-? ", " \-\-help
+打印帮助信息并退出。
+.TP
+.B \-\-usage
+打印简短的用法信息并退出。
+.TP
+.BR \-V ", " \-\-version
+显示版本信息。
+.SH "退出状态"
+.TP
+.B 0
+程序执行成功。
+.TP
+.B 1
+用法、语法或配置文件错误。
+.TP
+.B 2
+运行错误。
+.TP
+.B 16
+未找到与所指定条件匹配的内容。
+.SH "环境变量"
+.TP
+.B SYSTEM
+如果
+.RB $ SYSTEM
+已设置，其效果与把它作为
+.B \-m
+选项的参数相同。
+.TP
+.B MANPATH
+如果
+.RB $ MANPATH
+已设置，其值被解释为要使用的、
+以冒号分隔的手册页层次结构搜索路径。
+
+关于默认行为以及此环境变量的处理细节，
+请参见
+.BR manpath (5)
+的
+.B SEARCH PATH
+节。
+.TP
+.B MANWIDTH
+如果
+.RB $ MANWIDTH
+已设置，其值用作终端宽度（参见
+.B \-\-long
+选项）。
+若未设置，终端宽度将使用
+.RB $ COLUMNS
+的值计算，
+如可用还会用
+.BR ioctl (2)，
+若都失败则回退到 80 个字符。
+.SH "文件"
+.TP
+.I /usr/share/man/index.(bt|db|dir|pag)
+传统的全局
+.I index
+数据库缓存。
+.TP
+.I /var/cache/man/index.(bt|db|dir|pag)
+符合 FHS 的全局
+.I index
+数据库缓存。
+.TP
+.I /usr/share/man/\|.\|.\|.\|/whatis
+传统的
+.B whatis
+文本数据库。
+.SH "参见"
+.BR apropos (1),
+.BR man (1),
+.BR mandb (8)
+.SH "作者"
+.nf
+Wilf.\& (G.Wilford@ee.surrey.ac.uk).
+Fabrizio Polacco (fpolacco@debian.org).
+Colin Watson (cjwatson@debian.org).
+.fi
+.SH "缺陷报告"
+https://gitlab.com/man-db/man-db/\-/issues
+.br
+https://savannah.nongnu.org/bugs/?group=man\-db
