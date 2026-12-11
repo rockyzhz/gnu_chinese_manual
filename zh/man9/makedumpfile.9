@@ -1,0 +1,632 @@
+.ll 140
+.TH MAKEDUMPFILE "9" "21 Apr 2025" "makedumpfile v1.7.7" "系统管理命令"
+.SH "名称"
+makedumpfile \- 生成小体积的 kdump 转储文件
+.SH "概述"
+\fBmakedumpfile\fR    [\fIOPTION\fR] [\-x \fIVMLINUX\fR|\-i \fIVMCOREINFO\fR] \fIVMCORE\fR \fIDUMPFILE\fR
+.br
+\fBmakedumpfile\fR \-F [\fIOPTION\fR] [\-x \fIVMLINUX\fR|\-i \fIVMCOREINFO\fR] \fIVMCORE\fR
+.br
+\fBmakedumpfile\fR   [\fIOPTION\fR] \-x \fIVMLINUX\fR [\-\-config \fIFILTERCONFIGFILE\fR] [\-\-eppic \fIEPPICMACRO\fR] \fIVMCORE\fR \fIDUMPFILE\fR
+.br
+\fBmakedumpfile\fR \-R \fIDUMPFILE\fR
+.br
+\fBmakedumpfile\fR \-\-split [\fIOPTION\fR] [\-x \fIVMLINUX\fR|\-i \fIVMCOREINFO\fR] \fIVMCORE\fR \fIDUMPFILE1\fR \fIDUMPFILE2\fR [\fIDUMPFILE3\fR ..]
+.br
+\fBmakedumpfile\fR [\fIOPTION\fR] [\-x \fIVMLINUX\fR|\-i \fIVMCOREINFO\fR] \-\-num\-threads \fITHREADNUM\fR \fIVMCORE\fR \fIDUMPFILE\fR
+.br
+\fBmakedumpfile\fR \-\-reassemble \fIDUMPFILE1\fR \fIDUMPFILE2\fR [\fIDUMPFILE3\fR ..] \fIDUMPFILE\fR
+.br
+\fBmakedumpfile\fR \-g \fIVMCOREINFO\fR \-x \fIVMLINUX\fR
+.br
+\fBmakedumpfile\fR    [\fIOPTION\fR] [\-\-xen-syms \fIXEN-SYMS\fR|\-\-xen-vmcoreinfo \fIVMCOREINFO\fR] \fIVMCORE\fR \fIDUMPFILE\fR
+.br
+\fBmakedumpfile\fR \-\-dump-dmesg [\-\-partial-dmesg] [\-x \fIVMLINUX\fR|\-i \fIVMCOREINFO\fR] \fIVMCORE\fR \fILOGFILE\fR
+.br
+\fBmakedumpfile\fR    [\fIOPTION\fR] \-x \fIVMLINUX\fR \-\-diskset=\fIVMCORE1\fR \-\-diskset=\fIVMCORE2\fR [\-\-diskset=\fIVMCORE3\fR ..] \fIDUMPFILE\fR
+.br
+.B makedumpfile
+\-h
+.br
+.B makedumpfile
+\-v
+.br
+.SH "描述"
+.PP
+使用 kdump 时，可以在第二个内核（称为「kdump 内核」或「捕获内核」）运行期间，
+通过 /proc/vmcore 获取第一个内核（称为「崩溃内核」）的内存映像。
+本文档用 \fIVMCORE\fR 表示 /proc/vmcore。makedumpfile 通过压缩转储数据、
+排除分析时不需要的页面，或两者兼用，生成小体积的 \fIDUMPFILE\fR。
+makedumpfile 需要第一个内核的调试信息，才能通过分析第一个内核的内存使用情况
+来区分不需要的页面。该信息可从 \fIVMLINUX\fR 或 \fIVMCOREINFO\fR 中获取。
+.PP
+makedumpfile 在将 \fIVMCORE\fR 复制为 \fIDUMPFILE\fR 时可以排除以下类型的页面，
+用户可以选择要排除的页面类型。
+.br
+.B \- 全零填充的页面
+.br
+.B \- 不带 private 标志的缓存页（非 private 缓存）
+.br
+.B \- 带 private 标志的缓存页（private 缓存）
+.br
+.B \- 用户进程数据页
+.br
+.B \- 空闲页
+.PP
+makedumpfile 提供两种 \fIDUMPFILE\fR 格式（ELF 格式和 kdump 压缩格式）。
+默认情况下，makedumpfile 生成 kdump 压缩格式的 \fIDUMPFILE\fR。
+kdump 压缩格式只能用 crash 工具读取，由于支持压缩，它可以比 ELF 格式更小。
+ELF 格式可用 GDB 和 crash 工具读取。如果用户想使用 GDB，
+必须显式将 \fIDUMPFILE\fR 格式指定为 ELF 格式。
+.PP
+除了上文所述排除不需要的页面之外，makedumpfile 还允许用户过滤掉指定的内核数据。
+过滤配置文件可用 erase 命令语法指定需要过滤掉的内核/模块符号及其成员。
+makedumpfile 读取过滤配置，在处理过滤命令后建立内存地址及其大小的列表。
+随后，需要过滤掉的内存位置会被字符 \&'X\&'（十六进制 58）填充（毒化）。
+文件格式请参阅 \fBmakedumpfile.conf(5)\fR。
+.PP
+也可以用 eppic 宏指定需要过滤的内核符号及其成员。
+eppic 提供 C 语言语义，包括条件语句、逻辑与算术运算符、函数、
+嵌套循环等语言结构，可遍历并擦除内核数据。--eppic 需要
+\fBeppic_makedumpfile.so\fR 和 eppic 库。\fBeppic_makedumpfile.so\fR
+可由 makedumpfile 源码构建。构建 eppic 库 \fBlibeppic.a\fR
+以及编写 eppic 宏的更多信息，请参阅 \fBhttp://code.google.com/p/eppic/\fR。
+.PP
+要分析第一个内核的内存使用情况，makedumpfile 可以引用
+\fIVMCOREINFO\fR 而不是 \fIVMLINUX\fR。\fIVMCOREINFO\fR 包含第一个内核的信息
+（结构体大小、字段偏移等），而且体积足够小，可以放入第二个内核的 initrd。
+.br
+如果第二个内核在 initrd 上运行且未挂载根文件系统，makedumpfile 无法引用
+\fIVMLINUX\fR，因为第二个内核的 initrd 放不下 \fIVMLINUX\fR 这样的大文件。
+为解决这个问题，makedumpfile 事先生成 \fIVMCOREINFO\fR，
+并在第二个内核运行期间引用 \fIVMCOREINFO\fR 而不是 \fIVMLINUX\fR。
+.br
+自 linux-2.6.24 起，\fIVMCORE\fR 已包含 \fIVMCOREINFO\fR，
+用户无需再指定 -x 或 -i 选项。
+.PP
+如果第二个内核在 initrd 上运行且未挂载任何文件系统，用户需要把转储数据传输到远程主机。
+为了通过 SSH 传输转储数据，makedumpfile 把转储数据以中间格式（扁平格式）输出到标准输出。
+把输出数据通过管道传给 SSH，用户即可将转储数据传输到远程主机。
+注意，分析工具（5.1.2 之前的 crash 工具或 GDB）无法直接读取扁平格式，
+因此在远程主机上，收到的扁平格式数据需要用 makedumpfile（或 makedumpfile\-R.pl）
+重新整理为可读的 \fIDUMPFILE\fR 格式。
+.PP
+makedumpfile 可以读取 kdump 压缩格式的 \fIDUMPFILE\fR（而不是 \fIVMCORE\fR）并对其重新过滤。
+当用户需要减小 \fIDUMPFILE\fR 的文件大小以便通过 ftp/scp 等发送到别处时，
+此功能很有用。（如果新 dump_level 指定的所有页面类型已经从原始
+\fIDUMPFILE\fR 中排除，那么新 \fIDUMPFILE\fR 与原始 \fIDUMPFILE\fR 相同。）
+.br
+例如，makedumpfile 可以像下面这样，从 dump_level 为 3 的文件生成 dump_level 为 31 的 \fIDUMPFILE\fR：
+.br
+.B 示例：
+.br
+# makedumpfile \-c \-d 3 /proc/vmcore dumpfile.1
+.br
+# makedumpfile \-c \-d 31 dumpfile.1 dumpfile.2
+.PP
+makedumpfile 可以读取三种 sadump 格式的 \fIVMCORE\fR：单分区格式、
+diskset 格式和介质备份格式，并可将每种格式转换为带过滤与压缩处理的 kdump 压缩格式。
+注意，对于 sadump 生成的 \fIVMCORE\fR，必须用 -x 选项传入 \fIVMLINUX\fR。
+此外，要传入 diskset 配置下生成的多个 \fIVMCORE\fR，需要使用 --diskset 选项。
+.PP
+.SH "选项"
+
+.TP
+\fB\-c,\-l,\-p,\-z\fR
+按页压缩转储数据，分别使用以下压缩库：
+.br
+	\fB-c\fR : zlib
+.br
+	\fB-l\fR : lzo
+.br
+	\fB-p\fR : snappy
+.br
+	\fB-z\fR : zstd
+.br
+（-l、-p 和 -z 选项需要在构建 makedumpfile 时分别设置 USELZO=on、USESNAPPY=on 和 USEZSTD=on）
+.br
+用户不能将此选项与 \-E 选项同时指定，因为 ELF 格式不支持压缩数据。
+.br
+.B 示例：
+.br
+# makedumpfile \-c \-d 31 \-x vmlinux /proc/vmcore dumpfile
+
+.TP
+.BI \-d \ dump_level
+指定分析时不需要的页面类型。
+.br
+指定类型的页面不会被复制到 \fIDUMPFILE\fR 中。下表中标记的页面类型会被排除。
+用户可以通过将各页面类型的值相加作为 dump_level 来指定多种页面类型。
+dump_level 的最大值是 31。注意，在非 x86_64 机器上，Xen 转储过滤的 dump_level 只能是 0 或 1。
+在 x86_64 机器上，如果用 \-x 选项指定 domain-0 的 \fIvmlinux\fR，
+即使 dump level 为 2 或更大也会生效。此时页面仅从 domain-0 中排除。
+.br
+如果用分隔符 \&',\&' 指定多个 dump_level，当转储文件的大小超过 \-L 指定的限制，
+或发生「No space on device」错误时，makedumpfile 会用下一个 dump_level 重试生成 \fIDUMPFILE\fR。
+例如，如果 dump_level 是 \&"11,31\&"，且 makedumpfile 以 dump_level 11 失败，
+则会以 dump_level 31 重试。
+.br
+.B 示例：
+.br
+# makedumpfile \-d 11 \-x vmlinux /proc/vmcore dumpfile
+.br
+# makedumpfile \-d 11,31 \-x vmlinux /proc/vmcore dumpfile
+.br
+.B 基础级别：
+.br
+dump_level 由五个位组成，因此有五个基础级别来指定不需要的页面类型。
+.br
+	\fB 1\fR :	排除全零填充的页面。
+.br
+	\fB 2\fR :	排除非 private 缓存页。
+.br
+	\fB 4\fR :	排除所有缓存页。
+.br
+	\fB 8\fR :	排除用户进程数据页。
+.br
+	\fB16\fR :	排除空闲页。
+
+以下是各位的全部组合。
+
+.nf
+       |      |非     |       |      |
+  dump | 全零 |private|private| 用户 | 空闲
+ level | 页   |缓存   |缓存   | 数据 | 页
+\-\-\-\-\-\-\-+\-\-\-\-\-\-+\-\-\-\-\-\-\-+\-\-\-\-\-\-\-+\-\-\-\-\-\-+\-\-\-\-\-\-
+     0 |      |       |       |      |
+     1 |  X   |       |       |      |
+     2 |      |   X   |       |      |
+     3 |  X   |   X   |       |      |
+     4 |      |   X   |   X   |      |
+     5 |  X   |   X   |   X   |      |
+     6 |      |   X   |   X   |      |
+     7 |  X   |   X   |   X   |      |
+     8 |      |       |       |  X   |
+     9 |  X   |       |       |  X   |
+    10 |      |   X   |       |  X   |
+    11 |  X   |   X   |       |  X   |
+    12 |      |   X   |   X   |  X   |
+    13 |  X   |   X   |   X   |  X   |
+    14 |      |   X   |   X   |  X   |
+    15 |  X   |   X   |   X   |  X   |
+    16 |      |       |       |      |  X
+    17 |  X   |       |       |      |  X
+    18 |      |   X   |       |      |  X
+    19 |  X   |   X   |       |      |  X
+    20 |      |   X   |   X   |      |  X
+    21 |  X   |   X   |   X   |      |  X
+    22 |      |   X   |   X   |      |  X
+    23 |  X   |   X   |   X   |      |  X
+    24 |      |       |       |  X   |  X
+    25 |  X   |       |       |  X   |  X
+    26 |      |   X   |       |  X   |  X
+    27 |  X   |   X   |       |  X   |  X
+    28 |      |   X   |   X   |  X   |  X
+    29 |  X   |   X   |   X   |  X   |  X
+    30 |      |   X   |   X   |  X   |  X
+    31 |  X   |   X   |   X   |  X   |  X
+.fi
+
+.TP
+\fB\-L\fR \fISIZE\fR
+将输出文件的大小限制为 \fISIZE\fR 字节。如果大小本来会超过 \fISIZE\fR，
+则写入不完整的 \fIDUMPFILE\fR 或 \fILOGFILE\fR。
+
+.TP
+\fB\-E\fR
+以 ELF 格式生成 \fIDUMPFILE\fR。
+.br
+此选项不能与 -c、-l 或 -p 选项同时指定，因为 ELF 格式不支持压缩数据。
+.br
+.B 示例：
+.br
+# makedumpfile \-E \-d 31 \-x vmlinux /proc/vmcore dumpfile
+
+.TP
+\fB\-f\fR
+强制覆盖已有的 DUMPFILE，并使 mem-usage 在旧内核上也能工作。
+.br
+.B 示例：
+.br
+# makedumpfile \-f \-d 31 \-x vmlinux /proc/vmcore dumpfile
+.br
+此命令即使 \fIDUMPFILE\fR 已存在也会将其覆盖。
+.br
+# makedumpfile \-f \-\-mem\-usage /proc/kcore
+.br
+低于 v4.11 的内核版本，除非打上了上游提交 464920104bf7 的补丁，
+否则无法使用 \-\-mem\-usage 功能。因此，如果您已为旧内核打上补丁，请使用 \-f。
+
+.TP
+\fB\-x\fR \fIVMLINUX\fR
+指定带调试信息的第一个内核的 \fIVMLINUX\fR，用于分析第一个内核的内存使用情况。
+.br
+如果 \fIVMCORE\fR 不包含 \fIVMCOREINFO\fR、未指定 [\-i \fIVMCOREINFO\fR]，
+且 dump_level 为 2 或更大，则必须使用此选项。
+.br
+第一个内核与第二个内核的页面大小应一致。
+.br
+.B 示例：
+.br
+# makedumpfile \-d 31 \-x vmlinux /proc/vmcore dumpfile
+
+.TP
+\fB\-i\fR \fIVMCOREINFO\fR
+指定 \fIVMCOREINFO\fR 代替 \fIVMLINUX\fR，用于分析第一个内核的内存使用情况。
+.br
+\fIVMCOREINFO\fR 应事先用 makedumpfile 的 \-g 选项生成，它包含第一个内核的信息。
+.br
+如果 \fIVMCORE\fR 不包含 \fIVMCOREINFO\fR、未指定 [\-x \fIVMLINUX\fR]，
+且 dump_level 为 2 或更大，则必须使用此选项。
+.br
+.B 示例：
+.br
+# makedumpfile \-d 31 \-i vmcoreinfo /proc/vmcore dumpfile
+
+.TP
+\fB\-g\fR \fIVMCOREINFO\fR
+从带调试信息的第一个内核的 \fIVMLINUX\fR 生成 \fIVMCOREINFO\fR。
+.br
+\fIVMCOREINFO\fR 必须在运行第一个内核的系统上生成。使用 \-i 选项时，
+用户可以指定在另一台运行相同第一个内核的系统上生成的 \fIVMCOREINFO\fR。
+必须指定 [\-x \fIVMLINUX\fR]。
+.br
+.B 示例：
+.br
+# makedumpfile \-g vmcoreinfo \-x vmlinux
+
+.TP
+\fB\-\-config\fR \fIFILTERCONFIGFILE\fR
+与 \-x \fIVMLINUX\fR 选项配合使用，指定包含 erase 命令的过滤配置文件
+\fIFILTERCONFIGFILE\fR，用于在生成 \fIDUMPFILE\fR 时从 vmcore 中过滤掉所需的内核数据。
+过滤命令语法请参阅 \fBmakedumpfile.conf(5)\fR。
+
+.TP
+\fB\-\-eppic\fR \fIEPPICMACRO\fR
+与 \-x \fIVMLINUX\fR 选项配合使用，指定包含过滤规则的 eppic 宏文件，
+或包含 eppic 宏文件的目录，用于在生成 \fIDUMPFILE\fR 时从 vmcore 中过滤掉所需的内核数据。
+指定目录时，目录中的所有 eppic 宏都会被处理。
+
+.TP
+\fB\-F\fR
+将转储数据以扁平格式输出到标准输出，以便通过 SSH 传输转储数据。
+.br
+分析工具（5.1.2 之前的 crash 工具或 GDB）无法直接读取扁平格式。
+为了分析，扁平格式的转储数据应通过 \-R 选项重新整理为普通的 \fIDUMPFILE\fR
+（分析工具可读）。与 \-F 选项同时指定的选项决定了重新整理后的 \fIDUMPFILE\fR 的格式。
+换言之，在用 \-R 选项重新整理转储数据时，无法指定 \fIDUMPFILE\fR 的格式。
+如果与 \-F 选项同时指定 \-E 选项，重新整理后的 \fIDUMPFILE\fR 格式为 ELF 格式。
+否则为 kdump 压缩格式。由于标准输出用于转储数据，
+使用 \-F 选项时所有消息都输出到标准错误输出。
+.br
+.B 示例：
+.br
+# makedumpfile \-F \-c \-d 31 \-x vmlinux /proc/vmcore \e
+.br
+| ssh user@host "cat > dumpfile.tmp"
+.br
+# makedumpfile \-F \-c \-d 31 \-x vmlinux /proc/vmcore \e
+.br
+| ssh user@host "makedumpfile \-R dumpfile"
+.br
+# makedumpfile \-F \-E \-d 31 \-i vmcoreinfo  /proc/vmcore \e
+.br
+| ssh user@host "makedumpfile \-R dumpfile"
+.br
+# makedumpfile \-F \-E \-\-xen-vmcoreinfo \fIVMCOREINFO\fR /proc/vmcore \e
+.br
+| ssh user@host "makedumpfile \-R dumpfile"
+
+.TP
+\fB\-R\fR
+将标准输入中的扁平格式转储数据重新整理为普通的 \fIDUMPFILE\fR（分析工具可读）。
+.br
+.B 示例：
+.br
+# makedumpfile \-R dumpfile < dumpfile.tmp
+.br
+# makedumpfile \-F \-d 31 \-x vmlinux /proc/vmcore \e
+.br
+| ssh user@host "makedumpfile \-R dumpfile"
+
+除了使用 \-R 选项外，Perl 脚本 \&"makedumpfile\-R.pl\&" 也能将扁平格式的转储数据
+重新整理为普通的 \fIDUMPFILE\fR。该 Perl 脚本不依赖架构，且大多数系统都有 perl 命令。
+即使远程主机没有 makedumpfile，也可以在远程主机上运行此脚本，
+将扁平格式的转储数据重新整理为可读的 \fIDUMPFILE\fR。
+.br
+.B 示例：
+.br
+# makedumpfile \-F \-d 31 \-x vmlinux /proc/vmcore \e
+.br
+| ssh user@host "makedumpfile\-R.pl dumpfile"
+
+.TP
+\fB\-\-split\fR
+将转储数据并行拆分到多个 \fIDUMPFILE\fR。如果把 \fIDUMPFILE\fR 指定在不同的存储设备上，
+一个设备可以与其他设备分担 I/O 负载，从而缩短保存转储数据的时间。
+每个 \fIDUMPFILE\fR 的文件大小小于系统内存大小除以 \fIDUMPFILE\fR 个数所得的值。
+此功能仅支持 kdump 压缩格式。
+.br
+.B 示例：
+.br
+# makedumpfile \-\-split \-d 31 \-x vmlinux /proc/vmcore dumpfile1 dumpfile2
+
+.TP
+\fB\-\-num\-threads\fR \fITHREADNUM\fR
+使用多个线程并行读取和压缩每个页面的数据。
+这将缩短保存 \fIDUMPFILE\fR 的时间。
+注意，如果可用 CPU 数少于线程数，可能会导致性能大幅下降。
+此功能仅支持从 kdump 压缩格式或 ELF 格式的 \fIVMCORE\fR 生成 kdump 压缩格式的 \fIDUMPFILE\fR。
+.br
+.B 示例：
+.br
+# makedumpfile \-d 31 \-\-num\-threads 4 /proc/vmcore dumpfile
+
+.TP
+\fB\-\-reassemble\fR
+将用 \-\-split 选项生成的多个 \fIDUMPFILE\fR 重新组装为一个 \fIDUMPFILE\fR。
+在下面的示例中，dumpfile1 和 dumpfile2 被重新组装为 dumpfile。
+.br
+.B 示例：
+.br
+# makedumpfile \-\-reassemble dumpfile1 dumpfile2 dumpfile
+
+.TP
+\fB\-b\fR \fI<order>\fR
+生成 \fIDUMPFILE\fR 时，在写入输出之前将 2^order 个页面缓存在内存中。
+默认值为 4。
+
+.TP
+\fB\-\-cyclic\-buffer\fR \fIbuffer_size\fR
+指定位图数据的缓冲区大小（以千字节为单位）。
+过滤处理将被划分为多个周期以固定内存消耗，周期数表示为：
+
+    num_of_cycles = system_memory / (\fIbuffer_size\fR * 1024 * bit_per_bytes * page_size )
+
+周期数越少，预期工作速度越快。
+默认情况下，\fIbuffer_size\fR 会根据系统内存大小自动计算，
+因此普通用户无需指定此选项。
+
+.br
+.B 示例：
+.br
+# makedumpfile \-\-cyclic\-buffer 1024 \-d 31 \-x vmlinux /proc/vmcore dumpfile
+
+.TP
+\fB\-\-splitblock\-size\fR \fIsplitblock_size\fR
+指定用于 --split 分析的 splitblock 大小（以千字节为单位）。
+如果指定 --splitblock N，则各拆分转储文件大小之差至多为 N 千字节。
+.br
+.B 示例：
+.br
+# makedumpfile \-\-splitblock\-size 1024 \-d 31 \-x vmlinux \-\-split /proc/vmcore dumpfile1 dumpfile2
+
+.TP
+\fB\-\-work\-dir\fR
+指定临时位图文件的工作目录。
+如果未指定此选项，位图将保存在内存中。
+过滤处理必须进行 2 遍扫描以固定内存消耗，
+但使用文件系统上的工作目录可以避免这一点。
+因此，指定此选项时过滤速度可能会稍快一些。
+
+.br
+.B 示例：
+.br
+# makedumpfile \-\-work\-dir /tmp \-d 31 \-x vmlinux /proc/vmcore dumpfile
+
+.TP
+\fB\-\-non\-mmap\fR
+即使 \fIVMCORE\fR 支持 \fBmmap(2)\fR，也绝不使用 \fBmmap(2)\fR 读取它。
+一般来说，使用 \fBmmap(2)\fR 读取 \fIVMCORE\fR 比不使用更快，
+因此普通用户无需指定此选项。
+此选项主要用于调试。
+.br
+.B 示例：
+.br
+# makedumpfile \-\-non\-mmap \-d 31 \-x vmlinux /proc/vmcore dumpfile
+
+.TP
+\fB\-\-xen-syms\fR \fIXEN-SYMS\fR
+指定带调试信息的 \fIXEN-SYMS\fR，用于分析 Xen 的内存使用情况。
+此选项提取 Xen 和 domain-0 的部分。
+.br
+.B 示例：
+.br
+# makedumpfile \-E \-\-xen-syms xen-syms /proc/vmcore dumpfile
+
+.TP
+\fB\-\-xen-vmcoreinfo\fR \fIVMCOREINFO\fR
+指定 \fIVMCOREINFO\fR 代替 \fIXEN-SYMS\fR，用于分析 Xen 的内存使用情况。
+.br
+\fIVMCOREINFO\fR 应事先用 makedumpfile 的 \-g 选项生成，它包含 Xen 的信息。
+.br
+.B 示例：
+.br
+# makedumpfile \-E \-\-xen-vmcoreinfo \fIVMCOREINFO\fR /proc/vmcore dumpfile
+
+.TP
+\fB\-X\fR
+从 Xen kdump 的 \fIVMCORE\fR 中排除所有用户域页面，并提取 Xen 和 domain-0 的部分。
+如果 \fIVMCORE\fR 包含 Xen 的 \fIVMCOREINFO\fR，则无需指定 \fI\-\-xen-syms\fR 和 \fI\-\-xen-vmcoreinfo\fR。
+.br
+.B 示例：
+.br
+# makedumpfile \-E \-X /proc/vmcore dumpfile
+
+.TP
+\fB\-\-xen_phys_start\fR \fIxen_phys_start_address\fR
+此选项仅适用于 x86_64。
+如果 Xen 代码/数据是可重定位的，且 \fIVMCORE\fR 的 CRASHINFO 中不包含
+\fIxen_phys_start_address\fR，则指定 \fIxen_phys_start_address\fR。
+\fIxen_phys_start_address\fR 可从 /proc/iomem 中 \&"Hypervisor code
+and data\&" 一行获取。例如，如果 /proc/iomem 如下所示，
+则将 0xcee00000 指定为 \fIxen_phys_start_address\fR：
+.nf
+  -------------------------------------------------------
+  # cat /proc/iomem
+  ...
+    cee00000-cfd99999 : Hypervisor code and data
+  ...
+  -------------------------------------------------------
+.fi
+
+.br
+.B 示例：
+.br
+# makedumpfile \-E \-X \-\-xen_phys_start 0xcee00000 /proc/vmcore dumpfile
+
+.TP
+\fB\-\-message-level\fR \fImessage_level\fR
+指定消息类型。
+.br
+用户可以通过此选项指定 \fImessage_level\fR 来限制打印的输出。
+下表中标有 X 的消息类型会被打印。例如，根据该表，
+将 \fImessage_level\fR 指定为 7 表示打印进度指示、普通消息和错误消息，
+这也是默认值。注意，\fImessage_level\fR 的最大值是 31。
+.br
+
+.nf
+ 消息    | 进度    | 普通    | 错误    | 调试    | 报告
+ 级别    | 指示    | 消息    | 消息    | 消息    | 消息
+\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-
+       0 |          |         |         |         |
+       1 |    X     |         |         |         |
+       2 |          |    X    |         |         |
+       3 |    X     |    X    |         |         |
+       4 |          |         |    X    |         |
+       5 |    X     |         |    X    |         |
+       6 |          |    X    |    X    |         |
+     * 7 |    X     |    X    |    X    |         |
+       8 |          |         |         |    X    |
+       9 |    X     |         |         |    X    |
+      10 |          |    X    |         |    X    |
+      11 |    X     |    X    |         |    X    |
+      12 |          |         |    X    |    X    |
+      13 |    X     |         |    X    |    X    |
+      14 |          |    X    |    X    |    X    |
+      15 |    X     |    X    |    X    |    X    |
+      16 |          |         |         |         |    X
+      17 |    X     |         |         |         |    X
+      18 |          |    X    |         |         |    X
+      19 |    X     |    X    |         |         |    X
+      20 |          |         |    X    |         |    X
+      21 |    X     |         |    X    |         |    X
+      22 |          |    X    |    X    |         |    X
+      23 |    X     |    X    |    X    |         |    X
+      24 |          |         |         |    X    |    X
+      25 |    X     |         |         |    X    |    X
+      26 |          |    X    |         |    X    |    X
+      27 |    X     |    X    |         |    X    |    X
+      28 |          |         |    X    |    X    |    X
+      29 |    X     |         |    X    |    X    |    X
+      30 |          |    X    |    X    |    X    |    X
+      31 |    X     |    X    |    X    |    X    |    X
+.fi
+
+.TP
+\fB\-\-vtop\fR \fIvirtual_address\fR
+当用户调试虚拟地址转换问题时，此选项很有用。
+如果指定 \fIvirtual_address\fR，则会打印其物理地址。
+将此选项的输出与 crash 工具的 \&"vtop\&" 子命令的输出进行比较，
+可以方便调试。
+\&"--vtop\&" 选项只打印转换输出，不影响转储文件的生成。
+
+.TP
+\fB\-\-dump-dmesg\fR
+此选项会改变 makedumpfile 的正常行为。它不是压缩和过滤 \fIVMCORE\fR 使其变小，
+而是简单地从 \fIVMCORE\fR 中提取 dmesg 日志并写入指定的 \fILOGFILE\fR。
+如果 \fIVMCORE\fR 不包含用于 dmesg 的 \fIVMCOREINFO\fR，
+则需要指定 [\-x \fIVMLINUX\fR] 或 [\-i \fIVMCOREINFO\fR]。
+
+.br
+.B 示例：
+.br
+# makedumpfile \-\-dump-dmesg /proc/vmcore dmesgfile
+.br
+# makedumpfile \-\-dump-dmesg -x vmlinux /proc/vmcore dmesgfile
+.br
+
+
+.TP
+\fB\-\-partial-dmesg\fR
+此选项会使 --dump-dmesg 只提取自崩溃内核上该缓冲区上次被清除（例如通过 \&"dmesg --clear\&"）以来的 dmesg 日志。
+
+
+.TP
+\fB\-\-mem-usage\fR
+此选项目前支持 x86_64、arm64、ppc64 和 s390x。
+此选项用于显示当前系统不同用途的页面数。它应在第一个内核中执行。
+借助它，用户可以知道指定不同 dump_level 时有多少页面可转储。
+它分析 /proc/kcore 中 \&'System Ram\&' 和 \&'kernel text\&' 程序段
+（排除 crashkernel 范围），然后根据 vmcoreinfo 计算不同类型的页面数。
+因此，目前需要显式指定 /proc/kcore。
+
+.br
+.B 示例：
+.br
+# makedumpfile \-\-mem-usage /proc/kcore
+.br
+
+
+.TP
+\fB\-\-diskset=VMCORE\fR
+按从左到右递增的顺序，以与 \fIVMCORE\fR 数量相同的次数，
+指定在 sadump diskset 配置下生成的多个 \fIVMCORE\fR。
+\fIVMCORE\fR 被组装成单个 \fIDUMPFILE\fR。
+
+.br
+.B 示例：
+.br
+# makedumpfile \-x vmlinux \-\-diskset=vmcore1 \-\-diskset=vmcore2 dumpfile
+
+.TP
+\fB\-D\fR
+打印调试消息。
+
+.TP
+\fB\-h (\-\-help)\fR
+显示帮助消息以及 LZO/snappy 支持状态（启用/禁用）。
+
+.TP
+\fB\-v\fR
+显示 makedumpfile 的版本。
+
+.TP
+\fB\-\-check-params\fR
+仅检查命令行参数是否有效，然后退出。
+最好将其作为第一个参数给出。
+
+.TP
+\fB\-\-dry-run\fR
+不写入输出转储文件，但仍执行其他选项指定的操作。
+此选项不能与 --dump-dmesg、--reassemble 和 -g 选项一起使用。
+
+.TP
+\fB\-\-show-stats\fR
+显示报告消息。这是启用 --message-level 所给级别中第 4 位的另一种方式。
+
+.SH "环境变量"
+
+.TP 8
+.B TMPDIR
+此环境变量在第一个内核环境中用于临时内存位图文件。
+如果您的机器内存很大，而 /tmp 上的 tmpfs 很小，
+makedumpfile 可能会因内存不足而失败，因为在这种情况下 makedumpfile 会生成一个非常大的临时内存位图文件。
+为避免此失败，您应指定 --work-dir 选项，使用存储设备上的文件系统存放位图文件。
+
+.SH "诊断"
+makedumpfile 以以下值退出。
+.TP
+\fB0\fR : makedumpfile 成功。
+.TP
+\fB1\fR : makedumpfile 因以下以外的原因失败。
+.TP
+\fB2\fR : makedumpfile 因 \fIVMLINUX\fR 与 \fIVMCORE\fR 版本不同而失败。
+
+.SH "作者"
+.PP
+由 Masaki Tachibana 和 Ken\(aqichi Ohmichi 编写。
+
+.SH "参见"
+.PP
+crash(8), gdb(1), kexec(8), makedumpfile.conf(5)
