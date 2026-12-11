@@ -1,0 +1,2366 @@
+.ll 140
+.\" Copyright (c) 1991, 1992 Paul Kranenburg <pk@cs.few.eur.nl>
+.\" Copyright (c) 1993 Branko Lankester <branko@hacktic.nl>
+.\" Copyright (c) 1993, 1994, 1995, 1996 Rick Sladkey <jrs@world.std.com>
+.\" Copyright (c) 1996-2025 The strace developers.
+.\" All rights reserved.
+.\"
+.\" SPDX-License-Identifier: LGPL-2.1-or-later
+.de CW
+.sp
+.in +4n
+.nf
+.ft CW
+..
+.de CE
+.ft R
+.fi
+.in
+.sp
+..
+.de OM
+.  ie \\n(.$-1 \
+.    RI "[\fB\\$1\fP" "\ \\$2" "]...\&"
+.  el \
+.    RB "[" "\\$1" "]...\&"
+..
+.de OR
+.  ie \\n(.$-1 \
+.    RI "\fB\\$1\fP" "\ \\$2"
+.  el \
+.    BR "\\$1"
+..
+.TH STRACE 9 "2025-11-13" "strace 6.19" "用户命令"
+.ll 140
+.SH "名称"
+strace \- 跟踪系统调用和信号
+.SH "概述"
+.SY strace
+.if '#'#' .if ''#' .OP \-ACdffhikkqqrtttTvVwxxyyYzZ
+.if '#'#' .if '#'#' .OP \-ACdffhikqqrtttTvVwxxyyYzZ
+.if ''#' .OP \-ACdffhiqqrtttTvVwxxyyYzZ
+.OP \-a column
+.OP \-b execve
+.OM \-e expr
+.OP \-I n
+.OP \-o file
+.OP \-O overhead
+.OM \-p pid
+.OM \-P path
+.OP \-s strsize
+.OP \-S sortby
+.OP \-U columns
+.OP \-X format
+.OP \-\-seccomp\-bpf
+.if '#'#' .OP \-\-stack\-trace\-frame\-limit\fR=\fIlimit\fR
+.OP \-\-syscall\-limit=\fIlimit\fR
+.if ''#' .OP \-\-secontext\fR[=\fIformat\fR]
+.OP \-\-tips\fR[=\fIformat\fR]
+.BR "" {
+.OR \-p pid
+.BR "" |
+.OP \-DDD
+.OM \-E var\fR[=\fIval\fR]
+.OP \-u username
+.IR command " [" args ]
+.BR "" }
+.YS
+.SY strace
+.B \-c
+.OP \-dfwzZ
+.OP \-b execve
+.OM \-e expr
+.OP \-I n
+.OP \-O overhead
+.OM \-p pid
+.OM \-P path
+.OP \-S sortby
+.OP \-U columns
+.OP \-\-seccomp\-bpf
+.OP \-\-syscall\-limit=\fIlimit\fR
+.OP \-\-tips\fR[=\fIformat\fR]
+.BR "" {
+.OR \-p pid
+.BR "" |
+.OP \-DDD
+.OM \-E var\fR[=\fIval\fR]
+.OP \-u username
+.IR command " [" args ]
+.BR "" }
+.YS
+.SY strace
+.B \-\-tips\fR[=\fIformat\fR]
+.YS
+.SH "描述"
+.IX "strace command" "" "\fLstrace\fR command"
+.LP
+在最简单的用法中，
+.B strace
+运行指定的
+.I command，
+一直运行到它退出为止。
+它截获并记录进程发出的系统调用，
+以及进程收到的信号。
+每个系统调用的名称、参数和返回值，
+都会打印到标准错误，
+或者打印到用
+.B \-o
+选项指定的文件。
+.LP
+.B strace
+是一个有用的诊断、教学和调试工具。
+系统管理员、诊断人员和故障排查人员会发现，
+对于那些拿不到源代码的程序，
+它在解决问题时不可或缺，
+因为跟踪不需要重新编译。
+学生、黑客和好奇心过剩的人会发现，
+哪怕只是跟踪普通程序，
+也能对系统及其系统调用学到很多东西。
+程序员则会发现，
+系统调用和信号都发生在用户与内核的接口处，
+仔细检查这一边界，
+对隔离 bug、做健全性检查，
+以及试图捕获竞态条件都非常有用。
+.LP
+跟踪输出的每一行包含系统调用的名称，
+后面是括号中的参数和返回值。
+跟踪命令 \&"cat /dev/null\&" 的一个例子是：
+.CW
+open("/dev/null", O_RDONLY) = 3
+.CE
+出错时返回值通常是 \-1，
+后面会附上
+.I errno
+符号和错误字符串。
+.CW
+open("/foo/bar", O_RDONLY) = \-1 ENOENT (No such file or directory)
+.CE
+信号以信号符号加解码后的
+.I siginfo
+结构打印。
+跟踪并中断命令 \&"sleep 666\&" 的一段摘录是：
+.CW
+sigsuspend([] <unfinished ...>
+--- SIGINT {si_signo=SIGINT, si_code=SI_USER, si_pid=...} ---
++++ killed by SIGINT +++
+.CE
+如果一个系统调用正在执行，
+而另一个线程或进程又发起了系统调用，
+.B strace
+会尽量保持这些事件的先后顺序，
+并把正在进行的调用标记为
+.IR unfinished （未完成）。
+该调用返回时，
+会被标记为
+.IR resumed （已恢复）。
+.CW
+[pid 28772] select(4, [3], NULL, NULL, NULL <unfinished ...>
+[pid 28779] clock_gettime(CLOCK_REALTIME, {tv_sec=1130322148, tv_nsec=3977000}) = 0
+[pid 28772] <... select resumed> )      = 1 (in [3])
+.CE
+（可重启的）系统调用被信号投递打断时，
+处理方式不同：
+内核会终止该系统调用，
+并安排它在信号处理函数完成后立即重新执行。
+.CW
+read(0, 0x7ffff72cf5cf, 1)              = ? ERESTARTSYS (To be restarted)
+--- SIGALRM {si_signo=SIGALRM, si_code=SI_KERNEL} ---
+rt_sigreturn({mask=[]})                 = 0
+read(0, "", 1)                          = 0
+.CE
+参数会以符号形式满怀热情地打印出来。
+这个例子展示 shell 执行 \&">>xyzzy\&" 输出重定向：
+.CW
+open("xyzzy", O_WRONLY|O_APPEND|O_CREAT, 0666) = 3
+.CE
+这里，
+.BR open (2)
+的第二个和第三个参数被解码：
+标志参数被拆成三个按位或的组成部分，
+模式值则按传统以八进制打印。
+当传统或原生用法与 ANSI 或 POSIX 不同时，
+优先采用后者。
+在某些情况下，
+.B strace
+的输出甚至被证明比源代码本身更易读。
+.LP
+结构指针会被解引用，
+其成员按需显示。
+在大多数情况下，
+参数会以尽可能接近 C 语言的风格格式化。
+例如，命令 \&"ls \-l /dev/null\&" 的精髓被捕获为：
+.CW
+lstat("/dev/null", {st_mode=S_IFCHR|0666, st_rdev=makedev(0x1, 0x3), ...}) = 0
+.CE
+注意
+.I "struct stat"
+参数是如何被解引用的，
+以及每个成员是如何以符号形式显示的。
+尤其要注意，
+.I st_mode
+成员被仔细解码为符号值与数值按位或的结果。
+另外还要注意，
+在这个例子中，
+.BR lstat (2)
+的第一个参数是系统调用的输入，
+第二个参数是输出。
+由于系统调用失败时输出参数不会被修改，
+参数并不总是会被解引用。
+例如，用一个不存在的文件重试 \&"ls \-l\&" 例子，
+会产生下面这一行：
+.CW
+lstat("/foo/bar", 0xb004) = \-1 ENOENT (No such file or directory)
+.CE
+这种情况下，门廊的灯亮着，
+但屋里没有人。
+显示的是指针的值，
+因为出错导致它指向的结构没有被填充。
+.LP
+.B strace
+不认识的系统调用会以原始格式打印，
+十六进制的系统调用号前加 \&"syscall_\&" 前缀：
+.CW
+syscall_0xbad(0x1, 0x2, 0x3, 0x4, 0x5, 0x6) = -1 ENOSYS (Function not implemented)
+.CE
+.LP
+字符指针会被解引用并以 C 字符串形式打印。
+字符串中的非打印字符通常用标准 C 转义码表示。
+字符串只打印前
+.I strsize
+个字节（默认 32）；
+更长的字符串会在右引号后加上省略号。
+下面是 \&"ls \-l\&" 的一行，
+其中
+.BR getpwuid (3)
+库例程正在读取密码文件：
+.CW
+read(3, "root::0:0:System Administrator:/"..., 1024) = 422
+.CE
+结构用花括号标注，
+而指向基本类型和数组的指针用方括号打印，
+元素之间用逗号分隔。
+下面是命令
+.BR id (1)
+在一个带有补充组 ID 的系统上的例子：
+.CW
+getgroups(32, [100, 0]) = 2
+.CE
+另一方面，位集合也用方括号显示，
+但集合元素之间只用空格分隔。
+下面是 shell 准备执行一个外部命令的情形：
+.CW
+sigprocmask(SIG_BLOCK, [CHLD TTOU], []) = 0
+.CE
+这里，第二个参数是由两个信号组成的位集合，
+即
+.BR SIGCHLD " 和 " SIGTTOU 。
+在某些情况下，
+位集合太满，
+打印未设置的那些元素反而更有价值。
+这时位集合前会加上波浪号，如下所示：
+.CW
+sigprocmask(SIG_UNBLOCK, ~[], NULL) = 0
+.CE
+这里，第二个参数表示所有信号组成的全集。
+.SH "选项"
+.SS "通用"
+.TP 12
+.BI "\-e " expr
+通过指定限定表达式，
+修改要跟踪哪些事件，或者如何跟踪它们。
+表达式的格式是：
+.RS 15
+.IP
+[\,\fIqualifier\/\fB=\fR][\fB!\fR]\,\fIvalue\/\fR[\fB,\fR\,\fIvalue\/\fR]...
+.RE
+.IP
+其中
+.I qualifier
+（限定符）是以下之一：
+.BR trace "（或 " t )、
+.BR trace\-fds "（或 " trace\-fd "、" fd "、" fds )、
+.BR abbrev "（或 " a )、
+.BR verbose "（或 " v )、
+.BR raw "（或 " x )、
+.BR signal "（或 " signals "、" s )、
+.BR read "（或 " reads "、" r )、
+.BR write "（或 " writes "、" w )、
+.BR fault 、
+.BR inject 、
+.BR status 、
+.BR quiet "（或 " silent "、" silence "、" q )、
+.if ''#' .BR secontext 、
+.BR decode\-fds "（或 " decode\-fd )、
+.BR decode\-pids "（或 " decode\-pid )、
+或者
+.BR kvm ，
+而
+.I value
+是取决于限定符的符号或数字。
+默认的限定符是
+.BR trace 。
+使用感叹号表示对值集合取反。
+例如，
+.BR \-e "\ " open
+等价于
+.BR \-e "\ " trace = open ，
+进而表示只跟踪
+.B open
+系统调用。
+相反，
+.BR \-e "\ " trace "=!" open
+表示跟踪除
+.B open
+以外的每一个系统调用。
+此外，还可以使用特殊值
+.B all
+和
+.B none ，
+分别表示跟踪每一个事件和不跟踪任何事件。
+.IP
+注意，某些 shell 即使在带引号的参数里，
+也会把感叹号用于历史展开。
+在这种情况下，
+感叹号必须用反斜杠转义。
+.SS "启动"
+.TP 12
+\fB\-E\ \fIvar\fR=\,\fIval\fR
+.TQ
+.BR "\-\-env" = \fIvar\fR = \fIval\fR
+运行命令时，
+为执行设置环境变量
+.IR var = val 。
+.TP
+.BI "\-E " var
+.TQ
+.BR "\-\-env" = \fIvar\fR
+在执行命令之前，
+从继承的环境变量中删除
+.IR var 。
+.TP
+.BI "\-p " pid
+.TQ
+.BR "\-\-attach" = \fIpid\fR
+附加到进程
+.SM ID
+为
+.I pid
+的进程上并开始跟踪。
+跟踪可以随时用键盘中断信号
+.RB ( CTRL\-C )
+终止。
+.B strace
+会把自己从被跟踪的进程上分离，
+让它们继续运行。
+.IP
+可以使用多个
+.B \-p
+选项，
+在命令之外再附加到几个进程上；
+只要至少给出了一个
+.B \-p
+选项，命令就是可选的。
+.IP
+单个
+.B \-p
+选项可以接受多个进程 ID，
+它们之间用逗号（\(lq,\(rq）、
+空格（\(lq \(rq）、制表符或换行符分隔。
+因此，像
+.B \-p
+\&"$(pidof PROG)\&" 和
+.B \-p
+\&"$(pgrep PROG)\&" 这样的语法是支持的。
+.TP
+.BI "\-u " username
+.TQ
+.BR "\-\-user" = \fIusername\fR
+以
+.I username
+的用户 \s-1ID\s0、组 \s-2ID\s0 和补充组来运行命令。
+这个选项只有以 root 身份运行时才有用，
+因为它能让 setuid 和/或 setgid 二进制文件正确执行。
+除非使用这个选项，
+setuid 和 setgid 程序都会在没有其有效权限的情况下执行。
+.TQ
+.BI "\-u " UID:GID
+.TQ
+.BR "\-\-user" = \fIUID:GID\fR
+另一种语法，
+程序以恰好给定的用户和组 ID 启动，
+补充组列表为空。
+在这种情况下，
+不进行用户和组名的查找。
+.TP
+.BR "\-\-argv0" = \fIname\fR
+把所执行命令的 argv[0] 设置为
+.IR name 。
+这对于跟踪那些会解释 argv[0] 的多调用可执行文件很有用，
+例如 busybox 或 kmod。
+.SS "跟踪"
+.TP 12
+.BI "\-b " syscall
+.TQ
+.BR "\-\-detach\-on" = \fIsyscall\fR
+如果到达指定的系统调用，
+就从被跟踪的进程上分离。
+目前只支持
+.B execve
+关键字，
+它包括
+.BR execve (2)
+和
+.BR execveat (2)
+系统调用。
+这个选项对于用
+.B \-f
+跟踪多线程进程、
+同时又不跟踪其（可能非常复杂的）子进程很有用。
+.TP
+.B \-D
+.TQ
+.B \-\-daemonize
+.TQ
+.BR \-\-daemonize = grandchild
+让跟踪器进程作为被跟踪者的孙进程运行，
+而不是作为它的父进程。
+这样，被跟踪者仍是调用进程的直接子进程，
+从而减小了
+.B strace
+的可见影响。
+.TP
+.B \-DD
+.TQ
+.BR \-\-daemonize = pgroup
+.TQ
+.BR \-\-daemonize = pgrp
+让跟踪器进程作为被跟踪者的孙进程，
+在一个单独的进程组中运行。
+除了减小
+.B strace
+的可见影响之外，
+这还能防止
+.B strace
+被发送给整个进程组的
+.BR kill (2)
+信号终止。
+.TP
+.B \-DDD
+.TQ
+.BR \-\-daemonize = session
+让跟踪器进程作为被跟踪者的孙进程，
+在一个单独的会话中运行
+（即所谓的「真正的守护化」）。
+除了减小
+.B strace
+的可见影响之外，
+这还能防止
+.B strace
+在会话结束时被终止。
+.TP
+.B \-f
+.TQ
+.BR \-\-follow\-forks
+当被跟踪的进程通过
+.BR fork (2)、
+.BR vfork (2)
+和
+.BR clone (2)
+系统调用创建子进程时，
+跟踪这些子进程。
+注意，如果进程
+.I PID
+是多线程的，
+使用
+.B \-f
+.B \-p
+.I PID
+会附加到它的所有线程上，
+而不仅仅是
+.IR thread_id " = " PID
+的那个线程。
+.TP
+.B \-\-output\-separately
+如果
+.BR \-\-output = \fIfilename\fR
+选项生效，
+每个进程的跟踪输出会写入一个单独的
+.IR filename . pid
+文件，
+其中
+.I pid
+是进程 ID。
+.TP
+.B \-ff
+.TQ
+.B \-\-follow\-forks \-\-output\-separately
+组合
+.B \-\-follow\-forks
+和
+.B \-\-output\-separately
+选项的效果。
+这与
+.B \-c
+不兼容，
+因为不保留每个进程的计数。
+.IP
+使用
+.BR strace\-log\-merge (1)
+可以得到日志文件的合并视图。
+.TP
+.BI "\-I " interruptible
+.TQ
+.BR "\-\-interruptible" = \fIinterruptible\fR
+控制
+.B strace
+何时可以被信号中断
+（例如按下
+.BR CTRL\-C ）。
+.RS
+.TP 15
+.BR 1 "，" anywhere
+不阻塞任何信号；
+.TQ
+.BR 2 "，" waiting
+在解码系统调用时阻塞致命信号（默认）；
+.TQ
+.BR 3 "，" never
+始终阻塞致命信号（使用
+.BR \-o " " \fIFILE\fR " " \fIPROG\fR
+时的默认）；
+.TQ
+.BR 4 "，" never_tstp
+始终阻塞致命信号和
+.BR SIGTSTP "（" CTRL\-Z ）
+（对于让
+.BI "strace \-o " "FILE PROG"
+不因
+.B CTRL\-Z
+而停止很有用；
+使用
+.B \-D
+时的默认）。
+.RE
+.TP
+.BR "\-\-syscall\-limit" = \fIlimit\fR
+在捕获了
+.I limit
+个系统调用之后，
+分离所有被跟踪者。
+通过
+.BR \-\-trace 、
+.B \-\-trace\-path
+或
+.B \-\-status
+选项过滤掉的系统调用，
+在统计已捕获系统调用数量时不予考虑。
+.TP
+.B \-\-kill\-on\-exit
+对所有被跟踪者应用
+.B PTRACE_O_EXITKILL
+ptrace 选项：
+如果跟踪器退出，
+就向被跟踪者发送 SIGKILL 信号。
+这能防止跟踪器退出后被跟踪者仍留在运行状态，
+因为它们在清理时不会被分离。
+.B \-\-kill\-on\-exit
+与
+.BR \-p / \-\-attach
+选项不兼容。
+.SS "过滤"
+.TP 12
+\fB\-e\ trace\fR=\,\fIsyscall_set\fR
+.TQ
+\fB\-e\ t\fR=\,\fIsyscall_set\fR
+.TQ
+\fB\-\-trace\fR=\,\fIsyscall_set\fR
+只跟踪指定的系统调用集合。
+.I syscall_set
+定义为
+[\fB!\fR]\,\fIvalue\fR[\fB,\fR\,\fIvalue\/\fR]，
+.I value
+可以是以下之一：
+.RS
+.TP 13
+.I syscall
+跟踪特定的系统调用，
+以其名称指定
+（参考见
+.BR syscalls (2)，
+但也请参见「注释」一节）。
+.TP
+.BI ? value
+限定条件前面的问号表示：
+如果找不到匹配的系统调用，
+则抑制错误。
+.TP
+.IB value @64
+把
+.I value
+描述的系统调用规格限定于 64 位个性（personality）。
+.TP
+.IB value @32
+把
+.I value
+描述的系统调用规格限定于 32 位个性。
+.TP
+.IB value @x32
+把
+.I value
+描述的系统调用规格限定于 x32 个性。
+.TP
+.B all
+跟踪所有系统调用。
+.TP
+.BI / regex
+只跟踪与
+.I regex
+匹配的系统调用。
+可以使用
+.B POSIX
+扩展正则表达式语法
+（见
+.BR regex (7)）。
+.TP
+.B %file
+.TQ
+.BR file
+跟踪所有以文件名为参数的系统调用。
+可以把这看作
+.BR \-\-trace = open , stat , chmod , unlink ,...
+的缩写，
+它对于查看进程正在引用哪些文件很有用。
+此外，使用这个缩写能确保你不会
+不小心漏掉像
+.BR newfstatat (2)
+这样的调用。
+不带前导百分号的语法
+.RB (\[dq] \-\-trace = file \[dq])
+已被弃用。
+.TP
+.B %process
+.TQ
+.B process
+跟踪与进程生命周期
+（创建、exec、终止）相关的系统调用。
+不带前导百分号的语法
+.RB (\[dq] \-\-trace = process \[dq])
+已被弃用。
+.TP
+.B %net
+.TQ
+.B %network
+.TQ
+.B network
+跟踪所有与网络相关的系统调用。
+不带前导百分号的语法
+.RB (\[dq] \-\-trace = network \[dq])
+已被弃用。
+.TP
+.BR %signal
+.TQ
+.BR signal
+跟踪所有与信号相关的系统调用。
+不带前导百分号的语法
+.RB (\[dq] \-\-trace = signal \[dq])
+已被弃用。
+.TP
+.BR %ipc
+.TQ
+.BR ipc
+跟踪所有与 IPC 相关的系统调用。
+不带前导百分号的语法
+.RB (\[dq] \-\-trace = ipc \[dq])
+已被弃用。
+.TP
+.BR %desc
+.TQ
+.BR desc
+跟踪所有与文件描述符相关的系统调用。
+不带前导百分号的语法
+.RB (\[dq] \-\-trace = desc \[dq])
+已被弃用。
+.TP
+.BR %memory
+.TQ
+.BR memory
+跟踪所有与内存映射相关的系统调用。
+不带前导百分号的语法
+.RB (\[dq] \-\-trace = memory \[dq])
+已被弃用。
+.TP
+.BR %creds
+跟踪读取或修改用户和组标识符
+或能力集（capability set）的系统调用。
+.TP
+.BR %stat
+跟踪 stat 系统调用的各种变体。
+.TP
+.BR %lstat
+跟踪 lstat 系统调用的各种变体。
+.TP
+.BR %fstat
+跟踪 fstat、fstatat 和 statx 系统调用的各种变体。
+.TP
+.BR %%stat
+跟踪用于请求文件状态的系统调用
+（stat、lstat、fstat、fstatat、
+statx 及其变体）。
+.TP
+.BR %statfs
+跟踪 statfs、statfs64、statvfs、osf_statfs 和 osf_statfs64 系统调用。
+同样的效果也可以用
+.BR \-\-trace = /^(.*_)?statv?fs
+正则表达式实现。
+.TP
+.BR %fstatfs
+跟踪 fstatfs、fstatfs64、fstatvfs、osf_fstatfs 和 osf_fstatfs64 系统调用。
+同样的效果也可以用
+.BR \-\-trace = /fstatv?fs
+正则表达式实现。
+.TP
+.BR %%statfs
+跟踪与文件系统统计相关的系统调用
+（statfs 类、fstatfs 类和 ustat）。
+同样的效果也可以用
+.BR \-\-trace = /statv?fs|fsstat|ustat
+正则表达式实现。
+.TP
+.BR %clock
+跟踪读取或修改系统时钟的系统调用。
+.TP
+.BR %pure
+跟踪那些总是成功且没有参数的系统调用。
+目前，这个列表包括
+.BR arc_gettls "(2)、" getdtablesize "(2)、" getegid "(2)、" getegid32 "(2)、"
+.BR geteuid "(2)、" geteuid32 "(2)、" getgid "(2)、" getgid32 "(2)、"
+.BR getpagesize "(2)、" getpgrp "(2)、" getpid "(2)、" getppid "(2)、"
+.BR get_thread_area (2)
+（在 x86 以外的架构上）、
+.BR gettid "(2)、" get_tls "(2)、" getuid "(2)、" getuid32 "(2)、"
+.BR getxgid "(2)、" getxpid "(2)、" getxuid "(2)、" kern_features "(2) 和"
+.BR metag_get_tls "(2)"
+系统调用。
+.RE
+.IP
+.B \-c
+选项对于确定哪些系统调用可能值得跟踪很有用。
+例如，
+.BR \-\-trace = open,close,read,write
+表示只跟踪这四个系统调用。
+如果只监控系统调用的一个子集，
+在对用户/内核边界做推断时要小心。
+默认是
+.BR \-\-trace = all 。
+.TP
+\fB\-e\ trace\-fd\fR=\,\fIset\fR
+.TQ
+\fB\-e\ trace\-fds\fR=\,\fIset\fR
+.TQ
+\fB\-e\ fd\fR=\,\fIset\fR
+.TQ
+\fB\-e\ fds\fR=\,\fIset\fR
+.TQ
+\fB\-\-trace\-fds\fR=\,\fIset\fR
+只跟踪对指定的（非负）文件描述符子集进行操作的系统调用。
+注意，使用这个选项还会过滤掉
+所有根本不对文件描述符进行操作的系统调用。
+.IP
+这个过滤器与
+.B \-\-trace\-path
+过滤器组合使用；
+一个系统调用只要匹配其中任意一个就会被跟踪。
+.TP
+\fB\-e\ signal\fR=\,\fIset\fR
+.TQ
+\fB\-e\ signals\fR=\,\fIset\fR
+.TQ
+\fB\-e\ s\fR=\,\fIset\fR
+.TQ
+\fB\-\-signal\fR=\,\fIset\fR
+只跟踪指定的信号子集。
+默认是
+.BR \-\-signal = all 。
+例如，
+.BR \-\-signal "=!" SIGIO
+（或
+.BR \-\-signal "=!" io ）
+会使
+.B SIGIO
+信号不被跟踪。
+.TP
+\fB\-e\ status\fR=\,\fIset\fR
+.TQ
+\fB\-\-status\fR=\,\fIset\fR
+只打印具有指定返回状态的系统调用。
+默认是
+.BR \-\-status = all 。
+使用
+.B status
+限定符时，
+事件的时间顺序可能无法保持。
+这是因为
+.B strace
+必须等一个系统调用完成之后，
+才能决定是否打印它。
+如果两个系统调用由并发线程执行，
+.B strace
+会先打印最先退出的那个系统调用的入口和出口，
+而不管它们各自的入口时间。
+第二个退出的系统调用的入口和出口随后打印。
+下面是一个例子：
+.BR select (2)
+被调用，
+但另一个线程在
+.BR select (2)
+完成之前调用了
+.BR clock_gettime (2)：
+.CW
+[pid 28779] 1130322148.939977 clock_gettime(CLOCK_REALTIME, {1130322148, 939977000}) = 0
+[pid 28772] 1130322148.438139 select(4, [3], NULL, NULL, NULL) = 1 (in [3])
+.CE
+.I set
+可以包含以下元素：
+.RS
+.TP 13
+.B successful
+跟踪没有返回错误码的系统调用。
+.B \-z
+选项具有
+.BR \-\-status = successful
+的效果。
+.TQ
+.B failed
+跟踪返回了错误码的系统调用。
+.B \-Z
+选项具有
+.BR \-\-status = failed
+的效果。
+.TQ
+.B unfinished
+跟踪没有返回的系统调用。
+例如，
+同一线程组中另一个线程的 execve 调用
+就可能导致这种情况。
+.TQ
+.B unavailable
+跟踪已经返回、
+但 strace 未能取得其错误状态的系统调用。
+.TQ
+.B detached
+跟踪 strace 在其返回之前就已分离的系统调用。
+.RE
+.TP
+.BI "\-P " path
+.TQ
+.BR "\-\-trace\-path" = \fIpath\fR
+只跟踪访问
+.I path
+的系统调用。
+可以使用多个
+.B \-P
+选项来指定多个路径。
+这个过滤器与
+.B \-\-trace\-fds
+过滤器组合使用；
+一个系统调用只要匹配其中任意一个选项就会被跟踪。
+.TP
+.B \-z
+.TQ
+.B \-\-successful\-only
+只打印没有返回错误码的系统调用。
+.TP
+.B \-Z
+.TQ
+.B \-\-failed\-only
+只打印返回了错误码的系统调用。
+.SS "输出格式"
+.TP 12
+.BI "\-a " column
+.TQ
+.BR "\-\-columns" = \fIcolumn\fR
+把返回值对齐到指定的列
+（默认是第 40 列）。
+.TP
+\fB\-e\ abbrev\fR=\,\fIsyscall_set\fR
+.TQ
+\fB\-e\ a\fR=\,\fIsyscall_set\fR
+.TQ
+\fB\-\-abbrev\fR=\,\fIsyscall_set\fR
+缩略输出，
+不打印大型结构的每个成员。
+.I syscall_set
+规格的语法与
+.B \-\-trace
+选项中的相同。
+默认是
+.BR \-\-abbrev = all 。
+.B \-v
+选项具有
+.BR \-\-abbrev = none
+的效果。
+.TP
+\fB\-e\ verbose\fR=\,\fIsyscall_set\fR
+.TQ
+\fB\-e\ v\fR=\,\fIsyscall_set\fR
+.TQ
+\fB\-\-verbose\fR=\,\fIsyscall_set\fR
+对指定的系统调用集合解引用结构。
+.I syscall_set
+规格的语法与
+.B \-\-trace
+选项中的相同。
+默认是
+.BR \-\-verbose = all 。
+.TP
+\fB\-e\ raw\fR=\,\fIsyscall_set\fR
+.TQ
+\fB\-e\ x\fR=\,\fIsyscall_set\fR
+.TQ
+\fB\-\-raw\fR=\,\fIsyscall_set\fR
+对指定的系统调用集合打印原始的、未解码的参数。
+.I syscall_set
+规格的语法与
+.B \-\-trace
+选项中的相同。
+这个选项会使所有参数都以十六进制打印。
+当解码不可信，
+或者需要参数的实际数值时，
+这个选项很有用。
+另请参见
+.B \-X raw
+选项。
+.TP
+\fB\-e\ read\fR=\,\fIset\fR
+.TQ
+\fB\-e\ reads\fR=\,\fIset\fR
+.TQ
+\fB\-e\ r\fR=\,\fIset\fR
+.TQ
+\fB\-\-read\fR=\,\fIset\fR
+对从指定集合所列文件描述符读出的数据，
+做完整的十六进制和 ASCII 转储。
+例如，要查看文件描述符
+.I 3
+和
+.I 5
+上的所有输入活动，
+使用
+\fB\-\-read\fR=\,\fI3\fR,\fI5\fR。
+注意，这与由
+.BR \-\-trace = read
+选项控制的
+.BR read (2)
+系统调用的正常跟踪无关。
+.TP
+\fB\-e\ write\fR=\,\fIset\fR
+.TQ
+\fB\-e\ writes\fR=\,\fIset\fR
+.TQ
+\fB\-e\ w\fR=\,\fIset\fR
+.TQ
+\fB\-\-write\fR=\,\fIset\fR
+对写入指定集合所列文件描述符的数据，
+做完整的十六进制和 ASCII 转储。
+例如，要查看文件描述符
+.I 3
+和
+.I 5
+上的所有输出活动，
+使用
+\fB\-\-write\fR=\,\fI3\fR,\,\fI5\fR。
+注意，这与由
+.BR \-\-trace = write
+选项控制的
+.BR write (2)
+系统调用的正常跟踪无关。
+.TP
+\fB\-e\ quiet\fR=\,\fIset\fR
+.TQ
+\fB\-e\ silent\fR=\,\fIset\fR
+.TQ
+\fB\-e\ silence\fR=\,\fIset\fR
+.TQ
+\fB\-e\ q\fR=\,\fIset\fR
+.TQ
+\fB\-\-quiet\fR=\,\fIset\fR
+.TQ
+\fB\-\-silent\fR=\,\fIset\fR
+.TQ
+\fB\-\-silence\fR=\,\fIset\fR
+抑制各种信息消息。
+默认是
+.BR \-\-quiet = none 。
+.I set
+可以包含以下元素：
+.RS
+.TP 17
+.B attach
+抑制关于附加和分离的消息
+.RB (\[dq] "[ Process NNNN attached ]" "\[dq]、"
+.RB "\[dq]" "[ Process NNNN detached ]" "\[dq])。"
+.TQ
+.B exit
+抑制关于进程退出的消息
+.RB (\[dq] "+++ exited with SSS +++" \[dq])。
+.TQ
+.B path-resolution
+抑制关于通过
+.B \-P
+选项提供的路径的解析消息
+.RB (\[dq] "Requested path \[dq]...\[dq] resolved into \[dq]...\[dq]" \[dq])。
+.TQ
+.B personality
+抑制关于进程个性（personality）变化的消息
+.RB (\[dq] "[ Process PID=NNNN runs in PPP mode. ]" \[dq])。
+.TQ
+.B thread-execve
+.TQ
+.B superseded
+抑制关于进程被另一个线程中的
+.BR execve (2)
+取代的消息
+.RB (\[dq] "+++ superseded by execve in pid NNNN +++" \[dq])。
+.RE
+.TP
+\fB\-e\ decode\-fds\fR=\,\fIset\fR
+.TQ
+\fB\-\-decode\-fds\fR=\,\fIset\fR
+解码与文件描述符相关的各种信息。
+默认是
+.BR \-\-decode\-fds = none 。
+.I set
+可以包含以下元素：
+.RS
+.TP 9
+.B path
+打印文件路径。
+在使用
+.B AT_FDCWD
+常量时，
+还会打印被跟踪者的当前工作目录。
+.TQ
+.B socket
+打印套接字协议专属的信息。
+.TQ
+.B dev
+打印字符/块设备号。
+.TQ
+.B eventfd
+打印与 eventfd 文件描述符关联的 eventfd 对象详情。
+.TQ
+.B pidfd
+打印与 pidfd 文件描述符关联的 PID。
+.TQ
+.B signalfd
+打印与 signalfd 文件描述符关联的信号掩码。
+.RE
+.TP
+\fB\-e\ decode\-pids\fR=\,\fIset\fR
+.TQ
+\fB\-\-decode\-pids\fR=\,\fIset\fR
+解码与进程 ID 相关的各种信息
+（也包括线程 ID、进程组 ID 和会话 ID）。
+默认是
+.BR \-\-decode\-pids = none 。
+.I set
+可以包含以下元素：
+.RS
+.TP 8
+.B comm
+打印与线程或进程 ID 关联的命令名。
+.TQ
+.B pidns
+如果被跟踪者位于不同的 PID 命名空间，
+则以 strace 的 PID 命名空间打印线程、进程、进程组和会话 ID。
+.RE
+.TP
+.BR "\-e\ kvm" = vcpu|vcpu+
+.TQ
+.BR "\-\-kvm" = vcpu|vcpu+
+打印 kvm vcpu 的退出原因
+（=\fBvcpu\fR），
+或者打印包括退出原因在内的整个 kvm_run 结构
+（=\fBvcpu+\fR）。
+需要 Linux 内核版本 4.16.0 或更高。
+.IP
+\fBvcpu+\fR 输出使用前缀 \fBVCPU:\fICPU#\fB<\fR 和 \fBVCPU:\fICPU#\fB>\fR。
+以第一个前缀开头的行表示调用 KVM_RUN 之前结构的状态，
+以第二个前缀开头的行表示调用 KVM_RUN 之后的状态。
+.TP
+.BR "\-e\ namespace" = new
+.TQ
+.BR "\-\-namespace" = new
+打印被跟踪者进入的新命名空间。
+支持以下系统调用：
+.BR clone (2)、
+.BR clone3 (2)、
+.BR setns (2)
+和
+.BR unshare (2)。
+.TP
+.B \-i
+.TQ
+.B \-\-instruction\-pointer
+打印系统调用发生时的指令指针。
+.TP
+.B \-n
+.TQ
+.B \-\-syscall\-number
+打印系统调用号。
+.TP
+.B \-N
+.TQ
+.B \-\-arg\-names
+打印系统调用的参数名。
+.if '#'#' .TP
+.if '#'#' .B \-k
+.if '#'#' .TQ
+.if '#'#' .BR \-\-stack\-trace [= symbol ]
+.if '#'#' 在每个系统调用之后，
+.if '#'#' 打印被跟踪进程的执行栈跟踪。
+.if ''#' .TP
+.if ''#' .B \-kk
+.if ''#' .TQ
+.if ''#' .BR \-\-stack\-trace = source
+.if ''#' 在每个系统调用之后，
+.if ''#' 打印被跟踪进程的执行栈跟踪和源代码信息。
+.if ''#' 这个选项要求目标程序以适当的调试选项编译：
+.if ''#' \&"\-g\&"（gcc），或 \&"\-g \-gdwarf\-aranges\&"（clang）。
+.if '#'#' .TP
+.if '#'#' .BR \-\-stack\-trace\-frame\-limit = \fIlimit\fR
+.if '#'#' 在对系统调用做回溯时，
+.if '#'#' 打印的栈跟踪帧不超过这个数量
+.if '#'#' （默认是 256）。
+.if '#'#' 将这个选项与
+.if '#'#' .B \-\-stack\-trace
+.if '#'#' （或
+.if '#'#' .BR \-k ）
+.if '#'#' 选项一起使用。
+.TP
+.BI "\-o " filename
+.TQ
+.BR "\-\-output" = \fIfilename\fR
+把跟踪输出写入文件
+.IR filename ，
+而不是标准错误。
+如果提供了
+.B \-ff
+选项，
+则使用
+.IR filename . pid
+形式。
+如果参数以 \&'|\&' 或 \&'!\&' 开头，
+参数的其余部分被当作一条命令，
+所有输出都通过管道送给它。
+这便于把调试输出通过管道送给一个程序，
+而不影响所执行程序的重定向。
+目前，把输出通过管道送给命令与
+.B \-ff
+选项不兼容。
+.TP
+.B \-A
+.TQ
+.B \-\-output\-append\-mode
+以追加模式打开
+.B \-o
+选项提供的文件。
+.TP
+.BR \-\-color = \fIwhen\fR
+为跟踪输出上色。
+默认是
+.BR \-\-color = auto ，
+它仅当跟踪输出流是支持至少 8 种颜色的终端时才启用颜色
+（默认是标准错误；见
+.BR \-o ）。
+如果设置了
+.B NO_COLOR
+环境变量，
+颜色会被禁用，
+除非指定了
+.BR \-\-color = always 。
+.I when
+参数可以是
+.BR auto 、
+.BR always
+或
+.BR never
+之一。
+可以用
+.B STRACE_COLORS
+环境变量指定自定义配色方案，例如：
+.br
+.RS
+STRACE_COLORS="syscall=1;33:argname=39:argval=35:const=1;36:comment=36:punct=0:retval=32:error=31"
+.RE
+.IP
+这个值的格式是由
+.B :
+分隔的
+.BR key = \fIvalue\fR
+对，
+值是由分号分隔的 SGR 代码。
+.IP
+默认调色板使用标准 ANSI 颜色（SGR 30\(en37）和粗体属性，
+而不是亮色（SGR 90\(en97），
+这样终端的颜色主题就能为深色和浅色背景都做出适配。
+.IP
+可识别的颜色键有：
+.BR syscall 、
+.BR argname 、
+.BR argval 、
+.BR const 、
+.BR comment 、
+.BR punct 、
+.BR retval 、
+.BR error 。
+.TP
+.B \-q
+.TQ
+.B \-\-quiet
+.TQ
+.BR \-\-quiet = attach , personality
+抑制关于附加、分离和个性变化的消息。
+当输出被重定向到文件，
+且命令是直接运行而非附加时，
+这会自动发生。
+.TP
+.B \-qq
+.TQ
+.BR \-\-quiet = attach , personality , exit
+抑制关于附加、分离、个性变化和进程退出状态的消息。
+.TP
+.B \-qqq
+.TQ
+.BR \-\-quiet = all
+抑制所有可抑制的消息
+（可抑制消息的完整列表请参见
+.B \-\-quiet
+选项的说明）。
+.TP
+.B \-r
+.TQ
+.BR \-\-relative\-timestamps [= \fIprecision\fR ]
+在进入每个系统调用时打印相对时间戳。
+它记录相继两个系统调用开始时刻之间的时间差。
+.I precision
+可以是
+.BR s "（秒）、" ms "（毫秒）、" us "（微秒）或 " ns
+（纳秒）之一，
+用来设置所打印时间值的精度。
+默认是
+.B us
+（微秒）。
+注意，由于
+.B \-r
+选项使用单调时钟，
+它的测量结果可能与
+.B \-t
+选项报告的时间差不同，
+后者使用墙钟时间。
+.TP
+.BI "\-s " strsize
+.TQ
+.BR "\-\-string\-limit" = \fIstrsize\fR
+指定要打印的最大字符串大小
+（默认是 32）。
+注意，文件名不被视为字符串，
+总是完整打印。
+.TP
+.BR \-\-absolute\-timestamps [=[[ format: ] \fIformat\fR ],[[ precision: ] \fIprecision ]]
+.TQ
+.BR \-\-timestamps [=[[ format: ] \fIformat\fR ],[[ precision: ] \fIprecision ]]
+在跟踪的每一行前面加上墙钟时间，
+使用指定的
+.I format
+和指定的
+.IR precision 。
+.I format
+可以是以下之一：
+.RS
+.TP 14
+.B none
+不打印时间戳。
+可用于覆盖之前的设置。
+.TQ
+.B time
+墙钟时间
+.RB ( strftime (3)
+格式字符串是
+.BR %T ）。
+.TQ
+.B unix
+自纪元以来的秒数
+.RB ( strftime (3)
+格式字符串是
+.BR %s ）。
+.RE
+.IP
+.I precision
+可以是
+.BR s "（秒）、" ms "（毫秒）、" us "（微秒）或 " ns
+（纳秒）之一。
+该选项的默认参数是
+.BR format:time , precision:s 。
+.TP
+.B \-t
+.TQ
+.B \-\-absolute\-timestamps
+在跟踪的每一行前面加上墙钟时间。
+.TP
+.B \-tt
+.TQ
+.BR \-\-absolute\-timestamps = precision:us
+以微秒精度打印墙钟时间。
+.TP
+.B \-ttt
+.TQ
+.BR \-\-absolute\-timestamps = format:unix , precision:us
+以微秒精度，
+把墙钟时间打印为自纪元以来的秒数。
+.TP
+.B \-T
+.TQ
+.BR \-\-syscall\-times [= \fIprecision\fR ]
+显示在系统调用中花费的时间。
+它记录每个系统调用开始与结束之间的时间差。
+.I precision
+可以是
+.BR s "（秒）、" ms "（毫秒）、" us "（微秒）或 " ns
+（纳秒）之一，
+用来设置所打印时间值的精度。
+默认是
+.B us
+（微秒）。
+.TP
+.B \-v
+.TQ
+.B \-\-no\-abbrev
+打印环境、stat、termios 等调用的未缩略版本。
+这些结构非常常见，
+所以默认行为是显示它们成员的一个合理子集。
+使用这个选项可以完整详细地看到所有成员。
+.TP
+.BR \-\-strings\-in\-hex [= \fIoption\fR ]
+控制在打印字符串时对十六进制转义序列的使用。
+这个选项改变默认的转义行为。
+.IP
+通常情况下（既不用这个选项也不用 \-x 时），
+.B strace
+在两种情形下引入转义序列：
+表示不可打印和非 ASCII 字符
+（即字符代码小于 32 或大于 127 的字符），
+或者为了消除输出的歧义，
+例如转义包围字符串的引号，
+或文件描述符路径中用到的尖括号。
+当一个字符必须转义时，
+.B strace
+优先使用符号化的 C 标准序列（如果存在）：
+\(lq\fB\\t\fR\(rq（制表符）、
+\(lq\fB\\n\fR\(rq（换行）、
+\(lq\fB\\v\fR\(rq（垂直制表符）、
+\(lq\fB\\f\fR\(rq（换页）和
+\(lq\fB\\r\fR\(rq（回车）。
+对于其他所有需要转义的字符，
+.B strace
+默认使用该字符字节值的八进制表示。
+这个选项允许你覆盖这一默认行为，
+改用十六进制转义而不是八进制转义。
+.IP
+.I option
+可以是以下之一：
+.RS
+.TP 17
+.B none
+输出中完全不使用十六进制数。
+需要发出转义序列时，
+使用八进制数。
+.TQ
+.B non\-ascii\-chars
+在转义序列中用十六进制数代替八进制数。
+.TQ
+.B non\-ascii
+包含非 ASCII 字符的字符串，
+用带十六进制数的转义序列打印。
+.TQ
+.B all
+所有字符串都用带十六进制数的转义序列打印。
+.RE
+.IP
+当该选项不带参数提供时，
+假定为
+.BR all 。
+.TP
+.B \-x
+.TQ
+.BR \-\-strings\-in\-hex = non\-ascii
+以十六进制字符串格式打印所有非 ASCII 字符串。
+.TP
+.B \-xx
+.TQ
+.BR \-\-strings\-in\-hex [= all ]
+以十六进制字符串格式打印所有字符串。
+.TP
+.BI "\-X " format
+.TQ
+.BR "\-\-const\-print\-style" = \fIformat\fR
+设置命名常量和标志的打印格式。
+支持的
+.I format
+值有：
+.RS
+.TP 10
+.B raw
+原始数字输出，不做解码。
+.TQ
+.B abbrev
+如果找到命名常量或标志集合，
+就输出它而不是原始数字。
+这是
+.B strace
+的默认行为。
+.TQ
+.B verbose
+同时输出原始值和解码后的字符串（作为注释）。
+.RE
+.TP
+.B \-y
+.TQ
+.B \-\-decode\-fds
+.TQ
+.BR \-\-decode\-fds = path
+打印与文件描述符参数以及
+.B AT_FDCWD
+常量关联的路径。
+.TP
+.B \-yy
+.TQ
+.BR \-\-decode\-fds = all
+打印与文件描述符关联的所有可用信息：
+与套接字文件描述符关联的协议专属信息、
+与设备文件描述符关联的块/字符设备号，
+以及与 pidfd 文件描述符关联的 PID。
+.TP
+.B \-\-pidns\-translation
+.TQ
+.BR \-\-decode\-pids = pidns
+如果 strace 与被跟踪者位于不同的 PID 命名空间，
+也以 strace 的命名空间打印 PID。
+.TP
+.B \-Y
+.TQ
+.BR \-\-decode\-pids = comm
+为 PID 打印命令名。
+.if ''#' .TP
+.if ''#' .BR \-\-secontext\fR[=\fIformat\fR]
+.if ''#' .TQ
+.if ''#' .BR \-e\ secontext\fR=\fIformat\fR
+.if ''#' 当 SELinux 可用且未被禁用时，
+.if ''#' 在方括号中打印进程、文件和描述符的 SELinux 上下文。
+.if ''#' .I format
+.if ''#' 参数是由逗号分隔的项目列表，
+.if ''#' 项目是以下之一：
+.if ''#' .RS
+.if ''#' .TP 18
+.if ''#' .BR full
+.if ''#' 打印完整的上下文（用户、角色、类型、级别
+.if ''#' 和类别）。
+.if ''#' .TQ
+.if ''#' .BR mismatch
+.if ''#' 如果当前上下文与 SELinux 数据库记录的不同，
+.if ''#' 还打印数据库中记录的上下文。
+.if ''#' 后者打印在两个感叹号 (!!) 之后。
+.if ''#' .RE
+.if ''#' .IP
+.if ''#' .BR \-\-secontext
+.if ''#' 的默认值是
+.if ''#' .BR !full,mismatch ，
+.if ''#' 它只打印类型而不是完整上下文，
+.if ''#' 并且不检查上下文不匹配。
+.TP
+.B \-\-always\-show\-pid
+对由 strace 启动的进程也显示 PID 前缀。
+当同时指定 \-f 和 \-o 时隐含启用。
+.RE
+.SS "统计"
+.TP 12
+.B \-c
+.TQ
+.B \-\-summary\-only
+统计每个系统调用的时间、调用次数和错误数，
+并在程序退出时报告汇总，
+同时抑制常规输出。
+它显示系统时间
+（在内核中花费的 CPU 时间），
+这与墙钟时间无关。
+如果
+.B \-c
+与
+.B \-f
+一起使用，
+只保留所有被跟踪进程的聚合总计。
+.TP
+.B \-C
+.TQ
+.B \-\-summary
+类似于
+.BR \-c ，
+但在进程运行时也打印常规输出。
+.TP
+.BI "\-O " overhead
+.TQ
+.BR "\-\-summary\-syscall\-overhead" = \fIoverhead\fR
+把跟踪系统调用的开销设置为
+.IR overhead 。
+这对于覆盖默认启发式方法很有用，
+该启发式方法在使用
+.B \-c
+选项为系统调用计时时，
+估计测量过程本身所花费的时间。
+启发式方法的准确性可以通过以下方式衡量：
+在不跟踪的情况下为给定程序的运行计时
+（使用
+.BR time (1)），
+并把累积的系统调用时间与使用
+.B \-c
+得到的总计相比较。
+.IP
+.I overhead
+规格的格式在
+.IR "时间规格格式说明"
+一节中描述。
+.TP
+.BI "\-S " sortby
+.TQ
+.BR "\-\-summary\-sort\-by" = \fIsortby\fR
+按指定的标准，
+对
+.B \-c
+选项打印的直方图输出进行排序。
+有效值有
+.BR time "（或 " time\-percent "、" time\-total "、" total\-time )、
+.BR min\-time "（或 " shortest "、" time\-min )、
+.BR max\-time "（或 " longest "、" time\-max )、
+.BR avg\-time "（或 " time\-avg )、
+.BR calls "（或 " count )、
+.BR errors "（或 " error )、
+.BR name "（或 " syscall "、" syscall\-name )
+和
+.BR nothing "（或 " none )；
+默认是
+.BR time 。
+.TP
+.BI "\-U " columns
+.TQ
+.BR "\-\-summary\-columns" = \fIcolumns\fR
+配置调用汇总中显示的列的集合和顺序。
+.I columns
+参数是由逗号分隔的列表，
+包含以下一个或多个值：
+.RS
+.TP 36
+.BR time\-percent "（或 " time )
+某个特定系统调用消耗的累积时间百分比。
+.TQ
+.BR total\-time "（或 " time\-total )
+某个特定系统调用消耗的总系统时间
+（如果提供了
+.B \-w
+选项，则是墙钟时间）。
+.TQ
+.BR min\-time "（或 " shortest "、" time\-min )
+观测到的最小调用时长。
+.TQ
+.BR max\-time "（或 " longest "、" time\-max )
+观测到的最大调用时长。
+.TQ
+.BR avg\-time "（或 " time\-avg )
+平均调用时长。
+.TQ
+.BR calls "（或 " count )
+调用次数。
+.TQ
+.BR errors "（或 " error )
+错误次数。
+.TQ
+.BR name "（或 " syscall "、" syscall\-name )
+系统调用名称。
+.RE
+.IP
+默认值是
+.BR time\-percent , total\-time , avg\-time , calls , errors , name 。
+如果没有显式提供
+.B name
+字段，
+它会被添加为最后一列。
+.TP
+.B \-w
+.TQ
+.B \-\-summary\-wall\-clock
+汇总每个系统调用的墙钟时间，
+从其开始测到其结束。
+默认是汇总系统时间。
+.SS "系统调用篡改"
+.ad l
+.TP 12
+\fB\-\-inject\fR=\,\fIsyscall_set\/\fR[:\fBerror\fR=\,\fIerrno\/\fR|:\fBretval\fR=\,\fIvalue\/\fR]\:[:\fBsignal\fR=\,\fIsig\/\fR]\:[:\fBsyscall\fR=\,\fIsyscall\/\fR]\:[:\fBdelay_enter\fR=\,\fIdelay\/\fR]\:[:\fBdelay_exit\fR=\,\fIdelay\/\fR]\:[:\fBpoke_enter\fR=\,\fI@argN=DATAN,@argM=DATAM...\/\fR]\:[:\fBpoke_exit\fR=\,\fI@argN=DATAN,@argM=DATAM...\/\fR]\:[:\fBwhen\fR=\,\fIexpr\/\fR] \{
+.ad b
+对指定的系统调用集合执行系统调用篡改。
+.IP
+.I syscall_set
+规格的语法与
+.B \-\-trace
+选项中的相同。
+.IP
+必须至少指定
+.BR error 、
+.BR retval 、
+.BR signal 、
+.BR delay_enter 、
+.BR delay_exit 、
+.BR poke_enter
+或
+.B poke_exit
+动作选项之一。
+.B error
+和
+.B retval
+互斥。
+.IP
+如果指定了 \fBerror\fR=\,\fIerrno\/\fR 选项，
+就会向系统调用注入一个故障。
+这是通过把系统调用号替换为 \-1
+（表示一个无效的系统调用），
+并把错误码设置为指定的
+.I errno
+来实现的。
+这种把系统调用号替换为 \-1 的行为，
+可以用
+.BR syscall =
+选项覆盖。
+.I errno
+可以是像
+.B ENOSYS
+这样的符号名，
+也可以是 1..4095 范围内的数值。
+.IP
+如果指定了 \fBretval\fR=\,\fIvalue\/\fR 选项，
+就会注入一个成功值。
+系统调用号的替换方式与
+.BR error =
+选项相同，
+但不是返回错误，
+而是把指定的成功
+.I value
+返回给调用进程。
+.IP
+如果 \fBsignal\fR=\,\fIsig\/\fR 选项以符号值指定，
+例如
+.BR SIGSEGV ，
+或者以 1..\fBSIGRTMAX\fR 范围内的数值指定，
+那么在进入
+.I syscall_set
+指定的每个系统调用时，
+都会投递该信号。
+.IP
+如果指定了 \fBdelay_enter\fR=\,\fIdelay\/\fR 或 \fBdelay_exit\fR=\,\fIdelay\/\fR
+选项，
+就会执行延迟注入：
+被跟踪者在进入或退出系统调用时，
+被延迟
+.I delay
+指定的时间段。
+.I delay
+规格的格式在
+.IR "时间规格格式说明"
+一节中描述。
+.IP
+如果指定了 \fBpoke_enter\fR=\fI@argN=DATAN,@argM=DATAM...\fR
+或 \fBpoke_exit\fR=\fI@argN=DATAN,@argM=DATAM...\fR 选项，
+被跟踪者内存中由系统调用参数
+.I argN
+和
+.I argM
+（从
+.I arg1
+到
+.IR arg7 ）
+指向的位置，
+会被数据
+.I DATAN
+和
+.I DATAM
+覆盖
+（以十六进制格式指定；例如
+\fBpoke_enter\fR=\fI@arg1=0000DEAD0000BEEF\fR）。
+\fBpoke_enter\fR 选项在系统调用进入时修改内存，
+而 \fBpoke_exit\fR 在系统调用退出时修改内存。
+.IP
+注入动作是相互独立的。
+例如，只指定
+.BR signal =
+会投递信号，
+而不改变系统调用的结果，
+也不延迟它。
+类似地，只指定
+.BR error =
+会注入系统调用故障，
+而不添加信号或延迟。
+.IP
+如果 \fBsignal\fR=\,\fIsig\/\fR 选项与
+\fBerror\fR=\,\fIerrno\/\fR 或 \fBretval\fR=\,\fIvalue\/\fR 一起指定，
+那么故障或成功的注入与信号投递都会执行。
+.IP
+如果指定了 \fBsyscall\fR=\fIsyscall\fR 选项，
+就会注入给定的
+.IR syscall ，
+而不是默认的 \-1。
+指定的
+.I syscall
+必须没有副作用；
+目前只支持
+.B %pure
+集合中的系统调用。
+.IP
+除非指定了 \fBwhen\fR=\,\fIexpr\fR 子表达式，
+否则会对
+.I syscall_set
+中每个系统调用的每一次调用都进行注入。
+.IP
+子表达式的格式是：
+.RS 15
+.IP
+\fIfirst\/\fR[\fB..\fR\,\fIlast\/\fR][\fB+\fR[\,\fIstep\/\fR]]
+.RE
+.IP
+数字
+.I first
+表示范围内的第一次调用编号，
+数字
+.I last
+表示范围内的最后一次调用编号，
+.I step
+表示两次相继调用之间的步长。
+以下组合很有用：
+.RS
+.TP 18
+.I first
+只对
+.I syscall_set
+中每个系统调用的第
+.I first
+次调用注入。
+.TQ
+\fIfirst\/\fB..\fR\,\fIlast\fR
+对
+.I syscall_set
+中每个系统调用的第
+.I first
+次到第
+.I last
+次（含）调用注入。
+.TQ
+\fIfirst\/\fB+\fR
+从第
+.I first
+次开始，
+对
+.I syscall_set
+中每个系统调用的每一次调用注入。
+.TQ
+\fIfirst\/\fB+\fR\,\fIstep\fR
+对编号为
+.IR first 、
+.IR first + step 、
+.IR first + step + step
+等等的调用注入，
+针对
+.I syscall_set
+中的每个系统调用。
+.TQ
+\fIfirst\/\fB..\fR\,\fIlast\fB+\fR\,\fIstep\fR
+与前一种相同，
+但只考虑编号不超过
+.I last
+（含）的调用。
+.RE
+.IP
+例如，要让每第三次及之后的 chdir 系统调用以
+.B ENOENT
+失败，
+使用
+\fB\-\-inject\fR=\,\fIchdir\/\fR:\fBerror\fR=\,\fIENOENT\/\fR:\fBwhen\fR=\,\fI3\/\fB+\fR。
+.IP
+数字
+.I first
+和
+.I step
+的有效范围是 1..65535，
+数字
+.I last
+的有效范围是 1..65534。
+.IP
+一个注入表达式最多可以包含一个故障
+或返回值规格
+（即
+.BR error =
+或
+.BR retval =），
+以及最多一个
+.BR signal =
+规格。
+如果一个注入表达式包含多个
+.BR when =
+规格，
+最后一个优先。
+.IP
+对受注入影响的系统调用的计数，
+是按每个系统调用、每个被跟踪者分别进行的。
+.IP
+系统调用注入的规格可以与其他系统调用过滤选项组合，
+例如
+\fB\-P \fI/dev/urandom \fB\-\-inject\fR=\,\fIfile\/\fR:\fBerror\fR=\,\fIENOENT\fR。
+.TP
+\fB\-e\ inject\fR=\,\fIargs\/\fR
+这等价于 \fB\-\-inject\fR=\,\fIargs\/\fR。
+.TP
+\fB\-\-fault\fR=\,\fIsyscall_set\/\fR[:\fBerror\fR=\,\fIerrno\/\fR][:\fBwhen\fR=\,\fIexpr\/\fR]
+对指定的系统调用集合执行系统调用故障注入。
+.IP
+这是更通用的
+.BR \-\-inject =
+选项的简写，
+默认
+.I errno
+为
+.BR ENOSYS 。
+.TP
+\fB\-e\ fault\fR=\,\fIargs\/\fR
+这等价于 \fB\-\-fault\fR=\,\fIargs\/\fR。
+.SS "其他"
+.TP 12
+.B \-d
+.TQ
+.B \-\-debug
+在标准错误上显示
+.B strace
+自身的一些调试输出。
+.TP
+.B \-F
+这个选项已被弃用。
+它仅为向后兼容而保留，
+可能在未来的版本中被移除。
+使用多个
+.B \-F
+选项等价于单个
+.BR \-f 。
+如果与一个或多个
+.B \-f
+选项一起使用，
+这个选项会被完全忽略。
+.TP
+.B \-h
+.TQ
+.B \-\-help
+打印帮助摘要。
+.TP
+.B \-\-seccomp\-bpf
+尝试使用 seccomp-bpf
+（见
+.BR seccomp (2)）
+让内核仅在被跟踪的系统调用处停止被跟踪者。
+.IP
+除非同时指定
+.BR \-f / \-\-follow\-forks ，
+这个选项没有任何效果。
+.B \-\-seccomp\-bpf
+与
+.B \-\-syscall\-limit
+和
+.BR \-b / \-\-detach\-on
+选项不兼容。
+它也不适用于用
+.BR \-p / \-\-attach
+选项附加的进程。
+.IP
+尝试启用使用 seccomp-bpf 的系统调用过滤
+可能因各种原因失败，
+例如要过滤的系统调用太多、
+seccomp API 不可用，
+或者
+.B strace
+自身正在被跟踪。
+如果 seccomp-bpf 过滤器设置失败，
+.B strace
+会照常继续，
+在每个系统调用处停止被跟踪的进程。
+.IP
+当
+.B \-\-seccomp\-bpf
+被激活且没有使用
+.BR \-p / \-\-attach
+选项时，
+.B \-\-kill\-on\-exit
+选项也会被激活。
+.IP
+注意，
+在被跟踪者有另一个 seccomp 过滤器的情况下，
+如果该过滤器返回的动作值的优先级大于
+.BR SECCOMP_RET_TRACE ，
+.B strace \-\-seccomp\-bpf
+将不会收到通知。
+也就是说，
+如果另一个 seccomp 过滤器例如禁用了该系统调用
+或杀死了被跟踪者，
+那么
+.B strace \-\-seccomp\-bpf
+将完全不会意识到那次系统调用的调用。
+.TP
+.BR \-\-tips [=[[ id: ] \fIid\fR ],[[ format: ] \fIformat\fR ]]
+在退出前显示 strace 的提示、技巧和窍门。
+.I id
+可以是非负整数，
+用来打印某个特定的提示
+（注意：这些 ID 不保证稳定）。
+它也可以是
+.BR random （默认），
+在这种情况下打印一条随机提示。
+.I format
+可以是以下之一：
+.RS
+.TP 9
+.B none
+不打印提示。
+可用于覆盖之前的设置。
+.TQ
+.B compact
+以刚好能容纳全部文本的大小打印提示。
+.TQ
+.B full
+以其完整的风采打印提示。
+.RE
+.IP
+默认是
+.BR id:random,format:compact 。
+.TP
+.B \-V
+.TQ
+.B \-\-version
+打印
+.B strace
+的版本号和已启用可选功能的列表。
+超过某个阈值的多个此选项实例，
+往往会提高对施特劳斯（der Strauss）的觉察。
+.SS "时间规格格式说明"
+.PP
+时间值以十进制浮点数指定
+（格式为
+.BR strtod (3)
+可接受的格式），
+后面可选择跟一个后缀来表示时间单位：
+.B s
+（秒）、
+.B ms
+（毫秒）、
+.B us
+（微秒）或
+.B ns
+（纳秒）。
+如果没有指定后缀，
+该值默认以微秒为单位。
+.PP
+所描述的格式用于
+.BR \-O "、" \-\-inject = delay_enter " 和 " \-\-inject = delay_exit
+选项。
+.SH "诊断"
+当
+.I command
+退出时，
+.B strace
+以相同的退出状态退出。
+如果
+.I command
+被信号终止，
+.B strace
+会用相同的信号终止自己，
+这样
+.B strace
+就可以用作对调用它的父进程透明的包装进程。
+注意，
+被跟踪进程与其父进程之间的父子关系
+（信号停止通知、
+.BR getppid (2)
+的值等等）
+不会被保留，
+除非使用
+.BR \-D 。
+.LP
+当使用
+.B \-p
+而不带
+.I command
+时，
+.B strace
+的退出状态为零，
+除非没有进程被附加，
+或者在跟踪过程中发生了意外错误。
+.SH "setuid 安装"
+如果
+.B strace
+以 setuid 到 root 的方式安装，
+调用它的用户将能够附加到任何用户拥有的进程并跟踪它们。
+此外，
+setuid 和 setgid 程序将以正确的有效权限执行和被跟踪。
+由于这些能力只应授予拥有完整 root 权限的用户，
+把
+.B strace
+安装为 setuid 到 root，
+只有在其使用限于这类受信任用户时才是合适的。
+例如，
+可以安装一个特殊版本的
+.B strace ，
+其模式为 \&'rwsr\-x\-\-\-\&'，
+用户为
+.BR root ，
+组为
+.BR trace 。
+在这种配置下，
+只有作为
+.B trace
+组成员的受信任用户才能执行它。
+如果你使用这一功能，
+请记住也要为普通用户安装一个常规的、非 setuid 的
+.B strace
+版本。
+.SH "多重个性支持"
+在某些架构上，
+.B strace
+可以解码使用与其自身不同的
+应用程序二进制接口（ABI）的进程的系统调用。
+具体来说，
+除了解码原生 ABI 之外，
+.B strace
+还可以在以下架构上解码以下 ABI：
+.TP 18
+.B x86_64
+i386、x32 [1]；i386 [2]
+.TQ
+.B AArch64
+ARM 32 位 EABI
+.TQ
+.B "PowerPC 64 位 [3]"
+PowerPC 32 位
+.TQ
+.B s390x
+s390
+.TQ
+.B "SPARC 64 位"
+SPARC 32 位
+.TQ
+.B "TILE 64 位"
+TILE 32 位
+.RS 0
+.TP 5
+[1]
+当
+.B strace
+构建为 x86_64 应用程序时
+.TQ
+[2]
+当
+.B strace
+构建为 x32 应用程序时
+.TQ
+[3]
+仅大端
+.RE
+.PP
+这种支持是可选的，
+取决于在构建时生成和解析结构定义的能力。
+请参考
+.B strace \-V
+命令的输出，
+以确定你的
+.B strace
+构建支持哪些 ABI。
+在这一语境中，
+\&"非原生\&"指的是与
+.B strace
+正在使用的 ABI 不同的 ABI：
+.TP 15
+.B m32\-mpers
+.B strace
+可以跟踪并正确解码非原生的 32 位二进制文件。
+.TQ
+.B no\-m32\-mpers
+.B strace
+可以跟踪，
+但不能正确解码非原生的 32 位二进制文件。
+.TQ
+.B mx32\-mpers
+.B strace
+可以跟踪并正确解码非原生的 32-on-64 位二进制文件。
+.TQ
+.B no\-mx32\-mpers
+.B strace
+可以跟踪，
+但不能正确解码非原生的 32-on-64 位二进制文件。
+.PP
+如果输出中既没有
+.B m32\-mpers
+也没有
+.BR no\-m32\-mpers ，
+这意味着解码非原生 32 位二进制文件的支持
+不适用于该架构。
+.PP
+同样，
+如果输出中既没有
+.B mx32\-mpers
+也没有
+.BR no\-mx32\-mpers ，
+这意味着解码非原生 32-on-64 位二进制文件的支持
+不适用于该架构。
+.SH "注释"
+使用共享库的系统在加载它们时
+往往产生大量的跟踪输出。
+.LP
+把系统调用的输入和输出
+看作跨越用户/内核边界的数据流，
+是很有启发性的。
+由于用户空间和内核空间是分离且地址受保护的，
+有时可以把输入和输出用作命题，
+对进程行为做出演绎推断。
+.LP
+在某些情况下，
+一个系统调用会与文档描述的行为不同，
+或者有不同的名称。
+例如，
+底层的
+.BR faccessat (2)
+系统调用没有
+.I flags
+参数，
+而
+.BR setrlimit (2)
+库函数在现代（2.6.38+）内核上
+是使用
+.BR prlimit64 (2)
+系统调用实现的。
+这些不一致是系统调用接口的正常特征，
+由 C 库包装函数处理。
+.LP
+某些系统调用在不同的架构和个性中有不同的名称。
+在这些情况下，
+系统调用的过滤和打印使用与被跟踪者架构和个性的
+相应
+.BR __NR_ *
+内核宏相匹配的名称。
+这一通用规则有两个例外：
+ARM 系统调用
+.BR arm_fadvise64_64 (2)
+和 Xtensa 系统调用
+.BR xtensa_fadvise64_64 (2)
+会被过滤并打印为
+.BR fadvise64_64 (2)。
+.LP
+在 x32 ABI 上，
+某些系统调用是为 64 位进程准备的，
+但可以通过设置
+.B __X32_SYSCALL_BIT
+标志从 x32 调用。
+发生这种情况时，
+.B strace
+会用
+.B "#64"
+后缀来标示这些调用。
+一个例子是
+.BR readv (2)，
+它在 x86_64 上是 19 号系统调用，
+而它独立的 x32 对应物是 515 号系统调用。
+.LP
+在某些平台上，
+用
+.B \-p
+选项附加的进程，
+可能会从一个不可重启的系统调用收到一个虚假的
+.B EINTR
+错误。
+如果进程不尝试重启该调用，
+这会对进程产生不可预测的影响。
+理想情况下，
+所有系统调用都应该在
+.B strace
+附加时重启，
+使附加对被跟踪进程不可见，
+但少数系统调用不会。
+可以说，
+这种行为的每一个实例都是内核的 bug。
+.LP
+由于
+.B strace
+直接执行指定的
+.IR command ，
+而不使用 shell，
+缺少 shebang 行的脚本
+（例如 #!/bin/sh）
+会以
+.B ENOEXEC
+错误失败，
+即使 shell 本可以正确运行它们。
+建议手动提供一个 shell 作为
+.IR command ，
+并把脚本作为它的参数。
+.SH "缺陷"
+使用
+.I setuid
+位的程序在被跟踪时
+没有有效用户
+.SM ID
+权限。
+.LP
+被跟踪的进程运行得比未被跟踪的慢。
+性能影响可以通过使用
+.B \-\-seccomp\-bpf
+选项来缓解。
+.LP
+当跟踪一个
+.I command
+时，
+如果
+.B strace
+被中断信号
+（例如
+.RB CTRL-C ）
+终止，
+它的后代进程可能会留在运行状态。
+这可以通过使用
+.B \-\-kill\-on\-exit
+选项来防止，
+或者以隐含
+.B \-\-kill\-on\-exit
+的方式使用
+.B \-\-seccomp\-bpf
+选项来防止。
+.LP
+被跟踪的进程可以使用
+.B clone
+系统调用的
+.B CLONE_UNTRACED
+标志，
+创建一个不被 strace 跟踪的子进程。
+这破坏了
+.B \-\-seccomp\-bpf
+选项的一项保证，
+因为这个未被跟踪的子进程
+可能在 strace 终止后仍留有一个活动的 seccomp 过滤器。
+.SH "历史"
+最初的
+.B strace
+由 Paul Kranenburg 为 SunOS 编写，
+灵感来自它的
+.B trace
+工具。
+.B strace
+的 SunOS 版本被 Branko Lankester 移植到 Linux 并加以增强，
+他还编写了 Linux 内核支持。
+尽管 Paul 在 1992 年发布了
+.B strace
+2.5，
+Branko 的工作是基于 Paul 1991 年的
+.B strace
+1.5 版本。
+.PP
+1993 年，Rick Sladkey 接手了这个项目。
+他把用于 SunOS 的
+.B strace
+2.5 与用于 Linux 的
+.B strace
+第二个版本合并，
+添加了 SVR4 的
+.BR truss (1)
+的许多功能，
+并产出了一个能在两个平台上工作的
+.B strace
+版本。
+1994 年，Rick 把
+.B strace
+移植到 SVR4 和 Solaris，
+并编写了自动配置支持。
+1995 年，他把
+.B strace
+移植到 Irix
+（并且厌倦了以第三人称写自己）。
+.PP
+从 1996 年开始，
+.B strace
+由 Wichert Akkerman 维护。
+在他任职期间，
+.B strace
+的开发迁移到 CVS；
+引入了到 FreeBSD 和 Linux 上许多架构的移植
+（包括 ARM、IA-64、MIPS、PA-RISC、PowerPC、s390、SPARC）。
+.PP
+2002 年，
+.B strace
+维护的职责转移给了 Roland McGrath。
+从那时起，
+.B strace
+获得了对若干新 Linux 架构的支持
+（AMD64、s390x、SuperH），
+其中一些的双架构支持，
+并在 Linux 上获得了系统调用解码器的大量新增和改进；
+.B strace
+的开发在那段时间迁移到了
+.BR Git 。
+.PP
+自 2009 年以来，
+.B strace
+一直由 Dmitry Levin 积极维护。
+在此期间，
+.B strace
+获得了对 AArch64、ARC、AVR32、Blackfin、C-SKY、LoongArch、Meta、
+Nios II、OpenRISC 1000、RISC-V、Tile/TileGx 和 Xtensa 架构的支持。
+2012 年，
+对非 Linux 操作系统的无人维护且显然已损坏的支持被移除。
+同样在 2012 年，
+.B strace
+获得了对路径跟踪和文件描述符路径解码的支持。
+2014 年，
+添加了对栈跟踪打印的支持。
+2016 年，
+实现了系统调用篡改。
+.PP
+更多信息，
+请参考
+.B NEWS
+文件和
+.B strace
+仓库的提交日志。
+.SH "报告缺陷"
+.B strace
+的问题应报告给
+.UR mailto:strace\-devel@lists.strace.io
+.B strace
+邮件列表
+.UE 。
+.SH "相关命令"
+.BR strace\-log\-merge (1)、
+.BR ltrace (1)、
+.BR perf\-trace (1)、
+.BR trace\-cmd (1)、
+.BR time (1)、
+.BR ptrace (2)、
+.BR seccomp (2)、
+.BR syscall (2)、
+.BR proc (5)、
+.BR signal (7)
+.PP
+.UR https://strace.io/
+.B strace
+主页
+.UE
+.SH "作者"
+.B strace
+贡献者的完整列表可以在
+.B CREDITS
+文件中找到。
