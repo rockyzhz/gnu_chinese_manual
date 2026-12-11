@@ -1,0 +1,2980 @@
+.ll 140
+.TH IPTABLES-EXTENSIONS "9" "" "iptables 1.8.11" "系统管理命令"
+.SH "名称"
+iptables-extensions \- 标准 iptables 发行版中的扩展列表
+.SH "概述"
+\fBip6tables\fP [\fB\-m\fP \fIname\fP [\fImodule-options\fP...]]
+[\fB\-j\fP \fItarget-name\fP [\fItarget-options\fP...]
+.PP
+\fBiptables\fP [\fB\-m\fP \fIname\fP [\fImodule-options\fP...]]
+[\fB\-j\fP \fItarget-name\fP [\fItarget-options\fP...]
+.SH "匹配扩展"
+iptables 可以通过 \fB\-m\fP 或 \fB\-\-match\fP 选项使用扩展的包匹配模块，
+选项之后跟匹配模块名；此后，根据具体模块的不同，
+会有一批额外的命令行选项可用。一行中可以指定多个扩展匹配模块，
+在指定模块之后还可以使用 \fB\-h\fP 或 \fB\-\-help\fP 选项，
+获取针对该模块的帮助。扩展匹配模块按它们在规则中出现的顺序求值。
+.PP
+如果指定了 \fB\-p\fP 或 \fB\-\-protocol\fP，
+并且恰好遇到了未知选项，iptables 会尝试加载与该协议同名的匹配模块，
+以使该选项可用。
+.\" @MATCH@
+.SS "addrtype"
+本模块根据包的
+.B 地址类型
+进行匹配。地址类型在内核网络栈内部使用，
+把地址归入若干类别。各类别的确切定义取决于具体的三层协议。
+.PP
+可能的地址类型如下：
+.TP
+.BI "UNSPEC"
+未指定的地址（即 0.0.0.0）
+.TP
+.BI "UNICAST"
+单播地址
+.TP
+.BI "LOCAL"
+本地地址
+.TP
+.BI "BROADCAST"
+广播地址
+.TP
+.BI "ANYCAST"
+任播包
+.TP
+.BI "MULTICAST"
+组播地址
+.TP
+.BI "BLACKHOLE"
+黑洞地址
+.TP
+.BI "UNREACHABLE"
+不可达地址
+.TP
+.BI "PROHIBIT"
+被禁止的地址
+.TP
+.BI "THROW"
+FIXME
+.TP
+.BI "NAT"
+FIXME
+.TP
+.BI "XRESOLVE"
+.TP
+[\fB!\fP] \fB\-\-src\-type\fP \fItype\fP
+源地址属于给定类型时匹配
+.TP
+[\fB!\fP] \fB\-\-dst\-type\fP \fItype\fP
+目的地址属于给定类型时匹配
+.TP
+.BI "\-\-limit\-iface\-in"
+地址类型检查可以限定在包进入的接口上。
+本选项只在
+.BR PREROUTING 、
+.B INPUT
+和
+.B FORWARD
+链中有效。它不能与
+\fB\-\-limit\-iface\-out\fP
+选项同时指定。
+.TP
+\fB\-\-limit\-iface\-out\fP
+地址类型检查可以限定在包离开的接口上。
+本选项只在
+.BR POSTROUTING 、
+.B OUTPUT
+和
+.B FORWARD
+链中有效。它不能与
+\fB\-\-limit\-iface\-in\fP
+选项同时指定。
+.SS "ah（IPv6 特有）"
+本模块匹配 IPsec 包的认证头（Authentication Header）中的参数。
+.TP
+[\fB!\fP] \fB\-\-ahspi\fP \fIspi\fP[\fB:\fP\fIspi\fP]
+匹配 SPI。
+.TP
+[\fB!\fP] \fB\-\-ahlen\fP \fIlength\fP
+该头部的总长度，单位为字节（octet）。
+.TP
+\fB\-\-ahres\fP
+保留字段填零时匹配。
+.SS "ah（IPv4 特有）"
+本模块匹配 IPsec 包的认证头中的 SPI。
+.TP
+[\fB!\fP] \fB\-\-ahspi\fP \fIspi\fP[\fB:\fP\fIspi\fP]
+.SS "bpf"
+使用 Linux Socket Filter 进行匹配。
+需要给出 eBPF 对象的路径，
+或者十进制格式的 cBPF 程序。
+.TP
+\fB\-\-object\-pinned\fP \fIpath\fP
+传入一个已固定（pinned）的 eBPF 对象的路径。
+.PP
+应用程序通过 bpf() 系统调用和 BPF_PROG_LOAD 命令把 eBPF 程序加载进内核，
+并可用 BPF_OBJ_PIN 把它们固定在虚拟文件系统中。
+要在 iptables 中使用固定对象，先用下面的命令挂载 bpf 文件系统：
+.IP
+mount \-t bpf bpf ${BPF_MOUNT}
+.PP
+然后按路径把过滤器插入 iptables：
+.IP
+iptables \-A OUTPUT \-m bpf \-\-object\-pinned ${BPF_MOUNT}/{PINNED_PATH} \-j ACCEPT
+.TP
+\fB\-\-bytecode\fP \fIcode\fP
+传入 \fBnfbpf_compile\fP 工具生成的 BPF 字节码格式。
+.PP
+代码格式与 tcpdump \-ddd 命令的输出相似：
+一行存放指令条数，随后每条指令占一行。
+指令行的格式为十进制的 \(aqu16 u8 u8 u32\(aq。
+各字段依次编码操作、为真时的跳转偏移、为假时的跳转偏移，
+以及通用多用途字段 \(aqK\(aq。不支持注释。
+.PP
+例如，要只读取匹配 \(aqip proto 6\(aq 的包，
+插入以下内容（不带注释，也不带行尾空白）：
+.IP
+4               # number of instructions
+.br
+48 0 0 9        # load byte  ip\->proto
+.br
+21 0 1 6        # jump equal IPPROTO_TCP
+.br
+6 0 0 1         # return     pass (non-zero)
+.br
+6 0 0 0         # return     fail (zero)
+.PP
+可以用下面的命令把这个过滤器传给 bpf 匹配：
+.IP
+iptables \-A OUTPUT \-m bpf \-\-bytecode '4,48 0 0 9,21 0 1 6,6 0 0 1,6 0 0 0' \-j ACCEPT
+.PP
+或者，也可以调用 nfbpf_compile 工具。
+.IP
+iptables \-A OUTPUT \-m bpf \-\-bytecode "`nfbpf_compile RAW 'ip proto 6'`" \-j ACCEPT
+.PP
+或者使用 tcpdump \-ddd。这种情况下，
+要生成针对与 xtables 匹配相同数据链路类型的设备所用的 BPF。
+iptables 传入的是网络层以上的包，不带 MAC 层。
+请选择数据链路类型为 RAW 的设备，例如 tun 设备：
+.IP
+ip tuntap add tun0 mode tun
+.br
+ip link set tun0 up
+.br
+tcpdump \-ddd \-i tun0 ip proto 6
+.PP
+某个设备已知的数据链路类型列表，见 tcpdump \-L \-i $dev。
+.PP
+想进一步了解 BPF，可参阅 FreeBSD 的 bpf(4) 手册页。
+.SS "cgroup"
+.TP
+[\fB!\fP] \fB\-\-path\fP \fIpath\fP
+匹配 cgroup2 成员关系。
+每个套接字都与创建它的进程所属的 v2 cgroup 相关联。
+本选项匹配来自或去往指定路径子层次中所有套接字的包。
+路径应相对于 cgroup2 层次的根目录给出。
+.TP
+[\fB!\fP] \fB\-\-cgroup\fP \fIclassid\fP
+匹配 cgroup net_cls 的 classid。
+classid 是通过 cgroup net_cls 控制器设置的标记。
+本选项不能与 \-\-path 同时使用。
+.PP
+例：
+.IP
+iptables \-A OUTPUT \-p tcp \-\-sport 80 \-m cgroup ! \-\-path service/http\-server \-j DROP
+.IP
+iptables \-A OUTPUT \-p tcp \-\-sport 80 \-m cgroup ! \-\-cgroup 1
+\-j DROP
+.PP
+\fB重要\fP：在 INPUT 链中使用时，cgroup 匹配器目前功能有限，
+也就是说，它只会匹配那些经早期套接字分发（early socket demuxing）
+为本地套接字处理的包。因此，除非充分理解其影响，
+否则不建议在 INPUT 链上作一般用途使用。
+.PP
+自 Linux 3.14 起可用。
+.SS "cluster"
+允许在不使用负载均衡器的情况下，
+部署网关与后端分担负载的集群。
+.PP
+本匹配要求所有节点都能看到相同的包。
+于是，cluster 匹配根据以下选项判断本节点是否需要处理某个包：
+.TP
+\fB\-\-cluster\-total\-nodes\fP \fInum\fP
+设置集群中的节点总数。
+.TP
+[\fB!\fP] \fB\-\-cluster\-local\-node\fP \fInum\fP
+设置本地节点的编号 ID。
+.TP
+[\fB!\fP] \fB\-\-cluster\-local\-nodemask\fP \fImask\fP
+设置本地节点编号 ID 的掩码。可以用本选项代替
+\fB\-\-cluster\-local\-node\fP。
+.TP
+\fB\-\-cluster\-hash\-seed\fP \fIvalue\fP
+设置 Jenkins 哈希的种子值。
+.PP
+例：
+.IP
+iptables \-A PREROUTING \-t mangle \-i eth1 \-m cluster
+\-\-cluster\-total\-nodes 2 \-\-cluster\-local\-node 1
+\-\-cluster\-hash\-seed 0xdeadbeef
+\-j MARK \-\-set\-mark 0xffff
+.IP
+iptables \-A PREROUTING \-t mangle \-i eth2 \-m cluster
+\-\-cluster\-total\-nodes 2 \-\-cluster\-local\-node 1
+\-\-cluster\-hash\-seed 0xdeadbeef
+\-j MARK \-\-set\-mark 0xffff
+.IP
+iptables \-A PREROUTING \-t mangle \-i eth1
+\-m mark ! \-\-mark 0xffff \-j DROP
+.IP
+iptables \-A PREROUTING \-t mangle \-i eth2
+\-m mark ! \-\-mark 0xffff \-j DROP
+.PP
+再用下面的命令让所有节点都能看到相同的包：
+.IP
+ip maddr add 01:00:5e:00:01:01 dev eth1
+.IP
+ip maddr add 01:00:5e:00:01:02 dev eth2
+.IP
+arptables \-A OUTPUT \-o eth1 \-\-h\-length 6
+\-j mangle \-\-mangle\-mac\-s 01:00:5e:00:01:01
+.IP
+arptables \-A INPUT \-i eth1 \-\-h\-length 6
+\-\-destination\-mac 01:00:5e:00:01:01
+\-j mangle \-\-mangle\-mac\-d 00:zz:yy:xx:5a:27
+.IP
+arptables \-A OUTPUT \-o eth2 \-\-h\-length 6
+\-j mangle \-\-mangle\-mac\-s 01:00:5e:00:01:02
+.IP
+arptables \-A INPUT \-i eth2 \-\-h\-length 6
+\-\-destination\-mac 01:00:5e:00:01:02
+\-j mangle \-\-mangle\-mac\-d 00:zz:yy:xx:5a:27
+.PP
+\fB注\fP：上面的 arptables 命令使用主流语法。
+如果使用某些 RedHat、CentOS 和 Fedora 版本附带的 arptables-jf，
+会遇到语法错误。因此需要把这些命令改写成 arptables-jf 的语法，
+才能正常工作。
+.PP
+对于 TCP 连接，必须禁用 pickup 设施，
+以免把回复方向进来的 TCP ACK 包误标为有效。
+.IP
+echo 0 > /proc/sys/net/netfilter/nf_conntrack_tcp_loose
+.SS "comment"
+允许给任意规则添加注释（最多 256 个字符）。
+.TP
+\fB\-\-comment\fP \fIcomment\fP
+.TP
+例：
+iptables \-A INPUT \-i eth1 \-m comment \-\-comment "my local LAN"
+.SS "connbytes"
+按连接（或构成连接的两个流之一）至今传输的字节数或包数，
+或者按每包平均字节数进行匹配。
+.PP
+计数器为 64 位，因此预计不会溢出 ;)
+.PP
+其主要用途是检测长时间持续的下载，
+并给它们打上标记，以便在流量控制中按较低优先级带宽调度。
+.PP
+每条连接已传输的字节数也可以通过
+`conntrack \-L` 查看，并可经 ctnetlink 访问。
+.PP
+注意，对于没有记账信息的连接，本匹配永远返回假。
+\(aqnet.netfilter.nf_conntrack_acct\(aq sysctl 标志控制
+\fB新\fP连接是否进行字节/包计数。翻转该 sysctl 标志时，
+已有连接流不会获得或失去记账结构。
+.TP
+[\fB!\fP] \fB\-\-connbytes\fP \fIfrom\fP[\fB:\fP\fIto\fP]
+匹配连接中包数/字节数/平均包长大于 FROM 且小于 TO 的包
+（单位为字节/包）。省略 TO 时只检查 FROM。
+\(aq!\(aq 用于匹配不落在该范围内的包。
+.TP
+\fB\-\-connbytes\-dir\fP {\fBoriginal\fP|\fBreply\fP|\fBboth\fP}
+考虑哪些包
+.TP
+\fB\-\-connbytes\-mode\fP {\fBpackets\fP|\fBbytes\fP|\fBavgpkt\fP}
+检查包的数量、已传输的字节数，
+还是至今收到的所有包的平均大小（字节）。
+注意，当 \(aqboth\(aq 与 \(aqavgpkt\(aq 同时使用，
+且数据（主要）只朝一个方向流动时（例如 HTTP），
+平均包长约为实际数据包长的一半。
+.TP
+例：
+iptables .. \-m connbytes \-\-connbytes 10000:100000 \-\-connbytes\-dir both \-\-connbytes\-mode bytes ...
+.SS "connlabel"
+本模块匹配连接上的 connlabel，或给连接添加 connlabel。
+connlabel 与 connmark 类似，但标签是按位组织的；
+即所有标签可以同时附在一条流上。
+目前最多支持 128 个不同的标签。
+.TP
+[\fB!\fP] \fB\-\-label\fP \fBname\fP
+连接上已设置标签 \fBname\fP 时匹配。
+除了名称（会被翻译为数字，见下面的示例）之外，
+也可以直接使用数字。使用数字时总会覆盖 connlabel.conf。
+.TP
+\fB\-\-set\fP
+如果连接上尚未设置该标签，就设置它。
+注意，设置标签可能会失败。
+这是因为内核在连接创建时分配连接跟踪标签的存储区，
+且只预留连接创建时已存在的规则集所需的内存量。
+在这种情况下，匹配会失败
+（若 \fB\-\-label\fP 选项被取反，则会成功）。
+.PP
+本匹配依赖 libnetfilter_conntrack 1.0.4 或更高版本。
+标签翻译通过 \fB/etc/xtables/connlabel.conf\fP 配置文件完成。
+.PP
+例：
+.IP
+.nf
+0	eth0\-in
+1	eth0\-out
+2	ppp\-in
+3	ppp\-out
+4	bulk\-traffic
+5	interactive
+.fi
+.PP
+.SS "connlimit"
+允许限制每个客户 IP 地址（或客户地址块）
+到服务器的并行连接数。
+.TP
+\fB\-\-connlimit\-upto\fP \fIn\fP
+已有连接数小于或等于 \fIn\fP 时匹配。
+.TP
+\fB\-\-connlimit\-above\fP \fIn\fP
+已有连接数大于 \fIn\fP 时匹配。
+.TP
+\fB\-\-connlimit\-mask\fP \fIprefix_length\fP
+按前缀长度对主机分组。对于 IPv4，
+这必须是 0 到 32 之间（含）的数字；对于 IPv6，在 0 到 128 之间。
+未指定时，使用适用于该协议的最大前缀长度。
+.TP
+\fB\-\-connlimit\-saddr\fP
+把限制施加在源地址组上。未指定 \-\-connlimit\-daddr 时，
+这就是默认行为。
+.TP
+\fB\-\-connlimit\-daddr\fP
+把限制施加在目的地址组上。
+.PP
+例：
+.IP \(bu 4
+允许每台客户主机 2 条 telnet 连接：
+.br
+iptables \-A INPUT \-p tcp \-\-syn \-\-dport 23 \-m connlimit \-\-connlimit\-above 2 \-j REJECT
+.IP \(bu 4
+也可以反过来匹配：
+.br
+iptables \-A INPUT \-p tcp \-\-syn \-\-dport 23 \-m connlimit \-\-connlimit\-upto 2 \-j ACCEPT
+.IP \(bu 4
+把每个 C 类大小的源网络（24 位掩码）
+的并行 HTTP 请求数限制为 16：
+.br
+iptables \-p tcp \-\-syn \-\-dport 80 \-m connlimit \-\-connlimit\-above 16
+\-\-connlimit\-mask 24 \-j REJECT
+.IP \(bu 4
+把链路本地网络（IPv6）的并行 HTTP 请求数限制为 16：
+.br
+ip6tables \-p tcp \-\-syn \-\-dport 80 \-s fe80::/64 \-m connlimit \-\-connlimit\-above
+16 \-\-connlimit\-mask 64 \-j REJECT
+.IP \(bu 4
+限制到某台特定主机的连接数：
+.br
+ip6tables \-p tcp \-\-syn \-\-dport 49152:65535 \-d 2001:db8::1 \-m connlimit
+\-\-connlimit\-above 100 \-j REJECT
+.SS "connmark"
+本模块匹配与连接关联的 netfilter 标记字段
+（可用下面的 \fBCONNMARK\fP 目标来设置）。
+.TP
+[\fB!\fP] \fB\-\-mark\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+匹配连接中标记值等于给定值的包
+（若指定了掩码，会先与标记做逻辑与，再进行比较）。
+.SS "conntrack"
+本模块与连接跟踪结合使用，
+可以访问当前包/连接的连接跟踪状态。
+.TP
+[\fB!\fP] \fB\-\-ctstate\fP \fIstatelist\fP
+\fIstatelist\fP 是要匹配的连接状态的逗号分隔列表。
+可能的状态列在下面。
+.TP
+[\fB!\fP] \fB\-\-ctproto\fP \fIl4proto\fP
+要匹配的四层协议（按编号或名称）
+.TP
+[\fB!\fP] \fB\-\-ctorigsrc\fP \fIaddress\fP[\fB/\fP\fImask\fP]
+.TP
+[\fB!\fP] \fB\-\-ctorigdst\fP \fIaddress\fP[\fB/\fP\fImask\fP]
+.TP
+[\fB!\fP] \fB\-\-ctreplsrc\fP \fIaddress\fP[\fB/\fP\fImask\fP]
+.TP
+[\fB!\fP] \fB\-\-ctrepldst\fP \fIaddress\fP[\fB/\fP\fImask\fP]
+按原始/回复方向的源/目的地址匹配
+.TP
+[\fB!\fP] \fB\-\-ctorigsrcport\fP \fIport\fP[\fB:\fP\fIport\fP]
+.TP
+[\fB!\fP] \fB\-\-ctorigdstport\fP \fIport\fP[\fB:\fP\fIport\fP]
+.TP
+[\fB!\fP] \fB\-\-ctreplsrcport\fP \fIport\fP[\fB:\fP\fIport\fP]
+.TP
+[\fB!\fP] \fB\-\-ctrepldstport\fP \fIport\fP[\fB:\fP\fIport\fP]
+按原始/回复方向的源/目的端口（TCP/UDP 等）或 GRE 键匹配。
+端口范围匹配只在 2.6.38 以上的内核版本中受支持。
+.TP
+[\fB!\fP] \fB\-\-ctstatus\fP \fIstatelist\fP
+\fIstatuslist\fP 是要匹配的连接状态标志的逗号分隔列表。
+可能的状态标志列在下面。
+.TP
+[\fB!\fP] \fB\-\-ctexpire\fP \fItime\fP[\fB:\fP\fItime\fP]
+按剩余存活时间（秒）匹配给定的值或值范围（包含端点）
+.TP
+\fB\-\-ctdir\fP {\fBORIGINAL\fP|\fBREPLY\fP}
+匹配朝指定方向流动的包。
+若完全未指定本标志，则匹配两个方向的包。
+.PP
+\fB\-\-ctstate\fP 的状态：
+.TP
+\fBINVALID\fP
+该包不与任何已知连接关联。
+.TP
+\fBNEW\fP
+该包已开启一条新连接，
+或者与一条尚未在两个方向上都见到包的连接关联。
+.TP
+\fBESTABLISHED\fP
+该包与一条已在两个方向上都见到包的连接关联。
+.TP
+\fBRELATED\fP
+该包正在开启一条新连接，
+但与一条已有连接相关联，例如 FTP 数据传输或 ICMP 错误。
+.TP
+\fBUNTRACKED\fP
+该包完全未被跟踪，这发生在你在 raw 表中
+用 \-j CT \-\-notrack 显式取消跟踪时。
+.TP
+\fBSNAT\fP
+一个虚拟状态，当原始源地址与回复目的地址不同时匹配。
+.TP
+\fBDNAT\fP
+一个虚拟状态，当原始目的地址与回复源地址不同时匹配。
+.PP
+\fB\-\-ctstatus\fP 的状态标志：
+.TP
+\fBNONE\fP
+以下各项皆无。
+.TP
+\fBEXPECTED\fP
+这是一条预期中的连接（即某个连接跟踪助手已将其建立）。
+.TP
+\fBSEEN_REPLY\fP
+连接跟踪已在两个方向上都见到包。
+.TP
+\fBASSURED\fP
+连接跟踪条目永远不应被提前过期。
+.TP
+\fBCONFIRMED\fP
+连接已确认：发起包已离开本机。
+.SS "cpu"
+.TP
+[\fB!\fP] \fB\-\-cpu\fP \fInumber\fP
+匹配处理该包的 cpu。cpu 编号从 0 到 NR_CPUS\-1。
+可与 RPS（Remote Packet Steering，远程包调度）或多队列网卡配合使用，
+把网络流量分散到不同的队列上。
+.PP
+例：
+.PP
+iptables \-t nat \-A PREROUTING \-p tcp \-\-dport 80 \-m cpu \-\-cpu 0 
+\-j REDIRECT \-\-to\-ports 8080
+.PP
+iptables \-t nat \-A PREROUTING \-p tcp \-\-dport 80 \-m cpu \-\-cpu 1 
+\-j REDIRECT \-\-to\-ports 8081
+.PP
+自 Linux 2.6.36 起可用。
+.SS "dccp"
+.TP
+[\fB!\fP] \fB\-\-source\-port\fP,\fB\-\-sport\fP \fIport\fP[\fB:\fP\fIport\fP]
+.TP
+[\fB!\fP] \fB\-\-destination\-port\fP,\fB\-\-dport\fP \fIport\fP[\fB:\fP\fIport\fP]
+.TP
+[\fB!\fP] \fB\-\-dccp\-types\fP \fImask\fP
+DCCP 包类型属于 \(aqmask\(aq 之一时匹配。
+\(aqmask\(aq 是包类型的逗号分隔列表。包类型有：
+.BR "REQUEST RESPONSE DATA ACK DATAACK CLOSEREQ CLOSE RESET SYNC SYNCACK INVALID" 。
+.TP
+[\fB!\fP] \fB\-\-dccp\-option\fP \fInumber\fP
+设置了 DCCP 选项时匹配。
+.SS "devgroup"
+匹配包的入站/出站接口所属的设备组。
+.TP
+[\fB!\fP] \fB\-\-src\-group\fP \fIname\fP
+匹配入站设备的设备组
+.TP
+[\fB!\fP] \fB\-\-dst\-group\fP \fIname\fP
+匹配出站设备的设备组
+.SS "dscp"
+本模块匹配 IP 头 TOS 字段内的 6 位 DSCP 字段。
+DSCP 已在 IETF 中取代 TOS。
+.TP
+[\fB!\fP] \fB\-\-dscp\fP \fIvalue\fP
+按数值（十进制或十六进制）匹配，范围为 0\(en63。
+.TP
+[\fB!\fP] \fB\-\-dscp\-class\fP \fIclass\fP
+匹配 DiffServ 类别。该值可以是 BE、EF、AFxx 或 CSx 类别中的任意一个，
+随后会转换为其对应的数值。
+.SS "dst（IPv6 特有）"
+本模块匹配 Destination Options 头中的参数
+.TP
+[\fB!\fP] \fB\-\-dst\-len\fP \fIlength\fP
+该头部的总长度，单位为字节（octet）。
+.TP
+\fB\-\-dst\-opts\fP \fItype\fP[\fB:\fP\fIlength\fP][\fB,\fP\fItype\fP[\fB:\fP\fIlength\fP]...]
+选项的数值类型，以及选项数据的长度（字节）。
+.SS "ecn"
+本模块允许匹配 IPv4/IPv6 头和 TCP 头的 ECN 位。
+ECN 是 RFC3168 规定的显式拥塞通知（Explicit Congestion Notification）机制
+.TP
+[\fB!\fP] \fB\-\-ecn\-tcp\-cwr\fP
+TCP ECN CWR（Congestion Window Received，拥塞窗口已收到）位被置位时匹配。
+.TP
+[\fB!\fP] \fB\-\-ecn\-tcp\-ece\fP
+TCP ECN ECE（ECN Echo，ECN 回显）位被置位时匹配。
+.TP
+[\fB!\fP] \fB\-\-ecn\-ip\-ect\fP \fInum\fP
+匹配特定的 IPv4/IPv6 ECT（ECN-Capable Transport，支持 ECN 的传输）。
+必须指定一个 \(aq0\(aq 到 \(aq3\(aq 之间的数字。
+.SS "esp"
+本模块匹配 IPsec 包的 ESP 头中的 SPI。
+.TP
+[\fB!\fP] \fB\-\-espspi\fP \fIspi\fP[\fB:\fP\fIspi\fP]
+.SS "eui64（IPv6 特有）"
+本模块匹配无状态自动配置的 IPv6 地址的 EUI-64 部分。
+它把从以太网帧源 MAC 地址导出的 EUI-64
+与 IPv6 源地址的低 64 位作比较。但不比较
+\(aqUniversal/Local\(aq 位。本模块不匹配其他链路层帧，
+且只在
+.BR PREROUTING 、
+.BR INPUT
+和
+.BR FORWARD
+链中有效。
+.SS "frag（IPv6 特有）"
+本模块匹配 Fragment 头中的参数。
+.TP
+[\fB!\fP] \fB\-\-fragid\fP \fIid\fP[\fB:\fP\fIid\fP]
+匹配给定的 Identification（标识）或其范围。
+.TP
+[\fB!\fP] \fB\-\-fraglen\fP \fIlength\fP
+本选项不能与 2.6.10 或更高版本的内核一起使用。
+Fragment 头的长度是静态的，本选项没有意义。
+.TP
+\fB\-\-fragres\fP
+保留字段填零时匹配。
+.TP
+\fB\-\-fragfirst\fP
+匹配第一个分片。
+.TP
+\fB\-\-fragmore\fP
+还有更多分片时匹配。
+.TP
+\fB\-\-fraglast\fP
+这是最后一个分片时匹配。
+.SS "hashlimit"
+\fBhashlimit\fP 使用哈希桶来表达速率限制匹配（类似
+\fBlimit\fP 匹配），用\fB一条\fP iptables 规则对一组连接
+做限速。分组可按主机组（源地址和/或目标地址）和/或按端口进行。
+它可以表达“每组每时间量子 \fIN\fP 个包”或“每秒 \fIN\fP 字节”
+（示例见下）。
+.PP
+必须给出一个哈希限制选项（\fB\-\-hashlimit\-upto\fP、
+\fB\-\-hashlimit\-above\fP）和 \fB\-\-hashlimit\-name\fP。
+.TP
+\fB\-\-hashlimit\-upto\fP \fIamount\fP[\fB/second\fP|\fB/minute\fP|\fB/hour\fP|\fB/day\fP]
+若速率低于或等于 \fIamount\fP/量子则匹配。可用数字指定，
+可带可选的时间量子后缀（默认为 3/hour），
+也可用 \fIamount\fPb/second（每秒字节数）指定。
+.TP
+\fB\-\-hashlimit\-above\fP \fIamount\fP[\fB/second\fP|\fB/minute\fP|\fB/hour\fP|\fB/day\fP]
+若速率高于 \fIamount\fP/量子则匹配。
+.TP
+\fB\-\-hashlimit\-burst\fP \fIamount\fP
+初始最多可匹配的包数：每当未达到上述限制时，该数加一回充，
+最高不超过此数；默认为 5。请求按字节计速率匹配时，
+此选项指定可超出给定速率的字节数。此选项应谨慎使用 \(em
+条目过期时，突发值也会重置。
+.TP
+\fB\-\-hashlimit\-mode\fP {\fBsrcip\fP|\fBsrcport\fP|\fBdstip\fP|\fBdstport\fP}\fB,\fP...
+以逗号分隔的、需纳入考量的对象列表。若未给出
+\-\-hashlimit\-mode 选项，hashlimit 的行为类似 limit，
+但要付出哈希维护的开销。
+.TP
+\fB\-\-hashlimit\-srcmask\fP \fIprefix\fP
+使用 \-\-hashlimit\-mode srcip 时，遇到的所有源地址将按给定的
+前缀长度分组，生成的子网将受 hashlimit 约束。
+\fIprefix\fP 必须在 0 到 32 之间（含两端）。注意，
+\-\-hashlimit\-srcmask 0 基本上与在 \-\-hashlimit\-mode 中
+不指定 srcip 效果相同，但技术上开销更大。
+.TP
+\fB\-\-hashlimit\-dstmask\fP \fIprefix\fP
+与 \-\-hashlimit\-srcmask 类似，但针对目标地址。
+.TP
+\fB\-\-hashlimit\-name\fP \fIfoo\fP
+/proc/net/ipt_hashlimit/foo 条目的名称。
+.TP
+\fB\-\-hashlimit\-htable\-size\fP \fIbuckets\fP
+哈希表的桶数。
+.TP
+\fB\-\-hashlimit\-htable\-max\fP \fIentries\fP
+哈希中的最大条目数。
+.TP
+\fB\-\-hashlimit\-htable\-expire\fP \fImsec\fP
+哈希条目在多少毫秒后过期。
+.TP
+\fB\-\-hashlimit\-htable\-gcinterval\fP \fImsec\fP
+垃圾回收间隔为多少毫秒。
+.TP
+\fB\-\-hashlimit\-rate\-match\fP
+对流进行分类而非限速。其作用类似一个真/假匹配，
+判断速率是否高于/低于某个数值。
+.TP
+\fB\-\-hashlimit\-rate\-interval\fP \fIsec\fP
+可与 \-\-hashlimit\-rate\-match 一起使用，
+指定速率采样的间隔。
+.PP
+示例：
+.TP
+按源主机匹配
+“192.168.0.0/16 中每台主机每秒 1000 个包” =>
+\-s 192.168.0.0/16 \-\-hashlimit\-mode srcip \-\-hashlimit\-upto 1000/sec
+.TP
+按源端口匹配
+“192.168.1.1 的每项服务每秒 100 个包” =>
+\-s 192.168.1.1 \-\-hashlimit\-mode srcport \-\-hashlimit\-upto 100/sec
+.TP
+按子网匹配
+“10.0.0.0/8 中每个 /28 子网（每组 8 个地址）每分钟 10000 个包” =>
+\-s 10.0.0.0/8 \-\-hashlimit\-mask 28 \-\-hashlimit\-upto 10000/min
+.TP
+按每秒字节数匹配
+“超过 512kbyte/s 的流” =>
+\-\-hashlimit\-mode srcip,dstip,srcport,dstport \-\-hashlimit\-above 512kb/s
+.TP
+按每秒字节数匹配
+“超过 512kbyte/s 的主机，但允许最多 1 兆字节不匹配”
+\-\-hashlimit\-mode dstip \-\-hashlimit\-above 512kb/s \-\-hashlimit\-burst 1mb
+.SS "hbh（IPv6 特有）"
+此模块匹配逐跳选项（Hop-by-Hop Options）头部的参数。
+.TP
+[\fB!\fP] \fB\-\-hbh\-len\fP \fIlength\fP
+此头部的总长度，单位为字节（octet）。
+.TP
+\fB\-\-hbh\-opts\fP \fItype\fP[\fB:\fP\fIlength\fP][\fB,\fP\fItype\fP[\fB:\fP\fIlength\fP]...]
+选项的数字类型以及选项数据长度（单位为字节）。
+.SS "helper"
+此模块匹配与某个特定连接跟踪辅助模块（conntrack helper）相关的包。
+.TP
+[\fB!\fP] \fB\-\-helper\fP \fIstring\fP
+匹配与指定连接跟踪辅助模块相关的包。
+.RS
+.PP
+string 可为 “ftp”，表示与默认端口上 FTP 会话相关的包。
+对于其他端口，在值后追加 \-\-portnr，例如 “ftp\-2121”。
+.PP
+其他连接跟踪辅助模块适用同样的规则。
+.RE
+.SS "hl（IPv6 特有）"
+此模块匹配 IPv6 头部中的跳数限制（Hop Limit）字段。
+.TP
+[\fB!\fP] \fB\-\-hl\-eq\fP \fIvalue\fP
+若跳数限制等于 \fIvalue\fP 则匹配。
+.TP
+\fB\-\-hl\-lt\fP \fIvalue\fP
+若跳数限制小于 \fIvalue\fP 则匹配。
+.TP
+\fB\-\-hl\-gt\fP \fIvalue\fP
+若跳数限制大于 \fIvalue\fP 则匹配。
+.SS "icmp（IPv4 特有）"
+指定了 \(aq\-\-protocol icmp\(aq 时可使用此扩展。
+它提供以下选项：
+.TP
+[\fB!\fP] \fB\-\-icmp\-type\fP {\fItype\fP[\fB/\fP\fIcode\fP]|\fItypename\fP}
+允许指定 ICMP 类型，可以是数字形式的 ICMP 类型、类型/代码对，
+或由以下命令列出的 ICMP 类型名之一：
+.nf
+ iptables \-p icmp \-h
+.fi
+.SS "icmp6（IPv6 特有）"
+指定了 \(aq\-\-protocol ipv6\-icmp\(aq 或
+\(aq\-\-protocol icmpv6\(aq 时可使用此扩展。它提供以下选项：
+.TP
+[\fB!\fP] \fB\-\-icmpv6\-type\fP \fItype\fP[\fB/\fP\fIcode\fP]|\fItypename\fP
+允许指定 ICMPv6 类型，可以是数字形式的 ICMPv6
+.IR type ，
+.IR type
+与
+.IR code ，
+或由以下命令列出的 ICMPv6 类型名之一：
+.nf
+ ip6tables \-p ipv6\-icmp \-h
+.fi
+.SS "iprange"
+匹配给定的任意 IP 地址范围。
+.TP
+[\fB!\fP] \fB\-\-src\-range\fP \fIfrom\fP[\fB\-\fP\fIto\fP]
+匹配源 IP 在指定范围内。
+.TP
+[\fB!\fP] \fB\-\-dst\-range\fP \fIfrom\fP[\fB\-\fP\fIto\fP]
+匹配目标 IP 在指定范围内。
+.SS "ipv6header（IPv6 特有）"
+此模块匹配 IPv6 扩展头部和/或上层头部。
+.TP
+\fB\-\-soft\fP
+若包包含以 \fB\-\-header\fP 指定的头部中的\fB任意\fP一个则匹配。
+.TP
+[\fB!\fP] \fB\-\-header\fP \fIheader\fP[\fB,\fP\fIheader\fP...]
+匹配恰好包含全部指定头部的包。被 ESP 头部封装的头部
+不在匹配范围内。可用的 \fIheader\fP 类型有：
+.TP
+\fBhop\fP|\fBhop\-by\-hop\fP
+逐跳选项（Hop-by-Hop Options）头部
+.TP
+\fBdst\fP
+目标选项（Destination Options）头部
+.TP
+\fBroute\fP
+路由（Routing）头部
+.TP
+\fBfrag\fP
+分片（Fragment）头部
+.TP
+\fBauth\fP
+认证（Authentication）头部
+.TP
+\fBesp\fP
+封装安全载荷（Encapsulating Security Payload）头部
+.TP
+\fBnone\fP
+无下一头部（No Next header），即 IPv6 头部或任一 IPv6
+扩展头部的 \(aqNext Header\(aq 字段为 59 时匹配
+.TP
+\fBprot\fP
+匹配任意上层协议头部。也可使用 /etc/protocols 中的协议名
+和数值。数值 255 等同于 \fBprot\fP。
+.SS "ipvs"
+匹配 IPVS 连接属性。
+.TP
+[\fB!\fP] \fB\-\-ipvs\fP
+包属于某个 IPVS 连接
+.TP
+以下任一选项都蕴含 \-\-ipvs（即使被取反）
+.TP
+[\fB!\fP] \fB\-\-vproto\fP \fIprotocol\fP
+要匹配的 VIP 协议；可用编号或名称，例如 “tcp”
+.TP
+[\fB!\fP] \fB\-\-vaddr\fP \fIaddress\fP[\fB/\fP\fImask\fP]
+要匹配的 VIP 地址
+.TP
+[\fB!\fP] \fB\-\-vport\fP \fIport\fP
+要匹配的 VIP 端口；可用编号或名称，例如 “http”
+.TP
+\fB\-\-vdir\fP {\fBORIGINAL\fP|\fBREPLY\fP}
+包的流向
+.TP
+[\fB!\fP] \fB\-\-vmethod\fP {\fBGATE\fP|\fBIPIP\fP|\fBMASQ\fP}
+所用的 IPVS 转发方法
+.TP
+[\fB!\fP] \fB\-\-vportctl\fP \fIport\fP
+要匹配的控制连接的 VIP 端口，例如 FTP 的 21
+.SS "length"
+此模块将包的三层载荷长度（例如四层包）与某个特定值
+或值范围相匹配。
+.TP
+[\fB!\fP] \fB\-\-length\fP \fIlength\fP[\fB:\fP\fIlength\fP]
+.SS "limit"
+此模块使用令牌桶过滤器以受限速率进行匹配。
+使用此扩展的规则将在达到该限制之前持续匹配。它可与
+.B LOG
+目标组合使用，以实现受限日志记录，例如。
+.PP
+xt_limit 不支持取反 \(em 这种情况下必须使用
+\-m hashlimit ! \-\-hashlimit \fIrate\fP，
+并省略 \-\-hashlimit\-mode。
+.TP
+\fB\-\-limit\fP \fIrate\fP[\fB/second\fP|\fB/minute\fP|\fB/hour\fP|\fB/day\fP]
+最大平均匹配速率：以数字指定，可带可选的 \(aq/second\(aq、
+\(aq/minute\(aq、\(aq/hour\(aq 或 \(aq/day\(aq 后缀；
+默认为 3/hour。
+.TP
+\fB\-\-limit\-burst\fP \fInumber\fP
+初始最多可匹配的包数：每当未达到上述限制时，该数加一回充，
+最高不超过此数；默认为 5。
+.SS "mac"
+.TP
+[\fB!\fP] \fB\-\-mac\-source\fP \fIaddress\fP
+匹配源 MAC 地址。必须为 XX:XX:XX:XX:XX:XX 形式。
+注意，这仅对来自以太网设备并进入
+.BR PREROUTING ,
+.B FORWARD
+或
+.B INPUT
+链的包有意义。
+.SS "mark"
+此模块匹配与包关联的 netfilter 标记字段（可用下面的
+.B MARK
+目标设置）。
+.TP
+[\fB!\fP] \fB\-\-mark\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+匹配具有给定无符号标记值的包（若指定了 \fImask\fP，
+则在比较前先将其与 \fImask\fP 做逻辑与运算）。
+.SS "mh（IPv6 特有）"
+指定了 \(aq\-\-protocol ipv6\-mh\(aq 或
+\(aq\-\-protocol mh\(aq 时会加载此扩展。它提供以下选项：
+.TP
+[\fB!\fP] \fB\-\-mh\-type\fP \fItype\fP[\fB:\fP\fItype\fP]
+允许指定移动性头部（Mobility Header，MH）类型，
+可以是数字形式的 MH
+.IR type 、
+.IR type
+区间，或由以下命令列出的 MH 类型名之一：
+.nf
+ ip6tables \-p mh \-h
+.fi
+.SS "multiport"
+此模块匹配一组源端口或目标端口。最多可指定 15 个端口。
+端口范围（port:port）计为两个端口。它只能与以下协议之一
+配合使用：
+\fBtcp\fP、\fBudp\fP、\fBudplite\fP、\fBdccp\fP 和 \fBsctp\fP。
+.TP
+[\fB!\fP] \fB\-\-source\-ports\fP,\fB\-\-sports\fP \fIport\fP[\fB,\fP\fIport\fP|\fB,\fP\fIport\fP\fB:\fP\fIport\fP]...
+若源端口为给定端口之一则匹配。\fB\-\-sports\fP 标志是此选项的
+便捷别名。多个端口或端口范围以逗号分隔，端口范围用冒号指定。
+因此 \fB53,1024:65535\fP 将匹配端口 53 以及 1024 到 65535
+的全部端口。
+.TP
+[\fB!\fP] \fB\-\-destination\-ports\fP,\fB\-\-dports\fP \fIport\fP[\fB,\fP\fIport\fP|\fB,\fP\fIport\fP\fB:\fP\fIport\fP]...
+若目标端口为给定端口之一则匹配。\fB\-\-dports\fP 标志是
+此选项的便捷别名。
+.TP
+[\fB!\fP] \fB\-\-ports\fP \fIport\fP[\fB,\fP\fIport\fP|\fB,\fP\fIport\fP\fB:\fP\fIport\fP]...
+若源端口或目标端口等于给定端口之一则匹配。
+.SS "nfacct"
+nfacct 匹配为 iptables 提供扩展的记账基础设施。
+此匹配必须与独立的用户空间工具
+.B nfacct(8)
+一起使用。
+.PP
+此匹配可用的唯一选项如下：
+.TP
+\fB\-\-nfacct\-name\fP \fIname\fP
+允许指定现有的对象名，该对象将用于对本规则集所匹配的
+流量记账。
+.PP
+要使用此扩展，必须先创建记账对象：
+.IP
+nfacct add http\-traffic
+.PP
+然后，必须通过 iptables 将其附加到记账对象上：
+.IP
+iptables \-I INPUT \-p tcp \-\-sport 80 \-m nfacct \-\-nfacct\-name http\-traffic
+.IP
+iptables \-I OUTPUT \-p tcp \-\-dport 80 \-m nfacct \-\-nfacct\-name http\-traffic
+.PP
+然后，可以查看规则所匹配的流量量：
+.IP
+nfacct get http\-traffic
+.IP
+{ pkts = 00000000000000000156, bytes = 00000000000000151786 } = http\-traffic;
+.PP
+可以从 https://www.netfilter.org 获取
+.B nfacct(8)
+，或从 git.netfilter.org 仓库获取。
+.SS "osf"
+osf 模块进行被动操作系统指纹识别。此模块将设置了 SYN 位的
+包中的某些数据（窗口大小、MSS、选项及其顺序、TTL、DF 等）
+与指纹进行比较。
+.TP
+[\fB!\fP] \fB\-\-genre\fP \fIstring\fP
+使用被动指纹识别匹配操作系统类型（genre）。
+.TP
+\fB\-\-ttl\fP \fIlevel\fP
+对包做额外的 TTL 检查以确定操作系统。
+\fIlevel\fP 可取以下值之一：
+.RS
+.TP
+\fB0\fP
+真实 IP 地址与指纹 TTL 比较。一般适用于局域网。
+.TP
+\fB1\fP
+检查 IP 头部的 TTL 是否小于指纹中的 TTL。
+适用于全球可路由地址。
+.TP
+\fB2\fP
+完全不比较 TTL。
+.RE
+.TP
+\fB\-\-log\fP \fIlevel\fP
+将判定的类型记录到 dmesg，即使它们与期望类型不匹配。
+\fIlevel\fP 可取以下值之一：
+.RS
+.TP
+\fB0\fP
+记录所有已匹配或未知的签名
+.TP
+\fB1\fP
+仅记录第一个
+.TP
+\fB2\fP
+记录所有已知的已匹配签名
+.RE
+.PP
+在 syslog 中可能会看到类似以下内容：
+.PP
+Windows [2000:SP3:Windows XP Pro SP1, 2000 SP3]: 11.22.33.55:4024 \->
+11.22.33.44:139 hops=3 Linux [2.5\-2.6:] : 1.2.3.4:42624 \-> 1.2.3.5:22 hops=4
+.PP
+操作系统指纹可使用 \fBnfnl_osf\fP 程序加载。
+要从文件加载指纹，使用：
+.PP
+\fBnfnl_osf \-f /usr/share/xtables/pf.os\fP
+.PP
+要再次移除它们，
+.PP
+\fBnfnl_osf \-f /usr/share/xtables/pf.os \-d\fP
+.PP
+指纹数据库可从 http://www.openbsd.org/cgi\-bin/cvsweb/src/etc/pf.os 下载。
+.SS "owner"
+此模块试图匹配包创建者的各种特征，针对本地生成的包。
+此匹配仅在 OUTPUT 和 POSTROUTING 链中有效。
+转发包不关联任何套接字。内核线程的包确实有套接字，
+但通常没有属主。
+.TP
+[\fB!\fP] \fB\-\-uid\-owner\fP \fIusername\fP
+.TP
+[\fB!\fP] \fB\-\-uid\-owner\fP \fIuserid\fP[\fB\-\fP\fIuserid\fP]
+若包套接字的文件结构（若有）归给定用户所有则匹配。
+也可指定数字 UID，或 UID 范围。
+.TP
+[\fB!\fP] \fB\-\-gid\-owner\fP \fIgroupname\fP
+.TP
+[\fB!\fP] \fB\-\-gid\-owner\fP \fIgroupid\fP[\fB\-\fP\fIgroupid\fP]
+若包套接字的文件结构归给定组所有则匹配。
+也可指定数字 GID，或 GID 范围。
+.TP
+\fB\-\-suppl\-groups\fP
+使以 \fB\-\-gid\-owner\fP 指定的组也在进程的补充组中检查。
+.TP
+[\fB!\fP] \fB\-\-socket\-exists\fP
+若包关联了套接字则匹配。
+.SS "physdev"
+此模块匹配被纳入桥设备的桥端口输入和输出设备。
+此模块是实现透明桥接 IP 防火墙的基础设施的一部分，
+仅对 2.5.44 以上版本的内核有用。
+.TP
+[\fB!\fP] \fB\-\-physdev\-in\fP \fIname\fP
+接收包所经桥端口的名称（仅针对进入
+.BR INPUT ,
+.B FORWARD
+和
+.B PREROUTING
+链的包）。若接口名以 “+” 结尾，
+则任何以该名称开头的接口都会匹配。若包并非经桥设备到达，
+则此包不会匹配此选项，除非使用了 \(aq!\(aq。
+.TP
+[\fB!\fP] \fB\-\-physdev\-out\fP \fIname\fP
+将要发送包所经桥端口的名称（针对进入
+.BR FORWARD
+和
+.B POSTROUTING
+链的桥接包）。若接口名以 “+” 结尾，
+则任何以该名称开头的接口都会匹配。
+.TP
+[\fB!\fP] \fB\-\-physdev\-is\-in\fP
+若包经桥接口进入则匹配。
+.TP
+[\fB!\fP] \fB\-\-physdev\-is\-out\fP
+若包将经桥接口离开则匹配。
+.TP
+[\fB!\fP] \fB\-\-physdev\-is\-bridged\fP
+若包正在被桥接、因而未被路由则匹配。
+这仅在 FORWARD 和 POSTROUTING 链中有用。
+.SS "pkttype"
+此模块匹配链路层包类型。
+.TP
+[\fB!\fP] \fB\-\-pkt\-type\fP {\fBunicast\fP|\fBbroadcast\fP|\fBmulticast\fP}
+.SS "policy"
+此模块匹配 IPsec 处理包时所用的策略。
+.TP
+\fB\-\-dir\fP {\fBin\fP|\fBout\fP}
+用于选择匹配解封装所用的策略，还是将用于封装的策略。
+.B in
+在
+.B PREROUTING, INPUT and FORWARD
+链中有效，
+.B out
+在
+.B POSTROUTING, OUTPUT and FORWARD
+链中有效。
+.TP
+\fB\-\-pol\fP {\fBnone\fP|\fBipsec\fP}
+若包受 IPsec 处理则匹配。\fB\-\-pol none\fP 不能与
+\fB\-\-strict\fP 组合使用。
+.TP
+\fB\-\-strict\fP
+选择是匹配确切策略，还是只要策略的任一规则匹配给定策略
+即算匹配。
+.PP
+对于每个要描述的策略元素，可使用以下一个或多个选项。
+当 \fB\-\-strict\fP 生效时，每个元素至少必须使用一个。
+.TP
+[\fB!\fP] \fB\-\-reqid\fP \fIid\fP
+匹配策略规则的 reqid。reqid 可使用
+.B setkey(8)
+以
+.B unique:id
+作为级别指定。
+.TP
+[\fB!\fP] \fB\-\-spi\fP \fIspi\fP
+匹配 SA 的 SPI。
+.TP
+[\fB!\fP] \fB\-\-proto\fP {\fBah\fP|\fBesp\fP|\fBipcomp\fP}
+匹配封装协议。
+.TP
+[\fB!\fP] \fB\-\-mode\fP {\fBtunnel\fP|\fBtransport\fP}
+匹配封装模式。
+.TP
+[\fB!\fP] \fB\-\-tunnel\-src\fP \fIaddr\fP[\fB/\fP\fImask\fP]
+匹配隧道模式 SA 的源端点地址。
+仅在 \fB\-\-mode tunnel\fP 时有效。
+.TP
+[\fB!\fP] \fB\-\-tunnel\-dst\fP \fIaddr\fP[\fB/\fP\fImask\fP]
+匹配隧道模式 SA 的目标端点地址。
+仅在 \fB\-\-mode tunnel\fP 时有效。
+.TP
+\fB\-\-next\fP
+开始策略规格中的下一个元素。只能与 \fB\-\-strict\fP 一起使用。
+.SS "quota"
+通过对每个包递减一个字节计数器来实现网络配额。
+在字节计数器降到零之前，该条件一直匹配。
+取反后行为相反（即在字节计数器降到零之前，
+该条件不匹配）。
+.TP
+[\fB!\fP] \fB\-\-quota\fP \fIbytes\fP
+以字节为单位的配额。
+.SS "rateest"
+速率估计器可以按照 RATEEST 目标收集到的估计速率进行匹配。
+它支持按绝对的 bps/pps 值匹配、比较两个速率估计器，
+以及按两个速率估计器之间的差值进行匹配。
+.PP
+为了更好地理解可用选项，下面列出所有可能的组合：
+.TP
+绝对模式：
+.IP \(bu 4
+\fBrateest\fP \fIoperator\fP \fBrateest-bps\fP
+.IP \(bu 4
+\fBrateest\fP \fIoperator\fP \fBrateest-pps\fP
+.TP
+绝对模式 + 差值：
+.IP \(bu 4
+（\fBrateest\fP 减 \fBrateest-bps1\fP）\fIoperator\fP \fBrateest-bps2\fP
+.IP \(bu 4
+（\fBrateest\fP 减 \fBrateest-pps1\fP）\fIoperator\fP \fBrateest-pps2\fP
+.TP
+相对模式：
+.IP \(bu 4
+\fBrateest1\fP \fIoperator\fP \fBrateest2\fP \fBrateest-bps\fP（不带速率值！）
+.IP \(bu 4
+\fBrateest1\fP \fIoperator\fP \fBrateest2\fP \fBrateest-pps\fP（不带速率值！）
+.TP
+相对模式 + 差值：
+.IP \(bu 4
+（\fBrateest1\fP 减 \fBrateest-bps1\fP）\fIoperator\fP
+（\fBrateest2\fP 减 \fBrateest-bps2\fP）
+.IP \(bu 4
+（\fBrateest1\fP 减 \fBrateest-pps1\fP）\fIoperator\fP
+（\fBrateest2\fP 减 \fBrateest-pps2\fP）
+.TP
+\fB\-\-rateest\-delta\fP
+对每个估计器（无论绝对模式还是相对模式），计算估计器测得的
+流速率与用 BPS/PPS 选项选定的静态值之间的差值。
+如果流速率高于指定的 BPS/PPS，则用 0 代替负值。
+换句话说，使用的是 “max(0, rateest#_rate \-
+rateest#_bps)”。
+.TP
+[\fB!\fP] \fB\-\-rateest\-lt\fP
+速率小于给定的速率/估计器时匹配。
+.TP
+[\fB!\fP] \fB\-\-rateest\-gt\fP
+速率大于给定的速率/估计器时匹配。
+.TP
+[\fB!\fP] \fB\-\-rateest\-eq\fP
+速率等于给定的速率/估计器时匹配。
+.PP
+在所谓的“绝对模式”中，只使用一个速率估计器，
+并将其与一个静态值比较；而在“相对模式”中，
+则将两个速率估计器相互比较。
+.TP
+\fB\-\-rateest\fP \fIname\fP
+绝对模式下那一个速率估计器的名称。
+.TP
+\fB\-\-rateest1\fP \fIname\fP
+.TP
+\fB\-\-rateest2\fP \fIname\fP
+相对模式下两个速率估计器的名称。
+.TP
+\fB\-\-rateest\-bps\fP [\fIvalue\fP]
+.TP
+\fB\-\-rateest\-pps\fP [\fIvalue\fP]
+.TP
+\fB\-\-rateest\-bps1\fP [\fIvalue\fP]
+.TP
+\fB\-\-rateest\-bps2\fP [\fIvalue\fP]
+.TP
+\fB\-\-rateest\-pps1\fP [\fIvalue\fP]
+.TP
+\fB\-\-rateest\-pps2\fP [\fIvalue\fP]
+按每秒字节数或每秒包数比较估计器，并与选定的值进行比较。
+各种情况下应使用哪个选项，见上面的项目列表。
+可以使用单位后缀 \(em 可用的有：bit、[kmgt]bit、
+[KMGT]ibit、Bps、[KMGT]Bps、[KMGT]iBps。
+.PP
+示例：下面的做法可以根据数据连接建立时可用的带宽，
+把 FTP 服务器的出站数据连接分流到两条线路上：
+.PP
+# 估计出站速率
+.PP
+iptables \-t mangle \-A POSTROUTING \-o eth0 \-j RATEEST \-\-rateest\-name eth0
+\-\-rateest\-interval 250ms \-\-rateest\-ewma 0.5s
+.PP
+iptables \-t mangle \-A POSTROUTING \-o ppp0 \-j RATEEST \-\-rateest\-name ppp0
+\-\-rateest\-interval 250ms \-\-rateest\-ewma 0.5s
+.PP
+# 按可用带宽打标记
+.PP
+iptables \-t mangle \-A balance \-m conntrack \-\-ctstate NEW \-m helper \-\-helper ftp
+\-m rateest \-\-rateest\-delta \-\-rateest1 eth0 \-\-rateest\-bps1 2.5mbit \-\-rateest\-gt
+\-\-rateest2 ppp0 \-\-rateest\-bps2 2mbit \-j CONNMARK \-\-set\-mark 1
+.PP
+iptables \-t mangle \-A balance \-m conntrack \-\-ctstate NEW \-m helper \-\-helper ftp
+\-m rateest \-\-rateest\-delta \-\-rateest1 ppp0 \-\-rateest\-bps1 2mbit \-\-rateest\-gt
+\-\-rateest2 eth0 \-\-rateest\-bps2 2.5mbit \-j CONNMARK \-\-set\-mark 2
+.PP
+iptables \-t mangle \-A balance \-j CONNMARK \-\-restore\-mark
+.SS "realm（IPv4 特有）"
+匹配路由域（realm）。路由域用于涉及 BGP 等动态路由协议的
+复杂路由配置。
+.TP
+[\fB!\fP] \fB\-\-realm\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+匹配给定的域编号（以及可选的掩码）。如果不是数字，
+value 可以是 /etc/iproute2/rt_realms 中的具名域
+（这种情况下不能使用掩码）。
+value 和 mask 都是四字节无符号整数，可以用十进制、
+十六进制（以 “0x” 为前缀）或八进制（以 0 开头）指定。
+.SS "recent"
+允许你动态创建一个 IP 地址列表，然后以几种不同的方式
+与该列表进行匹配。
+.PP
+例如，你可以把试图连接防火墙 139 端口的人做成一个
+“badguy” 列表，然后直接 DROP 他们之后发来的所有包，
+不再加以考虑。
+.PP
+\fB\-\-set\fP、\fB\-\-rcheck\fP、\fB\-\-update\fP 和 \fB\-\-remove\fP
+互斥，不能同时使用。
+.TP
+\fB\-\-name\fP \fIname\fP
+指定命令要使用的列表。如果没有给出名称，
+则使用 \fBDEFAULT\fP。
+.TP
+[\fB!\fP] \fB\-\-set\fP
+把包的源地址加入列表。如果源地址已在列表中，
+则更新已有的条目。该选项总是返回成功
+（若传入 \fB!\fP 则返回失败）。
+.TP
+\fB\-\-rsource\fP
+在 recent 列表中匹配/保存每个包的源地址。
+这是默认行为。
+.TP
+\fB\-\-rdest\fP
+在 recent 列表中匹配/保存每个包的目的地址。
+.TP
+\fB\-\-mask\fP \fInetmask\fP
+应用于该 recent 列表的网络掩码。
+.TP
+[\fB!\fP] \fB\-\-rcheck\fP
+检查包的源地址当前是否在列表中。
+.TP
+[\fB!\fP] \fB\-\-update\fP
+与 \fB\-\-rcheck\fP 类似，只是匹配时还会更新
+“最后见到”的时间戳。
+.TP
+[\fB!\fP] \fB\-\-remove\fP
+检查包的源地址当前是否在列表中；若在，
+则把该地址从列表中删除，规则返回真。
+若未找到该地址，则返回假。
+.TP
+\fB\-\-seconds\fP \fIseconds\fP
+该选项必须与 \fB\-\-rcheck\fP 或 \fB\-\-update\fP 之一
+配合使用。使用时，匹配范围会收窄为：地址在列表中，
+且是在最近给定的秒数内见到的。
+.TP
+\fB\-\-reap\fP
+该选项只能与 \fB\-\-seconds\fP 配合使用。
+使用时，早于最近给定秒数的条目会被清除。
+.TP
+\fB\-\-hitcount\fP \fIhits\fP
+该选项必须与 \fB\-\-rcheck\fP 或 \fB\-\-update\fP 之一
+配合使用。使用时，匹配范围会收窄为：地址在列表中，
+且收到的包数大于或等于给定值。该选项可以与
+\fB\-\-seconds\fP 一起使用，形成更窄的匹配条件，
+要求在特定时间段内达到一定的命中次数。
+.TP
+\fB\-\-rttl\fP
+该选项只能与 \fB\-\-rcheck\fP 或 \fB\-\-update\fP 之一
+配合使用。使用时，匹配范围会收窄为：地址在列表中，
+且当前包的 TTL 与命中 \fB\-\-set\fP 规则的那个包的 TTL
+相同。如果有人伪造源地址，想借此模块对你发起 DoS，
+通过发送伪造的包使他人无法访问你的站点，
+这个选项可能会有用。
+.PP
+示例：
+.IP
+iptables \-A FORWARD \-m recent \-\-name badguy \-\-rcheck \-\-seconds 60 \-j DROP
+.IP
+iptables \-A FORWARD \-p tcp \-i eth0 \-\-dport 139 \-m recent \-\-name badguy \-\-set \-j DROP
+.PP
+\fB/proc/net/xt_recent/*\fP 是当前的地址列表，
+以及每个列表中各条目的信息。
+.PP
+\fB/proc/net/xt_recent/\fP 中的每个文件都可以读取，
+以查看当前列表；也可以用下面的命令写入，
+以修改列表：
+.TP
+\fBecho +\fP\fIaddr\fP\fB >/proc/net/xt_recent/DEFAULT\fP
+把 \fIaddr\fP 加入 DEFAULT 列表
+.TP
+\fBecho \-\fP\fIaddr\fP\fB >/proc/net/xt_recent/DEFAULT\fP
+把 \fIaddr\fP 从 DEFAULT 列表中删除
+.TP
+\fBecho / >/proc/net/xt_recent/DEFAULT\fP
+清空 DEFAULT 列表（删除全部条目）。
+.PP
+模块本身接受以下参数，所示为默认值：
+.TP
+\fBip_list_tot\fP=\fI100\fP
+每张表记住的地址数量。
+.TP
+\fBip_pkt_list_tot\fP=\fI0\fP
+每个地址记住的包的数量。自内核 3.19 版起，
+该参数已过时；从该版本开始，表大小改为根据给定的
+\fB\-\-hitcount\fP 参数计算。
+.TP
+\fBip_list_hash_size\fP=\fI0\fP
+哈希表大小。0 表示根据 ip_list_tot 计算，
+向上取整到下一个 2 的幂（当 \fBip_list_tot\fP
+默认为 \fI100\fP 时，\fBip_list_hash_size\fP
+默认计算为 \fI128\fP）。
+.TP
+\fBip_list_perms\fP=\fI0644\fP
+/proc/net/xt_recent/* 文件的权限。
+.TP
+\fBip_list_uid\fP=\fI0\fP
+/proc/net/xt_recent/* 文件所有者的数值 UID。
+.TP
+\fBip_list_gid\fP=\fI0\fP
+/proc/net/xt_recent/* 文件所有者的数值 GID。
+.SS "rpfilter"
+对包执行反向路径过滤测试。
+如果对该包的回复会经由包到达的同一接口发出，
+该包就会匹配。
+注意，与内核内的 rp_filter 不同，受 IPSec 保护的包
+不会得到特殊处理。如果你想要这种处理，
+请把本匹配与 policy 匹配结合使用。
+另外，经回环接口到达的包总是被允许。
+本匹配只能用于 raw 表或 mangle 表的 PREROUTING 链。
+.TP
+\fB\-\-loose\fP
+指定反向路径过滤测试即使在选定的输出设备
+不是预期的那个设备时也应匹配。
+.TP
+\fB\-\-validmark\fP
+在执行反向路径路由查找时，也使用包的 nfmark 值。
+.TP
+\fB\-\-accept\-local\fP
+允许源地址同时也分配给了本机的、从网络到达的包。
+.TP
+\fB\-\-invert\fP
+反转匹配的含义。不再匹配通过了反向路径过滤测试的包，
+而是匹配未通过该测试的包。
+.PP
+记录并丢弃未通过反向路径过滤测试的包的示例：
+
+iptables \-t raw \-N RPFILTER
+
+iptables \-t raw \-A RPFILTER \-m rpfilter \-j RETURN
+
+iptables \-t raw \-A RPFILTER \-m limit \-\-limit 10/minute \-j NFLOG \-\-nflog\-prefix "rpfilter drop"
+
+iptables \-t raw \-A RPFILTER \-j DROP
+
+iptables \-t raw \-A PREROUTING \-j RPFILTER
+
+不记录、直接丢弃未通过的包的示例：
+
+iptables \-t raw \-A RPFILTER \-m rpfilter \-\-invert \-j DROP
+.SS "rt（IPv6 特有）"
+按 IPv6 路由头匹配
+.TP
+[\fB!\fP] \fB\-\-rt\-type\fP \fItype\fP
+匹配类型（数值）。
+.TP
+[\fB!\fP] \fB\-\-rt\-segsleft\fP \fInum\fP[\fB:\fP\fInum\fP]
+匹配 “segments left” 字段（范围）。
+.TP
+[\fB!\fP] \fB\-\-rt\-len\fP \fIlength\fP
+匹配该头的长度。
+.TP
+\fB\-\-rt\-0\-res\fP
+同时匹配保留字段（type=0）
+.TP
+\fB\-\-rt\-0\-addrs\fP \fIaddr\fP[\fB,\fP\fIaddr\fP...]
+匹配 type=0 地址（列表）。
+.TP
+\fB\-\-rt\-0\-not\-strict\fP
+type=0 地址列表不是严格列表。
+.SS "sctp"
+本模块匹配流控制传输协议（Stream Control Transmission
+Protocol）头。
+.TP
+[\fB!\fP] \fB\-\-source\-port\fP,\fB\-\-sport\fP \fIport\fP[\fB:\fP\fIport\fP]
+.TP
+[\fB!\fP] \fB\-\-destination\-port\fP,\fB\-\-dport\fP \fIport\fP[\fB:\fP\fIport\fP]
+.TP
+[\fB!\fP] \fB\-\-chunk\-types\fP {\fBall\fP|\fBany\fP|\fBonly\fP} \fIchunktype\fP[\fB:\fP\fIflags\fP] [...]
+大写的标志字母表示该标志置位时才匹配，
+小写表示该标志未置位时才匹配。
+
+匹配类型：
+.TP
+all
+所有给定的块类型都存在且标志匹配时才匹配。
+.TP
+any
+任一给定的块类型存在且带有给定标志时匹配。
+.TP
+only
+仅当只有给定的块类型存在、带有给定标志
+且无一缺失时才匹配。
+
+块类型：DATA INIT INIT_ACK SACK HEARTBEAT HEARTBEAT_ACK ABORT SHUTDOWN SHUTDOWN_ACK ERROR COOKIE_ECHO COOKIE_ACK ECN_ECNE ECN_CWR SHUTDOWN_COMPLETE I_DATA RE_CONFIG PAD ASCONF ASCONF_ACK FORWARD_TSN I_FORWARD_TSN
+
+块类型                可用标志
+.br
+DATA                  I U B E i u b e
+.br
+I_DATA                I U B E i u b e
+.br
+ABORT                 T t
+.br
+SHUTDOWN_COMPLETE     T t
+
+（小写表示标志应为“关”，大写表示“开”）
+.PP
+示例：
+
+iptables \-A INPUT \-p sctp \-\-dport 80 \-j DROP
+
+iptables \-A INPUT \-p sctp \-\-chunk\-types any DATA,INIT \-j DROP
+
+iptables \-A INPUT \-p sctp \-\-chunk\-types any DATA:Be \-j ACCEPT
+.SS "set"
+本模块匹配可用 ipset(8) 定义的 IP 集合。
+.TP
+[\fB!\fP] \fB\-\-match\-set\fP \fIsetname\fP \fIflag\fP[\fB,\fP\fIflag\fP]...
+其中标志是以逗号分隔的
+.BR "src"
+和/或
+.BR "dst"
+说明列表，最多不超过六个。因此，命令
+.IP
+ iptables \-A FORWARD \-m set \-\-match\-set test src,dst
+.IP
+会匹配这样的包：如果集合类型是 ipportmap，
+则其源地址与目的端口的组合能在指定集合中找到；
+如果指定集合的类型是单维的（例如 ipmap），
+则会匹配源地址能在指定集合中找到的包。
+.TP
+\fB\-\-return\-nomatch\fP
+如果指定了 \fB\-\-return\-nomatch\fP 选项，
+且集合类型支持 \fBnomatch\fP 标志，
+则匹配结果反转：与带 \fBnomatch\fP 标志的元素匹配时
+返回 \fBtrue\fP，与普通元素匹配时返回 \fBfalse\fP。
+.TP
+\fB!\fP \fB\-\-update\-counters\fP
+如果 \fB\-\-update\-counters\fP 标志被取反，
+则集合中匹配元素的包计数器与字节计数器不会更新。
+默认情况下会更新包计数器与字节计数器。
+.TP
+\fB!\fP \fB\-\-update\-subcounters\fP
+如果 \fB\-\-update\-subcounters\fP 标志被取反，
+则列表型集合的成员集合中匹配元素的
+包计数器与字节计数器不会更新。
+默认情况下会更新包计数器与字节计数器。
+.TP
+[\fB!\fP] \fB\-\-packets\-eq\fP \fIvalue\fP
+如果包匹配了集合中的某个元素，
+则仅当该元素的包计数器也等于给定值时才匹配。
+.TP
+\fB\-\-packets\-lt\fP \fIvalue\fP
+如果包匹配了集合中的某个元素，
+则仅当该元素的包计数器也小于给定值时才匹配。
+.TP
+\fB\-\-packets\-gt\fP \fIvalue\fP
+如果包匹配了集合中的某个元素，
+则仅当该元素的包计数器也大于给定值时才匹配。
+.TP
+[\fB!\fP] \fB\-\-bytes\-eq\fP \fIvalue\fP
+如果包匹配了集合中的某个元素，
+则仅当该元素的字节计数器也等于给定值时才匹配。
+.TP
+\fB\-\-bytes\-lt\fP \fIvalue\fP
+如果包匹配了集合中的某个元素，
+则仅当该元素的字节计数器也小于给定值时才匹配。
+.TP
+\fB\-\-bytes\-gt\fP \fIvalue\fP
+如果包匹配了集合中的某个元素，
+则仅当该元素的字节计数器也大于给定值时才匹配。
+.PP
+如果集合在定义时不支持计数器，
+则与包计数器、字节计数器相关的选项和标志会被忽略。
+.PP
+如果不与其它扩展的选项冲突，
+选项 \fB\-\-match\-set\fP 可以用 \fB\-\-set\fP 代替。
+.PP
+使用 \-m set 需要有 ipset 内核支持；
+对于标准内核，自 Linux 2.6.39 起即已具备。
+.SS "socket"
+如果通过对包做套接字查找能找到一个打开的 TCP/UDP 套接字，
+则匹配。只要存在已建立的套接字，或绑定非零的监听套接字
+（可能带有非本地地址），就会匹配。查找时使用 TCP/UDP 包的
+\fB包元组\fP，或 ICMP/ICMPv6 错误包中\fB内嵌\fP的
+原始 TCP/UDP 头。
+.TP
+\fB\-\-transparent\fP
+忽略非透明套接字。
+.TP
+\fB\-\-nowildcard\fP
+不要忽略绑定到 “any” 地址的套接字。
+套接字匹配默认不接受绑定为零的监听者，
+因为那样本地服务就可能截获本应被转发的流量。
+因此，当用本选项去匹配正在被转发的流量、
+并用策略路由把这类包重定向到本机时，
+会带来安全方面的影响。
+当用套接字匹配来实现绑定在非本地地址上的
+完全透明代理时，建议改用 \-\-transparent 选项。
+.PP
+示例（假设标记为 1 的包在本地投递）：
+.IP
+\-t mangle \-A PREROUTING \-m socket \-\-transparent \-j MARK \-\-set\-mark 1
+.TP
+\fB\-\-restore\-skmark\fP
+把包标记设置为匹配到的套接字的标记。可以与
+\fB\-\-transparent\fP 和 \fB\-\-nowildcard\fP 选项结合，
+以限制恢复包标记时要匹配的套接字范围。
+.PP
+示例：某应用程序打开了 2 个透明（\fBIP_TRANSPARENT\fP）
+套接字，并用 \fBSO_MARK\fP 套接字选项给它们设置了标记。
+我们可以过滤匹配的包：
+.IP
+\-t mangle \-I PREROUTING \-m socket \-\-transparent \-\-restore\-skmark \-j action
+.IP
+\-t mangle \-A action \-m mark \-\-mark 10 \-j action2
+.IP
+\-t mangle \-A action \-m mark \-\-mark 11 \-j action3
+.SS "state"
+“state” 扩展是 “conntrack” 模块的一个子集。
+“state” 允许访问该包的连接跟踪状态。
+.TP
+[\fB!\fP] \fB\-\-state\fP \fIstate\fP
+其中 state 是要匹配的连接状态的逗号分隔列表。
+只识别 “conntrack” 所理解的状态的一个子集：
+\fBINVALID\fP、\fBESTABLISHED\fP、\fBNEW\fP、
+\fBRELATED\fP 或 \fBUNTRACKED\fP。
+它们的说明见本手册页中的 “conntrack” 小节。
+.SS "statistic"
+本模块按某种统计条件匹配包。
+它支持两种不同的模式，可用
+\fB\-\-mode\fP
+选项设置。
+.PP
+支持的选项：
+.TP
+\fB\-\-mode\fP \fImode\fP
+设置匹配规则的匹配模式，支持的模式有
+.B random
+和
+.B nth。
+.TP
+[\fB!\fP] \fB\-\-probability\fP \fIp\fP
+设置包被随机匹配的概率。它只在
+\fBrandom\fP 模式下有效。\fIp\fP 必须在 0.0 到 1.0 之间。
+支持的粒度为 1/2147483648 的增量。
+.TP
+[\fB!\fP] \fB\-\-every\fP \fIn\fP
+每 n 个包匹配一个。它只在
+.B nth
+模式下有效（另见
+\fB\-\-packet\fP
+选项）。
+.TP
+\fB\-\-packet\fP \fIp\fP
+为
+.B nth
+模式设置计数器的初始值（0 <= p <= n\-1，默认为 0）。
+.SS "string"
+本模块用某种模式匹配策略来匹配给定的字符串。
+它要求 Linux 内核 >= 2.6.14。
+.TP
+\fB\-\-algo\fP {\fBbm\fP|\fBkmp\fP}
+选择模式匹配策略。（bm = Boyer-Moore，kmp = Knuth-Pratt-Morris）
+.TP
+\fB\-\-from\fP \fIoffset\fP
+设置开始查找匹配的偏移量。如果不传，默认为 0。
+.TP
+\fB\-\-to\fP \fIoffset\fP
+设置扫描到为止的偏移量。也就是说，第 \fIoffset\fP 个字节
+（从 0 开始计数）是最后一个被扫描的字节，
+也是 \fIpattern\fP 最后一个字符的最大位置。
+如果不传，默认为包大小。
+.TP
+[\fB!\fP] \fB\-\-string\fP \fIpattern\fP
+匹配给定的模式。
+.TP
+[\fB!\fP] \fB\-\-hex\-string\fP \fIpattern\fP
+按十六进制表示匹配给定的模式。
+.TP
+\fB\-\-icase\fP
+搜索时忽略大小写。
+.TP
+示例：
+.IP
+# 字符串模式可用于简单的文本字符。
+.br
+iptables \-A INPUT \-p tcp \-\-dport 80 \-m string \-\-algo bm \-\-string \&'GET /index.html\&' \-j LOG
+.IP
+# 十六进制字符串模式可用于不可打印字符，如 |0D 0A| 或 |0D0A|。
+.br
+iptables \-p udp \-\-dport 53 \-m string \-\-algo bm \-\-from 40 \-\-to 57 \-\-hex\-string \&'|03|www|09|netfilter|03|org|00|\&'
+.PP
+注意：由于 Boyer-Moore（BM）是从右向左搜索匹配的，
+而内核可能把一个包存放在多个不连续的块中，
+匹配有可能横跨多个块，在这种情况下该算法就找不到它。
+.PP
+如果你想确保这种事情永远不会发生，
+就改用 Knuth-Pratt-Morris（KMP）算法。
+总之，应根据你的使用场景选择合适的字符串搜索算法。
+.PP
+例如，如果你用该模块做过滤、NIDS 或其它类似的
+安全相关用途，那就选 KMP。另一方面，
+如果你真的在意性能 \(em 例如你在对包分类以应用
+服务质量（QoS）策略 \(em 并且不在意可能漏掉
+横跨多个分片的匹配，那就选 BM。
+.SS "tcp"
+指定 `\-\-protocol tcp\(aq 时可使用这些扩展。它提供以下选项：
+.TP
+[\fB!\fP] \fB\-\-source\-port\fP,\fB\-\-sport\fP \fIport\fP[\fB:\fP\fIport\fP]
+源端口或端口范围。既可为服务名，也可为端口号。
+也可指定包含两端在内的范围，格式为 \fIfirst\fP\fB:\fP\fIlast\fP。
+省略首个端口时假定为 "0"；省略末尾端口时假定为 "65535"。
+标志 \fB\-\-sport\fP 是本选项的便捷别名。
+.TP
+[\fB!\fP] \fB\-\-destination\-port\fP,\fB\-\-dport\fP \fIport\fP[\fB:\fP\fIport\fP]
+目的端口或端口范围。标志 \fB\-\-dport\fP 是本选项的便捷别名。
+.TP
+[\fB!\fP] \fB\-\-tcp\-flags\fP \fImask\fP \fIcomp\fP
+当 TCP 标志符合指定条件时匹配。第一个参数 \fImask\fP 是要检查的标志，
+以逗号分隔的列表书写；第二个参数 \fIcomp\fP 是必须置位的标志，
+同样以逗号分隔。标志包括：
+.BR "SYN ACK FIN RST URG PSH ALL NONE" .
+因此命令
+.nf
+ iptables \-A FORWARD \-p tcp \-\-tcp\-flags SYN,ACK,FIN,RST SYN
+.fi
+只会匹配 SYN 标志置位、且 ACK、FIN 与 RST 标志未置位的包。
+.TP
+[\fB!\fP] \fB\-\-syn\fP
+仅匹配 SYN 位置位、且 ACK、RST 与 FIN 位清零的 TCP 包。
+此类包用于请求发起 TCP 连接；例如，阻止经某接口进入的此类包
+将阻止入站 TCP 连接，但出站 TCP 连接不受影响。
+它等价于 \fB\-\-tcp\-flags SYN,RST,ACK,FIN SYN\fP。
+若 "!" 标志位于 "\-\-syn" 之前，则本选项的含义取反。
+.TP
+[\fB!\fP] \fB\-\-tcp\-option\fP \fInumber\fP
+当 TCP 选项已设置时匹配。
+.SS "tcpmss"
+匹配 TCP 头部的 TCP MSS（最大段大小）字段。由于 MSS 仅在连接启动时
+的 TCP 握手期间协商，因此只能在 TCP SYN 或 SYN/ACK 包上使用。
+.TP
+[\fB!\fP] \fB\-\-mss\fP \fIvalue\fP[\fB:\fP\fIvalue\fP]
+匹配给定的 TCP MSS 值或范围。若给出范围，第二个 \fIvalue\fP
+必须大于或等于第一个 \fIvalue\fP。
+.SS "time"
+当包的到达时间/日期落在给定范围内时匹配。所有选项均为可选，
+但指定多个选项时它们之间为 AND 关系。所有时间默认按 UTC 解释。
+.TP
+\fB\-\-datestart\fP \fIYYYY\fP[\fB\-\fP\fIMM\fP[\fB\-\fP\fIDD\fP[\fBT\fP\fIhh\fP[\fB:\fP\fImm\fP[\fB:\fP\fIss\fP]]]]]
+.TP
+\fB\-\-datestop\fP \fIYYYY\fP[\fB\-\fP\fIMM\fP[\fB\-\fP\fIDD\fP[\fBT\fP\fIhh\fP[\fB:\fP\fImm\fP[\fB:\fP\fIss\fP]]]]]
+仅在给定时间内匹配，时间必须采用 ISO 8601 的 "T" 表示法。
+可表示的时间范围为 1970-01-01T00:00:00 至 2038-01-19T04:17:07。
+.IP
+若未指定 \-\-datestart 或 \-\-datestop，则分别默认取
+1970-01-01 与 2038-01-19。
+.TP
+\fB\-\-timestart\fP \fIhh\fP\fB:\fP\fImm\fP[\fB:\fP\fIss\fP]
+.TP
+\fB\-\-timestop\fP \fIhh\fP\fB:\fP\fImm\fP[\fB:\fP\fIss\fP]
+仅在给定的一天中时段内匹配。可表示的时间范围为 00:00:00 至 23:59:59。
+允许前导零（例如 "06:03"），并按十进制正确解释。
+.TP
+[\fB!\fP] \fB\-\-monthdays\fP \fIday\fP[\fB,\fP\fIday\fP...]
+仅在月中给定的日子匹配。可用值为 \fB1\fP 至 \fB31\fP。
+注意，指定 \fB31\fP 时自然不会匹配没有 31 日的月份；
+对 28 天或 29 天的二月同理。
+.TP
+[\fB!\fP] \fB\-\-weekdays\fP \fIday\fP[\fB,\fP\fIday\fP...]
+仅在给定的星期几匹配。可用值为 \fBMon\fP、\fBTue\fP、
+\fBWed\fP、\fBThu\fP、\fBFri\fP、\fBSat\fP、\fBSun\fP，
+或分别对应 \fB1\fP 至 \fB7\fP 的数值。也可以使用双字符变体
+（\fBMo\fP、\fBTu\fP 等）。
+.TP
+\fB\-\-contiguous\fP
+当 \fB\-\-timestop\fP 的值小于 \fB\-\-timestart\fP 时，
+将此匹配为单一时间段，而不是互不相连的多个区间。参见 EXAMPLES。
+.TP
+\fB\-\-kerneltz\fP
+使用内核时区而非 UTC，来判定包是否满足时间规定。
+.PP
+关于内核时区：Linux 将系统时间保持为 UTC，始终如此。
+启动时，系统时间由某个参考时间源初始化。当该时间源不含时区信息时
+（例如 x86 CMOS RTC），将假定为 UTC。但若时间源并非 UTC，
+用户空间应在获得相关信息后，立即向内核提供正确的系统时间与时区。
+.PP
+本地时间是构建于（与时区无关的）系统时间之上的特性。
+每个进程对本地时间都有自己的理解，由 TZ 环境变量指定。
+内核也有自己的时区偏移变量。用户空间的 TZ 环境变量规定
+基于 UTC 的系统时间如何显示，例如运行 date(1) 时的输出，
+或桌面时钟上看到的时间。TZ 字符串在不同日期可能对应不同的偏移，
+正是这一点实现了用户空间在夏令时变化时的自动时间跳变。
+当内核需要把 FAT 文件系统等非 UTC 来源的时间换算为 UTC 时
+（因为系统其余部分使用 UTC），会用到内核的时区偏移变量。
+.PP
+内核时区的隐患在于，Linux 发行版可能忽略设置内核时区，
+而只设置系统时间。即便某发行版在启动时确实设置了时区，
+通常也不会保持内核时区偏移（即随夏令时变化的那个量）为最新值。
+ntpd 不会触碰内核时区，因此运行它也解决不了这一问题。
+这样一来，用户可能遇到的时区要么始终是 +0000，
+要么一年中有一半时间是错的。因此，\fB强烈不建议使用 \-\-kerneltz。\fP
+.PP
+EXAMPLES。要匹配周末，使用：
+.IP
+\-m time \-\-weekdays Sa,Su
+.PP
+或者，要（一次性）匹配某个全国性假日时段：
+.IP
+\-m time \-\-datestart 2007\-12\-24 \-\-datestop 2007\-12\-27
+.PP
+由于停止时间实际上是包含在内的，若不想匹配新一天的第一秒，
+需要采用如下停止时间：
+.IP
+\-m time \-\-datestart 2007\-01\-01T17:00 \-\-datestop 2007\-01\-01T23:59:59
+.PP
+午休时段：
+.IP
+\-m time \-\-timestart 12:30 \-\-timestop 13:30
+.PP
+本月的第四个星期五：
+.IP
+\-m time \-\-weekdays Fr \-\-monthdays 22,23,24,25,26,27,28
+.PP
+（注意，这利用了某种数学性质。无法在一条规则中表达
+"第四个星期四或第四个星期五"。但用多条规则可以做到。）
+.PP
+跨天匹配的结果可能与预期不符。例如，
+.IP
+\-m time \-\-weekdays Mo \-\-timestart 23:00  \-\-timestop 01:00
+将匹配星期一：先是从午夜到凌晨 1 点的一个小时，
+然后再从 23:00 起的另一个小时。若这并非所愿，
+例如希望表达"从星期一 23:00 起的两个小时"，
+则还需要在上述示例中指定 \-\-contiguous 选项。
+.SS "tos"
+本模块匹配 IPv4 头部中 8 位的服务类型（Type of Service）字段
+（即包括 "Precedence" 位在内），或 IPv6 头部中同样为 8 位的
+Priority 字段。
+.TP
+[\fB!\fP] \fB\-\-tos\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+匹配具有给定 TOS 标记值的包。若指定了掩码，则先将掩码与 TOS 标记
+做逻辑 AND 运算，再进行比较。
+.TP
+[\fB!\fP] \fB\-\-tos\fP \fIsymbol\fP
+对 IPv4 使用 tos 匹配时，可以指定符号名称。已识别的 TOS 名称列表
+可通过以 \fB\-m tos \-h\fP 调用 iptables 获得。
+注意，这意味着掩码为 0x3F，即除 ECN 位以外的所有位。
+.SS "ttl（IPv4 特有）"
+本模块匹配 IP 头部中的生存时间（time to live）字段。
+.TP
+[\fB!\fP] \fB\-\-ttl\-eq\fP \fIttl\fP
+匹配给定的 TTL 值。
+.TP
+\fB\-\-ttl\-gt\fP \fIttl\fP
+当 TTL 大于给定的 TTL 值时匹配。
+.TP
+\fB\-\-ttl\-lt\fP \fIttl\fP
+当 TTL 小于给定的 TTL 值时匹配。
+.SS "u32"
+U32 检验从包中提取的最多 4 字节的量是否具有指定的值。
+对提取内容的描述足够通用，可以找到 TCP 头部或载荷中
+给定偏移处的数据。
+.TP
+[\fB!\fP] \fB\-\-u32\fP \fItests\fP
+该参数相当于一个用下文所述的小型语言编写的程序。
+.IP
+tests := location "=" value | tests "&&" location "=" value
+.IP
+value := range | value "," range
+.IP
+range := number | number ":" number
+.PP
+单个数字 \fIn\fP 的解释与 \fIn:n\fP 相同。\fIn:m\fP
+解释为 \fB>=n\fP 且 \fB<=m\fP 的数值范围。
+.IP "" 4
+location := number | location operator number
+.IP "" 4
+operator := "&" | "<<" | ">>" | "@"
+.PP
+运算符 \fB&\fP、\fB<<\fP、\fB>>\fP 与 \fB&&\fP 的含义与 C 语言相同。
+\fB=\fP 实际上是一个集合成员运算符，而 value 语法描述的正是一个集合。
+\fB@\fP 运算符用于移动到下一个头部，下文将进一步说明。
+.PP
+目前，tests 的规模存在一些人为的实现限制：
+.IP "    *"
+u32 参数中 "\fB=\fP" 不超过 10 个（"\fB&&\fP" 不超过 9 个）
+.IP "    *"
+每个 value 中范围不超过 10 个（逗号不超过 9 个）
+.IP "    *"
+每个 location 中数字不超过 10 个（运算符不超过 9 个）
+.PP
+为了说明 location 的含义，不妨设想有如下机器来解释它。机器有三个寄存器：
+.IP
+A 的类型为 \fBchar *\fP，初始值为 IP 头部的地址
+.IP
+B 与 C 是无符号 32 位整数，初始值为零
+.PP
+指令如下：
+.TP
+.B number
+B = number;
+.IP
+C = (*(A+B)<<24) + (*(A+B+1)<<16) + (*(A+B+2)<<8) + *(A+B+3)
+.TP
+.B &number
+C = C & number
+.TP
+.B << number
+C = C << number
+.TP
+.B >> number
+C = C >> number
+.TP
+.B @number
+A = A + C; 然后执行指令 number
+.PP
+对 [skb\->data,skb\->end] 范围之外内存的任何访问都会导致匹配失败。
+否则，计算结果即为 C 的最终值。
+.PP
+tests 中允许出现空白，但并非必需。不过，其中出现的字符
+很可能需要 shell 引号保护，因此最好把参数用引号括起来。
+.PP
+示例：
+.IP
+匹配总长度 >= 256 的 IP 包
+.IP
+IP 头部在字节 2\(en3 中包含总长度字段。
+.IP
+\-\-u32 "\fB0 & 0xFFFF = 0x100:0xFFFF\fP"
+.IP
+read bytes 0\(en3
+.IP
+将其与 0xFFFF 做 AND 运算（得到字节 2\(en3），并检验结果是否落在
+[0x100:0xFFFF] 范围内
+.PP
+示例：（更贴近实际，因此也更复杂）
+.IP
+匹配 icmp 类型为 0 的 ICMP 包
+.IP
+首先检验它是否为 ICMP 包，当且仅当字节 9（协议）= 1 时为真
+.IP
+\-\-u32 "\fB6 & 0xFF = 1 &&\fP ...
+.IP
+读取字节 6\(en9，用 \fB&\fP 丢弃字节 6\(en8，再将结果与 1 比较。
+接下来检验它不是分片。（若是分片，它可能只是此类包的一部分，
+而我们并不总能判断出来。）注意：只要想匹配 IP 头部之外的任何内容，
+通常都需要这项检验。当且仅当字节 6 的最后 6 位与字节 7 的全部位
+均为 0 时，这才是一个完整的包（而非分片）。另一种做法是，
+只检验字节 6 的最后 5 位，从而允许首分片通过。
+.IP
+ ... \fB4 & 0x3FFF = 0 &&\fP ...
+.IP
+最后一项检验：IP 头部之后的首个字节（即类型）为 0。
+这正是需要使用 @ 语法之处。IP 头部的长度（IHL），
+以 32 位字为单位，存放在 IP 头部自身字节 0 的右半部分。
+.IP
+ ... \fB0 >> 22 & 0x3C @ 0 >> 24 = 0\fP"
+.IP
+第一个 0 表示读取字节 0\(en3，\fB>>22\fP 表示将其右移 22 位。
+右移 24 位会得到首个字节，因此只右移 22 位相当于其四倍，
+再多出几位。随后 \fB&3C\fP 去除右侧多出的两位以及首个字节的前四位。
+例如，若 IHL=5，则 IP 头部长 20（4 x 5）字节。在这种情况下，
+字节 0\(en1 的二进制形式为 xxxx0101 yyzzzzzz，
+\fB>>22\fP 得到 10 位值 xxxx0101yy，而 \fB&3C\fP 得到 010100。
+\fB@\fP 表示将这个数用作包内的新偏移量，并从那里读取四个字节。
+这正是 ICMP 载荷的前 4 个字节，其中字节 0 是 ICMP 类型。
+因此，只需将该值右移 24 位，丢弃首个字节以外的所有内容，
+再将结果与 0 比较即可。
+.PP
+示例：
+.IP
+TCP payload bytes 8\(en12 is any of 1, 2, 5 or 8
+.IP
+首先检验该包为 tcp 包（方法与 ICMP 类似）。
+.IP
+\-\-u32 "\fB6 & 0xFF = 6 &&\fP ...
+.IP
+接下来，检验它不是分片（与上文相同）。
+.IP
+ ... \fB0 >> 22 & 0x3C @ 12 >> 26 & 0x3C @ 8 = 1,2,5,8\fP"
+.IP
+上文的 \fB0>>22&3C\fP 计算 IP 头部的字节数。\fB@\fP 将其设为
+包内的新偏移量，即 TCP 头部的起始位置。TCP 头部的长度
+（同样以 32 位字为单位）位于 TCP 头部字节 12 的左半部分。
+\fB12>>26&3C\fP 以字节为单位计算该长度（与之前的 IP 头部类似）。
+"@" 将其设为新偏移量，即 TCP 载荷的起始位置。
+最后，8 读取载荷的字节 8\(en12，而 \fB=\fP 检验结果是否为
+1、2、5 或 8 之一。
+.SS "udp"
+指定 `\-\-protocol udp\(aq 时可使用这些扩展。它提供以下选项：
+.TP
+[\fB!\fP] \fB\-\-source\-port\fP,\fB\-\-sport\fP \fIport\fP[\fB:\fP\fIport\fP]
+源端口或端口范围。详情参见 TCP 扩展中
+\fB\-\-source\-port\fP 选项的说明。
+.TP
+[\fB!\fP] \fB\-\-destination\-port\fP,\fB\-\-dport\fP \fIport\fP[\fB:\fP\fIport\fP]
+目的端口或端口范围。详情参见 TCP 扩展中
+\fB\-\-destination\-port\fP 选项的说明。
+.SH "目标扩展"
+iptables 可以使用扩展目标模块：以下为标准发行版中包含的模块。
+.\" @TARGET@
+.SS "AUDIT"
+本目标为命中该目标的包创建审计记录。
+可用于记录被接受、丢弃与拒绝的包。详情参见 auditd(8)。
+.TP
+\fB\-\-type\fP {\fBaccept\fP|\fBdrop\fP|\fBreject\fP}
+设置审计记录的类型。自 linux-4.12 起，本选项不再影响所生成的
+审计消息。出于兼容性原因，iptables 仍接受它，但会忽略。
+.PP
+示例：
+.IP
+iptables \-N AUDIT_DROP
+.IP
+iptables \-A AUDIT_DROP \-j AUDIT
+.IP
+iptables \-A AUDIT_DROP \-j DROP
+.SS "CHECKSUM"
+本目标有选择地绕开有缺陷/老旧的应用程序。只能在 mangle 表中使用。
+.TP
+\fB\-\-checksum\-fill\fP
+为缺少校验和的包计算并填入校验和。
+这在需要绕开老旧应用程序（例如与校验和卸载配合不佳的 dhcp 客户端）、
+但又不想在设备上禁用校验和卸载时，特别有用。
+.SS "CLASSIFY"
+本模块允许设置 skb\->priority 值（从而将包分类到特定的 CBQ 类）。
+.TP
+\fB\-\-set\-class\fP \fImajor\fP\fB:\fP\fIminor\fP
+设置主类值与子类值。这些值始终按十六进制解释，
+即使未给出 0x 前缀也是如此。
+.SS "CLUSTERIP（IPv4 特有）"
+本模块允许配置一个简单的节点集群：各节点共享某个 IP 与 MAC 地址，
+且前方没有显式的负载均衡器。连接在集群各节点之间静态分发。
+.PP
+请注意，CLUSTERIP 目标已被弃用，建议改用 cluster 匹配，
+后者更灵活，且不限于 IPv4。
+.TP
+\fB\-\-new\fP
+创建一个新的 ClusterIP。对于给定的 ClusterIP，
+必须在第一条规则上设置此项。
+.TP
+\fB\-\-hashmode\fP \fImode\fP
+指定哈希模式。必须为以下之一：
+\fBsourceip\fP、\fBsourceip\-sourceport\fP、\fBsourceip\-sourceport\-destport\fP。
+.TP
+\fB\-\-clustermac\fP \fImac\fP
+指定 ClusterIP 的 MAC 地址。必须是链路层组播地址
+.TP
+\fB\-\-total\-nodes\fP \fInum\fP
+本集群中的节点总数。
+.TP
+\fB\-\-local\-node\fP \fInum\fP
+本集群中的本地节点编号。
+.TP
+\fB\-\-hash\-init\fP \fIrnd\fP
+指定用于哈希初始化的随机种子。
+.SS "CONNMARK"
+本模块设置与连接相关联的 netfilter 标记值。该标记宽 32 位。
+.TP
+\fB\-\-set\-xmark\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+将 \fImask\fP 给出的位清零，并将 \fIvalue\fP 异或（XOR）入 ctmark。
+.TP
+\fB\-\-save\-mark\fP [\fB\-\-nfmask\fP \fInfmask\fP] [\fB\-\-ctmask\fP \fIctmask\fP]
+使用给定的掩码，将包标记（nfmark）复制到连接标记（ctmark）。
+新的 nfmark 值按如下方式确定：
+.IP
+ctmark = (ctmark & \(tictmask) \(ha (nfmark & nfmask)
+.IP
+即 \fIctmask\fP 定义要清除哪些位，\fInfmask\fP 定义要把 nfmark 的
+哪些位异或入 ctmark。\fIctmask\fP 与 \fInfmask\fP 默认为 0xFFFFFFFF。
+.TP
+\fB\-\-restore\-mark\fP [\fB\-\-nfmask\fP \fInfmask\fP] [\fB\-\-ctmask\fP \fIctmask\fP]
+使用给定的掩码，将连接标记（ctmark）复制到包标记（nfmark）。
+新的 ctmark 值按如下方式确定：
+.IP
+nfmark = (nfmark & \(ti\fInfmask\fP) \(ha (ctmark & \fIctmask\fP);
+.IP
+即 \fInfmask\fP 定义要清除哪些位，\fIctmask\fP 定义要把 ctmark 的
+哪些位异或入 nfmark。\fIctmask\fP 与 \fInfmask\fP 默认为 0xFFFFFFFF。
+.IP
+\fB\-\-restore\-mark\fP 仅在 \fBmangle\fP 表中有效。
+.PP
+\fB\-\-set\-xmark\fP 有以下助记形式可用：
+.TP
+\fB\-\-and\-mark\fP \fIbits\fP
+将 ctmark 与 \fIbits\fP 做二进制 AND 运算。（\fB\-\-set\-xmark
+0/\fP\fIinvbits\fP 的助记形式，其中 \fIinvbits\fP 是 \fIbits\fP 的二进制取反。）
+.TP
+\fB\-\-or\-mark\fP \fIbits\fP
+将 ctmark 与 \fIbits\fP 做二进制 OR 运算。（\fB\-\-set\-xmark\fP
+\fIbits\fP\fB/\fP\fIbits\fP 的助记形式。）
+.TP
+\fB\-\-xor\-mark\fP \fIbits\fP
+将 ctmark 与 \fIbits\fP 做二进制 XOR 运算。（\fB\-\-set\-xmark\fP
+\fIbits\fP\fB/0\fP 的助记形式。）
+.TP
+\fB\-\-set\-mark\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+设置连接标记。若指定了掩码，则仅修改掩码中置位的那些位。
+.TP
+\fB\-\-save\-mark\fP [\fB\-\-mask\fP \fImask\fP]
+将 nfmark 复制到 ctmark。若指定了掩码，则仅复制那些位。
+.TP
+\fB\-\-restore\-mark\fP [\fB\-\-mask\fP \fImask\fP]
+将 ctmark 复制到 nfmark。若指定了掩码，则仅复制那些位。
+这仅在 \fBmangle\fP 表中有效。
+.SS "CONNSECMARK"
+本模块将安全标记从包复制到连接（若连接尚无标记），
+并从连接复制回包（同样仅在包尚无标记时）。
+它通常与 SECMARK 配合使用，在
+.B security
+表中有效（为与旧内核保持向后兼容，它在
+.B mangle
+表中也有效）。
+.TP
+\fB\-\-save\fP
+若包具有安全标记，且连接尚无标记，则将其复制到连接。
+.TP
+\fB\-\-restore\fP
+若包没有安全标记，而连接有，则将安全标记从连接复制到包。
+.SS "CT"
+CT 目标为包或其相关联的连接设置参数。该目标向包附加一个
+"模板"连接跟踪条目，conntrack 核心在初始化新的 ct 条目时
+会使用它。因此，本目标仅在 "raw" 表中有效。
+.TP
+\fB\-\-notrack\fP
+禁用对本包的连接跟踪。
+.TP
+\fB\-\-helper\fP \fIname\fP
+为连接使用由 \fIname\fP 标识的辅助模块（helper）。这比以预设端口
+加载 conntrack 辅助模块更灵活。
+.TP
+\fB\-\-ctevents\fP \fIevent\fP[\fB,\fP...]
+仅为本连接生成指定的 conntrack 事件。可能的事件类型有：
+\fBnew\fP、\fBrelated\fP、\fBdestroy\fP、\fBreply\fP、
+\fBassured\fP、\fBprotoinfo\fP、\fBhelper\fP、\fBmark\fP
+（这里指 ctmark，而非 nfmark）、\fBnatseqinfo\fP、\fBsecmark\fP（ctsecmark）。
+.TP
+\fB\-\-expevents\fP \fIevent\fP[\fB,\fP...]
+仅为本连接生成指定的期望（expectation）事件。
+可能的事件类型有：\fBnew\fP。
+.TP
+\fB\-\-zone\-orig\fP {\fIid\fP|\fBmark\fP}
+对于来自 ORIGINAL 方向的流量，将本包分配到区域 \fIid\fP，
+且仅在该区域内进行查找。若以 \fBmark\fP 代替 \fIid\fP，
+则区域由包的 nfmark 导出。
+.TP
+\fB\-\-zone\-reply\fP {\fIid\fP|\fBmark\fP}
+对于来自 REPLY 方向的流量，将本包分配到区域 \fIid\fP，
+且仅在该区域内进行查找。若以 \fBmark\fP 代替 \fIid\fP，
+则区域由包的 nfmark 导出。
+.TP
+\fB\-\-zone\fP {\fIid\fP|\fBmark\fP}
+将本包分配到区域 \fIid\fP，且仅在该区域内进行查找。
+若以 \fBmark\fP 代替 \fIid\fP，则区域由包的 nfmark 导出。
+默认情况下，包的区域为 0。本选项适用于两个方向。
+.TP
+\fB\-\-timeout\fP \fIname\fP
+为连接使用由 \fIname\fP 标识的超时策略。这比
+/proc/sys/net/netfilter/nf_conntrack_*_timeout_* 提供的
+全局超时值能定义更灵活的超时策略。
+.SS "DNAT"
+本目标仅在
+.B nat
+表的
+.B PREROUTING
+与
+.B OUTPUT
+链中、以及仅由这些链调用的用户自定义链中有效。
+它规定应修改包的目的地址（本连接的所有后续包也将被改写），
+且应停止继续检查规则。它接受以下选项：
+.TP
+\fB\-\-to\-destination\fP [\fIipaddr\fP[\fB\-\fP\fIipaddr\fP]][\fB:\fP\fIport\fP[\fB\-\fP\fIport\fP[\fB/\fIbaseport\fP]]]
+可以指定单个新的目的 IP 地址，或一个包含两端在内的 IP 地址范围。
+可选地还可以指定端口范围，前提是规则同时指定了以下协议之一：
+\fBtcp\fP、\fBudp\fP、\fBdccp\fP 或 \fBsctp\fP。
+若未指定端口范围，则目的端口永远不会被修改。
+若未指定 IP 地址，则仅修改目的端口。
+若给出了 \fBbaseport\fP，则将原始目的端口与其值之差用作
+进入映射端口范围的偏移量。这允许创建平移过的端口映射范围，
+自内核版本 4.18 起可用。
+对于单个端口或 \fIbaseport\fP，可以使用 \fB/etc/services\fP 中列出的服务名。
+.TP
+\fB\-\-random\fP
+随机化源端口映射（内核 >= 2.6.22）。
+.TP
+\fB\-\-persistent\fP
+为每个连接给客户端相同的源/目的地址。
+这取代了 SAME 目标。自 2.6.29-rc2 起支持持久映射。
+.TP
+自 Linux 内核 >= 3.7 起支持 IPv6。
+.SS "DNPT（IPv6 特有）"
+提供无状态的目的 IPv6 到 IPv6 网络前缀转换（如 RFC 6296 所述）。
+.PP
+必须在
+.B mangle
+表中使用本目标，而不能在
+.B nat
+表中使用。它接受以下选项：
+.TP
+\fB\-\-src\-pfx\fP [\fIprefix/\fP\fIlength]
+设置要转换的源前缀及长度
+.TP
+\fB\-\-dst\-pfx\fP [\fIprefix/\fP\fIlength]
+设置要在转换中使用的目的前缀及长度
+.PP
+必须使用 SNPT 目标来撤销该转换。示例：
+.IP
+ip6tables \-t mangle \-I POSTROUTING \-s fd00::/64 ! \-o vboxnet0
+\-j SNPT \-\-src-pfx fd00::/64 \-\-dst-pfx 2001:e20:2000:40f::/64
+.IP
+ip6tables \-t mangle \-I PREROUTING \-i wlan0 \-d 2001:e20:2000:40f::/64
+\-j DNPT \-\-src-pfx 2001:e20:2000:40f::/64 \-\-dst-pfx fd00::/64
+.PP
+可能需要启用 IPv6 邻居代理：
+.IP
+sysctl \-w net.ipv6.conf.all.proxy_ndp=1
+.PP
+还必须使用
+.B NOTRACK
+目标来禁用对已转换流的连接跟踪。
+.SS "DSCP"
+本目标修改 IPv4 包 TOS 头部内 DSCP 位的值。
+由于它会改写包，因此只能在 mangle 表中使用。
+.TP
+\fB\-\-set\-dscp\fP \fIvalue\fP
+将 DSCP 字段设置为数值（可为十进制或十六进制）
+.TP
+\fB\-\-set\-dscp\-class\fP \fIclass\fP
+将 DSCP 字段设置为 DiffServ 类。
+.SS "ECN（IPv4 特有）"
+本目标有选择地绕开已知的 ECN 黑洞。只能在 mangle 表中使用。
+.TP
+\fB\-\-ecn\-tcp\-remove\fP
+移除 TCP 头部中的所有 ECN 位。当然，它只能与
+\fB\-p tcp\fP 配合使用。
+.SS "HL（IPv6 特有）"
+用于修改 IPv6 头部中的 Hop Limit 字段。Hop Limit 字段
+类似于 IPv4 中所说的 TTL 值。设置或递增 Hop Limit 字段
+可能非常危险，因此应不惜一切代价避免这样做。本目标仅在
+.B mangle
+表中有效。
+.PP
+.B 切勿对离开本地网络的包设置或递增该值！
+.TP
+\fB\-\-hl\-set\fP \fIvalue\fP
+将 Hop Limit 设置为 `value\(aq。
+.TP
+\fB\-\-hl\-dec\fP \fIvalue\fP
+将 Hop Limit 递减 `value\(aq 次。
+.TP
+\fB\-\-hl\-inc\fP \fIvalue\fP
+将 Hop Limit 递增 `value\(aq 次。
+.SS "HMARK"
+与 MARK 类似，即设置 fwmark，但标记值是根据所选包选择器
+计算出的哈希值。还必须指定标记范围，并可选择指定起始偏移。
+ICMP 错误消息会被检查，并用于哈希计算。
+.PP
+现有选项如下：
+.TP
+\fB\-\-hmark\-tuple\fP tuple\fI\fP
+可能的 tuple 成员如下：
+.B src
+表示源地址（IPv4、IPv6 地址），
+.B dst
+表示目标地址（IPv4、IPv6 地址），
+.B sport
+表示源端口（TCP、UDP、UDPlite、SCTP、DCCP），
+.B dport
+表示目标端口（TCP、UDP、UDPlite、SCTP、DCCP），
+.B spi
+表示安全参数索引（AH、ESP），以及
+.B ct
+表示使用连接跟踪 tuple，而不是包选择器。
+.TP
+\fB\-\-hmark\-mod\fP \fIvalue (must be > 0)\fP
+哈希计算的模数（用于限制可能的标记范围）。
+.TP
+\fB\-\-hmark\-offset\fP \fIvalue\fP
+标记的起始偏移。
+.TP
+高级用法中，可以不使用 \-\-hmark\-tuple，而是指定自定义前缀
+和掩码：
+.TP
+\fB\-\-hmark\-src\-prefix\fP \fIcidr\fP
+以 CIDR 记法表示的源地址掩码。
+.TP
+\fB\-\-hmark\-dst\-prefix\fP \fIcidr\fP
+以 CIDR 记法表示的目标地址掩码。
+.TP
+\fB\-\-hmark\-sport\-mask\fP \fIvalue\fP
+以十六进制表示的 16 位源端口掩码。
+.TP
+\fB\-\-hmark\-dport\-mask\fP \fIvalue\fP
+以十六进制表示的 16 位目标端口掩码。
+.TP
+\fB\-\-hmark\-spi\-mask\fP \fIvalue\fP
+带 spi 掩码的 32 位字段。
+.TP
+\fB\-\-hmark\-proto\-mask\fP \fIvalue\fP
+带第 4 层协议号的 8 位字段。
+.TP
+\fB\-\-hmark\-rnd\fP \fIvalue\fP
+供哈希计算使用的 32 位随机自定义值。
+.PP
+\fI示例：\fP
+.PP
+iptables \-t mangle \-A PREROUTING \-m conntrack \-\-ctstate NEW
+ \-j HMARK \-\-hmark-tuple ct,src,dst,proto \-\-hmark\-offset 10000
+\-\-hmark\-mod 10 \-\-hmark\-rnd 0xfeedcafe
+.PP
+iptables \-t mangle \-A PREROUTING \-j HMARK \-\-hmark\-offset 10000
+\-\-hmark-tuple src,dst,proto \-\-hmark-mod 10 \-\-hmark\-rnd 0xdeafbeef
+.SS "IDLETIMER"
+此目标可用于识别接口已空闲多长时间。定时器以标签标识，
+当以新标签设置规则时创建。规则还接受一个以秒为单位的
+超时值作为选项。如果多条规则使用同一的定时器标签，
+则其中任一规则命中时，定时器都会重新启动。每个定时器
+在 sysfs 中创建一个条目。该属性包含定时器到期前
+剩余的时间。这些属性位于 xt_idletimer 类下：
+.PP
+/sys/class/xt_idletimer/timers/<label>
+.PP
+当定时器到期时，目标模块向用户空间发送 sysfs 通知，
+用户空间随后可决定如何处理（例如断开连接以节省电力）。
+.TP
+\fB\-\-timeout\fP \fIamount\fP
+这是触发通知的时间，以秒为单位。
+.TP
+\fB\-\-label\fP \fIstring\fP
+这是定时器的唯一标识符。标签字符串的最大长度为 27 个字符。
+.SS "LED"
+这会创建一个 LED 触发器，可将其绑定到系统指示灯上，
+当特定包经过系统时使其闪烁或点亮。例如，每次有人与
+本机建立 SSH 连接时，让一个 LED 点亮几分钟。以下选项
+控制触发器的行为：
+.TP
+\fB\-\-led\-trigger\-id\fP \fIname\fP
+这是给 LED 触发器的名称。触发器的实际名称将加上前缀
+"netfilter\-"。
+.TP
+\fB\-\-led\-delay\fP \fIms\fP
+这表示包到达时 LED 应点亮多长时间（以毫秒为单位），
+之后再熄灭。默认值为 0（尽可能快地闪烁）。可以给出
+特殊值 \fIinf\fP，使 LED 一旦激活便永久点亮。（在这种情况下，
+需要手动将触发器从 LED 设备上解绑再重新绑定，才能将其熄灭。）
+.TP
+\fB\-\-led\-always\-blink\fP
+包到达时始终使 LED 闪烁，即使 LED 已经点亮。这使得
+在延迟值较长时也能通知新包的到达（否则只会悄无声息地
+延长延迟时间）。
+.TP
+示例：
+.TP
+为传入的 SSH 流量创建一个 LED 触发器：
+iptables \-A INPUT \-p tcp \-\-dport 22 \-j LED \-\-led\-trigger\-id ssh
+.TP
+然后将新触发器绑定到一个 LED：
+echo netfilter\-ssh >/sys/class/leds/\fIledname\fP/trigger
+.SS "LOG"
+开启对匹配包的内核日志记录。当为一条规则设置此选项时，
+Linux 内核会通过内核日志打印所有匹配包的一些信息
+（例如大多数 IP/IPv6 头字段）（可用 \fIdmesg(1)\fP 读取，
+或在 syslog 中读取）。
+.PP
+这是一个“非终止目标”，即规则遍历会在下一条规则处继续。
+因此，如果想记录所拒绝的包，应使用两条匹配条件相同的
+独立规则，第一条使用 LOG 目标，第二条使用 DROP（或 REJECT）。
+.TP
+\fB\-\-log\-level\fP \fIlevel\fP
+日志级别，可以是（与系统有关的）数字或助记名。可能的值
+（按优先级从高到低）为：\fBemerg\fP、
+\fBalert\fP、\fBcrit\fP、\fBerror\fP、\fBwarning\fP、\fBnotice\fP、\fBinfo\fP
+或 \fBdebug\fP。
+.TP
+\fB\-\-log\-prefix\fP \fIprefix\fP
+在日志消息前加上指定前缀；最长 29 个字母，
+有助于在日志中区分不同的消息。
+.TP
+\fB\-\-log\-tcp\-sequence\fP
+记录 TCP 序列号。如果日志可被用户读取，这会带来安全风险。
+.TP
+\fB\-\-log\-tcp\-options\fP
+记录 TCP 包头中的选项。
+.TP
+\fB\-\-log\-ip\-options\fP
+记录 IP/IPv6 包头中的选项。
+.TP
+\fB\-\-log\-uid\fP
+记录生成该包的进程的用户 ID。
+.TP
+\fB\-\-log\-macdecode\fP
+记录 MAC 地址和协议。
+.SS "MARK"
+此目标用于设置与包关联的 Netfilter 标记值。例如，它可与
+基于 fwmark 的路由结合使用（需要 iproute2）。若打算这样做，
+请注意标记必须在 mangle 表的 PREROUTING 链或 OUTPUT 链中
+设置，才能影响路由。标记字段宽 32 位。
+.TP
+\fB\-\-set\-xmark\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+将 \fImask\fP 给出的位清零，并将 \fIvalue\fP 以异或方式写入
+包标记（“nfmark”）。若省略 \fImask\fP，则假定为 0xFFFFFFFF。
+.TP
+\fB\-\-set\-mark\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+将 \fImask\fP 给出的位清零，并将 \fIvalue\fP 以或方式写入包标记。
+若省略 \fImask\fP，则假定为 0xFFFFFFFF。
+.PP
+以下助记形式可用：
+.TP
+\fB\-\-and\-mark\fP \fIbits\fP
+将 nfmark 与 \fIbits\fP 做二进制与运算。（即 \fB\-\-set\-xmark
+0/\fP\fIinvbits\fP 的助记形式，其中 \fIinvbits\fP 是 \fIbits\fP 的二进制取反。）
+.TP
+\fB\-\-or\-mark\fP \fIbits\fP
+将 nfmark 与 \fIbits\fP 做二进制或运算。（即 \fB\-\-set\-xmark\fP
+\fIbits\fP\fB/\fP\fIbits\fP 的助记形式。）
+.TP
+\fB\-\-xor\-mark\fP \fIbits\fP
+将 nfmark 与 \fIbits\fP 做二进制异或运算。（即 \fB\-\-set\-xmark\fP
+\fIbits\fP\fB/0\fP 的助记形式。）
+.SS "MASQUERADE"
+此目标仅在
+.B nat
+表中、
+.B POSTROUTING
+链中有效。它只应与动态分配 IP（拨号）连接一起使用：
+如果有静态 IP 地址，应使用 SNAT 目标。伪装等同于指定
+映射到包所经出接口的 IP 地址，但还有一个作用：
+当接口关闭时，连接会被
+.I 遗忘。
+当下一次拨号很可能不会得到相同的接口地址时，
+这是正确的行为（已建立的连接无论如何都会丢失）。
+.TP
+\fB\-\-to\-ports\fP \fIport\fP[\fB\-\fP\fIport\fP]
+这指定要使用的源端口范围，覆盖默认的
+.B SNAT
+源端口选择启发式策略（见上文）。仅当规则还指定以下协议之一时
+才有效：\fBtcp\fP、\fBudp\fP、\fBdccp\fP 或 \fBsctp\fP。
+.TP
+\fB\-\-random\fP
+随机化源端口映射（内核 >= 2.6.21）。
+自内核 5.0 起，\fB\-\-random\fP 与 \fB\-\-random\-fully\fP 相同。
+.TP
+\fB\-\-random\-fully\fP
+完全随机化源端口映射（内核 >= 3.13）。
+.TP
+自 Linux 内核 >= 3.7 起支持 IPv6。
+.SS "NETMAP"
+此目标允许将一整个地址网络静态映射到另一个地址网络上。
+它只能用于
+.B nat
+表中的规则。
+.TP
+\fB\-\-to\fP \fIaddress\fP[\fB/\fP\fImask\fP]
+要映射到的网络地址。结果地址的构造方式如下：掩码中所有为
+\(aqone\(aq 的位取自新的 \(aqaddress\(aq。掩码中为零的位取自原始地址。
+.TP
+自 Linux 内核 >= 3.7 起支持 IPv6。
+.SS "NFLOG"
+此目标提供对匹配包的日志记录。当为一条规则设置此目标时，
+Linux 内核会将包传递给已加载的日志后端以记录该包。这通常
+与作为日志后端的 nfnetlink_log 结合使用，后者会通过一个
+.IR netlink
+套接字将包多播到指定的多播组。一个或多个用户空间进程
+可订阅该组以接收这些包。与 LOG 一样，这是一个非终止目标，
+即规则遍历会在下一条规则处继续。
+.TP
+\fB\-\-nflog\-group\fP \fInlgroup\fP
+包所发送到的 netlink 组（0\(en2\(ha16\-1）（仅适用于
+nfnetlink_log）。默认值为 0。
+.TP
+\fB\-\-nflog\-prefix\fP \fIprefix\fP
+要包含在日志消息中的前缀字符串，最长 64 个字符，
+有助于在日志中区分不同的消息。
+.TP
+\fB\-\-nflog\-range\fP \fIsize\fP
+此选项从未起过作用，请改用 \-\-nflog\-size。
+.TP
+\fB\-\-nflog\-size\fP \fIsize\fP
+要复制到用户空间的字节数（仅适用于 nfnetlink_log）。
+nfnetlink_log 实例可指定自己的范围，此选项会覆盖它。
+.TP
+\fB\-\-nflog\-threshold\fP \fIsize\fP
+在发送到用户空间之前，在内核中排队的包数量（仅适用于
+nfnetlink_log）。值越大，每个包的开销越小，但包到达
+用户空间的延迟也越大。默认值为 1。
+.BR
+.SS "NFQUEUE"
+此目标使用
+\fBnfnetlink_queue\fP 处理程序将包传递到用户空间。包被放入
+由其 16 位队列号标识的队列中。用户空间可根据需要检查
+和修改包。随后用户空间必须丢弃该包，或将其重新注入内核。
+详情请参阅 libnetfilter_queue。
+.B
+nfnetlink_queue
+是在 Linux 2.6.14 中加入的。\fBqueue\-balance\fP 选项是在
+Linux 2.6.31 中加入的，
+\fBqueue\-bypass\fP 是在 2.6.39 中加入的。
+.TP
+\fB\-\-queue\-num\fP \fIvalue\fP
+这指定要使用的队列号。有效的队列号为 0 到 65535。默认值为 0。
+.PP
+.TP
+\fB\-\-queue\-balance\fP \fIvalue\fP\fB:\fP\fIvalue\fP
+这指定要使用的队列范围。包随后会在给定的队列之间均衡分配。
+这对多核系统很有用：在队列 x、x+1、.. x+n 上启动多个
+用户空间程序实例，并使用 “\-\-queue\-balance \fIx\fP\fB:\fP\fIx+n\fP”。
+属于同一连接的包会被放入同一个 nfqueue。由于实现细节，
+范围下限为 0 时，范围上限被限制为 65534，即最多只能在
+65535 个队列之间均衡分配。
+.PP
+.TP
+\fB\-\-queue\-bypass\fP
+默认情况下，如果没有用户空间程序在监听某个 NFQUEUE，
+则所有要排队的包都会被丢弃。使用此选项时，NFQUEUE 规则
+的行为改为类似 ACCEPT，包会进入下一张表。
+.PP
+.TP
+\fB\-\-queue\-cpu\-fanout\fP
+自 Linux 内核 3.10 起可用。与 \fB\-\-queue\-balance\fP 一起使用时，
+它会使用 CPU ID 作为索引将包映射到队列。其想法是，如果每个
+CPU 有一个队列，就可以提高性能。这要求指定 \fB\-\-queue\-balance\fP。
+.SS "NOTRACK"
+此扩展对所有匹配该规则的包禁用连接跟踪。它等同于
+\-j CT \-\-notrack。与 CT 一样，NOTRACK 只能在 \fBraw\fP 表中使用。
+.SS "RATEEST"
+RATEEST 目标收集统计信息，执行速率估计计算，并保存结果，
+供之后使用 \fBrateest\fP 匹配进行评估。
+.TP
+\fB\-\-rateest\-name\fP \fIname\fP
+将匹配到的包计入 \fIname\fP 所指的池中，名称可自由选择。
+.TP
+\fB\-\-rateest\-interval\fP \fIamount\fP{\fBs\fP|\fBms\fP|\fBus\fP}
+速率测量间隔，以秒、毫秒或微秒为单位。
+.TP
+\fB\-\-rateest\-ewmalog\fP \fIvalue\fP
+速率测量的平均时间常数。
+.SS "REDIRECT"
+此目标仅在
+.B nat
+表中、
+.B PREROUTING
+和
+.B OUTPUT
+链中，以及仅被这些链调用的用户自定义链中有效。它通过将
+目标 IP 改为入接口的主地址，把包重定向到本机本身
+（本地生成的包被映射到本地主机地址，IPv4 为 127.0.0.1，
+IPv6 为 ::1，而到达未配置 IP 地址的接口的包会被丢弃）。
+.TP
+\fB\-\-to\-ports\fP \fIport\fP[\fB\-\fP\fIport\fP]
+这指定要使用的目标端口或端口范围：没有它，目标端口
+永不改变。仅当规则还指定以下协议之一时才有效：
+\fBtcp\fP、\fBudp\fP、\fBdccp\fP 或 \fBsctp\fP。
+对于单个端口，可使用 \fB/etc/services\fP 中列出的服务名。
+.TP
+\fB\-\-random\fP
+随机化源端口映射（内核 >= 2.6.22）。
+.TP
+自 Linux 内核 >= 3.7 起支持 IPv6。
+.SS "REJECT（IPv6 特有）"
+这用于向匹配到的包回送一个错误包作为响应：除此之外，
+它等同于
+.B DROP，
+因此是一个终止型目标，会结束规则遍历。此目标仅在
+.BR INPUT ,
+.B FORWARD
+和
+.B OUTPUT
+链中，以及仅被这些链调用的用户自定义链中有效。以下选项
+控制所返回错误包的性质：
+.TP
+\fB\-\-reject\-with\fP \fItype\fP
+给出的类型可以是
+\fBicmp6\-no\-route\fP、
+\fBno\-route\fP、
+\fBicmp6\-adm\-prohibited\fP、
+\fBadm\-prohibited\fP、
+\fBicmp6\-addr\-unreachable\fP、
+\fBaddr\-unreach\fP，或
+\fBicmp6\-port\-unreachable\fP，
+它们返回相应的 ICMPv6 错误消息（\fBicmp6\-port\-unreachable\fP 是
+默认值）。最后，选项
+\fBtcp\-reset\fP
+可用于仅匹配 TCP 协议的规则：它会回送一个 TCP RST 包。
+这主要适用于阻挡
+.I ident
+（113/tcp）探测；向有问题的邮件主机发送邮件时经常会发生
+这种探测（否则对方不会接受你的邮件）。
+\fBtcp\-reset\fP
+只能与 2.6.14 或更高版本的内核一起使用。
+.PP
+\fI警告：\fP 不应不加区分地将 REJECT 目标应用于连接状态被
+归类为 INVALID 的包；相反，这类包只应 DROP。
+.PP
+设想源主机发送一个包 P，P 在路径上经历了很大的延迟，
+以致源主机发出了重传 P_2，P_2 成功到达目的地并使连接状态
+正常推进。可以设想，迟到的 P 可能被认为与任何连接跟踪
+条目都不关联。为这样分类的包生成拒绝响应，就会终止那条
+健康的连接。
+.PP
+因此，不要这样：
+.PP
+\-A INPUT ... \-j REJECT
+.PP
+而应考虑这样：
+.PP
+\-A INPUT ... \-m conntrack \-\-ctstate INVALID \-j DROP
+.br
+\-A INPUT ... \-j REJECT
+.SS "REJECT（IPv4 特有）"
+此目标用于针对匹配到的包回送一个错误包；
+除此之外，它与
+.B DROP
+等效，
+因此是一个终止型目标（TARGET），会结束规则遍历。
+此目标仅在
+.BR INPUT 、
+.B FORWARD
+和
+.B OUTPUT
+链，以及仅被这些链调用的用户自定义链中有效。
+以下选项控制所返回错误包的性质：
+.TP
+\fB\-\-reject\-with\fP \fItype\fP
+给出的类型可以是
+\fBicmp\-net\-unreachable\fP、
+\fBicmp\-host\-unreachable\fP、
+\fBicmp\-port\-unreachable\fP、
+\fBicmp\-proto\-unreachable\fP、
+\fBicmp\-net\-prohibited\fP、
+\fBicmp\-host\-prohibited\fP 或
+\fBicmp\-admin\-prohibited\fP (*)，
+它们返回相应的 ICMP 错误消息
+（默认值为 \fBicmp\-port\-unreachable\fP）。
+选项
+\fBtcp\-reset\fP
+可用于仅匹配 TCP 协议的规则：
+它会使一个 TCP RST 包被回送。
+这主要适用于阻挡
+.I ident
+（113/tcp）探测；这类探测常出现在向有问题的邮件主机
+发送邮件时（否则对方不会接受你的邮件）。
+.IP
+(*) 在不支持 icmp\-admin\-prohibited 的内核上使用它，
+结果将是普通的 DROP，而非 REJECT
+.PP
+\fI警告：\fP 不要不加区分地把 REJECT 目标
+应用于连接状态被归类为 INVALID 的包；
+对这类包应只做 DROP。
+.PP
+考虑源主机发送了一个包 P，P 在路径上经历了很长的延迟，
+以致源主机发出了重传 P_2，而 P_2 成功到达目的地，
+并使连接状态正常推进。
+可以设想，迟到的 P 可能被认为
+与任何连接跟踪条目都不关联。
+若对这样归类的包生成拒绝响应，
+就会终止这条健康的连接。
+.PP
+因此，不要这样写：
+.PP
+\-A INPUT ... \-j REJECT
+.PP
+应考虑这样写：
+.PP
+\-A INPUT ... \-m conntrack \-\-ctstate INVALID \-j DROP
+.br
+\-A INPUT ... \-j REJECT
+.SS "SECMARK"
+此目标用于设置与包关联的安全标记值，
+供 SELinux 等安全子系统使用。
+它在
+.B security
+表中有效（为与旧内核向后兼容，
+它在
+.B mangle
+表中也有效）。该标记宽 32 位。
+.TP
+\fB\-\-selctx\fP \fIsecurity_context\fP
+.SS "SET"
+此模块向可由 ipset(8) 定义的 IP 集合中
+添加和/或删除条目。
+.TP
+\fB\-\-add\-set\fP \fIsetname\fP \fIflag\fP[\fB,\fP\fIflag\fP...]
+把包的地址和/或端口加入集合
+.TP
+\fB\-\-del\-set\fP \fIsetname\fP \fIflag\fP[\fB,\fP\fIflag\fP...]
+从集合中删除包的地址和/或端口
+.TP
+\fB\-\-map\-set\fP \fIsetname\fP \fIflag\fP[\fB,\fP\fIflag\fP...] 
+[\-\-map\-mark] [\-\-map\-prio] [\-\-map\-queue]
+映射包的属性（防火墙标记、tc 优先级、硬件队列）
+.IP
+其中 \fIflag\fP 是
+.BR "src"
+和/或
+.BR "dst"
+说明，且最多只能有六个。
+.TP
+\fB\-\-timeout\fP \fIvalue\fP
+添加条目时所用的超时值，
+用以代替集合定义中的默认值
+.TP
+\fB\-\-exist\fP
+添加条目时若条目已存在，
+把超时值重置为指定值，
+或重置为集合定义中的默认值
+.TP
+\fB\-\-map\-set\fP \fIset-name\fP
+该集合名应使用 \-\-skbinfo 选项创建
+\fB\-\-map\-mark\fP
+通过在集合中查得的值，把防火墙标记映射到包上
+\fB\-\-map\-prio\fP
+通过在集合中查得的值，
+把流量控制优先级映射到包上
+\fB\-\-map\-queue\fP
+通过在集合中查得的值，
+把硬件网卡队列映射到包上
+.IP
+\fB\-\-map\-set\fP
+选项只能在 mangle 表中使用。
+\fB\-\-map\-prio\fP
+和
+\fB\-\-map\-queue\fP
+标志可在 OUTPUT、FORWARD 和 POSTROUTING 链中使用。
+.PP
+使用 \-j SET 要求内核提供 ipset 支持；
+对于标准内核，自 Linux 2.6.39 起即已具备。
+.SS "SNAT"
+此目标仅在
+.B nat
+表的
+.B POSTROUTING
+和
+.B INPUT
+链，以及仅被这些链调用的用户自定义链中有效。
+它规定应修改包的源地址
+（此连接此后的所有包也都会被修改），
+并且不再检查后续规则。
+它接受以下选项：
+.TP
+\fB\-\-to\-source\fP [\fIipaddr\fP[\fB\-\fP\fIipaddr\fP]][\fB:\fP\fIport\fP[\fB\-\fP\fIport\fP]]
+可指定单个新的源 IP 地址，
+或一个包含首尾的 IP 地址范围。
+若规则同时指定了以下协议之一，
+还可选择指定端口范围：
+\fBtcp\fP、\fBudp\fP、\fBdccp\fP 或 \fBsctp\fP。
+若未指定端口范围，
+则 512 以下的源端口将被映射到 512 以下的其他端口：
+512 至 1023（含）之间的端口将被映射到 1024 以下的端口，
+其余端口将被映射到 1024 或以上。
+在可能的情况下，不会改变端口。
+.TP
+\fB\-\-random\fP
+通过基于哈希的算法随机化源端口映射
+（内核 >= 2.6.21）。
+.TP
+\fB\-\-random\-fully\fP
+通过 PRNG 完全随机化源端口映射
+（内核 >= 3.14）。
+.TP
+\fB\-\-persistent\fP
+为每个连接给客户端相同的源地址/目的地址。
+这取代了 SAME 目标。
+持久映射的支持自 2.6.29-rc2 起可用。
+.PP
+2.6.36-rc1 之前的内核不具备在
+.B INPUT
+链中做
+.B SNAT
+的能力。
+.TP
+IPv6 支持自 Linux 内核 >= 3.7 起可用。
+.SS "SNPT（IPv6 特有）"
+提供无状态的 IPv6 到 IPv6 源网络前缀转换
+（如 RFC 6296 所述）。
+.PP
+必须在
+.B mangle
+表中使用此目标，而不是在
+.B nat
+表中使用。它接受以下选项：
+.TP
+\fB\-\-src\-pfx\fP [\fIprefix/\fP\fIlength]
+设置要转换的源前缀及其长度
+.TP
+\fB\-\-dst\-pfx\fP [\fIprefix/\fP\fIlength]
+设置转换中要使用的目的前缀及其长度
+.PP
+必须使用 DNPT 目标来撤销该转换。示例：
+.IP
+ip6tables \-t mangle \-I POSTROUTING \-s fd00::/64 ! \-o vboxnet0
+\-j SNPT \-\-src-pfx fd00::/64 \-\-dst-pfx 2001:e20:2000:40f::/64
+.IP
+ip6tables \-t mangle \-I PREROUTING \-i wlan0 \-d 2001:e20:2000:40f::/64
+\-j DNPT \-\-src-pfx 2001:e20:2000:40f::/64 \-\-dst-pfx fd00::/64
+.PP
+可能需要启用 IPv6 邻居代理：
+.IP
+sysctl \-w net.ipv6.conf.all.proxy_ndp=1
+.PP
+还必须使用
+.B NOTRACK
+目标，为被转换的流禁用连接跟踪。
+.SS "SYNPROXY"
+此目标将在 netfilter 上下文中
+并行处理 TCP 三次握手，
+以保护本机或后端系统。
+此目标需要连接跟踪，
+因为序列号需要被转换。
+自 Linux 4.4 起，内核吸收 SYNFLOOD 的能力
+已大幅提升，因此不应再需要此目标
+来保护 Linux 服务器。
+.TP
+\fB\-\-mss\fP \fImaximum segment size\fP
+向客户端通告的最大段大小。
+它必须与后端一致。
+.TP
+\fB\-\-wscale\fP \fIwindow scale\fP
+向客户端通告的窗口缩放因子。
+它必须与后端一致。
+.TP
+\fB\-\-sack\-perm\fP
+把客户端的选择性确认选项传递给后端
+（若不给出此项，该选项将被禁用）。
+.TP
+\fB\-\-timestamps\fP
+把客户端的时间戳选项传递给后端
+（若不给出此项，该选项将被禁用；
+它也是选择性确认和窗口缩放所需要的）。
+.PP
+示例：
+.PP
+从一台外部系统确定后端所用的 TCP 选项
+.IP
+tcpdump \-pni eth0 \-c 1 \&'tcp[tcpflags] == (tcp\-syn|tcp\-ack)\&'
+.br
+    port 80 &
+.br
+telnet 192.0.2.42 80
+.br
+18:57:24.693307 IP 192.0.2.42.80 > 192.0.2.43.48757:
+.br
+    Flags [S.], seq 360414582, ack 788841994, win 14480,
+.br
+    options [mss 1460,sackOK,
+.br
+    TS val 1409056151 ecr 9690221,
+.br
+    nop,wscale 9],
+.br
+    length 0
+.PP
+关闭 tcp_loose 模式，
+这样连接跟踪就会把流外包
+标记为 INVALID 状态。
+.IP
+echo 0 > /proc/sys/net/netfilter/nf_conntrack_tcp_loose
+.PP
+使 SYN 包不被跟踪
+.IP
+iptables \-t raw \-A PREROUTING \-i eth0 \-p tcp \-\-dport 80
+    \-\-syn \-j CT \-\-notrack
+.PP
+捕获 UNTRACKED（SYN 包）和 INVALID（三握手 ACK 包）状态，
+并把它们送往 SYNPROXY。
+此规则将以 SYN+ACK syncookies 响应 SYN 包，
+为有效的客户端响应（三握手 ACK 包）创建 ESTABLISHED 状态，
+并丢弃不正确的 cookie。
+三握手期间不预期的标志组合将不会匹配，
+而是继续向下处理（例如 SYN+FIN、SYN+ACK）。
+.IP
+iptables \-A INPUT \-i eth0 \-p tcp \-\-dport 80
+    \-m state \-\-state UNTRACKED,INVALID \-j SYNPROXY
+    \-\-sack\-perm \-\-timestamp \-\-mss 1460 \-\-wscale 9
+.PP
+丢弃无效包，即未被 SYNPROXY 匹配到的流外包。
+.IP
+iptables \-A INPUT \-i eth0 \-p tcp \-\-dport 80 \-m state \-\-state INVALID \-j DROP
+.SS "TCPMSS"
+此目标改变 TCP SYN 包的 MSS 值，
+以控制该连接的最大段大小
+（通常把它限制为出接口 MTU 减 40（IPv4）
+或减 60（IPv6））。
+当然，它只能与
+\fB\-p tcp\fP
+配合使用。
+.PP
+此目标用于应对那些阻挡
+“ICMP Fragmentation Needed”或
+“ICMPv6 Packet Too Big”包的
+极其愚蠢的 ISP 或服务器。
+这一问题的症状是：
+从 Linux 防火墙/路由器本身出发时一切正常，
+但其后的机器却永远无法交换大包：
+.IP 1. 4
+Web 浏览器能连上，随后便挂起，收不到数据。
+.IP 2. 4
+小邮件工作正常，但大邮件会挂起。
+.IP 3. 4
+ssh 工作正常，但 scp 在初始握手后挂起。
+.PP
+变通办法：启用此选项，
+并在防火墙配置中加入一条如下规则：
+.IP
+ iptables \-t mangle \-A FORWARD \-p tcp \-\-tcp\-flags SYN,RST SYN
+             \-j TCPMSS \-\-clamp\-mss\-to\-pmtu
+.TP
+\fB\-\-set\-mss\fP \fIvalue\fP
+显式地把 MSS 选项设置为指定值。
+若包的 MSS 已经低于 \fIvalue\fP，
+则\fB不会\fP把它提高（自 Linux 2.6.25 起），
+以避免给依赖正确 MSS 的主机带来更多问题。
+.TP
+\fB\-\-clamp\-mss\-to\-pmtu\fP
+自动把 MSS 值钳制为
+（路径 MTU 减 40（IPv4）；减 60（IPv6））。
+在存在路径 MTU 不同的非对称路由时，
+它可能无法按预期工作 \(em
+内核使用的是它自身向源 IP 地址和
+目的 IP 地址发送包时所用的路径 MTU。
+在 Linux 2.6.25 之前，此选项只考虑
+到目的 IP 地址的路径 MTU；
+此后的内核还会考虑
+到源 IP 地址的路径 MTU。
+.PP
+这两个选项互斥。
+.SS "TCPOPTSTRIP"
+此目标将从 TCP 包中剥离 TCP 选项。
+（实际上它会用 NO-OP 替换它们。）
+因此，需要加上 \fB\-p tcp\fP 参数。
+.TP
+\fB\-\-strip\-options\fP \fIoption\fP[\fB,\fP\fIoption\fP...]
+剥离给定的选项。
+选项可用 TCP 选项号或符号名指定。
+可识别的选项列表可通过以
+\fB\-j TCPOPTSTRIP \-h\fP
+调用 iptables 获得。
+.SS "TEE"
+\fBTEE\fP 目标将克隆一个包，
+并把克隆体重定向到\fB本地\fP网段上的另一台机器。
+换言之，下一跳必须就是该目标机器，
+否则就必须配置下一跳，
+使它按需要继续转发。
+.TP
+\fB\-\-gateway\fP \fIipaddr\fP
+把克隆的包发送给在给定 IP 地址处可达的主机。
+使用 0.0.0.0（对 IPv4 包）或 ::（IPv6）是无效的。
+.PP
+要把 eth0 上的全部入站流量转发给一台
+网络层日志机器：
+.PP
+\-t mangle \-A PREROUTING \-i eth0 \-j TEE \-\-gateway 2001:db8::1
+.SS "TOS"
+此模块设置 IPv4 头中的服务类型字段
+（包括“优先级”（precedence）位），
+或 IPv6 头中的优先级（Priority）字段。
+注意，TOS 与 DSCP 和 ECN 共用相同的位。
+TOS 目标仅在
+\fBmangle\fP 表中有效。
+.TP
+\fB\-\-set\-tos\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+把 \fImask\fP 给出的位清零（见下文注），
+并把 \fIvalue\fP 异或进 TOS/Priority 字段。
+若省略 \fImask\fP，则假定为 0xFF。
+.TP
+\fB\-\-set\-tos\fP \fIsymbol\fP
+对 IPv4 使用 TOS 目标时，
+可以指定一个符号名。
+它隐含掩码 0xFF（见下文注）。
+可识别的 TOS 名称列表可通过以
+\fB\-j TOS \-h\fP
+调用 iptables 获得。
+.PP
+以下助记形式可用：
+.TP
+\fB\-\-and\-tos\fP \fIbits\fP
+把 TOS 值与 \fIbits\fP 做二进制与运算。
+（\fB\-\-set\-tos 0/\fP\fIinvbits\fP 的助记形式，
+其中 \fIinvbits\fP 是 \fIbits\fP 的二进制取反。
+见下文注。）
+.TP
+\fB\-\-or\-tos\fP \fIbits\fP
+把 TOS 值与 \fIbits\fP 做二进制或运算。
+（\fB\-\-set\-tos\fP \fIbits\fP\fB/\fP\fIbits\fP
+的助记形式。见下文注。）
+.TP
+\fB\-\-xor\-tos\fP \fIbits\fP
+把 TOS 值与 \fIbits\fP 做二进制异或运算。
+（\fB\-\-set\-tos\fP \fIbits\fP\fB/0\fP
+的助记形式。见下文注。）
+.PP
+注：在截至 2.6.38（含）的 Linux 内核中，
+长期支持版本 2.6.32（>=.42）、
+2.6.33（>=.15）和 2.6.35（>=.14）除外，
+存在一个缺陷：IPv6 TOS 修改的行为
+与文档所述不符，且与 IPv4 版本不同。
+TOS 掩码表示要清零的位，
+因此在把它应用于原始 TOS 字段之前
+需要先取反。
+然而，上述内核省去了取反，
+这会破坏 \-\-set\-tos 及其助记形式。
+.SS "TPROXY"
+此目标仅在 \fBmangle\fP 表的
+\fBPREROUTING\fP 链，
+以及仅被该链调用的用户自定义链中有效。
+它把包重定向到一个本地套接字，
+而不以任何方式改变包头。
+它还可以改变标记值，
+该标记随后可用于高级路由规则。
+它接受三个选项：
+.TP
+\fB\-\-on\-port\fP \fIport\fP
+指定要使用的目的端口。
+这是一个必选选项；0 表示新的目的端口
+与原始端口相同。
+仅当规则同时指定了
+\fB\-p tcp\fP 或 \fB\-p udp\fP 时才有效。
+.TP
+\fB\-\-on\-ip\fP \fIaddress\fP
+指定要使用的目的地址。
+默认情况下，该地址是入接口的 IP 地址。
+仅当规则同时指定了
+\fB\-p tcp\fP 或 \fB\-p udp\fP 时才有效。
+.TP
+\fB\-\-tproxy\-mark\fP \fIvalue\fP[\fB/\fP\fImask\fP]
+以给定的值/掩码标记包。
+此处设置的 fwmark 值可供高级路由使用。
+（透明代理要工作，这是必需的：
+否则这些包将被转发，
+而这大概不是你想要的。）
+.SS "TRACE"
+此目标标记包，使内核记录
+包在遍历表、链、规则时
+所匹配到的每一条规则。
+它只能在
+.BR raw
+表中使用。
+.PP
+在使用 iptables-legacy 时，
+必须加载一个日志后端，
+如 ip(6)t_LOG 或 nfnetlink_log，
+才能看到这些记录。
+包以字符串前缀记录：
+\(dqTRACE: tablename:chainname:type:rulenum \(dq，
+其中 type 可以是表示普通规则的 \(dqrule\(dq、
+表示用户自定义链末尾隐含规则的 \(dqreturn\(dq，
+以及表示内置链策略的 \(dqpolicy\(dq。
+.PP
+在使用 iptables-nft 时，
+此目标被转换为 nftables 的
+.B "meta nftrace"
+表达式。
+因此内核通过 netlink 把跟踪事件
+发送到用户空间，
+在那里可用
+.B "xtables\-monitor \-\-trace"
+命令显示它们。
+详情参见
+.BR xtables\-monitor (8)。
+.SS "TTL（IPv4 特有）"
+此目标用于修改 IPv4 TTL 头字段。
+TTL 字段决定一个包在生存期耗尽之前
+能穿越多少跳（路由器）。
+.PP
+设置或递增 TTL 字段可能非常危险，
+因此应不惜一切代价避免。
+此目标仅在
+.B mangle
+表中有效。
+.PP
+.B 切勿在离开本地网络的包上设置或递增该值！
+.TP
+\fB\-\-ttl\-set\fP \fIvalue\fP
+把 TTL 值设置为 \fIvalue\fP。
+.TP
+\fB\-\-ttl\-dec\fP \fIvalue\fP
+把 TTL 值递减 \fIvalue\fP 次。
+.TP
+\fB\-\-ttl\-inc\fP \fIvalue\fP
+把 TTL 值递增 \fIvalue\fP 次。
+.SS "ULOG（IPv4 特有）"
+这是已弃用的、仅限 IPv4 的 NFLOG 目标前身。
+它提供对匹配包的用户空间日志记录。
+当为一条规则设置此目标时，
+Linux 内核将通过一个
+.IR netlink 
+套接字多播该包。
+一个或多个用户空间进程随后可订阅
+不同的多播组并接收这些包。
+与 LOG 一样，这是一个“非终止型目标”，
+即规则遍历会在下一条规则处继续。
+.TP
+\fB\-\-ulog\-nlgroup\fP \fInlgroup\fP
+指定包被发送到的 netlink 组（1\(en32）。
+默认值为 1。
+.TP
+\fB\-\-ulog\-prefix\fP \fIprefix\fP
+以指定前缀作为日志消息的前缀；
+最长 32 个字符，
+有助于在日志中区分消息。
+.TP
+\fB\-\-ulog\-cprange\fP \fIsize\fP
+要复制到用户空间的字节数。
+值为 0 时总是复制整个包，
+无论其大小如何。默认值为 0。
+.TP
+\fB\-\-ulog\-qthreshold\fP \fIsize\fP
+要在内核内排队的包的数量。
+把此值设为例如 10，
+会在内核内累积十个包，
+并把它们作为一条 netlink 多部分消息
+发送到用户空间。
+默认值为 1（为向后兼容）。
+.br
