@@ -1,0 +1,200 @@
+.TH CPUPOWER\-MONITOR "9" "22/02/2011" "" "cpupower 手册"
+.SH "名称"
+cpupower\-monitor \- 报告处理器频率与空闲统计
+.SH "语法"
+.ft B
+.B cpupower monitor
+.RB "\-l"
+
+.B cpupower monitor
+.RB [ -c ] [ "\-m <mon1>," [ "<mon2>,..." ] ]
+.RB [ "\-i seconds" ]
+.br
+.B cpupower monitor
+.RB [ -c ][ "\-m <mon1>," [ "<mon2>,..." ] ]
+.RB command
+.br
+.SH "描述"
+\fBcpupower-monitor \fP 报告处理器拓扑、频率以及空闲功耗
+状态的统计信息。它要么 fork 出 \fBcommand\fP 并在其
+结束时打印统计信息，要么周期性地打印统计信息。
+
+\fBcpupower-monitor \fP 实现了彼此独立的处理器睡眠状态
+与频率计数器。其中一些取自内核统计信息，另一些则
+直接读取硬件寄存器。使用 \-l 可以得到一份概览，列出
+你的系统支持哪些计数器。
+
+.SH "选项"
+.PP
+\-l
+.RS 4
+列出你的系统上可用的监视器。每个监视器还会给出
+如下额外信息：
+.RS 2
+.IP \(bu
+引号中的名称，可传递给 \-m 参数。
+.IP \(bu
+方括号中该监视器支持的不同计数器的数量。
+.IP \(bu
+由于实现上的限制，计数器可能溢出的时间长度
+（以秒计）。
+.IP \(bu
+方括号中每个计数器的名称与说明，以及它所覆盖的
+处理器层级：
+.RS 4
+.IP \(bu
+[T] \-> 线程
+.IP \(bu
+[C] \-> 核心
+.IP \(bu
+[P] \-> 处理器封装（插槽）
+.IP \(bu
+[M] \-> 机器/平台级计数器
+.RE
+.RE
+.RE
+.PP
+\-m <mon1>,<mon2>,...
+.RS 4
+只显示指定的监视器。使用 \-l 选项给出的监视器
+字符串。
+.RE
+.PP
+\-i seconds
+.RS 4
+测量间隔。
+.RE
+.PP
+\-c
+.RS 4
+在开始与结束测量之前，把进程调度到每个核心上。
+当没有其它基于 MSR 的监视器（必须运行在所测量的
+核心上）并行运行时，Idle_Stats 监视器可能需要这样做。
+这样做是为了把处理器从更深的睡眠状态唤醒，并让
+内核在从 sysfs 读取 cpuidle 计时之前重新
+统计其 cpuidle（C-state）信息。
+.RE
+.PP
+command
+.RS 4
+测量任意命令或工作负载的空闲与频率特性。
+可执行文件 \fBcommand\fP 被 fork 出来，其退出后，
+显示自 fork 以来收集到的统计信息。
+.RE
+
+.SH "监视器说明"
+.SS "Idle_Stats"
+显示 cpuidle 内核子系统的统计信息。数值取自
+/sys/devices/system/cpu/cpu*/cpuidle/state*/。
+内核在每次进入或离开空闲状态时更新这些数值。
+因此当核心在测量开始或结束时处于空闲状态一段时间，
+可能存在一些不准确。最坏的情况下，某核心在整个测量
+期间一直处于空闲状态，而内核导出的空闲状态
+使用时间并未更新。此时会显示状态驻留率为 0
+个百分点，而实际是 100。
+
+.SS "Mperf"
+这个名字来自所用的 aperf/mperf（平均值与最大值）
+MSR 寄存器，它们在近期的 X86 处理器上可用。它显示
+平均频率（包括加速频率）。
+在所有近期硬件上，mperf 定时器在任何空闲状态下
+都会停止走时这一事实，使它也用于显示 C0（处理器
+处于活动状态）与 Cx（处理器处于任意睡眠状态）的时间。
+这些计数器不受 "Idle_Stats" 计数器可能出现的不准确性
+限制。
+在 Linux-2.6.20 至 2.6.29 上可能工作不佳，因为这些内核中
+的 \fBacpi-cpufreq \fP 内核频率驱动会周期性地清除
+aperf/mperf 寄存器。
+
+.SS "Nehalem" "SandyBridge" "HaswellExtended"
+Intel Core 与封装（Package）的睡眠状态计数器。
+若其同线程兄弟正在使用，线程（超线程核心）可能
+无法进入更深的核心状态。
+最深的封装睡眠状态实际上可能表现为机器/平台级
+睡眠状态，且只有在所有核心都空闲时才能进入。更多细节
+请查阅 Intel 手册（部分手册列于“参考文献”一节）。
+这些监视器以其睡眠状态能力首次引入的 CPU 系列命名，
+因此可能与平台的 CPU 名称并不完全一致。
+例如 IvyBridge 处理器具备在 Nehalem 与
+SandyBridge 处理器系列中引入的睡眠状态能力。
+因此在 IvyBridge 处理器上会得到 Nehalem 与
+SandyBridge 睡眠状态监视器。
+HaswellExtended 的额外封装睡眠状态能力只在特定的
+Haswell（family 0x45）以及可能的其他后续处理器上可用。
+
+.SS "Fam_12h" "Fam_14h"
+AMD 笔记本与桌面处理器（family 12h 和 14h）的睡眠状态
+计数器。
+这些寄存器通过 PCI 访问，因此即使核心已被下线也
+仍可读出。
+
+有一个特殊的计数器：NBP1（North Bridge P1）。
+它总是返回 0 或 1，取决于测量期间是否至少进入过一次
+North Bridge P1 电源状态。
+能否进入 NBP1 状态还取决于图形电源管理。
+因此该计数器可用于验证图形驱动的电源管理是否
+按预期工作。
+
+.SH "示例"
+
+"cpupower monitor -l" 可能显示如下：
+.RS 4
+Monitor "Mperf" (3 states) \- Might overflow after 922000000 s
+
+   ...
+
+Monitor "Idle_Stats" (3 states) \- Might overflow after 4294967295 s
+
+   ...
+
+.RE
+cpupower monitor \-m "Idle_Stats,Mperf" scp /tmp/test /nfs/tmp
+
+监视 scp 命令，显示 Mperf 与 Idle_Stats 两种状态的
+计数器统计，但顺序相反。
+
+
+
+
+.RE
+请注意，典型地完全占满一个 CPU 的命令这样写：
+
+cpupower monitor cat /dev/zero >/dev/null
+
+不会如预期般工作，因为测量的输出被重定向到了
+/dev/null。可以把这一行放进一个自带的、精简的
+shell 脚本来绕过这一点。按 CTRL\-c 终止命令，即可
+显示测量输出。
+
+.SH "参考文献"
+"面向 AMD Family 14h 处理器的
+《BIOS 与内核开发者指南》(BKDG)"
+https://support.amd.com/us/Processor_TechDocs/43170.pdf
+
+"什么是 Intel® Turbo Boost 技术？"
+https://www.intel.com/content/www/us/en/gaming/resources/turbo-boost.html
+
+"电源管理 —— 技术概览"
+https://cdrdv2.intel.com/v1/dl/getContent/637748
+
+"《Intel® 64 与 IA-32 架构软件开发人员手册
+第 3B 卷：系统编程指南》"
+https://www.intel.com/products/processor/manuals
+
+.SH "文件"
+.ta
+.nf
+/dev/cpu/*/msr
+/sys/devices/system/cpu/cpu*/cpuidle/state*/.
+.fi
+
+.SH "相关命令"
+powertop(8), msr(4), vmstat(8)
+.PP
+.SH "作者"
+.nf
+由 Thomas Renninger <trenn@suse.de> 编写
+
+Nehalem、SandyBridge 监视器以及命令传递功能
+基于 Len Brown <len.brown@intel.com>
+的 turbostat.8
