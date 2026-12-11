@@ -1,0 +1,452 @@
+.ll 140
+.TH "LESSKEY" "9" "Version 668: 06 Oct 2024" "" "用户命令"
+.SH "名称"
+lesskey \- 自定义 less 的按键绑定
+.SH "概要（已废弃）"
+.B "lesskey [\-o output] [\-\-] [input]"
+.br
+.B "lesskey [\-\-output=output] [\-\-] [input]"
+.br
+.B "lesskey \-V"
+.br
+.B "lesskey \-\-version"
+.SH "范围"
+本文档描述
+.B lesskey
+源文件的格式，该文件供
+.B less
+582 及更高版本使用。
+在更早的
+.BR less :
+版本中，
+要由一个名为
+.B lesskey
+的独立程序把
+.B lesskey
+源文件编译成
+.BR less :
+能理解的格式。
+现在不再需要这一步编译，
+因此
+.B lesskey
+程序已废弃，
+但
+.B less
+本身仍然支持该文件格式。
+.SH "描述"
+一个
+.B lesskey
+文件指定一组供后续
+.BR less :
+调用使用的按键绑定和环境变量。
+.SH "文件格式"
+输入文件由一个或多个
+.IR "节" （section）组成。
+每个节以一行标明该节类型的文字开始。
+可能的节有：
+.IP #command
+自定义命令按键绑定。
+.IP #line-edit
+自定义行编辑按键绑定。
+.IP #env
+定义环境变量。
+.PP
+空行以及以井号（#）开头的行会被忽略，但下文另有说明者除外。
+.SH "命令节"
+命令节以如下这行开始：
+.sp
+#command
+.sp
+若命令节是文件中的第一个节，这一行可以省略。
+命令节由如下形式的若干行组成：
+.sp
+	\fIstring\fP <空白> \fIaction\fP [extra-string] <换行>
+.sp
+空白指一个或多个空格和／或制表符的任意序列。
+.I string
+是触发该动作的命令按键。
+.I string
+可以是单个命令按键，也可以是最多 15 个按键的序列。
+.I action
+是 less 动作的名称，取自下面的列表。
+.I string
+中的字符可以按字面出现，
+也可以前置插入脱字符以表示控制键。
+反斜杠后跟一到三位八进制数字可用于按八进制值指定字符。
+反斜杠后跟某些特定字符时，其含义如下：
+.RS 5m
+.nf
+\eb	BACKSPACE	(0x08)
+\ee	ESCAPE	(0x1B)
+\en	NEWLINE	(0x0A)
+\er	RETURN	(0x0D)
+\et	TAB	(0x09)
+.fi
+.RE
+.sp
+\ek 后跟单个字符，表示按下这些按键之一时产生的字符：
+.RS 5m
+.nf
+\ekb	BACKSPACE（BACKSPACE 键）
+\ekB	ctrl-BACKSPACE
+\ekd	DOWN ARROW
+\ekD	PAGE DOWN
+\eke	END
+\ekh	HOME
+\eki	INSERT
+\ekl	LEFT ARROW
+\ekL	ctrl-LEFT ARROW
+\ekr	RIGHT ARROW
+\ekR	ctrl-RIGHT ARROW
+\ekt	BACKTAB
+\eku	UP ARROW
+\ekU	PAGE UP
+\ekx	DELETE
+\ekX	ctrl-DELETE
+\ek1	F1
+.fi
+.RE
+.PP
+反斜杠后跟任何其它字符，表示该字符按字面取用。
+必须加反斜杠的字符包括脱字符、空格、制表符、井号以及反斜杠本身。
+.PP
+动作之后可以跟一个「额外」字符串。
+在运行
+.BR less :
+时输入这样的命令，
+会先执行该动作，然后把额外字符串解析一遍，
+就像把它输入到
+.BR less :
+中一样。
+在某些情况下可用此功能扩展命令的功能。
+例如，下例中的 "{" 和 ":t" 命令。
+额外字符串对 "quit" 动作有特殊含义：
+当
+.B less
+退出时，
+额外字符串首字符的 ASCII 值用作其退出状态。
+.SH "示例"
+下面的输入文件描述了
+.BR less :
+所使用的默认命令按键集合。
+每个命令的文档见
+.B less
+手册页中调用该命令的按键序列之下。
+.sp
+.RS 5m
+.nf
+#command
+\er	forw-line
+\en	forw-line
+e	forw-line
+j	forw-line
+\ekd	forw-line
+^E	forw-line
+^N	forw-line
+k	back-line
+y	back-line
+^Y	back-line
+^K	back-line
+^P	back-line
+J	forw-line-force
+K	back-line-force
+Y	back-line-force
+d	forw-scroll
+^D	forw-scroll
+u	back-scroll
+^U	back-scroll
+\e40	forw-screen
+f	forw-screen
+^F	forw-screen
+^V	forw-screen
+\ekD	forw-screen
+b	back-screen
+^B	back-screen
+\eev	back-screen
+\ekU	back-screen
+z	forw-window
+w	back-window
+\ee\e40	forw-screen-force
+F	forw-forever
+\eeF	forw-until-hilite
+R	repaint-flush
+r	repaint
+^R	repaint
+^L	repaint
+\eeu	undo-hilite
+\eeU	clear-search
+g	goto-line
+\ekh	goto-line
+<	goto-line
+\ee<	goto-line
+p	percent
+%	percent
+\ee(	left-scroll
+\ee)	right-scroll
+\ekl	left-scroll
+\ekr	right-scroll
+\ee{	no-scroll
+\ee}	end-scroll
+{	forw-bracket {}
+}	back-bracket {}
+(	forw-bracket ()
+)	back-bracket ()
+[	forw-bracket []
+]	back-bracket []
+\ee^F	forw-bracket
+\ee^B	back-bracket
+G	goto-end
+\ee>	goto-end
+>	goto-end
+\eke	goto-end
+\eeG	goto-end-buffered
+\&=	status
+^G	status
+:f	status
+/	forw-search
+?	back-search
+\ee/	forw-search *
+\ee?	back-search *
+n	repeat-search
+\een	repeat-search-all
+N	reverse-search
+\eeN	reverse-search-all
+^O^N	osc8-forw-search
+^On	osc8-forw-search
+^O^P	osc8-back-search
+^Op	osc8-back-search
+^O^O	osc8-open
+&	filter
+m	set-mark
+M	set-mark-bottom
+\eem	clear-mark
+\&'	goto-mark
+^X^X	goto-mark
+E	examine
+:e	examine
+^X^V	examine
+:n	next-file
+:p	prev-file
+t	next-tag
+T	prev-tag
+:x	index-file
+:d	remove-file
+-	toggle-option
+:t	toggle-option t
+s	toggle-option o
+	## 用长选项名时，额外串以一个短横线开头；例如：
+	##   s toggle-option -log-file\en
+\&_	display-option
+|	pipe
+v	visual
+!	shell
+#	pshell
++	firstcmd
+H	help
+h	help
+V	version
+0	digit
+1	digit
+2	digit
+3	digit
+4	digit
+5	digit
+6	digit
+7	digit
+8	digit
+9	digit
+q	quit
+Q	quit
+:q	quit
+:Q	quit
+ZZ	quit
+.fi
+.RE
+.sp
+.SH "优先级"
+由
+.B lesskey
+指定的命令优先于默认命令。
+在输入文件中把某个默认命令按键写成动作 "invalid"，即可禁用它。
+也可以用动作 "noaction" 把某个按键定义为不做任何事。
+"noaction" 与 "invalid" 类似，
+但对 "invalid" 命令
+.B less
+会发出错误提示音，
+对 "noaction" 命令则不会。
+此外，在输入文件中加入下面这行控制行，可以禁用所有默认命令：
+.sp
+#stop
+.sp
+这将导致所有默认命令被忽略。
+#stop 行应当是文件中该节的最后一行。
+.PP
+要注意 #stop 可能带来危险。
+由于所有默认命令都被禁用，
+必须在 #stop 行之前提供足够多的命令以启用所有必需的动作。
+例如，漏掉 "quit" 命令会让人很无奈。
+.SH "行编辑节"
+行编辑节以如下这行开始：
+.sp
+#line-edit
+.sp
+该节以与 #command 节中指定普通命令按键绑定相似的方式，
+指定行编辑命令的新按键绑定。
+行编辑节由按键和动作的列表组成，每行一条，如下例所示。
+.SH "示例"
+下面的输入文件描述了
+.BR less :
+所使用的默认行编辑按键：
+.sp
+.RS 5m
+.nf
+#line-edit
+\et	forw-complete
+\e17	back-complete
+\ee\et	back-complete
+^L	expand
+^V	literal
+^A	literal
+\eel	right
+\ekr	right
+\eeh	left
+\ekl	left
+\eeb	word-left
+\ee\ekl	word-left
+\eew	word-right
+\ee\ekr	word-right
+\eei	insert
+\eex	delete
+\ekx	delete
+\eeX	word-delete
+\eekx	word-delete
+\ee\eb	word-backspace
+\ee0	home
+\ekh	home
+\ee$	end
+\eke	end
+\eek	up
+\eku	up
+\eej	down
+^G	abort
+.fi
+.RE
+.sp
+.SH "less 环境变量"
+环境变量节以如下这行开始：
+.sp
+#env
+.sp
+这行之后是环境变量赋值的列表。
+每行由环境变量名、等号（=）以及要赋给该环境变量的值组成。
+等号前后的空白被忽略。
+以这种方式赋值的变量只对
+.BR less :
+可见。
+若某变量既在系统环境中指定，也在 lesskey 文件中指定，
+则以 lesskey 文件中的值为准。
+.PP
+若变量名后面跟的是 += 而不是 =，
+则把该字符串追加到变量已有的值之后。
+目前这只在同一变量的原始定义（用 = 的那一行）之后
+紧接着出现若干 += 行、且中间没有其它变量的定义时才有效。
+它只能追加到文件中较早定义的变量，
+不能追加到系统环境中的变量。
+字符串按字面追加，不会额外加入空白，
+因此若需要空白，
+应把它追加到前一行的末尾。
+（不能加在 += 字符串的开头，因为如上所述，等号之后的空格会被忽略。）
+.PP
+在等号之后的字符串中，形如 ${NAME} 的子串会被替换为环境变量 "NAME" 的值。
+该变量的值可以来自系统环境、更早的 lesskey 文件，
+或当前 lesskey 文件中更早的定义。
+用语法 ${NAME/STRING/REPL} 可以做简单的文本替换。
+它把指定环境变量中的所有 "STRING" 替换成文本 "REPL"。
+STRING 按简单文本比较匹配，不支持元字符。
+STRING 或 REPL 中的斜杠或右花括号实例必须用
+\fI两个\fP 反斜杠转义。
+若 REPL 是空字符串，则所有 STRING 实例都被删除。
+紧挨右花括号之前的斜杠可以省略。
+用语法 ${NAME/STRING1/REPL1/STRING2/REPL2} 等可以做多次替换。
+.SH "条件配置"
+若某行以 #version 开头，后面跟一个关系运算符和一个版本号，
+则当且仅当正在运行的
+.B less
+（或
+.BR lesskey ）
+版本与该运算符匹配时，这一行的其余部分才被解析。
+当同一个 lesskey 文件被不同版本的
+.BR less :
+使用时，这很有用。
+.sp
+例如，假设
+.B less
+777 版新增了一个名为 'sideways-search' 的命令。
+那么下面这行会把该命令绑定到 Q 键，但只在支持它的
+.B less
+版本中生效；
+早于 777 的版本会忽略这一行。
+.sp
+.nf
+	#version >= 777  Q sideways-search
+.fi
+.sp
+支持以下六个运算符：
+.RS 5m
+.nf
+ >	大于
+ <	小于
+ >=	大于等于
+ <=	小于等于
+ =	等于
+ !=	不等于
+.fi
+.RE
+.sp
+#version 特性在 594 之前的
+.B less
+和
+.B lesskey
+中不受支持。
+在那些较早的版本中，所有 #version 行都被忽略。
+.SH "示例"
+下面的输入文件在运行
+.B less
+时设置 \-i 和 \-S 选项，
+并在 595 及更高版本上追加一个 \-\-color 选项。
+.sp
+.nf
+	#env
+	## （注意下一行末尾必须有一个空格，
+	##  才能把 --color 选项与 -S 选项分开。）
+	LESS = \-i\ \-S\ 
+	#version\ >=\ 595\ \ LESS\ +=\ \-\-color=Hkc
+.fi
+.SH "参见"
+.BR less (1)
+.SH "警告"
+在 MS-DOS 和 OS/2 系统上，某些按键会发送以 NUL 字符（0）开头的字符序列。
+在 lesskey 文件中，该 NUL 字符应写作 \e340。
+.SH "版权"
+Copyright (C) 1984-2024  Mark Nudelman
+.PP
+less 是 GNU 项目的一部分，是自由软件。
+你可以按以下条款之一重新分发和／或修改它：
+(1) 自由软件基金会发布的 GNU 通用公共许可证；
+或 (2) Less 许可证。
+关于再分发的更多细节，请见 less 发行包中的 README 文件。
+你应当已随 less 的源代码收到一份 GNU 通用公共许可证副本，请见文件 COPYING。
+若没有，请写信给 Free Software Foundation, 59 Temple Place,
+Suite 330, Boston, MA  02111-1307, USA。
+你还应当收到一份 Less 许可证的副本，请见文件 LICENSE。
+.PP
+less 的分发是希望它有用，
+但没有任何担保；
+既不含明示的担保，也不含对适销性或特定用途适用性的隐含担保。
+更多细节见 GNU 通用公共许可证。
+.SH "作者"
+.nf
+Mark Nudelman
+.br
+请到 https://github.com/gwsw/less/issues 报告缺陷。
+.fi
