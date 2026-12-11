@@ -1,0 +1,1163 @@
+.ll 140
+.\" patch man page
+.ds = \-\^\-
+.de Sp
+.if t .sp .3
+.if n .sp
+..
+.ds Cw CW
+.if \n(.g .if f CR .ds Cw CR
+.ds fC \f(\*(Cw
+.TH PATCH "9" "" "GNU" "用户命令"
+.SH "名称"
+patch \- 将 diff 文件应用到原始文件
+.SH "概述"
+.B patch
+.RI [ options ]
+.RI [ originalfile
+.RI [ patchfile ]]
+.Sp
+但通常只是
+.Sp
+.BI "patch \-p" "num"
+.BI < patchfile
+.SH "描述"
+.B patch
+读取补丁文件
+.I patchfile
+（其中包含
+.B diff
+程序生成的差异列表），并将这些差异应用到一个或多个原始文件，
+生成打过补丁的版本。
+通常，打过补丁的版本会取代原始文件。
+也可以制作备份；参见
+.B \-b
+或
+.B \*=backup
+选项。
+要打补丁的文件名通常取自补丁文件，
+但如果只有一个文件要打补丁，
+可以在命令行上将其指定为
+.IR originalfile 。
+.PP
+启动时，patch 会尝试确定差异列表的类型，
+除非被
+\fB\-c\fP（\fB\*=context\fP）、
+\fB\-e\fP（\fB\*=ed\fP）、
+\fB\-n\fP（\fB\*=normal\fP）或
+\fB\-u\fP（\fB\*=unified\fP）
+选项所覆盖。
+上下文差异（旧式、新式和统一格式）和
+普通差异由
+.B patch
+程序本身应用，
+而
+.B ed
+差异则只是通过管道送给
+.BR ed (1)
+编辑器。
+.PP
+.B patch
+会尝试跳过任何前导垃圾文本，应用差异，
+然后跳过任何尾随垃圾文本。
+因此，你可以把一封包含差异列表的电子邮件喂给
+.BR patch ，
+它应该能正常工作。
+如果整个差异被一致地缩进、如果行以 \s-1CRLF\s0 结尾、
+或者如果差异按 Internet RFC 934 的规定，通过给以「\fB\-\fP」开头的行
+加上「\fB\- \fP」前缀而被封装一次或多次，
+这些情况都会被考虑在内。
+在去除缩进或封装之后，
+以
+.B #
+开头的行会被忽略，因为它们被视为注释。
+.PP
+对于上下文差异（普通差异在较小程度上也是如此），
+.B patch
+能检测出补丁中提到的行号是否不正确，
+并尝试找到应用补丁每个代码块（hunk）的正确位置。
+作为初步猜测，它取代码块中提到的行号，
+加上或减去应用上一个代码块时用到的偏移量。
+如果那不是正确位置，
+.B patch
+会向前和向后扫描，寻找与代码块中给出的上下文相匹配的一组行。
+.B patch
+首先寻找上下文所有行都匹配的位置。
+如果找不到这样的位置，且这是上下文差异，
+且最大模糊因子（fuzz factor）设为 1 或更大，
+则会再进行一次扫描，忽略上下文的第一行和最后一行。
+如果仍失败，且最大模糊因子设为 2 或更大，
+则忽略上下文的前两行和后两行，
+再进行一次扫描。
+（默认最大模糊因子为 2。）
+.PP
+前缀上下文少于后缀上下文的代码块（应用模糊后），
+如果其首行行号为 1，则必须应用在文件开头。
+前缀上下文多于后缀上下文的代码块（应用模糊后），
+则必须应用在文件末尾。
+.PP
+如果
+.B patch
+找不到安装该代码块的位置，
+它会把该代码块输出到一个拒绝文件（reject file），
+该文件通常是输出文件名加上
+.B \&.rej
+后缀，或者在
+.B \&.rej
+会使文件名过长时使用
+.B #
+（如果连加上单个字符
+.B #
+都会使文件名过长，则
+.B #
+会替换文件名的最后一个字符）。
+.PP
+被拒绝的代码块以统一格式或上下文差异格式输出。
+如果输入是普通差异，许多上下文就只是空的。
+拒绝文件中代码块的行号可能与补丁文件中的不同：
+它们反映的是 patch 认为失败代码块在新文件中应属的大致位置，
+而非在旧文件中的位置。
+.PP
+每个代码块处理完毕时，你都会被告知该代码块是否失败，
+如果失败，还会告知
+.B patch
+认为该代码块在新文件中应位于哪一行。
+如果代码块被安装在与差异中指定行号不同的行，
+你会被告知偏移量。
+单个较大的偏移量
+.I 可能
+表明某个代码块被安装到了错误的位置。
+如果为了匹配而使用了模糊因子，你也会被告知，
+这种情况下你也应略带怀疑。
+如果给出了
+.B \*=verbose
+选项，你还会被告知那些精确匹配的代码块。
+.PP
+如果命令行上没有指定原始文件
+.I origfile ，
+.B patch
+会尝试按以下规则从前导垃圾文本中推断要编辑的文件名。
+.LP
+首先，
+.B patch
+按如下方式取得一个有序的候选文件名列表：
+.RS "\w'  'u"
+.IP \(bu "\w'\(bu  'u"
+如果文件头是上下文差异的文件头，
+.B patch
+取文件头中的旧文件名和新文件名。
+如果某个名字没有足够多的斜杠来满足
+.BI \-p num
+或
+.BI \*=strip= num
+选项，该名字会被忽略。
+名字
+.B /dev/null
+也会被忽略。
+.IP \(bu
+如果前导垃圾文本中有一行
+.B Index:\&
+且旧名字和新名字都不存在，或者
+.B patch
+正在遵循 \s-1POSIX\s0，
+.B patch
+取
+.B Index:\&
+行中的名字。
+.IP \(bu
+为下述规则起见，
+候选文件名被视为按（旧、新、索引）的顺序排列，
+无论它们在文件头中出现的顺序如何。
+.RE
+.LP
+然后，
+.B patch
+按如下方式从候选列表中选择一个文件名：
+.RS "\w'  'u"
+.IP \(bu "\w'\(bu  'u"
+如果某些被命名的文件存在，
+在遵循 \s-1POSIX\s0 时
+.B patch
+选择第一个名字，
+否则选择最佳名字。
+.IP \(bu
+如果
+.B patch
+没有忽略 \s-1RCS\s0、ClearCase、Perforce 和 \s-1SCCS\s0（参见
+.BI "\-g\ " num
+或
+.BI \*=get= num
+选项），且没有被命名的文件存在，
+但找到了 \s-1RCS\s0、ClearCase、Perforce 或 \s-1SCCS\s0 的主文件，
+.B patch
+选择第一个带有 \s-1RCS\s0、ClearCase、Perforce 或 \s-1SCCS\s0
+主文件的被命名文件。
+.IP \(bu
+如果没有被命名的文件存在，
+没有找到 \s-1RCS\s0、ClearCase、Perforce 或 \s-1SCCS\s0 的主文件，
+给出了一些名字，
+.B patch
+没有遵循 \s-1POSIX\s0，
+且补丁看起来是要创建文件，
+.B patch
+选择需要创建最少目录的最佳名字。
+.IP \(bu
+如果以上启发式方法得不出文件名，
+系统会询问你要打补丁的文件名，
+.B patch
+选择该名字。
+.RE
+.LP
+为了从一个非空文件名列表中确定
+.I 最佳
+名字，
+.B patch
+先取所有路径名组成部分最少的名字；
+在这些名字中，再取所有基本名（basename）最短的名字；
+在这些名字中，再取所有最短的名字；
+最后，取剩下的第一个名字。
+.PP
+此外，如果前导垃圾文本包含一行
+.B Prereq:\&
+.B patch
+会取该先决条件行中的第一个词（通常是版本号），
+并检查原始文件，看能否找到该词。
+如果找不到，
+.B patch
+会在继续之前请求确认。
+.PP
+这一切的结果是，你应该能够运行
+类似下面这样的 shell 命令：
+.Sp
+.RS
+\fBpatch \-d /usr/src/local/blurfl\fP
+.RE
+.Sp
+直接从标准输入读取补丁，
+给
+.B blurfl
+目录中的文件打补丁。
+.PP
+如果补丁文件包含多个补丁，
+.B patch
+会尝试把每一个补丁都当作来自独立的补丁文件那样应用。
+这意味着（除其他事项外）：
+每个差异列表要打补丁的文件名都必须重新确定，
+并且每个差异列表之前的垃圾文本都包含如前所述的有趣信息，
+例如文件名和修订级别。
+.SH "选项"
+.TP 3
+\fB\-b\fP  or  \fB\*=backup\fP
+制作备份文件。
+也就是说，在给文件打补丁时，
+重命名或复制原始文件，而不是删除它。
+关于备份文件名如何确定，
+参见
+.B \-V
+或
+.B \*=version\-control
+选项。
+.TP
+.B \*=backup\-if\-mismatch
+如果补丁与文件不完全匹配，
+且没有以其他方式要求备份，
+则备份该文件。
+除非
+.B patch
+正在遵循 \s-1POSIX\s0，否则这是默认行为。
+.TP
+.B \*=no\-backup\-if\-mismatch
+如果补丁与文件不完全匹配，
+且没有以其他方式要求备份，
+则不备份该文件。
+如果
+.B patch
+正在遵循 \s-1POSIX\s0，这是默认行为。
+.TP
+\fB\-B\fP \fIpref\fP  or  \fB\*=prefix=\fP\fIpref\fP
+使用
+.B simple
+方法确定备份文件名（参见
+.BI "\-V " method
+或
+.BI "\*=version\-control " method
+选项），
+并在生成备份文件名时给文件名加上前缀
+.IR pref 。
+例如，使用
+.B "\-B\ /junk/"
+时，
+.B src/patch/util.c
+的简单备份文件名是
+.BR /junk/src/patch/util.c 。
+.TP
+\fB\*=binary\fP
+以二进制模式写入所有文件，
+标准输出和
+.BR /dev/tty
+除外。
+读取时，禁用将 CRLF 行尾转换为 LF 行尾的启发式处理。
+在 \s-1POSIX\s0 系统上，
+当把在非 \s-1POSIX\s0 系统上生成的补丁应用到非 \s-1POSIX\s0 文件时，
+需要这个选项。
+（在 \s-1POSIX\s0 系统上，文件读写从不转换行尾。
+在 Windows 上，读写默认会转换行尾，
+当行尾有意义时，补丁应由
+.B "diff\ \*=binary"
+生成。）
+.TP
+\fB\-c\fP  or  \fB\*=context\fP
+将补丁文件解释为普通上下文差异。
+.TP
+\fB\-d\fP \fIdir\fP  or  \fB\*=directory=\fP\fIdir\fP
+立即切换到目录
+.IR dir ，
+然后再做其他任何事。
+.TP
+\fB\-D\fP \fIdefine\fP  or  \fB\*=ifdef=\fP\fIdefine\fP
+使用
+.BR #ifdef " .\|.\|. " #endif
+构造来标记更改，
+以
+.I define
+作为区分符号。
+.TP
+.B "\*=dry\-run"
+打印应用补丁的结果，但不实际更改任何文件。
+.TP
+\fB\-e\fP  or  \fB\*=ed\fP
+将补丁文件解释为
+.B ed
+脚本。
+.TP
+\fB\-E\fP  or  \fB\*=remove\-empty\-files\fP
+删除打补丁后变为空的输出文件。
+通常不需要这个选项，因为
+.B patch
+可以检查文件头上的时间戳，
+来确定打补丁后文件是否应该存在。
+但是，如果输入不是上下文差异，或者
+.B patch
+正在遵循 \s-1POSIX\s0，
+.B patch
+不会删除变为空的已打补丁文件，除非给出这个选项。
+当
+.B patch
+删除一个文件时，它还会尝试删除任何变为空的祖先目录。
+.TP
+\fB\-f\fP  or  \fB\*=force\fP
+假定用户完全清楚自己在做什么，不提出任何问题。
+跳过文件头没有说明要给哪个文件打补丁的补丁；
+即使文件对于补丁中的
+.B Prereq:\&
+行来说版本不对，也照样打补丁；
+并且即使补丁看起来是反转的，也假定它没有反转。
+这个选项不会抑制评述输出；要抑制请用
+.BR \-s 。
+.TP
+\fB\-F\fP \fInum\fP  or  \fB\*=fuzz=\fP\fInum\fP
+设置最大模糊因子。
+这个选项只适用于带上下文的差异，
+它使
+.B patch
+在寻找安装代码块的位置时，
+最多忽略那么多行上下文。
+注意，较大的模糊因子会增加打错补丁的几率。
+默认模糊因子为 2。
+大于或等于上下文差异中上下文行数（通常为 3）的模糊因子，
+会忽略全部上下文。
+.TP
+\fB\-g\fP \fInum\fP  or  \fB\*=get=\fP\fInum\fP
+这个选项控制当文件受 \s-1RCS\s0 或 \s-1SCCS\s0 控制、
+且不存在或为只读并与默认版本匹配时，
+或者当文件受 ClearCase 或 Perforce 控制且不存在时，
+.BR patch
+的行为。
+如果
+.I num
+为正，
+.B patch
+从版本控制系统中获取（签出）该文件；
+如果为零，
+.B patch
+忽略 \s-1RCS\s0、ClearCase、Perforce 和 \s-1SCCS\s0，
+不获取文件；
+如果为负，
+.B patch
+询问用户是否获取文件。
+这个选项的默认值由环境变量
+.B PATCH_GET
+的值给出（如果已设置）；否则默认值为零。
+.TP
+.B "\*=help"
+打印选项摘要并退出。
+.TP
+\fB\-i\fP \fIpatchfile\fP  or  \fB\*=input=\fP\fIpatchfile\fP
+从
+.I patchfile
+读取补丁。
+如果
+.I patchfile
+是
+.BR \- ，
+则从标准输入读取，这也是默认行为。
+.TP
+\fB\-l\fP  or  \fB\*=ignore\-whitespace\fP
+宽松地匹配模式，以防你的文件中的制表符或空格已被搅乱。
+补丁文件中一个或多个空白组成的任何序列，
+都与原始文件中的任何此类序列匹配，
+且行尾的空白序列会被忽略。
+普通字符仍须精确匹配。
+上下文的每一行仍须与原始文件中的一行匹配。
+.TP
+\fB\*=merge\fP or \fB\*=merge=merge\fP or \fB\*=merge=diff3\fP
+将补丁文件合并到原始文件中，
+方式类似于 \fBdiff3\fP(1) 或
+\fBmerge\fP(1)。
+如果发现冲突，\fBpatch\fP 会输出警告，
+并用 \fB<<<<<<<\fP 和 \fB>>>>>>>\fP 行把冲突括起来。
+一个典型的冲突看起来像这样：
+.LP
+.RS
+.nf
+.ne 7
+\*(fC<<<<<<<\fP
+\fI原始文件中的行\fP
+\*(fC|||||||\fP
+\fI补丁中的原始行\fP
+\*(fC=======\fP
+\fI补丁中的新行\fP
+\*(fC>>>>>>>\fP
+.RE
+.fi
+.IP "" 3
+\fB\*=merge\fP 的可选参数决定冲突的输出格式：
+diff3 格式会显示 \*(fC|||||||\fP 部分，
+其中是补丁中的原始行；
+在 merge 格式中，这一部分缺失。
+merge 格式是默认格式。
+.Sp
+这个选项隐含 \fB\*=forward\fP，
+并且不考虑 \fB--fuzz\fR=\fInum\fP 选项。
+.TP
+\fB\-n\fP  or  \fB\*=normal\fP
+将补丁文件解释为普通差异。
+.TP
+\fB\-N\fP  or  \fB\*=forward\fP
+当补丁无法应用时，patch 通常会通过尝试反向应用第一个代码块，
+来检查补丁是否看起来已经被应用过。
+\fB\*=forward\fP 选项阻止这种检查。
+另见
+.BR \-R 。
+.TP
+\fB\-o\fP \fIoutfile\fP  or  \fB\*=output=\fP\fIoutfile\fP
+将输出发送到
+.IR outfile ，
+而不是就地给文件打补丁。
+如果
+.I outfile
+是要打补丁的文件之一，不要使用这个选项。
+当 \fIoutfile\fP 是 \fB\-\fP 时，
+将输出发送到标准输出，
+并将通常会发送到标准输出的任何消息发送到标准错误。
+.TP
+\fB\-p\fP\fInum\fP  or  \fB\*=strip\fP\fB=\fP\fInum\fP
+从补丁文件中找到的每个文件名中，
+剥离包含
+.I num
+个前导斜杠的最短前缀。
+一个或多个相邻斜杠组成的序列计为单个斜杠。
+这控制着如何处理补丁文件中找到的文件名，
+以防你把文件放在与发送补丁的人不同的目录中。
+例如，假设补丁文件中的文件名是
+.Sp
+.RS
+\fB/u/howard/src/blurfl/blurfl.c\fP
+.RE
+.Sp
+设置
+.B \-p0
+给出完整的文件名，不作修改，
+.B \-p1
+给出
+.Sp
+.RS
+\fBu/howard/src/blurfl/blurfl.c\fP
+.RE
+.Sp
+（去掉了前导斜杠），
+.B \-p4
+给出
+.Sp
+.RS
+\fBblurfl/blurfl.c\fP
+.RE
+.Sp
+而完全不指定
+.B \-p
+则只给出 \fBblurfl.c\fP。
+最终得到的名字会在当前目录中查找，
+或者在
+.B \-d
+选项指定的目录中查找。
+.TP
+.B \*=posix
+更严格地遵循 \s-1POSIX\s0 标准，具体如下。
+.RS "\w'  'u"
+.IP \(bu "\w'\(bu  'u"
+在从差异文件头推断文件名时，
+从列表（旧、新、索引）中取第一个存在的文件。
+.IP \(bu
+不删除打补丁后变为空的文件。
+.IP \(bu
+不询问是否从 \s-1RCS\s0、ClearCase、Perforce 或 \s-1SCCS\s0 获取文件。
+.IP \(bu
+要求所有选项在命令行中都出现在文件之前。
+.IP \(bu
+当出现不匹配时不备份文件。
+.RE
+.TP
+.BI \*=quoting\-style= word
+使用样式
+.I word
+来引用输出名字。
+.I word
+应为以下之一：
+.RS
+.TP
+.B literal
+原样输出名字。
+.TP
+.B shell
+如果名字包含 shell 元字符或会造成输出歧义，
+则按 shell 的方式引用名字。
+.TP
+.B shell-always
+按 shell 的方式引用名字，
+即使它们通常不需要引用。
+.TP
+.B c
+像 C 语言字符串那样引用名字。
+.TP
+.B escape
+像
+.B c
+那样引用，但省略周围的双引号字符。
+.LP
+你可以用环境变量
+.BR QUOTING_STYLE
+指定
+.B \*=quoting\-style
+选项的默认值。
+如果该环境变量未设置，默认值是
+.BR shell 。
+.RE
+.TP
+\fB\-r\fP \fIrejectfile\fP  or  \fB\*=reject\-file=\fP\fIrejectfile\fP
+将拒绝内容放入
+.IR rejectfile ，
+而不是默认的
+.B \&.rej
+文件。当 \fIrejectfile\fP 是 \fB\-\fP 时，丢弃拒绝内容。
+.TP
+\fB\-R\fP  or  \fB\*=reverse\fP
+假定这个补丁是在旧文件和新文件互换的情况下创建的。
+（是的，我恐怕这种情况偶尔确实会发生，
+毕竟人性如此。）
+.B patch
+会尝试在应用每个代码块之前将其翻转过来。
+拒绝内容以翻转后的格式输出。
+.B \-R
+选项对
+.B ed
+差异脚本不起作用，
+因为没有足够的信息来重构反向操作。
+.Sp
+如果补丁的第一个代码块失败，
+.B patch
+会反转该代码块，看它能否以那种方式应用。
+如果能，系统会问你是否要设置
+.B \-R
+选项。
+如果不能，补丁会继续正常应用。
+（注：如果补丁是普通差异，
+且第一个命令是追加（也就是说它本应是删除），
+这种方法就无法检测出反转的补丁，
+因为追加总是会成功，
+原因是空上下文在任何地方都能匹配。
+幸运的是，大多数补丁是添加或更改行而不是删除行，
+所以大多数反转的普通差异都以删除开头，
+删除会失败，从而触发这个启发式方法。）
+.TP
+\fB\*=read\-only=\fP\fIbehavior\fP
+在尝试修改只读文件时按要求行事：
+\fBignore\fP 潜在问题、
+\fBwarn\fP 对其发出警告（默认），
+或者 \fBfail\fP。
+.TP
+\fB\*=reject\-format=\fP\fIformat\fP
+以指定的 \fIformat\fP（\fBcontext\fP 或
+\fBunified\fP）生成拒绝文件。
+没有这个选项时，
+如果输入补丁是统一格式，被拒绝的代码块就以统一差异格式输出，
+否则以普通上下文差异形式输出。
+.TP
+\fB\-s\fP  or  \fB\*=silent\fP  or  \fB\*=quiet\fP
+静默工作，除非发生错误。
+.TP
+\fB\*=follow\-symlinks\fP
+在查找输入文件时，跟随符号链接。
+替换符号链接本身，而不是修改符号链接所指向的文件。
+针对符号链接的 Git 风格补丁将不再能应用。
+这个选项的存在是为了与旧版本的 patch 向后兼容；
+不建议使用它。
+.TP
+\fB\-t\fP  or  \fB\*=batch\fP
+像
+.BR \-f
+那样抑制提问，但作出一些不同的假定：
+跳过文件头不包含文件名的补丁（与 \fB\-f\fP 相同）；
+跳过文件对于补丁中的
+.B Prereq:\&
+行来说版本不对的补丁；
+并且如果补丁看起来是反转的，就假定它确实反转了。
+.TP
+\fB\-T\fP  or  \fB\*=set\-time\fP
+根据上下文差异文件头中给出的时间戳，
+设置已打补丁文件的修改时间和访问时间。
+除非时间戳中另有指定，
+否则假定上下文差异文件头使用本地时间。
+.Sp
+不建议把这个选项与不包含时区的时间戳一起使用，
+因为使用本地时间的补丁不容易被其他时区的人使用，
+而且当本地时钟在夏令时调整期间倒退时，
+本地时间戳是有歧义的。
+请确保时间戳包含时区，
+或者用 \s-1UTC\s0 生成补丁，
+并改用
+.B \-Z
+或
+.B \*=set\-utc
+选项。
+.TP
+\fB\-u\fP  or  \fB\*=unified\fP
+将补丁文件解释为统一上下文差异。
+.TP
+\fB\-v\fP  or  \fB\*=version\fP
+打印
+.BR patch
+的修订版文件头和补丁级别，然后退出。
+.TP
+\fB\-V\fP \fImethod\fP  or  \fB\*=version\-control=\fP\fImethod\fP
+使用
+.I method
+确定备份文件名。
+该方法也可以由环境变量
+.B PATCH_VERSION_CONTROL
+（或者，如果它未设置，则由
+.BR VERSION_CONTROL ）
+给出，该环境变量会被这个选项覆盖。
+该方法不影响是否制作备份文件；
+它只影响所制作的任何备份文件的名字。
+.Sp
+.I method
+的值类似于 \s-1GNU\s0
+Emacs 的版本控制变量；
+.B patch
+也识别一些更具描述性的同义词。
+.I method
+的有效值是（接受唯一的缩写）：
+.RS
+.TP 3
+\fBexisting\fP  or  \fBnil\fP
+对已经有编号备份的文件制作编号备份，
+否则制作简单备份。
+这是默认方式。
+.TP
+\fBnumbered\fP  or  \fBt\fP
+制作编号备份。
+.I F
+的编号备份文件名是
+.IB F .~ N ~
+其中
+.I N
+是版本号。
+.TP
+\fBsimple\fP  or  \fBnever\fP
+制作简单备份。
+.B \-B
+或
+.BR \*=prefix 、
+.B \-Y
+或
+.BR \*=basename\-prefix
+以及
+.B \-z
+或
+.BR \*=suffix
+选项指定简单备份文件名。
+如果这些选项都没有给出，则使用一个简单备份后缀；
+如果设置了环境变量
+.BR SIMPLE_BACKUP_SUFFIX ，
+它就是该环境变量的值，否则是
+.BR \&.orig 。
+.PP
+使用编号备份或简单备份时，
+如果备份文件名太长，则改用备份后缀
+.BR ~ ；
+如果连加上
+.B ~
+都会使名字太长，则
+.B ~
+会替换文件名的最后一个字符。
+.RE
+.TP
+\fB\*=verbose\fP
+输出关于正在进行的工作的额外信息。
+.TP
+\fB\-x\fP \fInum\fP  or  \fB\*=debug=\fP\fInum\fP
+设置仅对
+.B patch
+的补丁制作者有意义的内部调试标志。
+.TP
+\fB\-Y\fP \fIpref\fP  or  \fB\*=basename\-prefix=\fP\fIpref\fP
+使用
+.B simple
+方法确定备份文件名（参见
+.BI "\-V " method
+或
+.BI "\*=version\-control " method
+选项），
+并在生成备份文件名时给文件名的基本名加上前缀
+.IR pref 。
+例如，使用
+.B "\-Y\ .del/"
+时，
+.B src/patch/util.c
+的简单备份文件名是
+.BR src/patch/.del/util.c 。
+.TP
+\fB\-z\fP \fIsuffix\fP  or  \fB\*=suffix=\fP\fIsuffix\fP
+使用
+.B simple
+方法确定备份文件名（参见
+.BI "\-V " method
+或
+.BI "\*=version\-control " method
+选项），
+并使用
+.I suffix
+作为后缀。
+例如，使用
+.B "\-z\ -"
+时，
+.B src/patch/util.c
+的备份文件名是
+.BR src/patch/util.c- 。
+.TP
+\fB\-Z\fP  or  \fB\*=set\-utc\fP
+根据上下文差异文件头中给出的时间戳，
+设置已打补丁文件的修改时间和访问时间。
+除非时间戳中另有指定，
+否则假定上下文差异文件头使用协调世界时
+（\s-1UTC\s0，常称为 \s-1GMT\s0）。
+另见
+.B \-T
+或
+.B \*=set\-time
+选项。
+.Sp
+.B \-Z
+或
+.B \*=set\-utc
+以及
+.B \-T
+或
+.B \*=set\-time
+选项通常不会设置文件的时间，
+如果文件的原始时间与补丁文件头中给出的时间不匹配，
+或者其内容与补丁不完全匹配。
+但是，如果给出了
+.B \-f
+或
+.B \*=force
+选项，则无论如何都会设置文件时间。
+.Sp
+由于
+.B diff
+输出格式的局限性，
+这些选项无法更新内容未发生变化的文件的时间。
+此外，如果你使用这些选项，
+你应该删除（例如用
+.BR "make\ clean" ）
+所有依赖于已打补丁文件的文件，
+这样后续调用
+.B make
+时就不会被已打补丁文件的时间搞糊涂。
+.SH "环境变量"
+.TP 3
+.B PATCH_GET
+它指定
+.B patch
+默认是否从 \s-1RCS\s0、ClearCase、Perforce 或 \s-1SCCS\s0
+获取缺失或只读的文件；参见
+.B \-g
+或
+.B \*=get
+选项。
+.TP
+.B POSIXLY_CORRECT
+如果已设置，
+.B patch
+默认会更严格地遵循 \s-1POSIX\s0 标准：
+参见
+.B \*=posix
+选项。
+.TP
+.B QUOTING_STYLE
+.B \*=quoting\-style
+选项的默认值。
+.TP
+.B SIMPLE_BACKUP_SUFFIX
+用于简单备份文件名的扩展名，
+代替
+.BR \&.orig 。
+.TP
+\fBTMPDIR\fP, \fBTMP\fP, \fBTEMP\fP
+放置临时文件的目录；
+.B patch
+使用这个列表中第一个已设置的环境变量。
+如果都没有设置，默认值取决于系统；
+在 Unix 主机上通常是
+.BR /tmp 。
+.TP
+\fBVERSION_CONTROL\fP or \fBPATCH_VERSION_CONTROL\fP
+选择版本控制样式；参见
+.B \-v
+或
+.B \*=version\-control
+选项。
+.SH "文件"
+.TP 3
+.IB $TMPDIR "/p*"
+临时文件
+.TP
+.B /dev/tty
+控制终端；用于获取用户对所提问题的回答
+.SH "相关命令"
+.BR diff (1),
+.BR ed (1),
+.BR merge (1).
+.Sp
+Marshall T. Rose and Einar A. Stefferud,
+Proposed Standard for Message Encapsulation,
+Internet RFC 934 <https://datatracker.ietf.org/doc/html/rfc934> (1985-01).
+.SH "给补丁发送者的注意事项"
+如果你打算发送补丁，有几件事你应该记住。
+.PP
+系统地创建你的补丁。
+使用版本控制系统时这应该很容易；
+例如，使用 Git 时你可以用
+.BR "git diff" 。
+否则，一个好方法是使用命令
+.BI "diff\ \-Naur\ " "old\ new"
+其中
+.I old
+和
+.I new
+标识旧目录和新目录。
+名字
+.I old
+和
+.I new
+不应包含任何斜杠。
+.PP
+如果补丁除了传达文件内容外还要传达文件时间戳，
+它的
+.B diff
+命令文件头应带有使用传统 Unix 格式的世界时日期和时间，
+这样补丁接收者就能使用
+.B \-Z
+或
+.B \*=set\-utc
+选项。
+下面是一个生成此类文件头的示例命令，使用 Bourne shell 语法：
+.Sp
+.RS
+\fBLC_ALL=C TZ=UTC0 diff \-Naur myprog\-2.7 myprog\-2.8\fP
+.RE
+.PP
+告诉你的接收者如何应用补丁，
+方法是告诉他们要
+.B cd
+到哪个目录，以及要使用哪些
+.B patch
+选项。推荐使用选项字符串
+.BR "\-Np1" 。
+通过假装自己是接收者、
+把你的补丁应用到原始文件的一个副本上，
+来测试你的流程。
+.PP
+保留一个
+.B patchlevel.h
+文件（它会被打补丁以递增补丁级别，
+并作为你发出的补丁文件中的第一个差异），
+你可以为人们省去很多麻烦。
+如果你在补丁中放入一行
+.B Prereq:\&
+它就不会让他们在没有任何警告的情况下乱序应用补丁。
+.PP
+你可以通过发送一个将
+.B /dev/null
+或一个日期为纪元（1970-01-01 00:00:00 \s-1UTC\s0）的空文件
+与你想创建的文件相比较的差异，来创建一个文件。
+这仅在你想创建的文件在目标目录中尚不存在时有效。
+反过来，你可以通过发送一个将要删除的文件
+与一个日期为纪元的空文件相比较的上下文差异，来删除一个文件。
+该文件会被删除，
+除非
+.B patch
+正在遵循 \s-1POSIX\s0 且没有给出
+.B \-E
+或
+.B \*=remove\-empty\-files
+选项。
+生成创建和删除文件的补丁的一个简单方法是使用 \s-1GNU\s0
+.BR diff
+的
+.B \-N
+或
+.B \*=new\-file
+选项。
+.PP
+如果接收者应该使用
+.BI \-p N
+选项，不要发送看起来像这样的输出：
+.Sp
+.RS
+.ft \*(Cw
+.ne 3
+diff \-Naur v2.0.29/prog/README prog/README
+.br
+\-\^\-\^\- v2.0.29/prog/README   Mon Mar 10 15:13:12 2024
+.br
++\^+\^+ prog/README   Mon Mar 17 14:58:22 2024
+.ft
+.RE
+.Sp
+因为两个文件名包含的斜杠数量不同，
+不同版本的
+.B patch
+对文件名的解释也不同。
+为了避免混淆，请改为发送看起来像这样的输出：
+.Sp
+.RS
+.ft \*(Cw
+.ne 3
+diff \-Naur v2.0.29/prog/README v2.0.30/prog/README
+.br
+\-\^\-\^\- v2.0.29/prog/README   Mon Mar 10 15:13:12 2024
+.br
++\^+\^+ v2.0.30/prog/README   Mon Mar 17 14:58:22 2024
+.ft
+.RE
+.Sp
+.PP
+避免发送比较备份文件名（如
+.BR README.orig ）
+的补丁，因为这可能会迷惑
+.B patch
+使其给备份文件而不是真正的文件打补丁。
+请改为发送比较不同目录中相同基本文件名的补丁，
+例如
+.B old/README
+和
+.BR new/README 。
+.PP
+注意不要发送反转的补丁，
+因为这会让人们怀疑他们是否已经应用过该补丁。
+.PP
+尽量不要让你的补丁修改派生文件
+（例如文件
+.BR configure ，
+其 makefile 中有一行
+.BR "configure: configure.ac" ），
+因为接收者无论如何都应该能够重新生成派生文件。
+如果你必须发送派生文件的差异，
+请用 \s-1UTC\s0 生成差异，
+让接收者用
+.B \-Z
+或
+.B \*=set\-utc
+选项应用补丁，
+并让他们删除任何依赖于已打补丁文件的未打补丁文件
+（例如用
+.BR "make\ clean" ）。
+.PP
+虽然你也许能把 582 个差异列表塞进一个文件了事，
+但把相关补丁分组到独立的文件中可能更明智，
+以防出了什么岔子。
+.SH "诊断"
+诊断信息通常表明
+.B patch
+无法解析你的补丁文件。
+.PP
+如果给出了
+.B \*=verbose
+选项，消息
+.B Hmm.\|.\|.\&
+表明补丁文件中有未处理的文本，
+并且
+.B patch
+正在尝试推断该文本中是否有补丁，
+如果有，是什么类型的补丁。
+.PP
+.BR patch
+的退出状态是：
+如果所有代码块都成功应用，则为 0；
+如果某些代码块无法应用或存在合并冲突，则为 1；
+如果有更严重的问题，则为 2。
+在循环中应用一组补丁时，
+检查这个退出状态是明智的，
+这样你就不会把后续补丁应用到部分打过补丁的文件上。
+.SH "注意事项"
+上下文差异无法可靠地表示空文件、空目录
+或特殊文件（如符号链接）的创建或删除。
+它们也不能表示文件元数据的更改，
+如所有权、权限，或一个文件是否是另一个文件的硬链接。
+如果还需要这类更改，
+应附上单独的说明（例如一个 shell 脚本）来完成它们。
+.PP
+.B patch
+无法判断
+.B ed
+脚本中的行号是否错误，
+并且只有在发现更改或删除时，
+才能检测出普通差异中的错误行号。
+使用模糊因子 3 的上下文差异也可能有同样的问题。
+在这些情况下，你大概应该做一次上下文差异，
+看看更改是否有意义。
+当然，编译没有错误是补丁起作用的相当好的迹象，
+但并非总是如此。
+.PP
+.B patch
+通常能产生正确的结果，
+即使它不得不做很多猜测。
+但是，只有当补丁被应用到
+生成该补丁时所用的完全相同版本的文件上时，
+结果才保证正确。
+.SH "兼容性问题"
+\s-1POSIX\s0 标准规定的行为与
+GNU
+.BR patch
+有所不同。
+.RS "\w'  'u"
+.IP \(bu "\w'\(bu  'u"
+在 \s-1POSIX\s0
+.B patch
+中，当不使用
+.B \-b
+时，即使存在不匹配也不会制作备份。
+在 \s-1GNU\s0
+.BR patch
+中，这种行为通过
+.B \*=no\-backup\-if\-mismatch
+选项启用，
+或者通过用
+.B \*=posix
+选项遵循 \s-1POSIX\s0，
+或通过设置
+.B POSIXLY_CORRECT
+环境变量来启用。
+.IP \(bu
+在从补丁文件头推断要打补丁的文件名时，
+.B patch
+使用一种复杂的方法，
+该方法可选择遵循 \s-1POSIX\s0。
+如果上下文差异文件头和
+.B Index:\&
+行中的文件名在剥离前缀后全部相同，
+该方法等价于 \s-1POSIX\s0。
+如果每个文件头的文件名包含相同数量的斜杠，
+你的补丁通常是兼容的。
+.IP \(bu
+当发送打算由任何运行 \s-1GNU\s0
+.B patch
+或遵循 \s-1POSIX\s0 的
+.B patch
+的人执行的说明时，
+请将自己限制在以下选项内。
+以下列表中的空格是可选的。
+.Sp
+.nf
+.in +3
+.ne 11
+.B \-b
+.B \-c
+.BI \-d " dir"
+.BI \-D " define"
+.B \-e
+.BI \-i " patchfile"
+.B \-l
+.B \-n
+.B \-N
+.BI \-o " outfile"
+.BI \-p " num"
+.B \-R
+.BI \-r " rejectfile"
+.BI \-u
+.in
+.fi
+.RE
+.SH "缺陷报告"
+请通过电子邮件向
+.BR <bug-patch@gnu.org>
+报告缺陷。
+.PP
+如果代码已被复制
+（例如用
+\fB#ifdef OLDCODE\fP .\|.\|. \fB#else .\|.\|. #endif\fP），
+.B patch
+无法给两个版本都打补丁，
+而且如果它能工作的话，很可能会给错误的那个版本打补丁，
+并且还告诉你它成功了。
+.PP
+如果你应用一个你已经应用过的补丁，
+.B patch
+会认为它是一个反转的补丁，
+并提议撤销该补丁的应用。
+这可以被视为一个特性。
+.PP
+计算如何合并一个代码块，
+比使用标准的模糊算法要困难得多。
+更大的代码块、更多的上下文、
+距原始位置更大的偏移量，以及更差的匹配，
+都会使算法变慢。
+.SH "版权"
+Copyright \(co 1989\(en2025 Free Software Foundation, Inc.
+.br
+Copyright \(co 1984\(en1986, 1988 Larry Wall.
+.PP
+只要所有副本都保留版权声明和本许可声明，
+就允许制作和分发本手册的逐字副本。
+.PP
+只要整个衍生作品都按与本声明相同的许可声明的条款分发，
+就允许复制和分发本手册的修改版本，
+条件与逐字复制相同。
+.PP
+只要满足上述修改版本的条件，
+就允许复制和分发本手册的译本（译成另一种语言），
+但版权所有者批准的译本可以包含本许可声明的译文，
+而非原始英文。
+.SH "作者"
+Larry Wall 编写了
+.BR patch
+的原始版本。
+Paul Eggert 移除了
+.BR patch
+的任意限制；增加了对二进制文件、
+设置文件时间和删除文件的支持；
+并使其更好地遵循 \s-1POSIX\s0。
+其他贡献者包括 Wayne Davison，他增加了 unidiff 支持；
+以及 David MacKenzie，他增加了配置和备份支持。
+Andreas Gruenbacher 增加了合并支持。
