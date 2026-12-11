@@ -1,0 +1,2279 @@
+.\"	$NetBSD: tcpdump.8,v 1.9 2003/03/31 00:18:17 perry Exp $
+.\"
+.\" Copyright (c) 1987, 1988, 1989, 1990, 1991, 1992, 1994, 1995, 1996, 1997
+.\"	The Regents of the University of California.  All rights reserved.
+.\" All rights reserved.
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that: (1) source code distributions
+.\" retain the above copyright notice and this paragraph in its entirety, (2)
+.\" distributions including binary code include the above copyright notice and
+.\" this paragraph in its entirety in the documentation or other materials
+.\" provided with the distribution, and (3) all advertising materials mentioning
+.\" features or use of this software display the following acknowledgement:
+.\" ``This product includes software developed by the University of California,
+.\" Lawrence Berkeley Laboratory and its contributors.'' Neither the name of
+.\" the University nor the names of its contributors may be used to endorse
+.\" or promote products derived from this software without specific prior
+.\" written permission.
+.\" THIS SOFTWARE IS PROVIDED ``AS IS'' AND WITHOUT ANY EXPRESS OR IMPLIED
+.\" WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+.\"
+.ll 140
+.TH TCPDUMP 9 "30 June 2025" "tcpdump 4.99.6" "系统管理命令"
+.SH "名称"
+tcpdump \- 转储网络流量
+.SH "概述"
+.na
+.B tcpdump
+[
+.B \-AbdDefghHIJKlLnNOpqStuUvxX#
+] [
+.B \-B
+.I buffer_size
+]
+.br
+.ti +8
+[
+.B \-c
+.I count
+]
+[
+.B \-\-count
+]
+[
+.B \-C
+.I file_size
+]
+.br
+.ti +8
+[
+.B \-E
+.I spi@ipaddr algo:secret,...
+]
+.br
+.ti +8
+[
+.B \-F
+.I file
+]
+[
+.B \-G
+.I rotate_seconds
+]
+[
+.B \-i
+.I interface
+]
+.br
+.ti +8
+[
+.B \-\-immediate\-mode
+]
+[
+.B \-j
+.I tstamp_type
+]
+[
+.B \-m
+.I module
+]
+.br
+.ti +8
+[
+.B \-M
+.I secret
+]
+[
+.B \-\-number
+]
+[
+.B \-\-print
+]
+[
+.B \-Q
+.I in|out|inout
+]
+.ti +8
+[
+.B \-r
+.I file
+]
+[
+.B \-s
+.I snaplen
+]
+[
+.B \-T
+.I type
+]
+[
+.B \-\-version
+]
+[
+.B \-V
+.I file
+]
+[
+.B \-w
+.I file
+]
+[
+.B \-W
+.I filecount
+]
+.br
+.ti +8
+[
+.B \-y
+.I datalinktype
+]
+[
+.B \-z
+.I postrotate-command
+]
+[
+.B \-Z
+.I user
+]
+.br
+.ti +8
+[
+.BI \-\-time\-stamp\-precision= tstamp_precision
+]
+[
+.BI \-\-micro
+]
+[
+.BI \-\-nano
+]
+.br
+.ti +8
+[
+.I expression
+]
+.br
+.ad
+.SH "描述"
+.LP
+\fItcpdump\fP 打印网络接口上与布尔表达式
+\fIexpression\fP 匹配的数据包内容描述
+（表达式语法见
+.BR \%pcap-filter (7)）；
+描述之前带时间戳，默认以午夜以来的
+时、分、秒及秒的小数部分打印。
+它也可以带
+.B \-w
+标志运行，把数据包保存到文件以便日后分析；
+和/或带
+.B \-r
+标志运行，从保存的数据包文件读取，
+而不是从网络接口读取数据包。
+它还可以带
+.B \-V
+标志运行，读取一个保存文件列表。
+所有情况下，只有与
+.I expression
+匹配的数据包才会被
+.IR tcpdump
+处理。
+.LP
+.I tcpdump
+若未带
+.B \-c
+标志运行，将持续捕获数据包，
+直到被 SIGINT 信号
+（例如键入中断字符，通常是 control-C）
+或 SIGTERM 信号
+（通常由
+.BR kill (1)
+命令产生）中断；
+若带
+.B \-c
+标志运行，则捕获到被 SIGINT 或 SIGTERM 信号中断，
+或已处理完指定数量的数据包为止。
+.LP
+当
+.I tcpdump
+结束捕获时，它会报告以下计数：
+.IP
+``captured''（已捕获）的数据包数
+（即
+.I tcpdump
+已接收并处理的数据包数）；
+.IP
+``received by filter''（过滤器收到）的数据包数
+（其含义取决于运行
+.I tcpdump
+的操作系统，
+也可能取决于该操作系统的配置方式 \(em
+若命令行上指定了过滤器，
+在某些操作系统上，它统计数据包时
+不论是否被过滤表达式匹配，
+甚至不论
+.I tcpdump
+是否已读取并处理它们；
+在另一些操作系统上，
+它只统计被过滤表达式匹配的数据包，
+不论
+.I tcpdump
+是否已读取并处理它们；
+还有一些操作系统上，
+它只统计被过滤表达式匹配且已被
+.I tcpdump
+处理的数据包）；
+.IP
+``dropped by kernel''（被内核丢弃）的数据包数
+（即运行
+.I tcpdump
+的操作系统中，
+数据包捕获机制因缓冲区空间不足而丢弃的数据包数，
+前提是该操作系统向应用程序报告这一信息；
+若不报告，则记为 0）。
+.LP
+在支持 SIGINFO 信号的平台上，
+如大多数 BSD（包括 macOS）和 Digital/Tru64 UNIX，
+它在收到 SIGINFO 信号时
+（例如键入 ``status'' 字符，通常是 control-T；
+但在某些平台如 macOS 上，
+``status'' 字符默认未设置，
+必须用
+.BR stty (1)
+设置后才能使用）
+会报告上述计数，
+并继续捕获数据包。
+在不支持 SIGINFO 信号的平台上，
+可用 SIGUSR1 信号达到同样效果。
+.LP
+将 SIGUSR2 信号与
+.B \-w
+标志配合使用，
+可强制把数据包缓冲区刷入输出文件。
+.LP
+从网络接口读取数据包可能需要特殊权限；
+详情见
+.BR pcap (3PCAP)
+手册页。
+读取保存的数据包文件则不需要特殊权限。
+.SH "选项"
+.TP
+.B \-A
+以 ASCII 形式打印每个数据包
+（不含其链路层报头）。
+对捕获网页很有用。
+当使用
+.B \-x[x]
+或
+.B \-X[X]
+选项时不起作用。
+.TP
+.B \-b
+在 BGP 数据包中以 ASDOT 记法
+而非 ASPLAIN 记法打印 AS 号。
+.TP
+.BI \-B " buffer_size"
+.PD 0
+.TP
+.BI \-\-buffer\-size= buffer_size
+.PD
+把操作系统捕获缓冲区大小设置为
+\fIbuffer_size\fP，
+单位为 KiB（1024 字节）。
+.TP
+.BI \-c " count"
+在收到 \fIcount\fP 个数据包后退出。
+.TP
+.BI \-\-count
+读取捕获文件时，
+只在标准输出上打印数据包计数，
+而不解析/打印数据包本身。
+若命令行上指定了过滤器，
+\fItcpdump\fP 只统计被过滤表达式匹配的数据包。
+.TP
+.BI \-C " file_size"
+在把原始数据包写入保存文件之前，
+检查该文件当前是否大于 \fIfile_size\fP，
+若是，则关闭当前保存文件并打开一个新文件。
+第一个之后的保存文件，
+使用
+.B \-w
+标志指定的名称，后面跟一个数字，
+从 1 开始递增。
+\fIfile_size\fP 的默认单位是百万字节
+（1,000,000 字节，不是 1,048,576 字节）。
+.IP
+给数值加后缀 k/K、m/M 或 g/G，
+可把单位分别改为 1,024（KiB）、
+1,048,576（MiB）或 1,073,741,824（GiB）。
+
+注意，与 \fB\-Z\fR 选项
+（默认启用）一起使用时，
+会在打开第一个保存文件之前放弃权限。
+.TP
+.B \-d
+把编译后的数据包匹配代码
+以人类可读形式转储到标准输出，然后停止。
+.IP
+请注意，尽管代码编译总是针对特定 DLT 的，
+通常不可能（也不必要）指定转储用哪个 DLT，
+因为 \fItcpdump\fP 使用的要么是
+.BR -r
+指定的输入 pcap 文件的 DLT，
+要么是
+.BR -i
+指定的网络接口的默认 DLT，
+要么分别是
+.B -y
+和
+.B -i
+指定的网络接口的特定 DLT。
+在这些情况下，转储显示的代码
+与不带
+.BR -d
+时过滤该输入文件或网络接口所用的代码完全相同。
+.IP
+然而，当既未指定
+.B -r
+也未指定
+.B -i
+时，指定
+.B -d
+会阻止 \fItcpdump\fP 猜测合适的网络接口
+（见
+.BR -i ）。
+此时 DLT 默认为 EN10MB，
+可用
+.BR -y
+手动设为另一个有效值。
+.TP
+.B \-dd
+把数据包匹配代码转储为一段
+.B C
+程序片段。
+.TP
+.B \-ddd
+把数据包匹配代码转储为十进制数字
+（前面带一个计数）。
+.TP
+.B \-D
+.PD 0
+.TP
+.B \-\-list\-interfaces
+.PD
+打印系统上可用、且
+.I tcpdump
+能在其上捕获数据包的网络接口列表。
+每个网络接口打印一个编号和接口名，
+后面可能跟该接口的文本描述。
+接口名或编号可传给
+.B \-i
+标志，以指定要捕获的接口。
+.IP
+这在没有列出接口的命令的系统上很有用
+（例如 Windows 系统，
+或缺少
+.BR "ifconfig \-a"
+的 UNIX 系统）；
+编号在 Windows 2000 及更高版本的系统上很有用，
+因为那里的接口名是较复杂的字符串。
+.IP
+如果
+.I tcpdump
+是用缺少
+.BR pcap_findalldevs (3PCAP)
+函数的旧版
+.I libpcap
+构建的，则不支持
+.B \-D
+标志。
+.TP
+.B \-e
+在每个转储行上打印链路层报头。
+例如，可用来打印 Ethernet、IEEE 802.11
+等协议的 MAC 层地址。
+.TP
+.B \-E
+用 \fIspi@ipaddr algo:secret\fP
+解密发往 \fIaddr\fP、
+且包含安全参数索引值 \fIspi\fP 的 IPsec ESP 数据包。
+这一组合可用逗号或换行分隔重复给出。
+.IP
+注意，目前支持为 IPv4 ESP 数据包设置密钥。
+.IP
+算法可以是
+\fBdes-cbc\fP、
+\fB3des-cbc\fP、
+\fBblowfish-cbc\fP、
+\fBrc3-cbc\fP、
+\fBcast128-cbc\fP 或
+\fBnone\fP。
+默认是 \fBdes-cbc\fP。
+只有当 \fItcpdump\fP 编译时启用了加密功能，
+才具备解密数据包的能力。
+.IP
+\fIsecret\fP 是 ESP 密钥的 ASCII 文本。
+若以 0x 开头，则按十六进制值读取。
+.IP
+该选项假定使用 RFC 2406 的 ESP，
+而非 RFC 1827 的 ESP。
+该选项仅供调试之用，
+不鼓励把真正的密钥用于此选项。
+把 IPsec 密钥放到命令行上，
+会经由
+.IR ps (1)
+等途径被他人看到。
+.IP
+除上述语法外，还可使用 \fIfile name\fP 语法，
+让 tcpdump 读取所给文件。
+文件在收到第一个 ESP 数据包时打开，
+因此 tcpdump 可能被授予的任何特殊权限
+此时应已放弃。
+.TP
+.B \-f
+以数字而非符号形式打印 ``foreign''（外来）IPv4 地址
+（此选项意在绕过 Sun 的 NIS 服务器的一个严重缺陷 \(em
+它在翻译非本地互联网地址时通常会永远挂起）。
+.IP
+``foreign'' IPv4 地址的判定，
+使用正在其上捕获的接口的 IPv4 地址和网络掩码。
+若该地址或掩码不可用 \(em
+或因正在其上捕获的接口没有地址或掩码，
+或因它是 ``any'' 伪接口（见下面的
+.B \-i
+标志） \(em
+此选项将无法正确工作。
+.TP
+.BI \-F " file"
+用 \fIfile\fP 作为过滤表达式的输入。
+命令行上给出的额外表达式将被忽略。
+.TP
+.B \-g
+.PD 0
+.TP
+.BI \-\-ip\-oneline
+.PD
+在详细模式下，
+不在 IP 报头之后插入换行。
+.TP
+.BI \-G " rotate_seconds"
+若指定，则每隔 \fIrotate_seconds\fP 秒
+轮换
+.B \-w
+选项指定的转储文件。
+保存文件使用
+.B \-w
+指定的名称，
+其中应包含
+.BR strftime (3)
+定义的时间格式。
+若未指定时间格式，
+每个新文件将覆盖前一个。
+只要生成的文件名不唯一，
+tcpdump 就会覆盖已有数据；
+因此不建议给出比捕获周期更粗的时间规格。
+.IP
+与
+.B \-C
+选项一起使用时，
+文件名形式为 ``\fIfile\fP<count>''。
+.IP
+注意，与
+.B \-Z
+选项（默认启用）一起使用时，
+会在打开第一个保存文件之前放弃权限。
+.TP
+.B \-h
+.PD 0
+.TP
+.B \-\-help
+.PD
+打印 tcpdump 和 libpcap 的版本字符串，
+打印用法消息，然后退出。
+.TP
+.B \-\-version
+.PD
+打印 tcpdump 和 libpcap 的版本字符串，然后退出。
+.TP
+.B \-H
+尝试检测 802.11s 草案 mesh 报头。
+.TP
+.BI \-i " interface"
+.PD 0
+.TP
+.BI \-\-interface= interface
+.PD
+在 \fIinterface\fP 上监听、
+报告链路层类型列表、
+报告时间戳类型列表，
+或报告编译过滤表达式的结果。
+若未指定且未给出
+.B -d
+标志，\fItcpdump\fP 会搜索系统接口列表，
+找编号最小的、已配置为 up 的接口
+（回环接口除外），
+它可能例如是 ``eth0''。
+.IP
+在所有受支持的 Linux 系统上，
+以及较新版本的 macOS 和 Solaris 上，
+.I interface
+参数取 ``any'' 表示一个特殊的伪接口，
+它从操作系统的所有常规网络接口捕获数据包。
+什么算常规网络接口是操作系统的实现细节
+（例如在 Linux 上包括 SocketCAN 设备），
+因此在 ``any'' 伪接口上捕获的数据包
+可能代表比预期更多种的网络协议。
+另外，所有常规网络接口都是
+.B \-D
+标志打印的全部可用捕获设备的子集。
+后者还可能包括 libpcap 以操作系统网络栈
+以外的方式实现的捕获设备：
+Bluetooth、DAG、D-Bus、SNF 和 USB。
+注意，在 ``any'' 伪接口上的捕获
+不会以混杂模式进行。
+.IP
+若支持
+.B \-D
+标志，则可把该标志打印的接口编号
+用作
+.I interface
+参数，前提是系统上没有接口以该编号为名。
+.TP
+.B \-I
+.PD 0
+.TP
+.B \-\-monitor\-mode
+.PD
+把接口置于 ``monitor mode''（监听模式）；
+这只在 IEEE 802.11 Wi-Fi 接口上受支持，
+且只在某些操作系统上受支持。
+.IP
+注意，在监听模式下，
+适配器可能会与它所关联的网络解除关联，
+从而无法用该适配器使用任何无线网络。
+如果你在监听模式下捕获，
+且没有用另一个适配器连接到另一个网络，
+这可能会妨碍访问网络服务器上的文件，
+或解析主机名、网络地址。
+.IP
+此标志会影响
+.B \-L
+标志的输出。
+若未指定
+.B \-I ，
+只显示非监听模式下可用的链路层类型；
+若指定了
+.B \-I ，
+只显示监听模式下可用的链路层类型。
+.TP
+.BI \-\-immediate\-mode
+以 ``immediate mode''（立即模式）捕获。
+在此模式下，数据包一到达就交给 tcpdump，
+而不是为效率而缓冲。
+当打印数据包而非把数据包保存到 ``savefile'' 时，
+且数据包打印到终端而非文件或管道时，
+这就是默认行为。
+.TP
+.BI \-j " tstamp_type"
+.PD 0
+.TP
+.BI \-\-time\-stamp\-type= tstamp_type
+.PD
+把捕获的时间戳类型设为 \fItstamp_type\fP。
+时间戳类型所用的名称见
+.BR \%pcap-tstamp (7)；
+那里列出的类型不一定对任何给定接口都有效。
+.TP
+.B \-J
+.PD 0
+.TP
+.B \-\-list\-time\-stamp\-types
+.PD
+列出该接口支持的时间戳类型，然后退出。
+若无法为该接口设置时间戳类型，
+则不列出任何时间戳类型。
+.TP
+.BI \-\-time\-stamp\-precision= tstamp_precision
+捕获时，把捕获的时间戳精度设为
+\fItstamp_precision\fP。
+注意，高精度时间戳（纳秒）的可用性
+及其实际准确度取决于平台和硬件。
+另外注意，把以纳秒精度做的捕获
+写入保存文件时，
+时间戳以纳秒分辨率写入，
+且文件写入一个不同的魔数，
+以表明时间戳是秒和纳秒；
+并非所有读取 pcap 保存文件的程序
+都能读取这类捕获。
+.IP
+读取保存文件时，
+把时间戳转换为
+\fItimestamp_precision\fP 指定的精度，
+并以该分辨率显示。
+若指定的精度低于文件中时间戳的精度，
+转换会损失精度。
+.IP
+\fItimestamp_precision\fP 支持的值是
+\fBmicro\fP（微秒分辨率）和
+\fBnano\fP（纳秒分辨率）。
+默认是微秒分辨率。
+.TP
+.B \-\-micro
+.PD 0
+.TP
+.B \-\-nano
+.PD
+是 \fB\-\-time\-stamp\-precision=micro\fP 或
+\fB\-\-time\-stamp\-precision=nano\fP 的简写，
+相应调整时间戳精度。
+从保存文件读取数据包时，
+使用 \fB\-\-micro\fP 会截断时间戳，
+若该保存文件是以纳秒精度创建的。
+反之，若使用 \fB\-\-nano\fP，
+以微秒精度创建的保存文件
+会在时间戳后补零。
+.TP
+.B \-K
+.PD 0
+.TP
+.B \-\-dont\-verify\-checksums
+.PD
+不尝试验证 IP、TCP 或 UDP 校验和。
+这对那些在硬件中完成部分或全部
+校验和计算的接口很有用；
+否则，所有出站 TCP 校验和都会被标记为错误。
+.TP
+.B \-l
+使标准输出行缓冲。
+想在捕获的同时看到数据时很有用。
+例如：
+.IP
+.RS
+.RS
+.nf
+\fBtcpdump \-l | tee dat\fP
+.fi
+.RE
+.RE
+.IP
+或
+.IP
+.RS
+.RS
+.nf
+\fBtcpdump \-l > dat & tail \-f dat\fP
+.fi
+.RE
+.RE
+.IP
+注意，在 Windows 上，
+``line buffered'' 意为 ``unbuffered''，
+因此若指定
+.B \-l ，
+WinDump 会逐个字符写入。
+.IP
+.B \-U
+的行为与
+.B \-l
+类似，
+但它使输出 ``packet-buffered''（按数据包缓冲），
+即输出在每个数据包结束时写入标准输出，
+而非在每行结束时；
+这在所有平台上都是缓冲的，
+包括 Windows。
+.TP
+.B \-L
+.PD 0
+.TP
+.B \-\-list\-data\-link\-types
+.PD
+列出该接口在指定模式下已知的数据链路类型，
+然后退出。
+已知数据链路类型的列表可能取决于指定模式；
+例如，在某些平台上，
+Wi-Fi 接口在非监听模式下可能支持一组数据链路类型
+（例如，它可能只支持伪造的 Ethernet 报头，
+或可能支持 802.11 报头
+但不支持带无线电信息的 802.11 报头），
+而在监听模式下支持另一组
+（例如，它可能只在监听模式下支持 802.11 报头，
+或带无线电信息的 802.11 报头）。
+.TP
+.BI \-m " module"
+从文件 \fImodule\fR 加载 SMI MIB 模块定义。
+此选项可多次使用，
+以把多个 MIB 模块加载到 \fItcpdump\fP 中。
+.TP
+.BI \-M " secret"
+用 \fIsecret\fP 作为共享密钥，
+验证带 TCP-MD5 选项（RFC 2385）的 TCP 段中的摘要
+（若存在）。
+.TP
+.B \-n
+不把地址
+（即主机地址、端口号等）转换为名称。
+.TP
+.B \-N
+不打印主机名的域名限定部分。
+例如，
+给出此标志后，\fItcpdump\fP 会打印 ``nic''，
+而不是 ``nic.ddn.mil''。
+.TP
+.B \-#
+.PD 0
+.TP
+.B \-\-number
+.PD
+在行首打印数据包编号。
+.TP
+.B \-O
+.PD 0
+.TP
+.B \-\-no\-optimize
+.PD
+不运行数据包匹配代码优化器。
+这只在你怀疑优化器有 bug 时有用。
+.TP
+.B \-p
+.PD 0
+.TP
+.B \-\-no\-promiscuous\-mode
+.PD
+\fI不\fP把接口置于混杂模式。
+注意，接口可能因其他原因处于混杂模式；
+因此，``\-p'' 不能用作
+``ether host {local-hw-addr} or ether broadcast''
+的简写。
+.TP
+.BI \-\-print
+即使原始数据包正用
+.B \-w
+标志保存到文件，
+也打印解析后的数据包输出。
+.TP
+.BI \-Q " direction"
+.PD 0
+.TP
+.BI \-\-direction= direction
+.PD
+选择要捕获数据包的发送/接收方向
+\fIdirection\fR。
+可能的值是 ``in''、``out'' 和 ``inout''。
+并非所有平台都可用。
+.TP
+.B \-q
+快速（安静？）输出。
+打印较少的协议信息，
+使输出行更短。
+.TP
+.BI \-r " file"
+从 \fIfile\fR 读取数据包
+（该文件由
+.B \-w
+选项创建，
+或由其他写入 pcap 或 pcapng 文件的工具创建）。
+若 \fIfile\fR 是 ``-''，则使用标准输入。
+.TP
+.B \-S
+.PD 0
+.TP
+.B \-\-absolute\-tcp\-sequence\-numbers
+.PD
+打印绝对 TCP 序列号，而非相对序列号。
+.TP
+.BI \-s " snaplen"
+.PD 0
+.TP
+.BI \-\-snapshot\-length= snaplen
+.PD
+从每个数据包中抓取 \fIsnaplen\fP 字节数据，
+而非默认的 262144 字节。
+因快照受限而被截断的数据包，
+在输出中以 ``[|\fIproto\fP]'' 标示，
+其中 \fIproto\fP 是发生截断的协议层名称。
+.IP
+注意，取更大的快照
+既会增加处理数据包所需的时间，
+实际上也会减少数据包缓冲的量。
+这可能导致数据包丢失。
+还要注意，取更小的快照
+会丢弃传输层以上协议的数据，
+从而丢失可能重要的信息。
+例如，NFS 和 AFS 的请求与回复都很大，
+若选的快照长度太短，
+许多细节将不可得。
+.IP
+若你需要把快照大小降到默认以下，
+应把 \fIsnaplen\fP 限制为
+能捕获你所关心的协议信息的最小值。
+把 \fIsnaplen\fP 设为 0 会将其设为默认值 262144，
+这是为了与较近的旧版
+.I tcpdump
+向后兼容。
+.TP
+.BI \-T " type"
+强制把由 ``\fIexpression\fP'' 选中的数据包
+按指定的 \fItype\fR 解释。
+目前已知的类型有
+\fBaodv\fP（Ad-hoc On-demand Distance Vector 协议）、
+\fBcarp\fP（Common Address Redundancy Protocol）、
+\fBcnfp\fP（Cisco NetFlow 协议）、
+\fBdomain\fP（Domain Name System）、
+\fBlmp\fP（Link Management Protocol）、
+\fBpgm\fP（Pragmatic General Multicast）、
+\fBpgm_zmtp1\fP（PGM/EPGM 内的 ZMTP/1.0）、
+\fBptp\fP（Precision Time Protocol）、
+\fBradius\fP（RADIUS）、
+\fBresp\fP（REdis Serialization Protocol）、
+\fBrpc\fP（Remote Procedure Call）、
+\fBrtcp\fP（Real-Time Applications 控制协议）、
+\fBrtp\fP（Real-Time Applications 协议）、
+\fBsnmp\fP（Simple Network Management Protocol）、
+\fBsomeip\fP（SOME/IP）、
+\fBtftp\fP（Trivial File Transfer Protocol）、
+\fBvat\fP（Visual Audio Tool）、
+\fBvxlan\fP（Virtual eXtensible Local Area Network）、
+\fBwb\fP（分布式 White Board）
+和
+\fBzmtp1\fP（ZeroMQ Message Transport Protocol 1.0）。
+.IP
+注意，上面的 \fBpgm\fR 类型只影响 UDP 的解释，
+原生 PGM 无论如何总是被识别为 IP 协议 113。
+UDP 封装的 PGM 常被称为 ``EPGM'' 或 ``PGM/UDP''。
+.IP
+注意，上面的 \fBpgm_zmtp1\fR 类型
+同时影响原生 PGM 和 UDP 的解释。
+在原生 PGM 解码期间，
+ODATA/RDATA 数据包的应用数据
+会被解码为带 ZMTP/1.0 帧的 ZeroMQ 数据报。
+在 UDP 解码期间，
+除此之外，
+任何 UDP 数据包都会被当作封装的 PGM 数据包处理。
+.TP
+.B \-t
+\fI不\fP在每个转储行上打印时间戳。
+.TP
+.B \-tt
+在每个转储行上打印时间戳，
+形式为自 1970 年 1 月 1 日 00:00:00 UTC 以来的秒数，
+及此后时间的秒的小数部分。
+.TP
+.B \-ttt
+在每个转储行上打印当前行与上一行之间的差值
+（微秒或纳秒分辨率，
+取决于
+.B \-\-time\-stamp-precision
+选项）。
+默认是微秒分辨率。
+.TP
+.B \-tttt
+在每个转储行上打印时间戳，
+形式为午夜以来的时、分、秒及秒的小数部分，
+前面带日期。
+.TP
+.B \-ttttt
+在每个转储行上打印当前行与第一行之间的差值
+（微秒或纳秒分辨率，
+取决于
+.B \-\-time\-stamp-precision
+选项）。
+默认是微秒分辨率。
+.TP
+.B \-u
+打印未解码的 NFS 句柄。
+.TP
+.B \-U
+.PD 0
+.TP
+.B \-\-packet\-buffered
+.PD
+若未指定
+.B \-w
+选项，
+或指定了但同时也指定了
+.B \-\-print
+标志，
+则使打印的数据包输出 ``packet-buffered''；
+即每个数据包的内容描述一经打印，
+就写入标准输出，
+而不是在不写终端时
+等到输出缓冲区满才写。
+.IP
+若指定了
+.B \-w
+选项，
+则使保存的原始数据包输出 ``packet-buffered''；
+即每个数据包一经保存就写入输出文件，
+而不是等到输出缓冲区满才写。
+.IP
+如果
+.I tcpdump
+是用缺少
+.BR pcap_dump_flush (3PCAP)
+函数的旧版
+.I libpcap
+构建的，则不支持
+.B \-U
+标志。
+.TP
+.B \-v
+解析和打印时，产生（略微）更详细的输出。
+例如，打印 IP 数据包中的生存时间、
+标识、总长度和选项。
+还启用额外的数据包完整性检查，
+如验证 IP 和 ICMP 报头校验和。
+.IP
+用
+.B \-w
+选项写文件、
+同时不用
+.B \-r
+选项读文件时，
+每秒向标准错误报告一次已捕获的数据包数。
+在 Solaris、FreeBSD 和可能的其他操作系统中，
+这一周期性更新目前可能导致
+已捕获数据包在从内核到 tcpdump 的途中丢失。
+.TP
+.B \-vv
+更详细的输出。
+例如，
+从 NFS 回复数据包打印额外字段，
+并完整解码 SMB 数据包。
+.TP
+.B \-vvv
+更详细的输出。
+例如，
+完整打印 telnet \fBSB\fP ... \fBSE\fP 选项。
+配合
+.B \-X
+时，Telnet 选项也以十六进制打印。
+.TP
+.BI \-V " file"
+从 \fIfile\fR 读取文件名列表。
+若 \fIfile\fR 是 ``-''，则使用标准输入。
+.TP
+.BI \-w " file"
+把原始数据包写入 \fIfile\fR，
+而非解析并打印它们。
+之后可用 \-r 选项打印它们。
+若 \fIfile\fR 是 ``-''，则使用标准输出。
+.IP
+若写入文件或管道，
+此输出将被缓冲，
+因此从该文件或管道读取的程序
+可能在数据包被接收后任意长的时间内
+都看不到它们。
+用
+.B \-U
+标志使数据包一被接收就写入。
+.IP
+MIME 类型 \fIapplication/vnd.tcpdump.pcap\fP
+已为 \fIpcap\fP 文件在 IANA 注册。
+文件名扩展名 \fI.pcap\fP 似乎最常用，
+其次是 \fI.cap\fP 和 \fI.dmp\fP。
+\fItcpdump\fP 本身在读取捕获文件时不检查扩展名，
+写入时也不添加扩展名
+（它改用文件头中的魔数）。
+然而，许多操作系统和应用程序
+会在扩展名存在时使用它，
+因此建议添加扩展名（例如 .pcap）。
+.IP
+文件格式说明见
+.BR \%pcap-savefile (5)。
+.TP
+.BI \-W " filecount"
+与
+.B \-C
+选项一起使用时，
+它会把创建的文件数限制为指定数目，
+并从头开始覆盖文件，
+从而形成一个 ``rotating''（轮转）缓冲区。
+此外，它会给文件命名足够多的前导 0，
+以支持最大文件数，
+使它们能正确排序。
+.IP
+与
+.B \-G
+选项一起使用时，
+它会限制所创建的轮转转储文件数，
+达到上限时以状态 0 退出。
+.IP
+与
+.B \-C
+和
+.B \-G
+同时使用时，
+.B \-W
+选项目前将被忽略，
+只影响文件名。
+.TP
+.B \-x
+解析和打印时，
+除打印每个数据包的报头外，
+还以十六进制打印每个数据包的数据
+（不含其链路层报头）。
+打印整个数据包与
+.I snaplen
+字节二者中较小的一个。
+注意，这是整个链路层数据包，
+因此对会填充的链路层（如 Ethernet），
+当高层数据包短于所需填充时，
+填充字节也会被打印。
+在当前实现中，
+若数据包被截断，
+此标志可能与
+.B \-xx
+有相同效果。
+当使用
+.B \-X[X]
+选项时不起作用。
+.TP
+.B \-xx
+解析和打印时，
+除打印每个数据包的报头外，
+还以十六进制打印每个数据包的数据，
+.I 包括
+其链路层报头。
+当使用
+.B \-X[X]
+选项时不起作用。
+.TP
+.B \-X
+解析和打印时，
+除打印每个数据包的报头外，
+还以十六进制和 ASCII 打印每个数据包的数据
+（不含其链路层报头）。
+这对分析新协议非常方便。
+在当前实现中，
+若数据包被截断，
+此标志可能与
+.B \-XX
+有相同效果。
+.TP
+.B \-XX
+解析和打印时，
+除打印每个数据包的报头外，
+还以十六进制和 ASCII 打印每个数据包的数据，
+.I 包括
+其链路层报头。
+.TP
+.BI \-y " datalinktype"
+.PD 0
+.TP
+.BI \-\-linktype= datalinktype
+.PD
+把捕获数据包时（见
+.BR -L ）
+或仅编译并转储数据包匹配代码时（见
+.BR -d ）
+使用的数据链路类型设为 \fIdatalinktype\fP。
+.TP
+.BI \-z " postrotate-command"
+与
+.B -C
+或
+.B -G
+选项一起使用时，
+它会使
+.I tcpdump
+运行 ``
+.I postrotate-command file
+''，
+其中
+.I file
+是每次轮换后正在关闭的保存文件。
+例如，指定
+.B \-z gzip
+或
+.B \-z bzip2
+会用 gzip 或 bzip2 压缩每个保存文件。
+.IP
+此选项只能在实现了 fork 子进程时使用
+（例如 Windows 系统上不行）。
+.IP
+注意，tcpdump 会与捕获并行运行该命令，
+使用最低优先级，
+以免干扰捕获过程。
+.IP
+若你想用一个本身带标志或不同参数的命令，
+你总可以写一个 shell 脚本，
+它以保存文件名作为唯一参数，
+安排好标志和参数，
+再执行你想要的命令。
+.TP
+.BI \-Z " user"
+.PD 0
+.TP
+.BI \-\-relinquish\-privileges= user
+.PD
+若
+.I tcpdump
+以 root 运行，
+则在打开捕获设备或输入保存文件之后、
+打开任何输出保存文件之前，
+把用户 ID 改为
+.I user ，
+把组 ID 改为
+.I user
+的主组。
+.IP
+此行为默认启用（\fB\-Z tcpdump\fR），
+可用 \fB\-Z root\fR 禁用。
+
+.IP "\fI expression\fP"
+.RS
+选择哪些数据包将被转储。
+若未给出 \fIexpression\fP，
+网络上的所有数据包都将被转储。
+否则，
+只有 \fIexpression\fP 为 ``true'' 的数据包
+才会被转储。
+.LP
+\fIexpression\fP 的语法见
+.BR \%pcap-filter (7)。
+.LP
+\fIexpression\fP 参数可以作为单个 Shell 参数
+传给 \fItcpdump\fP，
+也可以作为多个 Shell 参数传，
+以方便为准。
+一般来说，
+若表达式包含 Shell 元字符，
+如用于转义协议名的反斜杠，
+把它作为单个带引号的参数传入，
+比转义 Shell 元字符更容易。
+多个参数在解析前会用空格拼接。
+.SH "示例"
+.LP
+打印所有到达或离开 \fIsundown\fP 的数据包：
+.RS
+.nf
+\fBtcpdump host sundown\fP
+.fi
+.RE
+.LP
+打印 \fIhelios\fR 与 \fIhot\fR 或 \fIace\fR 之间的流量：
+.RS
+.nf
+\fBtcpdump host helios and \\( hot or ace \\)\fP
+.fi
+.RE
+.LP
+打印 \fIace\fR 与除 \fIhelios\fR 外任何主机之间的
+所有 IP 数据包：
+.RS
+.nf
+\fBtcpdump ip host ace and not helios\fP
+.fi
+.RE
+.LP
+打印本地主机与 Berkeley 的主机之间的所有流量：
+.RS
+.nf
+.B
+tcpdump net ucb-ether
+.fi
+.RE
+.LP
+打印经互联网网关 \fIsnup\fP 的所有 ftp 流量：
+（注意表达式加了引号，
+以防 shell（误）解释括号）：
+.RS
+.nf
+.B
+tcpdump 'gateway snup and (port ftp or ftp-data)'
+.fi
+.RE
+.LP
+打印既非源自本地主机、
+也非发往本地主机的流量
+（若你只经一个其他网络做网关，
+这类流量本不应出现在你的本地网络上）。
+.RS
+.nf
+.B
+tcpdump ip and not net \fIlocalnet\fP
+.fi
+.RE
+.LP
+打印涉及非本地主机的每条 TCP 会话的
+起始和结束数据包（SYN 和 FIN 数据包）。
+.RS
+.nf
+.B
+tcpdump 'tcp[tcpflags] & (tcp-syn|tcp-fin) != 0 and not src and dst net \fIlocalnet\fP'
+.fi
+.RE
+.LP
+打印 RST 和 ACK 标志同时置位的 TCP 数据包。
+（即只在标志字段中选出 RST 和 ACK 标志，
+若结果是 ``RST 和 ACK 同时置位''，则匹配）
+.RS
+.nf
+.B
+tcpdump 'tcp[tcpflags] & (tcp-rst|tcp-ack) == (tcp-rst|tcp-ack)'
+.fi
+.RE
+.LP
+打印往返 80 端口的所有 IPv4 HTTP 数据包，
+即只打印包含数据的数据包，
+而不打印例如 SYN、FIN 数据包和纯 ACK 数据包。
+（IPv6 留作读者的练习。）
+.RS
+.nf
+.B
+tcpdump 'tcp port 80 and (((ip[2:2] - ((ip[0]&0xf)<<2)) - ((tcp[12]&0xf0)>>2)) != 0)'
+.fi
+.RE
+.LP
+打印经网关 \fIsnup\fP 发送的、
+长度超过 576 字节的 IP 数据包：
+.RS
+.nf
+.B
+tcpdump 'gateway snup and ip[2:2] > 576'
+.fi
+.RE
+.LP
+打印那些
+.I 不是
+经 Ethernet 广播或组播发送的
+IP 广播或组播数据包：
+.RS
+.nf
+.B
+tcpdump 'ether[0] & 1 = 0 and ip[16] >= 224'
+.fi
+.RE
+.LP
+打印所有不是回显请求/回复的 ICMP 数据包
+（即不是 ping 数据包）：
+.RS
+.nf
+.B
+tcpdump 'icmp[icmptype] != icmp-echo and icmp[icmptype] != icmp-echoreply'
+.fi
+.RE
+.SH "输出格式"
+.LP
+\fItcpdump\fP 的输出取决于协议。
+以下给出大多数格式的简要说明和示例。
+.de HD
+.sp 1.5
+.B
+..
+.SS "时间戳"
+.LP
+默认情况下，所有输出行前面都带时间戳。
+时间戳是当前时钟时间，形式为
+.RS
+.nf
+\fIhh:mm:ss.frac\fP
+.fi
+.RE
+其准确度与内核时钟相同。
+时间戳反映内核给数据包打上时间戳的时刻。
+它并不试图计入以下时间差：
+网络接口完成从网络接收数据包的时刻，
+与内核给数据包打上时间戳的时刻之间的滞后；
+该滞后可能包括：
+网络接口完成接收数据包的时刻，
+与中断送达内核、让内核去读取该数据包的时刻
+之间的延迟；
+以及内核处理 ``new packet'' 中断的时刻，
+与它给数据包打上时间戳的时刻之间的延迟。
+.SS "接口"
+.LP
+当捕获时选择了 \fIany\fP 接口，
+或读取链路类型为 \fILINUX_SLL2\fP 的捕获文件时，
+接口名打印在时间戳之后。
+其后是数据包类型：
+\fIIn\fP 和 \fIOut\fP 分别表示
+发往本主机的数据包和源自本主机的数据包。
+其他可能的值有：
+\fIB\fP 表示广播数据包，
+\fIM\fP 表示组播数据包，
+\fIP\fP 表示发往其他主机的数据包。
+.SS "链路层报头"
+.LP
+若给出了 \&'-e\&' 选项，则打印链路层报头。
+在 Ethernet 上，
+打印源地址和目的地址、协议及数据包长度。
+.LP
+在 FDDI 网络上，\&'-e\&' 选项使 \fItcpdump\fP 打印
+``frame control''（帧控制）字段、
+源地址和目的地址，以及数据包长度。
+（``frame control'' 字段决定数据包其余部分的解释。
+普通数据包（如包含 IP 数据报的）是 ``async'' 数据包，
+优先级值在 0 到 7 之间；
+例如 ``\fBasync4\fR''。
+这类数据包被假定包含一个 802.2
+逻辑链路控制（LLC）数据包；
+若 LLC 报头\fI不是\fR ISO 数据报
+或所谓的 SNAP 数据包，则打印 LLC 报头。
+.LP
+在 Token Ring 网络上，\&'-e\&' 选项使 \fItcpdump\fP 打印
+``access control''（访问控制）和
+``frame control''（帧控制）字段、
+源地址和目的地址，以及数据包长度。
+与 FDDI 网络上一样，
+数据包被假定包含一个 LLC 数据包。
+无论是否指定了 \&'-e\&' 选项，
+源路由数据包的源路由信息都会被打印。
+.LP
+在 802.11 网络上，\&'-e\&' 选项使 \fItcpdump\fP 打印
+``frame control'' 字段、
+802.11 报头中的全部地址，以及数据包长度。
+与 FDDI 网络上一样，
+数据包被假定包含一个 LLC 数据包。
+.LP
+\fI（注：以下说明假定熟悉 RFC 1144 中
+描述的 SLIP 压缩算法。）\fP
+.LP
+在 SLIP 链路上，
+打印方向指示符
+（``I'' 表示入站，``O'' 表示出站）、
+数据包类型和压缩信息。
+数据包类型先打印。
+三种类型是 \fIip\fP、\fIutcp\fP 和 \fIctcp\fP。
+对 \fIip\fR 数据包，不再打印其他链路信息。
+对 TCP 数据包，
+连接标识符打印在类型之后。
+若数据包被压缩，
+则打印其编码后的报头。
+特殊情况打印为
+\fB*S+\fIn\fR 和 \fB*SA+\fIn\fR，
+其中 \fIn\fR 是序列号
+（或序列号与确认号）变化的量。
+若不是特殊情况，
+则打印零个或多个变化。
+变化以 U（紧急指针）、W（窗口）、A（确认号）、
+S（序列号）和 I（数据包 ID）表示，
+后面跟一个差值（+n 或 -n）或一个新值（=n）。
+最后打印数据包中的数据量和压缩报头长度。
+.LP
+例如，下面一行显示一个出站的压缩 TCP 数据包，
+连接标识符是隐含的；
+确认号变化了 6，
+序列号变化了 49，
+数据包 ID 变化了 6；
+有 3 字节数据和 6 字节压缩报头：
+.RS
+.nf
+\fBO ctcp * A+6 S+49 I+6 3 (6)\fP
+.fi
+.RE
+.SS "ARP/RARP 数据包"
+.LP
+ARP/RARP 输出显示请求的类型及其参数。
+格式意在不言自明。
+下面是从主机 \fIrtsg\fP 到主机 \fIcsam\fP 的一次
+``rlogin'' 开头截取的简短样本：
+.RS
+.nf
+.sp .5
+\f(CWarp who-has csam tell rtsg
+arp reply csam is-at CSAM\fR
+.sp .5
+.fi
+.RE
+第一行说 rtsg 发送了一个 ARP 数据包，
+询问互联网主机 csam 的 Ethernet 地址。
+Csam 以其 Ethernet 地址回复
+（在本例中，Ethernet 地址用大写，
+互联网地址用小写）。
+.LP
+若我们执行的是 \fItcpdump \-n\fP，
+这看起来就不会这么冗余：
+.RS
+.nf
+.sp .5
+\f(CWarp who-has 128.3.254.6 tell 128.3.254.68
+arp reply 128.3.254.6 is-at 02:07:01:00:01:c4\fP
+.fi
+.RE
+.LP
+若我们执行的是 \fItcpdump \-e\fP，
+则能看出第一个数据包是广播、
+第二个是点对点：
+.RS
+.nf
+.sp .5
+\f(CWRTSG Broadcast 0806  64: arp who-has csam tell rtsg
+CSAM RTSG 0806  64: arp reply csam is-at CSAM\fR
+.sp .5
+.fi
+.RE
+对第一个数据包，
+这表示 Ethernet 源地址是 RTSG，
+目的地址是 Ethernet 广播地址，
+类型字段包含十六进制 0806（类型 ETHER_ARP），
+总长度为 64 字节。
+.SS "IPv4 数据包"
+.LP
+若不打印链路层报头，
+对 IPv4 数据包，
+在时间戳之后打印 \fBIP\fP。
+.LP
+若指定了
+.B \-v
+标志，
+IPv4 报头的信息会显示在
+\fBIP\fP 或链路层报头之后的括号里。
+该信息的一般格式是：
+.RS
+.nf
+.sp .5
+tos \fItos\fP, ttl \fIttl\fP, id \fIid\fP, offset \fIoffset\fP, flags [\fIflags\fP], proto \fIproto\fP, length \fIlength\fP, options (\fIoptions\fP)
+.sp .5
+.fi
+.RE
+\fItos\fP 是服务类型字段；
+若 ECN 位非零，
+则报告为 \fBECT(1)\fP、\fBECT(0)\fP 或 \fBCE\fP。
+\fIttl\fP 是生存时间；
+若为零则不报告。
+\fIid\fP 是 IP 标识字段。
+\fIoffset\fP 是分片偏移字段；
+无论这是否是分片数据报的一部分，都会打印。
+\fIflags\fP 是 MF 和 DF 标志；
+MF 置位时报告 \fB+\fP，
+F 置位时报告 \fBDF\fP。
+若两者都未置位，报告 \fB.\fP。
+\fIproto\fP 是协议 ID 字段。
+\fIlength\fP 是总长度字段；
+若数据包是推测的 TSO
+（TCP Segmentation Offload）发送，
+则报告 [was 0, presumed TSO]。
+\fIoptions\fP 是 IP 选项（若有）。
+.LP
+接下来，
+对 TCP 和 UDP 数据包，
+打印源和目的 IP 地址及 TCP 或 UDP 端口，
+每个 IP 地址与其对应端口之间用一个点分隔，
+源和目的之间用 > 分隔。
+对其他协议，
+打印地址，源和目的之间用 > 分隔。
+更高层协议的信息（若有）打印在其后。
+.LP
+对分片的 IP 数据报，
+第一个分片包含更高层协议报头；
+第一个之后的分片不包含更高层协议报头。
+分片信息只在带
+.B \-v
+标志时，
+在 IP 报头信息中如上所述打印。
+.SS "TCP 数据包"
+.LP
+\fI（注：以下说明假定熟悉 RFC 793 中
+描述的 TCP 协议。
+若你不熟悉该协议，
+本说明对你帮助不大。）\fP
+.LP
+TCP 协议行的一般格式是：
+.RS
+.nf
+.sp .5
+\fIsrc\fP > \fIdst\fP: Flags [\fItcpflags\fP], seq \fIdata-seqno\fP, ack \fIackno\fP, win \fIwindow\fP, urg \fIurgent\fP, options [\fIopts\fP], length \fIlen\fP
+.sp .5
+.fi
+.RE
+\fISrc\fP 和 \fIdst\fP 是源和目的 IP 地址及端口。
+\fITcpflags\fP 是 S（SYN）、
+F（FIN）、P（PSH）、R（RST）、U（URG）、
+W（CWR）、E（ECE）或
+``.''（ACK）的某种组合，
+若没有标志置位则为 ``none''。
+\fIData-seqno\fP 描述本数据包数据所覆盖的
+序列空间部分（见下例）。
+\fIAckno\fP 是本连接上
+反方向所期待的下一个数据的序列号。
+\fIWindow\fP 是本连接上
+反方向可用的接收缓冲区字节数。
+\fIUrg\fP 表示数据包中有 ``urgent''（紧急）数据。
+\fIOpts\fP 是 TCP 选项（例如 mss 1024）。
+\fILen\fP 是有效载荷数据的长度。
+.LP
+\fIIptype\fR、\fISrc\fP、\fIdst\fP 和 \fIflags\fP 总是出现。
+其他字段取决于数据包 TCP 协议报头的内容，
+只在适当时输出。
+.LP
+下面是主机 \fIrtsg\fP 到主机 \fIcsam\fP 的一次
+rlogin 的开头部分。
+.RS
+.nf
+.sp .5
+\f(CWIP rtsg.1023 > csam.login: Flags [S], seq 768512:768512, win 4096, opts [mss 1024]
+IP csam.login > rtsg.1023: Flags [S.], seq, 947648:947648, ack 768513, win 4096, opts [mss 1024]
+IP rtsg.1023 > csam.login: Flags [.], ack 1, win 4096
+IP rtsg.1023 > csam.login: Flags [P.], seq 1:2, ack 1, win 4096, length 1
+IP csam.login > rtsg.1023: Flags [.], ack 2, win 4096
+IP rtsg.1023 > csam.login: Flags [P.], seq 2:21, ack 1, win 4096, length 19
+IP csam.login > rtsg.1023: Flags [P.], seq 1:2, ack 21, win 4077, length 1
+IP csam.login > rtsg.1023: Flags [P.], seq 2:3, ack 21, win 4077, urg 1, length 1
+IP csam.login > rtsg.1023: Flags [P.], seq 3:4, ack 21, win 4077, urg 1, length 1\fR
+.sp .5
+.fi
+.RE
+第一行说 rtsg 上的 TCP 端口 1023
+向 csam 上的端口 \fIlogin\fP 发送了一个数据包。
+\fBS\fP 表示 \fISYN\fP 标志已置位。
+数据包序列号是 768512，且不包含数据。
+（记法是 ``first:last''，
+意为 ``序列号从 \fIfirst\fP 起，
+到但不包括 \fIlast\fP''。）
+没有捎带的 ACK，
+可用接收窗口为 4096 字节，
+并有一个请求 MSS 为 1024 字节的
+最大段大小选项。
+.LP
+Csam 以类似的数据包回复，
+只是它包含一个对 rtsg 的 SYN 的捎带 ACK。
+Rtsg 随后确认 csam 的 SYN。
+``.'' 表示 ACK 标志已置位。
+该数据包不包含数据，
+因此没有数据序列号或长度。
+注意 ACK 序列号是一个小整数（1）。
+\fItcpdump\fP 第一次看到一条 TCP ``conversation''（会话）时，
+打印数据包中的序列号。
+在该会话的后续数据包上，
+打印当前数据包序列号与这一初始序列号之差。
+这意味着第一个之后的序列号
+可解释为会话数据流中的相对字节位置
+（每个方向的第一个数据字节为 ``1''）。
+\&'-S\&' 会覆盖此特性，
+使原始序列号被输出。
+.LP
+在第 6 行，rtsg 向 csam 发送 19 字节数据
+（会话 rtsg \(-> csam 一侧的第 2 到第 20 字节）。
+数据包中 PSH 标志已置位。
+在第 7 行，
+csam 表示它已收到 rtsg 发送的、
+到但不包括第 21 字节的数据。
+这些数据大多显然坐在套接字缓冲区里，
+因为 csam 的接收窗口已减小了 19 字节。
+Csam 也在此数据包中向 rtsg 发送一个字节的数据。
+在第 8、9 行，
+csam 向 rtsg 发送两个字节的紧急、推送数据。
+.LP
+若快照小到 \fItcpdump\fP 未能捕获完整的 TCP 报头，
+它会尽可能解释报头，
+然后报告 ``[|\fItcp\fP]''，
+表示其余部分无法解释。
+若报头包含一个虚假选项
+（长度要么太小，要么超出报头末尾），
+\fItcpdump\fP 将其报告为 ``[\fIbad opt\fP]''，
+且不再解释任何后续选项
+（因为无法判断它们从何处开始）。
+若报头长度表明存在选项，
+但 IP 数据报长度不足以容纳这些选项，
+\fItcpdump\fP 将其报告为 ``[\fIbad hdr length\fP]''。
+.SS "特定的 TCP 标志组合（SYN-ACK、URG-ACK 等）"
+.PP
+TCP 报头的控制位部分有 8 位：
+.IP
+.I CWR | ECE | URG | ACK | PSH | RST | SYN | FIN
+.PP
+假设我们想观察用于建立 TCP 连接的数据包。
+回想一下，
+TCP 在初始化新连接时使用三次握手协议；
+就 TCP 控制位而言，连接顺序是
+.PP
+.RS
+1) Caller sends SYN
+.RE
+.RS
+2) Recipient responds with SYN, ACK
+.RE
+.RS
+3) Caller sends ACK
+.RE
+.PP
+现在我们感兴趣的是
+只置了 SYN 位的数据包（第 1 步）。
+注意我们不想要第 2 步的数据包（SYN-ACK），
+只要一个纯粹的初始 SYN。
+我们需要一个正确的 \fItcpdump\fP 过滤表达式。
+.PP
+回想一下无选项的 TCP 报头结构：
+.PP
+.nf
+ 0                            15                              31
+-----------------------------------------------------------------
+|          source port          |       destination port        |
+-----------------------------------------------------------------
+|                        sequence number                        |
+-----------------------------------------------------------------
+|                     acknowledgment number                     |
+-----------------------------------------------------------------
+|  HL   | rsvd  |C|E|U|A|P|R|S|F|        window size            |
+-----------------------------------------------------------------
+|         TCP checksum          |       urgent pointer          |
+-----------------------------------------------------------------
+.fi
+.PP
+TCP 报头通常包含 20 个八位字节的数据，
+除非存在选项。
+图的第一行包含八位字节 0 - 3，
+第二行显示八位字节 4 - 7，依此类推。
+.PP
+从 0 开始计数，
+相关的 TCP 控制位包含在第 13 个八位字节中：
+.PP
+.nf
+ 0             7|             15|             23|             31
+----------------|---------------|---------------|----------------
+|  HL   | rsvd  |C|E|U|A|P|R|S|F|        window size            |
+----------------|---------------|---------------|----------------
+|               |  13th octet   |               |               |
+.fi
+.PP
+让我们仔细看第 13 个八位字节：
+.PP
+.nf
+                |               |
+                |---------------|
+                |C|E|U|A|P|R|S|F|
+                |---------------|
+                |7   5   3     0|
+.fi
+.PP
+这些就是我们感兴趣的 TCP 控制位。
+我们已把该八位字节中的位从右到左编号为 0 到 7，
+因此 PSH 位是第 3 号位，
+而 URG 位是第 5 号位。
+.PP
+回想一下，我们想捕获只置了 SYN 的数据包。
+让我们看当一个 TCP 数据报到达、
+其报头中 SYN 位置位时，
+第 13 个八位字节会怎样：
+.PP
+.nf
+                |C|E|U|A|P|R|S|F|
+                |---------------|
+                |0 0 0 0 0 0 1 0|
+                |---------------|
+                |7 6 5 4 3 2 1 0|
+.fi
+.PP
+看控制位部分，
+我们看到只有第 1 号位（SYN）置位。
+.PP
+假设第 13 个八位字节是一个
+网络字节序的 8 位无符号整数，
+则该八位字节的二进制值是
+.IP
+00000010
+.PP
+其十进制表示是
+.PP
+.nf
+   7     6     5     4     3     2     1     0
+0*2 + 0*2 + 0*2 + 0*2 + 0*2 + 0*2 + 1*2 + 0*2  =  2
+.fi
+.PP
+我们差不多完成了，
+因为现在我们知道，
+若只置了 SYN，
+TCP 报头第 13 个八位字节的值，
+当解释为网络字节序的 8 位无符号整数时，
+必须恰好是 2。
+.PP
+这一关系可以表示为
+.RS
+.B
+tcp[13] == 2
+.RE
+.PP
+我们可以用这个表达式作为 \fItcpdump\fP 的过滤器，
+来观察只置了 SYN 的数据包：
+.RS
+.B
+tcpdump -i xl0 'tcp[13] == 2'
+.RE
+.PP
+该表达式说 ``让 TCP 数据报的第 13 个八位字节
+具有十进制值 2''，
+这正是我们想要的。
+.PP
+现在，假设我们需要捕获 SYN 数据包，
+但不在乎 ACK 或任何其他 TCP 控制位
+是否同时置位。
+让我们看当一个置了 SYN-ACK 的 TCP 数据报到达时，
+第 13 个八位字节会怎样：
+.PP
+.nf
+     |C|E|U|A|P|R|S|F|
+     |---------------|
+     |0 0 0 1 0 0 1 0|
+     |---------------|
+     |7 6 5 4 3 2 1 0|
+.fi
+.PP
+现在第 13 个八位字节中第 1 和第 4 号位置位。
+第 13 个八位字节的二进制值是
+.IP
+     00010010
+.PP
+其十进制为
+.PP
+.nf
+   7     6     5     4     3     2     1     0
+0*2 + 0*2 + 0*2 + 1*2 + 0*2 + 0*2 + 1*2 + 0*2   = 18
+.fi
+.PP
+现在我们不能只在 \fItcpdump\fP 过滤表达式中用
+``tcp[13] == 18''，
+因为那只会选出置了 SYN-ACK 的数据包，
+而不会选出只置了 SYN 的数据包。
+记住，
+只要 SYN 置位，
+我们不在乎 ACK 或任何其他控制位是否置位。
+.PP
+为了达到目的，
+我们需要把第 13 个八位字节的二进制值
+与某个其他值做逻辑与，
+以保留 SYN 位。
+我们知道我们无论如何都想要 SYN 置位，
+因此我们把第 13 个八位字节中的值
+与 SYN 的二进制值做逻辑与：
+.PP
+.nf
+
+          00010010 SYN-ACK              00000010 SYN
+     AND  00000010 (we want SYN)   AND  00000010 (we want SYN)
+          --------                      --------
+     =    00000010                 =    00000010
+.fi
+.PP
+我们看到，
+无论 ACK 或另一个 TCP 控制位是否置位，
+这一与运算都给出相同结果。
+与值的十进制表示以及此运算的结果都是 2
+（二进制 00000010），
+因此我们知道，
+对置了 SYN 的数据包，
+以下关系必须成立：
+.IP
+( ( value of octet 13 ) AND ( 2 ) ) == ( 2 )
+.PP
+这指向 \fItcpdump\fP 过滤表达式
+.RS
+.B
+     tcpdump -i xl0 'tcp[13] & 2 == 2'
+.RE
+.PP
+某些偏移和字段值可以用名称而非数值表示。
+例如 tcp[13] 可以替换为 tcp[tcpflags]。
+以下 TCP 标志字段值也可用：
+tcp-fin、tcp-syn、tcp-rst、
+tcp-push、tcp-ack、tcp-urg、tcp-ece 和 tcp-cwr。
+.PP
+这可以演示如下：
+.RS
+.B
+     tcpdump -i xl0 'tcp[tcpflags] & tcp-push != 0'
+.RE
+.PP
+注意，你应在表达式中使用单引号或反斜杠，
+以便向 shell 隐藏与（\&'&\&'）特殊字符。
+.SS "UDP 数据包"
+.LP
+UDP 格式由这个 rwho 数据包说明：
+.RS
+.nf
+.sp .5
+\f(CWactinide.who > broadcast.who: udp 84\fP
+.sp .5
+.fi
+.RE
+这表示主机 \fIactinide\fP 上的端口 \fIwho\fP
+向主机 \fIbroadcast\fP 上的端口 \fIwho\fP
+发送了一个 UDP 数据报，
+broadcast 是互联网广播地址。
+该数据包包含 84 字节用户数据。
+.LP
+某些 UDP 服务会被识别
+（根据源或目的端口号），
+并打印更高层协议信息。
+特别是域名服务请求（RFC 1034/1035）
+和到 NFS 的 Sun RPC 调用（RFC 1050）。
+.SS "TCP 或 UDP 域名服务器请求"
+.LP
+\fI（注：以下说明假定熟悉 RFC 1035 中
+描述的域名服务协议。
+若你不熟悉该协议，
+以下说明看起来会像是用希腊语写的。）\fP
+.LP
+域名服务器请求的格式为
+.RS
+.nf
+.sp .5
+\fIsrc > dst: id op? flags qtype qclass name (len)\fP
+.sp .5
+\f(CWh2opolo.1538 > helios.domain: 3+ A? ucbvax.berkeley.edu. (37)\fR
+.sp .5
+.fi
+.RE
+主机 \fIh2opolo\fP 向 \fIhelios\fP 上的域名服务器
+询问与名称 \fIucbvax.berkeley.edu.\fP 关联的
+地址记录（qtype=A）。
+查询 id 是 ``3''。
+``+'' 表示 \fIrecursion desired\fP（期望递归）标志已置位。
+查询长度为 37 字节，
+不包括 TCP 或 UDP 及 IP 协议报头。
+查询操作是常规操作 \fIQuery\fP，
+因此 op 字段被省略。
+若 op 是其他任何值，
+它会打印在 ``3'' 和 ``+'' 之间。
+同样，qclass 是常规的 \fIC_IN\fP，被省略。
+任何其他 qclass 会紧接在 ``A'' 之后打印。
+.LP
+会检查少数异常，
+它们可能导致方括号中出现额外字段：
+若查询包含回答、权威记录或附加记录部分，
+则
+.IR ancount 、
+.IR nscount
+或
+.I arcount
+会打印为 ``[\fIn\fPa]''、``[\fIn\fPn]'' 或 ``[\fIn\fPau]''，
+其中 \fIn\fP 是相应的计数。
+若任何响应位被置位（AA、RA 或 rcode），
+或第 2、3 字节中任何 ``must be zero''（必须为零）位被置位，
+则打印 ``[b2&3=\fIx\fP]''，
+其中 \fIx\fP 是报头第 2、3 字节的十六进制值。
+.SS "TCP 或 UDP 域名服务器响应"
+.LP
+域名服务器响应的格式为
+.RS
+.nf
+.sp .5
+\fIsrc > dst:  id op rcode flags a/n/au type class data (len)\fP
+.sp .5
+\f(CWhelios.domain > h2opolo.1538: 3 3/3/7 A 128.32.137.3 (273)
+helios.domain > h2opolo.1537: 2 NXDomain* 0/1/0 (97)\fR
+.sp .5
+.fi
+.RE
+在第一个例子中，
+\fIhelios\fP 回应 \fIh2opolo\fP 的查询 id 3，
+带 3 条回答记录、3 条域名服务器记录
+和 7 条附加记录。
+第一条回答记录是 A 类型（地址），
+其数据是互联网地址 128.32.137.3。
+响应总大小为 273 字节，
+不包括 TCP 或 UDP 及 IP 报头。
+op（Query）和响应码（NoError）被省略，
+A 记录的类别（C_IN）也被省略。
+.LP
+在第二个例子中，
+\fIhelios\fP 以不存在域（NXDomain）的响应码
+回应查询 2，
+没有回答、一条域名服务器记录、没有权威记录。
+``*'' 表示 \fIauthoritative answer\fP
+（权威回答）位已置位。
+由于没有回答，
+没有打印类型、类别或数据。
+.LP
+其他可能出现的标志字符有
+``\-''（recursion available，RA，\fI未\fP置位）
+和 ``|''（truncated message，TC，已置位）。
+若 ``question''（问题）部分不恰好包含一个条目，
+则打印 ``[\fIn\fPq]''。
+.SS "SMB/CIFS 解码"
+.LP
+\fItcpdump\fP 现在包含对 UDP/137、UDP/138 和 TCP/139 上
+数据的相当广泛的 SMB/CIFS/NBT 解码。
+也会对 IPX 和 NetBEUI SMB 数据做一些初步解码。
+.LP
+默认做相当粗略的解码，
+若使用 -v 则做详细得多的解码。
+警告：使用 -v 时，
+单个 SMB 数据包可能占一页或更多，
+因此只有当你真的想要所有血淋淋的细节时才用 -v。
+.LP
+有关 SMB 数据包格式及各字段含义的信息，
+见 \%https://download.samba.org/pub/samba/specs/
+及其他在线资源。
+SMB 补丁由 Andrew Tridgell
+(tridge@samba.org) 编写。
+.SS "NFS 请求与回复"
+.LP
+Sun NFS（Network File System）请求与回复打印为：
+.RS
+.nf
+.sp .5
+\fIsrc.sport > dst.nfs: NFS request xid xid len op args\fP
+\fIsrc.nfs > dst.dport: NFS reply xid xid reply stat len op results\fP
+.sp .5
+\f(CW
+sushi.1023 > wrl.nfs: NFS request xid 26377
+	112 readlink fh 21,24/10.73165
+wrl.nfs > sushi.1023: NFS reply xid 26377
+	reply ok 40 readlink "../var"
+sushi.1022 > wrl.nfs: NFS request xid 8219
+	144 lookup fh 9,74/4096.6878 "xcolors"
+wrl.nfs > sushi.1022: NFS reply xid 8219
+	reply ok 128 lookup fh 9,74/4134.3150
+\fR
+.sp .5
+.fi
+.RE
+在第一行，
+主机 \fIsushi\fP 向 \fIwrl\fP 发送一个
+id 为 \fI26377\fP 的事务。
+请求为 112 字节，
+不包括 UDP 和 IP 报头。
+操作是对文件句柄（\fIfh\fP）21,24/10.731657119 的
+\fIreadlink\fP（读取符号链接）。
+（若运气好，如本例，
+文件句柄可解释为一对主、次设备号，
+后跟 inode 号和生成号。）
+在第二行，
+\fIwrl\fP 以相同的事务 id 回复 ``ok''，
+并带链接的内容。
+.LP
+在第三行，
+\fIsushi\fP（用一个新的事务 id）请 \fIwrl\fP
+在目录文件 9,74/4096.6878 中
+查找名称 ``\fIxcolors\fP''。
+在第四行，
+\fIwrl\fP 以相应的事务 id 发送回复。
+.LP
+注意，打印的数据取决于操作类型。
+该格式意在结合 NFS 协议规格阅读时不言自明。
+还要注意，旧版 tcpdump 以略有不同的格式
+打印 NFS 数据包：
+事务 id（xid）会代替数据包的非 NFS 端口号打印。
+.LP
+若给出 \-v（详细）标志，
+则打印额外信息。
+例如：
+.RS
+.nf
+.sp .5
+\f(CW
+sushi.1023 > wrl.nfs: NFS request xid 79658
+	148 read fh 21,11/12.195 8192 bytes @ 24576
+wrl.nfs > sushi.1023: NFS reply xid 79658
+	reply ok 1472 read REG 100664 ids 417/0 sz 29388
+\fP
+.sp .5
+.fi
+.RE
+（\-v 也打印 IP 报头的 TTL、ID、长度和分片字段，
+本例中已省略。）
+在第一行，
+\fIsushi\fP 请 \fIwrl\fP 从文件 21,11/12.195
+的字节偏移 24576 处读取 8192 字节。
+\fIWrl\fP 回复 ``ok''；
+第二行显示的数据包是回复的第一个分片，
+因此只有 1472 字节长
+（其他字节将在后续分片中跟随，
+但这些分片没有 NFS 甚至 UDP 报头，
+因此可能不被打印，
+取决于所用的过滤表达式）。
+因为给出了 \-v 标志，
+某些文件属性
+（它们随文件数据一起返回）被打印：
+文件类型（``REG''，普通文件）、
+文件模式（八进制）、UID 和 GID，以及文件大小。
+.LP
+若 \-v 标志给出不止一次，
+则打印更多细节。
+.LP
+NFS 回复数据包并不显式标识 RPC 操作。
+取而代之，
+\fItcpdump\fP 跟踪 ``recent''（最近的）请求，
+并用事务 ID 把它们与回复匹配。
+若回复没有紧跟在相应请求之后，
+它可能无法解析。
+.SS "AFS 请求与回复"
+.LP
+Transarc AFS（Andrew File System）请求与回复打印为：
+.HD
+.RS
+.nf
+.sp .5
+\fIsrc.sport > dst.dport: rx packet-type\fP
+\fIsrc.sport > dst.dport: rx packet-type service call call-name args\fP
+\fIsrc.sport > dst.dport: rx packet-type service reply call-name args\fP
+.sp .5
+\f(CW
+elvis.7001 > pike.afsfs:
+	rx data fs call rename old fid 536876964/1/1 ".newsrc.new"
+	new fid 536876964/1/1 ".newsrc"
+pike.afsfs > elvis.7001: rx data fs reply rename
+\fR
+.sp .5
+.fi
+.RE
+在第一行，主机 elvis 向 pike 发送一个 RX 数据包。
+这是一个发往 fs（文件服务器）服务的 RX 数据包，
+是一次 RPC 调用的开始。
+该 RPC 调用是 rename，
+旧目录文件 id 为 536876964/1/1，
+旧文件名为 ``.newsrc.new''，
+新目录文件 id 为 536876964/1/1，
+新文件名为 ``.newsrc''。
+主机 pike 以对 rename 调用的 RPC 回复作出响应
+（该调用成功了，
+因为它是一个数据包而非中止数据包）。
+.LP
+一般而言，
+所有 AFS RPC 至少按 RPC 调用名解码。
+大多数 AFS RPC 至少有部分参数被解码
+（通常只解码 ``interesting''（有趣的）参数，
+按某种对有趣的定义）。
+.LP
+该格式意在自描述，
+但对不熟悉 AFS 和 RX 工作原理的人
+可能没有用处。
+.LP
+若 -v（详细）标志给出两次，
+则打印确认数据包和额外报头信息，
+如 RX 调用 ID、调用号、序列号、序列号
+（serial number）和 RX 数据包标志。
+.LP
+若 -v 标志给出两次，
+则打印额外信息，
+如 RX 调用 ID、序列号（serial number）
+和 RX 数据包标志。
+RX ack 数据包中的 MTU 协商信息也会被打印。
+.LP
+若 -v 标志给出三次，
+则打印安全索引和服务 id。
+.LP
+对中止数据包打印错误码，
+Ubik 信标数据包除外
+（因为中止数据包被用来表示 Ubik 协议中的赞成票）。
+.LP
+AFS 回复数据包并不显式标识 RPC 操作。
+取而代之，
+\fItcpdump\fP 跟踪 ``recent''（最近的）请求，
+并用调用号和服务 ID 把它们与回复匹配。
+若回复没有紧跟在相应请求之后，
+它可能无法解析。
+.SS "KIP AppleTalk（UDP 中的 DDP）"
+.LP
+封装在 UDP 数据报中的 AppleTalk DDP 数据包
+会被解封装并作为 DDP 数据包转储
+（即所有 UDP 报头信息都被丢弃）。
+文件
+.I /etc/atalk.names
+用于把 AppleTalk 网络号和节点号翻译为名称。
+该文件中的行形式为
+.RS
+.nf
+.sp .5
+\fInumber	name\fP
+
+\f(CW1.254		ether
+16.1		icsd-net
+1.254.110	ace\fR
+.sp .5
+.fi
+.RE
+前两行给出 AppleTalk 网络的名称。
+第三行给出某台特定主机的名称
+（主机与网络的区别在于编号的第 3 个八位字节 \(em
+网络号\fI必须\fP有两个八位字节，
+主机号\fI必须\fP有三个八位字节）。
+编号和名称之间应以空白（空格或制表符）分隔。
+.I /etc/atalk.names
+文件可包含空行或注释行
+（以 ``#'' 开头的行）。
+.LP
+AppleTalk 地址以如下形式打印
+.RS
+.nf
+.sp .5
+\fInet.host.port\fP
+
+\f(CW144.1.209.2 > icsd-net.112.220
+office.2 > icsd-net.112.220
+jssmag.149.235 > icsd-net.2\fR
+.sp .5
+.fi
+.RE
+（若
+.I /etc/atalk.names
+不存在，或不包含某个 AppleTalk 主机/网络号的条目，
+地址以数字形式打印。）
+在第一个例子中，
+网络 144.1 节点 209 上的 NBP（DDP 端口 2）
+正在向网络 icsd 节点 112 的端口 220 上
+监听的任何东西发送。
+第二行相同，
+只是源节点的全名已知（``office''）。
+第三行是从网络 jssmag 节点 149 的端口 235
+向 icsd-net 的 NBP 端口广播发送
+（注意广播地址（255）以一个
+没有主机号的网络名表示 \(em
+因此在 /etc/atalk.names 中
+保持节点名与网络名互不相同是个好主意）。
+.LP
+NBP（name binding protocol，名称绑定协议）和
+ATP（AppleTalk transaction protocol，
+AppleTalk 事务协议）数据包的内容会被解释。
+其他协议只转储协议名
+（若该协议没有注册名称则转储编号）
+和数据包大小。
+
+.SS "NBP 数据包"
+NBP 数据包的格式如下例所示：
+.RS
+.nf
+.sp .5
+\f(CWicsd-net.112.220 > jssmag.2: nbp-lkup 190: "=:LaserWriter@*"
+jssmag.209.2 > icsd-net.112.220: nbp-reply 190: "RM1140:LaserWriter@*" 250
+techpit.2 > icsd-net.112.220: nbp-reply 190: "techpit:LaserWriter@*" 186\fR
+.sp .5
+.fi
+.RE
+第一行是网络 icsd 主机 112 发出的、
+在网络 jssmag 上广播的
+查找激光打印机的名称查找请求。
+该查找的 nbp id 是 190。
+第二行显示主机 jssmag.209 对此请求的回复
+（注意它有相同的 id），
+表示它有一个注册在端口 250 上的、
+名为 ``RM1140'' 的激光打印机资源。
+第三行是对同一请求的另一个回复，
+表示主机 techpit 有一台注册在端口 186 上的
+激光打印机 ``techpit''。
+
+.SS "ATP 数据包"
+ATP 数据包的格式由下例演示：
+.RS
+.nf
+.sp .5
+\f(CWjssmag.209.165 > helios.132: atp-req  12266<0-7> 0xae030001
+helios.132 > jssmag.209.165: atp-resp 12266:0 (512) 0xae040000
+helios.132 > jssmag.209.165: atp-resp 12266:1 (512) 0xae040000
+helios.132 > jssmag.209.165: atp-resp 12266:2 (512) 0xae040000
+helios.132 > jssmag.209.165: atp-resp 12266:3 (512) 0xae040000
+helios.132 > jssmag.209.165: atp-resp 12266:4 (512) 0xae040000
+helios.132 > jssmag.209.165: atp-resp 12266:5 (512) 0xae040000
+helios.132 > jssmag.209.165: atp-resp 12266:6 (512) 0xae040000
+helios.132 > jssmag.209.165: atp-resp*12266:7 (512) 0xae040000
+jssmag.209.165 > helios.132: atp-req  12266<3,5> 0xae030001
+helios.132 > jssmag.209.165: atp-resp 12266:3 (512) 0xae040000
+helios.132 > jssmag.209.165: atp-resp 12266:5 (512) 0xae040000
+jssmag.209.165 > helios.132: atp-rel  12266<0-7> 0xae030001
+jssmag.209.133 > helios.132: atp-req* 12267<0-7> 0xae030002\fR
+.sp .5
+.fi
+.RE
+Jssmag.209 通过请求最多 8 个数据包
+（``<0-7>''），
+与主机 helios 发起事务 id 12266。
+行末的十六进制数是请求中
+``userdata'' 字段的值。
+.LP
+Helios 以 8 个 512 字节的数据包响应。
+事务 id 后的 ``:digit'' 给出
+该数据包在事务中的序列号，
+括号中的数字是数据包中的数据量，
+不包括 ATP 报头。
+数据包 7 上的 ``*'' 表示 EOM 位已置位。
+.LP
+Jssmag.209 随后请求重传数据包 3 和 5。
+Helios 重发它们，
+然后 jssmag.209 释放该事务。
+最后，jssmag.209 发起下一个请求。
+请求上的 ``*'' 表示 XO
+（``exactly once''，恰好一次）\fI未\fP置位。
+
+.SH "向后兼容"
+TCP 标志名
+.B tcp-ece
+和
+.B tcp-cwr
+在与 libpcap 1.9.0 或更高版本链接时可用。
+
+.SH "相关命令"
+.BR stty (1),
+.BR pcap (3PCAP),
+.BR bpf (4),
+.BR nit (4P),
+.BR \%pcap-savefile (5),
+.BR \%pcap-filter (7),
+.BR \%pcap-tstamp (7)
+.LP
+.RS
+.na
+.I https://www.iana.org/assignments/media-types/application/vnd.tcpdump.pcap
+.ad
+.RE
+.LP
+.SH "作者"
+原始作者是：
+.LP
+Van Jacobson、
+Craig Leres 和
+Steven McCanne，
+均来自加利福尼亚大学伯克利分校
+劳伦斯伯克利国家实验室，
+Berkeley, CA。
+.LP
+目前由 The Tcpdump Group 维护。
+.LP
+当前版本可通过 HTTPS 获取：
+.LP
+.RS
+.I https://www.tcpdump.org/
+.RE
+.LP
+原始发行版可通过匿名 ftp 获取：
+.LP
+.RS
+.I ftp://ftp.ee.lbl.gov/old/tcpdump.tar.Z
+.RE
+.LP
+IPv6/IPsec 支持由 WIDE/KAME 项目添加。
+本程序在特定配置下使用 OpenSSL/LibreSSL。
+.SH "缺陷"
+要报告安全问题，
+请发送电子邮件至 \%security@tcpdump.org。
+.LP
+要报告缺陷和其他问题、贡献补丁、
+请求功能、提供一般反馈等，
+请见 tcpdump 源代码树根目录中的
+.I CONTRIBUTING.md
+文件。
+.LP
+NIT 不让你观察自己的出站流量，BPF 可以。
+我们建议你使用后者。
+.LP
+应做某种尝试来重组 IP 分片，
+或至少为更高层协议计算正确的长度。
+.LP
+域名服务器反向查询转储不正确：
+打印的是（空的）问题部分，
+而非回答部分中的真正查询。
+有些人认为反向查询本身就是缺陷，
+宁愿修复生成它们的程序，
+而不是修复 \fItcpdump\fP。
+.LP
+跨越夏令时变化的数据包跟踪
+会给出倾斜的时间戳
+（时间变化被忽略）。
+.LP
+对 Token Ring 报头以外字段的过滤表达式，
+将无法正确处理源路由的 Token Ring 数据包。
+.LP
+对 802.11 报头以外字段的过滤表达式，
+将无法正确处理 To DS 和 From DS 同时置位的
+802.11 数据数据包。
+.LP
+.BR "ip6 proto"
+应追踪报头链，
+但目前它不这样做。
+.BR "ip6 protochain"
+为此行为而提供。
+.LP
+针对传输层报头的算术表达式，
+如 \fBtcp[0]\fP，
+对 IPv6 数据包不起作用。
+它只查看 IPv4 数据包。
