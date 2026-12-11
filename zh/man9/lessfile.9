@@ -1,0 +1,146 @@
+.ll 140
+.TH "LESSFILE" "9" "" "" "用户命令"
+.SH "名称"
+lessfile \- less 的「输入预处理器」
+.SH "概要"
+.B lessfile
+.SH "描述"
+本手册页简要说明
+.I lessfile
+命令。
+它是为 Debian GNU/Linux 发行版编写的，
+因为输入预处理器脚本由 Debian GNU/Linux 提供，不属于原程序的一部分。
+.PP
+.I lessfile
+和
+.I lesspipe
+是可用于改变
+.I less
+显示文件内容方式的程序。
+这意味着
+.I less
+能自动打开 tar 文件、解压 gzip 压缩的文件，
+甚至为图形文件显示出像样的内容。
+.PP
+.I lesspipe
+把内容／信息写到 STDOUT，
+.I less
+边收到边读取。
+这意味着不必等解码完成，less 就能显示该文件；
+同时也意味着文件位置显示的是「字节 N」而不是 N%。
+可以先跳到末尾再跳回来以得到 N%，但那意味着必须等管道结束。
+.PP
+.I lessfile
+把内容／信息写到一个文件，
+.I less
+随后读取该文件。
+读完之后，
+.I lessfile
+再把该文件删除。
+这意味着必须等处理过程结束才能看到内容，
+但一开始就给出漂亮的百分比（N%）。
+.SH "用法"
+把下面两条命令之一放进登录脚本（如
+~/.bash_profile）：
+.PP
+  eval "$(lessfile)"
+.PP
+或者
+.PP
+  eval "$(lesspipe)"
+.SH "文件类型识别"
+文件类型按扩展名识别。
+下面是当前支持的扩展名列表（按处理它们的程序分组）：
+
+.DS
+  *.a
+  *.arj
+  *.tar.bz2
+  *.bz
+  *.bz2
+  *.deb, *.udeb, *.ddeb
+  *.doc
+  *.egg
+  *.gif, *.jpeg, *.jpg, *.pcd, *.png, *.tga, *.tiff, *.tif
+  *.iso, *.raw, *.bin
+  *.lha, *.lzh
+  *.tar.lz, *.tlz
+  *.lz
+  *.7z
+  *.pdf
+  *.rar, *.r[0-9][0-9]
+  *.rpm
+  *.tar.gz, *.tgz, *.tar.z, *.tar.dz
+  *.gz, *.z, *.dz
+  *.tar
+  *.tar.xz, *.xz
+  *.whl
+  *.jar, *.war, *.xpi, *.zip
+  *.zoo
+  *.tar.zst, *.tzst
+  *.zst
+.DE
+.SH "用户自定义过滤器"
+如果有特殊需求，可以扩展并覆盖默认的
+.I lesspipe
+和
+.I lessfile
+输入处理器。
+新建一个名为
+.I .lessfilter
+的可执行程序，放到你的主目录中。
+它可以是 shell 脚本，也可以是二进制程序。
+.PP
+该程序返回正确的退出码很重要：
+过滤器处理了输入时返回 0；
+应交由标准的
+.I lesspipe/lessfile
+过滤器处理时返回 1。
+.PP
+下面是一个示例脚本：
+
+.DS
+  #!/bin/sh
+
+  case "$1" in
+      *.extension)
+          extension-handler "$1"
+          ;;
+      *)
+          # We don't handle this format.
+          exit 1
+  esac
+
+  # No further processing by lesspipe necessary
+  exit 0
+.DE
+
+.SH "文件"
+.TP
+.I ~/.lessfilter
+可执行文件，用来做用户自定义处理。
+更多信息见「用户自定义过滤器」一节。
+.SH "缺陷"
+.PP
+有时 less 显示的不是你想看的内容文件，而是登录脚本
+（~/.bashrc 或 ~/.bash_profile）产生的输出。
+这是因为 less 用当前的 shell 运行 lesspipe 过滤器。
+Bash 先在环境中查找变量 $BASH_ENV，展开它的值，
+并把展开后的值当作要读取并执行的文件名。
+若该文件产生任何输出，less 就会显示它。
+解决的办法是把下面几行放到会产生输出的登录脚本开头：
+
+.DS
+  if [ -z "$PS1" ]; then
+      exit
+  fi
+.DE
+
+这段代码检查提示符变量 $PS1 是否已设置；
+若未设置（在非交互式 shell 中就是这种情况），就退出脚本。
+.SH "参见"
+less(1)
+.SH "作者"
+本手册页由 Thomas Schoepf <schoepf@debian.org> 为 Debian GNU/Linux 系统编写
+（但也可供他人使用）。
+大部分文字取自 Darren Stalder <torin@daft.com> 撰写的一段说明。
