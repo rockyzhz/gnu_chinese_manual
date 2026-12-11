@@ -1,0 +1,807 @@
+'\" t
+.\"     Title: apt-get
+.\"    Author: Jason Gunthorpe
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 10\ \&June\ \&2025
+.\"    Manual: APT
+.\"    Source: APT 3.2.0
+.\"  Language: Chinese
+.\"
+.TH "APT\-GET" "9" "10\ \&June\ \&2025" "APT 3.2.0" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.ll 140
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+apt-get \- APT 软件包处理工具——命令行界面
+.SH "概述"
+.HP \w'\fBapt\-get\fR\ 'u
+\fBapt\-get\fR [\fB\-sqdyfmubV\fR] [\fB\-o=\fR\fB\fIconfig_string\fR\fR] [\fB\-c=\fR\fB\fIconfig_file\fR\fR] [\fB\-t=\fR\fB\fItarget_release\fR\fR] [\fB\-a=\fR\fB\fIarchitecture\fR\fR] {update | upgrade | dselect\-upgrade | dist\-upgrade | install\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | remove\ \fIpkg\fR...  | purge\ \fIpkg\fR...  | source\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | build\-dep\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | download\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | check | clean | autoclean | autoremove | {\-v\ |\ \-\-version} | {\-h\ |\ \-\-help}}
+.SH "描述"
+.PP
+\fBapt\-get\fR 是处理软件包的命令行工具，
+可以被视为使用 APT 库的其他工具的“后端”。
+存在若干“前端”界面，
+例如 \fBaptitude\fR(8)、\fBsynaptic\fR(8) 和 \fBwajig\fR(1)。
+.PP
+除非给出了 \fB\-h\fR 或 \fB\-\-help\fR 选项，
+否则必须给出下面命令之一。
+.TP
+\fBupdate\fR
+update 用于从软件源重新同步软件包索引文件。
+可用软件包的索引从 /etc/apt/sources.list 中
+指定的位置获取。例如，使用 Debian 软件仓库时，
+该命令会获取并扫描 Packages.gz 文件，
+从而得到新软件包和已更新软件包的信息。
+在执行 upgrade 或 dist-upgrade 之前，
+应始终先执行一次 update。
+请注意，由于无法预先知道软件包文件的大小，
+整体进度指示可能会不准确。
+.TP
+\fBupgrade\fR
+upgrade 用于从 /etc/apt/sources.list 中
+列出的软件源，
+安装系统中所有已安装软件包的最新版本。
+已安装且有新版本的软件包会被获取并升级；
+在任何情况下，都不会删除已安装的软件包，
+也不会获取并安装尚未安装的软件包。
+若某个已安装软件包的新版本
+无法在不改变其他软件包安装状态的情况下升级，
+它将保持当前版本。
+必须先执行 update，
+\fBapt\-get\fR 才能知道有新版本可用。
+.sp
+当给出软件包作为参数时，
+该软件包会在升级操作之前先行安装。
+.TP
+\fBdist\-upgrade\fR
+dist-upgrade 在执行 upgrade 功能的基础上，
+还会智能处理新版本软件包带来的依赖关系变化；
+\fBapt\-get\fR 有一套“智能”冲突解决系统，
+必要时它会不惜牺牲不太重要的软件包，
+也要升级最重要的软件包。
+因此 dist-upgrade 可能会删除某些软件包。
+/etc/apt/sources.list 文件包含
+获取所需软件包文件的位置列表。
+另请参见 \fBapt_preferences\fR(5)，
+其中介绍了为单个软件包覆盖通用设置的机制。
+.sp
+当给出软件包作为参数时，
+该软件包会在升级操作之前先行安装。
+.TP
+\fBdselect\-upgrade\fR
+dselect-upgrade 与传统的 Debian 软件包前端
+\fBdselect\fR(1) 配合使用。
+dselect-upgrade 遵循 \fBdselect\fR(1)
+对可用软件包 Status 字段所做的更改，
+并执行实现该状态所需的动作
+（例如删除旧软件包、安装新软件包）。
+.TP
+\fBinstall\fR
+install 后面跟一个或多个希望安装或升级的软件包。
+每个参数都是软件包名称，而不是完整的文件名
+（例如在 Debian 系统中，
+应给出 apt-utils 作为参数，
+而不是 apt-utils_3.2.0_amd64.deb）。
+为安装指定软件包所需的所有软件包，
+也会一并被获取和安装。
+/etc/apt/sources.list 文件用于定位所需的软件包。
+如果在软件包名称后紧跟一个连字符（中间不加空格），
+则该软件包若已安装将被删除。
+同样，加号可用于指定要安装的软件包。
+后两种用法可用于覆盖
+apt-get 冲突解决系统做出的决定。
+.sp
+在软件包名称后加上等号和版本号，
+可以选择要安装的特定版本。
+这会定位该版本并将其选定安装。
+或者，在软件包名称后加上斜杠
+和发行版版本或仓库名（stable、testing、unstable），
+可以选择特定的发行版。
+.sp
+这两种版本选择机制都可能降级软件包，必须谨慎使用。
+.sp
+如果只想升级一个或多个已安装的软件包，
+而不升级系统上的所有软件包，也应使用此目标。
+与安装所有已安装软件包最新版本的“upgrade”目标不同，
+“install”只安装指定软件包的最新版本。
+只需给出希望升级的软件包名称，
+若有新版本可用，它（及其依赖，如上所述）
+将被下载并安装。
+.sp
+最后，\fBapt_preferences\fR(5) 机制
+允许为单个软件包创建替代的安装策略。
+.sp
+如果给出的表达式没有匹配到任何软件包，
+且表达式包含 \*(Aq\&.\*(Aq、\*(Aq?\*(Aq 或 \*(Aq*\*(Aq 之一，
+则将其视为 POSIX 正则表达式，
+并应用于数据库中的所有软件包名称。
+所有匹配项随后被安装（或删除）。
+请注意，匹配是按子串进行的，
+因此 \*(Aqlo\&.*\*(Aq 会匹配 \*(Aqhow\-lo\*(Aq 和 \*(Aqlowest\*(Aq。
+如果不希望如此，
+请用 \*(Aq^\*(Aq 或 \*(Aq$\*(Aq 锚定正则表达式，
+或写一个更具体的正则表达式。
+.sp
+回退到正则表达式的做法在 APT 2.0 中已被弃用，
+在 \fBapt\fR(8) 中已被移除（锚定表达式除外），
+并将在未来版本中从 \fBapt-get\fR(8) 中移除。
+请改用 \fBapt-patterns\fR(7)。
+.TP
+\fBreinstall\fR
+reinstall 是 install \-\-reinstall 的别名。
+.TP
+\fBremove\fR
+remove 与 install 相同，
+区别在于软件包是被删除而非安装。
+请注意，删除软件包会在系统中保留其配置文件。
+如果在软件包名称后紧跟一个加号（中间不加空格），
+则该软件包将被安装而非删除。
+.TP
+\fBpurge\fR
+purge 与 remove 相同，
+区别在于软件包会被删除并清除
+（所有配置文件也一并删除）。
+.TP
+\fBsource\fR
+source 使 \fBapt\-get\fR 获取源码包。
+APT 会检查可用软件包，
+以决定要获取哪个源码包。
+然后它会找到该源码包的最新可用版本
+并下载到当前目录，
+同时尽可能遵循默认发行版——
+由 APT::Default-Release 选项、\fB\-t\fR 选项，
+或按软件包用 pkg/release 语法设定。
+.sp
+参数被解释为二进制包名和源码包名。
+如果想改变这一点，
+请参见 \fB\-\-only\-source\fR 选项。
+.sp
+源码包通过 \fBsources.list\fR(5) 文件中的 deb-src 行
+与二进制包分开跟踪。
+这意味着你需要为每个想获取源码的仓库添加这样一行；
+否则很可能会得到错误的（太旧或太新）源码版本，
+或者根本得不到源码。
+.sp
+如果指定了 \fB\-\-compile\fR 选项，
+软件包将使用 \fBdpkg\-buildpackage\fR
+编译为二进制 .deb，
+目标架构由 \fB\-\-host\-architecture\fR 选项定义。
+如果指定了 \fB\-\-download\-only\fR，
+则源码包不会被解包。
+.sp
+在源码名称后加上等号和要获取的版本，
+可以获取特定的源码版本，
+机制与软件包文件所用的类似。
+这样可以精确匹配源码包的名称和版本，
+并隐式启用 APT::Get::Only-Source 选项。
+.sp
+请注意，源码包不像二进制包那样
+被安装并记录在 \fBdpkg\fR 数据库中；
+它们只是被下载到当前目录，
+如同源码压缩包一样。
+.TP
+\fBbuild\-dep\fR
+build-dep 使 apt-get 安装/删除软件包，
+以尝试满足某个源码包的构建依赖。
+默认情况下，依赖的满足
+以本机原生构建该软件包为准。
+如有需要，可以改用
+\fB\-\-host\-architecture\fR 选项指定主机架构。
+.sp
+参数被解释为二进制包名或源码包名。
+如果想改变这一点，
+请参见 \fB\-\-only\-source\fR 选项。
+.TP
+\fBsatisfy\fR
+satisfy 使 apt-get 满足给定的依赖字符串。
+依赖字符串可以带有构建配置文件（build profiles）
+和架构限制列表，形式与构建依赖相同。
+它们可以可选地以“Conflicts: ”为前缀，
+表示使该依赖字符串不被满足。
+可以指定多个同类型的字符串。
+.sp
+示例：
+apt-get satisfy "foo" "Conflicts: bar" "baz (>> 1.0) | bar (= 2.0), moo"
+.sp
+旧式运算符 \*(Aq</>\*(Aq 不受支持，
+请改用 \*(Aq<=/>=\*(Aq。
+.TP
+\fBcheck\fR
+check 是一个诊断工具；
+它更新软件包缓存并检查损坏的依赖关系。
+.TP
+\fBdownload\fR
+download 会把给定的二进制包下载到当前目录。
+软件包数据的真实性按通常方式得到保证。
+.TP
+\fBclean\fR
+clean 清除本地仓库中已获取的软件包文件。
+它删除 /var/cache/apt/archives/ 和
+/var/cache/apt/archives/partial/
+中除锁文件外的一切。
+.TP
+\fBautoclean\fR（以及 1.1 起的 \fBauto\-clean\fR 别名）
+与 clean 类似，autoclean 清除本地仓库中
+已获取的软件包文件。
+区别在于，它只删除那些已无法再下载、
+且基本无用的软件包文件。
+这样可以长期维护缓存而不会使其失控增长。
+如果配置选项 APT::Clean-Installed 设为 off，
+则已安装软件包的文件不会被删除。
+.TP
+\fBdistclean\fR（以及 \fBdist\-clean\fR 别名）
+distclean 删除 /var/lib/apt/lists 下的所有文件，
+但 Release、Release.gpg 和 InRelease 除外。
+例如，它可用于最终制作分发给用户的镜像时。
+保留发行版文件是出于安全原因，
+以防止各种类型的攻击。
+.TP
+\fBautoremove\fR（以及 1.1 起的 \fBauto\-remove\fR 别名）
+autoremove 用于删除那些为满足其他软件包的依赖
+而自动安装、如今已不再需要的软件包。
+.TP
+\fBautopurge\fR
+与 autoremove 类似，
+但 autopurge 还会删除配置文件。
+这是 autoremove \-\-purge 的简写。
+.TP
+\fBchangelog\fR
+changelog 尝试下载某个软件包的更新日志，
+并通过 \fBsensible\-pager\fR 显示。
+默认显示已安装版本的更新日志。
+不过，你可以指定与 \fBinstall\fR 命令相同的选项。
+.TP
+\fBindextargets\fR
+默认以 deb822 格式显示
+\fBapt\-get update\fR 会下载的所有数据文件
+（即索引目标）的信息列表。
+支持用 \fB\-\-format\fR 选项修改输出格式，
+也接受默认输出中的行来过滤记录。
+该命令主要用作外部工具与 APT 交互的接口，
+以便它们获取信息以及已下载文件的文件名，
+从而可以直接使用这些文件，
+而不必自己再次下载。
+此处省略详细文档，
+可在 apt-doc 软件包提供的
+/usr/share/doc/apt/acquire-additional-files.md.gz
+文件中找到。
+.SH "选项"
+.PP
+所有命令行选项都可以通过配置文件设置，
+下面的说明指明了要设置的配置选项。
+对于布尔选项，可以用
+\fB\-f\-\fR、\fB\-\-no\-f\fR、\fB\-f=no\fR
+或若干其他变体来覆盖配置文件。
+.TP
+\fB\-\-no\-install\-recommends\fR
+不将推荐的软件包视为安装的依赖。
+配置项：APT::Install-Recommends。
+.TP
+\fB\-\-install\-suggests\fR
+将建议的软件包视为安装的依赖。
+配置项：APT::Install-Suggests。
+.TP
+\fB\-d\fR, \fB\-\-download\-only\fR
+仅下载；软件包文件只被获取，不解包也不安装。
+配置项：APT::Get::Download-Only。
+.TP
+\fB\-f\fR, \fB\-\-fix\-broken\fR
+修复；尝试就地纠正一个依赖关系损坏的系统。
+此选项与 install/remove 一起使用时，
+可以省略任何软件包，
+让 APT 推断出一个可能的解决方案。
+如果指定了软件包，则它们必须完全纠正该问题。
+首次运行 APT 时有时需要此选项；
+APT 本身不允许系统上存在损坏的软件包依赖。
+系统的依赖结构有可能损坏到需要人工干预的程度
+（通常意味着使用 \fBdpkg \-\-remove\fR
+消除某些有问题的软件包）。
+此选项与 \fB\-m\fR 一起使用
+可能在某些情况下产生错误。
+配置项：APT::Get::Fix-Broken。
+.TP
+\fB\-m\fR, \fB\-\-ignore\-missing\fR, \fB\-\-fix\-missing\fR
+忽略缺失的软件包；
+如果软件包无法获取，
+或获取后完整性检查失败（软件包文件损坏），
+则暂缓这些软件包并处理其余结果。
+此选项与 \fB\-f\fR 一起使用
+可能在某些情况下产生错误。
+如果某个软件包被选定安装
+（尤其是在命令行中提到的），
+但无法下载，则它将被静默暂缓。
+配置项：APT::Get::Fix-Missing。
+.TP
+\fB\-\-no\-download\fR
+禁用软件包的下载。
+最好与 \fB\-\-ignore\-missing\fR 一起使用，
+以强制 APT 只使用它已经下载的 .deb。
+配置项：APT::Get::Download。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+安静；产生适合记录日志的输出，省略进度指示。
+q 越多越安静，最多为 2。
+也可以使用 \fB\-q=#\fR 来设置安静级别，
+覆盖配置文件。
+请注意，安静级别 2 隐含 \fB\-y\fR；
+你绝不应在没有 \-d、\-\-print-uris 或 \-s
+这类无动作修饰符的情况下使用 \-qq，
+因为 APT 可能会做出你意想不到的事情。
+配置项：quiet。
+.TP
+\fB\-s\fR, \fB\-\-simulate\fR, \fB\-\-just\-print\fR, \fB\-\-dry\-run\fR, \fB\-\-recon\fR, \fB\-\-no\-act\fR
+无动作；基于当前系统状态
+模拟将要发生的事件，
+但不实际改变系统。
+锁定将被禁用（\fBDebug::NoLocking\fR），
+因此在 \fBapt\-get\fR 运行期间
+系统状态可能发生变化。
+模拟也可以由非 root 用户执行，
+但他们可能无权读取所有 apt 配置，
+从而使模拟失真。
+默认情况下也会为非 root 用户显示一条
+表达此警告的提示
+（\fBAPT::Get::Show\-User\-Simulation\-Note\fR）。
+配置项：APT::Get::Simulate。
+.sp
+模拟运行会打印一系列行，
+每一行代表一个 \fBdpkg\fR 操作：
+配置（Conf）、删除（Remv）或解包（Inst）。
+方括号表示损坏的软件包，
+空方括号表示无关紧要的损坏（罕见）。
+.TP
+\fB\-y\fR, \fB\-\-yes\fR, \fB\-\-assume\-yes\fR
+对提示自动回答 yes；
+将所有提示的回答都假定为“yes”，
+并以非交互方式运行。
+如果出现不良情形，
+例如改变一个被保持（hold）的软件包、
+尝试安装未经认证的软件包，
+或删除一个必需（essential）软件包，
+apt-get 将中止。
+配置项：APT::Get::Assume-Yes。
+.TP
+\fB\-\-assume\-no\fR
+对所有提示自动回答“no”。
+配置项：APT::Get::Assume-No。
+.TP
+\fB\-\-no\-show\-upgraded\fR
+不显示所有将被升级的软件包的列表。
+配置项：APT::Get::Show-Upgraded。
+.TP
+\fB\-V\fR, \fB\-\-verbose\-versions\fR
+显示被升级和已安装软件包的完整版本号。
+配置项：APT::Get::Show-Versions。
+.TP
+\fB\-\-no\-list\-columns\fR
+显示软件包列表时不将其排列成列。
+默认情况下，软件包列表以“ls”命令的风格打印。
+配置项：APT::Get::List-Columns。
+.TP
+\fB\-\-comment\fR
+将给定的值添加到 history.log 的 Comment: 字段中。
+配置项：APT::History::Comment。
+.TP
+\fB\-a\fR, \fB\-\-host\-architecture\fR
+此选项控制 \fBapt\-get source \-\-compile\fR
+构建软件包所针对的架构，
+以及交叉构建依赖如何得到满足。
+默认情况下它未被设置，
+这意味着主机架构与构建架构相同
+（构建架构由 APT::Architecture 定义）。
+配置项：APT::Get::Host-Architecture。
+.TP
+\fB\-P\fR, \fB\-\-build\-profiles\fR
+此选项控制 \fBapt\-get source \-\-compile\fR
+构建源码包时激活的构建配置文件，
+以及构建依赖如何得到满足。
+默认情况下没有构建配置文件被激活。
+可以用逗号将多个构建配置文件连接起来，
+同时激活多个。
+配置项：APT::Build-Profiles。
+.TP
+\fB\-b\fR, \fB\-\-compile\fR, \fB\-\-build\fR
+下载源码包后将其编译。
+配置项：APT::Get::Compile。
+.TP
+\fB\-\-ignore\-hold\fR
+忽略软件包的保持状态；
+这使 \fBapt\-get\fR 忽略对软件包设置的保持。
+这与 dist-upgrade 一起使用可能很有用，
+可以覆盖大量不需要的保持。
+配置项：APT::Ignore-Hold。
+.TP
+\fB\-\-with\-new\-pkgs\fR
+与 upgrade 一起使用时，允许安装新的软件包。
+当已安装软件包的更新需要安装新依赖时，
+这很有用。
+upgrade 不再暂缓该软件包，
+而是会升级它并安装新依赖。
+请注意，带此选项的 upgrade
+永远不会删除软件包，只允许添加新软件包。
+配置项：APT::Get::Upgrade-Allow-New。
+.TP
+\fB\-\-no\-upgrade\fR
+不升级软件包；
+与 install 一起使用时，
+no-upgrade 将阻止命令行上的软件包
+在其已安装的情况下被升级。
+配置项：APT::Get::Upgrade。
+.TP
+\fB\-\-only\-upgrade\fR
+不安装新软件包；
+与 install 一起使用时，
+only-upgrade 只为已安装的软件包安装升级，
+并忽略安装新软件包的请求。
+配置项：APT::Get::Only-Upgrade。
+.TP
+\fB\-\-allow\-downgrades\fR
+这是一个危险的选项，
+它将使 apt 在进行降级时不经提示地继续。
+除非在非常特殊的情况下，否则不应使用它。
+使用它可能会毁掉你的系统！
+配置项：APT::Get::allow-downgrades。
+在 APT 1.1 中引入。
+.TP
+\fB\-\-allow\-remove\-essential\fR
+强制 yes；这是一个危险的选项，
+它将使 apt 在删除必需软件包时不经提示地继续。
+除非在非常特殊的情况下，否则不应使用它。
+使用它可能会毁掉你的系统！
+配置项：APT::Get::allow-remove-essential。
+在 APT 1.1 中引入。
+.TP
+\fB\-\-allow\-change\-held\-packages\fR
+强制 yes；这是一个危险的选项，
+它将使 apt 在改变被保持的软件包时
+不经提示地继续。
+除非在非常特殊的情况下，否则不应使用它。
+使用它可能会毁掉你的系统！
+配置项：APT::Get::allow-change-held-packages。
+在 APT 1.1 中引入。
+.TP
+\fB\-\-force\-yes\fR
+强制 yes；这是一个危险的选项，
+它将使 apt 在做可能有害的事情时
+不经提示地继续。
+除非在非常特殊的情况下，否则不应使用它。
+使用 force-yes 可能会毁掉你的系统！
+配置项：APT::Get::force-yes。
+此选项已被弃用，在 1.1 中被
+\fB\-\-allow\-unauthenticated\fR、
+\fB\-\-allow\-downgrades\fR、
+\fB\-\-allow\-remove\-essential\fR、
+\fB\-\-allow\-change\-held\-packages\fR 取代。
+.TP
+\fB\-\-print\-uris\fR
+不获取要安装的文件，而是打印它们的 URI。
+每个 URI 都包含路径、目标文件名、大小
+和预期的 MD5 哈希。
+请注意，要写入的文件名
+并不总是与远程站点上的文件名一致！
+这也适用于 source 和 update 命令。
+与 update 命令一起使用时，
+不包含 MD5 和大小，
+并且由用户自行解压任何压缩文件。
+配置项：APT::Get::Print-URIs。
+.TP
+\fB\-\-purge\fR
+对任何将被删除的东西使用 purge 而非 remove。
+计划被清除的软件包旁会显示一个星号（“*”）。
+\fBremove \-\-purge\fR 等同于 \fBpurge\fR 命令。
+配置项：APT::Get::Purge。
+.TP
+\fB\-\-reinstall\fR
+重新安装已经安装且为最新版本的软件包。
+配置项：APT::Get::ReInstall。
+.TP
+\fB\-\-list\-cleanup\fR
+此选项默认开启；
+使用 \-\-no-list-cleanup 可将其关闭。
+开启时，\fBapt\-get\fR 会自动管理
+/var/lib/apt/lists 的内容，
+以确保过时的文件被清除。
+关闭它的唯一理由是如果你频繁更改软件源列表。
+配置项：APT::Get::List-Cleanup。
+.TP
+\fB\-S\fR, \fB\-\-snapshot\fR
+此选项控制为源条目中带有
+Snapshot: enable 的仓库所选择的快照。
+例如，\fB\-S 20220102T030405Z\fR
+选择 2022 年 1 月 2 日 03:04:05 UTC 的快照。
+配置项：APT::Snapshot；
+另请参见 \fBsources.list\fR(5) 手册页。
+.TP
+\fB\-t\fR, \fB\-\-target\-release\fR, \fB\-\-default\-release\fR
+此选项控制策略引擎的默认输入；
+它使用指定的发行版字符串
+创建一个优先级为 990 的默认 pin。
+这会覆盖 /etc/apt/preferences 中的通用设置。
+被明确 pin 的软件包不受此选项值的影响。
+简而言之，此选项让你可以简单地控制
+从哪个发行版获取软件包。
+一些常见的例子可能是
+\fB\-t \*(Aq2\&.1*\*(Aq\fR、\fB\-t unstable\fR
+或 \fB\-t sid\fR。
+配置项：APT::Default-Release；
+另请参见 \fBapt_preferences\fR(5) 手册页。
+.TP
+\fB\-\-trivial\-only\fR
+只执行“平凡”（trivial）的操作。
+从逻辑上讲，
+这可以看作与 \fB\-\-assume\-yes\fR 相关；
+\fB\-\-assume\-yes\fR 会对任何提示回答 yes，
+而 \fB\-\-trivial\-only\fR 会回答 no。
+配置项：APT::Get::Trivial-Only。
+.TP
+\fB\-\-mark\-auto\fR
+成功安装后，
+将所有新安装的软件包标记为自动安装，
+这将导致当没有手动安装的软件包
+再依赖该软件包时，它会被删除。
+这等同于对所有已安装软件包
+运行 \fBapt\-mark auto\fR。
+配置项：APT::Get::Mark-Auto。
+.TP
+\fB\-\-no\-remove\fR
+如果有任何软件包将被删除，
+apt-get 会立即中止而不提示。
+配置项：APT::Get::Remove。
+.TP
+\fB\-\-auto\-remove\fR, \fB\-\-autoremove\fR
+如果命令是 install 或 remove，
+则此选项的作用如同运行 autoremove 命令，
+删除未使用的依赖软件包。
+配置项：APT::Get::AutomaticRemove。
+.TP
+\fB\-\-only\-source\fR
+只对 source 和 build-dep 命令有意义。
+表示给定的源码名称不应通过二进制表映射。
+这意味着如果指定了此选项，
+这些命令将只接受源码包名作为参数，
+而不是接受二进制包名并查找相应的源码包。
+配置项：APT::Get::Only-Source。
+.TP
+\fB\-\-diff\-only\fR, \fB\-\-dsc\-only\fR, \fB\-\-tar\-only\fR
+只下载源码归档的 diff、dsc 或 tar 文件。
+配置项：APT::Get::Diff-Only、
+APT::Get::Dsc-Only 和 APT::Get::Tar-Only。
+.TP
+\fB\-\-arch\-only\fR
+只处理与架构相关的构建依赖。
+配置项：APT::Get::Arch-Only。
+.TP
+\fB\-\-indep\-only\fR
+只处理与架构无关的构建依赖。
+配置项：APT::Get::Indep-Only。
+.TP
+\fB\-\-allow\-unauthenticated\fR
+忽略软件包无法被认证的情况，也不就此提示。
+这在使用本地仓库时可能有用，
+但如果数据的真实性没有以其他方式
+由用户自己保证，这就是一个巨大的安全风险。
+通常应优先使用 \fBsources.list\fR(5) 条目的
+\fBTrusted\fR 选项，而不是这种全局覆盖。
+配置项：APT::Get::AllowUnauthenticated。
+.TP
+\fB\-\-allow\-insecure\-repositories\fR
+允许 update 命令
+从已配置的软件源获取不可验证的数据。
+否则，APT 会在 update 命令时
+对没有有效加密签名的仓库报错失败。
+有关该概念及其影响的详情，
+另请参见 \fBapt-secure\fR(8)。
+配置项：Acquire::AllowInsecureRepositories。
+.TP
+\fB\-\-allow\-releaseinfo\-change\fR
+允许 update 命令继续从一个仓库下载数据，
+即使该仓库所含发行版的信息已发生变化，
+例如表明一个新的大版本发行。
+APT 会在 update 命令时对这类仓库报错失败，
+直到该变化被确认，
+以确保用户为该变化做好了准备。
+有关该概念和配置的详情，
+另请参见 \fBapt-secure\fR(8)。
+.sp
+存在专门的选项
+（\-\-allow-releaseinfo-change-\fIfield\fR），
+只允许某些字段的变化，
+例如 origin、label、codename、suite、
+version 和 defaultpin。
+另请参见 \fBapt_preferences\fR(5)。
+配置项：Acquire::AllowReleaseInfoChange。
+.TP
+\fB\-\-show\-progress\fR
+当软件包被安装、升级或删除时，
+在终端窗口中显示用户友好的进度信息。
+有关这些数据的机器可解析版本，
+请参见 apt 文档目录中的
+README.progress-reporting。
+配置项：Dpkg::Progress 和 Dpkg::Progress-Fancy。
+.TP
+\fB\-\-with\-source\fR \fB\fIfilename\fR\fR
+将给定的文件添加为元数据的来源。
+可以重复使用以添加多个文件。
+有关进一步详情，请参见 \fBapt-cache\fR(8) 中
+\fB\-\-with\-source\fR 的说明。
+.TP
+\fB\-e\fR\fB\fIany\fR\fR, \fB\-\-error\-on=\fR\fB\fIany\fR\fR
+如果 update 命令发生任何错误，
+即使是暂时性的，也使其失败。
+.TP
+\fB\-U\fR, \fB\-\-update\fR
+在指定命令之前运行 \fBupdate\fR 命令。
+这适用于安装、删除或升级软件包的命令，
+例如 \fBinstall\fR、\fBremove\fR、
+\fBsafe\-upgrade\fR、\fBfull\-upgrade\fR。
+这可用于确保命令始终安装最新版本，
+或者与 \fB\-\-snapshot\fR 选项结合，
+确保在运行 install 时快照已就位。
+.sp
+注意：由于技术限制，
+每个阶段的锁是分别获取的，
+因此 install 可能在成功执行 update 后
+无法获取锁。
+在解决此问题之前，
+这仅仅是 apt update && apt install 的语法糖。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示简短的用法摘要。
+.TP
+\fB\-v\fR, \fB\-\-version\fR
+显示程序版本。
+.TP
+\fB\-\-audit\fR
+显示审计（和通知）消息。
+这会覆盖安静选项，
+但只针对通知消息，不针对进度消息。
+.TP
+\fB\-c\fR, \fB\-\-config\-file\fR
+配置文件；指定要使用的配置文件。
+程序会先读取默认配置文件，
+然后读取此配置文件。
+如果需要在解析默认配置文件之前设置配置，
+请用 \fBAPT_CONFIG\fR 环境变量指定一个文件。
+有关语法信息，请参见 \fBapt.conf\fR(5)。
+.TP
+\fB\-o\fR, \fB\-\-option\fR
+设置一个配置选项；
+这将设置任意配置选项。
+语法是 \fB\-o Foo::Bar=bar\fR。
+\fB\-o\fR 和 \fB\-\-option\fR
+可以多次使用以设置不同的选项。
+.TP
+\fB\-\-cli\-version\fR
+请求特定的 CLI 版本。
+这是一个接受 MAJOR.MINOR 版本的模式。
+可以省略 MINOR 版本，
+在这种情况下将使用受支持的最新次版本级别。
+.sp
+版本轨道呈现如下：
+版本 3.2 具有等价版本 0.32、1.22 和 2.12，
+它们为各自指定的主版本实现新功能。
+.sp
+X.9 版本模式是一个特殊情况：
+像 2.9 这样的版本之后是 3.0，
+但 2.10 直接跟在 2.8 之后；
+这是因为我们使用奇数版本号作为开发系列
+（2.9 是 3.0 的开发系列）。
+.sp
+此功能在 APT 3.1.10 中引入，
+并取代了针对特定二进制文件的配置。
+你可以使用 \fBAPT::Version\fR
+在旧二进制文件上达到类似效果，
+例如，使用 \fB\-o APT::Version=2\fR
+使 \fBapt\fR(8) 的行为如同 2.x 系列。
+.sp
+默认值是 \fBapt\fR(8) 的当前 APT 版本，
+对于经典命令则是
+0.(10 * major + minor)。
+0.X 系列已被软弃用，
+其他命令将来会转到 2.x 系列。
+.TP
+\fB\-\-no\-color\fR, \fB\-\-color\fR
+打开或关闭颜色。
+在受支持的终端上，
+\fBapt\fR(8) 默认开启颜色，
+也可以使用 \fBNO_COLOR\fR 或 \fBAPT_NO_COLOR\fR
+环境变量禁用，
+或者通过 \fBAPT::Color\fR 配置选项和作用域
+进一步配置，有关信息请参见 \fBapt.conf\fR(5)。
+.SH "文件"
+.TP
+/etc/apt/sources.list
+获取软件包的位置。
+配置项：Dir::Etc::SourceList。
+.TP
+/etc/apt/sources.list.d/
+获取软件包位置的文件片段。
+配置项：Dir::Etc::SourceParts。
+.TP
+/etc/apt/apt.conf
+APT 配置文件。
+配置项：Dir::Etc::Main。
+.TP
+/etc/apt/apt.conf.d/
+APT 配置文件片段。
+配置项：Dir::Etc::Parts。
+.TP
+/etc/apt/preferences
+版本偏好文件。
+你可以在这里指定“pinning”，
+即偏好从单独的来源
+或发行版的不同版本获取某些软件包。
+配置项：Dir::Etc::Preferences。
+.TP
+/etc/apt/preferences.d/
+版本偏好文件片段。
+配置项：Dir::Etc::PreferencesParts。
+.TP
+/var/cache/apt/archives/
+已获取软件包文件的存储区。
+配置项：Dir::Cache::Archives。
+.TP
+/var/cache/apt/archives/partial/
+传输中的软件包文件的存储区。
+配置项：Dir::Cache::Archives
+（partial 会被隐式追加）。
+.TP
+/var/lib/apt/lists/
+\fBsources.list\fR(5) 中指定的
+每个软件包资源的 state 信息存储区。
+配置项：Dir::State::Lists。
+.TP
+/var/lib/apt/lists/partial/
+传输中的 state 信息存储区。
+配置项：Dir::State::Lists
+（partial 会被隐式追加）。
+.SH "相关命令"
+.PP
+\fBapt-cache\fR(8),
+\fBapt-cdrom\fR(8),
+\fBdpkg\fR(1),
+\fBsources.list\fR(5),
+\fBapt.conf\fR(5),
+\fBapt-patterns\fR(7),
+\fBapt-config\fR(8),
+\fBapt-secure\fR(8)，
+/usr/share/doc/apt-doc/ 中的 APT 用户指南，
+\fBapt_preferences\fR(5)，APT Howto。
+.SH "诊断"
+.PP
+\fBapt\-get\fR 在正常操作时返回零，
+错误时返回十进制 100。
+.SH "缺陷"
+.PP
+\m[blue]\fBAPT 缺陷页面\fR\m[]\&\s-2\u[1]\d\s+2。
+如果你想报告 APT 中的缺陷，
+请参见 /usr/share/doc/debian/bug-reporting.txt
+或 \fBreportbug\fR(1) 命令。
+.SH "作者"
+.PP
+\fBJason Gunthorpe\fR
+.PP
+\fBAPT 团队\fR
+.SH "注释"
+.IP " 1." 4
+APT 缺陷页面
+.RS 4
+\%https://bugs.debian.org/src:apt
+.RE
