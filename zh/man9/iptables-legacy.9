@@ -1,0 +1,69 @@
+.ll 140
+.\"
+.\" (C) Copyright 2016-2017, Arturo Borrero Gonzalez <arturo@netfilter.org>
+.\"
+.\" This is free documentation; you can redistribute it and/or
+.\" modify it under the terms of the GNU General Public License as
+.\" published by the Free Software Foundation; either version 2 of
+.\" the License, or (at your option) any later version.
+.\"
+.\" The GNU General Public License's references to "object code"
+.\" and "executables" are to be interpreted as the output of any
+.\" document formatting or typesetting system, including
+.\" intermediate and printed output.
+.\"
+.\" This manual is distributed in the hope that it will be useful,
+.\" but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\" MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+.\" GNU General Public License for more details.
+.\"
+.\" You should have received a copy of the GNU General Public
+.\" License along with this manual; if not, see
+.\" <http://www.gnu.org/licenses/>.
+.\"
+.TH "IPTABLES-LEGACY" "9" "June 2018" "" "系统管理命令"
+.SH "名称"
+iptables-legacy \- 使用旧 getsockopt/setsockopt 内核 API 的 iptables
+.SH "描述"
+\fBiptables-legacy\fR 是 iptables 最初的版本，使用基于旧
+getsockopt/setsockopt 的内核接口。
+该内核接口有一些限制，因此 iptables 也可以配合较新的、
+基于 nf_tables 的 API 使用。
+关于 iptables 的 xtables-nft 变体，参见
+.B xtables\-nft(8) 。
+.SH "用法"
+xtables-legacy-multi 这个二进制程序可以挂接（link）到传统命令名上：
+.sp
+.nf
+/sbin/iptables -> /sbin/iptables\-legacy\-multi
+/sbin/ip6tables -> /sbin/ip6tables\-legacy\-multi
+/sbin/iptables\-save -> /sbin/ip6tables\-legacy\-multi
+/sbin/iptables\-restore -> /sbin/ip6tables\-legacy\-multi
+.fi
+.PP
+iptables 的版本串会指明使用的是旧 API（get/setsockopt）还是
+新的 nf_tables API：
+.sp
+.nf
+iptables \-V
+iptables v1.7 (legacy)
+.fi
+.SH "限制"
+用
+iptables \-A 或 iptables \-I 插入规则时，iptables 需要先取出当前生效的
+规则集，在其中加入新规则，再把结果提交回去。
+这意味着若有两个 iptables 实例并发运行，其中一次更新可能会丢失。
+使用 \fB\-\-wait\fR 选项可以在一定程度上规避这一点。
+.PP
+另外也没有监控规则集变化的方法，只能定期调用
+iptables-legacy-save 并检查输出是否有差异。
+.B xtables\-monitor(8)
+需要
+.B xtables\-nft(8)
+版本才能工作，它无法显示用
+.B iptables-legacy
+工具所做的修改。
+.SH "相关命令"
+\fBxtables\-nft(8)\fR、\fBxtables\-translate(8)\fR
+.SH "作者"
+\fBRusty Russell\fR 最初编写了 iptables，早期与 Michael Neuling 共同商讨。
