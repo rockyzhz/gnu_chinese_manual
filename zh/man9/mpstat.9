@@ -1,0 +1,221 @@
+.\" mpstat manual page - (C) 2000-2020 Sebastien Godard (sysstat <at> orange.fr)
+.ll 140
+.TH MPSTAT "9" "AUGUST 2023" "Linux" "用户命令"
+.SH "名称"
+mpstat \- 报告与处理器相关的统计信息。
+
+.SH "概述"
+.B mpstat [ \-A ] [ \-\-dec={ 0 | 1 | 2 } ] [ \-H ] [ \-n ] [ \-u ] [ \-T ] [ \-V ] [ \-I {
+.IB "keyword" "[,...] | ALL } ] [ \-N { " "node_list " "| ALL } ] [ \-o JSON ] [ \-P {"
+.IB "cpu_list " "| ALL } ] [ " "interval " "[ " "count " "] ]"
+
+.SH "描述"
+\fBmpstat\fR 命令将每个可用处理器的活动情况
+写入标准输出，其中处理器 0 为第一个。
+所有处理器的全局平均活动情况也会一并报告。
+\fBmpstat\fR 命令既可用于 SMP 机器，也可用于 UP 机器，
+但在后者上只会打印全局平均活动情况。
+如果没有选择任何活动，默认报告为 CPU 利用率报告。
+.PP
+\fIinterval\fR 参数指定每份报告之间的时间间隔，
+单位为秒。取值为 0（或不带任何参数）表示报告
+自系统启动（开机）以来的处理器统计信息。
+当 \fIinterval\fR 不为零时，可以同时指定 \fIcount\fR 参数。
+\fIcount\fR 的值决定以 \fIinterval\fR 秒为间隔
+生成的报告份数。如果只指定了 \fIinterval\fR
+而没有指定 \fIcount\fR，\fBmpstat\fR 命令将
+持续不断地生成报告。
+
+.SH "选项"
+.TP
+.B \-A
+此选项等价于同时指定 \fB\-n \-u \-I ALL\fR。
+除非命令行上显式设置了相应选项，
+此选项还意味着指定 \fB\-N ALL \-P ALL\fR。
+.TP
+.B \-\-dec={ 0 | 1 | 2 }
+指定使用的小数位数（0 到 2，默认值为 2）。
+.TP
+.B \-H
+同时检测并显示物理热插拔 vCPU 的统计信息。
+.TP
+.BI "\-I { " "keyword" "[,...] | ALL }"
+报告中断统计信息。可用的关键字为
+\fBCPU\fR、\fBSCPU\fR 和 \fBSUM\fR。
+.PP
+.RS
+使用 \fBCPU\fR 关键字时，显示 CPU 每秒接收到的
+每种中断的数量。中断即 \fI/proc/interrupts\fR 文件中
+列出的那些中断。
+.PP
+使用 \fBSCPU\fR 关键字时，显示 CPU 每秒接收到的
+每种软件中断的数量。此选项仅适用于 2.6.31
+及更高版本的内核。软件中断即 \fI/proc/softirqs\fR
+文件中列出的那些中断。
+.PP
+使用 \fBSUM\fR 关键字时，\fBmpstat\fR 命令报告
+每个处理器的中断总数。显示的值如下：
+
+.IP CPU
+处理器编号。关键字 \fBall\fR 表示统计信息
+按所有处理器的平均值计算。
+
+.IP intr/s
+显示 CPU 每秒接收到的中断总数。
+.RE
+.IP
+\fBALL\fR 关键字等价于同时指定上述全部关键字，
+因此会显示所有中断统计信息。
+.TP
+.BI "\-N { " "node_list " "| ALL }"
+指示要报告统计信息的 NUMA 节点。
+\fInode_list\fR 是以逗号分隔的值列表或值范围
+（例如 \fB0,2,4\-7,12\-\fR）。注意，节点 \fBall\fR
+是所有节点的全局平均值。\fBALL\fR 关键字表示
+报告所有节点的统计信息。
+.TP
+.B \-n
+报告基于 NUMA 节点分布的 CPU 汇总统计信息。
+显示的值如下：
+.RS
+.IP NODE
+逻辑 NUMA 节点编号。关键字 \fBall\fR 表示
+统计信息按所有节点的平均值计算。
+.RE
+.IP
+其余所有字段与选项 \fB\-u\fR 显示的字段相同
+（见下文）。
+.TP
+.B \-o JSON
+以 JSON（JavaScript Object Notation）格式显示统计信息。
+JSON 输出的字段顺序未作定义，
+将来可能添加新字段。
+.TP
+.BI "\-P { " "cpu_list " "| ALL }"
+指示要报告统计信息的处理器。
+\fIcpu_list\fR 是以逗号分隔的值列表或值范围
+（例如 \fB0,2,4\-7,12\-\fR）。
+注意，处理器 0 是第一个处理器，
+处理器 \fBall\fR 是所有处理器的全局平均值。
+\fBALL\fR 关键字表示报告所有处理器的统计信息。
+离线的处理器不会显示。
+.TP
+.B \-T
+在 CPU 报告中显示拓扑元素（见下文的 \fB\-u\fR 选项）。
+显示的元素如下：
+.RS
+.IP CORE
+逻辑核心编号。
+.IP SOCK
+逻辑插槽编号。
+.IP NODE
+逻辑 NUMA 节点编号。
+.RE
+.TP
+.B \-u
+报告 CPU 利用率。显示的值如下：
+.RS
+.IP CPU
+处理器编号。关键字 \fIall\fR 表示统计信息
+按所有处理器的平均值计算。
+.IP %usr
+显示在用户层（应用程序）执行时
+发生的 CPU 利用率百分比。
+.IP %nice
+显示以 nice 优先级在用户层执行时
+发生的 CPU 利用率百分比。
+.IP %sys
+显示在系统层（内核）执行时发生的 CPU 利用率百分比。
+注意，这不包括处理硬件中断和软件中断所花的时间。
+.IP %iowait
+显示 CPU 处于空闲状态、且系统存在未完成磁盘 I/O
+请求的时间百分比。
+.IP %irq
+显示 CPU 用于处理硬件中断的时间百分比。
+.IP %soft
+显示 CPU 用于处理软件中断的时间百分比。
+.IP %steal
+显示虚拟 CPU 在 hypervisor 为另一个虚拟处理器
+提供服务时，被迫等待的时间百分比。
+.IP %guest
+显示 CPU 用于运行虚拟处理器的时间百分比。
+.IP %gnice
+显示 CPU 用于运行带 nice 优先级的 guest 的时间百分比。
+.IP %idle
+显示 CPU 处于空闲状态、且系统不存在未完成
+磁盘 I/O 请求的时间百分比。
+.RE
+.TP
+.B \-V
+打印版本号后退出。
+
+.SH "环境变量"
+\fBmpstat\fR 命令会考虑以下环境变量：
+.TP
+.B S_COLORS
+默认情况下，当输出连接到终端时，
+统计信息以彩色显示。用此变量可改变这一设置。
+此变量的可用值为 \fInever\fR、\fIalways\fR 或 \fIauto\fR
+（后者等价于默认设置）。
+.br
+请注意，显示某个值所用的颜色（无论是红色、黄色
+还是其他颜色）本身并不表示存在任何问题，
+它仅用于区分不同的取值范围。
+.TP
+.B S_COLORS_SGR
+指定在终端上显示统计信息时所用的颜色
+和其他属性。其值是以冒号分隔的能力列表，
+默认为 \fBI=32;22:N=34;1:W=35;1:X=31;1:Z=34;22\fR。
+支持的能力如下：
+.RS
+.TP
+.B I=
+CPU 编号的 SGR（Select Graphic Rendition）子串。
+.TP
+.B N=
+非零统计值的 SGR 子串。
+.TP
+.BR "W=" "（或 " "M=" "）"
+百分比值处于 75% 到 90% 范围（或视指标含义，
+处于 10% 到 25% 范围）时的 SGR 子串。
+.TP
+.BR "X=" "（或 " "H=" "）"
+百分比值大于或等于 90%（或视指标含义，
+小于或等于 10%）时的 SGR 子串。
+.TP
+.B Z=
+零值的 SGR 子串。
+.RE
+.TP
+.B S_TIME_FORMAT
+如果此变量存在且其值为 \fBISO\fR，
+则在报告头中打印日期时将忽略当前 locale。
+\fBmpstat\fR 命令将改用 ISO 8601 格式（YYYY-MM-DD）。
+时间戳也将符合 ISO 8601 格式。
+
+.SH "示例"
+.TP
+.B mpstat 2 5
+每隔两秒显示一份所有处理器的全局统计报告，
+共五份。
+.TP
+.B mpstat \-P ALL 2 5
+每隔两秒显示一份所有处理器的统计报告，
+共五份。
+
+.SH "缺陷"
+\fI/proc\fR 文件系统必须已挂载，
+\fBmpstat\fR 命令才能工作。
+
+.SH "文件"
+\fI/proc\fR 包含各种存放系统统计信息的文件。
+
+.SH "作者"
+Sebastien Godard (sysstat <at> orange.fr)
+
+.SH "相关命令"
+.BR "sar" "(1), " "pidstat" "(1), " "iostat" "(1), " "vmstat" "(8)"
+.PP
+.I https://github.com/sysstat/sysstat
+.br
+.I https://sysstat.github.io/
