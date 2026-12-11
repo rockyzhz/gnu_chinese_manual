@@ -1,0 +1,356 @@
+'\" t
+.ll 140
+.\"     Title: nsenter
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "NSENTER" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+nsenter \- 在其它命名空间中运行程序
+.SH "概述"
+.sp
+\fBnsenter\fP [选项] [\fI程序\fP [\fI参数\fP]...]
+.SH "描述"
+.sp
+\fBnsenter\fP 命令在命令行选项（后文有述）所指定的命名空间中执行 \fI程序\fP。
+若未给出 \fI程序\fP，则运行“${SHELL}”（默认 \fI/bin/sh\fP）。
+.sp
+可以进入的命名空间有：
+.sp
+\fB挂载命名空间\fP
+.RS 4
+挂载与卸载文件系统不会影响系统的其余部分，
+除非文件系统被显式标记为共享（用 \fBmount \-\-make\-shared\fP；
+\fBshared\fP 标志见 \fI/proc/self/mountinfo\fP）。
+详见 \fBmount_namespaces\fP(7) 以及 \fBclone\fP(2) 中对
+\fBCLONE_NEWNS\fP 标志的讨论。
+.RE
+.sp
+\fBUTS 命名空间\fP
+.RS 4
+设置主机名或域名不会影响系统的其余部分。
+详见 \fButs_namespaces\fP(7)。
+.RE
+.sp
+\fBIPC 命名空间\fP
+.RS 4
+该进程将拥有独立的命名空间，用于 POSIX 消息队列以及 System V 消息队列、
+信号量集与共享内存段。详见 \fBipc_namespaces\fP(7)。
+.RE
+.sp
+\fB网络命名空间\fP
+.RS 4
+该进程将拥有独立的 IPv4 与 IPv6 协议栈、IP 路由表、防火墙规则、
+\fI/proc/net\fP 与 \fI/sys/class/net\fP 目录树、套接字等。
+详见 \fBnetwork_namespaces\fP(7)。
+.RE
+.sp
+\fBPID 命名空间\fP
+.RS 4
+子进程将拥有一套与 \fBnsenter\fP 进程分离的 PID 到进程的映射。
+若更改 PID 命名空间，\fBnsenter\fP 默认会 fork，
+以便新程序及其子进程共享同一 PID 命名空间并互相可见。
+若使用 \fB\-\-no\-fork\fP，则新程序不经 fork 直接 exec。
+详见 \fBpid_namespaces\fP(7)。
+.RE
+.sp
+\fB用户命名空间\fP
+.RS 4
+该进程将拥有一套独立的 UID、GID 与权能。详见 \fBuser_namespaces\fP(7)。
+.RE
+.sp
+\fBcgroup 命名空间\fP
+.RS 4
+该进程将拥有虚拟化的 \fI/proc/self/cgroup\fP 视图，
+新的 cgroup 挂载将以命名空间的 cgroup 根为根。详见 \fBcgroup_namespaces\fP(7)。
+.RE
+.sp
+\fB时间命名空间\fP
+.RS 4
+该进程可以对 \fBCLOCK_MONOTONIC\fP 与/或 \fBCLOCK_BOOTTIME\fP
+持有独立的视图，可用 \fI/proc/self/timens_offsets\fP 修改。
+详见 \fBtime_namespaces\fP(7)。
+.RE
+.SH "选项"
+.sp
+下文与命名空间相关的若干选项都接受一个可选的 \fI文件\fP 参数。
+它应当是 \fBnamespaces\fP(7) 中描述的 \fI/proc/[pid]/ns/*\fP 文件之一，
+或者是在其中某个文件上创建的绑定挂载的路径名。
+.sp
+\fB\-a\fP, \fB\-\-all\fP
+.RS 4
+按默认的 \fI/proc/[pid]/ns/*\fP 命名空间路径进入目标进程的所有命名空间。
+目标进程命名空间的默认路径可被针对具体命名空间的选项覆盖
+（例如 \fB\-\-all \-\-mount\fP=[\fI路径\fP]）。
+.sp
+若用户命名空间与调用者当前的用户命名空间相同，则忽略该用户命名空间。
+这可以防止已放弃权能的调用者通过 setns() 重新获得这些权能。
+详见 \fBsetns\fP(2)。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-target\fP \fIPID\fP
+.RS 4
+指定要从其获取上下文的目标进程。\fIPID\fP 所指定的上下文路径有：
+.sp
+\fI/proc/PID/ns/mnt\fP
+.RS 4
+挂载命名空间
+.RE
+.sp
+\fI/proc/PID/ns/uts\fP
+.RS 4
+UTS 命名空间
+.RE
+.sp
+\fI/proc/PID/ns/ipc\fP
+.RS 4
+IPC 命名空间
+.RE
+.sp
+\fI/proc/PID/ns/net\fP
+.RS 4
+网络命名空间
+.RE
+.sp
+\fI/proc/PID/ns/pid\fP
+.RS 4
+PID 命名空间
+.RE
+.sp
+\fI/proc/PID/ns/user\fP
+.RS 4
+用户命名空间
+.RE
+.sp
+\fI/proc/PID/ns/cgroup\fP
+.RS 4
+cgroup 命名空间
+.RE
+.sp
+\fI/proc/PID/ns/time\fP
+.RS 4
+时间命名空间
+.RE
+.sp
+\fI/proc/PID/root\fP
+.RS 4
+根目录
+.RE
+.sp
+\fI/proc/PID/cwd\fP
+.RS 4
+工作目录
+.RE
+.RE
+.sp
+\fB\-m\fP, \fB\-\-mount\fP[\fB=\fP\fI文件\fP]
+.RS 4
+进入挂载命名空间。若未指定文件，则进入目标进程的挂载命名空间。
+若指定了 \fI文件\fP，则进入该文件所指定的挂载命名空间。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-uts\fP[\fB=\fP\fI文件\fP]
+.RS 4
+进入 UTS 命名空间。若未指定文件，则进入目标进程的 UTS 命名空间。
+若指定了 \fI文件\fP，则进入该文件所指定的 UTS 命名空间。
+.RE
+.sp
+\fB\-i\fP, \fB\-\-ipc\fP[\fB=\fP\fI文件\fP]
+.RS 4
+进入 IPC 命名空间。若未指定文件，则进入目标进程的 IPC 命名空间。
+若指定了 \fI文件\fP，则进入该文件所指定的 IPC 命名空间。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-net\fP[\fB=\fP\fI文件\fP]
+.RS 4
+进入网络命名空间。若未指定文件，则进入目标进程的网络命名空间。
+若指定了 \fI文件\fP，则进入该文件所指定的网络命名空间。
+.RE
+.sp
+\fB\-N\fP, \fB\-\-net\-socket\fP \fIFD\fP
+.RS 4
+进入目标进程该套接字的网络命名空间。需要同时用 \fB\-\-target\fP 指定进程。
+自 Linux 5.6 起受支持。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-pid\fP[\fB=\fP\fI文件\fP]
+.RS 4
+进入 PID 命名空间。若未指定文件，则进入目标进程的 PID 命名空间。
+若指定了 \fI文件\fP，则进入该文件所指定的 PID 命名空间。
+.RE
+.sp
+\fB\-U\fP, \fB\-\-user\fP[\fB=\fP\fI文件\fP]
+.RS 4
+进入用户命名空间。若未指定文件，则进入目标进程的用户命名空间。
+若指定了 \fI文件\fP，则进入该文件所指定的用户命名空间。
+另见 \fB\-\-setuid\fP 与 \fB\-\-setgid\fP 选项。
+.RE
+.sp
+\fB\-\-user\-parent\fP
+.RS 4
+进入上级用户命名空间。
+上级用户命名空间将从其它任一已启用的命名空间中获取。
+若与 \fB\-\-user\fP 选项一起使用，
+则上级用户命名空间将从该用户命名空间获取并取代它。
+.RE
+.sp
+\fB\-C\fP, \fB\-\-cgroup\fP[\fB=\fP\fI文件\fP]
+.RS 4
+进入 cgroup 命名空间。若未指定文件，则进入目标进程的 cgroup 命名空间。
+若指定了 \fI文件\fP，则进入该文件所指定的 cgroup 命名空间。
+.RE
+.sp
+\fB\-T\fP, \fB\-\-time\fP[\fB=\fP\fI文件\fP]
+.RS 4
+进入时间命名空间。若未指定文件，则进入目标进程的时间命名空间。
+若指定了 \fI文件\fP，则进入该文件所指定的时间命名空间。
+.RE
+.sp
+\fB\-G\fP, \fB\-\-setgid\fP \fIGID\fP
+.RS 4
+设置在所进入的命名空间中使用的组 ID，并丢弃附加组。
+\fBnsenter\fP 对用户命名空间总是设置 GID，默认值为 \fB0\fP。
+若参数为“follow”，则使用目标进程的 GID。
+.RE
+.sp
+\fB\-S\fP, \fB\-\-setuid\fP \fIUID\fP
+.RS 4
+设置在所进入的命名空间中使用的用户 ID。
+\fBnsenter\fP 对用户命名空间总是设置 UID，默认值为 \fB0\fP。
+若参数为“follow”，则使用目标进程的 UID。
+.RE
+.sp
+\fB\-\-keep\-caps\fP
+.RS 4
+给出 \fB\-\-user\fP 选项时，确保在用户命名空间中被授予的权能保留到子进程中。
+.RE
+.sp
+\fB\-\-preserve\-credentials\fP
+.RS 4
+进入用户命名空间时不修改 UID 与 GID。
+默认行为是丢弃附加组并把 GID 与 UID 设为 \fB0\fP。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-root\fP[\fB=\fP\fI目录\fP]
+.RS 4
+设置根目录。若未指定目录，则把根目录设为目标进程的根目录。
+若指定了目录，则把根目录设为该目录。
+指定的 \fI目录\fP 在切换到所请求的命名空间之前就会被打开。
+.RE
+.sp
+\fB\-w\fP, \fB\-\-wd\fP[\fB=\fP\fI目录\fP]
+.RS 4
+设置工作目录。若未指定目录，则把工作目录设为目标进程的工作目录。
+若指定了目录，则把工作目录设为该目录。
+指定的 \fI目录\fP 在切换到所请求的命名空间之前就会被打开，
+这意味着该目录充当通往当前命名空间的“隧道”。另见 \fB\-\-wdns\fP。
+.RE
+.sp
+\fB\-W\fP, \fB\-\-wdns\fP[\fB=\fP\fI目录\fP]
+.RS 4
+设置工作目录。该 \fI目录\fP 在切换到所请求的命名空间之后、
+并且在 \fBchroot\fP(2) 调用之后才被打开。
+选项 \fB\-\-wd\fP 与 \fB\-\-wdns\fP 互斥。
+.RE
+.sp
+\fB\-e\fP, \fB\-\-env\fP
+.RS 4
+把目标进程的环境变量传给正在创建的新进程。
+若未给出本选项，则环境变量与当前命名空间中的保持不变。
+.RE
+.sp
+\fB\-F\fP, \fB\-\-no\-fork\fP
+.RS 4
+在执行指定程序之前不 fork。默认情况下，进入 PID 命名空间时，
+\fBnsenter\fP 会先调用 \fBfork\fP 再调用 \fBexec\fP，
+以便任何子进程也处于新进入的 PID 命名空间中。
+.RE
+.sp
+\fB\-Z\fP, \fB\-\-follow\-context\fP
+.RS 4
+按 \fB\-\-target\fP 所指定的已在运行的进程，设置用于执行新进程的
+SELinux 安全上下文。（util\-linux 必须以 SELinux 支持编译，否则本选项不可用。）
+.RE
+.sp
+\fB\-c\fP, \fB\-\-join\-cgroup\fP
+.RS 4
+把启动的进程加入目标进程所属的 cgroup。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "示例"
+.sp
+要查看 PID 为 1 的进程所属命名空间的联机帮助页信息，可使用：
+.sp
+.RS 4
+.nf
+.fam C
+$ \fBnsenter \-\-target 1 \-\-mount \-\-uts \-\-ipc \-\-net \-\-pid \-\-user \-\-cgroup \-\-time cat /proc/1/cgroup\fP
+.fam
+.fi
+.RE
+.sp
+要进入某进程的命名空间以排障，可使用：
+.sp
+.RS 4
+.nf
+.fam C
+$ \fBnsenter \-\-target 1 \-\-mount \-\-uts \-\-ipc \-\-net \-\-pid \-\-fork \-\-user \-\-preserve\-credentials bash\fP
+.fam
+.fi
+.RE
+.SH "作者"
+.sp
+.MTO "pmoore\(atredhat.com" "Paul Moore" ""
+.SH "相关命令"
+.sp
+\fBbash\fP(1),
+\fBip\fP(8),
+\fBps\fP(1),
+\fButs\fP(2),
+\fBlock\fP(2),
+\fBsysfs\fP(5),
+\fBsetns\fP(2),
+\fBnamespaces\fP(7),
+\fBuyield\fP(2),
+\fBmount\fP(8),
+\fBunshare\fP(1)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBnsenter\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
