@@ -1,0 +1,194 @@
+'\" t
+.ll 140
+.\"     Title: fstrim
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "FSTRIM" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+fstrim \- 丢弃已挂载文件系统上未使用的块
+.SH "概述"
+.sp
+\fBfstrim\fP [\fB\-v\fP] [\fB\-o\fP \fI偏移\fP] [\fB\-l\fP \fI长度\fP] [\fB\-m\fP \fI最小尺寸\fP] \fB\-A\fP|\fB\-a\fP|\fI挂载点\fP
+.SH "描述"
+.sp
+\fBfstrim\fP 用于在已挂载的文件系统上丢弃（或“修剪”）未被文件系统使用的块。
+这对固态硬盘（SSD）与精简置备存储很有用。
+.sp
+默认情况下，\fBfstrim\fP 会丢弃文件系统中所有未使用的块。
+可以用选项按范围或尺寸修改该行为，详见下文。
+.sp
+\fI挂载点\fP 参数是文件系统挂载所在目录的路径名；未指定
+\fB\-A\fP、\fB\-a\fP、\fB\-\-fstab\fP 或 \fB\-\-all\fP 时它是必需的。
+.sp
+频繁运行 \fBfstrim\fP，甚至使用 \fBmount \-o discard\fP，
+可能对劣质 SSD 设备的寿命有负面影响。对多数桌面与服务器系统，
+一周修剪一次的频率就足够了。注意并非所有设备都支持排队修剪，
+因此每条修剪命令都会给当时可能正在使用该磁盘的其它操作带来性能损失。
+.SH "选项"
+.sp
+\fI偏移\fP、\fI长度\fP 与 \fI最小尺寸\fP 参数后面可以跟乘法后缀
+KiB（=1024）、MiB（=1024*1024），以及 GiB、TiB、PiB、EiB、ZiB 与 YiB
+（“iB”可以省略，例如“K”与“KiB”含义相同）；
+也可以跟 KB（=1000）、MB（=1000*1000），以及 GB、TB、PB、EB、ZB 与 YB。
+.sp
+\fB\-A\fP, \fB\-\-fstab\fP
+.RS 4
+修剪 \fI/etc/fstab\fP 中提到的、位于支持丢弃操作的设备上的所有已挂载文件系统。
+若文件中缺少根文件系统，则从内核命令行确定。
+给出的其它选项（例如 \fB\-\-offset\fP、\fB\-\-length\fP 与 \fB\-\-minimum\fP）
+会作用于所有这些设备。来自不支持丢弃操作的文件系统、只读设备、autofs
+以及只读文件系统的错误会被悄悄忽略。
+带“X\-fstrim.notrim”挂载选项的文件系统会被跳过。
+.RE
+.sp
+\fB\-a\fP, \fB\-\-all\fP
+.RS 4
+修剪位于支持丢弃操作的设备上的所有已挂载文件系统。
+给出的其它选项（例如 \fB\-\-offset\fP、\fB\-\-length\fP 与 \fB\-\-minimum\fP）
+会作用于所有这些设备。来自不支持丢弃操作的文件系统、只读设备
+以及只读文件系统的错误会被悄悄忽略。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-dry\-run\fP
+.RS 4
+除实际调用 \fBFITRIM\fP ioctl 之外，其余事情都做。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-offset\fP \fI偏移\fP
+.RS 4
+从文件系统中的该字节偏移开始搜索要丢弃的空闲块。
+默认值为零，即从文件系统开头开始。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-length\fP \fI长度\fP
+.RS 4
+（从起点之后）搜索要丢弃的空闲块的字节数。
+若指定值超出文件系统末尾，\fBfstrim\fP 会在文件系统尺寸边界处停止。
+默认一直延伸到文件系统末尾。
+.RE
+.sp
+\fB\-I\fP, \fB\-\-listed\-in\fP \fI列表\fP
+.RS 4
+指定以冒号分隔的 fstab 或内核 mountinfo 格式的文件列表。
+所有缺失或为空的文件都会被悄悄忽略。对 \fI列表\fP 的求值在第一个非空文件后停止。
+例如：
+.sp
+\fB\-\-listed\-in /etc/fstab:/proc/self/mountinfo\fP。
+.sp
+fstab 中带“X\-fstrim.notrim”挂载选项的文件系统会被跳过。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-minimum\fP \fI最小尺寸\fP
+.RS 4
+要丢弃的最小连续空闲区间，单位为字节。
+（该值在内部会向上取整为文件系统块大小的整数倍。）
+小于该值的空闲区间会被忽略；若该值小于设备的最小值，
+\fBfstrim\fP 会调整最小值，并把结果（fstrim_range.minlen）回报给用户空间。
+对空闲空间碎片严重的文件系统，增大该值能让 \fBfstrim\fP 操作更快完成，
+不过并非所有块都会被丢弃。默认值为零，即丢弃每一个空闲块。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-types\fP \fI列表\fP
+.RS 4
+与 \fB\-\-all\fP 或 \fB\-\-fstab\fP 一起使用时，指定允许或禁止的文件系统类型。
+\fI列表\fP 是以逗号分隔的文件系统名称列表。
+\fI列表\fP 遵循 \fBmount \-t\fP 求值类型模式的方式。
+只允许指定的文件系统类型。若列表以“no”为前缀，
+则禁止所有指定的类型；若某个文件系统以“no”为前缀，则禁止该文件系统。
+不使用本选项时，允许所有文件系统（“autofs”除外）。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+详细模式。使用本选项时，\fBfstrim\fP 会输出从文件系统沿块堆栈向下
+传给设备的、可供丢弃的字节数。从存储设备角度看，这个数字是最大可丢弃量，
+因为重复调用 \fIFITRIM\fP ioctl 会反复发送同样的扇区去丢弃。
+.sp
+\fBfstrim\fP 每次都会报告相同的潜在可丢弃字节数，但存储设备实际丢弃的
+只是两次丢弃之间被写过的扇区。此外，内核块层保留调整丢弃范围的权利，
+以适应 RAID 条带几何、LVM 配置中不支持修剪的设备等。
+这些缩减不会反映在 fstrim_range.len（即 \fB\-\-length\fP 选项）中。
+.RE
+.sp
+\fB\-\-quiet\-unsupported\fP
+.RS 4
+当修剪操作（ioctl）不受支持时抑制错误消息。
+本选项用于 \fBsystemd\fP 服务文件或 \fBcron\fP(8) 脚本中，
+以隐藏已知问题导致的警告，例如 NTFS 驱动在设备以只读方式挂载时报
+\fIBad file descriptor\fP，或文件系统缺少对 \fIFITRIM\fP ioctl 调用的支持。
+本选项还会在 \fBfstrim\fP 命令行上指定了不受支持的文件系统时清理退出状态。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "退出状态"
+.sp
+\fB0\fP
+.RS 4
+成功
+.RE
+.sp
+\fB1\fP
+.RS 4
+失败
+.RE
+.sp
+\fB32\fP
+.RS 4
+全部失败
+.RE
+.sp
+\fB64\fP
+.RS 4
+部分文件系统的丢弃成功，部分失败
+.RE
+.sp
+命令 \fBfstrim \-\-all\fP 返回 0（全部成功）、32（全部失败）
+或 64（部分失败、部分成功）。
+.SH "作者"
+.sp
+.MTO "lczerner\(atredhat.com" "Lukas Czerner" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+\fBblkdiscard\fP(8),
+\fBmount\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBfstrim\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
