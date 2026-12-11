@@ -1,0 +1,307 @@
+'\" t
+.\"     Title: perf-script-perl
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: English
+.\"
+.ll 140
+.TH PERF-SCRIPT-PERL "9" "12/02/2026" "perf" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+perf-script-perl \- 用 Perl 脚本处理跟踪数据
+.SH "概要"
+.sp
+.nf
+\fIperf script\fR [\-s [Perl]:script[\&.pl] ]
+.fi
+.SH "描述"
+.PP
+这个 perf script 选项用于使用 perf 内置的 Perl 解释器处理
+perf script 数据。它读取并处理输入文件，并显示给定的
+Perl 脚本（如果有的话）所实现的跟踪分析结果。
+.SH "入门脚本"
+.PP
+你可以在已有的 perf\&.data 跟踪文件所在的目录中运行
+\fIperf script \-g perl\fR，这样就不必再读本文档的其余部分了。
+它会生成一个入门脚本，其中包含跟踪文件中每种事件类型的处理函数；
+该脚本只是把跟踪文件中每个事件的每个可用字段都打印出来。
+.PP
+你也可以查看 ~/libexec/perf\-core/scripts/perl 中现有的脚本，
+它们是典型的示例，展示了如何做汇总事件数据、打印结果之类的基本事情。
+另外，check\-perf\-script\&.pl 脚本虽然其结果本身并不有趣，
+但它试图演练所有主要的脚本功能。
+.SH "事件处理函数"
+.PP
+当 perf script 使用跟踪脚本调用时，跟踪中的每个事件都会调用一个
+用户定义的\fI处理函数\fR。如果某种事件类型没有定义处理函数，
+该事件就会被忽略（或者传递给 \fItrace_unhandled\fR 函数，见下文），
+然后处理下一个事件。
+.PP
+事件的大多数字段值都作为参数传递给处理函数；少数不太常见的字段则不是——
+这些字段可以通过回调 perf 可执行文件来获得（见下文）。
+.PP
+举例来说，下面的 perf record 命令可以用来记录系统中的所有
+sched_wakeup 事件：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# perf record \-a \-e sched:sched_wakeup
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+打算用脚本处理的跟踪应当使用上面的选项记录：用 \-a 启用全系统采集。
+.PP
+sched_wakeup 事件的格式文件定义了以下字段
+（见 /sys/kernel/tracing/events/sched/sched_wakeup/format）：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+ format:
+        field:unsigned short common_type;
+        field:unsigned char common_flags;
+        field:unsigned char common_preempt_count;
+        field:int common_pid;
+
+        field:char comm[TASK_COMM_LEN];
+        field:pid_t pid;
+        field:int prio;
+        field:int success;
+        field:int target_cpu;
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这个事件的处理函数可以定义为：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+sub sched::sched_wakeup
+{
+   my ($event_name, $context, $common_cpu, $common_secs,
+       $common_nsecs, $common_pid, $common_comm,
+       $comm, $pid, $prio, $success, $target_cpu) = @_;
+}
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+处理函数的形式为 subsystem::event_name。
+.PP
+处理函数参数列表中的 $common_* 参数是传递给所有事件处理函数的一组参数；
+其中有些字段对应格式文件中的 common_* 字段，但有些是合成出来的，
+还有些 common_* 字段不够通用，不会作为参数传递给每个事件，
+不过它们可以作为库函数使用。
+.PP
+下面是对每个不变事件参数的简要说明：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$event_name                事件的名称（文本形式）
+$context                   回调 perf 时使用的不透明「cookie」
+$common_cpu                事件发生的 cpu
+$common_secs               事件时间戳的秒部分
+$common_nsecs              事件时间戳的纳秒部分
+$common_pid                当前任务的 pid
+$common_comm               当前进程的名称
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+事件格式文件中剩下的所有字段都有同名的处理函数参数与之对应，
+从上面的例子中就可以看到。
+.PP
+以上内容提供了直接访问跟踪中每个事件的每个字段所需的基本知识，
+这涵盖了编写一个有用的跟踪脚本所需要知道的 90% 的内容。
+下面的章节介绍其余部分。
+.SH "脚本结构"
+.PP
+每个 perf script Perl 脚本都应该以设置 Perl 模块搜索路径并
+「use」几个支持模块开头（模块说明见下文）：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+ use lib "$ENV{\*(AqPERF_EXEC_PATH\*(Aq}/scripts/perl/Perf\-Trace\-Util/lib";
+ use lib "\&./Perf\-Trace\-Util/lib";
+ use Perf::Trace::Core;
+ use Perf::Trace::Context;
+ use Perf::Trace::Util;
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+脚本的其余部分可以按任意顺序包含处理函数和支持函数。
+.PP
+除了上面讨论的事件处理函数之外，每个脚本还可以实现一组可选函数：
+.PP
+\fBtrace_begin\fR 如果已定义，会在任何事件处理之前被调用，
+给脚本一个执行设置任务的机会：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+ sub trace_begin
+ {
+ }
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBtrace_end\fR 如果已定义，会在所有事件都处理完之后被调用，
+给脚本一个执行脚本结束任务的机会，例如显示结果：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+sub trace_end
+{
+}
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBtrace_unhandled\fR 如果已定义，会为任何没有显式定义处理函数的事件调用。
+标准的一组公共参数会传递给它：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+sub trace_unhandled
+{
+    my ($event_name, $context, $common_cpu, $common_secs,
+        $common_nsecs, $common_pid, $common_comm) = @_;
+}
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+下面的章节介绍每个可用的内置 perf script Perl 模块及其相关函数。
+.SH "可用的模块与函数"
+.PP
+下面的章节介绍通过各个 Perf::Trace::* Perl 模块可用的函数和变量。
+要使用某个模块中的函数和变量，把对应的
+\fIuse Perf::Trace::XXX\fR 行加入你的 perf script 脚本即可。
+.SS "Perf::Trace::Core 模块"
+.PP
+这些函数为用户脚本提供一些基本功能。
+.PP
+\fBflag_str\fR 和 \fBsymbol_str\fR 函数为标志字段和符号字段提供
+人类可读的字符串。它们对应于从事件格式文件的
+\fIprint fmt\fR 字段解析出的字符串和值：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+flag_str($event_name, $field_name, $field_value) \- 返回事件 $event_name 的标志字段 $field_name 对应于 $field_value 的字符串表示
+symbol_str($event_name, $field_name, $field_value) \- 返回事件 $event_name 的符号字段 $field_name 对应于 $field_value 的字符串表示
+.fi
+.if n \{\
+.RE
+.\}
+.SS "Perf::Trace::Context 模块"
+.PP
+事件格式文件中的一些\fI公共\fR字段并不那么公共，
+但仍然需要让用户脚本能够访问。
+.PP
+Perf::Trace::Context 定义了一组函数，可用于在当前事件的上下文中访问这些数据。
+每个函数都期望传入一个 $context 变量，
+它与传递给每个事件处理函数的第二个参数 $context 相同。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+common_pc($context) \- 返回当前事件的 common_preempt 计数
+common_flags($context) \- 返回当前事件的 common_flags
+common_lock_depth($context) \- 返回当前事件的 common_lock_depth
+.fi
+.if n \{\
+.RE
+.\}
+.SS "Perf::Trace::Util 模块"
+.PP
+供 perf script 使用的各种实用函数：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+nsecs($secs, $nsecs) \- 根据 secs/nsecs 对返回总纳秒数
+nsecs_secs($nsecs) \- 根据纳秒数返回整秒部分
+nsecs_nsecs($nsecs) \- 根据纳秒数返回纳秒余数
+nsecs_str($nsecs) \- 返回 secs\&.nsecs 形式的可打印字符串
+avg($total, $n) \- 根据总和与值的总个数返回平均值
+.fi
+.if n \{\
+.RE
+.\}
+.SH "参见"
+.PP
+\fBperf-script\fR(1)
