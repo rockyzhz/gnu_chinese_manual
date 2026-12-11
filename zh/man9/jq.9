@@ -1,0 +1,3847 @@
+.ll 140
+.TH JQ "9" "May 2025" "" "用户命令"
+.SH "名称"
+\fBjq\fR \- 命令行 JSON 处理器
+.SH "概述"
+\fBjq\fR [\fIoptions\fR\.\.\.] \fIfilter\fR [\fIfiles\fR\.\.\.]
+.PP
+\fBjq\fR 可以以多种方式转换 JSON，例如选择、迭代、归约，
+以及对 JSON 文档进行各种其他处理。例如，运行命令
+\fBjq \'map(\.price) | add\'\fR 将以 JSON 对象数组作为输入，
+并返回其 "price" 字段之和。
+.PP
+\fBjq\fR 也可以接受文本输入，但默认情况下，\fBjq\fR 从
+\fBstdin\fR 读取 JSON 实体流（包括数字和其他字面量）。
+空白仅用于分隔诸如 1 与 2、true 与 false 之类的实体。
+也可以指定一个或多个 \fIfiles\fR，此时 \fBjq\fR 将改从
+这些文件读取输入。
+.PP
+\fIoptions\fR 在 [调用 jq] 一节中说明；它们主要涉及输入
+和输出的格式。\fIfilter\fR 用 jq 语言编写，规定如何转换
+输入文件或文档。
+.SH "过滤器"
+jq 程序就是一个“过滤器”：它接收一个输入，并产生一个输出。
+有许多内置过滤器，可用于提取对象的某个字段、将数字转换为
+字符串，或完成各种其他标准任务。
+.PP
+过滤器可以以多种方式组合——可以将一个过滤器的输出通过
+管道传给另一个过滤器，也可以将一个过滤器的输出收集到
+一个数组中。
+.PP
+有些过滤器会产生多个结果，例如有一个过滤器会产生其输入
+数组的全部元素。将该过滤器通过管道传给第二个过滤器，
+会对数组的每个元素各运行一次第二个过滤器。一般而言，
+在其他语言中需要用循环和迭代完成的事情，在 jq 中只需
+将过滤器拼接在一起即可完成。
+.PP
+务必记住，每个过滤器都有一个输入和一个输出。即使是
+"hello" 或 42 之类的字面量也是过滤器——它们接收一个输入，
+但总是产生相同的字面量作为输出。组合两个过滤器的运算
+（例如加法）通常将同一输入同时传给两者，并组合其结果。
+因此，可以将求平均值的过滤器实现为 \fBadd / length\fR
+——将输入数组同时传给 \fBadd\fR 过滤器和 \fBlength\fR
+过滤器，然后执行除法。
+.PP
+不过这扯远了。:) 让我们从更简单的开始：
+.SH "调用 jq"
+jq 过滤器运行在 JSON 数据流上。jq 的输入被解析为一串以
+空白分隔的 JSON 值，并逐个通过所提供的过滤器。过滤器的
+输出（一个或多个）以换行分隔的 JSON 数据序列形式写入
+标准输出。
+.PP
+最简单也最常见的过滤器（即 jq 程序）是 \fB\.\fR，它是恒等
+运算符，将 jq 处理器的输入复制到输出流。由于 jq 处理器的
+默认行为是从输入流读取 JSON 文本并美化打印输出，
+\fB\.\fR 程序的主要用途是验证并美化打印输入。jq 编程语言
+相当丰富，所能做的远不止验证和美化打印。
+.PP
+注意：务必留意 shell 的引用规则。一般而言，最好始终引用
+jq 程序（在 Unix shell 中用单引号），因为对 jq 有特殊含义
+的字符太多，其中许多同时也是 shell 的元字符。例如，
+\fBjq "foo"\fR 在大多数 Unix shell 中会失败，因为它等同于
+\fBjq foo\fR，而后者通常会失败，因为
+\fBfoo is not defined\fR（foo 未定义）。使用 Windows 命令
+shell（cmd.exe）时，若在命令行上给出 jq 程序（而非使用
+\fB\-f program\-file\fR 选项），最好用双引号将其括起来，
+但此时 jq 程序中的双引号需要用反斜杠转义。使用 Powershell
+（\fBpowershell\.exe\fR）或 Powershell Core
+（\fBpwsh\fR/\fBpwsh\.exe\fR）时，用单引号括起 jq 程序，
+并在 jq 程序内部对双引号使用反斜杠转义（\fB\e"\fR）。
+.IP "\(bu" 4
+Unix shell：\fBjq \'\.["foo"]\'\fR
+.IP "\(bu" 4
+Powershell：\fBjq \'\.[\e"foo\e"]\'\fR
+.IP "\(bu" 4
+Windows 命令 shell：\fBjq "\.[\e"foo\e"]"\fR
+.IP "" 0
+.PP
+注意：jq 允许用户自定义函数，但每个 jq 程序都必须有一个
+顶层表达式。
+.PP
+可以使用一些命令行选项来影响 jq 读取和写入输入与输出的
+方式：
+.TP
+\fB\-\-null\-input\fR / \fB\-n\fR:
+.IP
+完全不读取任何输入。改为使用 \fBnull\fR 作为输入运行一次
+过滤器。当把 jq 用作简单的计算器，或从零构造 JSON 数据时，
+这很有用。
+.TP
+\fB\-\-raw\-input\fR / \fB\-R\fR:
+.IP
+不将输入解析为 JSON。改为将每一行文本作为字符串传给
+过滤器。若与 \fB\-\-slurp\fR 结合，则将整个输入作为单个
+长字符串传给过滤器。
+.TP
+\fB\-\-slurp\fR / \fB\-s\fR:
+.IP
+不为输入中的每个 JSON 对象各运行一次过滤器，而是将整个
+输入流读入一个大数组，并只运行一次过滤器。
+.TP
+\fB\-\-compact\-output\fR / \fB\-c\fR:
+.IP
+默认情况下，jq 会美化打印 JSON 输出。使用此选项将产生更
+紧凑的输出，即将每个 JSON 对象放在单行中。
+.TP
+\fB\-\-raw\-output\fR / \fB\-r\fR:
+.IP
+使用此选项时，若过滤器的结果是字符串，则将其直接写入
+标准输出，而不是格式化为带引号的 JSON 字符串。这对于让
+jq 过滤器与非 JSON 系统通信很有用。
+.TP
+\fB\-\-raw\-output0\fR:
+.IP
+与 \fB\-r\fR 类似，但 jq 在每个输出后打印 NUL 而非换行符。
+当要输出的值可能包含换行符时，这很有用。当输出值包含
+NUL 时，jq 以非零退出码退出。
+.TP
+\fB\-\-join\-output\fR / \fB\-j\fR:
+.IP
+与 \fB\-r\fR 类似，但 jq 不在每个输出后打印换行符。
+.TP
+\fB\-\-ascii\-output\fR / \fB\-a\fR:
+.IP
+jq 通常以 UTF\-8 输出非 ASCII 的 Unicode 码点，即使输入
+将它们指定为转义序列（例如 "\eu03bc"）。使用此选项，
+可以强制 jq 产生纯 ASCII 输出，将每个非 ASCII 字符替换
+为等价的转义序列。
+.TP
+\fB\-\-sort\-keys\fR / \fB\-S\fR:
+.IP
+按排序后的键顺序输出每个对象的字段。
+.TP
+\fB\-\-color\-output\fR / \fB\-C\fR 和 \fB\-\-monochrome\-output\fR / \fB\-M\fR:
+.IP
+默认情况下，jq 在写入终端时输出带颜色的 JSON。可以使用
+\fB\-C\fR 强制其即使在写入管道或文件时也产生颜色，并用
+\fB\-M\fR 禁用颜色。当环境变量 \fBNO_COLOR\fR 非空时，
+jq 默认禁用彩色输出，但可以用 \fB\-C\fR 启用它。
+.IP
+颜色可以用环境变量 \fBJQ_COLORS\fR 配置（见下文）。
+.TP
+\fB\-\-tab\fR:
+.IP
+每个缩进级别使用一个制表符，而不是两个空格。
+.TP
+\fB\-\-indent n\fR:
+.IP
+使用给定数目的空格（不超过 7 个）进行缩进。
+.TP
+\fB\-\-unbuffered\fR:
+.IP
+在每个 JSON 对象打印后刷新输出（当将缓慢的数据源通过
+管道传给 jq，并将 jq 的输出通过管道传往别处时，这很有用）。
+.TP
+\fB\-\-stream\fR:
+.IP
+以流式方式解析输入，输出由路径和叶子值（标量以及空数组
+或空对象）组成的数组。例如，\fB"a"\fR 变为
+\fB[[],"a"]\fR，而 \fB[[],"a",["b"]]\fR 变为
+\fB[[0],[]]\fR、\fB[[1],"a"]\fR 和 \fB[[2,0],"b"]\fR。
+.IP
+这对于处理非常大的输入很有用。将此选项与过滤以及
+\fBreduce\fR 和 \fBforeach\fR 语法结合使用，可以增量地
+归约大型输入。
+.TP
+\fB\-\-stream\-errors\fR:
+.IP
+与 \fB\-\-stream\fR 类似，但无效的 JSON 输入会产生数组值，
+其第一个元素是错误，第二个元素是路径。例如，
+\fB["a",n]\fR 产生
+\fB["Invalid literal at line 1, column 7",[1]]\fR。
+.IP
+此选项隐含 \fB\-\-stream\fR。仅使用 \fB\-\-stream\fR 而不
+使用 \fB\-\-stream\-errors\fR 时，无效的 JSON 输入不产生
+错误值。
+.TP
+\fB\-\-seq\fR:
+.IP
+使用 \fBapplication/json\-seq\fR MIME 类型方案来分隔 jq
+输入和输出中的 JSON 文本。这意味着在输出时，每个值之前
+打印一个 ASCII RS（记录分隔符）字符，每个输出之后打印
+一个 ASCII LF（换行符）。解析失败的输入 JSON 文本会被
+忽略（但会发出警告），并丢弃其后直至下一个 RS 为止的
+所有输入。此模式也解析未使用 \fB\-\-seq\fR 选项的 jq 的
+输出。
+.TP
+\fB\-f\fR / \fB\-\-from\-file\fR:
+.IP
+从文件而非命令行读取过滤器，类似于 awk 的 \-f 选项。
+这会使过滤器参数被解释为文件名，而不是程序的源代码。
+.TP
+\fB\-L directory\fR / \fB\-\-library\-path directory\fR:
+.IP
+将 \fBdirectory\fR 前置到模块的搜索列表中。若使用此选项，
+则不使用任何内置搜索列表。参见下文关于模块的一节。
+.TP
+\fB\-\-arg name value\fR:
+.IP
+此选项将一个值作为预定义变量传给 jq 程序。若使用
+\fB\-\-arg foo bar\fR 运行 jq，则程序中可用 \fB$foo\fR，
+其值为 \fB"bar"\fR。注意，\fBvalue\fR 将被视为字符串，
+因此 \fB\-\-arg foo 123\fR 会将 \fB$foo\fR 绑定到
+\fB"123"\fR。
+.IP
+命名参数也可以在 jq 程序中以 \fB$ARGS\.named\fR 的形式
+使用。当名称不是有效的标识符时，这是访问它的唯一方式。
+.TP
+\fB\-\-argjson name JSON\-text\fR:
+.IP
+此选项将一个 JSON 编码的值作为预定义变量传给 jq 程序。
+若使用 \fB\-\-argjson foo 123\fR 运行 jq，则程序中可用
+\fB$foo\fR，其值为 \fB123\fR。
+.TP
+\fB\-\-slurpfile variable\-name filename\fR:
+.IP
+此选项读取命名文件中的全部 JSON 文本，并将解析后的 JSON
+值数组绑定到给定的全局变量。若使用
+\fB\-\-slurpfile foo bar\fR 运行 jq，则程序中可用
+\fB$foo\fR，它是一个数组，其元素与名为 \fBbar\fR 的文件
+中的文本相对应。
+.TP
+\fB\-\-rawfile variable\-name filename\fR:
+.IP
+此选项读入命名文件，并将其内容绑定到给定的全局变量。
+若使用 \fB\-\-rawfile foo bar\fR 运行 jq，则程序中可用
+\fB$foo\fR，它是一个字符串，其内容即名为 \fBbar\fR 的
+文件中的文本。
+.TP
+\fB\-\-args\fR:
+.IP
+其余参数是位置字符串参数。它们在 jq 程序中以
+\fB$ARGS\.positional[]\fR 的形式可用。
+.TP
+\fB\-\-jsonargs\fR:
+.IP
+其余参数是位置 JSON 文本参数。它们在 jq 程序中以
+\fB$ARGS\.positional[]\fR 的形式可用。
+.TP
+\fB\-\-exit\-status\fR / \fB\-e\fR:
+.IP
+将 jq 的退出状态设置为：若最后一个输出值既不是
+\fBfalse\fR 也不是 \fBnull\fR，则为 0；若最后一个输出值
+是 \fBfalse\fR 或 \fBnull\fR，则为 1；若从未产生有效的
+结果，则为 4。通常，若存在任何用法问题或系统错误，jq
+以 2 退出；若存在 jq 程序编译错误，则以 3 退出；若 jq
+程序已运行，则以 0 退出。
+.IP
+设置退出状态的另一种方式是使用 \fBhalt_error\fR 内置函数。
+.TP
+\fB\-\-binary\fR / \fB\-b\fR:
+.IP
+使用 WSL、MSYS2 或 Cygwin 的 Windows 用户，在使用原生
+jq.exe 时应使用此选项，否则 jq 会将换行符（LF）转换为
+回车加换行（CRLF）。
+.TP
+\fB\-\-version\fR / \fB\-V\fR:
+.IP
+输出 jq 的版本，并以零退出。
+.TP
+\fB\-\-build\-configuration\fR:
+.IP
+输出 jq 的构建配置，并以零退出。此输出没有受支持的格式
+或结构，并可能在未来版本中无通知地更改。
+.TP
+\fB\-\-help\fR / \fB\-h\fR:
+.IP
+输出 jq 的帮助，并以零退出。
+.TP
+\fB\-\-\fR:
+.IP
+终止参数处理。其余参数不被解释为选项。
+.TP
+\fB\-\-run\-tests [filename]\fR:
+.IP
+运行给定文件或标准输入中的测试。这必须是给出的最后一个
+选项，且不遵循所有在先的选项。输入由注释行、空行和程序行
+组成，其后是一行输入、任意多行预期的输出（每行一个输出），
+以及一个终止的空行。编译失败测试以仅含 \fB%%FAIL\fR 的行
+开头，然后是一行包含要编译的程序，再然后是一行包含要与
+实际错误比较的错误消息。
+.IP
+请注意，此选项可能以向后不兼容的方式更改。
+.SH "基本过滤器"
+.SS "恒等过滤器： \."
+最简单的过滤器是 \fB\.\fR。
+它接收输入，并将相同的值作为输出。
+也就是说，这就是恒等运算符。
+.PP
+由于 jq 默认会美化打印所有输出，因此一个仅由
+\fB\.\fR 组成的简单程序就可以用来格式化例如
+\fBcurl\fR 输出的 JSON。
+.PP
+尽管恒等过滤器从不修改其输入的值，但 jq 的处理过程
+有时会使它看起来像是修改了。例如，使用当前版本的 jq
+实现时，我们会看到表达式：
+.IP "" 4
+.nf
+
+1E1234567890 | \.
+.fi
+.IP "" 0
+.PP
+在至少一个平台上会产生
+\fB1\.7976931348623157e+308\fR。
+这是因为在解析该数字的过程中，这个特定版本的 jq
+已将其转换为 IEEE754 双精度表示形式，从而损失了精度。
+.PP
+jq 处理数字的方式随着时间推移已经发生了变化，并且在
+相关 JSON 标准所设定的参数范围内，今后很可能还会
+进一步变化。此外，构建配置选项也会改变 jq 处理
+数字的方式。
+.PP
+因此，下面的说明是在以下理解下提出的：它们旨在描述
+当前版本的 jq，而不应被理解为规范性的要求：
+.PP
+(1) 对尚未转换为 IEEE754 双精度表示形式的数字
+进行的任何算术运算，都会触发向 IEEE754 表示形式的转换。
+.PP
+(2) jq 会尝试保持数字字面量原有的十进制精度
+（如果没有使用 \fB\-\-disable\-decnum\fR 构建配置选项），
+但在诸如 \fB1E1234567890\fR 这样的表达式中，
+如果指数过大，精度将会损失。
+.PP
+(3) 如果有可用的未截断大十进制表示形式，比较将使用
+该表示形式进行，如下面的某个示例所示。
+.PP
+下面的示例使用内置函数 \fBhave_decnum\fR，
+以演示使用或不使用 \fB\-\-disable\-decnum\fR 构建
+配置选项的预期效果，并使源自这些示例的自动化测试
+无论是否使用该选项都能通过。
+.IP "" 4
+.nf
+
+jq \'\.\'
+   "Hello, world!"
+=> "Hello, world!"
+
+jq \'\.\'
+   0\.12345678901234567890123456789
+=> 0\.12345678901234567890123456789
+
+jq \'[\., tojson] == if have_decnum then [12345678909876543212345,"12345678909876543212345"] else [12345678909876543000000,"12345678909876543000000"] end\'
+   12345678909876543212345
+=> true
+
+jq \'[1234567890987654321,\-1234567890987654321 | tojson] == if have_decnum then ["1234567890987654321","\-1234567890987654321"] else ["1234567890987654400","\-1234567890987654400"] end\'
+   null
+=> true
+
+jq \'\. < 0\.12345678901234567890123456788\'
+   0\.12345678901234567890123456789
+=> false
+
+jq \'map([\., \. == 1]) | tojson == if have_decnum then "[[1,true],[1\.000,true],[1\.0,true],[1\.00,true]]" else "[[1,true],[1,true],[1,true],[1,true]]" end\'
+   [1, 1\.000, 1\.0, 100e\-2]
+=> true
+
+jq \'\. as $big | [$big, $big + 1] | map(\. > 10000000000000000000000000000000) | \. == if have_decnum then [true, false] else [false, false] end\'
+   10000000000000000000000000000001
+=> true
+.fi
+.IP "" 0
+.SS "对象标识符索引： \.foo, \.foo\.bar"
+最简单的\fI有用\fR过滤器形式为 \fB\.foo\fR。
+当输入为 JSON 对象（即字典或哈希表）时，如果键
+"foo" 存在，\fB\.foo\fR 产生该键处的值，否则产生 null。
+.PP
+形式为 \fB\.foo\.bar\fR 的过滤器等价于
+\fB\.foo | \.bar\fR。
+.PP
+\fB\.foo\fR 语法仅适用于简单的、类似标识符的键，
+即全部由字母数字字符和下划线构成、且不以数字开头的键。
+.PP
+如果键包含特殊字符或以数字开头，则需要像这样用
+双引号将其括起来：\fB\."foo$"\fR，
+或者使用 \fB\.["foo$"]\fR。
+.PP
+例如，\fB\.["foo::bar"]\fR 和 \fB\.["foo\.bar"]\fR
+可以工作，而 \fB\.foo::bar\fR 则不能。
+.IP "" 4
+.nf
+
+jq \'\.foo\'
+   {"foo": 42, "bar": "less interesting data"}
+=> 42
+
+jq \'\.foo\'
+   {"notfoo": true, "alsonotfoo": false}
+=> null
+
+jq \'\.["foo"]\'
+   {"foo": 42}
+=> 42
+.fi
+.IP "" 0
+.SS "可选对象标识符索引： \.foo?"
+与 \fB\.foo\fR 相同，但当 \fB\.\fR 不是对象时
+不会输出错误。
+.IP "" 4
+.nf
+
+jq \'\.foo?\'
+   {"foo": 42, "bar": "less interesting data"}
+=> 42
+
+jq \'\.foo?\'
+   {"notfoo": true, "alsonotfoo": false}
+=> null
+
+jq \'\.["foo"]?\'
+   {"foo": 42}
+=> 42
+
+jq \'[\.foo?]\'
+   [1,2]
+=> []
+.fi
+.IP "" 0
+.SS "对象索引： \.[<string>]"
+你还可以使用诸如 \fB\.["foo"]\fR 这样的语法来查找
+对象的字段（上面的 \fB\.foo\fR 是这种写法的简写形式，
+但仅适用于类似标识符的字符串）。
+.SS "数组索引： \.[<number>]"
+当索引值为整数时，\fB\.[<number>]\fR 可以对数组
+进行索引。数组以零为基数，因此 \fB\.[2]\fR 返回
+第三个元素。
+.PP
+允许使用负索引，其中 \-1 表示最后一个元素，
+\-2 表示倒数第二个元素，依此类推。
+.IP "" 4
+.nf
+
+jq \'\.[0]\'
+   [{"name":"JSON", "good":true}, {"name":"XML", "good":false}]
+=> {"name":"JSON", "good":true}
+
+jq \'\.[2]\'
+   [{"name":"JSON", "good":true}, {"name":"XML", "good":false}]
+=> null
+
+jq \'\.[\-2]\'
+   [1,2,3]
+=> 2
+.fi
+.IP "" 0
+.SS "数组/字符串切片： \.[<number>:<number>]"
+\fB\.[<number>:<number>]\fR 语法可用于返回数组的
+子数组或字符串的子字符串。\fB\.[10:15]\fR 返回的
+数组长度为 5，包含从索引 10（包含）到索引 15
+（不包含）的元素。任一索引都可以为负数（此时从数组
+末尾向前计数），也可以省略（此时表示数组的起始或
+结束位置）。索引以零为基数。
+.IP "" 4
+.nf
+
+jq \'\.[2:4]\'
+   ["a","b","c","d","e"]
+=> ["c", "d"]
+
+jq \'\.[2:4]\'
+   "abcdefghi"
+=> "cd"
+
+jq \'\.[:3]\'
+   ["a","b","c","d","e"]
+=> ["a", "b", "c"]
+
+jq \'\.[\-2:]\'
+   ["a","b","c","d","e"]
+=> ["d", "e"]
+.fi
+.IP "" 0
+.SS "数组/对象值迭代器： \.[]"
+如果你使用 \fB\.[index]\fR 语法，但完全省略索引，
+它将返回数组的\fI所有\fR元素。以 \fB[1,2,3]\fR 为输入
+运行 \fB\.[]\fR，将产生三个彼此独立的结果，
+而不是一个单一的数组。形式为 \fB\.foo[]\fR 的
+过滤器等价于 \fB\.foo | \.[]\fR。
+.PP
+你也可以将其用于对象，它将返回该对象的所有值。
+.PP
+注意，迭代器运算符是值的生成器。
+.IP "" 4
+.nf
+
+jq \'\.[]\'
+   [{"name":"JSON", "good":true}, {"name":"XML", "good":false}]
+=> {"name":"JSON", "good":true}, {"name":"XML", "good":false}
+
+jq \'\.[]\'
+   []
+=> 
+
+jq \'\.foo[]\'
+   {"foo":[1,2,3]}
+=> 1, 2, 3
+
+jq \'\.[]\'
+   {"a": 1, "b": 1}
+=> 1, 1
+.fi
+.IP "" 0
+.SS "\.[]?"
+与 \fB\.[]\fR 相同，但如果 \. 不是数组或对象，
+则不会输出错误。形式为 \fB\.foo[]?\fR 的过滤器
+等价于 \fB\.foo | \.[]?\fR。
+.SS "逗号： ,"
+如果两个过滤器由逗号分隔，那么相同的输入将被送入
+两者，两个过滤器的输出值流将按顺序拼接：首先是
+左侧表达式产生的所有输出，然后是右侧产生的所有
+输出。例如，过滤器 \fB\.foo, \.bar\fR 会将 "foo"
+字段和 "bar" 字段作为彼此独立的输出产生。
+.PP
+\fB,\fR 运算符是构造生成器的一种方式。
+.IP "" 4
+.nf
+
+jq \'\.foo, \.bar\'
+   {"foo": 42, "bar": "something else", "baz": true}
+=> 42, "something else"
+
+jq \'\.user, \.projects[]\'
+   {"user":"stedolan", "projects": ["jq", "wikiflow"]}
+=> "stedolan", "jq", "wikiflow"
+
+jq \'\.[4,2]\'
+   ["a","b","c","d","e"]
+=> "e", "c"
+.fi
+.IP "" 0
+.SS "管道： |"
+| 运算符通过将左侧过滤器的输出送入右侧过滤器的
+输入来组合两个过滤器。如果你熟悉 Unix shell 的
+管道，它与之类似。
+.PP
+如果左侧产生多个结果，右侧将针对每一个结果运行。
+因此，表达式 \fB\.[] | \.foo\fR 会获取输入数组
+每个元素的 "foo" 字段。这是一种笛卡尔积，
+可能会令人意外。
+.PP
+注意，\fB\.a\.b\.c\fR 与 \fB\.a | \.b | \.c\fR 相同。
+.PP
+还要注意，\fB\.\fR 是 "pipeline" 中特定阶段的
+输入值，具体来说就是 \fB\.\fR 表达式出现的位置。
+因此，\fB\.a | \. | \.b\fR 与 \fB\.a\.b\fR 相同，
+因为中间的 \fB\.\fR 指的是 \fB\.a\fR 产生的任何值。
+.IP "" 4
+.nf
+
+jq \'\.[] | \.name\'
+   [{"name":"JSON", "good":true}, {"name":"XML", "good":false}]
+=> "JSON", "XML"
+.fi
+.IP "" 0
+.SS "括号"
+括号作为分组运算符工作，就像在任何典型的编程语言中一样。
+.IP "" 4
+.nf
+
+jq \'(\. + 2) * 5\'
+   1
+=> 15
+.fi
+.IP "" 0
+.SH "类型与值"
+jq 支持与 JSON 相同的一组数据类型 \- 数字、
+字符串、布尔值、数组、对象（在 JSON 的说法中是
+仅具有字符串键的哈希表）以及 "null"。
+.PP
+布尔值、null、字符串和数字的写法与 JSON 中相同。
+就像 jq 中的其他一切一样，这些简单值接收一个输入
+并产生一个输出 \- \fB42\fR 就是一个有效的 jq 表达式，
+它接收输入、忽略该输入，并改为返回 42。
+.PP
+jq 中的数字在内部由其 IEEE754 双精度近似值表示。
+对数字进行的任何算术运算，无论它们是字面量还是
+先前过滤器的结果，都会产生一个双精度浮点结果。
+.PP
+然而，在解析字面量时，jq 会存储原始的字面量字符串。
+如果没有对该值应用任何修改，那么它将以其原始形式
+出现在输出中，即使转换为双精度会导致损失也是如此。
+.SS "数组构造： []"
+与 JSON 中一样，\fB[]\fR 用于构造数组，如
+\fB[1,2,3]\fR 中所示。数组的元素可以是任何 jq
+表达式，包括管道。所有表达式产生的所有结果都会被
+收集到一个大数组中。你可以用它从已知数量的值构造
+一个数组（如 \fB[\.foo, \.bar, \.baz]\fR 中所示），
+也可以用它将一个过滤器的所有结果 "collect" 到一个
+数组中（如 \fB[\.items[]\.name]\fR 中所示）。
+.PP
+一旦你理解了 "," 运算符，你就可以从不同的角度来
+看待 jq 的数组语法：表达式 \fB[1,2,3]\fR 并不是在
+使用逗号分隔数组的内置语法，而是将 \fB[]\fR 运算符
+（收集结果）应用于表达式 1,2,3（该表达式产生三个
+不同的结果）。
+.PP
+如果你有一个产生四个结果的过滤器 \fBX\fR，那么
+表达式 \fB[X]\fR 将产生一个单一的结果，
+即一个包含四个元素的数组。
+.IP "" 4
+.nf
+
+jq \'[\.user, \.projects[]]\'
+   {"user":"stedolan", "projects": ["jq", "wikiflow"]}
+=> ["stedolan", "jq", "wikiflow"]
+
+jq \'[ \.[] | \. * 2]\'
+   [1, 2, 3]
+=> [2, 4, 6]
+.fi
+.IP "" 0
+.SS "对象构造： {}"
+与 JSON 一样，\fB{}\fR 用于构造对象（即字典或
+哈希表），如：\fB{"a": 42, "b": 17}\fR。
+.PP
+如果键是 "identifier\-like" 的，那么可以省略引号，
+如 \fB{a:42, b:17}\fR 中所示。作为键表达式的变量
+引用使用该变量的值作为键。除常量字面量、标识符或
+变量引用之外的键表达式需要用括号括起来，
+例如 \fB{("a"+"b"):59}\fR。
+.PP
+值可以是任何表达式（尽管你可能需要将其用括号
+括起来，例如当它包含冒号时），该表达式将被应用于
+{} 表达式的输入（记住，所有过滤器都有一个输入和
+一个输出）。
+.IP "" 4
+.nf
+
+{foo: \.bar}
+.fi
+.IP "" 0
+.PP
+如果以 JSON 对象 \fB{"bar":42, "baz":43}\fR 作为
+输入，它将产生 JSON 对象 \fB{"foo": 42}\fR。
+你可以用它来选择对象的特定字段：如果输入是一个
+具有 "user"、"title"、"id" 和 "content" 字段的
+对象，而你只想要 "user" 和 "title"，你可以写
+.IP "" 4
+.nf
+
+{user: \.user, title: \.title}
+.fi
+.IP "" 0
+.PP
+因为这非常常见，所以它有一种简写语法：
+\fB{user, title}\fR。
+.PP
+如果其中一个表达式产生多个结果，就会产生多个字典。
+如果输入是
+.IP "" 4
+.nf
+
+{"user":"stedolan","titles":["JQ Primer", "More JQ"]}
+.fi
+.IP "" 0
+.PP
+那么表达式
+.IP "" 4
+.nf
+
+{user, title: \.titles[]}
+.fi
+.IP "" 0
+.PP
+将产生两个输出：
+.IP "" 4
+.nf
+
+{"user":"stedolan", "title": "JQ Primer"}
+{"user":"stedolan", "title": "More JQ"}
+.fi
+.IP "" 0
+.PP
+将键用括号括起来意味着它将被作为表达式求值。
+使用与上面相同的输入，
+.IP "" 4
+.nf
+
+{(\.user): \.titles}
+.fi
+.IP "" 0
+.PP
+产生
+.IP "" 4
+.nf
+
+{"stedolan": ["JQ Primer", "More JQ"]}
+.fi
+.IP "" 0
+.PP
+作为键的变量引用使用该变量的值作为键。如果没有值，
+那么变量的名称成为键，其值成为值，
+.IP "" 4
+.nf
+
+"f o o" as $foo | "b a r" as $bar | {$foo, $bar:$foo}
+.fi
+.IP "" 0
+.PP
+产生
+.IP "" 4
+.nf
+
+{"foo":"f o o","b a r":"f o o"}
+
+jq \'{user, title: \.titles[]}\'
+   {"user":"stedolan","titles":["JQ Primer", "More JQ"]}
+=> {"user":"stedolan", "title": "JQ Primer"}, {"user":"stedolan", "title": "More JQ"}
+
+jq \'{(\.user): \.titles}\'
+   {"user":"stedolan","titles":["JQ Primer", "More JQ"]}
+=> {"stedolan": ["JQ Primer", "More JQ"]}
+.fi
+.IP "" 0
+.SS "递归下降： \.\."
+递归地下降 \fB\.\fR，产生每一个值。这与零参数的
+\fBrecurse\fR 内置函数相同（见下文）。这旨在类似于
+XPath 的 \fB//\fR 运算符。注意，\fB\.\.a\fR 不能
+工作；应改用 \fB\.\. | \.a\fR。在下面的示例中，
+我们使用 \fB\.\. | \.a?\fR 来查找在 \fB\.\fR
+"below" 找到的任何对象中对象键 "a" 的所有值。
+.PP
+这与 \fBpath(EXP)\fR（也见下文）和 \fB?\fR 运算符
+结合使用时特别有用。
+.IP "" 4
+.nf
+
+jq \'\.\. | \.a?\'
+   [[{"a":1}]]
+=> 1
+.fi
+.IP "" 0
+.SH "内置运算符与函数"
+有些 jq 运算符（例如 \fB+\fR）会根据其参数的类型（数组、数字等）
+做不同的事情。然而，jq 从不做隐式类型转换。如果你试图把一个字符串
+加到一个对象上，你会得到一条错误消息，并且没有结果。
+.PP
+请注意，所有数字都会被转换成 IEEE754 双精度浮点表示。算术和逻辑
+运算符都是对这些转换后的双精度数进行运算。所有此类运算的结果
+也受双精度精度的限制。
+.PP
+数字的这种行为只有一个例外，那就是原始数字字面量的快照。如果一个
+最初以字面量形式提供的数字在程序结束之前从未被修改，那么它在
+输出时就会以其原始字面量形式打印。这也包括原始字面量在转换成
+IEEE754 双精度浮点数时会被截断的情况。
+.SS "加法： +"
+运算符 \fB+\fR 接受两个过滤器，将它们都应用于同一个输入，
+然后把结果相加。“相加”是什么意思取决于所涉及的类型：
+.IP "\(bu" 4
+\fB数字\fR 按普通算术相加。
+.IP "\(bu" 4
+\fB数组\fR 通过拼接成一个更大的数组来相加。
+.IP "\(bu" 4
+\fB字符串\fR 通过连接成一个更大的字符串来相加。
+.IP "\(bu" 4
+\fB对象\fR 通过合并来相加，也就是把两个对象的所有键\-值对
+插入到一个合并后的对象中。如果两个对象都包含同一个键的值，
+则 \fB+\fR 右侧对象的值胜出。（递归合并请使用 \fB*\fR 运算符。）
+.IP "" 0
+.PP
+\fBnull\fR 可以加到任何值上，并原样返回另一个值。
+.IP "" 4
+.nf
+
+jq \'\.a + 1\'
+   {"a": 7}
+=> 8
+
+jq \'\.a + \.b\'
+   {"a": [1,2], "b": [3,4]}
+=> [1,2,3,4]
+
+jq \'\.a + null\'
+   {"a": 1}
+=> 1
+
+jq \'\.a + 1\'
+   {}
+=> 1
+
+jq \'{a: 1} + {b: 2} + {c: 3} + {a: 42}\'
+   null
+=> {"a": 42, "b": 2, "c": 3}
+.fi
+.IP "" 0
+.SS "减法： \-"
+除了对数字做普通的算术减法外，\fB\-\fR 运算符还可以用于数组：
+从第一个数组中移除第二个数组元素的所有出现。
+.IP "" 4
+.nf
+
+jq \'4 \- \.a\'
+   {"a":3}
+=> 1
+
+jq \'\. \- ["xml", "yaml"]\'
+   ["xml", "yaml", "json"]
+=> ["json"]
+.fi
+.IP "" 0
+.SS "乘法、除法、取模： *, /, %"
+当给定两个数字时，这些中缀运算符的行为符合预期。除以零会引发
+错误。\fBx % y\fR 计算 x 对 y 取模。
+.PP
+将一个字符串乘以一个数字，会产生该字符串重复那么多次的拼接
+结果。\fB"x" * 0\fR 产生 \fB""\fR。
+.PP
+将一个字符串除以另一个字符串，会以第二个字符串为分隔符拆分
+第一个字符串。
+.PP
+将两个对象相乘会递归地合并它们：这与加法类似，但如果两个对象
+都包含同一个键的值，且这些值都是对象，则这两个对象会以同样的
+策略合并。
+.IP "" 4
+.nf
+
+jq \'10 / \. * 3\'
+   5
+=> 6
+
+jq \'\. / ", "\'
+   "a, b,c,d, e"
+=> ["a","b,c,d","e"]
+
+jq \'{"k": {"a": 1, "b": 2}} * {"k": {"a": 0,"c": 3}}\'
+   null
+=> {"k": {"a": 0, "b": 2, "c": 3}}
+
+jq \'\.[] | (1 / \.)?\'
+   [1,0,\-1]
+=> 1, \-1
+.fi
+.IP "" 0
+.SS "abs"
+内置函数 \fBabs\fR 的定义朴素地写为：
+\fBif \. < 0 then \- \. else \. end\fR。
+.PP
+对于数字输入，这就是绝对值。关于这个定义对数字输入的影响，
+请参阅恒等过滤器一节。
+.PP
+若要把一个数字的绝对值计算为浮点数，你可能希望使用 \fBfabs\fR。
+.IP "" 4
+.nf
+
+jq \'map(abs)\'
+   [\-10, \-1\.1, \-1e\-1]
+=> [10,1\.1,1e\-1]
+.fi
+.IP "" 0
+.SS "length"
+内置函数 \fBlength\fR 获取各种不同类型值的长度：
+.IP "\(bu" 4
+\fB字符串\fR 的长度是它所包含的 Unicode 码点的数量（如果它
+是纯 ASCII，这与它以 JSON 编码的长度（字节数）相同）。
+.IP "\(bu" 4
+\fB数字\fR 的长度是其绝对值。
+.IP "\(bu" 4
+\fB数组\fR 的长度是元素的数量。
+.IP "\(bu" 4
+\fB对象\fR 的长度是键\-值对的数量。
+.IP "\(bu" 4
+\fBnull\fR 的长度为零。
+.IP "\(bu" 4
+对\fB布尔值\fR使用 \fBlength\fR 是一个错误。
+.IP "" 4
+.nf
+
+jq \'\.[] | length\'
+   [[1,2], "string", {"a":2}, null, \-5]
+=> 2, 6, 1, 0, 5
+.fi
+.IP "" 0
+.SS "utf8bytelength"
+内置函数 \fButf8bytelength\fR 输出以 UTF\-8 编码一个字符串
+所用的字节数。
+.IP "" 4
+.nf
+
+jq \'utf8bytelength\'
+   "\eu03bc"
+=> 2
+.fi
+.IP "" 0
+.SS "keys, keys_unsorted"
+内置函数 \fBkeys\fR 在给定一个对象时，以数组形式返回它的键。
+.PP
+这些键按“字母顺序”排序，即按 Unicode 码点顺序排序。这并不是
+在任何特定语言中有特别意义的顺序，但你可以确信，对于任何两个
+具有相同键集合的对象，它都是相同的，与区域设置无关。
+.PP
+当 \fBkeys\fR 被给定一个数组时，它返回该数组的有效索引：
+从 0 到 length\-1 的整数。
+.PP
+\fBkeys_unsorted\fR 函数与 \fBkeys\fR 完全一样，但如果输入是
+一个对象，则键不会被排序，键大致会按插入顺序排列。
+.IP "" 4
+.nf
+
+jq \'keys\'
+   {"abc": 1, "abcd": 2, "Foo": 3}
+=> ["Foo", "abc", "abcd"]
+
+jq \'keys\'
+   [42,3,35]
+=> [0,1,2]
+.fi
+.IP "" 0
+.SS "has(key)"
+内置函数 \fBhas\fR 返回输入对象是否具有给定的键，或者输入
+数组在给定索引处是否有元素。
+.PP
+\fBhas($key)\fR 的效果与检查 \fB$key\fR 是否是 \fBkeys\fR
+返回的数组的成员相同，不过 \fBhas\fR 会更快。
+.IP "" 4
+.nf
+
+jq \'map(has("foo"))\'
+   [{"foo": 42}, {}]
+=> [true, false]
+
+jq \'map(has(2))\'
+   [[0,1], ["a","b","c"]]
+=> [false, true]
+.fi
+.IP "" 0
+.SS "in"
+内置函数 \fBin\fR 返回输入键是否在给定的对象中，或者输入索引
+是否对应于给定数组中的一个元素。它本质上是 \fBhas\fR 的反转
+版本。
+.IP "" 4
+.nf
+
+jq \'\.[] | in({"foo": 42})\'
+   ["foo", "bar"]
+=> true, false
+
+jq \'map(in([0,1]))\'
+   [2, 0]
+=> [false, true]
+.fi
+.IP "" 0
+.SS "map(f), map_values(f)"
+对于任何过滤器 \fBf\fR，\fBmap(f)\fR 和 \fBmap_values(f)\fR
+都把 \fBf\fR 应用于输入数组或对象中的每一个值，也就是
+\fB\.[]\fR 的各个值。
+.PP
+在没有错误的情况下，\fBmap(f)\fR 总是输出一个数组，而
+\fBmap_values(f)\fR 在给定数组时输出数组，在给定对象时
+输出对象。
+.PP
+当 \fBmap_values(f)\fR 的输入是一个对象时，输出对象具有与
+输入对象相同的键，但那些其值在管道传递给 \fBf\fR 时完全不
+产生任何值的键除外。
+.PP
+\fBmap(f)\fR 与 \fBmap_values(f)\fR 之间的关键区别是：前者
+只是从输入数组或对象中每个值 \fB$x\fR 的 \fB($x|f)\fR 的
+所有值构成一个数组，而 \fBmap_values(f)\fR 只使用
+\fBfirst($x|f)\fR。
+.PP
+具体来说，对于对象输入，\fBmap_values(f)\fR 通过依次检查
+输入的每个键 \fB$k\fR 的 \fBfirst(\.[$k]|f)\fR 的值来构造
+输出对象。如果这个表达式不产生任何值，则相应的键将被丢弃；
+否则，输出对象将在键 \fB$k\fR 处具有该值。
+.PP
+下面是一些例子，用以说明 \fBmap\fR 和 \fBmap_values\fR
+应用于数组时的行为。这些例子在所有情况下都假定输入是
+\fB[1]\fR：
+.IP "" 4
+.nf
+
+map(\.+1)          #=>  [2]
+map(\., \.)         #=>  [1,1]
+map(empty)        #=>  []
+
+map_values(\.+1)   #=>  [2]
+map_values(\., \.)  #=>  [1]
+map_values(empty) #=>  []
+.fi
+.IP "" 0
+.PP
+\fBmap(f)\fR 等价于 \fB[\.[] | f]\fR，\fBmap_values(f)\fR
+等价于 \fB\.[] |= f\fR。
+.PP
+事实上，这正是它们的实现。
+.IP "" 4
+.nf
+
+jq \'map(\.+1)\'
+   [1,2,3]
+=> [2,3,4]
+
+jq \'map_values(\.+1)\'
+   {"a": 1, "b": 2, "c": 3}
+=> {"a": 2, "b": 3, "c": 4}
+
+jq \'map(\., \.)\'
+   [1,2]
+=> [1,1,2,2]
+
+jq \'map_values(\. // empty)\'
+   {"a": null, "b": true, "c": false}
+=> {"b":true}
+.fi
+.IP "" 0
+.SS "pick(pathexps)"
+输出由指定的路径表达式序列定义的、输入对象或数组的投影，
+使得如果 \fBp\fR 是这些规格中的任何一个，则 \fB(\. | p)\fR
+的求值结果与 \fB(\. | pick(pathexps) | p)\fR 相同。对于
+数组，不应使用负索引和 \fB\.[m:n]\fR 规格。
+.IP "" 4
+.nf
+
+jq \'pick(\.a, \.b\.c, \.x)\'
+   {"a": 1, "b": {"c": 2, "d": 3}, "e": 4}
+=> {"a":1,"b":{"c":2},"x":null}
+
+jq \'pick(\.[2], \.[0], \.[0])\'
+   [1,2,3,4]
+=> [1,null,3]
+.fi
+.IP "" 0
+.SS "path(path_expression)"
+输出给定路径表达式在 \fB\.\fR 中的数组表示。这些输出是
+字符串（对象键）和/或数字（数组索引）的数组。
+.PP
+路径表达式是像 \fB\.a\fR 这样的 jq 表达式，但也可以是
+\fB\.[]\fR。路径表达式有两种类型：能够精确匹配的，和不能
+的。例如，\fB\.a\.b\.c\fR 是一个精确匹配的路径表达式，而
+\fB\.a[]\.b\fR 则不是。
+.PP
+如果 \fB\.\fR 是 \fBnull\fR、数组或对象，
+\fBpath(exact_path_expression)\fR 即使在路径表达式在
+\fB\.\fR 中不存在时，也会产生该路径表达式的数组表示。
+.PP
+\fBpath(pattern)\fR 会在路径存在于 \fB\.\fR 中时，产生与
+\fBpattern\fR 匹配的路径的数组表示。
+.PP
+请注意，路径表达式与普通表达式并无不同。表达式
+\fBpath(\.\.|select(type=="boolean"))\fR 输出 \fB\.\fR 中
+所有通向布尔值的路径，并且只输出这些路径。
+.IP "" 4
+.nf
+
+jq \'path(\.a[0]\.b)\'
+   null
+=> ["a",0,"b"]
+
+jq \'[path(\.\.)]\'
+   {"a":[{"b":1}]}
+=> [[],["a"],["a",0],["a",0,"b"]]
+.fi
+.IP "" 0
+.SS "del(path_expression)"
+内置函数 \fBdel\fR 从一个对象中移除一个键及其对应的值。
+.IP "" 4
+.nf
+
+jq \'del(\.foo)\'
+   {"foo": 42, "bar": 9001, "baz": 42}
+=> {"bar": 9001, "baz": 42}
+
+jq \'del(\.[1, 2])\'
+   ["foo", "bar", "baz"]
+=> ["foo"]
+.fi
+.IP "" 0
+.SS "getpath(PATHS)"
+内置函数 \fBgetpath\fR 输出在 \fB\.\fR 中、位于 \fBPATHS\fR
+的每个路径处找到的值。
+.IP "" 4
+.nf
+
+jq \'getpath(["a","b"])\'
+   null
+=> null
+
+jq \'[getpath(["a","b"], ["a","c"])]\'
+   {"a":{"b":0, "c":1}}
+=> [0, 1]
+.fi
+.IP "" 0
+.SS "setpath(PATHS; VALUE)"
+内置函数 \fBsetpath\fR 将 \fB\.\fR 中的 \fBPATHS\fR 设置为
+\fBVALUE\fR。
+.IP "" 4
+.nf
+
+jq \'setpath(["a","b"]; 1)\'
+   null
+=> {"a": {"b": 1}}
+
+jq \'setpath(["a","b"]; 1)\'
+   {"a":{"b":0}}
+=> {"a": {"b": 1}}
+
+jq \'setpath([0,"a"]; 1)\'
+   null
+=> [{"a":1}]
+.fi
+.IP "" 0
+.SS "delpaths(PATHS)"
+内置函数 \fBdelpaths\fR 删除 \fB\.\fR 中的 \fBPATHS\fR。
+\fBPATHS\fR 必须是一个路径数组，其中每条路径都是一个
+字符串和数字的数组。
+.IP "" 4
+.nf
+
+jq \'delpaths([["a","b"]])\'
+   {"a":{"b":1},"x":{"y":2}}
+=> {"a":{},"x":{"y":2}}
+.fi
+.IP "" 0
+.SS "to_entries, from_entries, with_entries(f)"
+这些函数在对象和键\-值对数组之间进行转换。如果把一个对象
+传递给 \fBto_entries\fR，则对于输入中的每个 \fBk: v\fR
+条目，输出数组都包含 \fB{"key": k, "value": v}\fR。
+.PP
+\fBfrom_entries\fR 做相反的转换，而 \fBwith_entries(f)\fR
+是 \fBto_entries | map(f) | from_entries\fR 的简写，对于对
+一个对象的所有键和值做某种操作很有用。\fBfrom_entries\fR
+接受 \fB"key"\fR、\fB"Key"\fR、\fB"name"\fR、\fB"Name"\fR、
+\fB"value"\fR 和 \fB"Value"\fR 作为键。
+.IP "" 4
+.nf
+
+jq \'to_entries\'
+   {"a": 1, "b": 2}
+=> [{"key":"a", "value":1}, {"key":"b", "value":2}]
+
+jq \'from_entries\'
+   [{"key":"a", "value":1}, {"key":"b", "value":2}]
+=> {"a": 1, "b": 2}
+
+jq \'with_entries(\.key |= "KEY_" + \.)\'
+   {"a": 1, "b": 2}
+=> {"KEY_a": 1, "KEY_b": 2}
+.fi
+.IP "" 0
+.SS "select(boolean_expression)"
+函数 \fBselect(f)\fR 在 \fBf\fR 对该输入返回 true 时，原样
+产生其输入，否则不产生任何输出。
+.PP
+它对过滤列表很有用：\fB[1,2,3] | map(select(\. >= 2))\fR
+会给你 \fB[2,3]\fR。
+.IP "" 4
+.nf
+
+jq \'map(select(\. >= 2))\'
+   [1,5,3,0,7]
+=> [5,3,7]
+
+jq \'\.[] | select(\.id == "second")\'
+   [{"id": "first", "val": 1}, {"id": "second", "val": 2}]
+=> {"id": "second", "val": 2}
+.fi
+.IP "" 0
+.SS "arrays, objects, iterables, booleans, numbers, normals, finites, strings, nulls, values, scalars"
+这些内置函数分别只选择那些是数组、对象、可迭代对象（数组或
+对象）、布尔值、数字、正常数字、有限数字、字符串、null、
+非 null 值和不可迭代对象的输入。
+.IP "" 4
+.nf
+
+jq \'\.[]|numbers\'
+   [[],{},1,"foo",null,true,false]
+=> 1
+.fi
+.IP "" 0
+.SS "empty"
+\fBempty\fR 不返回任何结果。完全没有。甚至连 \fBnull\fR
+也没有。
+.PP
+它偶尔会很有用。如果你需要它，你会知道的 :)
+.IP "" 4
+.nf
+
+jq \'1, empty, 2\'
+   null
+=> 1, 2
+
+jq \'[1,2,empty,3]\'
+   null
+=> [1,2,3]
+.fi
+.IP "" 0
+.SS "error, error(message)"
+产生一个以输入值作为内容的错误，或以作为参数给出的消息作为
+内容的错误。错误可以用 try/catch 捕获；见下文。
+.IP "" 4
+.nf
+
+jq \'try error catch \.\'
+   "error message"
+=> "error message"
+
+jq \'try error("invalid value: \e(\.)") catch \.\'
+   42
+=> "invalid value: 42"
+.fi
+.IP "" 0
+.SS "halt"
+停止 jq 程序，不再产生任何进一步的输出。jq 将以退出状态
+\fB0\fR 退出。
+.SS "halt_error, halt_error(exit_code)"
+停止 jq 程序，不再产生任何进一步的输出。输入将以原始输出的
+形式打印到 \fBstderr\fR（即字符串不会带双引号），没有任何
+修饰，甚至连换行符也没有。
+.PP
+给定的 \fBexit_code\fR（默认为 \fB5\fR）将成为 jq 的
+退出状态。
+.PP
+例如，\fB"Error: something went wrong\en"|halt_error(1)\fR。
+.SS "$__loc__"
+生成一个对象，其中含有 "file" 键和 "line" 键，
+其值分别为 \fB$__loc__\fR 出现处的文件名和行号。
+.IP "" 4
+.nf
+
+jq \'try error("\e($__loc__)") catch \.\'
+   null
+=> "{\e"file\e":\e"<top\-level>\e",\e"line\e":1}"
+.fi
+.IP "" 0
+.SS "paths, paths(node_filter)"
+\fBpaths\fR 输出其输入中所有元素的路径
+（但不输出表示 \. 本身的空列表）。
+.PP
+\fBpaths(f)\fR 输出所有使 \fBf\fR 为 \fBtrue\fR 的值的路径。
+也就是说，\fBpaths(type == "number")\fR 输出所有数值型值的路径。
+.IP "" 4
+.nf
+
+jq \'[paths]\'
+   [1,[[],{"a":2}]]
+=> [[0],[1],[1,0],[1,1],[1,1,"a"]]
+
+jq \'[paths(type == "number")]\'
+   [1,[[],{"a":2}]]
+=> [[0],[1,1,"a"]]
+.fi
+.IP "" 0
+.SS "add, add(generator)"
+过滤器 \fBadd\fR 以数组为输入，
+输出数组各元素相加的结果。具体是求和、拼接还是合并，
+取决于输入数组元素的类型，规则与 \fB+\fR 运算符相同（见上文）。
+.PP
+如果输入是空数组，\fBadd\fR 返回 \fBnull\fR。
+.PP
+\fBadd(generator)\fR 对给定的生成器进行运算，而不是对输入进行运算。
+.IP "" 4
+.nf
+
+jq \'add\'
+   ["a","b","c"]
+=> "abc"
+
+jq \'add\'
+   [1, 2, 3]
+=> 6
+
+jq \'add\'
+   []
+=> null
+
+jq \'add(\.[]\.a)\'
+   [{"a":3}, {"a":5}, {"b":6}]
+=> 8
+.fi
+.IP "" 0
+.SS "any, any(condition), any(generator; condition)"
+过滤器 \fBany\fR 以布尔值数组为输入，
+如果数组中有任何元素为 \fBtrue\fR，则输出 \fBtrue\fR。
+.PP
+如果输入是空数组，\fBany\fR 返回 \fBfalse\fR。
+.PP
+\fBany(condition)\fR 形式把给定的条件应用于输入数组的各个元素。
+.PP
+\fBany(generator; condition)\fR 形式把给定的条件应用于给定生成器的所有输出。
+.IP "" 4
+.nf
+
+jq \'any\'
+   [true, false]
+=> true
+
+jq \'any\'
+   [false, false]
+=> false
+
+jq \'any\'
+   []
+=> false
+.fi
+.IP "" 0
+.SS "all, all(condition), all(generator; condition)"
+过滤器 \fBall\fR 以布尔值数组为输入，
+如果数组的所有元素都为 \fBtrue\fR，则输出 \fBtrue\fR。
+.PP
+\fBall(condition)\fR 形式把给定的条件应用于输入数组的各个元素。
+.PP
+\fBall(generator; condition)\fR 形式把给定的条件应用于给定生成器的所有输出。
+.PP
+如果输入是空数组，\fBall\fR 返回 \fBtrue\fR。
+.IP "" 4
+.nf
+
+jq \'all\'
+   [true, false]
+=> false
+
+jq \'all\'
+   [true, true]
+=> true
+
+jq \'all\'
+   []
+=> true
+.fi
+.IP "" 0
+.SS "flatten, flatten(depth)"
+过滤器 \fBflatten\fR 以嵌套数组的数组为输入，
+输出一个扁平数组，其中原数组内部的所有数组都已被递归地替换为它们的值。
+可以向它传递一个参数，指定要展平的嵌套层数。
+.PP
+\fBflatten(2)\fR 与 \fBflatten\fR 类似，但最多只深入两层。
+.IP "" 4
+.nf
+
+jq \'flatten\'
+   [1, [2], [[3]]]
+=> [1, 2, 3]
+
+jq \'flatten(1)\'
+   [1, [2], [[3]]]
+=> [1, 2, [3]]
+
+jq \'flatten\'
+   [[]]
+=> []
+
+jq \'flatten\'
+   [{"foo": "bar"}, [{"foo": "baz"}]]
+=> [{"foo": "bar"}, {"foo": "baz"}]
+.fi
+.IP "" 0
+.SS "range(upto), range(from; upto), range(from; upto; by)"
+\fBrange\fR 函数产生一个数字范围。
+\fBrange(4; 10)\fR 产生 6 个数字，从 4（包含）到 10（不包含）。
+这些数字作为彼此独立的输出产生。
+使用 \fB[range(4; 10)]\fR 可以得到一个以数组形式表示的范围。
+.PP
+单参数形式生成从 0 到给定数字的数字，增量为 1。
+.PP
+双参数形式生成从 \fBfrom\fR 到 \fBupto\fR 的数字，增量为 1。
+.PP
+三参数形式生成从 \fBfrom\fR 到 \fBupto\fR 的数字，增量为 \fBby\fR。
+.IP "" 4
+.nf
+
+jq \'range(2; 4)\'
+   null
+=> 2, 3
+
+jq \'[range(2; 4)]\'
+   null
+=> [2,3]
+
+jq \'[range(4)]\'
+   null
+=> [0,1,2,3]
+
+jq \'[range(0; 10; 3)]\'
+   null
+=> [0,3,6,9]
+
+jq \'[range(0; 10; \-1)]\'
+   null
+=> []
+
+jq \'[range(0; \-5; \-1)]\'
+   null
+=> [0,\-1,\-2,\-3,\-4]
+.fi
+.IP "" 0
+.SS "floor"
+\fBfloor\fR 函数返回其数值输入的向下取整值。
+.IP "" 4
+.nf
+
+jq \'floor\'
+   3\.14159
+=> 3
+.fi
+.IP "" 0
+.SS "sqrt"
+\fBsqrt\fR 函数返回其数值输入的平方根。
+.IP "" 4
+.nf
+
+jq \'sqrt\'
+   9
+=> 3
+.fi
+.IP "" 0
+.SS "tonumber"
+\fBtonumber\fR 函数将其输入解析为数字。
+它会把格式正确的字符串转换为相应的数值，数字保持不变，
+对其他任何输入则报错。
+.IP "" 4
+.nf
+
+jq \'\.[] | tonumber\'
+   [1, "1"]
+=> 1, 1
+.fi
+.IP "" 0
+.SS "toboolean"
+\fBtoboolean\fR 函数将其输入解析为布尔值。
+它会把格式正确的字符串转换为相应的布尔值，布尔值保持不变，
+对其他任何输入则报错。
+.IP "" 4
+.nf
+
+jq \'\.[] | toboolean\'
+   ["true", "false", true, false]
+=> true, false, true, false
+.fi
+.IP "" 0
+.SS "tostring"
+\fBtostring\fR 函数将其输入打印为字符串。
+字符串保持不变，其他所有值都进行 JSON 编码。
+.IP "" 4
+.nf
+
+jq \'\.[] | tostring\'
+   [1, "1", [1]]
+=> "1", "1", "[1]"
+.fi
+.IP "" 0
+.SS "type"
+\fBtype\fR 函数返回其参数的类型（以字符串形式表示），
+取值为 null、boolean、number、string、array 或 object 之一。
+.IP "" 4
+.nf
+
+jq \'map(type)\'
+   [0, false, [], {}, null, "hello"]
+=> ["number", "boolean", "array", "object", "null", "string"]
+.fi
+.IP "" 0
+.SS "infinite, nan, isinfinite, isnan, isfinite, isnormal"
+某些算术运算会产生无穷大和「非数字」（NaN）值。
+\fBisinfinite\fR 内置函数在其输入为无穷大时返回 \fBtrue\fR。
+\fBisnan\fR 内置函数在其输入为 NaN 时返回 \fBtrue\fR。
+\fBinfinite\fR 内置函数返回一个正无穷大值。
+\fBnan\fR 内置函数返回一个 NaN。
+\fBisnormal\fR 内置函数在其输入为正规数时返回 true。
+.PP
+注意，除以零会引发错误。
+.PP
+目前，大多数对无穷大、NaN 和次正规数进行的算术运算不会引发错误。
+.IP "" 4
+.nf
+
+jq \'\.[] | (infinite * \.) < 0\'
+   [\-1, 1]
+=> true, false
+
+jq \'infinite, nan | type\'
+   null
+=> "number", "number"
+.fi
+.IP "" 0
+.SS "sort, sort_by(path_expression)"
+\fBsort\fR 函数对其输入进行排序，输入必须是一个数组。
+值的排序顺序如下：
+.IP "\(bu" 4
+\fBnull\fR
+.IP "\(bu" 4
+\fBfalse\fR
+.IP "\(bu" 4
+\fBtrue\fR
+.IP "\(bu" 4
+数字
+.IP "\(bu" 4
+字符串，按字母顺序（按 Unicode 码点值）
+.IP "\(bu" 4
+数组，按字典序
+.IP "\(bu" 4
+对象
+.IP "" 0
+.PP
+对象的排序规则稍为复杂：先比较它们的键集合
+（把键集合作为已排序的数组来比较），
+如果键相同，再逐个键比较其值。
+.PP
+\fBsort_by\fR 可用于按对象的某个特定字段排序，
+或按任意 jq 过滤器的结果排序。
+\fBsort_by(f)\fR 通过比较 \fBf\fR 对每个元素的求值结果来比较两个元素。
+当 \fBf\fR 产生多个值时，先比较第一个值，
+若第一个值相等则比较第二个值，依此类推。
+.IP "" 4
+.nf
+
+jq \'sort\'
+   [8,3,null,6]
+=> [null,3,6,8]
+
+jq \'sort_by(\.foo)\'
+   [{"foo":4, "bar":10}, {"foo":3, "bar":10}, {"foo":2, "bar":1}]
+=> [{"foo":2, "bar":1}, {"foo":3, "bar":10}, {"foo":4, "bar":10}]
+
+jq \'sort_by(\.foo, \.bar)\'
+   [{"foo":4, "bar":10}, {"foo":3, "bar":20}, {"foo":2, "bar":1}, {"foo":3, "bar":10}]
+=> [{"foo":2, "bar":1}, {"foo":3, "bar":10}, {"foo":3, "bar":20}, {"foo":4, "bar":10}]
+.fi
+.IP "" 0
+.SS "group_by(path_expression)"
+\fBgroup_by(\.foo)\fR 以数组为输入，
+把具有相同 \fB\.foo\fR 字段的元素分到不同的数组中，
+并把这些数组作为一个更大数组的元素输出，
+按 \fB\.foo\fR 字段的值排序。
+.PP
+可以用任意 jq 表达式代替 \fB\.foo\fR，而不只是字段访问。
+排序顺序与上文 \fBsort\fR 函数所述相同。
+.IP "" 4
+.nf
+
+jq \'group_by(\.foo)\'
+   [{"foo":1, "bar":10}, {"foo":3, "bar":100}, {"foo":1, "bar":1}]
+=> [[{"foo":1, "bar":10}, {"foo":1, "bar":1}], [{"foo":3, "bar":100}]]
+.fi
+.IP "" 0
+.SS "min, max, min_by(path_exp), max_by(path_exp)"
+找出输入数组中的最小或最大元素。
+.PP
+\fBmin_by(path_exp)\fR 和 \fBmax_by(path_exp)\fR 函数
+允许你指定要考察的特定字段或属性，
+例如 \fBmin_by(\.foo)\fR 找出 \fBfoo\fR 字段最小的对象。
+.IP "" 4
+.nf
+
+jq \'min\'
+   [5,4,2,7]
+=> 2
+
+jq \'max_by(\.foo)\'
+   [{"foo":1, "bar":14}, {"foo":2, "bar":3}]
+=> {"foo":2, "bar":3}
+.fi
+.IP "" 0
+.SS "unique, unique_by(path_exp)"
+\fBunique\fR 函数以数组为输入，
+输出一个由相同元素组成的数组，按排序后的顺序排列，并去除重复元素。
+.PP
+\fBunique_by(path_exp)\fR 函数对参数求值得到的每个值只保留一个元素。
+可以把它理解为：从 \fBgroup\fR 产生的每个分组中各取一个元素来构成数组。
+.IP "" 4
+.nf
+
+jq \'unique\'
+   [1,2,5,3,5,3,1,3]
+=> [1,2,3,5]
+
+jq \'unique_by(\.foo)\'
+   [{"foo": 1, "bar": 2}, {"foo": 1, "bar": 3}, {"foo": 4, "bar": 5}]
+=> [{"foo": 1, "bar": 2}, {"foo": 4, "bar": 5}]
+
+jq \'unique_by(length)\'
+   ["chunky", "bacon", "kitten", "cicada", "asparagus"]
+=> ["bacon", "chunky", "asparagus"]
+.fi
+.IP "" 0
+.SS "reverse"
+此函数将一个数组反转。
+.IP "" 4
+.nf
+
+jq \'reverse\'
+   [1,2,3,4]
+=> [4,3,2,1]
+.fi
+.IP "" 0
+.SS "contains(element)"
+过滤器 \fBcontains(b)\fR 在 b 完全包含于输入之中时产生 true。
+如果字符串 B 是字符串 A 的子串，则字符串 B 包含于字符串 A 之中。
+如果 B 的所有元素都包含于 A 的某个元素之中，则数组 B 包含于数组 A 之中。
+如果 B 中的所有值都包含于 A 中同键的值之中，则对象 B 包含于对象 A 之中。
+其他所有类型则在相等时视为相互包含。
+.IP "" 4
+.nf
+
+jq \'contains("bar")\'
+   "foobar"
+=> true
+
+jq \'contains(["baz", "bar"])\'
+   ["foobar", "foobaz", "blarp"]
+=> true
+
+jq \'contains(["bazzzzz", "bar"])\'
+   ["foobar", "foobaz", "blarp"]
+=> false
+
+jq \'contains({foo: 12, bar: [{barp: 12}]})\'
+   {"foo": 12, "bar":[1,2,{"barp":12, "blip":13}]}
+=> true
+
+jq \'contains({foo: 12, bar: [{barp: 15}]})\'
+   {"foo": 12, "bar":[1,2,{"barp":12, "blip":13}]}
+=> false
+.fi
+.IP "" 0
+.SS "indices(s)"
+输出一个数组，其中包含 \fB\.\fR 中 \fBs\fR 出现的各索引。
+输入可以是数组；在这种情况下，如果 \fBs\fR 是一个数组，
+则输出的索引将是 \fB\.\fR 中与 \fBs\fR 的所有元素相匹配的那些位置。
+.IP "" 4
+.nf
+
+jq \'indices(", ")\'
+   "a,b, cd, efg, hijk"
+=> [3,7,12]
+
+jq \'indices(1)\'
+   [0,1,2,1,3,1,4]
+=> [1,3,5]
+
+jq \'indices([1,2])\'
+   [0,1,2,3,1,4,2,5,1,2,6,7]
+=> [1,8]
+.fi
+.IP "" 0
+.SS "index(s), rindex(s)"
+输出 \fBs\fR 在输入中第一次（\fBindex\fR）或最后一次（\fBrindex\fR）出现的索引。
+.IP "" 4
+.nf
+
+jq \'index(", ")\'
+   "a,b, cd, efg, hijk"
+=> 3
+
+jq \'index(1)\'
+   [0,1,2,1,3,1,4]
+=> 1
+
+jq \'index([1,2])\'
+   [0,1,2,3,1,4,2,5,1,2,6,7]
+=> 1
+
+jq \'rindex(", ")\'
+   "a,b, cd, efg, hijk"
+=> 12
+
+jq \'rindex(1)\'
+   [0,1,2,1,3,1,4]
+=> 5
+
+jq \'rindex([1,2])\'
+   [0,1,2,3,1,4,2,5,1,2,6,7]
+=> 8
+.fi
+.IP "" 0
+.SS "inside"
+过滤器 \fBinside(b)\fR 在输入完全包含于 b 之中时产生 true。
+它本质上是 \fBcontains\fR 的反向版本。
+.IP "" 4
+.nf
+
+jq \'inside("foobar")\'
+   "bar"
+=> true
+
+jq \'inside(["foobar", "foobaz", "blarp"])\'
+   ["baz", "bar"]
+=> true
+
+jq \'inside(["foobar", "foobaz", "blarp"])\'
+   ["bazzzzz", "bar"]
+=> false
+
+jq \'inside({"foo": 12, "bar":[1,2,{"barp":12, "blip":13}]})\'
+   {"foo": 12, "bar": [{"barp": 12}]}
+=> true
+
+jq \'inside({"foo": 12, "bar":[1,2,{"barp":12, "blip":13}]})\'
+   {"foo": 12, "bar": [{"barp": 15}]}
+=> false
+.fi
+.IP "" 0
+.SS "startswith(str)"
+如果 \. 以给定的字符串参数开头，则输出 \fBtrue\fR。
+.IP "" 4
+.nf
+
+jq \'[\.[]|startswith("foo")]\'
+   ["fo", "foo", "barfoo", "foobar", "barfoob"]
+=> [false, true, false, true, false]
+.fi
+.IP "" 0
+.SS "endswith(str)"
+如果 \. 以给定的字符串参数结尾，则输出 \fBtrue\fR。
+.IP "" 4
+.nf
+
+jq \'[\.[]|endswith("foo")]\'
+   ["foobar", "barfoo"]
+=> [false, true]
+.fi
+.IP "" 0
+.SS "combinations, combinations(n)"
+输出输入数组中各数组元素的所有组合。如果给定参数 \fBn\fR，
+则输出输入数组重复 \fBn\fR 次的所有组合。
+.IP "" 4
+.nf
+
+jq \'combinations\'
+   [[1,2], [3, 4]]
+=> [1, 3], [1, 4], [2, 3], [2, 4]
+
+jq \'combinations(2)\'
+   [0, 1]
+=> [0, 0], [0, 1], [1, 0], [1, 1]
+.fi
+.IP "" 0
+.SS "ltrimstr(str)"
+如果输入以给定的前缀字符串开头，则输出去掉该前缀后的输入。
+.IP "" 4
+.nf
+
+jq \'[\.[]|ltrimstr("foo")]\'
+   ["fo", "foo", "barfoo", "foobar", "afoo"]
+=> ["fo","","barfoo","bar","afoo"]
+.fi
+.IP "" 0
+.SS "rtrimstr(str)"
+如果输入以给定的后缀字符串结尾，则输出去掉该后缀后的输入。
+.IP "" 4
+.nf
+
+jq \'[\.[]|rtrimstr("foo")]\'
+   ["fo", "foo", "barfoo", "foobar", "foob"]
+=> ["fo","","bar","foobar","foob"]
+.fi
+.IP "" 0
+.SS "trimstr(str)"
+如果输入以给定的字符串开头或结尾，则输出去掉两端该字符串后的输入。
+.IP "" 4
+.nf
+
+jq \'[\.[]|trimstr("foo")]\'
+   ["fo", "foo", "barfoo", "foobarfoo", "foob"]
+=> ["fo","","bar","bar","b"]
+.fi
+.IP "" 0
+.SS "trim, ltrim, rtrim"
+\fBtrim\fR 去除开头和结尾两端的空白字符。
+.PP
+\fBltrim\fR 只去除开头（左侧）的空白字符。
+.PP
+\fBrtrim\fR 只去除结尾（右侧）的空白字符。
+.PP
+空白字符包括常见的 \fB" "\fR、\fB"\en"\fR、\fB"\et"\fR、\fB"\er"\fR，
+以及 Unicode 字符数据库中所有带空白属性的字符。
+注意：何为空白字符的判定将来可能会变化。
+.IP "" 4
+.nf
+
+jq \'trim, ltrim, rtrim\'
+   " abc "
+=> "abc", "abc ", " abc"
+.fi
+.IP "" 0
+.SS "explode"
+将输入字符串转换为由该字符串的码点数字组成的数组。
+.IP "" 4
+.nf
+
+jq \'explode\'
+   "foobar"
+=> [102,111,111,98,97,114]
+.fi
+.IP "" 0
+.SS "implode"
+explode 的逆操作。
+.IP "" 4
+.nf
+
+jq \'implode\'
+   [65, 66, 67]
+=> "ABC"
+.fi
+.IP "" 0
+.SS "split(str)"
+按分隔符参数拆分输入字符串。
+.PP
+\fBsplit\fR 在以两个参数调用时也可以按正则表达式的匹配来拆分
+（见下文的正则表达式一节）。
+.IP "" 4
+.nf
+
+jq \'split(", ")\'
+   "a, b,c,d, e, "
+=> ["a","b,c,d","e",""]
+.fi
+.IP "" 0
+.SS "join(str)"
+以参数为分隔符，拼接作为输入给出的元素数组。
+它是 \fBsplit\fR 的逆操作：也就是说，
+对任意输入字符串运行 \fBsplit("foo") | join("foo")\fR，
+都会返回该输入字符串本身。
+.PP
+输入中的数字和布尔值会被转换为字符串。null 值被视为空字符串。
+输入中的数组和对象不受支持。
+.IP "" 4
+.nf
+
+jq \'join(", ")\'
+   ["a","b,c,d","e"]
+=> "a, b,c,d, e"
+
+jq \'join(" ")\'
+   ["a",1,2\.3,true,null,false]
+=> "a 1 2\.3 true  false"
+.fi
+.IP "" 0
+.SS "ascii_downcase, ascii_upcase"
+输出输入字符串的副本，其中字母字符（a\-z 和 A\-Z）
+被转换为指定的大小写形式。
+.IP "" 4
+.nf
+
+jq \'ascii_upcase\'
+   "useful but not for é"
+=> "USEFUL BUT NOT FOR é"
+.fi
+.IP "" 0
+.SS "while(cond; update)"
+\fBwhile(cond; update)\fR 函数可以让你反复对 \fB\.\fR 应用更新，
+直到 \fBcond\fR 为假为止。
+.PP
+注意，\fBwhile(cond; update)\fR 在内部被定义为一个递归的 jq 函数。
+如果 \fBupdate\fR 对每个输入至多产生一个输出，
+则 \fBwhile\fR 内部的递归调用不会消耗额外的内存。
+见下文的高级主题。
+.IP "" 4
+.nf
+
+jq \'[while(\.<100; \.*2)]\'
+   1
+=> [1,2,4,8,16,32,64]
+.fi
+.IP "" 0
+.SS "repeat(exp)"
+\fBrepeat(exp)\fR 函数可以让你反复对 \fB\.\fR 应用表达式 \fBexp\fR，
+直到抛出错误为止。
+.PP
+注意，\fBrepeat(exp)\fR 在内部被定义为一个递归的 jq 函数。
+如果 \fBexp\fR 对每个输入至多产生一个输出，
+则 \fBrepeat\fR 内部的递归调用不会消耗额外的内存。
+见下文的高级主题。
+.IP "" 4
+.nf
+
+jq \'[repeat(\.*2, error)?]\'
+   1
+=> [2]
+.fi
+.IP "" 0
+.SS "until(cond; next)"
+\fBuntil(cond; next)\fR 函数可以让你反复应用表达式 \fBnext\fR，
+先对 \fB\.\fR 应用，再对其自身的输出应用，直到 \fBcond\fR 为真为止。
+例如，它可以用来实现一个阶乘函数（见下文）。
+.PP
+注意，\fBuntil(cond; next)\fR 在内部被定义为一个递归的 jq 函数。
+如果 \fBnext\fR 对每个输入至多产生一个输出，
+则 \fBuntil()\fR 内部的递归调用不会消耗额外的内存。
+见下文的高级主题。
+.IP "" 4
+.nf
+
+jq \'[\.,1]|until(\.[0] < 1; [\.[0] \- 1, \.[1] * \.[0]])|\.[1]\'
+   4
+=> 24
+.fi
+.IP "" 0
+.SS "recurse(f), recurse, recurse(f; condition)"
+\fBrecurse(f)\fR 函数可以让你在递归结构中搜索，
+并从所有层级提取感兴趣的数据。假设你的输入表示一个文件系统：
+.IP "" 4
+.nf
+
+{"name": "/", "children": [
+  {"name": "/bin", "children": [
+    {"name": "/bin/ls", "children": []},
+    {"name": "/bin/sh", "children": []}]},
+  {"name": "/home", "children": [
+    {"name": "/home/stephen", "children": [
+      {"name": "/home/stephen/jq", "children": []}]}]}]}
+.fi
+.IP "" 0
+.PP
+现在假设你想提取其中出现的所有文件名。
+你需要取出 \fB\.name\fR、\fB\.children[]\.name\fR、
+\fB\.children[]\.children[]\.name\fR，等等。你可以用下面这样的方式实现：
+.IP "" 4
+.nf
+
+recurse(\.children[]) | \.name
+.fi
+.IP "" 0
+.PP
+在不带参数调用时，\fBrecurse\fR 等价于 \fBrecurse(\.[]?)\fR。
+.PP
+\fBrecurse(f)\fR 与 \fBrecurse(f; true)\fR 相同，
+使用时无须担心递归深度的问题。
+.PP
+\fBrecurse(f; condition)\fR 是一个生成器，
+它先输出 \.，然后依次输出 \.|f、\.|f|f、\.|f|f|f、\.\.\.，
+只要计算出的值满足条件就继续。例如，要生成所有整数，
+至少在原则上，可以写成 \fBrecurse(\.+1; true)\fR。
+.PP
+只要 \fBf\fR 对每个输入至多产生一个输出，
+\fBrecurse\fR 中的递归调用就不会消耗额外的内存。
+.IP "" 4
+.nf
+
+jq \'recurse(\.foo[])\'
+   {"foo":[{"foo": []}, {"foo":[{"foo":[]}]}]}
+=> {"foo":[{"foo":[]},{"foo":[{"foo":[]}]}]}, {"foo":[]}, {"foo":[{"foo":[]}]}, {"foo":[]}
+
+jq \'recurse\'
+   {"a":0,"b":[1]}
+=> {"a":0,"b":[1]}, 0, [1], 1
+
+jq \'recurse(\. * \.; \. < 20)\'
+   2
+=> 2, 4, 16
+.fi
+.IP "" 0
+.SS "walk(f)"
+\fBwalk(f)\fR 函数将 f 递归地应用于输入实体的每个组成部分。
+遇到数组时，先将 f 应用于它的元素，再应用于数组本身；
+遇到对象时，先将 f 应用于所有的值，再应用于对象本身。
+在实践中，f 通常会检测其输入的类型，如下面的示例所示。
+第一个示例说明了在处理数组本身之前先处理数组的元素的好处。
+第二个示例展示了如何考虑修改输入内所有对象的所有键。
+.IP "" 4
+.nf
+
+jq \'walk(if type == "array" then sort else \. end)\'
+   [[4, 1, 7], [8, 5, 2], [3, 6, 9]]
+=> [[1,4,7],[2,5,8],[3,6,9]]
+
+jq \'walk( if type == "object" then with_entries( \.key |= sub( "^_+"; "") ) else \. end )\'
+   [ { "_a": { "__b": 2 } } ]
+=> [{"a":{"b":2}}]
+.fi
+.IP "" 0
+.SS "have_literal_numbers"
+如果 jq 的构建配置包含对保留输入数字字面量的支持，
+则此内置函数返回 true。
+.SS "have_decnum"
+如果 jq 是以 "decnum" 构建的，则此内置函数返回 true；
+"decnum" 是 jq 当前保留字面数字的数值后端实现。
+.SS "$JQ_BUILD_CONFIGURATION"
+此内置绑定显示 jq 可执行文件的构建配置。
+它的值没有特定的格式，但可以预期它至少包含 \fB\./configure\fR 的命令行参数，
+将来还可能扩充为包含所用构建工具的版本字符串。
+.PP
+注意，这可以在命令行上用 \fB\-\-arg\fR 及相关选项来覆盖。
+.SS "$ENV, env"
+\fB$ENV\fR 是一个对象，表示 jq 程序启动时设置的环境变量。
+.PP
+\fBenv\fR 输出一个表示 jq 当前环境的对象。
+.PP
+目前还没有用于设置环境变量的内置函数。
+.IP "" 4
+.nf
+
+jq \'$ENV\.PAGER\'
+   null
+=> "less"
+
+jq \'env\.PAGER\'
+   null
+=> "less"
+.fi
+.IP "" 0
+.SS "transpose"
+转置一个可能不齐整的矩阵（由数组组成的数组）。
+各行会用 null 填充，因此结果总是矩形的。
+.IP "" 4
+.nf
+
+jq \'transpose\'
+   [[1], [2,3]]
+=> [[1,2],[null,3]]
+.fi
+.IP "" 0
+.SS "bsearch(x)"
+\fBbsearch(x)\fR 对输入数组中的 x 进行二分查找。
+如果输入已排序且包含 x，则 \fBbsearch(x)\fR 会返回它在数组中的下标；
+否则，如果数组已排序，它会返回 (\-1 \- ix)，
+其中 ix 是一个插入点，将 x 插入到 ix 处后数组仍然保持有序。
+如果数组未排序，则 \fBbsearch(x)\fR 会返回一个多半没有意义的整数。
+.IP "" 4
+.nf
+
+jq \'bsearch(0)\'
+   [0,1]
+=> 0
+
+jq \'bsearch(0)\'
+   [1,2,3]
+=> \-1
+
+jq \'bsearch(4) as $ix | if $ix < 0 then \.[\-(1+$ix)] = 4 else \. end\'
+   [1,2,3]
+=> [1,2,3,4]
+.fi
+.IP "" 0
+.SS "字符串插值： \e(exp)"
+在字符串内部，你可以在反斜杠后面的括号中放入一个表达式。
+该表达式返回的任何内容都会被插值到字符串中。
+.IP "" 4
+.nf
+
+jq \'"The input was \e(\.), which is one less than \e(\.+1)"\'
+   42
+=> "The input was 42, which is one less than 43"
+.fi
+.IP "" 0
+.SS "与 JSON 互转"
+\fBtojson\fR 和 \fBfromjson\fR 内置函数分别将值转储为 JSON 文本，
+或将 JSON 文本解析为值。
+\fBtojson\fR 内置函数与 \fBtostring\fR 的区别在于，
+\fBtostring\fR 原样返回字符串，
+而 \fBtojson\fR 将字符串编码为 JSON 字符串。
+.IP "" 4
+.nf
+
+jq \'[\.[]|tostring]\'
+   [1, "foo", ["foo"]]
+=> ["1","foo","[\e"foo\e"]"]
+
+jq \'[\.[]|tojson]\'
+   [1, "foo", ["foo"]]
+=> ["1","\e"foo\e"","[\e"foo\e"]"]
+
+jq \'[\.[]|tojson|fromjson]\'
+   [1, "foo", ["foo"]]
+=> [1,"foo",["foo"]]
+.fi
+.IP "" 0
+.SS "格式字符串与转义"
+\fB@foo\fR 语法用于格式化和转义字符串，
+这对于构建 URL、HTML 或 XML 之类语言的文档等很有用。
+\fB@foo\fR 可以单独用作过滤器，可能的转义方式有：
+.TP
+\fB@text\fR:
+.IP
+调用 \fBtostring\fR，详情见该函数。
+.TP
+\fB@json\fR:
+.IP
+将输入序列化为 JSON。
+.TP
+\fB@html\fR:
+.IP
+应用 HTML/XML 转义，将字符 \fB<>&\'"\fR
+映射为它们对应的实体 \fB&lt;\fR、\fB&gt;\fR、\fB&amp;\fR、\fB&apos;\fR、\fB&quot;\fR。
+.TP
+\fB@uri\fR:
+.IP
+应用百分号编码，将所有保留的 URI 字符映射为 \fB%XX\fR 序列。
+.TP
+\fB@urid\fR:
+.IP
+\fB@uri\fR 的逆操作，应用百分号解码，
+将所有 \fB%XX\fR 序列映射回它们对应的 URI 字符。
+.TP
+\fB@csv\fR:
+.IP
+输入必须是一个数组，它会被呈现为 CSV，
+其中字符串用双引号括起，引号通过重复来转义。
+.TP
+\fB@tsv\fR:
+.IP
+输入必须是一个数组，它会被呈现为 TSV（制表符分隔值）。
+每个输入数组都会被打印为单独的一行。
+字段之间用单个制表符（ascii \fB0x09\fR）分隔。
+输入字符中的换行符（ascii \fB0x0a\fR）、回车符（ascii \fB0x0d\fR）、
+制表符（ascii \fB0x09\fR）和反斜杠（ascii \fB0x5c\fR）
+会被分别输出为转义序列 \fB\en\fR、\fB\er\fR、\fB\et\fR、\fB\e\e\fR。
+.TP
+\fB@sh\fR:
+.IP
+输入会被转义为适合在 POSIX shell 的命令行中使用的形式。
+如果输入是一个数组，输出将是一系列以空格分隔的字符串。
+.TP
+\fB@base64\fR:
+.IP
+输入会按照 RFC 4648 的规定转换为 base64。
+.TP
+\fB@base64d\fR:
+.IP
+\fB@base64\fR 的逆操作，输入会按照 RFC 4648 的规定解码。
+注意：如果解码后的字符串不是 UTF\-8，结果未定义。
+.PP
+这种语法可以与字符串插值以一种很有用的方式结合使用。
+你可以在 \fB@foo\fR 标记后面跟一个字符串字面量。
+该字符串字面量的内容将\fI不会\fR被转义。
+然而，在该字符串字面量内部进行的所有插值都会被转义。例如，
+.IP "" 4
+.nf
+
+@uri "https://www\.google\.com/search?q=\e(\.search)"
+.fi
+.IP "" 0
+.PP
+对输入 \fB{"search":"what is jq?"}\fR 将产生以下输出：
+.IP "" 4
+.nf
+
+"https://www\.google\.com/search?q=what%20is%20jq%3F"
+.fi
+.IP "" 0
+.PP
+注意，URL 中的斜杠、问号等没有被转义，因为它们是字符串字面量的一部分。
+.IP "" 4
+.nf
+
+jq \'@html\'
+   "This works if x < y"
+=> "This works if x &lt; y"
+
+jq \'@sh "echo \e(\.)"\'
+   "O\'Hara\'s Ale"
+=> "echo \'O\'\e\e\'\'Hara\'\e\e\'\'s Ale\'"
+
+jq \'@base64\'
+   "This is a message"
+=> "VGhpcyBpcyBhIG1lc3NhZ2U="
+
+jq \'@base64d\'
+   "VGhpcyBpcyBhIG1lc3NhZ2U="
+=> "This is a message"
+.fi
+.IP "" 0
+.SS "日期"
+jq 提供了一些基本的日期处理功能，
+包括一些高层和低层的内置函数。
+在所有情况下，这些内置函数都只处理 UTC 时间。
+.PP
+\fBfromdateiso8601\fR 内置函数将 ISO 8601 格式的日期时间解析为
+自 Unix 纪元（1970\-01\-01T00:00:00Z）以来的秒数。
+\fBtodateiso8601\fR 内置函数执行逆操作。
+.PP
+\fBfromdate\fR 内置函数解析日期时间字符串。
+目前 \fBfromdate\fR 只支持 ISO 8601 日期时间字符串，
+但将来它会尝试解析更多格式的日期时间字符串。
+.PP
+\fBtodate\fR 内置函数是 \fBtodateiso8601\fR 的别名。
+.PP
+\fBnow\fR 内置函数输出当前时间，以自 Unix 纪元以来的秒数表示。
+.PP
+还提供了 jq 到 C 库时间函数的低层接口：
+\fBstrptime\fR、\fBstrftime\fR、\fBstrflocaltime\fR、\fBmktime\fR、\fBgmtime\fR 和 \fBlocaltime\fR。
+\fBstrptime\fR 和 \fBstrftime\fR 所用的格式字符串，
+请参阅你的主机操作系统文档。
+注意：这些在 jq 中不一定是稳定的接口，尤其是在本地化功能方面。
+.PP
+\fBgmtime\fR 内置函数接收自 Unix 纪元以来的秒数，
+并输出格林尼治标准时间的"分解时间"表示，
+它是一个由数字组成的数组，依次表示（按此顺序）：
+年份、月份（以零为起始）、一个月中的第几天（以一为起始）、
+一天中的小时、一小时中的分钟、一分钟中的秒、
+一星期中的第几天，以及一年中的第几天——除非另有说明，均为以一为起始。
+对于 1900 年 3 月 1 日之前或 2099 年 12 月 31 日之后的日期，
+在某些系统上一星期中的第几天这个数字可能不正确。
+.PP
+\fBlocaltime\fR 内置函数的工作方式与 \fBgmtime\fR 内置函数相同，
+但使用本地时区设置。
+.PP
+\fBmktime\fR 内置函数接收 \fBgmtime\fR 和 \fBstrptime\fR
+输出的"分解时间"表示形式的时间。
+.PP
+\fBstrptime(fmt)\fR 内置函数解析与 \fBfmt\fR 参数相匹配的输入字符串。
+其输出是 \fBmktime\fR 所接收、\fBgmtime\fR 所输出的"分解时间"表示形式。
+.PP
+\fBstrftime(fmt)\fR 内置函数用给定的格式来格式化一个时间（GMT）。
+\fBstrflocaltime\fR 做同样的事情，但使用本地时区设置。
+.PP
+\fBstrptime\fR 和 \fBstrftime\fR 的格式字符串在典型的 C 库文档中有描述。
+ISO 8601 日期时间的格式字符串是 \fB"%Y\-%m\-%dT%H:%M:%SZ"\fR。
+.PP
+在某些系统上，jq 可能不支持这些日期功能中的部分或全部。
+特别是，\fBstrptime(fmt)\fR 的 \fB%u\fR 和 \fB%j\fR 说明符在 macOS 上不受支持。
+.IP "" 4
+.nf
+
+jq \'fromdate\'
+   "2015\-03\-05T23:51:47Z"
+=> 1425599507
+
+jq \'strptime("%Y\-%m\-%dT%H:%M:%SZ")\'
+   "2015\-03\-05T23:51:47Z"
+=> [2015,2,5,23,51,47,4,63]
+
+jq \'strptime("%Y\-%m\-%dT%H:%M:%SZ")|mktime\'
+   "2015\-03\-05T23:51:47Z"
+=> 1425599507
+.fi
+.IP "" 0
+.SS "SQL 风格运算符"
+jq 提供了一些 SQL 风格的运算符。
+.TP
+\fBINDEX(stream; index_expression)\fR:
+.IP
+此内置函数产生一个对象，其键是通过将给定的索引表达式
+应用于给定流中的每个值而计算出来的。
+.TP
+\fBJOIN($idx; stream; idx_expr; join_expr)\fR:
+.IP
+此内置函数将给定流中的值连接到给定的索引上。
+索引的键是通过将给定的索引表达式应用于给定流中的每个值而计算出来的。
+流中的值与索引中对应的值组成一个数组，送入给定的连接表达式以产生每个结果。
+.TP
+\fBJOIN($idx; stream; idx_expr)\fR:
+.IP
+与 \fBJOIN($idx; stream; idx_expr; \.)\fR 相同。
+.TP
+\fBJOIN($idx; idx_expr)\fR:
+.IP
+此内置函数将输入 \fB\.\fR 连接到给定的索引上，
+将给定的索引表达式应用于 \fB\.\fR 来计算索引键。
+连接操作如上所述。
+.TP
+\fBIN(s)\fR:
+.IP
+如果 \fB\.\fR 出现在给定的流中，此内置函数输出 \fBtrue\fR，
+否则输出 \fBfalse\fR。
+.TP
+\fBIN(source; s)\fR:
+.IP
+如果源流中的任何值出现在第二个流中，此内置函数输出 \fBtrue\fR，
+否则输出 \fBfalse\fR。
+.SS "builtins"
+返回所有内置函数的列表，格式为 \fBname/arity\fR。
+由于同名但元数不同的函数被视为不同的函数，
+\fBall/0\fR、\fBall/1\fR 和 \fBall/2\fR 都会出现在列表中。
+.SH "条件与比较"
+.SS "==, !="
+表达式 \&'a == b\&' 当 a 和 b 的求值结果相等（即它们表示等价的 JSON 值）时
+产生 true，否则产生 false。特别地，字符串永远不会被视为与数字相等。
+在检查 JSON 对象的相等性时，键的顺序无关紧要。如果你来自 JavaScript，
+请注意 jq 的 \fB==\fR 类似于 JavaScript 的 \fB===\fR，即“严格相等”运算符。
+.PP
+!= 表示“不相等”，\&'a != b\&' 返回与 \&'a == b\&' 相反的值。
+.IP "" 4
+.nf
+
+jq \'\. == false\'
+   null
+=> false
+
+jq \'\. == {"b": {"d": (4 + 1e\-20), "c": 3}, "a":1}\'
+   {"a":1, "b": {"c": 3, "d": 4}}
+=> true
+
+jq \'\.[] == 1\'
+   [1, 1\.0, "1", "banana"]
+=> true, true, false, false
+.fi
+.IP "" 0
+.SS "if\-then\-else\-end"
+\fBif A then B else C end\fR 当 \fBA\fR 产生 false 或 null 以外的值时，
+行为与 \fBB\fR 相同；否则行为与 \fBC\fR 相同。
+.PP
+\fBif A then B end\fR 与 \fBif A then B else \.  end\fR 相同。
+也就是说，\fBelse\fR 分支是可选的，缺省时等同于 \fB\.\fR。
+这同样适用于没有结尾 \fBelse\fR 分支的 \fBelif\fR。
+.PP
+检查 false 或 null 是一种比 JavaScript 或 Python 中更简单的“真值性”概念，
+但这意味着你有时必须更明确地写出想要的条件。你不能用
+\fBif \.name then A else B end\fR 来测试例如某个字符串是否为空；
+你需要改用类似 \fBif \.name == "" then A else B end\fR 的写法。
+.PP
+如果条件 \fBA\fR 产生多个结果，那么对于每个不是 false 或 null 的结果，
+\fBB\fR 都会求值一次；对于每个 false 或 null，\fBC\fR 都会求值一次。
+.PP
+可以使用 \fBelif A then B\fR 语法为 if 添加更多情形。
+.IP "" 4
+.nf
+
+jq \'if \. == 0 then
+  "zero"
+elif \. == 1 then
+  "one"
+else
+  "many"
+end\'
+   2
+=> "many"
+.fi
+.IP "" 0
+.SS ">, >=, <=, <"
+比较运算符 \fB>\fR、\fB>=\fR、\fB<=\fR、\fB<\fR 分别返回其左参数是否
+大于、大于或等于、小于或等于、小于其右参数。
+.PP
+其排序方式与上文 \fBsort\fR 中描述的相同。
+.IP "" 4
+.nf
+
+jq \'\. < 5\'
+   2
+=> true
+.fi
+.IP "" 0
+.SS "and, or, not"
+jq 支持普通的布尔运算符 \fBand\fR、\fBor\fR、\fBnot\fR。
+它们的真值标准与 if 表达式相同 —— \fBfalse\fR 和 \fBnull\fR
+被视为“假值”，其他任何值都是“真值”。
+.PP
+如果这些运算符的某个操作数产生多个结果，该运算符本身将为每个输入产生一个结果。
+.PP
+\fBnot\fR 实际上是一个内置函数而非运算符，因此它作为过滤器被调用，
+可以把东西通过管道传给它，而不是使用特殊语法，
+例如 \fB\.foo and \.bar | not\fR。
+.PP
+这三个运算符只产生 \fBtrue\fR 和 \fBfalse\fR 值，因此只适用于真正的
+布尔运算，而不是 Perl/Python/Ruby 中常见的
+"value_that_may_be_null or default" 惯用法。如果你想用这种形式的
+"or" 来在两个值之间选择，而不是求值一个条件，
+请参阅下文的 \fB//\fR 运算符。
+.IP "" 4
+.nf
+
+jq \'42 and "a string"\'
+   null
+=> true
+
+jq \'(true, false) or false\'
+   null
+=> true, false
+
+jq \'(true, true) and (true, false)\'
+   null
+=> true, false, true, false
+
+jq \'[true, false | not]\'
+   null
+=> [false, true]
+.fi
+.IP "" 0
+.SS "备选运算符： //"
+\fB//\fR 运算符产生其左侧所有既不是 \fBfalse\fR 也不是 \fBnull\fR 的值。
+如果左侧没有产生 \fBfalse\fR 或 \fBnull\fR 以外的值，
+那么 \fB//\fR 产生其右侧的所有值。
+.PP
+形如 \fBa // b\fR 的过滤器产生 \fBa\fR 的所有不是 \fBfalse\fR
+或 \fBnull\fR 的结果。如果 \fBa\fR 没有产生结果，
+或没有产生 \fBfalse\fR 或 \fBnull\fR 以外的结果，
+那么 \fBa // b\fR 产生 \fBb\fR 的结果。
+.PP
+这对于提供默认值很有用：如果输入中没有 \fB\.foo\fR 元素，
+\fB\.foo // 1\fR 将求值为 \fB1\fR。这类似于 Python 中有时使用
+\fBor\fR 的方式（jq 的 \fBor\fR 运算符保留用于严格的布尔运算）。
+.PP
+注意：\fBsome_generator // defaults_here\fR 与
+\fBsome_generator | \. // defaults_here\fR 不同。
+后者会为左侧的所有非 \fBfalse\fR、非 \fBnull\fR 值产生默认值，
+而前者不会。优先级规则会让这变得令人困惑。
+例如，在 \fBfalse, 1 // 2\fR 中，\fB//\fR 的左侧是 \fB1\fR，
+而不是 \fBfalse, 1\fR —— \fBfalse, 1 // 2\fR 的解析方式与
+\fBfalse, (1 // 2)\fR 相同。在 \fB(false, null, 1) | \. // 42\fR 中，
+\fB//\fR 的左侧是 \fB\.\fR，它总是只产生一个值；
+而在 \fB(false, null, 1) // 42\fR 中，左侧是一个产生三个值的生成器，
+并且由于它产生了一个 \fBfalse\fR 和 \fBnull\fR 以外的值，
+因此不产生默认值 \fB42\fR。
+.IP "" 4
+.nf
+
+jq \'empty // 42\'
+   null
+=> 42
+
+jq \'\.foo // 42\'
+   {"foo": 19}
+=> 19
+
+jq \'\.foo // 42\'
+   {}
+=> 42
+
+jq \'(false, null, 1) // 42\'
+   null
+=> 1
+
+jq \'(false, null, 1) | \. // 42\'
+   null
+=> 42, 42, 1
+.fi
+.IP "" 0
+.SS "try\-catch"
+可以使用 \fBtry EXP catch EXP\fR 来捕获错误。先执行第一个表达式，
+如果它失败，则用错误消息执行第二个表达式。
+处理程序的输出（如果有的话）会像它本是被尝试表达式的输出一样被输出。
+.PP
+\fBtry EXP\fR 形式使用 \fBempty\fR 作为异常处理程序。
+.IP "" 4
+.nf
+
+jq \'try \.a catch "\. is not an object"\'
+   true
+=> "\. is not an object"
+
+jq \'[\.[]|try \.a]\'
+   [{}, true, {"a":1}]
+=> [null, 1]
+
+jq \'try error("some exception") catch \.\'
+   true
+=> "some exception"
+.fi
+.IP "" 0
+.SS "跳出控制结构"
+try/catch 的一个方便用途是跳出 \fBreduce\fR、\fBforeach\fR、
+\fBwhile\fR 等控制结构。
+.PP
+例如：
+.IP "" 4
+.nf
+
+# Repeat an expression until it raises "break" as an
+# error, then stop repeating without re\-raising the error\.
+# But if the error caught is not "break" then re\-raise it\.
+try repeat(exp) catch if \.=="break" then empty else error
+.fi
+.IP "" 0
+.PP
+jq 提供了一种命名词法标签语法，用于“跳出”或“转回”：
+.IP "" 4
+.nf
+
+label $out | \.\.\. break $out \.\.\.
+.fi
+.IP "" 0
+.PP
+\fBbreak $label_name\fR 表达式将使程序表现得如同最靠近（在左侧）的
+\fBlabel $label_name\fR 产生了 \fBempty\fR 一样。
+.PP
+\fBbreak\fR 与对应 \fBlabel\fR 之间的关系是词法性的：
+标签必须从 break 处“可见”。
+.PP
+例如，要跳出一个 \fBreduce\fR：
+.IP "" 4
+.nf
+
+label $out | reduce \.[] as $item (null; if \.==false then break $out else \.\.\. end)
+.fi
+.IP "" 0
+.PP
+下面的 jq 程序会产生语法错误：
+.IP "" 4
+.nf
+
+break $out
+.fi
+.IP "" 0
+.PP
+因为没有标签 \fB$out\fR 可见。
+.SS "错误抑制 / 可选运算符： ?"
+\fB?\fR 运算符，用作 \fBEXP?\fR 时，是 \fBtry EXP\fR 的简写。
+.IP "" 4
+.nf
+
+jq \'[\.[] | \.a?]\'
+   [{}, true, {"a":1}]
+=> [null, 1]
+
+jq \'[\.[] | tonumber?]\'
+   ["1", "invalid", "3", 4]
+=> [1, 3, 4]
+.fi
+.IP "" 0
+.SH "正则表达式"
+jq 使用 Oniguruma 正则表达式库，PHP、TextMate、Sublime Text 等
+也使用该库，因此这里的描述将聚焦于 jq 的特有之处。
+.PP
+Oniguruma 支持多种正则表达式风格，因此重要的是要知道 jq 使用的是
+"Perl NG"（带命名组的 Perl）风格。
+.PP
+jq 的正则过滤器定义为可以使用以下模式之一：
+.IP "" 4
+.nf
+
+STRING | FILTER(REGEX)
+STRING | FILTER(REGEX; FLAGS)
+STRING | FILTER([REGEX])
+STRING | FILTER([REGEX, FLAGS])
+.fi
+.IP "" 0
+.PP
+其中：
+.IP "\(bu" 4
+STRING、REGEX 和 FLAGS 是 jq 字符串，并受 jq 字符串插值的影响；
+.IP "\(bu" 4
+REGEX 在字符串插值之后，应当是一个有效的正则表达式；
+.IP "\(bu" 4
+FILTER 是下文所述的 \fBtest\fR、\fBmatch\fR 或 \fBcapture\fR 之一。
+.IP "" 0
+.PP
+由于 REGEX 必须求值为一个 JSON 字符串，
+形成正则表达式所需的某些字符必须转义。
+例如，表示空白字符的正则表达式 \fB\es\fR 将写为 \fB"\e\es"\fR。
+.PP
+FLAGS 是一个由一个或多个受支持标志组成的字符串：
+.IP "\(bu" 4
+\fBg\fR \- 全局搜索（查找所有匹配，而不只是第一个）
+.IP "\(bu" 4
+\fBi\fR \- 不区分大小写的搜索
+.IP "\(bu" 4
+\fBm\fR \- 多行模式（\fB\.\fR 将匹配换行符）
+.IP "\(bu" 4
+\fBn\fR \- 忽略空匹配
+.IP "\(bu" 4
+\fBp\fR \- 同时启用 s 和 m 两种模式
+.IP "\(bu" 4
+\fBs\fR \- 单行模式（\fB^\fR \-> \fB\eA\fR，\fB$\fR \-> \fB\eZ\fR）
+.IP "\(bu" 4
+\fBl\fR \- 查找尽可能长的匹配
+.IP "\(bu" 4
+\fBx\fR \- 扩展正则格式（忽略空白和注释）
+.IP "" 0
+.PP
+要使用 \fBx\fR 标志匹配空白，请使用 \fB\es\fR，例如
+.IP "" 4
+.nf
+
+jq \-n \'"a b" | test("a\e\esb"; "x")\'
+.fi
+.IP "" 0
+.PP
+请注意，某些标志也可以在 REGEX 内部指定，例如
+.IP "" 4
+.nf
+
+jq \-n \'("test", "TEst", "teST", "TEST") | test("(?i)te(?\-i)st")\'
+.fi
+.IP "" 0
+.PP
+求值为：\fBtrue\fR、\fBtrue\fR、\fBfalse\fR、\fBfalse\fR。
+.SS "test(val), test(regex; flags)"
+与 \fBmatch\fR 类似，但不返回匹配对象，
+只返回正则是否匹配输入的 \fBtrue\fR 或 \fBfalse\fR。
+.IP "" 4
+.nf
+
+jq \'test("foo")\'
+   "foo"
+=> true
+
+jq \'\.[] | test("a b c # spaces are ignored"; "ix")\'
+   ["xabcd", "ABC"]
+=> true, true
+.fi
+.IP "" 0
+.SS "match(val), match(regex; flags)"
+\fBmatch\fR 为它找到的每个匹配输出一个对象。匹配具有以下字段：
+.IP "\(bu" 4
+\fBoffset\fR \- 从输入开头算起的 UTF\-8 码点偏移量
+.IP "\(bu" 4
+\fBlength\fR \- 匹配的 UTF\-8 码点长度
+.IP "\(bu" 4
+\fBstring\fR \- 它匹配到的字符串
+.IP "\(bu" 4
+\fBcaptures\fR \- 一个由表示捕获组的对象组成的数组。
+.IP "" 0
+.PP
+捕获组对象具有以下字段：
+.IP "\(bu" 4
+\fBoffset\fR \- 从输入开头算起的 UTF\-8 码点偏移量
+.IP "\(bu" 4
+\fBlength\fR \- 该捕获组的 UTF\-8 码点长度
+.IP "\(bu" 4
+\fBstring\fR \- 被捕获的字符串
+.IP "\(bu" 4
+\fBname\fR \- 捕获组的名称（如果未命名则为 \fBnull\fR）
+.IP "" 0
+.PP
+没有匹配到任何内容的捕获组返回偏移量 \-1。
+.IP "" 4
+.nf
+
+jq \'match("(abc)+"; "g")\'
+   "abc abc"
+=> {"offset": 0, "length": 3, "string": "abc", "captures": [{"offset": 0, "length": 3, "string": "abc", "name": null}]}, {"offset": 4, "length": 3, "string": "abc", "captures": [{"offset": 4, "length": 3, "string": "abc", "name": null}]}
+
+jq \'match("foo")\'
+   "foo bar foo"
+=> {"offset": 0, "length": 3, "string": "foo", "captures": []}
+
+jq \'match(["foo", "ig"])\'
+   "foo bar FOO"
+=> {"offset": 0, "length": 3, "string": "foo", "captures": []}, {"offset": 8, "length": 3, "string": "FOO", "captures": []}
+
+jq \'match("foo (?<bar123>bar)? foo"; "ig")\'
+   "foo bar foo foo  foo"
+=> {"offset": 0, "length": 11, "string": "foo bar foo", "captures": [{"offset": 4, "length": 3, "string": "bar", "name": "bar123"}]}, {"offset": 12, "length": 8, "string": "foo  foo", "captures": [{"offset": \-1, "length": 0, "string": null, "name": "bar123"}]}
+
+jq \'[ match("\."; "g")] | length\'
+   "abc"
+=> 3
+.fi
+.IP "" 0
+.SS "capture(val), capture(regex; flags)"
+将命名捕获收集到一个 JSON 对象中，以每个捕获的名称为键，
+以匹配到的字符串为相应的值。
+.IP "" 4
+.nf
+
+jq \'capture("(?<a>[a\-z]+)\-(?<n>[0\-9]+)")\'
+   "xyzzy\-14"
+=> { "a": "xyzzy", "n": "14" }
+.fi
+.IP "" 0
+.SS "scan(regex), scan(regex; flags)"
+发出输入中与正则匹配的不重叠子字符串流，遵循标志（如果已指定任何标志）。
+如果没有匹配，则该流为空。要捕获每个输入字符串的所有匹配，
+请使用惯用法 \fB[ expr ]\fR，例如 \fB[ scan(regex) ]\fR。
+如果正则包含捕获组，该过滤器会发出数组流，
+其中每个数组包含捕获到的字符串。
+.IP "" 4
+.nf
+
+jq \'scan("c")\'
+   "abcdefabc"
+=> "c", "c"
+
+jq \'scan("(a+)(b+)")\'
+   "abaabbaaabbb"
+=> ["a","b"], ["aa","bb"], ["aaa","bbb"]
+.fi
+.IP "" 0
+.SS "split(regex; flags)"
+在每个正则匹配处拆分输入字符串。
+.PP
+为了向后兼容，当以单个参数调用时，\fBsplit\fR 按字符串拆分，
+而不是按正则拆分。
+.IP "" 4
+.nf
+
+jq \'split(", *"; null)\'
+   "ab,cd, ef"
+=> ["ab","cd","ef"]
+.fi
+.IP "" 0
+.SS "splits(regex), splits(regex; flags)"
+这些提供的结果与它们对应的 \fBsplit\fR 相同，
+但以流的形式而不是数组的形式。
+.IP "" 4
+.nf
+
+jq \'splits(", *")\'
+   "ab,cd,   ef, gh"
+=> "ab", "cd", "ef", "gh"
+
+jq \'splits(",? *"; "n")\'
+   "ab,cd ef,  gh"
+=> "ab", "cd", "ef", "gh"
+.fi
+.IP "" 0
+.SS "sub(regex; tostring), sub(regex; tostring; flags)"
+发出将输入字符串中正则的第一个匹配替换为 \fBtostring\fR
+（插值之后）所得到的字符串。\fBtostring\fR 应当是一个 jq 字符串
+或此类字符串的流，其中每个都可以包含对命名捕获的引用。
+实际上，命名捕获会以 JSON 对象（由 \fBcapture\fR 构造）的形式
+呈现给 \fBtostring\fR，因此对名为 "x" 的捕获变量的引用
+将采用如下形式：\fB"\e(\.x)"\fR。
+.IP "" 4
+.nf
+
+jq \'sub("[^a\-z]*(?<x>[a\-z]+)"; "Z\e(\.x)"; "g")\'
+   "123abc456def"
+=> "ZabcZdef"
+
+jq \'[sub("(?<a>\.)"; "\e(\.a|ascii_upcase)", "\e(\.a|ascii_downcase)")]\'
+   "aB"
+=> ["AB","aB"]
+.fi
+.IP "" 0
+.SS "gsub(regex; tostring), gsub(regex; tostring; flags)"
+\fBgsub\fR 类似于 \fBsub\fR，但正则的所有不重叠出现
+都会被替换为 \fBtostring\fR（插值之后）。
+如果第二个参数是 jq 字符串的流，那么 \fBgsub\fR
+将产生相应的 JSON 字符串流。
+.IP "" 4
+.nf
+
+jq \'gsub("(?<x>\.)[^a]*"; "+\e(\.x)\-")\'
+   "Abcabc"
+=> "+A\-+a\-"
+
+jq \'[gsub("p"; "a", "b")]\'
+   "p"
+=> ["a","b"]
+.fi
+.IP "" 0
+.SH "高级特性"
+变量在大多数编程语言中是绝对必需的，
+但在 jq 中却被归入“高级特性”。
+.PP
+在大多数语言中，变量是传递数据的唯一手段。
+如果你计算出一个值，并且想多次使用它，
+就需要把它存入一个变量。要把一个值传递给
+程序的另一部分，就需要让那一部分定义一个变量
+（作为函数参数、对象成员，或其他形式），
+用来存放该数据。
+.PP
+在 jq 中也可以定义函数，尽管这项特性的
+主要用途是定义 jq 的标准库（许多 jq 函数，
+例如 \fBmap\fR 和 \fBselect\fR，实际上就是用 jq 编写的）。
+.PP
+jq 有归约运算符，它们非常强大，
+但有点棘手。同样，这些运算符主要在内部使用，
+用来定义 jq 标准库的一些有用部分。
+.PP
+起初可能不明显，但 jq 的核心就是生成器
+（没错，正如其他语言中常见的那样）。
+jq 提供了一些工具来帮助处理生成器。
+.PP
+除了从标准输入读取 JSON、向标准输出写入 JSON 之外，
+jq 还提供一些最基本的输入/输出支持。
+.PP
+最后，还有一个模块/库系统。
+.SS "变量 / 符号绑定运算符： \.\.\. as $identifier | \.\.\."
+在 jq 中，所有过滤器都有输入和输出，
+因此不需要手动连接管道来把值从程序的一部分
+传递到下一部分。例如，许多表达式，
+比如 \fBa + b\fR，会把它们的输入传递给
+两个不同的子表达式（这里 \fBa\fR 和 \fBb\fR
+都收到相同的输入），所以为了把一个值使用两次，
+通常并不需要变量。
+.PP
+例如，计算一个数字数组的平均值，在大多数语言中
+需要几个变量——至少一个用来保存数组，
+可能还要一个用来保存每个元素或循环计数器。
+而在 jq 中，只需 \fBadd / length\fR——
+\fBadd\fR 表达式收到数组并产生其总和，
+\fBlength\fR 表达式收到数组并产生其长度。
+.PP
+因此，在 jq 中解决大多数问题通常都有
+比定义变量更简洁的方法。不过，有时变量
+确实能让事情更简单，所以 jq 允许你用
+\fBexpression as $variable\fR 来定义变量。
+所有变量名都以 \fB$\fR 开头。
+下面是数组求平均值示例的一个稍显难看的版本：
+.IP "" 4
+.nf
+
+length as $array_length | add / $array_length
+.fi
+.IP "" 0
+.PP
+我们需要一个更复杂的问题，才能找到
+使用变量确实能让生活更轻松的情形。
+.PP
+假设我们有一个博客文章数组，其中包含 "author" 和 "title" 字段，
+还有另一个对象，用来把作者用户名映射到真实姓名。
+我们的输入如下：
+.IP "" 4
+.nf
+
+{"posts": [{"title": "First post", "author": "anon"},
+           {"title": "A well\-written article", "author": "person1"}],
+ "realnames": {"anon": "Anonymous Coward",
+               "person1": "Person McPherson"}}
+.fi
+.IP "" 0
+.PP
+我们想生成 author 字段包含真实姓名的文章，如下：
+.IP "" 4
+.nf
+
+{"title": "First post", "author": "Anonymous Coward"}
+{"title": "A well\-written article", "author": "Person McPherson"}
+.fi
+.IP "" 0
+.PP
+我们使用一个变量 \fB$names\fR 来存储 realnames 对象，
+以便稍后在查找作者用户名时引用它：
+.IP "" 4
+.nf
+
+\&.realnames as $names | \.posts[] | {title, author: $names[\.author]}
+.fi
+.IP "" 0
+.PP
+表达式 \fBexp as $x | \.\.\.\fR 的含义是：
+对于表达式 \fBexp\fR 的每个值，
+用整个原始输入运行管道的其余部分，
+并将 \fB$x\fR 设置为该值。因此，\fBas\fR 的作用
+有点像一个 foreach 循环。
+.PP
+正如 \fB{foo}\fR 是 \fB{foo: \.foo}\fR 的便捷写法，
+\fB{$foo}\fR 也是 \fB{foo: $foo}\fR 的便捷写法。
+.PP
+可以通过提供一个与输入结构相匹配的模式，
+用单个 \fBas\fR 表达式声明多个变量
+（这称为“解构”）：
+.IP "" 4
+.nf
+
+\&. as {realnames: $names, posts: [$first, $second]} | \.\.\.
+.fi
+.IP "" 0
+.PP
+数组模式中的变量声明（例如 \fB\. as [$first, $second]\fR）
+按顺序从索引为零的元素开始，
+依次绑定到数组的各个元素。
+当数组模式元素的索引处没有值时，
+该变量绑定为 \fBnull\fR。
+.PP
+变量的作用域覆盖定义它们的表达式的其余部分，因此
+.IP "" 4
+.nf
+
+\&.realnames as $names | (\.posts[] | {title, author: $names[\.author]})
+.fi
+.IP "" 0
+.PP
+可以工作，但
+.IP "" 4
+.nf
+
+(\.realnames as $names | \.posts[]) | {title, author: $names[\.author]}
+.fi
+.IP "" 0
+.PP
+不行。
+.PP
+对于编程语言理论家来说，更准确的说法是，
+jq 变量是词法作用域的绑定。特别是，
+没有任何办法改变一个绑定的值；
+只能建立一个同名的新绑定，
+但它在旧绑定可见的地方将不可见。
+.IP "" 4
+.nf
+
+jq \'\.bar as $x | \.foo | \. + $x\'
+   {"foo":10, "bar":200}
+=> 210
+
+jq \'\. as $i|[(\.*2|\. as $i| $i), $i]\'
+   5
+=> [10,5]
+
+jq \'\. as [$a, $b, {c: $c}] | $a + $b + $c\'
+   [2, 3, {"c": 4, "d": 5}]
+=> 9
+
+jq \'\.[] as [$a, $b] | {a: $a, b: $b}\'
+   [[0], [0, 1], [2, 1, 0]]
+=> {"a":0,"b":null}, {"a":0,"b":1}, {"a":2,"b":1}
+.fi
+.IP "" 0
+.SS "解构备选运算符： ?//"
+解构备选运算符提供了一种简洁的机制，
+用于解构可以取多种形式之一的输入。
+.PP
+假设我们有一个 API，它返回一个资源列表
+以及与之关联的事件，我们想获取每个资源的
+第一个事件的 user_id 和时间戳。
+该 API（由 XML 笨拙地转换而来）
+只有当资源有多个事件时，
+才会把事件包装在数组中：
+.IP "" 4
+.nf
+
+{"resources": [{"id": 1, "kind": "widget", "events": {"action": "create", "user_id": 1, "ts": 13}},
+               {"id": 2, "kind": "widget", "events": [{"action": "create", "user_id": 1, "ts": 14}, {"action": "destroy", "user_id": 1, "ts": 15}]}]}
+.fi
+.IP "" 0
+.PP
+我们可以使用解构备选运算符来简单地处理这种结构变化：
+.IP "" 4
+.nf
+
+\&.resources[] as {$id, $kind, events: {$user_id, $ts}} ?// {$id, $kind, events: [{$user_id, $ts}]} | {$user_id, $kind, $id, $ts}
+.fi
+.IP "" 0
+.PP
+或者，如果我们不确定输入是值数组还是对象：
+.IP "" 4
+.nf
+
+\&.[] as [$id, $kind, $user_id, $ts] ?// {$id, $kind, $user_id, $ts} | \.\.\.
+.fi
+.IP "" 0
+.PP
+每个备选形式不必定义所有相同的变量，
+但所有命名的变量都将可供后续表达式使用。
+在成功的备选形式中未匹配到的变量将为 \fBnull\fR：
+.IP "" 4
+.nf
+
+\&.resources[] as {$id, $kind, events: {$user_id, $ts}} ?// {$id, $kind, events: [{$first_user_id, $first_ts}]} | {$user_id, $first_user_id, $kind, $id, $ts, $first_ts}
+.fi
+.IP "" 0
+.PP
+此外，如果后续表达式返回错误，
+备选运算符将尝试下一个绑定。
+在最后一个备选形式中发生的错误将被传递出去。
+.IP "" 4
+.nf
+
+[[3]] | \.[] as [$a] ?// [$b] | if $a != null then error("err: \e($a)") else {$a,$b} end
+
+jq \'\.[] as {$a, $b, c: {$d, $e}} ?// {$a, $b, c: [{$d, $e}]} | {$a, $b, $d, $e}\'
+   [{"a": 1, "b": 2, "c": {"d": 3, "e": 4}}, {"a": 1, "b": 2, "c": [{"d": 3, "e": 4}]}]
+=> {"a":1,"b":2,"d":3,"e":4}, {"a":1,"b":2,"d":3,"e":4}
+
+jq \'\.[] as {$a, $b, c: {$d}} ?// {$a, $b, c: [{$e}]} | {$a, $b, $d, $e}\'
+   [{"a": 1, "b": 2, "c": {"d": 3, "e": 4}}, {"a": 1, "b": 2, "c": [{"d": 3, "e": 4}]}]
+=> {"a":1,"b":2,"d":3,"e":null}, {"a":1,"b":2,"d":null,"e":4}
+
+jq \'\.[] as [$a] ?// [$b] | if $a != null then error("err: \e($a)") else {$a,$b} end\'
+   [[3]]
+=> {"a":null,"b":3}
+.fi
+.IP "" 0
+.SS "定义函数"
+你可以使用 "def" 语法给过滤器命名：
+.IP "" 4
+.nf
+
+def increment: \. + 1;
+.fi
+.IP "" 0
+.PP
+从此以后，\fBincrement\fR 就可以像内置函数一样
+用作过滤器（事实上，许多内置函数就是这样定义的）。
+函数可以接受参数：
+.IP "" 4
+.nf
+
+def map(f): [\.[] | f];
+.fi
+.IP "" 0
+.PP
+参数作为 \fI过滤器\fR（无参数的函数）传递，
+\fI而非\fR作为值传递。同一个参数可以
+以不同的输入被多次引用（这里 \fBf\fR 对输入数组的
+每个元素都运行一次）。函数的参数更像回调，
+而不是值参数。理解这一点很重要。请看：
+.IP "" 4
+.nf
+
+def foo(f): f|f;
+5|foo(\.*2)
+.fi
+.IP "" 0
+.PP
+结果将是 20，因为 \fBf\fR 是 \fB\.*2\fR，
+在第一次调用 \fBf\fR 时 \fB\.\fR 将是 5，
+第二次时将是 10（5 * 2），所以结果将是 20。
+函数参数是过滤器，而过滤器在被调用时需要一个输入。
+.PP
+如果你想为定义简单函数获得值参数的行为，
+只需使用一个变量：
+.IP "" 4
+.nf
+
+def addvalue(f): f as $f | map(\. + $f);
+.fi
+.IP "" 0
+.PP
+或者使用简写形式：
+.IP "" 4
+.nf
+
+def addvalue($f): \.\.\.;
+.fi
+.IP "" 0
+.PP
+使用任一种定义，\fBaddvalue(\.foo)\fR 都会把
+当前输入的 \fB\.foo\fR 字段加到数组的每个元素上。
+请注意，调用 \fBaddvalue(\.[])\fR 会导致
+\fBmap(\. + $f)\fR 部分对调用处 \fB\.\fR 值中的
+每个值各求值一次。
+.PP
+允许使用相同函数名进行多次定义。
+每次重新定义都会替换之前相同参数个数的定义，
+但仅对重新定义之后的函数（或主程序）中的引用有效。
+另请参阅下文关于作用域的章节。
+.IP "" 4
+.nf
+
+jq \'def addvalue(f): \. + [f]; map(addvalue(\.[0]))\'
+   [[1,2],[10,20]]
+=> [[1,2,1], [10,20,10]]
+
+jq \'def addvalue(f): f as $x | map(\. + $x); addvalue(\.[0])\'
+   [[1,2],[10,20]]
+=> [[1,2,1,2], [10,20,1,2]]
+.fi
+.IP "" 0
+.SS "作用域"
+jq 中有两种符号：值绑定（又称“变量”）和函数。
+两者都是词法作用域的，表达式只能引用
+在它们“左侧”已定义的符号。这一规则的唯一例外是，
+函数可以引用自身，以便创建递归函数。
+.PP
+例如，在下面的表达式中，有一个绑定在其
+“右侧”可见，\fB\.\.\. | \.*3 as $times_three | [\. + $times_three] | \.\.\.\fR，
+但在其“左侧”不可见。再看这个表达式，
+\fB\.\.\. | (\.*3 as $times_three | [\. + $times_three]) | \.\.\.\fR：
+在这里，绑定 \fB$times_three\fR 在右括号之后\fI不\fR可见。
+.SS "isempty(exp)"
+如果 \fBexp\fR 不产生任何输出，则返回 true，否则返回 false。
+.IP "" 4
+.nf
+
+jq \'isempty(empty)\'
+   null
+=> true
+
+jq \'isempty(\.[])\'
+   []
+=> true
+
+jq \'isempty(\.[])\'
+   [1,2,3]
+=> false
+.fi
+.IP "" 0
+.SS "limit(n; expr)"
+\fBlimit\fR 函数从 \fBexpr\fR 中提取最多 \fBn\fR 个输出。
+.IP "" 4
+.nf
+
+jq \'[limit(3; \.[])]\'
+   [0,1,2,3,4,5,6,7,8,9]
+=> [0,1,2]
+.fi
+.IP "" 0
+.SS "skip(n; expr)"
+\fBskip\fR 函数跳过 \fBexpr\fR 的前 \fBn\fR 个输出。
+.IP "" 4
+.nf
+
+jq \'[skip(3; \.[])]\'
+   [0,1,2,3,4,5,6,7,8,9]
+=> [3,4,5,6,7,8,9]
+.fi
+.IP "" 0
+.SS "first(expr), last(expr), nth(n; expr)"
+\fBfirst(expr)\fR 和 \fBlast(expr)\fR 函数分别
+从 \fBexpr\fR 中提取第一个和最后一个值。
+.PP
+\fBnth(n; expr)\fR 函数提取 \fBexpr\fR 输出的第 n 个值。
+注意：\fBnth(n; expr)\fR 不支持 \fBn\fR 为负值。
+.IP "" 4
+.nf
+
+jq \'[first(range(\.)), last(range(\.)), nth(5; range(\.))]\'
+   10
+=> [0,9,5]
+
+jq \'[first(empty), last(empty), nth(5; empty)]\'
+   null
+=> []
+.fi
+.IP "" 0
+.SS "first, last, nth(n)"
+\fBfirst\fR 和 \fBlast\fR 函数从 \fB\.\fR 处的
+任意数组中提取第一个和最后一个值。
+.PP
+\fBnth(n)\fR 函数提取 \fB\.\fR 处任意数组的第 n 个值。
+.IP "" 4
+.nf
+
+jq \'[range(\.)]|[first, last, nth(5)]\'
+   10
+=> [0,9,5]
+.fi
+.IP "" 0
+.SS "reduce"
+\fBreduce\fR 语法允许你通过把表达式的所有结果
+累积成一个单一答案来合并它们。其形式为
+\fBreduce EXP as $var (INIT; UPDATE)\fR。
+例如，我们把 \fB[1,2,3]\fR 传给这个表达式：
+.IP "" 4
+.nf
+
+reduce \.[] as $item (0; \. + $item)
+.fi
+.IP "" 0
+.PP
+对于 \fB\.[]\fR 产生的每个结果，
+都会运行 \fB\. + $item\fR 来累积一个运行总和，
+以 0 作为起始输入值。在此示例中，
+\fB\.[]\fR 产生结果 \fB1\fR、\fB2\fR 和 \fB3\fR，
+所以其效果类似于运行如下代码：
+.IP "" 4
+.nf
+
+0 | 1 as $item | \. + $item |
+    2 as $item | \. + $item |
+    3 as $item | \. + $item
+
+jq \'reduce \.[] as $item (0; \. + $item)\'
+   [1,2,3,4,5]
+=> 15
+
+jq \'reduce \.[] as [$i,$j] (0; \. + $i * $j)\'
+   [[1,2],[3,4],[5,6]]
+=> 44
+
+jq \'reduce \.[] as {$x,$y} (null; \.x += $x | \.y += [$y])\'
+   [{"x":"a","y":1},{"x":"b","y":2},{"x":"c","y":3}]
+=> {"x":"abc","y":[1,2,3]}
+.fi
+.IP "" 0
+.SS "foreach"
+\fBforeach\fR 语法类似于 \fBreduce\fR，
+但旨在允许构造 \fBlimit\fR 以及产生中间结果的归约器。
+.PP
+其形式为 \fBforeach EXP as $var (INIT; UPDATE; EXTRACT)\fR。
+例如，我们把 \fB[1,2,3]\fR 传给这个表达式：
+.IP "" 4
+.nf
+
+foreach \.[] as $item (0; \. + $item; [$item, \. * 2])
+.fi
+.IP "" 0
+.PP
+与 \fBreduce\fR 语法一样，
+\fB\. + $item\fR 对 \fB\.[]\fR 产生的每个结果运行，
+但 \fB[$item, \. * 2]\fR 对每个中间值运行。
+在此示例中，由于中间值是 \fB1\fR、\fB3\fR 和 \fB6\fR，
+\fBforeach\fR 表达式产生 \fB[1,2]\fR、\fB[2,6]\fR 和 \fB[3,12]\fR。
+所以其效果类似于运行如下代码：
+.IP "" 4
+.nf
+
+0 | 1 as $item | \. + $item | [$item, \. * 2],
+    2 as $item | \. + $item | [$item, \. * 2],
+    3 as $item | \. + $item | [$item, \. * 2]
+.fi
+.IP "" 0
+.PP
+当省略 \fBEXTRACT\fR 时，使用恒等过滤器。
+也就是说，它原样输出中间值。
+.IP "" 4
+.nf
+
+jq \'foreach \.[] as $item (0; \. + $item)\'
+   [1,2,3,4,5]
+=> 1, 3, 6, 10, 15
+
+jq \'foreach \.[] as $item (0; \. + $item; [$item, \. * 2])\'
+   [1,2,3,4,5]
+=> [1,2], [2,6], [3,12], [4,20], [5,30]
+
+jq \'foreach \.[] as $item (0; \. + 1; {index: \., $item})\'
+   ["foo", "bar", "baz"]
+=> {"index":1,"item":"foo"}, {"index":2,"item":"bar"}, {"index":3,"item":"baz"}
+.fi
+.IP "" 0
+.SS "递归"
+如上所述，\fBrecurse\fR 使用递归，
+而任何 jq 函数都可以是递归的。
+\fBwhile\fR 内置函数也是用递归实现的。
+.PP
+只要递归调用左侧的表达式输出其最后一个值，
+尾调用就会被优化。在实践中，这意味着
+递归调用左侧的表达式对每个输入不应产生
+超过一个输出。
+.PP
+例如：
+.IP "" 4
+.nf
+
+def recurse(f): def r: \., (f | select(\. != null) | r); r;
+
+def while(cond; update):
+  def _while:
+    if cond then \., (update | _while) else empty end;
+  _while;
+
+def repeat(exp):
+  def _repeat:
+    exp, _repeat;
+  _repeat;
+.fi
+.IP "" 0
+.SS "生成器与迭代器"
+一些 jq 运算符和函数实际上是生成器，
+因为它们对每个输入可以产生零个、一个或多个值，
+正如人们在其他具有生成器的编程语言中所预期的那样。
+例如，\fB\.[]\fR 生成其输入中的所有值
+（输入必须是数组或对象），
+\fBrange(0; 10)\fR 生成 0 到 10 之间的整数，等等。
+.PP
+甚至逗号运算符也是一个生成器，
+它先生成逗号左侧表达式生成的值，
+然后生成逗号右侧表达式生成的值。
+.PP
+\fBempty\fR 内置函数是产生零个输出的生成器。
+\fBempty\fR 内置函数会回溯到前一个生成器表达式。
+.PP
+所有 jq 函数只需使用内置生成器就可以成为生成器。
+也可以仅使用递归和逗号运算符来构造新的生成器。
+如果递归调用处于“尾位置”，生成器将是高效的。
+在下面的示例中，\fB_range\fR 对自身的递归调用处于尾位置。
+该示例展示了三个高级主题：尾递归、生成器构造和子函数。
+.IP "" 4
+.nf
+
+jq \'def range(init; upto; by): def _range: if (by > 0 and \. < upto) or (by < 0 and \. > upto) then \., ((\.+by)|_range) else empty end; if init == upto then empty elif by == 0 then init else init|_range end; range(0; 10; 3)\'
+   null
+=> 0, 3, 6, 9
+
+jq \'def while(cond; update): def _while: if cond then \., (update | _while) else empty end; _while; [while(\.<100; \.*2)]\'
+   1
+=> [1,2,4,8,16,32,64]
+.fi
+.IP "" 0
+.SH "数学函数"
+jq 目前仅支持 IEEE754 双精度（64 位）浮点数。
+.PP
+除 \fB+\fR 等简单算术运算符外，jq 还提供
+C 数学库中的大多数标准数学函数。接受单个输入
+参数的 C 数学函数（例如 \fBsin()\fR）作为零
+参数 jq 函数提供。接受两个输入参数的 C 数学
+函数（例如 \fBpow()\fR）作为双参数 jq 函数
+提供，它们忽略 \fB\.\fR。接受三个输入参数的
+C 数学函数作为三参数 jq 函数提供，它们忽略
+\fB\.\fR。
+.PP
+标准数学函数的可用性取决于你的操作系统和
+C 数学库中相应数学函数的可用性。不可用的
+数学函数仍会被定义，但会引发错误。
+.PP
+单输入 C 数学函数：\fBacos\fR \fBacosh\fR \fBasin\fR \fBasinh\fR \fBatan\fR \fBatanh\fR \fBcbrt\fR
+\fBceil\fR \fBcos\fR \fBcosh\fR \fBerf\fR \fBerfc\fR \fBexp\fR \fBexp10\fR \fBexp2\fR \fBexpm1\fR
+\fBfabs\fR \fBfloor\fR \fBgamma\fR \fBj0\fR \fBj1\fR \fBlgamma\fR \fBlog\fR \fBlog10\fR \fBlog1p\fR
+\fBlog2\fR \fBlogb\fR \fBnearbyint\fR \fBrint\fR \fBround\fR \fBsignificand\fR \fBsin\fR \fBsinh\fR
+\fBsqrt\fR \fBtan\fR \fBtanh\fR \fBtgamma\fR \fBtrunc\fR \fBy0\fR \fBy1\fR。
+.PP
+双输入 C 数学函数：\fBatan2\fR \fBcopysign\fR \fBdrem\fR \fBfdim\fR \fBfmax\fR \fBfmin\fR \fBfmod\fR \fBfrexp\fR \fBhypot\fR \fBjn\fR \fBldexp\fR \fBmodf\fR \fBnextafter\fR \fBnexttoward\fR \fBpow\fR \fBremainder\fR \fBscalb\fR \fBscalbln\fR \fByn\fR。
+.PP
+三输入 C 数学函数：\fBfma\fR。
+.PP
+有关每个函数的更多信息，请参阅你的系统手册。
+.SH "输入与输出"
+目前 jq 对输入与输出的支持很有限，主要形式
+是控制何时读取输入。为此提供了两个内置函数，
+\fBinput\fR 和 \fBinputs\fR，它们从与 jq 本身
+相同的来源（例如 \fBstdin\fR、命令行中命名的
+文件）读取。这两个内置函数与 jq 自身的读取
+动作可以相互交织。它们通常与 null 输入选项
+\fB\-n\fR 结合使用，以防止隐式读取一个输入。
+.PP
+两个内置函数提供有限的输出能力：\fBdebug\fR
+和 \fBstderr\fR。（请记住，jq 程序的输出值
+始终以 JSON 文本形式输出到 \fBstdout\fR。）
+\fBdebug\fR 内置函数可以具有应用特定的行为，
+例如对于使用 libjq C API 但本身不是 jq 可执行
+文件的程序。\fBstderr\fR 内置函数以原始模式
+将其输入输出到 stderr，不带任何额外装饰，
+甚至不带换行符。
+.PP
+大多数 jq 内置函数是引用透明的，应用于恒定
+输入时会产生恒定且可重复的值流。输入与输出
+内置函数则并非如此。
+.SS "input"
+输出一个新输入。
+.PP
+注意：使用 \fBinput\fR 时，通常需要以 \fB\-n\fR
+命令行选项调用 jq，否则第一个实体将会丢失。
+.IP "" 4
+.nf
+
+echo 1 2 3 4 | jq \'[\., input]\' # [1,2] [3,4]
+.fi
+.IP "" 0
+.SS "inputs"
+逐个输出所有剩余的输入。
+.PP
+这主要用于对程序的输入进行归约。注意：使用
+\fBinputs\fR 时，通常需要以 \fB\-n\fR 命令行
+选项调用 jq，否则第一个实体将会丢失。
+.IP "" 4
+.nf
+
+echo 1 2 3 | jq \-n \'reduce inputs as $i (0; \. + $i)\' # 6
+.fi
+.IP "" 0
+.SS "debug, debug(msgs)"
+这两个过滤器与 \fB\.\fR 类似，但其副作用是
+在 stderr 上产生一条或多条消息。
+.PP
+\fBdebug\fR 过滤器产生的消息形式如下
+.IP "" 4
+.nf
+
+["DEBUG:",<input\-value>]
+.fi
+.IP "" 0
+.PP
+其中 \fB<input\-value>\fR 是输入值的紧凑表示。
+这种格式将来可能会改变。
+.PP
+\fBdebug(msgs)\fR 过滤器定义为
+\fB(msgs | debug | empty), \.\fR，因此在消息
+内容方面具有很大的灵活性，同时也允许创建
+多行调试语句。
+.PP
+例如，表达式：
+.IP "" 4
+.nf
+
+1 as $x | 2 | debug("Entering function foo with $x == \e($x)", \.) | (\.+1)
+.fi
+.IP "" 0
+.PP
+将产生值 3，但会将以下两行写入 stderr：
+.IP "" 4
+.nf
+
+["DEBUG:","Entering function foo with $x == 1"]
+["DEBUG:",2]
+.fi
+.IP "" 0
+.SS "stderr"
+以原始且紧凑的模式将其输入打印到 stderr，
+不带任何额外装饰，甚至不带换行符。
+.SS "input_filename"
+返回当前正在过滤的输入所在文件的名称。注意：
+除非 jq 在 UTF\-8 区域设置下运行，否则这将
+无法正常工作。
+.SS "input_line_number"
+返回当前正在过滤的输入的行号。
+.SH "流式处理"
+使用 \fB\-\-stream\fR 选项，jq 可以以流式方式
+解析输入文本，允许 jq 程序立即开始处理大型
+JSON 文本，而无需等待解析完成。如果你有一个
+大小为 1GB 的单个 JSON 文本，对其进行流式
+处理将使你能够更快地处理它。
+.PP
+然而，流式处理并不容易应对，因为 jq 程序的
+输入将是 \fB[<path>, <leaf\-value>]\fR（以及
+其他几种形式）。
+.PP
+提供了几个内置函数，以使流的处理更容易。
+.PP
+下面的示例使用 \fB["a",["b"]]\fR 的流式形式，
+即 \fB[[0],"a"],[[1,0],"b"],[[1,0]],[[1]]\fR。
+.PP
+流式形式包括 \fB[<path>, <leaf\-value>]\fR
+（表示任何标量值、空数组或空对象），以及
+\fB[<path>]\fR（表示数组或对象的结束）。
+未来版本的 jq 在使用 \fB\-\-stream\fR 和
+\fB\-\-seq\fR 运行时，可能会输出其他形式，
+例如当输入文本解析失败时输出
+\fB["error message"]\fR。
+.SS "truncate_stream(stream_expression)"
+以一个数字作为输入，并从给定流式表达式的
+输出左侧截去相应数量的路径元素。
+.IP "" 4
+.nf
+
+jq \'truncate_stream([[0],"a"],[[1,0],"b"],[[1,0]],[[1]])\'
+   1
+=> [[0],"b"], [[0]]
+.fi
+.IP "" 0
+.SS "fromstream(stream_expression)"
+输出与流式表达式的输出相对应的值。
+.IP "" 4
+.nf
+
+jq \'fromstream(1|truncate_stream([[0],"a"],[[1,0],"b"],[[1,0]],[[1]]))\'
+   null
+=> ["b"]
+.fi
+.IP "" 0
+.SS "tostream"
+\fBtostream\fR 内置函数输出其输入的流式形式。
+.IP "" 4
+.nf
+
+jq \'\. as $dot|fromstream($dot|tostream)|\.==$dot\'
+   [0,[1,{"a":1},{"b":2}]]
+=> true
+.fi
+.IP "" 0
+.SH "赋值"
+jq 中的赋值与大多数编程语言中的赋值略有不同。
+jq 不区分对某物的引用和副本——两个对象或数组
+要么相等，要么不相等，没有“同一对象”或“不同
+对象”的进一步概念。
+.PP
+如果一个对象有两个字段是数组，\fB\.foo\fR 和
+\fB\.bar\fR，并且你向 \fB\.foo\fR 追加了某些
+内容，那么 \fB\.bar\fR 不会变大，即使你之前
+已设置 \fB\.bar = \.foo\fR。如果你习惯于用
+Python、Java、Ruby、JavaScript 等语言编程，
+你可以将其理解为 jq 在执行赋值之前会对每个
+对象进行完整的深拷贝（出于性能原因，它实际上
+并不会这样做，但大致思路是如此）。
+.PP
+这意味着在 jq 中不可能构建循环值（例如第一个
+元素是其自身的数组）。这是有意为之的，它确保
+jq 程序能够产生的任何内容都可以在 JSON 中
+表示。
+.PP
+jq 中的所有赋值运算符在左侧（LHS）都有路径
+表达式。右侧（RHS）提供要设置到 LHS 路径
+表达式所命名路径的值。
+.PP
+jq 中的值始终是不可变的。在内部，赋值的工作
+方式是使用归约来计算 \fB\.\fR 的新的替代值，
+这些值已将所有期望的赋值应用于 \fB\.\fR，
+然后输出修改后的值。下面的示例可以说明这一点：
+\fB{a:{b:{c:1}}} | (\.a\.b|=3), \.\fR。这将
+输出 \fB{"a":{"b":3}}\fR 和
+\fB{"a":{"b":{"c":1}}}\fR，因为最后一个子
+表达式 \fB\.\fR 看到的是原始值，而不是修改
+后的值。
+.PP
+大多数用户会希望使用修改赋值运算符，例如
+\fB|=\fR 或 \fB+=\fR，而不是 \fB=\fR。
+.PP
+注意：赋值运算符的 LHS 指的是 \fB\.\fR 中的
+一个值。因此 \fB$var\.foo = 1\fR 不会按预期
+工作（\fB$var\.foo\fR 不是 \fB\.\fR 中有效
+或有用的路径表达式）；请改用
+\fB$var | \.foo = 1\fR。
+.PP
+还要注意，\fB\.a,\.b=0\fR 不会设置 \fB\.a\fR
+和 \fB\.b\fR，但 \fB(\.a,\.b)=0\fR 会同时
+设置两者。
+.SS "更新赋值： |="
+这是“更新”运算符 \fB|=\fR。它在右侧接受一个
+过滤器，并通过将旧值送入该表达式来计算正在
+被赋值的 \fB\.\fR 属性的新值。例如，
+\fB(\.foo, \.bar) |= \.+1\fR 将构建一个对象，
+其 \fBfoo\fR 字段设置为输入的 \fBfoo\fR 加 1，
+其 \fBbar\fR 字段设置为输入的 \fBbar\fR 加 1。
+.PP
+左侧可以是任何通用路径表达式；请参阅
+\fBpath()\fR。
+.PP
+注意：\fB|=\fR 的左侧指的是 \fB\.\fR 中的
+一个值。因此 \fB$var\.foo |= \. + 1\fR 不会
+按预期工作（\fB$var\.foo\fR 不是 \fB\.\fR 中
+有效或有用的路径表达式）；请改用
+\fB$var | \.foo |= \. + 1\fR。
+.PP
+如果右侧不输出任何值（即 \fBempty\fR），那么
+左侧路径将被删除，如同使用 \fBdel(path)\fR
+一样。
+.PP
+如果右侧输出多个值，则只使用第一个值
+（兼容性说明：在 jq 1.5 及更早版本中，以前
+只使用最后一个值）。
+.IP "" 4
+.nf
+
+jq \'(\.\.|select(type=="boolean")) |= if \. then 1 else 0 end\'
+   [true,false,[5,true,[true,[false]],false]]
+=> [1,0,[5,1,[1,[0]],0]]
+.fi
+.IP "" 0
+.SS "算术更新赋值： +=, \-=, *=, /=, %=, //="
+jq 有几个形式为 \fBa op= b\fR 的运算符，它们
+都等价于 \fBa |= \. op b\fR。因此，\fB+= 1\fR
+可用于递增数值，它与 \fB|= \. + 1\fR 相同。
+.IP "" 4
+.nf
+
+jq \'\.foo += 1\'
+   {"foo": 42}
+=> {"foo": 43}
+.fi
+.IP "" 0
+.SS "普通赋值： ="
+这是普通赋值运算符。与其他运算符不同，右侧
+（RHS）的输入与左侧（LHS）的输入相同，而
+不是 LHS 路径处的值，并且 RHS 输出的所有值
+都将被使用（如下所示）。
+.PP
+如果 \fB=\fR 的 RHS 产生多个值，那么对于
+每个这样的值，jq 都会将左侧的路径设置为该
+值，然后输出修改后的 \fB\.\fR。例如，
+\fB(\.a,\.b) = range(2)\fR 输出
+\fB{"a":0,"b":0}\fR，然后输出
+\fB{"a":1,"b":1}\fR。“更新”赋值形式（见上文）
+不会这样做。
+.PP
+下面的示例应能展示 \fB=\fR 与 \fB|=\fR 之间的
+区别：
+.PP
+将输入 \fB{"a": {"b": 10}, "b": 20}\fR 提供给
+程序
+.IP "" 4
+.nf
+
+\&.a = \.b
+.fi
+.IP "" 0
+.PP
+和
+.IP "" 4
+.nf
+
+\&.a |= \.b
+.fi
+.IP "" 0
+.PP
+前者会将输入的 \fBa\fR 字段设置为输入的
+\fBb\fR 字段，并产生输出
+\fB{"a": 20, "b": 20}\fR。后者会将输入的
+\fBa\fR 字段设置为 \fBa\fR 字段的 \fBb\fR
+字段，产生 \fB{"a": 10, "b": 20}\fR。
+.IP "" 4
+.nf
+
+jq \'\.a = \.b\'
+   {"a": {"b": 10}, "b": 20}
+=> {"a":20,"b":20}
+
+jq \'\.a |= \.b\'
+   {"a": {"b": 10}, "b": 20}
+=> {"a":10,"b":20}
+
+jq \'(\.a, \.b) = range(3)\'
+   null
+=> {"a":0,"b":0}, {"a":1,"b":1}, {"a":2,"b":2}
+
+jq \'(\.a, \.b) |= range(3)\'
+   null
+=> {"a":0,"b":0}
+.fi
+.IP "" 0
+.SS "复杂赋值"
+jq 赋值左侧允许的内容比大多数语言多得多。
+我们已经见过左侧的简单字段访问，数组访问
+同样有效也就不足为奇了：
+.IP "" 4
+.nf
+
+\&.posts[0]\.title = "JQ Manual"
+.fi
+.IP "" 0
+.PP
+可能令人惊讶的是，左侧的表达式可以产生多个
+结果，引用输入文档中的不同位置：
+.IP "" 4
+.nf
+
+\&.posts[]\.comments |= \. + ["this is great"]
+.fi
+.IP "" 0
+.PP
+该示例将字符串 "this is great" 追加到输入中
+每篇文章的 "comments" 数组（其中输入是一个
+对象，其字段 "posts" 是一个文章数组）。
+.PP
+当 jq 遇到诸如 \&'a = b\&' 的赋值时，它会
+记录在执行 a 的过程中为选择输入文档的某一
+部分而走过的“路径”。然后，在执行赋值时使用
+这条路径来确定要更改输入的哪一部分。任何
+过滤器都可以用在等号的左侧——它从输入中
+选择的任何路径，都将是执行赋值的位置。
+.PP
+这是一个非常强大的操作。假设我们想使用上面
+相同的“博客”输入为博客文章添加评论。这一次，
+我们只想评论 "stedolan" 撰写的文章。我们可以
+使用前面描述的 "select" 函数找到那些文章：
+.IP "" 4
+.nf
+
+\&.posts[] | select(\.author == "stedolan")
+.fi
+.IP "" 0
+.PP
+该操作提供的路径指向 "stedolan" 撰写的每篇
+文章，我们可以用与之前相同的方式对每篇文章
+发表评论：
+.IP "" 4
+.nf
+
+(\.posts[] | select(\.author == "stedolan") | \.comments) |=
+    \. + ["terrible\."]
+.fi
+.IP "" 0
+.SH "注释"
+你可以使用 \fB#\fR 在 jq 过滤器中编写注释。
+.PP
+\fB#\fR 字符（不属于字符串的一部分）开始
+一条注释。从 \fB#\fR 到行尾的所有字符都会
+被忽略。
+.PP
+如果行尾之前有奇数个反斜杠字符，则下一行
+也被视为注释的一部分并被忽略。
+.PP
+例如，以下代码输出 \fB[1,3,4,7]\fR
+.IP "" 4
+.nf
+
+[
+  1,
+  # foo \e
+  2,
+  # bar \e\e
+  3,
+  4, # baz \e\e\e
+  5, \e
+  6,
+  7
+  # comment \e
+    comment \e
+    comment
+]
+.fi
+.IP "" 0
+.PP
+用反斜杠将注释延续到下一行，在编写 jq 脚本
+的 "shebang" 时会很有用：
+.IP "" 4
+.nf
+
+#!/bin/sh \-\-
+# total \- Output the sum of the given arguments (or stdin)
+# usage: total [numbers\.\.\.]
+# \e
+exec jq \-\-args \-MRnf \-\- "$0" "$@"
+
+$ARGS\.positional |
+reduce (
+  if \. == []
+    then inputs
+    else \.[]
+  end |
+  \. as $dot |
+  try tonumber catch false |
+  if not or isnan then
+    @json "total: Invalid number \e($dot)\.\en" | halt_error(1)
+  end
+) as $n (0; \. + $n)
+.fi
+.IP "" 0
+.PP
+\fBexec\fR 行被 jq 视为注释，因此会被忽略。
+但它不会被 \fBsh\fR 忽略，因为在 \fBsh\fR 中，
+行尾的反斜杠不会延续注释。借助这个技巧，
+当脚本以 \fBtotal 1 2\fR 的形式调用时，
+将运行 \fB/bin/sh \-\- /path/to/total 1 2\fR，
+然后 \fBsh\fR 将运行
+\fBexec jq \-\-args \-MRnf \-\- /path/to/total 1 2\fR，
+以一个使用指定选项（\fB\-M\fR、\fB\-R\fR、
+\fB\-n\fR、\fB\-\-args\fR）调用的 \fBjq\fR
+解释器替换自身，该解释器求值当前文件
+（\fB$0\fR），并带有传递给 \fBsh\fR 的参数
+（\fB$@\fR）。
+.SH "模块"
+jq 有一个库/模块系统。模块是名称以 \fB\.jq\fR
+结尾的文件。
+.PP
+程序导入的模块会在默认搜索路径中查找（见
+下文）。\fBimport\fR 和 \fBinclude\fR 指令
+允许导入者改变这条路径。
+.PP
+搜索路径中的路径会经过各种替换。
+.PP
+对于以 \fB~/\fR 开头的路径，用户的家目录
+会替换 \fB~\fR。
+.PP
+对于以 \fB$ORIGIN/\fR 开头的路径，jq 可执行
+文件所在的目录会替换 \fB$ORIGIN\fR。
+.PP
+对于以 \fB\./\fR 开头的路径或为 \fB\.\fR 的
+路径，包含文件所在的路径会替换 \fB\.\fR。
+对于在命令行给出的顶层程序，使用当前目录。
+.PP
+导入指令可以选择指定一条搜索路径，默认
+路径会被追加到它之后。
+.PP
+默认搜索路径是给 \fB\-L\fR 命令行选项的
+搜索路径，否则为
+\fB["~/\.jq", "$ORIGIN/\.\./lib/jq", "$ORIGIN/\.\./lib"]\fR。
+.PP
+null 和空字符串路径元素会终止搜索路径的
+处理。
+.PP
+相对路径为 \fBfoo/bar\fR 的依赖项会在给定
+搜索路径中查找 \fBfoo/bar\.jq\fR 和
+\fBfoo/bar/bar\.jq\fR。这样做的目的是允许将
+模块放在一个目录中，与例如版本控制文件、
+README 文件等放在一起，同时也允许单文件
+模块。
+.PP
+不允许连续的同名组件，以避免歧义（例如
+\fBfoo/foo\fR）。
+.PP
+例如，使用 \fB\-L$HOME/\.jq\fR 时，模块
+\fBfoo\fR 可以在 \fB$HOME/\.jq/foo\.jq\fR 和
+\fB$HOME/\.jq/foo/foo\.jq\fR 中找到。
+.PP
+如果用户的家目录中存在 \fB\.jq\fR，且它是
+一个文件（不是目录），它会被自动载入主程序。
+.SS "import RelativePathString as NAME [<metadata>];"
+导入在相对于搜索路径中某个目录的给定路径处
+找到的模块。相对路径字符串会添加 \fB\.jq\fR
+后缀。该模块的符号会以 \fBNAME::\fR 为前缀。
+.PP
+可选的元数据必须是恒定的 jq 表达式。它应该
+是一个对象，其键如 \fBhomepage\fR 等。目前
+jq 只使用元数据中的 \fBsearch\fR 键/值。该
+元数据也通过 \fBmodulemeta\fR 内置函数提供
+给用户。
+.PP
+元数据中的 \fBsearch\fR 键如果存在，应具有
+字符串或数组值（字符串数组）；这是要置于
+顶层搜索路径之前的搜索路径。
+.SS "include RelativePathString [<metadata>];"
+导入在相对于搜索路径中某个目录的给定路径处
+找到的模块，就像它被就地包含一样。相对路径
+字符串会添加 \fB\.jq\fR 后缀。该模块的符号
+会被导入调用者的命名空间，就像模块的内容
+已被直接包含一样。
+.PP
+可选的元数据必须是恒定的 jq 表达式。它应该
+是一个对象，其键如 \fBhomepage\fR 等。目前
+jq 只使用元数据中的 \fBsearch\fR 键/值。该
+元数据也通过 \fBmodulemeta\fR 内置函数提供
+给用户。
+.SS "import RelativePathString as $NAME [<metadata>];"
+导入在相对于搜索路径中某个目录的给定路径处
+找到的 JSON 文件。相对路径字符串会添加
+\fB\.json\fR 后缀。该文件的数据将以
+\fB$NAME::NAME\fR 的形式提供。
+.PP
+可选的元数据必须是恒定的 jq 表达式。它应该
+是一个对象，其键如 \fBhomepage\fR 等。目前
+jq 只使用元数据中的 \fBsearch\fR 键/值。该
+元数据也通过 \fBmodulemeta\fR 内置函数提供
+给用户。
+.PP
+元数据中的 \fBsearch\fR 键如果存在，应具有
+字符串或数组值（字符串数组）；这是要置于
+顶层搜索路径之前的搜索路径。
+.SS "module <metadata>;"
+这条指令完全是可选的。正常运行并不需要它。
+它的唯一用途是提供可通过 \fBmodulemeta\fR
+内置函数读取的元数据。
+.PP
+元数据必须是恒定的 jq 表达式。它应该是一个
+对象，其键如 \fBhomepage\fR。目前 jq 不使用
+这些元数据，但它会通过 \fBmodulemeta\fR
+内置函数提供给用户。
+.SS "modulemeta"
+以模块名称为输入，输出该模块的元数据对象，
+其中模块的导入（包括元数据）作为 \fBdeps\fR
+键的数组值，模块定义的函数作为 \fBdefs\fR
+键的数组值。
+.PP
+程序可以用它来查询模块的元数据，然后可以
+用这些元数据来例如搜索、下载并安装缺失的
+依赖项。
+.SH "颜色"
+要配置其他颜色，只需将 \fBJQ_COLORS\fR
+环境变量设置为以冒号分隔的部分终端转义序列
+列表，例如 \fB"1;31"\fR，顺序如下：
+.IP "\(bu" 4
+\fBnull\fR 的颜色
+.IP "\(bu" 4
+\fBfalse\fR 的颜色
+.IP "\(bu" 4
+\fBtrue\fR 的颜色
+.IP "\(bu" 4
+数字的颜色
+.IP "\(bu" 4
+字符串的颜色
+.IP "\(bu" 4
+数组的颜色
+.IP "\(bu" 4
+对象的颜色
+.IP "\(bu" 4
+对象键的颜色
+.IP "" 0
+.PP
+默认配色方案与设置
+\fBJQ_COLORS="0;90:0;39:0;39:0;39:0;32:1;39:1;39:1;34"\fR
+相同。
+.PP
+这不是 VT100/ANSI 转义序列的手册。不过，
+这些颜色规格中的每一个都应由两个以分号分隔
+的数字组成，其中第一个数字是下列之一：
+.IP "\(bu" 4
+1（明亮）
+.IP "\(bu" 4
+2（昏暗）
+.IP "\(bu" 4
+4（下划线）
+.IP "\(bu" 4
+5（闪烁）
+.IP "\(bu" 4
+7（反显）
+.IP "\(bu" 4
+8（隐藏）
+.IP "" 0
+.PP
+第二个数字是下列之一：
+.IP "\(bu" 4
+30（黑色）
+.IP "\(bu" 4
+31（红色）
+.IP "\(bu" 4
+32（绿色）
+.IP "\(bu" 4
+33（黄色）
+.IP "\(bu" 4
+34（蓝色）
+.IP "\(bu" 4
+35（品红）
+.IP "\(bu" 4
+36（青色）
+.IP "\(bu" 4
+37（白色）
+.IP "" 0
+.SH "缺陷"
+大概有吧。请在以下地址报告或讨论它们：
+.IP "" 4
+.nf
+
+https://github\.com/jqlang/jq/issues
+.fi
+.IP "" 0
+.SH "作者"
+Stephen Dolan \fB<mu@netsoc\.tcd\.ie>\fR
