@@ -1,0 +1,2187 @@
+'\" t
+.\"     Title: perf-report
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: English
+.\"
+.ll 140
+.TH PERF-REPORT "9" "12/02/2026" "perf" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+perf-report \- 读取 perf\&.data（由 perf record 创建）并显示性能剖析
+.SH "概要"
+.sp
+.nf
+\fIperf report\fR [\-i <file> | \-\-input=file]
+.fi
+.SH "描述"
+.sp
+此命令显示通过 perf record 记录的性能计数器剖析信息\&.
+.SH "选项"
+.PP
+\-i, \-\-input=
+.RS 4
+输入文件名\&.（默认：perf\&.data，除非标准输入是 fifo）
+.RE
+.PP
+\-v, \-\-verbose
+.RS 4
+输出更详细的信息\&.（显示符号地址等）
+.RE
+.PP
+\-q, \-\-quiet
+.RS 4
+不显示任何警告或消息\&.（抑制 \-v）
+.RE
+.PP
+\-n, \-\-show\-nr\-samples
+.RS 4
+显示每个符号的采样数
+.RE
+.PP
+\-\-show\-cpu\-utilization
+.RS 4
+显示不同 CPU 模式的采样百分比\&.
+.RE
+.PP
+\-T, \-\-threads
+.RS 4
+显示每个线程的事件计数器\&. 输入数据文件应使用 \-s 选项记录\&.
+.RE
+.PP
+\-c, \-\-comms=
+.RS 4
+仅考虑这些 comm 中的符号\&. CSV 格式，支持
+\m[blue]\fBfile://filename\fR\m[]
+条目\&. 此选项会影响开销列和延迟列的百分比\&.
+更多信息见 \-\-percentage\&.
+.RE
+.PP
+\-\-pid=
+.RS 4
+仅显示给定进程 ID 的事件（逗号分隔列表）\&.
+.RE
+.PP
+\-\-tid=
+.RS 4
+仅显示给定线程 ID 的事件（逗号分隔列表）\&.
+.RE
+.PP
+\-d, \-\-dsos=
+.RS 4
+仅考虑这些 dso 中的符号\&. CSV 格式，支持
+\m[blue]\fBfile://filename\fR\m[]
+条目\&. 此选项会影响开销列和延迟列的百分比\&.
+更多信息见 \-\-percentage\&.
+.RE
+.PP
+\-S, \-\-symbols=
+.RS 4
+仅考虑这些符号\&. CSV 格式，支持
+\m[blue]\fBfile://filename\fR\m[]
+条目\&. 此选项会影响开销列和延迟列的百分比\&.
+更多信息见 \-\-percentage\&.
+.RE
+.PP
+\-\-symbol\-filter=
+.RS 4
+仅显示与此过滤器（部分）匹配的符号\&.
+.RE
+.PP
+\-U, \-\-hide\-unresolved
+.RS 4
+仅显示已解析到符号的条目\&.
+.RE
+.PP
+\-\-parallelism
+.RS 4
+仅考虑这些并行度级别\&. 并行度级别是采样时刻
+在 CPU 上活跃运行的线程数\&. 该标志接受单个数字、
+逗号分隔列表和范围（例如：\(dq1\(dq、\(dq7,8\(dq、
+\(dq1,64\-128\(dq）\&. 这有助于理解程序在顺序/低并行
+阶段与高并行阶段分别在做什么\&. 此选项会影响
+开销列和延迟列的百分比\&. 更多信息见
+\-\-percentage\&. 另见 \(oqCPU and latency overheads\(cq
+一节了解更多详情\&.
+.RE
+.PP
+\-\-latency
+.RS 4
+显示以延迟为中心的剖析，而不是默认的以 CPU
+消耗为中心的剖析（需要 perf record 的 \-\-latency
+标志）\&.
+.RE
+.PP
+\-s, \-\-sort=
+.RS 4
+按给定键对直方图条目排序 \- 可用 CSV 格式指定
+多个键\&. 可用的排序键如下：pid、comm、dso、
+symbol、parent、cpu、socket、srcline、weight、
+local_weight、cgroup_id、addr\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+每个键的含义如下：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+comm：任务的命令（名称），可通过 /proc/<pid>/comm 读取
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+pid：任务的命令和 tid
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+tgid：任务的命令和 tgid
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dso：采样时刻正在执行的库或模块的名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dso_size：采样时刻正在执行的库或模块的大小
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+symbol：采样时刻正在执行的函数的名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+symbol_size：采样时刻正在执行的函数的大小
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+parent：与父正则过滤器匹配的函数名称\&. 未匹配的
+条目显示为 \(dq[other]\(dq\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+cpu：采样时刻任务运行所在的 cpu 编号
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+socket：采样时刻任务运行所在的处理器插槽编号
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+parallelism：采样时刻正在运行的线程数
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+srcline：采样时刻正在执行的文件名和行号\&.
+必须提供 DWARF 调试信息\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+srcfile：采样的源文件的文件名\&. 需要 dwarf 信息\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+weight：事件特定的权重，例如内存延迟或事务
+中止成本\&. 这是全局权重\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+local_weight：上述权重的本地权重版本\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+cgroup_id：由 cgroup 命名空间设备号和 inode 号
+派生的 ID\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+cgroup：cgroupfs 中的 cgroup 路径名\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+transaction：事务中止标志\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+overhead：采样的 CPU 开销百分比\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+latency：采样的延迟（墙钟）开销百分比\&. 更多
+详情见 \(oqCPU and latency overheads\(cq 一节\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+overhead_sys：采样在系统模式运行的 CPU 开销百分比
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+overhead_us：采样在用户模式运行的 CPU 开销百分比
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+overhead_guest_sys：采样在客户机上以系统模式运行的 CPU 开销百分比
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+overhead_guest_us：采样在客户机上以用户模式运行的 CPU 开销百分比
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+sample：采样数
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+period：采样的事件计数原始数
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+time：按时间戳分离采样，分辨率由 \-\-time\-quantum
+指定（默认 100ms）\&. 需与 overhead 一起指定，
+且位于其之前\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+code_page_size：采样代码地址（ip）的代码页大小
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+ins_lat：以核心周期为单位的指令延迟\&. 这是
+全局指令延迟
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+local_ins_lat：本地指令延迟版本
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+p_stage_cyc：在 powerpc 上，表示在流水线阶段
+花费的周期数\&. 目前仅在 powerpc 上支持\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+addr：采样指令的（完整）虚拟地址
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+retire_lat：在 X86 上，以周期为单位报告此指令
+相对于前一条指令的流水线停顿\&. 目前仅在
+X86 上支持
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+simd：描述 SIMD 操作的标志\&. \(dqe\(dq 表示空的
+Arm SVE 谓词\&. \(dqp\(dq 表示部分的 Arm SVE 谓词
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+type：采样内存访问的数据类型\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+typeoff：采样内存访问在数据类型中的偏移\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+symoff：符号内的偏移\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+weight1：事件特定权重的平均值（weight_struct 的第 1 个字段）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+weight2：事件特定权重的平均值（weight_struct 的第 2 个字段）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+weight3：事件特定权重的平均值（weight_struct 的第 3 个字段）\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+默认使用 overhead、comm、dso 和 symbol 键\&.
+（即 \-\-sort overhead,comm,dso,symbol）\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果使用 \-\-branch\-stack 选项，还可使用以下排序键：
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dso_from：分支来源的库或模块的名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dso_to：分支目标的库或模块的名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+symbol_from：分支来源的函数的名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+symbol_to：分支目标的函数的名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+srcline_from：分支来源的源文件和行
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+srcline_to：分支目标的源文件和行
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+mispredict：\(dqN\(dq 表示预测正确的分支，\(dqY\(dq 表示预测错误的分支
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+in_tx：TSX 事务中的分支
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+abort：TSX 事务中止\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+cycles：基本块中的周期数
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+默认排序键改为 comm、dso_from、symbol_from、dso_to
+和 symbol_to，见 \*(Aq\-\-branch\-stack\*(Aq\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+指定排序键 symbol 时，会自动启用 \(dqIPC\(dq 和
+\(dqIPC Coverage\(dq 列\&. \(dqIPC\(dq 列报告每个函数的
+平均 IPC，\(dqIPC coverage\(dq 列报告此函数中带采样
+IPC 的指令所占百分比\&. IPC 表示每周期指令数\&.
+如果 IPC 较低，表明该函数执行时可能存在性能
+瓶颈，例如内存访问瓶颈\&. 如果某函数开销高且
+IPC 低，值得进一步分析以优化其性能\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果使用 \-\-mem\-mode 选项，还可使用以下排序键
+（与 \-\-branch\-stack 不兼容）：
+symbol_daddr、dso_daddr、locked、tlb、mem、snoop、
+dcacheline、blocked\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+symbol_daddr：采样时刻正在操作的数据符号的名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dso_daddr：采样时刻包含正在操作的数据的库或模块的名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+locked：采样时刻总线是否被锁定
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+tlb：采样时刻数据的 tlb 访问类型
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+mem：采样时刻数据的内存访问类型
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+snoop：采样时刻数据的 snoop 类型（如果有）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dcacheline：采样时刻数据地址所在的缓存行
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+phys_daddr：采样时刻正在操作的数据的物理地址
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+data_page_size：采样时刻正在操作的数据的数据页大小
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+blocked：采样时刻数据被阻塞的加载访问的原因
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+默认排序键改为 local_weight、mem、sym、dso、
+symbol_daddr、dso_daddr、snoop、tlb、locked、
+blocked、local_ins_lat，见 \*(Aq\-\-mem\-mode\*(Aq\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果数据文件包含 tracepoint 事件，还可使用以下
+（动态）排序键：
+trace、trace_fields、[<event>\&.]<field>[/raw]
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+trace：在单列中美观打印的跟踪输出
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+trace_fields：在单独列中的 tracepoint 字段
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+<field name>：特定字段的可选事件名和字段名
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+最后一种形式由事件名和字段名组成\&. 如果省略
+事件名，则在所有事件中搜索匹配的字段名\&.
+匹配的字段仅针对具有该字段的事件显示\&.
+事件名支持子串匹配，因此用户每次无需指定完整的
+子系统和事件名\&. 例如，\*(Aqsched:sched_switch\*(Aq
+事件只要不引起歧义，就可以缩短为 \*(Aqswitch\*(Aq\&.
+事件也可以通过其索引（从 1 开始）指定，索引前加
+\*(Aq%\*(Aq\&. 因此 \*(Aq%1\*(Aq 是第一个事件，
+\*(Aq%2\*(Aq 是第二个事件，依此类推\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+字段名可以带 \*(Aq/raw\*(Aq 后缀，这会禁用美观打印，
+并显示原始字段值，如十六进制数\&. \-\-raw\-trace
+选项对所有动态排序键具有相同效果\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果数据文件中的所有事件都是 tracepoint，则默认
+排序键改为 \*(Aqtrace\*(Aq\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.RE
+.PP
+\-F, \-\-fields=
+.RS 4
+指定输出字段——可以 CSV 格式指定多个键。可用字段有：
+overhead, latency, overhead_sys, overhead_us,
+overhead_children, sample, period, weight1, weight2,
+weight3, ins_lat, p_stage_cyc 和 retire_lat。后 3 个名称是
+对应 weight 的别名。使用 weight 字段时，将显示该 weight
+的平均值。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+此外还可以包含任意排序键。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+默认情况下，未在 \-F 中指定的每个排序键都会自动追加。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果键以 \*(Aq+\*(Aq 为前缀，则会把指定的字段追加到默认
+字段顺序之后。例如：perf report \-F +period,sample。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-p, \-\-parent=<regex>
+.RS 4
+用于标识 parent 的正则表达式过滤器。parent 是此函数的
+调用者，通过 callchain 查找，因此需要已记录 callchain
+信息。该模式采用扩展正则表达式格式，默认为
+"^sys_|^do_page_fault"，见
+\fI\-\-sort parent\fR。
+.RE
+.PP
+\-x, \-\-exclude\-other
+.RS 4
+仅显示 parent 匹配的条目。
+.RE
+.PP
+\-w, \-\-column\-widths=<width[,width\&...]>
+.RS 4
+强制将每列宽度设为所提供的列表，以便在大终端上阅读。
+0 表示无限制（默认行为）。
+.RE
+.PP
+\-t, \-\-field\-separator=
+.RS 4
+使用特殊分隔符且不用空格填充，并将符号名（及其他输出）
+中所有出现的该分隔符替换为
+\fI\&.\fR
+字符，因此该字符是唯一不能用作分隔符的字符。
+.RE
+.PP
+\-D, \-\-dump\-raw\-trace
+.RS 4
+以 ASCII 形式转储原始跟踪数据。
+.RE
+.PP
+\-\-disable\-order
+.RS 4
+禁用原始跟踪数据的排序。
+.RE
+.PP
+\-g, \-\-call\-graph=<print_type,threshold[,print_limit],order,sort_key[,branch],value>
+.RS 4
+使用类型、最小百分比阈值、打印限制、调用顺序、排序键、
+可选的 branch 和 value 来显示调用链。注意顺序不固定，
+因此任何参数都可按任意顺序给出。唯一例外是 print_limit，
+它应位于 threshold 之后。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+print_type 可以是：
+\- flat：单列，线性展开调用链。
+\- graph：使用图树，显示绝对开销率。（默认）
+\- fractal：与 graph 类似，但显示相对比率。树的每个分支
+         都视为一个新的被剖析对象。
+\- folded：调用链显示在一行中，以分号分隔
+\- none：禁用调用链显示。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+threshold 是百分比值，指定要包含在输出调用图中的最小
+百分比。默认是 0\&.5 (%)。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+print_limit 仅在 stdio 界面下生效。它用于限制单个 hist
+条目中调用图条目的数量。注意它需要位于 threshold 之后
+（但不必紧随其后）。默认是 0（无限制）。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+order 可以是：
+\- callee：基于被调用者的调用图。
+\- caller：反转的基于调用者的调用图。
+使用 \-\-children 时默认为 \*(Aqcaller\*(Aq，否则为
+\*(Aqcallee\*(Aq。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+sort_key 可以是：
+\- function：按函数比较（默认）
+\- address：按单个代码地址比较
+\- srcline：按源文件名和行号比较
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+branch 可以是：
+\- branch：可用时在调用图中包含最后的分支信息。通常
+          为此更方便使用 \-\-branch\-history。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+value 可以是：
+\- percent：显示开销百分比（默认）
+\- period：显示事件周期
+\- count：显示事件计数
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-children
+.RS 4
+将 children 的 callchain 累积到 parent 条目，以便它们能
+出现在输出中。输出将新增一个 "Children" 列，并按该数据
+排序。它要求已记录 callchain。更多细节见
+\(oqOverhead calculation\(cq 一节。默认启用，可用
+\-\-no\-children 禁用。
+.RE
+.PP
+\-\-max\-stack
+.RS 4
+设置解析 callchain 时的栈深度限制，超出指定深度的部分将
+被忽略。这是在信息丢失与更快处理之间的权衡，对于可能有
+很长 callchain 栈的工作负载尤其如此。注意使用
+\-\-itrace 选项时，如果合成的 callchain 大小更大，它将
+覆盖此值。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+默认值：127
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-G, \-\-inverted
+.RS 4
+反转的基于调用者的调用图的别名。
+.RE
+.PP
+\-\-ignore\-callees=<regex>
+.RS 4
+忽略与给定正则表达式匹配的函数的 callees。这样做的效果
+是把每个此类函数的 callers 收集到调用图树中的同一位置。
+.RE
+.PP
+\-\-pretty=<key>
+.RS 4
+美化打印样式。key：normal, raw
+.RE
+.PP
+\-\-stdio
+.RS 4
+使用 stdio 界面。
+.RE
+.PP
+\-\-stdio\-color
+.RS 4
+\fIalways\fR,
+\fInever\fR
+或
+\fIauto\fR，允许通过命令行配置彩色输出，此外也可通过
+"color\&.ui" \&.perfconfig 配置。使用
+\fI\-\-stdio\-color always\fR
+可在重定向到管道或文件时仍生成颜色。仅使用
+\fI\-\-stdio\-color\fR
+等价于使用
+\fIalways\fR。
+.RE
+.PP
+\-\-tui
+.RS 4
+使用 TUI 界面，它与 annotate 集成，允许缩放进入 DSO
+或线程等功能。使用 \-\-tui 需要 tty，如果没有 tty，
+例如管道到其他命令时，则使用 stdio 界面。
+.RE
+.PP
+\-\-gtk
+.RS 4
+使用 GTK2 界面。
+.RE
+.PP
+\-k, \-\-vmlinux=<file>
+.RS 4
+vmlinux 路径名
+.RE
+.PP
+\-\-ignore\-vmlinux
+.RS 4
+忽略 vmlinux 文件。
+.RE
+.PP
+\-\-kallsyms=<file>
+.RS 4
+kallsyms 路径名
+.RE
+.PP
+\-m, \-\-modules
+.RS 4
+加载模块符号。警告：此选项只能与 \-k 和 LIVE 内核一起
+使用。
+.RE
+.PP
+\-f, \-\-force
+.RS 4
+不做所有权验证。
+.RE
+.PP
+\-\-symfs=<directory>
+.RS 4
+相对于此目录查找带符号的文件。
+.RE
+.PP
+\-C, \-\-cpu
+.RS 4
+仅报告所提供 CPU 列表的样本。多个 CPU 可用逗号分隔的
+无空格列表提供：0,1。CPU 范围用 \- 指定：0\-2。默认
+报告所有 CPU 的样本。
+.RE
+.PP
+\-M, \-\-disassembler\-style=
+.RS 4
+为 objdump 设置反汇编器样式。
+.RE
+.PP
+\-\-source
+.RS 4
+将源代码与汇编代码交错显示。默认启用，可用
+\-\-no\-source 禁用。
+.RE
+.PP
+\-\-asm\-raw
+.RS 4
+显示汇编指令的原始指令编码。
+.RE
+.PP
+\-\-show\-total\-period
+.RS 4
+显示一个周期总和列。
+.RE
+.PP
+\-I, \-\-show\-info
+.RS 4
+显示关于 perf\&.data 文件的扩展信息。这会添加可能非常
+庞大的信息，因而可能使显示显得杂乱。它目前包括：主机
+系统的 cpu 和 numa 拓扑。
+.RE
+.PP
+\-b, \-\-branch\-stack
+.RS 4
+使用采样到的已执行分支的地址，而非指令地址，来构建直方图。
+要生成有意义的输出，perf\&.data 文件必须是用
+perf record \-b 或 perf record \-\-branch\-filter xxx
+采集的，其中 xxx 是分支过滤选项。perf report 能够
+自动检测 perf\&.data 文件是否包含分支栈，并会自动
+切换到分支视图模式，除非使用了 \-\-no\-branch\-stack。
+.RE
+.PP
+\-\-branch\-history
+.RS 4
+将采样到的已执行分支的地址加入调用栈。这样可以查看
+程序到达每个采样点所经过的路径。数据采集时必须
+使用了 \-b（或 \-j）和 \-g。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+同时显示一些分支标志，可以是：
+\- Predicted：显示预测分支的平均百分比。
+             （预测分支数 / 分支总数）
+\- Abort：显示 TSX 中止分支的数量。
+\- Cycles：基本块中的周期数。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+iterations：显示调用链列表中的平均迭代次数。
+.RE
+.RE
+.PP
+\-\-addr2line=<path>
+.RS 4
+addr2line 二进制文件的路径。
+.RE
+.PP
+\-\-objdump=<path>
+.RS 4
+objdump 二进制文件的路径。
+.RE
+.PP
+\-\-prefix=PREFIX, \-\-prefix\-strip=N
+.RS 4
+从可执行文件中的源文件路径名中移除前 N 个组成部分，
+并加上 PREFIX。这样可以显示在文件系统布局不同的
+系统上编译的源代码。
+.RE
+.PP
+\-\-group
+.RS 4
+将事件组信息一起显示。即使数据文件中没有定义任何组，
+也会强制以组的形式输出。
+.RE
+.PP
+\-\-group\-sort\-idx
+.RS 4
+按组中索引为 n 的事件对输出排序。如果 n 无效，
+则按第一个事件排序。可以支持事件数量不同的多个组。
+警告：此选项应与分组事件一起使用。
+.RE
+.PP
+\-\-demangle
+.RS 4
+将符号名还原（demangle）为人类可读的形式。
+此功能默认启用，可用 \-\-no\-demangle 禁用。
+.RE
+.PP
+\-\-demangle\-kernel
+.RS 4
+将内核符号名还原为人类可读的形式（适用于 C++ 内核）。
+.RE
+.PP
+\-\-mem\-mode
+.RS 4
+除指令地址外，还使用采样的数据地址来构建直方图。
+要生成有意义的输出，perf\&.data 文件必须是用
+perf record \-d \-W 并使用特殊事件
+\-e cpu/mem\-loads/p 或 \-e cpu/mem\-stores/p 采集的。
+更简单的访问方式请参见 \fIperf mem\fR。
+.RE
+.PP
+\-\-percent\-limit
+.RS 4
+不显示开销低于该百分比的条目。（默认：0）。
+注意，此选项同时也设置调用链的百分比阈值（limit）。
+不过，调用链阈值的默认值与直方图条目的默认值不同。
+详情请参见 \-\-call\-graph 选项。
+.RE
+.PP
+\-\-percentage
+.RS 4
+决定如何显示过滤后条目的 CPU 和延迟开销百分比。
+过滤可通过 \-\-comms、\-\-dsos、\-\-symbols
+和/或 \-\-parallelism 选项，以及 TUI 中的缩放（Zoom）
+操作（线程、dso 等）来应用。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+“relative”表示百分比相对于过滤后的条目计算，
+因此显示条目的总和始终为 100%。“absolute”
+表示在应用过滤前后都保留原始值。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-header
+.RS 4
+显示 perf\&.data 文件中的头信息。这包括主机名、
+操作系统和 perf 版本、cpu/mem 信息、perf 命令行、
+事件列表等各种信息。目前仅 \-\-stdio 输出支持此功能。
+.RE
+.PP
+\-\-header\-only
+.RS 4
+仅显示 perf\&.data 头（强制使用 \-\-stdio）。
+.RE
+.PP
+\-\-time
+.RS 4
+仅分析给定时间窗口内的采样：<start>,<stop>。
+时间的格式为 seconds\&.nanoseconds。如果未给出
+start（即时间字符串为
+\fI,x\&.y\fR），则从文件开头开始分析。如果未给出
+stop 时间（即时间字符串为
+\fIx\&.y,\fR），则分析到文件末尾。多个范围可用
+空格分隔，此时参数需要加引号，例如
+\-\-time "1234\&.567,1234\&.789 1235,"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+同时支持多个时间范围的时间百分比。时间字符串为
+\*(Aqa%/n,b%/m,\&.\&.\&.\*(Aq 或 \*(Aqa%\-b%,c%\-%d,\&.\&.\&.\*(Aq\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+例如：
+选择第二个 10% 时间片：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf report \-\-time 10%/2
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+选择从 0% 到 10% 的时间片：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf report \-\-time 0%\-10%
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+选择第一个和第二个 10% 时间片：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf report \-\-time 10%/1,10%/2
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+选择从 0% 到 10% 以及从 30% 到 40% 的时间片：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf report \-\-time 0%\-10%,30%\-40%
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-switch\-on EVENT_NAME
+.RS 4
+只考虑找到此事件之后的事件。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果只想在某个初始化阶段结束之后才测量工作负载，
+这个选项可能会很有用。也就是说，在那个位置插入
+一个 perf probe，然后将本选项与该 probe 一起使用。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-switch\-off EVENT_NAME
+.RS 4
+在找到此事件之后，停止考虑后续事件。
+.RE
+.PP
+\-\-show\-on\-off\-events
+.RS 4
+同时显示 \-\-switch\-on/off 事件。目前这在
+\fIperf report\fR
+中没有任何效果，但我们今后很可能会把默认行为改为：
+在 \-\-group 模式下不显示 switch\-on/off 事件，
+并且当除 on/off 事件外只有一个其他事件时，
+直接进入直方图浏览器，就像未明确指定任何事件时
+\fIperf report\fR
+所做的那样。
+.RE
+.PP
+\-\-itrace
+.RS 4
+解码指令跟踪数据的选项。各选项如下：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+i       合成指令事件
+y       合成周期事件
+b       合成分支事件
+c       合成分支事件（仅调用）
+r       合成分支事件（仅返回）
+x       合成事务事件
+w       合成 ptwrite 事件
+p       合成电源事件（包括 Intel PT 的 PSB 事件）
+o       合成因使用 aux\-output 而记录的其他事件
+        （参见 perf record）
+I       合成中断或类似的异步事件
+        （例如 Intel PT Event Trace）
+e       合成错误事件
+d       创建调试日志
+f       合成一级缓存事件
+m       合成末级缓存事件
+M       合成内存事件
+t       合成 TLB 事件
+a       合成远程访问事件
+g       合成调用链（与 i 或 x 一起使用）
+G       在现有事件记录上合成调用链
+l       合成最后分支条目（与 i 或 x 一起使用）
+L       在现有事件记录上合成最后分支条目
+s       跳过初始数量的事件
+q       更快的（详细程度较低的）解码
+A       近似 IPC
+Z       优先忽略时间戳（所谓“无时间”解码）
+T       使用时间戳跟踪作为内核时间
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+默认是所有事件，即与 \-\-itrace=iybxwpe 相同；
+但 perf script 除外，其默认是 \-\-itrace=ce。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+此外，还可以指定指令事件的周期，单位如下
+（默认值为 100000；但 perf script 除外，其默认值为 1）：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+i       指令
+t       ticks
+ms      毫秒
+us      微秒
+ns      纳秒（默认）
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+还可以指定指令事件或事务事件的调用链大小
+（默认 16，最大 1024）。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+还可以指定指令事件或事务事件的最后分支条目数量
+（默认 64，最大 1024）。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+与选项 g 和 l 类似，也可以为选项 G 和 L 指定大小。
+在 x86 上请注意：当数据是以 large PEBS 记录时，
+G 和 L 的效果不佳。详情请参阅
+linkperf:perf\-intel\-pt[1] 手册页。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+还可以跳过开头生成的事件
+（指令、分支、事务、ptwrite、电源事件）。
+这对于忽略初始化代码很有用。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\-\-itrace=i0nss1000000
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+跳过前一百万条指令。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aqe\*(Aq 选项后面可以跟标志，用来影响哪些错误
+会被报告、哪些不会。每个标志前面必须加
+\*(Aq+\*(Aq 或 \*(Aq\-\*(Aq。各标志如下：
+        o       溢出
+        l       跟踪数据丢失
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果支持，\*(Aqd\*(Aq 选项后面可以跟标志，用来影响
+哪些调试消息会被记录、哪些不会。每个标志前面必须加
+\*(Aq+\*(Aq 或 \*(Aq\-\*(Aq。各标志如下：
+        a       所有 perf 事件
+        e       仅在出错时输出（大小可配置 \- 参见 linkperf:perf\-config[1]）
+        o       输出到 stdout
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果支持，可以重复使用 \*(Aqq\*(Aq 选项来增强其效果。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+要完全禁用解码，请使用 \-\-no\-itrace。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-full\-source\-path
+.RS 4
+在 srcline 输出中显示源文件的完整路径。
+.RE
+.PP
+\-\-show\-ref\-call\-graph
+.RS 4
+对多个事件采样时，并不需要为每个事件都收集调用图。采样位置通常彼此邻近，只在一个参考事件上收集调用图就已足够。
+因此用户可以使用 "call\-graph=no" 事件修饰符，为其他事件禁用调用图，以降低开销。但是，perf report 无法显示禁用了调用图的事件的调用图。
+本选项扩展了 perf report 的功能，可以在无调用图的事件中显示由参考事件收集的参考调用图。
+.RE
+.PP
+\-\-stitch\-lbr
+.RS 4
+显示使用拼接 LBR 的调用图，这可能得到更完整的调用图。perf\&.data 文件必须是用 perf record \-\-call\-graph lbr 获得的。默认禁用。
+在调用栈溢出的常见情形下，它可以重建出比默认 lbr 调用栈输出更好的调用栈。但这种方法并非万无一失，有些情况下它会因错误匹配而生成不正确的调用栈。
+已知限制包括异常处理，例如 setjmp/longjmp 会导致调用与返回不匹配。
+.RE
+.PP
+\-\-socket\-filter
+.RS 4
+只报告与此过滤器匹配的处理器插槽上的样本
+.RE
+.PP
+\-\-samples=N
+.RS 4
+为每个直方图条目保存 N 个单独样本，以便在 perf report tui 浏览器中显示上下文。
+.RE
+.PP
+\-\-raw\-trace
+.RS 4
+显示 traceevent 输出时，不使用 print fmt 或插件。
+.RE
+.PP
+\-H, \-\-hierarchy
+.RS 4
+启用层次化输出。在层次模式下，每个排序键先按其标准对样本分组，然后用更低层级的排序键再将其细分。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+例如：
+普通输出：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf report \-s dso,sym
+# Overhead  Shared Object      Symbol
+    50\&.00%  [kernel\&.kallsyms]  [k] kfunc1
+    20\&.00%  perf               [\&.] foo
+    15\&.00%  [kernel\&.kallsyms]  [k] kfunc2
+    10\&.00%  perf               [\&.] bar
+     5\&.00%  libc\&.so            [\&.] libcall
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+层次输出：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf report \-s dso,sym \-\-hierarchy
+#   Overhead  Shared Object / Symbol
+    65\&.00%    [kernel\&.kallsyms]
+      50\&.00%    [k] kfunc1
+      15\&.00%    [k] kfunc2
+    30\&.00%    perf
+      20\&.00%    [\&.] foo
+      10\&.00%    [\&.] bar
+     5\&.00%    libc\&.so
+       5\&.00%    [\&.] libcall
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-inline
+.RS 4
+如果调用图地址属于内联函数，将打印内联栈。每个条目是函数名或文件/行。默认启用，可用 \-\-no\-inline 禁用。
+.RE
+.PP
+\-\-mmaps
+.RS 4
+显示 \-\-tasks 输出，并附带以类似 /proc/<PID>/maps 格式呈现的 mmap 信息。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+请注意，并非所有 mmap 都会被保存，
+影响保存哪些 mmap 的选项包括 \*(Aqperf record \-\-data\*(Aq 等。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-ns
+.RS 4
+以纳秒为单位显示时间戳。
+.RE
+.PP
+\-\-stats
+.RS 4
+显示总体事件统计，不做任何进一步处理。
+（类似于 perf report \-D 命令末尾的统计）
+.RE
+.PP
+\-\-tasks
+.RS 4
+显示 perf 数据中保存的被监控任务。显示 pid/tid/ppid 以及命令字符串，并进行对齐以区分父任务和子任务。
+.RE
+.PP
+\-\-percent\-type
+.RS 4
+从以下选项中设置标注百分比类型：global\-period、local\-period、global\-hits、local\-hits
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+local/global 关键字决定百分比是在函数范围（local）
+还是在整个数据范围（global）内计算。
+period/hits 关键字决定百分比的计算基准
+\- 样本周期或样本数量（hits）。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-time\-quantum
+.RS 4
+配置时间排序键的时间量子。默认 100ms。接受 s、us、ms、ns 单位。
+.RE
+.PP
+\-\-total\-cycles
+.RS 4
+指定 \-\-total\-cycles 时，它支持按
+\fISampled Cycles%\fR 对所有块排序。这有助于聚焦全局最热的块。输出中有一些新列：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(AqSampled Cycles%\*(Aq \- 块采样周期汇总 / 总采样周期
+\*(AqSampled Cycles\*(Aq  \- 块采样周期汇总
+\*(AqAvg Cycles%\*(Aq     \- 块平均采样周期 / 所有块平均采样周期之和
+\*(AqAvg Cycles\*(Aq      \- 块平均采样周期
+\*(AqBranch Counter\*(Aq  \- 块分支计数器直方图（加 \-v 显示数值）
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-skip\-empty
+.RS 4
+在 \-\-stat 输出中不打印 0 结果。
+.RE
+.SH "CPU 与延迟开销"
+.sp
+时间有两种概念：挂钟时间（wall\-clock time）和 CPU 时间。对于单线程程序，或运行在单核
+机器上的程序，这两个概念相同。然而，对于运行在多核机器上的多线程/多进程程序，这两个
+概念有显著区别。每秒挂钟时间对应核数秒的 CPU 时间。Perf 可以测量这两种时间的开销
+（分别在 CPU 对应的 \fIoverhead\fR 列和挂钟时间对应的 \fIlatency\fR 列中显示）。
+.sp
+优化 CPU 开销有助于提高\fI吞吐量\fR，而优化延迟开销有助于提高\fI延迟\fR。理解在当前
+具体情形下哪一种更有用非常重要。例如，前者可能有助于提高以 100% CPU 利用率运行的 CI
+构建服务器的最大吞吐量，而后者可能有助于改善单个交互式程序构建的用户感知延迟。在某些
+情况下，这两种开销可能有显著差异。例如，考虑一个程序：先用 1 个线程执行函数 \fIfoo\fR
+9 秒，然后用 128 个线程执行函数 \fIbar\fR 1 秒（消耗 128 秒 CPU 时间）。CPU 开销为：
+\fIfoo\fR 占 6\&.6%，\fIbar\fR 占 93\&.4%。而延迟开销为：\fIfoo\fR 占 90%，\fIbar\fR
+占 10%。如果我们参照（在此情形下是错误的）CPU 开销来优化程序的运行时间，就会把精力
+集中在函数 \fIbar\fR 上，但它至多只能带来 10% 的运行时间改善。
+.sp
+默认情况下，perf 只显示 CPU 开销。要显示延迟开销，使用
+\fIperf record \-\-latency\fR 和 \fIperf report\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+Overhead  Latency  Command
+  93\&.88%   25\&.79%  cc1
+   1\&.90%   39\&.87%  gzip
+   0\&.99%   10\&.16%  dpkg\-deb
+   0\&.57%    1\&.00%  as
+   0\&.40%    0\&.46%  sh
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+要按延迟开销排序，使用 \fIperf report \-\-latency\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+Latency  Overhead  Command
+ 39\&.87%     1\&.90%  gzip
+ 25\&.79%    93\&.88%  cc1
+ 10\&.16%     0\&.99%  dpkg\-deb
+  4\&.17%     0\&.29%  git
+  2\&.81%     0\&.11%  objtool
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+要深入了解这两种开销之间的差异，可以使用 \fI\-\-sort=latency,parallelism,comm,symbol
+\-\-hierarchy\fR 标志查看并行度直方图。它显示工作负载利用不同核数的（挂钟）时间比例
+（\fIParallelism\fR 列）。例如，在下面的情形中，工作负载大部分时间只利用 1 个核，但也
+有一些高度并行的阶段，这解释了 CPU 开销与挂钟开销之间的显著差异：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+  Latency  Overhead     Parallelism / Command / Symbol
++  56\&.98%     2\&.29%     1
++  16\&.94%     1\&.36%     2
++   4\&.00%    20\&.13%     125
++   3\&.66%    18\&.25%     124
++   3\&.48%    17\&.66%     126
++   3\&.26%     0\&.39%     3
++   2\&.61%    12\&.93%     123
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+展开相应的行，可以看到在给定并行度下运行的是哪些命令/函数：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+  Latency  Overhead     Parallelism / Command / Symbol
+\-  56\&.98%     2\&.29%     1
+      32\&.80%     1\&.32%     gzip
+       4\&.46%     0\&.18%     cc1
+       2\&.81%     0\&.11%     objtool
+       2\&.43%     0\&.10%     dpkg\-source
+       2\&.22%     0\&.09%     ld
+       2\&.10%     0\&.08%     dpkg\-genchanges
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+要查看特定并行度（在 CPU 上活跃运行的线程数）下常规的函数级剖面，可以使用
+\fI\-\-parallelism\fR 过滤器。例如，要只查看工作负载低并行度阶段的剖面，使用
+\fI\-\-latency \-\-parallelism=1\-2\fR 标志。
+.SH "开销计算"
+.sp
+当 perf 收集调用链时，CPU 开销可以以 \fIChildren\fR 和 \fISelf\fR 两列显示（挂钟开销
+则有相应的 \fIWall\fR 列）。\fIself\fR 开销的计算很简单：把该条目——通常是一个函数
+（符号）——的所有 period 值相加。这正是 perf 传统上显示的值，所有 \fIself\fR 开销值
+之和应为 100%。
+.sp
+\fIchildren\fR 开销通过累加子函数的所有 period 值来计算，这样即使高层函数本身直接
+执行的不多，也能显示它们的总开销。这里的 \fIChildren\fR 指从另一个（父）函数调用的
+函数。
+.sp
+所有 \fIchildren\fR 开销值之和超过 100% 可能令人困惑，因为每个值本身已经是其子函数
+\fIself\fR 开销的累积。但启用这一功能后，用户就能找出哪个函数的开销最大，即使样本
+分散在各个子函数中。
+.sp
+考虑下面的例子；有如下三个函数。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+void foo(void) {
+    /* do something */
+}
+
+void bar(void) {
+    /* do something */
+    foo();
+}
+
+int main(void) {
+    bar()
+    return 0;
+}
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+在此情形中，\fIfoo\fR 是 \fIbar\fR 的子函数，\fIbar\fR 是 \fImain\fR 的直接子函数，
+所以 \fIfoo\fR 也是 \fImain\fR 的子函数。换句话说，\fImain\fR 是 \fIfoo\fR 和
+\fIbar\fR 的父函数，\fIbar\fR 是 \fIfoo\fR 的父函数。
+.sp
+假设所有样本只记录在 \fIfoo\fR 和 \fIbar\fR 中。当以调用链方式记录时，perf report
+的常规输出（仅 self 开销）会显示如下内容：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+Overhead  Symbol
+\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+  60\&.00%  foo
+          |
+          \-\-\- foo
+              bar
+              main
+              __libc_start_main
+
+  40\&.00%  bar
+          |
+          \-\-\- bar
+              main
+              __libc_start_main
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+启用 \-\-children 选项时，子函数（即 \fIfoo\fR 和 \fIbar\fR）的 \fIself\fR 开销值会
+被加到父函数上，以计算 \fIchildren\fR 开销。在此情形中，报告可能显示如下：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+Children      Self  Symbol
+\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+ 100\&.00%     0\&.00%  __libc_start_main
+          |
+          \-\-\- __libc_start_main
+
+ 100\&.00%     0\&.00%  main
+          |
+          \-\-\- main
+              __libc_start_main
+
+ 100\&.00%    40\&.00%  bar
+          |
+          \-\-\- bar
+              main
+              __libc_start_main
+
+  60\&.00%    60\&.00%  foo
+          |
+          \-\-\- foo
+              bar
+              main
+              __libc_start_main
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+在上面的输出中，\fIfoo\fR 的 \fIself\fR 开销（60%）被加到了 \fIbar\fR、\fImain\fR 和
+\fI__libc_start_main\fR 的 \fIchildren\fR 开销中。同样，\fIbar\fR 的 \fIself\fR 开销
+（40%）被加到了 \fImain\fR 和 \fI\e_\e_libc_start_main\fR 的 \fIchildren\fR 开销中。
+.sp
+因此 \fI\e_\e_libc_start_main\fR 和 \fImain\fR 显示在最前面，因为它们的
+\fIchildren\fR 开销相同（均为 100%），尽管它们的 \fIself\fR 开销为零，而且它们是
+\fIfoo\fR 和 \fIbar\fR 的父函数。
+.sp
+自 v3\&.16 起，\fIchildren\fR 开销默认显示，输出也按其值排序。要禁用
+\fIchildren\fR 开销，可以在命令行指定 \-\-no\-children 选项，或在 perf 配置文件中
+添加 \fIreport\&.children = false\fR 或 \fItop\&.children = false\fR。
+.SH "参见"
+.sp
+\fBperf-stat\fR(1), \fBperf-annotate\fR(1), \fBperf-record\fR(1), \fBperf-intel-pt\fR(1)
