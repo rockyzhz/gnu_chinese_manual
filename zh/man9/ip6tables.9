@@ -1,0 +1,341 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH IP6TABLES "9" "" "iptables 1.8.11" "系统管理命令"
+.SH "名称"
+ip6tables \- 用于 IPv4/IPv6 包过滤与 NAT 的管理工具
+.SH "概要"
+\fBiptables\fR [\fB\-t\fR \fI表\fR] {\fB\-A\fR|\fB\-C\fR|\fB\-D\fR|\fB\-V\fR}
+\fI链\fR \fI规则说明\fR
+.PP
+\fBip6tables\fR [\fB\-t\fR \fI表\fR] {\fB\-A\fR|\fB\-C\fR|\fB\-D\fR|\fB\-V\fR}
+\fI链\fR \fI规则说明\fR
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] \fB\-I\fR \fI链\fR [\fI规则号\fR] \fI规则说明\fR
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] \fB\-R\fR \fI链\fR \fI规则号\fR \fI规则说明\fR
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] \fB\-D\fR \fI链\fR \fI规则号\fR
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] \fB\-S\fR [\fI链\fR [\fI规则号\fR]]
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] {\fB\-F\fR|\fB\-L\fR|\fB\-Z\fR}
+[\fI链\fR [\fI规则号\fR]] [\fI选项...\fR]
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] \fB\-N\fR \fI链\fR
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] \fB\-X\fR [\fI链\fR]
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] \fB\-P\fR \fI链\fR \fI策略\fR
+.PP
+\fBiptables\fR [\fB\-t\fR \fI表\fR] \fB\-E\fR \fI旧链名\fR \fI新链名\fR
+.PP
+规则说明 := [匹配...] [目标]
+.PP
+匹配 := \fB\-m\fR \fI匹配模块名\fR [该匹配的选项]
+.PP
+目标 := \fB\-j\fR \fI目标名\fR [该目标的选项]
+.SH "描述"
+\fBiptables\fR 与 \fBip6tables\fR 用于建立、维护和查看 Linux 内核中的 IPv4
+与 IPv6 包过滤规则表。系统中可以定义若干种不同的表，每张表都包含若干内置链，
+也可以包含用户自定义链。
+.PP
+每个链是一串规则，用于匹配一组包。每条规则规定了匹配到的包该如何处理，这称为
+"目标"（target），目标可以是跳转到同一张表中的某个用户自定义链。
+.SH "目标"
+一条防火墙规则规定了包的匹配条件与一个目标。若包不匹配，则检查链中的下一条
+规则；若匹配，则由目标值决定下一步：目标可以是用户自定义链的名称、
+\fBiptables\-extensions\fR(8) 中描述的某个目标，或特殊值 \fBACCEPT\fR、
+\fBDROP\fR、\fBRETURN\fR 之一。
+.PP
+\fBACCEPT\fR 表示放行该包；\fBDROP\fR 表示直接把包丢弃；\fBRETURN\fR 表示
+停止遍历本链，并回到通过 \fB\-\-jump\fR 调用本链的上一级链的下一条规则继续。
+若已到达内置链的末尾，或在内置链中匹配到目标为 \fBRETURN\fR 的规则，则由该链
+的策略（policy）决定包的去向。
+.SH "表"
+目前有五张独立的表（任意时刻存在哪些表取决于内核配置选项与已加载的模块）。
+.TP
+\fB\-t\fR, \fB\-\-table\fR \fI表\fR
+该选项指定命令要操作的包匹配表。若内核配置了自动加载模块，而对应的表模块尚未
+加载，iptables 会尝试加载它。
+.PP
+各表如下：
+.TP
+\fBfilter\fR：
+默认表（未给 \fB\-t\fR 选项时使用）。它包含内置链 \fBINPUT\fR（发往本机
+套接字的包）、\fBFORWARD\fR（经本机转发的包）与 \fBOUTPUT\fR（本机产生的包）。
+.TP
+\fBnat\fR：
+当遇到要建立新连接的包时会查询这张表。它包含四个内置链：\fBPREROUTING\fR
+（包一进来就修改）、\fBINPUT\fR（修改发往本机套接字的包）、\fBOUTPUT\fR
+（在路由之前修改本机产生的包）与 \fBPOSTROUTING\fR（在包即将发出时修改）。
+自内核 3\&.7 起支持 IPv6 NAT。
+.TP
+\fBmangle\fR：
+该表用于对包做专门修改。内核 2\&.4\&.17 之前它有两个内置链：\fBPREROUTING\fR
+（路由前修改进入的包）与 \fBOUTPUT\fR（路由前修改本机产生的包）。从内核
+2\&.4\&.18 起还支持另外三个内置链：\fBINPUT\fR（进入本机的包）、
+\fBFORWARD\fR（修改经本机转发的包）与 \fBPOSTROUTING\fR（修改即将发出的包）。
+.TP
+\fBraw\fR：
+该表主要与 NOTRACK 目标配合，为连接跟踪配置例外。它以更高的优先级注册到
+netfilter 钩子上，因此在 ip_conntrack 或其他任何 IP 表之前被调用。它提供以下
+内置链：\fBPREROUTING\fR（从任意网络接口到达的包）与 \fBOUTPUT\fR（本机
+进程产生的包）。
+.TP
+\fBsecurity\fR：
+该表用于强制访问控制（MAC）的网络规则，例如由 \fBSECMARK\fR 与
+\fBCONNSECMARK\fR 目标启用的规则。强制访问控制由 SELinux 等 Linux 安全
+模块实现。security 表在 filter 表之后被调用，使 filter 表中的自主访问控制
+（DAC）规则先于 MAC 规则生效。该表提供以下内置链：\fBINPUT\fR（进入本机的
+包）、\fBOUTPUT\fR（路由前修改本机产生的包）与 \fBFORWARD\fR（修改经本机
+转发的包）。
+.SH "选项"
+\fBiptables\fR 与 \fBip6tables\fR 能识别的选项可以分为几组。
+.SS "命令"
+这些选项指定要执行的动作。除非下文另有说明，命令行上只能指定其中一个。命令名与
+选项名的长格式只需给出足以让 \fBiptables\fR 与其他选项区分开的字母即可。
+.TP
+\fB\-A\fR, \fB\-\-append\fR \fI链\fR \fI规则说明\fR
+在所选链的末尾追加一条或多条规则。当源和/或目标名称解析为多个地址时，会为每种
+可能的地址组合各添加一条规则。
+.TP
+\fB\-C\fR, \fB\-\-check\fR \fI链\fR \fI规则说明\fR
+检查所选链中是否已存在与该说明匹配的规则。该命令使用与 \fB\-D\fR 相同的逻辑
+查找匹配项，但不改动现有 iptables 配置，而是用退出码表示成功与否。
+.TP
+\fB\-D\fR, \fB\-\-delete\fR \fI链\fR \fI规则说明\fR
+.br
+.TP
+\fB\-D\fR, \fB\-\-delete\fR \fI链\fR \fI规则号\fR
+从所选链中删除一条或多条规则。该命令有两种形式：既可以用规则在链中的编号指定
+（第一条规则从 1 开始），也可以给出要匹配的规则。
+.TP
+\fB\-I\fR, \fB\-\-insert\fR \fI链\fR [\fI规则号\fR] \fI规则说明\fR
+把一条或多条规则按给定规则号插入所选链。因此规则号为 1 时，规则被插到链首，
+这也是未给规则号时的默认行为。
+.TP
+\fB\-R\fR, \fB\-\-replace\fR \fI链\fR \fI规则号\fR \fI规则说明\fR
+替换所选链中的一条规则。若源和/或目标名称解析为多个地址，该命令会失败。规则号
+从 1 开始。
+.TP
+\fB\-L\fR, \fB\-\-list\fR [\fI链\fR]
+列出所选链中的所有规则。未指定链时列出全部链。与所有其他 iptables 命令一样，
+它作用于指定的表（默认为 filter），因此列出 NAT 规则要用：
+\fBiptables \-t nat \-n \-L\fR
+.PP
+请注意它常与 \fB\-n\fR 选项一起使用，以避免耗时的反向 DNS 查询。同时指定
+\fB\-Z\fR（清零）也是合法的，此时链会被原子地列出并清零。具体输出还受其他参数
+影响。规则的完整细节在未使用以下任意一种方式时会被省略：
+\fBiptables \-L \-v\fR 或 \fBiptables\-save\fR(8)。
+.TP
+\fB\-S\fR, \fB\-\-list\-rules\fR [\fI链\fR]
+打印所选链中的所有规则。未指定链时像 \fBiptables\-save\fR 一样打印全部链。
+与其他 iptables 命令一样，它作用于指定的表（默认为 filter）。
+.TP
+\fB\-F\fR, \fB\-\-flush\fR [\fI链\fR]
+清空所选链（未给出链时清空该表中的所有链），等同于逐条删除全部规则。
+.TP
+\fB\-Z\fR, \fB\-\-zero\fR [\fI链\fR [\fI规则号\fR]]
+把全部链的包计数器与字节计数器清零，或只清零指定链，或只清零链中指定规则的
+计数器。同时指定 \fB\-L\fR, \fB\-\-list\fR（列出）选项也是合法的，这样可以在
+计数器清零之前立即看到其值（见上文）。
+.TP
+\fB\-N\fR, \fB\-\-new\-chain\fR \fI链\fR
+按给定名称创建新的用户自定义链。不能已存在同名的目标。
+.TP
+\fB\-X\fR, \fB\-\-delete\-chain\fR [\fI链\fR]
+删除指定的链。该链不能有任何引用，若有，必须先删除或替换引用它的规则才能删除。
+该链必须为空，即不含任何规则。未给出参数时，删除该表中全部空链。内置空链只能用
+\fBiptables\-nft\fR 删除。
+.TP
+\fB\-P\fR, \fB\-\-policy\fR \fI链\fR \fI目标\fR
+把内置（非用户自定义）链的策略设为给定目标。策略目标只能是 \fBACCEPT\fR 或
+\fBDROP\fR。
+.TP
+\fB\-E\fR, \fB\-\-rename\-chain\fR \fI旧链\fR \fI新链\fR
+把用户指定的链重命名为给定的新名称。这只是名称上的变化，不影响表的结构。
+.TP
+\fB\-h\fR
+帮助。给出命令语法的（目前很简略的）说明。
+.SS "参数"
+以下参数构成规则说明（用于 add、delete、insert、replace 与 append 命令）。
+.TP
+\fB\-4\fR, \fB\-\-ipv4\fR
+该选项在 iptables 与 iptables-restore 中不起作用。若用（且仅能用）
+\fBip6tables\-restore\fR 插入带 \fB\-4\fR 选项的规则，该规则会被静默忽略，
+任何其他用法都会报错。该选项使同一个规则文件可以同时供 iptables-restore 与
+ip6tables-restore 使用，其中既有 IPv4 规则也有 IPv6 规则。
+.TP
+\fB\-6\fR, \fB\-\-ipv6\fR
+若用（且仅能用）\fBiptables\-restore\fR 插入带 \fB\-6\fR 选项的规则，该规则
+会被静默忽略，任何其他用法都会报错。该选项使同一个规则文件可以同时供
+iptables-restore 与 ip6tables-restore 使用，其中既有 IPv4 规则也有 IPv6 规则。
+该选项在 ip6tables 与 ip6tables-restore 中不起作用。
+.TP
+[\fB!\fR] \fB\-p\fR, \fB\-\-protocol\fR \fI协议\fR
+规则或待检查包的协议。可以取 \fBtcp\fR、\fBudp\fR、\fBudplite\fR、
+\fBicmp\fR、\fBicmpv6\fR、\fBesp\fR、\fBah\fR、\fBsctp\fR、\fBmh\fR 之一，
+或特殊关键字 \fBall\fR；也可以是用数字表示的上述协议或其他协议。也允许使用
+\fI/etc/protocols\fR 中的协议名。在协议前加 \fB!\fR 表示取反。数字 0 等价于
+\fBall\fR。\fBall\fR 匹配所有协议，未指定该选项时也按 \fBall\fR 处理。
+.PP
+注意在 ip6tables 中，除 \fBesp\fR 之外的 IPv6 扩展头都不允许使用。\fBesp\fR
+与 \fBipv6\-nonext\fR 需要内核 2\&.6\&.11 或更高版本。数字 0 等价于
+\fBall\fR，因此无法直接把协议字段与 0 比较；要匹配 HBH 头（即使它是最后一个
+扩展头），不能用 \fB\-p 0\fR，而必须使用 \fB\-m hbh\fR。
+.TP
+[\fB!\fR] \fB\-s\fR, \fB\-\-source\fR \fI地址\fR[\fB/\fR\fI掩码\fR][\fB,\fR\fI...\fR]
+源地址说明。\fI地址\fR 可以是网络名、主机名、网络 IP 地址（带
+\fB/\fR\fI掩码\fR）或纯 IP 地址。主机名只在把规则提交给内核之前解析一次。
+请注意，用 DNS 等远程查询来解析名称是很糟糕的做法。\fI掩码\fR 可以是 IPv4
+网络掩码（用于 iptables），也可以是纯数字，表示网络掩码左侧 1 的个数。因此
+iptables 掩码 \fI24\fR 等价于 \fI255\&.255\&.255\&.0\fR。在地址说明前加
+\fB!\fR 表示取反。\fB\-\-src\fR 是该选项的别名。
+.PP
+可以指定多个地址，但这会\fB展开成多条规则\fR（用 \fB\-A\fR 添加时），或导致
+删除多条规则（用 \fB\-D\fR 时）。
+.TP
+[\fB!\fR] \fB\-d\fR, \fB\-\-destination\fR \fI地址\fR[\fB/\fR\fI掩码\fR][\fB,\fR\fI...\fR]
+目标地址说明。语法详见 \fB\-s\fR（源）选项的说明。\fB\-\-dst\fR 是该选项的别名。
+.TP
+\fB\-m\fR, \fB\-\-match\fR \fI匹配模块\fR
+指定要使用的匹配，即用于检验某种特定属性的扩展模块。所有匹配共同构成触发目标的
+条件。匹配按命令行上给出的顺序从前往后求值，并采用短路方式：某个扩展返回假时，
+求值立即停止。
+.TP
+\fB\-j\fR, \fB\-\-jump\fR \fI目标\fR
+指定规则的目标，即包匹配时该做什么。目标可以是用户自定义链（不能是本规则所在的
+链）、立即决定包命运的特殊内置目标之一，或某个扩展（见下文"匹配与目标扩展"）。
+若规则中省略了该选项（且未使用 \fB\-g\fR），则规则匹配不会影响包的去向，但规则
+上的计数器仍会递增。
+.TP
+\fB\-g\fR, \fB\-\-goto\fR \fI链\fR
+指定处理在某个用户指定的链中继续。与 \fB\-\-jump\fR 不同，遇到 \fBRETURN\fR
+时不会回到本链继续处理，而是回到通过 \fB\-\-jump\fR 调用本链的那条链。
+.TP
+[\fB!\fR] \fB\-i\fR, \fB\-\-in\-interface\fR \fI名称\fR
+接收包的接口名称（只对进入 \fBINPUT\fR、\fBFORWARD\fR、\fBPREROUTING\fR
+链的包有效）。在接口名前加 \fB!\fR 表示取反。若接口名以 \fB+\fR 结尾，则所有
+以该名称开头的接口都会匹配。未指定该选项时匹配任意接口名。
+.TP
+[\fB!\fR] \fB\-o\fR, \fB\-\-out\-interface\fR \fI名称\fR
+包将要发出的接口名称（对进入 \fBFORWARD\fR、\fBOUTPUT\fR、\fBPOSTROUTING\fR
+链的包有效）。在接口名前加 \fB!\fR 表示取反。若接口名以 \fB+\fR 结尾，则所有
+以该名称开头的接口都会匹配。未指定该选项时匹配任意接口名。
+.TP
+[\fB!\fR] \fB\-f\fR, \fB\-\-fragment\fR
+表示规则只针对分片包中的第二个及后续 IPv4 分片。由于无法得知这类包的源/目标
+端口（以及 ICMP 类型），此类包不会匹配任何指定了这些字段的规则。在 \fB\-f\fR
+前加 \fB!\fR 时，规则只匹配首片或未分片的包。该选项仅适用于 IPv4，在
+ip6tables 中不可用。
+.TP
+\fB\-c\fR, \fB\-\-set\-counters\fR \fI包数\fR \fI字节数\fR
+使管理员能在 \fBINSERT\fR、\fBAPPEND\fR、\fBREPLACE\fR 操作中初始化规则的包
+计数器与字节计数器。
+.SS "其他选项"
+还可以指定以下附加选项。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+详细输出。该选项使列出命令显示接口名、规则选项（若有）与 TOS 掩码，同时列出包
+计数器与字节计数器，并用后缀 \&'K\&'、\&'M\&'、\&'G\&' 分别表示 1000、
+1,000,000、1,000,000,000 倍（若想改变这一做法见 \fB\-x\fR）。
+.PP
+用于追加、插入、删除与替换时，该选项会打印有关规则的详细信息。\fB\-v\fR 可
+重复指定以获得更详细的调试输出：指定两次时，\fBiptables\-legacy\fR 会转储
+libiptc 中的表信息与条目，\fBiptables\-nft\fR 则以 netlink（VM 代码）形式
+转储规则；指定三次时，\fBiptables\-nft\fR 还会转储发送给内核的所有 netlink
+消息。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示程序版本以及所用的内核 API。
+.TP
+\fB\-w\fR, \fB\-\-wait\fR [\fI秒数\fR]
+等待 xtables 锁。为防止同一程序的多个实例并发运行，程序启动时会尝试获取独占锁。
+默认情况下若无法获取锁程序就退出；该选项让程序一直等待（无限期，或最多等待
+\fI秒数\fR 秒）直到取得独占锁。
+.TP
+\fB\-n\fR, \fB\-\-numeric\fR
+数字输出。IP 地址与端口号将以数字形式打印。默认情况下程序会尽可能把它们显示为
+主机名、网络名或服务名。
+.TP
+\fB\-x\fR, \fB\-\-exact\fR
+展开数字。显示包计数器与字节计数器的精确值，而不只是按 K（1000 的倍数）、
+M（1000K 的倍数）、G（1000M 的倍数）取整后的数字。该选项只对 \fB\-L\fR 命令
+有意义。
+.TP
+\fB\-\-line\-numbers\fR
+列出规则时，在每条规则前加上行号，对应该规则在链中的位置。
+.TP
+\fB\-\-modprobe=\fR\fI命令\fR
+向链中添加或插入规则时，使用 \fI命令\fR 加载所需的模块（目标、匹配扩展等）。
+.SH "锁文件"
+iptables 在启动时使用 \fI/run/xtables\&.lock\fR 文件获取独占锁。
+环境变量 \fBXTABLES_LOCKFILE\fR 可覆盖这一默认设置。
+.SH "匹配与目标扩展"
+iptables 可以使用扩展的包匹配模块与目标模块，其列表见
+\fBiptables\-extensions\fR(8) 手册页。
+.SH "诊断"
+各种出错信息会打印到标准错误。运行正常时退出码为 0；因命令行参数无效或被滥用而
+产生的错误退出码为 2；表示内核与用户空间不兼容的错误退出码为 3；表示资源问题的
+错误（如锁被占用、内存分配失败或来自内核的错误信息）退出码为 4；其他错误退出码为 1。
+.SH "缺陷"
+缺陷？什么缺陷？;-)
+好吧，你或许可以去看看 \fBhttps://bugzilla\&.netfilter\&.org/\fR。
+.PP
+若 \fBiptables\fR 发现自己是作为 setuid-root 程序被调用的，会立即以错误码 111
+退出。iptables 无法以这种方式安全使用，因为它信任运行时加载的共享库（匹配与目标
+模块），而搜索路径可以被环境变量设置。
+.SH "与 IPCHAINS 的兼容性"
+本 \fBiptables\fR 与 Rusty Russell 的 ipchains 非常相似。主要区别在于，
+\fBINPUT\fR 与 \fBOUTPUT\fR 链只分别用于进入本机的包和本机产生的包。因此每个
+包只经过三条链中的一条（回环流量例外，它会同时经过 INPUT 与 OUTPUT 链）；
+而在以前，转发的包会依次经过全部三条链。
+.PP
+另一个主要区别是 \fB\-i\fR 指输入接口，\fB\-o\fR 指输出接口，二者对进入
+\fBFORWARD\fR 链的包都可用。
+.PP
+各种形式的 NAT 已被分离出来：使用默认的 filter 表时，\fBiptables\fR 就是一个
+纯粹的包过滤器，并可选用扩展模块。这避免了以往把 IP 伪装与包过滤混在一起带来
+的诸多困惑。因此以下选项的处理方式不同：
+.br
+\fB\-j MASQ\fR
+.br
+\fB\-M \-S\fR
+.br
+\fB\-M \-L\fR
+.PP
+iptables 中还有其他若干变化。
+.SH "参见"
+\fBiptables\-apply\fR(8),
+\fBiptables\-save\fR(8),
+\fBiptables\-restore\fR(8),
+\fBiptables\-extensions\fR(8)
+.PP
+packet-filtering-HOWTO 介绍用 iptables 做包过滤，NAT-HOWTO 介绍 NAT，
+netfilter-extensions-HOWTO 介绍标准发行版之外的扩展，
+netfilter-hacking-HOWTO 介绍 netfilter 的内部实现。
+.br
+另见 \fBhttps://www\&.netfilter\&.org/\fR。
+.SH "作者"
+Rusty Russell 最早编写了 iptables，早期曾与 Michael Neuling 磋商。
+.PP
+Marc Boucher 力主在 iptables 中引入通用的包选择框架，从而说服 Rusty 放弃了
+ipnatctl，随后他编写了 mangle 表、owner 匹配、mark 相关内容，并在各处做了许多
+很酷的工作。
+.PP
+James Morris 编写了 TOS 目标与 tos 匹配。
+.PP
+Jozsef Kadlecsik 编写了 REJECT 目标。
+.PP
+Harald Welte 编写了 ULOG 与 NFQUEUE 目标、新的 libiptc，以及 TTL、DSCP、
+ECN 的匹配与目标。
+.PP
+Netfilter 核心团队：Jozsef Kadlecsik、Pablo Neira Ayuso、Eric Leblond、
+Florian Westphal 与 Arturo Borrero Gonzalez。名誉核心团队成员：Marc Boucher、
+Martin Josefsson、Yasuyuki Kozakai、James Morris、Harald Welte 与
+Rusty Russell。
+.PP
+本手册页最初由 Herve Eychenne <rv@wallfire\&.org> 编写。
+.SH "版本"
+本手册页适用于 iptables/ip6tables 1\&.8\&.11。
