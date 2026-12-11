@@ -4,7 +4,7 @@
 把 GNU/Linux 命令的英文 man 页翻译成中文 roff 源文件，输出到 `zh/man9/<cmd>.9`。
 
 ## 子代理与模型约定
-- 所有 subagent 必须显式指定 `provider="minimax-cn"`、`model="MiniMax-M3.1-Flash"`（用户要求后续子代理全部走 minimax-cn）。
+- 所有 subagent 必须显式指定 `provider="amd"`、`model="DeepSeek-V4.1-Flash"`（用户 2026-12-11 要求后续子代理全部走 amd，之前的 minimax-cn 约定作废）。
 - 并发 3 个，每个代理 5~8 个命令；做完一个并校验通过再做下一个。
 
 ## 章节约定（重要）

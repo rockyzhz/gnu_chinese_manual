@@ -1,0 +1,258 @@
+.ll 140
+.TH CHATTR "9" "2025-01" "e2fsprogs 1.47.2" "用户命令"
+.SH NAME
+chattr \- 修改 Linux 文件系统上的文件属性
+.SH SYNOPSIS
+.B chattr
+[
+.B \-RVf
+]
+[
+.B \-v
+.I version
+]
+[
+.B \-p
+.I project
+]
+[
+.I mode
+]
+.I files...
+.SH DESCRIPTION
+.B chattr
+修改 Linux 文件系统上的文件属性。
+.PP
+符号形式
+.I mode
+的格式为
+.BR +-=[aAcCdDeFijmPsStTux]。
+.PP
+运算符
+.B +
+把选中的属性添加到文件已有的属性上；
+.B -
+把选中的属性从文件已有的属性中去掉；
+.B =
+使选中的属性成为文件仅有的属性。
+.PP
+字母 aAcCdDeFijmPsStTux 用来选择要设置的属性：
+只追加（append only，
+.BR a )，
+不更新访问时间（no atime updates，
+.BR A )，
+压缩（compressed，
+.BR c )，
+不做写时复制（no copy on write，
+.BR C )，
+不参与备份转储（no dump，
+.BR d )，
+目录同步更新（synchronous directory updates，
+.BR D )，
+extent 格式（extent format，
+.BR e )，
+目录查找忽略大小写（case-insensitive directory lookups，
+.BR F )，
+不可变（immutable，
+.BR i )，
+数据日志（data journaling，
+.BR j )，
+不压缩（don\&'t compress，
+.BR m )，
+项目层次（project hierarchy，
+.BR P )，
+安全删除（secure deletion，
+.BR s )，
+同步更新（synchronous updates，
+.BR S )，
+不做尾部合并（no tail-merging，
+.BR t )，
+目录层次顶端（top of directory hierarchy，
+.BR T )，
+不可删除（undeletable，
+.BR u )，
+文件直接访问（direct access for files，
+.BR x )。
+.PP
+以下属性是只读的，可以由
+.BR lsattr (1)
+列出，但不能由 chattr 修改：
+加密（encrypted，
+.BR E )，
+索引目录（indexed directory，
+.BR I )，
+内联数据（inline data，
+.BR N )，
+以及校验（verity，
+.BR V )。
+.PP
+并非所有文件系统都支持或使用全部标志位；更多与具体文件系统相关的细节，
+请参阅
+.BR btrfs (5)、
+.BR ext4 (5)、
+.BR mkfs.f2fs (8)
+和
+.BR xfs (5)
+等文件系统专属的手册页。
+.SH OPTIONS
+.TP
+.B \-R
+递归修改目录及其内容的属性。
+.TP
+.B \-V
+详细输出 chattr 的输出，并打印程序版本。
+.TP
+.B \-f
+抑制大部分错误消息。
+.TP
+.BI \-v " version"
+设置文件的版本/代号（version/generation）编号。
+.TP
+.BI \-p " project"
+设置文件的项目编号（project number）。
+.SH ATTRIBUTES
+.TP
+.B a
+设置了属性 \&'a' 的文件只能以追加模式打开写入。只有超级用户或具有
+CAP_LINUX_IMMUTABLE 能力的进程才能设置或清除该属性。
+.TP
+.B A
+访问设置了属性 \&'A' 的文件时，其访问时间（atime）记录不会被更新。
+这可以为笔记本电脑系统减少一定的磁盘 I/O。
+.TP
+.B c
+设置了属性 \&'c' 的文件由内核在磁盘上自动压缩保存。读取该文件会得到未压缩的数据；
+写入该文件时，数据在存入磁盘之前会先被压缩。
+注意：请务必阅读本文末尾的“缺陷与限制”一节。
+（注：对 btrfs 而言，若设置了 \&'c' 标志，则不能再设置 \&'C' 标志；
+并且它与 btrfs 的挂载选项 \&'nodatasum' 冲突。）
+.TP
+.B C
+设置了属性 \&'C' 的文件不参与写时复制（copy-on-write）更新。该标志仅在实施写时复制的
+文件系统上受支持。（注：对 btrfs 而言，\&'C' 标志应设置在新文件或空文件上。
+若设置在已有数据块的文件上，则该文件所分配的块何时完全稳定是不确定的。
+若在目录上设置了 \&'C' 标志，对目录本身没有影响，但在该目录中新建的文件会带有 No_COW 属性。
+若设置了 \&'C' 标志，则不能再设置 \&'c' 标志。）
+.TP
+.B d
+设置了属性 \&'d' 的文件在运行
+.BR dump (8)
+程序时不会被列入备份。
+.TP
+.B D
+设置了属性 \&'D' 的目录被修改时，改动会同步写入磁盘；这等价于只对该目录下的文件启用
+挂载选项 \&'dirsync'。
+.TP
+.B e
+属性 \&'e' 表示该文件使用 extent 来映射磁盘上的块。它不能通过
+.BR chattr (1)
+移除。
+.TP
+.B E
+设置了属性 \&'E' 的文件、目录或符号链接已被文件系统加密。该属性不能通过
+.BR chattr (1)
+设置或清除，但可以由
+.BR lsattr (1)
+显示。
+.TP
+.B F
+设置了属性 \&'F' 的目录表示：在该目录内进行的所有路径查找都忽略大小写。
+该属性只能在启用了 casefold 特性的文件系统上的空目录中修改。
+.TP
+.B i
+设置了属性 \&'i' 的文件不可修改：不能删除或重命名，不能为它创建链接，
+文件的大部分元数据都不能修改，且不能以写模式打开该文件。
+只有超级用户或具有 CAP_LINUX_IMMUTABLE 能力的进程才能设置或清除该属性。
+.TP
+.B I
+属性 \&'I' 由 htree 代码使用，表示该目录正使用哈希树进行索引。
+它不能通过
+.BR chattr (1)
+设置或清除，但可以由
+.BR lsattr (1)
+显示。
+.TP
+.B j
+若文件系统以 \&'data=ordered' 或 \&'data=writeback' 选项挂载且带有日志，
+则设置了属性 \&'j' 的文件，其全部数据都会先写入 ext3 或 ext4 日志，再写入文件本身。
+若文件系统以 \&'data=journal' 选项挂载，则所有文件数据本来就已经记入日志，该属性不起作用。
+只有超级用户或具有 CAP_SYS_RESOURCE 能力的进程才能设置或清除该属性。
+.TP
+.B m
+在支持按文件压缩的文件系统上，设置了属性 \&'m' 的文件不参与压缩。
+.TP
+.B N
+设置了属性 \&'N' 的文件表示其数据以内联方式存放在 inode 本身之中。
+它不能通过
+.BR chattr (1)
+设置或清除，但可以由
+.BR lsattr (1)
+显示。
+.TP
+.B P
+设置了属性 \&'P' 的目录会为项目 id 强制实施层次结构。也就是说，在该目录中创建的文件和
+目录会继承该目录的项目 id；重命名操作也会受到约束：文件或目录被移入另一个目录时，
+两者的项目 id 必须一致。此外，只有当文件与目标目录的项目 id 一致时，才能为文件
+创建硬链接。
+.TP
+.B s
+设置了属性 \&'s' 的文件被删除时，其占用的块会被清零并写回磁盘。
+注意：请务必阅读本文末尾的“缺陷与限制”一节。
+.TP
+.B S
+设置了属性 \&'S' 的文件被修改时，改动会同步写入磁盘；这等价于只对该组文件启用挂载选项
+\&'sync'。
+.TP
+.B t
+设置了属性 \&'t' 的文件，其末尾的部分块片段不会与其他文件合并（适用于支持尾部合并的
+文件系统）。这对 LILO 之类直接读取文件系统、且不理解尾部合并文件的程序是必需的。
+注意：截至本文写作时，ext2、ext3 和 ext4 文件系统并不支持尾部合并。
+.TP
+.B T
+在 Orlov 块分配器看来，设置了属性 \&'T' 的目录被视为目录层次结构的顶端。
+这是向 ext3 和 ext4 所用块分配器给出的提示：该目录下的子目录彼此没有关系，
+因此分配时应把它们分散开。例如，在 /home 目录上设置 \&'T' 属性是很好的做法，
+这样 /home/john 和 /home/mary 会被放入不同的块组。对于未设置该属性的目录，
+Orlov 块分配器会尽可能把子目录聚集在一起。
+.TP
+.B u
+设置了属性 \&'u' 的文件被删除时，其内容会被保存下来，从而允许用户请求撤销删除。
+注意：请务必阅读本文末尾的“缺陷与限制”一节。
+.TP
+.B x
+设置了属性 \&'x' 的文件请求在内核支持 DAX 时使用直接访问（dax）模式。
+这可以被 \&'dax=never' 挂载选项覆盖。更多信息请参阅关于 dax 的内核文档：
+<https://www.kernel.org/doc/html/latest/filesystems/dax.html>。
+.IP
+若该属性设置在已有目录上，则随后在该目录中创建的所有文件和子目录都会继承它。
+若已有目录中已经存在一些文件和子目录，修改父目录上的该属并不会改变这些文件和
+子目录上的属性。
+.TP
+.B V
+设置了属性 \&'V' 的文件启用了 fs-verity。该文件不可写入，文件系统会自动用覆盖整个文件
+内容的密码学哈希（例如通过 Merkle 树）来校验从该文件读出的所有数据。
+这样就能高效地认证该文件。该属性不能通过
+.BR chattr (1)
+设置或清除，但可以由
+.BR lsattr (1)
+显示。
+.PP
+.SH AUTHOR
+.B chattr
+由 Remy Card <Remy.Card@linux.org> 编写。目前由 Theodore Ts\&'o <tytso@alum.mit.edu> 维护。
+.SH "缺陷与限制"
+属性 \&'c'、\&'s' 和 \&'u' 在当前主线 Linux 内核中的 ext2、ext3 和 ext4 文件系统实现中并不生效。
+设置 \&'a' 和 \&'i' 属性不会影响对已经打开的文件描述符的写入能力。
+.PP
+选项 \&'j' 只对 ext3 和 ext4 文件系统有用。
+.PP
+选项 \&'D' 只在 Linux 内核 2.5.19 及更高版本上有用。
+.SH AVAILABILITY
+.B chattr
+是 e2fsprogs 软件包的一部分，可以从 http://e2fsprogs.sourceforge.net 获取。
+.SH "相关命令"
+.BR lsattr (1)、
+.BR btrfs (5)、
+.BR ext4 (5)、
+.BR mkfs.f2fs (8)、
+.BR xfs (5)。

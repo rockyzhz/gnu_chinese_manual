@@ -1,0 +1,484 @@
+.ll 140
+.TH "LVM" "9" "2025年2月27日" "LVM 工具 2.03.31(2)" "系统管理命令"
+.SH "名称"
+lvm \- LVM 工具
+.SH "概述"
+\fBlvm\fP [\fI命令\fP | \fI文件\fP]
+.SH "描述"
+逻辑卷管理器（LVM）提供一组工具，用物理设备创建虚拟块设备。
+虚拟设备通常比物理设备更易管理，并且可以提供物理设备本身所不具备的能力。
+卷组（VG）是一个或多个物理设备的集合，其中每台设备称为一个物理卷（PV）。
+逻辑卷（LV）是一种虚拟块设备，可供系统或应用程序使用。
+LV 中的每一数据块，依据内核中设备映射器（Device Mapper，DM）所实现的算法，
+存放在 VG 中一个或多个 PV 上。
+.PP
+\fBlvm\fP 命令以及下文列出的其它命令，是 LVM 的命令行工具。
+每个命令都有单独的手册页详细介绍。
+.PP
+若不带参数调用 \fBlvm\fP，它会显示一个 editline 提示符（前提是编译时启用了 editline 支持）。
+在该提示符下可以用 editline 的功能交互输入 LVM 命令，包括历史记录以及命令名和选项补全。
+详情参见 \fBeditline\fP(3)。
+.PP
+若调用时 argv[0] 被设为某个具体 LVM 命令的名字（例如通过硬链接或软链接），
+\fBlvm\fP 就会以该命令的身份运行。
+.PP
+启动时，\fBlvm\fP 要求只有标准文件描述符 stdin、stdout 和 stderr 可用。
+若发现其它描述符，会将其关闭，并输出警告消息提示描述符泄漏。
+设置环境变量 \fBLVM_SUPPRESS_FD_WARNINGS\fP 可以抑制该警告。
+.PP
+凡是以 VG 或 LV 名称作为参数的命令，都可以省略完整路径。
+名为 "vg0" 的 VG 中名为 "lvol0" 的 LV，可以写作 "vg0/lvol0"。
+凡是需要 VG 列表却留空的地方，都会替换为所有 VG 的列表。
+凡是需要 LV 列表却只给出一个 VG 的地方，都会替换为该 VG 中所有 LV 的列表。
+因此 \fBlvdisplay vg0\fP 会显示 "vg0" 中的所有 LV。
+.PP
+也可以在命令行上给出一个文件，其中是一段简单脚本，每行一条命令。
+若文件第一行是 #! 后跟 \fBlvm\fP 的绝对路径，该脚本也能直接执行。
+.PP
+选项名中多余的连字符会被忽略。
+例如 \fB\-\-readonly\fP 与 \fB\-\-read\-only\fP 均可接受。
+.SH "内置命令"
+以下命令内置于 lvm，通常不会在文件系统中为它们创建链接。
+.TP
+\fBconfig\fP
+等同于下文的 \fBlvmconfig\fP(8)。
+.TP
+\fBdevtypes\fP
+显示可识别的内置块设备类型。
+.TP
+\fBdumpconfig\fP
+等同于下文的 \fBlvmconfig\fP(8)。
+.TP
+\fBformats\fP
+显示可识别的元数据格式。
+.TP
+\fBfullreport\fP
+一次性报告 PV、PV 段、VG、LV 以及 LV 段的信息。
+.TP
+\fBhelp\fP
+显示帮助文本。
+.TP
+\fBlastlog\fP
+若启用了命令日志报告，则显示 LVM shell 中最后运行的那条命令的日志报告。
+.TP
+\fBlvpoll\fP
+完成 lvmpolld 操作（内部命令）。
+.TP
+\fBsegtypes\fP
+显示可识别的逻辑卷段类型。
+.TP
+\fBsystemid\fP
+显示本机上当前设置的系统 ID（若有）。
+.TP
+\fBtags\fP
+显示本机上定义的标签（若有）。
+.TP
+\fBversion\fP
+显示版本信息。
+.SH "命令"
+以下命令实现 LVM 的核心功能。
+.TP
+\fBpvchange\fP
+修改物理卷的属性。
+.TP
+\fBpvck\fP
+检查物理卷元数据。
+.TP
+\fBpvcreate\fP
+初始化磁盘或分区以供 LVM 使用。
+.TP
+\fBpvdisplay\fP
+显示物理卷的属性。
+.TP
+\fBpvmove\fP
+移动物理扩展块。
+.TP
+\fBpvremove\fP
+移除物理卷。
+.TP
+\fBpvresize\fP
+调整正被 LVM 使用的磁盘或分区大小。
+.TP
+\fBpvs\fP
+报告物理卷的信息。
+.TP
+\fBpvscan\fP
+列出物理卷。
+.TP
+\fBvgcfgbackup\fP
+备份卷组的描述符区。
+.TP
+\fBvgcfgrestore\fP
+恢复卷组的描述符区。
+.TP
+\fBvgchange\fP
+修改卷组的属性。
+.TP
+\fBvgck\fP
+检查卷组元数据。
+.TP
+\fBvgcreate\fP
+创建卷组。
+.TP
+\fBvgdisplay\fP
+显示卷组的属性。
+.TP
+\fBvgexport\fP
+使卷组对系统不可见。
+.TP
+\fBvgextend\fP
+向卷组添加物理卷。
+.TP
+\fBvgimport\fP
+使已导出的卷组对系统可见。
+.TP
+\fBvgimportclone\fP
+导入并重命名重复的卷组（例如硬件快照）。
+.TP
+\fBvgimportdevices\fP
+把某个 VG 中的 PV 加入设备文件。
+.TP
+\fBvgmerge\fP
+合并两个卷组。
+.TP
+\fBvgmknodes\fP
+重建卷组目录和逻辑卷特殊文件。
+.TP
+\fBvgreduce\fP
+通过移除一个或多个物理卷来缩减卷组。
+.TP
+\fBvgremove\fP
+删除卷组。
+.TP
+\fBvgrename\fP
+重命名卷组。
+.TP
+\fBvgs\fP
+报告卷组的信息。
+.TP
+\fBvgscan\fP
+列出卷组。
+.TP
+\fBvgsplit\fP
+把一个卷组拆分为两个，通过搬移整个物理卷把逻辑卷从一个卷组移到另一个卷组。
+.TP
+\fBlvchange\fP
+修改逻辑卷的属性。
+.TP
+\fBlvconvert\fP
+把逻辑卷从线性转换为镜像或快照。
+.TP
+\fBlvcreate\fP
+在已有卷组中创建逻辑卷。
+.TP
+\fBlvdisplay\fP
+显示逻辑卷的属性。
+.TP
+\fBlvextend\fP
+增大逻辑卷的容量。
+.TP
+\fBlvmconfig\fP
+在加载 \fBlvm.conf\fP(5) 及其它配置文件之后显示配置信息。
+.TP
+\fBlvmdevices\fP
+管理设备文件。
+.TP
+\fBlvmdiskscan\fP
+扫描所有 LVM 可见的设备。
+.TP
+\fBlvmdump\fP
+生成用于诊断的 LVM 信息转储。
+.TP
+\fBlvreduce\fP
+减小逻辑卷的容量。
+.TP
+\fBlvremove\fP
+删除逻辑卷。
+.TP
+\fBlvrename\fP
+重命名逻辑卷。
+.TP
+\fBlvresize\fP
+调整逻辑卷大小。
+.TP
+\fBlvs\fP
+报告逻辑卷的信息。
+.TP
+\fBlvscan\fP
+列出逻辑卷。
+.PP
+查看性能指标请使用 \fBdmstats\fP(8)；
+若要直接操作 LVM 所用的内核 device-mapper 驱动，请使用 \fBdmsetup\fP(8)。
+.SH "合法名称"
+VG 与 LV 名称的合法字符为：
+.BR a \(en z
+.BR A \(en Z
+.BR 0 \(en 9
+.B + _ . \-
+.PP
+VG 名称不能以连字符开头。
+新建 LV 的名称也不能以连字符开头。
+不过，若启用了配置项 \fBmetadata/record_lvs_history\fP，
+则以连字符为前缀的 LV 名称表示：该 LV 虽已被删除，但由于它构成至少一个仍然存在的 LV 的历史，
+因而已仍被跟踪。
+这有助于在某些环节被移除之后，仍记录精简快照的谱系。
+对 VG "vg00" 中历史 LV "lvol1" 的引用写作 "vg00/\-lvol1"；
+若 VG 已经确定，也可只写 "\-lvol1"。
+（后一种写法之前必须先加 "\-\-"，以结束命令行选项解析，再到达该参数。）
+.PP
+还有一些保留名称由 lvm 内部使用，不能用作 LV 或 VG 名称。
+VG 不能取创建时 \fI/dev/\fP 中已存在的任何名称，也不能叫
+.RB ' . '
+或
+.RB ' .. '。
+LV 不能叫
+.RB ' . '、
+.RB ' .. '、
+.RB ' snapshot '
+或
+.RB ' pvmove '。
+LV 名称也不能包含以下字符串：
+.RB ' _cdata '、
+.RB ' _cmeta '、
+.RB ' _corig '、
+.RB ' _iorig '、
+.RB ' _mimage '、
+.RB ' _mlog '、
+.RB ' _pmspare '、
+.RB ' _rimage '、
+.RB ' _rmeta '、
+.RB ' _tdata '、
+.RB ' _tmeta '、
+.RB ' _vdata '、
+.RB ' _vorigin '
+或
+.RB ' _wcorig '。
+.PP
+当某卷组的任一逻辑卷被激活时，会在 \fI/dev\fP 下创建以其名称命名的目录。
+每个处于活动状态的逻辑卷都可通过该目录中的符号链接访问，链接指向设备节点。
+\fI/dev/mapper\fP 中的链接或节点仅供内部使用，
+其确切格式与转义方式可能随发行版本和发布版本而变。
+其它软件和脚本应使用 \fI/dev/卷组名/逻辑卷名\fP 的格式，
+以减少软件更新时需要修改的可能性。
+若你确实需要处理 /dev/mapper 中的节点名，可以用 \fBdmsetup splitname\fP
+从中分离出原始的 VG、LV 及内部层名称。
+.SH "唯一名称"
+VG 名称应保持唯一。
+若指定的 VG 名称与已有 VG 名称相同，vgcreate 会报错。
+但在某些情况下（例如移动磁盘或修改过滤器之后），LVM 可能看到多个同名 VG。
+.PP
+存在同名 VG 时，对所有 VG 执行操作的命令会把所有同名 VG 都包含在内。
+若在命令行上指定了有歧义的 VG 名称，命令会报错，提示存在多个同名 VG。
+若要专门处理其中某个 VG，应使用 \fB\-\-select\fP 选项并给出目标 VG 的 UUID：
+\fB\-\-select vg_uuid=<uuid>\fP
+.PP
+例外情况是：同名 VG 中除一个之外其余都是外来（foreign）VG（参见 \fBlvmsystemid\fP(7)）。
+此时那个非外来 VG 被假定为目标 VG 并加以处理。
+.PP
+LV 名称在同一个 VG 内唯一。
+在历史 LV 本身被删除或重命名之前，不能复用其名称。
+.SH "标签"
+标签是用户自定义的字符串，可附加到 PV、VG 和 LV 上。
+可用 \fBpvs/vgs/lvs \-o tags\fP 命令显示标签。
+某些命令接受用标签名代替 PV、VG 或 LV 名称，此时命令会对带有该标签的每个 PV/VG/LV 执行操作。
+标签应以 @ 作前缀，以免歧义。
+.br
+标签中允许的字符为：
+.B A\(enZ a\(enz 0\(en9 _ + . \- / = ! : # &
+.SH "分配"
+当某操作需要为一个或多个逻辑卷分配物理扩展块（PE）时，工具按以下步骤进行：
+.PP
+首先，生成卷组中全部未分配的物理扩展块集合。
+若命令行末尾给出了物理扩展块范围，则只考虑指定物理卷上这些范围内的未分配 PE。
+.PP
+然后，依次尝试每种分配策略，从最严格的策略（\fBcontiguous\fP）开始，
+一直到用 \fB\-\-alloc\fP 指定的策略，或该逻辑卷/卷组所设定的默认策略。
+对每种策略，从待填充的空逻辑卷空间中编号最小的逻辑扩展块开始，
+按该策略施加的限制尽可能多地分配空间；若还需要更多空间，则转到下一种策略。
+.PP
+各项限制如下：
+.PP
+\fBContiguous\fP（连续）要求：除逻辑卷的第一个逻辑扩展块外，
+任何逻辑扩展块在物理上的位置都必须紧邻其前一个逻辑扩展块。
+.PP
+\fBCling\fP（依附）要求：为已存在的逻辑卷添加逻辑扩展块时，
+所用的物理卷必须已被该逻辑卷中靠前的至少一个逻辑扩展块使用。
+若定义了配置参数 \fBallocation/cling_tag_list\fP，
+则只要所列标签中有任何一个同时出现在两个物理卷上，就认为两者匹配。
+这样可以把属性相似（如物理位置相近）的一组物理卷打上标签，在分配时视为等价。
+.PP
+当逻辑卷被条带化或镜像化时，上述限制分别独立地作用于每个需要空间的条带或镜像副本（leg）。
+.PP
+\fBNormal\fP（普通）不会选择这样的物理扩展块：它与已经分配给并行逻辑卷
+（即不同的条带或镜像副本）中同一偏移处逻辑扩展块的物理卷相同。
+.PP
+当同时分配镜像日志与存放镜像数据的逻辑卷时，Normal 会先尝试为日志和数据选择不同的物理卷。
+若无法做到，且配置参数 \fBallocation/mirror_logs_require_separate_pvs\fP 为 0，
+则允许日志与部分数据共用物理卷。
+.PP
+分配精简池元数据时，依据配置参数
+\fBallocation/thin_pool_metadata_require_separate_pvs\fP 的值，
+适用与上一段中镜像日志类似的考虑。
+.PP
+若你依赖本文档之外的任何布局行为，请注意它可能在未来的代码版本中改变。
+.PP
+例如，若在命令行上给出两个空闲物理卷，可分配的物理扩展块数量完全相同，
+当前代码会按列出顺序使用它们，但并不保证将来的版本保持该特性。
+若某个逻辑卷需要特定的布局，应通过一系列 \fBlvcreate\fP(8) 与 \fBlvconvert\fP(8) 步骤逐步构建，
+使每一步所适用的上述限制不给工具留有任何选择余地。
+.PP
+要了解分配过程在具体情况下当前是如何工作的，可以阅读调试日志输出，
+例如在命令后加上 \fB\-vvvv\fP。
+.SH "逻辑卷类型"
+有些逻辑卷类型创建起来很简单，用一条 \fBlvcreate\fP(8) 命令即可完成，
+线性和条带逻辑卷就属此类。
+其它逻辑卷类型可能需要多条命令才能创建，缓存（\fBlvmcache\fP(7)）
+与精简置备（\fBlvmthin\fP(7)）就属此类。
+.SH "诊断"
+所有工具成功时返回状态码 0，失败时返回非零值。
+非零状态码只区分几大类：无法识别的命令、处理命令行参数时出错，以及其它各种失败。
+由于 LVM 仍在积极开发中，具体情况下所用的状态码有时会在不同版本间变化，消息文本也可能改变。
+.SH "环境变量"
+.TP
+\fBHOME\fP
+在调用内部 editline shell 时，存放 \fI.lvm_history\fP 的目录。
+.TP
+\fBLVM_OUT_FD\fP
+LVM 命令常规输出所使用的文件描述符。
+.TP
+\fBLVM_ERR_FD\fP
+LVM 命令错误输出所使用的文件描述符。
+.TP
+\fBLVM_REPORT_FD\fP
+LVM 命令报表输出所使用的文件描述符。
+.TP
+\fBLVM_COMMAND_PROFILE\fP
+LVM 命令默认使用的命令配置文件名称。
+直接使用 \fB\-\-commandprofile\fP 命令行选项会覆盖该配置。
+.TP
+\fBLVM_RUN_BY_DMEVENTD\fP
+该变量通常由 dmeventd 插件设置，用于告知 lvm 命令它正从 dmeventd 插件中运行，
+从而让 lvm 采取一些额外措施，避免与 dmeventd 通信以及死锁。
+.TP
+\fBLVM_SYSTEM_DIR\fP
+存放 \fBlvm.conf\fP(5) 及其它 LVM 系统文件的目录，默认是 "\fI/etc/lvm\fP"。
+.TP
+\fBLVM_SUPPRESS_FD_WARNINGS\fP
+抑制关于传入 LVM 的意外文件描述符的警告。
+.TP
+\fBLVM_SUPPRESS_SYSLOG\fP
+不联系 syslog。
+.TP
+\fBLVM_VG_NAME\fP
+当引用逻辑卷而未给出路径时，默认采用的卷组名称。默认未设置。
+.TP
+\fBLVM_LVMPOLLD_PIDFILE\fP
+存放 lvmpolld 进程 ID 的文件路径。
+.TP
+\fBLVM_LVMPOLLD_SOCKET\fP
+用于与 lvmpolld 通信的套接字路径。
+.TP
+\fBLVM_LOG_FILE_EPOCH\fP
+一个最多 32 个字母的字符串，会附加到日志文件名之后，
+其后紧跟进程 ID 和启动时间戳，格式串为 "_%s_%d_%llu"。
+设置后，每个进程各自记录到单独的文件。
+.TP
+\fBLVM_LOG_FILE_MAX_LINES\fP
+若写入日志文件的行数超过该值，命令将被中止。自动化测试用该变量终止陷入循环的命令。
+.TP
+\fBLVM_EXPECTED_EXIT_STATUS\fP
+进程退出时预期的状态。用 ">N" 匹配任何大于 N 的状态。
+若实际退出状态与之相符且生成了日志文件，该日志文件会被删除。
+\fBLVM_LOG_FILE_EPOCH\fP 与 \fBLVM_EXPECTED_EXIT_STATUS\fP
+一起，使自动化测试脚本得以丢弃无用的日志数据。
+.TP
+\fBLVM_SUPPRESS_LOCKING_FAILURE_MESSAGES\fP
+用于在已确知所配置的锁不可用时，抑制警告消息。
+.TP
+\fBDM_ABORT_ON_INTERNAL_ERRORS\fP
+若代码检测到非致命的内部错误，则中止处理。
+.TP
+\fBDM_DISABLE_UDEV\fP
+避免与 udev 交互。LVM 将直接管理 /dev 中的相应节点。
+.TP
+\fBDM_DEBUG_WITH_LINE_NUMBERS\fP
+在 libdm 调试输出前加上源文件名和代码行号。
+.SH "文件"
+\fI/etc/lvm/lvm.conf\fP
+.br
+\fI/etc/lvm/lvmlocal.conf\fP
+.br
+\fI$HOME/.lvm_history\fP
+.SH "相关命令"
+\fBlvm\fP(8),
+\fBlvm.conf\fP(5),
+\fBlvmconfig\fP(8),
+\fBlvmdevices\fP(8)。
+.PP
+\fBpvchange\fP(8),
+\fBpvck\fP(8),
+\fBpvcreate\fP(8),
+\fBpvdisplay\fP(8),
+\fBpvmove\fP(8),
+\fBpvremove\fP(8),
+\fBpvresize\fP(8),
+\fBpvs\fP(8),
+\fBpvscan\fP(8)。
+.PP
+\fBvgcfgbackup\fP(8),
+\fBvgcfgrestore\fP(8),
+\fBvgchange\fP(8),
+\fBvgck\fP(8),
+\fBvgcreate\fP(8),
+\fBvgconvert\fP(8),
+\fBvgdisplay\fP(8),
+\fBvgexport\fP(8),
+\fBvgextend\fP(8),
+\fBvgimport\fP(8),
+\fBvgimportclone\fP(8),
+\fBvgimportdevices\fP(8),
+\fBvgmerge\fP(8),
+\fBvgmknodes\fP(8),
+\fBvgreduce\fP(8),
+\fBvgremove\fP(8),
+\fBvgrename\fP(8),
+\fBvgs\fP(8),
+\fBvgscan\fP(8),
+\fBvgsplit\fP(8)。
+.PP
+\fBlvcreate\fP(8),
+\fBlvchange\fP(8),
+\fBlvconvert\fP(8),
+\fBlvdisplay\fP(8),
+\fBlvextend\fP(8),
+\fBlvreduce\fP(8),
+\fBlvremove\fP(8),
+\fBlvrename\fP(8),
+\fBlvresize\fP(8),
+\fBlvs\fP(8),
+\fBlvscan\fP(8)。
+.PP
+\fBlvm\-fullreport\fP(8),
+\fBlvm\-lvpoll\fP(8),
+\fBblkdeactivate\fP(8),
+\fBlvmdump\fP(8)。
+.PP
+\fBdmeventd\fP(8),
+\fBlvmpolld\fP(8),
+\fBlvmlockd\fP(8),
+\fBlvmlockctl\fP(8),
+\fBcmirrord\fP(8),
+\fBlvmdbusd\fP(8),
+\fBfsadm\fP(8)。
+.PP
+\fBlvmsystemid\fP(7),
+\fBlvmreport\fP(7),
+\fBlvmcache\fP(7),
+\fBlvmraid\fP(7),
+\fBlvmthin\fP(7),
+\fBlvmvdo\fP(7),
+\fBlvmautoactivation\fP(7)。
+.PP
+\fBdmsetup\fP(8),
+\fBdmstats\fP(8),
+\fBeditline\fP(3)

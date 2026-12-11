@@ -1,0 +1,472 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TIMEDATECTL 9 "2026-12-11" "systemd 259.9" "系统管理命令"
+.SH "名称"
+timedatectl \- 控制系统时间和日期
+.SH "概要"
+.sp
+\fBtimedatectl\fP [OPTIONS...] {COMMAND}
+.SH "描述"
+.sp
+\fBtimedatectl\fP 可用于查询和修改系统时钟及其设置，
+并启用或禁用时间同步服务。
+.sp
+若要为已挂载（但未启动）的系统镜像初始化系统时区，请使用 \fBsystemd-firstboot\fP(1)。
+.sp
+\fBtimedatectl\fP 可用于显示时间同步服务的当前状态，
+例如 \fBsystemd-timesyncd.service\fP(8)。
+.SH "命令"
+.sp
+可识别的命令如下：
+.sp
+\fBstatus\fP
+.RS 4
+显示系统时钟与 RTC 的当前设置，包括网络时间同步是否处于活动状态。
+若未指定命令，这是隐含的默认命令。
+.sp
+在版本 195 中添加。
+.RE
+.sp
+\fBshow\fP
+.RS 4
+显示与 \fBstatus\fP 相同的信息，但采用机器可读的形式。
+凡需要计算机可解析的输出时都应使用此命令。
+若需要格式化的人类可读输出，请使用 \fBstatus\fP。
+.sp
+默认隐藏空的属性。用 \fB\-\-all\fP 将其也显示出来。
+要选择显示特定属性，请用 \fB\-\-property=\fP。
+.sp
+在版本 239 中添加。
+.RE
+.sp
+\fBset\-time [TIME]\fP
+.RS 4
+将系统时钟设为指定的时间戳，同时相应地更新 RTC 时间。
+时间戳可按“2012\-10\-30 18:17:16”的格式指定。
+关于可接受的时间戳格式，详见 \fBsystemd.time\fP(7)。
+.sp
+在版本 195 中添加。
+.RE
+.sp
+\fBset\-timezone [TIMEZONE]\fP
+.RS 4
+将系统时区设为指定值。可用时区可用 \fBlist\-timezones\fP 列出。
+若 RTC 被配置为使用本地时间，这也会更新 RTC 时间。
+此调用会修改
+/etc/localtime
+符号链接。更多信息见 \fBlocaltime\fP(5)。
+.sp
+在版本 195 中添加。
+.RE
+.sp
+\fBlist\-timezones\fP
+.RS 4
+每行列出一个可用时区。列表中的条目可用 \fBset\-timezone\fP 设为系统时区。
+.sp
+在版本 195 中添加。
+.RE
+.sp
+\fBset\-local\-rtc [BOOL]\fP
+.RS 4
+接受一个布尔参数。若为“0”，系统被配置为以协调世界时（UTC）维护 RTC；
+若为“1”，则改为以本地时间维护 RTC。
+注意以本地时间维护 RTC 并不被完全支持，
+会在时区变更和夏时制调整时产生各种问题。
+如有可能，请让 RTC 保持 UTC 模式。
+注意调用此命令还会用系统时钟同步 RTC，除非传入了
+\fB\-\-adjust\-system\-clock\fP（见上文）。
+此命令会修改
+/etc/adjtime
+的第 3 行，如 \fBhwclock\fP(8) 所述。
+.sp
+在版本 195 中添加。
+.RE
+.sp
+\fBset\-ntp [BOOL]\fP
+.RS 4
+接受一个布尔参数。控制网络时间同步是否处于活动并已启用状态（若可用）。
+若参数为真，则启用并启动第一个存在的网络同步服务；
+若参数为假，则禁用并停止已知的网络同步服务。
+服务列表的构建方式见 \fBsystemd-timedated.service\fP(8)。
+.sp
+在版本 195 中添加。
+.RE
+.SS "systemd-timesyncd 专用命令"
+.sp
+以下命令为 \fBsystemd-timesyncd.service\fP(8) 专用。
+.sp
+\fBtimesync\-status\fP
+.RS 4
+显示 \fBsystemd-timesyncd.service\fP(8) 的当前状态。
+若指定了 \fB\-\-monitor\fP，则将监视状态更新。
+.sp
+在版本 239 中添加。
+.RE
+.sp
+\fBshow\-timesync\fP
+.RS 4
+显示与 \fBtimesync\-status\fP 相同的信息，但采用机器可读的形式。
+凡需要计算机可解析的输出时都应使用此命令。
+若需要格式化的人类可读输出，请使用 \fBtimesync\-status\fP。
+.sp
+默认隐藏空的属性。用 \fB\-\-all\fP 将其也显示出来。
+要选择显示特定属性，请用 \fB\-\-property=\fP。
+.sp
+在版本 239 中添加。
+.RE
+.sp
+\fBntp\-servers\fP \fIINTERFACE\fP \fISERVER\fP...
+.RS 4
+设置特定接口的 NTP 服务器。
+仅当该接口由 \fBsystemd\-networkd\fP 管理时才能使用此命令。
+.sp
+在版本 243 中添加。
+.RE
+.sp
+\fBrevert\fP \fIINTERFACE\fP
+.RS 4
+还原特定接口的 NTP 服务器。
+仅当该接口由 \fBsystemd\-networkd\fP 管理时才能使用此命令。
+.sp
+在版本 243 中添加。
+.RE
+.SH "选项"
+.sp
+可识别的选项如下：
+.sp
+\fB\-\-adjust\-system\-clock\fP
+.RS 4
+若调用 \fBset\-local\-rtc\fP 并传入此选项，
+则将考虑新设置，再次用 RTC 同步系统时钟；
+否则用系统时钟同步 RTC。
+.sp
+在版本 195 中添加。
+.RE
+.sp
+\fB\-\-monitor\fP
+.RS 4
+若调用 \fBtimesync\-status\fP 并传入此选项，
+\fBtimedatectl\fP 将监视 \fBsystemd-timesyncd.service\fP(8) 的状态并更新输出。
+用
+Ctrl+C
+终止监视。
+.sp
+在版本 239 中添加。
+.RE
+.sp
+\fB\-a\fP, \fB\-\-all\fP
+.RS 4
+显示 \fBsystemd-timesyncd.service\fP(8) 的属性时，
+显示所有属性，而不论其是否已设置。
+.sp
+在版本 239 中添加。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-property=\fP
+.RS 4
+显示 \fBsystemd-timesyncd.service\fP(8) 的属性时，将显示限定为参数中指定的属性。
+若未指定，则显示所有已设置的属性。
+参数应为属性名，例如“ServerName”。
+若多次指定，则显示所有具有指定名称的属性。
+.sp
+在版本 239 中添加。
+.RE
+.sp
+\fB\-\-value\fP
+.RS 4
+用 \fBshow\-timesync\fP 打印属性时，只打印值，省略属性名和“=”。
+.sp
+在版本 239 中添加。
+.RE
+.sp
+\fB\-P\fP
+.RS 4
+等价于 \fB\-\-value\fP \fB\-\-property=\fP，
+即显示属性值而不带属性名或“=”。
+注意，使用一次 \fB\-P\fP 也会影响用 \fB\-p\fP/\fB\-\-property=\fP 列出的所有属性。
+.sp
+在版本 256 中添加。
+.RE
+.sp
+\fB\-H\fP, \fB\-\-host=\fP
+.RS 4
+远程执行操作。指定主机名，或用“@”分隔的用户名与主机名来连接。
+主机名后可选地附加以“:”分隔的 ssh 监听端口，
+再附加以“/”分隔的容器名，直接连接指定主机上的特定容器。
+这将通过 SSH 与远程的机器管理器实例通信。
+容器名可用 \fBmachinectl \-H\fP \fIHOST\fP 列举。
+IPv6 地址请放在方括号中。
+.RE
+.sp
+\fB\-M\fP, \fB\-\-machine=\fP
+.RS 4
+在本地容器上执行操作。指定要连接的容器名，
+可选地前缀以登录用户名和分隔的“@”字符。
+若用特殊字符串“.host”代替容器名，则连接本地系统
+（在连接某个特定用户的用户总线时很有用：“\-\-user \-\-machine=lennart@.host”）。
+若未使用“@”语法，则以 root 用户身份连接。
+若使用了“@”语法，左侧或右侧可省略（但不能同时省略），
+此时隐含本地用户名和“.host”。
+.RE
+.sp
+\fB\-\-no\-ask\-password\fP
+.RS 4
+特权操作时不向用户索取认证。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+打印简短的帮助文本并退出。
+.RE
+.sp
+\fB\-\-version\fP
+.RS 4
+打印简短的版本字符串并退出。
+.RE
+.sp
+\fB\-\-no\-pager\fP
+.RS 4
+不把输出通过管道送入分页器。
+.RE
+.SH "退出状态"
+.sp
+成功时返回 0，否则返回非零的失败码。
+.SH "环境变量"
+.sp
+\fI$SYSTEMD_LOG_LEVEL\fP
+.RS 4
+输出消息的最大日志级别（日志级别更高即更不重要的消息将被抑制）。
+接受逗号分隔的值列表。取值可以是以下之一（按重要性递减）：
+\fBemerg\fP、\fBalert\fP、\fBcrit\fP、\fBerr\fP、\fBwarning\fP、
+\fBnotice\fP、\fBinfo\fP、\fBdebug\fP，
+或 0...7 范围内的整数。更多信息见 \fBsyslog\fP(3)。
+每个值可选地前缀以 \fBconsole\fP、\fBsyslog\fP、\fBkmsg\fP 或 \fBjournal\fP
+加一个冒号，以设定特定日志目标的最高日志级别
+（例如 \fBSYSTEMD_LOG_LEVEL=debug,console:info\fP 表示除输出到控制台按 info 级别外，
+其余按 debug 级别记录）。注意全局最高日志级别优先于任何按目标的最高日志级别。
+.RE
+.sp
+\fI$SYSTEMD_LOG_COLOR\fP
+.RS 4
+一个布尔值。若为真，写入 tty 的消息将按优先级着色。
+.sp
+仅当消息直接写入终端时才有用，因为 \fBjournalctl\fP(1) 和其他显示日志的工具
+会自行按日志级别为消息着色。
+.RE
+.sp
+\fI$SYSTEMD_LOG_TIME\fP
+.RS 4
+一个布尔值。若为真，控制台日志消息将前缀时间戳。
+.sp
+仅当消息直接写入终端或文件时才有用，因为 \fBjournalctl\fP(1) 和其他显示日志的工具
+会自行依据条目的元数据附加时间戳。
+.RE
+.sp
+\fI$SYSTEMD_LOG_LOCATION\fP
+.RS 4
+一个布尔值。若为真，消息将前缀消息来源的源代码文件名和行号。
+.sp
+注意日志位置通常已作为元数据附加到 journal 条目中。
+不过调试程序时把它直接包含在消息文本中也很方便。
+.RE
+.sp
+\fI$SYSTEMD_LOG_TID\fP
+.RS 4
+一个布尔值。若为真，消息将前缀当前数字线程 ID（TID）。
+.sp
+注意该信息已作为元数据附加到 journal 条目中。
+不过调试程序时把它直接包含在消息文本中也很方便。
+.RE
+.sp
+\fI$SYSTEMD_LOG_TARGET\fP
+.RS 4
+日志消息的目的地。取以下之一：
+\fBconsole\fP（记录到所附的 tty）、
+\fBconsole\-prefixed\fP（记录到所附的 tty，但带有编码日志级别和“facility”的前缀，
+见 \fBsyslog\fP(3)）、
+\fBkmsg\fP（记录到内核环形日志缓冲区）、
+\fBjournal\fP（记录到 journal）、
+\fBjournal\-or\-kmsg\fP（若有 journal 则记录到 journal，否则记录到 kmsg）、
+\fBauto\fP（自动确定合适的日志目标，默认）、
+\fBnull\fP（禁用日志输出）。
+.RE
+.sp
+\fI$SYSTEMD_LOG_RATELIMIT_KMSG\fP
+.RS 4
+是否对 kmsg 做速率限制。接受一个布尔值，默认为“true”。
+若禁用，systemd 将不对写入 kmsg 的消息做速率限制。
+.RE
+.sp
+\fI$SYSTEMD_PAGER\fP, \fI$PAGER\fP
+.RS 4
+未给出 \fB\-\-no\-pager\fP 时使用的分页器。
+若设置了 \fI$SYSTEMD_PAGER\fP 则使用它，否则使用 \fI$PAGER\fP。
+若两者都未设置，则依次尝试若干众所周知的实现，包括 \fBless\fP(1) 和
+\fBmore\fP(1)，直到找到一个为止；若没有找到任何实现，则不调用分页器。
+把这些环境变量设为空字符串或值“cat”等价于传入 \fB\-\-no\-pager\fP。
+.sp
+注意：若未设置 \fI$SYSTEMD_PAGERSECURE\fP，
+\fI$SYSTEMD_PAGER\fP 和 \fI$PAGER\fP 只能用于禁用分页器（用“cat”或“”），
+其他情况下会被忽略。
+.RE
+.sp
+\fI$SYSTEMD_LESS\fP
+.RS 4
+覆盖传给 \fBless\fP 的选项（默认为“FRSXMK”）。
+.sp
+用户可能特别想修改其中两个选项：
+.sp
+\fBK\fP
+.RS 4
+此选项指示分页器在按下
+Ctrl+C
+时立即退出。若要允许 \fBless\fP 自行处理
+Ctrl+C
+以返回分页器命令提示符，请取消此选项。
+.sp
+若 \fI$SYSTEMD_LESS\fP 的值不含“K”，且被调用的分页器是 \fBless\fP，
+则 Ctrl+C 会被该可执行文件忽略，需由分页器处理。
+.RE
+.sp
+\fBX\fP
+.RS 4
+此选项指示分页器不向终端发送 termcap 初始化与反初始化字符串。
+默认设置它以便分页器退出后命令输出仍留在终端上可见。
+不过这会阻止某些分页器功能工作，特别是分页输出无法用鼠标滚动。
+.RE
+.sp
+注意，设置常规的 \fI$LESS\fP 环境变量对 systemd 工具调用 \fBless\fP 没有效果。
+.sp
+更多讨论见 \fBless\fP(1)。
+.RE
+.sp
+\fI$SYSTEMD_LESSCHARSET\fP
+.RS 4
+覆盖传给 \fBless\fP 的字符集（若判定调用终端兼容 UTF\-8，默认为“utf\-8”）。
+.sp
+注意，设置常规的 \fI$LESSCHARSET\fP 环境变量对 systemd 工具调用 \fBless\fP 没有效果。
+.RE
+.sp
+\fI$SYSTEMD_PAGERSECURE\fP
+.RS 4
+诸如 \fBless\fP(1) 之类的常见分页器命令，除“分页”（即滚动输出）之外，
+还支持打开或写入其他文件以及运行任意 shell 命令。
+当命令以提权方式被调用时（例如在 \fBsudo\fP(8) 或 \fBpkexec\fP(1) 下），
+分页器就成了一道安全边界。
+必须注意只用功能严格受限的程序作为分页器，
+不应允许打开或创建新文件、启动子进程等非预期的交互功能。
+可以按下文所述启用分页器的“安全模式”，\fI前提是分页器支持\fP
+（大多分页器并未考虑到这一点）。
+在允许不受信任的用户以提权方式执行命令时，建议显式启用“安全模式”，
+或用 \fB\-\-no\-pager\fP 或 \fIPAGER=cat\fP 完全禁用分页器。
+.sp
+此选项接受一个布尔参数。为真时启用分页器的“安全模式”。
+在“安全模式”下，调用分页器时会设置 \fBLESSSECURE=1\fP，
+指示分页器禁用打开或创建新文件、启动新子进程的命令。
+目前已知只有 \fBless\fP(1) 理解此变量并实现“安全模式”。
+.sp
+为假时对分页器不作任何限制。
+设置 \fISYSTEMD_PAGERSECURE=0\fP 或未将其从继承的环境中移除，
+可能允许用户运行任意命令。
+.sp
+当未设置 \fI$SYSTEMD_PAGERSECURE\fP 时，systemd 工具会尝试自动判断
+是否应启用“安全模式”以及分页器是否支持。
+若有效 UID 与登录会话所有者不同（见 \fBgeteuid\fP(2) 和 \fBsd_pid_get_owner_uid\fP(3)），
+或在 \fBsudo\fP(8) 等工具下运行（设置了 \fI$SUDO_UID\fP），则启用“安全模式”。
+此时会设置 \fISYSTEMD_PAGERSECURE=1\fP，
+且完全不使用已知未实现“安全模式”的分页器。
+注意此自动检测只覆盖最常见的提权机制，仅出于便利。
+建议显式设置 \fI$SYSTEMD_PAGERSECURE\fP 或禁用分页器。
+.sp
+注意，若要让 \fI$SYSTEMD_PAGER\fP 或 \fI$PAGER\fP 变量被采纳（除用于禁用分页器之外），
+还必须设置 \fI$SYSTEMD_PAGERSECURE\fP。
+.RE
+.sp
+\fI$SYSTEMD_COLORS\fP
+.RS 4
+接受一个布尔参数。为真时，\fBsystemd\fP 及相关工具在输出中使用颜色，否则为单色。
+此外，该变量可取以下特殊值之一：“16”、“256”，
+分别把颜色限制为基础 16 色或 256 色 ANSI 颜色。
+可在覆盖基于 \fI$TERM\fP 和所连接控制台的自动判断。
+.RE
+.sp
+\fI$SYSTEMD_URLIFY\fP
+.RS 4
+该值必须是布尔值。控制是否在输出中为支持此功能的终端模拟器生成可点击链接。
+可在覆盖 \fBsystemd\fP 基于 \fI$TERM\fP 及其他条件所做的判断。
+.RE
+.SH "示例"
+.sp
+显示当前设置：
+.sp
+.RS 4
+.nf
+$ timedatectl
+               Local time: Thu 2017\-09\-21 16:08:56 CEST
+           Universal time: Thu 2017\-09\-21 14:08:56 UTC
+                 RTC time: Thu 2017\-09\-21 14:08:56
+                Time zone: Europe/Warsaw (CEST, +0200)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+.fi
+.RE
+.sp
+启用网络时间同步：
+.sp
+.RS 4
+.nf
+$ timedatectl set\-ntp true
+==== AUTHENTICATING FOR org.freedesktop.timedate1.set\-ntp ===
+Authentication is required to control whether network time synchronization shall be enabled.
+Authenticating as: user
+Password: ********
+==== AUTHENTICATION COMPLETE ===
+.fi
+.RE
+.sp
+.sp
+.RS 4
+.nf
+$ systemctl status systemd\-timesyncd.service
+● systemd\-timesyncd.service \- Network Time Synchronization
+   Loaded: loaded (/usr/lib/systemd/system/systemd\-timesyncd.service; enabled)
+   Active: active (running) since Mo 2015\-03\-30 14:20:38 CEST; 5s ago
+     Docs: man:systemd\-timesyncd.service(8)
+ Main PID: 595 (systemd\-timesyn)
+   Status: "Using Time Server 216.239.38.15:123 (time4.google.com)."
+   CGroup: /system.slice/systemd\-timesyncd.service
+           └─595 /usr/lib/systemd/systemd\-timesyncd
+...
+.fi
+.RE
+.sp
+显示 \fBsystemd-timesyncd.service\fP(8) 的当前状态：
+.sp
+.RS 4
+.nf
+$ timedatectl timesync\-status
+       Server: 216.239.38.15 (time4.google.com)
+Poll interval: 1min 4s (min: 32s; max 34min 8s)
+         Leap: normal
+      Version: 4
+      Stratum: 1
+    Reference: GPS
+    Precision: 1us (\-20)
+Root distance: 335us (max: 5s)
+       Offset: +316us
+        Delay: 349us
+       Jitter: 0
+ Packet count: 1
+    Frequency: \-8.802ppm
+.fi
+.RE
+.sp
+.SH "相关命令"
+.sp
+\fBsystemd\fP(1), \fBhwclock\fP(8), \fBdate\fP(1), \fBlocaltime\fP(5), \fBsystemctl\fP(1), \fBsystemd-timedated.service\fP(8), \fBsystemd-timesyncd.service\fP(8), \fBsystemd-firstboot\fP(1)
+.SH "备注"
+.IP " 1." 4
+建议其他工具适当地设置并检查 \fI$SUDO_UID\fP，将其视为一种通用接口。
+

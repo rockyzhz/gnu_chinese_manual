@@ -1,0 +1,670 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH NMAP "9" "2026-10-23" "nmap 7.993" "网络工具"
+
+.SH "名称"
+nmap \- 网络勘探与安全/端口扫描器
+
+.SH "概要"
+.B nmap
+.RI [ 扫描类型 ... ]
+.RI [ 选项 ]
+.RI { 目标规格 }
+
+.SH "描述"
+Nmap（"Network Mapper"）是一款开源的网络勘探与安全审计工具。它被设计
+用于快速扫描大型网络，当然对单个主机同样有效。Nmap 以新颖的方式使用原始
+IP 包来确定网络上有哪些主机、这些主机提供哪些服务（应用名与版本）、它们
+运行什么操作系统（及其版本）、使用什么类型的包过滤/防火墙，以及另外几十种
+特性。它在单个主机上同样工作良好。Nmap 可在所有主流操作系统上运行，此外
+还有官方图形界面及命令行版本。
+.PP
+Nmap 的输出是一份目标列表，以及每个目标上额外补充的信息，具体内容取决于
+所使用的选项。关键在于它识别出的"感兴趣的端口"——也就是具有实际用途的
+端口，以及这些端口是开放的、被过滤的、关闭的，还是处于其他状态。
+.PP
+本页是 Nmap 的参考指南，涵盖全部选项与目标规格语法。若要深入了解 Nmap 的
+用法、示例与原理，推荐阅读官方书籍
+\fINmap Network Scanning: The Official Nmap Project Guide to Network
+Discovery and Security Scanning\fR（见下文"Nmap 图书"一节）。
+.PP
+Nmap 命令行最重要的用法原则是：先按需求挑选少量扫描类型，加上目标，其余
+选项都在默认值不合适时用来微调行为。随着对 Nmap 的熟悉，你可能会想加入
+\fB\-v\fR 或 \fB\-d\fR 获得更详细的输出，并经常使用 \fB\-p\fR 指定要扫描的
+端口集合。
+.PP
+所有选项既可以写在目标规格之前，也可以写在之后。目标规格由主机名、IP
+地址、网段、范围等组成，详见"目标规格"一节。
+
+.SH "选项摘要"
+本节是全部选项的速查表。Nmap 的选项分布在多个层次上，彼此可能互相影响，
+详细说明见后面各章。
+.PP
+.nf
+\fBNMAP 扫描类型\fP
+  \-sS  TCP SYN 扫描（半开扫描）
+  \-sT  TCP connect() 扫描
+  \-sA  TCP ACK 扫描
+  \-sW  TCP 窗口扫描
+  \-sM  TCP Maimon 扫描
+  \-sU  UDP 扫描
+  \-sN  TCP Null 扫描
+  \-sF  TCP FIN 扫描
+  \-sX  TCP Xmas 扫描
+  \-\-scanflags 自定义 TCP 标志
+  \-sI  空闲（Idle）扫描
+  \-sY  SCTP INIT 扫描
+  \-sZ  SCTP COOKIE\-ECHO 扫描
+  \-sO  IP 协议扫描
+  \-b  FTP 反弹扫描
+.fi
+.PP
+.nf
+\fBNMAP 主机发现\fP
+  \-sL  列表扫描
+  \-sn  Ping 扫描，不扫端口（早期版本用 \-sP）
+  \-Pn  跳过主机发现，把所有主机视为在线
+  \-PS  TCP SYN Ping
+  \-PA  TCP ACK Ping
+  \-PU  UDP Ping
+  \-PY  SCTP INIT Ping
+  \-PE  ICMP Echo Ping
+  \-PP  ICMP Timestamp Ping
+  \-PM  ICMP Address Mask Ping
+  \-PO  按协议 Ping
+  \-PR  ARP Ping
+  \-\-disable\-arp\-ping  禁用 ARP Ping
+  \-\-discovery\-ignore\-rst  忽略 RST 响应
+  \-n   不做 DNS 解析
+  \-R   对所有地址做正向/反向 DNS 解析
+  \-\-dns\-servers 指定 DNS 服务器
+  \-\-system\-dns 使用系统解析器
+  \-\-traceroute 到每个主机的路由追踪
+.fi
+.PP
+.nf
+\fBNMAP 服务与版本检测\fP
+  \-sV  探测端口上的服务版本信息
+  \-\-version\-intensity 设置版本扫描强度
+  \-\-version\-light 轻量版本扫描
+  \-\-version\-all 尝试每个端口的每条探针
+  \-\-version\-trace 跟踪版本扫描
+.fi
+.PP
+.nf
+\fBNMAP 脚本扫描（NSE）\fP
+  \-sC  执行默认脚本
+  \-\-script 指定脚本
+  \-\-script\-args 向脚本传参
+  \-\-script\-args\-file 从文件读取脚本参数
+  \-\-script\-trace 跟踪脚本执行
+  \-\-script\-updatedb 更新脚本数据库
+  \-\-script\-help 显示脚本帮助
+.fi
+.PP
+.nf
+\fBNMAP 操作系统检测\fP
+  \-O  启用操作系统检测
+  \-\-osscan\-limit 限制 OS 检测的尝试
+  \-\-osscan\-guess 更积极地猜测 OS
+  \-\-max\-os\-tries 指纹的最大尝试组合数
+  \-\-max\-retransmissions 设置 TCP 重传上限
+.fi
+.PP
+.nf
+\fBNMAP 时序与性能\fP
+  \-T<0\-5> 设置时序模板（数字越大约快）
+  \-\-min\-hostgroup 最小并行主机组大小
+  \-\-max\-hostgroup 最大并行主机组大小
+  \-\-min\-parallelism 最小探测并行度
+  \-\-max\-parallelism 最大探测并行度
+  \-\-min\-rtt\-timeout 最小 RTT 超时
+  \-\-max\-rtt\-timeout 最大 RTT 超时
+  \-\-initial\-rtt\-timeout 初始 RTT 超时
+  \-\-max\-retries 设置探测重试次数
+  \-\-host\-timeout 放弃无响应主机
+  \-\-scan\-delay / \-\-max\-scan\-delay 调整扫描延迟
+  \-\-min\-rate / \-\-max\-rate 限制发包速率
+  \-\-defeat\-rst\-ratelimit 绕过 RST 限速
+  \-\-nsock\-engine 选择 I/O 引擎
+.fi
+.PP
+.nf
+\fBNMAP 防火墙/IDS 规避与欺骗\fP
+  \-f  使包分片
+  \-\-mtu 指定 MTU
+  \-D  使用诱饵
+  \-S  伪造源地址
+  \-e  指定网络接口
+  \-\-source\-port / \-g 指定源端口
+  \-\-data\-length 附加随机数据
+  \-\-data / \-\-data\-string 附加自定义数据
+  \-\-randomize\-hosts 随机化目标顺序
+  \-\-spoof\-mac 伪造 MAC 地址
+  \-\-badsum 发送错误的校验和
+.fi
+.PP
+.nf
+\fBNMAP 输出\fP
+  \-oN  普通输出
+  \-oX  XML 输出
+  \-oS  script kiddie 输出
+  \-oG  grepable 输出
+  \-oA  同时输出三种主要格式
+  \-v / \-d  提高详细度 / 调试级别
+  \-\-reason 显示主机与端口状态的原因
+  \-\-open 只显示开放（或可能开放）的端口
+  \-\-packet\-trace 跟踪收发的每个包
+  \-\-iflist 显示接口与路由
+  \-\-append\-output 追加而非覆盖输出文件
+  \-\-resume 继续被中断的扫描
+  \-\-noninteractive 禁用运行时交互
+  \-\-stylesheet / \-\-webxml 指定 XSL 样式表
+  \-\-no\-stylesheet 不附带样式表
+.fi
+.PP
+.nf
+\fBNMAP 杂项选项\fP
+  \-6  启用 IPv6 扫描
+  \-A  激进（aggressive）扫描选项
+  \-\-datadir 指定自定义 Nmap 数据文件目录
+  \-\-servicedb 指定自定义服务文件
+  \-\-versiondb 指定自定义服务探针文件
+  \-\-send\-eth 使用原始以太网帧发送
+  \-\-send\-ip 使用原始 IP 包发送
+  \-\-privileged 假定用户具有全部特权
+  \-\-unprivileged 假定用户没有原始套接字特权
+  \-\-release\-memory 扫描结束后释放内存
+  \-V / \-h 显示版本 / 帮助
+.fi
+
+.SH "目标规格"
+除了选项之外，Nmap 的一切都以目标规格为核心。目标规格决定了要检查哪些
+主机与端口。
+.PP
+任何写成 IP 地址或主机名形式的裸参数都会被当作目标，例如
+\fBscanme\&.nmap\&.org\fR、\fB192\&.168\&.0\&.1\fR、
+\fB10\&.0\&.0\-255\&.1\-254\fR。Nmap 接受多种形式的地址写法，本节说明完整规则。
+.PP
+Nmap 对目标规格接受下列几种形式：
+.TP
+.B 主机名
+用标准 FQDN 或短名书写，例如 \fBscanme\&.nmap\&.org\fR，或者
+\fBwww\&.example\&.com\fR。Nmap 在扫描开始时解析这些名称。
+.TP
+.B IPv4 地址
+以四段点分十进制表示，例如 \fB192\&.168\&.0\&.1\fR。
+.TP
+.B IPv6 地址
+以冒号分组的十六进制表示，例如
+\fB3ffe:7501:4819:2000:210:f3ff:fe03:14d0\fR。扫描 IPv6 目标需要加上
+\fB\-6\fR 选项。
+.TP
+.B 八位组范围
+可以用逗号分隔的数字、连字符范围（如 \fB10\&.0\&.0\-255\&.1\-254\fR）
+以及它们的组合来指定 IP 范围。
+.TP
+.B CIDR 表示法
+附加在地址后的 \fB/24\fR 之类的前缀表示网络位数。冒号分组的 IPv6 地址也
+支持 CIDR，例如 \fB2001:db8::/32\fR。
+.TP
+.B 通配符
+主机名中可用 \fB*\fR 表示任意数量的字符。由于 shell 会展开 \fB*\fR，
+使用通配符时通常需要加引号，例如
+\fB\&"*\&.example\&.com"\fR。
+.TP
+.B 文件与随机目标
+可以用 \fB\-iL\fR 从文件读入目标列表，或用 \fB\-iR\fR 直接生成随机目标，
+用 \fB\-\-exclude\fR 排除若干地址。
+.PP
+Nmap 在解析参数时区分选项与目标：任何不是选项的参数都被视为目标。若某个
+选项的参数看起来像目标，建议把选项放在目标之前，或使用 \fB\-\-\fR 显式
+终止选项列表，例如
+\fBnmap \-p22 \-\- 192\&.168\&.0\&.1\fR。
+.PP
+目标也可以用下面的选项指定：
+.TP
+.B \-\-exclude \fI主机1[,主机2...]\fR
+排除若干主机，使其不在扫描范围内。被排除的主机可以出现在任意位置，
+因此可以把整个网段加入扫描意图同时排除其中的关键设备。
+.TP
+.B \-\-excludefile \fI文件名\fR
+从文件读入要排除的主机列表，每行一个，格式与 \fB\-iL\fR 相同。
+.TP
+.B \-iL \fI输入文件名\fR
+从文件读入目标列表，每行一个（主机名、IP、范围等）。文件中的空行与
+以 \fB#\fR 开头的注释行会被忽略。也可以把连字符 \fB\-\fR 作为文件名，
+表示从标准输入读取。
+.TP
+.B \-iR \fI主机数\fR
+随机生成指定数量的目标。参数 0 表示永不停止，即无限随机扫描。注意随机
+生成的目标很可能不在你的网络中。
+.PP
+目标枚举与扫描可以组合使用：例如一次扫描中先用 \fB\-sL\fR 列出目标，确认
+无误后再执行真正的扫描。
+
+.SH "主机发现"
+任何一次像样的扫描，第一步都是缩小要探测的主机集合。在网络中扫描整个
+/16 网段时，Nmap 会先做一组探测，判定哪些主机在线，再对在线主机做端口扫描。
+.PP
+用户可以灵活控制探测方式。默认行为是先发 ICMP echo 请求、TCP SYN 到 443
+端口、TCP ACK 到 80 端口、ICMP timestamp 请求等一组探针；收到任一回应即
+视为在线。这些默认值可以根据网络环境调整，也可以关闭主机发现（\fB\-Pn\fR），
+把所有主机都当成在线，然后逐个扫描端口。主机发现也可以只用来枚举主机，
+而不做端口扫描（\fB\-sn\fR）。下面的选项控制主机发现的各个环节。
+.PP
+\fB\-sL\fR（列表扫描）
+.RS 4
+列表扫描只是列出目标规格所指定的每台主机，不做任何端口扫描。它默认会对
+主机名做反向 DNS 解析以给出有用的名称，也可以用 \fB\-n\fR 关闭解析。
+\fB\-sL\fR 适合做清单统计，也适合确认目标规格是否书写正确。一次
+\fB\-sL\fR 的输出如下：
+.PP
+.nf
+  $ nmap \-sL 10\&.0\&.0\&.0/28
+  Host 10\&.0\&.0\&.0 not scanned
+  Host 10\&.0\&.0\&.1 not scanned
+  Host myserver\&.local (10\&.0\&.0\&.2) not scanned
+.fi
+.RE
+.PP
+\fB\-sn\fR（不做端口扫描的 Ping 扫描）
+.RS 4
+该选项要求 Nmap 先做主机发现，然后打印每台在线主机的详细信息，只做轻量
+探测，不扫端口。这通常称为 ping 扫描，也可以理解为"清单扫描"。它可用于
+统计网络中的主机数量，也常用于确认某台主机是否在线。
+.PP
+由于管理员常出于安全考虑封锁 ICMP echo 请求，Nmap 会发送四种不同的探针
+（ICMP echo 请求、TCP SYN 到 443、TCP ACK 到 80、ICMP timestamp 请求），
+只要收到任意一种回应就认为主机在线。
+.RE
+.PP
+\fB\-Pn\fR（不做主机发现，把每个主机都视为在线）
+.RS 4
+该选项完全跳过主机发现阶段。通常 Nmap 只在用 ping 等探针发现主机在线时
+才做更深入的探测（端口扫描、版本探测、OS 检测）；使用 \fB\-Pn\fR 后 Nmap
+会跳过这些探针，直接对目标地址做完整扫描，如同每个 IP 都在线。
+.PP
+在扫描被严格防火墙保护的主机、或目标位于丢弃 ping 探针的负载均衡器之后时，
+这很有效。缺点是可能运行很久：在一个大型网段上全部强制扫描会很慢。
+\fB\-Pn\fR 对大型网段慎用；要扫描大量主机，建议先用 \fB\-sn\fR 确认哪些
+主机在线。
+.RE
+.PP
+\fB\-PS \fI端口列表\fR（TCP SYN Ping）
+.RS 4
+该选项发送置 SYN 标志的 TCP 包到指定端口，默认 80。源端口通常是随机的，
+也可以用 \fB\-\-source\-port\fR 指定。如果端口关闭会返回 RST，如果开放则返回
+SYN/ACK；无论哪种回应都表明主机在线。端口号或端口列表紧跟选项书写，例如
+\fB\-PS22\fR、\fB\-PS22\-25,80,113,1050,3500\fR。列表中的范围用连字符或
+冒号分隔，如 \fB\-PS22\-100\fR。源端口默认随机，有些防火墙会因此拦截，可用
+\fB\-\-source\-port\fR 固定。
+.RE
+.PP
+\fB\-PA \fI端口列表\fR（TCP ACK Ping）
+.RS 4
+TCP ACK Ping 与 TCP SYN Ping 非常相似，只是置 ACK 标志而非 SYN。ACK 包表示
+"确认"已经建立的连接，但实际通常并不存在这样的连接，因此目标会用 RST 回应，
+据此判断主机在线。与 SYN Ping 一样，默认端口是 80，可用相同格式指定端口列表。
+.PP
+同时提供 SYN 与 ACK 两种 ping 的原因：许多防火墙会拦截 SYN 包而放行 RST 包，
+反之亦然，同时发送两类探针可提高穿透防火墙的概率。有些防火墙还会丢弃伪造的
+ACK 包，此时改用 \fB\-PS\fR 更有效。这两类 ping 都需要显式指定才启用。
+.RE
+.PP
+\fB\-PU \fI端口列表\fR（UDP Ping）
+.RS 4
+另一种主机发现选项是发送 UDP 包。发出 UDP 包后，如果目标端口关闭，主机通常
+会返回 ICMP 端口不可达错误，据此判断主机在线；很多其他类型的 ICMP 错误
+（主机不可达、网络不可达、TTL 超时等）同样表明主机在线。对开放端口发送的
+UDP 包通常收不到回应，因此 Nmap 会同时使用其他探针补充。默认端口为 31338，
+也可以用端口列表指定，例如 \fB\-PU 53,161\fR。
+.RE
+.PP
+\fB\-PY \fI端口列表\fR（SCTP INIT Ping）
+.RS 4
+该选项发送包含最小 INIT 块的 SCTP 包。如果目标端口关闭则返回 ABORT 块，
+如果开放则返回 INIT\-ACK 块；无论哪种回应都表明主机在线。默认端口为 80，
+也可以通过端口列表指定，例如 \fB\-PY 80,179,5060\fR。
+.RE
+.PP
+\fB\-PE\fR、\fB\-PP\fR、\fB\-PM\fR（ICMP Ping 类型）
+.RS 4
+除上述 TCP/UDP/SCTP 探针外，Nmap 也可以发送标准的 ICMP 请求：\fB\-PE\fR
+发送 ICMP Echo 请求，\fB\-PP\fR 发送 ICMP Timestamp 请求，\fB\-PM\fR 发送
+ICMP Address Mask 请求。使用这些选项时，响应包必须来自目标主机本身，因为
+路由器回复的 TTL 超时等错误并不代表目标主机在线。
+.PP
+这些探针在单主机或多子网扫描时很有用，但当网络管理员封锁全部 ICMP 包时
+就会失效。\fB\-PE\fR 是 Linux 与 BSD 上默认启用的一项，大多数 Windows 主机
+也会响应；但许多主机和防火墙会封锁 Echo 请求，此时可用 \fB\-PP\fR 和
+\fB\-PM\fR 尝试。若三者都失败，改用 TCP 或 UDP 探针。
+.RE
+.PP
+\fB\-PO \fI协议列表\fR（IP 协议 Ping）
+.RS 4
+该选项发送 IP 包，并把 IP 协议字段设为指定协议号。协议列表可以是用逗号
+分隔的数字或名称（如 \fBicmp\fR、\fBgre\fR）。协议号 1、2、4 分别对应
+ICMP、IGMP、IPv4，其中 ICMP 的包默认由 \fB\-PE\fR、\fB\-PP\fR、\fB\-PM\fR
+处理，所以在这里跳过。该选项适合探测几乎只允许某一种协议的网络，例如只放行
+GRE 的网络使用 \fB\-PO gre\fR 或 \fB\-PO 47\fR。
+.PP
+若在协议号前加负号（如 \fB\-PO \-1\fR），表示对该协议发送 ICMP 不可达包。
+该选项还能穿透某些只放行特定协议的防火墙。
+.RE
+.PP
+\fB\-PR\fR（ARP Ping）
+.RS 4
+Nmap 最常见的场景之一是扫描以太网局域网。多数情况下，尤其在扫描 RFC 1918
+私有地址空间（如 \fB192\&.168\&.0\&.0/16\fR）时，Nmap 的 ARP Ping 比 IP Ping
+更可靠、更高效。在同一个广播域内，ARP 查询的回应几乎总是直接到达目标主机。
+当 Nmap 发现目标在本地以太网上时，会自动优先使用 ARP 扫描，因此即使不用
+\fB\-PR\fR，本地网段的扫描速度仍会明显更快。
+.PP
+对局域网内的目标，除非用户另有指定，Nmap 会优先使用 ARP；ARP 不需要发送
+IP 包，响应也可直接验证。但对通过路由到达的目标，ARP 无法使用，Nmap 会自动
+改用 IP 层探针。若确实需要，可用 \fB\-\-send\-ip\fR 强制使用 IP 层探针，用
+\fB\-\-disable\-arp\-ping\fR 可完全禁用 ARP 探针。
+.RE
+.PP
+\fB\-\-disable\-arp\-ping\fR（禁用 ARP Ping）
+.RS 4
+对以太网上的目标，Nmap 默认使用 ARP 探测。执行对 IPv4 地址的 \fB\-sn\fR
+扫描时，这项探测同时完成主机发现与 MAC 地址解析。该选项禁止上述行为，
+即使对局域网目标也改用 IP 层探针。
+.RE
+.PP
+\fB\-\-discovery\-ignore\-rst\fR（忽略 RST 响应）
+.RS 4
+对发送 SYN 或 ACK 探针后收到 RST 的主机，Nmap 默认认为其在线。但有些防火墙
+会对没有匹配任何连接的 SYN 包（如 \fB\-PS\fR）回 RST，以此误导扫描器。使用
+该选项后，收到 RST 的主机将被视为离线，而不是在线。
+.RE
+.PP
+\fB\-n\fR（不做 DNS 解析）
+.RS 4
+告诉 Nmap 不要做反向 DNS 解析，这可以在大型网络扫描中节省时间，因为 DNS
+解析常常是扫描中最慢的环节。Nmap 默认对每台在线主机做反向 DNS 查询。
+.PP
+即便用了 \fB\-n\fR，正向 DNS 解析仍是需要的：只要目标是名字而不是 IP，
+Nmap 就需要它对应的 IP 地址。
+.RE
+.PP
+\fB\-R\fR（对所有目标做正向/反向 DNS 解析）
+.RS 4
+告诉 Nmap 对所有目标做正向和反向 DNS 解析。默认只对在线主机做反向 DNS
+解析，因为对大量离线主机做反向解析很浪费时间。该选项适合想要一份完整名称
+清单的场合。
+.RE
+.PP
+\fB\-\-system\-dns\fR（使用系统解析器）
+.RS 4
+默认情况下 Nmap 直接向 \fI/etc/resolv\&.conf\fR 中列出的 DNS 服务器发送
+查询，自己实现解析逻辑，从而并行、快速地查询大量主机。使用该选项后，
+Nmap 改用系统调用 \fBgetaddrinfo\fR 解析名称，不再有并行与超时控制能力。
+这适合在系统解析器被特殊配置（如 NIS、特殊 DNS 服务器、自定义超时）时使用。
+.PP
+也可以用 \fB\-\-dns\-servers\fR 指定自定义 DNS 服务器列表，或用
+\fB\-\-dns\-servers system\fR 表示使用系统解析器；两者可以在同一个扫描中混用。
+.RE
+.PP
+\fB\-\-dns\-servers \fI服务器列表\fR\fR
+.RS 4
+指定 Nmap 要使用的 DNS 服务器。列表中的服务器用逗号分隔，可写名称或 IP
+地址，例如 \fB\-\-dns\-servers 8\&.8\&.8\&.8,1\&.1\&.1\&.1\fR。若列表中出现
+\fBsystem\fR，则使用系统解析器。该选项可以重复出现，后出现的服务器会追加到
+列表。默认使用 \fI/etc/resolv\&.conf\fR 中列出的服务器。
+.RE
+.PP
+\fB\-\-traceroute\fR（到每台主机的路由追踪）
+.RS 4
+该选项要求 Nmap 在扫描完成后对每台在线主机做一次 traceroute。它使用 Nmap
+自己的探测机制，可以并行追踪，并尽量确定到达目标所经过的路由跳数。与常规
+traceroute 不同，Nmap 的追踪会同时使用多种协议与端口，通过多轮 TTL 递增的
+探测构建完整的路径图。
+.PP
+Nmap 的 traceroute 会跟踪每个 TTL 值下的探测结果，并报告哪些跳有响应。
+为了获得完整路径，它还会对每一跳适应性地尝试不同协议，因此比传统 traceroute
+更慢，但结果更完整，并且可以穿透只放行部分协议的防火墙。
+.PP
+需要注意：\fB\-\-traceroute\fR 需要原始套接字，因此通常需要 root 权限（或
+配合 \fB\-\-unprivileged\fR）；与 \fB\-sn\fR 组合时结果可能不完整。追踪结果
+会出现在交互式输出与普通输出中，XML 中也有对应字段。
+.RE
+
+.SH "端口扫描基础"
+Nmap 虽然通常被看作端口扫描器，但其核心机制与能力不止于此。端口扫描是其中
+最常用的功能之一，也是理解其他功能的基础。
+.PP
+Nmap 把端口分成六种状态：开放、关闭、被过滤、未被过滤、open|filtered、
+closed|filtered。这些状态并不是扫描器发出的探测直接决定的，而是探测结果所
+体现的含义。例如一次 SYN 扫描收到 SYN/ACK 响应，说明端口开放；收到 RST
+则说明端口关闭；没有响应通常表示被过滤。下面逐一说明。
+.TP
+.B open（开放）
+在该端口上有应用程序正在监听并接受连接，这是扫描中最关心的状态。
+.TP
+.B closed（关闭）
+端口可访问（能收到 Nmap 的探针并返回响应），但没有应用程序在监听。它可以
+证明主机在线、端口未被过滤。
+.TP
+.B filtered（被过滤）
+Nmap 无法判断端口是否开放，因为包过滤阻止了探针到达端口。过滤可能来自专用
+防火墙设备、路由器规则或主机上的软件防火墙。这类端口通常完全没有响应，
+偶尔也会返回 ICMP 错误（如类型 3、代码 13：管理禁止通信）。
+.TP
+.B unfiltered（未被过滤）
+端口可访问，但 Nmap 无法判断其是开放还是关闭。只有 ACK 扫描（\fB\-sA\fR）
+这类无法区分开放与关闭的扫描会产生这种状态。
+.TP
+.B open|filtered（开放或被过滤）
+Nmap 无法确定端口是开放还是被过滤。UDP、IP 协议、FIN、NULL、Xmas 扫描常给出
+这一状态，因为开放端口不回应探针，被过滤的端口同样不回应。
+.TP
+.B closed|filtered（关闭或被过滤）
+Nmap 无法确定端口是关闭还是被过滤，只有 IP ID 空闲扫描（\fB\-sI\fR）会产生
+这一状态。
+.PP
+这些状态并非 Nmap 独有，在不同扫描器间含义基本一致。用户可以使用
+\fB\-\-reason\fR 选项了解 Nmap 为何给出某个状态，这也是学习 Nmap 内部工作
+原理的好方式。
+
+.SH "端口扫描技术"
+Nmap 支持多种端口扫描技术，用下面的选项选择，一次扫描中可以组合使用其中
+若干项。
+.PP
+\fB\-sS\fR（TCP SYN 扫描）
+.RS 4
+SYN 扫描是最流行的扫描类型，因为它速度快，且能可靠地区分开放、关闭与被过滤
+的端口。它不需要完成 TCP 三次握手，因此常被称为半开扫描。Nmap 向目标端口
+发送 SYN 包：收到 SYN/ACK 则端口开放，收到 RST 则端口关闭，多次重传后仍无
+响应则标记为 filtered。扫描结束后 Nmap 会立即发送 RST 终止尚未完成的连接，
+以免目标主机反复重传 SYN/ACK。
+.PP
+SYN 扫描需要 root 权限，因为要构造原始包、使用原始套接字。也可以配合
+\fB\-\-privileged\fR 与 Linux 能力机制，授予 \fBcap_net_raw\fR 等能力。
+.PP
+SYN 扫描在各类扫描中最为隐蔽、最快，而且不受连接层日志影响，因为从未建立
+完整连接。许多应用只在连接建立后才记录日志，所以 SYN 扫描通常更为隐蔽。
+.RE
+.PP
+\fB\-sT\fR（TCP connect 扫描）
+.RS 4
+当 SYN 扫描不可用（例如没有 root 权限）时，TCP connect 扫描是默认的扫描类型。
+它使用系统调用 \fBconnect\fR 与目标端口建立连接：成功则端口开放，返回
+ECONNREFUSED 则端口关闭。缺点是要建立完整连接，速度较慢，且目标主机的应用
+日志会记录这次连接。优点是不需要特权，也能通过 NAT 与代理工作。
+.PP
+这种扫描的连接由操作系统建立，因此能被应用层完整记录，目标系统会认为这是
+一次正常访问。使用 \fB\-\-unprivileged\fR 时 Nmap 会自动选择该扫描。
+.RE
+.PP
+\fB\-sU\fR（UDP 扫描）
+.RS 4
+UDP 扫描把 UDP 包发往每个目标端口，结果包括 open、open|filtered、filtered
+与 closed。若收到 ICMP 端口不可达错误则端口关闭，若收到 UDP 响应则端口开放，
+若无应答则无法判断。UDP 扫描速度比 TCP 慢得多，而且容易被误判：许多主机对
+开放端口也不回应。
+.PP
+Nmap 对 DNS、NetBIOS、SNMP 等常见服务使用特定载荷以提高准确率，并根据端口号
+自动挑选合适载荷。该扫描通常需要 root 权限。若同时使用 \fB\-sU\fR 与某种 TCP
+扫描，Nmap 会并行执行 TCP 扫描与 UDP 扫描，避免大量慢速重传拖累整体速度。
+.PP
+UDP 扫描的一个常用技巧是同时进行 TCP 扫描（如 \fB\-sS\fR），这样可用 TCP 的
+响应判断主机是否在线，减少 UDP 的等待与误判。
+.PP
+要获得更精确的 UDP 结果，可以使用版本检测（\fB\-sV\fR），它会发送应用层
+探针并分析响应，把部分 open|filtered 转为确定的 open。
+.RE
+.PP
+\fB\-sN\fR；\fB\-sF\fR；\fB\-sX\fR（TCP Null、FIN 与 Xmas 扫描）
+.RS 4
+这三种扫描利用 TCP 协议中的一处微妙之处来区分端口状态：按 RFC 793，关闭端口
+收到不带 SYN/RST/ACK 标志的包时要回 RST，而开放端口必须丢弃这些包。NULL
+扫描（\fB\-sN\fR）不设置任何标志；FIN 扫描（\fB\-sF\fR）只设 FIN；Xmas 扫描
+（\fB\-sX\fR）同时设置 FIN、PSH 与 URG。收到 RST 则端口关闭，无响应则可能
+是 open|filtered 或被过滤。
+.PP
+这三种扫描的优点是能绕过某些只检查 SYN 的防火墙与包过滤。缺点是并非所有
+系统都遵循 RFC 793，例如 Windows 会对任何无标志包都回 RST，因此在 Windows
+上这类扫描无法区分端口状态。这些扫描通常需要 root 权限。
+.RE
+.PP
+\fB\-sA\fR（TCP ACK 扫描）
+.RS 4
+该扫描用于绘制防火墙规则集，判断目标是否是有状态的。ACK 包发往目标端口，
+如果收到 RST 则端口为 unfiltered，若无响应则端口可能被过滤。它无法判断端口
+是开放还是关闭，但可以判断防火墙是否会拦截这些包，常与 SYN 扫描配合推断
+防火墙的类型与规则。
+.PP
+ACK 扫描在判断防火墙规则集是否严格（例如只拦 SYN 而不管 ACK）时非常有用，
+需要 root 权限。它常用于检测 Cisco 等设备的防火墙规则集，以及在有状态防火墙
+下的受保护网络探测。
+.RE
+.PP
+\fB\-sW\fR（TCP 窗口扫描）
+.RS 4
+窗口扫描与 ACK 扫描几乎一致，区别在于它利用 RST 包中的 TCP 窗口字段判断端口
+状态。在某些系统（如旧版本 Windows、AIX）上，开放端口返回的窗口值非零，
+关闭端口返回的窗口为零。它需要系统遵循这一非标准行为，因此可用性有限：
+对不支持该特性的系统，任何 RST 都被视为已关闭，结果不可靠。
+.RE
+.PP
+\fB\-sM\fR（TCP Maimon 扫描）
+.RS 4
+Maimon 扫描以发现者 Uriel Maimon 命名。它发送 FIN/ACK 包，这也是许多系统
+判断端口状态的方式。与 FIN 扫描一样，收到 RST 表示端口关闭，无响应则为
+open|filtered 或被过滤。它常与 NULL、FIN、Xmas 扫描配合，以区分 BSD 系系统
+与其他系统，需要 root 权限。
+.RE
+.PP
+\fB\-sI \fI僵尸主机\fB[:\fI探针端口\fB]\fR（空闲扫描）
+.RS 4
+空闲扫描是一项高级技术，可以完全隐藏扫描源地址。它利用一台"僵尸主机"的
+IP ID 字段（很多系统在发送 IP 包时会递增 ID）来判断目标端口的状态。扫描器
+必须先找到一台空闲且 IP ID 可预测的主机，然后伪造源地址向目标发包，通过僵尸
+主机的 ID 变化推断目标端口状态。该技术要求僵尸主机几乎不发送其他流量。
+.PP
+具体流程：扫描器先向僵尸主机发 SYN/ACK 并记录其 ID；再伪造僵尸主机的源地址
+向目标发包；最后再次向僵尸主机发 SYN/ACK，比较 ID 增量。ID 增长说明目标端口
+开放（有 SYN/ACK 回到僵尸主机），不增长说明端口关闭或被过滤。该扫描需要 root
+权限并依赖僵尸主机，常与 \fB\-\-spoof\-mac\fR 等选项结合，在 \fB\-Pn\fR 下
+工作更稳定。
+.RE
+.PP
+\fB\-sY\fR；\fB\-sZ\fR（SCTP INIT / COOKIE\-ECHO 扫描）
+.RS 4
+SCTP 是 TCP 与 UDP 之外的另一种传输层协议。Nmap 的 SCTP INIT 扫描发送带
+INIT 块的包到目标端口：端口开放则返回 INIT\-ACK，关闭则返回 ABORT。
+COOKIE\-ECHO 扫描（\fB\-sZ\fR）发送 COOKIE\-ECHO 包：开放端口回 ACK，关闭端口
+回 ABORT。这两种扫描都只区分 open、closed 与 filtered 三类状态。
+.PP
+与 FIN 类扫描一样，SCTP 扫描常常穿透只检查 TCP 的防火墙。它们需要 root 权限，
+且目标主机必须支持 SCTP。用 \fB\-p\fR 指定端口集合，也可以用
+\fB\-\-protocols\fR 显式列出要扫描的 SCTP 端口。
+.RE
+.PP
+\fB\-sO\fR（IP 协议扫描）
+.RS 4
+IP 协议扫描用于判断目标主机支持哪些 IP 协议（TCP、ICMP、IGMP 等）。它检查的
+不是 TCP/UDP 端口，而是 IP 协议号，用 \fB\-\-protocols\fR 指定协议集合。
+若收到 ICMP 协议不可达错误，则该协议被过滤；若收到其他响应或错误，则该协议
+未被过滤。该扫描对其他网络设备与防火墙分析也有帮助。
+.RE
+.PP
+\fB\-b \fIFTP 中继主机\fR\fR（FTP 反弹扫描）
+.RS 4
+FTP 反弹扫描允许从 FTP 服务器发起扫描：先与 FTP 服务器建立连接，用 PORT
+命令要求其打开数据通道到目标端口，随后 FTP 服务器向目标发送数据，扫描器
+通过分析响应推断状态。缺点是需要一台支持代理且允许匿名登录的 FTP 服务器，
+而这类服务器现在几乎绝迹，因此该选项在现代网络上基本不可用。
+.PP
+它可以通过 \fB\-b\fR 指定账号与主机，例如
+\fB\-b anonymous:pass@host\fR。由于安全隐患，这一功能已很少被使用。
+.RE
+.PP
+\fB\-\-scanflags \fI标志\fR\fR（自定义 TCP 标志）
+.RS 4
+通过指定 TCP 标志使扫描更难以被过滤设备识别。标志可以用名称（URG、ACK、
+PSH、RST、SYN、FIN）或数字组合，例如
+\fB\-\-scanflags URGACKPSHRSTSYNFIN\fR。某些防火墙只检查特定的标志组合，
+因此自定义标志有助于穿透。
+.RE
+
+.SH "端口规格与扫描顺序"
+除了扫描技术外，Nmap 还提供了灵活的端口规格语法与扫描顺序控制。
+.PP
+\fB\-p \fI端口范围\fR\fR（只扫描指定端口）
+.RS 4
+该选项指定要扫描的端口，支持单个端口、逗号分隔列表与范围，例如
+\fB\-p22\fR、\fB\-p 22,53,110,143,4564\fR、\fB\-p 1\-65535\fR。可以加
+\fBT:\fR 或 \fBU:\fR 前缀分别指定 TCP 与 UDP 端口，如
+\fB\-p U:53,111,137,T:21\-25,80,139,8080\fR。也可以用服务名（如 \fBhttp\fR）
+代替端口号。使用 \fB\-\-exclude\-ports\fR 可排除部分端口。
+.PP
+未指定时，默认扫描 1000 个最常见端口（\fB\-F\fR 时为 100 个）。
+\fB\-p \&\-\fR 表示扫描全部端口（等同于 1\-65535），\fB\-p \&*\fR 亦然。
+\fB\-F\fR 表示快速扫描，\fB\-r\fR 表示按顺序扫描而非随机顺序。
+.PP
+.nf
+示例：
+  \fB\-p22\fR       扫描单个端口 22
+  \fB\-p80,443\fR   扫描 80 与 443
+  \fB\-p 1\-1024\fR  扫描 1 到 1024
+  \fB\-p U:53\fR    只扫描 UDP 的 53
+  \fB\-p \&*\fR      扫描全部 65535 个端口
+.fi
+.RE
+.PP
+\fB\-\-exclude\-ports \fI端口范围\fR\fR（从扫描中排除端口）
+.RS 4
+指定不扫描的端口集合，语法与 \fB\-p\fR 相同，但必须与 \fB\-p\fR 一起使用。
+例如 \fB\-p 1\-1024 \-\-exclude\-ports 139,445\fR 会跳过 139 与 445 端口。
+.RE
+.PP
+\fB\-F\fR（快速扫描）
+.RS 4
+让 Nmap 只扫描前 100 个常用端口，而不是默认的 1000 个，这是节省时间的常用
+方式。若用 \fB\-\-top\-ports\fR 给出大于 100 的数字，Nmap 会扫描相应数量的端口。
+.RE
+.PP
+\fB\-r\fR（顺序扫描端口）
+.RS 4
+默认情况下 Nmap 随机化扫描端口的顺序，以防止目标主机基于端口顺序进行检测
+与防御。使用该选项后端口按从小到大（顺序）扫描。随机化顺序使扫描更隐蔽，
+但某些 IDS 也会据此识别扫描行为；不过随机化默认开启。
+.RE
+.PP
+\fB\-\-top\-ports \fIN\fR\fR（扫描 N 个最常见的端口）
+.RS 4
+扫描最常见的 N 个端口。端口频率数据由 Nmap 社区通过大量扫描统计得到，
+因此不同的 N 会得到不同的端口集合，而不只是简单地取 1\-N。
+.RE
+.PP
+\fB\-\-port\-ratio \fI比例\fR\fR（比例低于该值时停止扫描端口）
+.RS 4
+告诉 Nmap 何时停止扫描：如果已经扫描的端口比例超过给定值，而剩下的端口
+中关闭端口比例很高，就可以提前停止。这样可以在几乎不损失信息的前提下大幅
+加速对大型端口集合的扫描。默认不启用。
+.RE

@@ -1,0 +1,381 @@
+.ll 140
+.TH "TRACEROUTE" "9" "2006年10月11日" "traceroute 2.1.6" "网络工具"
+.SH "名称"
+traceroute \- 显示数据包到网络主机的路由
+.SH "概述"
+\fBtraceroute\fP [\fB\-46dFITUnreAV\fP] [\fB\-f\fP \fIfirst_ttl\fP] [\fB\-g\fP \fIgate,\fP...]
+.br
+  [\fB\-i\fP \fIdevice\fP] [\fB\-m\fP \fImax_ttl\fP] [\fB\-p\fP \fIport\fP] [\fB\-s\fP \fIsrc_addr\fP]
+.br
+  [\fB\-q\fP \fInqueries\fP] [\fB\-N\fP \fIsqueries\fP] [\fB\-t\fP \fItos\fP]
+.br
+  [\fB\-l\fP \fIflow_label\fP] [\fB\-w\fP \fIwaittimes\fP] [\fB\-z\fP \fIsendwait\fP] [\fB\-UL\fP] [\fB\-D\fP]
+.br
+  [\fB\-P\fP \fIproto\fP] [\fB\-\-sport=\fP\fIport\fP] [\fB\-M\fP \fImethod\fP] [\fB\-O\fP \fImod_options\fP]
+.br
+  [\fB\-\-mtu\fP] [\fB\-\-back\fP]
+.br
+  \fIhost\fP [\fIpacket_len\fP]
+.br
+\fBtraceroute6\fP [\fI选项\fP]
+.br
+\fBtcptraceroute\fP [\fI选项\fP]
+.br
+\fBlft\fP [\fI选项\fP]
+.SH "描述"
+\fBtraceroute\fP 跟踪 IP 数据包从本机发往指定主机所经过的路由。
+它利用 IP 协议首部中的生存时间（Time To Live，TTL）字段，
+设法从通往目标主机的路径上每一台网关取得 ICMP TIME_EXCEEDED 响应。
+.PP
+\fBtraceroute6\fP 等价于 \fBtraceroute\fP \fB\-6\fP。
+.PP
+\fBtcptraceroute\fP 等价于 \fBtraceroute\fP \fB\-T\fP。
+.PP
+\fBlft\fP（Layer Four Traceroute）执行 TCP 方式的路由跟踪，
+与 \fBtraceroute\fP \fB\-T\fP 类似，但尽量兼容同样名为 \fBlft\fP 的原始实现。
+.PP
+唯一必需的参数是目标 \fIhost\fP 的主机名或 IP 地址。
+可选的 \fIpacket_len\fP 指定探测数据包的总长度
+（IPv4 默认为 60 字节，IPv6 默认为 80 字节）。
+在有些情况下指定的长度可能被忽略，或被上调到某个最小值。
+.PP
+本程序通过发送 TTL 很小的探测包、再监听网关返回的 ICMP "time exceeded" 应答，
+来跟踪 IP 包到达某台 Internet 主机所走的路由。
+探测从 TTL=1 开始并逐次加一，直到收到 ICMP "port unreachable"（或 TCP 复位），
+表示已到达目标 "主机"；或者达到最大跳数（默认 30 跳）。
+每个 TTL 值默认发送三个探测包，并输出一行，显示该 TTL、网关地址以及各探测包的往返时间。
+如有要求，地址后还可附加额外信息。
+如果探测应答来自不同的网关，则会逐个打印每个应答系统的地址。
+若在超时时间内没有任何应答，该次探测就打印一个 "*"（星号）。
+.PP
+在往返时间之后，还可能打印额外的标注：
+\fB!H\fP、\fB!N\fP 或 \fB!P\fP（主机、网络或协议不可达），
+\fB!S\fP（源路由失败），
+\fB!F\fP（需要分片），
+\fB!X\fP（通信被管理性禁止），
+\fB!V\fP（主机优先级违规），
+\fB!C\fP（优先级截断生效），
+或者 \fB!\fP\fI<num>\fP（ICMP 不可达代码 \fI<num>\fP）。
+如果几乎所有探测都得到某种"不可达"结果，traceroute 会放弃并退出。
+.PP
+我们不希望目标主机处理这些 UDP 探测包，因此把目的端口设为一个不大可能被使用的值
+（可用 \fB\-p\fP 选项修改）。
+ICMP 或 TCP 方式的跟踪没有这个问题
+（TCP 方式采用半开技术，使目标主机上的应用程序看不到我们的探测包）。
+.PP
+在现代网络环境中，由于防火墙的广泛部署，传统的 traceroute 方法并不总是适用。
+这类防火墙会过滤"不常见"的 UDP 端口，甚至过滤 ICMP echo。
+为解决该问题，程序实现了一些额外的跟踪方法（包括 tcp），见下文「可用方法列表」。
+这些方法尝试使用特定的协议与源/目的端口来绕过防火墙
+（在防火墙看来，就像是一次被允许类型的网络会话的开始）。
+.SH "选项"
+.TP
+\fB\-\-help\fP
+打印帮助信息并退出。
+.TP
+\fB\-4\fP, \fB\-6\fP
+强制使用 IPv4 或 IPv6 进行跟踪。
+默认情况下，程序会解析给定的名称并自动选择合适的协议。
+若主机名同时解析出 IPv4 和 IPv6 地址，\fBtraceroute\fP 优先使用 IPv4。
+.TP
+\fB\-I\fP, \fB\-\-icmp\fP
+使用 ICMP ECHO 作为探测包。
+.TP
+\fB\-T\fP, \fB\-\-tcp\fP
+使用 TCP SYN 作为探测包。
+.TP
+\fB\-d\fP, \fB\-\-debug\fP
+启用套接字层调试（需要 Linux 内核支持）。
+.TP
+\fB\-F\fP, \fB\-\-dont\-fragment\fP
+不分片探测包。
+（对 IPv4 还会设置 DF 位，告知沿途路由器在远端也不要分片。）
+.PP
+.RS 4
+通过命令行参数 \fIpacket_len\fP 改变探测包的大小，
+可以手动获知各网络跳的 MTU 信息；
+\fB\-\-mtu\fP 选项（见下文）则试图自动完成这件事。
+.PP
+注意，不分片特性（如 \fB\-F\fP 或 \fB\-\-mtu\fP）只能在 Linux 内核 2.6.22 及以后版本上正常工作。
+在此之前的版本中，IPv6 总是被分片；IPv4 只能使用（从路由缓存中）发现的最终 MTU，
+它可能小于设备的实际 MTU。
+.RE
+.TP
+\fB\-f\fP \fIfirst_ttl\fP, \fB\-\-first=\fP\fIfirst_ttl\fP
+指定起始 TTL，默认为 1。
+.TP
+\fB\-g\fP \fIgateway\fP, \fB\-\-gateway=\fP\fIgateway\fP
+让 traceroute 在发出的数据包中加入 IP 源路由选项，令网络把数据包经由指定的 \fIgateway\fP 转发
+（出于安全考虑，多数路由器已禁用源路由）。
+通常允许指定多个网关（以逗号分隔）。
+对 IPv6，允许使用 \fInum\fP,\fIaddr\fP,\fIaddr\fP... 的形式，
+其中 \fInum\fP 是路由首部类型（默认为类型 2）。
+注意，类型 0 的路由首部现已废弃（rfc5095）。
+.TP
+\fB\-i\fP \fIinterface\fP, \fB\-\-interface=\fP\fIinterface\fP
+指定 traceroute 发送数据包所用的网络接口。默认根据路由表选择接口。
+.TP
+\fB\-m\fP \fImax_ttl\fP, \fB\-\-max\-hops=\fP\fImax_ttl\fP
+指定 traceroute 探测的最大跳数（最大 TTL 值），默认为 30。
+.TP
+\fB\-N\fP \fIsqueries\fP, \fB\-\-sim\-queries=\fP\fIsqueries\fP
+指定同时发出的探测包数量。
+并发发送多个探测包可显著加快 traceroute 的速度，默认值为 16。
+注意，有些路由器和主机会对 ICMP 进行限速，此时指定过大的数值可能导致部分应答丢失。
+.TP
+\fB\-n\fP
+显示时不尝试把 IP 地址反向解析为主机名。
+.TP
+\fB\-p\fP \fIport\fP, \fB\-\-port=\fP\fIport\fP
+对 UDP 跟踪，指定 traceroute 使用的目的端口基值（每发一个探测包，目的端口号加一）。
+对 ICMP 跟踪，指定初始 ICMP 序号值（每发一个探测包同样加一）。
+对 TCP 等方法，仅指定要连接的（固定）目的端口。
+使用 tcptraceroute 包装命令时，\fB\-p\fP 指定的是源端口。
+.TP
+\fB\-t\fP \fItos\fP, \fB\-\-tos=\fP\fItos\fP
+对 IPv4，设置服务类型（TOS）与优先级字段。
+常用取值：16（低时延）、8（高吞吐量）。
+注意，使用某些 TOS 优先级值时需要超级用户权限。
+对 IPv6，设置流量类别（Traffic Class）值。
+.TP
+\fB\-l\fP \fIflow_label\fP, \fB\-\-flowlabel=\fP\fIflow_label\fP
+对 IPv6 数据包使用指定的流标签（flow_label）。
+.TP
+\fB\-w\fP \fImax\fP[,\fIhere\fP,\fInear\fP], \fB\-\-wait=\fP\fImax\fP[,\fIhere\fP,\fInear\fP]
+决定等待探测应答的时间。
+.RS 4
+通常有三个以逗号（或斜杠）分隔的浮点数：
+\fImax\fP 指定无论如何最多等待的时间（以秒计，默认 5.0）。
+.PP
+传统 traceroute 实现总是为每个探测包等待整整 \fImax\fP 秒。
+但如果我们已经收到来自\fB同一\fP跳、甚至某些\fB下一\fP跳的应答，
+就可以用这些应答的往返时间作为提示，推算出实际合理的等待时间。
+.PP
+可选的 \fIhere\fP（默认 3.0）是一个乘数，用于乘以已经收到的、来自\fB同一\fP跳的应答的往返时间，
+所得值作为该探测的超时值，替代 \fImax\fP（但不超过 \fImax\fP）。
+可选的 \fInear\fP（默认 10.0）是用于\fB下一\fP跳应答的类似乘数
+（两种情况下都只使用最先找到的那个结果的时间）。
+.PP
+程序首先查找\fB同一\fP跳（即即将首先打印的那个探测所在跳），
+若找不到再查找某个\fB下一\fP跳，仍找不到就使用 \fImax\fP。
+若 \fIhere\fP 和/或 \fInear\fP 的值为零，则跳过相应计算。
+如果只指定了 \fImax\fP（为兼容旧版本），\fIhere\fP 与 \fInear\fP 总是被置为零。
+.RE
+.TP
+\fB\-q\fP \fInqueries\fP, \fB\-\-queries=\fP\fInqueries\fP
+设置每跳发送的探测包数量，默认为 3。
+.TP
+\fB\-r\fP
+绕过正常的路由表，直接向直连网络上的主机发送。
+若目标主机不在直连网络上，则返回错误。
+该选项可用于通过一条没有对应路由的接口去探测本地主机。
+.TP
+\fB\-s\fP \fIsource_addr\fP, \fB\-\-source=\fP\fIsource_addr\fP
+选用另一种源地址。注意必须选择某个接口上的地址。
+默认使用发出数据包的接口的地址。
+.TP
+\fB\-z\fP \fIsendwait\fP, \fB\-\-sendwait=\fP\fIsendwait\fP
+两次探测之间的最小时间间隔（默认 0）。
+若取值大于 10，则按毫秒解释；否则按秒解释（也允许浮点数）。
+当某些路由器对 ICMP 消息限速时，该选项很有用。
+.TP
+\fB\-e\fP, \fB\-\-extensions\fP
+显示 ICMP 扩展（rfc4884）。一般形式为 \fICLASS\fP/\fITYPE\fP: 后接十六进制转储。
+MPLS（rfc4950）会以解析后的形式显示：
+\fBMPLS:L=\fP\fIlabel\fP\fB,E=\fP\fIexp_use\fP\fB,S=\fP\fIstack_bottom\fP\fB,T=\fP\fITTL\fP
+（多个对象以 / 分隔）。
+接口信息（rfc5837）同样解析显示，形式为：
+{\fBINC\fP|\fBSUB\fP|\fBOUT\fP|\fBNXT\fP}:\fIindex\fP,\fIIP_addr\fP,"\fIname\fP",mtu=\fIMTU\fP
+（四个字段都可能缺失）。
+.TP
+\fB\-A\fP, \fB\-\-as\-path\-lookups\fP
+在路由注册表中进行 AS 路径查询，并把结果直接打印在相应地址之后。
+.TP
+\fB\-V\fP, \fB\-\-version\fP
+打印版本信息并退出。
+.PP
+还有一些供高级用法（如换用其他跟踪方法等）使用的选项：
+.TP
+\fB\-\-sport=\fP\fIport\fP
+选择要使用的源端口。隐含 \fB\-N 1\fP \fB\-w 5\fP。
+通常（在适用时）源端口由系统选择。
+.TP
+\fB\-\-fwmark=\fP\fImark\fP
+为外发数据包设置防火墙标记（自 Linux 内核 2.6.25 起支持）。
+.TP
+\fB\-M\fP \fImethod\fP, \fB\-\-module=\fP\fIname\fP
+使用指定的方法执行跟踪。
+默认的传统 udp 方法名为 \fIdefault\fP；
+icmp（\fB\-I\fP）与 tcp（\fB\-T\fP）的方法名分别为 \fIicmp\fP 和 \fItcp\fP。
+特定于方法的选项可通过 \fB\-O\fP 传入。
+多数方法都有简单的快捷开关（如 \fB\-I\fP 表示 \fB\-M icmp\fP 等）。
+.TP
+\fB\-O\fP \fIoption\fP, \fB\-\-options=\fP\fIoptions\fP
+指定某个特定于方法的选项。多个选项以逗号分隔（也可在命令行上多次使用 \fB\-O\fP）。
+各方法可能有各自的特定选项，也可能完全没有。
+要打印可用选项的信息，请使用 \fB\-O help\fP。
+.TP
+\fB\-U\fP, \fB\-\-udp\fP
+使用固定目的端口的 UDP 进行跟踪（而不是每发一个探测包就递增端口），默认端口为 53（dns）。
+.TP
+\fB\-UL\fP
+使用 UDPLITE 进行跟踪（默认端口为 53）。
+.TP
+\fB\-D\fP, \fB\-\-dccp\fP
+使用 DCCP 请求包作为探测包。
+.TP
+\fB\-P\fP \fIprotocol\fP, \fB\-\-protocol=\fP\fIprotocol\fP
+使用指定协议的原始数据包进行跟踪，默认协议为 253（rfc3692）。
+.TP
+\fB\-\-mtu\fP
+探测所跟踪路径上的 MTU。隐含 \fB\-F \-N 1\fP。
+当某个跳需要新的 \fImtu\fP 才能到达时，会在该跳首个探测处打印一次 \fBF=\fP\fINUM\fP。
+（实际上，相应的 "frag needed" ICMP 消息通常由上一跳发出。）
+.PP
+.RS 4
+注意，有些路由器会缓存曾经看到的分片信息，因此你可能从前面的跳收到最终的 MTU。
+可尝试用 \fB\-t\fP 指定一个不常见的 \fItos\fP，这对一次尝试可能有帮助（之后它也可能在那里被缓存）。
+.PP
+更多信息见 \fB\-F\fP 选项。
+.RE
+.TP
+\fB\-\-back\fP
+当回程跳数与去程看起来不同时，打印回程跳数。
+这个数值是按"远端发出的应答包初始 TTL 为 64、128 或 255（似为常见做法）"这一假设推断的，
+以负数形式打印，形如 \&\&\&"-NUM"。
+.SH "可用方法列表"
+一般而言，特定的跟踪方法可通过 \fB\-M \fP\fIname\fP 选择，
+但多数方法都有简单的命令行开关（若存在，会在方法名后列出）。
+.SS "default"
+传统而古老的路由跟踪方法，为默认方法。
+.PP
+探测包是目的端口为所谓"不常见"端口的 UDP 数据报。
+第一个探测的"不常见"端口为 33434，之后每个探测包递增一。
+由于这些端口预期未被使用，目标主机通常返回 "icmp unreach port" 作为最终应答
+（不过，如果真有某个应用程序监听这些端口会发生什么，就无人知晓了）。
+.PP
+该方法允许非特权用户使用。
+.SS "icmp (\fB\-I\fP)"
+目前最常用的方法，使用 icmp echo 数据包作为探测包。
+如果能够用 ping(8) 通目标主机，icmp 跟踪也可用。
+.PP
+自内核 3.0 起（IPv4；IPv6 自 3.11 起），该方法允许非特权用户使用，
+因为内核支持了新的 \fIdgram icmp\fP（或称 "ping"）套接字。
+要允许此类套接字，系统管理员应设置 \fInet/ipv4/ping_group_range\fP sysctl 范围以覆盖该用户所属的组。
+.PP
+选项：
+.TP
+\fBraw\fP
+只使用原始套接字（传统方式）。
+出于兼容原因，默认先尝试这种方式，然后回退到新的 dgram icmp 套接字。
+.TP
+\fBdgram\fP
+只使用 dgram icmp 套接字。
+.SS "tcp (\fB\-T\fP)"
+著名的现代方法，意在绕过防火墙。使用固定的目的端口（默认 80，http）。
+.PP
+若网络路径中存在过滤器，那么很可能"不常见"的 udp 端口（如 \fIdefault\fP 方法所用）
+甚至 icmp echo（如 \fIicmp\fP 所用）都被过滤，整个跟踪会恰好停在防火墙处。
+要绕过网络过滤器，我们只能使用被允许的协议/端口组合。
+例如跟踪某台邮件服务器时，\fB\-T \-p 25\fP 往往能抵达，而 \fB\-I\fP 则不能。
+.PP
+该方法采用著名的"半开技术"，使目标主机上的应用程序完全看不到我们的探测包。
+通常发送 tcp syn：
+对未监听的端口会收到 tcp reset，就此结束；
+对正在监听的端口会收到 tcp syn+ack，但我们以 tcp reset 应答（而非预期的 tcp ack），
+这样远端 tcp 会话即被丢弃，而应用程序尚未察觉。
+.PP
+\fItcp\fP 方法有以下若干选项：
+.TP
+\fBsyn\fP,\fBack\fP,\fBfin\fP,\fBrst\fP,\fBpsh\fP,\fBurg\fP,\fBece\fP,\fBcwr\fP
+以任意组合设置探测包的指定 tcp 标志位。
+.TP
+\fBflags=\fP\fInum\fP
+把 tcp 首部中的标志字段精确地设为 \fInum\fP。
+.TP
+\fBecn\fP
+发送带有 ECE 与 CWR tcp 标志的 syn 包（显式拥塞通知，rfc3168）。
+.TP
+\fBsack\fP,\fBtimestamps\fP,\fBwindow_scaling\fP
+在外发探测包中使用相应的 tcp 首部选项。
+.TP
+\fBsysctl\fP
+对上述 tcp 首部选项以及 \fBecn\fP 使用当前的 sysctl（\fI/proc/sys/net/*\fP）设置。
+在未指定其他选项时，总是默认设置。
+.TP
+\fBfastopen\fP
+使用 fastopen tcp 选项（配合 \fBsyn\fP 时），仅用于初始 cookie 协商。
+.TP
+\fBmss\fP[=\fInum\fP]
+为 maxseg tcp 首部选项使用 \fInum\fP 的值（或保持不变，配合 \fBsyn\fP 时），
+并沿跟踪路径探测其被钳制的值。
+首次检测到变化时，会在该探测处以 \fBM=\fP\fINUM\fP 打印一次新的 \fImss\fP。
+注意，有些路由器在 time exceeded 消息中返回的原始分片过短，使检查无法进行；
+此外应答到达的顺序也可能不同。
+这些都会导致报告位置偏后（用 \fB\-N 1\fP 有助于保证顺序）。
+.TP
+\fBinfo\fP
+到达目标主机时，打印最终 tcp 应答的 tcp 标志和所支持的选项。
+据此可判断某端口上是否有应用程序监听等信息。
+支持的 tcp 选项即可由 \fB\-T \-O\fP 设置的全部选项，
+即 \fImss\fP、\fIsack\fP、\fItimestamps\fP、\fIwindow_scaling\fP 与 \fIfastopen\fP，
+输出格式类似（\fImss\fP 给出数值，其余只显示是否存在）。
+.PP
+默认选项为 \fBsyn,sysctl\fP。
+.SS "tcpconn"
+tcp 方法的最初实现，简单地使用 connect(2) 调用，会完成完整的 tcp 会话建立。
+不建议常规使用，因为目标应用程序必然受到影响（并可能被搞糊涂）。
+.SS "udp (\fB\-U\fP)"
+使用固定目的端口的 udp 数据报（默认 53，dns），同样意在绕过防火墙。
+.PP
+注意，与 \fItcp\fP 方法不同，目标主机上对应的应用程序\fB总是\fP会收到我们的探测包（内含随机数据），
+多数应用会因此被搞糊涂；不过多数情况下它不会回包，因此我们永远看不到跟踪中的最后一跳
+（所幸至少 dns 服务器会回一些含怒气的消息）。
+.PP
+该方法允许非特权用户使用。
+.SS "udplite (\fB\-UL\fP)"
+使用 udplite 数据报作为探测包（固定目的端口，默认 53）。
+.PP
+该方法允许非特权用户使用。选项：
+.TP
+\fBcoverage=\fP\fInum\fP
+把 udplite 的发送覆盖度（coverage）设为 \fInum\fP。
+.SS "dccp (\fB\-D\fP)"
+使用 DCCP 请求包作为探测包（rfc4340）。
+该方法采用与 TCP 相同的"半开技术"原理。默认目的端口为 33434。
+.PP
+选项：
+.TP
+\fBservice=\fP\fInum\fP
+把 DCCP 服务代码设为 \fInum\fP（默认 1885957735）。
+.SS "raw (\fB\-P\fP \fIproto\fP)"
+发送协议为 \fIproto\fP 的原始数据包。
+不使用任何协议特定的首部，只有 IP 首部。隐含 \fB\-N 1\fP \fB\-w 5\fP。
+.PP
+选项：
+.TP
+\fBprotocol=\fP\fIproto\fP
+使用 IP 协议 \fIproto\fP（默认 253）。
+.SH "注意事项"
+为了加快速度，通常会同时发出多个探测包。
+但另一方面，这会形成"数据包风暴"，尤其在应答方向上。
+路由器可能对 icmp 应答限速，导致部分应答丢失。
+为避免此问题，可减少并发探测数，甚至设为 1（如同最初的 traceroute 实现），即 \fB\-N 1\fP。
+.PP
+目标（最终）主机可能丢弃部分并发探测包，甚至只应答较新的那些，
+这会在接近最后一跳处造成额外的"看起来已过期"的跳。
+我们使用一种智能算法自动检测这种情况；若在你那里不起作用，同样使用 \fB\-N 1\fP 即可。
+.PP
+如需更高的稳定性，可用 \fB\-z\fP 选项减慢程序运行，例如 \fB\-z 0.5\fP 在两次探测间停顿半秒。
+.PP
+为避免多余等待，我们采用自适应超时算法（详见 \fB\-w\fP 选项）。
+这可能导致过早超时（尤其当应答时间时快时慢时），从而打印 "*" 而非时间。
+此时只给 \fB\-w\fP 指定所需超时（如 \fB\-w 5\fP）即可关闭该算法。
+.PP
+如果某些跳在所有方法下都毫无回应，最后的办法是使用 \fBping \-R\fP 命令
+（仅限 IPv4，且只对最近的 8 跳有效）。
+.SH "相关命令"
+\fBping\fP(8),
+\fBping6\fP(8),
+\fBtcpdump\fP(8),
+\fBnetstat\fP(8)

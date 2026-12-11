@@ -1,0 +1,156 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH SYSCTL 9 "2026-12-11" "procps-ng" "系统管理命令"
+.SH "名称"
+sysctl \- 在运行时配置内核参数
+.SH "概要"
+.sp
+\fBsysctl\fP [\fIoptions\fP] [\fIvariable\fP[\fB=\fP\fIvalue\fP]] [...]
+.br
+\fBsysctl\fP \fB\-p\fP [\fIfile\fP or \fIregexp\fP] [...]
+.SH "描述"
+.sp
+\fBsysctl\fP 用于在运行时修改内核参数。
+可用的参数即 \fI/proc/sys/\fP 下所列出的那些。
+Linux 上的 \fBsysctl\fP 需要 procfs 支持。
+你可以用 \fBsysctl\fP 读写 sysctl 数据。
+.SH "参数"
+.TP
+\fIvariable\fP
+要读取的键名，例如 kernel.ostype。
+也可以用 \(aq/\(aq 分隔符代替 \(aq.\(aq。
+.TP
+\fIvariable\fP=\fIvalue\fP
+要设置某个键，使用 \fIvariable\fP=\fIvalue\fP 的形式，
+其中 \fIvariable\fP 是键，\fIvalue\fP 是要设置的值。
+若值中含有引号或会被 shell 解析的字符，可能需要用双引号把值括起来。
+.TP
+\fB\-n\fP, \fB\-\-values\fP
+使用此选项在打印值时禁用键名的打印。
+.TP
+\fB\-e\fP, \fB\-\-ignore\fP
+使用此选项忽略关于未知键的错误。
+.TP
+\fB\-N\fP, \fB\-\-names\fP
+使用此选项只打印名称。
+对支持可编程补全的 shell 可能有用。
+.TP
+\fB\-q\fP, \fB\-\-quiet\fP
+使用此选项不把设置的值输出到标准输出。
+.TP
+\fB\-w\fP, \fB\-\-write\fP
+强制把所有参数当作写入参数，若无法按此方式解析则报错。
+.TP
+\fB\-p\fP[\fIFILE\fP], \fB\-\-load\fP[=\fIFILE\fP]
+从指定文件加载 \fBsysctl\fP 设置，未指定时从 \fI/etc/sysctl.conf\fP 加载。
+文件名指定为 \- 表示从标准输入读取数据。
+使用此选项时，\fBsysctl\fP 的参数是文件，按指定的顺序读取。
+文件参数可以指定为正则表达式。
+.TP
+\fB\-a\fP, \fB\-\-all\fP
+显示当前所有可用的值，但排除已废弃（deprecated）和禁用（verboten）的参数。
+.TP
+\fB\-\-deprecated\fP
+在 \fB\-\-all\fP 的取值列表中包含已废弃的参数。
+.TP
+\fB\-b\fP, \fB\-\-binary\fP
+打印值时不加换行。
+.TP
+\fB\-\-system\fP
+从所有系统配置文件加载设置。见下文“系统文件优先级”小节。
+.TP
+\fB\-r\fP, \fB\-\-pattern\fP \fIpattern\fP
+只应用匹配 \fIpattern\fP 的设置。\fIpattern\fP 使用扩展正则表达式语法。
+.TP
+\fB\-A\fP
+\fB\-a\fP 的别名。
+.TP
+\fB\-d\fP
+\fB\-h\fP 的别名。
+.TP
+\fB\-f\fP
+\fB\-p\fP 的别名。
+.TP
+\fB\-X\fP
+\fB\-a\fP 的别名。
+.TP
+\fB\-o\fP
+无任何作用，仅为兼容 BSD 而存在。
+.TP
+\fB\-x\fP
+无任何作用，仅为兼容 BSD 而存在。
+.TP
+\fB\-h\fP, \fB\-\-help\fP
+显示帮助文本并退出。
+.TP
+\fB\-V\fP, \fB\-\-version\fP
+显示版本信息并退出。
+.SH "文件"
+.TP
+/proc/sys
+.TQ
+/etc/sysctl.d/*.conf
+.TQ
+/run/sysctl.d/*.conf
+.TQ
+/usr/local/lib/sysctl.d/*.conf
+.TQ
+/usr/lib/sysctl.d/*.conf
+.TQ
+/lib/sysctl.d/*.conf
+.TQ
+/etc/sysctl.conf
+.SH "备注"
+.SS "系统文件优先级"
+使用 \fB\-\-system\fP 选项时，\fBsysctl\fP 会按下列顺序自上而下读取各目录中的文件。
+一旦加载了某个给定文件名的文件，后续目录中同名的文件都会被忽略。
+.sp
+/etc/sysctl.d/*.conf
+.br
+/run/sysctl.d/*.conf
+.br
+/usr/local/lib/sysctl.d/*.conf
+.br
+/usr/lib/sysctl.d/*.conf
+.br
+/lib/sysctl.d/*.conf
+.br
+/etc/sysctl.conf
+.sp
+所有配置文件无论位于哪个目录，都按字典序排序。
+配置文件可以被整体替换（在优先级更高的目录中放置同名的新配置文件），
+也可以被部分替换（放置一个排序更靠后的配置文件）。
+.SS "已废弃参数"
+\fBbase_reachable_time\fP 和 \fBretrans_time\fP 已废弃。
+\fBsysctl\fP 命令不允许修改这些参数的值。
+坚持使用已废弃内核接口的用户应通过其他方式把值写入 \fB/proc\fP 文件系统。例如：
+.sp
+.nf
+ echo 256 > /proc/sys/net/ipv6/neigh/eth0/base_reachable_time
+.fi
+.SS "禁用参数"
+某些内核参数由于副作用不应被读取，使用 \fB\-\-all\fP 选项时 \fBsysctl\fP
+会跳过它们。
+.TP
+\fBstat_refresh\fP
+该参数不返回值，而是刷新每 CPU 的 vm 统计信息。
+.SH "示例"
+.sp
+.nf
+/sbin/sysctl \-a
+/sbin/sysctl \-n kernel.hostname
+/sbin/sysctl \-w kernel.domainname="example.com"
+/sbin/sysctl \-p/etc/sysctl.conf
+/sbin/sysctl \-a \-\-pattern forward
+/sbin/sysctl \-a \-\-pattern forward$
+/sbin/sysctl \-a \-\-pattern \(aqnet.ipv4.conf.(eth|wlan)0.arp\(aq
+/sbin/sysctl \-\-pattern \(aq^net.ipv6\(aq \-\-system
+.fi
+.SH "相关命令"
+.sp
+\fBproc\fP(5), \fBsysctl.conf\fP(5), \fBregex\fP(7)
+.SH "缺陷报告"
+.sp
+请把缺陷报告发送到 <procps@freelists.org>。
+

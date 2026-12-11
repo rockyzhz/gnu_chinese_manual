@@ -1,0 +1,1131 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH DPKG 9 "2026-12-11" "dpkg suite 1.23.7" "系统管理命令"
+.SH "名称"
+dpkg \- Debian 软件包管理器
+.SH "概要"
+.sp
+\fBdpkg\fP [\fIoption\fP...] \fIcommand\fP
+.SH "警告"
+.sp
+本手册面向那些希望比 \fBdpkg \-\-help\fP 提供的信息更详细地
+了解 \fBdpkg\fP 命令行选项与软件包状态的用户。
+.sp
+软件包维护者若想了解 \fBdpkg\fP 将如何安装其软件包，
+则\fI不应\fP使用本手册。
+其中对 \fBdpkg\fP 安装和删除软件包时所作所为的描述尤其不够充分。
+.SH "描述"
+.sp
+\fBdpkg\fP 是一个用于安装、构建、删除和管理 Debian 软件包的中层工具。
+\fBdpkg\fP 更友好、面向用户的主要前端：
+CLI（命令行界面）是 \fBapt\fP(8)，TUI（终端用户界面）是 \fBaptitude\fP(8)。
+\fBdpkg\fP 本身完全由命令行参数控制，
+参数由一个命令和零个或多个选项组成。
+命令参数告诉 \fBdpkg\fP 要做什么，选项则从某方面控制命令的行为。
+.sp
+\fBdpkg\fP 也可作为 \fBdpkg\-deb\fP(1) 和 \fBdpkg\-query\fP(1) 的前端。
+受支持的命令列表见后文的“命令”一节。
+遇到这类命令时，\fBdpkg\fP 只是带着给定参数运行 \fBdpkg\-deb\fP 或
+\fBdpkg\-query\fP，但当前不会向它们传递任何特定选项；
+要使用这些选项，需直接调用后端程序。
+.SH "软件包信息"
+.sp
+\fBdpkg\fP 维护一些关于可用软件包的有用信息，分为三类：\fB状态\fP（states）、
+\fB选择状态\fP（selection states）和\fB标志\fP（flags）。
+这些值主要通过 \fBdselect\fP 修改。
+.SS "软件包状态"
+.TP
+\fBnot-installed\fP
+该软件包未安装在系统中。
+.TP
+\fBconfig-files\fP
+系统中只存在该软件包的配置文件，或 \fBpostrm\fP 脚本及其删除所需的数据。
+.TP
+\fBhalf-installed\fP
+该软件包的安装已经开始，但由于某种原因尚未完成。
+.TP
+\fBunpacked\fP
+该软件包已解包，但未配置。
+.TP
+\fBhalf-configured\fP
+该软件包已解包且配置已经开始，但尚未完成。
+.TP
+\fBtriggers-awaited\fP
+该软件包正在等待另一个软件包处理触发器。
+.TP
+\fBtriggers-pending\fP
+该软件包已被触发。
+.TP
+\fBinstalled\fP
+该软件包已正确解包并配置。
+.SS "软件包选择状态"
+.TP
+\fBinstall\fP
+该软件包被选择为安装。
+.TP
+\fBhold\fP
+被标记为 \fBhold\fP 的软件包保持在同一版本，即不会对其执行自动的新装、升级或删除，
+除非显式请求这些操作，或用 \fB\-\-force\-hold\fP 选项允许自动执行。
+.TP
+\fBdeinstall\fP
+该软件包被选择为卸载（即我们希望删除除配置文件之外的所有文件）。
+.TP
+\fBpurge\fP
+该软件包被选择为清除（即我们希望从系统目录中删除一切，包括配置文件）。
+.TP
+\fBunknown\fP
+该软件包的选择状态未知。
+处于 \fBnot-installed\fP 状态且带有 \fBok\fP 标志的软件包，
+将在下一次写入数据库时被遗忘。
+.SS "软件包标志"
+.TP
+\fBok\fP
+标记为 \fBok\fP 的软件包处于已知状态，但可能需要进一步处理。
+.TP
+\fBreinstreq\fP
+标记为 \fBreinstreq\fP 的软件包已损坏，需要重新安装。
+除非用 \fB\-\-force\-remove\-reinstreq\fP 选项强制，否则无法删除这些软件包。
+.SH "命令"
+.TP
+\fB\-i\fP, \fB\-\-install\fP \fIpackage-file\fP...
+安装软件包。
+若指定了 \fB\-\-recursive\fP 或 \fB\-R\fP 选项，则 \fIpackage-file\fP
+必须指向一个目录。
+.sp
+安装由以下步骤组成：
+.RS
+.TP
+\fB1.\fP
+解包新软件包的控制文件。
+.TP
+\fB2.\fP
+若新安装之前已安装了同一软件包的其他版本，则执行旧软件包的 \fIprerm\fP 脚本。
+.TP
+\fB3.\fP
+运行 \fIpreinst\fP 脚本（若软件包提供）。
+.TP
+\fB4.\fP
+解包新文件，同时备份旧文件，以便出错时可以恢复。
+.TP
+\fB5.\fP
+若新安装之前已安装了同一软件包的其他版本，则执行旧软件包的 \fIpostrm\fP 脚本。
+注意该脚本在新软件包的 \fIpreinst\fP 之后执行，
+因为新文件写入与旧文件删除是同时进行的。
+.TP
+\fB6.\fP
+配置软件包。
+具体做法见 \fB\-\-configure\fP。
+.RE
+.TP
+\fB\-\-unpack\fP \fIpackage-file\fP...
+解包软件包，但不配置它。
+若指定了 \fB\-\-recursive\fP 或 \fB\-R\fP 选项，则 \fIpackage-file\fP
+必须指向一个目录。
+.sp
+除非指定了 \fB\-\-no\-triggers\fP，否则会处理 \fBPre-Depends\fP 的触发器。
+.TP
+\fB\-\-configure\fP \fIpackage\fP...|\fB\-a\fP|\fB\-\-pending\fP
+配置已解包但尚未配置的软件包。
+若用 \fB\-a\fP 或 \fB\-\-pending\fP 代替 \fIpackage\fP，
+则配置所有已解包但未配置的软件包。
+.sp
+若要重新配置已经配置过的软件包，请改用 \fBdpkg\-reconfigure\fP(8) 命令
+（它是 \fBdebconf\fP 项目的一部分）。
+.sp
+配置由以下步骤组成：
+.RS
+.TP
+\fB1.\fP
+解包配置文件（conffiles），同时备份旧的 conffiles，以便出错时可以恢复。
+.TP
+\fB2.\fP
+运行 \fIpostinst\fP 脚本（若软件包提供）。
+.RE
+.sp
+除非指定了 \fB\-\-no\-triggers\fP，否则会处理触发器。
+.TP
+\fB\-\-triggers\-only\fP \fIpackage\fP...|\fB\-a\fP|\fB\-\-pending\fP
+只处理触发器（自 dpkg 1.14.17）。所有待处理的触发器都会被处理。
+若指定了软件包名，则只处理这些软件包的触发器，在必要时各处理恰好一次。
+使用此选项可能使软件包停留在不正确的 \fBtriggers-awaited\fP
+和 \fBtriggers-pending\fP 状态。
+之后可通过运行 \fBdpkg \-\-configure \-\-pending\fP 修复。
+.TP
+\fB\-r\fP, \fB\-\-remove\fP \fIpackage\fP...|\fB\-a\fP|\fB\-\-pending\fP
+删除已安装的软件包。
+这会删除除 conffiles 及其他由 \fIpostrm\fP 脚本清理的数据之外的一切内容，
+从而在将来重新安装该软件包时可能无需重新配置
+（conffiles 是列在 \fIDEBIAN/conffiles\fP 控制文件中的配置文件）。
+若既没有 \fIDEBIAN/conffiles\fP 控制文件也没有 \fIDEBIAN/postrm\fP 脚本，
+此命令等价于调用 \fB\-\-purge\fP。
+若用 \fB\-a\fP 或 \fB\-\-pending\fP 代替软件包名，
+则删除所有已解包、但在文件 \fI/var/lib/dpkg/status\fP 中标记为待删除的软件包。
+.sp
+删除软件包由以下步骤组成：
+.RS
+.TP
+\fB1.\fP
+运行 \fIprerm\fP 脚本。
+.TP
+\fB2.\fP
+删除已安装的文件。
+.TP
+\fB3.\fP
+运行 \fIpostrm\fP 脚本。
+.RE
+.sp
+除非指定了 \fB\-\-no\-triggers\fP，否则会处理触发器。
+.TP
+\fB\-P\fP, \fB\-\-purge\fP \fIpackage\fP...|\fB\-a\fP|\fB\-\-pending\fP
+清除已安装或已删除的软件包。
+这会删除一切内容，包括 conffiles，以及 \fIpostrm\fP 清理的任何其他内容。
+若用 \fB\-a\fP 或 \fB\-\-pending\fP 代替软件包名，
+则清除所有已解包或已删除、但在文件 \fI/var/lib/dpkg/status\fP 中标记为待清除的软件包。
+.sp
+\fB注意\fP：有些配置文件可能不为 \fBdpkg\fP 所知，
+因为它们是由配置脚本单独创建和处理的。
+此时 \fBdpkg\fP 不会自行删除它们，
+而必须由软件包的 \fIpostrm\fP 脚本（由 \fBdpkg\fP 调用）在清除时负责删除。
+当然，这只适用于系统目录中的文件，而不适用于写入各用户主目录的配置文件。
+.sp
+清除软件包由以下步骤组成：
+.RS
+.TP
+\fB1.\fP
+若尚未删除，则先删除该软件包，具体做法见 \fB\-\-remove\fP。
+.TP
+\fB2.\fP
+运行 \fIpostrm\fP 脚本。
+.RE
+.sp
+除非指定了 \fB\-\-no\-triggers\fP，否则会处理触发器。
+.TP
+\fB\-V\fP, \fB\-\-verify\fP [\fIpackage-name\fP...]
+校验 \fIpackage-name\fP 的完整性（省略时校验所有软件包），
+做法是将软件包已安装文件的信息与 \fBdpkg\fP 数据库中记录的
+文件元数据信息进行比较（自 dpkg 1.17.2）。
+数据库中文件元数据信息的来源是二进制软件包本身，
+这些元数据在安装过程的解包阶段被收集。
+.sp
+目前唯一实际执行的检查是对文件内容进行 md5sum 校验，
+与文件数据库中保存的值比较。
+只有当数据库中含有该文件的 md5sum 时才会检查。
+要检查数据库中缺失的任何元数据，可使用 \fB\-\-audit\fP 命令。
+这仅是完整性检查，不应被视为任何形式的安全验证。
+.sp
+输出格式可用 \fB\-\-verify\-format\fP 选项选择，
+默认使用 \fBrpm\fP 格式，但将来可能改变，
+因此解析该命令输出的程序应明确说明自己期望的格式。
+.TP
+\fB\-C\fP, \fB\-\-audit\fP [\fIpackage-name\fP...]
+对 \fIpackage-name\fP 或所有软件包（省略时）执行数据库的健全性与一致性检查
+（自 dpkg 1.17.10 起为按软件包检查）。
+例如，查找系统中只安装了部分的软件包，
+或控制数据、文件缺失、错误或过时的软件包。
+\fBdpkg\fP 会建议如何处理它们以修复问题。
+.TP
+\fB\-\-update\-avail\fP [\fIPackages-file\fP]
+.TQ
+\fB\-\-merge\-avail\fP [\fIPackages-file\fP]
+更新 \fBdpkg\fP 和 \fBdselect\fP 对哪些软件包可用的认识。
+使用 \fB\-\-merge\-avail\fP 命令时，旧信息与 \fIPackages-file\fP
+中的信息合并；使用 \fB\-\-update\-avail\fP 命令时，旧信息被
+\fIPackages-file\fP 中的信息替换。
+随 Debian 分发的 \fIPackages-file\fP 就叫 \fIPackages\fP。
+若缺少 \fIPackages-file\fP 参数或该参数名为 \fB\-\fP，
+则从标准输入读取（自 dpkg 1.17.7）。
+\fBdpkg\fP 将可用软件包的记录保存在 \fI/var/lib/dpkg/available\fP。
+.sp
+获取并更新 \fIavailable\fP 文件的一个更简单的一次性命令是 \fBdselect update\fP。
+注意，如果你不用 \fBdselect\fP 而用基于 APT 的前端，此文件基本无用：
+APT 有自己的可用软件包跟踪系统。
+.TP
+\fB\-A\fP, \fB\-\-record\-avail\fP \fIpackage-file\fP...
+用软件包 \fIpackage-file\fP 中的信息更新 \fBdpkg\fP 和 \fBdselect\fP
+对哪些软件包可用的认识。
+若指定了 \fB\-\-recursive\fP 或 \fB\-R\fP 选项，则 \fIpackage-file\fP
+必须指向一个目录。
+.TP
+\fB\-\-forget\-old\-unavail\fP
+现已\fB过时\fP且为无操作，因为 \fBdpkg\fP 会自动遗忘未安装的不可用软件包
+（自 dpkg 1.15.4），但仅限不含用户信息（如软件包选择状态）的那些。
+.TP
+\fB\-\-clear\-avail\fP
+清除关于哪些软件包可用的现有信息。
+.TP
+\fB\-\-get\-selections\fP [\fIpackage-name-pattern\fP...]
+获取软件包选择状态列表并写入标准输出。
+不带模式时，不会显示未安装的软件包（即先前已被清除的软件包）。
+.TP
+\fB\-\-set\-selections\fP
+使用从标准输入读取的文件设置软件包选择状态。
+该文件格式应为“\fIpackage\fP \fIstate\fP”，
+其中 state 为 \fBinstall\fP、\fBhold\fP、\fBdeinstall\fP 或 \fBpurge\fP 之一。
+也允许空行和以 \fB#\fP 开头的注释行。
+.sp
+要使此命令有用，\fIavailable\fP 文件必须是最新的，
+否则未知软件包将被忽略并给出警告。
+更多信息见 \fB\-\-update\-avail\fP 和 \fB\-\-merge\-avail\fP 命令。
+.TP
+\fB\-\-clear\-selections\fP
+将每个非必需软件包的请求状态设为 deinstall（自 dpkg 1.13.18）。
+此命令意在紧接在 \fB\-\-set\-selections\fP 之前使用，
+以卸载未出现在 \fB\-\-set\-selections\fP 所给列表中的软件包。
+.TP
+\fB\-\-yet\-to\-unpack\fP
+搜索被选择为安装、但因某种原因仍未安装的软件包。
+.sp
+\fB注意\fP：此命令同时使用 available 文件和软件包选择状态。
+.TP
+\fB\-\-predep\-package\fP
+打印一个软件包：它是一个或多个相关预依赖的目标，且自身没有未满足的预依赖。
+.sp
+若存在这样的软件包，则以 Packages 文件条目的形式输出，可按需加以处理。
+.sp
+\fB注意\fP：此命令同时使用 available 文件和软件包选择状态。
+.sp
+打印出软件包时返回 0；没有合适的软件包时返回 1；出错时返回 2。
+.TP
+\fB\-\-add\-architecture\fP \fIarchitecture\fP
+将 \fIarchitecture\fP 加入架构列表，无需使用 \fB\-\-force\-architecture\fP
+即可为这些架构安装软件包（自 dpkg 1.16.2）。
+\fBdpkg\fP 编译时所面向的架构（即 \fB\-\-print\-architecture\fP 的输出）
+始终在该列表中。
+.TP
+\fB\-\-remove\-architecture\fP \fIarchitecture\fP
+从架构列表中删除 \fIarchitecture\fP，该列表中的架构无需使用
+\fB\-\-force\-architecture\fP 即可安装软件包（自 dpkg 1.16.2）。
+若数据库当前正在使用该架构，则该操作将被拒绝，除非指定了
+\fB\-\-force\-architecture\fP。
+\fBdpkg\fP 编译时所面向的架构（即 \fB\-\-print\-architecture\fP 的输出）
+永远不能从该列表中删除。
+.TP
+\fB\-\-print\-architecture\fP
+打印 \fBdpkg\fP 安装软件包所面向的架构（例如 \fBi386\fP）。
+.TP
+\fB\-\-print\-foreign\-architectures\fP
+以换行分隔的列表打印 \fBdpkg\fP 被配置为额外允许安装软件包的架构
+（自 dpkg 1.16.2）。
+.TP
+\fB\-\-assert\-help\fP
+给出关于 \fB\-\-assert\-\fP\fIfeature\fP 选项的帮助（自 dpkg 1.21.0）。
+.TP
+\fB\-\-assert\-\fP\fIfeature\fP
+断定 \fBdpkg\fP 支持所请求的 feature。
+若该特性被完全支持返回 0；若已知该特性但 \fBdpkg\fP 尚不能提供支持返回 1；
+若该特性未知返回 2。当前可断言的特性列表如下：
+.RS
+.TP
+\fBsupport-predepends\fP
+支持 \fBPre-Depends\fP 字段（自 dpkg 1.1.0）。
+.TP
+\fBworking-epoch\fP
+支持版本号中的 epoch（自 dpkg 1.4.0.7）。
+.TP
+\fBlong-filenames\fP
+支持 \fBdeb\fP(5) 归档中的长文件名（自 dpkg 1.4.1.17）。
+.TP
+\fBmulti-conrep\fP
+支持多个 \fBConflicts\fP 和 \fBReplaces\fP（自 dpkg 1.4.1.19）。
+.TP
+\fBmulti-arch\fP
+支持多架构字段与语义（自 dpkg 1.16.2）。
+.TP
+\fBversioned-provides\fP
+支持带版本的 \fBProvides\fP（自 dpkg 1.17.11）。
+.TP
+\fBprotected-field\fP
+支持 \fBProtected\fP 字段（自 dpkg 1.20.1）。
+.RE
+.TP
+\fB\-\-validate\-\fP\fIthing\fP \fIstring\fP
+校验 \fIthing\fP 字符串的语法是否正确（自 dpkg 1.18.16）。
+若 \fIstring\fP 有效返回 0；若无效但在宽松上下文中可能被接受返回 1；
+若无效返回 2。当前可校验的对象列表如下：
+.RS
+.TP
+\fBpkgname\fP
+校验给定的软件包名（自 dpkg 1.18.16）。
+.TP
+\fBtrigname\fP
+校验给定的触发器名（自 dpkg 1.18.16）。
+.TP
+\fBarchname\fP
+校验给定的架构名（自 dpkg 1.18.16）。
+.TP
+\fBversion\fP
+校验给定的版本（自 dpkg 1.18.16）。
+.RE
+.TP
+\fB\-\-compare\-versions\fP \fIver1\fP \fIop\fP \fIver2\fP
+比较版本号，其中 \fIop\fP 是二元运算符。
+若满足指定条件，\fBdpkg\fP 返回真（\fB0\fP），否则返回假（\fB1\fP）。
+有两组运算符，其区别在于如何处理空的 \fIver1\fP 或 \fIver2\fP。
+以下运算符把空版本视为早于任何版本：\fBlt le eq ne ge gt\fP。
+以下运算符把空版本视为晚于任何版本：\fBlt-nl le-nl ge-nl gt-nl\fP。
+以下运算符仅为兼容控制文件语法而提供：\fB< << <= = >= >> >\fP。
+由于语义混乱，\fB<\fP 和 \fB>\fP 运算符已过时，\fB不应\fP 使用。
+举例：\fB0.1 < 0.1\fP 求值为真。
+.TP
+\fB\-?\fP, \fB\-\-help\fP
+显示简短的帮助信息。
+.TP
+\fB\-\-force\-help\fP
+给出关于 \fB\-\-force\-\fP\fIthing\fP 选项的帮助。
+.TP
+\fB\-Dh\fP, \fB\-\-debug=help\fP
+给出关于调试选项的帮助。
+.TP
+\fB\-\-version\fP
+显示 \fBdpkg\fP 版本信息。
+.sp
+与 \fB\-\-robot\fP 一起使用时，输出为点分数字格式的程序版本号，且不带换行。
+.TP
+\fBdpkg-deb 命令\fP
+关于以下命令以及 \fBdpkg\fP 前端未暴露的其他命令和选项，
+更多信息见 \fBdpkg\-deb\fP(1)。
+.RS
+.TP
+\fB\-b\fP, \fB\-\-build\fP \fIdirectory\fP [\fIarchive\fP|\fIdirectory\fP]
+构建 deb 软件包。
+.TP
+\fB\-c\fP, \fB\-\-contents\fP \fIarchive\fP
+列出 deb 软件包的内容。
+.TP
+\fB\-e\fP, \fB\-\-control\fP \fIarchive\fP [\fIdirectory\fP]
+从软件包中提取控制信息。
+.TP
+\fB\-x\fP, \fB\-\-extract\fP \fIarchive\fP \fIdirectory\fP
+提取软件包所含的文件。
+.TP
+\fB\-X\fP, \fB\-\-vextract\fP \fIarchive\fP \fIdirectory\fP
+提取并显示软件包所含的文件名。
+.TP
+\fB\-f\fP, \fB\-\-field\fP \fIarchive\fP [\fIcontrol-field\fP...]
+显示软件包的控制字段。
+.TP
+\fB\-\-ctrl\-tarfile\fP \fIarchive\fP
+输出 Debian 软件包中包含的控制 tar 文件。
+.TP
+\fB\-\-fsys\-tarfile\fP \fIarchive\fP
+输出 Debian 软件包中包含的文件系统 tar 文件。
+.TP
+\fB\-I\fP, \fB\-\-info\fP \fIarchive\fP [\fIcontrol-file\fP...]
+显示软件包的信息。
+.RE
+.TP
+\fBdpkg-query 命令\fP
+关于以下命令以及 \fBdpkg\fP 前端未暴露的其他命令和选项，
+更多信息见 \fBdpkg\-query\fP(1)。
+.RS
+.TP
+\fB\-l\fP, \fB\-\-list\fP \fIpackage-name-pattern\fP...
+列出与给定模式匹配的软件包。
+.TP
+\fB\-s\fP, \fB\-\-status\fP \fIpackage-name\fP...
+报告指定软件包的状态。
+.TP
+\fB\-L\fP, \fB\-\-listfiles\fP \fIpackage-name\fP...
+列出从 \fIpackage-name\fP 安装到系统中的文件。
+.TP
+\fB\-S\fP, \fB\-\-search\fP \fIfilename-search-pattern\fP...
+在已安装的软件包中搜索文件名。
+.TP
+\fB\-p\fP, \fB\-\-print\-avail\fP \fIpackage-name\fP...
+显示 \fIpackage-name\fP 的详细信息，数据来自 \fI/var/lib/dpkg/available\fP。
+使用基于 APT 的前端的用户应改用 \fBapt show\fP \fIpackage-name\fP。
+.RE
+.SH "选项"
+.sp
+所有选项都既可在命令行上指定，也可写在 \fBdpkg\fP 配置文件
+\fI/etc/dpkg/dpkg.cfg\fP 或配置目录 \fI/etc/dpkg/dpkg.cfg.d/\fP 中
+符合 shell 模式 [0-9a-zA-Z_-]* 的片段文件里。
+配置文件中的每一行要么是一个选项（与命令行选项完全相同，但不带前导连字符），
+要么是注释（以 \fB#\fP 开头）。
+.TP
+\fB\-\-abort\-after=\fP\fInumber\fP
+改变 \fBdpkg\fP 在出现多少个错误后放弃。默认为 50。
+.TP
+\fB\-B\fP, \fB\-\-auto\-deconfigure\fP
+删除软件包时，可能存在另一个已安装软件包依赖于被删除的软件包。
+指定此选项将使依赖于被删除软件包的软件包自动解除配置。
+.TP
+\fB\-D\fP\fIoctal\fP, \fB\-\-debug=\fP\fIoctal\fP
+开启调试。\fIoctal\fP 由下列各值按位或而成（注意这些值可能在未来版本中改变）。
+\fB\-Dh\fP 或 \fB\-\-debug=help\fP 可显示这些调试值。
+.RS
+.sp
+.nf
+    Number   Description
+         1   一般有用的进度信息
+         2   maintainer 脚本的调用与状态
+        10   处理每个文件的输出
+       100   处理每个文件的大量输出
+        20   处理每个配置文件的输出
+       200   处理每个配置文件的大量输出
+        40   依赖与冲突
+       400   大量依赖/冲突输出
+     10000   触发器的激活与处理
+     20000   关于触发器的大量输出
+     40000   关于触发器的过量输出
+      1000   关于 \fIdpkg/info\fP 目录等的大量琐碎输出
+      2000   疯狂的过量输出
+.fi
+.RE
+.TP
+\fB\-\-force\-\fP\fIthings\fP
+.TQ
+\fB\-\-no\-force\-\fP\fIthings\fP, \fB\-\-refuse\-\fP\fIthings\fP
+强制或拒绝（\fBno-force\fP 与 \fBrefuse\fP 含义相同）执行某些操作。
+\fIthings\fP 是下面所述各项的逗号分隔列表。
+\fB\-\-force\-help\fP 显示描述它们的消息。带 (*) 的项默认被强制。
+.sp
+\fB警告\fP：这些选项主要供专家使用。
+在不完全理解其效果的情况下使用可能损坏整个系统。
+.RS
+.TP
+\fBall\fP:
+打开（或关闭）所有强制选项。
+.TP
+\fBdowngrade\fP(*):
+安装软件包，即使已安装了其更新的版本。
+.sp
+\fB警告\fP：目前 \fBdpkg\fP 在降级时不做任何依赖检查，
+因此若降级破坏了其他软件包的依赖关系也不会警告。
+这可能带来严重后果，降级关键系统组件甚至可能使整个系统无法使用。请谨慎使用。
+.TP
+\fBconfigure-any\fP:
+同时配置当前软件包所依赖的任何已解包但未配置的软件包。
+.TP
+\fBhold\fP:
+允许自动安装、升级或删除即使被标记为 \fBhold\fP 的软件包。
+\fB注意\fP：显式请求这些操作时，\fBhold\fP 选择状态总会被忽略。
+.TP
+\fBremove-reinstreq\fP:
+删除软件包，即使它已损坏并被标记为需要重新安装。
+例如，这可能使软件包的部分内容留在系统上，随后被 \fBdpkg\fP 遗忘。
+.TP
+\fBremove-protected\fP:
+删除软件包，即使它被视为受保护（自 dpkg 1.20.1）。
+受保护的软件包主要包含重要的系统启动基础设施，或用于自定义的系统本地元软件包。
+删除它们可能导致整个系统无法启动或丧失必要的运行功能，请谨慎使用。
+.TP
+\fBremove-essential\fP:
+删除软件包，即使它被视为必需（essential）。
+必需软件包主要包含打包系统、系统一般运行或启动所需的非常基础的 Unix 命令
+（不过后者应改为受保护的软件包）。
+删除它们可能导致整个系统停止工作，请谨慎使用。
+.TP
+\fBdepends\fP:
+将所有依赖问题变为警告。影响 \fBPre-Depends\fP 和 \fBDepends\fP 字段。
+.TP
+\fBdepends-version\fP:
+检查依赖时不关心版本。影响 \fBPre-Depends\fP 和 \fBDepends\fP 字段。
+.TP
+\fBbreaks\fP:
+安装软件包，即使这会破坏另一个软件包（自 dpkg 1.14.6）。
+影响 \fBBreaks\fP 字段。
+.TP
+\fBconflicts\fP:
+安装软件包，即使它与另一个软件包冲突。
+这很危险，因为通常会导致覆盖某些文件。影响 \fBConflicts\fP 字段。
+.TP
+\fBconfmiss\fP:
+总是无提示地安装缺失的 conffile。
+这很危险，因为这意味着不保留对该文件所做的更改（删除）。
+.TP
+\fBconfnew\fP:
+若 conffile 已被修改且软件包中的版本也确实改变，
+总是无提示地安装新版本；除非同时也指定了 \fB\-\-force\-confdef\fP，
+此时优先采用默认操作。
+.TP
+\fBconfold\fP:
+若 conffile 已被修改且软件包中的版本也确实改变，
+总是无提示地保留旧版本；除非同时也指定了 \fB\-\-force\-confdef\fP，
+此时优先采用默认操作。
+.TP
+\fBconfdef\fP:
+若 conffile 已被修改且软件包中的版本也确实改变，总是无提示地选择默认操作。
+若没有默认操作，将停下来询问用户，除非同时指定了 \fB\-\-force\-confnew\fP
+或 \fB\-\-force\-confold\fP，此时用其决定最终操作。
+.TP
+\fBconfask\fP:
+若 conffile 已被修改，总是提供用软件包中的版本替换它，
+即使软件包中的版本并未改变（自 dpkg 1.15.8）。
+若同时指定了 \fB\-\-force\-confnew\fP、\fB\-\-force\-confold\fP 或
+\fB\-\-force\-confdef\fP 中的任一项，则用其决定最终操作。
+.TP
+\fBoverwrite\fP:
+用一个软件包的文件覆盖另一个软件包的文件。
+.TP
+\fBoverwrite-dir\fP:
+用一个软件包的文件覆盖另一个软件包的目录。
+.TP
+\fBoverwrite-diverted\fP:
+用未转移（undiverted）的版本覆盖已转移的文件。
+.TP
+\fBstatoverride-add\fP:
+添加已存在的 stat override 时覆盖它（自 dpkg 1.19.5）。
+.TP
+\fBstatoverride-remove\fP:
+删除不存在的 stat override 时忽略它（自 dpkg 1.19.5）。
+.TP
+\fBsecurity-mac\fP(*):
+向文件系统安装文件时使用基于平台特定强制访问控制（MAC）的安全机制
+（自 dpkg 1.19.5）。在 Linux 系统上该实现使用 SELinux。
+.TP
+\fBunsafe-io\fP:
+解包时不执行安全的 I/O 操作（自 dpkg 1.15.8.6）。
+当前这意味着在文件重命名之前不执行文件系统同步（sync），
+众所周知这会在某些文件系统上造成显著的性能下降，
+而不幸的是，恰恰是这些因行为不可靠而最需要安全 I/O 的文件系统
+（在系统突然崩溃时会产生零长度文件）。
+.sp
+\fI注意\fP：对于最主要的 ext4，可考虑改用挂载选项 \fBnodelalloc\fP，
+这既能解决性能下降问题，又能解决数据安全问题：
+后者是因为该选项使文件系统在系统突然崩溃时，
+即使任何软件在原子重命名前不做同步，也不会产生零长度文件。
+.sp
+\fB警告\fP：使用此选项可能在提升性能的同时丢失数据，请谨慎使用。
+.TP
+\fBscript-chrootless\fP:
+即使软件包不支持这种运行模式，也不 \fBchroot\fP(2) 到 \fBinstdir\fP
+而直接运行 maintainer 脚本（自 dpkg 1.18.5）。
+.sp
+\fB警告\fP：这可能毁坏宿主系统，请极其谨慎地使用。
+.TP
+\fBarchitecture\fP:
+即使软件包的架构错误或没有架构，也处理它。
+.TP
+\fBbad-version\fP:
+即使软件包版本错误，也处理它（自 dpkg 1.16.1）。
+.TP
+\fBbad-path\fP:
+\fBPATH\fP 中缺少重要程序，因此很可能出问题。
+.TP
+\fBnot-root\fP:
+即使不是 root，也尝试（卸载/安装）软件包。
+.TP
+\fBbad-verify\fP:
+即使软件包未通过真实性检查，也安装它。
+.RE
+.TP
+\fB\-\-ignore\-depends\fP=\fIpackage\fP,...
+忽略对指定软件包的依赖检查
+（实际上是仍然检查，但只给出冲突警告，别无其他）。
+影响 \fBPre-Depends\fP、\fBDepends\fP 和 \fBBreaks\fP 字段。
+.TP
+\fB\-\-no\-act\fP, \fB\-\-dry\-run\fP, \fB\-\-simulate\fP
+完成本应做的一切，但不实际写入任何更改。
+用于查看指定命令会发生什么，而不实际修改任何内容。
+.sp
+务必把 \fB\-\-no\-act\fP 放在命令参数之前，否则可能得到不想要的结果
+（例如 \fBdpkg \-\-purge foo \-\-no\-act\fP 会先清除软件包 foo，
+然后试图清除软件包 \fB\-\-no\-act\fP，而你可能期望它什么都不做）。
+.TP
+\fB\-R\fP, \fB\-\-recursive\fP
+递归处理指定目录及其所有子目录中匹配模式 \fB*.deb\fP 的所有普通文件。
+可用于 \fB\-i\fP、\fB\-A\fP、\fB\-\-install\fP、\fB\-\-unpack\fP 和
+\fB\-\-record\-avail\fP 命令。
+.TP
+\fB\-G\fP
+若已安装了同一软件包的更新版本，则不安装。
+这是 \fB\-\-refuse\-downgrade\fP 的别名。
+.TP
+\fB\-\-admindir=\fP\fIdirectory\fP
+将管理目录设为 \fIdirectory\fP。
+该目录包含许多提供已安装或未安装软件包状态等信息的文件。
+若未设置 \fBDPKG_ADMINDIR\fP，默认为 \fI/var/lib/dpkg\fP。
+.TP
+\fB\-\-instdir=\fP\fIdirectory\fP
+设置安装目录，即软件包要被安装到的目录。
+\fBinstdir\fP 也是在运行软件包安装脚本前传给 \fBchroot\fP(2) 的目录，
+这意味着脚本将 \fBinstdir\fP 视为根目录。
+若未设置 \fBDPKG_ROOT\fP，默认为 \fI/\fP（自 dpkg 1.21.10）。
+.TP
+\fB\-\-root=\fP\fIdirectory\fP
+将根目录设为 \fIdirectory\fP，从而把安装目录设为 \fIdirectory\fP，
+若未设置 \fBDPKG_ROOT\fP，则把管理目录设为
+\fIdirectory\fP\fB/var/lib/dpkg\fP（自 dpkg 1.21.10）。
+.TP
+\fB\-O\fP, \fB\-\-selected\-only\fP
+只处理被选择为安装的软件包。
+实际的标记由 \fBdselect\fP 完成，或由 \fBdpkg\fP 在处理软件包时完成。
+例如，删除某软件包时，它会被标记为选择卸载。
+.TP
+\fB\-E\fP, \fB\-\-skip\-same\-version\fP
+若已安装了同一版本且同一架构的软件包，则不安装。
+.sp
+自 dpkg 1.21.10 起也会考虑架构，
+这样可以交叉升级软件包，或安装同版本但不同架构的可共存实例。
+.TP
+\fB\-\-pre\-invoke=\fP\fIcommand\fP
+.TQ
+\fB\-\-post\-invoke=\fP\fIcommand\fP
+设置在 \fBdpkg\fP 为 \fIunpack\fP、\fIconfigure\fP、\fIinstall\fP、
+\fItriggers-only\fP、\fIremove\fP 和 \fIpurge\fP 操作（自 dpkg 1.15.4），
+以及 \fIadd-architecture\fP 和 \fIremove-architecture\fP 操作（自 dpkg 1.17.19）
+运行之前或之后，通过“sh -c”执行的调用钩子 \fIcommand\fP。
+此选项可多次指定。选项的指定顺序会被保留，配置文件中的优先。
+钩子环境中会设置环境变量 \fBDPKG_HOOK_ACTION\fP，表示当前 \fBdpkg\fP 操作。
+.sp
+指定 \fB\-\-no\-act\fP 时，或在非 root 且未指定 \fB\-\-force\-not\-root\fP 时，
+不会执行调用钩子。
+.sp
+\fB注意\fP：前端每次调用可能多次调用 \fBdpkg\fP，从而可能比预期更多地运行钩子。
+.TP
+\fB\-\-path\-exclude=\fP\fIglob-pattern\fP
+.TQ
+\fB\-\-path\-include=\fP\fIglob-pattern\fP
+将 \fIglob-pattern\fP 设为路径过滤器：在安装时排除匹配指定模式的路径，
+或重新包含先前被排除的路径（自 dpkg 1.15.8）。
+.sp
+\fB警告\fP：请考虑到，视被排除的路径而定，你可能彻底破坏系统，请谨慎使用。
+.sp
+glob 模式使用与 shell 相同的通配符，其中 \fB*\fP 匹配任意字符序列（包括空串和 \fB/\fP）。
+例如 \fI/usr/*/READ*\fP 匹配 \fI/usr/share/doc/package/README\fP。
+\fB?\fP 照常匹配任意单个字符（同样包括 \fB/\fP）。
+\fB[\fP 开始一个字符类，可包含字符列表、范围和取反。
+glob 的详细信息见 \fBglob\fP(7)。
+\fB注意\fP：当前实现可能重新包含比所需更多的目录和符号链接，
+尤其存在更具体的重新包含规则时，这是为了稳妥并避免可能的解包失败；
+将来的工作可能会修复此问题。
+.sp
+这可用于删除除某些特定路径之外的所有路径；典型情况是：
+.RS
+.sp
+.nf
+ \-\-path\-exclude=/usr/share/doc/*
+ \-\-path\-include=/usr/share/doc/*/copyright
+.fi
+.sp
+即删除除 copyright 文件之外的所有文档文件。
+.RE
+.sp
+这两个选项都可多次指定，并可相互穿插。
+二者按给定顺序处理，对某个文件名最后匹配的规则起决定作用。
+.sp
+过滤器在解包二进制软件包时生效，
+因此只知道当前正在过滤的对象类型（例如普通文件或目录），
+看不到接下来会出现什么对象。
+由于这些过滤器有副作用（与 \fBfind\fP(1) 的过滤器不同），
+排除恰好是目录对象的精确路径名（如 \fI/usr/share/doc\fP）达不到预期效果，
+只会排除该路径名本身（若代码认为需要，可能被自动重新包含）。
+该目录内随后的文件将无法解包。
+.sp
+\fB提示\fP：确保 glob 没有被你的 shell 展开。
+.TP
+\fB\-\-verify\-format\fP \fIformat-name\fP
+设置 \fB\-\-verify\fP 命令的输出格式（自 dpkg 1.17.2）。
+.sp
+目前唯一支持的输出格式是 \fBrpm\fP，对每个未通过任何检查的路径输出一行。
+这些行的格式如下：
+.RS
+.sp
+.nf
+ \fBmissing  \fP [\fBc\fP] \fIpathname\fP [\fB(\fP\fIerror-message\fP\fB)\fP]
+ \fB?M5??????\fP [\fBc\fP] \fIpathname\fP
+.fi
+.sp
+前 9 个字符用于报告检查结果：文件不存在或无法获取其元数据时，
+为字面量 \fBmissing\fP；否则为下列特殊字符之一，分别报告每项检查的结果：
+.IP \fB?\fP 4
+表示无法进行检查（缺少支持、文件权限不足等）。
+.IP \fB.\fP 4
+表示检查通过。
+.IP \fIA-Za-z0-9\fP 4
+表示某项具体检查失败。目前支持以下位置与字母数字字符：
+.RS
+.TP
+1 \fB?\fP
+这些检查目前不受支持，始终为 \fB?\fP。
+.TP
+2 \fBM\fP
+文件模式检查失败（自 dpkg 1.21.0）。
+由于目前不跟踪路径名元数据，此检查只能通过非常简单的启发式方法部分模拟：
+对于有已知摘要的路径名，可推断它应是普通文件，
+若该路径名在文件系统上不是普通文件则检查失败。
+由于信息不足，此检查目前永远不会成功。
+.TP
+3 \fB5\fP
+摘要检查失败，意味着文件内容已改变。
+这仅是完整性检查，不应被视为任何形式的安全验证。
+.TP
+4-9 \fB?\fP
+这些检查目前不受支持，始终为 \fB?\fP。
+.RE
+.sp
+该行后跟一个空格和一个属性字符。支持以下属性字符：
+.IP \fBc\fP 4
+该路径名是 conffile。
+.RE
+.sp
+最后再跟一个空格和路径名。
+.sp
+若条目为 \fBmissing\fP 类型，且文件实际上不在文件系统上，
+则该行后跟一个空格和括在括号中的错误消息。
+.TP
+\fB\-\-status\-fd\fP \fIn\fP
+将机器可读的软件包状态与进度信息发送到文件描述符 \fIn\fP。
+此选项可多次指定。信息一般每行一条记录，形式如下：
+.RS
+.TP
+\fBstatus:\fP \fIpackage\fP\fB:\fP \fIstatus\fP
+软件包状态已改变；\fIstatus\fP 与状态文件中的相同。
+.TP
+\fBstatus:\fP \fIpackage\fP \fB: error :\fP \fIextended-error-message\fP
+发生错误。\fIextended-error-message\fP 中的任何换行符在输出前都会转换为空格。
+.TP
+\fBstatus:\fP \fIfile\fP \fB: conffile-prompt : \fP\fIreal-old\fP \fIreal-new\fP \fIuseredited\fP \fIdistedited\fP
+正在询问用户一个 conffile 问题。
+.TP
+\fBprocessing:\fP \fIstage\fP\fB:\fP \fIpackage\fP
+在某个处理阶段开始前发出。
+\fIstage\fP 为 \fBupgrade\fP、\fBinstall\fP（二者都在解包前发出）、
+\fBconfigure\fP、\fBtrigproc\fP、\fBdisappear\fP、\fBremove\fP、\fBpurge\fP 之一。
+.RE
+.TP
+\fB\-\-status\-logger\fP=\fIcommand\fP
+将机器可读的软件包状态与进度信息发送到通过“sh -c”运行的 shell
+\fIcommand\fP 的标准输入（自 dpkg 1.16.0）。
+此选项可多次指定。输出格式与 \fB\-\-status\-fd\fP 相同。
+.sp
+指定 \fB\-\-no\-act\fP 时，或在非 root 且未指定 \fB\-\-force\-not\-root\fP 时，
+不会执行状态记录器。
+.TP
+\fB\-\-log=\fP\fIfilename\fP
+将状态变更更新与操作记录到 \fIfilename\fP，而不是默认的 \fI/var/log/dpkg.log\fP。
+若多次指定此选项，则使用最后一个文件名。日志消息形式如下：
+.RS
+.TP
+YYYY-MM-DD HH:MM:SS \fBstartup\fP \fItype\fP \fIcommand\fP
+每次调用 dpkg 时记录，其中 \fItype\fP 为 \fBarchives\fP（\fIcommand\fP 为
+\fBunpack\fP 或 \fBinstall\fP）或 \fBpackages\fP（\fIcommand\fP 为
+\fBconfigure\fP、\fBtriggers-only\fP、\fBremove\fP 或 \fBpurge\fP）。
+.TP
+YYYY-MM-DD HH:MM:SS \fBstatus\fP \fIstate\fP \fIpkg\fP \fIinstalled-version\fP
+状态变更更新。
+.TP
+YYYY-MM-DD HH:MM:SS \fIaction\fP \fIpkg\fP \fIinstalled-version\fP \fIavailable-version\fP
+操作记录，其中 \fIaction\fP 为 \fBinstall\fP、\fBupgrade\fP、\fBconfigure\fP、
+\fBtrigproc\fP、\fBdisappear\fP、\fBremove\fP 或 \fBpurge\fP 之一。
+.TP
+YYYY-MM-DD HH:MM:SS \fBconffile\fP \fIfilename\fP \fIdecision\fP
+conffile 变更，其中 \fIdecision\fP 为 \fBinstall\fP 或 \fBkeep\fP。
+.RE
+.TP
+\fB\-\-robot\fP
+使用机器可读的输出格式。
+为需要解析某些命令输出、而这些命令本身没有机器可读输出格式的程序提供接口。
+不会使用本地化，输出会经过调整以便解析。
+.sp
+目前唯一支持的命令是 \fB\-\-version\fP。
+.TP
+\fB\-\-no\-pager\fP
+显示信息时禁用分页器（自 dpkg 1.19.2）。
+.TP
+\fB\-\-no\-debsig\fP
+不尝试校验软件包签名。
+.TP
+\fB\-\-no\-triggers\fP
+本次运行不运行任何触发器（自 dpkg 1.14.17），但激活仍会被记录。
+若与 \fB\-\-configure\fP \fIpackage\fP 或 \fB\-\-triggers\-only\fP \fIpackage\fP
+一起使用，则即使只需运行触发器，指定软件包的 postinst 仍会被运行。
+使用此选项可能使软件包停留在不正确的 \fBtriggers-awaited\fP 和
+\fBtriggers-pending\fP 状态。
+之后可通过运行 \fBdpkg \-\-configure \-\-pending\fP 修复。
+.TP
+\fB\-\-triggers\fP
+取消先前的 \fB\-\-no\-triggers\fP（自 dpkg 1.14.17）。
+.SH "退出状态"
+.TP
+\fB0\fP
+请求的命令已成功执行，或某检查/断定命令返回真。
+.TP
+\fB1\fP
+某检查或断定命令返回假。
+.TP
+\fB2\fP
+由于无效的命令行用法，或与系统的交互（如访问数据库、内存分配等）
+而引发的致命或不可恢复错误。
+.SH "环境变量"
+.SS "外部环境"
+.TP
+\fBPATH\fP
+该变量应在环境中定义并指向系统路径，若干必需程序要在其中找到。
+若未设置或找不到这些程序，\fBdpkg\fP 会中止。
+.TP
+\fBHOME\fP
+若已设置，\fBdpkg\fP 将其作为读取用户特定配置文件的目录。
+.TP
+\fBTMPDIR\fP
+若已设置，\fBdpkg\fP 将其作为创建临时文件和目录的目录。
+.TP
+\fBSHELL\fP
+\fBdpkg\fP 在启动新的交互式 shell 或通过 shell 派生命令时执行的程序。
+.TP
+\fBPAGER\fP
+.TQ
+\fBDPKG_PAGER\fP
+\fBdpkg\fP 运行分页器时执行的程序，它以“$SHELL \-c”方式执行，
+例如显示 conffile 差异时。
+若未设置 \fBSHELL\fP，则改用“sh”。
+.sp
+\fBDPKG_PAGER\fP 会覆盖 \fBPAGER\fP 环境变量（自 dpkg 1.19.2）。
+若 \fBDPKG_PAGER\fP 或 \fBPAGER\fP 指向的程序均不存在，
+将依次尝试以下程序（自 dpkg 1.22.12）：
+默认分页器 \fBpager\fP，然后是 \fBless\fP(1)、\fBmore\fP(1)，最后是 \fBcat\fP(1)。
+.TP
+\fBDPKG_COLORS\fP
+设置颜色模式（自 dpkg 1.18.5）。
+目前接受的值有：\fBauto\fP（默认）、\fBalways\fP 和 \fBnever\fP。
+.TP
+\fBDPKG_NLS\fP
+若已设置，将用它决定是否启用本地语言支持，即国际化（i18n）支持（自 dpkg 1.22.7）。
+接受的值有：\fB0\fP 和 \fB1\fP（默认）。
+.TP
+\fBDPKG_DEBUG\fP
+以八进制值设置调试掩码（自 dpkg 1.21.10）。
+目前接受的标志见 \fB\-\-debug\fP 选项。
+.TP
+\fBDPKG_FORCE\fP
+设置强制标志（自 dpkg 1.19.5）。
+存在此变量时，不会应用任何内置的强制默认值。
+若变量存在但为空，则禁用所有强制标志。
+.TP
+\fBDPKG_ROOT\fP
+若已设置且未指定 \fB\-\-instdir\fP 或 \fB\-\-root\fP 选项，
+它将被用作文件系统根目录（自 dpkg 1.21.10）。
+.TP
+\fBDPKG_ADMINDIR\fP
+若已设置且未指定 \fB\-\-admindir\fP 或 \fB\-\-root\fP 选项，
+它将被用作 \fBdpkg\fP 管理目录（自 dpkg 1.20.0）。
+.TP
+\fBDPKG_FRONTEND_LOCKED\fP
+由软件包管理器前端设置，通知 dpkg 不要获取前端锁（自 dpkg 1.19.1）。
+.TP
+\fBDPKG_PATH_PASSWD\fP
+设置系统 \fIpasswd\fP 文件的路径名。
+该路径相对于 \fB\-\-root\fP 目录。默认为 \fI/etc/passwd\fP。
+.sp
+自 dpkg 1.22.16 起。
+.TP
+\fBDPKG_PATH_GROUP\fP
+设置系统 \fIgroup\fP 文件的路径名。
+该路径相对于 \fB\-\-root\fP 目录。默认为 \fI/etc/group\fP。
+.sp
+自 dpkg 1.22.16 起。
+.SS "内部环境"
+.TP
+\fBLESS\fP
+派生分页器时，若尚未设置，\fBdpkg\fP 将其定义为“\fB\-FRSXMQ\fP”（自 dpkg 1.19.2）。
+要改变默认行为，可预先将其设为其他值（包括空字符串），
+或将 \fBPAGER\fP 或 \fBDPKG_PAGER\fP 设为带“\fB\-+\fP”的形式来禁用特定选项，
+例如 \fBDPKG_PAGER="less \-+F"\fP。
+.TP
+\fBDPKG_ROOT\fP
+\fBdpkg\fP 在 maintainer 脚本环境中定义，指明要操作的安装（自 dpkg 1.18.5）。
+该值意图作为 maintainer 脚本所操作路径的前缀。
+正常操作时，该变量为空。
+向不同的 \fBinstdir\fP 安装软件包时，\fBdpkg\fP 通常通过 \fBchroot\fP(2)
+调用 maintainer 脚本并让此变量为空；
+但若指定了 \fB\-\-force\-script\-chrootless\fP，则跳过 \fBchroot\fP(2) 调用，
+并将此变量设为 \fBinstdir\fP（因而非空）。
+.TP
+\fBDPKG_ADMINDIR\fP
+\fBdpkg\fP 在 maintainer 脚本环境中定义，指明要使用的 \fBdpkg\fP 管理目录（自 dpkg 1.16.0）。
+该变量始终被设为当前 \fB\-\-admindir\fP 的值。
+.TP
+\fBDPKG_FORCE\fP
+\fBdpkg\fP 在子进程环境中定义，值为所有当前启用的强制选项名，以逗号分隔（自 dpkg 1.19.5）。
+.TP
+\fBDPKG_SHELL_REASON\fP
+由 \fBdpkg\fP 在因 conffile 提示而派生的、用于检查情况的 shell 中定义（自 dpkg 1.15.6）。
+当前有效值：\fBconffile-prompt\fP。
+.TP
+\fBDPKG_CONFFILE_OLD\fP
+由 \fBdpkg\fP 在因 conffile 提示而派生的、用于检查情况的 shell 中定义（自 dpkg 1.15.6）。
+包含旧 conffile 的路径。
+.TP
+\fBDPKG_CONFFILE_NEW\fP
+由 \fBdpkg\fP 在因 conffile 提示而派生的、用于检查情况的 shell 中定义（自 dpkg 1.15.6）。
+包含新 conffile 的路径。
+.TP
+\fBDPKG_HOOK_ACTION\fP
+由 \fBdpkg\fP 在执行钩子操作时派生的 shell 中定义（自 dpkg 1.15.4）。
+包含当前的 \fBdpkg\fP 操作。
+.TP
+\fBDPKG_RUNNING_VERSION\fP
+\fBdpkg\fP 在 maintainer 脚本环境中定义，值为当前运行的 \fBdpkg\fP 实例版本（自 dpkg 1.14.17）。
+.TP
+\fBDPKG_MAINTSCRIPT_PACKAGE\fP
+\fBdpkg\fP 在 maintainer 脚本环境中定义，值为正在处理的软件包名（不带架构限定）（自 dpkg 1.14.17）。
+.TP
+\fBDPKG_MAINTSCRIPT_PACKAGE_REFCOUNT\fP
+\fBdpkg\fP 在 maintainer 脚本环境中定义，值为软件包引用计数，
+即状态高于 \fBnot-installed\fP 的软件包实例数（自 dpkg 1.17.2）。
+.TP
+\fBDPKG_MAINTSCRIPT_ARCH\fP
+\fBdpkg\fP 在 maintainer 脚本环境中定义，值为软件包构建时所面向的架构（自 dpkg 1.15.4）。
+.TP
+\fBDPKG_MAINTSCRIPT_NAME\fP
+\fBdpkg\fP 在 maintainer 脚本环境中定义，值为正在运行的脚本名，
+为 \fBpreinst\fP、\fBpostinst\fP、\fBprerm\fP 或 \fBpostrm\fP 之一（自 dpkg 1.15.7）。
+.TP
+\fBDPKG_MAINTSCRIPT_DEBUG\fP
+\fBdpkg\fP 在 maintainer 脚本环境中定义，值为（\fB0\fP 或 \fB1\fP），
+表示是否对 maintainer 脚本请求了调试（用 \fB\-\-debug\fP 选项）（自 dpkg 1.18.4）。
+.SH "文件"
+.TP
+\fI/etc/dpkg/dpkg.cfg.d/[0-9a-zA-Z_-]*\fP
+配置片段文件（自 dpkg 1.15.4）。
+.TP
+\fI/etc/dpkg/dpkg.cfg\fP
+包含默认选项的配置文件。
+.TP
+\fI/var/log/dpkg.log\fP
+默认日志文件（见 \fI/etc/dpkg/dpkg.cfg\fP 和 \fB\-\-log\fP 选项）。
+.PP
+下列其他文件位于各自的默认目录，如何更改这些文件的位置见 \fB\-\-admindir\fP 选项。
+.TP
+\fI/var/lib/dpkg/available\fP
+可用软件包列表。
+.TP
+\fI/var/lib/dpkg/status\fP
+可用软件包的状态。
+该文件包含软件包是否被标记为删除、是否已安装等信息。
+更多信息见“软件包信息”一节。
+.sp
+状态文件每天备份到 \fI/var/backups\fP。
+若因文件系统故障而丢失或损坏，这会很有用。
+.PP
+二进制软件包的格式与内容见 \fBdeb\fP(5)。
+.SS "文件系统文件名"
+解包和配置期间，\fBdpkg\fP 会使用各种文件名进行备份和回滚。
+以下简述这些文件名在软件包安装期间的使用方式。
+.TP
+\fI*.dpkg-new\fP
+解包时，\fBdpkg\fP 将新的文件系统对象解包到 \fIpathname\fP\fB.dpkg-new\fP
+（已存在的目录或指向目录的符号链接例外，会被跳过）；
+完成后，在对旧对象完成备份之后，这些对象会被重命名为 \fIpathname\fP。
+.TP
+\fI*.dpkg-tmp\fP
+解包时，\fBdpkg\fP 在提取新对象后，将旧的文件系统对象备份到 \fIpathname\fP\fB.dpkg-tmp\fP。
+这些备份以如下方式完成：目录用重命名（但仅当其文件类型改变时），
+符号链接用新的符号链接副本，其他任何文件系统对象用硬链接；
+conffiles 例外，它们不备份，因为在更晚的阶段才处理。
+.sp
+需要回滚时，用这些备份恢复对象的先前内容。安装完成后它们会被自动删除。
+.TP
+\fI*.dpkg-old\fP
+配置期间安装新版本时，\fBdpkg\fP 可将之前修改过的 conffile 备份为 \fIpathname\fP\fB.dpkg-old\fP。
+.TP
+\fI*.dpkg-dist\fP
+配置期间保留旧版本时，\fBdpkg\fP 可将新的未修改 conffile 备份为 \fIpathname\fP\fB.dpkg-dist\fP。
+.SH "安全"
+.sp
+任何需要写访问数据库或文件系统的操作都被视为特权操作，可能允许提权至 root。
+这些操作绝不能委托给不受信任的用户，也不能对不受信任的软件包执行，
+否则可能获得系统的 root 访问权限。
+.sp
+某些操作（如软件包校验）可能需要 root 权限才能访问文件系统上
+因权限受限而无法访问的文件；但除此之外应正常工作，并在这种情况下给出适当消息。
+.sp
+查询操作绝不应需要 root；通过某种提权命令将其执行委托给非特权用户
+可能有安全隐患（如特权提升），例如当工具自动调用分页器时。
+.sp
+另见 \fBdpkg\-deb\fP(1) 和 \fBdpkg\-split\fP(1) 手册页中的“安全”一节。
+.SH "缺陷报告"
+.sp
+\fB\-\-no\-act\fP 提供的信息通常比有用的要少。
+.SH "示例"
+.sp
+列出与编辑器 \fBvi\fP(1) 相关的已安装软件包
+（注意 \fBdpkg-query\fP 默认不再加载 \fIavailable\fP 文件，
+应改用 \fBdpkg-query\fP 的 \fB\-\-load\-avail\fP 选项）：
+.RS
+.sp
+.nf
+ dpkg \-l *vi*
+.fi
+.RE
+.sp
+查看两个软件包在 \fI/var/lib/dpkg/available\fP 中的条目：
+.RS
+.sp
+.nf
+ dpkg \-\-print\-avail vim neovim | less
+.fi
+.RE
+.sp
+自己搜索软件包列表：
+.RS
+.sp
+.nf
+ dpkg \-\-print\-avail | less
+.fi
+.RE
+.sp
+删除已安装的 neovim 软件包：
+.RS
+.sp
+.nf
+ dpkg \-r neovim
+.fi
+.RE
+.sp
+安装软件包时，首先要在一个归档或介质光盘中找到它。
+使用基于 pool 结构的归档时，只要知道归档区域和软件包名，
+就足以推断出路径名：
+.RS
+.sp
+.nf
+ dpkg \-i /media/bdrom/pool/main/v/vim/vim_9.0.2018\-1_amd64.deb
+.fi
+.RE
+.sp
+制作软件包选择状态的本地副本：
+.RS
+.sp
+.nf
+ dpkg \-\-get\-selections >myselections
+.fi
+.RE
+.sp
+你可以把该文件传到另一台计算机，在那里用所选软件包管理器前端更新
+\fIavailable\fP 文件（详见
+<https://wiki.debian.org/Teams/Dpkg/FAQ#set\-selections>），例如：
+.RS
+.sp
+.nf
+ apt\-cache dumpavail | dpkg \-\-merge\-avail
+.fi
+.RE
+.sp
+然后这样安装：
+.RS
+.sp
+.nf
+ dpkg \-\-clear\-selections
+ dpkg \-\-set\-selections <myselections
+.fi
+.RE
+.sp
+注意这不会真正安装或删除任何东西，只是设置所请求软件包的选择状态。
+你还需要其他应用程序来实际下载并安装所请求的软件包，
+例如运行 \fBapt-get dselect-upgrade\fP。
+.sp
+通常你会发现，\fBdselect\fP(1) 提供了修改软件包选择状态的更方便方法。
+.SH "附加功能"
+.sp
+安装以下任一个软件包可获得附加功能：\fBapt\fP、\fBaptitude\fP 和 \fBdebsig-verify\fP。
+.SH "相关命令"
+.sp
+\fBaptitude\fP(8)、\fBapt\fP(8)、\fBdselect\fP(1)、\fBdpkg\-deb\fP(1)、
+\fBdpkg\-query\fP(1)、\fBdeb\fP(5)、\fBdeb\-control\fP(5)、\fBdpkg.cfg\fP(5)
+以及 \fBdpkg\-reconfigure\fP(8)。
+.SH "作者"
+.sp
+为 \fBdpkg\fP 做出贡献的人员名单见 \fI/usr/share/doc/dpkg/THANKS\fP。
+

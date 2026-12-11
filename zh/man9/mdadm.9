@@ -1,0 +1,2504 @@
+.TH MDADM "9" "2026-12-11" "mdadm v4.5" "系统管理命令"
+.SH NAME
+mdadm \- 管理 MD 设备
+.br
+又名：Linux 软件 RAID
+.SH SYNOPSIS
+.BI mdadm " [mode] <raiddevice> [options] <component\-devices>"
+.SH DESCRIPTION
+RAID 设备是由两个或多个真实块设备创建的虚拟设备。这样可以把多个设备
+（通常是磁盘或其分区）组合成单个设备，用来容纳（例如）一个文件系统。
+某些 RAID 级别包含冗余，因此能承受一定程度上的设备故障。
+.PP
+Linux 软件 RAID 设备通过 md（Multiple Devices，多设备）驱动程序实现。
+.PP
+目前 Linux 支持以下 md 设备：
+\fBLINEAR\fP、\fBRAID0\fP（条带）、\fBRAID1\fP（镜像）、\fBRAID4\fP、
+\fBRAID5\fP、\fBRAID6\fP、\fBRAID10\fP、\fBMULTIPATH\fP、\fBFAULTY\fP
+和 \fBCONTAINER\fP。
+.PP
+\fBMULTIPATH\fP
+不是软件 RAID 机制，但确实涉及多个设备：每个设备都是指向同一个物理存储
+设备的一条路径。新部署不应使用 md/multipath，因为它支持不佳且没有持续
+开发；请改用基于 Device Mapper 的 multipath-tools。md/multipath 已废弃，
+未来将移除支持。
+.PP
+.B "\fBFAULTY\fP"
+也不是真正的 RAID，只涉及一个设备。它在真实设备之上提供一层，
+可用于注入故障。它已废弃，未来将移除支持。
+.PP
+.B "\fBCONTAINER\fP"
+又有不同：它是一个被当作整体管理的设备集合，类似于连接到硬件 RAID
+控制器的设备集合。该集合可包含若干不同的 RAID 阵列，每个阵列使用集合中
+若干设备的部分（或全部）空间。例如 5 个设备组成的集合中，其中两个设备
+可整盘组成 RAID1；其余三个设备可在各自的前半部分组成 RAID5，
+在后半部分组成 RAID0。
+.PP
+使用
+.B "\fBCONTAINER\fP"
+时，只有一组元数据描述容器中的所有阵列。因此当
+.I "\fImdadm\fP"
+创建
+.B "\fBCONTAINER\fP"
+设备时，该设备仅代表元数据，其他普通阵列（RAID1 等）可在容器内创建。
+.SH MODES
+mdadm 有以下几种主要操作模式：
+.TP
+.B Assemble（装配）
+把先前创建的阵列的组件装配成活动阵列。组件可以显式给出，也可以自动搜索。
+.I "\fImdadm\fP"
+会检查这些组件是否构成一个名副其实的阵列，并可按请求调整超级块信息
+以装配一个故障阵列。
+.TP
+.B Build（构建）
+构建没有逐设备元数据（超级块）的阵列。对这类阵列，
+.I "\fImdadm\fP"
+无法区分初次创建与后续装配，也无法检查所请求的组件是否恰当。
+因此
+.B "\fBBuild\fP"
+模式只应在完全理解你在做什么的前提下使用。
+.TP
+.B Create（创建）
+创建一个带逐设备元数据（超级块）的新阵列。把适当的元数据写入每个设备，
+然后激活由这些设备组成的阵列。同时启动"resync"（重同步）过程以确保阵列
+一致（例如镜像两侧包含相同数据），但设备内容在其他方面保持不变。
+阵列创建后即可使用，无需等待初次重同步完成。
+.TP
+.B Follow 或 Monitor（跟随/监控）
+监控一个或多个 md 设备，并对任何状态变化做出响应。这只对 RAID1、4、5、6、
+10 或多路径阵列有意义，因为只有这些阵列才有值得关注的状态。RAID0 或
+Linear 永远不会出现缺失、备用或故障驱动器，因此没有可监控的内容。
+.TP
+.B Grow（增长/重塑）
+扩大（或缩小）阵列，或以其他方式重塑阵列。目前支持的增容选项包括：
+改变组件设备的活动容量、改变 Linear 与 RAID 0/1/4/5/6 的活动设备数量、
+在 RAID 级别 0、1、5、6 之间以及 0 与 10 之间转换级别、改变 RAID 0/4/5/6/10
+的 chunk 大小与布局，以及添加或移除 write-intent 位图并更改阵列的
+一致性策略。
+.TP
+.B Incremental Assembly（增量装配）
+把单个设备加入合适的阵列。如果加入该设备后阵列可运行，就启动阵列。
+这为
+.I "\fIhot-plug\fP"
+系统提供了便捷接口：每检测到一个设备，
+.I "\fImdadm\fP"
+就有机会适当地将其纳入某个阵列。可选地，传入
+.I \-\-fail
+标志时，将会把该设备从任何活动阵列中移除，而不是加入。
+.PP
+在此模式下若传给
+.I "\fImdadm\fP"
+一个
+.B "\fBCONTAINER\fP"
+，则该容器内的所有阵列都会被装配并启动。
+.TP
+.B Manage（管理）
+用于对阵列的特定组件执行操作，例如添加新备用盘和移除故障设备。
+.TP
+.B Misc（杂项）
+这是"其他所有操作"模式，支持对活动阵列的操作、对组件设备的操作
+（如擦除旧超级块）以及信息收集操作。
+.TP
+.B Auto-detect（自动检测）
+此模式不作用于特定设备或阵列，而是请求 Linux 内核激活所有被自动检测到的阵列。
+.SH OPTIONS
+.SH "用于选择模式的选项："
+.TP
+.BR \-A ", " \-\-assemble
+装配一个已存在的阵列。
+.TP
+.BR \-B ", " \-\-build
+构建一个没有超级块的旧式阵列。
+.TP
+.BR \-C ", " \-\-create
+创建一个新阵列。
+.TP
+.BR \-F ", " \-\-follow ", " \-\-monitor
+选择
+.B "\fBMonitor\fP"
+模式。
+.TP
+.BR \-G ", " \-\-grow
+改变活动阵列的容量或形态。
+.TP
+.BR \-I ", " \-\-incremental
+向合适的阵列中添加/移除单个设备，并可能启动该阵列。
+.TP
+.B \-\-auto-detect
+请求内核启动所有自动检测到的阵列。这仅在
+.I "\fImd\fP"
+被编译进内核时有效，若为模块则无效。内核自动检测的前提是：所有组件都位于
+主 MS-DOS 分区类型为
+.BR FD
+的分区中，且全部使用 v0.90 元数据。
+新部署不建议使用内核内自动检测；用
+.I "\fImdadm\fP"
+检测并装配阵列（例如在
+.I "\fIinitrd\fP"
+中）要灵活得多，应当优先采用。
+.PP
+如果在任何选项之前给出设备，或第一个选项是
+.BR \-\-add 、
+.BR \-\-re\-add 、
+.BR \-\-add\-spare 、
+.BR \-\-fail 、
+.BR \-\-remove
+或
+.BR \-\-replace
+之一，则视为 MANAGE 模式；其他任何情况都视为
+.B "\fBMisc\fP"
+模式。
+.SH "非模式特定的选项："
+.TP
+.BR \-h ", " \-\-help
+显示通用帮助信息；若在上述某个选项之后使用，则显示该模式专用的帮助信息。
+.TP
+.B \-\-help\-options
+显示关于命令行解析及一些常用选项的更详细帮助。
+.TP
+.BR \-V ", " \-\-version
+打印 mdadm 的版本信息。
+.TP
+.BR \-v ", " \-\-verbose
+对正在发生的事情输出更多信息。可使用两次以获得额外的详细输出。
+额外详细度目前只影响
+.B \-\-detail \-\-scan
+和
+.BR "\-\-examine \-\-scan" 。
+.TP
+.BR \-q ", " \-\-quiet
+避免输出纯提示性消息。使用后，
+.I "\fImdadm\fP"
+除非确有重要信息要报告，否则保持静默。
+.TP
+.BR \-f ", " \-\-force
+使某些操作更强制。该选项在不同上下文中的确切含义见各模式说明。
+.TP
+.BR \-c ", " \-\-config=
+指定配置文件或目录。若未指定，则使用默认配置文件与默认 conf.d 目录。
+详情见
+.BR mdadm.conf (5)。
+.PP
+若给出的配置文件是
+.B "\fBpartitions\fP"
+，则不读取任何内容，但
+.I "\fImdadm\fP"
+表现得如同配置文件恰好包含
+.br
+.B "    DEVICE partitions containers"
+.br
+并读取
+.B /proc/partitions
+来获得要扫描的设备列表，读取
+.B /proc/mdstat
+来获得要检查的容器列表。
+若配置文件参数为
+.B "\fBnone\fP"
+，则
+.I "\fImdadm\fP"
+表现得如同配置文件为空。
+.PP
+若给出的是目录名，则
+.I "\fImdadm\fP"
+会收集该目录中所有以
+.BR .conf
+结尾的文件，按字典序排序，然后把它们全部作为配置文件处理。
+.TP
+.BR \-s ", " \-\-scan
+从配置文件或
+.B /proc/mdstat
+扫描缺失的信息。通常该选项允许
+.I "\fImdadm\fP"
+从配置文件（参见上一选项）获取任何缺失信息（如组件设备、阵列设备、
+阵列标识和告警目标）。一个例外是 MISC 模式中使用
+.B \-\-detail
+或
+.B \-\-stop
+时，此时
+.B \-\-scan
+表示从
+.BR /proc/mdstat
+获取阵列设备列表。
+.TP
+.BR \-e ", " \-\-metadata=
+声明要使用的 RAID 元数据（超级块）格式。对
+.BR \-\-create
+默认是 1.2，其他操作默认自动推测。该默认值可被
+.BR mdadm.conf
+中
+.B "\fBCREATE\fP"
+关键字的
+.B "\fBmetadata\fP"
+值覆盖。
+.PP
+.RS
+可选值：
+.TP
+.B "0, 0.90"
+使用最初的 0.90 格式超级块。此格式将阵列限制为最多 28 个组件设备，
+并限制级别 1 及以上的组件设备最大为 2 TB。此外，若某个分区起始于 64K 边界，
+还可能出现"超级块适用于整盘还是仅适用于最后一个分区"的混淆。
+.TP
+.B "1, 1.0, 1.1, 1.2 default"
+使用新的版本 1 格式超级块。其限制更少，可方便地在字节序不同的主机间迁移，
+恢复操作可设置检查点并从中断处重启。不同子版本把超级块存放在设备的不同
+位置：1.0 在末尾，1.1 在开头，1.2 在距开头 4K 处。"1" 等价于 "1.2"
+（最常用的 1.x 格式）。"default" 等价于 "1.2"。
+.TP
+.B "\fBddf\fP"
+使用 SNIA 定义的"工业标准"DDF（Disk Data Format，磁盘数据格式）。
+DDF 已废弃，围绕它没有活跃开发。创建 DDF 阵列时会建立一个
+.B "\fBCONTAINER\fP"
+，并可在该容器中创建普通阵列。
+.TP
+.B "\fBimsm\fP"
+使用 Intel(R) Matrix Storage Manager 元数据格式。它会创建一个
+.B "\fBCONTAINER\fP"
+，管理方式与 DDF 类似，某些平台上由 option-rom 支持：
+.br
+.B https://www.intel.com/content/www/us/en/support/products/122484
+.RE
+.TP
+.B \-\-homehost=
+覆盖配置文件中的任何
+.B "\fBHOMEHOST\fP"
+设置，并提供应被视为各阵列"家"的主机标识。
+.PP
+创建阵列时，
+.B "\fBhomehost\fP"
+会被记录在元数据中。对版本 1 超级块，它作为阵列名的前缀；
+对版本 0.90 超级块，主机名 SHA1 哈希的一部分存储于 UUID 的后半部分。
+.PP
+报告阵列信息时，任何标记为给定 homehost 的阵列都会如实报告。
+.PP
+使用自动装配时，只有标记为给定 homehost 的阵列才允许使用"本地"名称
+（即不以"下划线加数字串"结尾的名称）。参见下文
+.BR "自动装配" 。
+.PP
+特殊名称 "\fBany\fP" 可用作通配符。若创建阵列时使用
+.B --homehost=any
+，则名称 "\fBany\fP" 会被存入阵列，从而可在任何主机上按同样方式装配。
+若装配时使用该选项，则阵列上记录的 homehost 会被忽略。
+.TP
+.B \-\-prefer=
+当
+.I "\fImdadm\fP"
+需要打印设备名称时，通常会在
+.B /dev
+下寻找指向该设备且最短的名称。当通过
+.B \-\-prefer
+给出某个路径组成部分时，
+.I "\fImdadm\fP"
+会优先选择包含该组成部分的更长名称。例如
+.B --prefer=by\-uuid
+会优先选择
+.B /dev
+下名为
+.BR by\-uuid
+子目录中的名称。该功能目前仅由
+.B \-\-detail
+和
+.BR \-\-monitor
+提供。
+.TP
+.B \-\-home\-cluster=
+指定 md 设备的集群名称。该 md 设备只能在名称匹配的集群上装配。
+若未提供该选项，mdadm 会尝试自动检测集群名称。
+.SH "create、build 或 grow 模式下的选项："
+.TP
+.BR \-n ", " \-\-raid\-devices=
+指定阵列中活动设备的数量。该数量加上备用设备数量（见下文）
+必须等于
+.BR \-\-create
+命令行上列出的
+.I component\-devices
+（包括 "\fBmissing\fP"）的数量。将其设为 1 多半是错误，因此要求先指定
+.B \-\-force
+才允许；设为 1 仅对 linear、multipath、RAID0 和 RAID1 允许，
+对 RAID4、RAID5 或 RAID6 则从不允许。
+.br
+该数量只能通过
+.B \-\-grow
+对 RAID1、RAID4、RAID5 和 RAID6 阵列进行修改。
+.TP
+.BR \-x ", " \-\-spare\-devices=
+指定初始阵列中备用（eXtra）设备的数量。备用盘之后也可添加和移除。
+命令行上列出的组件设备数量必须等于 RAID 设备数加上备用设备数。
+.TP
+.BR \-z ", " \-\-size=
+在 RAID 级别 1/4/5/6/10 以及使用外部元数据的 RAID 0 中，从每个驱动器
+使用的空间量（单位 KB）。它必须是 chunk 大小的整数倍，并且必须在驱动器
+末尾为 RAID 超级块留出约 128KB 空间。若指定为
+\(acmax\(ac（常见做法），则以最小驱动器（或分区）决定大小；
+此时若整组驱动器的容量差异超过百分之一，会给出警告。
+.PP
+可加后缀 “K”、“M”、“G” 或 “T”，分别表示 KB、MB、GB 或 TB。
+.PP
+有时替换驱动器会比原驱动器略小（尽管 IDEMA 标准应尽量减少这种情况），
+这种替换盘会被
+.I "\fImd\fP"
+拒绝。为防止此问题，可把初始容量设得略小于较小设备，使其仍大于任何替换盘。
+.PP
+该选项可与
+.B \-\-create
+一起用，以确定阵列的初始容量。对外部元数据，可用于卷，但不能用于容器本身。
+为
+.B RAID 0
+设置初始容量仅在使用外部元数据时有效。
+.PP
+该值也可通过
+.B \-\-grow
+对 RAID 级别 1/4/5/6/10 设置，但 DDF 阵列可能不支持。
+RAID 0 阵列容量不可更改。若阵列创建时容量小于当前活动驱动器，
+可通过
+.BR \-\-grow
+使用额外空间。也可将容量给出为
+.B "\fBmax\fP"
+，表示选择能容纳于当前所有驱动器的最大容量。
+.PP
+在缩小阵列容量之前（使用
+.B "\-\-grow \-\-size="
+），应先确认该空间已不被需要。若设备上存放文件系统，
+需要先缩小文件系统以占用更少空间。
+.PP
+缩小阵列容量后，应检查设备中存储的数据是否仍可访问。
+若设备上存放文件系统，至少需要对该文件系统运行"fsck"。
+若发现问题，可再用一次
+.B "\-\-grow \-\-size="
+命令把阵列调回且无数据损失。
+.TP
+.BR \-Z ", " \-\-array\-size=
+仅在
+.B \-\-grow
+时有意义，且其效果不持久：阵列停止并重启后将恢复默认阵列容量。
+.PP
+设置阵列容量会使访问数据的程序看到更小的阵列。这在把阵列重塑为更小形态
+之前尤为重要。由于重塑不可逆，而用
+.B \-\-array-size
+设置容量可逆，因此必须在减少阵列设备数之前先适当缩小阵列容量。
+.PP
+缩小阵列容量之前，应先确认该空间已不被需要。若设备上存放文件系统，
+需要先缩小文件系统以占用更少空间。
+.PP
+缩小阵列容量后，应检查设备中存储的数据是否仍可访问。
+若设备上存放文件系统，至少需要对该文件系统运行"fsck"。
+若发现问题，可再用一次
+.B "\-\-grow \-\-array\-size="
+命令把阵列调回且无数据损失。
+.PP
+可加后缀 “K”、“M”、“G” 或 “T”，分别表示 KB、MB、GB 或 TB。
+取值为
+.B "\fBmax\fP"
+时，把阵列的表观容量恢复为实际可用空间量。
+.PP
+集群阵列目前尚不支持该参数。
+.TP
+.BR \-c ", " \-\-chunk=
+指定 chunk 大小（单位 KB）。创建阵列时默认 512KB；为兼容早期版本，
+构建无持久元数据的阵列时默认 64KB。该选项仅对 RAID0、RAID4、RAID5、
+RAID6 和 RAID10 有意义。
+.PP
+RAID4、RAID5、RAID6 和 RAID10 要求 chunk 大小为 2 的幂，最小为 4KB。
+.PP
+可加后缀 “K”、“M”、“G” 或 “T”，分别表示 KB、MB、GB 或 TB。
+.TP
+.B \-\-rounding=
+指定 Linear 阵列的取整因子。每个组件的容量会向下取整到该值的整数倍。
+它虽然与
+.B \-\-chunk
+同义，但强调其 Linear 与其他 RAID 级别含义的不同。默认 0K（即不取整）。
+.TP
+.BR \-l ", " \-\-level=
+设置 RAID 级别。与
+.BR \-\-create
+一起用时，可选值为：linear、raid0、0、stripe、raid1、1、mirror、raid4、4、
+raid5、5、raid6、6、raid10、10、multipath、mp、faulty、container，
+其中显然有些是同义词。
+.PP
+当请求
+.B "\fBCONTAINER\fP"
+元数据类型时，只允许
+.B "\fBcontainer\fP"
+级别，且无需显式给出。
+.PP
+与
+.BR \-\-build
+一起用时，只有 linear、stripe、raid0、0、raid1、multipath、mp 和 faulty 有效。
+.PP
+可与
+.B \-\-grow
+一起用，在某些情况下改变 RAID 级别。参见下文"级别变更"。
+.TP
+.BR \-p ", " \-\-layout=
+该选项配置 RAID5、RAID6 和 RAID10 阵列数据布局的细节，并控制
+.I "\fIfaulty\fP"
+的故障模式。也可用于规避 RAID0 的内核缺陷，但一般无需显式使用。
+.PP
+RAID5 的奇偶校验块布局可为以下之一：
+.BR left\-asymmetric 、
+.BR left\-symmetric 、
+.BR right\-asymmetric 、
+.BR right\-symmetric 、
+.BR la 、
+.BR ra 、
+.BR ls 、
+.BR rs 。
+默认为
+.BR left\-symmetric 。
+.PP
+通过选择
+.BR parity\-first
+或
+.BR parity\-last
+，也可让 RAID5 使用类似 RAID4 的布局。
+.PP
+RAID5 还有一些与 DDF 兼容的布局：
+.BR ddf\-zero\-restart 、
+.BR ddf\-N\-restart
+和
+.BR ddf\-N\-continue 。
+.PP
+这些布局同样适用于 RAID6。此外还有 4 种用于在 RAID5 与 RAID6 之间转换的
+中间阶段布局，它们在前 N\-1 个设备上的布局与相应 RAID5 布局相同，
+并在最后一个设备上存放 “Q” 校验（RAID6 使用的第二个校验块）。
+这些布局是：
+.BR left\-symmetric\-6 、
+.BR right\-symmetric\-6 、
+.BR left\-asymmetric\-6 、
+.BR right\-asymmetric\-6
+和
+.BR parity\-first\-6 。
+.PP
+为
+.I "\fIfaulty\fP"
+级别设置故障模式时，选项有：
+.BR write\-transient 、
+.BR wt 、
+.BR read\-transient 、
+.BR rt 、
+.BR write\-persistent 、
+.BR wp 、
+.BR read\-persistent 、
+.BR rp 、
+.BR write\-all 、
+.BR read\-fixable 、
+.BR rf 、
+.BR clear 、
+.BR flush 、
+.BR none 。
+每种故障模式后可跟一个数字，作为两次故障产生之间的周期。不带数字时，
+故障在第一个相关请求上产生一次；带数字时，故障在该数量的请求之后产生，
+并在每个周期到期时持续产生。
+.PP
+通过使用
+.B \-\-grow
+选项设置后续故障模式，可使多种故障模式同时生效。
+.PP
+"clear" 或 "none" 会移除任何待处理或周期性的故障模式，
+"flush" 会清除任何持久性故障。
+.PP
+RAID10 的布局选项是 “n”、“o” 或 “f” 后跟一个表示每个数据块副本数的小数字，
+默认为 “n2”。支持的选项如下：
+.TP
+.I "\fIn\fP"
+表示"近"（near）副本：同一数据块的多个副本位于不同设备上的相近偏移处。
+.TP
+.I "\fIo\fP"
+表示"偏移"（offset）副本：不在条带内复制 chunk，而是整体复制条带，
+但错开一个设备，使重复块位于不同设备上。因此一个块的后续副本位于
+下一个驱动器、再往下移一个 chunk。
+.TP
+.I "\fIf\fP"
+表示"远"（far）副本（多个副本的偏移差异很大）。
+关于"近"、"偏移"和"远"的更多细节见 md(4)。
+.PP
+至于每个数据块的副本数，2 为常规值，3 也可能有用。该数字最多等于阵列中的
+设备数，且不必能整除设备数（例如设备数为奇数的阵列使用 “n2” 布局完全合法）。
+.PP
+Linux 3.14 引入的一个缺陷使得"各设备容量不同的"RAID0 阵列开始使用不同的
+布局，这可能导致数据损坏。自 Linux 5.4（以及收到回溯补丁的各稳定版）起，
+除非显式设置布局，否则内核将不接受此类阵列。布局可设为
+.RB \(aq \fIoriginal\fP \(aq
+或
+.RB \(aq \fIalternate\fP \(aq。
+创建新阵列时，
+.I "\fImdadm\fP"
+默认选择
+.RB \(aq \fIoriginal\fP \(aq，
+因此通常无需设置布局。为
+.RB ' original '
+或
+.RB ' alternate '
+创建的阵列不会被 5.4 之前（未打补丁）的内核识别。
+若要在较旧内核上使用各设备容量不同的 RAID0 阵列，可将布局设为
+.RB ' dangerous '：
+它将使用当前运行内核所支持的布局，因此从 3.14 之前的内核切换到较新内核时，
+阵列上的数据可能损坏。
+.PP
+阵列在 RAID5 与 RAID6 之间转换时会使用一种中间 RAID6 布局，
+其中第二个校验块（Q）始终位于最后一个设备上。要把 RAID5 转换为 RAID6
+并保持这种新布局（无需重新条带化），可使用
+.BR \-\-layout=preserve ，
+它会尽量避免任何重新条带化。
+.PP
+与此相反的是
+.BR \-\-layout=normalise ，
+它会把非标准 RAID6 布局改为更标准的排布。
+.TP
+.BR \-\-parity=
+与
+.B \-\-layout
+相同（这也是
+.BR \-p
+中 p 的由来）。
+.TP
+.BR \-b ", " \-\-bitmap=
+指定如何存储 write-intent 位图。支持以下取值：
+.TP
+.B "\fBinternal\fP"
+位图与元数据一起存放在阵列上，因而会复制到所有设备。
+.TP
+.B "\fBclustered\fP"
+为集群环境创建阵列。按
+.B \-\-nodes
+参数定义的每个节点各创建一个位图，并存放在内部。
+.TP
+.B "\fBnone\fP"
+创建不带位图的阵列，或移除现存的位图（grow 模式）。
+.TP
+.B \-\-bitmap\-chunk=
+设置位图的 chunk 大小。每一位对应那么多 KB 的存储空间。
+对
+.B "\fBinternal\fP"
+位图，chunk 大小默认 64MB，必要时会更大以便把位图放入可用空间。
+.PP
+可加后缀 “K”、“M”、“G” 或 “T”，分别表示 KB、MB、GB 或 TB。
+.TP
+.BR \-W ", " \-\-write\-mostly
+在
+.BR \-\-build 、
+.BR \-\-create
+或
+.B \-\-add
+命令中随后列出的设备将被标记为 “write\-mostly”。仅对 RAID1 有效，
+表示 “md” 驱动会尽可能避免从这些设备读取。这在通过慢速链路做镜像时很有用。
+.TP
+.B \-\-write\-behind=
+指定启用 write-behind 模式（仅对 RAID1 有效）。若给出参数，
+则设置允许的最大未完成写请求数，默认值 256。使用 write-behind 模式必须要有
+write-intent 位图，且 write-behind 只对标记为
+.I write\-mostly
+的驱动器尝试。
+.TP
+.B \-\-failfast
+在
+.BR \-\-create
+或
+.B \-\-add
+命令中随后列出的设备将被标记为 “failfast”。仅对 RAID1 和 RAID10 有效。
+发往这些设备的 IO 请求会被鼓励尽快失败，而不是因错误处理导致长时间延迟；
+此外也不会尝试修复这些设备上的读错误。
+.PP
+若阵列降级到 “failfast” 设备成为唯一可用设备，则 “failfast” 标志将被忽略，
+宁可延长延迟也要避免彻底失效。
+.PP
+“failfast” 标志适用于真正故障概率低、但有时会因内部维护功能造成不可接受延迟的
+存储阵列。
+.TP
+.B \-\-assume\-clean
+告知
+.I "\fImdadm\fP"
+阵列此前已存在且已知是干净的。这在从重大故障中恢复时很有用，
+因为可以确信除非实际写入阵列，否则不会有数据受到影响。也可在创建 RAID1 或
+RAID10 时用来避免初始重同步，不过这种做法虽然通常安全，但并不推荐；
+只有确实清楚自己在做什么时才使用。
+.IP
+若将要加入新阵列的设备在创建前已被填零，操作者便知道阵列实际上是干净的。
+若确实如此（例如运行过 badblocks 之后），可用该参数把操作者所知的事实告诉 mdadm。
+.IP
+当用
+.B "\-\-grow \-\-size="
+把阵列扩容时，新空间通常按创建时的同样方式对整个阵列重同步。
+.B \-\-assume\-clean
+可与该命令一起用，以避免自动重同步。
+.TP
+.B \-\-write\-zeroes
+创建阵列时，向所有块设备发送写零请求。这应能把所有磁盘的数据区清零，
+从而无需初始同步；若成功，效果等同于指定了
+.B \-\-assume\-clean
+.IP
+该选项面向具备硬件清零卸载能力的设备，但即便如此，大容量磁盘的清零仍可能
+花费数分钟。因此清零前后都会打印消息，且各磁盘并行清零。
+.IP
+该选项仅对 --create 有意义。
+.TP
+.B \-\-backup\-file=
+当用
+.B \-\-grow
+在无备用设备可用的情况下增加 RAID5 或 RAID6 的 raid 设备数，或在缩小、改变
+RAID 级别或布局时，需要该选项。参见下文 GROW MODE 部分的
+"RAID\-DEVICES CHANGES"。文件必须存放在另一设备上，
+不能存放在正在重塑的 RAID 阵列上。
+.TP
+.B \-\-data\-offset=
+使用 1.x 元数据的阵列可在设备开头与阵列数据开头之间留出间隙，
+用于存放各种元数据。数据开头称为
+.IR data\-offset 。
+通常会自动计算适当的数据偏移，但显式设置也可能有用，
+例如在重建一个最初由不同版本
+.I "\fImdadm\fP"
+（计算了不同偏移）创建的阵列时。
+.PP
+显式设置偏移会覆盖默认值。给出的值单位为 KB，
+除非使用后缀 “K”、“M”、“G” 或 “T” 明确表示 KB、MB、GB 或 TB。
+.PP
+.B \-\-data\-offset
+也可与
+.B --grow
+一起用于某些 RAID 级别（最初是 RAID10），以便在重塑过程中改变
+data\-offset。改变数据偏移时无需备份文件，因为偏移差可用于提供同样的功能。
+.PP
+当新偏移早于旧偏移时，阵列设备数不能减少；当新偏移晚于旧偏移时，
+阵列设备数不能增加。
+.PP
+创建阵列时，
+.B \-\-data\-offset
+可指定为
+.BR variable 。
+此时每个成员设备的名称后应附加一个以冒号分隔的偏移量。
+这样就能精确重建数据偏移各不相同的阵列
+（使用不同版本
+.I "\fImdadm\fP"
+添加不同设备时可能出现这种情况）。
+.TP
+.BR \-N ", " \-\-name=
+为阵列设置
+.B "\fBname\fP"
+（名称），不能超过 32 个字符。使用 v1 元数据创建阵列或创建外部阵列时有效。
+.PP
+若需要名称但未指定，则取正在创建的设备名的基本名。参见
+.BR "设备名称" 。
+.TP
+.BR \-R ", " \-\-run
+坚持要求
+.I "\fImdadm\fP"
+运行该阵列，即使某些组件看起来在另一阵列或文件系统中处于活动状态。
+通常
+.I "\fImdadm\fP"
+会在把这类组件纳入阵列前要求确认，该选项会抑制这一询问。
+.TP
+.BR \-f ", " \-\-force
+坚持要求
+.I "\fImdadm\fP"
+不加询问地接受所指定的几何结构和布局。通常
+.I "\fImdadm\fP"
+不允许创建只有一个设备的阵列，并会尝试创建带一个缺失驱动器的 RAID5 阵列
+（这样初始重同步更快）。使用
+.BR \-\-force
+后，
+.I "\fImdadm\fP"
+将不再如此自作聪明。
+.TP
+.BR \-o ", " \-\-readonly
+以
+.B 只读
+方式而非通常的读写方式启动阵列。不允许向阵列写入，也不会启动重同步、
+恢复或重塑。适用于 Create、Assemble、Manage 和 Misc 模式。
+.TP
+.BR \-a ", " "\-\-add"
+该选项可在 Grow 模式的两种情况下使用。
+.PP
+若目标阵列是 Linear 阵列，则
+.B \-\-add
+可用于向阵列添加一个或多个设备，它们会直接拼接在阵列末尾。
+一旦添加，这些设备便无法移除。
+.PP
+若正使用
+.B \-\-raid\-disks
+选项增加阵列设备数，则
+.B \-\-add
+可用于添加一些额外设备以纳入阵列。多数情况下不需要这样做，
+因为额外设备可以先作为备用盘加入，然后再改变 raid 磁盘数。
+但对于 RAID0，无法添加备用盘，因此要增加 RAID0 的设备数，
+必须在同一条命令中设置新的设备数并添加新设备。
+.TP
+.B \-\-nodes
+仅在为集群环境创建阵列时有效。它指定同时使用该设备的最大集群节点数，
+若未指定则默认为 4。
+.TP
+.B \-\-write\-journal
+为 RAID\-4/5/6 阵列指定日志设备。日志设备应为寿命合理的 SSD。
+.TP
+.BR \-k ", " \-\-consistency\-policy=
+指定阵列在意外关机时如何保持一致性。仅与带冗余的 RAID 级别相关。
+目前支持的选项有：
+.RS
+.TP
+.B "\fBresync\fP"
+在非正常关机后启动阵列时执行完整重同步，并重新生成全部冗余。
+.TP
+.B "\fBbitmap\fP"
+借助 write-intent 位图进行重同步。使用
+.BR \-\-bitmap
+时会隐式选择。
+.TP
+.B "\fBjournal\fP"
+对 RAID 级别 4/5/6，使用日志设备记录事务并在非正常关机后重放。
+使用
+.BR \-\-write\-journal
+时会隐式选择。
+.TP
+.B "\fBppl\fP"
+仅对 RAID5，使用部分奇偶校验日志（Partial Parity Log）堵住写洞并免除重同步。
+PPL 存储在 RAID 成员驱动器的元数据区域中，无需额外日志盘。
+.PP
+可与 --grow 一起，在某些情况下改变活动阵列的一致性策略。
+参见下文"一致性策略变更"。
+.RE
+.TP
+.B \-\-logical\-block\-size=
+该选项只能在 Create 模式且元数据版本为 1.x 时使用。若创建时成员磁盘的 LBS
+值混合（512 和 4K），阵列默认使用 4K 作为其 LBS。然而若移除 4K 磁盘并重启
+系统，阵列的 LBS 将退回 512。若阵列的 LBS 为 512，则无法向阵列添加 4K LBS 的磁盘。
+.PP
+一般而言，为阵列选择较大的 LBS 是有益的，但可能带来写放大。
+阵列 LBS 越大，发往每个成员磁盘的写入越大。因此用户应评估实际工作负载并
+相应选择合适的 LBS。
+.PP
+用户应根据自身使用场景设置该选项，选择最符合需求的 LBS 值。
+.SH "assemble 模式下的选项："
+.TP
+.BR \-u ", " \-\-uuid=
+要装配的阵列的 uuid。不具有该 uuid 的设备将被排除。
+.TP
+.BR \-m ", " \-\-super\-minor=
+阵列创建时所对应的设备次设备号。不具有该次设备号的设备将被排除。
+若以 /dev/md1 创建阵列，则所有超级块都会记录次设备号 1，
+即使之后以 /dev/md2 装配该阵列也是如此。
+.PP
+为
+.B \-\-super\-minor
+给出字面值 "dev" 时，
+.I "\fImdadm\fP"
+会使用正在装配的 md 设备的次设备号。例如装配
+.BR /dev/md0
+时，
+.B \-\-super\-minor=dev
+会查找次设备号为 0 的超级块。
+.B \-\-super\-minor
+仅对 v0.90 元数据相关，通常不应使用；使用
+.B \-\-uuid
+要安全得多。
+.TP
+.BR \-N ", " \-\-name=
+指定要装配的阵列名称，不能超过 32 个字符。它必须是创建阵列时指定的名字，
+并且要么与超级块中存储的名称完全一致，要么与在给定名称前加上当前
+.I "\fIhomehost\fP"
+后的名称一致。
+.TP
+.BR \-f ", " \-\-force
+即使某些设备上的元数据看起来已过期也装配该阵列。若
+.I "\fImdadm\fP"
+找不到足够可用的设备来启动阵列，但找到一些被记录为已故障的设备，
+就会把这些设备标记为可用以便启动阵列。这仅对原生（native）元数据有效；
+对外部元数据，它允许启动脏的降级 RAID 4、5、6 阵列。
+需要
+.B \-\-force
+才能启动的阵列可能含有损坏数据，请谨慎使用。
+.TP
+.BR \-R ", " \-\-run
+即使给出的驱动器少于阵列上次活动时的数量也尝试启动阵列。
+通常若未找到所有预期驱动器且未使用
+.B \-\-scan
+，阵列会被装配但不被启动。使用
+.B \-\-run
+时会无论如何尝试启动。
+.TP
+.B \-\-no\-degraded
+这是
+.B \-\-run
+的反面：除非所有预期驱动器都在，否则禁止启动阵列。它仅与
+.B \-\-scan
+配合时才有需要，可用于设备物理连接不如你期望的可靠的情况。
+.TP
+.BR \-\-backup\-file=
+若在重塑阵列（例如改变设备数或 chunk 大小）时使用了
+.B \-\-backup\-file
+，且系统在关键区段内崩溃，那么必须把同一个
+.B \-\-backup\-file
+提供给
+.B \-\-assemble
+，以便恢复可能损坏的数据并完成重塑。
+.TP
+.BR \-\-invalid\-backup
+若因任何原因找不到上一选项所需的文件，可给出一个空文件并附带该选项，
+以表明备份文件无效。此时崩溃时正在重排的数据可能无法恢复，
+但阵列的其余部分仍可能被挽救。只有在无法恢复备份文件时才应将该选项作为最后手段。
+.TP
+.BR \-U ", " \-\-update=
+在装配阵列的同时更新每个设备上的超级块。提供给该标志的参数可为以下之一：
+.BR summaries 、
+.BR uuid 、
+.BR name 、
+.BR nodes 、
+.BR homehost 、
+.BR home\-cluster 、
+.BR resync 、
+.BR byteorder 、
+.BR devicesize 、
+.BR no\-bitmap 、
+.BR bbl 、
+.BR no\-bbl 、
+.BR ppl 、
+.BR no\-ppl 、
+.BR layout\-original 、
+.BR layout\-alternate 、
+.BR layout\-unspecified 、
+.BR metadata
+或
+.BR super\-minor 。
+.PP
+.B super\-minor
+选项会把每个超级块上的
+.B preferred minor
+（首选次设备号）字段更新为正在装配的阵列的次设备号。若
+.B \-\-examine
+报告的 "Preferred Minor" 与
+.B \-\-detail
+不同，这会很有用。某些情况下内核驱动会自动执行该更新，
+特别是对带冗余的阵列（RAID 级别 1 及以上）的第一次写入时。
+.PP
+.B "\fBuuid\fP"
+选项会改变阵列的 uuid。若同时用
+.B \-\-uuid
+给出了 UUID，则该 UUID 作为新 UUID，且
+.B 不会
+被用来帮助识别阵列中的设备；若未给出
+.B \-\-uuid
+，则随机选择一个 UUID。
+.PP
+.B "\fBname\fP"
+选项会改变超级块中存储的阵列
+.I "\fIname\fP"
+（名称），仅版本 1 超级块支持。
+.PP
+.B "\fBnodes\fP"
+选项会改变位图超级块中存储的阵列
+.I "\fInodes\fP"
+（节点数），仅对集群环境有效。
+.PP
+.B "\fBhomehost\fP"
+选项会改变超级块中记录的
+.I "\fIhomehost\fP"
+。对版本 0 超级块，这等同于更新 UUID；对版本 1 超级块，这意味着更新名称。
+.PP
+.B home\-cluster
+选项会改变超级块与位图中记录的集群名称，仅对集群环境有效。
+.PP
+.B "\fBresync\fP"
+选项会把阵列标记为
+.I 脏
+（dirty），意味着阵列中的任何冗余（例如 RAID5 的校验、RAID1 的副本）
+可能不正确。这将使 RAID 系统执行一次"重同步"以保证所有冗余信息正确。
+.PP
+.B "\fBbyteorder\fP"
+选项允许在不同字节序的机器之间迁移阵列，例如从 Sparc 或某些 MIPS 等
+大端机迁移到小端 x86_64 机器。迁移后首次装配该阵列时，给出
+.B "\-\-update=byteorder"
+会使
+.I "\fImdadm\fP"
+预期超级块字节序被反转，并在装配前纠正该顺序。仅对原始（版本 0.90）超级块有效。
+.PP
+.B "\fBsummaries\fP"
+选项会纠正超级块中的汇总信息，即全部、可用、活动、故障和备用设备的计数。
+.PP
+.B "\fBdevicesize\fP"
+选项很少用得上。它仅适用于版本 1.1 和 1.2 元数据（元数据位于设备开头），
+且只在组件设备容量发生变化（通常是变大）时有用。版本 1 元数据记录了设备中
+可用于存储数据的容量，因此若版本 1.1 或 1.2 阵列中的某设备变大，
+元数据仍可见，但额外空间不可见。此时用
+.B \-\-update=devicesize
+装配阵列可能有用：它会使
+.I "\fImdadm\fP"
+确定每个设备的最大可用空间并更新元数据中的相应字段。
+.PP
+.B "\fBmetadata\fP"
+选项仅对 v0.90 元数据阵列有效，会将其转换为 v1.0 元数据。阵列必须不是脏的
+（即不需要同步），且不能有 write-intent 位图。
+.PP
+旧元数据仍会留在设备上，但会比新元数据显得更旧，因而通常会被忽略。
+通过给
+.B \-\-zero\-superblock
+传入适当的
+.B \-\-metadata=
+选项，可删除旧元数据（或新元数据本身）。
+.PP
+.B no\-bitmap
+选项可在阵列的内部位图以某种方式损坏、导致常规装配失败时使用，
+它会使任何内部位图被忽略。
+.PP
+.B "\fBbbl\fP"
+选项会在每个设备上为坏块列表保留空间。该空间为 4K，
+位于超级块与数据之间任何可用空间末尾附近。
+.PP
+.B no\-bbl
+选项会移除为坏块列表保留的空间。若坏块列表中已有条目，此操作会失败，
+因为删除列表可能导致数据损坏。
+.PP
+.B "\fBppl\fP"
+选项会为 RAID5 阵列启用 PPL 并在每个设备上为其保留空间。
+数据与超级块之间必须有足够空闲空间，且不能使用 write-intent 位图或日志。
+.PP
+.B no\-ppl
+选项会禁用超级块中的 PPL。
+.PP
+.B layout\-original
+和
+.B layout\-alternate
+选项针对 Linux 5.4 之前使用过的、各设备容量不均的 RAID0 阵列。
+若该阵列曾在 Linux 3.13 或更早内核上使用，则在新内核上装配前必须给出
+.B \-\-update=layout\-original
+；若阵列是在 Linux 3.14 至 Linux 5.3 的内核上创建和使用的，
+则必须给出
+.B \-\-update=layout\-alternate
+。这只需给出一次，之后装配阵列会正常进行。更多信息见
+.IR md (4)。
+.PP
+.B layout\-unspecified
+选项会撤销
+.B layout\-orignal
+或
+.B layout\-alternate
+的效果，使阵列能再次用于 Linux 5.3 之前的内核。使用该选项须格外谨慎。
+.SH "Manage 模式下的选项："
+.TP
+.BR \-t ", " \-\-test
+除非发生更严重的错误，
+.I "\fImdadm\fP"
+将在阵列没有任何变化时以状态 2 退出，至少有一处变化时以 0 退出。
+当使用
+.BR missing 、
+.B "\fBdetached\fP"
+或
+.B "\fBfaulty\fP"
+之类的间接说明符请求对阵列执行操作时，这很有用。
+.B \-\-test
+会在这些说明符没有匹配到任何对象时报告失败。
+.TP
+.BR \-a ", " \-\-add
+热添加所列设备。若某个设备看起来最近属于该阵列（可能已故障或被移除），
+则按下一点所述重新添加该设备。若失败或该设备从未属于该阵列，
+则将其作为热备用添加；若阵列已降级，会立即在其上开始重建数据。
+.PP
+注意该选项及以下选项仅对带冗余的阵列有意义，不适用于 RAID0 或 Linear。
+.TP
+.B \-\-re\-add
+重新添加此前从阵列中移除的设备。若设备上的元数据显示它是阵列成员，
+且其所占槽位仍然空着，则该设备会回到阵列中的同一位置。
+这通常需要恢复该设备的数据；但根据设备上的事件计数，恢复可能只需恢复
+write-intent 位图标记的部分，甚至完全无需恢复。
+.PP
+用于没有元数据的阵列（即用
+.BR \-\-build
+构建的阵列）时，将假定基于位图的恢复足以使设备与阵列完全一致。
+.PP
+.B \-\-re\-add
+还可与
+.BR \-\-update=devicesize 、
+.BR \-\-update=bbl
+或
+.BR \-\-update=no\-bbl
+一起用，其用途见 Assemble 模式中相应选项的说明。
+.PP
+若给出的设备名为
+.B "\fBmissing\fP"
+，则
+.I "\fImdadm\fP"
+会尝试找出任何看起来应属于该阵列却不在阵列中的设备，并尝试重新添加
+所有此类设备。
+.PP
+若给出的设备名为
+.B "\fBfaulty\fP"
+，则
+.I "\fImdadm\fP"
+会找出阵列中所有标记为
+.BR faulty
+的设备，将其移除并立即尝试重新添加。若你确信故障原因已排除，这会很有用。
+.TP
+.B \-\-add\-spare
+以备用盘方式添加设备。它类似
+.B \-\-add
+，区别是不会先尝试
+.B \-\-re\-add
+；即使该设备看起来像是最近的阵列成员，也会作为备用盘加入。
+.TP
+.BR \-r ", " \-\-remove
+移除所列设备。它们必须不是活动状态的，即应为故障或备用设备。
+.PP
+除了设备文件名（如
+.BR /dev/sda1 ）外，还可向
+.BR \-\-remove
+给出
+.BR failed 、
+.B "\fBdetached\fP"
+以及
+.B "\fBset-A\fP"
+之类的名称。前者会导致移除所有故障设备；后者会导致移除任何不再连接到系统的设备
+（即 “open” 返回
+.BR ENXIO ）；第三种会移除下文
+.BR \-\-fail
+所述的某个集合。
+.TP
+.BR \-f ", " \-\-fail
+把所列设备标记为故障。除了设备文件名外，还可给出
+.B "\fBdetached\fP"
+或
+.B set\-A
+之类的集合名。前者会把任何已从系统断开的设备标记为故障，之后即可移除。
+.PP
+对于副本数能整除设备数的 RAID10 阵列，可把设备概念上划分为若干集合，
+每个集合包含阵列上一份完整数据。有时 RAID10 阵列会被配置成让这些集合
+位于不同控制器上；此时向
+.BR \-\-fail
+给出
+.B set\-A
+或
+.B set\-B
+之类的名称，可使某个集合中的所有设备都变为故障。
+.BR \-\-detail
+会报告相应的集合名称。
+.TP
+.BR \-\-set\-faulty
+与
+.BR \-\-fail
+相同。
+.TP
+.B \-\-replace
+把所列设备标记为需要替换。一旦有备用盘可用，就重建它并替换被标记的设备。
+这类似于把设备标记为故障，但该设备在恢复过程中仍继续服务，
+以增强抵御多重故障的能力。替换过程结束后，被替换的设备会被标记为故障。
+.TP
+.B \-\-with
+可跟在
+.B \-\-replace
+设备列表之后。
+.B \-\-with
+之后列出的设备会被优先用于替换
+.BR \-\-replace
+之后列出的设备，这些设备必须已是阵列中的备用设备。
+.TP
+.BR \-\-write\-mostly
+随后添加或重新添加的设备将设置 “write\-mostly” 标志。仅对 RAID1 有效，
+表示 “md” 驱动会尽可能避免从这些设备读取。
+.TP
+.BR \-\-readwrite
+随后添加或重新添加的设备将清除 “write\-mostly” 标志。
+.TP
+.BR \-\-cluster\-confirm
+确认设备存在。这是响应集群中某节点发出的 --add 请求而发出的。
+当节点添加设备时，它向集群中所有节点发送消息以查找带有某 UUID 的设备，
+这体现为一条带有待添加设备 UUID 与槽位号的 udev 通知。
+接收节点必须以 --cluster\-confirm 应答该消息。
+若找到设备，参数为 <slot>:<devicename>，否则为 <slot>:missing。
+.TP
+.BR \-\-add\-journal
+向现有阵列添加日志，或为丢失日志设备的 RAID\-4/5/6 阵列重建日志。
+为避免打断正在进行的写操作，--add\-journal 只对处于只读（Read\-Only）状态的阵列有效。
+.TP
+.BR \-\-failfast
+随后添加或重新添加的设备将设置 “failfast” 标志。仅对 RAID1 和 RAID10 有效，
+表示 “md” 驱动会尽可能避免错误处理时的长时间超时。
+.TP
+.BR \-\-nofailfast
+随后重新添加的设备将不带 “failfast” 标志重新添加。
+.PP
+这些选项都要求所列的第一个设备是要操作的目标阵列，其余为要添加、移除、
+标记为故障等的组件设备。可以为不同设备指定多种操作，例如：
+.br
+.B "mdadm /dev/md0 \-\-add /dev/sda1 \-\-fail /dev/sdb1 \-\-remove /dev/sdb1"
+.br
+每个操作作用于其后列出的所有设备，直到下一个操作为止。
+.PP
+若阵列使用 write-intent 位图，则可移除的设备可以重新添加，
+而不必完整重建，只需更新该设备被移除以来发生变化的数据块。
+对带持久元数据（超级块）的阵列，这会自动进行；对用
+.B \-\-build
+创建的阵列，需要告诉
+.BR \-\-re\-add
+该设备是最近移除的。
+.PP
+只有不在活动使用的设备（即备用或故障设备）才能从阵列中移除。
+要移除活动设备，必须先将其标记为
+.B faulty。
+.SH "Misc 模式下的选项："
+.TP
+.BR \-Q ", " \-\-query
+检查设备（1）是否为 md 设备，（2）是否为某个 md 阵列的组件，并给出所发现的信息。
+.TP
+.BR \-D ", " \-\-detail
+打印一个或多个 md 设备的详细信息。
+.TP
+.BR \-\-detail\-platform
+针对给定元数据格式，打印平台 RAID 能力（固件/硬件拓扑）的详细信息。
+若不带参数，mdadm 会扫描所有控制器以查找其能力；否则只查看由参数指定的控制器，
+参数为绝对文件路径或链接，例如
+.IR /sys/devices/pci0000:00/0000:00:1f.2 。
+.TP
+.BR \-Y ", " \-\-export
+与
+.BR \-\-detail 、
+.BR \-\-detail-platform 、
+.B \-\-examine
+或
+.B \-\-incremental
+一起用时，输出将格式化为
+.B key=value
+对，便于导入环境变量。
+.PP
+与
+.B \-\-incremental
+一起用时，值
+.B "\fBMD_STARTED\fP"
+表示阵列是否已启动
+.RB （ yes ）
+或未启动，后者还可能说明原因
+.RB （ unsafe 、
+.RB nothing 、
+.BR no ）。
+值
+.B "\fBMD_FOREIGN\fP"
+表示阵列是否预期位于本主机
+.RB （ no ），
+或似乎来自他处
+.RB （ yes ）。
+.TP
+.BR \-E ", " \-\-examine
+打印指定设备上存储的元数据内容。注意
+.B \-\-examine
+与
+.BR \-\-detail
+的区别：
+.B \-\-examine
+作用于作为阵列组件的设备，而
+.B \-\-detail
+作用于当前处于活动状态的整个阵列。
+.TP
+.BR \-X ", " \-\-examine\-bitmap
+报告关于位图的信息。参数为阵列组件。注意在阵列设备（如
+.BR /dev/md0 ）
+上运行它并不会报告该阵列的位图。
+.TP
+.BR \-\-examine\-badblocks
+若配置了坏块列表，则列出设备上记录的坏块。目前只有
+.B 1.x
+和
+.B "\fBIMSM\fP"
+元数据支持坏块列表。
+.TP
+.BI \-\-dump= directory
+.TP
+.BI \-\-restore= directory
+保存所列设备的元数据，或把元数据恢复到所列设备。
+.TP
+.BR \-R ", " \-\-run
+启动部分装配的阵列。若
+.B \-\-assemble
+没有找到足够设备完整启动阵列，可能只会部分装配。如有需要，随后可用
+.B \-\-run
+以降级模式启动阵列。
+.TP
+.BR \-S ", " \-\-stop
+停用阵列，释放所有资源。
+.TP
+.BR \-o ", " \-\-readonly
+把阵列标记为只读。
+.TP
+.BR \-w ", " \-\-readwrite
+把阵列标记为可读写。
+.TP
+.B \-\-zero\-superblock
+若设备含有有效的 md 超级块，则把该块覆写为零。配合
+.B \-\-force
+使用时，即使超级块所在位置的块看起来无效也会被覆写。
+.PP
+.B 注意：
+对集群 RAID 调用 \-\-zero\-superblock 时要小心。执行前确保该阵列没有被其他
+集群节点使用或装配。
+.TP
+.B \-\-kill\-subarray=
+若设备是容器，且 \-\-kill\-subarray 的参数指定容器中某个非活动的子阵列，
+则删除该子阵列。删除全部子阵列会在驱动器上留下"空容器"或备用超级块；
+要彻底移除超级块，参见
+.B \-\-zero\-superblock
+。注意某些格式依赖子阵列索引来生成 UUID，若该操作会改变活动子阵列的 UUID，
+则命令会失败。
+.TP
+.B \-\-update\-subarray=
+若设备是容器，且 \-\-update\-subarray 的参数指定容器中某个子阵列，
+则尝试更新该子阵列中给定的超级块字段。详见下文
+.B MISC 模式
+部分。
+.TP
+.BR \-t ", " \-\-test
+与
+.BR \-\-detail
+一起用时，
+.I "\fImdadm\fP"
+的退出状态将反映设备状态。详见下文
+.B MISC 模式
+部分。
+.TP
+.BR \-W ", " \-\-wait
+对每个给定的 md 设备，等待其重同步、恢复或重塑活动结束后再返回。
+若确实对所列每个设备都进行了等待，
+.I "\fImdadm\fP"
+返回成功，否则返回失败。
+.TP
+.BR \-\-wait\-clean
+对每个给定的 md 设备，或（若给出
+.B \-\-scan
+）对 /proc/mdstat 中的每个设备，安排阵列尽快被标记为干净。
+若阵列使用外部元数据且等待成功，
+.I "\fImdadm\fP"
+返回成功。对原生阵列，由于内核在关机时处理"脏到干净"的状态转变，
+该命令会立即返回。若安全模式处理被禁用，则不执行任何操作。
+.TP
+.B \-\-action=
+把所给所有 md 设备的 "sync_action" 设为
+.BR idle 、
+.BR frozen 、
+.B check 、
+.B "\fBrepair\fP"
+之一。设为
+.B "\fBidle\fP"
+会中止当前正在执行的操作（某些操作会自动重启）；
+设为
+.B "\fBfrozen\fP"
+会中止当前操作并确保不会有其他操作自动启动。
+.PP
+.B "\fBcheck\fP"
+和
+.B "\fBrepair\fP"
+的细节可在
+.IR md (4)
+的
+.BR "SCRUBBING AND MISMATCHES"
+一节找到。
+.TP
+.BR \-\-udev\-rules=
+为处理热插拔裸设备生成 udev 规则到指定文件。
+需配合
+.IR /etc/mdadm.conf
+（或 /etc/mdadm/mdadm.conf）中定义的 POLICY 使用。
+.PP
+关于 POLICY 的更多细节与用法示例见
+.BR mdadm.conf (5)。
+.SH "增量装配模式下的选项："
+.TP
+.BR \-\-rebuild\-map ", " \-r
+重建映射文件
+.RB （ /run/mdadm/map ），
+.I "\fImdadm\fP"
+用它帮助跟踪当前正在装配的阵列。
+.TP
+.BR \-\-run ", " \-R
+一旦有最少数量设备可用就启动装配完成的阵列，而不是等所有预期设备到齐。
+.TP
+.BR \-\-scan ", " \-s
+仅与
+.B \-R
+一起才有意义：扫描
+.B "\fBmap\fP"
+文件中正在增量装配的阵列，并尝试启动其中尚未启动的阵列。
+.TP
+.BR \-\-fail ", " \-f
+允许热插拔系统移除已完全从内核消失的设备。它会先把该设备置为故障，
+再从其所属于的任何阵列中移除。给出的设备名应为内核设备名（如 "sda"），
+而非
+.IR /dev
+中的名称。
+.TP
+.BR \-\-path=
+仅与 \-\-fail 一起使用。给出的 “path” 会被记录，以便同一位置出现新设备时
+能被自动加入同一阵列。这样若一个无元数据的新设备出现在指定路径，
+即可自动替换故障设备。该选项通常只由
+.I "\fIudev\fP"
+脚本设置。
+.SH "监控模式下的选项："
+.TP
+.BR \-m ", " \-\-mail
+给出发送告警的邮件地址。可在
+.B "\fBmdadm.conf\fP"
+中以 MAILADDR 配置。
+.TP
+.BR \-p ", " \-\-program ", " \-\-alert
+给出在检测到事件时运行的程序。可在
+.B "\fBmdadm.conf\fP"
+中以 PROGRAM 配置。
+.TP
+.BR \-y ", " \-\-syslog
+使所有事件都通过 “syslog” 报告。消息的设施（facility）为 “daemon”，
+优先级各不相同。
+.TP
+.BR \-d ", " \-\-delay
+给出以秒为单位的延迟，默认 60 秒。
+.I "\fImdadm\fP"
+轮询 md 阵列后，若无事件发生，会等待这么多秒再轮询。
+可在
+.B "\fBmdadm.conf\fP"
+中以 MONITORDELAY 配置。
+.TP
+.BR \-r ", " \-\-increment
+给出百分比递增步长。
+.I "\fImdadm\fP"
+会按给定百分比步长生成 RebuildNN 事件。
+.TP
+.BR \-f ", " \-\-daemonise
+若
+.I "\fImdadm\fP"
+决定要监控，则告诉它作为后台守护进程运行：fork 并在子进程中运行，
+与终端断开，子进程的进程号写到标准输出。这与
+.B \-\-scan
+配合很有用——只有在配置文件中找到邮件地址或告警程序时才会继续监控。
+.TP
+.BR \-i ", " \-\-pid\-file
+当
+.I "\fImdadm\fP"
+以守护进程模式运行时，把守护进程的 pid 写入指定文件，
+而不是打印到标准输出。
+.TP
+.BR \-1 ", " \-\-oneshot
+只检查阵列一次。这会生成
+.B "\fBNewArray\fP"
+事件，更重要的是会生成
+.B "\fBDegradedArray\fP"
+和
+.B "\fBSparesMissing\fP"
+事件。从 cron 脚本中运行
+.br
+.B "   mdadm \-\-monitor \-\-scan \-1"
+.br
+可确保对任何降级阵列进行定期通知。
+.TP
+.BR \-t ", " \-\-test
+在启动时为找到的每个阵列生成
+.B "\fBTestMessage\fP"
+告警。该告警会被邮寄并传给告警程序，可用于测试告警消息能否成功送达。
+.TP
+.BR \-\-no\-sharing
+禁止在阵列之间转移备用盘的功能。只允许一个以
+.B \-\-scan
+启动且未带该标志的监控进程，否则两个进程可能相互干扰。
+.SH "ASSEMBLE 模式"
+.HP 12
+用法：
+.br
+.B mdadm \-\-assemble
+.I md\-device options\-and\-component\-devices...
+.HP 12
+用法：
+.br
+.B mdadm \-\-assemble \-\-scan
+.I md\-devices\-and\-options...
+.HP 12
+用法：
+.br
+.B mdadm \-\-assemble \-\-scan
+.I "\fIoptions...\fP"
+.PP
+这种用法从现有组件装配一个或多个 RAID 阵列。对每个阵列，mdadm 需要知道
+md 设备、阵列标识和组件设备数量，这些可通过多种方式获得。
+.PP
+在第一种用法（不带
+.BR \-\-scan ）
+中，第一个给出的设备是 md 设备。在第二种用法中，所列所有设备都被当作 md
+设备并尝试装配。在第三种用法（未列任何设备）中，装配配置文件中列出的所有
+md 设备；若配置文件未描述任何阵列，则装配可在未使用设备上找到的任何阵列。
+.PP
+若只列出一个设备但未给出
+.B \-\-scan
+，则
+.I "\fImdadm\fP"
+表现得如同给出了
+.B \-\-scan
+，并从配置文件提取标识信息。
+.PP
+标识可通过
+.B \-\-uuid
+选项、
+.B \-\-name
+选项或
+.B \-\-super\-minor
+选项给出，也可从配置文件中的 md 设备记录取得，或从命令行上所列第一个组件设备的
+超级块取得。设备可在
+.B \-\-assemble
+命令行上给出，也可在配置文件中给出。只有 md 超级块包含正确标识的设备才会被
+考虑用于任何阵列。
+.PP
+配置文件只有在通过
+.B \-\-config
+显式指定或通过（可能是隐式的）
+.BR \-\-scan
+请求时才会使用；后一种情况使用默认配置文件。详见
+.BR mdadm.conf (5)。
+.PP
+若未给出
+.B \-\-scan
+，则配置文件只用于查找 md 阵列的标识。
+.PP
+通常阵列在装配后被启动。但若未给出
+.B \-\-scan
+且并未列出所有预期驱动器，则阵列不会被启动（以防用法错误）。
+要在这种情况下坚持启动阵列（对 RAID1、4、5、6、10 可能有效），请给出
+.B \-\-run
+标志。
+.PP
+若
+.I "\fIudev\fP"
+处于活动状态，
+.I "\fImdadm\fP"
+不会在
+.B /dev
+中创建任何条目，而交由
+.IR udev
+处理；它会在
+.B /run/mdadm/map
+中记录信息，使
+.I "\fIudev\fP"
+能选择正确的名称。
+若
+.I "\fImdadm\fP"
+检测到 udev 未配置，它会自己在
+.B /dev
+中创建设备。
+.SS "自动装配"
+当
+.B \-\-assemble
+与
+.B \-\-scan
+一起使用且未列设备时，
+.I "\fImdadm\fP"
+会先尝试装配配置文件中列出的所有阵列。
+.PP
+若配置文件中未列出阵列（除标记为
+.BR <ignore>
+的以外），它会在可用设备中查找可能的阵列并尝试装配所发现的一切。
+标记为属于给定 homehost 的阵列会被正常装配和启动；明显不属于本主机的阵列
+会被赋予预期不与任何本地设备冲突的名称，并以 "read-auto" 模式启动，
+即在向阵列写入之前不会向任何设备写入，即自动重同步等会被推迟。
+.PP
+若
+.I "\fImdadm\fP"
+找到一组看起来应构成阵列的一致设备，且超级块标记为属于给定 home 主机，
+它会自动选择一个设备名并尝试装配该阵列。若阵列使用版本 0.90 元数据，
+则用超级块中记录的
+.B "\fBminor\fP"
+（次设备号）在
+.B /dev/md/
+下创建名称，例如
+.BR /dev/md/3 。
+若阵列使用版本 1 元数据，则用超级块中的
+.B "\fBname\fP"
+（名称）同样在
+.B /dev/md/
+下创建名称（名称会先去掉 “host” 前缀）。
+.PP
+该行为可由
+.I "\fImdadm.conf\fP"
+配置文件中的
+.I "\fIAUTO\fP"
+行修改。该行可指明特定元数据类型应被或不应被自动装配。
+若发现某阵列未列于
+.I "\fImdadm.conf\fP"
+且其元数据格式被
+.I "\fIAUTO\fP"
+行所禁止，则它不会被装配。
+.I "\fIAUTO\fP"
+行也可要求装配识别为属于本 homehost 的所有阵列，无论其元数据类型如何。详见
+.IR mdadm.conf (5)。
+.PP
+注意：自动装配不能用于装配和激活某些正在重塑的阵列。
+特别是由于无法给出
+.B backup\-file
+，任何需要备份文件才能继续的重塑都无法由自动装配启动。
+正在扩充设备数且已通过关键区段的阵列可用自动装配。
+.SH "BUILD 模式"
+.HP 12
+用法：
+.br
+.B mdadm \-\-build
+.I md\-device
+.BI \-\-chunk= X
+.BI \-\-level= Y
+.BI \-\-raid\-devices= Z
+.I "\fIdevices\fP"
+.PP
+该用法类似
+.BR \-\-create
+，区别在于它创建无超级块的阵列。对这类阵列，初次创建与后续装配之间没有区别，
+只是第二次时希望你那里有有用的数据。
+.PP
+级别可以为 raid0、linear、raid1、raid10、multipath 或 faulty，或它们的同义词。
+必须列出所有设备，阵列完成后即被启动。对级别 raid1 或 raid10，通常适合使用
+.B \-\-assume\-clean。
+.SH "CREATE 模式"
+.HP 12
+用法：
+.br
+.B mdadm \-\-create
+.I md\-device
+.BI \-\-chunk= X
+.BI \-\-level= Y
+.BI \-\-raid\-devices= Z
+.I "\fIdevices\fP"
+.PP
+该用法将初始化一个新的 md 阵列，把一些设备与它关联并激活该阵列。
+.PP
+.I md\-device
+是新设备，可以是标准名称或自选名称，详见
+.BR "设备名称" 。
+.PP
+运行
+.I "mdadm \-\-create"
+时，指定的设备通常尚不存在，而会在阵列激活后由
+.I "\fIudev\fP"
+创建。
+.PP
+md 设备名最大长度为 32 个字符。不同元数据类型有更严格的限制
+（如 IMSM 只允许 16 个字符）。因此长名称可能被截断或拒绝，取决于元数据策略。
+.PP
+添加设备时，会检查它们是否含有 RAID 超级块或文件系统，还会检查设备容量差异是否
+超过 1%。
+.PP
+若发现任何不一致，阵列不会自动运行，不过
+.B \-\-run
+可以覆盖这一谨慎处理。
+.PP
+要创建某些设备缺失的"降级"阵列，只需在设备名位置给出单词 "\fBmissing\fP"，
+.I "\fImdadm\fP"
+会把阵列中相应槽位留空。对 RAID4 或 RAID5 阵列，最多一个槽位可为
+"\fBmissing\fP"；对 RAID6 阵列最多两个。对 RAID1 阵列，只需给出一个真实设备，
+其余均可为 "\fBmissing\fP"。
+.PP
+创建 RAID5 阵列时，
+.I "\fImdadm\fP"
+会自动创建一个多一个备用盘的降级阵列。这是因为把备用盘构建进降级阵列通常
+比在非降级但不干净的阵列上重同步校验更快。该特性可用
+.B \-\-force
+选项覆盖。
+.PP
+创建基于分区的阵列时，若
+.I "\fImdadm\fP"
+使用版本 1.x 元数据，分区类型应设为
+.B 0xDA
+（非 fs-data）。这种类型选择更精确，因为使用任何其他类型（RAID 自动检测 0xFD
+或 GNU/Linux 分区 0x83）时，在通过 Live CD 进行阵列恢复时可能出现问题。
+.PP
+新阵列通常会被分配一个几乎必然唯一的随机 128 位 UUID。若有特殊需要，可通过
+.B \-\-uuid=
+选项为阵列选择 UUID。请注意，创建两个 UUID 相同的阵列必将酿成灾难。
+另外，创建 v0.90 阵列时使用
+.B \-\-uuid=
+会静默覆盖任何
+.B \-\-homehost=
+设置。
+.PP
+会为位图预留空间，以便之后用
+.B "\-\-grow \-\-bitmap=internal"
+添加。
+.PP
+若元数据类型支持（目前只有 1.x 与 IMSM 元数据），将分配空间存放坏块列表，
+从而允许记录数量适中的坏块，使驱动器在仅部分可用的情况下继续服务。
+.PP
+在
+.B "\fBCONTAINER\fP"
+中创建阵列时，可以给
+.I "\fImdadm\fP"
+列出要使用的设备，也可只给容器名称。前者可控制容器中使用哪些设备构成阵列，
+后者让
+.I "\fImdadm\fP"
+根据剩余可用空间自动选择设备。
+.PP
+与
+.B \-\-create
+一起有效的通用管理选项有：
+.TP
+.B \-\-run
+即使某些设备看起来可能正在使用，也坚持运行阵列。
+.TP
+.B \-\-readonly
+以只读模式启动阵列。
+.SH "MANAGE 模式"
+.HP 12
+用法：
+.br
+.B "\fBmdadm\fP"
+.I "\fIdevice\fP"
+.I options... devices...
+.PP
+该用法可对阵列中的各个设备执行故障、移除或添加操作，可以在一条命令中执行
+多个操作。例如：
+.br
+.B "  mdadm /dev/md0 \-f /dev/hda1 \-r /dev/hda1 \-a /dev/hda1"
+.br
+会先把
+.B /dev/hda1
+在
+.B /dev/md0
+中标记为故障，然后将其从阵列中移除，最后作为备用盘重新加入。
+不过，一条命令只能影响一个 md 阵列。
+.PP
+向活动阵列添加设备时，mdadm 会检查设备上的元数据是否表明它最近属于该阵列。
+若有，则尝试"重新添加"该设备。若自设备移除以来没有变化，或阵列有 write-intent
+位图记录了这些变化，则设备会立即成为阵列的完整成员，位图中记录的差异将被解决。
+.SH "MISC 模式"
+.HP 12
+用法：
+.br
+.B "\fBmdadm\fP"
+.I options ...
+.I devices ...
+.PP
+MISC 模式包含若干针对不同设备的不同操作。这些操作是：
+.TP
+.B \-\-query
+检查设备（1）是否为活动 md 阵列，（2）是否为 md 阵列的组件，并报告所发现的信息。
+.TP
+.B \-\-detail
+设备应是活动 md 设备，
+.B "\fBmdadm\fP"
+将显示阵列的详细描述。
+.B \-\-brief
+或
+.B \-\-scan
+会使输出不那么详细，且格式适合放入
+.BR mdadm.conf 。
+.I "\fImdadm\fP"
+的退出状态通常为 0，除非它未能取得关于设备的有效信息；
+但若给出
+.B \-\-test
+选项，则退出状态如下：
+.RS
+.TP
+.B 0
+阵列工作正常。
+.TP
+.B 1
+阵列至少有一个设备故障。
+.TP
+.B 2
+阵列为多个设备故障而不可用。
+.TP
+.B 4
+尝试获取设备信息时出错。
+.RE
+.TP
+.B \-\-detail\-platform
+打印平台 RAID 能力（固件/硬件拓扑）的详细信息。若用
+.B \-e
+或
+.B \-\-metadata=
+指定元数据，则返回状态如下：
+.RS
+.TP
+.B 0
+元数据已成功枚举本系统上的平台组件
+.TP
+.B 1
+元数据与平台无关
+.TP
+.B 2
+元数据未能找到本系统上的平台组件
+.RE
+.TP
+.B \-\-update\-subarray=
+若设备是容器，且 \-\-update\-subarray 的参数指定容器中某个子阵列，
+则尝试更新该子阵列中给定的超级块字段。与在装配模式下更新阵列类似，
+要更新的字段由
+.B \-U
+或
+.B \-\-update=
+选项选择。支持的选项有
+.BR name 、
+.BR ppl 、
+.BR no\-ppl 、
+.BR bitmap
+和
+.BR no\-bitmap 。
+.PP
+.B "\fBname\fP"
+选项更新元数据中的子阵列名称，不能超过 32 个字符。成功后新值在下次装配时生效。
+.PP
+.B "\fBppl\fP"
+和
+.B no\-ppl
+选项在元数据中启用和禁用 PPL，目前仅 IMSM 子阵列支持。
+.PP
+.B "\fBbitmap\fP"
+和
+.B no\-bitmap
+选项在元数据中启用和禁用 write-intent 位图，目前仅 IMSM 子阵列支持。
+.TP
+.B \-\-examine
+设备应是 md 阵列的组件。
+.I "\fImdadm\fP"
+会读取设备的 md 超级块并显示其内容。若给出
+.B \-\-brief
+或
+.B \-\-scan
+，则属于同一阵列的多个组件设备会被归组，并以适合放入
+.BR mdadm.conf
+的单一条目报告。
+.PP
+只给出
+.B \-\-scan
+而不列设备时，将检查配置文件中列出的所有设备。
+.TP
+.BI \-\-dump= directory
+若设备含有 RAID 元数据，则在该目录中创建一个文件并把元数据写入其中。
+文件与设备同大小，元数据写到与设备内相同的位置；但文件是"稀疏"的，
+只有含元数据的块会被分配，因此总占用空间很小。
+.PP
+目录中使用的文件名是设备的基名。此外，若
+.I /dev/disk/by-id
+中有指向该设备的链接，则会依据这些
+.I "\fIby-id\fP"
+名称在目录中创建指向该文件的硬链接。
+.PP
+可列出多个设备，其元数据都会存放到同一目录中。
+.TP
+.BI \-\-restore= directory
+这是
+.BR \-\-dump
+的逆操作。
+.I "\fImdadm\fP"
+会在目录中查找名称与给定设备相匹配的文件并从中恢复元数据。
+优先匹配
+.I /dev/disk/by-id
+中的名称，不过若其中两个指向不同文件，
+.I "\fImdadm\fP"
+不会在两者中选择，而是中止操作。
+.PP
+若给出的是文件名而非目录，则
+.I "\fImdadm\fP"
+会从该文件恢复到单个设备——前提是文件大小与设备相符且文件包含有效元数据。
+.TP
+.B \-\-stop
+设备应是活动 md 阵列，只要当前未被使用，就会被停用。
+.TP
+.B \-\-run
+这会完全激活部分装配的 md 阵列。
+.TP
+.B \-\-readonly
+只要活动阵列当前未被使用，就把它标记为只读。
+.TP
+.B \-\-readwrite
+把
+.B "\fBreadonly\fP"
+（只读）阵列改回读写。
+.TP
+.B \-\-scan
+除
+.BR \-\-examine
+之外的所有操作，使用
+.B \-\-scan
+时都会作用于
+.BR /proc/mdstat
+中列出的所有阵列。对
+.BR \-\-examine ，
+.B \-\-scan
+会检查配置文件中列出的所有设备。
+.TP
+.BR \-b ", " \-\-brief
+减少输出，与
+.B \-\-detail
+和
+.BR \-\-examine
+一起使用。与
+.B \-\-verbose
+一起用时给出中等详细程度。
+.SH "MONITOR 模式"
+.HP 12
+用法：
+.br
+.B mdadm \-\-monitor
+.I options... devices...
+.PP
+监控选项可在两种模式下工作：
+.IP \(bu 4
+系统范围模式：依据
+.B /proc/mdstat
+跟随所有 md 设备；
+.IP \(bu 4
+仅跟随命令行中指定的 MD 设备。
+.PP
+.B \-\-scan
+表示系统范围模式，使
+.I "\fImonitor\fP"
+跟踪
+.B /proc/mdstat
+中出现的所有 md 设备。若未设置，则至少要指定一个设备。
+.PP
+监控用法使
+.I "\fImdadm\fP"
+定期轮询若干 md 阵列并报告所发现的任何事件。
+.PP
+两种模式下，只要存在定义了要跟随的带冗余活动阵列，
+.I "\fImonitor\fP"
+就会持续工作（对
+.B \-\-scan
+而言，每个阵列都被跟随）。
+.PP
+除报告事件外，若两个阵列处于同一
+.B "\fBspare-group\fP"
+或
+.B "\fBdomain\fP"
+中，且目标阵列有故障驱动器而无备用盘，
+.I "\fImdadm\fP"
+可能会把一个备用盘从一个阵列移到另一个阵列。
+.PP
+监控阵列的结果是生成事件。这些事件会传给单独的程序（若指定），
+并可能邮寄给给定的电子邮件地址。
+.PP
+把事件传给程序时，每个事件运行一次程序，并传入 2 或 3 个命令行参数：
+第一个是事件名称（见下文），第二个是受影响的 md 设备名称，
+第三个是相关设备名称（如已故障的组件设备，若相关）。
+.PP
+若给出
+.B \-\-scan
+，则必须在命令行或配置文件中指定
+.B 程序
+或
+.B 邮件
+地址，两者都没有时
+.I "\fImdadm\fP"
+不会监控任何东西。对直接在命令行中给出、未指定
+.B 程序
+或
+.B 邮件
+的设备，每个事件都报告到
+.BR stdout 。
+.PP
+注意：在通过 systemd 管理 mdadm 监控的系统上，应存在 mdmonitor.service。
+该服务旨在作为阵列监控的主要方案，以系统范围模式运行，由 udev 在满足启动条件时
+启动（例如存在
+.B "\fBmdadm.conf\fP"
+且必要的配置参数已设置）。只要存在活动的冗余 RAID 阵列就会保持运行，
+否则停止。用户应自定义
+.B "\fBmdadm.conf\fP"
+中的 MAILADDR 以接收邮件通知，MONITORDELAY、MAILFROM 和 PROGRAM 为可选。
+这些选项的详细说明见
+.BR mdadm.conf (5)。
+可使用 systemctl status mdmonitor.service 查看状态或判断是否需要补充配置。
+.PP
+不同的事件如下：
+.RS 4
+.TP
+.B "\fBDeviceDisappeared\fP"
+此前已配置的 md 阵列似乎不再处于配置状态。（syslog 优先级：Critical）
+.PP
+若
+.I "\fImdadm\fP"
+被要求监控 RAID0 或 Linear 阵列，它会报告
+.B "\fBDeviceDisappeared\fP"
+并附带额外信息
+.BR Wrong-Level 。
+这是因为 RAID0 和 Linear 不支持被监控的 device-failed、hot-spare 和 resync 操作。
+.TP
+.B "\fBRebuildStarted\fP"
+md 阵列开始重建（例如恢复、重同步、重塑、检查、修复）。
+（syslog 优先级：Warning）
+.TP
+.BI Rebuild NN
+.I "\fINN\fP"
+是两位数（如 05、48），表示重建已达到总进度的该百分比。事件从 0 开始按固定
+步长生成，步长可通过命令行选项指定（默认 20）。（syslog 优先级：Warning）
+.TP
+.B "\fBRebuildFinished\fP"
+正在重建的 md 阵列不再重建，无论是正常完成还是被中止。（syslog 优先级：Warning）
+.TP
+.B "\fBFail\fP"
+阵列的某个活动组件设备已被标记为故障。（syslog 优先级：Critical）
+.TP
+.B "\fBFailSpare\fP"
+用于替换故障设备、正在重建的备用组件设备失败了。（syslog 优先级：Critical）
+.TP
+.B "\fBSpareActive\fP"
+用于替换故障设备、正在重建的备用组件设备已成功重建并变为活动状态。
+（syslog 优先级：Info）
+.TP
+.B "\fBNewArray\fP"
+在
+.B /proc/mdstat
+文件中发现了新的 md 阵列。（syslog 优先级：Info）
+.TP
+.B "\fBDegradedArray\fP"
+新发现的阵列似乎处于降级状态。当
+.I "\fImdadm\fP"
+发现导致降级的驱动器故障时不会生成该消息，
+只有当
+.I "\fImdadm\fP"
+首次看到某阵列并发现其已降级时才会生成。（syslog 优先级：Critical）
+.TP
+.B "\fBMoveSpare\fP"
+备用盘已从一个
+.B "\fBspare-group\fP"
+或
+.B "\fBdomain\fP"
+中的某阵列移到另一个阵列，以便替换故障驱动器。（syslog 优先级：Info）
+.TP
+.B "\fBSparesMissing\fP"
+若通过配置文件告知
+.I "\fImdadm\fP"
+某阵列应有特定数量的备用设备，而
+.I "\fImdadm\fP"
+首次看到该阵列时检测到备用设备少于此数量，就会报告
+.B "\fBSparesMissing\fP"
+消息。（syslog 优先级：Warning）
+.TP
+.B "\fBTestMessage\fP"
+启动时找到了阵列，且给出了
+.B \-\-test
+标志。（syslog 优先级：Info）
+.RE
+.PP
+只有
+.B Fail 、
+.B FailSpare 、
+.B DegradedArray 、
+.B "\fBSparesMissing\fP"
+和
+.B "\fBTestMessage\fP"
+会发送邮件。所有事件都会运行程序。程序运行时带两个或三个参数：
+事件名称、阵列设备，以及可能的第二个设备。
+.PP
+每个事件都关联一个阵列设备（如
+.BR /dev/md1 ）
+以及可能的第二个设备。对
+.BR Fail 、
+.BR FailSpare
+和
+.BR SpareActive ，
+第二个设备是相关的组件设备；对
+.BR MoveSpare ，
+第二个设备是备用盘移出的那个阵列。
+.PP
+要使
+.I "\fImdadm\fP"
+能在阵列间转移备用盘，不同阵列需标注相同的
+.B "\fBspare-group\fP"
+，或者容许备用盘通过配置文件中匹配的 POLICY 域迁移。
+.B "\fBspare-group\fP"
+名称可为任意字符串，只需不同备用组使用不同名称。
+.PP
+当
+.I "\fImdadm\fP"
+检测到备用组中某阵列的活动设备少于完整阵列所需且没有备用设备时，
+它会在同一备用组中寻找另一个驱动器齐全且有备用盘的阵列，然后尝试从第二个
+阵列移除该备用盘并添加到第一个阵列。若移除成功但添加失败，则会把它放回原阵列。
+.PP
+若降级阵列没有定义备用组，
+.I "\fImdadm\fP"
+会查看
+.B "\fBmdadm.conf\fP"
+中 POLICY 行指定的备用盘迁移规则，若找到匹配的备用盘，则按上述类似步骤处理。
+.SH "GROW 模式"
+GROW 模式用于改变活动阵列的大小或形状。
+.PP
+支持以下变更：
+.IP \(bu 4
+改变 RAID1、RAID4、RAID5 和 RAID6 的 "size"（大小）属性。
+.IP \(bu 4
+增加或减少 RAID0、RAID1、RAID4、RAID5 和 RAID6 的 "raid\-devices" 属性。
+.IP \(bu 4
+改变 RAID0、RAID4、RAID5、RAID6 和 RAID10 的块大小与布局。
+.IP \(bu 4
+在 RAID1 与 RAID5 之间、RAID5 与 RAID6 之间、RAID0、RAID4 与 RAID5 之间、
+以及 RAID0 与 RAID10（near-2 模式）之间转换。
+.IP \(bu 4
+为支持 write-intent 位图的阵列添加或移除该位图。
+.IP \(bu 4
+改变阵列的一致性策略。
+.PP
+目前对容器使用 GROW 仅支持 Intel 的 IMSM 容器格式。可以增加容器中的设备数
+（会影响容器中所有阵列），也可以在容器支持的级别之间转换容器中的阵列，
+且转换须为上述所列之一。
+.PP
+注意：
+.IP \(bu 4
+Intel 的原生检查点不使用
+.B --backup-file
+选项，且对装配特性透明。
+.IP \(bu 4
+grow 过程中不支持 IMSM 元数据在 Windows(R) 与 Linux 系统之间漫游。
+.IP \(bu 4
+扩充 raid0 设备时，新组件磁盘大小（或外部备份大小）应大于
+LCM(old, new) * chunk-size * 2，其中 LCM() 是组件磁盘新旧数量的最小公倍数，
+"* 2" 源于 mdadm 最多只使用备用设备一半空间作为备份。
+.SS "大小变更"
+通常阵列创建时 "size" 取自最小的那块驱动器。若阵列中所有小驱动器随时间推移
+陆续被更大的驱动器替换，你可能会得到一个只用到很小一部分容量的大容量阵列。
+在这种情况下，用 GROW 模式改变 "size" 即可开始使用额外空间。若以这种方式
+增大 size，会启动重同步过程以确保阵列新部分被同步。
+.PP
+请注意，阵列大小变化时，存储在其中的文件系统不会自动扩张或缩小来占用或
+让出空间。扩容后必须显式告知文件系统使用额外空间；缩容则必须在缩小阵列
+.B 之前
+先缩小文件系统。
+.PP
+另外，阵列存在活动位图时无法改变大小。若阵列有位图，必须先移除位图才能改变
+大小；变更完成后再创建新位图。
+.SS "设备数变更"
+RAID1 阵列可使用 1 块及以上的任意数量设备（虽然 1 块用处不大）。有时你可能
+希望增加或减少活动设备数，注意这与改变非活动设备数的热插拔不同。
+.PP
+减少 RAID1 阵列设备数时，要从阵列中移除的槽位必须已经空出，即原槽位中的
+设备必须已被标记故障并移除。
+.PP
+增加设备数时，现有的任何热备用盘都会立即被激活。
+.PP
+改变 RAID5 或 RAID6 的活动设备数要费力得多：阵列中每个块都需要被读出并写回
+新位置。Linux 内核可以安全地增减 RAID5 与 RAID6 的设备数，包括重启被中断的
+reshaping。
+.PP
+Linux 内核可以把 RAID0 转换为 RAID4 或 RAID5。
+.I "\fImdadm\fP"
+利用该功能以及向 RAID4 添加设备的能力，从而支持向 RAID0 添加设备。收到该请求时，
+.I "\fImdadm\fP"
+会先把 RAID0 转换为 RAID4，加入所需磁盘并执行 reshaping，再把 RAID4 转回 RAID0。
+.PP
+减少设备数时阵列大小也会减小。若阵列中有数据，可能被破坏且不可逆，因此应
+先把阵列上的文件系统缩小到新大小之内。为防止事故，
+.I "\fImdadm\fP"
+要求先用
+.BR "mdadm --grow --array-size"
+缩小阵列大小。这是可逆的变更，只是让阵列尾部不可访问，之后可先检查数据完整性，
+再请求不可逆的设备数缩减。
+.PP
+在 RAID5 或 RAID6 上迁移最前面几个条带时，无法让磁盘上的数据完全一致且
+抗崩溃。为提供所需的安全性，mdadm 在重塑这一"关键区段"期间禁用对阵列的写入，
+并对该区段中的数据进行备份。对扩容，备份可存放在阵列的任何备用设备中；
+也可存放于
+.B \-\-backup\-file
+选项指定的单独文件；而对缩容、RAID 级别变更和布局变更则必须指定该选项。
+若使用了该选项且系统确实在关键期崩溃，必须把同一文件传给
+.B \-\-assemble
+以恢复备份并重新装配阵列。缩容时重塑从尾部向开头进行，因此"关键区段"位于
+重塑的末尾。
+.SS "级别变更"
+任何阵列的 RAID 级别变更都是瞬时完成的。但在 RAID5 转 RAID6 的情况下，
+需要 RAID6 数据采用非标准布局；而在 RAID6 转 RAID5 时，必须先具备该非标准
+布局才能完成转换。所以虽然级别切换是瞬时的，伴随的布局变更可能耗时很长。
+此时需要
+.B \-\-backup\-file
+。若阵列没有同时扩容或缩容，即阵列大小保持不变（例如把 3 盘 RAID5 重塑为
+4 盘 RAID6），备份文件不仅用于"关键区段"，还会在整个重塑操作期间使用，
+详见下文"块大小与布局变更"。
+.SS "块大小与布局变更"
+不同时改变设备数而改变块大小或布局，意味着要在原地重写所有块。为确保崩溃时
+不丢数据，这类变更必须提供
+.B --backup-file
+。阵列的小段数据在重排时会被复制到备份文件中。这意味着所有数据都要复制两次，
+一次到备份、一次到阵列上的新布局，因此这类重塑会非常慢。
+.PP
+若重塑因任何原因被中断，必须把该备份文件提供给
+.B "mdadm --assemble"
+才能重新装配阵列。因此该文件不能存放在正在重塑的设备上。
+.SS "位图变更"
+可以为活动阵列添加或移除 write-intent 位图。
+.SS "一致性策略变更"
+在 Grow 模式下使用
+.B \-\-consistency\-policy
+选项可改变活动阵列的一致性策略。目前仅对
+.B "\fBppl\fP"
+和
+.B "\fBresync\fP"
+策略有效，可用于启用或禁用 RAID5 部分奇偶校验日志（PPL）。
+.SH "INCREMENTAL 模式"
+.HP 12
+用法：
+.br
+.B mdadm \-\-incremental
+.RB [ \-\-run ]
+.RB [ \-\-quiet ]
+.I "\fIcomponent-device\fP"
+.RI [ optional-aliases-for-device ]
+.HP 12
+用法：
+.br
+.B mdadm \-\-incremental \-\-fail
+.I "\fIcomponent-device\fP"
+.HP 12
+用法：
+.br
+.B mdadm \-\-incremental \-\-rebuild\-map
+.HP 12
+用法：
+.br
+.B mdadm \-\-incremental \-\-run \-\-scan
+.PP
+该模式设计用于配合设备发现系统。系统中发现设备时，可把它们交给
+.B "mdadm \-\-incremental"
+有条件地加入合适的阵列。
+.PP
+反过来，它也可配合
+.B \-\-fail
+标志执行相反操作：找出某设备所属的阵列并把该设备从阵列中移除。
+.PP
+若传入的设备是由先前调用
+.I "\fImdadm\fP"
+创建的
+.B "\fBCONTAINER\fP"
+设备，则不会尝试把它加入阵列，而是启动该容器元数据所描述的所有阵列。
+.PP
+.I "\fImdadm\fP"
+会执行若干检查以判断设备是否属于某阵列、应属于哪个阵列。若找到或能创建合适
+的阵列，
+.I "\fImdadm\fP"
+会把设备加入该阵列并有条件地启动它。
+.PP
+注意
+.I "\fImdadm\fP"
+通常只把设备加入它此前曾正常工作（活动或备用）的阵列。要自动把新驱动器作为
+备用盘加入某阵列，需通过配置文件中的 POLICY 进行配置。
+.PP
+.I "\fImdadm\fP"
+所做的检查如下：
+.IP +
+设备是否被
+.BR mdadm.conf
+允许？即它是否列在该文件的
+.B "\fBDEVICES\fP"
+行中。若没有
+.B "\fBDEVICES\fP"
+行，默认允许任何设备；同样若
+.B "\fBDEVICES\fP"
+包含特殊单词
+.B "\fBpartitions\fP"
+也允许任何设备。否则交给
+.I "\fImdadm\fP"
+的设备名、给出的某个别名、或文件系统中找到的别名，必须匹配
+.B "\fBDEVICES\fP"
+行中的某个名称或模式。
+.PP
+这是唯一使用别名的场合。别名通常由提及
+.BR $env{DEVLINKS}
+的
+.I "\fIudev\fP"
+规则提供。
+.IP +
+设备是否有有效的 md 超级块？若通过
+.B \-\-metadata
+或
+.B \-e
+请求了特定元数据版本，则只接受该风格的元数据，否则
+.I "\fImdadm\fP"
+会查找任何已知版本的元数据。若未找到
+.I "\fImd\fP"
+元数据，只要 POLICY 允许，设备仍可能作为备用盘加入阵列。
+.PP
+.I "\fImdadm\fP"
+会在
+.BR /run/mdadm/map
+中维护已部分装配的阵列列表。若不存在与新设备元数据匹配的阵列，
+.I "\fImdadm\fP"
+必须选择设备名与单元号。它依据
+.B "\fBmdadm.conf\fP"
+中给出的名称或元数据中存储的名称信息来选择：若该名称暗示了单元号，则使用该
+单元号，否则选择空闲单元号。通常
+.I "\fImdadm\fP"
+倾向于创建可分区阵列，但若
+.B "\fBmdadm.conf\fP"
+中的
+.B "\fBCREATE\fP"
+行表明更倾向不可分区阵列，则遵循该设置。
+.PP
+若配置文件中找不到该阵列，且其元数据未表明它属于 "homehost"，则
+.I "\fImdadm\fP"
+会为该阵列选择一个绝不会与本主机所属阵列冲突的名称：在元数据偏好的名称后
+加一个下划线和一个小数字。
+.PP
+找到或创建合适的阵列并加入设备后，
+.I "\fImdadm\fP"
+必须决定阵列是否可启动。它通常把可用（非备用）设备数与元数据表明需要的活动
+设备数比较：只要有足够数量就启动阵列，这意味着若有设备缺失则不会重启阵列。
+.PP
+另一种方式是向
+.I "\fImdadm\fP"
+传入
+.B \-\-run
+，这样只要有足够设备使数据可访问，阵列就会启动：对 RAID1，一块设备即可启动；
+对干净的 RAID5，除一块之外其它驱动器齐全时即启动。
+.PP
+注意这两种方式都不尽理想。若能确定所有设备发现已完成，可运行
+.PP
+.RS 4
+.B "   mdadm \-IRs"
+.RE
+.PP
+它会尝试启动所有正在增量装配的阵列。这些阵列以 "read-auto" 模式启动，
+即在第一次写请求之前为只读。这意味着不会更新元数据，也不会尝试重同步或恢复，
+在第一次写入之前发现的其它设备仍可安全加入。
+.SH "环境变量"
+本节描述影响 mdadm 运行方式的环境变量。
+.TP
+.B "\fBMDADM_NO_MDMON\fP"
+将其设为 1 可阻止 mdadm 自动启动 mdmon。该变量主要用于调试 mdadm/mdmon。
+.TP
+.B "\fBMDADM_NO_UDEV\fP"
+通常
+.I "\fImdadm\fP"
+不在 /dev 中创建任何设备节点，而把该任务交给
+.IR udev 。
+若
+.I "\fIudev\fP"
+似乎未配置，或该环境变量设为 \&“1”，则
+.I "\fImdadm\fP"
+会自行创建所需的设备节点。
+.TP
+.B "\fBMDADM_NO_SYSTEMCTL\fP"
+若
+.I "\fImdadm\fP"
+检测到使用
+.I "\fIsystemd\fP"
+，通常会请求
+.I "\fIsystemd\fP"
+启动各类后台任务（尤其是
+.IR mdmon ）
+而不是自己 fork 到后台运行。设置
+.BR MDADM_NO_SYSTEMCTL=1
+可禁止该行为。
+.TP
+.B "\fBIMSM_NO_PLATFORM\fP"
+IMSM 元数据的关键价值在于能与 Intel 平台上的启动 ROM 及其它主流操作系统
+互操作。因此
+.I "\fImdadm\fP"
+只有在检测到运行于支持 IMSM、且支持所请求的 IMSM 配置（部分功能需要较新的
+OROM 支持）的 Intel 平台时，才允许创建或修改 IMSM 阵列。
+.PP
+在环境中设置 IMSM_NO_PLATFORM=1 可禁止这些检查，这在测试或灾难恢复时有用。
+你应意识到设置该值可能损害互操作性。
+.PP
+在内核命令行加入
+.B mdadm.imsm.test=1
+也可禁止这些检查，便于在没有 IMSM 虚拟硬件的虚拟机中测试 IMSM 代码。
+.TP
+.B "\fBMDADM_GROW_ALLOW_OLD\fP"
+若阵列在重塑期间被停止且该重塑使用了备份文件，则重新装配阵列时
+.I "\fImdadm\fP"
+有时会抱怨备份文件太旧。若遇到这种情况且你确信备份文件正确，可在环境中设置
+.B MDADM_GROW_ALLOW_OLD=1
+来覆盖该检查。
+.TP
+.B "\fBMDADM_CONF_AUTO\fP"
+该变量中的任何字符串都会被加到配置文件中
+.B "\fBAUTO\fP"
+行的开头；若没有 AUTO 行则视为整行。它可用于在启动脚本调用
+.I "\fImdadm\fP"
+时禁用特定元数据类型。例如
+.RS 4
+.B "    export MDADM_CONF_AUTO=“\-ddf \-imsm”"
+.RE
+.PP
+可确保
+.I "\fImdadm\fP"
+不会自动装配发现的任何 DDF 或 IMSM 阵列。这在配置为用
+.BR dmraid
+管理此类阵列的系统上很有用。
+.SH "示例"
+.TP
+.B "  mdadm \-\-query /dev/name-of-device"
+查明给定设备是否为 RAID 阵列或属于某个阵列，并给出该设备的简要信息。
+.TP
+.B "  mdadm \-\-assemble \-\-scan"
+装配并启动标准配置文件中列出的所有阵列。该命令通常放入系统启动文件。
+.TP
+.B "  mdadm \-\-stop \-\-scan"
+关闭所有可关闭（即当前未使用）的阵列。该命令通常放入系统关机脚本。
+.TP
+.B "  mdadm \-\-follow \-\-scan \-\-delay=120"
+仅当标准配置文件中给出了电子邮件地址或程序时，才每 2 分钟轮询一次该文件中
+列出的所有阵列以监控其状态。
+.TP
+.B "  mdadm \-\-create /dev/md0 \-\-level=1 \-\-raid\-devices=2 /dev/hd[ac]1"
+以 /dev/hda1 和 /dev/hdc1 创建 RAID1 阵列 /dev/md0。
+.TP
+.B "  echo “DEVICE /dev/hd*[0\-9] /dev/sd*[0\-9]” > mdadm.conf"
+.br
+.B "  mdadm \-\-detail \-\-scan >> mdadm.conf"
+创建描述当前活动阵列（已知由 IDE 或 SCSI 驱动器分区组成）的配置文件原型。
+该文件可能含不需要的细节，使用前应先行审阅。
+.TP
+.B "  echo “DEVICE /dev/hd[a\-z] /dev/sd*[a\-z]” > mdadm.conf"
+.br
+.B "  mdadm \-\-examine \-\-scan \-\-config=mdadm.conf >> mdadm.conf"
+查找可由现有 IDE 与 SCSI 整盘（非分区）装配的阵列，并以配置文件格式存储信息。
+该文件很可能含不需要的细节，尤其是
+.B devices=
+条目，作为实际配置文件使用前应审阅并编辑。
+.TP
+.B "  mdadm \-\-examine \-\-brief \-\-scan \-\-config=partitions"
+.br
+.B "  mdadm \-Ebsc partitions"
+读取
+.BR /proc/partitions
+生成设备列表，扫描其中的 RAID 超级块，并简要列出所找到的全部内容。
+.TP
+.B "  mdadm \-Ac partitions \-m 0 /dev/md0"
+扫描
+.BR /proc/partitions
+中列出的所有分区与设备，并由其中次设备号为 0 的带 RAID 超级块设备装配
+.BR /dev/md0 。
+.TP
+.B "  mdadm \-\-monitor \-\-scan \-\-daemonise > /run/mdadm/mon.pid"
+若配置文件含邮件地址或告警程序，则以监控模式在后台运行 mdadm 监控所有 md
+设备，并把 mdadm 守护进程的 pid 写入
+.BR /run/mdadm/mon.pid 。
+.TP
+.B "  mdadm \-Iq /dev/somedevice"
+尝试把新发现的设备适当地纳入某个阵列。
+.TP
+.B "  mdadm \-\-incremental \-\-rebuild\-map \-\-run \-\-scan"
+依据当前阵列重建阵列映射表，然后启动所有能启动的阵列。
+.TP
+.B "  mdadm /dev/md4 --fail detached --remove detached"
+把作为 /dev/md4 组件的所有 "detached" 设备标记为故障，再从阵列中移除。
+.TP
+.B "  mdadm --grow /dev/md4 --level=6 --backup-file=/root/backup-md4"
+把当前为 RAID5 的阵列
+.B /dev/md4
+转换为 RAID6。通常应已有一块备用盘挂在该阵列上，因为 RAID6 比同级 RAID5
+需要多一块驱动器。
+.TP
+.B "  mdadm --create /dev/md/ddf --metadata=ddf --raid-disks 6 /dev/sd[a-f]"
+在 6 块设备上创建 DDF 阵列。
+.TP
+.B "  mdadm --create /dev/md/home -n3 -l5 -z 30000000 /dev/md/ddf"
+在给定 DDF 集中的任意 3 块设备上创建 RAID5 阵列，每块设备只使用 30 GB。
+.TP
+.B "  mdadm -A /dev/md/ddf1 /dev/sd[a-f]"
+装配一个已有的 ddf 阵列。
+.TP
+.B "  mdadm -I /dev/md/ddf1"
+装配 ddf 阵列中包含的所有阵列，并适当命名。
+.TP
+.B "  mdadm \-\-create \-\-help"
+显示 Create 模式的帮助。
+.TP
+.B "  mdadm \-\-config \-\-help"
+显示配置文件格式的帮助。
+.TP
+.B "  mdadm \-\-help"
+显示总体帮助。
+.SH "文件"
+.SS /proc/mdstat
+若使用
+.B /proc
+文件系统，
+.B /proc/mdstat
+会列出所有活动 md 设备及其信息。在 Misc 模式给出
+.B \-\-scan
+时，
+.I "\fImdadm\fP"
+用它查找阵列；在 Monitor 模式用它监控阵列重建。
+.SS "/etc/mdadm.conf（或 /etc/mdadm/mdadm.conf）"
+默认配置文件，详见
+.BR mdadm.conf (5)。
+.SS "/etc/mdadm.conf.d（或 /etc/mdadm/mdadm.conf.d）"
+默认的配置文件目录，详见
+.BR mdadm.conf (5)。
+.SS /run/mdadm/map
+使用
+.B \-\-incremental
+模式时，该文件记录当前正在创建的阵列列表。
+.SH "POSIX 可移植名称"
+有效名称只能由字符 "A-Za-z0-9.\-_" 组成，不能以 "\-" 开头，长度不超过 255 个字符。
+.SH "设备名称"
+.I "\fImdadm\fP"
+理解两类阵列设备名称。
+.PP
+第一类是所谓的"标准"格式名称，与内核使用的名称一致，并出现在
+.IR /proc/mdstat
+中。
+.PP
+第二类可自由选择，但必须位于
+.IR /dev/md/ 中。
+向
+.I "\fImdadm\fP"
+给出用于创建或装配阵列的设备名时，可以给完整路径如
+.I /dev/md0
+或
+.IR /dev/md/home ，
+也可以只给第二类名称的后缀如
+.IR home 。
+.PP
+无论哪种风格，原始名称都不得超过 32 个字符。
+.PP
+在自动装配或增量装配中选择设备名时，
+.I "\fImdadm\fP"
+有时会在名称末尾加一个小序号，以避免多个同名阵列冲突。若
+.I "\fImdadm\fP"
+能合理判定该阵列确属本主机（依据元数据中的主机名，或该阵列出现在
+.BR mdadm.conf
+中），则尽可能不加后缀。另外，若 homehost 指定为
+.B <ignore>
+.I "\fImdadm\fP"
+仅在已存在同名的不同阵列或该名称已列于配置文件时才使用后缀。
+.PP
+阵列名称的格式为：
+.RS 4
+.RB /dev/md NN
+.RE
+.PP
+其中 NN 是数字。
+.PP
+名称也可以按下列形式为非纯数字：
+.RS 4
+.RB /dev/md_ XXX
+.RE
+.PP
+其中
+.B "\fBXXX\fP"
+为任意字符串。自 3.3 版起
+.I "\fImdadm\fP"
+支持这类名称，前提是在
+.IR mdadm.conf
+中启用。
+.SH "输出解读"
+.TP
+EXAMINE
+.TP
+.B "\fBcheckpoint\fP"
+阵列正在执行某些操作（重同步、恢复或重塑）时会报告检查点值。若操作被中断，
+检查点可用于从特定位置继续。
+.PP
+检查点由两个值组合报告：当前迁移单元与每单元块数。两者相乘再除以阵列大小，
+即可得到检查点进度百分比，可与 /proc/mdstat 报告的当前进度比较。检查点也与
+sysfs 的 sync_completed 条目相关（有时基于它），但随操作不同单元可能不同。
+即便单元相同，也不应指望 checkpoint 与 sync_completed 完全一致或同时更新。
+.SH "注意事项"
+.I "\fImdadm\fP"
+以前称为
+.IR mdctl 。
+.SH "相关命令"
+关于 mdadm 用法、MD 与各级 RAID 的更多信息，见：
+.PP
+.RS 4
+.B https://raid.wiki.kernel.org/
+.RE
+.PP
+（基于 Jakob \(/Ostergaard 的 Software-RAID.HOWTO）
+.PP
+最新版
+.I "\fImdadm\fP"
+始终可从下列地址获得：
+.PP
+.RS 4
+.B https://www.kernel.org/pub/linux/utils/raid/mdadm/
+.RE
+.PP
+相关手册页：
+.PP
+.IR mdmon (8),
+.IR mdadm.conf (5),
+.IR md (4).

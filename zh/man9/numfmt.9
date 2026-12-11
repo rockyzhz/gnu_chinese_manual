@@ -1,0 +1,183 @@
+.ll 140
+.TH NUMFMT "9" "2026-12-11" "GNU coreutils 9.7" "用户命令"
+.SH "名称"
+numfmt \- 在数字与人类可读的字符串之间转换
+.SH "语法"
+\fBnumfmt\fR [\fI选项\fR]... [\fI数字\fR]...
+.SH "描述"
+重新格式化指定的数字；若没有指定，则处理来自标准输入的数字。
+.PP
+长选项的强制参数对短选项同样适用。
+.SH "选项"
+.TP
+\fB\-\-debug\fR
+对无效输入打印警告。
+.TP
+\fB-d\fR, \fB\-\-delimiter\fR=\fIX\fR
+用字符 X 作为字段分隔符，代替空白字符。
+.TP
+\fB\-\-field\fR=\fIFIELDS\fR
+替换这些输入字段中的数字（默认值为 1）；
+详见下文“字段”。
+.TP
+\fB\-\-format\fR=\fIFORMAT\fR
+使用 printf 风格的浮点格式 FORMAT；
+详见下文“格式”。
+.TP
+\fB\-\-from\fR=\fIUNIT\fR
+按 UNIT 单位自动换算输入数字；默认值为 none；
+详见下文“单位”。
+.TP
+\fB\-\-from\-unit\fR=\fIN\fR
+指定输入单位大小（默认值为 1）。
+.TP
+\fB\-\-grouping\fR
+按区域设置定义的方式对数字分组，例如 1,000,000
+（在 C/POSIX 区域设置下不起作用）。
+.TP
+\fB\-\-header\fR[=\fIN\fR]
+打印（但不转换）开头 N 行表头；
+未指定 N 时默认为 1。
+.TP
+\fB\-\-invalid\fR=\fIMODE\fR
+遇到无效数字时的失败模式，MODE 可以是：
+abort（默认）、fail、warn、ignore。
+.TP
+\fB\-\-padding\fR=\fIN\fR
+把输出补齐到 N 个字符；N 为正数时右对齐，
+N 为负数时左对齐；
+输出宽度超过 N 时忽略补齐；
+默认行为是：发现空白时自动补齐。
+.TP
+\fB\-\-round\fR=\fIMETHOD\fR
+换算时使用舍入方法 METHOD，METHOD 可以是：
+up、down、from\-zero（默认）、towards\-zero、nearest。
+.TP
+\fB\-\-suffix\fR=\fISUFFIX\fR
+在输出的数字后附加 SUFFIX，并接受输入数字中
+可选的后缀 SUFFIX。
+.TP
+\fB\-\-to\fR=\fIUNIT\fR
+按 UNIT 单位自动换算输出数字；详见下文“单位”。
+.TP
+\fB\-\-to\-unit\fR=\fIN\fR
+输出单位大小（默认值为 1）。
+.TP
+\fB-z\fR, \fB\-\-zero\-terminated\fR
+行分隔符使用 NUL 而不是换行。
+.TP
+\fB\-\-help\fR
+显示帮助信息并退出。
+.TP
+\fB\-\-version\fR
+输出程序版本信息并退出。
+.SS "单位（UNIT）选项："
+.TP
+none
+不进行自动换算，出现后缀会报错。
+.TP
+auto
+接受可选的一或两个字母后缀：
+1K = 1000，1k = 1000，
+1Ki = 1024，
+1M = 1000000，
+1Mi = 1048576，……
+.TP
+si
+接受可选的单个字母后缀：
+1k = 1000，1K = 1000，
+1M = 1000000，……
+.TP
+iec
+接受可选的单个字母后缀：
+1K = 1024，1k = 1024，
+1M = 1048576，……
+.TP
+iec\-i
+接受可选的两个字母后缀：
+1Ki = 1024，1ki = 1024，
+1Mi = 1048576，……
+.SS "字段（FIELDS）支持与 cut(1) 相同的字段范围写法："
+.TP
+N
+第 N 个字段，从 1 开始计数。
+.TP
+N\-
+从第 N 个字段到行尾。
+.TP
+N\-M
+从第 N 个字段到第 M 个字段（含两端）。
+.TP
+\fB\-M\fR
+从第一个字段到第 M 个字段（含）。
+.TP
+\-
+所有字段。
+.PP
+多个字段或范围之间可以用逗号分隔。
+.PP
+格式（FORMAT）必须适合打印一个浮点参数，即 '%f'。
+可选的引号（%'f）会启用 \fB\-\-grouping\fR（若当前区域设置支持）。
+可选的宽度值（%10f）会对输出补齐。可选的零填充（%010f）会用零补齐数字。
+可选的负数值（%\-10f）会左对齐。可选的精度（%.1f）会覆盖由输入推断的精度。
+.PP
+若所有输入数字都成功转换，退出状态为 0。
+默认情况下，numfmt 在遇到第一个转换错误时停止，退出状态为 2。
+使用 \fB\-\-invalid=\fR'fail' 时，每个转换错误都会给出警告，退出状态为 2。
+使用 \fB\-\-invalid=\fR'warn' 时，每个转换错误都会给出诊断，但退出状态为 0。
+使用 \fB\-\-invalid=\fR'ignore' 时，不诊断转换错误，退出状态为 0。
+.SH "示例"
+.IP
+$ numfmt \-\-to=si 1000
+.IP
+\-> "1.0k"
+.IP
+$ numfmt \-\-to=iec 2048
+.IP
+\-> "2.0K"
+.IP
+$ numfmt \-\-to=iec\-i 4096
+.IP
+\-> "4.0Ki"
+.IP
+$ echo 1K | numfmt \-\-from=si
+.IP
+\-> "1000"
+.IP
+$ echo 1K | numfmt \-\-from=iec
+.IP
+\-> "1024"
+.IP
+$ df \-B1 | numfmt \-\-header \-\-field 2\-4 \-\-to=si
+.br
+$ ls \-l | numfmt \-\-header \-\-field 5 \-\-to=iec
+.br
+$ ls \-lh | numfmt \-\-header \-\-field 5 \-\-from=iec \-\-padding=10
+.br
+$ ls \-lh | numfmt \-\-header \-\-field 5 \-\-from=iec \-\-format %10f
+
+.SH "作者"
+Assaf Gordon 编写。
+.SH "错误报告"
+GNU coreutils 在线帮助：<https://www.gnu.org/software/coreutils/>
+.br
+翻译方面的错误请报告给 <https://translationproject.org/team/>。
+.SH "相关命令"
+.PP
+.br
+完整文档：<https://www.gnu.org/software/coreutils/numfmt>
+.br
+也可在本地通过以下命令查看：
+info \&(coreutils) numfmt invocation
+.PP
+.br
+由 Ubuntu 打包发布（9.7\-3ubuntu2.1）
+.br
+Copyright \(co 2025 Free Software Foundation, Inc.
+.br
+许可证 GPLv3+：GNU GPL 第 3 版或更高版本
+<https://gnu.org/licenses/gpl.html>。
+.br
+本软件为自由软件：您可以自由地修改和再分发它。
+.br
+在法律允许的范围内，不提供任何担保。

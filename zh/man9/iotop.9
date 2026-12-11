@@ -1,0 +1,155 @@
+.ll 140
+.TH IOTOP "9" "2021-10-01" "iotop 0.6" "系统管理命令"
+
+.SH NAME
+iotop \- 类 top 的简单 I/O 监视器
+
+.SH SYNOPSIS
+.B iotop
+[\fIOPTIONS\fR]
+
+.SH DESCRIPTION
+\fBiotop\fR 观察 Linux 内核输出的 I/O 使用信息（需要 2.6.20 或更高版本的内核），
+并以表格形式显示系统中各进程或线程当前的 I/O 使用情况。
+内核编译配置中至少需要启用
+.B CONFIG_TASK_DELAY_ACCT
+、
+.B CONFIG_TASK_IO_ACCOUNTING
+、
+.B CONFIG_TASKSTATS
+和
+.B CONFIG_VM_EVENT_COUNTERS
+选项；
+自 Linux 5.14 内核起，还需要启用
+.B kernel.task_delayacct
+系统控制项（sysctl）。
+.PP
+\fBiotop\fR 按列显示采样周期内各进程/线程读写的 I/O 带宽，
+同时显示线程/进程花在换入（swapping in）和等待 I/O 上的时间百分比。
+对每个进程，还会显示其 I/O 优先级（类别/级别）。
+.PP
+此外，界面顶部还会显示采样周期内的总读写 I/O 带宽。
+.B Total DISK READ
+和
+.B Total DISK WRITE
+表示进程与内核线程一侧和内核块设备子系统另一侧之间的总读写带宽；
+而
+.B Current DISK READ
+和
+.B Current DISK WRITE
+则表示内核块设备子系统与底层硬件（HDD、SSD 等）之间当前磁盘 I/O 的相应带宽。
+由于 Linux 内核内部存在数据缓存和 I/O 操作重排序，
+.B Total
+与
+.B Current
+的值在任一时刻都可能不相等。
+.PP
+交互模式下，使用左右方向键切换排序依据，
+按
+.B r
+反转排序顺序，
+按
+.B o
+切换
+.B \-\-only
+选项，
+按
+.B p
+切换
+.B \-\-processes
+选项，
+按
+.B a
+切换
+.B \-\-accumulated
+选项，
+按
+.B q
+退出，
+按
+.B i
+修改某个线程或某个进程的各线程的优先级。按其他任意键则强制刷新。
+
+.SH OPTIONS
+.TP
+\fB\-\-version\fR
+显示版本号并退出。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示用法信息并退出。
+.TP
+\fB\-o\fR, \fB\-\-only\fR
+只显示确实正在进行 I/O 的进程或线程，而不是显示全部进程或线程。
+运行中可按
+.B o
+动态切换。
+.TP
+\fB\-b\fR, \fB\-\-batch\fR
+开启非交互模式。
+适合随时间记录 I/O 使用情况。
+.TP
+\fB\-n\fR NUM, \fB\-\-iter\fR=\fINUM\fR
+设置退出前执行的迭代次数（默认永不退出）。
+在非交互模式下最有用。
+.TP
+\fB\-d\fR SEC, \fB\-\-delay\fR=\fISEC\fR
+设置两次迭代之间的延迟，单位为秒（默认 1 秒）。
+接受 1.1 秒之类的非整数数值。
+.TP
+\fB\-p\fR PID, \fB\-\-pid\fR=\fIPID\fR
+要监视的进程/线程列表（默认为全部）。
+.TP
+\fB\-u\fR USER, \fB\-\-user\fR=\fIUSER\fR
+要监视的用户列表（默认为全部）。
+.TP
+\fB\-P\fR, \fB\-\-processes\fR
+只显示进程。通常 \fBiotop\fR 会显示所有线程。
+.TP
+\fB\-a\fR, \fB\-\-accumulated\fR
+显示累积 I/O 量而非带宽。
+在此模式下，\fBiotop\fR 显示各进程自 \fBiotop\fR 启动以来完成的 I/O 总量。
+.TP
+\fB\-k\fR, \fB\-\-kilobytes\fR
+使用千字节而不是便于阅读的单位。
+在脚本中使用
+.B iotop
+批处理模式时很有用：\fBiotop\fR 不再自动挑选最合适的单位，
+而是统一以千字节显示所有大小。
+.TP
+\fB\-t\fR, \fB\-\-time\fR
+在每行前加上时间戳（隐含
+.BR \-\-batch ）。
+每行前面会加当前时间。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+抑制部分表头行（隐含
+.BR \-\-batch ）。
+该选项最多可指定三次，以逐级减少表头行：
+.RS
+.PD 0
+.TP
+.B \-q
+列名只在第一次迭代时打印；
+.TP
+.B \-qq
+列名从不打印；
+.TP
+.B \-qqq
+I/O 汇总从不打印。
+.PD 1
+.RE
+.TP
+\fB\-\-no\-help\fR
+不显示键盘快捷键帮助。
+
+.SH "相关命令"
+.BR ionice (1),
+.BR top (1),
+.BR vmstat (1),
+.BR atop (1),
+.BR htop (1)
+
+.SH "作者"
+\fBiotop\fR 由 Guillaume Chazarain 编写。
+.PP
+本手册页由 Paul Wise 为 Debian 项目编写，已属于公有领域。

@@ -1,0 +1,242 @@
+.ll 140
+.TH HOSTNAME "9" "2009-09-16" "net-tools" "用户命令"
+
+.SH NAME
+hostname \- 显示或设置系统主机名
+.br
+domainname \- 显示或设置系统的 NIS/YP 域名
+.br
+ypdomainname \- 显示或设置系统的 NIS/YP 域名
+.br
+nisdomainname \- 显示或设置系统的 NIS/YP 域名
+.br
+dnsdomainname \- 显示系统的 DNS 域名
+.br
+
+.SH SYNOPSIS
+.B hostname
+.RB [ \-a|\-\-alias ]
+.RB [ \-d|\-\-domain ]
+.RB [ \-f|\-\-fqdn|\-\-long ]
+.RB [ \-A|\-\-all-fqdns ]
+.RB [ \-i|\-\-ip-address ]
+.RB [ \-I|\-\-all-ip-addresses ]
+.RB [ \-s|\-\-short ]
+.RB [ \-y|\-\-yp|\-\-nis ]
+.br
+.B hostname
+.RB [ \-b|\-\-boot ]
+.RB [ \-F|\-\-file\ filename ]
+.RB [ \fIhostname\fR ]
+.br
+.B hostname
+.RB [ \-h|\-\-help ]
+.RB [ \-V|\-\-version ]
+.PP
+.B domainname
+.RB [ \nisdomain ]
+.RB [ \-F\ file ]
+.br
+.B ypdomainname
+.RB [ \nisdomain ]
+.RB [ \-F\ file ]
+.br
+.B nisdomainname
+.RB [ \nisdomain ]
+.RB [ \-F\ file ]
+.PP
+.B dnsdomainname
+
+.SH DESCRIPTION
+.B Hostname
+用于显示系统的 DNS 名称，并显示或设置系统的主机名（hostname）或 NIS 域名。
+
+.SS "获取名称"
+不带任何参数调用时，程序显示当前的名称：
+.LP
+.B hostname
+打印系统名称，其值为
+.BR gethostname (2)
+函数返回的结果。
+.LP
+.B domainname
+打印系统的 NIS 域名。
+.B domainname
+使用
+.BR gethostname (2)
+函数，而
+.B ypdomainname
+和
+.B nisdomainname
+则使用
+.BR getdomainname (2)。
+.LP
+.B dnsdomainname
+打印 FQDN（完全限定域名）的域名部分。系统的完整 FQDN 可以用
+.B hostname \-fqdn
+得到（但请先阅读下文
+.B "关于 FQDN"
+一节中的警告）。
+
+.SS "设置名称"
+带一个参数或带
+.B \-file
+选项调用时，命令会设置主机名或 NIS/YP 域名。
+.B hostname
+使用
+.BR sethostname (2)
+函数，而
+.BR domainname 、
+.B ypdomainname
+和
+.B nisdomainname
+三个命令都使用
+.BR setdomainname (2)。
+注意，这种修改只在下一次重启之前有效。若要永久修改，请编辑 /etc/hostname。
+.LP
+注意，只有超级用户才能修改名称。
+.LP
+无法用
+.B dnsdomainname
+命令设置 FQDN 或 DNS 域名（参见下文
+.B "关于 FQDN"
+）。
+.LP
+主机名通常在系统启动时设置一次，由
+.I /etc/init.d/hostname.sh
+完成（一般是读取某个存放主机名的文件的内容，例如
+.IR /etc/hostname ）。
+
+.SS "关于 FQDN"
+系统的 FQDN（完全限定域名）是
+.BR resolver (3)
+针对主机名返回的名称，例如
+.IR ursula.example.com 。
+它通常由主机名加上 DNS 域名构成（域名即第一个点之后的部分）。可以用
+.B hostname \-fqdn
+查看 FQDN，或用
+.BR dnsdomainname
+查看域名。
+.LP
+不能用
+.B hostname
+或
+.BR dnsdomainname
+修改 FQDN。
+.LP
+推荐的设置 FQDN 的方法是：利用
+.IR /etc/hosts 、
+DNS 或 NIS，把主机名做成完全限定名的别名。例如，若主机名为 ursula，
+可以在
+.I /etc/hosts
+中写入如下一行：
+.LP
+.RS
+127.0.1.1    ursula.example.com ursula
+.RE
+.LP
+从技术上说：FQDN 就是
+.BR getaddrinfo (3)
+针对
+.BR gethostname (2)
+返回的主机名所解析出的名称；DNS 域名则是第一个点之后的部分。
+.LP
+因此，能否修改它取决于 resolver 的配置（通常位于
+.IR /etc/host.conf ）。
+通常 hosts 文件会先于 DNS 或 NIS 被解析，所以最常见的做法是在
+.IR /etc/hosts
+中修改 FQDN。
+.LP
+如果机器有多个网络接口/地址，或处于移动环境，则它可能拥有多个 FQDN/域名，
+也可能一个都没有。因此应避免使用
+.BR "hostname \-fqdn" 、
+.B hostname \-domain
+和
+.BR dnsdomainname 。
+.B hostname \-ip-address
+也有同样的局限，同样应避免使用。
+
+.SH OPTIONS
+.TP
+.I "\-a, \-\-alias"
+显示主机别名（如果有）。该选项已废弃，不应再使用。
+.TP
+.I "\-A, \-\-all-fqdns"
+显示本机的所有 FQDN。该选项会枚举所有已配置网络接口上的所有已配置网络地址，
+并把它们解析成 DNS 域名。无法解析的地址（例如因为没有合适的反向 IP 记录）会被跳过。
+注意，不同的地址可能解析为同一个名称，因此输出中可能有重复项。
+不要对输出的顺序作任何假设。
+.TP
+.I "\-b, \-\-boot"
+总是设置主机名；这允许由 \fI\-F\fR 指定的文件不存在或为空，
+这种情况下若尚未设置主机名，将使用默认主机名 \fIlocalhost\fR。
+.TP
+.I "\-d, \-\-domain"
+显示 DNS 域名。不要用
+.B domainname
+命令获取 DNS 域名，因为它显示的是 NIS 域名而不是 DNS 域名。
+请改用
+.B dnsdomainname
+。注意阅读上文
+.B "关于 FQDN"
+一节的警告，并避免使用该选项。
+.TP
+.I "\-f, \-\-fqdn, \-\-long"
+显示 FQDN（完全限定域名）。FQDN 由短主机名和 DNS 域名组成。
+除非你使用 bind 或 NIS 进行主机查询，否则可以在 \fI/etc/hosts\fR 文件中
+修改 FQDN 和 DNS 域名（DNS 域名是 FQDN 的一部分）。
+注意阅读上文
+.B "关于 FQDN"
+一节的警告，并尽可能改用
+.B hostname \-all-fqdns
+。
+.TP
+.I "\-F, \-\-file filename"
+从指定文件读取主机名。注释（以 \&'#' 开头的行）会被忽略。
+.TP
+.I "\-i, \-\-ip-address"
+显示主机名对应的网络地址。注意，这只在主机名能够被解析时才有效。
+避免使用该选项，请改用
+.B hostname \-all-ip-addresses
+。
+.TP
+.I "\-I, \-\-all-ip-addresses"
+显示主机的所有网络地址。该选项枚举所有网络接口上的所有已配置地址。
+回环接口和 IPv6 链路本地地址被省略。与选项 \fI\-i\fR 不同，
+该选项不依赖名称解析。不要对输出的顺序作任何假设。
+.TP
+.I "\-s, \-\-short"
+显示短主机名，即在第一个点处截断的主机名。
+.TP
+.I "\-V, \-\-version"
+在标准输出上打印版本信息并成功退出。
+.TP
+.I "\-y, \-\-yp, \-\-nis"
+显示 NIS 域名。若给出了参数（或
+.B \-file name
+），则 root 还可以设置新的 NIS 域名。
+.TP
+.I "\-h, \-\-help"
+打印用法信息并退出。
+.SH NOTES
+.B hostname
+在查询主机的 FQDN、别名和网络地址时所尝试使用的地址族，由 resolver 的配置决定。
+例如，在 GNU Libc 系统上，可以通过在
+.BR /etc/resolv.conf
+中使用
+.B inet6
+选项，让 resolver 优先尝试 IPv6 查询。
+.SH FILES
+.B /etc/hostname
+历史上该文件只应包含主机名，而不是完整的规范 FQDN。如今大多数软件都能处理此处
+写完整 FQDN 的情况。系统初始化脚本会在启动时读取该文件来设置主机名。
+.LP
+.B /etc/hosts
+通常在这里把主机名与 FQDN 建立别名关系，从而设置域名。
+.SH AUTHORS
+Peter Tobias, <tobias@et-inf.fho-emden.de>
+.br
+Bernd Eckenfels, <net-tools@lina.inka.de>（NIS 与 man 手册页）
+.br
+Michael Meskes, <meskes@debian.org>
+.br

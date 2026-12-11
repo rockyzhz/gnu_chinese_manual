@@ -1,0 +1,184 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH SUDO 9 "2026-12-11" "sudo-rs 0.2.13" "系统管理命令"
+.SH "名称"
+sudo \- 以其他用户身份执行命令
+.SH "概要"
+.sp
+.nf
+\fBsudo\fP \fB\-h\fP | \fB\-K\fP | \fB\-k\fP | \fB\-V\fP
+.sp
+\fBsudo\fP [\fB\-u\fP \fIuser\fP] [\fB\-g\fP \fIgroup\fP] [\fB\-D\fP \fIdirectory\fP]
+      [\fB\-BbknS\fP] [\fB\-i\fP | \fB\-s\fP] [\fIVAR\fP=\fIvalue\fP] [\fIcommand\fP]
+.sp
+\fBsudo\fP \fB\-v\fP [\fB\-BknS\fP] [\fB\-u\fP \fIuser\fP] [\fB\-g\fP \fIgroup\fP]
+.sp
+\fBsudo\fP \fB\-l\fP [\fB\-BknS\fP] [\fB\-U\fP \fIuser\fP] [\fB\-u\fP \fIuser\fP]
+      [\fB\-g\fP \fIgroup\fP] [command [arg ...]]
+.sp
+\fBsudo\fP \fB\-e\fP [\fB\-BknS\fP] [\fB\-u\fP \fIuser\fP] [\fB\-g\fP \fIgroup\fP] file ...
+.sp
+\fBsudoedit\fP [\fB\-BknS\fP] [\fB\-u\fP \fIuser\fP] [\fB\-g\fP \fIgroup\fP] file ...
+.fi
+.SH "描述"
+.sp
+\fBsudo\fP 允许被授权的用户以其他用户（例如 \fIroot\fP）的身份执行 \fIcommand\fP。
+权限由写在 \fI/etc/sudoers\fP 中的安全策略指定（见 sudoers(5)）。
+.sp
+sudo\-rs 是对 Todd Miller 原版 sudo 实现的一次以安全为导向、
+内存安全的重实现。
+.sp
+命令运行时，会为该会话保存一条会话记录，
+使用户在无需重新认证的情况下继续运行其他命令。
+会话记录的超时时间可在策略中指定。
+.sp
+sudo\-rs 会把收到的信号转交给子进程，即使该进程运行在自己的伪终端中，
+这一点也做了相应处理。
+.sp
+在把 sudo 作为获取超级用户权限主要手段的系统上，
+务必避免 \fI/etc/sudoers\fP 文件出现语法错误。
+修改该文件应使用 visudo(8) 工具，它能确保不会引入语法错误。
+.SH "选项"
+.TP
+\fB\-A\fP, \fB\-\-askpass\fP
+通常 sudo 需要密码时会从用户终端读取。
+若指定 \-A（askpass）选项，则执行一个（可能是图形化的）辅助程序
+读取用户密码并把密码输出到标准输出。
+若设置了 SUDO_ASKPASS 环境变量，它指定该辅助程序的路径。
+若没有可用的 askpass 程序，sudo 将以错误退出。
+.TP
+\fB\-B\fP, \fB\-\-bell\fP
+存在终端时，在密码提示中响铃。
+.TP
+\fB\-b\fP, \fB\-\-background\fP
+在后台运行给定的 \fIcommand\fP。
+无法用 shell 作业控制来操作由 sudo\-rs 启动的后台进程。
+大多数交互式 \fIcommand\fP 在后台模式下无法正常工作。
+.TP
+\fB\-D\fP \fIdirectory\fP, \fB\-\-chdir\fP=\fIdirectory\fP
+在指定的 \fIdirectory\fP 中运行 \fIcommand\fP，而不是当前工作目录。
+若用户无权指定工作目录，安全策略可能返回错误。
+.TP
+\fB\-g\fP \fIgroup\fP, \fB\-\-group\fP=\fIgroup\fP
+以此 \fIgroup\fP 作为主组，而不使用密码数据库中为目标用户指定的主组。
+.TP
+\fB\-h\fP, \fB\-\-help\fP
+显示帮助信息。
+.TP
+\fB\-i\fP, \fB\-\-login\fP
+以登录 shell 方式运行目标用户密码数据库条目所指定的 shell。
+这意味着 \fI.profile\fP、\fI.bash_profile\fP 或 \fI.login\fP 等
+登录专用的资源文件会被 shell 读取。
+若指定了 \fIcommand\fP，则通过 \fB\-c\fP 选项传给 shell。
+.TP
+\fB\-K\fP, \fB\-\-remove\-timestamp\fP
+删除该用户的所有缓存会话记录，无论命令在哪里执行。
+下次运行 sudo\-rs 时，若策略要求，将进行认证。
+运行此命令不需要密码。
+.TP
+\fB\-k\fP, \fB\-\-reset\-timestamp\fP
+不带命令使用时，使该用户在当前会话的会话记录失效。
+下次运行 sudo\-rs 时，若策略要求，将进行认证。
+.RS
+.sp
+与可能需要密码的 \fIcommand\fP 或选项一起使用时，
+此选项会让 sudo\-rs 忽略用户的会话记录，
+因此若策略要求，将进行认证。
+与 \fIcommand\fP 一起使用时，不会使已有会话记录失效。
+.RE
+.TP
+\fB\-n\fP, \fB\-\-non\-interactive\fP
+避免以任何形式提示用户输入。
+若 \fIcommand\fP 运行需要任何输入，sudo\-rs 将显示错误消息并退出。
+.TP
+\fB\-p\fP, \fB\-\-prompt\fP=\fIprompt\fP
+使用自定义的认证提示，可含转义序列。
+支持以下百分号（%）转义序列：
+.RS
+.sp
+.nf
+ %H  展开为本地主机名
+ %h  展开为去掉域名的本地主机名
+ %p  展开为正在请求密码的用户名（遵循 rootpw、targetpw 标志）
+ %U  展开为命令将以哪个用户身份运行（除非也指定了 \-u 选项，
+     否则默认为 root）
+ %u  展开为调用者的登录名
+ %%  两个连续的 % 字符合并为一个 % 字符
+.fi
+.sp
+自定义提示会覆盖默认提示或 SUDO_PROMPT 环境变量指定的提示。
+\fIprompt\fP 除非为空（\fB"\|"\fP），否则不会抑制 PAM 提供的提示。
+.RE
+.TP
+\fB\-S\fP, \fB\-\-stdin\fP
+从标准输入读取，而不使用终端设备。
+.TP
+\fB\-s\fP, \fB\-\-shell\fP
+运行 \fBSHELL\fP 环境变量指定的 shell。
+若未指定 shell，则改用用户密码数据库条目中的 shell。
+若指定了 \fIcommand\fP，则通过 \fB\-c\fP 选项传给 shell。
+.TP
+\fB\-\-preserve\-env\fP=\fIlist\fP
+向安全策略表明，用户希望把逗号分隔的环境变量列表加入
+从用户环境保留的变量中。
+若用户无权保留环境，安全策略可能返回错误。
+此选项可多次指定。
+.TP
+\fB\-e\fP, \fB\-\-edit\fP, \fBsudoedit\fP
+编辑一个或多个文件，而不是运行命令。
+查询安全策略时用字符串“sudoedit”代替路径名。
+若策略授权该用户，则执行以下步骤：
+.RS
+.TP
+1.
+以调用者为所有者，为要编辑的文件创建临时副本。
+.TP
+2.
+运行策略指定的编辑器编辑临时文件。
+sudoers 策略依次使用 SUDO_EDITOR、VISUAL 和 EDITOR 环境变量。
+若三者都未设置，则使用 sudoers(5) 的 editor 选项列出的第一个程序。
+.TP
+3.
+若临时文件被修改，则把其内容复制回原文件，并删除临时版本。
+.PP
+为防止编辑未授权的文件，强制执行以下限制（除非用户是 root）：
+.IP \(bu 2
+不得编辑符号链接。
+.IP \(bu 2
+若通往该文件的路径中任一组成部分可被调用者写入，则不得编辑该文件。
+.IP \(bu 2
+永远不允许用户编辑设备特殊文件。
+.PP
+若指定的文件不存在，会被创建。
+与 sudo 运行的大多数命令不同，编辑器运行时使用调用者未经修改的环境。
+若编辑后临时文件变为空，则在安装前会提示用户。
+.RE
+.TP
+\fB\-u\fP \fIuser\fP, \fB\-\-user\fP=\fIuser\fP
+以默认用户（\fBroot\fP）以外的 \fIuser\fP 身份运行 \fIcommand\fP。
+.TP
+\fB\-V\fP, \fB\-\-version\fP
+显示 sudo\-rs 当前版本。
+.TP
+\fB\-v\fP, \fB\-\-validate\fP
+更新当前会话的会话记录，必要时对用户进行认证。
+.TP
+\fB\-l\fP, \fB\-\-list\fP
+列出用户的权限或检查特定命令；使用两次可以显示更长格式。
+.TP
+\fB\-U\fP, \fB\-\-other\-user\fP=\fIuser\fP
+在列表模式下使用，显示另一用户的权限。
+.TP
+\fB\-\-\fP
+表示 sudo\-rs 选项结束、\fIcommand\fP 开始。
+.PP
+要为命令设置的环境变量可以 VAR=value 的形式在命令行上传递。
+命令行上传递的变量受安全策略施加的限制。
+命令行上传递的变量与普通环境变量受相同的限制，但有一个重要例外：
+若要运行的命令设置了 SETENV 标签，或匹配到的命令为 ALL，
+用户可设置本会被禁止的变量。更多信息见 sudoers(5)。
+.SH "相关命令"
+.sp
+su(1), sudoers(5), visudo(8)
+

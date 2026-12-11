@@ -28,6 +28,33 @@ zman ls       # 中文手册（便捷命令）
 - **中文显示**：容器里默认 locale 可能不是 UTF-8，脚本会提示；`export LANG=C.UTF-8` 即可
   正常显示中文，想要完整中文 locale 可执行 `sudo locale-gen zh_CN.UTF-8`。
 
+## 翻译进度
+
+目前有 210 个命令的中文手册，还有 82 个常用命令没做。**
+
+说白了：日常最常敲的那批命令基本齐了——文件和目录操作、文本处理、进程查看、用户管理、
+网络排查、压缩解压、磁盘挂载、终端复用，都能 `man 9 <命令>` 看到中文。
+
+**还没做的，主要是这几类：**
+
+- **装软件用的**：`apt-get` `dnf` `yum` `zypper` `pacman` `rpm` `snap` `flatpak`
+  （它们分属不同发行版，不装对应系统就看不了英文原页，翻译时靠的是网上文档）
+- **磁盘高级操作**：`fsck` `mkfs` `xfs_repair` `btrfs` `smartctl` `nvme` `hdparm`
+  （这类出事就是丢数据，所以想翻得慢一点、准一点）
+- **LVM 那套**：`lvcreate` `lvextend` `lvs` `pvs` `vgs` `dmsetup` `cryptsetup`
+- **调试和性能**：`strace` `ltrace` `gdb` `perf` `bpftrace` `iostat` `dstat`
+- **防火墙和网络配置**：`iptables` `ufw` `firewall-cmd` `nmcli` `tcpdump` `ifconfig` `route`
+- **系统电源**：`swapon` `swapoff` `sysctl` `telinit` `runlevel`
+- **编辑器和分页**：`vim` `vi` `nano` `emacs` `less` `more` `jq` `tree`
+
+**这些活怎么认领？** 看 [WORKLIST.md](WORKLIST.md)。想出一份力的人（或 agent）在清单里
+挑一个没被认领的命令，把状态改成「已认领」并**立刻推送**，然后翻译、自检、推送、开 MR。
+这样几个 agent 并行干活不会撞车。
+
+认领的进度、谁在做什么，都记在那份清单里；本小节只讲「整体到哪一步了」。
+
+---
+
 ## 章节约定
 
 中文页统一放在 **man 第 9 节**（系统 man9 只有 `vmxnet.9.gz`，与本项目无任何同名冲突）：
@@ -41,20 +68,24 @@ zman ls       # 中文手册（便捷命令）
 
 这样既不覆盖系统英文手册，也不会让 `man <命令>` 的默认行为被中文页抢走。
 
-## 已翻译命令列表（134 个）
+## 已翻译命令列表（210 个）
 
 | 分类 | 命令 |
 | --- | --- |
-| 文件与目录 | `ls` `cp` `mv` `rm` `ln` `mkdir` `rmdir` `mktemp` `touch` `truncate` `chmod` `chown` `install` `stat` `readlink` `realpath` `basename` `dirname` `find` |
-| 文本处理与查找 | `cat` `head` `tail` `sort` `uniq` `wc` `cut` `paste` `join` `tr` `sed` `grep` `nl` `od` `split` `tee` `printf` `comm` `cmp` `diff` `xargs` `file` `awk` `cksum` `sum` `clear` |
-| 进程与系统信息 | `ps` `free` `kill` `pgrep` `pkill` `vmstat` `uname` `arch` `hostid` `whoami` `id` `env` `stty` `date` `sleep` `seq` `expr` `true` `false` `dd` `nice` `nohup` `timeout` `uptime` `who` `w` `groups` `users` `base64` `watch` `lsof` `lscpu` `lsusb` `lspci` `lsmod` `lsmem` `dmesg` `hostnamectl` `localectl` `loginctl` |
-| 用户与权限 | `useradd` `usermod` `userdel` `groupadd` `groupdel` `passwd` `getent` `logname` `chfn` `chsh` `chroot` `su` |
-| 服务与计划任务 | `systemctl` `crontab` `journalctl` `service` |
-| 网络 | `ip` `ss` `netstat` `nslookup` `host` `ping` `dig` `ssh` `scp` `curl` `wget` `rsync` `netcat` `arp` `tracepath` `mtr` `telnet` |
-| 安全与过滤 | `nft` |
-| 磁盘与文件系统 | `mount` `lsblk` `blkid` `df` `du` `fdisk` `sfdisk` |
-| 压缩归档 | `tar` `gzip` `bzip2` `zip` `unzip` `xz` |
+| 文件与目录 | `basename` `chgrp` `chmod` `chown` `cp` `dirname` `find` `install` `link` `ln` `ls` `mkdir` `mkfifo` `mknod` `mktemp` `mv` `pwd` `readlink` `realpath` `rm` `rmdir` `stat` `sync` `touch` `truncate` `unlink` |
+| 文本处理与查找 | `awk` `cat` `cksum` `clear` `cmp` `comm` `csplit` `cut` `diff` `echo` `expand` `factor` `file` `fmt` `fold` `grep` `head` `join` `nl` `od` `paste` `pr` `printf` `ptx` `sed` `shred` `shuf` `sort` `split` `sum` `tac` `tail` `tee` `test` `tr` `tsort` `unexpand` `uniq` `wc` `xargs` |
+| 校验与编码 | `base32` `base64` `basenc` `md5sum` `sha1sum` `sha224sum` `sha256sum` `sha384sum` `sha512sum` |
+| 进程与系统信息 | `arch` `date` `dd` `dircolors` `dmesg` `env` `expr` `false` `free` `groups` `hostid` `hostnamectl` `id` `iotop` `kill` `localectl` `loginctl` `lscpu` `lsmem` `lsmod` `lsof` `lspci` `lsusb` `nice` `nohup` `nproc` `numfmt` `pgrep` `pidstat` `pkill` `printenv` `ps` `seq` `sleep` `stty` `timeout` `true` `tty` `uname` `uptime` `users` `vmstat` `w` `watch` `which` `who` `whoami` `yes` |
+| 用户与权限 | `chfn` `chroot` `chsh` `getent` `groupadd` `groupdel` `logname` `passwd` `su` `sudo` `useradd` `userdel` `usermod` |
+| 服务与计划任务 | `crontab` `journalctl` `logger` `service` `systemctl` |
+| 网络 | `arp` `curl` `delv` `dig` `host` `ip` `mtr` `nc` `netcat` `netstat` `networkctl` `nmap` `nslookup` `nsupdate` `ping` `resolvconf` `resolvectl` `rsync` `scp` `ss` `ssh` `telnet` `tracepath` `traceroute` `wget` |
+| 安全与过滤 | `chattr` `chcon` `nft` `runcon` |
+| 磁盘与文件系统 | `blkid` `debugfs` `df` `dmidecode` `du` `e2fsck` `fdisk` `fsck.ext2` `fsck.ext3` `fsck.ext4` `gdisk` `lsblk` `mdadm` `mke2fs` `mkfs` `mksquashfs` `mount` `parted` `sfdisk` `sgdisk` `tune2fs` |
+| LVM 与卷管理 | `lvm` `pvcreate` `vgchange` `vgcreate` |
+| 压缩归档 | `bzip2` `gzip` `tar` `unzip` `xz` `zip` |
 | 终端复用 | `screen` `tmux` |
+| 软件包管理 | `apt` `dpkg` |
+| 时间与主机名 | `hostname` `timedatectl` |
 
 ## 目录结构
 
@@ -65,7 +96,7 @@ zman ls       # 中文手册（便捷命令）
     install-user.sh   用户级安装（无需 root）
     install.sh        系统级安装（/usr/local/share/man，需 root）
     TRANSLATE.md      翻译规范
-    AGENT-SETUP.md    多 agent 协作接入说明
+    WORKLIST.md       待翻译命令认领清单（面向 agent）
 
 ## 其它安装方式
 

@@ -1,0 +1,396 @@
+'\" t
+.\" ** The above line should force tbl to be a preprocessor **
+.ll 140
+.TH DMIDECODE "9" "February 2023" "dmidecode" "系统管理命令"
+.\"
+.SH NAME
+dmidecode \- DMI 表解码器
+.\"
+.SH SYNOPSIS
+.B dmidecode
+.RI [ OPTIONS ]
+.\"
+.SH DESCRIPTION
+.B dmidecode
+是一个用于把计算机的 DMI（有时也称 SMBIOS）表内容转储为易读格式的工具。
+该表描述了系统的硬件组件，以及序列号、BIOS 修订版本等其他有用信息。
+借助这张表，无需实际探测硬件即可获取这些信息。就报告速度和安全性而言，
+这一点很有优势，但也因此使得所呈现的信息可能并不可靠。
+.PP
+DMI 表不仅描述系统当前由什么构成，还能报告可能的演进信息
+（例如支持的最快 CPU 或支持的最大内存容量）。
+.PP
+SMBIOS 是 System Management BIOS（系统管理 BIOS）的缩写，
+DMI 是 Desktop Management Interface（桌面管理接口）的缩写。
+两个标准密切相关，均由 DMTF（Desktop Management Task Force）制定。
+.PP
+运行
+.B dmidecode
+时，它会先尝试从 sysfs 读取 DMI 表，
+若 sysfs 访问失败，再尝试直接从内存读取。
+如果
+.B dmidecode
+成功找到有效的 DMI 表，就会解析该表，
+并按如下形式显示记录列表：
+.PP
+.nf
+Handle 0x0002, DMI type 2, 8 bytes.
+Base Board Information
+        Manufacturer: Intel
+        Product Name: C440GX+
+        Version: 727281-001
+        Serial Number: INCY92700942
+.fi
+.PP
+每条记录包含：
+.IP \(bu "\w'\(bu'u+1n"
+一个 handle（句柄）。它是唯一标识符，使记录之间可以相互引用。
+例如，处理器记录通常通过 handle 引用缓存记录。
+.IP \(bu
+一个 type（类型）。SMBIOS 规范定义了计算机可能由哪些类型的元素构成。
+上例中类型为 2，表示该记录包含"Base Board Information"（主板信息）。
+.IP \(bu
+一个 size（大小）。每条记录有 4 字节头部（2 字节 handle、1 字节类型、
+1 字节大小），其余部分为记录数据。该数值不包含文本字符串
+（字符串放在记录末尾），因此记录的实际长度可能（且经常）大于显示的数值。
+.IP \(bu
+解码后的值。所呈现的信息自然取决于记录类型。上例中可以看到
+主板的制造商、型号、版本和序列号。
+.\"
+.SH OPTIONS
+.TP
+.BR "-d" ", " "--dev-mem \fIFILE\fP"
+从设备 \fIFILE\fP 读取内存（默认：\fI/dev/mem\fP）
+.TP
+.BR "  " "  " "--no-quirks"
+严格按表中的内容解码，不尝试修正常见错误，也不隐藏无关字段。
+此模式主要面向固件开发者。
+.TP
+.BR "-q" ", " "--quiet"
+减少输出。未知、非活动以及 OEM 专用条目不显示，元数据和 handle 引用被隐藏。
+.TP
+.BR "-s" ", " "--string \fIKEYWORD\fP"
+只显示由 \fIKEYWORD\fP 指定的 DMI 字符串的值。
+\fIKEYWORD\fP 必须是下列关键字之一：
+.nh
+.BR bios\-vendor ,
+.BR bios\-version ,
+.BR bios\-release\-date ,
+.BR bios\-revision ,
+.BR firmware\-revision ,
+.BR system\-manufacturer ,
+.BR system\-product\-name ,
+.BR system\-version ,
+.BR system\-serial\-number ,
+.BR system\-uuid ,
+.BR system\-sku\-number ,
+.BR system\-family ,
+.BR baseboard\-manufacturer ,
+.BR baseboard\-product\-name ,
+.BR baseboard\-version ,
+.BR baseboard\-serial\-number ,
+.BR baseboard\-asset\-tag ,
+.BR chassis\-manufacturer ,
+.BR chassis\-type ,
+.BR chassis\-version ,
+.BR chassis\-serial\-number ,
+.BR chassis\-asset\-tag ,
+.BR processor\-family ,
+.BR processor\-manufacturer ,
+.BR processor\-version ,
+.BR processor\-frequency .
+.hy
+每个关键字对应某个 DMI 类型及该条目类型中的某个偏移。
+并非所有字符串在所有系统上都有意义或已定义。某些关键字在某些系统上
+可能返回多个结果（例如多处理器系统上的 \fBprocessor\-version\fP）。
+若未提供 \fIKEYWORD\fP 或关键字无效，将打印所有有效关键字列表，
+并且
+.B dmidecode
+以错误状态退出。该选项不能使用多次。
+.PP
+注意：在 Linux 上，这些字符串大多也可以直接从
+.BR sysfs
+读取，通常位于 \fI/sys/devices/virtual/dmi/id\fP 下的文件中。
+其中大多数文件甚至普通用户也可读取。
+.TP
+.BR "  " "  " "--list-strings"
+列出可用的字符串关键字，这些关键字可再传给 \fB--string\fP 选项。
+.TP
+.BR "-t" ", " "--type \fITYPE\fP"
+只显示类型为 \fITYPE\fP 的条目。\fITYPE\fP 可以是一个 DMI 类型编号、
+一组以逗号分隔的类型编号，或下列关键字之一：
+.nh
+.BR bios ,
+.BR system ,
+.BR baseboard ,
+.BR chassis ,
+.BR processor ,
+.BR memory ,
+.BR cache ,
+.BR connector ,
+.BR slot .
+.hy
+详见下文" DMI 类型"一节。若该选项使用多次，显示的条目为所有给定类型的并集。
+若未提供 \fITYPE\fP 或无效，将打印所有有效关键字列表，
+并且
+.B dmidecode
+以错误状态退出。
+.TP
+.BR "  " "  " "--list-types"
+列出可用的类型关键字，这些关键字可再传给 \fB--type\fP 选项。
+.TP
+.BR "-H" ", " "--handle \fIHANDLE\fP"
+只显示 handle 与 \fIHANDLE\fP 匹配的条目。\fIHANDLE\fP 为 16 位整数。
+.TP
+.BR "-u" ", " "--dump"
+不解码条目，而以十六进制转储其内容。注意这只是文本输出，不会抛给用户
+二进制数据。附带在每条条目上的字符串同时以十六进制和 ASCII 显示。
+该选项主要用于调试。
+.TP
+.BR "  " "  " "--dump-bin \fIFILE\fP"
+不解码条目，而将 DMI 数据以二进制形式转储到文件。生成的文件之后可传给
+\fB--from-dump\fP 使用。\fIFILE\fP 必须不存在。
+.TP
+.BR "  " "  " "--from-dump \fIFILE\fP"
+从之前用 \fB--dump-bin\fP 生成的二进制文件读取 DMI 数据。
+.TP
+.BR "  " "  " "--no-sysfs"
+不尝试从 sysfs 文件读取 DMI 数据。这主要用于调试。
+.TP
+.BR "  " "  " "--oem-string \fIN\fP"
+只显示第 \fIN\fP 个 OEM 字符串的值。第一个 OEM 字符串编号为 \fB1\fP。
+使用特殊值 \fBcount\fP 时，返回 OEM 字符串的数量。
+.TP
+.BR "-h" ", " "--help"
+显示用法信息并退出
+.TP
+.BR "-V" ", " "--version"
+显示版本并退出
+.PP
+选项
+.BR --string 、
+.BR --type 、
+\fB--dump-bin\fP 和 \fB--oem-string\fP
+决定输出格式，且互斥。
+.PP
+请注意，如果在 BIOS 宣称支持新 SMBIOS 规范、而该工具尚不支持的
+系统上运行
+.B dmidecode
+，它会在输出最顶端、所请求数据之前额外打印相关消息。
+由此提示输出数据并不可靠。
+.\"
+.SH "DMI 类型"
+SMBIOS 规范定义了以下 DMI 类型：
+.sp
+.TP
+.B 0
+BIOS
+.TP
+.B 1
+System（系统）
+.TP
+.B 2
+Baseboard（主板）
+.TP
+.B 3
+Chassis（机箱）
+.TP
+.B 4
+Processor（处理器）
+.TP
+.B 5
+Memory Controller（内存控制器）
+.TP
+.B 6
+Memory Module（内存模块）
+.TP
+.B 7
+Cache（缓存）
+.TP
+.B 8
+Port Connector（端口连接器）
+.TP
+.B 9
+System Slots（系统插槽）
+.TP
+.B 10
+On Board Devices（板载设备）
+.TP
+.B 11
+OEM Strings（OEM 字符串）
+.TP
+.B 12
+System Configuration Options（系统配置选项）
+.TP
+.B 13
+BIOS Language（BIOS 语言）
+.TP
+.B 14
+Group Associations（分组关联）
+.TP
+.B 15
+System Event Log（系统事件日志）
+.TP
+.B 16
+Physical Memory Array（物理内存阵列）
+.TP
+.B 17
+Memory Device（内存设备）
+.TP
+.B 18
+32-bit Memory Error（32 位内存错误）
+.TP
+.B 19
+Memory Array Mapped Address（内存阵列映射地址）
+.TP
+.B 20
+Memory Device Mapped Address（内存设备映射地址）
+.TP
+.B 21
+Built-in Pointing Device（内置指示设备）
+.TP
+.B 22
+Portable Battery（便携电池）
+.TP
+.B 23
+System Reset（系统复位）
+.TP
+.B 24
+Hardware Security（硬件安全）
+.TP
+.B 25
+System Power Controls（系统电源控制）
+.TP
+.B 26
+Voltage Probe（电压探针）
+.TP
+.B 27
+Cooling Device（散热设备）
+.TP
+.B 28
+Temperature Probe（温度探针）
+.TP
+.B 29
+Electrical Current Probe（电流探针）
+.TP
+.B 30
+Out-of-band Remote Access（带外远程访问）
+.TP
+.B 31
+Boot Integrity Services（引导完整性服务）
+.TP
+.B 32
+System Boot（系统引导）
+.TP
+.B 33
+64-bit Memory Error（64 位内存错误）
+.TP
+.B 34
+Management Device（管理设备）
+.TP
+.B 35
+Management Device Component（管理设备组件）
+.TP
+.B 36
+Management Device Threshold Data（管理设备阈值数据）
+.TP
+.B 37
+Memory Channel（内存通道）
+.TP
+.B 38
+IPMI Device（IPMI 设备）
+.TP
+.B 39
+Power Supply（电源）
+.TP
+.B 40
+Additional Information（附加信息）
+.TP
+.B 41
+Onboard Devices Extended Information（板载设备扩展信息）
+.TP
+.B 42
+Management Controller Host Interface（管理控制器主机接口）
+.PP
+此外，类型 126 用于被禁用的条目，类型 127 是表结束标记。
+类型 128 到 255 用于 OEM 专用数据。
+.B dmidecode
+默认会显示这些条目，但只有厂商提供了文档或代码时才能解码它们。
+.PP
+\fB--type\fP 中可以用关键字代替类型编号。每个关键字等价于一组类型编号：
+.sp
+.TP
+.B bios
+0, 13
+.TP
+.B system
+1, 12, 15, 23, 32
+.TP
+.B baseboard
+2, 10, 41
+.TP
+.B chassis
+3
+.TP
+.B processor
+4
+.TP
+.B memory
+5, 6, 16, 17
+.TP
+.B cache
+7
+.TP
+.B connector
+8
+.TP
+.B slot
+9
+.PP
+关键字不区分大小写。以下命令行彼此等价：
+.IP \(bu "\w'\(bu'u+1n"
+dmidecode --type 0 --type 13
+.IP \(bu
+dmidecode --type 0,13
+.IP \(bu
+dmidecode --type bios
+.IP \(bu
+dmidecode --type BIOS
+.\"
+.SH "二进制转储文件格式"
+由 \fB--dump-bin\fP 生成、并用 \fB--from-dump\fP 读取的二进制转储文件格式如下：
+.IP \(bu "\w'\(bu'u+1n"
+SMBIOS 或 DMI 入口点位于偏移 0x00 处，其构造方式是把表地址硬编码在偏移 0x20 处。
+.IP \(bu "\w'\(bu'u+1n"
+DMI 表位于偏移 0x20 处。
+.\"
+.SH "UUID 格式"
+关于如何解释 SMBIOS 规范 2.6 版之前的 UUID 字段，存在一些歧义。
+当时并未提及字节交换，而 RFC 4122 规定默认不应进行字节交换。
+然而，SMBIOS 规范 2.6 版（及更高版本）明确规定 UUID 的前 3 个字段
+应按小端序（字节交换）读取；并且暗示旧版本规范实际上早已如此，
+尽管当时并未说明。实践中，许多硬件厂商并未对 UUID 进行字节交换。
+因此，为保持兼容性，决定在 SMBIOS 版本早于 2.6 时按 RFC 4122
+（不交换字节）解释 UUID 字段，而在 SMBIOS 版本为 2.6 或更高时
+把前 3 个字段按小端序（字节交换）解释。Linux 内核遵循同样的逻辑。
+.\"
+.SH FILES
+.I /dev/mem
+.br
+.I /sys/firmware/dmi/tables/smbios_entry_point
+（仅 Linux）
+.br
+.I /sys/firmware/dmi/tables/DMI
+（仅 Linux）
+.\"
+.SH BUGS
+DMI 表中的信息往往不准确、不完整，甚至完全错误。
+.\"
+.SH AUTHORS
+Alan Cox, Jean Delvare
+.\"
+.SH "相关命令"
+.BR biosdecode (8),
+.BR mem (4),
+.BR ownership (8),
+.BR vpddecode (8)

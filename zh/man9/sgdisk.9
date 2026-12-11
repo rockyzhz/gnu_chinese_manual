@@ -1,0 +1,465 @@
+.ll 140
+.TH "SGDISK" "9" "2026年12月" "GPT fdisk 1.0.10" "系统管理命令"
+.SH "名称"
+sgdisk \- Linux 与 Unix 下的命令行 GUID 分区表（GPT）操作工具
+.SH "概述"
+\fBsgdisk\fP [选项] \fI设备\fP
+.SH "描述"
+GPT fdisk 是一个文本模式的菜单驱动软件包，用于创建和操作分区表。
+它由两个程序组成：文本交互式的 \fBgdisk\fP 与命令行的 \fBsgdisk\fP。
+两者都能自动把旧式主引导记录（MBR）分区表，
+或未经 MBR 承载分区存放的 BSD 磁盘标签，
+转换为较新的全局唯一标识符（GUID）分区表（GPT）格式，或者加载 GUID 分区表。
+本手册页介绍命令行的 \fBsgdisk\fP 程序。
+.PP
+部分高级数据操作与恢复选项要求你理解主数据与备份数据的区别，以及 GPT 首部与分区表的区别。
+关于 MBR 与 GPT 的对比，以及 GPT 的术语和结构，请参阅
+\fIhttps://www.rodsbooks.com/gdisk/\fR 上更详细的 \fBgdisk\fP 文档，或查阅维基百科。
+.PP
+\fBsgdisk\fP 的用户界面完全基于命令行，
+适合在脚本中使用，也适合只想对磁盘做一两处快速修改的专家使用
+（不过遇到某些错误时，程序仍可能会询问用户）。
+程序名源自 \fBsfdisk\fP，但两者的用户选项完全不同。
+.PP
+通常，\fBsgdisk\fP 操作磁盘设备文件，例如 Linux 下的 \fI/dev/sda\fP 或 \fI/dev/hda\fP、
+Mac OS X 下的 \fI/dev/disk0\fP，或 FreeBSD 下的 \fI/dev/ad0\fP、\fI/dev/da0\fP。
+该程序也可以操作磁盘映像文件，既可以是整盘副本（例如用 \fBdd\fP 制作），
+也可以是 QEMU、VMware 等模拟器使用的原始磁盘映像。
+注意只支持\fI原始\fP（raw）磁盘映像；\fBsgdisk\fP 无法处理压缩或其它高级磁盘映像格式。
+.PP
+MBR 分区体系结合使用柱面/磁头/扇区（CHS）寻址与逻辑块寻址（LBA），前者笨重而受限。
+GPT 摒弃了 CHS 寻址，只使用 64 位 LBA 模式。
+因此 GPT 数据结构（进而 \fBsgdisk\fP）无需处理 CHS 几何结构及其带来的种种问题。
+.PP
+为获得最佳效果，应尽可能使用操作系统自带的分区表程序。
+例如，应使用 Mac OS X 的磁盘工具创建 Mac OS X 分区，
+使用 Linux 的 \fBgdisk\fP、\fBsgdisk\fP 或 GNU Parted 创建 Linux 分区。
+.PP
+启动时，\fBsgdisk\fP 会尝试识别磁盘上使用的分区类型。
+若发现有效的 GPT 数据，就使用它；
+若只发现有效的 MBR 或 BSD 磁盘标签而没有 GPT 数据，它会尝试把 MBR 或磁盘标签转换为 GPT 形式
+（不过 BSD 磁盘标签的第一个和/或最后一个分区很可能与 GPT 数据结构重叠，因而不可用）。
+GPT fdisk 能识别 Apple 分区映射（APM）磁盘（用于 680x0 和 PowerPC 平台的 Macintosh），
+但不能使用其中的数据。
+如果你指定的选项会改动 MBR 或 BSD 磁盘标签，除非使用了
+\fI\-g\fP（\fI\-\-mbrtogpt\fP）、\fI\-z\fP（\fI\-\-zap\fP）或 \fI\-Z\fP（\fI\-\-zap\-all\fP）选项，
+\fBsgdisk\fP 将忽略这些改动。
+若使用 \fI\-g\fP 选项，\fBsgdisk\fP 会用 GPT 替换 MBR 或磁盘标签。
+\fI此操作可能有危险！\fR
+系统可能变得无法引导；如果磁盘使用了无法识别的类型代码，分区类型代码也可能被破坏。
+如果你在装有任何不支持 GPT 的操作系统的机器上多重引导，尤其容易出现引导问题。
+.PP
+如果原 MBR 使用了逻辑分区，MBR 到 GPT 的转换会在分区编号中留下至少一个空缺。
+这些空缺无害；如果愿意，可以用 \fI\-s\fP（\fI\-\-sort\fP）选项消除它们
+（这样做可能需要更新 \fI/etc/fstab\fP 文件）。
+.PP
+新建分区表时，可能需要考虑以下几点：
+.TP
+\fB*\fP
+对于数据（非引导）磁盘，以及在 BIOS 计算机上用 GRUB 作引导程序的引导磁盘，
+分区可以按任意顺序、任意大小创建。
+.TP
+\fB*\fP
+EFI 系统的引导磁盘需要一个 \fIEFI 系统分区\fP（ESP，\fBgdisk\fP 内部代码 0xEF00），格式化为 FAT-32。
+建议该分区取 550 MiB。
+（较小的 ESP 很常见，但某些 EFI 的 FAT 驱动不稳定，需要更大的分区才能可靠工作。）
+与引导相关的文件存放在这里。
+（注意，GNU Parted 会把这类分区识别为设置了"引导标志"。）
+.TP
+\fB*\fP
+部分 BIOS 系统的引导程序会使用 \fIBIOS 引导分区\fP（\fBgdisk\fP 内部代码 0xEF02），
+二级引导程序存放在其中，可能没有文件系统。（GRUB2 可以选择使用这类分区。）
+该分区通常可以很小（大约 32 到 200 KiB，不过实际中 1 MiB 更为常见），
+详细情况请查阅所用引导程序的文档。
+.TP
+\fB*\fP
+如果要从 GPT 磁盘引导 Windows，建议创建一个 \fIMicrosoft 保留\fP 分区
+（\fBsgdisk\fP 内部代码 0x0C01），大小约 128 MiB。
+它通常紧跟在 EFI 系统分区之后、Windows 数据分区之前。
+（注意，GNU Parted 会把所有 FAT 分区都建成这种类型，
+从而实际上使其在 Windows 和 Mac OS X 中都无法用于普通文件存储。）
+.TP
+\fB*\fP
+有些操作系统的 GPT 工具会在每个分区之后留下一些空白空间（通常 128 MiB），以便将来的磁盘工具使用。
+GPT 磁盘并不要求这种空闲空间，但留出它可能有助于日后的磁盘维护。
+.SH "选项"
+有些选项不带参数，有些带一个参数（通常是分区号），
+还有些带以冒号分隔的复合参数。
+例如 \fI\-n\fP（\fI\-\-new\fP）接受分区号、起始扇区号和结束扇区号，
+如 \fBsgdisk \-n 2:2000:50000 /dev/sdc\fP 会在 \fI/dev/sdc\fP 上创建编号为 2、
+从扇区 2000 开始到扇区 50000 结束的新分区。
+.PP
+无关的选项可以组合使用；但某些组合毫无意义（例如先删除分区再改其 GUID 类型代码）。
+\fBsgdisk\fP 按选项输入的先后顺序解释它们，因此效果可能随顺序而变。
+例如 \fBsgdisk \-s \-d 2\fP 先对分区表条目排序，再从新排序后的列表中删除分区 2；
+而 \fBsgdisk \-d 2 \-s\fP 先删除原来的分区 2，再对修改后的分区表排序。
+.PP
+\fBsgdisk\fP 的错误检查与纠错机会极少。
+虽然程序尽力保持 GPT 数据结构合法，但执行操作前并不会提示确认。
+除非你确实需要命令行驱动的程序，否则应使用交互式的 \fBgdisk\fP 而不是 \fBsgdisk\fP，
+因为一旦出错，\fBgdisk\fP 允许你不保存修改就退出。
+.PP
+虽然 \fBsgdisk\fP 与 \fBgdisk\fP 基于相同的分区操作代码，但其功能比交互式的兄弟程序少。
+\fBsgdisk\fP 可用的选项如下：
+.TP
+\fB\-a\fP, \fB\-\-set\-alignment=\fP\fIvalue\fP
+设置扇区对齐倍数。
+GPT fdisk 把分区起点对齐到该值的整数倍扇区；
+在刚格式化的磁盘上，默认值为 1 MiB（512 字节扇区磁盘上为 2048）。
+对于西部数据 Advanced Format 及类似物理扇区大于逻辑扇区的驱动器、某些类型的 RAID 阵列
+以及 SSD 设备，该对齐值是获得最佳性能所必需的。
+使用 \fI\-I\fP 选项时，同一对齐值也用于确定分区结束点；
+但分区在对齐值倍数减一的位置结束，以保持分区长度为该值的整数倍。
+.TP
+\fB\-A\fP, \fB\-\-attributes=\fP\fIlist\fP|\fI[partnum:show|or|nand|xor|=|set|clear|toggle|get[:bitnum|hexbitmask]]\fP
+查看或设置分区属性。
+用 \fIlist\fP 查看已定义（已知）的属性值。
+使用该选项时可省略分区号（甚至设备文件名）。
+其余用法需要分区号。
+\fIshow\fP 与 \fIget\fP 选项分别显示当前属性设置（前者显示全部属性，后者显示特定位）。
+\fIor\fP、\fInand\fP、\fIxor\fP、\fI=\fP、\fIset\fP、\fIclear\fP 与 \fItoggle\fP 选项可修改属性位值。
+其中 \fIset\fP、\fIclear\fP、\fItoggle\fP、\fIget\fP 作用于位号，其余作用于十六进制位掩码。
+例如，输入 \fBsgdisk \-A 4:set:2 /dev/sdc\fP 可在 \fI/dev/sdc\fP 的分区 4 上设置第 2 位属性（传统 BIOS 可引导）。
+.TP
+\fB\-b\fP, \fB\-\-backup=\fP\fIfile\fP
+把分区数据保存到备份文件。
+可以用该选项把当前内存中的分区表备份到磁盘文件。
+生成的文件是二进制文件，依次由保护性 MBR、主 GPT 首部、备份 GPT 首部和一份分区表组成。
+注意备份的是当前内存中的数据结构，所以若你启动程序、做了修改再使用该选项，备份会反映你的修改。
+若 GPT 数据结构已损坏，备份可能无法准确反映损坏状态，
+而只是反映 GPT fdisk 对 GPT 的第一遍解析结果。
+.TP
+\fB\-B\fP, \fB\-\-byte\-swap\-name=\fP\fIpartnum\fP
+交换指定分区名称的字节序。
+某些分区工具（包括 GPT fdisk 1.0.7 及更早版本）在大端计算机
+（如 IBM s390 大型机和基于 PowerPC 的 Mac）上会以错误的字节序写入分区名称。
+该功能可纠正此问题。
+.TP
+\fB\-c\fP, \fB\-\-change\-name=\fP\fIpartnum:name\fP
+修改分区的 GPT 名称。
+名称以 UTF-16 字符串编码，但要正确输入和显示基本 ASCII 以外的字符，需要合适的 locale 和字体支持。
+Linux 大多忽略分区名称，但在某些操作系统中它可能很重要。
+若要设置包含空格的名称，请把它括在双引号中，如
+\fIsgdisk \-c 1:"Sample Name" /dev/sdb\fP。
+注意分区的 GPT 名称与文件系统名不同，后者编码在文件系统的数据结构中。
+.TP
+\fB\-C\fP, \fB\-\-recompute\-chs\fP
+重新计算保护性或混合 MBR 中的 CHS 值。
+若某个磁盘工具、操作系统或 BIOS 不喜欢保护性或混合 MBR 中分区所用的 CHS 值，该选项有时能帮忙。
+特别是，GPT 规范要求超过 8 GiB 的分区使用 0xFFFFFF 的 CHS 值，
+但按通常标准该值技术上是不合法的，有些 BIOS 遇到它就会挂起。
+该选项会重新计算一个更常规的 CHS 值——超过 8 GiB 的分区用 0xFEFFFF——使这些 BIOS 能够引导。
+.TP
+\fB\-d\fP, \fB\-\-delete=\fP\fIpartnum\fP
+删除分区。
+该操作只从分区表中删除条目，不会改动原属该分区的扇区中的数据。
+如果存在对应的混合 MBR 分区，\fBgdisk\fP 也会将其删除，
+并把相邻的 0xEE（EFI GPT）MBR 保护性分区扩展到填满新腾出的空间。
+.TP
+\fB\-D\fP, \fB\-\-display\-alignment\fP
+显示当前的扇区对齐值。
+分区将创建在该选项所报告值的整数倍处。
+可用 \fB\-a\fP 选项修改对齐值。
+.TP
+\fB\-e\fP, \fB\-\-move\-second\-header\fP
+把备份 GPT 数据结构移到磁盘末尾。
+如果你往 RAID 阵列中添加了磁盘，从而形成了一个在备份 GPT 数据结构之后还有空间的虚拟磁盘，
+请使用该选项。它会把备份 GPT 数据结构移到它们应在的磁盘末尾。
+.TP
+\fB\-E\fP, \fB\-\-end\-of\-largest\fP
+显示磁盘上最大可用扇区块的结束扇区号。
+脚本可以保存该值，并作为 \fI\-n\fP 选项的一部分传回以创建分区。
+若没有可用扇区，该功能返回 0。
+.TP
+\fB\-f\fP, \fB\-\-first\-in\-largest\fP
+显示磁盘上最大可用扇区块的起始扇区号。
+脚本可以保存该值，并作为 \fI\-n\fP 选项的一部分传回以创建分区。
+若没有可用扇区，该功能返回 0。
+注意该参数不考虑分区对齐；实际创建分区时，起点可能会因此改动。
+.TP
+\fB\-F\fP, \fB\-\-first\-aligned\-in\-largest\fP
+与 \fI\-f\fP（\fI\-\-first\-in\-largest\fP）类似，但返回应用当前对齐修正后的扇区号。
+如果你需要计算实际的分区起点而非理论起点，
+或者把对齐值设为 1 时需要实际起点，请使用该功能。
+.TP
+\fB\-g\fP, \fB\-\-mbrtogpt\fP
+把 MBR 或 BSD 磁盘标签磁盘转换为 GPT 磁盘。
+作为安全措施，在 MBR 或 BSD 磁盘标签磁盘上，如果你想保存修改，就必须使用该选项，
+以免意外损坏这类磁盘。
+.TP
+\fB\-G\fP, \fB\-\-randomize\-guids\fP
+随机化磁盘 GUID 及所有分区的唯一 GUID（但不改其分区类型代码 GUID）。
+该功能可用于在用其它工具克隆磁盘之后，使所有 GUID 重新唯一。
+.TP
+\fB\-h\fP, \fB\-\-hybrid\fP
+创建混合 MBR。
+该选项接受一至三个以冒号分隔的分区号作为参数。
+可以选择在最后指定分区 "EE"，表示把 EFI GPT（类型 0xEE）放在表的最后；
+否则它会被放在最前，其后是你指定的分区。
+这些分区的类型代码由 GPT fdisk 类型代码除以 0x0100 得到，对 Windows 分区通常正确。
+若需要设置活动/可引导标志，必须在其它程序（如 \fBfdisk\fP）中进行。
+\fBgdisk\fP 程序还提供更多创建混合 MBR 的选项。
+.TP
+\fB\-i\fP, \fB\-\-info=\fP\fIpartnum\fP
+显示详细的分区信息。
+\fI\-p\fP 命令生成的摘要信息必然省略了许多细节，例如分区的唯一 GUID，
+以及把 \fBsgdisk\fP 内部分区类型代码翻译成普通类型名。
+\fI\-i\fP 选项显示单个分区的这些信息。
+.TP
+\fB\-I\fP, \fB\-\-align\-end\fP
+在可能时，把分区结束点对齐到对齐值倍数减一的位置。
+起点和结束点都对齐后，分区大小就是对齐值的整数倍，
+这对某些分区加密工具正常工作来说是必需的。
+该选项只对它之后命令行上创建的分区生效。
+注意这种对齐并不总能实现；例如磁盘末尾的空闲空间小于对齐值、且当前最后一个分区已对齐时，
+若要求 \fBsgdisk\fP 在该空间中创建分区，分区的结束点就\fB不会\fP对齐。
+.TP
+\fB\-j\fP, \fB\-\-move\-main\-table=\fP\fIsector\fP
+设置主分区表的起始扇区。
+该值通常为 2，但某些情况下可能需要增大，
+例如片上系统（SoC）被硬编码为从第 2 扇区读取引导代码时。
+除非绝对必要，否则建议不要调整该值。
+.TP
+\fB\-k\fP, \fB\-\-move\-backup\-table=\fP\fIsector\fP
+设置第二（备份）分区表的起始扇区。
+备份分区表通常紧放在最后一个扇区之前，最后一个扇区存放备份首部。
+因此默认值为磁盘大小减一，再减去分区表总大小（以扇区计，通常为 32）。
+几乎没有理由去修改它；虽然 EFI 标准并未强制要求，但多数工具都假定备份分区表位于磁盘最末尾。
+.TP
+\fB\-l\fP, \fB\-\-load\-backup=\fP\fIfile\fP
+从备份文件加载分区数据。该选项是 \fI\-b\fP 选项的逆操作。
+注意，不建议从原磁盘以外的任何来源恢复分区数据。
+即使磁盘原有的分区表已损坏，该选项也能工作；
+但同一命令行上的其它大多数选项会被忽略。
+.TP
+\fB\-L\fP, \fB\-\-list\-types\fP
+显示分区类型摘要。
+GPT 用 GUID 标识特定操作系统和用途的分区类型。
+为便于输入数据，\fBsgdisk\fP 把它们压缩为两字节（四位十六进制）的数值，
+该数值与其对应的 MBR 代码相关：具体地说，MBR 代码乘以十六进制的 0x0100。
+例如 MBR 中 Linux 交换空间的代码是 0x82，在 \fBgdisk\fP 中则是 0x8200。
+不过一一对应是不可能的：最明显的是所有 FAT 和 NTFS 分区变体都对应同一个 GPT 代码
+（在 \fBsgdisk\fP 中输入为 0x0700）。
+有些操作系统只用一个 MBR 代码，却在 GPT 中用了多得多的代码；
+对这种情况，\fBsgdisk\fP 按顺序添加编号，例如 0xa500 表示 FreeBSD 磁盘标签、
+0xa501 表示 FreeBSD 引导、0xa502 表示 FreeBSD 交换等。
+注意这些两字节代码是 \fBgdisk\fP 和 \fBsgdisk\fP 特有的。
+该选项不需要指定有效的磁盘设备文件名。
+.TP
+\fB\-m\fP, \fB\-\-gpttombr\fP
+把磁盘从 GPT 形式转换为 MBR 形式。
+该选项接受一至四个以冒号分隔的分区号作为参数。
+它们的类型代码由 GPT fdisk 类型代码除以 0x0100 得到。
+若需要设置活动/可引导标志，必须在其它程序（如 \fBfdisk\fP）中进行。
+\fBgdisk\fP 程序还提供更多 MBR 转换选项。
+无法把超过四个分区从 GPT 转换为 MBR 形式，
+也无法转换起始位置超过 2 TiB 或大小超过 2 TiB 的分区。
+.TP
+\fB\-n\fP, \fB\-\-new=\fP\fIpartnum:start:end\fP
+创建新分区。你需要给出分区号、起始扇区和结束扇区。
+起止扇区都可以用绝对扇区号表示，也可以用 kibibyte（K）、mebibyte（M）、gibibyte（G）、
+tebibyte（T）或 pebibyte（P）计量的位置表示；
+例如 \fB40M\fP 表示距磁盘起始处 40 MiB 的位置。
+在数值前加 '+' 或 '\-'，可以表示相对于指定默认范围的起点或终点的位置，
+如 \fB+2G\fP 表示默认起始扇区之后 2 GiB 处，
+\fB\-200M\fP 表示最后一个可用扇区之前 200 MiB 处。
+起止值为 0 表示使用默认值，即起始扇区取最大可用块的起点、结束扇区取同一块的末尾。
+\fIpartnum\fP 为 0 时，程序使用第一个可用的分区号。
+随后使用 \fI\-A\fP（\fI\-\-attributes\fP）、\fI\-c\fP（\fI\-\-change\-name\fP）、
+\fI\-t\fP（\fI\-\-typecode\fP）和 \fI\-u\fP（\fI\-\-partition\-guid\fP）选项时，
+也可以用 \fI0\fP 指代同一个分区。
+.TP
+\fB\-N\fP, \fB\-\-largest\-new=\fP\fInum\fP
+创建一个新分区，填满磁盘上最大的可用空间块。
+如有需要，可用 \fI\-a\fP（\fI\-\-set\-alignment\fP）选项调整对齐方式。
+\fInum\fP 为 0 时，程序使用第一个可用的分区号。
+随后使用 \fI\-A\fP（\fI\-\-attributes\fP）、\fI\-c\fP（\fI\-\-change\-name\fP）、
+\fI\-t\fP（\fI\-\-typecode\fP）和 \fI\-u\fP（\fI\-\-partition\-guid\fP）选项时，
+也可以用 \fI0\fP 指代同一个分区。
+.TP
+\fB\-o\fP, \fB\-\-clear\fP
+清除所有分区数据，包括 GPT 首部数据、所有分区定义以及保护性 MBR。
+注意与其它大多数操作一样，该操作在损坏的磁盘上会失败。
+如果你想把一块已知损坏的磁盘准备好供 GPT 使用，应先用 \fB\-Z\fP 擦除，再正常分区。
+即使磁盘原有的分区表已损坏，该选项也能工作；
+但同一命令行上的其它大多数选项会被忽略。
+.TP
+\fB\-O\fP, \fB\-\-print\-mbr\fP
+显示基本的 \fIMBR\fP 分区摘要数据。
+包括分区号、起止扇区号、分区大小、MBR 分区类型代码和分区名称。
+该选项主要用于诊断分区表问题，尤其是带有混合 MBR 的磁盘。
+.TP
+\fB\-p\fP, \fB\-\-print\fP
+显示基本的 GPT 分区摘要数据。
+包括分区号、起止扇区号、分区大小、\fBsgdisk\fP 的分区类型代码和分区名称。
+需要更多信息请使用 \fI\-i\fP（\fI\-\-info\fP）选项。
+.TP
+\fB\-P\fP, \fB\-\-pretend\fP
+假装进行指定的修改。
+内存中的 GPT 数据结构会按其它参数更改，但改动不会写入磁盘。
+.TP
+\fB\-r\fP, \fB\-\-transpose\fP
+交换分区表中两个分区的条目。
+其中一个或两个分区可以为空，尽管交换两个空分区毫无意义。
+例如，若已定义分区 1\-4，交换 1 和 5 后会得到一个编号为 2\-5 的分区表。
+这样交换分区不影响它们的磁盘空间分配，只改变它们在分区表中的顺序。
+.TP
+\fB\-R\fP, \fB\-\-replicate=\fP\fIsecond_device_filename\fP
+把主设备的分区表复制到指定的第二台设备上。
+注意复制的分区表是完全相同的副本，包括所有 GUID；
+若新设备应当拥有自己唯一的 GUID，应在新磁盘上使用 \-G 选项。
+.TP
+\fB\-s\fP, \fB\-\-sort\fP
+对分区条目排序。
+GPT 分区号不必与分区在磁盘上的顺序一致。如果希望二者一致，可以使用该选项。
+注意，有些分区工具在每次做修改时都会对分区排序。
+这类更改会反映到你的设备文件名上，因此使用该选项时可能需要编辑 \fI/etc/fstab\fP。
+.TP
+\fB\-t\fP, \fB\-\-typecode=\fP\fIpartnum:{hexcode|GUID}\fP
+修改单个分区的类型代码。
+类型代码可以用前文所述的两字节十六进制数输入，也可以用完整的 GUID 值，
+如 EBD0A0A2-B9E5-4433-87C0-68B6B72699C7。
+.TP
+\fB\-T\fP, \fB\-\-transform\-bsd=\fP\fIpartnum\fP
+把 BSD 分区转换为 GPT 分区。
+该选项处理的是存放在 GPT（或已转换的 MBR）分区中的 BSD 磁盘标签。
+转换后的分区类型代码很可能需要手动调整。
+\fBsgdisk\fP 启动时会尝试转换存放在主磁盘上的 BSD 磁盘标签，
+但这种转换很可能产生不可用的第一个和/或最后一个分区。
+BSD 变种繁多，因此与 MBR 转换相比，\fBsgdisk\fP 无法转换某个 BSD 磁盘标签的可能性很大。
+.TP
+\fB\-u\fP, \fB\-\-partition\-guid=\fP\fIpartnum:guid\fP
+为单个分区设置其唯一 GUID。GUID 可以是完整 GUID，或用 'R' 表示随机 GUID。
+.TP
+\fB\-U\fP, \fB\-\-disk\-guid=\fP\fIguid\fP
+设置磁盘的 GUID。GUID 可以是完整 GUID，或用 'R' 表示随机 GUID。
+.TP
+\fB\-\-usage\fP
+打印可用选项的简要摘要。
+.TP
+\fB\-v\fP, \fB\-\-verify\fP
+校验磁盘。
+该选项检查多种问题，例如 CRC 不正确、主备份数据不一致。
+但它不会自动修复大多数问题；要修复，必须使用恢复与转换菜单中的选项。
+若未发现问题，该命令会显示未分配磁盘空间的摘要。
+即使磁盘原有的分区表已损坏，该选项也能工作；
+但同一命令行上的其它大多数选项会被忽略。
+.TP
+\fB\-V\fP, \fB\-\-version\fP
+显示程序版本信息。该选项可以不带设备文件名使用。
+.TP
+\fB\-z\fP, \fB\-\-zap\fP
+清除（销毁）GPT 数据结构后退出。
+如果你想用 \fBfdisk\fP 或其它不认识 GPT 的程序重新分区 GPT 磁盘，请使用该选项。
+该选项只销毁 GPT 数据结构，保留 MBR 不动。
+因此它适合在磁盘已用不认识 GPT 的工具重新分区为 MBR 之后清除 GPT 数据结构；
+但它有可能损坏引导程序，甚至损坏第一个 MBR 分区的开头或最后一个 MBR 分区的结尾。
+若在有效的 GPT 磁盘上使用，MBR 中会留下不合适的 EFI GPT（0xEE）分区定义，
+你可以用其它工具删除它。
+.TP
+\fB\-Z\fP, \fB\-\-zap\-all\fP
+清除（销毁）GPT 和 MBR 数据结构后退出。
+该选项与 \fI\-z\fP 类似，但因为它连 MBR 一起擦除，
+所以适合在使用该选项之后再重新分区，而如果你已经重新分区过磁盘，则完全不适合。
+.TP
+\fB\-?\fP, \fB\-\-help\fP
+打印选项摘要。
+.SH "返回值"
+\fBsgdisk\fP 依据成功或失败返回不同的值：
+.TP
+\fB0\fP
+程序正常执行
+.TP
+\fB1\fP
+参数太少
+.TP
+\fB2\fP
+读取分区表时发生错误
+.TP
+\fB3\fP
+检测到非 GPT 磁盘且没有 \fI\-g\fP 选项，而本次操作需要写入
+.TP
+\fB4\fP
+有错误导致修改无法保存
+.TP
+\fB5\fP
+读取标准输入时发生错误（在 sgdisk 中不应出现，但在 gdisk 中可能出现）
+.TP
+\fB8\fP
+磁盘复制操作（\-R）失败
+.SH "缺陷"
+已知的缺陷和限制包括：
+.TP
+\fB*\fP
+该程序只在 Linux、FreeBSD 和 Mac OS X 上能正确编译。
+x86\-64（64 位）、x86（32 位）和 PowerPC（32 位）的 Linux 版本经过测试，
+其中 x86\-64 版本测试最多。
+.TP
+\fB*\fP
+FreeBSD 版本的程序在该磁盘上已有分区被挂载时，无法把分区表修改写入磁盘。
+（\fBgpt\fP、\fBfdisk\fP、\fBdd\fP 等许多其它 FreeBSD 工具也有同样问题。）
+在 shell 提示符下输入 \fBsysctl kern.geom.debugflags=16\fP 可绕过该限制。
+.TP
+\fB*\fP
+\fI\-p\fP 选项中用于显示分区起止扇区号的字段宽 14 个字符，
+这相当于约 45 PiB 的上限。在更大的磁盘上，显示的列会错位。
+.TP
+\fB*\fP
+从 MBR 格式转换时，程序最多只能加载 128 个分区（4 个主分区和 124 个逻辑分区）。
+可以通过修改 \fIbasicmbr.h\fP 源文件中的 \fI#define MAX_MBR_PARTS\fP 一行并重新编译来提高上限；
+但这将需要使用比常规更大的分区表。
+（选择 128 这一上限，是因为它等于最常见的分区表大小所支持的分区数。）
+.TP
+\fB*\fP
+从 MBR 格式转换有时会因磁盘开头或（更常见的）末尾空间不足而失败。
+调整分区表大小（使用专家菜单中的 's' 选项）有时能克服该问题；
+但在极端情况下，可能需要在用 \fBgdisk\fP 转换前先用 GNU Parted 或类似工具调整某个分区的大小。
+.TP
+\fB*\fP
+只有当磁盘具有正确的 LBA 分区描述符时，MBR 转换才能工作。
+任何大于 8 GiB 的磁盘，或用除极古老软件以外的任何软件分区的较小磁盘，都应具有这些描述符。
+.TP
+\fB*\fP
+BSD 磁盘标签支持可能产生与 GPT 数据结构重叠的第一个和/或最后一个分区。
+这有时可以通过调整分区表大小来弥补，但极端情况下可能需要删除受影响的分区。
+.TP
+\fB*\fP
+由于 BSD 磁盘标签结构变化极大，从此形式转换可能不可靠——
+分区可能被丢弃、转换后与其它分区重叠，或转换后起止值错误。请谨慎使用该功能！
+.TP
+\fB*\fP
+转换 MBR 或 BSD 磁盘标签后的引导很可能会受影响。
+有时重装引导程序即可解决，但有时可能需要更换引导程序。
+除 EFI 平台外，至少到 Windows 7 RC 为止的 Windows 都不支持从 GPT 磁盘引导。
+在这种情况下，创建混合 MBR（使用恢复与转换菜单中的 'h' 选项）或放弃 GPT 改用 MBR 可能是你仅有的选择。
+.SH "作者"
+主要作者：Roderick W. Smith (rodsmith@rodsbooks.com)
+.PP
+贡献者：
+.IP "\fB*\fP" 2
+Yves Blusseau (1otnwmz02@sneakemail.com)
+.IP "\fB*\fP" 2
+David Hubbard (david.c.hubbard@gmail.com)
+.IP "\fB*\fP" 2
+Justin Maggard (justin.maggard@netgear.com)
+.IP "\fB*\fP" 2
+Dwight Schauer (das@teegra.net)
+.IP "\fB*\fP" 2
+Florian Zumbiehl (florz@florz.de)
+.SH "相关命令"
+\fBcfdisk\fP(8),
+\fBcgdisk\fP(8),
+\fBfdisk\fP(8),
+\fBgdisk\fP(8),
+\fBmkfs\fP(8),
+\fBparted\fP(8),
+\fBsfdisk\fP(8),
+\fBfixparts\fP(8)。
+.PP
+\fIhttps://en.wikipedia.org/wiki/GUID_Partition_Table\fP
+.PP
+\fIhttps://developer.apple.com/technotes/tn2006/tn2166.html\fP
+.PP
+\fIhttps://www.rodsbooks.com/gdisk/\fP
+.SH "获取"
+\fBsgdisk\fP 命令属于 \fIGPT fdisk\fP 软件包，可从 Rod Smith 处获得。

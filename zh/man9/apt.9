@@ -1,0 +1,241 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH APT 9 "2026-12-11" "APT 3.2.2" "系统管理命令"
+.SH "名称"
+apt \- 命令行接口
+.SH "概要"
+.sp
+\fBapt\fP [\fB\-h\fP] [\fB\-o=\fP\fIconfig_string\fP] [\fB\-c=\fP\fIconfig_file\fP]
+[\fB\-t=\fP\fItarget_release\fP] [\fB\-a=\fP\fIarchitecture\fP]
+{list | search | show | update | install \fIpkg\fP [{\fI=\fPpkg_version_number | /\fItarget_release\fP}]...
+| remove \fIpkg\fP... | upgrade | full\-upgrade | edit\-sources
+| {\-v | \-\-version} | {\-h | \-\-help}}
+.SH "描述"
+.sp
+\fBapt\fP 为软件包管理系统提供了高级命令行接口。
+它面向最终用户，与 \fBapt-get\fP(8)、\fBapt-cache\fP(8) 等更专用的 APT 工具相比，
+默认启用了部分更适合交互使用的选项。
+.sp
+与 \fBapt\fP 本身一样，其手册页也面向最终用户，
+因此只介绍最常用的命令和选项：一来避免在多处重复同一信息，
+二来避免用海量选项和细节淹没读者。
+.sp
+\fBupdate\fP（\fBapt-get\fP(8)）
+.RS 4
+\fBupdate\fP 用于从所有已配置的源下载软件包信息。
+其他命令基于这些数据工作，例如执行软件包升级，
+或搜索并显示所有可安装软件包的信息。
+.RE
+.sp
+\fBupgrade\fP（\fBapt-get\fP(8)）
+.RS 4
+\fBupgrade\fP 用于安装系统中当前已安装的所有软件包的可升级版本，
+来源为通过 \fBsources.list\fP(5) 配置的源。
+如有需要，会安装新软件包以满足依赖关系，
+但绝不会删除已存在的软件包。
+若某个软件包的升级需要删除已安装的软件包，则该软件包不会升级。
+.sp
+当在参数中给出软件包时，会先安装该软件包，再执行升级操作。
+.RE
+.sp
+\fBfull\-upgrade\fP（\fBapt-get\fP(8)）
+.RS 4
+\fBfull\-upgrade\fP 执行与 upgrade 相同的功能，
+但在升级整个系统需要时会删除当前已安装的软件包。
+.sp
+当在参数中给出软件包时，会先安装该软件包，再执行升级操作。
+.RE
+.sp
+\fBinstall\fP、\fBreinstall\fP、\fBremove\fP、\fBpurge\fP（\fBapt-get\fP(8)）
+.RS 4
+对一个或多个软件包执行所请求的操作。
+软件包可通过 \fBregex\fP(7)、\fBglob\fP(7) 或精确匹配来指定。
+可在软件包名后附加加号（+）以强制安装该包，
+或附加减号（\-）以强制删除该包，从而覆盖对特定软件包所请求的操作。
+.sp
+在软件包名后跟等号（=）及包版本，可选择安装该软件包的特定版本。
+也可以在软件包名后跟斜杠（/）及代号（trixie、forky、sid 等）
+或套件名（stable、testing、unstable），以选择特定发行版中的版本。
+如有必要，还会为该软件包的依赖项选择该发行版中的版本，以满足请求。
+.sp
+删除软件包会移除全部打包数据，但通常会保留（已修改的）用户配置文件
+（一般很小），以防是误删。
+在这种情况下，只需对误删的软件包重新发起安装请求，即可恢复如初。
+另一方面，即使用 \fBpurge\fP 处理已删除的软件包，
+也可以清除这些残留文件。
+注意，这不会影响存放在主目录中的任何数据或配置。
+.RE
+.sp
+\fBautoremove\fP（\fBapt-get\fP(8)）
+.RS 4
+\fBautoremove\fP 用于删除当初为满足其他软件包依赖关系而自动安装、
+如今因依赖关系变化或需要它们的软件包已被删除而不再需要的软件包。
+.sp
+应检查该列表是否包含你已逐渐喜欢上、但当初只是作为其他软件包依赖而安装的程序。
+可以用 \fBapt-mark\fP(8) 将其标记为手动安装。
+通过 \fBinstall\fP 显式安装的软件包也绝不会被提议自动删除。
+.RE
+.sp
+\fBsatisfy\fP（\fBapt-get\fP(8)）
+.RS 4
+\fBsatisfy\fP 满足依赖关系字符串，如同 Build\-Depends 中使用的写法。
+它还通过给参数加上 \(lqConflicts: \(rq前缀来处理冲突。
+.sp
+示例：
+.sp
+.RS 4
+apt satisfy "foo, bar (>= 1.0)" "Conflicts: baz, fuzz"
+.RE
+.RE
+.sp
+\fBwhy\fP、\fBwhy\-not\fP
+.RS 4
+这两个命令会打印求解器的推理路径。
+在许多使用场景下，它们与 aptitude 的对应命令类似，
+区别在于：它们打印求解器实际选择的原因，而不是可能的最强路径。
+.sp
+\fBwhy\fP 命令判断已安装的软件包为何被安装。
+对于自动安装的软件包，这可以合理地说明其安装原因；
+对于手动安装的软件包，则不会给出其他原因。
+若该软件包未安装，则无法判断原因。
+.sp
+\fBwhy\-not\fP 命令判断某个软件包为何被判定为不可安装。
+即使某个软件包确实不可安装，该命令也未必总能得出结果。
+.sp
+两个命令都只接受一个参数，即软件包名。
+.RE
+.sp
+\fBsearch\fP（\fBapt-cache\fP(8)）
+.RS 4
+\fBsearch\fP 可在可用软件包列表中搜索给定的 \fBregex\fP(7) 模式并显示匹配结果。
+例如，在查找具有特定功能的软件包时很有用。
+若你要找的是包含某个特定文件的软件包，请试用 \fBapt-file\fP(1)。
+.RE
+.sp
+\fBshow\fP（\fBapt-cache\fP(8)）
+.RS 4
+显示给定软件包的信息，包括其依赖关系、安装与下载大小、
+可获取该软件包的源、软件包内容的描述等。
+例如，在允许 \fBapt\fP(8) 删除某个软件包之前，
+或在寻找要安装的新软件包时，查看这些信息会很有帮助。
+.RE
+.sp
+\fBlist\fP
+.RS 4
+\fBlist\fP 与 \fBdpkg\-query \-\-list\fP 有些类似，
+都能显示满足特定条件的软件包列表。
+它支持用 \fBglob\fP(7) 模式匹配软件包名、支持 \fBapt-patterns\fP(7)，
+还提供列出已安装（\fB\-\-installed\fP）、可升级（\fB\-\-upgradeable\fP）
+或全部可用版本（\fB\-\-all\-versions\fP）的选项。
+.RE
+.sp
+\fBedit\-sources\fP（开发中）
+.RS 4
+\fBedit\-sources\fP 允许在你偏好的文本编辑器中编辑
+\fBsources.list\fP(5) 文件，同时提供基本的合理性检查。
+.RE
+.sp
+\fBshowsrc\fP、\fBdepends\fP、\fBrdepends\fP、\fBpolicy\fP（概述见 \fBapt-cache\fP(8)）
+.RS 4
+.RE
+.sp
+\fBsource\fP、\fBbuild\-dep\fP、\fBdownload\fP、\fBchangelog\fP、
+\fBclean\fP、\fBdistclean\fP、\fBautoclean\fP（概述见 \fBapt-get\fP(8)）
+.RS 4
+.RE
+.SH "脚本用法及与其他 APT 工具的差异"
+.sp
+\fBapt\fP(8) 命令行设计为最终用户的工具，其行为可能随版本变化。
+虽然它尽量不破坏向后兼容性，但若某项变更对交互使用有利，也不保证兼容。
+.sp
+\fBapt\fP(8) 的全部功能在 \fBapt-get\fP(8)、\fBapt-cache\fP(8)
+等专用 APT 工具中同样可用。
+\fBapt\fP(8) 只是改变了一些选项的默认值（见 \fBapt.conf\fP(5)，
+特别是 Binary 作用域）。
+因此，在脚本中应优先使用这些命令（可额外启用一些选项），
+因为它们尽可能地保持向后兼容。
+.SH "选项"
+.sp
+所有命令行选项都可通过配置文件设置，各选项说明中会指出对应的配置项。
+对于布尔选项，可用 \fB\-f\-\fP、\fB\-\-no\-f\fP、\fB\-f=no\fP
+或其他若干种变体来覆盖配置文件中的设置。
+.sp
+\fB\-h\fP、\fB\-\-help\fP
+.RS 4
+显示简短的用法摘要。
+.RE
+.sp
+\fB\-v\fP、\fB\-\-version\fP
+.RS 4
+显示程序版本。
+.RE
+.sp
+\fB\-\-audit\fP
+.RS 4
+显示审计（audit）与通知（notice）消息。
+这会覆盖 quiet 选项，但仅对 notice 消息生效，不影响进度消息。
+.RE
+.sp
+\fB\-c\fP、\fB\-\-config\-file\fP
+.RS 4
+配置文件；指定要使用的配置文件。
+程序会先读取默认配置文件，再读取此配置文件。
+若某项配置需要在解析默认配置文件之前设置，
+可通过 \fBAPT_CONFIG\fP 环境变量指定文件。
+语法信息见 \fBapt.conf\fP(5)。
+.RE
+.sp
+\fB\-o\fP、\fB\-\-option\fP
+.RS 4
+设置配置项；可设置任意配置项，语法为 \fB\-o Foo::Bar=bar\fP。
+\fB\-o\fP 和 \fB\-\-option\fP 可多次使用，以设置不同的选项。
+.RE
+.sp
+\fB\-\-cli\-version\fP
+.RS 4
+请求特定的 CLI 版本。其形式为 MAJOR.MINOR 版本号。
+可省略 MINOR 部分，此时将使用支持的最新次版本。
+.sp
+版本轨道的对应关系如下：版本 3.2 等价于 0.32、1.22 和 2.12，
+这些版本分别为各自的主版本号实现新功能。
+.sp
+X.9 版本模式是一个特例：2.9 之后是 3.0，而 2.10 直接接在 2.8 之后；
+因为我们用奇数版本号作为开发系列（2.9 即 3.0 的开发系列）。
+.sp
+此特性在 APT 3.1.10 中引入，取代了针对特定二进制的配置。
+在较旧的二进制上，可用 \fBAPT::Version\fP 达到类似效果，
+例如用 \fB\-o APT::Version=2\fP 让 \fBapt\fP(8) 表现得像 2.x 系列。
+.sp
+\fBapt\fP(8) 的默认值为当前 APT 版本；
+传统命令的默认值为 0.(10 * major + minor)。
+0.X 系列已软弃用，其他命令将来会切换到 2.x 系列。
+.RE
+.sp
+\fB\-\-no\-color\fP、\fB\-\-color\fP
+.RS 4
+开启或关闭颜色。
+\fBapt\fP(8) 在受支持的终端上默认开启颜色，
+也可使用 \fBNO_COLOR\fP 或 \fBAPT_NO_COLOR\fP 环境变量禁用，
+或通过 \fBAPT::Color\fP 配置项及作用域进一步配置，
+具体信息见 \fBapt.conf\fP(5)。
+.RE
+.SH "相关命令"
+.sp
+\fBapt-get\fP(8)、\fBapt-cache\fP(8)、\fBsources.list\fP(5)、
+\fBapt.conf\fP(5)、\fBapt-config\fP(8)、\fBapt-patterns\fP(7)、
+/usr/share/doc/apt\-doc/ 中的 APT User's guide、
+\fBapt_preferences\fP(5)、APT Howto。
+.SH "诊断信息"
+.sp
+\fBapt\fP 正常运行时返回 0，出错时返回十进制 100。
+.SH "缺陷报告"
+.sp
+APT 缺陷页面 <https://bugs.debian.org/src:apt>。
+若要报告 APT 的缺陷，请参见
+/usr/share/doc/debian/bug\-reporting.txt 或 \fBreportbug\fP(1) 命令。
+.SH "作者"
+.sp
+APT team
+.SH "备注"
+
