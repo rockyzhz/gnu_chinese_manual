@@ -1,0 +1,133 @@
+.ll 140
+.TH "BOLTD" "9" "09/04/2025" "bolt 0\&.9\&.10" "bolt 手册"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.nh
+.ad l
+.SH "名称"
+boltd \- 雷雳设备管理系统守护进程
+.SH "概要"
+.sp
+\fBboltd\fR [\fIOPTIONS\fR]
+.SH "描述"
+.sp
+boltd 是雷雳设备管理器守护进程。
+它的目标是借助现代雷雳控制器的安全功能，
+实现安全而便捷地使用雷雳设备。
+它在系统总线上提供 org\&.freedesktop\&.bolt 名称。
+若连接了雷雳设备，boltd 会通过 systemd/udev 自动启动。
+.sp
+雷雳 I/O 技术通过在连接两端的控制器之间桥接 PCIe 来工作，
+这意味着经由雷雳连接的设备最终是通过 PCIe 连接的。
+因此雷雳能达到很高的连接速度，快到足以驱动外接显卡。
+代价是它也让某些攻击成为可能。
+为缓解这些安全问题，最新版本（即 Thunderbolt 3）支持不同的 \fB安全级别\fR：
+.PP
+\fBnone\fR
+.RS 4
+无安全保护。行为与以前的雷雳版本相同。
+.RE
+.PP
+\fBdponly\fR
+.RS 4
+完全不建立 PCIe 隧道，但允许并可用 DisplayPort 隧道。
+.RE
+.PP
+\fBuser\fR
+.RS 4
+连接的设备必须由用户授权，只有授权后 PCIe 隧道才会激活。
+.RE
+.PP
+\fBsecure\fR
+.RS 4
+基本与 user 模式相同，但设备首次连接时还会向设备写入一个密钥，
+此后用该密钥校验所连接设备的身份。
+.RE
+.PP
+\fBusbonly\fR
+.RS 4
+只建立一条通往雷雳扩展坞中 USB 控制器的 PCIe 隧道，
+不授权其它下行 PCIe 隧道（需要 4\&.17 内核和较新的硬件）。
+.RE
+.sp
+\fBboltd\fR 的主要任务是在安全级别为 user 或 secure 时授权雷雳外设。
+它提供 D\-Bus API 来列出设备、登记设备（授权并存入本地数据库）
+以及再次遗忘设备（移除已登记的设备）。
+它还会在新设备连接（或移除）时发出信号。
+登记过程中可以把设备设为连接后自动授权。
+名为 boltctl(1) 的命令行工具可用于控制该守护进程并完成上述全部任务。
+.sp
+预引导访问控制列表（\fBBootACL\fR）功能在固件支持
+且 \fIboltd\fR 运行于足够新的 Linux 内核（>= 4\&.17）时启用。
+\fIBootACL\fR 是一份 UUID 列表，可以写入雷雳控制器。
+若在 BIOS 中启用该功能，列表中的所有设备在预引导阶段就会由固件授权，
+这意味着这些设备可在 BIOS 设置界面和 Linux 早期引导中使用。
+注意：即使 BIOS 中的安全级别设为 \fIsecure\fR 模式，也\fB不会做设备验证\fR，
+即 \fIBootACL\fR 中设备的实际最高安全级别仅为 \fIuser\fR。
+若存在 \fIBootACL\fR 支持，所有新设备都会被自动加入。
+被\fI遗忘\fR（从 \fIboltd\fR 移除）的设备也会从 \fIBootACL\fR 中移除。
+控制器离线时，对 \fIBootACL\fR 的改动会写入日志，
+待控制器重新上线后再同步回去。
+.sp
+\fIIOMMU\fR 支持：若硬件和固件支持使用输入/输出内存管理单元（IOMMU）
+把直接内存访问限制在某些安全区域，boltd 会检测到该特性并改变自身行为：
+只要 iommu 支持处于启用状态（由域控制器的 iommu_dma_protection sysfs 属性指示），
+新设备就会自动以 \fIiommu\fR 策略登记，
+而已有 \fIiommu\fR（或 \fIauto\fR）策略的设备会由 boltd 自动授权，无需任何用户交互。
+当 iommu 未启用时，以 \fIiommu\fR 策略登记的设备不会被自动授权。
+iommu 支持的状态可用 \fBboltctl domains\fR 查看。
+.SH "选项"
+.PP
+\fB\-h, \-\-help\fR
+.RS 4
+打印简短帮助信息并退出。
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+显示版本号并退出。
+.RE
+.PP
+\fB\-r, \-\-replace\fR
+.RS 4
+替换当前运行的 boltd 实例。
+.RE
+.PP
+\fB\-\-journal\fR
+.RS 4
+强制把日志写入 journal。
+.RE
+.PP
+\fB\-v, \-\-verbose\fR
+.RS 4
+打印调试输出。
+.RE
+.SH "环境变量"
+.PP
+\fBRUNTIME_DIRECTORY\fR
+.RS 4
+指定守护进程存放只需存活于本次引导期间的数据的路径。
+通过 systemd（>= 240）启动时会自动设置。
+若未设置，运行数据的默认路径为 \fI/run/boltd\fR。
+.RE
+.PP
+\fBSTATE_DIRECTORY\fR
+.RS 4
+指定守护进程存放设备信息（包括用于授权的密钥）的路径。
+该路径会覆盖编译时设定的路径。
+通过 systemd（>= 240）启动时会自动设置。
+.RE
+.PP
+\fBBOLT_DBPATH\fR
+.RS 4
+与 STATE_DIRECTORY 相同，但若已设置则优先于后者。
+.RE
+.SH "退出状态"
+.sp
+成功时返回 0，失败时返回非零的错误码。
+.SH "作者"
+.sp
+由 Christian Kellner <ckellner@redhat\&.com> 编写。
+.SH "参见"
+.sp
+boltctl(1)
