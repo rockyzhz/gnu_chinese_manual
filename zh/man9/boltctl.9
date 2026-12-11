@@ -1,0 +1,172 @@
+.ll 140
+.TH "BOLTCTL" "9" "09/04/2025" "bolt 0\&.9\&.10" "bolt 手册"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.nh
+.ad l
+.SH "名称"
+boltctl \- 控制雷雳设备管理器
+.SH "概要"
+.sp
+.nf
+\fBboltctl\fR \fIauthorize\fR \fIDEVICE\fR
+\fBboltctl\fR \fIconfig\fR
+\fBboltctl\fR \fIdomains\fR
+\fBboltctl\fR \fIenroll\fR \fIDEVICE\fR
+\fBboltctl\fR \fIforget\fR \fIDEVICE\fR
+\fBboltctl\fR \fIinfo\fR \fIDEVICE\fR
+\fBboltctl\fR \fIlist\fR
+\fBboltctl\fR \fImonitor\fR
+\fBboltctl\fR \fIpower\fR
+.fi
+.SH "描述"
+.sp
+\fIboltctl\fR 是与 \fIboltd\fR 交互的命令行接口，后者是管理 Thunderbolt 3(TM) 设备的系统守护进程。
+它既可用于查询设备状态，也可用于管理设备。
+.sp
+设备可以通过其唯一标识符（uuid）全局识别。
+所有接受 \fIDEVICE\fR 标识符的命令都要求这个唯一 id。
+.sp
+若不给出命令，等价于 \fIboltctl list\fR。
+.SH "选项"
+.PP
+\fB\-\-version\fR
+.RS 4
+打印版本信息并退出。
+.RE
+.PP
+\fB\-U | \-\-uuid {\fR\fB\fIfull\fR\fR\fB | \fR\fB\fIshort\fR\fR\fB | \fR\fB\fIalias\fR\fR\fB | N}\fR
+.RS 4
+控制 UUID 的打印方式。
+由于 UUID 属于较敏感的数据，不宜以完整形式公开分享。
+分享 \fIboltctl\fR 的输出时，应使用 \fIshort\fR 或 \fIalias\fR。
+.PP
+\fIfull\fR
+.RS 4
+完整打印所有 UUID。
+.RE
+.PP
+\fIshort\fR
+.RS 4
+截断所有 UUID，只打印前 13 个字符。
+.RE
+.PP
+\fIalias\fR
+.RS 4
+所有 UUID 都被替换为由该 UUID 派生出的随机字符串，
+这样既能唯一标识设备，又不会泄露原始 UUID。
+.RE
+.PP
+N
+.RS 4
+若指定整数 \fIN\fR，所有 UUID 都截断到最多显示 \fIN\fR 个字符。
+.RE
+.RE
+.SH "命令"
+.SS "authorize [\-F | \-\-first\-time] \fIDEVICE\fR"
+.sp
+授权一个当前未授权的设备，用其唯一 id（uuid）\fIDEVICE\fR 标识。
+若数据库中存有密钥，在域的安全级别支持安全设备连接时就会使用该密钥。
+用 \fIboltctl list\fR 可查出设备的 uuid。
+.PP
+\fB\-F | \-\-first\-time\fR
+.RS 4
+通常，在尝试授权一个已授权的设备时，
+\fBboltctl\fR 不做任何事并返回成功状态码。
+使用此选项时，若设备已被授权，此次尝试将失败并返回负的退出码。
+.RE
+.SS "config \-\-describe [global|domain|device]"
+.sp
+列出全局、域或全部（未指定时）属性。
+格式为三列：权限、名称、描述。
+权限说明该属性是只读还是也可写。
+.SS "config \fIKEY\fR [\fIVALUE\fR]"
+.sp
+获取全局属性，若指定了 \fIVALUE\fR 则设置它。
+.SS "config \fI<domain|device>\&.KEY\fR \fITARGET\fR [\fIVALUE\fR]"
+.sp
+获取域属性或设备属性，若指定了 \fIVALUE\fR 则设置它，
+其中 \fITARGET\fR 是该域或设备的唯一 id。
+.SS "domains [\-v | \-\-verbose]"
+.sp
+列出当前所有活动的 Thunderbolt 域。
+Thunderbolt 域代表 Thunderbolt 控制器硬件，
+系统中每个 Thunderbolt 控制器对应一个域（以及主机设备）。
+\fIsecurity\fR 属性显示控制器的安全级别。
+若 \fIiommu\fR 支持已启用（见 \fBboltd\fR 手册页），
+则"secure"或"user"模式下会带 \fI+iommu\fR 后缀，
+安全级别为"none"（sl0）时则直接显示 \fIiommu\fR。
+\fIbootacl\fR 显示引导访问控制列表（BootACL）已用槽位与总槽位数，
+以及所有非空条目的内容。
+注意：若不支持 BootACL，两者都显示 0（0/0）。
+\fIonline\fR 属性显示雷雳控制器当前是否由固件供电。
+注意：若控制器当前离线，BootACL 列表反映的是 \fIboltd\fR 估算的
+控制器重新上线并同步本地修改之后的列表内容，
+若期间该列表被修改（例如来自另一套安装或另一个操作系统），则可能不准确。
+.SS "enroll [\-\-policy \fIpolicy\fR] \fIDEVICE\fR"
+.sp
+授权该设备，并把唯一 id 为 \fIDEVICE\fR 的设备记录到数据库。
+若域支持安全连接，将生成新密钥，与设备名和厂商名一起存入数据库。
+该密钥若已生成，日后就用它安全地授权该设备。
+.PP
+\fB\-\-policy {\fR\fB\fIdefault\fR\fR\fB | \fR\fB\fIauto\fR\fR\fB | \fR\fB\fImanual\fR\fR\fB}\fR
+.RS 4
+指定新登记设备所使用的策略。
+.PP
+\fIdefault\fR
+.RS 4
+使用守护进程的全局默认策略；该策略可以更改，但通常也就是 \fIauto\fR。
+.RE
+.PP
+\fIauto\fR
+.RS 4
+每次连接该设备时都自动授权。
+.RE
+.PP
+\fImanual\fR
+.RS 4
+\fB不\fR自动授权该设备，
+而是要求通过 \fBboltctl authorize\fR 手动授权。
+.RE
+.RE
+.SS "forget \fIDEVICE\fR"
+.sp
+从数据库中删除唯一 id 为 \fIDEVICE\fR 的设备信息，
+其中包括此前生成的密钥（若有）。
+若用 \fI\-\-all\fR 代替 \fIDEVICE\fR，则删除所有设备而不只是这一个。
+.SS "info \fIDEVICE\fR"
+.sp
+显示唯一 id 为 \fIDEVICE\fR 的设备信息。
+.SS "list [\-a | \-\-all]"
+.sp
+列出并打印所有已连接和已存储的设备信息。
+.PP
+\fB\-a | \-\-all\fR
+.RS 4
+通常只显示外设类型的设备，因此代表主机自身的设备会被略去。
+使用此选项则把所有类型的设备都列入列表。
+.RE
+.SS "monitor"
+.sp
+监听并显示已连接设备的变化。
+.SS "power [\-t | \-\-timeout \fIseconds\fR] [\-q | \-\-query]"
+.sp
+给 Thunderbolt 控制器上电。
+若 Thunderbolt 控制器不处于"native enumeration mode"，
+它可以由主机固件/BIOS 完全下电。
+在受支持的系统上有一个接口可"强制"为雷雳控制器供电，
+若支持，此命令会请求守护进程这样做。
+守护进程会跟踪所有客户端请求，并在最后一个请求释放时解除强制供电覆盖。
+.PP
+\fB\-t | \-\-timeout \fR\fB\fIseconds\fR\fR
+.RS 4
+在指定的 \fIseconds\fR 秒后释放强制供电请求并退出。
+.RE
+.PP
+\fB\-q | \-\-query\fR
+.RS 4
+查询守护进程当前的强制供电状态。
+.RE
+.SH "作者"
+.sp
+由 Christian Kellner <ckellner@redhat\&.com> 编写。
