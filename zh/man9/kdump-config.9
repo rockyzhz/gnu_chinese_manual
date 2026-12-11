@@ -1,0 +1,241 @@
+.ll 140
+.TH KDUMP-CONFIG "9" "Jul 2020" "kdump-tools v1.6.7-2" "系统管理命令"
+.SH "名称"
+kdump-config \- 配置 kdump、检查状态或保存 vmcore 文件
+.SH "概述"
+.HP 6
+.B kdump-config { help | test | show | status | load | unload | savecore | propagate | symlinks {kernel-version} }
+.SH "描述"
+.PP
+.B kdump-config
+管理 Linux 内核的 kdump 功能。当启用了 kdump 的内核发生
+panic 时，它会立即引导进入一个干净的内核，称为 kdump 内核。
+在 kdump 内核（也叫「捕获内核」）运行期间，发生 panic 的
+内核的内存映像会以
+.I /proc/vmcore
+的形式呈现。
+.PP
+.B kdump-config
+把 kdump 内核加载进当前内核，并在一次 kdump 之后通过 kdump
+内核捕获 vmcore 映像。
+.B kdump-config
+可以利用
+.B linux-image-$(uname -r)-dbg
+软件包，并会尝试使用
+.B makedumpfile
+来捕获 vmcore。之后可以使用
+.B crash
+工具分析该 vmcore。
+.PP
+.B kdump-config
+成功时以 0 退出，失败时以 1 退出。
+.SH "命令"
+.TP
+.B help
+打印用法摘要。
+.TP
+.B test
+确定加载 kdump 内核时将使用的参数，但并不真正加载 kdump
+内核。便于评估你的配置设置。
+.TP
+.B show
+显示当前参数，以及上一次
+.BR "kdump-config load"
+保存的 kexec 命令。
+.TP
+.B status
+根据转储模式求值
+.I /sys/kernel/kexec_crash_loaded
+或
+.I /sys/kernel/fadump_register
+，并打印相应的消息。
+.TP
+.B load
+加载 kdump 内核；若使用固件辅助转储（fadump）则进行注册。
+.TP
+.B unload
+卸载 kdump 内核；若使用固件辅助转储（fadump）则注销。
+.TP
+.B savecore
+若
+.I /proc/vmcore
+存在，则用 makedumpfile 保存它。
+.TP
+.B propagate
+把 SSH 公钥发送到远程主机，以便无密码连接。
+.TP
+.B symlinks {kernel-version}
+按照给定的内核版本，验证并在
+.I /var/lib/kdump
+中创建
+.BR vmlinuz
+和
+.BR initrd.img
+链接。若目标
+.BR initrd.img
+文件不存在，则会创建它。
+.SH "文件"
+.TP 15
+.I /etc/init.d/kdump-tools
+init 脚本，用于自动加载 kdump 内核，或保存 vmcore 后重启。
+.TP 15
+.I /etc/default/kdump-tools
+配置文件。
+.TP 15
+.I /var/crash/kernel_link
+指向当前调试内核的链接。
+.TP 15
+.I /var/crash/kexec_cmd
+.B kdump-config
+上一次执行的 kexec_cmd。
+.TP 15
+.I /var/lib/kdump/vmlinuz
+指向
+.I /boot
+中当前内核文件的符号链接。
+.TP 15
+.I /var/lib/kdump/initrd.img
+指向
+.I /boot
+中当前内核版本对应的
+.B initrd.img
+文件的符号链接。
+.SH "诊断"
+.TP
+.B USE_KDUMP is not set or zero
+文件
+.I /etc/default/kdump-tools
+中的变量
+.I USE_KDUMP
+为 0。要使用 kdump，请编辑该文件，把值改为 1。
+.TP
+.B kdump is not supported by this kernel
+文件
+.I /sys/kernel/kexec_crash_loaded
+不存在。这意味着当前运行的内核要么没有配置为支持 kdump，
+要么在引导时没有使用 crashkernel= 命令行参数。
+.TP
+.B no crashkernel= parameter in the kernel cmdline
+当前运行的内核引导时没有使用 crashkernel= 命令行参数。
+在 kdump 能够工作之前，你需要把 crashkernel= 参数加入
+.IR /etc/lilo.conf 、
+.I /etc/elilo.conf
+或 grub 的
+.I /boot/grub/menu.lst
+文件，并重启。建议见随包安装的 README。
+.TP
+.B KDUMP_KERNEL does not exist: $KDUMP_KERNEL
+在
+.IR /etc/default/kdump-tools
+中指定了 KDUMP_KERNEL，但找不到它。
+.TP
+.B KDUMP_INITRD does not exist: $KDUMP_INITRD
+在
+.IR /etc/default/kdump-tools
+中指定了 KDUMP_INITRD，但找不到它。
+.TP
+.B "no KDUMP_KERNEL in $KDUMP_DEFAULTS and"
+.br
+.B "can't find a kdump package directory in /usr/lib"
+找不到 kdump 内核。
+.TP
+.B "found a linux-kdump package in $KDUMP_PKG_DIR"
+.br
+.B "but can't find a kdump kernel in $KDUMP_PKG_DIR"
+这表明 linux-kdump 软件包安装已损坏。
+.TP
+.B "no kdump initrd image: $KDUMP_INITRD"
+.br
+.B "an initrd will not be used"
+这表明虽然找到了 kdump 内核，但没有找到相应的 initrd。
+.TP
+.B kdump kernel relocation address does not match crashkernel= parameter
+对于不可重定位的架构，kdump 内核必须以预定的起始地址
+构建。此消息表明 kdump 内核的起始地址与 crashkernel=
+参数中的起始地址不匹配。
+.TP
+.B failed to load kdump kernel
+kexec 报告无法加载 kdump 内核。
+.TP
+.B failed to unload kdump kernel
+kexec 报告无法卸载 kdump 内核。直接运行
+\(aqkexec -u\(aq
+可获得更多细节。
+.TP
+.B makedumpfile failed, falling back to \(aqcp\(aq
+当
+.B kdump-tools
+的 init 脚本尝试用 makedumpfile 保存
+.I /proc/vmcore
+文件而保存失败时，打印此消息。
+.TP
+.B failed to save vmcore in $KDUMP_STAMPDIR
+此消息表明 makedumpfile 以及改用 cp 的回退方法都已失败。
+这通常发生在路径名错误或磁盘已满时。
+.TP
+.B Invalid argument : missing kernel version
+.B symlinks
+命令使用的内核版本未安装在本服务器上。
+.TP
+.B Invalid symlink : {symbolic link}
+所列的符号链接不存在、已损坏或指向了错误的版本。
+.TP
+.B Cannot change symbolic links when kdump is loaded
+所定义的符号链接已经在使用中。使用
+.B symlinks
+命令之前，必须先卸载 kdump。
+.TP
+.B Unable to locate kernel hook
+负责创建较小 initrd.img 文件的
+.B kdump-tools
+脚本在
+.I /usr/kernel/postinst.d
+中缺失。
+.TP
+.B Invalid kernel version : {kernel version}
+给
+.B symlinks
+命令的内核版本不存在。
+.TP
+.B fadump is not configured in this kernel.
+固件辅助转储（fadump）功能在本平台上不可用。
+.TP
+.B SSH and NFS cannot be defined concurrently
+/etc/default/kdump-tools 中同时定义了两个变量。你必须
+选择其中之一作为配置选项。
+.TP
+.B Unable to mount remote NFS directory {directory}. Cannot save core
+远程 NFS 服务器未授权本服务器挂载该目录来保存崩溃转储。
+.TP
+.B Unable to write to the remote NFS directory {directory}. Cannot save core
+远程 NFS 目录可以挂载，但本服务器无法向其中写入文件。
+.TP
+.B makedumpfile --dump-dmesg failed. dmesg content will be unavailable
+捕获 dmesg 缓冲区内容的命令失败。崩溃目录中将没有该内容。
+.TP
+.B Unable to reach remote server {server}. No reason to continue
+.B kdump-tools
+已配置为远程转储，但远程服务器无法到达。
+.TP
+.B makedumpfile scp failed. The vmcore file will not be available
+.B makedumpfile
+命令成功，但生成的文件无法通过 SSH 复制到远程服务器。
+.TP
+.B Remote ssh dump is not configured. No reason to propagate
+使用了
+.B propagate
+命令，但 kdump 未配置为远程转储。
+.SH "参见"
+.PP
+.I /usr/share/doc/kdump-tools/README
+.br
+.I /usr/share/doc/kdump-tools/README.Debian
+.br
+.BR kdump-tools (5),
+.BR kexec (8),
+.BR crash (8),
+.BR gdb (1),
+.BR makedumpfile (8)
+.SH "作者"
+.PP
+由 Terry Loftin <terry.loftin@hp.com> 和 Louis Bouchard <louis.bouchard@ubuntu.com> 编写。
