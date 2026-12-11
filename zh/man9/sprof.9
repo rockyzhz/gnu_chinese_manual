@@ -1,0 +1,272 @@
+.ll 140
+.TH "SPROF" "9" "2026-02-08" "Linux man-pages 6.17" "用户命令"
+.SH "名称"
+sprof \- 读取并显示共享对象的分析数据
+.SH "概要"
+.SY sprof
+.RI [ option \~.\|.\|.\&]
+.I shared-object-path
+.RI [ profile-data-path ]
+.YS
+.SH "描述"
+.B sprof
+命令显示由其第一个命令行参数所指定的共享对象（共享库）的分析摘要。
+该分析摘要利用（可选的）第二个命令行参数中先前生成的
+分析数据生成。
+若省略分析数据路径，
+.B sprof
+会尝试用共享对象的 soname 推测其路径，
+在当前目录中查找名为
+.I <soname>.profile
+的文件。
+.SH "选项"
+以下命令行选项指定要产生的分析输出：
+.TP
+.B \-\-call\-pairs
+.TQ
+.B \-c
+列出该共享对象导出的各接口的调用路径对，
+以及每条路径被使用的次数。
+.TP
+.B \-\-flat\-profile
+.TQ
+.B \-p
+生成被监测对象中所有函数的平面分析（flat profile），
+带有计数和计时数。
+.TP
+.B \-\-graph
+.TQ
+.B \-q
+生成调用图。
+.P
+若上述选项一个都未指定，
+则默认行为是显示平面分析和调用图。
+.P
+另有以下命令行选项可用：
+.TP
+.B \-\-help
+.TQ
+.B \-?
+显示命令行选项和参数摘要并退出。
+.TP
+.B \-\-usage
+显示简短的使用信息并退出。
+.TP
+.B \-\-version
+.TQ
+.B \-V
+显示程序版本并退出。
+.SH "标准"
+GNU。
+.SH "示例"
+下面的例子演示
+.BR sprof
+的使用。
+例子包含一个调用共享对象中两个函数的主程序。
+首先是主程序的代码：
+.P
+.in +4n
+.EX
+.RB $ " cat prog.c" ;
+#include <stdlib.h>
+\&
+void x1(void);
+void x2(void);
+\&
+int
+main(int argc, char *argv[])
+{
+    x1();
+    x2();
+    exit(EXIT_SUCCESS);
+}
+.EE
+.in
+.P
+函数
+.IR x1 ()
+和
+.IR x2 ()
+定义在下面这个用于构造共享对象的源文件中：
+.P
+.in +4n
+.EX
+.RB $ " cat libdemo.c" ;
+#include <unistd.h>
+\&
+void
+consumeCpu1(int lim)
+{
+    for (unsigned int j = 0; j < lim; j++)
+	getppid();
+}
+\&
+void
+x1(void) {
+    for (unsigned int j = 0; j < 100; j++)
+	consumeCpu1(200000);
+}
+\&
+void
+consumeCpu2(int lim)
+{
+    for (unsigned int j = 0; j < lim; j++)
+	getppid();
+}
+\&
+void
+x2(void)
+{
+    for (unsigned int j = 0; j < 1000; j++)
+	consumeCpu2(10000);
+}
+.EE
+.in
+.P
+现在构造共享对象，其真实名称为
+.IR libdemo.so.1.0.1 ，
+soname 为
+.IR libdemo.so.1 ：
+.P
+.in +4n
+.EX
+.RB $ " cc \-g \-fPIC \-shared \-Wl,\-soname,libdemo.so.1 \[rs]"
+.BR "        \-o libdemo.so.1.0.1 libdemo.c" ;
+.EE
+.in
+.P
+然后为库的 soname 和库的链接器名称创建符号链接：
+.P
+.in +4n
+.EX
+.RB $ " ln \-sf libdemo.so.1.0.1 libdemo.so.1" ;
+.RB $ " ln \-sf libdemo.so.1 libdemo.so" ;
+.EE
+.in
+.P
+接着编译主程序并与该共享对象链接，
+然后列出程序的动态依赖：
+.P
+.in +4n
+.EX
+.RB $ " cc \-g \-o prog prog.c \-L.\& \-ldemo" ;
+.RB $ " ldd prog" ;
+	linux\-vdso.so.1 =>  (0x00007fff86d66000)
+	libdemo.so.1 => not found
+	libc.so.6 => /lib64/libc.so.6 (0x00007fd4dc138000)
+	/lib64/ld\-linux\-x86\-64.so.2 (0x00007fd4dc51f000)
+.EE
+.in
+.P
+为了得到该共享对象的分析信息，
+我们用库的 soname 定义环境变量
+.BR LD_PROFILE ：
+.P
+.in +4n
+.EX
+.RB $ " export LD_PROFILE=libdemo.so.1" ;
+.EE
+.in
+.P
+然后用应写入分析输出的目录路径定义环境变量
+.BR LD_PROFILE_OUTPUT ，
+若该目录尚不存在则创建它：
+.P
+.in +4n
+.EX
+.RB $ " export LD_PROFILE_OUTPUT=$(pwd)/prof_data" ;
+.RB $ " mkdir \-p $LD_PROFILE_OUTPUT" ;
+.EE
+.in
+.P
+.B LD_PROFILE
+会把分析输出
+.I 追加
+到已存在的输出文件，
+因此要确保没有既存的分析数据：
+.P
+.in +4n
+.EX
+.RB $ " rm \-f $LD_PROFILE_OUTPUT/$LD_PROFILE.profile" ;
+.EE
+.in
+.P
+然后运行程序产生分析输出，
+它写入
+.BR LD_PROFILE_OUTPUT
+所指定目录下的一个文件：
+.P
+.in +4n
+.EX
+.RB $ " LD_LIBRARY_PATH=.\& ./prog" ;
+.RB $ " ls prof_data" ;
+libdemo.so.1.profile
+.EE
+.in
+.P
+接着用
+.B sprof \-p
+选项生成带计数和计时数的平面分析：
+.P
+.in +4n
+.EX
+.RB $ " sprof \-p libdemo.so.1 $LD_PROFILE_OUTPUT/libdemo.so.1.profile" ;
+Flat profile:
+\&
+Each sample counts as 0.01 seconds.
+  %   cumulative   self              self     total
+ time   seconds   seconds    calls  us/call  us/call  name
+ 60.00      0.06     0.06      100   600.00           consumeCpu1
+ 40.00      0.10     0.04     1000    40.00           consumeCpu2
+  0.00      0.10     0.00        1     0.00           x1
+  0.00      0.10     0.00        1     0.00           x2
+.EE
+.in
+.P
+.B sprof \-q
+选项生成调用图：
+.P
+.in +4n
+.EX
+.RB $ " sprof \-q libdemo.so.1 $LD_PROFILE_OUTPUT/libdemo.so.1.profile" ;
+\&
+index % time    self  children    called     name
+\&
+                0.00    0.00      100/100         x1 [1]
+[0]    100.0    0.00    0.00      100         consumeCpu1 [0]
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+                0.00    0.00        1/1           <UNKNOWN>
+[1]      0.0    0.00    0.00        1         x1 [1]
+                0.00    0.00      100/100         consumeCpu1 [0]
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+                0.00    0.00     1000/1000        x2 [3]
+[2]      0.0    0.00    0.00     1000         consumeCpu2 [2]
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+                0.00    0.00        1/1           <UNKNOWN>
+[3]      0.0    0.00    0.00        1         x2 [3]
+                0.00    0.00     1000/1000        consumeCpu2 [2]
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+.EE
+.in
+.P
+上文中的 "<UNKNOWN>" 字符串表示位于被分析对象之外的标识符
+（在本例中是
+.IR main()
+的实例）。
+.P
+.B sprof \-c
+选项生成调用对列表及其出现次数：
+.P
+.in +4n
+.EX
+.RB $ " sprof \-c libdemo.so.1 $LD_PROFILE_OUTPUT/libdemo.so.1.profile" ;
+<UNKNOWN>                  x1                                 1
+x1                         consumeCpu1                      100
+<UNKNOWN>                  x2                                 1
+x2                         consumeCpu2                     1000
+.EE
+.in
+.SH "参见"
+.BR gprof (1),
+.BR ldd (1),
+.BR ld.so (8)
