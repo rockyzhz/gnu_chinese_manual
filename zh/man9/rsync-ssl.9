@@ -1,0 +1,164 @@
+.ll 140
+.TH RSYNC-SSL "9" "28 Nov 2025" "rsync-ssl from rsync 3.4.1" "远程命令"
+.PP
+.SH "名称"
+.PP
+rsync-ssl \- 连接到 SSL rsync 守护进程的辅助脚本
+.PP
+.SH "概要"
+.PP
+.nf
+rsync-ssl [--type=SSL_TYPE] RSYNC_ARGS
+.fi
+.PP
+本手册页的在线版本（包含主题之间的交叉链接）位于
+.UR https://download.samba.org/pub/rsync/rsync-ssl.1
+.UE 。
+.PP
+.SH "描述"
+.PP
+rsync-ssl 脚本帮助你向要求 SSL 连接的 rsync 守护进程
+执行 rsync 复制，或从这类守护进程复制文件。
+.PP
+该脚本要求你以 \fBhostname::\fP（两个冒号）或
+\fBrsync://hostname/\fP 的形式指定一个 rsync 守护进程参数。
+连接时默认使用的端口是 874（比通常的 873 高一位），
+除非环境中另有设置。你可以通过 \fB\-\-port\fP 指定覆盖端口，
+也可以把端口写在 URL 格式中通常的位置；
+但这两种方式都要求你的 rsync 版本至少为 3.2.0。
+.PP
+.SH "选项"
+.PP
+如果\fB第一个\fP参数是 \fB\-\-type=SSL_TYPE\fP 选项，
+脚本将只使用该特定程序来打开 SSL 连接，
+而不会通过简单的启发式方法去查找 openssl 或 stunnel
+可执行文件（前提是 \fBRSYNC_SSL_TYPE\fP 环境变量也未设置
+\ \-\- 见下文）。此选项必须指定 \fBopenssl\fP 或
+\fBstunnel\fP 之一。对于这个特定选项，等号是必需的。
+.PP
+所有其他选项都会传递给 rsync 命令，
+因此有关其工作方式的更多信息，请查阅 \fBrsync\fP(1) 手册页。
+.PP
+.SH "环境变量"
+.PP
+SSL 辅助脚本受以下环境变量影响：
+.TP
+\fBRSYNC_SSL_TYPE\fP
+指定应使用哪种程序类型来打开 SSL 连接。
+其值必须是 \fBopenssl\fP 或 \fBstunnel\fP 之一。
+当指定了 \fB\-\-type=SSL_TYPE\fP 选项时，
+该选项会覆盖此变量。
+.TP
+\fBRSYNC_SSL_PORT\fP
+如果指定了此变量，其值即为用户未在 rsync 命令中
+指定端口时所使用的默认端口号。
+未指定时，默认端口号为 874。
+（注意：较旧的 rsync 版本（3.2.0 之前）不会把
+覆盖的端口号值传递给辅助脚本。）
+.TP
+\fBRSYNC_SSL_CERT\fP
+如果指定了此变量，其值是一个文件名，
+该文件包含用于此连接的证书。
+.TP
+\fBRSYNC_SSL_KEY\fP
+如果指定了此变量，其值是一个文件名，
+该文件包含所提供证书对应的密钥，
+用于此连接。
+.TP
+\fBRSYNC_SSL_CA_CERT\fP
+如果指定了此变量，其值是一个文件名，
+该文件包含用于验证此连接的证书颁发机构证书。
+.TP
+\fBRSYNC_SSL_OPENSSL\fP
+指定当连接类型设置为 openssl 时要运行的
+openssl 可执行文件。
+未指定时，将在 $PATH 中搜索 "openssl"。
+.TP
+\fBRSYNC_SSL_GNUTLS\fP
+指定当连接类型设置为 gnutls 时要运行的
+gnutls-cli 可执行文件。
+未指定时，将在 $PATH 中搜索 "gnutls-cli"。
+.TP
+\fBRSYNC_SSL_STUNNEL\fP
+指定当连接类型设置为 stunnel 时要运行的
+stunnel 可执行文件。
+未指定时，将先在 $PATH 中搜索 "stunnel4"，
+然后再搜索 "stunnel"。
+.PP
+.SH "示例"
+.RS 4
+.PP
+.nf
+rsync-ssl -aiv example.com::mod/ dest
+.fi
+.RE
+.RS 4
+.PP
+.nf
+rsync-ssl --type=openssl -aiv example.com::mod/ dest
+.fi
+.RE
+.RS 4
+.PP
+.nf
+rsync-ssl -aiv --port 9874 example.com::mod/ dest
+.fi
+.RE
+.RS 4
+.PP
+.nf
+rsync-ssl -aiv rsync://example.com:9874/mod/ dest
+.fi
+.RE
+.PP
+.SH "服务器端"
+.PP
+有关设置支持 SSL/TLS 的 rsync 的帮助，
+请参阅 rsyncd.conf 中的说明。
+.PP
+.SH "参见"
+.PP
+\fBrsync\fP(1), \fBrsyncd.conf\fP(5)
+.PP
+.SH "注意事项"
+.PP
+请注意，使用 stunnel 连接至少需要 stunnel 4 版，
+现代系统通常都满足这一条件。此外，它不会对照
+CA 证书集合验证连接，因此它只会加密连接，
+而不做任何证书验证，除非你已指定证书相关的
+环境选项。
+.PP
+此脚本还支持 \fB\-\-type=gnutls\fP 选项，
+但在本版本发布时，gnutls-cli 命令会丢失输出，
+使其无法使用。如果你的版本已修复该缺陷，
+可以把 gnutls 放入导出的 RSYNC_SSL_TYPE
+环境变量中，使其成为默认选择。
+.PP
+.SH "缺陷"
+.PP
+请报告缺陷！请访问网站
+.UR https://rsync.samba.org/
+.UE 。
+.PP
+.SH "版本"
+.PP
+本手册页适用于 rsync 3.4.1 版。
+.PP
+.SH "致谢"
+.PP
+Rsync 依据 GNU 通用公共许可证分发。
+详情请参阅 COPYING 文件。
+.PP
+网站地址为
+.UR https://rsync.samba.org/
+.UE 。
+该网站包含一个 FAQ-O-Matic，
+其中可能涵盖了本手册页未解答的问题。
+.PP
+.SH "作者"
+.PP
+本手册页由 Wayne Davison 编写。
+.PP
+用于支持和开发的邮件列表位于
+.UR https://lists.samba.org/
+.UE 。
