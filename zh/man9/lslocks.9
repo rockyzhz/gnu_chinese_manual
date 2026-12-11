@@ -1,0 +1,208 @@
+'\" t
+.ll 140
+.\"     Title: lslocks
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "LSLOCKS" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+lslocks \- 列出本地系统锁
+.SH "概述"
+.sp
+\fBlslocks\fP [选项]
+.SH "描述"
+.sp
+\fBlslocks\fP 列出 Linux 系统中当前持有的所有文件锁的信息。
+.SH "选项"
+.sp
+\fB\-b\fP, \fB\-\-bytes\fP
+.RS 4
+以字节为单位打印大小，而不是用便于阅读的格式。
+.sp
+默认情况下，大小所用的单位是字节，单位前缀为 2^10（1024）的幂。
+为便于阅读，这些前缀符号会被截断，只显示第一个字母；
+例如“1 KiB”与“1 MiB”分别显示为“1 K”与“1 M”，
+有意省去这些缩写中属于 `iB` 的部分。
+.RE
+.sp
+\fB\-H\fP, \fB\-\-list\-columns\fP
+.RS 4
+列出可用的列；与 \fB\-\-json\fP 或 \fB\-\-raw\fP 一起使用可得到机器可读格式的输出。
+.RE
+.sp
+\fB\-i\fP, \fB\-\-noinaccessible\fP
+.RS 4
+忽略当前用户无法访问的锁文件。
+.RE
+.sp
+\fB\-J\fP, \fB\-\-json\fP
+.RS 4
+使用 JSON 输出格式。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-noheadings\fP
+.RS 4
+不打印表头行。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-output\fP \fI列表\fP
+.RS 4
+指定要打印的输出列。用 \fB\-\-help\fP 可取得全部受支持的列。
+.sp
+若以 \fB+\fP\fI列表\fP 的形式指定 \fI列表\fP
+（例如 \fBlslocks \-o +BLOCKER\fP），则会在默认列列表之后追加这些列。
+.RE
+.sp
+\fB\-\-output\-all\fP
+.RS 4
+输出所有可用列。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-pid\fP \fIPID\fP
+.RS 4
+只显示该 \fIPID\fP 的进程所持有的锁。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-raw\fP
+.RS 4
+使用原始输出格式。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-notruncate\fP
+.RS 4
+不截断列中的文本。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "输出"
+.sp
+COMMAND
+.RS 4
+持有该锁的进程的命令名。
+.RE
+.sp
+PID
+.RS 4
+该进程的进程 ID。
+.RE
+.sp
+TYPE
+.RS 4
+锁的类型；可以是 LEASE（用 \fBfcntl\fP(2) 创建）、FLOCK（用 \fBflock\fP(2) 创建）、
+POSIX（用 \fBfcntl\fP(2) 与 \fBlockf\fP(3) 创建）或 OFDLCK（用 \fBfcntl\fP(2) 创建）。
+.RE
+.sp
+SIZE
+.RS 4
+被锁定文件的大小。
+.RE
+.sp
+INODE
+.RS 4
+inode 号。
+.RE
+.sp
+MAJ:MIN
+.RS 4
+主设备号:次设备号。
+.RE
+.sp
+MODE
+.RS 4
+锁的访问权限（读、写）。若进程被阻塞、正在等待该锁，则在模式后加上
+\*(Aq*\*(Aq（星号）。
+.RE
+.sp
+M
+.RS 4
+锁是否为强制锁；\fB0\fP 表示否（即仅为建议锁），\fB1\fP 表示是。
+（见 \fBfcntl\fP(2)。）
+.RE
+.sp
+START
+.RS 4
+锁的相对字节偏移。
+.RE
+.sp
+END
+.RS 4
+锁的结束偏移。
+.RE
+.sp
+PATH
+.RS 4
+锁的完整路径。若找不到，或没有权限读取该路径，
+则回退到设备的挂载点，并在路径后追加“...”。
+路径可能被截断；用 \fB\-\-notruncate\fP 可取得完整路径。
+.RE
+.sp
+BLOCKER
+.RS 4
+阻塞该锁的进程的 PID。
+.RE
+.sp
+HOLDERS
+.RS 4
+锁的持有者。持有者的格式为 \fIPID\fP,\fI命令\fP,\fIFD\fP。
+若锁是面向打开文件描述（OFD）的锁，则同一把锁可以有多个持有者。
+参见下文“备注”。
+.RE
+.SH "备注"
+.sp
+\fBlslocks\fP 命令意在取代 \fBlslk\fP(8) 命令，
+后者由 \c
+.MTO "abe\(atpurdue.edu" "Victor A. Abell" " "
+编写，自 2001 年起无人维护。
+.sp
+对 lease、FLOCK 锁与 OFD 锁而言，“持有锁的进程”是个虚构的概念。
+它们与获取它们时所用的打开文件描述相关联。借助 \fBfork\fP(2) 与/或
+\fBcmsg\fP(3)，多个进程可以共享同一个打开文件描述。
+因此 lease（或锁）的持有进程并非唯一确定。
+\fBlslocks\fP 在 COMMAND 与 PID 列中显示其中一个持有进程。
+.SH "作者"
+.sp
+.MTO "dave\(atgnu.org" "Davidlohr Bueso" ""
+.SH "相关命令"
+.sp
+\fBflock\fP(1),
+\fBfcntl\fP(2),
+\fBlockf\fP(3)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBlslocks\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
