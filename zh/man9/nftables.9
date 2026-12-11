@@ -1,0 +1,5368 @@
+.ll 140
+.TH "NFTABLES" "9" "12/05/2025" "" "系统管理命令"
+.nh
+.ad l
+.SH "名称"
+nftables \- nftables 框架的数据包过滤与分类管理工具
+.SH "概要"
+.sp
+.nf
+\fBnft\fR [ \fB\-nNscaeSupyjtT\fR ] [ \fB\-I\fR \fIdirectory\fR ] [ \fB\-f\fR \fIfilename\fR | \fB\-i\fR | \fIcmd\fR \&...]
+\fBnft\fR \fB\-h\fR
+\fBnft\fR \fB\-v\fR
+.fi
+.SH "描述"
+.sp
+\fBnft\fR 是 nftables 框架中的命令行工具，用于在 Linux 内核中
+建立、维护和查看数据包过滤与分类规则。
+对应的内核子系统称为 nf_tables，其中 \(oqnf\(cq 代表 Netfilter。
+.SH "选项"
+.sp
+本命令接受若干不同选项，下面按组说明以便理解其含义。
+运行 \fBnft \-\-help\fR 可获取选项的相关信息。
+.PP
+\fB通用选项：\fR
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示帮助信息和所有选项。
+.RE
+.PP
+\fB\-v\fR, \fB\-\-version\fR
+.RS 4
+显示版本。
+.RE
+.PP
+\fB\-V\fR
+.RS 4
+显示详细版本信息，包括编译时的配置。
+.RE
+.PP
+\fB规则集输入处理选项，用于指定规则集的加载方式：\fR
+.PP
+\fB\-f\fR, \fB\-\-file \fR\fB\fIfilename\fR\fR
+.RS 4
+从
+\fIfilename\fR
+读取输入。若
+\fIfilename\fR
+为 \-，则从标准输入读取。该文件所在的目录路径会被插入到
+搜索包含文件的目录列表开头（参见
+\fB\-I/\-\-includepath\fR）。
+.RE
+.PP
+\fB\-D\fR, \fB\-\-define \fR\fB\fIname=value\fR\fR
+.RS 4
+定义变量。该选项只能与
+\fI\-f\fR
+组合使用。
+.RE
+.PP
+\fB\-i\fR, \fB\-\-interactive\fR
+.RS 4
+从交互式 readline 命令行读取输入。可用 quit 退出，
+也可使用 EOF 标记，通常为 CTRL\-D。
+.RE
+.PP
+\fB\-I\fR, \fB\-\-includepath directory\fR
+.RS 4
+将目录
+\fIdirectory\fR
+加入搜索包含文件的目录列表。该选项可以多次指定。
+.RE
+.PP
+\fB\-c\fR, \fB\-\-check\fR
+.RS 4
+检查命令是否有效，但不实际应用更改。
+.RE
+.PP
+\fB\-o\fR, \fB\-\-optimize\fR
+.RS 4
+优化规则集。可将该选项与
+\fI\-c\fR
+组合使用，以查看建议的优化内容。
+.RE
+.PP
+\fB规则集列表输出格式选项，用于修改 list ruleset 命令的输出：\fR
+.PP
+\fB\-a\fR, \fB\-\-handle\fR
+.RS 4
+在输出中显示对象句柄。
+.RE
+.PP
+\fB\-s\fR, \fB\-\-stateless\fR
+.RS 4
+省略规则和有状态对象的状态信息。
+.RE
+.PP
+\fB\-t\fR, \fB\-\-terse\fR
+.RS 4
+省略输出中集合的内容。
+.RE
+.PP
+\fB\-S\fR, \fB\-\-service\fR
+.RS 4
+按 /etc/services 的定义将端口转换为服务名。
+.RE
+.PP
+\fB\-N\fR, \fB\-\-reversedns\fR
+.RS 4
+通过反向 DNS 查询将 IP 地址转换为名称。
+这可能拖慢列表输出，因为它会产生网络流量。
+.RE
+.PP
+\fB\-u\fR, \fB\-\-guid\fR
+.RS 4
+按 /etc/passwd 和 /etc/group 的定义将数字 UID/GID 转换为名称。
+.RE
+.PP
+\fB\-n\fR, \fB\-\-numeric\fR
+.RS 4
+输出完全数字化的结果。
+.RE
+.PP
+\fB\-y\fR, \fB\-\-numeric\-priority\fR
+.RS 4
+以数字形式显示基本链的 priority。
+.RE
+.PP
+\fB\-p\fR, \fB\-\-numeric\-protocol\fR
+.RS 4
+以数字形式显示四层协议。
+.RE
+.PP
+\fB\-T\fR, \fB\-\-numeric\-time\fR
+.RS 4
+以数字格式显示时间、日期和小时值。
+.RE
+.PP
+\fB命令输出格式：\fR
+.PP
+\fB\-e\fR, \fB\-\-echo\fR
+.RS 4
+使用
+\fBadd\fR、
+\fBinsert\fR
+或
+\fBreplace\fR
+命令向规则集插入条目时，像
+\fBnft monitor\fR
+一样打印通知。
+.RE
+.PP
+\fB\-j\fR, \fB\-\-json\fR
+.RS 4
+以 JSON 格式输出。模式说明参见 libnftables\-json(5)。
+.RE
+.PP
+\fB\-d\fR, \fB\-\-debug\fR \fIlevel\fR
+.RS 4
+启用调试输出。调试级别可为
+\fBscanner\fR、
+\fBparser\fR、
+\fBeval\fR、
+\fBnetlink\fR、
+\fBmnl\fR、
+\fBproto\-ctx\fR、
+\fBsegtree\fR、
+\fBall\fR
+之一。可用
+\fI,\fR
+符号分隔并组合多个级别，例如
+\fI\-d eval,mnl\fR。
+.RE
+.SH "输入文件格式"
+.SS "词法约定"
+.sp
+输入按行解析。若一行的最后一个字符（紧接换行符之前）
+是未加引用的反斜杠（\e），则下一行被视为续行。
+同一行内的多条命令可用分号 (;) 分隔。
+.sp
+井号 (#) 开始注释。同一行中其后的所有字符都被忽略。
+.sp
+标识符以字母字符（a\-z、A\-Z）开头，后跟零个或多个
+字母数字字符（a\-z、A\-Z、0\-9）以及斜杠 (/)、
+反斜杠 (\e)、下划线 (_) 和点 (\&.)。
+使用其他字符的标识符，或与关键字冲突的标识符，
+需要用双引号 (") 括起来。
+.SS "包含文件"
+.sp
+.nf
+\fBinclude\fR \fIfilename\fR
+.fi
+.sp
+其他文件可通过 \fBinclude\fR 语句包含。
+搜索包含文件的目录可用 \fB\-I\fR/\fB\-\-includepath\fR 选项指定。
+可以通过在路径前加 \(oq\&./\(cq 强制包含当前工作目录中的文件
+（即相对路径），或在以绝对路径表示文件位置时加 / 来覆盖此行为。
+.sp
+若未指定 \fB\-I\fR/\fB\-\-includepath\fR，则 nft 依赖编译时
+指定的默认目录。可通过 \fB\-h\fR/\fB\-\-help\fR 选项获取
+该默认目录。
+.sp
+include 语句支持常用的 shell 通配符（\fB,?,[]\fR）。
+若 include 语句中使用了通配符，则没有匹配项不算错误。
+这样像 \fR\fB\fBinclude "/etc/firewall/rules/\fR\fR\fB"\fR 这样的语句
+就可以指向可能为空的包含目录。通配符匹配按 C locale 的
+排序顺序加载。以点 (\&.) 开头的文件不会被 include 语句匹配。
+.SS "符号变量"
+.sp
+.nf
+\fBdefine\fR \fIvariable\fR \fB=\fR \fIexpr\fR
+\fBundefine\fR \fIvariable\fR
+\fBredefine\fR \fIvariable\fR \fB=\fR \fIexpr\fR
+\fB$variable\fR
+.fi
+.sp
+符号变量可用 \fBdefine\fR 语句定义。
+变量引用是表达式，可用于初始化其他变量。
+定义的作用域是当前块以及其中包含的所有块。
+符号变量可用 \fBundefine\fR 语句取消定义，
+并用 \fBredefine\fR 语句修改。
+.PP
+\fB使用符号变量\fR。
+.sp
+.nf
+define int_if1 = eth0
+define int_if2 = eth1
+define int_ifs = { $int_if1, $int_if2 }
+redefine int_if2 = wlan0
+undefine int_if2
+
+filter input iif $int_ifs accept
+.fi
+.sp
+.SH "地址族"
+.sp
+地址族决定所处理数据包的类型。对每个地址族，内核在
+数据包处理路径的特定阶段设有所谓的 hook；
+若存在针对这些 hook 的规则，就会调用 nftables。
+.TP
+\fBip\fR
+IPv4 地址族。
+.TP
+\fBip6\fR
+IPv6 地址族。
+.TP
+\fBinet\fR
+Internet（IPv4/IPv6）地址族。
+.TP
+\fBarp\fR
+ARP 地址族，处理 IPv4 ARP 数据包。
+.TP
+\fBbridge\fR
+网桥地址族，处理穿越网桥设备的数据包。
+.TP
+\fBnetdev\fR
+Netdev 地址族，处理 ingress 和 egress 上的数据包。
+.sp
+所有 nftables 对象都存在于地址族各自的命名空间中，
+因此所有标识符都包含地址族。
+若指定标识符时未给出地址族，则默认使用 \fBip\fR 族。
+.SS "IPV4/IPV6/INET 地址族"
+.sp
+IPv4/IPv6/Inet 地址族处理 IPv4、IPv6 或这两类数据包。
+它们在网络栈的不同数据包处理阶段包含五个 hook。
+.PP
+.B "表 1. IPv4/IPv6/Inet 地址族的 hook"
+.TP
+\fBprerouting\fR
+所有进入系统的数据包都由 prerouting hook 处理。
+它在路由过程之前被调用，用于早期过滤，
+或修改会影响路由的数据包属性。
+.TP
+\fBinput\fR
+投递到本地系统的数据包由 input hook 处理。
+.TP
+\fBforward\fR
+转发到其他主机的数据包由 forward hook 处理。
+.TP
+\fBoutput\fR
+本地进程发出的数据包由 output hook 处理。
+.TP
+\fBpostrouting\fR
+所有离开系统的数据包都由 postrouting hook 处理。
+.TP
+\fBingress\fR
+所有进入系统的数据包都由该 hook 处理。
+它在三层协议处理程序之前被调用，因而在 prerouting hook
+之前，可用于过滤和策略控制。ingress 仅适用于 Inet 族
+（自 Linux 内核 5\&.10 起）。
+.SS "ARP 地址族"
+.sp
+ARP 地址族处理系统接收和发送的 ARP 数据包。
+它通常用于为集群改写 ARP 数据包。
+.PP
+.B "表 2. ARP 地址族的 hook"
+.TP
+\fBinput\fR
+投递到本地系统的数据包由 input hook 处理。
+.TP
+\fBoutput\fR
+本地系统发出的数据包由 output hook 处理。
+.SS "网桥地址族"
+.sp
+网桥地址族处理穿越网桥设备的以太网数据包。
+.sp
+支持的 hook 列表与上面的 IPv4/IPv6/Inet 地址族相同。
+.SS "NETDEV 地址族"
+.sp
+Netdev 地址族处理来自设备 ingress 和 egress 路径的数据包。
+该族允许过滤任意 ethertype 的数据包，例如 ARP、
+VLAN 802\&.1q、VLAN 802\&.1ad（Q\-in\-Q）以及 IPv4 和 IPv6 数据包。
+.PP
+.B "表 3. Netdev 地址族的 hook"
+.TP
+\fBingress\fR
+所有进入系统的数据包都由该 hook 处理。
+它在网络抓包点（即 \fBtcpdump\fR）之后、紧接
+\fBtc\fR ingress 之后、三层协议处理程序之前被调用，
+可用于早期过滤和策略控制。
+.TP
+\fBegress\fR
+所有离开系统的数据包都由该 hook 处理。
+它在三层协议处理程序之后、\fBtc\fR egress 之前被调用，
+可用于后期过滤和策略控制。
+.sp
+隧道化的数据包（例如 \fBvxlan\fR）会以解封装和封装
+（隧道）两种形式被 netdev 族 hook 处理。
+因此数据包既可在 overlay 网络上过滤，也可在底层网络上过滤。
+.sp
+注意 netfilter 与 \fBtc\fR 的顺序在 ingress 与 egress 上
+是镜像的。这保证了 NAT 和其他数据包改写的对称性。
+.sp
+在 ingress 被重定向到其他接口的数据包，只有此前经过
+netfilter ingress 处理，才会在 egress 上被 netfilter 处理。
+因此，由 \fBtc\fR 在 ingress 重定向的数据包不受 netfilter 处理；
+而由 \fBnetfilter\fR 在 ingress 重定向的数据包则会。
+从概念上可将 tc 与 netfilter 视为分层结构，
+netfilter 位于 tc 之上：若数据包未从 tc 层上交到 netfilter 层，
+就不会在 egress 上受 netfilter 处理。
+.SH "规则集"
+.sp
+.nf
+{\fBlist\fR | \fBflush\fR} \fBruleset\fR [\fIfamily\fR]
+.fi
+.sp
+\fBruleset\fR 关键字用于标识内核中当前存在的整组表、链等对象。
+存在以下 \fBruleset\fR 命令：
+.TP
+\fBlist\fR
+以人类可读格式打印规则集。
+.TP
+\fBflush\fR
+清空整个规则集。注意，与 iptables 不同，这会删除所有表
+及其内容，实际上得到一个空规则集 —— 不再进行任何数据包过滤，
+因此内核会接受它收到的任何合法数据包。
+.sp
+可以只对特定地址族执行 \fBlist\fR 和 \fBflush\fR。
+有效族名列表见上文“地址族”一节。
+.sp
+按设计，\fBlist ruleset\fR 命令的输出可作为 \fBnft \-f\fR 的输入。
+实际上，它相当于 nft 版的 \fBiptables\-save\fR 与 \fBiptables\-restore\fR。
+.SH "表"
+.sp
+.nf
+{\fBadd\fR | \fBcreate\fR} \fBtable\fR [\fIfamily\fR] \fItable\fR [\fB{\fR [\fBcomment\fR \fIcomment\fR \fB;\fR] [\fBflags\fR \fIflags\fR \fB;\fR] \fB}\fR]
+{\fBdelete\fR | \fBdestroy\fR | \fBlist\fR | \fBflush\fR} \fBtable\fR [\fIfamily\fR] \fItable\fR
+\fBlist tables\fR [\fIfamily\fR]
+\fBdelete table\fR [\fIfamily\fR] \fBhandle\fR \fIhandle\fR
+\fBdestroy table\fR [\fIfamily\fR] \fBhandle\fR \fIhandle\fR
+.fi
+.sp
+表是链、集合和有状态对象的容器。表由地址族和名称标识。
+地址族必须是 \fBip\fR、\fBip6\fR、\fBinet\fR、\fBarp\fR、
+\fBbridge\fR、\fBnetdev\fR 之一。\fBinet\fR 地址族是一个
+虚拟族，用于创建混合的 IPv4/IPv6 表。可用
+\fBmeta expression nfproto\fR 关键字测试数据包正在哪个族
+（ipv4 或 ipv6）的上下文中被处理。未指定地址族时，
+默认使用 \fBip\fR。add 与 create 的唯一区别在于：
+前者在指定的表已存在时不返回错误，而 \fBcreate\fR 会返回错误。
+.PP
+.B "表 4. 表的 flag"
+.TP
+\fBdormant\fR
+该表不再被评估（基本链被注销）。
+.TP
+\fBowner\fR
+该表由创建它的进程所有。
+.TP
+\fBpersist\fR
+该表的存活时间长于其属主进程。
+.sp
+用 \fBowner\fR flag 创建表会阻止其他进程操作该表或其内容。
+默认情况下，进程退出时该表会被删除。设置 \fBpersist\fR flag
+可避免这一点，产生的孤立表可接受新的属主，
+例如维护该表的重启中的守护进程。
+.PP
+\fB添加、修改、删除表\fR。
+.sp
+.nf
+# 以交互模式启动 nft
+nft \-\-interactive
+
+# 创建一个新表。
+create table inet mytable
+
+# 添加一条新的基本链：接收 input 数据包
+add chain inet mytable myin { type filter hook input priority filter; }
+
+# 向链中添加一个计数器
+add rule inet mytable myin counter
+
+# 临时禁用该表 —— 规则不再被评估
+add table inet mytable { flags dormant; }
+
+# 让表重新生效：
+add table inet mytable
+.fi
+.sp
+.TP
+\fBadd\fR
+为指定的族添加一个具有指定名称的新表。
+.TP
+\fBdelete\fR
+删除指定的表。
+.TP
+\fBdestroy\fR
+删除指定的表，表不存在时也不会失败。
+.TP
+\fBlist\fR
+列出指定表的所有链和规则。
+.TP
+\fBflush\fR
+清空指定表的所有链和规则。
+.SH "链"
+.sp
+.nf
+{\fBadd\fR | \fBcreate\fR} \fBchain\fR [\fIfamily\fR] \fItable\fR \fIchain\fR [\fB{ type\fR \fItype\fR \fBhook\fR \fIhook\fR [\fIDEVICE\fR] \fBpriority\fR \fIpriority\fR \fB;\fR [\fBpolicy\fR \fIpolicy\fR \fB;\fR] [\fBcomment\fR \fIcomment\fR \fB;\fR] \fB}\fR]
+{\fBdelete\fR | \fBdestroy\fR | \fBlist\fR | \fBflush\fR} \fBchain\fR [\fIfamily\fR] \fItable\fR \fIchain\fR
+\fBlist chains\fR [\fIfamily\fR]
+\fBdelete chain\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+\fBdestroy chain\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+\fBrename chain\fR [\fIfamily\fR] \fItable\fR \fIchain\fR \fInewname\fR
+
+\fIDEVICE\fR := {\fBdevice\fR \fIDEVICE_NAME\fR | \fBdevices = {\fR \fIDEVICE_LIST\fR \fB}\fR}
+\fIDEVICE_LIST\fR := \fIDEVICE_NAME\fR [\fB,\fR \fIDEVICE_LIST\fR]
+\fIDEVICE_NAME\fR := \fIstring\fR | \fIstring\fR\fB*\fR
+.fi
+.sp
+链是规则的容器。链有两种：基本链和常规链。
+基本链是网络栈数据包的入口点，常规链可用作跳转目标，
+用于更好地组织规则。常规链可以是匿名的，
+详见 \fBVERDICT STATEMENT\fR 的示例。
+.TP
+\fBadd\fR
+在指定的表中添加一条新链。若指定了 hook 和 priority 值，
+则该链被创建为基本链并挂接到网络栈。
+.TP
+\fBcreate\fR
+类似于 \fBadd\fR 命令，但链已存在时会返回错误。
+.TP
+\fBdelete\fR
+删除指定的链。该链不得包含任何规则，
+也不得被用作跳转目标。
+.TP
+\fBdestroy\fR
+删除指定的链，链不存在时也不会失败。
+该链不得包含任何规则，也不得被用作跳转目标。
+.TP
+\fBrename\fR
+重命名指定的链。
+.TP
+\fBlist\fR
+列出指定链的所有规则。
+.TP
+\fBflush\fR
+清空指定链的所有规则。
+.sp
+对于基本链，\fBtype\fR、\fBhook\fR 和 \fBpriority\fR 参数是必需的。
+.PP
+.B "表 5. 支持的链类型"
+.TP
+\fBfilter\fR（族：all；hook：all）
+拿不准时使用的标准链类型。
+.TP
+\fBnat\fR（族：ip, ip6, inet；hook：prerouting, input, output, postrouting）
+此类型的链基于 conntrack 条目执行网络地址转换。
+只有连接的第一个数据包真正经过该链 —— 其规则通常定义
+所创建 conntrack 条目的细节（例如 NAT 语句）。
+.TP
+\fBroute\fR（族：ip, ip6, inet；hook：output）
+若数据包经过此类型的链并即将被接受，且 IP 首部的
+相关部分已改变，则会重新进行路由查找。
+这使得人们可以在 nftables 中实现策略路由选择器。
+.sp
+除上面说明的特殊情况外（例如 \fBnat\fR 类型不支持
+\fBforward\fR hook，或 \fBroute\fR 类型只支持 \fBoutput\fR hook），
+还有三个值得注意的细节：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+netdev 族仅支持两种组合，即 \fBfilter\fR 类型配 \fBingress\fR
+hook，以及 \fBfilter\fR 类型配 \fBegress\fR hook。
+该族的基本链还要求提供 \fIDEVICE\fR 参数，
+因为它们只按接口存在。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+.IP \(bu 2.3
+.ad l
+\fBarp\fR 家族只支持 \fBinput\fR 和 \fBoutput\fR 两个钩子，
+它们都位于 \fBfilter\fR 类型的链中。
+.IP \(bu 2.3
+.ad l
+\fBinet\fR 家族还支持 \fBingress\fR 钩子（自 Linux 内核 5\&.10 起），
+可在与 netdev 的 \fBingress\fR 钩子相同的位置过滤 IPv4 和 IPv6 数据包。
+该 inet 钩子允许在通常的 \fBprerouting\fR、\fBinput\fR、\fBforward\fR、
+\fBoutput\fR、\fBpostrouting\fR 钩子与这个 \fBingress\fR 钩子之间
+共享集合和映射。
+.PP
+.ad l
+\fBdevice\fR 参数接受网络接口名（字符串），
+在添加用于过滤 ingress 或 egress 钩子上流量的基链时是必需的。
+任何 ingress 或 egress 链都只过滤 \fBdevice\fR 参数所指定接口的流量。
+改用 \fBdevices\fR 参数，同一条基链可作用于多个设备。
+.PP
+.ad l
+在较新的内核中，还基本支持在 \fIDEVICE_NAME\fR 中使用通配符：
+指定一个星号后缀即可。该链将应用于所有匹配此前缀的接口。
+用 \fBlist hooks\fR 命令查看当前状态。
+.PP
+.ad l
+\fBpriority\fR 参数接受有符号整数值或标准优先级名，
+它规定 \fBhook\fR 值相同的链的遍历顺序（与链所属的表无关）。
+顺序为升序：对每个钩子，优先级值较小的链先于较大的链被求值。
+优先级相同的链之间的顺序未定义。
+.PP
+.ad l
+对于 \fBnat\fR 类型的链，\fBpriority\fR 值有一个 \-200 的下限（不含），
+因为 conntrack 在此优先级挂钩，而 NAT 需要如此。
+.PP
+.ad l
+标准优先级值可以替换为便于记忆的名称。
+并非所有名称在每个地址族的每个钩子上都有意义
+（参见下面的兼容性矩阵），
+但它们的数值仍可用于确定链的优先级。
+.PP
+.ad l
+这些名称和数值是根据 xtables 注册其默认链时所用的优先级
+来定义和提供的。
+.PP
+.ad l
+大多数地址族使用相同的值，但 bridge 使用的值与其他族不同。
+参见下面描述这些数值与兼容性的表格。
+.PP
+.ad l
+.B "表\ \&6. 标准优先级名称、地址族与钩子兼容性矩阵"
+.RS 4
+.TP
+.B raw
+.ad l
+值 \-300；地址族 ip、ip6、inet；钩子 all。
+.TP
+.B mangle
+.ad l
+值 \-150；地址族 ip、ip6、inet；钩子 all。
+.TP
+.B dstnat
+.ad l
+值 \-100；地址族 ip、ip6、inet；钩子 prerouting。
+.TP
+.B filter
+.ad l
+值 0；地址族 ip、ip6、inet、arp、netdev；钩子 all。
+.TP
+.B security
+.ad l
+值 50；地址族 ip、ip6、inet；钩子 all。
+.TP
+.B srcnat
+.ad l
+值 100；地址族 ip、ip6、inet；钩子 postrouting。
+.RE
+.PP
+.ad l
+.B "表\ \&7. bridge 家族的标准优先级名称与钩子兼容性"
+.RS 4
+.TP
+.B dstnat
+.ad l
+值 \-300；钩子 prerouting。
+.TP
+.B filter
+.ad l
+值 \-200；钩子 all。
+.TP
+.B out
+.ad l
+值 100；钩子 output。
+.TP
+.B srcnat
+.ad l
+值 300；钩子 postrouting。
+.RE
+.PP
+.ad l
+这些标准名称还支持基本的算术表达式（加法和减法），
+以便进行相对的优先级调整，例如
+\fBmangle \- 5\fR 表示 \fB\-155\fR。
+只要数值与标准值的差距不超过 10，输出也会以这种形式打印。
+.PP
+.ad l
+基链还允许设置链的 \fBpolicy\fR，
+即对未被所含规则显式接受或拒绝的数据包如何处理。
+支持的策略值为 \fBaccept\fR（默认）或 \fBdrop\fR。
+.SH "规则"
+.PP
+.ad l
+.nf
+{\fBadd\fR | \fBinsert\fR} \fBrule\fR [\fIfamily\fR] \fItable\fR \fIchain\fR [\fBhandle\fR \fIhandle\fR | \fBindex\fR \fIindex\fR] \fIstatement\fR \&... [\fBcomment\fR \fIcomment\fR]
+\fBreplace rule\fR [\fIfamily\fR] \fItable\fR \fIchain\fR \fBhandle\fR \fIhandle\fR \fIstatement\fR \&... [\fBcomment\fR \fIcomment\fR]
+{\fBdelete\fR | \fBreset\fR} \fBrule\fR [\fIfamily\fR] \fItable\fR \fIchain\fR \fBhandle\fR \fIhandle\fR
+\fBdestroy rule\fR [\fIfamily\fR] \fItable\fR \fIchain\fR \fBhandle\fR \fIhandle\fR
+\fBreset rules\fR [\fIfamily\fR] [\fItable\fR [\fIchain\fR]]
+.fi
+.PP
+.ad l
+规则被添加到指定表中的链里。若未指定地址族，则使用 ip 族。
+规则由两类组件按一套语法规则构成：表达式和语句。
+.PP
+.ad l
+add 与 insert 命令支持可选的位置说明符，
+它要么是一个 \fIhandle\fR，要么是已有规则的 \fIindex\fR（从零开始）。
+在内部，规则位置始终由 \fIhandle\fR 标识，
+\fIindex\fR 的转换在用户态完成。
+若在转换完成之后发生并发的规则集变更，这有两种潜在影响：
+如果在被引用的规则之前插入或删除了规则，实际生效的规则索引可能改变。
+如果被引用的规则已被删除，内核会拒绝该命令，
+就如同给定了无效的 \fIhandle\fR 一样。
+.PP
+.ad l
+\fIcomment\fR 是单个词或双引号（"）括起的多词字符串，
+可用于为实际规则添加注释。
+\fB注意：\fR 若用 bash 添加规则，必须对引号进行转义，
+例如 \e"enable ssh for servers\e"。
+.RS 4
+.TP
+.B add
+.ad l
+添加一条由语句列表描述的新规则。
+除非指定了位置，否则该规则被追加到给定链的末尾；
+若指定了位置，则插入到指定规则之后。
+.TP
+.B insert
+.ad l
+与 \fBadd\fR 相同，只是规则插入到链的开头或指定规则之前。
+.TP
+.B replace
+.ad l
+与 \fBadd\fR 类似，但该规则替换指定规则。
+.TP
+.B delete
+.ad l
+删除指定规则。
+.TP
+.B destroy
+.ad l
+删除指定规则，若该规则不存在也不报错。
+.TP
+.B reset
+.ad l
+重置规则内部的状态，例如 counter 和 quota 语句的值。
+.RE
+.PP
+.ad l
+\fB向 ip 表 output 链添加一条规则\fR。
+.PP
+.ad l
+.nf
+nft add rule filter output ip daddr 192\&.168\&.0\&.0/24 accept # \*(Aqip filter\*(Aq is assumed
+# same command, slightly more verbose
+nft add rule ip filter output ip daddr 192\&.168\&.0\&.0/24 accept
+.fi
+.PP
+.ad l
+\fB从 inet 表中删除一条规则\fR。
+.PP
+.ad l
+.nf
+# nft \-a list ruleset
+table inet filter {
+        chain input {
+                type filter hook input priority filter; policy accept;
+                ct state established,related accept # handle 4
+                ip saddr 10\&.1\&.1\&.1 tcp dport ssh accept # handle 5
+          \&.\&.\&.
+# delete the rule with handle 5
+nft delete rule inet filter input handle 5
+.fi
+.SH "规则集的整体求值"
+.PP
+.ad l
+下面概述规则集是如何被求值的。
+.IP \(bu 2.3
+.ad l
+即使数据包被规则集接受，它仍可能因其他方式被丢弃，
+例如 Linux 通常会忽略若干 ICMP 类型，
+并且存在 \fBnet\&.ipv{4,6}\&.conf\&.*\&.forwarding\fR
+或 \fBnet\&.ipv4\&.conf\&.*\&.rp_filter\fR 之类的 sysctl 选项。
+.IP \(bu 2.3
+.ad l
+表只是 nftables 用来组织规则集的一种概念，
+与规则集的求值无关。
+.IP \(bu 2.3
+.ad l
+数据包穿越网络栈，并在各个钩子上
+（每个地址族支持的钩子列表见上文
+\(lq地址族\(rq 小节）
+由挂接到这些钩子上的任何基链进行求值。
+.IP \(bu 2.3
+.ad l
+基链可以调用常规链（通过 \fBjump\fR 和 \fBgoto\fR）。
+常规链可以调用其他常规链。求值在被调用的链中继续。
+位于不同表中的链不能被调用。
+.IP \(bu 2.3
+.ad l
+对于每个钩子，挂接的链按其优先级顺序被求值。
+优先级值较小的链先于较大的链被求值。
+优先级值相同的链之间的顺序未定义。
+.IP \(bu 2.3
+.ad l
+\fBaccept\fR 判定（包括由基链策略隐式给出的判定）
+结束当前基链的求值。
+\fBaccept\fR 判定是在基链本身发出，还是由从基链调用的常规链发出，
+都没有区别。数据包随后进入下一个基链。
+因此，当且仅当没有任何（匹配的）规则或基链策略发出
+\fBdrop\fR 判定时，数据包才最终被接受。
+这也适用于隐含 \fBaccept\fR 的类判定语句，例如 NAT 语句。
+.IP \(bu 2.3
+.ad l
+\fBdrop\fR 判定（包括由基链策略隐式给出的判定）
+立即结束整个规则集的求值，不会再查询任何钩子的后续链。
+因此，不可能在后面的链中把 \fBdrop\fR 判定改为 \fBaccept\fR。
+这也适用于其他隐含 \fBdrop\fR 的终结语句，例如 \fBreject\fR。
+所以，如果任一基链以 drop 作为其策略，
+则该基链（或由它直接、间接调用的常规链）必须至少含有一条匹配的
+\fBaccept\fR 规则，否则数据包将被丢弃。
+.IP \(bu 2.3
+.ad l
+鉴于 \fBaccept\fR/\fBdrop\fR 的语义，
+且仅就数据包最终被接受还是丢弃这一决定而言，
+同一钩子上各基链按其优先级排列的顺序，
+只有当其中某条链修改了数据包或其元数据、
+并因此影响各链发出的判定时才有意义
+\(en 除此之外，顺序不应有影响
+（性能及其他副作用除外）。
+这也意味着，只有通过 \fBdrop\fR 判定
+（以及隐含 \fBdrop\fR 的类判定语句，例如 \fBreject\fR）
+才能提前短路最终决定。
+.IP \(bu 2.3
+.ad l
+\fBjump\fR 判定将当前位置保存在链的调用栈中，
+并在被调用的常规链开头继续求值。
+被调用的链必须属于同一个表，且不能是基链。
+到达被调用链的末尾时，会发出一个隐式的 \fBreturn\fR 判定。
+其他判定（以及类判定语句）按上文和下文所述处理。
+.IP \(bu 2.3
+.ad l
+\fBgoto\fR 判定与 \fBjump\fR 相同，
+只是当前位置不保存在链的调用栈中。
+.IP \(bu 2.3
+.ad l
+\fBreturn\fR 判定结束当前链的求值，
+从链的调用栈中弹出最近压入的位置，并从该位置之后继续求值。
+当没有可弹出的位置时（当前链是基链，
+或仅通过 \fBgoto\fR 判定到达的常规链），
+它使用基链的策略作为隐式判定，
+结束当前基链（以及由它调用的任何常规链）的求值。
+.IP \(bu 2.3
+.ad l
+\fBjump\fR/\fBgoto\fR/\fBreturn\fR 的示例：
+.IP \(bu 2.3
+.ad l
+\fIbase\fR {\fBjump\fR}→ \fIregular\-1\fR {\fBjump\fR}→ \fIregular\-2\fR。
+在 \fIregular\-2\fR 末尾或其中发出 \fBreturn\fR 时，
+求值在 \fIregular\-1\fR 中 \fBjump\fR 位置之后继续。
+在 \fIregular\-1\fR 末尾或其中发出 \fBreturn\fR 时，
+求值在 \fIbase\fR 中 \fBjump\fR 位置之后继续。
+.IP \(bu 2.3
+.ad l
+\fIbase\fR {\fBjump\fR}→ \fIregular\-1\fR {\fBgoto\fR}→ \fIregular\-2\fR。
+在 \fIregular\-2\fR 末尾或其中发出 \fBreturn\fR 时，
+求值在 \fIbase\fR 中 \fBjump\fR 位置之后继续。
+.IP \(bu 2.3
+.ad l
+\fIbase\fR {\fBjump\fR}→ \fIregular\-1\fR {\fBjump\fR}→
+\fIregular\-2\fR {\fBgoto\fR}→ \fIregular\-3\fR。
+在 \fIregular\-3\fR 末尾或其中发出 \fBreturn\fR 时，
+求值在 \fIregular\-1\fR 中 \fBjump\fR 位置之后继续。
+在 \fIregular\-1\fR 末尾或其中发出 \fBreturn\fR 时，
+求值在 \fIbase\fR 中 \fBjump\fR 位置之后继续。
+.IP \(bu 2.3
+.ad l
+\fIbase\fR {\fBjump\fR}→ \fIregular\-1\fR {\fBgoto\fR}→
+\fIregular\-2\fR {\fBgoto\fR}→ \fIregular\-3\fR。
+在 \fIregular\-3\fR 末尾或其中发出 \fBreturn\fR 时，
+求值在 \fIbase\fR 中 \fBjump\fR 位置之后继续。
+.IP \(bu 2.3
+.ad l
+判定（即 \fBaccept\fR、\fBdrop\fR、\fBjump\fR、\fBgoto\fR、\fBreturn\fR
+和 \fBcontinue\fR）以及隐含判定的语句（如 \fBreject\fR 或 NAT 语句）
+也会终止各自规则中后续语句的求值
+（或者说，加载这类规则时会报错）。
+例如在 \&... counter accept 中，counter 语句会被处理，
+而在 \&... accept counter 中则不会。
+这不适用于 comment 语句，它总会被求值。
+.SH "集合"
+.PP
+.ad l
+nftables 提供两种集合概念。匿名集合是没有专门名称的集合。
+创建使用该集合的规则时，集合成员用花括号括起，元素之间用逗号分隔。
+一旦该规则被删除，集合也随之删除。
+它们不能被更新，即匿名集合一经声明便不能再修改，
+只能通过删除或改动使用该匿名集合的规则来改变。
+.PP
+.ad l
+\fB用匿名集合接受特定的子网和端口\fR。
+.PP
+.ad l
+.nf
+nft add rule filter input ip saddr { 10\&.0\&.0\&.0/8, 192\&.168\&.0\&.0/16 } tcp dport { 22, 443 } accept
+.fi
+.PP
+.ad l
+命名集合必须先定义，然后才能在规则中引用。
+与匿名集合不同，可以随时向命名集合添加元素或从中删除元素。
+规则引用集合时，在集合名之前加 @ 前缀。
+.PP
+.ad l
+\fB用命名集合接受地址和端口\fR。
+.PP
+.ad l
+.nf
+nft add rule filter input ip saddr @allowed_hosts tcp dport @allowed_ports accept
+.fi
+.PP
+.ad l
+必须先创建 allowed_hosts 和 allowed_ports 这两个集合。
+下一节将更详细地介绍 nft 的集合语法。
+.PP
+.ad l
+.nf
+\fBadd set\fR [\fIfamily\fR] \fItable\fR \fIset\fR \fB{\fR \fBtype\fR \fItype\fR | \fBtypeof\fR \fIexpression\fR \fB;\fR [\fBflags\fR \fIflags\fR \fB;\fR] [\fBtimeout\fR \fItimeout\fR \fB;\fR] [\fBgc\-interval\fR \fIgc\-interval\fR \fB;\fR] [\fBelements = {\fR \fIelement\fR[\fB,\fR \&...] \fB} ;\fR] [\fBsize\fR \fIsize\fR \fB;\fR] [\fBcomment\fR \fIcomment\fR \fB;\fR] [\fBpolicy\fR \fIpolicy\fR \fB;\fR] [\fBauto\-merge ;\fR] \fB}\fR
+{\fBdelete\fR | \fBdestroy\fR | \fBlist\fR | \fBflush\fR | \fBreset\fR } \fBset\fR [\fIfamily\fR] \fItable\fR \fIset\fR
+\fBlist sets\fR [\fIfamily\fR] [\fItable\fR]
+\fBdelete set\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+{\fBadd\fR | \fBdelete\fR | \fBdestroy\fR } \fBelement\fR [\fIfamily\fR] \fItable\fR \fIset\fR \fB{\fR \fIelement\fR[\fB,\fR \&...] \fB}\fR
+.fi
+.PP
+.ad l
+集合是用户自定义数据类型的元素容器，
+由用户定义的名称唯一标识，并附加到表上。
+其行为可通过在创建集合时指定的标志来调整。
+详见下面的 \(lq集合与映射标志\(rq。
+.RS 4
+.TP
+.B add
+.ad l
+在指定表中添加一个新集合。
+关于如何指定集合属性的更多信息，参见下面的集合规格表。
+.TP
+.B delete
+.ad l
+删除指定的集合。
+.TP
+.B destroy
+.ad l
+删除指定的集合，若该集合不存在也不报错。
+.TP
+.B list
+.ad l
+显示指定集合中的元素。
+.TP
+.B flush
+.ad l
+从指定集合中删除所有元素。
+.TP
+.B reset
+.ad l
+重置所有所含元素中的状态，例如 counter 和 quota 语句的值。
+.RE
+.PP
+.ad l
+.B "表\ \&8. 集合规格"
+.RS 4
+.TP
+.B type
+.ad l
+集合元素的数据类型。\fI字符串\fR：ipv4_addr、ipv6_addr、
+ether_addr、inet_proto、inet_service、mark。
+.TP
+.B typeof
+.ad l
+集合元素的数据类型，由给出的表达式推导。
+.TP
+.B flags
+.ad l
+集合标志。\fI字符串\fR：constant、dynamic、interval、timeout。
+用于描述集合的属性。
+.TP
+.B timeout
+.ad l
+元素在集合中保留的时间。
+若集合会由数据包路径（规则集）向其添加元素，则此项为必需。
+\fI字符串\fR：十进制数后跟单位。单位为 d、h、m、s。
+.TP
+.B gc\-interval
+.ad l
+垃圾回收间隔，仅在 timeout 或 timeout 标志启用时可用。
+\fI字符串\fR：十进制数后跟单位。单位为 d、h、m、s。
+.TP
+.B elements
+.ad l
+集合所含的元素。类型为集合的数据类型。
+.TP
+.B size
+.ad l
+集合中元素数量的上限。
+若集合会由数据包路径（规则集）向其添加元素，则此项为必需。
+\fI类型\fR：无符号整数（64 位）。
+.TP
+.B policy
+.ad l
+集合策略。\fI字符串\fR：performance［默认］、memory。
+.TP
+.B auto\-merge
+.ad l
+自动合并相邻或重叠的集合元素（仅适用于区间集合）。
+.RE
+.PP
+.ad l
+\fBgc\-interval\fR 不影响元素的超时，但会影响内存回收。
+元素很少超时的大集合可以采用较高的（更不频繁的）垃圾回收间隔，
+以节省 CPU 时间；
+而元素存活期短、更新频繁的集合则受益于较低的间隔。
+较低的间隔可确保集合保持在最大规模以下。
+在内部，已超时的条目会一直保留，直到被垃圾回收器移除，
+移除时也减少集合的元素计数。
+这也意味着，若 \fBgc\-interval\fR 设置得太大，
+即使所有元素都已超时，集合仍可能无法接受更多元素。
+.PP
+.ad l
+\fBsize\fR 定义集合能够容纳的元素数量上限。
+对于会用 \fBadd\fR 和 \fBupdate\fR 关键字从规则集向其添加元素的集合，
+此项为必需。
+对于仅通过 \fBnft add element\fR 添加元素的集合，
+提供 \fBsize\fR 关键字可以选择更紧凑（更节省内存）的集合实现，
+但并非必需。
+.PP
+.ad l
+可选的 \fBpolicy\fR 关键字可用于请求更节省内存的集合实现。
+.PP
+.ad l
+\fBauto\-merge\fR 指示 nftables 前端合并相邻和重叠的区间。
+例如：当集合包含区间 \fB1\&.2\&.3\&.1\-1\&.2\&.3\&.4\fR 时，
+添加元素 \fB1\&.2\&.3\&.2\fR 不会有任何效果；
+添加 \fB1\&.2\&.3\&.5\fR 会把现有区间改为
+\fB1\&.2\&.3\&.1\-1\&.2\&.3\&.5\fR。
+若不使用该标志，则不能添加 \fB1\&.2\&.3\&.2\fR，
+而 \fB1\&.2\&.3\&.5\fR 会作为新条目插入。
+.PP
+.ad l
+当某值与集合中的恰好一个值匹配时，即认为该值与该集合相等
+（对于区间，这意味着该值包含在任一区间之中）。
+关于集合与位掩码在语法上相似、但存在细微差别的相等性检查，
+参见 \(lq位掩码类型\(rq 小节。
+.ds AD l
+.SH "映射（MAPS）"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBadd map\fR [\fIfamily\fR] \fItable\fR \fImap\fR \fB{ type\fR \fItype\fR | \fBtypeof\fR \fIexpression\fR [\fBflags\fR \fIflags\fR \fB;\fR] [\fBelements = {\fR \fIelement\fR[\fB,\fR \&...] \fB} ;\fR] [\fBsize\fR \fIsize\fR \fB;\fR] [\fBcomment\fR \fIcomment\fR \fB;\fR\fI] [\fR\fI\fBpolicy\fR\fR\fI \*(Aqpolicy\fR \fB;\fR] \fB}\fR
+{\fBdelete\fR | \fBdestroy\fR | \fBlist\fR | \fBflush\fR | \fBreset\fR } \fBmap\fR [\fIfamily\fR] \fItable\fR \fImap\fR
+\fBlist maps\fR [\fIfamily\fR] [\fItable\fR]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+映射依据用作输入的特定键来存储数据。
+每个映射由用户定义的名称唯一标识，
+并挂接到某个表上。
+.sp
+.B 表 9. 映射规格
+.TP
+\fBadd\fR
+在指定的表中新增一个映射。
+.TP
+\fBdelete\fR
+删除指定的映射。
+.TP
+\fBdestroy\fR
+删除指定的映射，若其不存在也不报错。
+.TP
+\fBlist\fR
+显示指定映射中的元素。
+.TP
+\fBflush\fR
+移除指定映射中的全部元素。
+.TP
+\fBreset\fR
+重置其中所有元素的状态，
+例如 counter 与 quota 语句的值。
+.TP
+\fBtype\fR
+映射元素的数据类型。字符串：ipv4_addr、ipv6_addr、
+ether_addr、inet_proto、inet_service、mark、counter、quota。
+counter 与 quota 不能用作键。
+.TP
+\fBtypeof\fR
+用于推导数据类型的表达式。
+.TP
+\fBflags\fR
+映射标志。字符串，与集合的标志相同。
+.TP
+\fBelements\fR
+映射中包含的元素。类型为映射的数据类型。
+.TP
+\fBsize\fR
+映射中元素的最大数量。无符号整数（64 位）。
+.TP
+\fBpolicy\fR
+映射策略。字符串：performance（默认）、memory。
+.sp
+用户可以指定集合/映射必须支持的属性或特性，
+以便内核选择最优的内部表示。
+若缺少某个必需的标志，规则集仍可能正常工作，
+因为 nftables 只要能推断出来，就会自动启用相应特性。
+但这并非在所有情况下都成立，
+因此建议在集合/映射定义中手工写明全部所需特性。
+另外，有些特性彼此互斥。
+例如，集合不可能既支持区间，又支持从报文路径插入元素。
+.sp
+.B 表 10. 集合与映射标志
+.TP
+\fBconstant\fR
+集合内容在创建之后永不改变。
+.TP
+\fBdynamic\fR
+集合必须支持从报文路径使用 \fBadd\fR、\fBupdate\fR
+或 \fBdelete\fR 关键字进行更新。
+.TP
+\fBinterval\fR
+集合必须能够存储区间（范围）。
+不能与 \fBdynamic\fR 标志组合使用。
+.TP
+\fBtimeout\fR
+集合必须支持元素超时（元素到期后自动移除）。
+.SH "元素（ELEMENTS）"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+{\fBadd\fR | \fBcreate\fR | \fBdelete\fR | \fBdestroy\fR | \fBget\fR | \fBreset\fR } \fBelement\fR [\fIfamily\fR] \fItable\fR \fIset\fR \fB{\fR \fIELEMENT\fR[\fB,\fR \&...] \fB}\fR
+
+\fIELEMENT\fR := \fIkey_expression\fR \fIOPTIONS\fR [\fB:\fR \fIvalue_expression\fR]
+\fIOPTIONS\fR := [\fBtimeout\fR \fITIMESPEC\fR] [\fBexpires\fR \fITIMESPEC\fR] [\fBcomment\fR \fIstring\fR]
+\fITIMESPEC\fR := [\fInum\fR\fBd\fR][\fInum\fR\fBh\fR][\fInum\fR\fBm\fR][\fInum\fR[\fBs\fR]]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+元素相关命令用于修改具名集合与映射的内容。
+\fIkey_expression\fR 通常是与集合类型相匹配的值。
+\fIvalue_expression\fR 在集合中不允许出现，
+但在向映射添加元素时是必需的，
+它应匹配该映射类型定义中的数据部分。
+从映射中删除元素时可以给出该表达式，但它是可选的，
+因为 \fIkey_expression\fR 已能唯一确定目标元素。
+.sp
+\fBcreate\fR 命令与 \fBadd\fR 类似，
+区别在于所列出的元素中任何一个都不得已经存在。
+.sp
+\fBget\fR 命令可用于检查某个元素是否包含在集合中，
+对于非常大和/或带区间的集合，这并非轻而易举。
+在后一种情况下，返回的是包含该元素的区间，
+而不只是元素本身。
+.sp
+\fBreset\fR 命令重置附加到给定元素上的状态，
+例如 counter 与 quota 语句的值。
+.sp
+.B 表 11. 元素选项
+.TP
+\fBtimeout\fR
+带有 \fBtimeout\fR 标志的集合/映射的元素超时值。
+.TP
+\fBexpires\fR
+给定元素到期所剩余的时间，
+仅用于规则集复制（ruleset replication）。
+.TP
+\fBcomment\fR
+逐个元素的注释字段。
+.SH "流表（FLOWTABLES）"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+{\fBadd\fR | \fBcreate\fR} \fBflowtable\fR [\fIfamily\fR] \fItable\fR \fIflowtable\fR \fB{ hook\fR \fIhook\fR \fBpriority\fR \fIpriority\fR \fB; devices = {\fR \fIDEVICE_LIST\fR \fB} ; }\fR
+\fBlist flowtables\fR [\fIfamily\fR] [\fItable\fR]
+{\fBdelete\fR | \fBdestroy\fR | \fBlist\fR} \fBflowtable\fR [\fIfamily\fR] \fItable\fR \fIflowtable\fR
+\fBdelete\fR \fBflowtable\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+
+\fIDEVICE_LIST\fR := \fIDEVICE_NAME\fR [\fB,\fR \fIDEVICE_LIST\fR]
+\fIDEVICE_NAME\fR := \fIstring\fR | \fIstring\fR\fB*\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+流表用于在软件层面加速报文转发。
+流表的表项用一个元组表示，元组由输入接口、
+源地址与目的地址、源端口与目的端口，
+以及三层/四层协议组成。
+每个表项还会缓存目的接口与网关地址，
+以更新目的链路层地址，从而转发报文。
+ttl 与 hoplimit 字段同样会被递减。
+因此，流表提供了一条替代路径，
+使报文可以绕过传统的转发路径。
+流表位于 ingress \fBhook\fR 中，
+该 hook 在 prerouting \fBhook\fR 之前。
+你可以通过 forward 链中的 flow 表达式选择要卸载（offload）的流。
+流表由其地址族和名称标识。
+地址族必须是 ip、ip6 或 inet 之一。
+inet 地址族是一个虚拟族，用于创建 IPv4/IPv6 混合表。
+未指定地址族时，默认使用 ip。
+.sp
+\fBpriority\fR 可以是带符号整数，
+也可以是 \fBfilter\fR，后者代表 0。
+可以用加减法设置相对优先级，
+例如 filter + 5 等于 5。
+.sp
+较新的内核通过星号后缀，
+对 \fIDEVICE_LIST\fR 中的通配符提供了基本支持。
+流表将作用于所有匹配给定前缀的接口。
+可用 \fBlist hooks\fR 命令查看当前状态。
+.sp
+.B 流表命令
+.TP
+\fBadd\fR
+为给定地址族新增一个给定名称的流表。
+.TP
+\fBdelete\fR
+删除指定的流表。
+.TP
+\fBdestroy\fR
+删除指定的流表，若其不存在也不报错。
+.TP
+\fBlist\fR
+列出所有流表。
+.SH "有状态对象（STATEFUL OBJECTS）"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+{\fBadd\fR | \fBdelete\fR | \fBdestroy\fR | \fBlist\fR | \fBreset\fR} \fBcounter\fR [\fIfamily\fR] \fItable\fR \fIobject\fR
+{\fBadd\fR | \fBdelete\fR | \fBdestroy\fR | \fBlist\fR | \fBreset\fR} \fBquota\fR [\fIfamily\fR] \fItable\fR \fIobject\fR
+{\fBadd\fR | \fBdelete\fR | \fBdestroy\fR | \fBlist\fR} \fBlimit\fR [\fIfamily\fR] \fItable\fR \fIobject\fR
+\fBdelete\fR \fIcounter\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+\fBdelete\fR \fIquota\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+\fBdelete\fR \fIlimit\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+\fBdestroy\fR \fIcounter\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+\fBdestroy\fR \fIquota\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+\fBdestroy\fR \fIlimit\fR [\fIfamily\fR] \fItable\fR \fBhandle\fR \fIhandle\fR
+\fBlist\fR { \fBcounters\fR | \fBlimits\fR | \fBquotas\fR } [\fIfamily\fR] [\fItable\fR]
+\fBreset\fR { \fBcounters\fR | \fBquotas\fR } [\fIfamily\fR] [\fItable\fR]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+有状态对象挂接到表上，并由唯一的名称标识。
+它们把规则中的有状态信息汇集起来；
+在规则中引用这些对象时，使用「类型 名称」关键字，
+例如 \fB"counter name"\fR。
+.sp
+.B 有状态对象命令
+.TP
+\fBadd\fR
+在指定的表中新增一个有状态对象。
+.TP
+\fBdelete\fR
+删除指定的对象。
+.TP
+\fBdestroy\fR
+删除指定的对象，若其不存在也不报错。
+.TP
+\fBlist\fR
+显示该对象持有的有状态信息。
+.TP
+\fBreset\fR
+列出并重置有状态对象。
+.SS "连接跟踪助手（CT HELPER）"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBadd\fR \fBct helper\fR [\fIfamily\fR] \fItable\fR \fIname\fR \fB{ type\fR \fItype\fR \fBprotocol\fR \fIprotocol\fR \fB;\fR [\fBl3proto\fR \fIfamily\fR \fB;\fR] \fB}\fR
+\fBdelete\fR \fBct helper\fR [\fIfamily\fR] \fItable\fR \fIname\fR
+\fBlist\fR \fBct helpers\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+\fBct helper\fR 用于定义连接跟踪助手，
+之后可与 \fBct helper set\fR 语句配合使用。
+\fItype\fR 与 \fIprotocol\fR 是必需的；
+l3proto 默认由表的地址族推导，
+也就是说在 inet 表中，
+内核会尝试同时加载 ipv4 与 ipv6 助手后端（若内核支持）。
+.sp
+.B 表 12. conntrack 助手规格
+.TP
+\fBtype\fR
+助手类型名称。带引号的字符串（例如 "ftp"）。
+.TP
+\fBprotocol\fR
+助手使用的四层协议。字符串（例如 ip）。
+.TP
+\fBl3proto\fR
+助手使用的三层协议。地址族（例如 ip）。
+.TP
+\fBcomment\fR
+逐个 ct helper 的注释字段。字符串。
+.PP
+\fB定义并分配 ftp 助手\fR
+.sp
+与 iptables 不同，助手分配必须在
+conntrack 查找完成之后进行，
+例如使用默认的 0 hook 优先级。
+.RS 4
+.nf
+table inet myhelpers {
+  ct helper ftp\-standard {
+     type "ftp" protocol tcp
+  }
+  chain prerouting {
+      type filter hook prerouting priority filter;
+      tcp dport 21 ct helper set "ftp\-standard"
+  }
+}
+.fi
+.RE
+.sp
+.SS "连接跟踪超时（CT TIMEOUT）"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBadd\fR \fBct timeout\fR  [\fIfamily\fR] \fItable\fR \fIname\fR \fB{ protocol\fR \fIprotocol\fR \fB; policy = {\fR \fIstate\fR\fB:\fR \fIvalue\fR [\fB,\fR \&...] \fB} ;\fR [\fBl3proto\fR \fIfamily\fR \fB;\fR] \fB}\fR
+\fBdelete\fR \fBct timeout\fR [\fIfamily\fR] \fItable\fR \fIname\fR
+\fBlist\fR \fBct timeouts\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+\fBct timeout\fR 用于更新连接跟踪的超时值。
+超时策略通过 \fBct timeout set\fR 语句分配。
+\fIprotocol\fR 与 \fIpolicy\fR 是必需的；
+l3proto 默认由表的地址族推导。
+.sp
+.B 表 13. conntrack 超时规格
+.TP
+\fBprotocol\fR
+超时对象使用的四层协议。字符串（例如 ip）。
+.TP
+\fBstate\fR
+连接状态名称。字符串（例如 "established"）。
+.TP
+\fBvalue\fR
+连接状态的超时值。无符号整数。
+.TP
+\fBl3proto\fR
+超时对象使用的三层协议。地址族（例如 ip）。
+.TP
+\fBcomment\fR
+逐个 ct timeout 的注释字段。字符串。
+.sp
+可单独设置超时值的 tcp 连接状态名称为：
+.sp
+\fIclose\fR、\fIclose_wait\fR、\fIestablished\fR、\fIfin_wait\fR、
+\fIlast_ack\fR、\fIretrans\fR、\fIsyn_recv\fR、\fIsyn_sent\fR、
+\fItime_wait\fR 与 \fIunack\fR。
+.sp
+可用 \fIsysctl \-a |grep net\&.netfilter\&.nf_conntrack_tcp_timeout_\fR
+查看并修改系统级默认值。
+\fIct timeout\fR 允许针对具体流进行设置，
+而不必改动全局超时。
+.sp
+例如，tcp 端口 53 可以比其他流量拥有低得多的超时设置。
+.sp
+可单独设置超时值的 udp 状态名称是
+\fIreplied\fR 与 \fIunreplied\fR。
+.PP
+\fB定义并分配 ct 超时策略\fR
+.sp
+.RS 4
+.nf
+table ip filter {
+        ct timeout customtimeout {
+                protocol tcp;
+                l3proto ip
+                policy = { established: 2m, close: 20s }
+        }
+
+        chain output {
+                type filter hook output priority filter; policy accept;
+                ct timeout set "customtimeout"
+        }
+}
+.fi
+.RE
+.PP
+\fB测试更新后的超时策略\fR
+.sp
+.RS 4
+.nf
+% conntrack \-E
+
+应显示如下内容：
+
+[UPDATE] tcp      6 120 ESTABLISHED src=172\&.16\&.19\&.128 dst=172\&.16\&.19\&.1
+sport=22 dport=41360 [UNREPLIED] src=172\&.16\&.19\&.1 dst=172\&.16\&.19\&.128
+sport=41360 dport=22
+.fi
+.RE
+.sp
+.SS "连接跟踪期望（CT EXPECTATION）"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBadd\fR \fBct expectation\fR  [\fIfamily\fR] \fItable\fR \fIname\fR \fB{ protocol\fR \fIprotocol\fR \fB; dport\fR \fIdport\fR \fB; timeout\fR \fItimeout\fR \fB; size\fR \fIsize\fR \fB;\fR [\fBl3proto\fR \fIfamily\fR \fB;\fR] \fB}\fR
+\fBdelete\fR \fBct expectation\fR  [\fIfamily\fR] \fItable\fR \fIname\fR
+\fBlist\fR \fBct expectations\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+\fBct expectation\fR 用于创建连接期望。
+期望通过 \fBct expectation set\fR 语句分配。
+\fIprotocol\fR、\fIdport\fR、\fItimeout\fR 与 \fIsize\fR 是必需的；
+l3proto 默认由表的地址族推导。
+.sp
+.B 表 14. conntrack 期望规格
+.TP
+\fBprotocol\fR
+期望对象使用的四层协议。字符串（例如 ip）。
+.TP
+\fBdport\fR
+期望连接的目的端口。无符号整数。
+.TP
+\fBtimeout\fR
+期望的超时值。无符号整数。
+.TP
+\fBsize\fR
+期望的 size 值。无符号整数。
+.TP
+\fBl3proto\fR
+期望对象使用的三层协议。地址族（例如 ip）。
+.TP
+\fBcomment\fR
+逐个 ct expectation 的注释字段。字符串。
+.sp
+.PP
+\fB定义并分配 ct 期望策略\fR
+.sp
+.RS 4
+.nf
+table ip filter {
+        ct expectation expect {
+                protocol udp
+                dport 9876
+                timeout 2m
+                size 8
+                l3proto ip
+        }
+
+        chain input {
+                type filter hook input priority filter; policy accept;
+                ct expectation set "expect"
+        }
+}
+.fi
+.RE
+.sp
+.SS "计数器（COUNTER）"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBadd\fR \fBcounter\fR [\fIfamily\fR] \fItable\fR \fIname\fR [\fB{\fR [ \fBpackets\fR \fIpackets\fR \fBbytes\fR \fIbytes\fR \fI;\fR ] [ \fBcomment\fR \fIcomment\fR \fI;\fR \fB}\fR]
+\fBdelete\fR \fBcounter\fR [\fIfamily\fR] \fItable\fR \fIname\fR
+\fBlist\fR \fBcounters\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.B 表 15. 计数器规格
+.TP
+\fBpackets\fR
+报文的初始计数。无符号整数（64 位）。
+.TP
+\fBbytes\fR
+字节的初始计数。无符号整数（64 位）。
+.TP
+\fBcomment\fR
+逐个 counter 的注释字段。字符串。
+.PP
+\fB使用具名计数器\fR
+.sp
+.RS 4
+.nf
+nft add counter filter http
+nft add rule filter input tcp dport 80 counter name \e"http\e"
+.fi
+.RE
+.PP
+\fB在映射中使用具名计数器\fR
+.sp
+.RS 4
+.nf
+nft add counter filter http
+nft add counter filter https
+nft add rule filter input counter name tcp dport map { 80 : \e"http\e", 443 : \e"https\e" }
+.fi
+.RE
+.sp
+.ds AD b
+.SS "配额（QUOTA）"
+.sp
+.RS 4
+.nf
+\fBadd\fR \fBquota\fR [\fIfamily\fR] \fItable\fR \fIname\fR \fB{\fR [\fBover\fR|\fBuntil\fR] \fIbytes\fR \fIBYTE_UNIT\fR [ \fBused\fR \fIbytes\fR \fIBYTE_UNIT\fR ] \fI;\fR [ \fBcomment\fR \fIcomment\fR \fI;\fR ] \fB}\fR
+BYTE_UNIT := bytes | kbytes | mbytes
+\fBdelete\fR \fBquota\fR [\fIfamily\fR] \fItable\fR \fIname\fR
+\fBlist\fR \fBquotas\fR
+.fi
+.RE
+.sp
+.B "表 16：配额规格"
+.PP
+.TP
+\fBquota\fR
+配额限制，同时用作配额名称。接受两个参数：
+无符号整数（64 位）与字符串（bytes、kbytes 或 mbytes）；
+\fBover\fR 与 \fBuntil\fR 写在这两个参数之前。
+.TP
+\fBused\fR
+配额的初始已用量。接受两个参数：
+无符号整数（64 位）与字符串（bytes、kbytes 或 mbytes）。
+.TP
+\fBcomment\fR
+每个配额的注释字段，取值为字符串。
+.PP
+\fB使用具名配额。\fR
+.RS 4
+.nf
+nft add quota filter user123 { over 20 mbytes }
+nft add rule filter input ip saddr 192.168.10.123 quota name "user123"
+.fi
+.RE
+.PP
+\fB配合映射使用具名配额。\fR
+.RS 4
+.nf
+nft add quota filter user123 { over 20 mbytes }
+nft add quota filter user124 { over 20 mbytes }
+nft add rule filter input quota name ip saddr map { 192.168.10.123 : "user123", 192.168.10.124 : "user124" }
+.fi
+.RE
+.SH "表达式"
+.PP
+表达式表示值，既可以是网络地址、端口号之类的常量，
+也可以是规则集求值期间从报文中收集到的数据。
+表达式可以用二元、逻辑、关系等类型的表达式组合起来，
+构成复杂表达式或关系（匹配）表达式。
+它们也被用作某些操作的参数，例如 NAT、报文标记等。
+.PP
+每个表达式都有数据类型，数据类型决定了符号值的大小、
+解析与表示方式，以及与其他表达式的类型兼容性。
+.SS "describe 命令"
+.RS 4
+.nf
+\fBdescribe\fR \fIexpression\fR | \fIdata type\fR
+.fi
+.RE
+.PP
+\fBdescribe\fR 命令显示表达式的类型及其数据类型的信息。
+也可以给出一个数据类型，此时 nft 会显示该类型的更多信息。
+.PP
+\fBdescribe 命令。\fR
+.RS 4
+.nf
+$ nft describe tcp flags
+payload expression, datatype tcp_flag (TCP flag) (basetype bitmask, integer), 8 bits
+
+predefined symbolic constants:
+fin                           0x01
+syn                           0x02
+rst                           0x04
+psh                           0x08
+ack                           0x10
+urg                           0x20
+ecn                           0x40
+cwr                           0x80
+.fi
+.RE
+.SH "数据类型"
+.PP
+数据类型决定符号值的大小、解析与表示方式，
+以及表达式的类型兼容性。系统提供若干全局数据类型，
+此外某些表达式类型还定义了专属于该类型的数据类型。
+大多数数据类型有固定大小，但有些大小可变，
+例如 string 类型。某些类型还带有预定义的符号常量，
+可用 nft \fBdescribe\fR 命令列出：
+.RS 4
+.nf
+$ nft describe ct_state
+datatype ct_state (conntrack state) (basetype bitmask, integer), 32 bits
+
+pre-defined symbolic constants (in hexadecimal):
+invalid                         0x00000001
+new ...
+.fi
+.RE
+.PP
+类型可由更低阶的类型派生，例如 IPv4 地址类型派生自整数类型，
+这意味着 IPv4 地址也可以写成整数值。
+.PP
+在某些上下文中（集合与映射的定义），必须显式指定数据类型。
+每个类型都有一个名称，正是用于这一目的。
+.SS "整数类型"
+.TP
+Integer（关键字 \fBinteger\fR）
+长度可变，无基类型。
+.PP
+整数类型用于数值，可写成十进制、十六进制或八进制数。
+整数类型没有固定大小，其大小由使用它的表达式决定。
+.SS "位掩码类型"
+.TP
+Bitmask（关键字 \fBbitmask\fR）
+长度可变，基类型为 integer。
+.PP
+位掩码类型（\fBbitmask\fR）用于位掩码。
+.PP
+在表达式中，位掩码的各比特可以写作
+\fB\fIbit\fR\fR\fB[,\fR\fB\fIbit\fR\fR\fB]\&...\fR，
+其中 \fIbit\fR 是该比特的值，或者（若存在）预定义的符号常量
+（例如 \fBct state\fR 的 0x1 位对应符号常量 new）。
+.PP
+值只要置位了位掩码中的任意一个比特（也可以同时置位其他比特），
+就认为该值与这个位掩码相等。
+.PP
+语法 \fB\fIexpression\fR\fR\fB \fR\fB\fIvalue\fR\fR\fB / \fR\fB\fImask\fR\fR
+等同于 \fB\fIexpression\fR\fR\fB and \fR\fB\fImask\fR\fR\fB == \fR\fB\fIvalue\fR\fR。
+例如 tcp flags syn,ack / syn,ack,fin,rst 与
+tcp flags and (syn|ack|fin|rst) == syn|ack 相同。
+.PP
+注意 \fB\fIexpression\fR\fR\fB \fR\fB\fIbit\fR\fR\fB[,\fR\fB\fIbit\fR\fR\fB]\&...\fR
+与 \fB\fIexpression\fR\fR\fB {\fR\fB\fIbit\fR\fR\fB[,\fR\fB\fIbit\fR\fR\fB]\&...}\fR
+通常并不相同，与具名集合搭配时同理。
+后一种形式是在集合中查找，仅当集合中恰好有一个匹配的值时才匹配。
+不过，当所有比特在语义上互斥时，两者效果相同
+（通常位掩码匹配还更快）。
+.PP
+示例：
+.IP \(bu 2
+\fBtcp flags syn,ack\fR 匹配设置了 SYN、ACK 或两者都设置的报文，
+其他标志位被忽略。
+.IP \(bu 2
+\fBtcp flags { syn, ack }\fR 匹配仅设置了 SYN 或仅设置了 ACK 的报文，
+其他所有标志位都必须未置位。
+.IP \(bu 2
+\fBct state established,related\fR 与
+\fBct state { established, related }\fR 匹配完全相同的报文，
+因为 \fBct state\fR 的各比特全都互斥。
+.PP
+照例，可用 \fBnft describe\fR 命令了解数据类型的细节；
+对位掩码而言，它会显示各比特的符号名与取值。
+.SS "字符串类型"
+.TP
+String（关键字 \fBstring\fR）
+长度可变，无基类型。
+.PP
+字符串类型用于字符串。字符串以字母字符（a\-zA\-Z）开头，
+后跟零个或多个字母数字字符，或字符 /、\-、_ 和 \&.。
+此外，用双引号（\(dq）括起来的任何内容也被识别为字符串。
+.PP
+\fB字符串写法。\fR
+.RS 4
+.nf
+# 接口名
+filter input iifname eth0
+
+# 奇怪的接口名
+filter input iifname "(eth0)"
+.fi
+.RE
+.SS "链路层地址类型"
+.TP
+Link layer address（关键字 \fBlladdr\fR）
+长度可变，基类型为 integer。
+.PP
+链路层地址类型用于链路层地址。链路层地址写作若干组
+两位十六进制数字，组与组之间用冒号（:）分隔，组数可变。
+.PP
+\fB链路层地址写法。\fR
+.RS 4
+.nf
+# 以太网目的 MAC 地址
+filter input ether daddr 20:c9:d0:43:12:d9
+.fi
+.RE
+.SS "IPv4 地址类型"
+.TP
+IPv4 address（关键字 \fBipv4_addr\fR）
+32 bit，基类型为 integer。
+.PP
+IPv4 地址类型用于 IPv4 地址。地址可以写成点分十进制、
+点分十六进制、点分八进制、十进制、十六进制或八进制记法，
+也可以写成主机名。主机名会用系统标准解析器解析。
+.PP
+\fBIPv4 地址写法。\fR
+.RS 4
+.nf
+# 点分十进制记法
+filter output ip daddr 127.0.0.1
+
+# 主机名
+filter output ip daddr localhost
+.fi
+.RE
+.SS "IPv6 地址类型"
+.TP
+IPv6 address（关键字 \fBipv6_addr\fR）
+128 bit，基类型为 integer。
+.PP
+IPv6 地址类型用于 IPv6 地址。地址可以写成主机名，
+也可以写成用冒号分隔的十六进制半字。
+地址可以放在方括号（[]）中，以便与端口号区分。
+.PP
+\fBIPv6 地址写法。\fR
+.RS 4
+.nf
+# 缩写的回环地址
+filter output ip6 daddr ::1
+.fi
+.RE
+.PP
+\fB带方括号记法的 IPv6 地址写法。\fR
+.RS 4
+.nf
+# 没有 [] 时，端口号（22）会被解析为 IPv6 地址的一部分
+ip6 nat prerouting tcp dport 2222 dnat to [1ce::d0]:22
+.fi
+.RE
+.SS "布尔类型"
+.TP
+Boolean（关键字 \fBboolean\fR）
+1 bit，基类型为 integer。
+.PP
+布尔类型是用户空间中的语法辅助类型。它用于（通常是隐式的）
+关系表达式右侧，把左侧的表达式变成布尔检查
+（通常用于检查存在性）。
+.PP
+.B "表 17：下列关键字会自动解析为带给定值的布尔类型"
+.TP
+\fBexists\fR
+值为 1。
+.TP
+\fBmissing\fR
+值为 0。
+.PP
+.B "表 18：下列表达式支持布尔比较"
+.TP
+\fBfib\fR
+检查路由是否存在。
+.TP
+\fBexthdr\fR
+检查 IPv6 扩展首部是否存在。
+.TP
+\fBtcp option\fR
+检查 TCP 选项首部是否存在。
+.PP
+\fB布尔写法。\fR
+.RS 4
+.nf
+# 路由存在时匹配
+filter input fib daddr . iif check exists
+
+# 只匹配 IPv6 流量中的非分片报文
+filter input exthdr frag missing
+
+# TCP 时间戳选项存在时匹配
+filter input tcp option timestamp exists
+.fi
+.RE
+.SS "ICMP type 类型"
+.TP
+ICMP Type（关键字 \fBicmp_type\fR）
+8 bit，基类型为 integer。
+.PP
+ICMP type 类型用于方便地指定 ICMP 首部的 type 字段。
+.PP
+.B "表 19：指定 ICMP 类型时可用的关键字"
+.TP
+\fBecho\-reply\fR
+值为 0。
+.TP
+\fBdestination\-unreachable\fR
+值为 3。
+.TP
+\fBsource\-quench\fR
+值为 4。
+.TP
+\fBredirect\fR
+值为 5。
+.TP
+\fBecho\-request\fR
+值为 8。
+.TP
+\fBrouter\-advertisement\fR
+值为 9。
+.TP
+\fBrouter\-solicitation\fR
+值为 10。
+.TP
+\fBtime\-exceeded\fR
+值为 11。
+.TP
+\fBparameter\-problem\fR
+值为 12。
+.TP
+\fBtimestamp\-request\fR
+值为 13。
+.TP
+\fBtimestamp\-reply\fR
+值为 14。
+.TP
+\fBinfo\-request\fR
+值为 15。
+.TP
+\fBinfo\-reply\fR
+值为 16。
+.TP
+\fBaddress\-mask\-request\fR
+值为 17。
+.TP
+\fBaddress\-mask\-reply\fR
+值为 18。
+.PP
+\fBICMP type 写法。\fR
+.RS 4
+.nf
+# 匹配 ping 报文
+filter output icmp type { echo-request, echo-reply }
+.fi
+.RE
+.SS "ICMP code 类型"
+.TP
+ICMP Code（关键字 \fBicmp_code\fR）
+8 bit，基类型为 integer。
+.PP
+ICMP code 类型用于方便地指定 ICMP 首部的 code 字段。
+.SS "ICMPv6 type 类型"
+.TP
+ICMPv6 Type（关键字 \fBicmpv6_type\fR）
+8 bit，基类型为 integer。
+.PP
+ICMPv6 type 类型用于方便地指定 ICMPv6 首部的 type 字段。
+.PP
+.B "表 20：指定 ICMPv6 类型时可用的关键字"
+.TP
+\fBdestination\-unreachable\fR
+值为 1。
+.TP
+\fBpacket\-too\-big\fR
+值为 2。
+.TP
+\fBtime\-exceeded\fR
+值为 3。
+.TP
+\fBparameter\-problem\fR
+值为 4。
+.TP
+\fBecho\-request\fR
+值为 128。
+.TP
+\fBecho\-reply\fR
+值为 129。
+.TP
+\fBmld\-listener\-query\fR
+值为 130。
+.TP
+\fBmld\-listener\-report\fR
+值为 131。
+.TP
+\fBmld\-listener\-done\fR
+值为 132。
+.TP
+\fBmld\-listener\-reduction\fR
+值为 132。
+.TP
+\fBnd\-router\-solicit\fR
+值为 133。
+.TP
+\fBnd\-router\-advert\fR
+值为 134。
+.TP
+\fBnd\-neighbor\-solicit\fR
+值为 135。
+.TP
+\fBnd\-neighbor\-advert\fR
+值为 136。
+.TP
+\fBnd\-redirect\fR
+值为 137。
+.TP
+\fBrouter\-renumbering\fR
+值为 138。
+.TP
+\fBind\-neighbor\-solicit\fR
+值为 141。
+.TP
+\fBind\-neighbor\-advert\fR
+值为 142。
+.TP
+\fBmld2\-listener\-report\fR
+值为 143。
+.PP
+\fBICMPv6 type 写法。\fR
+.RS 4
+.nf
+# 匹配 ICMPv6 ping 报文
+filter output icmpv6 type { echo-request, echo-reply }
+.fi
+.RE
+.SS "ICMPv6 代码类型"
+.TP
+.B icmpv6_code
+ICMPv6 Code，8 bit，基本类型 integer。
+.PP
+ICMPv6 Code 类型用于方便地指定 ICMPv6
+头部的 code 字段。
+.SS "CONNTRACK 类型"
+.PP
+.B "表 21. ct 表达式和语句中使用的类型概览"
+.TP
+.B ct_state
+conntrack state，4 byte，基本类型 bitmask。
+.TP
+.B ct_dir
+conntrack direction，8 bit，基本类型 integer。
+.TP
+.B ct_status
+conntrack status，4 byte，基本类型 bitmask。
+.TP
+.B ct_event
+conntrack event bits，4 byte，基本类型 bitmask。
+.TP
+.B ct_label
+conntrack label，128 bit，基本类型 bitmask。
+.PP
+对上述每种类型，都提供了便于使用的关键字。
+.PP
+.B "表 22. conntrack state (ct_state)"
+.PP
+关键字与取值：\fBinvalid\fR（1）、
+\fBestablished\fR（2）、\fBrelated\fR（4）、
+\fBnew\fR（8）、\fBuntracked\fR（64）。
+.PP
+.B "表 23. conntrack direction (ct_dir)"
+.PP
+关键字与取值：\fBoriginal\fR（0）、\fBreply\fR（1）。
+.PP
+.B "表 24. conntrack status (ct_status)"
+.TP
+.B expected
+取值 1。期望的连接，由 conntrack helper 建立。
+.TP
+.B seen\-reply
+取值 2。conntrack 已看到两个方向的数据包。
+.TP
+.B assured
+取值 4。哈希表满时该 conntrack 表项不会被删除。
+.TP
+.B confirmed
+取值 8。初始数据包已处理。
+.TP
+.B snat
+取值 16。原始源地址与应答目的地址不同。
+.TP
+.B dnat
+取值 32。原始目的地址与应答源地址不同。
+.TP
+.B seq\-adjust
+取值 64。因 conntrack helper 或 synproxy
+而重写 TCP 序号。
+.TP
+.B snat\-done
+取值 128。已尝试查找匹配的 snat/masquerade 规则。
+.TP
+.B dnat\-done
+取值 256。已尝试查找匹配的 dnat/redirect 规则。
+.TP
+.B dying
+取值 512。连接即将被删除。
+.TP
+.B fixed\-timeout
+取值 1024。即使仍有流量，表项也会到期。
+.TP
+.B helper
+取值 8192。连接正被 conntrack helper 监控。
+.TP
+.B offload
+取值 16384。连接已卸载到 flow table。
+.TP
+.B hw\-offload
+取值 32768。连接已卸载到硬件。
+.PP
+.B "表 25. conntrack event bits (ct_event)"
+.PP
+关键字与取值：\fBnew\fR（1）、\fBrelated\fR（2）、
+\fBdestroy\fR（4）、\fBreply\fR（8）、
+\fBassured\fR（16）、\fBprotoinfo\fR（32）、
+\fBhelper\fR（64）、\fBmark\fR（128）、
+\fBseqadj\fR（256）、\fBsecmark\fR（512）、
+\fBlabel\fR（1024）。
+.PP
+conntrack label 类型（ct_label）的可用关键字，
+在运行时从 /etc/connlabel\&.conf 读取。
+.SS "DCCP PKTTYPE 类型"
+.TP
+.B dccp_pkttype
+DCCP packet type，4 bit，基本类型 integer。
+.PP
+DCCP packet type 抽象了 DCCP 头部中相应 4 位字段
+的各种合法取值，依据 RFC4340。注意取值 10\-15
+被视为保留值，因此不允许使用。在 iptables 的
+\fBdccp\fR 匹配中，这些值别名为 \fIINVALID\fR。
+使用 nftables 时，可以直接匹配数值区间，
+即 \fB10\-15\fR。
+.PP
+.B "表 26. 指定 DCCP 包类型时可用的关键字"
+.PP
+关键字与取值：\fBrequest\fR（0）、
+\fBresponse\fR（1）、\fBdata\fR（2）、
+\fBack\fR（3）、\fBdataack\fR（4）、
+\fBclosereq\fR（5）、\fBclose\fR（6）、
+\fBreset\fR（7）、\fBsync\fR（8）、
+\fBsyncack\fR（9）。
+.SH "基本表达式"
+.PP
+最低层的表达式是基本表达式，它表示一个常量，
+或者来自数据包载荷、元数据或有状态模块的单个数据项。
+.SS "META 表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBmeta\fR {\fBlength\fR | \fBnfproto\fR | \fBl4proto\fR | \fBprotocol\fR | \fBpriority\fR}
+[\fBmeta\fR] {\fBmark\fR | \fBiif\fR | \fBiifname\fR | \fBiiftype\fR | \fBoif\fR | \fBoifname\fR | \fBoiftype\fR | \fBskuid\fR | \fBskgid\fR | \fBnftrace\fR | \fBrtclassid\fR | \fBibrname\fR | \fBobrname\fR | \fBpkttype\fR | \fBcpu\fR | \fBiifgroup\fR | \fBoifgroup\fR | \fBcgroup\fR | \fBrandom\fR | \fBipsec\fR | \fBiifkind\fR | \fBoifkind\fR | \fBtime\fR | \fBhour\fR | \fBday\fR }
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+meta 表达式指与数据包关联的元数据。
+.PP
+meta 表达式分为两类：限定形式与非限定形式。
+限定形式要求在 meta 键之前写上 meta 关键字；
+非限定形式可以直接使用 meta 键，
+也可以写成限定形式。meta l4proto 可用于匹配
+IPv4 或 IPv6 数据包中的特定传输层协议，
+它还会跳过 IPv6 数据包中出现的所有 IPv6 扩展头。
+.PP
+meta iif、oif、iifname 和 oifname 用于匹配
+数据包到达或即将发出的网络接口。
+.PP
+iif 与 oif 按接口索引匹配，而 iifname 与 oifname
+按接口名匹配。二者并不相同——假设有如下规则：
+.if n \{\
+.RS 4
+.\}
+.nf
+filter input meta iif "foo"
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+那么只有当接口 "foo" 存在时，才能添加这条规则。
+并且即使接口 "foo" 后来改名为 "bar"，
+该规则仍会继续匹配。
+.PP
+这是因为内部使用的是接口索引。对于动态创建的接口，
+例如 tun/tap 或拨号接口（如 ppp），
+最好改用 iifname 或 oifname。
+.PP
+在这些情况下，匹配依据的是接口名，因此添加这类
+规则时接口不必存在；接口改名后规则会停止匹配，
+若接口被删除、之后又以相同名字新建，
+规则会重新匹配。
+.PP
+与 iptables 类似，\fBiifname\fR 与 \fBoifname\fR
+的匹配支持在接口名前缀后加星号（*）进行通配。
+但要注意，与 iptables 不同，nftables 不接受
+只由通配符组成的接口名——用户应当直接省略
+这类总是匹配的表达式。若要匹配字面上的星号，
+可以用反斜杠（\e）转义。
+.PP
+.B "表 27. meta 表达式类型"
+.TP
+.B length
+数据包长度（字节）。integer (32\-bit)。
+.TP
+.B nfproto
+真实的 hook 协议族，仅在 inet 表中有效。
+integer (32 bit)。
+.TP
+.B l4proto
+第四层协议，跳过 IPv6 扩展头。integer (8 bit)。
+.TP
+.B protocol
+EtherType 协议值。ether_type。
+.TP
+.B priority
+TC 数据包优先级。tc_handle。
+.TP
+.B mark
+数据包标记。mark。
+.TP
+.B iif
+输入接口索引。iface_index。
+.TP
+.B iifname
+输入接口名。ifname。
+.TP
+.B iiftype
+输入接口类型。iface_type。
+.TP
+.B oif
+输出接口索引。iface_index。
+.TP
+.B oifname
+输出接口名。ifname。
+.TP
+.B oiftype
+输出接口硬件类型。iface_type。
+.TP
+.B sdif
+从设备的输入接口索引。iface_index。
+.TP
+.B sdifname
+从设备的接口名。ifname。
+.TP
+.B skuid
+发起套接字所关联的 UID。uid。
+.TP
+.B skgid
+发起套接字所关联的 GID。gid。
+.TP
+.B rtclassid
+路由 realm。realm。
+.TP
+.B ibrname
+输入网桥接口名。ifname。
+.TP
+.B obrname
+输出网桥接口名。ifname。
+.TP
+.B pkttype
+数据包类型。pkt_type。
+.TP
+.B cpu
+处理该数据包的 CPU 编号。integer (32 bit)。
+.TP
+.B iifgroup
+入向设备组。devgroup。
+.TP
+.B oifgroup
+出向设备组。devgroup。
+.TP
+.B cgroup
+控制组 net_cls\&.classid（匹配 cgroupv2 时
+参见 \fBsocket cgroupv2\fR）。integer (32 bit)。
+.TP
+.B random
+伪随机数。integer (32 bit)。
+.TP
+.B ipsec
+若数据包经过 ipsec 加密则为真。
+boolean (1 bit)。
+.TP
+.B iifkind
+输入接口的种类。
+.TP
+.B oifkind
+输出接口的种类。
+.TP
+.B time
+数据包接收的绝对时间。
+Integer (32 bit) 或字符串。
+.TP
+.B day
+星期几。Integer (8 bit) 或字符串。
+.TP
+.B hour
+一天中的小时。形如 HH:MM 或 HH:MM:SS 的字符串。
+取值应小于 24:00，出于技术原因也接受 23:59:60。
+.PP
+.B "表 28. meta 表达式专用类型"
+.TP
+.B iface_index
+接口索引（32 位数字）。可以写数字，
+也可以写现有接口的名字。
+.TP
+.B ifname
+接口名（16 字节字符串）。不必真实存在。
+.TP
+.B iface_type
+接口类型（16 位数字）。
+.TP
+.B uid
+用户 ID（32 位数字）。可写数字或用户名。
+.TP
+.B gid
+组 ID（32 位数字）。可写数字或组名。
+.TP
+.B realm
+路由 Realm（32 位数字）。可写数字，
+也可写 /etc/iproute2/rt_realms 中定义的符号名。
+.TP
+.B devgroup_type
+设备组（32 位数字）。可写数字，
+也可写 /etc/iproute2/group 中定义的符号名。
+.TP
+.B pkt_type
+数据包类型：\fBhost\fR（发往本机）、
+\fBbroadcast\fR（发往所有）、\fBmulticast\fR（发往组）、
+\fBother\fR（发往另一台主机）。
+.TP
+.B ifkind
+接口种类（16 字节字符串）。完整列表见
+ip\-link(8) 的 TYPES 一节。
+.TP
+.B time
+整数或 ISO 格式的日期，例如
+\&"2019\-06\-06 17:00"。小时和秒可省略；
+省略时按午夜处理。下面三种写法等价：
+\&"2019\-06\-06"、\&"2019\-06\-06 00:00"
+与 \&"2019\-06\-06 00:00:00"。可用
+\&"2019\-06\-06 10:00"\-"2019\-06\-10 14:00"
+这样的区间表达式匹配时间范围。
+给出整数时，按 UNIX 时间戳处理。
+.TP
+.B day
+星期几（"Monday"、"Tuesday" 等），
+或 0 到 6 的整数。字符串匹配不区分大小写，
+且不要求完全匹配（例如 "Mon" 可匹配 "Monday"）。
+整数形式中 0 表示周日、6 表示周六。
+可用 "Monday"\-"Wednesday" 这样的区间表达式
+匹配一周内的日期范围。
+.TP
+.B hour
+表示小时的字符串，采用 24 小时制。
+秒可选。例如 17:00 与 17:00:00 等价。
+可用 "17:00"\-"19:00" 这样的区间表达式
+匹配时间范围。
+.PP
+\fB使用 meta 表达式\fR。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 限定形式的 meta 表达式
+filter output meta oif eth0
+filter forward meta iifkind { "tun", "veth" }
+
+# 非限定形式的 meta 表达式
+filter output oif eth0
+
+# 入站数据包经过了 ipsec 处理
+raw prerouting meta ipsec exists accept
+
+# 匹配本地时间 03:00 到 14:00 的入站数据包
+raw prerouting meta hour "03:00"\-"14:00" counter accept
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "SOCKET 表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBsocket\fR {\fBtransparent\fR | \fBmark\fR | \fBwildcard\fR}
+\fBsocket\fR \fBcgroupv2\fR \fBlevel\fR \fINUM\fR
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+socket 表达式可用于查找已打开的 TCP/UDP 套接字，
+以及能够与数据包关联的套接字属性。它查找已建立连接
+或绑定了非零地址的监听套接字（其地址可能不是本机地址）。
+也可以用它在给定的祖先层级上匹配套接字的 cgroupv2，
+例如套接字属于 cgroupv2 \fIa/b\fR 时，祖先层级 1
+检查 cgroup \fIa\fR 是否匹配，祖先层级 2
+检查 cgroup \fIb\fR 是否匹配。
+.PP
+.B "表 29. 可用的 socket 属性"
+.TP
+.B transparent
+找到的套接字中 IP_TRANSPARENT 套接字选项的取值，
+可为 0 或 1。boolean (1 bit)。
+.TP
+.B mark
+套接字标记（SOL_SOCKET、SO_MARK）的取值。mark。
+.TP
+.B wildcard
+指示套接字是否绑定到通配地址（例如 0.0.0.0
+或 ::0）。boolean (1 bit)。
+.TP
+.B cgroupv2
+该套接字所属的 cgroup 版本 2（路径来自
+/sys/fs/cgroup）。cgroupv2。
+.PP
+\fB使用 socket 表达式\fR。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 标记与透明套接字对应的数据包。"socket wildcard 0"
+# 表示不匹配绑定零地址的监听套接字（这通常正是
+# 你想要的效果）。
+table inet x {
+    chain y {
+        type filter hook prerouting priority mangle; policy accept;
+        socket transparent 1 socket wildcard 0 mark set 0x00000001 accept
+    }
+}
+
+# 跟踪与标记值为 15 的套接字对应的数据包
+table inet x {
+    chain y {
+        type filter hook prerouting priority mangle; policy accept;
+        socket mark 0x0000000f nftrace set 1
+    }
+}
+
+# 把数据包标记设置为套接字标记
+table inet x {
+    chain y {
+        type filter hook prerouting priority mangle; policy accept;
+        tcp dport 8080 mark set socket mark
+    }
+}
+
+# 在层级 1 上为 cgroupv2 "user\&.slice" 统计数据包
+table inet x {
+    chain y {
+        type filter hook input priority filter; policy accept;
+        socket cgroupv2 level 1 "user\&.slice" counter
+    }
+}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "OSF 表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBosf\fR [\fBttl\fR {\fBloose\fR | \fBskip\fR}] {\fBname\fR | \fBversion\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+osf 表达式执行被动式操作系统指纹识别。该表达式比较
+设置了 SYN 标志的数据包中的一些数据（窗口大小、MSS、
+选项及其顺序、DF 等）。
+.PP
+.B "表 30. 可用的 osf 属性"
+.TP
+.B ttl
+对数据包做 TTL 检查，以判断其操作系统。string。
+.TP
+.B version
+对数据包做操作系统版本检查。
+.TP
+.B name
+要匹配的操作系统签名名称。所有签名都可在 pf.os
+文件中找到。对于表达式未能识别的操作系统签名，
+使用 \&"unknown\&"。string。
+.PP
+\fB可用的 ttl 取值\fR。
+.PP
+如果没有传入 TTL 属性，则构造真实的 IP 头部，
+并对 TTL 做真实比较。这通常适用于局域网。
+.TP
+.B loose
+检查 IP 头部的 TTL 是否小于指纹中的 TTL。
+适用于全球可路由的地址。
+.TP
+.B skip
+完全不比较 TTL。
+.PP
+\fB使用 osf 表达式\fR。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 接受匹配 "Linux" 操作系统类别签名的数据包，
+# 不比较 TTL。
+table inet x {
+    chain y {
+        type filter hook input priority filter; policy accept;
+        osf ttl skip name "Linux"
+    }
+}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "FIB 表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBfib\fR \fIFIB_TUPLE\fR \fIFIB_RESULT\fR
+\fIFIB_TUPLE\fR := { \fBsaddr\fR | \fBdaddr\fR} [ \fB\&.\fR { \fBiif\fR | \fBoif\fR } \fB\&.\fR \fBmark\fR ]
+\fIFIB_RESULT\fR  := { \fBoif\fR | \fBoifname\fR | \fBcheck\fR | \fBtype\fR }
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+fib 表达式查询 fib（转发信息库，forwarding
+information base），以获取诸如输出接口索引之类的信息。
+.PP
+传给 \fBfib\fR 表达式的开头几个参数，是传递给 fib
+查找函数的输入键。\fBsaddr\fR 与 \fBdaddr\fR 必须
+且只能给出一个，它们也是互斥的。
+.PP
+\fBmark\fR、\fBiif\fR 与 \fBoif\fR 关键字是可选修饰符，
+用于影响查找结果，说明见下面的 \fBFIB_TUPLE\fR
+关键字表。\fBiif\fR 与 \fBoif\fR 这两个元组关键字
+同样是互斥的。
+.PP
+传给 \fBfib\fR 表达式的最后一个参数是期望的结果类型。
+.PP
+\fBoif\fR 要求获取用于向数据包源地址（\fBsaddr\fR 键）
+或目的地址（\fBdaddr\fR 键）发送数据包的接口索引。
+若未找到路由表项，返回的接口索引为 0。
+.PP
+\fBoifname\fR 与 \fBoif\fR 类似，但填充的是接口名。
+这适合检查 ppp 设备之类的动态接口。若未找到表项，
+则返回空接口名。
+.PP
+\fBtype\fR 返回地址类型，例如单播或组播。可用
+\fBnft\fR \fBdescribe\fR \fBfib_addrtype\fR
+显示受支持地址类型的完整列表。
+.PP
+.B "表 31. FIB_TUPLE 关键字"
+.TP
+.B daddr
+执行普通路由查找：在 fib 中查找通往数据包
+\fB目的地址\fR的路由。
+.TP
+.B saddr
+执行反向路由查找：在 fib 中查找通往数据包
+\fB源地址\fR的路由。
+.TP
+.B mark
+查询 fib 时考虑数据包标记（nfmark）。
+.TP
+.B iif
+如果 fib 查找得到路由，则检查其输出接口是否与
+数据包的\fB输入\fR接口相同。
+.TP
+.B oif
+如果 fib 查找得到路由，则检查其输出接口是否与
+数据包的\fB输出\fR接口相同。该标志只能与
+\fBtype\fR 结果一起使用。
+.PP
+.B "表 32. FIB_RESULT 关键字"
+.TP
+.B oif
+输出接口索引。iface_index。
+.TP
+.B check
+输出接口检查。boolean。
+.TP
+.B oifname
+输出接口名。ifname。
+.TP
+.B type
+地址类型。fib_addrtype（列表见
+\fBnft\fR \fBdescribe\fR \fBfib_addrtype\fR）。
+.PP
+\fBoif\fR 与 \fBoifname\fR 结果仅在 \fBprerouting\fR、
+\fBinput\fR 与 \fBforward\fR 钩子中有效。\fBtype\fR
+可在 \fBprerouting\fR、\fBinput\fR、\fBforward\fR、
+\fBoutput\fR 与 \fBpostrouting\fR 中任意一个钩子中查询。
+.PP
+对于 \fBtype\fR，若 \fIFIB_TUPLE\fR 修饰符中出现
+\fBiif\fR 关键字，可用钩子就被限制为数据包与入向接口
+关联的那些钩子，即 \fBprerouting\fR、\fBinput\fR 与
+\fBforward\fR。同样，\fIFIB_TUPLE\fR 修饰符列表中的
+\fBoif\fR 关键字会把可用钩子限制为 \fBforward\fR、
+\fBoutput\fR 与 \fBpostrouting\fR。
+.PP
+\fB使用 fib 表达式\fR。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 丢弃没有反向路径的数据包
+filter prerouting fib saddr \&. iif oif missing drop
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+在这个例子中，\fBsaddr \&. iif\fR 查找通往数据包
+源地址的路由，并把匹配结果限制在数据包到达的接口上，
+然后保存所获得的 fib 路由结果中的输出接口索引。
+.PP
+如果对源地址与输入接口的组合没有找到路由，
+输出接口索引就为零。因此这条规则会丢弃所有不具备
+严格反向路径的数据包（即假设的应答数据包会经由
+被测试数据包到达的接口发出）。
+.PP
+如果只用 \fBsaddr oif\fR 作为输入键，那么这条规则
+只会丢弃 fib 找不到路由的数据包。在多数配置中
+这永远不会丢弃数据包，因为会返回默认路由。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 若入向接口上没有配置目的 IP 地址，则丢弃数据包
+filter prerouting fib daddr \&. iif type != { local, broadcast, multicast } drop
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这会依据当前数据包的目的地址和入向接口查询 fib。
+.PP
+如果数据包发往配置在另一个接口上的单播地址，
+该数据包就会被丢弃，因为这样的地址会被归类为
+\&"unicast\&" 类型。不加 \fBiif\fR 修饰符时，
+本机配置的任何地址都是 \&"local\&"，而未配置在
+任何接口上的单播地址会返回 \&"unicast\&" 类型。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 在特定的 \&"blackhole\&" 表中查找（0xdead，
+# 需要合适的 ip rule）
+filter prerouting meta mark set 0xdead fib daddr \&. mark type vmap { blackhole : drop, prohibit : jump prohibited, unreachable : drop }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "路由表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBrt\fR [\fBip\fR | \fBip6\fR] {\fBclassid\fR | \fBnexthop\fR | \fBmtu\fR | \fBipsec\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+路由表达式引用与数据包关联的路由数据。
+.PP
+.B "表 33. 路由表达式类型"
+.TP
+.B classid
+路由 realm。realm。
+.TP
+.B nexthop
+路由下一跳。ipv4_addr/ipv6_addr。
+.TP
+.B mtu
+路由的 TCP 最大报文段长度。integer (16 bit)。
+.TP
+.B ipsec
+经由 ipsec 隧道或传输模式的路由。boolean。
+.PP
+.B "表 34. 路由表达式专用类型"
+.TP
+.B realm
+路由 Realm（32 位数字）。可以写数字，也可以写
+/etc/iproute2/rt_realms 中定义的符号名。
+.PP
+\fB使用路由表达式\fR。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 与 IP 协议族无关的 rt 表达式
+filter output rt classid 10
+
+# 与 IP 协议族相关的 rt 表达式
+ip filter output rt nexthop 192\&.168\&.0\&.1
+ip6 filter output rt nexthop fd00::1
+inet filter output rt ip nexthop 192\&.168\&.0\&.1
+inet filter output rt ip6 nexthop fd00::1
+
+# 出向数据包将被 ipsec 封装或加密
+filter output rt ipsec exists
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "IPSEC 表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBipsec\fR {\fBin\fR | \fBout\fR} [ \fBspnum\fR \fINUM\fR ]  {\fBreqid\fR | \fBspi\fR}
+\fBipsec\fR {\fBin\fR | \fBout\fR} [ \fBspnum\fR \fINUM\fR ]  {\fBip\fR | \fBip6\fR} {\fBsaddr\fR | \fBdaddr\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+ipsec 表达式引用与数据包关联的 ipsec 数据。
+.PP
+需要用 \fIin\fR 或 \fIout\fR 关键字指明该表达式检查
+入向策略还是出向策略。\fIin\fR 关键字可用于
+prerouting、input 与 forward 钩子。\fIout\fR 关键字
+适用于 forward、output 与 postrouting 钩子。可选关键字
+spnum 用于匹配链中的特定状态，默认为 0。
+.PP
+.B "表 35. ipsec 表达式类型"
+.TP
+.B reqid
+请求 ID。integer (32 bit)。
+.TP
+.B spi
+安全参数索引（Security Parameter Index）。
+integer (32 bit)。
+.TP
+.B saddr
+隧道的源地址。ipv4_addr/ipv6_addr。
+.TP
+.B daddr
+隧道的目的地址。ipv4_addr/ipv6_addr。
+.PP
+\fB注意：\fR使用 xfrm_interface 时，该表达式不能用在
+output 钩子中，因为普通数据包经过该钩子时不会附带
+IPsec 信息——应改用 postrouting 钩子中的链。
+.SS "NUMGEN 表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBnumgen\fR {\fBinc\fR | \fBrandom\fR} \fBmod\fR \fINUM\fR [ \fBoffset\fR \fINUM\fR ]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+创建一个数字生成器。\fBinc\fR 与 \fBrandom\fR 关键字
+控制其工作模式：在 \fBinc\fR 模式下，最后返回的值
+只是简单地递增；在 \fBrandom\fR 模式下，返回新的随机数。
+\fBmod\fR 关键字后的值指定一个上界（即模数），
+返回的数字不会达到该上界。可选的 \fBoffset\fR
+允许把返回值增加一个固定偏移。
+.PP
+\fBnumgen\fR 的典型用例是负载均衡：
+.PP
+\fB使用 numgen 表达式\fR。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 在 192.168.10.100 与 192.168.20.200 之间轮询：
+add rule nat prerouting dnat to numgen inc mod 2 map \e
+        { 0 : 192\&.168\&.10\&.100, 1 : 192\&.168\&.20\&.200 }
+
+# 基于概率，用区间实现奇数偏置：
+add rule nat prerouting dnat to numgen random mod 10 map \e
+        { 0\-2 : 192\&.168\&.10\&.100, 3\-9 : 192\&.168\&.20\&.200 }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "HASH 表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBjhash\fR {\fBip saddr\fR | \fBip6 daddr\fR | \fBtcp dport\fR | \fBudp sport\fR | \fBether saddr\fR} [\fB\&.\fR \&...] \fBmod\fR \fINUM\fR [ \fBseed\fR \fINUM\fR ] [ \fBoffset\fR \fINUM\fR ]
+\fBsymhash\fR \fBmod\fR \fINUM\fR [ \fBoffset\fR \fINUM\fR ]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+使用哈希函数生成数字。可用函数有 \fBjhash\fR
+（即 Jenkins Hash）和 \fBsymhash\fR（即 Symmetric Hash）。
+\fBjhash\fR 需要一个表达式来确定参与哈希的数据包头部
+参数，也可以使用拼接。\fBmod\fR 关键字后的值指定
+一个上界（即模数），返回的数字不会达到该上界。
+可选的 \fBseed\fR 用于指定哈希函数中作为种子的初始值。
+可选的 \fBoffset\fR 允许把返回值增加一个固定偏移。
+.PP
+\fBjhash\fR 与 \fBsymhash\fR 的典型用例是负载均衡：
+.PP
+\fB使用哈希表达式\fR。
+.if n \{\
+.RS 4
+.\}
+.nf
+# 依据源 IP 在两个 IP 地址之间做负载均衡：
+add rule nat prerouting dnat to jhash ip saddr mod 2 map \e
+        { 0 : 192\&.168\&.10\&.100, 1 : 192\&.168\&.20\&.200 }
+
+# 在两个 IP 地址之间做对称负载均衡：
+add rule nat prerouting dnat to symhash mod 2 map \e
+        { 0 : 192\&.168\&.10\&.100, 1 : 192\&.168\&.20\&.200 }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "PAYLOAD 表达式"
+.PP
+payload 表达式引用数据包载荷中的数据。
+.SS "以太网头部表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBether\fR {\fBdaddr\fR | \fBsaddr\fR | \fBtype\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+.B "表 36. 以太网头部表达式类型"
+.TP
+.B daddr
+目的 MAC 地址。ether_addr。
+.TP
+.B saddr
+源 MAC 地址。ether_addr。
+.TP
+.B type
+EtherType。ether_type。
+.SS "VLAN 头部表达式"
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBvlan\fR {\fBid\fR | \fBdei\fR | \fBpcp\fR | \fBtype\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+vlan 表达式用于匹配 vlan 头部字段。在 \fBip\fR、
+\fBip6\fR 与 \fBinet\fR 协议族中，该表达式不可用，
+除非 vlan 接口配置了 \fBreorder_hdr off\fR 设置。
+默认值为 \fBreorder_hdr on\fR，它会自动从数据包中
+移除 vlan 标签。更多信息参见 ip\-link(8)。
+对这些协议族来说，更简单的做法是用 \fBmeta iif\fR
+或 \fBmeta iifname\fR 表达式匹配 vlan 接口名。
+.PP
+.B "表 37. VLAN 头部表达式"
+.TP
+.B id
+VLAN ID（VID）。integer (12 bit)。
+.TP
+.B dei
+丢弃资格指示（Drop Eligible Indicator）。
+integer (1 bit)。
+.TP
+.B pcp
+优先级码点（Priority code point）。integer (3 bit)。
+.TP
+.B type
+EtherType。ether_type。
+.sp
+.SS "ARP 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBarp\fR {\fBhtype\fR | \fBptype\fR | \fBhlen\fR | \fBplen\fR | \fBoperation\fR | \fBsaddr\fR { \fBip\fR | \fBether\fR } | \fBdaddr\fR { \fBip\fR | \fBether\fR }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.B "表 38. ARP 头部表达式"
+.TP
+\fBhtype\fR
+ARP 硬件类型；类型为 integer (16 bit)。
+.TP
+\fBptype\fR
+EtherType；类型为 ether_type。
+.TP
+\fBhlen\fR
+硬件地址长度；类型为 integer (8 bit)。
+.TP
+\fBplen\fR
+协议地址长度；类型为 integer (8 bit)。
+.TP
+\fBoperation\fR
+操作；类型为 arp_op。
+.TP
+\fBsaddr ether\fR
+以太网发送方地址；类型为 ether_addr。
+.TP
+\fBdaddr ether\fR
+以太网目标地址；类型为 ether_addr。
+.TP
+\fBsaddr ip\fR
+IPv4 发送方地址；类型为 ipv4_addr。
+.TP
+\fBdaddr ip\fR
+IPv4 目标地址；类型为 ipv4_addr。
+.sp 1
+.SS "IPv4 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBip\fR {\fBversion\fR | \fBhdrlength\fR | \fBdscp\fR | \fBecn\fR | \fBlength\fR | \fBid\fR | \fBfrag\-off\fR | \fBttl\fR | \fBprotocol\fR | \fBchecksum\fR | \fBsaddr\fR | \fBdaddr\fR }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.B "表 39. IPv4 头部表达式"
+.TP
+\fBversion\fR
+IP 头部版本（4）；类型为 integer (4 bit)。
+.TP
+\fBhdrlength\fR
+包含选项在内的 IP 头部长度；类型为 integer (4 bit)，FIXME scaling。
+.TP
+\fBdscp\fR
+.br
+区分服务代码点（Differentiated Services Code Point）；类型为 dscp。
+.TP
+\fBecn\fR
+.br
+显式拥塞通知（Explicit Congestion Notification）；类型为 ecn。
+.TP
+\fBlength\fR
+数据包总长度；类型为 integer (16 bit)。
+.TP
+\fBid\fR
+IP ID；类型为 integer (16 bit)。
+.TP
+\fBfrag\-off\fR
+分片偏移；类型为 integer (16 bit)。
+.TP
+\fBttl\fR
+生存时间（Time to live）；类型为 integer (8 bit)。
+.TP
+\fBprotocol\fR
+上层协议；类型为 inet_proto。
+.TP
+\fBchecksum\fR
+IP 头部校验和；类型为 integer (16 bit)。
+.TP
+\fBsaddr\fR
+源地址；类型为 ipv4_addr。
+.TP
+\fBdaddr\fR
+目的地址；类型为 ipv4_addr。
+.sp 1
+.PP
+使用 \fBip length\fR 匹配时要格外小心：Linux 内核可能把多个数据包
+聚合成一个比 MTU 更大的大包。此外，如果 GRO/GSO 的最大尺寸大于
+65535（参见 man ip\-link(8)，尤其是 gro_ipv4_max_size 和
+gso_ipv4_max_size），那么这类巨型数据包的 \fBip length\fR 可能为 0。
+\fBmeta length\fR 则可按包含 IP 头部在内的数据包长度进行匹配。
+.SS "ICMP 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBicmp\fR {\fBtype\fR | \fBcode\fR | \fBchecksum\fR | \fBid\fR | \fBsequence\fR | \fBgateway\fR | \fBmtu\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+本表达式涉及 ICMP 头部字段。在 \fBinet\fR、\fBbridge\fR 或
+\fBnetdev\fR 协议族中使用时，它会隐式创建对 IPv4 的依赖。要匹配
+ICMP over IPv6 这类不常见情形，必须在规则中显式添加
+\fBmeta protocol ip6\fR 匹配。
+.sp
+.B "表 40. ICMP 头部表达式"
+.TP
+\fBtype\fR
+ICMP 类型字段；类型为 icmp_type。
+.TP
+\fBcode\fR
+ICMP 代码字段；类型为 integer (8 bit)。
+.TP
+\fBchecksum\fR
+ICMP 校验和字段；类型为 integer (16 bit)。
+.TP
+\fBid\fR
+echo 请求/响应的 ID；类型为 integer (16 bit)。
+.TP
+\fBsequence\fR
+echo 请求/响应的序号；类型为 integer (16 bit)。
+.TP
+\fBgateway\fR
+重定向报文的网关；类型为 integer (32 bit)。
+.TP
+\fBmtu\fR
+路径 MTU 发现所用的 MTU；类型为 integer (16 bit)。
+.sp 1
+.SS "IGMP 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBigmp\fR {\fBtype\fR | \fBmrt\fR | \fBchecksum\fR | \fBgroup\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+本表达式涉及 IGMP 头部字段。在 \fBinet\fR、\fBbridge\fR 或
+\fBnetdev\fR 协议族中使用时，它会隐式创建对 IPv4 的依赖。要匹配
+IGMP over IPv6 这类不常见情形，必须在规则中显式添加
+\fBmeta protocol ip6\fR 匹配。
+.sp
+.B "表 41. IGMP 头部表达式"
+.TP
+\fBtype\fR
+IGMP 类型字段；类型为 igmp_type。
+.TP
+\fBmrt\fR
+IGMP 最大响应时间字段；类型为 integer (8 bit)。
+.TP
+\fBchecksum\fR
+IGMP 校验和字段；类型为 integer (16 bit)。
+.TP
+\fBgroup\fR
+组地址；类型为 integer (32 bit)。
+.sp 1
+.SS "IPv6 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBip6\fR {\fBversion\fR | \fBdscp\fR | \fBecn\fR | \fBflowlabel\fR | \fBlength\fR | \fBnexthdr\fR | \fBhoplimit\fR | \fBsaddr\fR | \fBdaddr\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+本表达式涉及 IPv6 头部字段。使用 \fBip6 nexthdr\fR 时要谨慎：该值
+仅指下一个头部，也就是说 \fBip6 nexthdr tcp\fR 只在 IPv6 数据包
+不含任何扩展头部时才匹配。被分片的数据包、或带有路由扩展头部的
+数据包都不会被匹配。若要匹配真正的传输层头部并忽略所有附加扩展
+头部，请改用 \fBmeta l4proto\fR。
+.sp
+.B "表 42. IPv6 头部表达式"
+.TP
+\fBversion\fR
+IP 头部版本（6）；类型为 integer (4 bit)。
+.TP
+\fBdscp\fR
+区分服务代码点；类型为 dscp。
+.TP
+\fBecn\fR
+显式拥塞通知；类型为 ecn。
+.TP
+\fBflowlabel\fR
+流标签；类型为 integer (20 bit)。
+.TP
+\fBlength\fR
+载荷长度；类型为 integer (16 bit)。
+.TP
+\fBnexthdr\fR
+下一头部协议；类型为 inet_proto。
+.TP
+\fBhoplimit\fR
+跳数限制；类型为 integer (8 bit)。
+.TP
+\fBsaddr\fR
+源地址；类型为 ipv6_addr。
+.TP
+\fBdaddr\fR
+目的地址；类型为 ipv6_addr。
+.sp 1
+.PP
+使用 \fBip6 length\fR 匹配时要格外小心：Linux 内核可能把多个数据包
+聚合成一个比 MTU 更大的大包。此外，如果 GRO/GSO 的最大尺寸大于
+65535（参见 man ip\-link(8)，尤其是 gro_max_size 和 gso_max_size），
+那么这类巨型数据包的 \fBip6 length\fR 可能为 0。\fBmeta length\fR
+则可按包含 IPv6 头部在内的数据包长度进行匹配。
+.PP
+\fB使用 ip6 头部表达式\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# matching if first extension header indicates a fragment
+ip6 nexthdr ipv6\-frag
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "ICMPv6 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBicmpv6\fR {\fBtype\fR | \fBcode\fR | \fBchecksum\fR | \fBparameter\-problem\fR | \fBpacket\-too\-big\fR | \fBid\fR | \fBsequence\fR | \fBmax\-delay\fR | \fBtaddr\fR | \fBdaddr\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+本表达式涉及 ICMPv6 头部字段。在 \fBinet\fR、\fBbridge\fR 或
+\fBnetdev\fR 协议族中使用时，它会隐式创建对 IPv6 的依赖。要匹配
+ICMPv6 over IPv4 这类不常见情形，必须在规则中显式添加
+\fBmeta protocol ip\fR 匹配。
+.sp
+.B "表 43. ICMPv6 头部表达式"
+.TP
+\fBtype\fR
+ICMPv6 类型字段；类型为 icmpv6_type。
+.TP
+\fBcode\fR
+ICMPv6 代码字段；类型为 integer (8 bit)。
+.TP
+\fBchecksum\fR
+ICMPv6 校验和字段；类型为 integer (16 bit)。
+.TP
+\fBparameter\-problem\fR
+指向问题位置的指针；类型为 integer (32 bit)。
+.TP
+\fBpacket\-too\-big\fR
+过大的 MTU；类型为 integer (32 bit)。
+.TP
+\fBid\fR
+echo 请求/响应的 ID；类型为 integer (16 bit)。
+.TP
+\fBsequence\fR
+echo 请求/响应的序号；类型为 integer (16 bit)。
+.TP
+\fBmax\-delay\fR
+MLD 查询的最大响应延迟；类型为 integer (16 bit)。
+.TP
+\fBtaddr\fR
+邻居请求/通告、重定向或 MLD 的目标地址；类型为 ipv6_addr。
+.TP
+\fBdaddr\fR
+重定向的目的地址；类型为 ipv6_addr。
+.sp 1
+.SS "TCP 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBtcp\fR {\fBsport\fR | \fBdport\fR | \fBsequence\fR | \fBackseq\fR | \fBdoff\fR | \fBreserved\fR | \fBflags\fR | \fBwindow\fR | \fBchecksum\fR | \fBurgptr\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.B "表 44. TCP 头部表达式"
+.TP
+\fBsport\fR
+源端口；类型为 inet_service。
+.TP
+\fBdport\fR
+目的端口；类型为 inet_service。
+.TP
+\fBsequence\fR
+序号；类型为 integer (32 bit)。
+.TP
+\fBackseq\fR
+确认号；类型为 integer (32 bit)。
+.TP
+\fBdoff\fR
+数据偏移；类型为 integer (4 bit)，FIXME scaling。
+.TP
+\fBreserved\fR
+保留区；类型为 integer (4 bit)。
+.TP
+\fBflags\fR
+TCP 标志；类型为 tcp_flag。
+.TP
+\fBwindow\fR
+窗口；类型为 integer (16 bit)。
+.TP
+\fBchecksum\fR
+校验和；类型为 integer (16 bit)。
+.TP
+\fBurgptr\fR
+紧急指针；类型为 integer (16 bit)。
+.sp 1
+.SS "UDP 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBudp\fR {\fBsport\fR | \fBdport\fR | \fBlength\fR | \fBchecksum\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+表 45 列出 UDP 头部表达式可用的关键字。
+.TP
+\fBsport\fR
+源端口，类型为 \fBinet_service\fR。
+.TP
+\fBdport\fR
+目的端口，类型为 \fBinet_service\fR。
+.TP
+\fBlength\fR
+数据包总长度，类型为整数（16 位）。
+.TP
+\fBchecksum\fR
+校验和，类型为整数（16 位）。
+.sp 1
+.SS "UDP-Lite 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBudplite\fR {\fBsport\fR | \fBdport\fR | \fBchecksum\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+表 46 列出 UDP-Lite 头部表达式可用的关键字。
+.TP
+\fBsport\fR
+源端口，类型为 \fBinet_service\fR。
+.TP
+\fBdport\fR
+目的端口，类型为 \fBinet_service\fR。
+.TP
+\fBchecksum\fR
+校验和，类型为整数（16 位）。
+.sp 1
+.SS "SCTP 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBsctp\fR {\fBsport\fR | \fBdport\fR | \fBvtag\fR | \fBchecksum\fR}
+\fBsctp chunk\fR \fICHUNK\fR [ \fIFIELD\fR ]
+
+\fICHUNK\fR := \fBdata\fR | \fBinit\fR | \fBinit\-ack\fR | \fBsack\fR | \fBheartbeat\fR |
+           \fBheartbeat\-ack\fR | \fBabort\fR | \fBshutdown\fR | \fBshutdown\-ack\fR | \fBerror\fR |
+           \fBcookie\-echo\fR | \fBcookie\-ack\fR | \fBecne\fR | \fBcwr\fR | \fBshutdown\-complete\fR
+           | \fBasconf\-ack\fR | \fBforward\-tsn\fR | \fBasconf\fR
+
+\fIFIELD\fR := \fICOMMON_FIELD\fR | \fIDATA_FIELD\fR | \fIINIT_FIELD\fR | \fIINIT_ACK_FIELD\fR |
+           \fISACK_FIELD\fR | \fISHUTDOWN_FIELD\fR | \fIECNE_FIELD\fR | \fICWR_FIELD\fR |
+           \fIASCONF_ACK_FIELD\fR | \fIFORWARD_TSN_FIELD\fR | \fIASCONF_FIELD\fR
+
+\fICOMMON_FIELD\fR := \fBtype\fR | \fBflags\fR | \fBlength\fR
+\fIDATA_FIELD\fR := \fBtsn\fR | \fBstream\fR | \fBssn\fR | \fBppid\fR
+\fIINIT_FIELD\fR := \fBinit\-tag\fR | \fBa\-rwnd\fR | \fBnum\-outbound\-streams\fR |
+                \fBnum\-inbound\-streams\fR | \fBinitial\-tsn\fR
+\fIINIT_ACK_FIELD\fR := \fIINIT_FIELD\fR
+\fISACK_FIELD\fR := \fBcum\-tsn\-ack\fR | \fBa\-rwnd\fR | \fBnum\-gap\-ack\-blocks\fR |
+                \fBnum\-dup\-tsns\fR
+\fISHUTDOWN_FIELD\fR := \fBcum\-tsn\-ack\fR
+\fIECNE_FIELD\fR := \fBlowest\-tsn\fR
+\fICWR_FIELD\fR := \fBlowest\-tsn\fR
+\fIASCONF_ACK_FIELD\fR := \fBseqno\fR
+\fIFORWARD_TSN_FIELD\fR := \fBnew\-cum\-tsn\fR
+\fIASCONF_FIELD\fR := \fBseqno\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+表 47 列出 SCTP 头部表达式可用的关键字。
+.TP
+\fBsport\fR
+源端口，类型为 \fBinet_service\fR。
+.TP
+\fBdport\fR
+目的端口，类型为 \fBinet_service\fR。
+.TP
+\fBvtag\fR
+验证标签（Verification Tag），类型为整数（32 位）。
+.TP
+\fBchecksum\fR
+校验和，类型为整数（32 位）。
+.TP
+\fBchunk\fR
+在数据包中搜索 chunk。不带 \fIFIELD\fR 时，
+其值为布尔量，表示该 chunk 是否存在。
+.sp
+.PP
+表 48 列出 SCTP 各个 chunk 字段的含义。
+.TP
+\fBtype\fR
+宽度 8 位，适用于所有 chunk；本身没有实际用途，
+含义由 chunk 类型定义。
+.TP
+\fBflags\fR
+宽度 8 位，适用于所有 chunk；具体语义按各个
+chunk 分别定义。
+.TP
+\fBlength\fR
+宽度 16 位，适用于所有 chunk；本 chunk 的长度，
+以字节计，不含填充字节。
+.TP
+\fBtsn\fR
+宽度 32 位，用于 \fBdata\fR；传输序列号。
+.TP
+\fBstream\fR
+宽度 16 位，用于 \fBdata\fR；流标识符。
+.TP
+\fBssn\fR
+宽度 16 位，用于 \fBdata\fR；流序列号。
+.TP
+\fBppid\fR
+宽度 32 位，用于 \fBdata\fR；载荷协议标识符。
+.TP
+\fBinit\-tag\fR
+宽度 32 位，用于 \fBinit\fR、\fBinit\-ack\fR；
+初始标签。
+.TP
+\fBa\-rwnd\fR
+宽度 32 位，用于 \fBinit\fR、\fBinit\-ack\fR、
+\fBsack\fR；通告的接收方窗口额度。
+.TP
+\fBnum\-outbound\-streams\fR
+宽度 16 位，用于 \fBinit\fR、\fBinit\-ack\fR；
+出站流数量。
+.TP
+\fBnum\-inbound\-streams\fR
+宽度 16 位，用于 \fBinit\fR、\fBinit\-ack\fR；
+入站流数量。
+.TP
+\fBinitial\-tsn\fR
+宽度 32 位，用于 \fBinit\fR、\fBinit\-ack\fR；
+初始发送序列号。
+.TP
+\fBcum\-tsn\-ack\fR
+宽度 32 位，用于 \fBsack\fR、\fBshutdown\fR；
+已确认的累计传输序列号。
+.TP
+\fBnum\-gap\-ack\-blocks\fR
+宽度 16 位，用于 \fBsack\fR；所包含的
+Gap Ack Block 数量。
+.TP
+\fBnum\-dup\-tsns\fR
+宽度 16 位，用于 \fBsack\fR；收到的重复传输
+序列号数量。
+.TP
+\fBlowest\-tsn\fR
+宽度 32 位，用于 \fBecne\fR、\fBcwr\fR；
+最低传输序列号。
+.TP
+\fBseqno\fR
+宽度 32 位，用于 \fBasconf\-ack\fR、\fBasconf\fR；
+序列号。
+.TP
+\fBnew\-cum\-tsn\fR
+宽度 32 位，用于 \fBforward\-tsn\fR；
+新的累计传输序列号。
+.sp 1
+.SS "DCCP 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBdccp\fR {\fBsport\fR | \fBdport\fR | \fBtype\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+表 49 列出 DCCP 头部表达式可用的关键字。
+.TP
+\fBsport\fR
+源端口，类型为 \fBinet_service\fR。
+.TP
+\fBdport\fR
+目的端口，类型为 \fBinet_service\fR。
+.TP
+\fBtype\fR
+数据包类型，类型为 \fBdccp_pkttype\fR。
+.sp 1
+.SS "认证头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBah\fR {\fBnexthdr\fR | \fBhdrlength\fR | \fBreserved\fR | \fBspi\fR | \fBsequence\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+表 50 列出 AH 头部表达式可用的关键字。
+.TP
+\fBnexthdr\fR
+下一个头部的协议，类型为 \fBinet_proto\fR。
+.TP
+\fBhdrlength\fR
+AH 头部长度，类型为整数（8 位）。
+.TP
+\fBreserved\fR
+保留区域，类型为整数（16 位）。
+.TP
+\fBspi\fR
+安全参数索引（Security Parameter Index），
+类型为整数（32 位）。
+.TP
+\fBsequence\fR
+序列号，类型为整数（32 位）。
+.sp 1
+.SS "加密安全载荷头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBesp\fR {\fBspi\fR | \fBsequence\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+表 51 列出 ESP 头部表达式可用的关键字。
+.TP
+\fBspi\fR
+安全参数索引（Security Parameter Index），
+类型为整数（32 位）。
+.TP
+\fBsequence\fR
+序列号，类型为整数（32 位）。
+.sp 1
+.SS "IPComp 头部表达式"
+.sp
+\fBcomp\fR {\fBnexthdr\fR | \fBflags\fR | \fBcpi\fR}
+.sp
+.PP
+表 52 列出 IPComp 头部表达式可用的关键字。
+.TP
+\fBnexthdr\fR
+下一个头部的协议，类型为 \fBinet_proto\fR。
+.TP
+\fBflags\fR
+标志位，类型为位掩码（bitmask）。
+.TP
+\fBcpi\fR
+压缩参数索引（Compression Parameter Index），
+类型为整数（16 位）。
+.sp 1
+.SS "GRE 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBgre\fR {\fBflags\fR | \fBversion\fR | \fBprotocol\fR}
+\fBgre\fR \fBip\fR {\fBversion\fR | \fBhdrlength\fR | \fBdscp\fR | \fBecn\fR | \fBlength\fR | \fBid\fR | \fBfrag\-off\fR | \fBttl\fR | \fBprotocol\fR | \fBchecksum\fR | \fBsaddr\fR | \fBdaddr\fR }
+\fBgre\fR \fBip6\fR {\fBversion\fR | \fBdscp\fR | \fBecn\fR | \fBflowlabel\fR | \fBlength\fR | \fBnexthdr\fR | \fBhoplimit\fR | \fBsaddr\fR | \fBdaddr\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+\fBgre\fR 表达式用于匹配 GRE 头部的各个字段。该表达式
+还可以用来匹配封装在 GRE 头部内部的 IPv4 或 IPv6 数据包。
+.sp
+.PP
+表 53 列出 GRE 头部表达式可用的关键字。
+.TP
+\fBflags\fR
+GRE 头部的校验和、路由、密钥、序列号以及严格源路由
+标志，类型为整数（5 位）。
+.TP
+\fBversion\fR
+GRE 版本字段，0 表示 GRE，1 表示 PPTP，
+类型为整数（3 位）。
+.TP
+\fBprotocol\fR
+被封装数据包的 EtherType，类型为整数（16 位）。
+.sp 1
+.PP
+\fB匹配封装在 gre 内部的 IPv4 目的地址。\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+netdev filter ingress gre ip daddr 9\&.9\&.9\&.9 counter
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "GENEVE 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBgeneve\fR {\fBvni\fR | \fBflags\fR}
+\fBgeneve\fR \fBether\fR {\fBdaddr\fR | \fBsaddr\fR | \fBtype\fR}
+\fBgeneve\fR \fBvlan\fR {\fBid\fR | \fBdei\fR | \fBpcp\fR | \fBtype\fR}
+\fBgeneve\fR \fBip\fR {\fBversion\fR | \fBhdrlength\fR | \fBdscp\fR | \fBecn\fR | \fBlength\fR | \fBid\fR | \fBfrag\-off\fR | \fBttl\fR | \fBprotocol\fR | \fBchecksum\fR | \fBsaddr\fR | \fBdaddr\fR }
+\fBgeneve\fR \fBip6\fR {\fBversion\fR | \fBdscp\fR | \fBecn\fR | \fBflowlabel\fR | \fBlength\fR | \fBnexthdr\fR | \fBhoplimit\fR | \fBsaddr\fR | \fBdaddr\fR}
+\fBgeneve\fR \fBtcp\fR {\fBsport\fR | \fBdport\fR | \fBsequence\fR | \fBackseq\fR | \fBdoff\fR | \fBreserved\fR | \fBflags\fR | \fBwindow\fR | \fBchecksum\fR | \fBurgptr\fR}
+\fBgeneve\fR \fBudp\fR {\fBsport\fR | \fBdport\fR | \fBlength\fR | \fBchecksum\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+geneve 表达式用于匹配 geneve 头部字段。geneve 头部把以太网帧
+封装在 \fBudp\fR 报文内部。使用该表达式时，必须把匹配范围限制在
+\fBudp\fR 报文上（按 IANA 分配的端口，通常是 6081）。
+.sp
+.PP
+\fB表 54：GENEVE 头部表达式\fR
+.TP
+\fBprotocol\fR
+被封装报文的 EtherType（16 位整数）
+.TP
+\fBvni\fR
+虚拟网络标识符（VNI）（24 位整数）
+.sp
+.PP
+\fB匹配 geneve 中封装的内层 TCP 目的端口\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+netdev filter ingress udp dport 4789 geneve tcp dport 80 counter
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "GRETAP 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBgretap\fR {\fBvni\fR | \fBflags\fR}
+\fBgretap\fR \fBether\fR {\fBdaddr\fR | \fBsaddr\fR | \fBtype\fR}
+\fBgretap\fR \fBvlan\fR {\fBid\fR | \fBdei\fR | \fBpcp\fR | \fBtype\fR}
+\fBgretap\fR \fBip\fR {\fBversion\fR | \fBhdrlength\fR | \fBdscp\fR | \fBecn\fR | \fBlength\fR | \fBid\fR | \fBfrag\-off\fR | \fBttl\fR | \fBprotocol\fR | \fBchecksum\fR | \fBsaddr\fR | \fBdaddr\fR }
+\fBgretap\fR \fBip6\fR {\fBversion\fR | \fBdscp\fR | \fBecn\fR | \fBflowlabel\fR | \fBlength\fR | \fBnexthdr\fR | \fBhoplimit\fR | \fBsaddr\fR | \fBdaddr\fR}
+\fBgretap\fR \fBtcp\fR {\fBsport\fR | \fBdport\fR | \fBsequence\fR | \fBackseq\fR | \fBdoff\fR | \fBreserved\fR | \fBflags\fR | \fBwindow\fR | \fBchecksum\fR | \fBurgptr\fR}
+\fBgretap\fR \fBudp\fR {\fBsport\fR | \fBdport\fR | \fBlength\fR | \fBchecksum\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+gretap 表达式用于匹配 \fBgre\fR 头部中封装的以太网帧。
+若要匹配 \fBgre\fR 头部字段，请使用 \fBgre\fR 表达式。
+.PP
+\fB匹配 gretap 中封装的内层 TCP 目的端口\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+netdev filter ingress gretap tcp dport 80 counter
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "VXLAN 头部表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBvxlan\fR {\fBvni\fR | \fBflags\fR}
+\fBvxlan\fR \fBether\fR {\fBdaddr\fR | \fBsaddr\fR | \fBtype\fR}
+\fBvxlan\fR \fBvlan\fR {\fBid\fR | \fBdei\fR | \fBpcp\fR | \fBtype\fR}
+\fBvxlan\fR \fBip\fR {\fBversion\fR | \fBhdrlength\fR | \fBdscp\fR | \fBecn\fR | \fBlength\fR | \fBid\fR | \fBfrag\-off\fR | \fBttl\fR | \fBprotocol\fR | \fBchecksum\fR | \fBsaddr\fR | \fBdaddr\fR }
+\fBvxlan\fR \fBip6\fR {\fBversion\fR | \fBdscp\fR | \fBecn\fR | \fBflowlabel\fR | \fBlength\fR | \fBnexthdr\fR | \fBhoplimit\fR | \fBsaddr\fR | \fBdaddr\fR}
+\fBvxlan\fR \fBtcp\fR {\fBsport\fR | \fBdport\fR | \fBsequence\fR | \fBackseq\fR | \fBdoff\fR | \fBreserved\fR | \fBflags\fR | \fBwindow\fR | \fBchecksum\fR | \fBurgptr\fR}
+\fBvxlan\fR \fBudp\fR {\fBsport\fR | \fBdport\fR | \fBlength\fR | \fBchecksum\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+vxlan 表达式用于匹配 vxlan 头部字段。vxlan 头部把以太网帧
+封装在 \fBudp\fR 报文内部。使用该表达式时，必须把匹配范围限制在
+\fBudp\fR 报文上（按 IANA 分配的端口，通常是 4789）。
+.sp
+.PP
+\fB表 55：VXLAN 头部表达式\fR
+.TP
+\fBflags\fR
+vxlan 标志（8 位整数）
+.TP
+\fBvni\fR
+虚拟网络标识符（VNI）（24 位整数）
+.sp
+.PP
+\fB匹配 vxlan 中封装的内层 TCP 目的端口\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+netdev filter ingress udp dport 4789 vxlan tcp dport 80 counter
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "RAW 载荷表达式"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fB@\fR\fIbase\fR\fB,\fR\fIoffset\fR\fB,\fR\fIlength\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+raw payload 表达式要求从 \fIoffset\fR 位开始读取 \fIlength\fR 位。
+位 0 指第一个位——在 C 语言中它对应最高位，即一个八位组的
+0x80。当某个头部还没有人类可读的模板表达式时，可以用它来匹配。
+注意，nft 不会为 raw payload 表达式添加依赖关系。例如，若要匹配
+协议号为 5 的传输层头部中的协议字段，就需要手动排除传输层头部
+不同的报文，比如在 raw 表达式之前使用 \fBmeta l4proto 5\fR。
+.sp
+.PP
+\fB表 56：支持的 payload 协议基准\fR
+.TP
+\fBll\fR
+链路层，例如以太网头部
+.TP
+\fBnh\fR
+网络层头部，例如 IPv4 或 IPv6
+.TP
+\fBth\fR
+传输层头部，例如 TCP
+.TP
+\fBih\fR
+内层头部／载荷，即 L4 传输层头部之后的部分
+.sp
+.PP
+\fB同时匹配 UDP 和 TCP 的目的端口\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+inet filter input meta l4proto {tcp, udp} @th,16,16 { 53, 80 }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+上面的规则也可以写成：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+inet filter input meta l4proto {tcp, udp} th dport { 53, 80 }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+这种写法更方便，但与 raw 表达式记法一样，既不创建也不检查
+任何依赖关系。用户有责任把匹配限制在那些具有端口概念的头部
+类型上。否则，使用 raw 表达式的规则会错误地匹配无关报文，
+例如把 ESP 报文的 SPI 字段误当成端口。
+.PP
+\fB若目标协议地址与给定地址匹配，则改写 ARP 报文的目标硬件地址\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+input meta iifname enp2s0 arp ptype 0x0800 arp htype 1 arp hlen 6 arp plen 4 @nh,192,32 0xc0a88f10 @nh,144,48 set 0x112233445566 accept
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "扩展头部表达式"
+.sp
+扩展头部表达式用于访问长度可变的协议头部中的数据，
+例如 IPv6 扩展头部、TCP 选项和 IPv4 选项。
+.sp
+nftables 目前支持匹配（查找）指定的 IPv6 扩展头部、TCP 选项
+或 IPv4 选项。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBhbh\fR {\fBnexthdr\fR | \fBhdrlength\fR}
+\fBfrag\fR {\fBnexthdr\fR | \fBfrag\-off\fR | \fBmore\-fragments\fR | \fBid\fR}
+\fBrt\fR {\fBnexthdr\fR | \fBhdrlength\fR | \fBtype\fR | \fBseg\-left\fR}
+\fBdst\fR {\fBnexthdr\fR | \fBhdrlength\fR}
+\fBmh\fR {\fBnexthdr\fR | \fBhdrlength\fR | \fBchecksum\fR | \fBtype\fR}
+\fBsrh\fR {\fBflags\fR | \fBtag\fR | \fBsid\fR | \fBseg\-left\fR}
+\fBtcp option\fR {\fBeol\fR | \fBnop\fR | \fBmaxseg\fR | \fBwindow\fR | \fBsack\-perm\fR | \fBsack\fR | \fBsack0\fR | \fBsack1\fR | \fBsack2\fR | \fBsack3\fR | \fBtimestamp\fR | \fBmptcp\fR } \fItcp_option_field\fR
+\fBip option\fR { lsrr | ra | rr | ssrr } \fIip_option_field\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+下列语法只能用于右侧为布尔类型的关系表达式，而且仅用于检查
+头部是否存在：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBexthdr\fR {\fBhbh\fR | \fBfrag\fR | \fBrt\fR | \fBdst\fR | \fBmh\fR}
+\fBtcp option\fR {\fBeol\fR | \fBnop\fR | \fBmaxseg\fR | \fBwindow\fR | \fBsack\-perm\fR | \fBsack\fR | \fBsack0\fR | \fBsack1\fR | \fBsack2\fR | \fBsack3\fR | \fBtimestamp\fR | \fBmptcp\fR }
+\fBip option\fR { lsrr | ra | rr | ssrr }
+\fBdccp option\fR \fIdccp_option_type\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+\fB表 57：IPv6 扩展头部\fR
+.TP
+\fBhbh\fR
+逐跳选项（Hop by Hop）
+.TP
+\fBrt\fR
+路由头部
+.TP
+\fBfrag\fR
+分片头部
+.TP
+\fBdst\fR
+dst 选项
+.TP
+\fBmh\fR
+移动性头部
+.TP
+\fBsrh\fR
+段路由头部
+.sp
+.PP
+\fB表 58：TCP 选项\fR
+.TP
+\fBeol\fR
+选项列表结束；无选项字段
+.TP
+\fBnop\fR
+1 字节的 TCP 填充选项；无选项字段
+.TP
+\fBmaxseg\fR
+TCP 最大报文段长度；选项字段：length, size
+.TP
+\fBwindow\fR
+TCP 窗口缩放；选项字段：length, count
+.TP
+\fBsack\-perm\fR
+TCP 允许选择性确认；选项字段：length
+.TP
+\fBsack\fR
+TCP 选择性确认（块 0 的别名）；选项字段：length, left, right
+.TP
+\fBsack0\fR
+TCP 选择性确认（块 0）；选项字段：length, left, right
+.TP
+\fBsack1\fR
+TCP 选择性确认（块 1）；选项字段：length, left, right
+.TP
+\fBsack2\fR
+TCP 选择性确认（块 2）；选项字段：length, left, right
+.TP
+\fBsack3\fR
+TCP 选择性确认（块 3）；选项字段：length, left, right
+.TP
+\fBtimestamp\fR
+TCP 时间戳；选项字段：length, tsval, tsecr
+.TP
+\fBmptcp\fR
+多路径 TCP；选项字段：subtype
+.sp
+.sp
+数据类型可用 \fInft describe tcp option \fR\fI\fBkeyword\fR\fR\fI [ \fR\fI\fBfieldname\fR\fR\fI ]\fR\&.
+.sp
+TCP 选项匹配还支持 raw 表达式语法，用于访问任意选项：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBtcp option\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBtcp option\fR \fB@\fR\fInumber\fR\fB,\fR\fIoffset\fR\fB,\fR\fIlength\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.PP
+\fB表 59：IP 选项\fR
+.TP
+\fBlsrr\fR
+松散源路由；选项字段：length, ptr, addr
+.TP
+\fBra\fR
+路由器告警；选项字段：length, value
+.TP
+\fBrr\fR
+记录路由；选项字段：length, ptr, addr
+.TP
+\fBssrr\fR
+严格源路由；选项字段：length, ptr, addr
+.sp
+.PP
+\fB查找 TCP 选项\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+filter input tcp option sack\-perm exists counter
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB匹配 TCP 选项\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+filter input tcp option maxseg size lt 536
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB匹配 IPv6 扩展头部\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ip6 filter input frag more\-fragments 1 counter
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB查找 IP 选项\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+filter input ip option lsrr exists counter
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB查找 DCCP 选项\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+filter input dccp option 40 exists counter
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "CONNTRACK 表达式"
+.sp
+conntrack 表达式用于访问与报文关联的连接跟踪表项的元数据。
+.sp
+conntrack 表达式分为三种。有些 conntrack 表达式要求在 conntrack
+键之前给出流向，另一些与方向无关，必须直接使用。
+\fBpackets\fR、\fBbytes\fR 和 \fBavgpkt\fR 这几个关键字可带方向，
+也可省略方向。若省略方向，返回的是原始方向与应答方向之和。
+\fBzone\fR 也是如此：若给出了方向，只有当 zone id 与给定方向
+绑定时才会匹配。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBct\fR {\fBstate\fR | \fBdirection\fR | \fBstatus\fR | \fBmark\fR | \fBexpiration\fR | \fBhelper\fR | \fBlabel\fR | \fBcount\fR | \fBid\fR}
+\fBct\fR [\fBoriginal\fR | \fBreply\fR] {\fBl3proto\fR | \fBprotocol\fR | \fBbytes\fR | \fBpackets\fR | \fBavgpkt\fR | \fBzone\fR}
+\fBct\fR {\fBoriginal\fR | \fBreply\fR} {\fBproto\-src\fR | \fBproto\-dst\fR}
+\fBct\fR {\fBoriginal\fR | \fBreply\fR} {\fBip\fR | \fBip6\fR} {\fBsaddr\fR | \fBdaddr\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+表中 conntrack 专用的数据类型见上文 CONNTRACK TYPES 小节。
+.sp
+.PP
+\fB表 60：conntrack 表达式\fR
+.TP
+\fBstate\fR
+连接的状态；类型 ct_state
+.TP
+\fBdirection\fR
+报文相对于连接的方向；类型 ct_dir
+.TP
+\fBstatus\fR
+连接的状态标志；类型 ct_status
+.TP
+\fBmark\fR
+连接标记；类型 mark
+.TP
+\fBexpiration\fR
+连接的过期时间；类型 time
+.TP
+\fBhelper\fR
+与连接关联的 helper；类型 string
+.TP
+\fBlabel\fR
+连接跟踪标签的位或符号名，符号名在 nftables include 路径下的
+connlabel.conf 中定义；类型 ct_label
+.TP
+\fBl3proto\fR
+连接的三层协议；类型 nf_proto
+.TP
+\fBsaddr\fR
+给定方向上连接的源地址；类型 ipv4_addr/ipv6_addr
+.TP
+\fBdaddr\fR
+给定方向上连接的目的地址；类型 ipv4_addr/ipv6_addr
+.TP
+\fBprotocol\fR
+给定方向上连接的四层协议；类型 inet_proto
+.TP
+\fBproto\-src\fR
+给定方向上四层协议的源；16 位整数
+.TP
+\fBproto\-dst\fR
+给定方向上四层协议的目的；16 位整数
+.TP
+\fBpackets\fR
+给定方向上看到的报文数，或原始方向与应答方向之和；64 位整数
+.TP
+\fBbytes\fR
+看到的字节数，参见 \fBpackets\fR 关键字的说明；64 位整数
+.TP
+\fBavgpkt\fR
+每个报文的平均字节数，参见 \fBpackets\fR 关键字的说明；64 位整数
+.TP
+\fBzone\fR
+conntrack 区域；16 位整数
+.TP
+\fBcount\fR
+当前连接数；32 位整数
+.TP
+\fBid\fR
+连接 id；类型 ct_id
+.sp
+.PP
+\fB限制到某台服务器的并发连接数\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+nft add set filter ssh_flood \*(Aq{ type ipv4_addr; flags dynamic; }\*(Aq
+nft add rule filter input tcp dport 22 add @ssh_flood \*(Aq{ ip saddr ct count over 2 }\*(Aq reject
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "语句"
+.sp
+语句表示需要执行的动作。它们可以改变控制流
+（return、跳转到其他链、接受或丢弃数据包），
+也可以执行动作，例如记录日志、拒绝数据包等。
+.sp
+语句分为两类。终结语句无条件终止当前规则的求值；
+非终结语句只会有条件地终止、或者从不终止当前规则
+的求值——换言之，从规则求值的角度看，它们是被动的。
+一个规则中可以有任意多个非终结语句，但只能有一个
+终结语句，并且它必须是最后一条语句。
+.SS "判决语句"
+.sp
+判决语句改变规则集中的控制流，并为数据包给出策略决定。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+{\fBaccept\fR | \fBdrop\fR | \fBcontinue\fR | \fBreturn\fR}
+{\fBjump\fR | \fBgoto\fR} \fICHAIN\fR
+
+\fICHAIN\fR := \fIchain_name\fR | \fB{\fR \fIstatement\fR \&... \fB}\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+\fBaccept\fR 与 \fBdrop\fR 是绝对判决 \(em 它们会终止
+链的求值，就好像数据包带着等效的策略决定到达了基链
+末尾一样。细节参见 \(lq规则集的整体求值\(rq 一节。
+.sp
+.TP
+\fBaccept\fR
+提前终止求值。求值会在同一 hook 中下一条优先级更高
+或可能相同的基链中继续，或者在更靠后的 hook 的
+第一条基链中继续（若存在）。这意味着数据包仍可能
+在另一条基链以及由它调用的任何链中被丢弃。例如，
+在 \fBforward\fR hook 的某条链中给出 \fBaccept\fR
+判决，仍然可以在另一条优先级数值更高的
+\fBforward\fR hook 基链（或由它调用的链）中，
+或者在挂接到 \fBpostrouting\fR hook 的链中
+丢弃该数据包。
+.TP
+\fBdrop\fR
+立即丢弃数据包并终止规则集求值。不会再进行任何
+求值。\fBdrop\fR 判决无法被覆盖。
+.TP
+\fBjump\fR \fICHAIN\fR
+把当前位置保存到链的调用栈中，并从 \fICHAIN\fR
+的第一条规则开始继续求值。到达 \fICHAIN\fR 末尾时，
+会隐式发出 \fBreturn\fR 判决。当 \fICHAIN\fR 中
+发出绝对判决（或由类判决语句隐含）时，求值按上述
+方式终止。
+.TP
+\fBgoto\fR \fICHAIN\fR
+与 \fBjump\fR 相同，区别在于当前位置不会被保存到
+链的调用栈中。
+.TP
+\fBreturn\fR
+结束当前链的求值，从链的调用栈中弹出最近加入的
+位置，并在该位置之后继续求值。当没有位置可弹出时
+（当前链是基链，或者是仅通过 \fBgoto\fR 判决到达的
+常规链），则使用基链的策略作为隐式判决，结束当前
+基链（以及由它调用的任何常规链）的求值。
+.TP
+\fBcontinue\fR
+继续求值下一条规则。规则没有给出判决时，这是
+默认行为。
+.sp
+在 \fICHAIN\fR 中指定已有常规链名称的另一种做法，
+是就地指定一个匿名链。与匿名集合一样，匿名链不能
+被其他规则引用，并会随包含它的规则一起被删除。
+.sp
+上述内容同样适用于隐含判决的语句：\fBredirect\fR、
+\fBdnat\fR、\fBsnat\fR 和 \fBmasquerade\fR 会在各自
+动作结束时于内部发出 \fBaccept\fR 判决。\fBreject\fR
+与 \fBsynproxy\fR 会在各自动作结束时于内部发出
+\fBdrop\fR 判决。因此这些语句的行为与其隐含的判决
+相同，只是带有副作用。
+.PP
+\fB使用判决语句\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 在 from_lan 链中处理来自 eth0 和内网的数据包，
+# 丢弃所有来自 eth0 但源地址不同的数据包。
+
+filter input iif eth0 ip saddr 192\&.168\&.0\&.0/24 jump from_lan
+filter input iif eth0 drop
+
+# jump 与 goto 语句支持创建匿名链
+filter input iif eth0 jump { ip saddr 192\&.168\&.0\&.0/24 drop ; udp dport domain drop; }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "载荷语句"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fIpayload_expression\fR \fBset\fR \fIvalue\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+载荷语句会修改数据包内容。例如可以用它设置 ip DSCP
+（diffserv）头字段，或者 ipv6 流标签。
+.PP
+\fB让某些数据包走路由而不是桥接\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 将来自 192.160.0.0/16 的 tcp:http 重定向到本机，
+# 走路由而不是桥接；假定 00:11:22:33:44:55 是本机 MAC。
+bridge input meta iif eth0 ip saddr 192\&.168\&.0\&.0/16 tcp dport 80 meta pkttype set host ether daddr set 00:11:22:33:44:55
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB设置 IPv4 DSCP 头字段\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ip forward ip dscp set 42
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "扩展头语句"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fIextension_header_expression\fR \fBset\fR \fIvalue\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+扩展头语句用于修改可变长度头中的数据包内容。目前可用
+它来修改数据包的 TCP 最大段长度（MSS），类似于
+iptables 中的 TCPMSS 目标。
+.PP
+\fB修改 tcp mss\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+tcp flags syn tcp option maxseg size set 1360
+# 依据路由信息设置大小：
+tcp flags syn tcp option maxseg size set rt mtu
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+也可以用 \fBreset\fR 关键字移除 tcp 选项。
+.PP
+\fB移除 tcp 选项\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+tcp flags syn reset tcp option sack\-perm
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "log 语句"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBlog\fR [\fBprefix\fR \fIquoted_string\fR] [\fBlevel\fR \fIsyslog\-level\fR] [\fBflags\fR \fIlog\-flags\fR]
+\fBlog\fR \fBgroup\fR \fInflog_group\fR [\fBprefix\fR \fIquoted_string\fR] [\fBqueue\-threshold\fR \fIvalue\fR] [\fBsnaplen\fR \fIsize\fR]
+\fBlog level audit\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+log 语句用于记录匹配的数据包。在规则中使用该语句时，
+Linux 内核会针对所有匹配的数据包，通过内核日志输出
+一些信息，例如头字段（可以用 dmesg(1) 读取，或者在
+syslog 中查看）。
+.sp
+在第二种调用形式中（指定了 \fInflog_group\fR），
+Linux 内核会把数据包交给 nfnetlink_log，由后者通过
+netlink 套接字把日志发送到指定组。一个用户态进程
+可以订阅该组以接收日志；Netfilter 的用户态日志
+守护进程见 man(8) ulogd，若要开发自定义程序来处理
+日志，细节参见 libnetfilter_log 文档。
+.sp
+在第三种调用形式中（指定了 level audit），Linux 内核
+会把消息以适合 auditd 读取的格式写入审计缓冲区。
+因此该模式下不允许再使用其他格式选项（如 prefix
+或 flags）。
+.sp
+这是一个非终结语句，因此数据包被记录后规则求值
+仍会继续。
+.br
+.B 表\ \&61.\ \&log 语句选项
+.br
+.TP
+\fBprefix\fR
+日志消息前缀。类型：\fIquoted string\fR。
+.TP
+\fBlevel\fR
+记录日志所用的 syslog 级别。类型：string:
+emerg, alert, crit, err, warn [默认], notice,
+info, debug, audit。
+.TP
+\fBgroup\fR
+消息发往的 NFLOG 组。类型：unsigned integer
+（16 位）。
+.TP
+\fBsnaplen\fR
+netlink 消息中包含的数据包载荷长度。类型：
+unsigned integer（32 位）。
+.TP
+\fBqueue\-threshold\fR
+发送到用户态之前在内核中排队的数据包数量。类型：
+unsigned integer（32 位）。
+.sp
+.br
+.B 表\ \&62.\ \&log\-flags
+.br
+.TP
+\fBtcp sequence\fR
+记录 TCP 序号。
+.TP
+\fBtcp options\fR
+记录 TCP 包头中的选项。
+.TP
+\fBip options\fR
+记录 IP/IPv6 包头中的选项。
+.TP
+\fBskuid\fR
+记录生成该数据包的进程的用户 ID。
+.TP
+\fBether\fR
+解码 MAC 地址和协议。
+.TP
+\fBall\fR
+启用上面列出的所有日志标志。
+.sp
+.PP
+\fB使用 log 语句\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 记录生成数据包的 UID 以及 ip 选项
+ip filter output log flags skuid flags ip options
+
+# 记录 TCP 包的序号和 tcp 选项
+ip filter output log flags tcp sequence,options
+
+# 启用所有受支持的日志标志
+ip6 filter output log flags all
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "reject 语句"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBreject\fR [ \fBwith\fR \fIREJECT_WITH\fR ]
+
+\fIREJECT_WITH\fR := \fBicmp\fR \fIicmp_reject_code\fR |
+                 \fBicmpv6\fR \fIicmpv6_reject_code\fR |
+                 \fBicmpx\fR \fIicmpx_reject_code\fR |
+                 \fBtcp reset\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+reject 语句会尝试针对匹配的数据包回送一个错误包，
+然后在内部发出 \fBdrop\fR 判决。因此它是终结语句，
+具有后者的一切后果（分别参见 \(lq规则集的整体求值\(rq
+与 \(lq判决语句\(rq 两节）。该语句只能用于使用
+\fBprerouting\fR、\fBinput\fR、\fBforward\fR 或
+\fBoutput\fR hook 的基链，以及仅由这些链调用的
+常规链。
+.br
+.B 表\ \&63.\ \&指定 ICMP 代码时可用的关键字
+.br
+.TP
+\fBnet\-unreachable\fR
+值 0。
+.TP
+\fBhost\-unreachable\fR
+值 1。
+.TP
+\fBprot\-unreachable\fR
+值 2。
+.TP
+\fBport\-unreachable\fR
+值 3。
+.TP
+\fBfrag\-needed\fR
+值 4。
+.TP
+\fBnet\-prohibited\fR
+值 9。
+.TP
+\fBhost\-prohibited\fR
+值 10。
+.TP
+\fBadmin\-prohibited\fR
+值 13。
+.sp
+.br
+.B 表\ \&64.\ \&指定 ICMPv6 代码时可用的关键字
+.br
+.TP
+\fBno\-route\fR
+值 0。
+.TP
+\fBadmin\-prohibited\fR
+值 1。
+.TP
+\fBaddr\-unreachable\fR
+值 3。
+.TP
+\fBport\-unreachable\fR
+值 4。
+.TP
+\fBpolicy\-fail\fR
+值 5。
+.TP
+\fBreject\-route\fR
+值 6。
+.sp
+ICMPvX 代码类型抽象是一组在 ICMP 与 ICMPv6 代码
+类型之间相互重叠的取值，供 inet family 使用。
+.br
+.B 表\ \&65.\ \&指定 ICMPvX 代码时可用的关键字
+.br
+.TP
+\fBno\-route\fR
+值 0。
+.TP
+\fBport\-unreachable\fR
+值 1。
+.TP
+\fBhost\-unreachable\fR
+值 2。
+.TP
+\fBadmin\-prohibited\fR
+值 3。
+.sp
+拒绝时常用的默认 ICMP 代码是 \fBport\-unreachable\fR。
+.sp
+注意，在 bridge family 中，reject 语句只允许出现在
+挂接到 input 或 prerouting 的基链中。
+.SS "counter 语句"
+.sp
+counter 语句用于设置数据包的命中计数以及字节数。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBcounter\fR \fBpackets\fR \fInumber\fR \fBbytes\fR \fInumber\fR
+\fBcounter\fR { \fBpackets\fR \fInumber\fR | \fBbytes\fR \fInumber\fR }
+.fi
+.if n \{\
+.RE
+.\}
+.SS "conntrack 语句"
+.sp
+conntrack 语句可用于设置 conntrack 标记和 conntrack
+标签。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBct\fR {\fBmark\fR | \fBevent\fR | \fBlabel\fR | \fBzone\fR} \fBset\fR \fIvalue\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+ct 语句设置与连接关联的元数据。zone id 必须在进行
+conntrack 查找之前赋值，也就是说，必须在 prerouting
+中完成，可能还需要在 output 中完成（如果本地生成的
+数据包需要放入不同的 zone），并且 hook 优先级为
+\fBraw\fR（\-300）。
+.sp
+与 iptables 不同（在 iptables 中 helper 赋值发生在
+raw 表），这里的 helper 必须在找到 conntrack 表项
+之后才能赋值，即使用等于或早于 \-200 的 hook 优先级
+时不会生效。
+.br
+.B 表\ \&66.\ \&conntrack 语句类型
+.br
+.TP
+\fBevent\fR
+conntrack 事件位。类型：bitmask, integer
+（32 位）。
+.TP
+\fBhelper\fR
+要赋值给连接的 ct helper 对象名称。类型：
+quoted string。
+.TP
+\fBmark\fR
+连接跟踪标记。类型：mark。
+.TP
+\fBlabel\fR
+连接跟踪标签。类型：label。
+.TP
+\fBzone\fR
+conntrack zone。类型：integer（16 位）。
+.sp
+.PP
+\fB在 conntrack 中保存数据包的 nfmark\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ct mark set meta mark
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB设置经接口映射的 zone\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+table inet raw {
+  chain prerouting {
+      type filter hook prerouting priority raw;
+      ct zone set iif map { "eth1" : 1, "veth1" : 2 }
+  }
+  chain output {
+      type filter hook output priority raw;
+      ct zone set oif map { "eth1" : 1, "veth1" : 2 }
+  }
+}
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB限制 ctnetlink 报告的事件\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ct event set new,related,destroy
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "notrack 语句"
+.sp
+notrack 语句允许对特定数据包禁用连接跟踪。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBnotrack\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+注意，该语句要生效，必须在 conntrack 查找发生之前
+应用于数据包。因此它需要位于使用 prerouting 或
+output hook、且 hook 优先级为 \-300（\fBraw\fR）
+或更小的链中。
+.sp
+用法示例参见 SYNPROXY 语句一节。
+.SS "meta 语句"
+.sp
+meta 语句设置 meta 表达式的值。现有的 meta 字段有：
+priority、mark、pkttype、nftrace。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBmeta\fR {\fBmark\fR | \fBpriority\fR | \fBpkttype\fR | \fBnftrace\fR | \fBbroute\fR} \fBset\fR \fIvalue\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+meta 语句设置与数据包关联的元数据。
+.br
+.B 表\ \&67.\ \&meta 语句类型
+.br
+.TP
+\fBpriority\fR
+TC 数据包优先级。类型：tc_handle。
+.TP
+\fBmark\fR
+数据包标记。类型：mark。
+.TP
+\fBpkttype\fR
+数据包类型。类型：pkt_type。
+.TP
+\fBnftrace\fR
+规则集的数据包跟踪开/关。使用 \fBmonitor trace\fR
+命令查看跟踪。类型：0、1。
+.TP
+\fBbroute\fR
+broute 开/关。数据包改为路由，而不是桥接。
+类型：0、1。
+.sp
+.SS "限速语句"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBlimit rate\fR [\fBover\fR] \fIpacket_number\fR \fB/\fR \fITIME_UNIT\fR [\fBburst\fR \fIpacket_number\fR \fBpackets\fR]
+\fBlimit rate\fR [\fBover\fR] \fIbyte_number\fR \fIBYTE_UNIT\fR \fB/\fR \fITIME_UNIT\fR [\fBburst\fR \fIbyte_number\fR \fIBYTE_UNIT\fR]
+
+\fITIME_UNIT\fR := \fBsecond\fR | \fBminute\fR | \fBhour\fR | \fBday\fR
+\fIBYTE_UNIT\fR := \fBbytes\fR | \fBkbytes\fR | \fBmbytes\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+limit 语句借助令牌桶过滤器（token bucket filter），按限定的速率
+进行匹配。使用该语句的规则会一直匹配，直到达到这一限制为止。
+它可以与 log 语句配合使用，从而把日志记录限制在某个速率之内。
+可选的 \fBover\fR 关键字使其在超过指定速率时匹配。
+.sp
+\fBburst\fR 值影响桶的大小，也就是对抖动的容忍度。对于基于
+数据包的 \fBlimit\fR，桶中恰好容纳 \fBburst\fR 个数据包，默认
+为五个。如果指定了数据包 \fBburst\fR，它必须是非零值。对于基于
+字节的 \fBlimit\fR，桶的最小大小就是所给速率的字节值，
+\fBburst\fR 值在此基础上累加，默认为零字节。
+.sp
+.B 表 68\ \&limit 语句取值
+.TP
+\fBpacket_number\fR
+数据包数量。类型为无符号整数（32 位）。
+.TP
+\fBbyte_number\fR
+字节数量。类型为无符号整数（32 位）。
+.sp 1
+.SS "NAT 语句"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBsnat\fR [[\fBip\fR | \fBip6\fR] [ \fBprefix\fR ] \fBto\fR] \fITARGET_SPEC\fR [\fIFLAGS\fR]
+\fBdnat\fR [[\fBip\fR | \fBip6\fR] [ \fBprefix\fR ] \fBto\fR] \fITARGET_SPEC\fR [\fIFLAGS\fR]
+\fBmasquerade\fR [\fBto :\fR\fIPORT_SPEC\fR] [\fIFLAGS\fR]
+\fBredirect\fR [\fBto :\fR\fIPORT_SPEC\fR] [\fIFLAGS\fR]
+
+\fITARGET_SPEC\fR := \fIADDR_SPEC\fR | [\fIADDR_SPEC\fR] \fB:\fR\fIPORT_SPEC\fR
+\fIADDR_SPEC\fR := \fIaddress\fR | \fIaddress\fR \fB\-\fR \fIaddress\fR
+\fIPORT_SPEC\fR := \fIport\fR | \fIport\fR \fB\-\fR \fIport\fR
+
+\fIFLAGS\fR  := \fIFLAG\fR [\fB,\fR \fIFLAGS\fR]
+\fIFLAG\fR  := \fBpersistent\fR | \fBrandom\fR | \fBfully\-random\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+nat 语句只能用在 nat 类型的链中。
+.sp
+\fBsnat\fR 与 \fBmasquerade\fR 语句规定应修改数据包的源地址/端口。
+\fBsnat\fR 只在 postrouting 和 input 链中有效，而 \fBmasquerade\fR
+只在 postrouting 链中才有意义。dnat 与 redirect 语句只在
+prerouting 和 output 链中有效，它们规定应修改数据包的目的地址/
+端口。也可以使用由 nat 类型基链调用的非基链。此连接的所有后续
+数据包同样会被改写，并且应停止检查规则。
+.sp
+\fBmasquerade\fR 语句是 snat 的一种特殊形式，它总是用出接口的
+IP 地址进行转换。它在具有动态（公网）IP 地址的网关上尤其有用。
+.sp
+\fBredirect\fR 语句是 dnat 的一种特殊形式，它总是把目的地址转换
+为本地主机的地址。在拦截流经路由器的流量并交给本地运行的守护
+进程时，它十分方便，例如构建透明代理或应用层网关的场合。
+.sp
+对于 \fITARGET_SPEC\fR，可以指定地址、端口，或者两者都指定。
+如果没有指定地址或端口，则相应的数据包首部字段保持不变。
+.sp
+在 inet 族中使用时（内核 5.2 起可用），若提供了地址，dnat 和
+snat 语句需要指明 \fBip\fR 或 \fBip6\fR 关键字，参见下面的示例。
+.sp
+在内核 4.18 之前，nat 语句要求同时存在 prerouting 和 postrouting
+基链，否则 netfilter 看不到返回路径上的数据包，因而不会进行反向
+转换。
+.sp
+可选的 \fBprefix\fR 关键字允许把 \fBn\fR 个源地址映射到 \fBn\fR
+个目的地址。参见下面的 \fI高级 NAT 示例\fR。
+.sp
+如果 \fBdnat\fR 的 \fIaddress\fR 是 IPv4 回环地址（即
+127.0.0.0/8），则需要把输入接口的
+\(lqnet.ipv4.conf.*.route_localnet\(rq sysctl 设为 1。否则路由
+代码会把这些数据包当作 \(lqmartians\(rq（火星包）丢弃。
+.sp
+.B 表 69\ \&NAT 语句取值
+.TP
+\fBaddress\fR
+规定应修改数据包的源/目的地址。可以指定一个映射，把由任意表达式
+键与地址值组成的元组列表关联起来。类型为 ipv4_addr、ipv6_addr，
+例如 abcd::1234，也可以使用映射，例如
+meta mark map { 10 : 192.168.1.2, 20 : 192.168.1.3 }
+.TP
+\fBport\fR
+规定应修改数据包的源/目的端口。类型为端口号（16 位）。
+.sp 1
+.B 表 70\ \&NAT 语句标志
+.TP
+\fBpersistent\fR
+让客户端在每次连接时都得到相同的源/目的地址。
+.TP
+\fBrandom\fR
+在内核 5.0 及更新的版本中，它与 fully\-random 相同。在更早的
+内核中，端口映射会使用带种子的 MD5 哈希混合来随机化，混合的
+输入是源地址、目的地址和目的端口。
+.TP
+\fBfully\-random\fR
+若使用，则端口映射基于 32 位伪随机算法生成。
+.sp 1
+.PP
+\fB使用 NAT 语句\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 为后面所有示例创建合适的表/链结构
+add table nat
+add chain nat prerouting { type nat hook prerouting priority dstnat; }
+add chain nat postrouting { type nat hook postrouting priority srcnat; }
+
+# 把所有经 eth0 发出的数据包的源地址转换为 1\&.2\&.3\&.4
+add rule nat postrouting oif eth0 snat to 1\&.2\&.3\&.4
+
+# 把所有经 eth0 进入的流量重定向到目的地址 192\&.168\&.1\&.120
+add rule nat prerouting iif eth0 dnat to 192\&.168\&.1\&.120
+
+# 把所有经 eth0 发出的数据包的源地址，转换为本地生成的数据包
+# 要到达同一目的地时会使用的源地址
+add rule nat postrouting oif eth0 masquerade
+
+# 把进入的 22 端口 TCP 流量重定向到 2222 端口
+add rule nat prerouting tcp dport 22 redirect to :2222
+
+# inet 族：
+# 处理 ip dnat：
+add rule inet nat prerouting dnat ip to 10\&.0\&.2\&.99
+# 处理 ip6 dnat：
+add rule inet nat prerouting dnat ip6 to fe80::dead
+# 这一条同时伪装 ipv4 和 ipv6：
+add rule inet nat postrouting meta oif ppp0 masquerade
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB高级 NAT 示例\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 把一个网络的前缀映射到另一个网络的前缀，例如 10\&.141\&.11\&.4 被
+# 改写为 192\&.168\&.2\&.4，10\&.141\&.11\&.5 被改写为 192\&.168\&.2\&.5，
+# 依此类推。
+add rule nat postrouting snat ip prefix to ip saddr map { 10\&.141\&.11\&.0/24 : 192\&.168\&.2\&.0/24 }
+
+# 把源地址与源端口的组合映射到一组目的地址与端口：
+add rule nat postrouting dnat to ip saddr \&. tcp dport map { 192\&.168\&.1\&.2 \&. 80 : 10\&.141\&.10\&.2\-10\&.141\&.10\&.5 \&. 8888\-8999 }
+
+# 上面的示例生成如下 NAT 表达式：
+#
+# [ nat dnat ip addr_min reg 1 addr_max reg 10 proto_min reg 9 proto_max reg 11 ]
+#
+# 它期望从映射中取得如下元组：
+# IP 地址（最小）、源端口（最小）、IP 地址（最大）、源端口（最大）。
+# 所给的地址和端口都是包含端点的。
+
+# 这同样适用于命名映射，并可同时结合连接（concatenation）与区间：
+table ip nat {
+        map ipportmap {
+                typeof ip saddr : interval ip daddr \&. tcp dport
+                flags interval
+                elements = { 192\&.168\&.1\&.2 : 10\&.141\&.10\&.1\-10\&.141\&.10\&.3 \&. 8888\-8999, 192\&.168\&.2\&.0/24 : 10\&.141\&.11\&.5\-10\&.141\&.11\&.20 \&. 8888\-8999 }
+        }
+
+        chain prerouting {
+                type nat hook prerouting priority dstnat; policy accept;
+                ip protocol tcp dnat ip to ip saddr map @ipportmap
+        }
+}
+
+@ipportmap 把网络前缀映射到一组主机与端口。
+新的目的地址取自映射元素给出的区间。
+目的端口同理。
+
+注意 typeof 描述里对 \(lqinterval\(rq 关键字的用法。
+这是必需的，这样 nftables 才知道映射中每个键值对
+需要预留两倍的存储空间。
+
+\(lq: ipv4_addr \&. inet_service\(rq 允许把每个键与一个地址
+和一个端口关联。但在这种情况下，对每个键都必须存储
+两个地址和两个端口（两者的最小值和最大值）。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "tproxy 语句"
+.sp
+tproxy 把数据包重定向到本地套接字，而不以任何方式修改数据包
+首部。如果缺少某个参数，则使用传入数据包的数据作为参数。
+tproxy 匹配需要另一条规则来确保传输协议首部存在。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBtproxy to\fR \fIaddress\fR\fB:\fR\fIport\fR
+\fBtproxy to\fR {\fIaddress\fR | \fB:\fR\fIport\fR}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+这种语法可用于 \fBip/ip6\fR 表，其中的网络层协议是显而易见的。
+既可以指定 IP 地址，也可以指定端口，但至少需要指定其中之一。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBtproxy\fR {\fBip\fR | \fBip6\fR} \fBto\fR \fIaddress\fR[\fB:\fR\fIport\fR]
+\fBtproxy to :\fR\fIport\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+这种语法可用于 \fBinet\fR 表。\fBip/ip6\fR 参数定义规则要匹配的
+族，\fBaddress\fR 参数必须属于该族。当只定义了 \fBport\fR 时，
+不应指明地址族，此时规则对两个族都匹配。
+.sp
+.B 表 71\ \&tproxy 属性
+.TP
+\fBaddress\fR
+带 IP_TRANSPARENT 选项的监听套接字所绑定的 IP 地址。
+.TP
+\fBport\fR
+带 IP_TRANSPARENT 选项的监听套接字所绑定的端口。
+.sp 1
+.PP
+\fBtproxy 语句的示例规则集\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+table ip x {
+    chain y {
+        type filter hook prerouting priority mangle; policy accept;
+        tcp dport ntp tproxy to 1\&.1\&.1\&.1 accept
+        udp dport ssh tproxy to :2222 accept
+    }
+}
+table ip6 x {
+    chain y {
+       type filter hook prerouting priority mangle; policy accept;
+       tcp dport ntp tproxy to [dead::beef] accept
+       udp dport ssh tproxy to :2222 accept
+    }
+}
+table inet x {
+    chain y {
+        type filter hook prerouting priority mangle; policy accept;
+        tcp dport 321 tproxy to :22 accept
+        tcp dport 99 tproxy ip to 1\&.1\&.1\&.1:999 accept
+        udp dport 155 tproxy ip6 to [dead::beef]:smux accept
+    }
+}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+注意 tproxy 语句是非终结的，以便对数据包做后续处理。这样既能
+为调试记录数据包日志，也能更新 mark，确保数据包经由策略路由
+规则在本地投递。
+.PP
+\fB带日志与 meta mark 的 tproxy 语句示例规则集\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+table inet x {
+    chain y {
+        type filter hook prerouting priority mangle; policy accept;
+        udp dport 9999 goto {
+            tproxy to :1234 log prefix "packet tproxied: " meta mark set 1 accept
+            log prefix "no socket on port 1234 or not transparent?: " drop
+        }
+    }
+}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+由于数据包首部没有改变，数据包可能被转发而不是在本地投递。
+如上所述，可以通过添加策略路由规则和数据包 mark 来避免这一点。
+.PP
+\fB用于本地重定向的策略路由规则示例\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ip rule add fwmark 1 lookup 100
+ip route add local 0\&.0\&.0\&.0/0 dev lo table 100
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+与终结式的传统 iptables TPROXY 目标相比，这是一处行为变化。
+要在 tproxy 语句之后终止数据包处理，请记得像上面的示例那样
+给出判决。
+.SS "synproxy 语句"
+.sp
+该语句在 netfilter 上下文中并行处理 TCP 三次握手，用以保护本地
+或后端系统。该语句需要连接跟踪，因为需要转换序列号。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBsynproxy\fR [\fBmss\fR \fImss_value\fR] [\fBwscale\fR \fIwscale_value\fR] [\fISYNPROXY_FLAGS\fR]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.B 表 72\ \&synproxy 语句属性
+.TP
+\fBmss\fR
+向客户端宣告的最大报文段长度。它必须与后端一致。
+.TP
+\fBwscale\fR
+向客户端宣告的窗口缩放因子。它必须与后端一致。
+.sp 1
+.B 表 73\ \&synproxy 语句标志
+.TP
+\fBsack\-perm\fR
+把客户端的选择性确认选项传递给后端（若不存在则禁用）。
+.TP
+\fBtimestamp\fR
+把客户端的时间戳选项传递给后端（若不存在则禁用；选择性确认和
+窗口缩放也需要该选项）。
+.sp 1
+.PP
+\fBsynproxy 语句的示例规则集\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+从外部系统确定后端使用的 tcp 选项
+
+              tcpdump \-pni eth0 \-c 1 \*(Aqtcp[tcpflags] == (tcp\-syn|tcp\-ack) && port 80\*(Aq &
+              telnet 192\&.0\&.2\&.42 80
+              18:57:24\&.693307 IP 192\&.0\&.2\&.42\&.80 > 192\&.0\&.2\&.43\&.48757:
+                  Flags [S\&.], seq 360414582, ack 788841994, win 14480,
+                  options [mss 1460,sackOK,
+                  TS val 1409056151 ecr 9690221,
+                  nop,wscale 9],
+                  length 0
+
+关闭 tcp_loose 模式，这样连接跟踪会把不在流中的
+数据包标记为 INVALID 状态。
+
+              echo 0 > /proc/sys/net/netfilter/nf_conntrack_tcp_loose
+
+让 SYN 数据包不被跟踪。
+
+        table ip x {
+                chain y {
+                        type filter hook prerouting priority raw; policy accept;
+                        tcp flags syn notrack
+                }
+        }
+
+捕获 UNTRACKED（SYN 包）与 INVALID（三次握手的 ACK 包）状态，
+把它们交给 SYNPROXY。这条规则会用 SYN+ACK 同步 cookie 响应 SYN
+数据包，为有效的客户端响应（三次握手的 ACK 包）创建 ESTABLISHED
+状态，并丢弃不正确的 cookie。三次握手期间不会出现的标志组合不会
+匹配，而是继续处理（例如 SYN+FIN、SYN+ACK）。最后丢弃无效的
+数据包，也就是未被 SYNPROXY 匹配的、不在流中的数据包。
+
+    table ip x {
+            chain z {
+                    type filter hook input priority filter; policy accept;
+                    ct state invalid, untracked synproxy mss 1460 wscale 9 timestamp sack\-perm
+                    ct state invalid drop
+            }
+    }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "flow 语句"
+.sp
+flow 语句让我们选择希望绕过三层网络协议栈、加速转发的流。
+必须指明要把该流卸载到哪个 flowtable。
+.sp
+\fBflow add @\fR\fIflowtable\fR
+.SS "queue 语句"
+.sp
+该语句借助 nfnetlink_queue 处理器把数据包交给用户空间。数据包
+被放入由其 16 位队列号标识的队列。用户空间可以检查数据包，如有
+需要还可以修改它。用户空间必须给出 drop 或 accept 判决。如果是
+accept，处理会从下一个基链 hook 继续，而不是从 queue 判决之后
+的规则继续。细节参见 libnetfilter_queue 文档。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBqueue\fR [\fBflags\fR \fIQUEUE_FLAGS\fR] [\fBto\fR \fIqueue_number\fR]
+\fBqueue\fR [\fBflags\fR \fIQUEUE_FLAGS\fR] [\fBto\fR \fIqueue_number_from\fR \- \fIqueue_number_to\fR]
+\fBqueue\fR [\fBflags\fR \fIQUEUE_FLAGS\fR] [\fBto\fR \fIQUEUE_EXPRESSION\fR ]
+
+\fIQUEUE_FLAGS\fR := \fIQUEUE_FLAG\fR [\fB,\fR \fIQUEUE_FLAGS\fR]
+\fIQUEUE_FLAG\fR  := \fBbypass\fR | \fBfanout\fR
+\fIQUEUE_EXPRESSION\fR := \fBnumgen\fR | \fBhash\fR | \fBsymhash\fR | \fBMAP STATEMENT\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+QUEUE_EXPRESSION 可用于在运行时借助 hash 或 numgen 表达式计算
+队列号。它还允许使用 map 语句，根据源 IP 地址或接口名之类的外部
+输入分配固定的队列号。
+.sp
+.B 表 74\ \&queue 语句取值
+.TP
+\fBqueue_number\fR
+设置队列号，默认为 0。类型为无符号整数（16 位）。
+.TP
+\fBqueue_number_from\fR
+在使用 fanout 时，设置区间中的起始队列。类型为无符号整数
+（16 位）。
+.TP
+\fBqueue_number_to\fR
+在使用 fanout 时，设置区间中的结束队列。类型为无符号整数
+（16 位）。
+.sp 1
+.B 表 75\ \&queue 语句标志
+.TP
+\fBbypass\fR
+当用户空间应用无法退回时，让数据包直接通过。使用该标志之前，
+请阅读 libnetfilter_queue 文档中关于性能调优的建议。
+.TP
+\fBfanout\fR
+在多个队列之间分配数据包。
+.sp 1
+.SS "dup 语句"
+.sp
+dup 语句用于复制数据包，并把副本发送到不同的目的地。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBdup to\fR \fIdevice\fR
+\fBdup to\fR \fIaddress\fR \fBdevice\fR \fIdevice\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.B 表 76\ \&dup 语句取值
+.TP
+\fBaddress\fR
+规定数据包的副本应发往新的网关。类型为 ipv4_addr、ipv6_addr，
+例如 abcd::1234，也可以使用映射，例如
+ip saddr map { 192.168.1.2 : 10.1.1.1 }
+.TP
+\fBdevice\fR
+规定副本应经由哪个设备发送。类型为字符串。
+.sp 1
+.PP
+\fB使用 dup 语句\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 发送到 eth0 上 IP 地址为 10\&.2\&.3\&.4 的主机
+ip filter forward dup to 10\&.2\&.3\&.4 device "eth0"
+
+# 把原始帧复制到另一个接口
+netdev ingress dup to "eth0"
+dup to "eth0"
+
+# 与把目的地址映射到网关的 map 结合使用
+dup to ip daddr map { 192\&.168\&.7\&.1 : "eth0", 192\&.168\&.7\&.2 : "eth1" }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "fwd 语句"
+.sp
+fwd 语句用于把原始数据包重定向到另一个接口。它只在 netdev 族的
+ingress 与 egress hook 中可用。它类似于 dup 语句，区别在于不做
+复制。
+.sp
+还可以指定下一跳地址以及要把数据包转发到的设备。这会让数据包
+经由邻居层发送，从而更新数据包的源、目的 MAC 地址，同时也递减
+IP 数据包的 ttl 字段。这提供了一种有效绕过经典转发路径的办法，
+从而跳过 fib（转发信息库）查找。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBfwd to\fR \fIdevice\fR
+\fBfwd\fR [\fBip\fR | \fBip6\fR] \fBto\fR \fIaddress\fR \fBdevice\fR \fIdevice\fR
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB使用 fwd 语句\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 把原始数据包重定向到设备
+netdev ingress fwd to "eth0"
+
+# 经 eth0 设备把数据包转发到下一跳 192\&.168\&.200\&.1
+netdev ingress ether saddr set fwd ip to 192\&.168\&.200\&.1 device "eth0"
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "set 语句"
+.sp
+set 语句用于从数据包路径上动态添加或更新集合中的元素。集合
+setname 必须已存在于给定的表中，并且创建时必须带有 dynamic 和
+timeout 标志中的一个或两个。如果 set 语句的表达式包含有状态
+对象，则必须使用 dynamic 标志。如果创建集合时带了超时，则隐含
+timeout 标志；如果 set 语句是更新元素而不是添加元素，则必须
+使用 timeout 标志。此外，这些集合应指定最大集合大小（以防止
+内存耗尽），其元素也应带有超时（这样数量才不会无限增长），
+超时可以来自集合定义，也可以来自添加或更新元素的语句。
+set 语句可用于创建动态黑名单等。
+.sp
+映射也支持动态更新。在这种情况下，\fBadd\fR 或 \fBupdate\fR
+规则需要同时提供键和数据元素（值），两者用 \fI:\fR 分隔。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+{\fBadd\fR | \fBupdate\fR} \fB@\fR\fIsetname\fR \fB{\fR \fIexpression\fR [\fBtimeout\fR \fItimeout\fR] [\fBcomment\fR \fIstring\fR] \fB}\fR
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB简单黑名单示例\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 声明一个集合，绑定到 ip 族的 "filter" 表。
+# 由于会从数据包路径添加元素，超时和大小是必需的。
+# 条目会在 1 分钟后超时，之后如果限制条件仍然存在，
+# 它们可能被重新添加。
+nft add set ip filter blackhole \e
+    "{ type ipv4_addr; flags dynamic; timeout 1m; size 65536; }"
+
+# 声明一个按源地址存储限制的集合。
+# 它必须与 blackhole 分开，因为超时不同。
+nft add set ip filter flood \e
+    "{ type ipv4_addr; flags dynamic; timeout 10s; size 128000; }"
+
+# 把内部接口加入白名单。
+nft add rule ip filter input meta iifname "internal" accept
+
+# 丢弃来自黑名单 IP 地址的数据包。
+nft add rule ip filter input ip saddr @blackhole counter drop
+
+# 如果每个 IP 地址每秒出现超过 10 次 tcp 连接请求，
+# 就把该源 IP 地址加入黑名单。
+nft add rule ip filter input tcp flags syn tcp dport ssh \e
+    add @flood { ip saddr limit rate over 10/second } \e
+    add @blackhole { ip saddr } \e
+    drop
+
+# 检查集合的状态。
+nft list set ip filter flood
+nft list set ip filter blackhole
+
+# 手动向黑名单添加两个地址。
+nft add element filter blackhole { 10\&.2\&.3\&.4, 10\&.23\&.1\&.42 }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "map 语句"
+.sp
+map 语句用于根据某个特定的输入键查找数据。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fIexpression\fR \fBmap\fR \fB{\fR \fIMAP_ELEMENTS\fR \fB}\fR
+
+\fIMAP_ELEMENTS\fR := \fIMAP_ELEMENT\fR [\fB,\fR \fIMAP_ELEMENTS\fR]
+\fIMAP_ELEMENT\fR  := \fIkey\fR \fB:\fR \fIvalue\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+\fIkey\fR 是由 \fIexpression\fR 返回的值。
+.PP
+\fB使用 map 语句\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 依据 TCP dport 选择 DNAT 目标：
+# 发往 80 端口的连接重定向到 192\&.168\&.1\&.100，
+# 发往 8888 端口的连接重定向到 192\&.168\&.1\&.101
+nft add rule ip nat prerouting dnat tcp dport map { 80 : 192\&.168\&.1\&.100, 8888 : 192\&.168\&.1\&.101 }
+
+# 基于源地址的 SNAT：
+# 来自 192\&.168\&.1\&.0/24 网段的数据包将显示为源自 10\&.0\&.0\&.1，
+# 来自 192\&.168\&.2\&.0/24 网段的数据包将显示为源自 10\&.0\&.0\&.2
+nft add rule ip nat postrouting snat to ip saddr map { 192\&.168\&.1\&.0/24 : 10\&.0\&.0\&.1, 192\&.168\&.2\&.0/24 : 10\&.0\&.0\&.2 }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "vmap 语句"
+.sp
+判决映射（vmap）语句的工作方式与 map 语句类似，但其值是判决。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fIexpression\fR \fBvmap\fR \fB{\fR \fIVMAP_ELEMENTS\fR \fB}\fR
+
+\fIVMAP_ELEMENTS\fR := \fIVMAP_ELEMENT\fR [\fB,\fR \fIVMAP_ELEMENTS\fR]
+\fIVMAP_ELEMENT\fR  := \fIkey\fR \fB:\fR \fIverdict\fR
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB使用 vmap 语句\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# 依据四层协议类型跳转到不同的链：
+nft add rule ip filter input ip protocol vmap { tcp : jump tcp\-chain, udp : jump udp\-chain , icmp : jump icmp\-chain }
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "xt 语句"
+.sp
+这表示来自 xtables 兼容接口的 xt 语句。当翻译不可用或翻译不完整时，
+它是一种回退手段。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBxt\fR \fITYPE\fR \fINAME\fR
+
+\fITYPE\fR := \fBmatch\fR | \fBtarget\fR | \fBwatcher\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+看到这种语句，说明规则集（或其中一部分）是由 \fBiptables\-nft\fR 创建的，
+应当用该工具来管理它。
+.sp
+\fB注意：\fR nftables 不会恢复这些语句。
+.SH "附加命令"
+.sp
+以下是 nft 附带的一些附加命令。
+.SS "list hooks"
+.sp
+该命令显示已为给定协议族注册的函数列表，其中包括内核模块
+（例如 nf_conntrack）隐式注册的函数。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBlist hooks\fR [\fIfamily\fR]
+\fBlist hooks netdev\fR [ \fBdevice\fR \fIDEVICE_NAME\fR ]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+仅用 \fBlist hooks\fR 就足以显示系统上所有活动的 hook。netdev 族的
+hook 与网络设备绑定。如果未给出设备名，nft 会查询当前网络命名空间中
+的所有网络设备。用法示例：
+.PP
+\fB列出 ip 或 ip6 协议栈中所有活动的 netfilter hook\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+% nft list hooks inet
+family ip {
+        hook prerouting {
+                \-0000000400 ipv4_conntrack_defrag [nf_defrag_ipv4]
+                \-0000000200 ipv4_conntrack_in [nf_conntrack]
+                \-0000000100 nf_nat_ipv4_pre_routing [nf_nat]
+        }
+        hook input {
+                 0000000000 chain inet filter input [nf_tables]
+                +0000000100 nf_nat_ipv4_local_in [nf_nat]
+[\&.\&.]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+上面显示的主机启用了 nat、conntrack 以及 ipv4 数据包分片重组。对于
+所查询协议族的每个 hook 位置，都会显示一个活动 hook 列表，格式为
+.sp
+\fBpriority\fR \fBidentifier\fR [\fBmodule_name\fR]
+.sp
+\fBpriority\fR 值决定 hook 的调用顺序。列表是排好序的，数字最小者
+最先运行。
+.sp
+由内核注册的 hook，其 priority 值无法更改。对于 nftables 注册的
+基链，该值对应基链定义中指定的 \fBpriority\fR 值。
+.sp
+数值之后显示 hook 的信息。对于在 nftables 中定义的基链，这些信息
+包括表族、表名和基链名。对于来自内核模块的 hook，则改用函数名。
+.sp
+如果给出了 \fB模块名\fR，说明该 hook 是由同名内核模块注册的。你可以
+用 \fImodinfo \fR\fI\fBmodule name\fR\fR 获取该模块的更多信息。
+.sp
+该功能要求内核在构建时启用 CONFIG_NETFILTER_NETLINK_HOOK 选项，
+可以作为模块或内建。模块名为 \fBnfnetlink_hook\fR。
+.SS "monitor"
+.sp
+monitor 命令让你监听 nf_tables 子系统产生的 Netlink 事件。这些事件
+要么与对象的创建和删除有关，要么与启用了 \fBmeta nftrace\fR 的数据包
+有关。事件发生时，nft 会以 JSON 或 nft 原生格式把监控到的事件打印到
+标准输出。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBmonitor\fR [\fBnew\fR | \fBdestroy\fR] \fIMONITOR_OBJECT\fR
+\fBmonitor\fR \fBtrace\fR
+
+\fIMONITOR_OBJECT\fR := \fBtables\fR | \fBchains\fR | \fBsets\fR | \fBrules\fR | \fBelements\fR | \fBruleset\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+要过滤与具体对象相关的事件，使用 \fIMONITOR_OBJECT\fR 中的一个关键字。
+.sp
+要过滤与具体动作相关的事件，使用关键字 \fBnew\fR 或 \fBdestroy\fR。
+.sp
+第二种调用形式不接受更多选项，只打印为启用了 \fBnftrace\fR 的数据包
+生成的事件。
+.sp
+按下 ^C 即可结束 monitor 操作。
+.PP
+\fB监听所有事件，以 nft 原生格式报告\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+% nft monitor
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB监听被删除的规则，以 JSON 格式报告\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+% nft \-j monitor destroy rules
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB同时监听新建和销毁的链，以 nft 原生格式报告\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+% nft monitor chains
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB监听规则集事件（如表、链、规则、集合、计数器与配额），
+以 nft 原生格式报告\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+% nft monitor ruleset
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB跟踪来自主机 10.0.0.1 的入站数据包\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+% nft add rule filter input ip saddr 10\&.0\&.0\&.1 meta nftrace set 1
+% nft monitor trace
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "错误报告"
+.sp
+检测到错误时，nft 会显示包含错误的行、出错部分在输入流中的位置，
+并用尖角号（^）标出出错的部分。如果错误是由两个表达式或语句的组合
+引起的，则用波浪号（~）标出施加了被违反的约束的那一部分。
+.sp
+对于内核返回的错误，nft 无法判断输入中哪一部分导致了错误，因此整条
+命令都会被标记。
+.PP
+\fB由单个错误表达式引起的错误\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+<cmdline>:1:19\-22: Error: Interface does not exist
+filter output oif eth0
+                  ^^^^
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB由两个表达式非法组合引起的错误\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+<cmdline>:1:28\-36: Error: Right hand side of relational expression (==) must be constant
+filter output tcp dport == tcp dport
+                        ~~ ^^^^^^^^^
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB内核返回的错误\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+<cmdline>:0:0\-23: Error: Could not process rule: Operation not permitted
+filter output oif wlan0
+^^^^^^^^^^^^^^^^^^^^^^^
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "退出状态"
+.sp
+成功时，nft 以状态 0 退出。未明确说明的错误使其以状态 1 退出，内存
+分配错误的状态为 2，无法打开 Netlink socket 的状态为 3。
+.SH "相关命令"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+libnftables(3), libnftables\-json(5), iptables(8), ip6tables(8), arptables(8), ebtables(8), ip(8), tc(8)
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+官方 wiki 位于：https://wiki\&.nftables\&.org
+.SH "作者"
+.sp
+nftables 由 Patrick McHardy 和 Pablo Neira Ayuso 编写，Netfilter
+社区还有许多其他贡献者。
+.SH "版权"
+.sp
+Copyright \(co 2008\-2014 Patrick McHardy <kaber@trash\&.net> Copyright \(co 2013\-2018 Pablo Neira Ayuso <pablo@netfilter\&.org>
+.sp
+nftables 是自由软件；你可以依据自由软件基金会发布的 GNU 通用公共
+许可证第 2 版重新分发和／或修改它。
+.sp
+本文档依据 Creative Commons Attribution\-ShareAlike 4\&.0 许可协议
+（CC BY\-SA 4\&.0）的条款授权，http://creativecommons\&.org/licenses/by\-sa/4\&.0/
