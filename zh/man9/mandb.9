@@ -1,0 +1,233 @@
+'\" t
+.\" Man page for mandb
+.\"
+.\" Copyright (C) 1994, 1995, Graeme W. Wilford. (Wilf.)
+.\" Copyright (C) 2001-2019 Colin Watson.
+.\"
+.\" You may distribute under the terms of the GNU General Public
+.\" License as specified in the file docs/COPYING.GPLv2 that comes with the
+.\" man-db distribution.
+.\"
+.\" Tue Apr 26 12:56:44 BST 1994  Wilf. (G.Wilford@ee.surrey.ac.uk)
+.\"
+.pc
+.ll 140
+.TH MANDB "9" "2025-05-02" "2.13.1" "系统管理命令"
+.SH "名称"
+mandb \- 创建或更新手册页索引缓存
+.SH "概述"
+.B mandb
+.RB [\| \-dqsucpt?V \|]
+.RB [\| \-C
+.IR file \|]
+.RI [\| manpath \|]
+.br
+.B mandb
+.RB [\| \-dqsut \|]
+.RB [\| \-C
+.IR file \|]
+.B \-f
+.IR filename \ .\|.\|.
+.SH "描述"
+.B mandb
+用于初始化或手动更新
+.B index
+数据库缓存。
+缓存中保存与手册页系统当前状态相关的信息，
+man-db 工具利用其中存储的信息来提高速度与功能。
+.PP
+创建或更新
+.BR index
+时，
+.B mandb
+会对错误的 ROFF .so 请求、无效的手册页文件名，
+以及无法解析出
+.B whatis
+的手册页发出警告。
+.PP
+为
+.B mandb
+提供一个可选的以冒号分隔的路径，
+将覆盖内部的系统手册页层次搜索路径；
+该路径由 man-db 配置文件中的信息确定。
+.SH "数据库缓存"
+.B mandb
+可编译为支持下列数据库类型之一。
+.TP
+.B Berkeley db
+支持异步更新；文件名
+.IR index.bt 。
+.TP
+.B GNU gdbm
+支持异步更新；文件名
+.IR index.db 。
+.TP
+.B UNIX ndbm
+不支持异步更新；文件名
+.IR index.(dir|pag) 。
+.PP
+支持异步更新的数据库类型速度更快，
+但代价是异常终止时可能损坏。
+在极少数发生损坏的情况下，
+可能需要以
+.B \-c
+选项重新运行
+.BR mandb ，
+从头重建数据库。
+.SH "选项"
+.TP
+.BR \-d ", " \-\-debug
+输出调试信息。
+.TP
+.BR \-q ", " \-\-quiet
+不产生任何警告。
+.TP
+.BR \-s ", " \-\-no-straycats
+不要花时间查找无源的预排版页（stray cats），
+也不要把它们的信息加入数据库。
+.TP
+.BR \-p ", " \-\-no-purge
+不要花时间检查已被删除的手册页，
+并将其从数据库中清除。
+.TP
+.BR \-c ", " \-\-create
+默认情况下，
+.B mandb
+会尝试更新先前已创建的数据库。
+若某数据库不存在，则创建它。
+此选项强制
+.B mandb
+删除先前的数据库并从头重建，同时隐含
+.B \-\-no-purge。
+当数据库损坏，或将来引入新的数据库存储方案时，
+可能需要这样做。
+.TP
+.BR \-u ", " \-\-user-db
+只创建用户数据库，
+即使拥有创建系统数据库所需的写权限也是如此。
+.TP
+.BR \-t ", " \-\-test
+对层次搜索路径中的手册页执行正确性检查。
+使用此选项时，
+.B mandb
+不会修改现有数据库。
+.TP
+.BR \-f ", " \-\-filename
+只更新给定文件名的条目。
+此选项并非供一般使用；
+当
+.B man
+以
+.B MAN_DB_UPDATES
+选项编译、且发现某页已过期时，
+它由
+.B man
+在内部使用。
+它隐含
+.B \-p
+并禁用
+.B \-c
+与
+.BR \-s 。
+.TP
+.BI \-C\  file \fR,\ \fB\-\-config\-file= file
+使用此用户配置文件，而不是默认的
+.IR \(ti/.manpath 。
+.TP
+.BR \-? ", " \-\-help
+显示用法信息，然后退出。
+.TP
+.B \-\-usage
+输出简短的用法信息并退出。
+.TP
+.BR \-V ", " \-\-version
+显示版本，然后退出。
+.SH "退出状态"
+.TP
+.B 0
+程序执行成功。
+.TP
+.B 1
+用法、语法或配置文件错误。
+.TP
+.B 2
+运行错误。
+.TP
+.B 3
+子进程失败。
+.SH "诊断信息"
+在构建数据库期间，可能输出下列警告信息。
+.TP
+.B <filename>: whatis parse for page(sec) failed
+从给定的 <filename> 中提取 whatis 行的尝试失败。
+这通常是由于手册页编写不佳；
+但若出现大量此类信息，
+则很可能是系统中含有与 man-db whatis 解析器
+不兼容的非标准手册页。
+更多信息参见
+.BR lexgrog (1)
+中的
+.B WHATIS PARSING
+一节。
+.TP
+.B <filename>: is a dangling symlink
+<filename> 并不存在，但被一个符号链接引用。
+通常还会输出进一步的诊断信息，
+以指出出问题的链接的 <filename>。
+.TP
+.B <filename>: bad symlink or ROFF `.so\(aq request
+<filename> 要么是指向一个不存在文件的符号链接，
+要么包含指向不存在文件的 ROFF 包含请求。
+.TP
+.B <filename>: ignoring bogus filename
+<filename> 可能是一个有效的手册页，也可能不是，
+但其名称无效。
+这通常是由于把带有 <x> 节扩展名的手册页
+放进了手册页的 <y> 节。
+.TP
+.B <filename_mask>: competing extensions
+通配符 <filename_mask> 不唯一。
+这通常是由于同一手册页同时存在压缩与未压缩版本。
+除最新者外，其余都被忽略。
+.SH "文件"
+.TP
+.I /etc/manpath.config
+man-db 配置文件。
+.TP
+.I /var/cache/man/index.(bt|db|dir|pag)
+符合 FHS 的全局
+.I index
+数据库缓存。
+.PP
+数据库缓存的旧位置包括：
+.TP
+.I /usr/man/index.(bt|db|dir|pag)
+传统的全局
+.I index
+数据库缓存。
+.TP
+.I /var/catman/index.(bt|db|dir|pag)
+另一个全局
+.I index
+数据库缓存，符合 FSSTND。
+.SH "参见"
+.BR lexgrog (1),
+.BR man (1),
+.BR manpath (5),
+.BR catman (8)
+.PP
+原在本手册页中的
+.B "WHATIS PARSING"
+一节，现已成为
+.BR lexgrog (1)
+的一部分。
+.SH "作者"
+.nf
+Wilf.\& (G.Wilford@ee.surrey.ac.uk).
+Fabrizio Polacco (fpolacco@debian.org).
+Colin Watson (cjwatson@debian.org).
+.fi
+.SH "缺陷"
+https://gitlab.com/man-db/man-db/\-/issues
+.br
+https://savannah.nongnu.org/bugs/?group=man\-db
