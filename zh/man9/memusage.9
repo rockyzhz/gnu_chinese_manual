@@ -1,0 +1,304 @@
+.ll 140
+.TH "MEMUSAGE" "9" "2026-02-08" "Linux man-pages 6.17" "用户命令"
+.SH "名称"
+memusage \- 分析程序的内存使用情况
+.SH "概要"
+.SY memusage
+.RI [ option \~.\|.\|.\&]
+.I program
+.RI [ programoption \~.\|.\|.]
+.YS
+.SH "描述"
+.B memusage
+是一个
+.BR bash (1)
+脚本，用于分析程序
+.IR program
+的内存使用情况。
+它把
+.B libmemusage.so
+库预加载到调用者的环境中（借助
+.B LD_PRELOAD
+环境变量；
+见
+.BR ld.so (8)）。
+.B libmemusage.so
+库通过拦截对
+.BR malloc (3)、
+.BR calloc (3)、
+.BR free (3)
+和
+.BR realloc (3)
+的调用来跟踪内存分配；
+还可以选择拦截对
+.BR mmap (2)、
+.BR mremap (2)
+和
+.BR munmap (2)
+的调用。
+.P
+.B memusage
+可以用文本形式输出收集到的数据，
+也可以用
+.BR memusagestat (1)
+（见下面的
+.B \-p
+选项）创建一个包含收集数据图形化表示的 PNG 文件。
+.SS 内存使用摘要
+.B memusage
+输出的 "Memory usage summary" 一行包含三个字段：
+.RS 4
+.TP
+.B heap total
+所有
+.BR malloc (3)
+调用的
+.I size
+参数之和、
+所有
+.BR calloc (3)
+调用的参数之积
+.RI ( n * size )、
+以及所有
+.BR mmap (2)
+调用的
+.I length
+参数之和。
+对于
+.BR realloc (3)
+和
+.BR mremap (2)，
+若某次分配的新大小大于原来的大小，
+则把所有这类差值（新大小减去旧大小）累加进去。
+.TP
+.B "heap peak"
+下列各项中的最大值：
+所有
+.BR malloc (3)
+的
+.I size
+参数、
+所有
+.BR calloc (3)
+的
+.IR n * size
+之积、
+所有
+.BR realloc (3)
+的
+.I size
+参数、
+所有
+.BR mmap (2)
+的
+.I length
+参数，
+以及所有
+.BR mremap (2)
+的
+.I new_size
+参数。
+.TP
+.B "stack peak"
+在首次调用任何被监测函数之前，
+保存栈指针地址（基准栈指针）。
+每次函数调用之后，读取实际的栈指针地址，
+并计算它与基准栈指针之差。
+这些差值中的最大值即栈峰值。
+.RE
+.P
+紧接在这行摘要之后是一个表格，
+列出每个被拦截函数的调用次数、
+分配或释放的内存总量、
+以及失败调用次数。
+对于
+.BR realloc (3)
+和
+.BR mremap (2)，
+额外的 "nomove" 字段显示改变了块地址的重分配，
+额外的 "dec" 字段显示缩小了块大小的重分配。
+对于
+.BR realloc (3)，
+额外的 "free" 字段显示导致块被释放的重分配
+（即重分配后的大小为 0）。
+.P
+.B memusage
+表格输出中的 "realloc/total memory"
+不反映
+.BR realloc (3)
+被用来把内存块重新分配为比原先更小的情况。
+这可能导致所有 "total memory" 单元格之和（不含 "free"）
+大于 "free/total memory" 单元格。
+.SS 块大小的直方图
+"Histogram for block sizes" 给出内存分配按各种桶大小的分布。
+.SH "选项"
+.TP
+.BI \-n\~ name
+.TQ
+.BI \-\-progname= name
+待分析的程序文件名。
+.TP
+.BI \-p\~ file
+.TQ
+.BI \-\-png= file
+生成 PNG 图形并存入
+.IR file 。
+.TP
+.BI \-d\~ file
+.TQ
+.BI \-\-data= file
+生成二进制数据文件并存入
+.IR file 。
+.TP
+.B \-u
+.TQ
+.B \-\-unbuffered
+不对输出作缓冲。
+.TP
+.BI \-b\~ size
+.TQ
+.BI \-\-buffer= size
+收集
+.I size
+条记录后再写出。
+.TP
+.B \-\-no\-timer
+禁用基于定时器
+.RB ( SIGPROF )
+的栈指针值采样。
+.TP
+.B \-m
+.TQ
+.B \-\-mmap
+同时跟踪
+.BR mmap (2)、
+.BR mremap (2)
+和
+.BR munmap (2)。
+.TP
+.B \-?
+.TQ
+.B \-\-help
+打印帮助信息并退出。
+.TP
+.B \-\-usage
+打印简短的使用信息并退出。
+.TP
+.B \-V
+.TQ
+.B \-\-version
+打印版本信息并退出。
+.TP
+以下选项仅在生成图形输出时适用：
+.TP
+.B \-t
+.TQ
+.B \-\-time\-based
+用时间（而非函数调用次数）作为 X 轴的标度。
+.TP
+.B \-T
+.TQ
+.B \-\-total
+同时绘制总内存使用量的图形。
+.TP
+.BI \-\-title= name
+用
+.I name
+作为图形标题。
+.TP
+.BI \-x\~ size
+.TQ
+.BI \-\-x\-size= size
+让图形宽
+.I size
+像素。
+.TP
+.BI \-y\~ size
+.TQ
+.BI \-\-y\-size= size
+让图形高
+.I size
+像素。
+.SH "退出状态"
+.B memusage
+的退出状态等于被分析程序的退出状态。
+.SH "缺陷"
+缺陷报告说明见
+.UR http:\://www.gnu.org/software/libc/bugs.html
+.UE
+.SH "示例"
+下面是一个简单的程序，
+它以循环方式重新分配内存块，
+大小逐步上升到峰值，
+然后再循环地以更小的块重新分配直至归零。
+编译该程序并执行以下命令后，
+可在文件
+.IR memusage.png
+中找到该程序内存使用情况的图形：
+.P
+.in +4n
+.EX
+.RB $ " memusage \-\-data=memusage.dat ./a.out" ;
+\&...
+Memory usage summary: heap total: 45200, heap peak: 6440, stack peak: 224
+        total calls  total memory  failed calls
+ malloc|         1           400             0
+realloc|        40         44800             0  (nomove:40, dec:19, free:0)
+ calloc|         0             0             0
+   free|         1           440
+Histogram for block sizes:
+  192\-207             1   2% ================
+\&...
+ 2192\-2207            1   2% ================
+ 2240\-2255            2   4% =================================
+ 2832\-2847            2   4% =================================
+ 3440\-3455            2   4% =================================
+ 4032\-4047            2   4% =================================
+ 4640\-4655            2   4% =================================
+ 5232\-5247            2   4% =================================
+ 5840\-5855            2   4% =================================
+ 6432\-6447            1   2% ================
+.RB $ " memusagestat memusage.dat memusage.png" ;
+.EE
+.in
+.SS 程序源码
+.EX
+#include <stdio.h>
+#include <stdlib.h>
+\&
+#define CYCLES 20
+\&
+int
+main(int argc, char *argv[])
+{
+    int i, j;
+    size_t size;
+    int *p;
+\&
+    size = sizeof(*p) * 100;
+    printf("malloc: %zu\[rs]n", size);
+    p = malloc(size);
+\&
+    for (i = 0; i < CYCLES; i++) {
+        if (i < CYCLES / 2)
+            j = i;
+        else
+            j\-\-;
+\&
+        size = sizeof(*p) * (j * 50 + 110);
+        printf("realloc: %zu\[rs]n", size);
+        p = realloc(p, size);
+\&
+        size = sizeof(*p) * ((j + 1) * 150 + 110);
+        printf("realloc: %zu\[rs]n", size);
+        p = realloc(p, size);
+    }
+\&
+    free(p);
+    exit(EXIT_SUCCESS);
+}
+.EE
+.SH "参见"
+.BR memusagestat (1),
+.BR mtrace (1),
+.BR ld.so (8)
