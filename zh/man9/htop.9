@@ -1,0 +1,695 @@
+.ll 140
+.TH HTOP "9" "2025" "htop 3.4.1" "用户命令"
+.SH "名称"
+htop, pcp-htop \- 交互式进程查看器
+.SH "概述"
+.B htop
+.RB [ \-dCFhpustvH ]
+.br
+.B pcp-htop
+.RB [ \-dCFhpustvH ]
+.RB [ \-\-host/-h\ host ]
+.SH "描述"
+.B htop
+是一个跨平台的、基于 ncurses 的进程查看器。
+.PP
+它类似于
+.BR top ，
+但允许你垂直和水平滚动，并可用指点设备（鼠标）进行交互。
+你可以观察系统上运行的所有进程及其命令行参数，
+也可以以树形格式查看它们，
+选中多个进程并同时对它们进行操作。
+.PP
+与进程相关的任务（终止、调整 nice 值）无需输入 PID 即可完成。
+.PP
+.B pcp-htop
+是
+.B htop
+的一个版本，它基于 Performance Co-Pilot (PCP) Metrics API 构建（参见 \c
+.BR PCPIntro (1)、
+.BR PMAPI (3)），
+可扩展
+.B htop
+以显示任意指标的值。
+详情见下文「配置文件」一节。
+.br
+.SH "命令行选项"
+长选项的必选参数对短选项同样必选。
+.TP
+\fB\-d \-\-delay=DELAY\fR
+更新间隔，单位为十分之一秒。
+若延迟值小于 1，则提升为 1，即 1/10 秒；
+若延迟值大于 100，则降为 100，即 10 秒。
+.TP
+\fB\-C \-\-no-color \-\-no-colour\fR
+以单色模式启动
+.B htop
+.TP
+\fB\-F \-\-filter=FILTER\fR
+按与命令匹配的词条过滤进程。
+匹配不区分大小写，且按固定字符串匹配（不是正则表达式）。
+多个词条可用 "|" 分隔。
+.TP
+\fB\-h \-\-help\fR
+显示帮助信息并退出
+.TP
+\fB\-p \-\-pid=PID,PID...\fR
+仅显示给定的 PID
+.TP
+\fB\-s \-\-sort\-key COLUMN\fR
+按此列排序（用 \-\-sort\-key help 查看列清单）。
+这会强制使用列表视图，除非同时指定 -t。
+树形模式下的排序作用于每个进程的直接子进程。
+.TP
+\fB\-u \-\-user[=USERNAME|UID]\fR
+仅显示给定用户的进程；省略参数时显示自己的进程
+.TP
+\fB\-U \-\-no-unicode\fR
+图形仪表不使用 Unicode 字符，而使用 ASCII 字符
+.TP
+\fB\-M \-\-no-mouse\fR
+禁用鼠标控制支持
+.TP
+\fB\-\-readonly\fR
+禁用一切修改系统和进程的功能
+.TP
+\fB\-V \-\-version\fR
+输出版本信息并退出
+.TP
+\fB\-t \-\-tree\fR
+以树形视图显示进程。
+与 -s 一起请求排序时，可用此选项强制树形视图。
+.TP
+\fB\-H \-\-highlight-changes=DELAY\fR
+高亮显示新进程和旧进程
+.TP
+\fB\-\-drop-capabilities[=off|basic|strict]\fR
+仅限 Linux；此选项须在编译时启用，
+且运行时需要 libcap 支持。
+.br
+放弃不需要的 Linux capabilities。
+在 strict 模式下，由于持有的 capabilities 更少，
+终止进程、修改进程优先级、读取进程延迟记账信息等功能将无法工作。
+.SH "交互式命令"
+以下命令可在
+.B htop
+中使用：
+.TP 5
+.B Tab, Shift-Tab
+选择要显示的下一个 / 上一个屏幕选项卡。
+可在设置屏幕（F2）中启用显示屏幕选项卡名称。
+.TP
+.B Up, Alt-k
+在进程列表中选择（高亮）上一个进程。必要时滚动列表。
+.TP
+.B Down, Alt-j
+在进程列表中选择（高亮）下一个进程。必要时滚动列表。
+.TP
+.B Left, Alt-h
+将进程列表向左滚动。
+.TP
+.B Right, Alt-l
+将进程列表向右滚动。
+.TP
+.B PgUp, PgDn
+将进程列表向上或向下滚动一屏。
+.TP
+.B Home
+滚动到进程列表顶部，并选中第一个进程。
+.TP
+.B End
+滚动到进程列表底部，并选中最后一个进程。
+.TP
+.B Ctrl-A, ^
+向左滚动到进程条目的开头（即行首）。
+.TP
+.B Ctrl-E, $
+向右滚动到进程条目的末尾（即行尾）。
+.TP
+.B Space
+标记或取消标记一个进程。
+可作用于多个进程的命令（如 "kill"）届时将作用于已标记进程的列表，
+而不是当前高亮的进程。
+.TP
+.B c
+标记当前进程及其子进程。
+可作用于多个进程的命令（如 "kill"）届时将作用于已标记进程的列表，
+而不是当前高亮的进程。
+.TP
+.B U
+取消所有进程的标记（移除用 Space 或 c 键添加的全部标记）。
+.TP
+.B s
+跟踪进程的系统调用：若已安装 strace(1)，按此键会将其附加到当前选中的进程，
+实时呈现该进程发出的系统调用。
+.TP
+.B l
+显示进程打开的文件：若已安装 lsof(1)，按此键会显示该进程打开的文件描述符列表。
+.TP
+.B w
+在单独的屏幕中显示所选进程的命令行，必要时折成多行。
+.TP
+.B x
+在单独的屏幕中显示所选进程当前持有的文件锁。
+.TP
+.B F1, h, ?
+转到帮助屏幕
+.TP
+.B F2, S
+转到设置屏幕，在那里可以配置屏幕顶部显示的仪表，
+设置各种显示选项，在配色方案之间选择，
+并选择显示哪些列、按什么顺序显示。
+.TP
+.B F3, /
+对所有显示进程的命令行进行增量搜索。
+你输入时，当前选中（高亮）的命令会随之更新。
+在搜索模式下，按 F3 可循环跳转到下一个匹配处，
+按 Shift-F3 则反向循环。
+.PP
+另外，也可以直接输入要查找的命令来开始搜索，
+不过第一个字符会优先按普通按键绑定处理。
+.TP
+.B F4, \\
+增量进程过滤：输入进程命令行的一部分，
+则只显示名称匹配的进程。要取消过滤，
+再次进入 Filter 选项并按 Esc。
+匹配不区分大小写。词条是固定字符串（不是正则表达式）。
+多个词条可用 "|" 分隔。
+.TP
+.B F5, t
+树形视图：按父子关系组织进程，
+并将其关系布局为一棵树。
+切换此键可在树形视图与你此前选择的排序视图之间切换。
+选择某个排序视图将退出树形视图。
+.TP
+.B F6, <, >
+选择用于排序的字段，也可通过 < 和 > 操作。
+当前排序字段在表头中以高亮指示。
+.TP
+.B F7, ]
+提高所选进程的优先级（从 \&'nice\&' 值中减去）。
+此操作只能由超级用户完成。
+.TP
+.B F8, [
+降低所选进程的优先级（给 \&'nice\&' 值加上）
+.TP
+.B Shift-F7, }
+提高所选进程的 autogroup 优先级（从 autogroup 的 \&'nice\&' 值中减去）。
+此操作只能由超级用户完成。
+.TP
+.B Shift-F8, {
+降低所选进程的 autogroup 优先级（给 autogroup 的 \&'nice\&' 值加上）
+.TP
+.B F9, k
+「终止」进程：向一个或一组进程发送在菜单中选定的信号。
+若已有进程被标记，则向所有已标记进程发送该信号；
+若没有标记，则发送给当前选中的进程。
+.TP
+.B F10, q
+退出
+.TP
+.B I
+反转排序顺序：若当前为升序，则切换为降序，反之亦然。
+.TP
+.B +, \-, *
+在树形视图模式下，展开或折叠子树。
+子树折叠时，进程名称左侧会显示 "+" 号。
+按 "*" 将展开或折叠无父进程的 PID 的所有子进程，
+通常即 PID 1（init）和 PID 2（Linux 上的 kthreadd，
+如果显示了内核线程）。
+.TP
+.B a（多处理器机器上）
+设置 CPU 亲和性：标记进程被允许使用哪些 CPU。
+.TP
+.B u
+仅显示指定用户拥有的进程。
+.TP
+.B N
+按 PID 排序。
+.TP
+.B M
+按内存用量排序（top 兼容键）。
+.TP
+.B P
+按处理器用量排序（top 兼容键）。
+.TP
+.B T
+按时间排序（top 兼容键）。
+.TP
+.B F
+「跟随」进程：若排序使当前选中的进程在列表中移动，
+让选择条跟随它移动。这对监视某个进程很有用：
+这样可以让某个进程始终保持在屏幕上可见。
+使用移动键时，「跟随」将失效。
+.TP
+.B K
+隐藏内核线程：不让属于内核的线程显示在进程列表中。（此键为开关。）
+.TP
+.B H
+隐藏用户线程：在以不同于普通进程的方式呈现用户线程的系统上
+（如较新的基于 NPTL 的系统），
+此键可隐藏进程列表中来自用户空间进程的线程。（此键为开关。）
+.TP
+.B O
+隐藏容器化进程：不让在容器中运行的进程显示在进程列表中。（此键为开关。）
+.TP
+.B p
+在适用时显示运行中程序的完整路径。（此键为开关。）
+.TP
+.B Z
+暂停 / 恢复进程更新。
+.TP
+.B m
+在适用时合并 exe、comm 和 cmdline。（此键为开关。）
+.TP
+.B Ctrl-L
+刷新：重绘屏幕并重新计算数值。
+.TP
+.B Numbers
+PID 搜索：输入进程 ID，高亮选择将移动到该进程。
+.PD
+.SH "列"
+以下各列可显示关于每个进程的数据。
+若某一列在所有行中都显示 \&'\-\&'，
+表示该列在你的系统上不受支持，或目前在
+.B htop
+中尚未实现。
+下面的名称是设置屏幕「Available Columns」部分所用的名称。
+若
+.B htop
+主屏幕上显示的名称不同，则在下方括号中给出。
+.TP 5
+.B Command
+进程的完整命令行（即程序名和参数）。
+.PP
+若「Merge exe, comm and cmdline in Command」选项（由 \&'m\&' 键切换）已启用，
+则可执行文件路径（/proc/[pid]/exe）和命令名（/proc/[pid]/comm）
+也会在可用时与命令行合并显示。
+.PP
+若配置中设定，程序的 basename 会被高亮。
+还可以为过期的可执行文件配置额外的高亮（见下文 EXE 列）。
+.PP
+Command 列应是每个屏幕的最后一列，
+因为它可能很长，
+且能从动态扩展长度中受益。
+.TP
+.B COMM
+进程的命令名，取自 /proc/[pid]/comm（若可读）。
+.PP
+需要 Linux 内核 2.6.33 或更高版本。
+.TP
+.B EXE
+进程可执行文件的缩写 basename，取自 /proc/[pid]/exe（若可读）。
+在 Linux 上，只有当 htop 拥有 CAP_SYS_PTRACE capability 或 root 权限时，
+才能读取所有进程的该文件。
+.PP
+若运行该进程所用的可执行文件自进程启动后已在磁盘上被替换或删除，
+其 basename 会以红色标记。
+该信息通过处理 /proc/[pid]/exe 的内容获得。
+.PP
+此外，若有任何库被报告为自上次加载后已在磁盘上被替换或删除，
+basename 会以黄色标记。
+该信息通过处理 /proc/[pid]/maps 的内容获得。
+.PP
+判定颜色时，主可执行文件的替换始终优先于其他任何库的替换。
+若只有内存映射表明主可执行文件被替换，
+则显示为如同其他库被替换或删除一样。
+.PP
+这种额外的颜色标记可在设置屏幕的「Display Options」部分配置。
+.PP
+显示 EXE 需要 CAP_SYS_PTRACE 和 PTRACE_MODE_READ_FSCRED。
+.TP
+.B PID
+进程 ID。
+.TP
+.B STATE (S)
+进程的状态：
+   \fBS\fR 睡眠中
+   \fBI\fR 空闲（在加以区分的平台上，比睡眠更长时间的不活动）
+   \fBR\fR 运行中
+   \fBD\fR 磁盘睡眠（不可中断）
+   \fBZ\fR 僵尸（等待父进程读取其退出状态）
+   \fBT\fR 被跟踪或已挂起（例如被 SIGTSTP）
+   \fBW\fR 分页中
+.TP
+.B PPID
+父进程 ID。
+.TP
+.B PGRP
+进程的组 ID。
+.TP
+.B SESSION (SID)
+进程的会话 ID。
+.TP
+.B TTY
+进程的控制终端。
+.TP
+.B TPGID
+控制终端的前台进程组的进程 ID。
+.TP
+.B MINFLT
+发生在主存中的缺页次数。
+.TP
+.B CMINFLT
+进程已等待子进程的次要缺页次数（见上文 MINFLT）。
+.TP
+.B MAJFLT
+发生在主存之外的缺页次数。
+.TP
+.B CMAJFLT
+进程已等待子进程的主要缺页次数（见上文 MAJFLT）。
+.TP
+.B UTIME (UTIME+)
+用户 CPU 时间，即进程在用户模式下在 CPU 上执行所花的时间
+（即除系统调用之外的一切），以时钟滴答为单位计量。
+.TP
+.B STIME (STIME+)
+系统 CPU 时间，即内核代表该进程执行系统调用所花的时间，
+以时钟滴答为单位计量。
+.TP
+.B CUTIME (CUTIME+)
+子进程的用户 CPU 时间，即进程已等待子进程在用户模式下执行所花的时间
+（见上文 UTIME）。
+.TP
+.B CSTIME (CSTIME+)
+子进程的系统 CPU 时间，即内核代表进程全部已等待子进程执行系统调用所花的时间
+（见上文 STIME）。
+.TP
+.B PRIORITY (PRI)
+内核为进程维护的内部优先级，通常就是其 nice 值加二十。
+实时进程则有所不同。
+.TP
+.B NICE (NI)
+进程的 nice 值，范围从 19（低优先级）到 -20（高优先级）。
+数值高意味着该进程很「谦让」，让其他进程享有更高的相对优先级。
+调整优先级时适用通常的操作系统权限限制。
+.TP
+.B STARTTIME (START)
+进程启动的时间。
+.TP
+.B PROCESSOR (CPU)
+进程上次在其上执行的 CPU 的 ID。
+.TP
+.B M_VIRT (VIRT)
+进程虚拟内存的大小。
+.TP
+.B M_RESIDENT (RES)
+进程的驻留集大小（文本 + 数据 + 栈），
+即进程所用物理内存的大小。
+.TP
+.B M_SHARE (SHR)
+进程共享页的大小。
+.TP
+.B M_TRS (CODE)
+进程的文本驻留集大小（即进程可执行指令的大小）。
+.TP
+.B M_DRS (DATA)
+进程的数据驻留集大小（数据 + 栈），
+即除进程可执行指令之外一切内容的大小。
+.TP
+.B M_LRS (LIB)
+进程的库大小。
+.TP
+.B M_SWAP (SWAP)
+进程被换出页的大小。
+.TP
+.B M_PSS (PSS)
+比例驻留集大小，与 M_RESIDENT 相同，
+但每个页要除以共享它的进程数。
+.TP
+.B M_M_PSSWP (PSSWP)
+此映射的比例换出份额，与 M_SWAP 不同，
+它不计入底层 shmem 对象被换出的页。
+.TP
+.B ST_UID (UID)
+进程所有者的用户 ID。
+.TP
+.B PERCENT_CPU (CPU%)
+进程当前正在使用的 CPU 时间百分比。
+这是 Linux 中表示 CPU 用量的默认方式。
+每个进程最多可消耗 100%，即其所在核心的全部容量。
+这有时被称为「Irix 模式」，例如在
+.BR top (1)
+中。
+.TP
+.B PERCENT_NORM_CPU (NCPU%)
+进程当前正在使用的 CPU 时间百分比，并按 CPU 数量归一化。
+这有时被称为「Solaris 模式」，例如在
+.BR top (1)
+中。
+.TP
+.B PERCENT_MEM (MEM%)
+进程当前正在使用的内存百分比
+（基于进程的驻留内存大小，见上文 M_RESIDENT）。
+.TP
+.B USER
+进程所有者的用户名；若无法确定名称，则为用户 ID。
+.PP
+在 Linux 上，若进程拥有提升的权限，其用户名会被高亮，
+即它是由设置了文件 capabilities 的二进制文件启动的，
+或在从 root 用户切换后通过 ambient 集保留了 Linux capabilities。
+.TP
+.B TIME (TIME+)
+进程在用户时间和系统时间上所花的时间，以时钟滴答计量
+（见上文 UTIME、STIME）。
+.TP
+.B NLWP
+进程中轻量级进程（即线程）的数量。
+.TP
+.B TGID
+线程组 ID。
+.TP
+.B CTID
+OpenVZ 容器 ID，又称虚拟环境 ID。
+.TP
+.B VPID
+OpenVZ 进程 ID。
+.TP
+.B VXID
+VServer 进程 ID。
+.TP
+.B RCHAR (RD_CHAR)
+进程已读取的字节数。
+.TP
+.B WCHAR (WR_CHAR)
+进程已写入的字节数。
+.TP
+.B SYSCR (RD_SYSC)
+进程的 read(2) 系统调用次数。
+.TP
+.B SYSCW (WR_SYSC)
+进程的 write(2) 系统调用次数。
+.TP
+.B RBYTES (IO_RBYTES)
+进程 read(2) I/O 的字节数。
+.TP
+.B WBYTES (IO_WBYTES)
+进程 write(2) I/O 的字节数。
+.TP
+.B CNCLWB (IO_CANCEL)
+被取消的 write(2) I/O 字节数。
+.TP
+.B IO_READ_RATE (DISK READ)
+进程 read(2) 的 I/O 速率，单位为字节每秒。
+.TP
+.B IO_WRITE_RATE (DISK WRITE)
+进程 write(2) 的 I/O 速率，单位为字节每秒。
+.TP
+.B IO_RATE (DISK R/W)
+I/O 速率，即 IO_READ_RATE + IO_WRITE_RATE（见上文）。
+.TP
+.B CGROUP
+进程所在的 cgroup。缩短视图见下文 CCGROUP 列。
+.TP
+.B CCGROUP
+进程所在 cgroup 名称的缩短视图。
+它会做一些基于模式的替换，以缩短显示的字符串，
+从而浓缩信息。
+   \fB/*.slice\fR 缩短为 \fB/[*]\fR（例外见下）
+   \fB/system.slice\fR 缩短为 \fB/[S]\fR
+   \fB/user.slice\fR 缩短为 \fB/[U]\fR
+   \fB/user-*.slice\fR 缩短为 \fB/[U:*]\fR（紧邻其前的 \fB/[U]\fR 被去掉）
+   \fB/machine.slice\fR 缩短为 \fB/[M]\fR
+   \fB/machine-*.scope\fR 缩短为 \fB/[SNC:*]\fR（SNC：systemd nspawn 容器），监控进程用大写
+   \fB/lxc.monitor.*\fR 缩短为 \fB/[LXC:*]\fR
+   \fB/lxc.payload.*\fR 缩短为 \fB/[lxc:*]\fR
+   \fB/*.scope\fR 缩短为 \fB/!*\fR
+   \fB/*.service\fR 缩短为 \fB/*\fR（去掉后缀）
+.PP
+cgroup 名称中遇到的转义序列（例如来自 systemd 的）不会被解码。
+.TP
+.B OOM
+OOM killer 分数。
+.TP
+.B CTXT
+自愿与非自愿上下文切换的增量总和。
+.TP
+.B IO_PRIORITY (IO)
+I/O 调度类别，若该类别支持优先级则后跟优先级：
+   \fBR\fR 实时（Realtime）
+   \fBB\fR 尽力而为（Best-effort）
+   \fBid\fR 空闲（Idle）
+.TP
+.B PERCENT_CPU_DELAY (CPUD%)
+等待 CPU 所花时间的百分比（处于可运行状态时）。需要 CAP_NET_ADMIN。
+.TP
+.B PERCENT_IO_DELAY (IOD%)
+等待同步块 I/O 完成所花时间的百分比。需要 CAP_NET_ADMIN。
+.TP
+.B PERCENT_SWAP_DELAY (SWAPD%)
+换入页面所花时间的百分比。需要 CAP_NET_ADMIN。
+.TP
+.B AGRP
+进程的 autogroup 标识符。需要启用 Linux CFS。
+.TP
+.B ANI
+进程所属 autogroup 的 nice 值。需要启用 Linux CFS。
+.TP
+.B All other flags
+目前不受支持（总是显示 \&'\-\&'）。
+.SH "外部库"
+.B htop
+所用的大多数库都是在构建时依赖的，但这条规则有两个值得注意的例外。
+这两个例外都与
+.B htop
+页眉中仪表所显示的数据有关，
+并且被有意做成了可选的运行时依赖。
+下面分别说明这两个例外：
+.TP
+.B libsystemd
+libsystemd 的绑定用于 SystemD 仪表，
+以确定活动服务的数量和系统的整体状态。
+在运行时查找确定这些信息所需的函数，
+可以让构建支持这些仪表，
+同时不强迫包管理器在那些本来不用 systemd 的系统上安装这些库。
+.PP
+小结：无构建时依赖；通过动态加载可选地在运行时依赖
+.B libsystemd，
+并以
+.B systemctl(1)
+作为后备。
+.TP
+.B libsensors
+libsensors 的绑定用于 CPU 用量仪表中的 CPU 温度读数
+（前提是在设置屏幕中启用了温度显示）。
+不过，要让
+.B htop
+正确显示这些温度，
+需要假定 libsensors 已通过其通常的配置文件正确配置，
+且所有 CPU 核心都对应 coretemp 驱动的温度传感器，
+其中核心 0 对应标为 "Core 0" 的传感器。
+封装温度可能以 "Package id 0" 给出；
+若缺失，则推断为各核心读数中的最大值。
+.PP
+小结：构建时依赖
+.B libsensors(3)
+的 C 头文件；通过动态加载可选地在运行时依赖
+.B libsensors(3)。
+.SH "配置文件"
+默认情况下，
+.B htop
+从符合 XDG 规范的路径
+.IR ~/.config/htop/htoprc
+读取其配置。
+该配置文件会在
+.B htop
+正常退出时被其程序内的 Setup 配置覆盖，
+因此不应手工编辑。
+若不存在用户配置，
+.B htop
+会尝试从系统范围的配置文件
+.I /etc/htoprc
+读取；作为最后的手段，则回退到其硬编码的默认值。
+.PP
+你可以用 $HTOPRC 环境变量覆盖配置文件的位置
+（这样在多台机器共享同一主目录时，
+可以为不同机器准备多份配置）。
+.PP
+.B pcp-htop
+工具以类似方式使用
+.I htoprc。
+不过，
+.B pcp-htop
+从 Performance Co-Pilot 工具更常用的路径
+.IR ~/.pcp/htop/htoprc
+读取其配置，
+以便在
+.B htop
+与
+.B pcp-htop
+同时安装并使用时提供相互独立的配置。
+.B pcp-htop
+支持在同一目录下放置额外的配置文件，
+从而可通过设置屏幕（F2）添加新的仪表、列和屏幕选项卡。
+这会为每个仪表、列或屏幕配置文件显示额外的
+Available Meters、Available Column 和 Screen Tabs。
+.PP
+这些
+.B pcp-htop
+配置文件在启动时读取一次。
+其格式在
+.BR pcp-htop (5)
+手册页中有详细说明。
+.PP
+这项功能使
+.B pcp-htop
+能够显示成千上万个 Performance Co-Pilot 指标，
+也能显示各站点自行添加的自定义指标。
+使用 OpenMetrics 格式
+.B https://openmetrics.io
+进行插桩的应用程序和服务，
+在配置了
+.BR pmdaopenmetrics (1)
+组件时，也可以由
+.B pcp-htop
+显示。
+.PP
+.B htop
+与
+.B pcp-htop
+的配置都只在正常退出时保存。
+发送任何信号都会导致
+.I 所有配置更改丢失。
+.SH "内存大小"
+.B htop
+中的内存大小以人类可读的形式显示。
+大小按 1024 的幂次、用二进制 IEC 单位打印。
+若未显示后缀，则单位隐含为 K，即 KiB（kibibyte，1 KiB = 1024 字节）。
+.PP
+采用这一约定的原因是节省屏幕空间，
+并使
+.B htop
+各处的内存大小表示保持一致，
+因为分配的粒度是整页内存（在大多数平台上为 4 KiB）。
+.SH "相关命令"
+.BR proc (5)、
+.BR top (1)、
+.BR free (1)、
+.BR ps (1)、
+.BR uptime (1)
+和
+.BR limits.conf (5)。
+.SH "PCP 相关命令"
+.BR pmdaopenmetrics (1)、
+.BR PCPIntro (1)、
+.BR PMAPI (3)
+和
+.BR pcp-htop (5)。
+.SH "作者"
+.B htop
+最初由 Hisham Muhammad 开发。
+如今由 <htop@groups.io> 社区维护。
+.PP
+.B pcp-htop
+由 <htop@groups.io> 与 <pcp@groups.io> 社区协作维护，
+是 Performance Co-Pilot 工具套件的一部分。
+.SH "版权"
+Copyright \(co 2004-2019 Hisham Muhammad.
+.br
+Copyright \(co 2020-2025 htop dev team.
+.PP
+许可证 GPLv2+：GNU 通用公共许可证第 2 版，
+或（由你选择）任何更高版本。
+.PP
+本软件为自由软件：你可以自由地修改和再分发它。
+在法律允许的范围内，不提供任何担保。
