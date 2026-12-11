@@ -1,0 +1,1548 @@
+'\" t
+.\"     Title: perf-stat
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: English
+.ll 140
+.TH PERF-STAT "9" "12/02/2026" "perf" "用户命令"
+.TH "PERF\-STAT" "1" "12/02/2026" "perf" "perf Manual"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+perf-stat \- 运行命令并收集性能计数器统计信息
+.SH "概要"
+.sp
+.nf
+\fIperf stat\fR [\-e <EVENT> | \-\-event=EVENT] [\-a] <command>
+\fIperf stat\fR [\-e <EVENT> | \-\-event=EVENT] [\-a] \-\- <command> [<options>]
+\fIperf stat\fR [\-e <EVENT> | \-\-event=EVENT] [\-a] record [\-o file] \-\- <command> [<options>]
+\fIperf stat\fR report [\-i file]
+.fi
+.SH "描述"
+.sp
+本命令运行一条命令，并从中收集性能计数器统计信息。
+.SH "选项"
+.PP
+<command>\&...
+.RS 4
+任何可以在 shell 中指定的命令。
+.RE
+.PP
+record
+.RS 4
+见 STAT RECORD。
+.RE
+.PP
+report
+.RS 4
+见 STAT REPORT。
+.RE
+.PP
+\-e, \-\-event=
+.RS 4
+选择 PMU 事件。选择方式可以是：
+.sp
+.RS 4
+.IP \(bu 2.3
+符号事件名（使用 \fIperf list\fR 列出所有事件）
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+原始 PMU 事件，形式为 rN，其中 N 为十六进制值，表示原始寄存器编码，
+其布局即事件控制寄存器的布局，见 /sys/bus/event_source/devices/cpu/format/*
+中的条目说明。
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+符号或原始 PMU 事件，后面可跟冒号和事件修饰符列表，例如 cpu\-cycles:p。
+事件修饰符的详情见 \fBperf-list\fR(1) 手册页。
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+符号形式构成的事件，如 \fIpmu/param1=0x3,param2/\fR，其中 param1 与 param2
+是为该 PMU 在 /sys/bus/event_source/devices/<pmu>/format/* 中定义的格式参数。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\(aqpercore\(aq 是一个事件限定符，它把一个核心内两个硬件线程的
+事件计数相加。例如：
+perf stat \-A \-a \-e cpu/event,percore=1/,otherevent \&.\&.\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+符号形式构成的事件，如 \fIpmu/config=M,config1=N,config2=K/\fR，其中 M、N、K
+为数字（可用十进制、十六进制或八进制格式）。\fIconfig\fR、\fIconfig1\fR 与
+\fIconfig2\fR 参数各自可接受的取值，由 /sys/bus/event_source/devices/<pmu>/format/*
+中对应的条目定义。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+注意，后两种语法支持对 PMU 名称做前缀匹配与通配（glob）匹配，
+以便在大型系统中跨同一类 PMU 的多个实例简化事件创建
+（例如内存控制器 PMU）。多实例在 uncore PMU 中很常见，
+因此匹配时也会忽略 \(aquncore_\(aq 前缀。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.RE
+.PP
+\-i, \-\-no\-inherit
+.RS 4
+子任务不继承计数器
+.RE
+.PP
+\-p, \-\-pid=<pid>
+.RS 4
+对已有进程 ID 统计事件（逗号分隔的列表）
+.RE
+.PP
+\-t, \-\-tid=<tid>
+.RS 4
+对已有线程 ID 统计事件（逗号分隔的列表）
+.RE
+.PP
+\-b, \-\-bpf\-prog
+.RS 4
+对已有 bpf 程序 ID 统计事件（逗号分隔的列表），需要 root 权限。
+可用 bpftool\-prog 查找系统中所有 bpf 程序的程序 ID。例如：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# bpftool prog | head \-n 1
+17247: tracepoint  name sys_enter  tag 192d548b9d754067  gpl
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# perf stat \-e cycles,instructions \-\-bpf\-prog 17247 \-\-timeout 1000
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Performance counter stats for \(aqBPF program(s) 17247\(aq:
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+85,967      cycles
+28,982      instructions              #    0\&.34  insn per cycle
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+1\&.102235068 seconds time elapsed
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-bpf\-counters
+.RS 4
+使用 BPF 程序聚合来自 perf_events 的读数。这样，多个正在计数同一指标
+（如 cycles、instructions 等）的 perf\-stat 会话可以共享硬件计数器。
+若要默认对常用事件使用 BPF 程序，可使用
+"perf config stat\&.bpf\-counter\-events=<list_of_events>"。
+.RE
+.PP
+\-\-bpf\-attr\-map
+.RS 4
+使用 "\-\-bpf\-counters" 选项时，不同 perf\-stat 会话通过一个已固定
+（pinned）的哈希表共享有关共享 BPF 程序与映射的信息。用 "\-\-bpf\-attr\-map"
+指定这个已固定哈希表的路径。默认路径为 /sys/fs/bpf/perf_attr_map。
+.RE
+.PP
+\-a, \-\-all\-cpus
+.RS 4
+对所有 CPU 做系统范围收集（未指定目标时的默认行为）
+.RE
+.PP
+\-\-no\-scale
+.RS 4
+不对计数器数值做缩放/归一化
+.RE
+.PP
+\-d, \-\-detailed
+.RS 4
+打印更详细的统计信息，最多可指定 3 次
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+      \-d:          详细事件，L1 与 LLC 数据缓存
+   \-d \-d:     更详细的事件，dTLB 与 iTLB 事件
+\-d \-d \-d:     非常详细的事件，增加预取事件
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-r, \-\-repeat=<n>
+.RS 4
+重复运行命令并打印平均值 + 标准差（最大值：100）。0 表示无限重复。
+.RE
+.PP
+\-B, \-\-big\-num
+.RS 4
+按区域设置（locale）以千位分隔符打印大数字。默认启用。用 "\-\-no\-big\-num"
+禁用。默认设置可用 "perf config stat\&.big\-num=false" 更改。
+.RE
+.PP
+\-C, \-\-cpu=
+.RS 4
+只在所给的 CPU 列表上计数。多个 CPU 可用无空格的逗号分隔列表给出：0,1。
+CPU 范围用 \- 表示：0\-2。在每线程模式下忽略此选项。仍需要 \-a 选项才能
+激活系统范围监控。默认在所有 CPU 上计数。
+.RE
+.PP
+\-A, \-\-no\-aggr
+.RS 4
+不跨所有被监控的 CPU 聚合计数。
+.RE
+.PP
+\-n, \-\-null
+.RS 4
+空运行 \- 不启动任何计数器。
+.RE
+.sp
+这可用于只测量流逝的挂钟（wall\-clock）时间，或者评估 perf stat 本身的原始开销，而不运行任何计数器。
+.PP
+\-v, \-\-verbose
+.RS 4
+输出更详细的信息（显示计数器打开错误等）
+.RE
+.PP
+\-x SEP, \-\-field\-separator SEP
+.RS 4
+以 CSV 风格输出打印计数，以便直接导入电子表格。各列由 SEP 中指定的字符串分隔。
+.RE
+.PP
+\-\-table
+.RS 4
+以表格形式显示每次运行（\-r 选项）的时间，例如：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ perf stat \-\-null \-r 5 \-\-table perf bench sched pipe
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Performance counter stats for \(aqperf bench sched pipe\(aq (5 runs):
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# Table of individual measurements:
+5\&.189 (\-0\&.293) #
+5\&.189 (\-0\&.294) #
+5\&.186 (\-0\&.296) #
+5\&.663 (+0\&.181) ##
+6\&.186 (+0\&.703) ####
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# Final result:
+5\&.483 +\- 0\&.198 seconds time elapsed  ( +\-  3\&.62% )
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-G name, \-\-cgroup name
+.RS 4
+只在名为 "name" 的容器（cgroup）内监控。此选项仅在每 CPU 模式下可用。
+必须挂载 cgroup 文件系统。当属于容器 "name" 的所有线程在被监控的 CPU 上
+运行时，它们都会被监控。可以提供多个 cgroup。每个 cgroup 应用于对应的事件，
+即第一个 cgroup 对应第一个事件，第二个对应第二个，依此类推。可以使用空
+cgroup（始终监控），例如 \-G foo,,bar。cgroup 必须有对应的事件，即它们
+始终引用命令行上先前定义的事件。如果用户想为某个特定 cgroup 跟踪多个事件，
+可以使用 \fI\-e e1 \-e e2 \-G foo,foo\fR，或直接使用 \fI\-e e1 \-e e2 \-G foo\fR。
+.RE
+.sp
+如果想同时为某个 cgroup 和系统范围监控例如 \fIcycles\fR，可以使用这条命令行：\fIperf stat \-e cycles \-G cgroup_name \-a \-e cycles\fR。
+.PP
+\-\-for\-each\-cgroup name
+.RS 4
+为 "name" 中的每个 cgroup 展开事件列表（允许多个 cgroup 以逗号分隔）。
+它也支持用正则表达式模式匹配多个组。这与对每个事件 × name 重复 \-e 选项和
+\-G 选项效果相同。此选项不能与 \-G/\-\-cgroup 选项一起使用。
+.RE
+.PP
+\-o file, \-\-output file
+.RS 4
+将输出打印到指定文件。
+.RE
+.PP
+\-\-append
+.RS 4
+追加到 \-o 选项指定的输出文件。若未指定 \-o，则忽略。
+.RE
+.PP
+\-\-log\-fd
+.RS 4
+将输出记录到 fd，而不是 stderr。它与 \-\-output 互补，且与之互斥。
+这里可以使用 \-\-append。示例：3>results perf stat \-\-log\-fd 3 \-\- $cmd
+3>>results perf stat \-\-log\-fd 3 \-\-append \-\- $cmd
+.RE
+.PP
+\-\-control=fifo:ctl\-fifo[,ack\-fifo], \-\-control=fd:ctl\-fd[,ack\-fd]
+.RS 4
+ctl\-fifo / ack\-fifo 会被打开，并按下述方式用作 ctl\-fd / ack\-fd。
+在 ctl\-fd 描述符上监听控制测量的命令（\fIenable\fR：启用事件，
+\fIdisable\fR：禁用事件）。可以使用 \-\-delay=\-1 选项在事件禁用状态下
+启动测量。可以选择把控制命令完成通知（\fIack\en\fR）发送到 ack\-fd 描述符，
+以便与控制进程同步。下面是测量期间启用和禁用事件的 bash 脚本示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#!/bin/bash
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ctl_dir=/tmp/
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ctl_fifo=${ctl_dir}perf_ctl\&.fifo
+test \-p ${ctl_fifo} && unlink ${ctl_fifo}
+mkfifo ${ctl_fifo}
+exec {ctl_fd}<>${ctl_fifo}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ctl_ack_fifo=${ctl_dir}perf_ctl_ack\&.fifo
+test \-p ${ctl_ack_fifo} && unlink ${ctl_ack_fifo}
+mkfifo ${ctl_ack_fifo}
+exec {ctl_fd_ack}<>${ctl_ack_fifo}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf stat \-D \-1 \-e cpu\-cycles \-a \-I 1000       \e
+          \-\-control fd:${ctl_fd},${ctl_fd_ack} \e
+          \e\-\- sleep 30 &
+perf_pid=$!
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+sleep 5  && echo \*(Aqenable\*(Aq >&${ctl_fd} && read \-u ${ctl_fd_ack} e1 && echo "enabled(${e1})"
+sleep 10 && echo \*(Aqdisable\*(Aq >&${ctl_fd} && read \-u ${ctl_fd_ack} d1 && echo "disabled(${d1})"
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+exec {ctl_fd_ack}>&\-
+unlink ${ctl_ack_fifo}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+exec {ctl_fd}>&\-
+unlink ${ctl_fifo}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+wait \-n ${perf_pid}
+exit $?
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-pre, \-\-post
+.RS 4
+测量前与测量后的钩子，例如：
+.RE
+.sp
+perf stat \-\-repeat 10 \-\-null \-\-sync \-\-pre \fImake \-s O=defconfig\-build/clean\fR \-\- make \-s \-j64 O=defconfig\-build/ bzImage
+.PP
+\-I msecs, \-\-interval\-print msecs
+.RS 4
+每隔 N 毫秒打印一次计数增量（最小为 1ms）。
+在某些情况下开销百分比可能很高，例如间隔小于 100ms 时，
+应谨慎使用。示例：
+\fIperf stat \-I 1000 \-e cycles \-a sleep 5\fR
+.RE
+.sp
+如果指标存在，则用本间隔内产生的计数计算该指标，
+并在 # 之后打印该指标。
+.PP
+\-\-interval\-count times
+.RS 4
+以固定次数打印计数增量。本选项应与 "\-I" 选项一起使用。
+示例：
+\fIperf stat \-I 1000 \-\-interval\-count 2 \-e cycles \-a\fR
+.RE
+.PP
+\-\-interval\-clear
+.RS 4
+在下一个间隔之前清屏。
+.RE
+.PP
+\-\-timeout msecs
+.RS 4
+在 N 毫秒后停止 \fIperf stat\fR 会话并打印计数增量
+（最小为 10 ms）。本选项不支持与 "\-I" 选项一起使用。
+示例：
+\fIperf stat \-\-time 2000 \-e cycles \-a\fR
+.RE
+.PP
+\-\-metric\-only
+.RS 4
+仅打印计算出的指标，并将它们打印在同一行内，
+不显示任何原始值。不支持与 \-\-per\-thread 一起使用。
+.RE
+.PP
+\-\-per\-socket
+.RS 4
+在系统范围测量模式下，按处理器插槽聚合计数。
+这一模式有助于检测插槽之间的不均衡。
+要启用这一模式，需在 \-a（系统范围）之外再使用 \-\-per\-socket。
+输出包括插槽编号以及该插槽上在线处理器的数量，
+有助于评估聚合的程度。
+.RE
+.PP
+\-\-per\-die
+.RS 4
+在系统范围测量模式下，按处理器晶粒（die）聚合计数。
+这一模式有助于检测晶粒之间的不均衡。
+要启用这一模式，需在 \-a（系统范围）之外再使用 \-\-per\-die。
+输出包括晶粒编号以及该晶粒上在线处理器的数量，
+有助于评估聚合的程度。
+.RE
+.PP
+\-\-per\-cluster
+.RS 4
+在系统范围测量模式下，按处理器簇聚合计数。
+这一模式有助于检测簇之间的不均衡。
+要启用这一模式，需在 \-a（系统范围）之外再使用 \-\-per\-cluster。
+输出包括簇编号以及该簇上在线处理器的数量，
+有助于评估聚合的程度。
+簇 ID 及相关 CPU 的信息可从
+/sys/devices/system/cpu/cpuX/topology/cluster_{id, cpus} 获取。
+.RE
+.PP
+\-\-per\-cache
+.RS 4
+在系统范围测量模式下，按缓存实例聚合计数。
+默认情况下，按系统中索引最高的缓存级别进行聚合。
+要指定某一级别，可在本选项旁以 [Ll][1\-9][0\-9]* 的格式写明缓存级别。
+例如，使用选项 "\-\-per\-cache=l3" 或 "\-\-per\-cache=L3"，
+将按系统中的第 3 级缓存边界聚合信息。
+.RE
+.PP
+\-\-per\-core
+.RS 4
+在系统范围测量模式下，按物理处理器聚合计数。
+这一模式有助于检测物理核心之间的不均衡。
+要启用这一模式，需在 \-a（系统范围）之外再使用 \-\-per\-core。
+输出包括核心编号以及该物理处理器上在线逻辑处理器的数量。
+.RE
+.PP
+\-\-per\-thread
+.RS 4
+在监控线程（\-t 选项）或进程（\-p 选项）时，
+按被监控的线程聚合计数。
+.RE
+.PP
+\-\-per\-node
+.RS 4
+在系统范围测量模式下，按 NUMA 节点聚合计数。
+这一模式有助于检测 NUMA 节点之间的不均衡。
+要启用这一模式，需在 \-a（系统范围）之外再使用 \-\-per\-node。
+.RE
+.PP
+\-D msecs, \-\-delay msecs
+.RS 4
+程序启动后，等待 msecs 毫秒再开始测量
+（\-1 表示以事件禁用状态启动）。
+这有助于滤除程序的启动阶段，该阶段往往与后续阶段差异很大。
+.RE
+.PP
+\-T, \-\-transaction
+.RS 4
+如果支持，打印事务执行的统计信息。
+.RE
+.PP
+\-\-metric\-no\-group
+.RS 4
+默认情况下，用于计算指标的事件会被放入弱组（weak group）中。
+该组试图强制这些事件要么全部被调度，要么全部不被调度。
+\-\-metric\-no\-group 选项将事件置于组外，
+可能提高事件被调度的机会，从而提高准确性。
+然而，由于事件可能不再被同时调度，
+每周期指令数之类指标的准确性可能降低，
+因为两个指标可能不再在同一时间被测量。
+.RE
+.PP
+\-\-metric\-no\-merge
+.RS 4
+默认情况下，如果一个组包含了另一个组所需的全部事件，
+不同弱组中的指标事件可以共享。
+在这种情况下，其中一个组会被消除，
+从而减少事件多路复用，并使某些指标组之和达到 100%。
+共享组的缺点是该组可能需要多路复用，
+于是本无需多路复用的小指标组的准确性会降低。
+本选项禁止事件合并逻辑在组之间共享事件，
+在这种情况下可用来提高准确性。
+.RE
+.PP
+\-\-metric\-no\-threshold
+.RS 4
+指标阈值可能增加计算指标是否超出其阈值表达式所需的事件数量。
+这可能并不理想，例如这些事件会引入多路复用。
+本选项禁用为指标添加阈值表达式事件。
+不过，如果已有足够的事件来计算阈值，
+阈值仍会被计算，并用于为指标的计算值着色。
+.RE
+.PP
+\-\-quiet
+.RS 4
+不打印输出、警告或消息。
+这与下文的 perf stat record 配合使用时很有用，
+可以只将数据写入 perf\&.data 文件。
+.RE
+.PP
+\-\-no\-affinity
+.RS 4
+在遍历 CPU 时不改变调度器的 CPU 亲和性。
+这会禁用一项旨在减少处理器间中断的优化。
+.RE
+.SH "stat record"
+.sp
+将 stat 数据存入 perf 数据文件。
+.PP
+\-o file, \-\-output file
+.RS 4
+输出文件名。
+.RE
+.SH "stat report"
+.sp
+从 perf 数据文件中读取并报告 stat 数据。
+.PP
+\-i file, \-\-input file
+.RS 4
+输入文件名。
+.RE
+.PP
+\-\-per\-socket
+.RS 4
+在系统范围测量模式下，按处理器插槽聚合计数。
+.RE
+.PP
+\-\-per\-die
+.RS 4
+在系统范围测量模式下，按处理器晶粒（die）聚合计数。
+.RE
+.PP
+\-\-per\-cluster
+.RS 4
+在系统范围测量模式下，按处理器簇聚合计数。
+.RE
+.PP
+\-\-per\-cache
+.RS 4
+在系统范围测量模式下，按缓存实例聚合计数。
+默认情况下，按系统中索引最高的缓存级别进行聚合。
+要指定某一级别，可在本选项旁以 [Ll][1\-9][0\-9]* 的格式写明缓存级别。
+例如，使用选项 "\-\-per\-cache=l3" 或 "\-\-per\-cache=L3"，
+将按系统中的第 3 级缓存边界聚合信息。
+.RE
+.PP
+\-\-per\-core
+.RS 4
+在系统范围测量模式下，按物理处理器聚合计数。
+.RE
+.PP
+\-M, \-\-metrics
+.RS 4
+打印以逗号分隔的列表中指定的指标或指标组。
+对于指标组，组内的全部指标都会被加入。
+指标所需的事件会自动被测量。
+可用的指标和指标组见 perf list 的输出。
+.sp
+当指标有阈值信息时，红色表示指标已超出阈值，
+绿色表示尚未超出。默认颜色表示没有阈值信息，
+或阈值无法计算。
+.RE
+.PP
+\-A, \-\-no\-aggr, \-\-no\-merge
+.RS 4
+不要跨被监控的 CPU 或 PMU 聚合/合并计数。
+.RE
+.sp
+当单个事件规格创建出多个事件时，
+stat 默认会聚合事件计数，并将结果显示在同一行中。
+本选项禁用这一行为，改为显示各个单独的事件及其计数。
+.sp
+单个事件规格在以下情况下会创建出多个事件：
+.sp
+.RS 4
+.IP "  1." 4.2
+未请求 PID 监控，且系统有多个 CPU。
+例如，一个有 8 个 SMT 线程的系统会在每个线程上打开一个事件，
+并跨这些线程进行聚合。
+.RE
+.sp
+.RS 4
+.IP "  2." 4.2
+PMU 名称使用了前缀或 glob 通配符匹配。
+例如，多个内存控制器 PMU 可能同时存在，
+其名称通常带有 _0、_1 等后缀。
+默认情况下，如果 PMU 以不带后缀的名称指定，
+如使用 uncore_imc 而非 uncore_imc_0，
+各事件计数会被全部合并。
+.RE
+.sp
+.RS 4
+.IP "  3." 4.2
+使用了别名，这些别名在 perf list 中紧列在内核 PMU 事件之后。
+.RE
+.PP
+\-\-hybrid\-merge
+.RS 4
+合并所有核心 PMU 的核心事件计数。
+在混合架构或 big\&.LITTLE 系统中，
+默认情况下每个核心 PMU 会分别报告其计数。
+本选项强制合并核心 PMU 的计数，
+使行为更接近系统中只有单一 CPU 类型的情形。
+.RE
+.PP
+\-\-topdown
+.RS 4
+打印 CPU 支持的自顶向下（top\-down）指标。
+对于受 CPU 限制的工作负载，
+这可以把消耗的周期分解为前端受限、后端受限、
+推测错误和退役，从而确定 CPU 流水线中的瓶颈。
+.RE
+.RE
+.sp
+前端受限表示 CPU 无法足够快地取指和译码指令。
+后端受限表示计算或内存访问是瓶颈。
+推测错误表示 CPU 因分支预测错误及类似问题浪费了周期。
+退役表示 CPU 在没有明显瓶颈的情况下完成了计算。
+只有当工作负载确实受 CPU 限制、而非受其他因素限制时，
+该瓶颈才是真正的瓶颈。
+.sp
+为获得最佳结果，通常最好与 \-I 1000 之类的间隔模式一起使用，
+因为工作负载的瓶颈可能经常变化。
+.sp
+这会启用 \-\-metric\-only，除非用 \-\-no\-metric\-only 覆盖。
+.sp
+以下限制仅适用于较旧的 Intel CPU 和 Atom；
+在较新的 CPU（IceLake 及以后）上，
+TopDown 可以针对任意线程采集：
+.sp
+自顶向下指标按核心而非按 CPU 线程采集。
+按核心模式会自动启用，并且需要 \-a（全局监控），
+这要求 root 权限或 perf\&.perf_event_paranoid=\-1。
+.sp
+Topdown 使用整个性能监控单元（PMU），
+为获得最佳结果，需要以 root 身份禁用 NMI 看门狗：
+echo 0 > /proc/sys/kernel/nmi_watchdog。
+否则，在阶段不断变化的工作负载上，瓶颈结果可能不一致。
+.sp
+要解释结果，通常需要知道工作负载运行在哪些 CPU 上。
+如有需要，可用 taskset 强制指定 CPU。
+.PP
+\-\-record\-tpebs
+.RS 4
+在 Intel TPEBS retire_latency 事件上启用自动采样
+（带 :R 修饰符的事件）。
+不使用本选项时，perf 不会在运行时捕获动态的 retire_latency。
+目前，未设置本选项时，retire_latency 事件会被赋予零值。
+TPEBS 硬件特性始于 Intel Granite Rapids 微架构。
+本选项仅存在于 X86_64 上，
+并且仅在具有 TPEBS 特性的 Intel 平台上有意义。
+.RE
+.PP
+\-\-tpebs\-mode=[mean|min|max|last]
+.RS 4
+设置退役延迟事件的采样时间如何合并。
+默认值 "mean" 给出退役延迟的平均值。
+"min" 或 "max" 分别给出最小或最大的退役延迟时间。
+"last" 使用最后一个退役延迟样本的时间。
+.RE
+.PP
+\-\-td\-level
+.RS 4
+打印与输入级别相等的自顶向下统计信息。
+它允许用户打印感兴趣的自顶向下指标级别，
+而非第 1 级自顶向下指标。
+.RE
+.sp
+级别越高，采集的指标越多、使用的计数器越多，
+准确性也就越低。
+按照约定，可在指标后附加 \fI_group\fR 来考察该指标，
+与采集某一级别的全部指标相比，这样会提高准确性。
+例如，第 1 级分析可能突出显示 \fItma_frontend_bound\fR。
+可用 \fItma_frontend_bound_group\fR 深入考察该指标，
+命令如 \fIperf stat \-M tma_frontend_bound_group\&...\fR。
+.sp
+如果输入高于所支持的最大级别，则报错退出。
+.PP
+\-\-smi\-cost
+.RS 4
+如果支持 msr/aperf/ 和 msr/smi/ 事件，测量 SMI 的代价。
+.RE
+.sp
+测量期间，/sys/device/cpu/freeze_on_smi 会被设置为
+在 SMI 时冻结核心计数器。
+aperf 计数器不受该设置影响。
+SMI 的代价可用（aperf \- 非暂停核心周期数）来测量。
+.sp
+实际上，SMI 周期所占百分比对面向性能的分析非常有用。
+默认会应用 \-\-metric_only。
+输出为 SMI 周期百分比，等于
+（aperf \- 非暂停核心周期数）/ aperf
+.sp
+想要获得实际数值的用户可使用 \-\-no\-metric\-only。
+.PP
+\-\-all\-kernel
+.RS 4
+将所有使用的事件配置为在内核空间运行。
+.RE
+.PP
+\-\-all\-user
+.RS 4
+将所有使用的事件配置为在用户空间运行。
+.RE
+.PP
+\-\-percore\-show\-thread
+.RS 4
+事件修饰符 "percore" 已支持将一个核心内所有硬件线程的事件计数求和，
+并按核心显示计数。
+.RE
+.sp
+本选项与事件修饰符 "percore" 一起启用时，
+同样将一个核心内所有硬件线程的事件计数求和，
+但按硬件线程显示求和后的计数。
+这本质上是 any 位的替代方案，便于后处理。
+.PP
+\-\-summary
+.RS 4
+打印间隔模式（\-I）的汇总。
+.RE
+.PP
+\-\-no\-csv\-summary
+.RS 4
+不要为 CSV 汇总输出在第一列打印 \fIsummary\fR。
+本选项必须与 \-x 和 \-\-summary 一起使用。
+.RE
+.sp
+可在 perf config 中通过设置变量 \fIstat\&.no\-csv\-summary\fR 来启用本选项。
+.sp
+$ perf config stat\&.no\-csv\-summary=true
+.PP
+\-\-cputype
+.RS 4
+在混合平台上，仅在指定类型的 CPU 上启用事件
+（例如 core 或 atom）
+.RE
+.SH "示例"
+.sp
+$ perf stat \-\- make
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Performance counter stats for \*(Aqmake\*(Aq:
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+   83723\&.452481      task\-clock:u (msec)       #    1\&.004 CPUs utilized
+              0      context\-switches:u        #    0\&.000 K/sec
+              0      cpu\-migrations:u          #    0\&.000 K/sec
+      3,228,188      page\-faults:u             #    0\&.039 M/sec
+229,570,665,834      cycles:u                  #    2\&.742 GHz
+313,163,853,778      instructions:u            #    1\&.36  insn per cycle
+ 69,704,684,856      branches:u                #  832\&.559 M/sec
+  2,078,861,393      branch\-misses:u           #    2\&.98% of all branches
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+83\&.409183620 seconds time elapsed
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+74\&.684747000 seconds user
+ 8\&.739217000 seconds sys
+.fi
+.if n \{\
+.RE
+.\}
+.SH "计时"
+.sp
+如上例所示，我们可以显示 3 种计时。
+我们始终显示计数器处于启用/存活状态的时间：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+83\&.409183620 seconds time elapsed
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+对于工作负载会话，我们还会显示工作负载在用户态/系统态花费的时间：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+74\&.684747000 seconds user
+ 8\&.739217000 seconds sys
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+这些时间与 \fItime\fR 工具显示的时间完全相同。
+.SH "CSV 格式"
+.sp
+使用 \-x 时，perf stat 能够输出一种不完全是 CSV 格式的输出。
+输出中的逗号不会被放入 "" 中。
+为便于解析，建议改用其他字符，例如 \-x \e;
+.sp
+各字段的顺序如下：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+可选的微秒时间戳，以秒的小数形式给出（使用 \-I xxx 时）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+可选的 CPU、核心或插槽标识符
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+可选的已聚合逻辑 CPU 数量
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+计数器值
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+计数器值的单位，或为空
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+事件名称
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+计数器的运行时间
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+计数器运行时间占测量时间的百分比
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+可选的方差（用 \-r 收集多个值时给出）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+可选的指标值
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+可选的指标单位
+.RE
+.sp
+还可能打印其他指标，此时前面的字段全部为空\&。
+.SH "Intel 混合架构支持"
+.sp
+perf 工具对 Intel 混合架构事件的支持\&。
+.sp
+某些 Intel 平台（例如 AlderLake）属于混合架构平台，
+由 atom CPU 和 core CPU 组成\&。每种 CPU 都有各自的事件列表\&。
+一部分事件在 core CPU 上可用，一部分事件在 atom CPU 上可用，
+还有一部分事件在两者上都可用\&。
+.sp
+内核通过 sysfs 导出两个新的 CPU PMU：
+/sys/bus/event_source/devices/cpu_core /sys/bus/event_source/devices/cpu_atom
+.sp
+\fIcpus\fR 文件创建在这些目录下\&。例如，
+.sp
+cat /sys/bus/event_source/devices/cpu_core/cpus 0\-15
+.sp
+cat /sys/bus/event_source/devices/cpu_atom/cpus 16\-23
+.sp
+这表示 cpu0\-cpu15 是 core CPU，cpu16\-cpu23 是 atom CPU\&。
+.sp
+和以前一样，用 perf\-list 列出符号事件\&。
+.sp
+perf list
+.sp
+inst_retired\&.any [Fixed Counter: Counts the number of instructions retired\&. Unit: cpu_atom] inst_retired\&.any [Number of instructions retired\&. Fixed Counter \- architectural event\&. Unit: cpu_core]
+.sp
+简短描述中增加了 \fIUnit: xxx\fR，用来指明该事件属于哪个 PMU\&。
+同名但属于不同 PMU 的事件可以同时支持\&。
+.sp
+为特定 PMU 启用混合架构事件
+.sp
+要启用仅 core 可用或仅 atom 可用的事件，支持以下语法：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        cpu_core/<event name>/
+or
+        cpu_atom/<event name>/
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+例如，在 core CPU 上统计 \fIcycles\fR 事件\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf stat \-e cpu_core/cycles/
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+为一个硬件事件自动创建两个事件
+.sp
+创建一个事件时，如果该事件在 atom 和 core 上都可用，
+会自动创建两个事件\&。一个对应 atom，另一个对应 core\&。
+大多数硬件事件和缓存事件在 cpu_core 与 cpu_atom 上都可用\&。
+.sp
+硬件事件有预定义的配置（例如 cycles 为 0）\&。
+但在混合架构平台上，内核需要知道事件来自何处（atom 还是 core）\&。
+原有的 perf 事件类型 PERF_TYPE_HARDWARE 无法携带 PMU 信息\&。
+因此该类型现已扩展为可感知 PMU 的类型\&。
+PMU 类型 ID 存储在 attr\&.config[63:32]\&。
+.sp
+PMU 类型 ID 从 sysfs 获取\&。
+/sys/bus/event_source/devices/cpu_atom/type /sys/bus/event_source/devices/cpu_core/type
+.sp
+PERF_TYPE_HARDWARE 新的 attr\&.config 布局：
+.sp
+PERF_TYPE_HARDWARE: 0xEEEEEEEE000000AA AA: hardware event ID EEEEEEEE: PMU type ID
+.sp
+缓存事件类似\&。PERF_TYPE_HW_CACHE 类型也已扩展为可感知 PMU 的类型\&。
+PMU 类型 ID 存储在 attr\&.config[63:32]\&。
+.sp
+PERF_TYPE_HW_CACHE 新的 attr\&.config 布局：
+.sp
+PERF_TYPE_HW_CACHE: 0xEEEEEEEE00DDCCBB BB: hardware cache ID CC: hardware cache op ID DD: hardware cache op result ID EEEEEEEE: PMU type ID
+.sp
+启用未指定 PMU 的硬件事件时（例如 perf stat \-e cycles \-a，
+本例使用系统范围统计），会自动创建两个事件\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+perf_event_attr:
+  size                             120
+  config                           0x400000000
+  sample_type                      IDENTIFIER
+  read_format                      TOTAL_TIME_ENABLED|TOTAL_TIME_RUNNING
+  disabled                         1
+  inherit                          1
+  exclude_guest                    1
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+以及
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+perf_event_attr:
+  size                             120
+  config                           0x800000000
+  sample_type                      IDENTIFIER
+  read_format                      TOTAL_TIME_ENABLED|TOTAL_TIME_RUNNING
+  disabled                         1
+  inherit                          1
+  exclude_guest                    1
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+类型 0 是 PERF_TYPE_HARDWARE。0x400000000 中的 0x4 表示它是
+cpu_core pmu；0x800000000 中的 0x8 表示它是 cpu_atom pmu
+（atom pmu 的类型 ID 是随机的）。
+.sp
+内核在 cpu0\-cpu15（core cpu）上创建 \fIcycles\fR
+（0x400000000），并在 cpu16\-cpu23（atom cpu）上创建
+\fIcycles\fR（0x800000000）。
+.sp
+对于 perf\-stat 的结果，它会显示两个事件：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Performance counter stats for \*(Aqsystem wide\*(Aq:
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+6,744,979      cpu_core/cycles/
+1,965,552      cpu_atom/cycles/
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+第一个 \fIcycles\fR 是 core 事件，第二个 \fIcycles\fR 是
+atom 事件。
+.sp
+线程模式示例：
+.sp
+perf\-stat 会报告混合事件按比例缩放后的计数，
+并显示一个百分比。该百分比是事件的运行时间
+与启用时间之比。
+.sp
+举例来说，\fItriad_loop\fR 运行在 cpu16（atom 核心）上，
+可以看到 core cycles 的缩放值为 160,444,092，
+百分比为 0\&.47%。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf stat \-e cycles \-\- taskset \-c 16 \&./triad_loop
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+与前面一样，会创建两个事件。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+perf_event_attr:
+  size                             120
+  config                           0x400000000
+  sample_type                      IDENTIFIER
+  read_format                      TOTAL_TIME_ENABLED|TOTAL_TIME_RUNNING
+  disabled                         1
+  inherit                          1
+  enable_on_exec                   1
+  exclude_guest                    1
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+以及
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+\&.ft C
+perf_event_attr:
+  size                             120
+  config                           0x800000000
+  sample_type                      IDENTIFIER
+  read_format                      TOTAL_TIME_ENABLED|TOTAL_TIME_RUNNING
+  disabled                         1
+  inherit                          1
+  enable_on_exec                   1
+  exclude_guest                    1
+\&.ft
+
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Performance counter stats for \*(Aqtaskset \-c 16 \&./triad_loop\*(Aq:
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+233,066,666      cpu_core/cycles/                                              (0\&.43%)
+604,097,080      cpu_atom/cycles/                                              (99\&.57%)
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+\fBperf\-record\fR：
+.sp
+如果 perf record 中没有指定 \fI\-e\fR，
+在混合平台上，它会创建两个默认的 \fIcycles\fR 事件
+并加入事件列表：一个用于 core，另一个用于 atom。
+.sp
+\fBperf\-stat\fR：
+.sp
+如果 perf stat 中没有指定 \fI\-e\fR，在混合平台上，
+除了软件事件之外，还会按顺序创建以下事件
+并加入事件列表：
+.sp
+cpu_core/cycles/, cpu_atom/cycles/, cpu_core/instructions/,
+cpu_atom/instructions/, cpu_core/branches/, cpu_atom/branches/,
+cpu_core/branch\-misses/, cpu_atom/branch\-misses/
+.sp
+当然，perf\-stat 和 perf\-record 都支持
+用指定的 pmu 启用混合事件。
+.sp
+例如：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf stat \-e cpu_core/cycles/
+perf stat \-e cpu_atom/cycles/
+perf stat \-e cpu_core/r1a/
+perf stat \-e cpu_atom/L1\-icache\-loads/
+perf stat \-e cpu_core/cycles/,cpu_atom/instructions/
+perf stat \-e \fI{cpu_core/cycles/,cpu_core/instructions/}\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+但是 \fI{cpu_core/cycles/,cpu_atom/instructions/}\fR
+会返回警告并禁用分组，因为组内的 pmu 不匹配
+（cpu_core 与 cpu_atom）。
+.SH "JSON 格式"
+.sp
+使用 \-j 时，perf stat 可以输出 JSON 格式的结果，
+便于解析。
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBinterval\fR：可选的时间戳，以秒的小数表示（配合 \-I）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+可选的聚合选项：
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBcore\fR：core 标识符（配合 \-\-per\-core）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBdie\fR：die 标识符（配合 \-\-per\-die）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBsocket\fR：socket 标识符（配合 \-\-per\-socket）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBnode\fR：node 标识符（配合 \-\-per\-node）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBthread\fR：thread 标识符（配合 \-\-per\-thread）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBcounters\fR：聚合的 PMU 计数器数量
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBcounter\-value\fR：计数器值
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBunit\fR：计数器值的单位，或为空
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBevent\fR：事件名
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBvariance\fR：可选的方差（收集多个值时，配合 \-r）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBevent\-runtime\fR：事件的运行时间
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBpcnt\-running\fR：事件处于运行状态的时间百分比
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBmetric\-value\fR：可选的指标值
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBmetric\-unit\fR：可选的指标单位
+.RE
+.SH "参见"
+.sp
+\fBperf-top\fR(1)、\fBperf-list\fR(1)。
