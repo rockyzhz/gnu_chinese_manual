@@ -1,0 +1,952 @@
+.ll 140
+.TH EBTABLES-NFT "9" "December 2011" "iptables 1.8.11" "系统管理命令"
+.\"
+.\" Man page written by Bart De Schuymer <bdschuym@pandora.be>
+.\" It is based on the iptables man page.
+.\"
+.\" The man page was edited, February 25th 2003, by
+.\"      Greg Morgan <" dr_kludge_at_users_sourceforge_net >
+.\"
+.\" Iptables page by Herve Eychenne March 2000.
+.\"
+.\"     This program is free software; you can redistribute it and/or modify
+.\"     it under the terms of the GNU General Public License as published by
+.\"     the Free Software Foundation; either version 2 of the License, or
+.\"     (at your option) any later version.
+.\"
+.\"     This program is distributed in the hope that it will be useful,
+.\"     but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\"     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+.\"     GNU General Public License for more details.
+.\"
+.\"     You should have received a copy of the GNU General Public License
+.\"     along with this program; if not, write to the Free Software
+.\"     Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+.\"
+.SH "名称"
+ebtables-nft \- 基于 nft 的以太网桥帧表管理工具
+.SH "概要"
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-[ACDI]\fR \fI链\fR \fI规则说明\fR [\fI匹配扩展\fR] [\fI监视器扩展\fR] \fI目标\fR
+.br
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-P\fR \fI链\fR \fBACCEPT\fR | \fBDROP\fR | \fBRETURN\fR
+.br
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-F\fR [\fI链\fR]
+.br
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-Z\fR [\fI链\fR]
+.br
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-L\fR [\fB\-Z\fR] [\fI链\fR] [[\fB\-\-Ln\fR] | [\fB\-\-Lx\fR]] [\fB\-\-Lc\fR] [\fB\-\-Lmac2\fR]
+.br
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-N\fR \fI链\fR [\fB\-P ACCEPT\fR | \fBDROP\fR | \fBRETURN\fR]
+.br
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-X\fR [\fI链\fR]
+.br
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-E\fR \fI旧链名\fR \fI新链名\fR
+.br
+\fBebtables-nft\fR [\fB\-t\fR \fI表\fR] \fB\-\-init-table\fR
+.SH "描述"
+\fBebtables-nft\fR 是一个应用程序，
+用于设置和维护 Linux 内核中检查以太网帧的规则表。
+它与 \fBiptables\fR 应用程序类似，
+但由于以太网协议比 IP 协议简单得多，
+使用起来也就不那么复杂。
+.SS "链"
+Linux 内核中有三张带内置链的 ebtables 表。
+这些表把功能划分为不同的规则集合，
+每个规则集合称为一条链。
+每条链都是一个有序的规则列表，
+其中的规则可以与以太网帧匹配。
+若某条规则匹配了以太网帧，
+处理说明就会指出该如何处理这个匹配的帧。
+这个处理说明称为“目标”。
+不过，若帧与链中的当前规则不匹配，
+就会检查链中的下一条规则，依此类推。
+用户可以创建新的用户自定义链，
+并把它用作某条规则的“目标”。
+用户自定义链既能避免线性遍历全部规则，
+从而提高性能，
+也对把过滤规则组织成条理清楚、
+易于维护的规则集合至关重要。
+.SS "目标"
+一条防火墙规则规定了以太网帧的匹配条件，
+以及称为目标的帧处理说明。
+当帧与规则匹配时，
+内核接下来执行的操作由目标指定。
+目标可以取以下值之一：
+\fBACCEPT\fR、\fBDROP\fR、\fBCONTINUE\fR、
+\fBRETURN\fR、某个“扩展”（见下文），
+或者跳转到一条用户自定义链。
+.PP
+\fBACCEPT\fR 表示让帧通过；
+\fBDROP\fR 表示丢弃帧。
+但在 \fBBROUTING\fR 链中，
+\fBACCEPT\fR 和 \fBDROP\fR 目标有不同的含义
+（见 \fB\-t\fR 选项的说明）。
+\fBCONTINUE\fR 表示继续检查下一条规则。
+例如，这可以用来统计有多少帧经过链中的某一点，
+记录这些帧，或者对同一帧应用多个目标。
+\fBRETURN\fR 表示停止遍历本链，
+并回到上一条（调用本链的）链的下一条规则继续。
+扩展目标请参阅本手册页的“目标扩展”一节。
+.SS "表"
+如前所述，表名是 \fBfilter\fR、\fBnat\fR 和 \fBbroute\fR。
+其中 filter 表是命令默认操作的表。
+若要处理 filter 之外的表，
+必须给出 \fB\-t\fR 参数。
+此外，若使用 \fB\-t\fR 参数，
+它必须是 ebtables-nft 命令行上的第一个参数。
+.TP
+\fB\-t, \-\-table\fR
+.br
+\fBfilter\fR 是默认表，包含三条内置链：
+\fBINPUT\fR（发往网桥自身的帧，
+以 MAC 目标地址的层次判断）、
+\fBOUTPUT\fR（本地生成或经桥接路由的帧）和
+\fBFORWARD\fR（由网桥转发的帧）。
+.br
+.br
+\fBnat\fR 主要用于改变 MAC 地址，包含三条内置链：
+\fBPREROUTING\fR（帧一进来就加以修改）、
+\fBOUTPUT\fR（在本地生成或经桥接路由的帧被桥接之前加以修改）和
+\fBPOSTROUTING\fR（帧即将发出时加以修改）。
+关于 PREROUTING 和 POSTROUTING 这两个链名，
+需要说明一句：更准确的名称本应是
+PREFORWARDING 和 POSTFORWARDING，
+但对熟悉 iptables 的人来说，
+使用相同名称更容易理解。
+请注意，若不喜欢默认名称，
+可以用 \fB\-E\fR 改名。
+.br
+.br
+\fBbroute\fR 用于构造桥接路由器，
+它有一条内置链：\fBBROUTING\fR。
+在 broute 表中，\fBDROP\fR 和 \fBACCEPT\fR 目标有特殊含义
+（使用这些名称是为了与 ebtables-legacy 兼容）：
+\fBDROP\fR 实际上表示帧应被路由，
+\fBACCEPT\fR 表示帧应被桥接。
+\fBBROUTING\fR 链的遍历发生得很早。
+通常这些帧会被桥接，
+但可以在这里作出不同的决定。
+.SH "ebtables 命令行参数"
+在开头的 ebtables-nft \fB\-t\fR \fI表\fR 命令行参数之后，
+其余参数可以分为几组：
+命令、其他命令、规则说明、匹配扩展、
+监视器扩展和目标扩展。
+.SS "命令"
+ebtables 命令参数指定要对 \fB\-t\fR 参数所定义的表执行的操作。
+若不用 \fB\-t\fR 参数指定表，
+命令就作用于默认的 filter 表。
+命令行上一次只能使用一个命令，
+但 \fB\-L\fR 与 \fB\-Z\fR 组合、
+或 \fB\-N\fR 与 \fB\-P\fR 组合时例外。
+.TP
+\fB\-A, \-\-append\fR
+把一条规则追加到所选链的末尾。
+.TP
+\fB\-D, \-\-delete\fR
+从所选链中删除指定的规则。
+该命令有两种用法。
+第一种是在 \fB\-D\fR 之后直接给出
+要删除的规则编号区间。
+语法为 \fIstart_nr\fP[\fI:end_nr\fP]
+（可用 \fB\-L \-\-Ln\fR 列出规则及其编号）。
+省略 \fIend_nr\fP 时，
+从 \fIstart_nr\fP 开始的全部规则都会被删除。
+可以使用负数，
+负数的详细说明见 \fB\-I\fR 命令。
+第二种用法是按规则当初添加时的完整形式给出该规则。
+此时只删除遇到的第一条相同规则，
+也就是匹配规则中（正）编号最小的那条。
+.TP
+\fB\-C, \-\-change-counters\fR
+改变所选链中指定规则的计数器。
+该命令有两种用法。
+第一种是在 \fB\-C\fR 之后直接给出
+要修改计数器的规则编号区间。
+语法为 \fIstart_nr\fP[\fI:end_nr\fP]
+（可用 \fB\-L \-\-Ln\fR 列出规则及其编号），
+细节与 \fB\-D\fR 命令相同。
+第二种用法是按规则当初添加时的完整形式给出该规则。
+此时只改变遇到的第一条相同规则的计数器，
+也就是匹配规则中（正）编号最小的那条。
+第一种用法中，计数器直接跟在区间说明之后；
+第二种用法中，计数器直接跟在 \fB\-C\fR 之后。
+先指定包计数器，再指定字节计数器。
+若指定的计数器以 \&'+\&' 开头，
+该值会加到相应的当前计数器值上；
+若以 \&'-\&' 开头，
+该值会从相应的当前计数器值中减去。
+这里不做边界检查。
+若计数器不以 \&'+\&' 或 \&'-\&' 开头，
+当前计数器就被设为指定的值。
+.TP
+\fB\-I, \-\-insert\fR
+把指定的规则按给定规则号插入所选链。
+未指定规则号时，规则插入链首。
+若当前规则数为 \fIN\fP，
+可指定的编号范围是 \fI\-N\fP 到 \fIN+1\fP。
+对正数 \fIi\fP 而言，
+\fIi\fP 与 \fIi\-N\-1\fP 表示链中同一个插入位置。
+规则号 0 表示链中最后一条规则之后的位置，
+因此使用这个编号等同于使用 \fB\-A\fR 命令。
+严格小于 0 的规则号在需要向一条链插入多条规则时很有用。
+.TP
+\fB\-P, \-\-policy\fR
+把链的策略设为给定目标。
+策略可以是 \fBACCEPT\fR、\fBDROP\fR 或 \fBRETURN\fR。
+.TP
+\fB\-F, \-\-flush\fR
+清空所选链。
+未选定链时，清空全部链。
+不过，清空链不会改变链的策略。
+.TP
+\fB\-Z, \-\-zero\fR
+把所选链的计数器清零。
+未选定链时，全部计数器都清零。
+\fB\-Z\fR 命令可以与 \fB\-L\fR 命令一起使用。
+两者以这种方式同时使用时，
+规则计数器会先打印到屏幕上，再被清零。
+.TP
+\fB\-L, \-\-list\fR
+列出所选链中的全部规则。
+未选定链时，列出全部链。
+.br
+以下选项改变 \fB\-L\fR 命令的输出。
+.br
+\fB\-\-Ln\fR
+.br
+在每条规则前加上规则号。
+该选项与 \fB\-\-Lx\fR 选项不兼容。
+.br
+\fB\-\-Lc\fR
+.br
+在 \fB\-L\fR 命令显示的每条规则末尾显示计数器。
+显示的计数器包括帧计数器（pcnt）和字节计数器（bcnt）。
+帧计数器表示有多少帧匹配了该规则，
+字节计数器表示这些匹配帧的大小总和。
+把该选项与 \fB\-\-Lx\fR 选项组合使用时，
+计数器会以 \fB\-c\fR \fIpcnt bcnt\fR 的选项格式写出。
+.br
+\fB\-\-Lx\fR
+.br
+改变输出，使其产生一组 ebtables 命令，
+用以构造所指定链的内容。
+未指定链时，给出的 ebtables 命令用以构造整张表的内容，
+其中包括创建用户自定义链的命令（如有）。
+这组命令可以用于 ebtables 启动或重载脚本，
+例如在系统启动时使用。
+\fB\-\-Lx\fR 选项与 \fB\-\-Ln\fR 列出选项不兼容。
+把 \fB\-\-Lx\fR 选项与 \fB\-\-Lc\fR 选项一起使用时，
+计数器会以 \fB\-c\fR \fIpcnt bcnt\fR 的选项格式写出。
+.br
+\fB\-\-Lmac2\fR
+.br
+以相同长度显示全部 MAC 地址，
+必要时补前导零。
+默认表示法会省略地址中的前导零。
+.TP
+\fB\-N, \-\-new-chain\fR
+按给定名称创建一条新的用户自定义链。
+用户自定义链的数量仅受可用链名数量的限制。
+用户自定义链名的最大长度为 31 个字符。
+用户自定义链的标准策略是 ACCEPT。
+把 \fB\-P\fR 命令与 \fB\-N\fR 命令一起使用，
+可以把新链的策略初始化为另一个标准目标。
+在这种情况下，\fB\-P\fR 命令不必再指定链名。
+.TP
+\fB\-X, \-\-delete-chain\fR
+删除指定的用户自定义链。
+该链不能再有任何引用（跳转），
+否则 ebtables-nft 会拒绝删除。
+未指定链时，
+删除全部未被引用的用户自定义链。
+.TP
+\fB\-E, \-\-rename-chain\fR
+把指定链重命名为新名称。
+除了重命名用户自定义链，
+也可以把标准链改成自己喜欢的名称。
+例如，若比起 PREROUTING 更喜欢 PREFORWARDING，
+就可以用 \fB\-E\fR 命令重命名 PREROUTING 链。
+若以这种方式重命名了某个标准 ebtables 链名，
+在 ebtables 邮件列表发帖提问时请务必说明这一事实；
+在帖子中使用标准名称会更明智。
+以这种方式重命名标准 ebtables 链，
+对 ebtables 内核表的结构或功能没有影响。
+.TP
+\fB\-\-init-table\fR
+用初始表数据替换当前表数据。
+.SS "其他命令"
+.TP
+\fB\-v, \-\-verbose\fR
+详细模式。
+用于追加、插入、删除和替换时，
+会打印有关规则的详细信息。
+\fB\-v\fR 可以多次指定，
+以便可能输出更详细的调试信息。
+.TP
+\fB\-V, \-\-version\fR
+显示 ebtables 用户空间程序的版本。
+.TP
+\fB\-h, \-\-help\fR [\fI模块名列表\fP]
+给出命令语法的简要说明。
+这里也可以指定扩展名，
+ebtables-nft 会尝试输出这些扩展的帮助。
+例如：\fIebtables-nft \-h snat log ip arp\fP。
+指定 \fIlist_extensions\fP 可以列出
+用户空间工具支持的全部扩展。
+.TP
+\fB\-j, \-\-jump\fR \fI目标\fP
+规则的目标，取以下值之一：
+\fBACCEPT\fR、\fBDROP\fR、\fBCONTINUE\fR、
+\fBRETURN\fR、某个目标扩展（见“目标扩展”），
+或者一条用户自定义链的名称。
+.TP
+\fB\-M, \-\-modprobe\fR \fI程序\fP
+与内核通信时，使用该 \fI程序\fP
+尝试自动加载缺失的内核模块。
+.TP
+\fB\-\-concurrent\fR
+该选项会使用文件锁，
+以支持并发脚本更新 ebtables 内核表。
+不过 \fBebtables-nft\fR 不需要它，因此会被忽略。
+.SS "规则说明"
+以下命令行参数构成规则说明
+（用于添加和删除命令）。
+在说明前加上 \&'!\&' 选项，
+会把该说明的测试取反。
+除这些标准规则说明外，
+还有一些值得注意的其他命令行参数，
+见下文的“匹配扩展”和“监视器扩展”。
+.TP
+[\fB!\fR] \fB\-p, \-\-protocol\fR \fI协议\fP
+产生该帧的协议。
+可以是大于 \fI0x0600\fP 的十六进制数、
+名称（例如 \fIARP\fP）或 \fBLENGTH\fP。
+以太网帧的协议字段可用来表示头部长度
+（802.2/802.3 网络）。
+当该字段的值小于或等于 \fI0x0600\fP 时，
+其值等于头部大小，不应作为协议号使用。
+相反，凡协议字段用作长度字段的帧，
+都被视为属于同一种“协议”。
+ebtables 中这类帧使用的协议名是 \fBLENGTH\fP。
+.br
+文件 \fB/etc/ethertypes\fP 可用来以可读字符
+代替协议的十六进制数。
+例如，\fI0x0800\fP 会表示为 \fIIPV4\fP。
+使用该文件时不区分大小写。
+更多信息见该文件。
+标志 \fB\-\-proto\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-i, \-\-in-interface\fR \fI名称\fP
+接收帧的接口（网桥端口）
+（该选项在 \fBINPUT\fR、\fBFORWARD\fR、
+\fBPREROUTING\fR 和 \fBBROUTING\fR 链中有用）。
+若接口名以 \&'+\&' 结尾，
+则所有以该名称（不计 \&'+\&'）开头的接口名都会匹配。
+标志 \fB\-\-in-if\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-logical-in\fR \fI名称\fP
+接收帧的（逻辑）网桥接口
+（该选项在 \fBINPUT\fR、\fBFORWARD\fR、
+\fBPREROUTING\fR 和 \fBBROUTING\fR 链中有用）。
+若接口名以 \&'+\&' 结尾，
+则所有以该名称（不计 \&'+\&'）开头的接口名都会匹配。
+.TP
+[\fB!\fR] \fB\-o, \-\-out-interface\fR \fI名称\fP
+帧将要发出的接口（网桥端口）
+（该选项在 \fBOUTPUT\fR、\fBFORWARD\fR
+和 \fBPOSTROUTING\fR 链中有用）。
+若接口名以 \&'+\&' 结尾，
+则所有以该名称（不计 \&'+\&'）开头的接口名都会匹配。
+标志 \fB\-\-out-if\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-logical-out\fR \fI名称\fP
+帧将要发出的（逻辑）网桥接口
+（该选项在 \fBOUTPUT\fR、\fBFORWARD\fR
+和 \fBPOSTROUTING\fR 链中有用）。
+若接口名以 \&'+\&' 结尾，
+则所有以该名称（不计 \&'+\&'）开头的接口名都会匹配。
+.TP
+[\fB!\fR] \fB\-s, \-\-source\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+源 MAC 地址。
+掩码和地址都写成 6 个以冒号分隔的十六进制数。
+也可以指定 Unicast、Multicast、Broadcast
+或 BGA（Bridge Group Address，网桥组地址）：
+.br
+\fIUnicast\fP=00:00:00:00:00:00/01:00:00:00:00:00，
+\fIMulticast\fP=01:00:00:00:00:00/01:00:00:00:00:00，
+\fIBroadcast\fP=ff:ff:ff:ff:ff:ff/ff:ff:ff:ff:ff:ff 或
+\fIBGA\fP=01:80:c2:00:00:00/ff:ff:ff:ff:ff:ff。
+请注意，广播地址也会匹配多播说明。
+标志 \fB\-\-src\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-d, \-\-destination\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+目标 MAC 地址。
+MAC 地址的更多细节见上文的 \fB\-s\fR。
+标志 \fB\-\-dst\fR 是该选项的别名。
+.TP
+\fB\-c, \-\-set-counter\fR \fIpcnt bcnt\fP
+与 \fB\-A\fR 或 \fB\-I\fR 一起使用时，
+新规则的包计数器和字节计数器
+会被分别设为 \fIpcnt\fP 和 \fIbcnt\fP。
+与 \fB\-C\fR 或 \fB\-D\fR 命令一起使用时，
+只有包计数和字节计数分别等于
+\fIpcnt\fP 和 \fIbcnt\fP 的规则才会匹配。
+.SS "匹配扩展"
+ebtables 扩展会动态加载到用户空间工具中，
+因此无需像 iptables 那样用 \fB\-m\fR 选项显式加载。
+这些扩展处理由核心 ebtables 代码之外的
+内核模块所支持的功能。
+.SS "802_3"
+指定 802.3 DSAP/SSAP 字段或 SNAP 类型。
+协议必须指定为 \fILENGTH\fP
+（见上文的 \fB\-p\fR 选项）。
+.TP
+[\fB!\fR] \fB\-\-802_3-sap\fR \fIsap\fP
+DSAP 和 SSAP 是两个一字节的 802.3 字段。
+这两个字节总是相等，
+因此参数只需给出一个字节（十六进制）。
+.TP
+[\fB!\fR] \fB\-\-802_3-type\fR \fItype\fP
+若 802.3 DSAP 和 SSAP 的值是 0xaa，
+就必须查看 SNAP 类型字段来确定载荷协议。
+该参数是两个字节（十六进制）。
+只有 DSAP/SSAP 为 0xaa 的 802.3 帧才会被检查类型。
+.SS "among"
+把 MAC 地址或 MAC/IP 地址对
+与一个 MAC 地址及 MAC/IP 地址对的列表进行匹配。
+列表条目的格式为：
+\fIxx:xx:xx:xx:xx:xx[=ip.ip.ip.ip][,]\fP。
+多个列表条目以逗号分隔，
+为 MAC 地址指定对应的 IP 地址是可选的。
+可以指定多个 MAC 相同而 IP 不同
+（反之亦然）的 MAC/IP 地址对。
+若 MAC 地址与列表中的任何条目都不匹配，
+帧就不匹配该规则（除非使用了 \&'!\&'）。
+.TP
+[\fB!\fR] \fB\-\-among-dst\fR \fI列表\fP
+把 MAC 目标地址与给定列表比较。
+若以太网帧的类型是 \fIIPv4\fP 或 \fIARP\fP，
+就可以与列表中的 MAC/IP 目标地址对进行比较。
+.TP
+[\fB!\fR] \fB\-\-among-src\fR \fI列表\fP
+把 MAC 源地址与给定列表比较。
+若以太网帧的类型是 \fIIPv4\fP 或 \fIARP\fP，
+就可以与列表中的 MAC/IP 源地址对进行比较。
+.TP
+[\fB!\fR] \fB\-\-among-dst-file\fR \fI文件\fP
+与 \fB\-\-among-dst\fR 相同，
+但列表从指定文件中读入。
+.TP
+[\fB!\fR] \fB\-\-among-src-file\fR \fI文件\fP
+与 \fB\-\-among-src\fR 相同，
+但列表从指定文件中读入。
+.SS "arp"
+指定 (R)ARP 字段。
+协议必须指定为 \fIARP\fP 或 \fIRARP\fP。
+.TP
+[\fB!\fR] \fB\-\-arp-opcode\fR \fIopcode\fP
+(R)ARP 操作码（十进制数或字符串，
+更多细节见 \fBebtables-nft \-h arp\fP）。
+.TP
+[\fB!\fR] \fB\-\-arp-htype\fR \fI硬件类型\fP
+硬件类型，可以是十进制数，
+也可以是字符串 \fIEthernet\fP
+（它把 \fItype\fP 设为 1）。
+大多数 (R)ARP 包的硬件类型是 Ethernet。
+.TP
+[\fB!\fR] \fB\-\-arp-ptype\fP \fI协议类型\fP
+(R)ARP 所用的协议类型
+（十六进制数，或字符串 \fIIPv4\fP，表示 0x0800）。
+大多数 (R)ARP 包的协议类型是 IPv4。
+.TP
+[\fB!\fR] \fB\-\-arp-ip-src\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+(R)ARP IP 源地址说明。
+.TP
+[\fB!\fR] \fB\-\-arp-ip-dst\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+(R)ARP IP 目标地址说明。
+.TP
+[\fB!\fR] \fB\-\-arp-mac-src\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+(R)ARP MAC 源地址说明。
+.TP
+[\fB!\fR] \fB\-\-arp-mac-dst\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+(R)ARP MAC 目标地址说明。
+.TP
+[\fB!\fR] \fB\-\-arp-gratuitous\fR
+检查 ARP 无偿包：
+检查 ARP 头内 IPv4 源地址
+与 IPv4 目标地址是否相等。
+.SS "ip"
+指定 IPv4 字段。
+协议必须指定为 \fIIPv4\fP。
+.TP
+[\fB!\fR] \fB\-\-ip-source\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+源 IP 地址。
+标志 \fB\-\-ip-src\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip-destination\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+目标 IP 地址。
+标志 \fB\-\-ip-dst\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip-tos\fR \fItos\fP
+IP 服务类型，以十六进制数表示。
+.TP
+[\fB!\fR] \fB\-\-ip-protocol\fR \fI协议\fP
+IP 协议。
+标志 \fB\-\-ip-proto\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip-source-port\fR \fIport1\fP[\fB:\fR\fIport2\fP]
+IP 协议 6（TCP）、17（UDP）、33（DCCP）
+或 132（SCTP）的源端口或源端口范围。
+\fB\-\-ip-protocol\fR 选项必须指定为
+\fITCP\fP、\fIUDP\fP、\fIDCCP\fP 或 \fISCTP\fP。
+省略 \fIport1\fP 时使用 0:port2；
+省略 \fIport2\fP 但给出冒号时使用 port1:65535。
+标志 \fB\-\-ip-sport\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip-destination-port\fR \fIport1\fP[\fB:\fR\fIport2\fP]
+IP 协议 6（TCP）、17（UDP）、33（DCCP）
+或 132（SCTP）的目标端口或目标端口范围。
+\fB\-\-ip-protocol\fR 选项必须指定为
+\fITCP\fP、\fIUDP\fP、\fIDCCP\fP 或 \fISCTP\fP。
+省略 \fIport1\fP 时使用 0:port2；
+省略 \fIport2\fP 但给出冒号时使用 port1:65535。
+标志 \fB\-\-ip-dport\fR 是该选项的别名。
+.SS "ip6"
+指定 IPv6 字段。
+协议必须指定为 \fIIPv6\fP。
+.TP
+[\fB!\fR] \fB\-\-ip6-source\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+源 IPv6 地址。
+标志 \fB\-\-ip6-src\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip6-destination\fR \fI地址\fP[\fB/\fR\fI掩码\fP]
+目标 IPv6 地址。
+标志 \fB\-\-ip6-dst\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip6-tclass\fR \fItclass\fP
+IPv6 流量类别，以十六进制数表示。
+.TP
+[\fB!\fR] \fB\-\-ip6-protocol\fR \fI协议\fP
+IP 协议。
+标志 \fB\-\-ip6-proto\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip6-source-port\fR \fIport1\fP[\fB:\fR\fIport2\fP]
+IPv6 协议 6（TCP）、17（UDP）、33（DCCP）
+或 132（SCTP）的源端口或源端口范围。
+\fB\-\-ip6-protocol\fR 选项必须指定为
+\fITCP\fP、\fIUDP\fP、\fIDCCP\fP 或 \fISCTP\fP。
+省略 \fIport1\fP 时使用 0:port2；
+省略 \fIport2\fP 但给出冒号时使用 port1:65535。
+标志 \fB\-\-ip6-sport\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip6-destination-port\fR \fIport1\fP[\fB:\fR\fIport2\fP]
+IPv6 协议 6（TCP）、17（UDP）、33（DCCP）
+或 132（SCTP）的目标端口或目标端口范围。
+\fB\-\-ip6-protocol\fR 选项必须指定为
+\fITCP\fP、\fIUDP\fP、\fIDCCP\fP 或 \fISCTP\fP。
+省略 \fIport1\fP 时使用 0:port2；
+省略 \fIport2\fP 但给出冒号时使用 port1:65535。
+标志 \fB\-\-ip6-dport\fR 是该选项的别名。
+.TP
+[\fB!\fR] \fB\-\-ip6-icmp-type\fR {\fItype\fP[\fB:\fR\fItype\fP]\fB/\fR\fIcode\fP[\fB:\fR\fIcode\fP]|\fItypename\fP}
+指定要匹配的 ipv6\-icmp 类型和代码。
+类型和代码都支持范围，
+两者以斜杠分隔。
+类型和代码的有效数值范围是 0 到 255。
+若要匹配单个类型及其全部有效代码，
+可以用符号名称代替数字。
+已知类型名称的列表可用以下命令显示：
+.nf
+  ebtables-nft \-\-help ip6
+.fi
+该选项仅在 \fB\-\-ip6-protocol\fR 为 ipv6-icmp 时有效。
+.SS "limit"
+该模块使用令牌桶过滤器以受限速率进行匹配。
+使用该扩展的规则会一直匹配，
+直到达到这一限制为止。
+例如，它可以与 \fB\-\-log\fR 监视器配合，
+实现限量日志记录。
+其用法与 iptables 的 limit 匹配相同。
+.TP
+\fB\-\-limit\fR [\fIvalue\fP]
+最大平均匹配速率：
+以一个数字指定，
+可带 \fI/second\fP、\fI/minute\fP、
+\fI/hour\fP 或 \fI/day\fP 后缀；
+默认是 3/hour。
+.TP
+\fB\-\-limit-burst\fR [\fInumber\fP]
+最初最多可匹配的包数：
+每当未达到上述限制时，
+该数值就补充一，
+直至达到这一上限；
+默认是 \fI5\fP。
+.SS "mark_m"
+.TP
+[\fB!\fR] \fB\-\-mark\fR [\fIvalue\fP][\fB/\fR\fImask\fP]
+匹配具有给定无符号标记值的帧。
+若同时指定了 \fIvalue\fP 和 \fImask\fP，
+先把帧的标记值与用户指定的 \fImask\fP 做逻辑与，
+再与用户指定的标记 \fIvalue\fP 比较。
+只指定标记 \fIvalue\fP 时，
+仅当帧的标记值等于用户指定的标记 \fIvalue\fP 时才匹配。
+只指定 \fImask\fP 时，
+把帧的标记值与用户指定的 \fImask\fP 做逻辑与，
+结果非零时帧即匹配。
+只指定 \fImask\fP 有助于匹配多个标记值。
+.SS "pkttype"
+.TP
+[\fB!\fR] \fB\-\-pkttype-type\fR \fItype\fP
+按帧的以太网“类别”进行匹配，
+该类别由通用网络代码确定。
+可能的值有：
+\fIbroadcast\fP（MAC 目标地址是广播地址）、
+\fImulticast\fP（MAC 目标地址是多播地址）、
+\fIhost\fP（MAC 目标地址是接收的网络设备）或
+\fIotherhost\fP（以上皆非）。
+.SS "stp"
+指定 STP BPDU（网桥协议数据单元）字段。
+目标地址（\fB\-d\fR）必须指定为网桥组地址（\fIBGA\fP）。
+对所有可指定值范围的选项，
+若省略下限（但不省略冒号），
+就使用该选项可能的最小下限；
+若省略上限（但同样不省略冒号），
+就使用该选项可能的最大上限。
+.TP
+[\fB!\fR] \fB\-\-stp-type\fR \fItype\fP
+BPDU 类型（0\(en255），
+可识别的非数字类型有
+\fIconfig\fP，表示配置 BPDU（=0），以及
+\fItcn\fP，表示拓扑变化通知 BPDU（=128）。
+.TP
+[\fB!\fR] \fB\-\-stp-flags\fR \fIflag\fP
+BPDU 标志（0\(en255），
+可识别的非数字标志有
+\fItopology-change\fP，表示拓扑变化标志（=1），以及
+\fItopology-change-ack\fP，表示拓扑变化确认标志（=128）。
+.TP
+[\fB!\fR] \fB\-\-stp-root-prio\fR [\fIprio\fP][\fB:\fR\fIprio\fP]
+根优先级（0\(en65535）范围。
+.TP
+[\fB!\fR] \fB\-\-stp-root-addr\fR [\fIaddress\fP][\fB/\fR\fImask\fP]
+根 MAC 地址，更多细节见 \fB\-s\fR 选项。
+.TP
+[\fB!\fR] \fB\-\-stp-root-cost\fR [\fIcost\fP][\fB:\fR\fIcost\fP]
+根路径开销（0\(en4294967295）范围。
+.TP
+[\fB!\fR] \fB\-\-stp-sender-prio\fR [\fIprio\fP][\fB:\fR\fIprio\fP]
+BPDU 发送方的优先级（0\(en65535）范围。
+.TP
+[\fB!\fR] \fB\-\-stp-sender-addr\fR [\fIaddress\fP][\fB/\fR\fImask\fP]
+BPDU 发送方的 MAC 地址，更多细节见 \fB\-s\fR 选项。
+.TP
+[\fB!\fR] \fB\-\-stp-port\fR [\fIport\fP][\fB:\fR\fIport\fP]
+端口标识符（0\(en65535）范围。
+.TP
+[\fB!\fR] \fB\-\-stp-msg-age\fR [\fIage\fP][\fB:\fR\fIage\fP]
+消息年龄定时器（0\(en65535）范围。
+.TP
+[\fB!\fR] \fB\-\-stp-max-age\fR [\fIage\fP][\fB:\fR\fIage\fP]
+最大年龄定时器（0\(en65535）范围。
+.TP
+[\fB!\fR] \fB\-\-stp-hello-time\fR [\fItime\fP][\fB:\fR\fItime\fP]
+hello 时间定时器（0\(en65535）范围。
+.TP
+[\fB!\fR] \fB\-\-stp-forward-delay\fR [\fIdelay\fP][\fB:\fR\fIdelay\fP]
+转发延迟定时器（0\(en65535）范围。
+.SS "vlan"
+指定 802.1Q 标签控制信息字段。
+协议必须指定为 \fI802_1Q\fP（0x8100）。
+.TP
+[\fB!\fR] \fB\-\-vlan-id\fR \fIid\fP
+VLAN 标识符字段（VID）。
+0 到 4095 的十进制数。
+.TP
+[\fB!\fR] \fB\-\-vlan-prio\fR \fIprio\fP
+用户优先级字段，0 到 7 的十进制数。
+VID 应设为 0（“空 VID”）或不指定
+（后一种情况下 VID 被特意设为 0）。
+.TP
+[\fB!\fR] \fB\-\-vlan-encap\fR \fItype\fP
+被封装的以太网帧类型/长度。
+以 0x0000 到 0xFFFF 的十六进制数指定，
+或以 \fB/etc/ethertypes\fP 中的符号名称指定。
+.SS "监视器扩展"
+监视器只观察经过的帧，
+既不修改帧，也不决定是否接受帧。
+只有当帧与规则匹配时，监视器才能看到它，
+而且是在目标执行之前看到。
+.SS "log"
+log 监视器把帧的描述性数据写入 syslog。
+.TP
+\fB\-\-log\fR
+.br
+使用默认日志选项记录日志：
+log-level=\fIinfo\fP、log-prefix=\&'\&'、
+不记录 ip 信息、不记录 arp 信息。
+.TP
+\fB\-\-log-level\fR \fIlevel\fP
+.br
+定义日志级别。
+可能的值见 \fBebtables-nft \-h log\fP。
+默认级别是 \fIinfo\fP。
+.TP
+\fB\-\-log-prefix\fR \fItext\fP
+.br
+定义要打印在日志信息行首的前缀 \fItext\fP。
+.TP
+\fB\-\-log-ip\fR
+.br
+当由 ip 协议产生的帧与规则匹配时，
+记录 ip 信息。
+默认不记录 ip 信息。
+.TP
+\fB\-\-log-ip6\fR
+.br
+当由 ipv6 协议产生的帧与规则匹配时，
+记录 ipv6 信息。
+默认不记录 ipv6 信息。
+.TP
+\fB\-\-log-arp\fR
+.br
+当由 (r)arp 协议产生的帧与规则匹配时，
+记录 (r)arp 信息。
+默认不记录 (r)arp 信息。
+.SS "nflog"
+nflog 监视器把包传给已加载的日志后端，
+以便记录该包。
+它通常与作为日志后端的 nfnetlink_log 配合使用，
+后者通过 \fInetlink\fP 套接字
+把包多播到指定的多播组。
+一个或多个用户空间进程可以订阅该组来接收包。
+.TP
+\fB\-\-nflog\fR
+.br
+使用默认日志选项记录日志。
+.TP
+\fB\-\-nflog-group\fR \fInlgroup\fP
+.br
+包要发送到的 netlink 组（1\(en2\(ha32\-1）
+（仅适用于 nfnetlink_log）。
+默认值是 1。
+.TP
+\fB\-\-nflog-prefix\fR \fIprefix\fP
+.br
+要包含在日志消息中的前缀字符串，
+最长 30 个字符，
+有助于在日志中区分消息。
+.TP
+\fB\-\-nflog-range\fR \fIsize\fP
+.br
+要复制到用户空间的字节数
+（仅适用于 nfnetlink_log）。
+nfnetlink_log 实例可以指定自己的范围，
+该选项会覆盖它。
+.TP
+\fB\-\-nflog-threshold\fR \fIsize\fP
+.br
+在发送到用户空间之前，
+要在内核中排队的包数
+（仅适用于 nfnetlink_log）。
+数值越高，每包开销越小，
+但包到达用户空间的延迟越大。
+默认值是 1。
+.SS "ulog"
+ulog 监视器使用 netlink 多播套接字
+把包传给用户空间日志守护进程。
+它与 log 监视器的区别在于：
+发送到用户空间的是完整包而非描述性文本，
+并且使用 netlink 多播套接字而非 syslog。
+该监视器使人们可以用用户空间程序解析包，
+netlink 消息中还包含物理网桥的入端口和出端口。
+把 ulog 监视器模块加载到内核时
+（例如用 modprobe），它接受 2 个参数：
+\fBnlbufsiz\fP 指定每个 netlink 多播组的缓冲区大小。
+例如，若指定 \fInlbufsiz=8192\fP，
+最多 8 kB 的包会累积在内核中，
+然后才发送到用户空间。
+分配的缓冲区不能超过 128 kB。
+还请注意，该缓冲区大小是为所用的每个 nlgroup 分配的，
+因此内核内存总用量会按这一倍数增加。
+默认是 4096。
+\fBflushtimeout\fP 指定队列应在多少百分之一秒后刷新，
+即使它尚未装满。
+默认是 10（十分之一秒）。
+.TP
+\fB\-\-ulog\fR
+.br
+使用默认设置：
+ulog-prefix=\&'\&'、ulog-nlgroup=1、
+ulog-cprange=4096、ulog-qthreshold=1。
+.TP
+\fB\-\-ulog-prefix\fR \fItext\fP
+.br
+定义包含在发送到用户空间的包中的前缀。
+.TP
+\fB\-\-ulog-nlgroup\fR \fIgroup\fP
+.br
+定义要使用的 netlink 组号（1 到 32 的数字）。
+请确保 iptables ULOG 目标所用的 netlink 组号
+与 ebtables ulog 监视器所用的不同。
+默认组号是 1。
+.TP
+\fB\-\-ulog-cprange\fR \fIrange\fP
+.br
+为与规则匹配的包定义到用户空间的最大复制范围。
+默认范围是 0，
+表示最大复制范围由 \fBnlbufsiz\fP 给出。
+大于 128*1024 的最大复制范围没有意义，
+因为发送到用户空间的包有 128*1024 的大小上限。
+.TP
+\fB\-\-ulog-qthreshold\fR \fIthreshold\fP
+.br
+最多排队 \fIthreshold\fP 个包，
+然后再用 netlink 套接字把它们发送到用户空间。
+请注意，包可以在队列未满时就发送到用户空间，
+这发生在 ulog 内核定时器触发时
+（该定时器的频率取决于 \fBflushtimeout\fP）。
+.SS "目标扩展"
+.SS "arpreply"
+\fBarpreply\fR 目标可用于 nat 表的 \fBPREROUTING\fR 链。
+若该目标看到一个 ARP 请求，
+就会自动以一个 ARP 应答作答。
+应答所用的 MAC 地址可以指定。
+协议必须指定为 \fIARP\fP。
+当 ARP 消息不是 ARP 请求，
+或 ARP 请求不是针对以太网上的某个 IP 地址时，
+该目标会忽略它（\fBCONTINUE\fR）。
+当 ARP 请求格式错误时，
+它会被丢弃（\fBDROP\fR）。
+.TP
+\fB\-\-arpreply-mac\fR \fIaddress\fP
+指定要用来应答的 MAC 地址：
+以太网源 MAC 和 ARP 载荷源 MAC
+都会填入该地址。
+.TP
+\fB\-\-arpreply-target\fR \fItarget\fP
+指定标准目标。
+发送 ARP 应答之后，
+规则仍须给出一个标准目标，
+好让 ebtables-nft 知道该如何处理该 ARP 请求。
+默认目标是 \fBDROP\fR。
+.SS "dnat"
+\fBdnat\fR 目标只能用于 nat 表的
+\fBPREROUTING\fR 和 \fBOUTPUT\fR 链。
+它指定目标 MAC 地址必须被改变。
+.TP
+\fB\-\-to-destination\fR \fIaddress\fP
+.br
+把目标 MAC 地址改为指定的 \fIaddress\fP。
+标志 \fB\-\-to-dst\fR 是该选项的别名。
+.TP
+\fB\-\-dnat-target\fR \fItarget\fP
+.br
+指定标准目标。
+完成 dnat 之后，
+规则仍须给出一个标准目标，
+好让 ebtables-nft 知道该如何处理经 dnat 的帧。
+默认目标是 \fBACCEPT\fR。
+把它设为 \fBCONTINUE\fR，
+可以对同一帧使用多个目标扩展。
+把它设为 \fBDROP\fR 只在 \fBBROUTING\fR 链中有意义，
+但在那里使用 \fBredirect\fR 目标更合逻辑。
+也允许 \fBRETURN\fR。
+请注意，在基础链中使用 \fBRETURN\fR 是不允许的
+（原因显而易见）。
+.SS "mark"
+\fBmark\fR 目标可用于每张表的每条链。
+若内核编译了 bridge-nf 代码，
+就可以同时在 ebtables 和 iptables 中使用帧/包的标记。
+两者把标记放在同一位置。
+这使 ebtables 与 iptables 之间可以进行某种形式的通信。
+.TP
+\fB\-\-mark-set\fR \fIvalue\fP
+.br
+用指定的非负 \fIvalue\fP 标记帧。
+.TP
+\fB\-\-mark-or\fR \fIvalue\fP
+.br
+把帧的标记与指定的非负 \fIvalue\fP 做按位或。
+.TP
+\fB\-\-mark-and\fR \fIvalue\fP
+.br
+把帧的标记与指定的非负 \fIvalue\fP 做按位与。
+.TP
+\fB\-\-mark-xor\fR \fIvalue\fP
+.br
+把帧的标记与指定的非负 \fIvalue\fP 做按位异或。
+.TP
+\fB\-\-mark-target\fR \fItarget\fP
+.br
+指定标准目标。
+标记帧之后，
+规则仍须给出一个标准目标，
+好让 ebtables-nft 知道该做什么。
+默认目标是 \fBACCEPT\fR。
+把它设为 \fBCONTINUE\fR，
+可以在链中后续的规则里对帧做其他处理。
+.SS "redirect"
+\fBredirect\fR 目标会把 MAC 目标地址
+改为帧到达时所经网桥设备的 MAC 地址。
+该目标只能用于 nat 表的 \fBPREROUTING\fR 链。
+网桥的 MAC 地址被用作目标地址。
+.TP
+\fB\-\-redirect-target\fR \fItarget\fP
+.br
+指定标准目标。
+完成 MAC 重定向之后，
+规则仍须给出一个标准目标，
+好让 ebtables-nft 知道该做什么。
+默认目标是 \fBACCEPT\fR。
+把它设为 \fBCONTINUE\fR，
+可以对同一帧使用多个目标扩展。
+在 \fBBROUTING\fR 链中把它设为 \fBDROP\fR，
+会让帧被路由。
+也允许 \fBRETURN\fR。
+请注意，在基础链中使用 \fBRETURN\fR 是不允许的。
+.SS "snat"
+\fBsnat\fR 目标只能用于 nat 表的 \fBPOSTROUTING\fR 链。
+它指定源 MAC 地址必须被改变。
+.TP
+\fB\-\-to-source\fR \fIaddress\fP
+.br
+把源 MAC 地址改为指定的 \fIaddress\fP。
+标志 \fB\-\-to-src\fR 是该选项的别名。
+.TP
+\fB\-\-snat-target\fR \fItarget\fP
+.br
+指定标准目标。
+完成 snat 之后，
+规则仍须给出一个标准目标，
+好让 ebtables-nft 知道该做什么。
+默认目标是 \fBACCEPT\fR。
+把它设为 \fBCONTINUE\fR，
+可以对同一帧使用多个目标扩展。
+把它设为 \fBDROP\fR 没有意义，
+但也可以这样做。
+也允许 \fBRETURN\fR。
+请注意，在基础链中使用 \fBRETURN\fR 是不允许的。
+.TP
+\fB\-\-snat-arp\fR
+.br
+若包是 arp 消息，
+且 arp 头中的硬件地址长度为 6 字节，
+还改变 arp 头内的硬件源地址。
+.SH "文件"
+\fI/etc/ethertypes\fP
+.SH "邮件列表"
+见 http://netfilter.org/mailinglists.html
+.SH "缺陷"
+本手册页随附的 ebtables 版本不支持 \fBstring\fP 匹配。
+此外，原子选项
+（\fB\-\-atomic-file\fP、\fB\-\-atomic-init\fP、
+\fB\-\-atomic-save\fP、\fB\-\-atomic-commit\fP）
+尚未实现，
+不过鉴于 nftables 固有的原子性，
+\fBebtables-save\fP 和 \fBebtables-restore\fP
+可能会完全取代它们。
+最后，这份清单大概并不完整。
+.SH "参见"
+\fBxtables-nft\fR(8)、\fBiptables\fR(8)、\fBip\fR(8)
+.PP
+见 https://wiki.nftables.org
