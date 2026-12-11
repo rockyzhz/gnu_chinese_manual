@@ -1,0 +1,771 @@
+.ll 140
+.TH "TURBOSTAT" "9" "" "" "系统管理命令"
+.SH "名称"
+turbostat \- 报告处理器频率与空闲统计信息
+.SH "概要"
+.ft B
+.B turbostat
+.RB [ Options ]
+.RB command
+.br
+.B turbostat
+.RB [ Options ]
+.RB [ "\-\-interval seconds" ]
+.SH "描述"
+\fBturbostat \fP 报告 X86 处理器的拓扑结构、
+频率、空闲电源状态统计、温度以及功耗。
+调用 turbostat 有两种方式。
+第一种方式是给出
+\fBcommand\fP，它会被 fork 出来，
+并在其结束时一次性打印统计信息。
+第二种方式是不给出命令，
+此时 turbostat 每隔 5 秒显示一次统计信息。
+这个 5 秒间隔可用 --interval 选项更改。
+.PP
+某些信息在较老的处理器上不可用。
+.SS "选项"
+选项可以用单个或双个 \(aq-\(aq 指定，
+只需给出足以与其他选项相区分的那部分选项名。
+注意选项区分大小写。
+.PP
+\fB--add attributes\fP 添加一列，
+其计数器具有指定的 \(aqattributes\(aq。
+\(aqlocation\(aq 属性是必需的，其余属性都是可选的。
+.nf
+	location: {\fBmsrDDD\fP | \fBmsr0xXXX\fP | \fB/sys/path...\fP | \fBperf/<device>/<event>\fP}
+		msrDDD 是十进制偏移，例如 msr16
+		msr0xXXX 是十六进制偏移，例如 msr0x10
+		/sys/path... 是 sysfs 属性的绝对路径
+		<device> 是 perf 设备，来自
+		/sys/bus/event_source/devices/<device>，例如 cstate_core
+			在 Intel 混合平台上，不再只有一个 "cpu" perf 设备，
+			而是分为两个，P 核与 E 核分别对应 "cpu_core"
+			和 "cpu_atom" 设备。
+			这种情况下 turbostat 允许用户使用 "cpu" 设备，
+			并自动检测 CPU 的类型，相应地把它转换为
+			"cpu_core" 或 "cpu_atom"。
+			完整示例参见 "ADD PERF COUNTER EXAMPLE #2 (using virtual "cpu" device)"。
+		<event> 是给定设备的 perf 事件，来自
+		/sys/bus/event_source/devices/<device>/events/<event>，例如 c1-residency
+			于是 perf/cstate_core/c1-residency 将使用
+			/sys/bus/event_source/devices/cstate_core/events/c1-residency
+
+	scope: {\fBcpu\fP | \fBcore\fP | \fBpackage\fP}
+		对每个 cpu、core 或 package 采样并打印该计数器。
+		default: cpu
+
+	size: {\fBu32\fP | \fBu64\fP }
+		MSR 以 64 位读取，u32 把显示的值截断为 32 位。
+		default: u64
+
+	format: {\fBraw\fP | \fBdelta\fP | \fBpercent\fP | \fBaverage\fP}
+		\(aqraw\(aq 以十六进制显示 MSR 内容。
+		\(aqdelta\(aq 显示测量间隔期间数值的差。
+		\(aqpercent\(aq 把差值显示为所占已流逝周期的百分比。
+		\(aqaverage\(aq 类似 raw，但对 node/package 汇总
+		（或使用 -S 时）还要取平均值。
+		default: delta
+
+	name: "name_string"
+		任何与上述关键字都不匹配的字符串，
+		都会用作列标题。
+.fi
+.PP
+\fB--add pmt,[attr_name=attr_value, ...]\fP 以类似于上面
+\fB--add\fP 选项的方式，添加一列 PMT (Intel Platform
+Monitoring Technology) 计数器，
+但必须提供 PMT 元数据，才能正确读取并显示该计数器。
+这些元数据可以在 Intel PMT XML 文件中找到，
+其地址是 https://github.com/intel/Intel-PMT。
+完整示例参见 "ADD PMT COUNTER EXAMPLE"。
+.nf
+	name="name_string"
+		用作列标题。
+
+	type={\fBraw\fP}
+		\(aqraw\(aq 以十六进制显示计数器内容。
+		default: raw
+
+	format={\fBraw\fP | \fBdelta\fP}
+		\(aqraw\(aq 以十六进制显示计数器内容。
+		\(aqdelta\(aq 显示测量间隔期间数值的差。
+		default: raw
+
+	domain={\fBcpu%u\fP | \fBcore%u\fP | \fBpackage%u\fP}
+		\(aqcpu\(aq 每个 cpu/线程的计数器。
+		\(aqcore\(aq 每个 core 的计数器。
+		\(aqpackage\(aq 每个 package 的计数器。
+		\(aq%u\(aq 表示该计数器所关联的域的 id。
+		例如 core4 表示该计数器与 4 号 core 关联。
+
+	offset=\fB%u\fP
+		\(aq%u\(aq 在 PMT MMIO 区域内的偏移。
+
+	lsb=\fB%u\fP
+		\(aq%u\(aq 从 \(aqoffset\(aq 读到的 64 位值中的最低有效位。
+		与 \(aqmsb\(aq 一起用来构成读取掩码。
+
+	msb=\fB%u\fP
+		\(aq%u\(aq 从 \(aqoffset\(aq 读到的 64 位值中的最高有效位。
+		与 \(aqlsb\(aq 一起用来构成读取掩码。
+
+	guid=\fB%x\fP
+		\(aq%x\(aq PMT MMIO 区域的十六进制标识符。
+.fi
+.PP
+\fB--cpu cpu-set\fP 把输出限制为系统汇总加上指定的
+cpu-set。
+如果 cpu-set 是字符串 "core"，
+则打印系统汇总加上每个 core 中的第一个 CPU，
+例如随后出现的 HT 兄弟线程不予打印。
+如果 cpu-set 是字符串 "package"，
+则打印系统汇总加上每个 package 中的第一个 CPU。
+否则，打印系统汇总加上所指定的那一组 CPU。
+cpu-set 按从低到高排列，用逗号分隔，
+允许用 ".." 和 "-" 表示一个范围，
+例如 1,2,8,14..17,21-44
+.PP
+\fB--hide column\fP 不显示指定的内置列。
+可以多次调用该选项，
+也可以给出以逗号分隔的列名列表。
+.PP
+\fB--enable column\fP 显示那些默认被禁用的指定内置列。
+目前默认被禁用的内置计数器只有
+"usec"、"Time_Of_Day_Seconds"、"APIC" 和 "X2APIC"。
+列名 "all" 可以用来启用所有默认被禁用的内置计数器。
+.PP
+\fB--show column\fP 只显示指定的内置列。
+可以多次调用该选项，
+也可以给出以逗号分隔的列名列表。
+.PP
+\fB--show CATEGORY --hide CATEGORY\fP
+显示与隐藏同样接受以逗号分隔的列 CATEGORY 列表：
+"all"、"topology"、"idle"、"frequency"、"power"、"cpuidle"、
+"hwidle"、"swidle"、"cache"、"llc"、"other"。
+"idle"（默认启用）包含 "hwidle" 和 "pct_idle"。
+"cpuidle"（默认禁用）包含 cpuidle 软件调用计数器。
+"swidle" 包含 "cpuidle" 和 "pct_idle"。
+"hwidle" 只包含基于硬件的空闲驻留计数器。
+旧版本的 turbostat 用 "sysfs" 指代现在的 "swidle"。
+.PP
+\fB--Dump\fP 显示计数器的原始数值。
+.PP
+\fB--quiet\fP 不解码，也不打印系统配置头部信息。
+.PP
+\fB--no-msr\fP 禁用对 MSR 驱动的一切使用。
+.PP
+\fB--no-perf\fP 禁用对 perf API 的一切使用。
+.PP
+\fB--force\fP 强制 turbostat 在不受支持的平台上运行
+（采用最小化的默认值）。
+.PP
+\fB--interval seconds\fP 覆盖默认的 5.0 秒测量间隔。
+.PP
+\fB--num_iterations num\fP 测量迭代的次数。
+.PP
+\fB--header_iterations num\fP 每 num 次迭代打印一次表头。
+.PP
+\fB--out output_file\fP turbostat 的输出写入指定的 output_file。
+若该文件已经存在则被截断，若不存在则被创建。
+.PP
+\fB--help\fP 显示最常用参数的用法。
+.PP
+\fB--Joules\fP 以焦耳显示能量，
+而不是用焦耳除以时间来以瓦特显示功率。
+.PP
+\fB--list\fP 显示可供 \fB--show\fP 和 \fB--hide\fP
+使用的列标题名，然后退出。
+.PP
+\fB--Summary\fP 把输出限制为每个间隔一行的系统汇总。
+.PP
+\fB--TCC temperature\fP 为不导出该值的系统设置热控制电路温度。
+这用于解释数字温度传感器的输出，
+因为它们返回的是低于 TCC 激活温度的摄氏度数。
+.PP
+\fB--version\fP 显示版本号。
+.PP
+\fBcommand\fP 参数会 fork \fBcommand\fP，
+并在它退出时，显示自 fork 以来所收集的统计信息。
+.PP
+.SH "行说明"
+系统配置转储（若未使用 \-\-quiet）之后是统计数据。
+统计数据的第一行标出各列的内容（见下文）。
+统计数据的第二行是系统汇总行。
+系统汇总行在 Package、Core 和 CPU 这几列上带有 '-'。
+系统汇总行的内容取决于列的类型。
+计数类列（如 IRQ）显示系统中所有 CPU 的总和。
+显示百分比的列显示系统中所有 CPU 的平均值。
+直接转储原始 MSR 值的列在汇总行中显示 0。
+系统汇总行之后，每一行描述一个具体的 Package/Core/CPU。
+注意：若使用 \-\-cpu 参数限制所显示的具体 CPU，
+turbostat 仍会收集系统中所有 CPU 的统计数据，
+也仍会显示系统中所有 CPU 的系统汇总行。
+.SH "列说明"
+.PP
+\fBusec\fP 对每个 CPU，收集计数器期间经过的微秒数，
+包括期间发生的线程迁移。此计数器默认禁用，
+可用 "\-\-enable usec" 或 \-\-debug 启用。
+在汇总行上，usec 指对 procfs/sysfs 取快照
+并在所有 CPU 上收集计数器所用的总时间。
+.PP
+\fBTime_Of_Day_Seconds\fP 对每个 CPU，收集到结束测量区间的
+计数器时的 gettimeofday(2) 值
+（自 Epoch 起的 seconds.subsec）。
+此列默认禁用，可用 "\-\-enable Time_Of_Day_Seconds"
+或 "\-\-debug" 启用。在汇总行上，
+Time_Of_Day_Seconds 指在最后一个 CPU 上
+收集完计数器之后的时间戳。
+.PP
+\fBCore\fP 处理器核心编号。注意，
+每核心有多个 CPU 表示支持 Intel(R) Hyper-Threading
+Technology (HT)。
+.PP
+\fBCPU\fP Linux CPU（逻辑处理器）编号。
+没错，在许多系统上 CPU 并未按数字顺序列出——
+出于效率方面的原因，turbostat 按拓扑顺序运行，
+因此 HT 兄弟处理器会相邻显示。
+.PP
+\fBPackage\fP 处理器封装编号——在只有一个处理器封装的
+系统上不显示此列。
+.PP
+\fBAvg_MHz\fP 执行的周期数除以经过的时间。
+注意，其中包含空闲时间，即执行 0 条指令的时间。
+.PP
+\fBBusy%\fP CPU 执行指令占测量区间的百分比，
+也就是处于 "C0" 状态的时间百分比。
+.PP
+\fBBzy_MHz\fP CPU 未空闲（即处于 "c0" 状态）时的
+平均时钟频率。
+.PP
+\fBTSC_MHz\fP 整个区间内 TSC 运行时的平均 MHz。
+.PP
+\fBIRQ\fP 测量区间内由该 CPU 服务的中断次数。
+系统汇总行是所有 CPU 所服务中断的总数。
+turbostat 解析 /proc/interrupts 以生成此汇总。
+.PP
+\fBSMI\fP 测量区间内由 CPU 服务的系统管理中断次数。
+虽然此计数器实际上是按 CPU 统计的，
+但 SMI 会在所有处理器上触发，
+因此各 CPU 的数值应当相同。
+.PP
+\fBLLCMRPS\fP 最后一级缓存每秒百万次引用数。
+对于带 L3 LLC 的 CPU，这是该 CPU 对 L3 的引用次数
+（以及该 CPU 对其 L2 的未命中次数）。
+对于带 L2 LLC 的 CPU，这是对 L2 的引用次数
+（以及对该 CPU 的 L1 的未命中次数）。
+系统汇总行显示所有 CPU 的总和。
+两种情况下，显示的值都是实际值除以 1,000,000。
+若此值很大，则 LLC%hit 列具有参考意义；
+若此值很小，则 LLC%hit 列不具参考意义。
+.PP
+\fBLLC%hit\fP 最后一级缓存命中率百分比。
+命中率百分比 = 100.0 * Hits/References。
+系统汇总行显示所有 CPU 的加权平均值
+（100.0 * Sum_Hits/Sum_References）。
+.PP
+\fBL2MRPS\fP 二级缓存每秒百万次引用数。
+对于带 L2 LLC 的 CPU，这与 LLC 引用数相同。
+系统汇总行显示所有 CPU 的总和。
+两种情况下，显示的值都是实际值除以 1,000,000。
+若此值很大，则 L2%hit 列具有参考意义；
+若此值很小，则 L2%hit 列不具参考意义。
+.PP
+\fBL2%hit\fP 二级缓存命中率百分比。
+命中率百分比 = 100.0 * Hits/References。
+系统汇总行显示所有 CPU 的加权平均值
+（100.0 * (Sum_Hits)/Sum_References）。
+.PP
+\fBC1, C2, C3...\fP Linux 在测量区间内请求 C1、C2、C3
+空闲状态的次数。系统汇总行显示所有 CPU 的总和。
+这些是 /sys/devices/system/cpu/cpu*/cpuidle/state*/name
+中导出的 C 状态名称。虽然名称是通用的，
+但其属性因处理器而异。输出的系统描述一节
+会显示它们在各系统上映射到哪些 MWAIT 子状态。
+这些计数器属于 "cpuidle" 组，默认禁用。
+.PP
+\fBC1+, C2+, C3+...\fP idle governor 空闲状态误判统计。
+表示 Linux 在测量区间内请求 C1、C2、C3 空闲状态的次数，
+但本应请求更深的空闲状态（若存在且已启用）。
+这些统计来自
+/sys/devices/system/cpu/cpu*/cpuidle/state*/below 文件。
+这些计数器属于 "cpuidle" 组，默认禁用。
+.PP
+\fBC1-, C2-, C3-...\fP idle governor 空闲状态误判统计。
+表示 Linux 在测量区间内请求 C1、C2、C3 空闲状态的次数，
+但本应请求更浅的空闲状态（若存在且已启用）。
+这些统计来自
+/sys/devices/system/cpu/cpu*/cpuidle/state*/above 文件。
+这些计数器属于 "cpuidle" 组，默认禁用。
+.PP
+\fBC1%, C2%, C3%\fP Linux 请求 C1、C2、C3……的驻留百分比。
+系统汇总是系统中所有 CPU 的平均值。
+注意这些是软件层面的值，反映所请求的状态；
+硬件计数器则反映实际达到的状态。
+这些计数器属于 "pct_idle" 组，默认启用。
+.PP
+\fBCPU%c1, CPU%c3, CPU%c6, CPU%c7\fP 显示硬件核心空闲状态
+下的驻留百分比。这些数值来自硬件驻留计数器，
+属于 "hwidle" 组，默认启用。
+.PP
+\fBCoreTmp\fP 每核心数字温度传感器报告的摄氏度值。
+.PP
+\fBPkgTmp\fP 每封装封装温度监视器报告的摄氏度值。
+.PP
+\fBCoreThr\fP 测量区间内的核心温度节流事件次数。
+注意，自启动以来的事件可在
+/sys/devices/system/cpu/cpu*/thermal_throttle/* 中找到。
+.PP
+\fBGFX%rc6\fP 测量区间内 GPU 处于 "render C6" 状态
+（rc6）的时间百分比。数据来自
+/sys/class/drm/card0/power/rc6_residency_ms 或
+/sys/class/drm/card0/gt/gt0/rc6_residency_ms 或
+/sys/class/drm/card0/device/tile0/gtN/gtidle/idle_residency_ms，
+具体取决于所用的图形驱动。
+.PP
+\fBGFXMHz\fP 测量区间结束时 sysfs 所呈现值的瞬时快照。
+数据来自
+/sys/class/graphics/fb0/device/drm/card0/gt_cur_freq_mhz 或
+/sys/class/drm/card0/gt_cur_freq_mhz 或
+/sys/class/drm/card0/gt/gt0/rps_cur_freq_mhz 或
+/sys/class/drm/card0/device/tile0/gtN/freq0/cur_freq，
+具体取决于所用的图形驱动。
+.PP
+\fBGFXAMHz\fP 测量区间结束时 sysfs 所呈现值的瞬时快照。
+数据来自
+/sys/class/graphics/fb0/device/drm/card0/gt_act_freq_mhz 或
+/sys/class/drm/card0/gt_act_freq_mhz 或
+/sys/class/drm/card0/gt/gt0/rps_act_freq_mhz 或
+/sys/class/drm/card0/device/tile0/gtN/freq0/act_freq，
+具体取决于所用的图形驱动。
+.PP
+\fBSAM%mc6\fP 测量区间内 SA Media 处于 "module C6" 状态
+（mc6）的时间百分比。数据来自
+/sys/class/drm/card0/gt/gt1/rc6_residency_ms 或
+/sys/class/drm/card0/device/tile0/gtN/gtidle/idle_residency_ms，
+具体取决于所用的图形驱动。
+.PP
+\fBSAMMHz\fP 测量区间结束时 sysfs 所呈现值的瞬时快照。
+数据来自
+/sys/class/drm/card0/gt/gt1/rps_cur_freq_mhz 或
+/sys/class/drm/card0/device/tile0/gtN/freq0/cur_freq，
+具体取决于所用的图形驱动。
+.PP
+\fBSAMAMHz\fP 测量区间结束时 sysfs 所呈现值的瞬时快照。
+数据来自
+/sys/class/drm/card0/gt/gt1/rps_act_freq_mhz 或
+/sys/class/drm/card0/device/tile0/gtN/freq0/act_freq，
+具体取决于所用的图形驱动。
+.PP
+\fBTotl%C0\fP CPU 忙碌时间的加权百分比。
+若一个区间内有 N 个 CPU 忙碌，则该百分比为 N * 100%。
+.PP
+\fBAny%C0\fP 至少有一个 CPU 忙碌的时间百分比。
+.PP
+\fBGFX%C0\fP 至少有一个 GFX 计算引擎忙碌的时间百分比。
+.PP
+\fBCPUGFX%\fP 至少一个 CPU 忙碌且同时至少一个图形计算引擎
+忙碌的时间百分比。
+.PP
+\fBPkg%pc2, Pkg%pc3, Pkg%pc6, Pkg%pc7\fP 硬件封装空闲状态下的
+驻留百分比。这些数值来自硬件驻留计数器。
+.PP
+\fBPkgWatt\fP 整个封装消耗的瓦数。
+.PP
+\fBCorWatt\fP 封装中核心部分消耗的瓦数。
+.PP
+\fBGFXWatt\fP 封装中图形部分消耗的瓦数——仅在客户端
+处理器上可用。
+.PP
+\fBRAMWatt\fP DRAM DIMMS 消耗的瓦数——仅在服务器处理器
+上可用。
+.PP
+\fBSysWatt\fP 整个平台消耗的瓦数（RAPL PSYS）。
+.PP
+\fBPKG_%\fP 封装上 RAPL 节流处于激活状态的时间占
+区间的百分比。注意，系统汇总是各封装节流时间之和，
+因此在多封装系统上可能高于 100%。
+还要注意，此字段的含义因型号而异。
+例如，有些硬件在 RAPL 响应温度限制时增加该计数器，
+但在 RAPL 响应功耗限制时不增加该计数器。
+必须将 PkgWatt 和 PkgTmp 与系统限值相比较才有意义。
+.PP
+\fBRAM_%\fP DRAM 上 RAPL 节流处于激活状态的时间占
+区间的百分比。
+.PP
+\fBUncMHz\fP 每封装 uncore MHz，瞬时采样值。
+.PP
+\fBUMHz1.0\fP pm_domain=1 且 fabric_cluster=0 时每封装的
+uncore MHz，瞬时采样值。系统汇总是所有封装的平均值。
+Intel Granite Rapids 系统对 CPU 使用 pm_domains 0-2，
+对 IO 使用 3-4，且 cluster 始终为 0。
+对于 "\-\-show" 和 "\-\-hide" 选项，
+请用 "UncMHz" 来整体操作所有 UMHz*.*。
+.SH "信息过多示例"
+默认情况下，turbostat 会转储所有可能的信息——先是系统配置头，
+然后是所有计数器的列。这非常适合远程调试：使用 "--out" 选项
+把全部内容保存到文本文件，再把该文件发给帮你调试的专家。
+.PP
+当你对全部这些信息不感兴趣时，有几种方法可以只看你想要的部分。
+首先，"--quiet" 选项会跳过配置信息，turbostat 只显示计数器列。
+其次，可以用 "--hide" 和 "--show" 选项减少显示的列。
+若使用 "--show" 选项，turbostat 只显示你列出的那些列。
+若使用 "--hide" 选项，turbostat 显示所有列，唯独排除你列出的列。
+.PP
+要查明 "--show" 和 "--hide" 可用的列有哪些，可以使用 "--list" 选项。
+通常，上面那些 CATEGORY 名称用来引用一组计数器。
+另外，为方便起见，可以使用特殊字符串 "sysfs"
+一次性引用全部 sysfs C-state 计数器：
+.PP
+.nf
+sudo ./turbostat --show sysfs --quiet sleep 10
+10.003837 sec
+	C1	C1E	C3	C6	C7s	C1%	C1E%	C3%	C6%	C7s%
+	4	21	2	2	459	0.14	0.82	0.00	0.00	98.93
+	1	17	2	2	130	0.00	0.02	0.00	0.00	99.80
+	0	0	0	0	31	0.00	0.00	0.00	0.00	99.95
+	2	1	0	0	52	1.14	6.49	0.00	0.00	92.21
+	1	2	0	0	52	0.00	0.08	0.00	0.00	99.86
+	0	0	0	0	71	0.00	0.00	0.00	0.00	99.89
+	0	0	0	0	25	0.00	0.00	0.00	0.00	99.96
+	0	0	0	0	74	0.00	0.00	0.00	0.00	99.94
+	0	1	0	0	24	0.00	0.00	0.00	0.00	99.84
+.fi
+.PP
+.SH "单次命令示例"
+如果用命令调用 turbostat，它会 fork 该命令，
+并在命令退出之后输出收集到的统计信息。
+这种情况下，turbostat 的输出默认送到 stderr。
+也可以改用 --out 选项把输出保存到文件。
+在本例中，"sleep 10" 命令被 fork，turbostat 等待它执行完毕，
+然后把全部统计信息保存到 "ts.out"。
+请注意，"sleep 10" 并不是 turbostat 的一部分，
+它只是 turbostat 能够 fork 的一个命令示例。
+"ts.out" 文件正是你想在非常宽的窗口中编辑、
+粘贴到电子表格里，或者作为 bugzilla 条目附件的文件。
+
+.nf
+[root@hsw]# ./turbostat -o ts.out sleep 10
+[root@hsw]#
+.fi
+
+.SH "周期间隔示例"
+没有可 fork 的命令时，turbostat 每 5 秒显示一次统计信息。
+周期性输出默认送到 stdout，除非用 --out 指定输出文件。
+5 秒的间隔可以用 "-i sec" 选项修改。
+.nf
+sudo turbostat --quiet --show CPU,frequency
+	Core	CPU	Avg_MHz	Busy%	Bzy_MHz	TSC_MHz	CPU%c7	UncMhz
+	-	-	524	12.48	4198	3096	74.53	3800
+	0	0	4	0.09	4081	3096	98.88	3800
+	0	4	1	0.02	4063	3096
+	1	1	2	0.06	4063	3096	99.60
+	1	5	2	0.05	4070	3096
+	2	2	4178	99.52	4199	3096	0.00
+	2	6	3	0.08	4159	3096
+	3	3	1	0.04	4046	3096	99.66
+	3	7	0	0.01	3989	3096
+	Core	CPU	Avg_MHz	Busy%	Bzy_MHz	TSC_MHz	CPU%c7	UncMhz
+	-	-	525	12.52	4198	3096	74.54	3800
+	0	0	4	0.10	4051	3096	99.49	3800
+	0	4	2	0.04	3993	3096
+	1	1	3	0.07	4054	3096	99.56
+	1	5	4	0.10	4018	3096
+	2	2	4178	99.51	4199	3096	0.00
+	2	6	4	0.09	4143	3096
+	3	3	2	0.06	4026	3096	99.10
+	3	7	7	0.17	4074	3096
+.fi
+本例还展示了 --show 选项的用法，只显示所需的列。
+
+.SH "系统配置信息示例"
+
+默认情况下，turbostat 在开始测量之前总会转储系统配置信息。
+在上面的例子中，使用 "--quiet" 来抑制该输出。
+下面是一个配置信息的示例：
+.nf
+turbostat version 2022.04.16 - Len Brown <lenb@kernel.org>
+Kernel command line: BOOT_IMAGE=/boot/vmlinuz-5.18.0-rc6-00001-ge6891250e3b5 ...
+CPUID(0): GenuineIntel 0x16 CPUID levels
+CPUID(1): family:model:stepping 0x6:9e:9 (6:158:9) microcode 0xea
+CPUID(0x80000000): max_extended_levels: 0x80000008
+CPUID(1): SSE3 MONITOR - EIST TM2 TSC MSR ACPI-TM HT TM
+CPUID(6): APERF, TURBO, DTS, PTM, HWP, HWPnotify, HWPwindow, HWPepp, No-HWPpkg, EPB
+cpu7: MSR_IA32_MISC_ENABLE: 0x00850089 (TCC EIST MWAIT PREFETCH TURBO)
+CPUID(7): SGX
+cpu7: MSR_IA32_FEATURE_CONTROL: 0x00000005 (Locked )
+CPUID(0x15): eax_crystal: 2 ebx_tsc: 258 ecx_crystal_hz: 0
+TSC: 3096 MHz (24000000 Hz * 258 / 2 / 1000000)
+CPUID(0x16): base_mhz: 3100 max_mhz: 4200 bus_mhz: 100
+cpu7: MSR_MISC_PWR_MGMT: 0x00401cc0 (ENable-EIST_Coordination DISable-EPB DISable-OOB)
+RAPL: 5825 sec. Joule Counter Range, at 45 Watts
+cpu7: MSR_PLATFORM_INFO: 0x80839f1011f00
+8 * 100.0 = 800.0 MHz max efficiency frequency
+31 * 100.0 = 3100.0 MHz base frequency
+cpu7: MSR_IA32_POWER_CTL: 0x002c005d (C1E auto-promotion: DISabled)
+cpu7: MSR_TURBO_RATIO_LIMIT: 0x2728292a
+39 * 100.0 = 3900.0 MHz max turbo 4 active cores
+40 * 100.0 = 4000.0 MHz max turbo 3 active cores
+41 * 100.0 = 4100.0 MHz max turbo 2 active cores
+42 * 100.0 = 4200.0 MHz max turbo 1 active cores
+cpu7: MSR_CONFIG_TDP_NOMINAL: 0x0000001f (base_ratio=31)
+cpu7: MSR_CONFIG_TDP_LEVEL_1: 0x00000000 ()
+cpu7: MSR_CONFIG_TDP_LEVEL_2: 0x00000000 ()
+cpu7: MSR_CONFIG_TDP_CONTROL: 0x80000000 ( lock=1)
+cpu7: MSR_TURBO_ACTIVATION_RATIO: 0x00000000 (MAX_NON_TURBO_RATIO=0 lock=0)
+cpu7: MSR_PKG_CST_CONFIG_CONTROL: 0x1e008008 (UNdemote-C3, UNdemote-C1, demote-C3, demote-C1, locked, pkg-cstate-limit=8 (unlimited))
+Uncore Frequency pkg0 die0: 800 - 3900 MHz (800 - 3900 MHz)
+/dev/cpu_dma_latency: 2000000000 usec (default)
+current_driver: intel_idle
+current_governor: menu
+current_governor_ro: menu
+cpu7: POLL: CPUIDLE CORE POLL IDLE
+cpu7: C1: MWAIT 0x00
+cpu7: C1E: MWAIT 0x01
+cpu7: C3: MWAIT 0x10
+cpu7: C6: MWAIT 0x20
+cpu7: C7s: MWAIT 0x33
+cpu7: C8: MWAIT 0x40
+cpu7: C9: MWAIT 0x50
+cpu7: C10: MWAIT 0x60
+cpu7: cpufreq driver: intel_pstate
+cpu7: cpufreq governor: performance
+cpufreq intel_pstate no_turbo: 0
+cpu7: MSR_MISC_FEATURE_CONTROL: 0x00000000 (L2-Prefetch L2-Prefetch-pair L1-Prefetch L1-IP-Prefetch)
+cpu0: MSR_PM_ENABLE: 0x00000001 (HWP)
+cpu0: MSR_HWP_CAPABILITIES: 0x01101f53 (high 83 guar 31 eff 16 low 1)
+cpu0: MSR_HWP_REQUEST: 0x00005353 (min 83 max 83 des 0 epp 0x0 window 0x0 pkg 0x0)
+cpu0: MSR_HWP_INTERRUPT: 0x00000001 (EN_Guaranteed_Perf_Change, Dis_Excursion_Min)
+cpu0: MSR_HWP_STATUS: 0x00000004 (No-Guaranteed_Perf_Change, No-Excursion_Min)
+cpu0: EPB: 6 (balanced)
+cpu0: MSR_RAPL_POWER_UNIT: 0x000a0e03 (0.125000 Watts, 0.000061 Joules, 0.000977 sec.)
+cpu0: MSR_PKG_POWER_INFO: 0x00000168 (45 W TDP, RAPL 0 - 0 W, 0.000000 sec.)
+cpu0: MSR_PKG_POWER_LIMIT: 0x42820800218208 (UNlocked)
+cpu0: PKG Limit #1: ENabled (65.000 Watts, 64.000000 sec, clamp ENabled)
+cpu0: PKG Limit #2: ENabled (65.000 Watts, 0.002441* sec, clamp DISabled)
+cpu0: MSR_VR_CURRENT_CONFIG: 0x00000000
+cpu0: PKG Limit #4: 0.000000 Watts (UNlocked)
+cpu0: MSR_DRAM_POWER_LIMIT: 0x5400de00000000 (UNlocked)
+cpu0: DRAM Limit: DISabled (0.000 Watts, 0.000977 sec, clamp DISabled)
+cpu0: MSR_PP0_POLICY: 0
+cpu0: MSR_PP0_POWER_LIMIT: 0x00000000 (UNlocked)
+cpu0: Cores Limit: DISabled (0.000 Watts, 0.000977 sec, clamp DISabled)
+cpu0: MSR_PP1_POLICY: 0
+cpu0: MSR_PP1_POWER_LIMIT: 0x00000000 (UNlocked)
+cpu0: GFX Limit: DISabled (0.000 Watts, 0.000977 sec, clamp DISabled)
+cpu0: MSR_IA32_TEMPERATURE_TARGET: 0x00640000 (100 C) (100 default - 0 offset)
+cpu0: MSR_IA32_PACKAGE_THERM_STATUS: 0x88200800 (68 C)
+cpu0: MSR_IA32_PACKAGE_THERM_INTERRUPT: 0x00000003 (100 C, 100 C)
+cpu7: MSR_PKGC3_IRTL: 0x0000884e (valid, 79872 ns)
+cpu7: MSR_PKGC6_IRTL: 0x00008876 (valid, 120832 ns)
+cpu7: MSR_PKGC7_IRTL: 0x00008894 (valid, 151552 ns)
+cpu7: MSR_PKGC8_IRTL: 0x000088fa (valid, 256000 ns)
+cpu7: MSR_PKGC9_IRTL: 0x0000894c (valid, 339968 ns)
+cpu7: MSR_PKGC10_IRTL: 0x00008bf2 (valid, 1034240 ns)
+.fi
+.PP
+\fBmax efficiency\fP 频率，又称 Low Frequency Mode，
+是在最低封装电压下可用的频率。\fBTSC frequency\fP 是处理器的
+基准频率——它应当与 /proc/cpuinfo 中的 brand 字符串一致。
+在标称功耗和散热条件下，所有 CPU 都应当可以无限期维持这一基准频率。
+其余各行显示在不同空闲核心数量下可能达到的最高 turbo 频率。
+请注意，并非所有处理器都提供全部信息。
+.SH "添加计数器示例"
+这里我们把 turbostat 限制为只显示 cpu0 - cpu3 的 CPU 编号。
+我们添加一个计数器，显示 MSR 0x199（MSR_IA32_PERF_CTL）的
+32 位原始值，用列头 "PRF_CTRL" 标注它，并且只显示一次，
+即在 0.1 秒 sleep 结束之后。
+.nf
+sudo ./turbostat --quiet --cpu 0-3 --show CPU --add msr0x199,u32,raw,PRF_CTRL sleep .1
+0.101604 sec
+CPU	  PRF_CTRL
+-	0x00000000
+0	0x00000c00
+1	0x00000800
+2	0x00000a00
+3	0x00000800
+
+.fi
+
+.SH "添加性能计数器示例"
+这里我们把 turbostat 限制为只显示 cpu0 - cpu3 的 CPU 编号。
+我们添加一个计数器，显示在 C1 核心 cstate 中花费的时间，
+用列头 "pCPU%c1" 标注它，并且只显示一次，
+即在 0.1 秒 sleep 结束之后。
+我们还显示内置的 CPU%c1 计数器，它的数值应当相近。
+.nf
+sudo ./turbostat --quiet --cpu 0-3 --show CPU,CPU%c1 --add perf/cstate_core/c1-residency,cpu,delta,percent,pCPU%c1 sleep .1
+0.102448 sec
+CPU     pCPU%c1 CPU%c1
+-       34.89   34.89
+0       45.99   45.99
+1       45.94   45.94
+2       23.83   23.83
+3       23.84   23.84
+
+.fi
+
+.SH "添加性能计数器示例 #2（使用虚拟 cpu 设备）"
+这里我们运行在混合架构的 Meteor Lake 平台上。
+我们把 turbostat 限制为只显示 cpu0（pcore）和 cpu4（ecore）的输出。
+我们添加一个计数器，使用虚拟 "cpu" 设备显示 L3 缓存未命中次数，
+用列头 "VCMISS" 标注它。
+我们添加一个计数器，使用虚拟 "cpu_core" 设备显示 L3 缓存未命中次数，
+用列头 "PCMISS" 标注它。在 ecore cpu4 上这将失败。
+我们添加一个计数器，使用虚拟 "cpu_atom" 设备显示 L3 缓存未命中次数，
+用列头 "ECMISS" 标注它。在 pcore cpu0 上这将失败。
+我们只显示一次，即在 0.1 秒 sleep 结束之后。
+.nf
+sudo ./turbostat --quiet --cpu 0,4 --show CPU --add perf/cpu/cache-misses,cpu,delta,VCMISS --add perf/cpu_core/cache-misses,cpu,delta,PCMISS --add perf/cpu_atom/cache-misses,cpu,delta,ECMISS sleep 5
+turbostat: added_perf_counters_init_: perf/cpu_atom/cache-misses: failed to open counter on cpu0
+turbostat: added_perf_counters_init_: perf/cpu_core/cache-misses: failed to open counter on cpu4
+5.001207 sec
+CPU	ECMISS		PCMISS		VCMISS
+-	41586506	46291219	87877749
+4	83173012	0		83173040
+0	0		92582439	92582458
+.fi
+
+.SH "添加 PMT 计数器示例"
+这里我们把 turbostat 限制为只显示 CPU 编号 0。
+我们添加两个计数器，分别显示 crystal 时钟计数和 DC6 驻留时间。
+所有传入的参数都基于 PMT XML 文件中发现的元数据。
+
+对于 crystal 时钟计数，我们
+用列头 "XTAL" 标注它，
+把 type 设为 \(aqraw\(aq，以十六进制读取时钟节拍数，
+把 format 设为 \(aqdelta\(aq，以显示测量间隔内的节拍差值，
+把 domain 设为 \(aqpackage0\(aq，以采集它并与整个封装编号 0 关联，
+把 offset 设为 \(aq0\(aq，它是该计数器在 PMT MMIO 区域内的偏移量，
+把 lsb 和 msb 设为覆盖读到的 64 位值的全部 64 位，
+最后把 guid 设为 \(aq0x1a067102\(aq，
+它标识要应用 \(aqoffset\(aq 的那个 PMT MMIO 区域，以便读取计数器值。
+
+对于 DC6 驻留计数器，我们
+用列头 "Die%c6" 标注它，
+把 type 设为 \(aqtxtal_time\(aq，以获得驻留时间的百分比数值，
+把 format 设为 \(aqdelta\(aq，以显示测量间隔内的节拍差值，
+把 domain 设为 \(aqpackage0\(aq，以采集它并与整个封装编号 0 关联，
+把 offset 设为 \(aq0\(aq，它是该计数器在 PMT MMIO 区域内的偏移量，
+把 lsb 和 msb 设为覆盖读到的 64 位值的全部 64 位，
+最后把 guid 设为 \(aq0x1a067102\(aq，
+它标识要应用 \(aqoffset\(aq 的那个 PMT MMIO 区域，以便读取计数器值。
+
+.nf
+sudo ./turbostat --quiet --cpu 0 --show CPU --add pmt,name=XTAL,type=raw,format=delta,domain=package0,offset=0,lsb=0,msb=63,guid=0x1a067102 --add pmt,name=Die%c6,type=txtal_time,format=delta,domain=package0,offset=120,lsb=0,msb=63,guid=0x1a067102
+0.104352 sec
+CPU                   XTAL      Die%c6
+-       0x0000006d4d957ca7      0.00
+0       0x0000006d4d957ca7      0.00
+0.102448 sec
+.fi
+.SH "输入"
+
+在间隔模式下，当 turbostat 在标准输入上看到换行符时，
+会立即结束当前间隔。
+随后 turbostat 会开始下一个间隔。
+按下 Control-C 会向 turbostat 发送 SIGINT 信号，
+turbostat 将立即中止程序，不再做任何处理。
+.SH "信号"
+
+SIGINT 会中断间隔模式。
+在 turbostat 退出之前，间隔结束时的数据会被收集并显示出来。
+
+SIGUSR1 会结束当前间隔，
+在 turbostat 开始新间隔之前，
+间隔结束时的数据会被收集并显示出来。
+.SH "备注"
+
+.B "turbostat "
+必须以 root 身份运行。
+也可以通过下列方式让非 root 用户运行 turbostat：
+
+# setcap cap_sys_admin,cap_sys_rawio,cap_sys_nice=+ep path/to/turbostat
+
+# chmod +r /dev/cpu/*/msr
+
+# chmod +r /dev/cpu_dma_latency
+
+.B "turbostat "
+读取硬件计数器，但不会写入它们。
+因此它不会干扰操作系统或其他程序，
+也不会干扰自身被多次调用的情形。
+
+\fBturbostat \fP
+在 Linux-2.6.20 到 2.6.29 上可能工作不正常，
+因为在这些内核中 \fBacpi-cpufreq \fP会周期性地
+清零 APERF 和 MPERF MSR。
+
+AVG_MHz = APERF_delta/measurement_interval。这是实际的
+已流逝周期数除以整个采样间隔，
+其中包含空闲时间。请注意，该计算对于缺少
+non-stop TSC 的系统同样适用。
+
+TSC_MHz = TSC_delta/measurement_interval。
+在具有不变 TSC 的系统上，该值将保持恒定，
+并且会非常接近 /proc/cpuinfo 中品牌字符串里
+显示的基准频率值。在 TSC 于空闲时停止的系统上，
+TSC_MHz 会降到处理器的基准频率以下。
+
+Busy% = MPERF_delta/TSC_delta
+
+Bzy_MHz = TSC_delta*APERF_delta/MPERF_delta/measurement_interval
+
+请注意，这些计算依赖于 TSC_delta，
+因此在 TSC_MHz 未以基准频率运行的间隔期间，
+它们并不可靠。
+
+Turbostat 的数据采集不是原子性的。
+极短的测量间隔（远小于 1 秒），
+或者系统活动使 turbostat 无法在所有 CPU 上
+迅速采集数据，都会导致结果不一致。
+
+APERF、MPERF MSR 被定义为统计非停机周期。
+尽管体系结构并未对此作出保证，turbostat 仍假定
+它们以 TSC 频率计数，而目前在所有测试过的处理器上
+这一假定都是成立的。
+
+.SH "参考文献"
+第 3B 卷：System Programming Guide"
+https://www.intel.com/products/processor/manuals/
+
+.SH "运行最新版本"
+如果 turbostat 抱怨无法识别你的处理器，
+请尝试使用最新版本。
+
+最新版本的 turbostat 并不需要最新版本的 Linux 内核。
+不过，某些功能（例如 perf(1) 计数器）确实需要内核支持。
+
+最新的 turbostat 发布版可在上游 Linux 内核源码树中获得。
+例如 "git pull https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
+然后在 tools/power/x86/turbostat/ 下运行 make。
+
+请注意 "make install" 会手动更新你的系统，
+但随后的发行版更新可能把你的 turbostat 降级到旧版本。
+出于这个原因，手动安装到 /usr/local/bin 也许才是你想要的。
+
+请注意 turbostat/Makefile 中有一个 "make snapshot" 目标，
+它会创建一个 tar 文件，该文件无需本地内核源码树即可构建。
+
+如果上游版本还不够新，开发树可以在这里找到：
+"git pull https://git.kernel.org/pub/scm/linux/kernel/git/lenb/linux.git turbostat"
+
+如果开发树无法正常工作，请通过即时消息联系作者，
+或发送电子邮件并在主题行中写明 "turbostat"。
+
+旧的 turbostat 二进制程序可以使用 "--force"
+在未知硬件上运行，但其结果不受支持。
+.SH "文件"
+.ta
+.nf
+/sys/bus/event_source/devices/
+/dev/cpu/*/msr
+/sys/class/intel_pmt/
+/sys/devices/system/cpu/
+.fi
+
+.SH "相关命令"
+perf(1), msr(4), vmstat(8)
+.PP
+.SH "作者"
+.nf
+由 Len Brown <len.brown@intel.com> 编写
