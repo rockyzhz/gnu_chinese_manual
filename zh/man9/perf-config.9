@@ -1,0 +1,1000 @@
+'\" t
+.ll 140
+.\"     Title: perf-config
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-CONFIG" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+
+.SH "名称"
+perf\-config \- 读取和设置配置文件中的变量
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf config\fR [<file\-option>] [section\&.name[=value] \&...]
+或
+\fIperf config\fR [<file\-option>] \-l | \-\-list
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+该命令用于管理配置文件中的变量。
+.SH "选项"
+.sp
+\fB\-l\fR, \fB\-\-list\fR
+.RS 4
+显示所有小节的当前配置变量、名称与取值。
+.RE
+.sp
+\fB\-\-user\fR
+.RS 4
+读写选项时使用用户的 \fI$HOME/\&.perfconfig\fR 文件。
+.RE
+.sp
+\fB\-\-system\fR
+.RS 4
+读写选项时使用系统范围的 \fI$(sysconfdir)/perfconfig\fR。
+.RE
+.SH "配置文件"
+.sp
+perf 配置文件包含许多变量，用于改变各工具在输出、磁盘占用等方面的
+行为。\fI$HOME/\&.perfconfig\fR 用于保存每用户配置，
+\fI$(sysconfdir)/perfconfig\fR 可用于保存系统范围的默认配置。
+.sp
+把 PERF_CONFIG 环境变量设为 /dev/null 可禁用读取配置文件；设置该
+变量也可指定另一个配置文件。
+.sp
+读写选项时默认从系统与用户两个配置文件中取值；用 \fI\-\-system\fR
+与 \fI\-\-user\fR 选项可让命令只读写指定位置。
+.SS "语法"
+.sp
+文件由若干小节组成。小节以其名字加方括号开头，到下一小节开始为止。
+每个变量必须属于某个小节，形式为 \fI名称 = 值\fR，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+[section]
+        name1 = value1
+        name2 = value2
+.fam
+.fi
+.if n .RE
+.sp
+小节名区分大小写，可含除换行外的任意字符（双引号 " 与反斜杠须分别
+转义为 \e" 与 \e\e）。小节标题不能跨行。
+.SS "示例"
+.sp
+设在 $HOME/\&.perfconfig 中加入如下内容：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# # 这是配置文件，\fI#\fR 与 \fI;\fR 字符表示注释 #
+[colors]
+        # 颜色变量
+        top = red, default
+        medium = green, default
+        normal = lightgray, default
+        selected = white, lightgray
+        jump_arrows = blue, default
+        addr = magenta, default
+        root = white, blue
+[tui]
+        report = on
+        annotate = on
+        top = on
+[buildid]
+        # 默认值，用 /dev/null 禁用
+        dir = ~/\&.debug
+[annotate]
+        # 默认值
+        hide_src_code = false
+        use_offset = true
+        jump_arrows = true
+        show_nr_jumps = false
+[help]
+        # 格式可为 man、info、web 或 html
+        format = man
+        autocorrect = 0
+[ui]
+        show\-headers = true
+[call\-graph]
+        # fp（帧指针）、dwarf
+        record\-mode = fp
+        print\-type = graph
+        order = caller
+        sort\-key = function
+[report]
+        # 默认值
+        sort_order = comm,dso,symbol
+        percent\-limit = 0
+        queue\-size = 0
+        children = true
+        group = true
+        skip\-empty = true
+.fam
+.fi
+.if n .RE
+.sp
+把该配置设为 false 即可隐藏 annotate 的源代码：
+.sp
+.if n .RS 4
+.nf
+.fam C
+% perf config annotate\&.hide_src_code=true
+.fam
+.fi
+.if n .RE
+.sp
+要添加或修改多个配置项，可这样做：
+.sp
+.if n .RS 4
+.nf
+.fam C
+% perf config ui\&.show\-headers=false kmem\&.default=slab
+.fam
+.fi
+.if n .RE
+.sp
+要在用户配置文件（即 ~/\&.perfconfig）中修改 report 的排序顺序，
+可执行：
+.sp
+.if n .RS 4
+.nf
+.fam C
+% perf config \-\-user report\&.sort\-order=srcline
+.fam
+.fi
+.if n .RE
+.sp
+要在系统配置文件（即 $(sysconf)/perfconfig）中把选中行的颜色改为
+其它前景色与背景色，可执行：
+.sp
+.if n .RS 4
+.nf
+.fam C
+% perf config \-\-system colors\&.selected=yellow,green
+.fam
+.fi
+.if n .RE
+.sp
+要查询调用图的记录模式，可执行：
+.sp
+.if n .RS 4
+.nf
+.fam C
+% perf config call\-graph\&.record\-mode
+.fam
+.fi
+.if n .RE
+.sp
+要查询多个配置键/值对，可这样做：
+.sp
+.if n .RS 4
+.nf
+.fam C
+% perf config report\&.queue\-size call\-graph\&.order report\&.children
+.fam
+.fi
+.if n .RE
+.sp
+要查询用户配置文件（即 ~/\&.perfconfig）中调用图的排序顺序，
+可执行：
+.sp
+.if n .RS 4
+.nf
+.fam C
+% perf config \-\-user call\-graph\&.sort\-order
+.fam
+.fi
+.if n .RE
+.sp
+要查询系统配置文件（即 $(sysconf)/perfconfig）中 buildid 目录，
+可执行：
+.sp
+.if n .RS 4
+.nf
+.fam C
+% perf config \-\-system buildid\&.dir
+.fam
+.fi
+.if n .RE
+.SS "变量"
+.sp
+colors\&.*
+.RS 4
+用于定制 TUI 中 \fIreport\fR、\fItop\fR 与 \fIannotate\fR 输出所用的
+颜色。取值须给出前景色与背景色，以逗号分隔，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+medium = green, lightgray
+.fam
+.fi
+.if n .RE
+.sp
+要使用终端自身配置的颜色，把它留作 \*(Aqdefault\*(Aq，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+medium = default, lightgray
+.fam
+.fi
+.if n .RE
+.sp
+可用颜色：
+red、yellow、green、cyan、gray、black、blue、
+white、default、magenta、lightgray
+.RE
+.sp
+colors\&.top
+.RS 4
+\fItop\fR 指开销百分比超过 5% 的项。该变量的值给出该类项的颜色，
+基本取值为前景色 \fIred\fR 与背景色 \fIdefault\fR。
+.RE
+.sp
+colors\&.medium
+.RS 4
+\fImedium\fR 指开销百分比超过 0\&.5% 的项。默认值为 \fIgreen\fR 与
+\fIdefault\fR。
+.RE
+.sp
+colors\&.normal
+.RS 4
+\fInormal\fR 指除 \fItop\fR、\fImedium\fR、\fIselected\fR 之外的
+其余开销百分比。默认值为 \fIlightgray\fR 与 \fIdefault\fR。
+.RE
+.sp
+colors\&.selected
+.RS 4
+用于选定子命令（top、report、annotate）列表中当前条目的颜色。
+默认值为 \fIblack\fR 与 \fIlightgray\fR。
+.RE
+.sp
+colors\&.jump_arrows
+.RS 4
+汇编代码清单中跳转箭头（如 \fIjns\fR、\fIjmp\fR、\fIjane\fR 等）的
+颜色。默认值为 \fIblue\fR 与 \fIdefault\fR。
+.RE
+.sp
+colors\&.addr
+.RS 4
+用于 \fIannotate\fR 中地址的颜色。默认值为 \fImagenta\fR 与
+\fIdefault\fR。
+.RE
+.sp
+colors\&.root
+.RS 4
+子命令（top、report）输出中标题的颜色。默认值为 \fIwhite\fR 与
+\fIblue\fR。
+.RE
+.sp
+core\&.*, core\&.proc\-map\-timeout
+.RS 4
+设置解析 /proc/<pid>/maps 文件的超时时间（毫秒）。受支持的子命令
+可用 \-\-proc\-map\-timeout 选项覆盖它。默认超时为 500 毫秒。
+.RE
+.sp
+tui\&.*, gtk\&.*
+.RS 4
+可在此配置的子命令有 \fItop\fR、\fIreport\fR 与 \fIannotate\fR。
+这些值为布尔量，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+[tui]
+        top = true
+.fam
+.fi
+.if n .RE
+.sp
+会让 TUI 成为 \*(Aqtop\*(Aq 子命令的默认界面。只有在构建工具时检测到
+所需库的情况下这些配置才可用。
+.RE
+.sp
+buildid\&.*, buildid\&.dir
+.RS 4
+现代发行版中的每个可执行文件与共享库都带有基于内容计算的标识符，
+若可用，它会被写入 \fIperf\&.data\fR 文件头，以便分析时找到符号
+解析、代码注释等所需的内容。
+.sp
+记录工具还会把二进制、共享库、/proc/kallsyms 与 /proc/kcore 文件
+的硬链接或副本存到每用户目录 $HOME/\&.debug/ 下供分析时使用。
+.sp
+buildid\&.dir 变量可用于改变该目录缓存的位置，或完全禁用它。若要
+禁用，把它设为 /dev/null。默认值为 $HOME/\&.debug。
+.RE
+.sp
+buildid\-cache\&.*
+.RS 4
+buildid\-cache\&.debuginfod=URLs 指定取 perf\&.data 中二进制所用的
+debuginfod 地址，语法与 DEBUGINFOD_URLS 变量相同，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+buildid\-cache\&.debuginfod=http://192\&.168\&.122\&.174:8002
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+annotate\&.*
+.RS 4
+控制汇编代码行中显示的地址、跳转函数与源代码。
+.RE
+.sp
+annotate\&.disassemblers
+.RS 4
+选择所用的反汇编器："objdump"、"llvm"、"capstone"。未指定时依次
+尝试可用的 "llvm"，失败则用 "capstone"，最后用基于 "objdump" 的
+原始实现。在处理某项功能、已知其中某个选项支持最好时，或对某个
+bug 存疑想对比输出时，换用其它反汇编器很有用。可给出一个按优先级
+排列的列表，第一个可用的即结束该过程。
+.RE
+.sp
+annotate\&.addr2line
+.RS 4
+用于获取文件名与行号的 addr2line 程序。
+.RE
+.sp
+annotate\&.objdump
+.RS 4
+用于反汇编与注释的 objdump 程序，\fIperf test\fR 命令也会用到。
+.RE
+.sp
+annotate\&.disassembler_style
+.RS 4
+用于把默认反汇编风格改为 binutils 支持的其它取值，如 "intel"，
+见 \fIobjdump\fR 手册页中 \fI\-M\fR 选项的说明。
+.RE
+.sp
+annotate\&.hide_src_code
+.RS 4
+被分析的二进制若有源代码，该选项决定 \fIannotate\fR 打印汇编代码时
+是否带上源代码。例如某段程序共四行，该选项为 \fItrue\fR 时如下所示，
+不带源代码：
+.sp
+.if n .RS 4
+.nf
+.fam C
+│        push   %rbp
+│        mov    %rsp,%rbp
+│        sub    $0x10,%rsp
+│        mov    (%rdi),%rdx
+.fam
+.fi
+.if n .RE
+.sp
+若该选项为 \*(Aqfalse\*(Aq，则还会打印该部分的源代码，如下所示。
+默认为 \*(Aqfalse\*(Aq。该选项对 tui 与 stdio2 浏览器有效。
+.sp
+.if n .RS 4
+.nf
+.fam C
+│      struct rb_node *rb_next(const struct rb_node *node)
+│      {
+│        push   %rbp
+│        mov    %rsp,%rbp
+│        sub    $0x10,%rsp
+│              struct rb_node *parent;
+
+│              if (RB_EMPTY_NODE(node))
+│        mov    (%rdi),%rdx
+│              return n;
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+annotate\&.use_offset
+.RS 4
+以所加载函数的起始地址为基准显示偏移。此时不显示汇编代码的原始
+地址，而显示减去基址后的地址。举例说明：若基址为
+0XFFFFFFFF81624d50，如下所示
+.sp
+.if n .RS 4
+.nf
+.fam C
+ffffffff81624d50 <load0>
+.fam
+.fi
+.if n .RE
+.sp
+则汇编代码中某地址有具体的绝对地址，如下所示
+.sp
+.if n .RS 4
+.nf
+.fam C
+ffffffff816250b8:│  mov    0x8(%r14),%rdi
+.fam
+.fi
+.if n .RE
+.sp
+但若 use_offset 为 \*(Aqtrue\*(Aq，则打印减去基址后的地址。默认值为
+true。该选项只对 TUI 有效。此时打印：
+.sp
+.if n .RS 4
+.nf
+.fam C
+368:│  mov    0x8(%r14),%rdi
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+annotate\&.jump_arrows
+.RS 4
+汇编代码中可能有跳转指令。依 jump_arrows 的布尔值决定是否打印
+表示指令跳往何处的箭头，如下所示。
+.sp
+.if n .RS 4
+.nf
+.fam C
+│     ┌──jmp    1333
+│     │  xchg   %ax,%ax
+│1330:│  mov    %r15,%r10
+│1333:└─\(->cmp    %r15,%r14
+.fam
+.fi
+.if n .RE
+.sp
+若 jump_arrows 为 \*(Aqfalse\*(Aq，则不打印箭头，如下所示。
+默认为 \*(Aqfalse\*(Aq。该选项对 tui 浏览器有效。
+.sp
+.if n .RS 4
+.nf
+.fam C
+│        jmp    1333
+│        xchg   %ax,%ax
+│1330:   mov    %r15,%r10
+│1333:   cmp    %r15,%r14
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+annotate\&.show_linenr
+.RS 4
+显示源代码时，若该选项为 \fItrue\fR，则打印行号，如下所示。
+.sp
+.if n .RS 4
+.nf
+.fam C
+│1628         if (type & PERF_SAMPLE_IDENTIFIER) {
+│     \(da jne    508
+│1628                 data\->id = *array;
+│1629                 array++;
+│1630         }
+.fam
+.fi
+.if n .RE
+.sp
+若该选项为 \*(Aqfalse\*(Aq，则不打印行号，如下所示。
+默认为 \*(Aqfalse\*(Aq。该选项对 tui 与 stdio2 浏览器有效。
+.sp
+.if n .RS 4
+.nf
+.fam C
+│             if (type & PERF_SAMPLE_IDENTIFIER) {
+│     \(da jne    508
+│                     data\->id = *array;
+│                     array++;
+│             }
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+annotate\&.show_nr_jumps
+.RS 4
+看下面这段汇编代码。
+.sp
+.if n .RS 4
+.nf
+.fam C
+│1382:   movb   $0x1,\-0x270(%rbp)
+.fam
+.fi
+.if n .RE
+.sp
+启用该项后，会打印跳到该地址的分支数，如下所示。
+默认为 \*(Aqfalse\*(Aq。该选项对 tui 与 stdio2 浏览器有效。
+.sp
+.if n .RS 4
+.nf
+.fam C
+│1 1382:   movb   $0x1,\-0x270(%rbp)
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+annotate\&.show_total_period
+.RS 4
+按指令粒度比较两条记录时，给出该选项会显示汇编代码某行对应的
+样本总数。若该选项为 \fItrue\fR，则打印总周期数而非百分比，如下
+所示。
+.sp
+.if n .RS 4
+.nf
+.fam C
+302 │      mov    %eax,%eax
+.fam
+.fi
+.if n .RE
+.sp
+若该选项为 \*(Aqfalse\*(Aq，则打印开销百分比，即默认行为。
+默认为 \*(Aqfalse\*(Aq。该选项对 tui、stdio2 与 stdio 浏览器有效。
+.sp
+.if n .RS 4
+.nf
+.fam C
+99\&.93 │      mov    %eax,%eax
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+annotate\&.show_nr_samples
+.RS 4
+默认 perf annotate 显示样本百分比。该选项可改为打印样本绝对数。
+例如设为 false 时：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Percent│
+ 74\&.03 │      mov    %fs:0x28,%rax
+.fam
+.fi
+.if n .RE
+.sp
+设为 true 时：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Samples│
+     6 │      mov    %fs:0x28,%rax
+.fam
+.fi
+.if n .RE
+.sp
+该选项对 tui、stdio2 与 stdio 浏览器有效。
+.RE
+.sp
+annotate\&.offset_level
+.RS 4
+默认为 \fI1\fR，即只在跳转目标指令旁显示偏移。设为 \fI2\fR 时
+\fIcall\fR 指令也会显示偏移，设为 3 或更大则所有指令都显示偏移。
+该选项对 tui 与 stdio2 浏览器有效。
+.RE
+.sp
+annotate\&.demangle
+.RS 4
+把符号名还原（demangle）为人类可读形式。默认为 \fItrue\fR。
+.RE
+.sp
+annotate\&.demangle_kernel
+.RS 4
+把内核符号名还原为人类可读形式。默认为 \fItrue\fR。
+.RE
+.sp
+hist\&.*, hist\&.percentage
+.RS 4
+该选项控制经过滤的条目如何计算开销，即只有当存在过滤（按 comm、
+dso 或符号名）时该值才生效。设例如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Overhead  Symbols
+\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.
+ 33\&.33%     foo
+ 33\&.33%     bar
+ 33\&.33%     baz
+.fam
+.fi
+.if n .RE
+.sp
+这是原始开销，我们滤掉第一个 \*(Aqfoo\*(Aq 条目。取
+\*(Aqrelative\*(Aq 时 \*(Aqbar\*(Aq 与 \*(Aqbaz\*(Aq 的开销会
+各升到 50\&.00%，而 \*(Aqabsolute\*(Aq 仍显示它们当前的开销
+（33\&.33%）。
+.RE
+.sp
+ui\&.*, ui\&.show\-headers
+.RS 4
+该选项控制 \fIreport\fR 与 \fItop\fR 中列标题（如 \fIOverhead\fR 与
+\fISymbol\fR）的显示。为 false 时隐藏标题。该选项只对 TUI 有效。
+.RE
+.sp
+call\-graph\&.*
+.RS 4
+下列选项控制调用图（经 \-g/\-\-call\-graph 选项获得）的处理。
+.RE
+.sp
+call\-graph\&.record\-mode
+.RS 4
+用户空间的模式可为 \fIfp\fR（帧指针）、\fIdwarf\fR 与 \fIlbr\fR。
+\fIdwarf\fR 只在系统中有 libunwind（或较新版本的 libdw）时有效；
+\fIlbr\fR 只对某些 cpu 有效。内核空间的展开方法不由此选项控制，
+而由内核配置（CONFIG_UNWINDER_*）决定。
+\*(Aqdefer\*(Aq 模式可与 \*(Aqfp\*(Aq 模式同用以启用延迟的用户调用链
+（如 \*(Aqfp,defer\*(Aq）。
+.RE
+.sp
+call\-graph\&.dump\-size
+.RS 4
+为做事后展开（post\-unwinding）而转储的栈大小。默认为 8192
+（字节）。record\-mode 用 dwarf 且未给出该值时，将使用默认值。
+.RE
+.sp
+call\-graph\&.print\-type
+.RS 4
+打印类型可为 graph（绝对值图）、fractal（相对值图）、flat 与
+folded。该选项控制各调用链条目开销的展示方式。设例如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Overhead  Symbols
+\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.
+  40\&.00%  foo
+          |
+          \-\-\-foo
+             |
+             |\-\-50\&.00%\-\-bar
+             |          main
+             |
+              \-\-50\&.00%\-\-baz
+                        main
+.fam
+.fi
+.if n .RE
+.sp
+该输出为 \*(Aqfractal\*(Aq 格式。\*(Aqfoo\*(Aq 恰好一半来自
+\*(Aqbar\*(Aq、一半来自 \*(Aqbaz\*(Aq，故 \*(Aqfractal\*(Aq
+显示各为 50\&.00%（即把 \*(Aqfoo\*(Aq 的总开销视作 100%）。
+\*(Aqgraph\*(Aq 以 \*(Aqfoo\*(Aq 的绝对开销值为总量，故
+\*(Aqbar\*(Aq 与 \*(Aqbaz\*(Aq 的调用链各占 20\&.00% 开销。
+若用 \*(Aqflat\*(Aq，则单列线性展开调用链。\*(Aqfolded\*(Aq 表示
+调用链显示为一行，以分号分隔。
+.RE
+.sp
+call\-graph\&.order
+.RS 4
+该选项控制调用链的打印次序。默认为 \fIcallee\fR，即先打印被调用
+者，再依次打印其调用者。\fIcaller\fR 则以相反次序打印。
+.sp
+若未设置该选项，而 report\&.children 或 top\&.children 为 true
+（或给出了等价的命令行选项），则在执行 \*(Aqperf report\*(Aq 或
+\*(Aqperf top\*(Aq 时该选项的默认值改为 \*(Aqcaller\*(Aq。其余
+命令仍默认为 \*(Aqcallee\*(Aq。
+.RE
+.sp
+call\-graph\&.sort\-key
+.RS 4
+所含信息相同的调用链会被合并。sort\-key 选项决定比较调用链的方式，
+取值可为 \fIfunction\fR 或 \fIaddress\fR。默认为 \fIfunction\fR。
+.RE
+.sp
+call\-graph\&.threshold
+.RS 4
+调用链很多时会打印大量行，故 perf 会略去开销低于阈值的短调用链，
+该选项控制该阈值。默认为 0\&.5（%）。开销的计算方式取决于
+call\-graph\&.print\-type。
+.RE
+.sp
+call\-graph\&.print\-limit
+.RS 4
+单个直方图条目最多打印的调用链行数。默认为 0，表示不限。
+.RE
+.sp
+report\&.*, report\&.sort_order
+.RS 4
+可把默认排序顺序从 \*(Aqcomm,dso,symbol\*(Aq 改为其它，例如
+\*(Aqsym,dso\*(Aq 可能更适合内核开发者。
+.RE
+.sp
+report\&.percent\-limit
+.RS 4
+与 call\-graph\&.threshold 大致相同，但作用于直方图条目。开销低于该
+百分比的条目不会打印。默认为 \fI0\fR。若 percent\-limit 为
+\fI10\fR，则只打印开销大于 10% 的条目。
+.RE
+.sp
+report\&.queue\-size
+.RS 4
+设置用于排序事件的内部事件队列的最大分配大小。默认为 0，表示不限。
+.RE
+.sp
+report\&.children
+.RS 4
+\fIChildren\fR 指被其它函数调用的函数。该选项为 true 时，
+\fIperf report\fR 会累计被调用者的调用链，并同时显示（累计的）
+总开销与 \fISelf\fR 开销。参见 \fIperf report\fR 手册。
+默认为 \fItrue\fR。
+.RE
+.sp
+report\&.group
+.RS 4
+该选项把事件组信息放在一起显示。打开后的输出示例如下，注意组内
+每个事件各占一列：ref\-cycles 与 cycles。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# group: {ref\-cycles,cycles}
+# ========
+#
+# Samples: 7K of event \*(Aqanon group { ref\-cycles, cycles }\*(Aq
+# Event count (approx\&.): 6876107743
+#
+#         Overhead  Command      Shared Object               Symbol
+# \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+#
+    99\&.84%  99\&.76%  noploop  noploop            [\&.] main
+     0\&.07%   0\&.00%  noploop  ld\-2\&.15\&.so         [\&.] strcmp
+     0\&.03%   0\&.00%  noploop  [kernel\&.kallsyms]  [k] timerqueue_del
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+report\&.skip\-empty
+.RS 4
+该选项可改变结果为空时 stat 的默认行为。设为 true 时，
+\fIperf report \-\-stat\fR 不会显示为 0 的统计。
+.RE
+.sp
+top\&.*, top\&.children
+.RS 4
+与 \fIreport\&.children\fR 相同。启用后 \fItop\fR 命令的输出默认
+同时含 \fIChildren\fR 开销列与 \fISelf\fR 开销列。默认为
+\fItrue\fR。
+.RE
+.sp
+top\&.call\-graph
+.RS 4
+与 \fIcall\-graph\&.record\-mode\fR 相同，但只对 \fItop\fR 子命令
+有效。该选项只设置展开方法；要让 \fIperf top\fR 真正使用它，还
+须给出命令行选项 \-g。
+.RE
+.sp
+man\&.*, man\&.viewer
+.RS 4
+调用 \fIhelp\fR 子命令时，该选项可指定查看手册页的工具。支持的
+工具有 \fIman\fR、\fIwoman\fR（配合 emacs 客户端）与
+\fIkonqueror\fR。默认为 \fIman\fR。也可以用
+\*(Aqman\&.<tool>\&.cmd\*(Aq 加入新的手册查看器，或用
+\*(Aqman\&.<tool>\&.path\*(Aq 配置项指定不同路径。
+.RE
+.sp
+pager\&.*, pager\&.<subcommand>
+.RS 4
+子命令在 stdio 上运行时，依该值决定是否使用分页器。默认为
+\fIunspecified\fR。
+.RE
+.sp
+kmem\&.*, kmem\&.default
+.RS 4
+未使用 \fI\-\-slab\fR 也未使用 \fI\-\-page\fR 选项时，该选项决定
+分析哪种分配器。默认为 \fIslab\fR。
+.RE
+.sp
+record\&.*, record\&.build\-id
+.RS 4
+该选项可为 \fIcache\fR、\fIno\-cache\fR、\fIskip\fR 或 \fImmap\fR。
+\fIcache\fR 表示对数据做后处理，并把二进制保存/更新到 build\-id
+缓存（~/\&.debug）中，这是默认值。\fIno\-cache\fR 表示不更新
+build\-id 缓存。\fIskip\fR 表示跳过后处理且不更新缓存。
+\fImmap\fR 表示跳过后处理，从 MMAP 事件中读取 build\-id。
+.RE
+.sp
+record\&.call\-graph
+.RS 4
+与 \fIcall\-graph\&.record\-mode\fR 相同，但只对 \fIrecord\fR 子命令
+有效。该选项只设置展开方法；要让 \fIperf record\fR 真正使用它，
+还须给出命令行选项 \-g。
+.RE
+.sp
+record\&.aio
+.RS 4
+在异步（Posix AIO）追踪写入模式下使用 \fIn\fR 个控制块（\fIn\fR
+默认 1，最大 4）。
+.RE
+.sp
+record\&.debuginfod
+.RS 4
+指定缓存 perf\&.data 中二进制时使用的 debuginfod 地址，语法与
+DEBUGINFOD_URLS 变量相同，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+http://192\&.168\&.122\&.174:8002
+.fam
+.fi
+.if n .RE
+.sp
+若该值为 \*(Aqsystem\*(Aq，则使用系统环境变量 DEBUGINFOD_URLS 的
+取值。
+.RE
+.sp
+diff\&.*, diff\&.order
+.RS 4
+该选项设置用于排序结果的列数。默认为 0，即按基线排序。设为 1 则
+按差值（或所选的其它计算方式）排序。
+.RE
+.sp
+diff\&.compute
+.RS 4
+该选项设置差值结果的计算方式。可选值为 \fIdelta\fR、
+\fIdelta\-abs\fR、\fIratio\fR 与 \fIwdiff\fR。默认为 \fIdelta\fR。
+.RE
+.sp
+trace\&.*, trace\&.add_events
+.RS 4
+用于追加一组事件到用户所指定的事件中，或在用户未指定事件时充当
+默认值。最初的用途是加入 augmented_raw_syscalls\&.o，以启用
+\fIperf trace\fR 在常规跟踪点数据之后查找系统调用指针内容的逻辑。
+.RE
+.sp
+trace\&.args_alignment
+.RS 4
+参数列表对齐的列数，默认 70；用 40 与 strace 的默认值一致，用 0
+表示不对齐。
+.RE
+.sp
+trace\&.no_inherit
+.RS 4
+不跟踪子线程。
+.RE
+.sp
+trace\&.show_arg_names
+.RS 4
+是否打印系统调用参数名？若否，则同时设置 trace\&.show_zeros。
+.RE
+.sp
+trace\&.show_duration
+.RS 4
+显示系统调用耗时。
+.RE
+.sp
+trace\&.show_prefix
+.RS 4
+设为 \fIyes\fR 时在表格中显示公共字符串前缀。默认会去掉
+\*(AqMAP_SHARED\*(Aq 之类的公共前缀，只显示 \*(AqSHARED\*(Aq。
+.RE
+.sp
+trace\&.show_timestamp
+.RS 4
+显示系统调用起始时间戳。
+.RE
+.sp
+trace\&.show_zeros
+.RS 4
+不省略等于零的系统调用参数。
+.RE
+.sp
+trace\&.tracepoint_beautifiers
+.RS 4
+取 \*(Aqlibtraceevent\*(Aq 时用该库美化跟踪点参数；取默认值
+\*(Aqlibbeauty\*(Aq，则使用与 strace 风格的 sys_enter\+sys_exit
+行相同的美化器。
+.RE
+.sp
+ftrace\&.*, ftrace\&.tracer
+.RS 4
+未给出 \-G 也未给出 \-F 选项时，用于选择默认追踪器。可选值为
+\fIfunction\fR 与 \fIfunction_graph\fR。
+.RE
+.sp
+samples\&.*, samples\&.context
+.RS 4
+定义在 perf report 的样本上下文浏览器中，样本前后各显示多少纳秒
+的数据。
+.RE
+.sp
+scripts\&.*
+.RS 4
+任何选项都定义一个脚本，它会被加入 perf 交互浏览器中的脚本菜单，
+并显示其输出。选项名即脚本名，取值是脚本命令行。脚本会被传入与
+完整 perf script 相同的选项，特别是 \-i perfdata 文件、\-\-cpu、
+\-\-tid。
+.RE
+.sp
+convert\&.*, convert\&.queue\-size
+.RS 4
+限制 ordered_events 队列的大小，以便在没有正确轮次结束事件的情况
+下也能控制 perf 数据文件的分配大小。
+.RE
+.sp
+stat\&.*, stat\&.big\-num
+.RS 4
+（布尔量）改变 \*(Aq\-\-big\-num\*(Aq 的默认行为。要让
+\*(Aq\-\-no\-big\-num\*(Aq 成为默认，设
+\*(Aqstat\&.big\-num=false\*(Aq。
+.RE
+.sp
+intel\-pt\&.*, intel\-pt\&.cache\-divisor
+.RS 4
+若设置，Intel PT 解码器会用该值作为缓存除数。
+.RE
+.sp
+intel\-pt\&.mispred\-all
+.RS 4
+若设置，Intel PT 解码器会把所有分支标记为预测错误。
+.RE
+.sp
+intel\-pt\&.max\-loops
+.RS 4
+若设置且非零，表示在未消耗任何追踪包的情况下可解码的连续无条件分支
+最大数。超过该值会报 \*(AqNever\-ending loop\*(Aq 错误。默认为
+100000。
+.RE
+.sp
+intel\-pt\&.all\-switch\-events
+.RS 4
+若用户有此权限，则始终记录所有 CPU 上的全部上下文切换事件。
+.RE
+.sp
+auxtrace\&.*, auxtrace\&.dumpdir
+.RS 4
+仅 s390。该选项可改变保存辅助追踪缓冲区所用的目录，例如
+auxtrace\&.dumpdir=/tmp。若该目录不存在或文件类型不对，则使用
+当前目录。
+.RE
+.sp
+itrace\&.*, debug\-log\-buffer\-size
+.RS 4
+使用 \-\-itrace=d+e 选项时输出的日志大小（字节）。参见
+\fBperf\-script\fR(1) 或 \fBperf\-report\fR(1) 的 \fIitrace\fR
+选项。默认值为 16384。
+.RE
+.sp
+daemon\&.*, daemon\&.base
+.RS 4
+守护进程数据的基础路径。所有会话数据都存放在该路径下。
+.RE
+.sp
+session\-<NAME>\&.*, session\-<NAME>\&.run
+.RS 4
+为守护进程定义新的记录会话。取值为记录的命令行，不含 \fIrecord\fR
+关键字。
+.RE
+.SH "相关命令"
+.sp
+\fBperf\fR(1)
