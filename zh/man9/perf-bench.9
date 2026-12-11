@@ -1,0 +1,430 @@
+'\" t
+.ll 140
+.\"     Title: perf-bench
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF-BENCH" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf bench \- 基准测试套件的通用框架
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf bench\fP [<通用选项>] <子系统> <套件> [<选项>]
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+\fIperf bench\fP 子命令是基准测试套件的通用框架。
+.SH "通用选项"
+.sp
+\fB-r, \-\-repeat=\fP
+.RS 4
+指定重复运行的次数（默认 10）。
+.RE
+.sp
+\fB-f, \-\-format=\fP
+.RS 4
+指定输出格式风格。当前可用的格式风格有：
+.RE
+.PP
+\fIdefault\fP
+.RS 4
+默认风格，主要用于人阅读。
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+
+% perf bench sched pipe                      # 未指定风格
+(executing 1000000 pipe operations between two tasks)
+        Total time:5\&.855 sec
+                5\&.855061 usecs/op
+                170792 ops/sec
+
+.fam
+.fi
+.if n .RE
+.PP
+\fIsimple\fP
+.RS 4
+这种简单风格便于脚本自动处理。
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+
+% perf bench \-\-format=simple sched pipe      # 指定 simple 风格
+5\&.988
+
+.fam
+.fi
+.if n .RE
+.SH "子系统"
+.PP
+\fB\fIsched\fP\fP
+.RS 4
+调度器与 IPC 机制。
+.RE
+.PP
+\fB\fIsyscall\fP\fP
+.RS 4
+系统调用的性能（吞吐量）。
+.RE
+.PP
+\fB\fImem\fP\fP
+.RS 4
+内存访问性能。
+.RE
+.PP
+\fB\fInuma\fP\fP
+.RS 4
+NUMA 调度与 MM 基准测试。
+.RE
+.PP
+\fB\fIfutex\fP\fP
+.RS 4
+futex 压力基准测试。
+.RE
+.PP
+\fB\fIepoll\fP\fP
+.RS 4
+事件轮询（epoll）压力基准测试。
+.RE
+.PP
+\fB\fIinternals\fP\fP
+.RS 4
+评估 perf 内部功能的基准测试。
+.RE
+.PP
+\fB\fIuprobe\fP\fP
+.RS 4
+评估 uprobe + BPF 开销的基准测试。
+.RE
+.PP
+\fB\fIall\fP\fP
+.RS 4
+全部基准测试子系统。
+.RE
+.SS "\fIsched\fP 的套件"
+.PP
+\fB\fBmessaging\fP\fP
+.RS 4
+评估调度器与 IPC 机制性能的套件，源自 Rusty Russell 的 hackbench。
+.RE
+.sp
+\fBmessaging 的选项\fP
+.RS 4
+.sp
+\fB-p, \-\-pipe\fP
+.RS 4
+使用 pipe() 而不是 socketpair()。
+.RE
+.sp
+\fB-t, \-\-thread\fP
+.RS 4
+用多线程而不是多进程。
+.RE
+.sp
+\fB-g, \-\-group=\fP
+.RS 4
+指定组的数量。
+.RE
+.sp
+\fB-l, \-\-nr_loops=\fP
+.RS 4
+指定循环次数。
+.RE
+.RE
+.sp
+\fBmessaging 示例\fP
+.RS 4
+.sp
+.if n .RS 4
+.nf
+.fam C
+
+% perf bench sched messaging                 # 用默认选项运行
+options (20 sender and receiver processes per group)
+(10 groups == 400 processes run)
+
+      Total time:0\&.308 sec
+
+% perf bench sched messaging \-t \-g 20        # 多线程，20 组
+(20 sender and receiver threads per group)
+(20 groups == 800 threads run)
+
+      Total time:0\&.582 sec
+
+.fam
+.fi
+.if n .RE
+.RE
+.PP
+\fB\fBpipe\fP\fP
+.RS 4
+针对 pipe() 系统调用的套件，源自 Ingo Molnar 的 pipe\-test\-1m\&.c。
+.RE
+.sp
+\fBpipe 的选项\fP
+.RS 4
+.sp
+\fB-l, \-\-loop=\fP
+.RS 4
+指定循环次数。
+.RE
+.sp
+\fB-G, \-\-cgroups=\fP
+.RS 4
+发送方与接收方所用 cgroup 的名字，以逗号分隔。
+这有助于检查 cgroup 上下文切换的开销。
+注意 perf 既不会创建也不会删除这些 cgroup，
+用户须自行保证它们在使用前已存在且可访问。
+.RE
+.RE
+.sp
+\fBpipe 示例\fP
+.RS 4
+.sp
+.if n .RS 4
+.nf
+.fam C
+
+% perf bench sched pipe
+(executing 1000000 pipe operations between two tasks)
+
+        Total time:8\&.091 sec
+                8\&.091833 usecs/op
+                123581 ops/sec
+
+% perf bench sched pipe \-l 1000              # 循环 1000 次
+(executing 1000 pipe operations between two tasks)
+
+        Total time:0\&.016 sec
+                16\&.948000 usecs/op
+                59004 ops/sec
+
+% perf bench sched pipe \-G AAA,BBB
+(executing 1000000 pipe operations between cgroups)
+# Running \*(Aqsched/pipe\*(Aq benchmark:
+# Executed 1000000 pipe operations between two processes
+
+     Total time: 6\&.886 [sec]
+
+       6\&.886208 usecs/op
+         145217 ops/sec
+
+.fam
+.fi
+.if n .RE
+.RE
+.SS "\fIsyscall\fP 的套件"
+.PP
+\fB\fBbasic\fP\fP
+.RS 4
+评估核心系统调用吞吐量性能的套件（同时给出 usecs/op 与 ops/sec 两个指标）。
+它用单个线程反复调用 getppid(2)，这是一个简单且结果不会被 glibc 缓存的系统调用。
+.RE
+.SS "\fImem\fP 的套件"
+.PP
+\fB\fBmemcpy\fP\fP
+.RS 4
+以多种方式评估简单内存复制性能的套件。
+.RE
+.sp
+\fBmemcpy 的选项\fP
+.RS 4
+.sp
+\fB-s, \-\-size\fP
+.RS 4
+指定要复制的内存大小（默认：1MB）。可用单位为 B、KB、MB、GB 与 TB（不区分大小写）。
+.RE
+.sp
+\fB-p, \-\-page\fP
+.RS 4
+指定映射内存缓冲所用页大小（默认：4KB）。可用值为 4KB、2MB、1GB（不区分大小写）。
+.RE
+.sp
+\fB-k, \-\-chunk\fP
+.RS 4
+指定每次调用的块大小（默认：0，即全部范围）。
+可用单位为 B、KB、MB、GB 与 TB（不区分大小写）。
+.RE
+.sp
+\fB-f, \-\-function\fP
+.RS 4
+指定复制所用的函数（默认：default）。可用函数依体系结构而定。
+在 x86\-64 上支持 x86\-64、x86\-64\-unrolled、x86\-64\-movsq 与 x86\-64\-movsb。
+.RE
+.sp
+\fB-l, \-\-nr_loops\fP
+.RS 4
+把 memcpy 调用重复这么多次。
+.RE
+.sp
+\fB-c, \-\-cycles\fP
+.RS 4
+使用 perf 的 cpu\-cycles 事件，而不是 gettimeofday 系统调用计时。
+.RE
+.PP
+\fB\fBmemset\fP\fP
+.RS 4
+以多种方式评估简单内存填充性能的套件。
+.RE
+.RE
+.sp
+\fBmemset 的选项\fP
+.RS 4
+.sp
+\fB-s, \-\-size\fP
+.RS 4
+指定要填充的内存大小（默认：1MB）。可用单位为 B、KB、MB、GB 与 TB（不区分大小写）。
+.RE
+.sp
+\fB-p, \-\-page\fP
+.RS 4
+指定映射内存缓冲所用页大小（默认：4KB）。可用值为 4KB、2MB、1GB（不区分大小写）。
+.RE
+.sp
+\fB-k, \-\-chunk\fP
+.RS 4
+指定每次调用的块大小（默认：0，即全部范围）。
+可用单位为 B、KB、MB、GB 与 TB（不区分大小写）。
+.RE
+.sp
+\fB-f, \-\-function\fP
+.RS 4
+指定填充所用的函数（默认：default）。可用函数依体系结构而定。
+在 x86\-64 上支持 x86\-64、x86\-64\-unrolled、x86\-64\-stosq 与 x86\-64\-stosb。
+.RE
+.sp
+\fB-l, \-\-nr_loops\fP
+.RS 4
+把 memset 调用重复这么多次。
+.RE
+.sp
+\fB-c, \-\-cycles\fP
+.RS 4
+使用 perf 的 cpu\-cycles 事件，而不是 gettimeofday 系统调用计时。
+.RE
+.sp
+\fB\fBmmap\fP\fP
+.RS 4
+评估 mmap() 映射内存的内存子系统性能的套件。
+.RE
+.RE
+.sp
+\fBmmap 的选项\fP
+.RS 4
+.sp
+\fB-s, \-\-size\fP
+.RS 4
+指定要填充的内存大小（默认：1MB）。可用单位为 B、KB、MB、GB 与 TB（不区分大小写）。
+.RE
+.sp
+\fB-p, \-\-page\fP
+.RS 4
+指定映射内存缓冲所用页大小（默认：4KB）。可用值为 4KB、2MB、1GB（不区分大小写）。
+.RE
+.sp
+\fB-r, \-\-randomize\fP
+.RS 4
+指定页访问偏移随机化的种子（默认：0，即不随机化）。
+.RE
+.sp
+\fB-f, \-\-function\fP
+.RS 4
+指定所用的函数（默认：all）。可用函数有 \fIdemand\fP 与 \fIpopulate\fP，
+前者按需缺页载入该区域，后者使用预先映射。
+.RE
+.sp
+\fB-l, \-\-nr_loops\fP
+.RS 4
+把 mmap() 调用重复这么多次。
+.RE
+.sp
+\fB-c, \-\-cycles\fP
+.RS 4
+使用 perf 的 cpu\-cycles 事件，而不是 gettimeofday 系统调用计时。
+.RE
+.RE
+.SS "\fInuma\fP 的套件"
+.PP
+\fB\fBmem\fP\fP
+.RS 4
+评估 NUMA 工作负载的套件。
+.RE
+.SS "\fIfutex\fP 的套件"
+.PP
+\fB\fBhash\fP\fP
+.RS 4
+评估哈希表的套件。
+.RE
+.PP
+\fB\fBwake\fP\fP
+.RS 4
+评估唤醒调用的套件。
+.RE
+.PP
+\fB\fBwake\-parallel\fP\fP
+.RS 4
+评估并行唤醒调用的套件。
+.RE
+.PP
+\fB\fBrequeue\fP\fP
+.RS 4
+评估 requeue 调用的套件。
+.RE
+.PP
+\fB\fBlock\-pi\fP\fP
+.RS 4
+评估 futex lock_pi 调用的套件。
+.RE
+.SS "\fIepoll\fP 的套件"
+.PP
+\fB\fBwait\fP\fP
+.RS 4
+评估并发 epoll_wait 调用的套件。
+.RE
+.PP
+\fB\fBctl\fP\fP
+.RS 4
+评估多次 epoll_ctl 调用的套件。
+.RE
+.SS "\fIinternals\fP 的套件"
+.PP
+\fB\fBsynthesize\fP\fP
+.RS 4
+评估 perf 事件合成性能的套件。
+.RE
+.SH "相关命令"
+.sp
+\fBperf\fP(1)
