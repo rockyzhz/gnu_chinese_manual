@@ -1,0 +1,174 @@
+.ll 140
+.TH MKINITRAMFS "9" "2018/07/18" "initramfs\-tools" "系统管理命令"
+
+.SH "名称"
+mkinitramfs \- 生成 initramfs 映像的底层工具
+
+.SH "概要"
+.B mkinitramfs
+.RI [ option ]...
+.B \-o
+.IR outfile
+.RI [ version ]
+.br
+.BR mkinitramfs " " --version
+.br
+.BR mkinitramfs " " -h
+
+.SH "描述"
+.B mkinitramfs
+脚本用于生成 initramfs 映像。
+initramfs 是一个压缩的 cpio 归档。
+该归档可以在相同架构的另一台机器上，
+配合相应的 Linux 内核使用。
+.B mkinitramfs
+面向高级用法。在本机上，
+.B update-initramfs
+会以相关参数调用
+.BR mkinitramfs 。
+.B update-initramfs
+会保存所生成 initramfs 的 sha1sum，
+负责生成备份，并最终运行引导加载程序。
+
+系统启动时，内核将该归档解压到 RAM 磁盘中，
+挂载并将其用作初始根文件系统。
+根设备的所有查找工作都在这个早期用户空间中完成。
+
+.SH "选项"
+.TP
+\fB\-c \fI compress
+覆盖
+.IR initramfs.conf
+中的
+.B COMPRESS
+设置。
+
+.TP
+\fB\-d \fI confdir
+设置备选的配置目录。
+
+.TP
+\fB\-k
+保留用于制作映像的临时目录。
+
+.TP
+\fB\-l \fI compresslevel
+覆盖
+.IR initramfs.conf
+中的
+.B COMPRESSLEVEL
+设置。
+
+.TP
+\fB\-m \fI modules
+覆盖
+.IR initramfs.conf
+中的
+.B MODULES
+设置。
+
+.TP
+\fB\-o \fI outfile
+将映像写入
+.IR outfile 。
+
+.TP
+\fB\-r \fI root
+覆盖
+.IR initramfs.conf
+中的
+.B ROOT
+设置。
+
+.TP
+\fB\-v
+设置详细模式输出。
+
+.TP
+\fIversion
+设置 initramfs 映像的内核版本
+（默认为当前运行的内核）。
+
+.TP
+\fB\-\-version\fR
+显示版本信息并退出。
+
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示用法信息并退出。
+
+.SH "环境变量"
+.B mkinitramfs
+遵循
+.B TMPDIR
+环境变量。若已设置，
+它会使用该目录下的子目录来创建临时工作目录；
+否则默认使用
+.I /var/tmp
+来完成这一工作。
+所给目录应位于允许执行其中文件的文件系统上，
+即不应以
+.B noexec
+挂载选项挂载。
+
+若设置了
+.BR SOURCE_DATE_EPOCH ，
+.B mkinitramfs
+会尝试生成可复现的 initramfs 映像。
+
+.SH "文件"
+.TP
+.I /etc/initramfs-tools/initramfs.conf
+该脚本的默认配置文件。
+可用配置参数的说明见
+.BR initramfs.conf (5)。
+
+.TP
+.I /etc/initramfs-tools/modules
+在此指定的模块会被放入生成的映像中，
+并在系统启动时加载。其格式（每行一个模块）
+与
+.I /etc/modules
+相同，后者在
+.BR modules (5)
+中有说明。
+
+.TP
+.I /etc/initramfs-tools/conf.d
+conf.d 目录允许通过配置片段，
+在构建 initramfs 时硬编码启动参数（bootargs）。
+这样可以设置 ROOT 或 RESUME。
+这对那些不传递 root 启动参数的引导加载程序尤为有用。
+
+.TP
+.I /etc/initramfs-tools/DSDT.aml
+若该文件存在，
+它会以能被 ACPI 加载的方式追加到 initramfs 中。
+
+.SH "示例"
+
+为当前运行的内核创建 initramfs：
+
+.PP
+.B mkinitramfs -o ~/tmp/initramfs-$(uname -r)
+
+为指定内核创建 initramfs 并保留构建目录：
+
+.PP
+.B mkinitramfs -k -o ~/tmp/initramfs-2.6.21-686 2.6.21-686
+
+调试 initramfs 的创建过程（查看写出的日志文件）：
+.PP
+.B sh -x mkinitramfs -o ~/tmp/initramfs-$(uname -r) 2> ~/tmp/log
+
+.SH "作者"
+initramfs-tools 由 Maximilian Attems <maks@debian.org>、
+Jeff Bailey <jbailey@raspberryginger.com> 以及许多其他人编写。
+
+.SH "参见"
+.BR
+.IR initramfs.conf (5),
+.IR initramfs-tools (7),
+.IR update-initramfs (8),
+.IR lsinitramfs (8),
+.IR unmkinitramfs (8).
