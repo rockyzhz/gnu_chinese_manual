@@ -1,0 +1,538 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.nh
+.ad l
+.TH "LOCALECTL" "9" "2026-12-11" "systemd 259.9" "系统管理命令"
+.SH "名称"
+localectl \- 控制系统的区域设置和键盘布局设置
+.SH "概述"
+.sp
+.HP
+\fBlocalectl\fR [OPTIONS...] {COMMAND}
+.SH "描述"
+.PP
+\fBlocalectl\fR
+可用于查询和修改系统的区域设置和键盘布局设置。
+它与
+\fBsystemd-localed\fR(8)
+通信，以修改诸如
+/etc/locale.conf
+和
+/etc/vconsole.conf
+之类的文件。
+.PP
+系统区域设置控制着系统服务以及用户登录前 UI
+（例如显示管理器）的语言设置，也控制登录后用户的默认设置。
+.PP
+键盘设置控制着文本控制台以及用户登录前图形 UI
+（例如显示管理器）所使用的键盘布局，
+也控制登录后用户的默认设置。
+.PP
+请注意，使用本工具所做的更改可能需要重新构建 initrd
+才能在系统启动早期生效。
+localectl 不会自动重建 initrd，
+这项工作必须手动完成，通常是重新安装发行版的内核软件包。
+.PP
+请注意
+\fBsystemd-firstboot\fR(1)
+可用于为已挂载（但尚未启动）的系统镜像初始化系统区域设置。
+.SH "命令"
+.PP
+可识别的命令如下：
+.PP
+\fBstatus\fR
+.RS 4
+显示系统区域设置和键盘映射的当前设置。
+如果未指定命令，则默认执行此命令。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fBset\-locale LOCALE\fR, \fBset\-locale VARIABLE=LOCALE\&...\fR
+.RS 4
+设置系统区域设置。
+它接受一个区域设置，例如
+"en_US.UTF\-8"，
+或者接受一个或多个区域设置赋值，例如
+"LANG=de_DE.utf8"、
+"LC_MESSAGES=en_GB.utf8" 等等。
+如果提供的是不带变量名的单个区域设置，
+则设置
+"LANG="
+区域设置变量。
+可用设置及其含义见
+\fBlocale\fR(7)。
+使用
+\fBlist\-locales\fR
+可列出可用的区域设置（见下文）。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fBlist\-locales\fR
+.RS 4
+列出适合与
+\fBset\-locale\fR
+一起配置的可用区域设置。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fBset\-keymap MAP [TOGGLEMAP]\fR
+.RS 4
+设置控制台和 X11 的系统键盘映射。
+它接受一个映射名称（例如 "de" 或 "us"），
+还可以再接受第二个名称用于定义切换键盘映射。
+除非传入
+\fB\-\-no\-convert\fP，
+否则所选设置在转换为最接近的 X11 键盘映射之后，
+也会被应用为 X11 的默认系统键盘映射。
+使用
+\fBlist\-keymaps\fR
+可列出可用的键盘映射（见下文）。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fBlist\-keymaps\fR
+.RS 4
+列出控制台可用的键盘映射，适合与
+\fBset\-keymap\fR
+一起配置。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fBset\-x11\-keymap LAYOUT [MODEL [VARIANT [OPTIONS]]]\fR
+.RS 4
+设置 X11 和虚拟控制台的默认系统键盘映射。
+它接受一个键盘映射名称（例如
+"de"
+或
+"us"），
+还可以接受模型、变体和选项，详见
+\fBkbd\fR(4)。
+除非传入
+\fB\-\-no\-convert\fP，
+否则所选设置在转换为最接近的控制台键盘映射之后，
+也会被应用为系统控制台键盘映射。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fBlist\-x11\-keymap\-models\fR, \fBlist\-x11\-keymap\-layouts\fR, \fBlist\-x11\-keymap\-variants [LAYOUT]\fR, \fBlist\-x11\-keymap\-options\fR
+.RS 4
+列出可用的 X11 键位映射模型、布局、变体和选项，
+适合与
+\fBset\-keymap\fR
+一起配置。
+命令
+\fBlist\-x11\-keymap\-variants\fR
+还可以接受一个布局参数，
+把输出限制为适用于该特定布局的变体。
+.sp
+自 201 版起加入。
+.RE
+.SH "选项"
+.PP
+可识别的选项如下：
+.PP
+\fB\-l\fR, \fB\-\-full\fR
+.RS 4
+不省略输出内容。
+.sp
+自 257 版起加入。
+.RE
+.PP
+\fB\-\-no\-convert\fR
+.RS 4
+如果调用了
+\fBset\-keymap\fR
+或
+\fBset\-x11\-keymap\fR
+并传入此选项，
+则键位映射不会在控制台与 X11 之间（或反向）转换。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fB\-H\fR, \fB\-\-host=\fR
+.RS 4
+在远程执行该操作。
+指定一个主机名，或用
+"@"
+分隔的用户名和主机名，以连接到目标。
+主机名之后可以可选地附加 ssh 监听的端口，用
+":"
+分隔；之后再附加容器名，用
+"/"
+分隔，从而直接连接到指定主机上的特定容器。
+这将使用 SSH 与远程的 machine manager 实例通信。
+可以用
+\fBmachinectl \-H \fR\fB\fIHOST\fR\fR 枚举容器名。
+IPv6 地址请放在方括号内。
+.RE
+.PP
+\fB\-M\fR, \fB\-\-machine=\fR
+.RS 4
+在本地容器上执行该操作。
+指定要连接的容器名，可选地在前面加上要连接的用户名，
+以及分隔字符
+"@"。
+如果在容器名的位置使用特殊字符串
+"\&.host"
+，则连接到本机系统
+（这对于连接到某个特定用户的用户总线很有用：
+"\-\-user \-\-machine=lennart@\&.host"）。
+如果没有使用
+"@"
+语法，则以 root 用户身份连接。
+如果使用了
+"@"
+语法，则左边或右边可以省略其一（但不能同时省略），
+此时默认使用本地用户名和
+"\&.host"。
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+在执行特权操作时不向用户询问认证信息。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出。
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出。
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出送入分页器。
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0，失败时返回非零的失败码。
+.SH "环境变量"
+.PP
+\fI$SYSTEMD_LOG_LEVEL\fR
+.RS 4
+所输出消息的最大日志级别
+（日志级别更高、即更不重要的消息将被抑制）。
+接受以逗号分隔的值列表。
+一个值可以是下列之一（按重要性递减排列）
+\fBemerg\fR、
+\fBalert\fR、
+\fBcrit\fR、
+\fBerr\fR、
+\fBwarning\fR、
+\fBnotice\fR、
+\fBinfo\fR、
+\fBdebug\fR，
+也可以是 0...7 范围内的整数。
+更多信息见
+\fBsyslog\fR(3)。
+每个值还可以可选地以
+\fBconsole\fR、
+\fBsyslog\fR、
+\fBkmsg\fR
+或
+\fBjournal\fR
+之一开头并后跟一个冒号，
+以设置该特定日志目标的最大日志级别（例如
+\fBSYSTEMD_LOG_LEVEL=debug,console:info\fP
+表示以 debug 级别记录，但记录到控制台时使用 info 级别）。
+请注意，全局最大日志级别的优先级高于任何按目标设置的最大日志级别。
+.RE
+.PP
+\fI$SYSTEMD_LOG_COLOR\fR
+.RS 4
+一个布尔值。
+若为真，则写入 tty 的消息将按优先级着色。
+.sp
+此设置仅在消息直接写入终端时才有用，
+因为
+\fBjournalctl\fR(1)
+以及其它显示日志的工具会自行根据日志级别给消息着色。
+.RE
+.PP
+\fI$SYSTEMD_LOG_TIME\fR
+.RS 4
+一个布尔值。
+若为真，则控制台日志消息将带时间戳前缀。
+.sp
+此设置仅在消息直接写入终端或文件时才有用，
+因为
+\fBjournalctl\fR(1)
+以及其它显示日志的工具会自行根据条目元数据附加时间戳。
+.RE
+.PP
+\fI$SYSTEMD_LOG_LOCATION\fR
+.RS 4
+一个布尔值。
+若为真，则消息将带上前缀，
+其中包含消息在源代码中产生位置的文件名和行号。
+.sp
+请注意，日志位置通常反正也会作为元数据附加到日志条目上。
+不过，把它直接包含在消息文本中在调试程序时仍然很方便。
+.RE
+.PP
+\fI$SYSTEMD_LOG_TID\fR
+.RS 4
+一个布尔值。
+若为真，则消息将带上当前线程 ID（TID）的数值前缀。
+.sp
+请注意，该信息通常反正也会作为元数据附加到日志条目上。
+不过，把它直接包含在消息文本中在调试程序时仍然很方便。
+.RE
+.PP
+\fI$SYSTEMD_LOG_TARGET\fR
+.RS 4
+日志消息的输出目标。
+可以是下列之一：
+\fBconsole\fR
+（记录到所附着的 tty）、
+\fBconsole\-prefixed\fR
+（记录到所附着的 tty，但带上编码日志级别和 "facility" 的前缀，见
+\fBsyslog\fR(3)）、
+\fBkmsg\fR
+（记录到内核环形日志缓冲区）、
+\fBjournal\fR
+（记录到日志）、
+\fBjournal\-or\-kmsg\fR
+（若可用则记录到日志，否则记录到 kmsg）、
+\fBauto\fR
+（自动确定合适的日志目标，为默认值）、
+\fBnull\fR
+（禁用日志输出）。
+.RE
+.PP
+\fI$SYSTEMD_LOG_RATELIMIT_KMSG\fR
+.RS 4
+是否对 kmsg 进行限速。
+接受一个布尔值，默认为
+"true"。
+若禁用，systemd 将不再对写入 kmsg 的消息限速。
+.RE
+.PP
+\fI$SYSTEMD_PAGER\fR, \fI$PAGER\fR
+.RS 4
+未给出
+\fB\-\-no\-pager\fR
+时使用的分页器。
+如果设置了
+\fI$SYSTEMD_PAGER\fR
+则使用它，否则使用
+\fI$PAGER\fR。
+如果
+\fI$SYSTEMD_PAGER\fR
+和
+\fI$PAGER\fR
+都没有设置，
+则依次尝试一组常见的分页器实现，
+其中包括
+\fBless\fR(1)
+和
+\fBmore\fR(1)，
+直到找到其中一个。
+如果没有发现任何分页器实现，则不调用分页器。
+把这些环境变量设为空字符串或值
+"cat"
+等价于传入
+\fB\-\-no\-pager\fP。
+.sp
+注意：如果没有设置
+\fI$SYSTEMD_PAGERSECURE\fR
+，
+\fI$SYSTEMD_PAGER\fR
+和
+\fI$PAGER\fR
+只能用于禁用分页器（用
+"cat"
+或
+""），
+其它情况下将被忽略。
+.RE
+.PP
+\fI$SYSTEMD_LESS\fR
+.RS 4
+覆盖传给
+\fBless\fR
+的选项（默认为
+"FRSXMK"）。
+.sp
+用户可能特别想改动其中两个选项：
+.PP
+\fBK\fR
+.RS 4
+此选项指示分页器在按下
+Ctrl+C
+时立即退出。
+若希望
+\fBless\fR
+自行处理
+Ctrl+C
+以返回到分页器命令提示符，请取消此选项。
+.sp
+如果
+\fI$SYSTEMD_LESS\fR
+的值中不包含
+"K"，
+且所调用的分页器是
+\fBless\fR，
+则
+Ctrl+C
+将被该可执行程序忽略，
+需要由分页器来处理。
+.RE
+.PP
+\fBX\fR
+.RS 4
+此选项指示分页器不向终端发送 termcap 初始化和反初始化字符串。
+默认设置该项是为了让命令输出在分页器退出后
+仍能保持在终端中可见。
+不过，这会阻止分页器的某些功能正常工作，
+特别是分页输出无法用鼠标滚动。
+.RE
+.sp
+请注意，设置普通的
+\fI$LESS\fR
+环境变量对 systemd 工具调用
+\fBless\fR
+没有影响。
+.sp
+更多讨论见
+\fBless\fR(1)。
+.RE
+.PP
+\fI$SYSTEMD_LESSCHARSET\fR
+.RS 4
+覆盖传给
+\fBless\fR
+的字符集
+（默认为 "utf\-8"，
+前提是判断出所调用的终端兼容 UTF\-8）。
+.sp
+请注意，设置普通的
+\fI$LESSCHARSET\fR
+环境变量对 systemd 工具调用
+\fBless\fR
+没有影响。
+.RE
+.PP
+\fI$SYSTEMD_PAGERSECURE\fR
+.RS 4
+常见的分页器命令如
+\fBless\fR(1)，
+除了"分页"（即滚动浏览输出）之外，
+还支持打开或写入其它文件以及运行任意 shell 命令。
+当命令以提升的权限调用时，
+例如在
+\fBsudo\fR(8)
+或
+\fBpkexec\fR(1)
+之下，分页器就成为一道安全边界。
+必须注意只使用功能受到严格限制的程序作为分页器，
+不允许打开或创建新文件、启动子进程等非预期的交互功能。
+如果分页器支持，下面的说明给出了启用分页器"安全模式"的方法
+（大多数分页器的编写方式并未考虑这一点）。
+建议显式启用"安全模式"，
+或者在允许不受信任的用户以提升的权限执行命令时，
+使用
+\fB\-\-no\-pager\fR
+或
+\fIPAGER=cat\fR
+完全禁用分页器。
+.sp
+此选项接受一个布尔参数。
+设为真时，分页器的"安全模式"被启用。
+在"安全模式"下，调用分页器时会设置
+\fBLESSSECURE=1\fR，
+它指示分页器禁用打开或创建新文件、启动新子进程的命令。
+目前已知只有
+\fBless\fR(1)
+理解该变量并实现了"安全模式"。
+.sp
+设为假时，不对分页器施加任何限制。
+设置
+\fISYSTEMD_PAGERSECURE=0\fR
+或不从继承的环境中移除它，
+可能允许用户调用任意命令。
+.sp
+当
+\fI$SYSTEMD_PAGERSECURE\fR
+未设置时，systemd 工具会尝试自动判断
+是否应启用"安全模式"以及分页器是否支持它。
+如果有效 UID 与登录会话的所有者不同
+（见
+\fBgeteuid\fR(2)
+和
+\fBsd_pid_get_owner_uid\fR(3)），
+或者在
+\fBsudo\fR(8)
+或类似工具下运行
+（设置了
+\fI$SUDO_UID\fR
+\&\s-2\u[1]\d\s+2），
+则启用"安全模式"。
+在这些情形下会设置
+\fISYSTEMD_PAGERSECURE=1\fR，
+并且完全不会使用那些已知未实现"安全模式"的分页器。
+请注意，这种自动检测只涵盖最常见的提升权限机制，
+其目的是提供便利。
+建议显式设置
+\fI$SYSTEMD_PAGERSECURE\fR
+或禁用分页器。
+.sp
+请注意，如果希望
+\fI$SYSTEMD_PAGER\fR
+或
+\fI$PAGER\fR
+变量生效（而非仅用于禁用分页器），
+那么也必须设置
+\fI$SYSTEMD_PAGERSECURE\fR。
+.RE
+.PP
+\fI$SYSTEMD_COLORS\fR
+.RS 4
+接受一个布尔参数。
+为真时，
+\fBsystemd\fR
+及相关工具将在输出中使用颜色，
+否则输出为单色。
+此外，该变量还可以取以下特殊值之一：
+"16"、
+"256"，
+分别把颜色的使用限制为基础的 16 色或 256 色 ANSI 颜色。
+可以显式指定它以覆盖基于
+\fI$TERM\fR
+以及控制台连接方式所做的自动判断。
+.RE
+.PP
+\fI$SYSTEMD_URLIFY\fR
+.RS 4
+其值必须是布尔值。
+它控制是否在输出中为支持该功能的终端模拟器生成可点击链接。
+可以显式指定它以覆盖
+\fBsystemd\fR
+基于
+\fI$TERM\fR
+及其它条件所做的判断。
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBlocale\fR(7), \fBlocale.conf\fR(5), \fBvconsole.conf\fR(5), \fBloadkeys\fR(1), \fBkbd\fR(4), \m[blue]\fBThe XKB Configuration Guide\fR\m[]\&\s-2\u[2]\d\s+2, \fBsystemctl\fR(1), \fBsystemd-localed.service\fR(8), \fBsystemd-firstboot\fR(1)
+.SH "注记"
+.IP " 1." 4
+建议其它工具按需设置并检查
+\fI$SUDO_UID\fR
+，把它当作一个通用接口。
+.IP " 2." 4
+The XKB Configuration Guide
+.RS 4
+\%http://www.x.org/releases/current/doc/xorg-docs/input/XKB-Config.html
+.RE

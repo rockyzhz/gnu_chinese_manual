@@ -41,16 +41,16 @@ zman ls       # 中文手册（便捷命令）
 
 这样既不覆盖系统英文手册，也不会让 `man <命令>` 的默认行为被中文页抢走。
 
-## 已翻译命令列表（110 个）
+## 已翻译命令列表（134 个）
 
 | 分类 | 命令 |
 | --- | --- |
 | 文件与目录 | `ls` `cp` `mv` `rm` `ln` `mkdir` `rmdir` `mktemp` `touch` `truncate` `chmod` `chown` `install` `stat` `readlink` `realpath` `basename` `dirname` `find` |
-| 文本处理与查找 | `cat` `head` `tail` `sort` `uniq` `wc` `cut` `paste` `join` `tr` `sed` `grep` `nl` `od` `split` `tee` `printf` `comm` `cmp` `diff` `xargs` `file` `awk` |
-| 进程与系统信息 | `ps` `free` `kill` `pgrep` `pkill` `vmstat` `uname` `arch` `hostid` `whoami` `id` `env` `stty` `date` `sleep` `seq` `expr` `true` `false` `dd` `nice` `nohup` `timeout` `uptime` `who` `w` `groups` `users` `base64` `watch` `lsof` |
-| 用户与权限 | `useradd` `usermod` `userdel` `groupadd` `groupdel` `passwd` |
-| 服务与计划任务 | `systemctl` `crontab` `journalctl` |
-| 网络 | `ip` `ss` `netstat` `nslookup` `host` `ping` `dig` `ssh` `scp` `curl` `wget` `rsync` |
+| 文本处理与查找 | `cat` `head` `tail` `sort` `uniq` `wc` `cut` `paste` `join` `tr` `sed` `grep` `nl` `od` `split` `tee` `printf` `comm` `cmp` `diff` `xargs` `file` `awk` `cksum` `sum` `clear` |
+| 进程与系统信息 | `ps` `free` `kill` `pgrep` `pkill` `vmstat` `uname` `arch` `hostid` `whoami` `id` `env` `stty` `date` `sleep` `seq` `expr` `true` `false` `dd` `nice` `nohup` `timeout` `uptime` `who` `w` `groups` `users` `base64` `watch` `lsof` `lscpu` `lsusb` `lspci` `lsmod` `lsmem` `dmesg` `hostnamectl` `localectl` `loginctl` |
+| 用户与权限 | `useradd` `usermod` `userdel` `groupadd` `groupdel` `passwd` `getent` `logname` `chfn` `chsh` `chroot` `su` |
+| 服务与计划任务 | `systemctl` `crontab` `journalctl` `service` |
+| 网络 | `ip` `ss` `netstat` `nslookup` `host` `ping` `dig` `ssh` `scp` `curl` `wget` `rsync` `netcat` `arp` `tracepath` `mtr` `telnet` |
 | 安全与过滤 | `nft` |
 | 磁盘与文件系统 | `mount` `lsblk` `blkid` `df` `du` `fdisk` `sfdisk` |
 | 压缩归档 | `tar` `gzip` `bzip2` `zip` `unzip` `xz` |

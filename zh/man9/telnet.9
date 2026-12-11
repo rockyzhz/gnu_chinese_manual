@@ -1,0 +1,1248 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH TELNET 9 "2026-12-11" "telnet 0.17" "用户命令"
+.SH "名称"
+telnet \- TELNET 协议的用户界面
+.SH "概述"
+.B telnet
+[\fIoptions\fR ...] [\fIhost\fR [\fIport\fR]]
+.SH "描述"
+.B telnet
+命令用于使用 TELNET 协议与另一台主机通信。
+如果调用
+.B telnet
+时不带
+.I host
+参数，它会进入命令模式，其提示符为
+.Pq B telnet\&> 。
+在这种模式下，它接受并执行下面列出的命令。
+如果带参数调用，则相当于用这些参数执行一次
+.Ic open
+命令。
+.SH "选项"
+.TP
+\fB\-4\fR, \fB\-ipv4\fR
+使用 IPv4 连接主机。
+.TP
+\fB\-6\fR, \fB\-ipv6\fR
+使用 IPv6 连接主机。
+.TP
+\fB\-8\fR, \fB\-binary\fR
+指定 8 位数据通路。这将尝试在输入和输出两个方向上协商
+.Dv TELNET BINARY
+选项。
+.TP
+\fB\-L\fR, \fB\-binary\-output\fR
+在输出方向上指定 8 位数据通路。这将在输出方向上协商 BINARY 选项。
+.TP
+\fB\-e\fR, \fB\-escape\fR \fIescape-char\fR
+把
+.B telnet
+的初始转义字符设置为
+.IR escape-char 。
+如果省略
+.IR escape-char ，
+则不存在转义字符。
+.TP
+\fB\-E\fR, \fB\-no-escape\fR
+不允许任何字符被识别为转义字符。
+.TP
+\fB\-a\fR, \fB\-login\fR
+尝试自动登录。
+目前，如果远程系统支持
+.Ev ENVIRON
+选项，就通过
+.Ev USER
+变量发送用户名。
+所使用的名字是
+.Xr getlogin 2
+返回的当前用户名（如果它与当前用户 ID 一致），否则是与该用户 ID 关联的名字。
+.TP
+\fB\-K\fR, \fB\-no-login\fR
+指定不向远程系统自动登录。
+.TP
+\fB\-l\fR, \fB\-user\fR \fIuser\fR
+连接远程系统时，如果远程系统支持
+.Ev ENVIRON
+选项，则
+.I user
+将作为 USER 变量的值发送给远程系统。
+该选项隐含
+\fB\-a\fR
+选项。
+该选项也可与
+.Ic open
+命令一起使用。
+.TP
+\fB\-n\fR, \fB\-trace\fR \fItracefile\fR
+打开
+.I tracefile
+以记录跟踪信息。
+参见下面的
+.Ic "set tracefile"
+命令。
+.TP
+\fB\-r\fR, \fB\-rlogin\fR
+指定一个类似于
+.Xr rlogin 1
+的用户界面。
+在这种模式下，转义字符被设为波浪号（\fB~\fR）字符，除非被 \fB\-e\fR 选项修改。
+.TP
+\fB\-c\fR, \fB\-no-rc\fR
+禁止读取用户的
+.Pa \&.telnetrc
+文件。（参见本 man 页中的
+.Ic "toggle skiprc"
+命令。）
+.TP
+\fB\-d\fR, \fB\-debug\fR
+把
+.Ic debug
+开关的初始值设为
+.Dv TRUE 。
+.TP
+\fB\-x\fR, \fB\-encrypt\fR
+在可能的情况下打开数据流的加密。
+.TP
+\fB\-X\fR, \fB\-disable-auth\fR \fIatype\fR
+禁用
+.I atype
+类型的认证。
+.TP
+\fB\-k\fR, \fB\-realm\fR \fIrealm\fR
+如果正在使用 Kerberos 认证，则
+\fB\-k\fR
+选项要求 telnet 获取远程主机所在
+.I realm
+域中的票据，而不是由
+.Xr krb_realmofhost 3
+确定的远程主机自身的域。
+.TP
+.I host
+表示远程主机的正式名称、别名或 Internet 地址。
+.TP
+.I port
+表示端口号（应用的地址）。
+如果未指定端口号，则使用默认的
+.B telnet
+端口。
+.SH "操作"
+在 rlogin 模式下，形如 \fB~.\fR 的一行会断开与远程主机的连接；
+\fB~\fR 是 telnet 的转义字符。
+同样，形如 \fB~^Z\fR 的一行会挂起 telnet 会话。
+\fB~^]\fR 那一行会转义到普通的 telnet 转义提示符。
+.PP
+连接建立之后，
+.B telnet
+会尝试启用
+.Dv TELNET LINEMODE
+选项。
+如果失败，
+.B telnet
+会退回到两种输入模式之一：
+「逐字符输入」或「旧式逐行输入」，具体取决于远程系统支持哪一种。
+.PP
+启用
+.Dv LINEMODE
+时，字符处理在本地系统上完成，由远程系统控制。
+当需要禁用输入编辑或字符回显时，远程系统会转发这些信息。
+远程系统还会转发其上发生的任何特殊字符的变化，从而使其能在本地系统上生效。
+.PP
+在「逐字符输入」模式下，输入的大多数文本会立即发送给远程主机处理。
+.PP
+在「旧式逐行输入」模式下，所有文本都在本地回显，并且（通常）只有完整的行才会发送给远程主机。
+「本地回显字符」（初始为 \fB^E\fR）可用于关闭和重新打开本地回显
+（这主要用于输入密码而不回显）。
+.PP
+如果启用了
+.Dv LINEMODE
+选项，或者
+.Ic localchars
+开关为
+.Dv TRUE
+（「旧式逐行输入」的默认值；参见下文），
+则用户的
+.Ic quit 、
+.Ic intr
+和
+.Ic flush
+字符会被本地截获，并以
+.Tn TELNET
+协议序列的形式发送到远端。
+如果
+.Dv LINEMODE
+曾经被启用，那么用户的
+.Ic susp
+和
+.Ic eof
+也会作为
+.Tn TELNET
+协议序列发送，
+并且
+.Ic quit
+是作为
+.Dv TELNET ABORT
+而不是
+.Dv BREAK
+发送的。
+有一些选项（参见下面的
+.Ic "toggle autoflush"
+和
+.Ic "toggle autosynch"
+）会使该动作把后续输出清空到终端
+（直到远程主机确认了该
+.Tn TELNET
+序列），并清空先前的终端输入
+（针对
+.Ic quit
+和
+.Ic intr
+）。
+.PP
+连接到远程主机时，通过键入
+.B telnet
+的「转义字符」（初始为 \fB^]\fR）可以进入
+.B telnet
+命令模式。
+处于命令模式时，可以使用常规的终端编辑习惯。
+.PP
+下面列出了可用的
+.B telnet
+命令。
+每条命令只需键入足以唯一标识它的那部分即可
+（对于
+.Ic mode 、
+.Ic set 、
+.Ic toggle 、
+.Ic unset 、
+.Ic slc 、
+.Ic environ
+和
+.Ic display
+命令的参数也是如此）。
+.TP
+\fBauth\fR \fIargument\fR ...
+auth 命令用于操作通过
+.Dv TELNET AUTHENTICATE
+选项发送的信息。
+auth 命令的有效参数如下：
+.RS 14
+.IP \(bu 2
+\fBdisable\fR \fItype\fR
+禁用指定类型的认证。要获得可用类型的列表，请使用
+.Ic "auth disable ?"
+命令。
+.IP \(bu 2
+\fBenable\fR \fItype\fR
+启用指定类型的认证。要获得可用类型的列表，请使用
+.Ic "auth enable ?"
+命令。
+.IP \(bu 2
+\fBstatus\fR
+列出各类认证的当前状态。
+.RE
+.TP
+\fBclose\fR
+关闭
+.Tn TELNET
+会话并返回命令模式。
+.TP
+\fBdisplay\fR \fIargument\fR ...
+显示全部或部分
+.Ic set
+与
+.Ic toggle
+的取值（参见下文）。
+.TP
+\fBencrypt\fR \fIargument\fR ...
+encrypt 命令用于操作通过
+.Dv TELNET ENCRYPT
+选项发送的信息。
+.PP
+请注意：由于出口管制，
+.Dv TELNET ENCRYPT
+选项在美国和加拿大以外不受支持。
+.PP
+encrypt 命令的有效参数如下：
+.RS 14
+.IP \(bu 2
+\fBdisable\fR \fItype\fR \fB[input|output]\fR
+禁用指定类型的加密。如果省略 input 与 output，则输入和输出都被禁用。
+要获得可用类型的列表，请使用
+.Ic "encrypt disable ?"
+命令。
+.IP \(bu 2
+\fBenable\fR \fItype\fR \fB[input|output]\fR
+启用指定类型的加密。如果省略 input 与 output，则输入和输出都被启用。
+要获得可用类型的列表，请使用
+.Ic "encrypt enable ?"
+命令。
+.IP \(bu 2
+\fBinput\fR
+等同于
+.Ic "encrypt start input"
+命令。
+.IP \(bu 2
+\fB\-input\fR
+等同于
+.Ic "encrypt stop input"
+命令。
+.IP \(bu 2
+\fBoutput\fR
+等同于
+.Ic "encrypt start output"
+命令。
+.IP \(bu 2
+\fB\-output\fR
+等同于
+.Ic "encrypt stop output"
+命令。
+.IP \(bu 2
+\fBstart\fR \fB[input|output]\fR
+尝试开始加密。如果省略 input 与 output，则输入和输出都被启用。
+要获得可用类型的列表，请使用
+.Ic "encrypt enable ?"
+命令。
+.IP \(bu 2
+\fBstatus\fR
+列出加密的当前状态。
+.IP \(bu 2
+\fBstop\fR \fB[input|output]\fR
+停止加密。如果省略 input 与 output，则输入和输出上的加密都会停止。
+.IP \(bu 2
+\fBtype\fR \fItype\fR
+设置后续
+.Ic "encrypt start"
+或
+.Ic "encrypt stop"
+命令所用的默认加密类型。
+.RE
+.TP
+\fBenviron\fR \fIarguments\fR...
+.Ic environ
+命令用于操作可以通过
+.Dv TELNET ENVIRON
+选项发送的变量。
+初始的变量集合取自用户环境，其中默认只有
+.Ev DISPLAY
+和
+.Ev PRINTER
+变量被导出。
+如果使用了
+\fB\-a\fR
+或
+\fB\-l\fR
+选项，
+.Ev USER
+变量也会被导出。
+.PP
+.Ic environ
+命令的有效参数如下：
+.RS 14
+.IP \(bu 2
+\fBdefine\fR \fIvariable value\fR
+把变量
+.I variable
+定义为取值
+.IR value 。
+由该命令定义的变量会自动被导出。
+.I value
+可以用单引号或双引号括起来，以便在其中包含制表符和空格。
+.IP \(bu 2
+\fBundefine\fR \fIvariable\fR
+把
+.I variable
+从环境变量列表中移除。
+.IP \(bu 2
+\fBexport\fR \fIvariable\fR
+把变量
+.I variable
+标记为要导出到远端。
+.IP \(bu 2
+\fBunexport\fR \fIvariable\fR
+把变量
+.I variable
+标记为不导出，除非远端明确要求。
+.IP \(bu 2
+\fBlist\fR
+列出当前的环境变量集合。
+带
+.Cm *
+标记的变量将被自动发送，其它变量只有在明确请求时才会发送。
+.IP \(bu 2
+\fB?\fR
+打印
+.Ic environ
+命令的帮助信息。
+.RE
+.TP
+\fBlogout\fR
+向远端发送
+.Dv TELNET LOGOUT
+选项。
+该命令与
+.Ic close
+命令相似；不过，如果远端不支持
+.Dv LOGOUT
+选项，则什么也不会发生。
+如果远端确实支持
+.Dv LOGOUT
+选项，该命令会使远端关闭
+.Tn TELNET
+连接。
+如果远端还支持挂起用户会话以备稍后重新连接的概念，
+那么 logout 参数表明应当立即终止该会话。
+.TP
+\fBmode\fR \fItype\fR
+.I type
+是若干选项之一，取决于
+.Tn TELNET
+会话的状态。
+程序会向远程主机请求许可以进入所请求的模式。
+如果远程主机能够进入该模式，则进入所请求的模式。
+.RS 14
+.IP \(bu 2
+\fBcharacter\fR
+禁用
+.Dv TELNET LINEMODE
+选项；如果远端不理解
+.Dv LINEMODE
+选项，则进入「逐字符输入」模式。
+.IP \(bu 2
+\fBline\fR
+启用
+.Dv TELNET LINEMODE
+选项；如果远端不理解
+.Dv LINEMODE
+选项，则尝试进入「旧式逐行输入」模式。
+.IP \(bu 2
+\fBisig\fR \fB[\\-isig]\fR
+尝试启用（禁用）
+.Dv LINEMODE
+选项的
+.Dv TRAPSIG
+模式。
+这要求
+.Dv LINEMODE
+选项已被启用。
+.IP \(bu 2
+\fBedit\fR \fB[\\-edit]\fR
+尝试启用（禁用）
+.Dv LINEMODE
+选项的
+.Dv EDIT
+模式。
+这要求
+.Dv LINEMODE
+选项已被启用。
+.IP \(bu 2
+\fBsofttabs\fR \fB[\\-softtabs]\fR
+尝试启用（禁用）
+.Dv LINEMODE
+选项的
+.Dv SOFT_TAB
+模式。
+这要求
+.Dv LINEMODE
+选项已被启用。
+.IP \(bu 2
+\fBlitecho\fR \fB[\\-litecho]\fR
+尝试启用（禁用）
+.Dv LINEMODE
+选项的
+.Dv LIT_ECHO
+模式。
+这要求
+.Dv LINEMODE
+选项已被启用。
+.IP \(bu 2
+\fB?\fR
+打印
+.Ic mode
+命令的帮助信息。
+.RE
+.TP
+\fBopen\fR \fIhost\fR [\fB\-l\fR \fIuser\fR] [\fIport\fR]
+打开到指定主机的连接。
+如果没有指定端口号，
+.B telnet
+会尝试联系默认端口上的
+.Tn TELNET
+服务器。
+主机说明可以是主机名（参见
+.Xr hosts 5
+），也可以是以「点分记法」表示的 Internet 地址（参见
+.Xr inet 3 ）。
+.Op Fl l
+选项可用于指定要通过
+.Ev ENVIRON
+选项传递给远程系统的用户名。
+连接到非标准端口时，
+.B telnet
+会省略任何
+.Tn TELNET
+选项的自动初始化。
+当端口号前带有负号时，则会进行初始的选项协商。
+连接建立之后，用户主目录下的文件
+.Pa \&.telnetrc
+会被打开。
+以 # 开头的行是注释行，空行被忽略。
+以非空白字符开头的行是某个机器条目的开始。
+该行的第一项是要连接的机器名称。
+该行的其余部分以及后续以空白字符开头的行都被假定为
+.B telnet
+命令，并像在
+.B telnet
+命令提示符下手工键入一样被处理。
+.TP
+\fBquit\fR
+关闭任何已打开的
+.Tn TELNET
+会话并退出
+.BR telnet 。
+命令模式下的文件结束符也会关闭会话并退出。
+.TP
+\fBsend\fR \fIarguments\fR
+向远程主机发送一个或多个特殊字符序列。
+可以指定下列参数（一次可以指定多个参数）：
+.RS 14
+.IP \(bu 2
+\fBabort\fR
+发送
+.Dv TELNET ABORT
+（中止进程）序列。
+.IP \(bu 2
+\fBao\fR
+发送
+.Dv TELNET AO
+（中止输出）序列，它应使远程系统清空从远程系统发往用户终端的所有输出。
+.IP \(bu 2
+\fBayt\fR
+发送
+.Dv TELNET AYT
+（Are You There）序列，远程系统可以选择是否响应。
+.IP \(bu 2
+\fBbrk\fR
+发送
+.Dv TELNET BRK
+（Break）序列，它对远程系统可能有意义。
+.IP \(bu 2
+\fBec\fR
+发送
+.Dv TELNET EC
+（擦除字符）序列，它应使远程系统擦除最后键入的字符。
+.IP \(bu 2
+\fBel\fR
+发送
+.Dv TELNET EL
+（擦除行）序列，它应使远程系统擦除当前正在键入的这一行。
+.IP \(bu 2
+\fBeof\fR
+发送
+.Dv TELNET EOF
+（文件结束）序列。
+.IP \(bu 2
+\fBeor\fR
+发送
+.Dv TELNET EOR
+（记录结束）序列。
+.IP \(bu 2
+\fBescape\fR
+发送当前的
+.B telnet
+转义字符（初始为 \fB^\fR）。
+.IP \(bu 2
+\fBga\fR
+发送
+.Dv TELNET GA
+（Go Ahead）序列，它对远程系统很可能没有意义。
+.IP \(bu 2
+\fBgetstatus\fR
+如果远端支持
+.Dv TELNET STATUS
+命令，
+.Ic getstatus
+将发送子协商，请求服务器发送其当前的选项状态。
+.IP \(bu 2
+\fBip\fR
+发送
+.Dv TELNET IP
+（中断进程）序列，它应使远程系统中止当前正在运行的进程。
+.IP \(bu 2
+\fBnop\fR
+发送
+.Dv TELNET NOP
+（空操作）序列。
+.IP \(bu 2
+\fBsusp\fR
+发送
+.Dv TELNET SUSP
+（挂起进程）序列。
+.IP \(bu 2
+\fBsynch\fR
+发送
+.Dv TELNET SYNCH
+序列。
+该序列使远程系统丢弃此前键入（但尚未读取）的所有输入。
+该序列以
+.Tn TCP
+紧急数据的方式发送（如果远程系统是
+.Bx 4.2
+系统则可能无效——如果无效，终端上可能会回显一个小写的 \fBr\fR）。
+.IP \(bu 2
+\fBdo\fR \fIcmd\fR，
+\fBdont\fR \fIcmd\fR，
+\fBwill\fR \fIcmd\fR，
+\fBwont\fR \fIcmd\fR
+发送
+.Dv TELNET DO
+.Ar cmd
+序列。
+.I Cmd
+可以是 0 到 255 之间的十进制数，也可以是某个特定
+.Dv TELNET
+命令的符号名。
+.I Cmd
+也可以是
+.Ic help
+或
+.Ic ?
+，用于打印帮助信息，其中包含已知的符号名列表。
+.IP \(bu 2
+\fB?\fR
+打印
+.Ic send
+命令的帮助信息。
+.RE
+.TP
+\fBset\fR \fIargument value\fR
+.TP
+\fBunset\fR \fIargument value\fR
+.Ic set
+命令可把若干
+.B telnet
+变量中的任意一个设置为特定的值或
+.Dv TRUE 。
+特殊取值
+.Ic off
+关闭与该变量关联的功能，这等同于使用
+.Ic unset
+命令。
+.Ic unset
+命令将禁用所指定的任何功能，或把它们设为
+.Dv FALSE 。
+变量的取值可以用
+.Ic display
+命令查询。
+下面列出的是可以设置或取消设置（但不能切换）的变量。
+此外，
+.Ic toggle
+命令的任何变量也可以用
+.Ic set
+和
+.Ic unset
+命令显式设置或取消设置。
+.RS 14
+.IP \(bu 2
+\fBayt\fR
+如果
+.Tn TELNET
+处于 localchars 模式，或者
+.Dv LINEMODE
+已启用，并且键入了状态字符，
+则会把
+.Dv TELNET AYT
+序列（参见前面的
+.Ic "send ayt"
+）发送给远程主机。
+"Are You There" 字符的初始值是终端的状态字符。
+.IP \(bu 2
+\fBecho\fR
+这是其取值（初始为 \fB^E\fR），在「逐行输入」模式下，
+它在「本地回显所键入的字符」（用于常规处理）
+与「抑制所键入字符的回显」（用于输入密码之类）之间切换。
+.IP \(bu 2
+\fBeof\fR
+如果
+.B telnet
+工作于
+.Dv LINEMODE
+或「旧式逐行输入」模式，把该字符作为一行的第一个字符键入时，
+会使该字符被发送到远程系统。
+eof 字符的初始值取自终端的
+.Ic eof
+字符。
+.IP \(bu 2
+\fBerase\fR
+如果
+.B telnet
+处于
+.Ic localchars
+模式（参见下文的
+.Ic "toggle localchars"），
+并且
+.B telnet
+工作于「逐字符输入」模式，那么键入该字符时，
+会向远程系统发送
+.Dv TELNET EC
+序列（参见上面的
+.Ic "send ec"
+）。
+erase 字符的初始值取自终端的
+.Ic erase
+字符。
+.IP \(bu 2
+\fBescape\fR
+这是
+.B telnet
+的转义字符（初始为 \fB^[\fR），
+在连接到远程系统时用它进入
+.B telnet
+命令模式。
+.IP \(bu 2
+\fBflushoutput\fR
+如果
+.B telnet
+处于
+.Ic localchars
+模式（参见下文的
+.Ic "toggle localchars"），
+并且键入了
+.Ic flushoutput
+字符，则会向远程主机发送
+.Dv TELNET AO
+序列（参见上面的
+.Ic "send ao"
+）。
+flush 字符的初始值取自终端的
+.Ic flush
+字符。
+.IP \(bu 2
+\fBforw1\fR，
+\fBforw2\fR
+如果
+.Tn TELNET
+工作于
+.Dv LINEMODE ，
+这两个字符在键入时会使不完整的行被转发给远程系统。
+转发字符的初始值取自终端的 eol 与 eol2 字符。
+.IP \(bu 2
+\fBinterrupt\fR
+如果
+.B telnet
+处于
+.Ic localchars
+模式（参见下文的
+.Ic "toggle localchars"），
+并且键入了
+.Ic interrupt
+字符，则会向远程主机发送
+.Dv TELNET IP
+序列（参见上面的
+.Ic "send ip"
+）。
+interrupt 字符的初始值取自终端的
+.Ic intr
+字符。
+.IP \(bu 2
+\fBkill\fR
+如果
+.B telnet
+处于
+.Ic localchars
+模式（参见下文的
+.Ic "toggle localchars"），
+并且
+.B telnet
+工作于「逐字符输入」模式，那么键入该字符时，
+会向远程系统发送
+.Dv TELNET EL
+序列（参见上面的
+.Ic "send el"
+）。
+kill 字符的初始值取自终端的
+.Ic kill
+字符。
+.IP \(bu 2
+\fBlnext\fR
+如果
+.B telnet
+工作于
+.Dv LINEMODE
+或「旧式逐行输入」模式，则该字符取自终端的
+.Ic lnext
+字符。
+lnext 字符的初始值取自终端的
+.Ic lnext
+字符。
+.IP \(bu 2
+\fBquit\fR
+如果
+.B telnet
+处于
+.Ic localchars
+模式（参见下文的
+.Ic "toggle localchars"），
+并且键入了
+.Ic quit
+字符，则会向远程主机发送
+.Dv TELNET BRK
+序列（参见上面的
+.Ic "send brk"
+）。
+quit 字符的初始值取自终端的
+.Ic quit
+字符。
+.IP \(bu 2
+\fBreprint\fR
+如果
+.B telnet
+工作于
+.Dv LINEMODE
+或「旧式逐行输入」模式，则该字符取自终端的
+.Ic reprint
+字符。
+reprint 字符的初始值取自终端的
+.Ic reprint
+字符。
+.IP \(bu 2
+\fBrlogin\fR
+这是 rlogin 的转义字符。
+如果设置了它，那么除非在行首被该字符前置，
+否则普通的
+.Tn TELNET
+转义字符将被忽略。
+该字符出现在行首时，后跟「.」会关闭连接，后跟 \fB^Z\fR 会挂起 telnet 命令。
+初始状态是禁用 rlogin 转义字符。
+.IP \(bu 2
+\fBstart\fR
+如果
+.Dv TELNET TOGGLE-FLOW-CONTROL
+选项已被启用，则该字符取自终端的
+.Ic start
+字符。
+该字符的初始值取自终端的
+.Ic start
+字符。
+.IP \(bu 2
+\fBstop\fR
+如果
+.Dv TELNET TOGGLE-FLOW-CONTROL
+选项已被启用，则该字符取自终端的
+.Ic stop
+字符。
+该字符的初始值取自终端的
+.Ic stop
+字符。
+.IP \(bu 2
+\fBsusp\fR
+如果
+.B telnet
+处于
+.Ic localchars
+模式，或者
+.Dv LINEMODE
+已启用，并且键入了挂起字符，
+则会向远程主机发送
+.Dv TELNET SUSP
+序列（参见上面的
+.Ic "send susp"
+）。
+suspend 字符的初始值取自终端的
+.Ic suspend
+字符。
+.IP \(bu 2
+\fBtracefile\fR
+这是用于写入输出的文件；当
+.Ic netdata
+或
+.Ic option
+跟踪为
+.Dv TRUE
+时产生的输出会写入该文件。
+如果把它设为
+.Dq Fl ，
+则跟踪信息写入标准输出（默认）。
+.IP \(bu 2
+\fBworderase\fR
+如果
+.B telnet
+工作于
+.Dv LINEMODE
+或「旧式逐行输入」模式，则该字符取自终端的
+.Ic worderase
+字符。
+worderase 字符的初始值取自终端的
+.Ic worderase
+字符。
+.IP \(bu 2
+\fB?\fR
+显示合法的
+.Ic set
+（\fIunset\fR）命令。
+.RE
+.TP
+\fBslc\fR \fIstate\fR
+.Ic slc
+命令（Set Local Characters）用于在
+.Dv TELNET LINEMODE
+选项已启用时，
+设置或更改特殊字符的状态。
+特殊字符是指那些会被映射为
+.Tn TELNET
+命令序列（如
+.Ic ip
+或
+.Ic quit
+）或者行编辑字符（如
+.Ic erase
+和
+.Ic kill
+）的字符。
+默认情况下，本地特殊字符会被导出。
+.RS 14
+.IP \(bu 2
+\fBcheck\fR
+校验当前特殊字符的当前设置。
+程序会请求远端发送全部当前特殊字符设置，如果与本地一侧有任何差异，
+本地一侧会切换到远端的取值。
+.IP \(bu 2
+\fBexport\fR
+切换到特殊字符的本地默认值。
+本地默认字符是
+.B telnet
+启动时本地终端的那些字符。
+.IP \(bu 2
+\fBimport\fR
+切换到特殊字符的远端默认值。
+远端默认字符是建立
+.Tn TELNET
+连接时远程系统的那些字符。
+.IP \(bu 2
+\fB?\fR
+打印
+.Ic slc
+命令的帮助信息。
+.RE
+.TP
+\fBstatus\fR
+显示当前状态，其中包括所连接的对方主机以及当前模式。
+.TP
+\fBtoggle\fR \fIarguments\fR ...
+在
+.Dv TRUE
+与
+.Dv FALSE
+之间切换控制
+.B telnet
+如何响应各种事件的若干标志。
+这些标志也可以用上面列出的
+.Ic set
+和
+.Ic unset
+命令显式设为
+.Dv TRUE
+或
+.Dv FALSE 。
+可以指定多个参数。
+这些标志的状态可以用
+.Ic display
+命令查询。
+有效参数如下：
+.RS 14
+.IP \(bu 2
+\fBauthdebug\fR
+打开认证代码的调试信息。
+.IP \(bu 2
+\fBautoflush\fR
+如果
+.Ic autoflush
+和
+.Ic localchars
+都为
+.Dv TRUE ，
+那么当
+.Ic ao
+或
+.Ic quit
+字符被识别（并转换为
+.Tn TELNET
+序列；详情参见上面的
+.Ic set
+）时，
+.B telnet
+会拒绝在用户终端上显示任何数据，
+直到远程系统确认（通过
+.Dv TELNET TIMING MARK
+选项）它已处理完这些
+.Tn TELNET
+序列。
+如果终端用户没有执行过 "stty noflsh"，该开关的初始值为
+.Dv TRUE ，
+否则为
+.Dv FALSE
+（参见
+.Xr stty 1 ）。
+.IP \(bu 2
+\fBautodecrypt\fR
+当
+.Dv TELNET ENCRYPT
+选项被协商时，默认情况下不会自动开始对数据流做实际加密（解密）。
+autoencrypt（autodecrypt）命令规定应尽早启用输出（输入）流的加密。
+.sp
+.PP
+请注意：由于出口管制，
+.Dv TELNET ENCRYPT
+选项在美国和加拿大以外不受支持。
+.IP \(bu 2
+\fBautologin\fR
+如果远端支持
+.Dv TELNET AUTHENTICATION
+选项，
+.Tn TELNET
+会尝试用它执行自动认证。
+如果不支持
+.Dv AUTHENTICATION
+选项，用户的登录名会通过
+.Dv TELNET ENVIRON
+选项传递。
+该命令等同于在
+.Ic open
+命令上指定
+.Ar a
+选项。
+.IP \(bu 2
+\fBautosynch\fR
+如果
+.Ic autosynch
+和
+.Ic localchars
+都为
+.Dv TRUE ，
+那么当键入
+.Ic intr
+或
+.Ic quit
+字符时（关于
+.Ic intr
+与
+.Ic quit
+字符的说明参见上面的
+.Ic set
+），
+所发出的
+.Tn TELNET
+序列之后会跟着
+.Dv TELNET SYNCH
+序列。
+这一过程
+.Ic 应当
+使远程系统开始丢弃此前键入的所有输入，直到两个
+.Tn TELNET
+序列都被读取并处理完毕。
+该开关的初始值为
+.Dv FALSE 。
+.IP \(bu 2
+\fBbinary\fR
+在输入和输出两个方向上启用或禁用
+.Dv TELNET BINARY
+选项。
+.IP \(bu 2
+\fBinbinary\fR
+在输入方向上启用或禁用
+.Dv TELNET BINARY
+选项。
+.IP \(bu 2
+\fBoutbinary\fR
+在输出方向上启用或禁用
+.Dv TELNET BINARY
+选项。
+.IP \(bu 2
+\fBcrlf\fR
+如果该值为
+.Dv TRUE ，
+则回车将以
+.Li <CR><LF>
+形式发送。
+如果该值为
+.Dv FALSE ，
+则回车将以
+.Li <CR><NUL>
+形式发送。
+该开关的初始值为
+.Dv FALSE 。
+.IP \(bu 2
+\fBcrmod\fR
+切换回车模式。
+启用该模式时，从远程主机收到的多数回车字符会被映射为回车加换行。
+该模式不影响用户键入的字符，只影响从远程主机收到的字符。
+除非远程主机只发送回车而从不发送换行，否则该模式用处不大。
+该开关的初始值为
+.Dv FALSE 。
+.IP \(bu 2
+\fBdebug\fR
+切换套接字级调试（仅对
+.Ic super user
+有用）。
+该开关的初始值为
+.Dv FALSE 。
+.IP \(bu 2
+\fBencdebug\fR
+打开加密代码的调试信息。
+.IP \(bu 2
+\fBlocalchars\fR
+如果该值为
+.Dv TRUE ，
+则
+.Ic flush 、
+.Ic interrupt 、
+.Ic quit 、
+.Ic erase
+和
+.Ic kill
+字符（参见上面的
+.Ic set）在本地被识别，
+并被转换为（希望是）恰当的
+.Tn TELNET
+控制序列
+（分别是
+.Ic ao 、
+.Ic ip 、
+.Ic brk 、
+.Ic ec
+和
+.Ic el
+；参见上面的
+.Ic send）。
+在「旧式逐行输入」模式下该开关的初始值为
+.Dv TRUE ，
+在「逐字符输入」模式下为
+.Dv FALSE 。
+当
+.Dv LINEMODE
+选项启用时，
+.Ic localchars
+的值被忽略，并假定始终为
+.Dv TRUE 。
+如果
+.Dv LINEMODE
+曾经被启用，那么
+.Ic quit
+将作为
+.Ic abort
+发送，
+.Ic eof 和挂起则作为
+.Ic eof 和
+.Ic susp
+发送（参见上面的
+.Ic send）。
+.IP \(bu 2
+\fBnetdata\fR
+切换全部网络数据（十六进制格式）的显示。
+该开关的初始值为
+.Dv FALSE 。
+.IP \(bu 2
+\fBoptions\fR
+切换部分内部
+.B telnet
+协议处理过程（与
+.Tn TELNET
+选项有关）的显示。
+该开关的初始值为
+.Dv FALSE 。
+.IP \(bu 2
+\fBprettydump\fR
+当
+.Ic netdata
+开关启用时，如果
+.Ic prettydump
+也启用，则
+.Ic netdata
+命令的输出会以更便于用户阅读的格式排版。
+输出中每个字符之间会插入空格，
+并且任何
+.Tn TELNET
+转义序列的开头之前会加上一个 *，以便定位它们。
+.IP \(bu 2
+\fBskiprc\fR
+当 skiprc 开关为
+.Dv TRUE
+时，
+.Tn TELNET
+在打开连接时会跳过读取用户主目录下的
+.Pa \&.telnetrc
+文件。
+该开关的初始值为
+.Dv FALSE 。
+.IP \(bu 2
+\fBtermdata\fR
+切换全部终端数据（十六进制格式）的显示。
+该开关的初始值为
+.Dv FALSE 。
+.IP \(bu 2
+\fBverbose_encrypt\fR
+当 verbose_encrypt 开关为
+.Dv TRUE
+时，
+.Tn TELNET
+每次启用或禁用加密都会打印一条消息。
+该开关的初始值为
+.Dv FALSE 。
+请注意：由于出口管制，数据加密在美国和加拿大以外不受支持。
+.IP \(bu 2
+\fB?\fR
+显示合法的
+.Ic toggle
+命令。
+.RE
+.TP
+\fBz\fR
+挂起
+.BR telnet 。
+该命令只有在用户使用
+.Xr csh 1
+时才有效。
+.TP
+\fB!\fR [\fIcommand\fR]
+在本地系统的子 shell 中执行一条命令。
+如果省略
+.Ic command
+，则启动一个交互式子 shell。
+.TP
+\fB?\fR [\fIcommand\fR]
+获取帮助。不带参数时，
+.B telnet
+打印帮助概要。
+如果指定了命令，
+.B telnet
+将只打印该命令的帮助信息。
+.SH "环境变量"
+.B telnet
+至少会使用
+.Ev HOME 、
+.Ev SHELL 、
+.Ev DISPLAY
+和
+.Ev TERM
+环境变量。
+其它环境变量也可以通过
+.Dv TELNET ENVIRON
+选项传递到对端。
+.SH "相关文件"
+.TP
+.Pa ~/.telnetrc
+用户定制的 telnet 启动设置
+.SH "历史"
+.B telnet
+命令出现于
+.Bx 4.2 。
+.SH "注意事项"
+.PP
+在某些远程系统上，处于「旧式逐行输入」模式时必须手工关闭回显。
+.PP
+在「旧式逐行输入」模式或
+.Dv LINEMODE
+下，终端的
+.Ic eof
+字符只有在一行的第一个位置时才会被识别（并发送给远程系统）。

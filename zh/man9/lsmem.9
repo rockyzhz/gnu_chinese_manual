@@ -1,0 +1,152 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.TH "LSMEM" "9" "2026-12-11" "util\-linux 2.41.3" "系统管理命令"
+.SH "名称"
+lsmem \- 列出可用内存的区间及其在线状态
+.SH "概述"
+.sp
+\fBlsmem\fP [选项]
+.SH "描述"
+.sp
+\fBlsmem\fP 命令列出可用内存的区间及其在线状态。
+所列出的内存块对应于 sysfs 中的内存块表示方式。
+该命令还显示内存块大小以及处于在线和离线状态的内存量。
+.sp
+默认输出与 s390\-tools 中的原始实现兼容，
+但强烈建议不要在脚本中使用默认输出。
+在需要稳定输出的环境中，
+请始终使用 \fB\-\-output\fP 选项配合列列表来明确指定预期的列。
+.sp
+当当前内存块与前一个内存块在某个输出列上存在差异时，
+\fBlsmem\fP 命令总会列出一个新的内存区间。
+这一默认行为可以由 \fB\-\-split\fP 选项覆盖
+（例如 \fBlsmem \-\-split=ZONES\fP）。
+特殊单词 "none" 可用于忽略内存块之间的所有差异，
+从而创建尽可能大的连续区间。
+与之相反的语义是 \fB\-\-all\fP，用于列出单个内存块。
+.sp
+请注意，如果分割策略迫使 \fBlsmem\fP 忽略某些属性上的差异，
+那么某些输出列可能会提供不准确的信息。
+例如，如果把可移除和不可移除的内存块合并为一个区间，
+那么在 \fBlsmem\fP 输出中整个区间都会被标记为不可移除。
+.sp
+并非所有系统都支持所有列。
+如果指定了不受支持的列，\fBlsmem\fP 会打印该列，但不提供任何数据。
+.sp
+使用 \fB\-\-help\fP 选项可以查看各列的说明。
+.SH "选项"
+.sp
+\fB\-a\fP, \fB\-\-all\fP
+.RS 4
+列出每一个单独的内存块，而不是把属性相似的内存块合并。
+.RE
+.sp
+\fB\-b\fP, \fB\-\-bytes\fP
+.RS 4
+以字节而不是人类可读格式打印大小。
+.sp
+默认情况下，尺寸所用的单位是字节，单位前缀按 2^10（1024）的幂表示。
+为提高可读性，符号缩写会被截断显示，只展示其首字母；
+例如："1 KiB" 和 "1 MiB" 分别显示为 "1 K" 和 "1 M"，
+有意省略了属于这些缩写的 "iB" 部分。
+.RE
+.sp
+\fB\-J\fP, \fB\-\-json\fP
+.RS 4
+使用 JSON 输出格式。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-noheadings\fP
+.RS 4
+不打印表头行。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-output\fP \fIlist\fP
+.RS 4
+指定要打印哪些输出列。
+使用 \fB\-\-help\fP 可获得所有受支持列的列表。
+如果 \fIlist\fP 以 \fB+\fP\fIlist\fP 格式指定
+（例如 \fBlsmem \-o +NODE\fP），则默认列列表会被扩展。
+.RE
+.sp
+\fB\-\-output\-all\fP
+.RS 4
+输出所有可用列。
+.RE
+.sp
+\fB\-P\fP, \fB\-\-pairs\fP
+.RS 4
+以 key="value" 对的形式产生输出。
+所有可能不安全的值字符都以十六进制转义（\(rsx<code>）。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-raw\fP
+.RS 4
+以原始格式产生输出。
+所有可能不安全的字符都以十六进制转义（\(rsx<code>）。
+.RE
+.sp
+\fB\-S\fP, \fB\-\-split\fP \fIlist\fP
+.RS 4
+指定使用哪些列（属性）把内存块分割为区间。
+受支持的列为 STATE、REMOVABLE、NODE 和 ZONES，或者 "none"。
+其它列会被静默忽略。
+更多细节见上文的 \fB描述\fP。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-sysroot\fP \fIdirectory\fP
+.RS 4
+收集除发出 \fBlsmem\fP 命令的实例之外的其他 Linux 实例的内存数据。
+所指定的 \fIdirectory\fP 是待检查的 Linux 实例的系统根目录。
+.RE
+.sp
+\fB\-\-summary\fP[\fB=\fP\fIwhen\fP]
+.RS 4
+此选项控制汇总行的输出。
+可选参数 \fIwhen\fP 可以是 \fBnever\fP、\fBalways\fP 或 \fBonly\fP。
+如果省略 \fIwhen\fP 参数，则默认为 \fB"only"\fP。
+对于 \fB\-\-raw\fP、\fB\-\-pairs\fP 和 \fB\-\-json\fP，汇总输出会被抑制。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "作者"
+.sp
+\fBlsmem\fP 最初由 Gerald Schaefer 为 s390\-tools 用 Perl 编写。
+util\-linux 的 C 版本由 Clemens von Mann、Heiko Carstens 和 Karel Zak 编写。
+.SH "相关命令"
+.sp
+\fBchmem\fP(8)
+.SH "报告问题"
+.sp
+要报告缺陷，请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "issue tracker" "."
+.SH "获取方式"
+.sp
+\fBlsmem\fP 命令属于 util\-linux 软件包，可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."

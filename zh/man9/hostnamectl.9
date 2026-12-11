@@ -1,0 +1,276 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.nh
+.ad l
+.TH "HOSTNAMECTL" "9" "2026-12-11" "systemd 259.9" "系统管理命令"
+.SH "名称"
+hostnamectl \- 控制系统主机名
+.SH "概述"
+.sp
+.HP
+\fBhostnamectl\fR [OPTIONS...] {COMMAND}
+.SH "描述"
+.PP
+\fBhostnamectl\fR
+可用于查询和修改系统主机名及相关设置。
+.PP
+\fBsystemd-hostnamed.service\fR(8)
+与本工具区分三种不同的主机名：
+高级的 "pretty"（友好）主机名，它可以包含各种特殊字符
+（例如 "Lennart\*(Aqs Laptop"）；
+"static"（静态）主机名，即用户配置的主机名
+（例如 "lennarts\-laptop"）；
+以及 transient（瞬态）主机名，它是从网络配置获得的备用值
+（例如 "node12345678"）。
+如果静态主机名被设置为有效值，则不再使用瞬态主机名。
+.PP
+请注意，友好主机名对所用字符和长度的限制很少，
+而静态主机名和瞬态主机名则被限制为互联网域名通常接受的字符，
+并且最多 64 个字符（后者是 Linux 的限制）。
+.PP
+使用
+\fBsystemd-firstboot\fR(1)
+为已挂载（但尚未启动）的系统镜像初始化系统主机名。
+.SH "命令"
+.PP
+可识别的命令如下：
+.PP
+\fBstatus\fR
+.RS 4
+显示系统主机名及相关信息。
+如果未指定命令，则默认执行此命令。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fBhostname\fR [\fINAME\fR]
+.RS 4
+如果不给出参数，则打印系统主机名。
+如果给出可选参数
+\fINAME\fR
+，则命令把系统主机名改为
+\fINAME\fR。
+默认情况下，这会同时修改友好主机名、静态主机名和瞬态主机名；
+但如果使用了
+\fB\-\-static\fR、
+\fB\-\-transient\fR、
+\fB\-\-pretty\fR
+之一，则只修改所选的主机名。
+如果正在设置友好主机名，同时也设置了静态或瞬态主机名，
+则在更新后者之前会先简化所指定主机名的字符集。
+这是通过去掉特殊字符和空格完成的。
+这既确保友好主机名与静态主机名始终密切相关，
+又仍然遵循具体名称的有效性规则。
+如果只设置瞬态和/或静态主机名，而不动友好主机名，
+则不对主机名字符串作这种简化。
+.sp
+静态主机名和瞬态主机名各自必须是单个 DNS 标签
+（由 7 位 ASCII 小写字符组成、不含空格或点，
+且限于 DNS 域名标签所允许的格式），
+或者是由这类标签以单个点分隔构成的有效 DNS FQDN。
+主机名最多 64 个字符，这是 Linux 的限制（DNS 允许更长的名称）。
+.sp
+如果主机名中出现问号字符
+"?"，
+则在应用时会自动用由
+\fBmachine-id\fR(5)
+派生出的十六进制字符替换，
+该替换通过加密哈希安全且确定性地完成。
+例如：
+"foobar\-????\-????"
+将自动展开为
+"foobar\-92a9\-061c"
+或类似形式，具体取决于本机的 machine ID。
+.sp
+自 249 版起加入。
+.RE
+.PP
+\fBicon\-name\fR [\fINAME\fR]
+.RS 4
+如果不给出参数，则打印系统的图标名称。
+如果给出可选参数
+\fINAME\fR
+，则命令把图标名称改为
+\fINAME\fR。
+某些图形应用程序使用图标名称来可视化本主机。
+图标名称应遵循
+\m[blue]\fBIcon Naming Specification\fR\m[]\&\s-2\u[1]\d\s+2。
+.sp
+自 249 版起加入。
+.RE
+.PP
+\fBchassis\fR [\fITYPE\fR]
+.RS 4
+如果不给出参数，则打印机箱类型。
+如果给出可选参数
+\fITYPE\fR
+，则命令把机箱类型改为
+\fITYPE\fR。
+某些图形应用程序使用机箱类型来可视化本主机或改变用户交互。
+目前定义了以下机箱类型：
+"desktop"、
+"laptop"、
+"convertible"、
+"server"、
+"tablet"、
+"handset"、
+"watch"、
+"embedded"，
+以及用于缺少直接物理机箱的虚拟化系统的特殊机箱类型
+"vm"
+和
+"container"。
+.sp
+自 249 版起加入。
+.RE
+.PP
+\fBdeployment\fR [\fIENVIRONMENT\fR]
+.RS 4
+如果不给出参数，则打印部署环境。
+如果给出可选参数
+\fIENVIRONMENT\fR
+，则命令把部署环境改为
+\fIENVIRONMENT\fR。
+参数
+\fIENVIRONMENT\fR
+必须是单个不含任何控制字符的单词。
+建议使用以下之一：
+"development"、
+"integration"、
+"staging"、
+"production"。
+.sp
+自 249 版起加入。
+.RE
+.PP
+\fBlocation\fR [\fILOCATION\fR]
+.RS 4
+如果不给出参数，则打印系统的位置字符串。
+如果给出可选参数
+\fILOCATION\fR
+，则命令把系统的位置字符串改为
+\fILOCATION\fR。
+如果位置已知且适用，参数
+\fILOCATION\fR
+应当是描述系统物理位置的、对人友好的自由格式字符串。
+它可以像
+"Berlin, Germany"
+那样笼统，
+也可以像
+"Left Rack, 2nd Shelf"
+那样具体。
+.sp
+自 249 版起加入。
+.RE
+.SH "选项"
+.PP
+可识别的选项如下：
+.PP
+\fB\-\-static\fR, \fB\-\-transient\fR, \fB\-\-pretty\fR
+.RS 4
+如果调用了
+\fBstatus\fR
+（或未给出明确的命令）并指定了这些开关之一，
+\fBhostnamectl\fR
+将只打印所选的那一个主机名。
+.sp
+此选择不适用于 JSON 输出：
+使用
+\fB\-\-json=\fR
+时，
+\fBstatus\fR
+总是打印完整的状态对象。
+.sp
+如果与
+\fBhostname\fR
+一起使用，则只更新所选的主机名。
+当指定了多个此类开关时，所有指定的主机名都会被更新。
+.sp
+自 195 版起加入。
+.RE
+.PP
+\fB\-H\fR, \fB\-\-host=\fR
+.RS 4
+在远程执行该操作。
+指定一个主机名，或用
+"@"
+分隔的用户名和主机名，以连接到目标。
+主机名之后可以可选地附加 ssh 监听的端口，用
+":"
+分隔；之后再附加容器名，用
+"/"
+分隔，从而直接连接到指定主机上的特定容器。
+这将使用 SSH 与远程的 machine manager 实例通信。
+可以用
+\fBmachinectl \-H \fR\fB\fIHOST\fR\fR 枚举容器名。
+IPv6 地址请放在方括号内。
+.RE
+.PP
+\fB\-M\fR, \fB\-\-machine=\fR
+.RS 4
+在本地容器上执行该操作。
+指定要连接的容器名，可选地在前面加上要连接的用户名，
+以及分隔字符
+"@"。
+如果在容器名的位置使用特殊字符串
+"\&.host"
+，则连接到本机系统
+（这对于连接到某个特定用户的用户总线很有用：
+"\-\-user \-\-machine=lennart@\&.host"）。
+如果没有使用
+"@"
+语法，则以 root 用户身份连接。
+如果使用了
+"@"
+语法，则左边或右边可以省略其一（但不能同时省略），
+此时默认使用本地用户名和
+"\&.host"。
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+在执行特权操作时不向用户询问认证信息。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出。
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出。
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出。
+其值为下列之一：
+"short"
+（尽可能短的输出，不含任何多余的空白或换行）、
+"pretty"
+（同样内容的美化版本，带缩进和换行）或
+"off"
+（关闭 JSON 输出，为默认值）。
+.RE
+.PP
+\fB\-j\fR
+.RS 4
+在终端上运行时等价于
+\fB\-\-json=pretty\fR，
+否则等价于
+\fB\-\-json=short\fR。
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0，失败时返回非零的失败码。
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBhostname\fR(1), \fBhostname\fR(5), \fBmachine-info\fR(5), \fBsystemctl\fR(1), \fBsystemd-hostnamed.service\fR(8), \fBsystemd-firstboot\fR(1)
+.SH "注记"
+.IP " 1." 4
+Icon Naming Specification
+.RS 4
+\%https://specifications.freedesktop.org/icon-naming/latest
+.RE

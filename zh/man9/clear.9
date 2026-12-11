@@ -1,0 +1,130 @@
+.ll 140
+.ad l
+.de bP
+.ie n  .IP \(bu 4
+.el    .IP \(bu 2
+..
+.
+.TH clear 9 2025-04-05 "ncurses 6.6" "用户命令"
+.SH "名称"
+\fB\%clear\fP \-
+清空终端屏幕
+.SH "概述"
+.B clear
+.RB [ \-x ]
+.RB [ \-T\ \c
+.IR terminal-type ]
+.PP
+.B "clear \-V"
+.SH "描述"
+\fB\%clear\fP 清空终端的屏幕及其回滚缓冲区（如果有回滚缓冲区的话）。
+\fB\%clear\fP 从环境变量 \fITERM\fP 获取终端类型，
+然后查阅 \fIterminfo\fP 中该类型的终端功能数据库项，
+以确定如何执行这些操作。
+.PP
+用于清空屏幕和回滚缓冲区的功能分别名为
+「clear」和「E3」。
+后者是一个\fI用户自定义功能\fP，
+它使用的是 \fI\%ncurses\fP 5.0（1999）引入的扩展机制。
+.SH "选项"
+\fB\%clear\fP 识别以下选项。
+.TP 9 \" "-T type" + 2n
+.B \-T \fItype\fP
+生成适用于终端 \fItype\fP 的指令。
+通常不需要该选项，因为终端类型是从环境变量
+\fITERM\fP 推断出来的。
+如果指定了该选项，
+\fB\%clear\fP 还会忽略环境变量 \fILINES\fP 和
+\fI\%COLUMNS\fP。
+.TP
+.B \-V
+报告与本程序关联的 \fI\%ncurses\fP 版本，并以成功状态退出。
+.TP
+.B \-x
+阻止 \fB\%clear\fP 尝试清空回滚缓冲区。
+.SH "可移植性"
+IEEE Std 1003.1/The Open Group Base Specifications Issue 7
+（POSIX.1-2008）和 X/Open Curses Issue 7 都没有记载 \fB\%clear\fP。
+.PP
+后者记载了 \fBtput\fP，
+它可以通过 shell 脚本或者通过别名
+（例如符号链接）来代替本工具运行 \fB\%tput\fP，
+从而以 \fB\%tput\fP 充当 \fB\%clear\fP。
+.SH "历史"
+使用 \fItermcap\fP 数据库和库的 \fBclear\fP 命令
+最早出现在 2BSD（1979 年）。
+第八版 Unix（1985 年）后来也收录了它。
+.PP
+AT\&T 的商业 Unix 分支改造了一个不同的 BSD 程序
+（\fBtset\fP）来制作新命令
+\fBtput\fP，
+并用一个调用
+「\fBtput clear\fP」的 shell 脚本取代了 \fBclear\fP 程序。
+.PP
+.RS 4
+.EX
+.nf
+/usr/bin/tput ${1:+\-T$1} clear 2> /dev/null
+exit
+.fi
+.EE
+.RE
+.PP
+1989 年，Keith Bostic 改进了 BSD 的 \fBtput\fP 命令，
+使其类似于 AT\&T 的 \fBtput\fP，
+同时他也添加了一个 \fBclear\fP shell 脚本。
+.PP
+.RS 4
+.EX
+exec tput clear
+.EE
+.RE
+.PP
+两种情况下脚本的其余部分都是版权声明。
+.PP
+1995 年，
+\fI\%ncurses\fP 的 \fBclear\fP 开始改造 BSD 最初的
+\fBclear\fP 命令以使用 \fIterminfo\fP。
+\fBE3\fP 扩展是后来才加入的。
+.bP
+1999 年 6 月，\fIxterm\fP 提供了对清屏标准控制序列的一个扩展。
+原本只能像这样清空屏幕的可见部分：
+.RS 8
+.PP
+.EX
+printf \*'\e033[2J\*'
+.EE
+.RE
+.IP
+而改用下面的方式还可以同时清空回滚缓冲区：
+.RS 8
+.PP
+.EX
+printf \*'\e033[\fB3\fPJ\*'
+.EE
+.RE
+.IP
+「XTerm Control Sequences」\fP 文档记载了这一功能，
+它最初来自 \fIxterm\fP。
+.bP
+其他一些终端模拟器也采用了该功能，
+例如 2006 年的 PuTTY。
+.bP
+2011 年 4 月，一位 Red Hat 开发者向 Linux 内核提交了一个补丁，
+修改其控制台驱动以完成同样的事情。
+这一改动的文档随 Linux 3.0 一起发布，
+其中并未提到 \fIxterm\fP，
+尽管该程序在促成此特性的 Red Hat 缺陷报告（#683733）中被引用。
+.bP
+此后，更多的终端开发者采纳了该功能。
+下一个相关步骤是 2013 年修改 \fI\%ncurses\fP 的 \fBclear\fP 程序，
+以纳入这一扩展。
+.bP
+在 2013 年，\fBE3\fP 功能并不会被
+「\fB\%tput clear\fP」触发。
+这一疏漏在 2016 年通过重新组织 \fB\%tput\fP 得到解决，
+使其与 \fB\%clear\fP 和 \fB\%tset\fP 共用逻辑。
+.SH "相关命令"
+\fB\%tput\fP(1),
+\fB\%xterm\fP(1),
+\fB\%terminfo\fP(5)

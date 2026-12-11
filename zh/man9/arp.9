@@ -1,0 +1,225 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH ARP 9 "2026-12-11" "net-tools 2.10" "系统管理命令"
+.SH NAME
+arp \- 操作系统的 ARP 缓存
+.SH SYNOPSIS
+.B arp
+.RB [ \-vn ]
+.RB [ \-H
+.IR type ]
+.RB [ \-i
+.IR if ]
+.RB [ \-ae ]
+.RI [ hostname ]
+.PP
+.B arp
+.RB [ \-v ]
+.RB [ \-i
+.IR if ]
+.B \-d
+.I hostname
+.RB [ pub ]
+.PP
+.B arp
+.RB [ \-v ]
+.RB [ \-H
+.IR type ]
+.RB [ \-i
+.IR if ]
+.B \-s
+.I hostname hw_addr
+.RB [ temp ]
+.PP
+.B arp
+.RB [ \-v ]
+.RB [ \-H
+.IR type ]
+.RB [ \-i
+.IR if ]
+.B \-s
+.I hostname hw_addr
+.RB [ netmask
+.IR nm ]
+.B pub
+.PP
+.B arp
+.RB [ \-v ]
+.RB [ \-H
+.IR type ]
+.RB [ \-i
+.IR if ]
+.B \-Ds
+.I hostname
+.I ifname
+.RB [ netmask
+.IR nm ]
+.B pub
+.PP
+.B arp
+.RB [ \-vnD ]
+.RB [ \-H
+.IR type ]
+.RB [ \-i
+.IR if ]
+.B \-f
+.RI [ filename ]
+.SH DESCRIPTION
+.B Arp
+用于操作或显示内核的 IPv4 网络邻居缓存。
+它可以向表中添加条目、删除条目，或者显示表中的当前内容。
+.PP
+.B ARP
+是 Address Resolution Protocol（地址解析协议）的缩写，
+用于根据给定的 IPv4 地址查找网络邻居的介质访问控制地址。
+.SH "模式"
+不带任何模式限定符的
+.B arp
+会打印表中的当前内容。
+可以指定硬件地址类型、接口名或主机地址，以限制打印的条目数量。
+.PP
+.B arp \-d
+.I address
+将删除一条 ARP 表项。
+执行此操作需要 root 权限或 netadmin 权限。
+表项通过 IP 地址查找。如果给出主机名，则会先解析该主机名，再在 ARP 表中查找表项。
+.PP
+.B arp \-s
+.I address hw_addr
+用于设置一条新的表项。
+.I hw_addr
+参数的格式取决于硬件类别，但对大多数类别来说，可以认为使用通常的表示形式即可。
+对于以太网类别，它是 6 个十六进制字节，用冒号分隔。
+在添加代理 ARP 条目（即设置了
+.BR pub lish
+标志的条目）时，可以指定
+.B netmask
+以便为整个子网做代理 ARP。
+这种做法不是好习惯，但由于可能有用，旧的内核仍然支持它。
+如果没有给出
+.B temp
+标志，条目将被永久存入 ARP 缓存。
+为了简化为自己某个网络接口设置条目的过程，可以使用
+.B "arp \-Ds"
+.I address ifname
+形式。
+在这种情况下，硬件地址取自具有指定名称的接口。
+.SH "选项"
+.TP
+.B "\-v, \-\-verbose"
+以详细方式告诉用户正在做什么。
+.TP
+.B "\-n, \-\-numeric"
+显示数字形式的地址，而不尝试确定符号主机名、端口名或用户名。
+.TP
+\fB\-H\fI type\fR, \fB\-\-hw\-type\fI type\fR, \fB\-t\fI type\fR
+在设置或读取 ARP 缓存时，这个可选参数告诉
+.B arp
+应当检查哪一类条目。
+该参数的默认值是
+.B ether
+（即 IEEE 802.3 10Mbps 以太网的硬件代码 0x01）。
+其它取值可能包括
+.RB "ARCnet (" arcnet ")"
+、
+.RB "PROnet (" pronet ")"
+、
+.RB "AX.25 (" ax25 ")"
+以及
+.RB "NET/ROM (" netrom ")."
+.TP
+.B \-a
+使用备选的 BSD 风格输出格式（没有固定列）。
+.TP
+.B \-e
+使用默认的 Linux 风格输出格式（具有固定列）。
+.TP
+.B "\-D, \-\-use-device"
+给出的参数不是硬件地址，而是接口的名称。
+.B arp
+会使用该接口的 MAC 地址作为表项。
+这通常是为自己设置代理 ARP 条目的最佳方式。
+.TP
+\fB\-i\fI If\fR, \fB\-\-device\fI If\fR
+选择一个接口。
+转储 ARP 缓存时，只打印与指定接口匹配的条目。
+在设置永久条目或
+.B temp
+条目时，该接口将与该条目关联；
+如果未使用此选项，内核会根据路由表进行猜测。
+对于
+.B pub
+条目，所指定的接口是应答 ARP 请求的接口。
+.br
+.B 注意：
+它必须与 IP 数据报所路由到的接口不同。
+.br
+.B 注意：
+自内核 2.2.0 起，不再可能为一个完整子网设置 ARP 条目。
+当存在相应路由且内核处于转发状态时，Linux 会改为自动执行代理 ARP。
+详情参见
+.BR arp (7)。
+此外，供删除与设置操作使用的
+.B dontpub
+选项在 2.4 及更新的内核中不能使用。
+.TP
+\fB\-f\fI filename\fR, \fB\-\-file\fI filename\fR
+类似于
+.B \-s
+选项，只是这一次地址信息取自文件
+.IR filename 。
+当需要为大量主机设置 ARP 条目时，可以使用这一方式。
+数据文件的名称通常是
+.IR /etc/ethers ，
+但这并非官方规定。
+如果没有指定文件名，则默认使用
+.I /etc/ethers
+。
+.sp 1
+该文件的格式很简单：只包含 ASCII 文本行，每行有一个主机名和一个用空白分隔的硬件地址。
+此外还可以使用
+.BR "pub" , " temp" " and" " netmask"
+标志。
+.LP
+在所有需要
+.B hostname
+的位置，也可以输入点分十进制记法的
+.B "IP address"
+。
+.P
+作为兼容性方面的特例，主机名与硬件地址的顺序可以互换。
+.LP
+ARP 缓存中的每个完整条目都会带
+.B C
+标志标记。
+永久条目标记为
+.B M
+，发布条目带有
+.B P
+标志。
+.SH "示例"
+.B /usr/sbin/arp \-i eth0 \-Ds 10.0.0.2 eth1 pub
+.PP
+这将用 eth1 的 MAC 地址，在 eth0 上应答针对 10.0.0.2 的 ARP 请求。
+.PP
+.B /usr/sbin/arp \-i eth1 \-d 10.0.0.1
+.PP
+删除 eth1 接口上 10.0.0.1 的 ARP 表项。
+这会匹配已发布的代理 ARP 条目和永久条目。
+.SH "相关文件"
+.I /proc/net/arp
+.br
+.I /etc/networks
+.br
+.I /etc/hosts
+.br
+.I /etc/ethers
+.SH "相关命令"
+.BR ethers (5),
+.BR rarp (8),
+.BR route (8),
+.BR ifconfig (8),
+.BR netstat (8)
+.SH "作者"
+Fred N. van Kempen <waltje@uwalt.nl.mugnet.org>, Bernd Eckenfels <net\-tools@lina.inka.de>.

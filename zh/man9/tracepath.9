@@ -1,0 +1,171 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.nh
+.ad l
+.TH TRACEPATH 9 "2026-12-11" "iputils 20250605" "系统管理命令"
+.SH "名称"
+tracepath \- 探测到网络主机的路径，并沿途发现 MTU
+.SH "概述"
+.HP \w'\fBtracepath\fR\ 'u
+\fBtracepath\fR [\fB\-4\fR] [\fB\-6\fR] [\fB\-n\fR] [\fB\-b\fR]
+[\fB\-l\ \fR\fB\fIpktlen\fR\fR] [\fB\-m\ \fR\fB\fImax_hops\fR\fR]
+[\fB\-p\ \fR\fB\fIport\fR\fR] [\fB\-V\fR] {destination}
+.SH "描述"
+.PP
+它探测到
+\fIdestination\fR
+的网络路径，并沿途发现 MTU。
+它使用 UDP 端口
+\fIport\fR
+或某个随机端口。
+它与
+\fBtraceroute\fR
+类似，但它不需要超级用户权限，也没有那么多花哨的选项。
+.PP
+\fBtracepath \-6\fR
+是
+\fBtraceroute6\fR
+的良好替代品，也是 Linux 错误队列应用的一个经典例子。
+IPv4 的情况要糟糕一些，因为商用 IP 路由器在 ICMP 错误消息中返回的信息不够充分。
+随着这些路由器被更新，情况大概会有所改变。
+目前它使用 Van Jacobson 的技巧，即扫描一段 UDP 端口范围来维持探测历史。
+.SH "选项"
+.PP
+\fB\-4\fR
+.RS 4
+仅使用 IPv4。
+.RE
+.PP
+\fB\-6\fR
+.RS 4
+仅使用 IPv6。
+.RE
+.PP
+\fB\-n\fR
+.RS 4
+主要以数字形式打印 IP 地址。
+.RE
+.PP
+\fB\-b\fR
+.RS 4
+两者都打印：主机名与 IP 地址。
+.RE
+.PP
+\fB\-l\fR
+.RS 4
+把初始数据包长度设为
+\fIpktlen\fR
+，而不是 IPv4 的 65535 或 IPv6 的 128000。
+.RE
+.PP
+\fB\-m\fR
+.RS 4
+把最大跳数（或最大 TTL）设为
+\fImax_hops\fR
+，而不是 30。
+.RE
+.PP
+\fB\-p\fR
+.RS 4
+设置要使用的初始目标端口。
+.RE
+.PP
+\fB\-V\fR
+.RS 4
+打印版本并退出。
+.RE
+.SH "输出"
+.sp
+.nf
+root@mops:~ # tracepath \-6 3ffe:2400:0:109::2
+ 1?: [LOCALHOST]                              pmtu 1500
+ 1:  dust.inr.ac.ru                   0.411ms
+ 2:  dust.inr.ac.ru        asymm  1   0.390ms pmtu 1480
+ 2:  3ffe:2400:0:109::2               463.514ms reached
+     Resume: pmtu 1480 hops 2 back 2
+.fi
+.PP
+第一列显示探测包的 TTL，后面跟一个冒号。
+通常该 TTL 值来自网络的应答，但有时应答中不含必要信息，这时只能猜测；
+在这种情形下该数字后面会跟一个问号。
+.PP
+第二列显示应答该探测包的网络跳。
+它要么是路由器的地址，要么是单词 [LOCALHOST]（表示该探测包并未发往网络）。
+.PP
+该行的其余部分显示关于通往相应网络跳的路径的杂项信息。
+其中包含 RTT 值，并且在路径 MTU 发生变化时还会显示 Path MTU。
+如果路径不对称，或者探测包在到达指定跳之前就结束了，
+则在关键字 "asymm" 旁边显示返回方向上的跳数。
+该信息并不可靠，例如第三行显示的不对称度为 1。
+这是因为 TTL 为 2 的第一个探测包在第一跳就因路径 MTU 发现而被拒绝。
+.PP
+最后一行汇总了通往目标的所有路径信息。
+它显示检测到的 Path MTU、到目标的跳数，以及我们对从目标返回本机跳数的猜测；
+在路径不对称时，这个数值可能不同。
+.SH "错误处理"
+.PP
+遇到错误时，
+\fBtracepath\fR
+会打印简短的错误代码。
+.PP
+.TP
+\fB!A\fR
+\fBEACCES\fR
+通信被管理性禁止
+.TP
+\fB!H\fR
+\fBEHOSTUNREACH\fR
+目标主机不可达
+.TP
+\fB!N\fR
+\fBENETUNREACH\fR
+目标网络不可达
+.TP
+\fB!P\fR
+\fBEPROTO\fR
+目标协议不可达
+.TP
+\fBpmtu N\fR
+\fBEMSGSIZE\fR
+报文过长
+.TP
+\fBreached\fR
+\fBECONNREFUSED\fR
+连接被拒绝
+.TP
+\fB\&\fR
+\fBETIMEDOUT\fR
+连接超时
+.TP
+\fBNET ERROR N\fR
+\fB\&\fR
+其它任何错误
+.SH "相关命令"
+.PP
+\fBtraceroute\fR(8),
+\fBtraceroute6\fR(8),
+\fBping\fR(8)。
+.SH "作者"
+.PP
+\fBtracepath\fR
+由 Alexey Kuznetsov <kuznet@ms2.inr.ac.ru> 编写。
+.SH "安全性"
+.PP
+不存在安全性问题。
+.PP
+这句简短的话值得展开说明。
+\fBtracepath\fR
+不是特权程序，这一点与
+\fBtraceroute\fR、
+\fBping\fR
+以及其它同类工具不同。
+任何拥有足够网络访问权限、能够使用给定端口向目标发送 UDP 数据报的人，
+都可以执行
+\fBtracepath\fR。
+.SH "可用性"
+.PP
+\fBtracepath\fR
+是
+\fIiputils\fR
+软件包的一部分。

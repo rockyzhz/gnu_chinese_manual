@@ -1,0 +1,439 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH NETCAT 9 "2026-12-11" "netcat-openbsd 1.234" "用户命令"
+.SH NAME
+netcat \- 建立任意 TCP 与 UDP 连接，并可用于监听
+.SH SYNOPSIS
+\fBnc\fR [\fB\-46bCDdFhklNnrStUuvZz\fR] [\fB\-I\fR \fIlength\fR]
+[\fB\-i\fR \fIinterval\fR] [\fB\-M\fR \fIttl\fR] [\fB\-m\fR \fIminttl\fR]
+[\fB\-O\fR \fIlength\fR] [\fB\-P\fR \fIproxy_username\fR] [\fB\-p\fR \fIsource_port\fR]
+[\fB\-q\fR \fIseconds\fR] [\fB\-s\fR \fIsourceaddr\fR] [\fB\-T\fR \fIkeyword\fR]
+[\fB\-V\fR \fIrtable\fR] [\fB\-W\fR \fIrecvlimit\fR] [\fB\-w\fR \fItimeout\fR]
+[\fB\-X\fR \fIproxy_protocol\fR] [\fB\-x\fR \fIproxy_address\fR[:\fIport\fR]]
+[\fIdestination\fR] [\fIport\fR]
+.SH DESCRIPTION
+\fBnc\fR（也称 \fBnetcat\fR）几乎可以用于一切涉及 TCP、UDP 或 Unix 域套接字的事情。
+它可以打开 TCP 连接、发送 UDP 数据报、在任意 TCP 与 UDP 端口上监听、进行端口扫描，
+并且同时支持 IPv4 与 IPv6。
+与
+.Xr telnet 1
+不同，\fBnc\fR 能很好地编写脚本，并且把错误消息写到标准错误，而不是像
+.Xr telnet 1
+那样在某些情况下写到标准输出。
+.PP
+常见用途包括：
+.PP
+.RS 14
+.IP \(bu 2
+简单的 TCP 代理
+.IP \(bu 2
+基于 shell 脚本的 HTTP 客户端与服务器
+.IP \(bu 2
+网络守护进程测试
+.IP \(bu 2
+作为
+.Xr ssh 1
+的 SOCKS 或 HTTP ProxyCommand
+.IP \(bu 2
+以及其它各种各样的用途
+.RE
+.PP
+选项如下：
+.TP
+\fB\-4\fR
+仅使用 IPv4 地址。
+.TP
+\fB\-6\fR
+仅使用 IPv6 地址。
+.TP
+\fB\-b\fR
+允许广播。
+.TP
+\fB\-C\fR
+以 CRLF 作为行结束符发送。输入数据中的每个换行符（LF）在写入套接字之前会被转换成
+CR+LF。已经以回车符（CR）开头的换行符不会被转换。接收到的数据不受影响。
+.TP
+\fB\-D\fR
+在套接字上启用调试。
+.TP
+\fB\-d\fR
+不尝试从 stdin 读取。
+.TP
+\fB\-F\fR
+使用
+.Xr sendmsg 2
+把第一个已连接的套接字传递到 stdout 并退出。
+这适合与 \fB\-X\fR 配合使用，让 \fBnc\fR 通过代理完成连接建立，随后把连接的其余部分
+交给另一个程序（例如使用
+.Xr ssh_config 5
+中 \fBProxyUseFdpass\fR 选项的
+.Xr ssh 1
+）。不能与 \fB\-U\fR 同用。
+.TP
+\fB\-h\fR
+打印 \fBnc\fR 的帮助信息并退出。
+.TP
+\fB\-I\fR \fIlength\fR
+指定 TCP 接收缓冲区的大小。
+.TP
+\fB\-i\fR \fIinterval\fR
+在发送和接收的文本行之间休眠 \fIinterval\fR 秒。
+在到多个端口的连接之间也会造成同样的延迟。
+.TP
+\fB\-k\fR
+连接建立后，继续监听下一个连接。
+需要 \fB\-l\fR。
+与 \fB\-u\fR 选项一起使用时，服务器套接字不会被连接，因而可以接收来自多个主机的
+UDP 数据报。
+.TP
+\fB\-l\fR
+监听传入的连接，而不是向远程主机发起连接。
+所监听的 \fIdestination\fR 与 \fIport\fR 既可以写作非可选参数，也可以分别用
+\fB\-s\fR 和 \fB\-p\fR 选项指定。
+不能与 \fB\-x\fR 或 \fB\-z\fR 同用。
+此外，用 \fB\-w\fR 选项指定的任何超时都会被忽略。
+.TP
+\fB\-M\fR \fIttl\fR
+设置发出数据报的 TTL（跳数限制）。
+.TP
+\fB\-m\fR \fIminttl\fR
+要求内核丢弃 TTL（跳数限制）低于 \fIminttl\fR 的传入数据报。
+.TP
+\fB\-N\fR
+在输入到达 EOF 之后，对网络套接字调用
+.Xr shutdown 2
+。某些服务器需要这样才能完成其工作。
+.TP
+\fB\-n\fR
+不进行域名解析。
+如果某个名称无法在不借助 DNS 的情况下解析，就会报告错误。
+.TP
+\fB\-O\fR \fIlength\fR
+指定 TCP 发送缓冲区的大小。
+.TP
+\fB\-P\fR \fIproxy_username\fR
+指定出示给需要认证的代理服务器的用户名。
+如果未指定用户名，则不会尝试认证。
+目前只支持 HTTP CONNECT 代理的代理认证。
+.TP
+\fB\-p\fR \fIsource_port\fR
+指定 \fBnc\fR 使用的源端口，实际取值受权限限制和端口可用性的约束。
+.TP
+\fB\-q\fR \fIseconds\fR
+在 stdin 到达 EOF 之后，等待指定的 \fIseconds\fR 秒然后退出。
+若 \fIseconds\fR 为负数，则永远等待（默认）。
+指定非负的 \fIseconds\fR 意味着启用 \fB\-N\fR。
+.TP
+\fB\-r\fR
+在给定范围之内随机选择源端口和/或目标端口，而不是顺序选择，
+也不按系统分配的顺序选择。
+.TP
+\fB\-S\fR
+启用 RFC 2385 的 TCP MD5 签名选项。
+.TP
+\fB\-s\fR \fIsourceaddr\fR
+设置发送数据包的源地址，在拥有多个网络接口的机器上很有用。
+对于 Unix 域数据报套接字，指定要创建并使用的本地临时套接字文件，
+以便接收数据报。不能与 \fB\-x\fR 同用。
+.TP
+\fB\-T\fR \fIkeyword\fR
+改变 IPv4 的 TOS 或 IPv6 的流量类别值。
+\fIkeyword\fR 可以是
+\fBcritical\fR、
+\fBinetcontrol\fR、
+\fBlowcost\fR、
+\fBlowdelay\fR、
+\fBnetcontrol\fR、
+\fBthroughput\fR、
+\fBreliability\fR
+之一，也可以是下列 DiffServ 代码点：
+\fBef\fR、
+\fBaf11\fR 到 \fBaf43\fR、
+\fBcs0\fR 到 \fBcs7\fR；
+或者是一个十六进制或十进制数字。
+.TP
+\fB\-t\fR
+对 RFC 854 的 DO 与 WILL 请求，发送 RFC 854 的 DON\&'T 与 WON\&'T 响应。
+这使得可以用 \fBnc\fR 编写 telnet 会话脚本。
+.TP
+\fB\-U\fR
+使用 Unix 域套接字。
+不能与 \fB\-F\fR 或 \fB\-x\fR 同用。
+在 Linux 上，如果名称以 at 符号（\fB@\fR）开头，则读作抽象命名空间套接字：
+在 bind 或 connect 之前，前导的 \fB@\fR 会被替换成一个 \fBNUL\fR 字节。
+详见 \fBunix\fR(7)。
+.TP
+\fB\-u\fR
+使用 UDP 而不是 TCP。
+不能与 \fB\-x\fR 同用。
+对于 Unix 域套接字，使用数据报套接字而不是流套接字。
+如果使用 Unix 域套接字，除非给出 \fB\-s\fR 标志，
+否则会在 \fB/tmp\fR 中创建一个临时接收套接字。
+.TP
+\fB\-V\fR \fIrtable\fR
+设置要使用的路由表。
+.TP
+\fB\-v\fR
+产生更详细的输出。
+.TP
+\fB\-W\fR \fIrecvlimit\fR
+从网络接收到 \fIrecvlimit\fR 个数据报之后终止。
+.TP
+\fB\-w\fR \fItimeout\fR
+无法建立或者处于空闲状态的连接，在 \fItimeout\fR 秒之后超时。
+\fB\-w\fR 标志对 \fB\-l\fR 选项不起作用，也就是说无论是否给出 \fB\-w\fR，
+\fBnc\fR 都会永远等待连接。
+默认为不超时。
+.TP
+\fB\-X\fR \fIproxy_protocol\fR
+与代理服务器通信时使用 \fIproxy_protocol\fR。
+支持的协议有 \fB4\fR（SOCKS v.4）、\fB4A\fR（SOCKS v.4A）、
+\fB5\fR（SOCKS v.5）和 \fBconnect\fR（HTTPS 代理）。
+如果未指定协议，则使用 SOCKS 版本 5。
+注意 SOCKS v.4 协议功能非常有限，只有在目标主机能够解析为 IPv4 地址时才可使用。
+其它协议把目标以字符串形式传给远程代理解释，因此没有这一限制。
+.TP
+\fB\-x\fR \fIproxy_address\fR[:\fIport\fR]
+使用位于 \fIproxy_address\fR 的代理来连接 \fIdestination\fR 与 \fIport\fR。
+如果未指定 \fIport\fR，则使用该代理协议的知名端口（SOCKS 为 1080，HTTPS 为 3128）。
+把 \fIproxy_address\fR 放在方括号中即可无歧义地指定 IPv6 地址。
+代理不能与 \fB\-l\fR、\fB\-s\fR、\fB\-u\fR、\fB\-U\fR 中的任何一个选项同用。
+.TP
+\fB\-Z\fR
+DCCP 模式。
+.TP
+\fB\-z\fR
+只扫描处于监听状态的守护进程，不向它们发送任何数据。
+不能与 \fB\-l\fR 同用。
+.PP
+\fIdestination\fR 可以是数字形式的 IP 地址，也可以是符号主机名
+（除非给出了 \fB\-n\fR 选项）。
+一般来说必须指定目标，除非给出 \fB\-l\fR 选项（此时使用本地主机）。
+对于 Unix 域套接字，必须指定目标，它是要连接（或在给出 \fB\-l\fR 选项时监听）的套接字路径。
+.PP
+\fIport\fR 可以写成数字端口号，也可以写成服务名。
+端口范围可以写成 \fInn\fR\-\fImm\fR 形式的数字端口号。
+一般来说必须指定目标端口，除非给出了 \fB\-U\fR 选项。
+对于某些选项，值 0 表示请求系统自行选择一个端口号。
+.SH "客户端/服务器模型"
+用 \fBnc\fR 构建一个非常基础的客户端/服务器模型是很容易的。
+在一个控制台上启动 \fBnc\fR，监听某个特定端口以等待连接。例如：
+.PP
+.nf
+$ nc \-l 1234
+.fi
+.PP
+此时 \fBnc\fR 正在 1234 端口上等待连接。
+在第二个控制台上（或另一台机器上），连接到正在监听的机器和端口：
+.PP
+.nf
+$ nc \-N 127.0.0.1 1234
+.fi
+.PP
+此时两个端口之间已经建立了连接。
+在第二个控制台上输入的内容会附加到第一个控制台的输出之后，反之亦然。
+连接建立之后，\fBnc\fR 并不真正关心哪一端扮演
+.Sq "服务器"
+的角色，哪一端扮演
+.Sq "客户端"
+的角色。
+由于给出了 \fB\-N\fR 标志，可以使用
+.Dv EOF
+.Pq Sq ^D
+终止连接。
+.PP
+这个 netcat 没有 \fB\-c\fR 或 \fB\-e\fR 选项，但你仍然可以通过重定向文件描述符，
+在连接建立之后执行某个命令。
+这里务必谨慎，因为打开一个端口并允许任何连上来的用户在你的站点上执行任意命令是
+极其危险的。
+如果你确实需要这样做，下面是一个示例：
+.PP
+在
+.Sq "服务器"
+一端：
+.PP
+.nf
+$ rm \-f /tmp/f; mkfifo /tmp/f
+$ cat /tmp/f | /bin/sh \-i 2>&1 | nc \-l 127.0.0.1 1234 > /tmp/f
+.fi
+.PP
+在
+.Sq "客户端"
+一端：
+.PP
+.nf
+$ nc host.example.com 1234
+$ (shell prompt from host.example.com)
+.fi
+.PP
+这样做的效果是：在 /tmp/f 创建一个具名管道，并让 nc 在
+.Sq "服务器"
+一端监听 127.0.0.1 地址的 1234 端口；当
+.Sq "客户端"
+成功连接到该端口时，/bin/sh 会在
+.Sq "服务器"
+一端被执行，并把 shell 提示符交给
+.Sq "客户端"
+一端。
+.PP
+连接终止时，\fBnc\fR 也会退出。
+如果你希望它继续监听，请使用 \fB\-k\fR；但如果该命令退出，此选项不会让它重启，
+也不会让 \fBnc\fR 继续运行。
+另外，别忘了在不再需要时删除该文件描述符：
+.PP
+.nf
+$ rm \-f /tmp/f
+.fi
+.SH "数据传输"
+上一节中的示例可以扩展成一个基本的数据传输模型。
+输入到连接一端的任何信息都会输出到另一端，并且输入与输出都能方便地捕获，
+从而模拟文件传输。
+.PP
+先用 \fBnc\fR 监听某个特定端口，并把输出捕获到文件中：
+.PP
+.nf
+$ nc \-l 1234 > filename.out
+.fi
+.PP
+再用第二台机器连接到正在监听的 \fBnc\fR 进程，并把待传输的文件送入其中：
+.PP
+.nf
+$ nc \-N host.example.com 1234 < filename.in
+.fi
+.PP
+文件传输完成后，连接会自动关闭。
+.SH "与服务器对话"
+有时手工与服务器对话，而不是通过用户界面，可能更为方便。
+它在排查故障时很有帮助：有时需要验证服务器对客户端发出的命令究竟返回了什么数据。
+例如，要获取某个网站的主页：
+.PP
+.nf
+$ printf "GET / HTTP/1.0\\r\\n\\r\\n" | nc host.example.com 80
+.fi
+.PP
+注意，这同样会显示 Web 服务器发来的头部信息。
+必要时可以用
+.Xr sed 1
+之类的工具加以过滤。
+.PP
+如果用户了解服务器所要求的请求格式，还可以构建更复杂的例子。
+再例如，可以这样把一封邮件提交给 SMTP 服务器：
+.PP
+.nf
+$ nc [\\-C] localhost 25 << EOF
+HELO host.example.com
+MAIL FROM:<user@host.example.com>
+RCPT TO:<user2@host.example.com>
+DATA
+Body of email.
+\&.
+QUIT
+EOF
+.fi
+.SH "端口扫描"
+了解目标机器上哪些端口是开放的、上面运行着哪些服务，往往是有用的。
+可以使用 \fB\-z\fR 标志让 \fBnc\fR 报告开放的端口，而不是发起连接。
+通常把该选项与 \fB\-v\fR 选项一起使用，把详细输出打开到标准错误是很有用的。
+.PP
+例如：
+.PP
+.nf
+$ nc \-zv host.example.com 20-30
+Connection to host.example.com 22 port [tcp/ssh] succeeded!
+Connection to host.example.com 25 port [tcp/smtp] succeeded!
+.fi
+.PP
+这里的端口范围把搜索限制在 20 \- 30 号端口，并按递增顺序扫描
+（除非设置了 \fB\-r\fR 标志）。
+.PP
+你也可以指定一个要扫描的端口列表，例如：
+.PP
+.nf
+$ nc \-zv host.example.com http 20 22-23
+nc: connect to host.example.com 80 (tcp) failed: Connection refused
+nc: connect to host.example.com 20 (tcp) failed: Connection refused
+Connection to host.example.com port [tcp/ssh] succeeded!
+nc: connect to host.example.com 23 (tcp) failed: Connection refused
+.fi
+.PP
+端口按你给出的顺序扫描（除非设置了 \fB\-r\fR 标志）。
+.PP
+另外，了解服务器端运行的是哪套软件以及什么版本，也可能有用。
+这些信息通常包含在欢迎横幅里。
+要取得这些信息，需要先建立连接，然后在取回横幅之后再断开连接。
+这可以通过用 \fB\-w\fR 标志指定一个较短的超时来实现，
+或者向服务器发送一条
+.Qq Dv QUIT
+命令：
+.PP
+.nf
+$ echo "QUIT" | nc host.example.com 20-30
+SSH-1.99-OpenSSH_3.6.1p2
+Protocol mismatch.
+220 host.example.com IMS SMTP Receiver Version 0.84 Ready
+.fi
+.SH "示例"
+打开到 host.example.com 的 42 号端口的 TCP 连接，以 31337 作为源端口，超时时间为 5 秒：
+.PP
+.nf
+$ nc \-p 31337 \-w 5 host.example.com 42
+.fi
+.PP
+打开到 host.example.com 的 53 号端口的 UDP 连接：
+.PP
+.nf
+$ nc \-u host.example.com 53
+.fi
+.PP
+打开到 host.example.com 的 42 号端口的 TCP 连接，用 10.1.2.3 作为连接本端的 IP：
+.PP
+.nf
+$ nc \-s 10.1.2.3 host.example.com 42
+.fi
+.PP
+创建并监听一个 Unix 域流套接字：
+.PP
+.nf
+$ nc \-lU /var/tmp/dsocket
+.fi
+.PP
+通过 10.2.3.4 上 8080 端口的 HTTP 代理，连接到 host.example.com 的 42 号端口。
+这个例子同样可以用于
+.Xr ssh 1
+；更多信息请参见
+.Xr ssh_config 5
+中的 \fBProxyCommand\fR 指令。
+.PP
+.nf
+$ nc \-x10.2.3.4:8080 \-Xconnect host.example.com 42
+.fi
+.PP
+还是同一个例子，这次在代理需要认证时启用代理认证，用户名为
+.Dq ruser
+：
+.PP
+.nf
+$ nc \-x10.2.3.4:8080 \-Xconnect \-Pruser host.example.com 42
+.fi
+.SH "相关命令"
+.Xr cat 1 ,
+.Xr ssh 1
+.SH "作者"
+最初由
+.An *Hobbit* Aq Mt hobbit@avian.org
+实现。
+.br
+由
+.An Eric Jackson Aq Mt ericj@monkey.org
+重写并加入 IPv6 支持。
+.br
+为 Debian 移植版由 Aron Xu
+.Aq aron@debian.org
+修改。
+.SH "注意事项"
+使用 \fB\-uz\fR 标志组合进行的 UDP 端口扫描，无论目标机器处于什么状态，
+总是会报告成功。
+不过，若配合使用流量嗅探工具——无论是在目标机器上还是在中间设备上——
+\fB\-uz\fR 组合对通信诊断可能是有用的。
+请注意，所产生的 UDP 流量数量可能受到硬件资源和/或配置设置的限制。

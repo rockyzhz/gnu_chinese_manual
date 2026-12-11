@@ -1,0 +1,292 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.nh
+.ad l
+.TH "SU" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+.SH "名称"
+su \- 以替代的用户 ID 和组 ID 运行命令
+.SH "概述"
+.sp
+\fBsu\fP [选项] [\fB\-\fP] [\fI用户\fP [\fI参数\fP...]]
+.SH "描述"
+.sp
+\fBsu\fP 允许以替代的用户 ID 和组 ID 运行命令。
+.sp
+调用时若未指定\fI用户\fP，\fBsu\fP 默认以 \fIroot\fP 身份运行一个交互式 shell。
+指定\fI用户\fP 时，可以额外提供\fI参数\fP，这些参数会被传递给 shell。
+.sp
+为保持向后兼容，\fBsu\fP 默认不改变当前目录，并且只设置环境变量
+\fBHOME\fP 和 \fBSHELL\fP
+（如果目标\fI用户\fP 不是 root，还会设置 \fBUSER\fP 和 \fBLOGNAME\fP）。
+建议始终使用 \fB\-\-login\fP 选项
+（而不是它的简写 \fB\-\fP），以避免混合环境所带来的副作用。
+.sp
+本版本的 \fBsu\fP 使用 PAM 进行认证、账户和会话管理。
+其他 \fBsu\fP 实现中的某些配置选项（例如对 wheel 组的支持）
+必须通过 PAM 来配置。
+.sp
+\fBsu\fP 主要面向非特权用户使用；
+对特权用户（例如由 root 执行的脚本）而言，推荐的解决方案是使用
+不需要认证、并且提供独立 PAM 配置的非 set\-user\-ID 命令 \fBrunuser\fP(1)。
+如果完全不需要 PAM 会话，则推荐使用 \fBsetpriv\fP(1) 命令。
+.sp
+请注意，\fBsu\fP 在所有情况下都使用 PAM（\fBpam_getenvlist\fP(3)）
+来完成最终的环境修改。
+诸如 \fB\-\-login\fP 和 \fB\-\-preserve\-environment\fP 之类的命令行选项
+会在环境被 PAM 修改之前生效。
+.sp
+自 2.38 版本起，\fBsu\fP 会重置进程资源限制
+RLIMIT_NICE、RLIMIT_RTPRIO、RLIMIT_FSIZE、RLIMIT_AS 和 RLIMIT_NOFILE。
+.SH "选项"
+.sp
+\fB\-c\fP, \fB\-\-command\fP \fIcommand\fP
+.RS 4
+以 \fB\-c\fP 选项把 \fIcommand\fP 传递给 shell。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-fast\fP
+.RS 4
+把 \fB\-f\fP 传递给 shell，是否有用取决于具体的 shell。
+.RE
+.sp
+\fB\-g\fP, \fB\-\-group\fP \fIgroup\fP
+.RS 4
+指定主组。该选项仅 root 用户可用。
+.RE
+.sp
+\fB\-G\fP, \fB\-\-supp\-group\fP \fIgroup\fP
+.RS 4
+指定一个附加组。该选项仅 root 用户可用。
+如果未指定 \fB\-\-group\fP 选项，
+则第一个指定的附加组也会用作主组。
+.RE
+.sp
+\fB\-\fP, \fB\-l\fP, \fB\-\-login\fP
+.RS 4
+以登录 shell 的方式启动 shell，其环境与真实登录类似。
+.sp
+请注意，在基于 systemd 的系统上，新的会话可能被定义为进入系统的真正入口点。
+然而从这一点来看，\fBsu\fP 并不创建真正的会话（通过 PAM）。
+如果需要发起一个完整、真实的会话，应使用
+\fBsystemd\-run\fP 或 \fBmachinectl\fP 之类的工具。
+.sp
+\fBsu\fP 会：
+.sp
+.RS 4
+.IP \(bu 2
+清除除 \fBTERM\fP 以及由 \fB\-\-whitelist\-environment\fP 指定的变量之外的所有环境变量
+.RE
+.sp
+.RS 4
+.IP \(bu 2
+初始化环境变量 \fBHOME\fP、\fBSHELL\fP、\fBUSER\fP、\fBLOGNAME\fP 和 \fBPATH\fP
+.RE
+.sp
+.RS 4
+.IP \(bu 2
+切换到目标用户的家目录
+.RE
+.sp
+.RS 4
+.IP \(bu 2
+把 shell 的 argv[0] 设为 \*(Aq\fB\-\fP\*(Aq，从而使 shell 成为登录 shell
+.RE
+.RE
+.sp
+\fB\-m\fP, \fB\-p\fP, \fB\-\-preserve\-environment\fP
+.RS 4
+保留整个环境，即不设置 \fBHOME\fP、\fBSHELL\fP、\fBUSER\fP 或 \fBLOGNAME\fP。
+如果指定了 \fB\-\-login\fP 选项，则忽略该选项。
+.RE
+.sp
+\fB\-P\fP, \fB\-\-pty\fP
+.RS 4
+为会话创建一个伪终端。
+独立的终端可以提供更好的安全性，因为用户不与原来的会话共享终端。
+这可以用于避免 \fBTIOCSTI\fP ioctl 终端注入
+以及其他针对终端文件描述符的安全攻击。
+整个会话也可以移到后台
+（例如 \fBsu \-\-pty\fP \fB\-\fP \fI用户\fP \fB\-c\fP \fI应用\fP \fB&\fP）。
+如果启用了伪终端，\fBsu\fP 会作为会话之间的代理工作（同步 stdin 和 stdout）。
+.sp
+该功能主要面向交互式会话设计。
+如果标准输入不是终端，而例如是管道
+（例如 \fBecho "date" | su \-\-pty\fP），
+则伪终端的 \fBECHO\fP 标志会被禁用，以避免混乱的输出。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-shell\fP \fIshell\fP
+.RS 4
+运行指定的 \fIshell\fP 而不是默认 shell。
+如果目标用户使用的是受限 shell（即未列在 \fI/etc/shells\fR 中），
+那么除非调用者是 root，否则 \fB\-\-shell\fP 选项和 \fBSHELL\fP 环境变量都将被忽略。
+.sp
+要运行的 shell 按以下规则依次选择：
+.sp
+.RS 4
+.IP \(bu 2
+用 \fB\-\-shell\fP 指定的 shell
+.RE
+.sp
+.RS 4
+.IP \(bu 2
+使用了 \fB\-\-preserve\-environment\fP 选项时，由环境变量 \fBSHELL\fP 指定的 shell
+.RE
+.sp
+.RS 4
+.IP \(bu 2
+目标用户 passwd 条目中列出的 shell
+.RE
+.sp
+.RS 4
+.IP \(bu 2
+/bin/sh
+.RE
+.RE
+.sp
+\fB\-\-session\-command=\fP\fIcommand\fP
+.RS 4
+与 \fB\-c\fP 相同，但不创建新的会话。（不推荐使用。）
+.RE
+.sp
+\fB\-T\fP, \fB\-\-no\-pty\fP
+.RS 4
+不创建伪终端，与 \fB\-\-pty\fP 和 \fB\-P\fP 相反。
+请注意，不使用伪终端运行会带来通过 TIOCSTI/TIOCLINUX ioctl
+命令注入提升权限的安全风险。
+.RE
+.sp
+\fB\-w\fP, \fB\-\-whitelist\-environment\fP \fIlist\fP
+.RS 4
+在为 \fB\-\-login\fP 清除环境时，
+不要重置以逗号分隔的 \fIlist\fP 中指定的环境变量。
+对于环境变量 \fBHOME\fP、\fBSHELL\fP、\fBUSER\fP、\fBLOGNAME\fP 和 \fBPATH\fP，
+该白名单会被忽略。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "信号"
+.sp
+收到 \fBSIGINT\fP、\fBSIGQUIT\fP 或 \fBSIGTERM\fP 时，
+\fBsu\fP 会终止其子进程，随后以收到的信号终止自身。
+子进程由 \fBSIGTERM\fP 终止；
+在终止尝试失败并延迟 2 秒之后，子进程将被 \fBSIGKILL\fP 杀死。
+.SH "配置文件"
+.sp
+\fBsu\fP 读取 \fI/etc/default/su\fP 和 \fI/etc/login.defs\fP 配置文件。
+下列配置项与 \fBsu\fP 有关：
+.sp
+\fBFAIL_DELAY\fP (number)
+.RS 4
+认证失败时延迟的秒数。该数值必须是非负整数。
+.RE
+.sp
+\fBENV_PATH\fP (string)
+.RS 4
+为普通用户定义 \fBPATH\fP 环境变量。
+默认值为 \fI/usr/local/bin:/bin:/usr/bin\fP。
+.RE
+.sp
+\fBENV_ROOTPATH\fP (string), \fBENV_SUPATH\fP (string)
+.RS 4
+为 root 定义 \fBPATH\fP 环境变量。
+\fBENV_SUPATH\fP 优先。
+默认值为 \fI/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\fP。
+.RE
+.sp
+\fBALWAYS_SET_PATH\fP (boolean)
+.RS 4
+如果设为 \fIyes\fP，并且未指定 \fB\-\-login\fP 和 \fB\-\-preserve\-environment\fP，
+则 \fBsu\fP 会初始化 \fBPATH\fP。
+.sp
+在把 \fI/bin\fP 和 \fI/sbin\fP 合并到 \fI/usr\fP 的系统上，
+环境变量 \fBPATH\fP 可能不同；
+该变量还会受到 \fB\-\-login\fP 命令行选项
+和 PAM 系统设置（例如 \fBpam_env\fP(8)）的影响。
+.RE
+.SH "退出状态"
+.sp
+\fBsu\fP 通常返回所执行命令的退出状态。
+如果命令被信号杀死，\fBsu\fP 返回信号编号加 128。
+.sp
+由 \fBsu\fP 自身产生的退出状态：
+.sp
+1
+.RS 4
+在执行所请求的命令之前发生一般性错误
+.RE
+.sp
+126
+.RS 4
+无法执行所请求的命令
+.RE
+.sp
+127
+.RS 4
+未找到所请求的命令
+.RE
+.SH "文件"
+.sp
+\fI/etc/pam.d/su\fP
+.RS 4
+默认的 PAM 配置文件
+.RE
+.sp
+\fI/etc/pam.d/su\-l\fP
+.RS 4
+指定 \fB\-\-login\fP 时的 PAM 配置文件
+.RE
+.sp
+\fI/etc/default/su\fP
+.RS 4
+命令专用的 logindef 配置文件
+.RE
+.sp
+\fI/etc/login.defs\fP
+.RS 4
+全局 logindef 配置文件
+.RE
+.SH "注意事项"
+.sp
+出于安全原因，\fBsu\fP 总是把失败的登录尝试记录到 \fIbtmp\fP 文件，
+但完全不写入 \fIlastlog\fP 文件。
+这一做法可以通过 PAM 配置来控制 \fBsu\fP 的行为。
+如果希望使用 \fBpam_lastlog\fP(8) 模块打印关于登录失败的警告信息，
+则必须把 \fBpam_lastlog\fP(8) 配置为也更新 \fIlastlog\fP 文件，例如：
+.RS 3
+.ll -.6i
+.sp
+session required pam_lastlog.so nowtmp
+.br
+.RE
+.ll
+.SH "历史"
+.sp
+本 \fBsu\fP 命令派生自 coreutils 的 \fBsu\fP，
+而后者基于 David MacKenzie 的实现。
+util\-linux 版本由 Karel Zak 重构。
+.SH "相关命令"
+.sp
+\fBsetpriv\fP(1),
+\fBlogin.defs\fP(5),
+\fBshells\fP(5),
+\fBpam\fP(8),
+\fBrunuser\fP(1)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用
+https://github.com/util\-linux/util\-linux/issues
+上的问题跟踪器。
+.SH "获取"
+.sp
+\fBsu\fP 命令属于 util\-linux 软件包，
+可从 https://www.kernel.org/pub/linux/utils/util\-linux/ 下载。

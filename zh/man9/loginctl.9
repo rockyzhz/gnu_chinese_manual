@@ -1,0 +1,755 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.nh
+.ad l
+.TH LOGINCTL 9 "2026-12-11" "systemd 259.9" "系统管理命令"
+.SH "名称"
+loginctl \- 控制 systemd 登录管理器
+.SH "概述"
+.HP \w'\fBloginctl\fR\ 'u
+\fBloginctl\fR [OPTIONS...] {COMMAND} [NAME...]
+.SH "描述"
+.PP
+\fBloginctl\fR
+可用于检视并控制
+\fBsystemd\fR(1)
+登录管理器
+\fBsystemd-logind.service\fR(8)
+的状态。
+.SH "命令"
+.PP
+可识别的命令如下：
+.SS "会话命令"
+.PP
+\fBlist\-sessions\fR
+.RS 4
+列出当前会话。可以使用
+\fB\-\-json=\fR
+或
+\fB\-j\fR
+选项切换为 JSON 格式输出。
+.RE
+.PP
+\fBsession\-status\fR [\fIID\fR\&...]
+.RS 4
+显示一个或多个会话的简要运行时状态信息，随后给出日志中最近的数据。
+接受一个或多个会话标识符作为参数。
+如果不传入会话标识符，则显示调用者所属会话的状态。
+该函数用于生成便于人阅读的输出。
+如果你需要可供程序解析的输出，请改用
+\fBshow\-session\fR。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBshow\-session\fR [\fIID\fR\&...]
+.RS 4
+显示一个或多个会话或管理器本身的属性。
+如果不指定参数，则显示管理器的属性。
+如果指定了会话 ID，则显示该会话的属性。
+特别地，如果给定的 ID 是
+"self"，则使用
+\fBloginctl\fR
+进程所属的会话；
+如果是
+"auto"，则优先使用当前会话（如同
+"self"
+那样），若不存在则回退到当前用户的图形会话。
+默认情况下，值为空的属性会被抑制。
+使用
+\fB\-\-all\fR
+可以把这些属性也显示出来。
+要选择要显示的特定属性，请使用
+\fB\-\-property=\fR。
+该命令用于所有需要可供程序解析的输出的场合。
+如果你需要格式化后便于人阅读的输出，请使用
+\fBsession\-status\fR。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBactivate\fR [\fIID\fR]
+.RS 4
+激活一个会话。如果同一席位上已有另一个会话处于前台，则把该会话切换到前台。
+接受一个会话标识符作为参数。
+如果不指定参数，则把调用者所属的会话置于前台。
+.sp
+自版本 219 起加入。
+.RE
+.PP
+\fBlock\-session\fR [\fIID\fR\&...], \fBunlock\-session\fR [\fIID\fR\&...]
+.RS 4
+在一个或多个会话上启用/禁用屏幕锁定（如果会话支持该功能）。
+接受一个或多个会话标识符作为参数。
+如果不指定参数，则锁定/解锁调用者所属的会话。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBlock\-sessions\fR, \fBunlock\-sessions\fR
+.RS 4
+在当前所有支持屏幕锁定的会话上启用/禁用屏幕锁定。
+.sp
+自版本 188 起加入。
+.RE
+.PP
+\fBterminate\-session\fR \fIID\fR\&...
+.RS 4
+终止一个会话。这会杀死该会话的所有进程，并释放附着于该会话的所有资源。
+如果参数指定为空字符串，则终止发出该命令的会话。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBkill\-session\fR \fIID\fR\&...
+.RS 4
+向会话中的一个或多个进程发送信号。
+使用
+\fB\-\-kill\-whom=\fR
+选择要终止的进程。
+使用
+\fB\-\-signal=\fR
+选择要发送的信号。
+如果参数指定为空字符串，则把信号发送给发出该命令的会话。
+.sp
+自版本 233 起加入。
+.RE
+.SS "用户命令"
+.PP
+\fBlist\-users\fR
+.RS 4
+列出当前已登录的用户。可以使用
+\fB\-\-json=\fR
+或
+\fB\-j\fR
+选项切换为 JSON 格式输出。
+.RE
+.PP
+\fBuser\-status\fR [\fIUSER\fR\&...]
+.RS 4
+显示一个或多个已登录用户的简要运行时状态信息，随后给出日志中最近的数据。
+接受一个或多个用户名或数字用户 ID 作为参数。
+如果不传入参数，则显示调用者所属会话的用户的状态。
+该函数用于生成便于人阅读的输出。
+如果你需要可供程序解析的输出，请改用
+\fBshow\-user\fR。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBshow\-user\fR [\fIUSER\fR\&...]
+.RS 4
+显示一个或多个用户或管理器本身的属性。
+如果不指定参数，则显示管理器的属性。
+如果指定了用户，则显示该用户的属性。
+默认情况下，值为空的属性会被抑制。
+使用
+\fB\-\-all\fR
+可以把这些属性也显示出来。
+要选择要显示的特定属性，请使用
+\fB\-\-property=\fR。
+该命令用于所有需要可供程序解析的输出的场合。
+如果你需要格式化后便于人阅读的输出，请使用
+\fBuser\-status\fR。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBenable\-linger\fR [\fIUSER\fR\&...], \fBdisable\-linger\fR [\fIUSER\fR\&...]
+.RS 4
+为一个或多个用户启用/禁用用户驻留（linger）。
+如果为某个用户启用，则启动时会为该用户生成一个用户管理器，并在注销后继续保留。
+这使得未登录的用户也能运行长期运行的服务。
+接受一个或多个用户名或数字 UID 作为参数。
+如果不指定参数，则为调用者所属会话的用户启用/禁用驻留。
+.sp
+另请参见
+\fBlogind.conf\fR(5)
+中的
+\fIKillUserProcesses=\fR
+设置。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBterminate\-user\fR \fIUSER\fR\&...
+.RS 4
+终止一个用户的全部会话。这会杀死该用户所有会话的所有进程，
+并释放附着于该用户的所有运行时资源。
+如果参数指定为空字符串，则终止发出该命令的用户的各个会话。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBkill\-user\fR \fIUSER\fR\&...
+.RS 4
+向一个用户的所有进程发送信号。
+使用
+\fB\-\-signal=\fR
+选择要发送的信号。
+如果参数指定为空字符串，则把信号发送给发出该命令的用户的各个会话。
+.sp
+自版本 233 起加入。
+.RE
+.SS "席位命令"
+.PP
+\fBlist\-seats\fR
+.RS 4
+列出本地系统上当前可用的席位。可以使用
+\fB\-\-json=\fR
+或
+\fB\-j\fR
+选项切换为 JSON 格式输出。
+.RE
+.PP
+\fBseat\-status\fR [\fINAME\fR\&...]
+.RS 4
+显示一个或多个席位的简要运行时状态信息。
+接受一个或多个席位名称作为参数。
+如果不传入席位名称，则显示调用者所属会话的席位状态。
+该函数用于生成便于人阅读的输出。
+如果你需要可供程序解析的输出，请改用
+\fBshow\-seat\fR。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBshow\-seat\fR [\fINAME\fR\&...]
+.RS 4
+显示一个或多个席位或管理器本身的属性。
+如果不指定参数，则显示管理器的属性。
+如果指定了席位，则显示该席位的属性。
+默认情况下，值为空的属性会被抑制。
+使用
+\fB\-\-all\fR
+可以把这些属性也显示出来。
+要选择要显示的特定属性，请使用
+\fB\-\-property=\fR。
+该命令用于所有需要可供程序解析的输出的场合。
+如果你需要格式化后便于人阅读的输出，请使用
+\fBseat\-status\fR。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBattach\fR \fINAME\fR \fIDEVICE\fR\&...
+.RS 4
+把一个或多个设备持久地附着到某个席位。
+设备应通过
+/sys/
+文件系统中的设备路径来指定。
+要创建一个新的席位，请至少把一块图形卡附着到一个此前未使用的席位名称上。
+席位名称只能由 a\-z、A\-Z、0\-9、"\-" 和 "_" 组成，
+并且必须以
+"seat"
+为前缀。
+要取消某个设备与特定席位的关联，只需把它重新分配给另一个席位，或者使用
+\fBflush\-devices\fR。
+.sp
+自版本 233 起加入。
+.RE
+.PP
+\fBflush\-devices\fR
+.RS 4
+移除此前用
+\fBattach\fR
+创建的所有设备关联。
+调用之后只会剩下自动生成的席位，所有席位硬件都将归属于它们。
+.RE
+.PP
+\fBterminate\-seat\fR \fINAME\fR\&...
+.RS 4
+终止某个席位上的全部会话。这会杀死该席位上所有会话的所有进程，
+并释放附着于它们的所有运行时资源。
+.sp
+自版本 233 起加入。
+.RE
+.SH "选项"
+.PP
+可识别的选项如下：
+.PP
+\fB\-p\fR, \fB\-\-property=\fR
+.RS 4
+在显示会话/用户/席位属性时，按参数指定的内容把显示范围限制为某些属性。
+如果不指定，则显示所有已设置的属性。
+参数应当是属性名称，例如
+"Sessions"。
+如果指定多次，则显示所有具有所指定名称的属性。
+.RE
+.PP
+\fB\-\-value\fR
+.RS 4
+在显示会话/用户/席位属性时，只打印取值，而跳过属性名与
+"="。
+.sp
+自版本 230 起加入。
+.RE
+.PP
+\fB\-a\fR, \fB\-\-all\fR
+.RS 4
+在显示会话/用户/席位属性时，显示所有属性，无论其是否已设置。
+.RE
+.PP
+\fB\-l\fR, \fB\-\-full\fR
+.RS 4
+不要对进程树条目使用省略号。
+.sp
+自版本 198 起加入。
+.RE
+.PP
+\fB\-\-kill\-whom=\fR
+.RS 4
+与
+\fBkill\-session\fR
+一起使用时，选择要终止哪些进程。
+取
+"leader"
+或
+"all"
+之一，用于选择只终止会话的 leader 进程还是终止会话的所有进程。
+如果省略，默认为
+\fBall\fR。
+.sp
+自版本 252 起加入。
+.RE
+.PP
+\fB\-s\fR, \fB\-\-signal=\fR
+.RS 4
+与
+\fBkill\-session\fR
+或
+\fBkill\-user\fR
+一起使用时，选择要发送给所选进程的信号。
+必须是已知的信号名称之一，例如
+\fBSIGTERM\fR、
+\fBSIGINT\fR
+或
+\fBSIGSTOP\fR。
+如果省略，默认为
+\fBSIGTERM\fR。
+.sp
+特殊取值
+"help"
+会列出已知取值并立即退出程序；特殊取值
+"list"
+会连同数字信号编号一起列出已知取值并立即退出程序。
+.RE
+.PP
+\fB\-n\fR, \fB\-\-lines=\fR
+.RS 4
+与
+\fBuser\-status\fR
+和
+\fBsession\-status\fR
+一起使用时，控制要显示的日志行数，从最新的行开始计数。
+接受一个正整数参数。
+默认为 10。
+.sp
+自版本 219 起加入。
+.RE
+.PP
+\fB\-o\fR, \fB\-\-output=\fR
+.RS 4
+与
+\fBuser\-status\fR
+和
+\fBsession\-status\fR
+一起使用时，控制所显示日志条目的格式。
+可用选项参见
+\fBjournalctl\fR(1)。
+默认为
+"short"。
+.sp
+自版本 219 起加入。
+.RE
+.PP
+\fB\-H\fR, \fB\-\-host=\fR
+.RS 4
+在远程执行操作。
+指定主机名，或用
+"@"
+分隔的用户名与主机名，以连接到该主机。
+主机名后面可以用
+":"
+分隔的端口（ssh 监听的端口）以及用
+"/"
+分隔的容器名作为后缀，从而直接连接到指定主机上的特定容器。
+这将使用 SSH 与远程机器管理器实例通信。
+容器名可以用
+\fBmachinectl \-H \fR\fB\fIHOST\fR\fR
+枚举。
+请把 IPv6 地址放在方括号中。
+.RE
+.PP
+\fB\-M\fR, \fB\-\-machine=\fR
+.RS 4
+在本地容器上执行操作。
+指定要连接的容器名，前面可选用
+"@"
+字符分隔的、用于指定连接身份的用户名。
+如果在容器名的位置使用特殊字符串
+"\&.host"
+，则会连接到本地系统
+（这对于连接到某个特定用户的用户总线很有用：
+"\-\-user \-\-machine=lennart@\&.host"）。
+如果不使用
+"@"
+语法，则以 root 用户身份连接。
+如果使用了
+"@"
+语法，则左侧或右侧可以省略（但不能同时省略），此时隐含使用本地用户名和
+"\&.host"。
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+在执行特权操作时不要向用户询问认证信息。
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不要把输出送入分页器。
+.RE
+.PP
+\fB\-\-no\-legend\fR
+.RS 4
+不要打印图例，即列标题以及带提示信息的页脚。
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出。
+取
+"short"
+（尽可能短的输出，不含任何多余的空白或换行）、
+"pretty"
+（同样内容的美化版本，带缩进和换行）或
+"off"
+（关闭 JSON 输出，默认）之一。
+.RE
+.PP
+\fB\-j\fR
+.RS 4
+在终端上运行时等价于
+\fB\-\-json=pretty\fR，
+否则等价于
+\fB\-\-json=short\fR。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助信息并退出。
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出。
+.SH "退出状态"
+.PP
+成功时返回 0，失败时返回非零的失败码。
+.SH "示例"
+.PP
+\fB示例 1．查询用户状态\fR
+.sp
+.nf
+$ loginctl user\-status
+fatima (1005)
+           Since: Sat 2016\-04\-09 14:23:31 EDT; 54min ago
+           State: active
+        Sessions: 5 *3
+            Unit: user\-1005\&.slice
+                  ├─user@1005\&.service
+                    \&...
+                  ├─session\-3\&.scope
+                    \&...
+                  └─session\-5\&.scope
+                    ├─3473 login \-\- fatima
+                    └─3515 \-zsh
+
+Apr 09 14:40:30 laptop login[2325]: pam_unix(login:session):
+                       session opened for user fatima by LOGIN(uid=0)
+Apr 09 14:40:30 laptop login[2325]: LOGIN ON tty3 BY fatima
+.fi
+.PP
+这里有两个会话，编号为 3 和 5。
+会话 3 是一个图形会话，用星号标出。
+图中显示了包含对应两个 scope 单元以及用户管理器单元的进程树。
+.SH "环境变量"
+.PP
+\fI$SYSTEMD_LOG_LEVEL\fR
+.RS 4
+所发出消息的最大日志级别（日志级别更高的消息，即更不重要的消息，将被抑制）。
+接受一个以逗号分隔的取值列表。
+每个取值可以是下列之一（按重要性递减排列）：
+\fBemerg\fR、
+\fBalert\fR、
+\fBcrit\fR、
+\fBerr\fR、
+\fBwarning\fR、
+\fBnotice\fR、
+\fBinfo\fR、
+\fBdebug\fR，
+也可以是 0\&...7 范围内的整数。
+更多信息参见
+\fBsyslog\fR(3)。
+每个取值还可以选择性地加上
+\fBconsole\fR、
+\fBsyslog\fR、
+\fBkmsg\fR
+或
+\fBjournal\fR
+前缀并跟一个冒号，
+以便为该特定日志目标设置最大日志级别
+（例如
+\fBSYSTEMD_LOG_LEVEL=debug,console:info\fR
+表示以 debug 级别记录，但记录到控制台时使用 info 级别）。
+注意，全局最大日志级别的优先级高于任何按目标设置的最大日志级别。
+.RE
+.PP
+\fI$SYSTEMD_LOG_COLOR\fR
+.RS 4
+布尔值。若为真，则写入 tty 的消息会按优先级着色。
+.sp
+该设置仅在消息直接写入终端时才有意义，因为
+\fBjournalctl\fR(1)
+等显示日志的工具会依据日志级别自行着色。
+.RE
+.PP
+\fI$SYSTEMD_LOG_TIME\fR
+.RS 4
+布尔值。若为真，则控制台日志消息会带有时间戳前缀。
+.sp
+该设置仅在消息直接写入终端或文件时才有意义，因为
+\fBjournalctl\fR(1)
+等显示日志的工具会依据条目元数据自行附加时间戳。
+.RE
+.PP
+\fI$SYSTEMD_LOG_LOCATION\fR
+.RS 4
+布尔值。若为真，则消息会带有产生该消息的源代码文件名和行号前缀。
+.sp
+注意，日志位置通常也会作为元数据附着在日志条目上。
+不过，把它直接包含在消息文本中，在调试程序时仍然会很方便。
+.RE
+.PP
+\fI$SYSTEMD_LOG_TID\fR
+.RS 4
+布尔值。若为真，则消息会带有当前数字线程 ID（TID）前缀。
+.sp
+注意，该信息也会作为元数据附着在日志条目上。
+不过，把它直接包含在消息文本中，在调试程序时仍然会很方便。
+.RE
+.PP
+\fI$SYSTEMD_LOG_TARGET\fR
+.RS 4
+日志消息的目的地。可以是
+\fBconsole\fR
+（记录到所连接的 tty）、
+\fBconsole\-prefixed\fR
+（记录到所连接的 tty，但带上表示日志级别和 "facility" 的前缀，参见
+\fBsyslog\fR(3)）、
+\fBkmsg\fR
+（记录到内核环形日志缓冲区）、
+\fBjournal\fR
+（记录到日志）、
+\fBjournal\-or\-kmsg\fR
+（有日志时记录到日志，否则记录到 kmsg）、
+\fBauto\fR
+（自动确定合适的日志目标，默认）、
+\fBnull\fR
+（关闭日志输出）之一。
+.RE
+.PP
+\fI$SYSTEMD_LOG_RATELIMIT_KMSG\fR
+.RS 4
+是否对 kmsg 进行速率限制。接受布尔值，默认为
+"true"。
+如果禁用，systemd 将不会对写入 kmsg 的消息做速率限制。
+.RE
+.PP
+\fI$SYSTEMD_PAGER\fR, \fI$PAGER\fR
+.RS 4
+未给出
+\fB\-\-no\-pager\fR
+时使用的分页器。
+如果设置了
+\fI$SYSTEMD_PAGER\fR
+则使用它，否则使用
+\fI$PAGER\fR。
+如果两者都未设置，则依次尝试一组已知的分页器实现，包括
+\fBless\fR(1)
+和
+\fBmore\fR(1)，直到找到其中一个为止。
+如果没有发现任何分页器实现，则不调用分页器。
+把这两个环境变量设为空字符串或取值
+"cat"
+等价于传入
+\fB\-\-no\-pager\fR。
+.sp
+注意：如果未设置
+\fI$SYSTEMD_PAGERSECURE\fR，
+那么
+\fI$SYSTEMD_PAGER\fR
+和
+\fI$PAGER\fR
+只能用于禁用分页器（用
+"cat"
+或
+""），其它情况下会被忽略。
+.RE
+.PP
+\fI$SYSTEMD_LESS\fR
+.RS 4
+覆盖传递给
+\fBless\fR
+的选项（默认为
+"FRSXMK"）。
+.sp
+用户可能特别想改动其中两个选项：
+.PP
+\fBK\fR
+.RS 4
+该选项指示分页器在按下
+Ctrl+C
+时立即退出。
+若要让
+\fBless\fR
+自行处理
+Ctrl+C
+以切换回分页器命令提示符，请取消该选项。
+.sp
+如果
+\fI$SYSTEMD_LESS\fR
+的取值不包含
+"K"，且被调用的分页器是
+\fBless\fR，
+那么 Ctrl+C 会被该可执行文件忽略，需要由分页器来处理。
+.RE
+.PP
+\fBX\fR
+.RS 4
+该选项指示分页器不要向终端发送 termcap 初始化和反初始化字符串。
+默认设置了该选项，以便在分页器退出后命令输出仍留在终端上。
+不过，这会阻止分页器的某些功能，特别是分页输出无法用鼠标滚动。
+.RE
+.sp
+注意，设置常规的
+\fI$LESS\fR
+环境变量对 systemd 工具调用
+\fBless\fR
+没有影响。
+.sp
+更多讨论参见
+\fBless\fR(1)。
+.RE
+.PP
+\fI$SYSTEMD_LESSCHARSET\fR
+.RS 4
+覆盖传递给
+\fBless\fR
+的字符集（默认为
+"utf\-8"，前提是判定调用方终端兼容 UTF\-8）。
+.sp
+注意，设置常规的
+\fI$LESSCHARSET\fR
+环境变量对 systemd 工具调用
+\fBless\fR
+没有影响。
+.RE
+.PP
+\fI$SYSTEMD_PAGERSECURE\fR
+.RS 4
+常见的分页器命令如
+\fBless\fR(1)，除了"分页"（即滚动输出）之外，
+还支持打开或写入其它文件以及运行任意 shell 命令。
+当以提升的权限调用命令时（例如在
+\fBsudo\fR(8)
+或
+\fBpkexec\fR(1)
+之下），分页器就成为一道安全边界。
+必须注意，只能使用功能受到严格限制的程序作为分页器，
+并且不允许打开或创建新文件、启动子进程等非预期的交互式功能。
+如果分页器支持，可以按下述方式启用分页器的"安全模式"
+（大多数分页器的编写方式并未考虑这一点）。
+建议在允许不受信任的用户以提升的权限执行命令时，
+要么显式启用"安全模式"，要么用
+\fB\-\-no\-pager\fR
+或
+\fIPAGER=cat\fR
+彻底禁用分页器。
+.sp
+该选项接受一个布尔参数。
+设为 true 时，分页器的"安全模式"被启用。
+在"安全模式"下，调用分页器时会设置
+\fBLESSSECURE=1\fR，
+这指示分页器禁用打开或创建新文件、启动新子进程等命令。
+目前只有
+\fBless\fR(1)
+已知能理解该变量并实现"安全模式"。
+.sp
+设为 false 时，不对分页器施加任何限制。
+设置
+\fISYSTEMD_PAGERSECURE=0\fR
+或者不把它从继承的环境中移除，都可能允许用户调用任意命令。
+.sp
+当
+\fI$SYSTEMD_PAGERSECURE\fR
+未设置时，systemd 工具会尝试自动判断是否应当启用"安全模式"以及分页器是否支持它。
+如果有效 UID 与登录会话的所有者不同（参见
+\fBgeteuid\fR(2)
+和
+\fBsd_pid_get_owner_uid\fR(3)），
+或者在
+\fBsudo\fR(8)
+或类似工具之下运行
+（\fI$SUDO_UID\fR
+已被设置[1]），
+则"安全模式"会被启用，并且那些已知未实现"安全模式"的分页器将完全不被使用。
+注意，这种自动检测只覆盖最常见的权限提升机制，其目的是提供便利。
+建议显式设置
+\fI$SYSTEMD_PAGERSECURE\fR
+或者禁用分页器。
+.sp
+注意，如果希望
+\fI$SYSTEMD_PAGER\fR
+或
+\fI$PAGER\fR
+变量除了禁用分页器之外还能被采纳，
+那么也必须设置
+\fI$SYSTEMD_PAGERSECURE\fR。
+.RE
+.PP
+\fI$SYSTEMD_COLORS\fR
+.RS 4
+接受一个布尔参数。
+为真时，
+\fBsystemd\fR
+及相关工具会在输出中使用颜色，否则输出为单色。
+此外，该变量还可以取下列特殊值之一：
+"16"、
+"256"，
+分别把颜色的使用限制为基础 16 色或 256 色 ANSI 颜色。
+可以显式指定这一点，以覆盖基于
+\fI$TERM\fR
+以及控制台连接方式所做的自动判断。
+.RE
+.PP
+\fI$SYSTEMD_URLIFY\fR
+.RS 4
+取值必须为布尔值。
+它控制是否在输出中为支持该功能的终端模拟器生成可点击的链接。
+可以显式指定这一点，以覆盖
+\fBsystemd\fR
+基于
+\fI$TERM\fR
+及其它条件所做的判断。
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemctl\fR(1), \fBsystemd-logind.service\fR(8), \fBlogind.conf\fR(5)
+.SH "注释"
+.IP " 1." 4
+建议其它工具按需设置并检查
+\fI$SUDO_UID\fR，
+把它当作一个通用接口来对待。
