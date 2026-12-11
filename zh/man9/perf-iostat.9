@@ -1,0 +1,158 @@
+'\" t
+.ll 140
+.\"     Title: perf-iostat
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-IOSTAT" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-iostat \- 显示 I/O 访问的统计信息
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf iostat list\fR
+.br
+\fIperf iostat <ports>\fR [<command>]
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+该命令计算每个 PCIe 根端口或内核 un\-core IIO 单元的 I/O 访问统计信息。
+它显示下列四个指标，单位为 MB：
+.sp
+.RS 4
+入向读取
+.RE
+.sp
+.RS 4
+入向写入
+.RE
+.sp
+.RS 4
+出向读取
+.RE
+.sp
+.RS 4
+出向写入
+.RE
+.sp
+这些计数器是内核提供的硬件计数器（若硬件支持）。
+.SH "选项"
+.sp
+\fI<command>\fR...
+.RS 4
+可执行任意命令，测量该命令执行期间的实时 I/O 指标。
+.RE
+.sp
+\fIlist\fR
+.RS 4
+列出 perf iostat 能支持的所有 PCIe 根端口与 un\-core IIO 单元。
+.RE
+.sp
+\fI<ports>\fR
+.RS 4
+要监视的端口列表，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf iostat 0000:00,0000:01
+.fam
+.fi
+.if n .RE
+不指定端口时，它会监视所有可用的端口。若想要使用末端端口，可传入 “\fB*\fR” 以便把所有端口都映射到末端，例如
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf iostat *\-\- <command>
+perf iostat 0000:00,0000:01\-\- <command>
+perf iostat \-\- <command>
+.fam
+.fi
+.if n .RE
+.RE
+.SH "示例"
+.sp
+列出 piped 的 PCIe 根端口：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf iostat list
+S0\-uncore_iio_0<0000:00>            PCIe Root Port <bus 0x00>
+S0\-uncore_iio_1<0000:02>            PCIe Root Port <bus 0x02>
+S0\-uncore_iio_2<0000:17>            PCIe Root Port <bus 0x17>
+S0\-uncore_iio_3<0000:3a>            PCIe Root Port <bus 0x3a>
+S0\-uncore_iio_4<0000:ae>            PCIe Root Port <bus 0xae>
+S0\-uncore_iio_5<0000:da>            PCIe Root Port <bus 0xda>
+S0\-uncore_iio_free_running_0<0000:00>  IIO Free Running Counters <bus 0x00>
+S0\-uncore_iio_free_running_1<0000:00>  IIO Free Running Counters <bus 0x00>
+.fam
+.fi
+.if n .RE
+.sp
+测量 dd 命令的 I/O 统计信息（基于全系统）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf iostat \-\- dd if=/dev/zero of=/dev/nvme0n1 bs=1M oflag=direct
+288186+0 records in
+288186+0 records out
+302192640 bytes (302 MB, 288 MiB) copied, 4.27981 s, 70.6 MB/s
+ Port  Inbound Read(MB)  Inbound Write(MB)  Outbound Read(MB)  Outbound Write(MB)
+ 0000:00           0                  0                  0                   0
+ 0000:02           0                  0                  0                   0
+ 0000:17           0                  0                  0                   0
+ 0000:3a           0                  0                  0                  0
+ 0000:ae           0                  0                  0                   0
+ 0000:da           0                  0                  0                   0
+.fam
+.fi
+.if n .RE
+.sp
+测量两个 PCIe 根端口上 dd 命令的 I/O 统计信息：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf iostat 0000:17,0:3a \-\- dd if=/dev/zero of=/dev/nvme0n1 bs=1M oflag=direct
+288186+0 records in
+288186+0 records out
+302192640 bytes (302 MB, 288 MiB) copied, 4.27981 s, 70.6 MB/s
+ Port  Inbound Read(MB)  Inbound Write(MB)  Outbound Read(MB)  Outbound Write(MB)
+ 0000:17           0                  0                  0                   0
+ 0000:3a           0                  0                  0                   0
+.fam
+.fi
+.if n .RE
+.SH "相关命令"
+.sp
+\fBperf\-stat\fP(1)
