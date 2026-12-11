@@ -1,0 +1,255 @@
+.\" This file is part of GNU tar. -*- nroff -*-
+.\" Copyright 2013, 2018, 2023 Free Software Foundation, Inc.
+.\"
+.\" GNU tar is free software; you can redistribute it and/or modify
+.\" it under the terms of the GNU General Public License as published by
+.\" the Free Software Foundation; either version 3 of the License, or
+.\" (at your option) any later version.
+.\"
+.\" GNU tar is distributed in the hope that it will be useful,
+.\" but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\" MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+.\" GNU General Public License for more details.
+.\"
+.\" You should have received a copy of the GNU General Public License
+.\" along with this program.  If not, see <http://www.gnu.org/licenses/>.
+.ll 140
+.TH RMT-TAR "9" "March 24, 2018" "RMT" "系统管理员命令"
+.SH "名称"
+rmt-tar \- 远程磁带服务器
+.SH "概要"
+.B rmt
+.SH "描述"
+.B Rmt
+为
+.BR tar (1)、
+.BR cpio (1)
+以及类似的备份工具提供对文件和设备的远程访问。
+它通常由调用程序通过
+.BR rsh (1)
+或
+.BR ssh (1)
+连接到远程机器时启动；如果调用程序提供了不同的登录名，
+则使用该登录名。
+.PP
+调用程序通过向
+.B rmt
+的标准输入发送请求、并从其标准输出读取回复来与之通信。
+一个请求由一个请求字母、其后跟随的参数（如有需要）以及一个换行字符组成。
+附加数据（如有）在换行之后发送。成功时，
+.B rmt
+返回
+.PP
+.in +4
+.BI A number \en
+.PP
+其中 \fInumber\fR 是十进制返回码的 ASCII 表示。
+附加数据在这一行之后返回。出错时，返回以下响应：
+.PP
+.in +4
+.BI E errno \en error-message \en
+.PP
+其中 \fIerrno\fR 是系统错误码之一，见
+.BR errno (3)；
+\fIerror-message\fR 是对该错误的一行人类可读描述，
+如
+.BR perror (3)
+所打印的那样。
+.PP
+可用命令及可能的回复在下一节中详细讨论。
+.SH "命令"
+.TP
+.BI O device \en flags \en
+以给定的 \fIflags\fR 打开 \fIdevice\fR。
+如果此前已经打开了一个设备，则在打开新设备之前先关闭它。
+.sp
+.B 参数
+.RS
+.TP
+.I device
+要打开的设备名。
+.TP
+.I flags
+传给
+.BR open (2)
+的标志：一个十进制数，或者
+.B fcntl.h
+中任意有效的 \fBO_*\fR 常量（开头的 \fBO_\fR 可以省略），
+或者用 \fB|\fR 对其中任意多个常量作按位或，例如：
+.in +4
+.EX
+576
+64|512
+CREAT|TRUNC
+.EE
+.RS
+此外还允许组合形式，即一个十进制模式后跟其符号表示。
+此时优先采用符号表示。
+.RE
+.RE
+.sp
+.B 回复
+.RS
+成功时为
+.B A0\en
+。
+.RE
+.sp
+.B 扩展
+.RS
+BSD 版本只允许 \fIflags\fR 为十进制数。
+.RE 1
+.TP
+\fBC\fR[\fIdevice\fR]\fB\en\fR
+关闭当前打开的设备。
+.RS
+.TP
+.B 参数
+.br
+任何参数都会被默默忽略。
+.TP
+.B 回复
+.br
+成功时为
+.B A0\en
+。
+.RE
+.TP
+.BI L whence \en offset \en
+.RS
+以指定的参数对当前打开的设备执行
+.BR lseek (2)。
+.TP
+.B 参数
+.RS
+.TP
+.I whence
+从何处计算偏移量。有效值为：
+.RS
+.TP
+\fB0\fR, \fBSET\fR, \fBSEEK_SET\fR
+从文件开头定位
+.TP
+\fB1\fR, \fBCUR\fR, \fBSEEK_CUR\fR
+从当前位置定位
+.TP
+\fB2\fR, \fBEND\fR, \fBSEEK_END\fR
+从文件末尾定位
+.RE
+.RE
+.TP
+.B 回复
+.br
+成功时为
+.BI A offset \en
+。其中 \fIoffset\fR 是文件中的新偏移量。
+.TP
+.B 扩展
+.br
+BSD 版本只允许 \fIwhence\fR 为 0、1、2。
+.RE
+.TP
+.BI R count \en
+.br
+从当前设备读取 \fIcount\fR 字节数据。
+.RS
+.TP
+.B 参数
+.RS
+.TP
+.I count
+要读取的字节数。
+.RE
+.TP
+.B 回复
+.br
+成功时：
+.sp
+.in +4
+.BI A rdcount \en
+.in
+.sp
+其后跟随从设备读取的 \fIrdcount\fR 字节数据。
+.RE
+.TP
+.BI W count \en
+向当前设备写入数据。该命令之后跟随 \fIcount\fR 字节的输入数据。
+.RS
+.TP
+.B 参数
+.RS
+.TP
+.I count
+要写入的字节数。
+.RE
+.TP
+.B 回复
+.br
+成功时为 \fBA\fIwrcount\fB\en\fR，其中 \fIwrcount\fR 是实际写入的字节数。
+.RE
+.TP
+.BI I opcode \en count \en
+以指定的参数执行
+.B MTIOCOP
+.BR ioctl (2)
+命令。
+.RS
+.TP
+.B 参数
+.RS
+.TP
+.I opcode
+.B MTIOCOP
+操作码。
+.TP
+.I count
+mt_count。
+.RE
+.TP
+.B 回复
+.br
+成功时为 \fBA0\en\fR。
+.RE
+.TP
+.B S\en
+返回当前打开设备的状态，该状态通过
+.B MTIOCGET
+.BR ioctl (2)
+调用获得。
+.RS
+.TP
+.B 参数
+.br
+无
+.TP
+.B 回复
+.br
+成功时为 \fBA\fIcount\fB\en\fR，其后跟随 \fIcount\fR 字节数据。
+.RE
+.SH "参见"
+.BR tar (1)。
+.SH "缺陷"
+不建议将本工具用作通用的远程文件访问工具。
+.SH "缺陷报告"
+请将缺陷报告至 <bug\-tar@gnu.org>。
+.SH "历史"
+.B rmt
+命令出现在 4.2BSD 中。GNU
+.BR rmt
+是依据 BSD 规范从零编写的。
+.SH "版权声明"
+Copyright \(co 2013, 2018 Free Software Foundation, Inc.
+.br
+.na
+License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
+.br
+.ad
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+.\" Local variables:
+.\" eval: (add-hook 'write-file-hooks 'time-stamp)
+.\" time-stamp-start: ".TH [A-Z_][A-Z0-9_.\\-]* [0-9] \""
+.\" time-stamp-format: "%:B %:d, %:y"
+.\" time-stamp-end: "\""
+.\" time-stamp-line-limit: 20
+.\" end:
