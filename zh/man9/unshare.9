@@ -1,0 +1,596 @@
+'\" t
+.ll 140
+.\"     Title: unshare
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "UNSHARE" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+unshare \- 在新命名空间中运行程序
+.SH "概述"
+.sp
+\fBunshare\fP [选项] [\fI程序\fP [\fI参数\fP]...]
+.SH "描述"
+.sp
+\fBunshare\fP 命令创建新的命名空间（按下文所述命令行选项指定），
+然后执行指定的 \fI程序\fP。若未给出 \fI程序\fP，
+则运行“${SHELL}”（默认 \fI/bin/sh\fP）。
+.sp
+默认情况下，新命名空间只在其存在成员进程期间持续存在。
+即便没有成员进程，也可通过把 /proc/\fIpid\fP/ns/\fI类型\fP 文件
+绑定挂载到文件系统路径，使新命名空间持久存在。
+以这种方式持久化的命名空间，随后即便在 \fI程序\fP 终止之后，
+也能用 \fBnsenter\fP(1) 进入
+（PID 命名空间除外，它需要有一个常驻运行的 init 进程）。
+一旦不再需要持久命名空间，可用 \fBumount\fP(8) 移除该绑定挂载，
+使其不再持久。详见“示例”一节。
+.sp
+自 util\-linux 2.36 版本起，\fBunshare\fP 对持久 PID 与 TIME 命名空间
+使用 \fI/proc/[pid]/ns/pid_for_children\fP 与
+\fI/proc/[pid]/ns/time_for_children\fP 文件。
+这一变化需要 Linux 4.17 或更新的内核。
+.sp
+\fBunshare\fP 可以创建下列类型的命名空间：
+.sp
+\fB挂载命名空间\fP
+.RS 4
+挂载与卸载文件系统不会影响系统的其余部分，
+除非文件系统被显式标记为共享（用 \fBmount \-\-make\-shared\fP；
+\fBshared\fP 标志见 \fI/proc/self/mountinfo\fP
+或 \fBfindmnt \-o+PROPAGATION\fP）。详见 \fBmount_namespaces\fP(7)。
+.sp
+自 util\-linux 2.27 版本起，\fBunshare\fP 会在新挂载命名空间中
+自动把传播类型设为 \fBprivate\fP，以确保新命名空间真正隔离。
+可用 \fB\-\-propagation unchanged\fP 选项禁用这一特性。
+注意 \fBprivate\fP 也是内核的默认值。
+.RE
+.sp
+\fBUTS 命名空间\fP
+.RS 4
+设置主机名或域名不会影响系统的其余部分。
+详见 \fButs_namespaces\fP(7)。
+.RE
+.sp
+\fBIPC 命名空间\fP
+.RS 4
+该进程将拥有独立的命名空间，用于 POSIX 消息队列以及 System V 消息队列、
+信号量集与共享内存段。详见 \fBipc_namespaces\fP(7)。
+.RE
+.sp
+\fB网络命名空间\fP
+.RS 4
+该进程将拥有独立的 IPv4 与 IPv6 协议栈、IP 路由表、防火墙规则、
+\fI/proc/net\fP 与 \fI/sys/class/net\fP 目录树、套接字等。
+详见 \fBnetwork_namespaces\fP(7)。
+.RE
+.sp
+\fBPID 命名空间\fP
+.RS 4
+子进程将拥有与父进程不同的 PID 到进程的映射。
+详见 \fBpid_namespaces\fP(7)。
+.RE
+.sp
+\fBcgroup 命名空间\fP
+.RS 4
+该进程将拥有虚拟化的 \fI/proc/self/cgroup\fP 视图，
+新的 cgroup 挂载将以命名空间的 cgroup 根为根。详见 \fBcgroup_namespaces\fP(7)。
+.RE
+.sp
+\fB用户命名空间\fP
+.RS 4
+该进程将拥有一套独立的 UID、GID 与权能。详见 \fBuser_namespaces\fP(7)。
+.RE
+.sp
+\fB时间命名空间\fP
+.RS 4
+该进程可以对 \fBCLOCK_MONOTONIC\fP 与/或 \fBCLOCK_BOOTTIME\fP
+持有独立的视图，可用 \fI/proc/self/timens_offsets\fP 修改。
+详见 \fBtime_namespaces\fP(7)。
+.RE
+.SH "选项"
+.sp
+\fB\-i\fP, \fB\-\-ipc\fP[\fB=\fP\fI文件\fP]
+.RS 4
+创建新的 IPC 命名空间。若指定了 \fI文件\fP，
+则在 \fI文件\fP 上创建绑定挂载，使该命名空间持久存在。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-mount\fP[\fB=\fP\fI文件\fP]
+.RS 4
+创建新的挂载命名空间。若指定了 \fI文件\fP，
+则在 \fI文件\fP 上创建绑定挂载，使该命名空间持久存在。
+注意 \fI文件\fP 必须位于传播类型不是 \fBshared\fP 的挂载上（否则会出错）。
+不确定当前设置时可使用命令 \fBfindmnt \-o+PROPAGATION\fP。另见下文示例。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-net\fP[\fB=\fP\fI文件\fP]
+.RS 4
+创建新的网络命名空间。若指定了 \fI文件\fP，
+则在 \fI文件\fP 上创建绑定挂载，使该命名空间持久存在。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-pid\fP[\fB=\fP\fI文件\fP]
+.RS 4
+创建新的 PID 命名空间。若指定了 \fI文件\fP，
+则在 \fI文件\fP 上创建绑定挂载，使该命名空间持久存在。
+（若未同时指定 \fB\-\-fork\fP 选项，创建持久 PID 命名空间会失败。）
+.sp
+另见 \fB\-\-fork\fP 与 \fB\-\-mount\-proc\fP 选项。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-uts\fP[\fB=\fP\fI文件\fP]
+.RS 4
+创建新的 UTS 命名空间。若指定了 \fI文件\fP，
+则在 \fI文件\fP 上创建绑定挂载，使该命名空间持久存在。
+.RE
+.sp
+\fB\-U\fP, \fB\-\-user\fP[\fB=\fP\fI文件\fP]
+.RS 4
+创建新的用户命名空间。若指定了 \fI文件\fP，
+则在 \fI文件\fP 上创建绑定挂载，使该命名空间持久存在。
+.RE
+.sp
+\fB\-C\fP, \fB\-\-cgroup\fP[\fB=\fP\fI文件\fP]
+.RS 4
+创建新的 cgroup 命名空间。若指定了 \fI文件\fP，
+则在 \fI文件\fP 上创建绑定挂载，使该命名空间持久存在。
+.RE
+.sp
+\fB\-T\fP, \fB\-\-time\fP[\fB=\fP\fI文件\fP]
+.RS 4
+创建新的时间命名空间。若指定了 \fI文件\fP，
+则在 \fI文件\fP 上创建绑定挂载，使该命名空间持久存在。
+\fB\-\-monotonic\fP 与 \fB\-\-boottime\fP 选项可用来指定时间命名空间中的相应偏移。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-fork\fP
+.RS 4
+把指定的 \fI程序\fP fork 成 \fBunshare\fP 的子进程，
+而不是直接运行它。在创建新 PID 命名空间时这很有用。
+注意 \fBunshare\fP 在等待子进程期间会忽略 \fBSIGINT\fP 与 \fBSIGTERM\fP，
+也不会把任何信号转发给子进程。必须自行向子进程发送信号。
+.RE
+.sp
+\fB\-\-keep\-caps\fP
+.RS 4
+给出 \fB\-\-user\fP 选项时，确保在用户命名空间中被授予的权能保留到子进程中。
+.RE
+.sp
+\fB\-\-kill\-child\fP[\fB=\fP\fI信号名\fP]
+.RS 4
+在 \fBunshare\fP 终止时，把 \fI信号名\fP 发给 fork 出来的子进程。
+与 \fB\-\-pid\fP 配合，可简便可靠地杀掉 \fBunshare\fP 之下的整棵进程树。
+若未给出，\fI信号名\fP 默认为 \fBSIGKILL\fP。本选项隐含 \fB\-\-fork\fP。
+.RE
+.sp
+\fB\-\-mount\-proc\fP[\fB=\fP\fI挂载点\fP]
+.RS 4
+就在运行程序之前，把 proc 文件系统挂载到 \fI挂载点\fP（默认 \fI/proc\fP）。
+在创建新 PID 命名空间时这很有用。
+它还会隐含创建新的挂载命名空间，
+否则 \fI/proc\fP 挂载会扰乱系统上已有的程序。
+新的 proc 文件系统会以 private 方式显式挂载（用 \fBMS_PRIVATE\fP|\fBMS_REC\fP）。
+.RE
+.sp
+\fB\-\-mount\-binfmt\fP[\fB=\fP\fI挂载点\fP]
+.RS 4
+就在运行程序之前，把 binfmt_misc 文件系统挂载到 \fI挂载点\fP
+（默认 /proc/sys/fs/binfmt_misc）。它还会隐含创建新的挂载命名空间，
+否则 binfmt_misc 挂载会扰乱系统上已有的程序。
+新的 binfmt_misc 文件系统会以 private 方式显式挂载（用 \fBMS_PRIVATE\fP|\fBMS_REC\fP）。
+.RE
+.sp
+\fB\-\-map\-user\fP \fIUID\fP|\fI名字\fP
+.RS 4
+仅当当前有效用户 ID 已映射到 \fIUID\fP 之后才运行程序。
+若本选项给出多次，则以最后一次为准。本选项隐含 \fB\-\-user\fP。
+.RE
+.sp
+\fB\-\-map\-users\fP \fI内层UID\fP\fB:\fP\fI外层UID\fP\fB:\fP\fI数量\fP|\fBauto\fP|\fBsubids\fP|\fBall\fP
+.RS 4
+仅当从 \fI外层UID\fP 开始、大小为 \fI数量\fP 的用户 ID 块
+已映射到从 \fI内层UID\fP 开始的用户 ID 块之后才运行程序。
+若 \fBunshare\fP 以非特权方式运行，该映射用 \fBnewuidmap\fP(1) 创建。
+若用户 ID 范围与 \fB\-\-map\-user\fP 所指定的映射重叠，
+则会从映射中移除一个“空洞”。这可能导致映射中最大的用户 ID 未被映射。
+多次使用 \fB\-\-map\-users\fP 可映射多个用户 ID 块。
+特殊值 \fBauto\fP 会把 \fI/etc/subuid\fP 中属于有效用户的第一个用户 ID 块
+映射到从用户 ID 0 开始的块。特殊值 \fBsubids\fP 会对同一块作恒等映射。
+特殊值 \fBall\fP 会为父命名空间中可用的每个用户 ID 创建直通映射。
+本选项隐含 \fB\-\-user\fP。
+.sp
+在 util\-linux 2.39 版本之前，本选项接受 \fI外层UID\fP\fB,\fP\fI内层UID\fP\fB,\fP\fI数量\fP
+形式的逗号分隔参数。为与 \fI/proc/[pid]/uid_map\fP 及
+\fIX\-mount.idmap\fP 挂载选项所用的顺序保持一致，该格式现已废弃。
+.RE
+.sp
+\fB\-\-map\-group\fP \fIGID\fP|\fI名字\fP
+.RS 4
+仅当当前有效组 ID 已映射到 \fIGID\fP 之后才运行程序。
+若本选项给出多次，则以最后一次为准。
+本选项隐含 \fB\-\-setgroups=deny\fP 与 \fB\-\-user\fP。
+.RE
+.sp
+\fB\-\-map\-groups\fP \fI内层GID\fP\fB:\fP\fI外层GID\fP\fB:\fP\fI数量\fP|\fBauto\fP|\fBsubids\fP|\fBall\fP
+.RS 4
+仅当从 \fI外层GID\fP 开始、大小为 \fI数量\fP 的组 ID 块
+已映射到从 \fI内层GID\fP 开始的组 ID 块之后才运行程序。
+若 \fBunshare\fP 以非特权方式运行，该映射用 \fBnewgidmap\fP(1) 创建。
+若组 ID 范围与 \fB\-\-map\-group\fP 所指定的映射重叠，
+则会从映射中移除一个“空洞”。这可能导致映射中最大的组 ID 未被映射。
+多次使用 \fB\-\-map\-groups\fP 可映射多个组 ID 块。
+特殊值 \fBauto\fP 会把 \fI/etc/subgid\fP 中属于有效用户的第一个用户 ID 块
+映射到从组 ID 0 开始的块。特殊值 \fBsubids\fP 会对同一块作恒等映射。
+特殊值 \fBall\fP 会为父命名空间中可用的每个组 ID 创建直通映射。
+本选项隐含 \fB\-\-user\fP。
+.sp
+在 util\-linux 2.39 版本之前，本选项接受 \fI外层GID\fP\fB,\fP\fI内层GID\fP\fB,\fP\fI数量\fP
+形式的逗号分隔参数。为与 \fI/proc/[pid]/gid_map\fP 及
+\fIX\-mount.idmap\fP 挂载选项所用的顺序保持一致，该格式现已废弃。
+.RE
+.sp
+\fB\-\-map\-auto\fP
+.RS 4
+把 \fI/etc/subuid\fP 中属于有效用户的第一个用户 ID 块映射到从用户 ID 0 开始的块。
+同样地，把 \fI/etc/subgid\fP 中属于有效组的第一个组 ID 块
+映射到从组 ID 0 开始的块。
+本选项意在处理常见情形：第一个从属用户与组 ID 块即可映射整个用户与组 ID 空间。
+本选项等价于同时指定 \fB\-\-map\-users=auto\fP 与 \fB\-\-map\-groups=auto\fP。
+.RE
+.sp
+\fB\-\-map\-subids\fP
+.RS 4
+对 \fI/etc/subuid\fP 中属于有效用户的第一个用户 ID 块作恒等映射。
+同样地，对 \fI/etc/subgid\fP 中属于有效组的第一个组 ID 块作恒等映射。
+本选项等价于同时指定 \fB\-\-map\-users=subids\fP 与 \fB\-\-map\-groups=subids\fP。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-map\-root\-user\fP
+.RS 4
+仅当当前有效用户与组 ID 已映射到新建用户命名空间中的超级用户 UID 与 GID
+之后才运行程序。这样即便以非特权方式运行，
+也能便捷地获得管理新建命名空间各方面所需的权能
+（例如配置网络命名空间中的接口，或在挂载命名空间中挂载文件系统）。
+它只是一个便捷特性，不支持更复杂的用法，例如映射多个 UID 与 GID 范围。
+本选项隐含 \fB\-\-setgroups=deny\fP 与 \fB\-\-user\fP。
+本选项等价于 \fB\-\-map\-user=0 \-\-map\-group=0\fP。
+.RE
+.sp
+\fB\-c\fP, \fB\-\-map\-current\-user\fP
+.RS 4
+仅当当前有效用户与组 ID 已映射到新建用户命名空间中的同一 UID 与 GID
+之后才运行程序。本选项隐含 \fB\-\-setgroups=deny\fP 与 \fB\-\-user\fP。
+本选项等价于 \fB\-\-map\-user=$(id \-ru) \-\-map\-group=$(id \-rg)\fP。
+.RE
+.sp
+\fB\-\-owner\fP \fIUID\fP\fB:\fP\fIGID\fP
+.RS 4
+创建用户命名空间时设置属主用户与组。
+它们决定了父命名空间中的哪个用户在新子命名空间中拥有 CAP_SYS_ADMIN，
+并且能 \fBsetns\fP(2) 进入该子命名空间。
+本选项允许特权用户代表非特权用户创建命名空间，
+用其特权映射 ID 与/或把该命名空间绑定挂载到文件系统中。本选项隐含 \fB\-\-user\fP。
+.RE
+.sp
+\fB\-\-propagation\fP \fBprivate\fP|\fBshared\fP|\fBslave\fP|\fBunchanged\fP
+.RS 4
+在新挂载命名空间中递归设置挂载传播标志。默认把传播设为 \fIprivate\fP。
+可用参数 \fBunchanged\fP 禁用这一特性。
+未请求挂载命名空间（\fB\-\-mount\fP）时，本选项被静默忽略。
+.RE
+.sp
+\fB\-\-setgroups\fP \fBallow\fP|\fBdeny\fP
+.RS 4
+允许或禁止用户命名空间中的 \fBsetgroups\fP(2) 系统调用。
+.sp
+要能调用 \fBsetgroups\fP(2)，调用进程至少须拥有 \fBCAP_SETGID\fP。
+但自 Linux 3.19 起还有进一步限制：只有在 GID 映射
+（\fB/proc/\fP\fIpid\fP*/gid_map*）设置之后，内核才允许调用 \fBsetgroups\fP(2)。
+启用 \fBsetgroups\fP(2)（即 \fBallow\fP，默认值）时 GID 映射可由 root 写入；
+永久禁用 \fBsetgroups\fP(2)（用 \fBdeny\fP）后，GID 映射变得可由非特权进程写入。
+.RE
+.sp
+\fB\-R\fP, \fB\-\-root\fP \fI目录\fP
+.RS 4
+把根目录设为 \fI目录\fP 后运行命令。
+.RE
+.sp
+\fB\-w\fP, \fB\-\-wd\fP \fI目录\fP
+.RS 4
+把工作目录切换到 \fI目录\fP。
+.RE
+.sp
+\fB\-S\fP, \fB\-\-setuid\fP \fIUID\fP
+.RS 4
+设置在所进入的命名空间中使用的用户 ID。
+.RE
+.sp
+\fB\-G\fP, \fB\-\-setgid\fP \fIGID\fP
+.RS 4
+设置在所进入的命名空间中使用的组 ID，并丢弃附加组。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-load\-interp\fP \fI字符串\fP
+.RS 4
+在命名空间中加载 binfmt_misc 定义（隐含 \fB\-\-mount\-binfmt\fP）。
+\fI字符串\fP 参数的格式为
+\f(CR:name:type:offset:magic:mask:interpreter:flags\fP。
+新二进制类型的注册方法详见内核文档。
+
+要配合 \fB\-\-root\fP 参数控制 \f(CRflags\fP 中的 F 标志，
+binfmt_misc 需挂载两次：
+一次在 chroot 之前，以便从调用者文件系统加载解释器；
+另一次在 chroot 之后，使其在 chroot 内可用。
+.RE
+.sp
+\fB\-\-monotonic\fP \fI偏移\fP
+.RS 4
+设置在所进入的时间命名空间中使用的 \fBCLOCK_MONOTONIC\fP 偏移。
+本选项需要用 \fB\-\-time\fP 解除时间命名空间的共享。
+.RE
+.sp
+\fB\-\-boottime\fP \fI偏移\fP
+.RS 4
+设置在所进入的时间命名空间中使用的 \fBCLOCK_BOOTTIME\fP 偏移。
+本选项需要用 \fB\-\-time\fP 解除时间命名空间的共享。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "备注"
+.sp
+在用户命名空间中以 root 身份挂载 proc 与 sysfs 文件系统时必须受限制，
+以免权限较低的用户借此访问到更高权限用户已设为不可访问的敏感文件。
+简言之，proc 与 sysfs 的规则应尽可能接近绑定挂载。
+.SH "示例"
+.sp
+下列命令创建一个 PID 命名空间，用 \fB\-\-fork\fP 确保所执行的命令
+在子进程中执行（作为该命名空间中的第一个进程，其 PID 为 1）。
+\fB\-\-mount\-proc\fP 选项确保同时创建新的挂载命名空间，
+并挂载一个新的 \fBproc\fP(5) 文件系统，其中包含与新 PID 命名空间对应的信息。
+\fBreadlink\fP(1) 命令终止后，新命名空间会自动销毁。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# unshare \-\-fork \-\-pid \-\-mount\-proc readlink /proc/self
+1
+.fam
+.fi
+.if n .RE
+.sp
+作为非特权用户，创建一个新用户命名空间，把该用户的凭证映射到命名空间内部的 root ID：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ id \-u; id \-g
+1000
+1000
+$ unshare \-\-user \-\-map\-root\-user \(rs
+        sh \-c \*(Aqwhoami; cat /proc/self/uid_map /proc/self/gid_map\*(Aq
+root
+         0\&       1000\&          1
+         0\&       1000\&          1
+.fam
+.fi
+.if n .RE
+.sp
+作为非特权用户，创建一个映射了前 65536 个 ID 的用户命名空间，
+并把该用户的凭证映射到命名空间内部的 root ID。
+该映射由 \fBsubuid\fP(5) 与 \fBsubgid\fP(5) 中分配的从属 ID 决定。
+下面通过创建一个用户 ID 为 1、组 ID 为 1 的文件来演示该映射。
+为简洁起见，只显示用户 ID 的映射：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ id \-u
+1000
+$ cat /etc/subuid
+1000:100000:65536
+$ unshare \-\-user \-\-map\-auto \-\-map\-root\-user
+# id \-u
+0
+# cat /proc/self/uid_map
+         0\&       1000\&          1
+         1\&     100000\&      65535
+# touch file; chown 1:1 file
+# ls \-ln \-\-time\-style=+ file
+\-rw\-r\-\-r\-\- 1 1 1 0\&  file
+# exit
+$ ls \-ln \-\-time\-style=+ file
+\-rw\-r\-\-r\-\- 1 100000 100000 0\&  file
+.fam
+.fi
+.if n .RE
+.sp
+下列命令中的第一条创建一个持久 UTS 命名空间，并修改在该命名空间中看到的主机名。
+随后用 \fBnsenter\fP(1) 进入该命名空间以显示修改后的主机名；
+这一步表明，即便 \fBunshare\fP 命令终止后该命名空间已无成员进程，
+UTS 命名空间仍然存在。最后通过移除绑定挂载销毁该命名空间。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# touch /root/uts\-ns
+# unshare \-\-uts=/root/uts\-ns hostname FOO
+# nsenter \-\-uts=/root/uts\-ns hostname
+FOO
+# umount /root/uts\-ns
+.fam
+.fi
+.if n .RE
+.sp
+下列命令建立一个由绑定挂载 \fI/root/namespaces/mnt\fP 引用的持久挂载命名空间。
+为确保创建该绑定挂载成功，父目录（\fI/root/namespaces\fP）被做成
+传播类型不是 \fBshared\fP 的绑定挂载。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# mount \-\-bind /root/namespaces /root/namespaces
+# mount \-\-make\-private /root/namespaces
+# touch /root/namespaces/mnt
+# unshare \-\-mount=/root/namespaces/mnt
+.fam
+.fi
+.if n .RE
+.sp
+下列命令演示在创建 PID 命名空间时使用 \fB\-\-kill\-child\fP 选项，
+以确保 \fBunshare\fP 被杀掉时，该 PID 命名空间内的所有进程也都被杀掉。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# set +m\&                # Don\*(Aqt print job status messages
+
+# unshare \-\-pid \-\-fork \-\-mount\-proc \-\-kill\-child \-\- \(rs
+       bash \-\-norc \-c \*(Aq(sleep 555 &) && (ps a &) && sleep 999\*(Aq &
+[1] 53456
+#\&     PID TTY\&      STAT\&   TIME COMMAND
+      1 pts/3\&    S+\&     0:00 sleep 999
+      3 pts/3\&    S+\&     0:00 sleep 555
+      5 pts/3\&    R+\&     0:00 ps a
+
+# ps h \-o \*(Aqcomm\*(Aq $!\&     # Show that background job is unshare(1)
+unshare
+# kill $!\&               # Kill unshare(1)
+# pidof sleep
+.fam
+.fi
+.if n .RE
+.sp
+\fBpidof\fP(1) 命令没有输出，因为那些 \fBsleep\fP 进程都被杀掉了。
+更确切地说，当在命名空间中 PID 为 1 的 \fBsleep\fP 进程
+（即该命名空间的 init 进程）被杀掉时，
+这导致命名空间中的其它所有进程也被杀掉。
+相反，不使用 \fB\-\-kill\-child\fP 选项的类似命令序列表明，
+\fBunshare\fP 终止时，PID 命名空间中的进程并未被杀掉：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# unshare \-\-pid \-\-fork \-\-mount\-proc \-\- \(rs
+       bash \-\-norc \-c \*(Aq(sleep 555 &) && (ps a &) && sleep 999\*(Aq &
+[1] 53479
+#\&     PID TTY\&      STAT\&   TIME COMMAND
+      1 pts/3\&    S+\&     0:00 sleep 999
+      3 pts/3\&    S+\&     0:00 sleep 555
+      5 pts/3\&    R+\&     0:00 ps a
+
+# kill $!
+# pidof sleep
+53482 53480
+.fam
+.fi
+.if n .RE
+.sp
+下例演示创建一个时间命名空间，把 boottime 时钟设为若干年前的某个时刻：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# uptime \-p\&             # Show uptime in initial time namespace
+up 21 hours, 30 minutes
+# unshare \-\-time \-\-fork \-\-boottime 300000000 uptime \-p
+up 9 years, 28 weeks, 1 day, 2 hours, 50 minutes
+.fam
+.fi
+.if n .RE
+.sp
+下例 chroot 到 /chroot/powerpc/jessie 目录，并安装解释器
+/bin/qemu\-ppc\-static 以执行 powerpc 二进制文件。
+.sp
+.if n .RS 4
+.nf
+.fam C
+$\&  unshare \-\-map\-root\-user \-\-fork \-\-pid \-\-load\-interp=":qemu\-ppc:M::\(rs\(rsx7fELF\(rsx01\(rs\(rsx02\(rs\(rsx01\(rs\(rsx00\(rs\(rsx00\(rs\(rsx00\(rs\(rsx00\(rs\(rsx00\(rs\(rsx00\(rs\(rsx00\(rs\(rsx00\(rs\(rsx00\(rs\(rsx00\(rs\(rsx02\(rs\(rsx00\(rs\(rsx14:\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsx00\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxff\(rs\(rsxfe\(rs\(rsxff\(rs\(rsxff:/bin/qemu\-ppc\-static:OCF" \-\-root=/chroot/powerpc/jessie /bin/bash \-l
+.fam
+.fi
+.if n .RE
+.sp
+可以这样解读 \f(CRload\-interp\fP 参数：
+.RS 4
+.sp
+\f(CRqemu\-ppc\fP
+.RS 4
+是在 \f(CR/proc/sys/fs/binfmt_misc\fP 下新建、用于注册该解释器的文件名
+.RE
+.sp
+\f(CRM\fP
+.RS 4
+为给定魔数类型定义解释器
+.RE
+.sp
+\f(CR\\(rs\\(rsx7fELF ... \\(rs\\(rsx02\\(rs\\(rsx00 ... \\(rs\\(rsx14:\\(rs\\(rsxff ... \\(rs\\(rsxfe\\(rs\\(rsxff\fP
+\fP
+.RS 4
+是用于识别待解释文件的魔数（此处为 PPC32 的 ELF 头，中间以 ... 省略的字节为原文所有）
+.RE
+.sp
+\f(CR\\(rs\\(rsxff ... \\(rs\\(rsx00 ... \\(rs\\(rsxff\\(rs\\(rsxfe\\(rs\\(rsxff\\(rs\\(rsxff\fP
+.RS 4
+应用于魔数的掩码
+.RE
+.sp
+\f(CR/bin/qemu\-ppc\-static\fP
+.RS 4
+与该文件配合使用的解释器
+.RE
+.sp
+\f(CROCF\fP
+.RS 4
+内核以文件自身的凭证与安全令牌打开该文件，并在注册后立即加载。
+.RE
+.RE
+.SH "作者"
+.sp
+.MTO "dottedmag\(atdottedmag.net" "Mikhail Gusarov" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+\fBnewuidmap\fP(1),
+\fBnewgidmap\fP(1),
+\fBclone\fP(2),
+\fBunshare\fP(2),
+\fBnamespaces\fP(7),
+\fBmount\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBunshare\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
