@@ -1,0 +1,427 @@
+'\" t
+.ll 140
+.\"     Title: perf-arm-spe
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-ARM\-SPE" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-arm\-spe \- perf 工具中对 Arm 统计采样扩展（SPE）的支持
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf record\fR \-e arm_spe//
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+SPE（Statistical Profiling Extension，统计采样扩展）特性可以把延迟与事件
+精确归因到单条指令。它不是中断驱动的，而是先选中一条要采样的指令，
+再在执行该指令的过程中采集它的数据。数据包含以周期为单位的执行时间。
+对于加载与存储，还包括数据地址、缓存缺失事件与数据来源。
+.sp
+采样分 5 个阶段：
+.sp
+.RS 4
+1\. 选择一项操作
+.RE
+.sp
+.RS 4
+2\. 采集该操作的数据
+.RE
+.sp
+.RS 4
+3\. 可选择按过滤器丢弃该记录
+.RE
+.sp
+.RS 4
+4\. 把记录写入内存
+.RE
+.sp
+.RS 4
+5\. 缓冲区满时产生中断
+.RE
+.SS "选择一项操作"
+.sp
+操作从样本总体中选出；对 SPE 而言，这是在所有体系结构指令或所有微操作之间做
+实现定义的选择。采样按可编程的间隔进行。体系结构为 SPE 驱动提供了推断最小采样间隔
+的机制。若未指定间隔，驱动就使用该最小间隔。
+默认情况下还会给采样间隔加上伪随机扰动。
+.SS "采集该操作的数据"
+.sp
+记录与该操作相关的程序计数器、PMU 事件、计时与数据地址。
+采样保证同一时刻只有一项被采样的操作在执行中。
+.SS "可选择按过滤器丢弃该记录"
+.sp
+按可编程的判据选择保留还是丢弃该记录。若记录被丢弃，则该样本的处理到此为止。
+.SS "把记录写入内存"
+.sp
+记录被追加到内存缓冲区。
+.SS "缓冲区满时产生中断"
+.sp
+缓冲区满时发出中断，驱动通知 Perf 收取这些记录。Perf 把原始数据保存到 perf.data 文件。
+.SH "打开文件"
+.sp
+到这一步为止，内核与 Perf 都没有对 SPE 数据做任何解码。
+只有当用 \fIperf report\fR 或 \fIperf script\fR 打开所记录的文件时才进行解码。
+解码时 Perf 会生成“合成样本”，就像这些样本是在记录时产生的一样。
+这些样本与不用 SPE 而由 Perf 常规采样得到的样本相同，只是可能带更多属性。
+例如常规样本可能只有指令指针，而 SPE 样本可以带数据地址与延迟属性。
+.SH "为什么用采样"
+.sp
+.RS 4
+与跟踪相比，采样把性能分析的规模削减到硬件更容易处理的程度。
+同一时刻只有一项被采样的操作在执行中。
+.RE
+.sp
+.RS 4
+可以得到精确的归因数据，包括：指令的完整 PC、数据的虚拟地址与物理地址。
+.RE
+.sp
+.RS 4
+可以关联指令与事件，例如 TLB 与缓存缺失。
+（数据来源指明命中的是哪个缓存，但其含义是实现定义的，
+因为不同实现的缓存配置可以不同。）
+.RE
+.sp
+不过，SPE 不提供任何调用图信息，它依赖统计方法。
+.SH "冲突"
+.sp
+若前一项被采样的操作尚未完成时又采样了一项操作，就发生冲突。
+新的样本被丢弃。冲突会影响数据的完整性，因此应设置采样率以避免冲突。
+.sp
+可以用 \fIsample_collision\fR PMU 事件确定丢失样本的数量。
+不过该计数基于过滤 \fI之前\fR的冲突。因此它不能作为“本可通过过滤但被丢弃”的样本的
+准确数目，只能作粗略参考。
+.SH "微体系结构采样的影响"
+.sp
+若某实现采样的是微操作而不是指令，就必须相应地对接出的采样结果加权。
+.sp
+例如，若某条指令 A 总是被译成两条微操作 A0 与 A1，它出现在样本总体中的概率就翻倍。
+.sp
+转换的粗略影响，以及（若适用）对推测执行操作的采样，可以从
+\fIsample_pop\fR 与 \fIinst_retired\fR PMU 事件估算。
+.SH "内核要求"
+.sp
+必须把 ARM_SPE_PMU 配置为以模块或静态方式编译。
+.sp
+视 CPU 型号不同，内核可能需要在关闭页表隔离（kpti=off）的情况下启动。
+若需要关闭 KPTI，会失败并给出控制台消息
+“profiling buffer inaccessible\&. Try passing \fIkpti=off\fR on the kernel command line”。
+.sp
+决定是否需要强制关闭 KPTI 的完整判据，见内核源码中的函数 unmap_kernel_at_el0()。
+常见的不需要关闭的情形：CPU 位于 kpti_safe_list 中，
+或是要求 FEAT_E0PD 的 Arm v8.5+。
+.sp
+SPE 中断还必须由固件描述。若模块已加载、KPTI 已关闭（或本不需要关闭），
+但 SPE PMU 仍未出现在 /sys/bus/event_source/devices/ 中，
+则可能是 SPE 中断未被 ACPI 或 DT 描述。这种情况下驱动不会打印任何警告。
+.SH "用 perf 命令行工具采集 SPE"
+.sp
+可以记录一次含 SPE 样本的会话：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e arm_spe// \-\- \&./mybench
+.fam
+.fi
+.if n .RE
+.sp
+采样周期由 \-c 选项设定；由于默认使用最小间隔，
+建议把它设得更高一些。该值写入 PMSIRR.INTERVAL。
+.SS "配置参数"
+.sp
+这些参数放在事件里的 // 之间，以逗号分隔。例如 \fI\-e arm_spe/load_filter=1,min_latency=10/\fR
+.sp
+.if n .RS 4
+.nf
+.fam C
+event_filter=<掩码> \- 对特定事件做逻辑与过滤（PMSEVFR） \- 见下方位域说明
+inv_event_filter=<掩码> \- 逻辑或，用于滤除特定事件（PMSNEVFR，FEAT_SPEv1p2） \- 见下方位域说明
+jitter=1            \- 用抖动避免采样时的共振（PMSIRR.RND）
+min_latency=<n>     \- 只采集延迟不低于该值的样本*（PMSLATFR）
+pa_enable=1         \- 采集加载/存储的物理地址（以及虚拟地址）（PMSCR.PA） \- 需要特权
+pct_enable=1        \- 采集物理时间戳而非虚拟时间戳（PMSCR.PCT） \- 需要特权
+ts_enable=1         \- 用通用定时器的值开启时间戳（PMSCR.TS）
+discard=1           \- 启用 SPE PMU 事件但不采集样本数据 \- 见“丢弃模式”
+                      （PMBLIMITR.FM = DISCARD）
+inv_data_src_filter=<掩码> \- 从 0\-63 个可能的数据来源中过滤的掩码
+                      （PMSDSFR，FEAT_SPE_FDS） \- 见“数据来源过滤”
+.fam
+.fi
+.if n .RE
+.sp
+* 这里的延迟指从该指令上开始采样那一刻起算的总延迟，而不只是执行延迟。
+.sp
+只有部分事件可以用 \fIevent_filter\fR 的位过滤。总过滤器是这些位的逻辑与，
+例如若置位了第 3 位与第 5 位，则只记录同时具有
+\fIL1D 缓存填充\fR 与 \fITLB 遍历\fR 的样本。
+实现 FEAT_SPEv1p2 时，还可以用 \fIinv_event_filter\fR 排除置位了其中任一（或）位的
+事件。例如在 \fIinv_event_filter\fR 中置位第 3 位与第 5 位，
+就会排除属于 L1D 缓存填充或 TLB 遍历的事件。
+若同一位在两个过滤器里都置位，样本是被包含还是被排除是不可预测的。
+event_filter 与 inv_event_filter 可用的过滤位如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+第 1 位      \- 指令已退休（即略去推测执行的指令）
+第 2 位      \- L1D 访问（FEAT_SPEv1p4）
+第 3 位      \- L1D 填充
+第 4 位      \- TLB 访问（FEAT_SPEv1p4）
+第 5 位      \- TLB 填充
+第 6 位      \- 未跳转事件（FEAT_SPEv1p2）
+第 7 位      \- 预测失败
+第 8 位      \- 末级缓存访问（FEAT_SPEv1p4）
+第 9 位      \- 末级缓存缺失（FEAT_SPEv1p4）
+第 10 位     \- 远程访问（FEAT_SPEv1p4）
+第 11 位     \- 非对齐访问（FEAT_SPEv1p1）
+第 12\-15 位 \- 实现定义的事件（若实现）
+第 17 位     \- 部分或空的 SME 或 SVE 谓词（FEAT_SPEv1p1）
+第 18 位     \- 空的 SME 或 SVE 谓词（FEAT_SPEv1p1）
+第 19 位     \- L2D 访问（FEAT_SPEv1p4）
+第 20 位     \- L2D 缺失（FEAT_SPEv1p4）
+第 21 位     \- 缓存数据被修改（FEAT_SPEv1p4）
+第 22 位     \- 最近被取指（FEAT_SPEv1p4）
+第 23 位     \- 数据被窥探（FEAT_SPEv1p4）
+第 24 位     \- 流式 SVE 模式事件（实现 FEAT_SPE_SME 时），
+            或实现定义事件 24（若实现，仅限低于 FEAT_SPEv1p4 的版本）
+第 25 位     \- 实现 FEAT_SPE_SME 时为 SMCU 或外部协处理器操作事件，
+            否则为实现定义事件 25（若实现，仅限低于 FEAT_SPEv1p4 的版本）
+第 26\-31 位 \- 实现定义的事件（仅限低于 FEAT_SPEv1p4 的版本）
+第 48\-63 位 \- 实现定义的事件（若实现）
+.fam
+.fi
+.if n .RE
+.sp
+对于“实现定义”的位，若确有实现，请参阅 CPU 的 TRM。
+.sp
+若所请求的过滤位需要尚未实现的 SPE 版本，驱动会拒绝该事件；
+但对尚未实现的 IMPDEF 位、或相关特性（如 SME）不存在时的过滤位，驱动不会拒绝。
+例如若未实现 FEAT_SPEv1p2，则按“未跳转事件”（第 6 位）过滤会被拒绝。
+.sp
+因此，只采样已退休的指令可以这样：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e arm_spe/event_filter=2/ \-\- \&./mybench
+.fam
+.fi
+.if n .RE
+.sp
+只采样预测失败的分支可以这样：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e arm_spe/event_filter=0x80/ \-\- \&./mybench
+.fam
+.fi
+.if n .RE
+.sp
+下列过滤器置位后，可用于选出符合任一种操作类型（或过滤）的样本。
+若只置位其中一个，则只采集该类型的样本：
+.sp
+.if n .RS 4
+.nf
+.fam C
+branch_filter=1     \- 采集分支（PMSFCR.B）
+load_filter=1       \- 采集加载（PMSFCR.LD）
+store_filter=1      \- 采集存储（PMSFCR.ST）
+.fam
+.fi
+.if n .RE
+.sp
+支持扩展过滤（FEAT_SPE_EFT）时，还可以选择 SIMD 与浮点指针操作：
+.sp
+.if n .RS 4
+.nf
+.fam C
+simd_filter=1       \- 采集 SIMD 的加载、存储与操作（PMSFCR.SIMD）
+float_filter=1      \- 采集浮点的加载、存储与操作（PMSFCR.FP）
+.fam
+.fi
+.if n .RE
+.sp
+支持扩展过滤（FEAT_SPE_EFT）时，可以用 _mask 字段把操作类型过滤改为“与”。
+例如设置 \fIstore_filter=1,simd_filter=1, store_filter_mask=1,simd_filter_mask=1\fR
+即可选出既是存储又是 SIMD 的样本。新增的掩码如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+branch_filter_mask=1  \- 把分支过滤行为从“或”改为“与”（PMSFCR.Bm）
+load_filter_mask=1    \- 把加载过滤行为从“或”改为“与”（PMSFCR.LDm）
+store_filter_mask=1   \- 把存储过滤行为从“或”改为“与”（PMSFCR.STm）
+simd_filter_mask=1    \- 把 SIMD 过滤行为从“或”改为“与”（PMSFCR.SIMDm）
+float_filter_mask=1   \- 把浮点过滤行为从“或”改为“与”（PMSFCR.FPm）
+.fam
+.fi
+.if n .RE
+.SS "查看数据"
+.sp
+默认情况下，perf report 与 perf script 会按 SPE 记录的属性/事件把样本分到不同的组。
+由于一条指令可以关联多个事件，这些组里的样本不一定互不重复。
+例如 perf report 会显示这样的组：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Available samples
+0 arm_spe//
+0 dummy:u
+21 l1d\-miss
+897 l1d\-access
+5 llc\-miss
+7 llc\-access
+2 tlb\-miss
+1K tlb\-access
+36 branch
+0 remote\-access
+900 memory
+1800 instructions
+.fam
+.fi
+.if n .RE
+.sp
+arm_spe// 与 dummy:u 事件属于实现细节，预期为空。
+.sp
+instructions 组包含未归入其它各组的全部唯一样本。只生成这一组可用 \-\-itrace=i1i。
+.sp
+1i（1 条指令间隔）表示不再进一步降采样。
+与指令间隔不同，这里的含义是每 n 个 SPE 样本生成一个样本。
+例如为每 100 个 SPE 样本生成默认的事件集合：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf report \-\-itrace==bxofmtMai100i
+.fam
+.fi
+.if n .RE
+.sp
+目前不支持其它周期类型，例如纳秒（ns）。
+.sp
+样本上还保存了内存访问细节，可以这样查看：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf report \-\-mem\-mode
+.fam
+.fi
+.if n .RE
+.sp
+SPE 样本中的延迟值保存在 Perf 样本的 \fIweight\fR 字段中，
+可在命令行上开启显示，从而在 perf script 与 report 的输出中显示。
+.SS "常见错误"
+.sp
+.RS 4
+“Cannot find PMU \(oqarm_spe\(cq\&. Missing kernel support?”（找不到 PMU，是否缺少内核支持？）
+.sp
+.if n .RS 4
+.nf
+.fam C
+模块未编译或未加载、KPTI 未关闭、中断未被固件描述，
+或运行在虚拟机中。见上文“内核要求”。
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+.RS 4
+“Arm SPE CONTEXT packets not found in the traces\&.”
+（跟踪数据中找不到 Arm SPE 上下文包。）
+.sp
+.if n .RS 4
+.nf
+.fam C
+采集上下文包需要 root 特权。但这些包只提高给内核样本分配 PID 的准确性。
+对用户空间采样可以忽略。
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+.RS 4
+perf.data 文件过大
+.sp
+.if n .RS 4
+.nf
+.fam C
+增大采样间隔（见上文）
+.fam
+.fi
+.if n .RE
+.RE
+.SS "PMU 事件"
+.sp
+SPE 有可在核心 PMU 上计数的事件，它们以 SAMPLE_ 为前缀，
+例如 SAMPLE_POP、SAMPLE_FEED、SAMPLE_COLLISION 与 SAMPLE_FEED_BR。
+.sp
+只有当 PMU 事件被打开的那个核心上同时运行着 SPE 事件时，这些事件才会计数，
+否则读数为 0。视事件的打开方式不同，有多种办法确保 PMU 事件与 SPE 事件一同被调度。
+例如把两个事件都按进程打开在同一进程上，
+不过这并不能保证上下文切换时 PMU 事件先被启用。
+因此更好的做法是把 PMU 事件作为系统范围事件打开，
+再在所关注的进程上打开 SPE。
+.SS "丢弃模式"
+.sp
+若支持丢弃模式（Armv8.6 起为可选），与 SPE 相关的（SAMPLE_* 等）核心 PMU 事件
+可以不带采集样本数据的开销。先用各种选项尽量少产生输出的方式运行一次
+系统范围（或所关注核心上）的 SPE 会话，然后运行 perf stat：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e arm_spe/discard/ \-a \-N \-B \-\-no\-bpf\-event \-o \- > /dev/null &
+perf stat \-e SAMPLE_FEED_LD
+.fam
+.fi
+.if n .RE
+.SS "数据来源过滤"
+.sp
+存在 FEAT_SPE_FDS 时，可以用 \fIinv_data_src_filter\fR 作为掩码，
+在可能的数据来源 ID（0\-63）的一个子集上过滤。
+数据来源的完整范围是 0\-65535，不过实践中不太可能用到。
+数据来源是实现定义的，映射关系请参阅 TRM。
+过滤器的第 N 位对应数据来源 N。过滤器是所有位的“或”，
+而所给的 inv_data_src_filter 值在写入 PMSDSFR_EL1 之前会被取反，
+因此置位的位排除该数据来源，清零的位包含该数据来源。
+所以默认值 0 等同于不过滤（包含全部数据来源）。
+.sp
+例如只包含数据来源 0 与 3，就清零第 0 位与第 3 位（0xFFFFFFFFFFFFFFF6）。
+.sp
+若把 \fIinv_data_src_filter\fR 设为 0xFFFFFFFFFFFFFFFF，则任何置位了数据来源的样本
+都被排除。
+.SH "相关命令"
+.sp
+\fBperf\-record\fP(1)、\fBperf\-script\fP(1)、\fBperf\-report\fP(1)、\fBperf\-inject\fP(1)
