@@ -1,0 +1,335 @@
+'\" t
+.ll 140
+.\"     Title: perf-dlfilter
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-DLFILTER" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-dlfilter \- 用动态加载的共享库文件过滤样本事件
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf script\fR [\-\-dlfilter 文件\&.so ] [ \-\-dlarg 参数 ]\&...
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+该选项用于通过动态加载的共享库文件提供的自定义过滤器来处理数据。
+参数可用 \-\-dlarg 传入，并在过滤器里通过 perf_dlfilter_fns\&.args() 取得。
+.sp
+若 \fI文件\&.so\fR 中不含 “/”，则在下列位置查找：
+当前目录；或本地编译安装时 perf 工具的可执行路径 ~/libexec/perf\-core/dlfilters
+（见 perf \-\-exec\-path）；或动态链接器的搜索路径。
+.SH "API"
+.sp
+过滤 API 由以下内容组成：
+.sp
+.if n .RS 4
+.nf
+.fam C
+#include <perf/perf_dlfilter\&.h>
+
+struct perf_dlfilter_fns perf_dlfilter_fns;
+
+int start(void **data, void *ctx);
+int stop(void *data, void *ctx);
+int filter_event(void *data, const struct perf_dlfilter_sample *sample, void *ctx);
+int filter_event_early(void *data, const struct perf_dlfilter_sample *sample, void *ctx);
+const char *filter_description(const char **long_description);
+.fam
+.fi
+.if n .RE
+.sp
+若实现了 \fIstart\fR，它会在最开始时被调用，早于任何 \fIfilter_event\fR 或
+\fIfilter_event_early\fR 调用。返回 0 表示成功，返回负的错误码表示失败。
+\fI*data\fR 可被赋值供其它函数使用。\fIctx\fR 是调用 perf_dlfilter_fns 所必需的，
+但在 \fIstart\fR 中调用时大部分 perf_dlfilter_fns 无效。
+.sp
+若实现了 \fIstop\fR，它会在最后被调用，晚于任何 \fIfilter_event\fR 或
+\fIfilter_event_early\fR 调用。返回 0 表示成功，返回负的错误码表示失败。
+\fIdata\fR 由 \fIstart\fR 设置。\fIctx\fR 是调用 perf_dlfilter_fns 所必需的，
+但在 \fIstop\fR 中调用时大部分 perf_dlfilter_fns 无效。
+.sp
+若实现了 \fIfilter_event\fR，它会为每个样本事件调用。
+返回 0 保留该样本事件，返回 1 过滤掉它，返回负的错误码表示失败。
+\fIdata\fR 由 \fIstart\fR 设置。\fIctx\fR 是调用 \fIperf_dlfilter_fns\fR 所必需的。
+.sp
+\fIfilter_event_early\fR 与 \fIfilter_event\fR 相同，只是它先于内部过滤被调用。
+.sp
+若实现了 \fIfilter_description\fR，它应返回过滤器的一行说明，并可选择返回更长的说明。
+.sp
+不要假定 \fIsample\fR 参数在 \fIfilter_event\fR 与 \fIfilter_event_early\fR 返回后仍然有效
+（可解引用）。
+.sp
+不要假定 struct perf_dlfilter_sample 中各指针所引用的数据在
+\fIfilter_event\fR 与 \fIfilter_event_early\fR 返回后仍然有效（可解引用）。
+.SS "perf_dlfilter_sample 结构"
+.sp
+\fIfilter_event\fR 与 \fIfilter_event_early\fR 会收到一个 perf_dlfilter_sample 结构，
+其中包含以下字段：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/*
+ * perf 样本事件信息（与 perf script 和 <linux/perf_event\&.h> 一致）
+ */
+struct perf_dlfilter_sample {
+        __u32 size; /* 本结构的长度（用于兼容性检查） */
+        __u16 ins_lat;          /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_WEIGHT_TYPE */
+        __u16 p_stage_cyc;      /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_WEIGHT_TYPE */
+        __u64 ip;
+        __s32 pid;
+        __s32 tid;
+        __u64 time;
+        __u64 addr;
+        __u64 id;
+        __u64 stream_id;
+        __u64 period;
+        __u64 weight;           /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_WEIGHT_TYPE */
+        __u64 transaction;      /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_TRANSACTION */
+        __u64 insn_cnt; /* 用于计算每周期指令数（IPC） */
+        __u64 cyc_cnt;          /* 用于计算每周期指令数（IPC） */
+        __s32 cpu;
+        __u32 flags;            /* 见上文 PERF_DLFILTER_FLAG_* */
+        __u64 data_src;         /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_DATA_SRC */
+        __u64 phys_addr;        /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_PHYS_ADDR */
+        __u64 data_page_size;   /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_DATA_PAGE_SIZE */
+        __u64 code_page_size;   /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_CODE_PAGE_SIZE */
+        __u64 cgroup;           /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_CGROUP */
+        __u8  cpumode;          /* 见 <linux/perf_event\&.h> 中的 CPUMODE_MASK 等 */
+        __u8  addr_correlates_sym; /* 为真表示可以调用 resolve_addr() */
+        __u16 misc;             /* 见 <linux/perf_event\&.h> 中的 perf_event_header */
+        __u32 raw_size;         /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_RAW */
+        const void *raw_data;   /* 见 <linux/perf_event\&.h> 中的 PERF_SAMPLE_RAW */
+        __u64 brstack_nr;       /* brstack 数组的元素个数 */
+        const struct perf_branch_entry *brstack; /* 见 <linux/perf_event\&.h> */
+        __u64 raw_callchain_nr; /* raw_callchain 数组的元素个数 */
+        const __u64 *raw_callchain; /* 见 <linux/perf_event\&.h> */
+        const char *event;
+        __s32 machine_pid;
+        __s32 vcpu;
+};
+.fam
+.fi
+.if n .RE
+.sp
+注意：\fImachine_pid\fR 与 \fIvcpu\fR 不是最初的成员，而是后来一起加入的。
+运行时可用 \fIsize\fR 判断它们是否存在。
+若编译时它们已存在，则会定义 PERF_DLFILTER_HAS_MACHINE_PID。例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+#include <perf/perf_dlfilter\&.h>
+#include <stddef\&.h>
+#include <stdbool\&.h>
+
+static inline bool have_machine_pid(const struct perf_dlfilter_sample *sample)
+{
+#ifdef PERF_DLFILTER_HAS_MACHINE_PID
+        return sample\->size >= offsetof(struct perf_dlfilter_sample, vcpu) + sizeof(sample\->vcpu);
+#else
+        return false;
+#endif
+}
+.fam
+.fi
+.if n .RE
+.SS "perf_dlfilter_fns 结构"
+.sp
+加载文件时会往 \fIperf_dlfilter_fns\fR 结构中填入函数指针。
+这些函数可由 \fIfilter_event\fR 或 \fIfilter_event_early\fR 调用。
+.sp
+.if n .RS 4
+.nf
+.fam C
+struct perf_dlfilter_fns {
+        const struct perf_dlfilter_al *(*resolve_ip)(void *ctx);
+        const struct perf_dlfilter_al *(*resolve_addr)(void *ctx);
+        char **(*args)(void *ctx, int *dlargc);
+        __s32 (*resolve_address)(void *ctx, __u64 address, struct perf_dlfilter_al *al);
+        const __u8 *(*insn)(void *ctx, __u32 *length);
+        const char *(*srcline)(void *ctx, __u32 *line_number);
+        struct perf_event_attr *(*attr)(void *ctx);
+        __s32 (*object_code)(void *ctx, __u64 ip, void *buf, __u32 len);
+        void (*al_cleanup)(void *ctx, struct perf_dlfilter_al *al);
+        void *(*reserved[119])(void *);
+};
+.fam
+.fi
+.if n .RE
+.sp
+\fIresolve_ip\fR 返回 ip 的相关信息。
+.sp
+\fIresolve_addr\fR 返回 addr 的相关信息（仅在 addr_correlates_sym 为真时）。
+.sp
+\fIargs\fR 返回 \-\-dlarg 选项传入的参数。
+.sp
+\fIresolve_address\fR 提供 \fIaddress\fR 的相关信息。调用前必须设置 al\->size。
+成功返回 0，否则返回 \-1。\fIal\fR 的数据不再需要时应调用 al_cleanup()
+（若存在，见下文）。
+.sp
+\fIinsn\fR 返回指令字节与长度。
+.sp
+\fIsrcline\fR 返回源文件名与行号。
+.sp
+\fIattr\fR 返回 perf_event_attr，见 <linux/perf_event\&.h>。
+.sp
+\fIobject_code\fR 读取目标代码，返回读到的字节数。
+.sp
+调用 resolve_address() 之后必须调用 \fIal_cleanup\fR
+（若存在，即需检查 perf_dlfilter_fns\&.al_cleanup != NULL），以释放相关资源。
+.sp
+不要假定经 perf_dlfilter_fns 取得的指针在 \fIfilter_event\fR 与
+\fIfilter_event_early\fR 返回后仍然有效（可解引用）。
+.SS "perf_dlfilter_al 结构"
+.sp
+\fIperf_dlfilter_al\fR 结构包含某个地址的信息。
+.sp
+.if n .RS 4
+.nf
+.fam C
+/*
+ * 地址位置信息（与 perf script 一致）
+ */
+struct perf_dlfilter_al {
+        __u32 size; /* 本结构的长度（用于兼容性检查） */
+        __u32 symoff;
+        const char *sym;
+        __u64 addr; /* 映射地址（来自 dso） */
+        __u64 sym_start;
+        __u64 sym_end;
+        const char *dso;
+        __u8  sym_binding; /* STB_LOCAL、STB_GLOBAL 或 STB_WEAK，见 <elf\&.h> */
+        __u8  is_64_bit; /* 仅当 dso 非 NULL 时有效 */
+        __u8  is_kernel_ip; /* 在内核空间时为真 */
+        __u32 buildid_size;
+        __u8 *buildid;
+        /* 以下成员仅由 resolve_ip() 填充 */
+        __u8 filtered; /* 为真表示该样本事件会被过滤掉 */
+        const char *comm;
+        void *priv; /* 私有数据。不要修改 */
+};
+.fam
+.fi
+.if n .RE
+.sp
+不要假定 struct perf_dlfilter_al 中各指针所引用的数据在 \fIfilter_event\fR 与
+\fIfilter_event_early\fR 返回后仍然有效（可解引用）。
+.SS "perf_dlfilter_sample 的 flags"
+.sp
+\fIperf_dlfilter_sample\fR 的 \fIflags\fR 成员对应 perf script 的 flags 字段。
+各二进制位含义如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/* perf_dlfilter_sample 的 flags 定义 */
+enum {
+        PERF_DLFILTER_FLAG_BRANCH       = 1ULL << 0,
+        PERF_DLFILTER_FLAG_CALL         = 1ULL << 1,
+        PERF_DLFILTER_FLAG_RETURN       = 1ULL << 2,
+        PERF_DLFILTER_FLAG_CONDITIONAL  = 1ULL << 3,
+        PERF_DLFILTER_FLAG_SYSCALLRET   = 1ULL << 4,
+        PERF_DLFILTER_FLAG_ASYNC        = 1ULL << 5,
+        PERF_DLFILTER_FLAG_INTERRUPT    = 1ULL << 6,
+        PERF_DLFILTER_FLAG_TX_ABORT     = 1ULL << 7,
+        PERF_DLFILTER_FLAG_TRACE_BEGIN  = 1ULL << 8,
+        PERF_DLFILTER_FLAG_TRACE_END    = 1ULL << 9,
+        PERF_DLFILTER_FLAG_IN_TX        = 1ULL << 10,
+        PERF_DLFILTER_FLAG_VMENTRY      = 1ULL << 11,
+        PERF_DLFILTER_FLAG_VMEXIT       = 1ULL << 12,
+};
+.fam
+.fi
+.if n .RE
+.SH "示例"
+.sp
+只保留从 “foo” 到 “bar” 的分支，其余全部过滤掉：
+.sp
+.if n .RS 4
+.nf
+.fam C
+#include <perf/perf_dlfilter\&.h>
+#include <string\&.h>
+
+struct perf_dlfilter_fns perf_dlfilter_fns;
+
+int filter_event(void *data, const struct perf_dlfilter_sample *sample, void *ctx)
+{
+        const struct perf_dlfilter_al *al;
+        const struct perf_dlfilter_al *addr_al;
+
+        if (!sample\->ip || !sample\->addr_correlates_sym)
+                return 1;
+
+        al = perf_dlfilter_fns\&.resolve_ip(ctx);
+        if (!al || !al\->sym || strcmp(al\->sym, "foo"))
+                return 1;
+
+        addr_al = perf_dlfilter_fns\&.resolve_addr(ctx);
+        if (!addr_al || !addr_al\->sym || strcmp(addr_al\->sym, "bar"))
+                return 1;
+
+        return 0;
+}
+.fam
+.fi
+.if n .RE
+.sp
+编译共享库时，假定 perf 已为本地用户安装，即 perf_dlfilter\&.h 位于 ~/include/perf：
+.sp
+.if n .RS 4
+.nf
+.fam C
+gcc \-c \-I ~/include \-fpic dlfilter\-example\&.c
+gcc \-shared \-o dlfilter\-example\&.so dlfilter\-example\&.o
+.fam
+.fi
+.if n .RE
+.sp
+在 perf script 中使用该过滤器：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-dlfilter dlfilter\-example\&.so
+.fam
+.fi
+.if n .RE
+.SH "注意事项"
+.sp
+dlfilter 的 \&.so 文件会依赖共享库。这些共享库变化后可能需要重新编译 \&.so。
+此外，若 \&.so 所用共享库的版本与 perf 所用版本不同，也可能出现意外结果。
+版本可用 ldd 命令检查。
+.SH "相关命令"
+.sp
+\fBperf\-script\fP(1)
