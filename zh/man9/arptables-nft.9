@@ -1,0 +1,265 @@
+.ll 140
+.TH ARPTABLES-NFT "9" "March 2019" "iptables 1.8.11" "系统管理命令"
+.\"
+.\" Man page originally written by Jochen Friedrich <jochen@scram.de>,
+.\" maintained by Bart De Schuymer.
+.\" It is based on the iptables man page.
+.\"
+.\" Iptables page by Herve Eychenne March 2000.
+.\"
+.\"     This program is free software; you can redistribute it and/or modify
+.\"     it under the terms of the GNU General Public License as published by
+.\"     the Free Software Foundation; either version 2 of the License, or
+.\"     (at your option) any later version.
+.\"
+.\"     This program is distributed in the hope that it will be useful,
+.\"     but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\"     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+.\"     GNU General Public License for more details.
+.\"
+.\"     You should have received a copy of the GNU General Public License
+.\"     along with this program; if not, write to the Free Software
+.\"     Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+.\"
+.\"
+.SH "名称"
+arptables-nft \- ARP 表管理工具（基于 nft）
+.SH "概要"
+\fBarptables\fP [\fB\-t\fP \fI表\fP] {\fB\-A|\-D\fP} \fI链\fP
+\fI规则说明\fP [\fI选项...\fP]
+.PP
+\fBarptables\fP [\fB\-t\fP \fI表\fP] \fB\-I\fP \fI链\fP [\fI规则号\fP]
+\fI规则说明\fP
+.PP
+\fBarptables\fP [\fB\-t\fP \fI表\fP] \fB\-R\fP \fI链\fP \fI规则号\fP
+\fI规则说明\fP
+.PP
+\fBarptables\fP [\fB\-t\fP \fI表\fP] \fB\-D\fP \fI链\fP \fI规则号\fP
+.PP
+\fBarptables\fP [\fB\-t\fP \fI表\fP] {\fB\-F\fP|\fB\-L\fP|\fB\-Z\fP}
+[\fI链\fP [\fI规则号\fP]] [\fI选项...\fP]
+.PP
+\fBarptables\fP [\fB\-t\fP \fI表\fP] \fB\-N\fP \fI链\fP
+.PP
+\fBarptables\fP [\fB\-t\fP \fI表\fP] \fB\-X\fP [\fI链\fP]
+.PP
+\fBarptables\fP [\fB\-t\fP \fI表\fP] \fB\-P\fP \fI链\fP \fI策略\fP
+.PP
+\fBarptables\fP [\fB\-t\fP \fI表\fP] \fB\-E\fP \fI旧链名\fP
+\fI新链名\fP
+.PP
+规则说明 := [匹配...] [目标]
+.PP
+匹配 := \fB\-m\fP \fI匹配名\fP [该匹配的选项]
+.PP
+目标 := \fB\-j\fP \fI目标名\fP [该目标的选项]
+.SH "描述"
+\fBarptables\fP 是一个用户空间工具，用于建立和维护 Linux 内核中的
+ARP 规则表。这些规则会检查它们所见到的 ARP 帧。\fBarptables\fP
+与 \fBiptables\fP 用户空间工具类似，但 \fBarptables\fP 更简单一些。
+.SS "链"
+内核表用于把功能划分到不同的规则集合中。每个规则集合称为一条链。
+每条链是一串有序的规则，用于匹配 ARP 帧。若某条规则匹配了
+ARP 帧，则由处理说明决定如何处理该帧。处理说明称为“目标”。
+不过，若该帧不匹配链中的当前规则，则继续检查链中的下一条规则，
+依此类推。用户可以创建新的（用户自定义）链，用作某条规则的“目标”。
+.SS "目标"
+一条防火墙规则规定了 ARP 帧的匹配条件与一个称为目标的帧处理说明。
+当帧匹配某条规则时，内核下一步的动作由目标决定。目标可以取以下值
+之一：\fIACCEPT\fR、\fIDROP\fR、\fICONTINUE\fR、\fIRETURN\fR、
+某个“扩展”（见下文）或一条用户自定义链。
+.PP
+\fIACCEPT\fR 表示放行该帧。\fIDROP\fR 表示把帧丢弃。
+\fICONTINUE\fR 表示继续检查下一条规则。这可用于统计有多少帧经过了
+链中的某个位置，或记录这些帧。\fIRETURN\fR 表示停止遍历本链，
+并回到先前（调用）链的下一条规则继续。扩展目标请参阅本手册页的
+“目标扩展”一节。
+.SS "表"
+Linux 内核中只有一张 ARP 表，即 \fBfilter\fR 表。arptables 命令
+可以省略 \&'\-t filter\&' 参数。若使用 \-t 参数，它必须是
+arptables 命令行上的第一个参数。
+.TP
+\fB\-t\fR, \fB\-\-table\fR
+\fBfilter\fR 是唯一的一张表，包含两条内置链：\fBINPUT\fR
+（发往本机的帧）与 \fBOUTPUT\fR（本机产生的帧）。
+.SH "ARPTABLES 命令行参数"
+arptables 命令行的第一个参数之后，其余参数可分为几组：命令、
+其他命令、规则说明、匹配扩展与观察者扩展。
+.SS "命令"
+arptables 命令参数指定要对 \-t 参数所定义的表执行的操作。若不用
+\-t 参数指定表，则命令作用于默认的 filter 表。除 \fB\-Z\fR 命令外，
+命令行上一次只能使用一个命令。
+.TP
+\fB\-A\fR, \fB\-\-append\fR
+在所选链的末尾追加一条规则。
+.TP
+\fB\-D\fR, \fB\-\-delete\fR
+从所选链中删除指定的规则。该命令有两种用法。第一种是指定要删除的
+规则号区间，语法为 start_nr[:end_nr]。允许使用负数，有关负数的
+详细说明见 \-I 命令。第二种用法是按添加时所用的形式，给出完整的
+规则说明。
+.TP
+\fB\-I\fR, \fB\-\-insert\fR
+把指定的规则按给定的规则号插入所选链。若当前规则数为 N，则指定的
+编号可以介于 \-N 与 N+1 之间。对于正数 i，i 与 i\-N\-1 表示链中
+同一个插入位置。编号 0 表示链中最后一条规则之后的位置，因此使用
+该编号等价于使用 \-A 命令。
+.TP
+\fB\-R\fR, \fB\-\-replace\fR
+替换所选链中指定规则号处的规则。若当前规则数为 N，则指定的编号
+可以介于 1 与 N 之间。i 表示链中要被替换的位置。
+.TP
+\fB\-P\fR, \fB\-\-policy\fR
+把链的策略设为给定的目标。策略可以是 \fBACCEPT\fR、\fBDROP\fR
+或 \fBRETURN\fR。
+.TP
+\fB\-F\fR, \fB\-\-flush\fR
+清空所选链。若未选择链，则清空全部链。不过，清空链不会改变链的
+策略。
+.TP
+\fB\-Z\fR, \fB\-\-zero\fR
+把所选链的计数器清零。若未选择链，则全部计数器清零。\fB\-Z\fR
+命令可以与 \fB\-L\fR 命令配合使用。当 \fB\-Z\fR 与 \fB\-L\fR
+以这种方式同时使用时，规则计数器会先打印到屏幕上，然后再清零。
+.TP
+\fB\-L\fR, \fB\-\-list\fR
+列出所选链中的全部规则。若未选择链，则列出全部链。
+.TP
+\fB\-N\fR, \fB\-\-new\-chain\fR
+按给定名称创建一条新的用户自定义链。用户自定义链的数量不限。
+用户自定义链名的最大长度为 31 个字符。
+.TP
+\fB\-X\fR, \fB\-\-delete\-chain\fR
+删除指定的用户自定义链。被删除的链不能有任何残留引用，否则
+\fBarptables\fP 会拒绝删除。若未指定链，则删除全部未被引用的
+用户自定义链。
+.TP
+\fB\-E\fR, \fB\-\-rename\-chain\fR
+把指定的链重命名为新名称。除了重命名用户自定义链之外，你也可以把
+标准链名改成合自己口味的名字。例如，若你更喜欢 PREBRIDGING 而不是
+PREROUTING，就可以用 \-E 命令重命名 PREROUTING 链。若你确实
+重命名了某个标准的 \fBarptables\fP 链名，在 \fBarptables\fP
+邮件列表提问时务必说明这一情况。明智的做法是在帖子中使用标准名称。
+以这种方式重命名标准的 \fBarptables\fP 链，不会影响
+\fBarptables\fP 内核表的结构或功能。
+.SS "其他命令"
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示 arptables 用户空间程序的版本。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+给出命令语法的简要说明。
+.TP
+\fB\-j\fR, \fB\-\-jump\fR \fI目标\fP
+规则的目标。可以取以下值之一：\fBACCEPT\fR、\fBDROP\fR、
+\fBCONTINUE\fR、\fBRETURN\fR、某个目标扩展（见“目标扩展”）或
+一条用户自定义链名。
+.TP
+\fB\-c\fR, \fB\-\-set\-counters\fR \fI包数\fR \fI字节数\fR
+使管理员能在 \fBINSERT\fR、\fBAPPEND\fR、\fBREPLACE\fR 操作中
+初始化规则的包计数器与字节计数器。
+.SS "规则说明"
+以下命令行参数构成一条规则说明（用于 add 与 delete 命令）。
+说明前的 \&'!\&' 选项表示对该说明的检验取反。除这些标准规则说明外，
+还有一些其他值得注意的命令行参数。
+.TP
+\fB\-s\fR, \fB\-\-source\-ip\fR [!] \fI地址\fP[/\fI掩码\fP]
+源 IP 说明。
+.TP
+\fB\-d\fR, \fB\-\-destination\-ip\fR [!] \fI地址\fP[/\fI掩码\fP]
+目标 IP 说明。
+.TP
+\fB\-\-source\-mac\fR [!] \fI地址\fP[/\fI掩码\fP]
+源 MAC 地址。掩码与地址都写成 6 个以冒号分隔的十六进制数。
+.TP
+\fB\-\-destination\-mac\fR [!] \fI地址\fP[/\fI掩码\fP]
+目标 MAC 地址。掩码与地址都写成 6 个以冒号分隔的十六进制数。
+.TP
+\fB\-i\fR, \fB\-\-in\-interface\fR [!] \fI名称\fP
+接收帧的接口（用于 \fBINPUT\fR 链）。\fB\-\-in\-if\fR 标志是该
+选项的别名。
+.TP
+\fB\-o\fR, \fB\-\-out\-interface\fR [!] \fI名称\fP
+帧将要发出的接口（用于 \fBOUTPUT\fR 链）。\fB\-\-out\-if\fR 标志
+是该选项的别名。
+.TP
+\fB\-l\fR, \fB\-\-h\-length\fR \fI长度\fP[/\fI掩码\fP]
+硬件长度（字节数）。
+.TP
+\fB\-\-opcode\fR \fI代码\fP[/\fI掩码\fP]
+操作码（2 字节）。可用值如下：
+.br
+\fB1\fR = Request
+.br
+\fB2\fR = Reply
+.br
+\fB3\fR = Request_Reverse
+.br
+\fB4\fR = Reply_Reverse
+.br
+\fB5\fR = DRARP_Request
+.br
+\fB6\fR = DRARP_Reply
+.br
+\fB7\fR = DRARP_Error
+.br
+\fB8\fR = InARP_Request
+.br
+\fB9\fR = ARP_NAK
+.TP
+\fB\-\-h\-type\fR \fI类型\fP[/\fI掩码\fP]
+硬件类型（2 字节，十六进制）。可用值如下：\fB1\fR = Ethernet。
+.TP
+\fB\-\-proto\-type\fR \fI类型\fP[/\fI掩码\fP]
+协议类型（2 字节）。可用值如下：\fB0x800\fR = IPv4。
+.SS "目标扩展"
+\fBarptables\fP 的扩展已预编译进用户空间工具，因此不需要像
+\fBiptables\fR 那样用 \-m 选项显式加载它们。不过，这些扩展所涉及
+的功能由辅助内核模块支持。
+.SS mangle
+.TP
+\fB\-\-mangle\-ip\-s\fR \fIIP 地址\fP
+把源 IP 地址改写为给定的值。
+.TP
+\fB\-\-mangle\-ip\-d\fR \fIIP 地址\fP
+把目标 IP 地址改写为给定的值。
+.TP
+\fB\-\-mangle\-mac\-s\fR \fIMAC 地址\fP
+把源 MAC 地址改写为给定的值。
+.TP
+\fB\-\-mangle\-mac\-d\fR \fIMAC 地址\fP
+把目标 MAC 地址改写为给定的值。
+.TP
+\fB\-\-mangle\-target\fR \fI目标\fP
+ARP 改写操作的目标（\fBDROP\fR、\fBCONTINUE\fR 或 \fBACCEPT\fR
+\(em 默认为 \fBACCEPT\fR）。
+.SS CLASSIFY
+该模块允许设置 skb\->priority 的值（从而把包分类到特定的 CBQ
+类别中）。
+.TP
+\fB\-\-set\-class\fR \fImajor:minor\fP
+设置主类别与次类别的值。这些值始终按十六进制解释，即使没有给出
+0x 前缀也是如此。
+.SS MARK
+该模块允许设置 skb\->mark 的值（从而按 u32 中的标记对包分类）。
+.TP
+\fB\-\-set\-mark\fR \fI标记\fP
+设置标记值。这些值始终按十六进制解释，即使没有给出 0x 前缀也是
+如此。
+.TP
+\fB\-\-and\-mark\fR \fI标记\fP
+把标记与给定位做二进制 AND 运算。
+.TP
+\fB\-\-or\-mark\fR \fI标记\fP
+把标记与给定位做二进制 OR 运算。
+.SH "注释"
+在基于 nft 的这一版 \fBarptables\fP 中，尚未实现对 \fBFORWARD\fR
+链的支持。由于 ARP 包只由 Linux 网桥“转发”，同样的效果可以用
+\fBebtables\fR 中的 \fBFORWARD\fR 链实现。
+.SH "邮件列表"
+见 http://netfilter.org/mailinglists.html
+.SH "参见"
+\fBxtables\-nft\fR(8), \fBiptables\fR(8), \fBebtables\fR(8),
+\fBip\fR(8)
+.PP
+见 https://wiki.nftables.org
