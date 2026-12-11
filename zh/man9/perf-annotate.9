@@ -1,0 +1,348 @@
+'\" t
+.ll 140
+.\"     Title: perf-annotate
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF-ANNOTATE" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf annotate \- 读取 perf\&.data（由 perf record 生成）并显示带标注的代码
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+\fIperf annotate\fP [\-i <文件> | \-\-input=文件] [符号名]
+.fi
+.if n .RE
+.SH "描述"
+.sp
+本子命令读取输入文件，显示代码的带标注版本。
+若目标文件含有调试符号，源码会与汇编代码并列显示。
+.sp
+若目标文件中没有调试信息，则只显示带标注的汇编。
+.SH "选项"
+.sp
+\fB\-i\fP, \fB\-\-input=<文件>\fP
+.RS 4
+输入文件名。（默认为 perf\&.data，除非标准输入是 fifo。）
+.RE
+.sp
+\fB\-d\fP, \fB\-\-dsos=<dso[,dso...]>\fP
+.RS 4
+只考虑这些 DSO 中的符号。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-symbol=<符号>\fP
+.RS 4
+要标注的符号。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-force\fP
+.RS 4
+不做归属校验。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+输出更详细的信息（显示符号地址等）。
+.RE
+.sp
+\fB\-q\fP, \fB\-\-quiet\fP
+.RS 4
+不显示任何警告或消息（压制 \fB\-v\fP）。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-show\-nr\-samples\fP
+.RS 4
+显示每个符号的采样数量。
+.RE
+.sp
+\fB\-D\fP, \fB\-\-dump\-raw\-trace\fP
+.RS 4
+以 ASCII 形式转储原始跟踪数据。
+.RE
+.sp
+\fB\-k\fP, \fB\-\-vmlinux=<文件>\fP
+.RS 4
+vmlinux 的路径。
+.RE
+.sp
+\fB\-\-ignore\-vmlinux\fP
+.RS 4
+忽略 vmlinux 文件。
+.RE
+.sp
+\fB\-\-itrace\fP
+.RS 4
+解码指令跟踪数据的选项。可用的有：
+.sp
+.if n .RS 4
+.nf
+i       合成 instructions 事件
+y       合成 cycles 事件
+b       合成 branches 事件
+c       合成 branches 事件（仅调用）
+r       合成 branches 事件（仅返回）
+x       合成 transactions 事件
+w       合成 ptwrite 事件
+p       合成 power 事件（含 Intel PT 的 PSB 事件）
+o       合成因使用 aux\-output 而记录的其它事件
+        （参见 perf record）
+I       合成中断或类似的（异步）事件
+        （例如 Intel PT Event Trace）
+e       合成 error 事件
+d       创建调试日志
+f       合成一级缓存事件
+m       合成末级缓存事件
+M       合成内存事件
+t       合成 TLB 事件
+a       合成远程访问事件
+g       合成调用链（与 i 或 x 同用）
+G       在已有事件记录上合成调用链
+l       合成最后分支记录（与 i 或 x 同用）
+L       在已有事件记录上合成最后分支记录
+s       跳过开头若干事件
+q       更快（较不详细）的解码
+A       近似 IPC
+Z       尽量忽略时间戳（所谓“无时间”解码）
+T       用时间戳跟踪数据作为内核时间
+.fi
+.if n .RE
+.sp
+默认为全部事件，即等同于 \-\-itrace=iybxwpe，
+但 perf script 中为 \-\-itrace=ce。
+.sp
+此外，instructions 事件的周期（默认为 100000，perf script 中为 1）可按下列单位指定：
+.sp
+.if n .RS 4
+.nf
+i       instructions
+t       ticks
+ms      毫秒
+us      微秒
+ns      纳秒（默认）
+.fi
+.if n .RE
+.sp
+也可为 instructions 或 transactions 事件指定调用链长度（默认为 16，最大 1024）。
+.sp
+也可为 instructions 或 transactions 事件指定最后分支记录条数（默认为 64，最大 1024）。
+.sp
+与选项 g 和 l 类似，选项 G 和 L 也可指定长度。
+在 x86 上注意：若数据是用大 PEBS 记录的，G 与 L 效果不好。
+详情见 \fBperf\-intel\-pt\fP(1) 手册页。
+.sp
+也可以跳过开头生成的各类事件
+（instructions、branches、transactions、ptwrite、power）。
+这在想忽略初始化代码时有用。
+.sp
+.if n .RS 4
+.nf
+\-\-itrace=i0nss1000000
+.fi
+.if n .RE
+.sp
+会跳过开头一百万个指令。
+.sp
+\*(Aqe\*(Aq 选项之后可跟标志，用来决定报告或不报告哪些错误。
+每个标志前须加 \*(Aq+\*(Aq 或 \*(Aq\-\*(Aq。标志有：
+.sp
+.if n .RS 4
+.nf
+        o       缓冲区溢出
+        l       跟踪数据丢失
+.fi
+.if n .RE
+.sp
+若支持，\*(Aqd\*(Aq 选项之后可跟标志，用来决定记录或不记录哪些调试消息。
+每个标志前须加 \*(Aq+\*(Aq 或 \*(Aq\-\*(Aq。标志有：
+.sp
+.if n .RS 4
+.nf
+        a       全部 perf 事件
+        e       只在出错时输出（长度可配置，见 perf\-config(1)）
+        o       输出到标准输出
+.fi
+.if n .RE
+.sp
+若支持，\*(Aqq\*(Aq 选项可重复给出，以增强效果。
+.sp
+若想完全禁用解码，使用 \-\-no\-itrace。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-modules\fP
+.RS 4
+加载模块符号。警告：只可与 \fB\-k\fP 及活动内核一起使用。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-print\-line\fP
+.RS 4
+打印匹配的源码行（可能较慢）。
+.RE
+.sp
+\fB\-P\fP, \fB\-\-full\-paths\fP
+.RS 4
+不缩短所显示的路径名。
+.RE
+.sp
+\fB\-\-stdio\fP
+.RS 4
+使用 stdio 界面。
+.RE
+.sp
+\fB\-\-stdio2\fP
+.RS 4
+使用 stdio2 界面，非交互，采用 TUI 的排版。
+.RE
+.sp
+\fB\-\-stdio\-color=<模式>\fP
+.RS 4
+\fIalways\fP、\fInever\fP 或 \fIauto\fP，
+在 "color\&.ui" 与 \&.perfconfig 之外，再从命令行配置彩色输出。
+用 \fI\-\-stdio\-color always\fP 时即使重定向到管道或文件也生成颜色。
+只用 \fI\-\-stdio\-color\fP 等同于用 \fIalways\fP。
+.RE
+.sp
+\fB\-\-tui\fP
+.RS 4
+使用 TUI 界面。使用 \-\-tui 需要 tty；
+若没有 tty（例如管道给其它命令），则改用 stdio 界面。
+该界面启动时把采样最多的那一行居中，TAB/UNTAB 在采样最多的几行之间循环。
+.RE
+.sp
+\fB\-\-gtk\fP
+.RS 4
+使用 GTK 界面。
+.RE
+.sp
+\fB\-C\fP, \fB\-\-cpu=<CPU>\fP
+.RS 4
+只报告所列 CPU 的采样。多个 CPU 可用逗号分隔且不带空格：0,1。
+CPU 范围用 \- 指定：0\-2。默认为报告所有 CPU 的采样。
+.RE
+.sp
+\fB\-\-asm\-raw\fP
+.RS 4
+显示汇编指令的原始指令编码。
+.RE
+.sp
+\fB\-\-show\-total\-period\fP
+.RS 4
+显示一列周期总和的统计。
+.RE
+.sp
+\fB\-\-source\fP
+.RS 4
+把源码与汇编代码交错显示。默认启用，用 \-\-no\-source 禁用。
+.RE
+.sp
+\fB\-\-symfs=<目录>\fP
+.RS 4
+在这一目录下查找带符号的文件。
+.RE
+.sp
+\fB\-M\fP, \fB\-\-disassembler\-style=\fP
+.RS 4
+设置 objdump 的反汇编风格。
+.RE
+.sp
+\fB\-\-addr2line=<路径>\fP
+.RS 4
+addr2line 二进制的路径。
+.RE
+.sp
+\fB\-\-objdump=<路径>\fP
+.RS 4
+objdump 二进制的路径。
+.RE
+.sp
+\fB\-\-prefix=PREFIX\fP, \fB\-\-prefix\-strip=N\fP
+.RS 4
+去掉可执行文件中源码文件路径名的前 N 段，并加上 PREFIX。
+这使在文件系统布局不同的系统上编译的源码也能显示。
+.RE
+.sp
+\fB\-\-skip\-missing\fP
+.RS 4
+跳过无法标注的符号。
+.RE
+.sp
+\fB\-\-group\fP
+.RS 4
+把事件组信息一起显示。
+.RE
+.sp
+\fB\-\-demangle\fP
+.RS 4
+把符号名还原（demangle）为人类可读的形式。默认启用，用 \-\-no\-demangle 禁用。
+.RE
+.sp
+\fB\-\-demangle\-kernel\fP
+.RS 4
+把内核符号名还原为人类可读的形式（用于 C++ 内核）。
+.RE
+.sp
+\fB\-\-percent\-type\fP
+.RS 4
+从下列取值中设置标注百分比的类型：global\-period、local\-period、
+global\-hits、local\-hits。
+.sp
+local/global 关键字决定百分比是在函数范围内（local）计算，
+还是在全部数据范围内（global）计算。
+period/hits 关键字决定百分比所基于的基准——
+是采样的周期数还是采样的次数（hits）。
+.RE
+.sp
+\fB\-\-percent\-limit\fP
+.RS 4
+在 stdio 或 stdio2 下不显示开销低于该百分比的函数（默认：0）。
+注意这关乎显示哪些函数，与函数内部的行无关。
+.RE
+.sp
+\fB\-\-data\-type[=TYPE_NAME]\fP
+.RS 4
+显示数据类型标注而不是代码。它借助 DWARF 调试信息推断采样的数据类型
+（前提是这些采样来自访存指令）。它可以带一个可选的数据类型名作参数；
+此时只显示该类型的标注，否则显示它找到的所有数据类型。
+.RE
+.sp
+\fB\-\-type\-stat\fP
+.RS 4
+显示数据类型标注的统计。
+.RE
+.sp
+\fB\-\-skip\-empty\fP
+.RS 4
+不显示空（或占位）事件。
+.RE
+.sp
+\fB\-\-code\-with\-type\fP
+.RS 4
+在代码标注中显示数据类型信息（仅限访存指令）。
+.RE
+.SH "相关命令"
+.sp
+\fBperf\-record\fP(1)、\fBperf\-report\fP(1)
