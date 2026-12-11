@@ -1,0 +1,123 @@
+.ll 140
+.TH WCURL "9" "2026-03-09" "wcurl" "网络工具"
+.SH "名称"
+wcurl \- curl 的简单包装工具，可方便地下载文件
+.SH "概述"
+\fBwcurl <URL>...\fP
+.PP
+\fBwcurl [\--curl\-options <CURL_OPTIONS>]... [\--dry\-run] [\--no\-decode\-filename] [\-o|\-O|\--output <PATH>] [\--] <URL>...\fP
+.PP
+\fBwcurl [\--curl\-options=<CURL_OPTIONS>]... [\--dry\-run] [\--no\-decode\-filename] [\--output=<PATH>] [\--] <URL>...\fP
+.PP
+\fBwcurl \-V|\--version\fP
+.PP
+\fBwcurl \-h|\--help\fP
+.SH "描述"
+\fBwcurl\fP 是 curl 的一个简单包装工具，
+让你无需记住任何参数，即可使用 curl 下载文件。
+.PP
+只需把要下载的 URL 列表传给 \fBwcurl\fP，
+它就会选用合理的默认设置。
+.PP
+如需更复杂的功能，可以通过 \fB\--curl\-options\fP 选项
+传入 curl 支持的任意参数。不过要注意，
+如果你的使用场景不在 \fBwcurl\fP 的覆盖范围内，
+你很可能应该直接使用 curl。
+.PP
+默认情况下，\fBwcurl\fP 会：
+.IP "*"
+对 URL 中的空白字符做百分号编码；
+.IP "*"
+并行下载多个 URL（当已安装的 curl 版本 \>= 7.66.0 时，使用 \--parallel）；
+.IP "*"
+对同一「协议 + 主机名 + 端口号」目标最多使用 5 条并行连接
+（当已安装的 curl 版本 \>= 8.16.0 时，使用 \--parallel\-max\-host）；
+.IP "*"
+跟随重定向；
+.IP "*"
+自动选定输出文件名；
+.IP "*"
+避免覆盖已有文件（当已安装的 curl 版本 \>= 7.83.0 时，使用 \--no\-clobber）；
+.IP "*"
+进行重试；
+.IP "*"
+把下载文件的修改时间设置为服务器提供的值（如果有）；
+.IP "*"
+当 URL 不包含协议方案（scheme）时，默认使用 https；
+.IP "*"
+禁用 curl 的 URL 通配符（globbing）解析器，
+使 URL 中的 {} 和 [] 字符不被特殊处理；
+.IP "*"
+对得到的文件名做百分号解码；
+.IP "*"
+当 URL 中没有文件名时，使用 \(aqindex.html\(aq 作为默认文件名。
+.SH "选项"
+.TP
+\fB\--curl\-options, \--curl\-options=<CURL_OPTIONS>...\fP
+指定调用 curl 时额外传入的选项。可以多次指定。
+.TP
+\fB\-o, \-O, \--output, \--output=<PATH>\fP
+使用给定的输出路径，而不是从 URL 中取得文件名。
+如果提供了多个 URL，生成的文件会共用同一个名字，
+并在末尾附加编号（curl \>= 7.83.0）。
+如果多次指定此选项，则只有最后一个值生效。
+.TP
+\fB\--no\-decode\-filename\fP
+不对输出文件名做百分号解码，
+即使 URL 中的百分号编码是 \fBwcurl\fP 自己做的，
+例如 URL 中原本含有空白字符时。
+.TP
+\fB\--dry\-run\fP
+不真正执行 curl，只是打印将要执行的命令。
+.TP
+\fB\-V, \--version\fP
+打印版本信息。
+.TP
+\fB\-h, \--help\fP
+打印帮助信息。
+.SH "curl 选项"
+这里可以设置 curl 支持的任意选项。
+这些选项不由 \fBwcurl\fP 本身使用，
+而是会转发给实际调用的 curl。
+.SH "URL"
+要下载的 URL。任何不是参数的内容都会被视为 URL。
+其中的空白字符会被做百分号编码，然后 URL 被传给 curl，
+由 curl 进行解析。可以多次指定。
+.SH "示例"
+.PP
+下载单个文件：
+.PP
+\fBwcurl example.com/filename.txt\fP
+.PP
+并行下载两个文件：
+.PP
+\fBwcurl example.com/filename1.txt example.com/filename2.txt\fP
+.PP
+下载一个文件，并把 \fB\--progress\-bar\fP 和 \fB\--http2\fP 标志传给 curl：
+.PP
+\fBwcurl \--curl\-options="\--progress\-bar \--http2" example.com/filename.txt\fP
+.PP
+从中断的下载处恢复。恢复下载所需的选项
+（\fI\--clobber \--continue\-at \-\fP）
+必须是 \fI\--curl\-options\fP 中指定的\fB最后\fP几个选项。
+请注意，恢复中断下载的唯一办法是允许 wcurl 覆盖目标文件：
+.PP
+\fBwcurl \--curl\-options="\--clobber \--continue\-at \-" example.com/filename.txt\fP
+.PP
+下载多个文件，且不对每个主机的并发连接数设限（默认上限为 5）：
+.PP
+\fBwcurl \--curl\-options="\--parallel\-max\-host 0" example.com/filename1.txt example.com/filename2.txt\fP
+.SH "作者"
+.nf
+Samuel Henrique <samueloph@debian.org>
+Sergio Durigan Junior <sergiodj@debian.org>
+以及众多贡献者，见 AUTHORS 文件。
+.fi
+.SH "报告错误"
+如果你在使用 \fBwcurl\fP 时遇到了使用 curl 时没有的问题，
+请在 GitHub 上提交 issue：https://github.com/curl/wcurl
+.SH "版权"
+\fBwcurl\fP 采用 curl 许可证发布。
+.SH "相关命令"
+.BR curl (1),
+.BR trurl (1)
