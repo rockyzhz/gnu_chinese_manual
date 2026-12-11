@@ -3,6 +3,10 @@
 ## 目标
 把 GNU/Linux 命令的英文 man 页翻译成中文 roff 源文件，输出到 `zh/man9/<cmd>.9`。
 
+## 子代理与模型约定
+- 所有 subagent 必须显式指定 `provider="minimax-cn"`、`model="MiniMax-M3.1-Flash"`（用户要求后续子代理全部走 minimax-cn）。
+- 并发 3 个，每个代理 5~8 个命令；做完一个并校验通过再做下一个。
+
 ## 章节约定（重要）
 中文页统一放 **第 9 节**，因此：
 - `man <命令>` 仍显示系统英文页
