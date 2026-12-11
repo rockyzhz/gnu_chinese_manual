@@ -1,0 +1,193 @@
+.\"
+.\" Copyright 1993-2002 Werner Almesberger
+.\"           2002-2023 Craig Small
+.\" This program is free software; you can redistribute it and/or modify
+.\" it under the terms of the GNU General Public License as published by
+.\" the Free Software Foundation; either version 2 of the License, or
+.\" (at your option) any later version.
+.\"
+.ll 140
+.TH KILLALL "9" "2023-06-17" "psmisc" "用户命令"
+.SH "名称"
+killall \- 按名称杀死进程
+.SH "概述"
+.ad l
+.B killall
+.RB [ \-Z , \ \-\-context
+.IR pattern ]
+.RB [ \-e , \ \-\-exact ]
+.RB [ \-g , \ \-\-process\-group ]
+.RB [ \-i , \ \-\-interactive ]
+.RB [ \-n , \ \-\-ns
+.IR PID ]
+.RB [ \-o , \ \-\-older\-than
+.IR TIME ]
+.RB [ \-q , \ \-\-quiet ]
+.RB [ \-r , \ \-\-regexp ]
+.RB [ \-s , \ \-\-signal
+.IR SIGNAL ,\ \fB\- \fISIGNAL\fR ]
+.RB [ \-u , \ \-\-user
+.IR user ]
+.RB [ \-v , \ \-\-verbose ]
+.RB [ \-w , \ \-\-wait ]
+.RB [ \-y , \ \-\-younger\-than
+.IR TIME ]
+.RB [ \-I , \ \-\-ignore-case ]
+.RB [ \-V , \ \-\-version ]
+.RB [ \-\- ]
+.IR name " ..."
+.br
+.B killall
+.BR \-l ", " \-\-list
+.br
+.B killall
+.BR \-V , \ \-\-version
+.ad b
+.SH "描述"
+.B killall
+向所有正在运行指定命令的进程发送信号。
+若未指定信号名，则发送 SIGTERM。
+.PP
+信号可用名称指定（例如
+.B \-HUP
+或
+.BR \-SIGHUP ），
+也可用编号指定（例如
+.BR \-1 ），
+或用选项
+.BR \-s
+指定。
+.PP
+若命令名不是正则表达式（选项
+.BR \-r ），
+且其中含有斜杠
+.RB ( / )，
+则选中正在执行该文件的进程予以杀死，
+不论其进程名是什么。
+.PP
+若对每个列出的命令都至少杀死了一个进程，
+或者没有列出命令但至少有一个进程符合
+\fB\-u\fR 和 \fB\-Z\fR 的搜索条件，
+.B killall
+返回 0；
+否则返回非零值。
+.PP
+.B killall
+进程永远不会杀死自己
+（但可能杀死其他
+.B killall
+进程）。
+.SH "选项"
+.TP
+\fB\-e\fP, \fB\-\-exact\fP
+对很长的名称要求精确匹配。若命令名超过 15 个字符，
+其完整名称可能无法取得（即已被换出）。
+此时
+.B killall
+会杀死前 15 个字符与之匹配的一切进程。
+而使用
+.BR \-e
+时，这类条目会被跳过。
+若在
+.B \-e
+之外还指定了
+.BR \-v ，
+.B killall
+会为每个被跳过的条目打印一条消息。
+.TP
+\fB\-I\fP, \fB\-\-ignore\-case\fP
+进程名匹配时忽略大小写。
+.TP
+\fB\-g\fP, \fB\-\-process\-group\fP
+杀死进程所属的进程组。即使找到多个属于同一进程组的进程，
+杀死信号也只向该组发送一次。
+.TP
+\fB\-i\fP, \fB\-\-interactive\fP
+杀死进程之前交互式地请求确认。
+.TP
+\fB\-l\fP, \fB\-\-list\fP
+列出所有已知的信号名。
+.TP
+\fB\-n\fP, \fB\-\-ns\fP
+按给定 PID 所属的 PID 命名空间进行匹配。
+默认与所有命名空间匹配。
+.TP
+\fB\-o\fP, \fB\-\-older\-than\fP
+只匹配比指定时间更旧（即在此之前启动）的进程。
+时间的写法是一个浮点数加一个单位，
+单位 s、m、h、d、w、M、y 分别表示秒、分钟、小时、天、周、月和年。
+.TP
+\fB\-q\fP, \fB\-\-quiet\fP
+没有进程被杀死时不报错。
+.TP
+\fB\-r\fP, \fB\-\-regexp\fP
+将进程名模式解释为 POSIX 扩展正则表达式，
+参见
+.BR regex (3)。
+.TP
+\fB\-s\fP, \fB\-\-signal\fP, \fB\-\fISIGNAL\fP
+发送此信号，而非 SIGTERM。
+.TP
+\fB\-u\fP, \fB\-\-user\fP
+只杀死指定用户拥有的进程。命令名可以省略。
+.TP
+\fB\-v\fP, \fB\-\-verbose\fP
+报告信号是否成功发送。
+.TP
+\fB\-V\fP, \fB\-\-version\fP
+显示版本信息。
+.TP
+\fB\-w\fP, \fB\-\-wait\fP
+等待所有被杀死的进程结束。
+.B killall
+每秒检查一次被杀死的进程是否还有存活者，
+只有当一个都不剩时才返回。
+请注意，若信号被忽略或不起作用，
+或者进程停留在僵尸状态，
+.B killall
+可能会一直等待下去。
+.TP
+\fB\-y\fP, \fB\-\-younger\-than\fP
+只匹配比指定时间更年轻（即在此之后启动）的进程。
+时间的写法是一个浮点数加一个单位，
+单位 s、m、h、d、w、M、y 分别表示秒、分钟、小时、天、周、月和年。
+.TP
+\fB\-Z\fP, \fB\-\-context\fP
+指定安全上下文：只杀死安全上下文与给定扩展正则表达式
+模式相匹配的进程。此选项必须位于命令行其他参数之前。
+命令名可以省略。
+.SH "文件"
+.TP
+/proc
+proc 文件系统的位置
+.SH "已知缺陷"
+按文件杀死进程仅对执行期间保持打开的可执行文件有效，
+即非纯可执行文件无法用这种方式杀死。
+.PP
+请注意，在非 Linux 系统上键入
+.B killall
+.I name
+可能达不到预期效果，尤其是由特权用户执行时。
+.PP
+.B killall \-w
+无法检测进程在两次扫描之间消失、
+又被一个同 PID 的新进程取代的情况。
+.PP
+若进程更改了自己的名称，
+.B killall
+可能无法正确匹配它们。
+.PP
+.B killall
+对命令行上可指定的名称数量有限制，
+该数值等于无符号长整数的位数乘以 8。
+在多数 32 位系统上限制为 32，
+同样地，在 64 位系统上限制通常为 64。
+.SH "相关命令"
+.BR kill (1),
+.BR fuser (1),
+.BR pgrep (1),
+.BR pidof (1),
+.BR pkill (1),
+.BR ps (1),
+.BR kill (2),
+.BR regex (3)。
