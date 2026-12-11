@@ -1,0 +1,315 @@
+'\" t
+.ll 140
+.\"     Title: perf-mem
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-MEM" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-mem \- 剖析内存访问
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf mem\fR [<options>] (record [<command>] | report)
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+"perf mem record" 运行一条命令，并把其中的内存操作数据收集到 perf.data。
+它接受 perf record 的选项并直接透传。
+.sp
+"perf mem report" 显示结果。它调用 perf report，并用合适的选项集显示内存访问剖析。
+默认对加载与存储都采样；用 \-t 选项限定只看加载或只看存储。
+.sp
+注意：在 Intel 系统上报告的访存延迟是使用延迟（use\-latency），
+而不是纯粹的加载/存储延迟。使用延迟除内存子系统延迟外，
+还包含流水线队列造成的延迟。
+.sp
+在 Arm64 上，它用 SPE 对加载与存储操作采样，因此需要硬件与内核支持。
+安装方法见 \fBperf\-arm\-spe\fR(1)。由于 SPE 采样具有统计性质，
+并非每次内存操作都会被采样到。
+.sp
+在 AMD 上，它用 IBS Op PMU 对加载/存储操作采样。
+.SH "通用选项"
+.sp
+\fB\-f\fR, \fB\-\-force\fR
+.RS 4
+不做归属校验。
+.RE
+.sp
+\fB\-t\fR, \fB\-\-type=\fR\fI<type>\fR
+.RS 4
+选择内存操作类型：load 或 store（默认 load,store）。
+.RE
+.sp
+\fB\-v\fR, \fB\-\-verbose\fR
+.RS 4
+更为详细（显示计数器打开错误等）。
+.RE
+.sp
+\fB\-p\fR, \fB\-\-phys\-data\fR
+.RS 4
+记录/报告样本的物理地址。
+.RE
+.sp
+\fB\-\-data\-page\-size\fR
+.RS 4
+记录/报告样本数据地址的页大小。
+.RE
+.SH "记录选项"
+.sp
+\fI<command>\fR...
+.RS 4
+可在 shell 中指定的任意命令。
+.RE
+.sp
+\fB\-e\fR, \fB\-\-event <event>\fR
+.RS 4
+事件选择器。用 \fIperf mem record \-e list\fR 可列出可用事件。
+.RE
+.sp
+\fB\-K\fR, \fB\-\-all\-kernel\fR
+.RS 4
+配置所有使用的事件只在内核空间运行。
+.RE
+.sp
+\fB\-U\fR, \fB\-\-all\-user\fR
+.RS 4
+配置所有使用的事件只在用户空间运行。
+.RE
+.sp
+\fB\-\-ldlat <n>\fR
+.RS 4
+指定加载事件所需的延迟。支持 Intel、Arm64 以及部分 AMD 处理器，
+其它架构上忽略。
+.sp
+在受支持的 AMD 处理器上：
+\- 若 /sys/bus/event_source/devices/ibs_op/caps/ldlat 文件内容为 '1'，表示支持。
+\- 支持的延迟值为 128 到 2048（含两端）。
+\- 取 128 的整数倍的延迟值，剖析开销略小于其它取值。
+\- 默认禁用加载延迟过滤。
+.RE
+.SH "报告选项"
+.sp
+\fB\-i\fR, \fB\-\-input=\fR\fI<file>\fR
+.RS 4
+输入文件名。
+.RE
+.sp
+\fB\-C\fR, \fB\-\-cpu=\fR\fI<cpu>\fR
+.RS 4
+只在所给 CPU 列表上监视。多个 CPU 用逗号分隔、不留空格，如 0,1；
+CPU 范围用 \- 表示，如 0\-2。默认监视所有 CPU。
+.RE
+.sp
+\fB\-D\fR, \fB\-\-dump\-raw\-samples\fR
+.RS 4
+把解码后的原始样本输出到屏幕，每行一个样本，便于解析。
+.RE
+.sp
+\fB\-s\fR, \fB\-\-sort=\fR\fI<key>\fR
+.RS 4
+按所给键分组。多个键可用 CSV 形式给出。内存样本特有的键有：
+symbol_daddr、symbol_iaddr、dso_daddr、locked、tlb、mem、snoop、
+dcacheline、phys_daddr、data_page_size、blocked。
+.sp
+.RS 4
+symbol_daddr：采样时正在执行的数据符号名。
+.RE
+.sp
+.RS 4
+symbol_iaddr：采样时正在执行的代码符号名。
+.RE
+.sp
+.RS 4
+dso_daddr：采样时所访问数据所在的库或模块名。
+.RE
+.sp
+.RS 4
+locked：采样时总线是否处于锁定状态。
+.RE
+.sp
+.RS 4
+tlb：采样时该数据的 TLB 访问类型。
+.RE
+.sp
+.RS 4
+mem：采样时该数据的内存访问类型。
+.RE
+.sp
+.RS 4
+snoop：采样时该数据的 snoop 类型（若有）。
+.RE
+.sp
+.RS 4
+dcacheline：采样时数据地址所在的缓存行。
+.RE
+.sp
+.RS 4
+phys_daddr：采样时所访问数据的物理地址。
+.RE
+.sp
+.RS 4
+data_page_size：采样时所访问数据的页大小。
+.RE
+.sp
+.RS 4
+blocked：采样时该数据的加载被阻塞的原因。
+.RE
+默认排序键改为 local_weight、mem、sym、dso、symbol_daddr、
+dso_daddr、snoop、tlb、locked、blocked、local_ins_lat。
+.RE
+.sp
+\fB\-F\fR, \fB\-\-fields=\fR
+.RS 4
+指定输出字段。多个键可用 CSV 形式给出。详见 \fBperf\-report\fR(1)。
+.sp
+除默认字段外，'perf mem report' 还提供下列字段用于分解采样周期：
+.sp
+.RS 4
+op：样本指令中的操作（load、store、prefetch 等）。
+.RE
+.sp
+.RS 4
+cache：样本命中所在的 CPU 缓存位置（L1、L2 等）。
+.RE
+.sp
+.RS 4
+mem：样本命中的内存或其它位置。
+.RE
+.sp
+.RS 4
+dtlb：样本命中所在的 Data TLB 位置（L1、L2）。
+.RE
+.sp
+.RS 4
+snoop：该次采样访存的 snoop 结果。
+.RE
+注意事项见「输出字段选择」一节。
+.RE
+.sp
+\fB\-T\fR, \fB\-\-type\-profile\fR
+.RS 4
+显示按数据类型的剖析结果，而不是按代码符号。这需要调试信息，
+并且会把默认排序键改为：mem、snoop、tlb、type。
+.RE
+.sp
+\fB\-U\fR, \fB\-\-hide\-unresolved\fR
+.RS 4
+只显示已解析到符号的条目。
+.RE
+.sp
+\fB\-x\fR, \fB\-\-field\-separator=\fR\fI<separator>\fR
+.RS 4
+指定转储原始样本（\-D 选项）时使用的字段分隔符，默认为空格字符。
+.RE
+.sp
+此外，report 模式下 perf report 的所有选项都有效，
+record 模式下 perf record 的所有选项都有效。
+.SH "开销计算方式"
+.sp
+与从实际采样周期计算开销的 \fBperf\-report\fR(1) 不同，
+perf\-mem 的开销用样本权重（weight）计算。例如 perf.data 中有两个样本，
+采样周期相同，但一个权重为 180，另一个权重为 20：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf script \-F period,data_src,weight,ip,sym
+100000    629080842 |OP LOAD|LVL L3 hit|....     20       7e69b93ca524 strcmp
+100000   1a29081042 |OP LOAD|LVL RAM hit|....   180   ffffffff82429168 memcpy
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf report \-F overhead,symbol
+50%   [\&.] strcmp
+50%   [k] memcpy
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf mem report \-F overhead,symbol
+90%   [k] memcpy
+10%   [\&.] strcmp
+.fam
+.fi
+.if n .RE
+.SH "输出字段选择"
+.sp
+"perf mem report" 增加了一些与样本数据来源信息相关的新输出字段。
+其中部分字段与既有排序键同名（"mem" 与 "snoop"）。
+因此与其它字段和排序键不同，它们在 \-F/\-\-fields 或 \-s/\-\-sort
+中的行为不一样。
+.sp
+把这两个名称用作输出字段时，会把样本汇总在一起并显示分解结果。
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf mem report \-F mem,snoop
+...
+# \-\-\-\-\-\- Memory \-\-\-\-\-\-\-  \-\-\- Snoop \-\-\-\-
+#     RAM Uncach  Other     HitM  Other
+# ....................  .............
+#
+     3\&.5%   0\&.0%  96\&.5%    25\&.1%  74\&.9%
+.fam
+.fi
+.if n .RE
+.sp
+但把同样的名称用作排序键时，会按类型分别汇总样本。
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf mem report \-s mem,snoop
+# Overhead       Samples  Memory access                            Snoop
+# .........  .........  ................................  .............
+#
+    47\&.99%          1509  L2 hit                                   N/A
+    25\&.08%           338  core, same node Any cache hit            HitM
+    10\&.24%         54374  N/A                                      N/A
+     6\&.77%         35938  L1 hit                                   N/A
+     6\&.39%           101  core, same node Any cache hit            N/A
+     3\&.50%            69  RAM hit                                  N/A
+     0\&.03%           158  LFB/MAB hit                              N/A
+     0\&.00%             2  Uncached hit                             N/A
+.fam
+.fi
+.if n .RE
+.SH "相关命令"
+.sp
+\fBperf\-record\fR(1)、\fBperf\-report\fR(1)、\fBperf\-arm\-spe\fR(1)
