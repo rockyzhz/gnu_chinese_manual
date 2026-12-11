@@ -1,0 +1,226 @@
+'\" t
+.ll 140
+.\"     Title: mkswap
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "MKSWAP" "9" "2025-12-15" "" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+mkswap \- 建立 Linux 交换区
+.SH "概要"
+.sp
+\fBmkswap\fP [选项] \fI设备\fP [\fI块数\fP]
+.sp
+\fBmkswap\fP [选项] \-\-size \fI大小\fP \-\-file \fI文件\fP
+.SH "描述"
+.sp
+\fBmkswap\fP 在设备上或文件中建立 Linux 交换区。
+.sp
+\fI设备\fP 参数通常是磁盘分区（例如 \fI/dev/sdb7\fP），也可以是文件。
+Linux 内核并不检查分区 ID，但许多安装脚本会假定十六进制类型为 82
+（LINUX_SWAP）的分区就是交换分区。
+（\fB警告：Solaris 也使用该类型。小心不要毁掉你的 Solaris 分区。\fP）
+.sp
+\fI块数\fP 参数是多余的，仅为向后兼容而保留。（它指定交换区的大小，
+以 1024 字节块为单位；若省略，\fBmkswap\fP 将使用整个分区或文件。
+不指定它是明智的——一个笔误就可能毁掉你的磁盘。）
+.sp
+建立交换区之后，需要 \fBswapon\fP(8) 命令才能开始使用它。交换区通常列在
+\fI/etc/fstab\fP 中，以便在启动时由某个启动脚本中的 \fBswapon \-a\fP
+命令启用。
+.SH "警告"
+.sp
+交换区头部不会触碰第一个块。引导加载程序或磁盘标签可以放在那里，
+但不推荐这样设置。推荐的做法是为 Linux 交换区使用单独的分区。
+.sp
+\fBmkswap\fP 与许多其它类似 mkfs 的工具一样，
+\fB会擦除分区的第一个块，使此前的文件系统不可见。\fP
+.sp
+不过，对于带有磁盘标签（SUN、BSD 等）的设备，\fBmkswap\fP 会拒绝擦除
+第一个块。
+.SH "选项"
+.sp
+\fB\-c\fP, \fB\-\-check\fP
+.RS 4
+建立交换区之前检查设备（若它是块设备）上的坏块。若发现坏块，会打印其数量。
+.RE
+.sp
+\fB\-F\fP, \fB\-\-file\fP
+.RS 4
+创建具有适当文件权限、且在磁盘上实际占用块的交换文件。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-force\fP
+.RS 4
+即使命令不理智也强行执行。这允许创建比所在文件或分区更大的交换区。
+.sp
+此外，若不带该选项，\fBmkswap\fP 会拒绝擦除带分区表的设备的第一个块。
+.RE
+.sp
+\fB\-q\fP, \fB\-\-quiet\fP
+.RS 4
+抑制输出和警告信息。
+.RE
+.sp
+\fB\-L\fP, \fB\-\-label\fP \fI标签\fP
+.RS 4
+为设备指定 \fI标签\fP，以便用 \fBswapon\fP(8) 按标签启用。
+.RE
+.sp
+\fB\-\-lock\fP[\fB=\fP\fI模式\fP]
+.RS 4
+对它操作的设备或文件使用独占 BSD 锁。可选参数 \fI模式\fP 可以是
+\fByes\fP、\fBno\fP（或 1 和 0）或 \fBnonblock\fP。若省略 \fI模式\fP
+参数，默认为 \fByes\fP。本选项覆盖环境变量 \fB$LOCK_BLOCK_DEVICE\fP。
+默认完全不使用锁，但建议使用，以避免与 \fBsystemd\-udevd\fP(8)
+或其它工具冲突。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-pagesize\fP \fI大小\fP
+.RS 4
+指定要使用的页 \fI大小\fP（以字节为单位）。通常不需要本选项，
+\fBmkswap\fP 会从内核读取该大小。
+.RE
+.sp
+\fB\-U\fP, \fB\-\-uuid\fP \fIUUID\fP
+.RS 4
+指定要使用的 \fIUUID\fP。默认生成一个 UUID。UUID 的格式是一串用连字符
+分隔的十六进制数字，例如："c1b9d5a2\-f162\-11cf\-9ece\-0020afc76f16"。
+UUID 参数也可以是下列之一：
+.sp
+\fBclear\fP
+.RS 4
+清除文件系统 UUID
+.RE
+.sp
+\fBrandom\fP
+.RS 4
+生成一个新的随机 UUID
+.RE
+.sp
+\fBtime\fP
+.RS 4
+生成一个新的基于时间的 UUID
+.RE
+.RE
+.sp
+\fB\-e\fP, \fB\-\-endianness\fP \fI字节序\fP
+.RS 4
+指定要使用的 \fI字节序\fP，有效值为 \fBnative\fP、\fBlittle\fP
+或 \fBbig\fP。默认为 \fBnative\fP。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-offset\fP \fI偏移量\fP
+.RS 4
+指定把交换区写到哪个 \fI偏移量\fP。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-size\fP \fI大小\fP
+.RS 4
+以字节为单位指定所创建交换文件的大小，后面可以跟倍数后缀：KiB（=1024）、
+MiB（=1024*1024），以及 GiB、TiB、PiB、EiB、ZiB、YiB 等同理
+（其中“iB”可以省略，例如“K”与“KiB”含义相同）。若文件已存在且大于
+\fI大小\fP，它将被截断到这个大小。本选项只在与 \fB\-\-file\fP 一起使用时
+才有意义。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-swapversion 1\fP
+.RS 4
+指定交换空间版本。（本选项目前没有实际作用，因为旧的 \fB\-v 0\fP
+选项已废弃，现在只支持 \fB\-v 1\fP。内核自 2.5.22（2002 年 6 月）起
+不再支持 v0 交换空间格式；新版本 v1 自 2.1.117（1998 年 8 月）起受支持。）
+.RE
+.sp
+\fB\-\-verbose\fP
+.RS 4
+详细执行。使用本选项时，\fBmkswap\fP 会就建立交换区期间检测到的问题
+输出更多细节。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "环境变量"
+.sp
+LIBBLKID_DEBUG=all
+.RS 4
+启用 libblkid 调试输出。
+.RE
+.sp
+LOCK_BLOCK_DEVICE=<模式>
+.RS 4
+使用独占 BSD 锁。模式为“1”或“0”。详见 \fB\-\-lock\fP。
+.RE
+.SH "备注"
+.sp
+交换区的最大可用大小取决于体系结构与内核版本。
+.sp
+交换区头部最多能寻址 4294967295 个页（32 位无符号整数）。
+交换设备上剩余的空间会被忽略。
+.sp
+目前 Linux 允许 32 个交换区。正在使用的交换区可以在 \fI/proc/swaps\fP
+文件中看到。
+.sp
+\fBmkswap\fP 拒绝小于 10 页的区域。
+.sp
+若不知道你的机器使用的页大小，可以用 \fBgetconf PAGESIZE\fP 查询。
+.sp
+除 \fBmkswap \-\-file\fP 之外，也可以在初始化之前手工创建交换文件，
+例如使用类似下面的命令
+.sp
+.if n .RS 4
+.nf
+.fam C
+# dd if=/dev/zero of=swapfile bs=1MiB count=$((8*1024))
+.fam
+.fi
+.if n .RE
+.sp
+来创建 8GiB 的交换文件。
+.sp
+自 2.41 版本起，\fBmkswap \-\-file\fP 会为新创建的文件设置 nocow
+属性，以支持 Btrfs 上的交换文件。
+.sp
+这种情况下，请阅读 \fBswapon\fP(8) 中关于
+\fB交换文件使用限制\fP（空洞、预分配与写时复制问题）的说明。
+.SH "相关命令"
+.sp
+\fBfdisk\fP(8),
+\fBswapon\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBmkswap\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
