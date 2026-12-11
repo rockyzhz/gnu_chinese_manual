@@ -1,0 +1,363 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH "SSH-ADD" "9" "2025年9月" "OpenSSH 10.2p1" "远程命令"
+.SH "名称"
+ssh-add \- 将私钥身份添加到 OpenSSH 认证代理
+.SH "概要"
+.sp
+\fBssh-add\fR [\fB\-CcDdKkLlNqvXx\fR]
+[\fB\-E\fR \fIfingerprint_hash\fR]
+[\fB\-H\fR \fIhostkey_file\fR]
+[\fB\-h\fR \fIdestination_constraint\fR]
+[\fB\-S\fR \fIprovider\fR]
+[\fB\-t\fR \fIlife\fR]
+[\fIfile ...\fR]
+.sp
+\fBssh-add\fR \fB\-s\fR \fIpkcs11\fR
+[\fB\-Cv\fR]
+[\fIcertificate ...\fR]
+.sp
+\fBssh-add\fR \fB\-e\fR \fIpkcs11\fR
+.sp
+\fBssh-add\fR \fB\-T\fR
+\fIpubkey ...\fR
+.SH "描述"
+\fBssh-add\fR
+将私钥身份添加到认证代理
+\fBssh-agent\fR(1)。
+不带参数运行时，它添加以下文件：
+\fI~/.ssh/id_rsa\fR、
+\fI~/.ssh/id_ecdsa\fR、
+\fI~/.ssh/id_ecdsa_sk\fR、
+\fI~/.ssh/id_ed25519\fR
+和
+\fI~/.ssh/id_ed25519_sk\fR。
+加载一个私钥后，
+\fBssh-add\fR
+会尝试从在私钥文件名后附加
+\fI-cert.pub\fR
+得到的文件名加载对应的证书信息。
+其他文件名可以在命令行上给出。
+.PP
+如果某个文件需要口令，
+\fBssh-add\fR
+会向用户索要口令。
+口令从用户的 tty 读取。
+如果给出了多个身份文件，
+\fBssh-add\fR
+会重试上一个口令。
+.PP
+认证代理必须正在运行，且
+\fBSSH_AUTH_SOCK\fR
+环境变量必须包含其套接字的名称，
+\fBssh-add\fR
+才能工作。
+.PP
+各选项如下：
+.TP
+\fB\-C\fR
+在向代理加载密钥或从代理删除密钥时，
+只处理证书，跳过普通密钥。
+.TP
+\fB\-c\fR
+表示添加的身份在使用前应经过确认，
+才能用于认证。
+确认由
+\fBssh-askpass\fR(1)
+执行。
+确认成功以
+\fBssh-askpass\fR(1)
+的零退出状态表示，
+而不是以请求器中输入的文本表示。
+.TP
+\fB\-D\fR
+从代理中删除全部身份。
+.TP
+\fB\-d\fR
+不添加身份，而是从代理中移除身份。
+如果
+\fBssh-add\fR
+不带参数运行，
+则默认身份的密钥及其对应证书将被移除。
+否则，参数列表将被解释为
+一组公钥文件的路径，
+用于指定要从代理中移除的密钥和证书。
+如果在某个给定路径找不到公钥，
+\fBssh-add\fR
+会附加
+\fI.pub\fR
+后重试。
+如果参数列表由
+\&\-
+组成，
+则
+\fBssh-add\fR
+将从标准输入读取要移除的公钥。
+.TP
+\fB\-E\fR \fIfingerprint_hash\fR
+指定显示密钥指纹时使用的哈希算法。
+有效选项为：
+\&\&'md5\&\&'
+和
+\&\&'sha256\&\&'。
+默认值为
+\&\&'sha256\&\&'。
+.TP
+\fB\-e\fR \fIpkcs11\fR
+移除由 PKCS#11 共享库
+\fIpkcs11\fR
+提供的密钥。
+.TP
+\fB\-H\fR \fIhostkey_file\fR
+指定在使用
+\fB\-h\fR
+标志的目标受限密钥时，
+用于查找主机密钥的 known hosts 文件。
+此选项可以多次指定，
+以便搜索多个文件。
+如果未指定任何文件，
+\fBssh-add\fR
+将使用默认的
+\fBssh_config\fR(5)
+known hosts 文件：
+\fI~/.ssh/known_hosts\fR、
+\fI~/.ssh/known_hosts2\fR、
+\fI/etc/ssh/ssh_known_hosts\fR
+和
+\fI/etc/ssh/ssh_known_hosts2\fR。
+.TP
+\fB\-h\fR \fIdestination_constraint\fR
+添加密钥时，
+将其限制为只能经由特定主机使用，
+或只能用于特定目标。
+.PP
+形式为
+\&\&'[user@]dest-hostname\&\&'
+的目标约束，
+只允许该密钥从源主机（运行
+\fBssh-agent\fR(1)
+的那台）用于所列的目标主机，
+可带可选的用户名。
+.PP
+形式为
+\&\&'src-hostname>[user@]dst-hostname\&\&'
+的约束，
+允许在被转发的
+\fBssh-agent\fR(1)
+上可用的密钥，
+经由某个特定主机（由
+\&\&'src-hostname\&\&'
+指定）用于向另一台主机认证，
+后者由
+\&\&'dst-hostname\&\&'
+指定。
+.PP
+加载密钥时可以添加多条目标约束。
+尝试使用带目标约束的密钥进行认证时，
+整条连接路径（包括
+\fBssh-agent\fR(1)
+转发）都会与这些约束进行核对，
+且每一跳都必须被允许，
+尝试才能成功。
+例如，如果密钥被转发到一台远程主机
+\&\&'host-b\&\&'，
+并正尝试向另一台主机
+\&\&'host-c\&\&'
+进行认证，
+则只有当
+\&\&'host-b\&\&'
+已获源主机允许，
+且后续的
+\&\&'host-b>host-c\&\&'
+这一跳也为目标约束所允许时，
+操作才会成功。
+.PP
+主机以其主机密钥标识，
+并由
+\fBssh-add\fR
+从 known hosts 文件中查找。
+主机名可以使用通配符模式，
+且支持证书主机密钥。
+默认情况下，
+\fBssh-add\fR
+添加的密钥不受目标约束。
+.PP
+目标约束在 OpenSSH 8.9 版中引入。
+经由被转发的
+\fBssh-agent\fR(1)
+通道使用目标受限密钥时，
+要求远程 SSH 客户端和服务器都提供支持。
+.PP
+还必须注意，
+目标约束只能由
+\fBssh-agent\fR(1)
+在密钥被使用时强制执行，
+或在密钥被一个
+\fB配合的\fR
+\fBssh\fR(1)
+转发时强制执行。
+具体而言，
+它不能阻止能够访问远程
+\fBSSH_AUTH_SOCK\fR
+的攻击者将其再次转发，
+并在另一台主机上使用它
+（但只能用于被允许的目标）。
+.TP
+\fB\-K\fR
+从 FIDO 认证器加载常驻密钥。
+.TP
+\fB\-k\fR
+在向代理加载密钥或从代理删除密钥时，
+只处理普通私钥，跳过证书。
+.TP
+\fB\-L\fR
+列出代理当前所代表的全部身份的公钥参数。
+.TP
+\fB\-l\fR
+列出代理当前所代表的全部身份的指纹。
+.TP
+\fB\-N\fR
+添加证书时，默认情况下
+\fBssh-add\fR
+会请求代理在证书到期日之后不久
+自动删除该证书。
+此标志抑制这一行为，
+不为添加到代理的证书指定存活期。
+.TP
+\fB\-q\fR
+操作成功后保持安静。
+.TP
+\fB\-S\fR \fIprovider\fR
+指定添加 FIDO 认证器托管密钥时
+所用库的路径，
+覆盖默认使用的内部 USB HID 支持。
+.TP
+\fB\-s\fR \fIpkcs11\fR
+添加由 PKCS#11 共享库
+\fIpkcs11\fR
+提供的密钥。
+证书文件可以可选地列为命令行参数。
+如果给出了证书文件，
+它们将使用从 PKCS#11 令牌加载的
+任何对应私钥加载到代理中。
+.TP
+\fB\-T\fR \fIpubkey ...\fR
+通过对每个私钥执行签名和验证操作，
+测试与所指定
+\fIpubkey\fR
+文件对应的私钥是否可用。
+.TP
+\fB\-t\fR \fIlife\fR
+向代理添加身份时设置最长存活期。
+存活期可以以秒为单位指定，
+或以
+\fBsshd_config\fR(5)
+中指定的时间格式指定。
+.TP
+\fB\-v\fR
+详细模式。
+使
+\fBssh-add\fR
+打印有关其进展的调试消息。
+这对调试问题很有帮助。
+多个
+\fB\-v\fR
+选项会提高详细程度。
+最大值为 3。
+.TP
+\fB\-X\fR
+解锁代理。
+.TP
+\fB\-x\fR
+用口令锁定代理。
+.SH "环境变量"
+.TP
+\fBDISPLAY\fR、\fBSSH_ASKPASS\fR 和 \fBSSH_ASKPASS_REQUIRE\fR
+如果
+\fBssh-add\fR
+需要口令，
+且它是从终端运行的，
+它将从当前终端读取口令。
+如果
+\fBssh-add\fR
+没有关联的终端，
+但设置了
+\fBDISPLAY\fR
+和
+\fBSSH_ASKPASS\fR，
+它将执行
+\fBSSH_ASKPASS\fR
+指定的程序（默认为
+\&\&'ssh-askpass\&\&'），
+并打开一个 X11 窗口来读取口令。
+当从
+\fI.xsession\fR
+或相关脚本调用
+\fBssh-add\fR
+时，这尤其有用。
+.PP
+\fBSSH_ASKPASS_REQUIRE\fR
+可以进一步控制 askpass 程序的使用。
+如果此变量设置为
+\&\&'never\&\&'，
+则
+\fBssh-add\fR
+永远不会尝试使用 askpass 程序。
+如果设置为
+\&\&'prefer\&\&'，
+则在请求口令时，
+\fBssh-add\fR
+将优先使用 askpass 程序而不是 TTY。
+最后，如果此变量设置为
+\&\&'force\&\&'，
+则无论是否设置了
+\fBDISPLAY\fR，
+所有口令输入都将使用 askpass 程序。
+.TP
+\fBSSH_AUTH_SOCK\fR
+标识用于与代理通信的
+Unix 域套接字的路径。
+.TP
+\fBSSH_SK_PROVIDER\fR
+指定加载任何 FIDO 认证器托管密钥时
+所用库的路径，
+覆盖默认使用的内置 USB HID 支持。
+.SH "文件"
+.TP
+\fI~/.ssh/id_ecdsa\fR
+.TQ
+\fI~/.ssh/id_ecdsa_sk\fR
+.TQ
+\fI~/.ssh/id_ed25519\fR
+.TQ
+\fI~/.ssh/id_ed25519_sk\fR
+.TQ
+\fI~/.ssh/id_rsa\fR
+包含用户的 ECDSA、认证器托管的 ECDSA、Ed25519、
+认证器托管的 Ed25519 或 RSA 认证身份。
+.PP
+身份文件不应能被用户以外的任何人读取。
+注意，如果身份文件可被他人访问，
+\fBssh-add\fR
+会忽略它们。
+.SH "退出状态"
+成功时退出状态为 0，
+所指定的命令失败时为 1，
+\fBssh-add\fR
+无法联系认证代理时为 2。
+.SH "相关命令"
+\fBssh\fR(1)、
+\fBssh-agent\fR(1)、
+\fBssh-askpass\fR(1)、
+\fBssh-keygen\fR(1)、
+\fBsshd\fR(8)
+.SH "作者"
+OpenSSH 是 Tatu Ylonen 原创的免费
+ssh 1.2.12 版的衍生作品。
+Aaron Campbell、Bob Beck、Markus Friedl、Niels Provos、
+Theo de Raadt 和 Dug Song
+修复了许多缺陷，重新添加了较新的功能，
+并创建了 OpenSSH。
+Markus Friedl 贡献了对 SSH
+协议 1.5 和 2.0 版的支持。
