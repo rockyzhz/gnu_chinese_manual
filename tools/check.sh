@@ -18,7 +18,7 @@ for f in zh/man*/*; do
   err=""
   [ "$sec" = "$num" ] || err="${err}节号不一致(dir=man${sec} 文件名=.${num}); "
   head -40 "$f" | grep -q '^.TH ' || err="${err}缺少.TH行; "
-  thsec="$(head -40 "$f" | grep -m1 '^\.TH ' | sed -E 's/^\.TH[[:space:]]+[^[:space:]]+[[:space:]]+"?([0-9]+)"?.*/\1/')"
+  thsec="$(head -40 "$f" | grep -m1 '^\.TH ' | sed -E 's/^\.TH[[:space:]]+("[^"]*"|[^[:space:]]+)[[:space:]]+"?([0-9]+)"?.*/\2/')"
   [ "$thsec" = "$sec" ] || err="${err}.TH节号(${thsec:-?})与目录(${sec})不一致; "
   grep -q -e '^\.SH NAME' -e '^\.SH "名称"' -e '^\.SH 名称' "$f" || err="${err}缺少NAME段; "
   # 系统里是否有同名英文页
