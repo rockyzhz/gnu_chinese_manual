@@ -1,0 +1,379 @@
+'\" t
+.ll 140
+.\"     Title: perf-amd-ibs
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-AMD\-IBS" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-amd\-ibs \- perf 工具对 AMD 基于指令的采样（IBS）的支持
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf record\fR \-e ibs_op//
+\fIperf record\fR \-e ibs_fetch//
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+基于指令的采样（Instruction\-Based Sampling，IBS）在 AMD 平台上提供精确的
+指令指针（IP）采样能力。IBS 有两个相互独立的组件：IBS Op 与 IBS Fetch。
+IBS Op 采样提供指令执行的信息（准确说是微操作执行），
+包括数据缓存命中/缺失、数据 TLB 命中/缺失、缓存缺失延迟、
+加载/存储的数据来源、分支行为等细节。
+IBS Fetch 采样提供指令取指的信息，包括指令缓存命中/缺失、
+指令 TLB 命中/缺失、取指延迟等细节。
+IBS 是按 SMT 线程划分的，即每个 SMT 硬件线程都有独立的 IBS 单元。
+.sp
+IBS Op 与 IBS Fetch 都由 Linux 导出为 PMU，可用 Linux 的 perf 工具使用。
+若硬件与内核支持 IBS，启动时会创建下列文件。
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/ibs_op/
+/sys/bus/event_source/devices/ibs_fetch/
+.fam
+.fi
+.if n .RE
+.sp
+IBS Op PMU 支持两个事件：cycles 与微操作。IBS Fetch PMU 支持一个事件：取指操作。
+.sp
+IBS PMU 不具备用户/内核过滤能力，因此需要 CAP_SYS_ADMIN 或 CAP_PERFMON 权限。
+.SH "IBS 与常规核心 PMU 的对比"
+.sp
+IBS 给出的样本带有精确的 IP，即用 IBS 样本记录的 IP 没有偏移。
+而常规核心 PMU 记录的 IP 会有一定偏移
+（样本在 IP X 处产生，但 perf 会把它记录为 IP X+n）。
+因此常规核心 PMU 对指令级精度的采样帮助不大。
+此外，IBS 还提供关于该样本的附加信息。
+另一方面，常规核心 PMU 也有自己的优势，如事件众多、计数模式（干扰更小）、
+最多 6 个并行计数器、支持事件分组、具备过滤能力等。
+.sp
+设置 precise_ip 属性后，三个常规核心 PMU 事件会在内部转发到 IBS Op PMU：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e cpu\-cycles:p 变为 \-e ibs_op//
+\-e r076:p 变为 \-e ibs_op//
+\-e r0C1:p 变为 \-e ibs_op/cnt_ctl=1/
+.fam
+.fi
+.if n .RE
+.SH "示例"
+.SS "IBS Op PMU"
+.sp
+系统范围的采样，cycles 事件，采样周期 100000
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op// \-c 100000 \-a
+.fam
+.fi
+.if n .RE
+.sp
+按 CPU 采样（cpu10），cycles 事件，采样周期 100000
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op// \-c 100000 \-C 10
+.fam
+.fi
+.if n .RE
+.sp
+按 CPU 采样（cpu10），cycles 事件，采样频率 1000
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op// \-F 1000 \-C 10
+.fam
+.fi
+.if n .RE
+.sp
+系统范围的采样，uOps 事件，采样周期 100000
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op/cnt_ctl=1/ \-c 100000 \-a
+.fam
+.fi
+.if n .RE
+.sp
+同一命令，但随 perf 样本一并抓取 IBS 寄存器的原始转储：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op/cnt_ctl=1/ \-c 100000 \-a \-\-raw\-samples
+.fam
+.fi
+.if n .RE
+.sp
+系统范围的采样，uOps 事件，采样周期 100000，L3MissOnly（Zen4 起）
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op/cnt_ctl=1,l3missonly=1/ \-c 100000 \-a
+.fam
+.fi
+.if n .RE
+.sp
+系统范围的采样，cycles 事件，采样周期 100000，LdLat 过滤（Zen5 起）
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op/ldlat=128/ \-c 100000 \-a
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+支持的加载延迟阈值为 128 到 2048（含两端）。
+相比其它取值，128 的整数倍所带来的采样开销略小。
+.fam
+.fi
+.if n .RE
+.sp
+按进程采样（上游 v6.2 起），uOps 事件，采样周期 100000
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op/cnt_ctl=1/ \-c 100000 \-p 1234
+.fam
+.fi
+.if n .RE
+.sp
+按进程采样（上游 v6.2 起），uOps 事件，采样周期 100000
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_op/cnt_ctl=1/ \-c 100000 \-\- ls
+.fam
+.fi
+.if n .RE
+.sp
+以聚合方式分析所记录的采样结果
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf report
+/* 选中一行并按 \*(Aqa\*(Aq 可下钻到指令级。 */
+.fam
+.fi
+.if n .RE
+.sp
+逐条查看样本
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf script
+.fam
+.fi
+.if n .RE
+.sp
+用 \-\-raw\-samples 采样时 IBS 寄存器的原始转储
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf report \-D
+/* 查找 PERF_RECORD_SAMPLE */
+.fam
+.fi
+.if n .RE
+.sp
+.sp
+.if n .RS 4
+.nf
+.fam C
+寄存器原始转储示例：
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+ibs_op_ctl:     000002c30006186a MaxCnt    100000 L3MissOnly 0 En 1
+        Val 1 CntCtl 0=cycles CurCnt       707
+IbsOpRip:       ffffffff8204aea7
+ibs_op_data:    0000010002550001 CompToRetCtr     1 TagToRetCtr   597
+        BrnRet 0  RipInvalid 0 BrnFuse 0 Microcode 1
+ibs_op_data2:   0000000000000013 RmtNode 1 DataSrc 3=DRAM
+ibs_op_data3:   0000000031960092 LdOp 0 StOp 1 DcL1TlbMiss 0
+        DcL2TlbMiss 0 DcL1TlbHit2M 1 DcL1TlbHit1G 0 DcL2TlbHit2M 0
+        DcMiss 1 DcMisAcc 0 DcWcMemAcc 0 DcUcMemAcc 0 DcLockedOp 0
+        DcMissNoMabAlloc 0 DcLinAddrValid 1 DcPhyAddrValid 1
+        DcL2TlbHit1G 0 L2Miss 1 SwPf 0 OpMemWidth 32 bytes
+        OpDcMissOpenMemReqs 12 DcMissLat     0 TlbRefillLat     0
+IbsDCLinAd:     ff110008a5398920
+IbsDCPhysAd:    00000008a5398920
+.fam
+.fi
+.if n .RE
+.sp
+IBS 在真实场景中的应用
+.sp
+.if n .RS 4
+.nf
+.fam C
+在 tbench 中观察到约 90% 的性能回退，且与特定调度器提示相关，
+结果违反直觉。用 perf 采集好坏两次运行的 IBS 采样，
+帮助定位了问题的确切原因：
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+https://lore\&.kernel\&.org/r/20220921063638\&.2489\-1\-kprateek\&.nayak@amd\&.com
+.fam
+.fi
+.if n .RE
+.SS "IBS Fetch PMU"
+.sp
+Fetch PMU 也可以使用类似的命令。
+.sp
+系统范围的采样，取指操作事件，采样周期 100000
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_fetch// \-c 100000 \-a
+.fam
+.fi
+.if n .RE
+.sp
+系统范围的采样，取指操作事件，采样周期 100000，启用随机化
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e ibs_fetch/rand_en=1/ \-c 100000 \-a
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+启用随机化会给采样周期带来少量随机性。在长时间运行的循环这类场景中，
+固定采样周期会让 PMU 反复标记同一条指令，此时随机化很有帮助。
+.fam
+.fi
+.if n .RE
+.sp
+等等。
+.SH "PERF MEM 与 PERF C2C"
+.sp
+perf mem 是内存访问采样工具，perf c2c 是共享数据缓存行分析工具。
+两者在 AMD 上都内部使用 IBS Op PMU。下面是 perf mem 工具的简单示例。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf mem record \-c 100000 \-\- make
+# perf mem report
+.fam
+.fi
+.if n .RE
+.sp
+普通的 perf mem 报告输出会给出详细的内存访问采样信息。
+新增的输出字段会把相关的访问信息放在一起显示。例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf mem report \-F overhead,cache,snoop,comm
+\&.\&.\&.
+# Samples: 92K of event \*(Aqibs_op//\*(Aq
+# Total weight : 531104
+#
+#           \-\-\-\-\-\-\-\-\-\- Cache \-\-\-\-\-\-\-\-\-\-\-  \-\-\- Snoop \-\-\-\-
+# Overhead       L1     L2 L1\-buf  Other     HitM  Other  Command
+# \&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+#
+    76\&.07%     5\&.8%  35\&.7%   0\&.0%  34\&.6%    23\&.3%  52\&.8%  cc1
+     5\&.79%     0\&.2%   0\&.0%   0\&.0%   5\&.6%     0\&.1%   5\&.7%  make
+     5\&.78%     0\&.1%   4\&.4%   0\&.0%   1\&.2%     0\&.5%   5\&.3%  gcc
+     5\&.33%     0\&.3%   3\&.9%   0\&.0%   1\&.1%     0\&.2%   5\&.2%  as
+     5\&.00%     0\&.1%   3\&.8%   0\&.0%   1\&.0%     0\&.3%   4\&.7%  sh
+     1\&.56%     0\&.1%   0\&.1%   0\&.0%   1\&.4%     0\&.6%   0\&.9%  ld
+     0\&.28%     0\&.1%   0\&.0%   0\&.0%   0\&.2%     0\&.1%   0\&.2%  pkg\-config
+     0\&.09%     0\&.0%   0\&.0%   0\&.0%   0\&.1%     0\&.0%   0\&.1%  git
+     0\&.03%     0\&.0%   0\&.0%   0\&.0%   0\&.0%     0\&.0%   0\&.0%  rm
+     \&.\&.\&.
+.fam
+.fi
+.if n .RE
+.sp
+此外，还可以用排序键按各类内存访问信息汇总。例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf mem report \-s mem,snoop
+\&.\&.\&.
+# Samples: 92K of event \*(Aqibs_op//\*(Aq
+# Total weight : 531104
+# Sort order   : mem,snoop
+#
+# Overhead       Samples  Memory access                            Snoop
+# \&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+#
+    47\&.99%          1509  L2 hit                                   N/A
+    25\&.08%           338  core, same node Any cache hit            HitM
+    10\&.24%         54374  N/A                                      N/A
+     6\&.77%         35938  L1 hit                                   N/A
+     6\&.39%           101  core, same node Any cache hit            N/A
+     3\&.50%            69  RAM hit                                  N/A
+     0\&.03%           158  LFB/MAB hit                              N/A
+     0\&.00%             2  Uncached hit                             N/A
+.fam
+.fi
+.if n .RE
+.sp
+更多细节请参阅它们各自的手册页。
+.SH "相关命令"
+.sp
+\fBperf\-record\fP(1)、\fBperf\-script\fP(1)、\fBperf\-report\fP(1)、\fBperf\-mem\fP(1)、\fBperf\-c2c\fP(1)
