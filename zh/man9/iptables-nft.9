@@ -1,0 +1,193 @@
+.\"
+.\" (C) Copyright 2016-2017, Arturo Borrero Gonzalez <arturo@netfilter.org>
+.\"
+.\" %%%LICENSE_START(GPLv2+_DOC_FULL)
+.\" This is free documentation; you can redistribute it and/or
+.\" modify it under the terms of the GNU General Public License as
+.\" published by the Free Software Foundation; either version 2 of
+.\" the License, or (at your option) any later version.
+.\"
+.\" The GNU General Public License's references to "object code"
+.\" and "executables" are to be interpreted as the output of any
+.\" document formatting or typesetting system, including
+.\" intermediate and printed output.
+.\"
+.\" This manual is distributed in the hope that it will be useful,
+.\" but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\" MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+.\" GNU General Public License for more details.
+.\"
+.\" You should have received a copy of the GNU General Public
+.\" License along with this manual; if not, see
+.\" <http://www.gnu.org/licenses/>.
+.\" %%%LICENSE_END
+.\"
+.ll 140
+.TH IPTABLES-NFT "9" "June 2018" "" "系统管理命令"
+.SH "名称"
+iptables-nft \- 使用 nftables 内核 API 的 iptables
+.SH "描述"
+\fBxtables-nft\fP 是使用 nftables API 的 iptables 版本。
+这是一套工具，帮助系统管理员将规则集从 \fBiptables(8)\fP、
+\fBip6tables(8)\fP、\fBarptables(8)\fP 和 \fBebtables(8)\fP
+迁移到 \fBnftables(8)\fP。
+.PP
+\fBxtables-nft\fP 工具集由若干命令组成：
+.IP \[bu] 2
+iptables\-nft
+.IP \[bu]
+iptables\-nft\-save
+.IP \[bu]
+iptables\-nft\-restore
+.IP \[bu]
+ip6tables\-nft
+.IP \[bu]
+ip6tables\-nft\-save
+.IP \[bu]
+ip6tables\-nft\-restore
+.IP \[bu]
+arptables\-nft
+.IP \[bu]
+ebtables\-nft
+.PP
+这些工具使用 libxtables 框架的扩展，并通过 \fBnft_compat\fP
+模块挂接到 nf_tables 内核子系统。
+.SH "用法"
+xtables-nft 工具允许你使用 \fBiptables(8)\fP、\fBip6tables(8)\fP、
+\fBarptables(8)\fP 和 \fBebtables(8)\fP 的原生语法，
+来管理 nf_tables 后端。
+.PP
+你应当以与对应的原始工具完全相同的方式使用 xtables-nft 工具。
+.PP
+添加一条规则，结果是该规则被添加到 nf_tables 内核子系统。
+列出规则集同样会使用 nf_tables 后端。
+.PP
+在设计这些工具时，主要想法是把每个旧版二进制程序替换为指向
+xtables-nft 程序的符号链接，例如：
+.nf
+	/sbin/iptables -> /usr/sbin/iptables\-nft\-multi
+	/sbin/ip6tables -> /usr/sbin/ip6tables\-nft\-multi
+	/sbin/arptables -> /usr/sbin/arptables\-nft\-multi
+	/sbin/ebtables -> /usr/sbin/ebtables\-nft\-multi
+.fi
+.PP
+iptables 的版本字符串会表明使用的是旧版 API（get/setsockopt）
+还是新的 nf_tables API：
+.nf
+	iptables \-V
+	iptables v1.7 (nf_tables)
+.fi
+.SH "与旧版 iptables 的区别"
+由于 xtables-nft 工具使用 nf_tables 内核 API，规则的添加和删除
+始终是原子的。与 iptables-legacy 不同，iptables-nft \-A ..
+不需要从内核取回当前规则集、修改它、再重新加载修改后的规则集。
+相反，iptables-nft 会指示内核添加一条规则。因此，
+iptables-legacy 的 \-\-wait 选项在 iptables-nft 中不起任何作用。
+.PP
+使用 xtables-nft 工具，可以用
+.B xtables\-monitor(8)
+命令监控规则集的变化。
+.PP
+使用 \-j TRACE 调试数据包在规则集中的遍历过程时请注意，你需要
+在 \-\-trace 模式下使用
+.B xtables\-monitor(8)
+来获取监控跟踪事件。
+.SH "示例"
+一个基本示例是在一台全新的机器上，用 xtables-nft 工具在
+nf_tables 中创建骨架规则集：
+.nf
+	root@machine:\(ti# iptables\-nft \-L
+	[...]
+	root@machine:\(ti# ip6tables\-nft \-L
+	[...]
+	root@machine:\(ti# arptables\-nft \-L
+	[...]
+	root@machine:\(ti# ebtables\-nft \-L
+	[...]
+	root@machine:\(ti# nft list ruleset
+	table ip filter {
+		chain INPUT {
+			type filter hook input priority 0; policy accept;
+		}
+
+		chain FORWARD {
+			type filter hook forward priority 0; policy accept;
+		}
+
+		chain OUTPUT {
+			type filter hook output priority 0; policy accept;
+		}
+	}
+	table ip6 filter {
+		chain INPUT {
+			type filter hook input priority 0; policy accept;
+		}
+
+		chain FORWARD {
+			type filter hook forward priority 0; policy accept;
+		}
+
+		chain OUTPUT {
+			type filter hook output priority 0; policy accept;
+		}
+	}
+	table bridge filter {
+		chain INPUT {
+			type filter hook input priority \-200; policy accept;
+		}
+
+		chain FORWARD {
+			type filter hook forward priority \-200; policy accept;
+		}
+
+		chain OUTPUT {
+			type filter hook output priority \-200; policy accept;
+		}
+	}
+	table arp filter {
+		chain INPUT {
+			type filter hook input priority 0; policy accept;
+		}
+
+		chain FORWARD {
+			type filter hook forward priority 0; policy accept;
+		}
+
+		chain OUTPUT {
+			type filter hook output priority 0; policy accept;
+		}
+	}
+.fi
+.PP
+（请注意，在全新的机器上，第一次列出规则集会导致所有表和链
+被创建。）
+.PP
+要迁移你的完整 filter 规则集，以 \fBiptables(8)\fP 为例，
+你会使用：
+.nf
+	root@machine:\(ti# iptables\-legacy\-save > myruleset # reads from x_tables
+	root@machine:\(ti# iptables\-nft\-restore myruleset   # writes to nf_tables
+.fi
+或
+.nf
+	root@machine:\(ti# iptables\-legacy\-save | iptables\-translate\-restore | less
+.fi
+.PP
+以查看规则在 nft（\fBnft(8)\fP）语法下会是什么样子。
+.SH "限制"
+你应当使用 \fBLinux 内核 >= 4.17\fP。
+.PP
+不支持 CLUSTERIP 目标。
+.PP
+要获取这方面的最新信息，请访问
+\fBhttp://wiki.nftables.org/\fP。
+.SH "参见"
+\fBnft(8)\fP、\fBxtables\-translate(8)\fP、\fBxtables\-monitor(8)\fP
+.SH "作者"
+nftables 框架由 Netfilter 项目编写
+(https://www.netfilter.org)。
+.PP
+本手册页由 Arturo Borrero Gonzalez
+<arturo@debian.org> 为 Debian 项目编写，但也可供他人使用。
+.PP
+本文档在 GPLv2+ 条款下自由/开源。
