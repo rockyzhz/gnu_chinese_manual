@@ -1,0 +1,303 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH SSH-AGENT "9" "October 4 2025" "" "远程命令"
+.SH "名称"
+ssh-agent \- OpenSSH 认证代理
+.SH "概要"
+.sp
+\fBssh\-agent\fR [\fB\-c\fR|\fB\-s\fR]
+[\fB\-DdTU\fR]
+[\fB\-a\fR \fIbind_address\fR]
+[\fB\-E\fR \fIfingerprint_hash\fR]
+[\fB\-O\fR \fIoption\fR]
+[\fB\-P\fR \fIallowed_providers\fR]
+[\fB\-t\fR \fIlife\fR]
+.sp
+\fBssh\-agent\fR [\fB\-TU\fR]
+[\fB\-a\fR \fIbind_address\fR]
+[\fB\-E\fR \fIfingerprint_hash\fR]
+[\fB\-O\fR \fIoption\fR]
+[\fB\-P\fR \fIallowed_providers\fR]
+[\fB\-t\fR \fIlife\fR]
+\fIcommand\fR [\fIarg ...\fR]
+.sp
+\fBssh\-agent\fR [\fB\-c\fR|\fB\-s\fR] \fB\-k\fR
+.sp
+\fBssh\-agent\fR \fB\-u\fR
+.SH "描述"
+\fBssh\-agent\fR
+是一个保存用于公钥认证的私钥的程序。通过环境变量，
+代理可以被定位，并在使用
+\fBssh\fR(1)
+登录其他机器时自动用于认证。
+.PP
+选项如下：
+.TP
+\fB\-a\fR \fIbind_address\fR
+将代理绑定到 Unix 域套接字
+\fIbind_address\fR。
+默认是在匹配
+\fI$HOME/.ssh/agent/s.*\fR
+的随机路径上创建一个套接字。
+.TP
+\fB\-c\fR
+在标准输出生成 C shell 命令。如果
+\fBSHELL\fR
+看起来像 csh 风格的 shell，这是默认行为。
+.TP
+\fB\-D\fR
+前台模式。指定此选项时，
+\fBssh\-agent\fR
+不会 fork。
+.TP
+\fB\-d\fR
+调试模式。指定此选项时，
+\fBssh\-agent\fR
+不会 fork，并将调试信息写到标准错误。
+.TP
+\fB\-E\fR \fIfingerprint_hash\fR
+指定显示密钥指纹时使用的哈希算法。有效选项为
+"md5"
+和
+"sha256"。
+默认为
+"sha256"。
+.TP
+\fB\-k\fR
+杀死当前代理（由环境变量
+\fBSSH_AGENT_PID\fR
+给出）。
+.TP
+\fB\-O\fR \fIoption\fR
+在启动
+\fBssh\-agent\fR
+时指定一个选项。支持的选项有：
+\fBallow\-remote\-pkcs11\fR、
+\fBno\-restrict\-websafe\fR
+和
+\fBwebsafe\-allow\fR。
+.PP
+\fBallow\-remote\-pkcs11\fR
+选项允许被转发的
+\fBssh\-agent\fR
+的客户端加载 PKCS#11 或 FIDO 提供者库。
+默认只有本地客户端可以执行此操作。
+注意，将
+\fBssh\-agent\fR
+客户端标记为远程是由
+\fBssh\fR(1)
+完成的，使用其他工具转发对代理套接字的访问
+可能绕过此限制。
+.PP
+\fBno\-restrict\-websafe\fR
+选项指示
+\fBssh\-agent\fR
+允许使用 FIDO 密钥进行可能属于 Web 认证请求的签名。
+默认情况下，当 FIDO 密钥的密钥应用字符串不以
+"ssh:"
+开头，且待签名数据看起来不像是
+\fBssh\fR(1)
+用户认证请求或
+\fBssh\-keygen\fR(1)
+签名时，
+\fBssh\-agent\fR
+会拒绝该 FIDO 密钥的签名请求。
+默认行为可防止转发对 FIDO 密钥的访问时，
+也隐含转发向网站进行认证的能力。
+.PP
+或者，
+\fBwebsafe\-allow\fR
+选项允许指定一个密钥应用字符串的模式列表，
+以替代默认的应用允许列表，例如：
+"websafe\-allow=ssh:*,example.org,*.example.com"
+.PP
+模式列表语法的说明见
+\fBssh_config\fR(5)
+中的 PATTERNS。
+.TP
+\fB\-P\fR \fIallowed_providers\fR
+指定一个模式列表，列出可与
+\fBssh\-add\fR(1)
+的
+\fB\-S\fR
+或
+\fB\-s\fR
+选项配合使用的 PKCS#11 提供者和
+FIDO 认证器中间件共享库的可接受路径。
+不匹配模式列表的库将被拒绝。
+默认列表为
+"usr/lib*/*,/usr/local/lib*/*"。
+.PP
+模式列表语法的说明见
+\fBssh_config\fR(5)
+中的 PATTERNS。
+.TP
+\fB\-s\fR
+在标准输出生成 Bourne shell 命令。如果
+\fBSHELL\fR
+看起来不像 csh 风格的 shell，这是默认行为。
+.TP
+\fB\-T\fR
+将代理套接字绑定在形如
+\fI$TMPDIR/ssh\-XXXXXXXXXX/agent.<ppid>\fR
+的随机子目录中，而不是默认使用匹配
+\fI$HOME/.ssh/agent/s.*\fR
+的随机名称。
+.TP
+\fB\-t\fR \fIlife\fR
+为添加到代理的身份设置默认的最大存活时间。
+存活时间可以以秒为单位指定，
+或使用
+\fBsshd_config\fR(5)
+中规定的时间格式。用
+\fBssh\-add\fR(1)
+为某个身份指定的存活时间会覆盖此值。
+没有此选项时，默认最大存活时间为永久。
+.TP
+\fB\-U\fR
+指示
+\fBssh\-agent\fR
+不要清理
+\fI$HOME/.ssh/agent/\fR
+下的陈旧代理套接字。
+.TP
+\fB\-u\fR
+指示
+\fBssh\-agent\fR
+只清理
+\fI$HOME/.ssh/agent/\fR
+下的陈旧代理套接字，然后立即退出。
+如果此选项给出两次，
+\fBssh\-agent\fR
+将删除陈旧代理套接字，
+而不管创建它们的主机名是什么。
+.TP
+\fIcommand\fR [\fIarg ...\fR]
+如果给出了命令（及可选参数），
+它将作为代理的子进程执行。
+当命令行给出的命令终止时，代理自动退出。
+.PP
+设置代理主要有三种方式。
+第一种是在 X 会话开始时，
+所有其他窗口或程序都作为
+\fBssh\-agent\fR
+程序的子进程启动。
+代理启动一个命令，
+并在其下导出自身的环境变量，例如
+\fBssh\-agent xterm &\fR。
+当命令终止时，代理也随之终止。
+.PP
+第二种方式用于登录会话。
+\fBssh\-agent\fR
+启动时，会打印设置其环境变量所需的 shell 命令，
+这些命令随后可以在调用它的 shell 中求值，例如
+\fBeval `ssh\-agent \-s`\fR。
+.PP
+在这两种情况下，
+\fBssh\fR(1)
+都会查看这些环境变量，
+并用它们建立到代理的连接。
+.PP
+运行
+\fBssh\-agent\fR
+的第三种方式是通过监管进程（如 systemd）的套接字激活。
+在这种模式下，监管进程创建监听套接字，
+负责按需启动
+\fBssh\-agent\fR，
+并负责将套接字监听器的位置传达给用户会话中的其他程序。
+当
+\fBssh\-agent\fR
+以
+\fB\-d\fR
+或
+\fB\-D\fR
+标志之一启动、未用
+\fB\-a\fR
+标志指定套接字监听地址、且监管进程正确提供了
+\fBLISTEN_FDS\fR
+和
+\fBLISTEN_PID\fR
+两个环境变量时，使用套接字激活。
+.PP
+代理最初没有任何私钥。密钥使用
+\fBssh\-add\fR(1)
+添加，或当
+\fBssh_config\fR(5)
+中设置了
+\fBAddKeysToAgent\fR
+时由
+\fBssh\fR(1)
+添加。多个身份可以同时存储在
+\fBssh\-agent\fR
+中，
+\fBssh\fR(1)
+会在它们存在时自动使用。
+\fBssh\-add\fR(1)
+也用于从
+\fBssh\-agent\fR
+中删除密钥，以及查询其中保存的密钥。
+.PP
+与
+\fBssh\-agent\fR
+的连接可以使用
+\fBssh\fR(1)
+的
+\fB\-A\fR
+选项从更远的远程主机转发
+（但请注意其中记录的注意事项），
+从而避免在其他机器上存储认证数据。
+认证口令和私钥永远不会经过网络：
+到代理的连接通过 SSH 远程连接转发，
+结果返回给请求者，
+使用户能以安全的方式在网络中的任何位置访问自己的身份。
+.PP
+\fBssh\-agent\fR
+在收到
+\fBSIGUSR1\fR
+时将删除其已加载的所有密钥。
+.SH "环境变量"
+.TP
+\fBSSH_AGENT_PID\fR
+\fBssh\-agent\fR
+启动时，将代理的进程 ID（PID）存入此变量。
+.TP
+\fBSSH_AUTH_SOCK\fR
+\fBssh\-agent\fR
+启动时，创建一个 Unix 域套接字，
+并将其路径名存入此变量。
+它只能被当前用户访问，
+但很容易被 root 或同一用户的另一个实例滥用。
+.PP
+在 Debian 中，
+\fBssh\-agent\fR
+安装时设置了 set\-group\-id 位，以防止
+\fBptrace\fR(2)
+攻击获取私钥材料。
+这会产生一个副作用：
+运行时链接器会移除某些可能对 set\-id 程序
+有安全影响的环境变量，包括
+\fBLD_PRELOAD\fR、
+\fBLD_LIBRARY_PATH\fR
+和
+\fBTMPDIR\fR。
+如果你需要设置这些环境变量中的任何一个，
+你需要在 ssh\-agent 执行的程序中进行设置。
+.SH "文件"
+.TP
+\fI$HOME/.ssh/agent/s.*\fR
+用于承载到认证代理连接的 Unix 域套接字。
+这些套接字应只有所有者可读。
+代理退出时，套接字应自动移除。
+.SH "相关命令"
+\fBssh\fR(1),
+\fBssh\-add\fR(1),
+\fBssh\-keygen\fR(1),
+\fBssh_config\fR(5),
+\fBsshd\fR(8)
+.SH "作者"
+OpenSSH 是 Tatu Ylonen 原创的免费 ssh 1.2.12 版本的衍生作品。
+Aaron Campbell、Bob Beck、Markus Friedl、Niels Provos、Theo de Raadt
+和 Dug Song 修复了许多缺陷，
+重新加入了较新的功能，并创建了 OpenSSH。
+Markus Friedl 贡献了对 SSH 协议版本 1.5 和 2.0 的支持。
