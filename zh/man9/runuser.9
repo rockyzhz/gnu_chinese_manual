@@ -1,0 +1,324 @@
+'\" t
+.ll 140
+.\"     Title: runuser
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "RUNUSER" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+runuser \- 以替代的用户与组 ID 运行命令
+.SH "概述"
+.sp
+\fBrunuser\fP [选项] \fB\-u\fP \fI用户\fP [[\-\-] \fI命令\fP [\fI参数\fP...]]
+.sp
+\fBrunuser\fP [选项] [\fB\-\fP] [\fI用户\fP [\fI参数\fP...]]
+.SH "描述"
+.sp
+\fBrunuser\fP 可用于以替代的用户与组 ID 运行命令。
+若未给出 \fB\-u\fP 选项，\fBrunuser\fP 退回与 \fBsu\fP 兼容的语义并执行一个 shell。
+\fBrunuser\fP 与 \fBsu\fP 的区别在于：\fBrunuser\fP 不询问密码
+（因为它只能由 root 用户执行），并且使用不同的 PAM 配置。
+\fBrunuser\fP 命令不必以 set\-user\-ID 权限安装。
+.sp
+若不需要 PAM 会话，推荐的做法是使用 \fBsetpriv\fP(1) 命令。
+.sp
+不带参数调用时，\fBrunuser\fP 默认以 \fIroot\fP 身份运行交互式 shell。
+.sp
+为向后兼容，\fBrunuser\fP 默认不更改当前目录，并且只设置
+\fBHOME\fP 与 \fBSHELL\fP 环境变量（若目标 \fI用户\fP 不是 root，
+则还设置 \fBUSER\fP 与 \fBLOGNAME\fP）。本版本的 \fBrunuser\fP 用 PAM 管理会话。
+.sp
+注意 \fBrunuser\fP 在所有情况下都用 PAM（pam_getenvlist()）做最终的环境修改。
+\fB\-\-login\fP 与 \fB\-\-preserve\-environment\fP 等命令行选项
+影响的是 PAM 修改之前的环境。
+.sp
+自 2.38 版本起，\fBrunuser\fP 会重置进程的资源限制
+RLIMIT_NICE、RLIMIT_RTPRIO、RLIMIT_FSIZE、RLIMIT_AS 与 RLIMIT_NOFILE。
+.SH "选项"
+.sp
+\fB\-c\fP, \fB\-\-command\fP=\fI命令\fP
+.RS 4
+把 \fI命令\fP 用 \fB\-c\fP 选项传给 shell。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-fast\fP
+.RS 4
+把 \fB\-f\fP 传给 shell。它是否有用取决于具体的 shell。
+.RE
+.sp
+\fB\-g\fP, \fB\-\-group\fP=\fI组\fP
+.RS 4
+要使用的主组。本选项仅允许 root 用户使用。
+.RE
+.sp
+\fB\-G\fP, \fB\-\-supp\-group\fP=\fI组\fP
+.RS 4
+指定一个附加组。本选项仅对 root 用户可用。
+若未指定 \fB\-\-group\fP 选项，第一个指定的附加组也会用作主组。
+.RE
+.sp
+\fB\-\fP, \fB\-l\fP, \fB\-\-login\fP
+.RS 4
+以登录 shell 的方式启动 shell，环境与真正的登录相近：
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+清除除 \fBTERM\fP 以及 \fB\-\-whitelist\-environment\fP 所指定的变量之外的所有环境变量
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+初始化环境变量 \fBHOME\fP、\fBSHELL\fP、\fBUSER\fP、\fBLOGNAME\fP 与 \fBPATH\fP
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+切换到目标用户的主目录
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+把 shell 的 argv[0] 设为 \*(Aq\fB\-\fP\*(Aq，以使该 shell 成为登录 shell
+.RE
+.sp
+.RE
+.sp
+\fB\-m\fP, \fB\-p\fP, \fB\-\-preserve\-environment\fP
+.RS 4
+保留整个环境，即不设置 \fBHOME\fP、\fBSHELL\fP、\fBUSER\fP 或 \fBLOGNAME\fP。
+若指定了 \fB\-\-login\fP 选项，则本选项被忽略。
+.RE
+.sp
+\fB\-P\fP, \fB\-\-pty\fP
+.RS 4
+为该会话创建一个伪终端。独立的终端能提供更好的安全性，
+因为用户不再与原会话共享终端。这可用于防范 TIOCSTI ioctl 终端注入
+以及针对终端文件描述符的其它安全攻击。
+整个会话也可以被移到后台（例如
+\fBrunuser \-\-pty\fP \fB\-u\fP \fI用户\fP \fB\-\-\fP \fI命令\fP \fB&\fP）。
+若启用了伪终端，\fBrunuser\fP 会在两个会话之间充当代理（同步标准输入与标准输出）。
+.sp
+本特性主要面向交互式会话。若标准输入不是终端而是例如管道
+（如 \fBecho "date" | runuser \-\-pty \-u\fP \fI用户\fP），
+则伪终端的 \fBECHO\fP 标志会被禁用，以免输出混乱。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-shell\fP=\fIshell\fP
+.RS 4
+运行指定的 \fIshell\fP 而不是默认的 shell。要运行的 shell 按下列规则依次选取：
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+用 \fB\-\-shell\fP 指定的 shell
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+若使用了 \fB\-\-preserve\-environment\fP 选项，则取环境变量 \fBSHELL\fP 中的 shell
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+目标用户 passwd 条目中列出的 shell
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+/bin/sh
+.sp
+若目标用户使用受限 shell（即未列在 \fI/etc/shells\fP 中），
+则除非调用者是 root，\fB\-\-shell\fP 选项与 \fBSHELL\fP 环境变量都会被忽略。
+.RE
+.sp
+.RE
+.sp
+\fB\-\-session\-command=\fP\fI命令\fP
+.RS 4
+与 \fB\-c\fP 相同，但不创建新会话。（不推荐使用。）
+.RE
+.sp
+\fB\-T\fP, \fB\-\-no\-pty\fP
+.RS 4
+不创建伪终端，与 \fB\-\-pty\fP 和 \fB\-P\fP 相反。
+注意，不使用伪终端运行会带来通过 TIOCSTI/TIOCLINUX ioctl 命令注入
+提升权限的安全风险。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-user\fP=\fI用户\fP
+.RS 4
+以用户名为 \fI用户\fP 的用户的有效用户 ID 与组 ID 运行 \fI命令\fP。
+.RE
+.sp
+\fB\-w\fP, \fB\-\-whitelist\-environment\fP=\fI列表\fP
+.RS 4
+在为 \fB\-\-login\fP 清除环境时，不重置以逗号分隔的 \fI列表\fP 中所指定的环境变量。
+对于环境变量 \fBHOME\fP、\fBSHELL\fP、\fBUSER\fP、\fBLOGNAME\fP 与 \fBPATH\fP，
+白名单会被忽略。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "配置文件"
+.sp
+\fBrunuser\fP 读取 \fI/etc/default/runuser\fP 与 \fI/etc/login.defs\fP 配置文件。
+与 \fBrunuser\fP 相关的配置项有：
+.sp
+\fBENV_PATH\fP（字符串）
+.RS 4
+定义普通用户的 PATH 环境变量。默认值为 \fI/usr/local/bin:/bin:/usr/bin\fP。
+.RE
+.sp
+\fBENV_ROOTPATH\fP（字符串）、\fBENV_SUPATH\fP（字符串）
+.RS 4
+定义 root 的 \fBPATH\fP 环境变量。\fBENV_SUPATH\fP 优先。
+默认值为 \fI/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\fP。
+.RE
+.sp
+\fBALWAYS_SET_PATH\fP（布尔）
+.RS 4
+若设为 \fIyes\fP 且未指定 \fB\-\-login\fP 与 \fB\-\-preserve\-environment\fP，
+则 \fBrunuser\fP 会初始化 \fBPATH\fP。
+.RE
+.sp
+在 \fI/bin\fP 与 \fI/sbin\fP 合并进 \fI/usr\fP 的系统上，
+环境变量 \fBPATH\fP 的取值可能不同；
+该变量还受 \fB\-\-login\fP 命令行选项与 PAM 系统设置（如 \fBpam_env\fP(8)）影响。
+.SH "退出状态"
+.sp
+\fBrunuser\fP 通常返回它所执行命令的退出状态。
+若命令被信号杀死，\fBrunuser\fP 返回该信号的编号加 128。
+.sp
+由 \fBrunuser\fP 自身产生的退出状态：
+.sp
+1
+.RS 4
+执行所请求命令之前的通用错误
+.RE
+.sp
+126
+.RS 4
+所请求的命令无法执行
+.RE
+.sp
+127
+.RS 4
+找不到所请求的命令
+.RE
+.SH "文件"
+.sp
+\fI/etc/pam.d/runuser\fP
+.RS 4
+默认的 PAM 配置文件
+.RE
+.sp
+\fI/etc/pam.d/runuser\-l\fP
+.RS 4
+指定 \fB\-\-login\fP 时使用的 PAM 配置文件
+.RE
+.sp
+\fI/etc/default/runuser\fP
+.RS 4
+runuser 专用的 logindef 配置文件
+.RE
+.sp
+\fI/etc/login.defs\fP
+.RS 4
+全局 logindef 配置文件
+.RE
+.SH "历史"
+.sp
+本 \fBrunuser\fP 命令源自 coreutils 的 \fBsu\fP（后者基于 David MacKenzie 的实现），
+以及 Dan Walsh 编写的 Fedora \fBrunuser\fP 命令。
+.SH "相关命令"
+.sp
+\fBsetpriv\fP(1),
+\fBsu\fP(1),
+\fBlogin.defs\fP(5),
+\fBshells\fP(5),
+\fBpam\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBrunuser\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
