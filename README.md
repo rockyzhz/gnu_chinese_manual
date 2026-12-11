@@ -84,17 +84,14 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 参与翻译
 
-欢迎任何人或 agent 来补剩下的页面。**任务清单、认领规则、翻译规范都在 `agent` 分支**，
-不在 `main` 上：
+还有 2085 个命令没翻。任务清单和翻译规范在 `agent` 分支：
 
 ```bash
 git fetch origin agent && git checkout agent
 ```
 
-那份清单按安装来源（deb 包）分成 20 类，每类一份子清单，共 2085 条待译。挑一条没被认领的，
-在清单里标上「已认领」推到 `claims` 分支，翻完再推一次，这样几个人同时干活不会撞车。
-
-`main` 分支只放成品：译文、安装脚本、这份说明。跟翻译流程有关的东西一律不进 `main`。
+清单按安装来源（deb 包）分成 20 类，挑一条没被认领的标上名字，翻完提交，再开个
+pull request 就行。
 
 ## 目录结构
 
