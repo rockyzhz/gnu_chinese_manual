@@ -39,28 +39,34 @@ curl -fsSL https://raw.githubusercontent.com/rockyzhz/gnu_chinese_manual/main/in
 
 ## 翻译进度
 
-目前已有 **214 个命令**的中文手册，全部落在 `zh/man9/`，`tools/check.sh` 校验 0 错误。
+**已译 214 个，还差 2085 个**（清单共收录 2299 个命令），`tools/check.sh` 校验 0 错误。
 
 说白了：日常最常敲的那批命令基本齐了——文件和目录操作、文本处理、进程查看、用户管理、
 网络排查、压缩解压、磁盘挂载、终端复用，都能 `man 9 <命令>` 看到中文。
+默认安装只装 coreutils 这一类（111 个，最常用），`--all` 才是全部 214 个。
 
-**还差什么？** 按安装来源分，剩下的活约 2000 条，但绝大多数是冷门角落（eBPF 工具组、
-SCSI 设备工具、容器 CLI 的子命令、systemd 的几十个 `.service` 手册页）。真正日常还缺的，就这么几块：
+**剩下的 2085 条绝大部分是冷门角落**：eBPF 工具组 183 条、磁盘分区与文件系统 249 条、
+容器与虚拟化 180 条、网络配置与诊断 170 条、systemd 的几百个服务手册页。
+按使用热度看，真正还缺的日常命令主要是这几块：
 
-- **包管理**：`apt` `dpkg` 有了，`apt-get` `apt-cache` `dpkg-query` `snap` 还没做；
-  而 `dnf` `yum` `rpm` `zypper` `pacman` 在 Debian 系里没有英文原页，得靠官方文档翻。
-- **性能与调试**：`strace` `perf` `sar` `iostat` `mpstat` `tcpdump` `ethtool` `tc` 还没做。
-  （`lsof` `pidstat` `iotop` `vmstat` `free` `ps` 都已译）
-- **防火墙**：`nft` `iptables` `ufw` 有了，`ip6tables` `arptables` `ebtables` 还空着。
-- **磁盘高级操作**：`btrfs` `xfs_repair` `xfs_db` `smartctl` `nvme` `hdparm` `cryptsetup`
-  —— 这类出事就是丢数据，翻得慢一点、准一点更好。（`fdisk` `parted` `mkfs` `fsck.ext*` 已译）
-- **编辑器与分页**：`less` `vim` `nano` `jq` `tree` 还没翻。
+- **包管理**：`apt` `dpkg` 已译；`apt-get` `apt-cache` `dpkg-query` `snap` 在清单里待认领。
+  注意 `dnf` `yum` `rpm` `zypper` `pacman` 属 Fedora/SUSE/Arch 系，**不在本清单范围内**
+  （清单按 Debian 的 deb 包归类），要翻得另外找原页。
+- **性能与调试**：`strace` `perf` `iostat` `mpstat` `tcpdump` `ethtool` `tc` 待认领；
+  `sar` 本机有英文页但清单未收录，可手工加。
+  （`lsof` `pidstat` `iotop` `vmstat` `free` `ps` 已译）
+- **防火墙**：`nft` `iptables` `ufw` 已译；`ip6tables` 待认领。
+  `arptables` `ebtables` 在 Debian 上是指向 nft 版本的软链，清单未单列。
+- **磁盘高级操作**：`btrfs` `xfs_repair` `xfs_db` `hdparm` `cryptsetup` 待认领；
+  `smartctl` `nvme` 需装 `smartmontools` / `nvme-cli` 才有原页，清单暂未收录。
+  （`fdisk` `parted` `mkfs` `fsck.ext*` 已译）
+- **编辑器与分页**：`less` `vim` `nano` `jq` `tree` 待认领。
 
 ## 剩余工作量与认领
 
-剩多少、怎么认领，都写在 [WORKLIST.md](WORKLIST.md) 里。那份清单按**安装来源（deb 包）**
-归类，类内按**使用热度**排序，每一类都有自己的子清单（`worklist/` 目录），可以只认领一类，
-也可以只认领一个包里的几条。
+2085 条待译按**安装来源（deb 包）**分成 20 类，类内按**使用热度**排序，每类一份子清单
+（`worklist/` 目录），可以只认领一类，也可以只认领一个包里的几条。总表见
+[WORKLIST.md](WORKLIST.md)。
 
 认领规则一句话：**先在子清单里把状态改成「已认领」并立刻推到 `claims` 分支**，再去翻译；
 干完把状态改成「已完成」再推一次。这样多个 agent 并行干活不会撞车、不会重复翻。
