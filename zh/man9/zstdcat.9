@@ -1,0 +1,625 @@
+.ll 140
+.TH ZSTDCAT "9" "October 2024" "zstd 1.5.6" "用户命令"
+.SH "名称"
+zstdcat \- 压缩或解压缩 \.zst 文件
+.SH "概要"
+\fBzstd\fR [\fIOPTIONS\fR] [\- \fIINPUT\-FILE\fR] [\-o \fIOUTPUT\-FILE\fR]
+.P
+\fBzstdmt\fR 等同于 \fBzstd \-T0\fR
+.P
+\fBunzstd\fR 等同于 \fBzstd \-d\fR
+.P
+\fBzstdcat\fR 等同于 \fBzstd \-dcf\fR
+.SH "描述"
+\fBzstd\fR 是一种快速的无损压缩算法与数据压缩工具，其命令行语法与 \fBgzip\fR(1) 和 \fBxz\fR(1) 相似。它基于 \fBLZ77\fR 系列，
+并进一步采用 FSE 与 huff0 熵编码阶段。\fBzstd\fR 提供高度可配置的压缩速度，从每核心超过 200 MB/s 的快速模式，
+到具有出色压缩率的强力模式。它还具有非常快速的解码器，速度为每核心超过 500 MB/s，并且在所有压缩设置下都大致保持稳定。
+.P
+\fBzstd\fR 的命令行语法总体上与 gzip 相似，但有以下几点不同之处：
+.IP "\(bu" 4
+默认保留源文件。可以使用 \fB\-\-rm\fR 命令自动将其删除。
+.IP "\(bu" 4
+压缩单个文件时，\fBzstd\fR 默认显示进度通知与结果摘要。使用 \fB\-q\fR 可将其关闭。
+.IP "\(bu" 4
+命令行出错时，\fBzstd\fR 会显示一个简短的帮助页。使用 \fB\-q\fR 可将其关闭。
+.IP "\(bu" 4
+\fBzstd\fR 不接受来自控制台的输入，但当 \fBstdin\fR 不是控制台时，它接受来自 \fBstdin\fR 的输入。
+.IP "\(bu" 4
+\fBzstd\fR 不存储输入的文件名或属性，只存储其内容。
+.IP "" 0
+.P
+\fBzstd\fR 按所选的操作模式处理每个 \fIfile\fR。如果未给出 \fIfiles\fR，或 \fIfile\fR 为 \fB\-\fR，\fBzstd\fR 则从标准输入读取，
+并将处理后的数据写入标准输出。如果标准输出是终端，\fBzstd\fR 将拒绝向其写入压缩数据：它会显示一条错误消息并跳过该文件。
+同样地，如果标准输入是终端，\fBzstd\fR 将拒绝从中读取压缩数据。
+.P
+除非指定了 \fB\-\-stdout\fR 或 \fB\-o\fR，\fIfiles\fR 将被写入一个新文件，其名称由源 \fIfile\fR 名称派生而来：
+.IP "\(bu" 4
+压缩时，在源文件名后追加后缀 \fB\.zst\fR，以得到目标文件名。
+.IP "\(bu" 4
+解压缩时，从源文件名中去掉 \fB\.zst\fR 后缀，以得到目标文件名。
+.IP "" 0
+.SS "拼接 \.zst 文件"
+可以拼接多个 \fB\.zst\fR 文件。\fBzstd\fR 将把这样合并而成的文件，当作单个 \fB\.zst\fR 文件来解压缩。
+.SH "选项"
+.SS "整数后缀与特殊值"
+在大多数需要整数参数的地方，都支持可选的后缀，以便轻松表示较大的整数。
+整数与后缀之间不得有空格。
+.TP
+\fBKiB\fR
+将整数乘以 1,024 (2\e^10)。\fBKi\fR、\fBK\fR 和 \fBKB\fR 均可作为 \fBKiB\fR 的同义词。
+.TP
+\fBMiB\fR
+将整数乘以 1,048,576 (2\e^20)。\fBMi\fR、\fBM\fR 和 \fBMB\fR 均可作为 \fBMiB\fR 的同义词。
+.SS "操作模式"
+如果给出了多个操作模式选项，则以最后一个为准。
+.TP
+\fB\-z\fR, \fB\-\-compress\fR
+压缩。当未指定操作模式选项，且命令名也没有隐含其他操作模式时
+（例如，\fBunzstd\fR 隐含 \fB\-\-decompress\fR），这是默认的操作模式。
+.TP
+\fB\-d\fR, \fB\-\-decompress\fR, \fB\-\-uncompress\fR
+解压缩。
+.TP
+\fB\-t\fR, \fB\-\-test\fR
+测试压缩 \fIfiles\fR 的完整性。此选项等同于 \fB\-\-decompress \-\-stdout > /dev/null\fR，解压缩后的数据将被丢弃，
+并进行校验和检查以发现错误。不会创建或删除任何文件。
+.TP
+\fB\-b#\fR
+使用压缩级别 \fI#\fR 对文件进行基准测试。有关此操作的说明，请参见下文的 \fIBENCHMARK\fR。
+.TP
+\fB\-\-train FILES\fR
+使用 \fIFILES\fR 作为训练集来创建字典。训练集应包含大量小文件（超过 100 个）。有关此操作的说明，请参见下文的 \fIDICTIONARY BUILDER\fR。
+.TP
+\fB\-l\fR, \fB\-\-list\fR
+显示与 zstd 压缩文件相关的信息，例如大小、压缩率和校验和。其中一些字段可能不可用。此命令的输出可通过 \fB\-v\fR 修饰符加以扩充。
+.SS "操作修饰选项"
+.IP "\(bu" 4
+\fB\-#\fR：选择 \fB#\fR 号压缩级别 [1\-19]（默认：3）。
+压缩级别越高，\fI通常\fR压缩比越高，但速度更慢、内存占用也更大。
+一个粗略的经验法则是：级别每提高 2 级，压缩速度大约减半。
+从技术上说，每个级别对应一组高级参数
+（这些参数也可以单独修改，见下文）。
+由于压缩器的行为在很大程度上取决于待压缩的内容，
+无法保证从一个级别到下一个级别的效果平滑递进。
+.IP "\(bu" 4
+\fB\-\-ultra\fR：解锁 20 级以上的高压缩级别（最高 22 级），
+会占用多得多的内存。
+注意，使用这些级别压缩后，解压缩时也需要更多内存。
+.IP "\(bu" 4
+\fB\-\-fast[=#]\fR：切换到极速压缩级别。
+如果未给出 \fB=#\fR，则默认为 \fB1\fR。
+数值越大，压缩速度越快，代价是压缩比有所降低。
+此设置会覆盖先前设定的压缩级别。
+同样地，如果在 \fB\-\-fast\fR 之后设定了压缩级别，
+则该级别会覆盖此设置。
+.IP "\(bu" 4
+\fB\-T#\fR, \fB\-\-threads=#\fR：使用 \fB#\fR 个工作线程进行压缩（默认：1）。
+如果 \fB#\fR 为 0，则尝试检测并使用物理 CPU 核心数。
+在任何情况下，线程数上限均为 \fBZSTDMT_NBWORKERS_MAX\fR，
+在 32 位模式下为 64，在 64 位环境下为 256。
+如果 \fBzstd\fR 编译时未启用多线程支持，则此修饰选项不起作用。
+.IP "\(bu" 4
+\fB\-\-single\-thread\fR：I/O 与压缩共用单个线程。
+由于压缩与 I/O 串行执行，速度可能会略慢一些。
+单线程模式的内存占用显著更低，
+这对内存有限的系统很有用，例如 32 位系统。
+.IP
+注 1：在禁用多线程支持时，这是唯一可用的模式。
+.IP
+注 2：此模式不同于 \fB\-T1\fR，后者会启动 1 个压缩线程与 I/O 并行运行。
+最终的压缩结果也与 \fB\-T1\fR 略有不同。
+.IP "\(bu" 4
+\fB\-\-auto\-threads={physical,logical} (default: physical)\fR：
+当通过 \fB\-T0\fR 使用默认线程数时，
+根据检测到的物理核心数或逻辑核心数来确定该默认值。
+.IP "\(bu" 4
+\fB\-\-adapt[=min=#,max=#]\fR：
+\fBzstd\fR 会根据感知到的 I/O 状况动态调整压缩级别。
+使用 \fB\-v\fR 命令可以实时观察压缩级别的调整过程。
+调整范围可以限定在给定的 \fBmin\fR 与 \fBmax\fR 级别之间。
+此功能可与多线程和 \fB\-\-long\fR 模式配合使用。
+它不能与 \fB\-\-single\-thread\fR 配合使用。
+它默认将窗口大小设为 8 MiB（可以手动更改，见 \fBwlog\fR）。
+由于动态调整本身具有混沌性，压缩结果不可复现。
+.IP
+\fI注\fR：在本文撰写时，
+\fB\-\-adapt\fR 与多个工作线程（>=2）配合使用时，
+可能会卡在低速状态。
+.IP "\(bu" 4
+\fB\-\-long[=#]\fR：启用长距离匹配，\fBwindowLog\fR 为 \fB#\fR，
+如果未给出 \fB#\fR，则默认为 \fB27\fR。
+这会增大窗口大小（\fBwindowLog\fR），
+并增加压缩器与解压缩器两端的内存占用。
+此设置旨在改善那些在远距离处存在长匹配的文件的压缩比。
+.IP
+注：如果 \fBwindowLog\fR 设置得大于 27，
+则需要向解压缩器传入 \fB\-\-long=windowLog\fR
+或 \fB\-\-memory=windowSize\fR。
+.IP "\(bu" 4
+\fB\-D DICT\fR：使用 \fBDICT\fR 作为字典来压缩或解压缩 FILE(s)
+.IP "\(bu" 4
+\fB\-\-patch\-from FILE\fR：
+指定用作 zstd 差异引擎参考点的文件。
+这实际上就是字典压缩，只是附带了一些方便的参数选择，
+即 \fIwindowSize\fR > \fIsrcSize\fR。
+.IP
+注：此选项不能与 \fB\-D\fR 同时使用。
+.IP
+注：如果 \fIchainLog\fR < \fIfileLog\fR，
+\fB\-\-long\fR 模式将被自动激活
+（\fIfileLog\fR 是覆盖整个文件所需的 \fIwindowLog\fR）。
+也可以手动强制启用它。
+.IP
+注：在 15 级及以下，可以在 \fB\-\-single\-thread\fR 模式下使用
+\fB\-\-patch\-from\fR，以速度为代价略微提高压缩比。
+在 15 级以上使用「\-\-single\-thread」会导致压缩比降低。
+.IP
+注：对于 19 级，可以将 \fB\-\-zstd=targetLength=\fR
+设为一个较大的值（例如 4096），
+并设置较大的 \fB\-\-zstd=chainLog=\fR，
+以速度为代价换取更高的压缩比。
+.IP "\(bu" 4
+\fB\-\-rsyncable\fR：
+\fBzstd\fR 会周期性地同步压缩状态，
+使压缩后的文件对 rsync 更友好。
+这对压缩比的影响可以忽略不计，
+对压缩速度可能有一定影响，在高速时可以察觉，
+例如将 \fB\-\-rsyncable\fR 与许多并行工作线程配合使用时。
+此功能不能与 \fB\-\-single\-thread\fR 配合使用。
+你大概不想将它与长距离模式一起使用，
+因为这会降低同步点的有效性，
+不过具体效果因情况而异。
+.IP "\(bu" 4
+\fB\-C\fR, \fB\-\-[no\-]check\fR：
+添加根据未压缩数据计算出的完整性校验（默认：启用）
+.IP "\(bu" 4
+\fB\-\-[no\-]content\-size\fR：
+启用或禁用将文件的原始大小放入压缩文件头中。
+默认选项是 \fB\-\-content\-size\fR
+（即原始大小会被放入文件头中）。
+.IP "\(bu" 4
+\fB\-\-no\-dictID\fR：
+不在帧头中存储字典 ID（字典压缩）。
+解码器将不得不依赖对所用字典的隐含了解，
+无法检查该字典是否正确。
+.IP "\(bu" 4
+\fB\-M#\fR, \fB\-\-memory=#\fR：设置内存占用上限。
+默认情况下，\fBzstd\fR 以 128 MiB 作为解压缩时
+允许解压缩器使用的最大内存量，
+但如有需要，你可以手动向任一方向覆盖此值
+（即可以增大也可以减小）。
+.IP
+当与 \fB\-\-patch\-from=\fR 一起用于压缩时，也会用到此参数。
+在这种情况下，此参数会覆盖字典允许的最大大小。（128 MiB）。
+.IP
+另外，此参数也可用于限制字典训练的内存。该参数会覆盖默认的 2 GiB 上限。
+zstd 会加载训练样本直至达到内存上限，并忽略其余样本。
+.IP "\(bu" 4
+\fB\-\-stream\-size=#\fR：设置来自流的输入的承诺源大小。该值必须准确，因为它会被写入生成的帧头中。
+流大小不正确将导致错误。此信息将用于更好地优化压缩参数，从而实现更好且可能更快的压缩，尤其是在源大小较小时。
+.IP "\(bu" 4
+\fB\-\-size\-hint=#\fR：处理来自流的输入时，\fBzstd\fR 必须在优化压缩参数时猜测源大小将有多大。
+如果流大小相对较小，这个猜测可能不佳，导致压缩比高于预期。此功能允许在需要时控制这一猜测。
+准确的猜测可带来更好的压缩比。高估会导致压缩比略有下降，而低估则可能导致显著下降。
+.IP "\(bu" 4
+\fB\-\-target\-compressed\-block\-size=#\fR：尝试生成大小约为该值的压缩块。较大的块将被拆分，以接近这一目标。
+此功能对改善延迟尤为有用，此时接收方可以利用提前收到的不完整数据。该参数定义的是一个宽松目标：
+压缩块将「平均」以此大小为目标，但单个块仍可能更大或更小。启用此功能可使 1 级压缩速度降低多达约 10%。
+更高级别的相对速度下降较小，在更高设置下将变得不可见。
+.IP "\(bu" 4
+\fB\-f\fR, \fB\-\-force\fR：禁用输入和输出检查。允许覆盖已有文件、从控制台输入、输出到 stdout、对链接和块设备等进行操作。
+解压时且输出目标为 stdout 时，将无法识别的格式原样透传。
+.IP "\(bu" 4
+\fB\-c\fR, \fB\-\-stdout\fR：写入标准输出（即使是控制台）；保留原始文件（禁用 \fB\-\-rm\fR）。
+.IP "\(bu" 4
+\fB\-o FILE\fR：将结果保存到 \fBFILE\fR。注意，此操作与 \fB\-c\fR 冲突。如果命令行中同时出现这两个操作，则以最后出现者为准。
+.IP "\(bu" 4
+\fB\-\-[no\-]sparse\fR：启用／禁用稀疏文件系统（sparse FS）支持，使含有大量零的文件在磁盘上更小。
+创建稀疏文件可节省磁盘空间，并通过减少磁盘 I/O 量加快解压。默认：输出到文件时启用，输出到 stdout 时禁用。
+此设置会覆盖默认值，并可强制对 stdout 使用稀疏模式。
+.IP "\(bu" 4
+\fB\-\-[no\-]pass\-through\fR 启用／禁用将未压缩文件原样透传。解压时若透传已启用，无法识别的格式将从输入原样复制到输出。
+默认情况下，当输出目标为 stdout 且设置了 force（\fB\-f\fR）选项时，将发生透传。
+.IP "\(bu" 4
+\fB\-\-rm\fR：成功压缩或解压后删除源文件。如果输出为 \fBstdout\fR，此命令将被静默忽略。
+如果与 \fB\-o\fR 结合使用，将触发确认提示（可用 \fB\-f\fR 静默该提示），因为这是一项破坏性操作。
+.IP "\(bu" 4
+\fB\-k\fR, \fB\-\-keep\fR：成功压缩或解压后保留源文件。这是默认行为。
+.IP "\(bu" 4
+\fB\-r\fR：对目录递归操作。它会选择指定目录及其所有子目录中的所有文件。
+这既可减少命令行输入，也可在文件众多且命名超出命令行最大长度时，绕过 shell 展开的限制。
+.IP "\(bu" 4
+\fB\-\-filelist FILE\fR 从 \fBFILE\fR 读取要处理的文件列表作为内容。格式与 \fBls\fR 输出兼容，每行一个文件。
+.IP "\(bu" 4
+\fB\-\-output\-dir\-flat DIR\fR：生成的文件存储到目标 \fBDIR\fR 目录中，而不是与源文件相同的目录。
+请注意，如果多个来自不同目录的文件最终同名，此命令可能引入名称冲突问题。
+冲突解决机制确保给定名称的第一个文件出现在 \fBDIR\fR 中；而与 \fB\-f\fR 结合使用时，则改为最后一个文件出现。
+.IP "\(bu" 4
+\fB\-\-output\-dir\-mirror DIR\fR：与 \fB\-\-output\-dir\-flat\fR 类似，输出文件存储在目标 \fBDIR\fR 目录之下，
+但此选项会将输入目录的层级结构复制到输出 \fBDIR\fR 中。
+.IP
+如果输入目录包含「..」，该目录中的文件将被忽略。如果输入目录是绝对目录（即「/var/tmp/abc」），它将被存储到「output-dir/var/tmp/abc」中。
+如果有多个输入文件或目录，名称冲突的解决将遵循与 \fB\-\-output\-dir\-flat\fR 相同的规则。
+.IP "\(bu" 4
+\fB\-\-format=FORMAT\fR：以其他格式进行压缩和解压。如果编译时包含相应支持，zstd 可以压缩为其他压缩算法格式，或从其他格式解压。
+可能可用的选项有 \fBzstd\fR、\fBgzip\fR、\fBxz\fR、\fBlzma\fR 和 \fBlz4\fR。如果未提供此类格式，则默认为 \fBzstd\fR。
+.IP "\(bu" 4
+\fB\-h\fR/\fB\-H\fR, \fB\-\-help\fR：显示帮助／长帮助并退出
+.IP "\(bu" 4
+\fB\-V\fR, \fB\-\-version\fR：显示版本号并立即退出。注意，由于它会退出，\fB\-V\fR 之后指定的标志实际上将被忽略。
+高级用法：\fB\-vV\fR 还会显示支持的格式。\fB\-vvV\fR 还会显示 POSIX 支持。\fB\-qV\fR 将仅显示版本号，适合机器读取。
+.IP "\(bu" 4
+\fB\-v\fR, \fB\-\-verbose\fR：详细模式，显示更多信息
+.IP "\(bu" 4
+\fB\-q\fR, \fB\-\-quiet\fR：抑制警告、交互和通知。指定两次可同时抑制错误。
+.IP "\(bu" 4
+\fB\-\-no\-progress\fR：不显示进度条，但保留所有其他消息。
+.IP "\(bu" 4
+\fB\-\-show\-default\-cparams\fR：显示将用于特定输入文件的默认压缩参数，依据所提供的压缩级别和输入大小。
+如果所提供的文件不是普通文件（例如管道），此标志将输出用于未知大小输入的参数。
+.IP "\(bu" 4
+\fB\-\-exclude\-compressed\fR：仅压缩尚未被压缩的文件。
+.IP "\(bu" 4
+\fB\-\-\fR：\fB\-\-\fR 之后的所有参数均被视为文件
+.IP "" 0
+.SS "gzip 操作修饰选项"
+当通过 \fBgzip\fR 符号链接调用时，\fBzstd\fR 将支持旨在模拟 \fBgzip\fR 行为的更多选项：
+.TP
+\fB\-n\fR, \fB\-\-no\-name\fR
+压缩文件时不存储原始文件名和时间戳。这是默认行为，因此是无操作（no-op）。
+.TP
+\fB\-\-best\fR
+选项 \fB\-9\fR 的别名。
+.SS "环境变量"
+使用环境变量设置参数具有安全影响。因此，这一途径被有意限制。目前仅支持 \fBZSTD_CLEVEL\fR 和 \fBZSTD_NBTHREADS\fR。
+它们分别设置默认压缩级别和压缩时使用的线程数。
+.P
+\fBZSTD_CLEVEL\fR 可用于将级别设置在 1 到 19 之间（「正常」范围）。如果 \fBZSTD_CLEVEL\fR 的值不是有效整数，它将被忽略并给出警告消息。
+\fBZSTD_CLEVEL\fR 只是替换默认压缩级别（\fB3\fR）。
+.P
+\fBZSTD_NBTHREADS\fR 可用于设置 \fBzstd\fR 在压缩期间将尝试使用的线程数。如果 \fBZSTD_NBTHREADS\fR 的值不是有效无符号整数，它将被忽略并给出警告消息。
+\fBZSTD_NBTHREADS\fR 的默认值为（\fB1\fR），且上限为 ZSTDMT_NBWORKERS_MAX==200。\fBzstd\fR 必须在编译时包含多线程支持，此变量才能生效。
+.P
+它们都可以被相应的命令行参数覆盖：\fB\-#\fR 用于压缩级别，\fB\-T#\fR 用于压缩线程数。
+.SH "高级压缩选项"
+\fBzstd\fR 提供 22 个预定义的常规压缩级别，
+另有快速级别。
+压缩级别在内部会被转换为多个高级参数，
+这些参数控制压缩器的行为
+（可用 \fB\-\-show\-default\-cparams\fR 观察转换结果）。
+这些高级参数可以通过高级压缩选项加以覆盖。
+.SS "\-\-zstd[=options]:"
+\fIoptions\fR 以逗号分隔的列表形式给出。
+只需指定希望更改的选项，
+其余选项将取自所选的或默认的压缩级别。
+可用的 \fIoptions\fR 列表如下：
+.TP
+\fBstrategy\fR=\fIstrat\fR, \fBstrat\fR=\fIstrat\fR
+指定匹配查找器所使用的策略。
+.IP
+共有 9 种策略，编号从 1 到 9，
+由最快到最强依次为：
+1=\fBZSTD_fast\fR，2=\fBZSTD_dfast\fR，
+3=\fBZSTD_greedy\fR，4=\fBZSTD_lazy\fR，
+5=\fBZSTD_lazy2\fR，6=\fBZSTD_btlazy2\fR，
+7=\fBZSTD_btopt\fR，8=\fBZSTD_btultra\fR，
+9=\fBZSTD_btultra2\fR。
+.TP
+\fBwindowLog\fR=\fIwlog\fR, \fBwlog\fR=\fIwlog\fR
+指定匹配距离的最大位数。
+.IP
+位数越大，找到匹配的机会越大，
+通常能提高压缩率。
+同时也会增加压缩器和解压器所需的内存。
+\fIwlog\fR 的最小值为 10（1 KiB），
+最大值在 32 位平台上为 30（1 GiB），
+在 64 位平台上为 31（2 GiB）。
+.IP
+注意：若 \fBwindowLog\fR 设置为大于 27，
+则需要向解压器传入
+\fB\-\-long=windowLog\fR 或 \fB\-\-memory=windowSize\fR。
+.TP
+\fBhashLog\fR=\fIhlog\fR, \fBhlog\fR=\fIhlog\fR
+指定哈希表的最大位数。
+.IP
+哈希表越大，冲突越少，
+通常能使压缩更快，
+但在压缩期间需要更多内存。
+.IP
+\fIhlog\fR 的最小值为 6（64 个条目 / 256 B），
+最大值为 30（1B 个条目 / 4 GiB）。
+.TP
+\fBchainLog\fR=\fIclog\fR, \fBclog\fR=\fIclog\fR
+指定二级搜索结构的最大位数，
+其形式取决于所选的 \fBstrategy\fR。
+.IP
+位数越大，找到匹配的机会越大，
+通常能提高压缩率。
+同时也会降低压缩速度，
+并增加压缩所需的内存。
+此选项对 \fBZSTD_fast\fR \fBstrategy\fR 无效，
+因为该策略只有主哈希表。
+.IP
+\fIclog\fR 的最小值为 6（64 个条目 / 256 B），
+最大值在 32 位平台上为 29（512M 个条目 / 2 GiB），
+在 64 位平台上为 30（1B 个条目 / 4 GiB）。
+.TP
+\fBsearchLog\fR=\fIslog\fR, \fBslog\fR=\fIslog\fR
+以对数尺度指定哈希链或二叉树中的最大搜索次数。
+.IP
+搜索次数越多，找到匹配的机会越大，
+通常能提高压缩率，
+但会降低压缩速度。
+.IP
+\fIslog\fR 的最小值为 1，
+最大值为 \(aqwindowLog\(aq \- 1。
+.TP
+\fBminMatch\fR=\fImml\fR, \fBmml\fR=\fImml\fR
+指定在哈希表中搜索的匹配的最小长度。
+.IP
+搜索长度越大，通常会降低压缩率，
+但能提高解压速度。
+.IP
+\fImml\fR 的最小值为 3，最大值为 7。
+.TP
+\fBtargetLength\fR=\fItlen\fR, \fBtlen\fR=\fItlen\fR
+此字段的影响取决于所选策略。
+.IP
+对于 \fBZSTD_btopt\fR、\fBZSTD_btultra\fR
+和 \fBZSTD_btultra2\fR，
+它指定使匹配查找器停止搜索的最小匹配长度。
+\fBtargetLength\fR 越大，
+通常能提高压缩率，
+但会降低压缩速度。
+.IP
+对于 \fBZSTD_fast\fR，
+当其值 > 0 时会触发超快速模式。
+该值表示两次匹配采样之间跳过的数据量。
+其影响是相反的：
+\fBtargetLength\fR 越大，
+压缩速度越快，
+但压缩率越低。
+.IP
+对于所有其他策略，此字段没有影响。
+.IP
+\fItlen\fR 的最小值为 0，最大值为 128 KiB。
+.TP
+\fBoverlapLog\fR=\fIovlog\fR, \fBovlog\fR=\fIovlog\fR
+决定 \fBoverlapSize\fR，
+即从上一个作业重新加载的数据量。
+此参数仅在启用多线程时可用。
+重新加载更多数据能提高压缩率，
+但会降低速度。
+.IP
+\fIovlog\fR 的最小值为 0，最大值为 9。
+1 表示「无重叠」，
+即各作业完全独立。
+9 表示「完全重叠」，
+即最多从上一个作业重新加载 \fBwindowSize\fR。
+将 \fIovlog\fR 减小 1，
+重新加载的量便减少为原来的二分之一。
+例如，8 表示「windowSize/2」，
+6 表示「windowSize/8」。
+值 0 是特殊的，表示「默认」：
+\fIovlog\fR 由 \fBzstd\fR 自动决定。
+在这种情况下，\fIovlog\fR 的取值范围为 6 到 9，
+取决于所选的 \fIstrat\fR。
+.TP
+\fBldmHashLog\fR=\fIlhlog\fR, \fBlhlog\fR=\fIlhlog\fR
+指定用于长距离匹配的哈希表的最大大小。
+.IP
+除非启用长距离匹配，否则此选项将被忽略。
+.IP
+哈希表越大，通常能提高压缩率，
+代价是压缩期间占用更多内存，
+且压缩速度降低。
+.IP
+\fIlhlog\fR 的最小值为 6，
+最大值为 30（默认：20）。
+.TP
+\fBldmMinMatch\fR=\fIlmml\fR, \fBlmml\fR=\fIlmml\fR
+指定长距离匹配所搜索的匹配的最小长度。
+.IP
+除非启用长距离匹配，否则此选项将被忽略。
+.IP
+该值较大或非常小，通常都会降低压缩率。
+.IP
+\fIlmml\fR 的最小值为 4，
+最大值为 4096（默认：64）。
+.TP
+\fBldmBucketSizeLog\fR=\fIlblog\fR, \fBlblog\fR=\fIlblog\fR
+指定长距离匹配所用哈希表中每个桶的大小。
+.IP
+除非启用长距离匹配，否则此选项将被忽略。
+.IP
+桶越大，冲突解决得越好，
+但压缩速度会降低。
+.IP
+\fIlblog\fR 的最小值为 1，
+最大值为 8（默认：3）。
+.TP
+\fBldmHashRateLog\fR=\fIlhrlog\fR, \fBlhrlog\fR=\fIlhrlog\fR
+指定向长距离匹配哈希表中插入条目的频率。
+.IP
+除非启用长距离匹配，否则此选项将被忽略。
+.IP
+值越大，压缩速度越快。
+偏离默认值过远，
+很可能导致压缩率下降。
+.IP
+默认值为 \fBwlog \- lhlog\fR。
+.SS "示例"
+以下参数将高级压缩选项设置为
+与预定义级别 19 相近的配置，
+适用于大于 256 KB 的文件：
+.P
+\fB\-\-zstd\fR=wlog=23,clog=23,hlog=22,slog=6,mml=3,tlen=48,strat=6
+.SS "\-B#:"
+指定每个压缩作业的大小。
+此参数仅在启用多线程时可用。
+每个压缩作业并行运行，
+因此该值会间接影响活动线程的数量。
+默认作业大小取决于压缩级别
+（通常为 \fB4 * windowSize\fR）。
+\fB\-B#\fR 使手动选择自定义大小成为可能。
+请注意，作业大小必须遵守一个最小值，
+该最小值会被透明地强制执行。
+该最小值取 512 KB 与 \fBoverlapSize\fR
+两者中较大者。
+不同的作业大小会产生不完全相同的压缩帧。
+.SH "字典构建器"
+\fBzstd\fR 提供 \fI字典\fR 压缩，能显著提高小文件和小消息的压缩效率。
+可以用一组样本来训练 \fBzstd\fR，训练结果保存在一个称为 \fB字典\fR 的文件中。
+然后，在压缩和解压缩时，用命令 \fB\-D dictionaryFileName\fR 引用同一个字典。
+与样本集相似的小文件，其压缩效果将得到显著改善。
+.TP
+\fB\-\-train FILEs\fR
+使用 FILEs 作为训练集来创建字典。训练集理想情况下应包含大量样本（> 100），
+总量通常约为目标字典大小的 100 倍（例如，100 KB 的字典对应约 10 MB）。
+\fB\-\-train\fR 可以与 \fB\-r\fR 结合使用，以指定一个目录，而不是列出所有文件，
+这有助于绕过 shell 展开的限制。
+.IP
+由于字典压缩主要对小文件有效，预计训练集只包含小文件。
+如果某些样本恰好较大，训练时只会使用这些样本的前 128 KiB。
+.IP
+如果 \fBzstd\fR 编译时启用了线程支持（默认），\fB\-\-train\fR 支持多线程。
+可以用 \fB\-\-train\-fastcover\fR 指定其他高级参数。
+旧版字典构建器可以通过 \fB\-\-train\-legacy\fR 使用。
+较慢的 cover 字典构建器可以通过 \fB\-\-train\-cover\fR 使用。
+默认的 \fB\-\-train\fR 等价于 \fB\-\-train\-fastcover=d=8,steps=4\fR。
+.TP
+\fB\-o FILE\fR
+字典保存到 \fBFILE\fR（默认名称：dictionary）。
+.TP
+\fB\-\-maxdict=#\fR
+将字典限制为指定大小（默认：112640 字节）。与通常一样，数量默认以字节表示，
+也可以使用后缀（如 \fBKB\fR 或 \fBMB\fR）来指定更大的值。
+.TP
+\fB\-#\fR
+在训练时使用 \fB#\fR 压缩级别（可选）。将生成更针对所选压缩级别调优的统计信息，
+从而使该级别的压缩比有 \fI小幅\fR 改善。
+.TP
+\fB\-B#\fR
+将输入文件切分为大小为 # 的块（默认：不切分）
+.TP
+\fB\-M#\fR, \fB\-\-memory=#\fR
+限制为训练加载的样本数据量（默认：2 GB）。注意，默认值（2 GB）同时也是最大值。
+当训练集大小不受很好控制、可能非常大时，这个参数会很有用。
+由于训练过程的速度与训练样本集的大小直接相关，较小的样本集会使训练更快。
+.IP
+当训练集大于最大内存时，CLI 会在可用样本中随机选取样本，
+直至达到允许的最大内存预算。这样做旨在通过减轻聚集效应可能造成的影响来提高字典的相关性，
+例如只选取按修改日期排序的列表开头的文件，或按字母顺序排序的列表开头的文件。
+随机选取过程是确定性的，因此用相同参数训练相同的文件列表，
+将创建出相同的字典。
+.TP
+\fB\-\-dictID=#\fR
+字典 ID 是一个局部唯一的 ID。解码器将使用这个值来验证它正在使用正确的字典。
+默认情况下，zstd 将创建一个 4 字节的随机数 ID。也可以改为提供一个明确的数字 ID。
+字典管理者有责任不要把同一个 ID 分配给 2 个不同的字典。
+注意，短数字有一个优势：小于 256 的 ID 在压缩帧头中只需要 1 字节，
+小于 65536 的 ID 只需要 2 字节。相比之下，默认需要 4 字节。
+.IP
+注意，RFC8878 保留了小于 32768 以及大于或等于 2\e^31 的 ID，
+因此它们不应在公开场合使用。
+.TP
+\fB\-\-train\-cover[=k#,d=#,steps=#,split=#,shrink[=#]]\fR
+为名为 cover 的默认字典构建器算法选择参数。如果没有指定 \fId\fR，则尝试 \fId\fR = 6 和 \fId\fR = 8。
+如果没有指定 \fIk\fR，则尝试 [50, 2000] 范围内的 \fIsteps\fR 值。如果没有指定 \fIsteps\fR，则使用默认值 40。
+如果没有指定 \fIsplit\fR，或者 split <= 0，则使用默认值 100。要求 \fId\fR <= \fIk\fR。
+如果没有使用 \fIshrink\fR 标志，则使用 \fIshrinkDict\fR 的默认值 0。
+如果没有指定 \fIshrink\fR，则使用 \fIshrinkDictMaxRegression\fR 的默认值 1。
+.IP
+选取分数最高的大小为 \fIk\fR 的段放入字典。一个段的分数由其所有大小为 \fId\fR 的子段的频率之和计算得出。
+通常 \fId\fR 应在 [6, 8] 范围内，偶尔可达 16，但当 d <= \fI8\fR 时算法运行得更快。
+\fIk\fR 的合适取值因输入数据而有很大差异，但安全范围是 [2 * \fId\fR, 2000]。
+如果 \fIsplit\fR 为 100，则所有输入样本既用于训练也用于测试，以找到构建字典的最优 \fId\fR 和 \fIk\fR。
+如果 \fBzstd\fR 编译时启用了线程支持，则支持多线程。
+启用 \fIshrink\fR 后，会取一个最小大小的截断字典并将其大小加倍，
+直到截断字典的压缩比比最大字典的压缩比至多差 \fIshrinkDictMaxRegression%\fR 为止。
+.IP
+示例：
+.IP
+\fBzstd \-\-train\-cover FILEs\fR
+.IP
+\fBzstd \-\-train\-cover=k=50,d=8 FILEs\fR
+.IP
+\fBzstd \-\-train\-cover=d=8,steps=500 FILEs\fR
+.IP
+\fBzstd \-\-train\-cover=k=50 FILEs\fR
+.IP
+\fBzstd \-\-train\-cover=k=50,split=60 FILEs\fR
+.IP
+\fBzstd \-\-train\-cover=shrink FILEs\fR
+.IP
+\fBzstd \-\-train\-cover=shrink=2 FILEs\fR
+.TP
+\fB\-\-train\-fastcover[=k#,d=#,f=#,steps=#,split=#,accel=#]\fR
+与 cover 相同，但增加了参数 \fIf\fR 和 \fIaccel\fR，且 split 的默认值不同。
+如果没有指定 \fIsplit\fR，则尝试 \fIsplit\fR = 75。如果没有指定 \fIf\fR，则尝试 \fIf\fR = 20。
+要求 0 < \fIf\fR < 32。如果没有指定 \fIaccel\fR，则尝试 \fIaccel\fR = 1。
+要求 0 < \fIaccel\fR <= 10。要求 \fId\fR = 6 或 \fId\fR = 8。
+.IP
+\fIf\fR 是记录大小为 \fId\fR 的子段频率的数组大小的对数。
+子段被散列到 [0,2^\fIf\fR \- 1] 范围内的一个索引。
+2 个不同的子段有可能散列到同一个索引，在计算频率时它们会被视为同一个子段。
+使用更大的 \fIf\fR 可以减少冲突，但耗时更长。
+.IP
+示例：
+.IP
+\fBzstd \-\-train\-fastcover FILEs\fR
+.IP
+\fBzstd \-\-train\-fastcover=d=8,f=15,accel=2 FILEs\fR
+.TP
+\fB\-\-train\-legacy[=selectivity=#]\fR
+使用旧版字典构建器算法，并给定字典 \fIselectivity\fR（默认：9）。
+\fIselectivity\fR 值越小，字典越稠密，其效率越高，但可达到的最大大小越小。
+也接受 \fB\-\-train\-legacy=s=#\fR。
+.IP
+示例：
+.IP
+\fBzstd \-\-train\-legacy FILEs\fR
+.IP
+\fBzstd \-\-train\-legacy=selectivity=8 FILEs\fR
+.SH "基准测试"
+\fBzstd\fR CLI 提供一种基准测试模式，可用于轻松找到合适的压缩参数，
+或者用于测试一台计算机的性能。\fBzstd \-b [FILE(s)]\fR 将使用默认压缩级别，
+对 \fBzstd\fR 的压缩和解压缩进行基准测试。注意，结果非常依赖于被压缩的内容。
+可以把多个文件传给基准测试，甚至可以用 \fB\-r DIRECTORY\fR 传入一个目录。
+当没有提供 \fBFILE\fR 时，基准测试将使用一段程序生成的 \fBlorem ipsum\fR 文本。
+.IP "\(bu" 4
+\fB\-b#\fR：使用压缩级别 # 对文件进行基准测试
+.IP "\(bu" 4
+\fB\-e#\fR：使用多个压缩级别对文件进行基准测试，从 \fB\-b#\fR 到 \fB\-e#\fR（包含两端）
+.IP "\(bu" 4
+\fB\-d\fR：只测试解压缩速度（需要提供 zstd 压缩过的内容）
+.IP "\(bu" 4
+\fB\-i#\fR：最小评估时间，以秒为单位（默认：3s），仅基准测试模式
+.IP "\(bu" 4
+\fB\-B#\fR, \fB\-\-block\-size=#\fR：将文件切分为大小为 # 的独立块（默认：不分块）
+.IP "\(bu" 4
+\fB\-S\fR：每个输入文件输出一个基准测试结果（默认：合并结果）
+.IP "\(bu" 4
+\fB\-D dictionary\fR 使用字典进行基准测试
+.IP "\(bu" 4
+\fB\-\-priority=rt\fR：将进程优先级设为实时（Windows）
+.IP "" 0
+.P
+除了压缩级别外，基准测试还兼容其他参数，例如线程数（\fB\-T#\fR）、
+高级压缩参数（\fB\-\-zstd=###\fR）、字典压缩（\fB\-D dictionary\fR），
+或者例如禁用校验和验证。
+.P
+\fB输出格式：\fR CompressionLevel#Filename: InputSize \-> OutputSize (CompressionRatio), CompressionSpeed, DecompressionSpeed
+.P
+\fB方法：\fR 为了测量速度，整个输入都在内存中进行压缩/解压缩以测量速度。
+一次运行至少持续 1 秒，因此当文件较小时，它们会在一次运行中被多次压缩/解压缩，
+以提高测量精度。
+.SH "参见"
+\fBzstdgrep\fR(1), \fBzstdless\fR(1), \fBgzip\fR(1), \fBxz\fR(1)
+.P
+\fIzstandard\fR 格式在 Y\. Collet 的「Zstandard Compression and the \(aqapplication/zstd\(aq Media Type」中规定，
+https://www\.ietf\.org/rfc/rfc8878\.txt，Internet RFC 8878（2021 年 2 月）。
+.SH "缺陷"
+在以下地址报告缺陷：https://github\.com/facebook/zstd/issues
+.SH "作者"
+Yann Collet
