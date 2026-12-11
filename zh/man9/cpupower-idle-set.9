@@ -1,0 +1,73 @@
+.ll 140
+.TH "CPUPOWER-IDLE-SET" "9" "0.1" "" "cpupower 手册"
+.SH "名称"
+.LP
+cpupower\-idle\-set \- 设置 CPU 空闲状态专用内核选项的工具
+.SH "语法"
+.LP
+cpupower [ \-c cpulist ] idle\-set [\fIoptions\fP]
+.SH "描述"
+.LP
+cpupower idle\-set 子命令用于设置内核提供的 CPU 空闲（也称 CPU 睡眠状态）专用选项。
+一个例子是禁用某些睡眠状态。这在做功耗与性能的权衡调整时很有用。
+.SH "选项"
+.LP
+.TP
+\fB\-d\fR \fB\-\-disable\fR <STATE_NO>
+禁用指定的处理器睡眠状态。
+.TP
+\fB\-e\fR \fB\-\-enable\fR <STATE_NO>
+启用指定的处理器睡眠状态。
+.TP
+\fB\-D\fR \fB\-\-disable\-by\-latency\fR <LATENCY>
+禁用所有延迟大于或等于 <LATENCY> 的空闲状态。
+
+启用所有延迟小于 <LATENCY> 的空闲状态。
+.TP
+\fB\-E\fR \fB\-\-enable\-all\fR
+启用所有空闲状态（如果尚未启用）。
+
+.SH "备注"
+.LP
+禁用睡眠状态时的 cpuidle 调速器策略
+
+.RS 4
+取决于所使用的 cpuidle 调速器（即实现内核选择睡眠状态的策略），
+该核心上更深的睡眠状态可能也会被一并禁用。
+
+cpuidle 有 ladder 和 menu 两个调速器。ladder 调速器始终可用，
+而 menu 调速器在选中 CONFIG_CPU_IDLE 的前提下还需要 CONFIG_NO_HZ。
+
+disable 变量的行为和效果取决于具体调速器的实现。
+例如在 ladder 调速器中，这种做法是不自洽的，即禁用一个较浅的状态时，
+所有更深的状态也会被禁用。同样，如果启用了一个较深的状态但较浅的状态仍处于
+禁用状态，则不会产生任何效果。
+.RE
+.LP
+禁用最浅的睡眠状态可能没有任何影响
+
+.RS 4
+如果不满足进入更深睡眠状态的条件，而空闲时选择了最浅的睡眠状态，
+那么内核仍可能进入这个睡眠状态，无论它是否被禁用。
+使用 cpupower idle\-info 命令时，被禁用睡眠状态的使用计数也会体现这一点。
+.RE
+.LP
+选择特定的 CPU 核心
+
+.RS 4
+默认会设置所有 CPU 核心的处理器睡眠状态。
+如何禁用特定核心的 C\-state，请参见 cpupower(1) 手册页的 \-\-cpu 选项一节。
+.RE
+.SH "文件"
+.nf
+\fI/sys/devices/system/cpu/cpu*/cpuidle/state*\fP
+\fI/sys/devices/system/cpu/cpuidle/*\fP
+.fi
+.SH "作者"
+.nf
+Thomas Renninger <trenn@suse.de>
+.fi
+.SH "相关命令"
+.LP
+cpupower(1), cpupower\-monitor(1), cpupower\-info(1), cpupower\-set(1),
+cpupower\-idle\-info(1)
