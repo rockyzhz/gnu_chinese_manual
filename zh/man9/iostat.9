@@ -1,0 +1,492 @@
+.\" iostat manual page - (C) 1998-2024 Sebastien Godard (sysstat <at> orange.fr)
+.ll 140
+.TH IOSTAT "9" "DECEMBER 2024" "Linux" "用户命令"
+.SH "名称"
+iostat \- 报告中央处理器（CPU）统计信息以及设备和分区的输入/输出统计信息
+.SH "概述"
+.ie 'yes'no' \{
+.B iostat [ \-c ] [ \-d ] [ \-h ] [ \-k | \-m ] [ \-N ] [ \-s ] [ \-t ] [ \-V ] [ \-x ] [ \-y ] [ \-z ]
+.BI "[ \-\-compact ] [ \-\-dec={ 0 | 1 | 2 } ] [ { \-f | +f } " "directory" " ] [ \-j { ID | LABEL | PATH | UUID | ... } ] "
+.BI "[ \-o JSON ] [ [ \-H ] \-g " "group_name " "] [ \-\-human ] [ \-\-pretty ] [ \-p [ " "device" "[,...] | ALL ] ] ["
+.IB "device " "[...] | ALL ] [ \-\-debuginfo ] [ " "interval " "[ " "count " "] ] "
+.\}
+.el \{
+.B iostat [ \-c ] [ \-d ] [ \-h ] [ \-k | \-m ] [ \-N ] [ \-s ] [ \-t ] [ \-V ] [ \-x ] [ \-y ] [ \-z ]
+.BI "[ \-\-compact ] [ \-\-dec={ 0 | 1 | 2 } ] [ { \-f | +f } " "directory" " ] [ \-j { ID | LABEL | PATH | UUID | ... } ] "
+.BI "[ \-o JSON ] [ [ \-H ] \-g " "group_name " "] [ \-\-human ] [ \-\-pretty ] [ \-p [ " "device" "[,...] | ALL ] ] ["
+.IB "device " "[...] | ALL ] [ " "interval " "[ " "count " "] ]"
+.\}
+.SH "描述"
+.B iostat
+命令用于监视系统输入/输出设备的负载情况，方法是观察设备处于活动状态的时间
+与其平均传输速率之间的关系。
+.B iostat
+命令生成的报告可用于调整系统配置，
+使输入/输出负载在各物理磁盘之间更均衡地分布。
+.PP
+.B iostat
+命令生成的第一份报告给出的是自系统启动以来的统计信息，
+除非使用了
+.B \-y
+选项（在这种情况下会省略这第一份报告）。
+此后每份报告覆盖的是自上一份报告以来的时间段。
+每次运行
+.B iostat
+命令时都会报告全部统计信息。
+报告由一行 CPU 表头加上随后的一行 CPU 统计数据组成。
+在多处理器系统上，CPU 统计数据是全系统范围的数值，
+即所有处理器的平均值。
+随后显示一行设备表头，之后是每个已配置设备的一行统计数据。
+.PP
+.I interval
+参数指定每份报告之间的时间间隔，单位为秒。
+.I count
+参数可与
+.I interval
+参数配合使用。
+如果指定了
+.I count
+参数，其值决定以
+.I interval
+秒为间隔生成的报告份数。
+如果只指定了
+.I interval
+参数而没有指定
+.I count
+参数，
+.B iostat
+命令将连续不断地生成报告。
+.SH "报告"
+.B iostat
+命令生成两种报告：CPU 利用率报告和设备利用率报告。
+.IP "CPU 利用率报告"
+.B iostat
+命令生成的第一份报告是 CPU 利用率报告。
+在多处理器系统上，CPU 的数值是所有处理器的全局平均值。
+该报告的格式如下：
+.RS
+.IP %user
+显示在用户层（应用程序）执行时所占的 CPU 利用率百分比。
+.IP %nice
+显示以 nice 优先级在用户层执行时所占的 CPU 利用率百分比。
+.IP %system
+显示在系统层（内核）执行时所占的 CPU 利用率百分比。
+.IP %iowait
+显示 CPU 空闲、且系统存在未完成的磁盘 I/O 请求的时间所占的百分比。
+.IP %steal
+显示虚拟 CPU 在虚拟机监控程序为另一个虚拟处理器提供服务时，
+处于非自愿等待状态的时间所占的百分比。
+.IP %idle
+显示 CPU 空闲、且系统不存在未完成的磁盘 I/O 请求的时间所占的百分比。
+.RE
+.PP
+.IP "设备利用率报告"
+.B iostat
+命令生成的第二份报告是设备利用率报告。
+设备报告按每个物理设备或分区分别给出统计信息。
+要在命令行上列出需要显示其统计信息的块设备和分区，
+可以直接输入其名称。
+如果既没有输入设备也没有输入分区，
+则显示系统所使用的每个设备的统计信息，
+前提是内核为该设备维护了统计数据。
+如果在命令行上给出了关键字
+.BR ALL ，
+则显示系统定义的每个设备的统计信息，
+包括那些从未被使用过的设备。
+默认情况下传输速率以 1024 字节的块为单位显示；
+但如果设置了环境变量
+.BR POSIXLY_CORRECT ，
+则改用 512 字节的块。
+根据所用的标志（例如
+.BR \-x 、
+.BR \-s 、
+.B \-k
+或
+.BR \-m ），
+报告可能显示下列字段：
+.RS
+.IP Device:
+这一列给出
+.I /dev
+目录中所列的设备（或分区）名称。
+.IP tps
+表示每秒向该设备发出的传输次数。
+一次传输就是一次发往设备的 I/O 请求。
+多个逻辑请求可以合并为一次发往设备的 I/O 请求。
+一次传输的大小是不确定的。
+.IP "Blk_read/s (kB_read/s, MB_read/s)"
+表示每秒从该设备读取的数据量，
+以块数（kibibyte 数、mebibyte 数）为单位表示。
+块等同于扇区，因此大小为 512 字节。
+.IP "Blk_wrtn/s (kB_wrtn/s, MB_wrtn/s)"
+表示每秒写入该设备的数据量，
+以块数（kibibyte 数、mebibyte 数）为单位表示。
+.IP "Blk_dscd/s (kB_dscd/s, MB_dscd/s)"
+表示每秒为该设备丢弃（discard）的数据量，
+以块数（kibibyte 数、mebibyte 数）为单位表示。
+.IP "Blk_w+d/s (kB_w+d/s, MB_w+d/s)"
+表示每秒写入该设备或为该设备丢弃的数据量，
+以块数（kibibyte 数、mebibyte 数）为单位表示。
+.IP "Blk_read (kB_read, MB_read)"
+读取的块（kibibyte、mebibyte）总数。
+.IP "Blk_wrtn (kB_wrtn, MB_wrtn)"
+写入的块（kibibyte、mebibyte）总数。
+.IP "Blk_dscd (kB_dscd, MB_dscd)"
+丢弃的块（kibibyte、mebibyte）总数。
+.IP "Blk_w+d (kB_w+d, MB_w+d)"
+写入或丢弃的块（kibibyte、mebibyte）总数。
+.IP r/s
+该设备每秒完成的读请求数（合并之后）。
+.IP w/s
+该设备每秒完成的写请求数（合并之后）。
+.IP d/s
+该设备每秒完成的丢弃请求数（合并之后）。
+.IP f/s
+该设备每秒完成的刷新（flush）请求数（合并之后）。
+这统计的是磁盘实际执行的刷新请求。
+分区的刷新请求不做跟踪。
+在合并之前，刷新操作按写操作计数。
+.IP "sec/s (kB/s, MB/s)"
+每秒从该设备读取、写入该设备或为该设备丢弃的
+扇区数（kibibyte 数、mebibyte 数）。
+.IP "rsec/s (rkB/s, rMB/s)"
+每秒从该设备读取的扇区数（kibibyte 数、mebibyte 数）。
+.IP "wsec/s (wkB/s, wMB/s)"
+每秒写入该设备的扇区数（kibibyte 数、mebibyte 数）。
+.IP "dsec/s (dkB/s, dMB/s)"
+每秒为该设备丢弃的扇区数（kibibyte 数、mebibyte 数）。
+.IP rqm/s
+每秒排队到该设备并被合并的 I/O 请求数。
+.IP rrqm/s
+每秒排队到该设备并被合并的读请求数。
+.IP wrqm/s
+每秒排队到该设备并被合并的写请求数。
+.IP drqm/s
+每秒排队到该设备并被合并的丢弃请求数。
+.IP %rrqm
+在发送到设备之前被合并到一起的读请求所占的百分比。
+.IP %wrqm
+在发送到设备之前被合并到一起的写请求所占的百分比。
+.IP %drqm
+在发送到设备之前被合并到一起的丢弃请求所占的百分比。
+.IP areq\-sz
+发往该设备的 I/O 请求的平均大小（单位为 kibibyte）。
+.br
+注：在以前的版本中，该字段名为 avgrq\-sz，以扇区为单位表示。
+.IP rareq\-sz
+发往该设备的读请求的平均大小（单位为 kibibyte）。
+.IP wareq\-sz
+发往该设备的写请求的平均大小（单位为 kibibyte）。
+.IP dareq\-sz
+发往该设备的丢弃请求的平均大小（单位为 kibibyte）。
+.IP await
+发往该设备的 I/O 请求得到服务的平均时间（单位为毫秒）。
+这包括请求在队列中等待的时间和实际服务它们所花的时间。
+.IP r_await
+发往该设备的读请求得到服务的平均时间（单位为毫秒）。
+这包括请求在队列中等待的时间和实际服务它们所花的时间。
+.IP w_await
+发往该设备的写请求得到服务的平均时间（单位为毫秒）。
+这包括请求在队列中等待的时间和实际服务它们所花的时间。
+.IP d_await
+发往该设备的丢弃请求得到服务的平均时间（单位为毫秒）。
+这包括请求在队列中等待的时间和实际服务它们所花的时间。
+.IP f_await
+发往该设备的刷新请求得到服务的平均时间（单位为毫秒）。
+块层会把刷新请求合并起来，并且同一时刻至多执行一个。
+因此刷新操作所花的时间可能是两倍：
+先等待当前刷新请求执行完毕，然后执行它，再等待下一个。
+.IP aqu\-sz
+发往该设备的请求的平均队列长度。
+.br
+注：在以前的版本中，该字段名为 avgqu\-sz。
+.IP %util
+在所经过的时间中，有 I/O 请求发往该设备的时间所占的百分比
+（即该设备的带宽利用率）。
+对于串行处理请求的设备，当该值接近 100% 时，
+说明设备已经饱和。
+但对于并行处理请求的设备，例如 RAID 阵列和现代 SSD，
+这个数字并不反映它们的性能上限。
+.RE
+.SH "选项"
+.TP
+.B \-c
+显示 CPU 利用率报告。
+.TP
+.B \-\-compact
+不把设备利用率报告拆分成多个子报告，
+使所有指标都显示在同一行上。
+.TP
+.B \-d
+显示设备利用率报告。
+.if 'yes'no' \{
+.TP
+.B \-\-debuginfo
+把调试输出打印到标准错误。
+.\}
+.TP
+.B \-\-dec={ 0 | 1 | 2 }
+指定使用的小数位数（0 到 2，默认值为 2）。
+.TP
+.BI "\-f " "directory"
+.TQ
+.BI "+f " "directory"
+指定一个替代目录，让
+.B iostat
+从中读取设备统计信息。
+选项
+.B \-f
+表示只使用位于替代目录中的文件；
+而选项
+.B +f
+表示同时使用标准的内核文件和替代目录中的文件来读取设备统计信息。
+.PP
+.I directory
+是一个目录，其中包含用户空间所管理的设备的统计信息文件。
+它可以包含：
+.RS
+.IP \- 2
+一个名为「diskstats」的文件，其格式与
+.I /proc
+中同名文件的格式一致；
+.IP \- 2
+单个设备的统计信息，存放在格式与
+.I /sys
+中文件一致的文件里。
+.RE
+.PP
+特别是，位于
+.I directory
+中的下列文件可能会被
+.B iostat
+使用：
+.PP
+.IR directory "/block/" device "/stat"
+.br
+.IR directory "/block/" device "/" partition "/stat"
+.PP
+.I partition
+文件必须在
+.I directory
+的
+.I /dev/block/
+目录中有一条对应条目，例如：
+.PP
+.IR directory "/dev/block/" major ":" minor " \-\-> ../../block/" device "/" partition
+.TP
+.BI "\-g " "group_name " "{ " "device " "[...] | ALL }"
+显示一组设备的统计信息。
+.B iostat
+命令先报告列表中每个设备的统计信息，
+然后给出一行该组的全局统计信息，
+这行以
+.I group_name
+为名，由列表中的所有设备汇总而成。
+关键字
+.B ALL
+表示把系统定义的全部块设备都纳入该组。
+.TP
+.B \-H
+该选项必须与选项
+.B \-g
+一起使用，
+表示只显示该组的全局统计信息，
+不显示组内各个设备的统计信息。
+.TP
+.B \-h
+该选项等价于同时指定
+.B \-\-human \-\-pretty
+。
+.TP
+.B \-\-human
+以便于人类阅读的格式打印大小（例如 1.0k、1.2M 等）。
+该选项所用的单位会取代指标原有的任何默认单位
+（例如 kibibyte、扇区等）。
+.TP
+.BI "\-j { ID | LABEL | PATH | UUID | ... } [ " "device " "[...] | ALL ]"
+显示持久化设备名。
+.BR ID 、
+.BR LABEL
+等关键字指定持久化名称的类型。
+这些关键字不受限制，
+唯一的前提是
+.I /dev/disk
+中存在存放相应持久化名称的目录。
+可选地，可以用所选的持久化名称类型指定多个设备。
+由于持久化设备名通常较长，
+使用该选项时会隐含地设置
+.B \-\-pretty
+选项。
+.TP
+.B \-k
+以每秒 kibibyte 数为单位显示统计信息。
+.TP
+.B \-m
+以每秒 mebibyte 数为单位显示统计信息。
+.TP
+.B \-N
+显示为各个设备映射（device mapper）设备注册的设备映射名称。
+在查看 LVM2 统计信息时很有用。
+.TP
+.B \-o JSON
+以 JSON（JavaScript Object Notation）格式显示统计信息。
+JSON 输出中字段的顺序没有定义，
+将来还可能新增字段。
+.TP
+.BI "\-p [ { " "device" "[,...] | ALL } ]"
+显示系统所使用的块设备及其全部分区的统计信息。
+如果在命令行上输入了设备名，
+则显示该设备及其全部分区的统计信息。
+最后，关键字
+.B ALL
+表示要显示系统定义的全部块设备和分区的统计信息，
+包括那些从未被使用过的。
+如果在该选项之前定义了
+.B \-j
+选项，
+则命令行上输入的设备可以用所选的持久化名称类型来指定。
+.TP
+.B \-\-pretty
+使设备利用率报告更便于人类阅读。
+设备名会打印在右侧。
+如果要显示的指标很多，
+报告也可能被拆分成多个子报告
+（可用
+.B \-\-compact
+选项阻止拆分）。
+.TP
+.B \-s
+显示报告的简短（窄版）形式，
+应能适配 80 个字符宽的屏幕。
+.TP
+.B \-t
+为显示的每份报告打印时间。
+时间戳的格式可能取决于环境变量
+.B S_TIME_FORMAT
+的值（见下文）。
+.TP
+.B \-V
+打印版本号然后退出。
+.TP
+.B \-x
+显示扩展统计信息。
+.TP
+.B \-y
+在以给定间隔显示多条记录时，
+省略第一份包含自系统启动以来统计信息的报告。
+.TP
+.B \-z
+让
+.B iostat
+省略那些在采样期间没有任何活动的设备的输出。
+.SH "环境变量"
+.B iostat
+命令会考虑下列环境变量：
+.TP
+.B POSIXLY_CORRECT
+设置了该变量时，
+传输速率以 512 字节的块为单位显示，
+而不是默认的 1024 字节块。
+.TP
+.B S_COLORS
+默认情况下，当输出连接到终端时，
+统计信息以彩色显示。
+可用该变量改变这一设置。
+该变量可取的值有
+.IR never 、
+.I always
+或
+.IR auto
+（最后一个等价于默认设置）。
+.br
+请注意，显示某个数值所用的颜色
+（无论是红色、黄色还是其他颜色）
+本身并不表示存在任何问题。
+它只是用来指示数值所处的不同范围。
+.TP
+.B S_COLORS_SGR
+指定在终端上显示统计信息时所用的颜色和其他属性。
+其值是一个以冒号分隔的能力列表，默认值为
+.BR "I=32;22:N=34;1:W=35;1:X=31;1:Z=34;22" 。
+支持的能力有：
+.RS
+.TP
+.B I=
+用于设备名的 SGR（Select Graphic Rendition，选择图形呈现）子串。
+.TP
+.B N=
+用于非零统计数值的 SGR 子串。
+.TP
+.BR "W=" "（或 " "M=" "）"
+用于 75% 到 90% 范围内百分比数值的 SGR 子串
+（或者根据指标的含义，用于 10% 到 25% 范围内的百分比数值）。
+.TP
+.BR "X=" "（或 " "H=" "）"
+用于大于或等于 90% 的百分比数值的 SGR 子串
+（或者根据指标的含义，用于小于或等于 10% 的百分比数值）。
+.TP
+.B Z=
+用于零值的 SGR 子串。
+.RE
+.TP
+.B S_TIME_FORMAT
+如果该变量存在且其值为
+.BR ISO ，
+则在打印报告表头中的日期时忽略当前区域设置。
+.B iostat
+命令将改用 ISO 8601 格式（YYYY\-MM\-DD）。
+用
+.B \-t
+选项显示的时间戳也将符合 ISO 8601 格式。
+.SH "示例"
+.TP
+.B iostat
+显示一份自系统启动以来的历史报告，
+涵盖全部 CPU 和设备。
+.TP
+.B iostat \-d 2
+以两秒为间隔连续显示设备报告。
+.TP
+.B iostat \-d 2 6
+以两秒为间隔显示六份全部设备的报告。
+.TP
+.B iostat \-x sda sdb 2 6
+以两秒为间隔显示六份设备 sda 和 sdb 的扩展统计信息报告。
+.TP
+.B iostat \-p sda 2 6
+以两秒为间隔显示六份设备 sda 及其全部分区（sda1 等）的报告。
+.SH "缺陷"
+.I /proc
+文件系统必须处于挂载状态，
+.B iostat
+才能工作。
+.PP
+不再支持 2.6.x 以前的内核。
+.PP
+虽然
+.B iostat
+显示的单位对应于千字节（kB）、兆字节（MB）等，
+但它实际使用的是 kibibyte（kiB）、mebibyte（MiB）等。
+一个 kibibyte 等于 1024 字节，
+一个 mebibyte 等于 1024 个 kibibyte。
+.SH "文件"
+.IR "/proc/stat " "包含系统统计信息。"
+.br
+.IR "/proc/uptime " "包含系统运行时间。"
+.br
+.IR "/proc/diskstats " "包含磁盘统计信息。"
+.br
+.IR "/sys " "包含块设备的统计信息。"
+.br
+.IR "/proc/self/mountstats " "包含网络文件系统的统计信息。"
+.br
+.IR "/dev/disk " "包含持久化设备名。"
+.SH "作者"
+Sebastien Godard (sysstat <at> orange.fr)
+.SH "相关命令"
+.BR "sar" "(1), " "pidstat" "(1), " "mpstat" "(1), " "vmstat" "(8), " "tapestat" "(1), " "nfsiostat" "(1),"
+.BR "cifsiostat" "(1)"
+.PP
+.I https://github.com/sysstat/sysstat
+.br
+.I https://sysstat.github.io/
