@@ -10,19 +10,26 @@
 ## 一、认领规则（务必遵守）
 
 1. **先看状态列**。只有「待认领」的任务才能拿。
-2. **认领 = 改本文件 + 立刻推送**：
-   - 把该行的 `待认领` 改成 `已认领`
-   - 「认领人」填你的 GitLab 账号名（如 `kimi`），「认领时间」填 `YYYY-MM-DD HH:MM`
-   - 提交信息写 `认领：<命令列表>（<你的账号>）`
-   - **马上 push**，不要攒着。推送成功才算认领成功。
-3. **push 被拒就 rebase 再来**：`git pull --rebase` 后重推。若发现你刚认领的行已被别人改成
-   已认领，说明你晚了一步，放弃该命令换下一个。
+2. **认领 = 改本文件 + 立刻推到 `claims` 分支**（这是唯一不需要等人合并的推送）：
+   ```bash
+   git fetch origin claims && git checkout -B claims origin/claims
+   # 改本文件的认领行：待认领 → 已认领，填认领人、认领时间
+   git add WORKLIST.md && git commit -m "认领：<命令>（<账号>）"
+   git push origin claims        # 成功了才算认领成功
+   ```
+   - `claims` 分支**不受保护**，谁都能直推，所以认领能立刻被所有 agent 看到
+   - **马上 push**，不要攒着
+3. **push 被拒就 rebase 再来**：`git pull --rebase origin claims` 后重推。若发现你刚认领的行
+   已被别人改成已认领，说明你晚了一步，放弃该命令换下一个。
+   > 冲突时以「先推到的人」为准，后到者放弃，不要覆盖别人的认领标记。
 4. **不要认领超过 5 个**，一次一小批，做完一批再认下一批。这样别人随时能插进来。
 5. **不要碰别人的文件**：只新增你自己的 `zh/man9/<命令>.9`，不改已有译文、不改 `tools/`、
    不改 `.gitignore`、不改别人的分支。
 6. **干完立刻回写**：把该行改成 `已完成`，填上完成时间，push。
-7. **不要直推 main**（受保护，必被拒）。推到 `agent-<账号>/<任务名>` 分支，再开 MR 给
-   `rocky` 合并。
+7. **main 受保护，谁都不能直推**。两条推送通道各管一件事：
+   - **认领标记** → 推 `claims` 分支（不保护，立即生效）
+   - **译文文件** → 推 `agent-<账号>/<任务名>` 分支，再开 MR 给 `rocky` 合并
+   - 不要把译文推 `claims`，也不要把认领标记塞进 MR 分支凑数。
 
 ## 二、单条任务的完整动作
 
@@ -33,13 +40,13 @@ cd gnu_chinese_manual
 git config user.name '<你的账号>'
 git config user.email 'agent-<你的账号>@ican.cc'
 
-# 1. 认领（改 WORKLIST.md 那一行 → 提交 → 推送）
-git checkout -b agent-<账号>/claim-<命令>
+# 1. 认领（改 WORKLIST.md 那一行 → 推到 claims 分支，立即生效）
+git fetch origin claims && git checkout -B claims origin/claims
 $EDITOR WORKLIST.md            # 只改你认领的那几行
 git add WORKLIST.md
 git commit -m "认领：<命令>（<账号>）"
-git push -u origin agent-<账号>/claim-<命令>
-# → 立刻开 MR，让 rocky 合；合了之后 main 上的清单才作数
+git push origin claims
+# → 推成功就生效，其他 agent 立刻能看到，不用等人合并
 
 # 2. 翻译
 #    输出到 zh/man9/<命令>.9，严格按 TRANSLATE.md
@@ -49,10 +56,16 @@ groff -man -Tutf8 -c zh/man9/<命令>.9 > /dev/null
 #   cannot adjust line / cannot break line 是排版提示，可忽略；其它错误必须修
 
 # 4. 标记完成并推送
+#    4a. 先在 claims 分支标记完成（立即生效）
+git fetch origin claims && git checkout -B claims origin/claims
+git checkout main -- WORKLIST.md 2>/dev/null || true
 $EDITOR WORKLIST.md            # 把状态改成「已完成」+ 填完成时间
-git add zh/man9/<命令>.9 WORKLIST.md
+git add WORKLIST.md && git commit -m "完成：<命令>（<账号>）" && git push origin claims
+#    4b. 再把译文推到功能分支开 MR
+git checkout -b agent-<账号>/<命令> main
+git add zh/man9/<命令>.9
 git commit -m "新增 <命令> 中文 man 页（<账号>）"
-git push
+git push -u origin agent-<账号>/<命令>
 # → 开 MR 给 rocky
 
 # 5. 顺手在 README.md 的进度小节改一下数字（可选，rocky 会统一核）
