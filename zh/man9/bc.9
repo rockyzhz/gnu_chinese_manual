@@ -1,0 +1,950 @@
+'\" t
+.ll 140
+.\"     Title: bc
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: General Commands Manual
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "BC" "9" "2006-06-11" "GNU bc" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+bc \- 任意精度计算器语言
+.SH "语法"
+.sp
+\fBbc\fP [ \fB\-hilwsqv\fP ] [长选项] [ \fI文件\fP... ]
+.SH "描述"
+.sp
+\fBbc\fP 是一门支持任意精度数字、以交互方式执行语句的语言。
+它在语法上与 C 语言编程语言有一些相似之处。
+用命令行选项可以加载标准数学库。若请求加载，数学库会在处理任何文件之前定义好。
+\fBbc\fP 首先按命令行给出的顺序处理其中列出的所有文件。
+处理完所有文件后，\fBbc\fP 从标准输入读取。所有代码都边读边执行。
+（若某文件含有停止处理器的命令，\fBbc\fP 将不再读取标准输入。）
+.sp
+本版本的 \fBbc\fP 在传统 \fBbc\fP 实现以及 POSIX 草案标准之外包含若干扩展。
+命令行选项可令这些扩展打印警告或被拒绝。
+本文档描述本处理器所接受的语言。扩展会明确标出。
+.SS "选项"
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+打印用法并退出。
+.RE
+.sp
+\fB\-i\fP, \fB\-\-interactive\fP
+.RS 4
+强制进入交互模式。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-mathlib\fP
+.RS 4
+定义标准数学库。
+.RE
+.sp
+\fB\-w\fP, \fB\-\-warn\fP
+.RS 4
+对 POSIX \fBbc\fP 的扩展给出警告。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-standard\fP
+.RS 4
+严格按 POSIX \fBbc\fP 语言处理。
+.RE
+.sp
+\fB\-q\fP, \fB\-\-quiet\fP
+.RS 4
+不打印 GNU bc 惯常的欢迎语。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-version\fP
+.RS 4
+打印版本号与版权信息并退出。
+.RE
+.SS "数字"
+.sp
+\fBbc\fP 中最基本的元素是数字。数字是任意精度的数字，
+整数部分与小数部分都如此。所有数字内部都以十进制表示，
+所有计算也都以十进制进行。（本版本对除法与乘法运算的结果作截断。）
+数字有两个属性：长度与标度。
+长度是 \fBbc\fP 用来表示一个数字的十进制数字总数，
+标度是小数点之后的十进制数字总数。例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+ .000001 的长度为 6，标度为 6。
+ 1935.000 的长度为 7，标度为 3。
+.fam
+.fi
+.if n .RE
+.SS "变量"
+.sp
+数字存在两类变量中：简单变量与数组。简单变量与数组变量都有名字。
+名字以字母开头，其后可跟任意数量的字母、数字与下划线。
+所有字母必须小写。（完整的字母数字名字是一项扩展。
+POSIX \fBbc\fP 中所有名字都是单个小写字母。）
+变量的类型由上下文即可看清，因为所有数组变量名后面都会跟方括号（[]）。
+.sp
+有四个特殊变量：\fBscale\fP、\fBibase\fP、\fBobase\fP 与 \fBlast\fP。
+\fBscale\fP 定义某些运算如何使用小数点后的位数。\fBscale\fP 的默认值为 0。
+\fBibase\fP 与 \fBobase\fP 定义输入数字与输出数字的转换进制。
+输入与输出的默认进制都是 10。\fBlast\fP（一项扩展）是一个变量，
+其值为最后打印的数字。这些变量会在适当之处进一步讨论。
+所有这些变量都可以被赋值，也可以在表达式中使用。
+.SS "注释"
+.sp
+\fBbc\fP 中的注释以字符 \fB/*\fP 开始，以字符 \fB*/\fP 结束。
+注释可以从任何位置开始，并在输入中表现为一个空格。
+（这使得注释分隔其它输入项。例如，注释不能出现在变量名中间。）
+注释包含起始与结束之间的任何换行（行尾）。
+.sp
+为支持用 \fBbc\fP 写脚本，还增加了一种单行注释作为扩展。
+单行注释以字符 \fB#\fP 开始，延续到下一个行尾。
+行尾字符不属于注释，会照常处理。
+.SS "表达式"
+.sp
+数字由表达式与语句操纵。由于这门语言是为交互而设计的，
+语句与表达式会尽快执行。这里没有“main”程序，
+代码是遇到时就执行的。（后文详述的函数也在遇到时定义。）
+.sp
+简单表达式就是一个常量。\fBbc\fP 用当前的输入进制
+（由变量 \fBibase\fP 指定）把常量转换为内部十进制数字。
+（在函数中有例外。）\fBibase\fP 的合法取值为 2 到 36。
+（大于 16 的进制是扩展。）给 \fBibase\fP 赋超出该范围的值，
+结果是得到 2 或 36。输入数字可包含字符 0\(en9 与 A\(enZ。
+（注意：必须是大写字母。小写字母是变量名。）
+单个数字组成的数，无论 \fBibase\fP 取值如何，其值总是该数字本身的值
+（即 A = 10）。对于多位数数字，\fBbc\fP 会把所有大于或等于 ibase 的输入数字
+改为 ibase\-1 的值。这使得数字 \fBZZZ\fP 总是输入进制下的最大三位数。
+.sp
+完整表达式与许多其它高级语言类似。由于只有一种数字类型，
+没有类型混用的规则。取而代之的是关于表达式标度的规则。
+每个表达式都有标度。它由原始数字的标度、所执行的运算决定，
+许多情况下还由变量 \fBscale\fP 的值决定。
+变量 \fBscale\fP 的合法取值为 0 到 C 整数所能表示的最大值。
+.sp
+在下文对合法表达式的描述中，“expr”指一个完整表达式，
+“var”指简单变量或数组变量。简单变量就是
+.RS
+\fIname\fP
+.RE
+而数组变量写作
+.RS
+\fIname\fP[\fIexpr\fP]
+.RE
+除非特别说明，结果的标度是所涉表达式的最大标度。
+.sp
+\fB\- expr\fP
+.RS 4
+结果是该表达式的相反数。
+.RE
+.sp
+\fB++ var\fP
+.RS 4
+变量加一，新值为该表达式的结果。
+.RE
+.sp
+\fB\-\- var\fP
+.RS 4
+变量减一，新值为该表达式的结果。
+.RE
+.sp
+\fBvar ++\fP
+.RS 4
+表达式的结果是该变量的值，然后变量加一。
+.RE
+.sp
+\fBvar \-\-\fP
+.RS 4
+表达式的结果是该变量的值，然后变量减一。
+.RE
+.sp
+\fBexpr + expr\fP
+.RS 4
+结果是两个表达式之和。
+.RE
+.sp
+\fBexpr \- expr\fP
+.RS 4
+结果是两个表达式之差。
+.RE
+.sp
+\fBexpr * expr\fP
+.RS 4
+结果是两个表达式之积。
+.RE
+.sp
+\fBexpr / expr\fP
+.RS 4
+结果是两个表达式之商。结果的标度为变量 \fBscale\fP 的值。
+.RE
+.sp
+\fBexpr % expr\fP
+.RS 4
+结果是一个“余数”，按以下方式计算：为计算 a%b，先把 a/b 算到
+\fBscale\fP 位小数，再用该结果计算 a-(a/b)*b，
+标度取 \fBscale\fP+scale(b) 与 scale(a) 中的较大者。
+若 \fBscale\fP 为零且两个表达式都是整数，本表达式即整数取余运算。
+.RE
+.sp
+\fBexpr ^ expr\fP
+.RS 4
+结果是第一个表达式的值取第二个表达式所指的幂。
+第二个表达式必须是整数。（若第二个表达式不是整数，会生成警告，
+并把表达式截断成整数值。）若指数为负，结果的标度为 \fBscale\fP。
+若指数为正，结果的标度为“第一个表达式的标度乘指数值”与
+“\fBscale\fP 和第一个表达式标度中的较大者”两者中的较小者。
+（例如 scale(a^b) = min(scale(a)*b, max(\fBscale\fP, scale(a)))。）
+应当注意，expr^0 总是返回 1。
+.RE
+.sp
+\fB( expr )\fP
+.RS 4
+这改变标准的优先级，强制先计算该表达式的值。
+.RE
+.sp
+\fBvar = expr\fP
+.RS 4
+把表达式的值赋给变量。
+.RE
+.sp
+\fBvar <op>= expr\fP
+.RS 4
+这等价于“var = var <op> expr”，只是“var”部分只求值一次。
+当“var”是数组时这会有区别。
+.RE
+.sp
+关系表达式是一类特殊表达式，其值恒为 0 或 1：
+关系为假时取 0，为真时取 1。它们可以出现在任何合法表达式中。
+（POSIX bc 要求关系表达式只用于 if、while 与 for 语句，
+且每个语句中只作一次关系测试。）关系运算符有：
+.sp
+\fBexpr1 < expr2\fP
+.RS 4
+若 expr1 严格小于 expr2，结果为 1。
+.RE
+.sp
+\fBexpr1 <= expr2\fP
+.RS 4
+若 expr1 小于或等于 expr2，结果为 1。
+.RE
+.sp
+\fBexpr1 > expr2\fP
+.RS 4
+若 expr1 严格大于 expr2，结果为 1。
+.RE
+.sp
+\fBexpr1 >= expr2\fP
+.RS 4
+若 expr1 大于或等于 expr2，结果为 1。
+.RE
+.sp
+\fBexpr1 == expr2\fP
+.RS 4
+若 expr1 等于 expr2，结果为 1。
+.RE
+.sp
+\fBexpr1 != expr2\fP
+.RS 4
+若 expr1 不等于 expr2，结果为 1。
+.RE
+.sp
+布尔运算也是合法的。（POSIX \fBbc\fP 没有布尔运算。）
+与关系表达式一样，所有布尔运算的结果都是 0 与 1（分别表示假与真）。
+布尔运算符有：
+.sp
+\fB!expr\fP
+.RS 4
+若 expr 为 0，结果为 1。
+.RE
+.sp
+\fBexpr && expr\fP
+.RS 4
+若两个表达式都非零，结果为 1。
+.RE
+.sp
+\fBexpr || expr\fP
+.RS 4
+若任一表达式非零，结果为 1。
+.RE
+.sp
+表达式优先级如下（由低到高）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+|| 运算符，左结合
+&& 运算符，左结合
+! 运算符，非结合
+关系运算符，左结合
+赋值运算符，右结合
++ 与 \- 运算符，左结合
+*、/ 与 % 运算符，左结合
+^ 运算符，右结合
+一元 \- 运算符，非结合
+++ 与 \-\- 运算符，非结合
+.fam
+.fi
+.if n .RE
+.sp
+选择这样的优先级，是为了让符合 POSIX 的 \fBbc\fP
+程序能正确运行。这也使得关系运算符与逻辑运算符
+和赋值表达式一起使用时，出现一些反常行为。
+考虑表达式：
+.RS
+a = 3 < 5
+.RE
+.sp
+多数 C 程序员会以为这会把“3 < 5”的结果（值 1）赋给变量“a”。
+但 \fBbc\fP 中这样做是把值 3 赋给变量“a”，然后把 3 与 5 比较。
+在赋值运算符与关系、逻辑运算符一起用时，最好加括号。
+.sp
+\fBbc\fP 还提供几个与用户定义函数和标准函数有关的特殊表达式。
+它们都写成“\fIname\fP(\fI参数\fP...)”的形式。
+用户定义函数见函数一节。标准函数有：
+.sp
+\fBlength ( \fP\fI表达式\fP\fB )\fP
+.RS 4
+length 函数的值是表达式中有效数字的个数。
+.RE
+.sp
+\fBread ( )\fP
+.RS 4
+read 函数（一项扩展）从标准输入读取一个数字，
+与函数出现在何处无关。当心，这会在标准输入中混用数据与程序时引起问题。
+本函数最好用于事先写好的、需要用户输入的程式中，
+且该程式从不允许用户输入程序代码。
+read 函数的值是从标准输入读取的数字，
+转换进制使用变量 \fBibase\fP 的当前值。
+.RE
+.sp
+\fBscale ( \fP\fI表达式\fP\fB )\fP
+.RS 4
+scale 函数的值是表达式中小数点之后的位数。
+.RE
+.sp
+\fBsqrt ( \fP\fI表达式\fP\fB )\fP
+.RS 4
+sqrt 函数的值是表达式的平方根。若表达式为负，会产生运行时错误。
+.RE
+.SS "语句"
+.sp
+语句（如同大多数代数语言中那样）提供表达式求值的顺序。
+\fBbc\fP 中语句是“尽快”执行的。
+当遇到换行并且有一到多条完整语句时，就发生执行。
+由于这种立即执行，换行在 \fBbc\fP 中非常重要。
+实际上，分号与换行都被用作语句分隔符。位置不当的换行会导致语法错误。
+由于换行是语句分隔符，可以用反斜杠字符来隐藏换行。
+序列“\\<nl>”（其中 <nl> 是换行）在 \fBbc\fP 看来是空白而不是换行。
+语句列表是一系列由分号与换行分隔的语句。
+下面是 \fBbc\fP 的语句列表及其作用：
+（方括号（[]）中的内容是语句的可选部分。）
+.sp
+\fB表达式\fP
+.RS 4
+本语句做两件事之一。若表达式以“<变量> <赋值> ...”开头，
+则它被视为赋值语句。若表达式不是赋值语句，则对该表达式求值并打印到输出。
+数字打印之后会打印一个换行。例如，“a=1”是赋值语句，
+而“(a=1)”是一个内嵌赋值的表达式。
+所有打印的数字都以变量 \fBobase\fP 指定的进制打印。
+\fBobase\fP 的合法取值为 2 到 BC_BASE_MAX。（见限制一节。）
+对于 2 到 16 进制，使用通常的数字写法。对于大于 16 的进制，
+\fBbc\fP 使用多字符数字法打印数字，其中每个更高进制的数位都按十进制数打印。
+多字符数位之间以空格分隔。每个数位所占字符数，
+等于表示“obase\-1”的十进制值所需的字符数。
+由于数字是任意精度的，有些数字无法在一行输出中打印完。
+这些长数字会用行末的“\\”拆成多行。每行最多打印 70 个字符。
+由于 \fBbc\fP 的交互性质，打印一个数字会附带把所打印的值赋给特殊变量 \fBlast\fP。
+这使用户无需重新输入打印该数字的表达式，就可取得最后打印的值。
+给 \fBlast\fP 赋值是合法的，会用所赋的值覆盖最后打印的值。
+新赋的值会一直保留，直到下一个数字被打印或又有值赋给 \fBlast\fP。
+（某些安装中允许用不属于数字的单个句点（.）作为 \fBlast\fP 的简写记法。）
+.RE
+.sp
+\fB字符串\fP
+.RS 4
+字符串打印到输出。字符串以双引号字符开头，
+包含直到下一个双引号字符的所有字符。所有字符都按字面处理，包括任何换行。
+字符串之后不打印换行字符。
+.RE
+.sp
+\fBprint\fP \fI列表\fP
+.RS 4
+print 语句（一项扩展）提供另一种输出方法。
+“列表”是由逗号分隔的字符串与表达式组成的列表。
+每个字符串或表达式按列表顺序打印。不打印结尾的换行。
+表达式会被求值，其值被打印并赋给变量 \fBlast\fP。
+print 语句中的字符串打印到输出，并可以包含特殊字符。
+特殊字符以反斜杠字符（\\）开头。\fBbc\fP 识别的特殊字符有
+“a”（响铃）、“b”（退格）、“f”（换页）、“n”（换行）、
+“r”（回车）、“q”（双引号）、“t”（制表符）与“\\”（反斜杠）。
+反斜杠之后的其它任何字符都会被忽略。
+.RE
+.sp
+\fB{ \fP\fI语句列表\fP\fB }\fP
+.RS 4
+这是复合语句。它允许把多条语句组合在一起执行。
+.RE
+.sp
+\fBif\fP ( \fI表达式\fP ) \fI语句1\fP [\fBelse\fP \fI语句2\fP]
+.RS 4
+if 语句求出表达式的值，并按该值执行语句1 或语句2。
+若表达式非零，则执行语句1。若语句2 存在且表达式的值为 0，则执行语句2。
+（else 子句是一项扩展。）
+.RE
+.sp
+\fBwhile\fP ( \fI表达式\fP ) \fI语句\fP
+.RS 4
+while 语句在表达式非零期间执行该语句。它在每次执行语句之前求表达式的值。
+循环终止于表达式为零或执行了 break 语句。
+.RE
+.sp
+\fBfor\fP ( [\fI表达式1\fP] ; [\fI表达式2\fP] ; [\fI表达式3\fP] ) \fI语句\fP
+.RS 4
+for 语句控制该语句的重复执行。表达式1 在循环之前求值。
+表达式2 在每次执行语句之前求值。若非零则执行语句；
+若为零则终止循环。每次执行语句之后，
+在再次求表达式2 之前先求表达式3。若表达式1 或表达式3 缺失，
+则在原本要对其求值的位置什么也不做。若表达式2 缺失，等同于用值 1 代替表达式2。
+（这些可选表达式是一项扩展。POSIX \fBbc\fP 要求三个表达式都存在。）
+for 语句的等价代码如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+表达式1;
+while (表达式2) {
+   语句;
+   表达式3;
+}
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+\fBbreak\fP
+.RS 4
+本语句强制退出最近一层闭包的 while 语句或 for 语句。
+.RE
+.sp
+\fBcontinue\fP
+.RS 4
+continue 语句（一项扩展）令最近一层闭包的 for 语句开始下一次迭代。
+.RE
+.sp
+\fBhalt\fP
+.RS 4
+halt 语句（一项扩展）是一条被执行时才生效的语句，
+只有它被执行时才会令 \fBbc\fP 处理器退出。
+例如，“if (0 == 1) halt”不会终止 \fBbc\fP，因为 halt 并未被执行。
+.RE
+.sp
+\fBreturn\fP
+.RS 4
+从函数返回值 0。（见函数一节。）
+.RE
+.sp
+\fBreturn\fP ( \fI表达式\fP )
+.RS 4
+从函数返回该表达式的值。（见函数一节。）作为扩展，括号不是必需的。
+.RE
+.SS "伪语句"
+.sp
+这些语句不是传统意义上的语句。它们不是被执行语句，
+其功能在“编译”时完成。
+.sp
+\fBlimits\fP
+.RS 4
+打印本机 \fBbc\fP 版本所强制的各项限制。这是一项扩展。
+.RE
+.sp
+\fBquit\fP
+.RS 4
+quit 语句一经读到，\fBbc\fP 处理器就终止，不论 quit 语句出现在何处。
+例如，“if (0 == 1) quit”会使 \fBbc\fP 终止。
+.RE
+.sp
+\fBwarranty\fP
+.RS 4
+打印一条较长的担保说明。这是一项扩展。
+.RE
+.SS "函数"
+.sp
+函数提供定义可稍后执行的计算的方法。\fBbc\fP 中的函数总是计算出一个值并返回给调用者。
+函数定义是“动态”的，即函数在被定义（在输入中遇到定义）之前是未定义的，
+此后使用该定义，直到遇到同一名字的另一个定义。
+新定义会取代旧的定义。函数定义形式如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fBdefine \fP\fIname\fP\fB ( \fP\fIparameters\fP\fB ) { \fP\fInewline\fP
+\fI    auto_list   statement_list\fP \fB}\fP
+.fam
+.fi
+.if n .RE
+.sp
+函数调用就是一个形式为“\fIname\fP(\fI参数\fP...)”的表达式。
+.sp
+参数可以是数字或数组（一项扩展）。在函数定义中，
+零个或多个参数以逗号分隔列出名字来定义。
+所有参数都是传值参数。数组在参数定义中以“\fIname\fP[]”的记法指定。
+在函数调用中，数字参数的实参是完整表达式。
+传递数组与定义数组参数使用相同的记法。
+所指定的数组按值传给函数。由于函数定义是动态的，
+参数的数量与类型在调用函数时才检查。
+参数数量或类型不匹配会引起运行时错误。调用未定义的函数也会引起运行时错误。
+.sp
+\fIauto_list\fP 是一份可选的、“局部”使用的变量列表。
+auto 列表的语法（若有）为“\fBauto \fP\fIname\fP, ... ;”。（分号可选。）
+每个 \fIname\fP 是一个 auto 变量的名字。
+数组可以用与参数中相同的记法指定。
+这些变量在函数开始时把其值压入栈，随后初始化为零，并在函数执行期间使用。
+函数退出时弹出这些变量，以便恢复它们在函数调用时的原值。
+参数其实就是 auto 变量，只是初始化为函数调用中所提供的值。
+auto 变量与传统局部变量不同：若函数 A 调用函数 B，
+B 只要使用同样的名字就能访问 A 的 auto 变量（除非 B 已把它们声明为 auto 变量）。
+由于 auto 变量与参数都压入栈，\fBbc\fP 支持递归函数。
+.sp
+函数体是一份 \fBbc\fP 语句列表。同样，语句以分号或换行分隔。
+return 语句引起函数终止并返回一个值。return 语句有两种形式。
+第一种形式“\fBreturn\fP”向调用它的表达式返回值 0。
+第二种形式“\fBreturn ( \fP\fI表达式\fP \fB)\fP”求出表达式的值并返回给调用它的表达式。
+每个函数末尾都隐含一条“\fBreturn (0)\fP”。
+这使得函数无需显式的 return 语句即可终止并返回 0。
+.sp
+函数也改变了变量 \fBibase\fP 的使用方式。
+函数体中的所有常量在函数调用时用当时的 \fBibase\fP 值转换。
+函数执行期间对 \fBibase\fP 的更改会被忽略，
+只有标准函数 \fBread\fP 例外，它总是用 \fBibase\fP 的当前值转换数字。
+.sp
+函数还增加了若干扩展。首先，定义的格式略有放宽。
+标准要求左花括号与 \fBdefine\fP 关键字在同一行，其它部分必须在后续各行。
+本版本的 \fBbc\fP 允许函数左花括号前后有任意数量的换行。
+例如，下列定义都是合法的。
+.sp
+.if n .RS 4
+.nf
+.fam C
+define d (n) { return (2*n); }
+define d (n)
+  { return (2*n); }
+.fam
+.fi
+.if n .RE
+.sp
+函数可以定义成 \fBvoid\fP。void 函数不返回值，
+因此不能用在任何需要值的地方。void 函数在输入行上单独调用时不产生任何输出。
+关键字 \fBvoid\fP 放在关键字 \fBdefine\fP 与函数名之间。
+例如，考虑下面这段会话。
+.sp
+.if n .RS 4
+.nf
+.fam C
+define py (y) { print "\-\-\->", y, "<\-\-\-", "\en"; }
+define void px (x) { print "\-\-\->", x, "<\-\-\-", "\en"; }
+py(1)
+\-\-\->1<\-\-\-
+0
+px(1)
+\-\-\->1<\-\-\-
+.fam
+.fi
+.if n .RE
+.sp
+由于 \fBpy\fP 不是 void 函数，调用 \fBpy(1)\fP 会打印所期望的输出，
+然后再打印一行，即该函数的值。
+由于未显式给出 return 语句的函数其值为零，所以打印出那个零。
+对 \fBpx(1)\fP 则不打印零，因为该函数是 void 函数。
+.sp
+此外，还增加了数组的传址调用。要声明传址的数组，
+函数定义中数组参数的声明写作“\fI*name\fP[]”。
+对该函数的调用与传值数组相同。
+.SS "数学库"
+.sp
+若以 \fB\-l\fP 选项调用 \fBbc\fP，则会预加载数学库，并把默认标度设为 20。
+数学函数按调用时的标度计算结果。数学库定义以下函数：
+.sp
+\fBs ( \fP\fIx\fP\fB )\fP
+.RS 4
+x 的正弦，x 以弧度为单位。
+.RE
+.sp
+\fBc ( \fP\fIx\fP\fB )\fP
+.RS 4
+x 的余弦，x 以弧度为单位。
+.RE
+.sp
+\fBa ( \fP\fIx\fP\fB )\fP
+.RS 4
+x 的反正切，结果以弧度为单位。
+.RE
+.sp
+\fBl ( \fP\fIx\fP\fB )\fP
+.RS 4
+x 的自然对数。
+.RE
+.sp
+\fBe ( \fP\fIx\fP\fB )\fP
+.RS 4
+以 e 为底、指数为 x 的指数函数。
+.RE
+.sp
+\fBj ( \fP\fIn\fP,\fIx\fP\fB )\fP
+.RS 4
+x 的 n 阶（整数阶）贝塞尔函数。
+.RE
+.SS "示例"
+.sp
+在 /bin/sh 中，下列命令会把“pi”的值赋给 shell 变量 \fBpi\fP。
+.RS
+.if n .RS 4
+.nf
+.fam C
+pi=$(echo "scale=10; 4*a(1)" | bc \-l)
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+下面是数学库中所用指数函数的定义。该函数是用 POSIX \fBbc\fP 写的。
+.sp
+.if n .RS 4
+.nf
+.fam C
+scale = 20
+
+/* Uses the fact that e^x = (e^(x/2))^2
+   When x is small enough, we use the series:
+     e^x = 1 + x + x^2/2! + x^3/3! + ...
+*/
+
+define e(x) {
+  auto  a, d, e, f, i, m, v, z
+
+  /* Check the sign of x. */
+  if (x<0) {
+    m = 1
+    x = \-x
+  }
+
+  /* Precondition x. */
+  z = scale;
+  scale = 4 + z + .44*x;
+  while (x > 1) {
+    f += 1;
+    x /= 2;
+  }
+
+  /* Initialize the variables. */
+  v = 1+x
+  a = x
+  d = 1
+
+  for (i=2; 1; i++) {
+    e = (a *= x) / (d *= i)
+    if (e == 0) {
+      if (f>0) while (f\-\-)  v = v*v;
+      scale = z
+      if (m) return (1/v);
+      return (v/1);
+    }
+    v += e
+  }
+}
+.fam
+.fi
+.if n .RE
+.sp
+下面这段代码用 \fBbc\fP 的扩展特性实现了一个计算支票簿余额的简单程式。
+这个程式最好放在文件里，这样就能反复使用，而不必每次使用时重新输入。
+.sp
+.if n .RS 4
+.nf
+.fam C
+scale=2
+print "\enCheck book program!\en"
+print "  Remember, deposits are negative transactions.\en"
+print "  Exit by a 0 transaction.\en\en"
+
+print "Initial balance? "; bal = read()
+bal /= 1
+print "\en"
+while (1) {
+  "current balance = "; bal
+  "transaction? "; trans = read()
+  if (trans == 0) break;
+  bal \-= trans
+  bal /= 1
+}
+quit
+.fam
+.fi
+.if n .RE
+.sp
+下面是递归阶乘函数的定义。
+.sp
+.if n .RS 4
+.nf
+.fam C
+define f (x) {
+  if (x <= 1) return (1);
+  return (f(x-1) * x);
+}
+.fam
+.fi
+.if n .RE
+.SS "READLINE 与 LIBEDIT 选项"
+.sp
+GNU \fBbc\fP 可通过配置选项编译为使用 GNU \fBreadline\fP 输入编辑库或 BSD \fBlibedit\fP 库。
+这允许用户在把行发送给 \fBbc\fP 之前编辑它们，也允许保留之前所输入行的历史。
+选用这一项时，\fBbc\fP 还多一个特殊变量。
+这个特殊变量 \fBhistory\fP 是保留的历史行数。
+对 \fBreadline\fP，值 \-1 表示保留不限数量的历史行。
+把 \fBhistory\fP 的值设为正数，则把历史行数限制为该数。
+值 0 禁用历史特性。默认值为 100。
+更多信息请参阅 GNU \fBreadline\fP、\fBhistory\fP 与 BSD \fBlibedit\fP 库的用户手册。
+不能同时启用 \fBreadline\fP 与 \fBlibedit\fP。
+.SS "差异"
+.sp
+本版本的 \fBbc\fP 是按 POSIX P1003.2/D11 草案实现的，
+相对该草案与传统实现在若干差异和扩展。
+它没有按传统方式用 \fBdc\fP(1) 实现。
+本版本是单个进程，它解析程序的字节码翻译并运行之。
+有一个“未文档化”的选项（\-c），它令程序把字节码输出到标准输出而不运行。
+它主要用于调试解析器和准备数学库。
+.sp
+差异的主要来源是扩展（把某一特性扩展以增加功能）与新增（增加新特性）。
+下面是差异与扩展的列表。
+.sp
+\fBLANG 环境变量\fP
+.RS 4
+本版本在处理 LANG 环境变量以及所有以 LC_ 开头的环境变量时不符合 POSIX 标准。
+.RE
+.sp
+\fB名字\fP
+.RS 4
+传统与 POSIX 的 \fBbc\fP 中，函数、变量与数组的名字都是单个字母。
+本版本扩展为多字符名字：以字母开头，可包含字母、数字与下划线。
+.RE
+.sp
+\fB字符串\fP
+.RS 4
+字符串中不允许包含 NUL 字符。POSIX 则规定所有字符都必须包含在字符串中。
+.RE
+.sp
+\fBlast\fP
+.RS 4
+POSIX \fBbc\fP 没有 \fBlast\fP 变量。有些 \fBbc\fP 实现用句点（.）表达类似含义。
+.RE
+.sp
+\fB比较\fP
+.RS 4
+POSIX \fBbc\fP 只允许在 if 语句、while 语句与 for 语句的第二个表达式中作比较。
+而且这些语句中各自只允许一个关系运算。
+.RE
+.sp
+\fBif 语句与 else 子句\fP
+.RS 4
+POSIX \fBbc\fP 没有 else 子句。
+.RE
+.sp
+\fBfor 语句\fP
+.RS 4
+POSIX \fBbc\fP 要求 for 语句中的表达式全部存在。
+.RE
+.sp
+\fB&&、||、!\fP
+.RS 4
+POSIX \fBbc\fP 没有逻辑运算符。
+.RE
+.sp
+\fBread 函数\fP
+.RS 4
+POSIX \fBbc\fP 没有 read 函数。
+.RE
+.sp
+\fBprint 语句\fP
+.RS 4
+POSIX \fBbc\fP 没有 print 语句。
+.RE
+.sp
+\fBcontinue 语句\fP
+.RS 4
+POSIX \fBbc\fP 没有 continue 语句。
+.RE
+.sp
+\fBreturn 语句\fP
+.RS 4
+POSIX \fBbc\fP 要求 return 的表达式外加括号。
+.RE
+.sp
+\fB数组参数\fP
+.RS 4
+POSIX \fBbc\fP（目前）不完全支持数组参数。
+POSIX 文法允许在函数定义中有数组，但没有提供把数组作为实参指定的方法。
+（这很可能是文法中的疏漏。）传统 \fBbc\fP 实现只有传值的数组参数。
+.RE
+.sp
+\fB函数格式\fP
+.RS 4
+POSIX \fBbc\fP 要求左花括号与 \fBdefine\fP 关键字同行，\fBauto\fP 语句在下一行。
+.RE
+.sp
+\fB=+、=\-、=*、=/、=%、=^\fP
+.RS 4
+POSIX \fBbc\fP 不要求定义这些“旧式”赋值运算符。
+本版本可能允许这些“旧式”赋值。用 limits 语句查看所安装版本是否支持它们。
+若支持“旧式”赋值运算符，语句“a =\- 1”会把 \fBa\fP 减一，
+而不是把 \fBa\fP 设为 \-1。
+.RE
+.sp
+\fB数字中的空格\fP
+.RS 4
+其它 \fBbc\fP 实现允许数字中有空格。例如，“x=1 3”会把值 13 赋给变量 x。
+同样的语句在本版本 \fBbc\fP 中会引起语法错误。
+.RE
+.sp
+\fB错误与执行\fP
+.RS 4
+当程序中出现语法及其它错误时，本实现所执行的代码与其它实现不同。
+若函数定义中发现语法错误，错误恢复会尝试找到语句开头并继续解析该函数。
+函数中一旦发现语法错误，该函数就无法调用，变成未定义。
+交互执行代码中的语法错误会使当前的执行块失效。
+执行块以出现在一串完整语句之后的换行结束。例如，
+.if n .RS 4
+.nf
+.fam C
+a = 1
+b = 2
+.fam
+.fi
+.if n .RE
+有两个执行块，而
+.if n .RS 4
+.nf
+.fam C
+{ a = 1
+  b = 2 }
+.fam
+.fi
+.if n .RE
+只有一个执行块。任何运行时错误都会终止当前执行块的执行。
+运行时警告则不会终止当前执行块。
+.RE
+.sp
+\fB中断\fP
+.RS 4
+交互会话期间，SIGINT 信号（通常由终端的 control\-C 字符产生）
+会中断当前执行块的执行。它会显示一个“运行时”错误，指出被中断的是哪个函数。
+在所有运行时结构清理完毕之后，会打印一条消息通知用户 \fBbc\fP 已就绪、可继续输入。
+此前定义的函数仍然有效，所有非 auto 变量的值都是中断时的值。
+所有 auto 变量与函数参数在清理过程中被移除。
+非交互会话期间，SIGINT 信号会终止 \fBbc\fP 的整个运行。
+.RE
+.SS "限制"
+.sp
+下面是本 \fBbc\fP 处理器当前生效的限制。其中一些可能已被安装者更改。
+用 limits 语句查看实际值。
+.sp
+\fBBC_BASE_MAX\fP
+.RS 4
+最大输出进制目前设为 999。最大输入进制是 16。
+.RE
+.sp
+\fBBC_DIM_MAX\fP
+.RS 4
+发行版本中这目前是一个任意的上限 65535。你的安装可能不同。
+.RE
+.sp
+\fBBC_SCALE_MAX\fP
+.RS 4
+小数点后的位数限制为 INT_MAX 位。
+小数点前的位数也限制为 INT_MAX 位。
+.RE
+.sp
+\fBBC_STRING_MAX\fP
+.RS 4
+字符串中字符数的限制为 INT_MAX 个字符。
+.RE
+.sp
+\fB指数\fP
+.RS 4
+乘方运算（^）中指数的取值限制为 LONG_MAX。
+.RE
+.sp
+\fB变量名\fP
+.RS 4
+目前，简单变量、数组与函数各自的唯一名字数量上限均为 32767。
+.RE
+.SH "环境变量"
+.sp
+\fBbc\fP 处理下列环境变量：
+.sp
+\fBPOSIXLY_CORRECT\fP
+.RS 4
+等同于 \fB\-s\fP 选项。
+.RE
+.sp
+\fBBC_ENV_ARGS\fP
+.RS 4
+这是向 \fBbc\fP 传递参数的另一种机制。格式与命令行参数相同。
+这些参数先被处理，因此环境变量参数中所列的文件先于任何命令行参数文件处理。
+这使用户可以设置每次调用 \fBbc\fP 时都要处理的“标准”选项与文件。
+环境变量中的文件通常包含用户希望每次运行 \fBbc\fP 时都定义好的函数定义。
+.RE
+.sp
+\fBBC_LINE_LENGTH\fP
+.RS 4
+这应是一个整数，指定数字输出行的字符数。
+对长数字，其中包括反斜杠与换行字符。
+作为扩展，值 0 禁用多行特性。
+本变量的其它任何小于 3 的取值都会把行长度设为 70。
+.RE
+.SH "诊断"
+.sp
+若命令行上的任何文件无法打开，\fBbc\fP 会报告该文件不可用并终止。
+此外还有编译时与运行时的诊断信息，它们应当不言自明。
+.SH "缺陷"
+.sp
+错误恢复目前尚不很好。
+.sp
+缺陷报告请用电子邮件发往 \c
+.MTO "bug-bc\(atgnu.org" "" "。" 
+务必在“Subject:”字段的某处包含“bc”一词。
+.SH "作者"
+.sp
+.if n .RS 4
+.nf
+.fam C
+Philip A.\& Nelson
+philnelson@acm.org
+.fam
+.fi
+.if n .RE
+.SH "致谢"
+.sp
+作者谨此感谢 Steve Sommars（Steve.Sommars@att.com），
+他在测试本实现方面给予了大量帮助，提出了许多很好的建议。
+由于他的参与，本产品才成为好得多的产品。
