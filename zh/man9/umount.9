@@ -1,0 +1,310 @@
+'\" t
+.ll 140
+.\"     Title: umount
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH UMOUNT "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+umount \- 卸载文件系统
+.SH "概述"
+.sp
+\fBumount\fP \fB\-a\fP [\fB\-dflnrv\fP] [\fB\-t\fP \fIfstype\fP] [\fB\-O\fP \fIoption\fP...]
+.sp
+\fBumount\fP [\fB\-dflnrv\fP] {\fIdirectory\fP|\fIdevice\fP}
+.sp
+\fBumount\fP \fB\-h\fP|\fB\-V\fP
+.SH "描述"
+\fBumount\fP 命令将所指文件系统从文件层次结构中分离。
+文件系统通过给出其挂载所在的目录来指定。
+给出文件系统所在的特殊设备也可能有效，
+但这种用法已经过时，主要因为当该设备被挂载在
+多个目录上时它会失败。
+.PP
+注意，当文件系统处于\*(Aq忙\*(Aq状态时无法卸载——例如，
+其上有打开的文件，或某个进程的工作目录位于其上，
+或其上的交换文件正在使用。肇事的进程甚至可能就是
+\fBumount\fP 本身——它打开 libc，而 libc 又可能打开
+例如 locale 文件。延迟卸载可以避开这个问题，
+但可能引入其他问题。参见下文 \fB\-\-lazy\fP 的说明。
+.SH "选项"
+.TP
+\fB\-a\fP, \fB\-\-all\fP
+卸载 \fI/proc/self/mountinfo\fP（或已弃用的
+\fI/etc/mtab\fP）中描述的全部文件系统，
+但 proc、devfs、devpts、sysfs、rpc_pipefs
+和 nfsd 文件系统除外。
+该文件系统列表可由 \fB\-\-types\fP 卸载选项替换。
+.TP
+\fB\-A\fP, \fB\-\-all\-targets\fP
+卸载当前挂载命名空间中指定文件系统的全部挂载点。
+文件系统可由其任一挂载点或设备名（或 UUID 等）指定。
+与 \fB\-\-recursive\fP 一起使用时，
+该文件系统内的全部嵌套挂载都会被递归卸载。
+本选项仅在 \fI/etc/mtab\fP 是指向 \fI/proc/mounts\fP
+的符号链接的系统上受支持。
+.TP
+\fB\-c\fP, \fB\-\-no\-canonicalize\fP
+不对路径做规范化。路径规范化基于 \fBstat\fP(2) 和
+\fBreadlink\fP(2) 系统调用。
+这些系统调用在某些情况下可能挂起
+（例如 NFS 服务器不可用时）。
+使用本选项时必须给出挂载点的规范路径。
+.PP
+本选项对非 root 用户会被 \fBumount\fP 静默忽略。
+.PP
+关于本选项的更多细节见 \fBmount\fP(8) 手册页。
+注意，\fBumount\fP 不会把本选项传递给
+\fB/sbin/umount.\fP\fItype\fP 辅助程序。
+.TP
+\fB\-d\fP, \fB\-\-detach\-loop\fP
+当被卸载的设备是回环设备时，同时释放该回环设备。
+对于由 \fBmount\fP(8) 初始化的设备，
+本选项没有必要，因为此时默认启用 "autoclear" 功能。
+.TP
+\fB\-\-fake\fP
+执行除实际系统调用或卸载辅助程序执行之外的一切操作；
+即\*(Aq伪装\*(Aq卸载该文件系统。
+它可用于删除已弃用的 \fI/etc/mtab\fP 中
+此前以 \fB\-n\fP 选项卸载时留下的条目。
+.TP
+\fB\-f\fP, \fB\-\-force\fP
+强制卸载（适用于 NFS 系统不可达的情形）。
+.PP
+注意，本选项并不能保证 umount 命令不会挂起。
+强烈建议使用不含符号链接的绝对路径，
+以避免 \fBumount\fP 对不可达的 NFS 发起不必要的
+\fBreadlink\fP(2) 和 \fBstat\fP(2) 系统调用。
+.TP
+\fB\-i\fP, \fB\-\-internal\-only\fP
+即使 \fB/sbin/umount.\fP\fIfilesystem\fP 辅助程序
+存在也不调用它。
+默认情况下，只要该辅助程序存在就会调用它。
+.TP
+\fB\-l\fP, \fB\-\-lazy\fP
+延迟卸载。立即将文件系统从文件层次结构中分离，
+并在其不再忙时清理对它的全部引用。
+.PP
+如果打算对网络文件系统或带有子挂载的本地文件系统
+使用本选项，应当预计系统将在不久后重启。
+\fBumount \-l\fP 的推荐使用场景是防止关机时
+因网络共享不可达而挂起——服务器宕机或网络分区时，
+普通 \fBumount\fP 会挂起。
+之后将无法重新挂载该共享。
+.TP
+\fB\-N\fP, \fB\-\-namespace\fP \fIns\fP
+在 \fIns\fP 指定的挂载命名空间中执行 \fBumount\fP。
+\fIns\fP 可以是运行在该命名空间中的进程的 PID，
+也可以是代表该命名空间的特殊文件。
+.PP
+\fBumount\fP 在读取 \fI/etc/fstab\fP、
+写入 \fI/etc/mtab\fP（或写入 \fI/run/mount\fP）
+以及调用 \fBumount\fP(2) 系统调用时
+切换到该命名空间，其余时间运行在原命名空间中。
+这意味着目标挂载命名空间不需要包含
+执行 \fBumount\fP(2) 命令所需的任何库或其他条件。
+.PP
+更多信息见 \fBmount_namespaces\fP(7)。
+.TP
+\fB\-n\fP, \fB\-\-no\-mtab\fP
+卸载时不写入 \fI/etc/mtab\fP。
+.TP
+\fB\-O\fP, \fB\-\-test\-opts\fP \fIoption\fP...
+只卸载在 \fI/etc/fstab\fP 中
+设置了指定选项的文件系统。
+可用逗号分隔的列表指定多个选项。
+每个选项可加前缀 \fBno\fP，
+表示不对该选项采取任何动作。
+.TP
+\fB\-q\fP, \fB\-\-quiet\fP
+抑制 "未挂载" 错误消息。
+.TP
+\fB\-R\fP, \fB\-\-recursive\fP
+递归卸载所指的每个目录。
+每个目录的递归会在链条中任一卸载操作
+因任何原因失败时停止。
+挂载点之间的关系由 \fI/proc/self/mountinfo\fP
+的条目确定。文件系统必须以挂载点路径指定；
+按设备名（或 UUID）递归卸载不受支持。
+自 2.37 版起，它还会卸载全部叠加挂载的文件系统
+（同一挂载点上的多个文件系统）。
+.TP
+\fB\-r\fP, \fB\-\-read\-only\fP
+当卸载失败时，尝试将文件系统重新挂载为只读。
+.TP
+\fB\-t\fP, \fB\-\-types\fP \fItype\fP...
+表示只对指定 \fItype\fP 的文件系统执行操作。
+可用逗号分隔的列表指定多个类型。
+文件系统类型列表可加前缀 \fBno\fP，
+表示不对所列全部类型采取任何动作。
+注意，\fBumount\fP 从内核（\fI/proc/mounts\fP）
+读取已挂载文件系统的信息，
+其中的文件系统名称可能与 \fI/etc/fstab\fP
+中使用的名称不同（例如 "nfs4" 与 "nfs"）。
+.TP
+\fB\-v\fP, \fB\-\-verbose\fP
+详细模式。
+.TP
+\fB\-h\fP, \fB\-\-help\fP
+显示帮助文本并退出。
+.TP
+\fB\-V\fP, \fB\-\-version\fP
+显示版本并退出。
+.SH "非超级用户卸载"
+通常只有超级用户可以卸载文件系统。
+然而，当 \fIfstab\fP 的某行包含 \fBuser\fP 选项时，
+任何人都可以卸载对应的文件系统。
+更多细节见 \fBmount\fP(8) 手册页。
+.PP
+自 2.34 版起，如果内核挂载表包含用户的 ID，
+\fBumount\fP 命令也可用于卸载 fuse 文件系统。
+此时不需要 \fIfstab\fP 的 \fBuser=\fP 挂载选项。
+.PP
+自 2.35 版起，当用户权限不满足 \fBlibmount\fP
+内部安全规则时，\fBumount\fP 命令不会退出。
+它会放弃 suid 权限，
+并以普通非 root 用户身份继续运行。
+这可用于支持不需要 root 权限的场景
+（例如 fuse 文件系统、用户命名空间等）。
+.SH "回环设备"
+\fBumount\fP 命令会自动分离
+此前由 \fBmount\fP(8) 命令初始化的回环设备，
+与 \fI/etc/mtab\fP 无关。
+.PP
+此时该设备以 "autoclear" 标志初始化
+（更多细节见 \fBlosetup\fP(8) 的输出），
+否则必须使用 \fB\-\-detach\-loop\fP 选项，
+或调用 \fBlosetup \-d\fP \fIdevice\fP。
+autoclear 功能自 Linux 2.6.25 起受支持。
+.PP
+注意，自 Linux v3.7 起，内核使用\*(Aq延迟设备销毁\*(Aq。
+系统只是以 autoclear 标志标记该回环设备，
+稍后再销毁它。如果需要等待回环设备被完全移除，
+请在 \fBumount\fP 之后调用 \fBudevadm settle\fP。
+.SH "退出状态"
+\fBumount\fP 的退出状态值如下
+（各比特位可按位或组合）：
+.TP
+\fB0\fP
+成功
+.TP
+\fB1\fP
+调用不正确或权限不足
+.TP
+\fB2\fP
+系统错误（内存不足、无法 fork、没有更多回环设备）
+.TP
+\fB4\fP
+\fBmount\fP 内部缺陷
+.TP
+\fB8\fP
+用户中断
+.TP
+\fB16\fP
+写入或锁定 \fI/etc/mtab\fP 时出错
+.TP
+\fB32\fP
+挂载失败
+.TP
+\fB64\fP
+部分卸载成功
+.PP
+命令 \fBumount \-a\fP 返回 0（全部成功）、
+32（全部失败）或 64（部分失败、部分成功）。
+.TP
+\fB126\fP
+执行外部 /sbin/umount.<type> 挂载辅助程序失败
+（自 util\-linux v2.41 起）
+.SH "外部辅助程序"
+外部卸载辅助程序的语法为：
+.RS 3
+.ll -.6i
+.sp
+\fBumount.\fP\fIsuffix\fP {\fIdirectory\fP|\fIdevice\fP} [\fB\-flnrv\fP] [\fB\-N\fP \fInamespace\fP] [\fB\-t\fP \fItype\fP.\fIsubtype\fP]
+.br
+.RE
+.ll
+.sp
+其中 \fIsuffix\fP 是文件系统类型
+（或 mtab 文件中 \fBuhelper=\fP 或 \fBhelper=\fP
+标记的值）。\fB\-t\fP 选项可用于
+支持子类型的文件系统。例如：
+.RS 3
+.ll -.6i
+.sp
+\fBumount.fuse \-t fuse.sshfs\fP
+.br
+.RE
+.ll
+.sp
+当普通用户需要卸载未在 \fI/etc/fstab\fP 中定义的
+挂载点（例如由 \fBudisks\fP(1) 挂载的设备）时，
+\fI/etc/mtab\fP 文件中可能出现
+\fBuhelper=\fP\fIsomething\fP 标记（非特权辅助程序）。
+.PP
+\fImtab\fP 文件中的 \fBhelper=\fP\fItype\fP 标记
+会将全部卸载请求重定向到
+\fB/sbin/umount.\fP\fItype\fP 辅助程序，与 UID 无关。
+.PP
+注意，\fI/etc/mtab\fP 目前已弃用，
+\fBhelper=\fP 及其他用户空间挂载选项
+由 \fBlibmount\fP 维护。
+.PP
+辅助程序的退出状态值即作为 \fBumount\fP(8)
+的退出状态返回。
+若找到挂载辅助程序但 execl() 失败，
+则使用值 126。
+.SH "环境变量"
+.TP
+\fBLIBMOUNT_FSTAB\fP=<path>
+覆盖 \fIfstab\fP 文件的默认位置（对 \fBsuid\fP 忽略）
+.TP
+\fBLIBMOUNT_DEBUG\fP=all
+启用 \fBlibmount\fP 调试输出
+.SH "文件"
+.TP
+\fI/etc/mtab\fP
+已挂载文件系统表（已弃用，
+通常由指向 \fI/proc/mounts\fP 的符号链接取代）
+.TP
+\fI/etc/fstab\fP
+已知文件系统表
+.TP
+\fI/proc/self/mountinfo\fP
+内核生成的已挂载文件系统表。
+.SH "历史"
+\fBumount\fP 命令出现在 Version 6 AT&T UNIX 中。
+.SH "相关命令"
+\fBumount\fP(2),
+\fBlosetup\fP(8),
+\fBmount_namespaces\fP(7),
+\fBmount\fP(8)
+.SH "报告缺陷"
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+\fBumount\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
