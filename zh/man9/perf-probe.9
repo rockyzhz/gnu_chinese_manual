@@ -1,0 +1,488 @@
+'\" t
+.ll 140
+.\"     Title: perf-probe
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-PROBE" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-probe \- 定义新的动态跟踪点
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf probe\fR [options] \-\-add=\fIPROBE\fR [....]
+或
+\fIperf probe\fR [options] PROBE
+或
+\fIperf probe\fR [options] \-\-del=\fI[GROUP:]EVENT\fR [....]
+或
+\fIperf probe\fR \-\-list[=[GROUP:]EVENT]
+或
+\fIperf probe\fR [options] \-\-line=\fILINE\fR
+或
+\fIperf probe\fR [options] \-\-vars=\fIPROBEPOINT\fR
+或
+\fIperf probe\fR [options] \-\-funcs
+或
+\fIperf probe\fR [options] \-\-definition=\fIPROBE\fR [....]
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+该命令定义动态跟踪点事件：可以在没有调试信息时按符号与寄存器定义，
+也可以在具备调试信息时用 C 表达式（C 行号、C 函数名、C 局部变量）定义。
+.SH "选项"
+.sp
+\fB\-k\fR, \fB\-\-vmlinux=\fR\fIPATH\fR
+.RS 4
+指定带调试信息（Dwarf 二进制）的 vmlinux 路径。只有与 \-\-definition
+一起使用时，才可以给出离线 vmlinux 文件。
+.RE
+.sp
+\fB\-m\fR, \fB\-\-module=\fR\fIMODNAME|PATH\fR
+.RS 4
+指定 perf\-probe 在其中搜索探针点或代码行的模块名。若传入模块文件的
+路径，perf\-probe 会把它当作离线模块处理，也就是说可以在尚未加载的
+模块上添加探针。
+.RE
+.sp
+\fB\-s\fR, \fB\-\-source=\fR\fIPATH\fR
+.RS 4
+指定内核源码路径。
+.RE
+.sp
+\fB\-v\fR, \fB\-\-verbose\fR
+.RS 4
+更为详细（显示解析出的参数等）。不能与 \-q 同时使用。
+.RE
+.sp
+\fB\-q\fR, \fB\-\-quiet\fR
+.RS 4
+不显示任何警告或消息。不能与 \-v 同时使用。
+.RE
+.sp
+\fB\-a\fR, \fB\-\-add=\fR
+.RS 4
+定义探针事件（细节见「探针语法」）。
+.RE
+.sp
+\fB\-d\fR, \fB\-\-del=\fR
+.RS 4
+删除探针事件。接受通配符（\fI*\fR、\fI?\fR）与字符类
+（如 [a\-z]、[!A\-Z]）。
+.RE
+.sp
+\fB\-l\fR, \fB\-\-list[=[GROUP:]EVENT]\fR
+.RS 4
+列出当前的探针事件。也可接受事件名的过滤模式。与 \-\-cache 一起
+使用时，perf 显示所有缓存的探针，而不是当前的探针。
+.RE
+.sp
+\fB\-L\fR, \fB\-\-line=\fR
+.RS 4
+显示可被探针的源码行。需要给出一个指定源码范围的参数
+（细节见「行语法」）。
+.RE
+.sp
+\fB\-V\fR, \fB\-\-vars=\fR
+.RS 4
+显示给定探针点上可用的局部变量。参数语法与「探针语法」相同，
+但没有参数部分。
+.RE
+.sp
+\fB\-\-externs\fR
+.RS 4
+（仅用于 \-\-vars）除局部变量外，还显示外部定义的变量。
+.RE
+.sp
+\fB\-\-no\-inlines\fR
+.RS 4
+（仅用于 \-\-add）只搜索非内联函数。没有实例的函数会被忽略。
+.RE
+.sp
+\fB\-F\fR, \fB\-\-funcs[=FILTER]\fR
+.RS 4
+显示所给模块或内核中可用的函数。配合 \-x/\-\-exec 时还可以列出用户
+空间可执行文件或共享库中的函数。也可以接受 FILTER 规则参数。
+.RE
+.sp
+\fB\-D\fR, \fB\-\-definition=\fR
+.RS 4
+显示由所给探针事件转换得到的跟踪事件定义，而不把它写入
+tracing/[k,u]probe_events。
+.RE
+.sp
+\fB\-\-filter=\fR\fIFILTER\fR
+.RS 4
+（仅用于 \-\-vars 与 \-\-funcs）设置过滤条件。FILTER 是 glob 模式的
+组合，详见「过滤模式」。\-\-vars 的默认 FILTER 为
+"!\fIk???tab_* & !\fRcrc_*"，\-\-funcs 的为 "!_*"。
+若给出多个过滤器，只有最后一个生效。
+.RE
+.sp
+\fB\-f\fR, \fB\-\-force\fR
+.RS 4
+强制添加与已有事件同名的事件。
+.RE
+.sp
+\fB\-n\fR, \fB\-\-dry\-run\fR
+.RS 4
+试运行。带该选项时，\-\-add 与 \-\-del 不会执行实际的添加与
+删除操作。
+.RE
+.sp
+\fB\-\-cache\fR
+.RS 4
+（与 \-\-add 一起）缓存探针。成功添加的事件也会存入缓存文件。
+（与 \-\-list 一起）显示缓存中的探针。（与 \-\-del 一起）删除缓存中的探针。
+.RE
+.sp
+\fB\-\-max\-probes=\fR\fINUM\fR
+.RS 4
+设置一个事件的最大探针点数，默认 128。
+.sp
+  \-\-target\-ns=PID：从目标 PID 获取挂载命名空间信息。当为处于不同挂载
+  命名空间的进程创建 uprobe（与 perf(1) 工具所处命名空间不同）时使用。
+.RE
+.sp
+\fB\-x\fR, \fB\-\-exec=\fR\fIPATH\fR
+.RS 4
+指定用于用户空间跟踪的可执行文件或共享库文件路径。也可与 \-\-funcs
+选项一起使用。
+.RE
+.sp
+\fB\-\-demangle\fR
+.RS 4
+还原（demangle）应用程序符号名。也可用 \-\-no\-demangle 禁用。
+.RE
+.sp
+\fB\-\-demangle\-kernel\fR
+.RS 4
+还原内核符号名。也可用 \-\-no\-demangle\-kernel 禁用。
+.RE
+.sp
+未给 \-m/\-x 选项时，perf probe 会检查选项之后的第一个参数是否为绝对路径。
+若是绝对路径，perf probe 就把它当作要探测的目标模块或目标用户空间二进制。
+.SH "探针语法"
+.sp
+探针点由下列语法定义。
+.sp
+.if n .RS 4
+.nf
+.fam C
+1) 按函数名定义事件
+ [[GROUP:]EVENT=]FUNC[@SRC][:RLN|+OFFS|%return|;PTN] [ARG ....]
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+2) 按源码文件与行号定义事件
+ [[GROUP:]EVENT=]SRC:ALN [ARG ....]
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+3) 按源码文件与惰性模式定义事件
+ [[GROUP:]EVENT=]SRC;PTN [ARG ....]
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+4) 预定义 SDT 事件或按名称引用缓存的事件
+ %[sdt_PROVIDER:]SDTEVENT
+ 或，
+ sdt_PROVIDER:SDTEVENT
+.fam
+.fi
+.if n .RE
+.sp
+\fIEVENT\fR 指定新事件的名称；省略时取被探测函数的名称，对返回探针会自动
+给函数名加上 "__return" 后缀。也可用 \fIGROUP\fR 指定组名；省略时，
+kprobe 使用 \fIprobe\fR，uprobe 使用 \fIprobe_<bin>\fR。注意使用已有
+组名可能与其他事件冲突。尤其要注意，使用内核模块保留的组名会隐藏模块
+中内嵌的事件。\fIFUNC\fR 指定被探测的函数名，其后可带下列选项之一：
+\fI+OFFS\fR 表示相对函数入口地址的字节偏移，\fI:RLN\fR 表示相对函数
+入口行的行号，\fI%return\fR 表示探测函数返回处，\fI;PTN\fR 表示惰性
+匹配模式（见「惰性匹配」）。注意 \fI;PTN\fR 必须位于探针点定义的末尾。
+另外，\fI@SRC\fR 指定包含该函数的源码文件。也可以用 \fISRC:ALN\fR 或
+\fISRC;PTN\fR 语法按源码行号或惰性匹配指定探针点，其中 \fISRC\fR
+是源码文件路径，\fI:ALN\fR 是行号，\fI;PTN\fR 是惰性匹配模式。
+\fIARG\fR 指定该探针点的参数（见「探针参数」）。\fISDTEVENT\fR 与
+\fIPROVIDER\fR 是预定义的事件名，由用户的 SDT（Statically Defined
+Tracing，静态定义跟踪）或预先缓存的同名探针定义。注意，在使用 SDT
+事件之前，目标二进制（定义 SDT 事件的那个）必须先由
+\fBperf\-buildid\-cache\fR(1) 扫描，使其成为缓存事件。
+.sp
+SDT 的细节见下文（GDB 手册的静态探针点一节）：
+\m[blue]\fBStatic\-Probe\-Points\fR\m[]
+.SH "转义字符"
+.sp
+探针语法中 \fI=\fR、\fI@\fR、\fI+\fR、\fI:\fR 与 \fI;\fR 都是特殊字符。
+可以用反斜杠（\fI\e\fR）转义这些特殊字符。当需要探测带版本的符号（如
+@GLIBC_\&... 后缀），或需要指定含特殊字符的源码文件时，这很有用。
+注意通常单个反斜杠会被 shell 吃掉，因此可能需要传双反斜杠（\e\e）
+或用单引号包起来（\*(AqAAA\e@BBB\*(Aq）。用法见「示例」。
+.SH "探针参数"
+.sp
+每个探针参数遵循下列语法。
+.sp
+.if n .RS 4
+.nf
+.fam C
+[NAME=]LOCALVAR|$retval|%REG|@SYMBOL[:TYPE][@user]
+.fam
+.fi
+.if n .RE
+.sp
+\fINAME\fR 指定该参数的名字（可选）。可以使用局部变量名、局部数据结构成员
+（如 var\->field、var\&.field2）、带固定下标的局部数组（如 array[1]、
+var\->array[0]、var\->pointer[2]），或 kprobe\-tracer 的参数格式
+（如 $retval、%ax 等）。注意，若指定的是局部数据结构成员（如
+\fIvar\->field1\&.field2\fR），该参数名会取最后的成员名（如 field2）。
+\fI$vars\fR 与 \fI$params\fR 这两个特殊参数也可用于 NAME：\fI$vars\fR
+展开为该探针点上可访问的局部变量（含函数参数），\fI$params\fR 只展开为
+函数参数。\fITYPE\fR 对该参数做类型转换（可选）。省略时 perf probe 会
+根据调试信息自动推断类型（*）。目前支持基本类型
+（u8/u16/u32/u64/s8/s16/s32/s64）、十六进制整数（x/x8/x16/x32/x64）、
+符号性转换（u/s）、"string" 与位域（细节见「类型」）。在 x86 系统上
+%REG 始终是寄存器的短形式，例如 %AX；%RAX 或 %EAX 无效。"@user" 是
+特殊属性，表示把 LOCALVAR 当作用户空间内存处理，只对 kprobe 事件有效。
+.SH "类型"
+.sp
+基本类型（u8/u16/u32/u64/s8/s16/s32/s64）与十六进制整数（x8/x16/x32/x64）
+都是整数类型。前缀 \fIs\fR 与 \fIu\fR 分别表示有符号与无符号，\fIx\fR
+表示以十六进制显示。被跟踪的参数以十进制（sNN/uNN）或十六进制（xNN）
+显示。也可以只用 \fIs\fR 或 \fIu\fR 指定符号性，而让 perf probe 自动
+推断其大小。此外可以用 \fIx\fR 明确要求以十六进制显示（大小也自动
+推断）。字符串类型是特殊类型，它从内核空间取出以 null 结尾的字符串。
+这意味着若字符串所在页已被换出，它会失败并存为 NULL。只能对类型为
+\fIchar\fR 或 \fIunsigned char\fR 的数组或指针类型的局部变量或结构成员
+指定 \fIstring\fR 类型。位域是另一种特殊类型，它接受三个参数：位宽、
+位偏移与容器大小（通常为 32）。语法为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+b<位宽>@<位偏移>/<容器大小>
+.fam
+.fi
+.if n .RE
+.SH "行语法"
+.sp
+行范围由下列语法描述。
+.sp
+.if n .RS 4
+.nf
+.fam C
+"FUNC[@SRC][:RLN[+NUM|\-RLN2]]|SRC[:ALN[+NUM|\-ALN2]]"
+.fam
+.fi
+.if n .RE
+.sp
+FUNC 指定要显示其行号的函数名。\fIRLN\fR 是从函数入口行起的起始行号，
+\fIRLN2\fR 是结束行号。与探针语法一样，\fISRC\fR 表示源码文件路径，
+\fIALN\fR 是文件内的起始行号，\fIALN2\fR 是结束行号。也可以用 \fINUM\fR
+指定要显示多少行。此外，当多个函数同名时，用 \fIFUNC@SRC\fR 组合便于
+搜索特定函数。因此 "source\&.c:100\-120" 显示 source\&.c 中第 100 到
+120 行，"func:10+20" 显示 func 函数从第 10 行起的 20 行。
+.SH "惰性匹配"
+.sp
+惰性行匹配（lazy line matching）类似 glob 匹配，但忽略模式与目标中的空格。
+因此它接受通配符（\fI*\fR、\fI?\fR）与字符类（如 [a\-z]、[!A\-Z]）。
+.sp
+例如 \fIa=*\fR 可匹配 \fIa=b\fR、\fIa = b\fR、\fIa == b\fR 等。
+.sp
+这使探针点定义对轻微的代码改动有一定灵活性与健壮性。例如 schedule()
+的实际第 10 行很容易因为改动 schedule() 而移动，但同样匹配 \fIrq=cpu_rq*\fR
+的那一行可能仍在该函数中。
+.SH "过滤模式"
+.sp
+过滤模式是一个或多个用于过滤变量的 glob 匹配模式。此外可以用 "!" 指定
+过滤排除规则。也可以给出多条规则，用 "&" 或 "|" 组合，并用 "(" ")"
+把规则组合成一条。
+.sp
+例如 \-\-filter "foo* | bar*" 时，perf probe \-V 显示以 "foo" 或 "bar"
+开头的变量；\-\-filter "!foo* & *bar" 时，perf probe \-V 显示不以 "foo"
+开头、以 "bar" 结尾的变量，如 "fizzbar"；而 "foobar" 会被过滤掉。
+.SH "示例"
+.sp
+显示 schedule() 中哪些行可以被探测：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \-\-line schedule
+.fam
+.fi
+.if n .RE
+.sp
+在 schedule() 函数第 12 行添加探针，并记录局部变量 cpu：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe schedule:12 cpu
+或
+\&./perf probe \-\-add=\*(Aqschedule:12 cpu\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+添加名称以 "schedule" 开头的探针：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe schedule*
+或
+\&./perf probe \-\-add=\*(Aqschedule*\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+在 schedule() 函数中调用 update_rq_clock() 的各行添加探针：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \*(Aqschedule;update_rq_clock*\*(Aq
+或
+\&./perf probe \-\-add=\*(Aqschedule;update_rq_clock*\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+删除 schedule() 上的所有探针：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \-\-del=\*(Aqschedule*\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+在 /bin/zsh 的 zfree() 函数上添加探针：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \-x /bin/zsh zfree 或 \&./perf probe /bin/zsh zfree
+.fam
+.fi
+.if n .RE
+.sp
+在 libc 的 malloc() 函数上添加探针：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \-x /lib/libc\&.so\&.6 malloc 或 \&./perf probe /lib/libc\&.so\&.6 malloc
+.fam
+.fi
+.if n .RE
+.sp
+为运行在不同挂载命名空间中的目标进程添加 uprobe：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \-\-target\-ns <target pid> \-x /lib64/libc\&.so\&.6 malloc
+.fam
+.fi
+.if n .RE
+.sp
+为运行在不同挂载命名空间中的目标进程添加 USDT 探针：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \-\-target\-ns <target pid> \-x /usr/lib/jvm/java\-1\&.8\&.0\-openjdk\-1\&.8\&.0\&.121\-0\&.b13\&.el7_3\&.x86_64/jre/lib/amd64/server/libjvm\&.so %sdt_hotspot:thread__sleep__end
+.fam
+.fi
+.if n .RE
+.sp
+用反斜杠转义，在特定版本的符号上添加探针：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \-x /lib64/libc\-2\&.25\&.so \*(Aqmalloc_get_state\e@GLIBC_2\&.2\&.5\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+用反斜杠转义，在含特殊字符的源码文件中添加探针：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\&./perf probe \-x /opt/test/a\&.out \*(Aqfoo\e+bar\&.c:4\*(Aq
+.fam
+.fi
+.if n .RE
+.SH "权限与 sysctl"
+.sp
+由于 perf probe 依赖 ftrace（tracefs）与 kallsyms（/proc/kallsyms），
+需要注意权限与相关的 sysctl 开关。
+.sp
+.RS 4
+tracefs 与 kallsyms 需要 root 或特权用户才能访问，因此下列 perf probe
+命令也需要：\-\-add、\-\-del、\-\-list（\-\-cache 选项除外）。
+.RE
+.sp
+.RS 4
+系统管理员可以用 755 重新挂载 tracefs
+（sudo mount \-o remount,mode=755 /sys/kernel/tracing/），
+以允许非特权用户运行 perf probe \-\-list 命令。
+.RE
+.sp
+.RS 4
+/proc/sys/kernel/kptr_restrict = 2（限制所有用户）会导致 perf probe
+无法从 kallsyms 取得重要信息。对上述命令还需要把它设为 1
+（限制非 CAP_SYSLOG 用户）。由于用户空间探针不需要访问 kallsyms，
+这仅对探测内核函数（kprobes）有影响。
+.RE
+.sp
+.RS 4
+由于 perf probe 命令要读取 vmlinux（用于内核）与/或调试信息文件
+（含用户空间应用程序），需要确保对这些文件有读权限。
+.RE
+.SH "相关命令"
+.sp
+\fBperf\-trace\fR(1)、\fBperf\-record\fR(1)、\fBperf\-buildid\-cache\fR(1)
