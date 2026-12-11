@@ -1,0 +1,611 @@
+'\" t
+.ll 140
+.\"     Title: perf-c2c
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-C2C" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-c2c \- 共享数据 C2C/HITM 分析器。
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf c2c record\fR [<选项>] <命令>
+\fIperf c2c record\fR [<选项>] \-\- [<record 命令选项>] <命令>
+\fIperf c2c report\fR [<选项>]
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+C2C 是 Cache To Cache 的缩写。
+.sp
+perf c2c 工具提供共享数据 C2C/HITM 分析的手段，可用来追查缓存行争用。
+.sp
+在 Intel 上，本工具基于 Intel CPU 提供的加载延迟与精确存储设施事件。
+在 PowerPC 上，本工具使用带阈值功能的随机指令采样。
+在 AMD 上，本工具使用 IBS op pmu
+（受硬件限制，Zen3 CPU 上不支持 perf c2c）。
+在 Arm64 上，本工具用 SPE 采样加载与存储操作，
+因此需要硬件与内核的支持，配置指南见 \fBperf\-arm\-spe\fR(1)。
+由于 Arm SPE 采样是统计性质的，并非每个内存操作都会被采样到。
+.sp
+这些事件提供的内容：\- 访问的内存地址 \- 访问类型（加载与存储的细节）
+\- 加载访问的延迟（以周期计）
+.sp
+c2c 工具可以记录这些数据，并对争用最严重（HITM 访问次数最多）的缓存行
+报告访问细节。
+.sp
+本工具的基本工作流程遵循标准的记录/报告两阶段。用户用 record 命令记录事件数据，
+用 report 命令显示数据。
+.SH "RECORD 选项"
+.sp
+\fB\-e\fP, \fB\-\-event=\fP
+.RS 4
+选择 PMU 事件。用
+\fIperf c2c record \-e list\fR
+列出可用事件。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+输出更多信息（显示计数器打开错误等）。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-ldlat\fP
+.RS 4
+配置内存加载延迟。在 Intel、Arm64 与部分 AMD 处理器上受支持，在其它体系结构上被忽略。
+.sp
+.if n .RS 4
+.nf
+.fam C
+在受支持的 AMD 处理器上：
+\- /sys/bus/event_source/devices/ibs_op/caps/ldlat 文件内容为 \*(Aq1\*(Aq。
+\- 支持的延迟值为 128 到 2048（含两端）。
+\- 相比其它取值，为 128 的整数倍的延迟值所带来的采样开销略小。
+\- 默认禁用加载延迟过滤。
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+\fB\-k\fP, \fB\-\-all\-kernel\fP
+.RS 4
+把所有用到的事件配置为在内核空间运行。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-all\-user\fP
+.RS 4
+把所有用到的事件配置为用户空间运行。
+.RE
+.SH "REPORT 选项"
+.sp
+\fB\-k\fP, \fB\-\-vmlinux=<文件>\fP
+.RS 4
+vmlinux 路径名。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+输出更多信息（显示计数器打开错误等）。
+.RE
+.sp
+\fB\-i\fP, \fB\-\-input\fP
+.RS 4
+指定要处理的输入文件。
+.RE
+.sp
+\fB\-N\fP, \fB\-\-node\-info\fP
+.RS 4
+在报告中显示额外的节点信息（见 NODE INFO 一节）。
+.RE
+.sp
+\fB\-c\fP, \fB\-\-coalesce\fP
+.RS 4
+指定单个缓存行显示的排序字段。可用字段有：tid、pid、iaddr、dso（见 COALESCE 一节）。
+.RE
+.sp
+\fB\-g\fP, \fB\-\-call\-graph\fP
+.RS 4
+设置调用链参数。详见 perf\-report 手册页。
+.RE
+.sp
+\fB\-\-stdio\fP
+.RS 4
+强制使用 stdio 输出（见 STDIO OUTPUT 一节）。
+.RE
+.sp
+\fB\-\-stats\fP
+.RS 4
+只显示统计表格，并强制使用 stdio 模式。
+.RE
+.sp
+\fB\-\-full\-symbols\fP
+.RS 4
+显示符号的完整长度。
+.RE
+.sp
+\fB\-\-no\-source\fP
+.RS 4
+不显示 Source:Line 列。
+.RE
+.sp
+\fB\-\-show\-all\fP
+.RS 4
+显示所有抓到的 HITM 行，不受 HITM % 0.0005 这一限制。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-force\fP
+.RS 4
+不做属主校验。
+.RE
+.sp
+\fB\-d\fP, \fB\-\-display\fP
+.RS 4
+切换到按 HITM 类型（rmt、lcl）或对端窥探类型（peer）显示与排序。
+默认为总 HITM（tot），但 Arm64 默认为 peer 模式。
+.RE
+.sp
+\fB\-\-stitch\-lbr\fP
+.RS 4
+显示拼接 LBR 后的调用图，调用图可能更完整。
+perf.data 文件必须用 perf c2c record \-\-call\-graph lbr 获得。
+默认禁用。在调用栈溢出的常见情形下，它可能重建出比默认 LBR 调用栈输出更好的调用栈。
+但这种方法并非万无一失。也存在因匹配错误而生成错误调用栈的情况。
+已知限制包括：setjmp/longjmp 之类的异常处理会导致调用与返回不匹配。
+.RE
+.sp
+\fB\-\-double\-cl\fP
+.RS 4
+按双缓存行粒度分组检测共享缓存行事件。
+某些体系结构有相邻缓存行预取特性，会使缓存行共享看起来像缓存行大小翻倍。
+.RE
+.sp
+\fB\-M\fP, \fB\-\-disassembler\-style=\fP
+.RS 4
+设置 objdump 的反汇编风格。
+.RE
+.sp
+\fB\-\-objdump=<路径>\fP
+.RS 4
+objdump 可执行文件的路径。
+.RE
+.SH "C2C RECORD"
+.sp
+perf c2c record 命令设置与 HITM 缓存行分析相关的选项，然后调用标准的 perf record 命令。
+.sp
+默认配置下列 perf record 选项（详见 perf record 手册页）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-W,\-d,\-\-phys\-data,\-\-sample\-cpu
+.fam
+.fi
+.if n .RE
+.sp
+下表列出在不同体系结构上监控的事件。除非用 \-e 选项另行指定，本工具会选择默认事件。
+.sp
+.if n .RS 4
+.nf
+.fam C
++\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+| 架构   | 配置          | 选项            | 事件                                                                           |
++\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+| Intel  | Default       | \-e ldlat\-loads  | cpu/mem\-loads,ldlat=30/P                                                       |
+|        |               | \-e ldlat\-stores | cpu/mem\-stores/P                                                               |
+|        |\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|        | Load only     | \-e ldlat\-loads  | cpu/mem\-loads,ldlat=30/P                                                       |
+|        |\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|        | Store only    | \-e ldlat\-stores | cpu/mem\-stores/P                                                               |
++\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+| Intel  | Default       | \-e ldlat\-loads  | {cpu/mem\-loads\-aux/,cpu/mem\-loads,ldlat=30/}:P                                 |
+| with   |               | \-e ldlat\-stores | cpu/mem\-stores/P                                                               |
+| AUX    |\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|        | Load only     | \-e ldlat\-loads  | {cpu/mem\-loads\-aux/,cpu/mem\-loads,ldlat=30/}:P                                 |
+|        |\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|        | Store only    | \-e ldlat\-stores | cpu/mem\-stores/P                                                               |
++\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+| AMD    | Default       | \-e mem\-ldst     | ibs_op//（不支持延迟）                                                         |
+|        |               |                 | ibs_op/ldlat=30/（支持延迟）                                                   |
++\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+| PowerPC| Default       | \-e ldlat\-loads  | cpu/mem\-loads/                                                                 |
+|        |               | \-e ldlat\-stores | cpu/mem\-stores/                                                                |
+|        |\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|        | Load only     | \-e ldlat\-loads  | cpu/mem\-loads/                                                                 |
+|        |\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|        | Store only    | \-e ldlat\-stores | cpu/mem\-stores/                                                                |
++\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+| Arm    | Default       | \-e spe\-ldst     | arm_spe_0/ts_enable=1,pa_enable=1,load_filter=1,store_filter=1,min_latency=30/ |
+| SPE    |\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|        | Load only     | \-e spe\-load     | arm_spe_0/ts_enable=1,pa_enable=1,load_filter=1,min_latency=30/                |
+|        |\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|        | Store only    | \-e spe\-store    | arm_spe_0/ts_enable=1,pa_enable=1,store_filter=1/                              |
++\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+.fam
+.fi
+.if n .RE
+.sp
+用户可以在 \fI\-\-\fR 标记之后传入任意 \fIperf record\fR 选项，例如（开启调用链与系统范围监控）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf c2c record \-\- \-g \-a
+.fam
+.fi
+.if n .RE
+.sp
+c2c record 专用的选项见 RECORD 选项一节。
+.SH "C2C REPORT"
+.sp
+perf c2c report 命令显示共享数据分析结果。它有两种显示模式：stdio 与 tui（默认）。
+.sp
+report 命令的工作流程如下：\- 按缓存行地址对所有数据排序
+\- 保存每个缓存行的访问细节 \- 按用户设置对所有缓存行排序 \- 显示数据
+.sp
+一般而言，perf report 输出包含两个基本视图：
+1）开销最高的缓存行列表；2）每个缓存行的偏移细节。
+.sp
+对 1）列表中每个缓存行，显示以下数据（stdio 与 TUI 模式输出相同的字段）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Index
+- 用于标识该缓存行的、从零开始的索引
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Cacheline
+- 缓存行地址（十六进制数）
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Rmt/Lcl Hitm（按 HITM 类型显示）
+- 该缓存行占全部远程/本地 HITM 访问的百分比
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Peer Snoop（按 peer 类型显示）
+- 该缓存行占全部对端访问的百分比
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+LLC Load Hitm \- Total、LclHitm、RmtHitm（按 HITM 类型显示）
+- 总计/本地/远程加载 HITM 的次数
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Load Peer \- Total、Local、Remote（按 peer 类型显示）
+- 从对端缓存或 DRAM 加载的总计/本地/远程次数
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Total records
+- 所有缓存行访问之和
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Total loads
+- 所有加载访问之和
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Total stores
+- 所有存储访问之和
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Store Reference \- L1Hit、L1Miss、N/A
+  L1Hit \- 命中 L1 的存储访问
+  L1Miss \- 未命中 L1 的存储访问
+  N/A \- 内存层级不可用的存储访问
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Core Load Hit \- FB、L1、L2
+- 在 FB（填充缓冲区）、L1 与 L2 缓存中命中的加载次数
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+LLC Load Hit \- LlcHit、LclHitm
+- LLC 加载访问的次数，包含 LLC 命中与 LLC HITM
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+RMT Load Hit \- RmtHit、RmtHitm
+- 远程加载访问的次数，包含远程命中与远程 HITM；
+  在 Arm neoverse 核心上，远程访问用 RmtHit 计账，
+  包含远程 DRAM 或远程节点上任何更高层级的缓存
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Load Dram \- Lcl、Rmt
+- 本地与远程 DRAM 访问的次数
+.fam
+.fi
+.if n .RE
+.sp
+对 2）列表中每个偏移，显示以下数据：
+.sp
+.if n .RS 4
+.nf
+.fam C
+HITM \- Rmt、Lcl（按 HITM 类型显示）
+- 缓存行内该偏移的远程/本地 HITM 访问占比
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Peer Snoop \- Rmt、Lcl（按 peer 类型显示）
+- 缓存行内该偏移的远程/本地对端访问占比
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Store Refs \- L1 Hit、L1 Miss、N/A
+- 缓存行内该偏移命中 L1、未命中 L1 与 N/A（无可用内存层级）
+  的存储访问占比
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Data address \- Offset
+- 偏移地址
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Pid
+- 发起该访问的进程的 PID
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Tid
+- 发起该访问的线程的 TID
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Code address
+- 发起该访问的代码地址
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+cycles \- rmt hitm、lcl hitm、load（按 HITM 类型显示）
+  \- 所给访问的周期之和 \- 远程/本地 HITM 与通用加载
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+cycles \- rmt peer、lcl peer、load（按 peer 类型显示）
+  \- 所给访问的周期之和 \- 远程/本地对端加载与通用加载
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+cpu cnt
+  \- 参与该访问的 CPU 数
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Symbol
+  \- 与“Code address”值对应的代码符号
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Shared Object
+  \- 与“Code address”值对应的共享对象名
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Source:Line
+  \- 与“Code address”值对应的源码信息
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Node
+  \- 参与该访问的节点（见 NODE INFO 一节）
+.fam
+.fi
+.if n .RE
+.SH "NODE INFO"
+.sp
+\fINode\fP 字段显示访问了该缓存行偏移的节点。其输出有三种形式：
+\- 以 \fI,\fR 分隔的节点 ID
+\- 带各 ID 统计量的节点 ID，格式为：
+Node{cpus %hitms %stores}（按 HITM 类型显示）
+Node{cpus %peers %stores}（按 peer 类型显示）
+\- 带受影响 CPU 列表的节点 ID，格式为：Node{cpu list}
+.sp
+用户可以用 \-N 选项在上述形式间切换，也可以在 TUI 模式下按 \fIn\fR 键交互切换。
+.SH "COALESCE"
+.sp
+用户可以指定缓存行偏移的排序方式。
+.sp
+以下字段可用，并决定缓存行偏移输出的最终字段集合：
+.sp
+.if n .RS 4
+.nf
+.fam C
+tid   \- 按进程 TID 合并
+pid   \- 按进程 PID 合并
+iaddr \- 按代码地址合并，会显示下列字段：
+          Code address、Code symbol、Shared Object、Source line
+dso   \- 按共享对象合并
+.fam
+.fi
+.if n .RE
+.sp
+默认的合并方式为 \fIpid,iaddr\fR。
+.SH "STDIO 输出"
+.sp
+stdio 输出把数据显示到标准输出。
+.sp
+会显示下列表格：
+Trace Event Information \- 内存访问的总体统计
+.sp
+.if n .RS 4
+.nf
+.fam C
+Global Shared Cache Line Event Information
+\- 共享缓存行的总体统计
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Shared Data Cache Line Table
+\- 开销最高的缓存行列表
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+Shared Cache Line Distribution Pareto
+\- 每个缓存行所有被访问偏移的列表
+.fam
+.fi
+.if n .RE
+.SH "TUI 输出"
+.sp
+TUI 输出提供交互式界面，可在缓存行列表中浏览并显示偏移细节。
+.sp
+详情请按 \fI?\fR 键查看帮助窗口。
+.SH "致谢"
+.sp
+这项功能由 Don Zickus、Dick Fowles 与 Joe Mario 共同实现，
+过程中还得到了 Arnaldo Carvalho de Melo、Stephane Eranian、Jiri Olsa 与 Andi Kleen 的大量早期帮助。
+.SH "C2C 博客"
+.sp
+c2c 工具详细用例的说明见 Joe 的博客：\m[blue]\fBhttps://joemario\&.github\&.io/blog/2016/09/01/c2c\-blog/\fR\m[]
+.SH "相关命令"
+.sp
+\fBperf\-record\fP(1)、\fBperf\-mem\fP(1)、\fBperf\-arm\-spe\fP(1)
