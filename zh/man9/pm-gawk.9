@@ -1,0 +1,206 @@
+.ll 140
+.ds EP \fIGAWK: Effective AWK Programming\fP
+.ds PM \fIPersistent Memory gawk User Manual\fP
+.TH "PM-GAWK" "9" "Nov 17 2022" "Free Software Foundation" "用户命令"
+.SH "名称"
+persistent memory gawk \- 持久数据与函数
+.SH "概要"
+.ft CW
+.nf
+truncate -s \f(CIsize\fP heap.pma
+export GAWK_PERSIST_FILE=heap.pma
+gawk .\^.\^.
+.sp
+truncate -s \f(CIsize\fP heap.pma
+GAWK_PERSIST_FILE=heap.pma gawk .\^.\^.
+.sp
+truncate -s \f(CIsize\fP heap.pma
+alias pm='GAWK_PERSIST_FILE=heap.pma'
+pm gawk .\^.\^.                       # succinct
+.sp
+unset GAWK_PERSIST_FILE   # disable persistence
+.sp
+export GAWK_PERSIST_FILE=other_heap.pma  # change heap
+.sp
+rm heap.pma               # delete heap
+.fi
+.ft R
+.SH "描述"
+.PP
+.I Gawk
+5.2 及以后版本支持一项持久内存功能，
+可把脚本定义的变量和函数存入文件以备日后使用。
+这项功能称为
+.IR pm-gawk ，
+在 \*(EP 和 \*(PM 中有描述。
+.PP
+激活
+.I pm-gawk
+的方式是通过环境变量
+\f(CWGAWK_PERSIST_FILE\fP
+把一个初始为空
+（全零字节）的
+.IR "堆文件" （heap file）
+名字传给
+.I gawk
+。
+.I pm-gawk
+把脚本定义的变量和函数保留在堆文件中，
+供后续
+.I gawk
+调用使用。
+.PP
+与已有的 \f(CWrwarray\fP
+扩展相比，
+.I pm-gawk
+至少有两个优点：
+它提供对持久关联数组单个元素的常数时间（"O(1) 时间"）访问，
+并且除变量外还能存储脚本定义的函数。
+.SH "示例"
+.PP
+演示持久变量：
+.sp .5
+.RS
+.nf
+.ft CW
+$ \f(CBtruncate -s 1G heap.pma\fP            # create heap file
+$ \f(CBexport GAWK_PERSIST_FILE=heap.pma\fP  # "ambient" env var
+$ \f(CBgawk 'BEGIN { print ++i }'\fP
+1
+$ \f(CBgawk 'BEGIN { print ++i }'\fP
+2
+$ \f(CBgawk 'BEGIN { print ++i }'\fP
+3
+.ft R
+.fi
+.RE
+.PP
+按每条命令单独传递环境变量：
+.sp .5
+.RS
+.nf
+.ft CW
+$ \f(CBunset GAWK_PERSIST_FILE\fP
+$ \f(CBGAWK_PERSIST_FILE=heap.pma gawk 'BEGIN { print ++i }'\fP
+4
+$ \f(CBGAWK_PERSIST_FILE=heap.pma gawk 'BEGIN { print ++i }'\fP
+5
+$ \f(CBGAWK_PERSIST_FILE=heap.pma gawk 'BEGIN { print ++i }'\fP
+6
+.ft R
+.fi
+.RE
+.PP
+减少逐条命令传递环境变量带来的视觉杂乱：
+.sp .5
+.RS
+.nf
+.ft CW
+$ \f(CBalias pm='GAWK_PERSIST_FILE=heap.pma'\fP
+$ \f(CBpm gawk 'BEGIN { print ++i }'\fP
+7
+$ \f(CBpm gawk 'BEGIN { print ++i }'\fP
+8
+.ft R
+.fi
+.RE
+.PP
+不激活持久功能：
+.sp .5
+.RS
+.nf
+.ft CW
+$ \f(CBunset GAWK_PERSIST_FILE\fP
+$ \f(CBgawk 'BEGIN { print ++i }'\fP
+1
+$ \f(CBgawk 'BEGIN { print ++i }'\fP
+1
+.ft R
+.fi
+.RE
+.PP
+永久"忘记"堆文件的内容：
+.sp .5
+.RS
+.nf
+.ft CW
+$ \f(CBrm heap.pma\fP
+.ft R
+.fi
+.RE
+.PP
+.SH "环境变量"
+.PP
+\f(CWGAWK_PERSIST_FILE\fP 含有存放脚本定义变量和函数的堆文件名。
+若这个环境变量对
+.IR gawk
+不可见，
+则持久功能不会被激活，
+.I gawk
+按传统方式运行。
+.SH "版本信息"
+.PP
+持久内存
+.I gawk
+最早发布于
+.I gawk
+5.2。
+.SH "作者"
+.I gawk
+的维护者 Arnold Robbins
+使用 Terence Kelly 提供的持久内存分配器（pma）实现了
+.IR pm-gawk 。
+持久
+.I gawk
+更早的概念验证原型
+由 Haris Volos、Zi Fan Tan 和 Jianan Li
+基于官方
+.I gawk
+源码的一个分支开发。
+.SH "注意事项"
+已知 GNU/Linux 的 CIFS 文件系统会给持久内存分配器带来问题。
+不要在
+.I pm-gawk
+中使用位于这类文件系统上的后备文件。
+.SH "缺陷报告"
+请遵循 \*(EP 和 \*(PM 中的流程。
+若怀疑缺陷与持久功能有关
+（而不是其它与持久无关的
+.I gawk
+缺陷），
+请另外发邮件给 Terence Kelly，用以下一个或多个地址：
+\f(CWtpkelly@acm.org\fP、
+\f(CWtpkelly@eecs.umich.edu\fP
+或
+\f(CWtpkelly@cs.princeton.edu\fP。
+.SH "参见"
+.IR gawk (1)、
+\*(EP
+和
+\*(PM。
+若系统中安装了 Info，这两份手册应可在 Info 子系统中找到。
+.PP
+最新源代码和手册见 \f(CWhttps://web.eecs.umich.edu/~tpkelly/pma/\fP。
+.SH "版权许可"
+Copyright \(co 2022
+Terence Kelly.
+.PP
+Permission is granted to make and distribute verbatim copies of
+this manual page provided the copyright notice and this permission
+notice are preserved on all copies.
+.ig
+Permission is granted to process this file through troff and print the
+results, provided the printed document carries copying permission
+notice identical to this one except for the removal of this paragraph
+(this paragraph not being relevant to the printed manual page).
+..
+.PP
+Permission is granted to copy and distribute modified versions of this
+manual page under the conditions for verbatim copying, provided that
+the entire resulting derived work is distributed under the terms of a
+permission notice identical to this one.
+.PP
+Permission is granted to copy and distribute translations of this
+manual page into another language, under the above conditions for
+modified versions, except that this permission notice may be stated in
+a translation approved by the Foundation.
