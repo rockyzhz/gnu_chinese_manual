@@ -1,0 +1,115 @@
+.ll 140
+.TH thermald "9" "May 8, 2013" "" "用户命令"
+.SH "名称"
+thermald \- 启动 Linux 温度守护进程
+.SH "概要"
+.B thermald
+.RI " [ " OPTIONS " ]
+
+.SH "描述"
+.B thermald
+是一个 Linux 守护进程，用于防止平台过热。
+该守护进程监控温度，并使用可用的冷却方法进行补偿。
+
+默认情况下，它使用可用的 CPU 数字温度传感器监控 CPU 温度，
+并在硬件采取激进校正措施之前把 CPU 温度控制在可接受范围内。
+
+温度守护进程在 Linux 温度 sysfs（/sys/class/thermal）中查找温度传感器
+和温度冷却驱动，并建立传感器与冷却驱动的列表。
+每个温度传感器都可由内核中的驱动绑定到某个冷却驱动。
+在这种情况下，Linux 内核温度核心可以直接根据各传感器及其关联冷却设备的
+温度触发点采取行动。
+例如传感器中的触发温度 X 可以关联到冷却驱动 Y，
+于是当传感器温度 = X 时，冷却驱动"Y"就会被激活。
+
+温度守护进程允许通过温度配置文件（thermal-conf.xml）
+改变这种关系或新增关系。
+若平台带有 ACPI 温度关系表，该文件会自动创建（thermal-conf.xml.auto）并被使用；
+若没有，则需要手工配置。
+
+手工配置请参考 thermal-conf.xml 的手册页。
+
+在某些较新的平台上，配置文件的自动创建由配套工具 "dptfxtract" 完成。
+该工具可从 "https://github.com/intel/dptfxtract" 下载。
+建议在安装过程中运行 dptfxtract。
+
+配置文件可以有多个。用户可通过 -config-file 选项选择配置文件，
+覆盖默认选择。默认选择按以下顺序取其中一个文件：
+
+- /etc/thermald/thermal-conf.xml.auto
+
+- /var/run/thermald/thermal-conf.xml.auto
+
+- /etc/thermald/thermal-conf.xml
+
+（假定构建时使用了 configure prefix=/ 。）
+
+还有一个配套工具 "ThermalMonitor"，它提供图形化前端。
+它可用于监控传感器并调整温度触发点，让用户有更多控制能力。
+"ThermalMonitor" 的源代码属于 thermald 的 github 源码，位于 tools 目录下。
+.SH "选项"
+.TP
+.B \-h, \-\-help
+显示帮助选项。
+.TP
+.B \-\-version
+打印 thermald 版本并退出。
+.TP
+.B \-\-no-daemon
+不转为守护进程：默认是守护进程模式。
+.TP
+.B \-\-loglevel=info
+日志严重级别：info 及以上。
+.TP
+.B \-\-loglevel=debug
+日志严重级别：debug 及以上，即最大日志量。
+.TP
+.B \-\-poll\-interval
+轮询间隔（秒）：轮询各区域温度变化。
+设为零可关闭轮询。
+只有在可用的温度传感器能异步通知温度变化时，才能关闭轮询。
+.TP
+.B \-\-dbus-enable
+启用 Dbus。
+.TP
+.B \-\-exclusive-control
+作为独占温度控制器运行。
+这会使用用户态 governor 接管温度 sysfs 的控制权。
+.TP
+.B \-\-ignore-cpuid-check
+忽略对受支持 CPU 型号的 cpuid 检查。
+.TP
+.B \-\-config-file
+指定 thermal-conf.xml 路径，忽略默认的 thermal-conf.xml。
+.TP
+.B \-\-ignore-default-control
+忽略默认的 CPU 温度控制。
+严格遵循 thermal-conf.xml 或 thermal-conf.xml.auto。
+.TP
+.B \-\-workaround-enabled
+每 30 秒启用针对 RAPL MMIO 功率上限和 TCC 偏移的特殊变通处理。
+这有助于在不使用时禁用 RAPL MMIO，并调整某些联想笔记本的 TCC 偏移。
+.TP
+.B \-\-disable-active-power
+禁用主动功率管理。
+这将不再用 RAPL MMIO 设置主动功率上限。
+若系统以较低的功率上限启动，可能导致性能受限。
+.TP
+.B \-\-adaptive
+在存在 DPTF 自适应表时使用它们。
+这将忽略通过 xml 文件给出的 thermald 配置。
+.TP
+.B \-\-test-mode
+强制使用自适应模式，若不支持则退出，
+而不是重启到非自适应模式。
+此选项主要供开发者使用。
+.TP
+.B \-\-systemd
+假定 thermald 由 systemd 启动。
+无论是否给出 --no-daemon 选项，这都会阻止其以守护进程方式运行。
+.TP
+.B \-\-ignore-critical-trip
+若配置定义了一个过低的临界温度点，
+此选项可避免在达到该温度上限时关闭系统。
+.SH "参见"
+thermal-conf.xml(5)
