@@ -1,0 +1,286 @@
+'\" t
+.ll 140
+.\"     Title: perf-ftrace
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-FTRACE" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-ftrace \- 内核 ftrace 功能的简易封装
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf ftrace\fR {trace|latency|profile} <命令>
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+\fIperf ftrace\fR 命令提供一组使用内核 ftrace 基础设施的子命令。
+.sp
+.if n .RS 4
+.nf
+.fam C
+'perf ftrace trace' 是 ftrace 的简易封装。
+目前只支持单线程跟踪，且只以文本方式读取 trace_pipe，
+然后再写到标准输出。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+'perf ftrace latency' 计算给定函数的执行延迟（可选择用 BPF），
+并以直方图形式显示。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+'perf ftrace profile' 显示每个函数的执行剖析，
+包括总时间、平均时间、最大时间与调用次数。
+.fam
+.fi
+.if n .RE
+.sp
+下列选项适用于 perf ftrace。
+.SH "通用选项"
+.sp
+\fB\-p\fP, \fB\-\-pid=\fP
+.RS 4
+跟踪已存在的进程 ID（逗号分隔列表）。
+.RE
+.sp
+\fB\-\-tid=\fP
+.RS 4
+跟踪已存在的线程 ID（逗号分隔列表）。
+.RE
+.sp
+\fB\-a\fP, \fB\-\-all\-cpus\fP
+.RS 4
+强制做系统范围采集。不带 <命令> 运行的脚本通常默认使用 \-a，
+  而带 <命令> 运行的脚本通常不用 \-a；该选项让后者也能以系统范围模式运行。
+.RE
+.sp
+\fB\-C\fP, \fB\-\-cpu=\fP
+.RS 4
+只跟踪所给 CPU 列表。多个 CPU 用逗号分隔、不留空格，如 0,1。
+CPU 范围用 \- 表示：0\-2。默认为跟踪所有在线 CPU。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+提高详细程度。
+.RE
+.SH "\fIPERF FTRACE TRACE\fR 的选项"
+.sp
+\fB\-t\fP, \fB\-\-tracer=\fP
+.RS 4
+在既未给 \-G 也未给 \-F 选项时使用的跟踪器：function_graph 或 function。
+.RE
+.sp
+\fB\-F\fP, \fB\-\-funcs\fP
+.RS 4
+列出可跟踪的可用函数。可接受一个模式，只列出感兴趣的函数。
+.RE
+.sp
+\fB\-D\fP, \fB\-\-delay\fP
+.RS 4
+程序启动后等待多少毫秒才开始跟踪。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-buffer\-size\fP
+.RS 4
+设置每个 CPU 的跟踪缓冲区大小，<size> 为数字后跟单位字符 B/K/M/G。
+.RE
+.sp
+\fB\-\-inherit\fP
+.RS 4
+跟踪目标派生出的子进程。
+.RE
+.sp
+\fB\-T\fP, \fB\-\-trace\-funcs=\fP
+.RS 4
+选择函数跟踪器，并对给定函数（或通配模式）设置函数过滤。
+该选项可多次使用以给出多个函数。函数参数也可以是通配模式。
+它会被写到 tracefs 中的 \fIset_ftrace_filter\fR。
+.RE
+.sp
+\fB\-N\fP, \fB\-\-notrace\-funcs=\fP
+.RS 4
+选择函数跟踪器，且不跟踪参数所给的函数。与 \-T 选项一样，
+该选项可多次使用以给出多个函数（或通配模式）。
+它会被写到 tracefs 中的 \fIset_ftrace_notrace\fR。
+.RE
+.sp
+\fB\-\-func\-opts\fP
+.RS 4
+可设置的选项列表：
+.sp
+.RS 4
+call\-graph \- 为函数跟踪器显示内核调用栈。
+.RE
+.sp
+.RS 4
+irq\-info \- 为函数跟踪器显示中断上下文信息。
+.RE
+.RE
+.sp
+\fB\-G\fP, \fB\-\-graph\-funcs=\fP
+.RS 4
+选择 function_graph 跟踪器，并对给定函数（或通配模式）设置图过滤。
+这适合跟踪从给定函数出发执行的函数。
+该选项可多次使用以给出多个函数。
+它会被写到 tracefs 中的 \fIset_graph_function\fR。
+.RE
+.sp
+\fB\-g\fP, \fB\-\-nograph\-funcs=\fP
+.RS 4
+选择 function_graph 跟踪器，并对给定函数（或通配模式）设置图不跟踪过滤。
+与 \-G 选项一样，它只对 function_graph 跟踪器有用，
+用于禁止跟踪从给定函数出发执行的函数。该选项可多次使用以给出多个函数。
+它会被写到 tracefs 中的 \fIset_graph_notrace\fR。
+.RE
+.sp
+\fB\-\-graph\-opts\fP
+.RS 4
+可设置的选项列表：
+.sp
+.RS 4
+args \- 显示函数参数。
+.RE
+.sp
+.RS 4
+retval \- 显示函数返回值。
+.RE
+.sp
+.RS 4
+retval\-hex \- 以十六进制显示函数返回值。
+.RE
+.sp
+.RS 4
+retaddr \- 显示函数返回地址。
+.RE
+.sp
+.RS 4
+nosleep\-time \- 仅对 function_graph 跟踪器生效，只统计在 CPU 上运行的时间。
+.RE
+.sp
+.RS 4
+noirqs \- 忽略在中断中发生的函数。
+.RE
+.sp
+.RS 4
+verbose \- 显示进程名、PID、时间戳等。
+.RE
+.sp
+.RS 4
+thresh=<n> \- 以微秒为单位设置跟踪时长阈值。
+.RE
+.sp
+.RS 4
+depth=<n> \- 设置函数图跟踪器跟随的最大深度。
+.RE
+.sp
+.RS 4
+tail \- 在末尾打印函数名。
+.RE
+.RE
+.SH "\fIPERF FTRACE LATENCY\fR 的选项"
+.sp
+\fB\-T\fP, \fB\-\-trace\-funcs=\fP
+.RS 4
+设置要统计直方图的函数名。与 perf ftrace trace 不同，
+这里只允许给一个函数。
+.RE
+.sp
+\fB\-e\fP, \fB\-\-events=\fP
+.RS 4
+设置用于统计直方图的事件对。
+直方图按同一线程上两个事件之间的时间差计算。
+该选项需要
+\-b/\-\-use\-bpf。
+若该值会导致桶数超过 22，则忽略该设置。
+.RE
+.SH "\fIPERF FTRACE PROFILE\fR 的选项"
+.sp
+\fB\-T\fP, \fB\-\-trace\-funcs=\fP
+.RS 4
+对给定函数（或通配模式）设置函数过滤。
+该选项可多次使用以给出多个函数。
+函数参数也可以是通配模式。
+它会被写到 tracefs 中的 \fIset_ftrace_filter\fR。
+（或通配模式）。它会被写到 tracefs 中的 \fIset_ftrace_notrace\fR。
+.RE
+.sp
+\fB\-G\fP, \fB\-\-graph\-funcs=\fP
+.RS 4
+对给定函数（或通配模式）设置图过滤。
+这适合跟踪从给定函数出发执行的函数。
+该选项可多次使用以给出多个函数。
+它会被写到 tracefs 中的 \fIset_graph_function\fR。
+它只对 function_graph 跟踪器有用，用于禁止跟踪从给定函数出发执行的函数。
+该选项可多次使用以给出多个函数。它会被写到 tracefs 中的 \fIset_graph_notrace\fR。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-buffer\-size\fP
+.RS 4
+设置每个 CPU 的跟踪缓冲区大小，<size> 为数字后跟单位字符 B/K/M/G。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-sort=\fP
+.RS 4
+按所给字段排序结果。可用值有：total、avg、max、count、name。默认为 \fItotal\fR。
+.RE
+.sp
+\fB\-\-graph\-opts\fP
+.RS 4
+可设置的选项列表：
+.sp
+.RS 4
+nosleep\-time \- 仅对 function_graph 跟踪器生效，只统计在 CPU 上运行的时间。
+.RE
+.sp
+.RS 4
+noirqs \- 忽略在中断中发生的函数。
+.RE
+.sp
+.RS 4
+thresh=<n> \- 以微秒为单位设置跟踪时长阈值。
+.RE
+.sp
+.RS 4
+depth=<n> \- 设置函数图跟踪器跟随的最大深度。
+.RE
+.RE
+.SH "相关命令"
+.sp
+\fBperf\-record\fP(1)、\fBperf\-trace\fP(1)
