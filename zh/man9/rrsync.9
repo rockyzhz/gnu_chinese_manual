@@ -1,0 +1,173 @@
+.ll 140
+.TH RRSYNC "9" "28 Nov 2025" "rrsync from rsync 3.4.1" "远程命令"
+.\" prefix=/usr
+.SH "名称"
+rrsync \- 一个通过 ssh 登录设置受限 rsync 用户的脚本
+.SH "概述"
+.nf
+rrsync [-ro|-wo] [-munge] [-no-del] [-no-lock] [-no-overwrite]  DIR
+.fi
+.PP
+唯一的非选项参数指定要使用的受限 \fIDIR\fP。
+它可以是相对于用户主目录的路径，也可以是绝对路径。
+.PP
+本手册页的在线版本（包含主题交叉链接）位于
+.UR https://download.samba.org/pub/rsync/rrsync.1
+.UE 。
+.SH "描述"
+.PP
+可以通过以下两种简便方式之一，
+把用户的 ssh 登录限制为只允许运行 rsync 传输：
+.IP \(bu
+强制运行 rrsync 脚本
+.IP \(bu
+强制运行一个通过 ssh 的 rsync 守护进程命令。
+.PP
+这两种设置都利用了 ssh 的一项功能：
+可以强制运行某个命令，而不是交互式 shell。
+不过，如果用户的主 shell 是 bash，
+请参阅下文的 BASH 安全问题，其中说明了潜在的问题。
+.PP
+要使用 rrsync 脚本，请编辑用户的 \fB~/.ssh/authorized_keys\fP 文件，
+在每条需要限制的 ssh 密钥行前面，
+加上如下所示的前缀（后面跟一个空格）：
+.RS 4
+.PP
+.nf
+command="rrsync DIR"
+command="rrsync -ro DIR"
+command="rrsync -munge -no-del DIR"
+.fi
+.RE
+.PP
+然后确保 rrsync 脚本具有你期望的选项限制。
+如果你希望有多种配置，
+可以把脚本复制到本地 bin 目录并取一个独特的名字。
+如果想进一步限制传输，
+可以在 \fIDIR\fP 之前指定一个或多个 rrsync 选项。
+.PP
+要使用 rsync 守护进程设置，请编辑用户的 \fB~/.ssh/authorized_keys\fP 文件，
+在每条需要限制的 ssh 密钥行前面，
+加上如下所示的前缀（后面跟一个空格）：
+.RS 4
+.PP
+.nf
+command="rsync --server --daemon ."
+command="rsync --server --daemon --config=/PATH/TO/rsyncd.conf ."
+.fi
+.RE
+.PP
+然后确保已创建 rsyncd.conf 文件，
+其中包含一个或多个模块名，
+并设置了适当的路径与选项限制。
+如果省略 rsync 的 \fB\-\-config\fP 选项，
+默认使用 \fB~/rsyncd.conf\fP。
+有关如何配置 rsync 守护进程的详情，
+请参阅 \fBrsyncd.conf\fP(5) 手册页。
+.PP
+使用 rrsync 时，每条已授权密钥只能有一个受限目录。
+而守护进程设置则允许在配置文件中定义多个模块名，
+每个模块都有自己的路径设置。
+.PP
+本手册页的其余部分专门介绍 rrsync 脚本的用法。
+.SH "选项"
+.TP
+\fB\-ro\fP
+只允许从 DIR 读取。隐含 \fB\-no-del\fP 与 \fB\-no-lock\fP。
+.TP
+\fB\-wo\fP
+只允许向 DIR 写入。
+.TP
+\fB\-munge\fP
+在服务器端启用 rsync 的 \fB\-\-munge-links\fP。
+.TP
+\fB\-no-del\fP
+禁用 rsync 的 \fB\-\-delete*\fP 与 \fB\-\-remove*\fP 选项。
+.TP
+\fB\-no-lock\fP
+跳过单次运行（按用户）的锁检查。与 \fB\-munge\fP 一起使用时很有用。
+.TP
+\fB\-no-overwrite\fP
+在服务器上强制使用 \fB\-\-ignore-existing\fP。
+当服务器是接收方时，防止覆盖已有文件。
+.TP
+\fB\-help\fP, \fB\-h\fP
+输出此帮助信息并退出。
+.SH "安全限制"
+.PP
+rrsync 脚本会验证它收到的路径参数，
+力求把它们限制在指定的 DIR 之内。
+.PP
+rrsync 脚本（默认）拒绝 rsync 的 \fB\-\-copy-links\fP 选项，
+以免复制时解引用 DIR 内的符号链接，
+从而访问到 DIR 之外的文件。
+.PP
+rrsync 脚本拒绝 rsync 的 \fB\-\-protect-args\fP（\fB\-s\fP）选项，
+因为它会允许向服务器端发送脚本无法检查的选项。
+如果你想支持 \fB\-\-protect-args\fP，
+请使用通过 ssh 的守护进程设置。
+.PP
+rrsync 脚本只接受 rsync 选项的一个子集，
+即真正的 rsync 在运行服务器命令时使用的那些选项。
+此外还包含少数额外的便利选项，
+以便它与 BackupPC 配合，
+并接受一些方便的用户覆盖设置。
+.PP
+如果你想自定义选项的处理方式，
+可以手动编辑该脚本（或它的副本）。
+.SH "BASH 安全问题"
+.PP
+如果你的用户把 bash 设为他们的主 shell，
+bash 可能会过于热心，
+在执行强制命令之前先确保运行用户的登录 bashrc 文件。
+如果用户能以某种方式更新自己的主目录 bashrc 文件，
+例如通过受限复制、共享的主目录或其他类似途径，
+这就可能成为问题。
+.PP
+避免此问题的一个简单办法，
+是把用户切换到更简单的 shell，例如 dash。
+选择新的主 shell 时，
+要确保你选的不是伪装的 bash，
+因为尚不清楚它是否能避开这个安全问题。
+.PP
+另一个潜在的修复办法是确保用户的主目录不是共享挂载，
+并且他们没有办法把文件复制到受限目录之外。
+这可能需要你强制在服务器端启用符号链接 munging（混淆处理）。
+.PP
+未来版本的 openssh 可能会改变对强制命令的处理方式，
+使其能够避免使用用户的主 shell。
+.SH "示例"
+.PP
+\fB~/.ssh/authorized_keys\fP 文件中可能有如下所示的行：
+.RS 4
+.PP
+.nf
+command="rrsync client/logs" ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAIEAzG...
+command="rrsync -ro results" ssh-rsa AAAAB3NzaC1yc2EAAAABIwAAAIEAmk...
+.fi
+.RE
+.SH "文件"
+.PP
+~/.ssh/authorized_keys
+.SH "参见"
+.PP
+\fBrsync\fP(1), \fBrsyncd.conf\fP(5)
+.SH "版本"
+.PP
+本手册页对应 rsync 3.4.1 版本。
+.SH "鸣谢"
+.PP
+rsync 依据 GNU 通用公共许可证（GNU General Public License）分发。
+详情请参阅文件 COPYING。
+.PP
+rsync 网站位于
+.UR https://rsync.samba.org/
+.UE
+其 GitHub 项目位于
+.UR https://github.com/RsyncProject/rsync
+.UE 。
+.SH "作者"
+.PP
+最初的 rrsync Perl 脚本由 Joe Smith 编写。
+后来许多人对它作出了贡献。
+Python 版本由 Wayne Davison 创建。
