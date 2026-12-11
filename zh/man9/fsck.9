@@ -1,0 +1,286 @@
+'\" t
+.\"     Title: fsck
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "FSCK" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.ll 140
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+fsck \- 检查并修复 Linux 文件系统
+.SH "概述"
+\fBfsck\fP [\fB\-lsAVRTMNP\fP] [\fB\-r\fP [\fIfd\fP]] [\fB\-C\fP [\fIfd\fP]] [\fB\-t\fP \fIfstype\fP] [\fIfilesystem\fP...] [\fB\-\-\fP] [\fIfs\-specific\-options\fP]
+.SH "描述"
+\fBfsck\fP 用于检查一个或多个 Linux 文件系统，并可选择对其进行修复。
+\fIfilesystem\fP 可以是设备名（例如 \fI/dev/hdc1\fP、\fI/dev/sdb2\fP），
+也可以是挂载点（例如 \fI/\fP、\fI/usr\fP、\fI/home\fP），
+还可以是文件系统标签或 UUID 指定符
+（例如 UUID=8868abf6\-88c5\-4a83\-98b8\-bfc24057f7bd 或 LABEL=root）。
+通常情况下，\fBfsck\fP 会尽量并行处理位于不同物理磁盘上的文件系统，
+以缩短检查全部文件系统所需的总时间。
+.PP
+如果命令行上没有指定任何文件系统，且没有指定 \fB\-A\fP 选项，
+\fBfsck\fP 将默认串行检查 \fI/etc/fstab\fP 中列出的文件系统。
+这等价于同时指定 \fB\-As\fP 选项。
+.PP
+\fBfsck\fP 返回的退出状态是以下各条件数值之和：
+.TP
+\fB0\fP
+没有错误
+.TP
+\fB1\fP
+文件系统错误已修复
+.TP
+\fB2\fP
+系统应重新启动
+.TP
+\fB4\fP
+文件系统错误未修复
+.TP
+\fB8\fP
+运行错误
+.TP
+\fB16\fP
+用法或语法错误
+.TP
+\fB32\fP
+检查被用户取消
+.TP
+\fB128\fP
+共享库错误
+.PP
+检查多个文件系统时，返回的退出状态是每个文件系统退出状态按位或运算的结果。
+.PP
+实际上，\fBfsck\fP 只是 Linux 下各种文件系统检查工具
+（\fBfsck\fP.\fIfstype\fP）的前端。
+它会在 \fBPATH\fP 环境变量指定的路径中查找与文件系统类型对应的检查工具；
+如果 \fBPATH\fP 未定义，则回退到 \fI/sbin\fP。
+.PP
+更多细节请参阅各文件系统专用检查工具的手册页。
+.SH "选项"
+.TP
+\fB\-l\fP
+为整盘设备创建一个独占的 \fBflock\fP(2) 锁文件
+（\fI/run/fsck/<diskname>.lock\fP）。
+此选项只能用于单个设备（也就是说 \fB\-A\fP 与 \fB\-l\fP 互斥）。
+当同时运行多个 \fBfsck\fP 实例时，建议使用此选项。
+用于多个设备或非旋转磁盘时，此选项将被忽略。
+检查堆叠设备（例如 MD 或 DM）时，\fBfsck\fP 不会锁定其底层设备——
+这一功能尚未实现。
+.TP
+\fB\-r\fP [\fIfd\fP]
+在每个 fsck 完成时报告若干统计信息。
+这些统计信息包括退出状态、最大常驻集大小（以千字节为单位）、
+总耗时（墙钟时间）以及 fsck 运行所用的用户态和系统态 CPU 时间。
+例如：
+.sp
+\fB/dev/sda1: status 0, rss 92828, real 4.002804, user 2.677592, sys 0.86186\fP
+.sp
+图形前端可以指定一个文件描述符 \fIfd\fP，
+此时进度条信息将以便于机器解析的格式发送到该文件描述符。例如：
+.sp
+\fB/dev/sda1 0 92828 4.002804 2.677592 0.86186\fP
+.TP
+\fB\-s\fP
+串行执行 \fBfsck\fP 操作。
+当检查多个文件系统且检查工具处于交互模式时，这样做是明智的。
+（注意：\fBe2fsck\fP(8) 默认以交互模式运行。
+要使 \fBe2fsck\fP(8) 以非交互模式运行，
+若希望自动修复错误，必须指定 \fB\-p\fP 或 \fB\-a\fP 选项；
+若不希望修复，则指定 \fB\-n\fP 选项。）
+.TP
+\fB\-t\fP \fIfslist\fP
+指定要检查的文件系统类型。
+当指定了 \fB\-A\fP 标志时，只检查与 \fIfslist\fP 匹配的文件系统。
+\fIfslist\fP 参数是一个以逗号分隔的文件系统和选项指定符列表。
+该列表中的所有文件系统都可以加否定运算符 \*(Aq\fBno\fP\*(Aq 或 \*(Aq\fB!\fP\*(Aq 作为前缀，
+表示只检查那些未在 \fIfslist\fP 中列出的文件系统。
+如果 \fIfslist\fP 中的文件系统都没有否定前缀，
+则只检查列出的文件系统。
+.PP
+选项指定符可以包含在逗号分隔的 \fIfslist\fP 中，
+其格式必须为 \fBopts=\fP\fIfs\-option\fP。
+如果存在选项指定符，
+则只检查那些在 \fI/etc/fstab\fP 挂载选项字段中包含 \fIfs\-option\fP 的文件系统。
+如果选项指定符带有否定前缀，
+则只检查那些在 \fI/etc/fstab\fP 挂载选项字段中不包含 \fIfs\-option\fP 的文件系统。
+.PP
+例如，如果 \fIfslist\fP 中出现 \fBopts=ro\fP，
+则只检查 \fI/etc/fstab\fP 中带有 \fBro\fP 选项的文件系统。
+.PP
+为了兼容某些 Mandrake 发行版——其启动脚本依赖于对 \fBfsck\fP 程序一处未经授权的界面改动——
+如果 \fIfslist\fP 中出现文件系统类型 \fBloop\fP，
+则将其视为向 \fB\-t\fP 选项指定了 \fBopts=loop\fP。
+.PP
+通常，文件系统类型是通过在 \fI/etc/fstab\fP 文件中查找 \fIfilesys\fP
+并使用对应条目来推断的。
+如果无法推断出类型，
+且 \fB\-t\fP 选项只给出了一个文件系统参数，
+\fBfsck\fP 将使用所指定的文件系统类型。
+如果该类型不可用，则使用默认文件系统类型（目前为 ext2）。
+.TP
+\fB\-A\fP
+遍历 \fI/etc/fstab\fP 文件，尝试在一次运行中检查所有文件系统。
+此选项通常用于 \fI/etc/rc\fP 系统初始化文件，
+以代替多次调用命令逐个检查文件系统。
+.PP
+除非指定了 \fB\-P\fP 选项（见下文），否则将首先检查根文件系统。
+之后，文件系统将按照 \fI/etc/fstab\fP 文件中 \fIfs_passno\fP（第六个）字段指定的顺序检查。
+\fIfs_passno\fP 值为 0 的文件系统将被跳过，完全不检查。
+\fIfs_passno\fP 值大于零的文件系统将按顺序检查，
+\fIfs_passno\fP 数值最小的先检查。
+如果多个文件系统具有相同的 pass 编号，
+\fBfsck\fP 将尝试并行检查它们，
+但会避免在同一块物理磁盘上同时运行多个文件系统检查。
+.PP
+\fBfsck\fP 不会将堆叠设备（RAID、dm\-crypt 等）与其他任何设备并行检查。
+有关 \fBFSCK_FORCE_ALL_PARALLEL\fP 的设置见下文。
+它使用 \fI/sys\fP 文件系统来确定设备之间的依赖关系。
+.PP
+因此，\fI/etc/fstab\fP 文件中一种非常常见的配置是：
+将根文件系统的 \fIfs_passno\fP 值设为 1，
+将其他所有文件系统的该值设为 2。
+这样，当并行运行更有利时，\fBfsck\fP 就能自动并行运行文件系统检查工具。
+如果系统管理员出于某种原因需要避免多个文件系统检查并行运行，
+可以不采用这种配置——
+例如，当机器内存不足、过度换页成为问题时。
+.PP
+\fBfsck\fP 通常不会在调用文件系统专用检查工具之前检查设备是否真实存在。
+因此，如果文件系统专用检查工具返回致命错误，
+不存在的设备可能导致系统在启动时进入文件系统修复模式。
+可以使用 \fI/etc/fstab\fP 挂载选项 \fBnofail\fP，
+使 \fBfsck\fP 跳过不存在的设备。
+\fBfsck\fP 还会跳过文件系统类型为特殊值 \fBauto\fP 的不存在设备。
+.TP
+\fB\-C\fP [\fIfd\fP]
+为支持进度条的文件系统检查工具（目前只有 ext[234]）显示完成/进度条。
+\fBfsck\fP 会对文件系统检查工具进行管理，
+确保同一时刻只有一个检查工具显示进度条。
+图形前端可以指定一个文件描述符 \fIfd\fP，
+此时进度条信息将发送到该文件描述符。
+.TP
+\fB\-M\fP
+不检查已挂载的文件系统，并对已挂载的文件系统返回退出状态 0。
+.TP
+\fB\-N\fP
+不实际执行，只显示将会执行的操作。
+.TP
+\fB\-P\fP
+当设置了 \fB\-A\fP 标志时，将根文件系统与其他文件系统并行检查。
+这并不是世界上最安全的做法，
+因为如果根文件系统本身存在问题，
+像 \fBe2fsck\fP(8) 可执行文件这样的东西可能已经损坏！
+此选项主要是为那些不愿把根文件系统重新分区做得小而紧凑的系统管理员提供的
+（而那其实才是正确的解决办法）。
+.TP
+\fB\-R\fP
+使用 \fB\-A\fP 标志检查所有文件系统时，跳过根文件系统。
+（当根文件系统已经以读写方式挂载时，这很有用。）
+.TP
+\fB\-T\fP
+启动时不显示标题。
+.TP
+\fB\-V\fP
+输出详细信息，包括所有实际执行的文件系统专用命令。
+.TP
+\fB\-?\fP, \fB\-\-help\fP
+显示帮助文本并退出。
+.TP
+\fB\-\-version\fP
+显示版本信息并退出。
+.SH "文件系统专用选项"
+\fBfsck 无法理解的选项会被传递给文件系统专用检查工具！\fP
+.PP
+这些选项\fB不得\fP带有参数，
+因为 \fBfsck\fP 没有办法正确猜测哪些选项带参数、哪些不带。
+.PP
+\fB\-\-\fP 之后出现的选项和参数会被视为文件系统专用选项，
+传递给文件系统专用检查工具。
+.PP
+请注意，\fBfsck\fP 并非为向文件系统专用检查工具传递任意复杂的选项而设计。
+如果您要做的事情比较复杂，请直接执行文件系统专用检查工具。
+如果您向 \fBfsck\fP 传递了极其复杂的选项和参数，
+而它的行为与您的预期不符，\fB请不要把这当作缺陷来报告。\fP
+您几乎肯定在用 \fBfsck\fP 做一件不该用它做的事情。
+不同文件系统专用 fsck 的选项并无统一标准。
+.SH "环境变量"
+\fBfsck\fP 程序的行为受以下环境变量影响：
+.TP
+\fBFSCK_FORCE_ALL_PARALLEL\fP
+如果设置了此环境变量，
+\fBfsck\fP 将尝试并行检查所有指定的文件系统，
+无论这些文件系统是否位于同一设备上。
+（这对 RAID 系统或 IBM、EMC 等公司销售的高端存储系统很有用。）
+注意，\fIfs_passno\fP 值仍然会被使用。
+.TP
+\fBFSCK_MAX_INST\fP
+此环境变量用于限制同一时刻可以运行的文件系统检查工具的最大数量。
+这可以使拥有大量磁盘的配置避免让 \fBfsck\fP 一次启动过多的检查工具，
+从而不会耗尽系统可用的 CPU 和内存资源。
+如果该值为零，则可以启动无限数量的进程。
+这目前是默认行为，
+但未来版本的 \fBfsck\fP 可能会尝试根据从操作系统收集的统计数据，
+自动确定可以运行多少个文件系统检查。
+.TP
+\fBPATH\fP
+\fBPATH\fP 环境变量用于查找文件系统检查工具。
+.TP
+\fBFSTAB_FILE\fP
+此环境变量允许系统管理员覆盖 \fI/etc/fstab\fP 文件的标准位置。
+它对正在测试 \fBfsck\fP 的开发者也很有用。
+.TP
+\fBLIBBLKID_DEBUG=all\fP
+启用 libblkid 调试输出。
+.TP
+\fBLIBMOUNT_DEBUG=all\fP
+启用 libmount 调试输出。
+.SH "文件"
+\fI/etc/fstab\fP
+.SH "注记"
+启动期间，\fBsystemd\fP 不会调用 \fBfsck \-A\fP。
+相反，它会逐个安排挂载的激活，
+并综合考虑底层设备、网络以及其他因素的依赖关系。
+因此，\fBfsck\fP 是针对每个设备单独调用的。
+.SH "作者"
+.MTO "tytso\(atmit.edu" "Theodore Ts\(cqo" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+\fBfstab\fP(5),
+\fBmkfs\fP(8),
+\fBfsck.ext2\fP(8) 或 \fBfsck.ext3\fP(8) 或 \fBe2fsck\fP(8),
+\fBfsck.cramfs\fP(8),
+\fBfsck.jfs\fP(8),
+\fBfsck.nfs\fP(8),
+\fBfsck.minix\fP(8),
+\fBfsck.msdos\fP(8),
+\fBfsck.vfat\fP(8),
+\fBfsck.xfs\fP(8),
+\fBreiserfsck\fP(8)
+.SH "报告缺陷"
+如需报告缺陷，请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "issue tracker" "."
+.SH "获取方式"
+\fBfsck\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
