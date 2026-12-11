@@ -1,0 +1,271 @@
+'\" t
+.ll 140
+.\"     Title: perf-inject
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-INJECT" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+
+.SH "名称"
+perf\-inject \- 为事件流补充附加信息的过滤工具
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf inject <options>\fR
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+perf\-inject 读取 perf record 的事件流，重新输出到 stdout。处理代码可在
+事件流的任意位置注入其它事件，其中 build\-id（\-b 选项）就是按需读取并
+注入事件流的。
+.sp
+build\-id 只是 perf\-inject 的第一个使用者；任何需要用用户态处理来为
+事件流补充附加信息的地方，都可能用到这一机制。
+.SH "选项"
+.sp
+\-b, \-\-build\-ids
+.RS 4
+把样本命中的 DSO 的 build\-id 注入输出流。这意味着需要处理全部 SAMPLE 记录才能找到这些 DSO。
+.RE
+.sp
+\-\-buildid\-all
+.RS 4
+把所有 DSO 的 build\-id 注入输出流，无论是否命中，并跳过 SAMPLE 处理。
+.RE
+.sp
+\-\-known\-build\-ids=
+.RS 4
+用这些以逗号分隔的 build\-id 与路径对覆盖要注入的 build\-id。支持 \*(Aqfile://filename\*(Aq 形式从文件读取这些对，该文件可用 perf buildid\-list 生成。
+.RE
+.sp
+\-v, \-\-verbose
+.RS 4
+输出更详细的信息。
+.RE
+.sp
+\-i, \-\-input=
+.RS 4
+输入文件名。（默认：标准输入）
+.RE
+.sp
+\-o, \-\-output=
+.RS 4
+输出文件名。（默认：标准输出）
+.RE
+.sp
+\-s, \-\-sched\-stat
+.RS 4
+合并 sched_stat 与 sched_switch，以便得到任务在何处睡眠、睡了多久的事件。sched_switch 含任务睡眠时的调用链，sched_stat 含任务睡眠时长的时间片。
+.RE
+.sp
+\-k, \-\-vmlinux=<file>
+.RS 4
+vmlinux 路径名。
+.RE
+.sp
+\-\-ignore\-vmlinux
+.RS 4
+忽略 vmlinux 文件。
+.RE
+.sp
+\-\-kallsyms=<file>
+.RS 4
+kallsyms 路径名。
+.RE
+.sp
+\-\-itrace
+.RS 4
+解码指令追踪数据，用合成事件替换它。选项为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+i       合成指令事件
+y       合成周期事件
+b       合成分支事件
+c       合成分支事件（仅调用）
+r       合成分支事件（仅返回）
+x       合成事务事件
+w       合成 ptwrite 事件
+p       合成电源事件（含 Intel PT 的 PSB 事件）
+o       合成因使用 aux-output 而记录的其它事件
+        （参见 perf record）
+I       合成中断或类似的（异步）事件
+        （如 Intel PT 事件追踪）
+e       合成错误事件
+d       创建调试日志
+f       合成一级缓存事件
+m       合成末级缓存事件
+M       合成内存事件
+t       合成 TLB 事件
+a       合成远程访问事件
+g       合成调用链（与 i 或 x 连用）
+G       在已有事件记录上合成调用链
+l       合成末次分支项（与 i 或 x 连用）
+L       在已有事件记录上合成末次分支项
+s       跳过开头的事件数
+q       更快速（较粗略）的解码
+A       近似 IPC
+Z       优先忽略时间戳（所谓 "timeless" 解码）
+T       用时间戳追踪作为内核时间
+.fam
+.fi
+.if n .RE
+.sp
+默认为全部事件，即与 \-\-itrace=iybxwpe 相同；但 perf script 例外，
+其默认为 \-\-itrace=ce。
+.sp
+此外，指令事件的周期（默认 100000，perf script 中为 1）可用下列
+单位给出：
+.sp
+.if n .RS 4
+.nf
+.fam C
+i       指令数
+t       tick 数
+ms      毫秒
+us      微秒
+ns      纳秒（默认）
+.fam
+.fi
+.if n .RE
+.sp
+指令或事务事件的调用链大小（默认 16，最大 1024）也可给出。
+.sp
+指令或事务事件的末次分支项数（默认 64，最大 1024）也可给出。
+.sp
+与选项 g、l 类似，选项 G 与 L 也可给出大小。在 x86 上须注意：用较大
+PEBS 记录的数据，G 与 L 效果很差。详见 \fBperf-intel-pt\fR(1) 手册页。
+.sp
+也可以跳过开头生成的（指令、分支、事务、ptwrite、电源）事件，这在
+想忽略初始化代码时很有用。
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-itrace=i0nss1000000
+.fam
+.fi
+.if n .RE
+.sp
+跳过开头一百万条指令。
+.sp
+\*(Aqe\*(Aq 选项后可跟一些标志，控制哪些错误要报告、哪些不要报告。每个
+标志前须加 \*(Aq+\*(Aq 或 \*(Aq\-\*(Aq。标志为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+o       溢出
+l       追踪数据丢失
+.fam
+.fi
+.if n .RE
+.sp
+若受支持，\*(Aqd\*(Aq 选项后可跟一些标志，控制哪些调试消息要记录、
+哪些不要记录。每个标志前须加 \*(Aq+\*(Aq 或 \*(Aq\-\*(Aq。标志为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+a       全部 perf 事件
+e       只在出错时输出（大小可配置，参见 \fBperf-config\fR(1)）
+o       输出到标准输出
+.fam
+.fi
+.if n .RE
+.sp
+若受支持，\*(Aqq\*(Aq 选项可重复给出以增强效果。
+.RE
+.sp
+\-\-strip
+.RS 4
+与 \-\-itrace 连用，剥离非合成事件。
+.RE
+.sp
+\-j, \-\-jit
+.RS 4
+处理 jitdump 文件，注入与 JIT 编译函数对应的 mmap 记录。该选项还会为输入 perf\&.data 文件中捕获的每个 jitdump 里找到的 JIT 函数生成 ELF 映像。若在监视使用 JIT 运行时的环境（如 Java、DART 或 V8），请用该选项。
+.RE
+.sp
+\-f, \-\-force
+.RS 4
+不要抱怨，直接做。
+.RE
+.sp
+\-\-vm\-time\-correlation[=OPTIONS]
+.RS 4
+某些架构捕获的 AUX 区数据所带时间戳受虚拟化影响。该选项会就地更新
+这些时间戳，使其与宿主机时间戳对应。就地更新意味着不指定输出文件，
+而是修改输入文件。选项依架构而变，但都可以 "dry\-run" 开头，此时会
+处理文件但不更新它。目前只有 Intel PT 支持该选项，参见
+\fBperf-intel-pt\fR(1)。
+.RE
+.sp
+\-\-guest\-data=<path>,<pid>[,<time offset>[,<time scale>]]
+.RS 4
+插入来自某 perf\&.data 文件的事件，该文件是在虚拟机中记录的，记录
+时间与输入 perf\&.data 文件在宿主机上的记录时间相同。须给出 QEMU
+虚拟机监控器进程的 PID；把客户机时间戳换算成宿主机时间戳通常还需要
+时间偏移与时间倍率。例如对使用内核命令行选项 no\-kvmclock 的 x86
+虚拟机，可给出 TSC 偏移与倍率。目前只插入 mmap、mmap2、comm、task、
+context_switch、ksymbol 与 text_poke 事件以及 build ID 信息。须打开
+QEMU 的 \-name debug\-threads=on 选项，以便用线程名判断哪个线程在跑
+哪个 VCPU；libvirt 似乎默认就会这样做。在客户机中用 perf record 时
+应给出 \-\-sample\-identifier 选项，\-\-buildid\-all 与 \-\-switch\-events
+也可能有用。
+.RE
+.sp
+\-\-convert\-callchain
+.RS 4
+解析 DWARF 调用链并转换成常规调用链。这还会丢弃样本中的栈与寄存器数据，并会丢失内联的调用链条目。
+.RE
+.sp
+\-\-guestmount=<path>
+.RS 4
+客户机操作系统的根文件系统挂载目录。用户以特定文件系统访问方式把
+客户机根目录挂到 <path> 下，通常是 sshfs。例如启动 2 个客户机，
+一个的 pid 为 8888，另一个为 9999：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ mkdir ~/guestmount
+$ cd ~/guestmount
+$ sshfs \-o allow_other,direct_io \-p 5551 localhost:/ 8888/
+$ sshfs \-o allow_other,direct_io \-p 5552 localhost:/ 9999/
+$ perf inject \-\-guestmount=~/guestmount
+.fam
+.fi
+.if n .RE
+.RE
+.SH "相关命令"
+.sp
+\fBperf-record\fR(1)、\fBperf-report\fR(1)、\fBperf-archive\fR(1)、
+\fBperf-intel-pt\fR(1)
