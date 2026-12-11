@@ -1,0 +1,313 @@
+.ll 140
+.TH "UFW FRAMEWORK" "9" "" "Nov 2024" "系统管理命令"
+.SH "名称"
+ufw\-framework \- 使用 ufw 框架
+.SH "描述"
+\fBufw\fR 既提供命令行界面，也提供管理 netfilter 防火墙的框架。
+\fBufw\fR 命令为管理防火墙提供了易用的界面，而 \fBufw\fR 框架为管理员
+提供了定制默认行为、添加命令行工具不支持的规则的方法。
+这样 \fBufw\fR 就能充分发挥 Linux netfilter 的能力与灵活性。
+.SH "概览"
+.PP
+该框架提供开机初始化、用于添加自定义规则的规则文件、加载 netfilter 模块的
+方法、内核参数配置以及 IPv6 配置。框架由下列文件组成：
+.TP
+/lib/ufw/ufw\-init
+初始化脚本
+.TP
+/etc/ufw/before.init
+在 ufw 初始化之前运行的初始化定制脚本
+.TP
+/etc/ufw/after.init
+在 ufw 初始化之后运行的初始化定制脚本
+.TP
+/etc/ufw/before[6].rules
+包含在添加界面规则之前求值的规则的规则文件
+.TP
+/etc/ufw/user[6].rules
+包含界面添加的规则（用 \fBufw\fR 命令管理）的规则文件
+.TP
+/etc/ufw/after[6].rules
+包含在添加界面规则之后求值的规则的规则文件
+.TP
+/etc/default/ufw
+高层配置
+.TP
+/etc/ufw/sysctl.conf
+内核网络可调参数
+.TP
+/etc/ufw/ufw.conf
+附加的高层配置
+.SH "开机初始化"
+.PP
+\fBufw\fR 开机时由 /lib/ufw/ufw\-init 启动。这个脚本是标准的 SysV 风格
+initscript，供 \fBufw\fR 命令使用，不应修改。
+/etc/before.init 和 /etc/after.init 脚本可用于执行 ufw 本身尚不支持的
+额外防火墙配置；若它们存在且可执行，ufw\-init 会执行这些脚本。
+若其中任一脚本以错误退出，ufw\-init 会报错退出。
+ufw\-init 支持下列参数：
+.TP
+start:
+加载防火墙
+.TP
+stop:
+卸载防火墙
+.TP
+restart:
+重新加载防火墙
+.TP
+force\-reload:
+同 restart
+.TP
+status:
+防火墙的基本状态
+.TP
+force\-stop:
+同 stop，但不检查防火墙是否已加载
+.TP
+flush\-all:
+清空内置链，删除所有非内置链，并把策略重置为 ACCEPT
+.PP
+ufw\-init 会带 start、stop、status 和 flush\-all 参数调用 before.init 与
+after.init，不过这类脚本通常只需实现 start 和 stop。
+.PP
+除内置的 iptables 链之外，\fBufw\fR 还使用许多用户自定义链。
+若 /etc/default/ufw 中的 MANAGE_BUILTINS 设为 'yes'，则在 stop 和 reload
+时清空内置链；若设为 'no'，则在 stop 和 reload 时移除 \fBufw\fR 的次级链
+并清空 \fBufw\fR 的主链。
+除清空 \fBufw\fR 自身的链之外，它保持主链相对于其他可能添加的用户自定义链
+的原有次序。
+这样 \fBufw\fR 就能与其它管理各自防火墙规则的软件协同工作。
+.PP
+为确保防火墙开机时加载，必须把这个脚本集成到开机流程中。
+若 \fBufw\fR 尚未集成，请查阅你所用发行版的文档，了解修改开机流程的
+正确方法。
+.SH "规则文件"
+.PP
+\fBufw\fR 在一定程度上是 \fBiptables\-restore\fR 的前端，其规则保存在
+/etc/ufw/before.rules、/etc/ufw/after.rules 和 /etc/ufw/user.rules 中。
+管理员可用标准的 \fBiptables\-restore\fR 语法按需定制 \fBbefore.rules\fR
+和 \fBafter.rules\fR。
+规则按如下顺序求值：先 \fBbefore.rules\fR，然后 \fBuser.rules\fR，
+最后 \fBafter.rules\fR。
+IPv6 规则以同样方式求值，对应的规则文件名为 \fBbefore6.rules\fR、
+\fBuser6.rules\fR 和 \fBafter6.rules\fR。
+请注意，\fBufw status\fR 只显示用 \fBufw\fR 添加的规则，
+不显示 /etc/ufw 规则文件中的规则。
+.PP
+\fB重要\fR：\fBufw\fR 默认只使用 *filter 表。
+你可以按需添加 \fB*nat\fR、\fB*raw\fR、\fB*mangle\fR 等其它表。
+每个表都需要相应的 COMMIT 语句。
+.PP
+修改其中任何文件后，必须重新加载 \fBufw\fR 才能让规则生效。
+这些规则文件的常见用法见「示例」一节。
+.SH "模块"
+.PP
+Netfilter 有许多不同的连接跟踪模块。这些模块了解底层协议，能让管理员
+简化自己的规则集。
+可以通过调整 /etc/default/ufw 中的 IPT_MODULES 来决定加载哪些 netfilter
+模块。常见可加载的模块有：
+.sp
+  nf_conntrack_ftp
+  nf_nat_ftp
+  nf_conntrack_irc
+  nf_nat_irc
+  nf_conntrack_netbios_ns
+  nf_conntrack_pptp
+  nf_conntrack_tftp
+  nf_nat_tftp
+  nf_conntrack_sane
+.PP
+以这种方式无条件加载连接跟踪模块（nf_conntrack_*）已不推荐。
+\fBufw\fR 仍支持该功能，但新的配置应只包含站点实际需要的具体模块。
+更多信息参见「连接辅助程序」。
+.SH "内核参数"
+.PP
+启用后，\fBufw\fR 开机时会读取 /etc/ufw/sysctl.conf。
+请注意 /etc/ufw/sysctl.conf 会覆盖系统 sysctl.conf
+（通常是 /etc/sysctl.conf）中的取值。
+管理员可以通过修改 /etc/default/ufw 来改变所用的文件。
+.SH "IPV6"
+.PP
+IPv6 默认启用。禁用时，除回环接口上的流量外，所有入站、出站和转发
+数据包都会被丢弃。
+要调整这一行为，把 /etc/default/ufw 中的 IPV6 设为 'yes'。
+详情参见 \fBufw\fR 手册页。
+.SH "示例"
+.PP
+如前所述，\fBufw\fR 用 \fBiptables\-restore\fR 和 \fBip6tables\-restore\fR
+命令把规则文件载入内核。
+希望手动向 \fBufw\fR 规则文件添加规则的用户，必须熟悉这些命令以及
+\fBiptables\fR 和 \fBip6tables\fR 命令。
+下面是使用 \fBufw\fR 规则文件的常见示例，所有示例都假定只用 IPv4，
+且 /etc/default/ufw 中的 DEFAULT_FORWARD_POLICY 设为 DROP。
+.SS
+IP 伪装
+.PP
+要让来自 10.0.0.0/8 网络、位于 eth1 的计算机共享 eth0 上的那个
+单一 IP 地址：
+.TP
+编辑 /etc/ufw/sysctl.conf，使其包含：
+ net.ipv4.ip_forward=1
+.TP
+在 /etc/ufw/before.rules 末尾、*filter 段之后加入：
+ *nat
+ :POSTROUTING ACCEPT [0:0]
+ \-A POSTROUTING \-s 10.0.0.0/8 \-o eth0 \-j MASQUERADE
+ COMMIT
+.TP
+若你的防火墙使用 IPv6 隧道或 6to4 且同时做 NAT，通常不应对协议
+'41'（ipv6）的数据包做伪装。
+例如，不使用上面的写法，而把 /etc/ufw/before.rules 改为：
+ *nat
+ :POSTROUTING ACCEPT [0:0]
+ \-A POSTROUTING \-s 10.0.0.0/8 ! \-\-protocol 41 \-o eth0 \-j MASQUERADE
+ COMMIT
+.TP
+加入 \fBufw route\fR 规则以允许该流量：
+ ufw route allow in on eth1 out on eth0 from 10.0.0.0/8
+.SS
+端口重定向
+.PP
+要把 eth0 上的 tcp 80 端口转发到 10.0.0.2 的 web 服务器：
+.TP
+编辑 /etc/ufw/sysctl.conf，使其包含：
+ net.ipv4.ip_forward=1
+.TP
+在 /etc/ufw/before.rules 末尾、*filter 段之后加入：
+ *nat
+ :PREROUTING ACCEPT [0:0]
+ \-A PREROUTING \-p tcp \-i eth0 \-\-dport 80 \-j DNAT \\
+   \-\-to\-destination 10.0.0.2:80
+ COMMIT
+.TP
+加入 \fBufw route\fR 规则以允许该流量：
+ ufw route allow in on eth0 to 10.0.0.2 port 80 proto tcp
+.SS
+出站过滤
+.PP
+要阻止 RFC1918 地址从 eth0 出站：
+.TP
+加入 \fBufw route\fR 规则以拒绝该流量：
+ ufw route reject out on eth0 to 10.0.0.0/8
+ ufw route reject out on eth0 to 172.16.0.0/12
+ ufw route reject out on eth0 to 192.168.0.0/16
+.SS
+完整示例
+.PP
+本示例结合前面的示例，演示一个简单的路由防火墙。
+\fB警告\fR：该配置只是用简洁的方式演示 \fBufw\fR 框架的功能，
+在未理解各部分作用之前不应用于生产环境。
+你的防火墙无疑需要更严格的开放策略。
+.PP
+这台路由器／防火墙有两个接口：eth0（面向互联网）和 eth1（内部局域网）。
+内部客户端的地址在 10.0.0.0/8 网络上，应能连接互联网上的任意位置。
+来自互联网的 80 端口连接应转发到 10.0.0.2。
+来自管理工作站（10.0.0.100）到本机 ssh 22 端口的访问应当允许。
+同时要确保没有内部流量流向互联网。
+.TP
+编辑 /etc/ufw/sysctl.conf，使其包含：
+  net.ipv4.ip_forward=1
+.TP
+在 /etc/ufw/before.rules 末尾、*filter 段之后加入：
+ *nat
+ :PREROUTING ACCEPT [0:0]
+ :POSTROUTING ACCEPT [0:0]
+ \-A PREROUTING \-p tcp \-i eth0 \-\-dport 80 \-j DNAT \\
+   \-\-to\-destination 10.0.0.2:80
+ \-A POSTROUTING \-s 10.0.0.0/8 \-o eth0 \-j MASQUERADE
+ COMMIT
+.TP
+加入必要的 \fBufw\fR 规则：
+ ufw route reject out on eth0 to 10.0.0.0/8
+ ufw route reject out on eth0 to 172.16.0.0/12
+ ufw route reject out on eth0 to 192.168.0.0/16
+ ufw route allow in on eth1 out on eth0 from 10.0.0.0/8
+ ufw route allow in on eth0 to 10.0.0.2 port 80 proto tcp
+ ufw allow in on eth1 from 10.0.0.100 to any port 22 proto tcp
+.SH "连接辅助程序"
+.PP
+各种协议需要使用 netfilter 连接跟踪辅助程序，把相关数据包归入 RELATED
+流，使规则集更清晰、更精确。
+例如，加上几个内核模块和几条规则，规则集就可以简单地允许到 FTP 21 端口的
+连接，随后内核会检查流量并把其它 FTP 数据包标记为与初始连接 RELATED。
+.PP
+辅助程序刚引入时，只能在加载模块时配置它们
+（例如你的 FTP 服务器监听的是 21 以外的端口，就得在加载
+nf_conntrack_ftp 模块时指定正确端口）。
+后来人们认识到，无条件使用连接辅助程序可能导致滥用，部分原因是某些协议
+允许用户指定数据，从而以不希望的方式穿越防火墙。
+从内核 4.7 起，自动分配 conntrack 辅助程序
+（即对某个端口和所有 IP 地址的报文处理）已默认禁用
+（旧行为可通过在 /etc/ufw/sysctl.conf 中设置
+net/netfilter/nf_conntrack_helper=1 恢复）。
+防火墙现在应改用 CT 目标把流量与特定辅助程序关联起来，再设置 RELATED
+规则使用该辅助程序。
+这样可以让站点自行裁剪辅助程序的使用，有助于避免滥用。
+.PP
+总体上，要安全地使用辅助程序，需要做到：
+.IP 1.
+把 net/netfilter/nf_conntrack_helper 设为 0（默认）
+.IP 2.
+为连接起点创建规则（例如 FTP 的 21 端口）
+.IP 3.
+创建辅助程序规则，把辅助程序与该连接关联
+.IP 4.
+创建辅助程序规则，把 RELATED 流与该连接关联
+.IP 5.
+如有需要，把相应的 nf_conntrack_* 模块加入 IPT_MODULES
+.IP 6.
+可选地把相应的 nf_nat_* 模块加入 IPT_MODULES
+.PP
+总体上，连接辅助程序规则应尽可能具体，并确保为你的站点正确设置了防欺骗
+措施，以避免规则集中的安全问题。
+更多信息参见上面的「反欺骗」以及
+<https://home.regit.org/netfilter-en/secure-use-of-helpers/>。
+.PP
+目前辅助程序规则必须通过「规则文件」管理。
+未来版本的 \fBufw\fR 将引入处理辅助程序规则的语法。
+.SH "注意事项"
+.PP
+在配合 libvirt 和桥接使用 ufw 时，数据包可能被拦截。
+libvirt 团队建议设置下列 sysctl 以关闭桥上的 netfilter：
+.sp
+  net.bridge.bridge-nf-call-ip6tables = 0
+  net.bridge.bridge-nf-call-iptables = 0
+  net.bridge.bridge-nf-call-arptables = 0
+.PP
+注意，必须先把 bridge 模块载入内核，才能设置这些值。
+确保 ufw 下这一配置正确生效的一种办法，是把 'bridge' 加入
+/etc/default/ufw 的 IPT_MODULES，再把上述设置加入
+/etc/ufw/sysctl.conf。
+.PP
+也可以不关闭桥上的 netfilter，而是配置 iptables 允许所有流量在桥上转发。
+例如，在 /etc/ufw/before.rules 的 *filter 段中加入：
+.sp
+  -I FORWARD -m physdev --physdev-is-bridged -j ACCEPT
+.PP
+在配合 LXD 或 Incus 使用 ufw 时，还需要为桥（默认为 lxdbr0）添加规则，
+以便客户机使用 DHCP、DNS 和对外连接。例如：
+.sp
+  ufw allow in on lxdbr0 to any port 67 proto udp
+  ufw allow in on lxdbr0 to any port 53
+  ufw route allow in on lxdbr0 from XXX.YYY.ZZZ.0/24
+.PP
+前两条规则把客户机访问主机的范围限制为只有 DHCP 和 DNS，
+第三条规则允许来自 XXX.YYY.ZZZ.0/24 子网（由 LXD 或 Incus 配置）的
+客户机访问外部。
+请按你的环境（站点要求、桥名、桥网络等）作相应调整。
+.PP
+要允许外部流量进入客户机，还需要额外规则。
+例如允许到 10.210.254.123 客户机的 HTTPS：
+.sp
+  ufw route allow out on lxdbr0 to 10.210.254.123 port 443 proto tcp
+.PP
+注意：思考 'in on lxdbr0' 与 'out on lxdbr0' 的区别时，
+要从主机与客户机的角度理解流量：若流量来自客户机、进入或穿过主机，
+就用 'in on lxdbr0'；若流量从任何地方流向客户机，就用 'out on lxdbr0'。
+与往常一样，可能还需按你的默认策略补充规则。
+.SH "相关命令"
+\fBufw\fR(8)、\fBiptables\fR(8)、\fBip6tables\fR(8)、\fBiptables\-restore\fR(8)、\fBip6tables\-restore\fR(8)、\fBsysctl\fR(8)、\fBsysctl.conf\fR(5)
+.SH "作者"
+.PP
+ufw 的版权 2008-2024 属于 Canonical Ltd.
