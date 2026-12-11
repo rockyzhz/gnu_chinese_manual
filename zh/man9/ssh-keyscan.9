@@ -1,0 +1,142 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH "SSH-KEYSCAN" "9" "2025年10月" "OpenSSH 10.2p1" "远程命令"
+.SH "名称"
+ssh-keyscan \- 从服务器收集 SSH 公钥
+.SH "概要"
+\fBssh-keyscan\fR
+[\fB\-46cDHqv\fR]
+[\fB\-f\fR \fIfile\fR]
+[\fB\-O\fR \fIoption\fR]
+[\fB\-p\fR \fIport\fR]
+[\fB\-T\fR \fItimeout\fR]
+[\fB\-t\fR \fItype\fR]
+[\fIhost\fR | \fIaddrlist namelist\fR]
+.SH "描述"
+\fBssh-keyscan\fR 是一个用于收集多台主机 SSH 主机公钥的工具。
+它旨在帮助构建和验证 \fIssh_known_hosts\fR 文件，
+其格式在 \fBsshd\fR(8) 中有说明。
+\fBssh-keyscan\fR 提供一个适合 shell 和 perl 脚本使用的
+最小接口。
+.PP
+\fBssh-keyscan\fR 使用非阻塞 socket I/O，
+尽可能并行地联系多台主机，因此效率非常高。
+即使其中一些主机已宕机或没有运行 \fBsshd\fR(8)，
+收集一个包含 1000 台主机的域的密钥也只需几十秒。
+扫描时不需要登录被扫描的机器，
+扫描过程也不涉及任何加密。
+.PP
+待扫描的主机可以按主机名、地址或 CIDR 网络范围
+（例如 192.168.16/28）指定。
+如果指定了网络范围，则该范围内的所有地址都会被扫描。
+.PP
+选项如下：
+.TP
+\fB\-4\fR
+强制 \fBssh-keyscan\fR 只使用 IPv4 地址。
+.TP
+\fB\-6\fR
+强制 \fBssh-keyscan\fR 只使用 IPv6 地址。
+.TP
+\fB\-c\fR
+向目标主机请求证书，而不是普通密钥。
+.TP
+\fB\-D\fR
+把找到的密钥打印为 SSHFP DNS 记录。
+默认打印为可用作 \fBssh\fR(1) \fIknown_hosts\fR 文件的格式。
+.TP
+\fB\-f\fR \fIfile\fR
+从 \fIfile\fR 中读取主机，或 \*(Aqaddrlist namelist\*(Aq 对，
+每行一条。
+如果用 \- 代替文件名，\fBssh-keyscan\fR 将从标准输入读取。
+从文件中读取的名称必须以待扫描的地址、主机名或
+CIDR 网络范围开头。
+地址和主机名后面可以跟以逗号分隔的名称或地址别名，
+这些别名会被复制到输出中。例如：
+.PP
+.RS 4
+.nf
+192.168.11.0/24
+10.20.1.1
+happy.example.org
+10.0.0.1,sad.example.org
+.fi
+.RE
+.TP
+\fB\-H\fR
+对输出中的所有主机名和地址做哈希处理。
+哈希后的名称可被 \fBssh\fR(1) 和 \fBsshd\fR(8) 正常使用，
+但即使文件内容被泄露，也不会暴露可识别的信息。
+.TP
+\fB\-O\fR \fIoption\fR
+指定一个键/值选项。目前只支持一个选项：
+.TP
+\fBhashalg\fR=\fIalgorithm\fR
+选择在使用 \fB\-D\fR 选项打印 SSHFP 记录时所用的哈希算法。
+有效算法为 \*(Aqsha1\*(Aq 和 \*(Aqsha256\*(Aq。默认两者都打印。
+.TP
+\fB\-p\fR \fIport\fR
+连接远程主机上的 \fIport\fR 端口。
+.TP
+\fB\-q\fR
+安静模式：不在注释中打印服务器主机名和横幅信息。
+.TP
+\fB\-T\fR \fItimeout\fR
+设置连接尝试的超时时间。
+如果自向某台主机发起连接以来，
+或自上次从该主机读取到任何数据以来，
+已经过去了 \fItimeout\fR 秒，
+则关闭连接，并认为该主机不可用。默认值为 5 秒。
+.TP
+\fB\-t\fR \fItype\fR
+指定要从被扫描主机获取的密钥类型。
+可能的值为 \*(Aqecdsa\*(Aq、\*(Aqed25519\*(Aq、
+\*(Aqecdsa-sk\*(Aq、\*(Aqed25519-sk\*(Aq 或 \*(Aqrsa\*(Aq。
+可以用逗号分隔来指定多个值。默认获取以上所有密钥类型。
+.TP
+\fB\-v\fR
+详细模式：打印有关进度的调试信息。
+.PP
+如果使用 \fBssh-keyscan\fR 构建 ssh_known_hosts 文件
+时不验证密钥，用户将容易遭受中间人攻击。
+另一方面，如果安全模型允许这种风险，
+\fBssh-keyscan\fR 可以帮助检测被篡改的密钥文件，
+或在 ssh_known_hosts 文件创建之后才开始的中间人攻击。
+.SH "文件"
+\fI/etc/ssh/ssh_known_hosts\fR
+.SH "示例"
+打印机器 \fIhostname\fR 的 RSA 主机密钥：
+.PP
+.RS 4
+.nf
+$ ssh-keyscan -t rsa hostname
+.fi
+.RE
+.PP
+搜索一个网络范围，打印所有支持的密钥类型：
+.PP
+.RS 4
+.nf
+$ ssh-keyscan 192.168.0.64/25
+.fi
+.RE
+.PP
+找出文件 \fIssh_hosts\fR 中，
+与已排序文件 \fIssh_known_hosts\fR 相比
+密钥为新增或不同的所有主机：
+.PP
+.RS 4
+.nf
+$ ssh-keyscan -t rsa,ecdsa,ed25519 -f ssh_hosts | \\
+	sort -u - ssh_known_hosts | diff ssh_known_hosts -
+.fi
+.RE
+.SH "参见"
+\fBssh\fR(1), \fBsshd\fR(8)
+.PP
+RFC 4255,
+\fIUsing DNS to Securely Publish Secure Shell (SSH) Key Fingerprints\fR, 2006.
+.SH "作者"
+David Mazieres <dm@lcs.mit.edu> 编写了初始版本，
+Wayne Davison <wayned@users.sourceforge.net> 增加了对协议版本 2 的支持。
