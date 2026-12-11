@@ -1,0 +1,157 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH "SSH-COPY-ID" "9" "2010年6月" "OpenSSH 10.2p1" "远程命令"
+.SH "名称"
+ssh-copy-id \- 用本地可用的密钥在远程机器上授权登录
+.SH "概要"
+.sp
+\fBssh-copy-id\fR [\fB\-f\fR] [\fB\-n\fR] [\fB\-s\fR] [\fB\-x\fR]
+[\fB\-i\fR [\fIidentity_file\fR]]
+[\fB\-t\fR \fItarget_path\fR]
+[\fB\-F\fR \fIssh_config\fR]
+[[\fB\-o\fR \fIssh_option\fR] ...]
+[\fB\-p\fR \fIport\fR]
+[\fIuser\fR@]\fIhostname\fR
+.sp
+\fBssh-copy-id\fR \fB\-h\fR | \fB\-?\fR
+.SH "描述"
+\fBssh-copy-id\fR 是一个脚本，它使用 \fBssh\fR(1) 登录远程机器
+（通常用登录口令，因此需要启用口令认证，
+除非你巧妙地组合使用了多个身份）。
+它先组装一个或多个指纹（见下文说明）的列表，
+逐一尝试用每把密钥登录，
+看其中是否已有密钥安装在远程机器上
+（当然，如果你没有使用 \fBssh-agent\fR(1)，
+这可能导致反复提示输入口令短语）。
+然后它组装那些登录失败的密钥的列表，
+并使用 \fBssh\fR(1) 在远程服务器上启用这些密钥的登录。
+默认情况下，它把密钥追加到远程用户的
+\fI~/.ssh/authorized_keys\fR 文件中
+（必要时创建该文件和目录）。
+它还能检测远程系统是否为 NetScreen，
+并改用其 \&'set ssh pka-dsa key ...\&' 命令。
+.PP
+选项如下：
+.TP
+\fB\-i\fR [\fIidentity_file\fR]
+只使用 \fIidentity_file\fR 中包含的密钥
+（而不是通过 \fBssh-add\fR(1) 查找身份，
+或使用 \fIdefault_ID_file\fR）。
+如果文件名不以 \fI.pub\fR 结尾，会自动补上。
+如果省略文件名，则使用 \fIdefault_ID_file\fR。
+.PP
+注意，可以利用这一点确保所复制的密钥带有你偏好的注释，
+和/或附带额外选项：
+只需在尝试复制之前，
+先确保密钥文件已按偏好设置好这些内容。
+.TP
+\fB\-f\fR
+强制模式：不检查密钥是否已存在于远程服务器上。
+这意味着它不需要私钥。
+当然，这可能导致同一把密钥在远程系统上被安装多份。
+.TP
+\fB\-n\fR
+试运行（dry-run）。
+不把密钥安装到远程系统，
+只是打印出本会安装的密钥。
+.TP
+\fB\-s\fR
+SFTP 模式：通常公钥是通过在远程端执行命令来安装的。
+使用此选项时，
+用户的 \fI~/.ssh/authorized_keys\fR 文件会被下载下来，
+在本地修改后再用 sftp 上传。
+当服务器对远程端可执行的命令有所限制时，此选项很有用。
+.TP
+\fB\-t\fR \fItarget_path\fR
+目标系统上应添加密钥的路径
+（默认为 ".ssh/authorized_keys"）。
+.TP
+\fB\-p\fR \fIport\fR
+指定连接远程主机时使用的端口。
+.TP
+\fB\-F\fR \fIssh_config\fR, \fB\-o\fR \fIssh_option\fR
+这两个选项连同其参数原样传递给 ssh/sftp，
+分别用于设置替代的配置文件，或其他选项。
+.PP
+与其在命令行上指定这些选项，
+通常更好的做法是在 \fBssh\fR(1) 的配置文件
+\fBssh_config\fR(5) 中使用（针对每台主机的）设置。
+.TP
+\fB\-x\fR
+此选项用于调试 \fBssh-copy-id\fR 脚本本身。
+它设置 shell 的 -x 标志，
+使你能看到正在运行的命令。
+.TP
+\fB\-h\fR, \fB\-?\fR
+打印用法摘要。
+.PP
+不使用 \fB\-i\fR 时的默认行为是：
+检查 \&'ssh-add -L\&' 是否有输出，
+如果有，就使用那些密钥。
+注意，这会导致密钥上的注释是把密钥载入
+\fBssh-agent\fR(1) 时给 \fBssh-add\fR(1) 的文件名，
+而不是该文件中包含的注释，这有点可惜。
+否则，如果 \fBssh-add\fR(1) 没有提供密钥，
+则使用 \fIdefault_ID_file\fR 的内容。
+.PP
+\fIdefault_ID_file\fR 是与
+\fI~/.ssh/id*.pub\fR 匹配的最新文件
+（不包括与 \fI~/.ssh/*-cert.pub\fR 匹配的文件），
+因此如果你创建了一把不想让 \fBssh-copy-id\fR 使用的密钥，
+只需对你偏好的密钥的 \fI.pub\fR 文件运行 \fBtouch\fR(1)，
+把它恢复为最新文件即可。
+.SH "示例"
+如果你已经把某台系统上的密钥安装到了许多远程主机上，
+然后又在一台新的客户端机器上创建了一把新密钥，
+要记住哪些系统已经安装了新密钥可能会很困难。
+一种处理办法是把新密钥和旧密钥都载入你的 \fBssh-agent\fR(1)。
+先不带 \fB\-c\fR 选项载入新密钥，
+然后把一把或多把旧密钥载入 agent，
+比如使用 \fB\-A\fR 选项允许 agent 转发，
+ssh 登录到存有旧密钥的那台客户端机器：
+.PP
+.RS 4
+.nf
+user@newclient$ ssh-add
+user@newclient$ ssh -A old.client
+user@oldl$ ssh-add -c
+   ... 提示输入口令短语 ...
+user@old$ logoff
+user@newclient$ ssh someserver
+.fi
+.RE
+.PP
+现在，如果新密钥已安装在服务器上，
+你将被无提示地放行；
+而如果只有旧密钥可用，
+你会被要求确认，
+这正是提示你注销并运行下面命令的信号：
+.PP
+.RS 4
+.nf
+user@newclient$ ssh-copy-id -i someserver
+.fi
+.RE
+.PP
+在这种情况下指定 \fB\-i\fR 选项的原因是，
+确保所安装密钥上的注释来自 \fI.pub\fR 文件，
+而不仅仅是载入 agent 时的文件名。
+它还确保只安装你预期的那个身份，
+而不是你 \fBssh-agent\fR(1) 中的所有密钥。
+当然，你也可以按自己的偏好指定另一个身份，
+或使用 \fBssh-agent\fR(1) 的内容。
+.PP
+说到 \fBssh-add\fR(1) 的 \fB\-c\fR 选项，
+你可能会考虑在使用 agent 转发时总是用它，
+以避免密钥被劫持；
+但更好的做法是改用 \fBssh\fR(1) 的 \fIProxyCommand\fR 和 \fB\-W\fR 选项，
+在远程服务器之间跳转的同时，
+始终做直接的端到端认证。
+这样中间的跳板就无法访问你的 \fBssh-agent\fR(1)。
+在网上搜索 \&'ssh proxycommand nc\&' 应该会有所启发
+（注意，现代做法是使用 \fB\-W\fR 选项，而不是 \fBnc\fR(1)）。
+.SH "相关命令"
+\fBssh\fR(1),
+\fBssh-agent\fR(1),
+\fBsshd\fR(8)
