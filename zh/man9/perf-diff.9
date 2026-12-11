@@ -1,0 +1,399 @@
+'\" t
+.ll 140
+.\"     Title: perf-diff
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-DIFF" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf\-diff \- 读取 perf\&.data 文件并显示差异剖析
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+.fam C
+\fIperf diff\fR [基线文件] [数据文件1] [[数据文件2] \&... ]
+.fam
+.fi
+.if n .RE
+.SH "描述"
+.sp
+本命令显示两个或多个用 perf record 抓取的 perf\&.data 文件之间的性能差异。
+.sp
+不给参数时，默认使用 perf\&.data\&.old 与 perf\&.data。
+.sp
+只对在所给 perf\&.data 文件中都出现的事件显示差异剖析。
+.sp
+不给参数时，样本按 dso 与符号排序。由于各 perf\&.data 文件可能来自不同的二进制文件，
+符号地址可能不同，因此 perf diff 基于文件名与符号名的比较。
+.SH "选项"
+.sp
+\fB\-D\fP, \fB\-\-dump\-raw\-trace\fP
+.RS 4
+以 ASCII 形式转储原始跟踪数据。
+.RE
+.sp
+\fB\-\-kallsyms=<文件>\fP
+.RS 4
+kallsyms 路径名。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-modules\fP
+.RS 4
+加载模块符号。警告：仅与 \-k 和运行中的内核一起使用。
+.RE
+.sp
+\fB\-d\fP, \fB\-\-dsos=\fP
+.RS 4
+只考虑这些 dso 中的符号。CSV 列表支持
+\m[blue]\fBfile://文件名\fR\m[]
+条目。该选项会影响 Baseline/Delta 列的百分比，详见 \-\-percentage。
+.RE
+.sp
+\fB\-C\fP, \fB\-\-comms=\fP
+.RS 4
+只考虑这些进程名（comm）中的符号。CSV 列表支持
+\m[blue]\fBfile://文件名\fR\m[]
+条目。该选项会影响 Baseline/Delta 列的百分比，详见 \-\-percentage。
+.RE
+.sp
+\fB\-S\fP, \fB\-\-symbols=\fP
+.RS 4
+只考虑这些符号。CSV 列表支持
+\m[blue]\fBfile://文件名\fR\m[]
+条目。该选项会影响 Baseline/Delta 列的百分比，详见 \-\-percentage。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-sort=\fP
+.RS 4
+按给定键排序：pid、comm、dso、symbol、cpu、parent、srcline。
+\-\-sort 的说明见 perf\-report 手册页。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-field\-separator=\fP
+.RS 4
+使用特殊分隔符，且不用空格填充：符号名（以及其它输出）中所有出现的该分隔符
+都会被替换成 \fI\&.\fR 字符，于是它是唯一不会出现的非法分隔符。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+输出详细信息，例如在差异之外再显示原始计数。
+.RE
+.sp
+\fB\-q\fP, \fB\-\-quiet\fP
+.RS 4
+不输出任何警告或消息（相当于抑制 \-v）。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-force\fP
+.RS 4
+不做属主校验。
+.RE
+.sp
+\fB\-\-symfs=<目录>\fP
+.RS 4
+在该目录下相对地查找带符号信息的文件。
+.RE
+.sp
+\fB\-b\fP, \fB\-\-baseline\-only\fP
+.RS 4
+只显示在基线中也有匹配的条目。
+.RE
+.sp
+\fB\-c\fP, \fB\-\-compute\fP
+.RS 4
+选择差分算法：delta、ratio、wdiff、cycles、delta\-abs（默认 delta\-abs）。
+默认值可用 diff\&.compute 配置项修改。详见“比较方法”一节。
+.RE
+.sp
+\fB\-\-cycles\-hist\fP
+.RS 4
+报告周期数据的直方图与标准差，用于判断所报的周期数据是否有噪声。
+该选项应与 \fI\-c cycles\fR 一起使用。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-period\fP
+.RS 4
+显示被比较的两个直方图条目的周期值。
+.RE
+.sp
+\fB\-F\fP, \fB\-\-formula\fP
+.RS 4
+显示所给算法的公式。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-order\fP
+.RS 4
+指定用于排序的计算列号。
+0 表示按基线开销排序，
+1（默认）表示按第 1 列的计算值排序
+（第 1 列的数据来自第一个非基线文件）。
+只有在给出了足够的数据文件时，
+才可用大于 1 的值。
+默认值可用 diff\&.order 配置项设置。
+.RE
+.sp
+\fB\-\-percentage\fP
+.RS 4
+决定如何显示被过滤条目的开销百分比。过滤可由 \-\-comms、\-\-dsos 与/或 \-\-symbols 选项产生。
+.sp
+.if n .RS 4
+.nf
+.fam C
+"relative" 表示只相对于被过滤的条目，故所示条目之和恒为 100%。
+"absolute" 表示保留过滤前后的原始值。
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+\fB\-\-time\fP
+.RS 4
+只分析给定时间窗内的样本。支持带多个时间区间的百分比写法。
+时间串为 \fIa%/n,b%/m,\&...\fR 或 \fIa%\-b%,c%\-%d,\&...\fR\&。
+.sp
+.if n .RS 4
+.nf
+.fam C
+例如：
+取第二个 10% 时间片做比较：
+perf diff \-\-time 10%/2
+
+取 0% 到 10% 时间片做比较：
+perf diff \-\-time 0%\-10%
+
+取第一个与第二个 10% 时间片做比较：
+perf diff \-\-time 10%/1,10%/2
+
+取 0%\-10% 与 30%\-40% 两个时间片做比较：
+perf diff \-\-time 0%\-10%,30%\-40%
+.fam
+.fi
+.if n .RE
+
+.sp
+也支持分析给定时间窗 <start>,<stop> 内的样本。时间格式为 秒\&.纳秒。
+若未给 start（即时间串为 ',x\&.y'），则从文件开头开始分析。
+若未给 stop（即时间串为 'x\&.y,'），则分析到文件末尾。
+多个区间可用空格分隔，此时必须给参数加引号，例如
+\-\-time "1234\&.567,1234\&.789 1235,"
+时间串为 'a1\&.b1,c1\&.d1:a2\&.b2,c2\&.d2'。用 ':' 分隔不同 perf\&.data 文件的时间戳。
+.sp
+.if n .RS 4
+.nf
+.fam C
+例如，用 'perf script' 取得时间戳信息：
+perf script \-i perf\&.data\&.old
+  mgen 13940 [000]  3946\&.361400: \&.\&.\&.
+
+perf script \-i perf\&.data
+  mgen 13940 [000]  3971\&.150589 \&.\&.\&.
+
+perf diff \-\-time 3946\&.361400,:3971\&.150589,
+
+它分析 perf\&.data\&.old 中从时间戳 3946\&.361400 到文件末尾的样本，
+并分析 perf\&.data 中从时间戳 3971\&.150589 到文件末尾的样本。
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+\fB\-\-cpu\fP
+.RS 4
+只比较所给 CPU 列表的样本。多个 CPU 用逗号分隔、不留空格：0,1。
+CPU 范围用 \- 表示：0\-2。默认为报告所有 CPU 上的样本。
+.RE
+.sp
+\fB\-\-pid=\fP
+.RS 4
+只比较给定进程 ID 的样本（逗号分隔列表）。
+.RE
+.sp
+\fB\-\-tid=\fP
+.RS 4
+只比较给定线程 ID 的样本（逗号分隔列表）。
+.RE
+.sp
+\fB\-\-stream\fP
+.RS 4
+开启热点流比较。流可以是由样本中的分支记录聚合而成的调用链。
+.RE
+.SH "比较"
+.sp
+比较由基线文件决定。程序遍历基线 perf\&.data 文件中的样本，
+再到命令行给出的其它 perf\&.data 文件中查找对应的基线样本。
+找到配对后，按所选算法计算并在结果中显示。
+.sp
+非基线 perf\&.data 文件中所有未匹配到任何基线条目的样本也会显示：
+基线列留空，相关列中显示可能的计算结果（delta）。
+.sp
+示例文件样本：\- 文件 A 含样本 f1、f2、f3、f4、f6 \- 文件 B 含样本 f2、f4、f5
+\- 文件 C 含样本 f1、f2、f5
+.sp
+示例输出：x 表示该配对参与计算，b 表示基线样本百分比
+.sp
+.RS 4
+perf diff A B C
+.sp
+.if n .RS 4
+.nf
+.fam C
+baseline/A compute/B compute/C  samples
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+b                    x          f1
+b          x         x          f2
+b                               f3
+b          x                    f4
+b                               f6
+           x         x          f5
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+.RS 4
+perf diff B A C
+.sp
+.if n .RS 4
+.nf
+.fam C
+baseline/B compute/A compute/C  samples
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+b          x         x          f2
+b          x                    f4
+b                    x          f5
+           x         x          f1
+           x                    f3
+           x                    f6
+.fam
+.fi
+.if n .RE
+.RE
+.sp
+.RS 4
+perf diff C B A
+.sp
+.if n .RS 4
+.nf
+.fam C
+baseline/C compute/B compute/A  samples
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+b                    x          f1
+b          x         x          f2
+b          x                    f5
+                     x          f3
+           x         x          f4
+                     x          f6
+.fam
+.fi
+.if n .RE
+.RE
+.SH "比较方法"
+.SS "delta"
+.sp
+指定后显示 \fIDelta\fR 列，值 \fId\fR 计算如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+d = A\->period_percent \- B\->period_percent
+.fam
+.fi
+.if n .RE
+.sp
+其中：\- A/B 分别为所给数据文件/基线文件中相匹配的直方图条目（或 perf\&.data/perf\&.data\&.old）。
+.sp
+.RS 4
+period_percent 为直方图条目的周期值在单个数据文件中所占的百分比
+.RE
+.sp
+.RS 4
+用 \-C、\-d 与/或 \-S 过滤时，period_percent 会随条目被过滤的方式而变化。
+用 \-\-percentage=absolute 可避免这种波动。
+.RE
+.SS "delta\-abs"
+.sp
+与 'delta' 方法相同，但按绝对值排序。
+.SS "ratio"
+.sp
+指定后显示 \fIRatio\fR 列，值 \fIr\fR 计算如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+r = A\->period / B\->period
+.fam
+.fi
+.if n .RE
+.sp
+其中：\- A/B 分别为所给数据文件/基线文件中相匹配的直方图条目（或 perf\&.data/perf\&.data\&.old）。
+.sp
+.RS 4
+period 为直方图条目的周期值
+.RE
+.SS "wdiff:权重\-B,权重\-A"
+.sp
+指定后显示 \fIWeighted diff\fR 列，值 \fId\fR 计算如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+d = B\->period * 权重\-A \- A\->period * 权重\-B
+.fam
+.fi
+.if n .RE
+.sp
+.RS 4
+A/B 分别为所给数据文件/基线文件中相匹配的直方图条目（或 perf\&.data/perf\&.data\&.old）。
+.RE
+.sp
+.RS 4
+period 为直方图条目的周期值
+.RE
+.sp
+.RS 4
+权重\-A/权重\-B 为用户在 \fI\-c\fR 选项里 \fI:\fR 之后给出的权重，
+例如 \fI\-c wdiff:1,2\fR。
+.RE
+.sp
+.RS 4
+权重\-A 为数据文件的权重
+.RE
+.sp
+.RS 4
+权重\-B 为基线数据文件的权重
+.RE
+.SS "cycles"
+.sp
+指定后显示 \fI[Program Block Range] Cycles Diff\fR 列，
+即同一程序基本块在两个 perf\&.data 文件之间的周期差。程序基本块是两个分支之间的代码。
+.sp
+\fI[Program Block Range]\fR 指明程序基本块的范围。若能找到源码行则报源码行，
+否则改用符号加偏移量。
+.SH "相关命令"
+.sp
+\fBperf\-record\fP(1)、\fBperf\-report\fP(1)
