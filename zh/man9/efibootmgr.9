@@ -1,0 +1,232 @@
+.TH "EFIBOOTMGR" "9" "28 September 2021" "" "系统管理命令"
+
+.SH "名称"
+efibootmgr \- 更改 UEFI 引导管理器配置
+.SH "语法"
+
+\fBefibootmgr\fR [ \fB-a\fR ] [ \fB-A\fR ] [ \fB-b \fIXXXX\fB\fR ] [ \fB-B\fR ] [ \fB-c\fR ] [ \fB-d \fIDISK\fB\fR ] [ \fB-D\fR ] [ \fB-e \fI1|3|-1\fB\fR ] [ \fB-E \fINUM\fB\fR ] [ \fB--full-dev-path\fR | \fB--file-dev-path\fR ] [ \fB-f\fR ] [ \fB-F\fR ] [ \fB-g\fR ] [ \fB-i \fINAME\fB\fR ] [ \fB-l \fINAME\fB\fR ] [ \fB-L \fILABEL\fB\fR ] [ \fB-m \fIt|f\fB\fR ] [ \fB-M \fIX\fB\fR ] [ \fB-n \fIXXXX\fB\fR ] [ \fB-N\fR ] [ \fB-o \fIXXXX\fB,\fIYYYY\fB,\fIZZZZ\fB\fR\fI ...\fR ] [ \fB-O\fR ] [ \fB-p \fIPART\fB\fR ] [ \fB-q\fR ] [ \fB-r\fR | \fB-y\fR ] [ \fB-t \fIseconds\fB\fR ] [ \fB-T\fR ] [ \fB-u\fR ] [ \fB-v\fR ] [ \fB-V\fR ] [ \fB-w\fR ] [ \fB-@ \fIfile\fB\fR ]
+
+.SH "描述"
+.PP
+\fBefibootmgr\fR 是一个用户态应用程序，用于修改 UEFI 引导
+管理器。它可以创建和删除引导项、更改引导顺序、更改下一次
+运行的引导选项等等。
+.PP
+有关 UEFI 引导管理器的详细信息，请参见 UEFI 规范 v1.02
+或更高版本，可从以下地址获取：http://www.uefi.org
+.sp
+.RS
+.B "注意:"
+efibootmgr 要求内核支持通过
+\fI/sys/firmware/efi/vars\fR 或 \fI/sys/firmware/efi/efivars/\fR
+访问 EFI 非易失性变量。
+.RE
+.SH "选项"
+.PP
+以下是 efibootmgr 所接受的选项列表：
+.TP
+\fB-a | --active\fR
+将 bootnum 设为活动状态。
+.TP
+\fB-A | --inactive\fR
+将 bootnum 设为非活动状态。
+.TP
+\fB-b | --bootnum \fIXXXX\fB\fR
+修改 Boot\fIXXXX\fR（十六进制）。
+.TP
+\fB-B | --delete-bootnum\fR
+删除 bootnum。
+.TP
+\fB-c | --create\fR
+创建新的变量 bootnum 并加入 bootorder。
+.TP
+\fB-C | --create-only\fR
+创建新的变量 bootnum，但不加入 bootorder。
+.TP
+\fB-d | --disk \fIDISK\fB\fR
+包含引导加载器的磁盘（默认为 \fI/dev/sda\fR）。
+.TP
+\fB-D | --remove-dups\fR
+从 BootOrder 中移除重复的条目。
+.TP
+\fB-e | --edd \fI1|3\fB\fR
+强制生成 EDD 1.0 或 3.0 变量。
+
+如果使用的是非常老的系统，它通过 UEFI 引导，但存储设备仍
+需要 legacy CSM（BIOS）设备驱动，请将 \fB-e 1\fR 与
+\fB-E\fR 一起使用。
+
+\fB-e 3\fR 现已废弃，仅是 \fB--full-dev-path\fR 的别名。
+.TP
+\fB-E | --edd-device \fINUM\fB\fR
+EDD 1.0 设备号（默认为 0x80）。参见 \fB--edd\fR。
+.TP
+\fB--full-dev-path\fR
+强制在创建引导项时使用完整的 UEFI 设备路径，从当前平台的
+PCIe 根（或同等设备）开始。默认使用基于硬盘的 HD()
+缩写路径。
+
+除非系统固件无法使用缩写的 HD() 设备路径从你的设备引导
+启动，否则不应需要使用该选项。
+
+请注意，如果不知道系统设备根是什么、指定设备如何连接到它，
+以及如何编码其中任何一项，强制使用完整路径将会失败。
+.TP
+\fB--file-dev-path\fR
+强制在创建引导项时使用缩写的 UEFI 设备路径，其起始部分是
+路径中的 File()。默认使用基于硬盘的 HD() 缩写路径。
+.TP
+\fB-f | --reconnect \fR
+在驱动程序加载后重新连接设备。仅适用于驱动程序条目。
+.TP
+\fB-F | --do-not-reconnect \fR
+在驱动程序加载后不重新连接设备。仅适用于驱动程序条目。
+.TP
+\fB-g | --gpt\fR
+强制将 PMBR 无效的磁盘视为 GPT。
+.TP
+\fB-i | --iface \fINAME\fB\fR
+为指定名称的接口创建网络引导条目。
+.TP
+\fB-k | --keep \fINAME\fB\fR
+调整顺序时保留原有条目。
+.TP
+\fB-l | --loader \fINAME\fB\fR
+指定引导加载器（默认为
+\fI\\EFI\\ubuntu\\grub.efi\fR）。
+.TP
+\fB-L | --label \fILABEL\fB\fR
+引导管理器显示的标签（默认为 "Linux"）。
+.TP
+\fB-m | --mirror-below-4G \fIt|f\fB\fR
+若要镜像 4GB 以下的内存，设置为 t。
+.TP
+\fB-M | --mirror-above-4G \fIX\fB\fR
+镜像 4GB 以上内存的 X 百分比，接受最多 2 位小数的
+浮点数值。
+.TP
+\fB-n | --bootnext \fIXXXX\fB\fR
+将 BootNext 设为 XXXX（十六进制）。
+.TP
+\fB-N | --delete-bootnext\fR
+删除 BootNext。
+.TP
+\fB-o | --bootorder \fIXXXX\fB,\fIYYYY\fB,\fIZZZZ\fB\fR
+显式设置 BootOrder（十六进制）。只要对应已有的 Boot####
+变量，0 到 FFFF 之间的任何值都可以接受，不必补零。
+.TP
+\fB-O | --delete-bootorder\fR
+删除 BootOrder。
+.TP
+\fB-p | --part \fIPART\fB\fR
+包含引导加载器的分区号（默认为 1）。
+.TP
+\fB-q | --quiet\fR
+安静模式 —— 抑制输出。
+.TP
+\fB-r | --driver\fR
+操作 Driver#### 变量而不是 Boot#### 变量。
+.TP
+\fB-t | --timeout \fIseconds\fB\fR
+引导管理器的超时时间，单位为\fIseconds\fR\&。
+.TP
+\fB-T | --delete-timeout\fR
+删除 Timeout 变量。
+.TP
+\fB-u | --unicode | --UCS-2 \fR
+将额外的命令行参数按 UCS-2 处理（默认为 ASCII）。
+.TP
+\fB-v | --verbose\fR
+详细模式 —— 打印额外信息。
+.TP
+\fB-V | --version\fR
+仅打印版本字符串并退出。
+.TP
+\fB-w | --write-signature\fR
+在需要时向 MBR 写入唯一签名。
+.TP
+\fB-y | --sysprep\fR
+操作 SysPrep#### 变量而不是 Boot#### 变量。
+.TP
+\fB-@ | --append-binary-args \fR
+从文件中追加额外的变量参数（使用 - 表示从标准输入
+读取）。文件中的数据会原样作为命令行参数追加到引导
+加载器命令之后，不做任何修改，因此你可以传入所需的任何
+二进制或文本数据。
+.SH "示例"
+\fR
+.SS "显示当前设置（必须是 root）："
+\fR
+.nf
+.B
+[root@localhost ~]# efibootmgr
+BootCurrent: 0004
+BootNext: 0003
+BootOrder: 0004,0000,0001,0002,0003
+Timeout: 30 seconds
+Boot0000* Diskette Drive(device:0)
+Boot0001* CD-ROM Drive(device:FF)
+Boot0002* Hard Drive(Device:80)/HD(Part1,Sig00112233)
+Boot0003* PXE Boot: MAC(00D0B7C15D91)
+Boot0004* Linux
+.fi
+.PP
+以上每一项都是引导变量，其定义如下：
+.RS
+.TP 0.2i
+\(bu
+BootCurrent —— 用于启动当前正在运行系统的引导项
+.TP 0.2i
+\(bu
+BootOrder —— 在引导管理器中显示的引导顺序。
+引导管理器会尝试引导该列表中第一个活动条目。
+若不成功，则尝试下一个条目，依此类推。
+.TP 0.2i
+\(bu
+BootNext —— 下次引导时计划运行的引导项。
+它只在一次引导中优先于 BootOrder，并在首次使用后由
+引导管理器删除。这样你可以在不修改 BootOrder 的情况下
+改变下次引导的行为。
+.TP 0.2i
+\(bu
+Timeout —— 从引导管理器出现在屏幕上，到它自动从
+BootNext 或 BootOrder 中选择启动值之间的时间，单位为秒。
+.TP 0.2i
+\(bu
+五个引导条目（0000 - 0004），以及活动/非活动标志
+（* 表示活动）和屏幕上显示的名称。
+.RE
+.SS "创建新的引导选项"
+操作系统安装程序会调用 \fBefibootmgr -c\fR\&。
+这假定 \fI/dev/sda1\fR 是你的 EFI 系统分区，并且挂载在
+\fI/boot/efi\fR\&。这会创建一个名为 "Linux" 的新引导
+选项，并把它放在引导顺序列表的最前面。可以传入选项来
+修改默认行为。默认的操作系统加载器是
+\fI\\EFI\\ubuntu\\grub.efi\fR\&。
+.SS "更改引导顺序"
+假设配置与第一个示例相同，可以调用
+\fBefibootmgr -o 3,4\fR，指定先进行 PXE 引导，然后是
+Linux 引导。
+.SS "仅更改下次引导的引导顺序"
+假设配置与第一个示例相同，可以调用
+\fBefibootmgr -n 4\fR，指定下次引导时使用 Linux 条目。
+.SS "删除引导选项"
+假设配置与第一个示例相同，可以调用
+\fBefibootmgr -b 4 -B\fR 删除第 4 项，并把它从
+BootOrder 中移除。
+.SS "创建网络引导条目"
+系统管理员希望创建一个网络引导选项。创建该引导条目的
+命令为：
+\fBefibootmgr -c -i eth0 -L netboot [ -l '\\filename.efi' ]\fR
+.SH "缺陷"
+.PP
+任何缺陷、功能需求、补丁等，请提交给 Red Hat 引导加载器
+团队：https://github.com/rhboot/efibootmgr \&。
+.SH "作者"
+.PP
+本 man 页由 dann frazier <dannf@debian.org> 为
+Debian GNU/Linux 操作系统生成，并由 Robert Bisewski
+<contact@ibiscybernetics.com> 更新，其他人也可以使用。
+.PP
+此后它又被 Robbie Harwood <rharwood@redhat.com> 为
+efibootmgr 项目修改过。
