@@ -1,0 +1,186 @@
+'\" t
+.ll 140
+.\"     Title: zramctl
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "ZRAMCTL" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+zramctl \- 建立并控制 zram 设备
+.SH "概述"
+.sp
+获取信息：
+.RS 4
+\fBzramctl\fP [选项]
+.RE
+.sp
+复位 zram：
+.RS 4
+\fBzramctl\fP \fB\-r\fP \fIzram设备\fP...
+.RE
+.sp
+打印第一个未使用的 zram 设备的名称：
+.RS 4
+\fBzramctl\fP \fB\-f\fP
+.RE
+.sp
+建立 zram 设备：
+.RS 4
+\fBzramctl\fP [\fB\-f\fP | \fIzram设备\fP] [\fB\-s\fP \fI大小\fP]
+[\fB\-t\fP \fI数量\fP] [\fB\-a\fP \fI算法\fP]
+.RE
+.SH "描述"
+.sp
+\fBzramctl\fP 用来快速设置 zram 设备的参数、复位 zram 设备，
+以及查询已用 zram 设备的状态。
+.sp
+若未给出任何选项，则显示所有大小非零的 zram 设备。
+.sp
+注意命令行指定的 \fIzram设备\fP 节点必须已经存在。
+只有在指定 \fB\-\-find\fP 选项时，\fBzramctl\fP 才会创建新的
+\fI/dev/zram<N>\fP 节点。系统启动后 \fI/dev/zram<N>\fP 节点尚未创建的情形
+是可能（而且常见）的。
+.SH "选项"
+.sp
+\fB\-a\fP, \fB\-\-algorithm lzo\fP|\fBlz4\fP|\fBlz4hc\fP|\fBdeflate\fP|\fB842\fP|\fBzstd\fP
+.RS 4
+设置用于压缩 zram 设备中数据的压缩算法。
+.sp
+\fB受支持算法的列表可能不准确\fP，因为它取决于当前的内核配置。
+可用命令“cat /sys/block/zram0/comp_algorithm”取得基本概览；
+但请注意，这个列表也可能不完整。
+这是因为 ZRAM 使用 Crypto API，若某些算法被编译成模块，就无法把它们全部枚举出来。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-find\fP
+.RS 4
+查找第一个未使用的 zram 设备。若同时给出 \fB\-\-size\fP 参数，则初始化该设备。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-noheadings\fP
+.RS 4
+状态输出中不打印表头行。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-output\fP \fI列表\fP
+.RS 4
+定义状态输出要使用的列。若未指定输出布置，则使用默认列集。
+用 \fB\-\-help\fP 可取得全部受支持的列。
+.sp
+若以 \fB+\fP\fI列表\fP 的形式指定 \fI列表\fP
+（例如 \fBzramctl \-o+COMP\-RATIO\fP），则会在默认列列表之后追加这些列。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-algorithm\-params\fP
+.RS 4
+设置算法参数，例如 \fBlevel=9 dict=/etc/dictionary\fP
+可设置压缩级别与预训练词典。参数因算法而异。
+.RE
+.sp
+\fB\-\-output\-all\fP
+.RS 4
+输出所有可用列。
+.RE
+.sp
+\fB\-\-raw\fP
+.RS 4
+状态输出使用原始格式。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-reset\fP
+.RS 4
+复位指定 zram 设备的选项。只有复位之后才能更改 zram 设备的设置。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-size\fP \fI大小\fP
+.RS 4
+创建一个指定 \fI大小\fP 的 zram 设备。zram 设备按内存页对齐；
+若所请求的 \fI大小\fP 不是页大小的整数倍，则会向上取整到下一个整数倍。
+除非另行说明，\fI大小\fP 参数的单位是字节。
+.sp
+\fI大小\fP 参数后可跟倍乘后缀 KiB（=1024）、MiB（=1024*1024），
+以及 GiB、TiB、PiB、EiB、ZiB、YiB，依此类推
+（“iB”可省略，例如“K”与“KiB”含义相同）；
+也可跟后缀 KB（=1000）、MB（=1000*1000），
+以及 GB、TB、PB、EB、ZB、YB，依此类推。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-streams\fP \fI数量\fP
+.RS 4
+设置该设备可用的最大压缩流数量。
+对 4.6 之前的内核，默认为使用所有 CPU 且只用一条流。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "退出状态"
+.sp
+\fBzramctl\fP 成功时返回 0，失败时返回非零值。
+.SH "文件"
+.sp
+\fI/dev/zram[0..N]\fP
+.RS 4
+zram 块设备
+.RE
+.SH "示例"
+.sp
+下列命令建立一个大小为 1 GiB 的 zram 设备，并将它用作交换设备。
+.sp
+.if n .RS 4
+.nf
+.fam C
+ # zramctl \-\-find \-\-size 1024M
+ /dev/zram0
+ # mkswap /dev/zram0
+ # swapon /dev/zram0
+ ...
+ # swapoff /dev/zram0
+ # zramctl \-\-reset /dev/zram0
+.fam
+.fi
+.if n .RE
+.SH "作者"
+.sp
+.MTO "nefelim4ag\(atgmail.com" "Timofey Titovets" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+.URL "https://docs.kernel.org/admin\-guide/blockdev/zram.html" "Linux 内核文档" ""
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBzramctl\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
