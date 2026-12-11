@@ -1,0 +1,889 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH RESOLVECTL 9 "2026-12-11" "systemd 259.9" "系统管理命令"
+.nh
+.ad l
+.SH "名称"
+resolvectl, resolvconf \- 解析域名、IPv4 与 IPv6 地址、DNS 资源记录及服务；检视并重新配置 DNS 解析器
+.SH "概要"
+.HP \w'\fBresolvectl\fR\ 'u
+\fBresolvectl\fR [OPTIONS...] {COMMAND} [NAME...]
+.SH "描述"
+.PP
+\fBresolvectl\fR
+可用于借助
+\fBsystemd-resolved.service\fR(8)
+解析器服务解析域名、IPv4 与 IPv6 地址、DNS 资源记录及服务。
+默认情况下，指定的参数列表将按主机名解析，取得其 IPv4 与 IPv6 地址。
+若所指定的参数格式为 IPv4 或 IPv6 地址，则执行反向操作，
+为指定地址取得主机名。
+.PP
+程序的输出包含关于查询所用协议以及在哪个网络接口上发现数据的信息。
+它还包含关于这些信息能否被认证的信息。
+凡本地 DNSSEC 验证成功的数据均视为已认证。
+此外，所有来自本地可信来源的数据也会被报告为已认证，
+包括本地主机名的解析、
+"localhost"
+主机名，以及
+/etc/hosts
+中的全部数据。
+.SH "命令"
+.PP
+\fBquery\fR \fIHOSTNAME|ADDRESS\fR\&...
+.RS 4
+解析域名以及 IPv4 与 IPv6 地址。与
+\fB\-\-type=\fR
+或
+\fB\-\-class=\fR
+（见下文）一起使用时，可解析低层 DNS 资源记录。
+.sp
+若指定的是单标签域名，则按配置的搜索域进行查找——除非指定了
+\fB\-\-search=no\fR
+或
+\fB\-\-type=\fR/\fB\-\-class=\fR，
+这两者都会关闭该逻辑。
+.sp
+若指定的是国际化域名，则在通过传统 DNS 解析时会按 IDNA 规则自动转换，
+但通过 MulticastDNS 或 LLMNR 查询时则不会。
+若使用
+\fB\-\-type=\fR/\fB\-\-class=\fR，
+则关闭 IDNA 转换，域名按原样处理。
+.sp
+若与
+\fB\-\-json=\fR
+（仅在配合
+\fB\-\-type=\fR
+时受支持）组合使用，将以 JSON 对象输出资源记录数据。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBservice\fR [[\fINAME\fR] \fITYPE\fR] \fIDOMAIN\fR
+.RS 4
+根据指定的参数列表解析
+\m[blue]\fBRFC 6763 DNS\-SD\fR\m[]\&\s-2\u[1]\d\s+2
+与
+\m[blue]\fBRFC 2782 SRV\fR\m[]\&\s-2\u[2]\d\s+2
+服务。
+若传入三个参数，则第一个假定为 DNS-SD 服务名，第二个为
+\fBSRV\fR
+服务类型，第三个为要搜索的域。
+这种情况下将执行完整的 DNS-SD 风格的
+\fBSRV\fR
+与
+\fBTXT\fR
+查询。
+若只指定两个参数，则第一个假定为
+\fBSRV\fR
+服务类型，第二个为要查找的域。
+这种情况下不会请求
+\fBTXT\fR
+资源记录。
+最后，若只指定一个参数，则假定它是已带
+\fBSRV\fR
+类型前缀的域名，并执行
+\fBSRV\fR
+查询（不查询
+\fBTXT\fR）。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBopenpgp\fR \fIEMAIL@DOMAIN\fR\&...
+.RS 4
+查询以
+\fBOPENPGPKEY\fR
+资源记录存储的 PGP 密钥，参见
+\m[blue]\fBRFC 7929\fR\m[]\&\s-2\u[3]\d\s+2。
+指定的电子邮件地址会被转换为相应的 DNS 域名，
+并打印出所有
+\fBOPENPGPKEY\fR
+密钥。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBtlsa\fR [\fIFAMILY\fR] \fIDOMAIN\fR[:\fIPORT\fR]\&...
+.RS 4
+查询以
+\fBTLSA\fR
+资源记录存储的 TLS 公钥，参见
+\m[blue]\fBRFC 6698\fR\m[]\&\s-2\u[4]\d\s+2。
+对每个以端口与协议族为前缀的指定名称
+（"_\fIport\fR\&._\fIfamily\fR\&.\fIdomain\fR"）
+分别执行查询。
+端口号可以用冒号（":"）指定，否则默认使用
+\fB443\fR。
+协议族可以作为第一个参数指定，否则默认使用
+\fBtcp\fR。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBstatus\fR [\fILINK\fR\&...]
+.RS 4
+显示当前生效的全局及按链接划分的 DNS 设置。
+若未指定命令，则默认执行此命令。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBstatistics\fR
+.RS 4
+显示解析器的总体统计信息，包括 DNSSEC 是否启用并可用，
+以及解析与验证统计。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBreset\-statistics\fR
+.RS 4
+将
+\fBstatistics\fR
+中显示的统计计数器清零。该操作需要 root 权限。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBflush\-caches\fR
+.RS 4
+清空该服务在本地维护的所有 DNS 资源记录缓存。
+这大体等价于向
+\fBsystemd\-resolved\fR
+服务发送
+\fBSIGUSR2\fR。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBreset\-server\-features\fR
+.RS 4
+清空解析器学到的关于特定服务器的全部特性级别信息，
+并确保服务器特性探测逻辑在下一次查询请求时从头开始。
+这大体等价于向
+\fBsystemd\-resolved\fR
+服务发送
+\fBSIGRTMIN+1\fR。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBdns\fR [\fILINK\fR [\fISERVER\fR\&...]], \fBdomain\fR [\fILINK\fR [\fIDOMAIN\fR\&...]], \fBdefault\-route\fR [\fILINK\fR [\fIBOOL\fR\&...]], \fBllmnr\fR [\fILINK\fR [\fIMODE\fR]], \fBmdns\fR [\fILINK\fR [\fIMODE\fR]], \fBdnssec\fR [\fILINK\fR [\fIMODE\fR]], \fBdnsovertls\fR [\fILINK\fR [\fIMODE\fR]], \fBnta\fR [\fILINK\fR [\fIDOMAIN\fR\&...]]
+.RS 4
+获取/设置按接口划分的 DNS 配置。
+这些命令可用于为网络接口配置各种 DNS 设置。
+它们也可用于把通过外部方式确定的按接口 DNS 配置告知
+\fBsystemd\-resolved\fR
+或
+\fBsystemd\-networkd\fR。
+\fBdns\fR
+命令要求给出要使用的 DNS 服务器的 IPv4 或 IPv6 地址。
+每个地址可选地带有以
+":" 分隔的端口号、以
+"%" 分隔的网络接口名或索引，
+以及以
+"#" 分隔的服务器名称指示（SNI）。
+当 IPv6 地址带端口号时，地址必须置于方括号中。
+即可接受的完整格式为
+"111\&.222\&.333\&.444:9953%ifname#example\&.com"
+（IPv4）与
+"[1111:2222::3333]:9953%ifname#example\&.com"
+（IPv6）。
+\fBdomain\fR
+命令要求给出有效的 DNS 域，可能以
+"~" 为前缀，并配置按接口的搜索域或仅路由域。
+\fBdefault\-route\fR
+命令要求给出布尔参数，
+用于配置该链接是否可作为 DNS 查询的默认路由，
+即是否适合用于那些没有其它链接显式配置的域的查询。
+\fBllmnr\fR、
+\fBmdns\fR、
+\fBdnssec\fR
+与
+\fBdnsovertls\fR
+命令可用于配置按接口的 LLMNR、MulticastDNS、DNSSEC
+与 DNSOverTLS 设置。
+最后，
+\fBnta\fR
+命令可用于配置附加的按接口 DNSSEC NTA 域。
+.sp
+命令
+\fBdns\fR、
+\fBdomain\fR
+与
+\fBnta\fR
+可接受一个空字符串参数以清空各自的取值列表。
+.sp
+关于这些设置、其可能的取值及其作用，参见
+\fBsystemd.network\fR(5)
+中的对应设置。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBrevert \fR\fB\fILINK\fR\fR
+.RS 4
+撤销按接口的 DNS 配置。
+若 DNS 配置被撤销，则所有按接口 DNS 设置都恢复为默认值，
+从而撤销
+\fBdns\fR、
+\fBdomain\fR、
+\fBdefault\-route\fR、
+\fBllmnr\fR、
+\fBmdns\fR、
+\fBdnssec\fR、
+\fBdnsovertls\fR、
+\fBnta\fR
+的所有效果。
+注意当网络接口消失时所有配置会自动丢失，
+这种情况下并不需要显式撤销。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBmonitor\fR
+.RS 4
+持续显示本地客户端的解析查询及其响应。
+每当本地查询完成时，会显示该查询的 DNS 资源查找键与资源记录。
+注意这只显示本地发出的查询，
+并不直接对应提交给所配置 DNS 服务器的 DNS 请求，
+也不直接对应 LLMNR 或 MulticastDNS 区域的查询，
+因为查找可能会由本地缓存作答，
+或者可能产生多个 DNS 事务（例如为验证 DNSSEC 信息）。
+若跟随了 CNAME/CNAME 重定向链，链上的每个元素都会单独显示一次查询。
+使用
+\fB\-\-json=\fR
+可启用 JSON 输出。
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fBshow\-cache\fR
+.RS 4
+按作用域显示当前缓存内容。使用
+\fB\-\-json=\fR
+可启用 JSON 输出。
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fBshow\-server\-state\fR
+.RS 4
+按 DNS 服务器显示详细的服务器状态信息。使用
+\fB\-\-json=\fR
+可启用 JSON 输出。
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fBlog\-level\fR [\fILEVEL\fR]
+.RS 4
+若未给出参数，则打印管理器当前的日志级别。
+若给出可选参数
+\fILEVEL\fR，
+则该命令把管理器的当前日志级别改为
+\fILEVEL\fR
+（接受与
+\fBsystemd\fR(1)
+中所述
+\fB\-\-log\-level=\fR
+相同的取值）。
+.sp
+Added in version 244\&.
+.RE
+.SH "选项"
+.PP
+\fB\-4\fR, \fB\-6\fR
+.RS 4
+默认情况下，解析主机名时同时获取 IPv4 与 IPv6 地址。
+指定
+\fB\-4\fR
+则只请求 IPv4 地址，指定
+\fB\-6\fR
+则只请求 IPv6 地址。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-i\fR \fIINTERFACE\fR, \fB\-\-interface=\fR\fB\fIINTERFACE\fR\fR
+.RS 4
+指定执行查询所用的网络接口。
+它既可以是数字接口索引，也可以是网络接口名字符串（例如
+"en0"）。
+注意若使用的是系统级 DNS 配置（在
+/etc/resolv\.conf
+或
+/etc/systemd/resolved\&.conf
+中配置）而非按链接配置，则该选项不起作用。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-p\fR \fIPROTOCOL\fR, \fB\-\-protocol=\fR\fB\fIPROTOCOL\fR\fR
+.RS 4
+指定查询所用的网络协议。可取下列值之一：
+"dns"
+（即传统单播 DNS）、
+"llmnr"
+（\m[blue]\fBLink\-Local Multicast Name Resolution\fR\m[]\&\s-2\u[5]\d\s+2）、
+"llmnr\-ipv4"、
+"llmnr\-ipv6"
+（通过所指示的底层 IP 协议使用 LLMNR）、
+"mdns"
+（\m[blue]\fBMulticast DNS\fR\m[]\&\s-2\u[6]\d\s+2）、
+"mdns\-ipv4"、
+"mdns\-ipv6"
+（通过所指示的底层 IP 协议使用 MDNS）。
+默认情况下，查找通过所有适合该查找的协议进行。
+若使用该选项，则限定可使用的协议集合。
+多次使用该选项可同时启用通过多个协议解析。
+设置
+"llmnr"
+等同于分别以
+"llmnr\-ipv4"
+和
+"llmnr\-ipv6"
+各指定一次该开关。
+注意该选项并不强制服务使用所指定的协议来解析，
+因为那可能需要合适的网络接口与配置。
+特殊取值
+"help"
+可用于列出已知取值。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-t\fR \fITYPE\fR, \fB\-\-type=\fR\fB\fITYPE\fR\fR, \fB\-c\fR \fICLASS\fR, \fB\-\-class=\fR\fB\fICLASS\fR\fR
+.RS 4
+与
+\fBquery\fR
+命令一起使用时，指定要查找的 DNS 资源记录类型（例如
+\fBA\fR、
+\fBAAAA\fR、
+\fBMX\fR 等）与类别（例如
+\fBIN\fR、
+\fBANY\fR 等）。
+若使用这些选项，则请求与所指定类别和类型相匹配的 DNS 资源记录集。
+若只指定类型，则类别默认为
+\fBIN\fR。
+特殊取值
+"help"
+可用于列出已知取值。
+.sp
+不使用这些选项时，
+\fBresolvectl query\fR
+提供域名到地址、地址到域名的高层解析；
+使用这些选项时则提供低层 DNS 资源记录解析。
+使用这些选项会自动关闭搜索域逻辑，
+即所指定的域名必须是完全限定域名。
+此外，IDNA 内部域名转换也会被关闭，
+即国际域名应以
+"xn\-\-\&..."
+记法给出，
+除非希望通过 MulticastDNS/LLMNR 查询，
+此时应使用 UTF-8 字符。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-\-service\-address=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数。若为真（默认），则以
+\fB\-\-service\fR
+进行服务查询时，也会解析
+\fBSRV\fR
+资源记录中包含的主机名。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-\-service\-txt=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数。若为真（默认），则以
+\fB\-\-service\fR
+进行 DNS-SD 服务查询时，也会解析
+\fBTXT\fR
+服务元数据记录。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-\-cname=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数。若为真（默认），则跟随 DNS
+\fBCNAME\fR
+或
+\fBDNAME\fR
+重定向。
+否则若在解析过程中遇到 CNAME 或 DNAME 记录，则返回错误。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-\-validate=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数；与
+\fBquery\fR
+配合使用。
+若为真（默认），则照常进行 DNSSEC 验证——条件是网络以及
+systemd\-resolved\.service
+整体启用了 DNSSEC。
+若为假，则无论网络中或服务中是否启用，都对本次特定查询禁用 DNSSEC 验证。
+注意将该选项设为真并不会在未启用 DNSSEC 的系统/网络上强制开启 DNSSEC 验证。
+该选项只适合关闭原本已启用的验证，不适合开启原本已禁用的验证。
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-synthesize=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数；与
+\fBquery\fR
+配合使用。
+若为真（默认），则在本机解析选定的域，其中包括
+"localhost"、
+"_gateway"、
+"_outbound"、
+"_localdnsstub"
+与
+"_localdnsproxy"，
+或来自
+/etc/hosts
+的条目。
+若为假，则这些域不在本地解析，
+或者失败（对于
+"localhost"、
+"_gateway"
+或
+"_outbound"
+之类），或者通过常规 DNS/mDNS/LLMNR 查询发往网络（对于
+/etc/hosts
+条目）。
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-cache=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数；与
+\fBquery\fR
+配合使用。
+若为真（默认），则查找使用本地 DNS 资源记录缓存。
+若为假，则查找会发往网络，无论本地缓存中是否已有相应内容。
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-zone=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数；与
+\fBquery\fR
+配合使用。
+若为真（默认），则在本地注册了 LLMNR 或 mDNS 资源记录时，
+由这些记录回答查找。
+若为假，则查找请求不考虑本地注册的 LLMNR/mDNS 记录。
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-trust\-anchor=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数；与
+\fBquery\fR
+配合使用。
+若为真（默认），则尽可能由本地 DNSSEC 信任锚回答对 DS 与 DNSKEY 的查找。
+若为假，则查找请求不考虑本地信任库。
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-network=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数；与
+\fBquery\fR
+配合使用。
+若为真（默认），则当查找无法在本地合成、
+或无法由本地缓存、区域或信任锚（见上文）回答时，
+通过 DNS、LLMNR 或 mDNS 网络请求作答。
+若为假，则该请求不会从网络获得回答，
+因此若上述来源均无法回答则查找失败。
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-search=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数。
+若为真（默认），则任何指定的单标签主机名都会在搜索域列表
+（若其非空）中配置的域里查找。
+否则禁用搜索域逻辑。
+注意若使用了
+\fB\-\-type=\fR
+（见上文），该选项不起作用，
+此时搜索域逻辑无条件关闭。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-\-raw\fR[=payload|packet]
+.RS 4
+以二进制数据转储应答记录。
+若没有参数或参数为
+"payload"，则导出资源记录数据的载荷，
+即不是完整的 "RDATA"，而只是主要内容。
+若参数为
+"packet"，则以线格式转储整个资源记录，
+前置一个以小端 64 位整数表示的长度。
+该格式允许转储多条记录并被无歧义地解析。
+.sp
+注意
+"payload"
+仅支持一小部分资源记录类型：
+SSHFP、TLSA、OPENPGPKEY（仅转储密钥材料）；
+以及 A、AAAA（转储地址数据）。
+.sp
+该选项只能与
+\fB\-\-type=\fR
+或 RFC 4501 的
+"dns:"
+URI 一起使用，两者都执行 DNS 资源记录查找。
+它不能与常规主机名或地址查找组合使用。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-\-legend=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数。若为真（默认），则显示列标题
+以及关于查询响应的元信息。
+否则抑制该输出。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-\-stale\-data=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数；与
+\fBquery\fR
+配合使用。
+若为真（默认），则尽可能使用过期数据（已过期的资源记录）回答查找。
+若为假，则查找请求不考虑过期数据。
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-\-relax\-single\-label=\fR\fB\fIBOOL\fR\fR
+.RS 4
+接受一个布尔参数；与
+\fBquery\fR
+配合使用。
+若为真，则放宽关于单标签名称路由的规则。默认为假。
+默认情况下，单标签名称的查找被假定为指向本机主机，
+应通过 LLMNR 等本地解析方式或通过搜索域限定来解析，
+而不会原样路由到上游服务器。
+若启用该选项，则这些规则被禁用，查询仍会路由到上游。
+另请参见
+\fBresolved.conf\fR(5)
+中的
+\fIResolveUnicastSingleLabel=\fR
+选项，它提供控制该行为的系统级选项。
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+对特权操作不向用户询问认证信息。
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出。可取
+"short"
+（尽可能短的输出，不含多余空白或换行）、
+"pretty"
+（同内容的带缩进与换行的美化版本）或
+"off"
+（关闭 JSON 输出，默认值）。
+.RE
+.PP
+\fB\-j\fR
+.RS 4
+若在终端上运行则等价于
+\fB\-\-json=pretty\fR，
+否则等价于
+\fB\-\-json=short\fR。
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不将输出送入分页器。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助信息并退出。
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短版本信息并退出。
+.RE
+.SH "与 RESOLVCONF(8) 的兼容性"
+.PP
+\fBresolvectl\fR
+是一个多调用二进制文件。
+当以 "resolvconf" 名义调用时
+（一般通过创建同名符号链接指向
+\fBresolvectl\fR
+二进制文件实现），
+它会运行在受限的
+\fBresolvconf\fR(8)
+兼容模式下。
+它接受大致相同的参数，并把全部数据推送到
+\fBsystemd-resolved.service\fR(8)，
+这与
+\fBdns\fR
+和
+\fBdomain\fR
+命令的工作方式类似。
+注意
+\fBsystemd\-resolved\&.service\fR
+是唯一受支持的后端，这与其他该命令的实现不同。
+.PP
+只有当
+/etc/resolv\.conf
+是指向
+/run/systemd/resolve/resolv\.conf
+的符号链接而非静态文件时，
+才会用本命令添加的服务器更新
+/etc/resolv\.conf。
+关于
+/etc/resolv\.conf
+处理的讨论，参见
+\fBsystemd-resolved.service\fR(8)。
+.PP
+并非其他实现所支持的所有操作都被原生支持。具体而言：
+.PP
+\fB\-a\fR
+.RS 4
+向
+\fBsystemd\-resolved\fR
+注册按接口的 DNS 配置数据。
+只接受一个网络接口名作为命令行参数。
+从标准输入读取与
+\fBresolv.conf\fR(5)
+兼容的 DNS 配置数据。
+相关字段为
+"nameserver"
+与
+"domain"/"search"。
+该命令基本等同于以
+\fBdns\fR
+与
+\fBdomain\fR
+命令的组合调用
+\fBresolvectl\fR。
+若相关输入行语法无效，则命令失败，并保持既有的按接口配置不变。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-d\fR
+.RS 4
+从
+\fBsystemd\-resolved\fR
+注销按接口的 DNS 配置数据。
+该命令基本等同于调用
+\fBresolvectl revert\fR。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-f\fR
+.RS 4
+指定后，
+\fB\-a\fR
+与
+\fB\-d\fR
+不会因网络接口缺失而报错，
+在这种情况下静默地不执行任何操作。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-x\fR
+.RS 4
+这个 "exclusive"（独占）操作的开关只得到部分支持。
+它被映射为一个额外配置的搜索域
+"~\&."
+——即确保 DNS 流量优先路由到该接口上的 DNS 服务器，
+除非在其它接口上配置了其它更具体的域。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-p\fR
+.RS 4
+指定后，该接口将不会被用作默认路由。
+另请参见
+\fBsystemd-resolved.service\fR(8)
+中关于默认路由的说明。
+.sp
+Added in version 257\&.
+.RE
+.PP
+\fB\-m\fR
+.RS 4
+该开关不受支持，并被静默忽略。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-u\fR, \fB\-I\fR, \fB\-i\fR, \fB\-l\fR, \fB\-R\fR, \fB\-r\fR, \fB\-v\fR, \fB\-V\fR, \fB\-\-enable\-updates\fR, \fB\-\-disable\-updates\fR, \fB\-\-are\-updates\-enabled\fR
+.RS 4
+这些开关不受支持，使用时命令将失败。
+.sp
+Added in version 239\&.
+.RE
+.PP
+关于这些命令行选项的细节，参见
+\fBresolvconf\fR(8)。
+.SH "示例"
+.PP
+\fB示例\ &1.\ &获取 "www\&.0pointer\&.net" 域的地址（A 与 AAAA 资源记录）\fR
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ resolvectl query www\&.0pointer\&.net
+www\&.0pointer\&.net: 2a01:238:43ed:c300:10c3:bcf3:3266:da74
+                  85\&.214\&.157\&.71
+
+\-\- Information acquired via protocol DNS in 611\&.6ms\&.
+\-\- Data is authenticated: no
+.fi
+.if n \{\
+.RE
+\}
+.PP
+\fB示例\ &2.\ &获取 "85\&.214\&.157\&.71" IP 地址的域名（PTR 资源记录）\fR
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ resolvectl query 85\&.214\&.157\&.71
+85\&.214\&.157\&.71: gardel\&.0pointer\&.net
+
+\-\- Information acquired via protocol DNS in 1\&.2997s\&.
+\-\- Data is authenticated: no
+.fi
+.if n \{\
+.RE
+\}
+.PP
+\fB示例\ &3.\ &获取 "yahoo\&.com" 域的 MX 记录\fR
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ resolvectl \-\-legend=no \-t MX query yahoo\&.com
+yahoo\&.com\&. IN MX    1 mta7\&.am0\&.yahoodns\&.net
+yahoo\&.com\&. IN MX    1 mta6\&.am0\&.yahoodns\&.net
+yahoo\&.com\&. IN MX    1 mta5\&.am0\&.yahoodns\&.net
+.fi
+.if n \{\
+.RE
+\}
+.PP
+\fB示例\ &4.\ &解析一个 SRV 服务\fR
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ resolvectl service _xmpp\-server\&._tcp gmail\&.com
+_xmpp\-server\&._tcp/gmail\&.com: alt1\&.xmpp\-server\&.l\&.google\&.com:5269 [priority=20, weight=0]
+                             173\&.194\&.210\&.125
+                             alt4\&.xmpp\-server\&.l\&.google\&.com:5269 [priority=20, weight=0]
+                             173\&.194\&.65\&.125
+                             \&...
+.fi
+.if n \{\
+.RE
+\}
+.PP
+\fB示例\ &5.\ &获取一个 PGP 密钥（OPENPGP 资源记录）\fR
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ resolvectl openpgp zbyszek@fedoraproject\&.org
+d08ee310438ca124a6149ea5cc21b6313b390dce485576eff96f8722\&._openpgpkey\&.fedoraproject\&.org\&. IN OPENPGPKEY
+        mQINBFBHPMsBEACeInGYJCb+7TurKfb6wGyTottCDtiSJB310i37/6ZYoeIay/5soJjlMyf
+        MFQ9T2XNT/0LM6gTa0MpC1st9LnzYTMsT6tzRly1D1UbVI6xw0g0vE5y2Cjk3xUwAynCsSs
+        \&...
+.fi
+.if n \{\
+.RE
+\}
+.PP
+\fB示例\ &6.\ &获取一个 TLS 密钥（TLSA 资源记录）\fR
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ resolvectl tlsa tcp fedoraproject\&.org:443
+_443\&._tcp\&.fedoraproject\&.org IN TLSA 0 0 1 19400be5b7a31fb733917700789d2f0a2471c0c9d506c0e504c06c16d7cb17c0
+        \-\- Cert\&. usage: CA constraint
+        \-\- Selector: Full Certificate
+        \-\- Matching type: SHA\-256
+.fi
+.if n \{\
+.RE
+\}
+.PP
+"tcp"
+与
+":443"
+是可选的，可以省略。
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-resolved.service\fR(8), \fBsystemd.dnssd\fR(5), \fBsystemd-networkd.service\fR(8), \fBresolvconf\fR(8)
+.SH "备注"
+.IP " 1." 4
+RFC 6763 DNS-SD
+.RS 4
+\%https://tools.ietf.org/html/rfc6763
+.RE
+.IP " 2." 4
+RFC 2782 SRV
+.RS 4
+\%https://tools.ietf.org/html/rfc2782
+.RE
+.IP " 3." 4
+RFC 7929
+.RS 4
+\%https://tools.ietf.org/html/rfc7929
+.RE
+.IP " 4." 4
+RFC 6698
+.RS 4
+\%https://tools.ietf.org/html/rfc6698
+.RE
+.IP " 5." 4
+Link-Local Multicast Name Resolution
+.RS 4
+\%https://tools.ietf.org/html/rfc4795
+.RE
+.IP " 6." 4
+Multicast DNS
+.RS 4
+\%https://www.ietf.org/rfc/rfc6762.txt
+.RE

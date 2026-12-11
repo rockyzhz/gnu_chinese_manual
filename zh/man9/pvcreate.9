@@ -1,0 +1,448 @@
+.ll 140
+.TH "PVCREATE" "9" "2026年12月" "LVM TOOLS 2.03.31" "系统管理命令"
+.SH "名称"
+\fBpvcreate\fR \- 初始化供 LVM 使用的物理卷
+.SH "概述"
+\fBpvcreate\fR \fIposition_args\fR
+.br
+[ \fIoption_args\fR ]
+.SH "描述"
+\fBpvcreate\fR 在某个设备上初始化一个物理卷（Physical Volume，PV），
+使该设备被识别为属于 LVM。这样该 PV 即可用于卷组（Volume Group，VG）。
+命令会向设备写入 LVM 磁盘标签，并初始化 LVM 元数据区。
+PV 既可以放在整个设备上，也可以放在分区上。
+.P
+使用 \fBvgcreate\fR(8) 在该 PV 上创建新的 VG，或使用 \fBvgextend\fR(8)
+把该 PV 添加到已有的 VG。使用 \fBpvremove\fR(8) 从设备上移除 LVM 磁盘标签。
+.P
+force 选项可以在不询问确认的情况下创建 PV。重复给出 force 选项
+（\fB\-ff\fR）会强制创建 PV，覆盖通常用于阻止该操作的检查，
+例如该 PV 已经位于某个 VG 中时。
+.P
+.B 元数据的位置、大小与对齐
+.P
+LVM 磁盘标签从设备起始处之后 512 字节处开始，大小为 512 字节。
+.P
+LVM 元数据区从一个偏移量（相对于设备起始处）开始，该偏移量等于创建
+PV 的机器的页大小（通常为 4\~KiB）。元数据区包含一个 512 字节的头部，
+以及一个保存 VG 元数据文本副本的多 KiB 环形缓冲区。
+.P
+在默认设置下，存放 LV 数据的第一个物理区段（Physical Extent，PE）
+位于设备起始处之后 1\~MiB。该位置由 lvm.conf 中的
+\fBdefault_data_alignment\fR 控制，其默认值为 1（MiB）。
+pe_start 将是该 MiB 数的整数倍。可以用下列命令检查该位置：
+.br
+.B pvs \-o pe_start
+.I PV
+.P
+LVM 元数据区的大小是元数据区起点到第一个 PE 之间的空间。
+当元数据从 4\~KiB 处开始而第一个 PE 位于 1024\~KiB 处时，
+元数据区大小为 1020\~KiB。可以用下列命令检查：
+.br
+.B pvs \-o mda_size
+.I PV
+.P
+mda_size 在 pvcreate 之后无法增大，因此如果需要更大的元数据，
+必须在 pvcreate 期间设定。两份 VG 元数据副本必须始终能放进元数据区，
+所以 VG 元数据的最大大小约为 mda_size 的一半。可以用下列命令检查：
+.br
+.B vgs \-o mda_free
+.I VG
+.P
+可以用 \-\-metadatasize 设置更大的元数据区。所得的 mda_size 可能比
+所指定的值更大，这是因为 default_data_alignment 会把 pe_start 放在
+MiB 边界上，并且元数据区一直延伸到第一个 PE。当元数据从 4\~KiB 处开始
+且 default_data_alignment 为 1（MiB）时，设置 \-\-metadatasize 2048k
+会得到 3\~MiB 的 pe_start 和 3068\~KiB 的 mda_size。
+另外，设置 \-\-metadatasize 2044k 会得到位于 2\~MiB 的 pe_start
+和 2044\~KiB 的 mda_size。
+.P
+上述 pe_start 对齐方式可能依据 sysfs 中报告的 md 设备属性或设备
+i/o 属性被自动覆盖。这些自动调整可以通过 lvm.conf 中的
+md_chunk_alignment 和 data_alignment_offset_detection 设置来启用或禁用。
+.P
+要使用不同的 pe_start 对齐方式，请使用 \-\-dataalignment 选项。
+这种情况下通常也要使用 \-\-metadatasize 选项，因为元数据区大小同样
+决定 pe_start 的位置。同时使用这两个选项时，pe_start 的计算方式为：
+元数据区起点（页大小），加上指定的 \-\-metadatasize，
+再向上取整到下一个 \-\-dataalignment 的整数倍。
+当元数据从 4\~KiB 处开始、\-\-metadatasize 为 2048k、
+\-\-dataalignment 为 128k 时，pe_start 为 2176\~KiB，
+mda_size 为 2172\~KiB。pe_start 取 2176\~KiB，是因为它是能够提供
+至少 2048\~KiB 元数据空间的最近的 128\~KiB 偶数倍。
+使用这些选项时，务必检查最终的对齐结果和元数据大小。
+.P
+要平移已经对齐的 pe_start 值，请使用 \-\-dataalignmentoffset 选项。
+pe_start 对齐值按上述方式计算，然后再加上 \-\-dataalignmentoffset
+所指定的值，从而得到最终的 pe_start 值。
+.SH "用法"
+\fBpvcreate\fR \fIPV\fR ...
+.br
+.RS 4
+.na
+[ \fB\-f\fR|\fB\-\-force\fR ]
+.br
+[ \fB\-M\fR|\fB\-\-metadatatype\fR \fBlvm2\fR ]
+.br
+[ \fB\-u\fR|\fB\-\-uuid\fR \fIString\fR ]
+.br
+[ \fB\-Z\fR|\fB\-\-zero\fR \fBy\fR|\fBn\fR ]
+.br
+[    \fB\-\-dataalignment\fR \fISize\fR[k|UNIT] ]
+.br
+[    \fB\-\-dataalignmentoffset\fR \fISize\fR[k|UNIT] ]
+.br
+[    \fB\-\-bootloaderareasize\fR \fISize\fR[m|UNIT] ]
+.br
+[    \fB\-\-labelsector\fR \fINumber\fR ]
+.br
+[    \fB\-\-\fP[\fBpv\fP]\fBmetadatacopies\fP \fB0\fP|\fB1\fP|\fB2\fP ]
+.br
+[    \fB\-\-metadatasize\fR \fISize\fR[m|UNIT] ]
+.br
+[    \fB\-\-metadataignore\fR \fBy\fR|\fBn\fR ]
+.br
+[    \fB\-\-norestorefile\fR ]
+.br
+[    \fB\-\-setphysicalvolumesize\fR \fISize\fR[m|UNIT] ]
+.br
+[    \fB\-\-reportformat\fR \fBbasic\fR|\fBjson\fR|\fBjson_std\fR ]
+.br
+[    \fB\-\-restorefile\fR \fIString\fR ]
+.br
+[ COMMON_OPTIONS ]
+.ad
+.RE
+.P
+lvm 的通用选项：
+.
+.RS 4
+.na
+[ \fB\-d\fR|\fB\-\-debug\fR ]
+.br
+[ \fB\-h\fR|\fB\-\-help\fR ]
+.br
+[ \fB\-q\fR|\fB\-\-quiet\fR ]
+.br
+[ \fB\-t\fR|\fB\-\-test\fR ]
+.br
+[ \fB\-v\fR|\fB\-\-verbose\fR ]
+.br
+[ \fB\-y\fR|\fB\-\-yes\fR ]
+.br
+[    \fB\-\-commandprofile\fR \fIString\fR ]
+.br
+[    \fB\-\-config\fR \fIString\fR ]
+.br
+[    \fB\-\-devices\fR \fIPV\fR ]
+.br
+[    \fB\-\-devicesfile\fR \fIString\fR ]
+.br
+[    \fB\-\-driverloaded\fR \fBy\fR|\fBn\fR ]
+.br
+[    \fB\-\-journal\fR \fIString\fR ]
+.br
+[    \fB\-\-lockopt\fR \fIString\fR ]
+.br
+[    \fB\-\-longhelp\fR ]
+.br
+[    \fB\-\-nohints\fR ]
+.br
+[    \fB\-\-nolocking\fR ]
+.br
+[    \fB\-\-profile\fR \fIString\fR ]
+.br
+[    \fB\-\-version\fR ]
+.ad
+.RE
+.SH "选项"
+.TP
+\fB\-\-bootloaderareasize\fR \fISize\fR[m|UNIT]
+在 LVM 元数据区与第一个 PE 之间为引导加载器预留空间。
+引导加载器区域是留给引导加载器嵌入自身数据或元数据用的，LVM 不会使用它。
+该区域从第一个 PE 本应放置的位置开始。
+第一个 PE 会按引导加载器区域的大小向后移动，必要时还会再向后移动
+以符合数据对齐要求。
+引导加载器区域的起点始终是对齐的，另请参见 \-\-dataalignment
+和 \-\-dataalignmentoffset。由于对齐的要求，该区域可能比请求的大小更大，
+但绝不会小于请求的大小。
+要查看已有 PV 的引导加载器区域起点和大小，请使用
+pvs \-o +pv_ba_start,pv_ba_size。
+.TP
+\fB\-\-commandprofile\fR \fIString\fR
+用于命令配置的命令配置文件（profile）。
+有关 profile 的更多信息，请参见 \fBlvm.conf\fR(5)。
+.TP
+\fB\-\-config\fR \fIString\fR
+命令的配置设置。这些设置会覆盖 \fBlvm.conf\fR(5) 中的设置。
+String 参数使用与 \fBlvm.conf\fR(5) 相同的格式，也可以使用
+节/字段语法。
+有关配置的更多信息，请参见 \fBlvm.conf\fR(5)。
+.TP
+\fB\-\-dataalignment\fR \fISize\fR[k|UNIT]
+把 PV 数据区的起点与该数值的整数倍对齐。
+要查看已有 PV 的第一个物理区段（PE）的位置，请使用
+pvs \-o +pe_start。
+此外，它还可以按对齐偏移量平移，参见 \-\-dataalignmentoffset。
+创建 VG 时也应指定适当的 PE 大小。
+.TP
+\fB\-\-dataalignmentoffset\fR \fISize\fR[k|UNIT]
+把 PV 数据区的起点按该附加偏移量平移。
+.TP
+\fB\-d\fR|\fB\-\-debug\fR ...
+设置调试级别。重复 1 到 6 次可以增加发送到日志文件和/或 syslog
+（如果已配置）的消息详细程度。
+.TP
+\fB\-\-devices\fR \fIPV\fR
+限制该命令可见、可访问的设备。
+未列出的设备将表现为缺失。该选项可以重复使用，也可以接受以逗号分隔的
+设备列表。它会覆盖设备文件。
+.TP
+\fB\-\-devicesfile\fR \fIString\fR
+列出 LVM 应当使用的设备的文件。
+该文件必须存在于 \fI/etc/lvm/devices/\fP 中，并通过
+\fBlvmdevices\fR(8) 命令管理。
+它会覆盖 \fBlvm.conf\fR(5) 中的 \fBdevices/devicesfile\fR 和
+\fBdevices/use_devicesfile\fR 设置。
+.TP
+\fB\-\-driverloaded\fR \fBy\fR|\fBn\fR
+设为 no 时，命令将不尝试使用 device-mapper。
+用于测试和调试。
+.TP
+\fB\-f\fR|\fB\-\-force\fR ...
+覆盖各种检查、确认和保护机制。
+使用时请格外谨慎。
+.TP
+\fB\-h\fR|\fB\-\-help\fR
+显示帮助信息。
+.TP
+\fB\-\-journal\fR \fIString\fR
+把信息记录到 systemd 日志中。
+这些信息是在 lvm.conf 的 log/journal 设置所启用信息之外的补充。
+command：记录关于该命令的信息。
+output：记录命令的默认输出。
+debug：记录完整的命令调试信息。
+.TP
+\fB\-\-labelsector\fR \fINumber\fR
+默认情况下，PV 在其第二个扇区（扇区 1）中以 LVM2 标识符打标签。
+这允许你使用磁盘起始处附近的其他扇区（含 0 和 3 \- 参见源码中的
+LABEL_SCAN_SECTORS）。请谨慎使用。
+.TP
+\fB\-\-lockopt\fR \fIString\fR
+用于把特殊情形的选项传递给 lvmlockd。
+有关更多信息，请参见 \fBlvmlockd\fR(8)。
+.TP
+\fB\-\-longhelp\fR
+显示详细帮助信息。
+.TP
+\fB\-\-metadataignore\fR \fBy\fR|\fBn\fR
+指定 PV 的 metadataignore 属性。
+若为 yes，则忽略该 PV 上的元数据区，lvm 不会把元数据存储在 PV 的元数据区中。
+若为 no，则 lvm 会把元数据存储在该 PV 上。
+.TP
+\fB\-\-metadatasize\fR \fISize\fR[m|UNIT]
+每个 VG 元数据区所用的近似空间大小。
+该大小可能会被取整。
+.TP
+\fB\-M\fR|\fB\-\-metadatatype\fR \fBlvm2\fR
+指定要使用的磁盘上元数据类型。
+\fBlvm2\fR（或仅写 \fB2\fR）是当前的标准格式。
+\fBlvm1\fR（或仅写 \fB1\fR）已不再使用。
+.TP
+\fB\-\-nohints\fR
+不使用 hints 文件来定位 PV 的设备。不使用 hints 时，命令可能会读取更多
+设备以查找 PV。在适当的情况下，该命令仍会执行标准的 hint 文件失效处理。
+.TP
+\fB\-\-nolocking\fR
+禁用锁定。请谨慎使用，并发执行的命令可能产生错误结果。
+.TP
+\fB\-\-norestorefile\fR
+与 \-\-uuid 一起使用，可以在指定 uuid 的同时不必同时提供元数据备份。
+.TP
+\fB\-\-profile\fR \fIString\fR
+是 \-\-commandprofile 或 \-\-metadataprofile 的别名，取决于具体命令。
+.TP
+\fB\-\-\fP[\fBpv\fP]\fBmetadatacopies\fP \fB0\fP|\fB1\fP|\fB2\fP
+在 PV 上预留用于存放 VG 元数据的元数据区数量。
+当为 2 时，VG 元数据的一份副本存储在 PV 起始处，第二份副本存储在末尾。
+当为 1 时，VG 元数据的一份副本存储在 PV 起始处。
+当为 0 时，不在给定的 PV 上存储任何 VG 元数据副本。
+这对于包含许多 PV 的 VG 可能有用（但这会限制以后使用 vgsplit 的能力）。
+.TP
+\fB\-q\fR|\fB\-\-quiet\fR ...
+抑制输出和日志消息。会覆盖 \-\-debug 和 \-\-verbose。
+重复一次还可以把回答为 no 的提示也一并抑制。
+.TP
+\fB\-\-reportformat\fR \fBbasic\fR|\fBjson\fR|\fBjson_std\fR
+覆盖当前的报告输出格式，该格式在全局上由 \fBlvm.conf\fR(5) 中的
+report/output_format 设置定义。
+\fBbasic\fR 是带列和行的原始格式。
+如果一个命令产生多个报告，则每个报告前都会加上报告名称以便识别。
+\fBjson\fR 以 JSON 格式产生报告输出。
+\fBjson_std\fR 产生更符合 JSON 标准的 JSON 格式报告输出。
+有关更多信息，请参见 \fBlvmreport\fR(7)。
+.TP
+\fB\-\-restorefile\fR \fIString\fR
+与 \-\-uuid 一起使用，该选项读取（由 vgcfgbackup 生成的）文件，
+从中提取 PV 上数据的位置和大小，并确保程序生成的元数据与该文件的内容
+保持一致，即物理区段将位于相同位置，不会被新元数据覆盖。
+这提供了一种升级元数据格式或添加/删除元数据区的机制。请谨慎使用。
+.TP
+\fB\-\-setphysicalvolumesize\fR \fISize\fR[m|UNIT]
+覆盖自动检测到的 PV 大小。
+请谨慎使用，或在缩减设备的物理大小之前使用。
+.TP
+\fB\-t\fR|\fB\-\-test\fR
+以测试模式运行。命令不会更新元数据。
+其实现方式是禁用所有元数据写入，但仍向调用函数返回成功。
+如果在多阶段操作中某个工具依赖读取它认为已更改、实际却未更改的元数据，
+这可能导致不寻常的错误消息。
+.TP
+\fB\-u\fR|\fB\-\-uuid\fR \fIString\fR
+指定设备的 UUID。
+不使用该选项时，将生成一个随机 UUID。
+把 LVM 元数据备份恢复到替换设备之前需要此选项；参见 \fBvgcfgrestore\fR(8)。
+因此，除非同时使用 \-\-norestorefile，否则必须使用 \-\-restorefile。
+所有 PV 必须具有唯一的 UUID，若发现多个设备具有相同的 UUID，
+LVM 会阻止某些操作。
+有关更多信息，请参见 \fBvgimportclone\fR(8)。
+.TP
+\fB\-v\fR|\fB\-\-verbose\fR ...
+设置详细级别。重复 1 到 4 次可以增加发送到标准输出和标准错误的
+消息详细程度。
+.TP
+\fB\-\-version\fR
+显示版本信息。
+.TP
+\fB\-y\fR|\fB\-\-yes\fR
+不在交互方式下询问确认，而始终假定回答为 yes。
+使用时请格外谨慎。
+（若要自动回答 no，请参见 \-qq。）
+.TP
+\fB\-Z\fR|\fB\-\-zero\fR \fBy\fR|\fBn\fR
+控制是否擦除设备的前 4 个扇区（2048 字节）。
+除非指定了 \-\-restorefile 或 \-\-uuid 中的一个或两个，
+默认都会擦除这些扇区。
+.SH "变量"
+.TP
+.I PV
+物理卷名称，即 /dev 下的设备路径。
+对于管理物理区段的命令，PV 位置参数通常接受一个表示物理区段（PE）
+范围（或多个范围）的后缀。当省略第一个 PE 时，默认为从设备起始处开始；
+当省略最后一个 PE 时，默认为直到末尾。
+起始与结束范围（含两端）：
+\fIPV\fP[\fB:\fP\fIPE\fP\fB\-\fP\fIPE\fP]...
+起始与长度范围（从 0 开始计数）：
+\fIPV\fP[\fB:\fP\fIPE\fP\fB+\fP\fIPE\fP]...
+.TP
+.I String
+有关字符串内容的信息，请参见相应选项的说明。
+.TP
+.IR Size [UNIT]
+Size 是一个输入数值，可以带可选的单位。
+输入单位一律按二的幂处理，不区分大小写，例如 \&'k\&' 和 \&'K\&'
+都表示 1024。
+默认的输入单位由字母给出，后跟 |UNIT。
+UNIT 表示其他可能的输入单位：
+.BR b | B
+表示字节，
+.BR s | S
+表示 512 字节的扇区，
+.BR k | K
+表示 KiB，
+.BR m | M
+表示 MiB，
+.BR g | G
+表示 GiB，
+.BR t | T
+表示 TiB，
+.BR p | P
+表示 PiB，
+.BR e | E
+表示 EiB。
+（不要与输出控制 \-\-units 混淆，后者中大写字母表示 1000 的倍数。）
+.SH "环境变量"
+有关 lvm 所用环境变量的信息，请参见 \fBlvm\fR(8)。
+例如，通常可以用 LVM_VG_NAME 代替必需的 VG 参数。
+.SH "示例"
+初始化一个分区和一个完整设备。
+.br
+.B pvcreate /dev/sdc4 /dev/sde
+.P
+如果某设备是 4\ KiB 扇区驱动器并且对 Windows 分区方案做了补偿
+（扇区 7 是最低的对齐逻辑块，4\ KiB 扇区从 LBA \-1 开始，
+因此扇区 63 在 4\ KiB 边界上对齐），那么在初始化供 LVM 使用时
+需要手动考虑这一点。
+.br
+.B pvcreate \-\-dataalignmentoffset 7s /dev/sdb
+.SH "相关命令"
+.nh
+.na
+.BR lvm (8),
+.BR lvm.conf (5),
+.BR lvmconfig (8),
+.BR lvmdevices (8),
+.P
+.BR pvchange (8),
+.BR pvck (8),
+.BR pvcreate (8),
+.BR pvdisplay (8),
+.BR pvmove (8),
+.BR pvremove (8),
+.BR pvresize (8),
+.BR pvs (8),
+.BR pvscan (8),
+.P
+.BR vgcfgbackup (8),
+.BR vgcfgrestore (8),
+.BR vgchange (8),
+.BR vgck (8),
+.BR vgcreate (8),
+.BR vgconvert (8),
+.BR vgdisplay (8),
+.BR vgexport (8),
+.BR vgextend (8),
+.BR vgimport (8),
+.BR vgimportclone (8),
+.BR vgimportdevices (8),
+.BR vgmerge (8),
+.BR vgmknodes (8),
+.BR vgreduce (8),
+.BR vgremove (8),
+.BR vgrename (8),
+.BR vgs (8),
+.BR vgscan (8),
+.BR vgsplit (8),
+.P
+.BR lvcreate (8),
+.BR lvchange (8),
+.BR lvconvert (8),
+.BR lvdisplay (8),
+.BR lvextend (8),
+.BR lvreduce (8),
+.BR lvremove (8),
+.BR lvrename (8),
+.BR lvresize (8),
+.BR lvs (8),
+.BR lvscan (8),
+.P
+.BR lvm\-fullreport (8),
+.BR lvm\-lvpoll (8),
+.BR blkdeactivate (8),
+.BR lvmdump (8),
+.P
+.BR dmeventd (8),
+.BR lvmpolld (8),
+.BR lvmlockd (8),
+.BR lvmlockctl (8),
+.BR cmirrord (8),
+.BR lvmdbusd (8),
+.BR fsadm (8),
+.P
+.BR lvmsystemid (7),
+.BR lvmreport (7),
+.BR lvmcache (7),
+.BR lvmraid (7),
+.BR lvmthin (7),
+.BR lvmvdo (7),
+.BR lvmautoactivation (7)

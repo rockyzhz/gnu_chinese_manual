@@ -1,0 +1,1117 @@
+.ll 140
+." -*- nroff -*-
+." Copyright 1993, 1994, 1995 by Theodore Ts'o.  All Rights Reserved.
+." This file may be copied under the terms of the GNU Public License.
+."
+.TH "DEBUGFS" "9" "2025年1月" "E2fsprogs 1.47.2" "系统管理命令"
+.SH "名称"
+debugfs \- ext2/ext3/ext4 文件系统调试器
+.SH "概述"
+.sp
+.B debugfs
+[
+.B \-DVwcin
+]
+[
+.B \-b
+.I blocksize
+]
+[
+.B \-s
+.I superblock
+]
+[
+.B \-f
+.I cmd_file
+]
+[
+.B \-R
+.I request
+]
+[
+.B \-d
+.I data_source_device
+]
+[
+.B \-z
+.I undo_file
+]
+.I device
+.SH "描述"
+.sp
+.B debugfs
+程序是一个交互式的文件系统调试器。它可以用来检查并修改
+ext2、ext3 或 ext4 文件系统的状态。
+.sp
+.I device
+是一个块设备（例如
+.IR /dev/sdXX )，
+或者是一个包含该文件系统的文件。
+.SH "选项"
+.sp
+.B \-w
+.RS 4
+指定以读写模式打开文件系统。
+如果不指定该选项，文件系统将以只读模式打开。
+.RE
+.sp
+.B \-n
+.RS 4
+禁用元数据校验和验证。
+只有在您确信元数据本身是正确的、
+尽管 e2fsprogs 有所抱怨时，才应当使用该选项。
+.RE
+.sp
+.B \-c
+.RS 4
+指定以灾难模式打开文件系统，在该模式下不会预先读取 inode
+位图和块组位图。
+这对于损坏严重的文件系统可能有用，但也正因如此，
+灾难模式会强制文件系统以只读方式打开。
+.RE
+.sp
+.B \-i
+.RS 4
+指定
+.I device
+代表一个由
+.B e2image
+程序创建的 ext2 映像文件。
+由于 ext2 映像文件只包含超级块、块组描述符、块位图和 inode 位图以及
+inode 表，因此许多
+.B debugfs
+命令将无法正常工作。
+.sp
+.B 警告：
+此处没有任何安全检查机制，如果在未使用
+.I \-d
+选项指定
+.I data_source_device
+的情况下就尝试使用
+.IR ls "、" dump
+之类的命令，
+.B debugfs
+可能会以奇怪的方式失败。
+.sp
+.B debugfs
+是一个调试工具，它粗糙的棱角随处可见！
+.RE
+.sp
+.BI \-d " data_source_device"
+.RS 4
+与
+.I \-i
+选项一起使用，指定在读取 ext2 映像文件中不存在的块时
+应当使用
+.I data_source_device
+。
+这包括数据块、目录块和间接块。
+.RE
+.sp
+.BI \-b " blocksize"
+.RS 4
+强制使用给定的块大小（以字节为单位）来处理文件系统，
+而不自动探测正确的块大小。
+（该选项极少需要；它主要用于文件系统损坏得非常严重的情形。）
+.RE
+.sp
+.BI \-s " superblock"
+.RS 4
+使文件系统超级块从给定的块号读取，
+而不是使用主超级块（位于文件系统起始处偏移 1024 字节处）。
+如果指定了
+.I \-s
+选项，则必须同时通过
+.I \-b
+选项给出文件系统的块大小。
+（该选项极少需要；它主要用于文件系统损坏得非常严重的情形。）
+.RE
+.sp
+.BI \-f " cmd_file"
+.RS 4
+使
+.B debugfs
+从
+.I cmd_file
+中读入命令并执行它们。
+当
+.B debugfs
+执行完这些命令之后就会退出。
+.RE
+.sp
+.B \-D
+.RS 4
+使
+.B debugfs
+使用 Direct I/O 打开设备，绕过缓冲区高速缓存。
+请注意，某些 Linux 设备（尤其是本文写作时的 device mapper）
+并不支持 Direct I/O。
+.RE
+.sp
+.BI \-R " request"
+.RS 4
+使
+.B debugfs
+执行单条命令
+.I request
+然后退出。
+.RE
+.sp
+.B \-V
+.RS 4
+打印
+.B debugfs
+的版本号并退出。
+.RE
+.sp
+.BI \-z " undo_file"
+.RS 4
+在覆盖文件系统块之前，先把该块的旧内容写入 undo 文件。
+该 undo 文件可以与
+.BR e2undo (8)
+一起使用，以便在发生问题时恢复文件系统的旧内容。
+如果作为
+.I undo_file
+参数传入的是空字符串，
+则 undo 文件将被写入到由
+.I E2FSPROGS_UNDO_DIR
+环境变量指定的目录中，文件名为
+\fIdebugfs-\fIdevice\fR.e2undo\fR。
+.sp
+警告：undo 文件无法用于从断电或系统崩溃中恢复。
+.RE
+.SH "指定文件"
+.sp
+许多
+.B debugfs
+命令都带有一个
+.I filespec
+参数，用来指定当前由
+.BR debugfs
+打开的文件系统中的某个 inode
+（而不是路径名）。
+.I filespec
+参数可以用两种形式给出。
+第一种形式是用尖括号括起来的 inode 号，例如
+.IR <2> 。
+第二种形式是路径名；如果路径名以正斜杠
+(\(aq) 开头，则它被解释为相对于当前由
+.BR debugfs
+打开的文件系统的根目录。
+否则，该路径名被解释为相对于
+.BR debugfs
+所维护的当前工作目录。
+可以使用
+.B debugfs
+命令
+.I cd
+来修改当前工作目录。
+.SH "命令"
+.sp
+.B debugfs
+支持的命令列表如下。
+.sp
+.BI blocks " filespec"
+.RS 4
+把 inode
+.I filespec
+所使用的块打印到标准输出。
+.RE
+.sp
+.BI bmap " [ \-a ] filespec logical_block [physical_block]"
+.RS 4
+打印或设置 inode
+.I filespec
+中与逻辑块号
+.I logical_block
+相对应的物理块号。
+如果指定了
+.I \-a
+标志，则在必要时尝试分配一个块。
+.RE
+.sp
+.BI block_dump " &'[ \-x ] [\-f filespec] block_num"
+.RS 4
+把由
+.I block_num
+给出的文件系统块以十六进制和 ASCII 格式转储到控制台。
+如果指定了
+.I \-f
+选项，则该块号相对于给定
+.BR filespec 
+的起始位置计算。
+如果指定了
+.I \-x
+选项，则该块被解释为扩展属性块，
+并按扩展属性数据结构的格式打印出来。
+.RE
+.sp
+.BI cat " filespec"
+.RS 4
+把 inode
+.I filespec
+的内容转储到标准输出。
+.RE
+.sp
+.BI cd " filespec"
+.RS 4
+把当前工作目录切换为
+.IR filespec 。
+.RE
+.sp
+.BI chroot " filespec"
+.RS 4
+把根目录改为目录
+.IR filespec 。
+.RE
+.sp
+.BI close " [\-a]"
+.RS 4
+关闭当前打开的文件系统。
+如果指定了
+.I \-a
+选项，则把所有改动写入超级块和块组描述符的
+所有备份超级块，而不只是主超级块。
+.RE
+.sp
+.BI clri " filespec"
+.RS 4
+清除 inode
+.IR filespec 
+的内容。
+.RE
+.sp
+.BI copy_inode " source_inode destination_inode"
+.RS 4
+复制
+.I source_inode
+中的 inode 结构内容，并用其覆盖
+.I destination_inode
+处的 inode 结构。
+.RE
+.sp
+.BI dirsearch " filespec filename"
+.RS 4
+在目录
+.I filespec
+中搜索
+.IR filename 。
+.RE
+.sp
+.BI dirty " [\-clean]"
+.RS 4
+把文件系统标记为脏，这样退出时超级块会被写出。
+此外还会清除超级块的 valid 标志；如果指定了
+.I \-clean
+则相反，置起该标志。
+.RE
+.sp
+.BI dump " [\-p] filespec out_file"
+.RS 4
+把 inode
+.I filespec
+的内容转储到输出文件
+.IR out_file 。
+如果给出了
+.I \-p
+选项，则把
+.I out_file
+的属主、属组和权限信息设置为与
+.I filespec
+一致。
+.RE
+.sp
+.BI dump_mmp " [mmp_block]"
+.RS 4
+显示多挂载保护（mmp）字段的值。
+如果指定了
+.I mmp_block
+，则校验并转储给定块号处的 MMP 值；
+否则使用超级块中的
+.B s_mmp_block
+字段来定位并使用现有的 MMP 块。
+.RE
+.sp
+.BI dx_hash " [\-cv] [\-h hash_alg] [\-s hash_seed] filename"
+.RS 4
+计算
+.I filename
+的目录哈希值。
+.I \-c
+选项会在计算哈希之前对文件名做大小写折叠。
+.I \-v
+选项会使
+.B dx_hash
+命令输出更详细的信息，
+并打印用于计算哈希的哈希算法和哈希种子。
+.sp
+如果已经打开了文件系统，则使用该文件系统所用的
+.I hash_seed
+和默认的 hash_algorithm，
+不过这两者都可以用
+.I \-h
+和
+.I \-s
+选项覆盖。
+.sp
+用
+.I \-h
+指定的哈希算法可以是
+.BR legacy "、" half_md4 " 或 " tea 。
+用
+.I \-s
+指定的哈希种子必须是 UUID 格式。
+.RE
+.sp
+.BI dump_extents " [\-n] [\-l] filespec"
+.RS 4
+转储 inode
+.I filespec
+的 extent 树。
+.I \-n
+标志使
+.B dump_extents
+只显示 extent 树中的内部节点。
+.I \-l
+标志使
+.B dump_extents
+只显示 extent 树中的叶节点。
+.sp
+（请注意，内部节点中最后一个 extent 的块长度和范围
+只是 extents 库函数的估算值，并未存储在文件系统的数据结构中。
+因此所显示的值未必准确，这并不表示文件系统存在
+问题或损坏。）
+.RE
+.sp
+.B dump_unused
+.RS 4
+转储包含非空字节的未使用块。
+.RE
+.sp
+.BI ea_get " [\-f outfile]|[\-xVC] [\-r] filespec attr_name"
+.RS 4
+取得文件
+.I filespec
+中扩展属性
+.I attr_name
+的值，并将其写入标准输出或写入
+\fIoutfile\fR。
+.RE
+.sp
+.BI ea_list " filespec"
+.RS 4
+把与文件
+.I filespec
+关联的扩展属性列表输出到标准输出。
+.RE
+.sp
+.BI ea_set " [\-f infile] [\-r] filespec attr_name attr_value"
+.RS 4
+把文件
+.I filespec
+中扩展属性
+.I attr_name
+的值设置为字符串值
+.I attr_value
+，或者从
+\fIinfile\fR 中读取该值。
+.RE
+.sp
+.BI ea_rm " filespec attr_names..."
+.RS 4
+从文件
+\fIfilespec\fR 中移除扩展属性
+.IR attr_name 。
+.RE
+.sp
+.BI expand_dir " filespec"
+.RS 4
+扩展目录
+.IR filespec 。
+.RE
+.sp
+.BI fallocate " filespec start_block [end_block]"
+.RS 4
+在逻辑块
+\fIstart_block\fR 到
+\fIend_block\fR
+（含）之间，为
+\fIfilespec\fR 分配并映射未初始化的块。
+如果没有提供
+\fIend_block\fR，该函数将一直映射到磁盘空闲块用尽
+或达到最大文件大小为止。已存在的映射保持不变。
+.RE
+.sp
+.BI feature " [fs_feature] [\-fs_feature] ..."
+.RS 4
+在超级块中设置或清除各种文件系统特性。
+在设置或清除完所请求的文件系统特性之后，
+打印当前文件系统特性集合的状态。
+.RE
+.sp
+.BI filefrag " [\-dvr] filespec"
+.RS 4
+打印
+.I filespec
+中连续 extent 的数量。
+如果
+.I filespec
+是目录且未指定
+.I \-d
+选项，则
+.I filefrag
+将打印目录中每个文件的连续 extent 数量。
+.I \-v
+选项会使
+.I filefrag
+以表格形式列出文件中的连续 extent。
+.I \-r
+选项会使
+.I filefrag
+对目录进行递归列举。
+.RE
+.sp
+.BI find_free_block " [count [goal]]"
+.RS 4
+从
+.I goal
+开始查找前
+.I count
+个空闲块并分配它们。
+也可写作
+.BR ffb 。
+.RE
+.sp
+.BI find_free_inode " [dir [mode]]"
+.RS 4
+查找一个空闲 inode 并分配它。
+如果给出了
+.I dir
+，则它指定新 inode 所在目录的 inode 号。
+第二个可选参数
+.I mode
+指定新 inode 的权限。
+（如果 mode 中设置了目录位，分配例程的行为会有所不同。）
+也可写作
+.BR ffi 。
+.RE
+.sp
+.BI freeb " block [count]"
+.RS 4
+把块号
+.I block
+标记为未分配。
+如果给出了可选参数
+.I count
+，则从块号
+.I block
+开始的
+.I count
+个块将被标记为未分配。
+.RE
+.sp
+.BI freefrag " [\-c chunk_kb]"
+.RS 4
+报告当前打开文件系统中的空闲空间碎片情况。
+如果指定了
+.I \-c
+选项，则 filefrag 命令将打印文件系统
+中能够找到多少个大小为
+.I chunk_kb
+的空闲块组。
+块组大小必须是 2 的幂，并且大于文件系统块大小。
+.RE
+.sp
+.BI freei " filespec [num]"
+.RS 4
+释放由
+.IR filespec 
+指定的 inode。
+如果指定了
+.I num
+，则还要清除该 inode 之后的 num\-1 个 inode。
+.RE
+.sp
+.BI get_quota " quota_type id"
+.RS 4
+显示给定配额类型（用户、组或项目）及 ID 的配额信息。
+.RE
+.sp
+.B help
+.RS 4
+打印
+.BR debugfs 
+所能理解的命令列表。
+.RE
+.sp
+.BI htree_dump " filespec"
+.RS 4
+转储采用哈希索引的目录
+.IR filespec ，
+显示其树形结构。
+.RE
+.sp
+.BI icheck " block ..."
+.RS 4
+打印出使用了命令行中指定的一个或多个块的 inode 列表。
+.RE
+.sp
+.BI inode_dump " [\-b]|[\-e]|[\-x] filespec"
+.RS 4
+以十六进制和 ASCII 格式打印 inode 数据结构的内容。
+.I \-b
+选项使该命令只转储
+.B i_blocks
+数组的内容。
+.I \-e
+选项使该命令只转储用于存放内联扩展属性的额外 inode 空间的内容。
+.I \-x
+选项使该命令按已解释的扩展属性来转储额外 inode 空间。
+这对于调试包含扩展属性的损坏 inode 很有用。
+.RE
+.sp
+.BI imap " filespec"
+.RS 4
+打印 inode
+.I filespec
+的 inode 数据结构（在 inode 表中）的位置。
+.RE
+.sp
+.BI init_filesys " device blocksize"
+.RS 4
+在
+.I device
+上以设备大小
+.I blocksize
+创建一个 ext2 文件系统。
+请注意，这并不会完整地初始化所有数据结构；
+若要完整初始化，请使用
+.BR mke2fs (8)
+程序。
+该命令只是对底层库的一次调用，用于设置超级块和块描述符。
+.RE
+.sp
+.B journal_close
+.RS 4
+关闭已打开的日志。
+.RE
+.sp
+.BI journal_open " [\-c] [\-v ver] [\-f ext_jnl]"
+.RS 4
+以读写方式打开日志。
+给出
+\fI\-c\fR 可以启用日志校验和；
+用
+\fI\-v\fR 选项可以选择校验和格式 2 或 3。
+可以从
+\fIext_jnl\fR 载入外部日志。
+.RE
+.sp
+.B journal_run
+.RS 4
+重放已打开日志中的所有事务。
+.RE
+.sp
+.BI journal_write " [\-b blocks] [\-r revoke] [\-c] file"
+.RS 4
+向已打开的日志写入一个事务。
+要写入的块列表应以逗号分隔的形式写在
+\fIblocks\fR 中；这些块本身应可从
+\fIfile\fR 中读取。
+要撤销的块列表可以以逗号分隔的形式写在
+\fIrevoke\fR 中。
+默认情况下在末尾写入一条提交记录；
+\fI\-c\fR 开关则写入一个未提交的事务。
+.RE
+.sp
+.BI kill_file " filespec"
+.RS 4
+释放 inode
+.I filespec
+及其占用的块。
+请注意，这不会移除指向该 inode 的目录项（如果有的话）。
+如果希望解除文件链接，请参见
+.BR rm (1)
+命令。
+.RE
+.sp
+.BI lcd " directory"
+.RS 4
+把
+.B debugfs
+进程的当前工作目录切换到本机文件系统上的
+.IR directory 。
+.RE
+.sp
+.BI list_quota " quota_type"
+.RS 4
+显示给定配额类型（用户、组或项目）的配额信息。
+.RE
+.sp
+.BI ln " filespec dest_file"
+.RS 4
+创建名为
+.I dest_file
+的链接，它是到
+.I filespec
+的硬链接。
+请注意，这不会调整 inode 的引用计数。
+.RE
+.sp
+.BI logdump " [\-acsOS] [\-b block] [\-n num_trans ] [\-i filespec] [\-f journal_file] [output_file]"
+.RS 4
+转储 ext3 日志的内容。
+默认情况下，按超级块中指定的方式转储日志 inode。
+不过可以用
+.I \-i
+选项覆盖这一行为，
+该选项从
+.I filespec
+给出的内部 inode 转储日志。
+可以用
+.I \-f
+选项指定一个包含日志数据的普通文件。
+最后，
+.I \-s
+选项利用超级块中的备份信息来定位日志。
+.sp
+.I \-S
+选项使
+.B logdump
+打印日志超级块的内容。
+.sp
+.I \-a
+选项使
+.B logdump
+打印所有描述符块的内容。
+.I \-b
+选项使
+.B logdump
+打印所有引用了指定块号的日志记录。
+.I \-c
+选项将打印由
+.I \-a
+和
+.I \-b
+选项选中的所有数据块的内容。
+.sp
+.I \-O
+选项使 logdump 显示旧的（已做检查点的）日志条目。
+即使日志已经被重放，这也有助于追踪日志问题。
+.sp
+.I \-n
+选项使
+.B logdump
+在遇到缺少魔数的日志块时继续执行。
+它只在整个日志打印完毕或处理了
+.I num_trans
+个事务之后才停止。
+.RE
+.sp
+.BI ls " [\-l] [\-c] [\-d] [\-p] [\-r] filespec"
+.RS 4
+打印目录
+.I filespec
+中文件的列表。
+.I \-c
+标志使目录块校验和（如果存在）被显示出来。
+.I \-d
+标志会列出目录中已删除的条目。
+.I \-l
+标志会使用更详细的格式列出文件。
+.I \-p
+标志会以更便于脚本解析的格式列出文件，
+同时也更清楚地标示出文件名末尾的空格或其他不可打印字符。
+.I \-r
+标志强制打印文件名，即使文件名是加密的。
+.RE
+.sp
+.BI list_deleted_inodes " [limit]"
+.RS 4
+列出已删除的 inode，可以选择限制为仅列出
+.I limit
+秒之前删除的那些。
+也可写作
+.BR lsdel 。
+.sp
+该命令曾用于从 ext2 文件系统的意外文件删除中恢复文件。
+遗憾的是，如果文件是用 ext3 或 ext4 删除的，该命令就无济于事，
+因为 inode 释放之后其数据块已不再可用。
+.RE
+.sp
+.BI modify_inode " filespec"
+.RS 4
+修改 inode
+.I filespec
+中 inode 结构的内容。
+也可写作
+.BR mi 。
+.RE
+.sp
+.BI mkdir " filespec"
+.RS 4
+创建一个目录。
+.RE
+.sp
+.BI mknod " filespec [p|[[c|b] major minor]]"
+.RS 4
+创建一个特殊设备文件（命名管道、字符设备或块设备）。
+如果要创建字符设备或块设备，
+则必须指定
+.I major
+和
+.I minor
+设备号。
+.RE
+.sp
+.BI ncheck " [\-c] inode_num ..."
+.RS 4
+取出请求的 inode 号列表，并打印出指向这些 inode 的路径名列表。
+.I \-c
+标志将启用对目录项中文件类型信息的检查，
+以确保它与 inode 的类型一致。
+.RE
+.sp
+.BI open " [\-weficD] [\-b blocksize] [\-d image_filename] [\-s superblock] [\-z undo_file] device"
+.RS 4
+打开一个文件系统以供编辑。
+.I \-f
+标志强制打开该文件系统，
+即使其中存在某些通常会阻止打开的未知或不兼容的文件系统特性。
+.I \-e
+标志使文件系统以独占模式打开。
+.IR \-b "、" \-c "、" \-d "、" \-i "、" \-s "、" \-w 
+以及
+.I \-D
+选项的行为与
+.BR debugfs 
+的命令行选项相同。
+.RE
+.sp
+.B orphan_inodes
+.RS 4
+列出文件系统中的孤儿 inode。
+.RE
+.sp
+.BI punch " filespec start_blk [end_blk]"
+.RS 4
+删除 inode 中从
+.I start_blk
+到
+.IR end_blk 
+范围内的块。
+如果省略了
+.I end_blk
+，则该命令的行为相当于 truncate 命令；
+也就是说，从
+.I start_blk
+开始直到文件末尾的所有块都将被释放。
+.RE
+.sp
+.BI symlink " filespec target"
+.RS 4
+创建一个符号链接。
+.RE
+.sp
+.B pwd
+.RS 4
+打印当前工作目录。
+.RE
+.sp
+.B quit
+.RS 4
+退出
+.BR debugfs 。
+.RE
+.sp
+.BI rdump " directory[...] destination"
+.RS 4
+递归地转储
+.IR directory 
+（或多个
+.IR directories ）
+及其全部内容（包括普通文件、符号链接和其它目录）
+到指定的
+.IR destination ，
+后者必须是本机文件系统上已存在的目录。
+.RE
+.sp
+.BI rm " pathname"
+.RS 4
+解除
+.IR pathname 
+的链接。
+如果这使得
+.I pathname
+所指向的 inode 不再被其它引用，则释放该文件。
+该命令的行为等同于 unlink() 系统调用。
+.RE
+.sp
+.BI rmdir " filespec"
+.RS 4
+删除目录
+.IR filespec 。
+.RE
+.sp
+.BI setb " block [count]"
+.RS 4
+把块号
+.I block
+标记为已分配。
+如果给出了可选参数
+.I count
+，则从块号
+.I block
+开始的
+.I count
+个块将被标记为已分配。
+.RE
+.sp
+.BI set_block_group " bgnum field value"
+.RS 4
+修改由
+.I bgnum
+指定的块组描述符，
+使块组描述符字段
+.I field
+取值为
+.IR value 。
+也可写作
+.BR set_bg 。
+.RE
+.sp
+.BI set_current_time " time"
+.RS 4
+设置当前时间（自 Unix 纪元以来的秒数），
+在设置文件系统字段时使用该时间。
+.RE
+.sp
+.BI seti " filespec [num]"
+.RS 4
+在 inode 位图中把 inode
+.I filespec
+标记为已使用。
+如果指定了
+.I num
+，则还要把该 inode 之后的 num\-1 个 inode 也标记为已使用。
+.RE
+.sp
+.BI set_inode_field " filespec field value"
+.RS 4
+修改由
+.I filespec
+指定的 inode，使 inode 字段
+.I field
+取值为
+.IR value 。
+可用以下命令显示可以通过该命令设置的有效 inode 字段列表：
+.sp
+.B set_inode_field \-l
+.sp
+也可写作
+.BR sif 。
+.RE
+.sp
+.BI set_mmp_value " field value"
+.RS 4
+修改多挂载保护（MMP）数据，使 MMP 字段
+.I field
+取值为
+.IR value 。
+可用以下命令显示可以通过该命令设置的有效 MMP 字段列表：
+.sp
+.B set_mmp_value \-l
+.sp
+也可写作
+.BR smmp 。
+.RE
+.sp
+.BI set_super_value " field value"
+.RS 4
+把超级块字段
+.I field
+设置为
+.IR value 。
+可用以下命令显示可以通过该命令设置的有效超级块字段列表：
+.sp
+.B set_super_value \-l
+.sp
+也可写作
+.BR ssv 。
+.RE
+.sp
+.B show_debugfs_params
+.RS 4
+显示
+.B debugfs
+的参数，例如当前已打开文件系统的相关信息。
+.RE
+.sp
+.BI show_super_stats " [\-h]"
+.RS 4
+列出超级块和块组描述符的内容。
+如果给出了
+.I \-h
+标志，则只打印超级块的内容。
+也可写作
+.BR stats 。
+.RE
+.sp
+.BI stat " filespec"
+.RS 4
+显示 inode
+.I filespec
+的 inode 结构内容。
+.RE
+.sp
+.B supported_features
+.RS 4
+显示本版本的
+.BR debugfs 
+所支持的文件系统特性。
+.RE
+.sp
+.BI testb " block [count]"
+.RS 4
+测试块号
+.I block
+在块位图中是否被标记为已分配。
+如果给出了可选参数
+.I count
+，则将测试从块号
+.I block
+开始的
+.I count
+个块。
+.RE
+.sp
+.BI testi " filespec"
+.RS 4
+测试 inode
+.I filespec
+在 inode 位图中是否被标记为已分配。
+.RE
+.sp
+.BI undel " <inode_number> [pathname]"
+.RS 4
+撤销指定 inode 号的删除状态（该 inode 号必须用尖括号括起），
+使它及其占用的块被标记为已使用，
+并可选择把恢复出来的 inode 链接到指定的路径名。
+在使用
+.B undel
+命令恢复已删除文件之后，
+应当总是运行
+.B e2fsck
+命令。
+.sp
+请注意，如果要恢复大量已删除的文件，
+把 inode 链接到某个目录可能需要扩展该目录，
+这可能会占用一个本应属于尚未恢复的文件的块。
+因此更安全的做法是先在不指定目标路径名的情况下恢复所有 inode，
+然后在单独的步骤中使用 debugfs 的
+.B link
+命令把 inode 链接到目标路径名，
+或者使用
+.B e2fsck
+检查文件系统并把所有恢复出来的 inode
+链接到 lost+found 目录。
+.RE
+.sp
+.BI unlink " pathname"
+.RS 4
+移除
+.IR pathname 
+到某个 inode 的链接。
+请注意，这不会调整 inode 的引用计数。
+.RE
+.sp
+.BI write " source_file out_file"
+.RS 4
+把
+.I source_file
+的内容复制到文件系统中新建的、名为
+.IR out_file 
+的文件里。
+.RE
+.sp
+.BI zap_block " [\-f filespec] [\-o offset] [\-l length] [\-p pattern] block_num"
+.RS 4
+用零（NUL）字节覆盖由
+.I block_num
+指定的块；如果给出了
+.I \-p
+则改用
+.I pattern
+指定的字节。
+如果给出了
+.I \-f
+，则
+.I block_num
+相对于
+.I filespec
+给出的文件的起始位置计算。
+.I \-o
+和
+.I \-l
+选项将擦除的字节范围限制在相对于块起始位置的
+.I offset
+和
+.IR length 
+之内。
+.RE
+.sp
+.BI zap_block " [\-f filespec] [\-b bit] block_num"
+.RS 4
+对物理块
+.I block_num
+的若干部分进行位翻转。
+如果给出了
+.I \-f
+，则
+.I block_num
+是相对于
+.I filespec
+起始位置的逻辑块。
+.RE
+.SH "环境变量"
+.sp
+.B DEBUGFS_PAGER, PAGER
+.RS 4
+.B debugfs
+程序总是把某些命令的输出通过分页器程序送出。
+这些命令包括：
+.IR show_super_stats " (" stats )、
+.IR list_directory " (" ls )、
+.IR show_inode_info " (" stat )、
+.IR list_deleted_inodes " (" lsdel )、
+以及
+.IR htree_dump 。
+可以使用
+.B DEBUGFS_PAGER
+环境变量显式指定分页器；如果它没有设置，
+则使用
+.B PAGER
+环境变量。
+.sp
+请注意，由于总是会使用分页器，
+.BR less (1)
+分页器并不特别合适，
+因为它会在显示命令输出之前清屏，并在退出分页器时清除屏幕上的输出。
+许多用户在大多数场合下更喜欢使用
+.BR less (1)
+分页器，
+这正是提供
+.B DEBUGFS_PAGER
+环境变量、用来覆盖更通用的
+.B PAGER
+环境变量的原因。
+.RE
+.SH "作者"
+.B debugfs
+由 Theodore Ts\&'o <tytso@mit.edu> 编写。
+.SH "相关命令"
+.BR dumpe2fs (8),
+.BR tune2fs (8),
+.BR e2fsck (8),
+.BR mke2fs (8),
+.BR ext4 (5)

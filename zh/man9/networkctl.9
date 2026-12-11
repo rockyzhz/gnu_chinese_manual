@@ -1,0 +1,628 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH NETWORKCTL 9 "2026-12-11" "systemd 259.9" "系统管理命令"
+.nh
+.ad l
+.SH "名称"
+networkctl \- 查询或修改网络链接的状态
+.SH "概要"
+.HP \w'\fBnetworkctl\fR\ 'u
+\fBnetworkctl\fR [OPTIONS...] COMMAND [LINK...]
+.SH "描述"
+.PP
+\fBnetworkctl\fR
+可用于查询或修改
+\fBsystemd\-networkd\fR 所见到的网络链接状态。
+关于基本概念、功能与配置语法的介绍，请参见
+\fBsystemd-networkd.service\fR(8)。
+.SH "命令"
+.PP
+可识别的命令如下：
+.PP
+\fBlist\fR [\fIPATTERN\&...\fR]
+.RS 4
+列出已存在的链接及其状态。若指定了一个或多个
+\fIPATTERN\fR，则只显示匹配其中之一或多个的链接。
+若未指定其它参数则显示所有链接，否则只显示指定的链接。
+产生的输出类似：
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+IDX LINK         TYPE     OPERATIONAL SETUP
+  1 lo           loopback carrier     unmanaged
+  2 eth0         ether    routable    configured
+  3 virbr0       ether    no\-carrier  unmanaged
+  4 virbr0\-nic   ether    off         unmanaged
+
+4 links listed\&.
+.fi
+.if n \{\
+.RE
+\}
+.sp
+运行状态为下列之一：
+.PP
+missing
+.RS 4
+设备缺失\&.
+.sp
+Added in version 245\&.
+.RE
+.PP
+off
+.RS 4
+设备已断电\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+no\-carrier
+.RS 4
+设备已上电，但尚未获得载波\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+dormant
+.RS 4
+设备已有载波，但尚未准备好承载正常流量\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+degraded\-carrier
+.RS 4
+bonding 或 bridge 的某个从属网络接口处于 off、no\-carrier
+或 dormant 状态，且主接口没有地址\&.
+.sp
+Added in version 242\&.
+.RE
+.PP
+carrier
+.RS 4
+该链接有载波；对 bond 或 bridge 主接口而言，
+表示所有 bonding 或 bridge 从属网络接口都已从属于主接口\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+degraded
+.RS 4
+该链接有载波，且已配置本地链接上有效的地址。
+对 bond 或 bridge 主接口而言，这意味着并非所有从属网络接口
+都有载波，但至少有一个有\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+enslaved
+.RS 4
+该链接有载波，且已从属于 bond 或 bridge 主网络接口\&.
+.sp
+Added in version 242\&.
+.RE
+.PP
+routable
+.RS 4
+该链接有载波，且已配置可路由地址。
+对 bond 或 bridge 主接口而言，不要求所有从属网络接口都有载波，
+但至少要有一个有\&.
+.sp
+Added in version 240\&.
+.RE
+.sp
+配置状态为下列之一：
+.PP
+pending
+.RS 4
+\fBsystemd-udevd\fR(8)
+仍在处理该链接，我们尚不知晓是否会管理它\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+initialized
+.RS 4
+\fBsystemd-udevd\fR(8)
+已处理该链接，但我们尚不知晓是否会管理它\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+configuring
+.RS 4
+该链接的配置正在获取中，或该链接正在被配置\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+configured
+.RS 4
+链接已成功配置\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+unmanaged
+.RS 4
+\fBsystemd\-networkd\fR
+未处理该链接\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+failed
+.RS 4
+\fBsystemd\-networkd\fR
+配置该链接失败\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+linger
+.RS 4
+该链接已消失，但尚未被
+\fBsystemd\-networkd\fR 丢弃\&.
+.sp
+Added in version 240\&.
+.RE
+.sp
+Added in version 219\&.
+.RE
+.PP
+\fBstatus\fR [\fIPATTERN\&...\fR]
+.RS 4
+显示指定链接的信息：类型、状态、内核模块驱动、硬件与 IP 地址、
+已配置的 DNS 服务器等。若指定了一个或多个
+\fIPATTERN\fR，则只显示匹配其中之一或多个的链接。
+.sp
+未指定链接时，显示整体网络状态。另请参见
+\fB\-\-all\fR 选项。
+.sp
+产生的输出类似：
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+●        State: routable
+  Online state: online
+       Address: 10\&.193\&.76\&.5 on eth0
+                192\&.168\&.122\&.1 on virbr0
+                169\&.254\&.190\&.105 on eth0
+                fe80::5054:aa:bbbb:cccc on eth0
+       Gateway: 10\&.193\&.11\&.1 (CISCO SYSTEMS, INC\&.) on eth0
+           DNS: 8\&.8\&.8\&.8
+                8\&.8\&.4\&.4
+.fi
+.if n \{\
+.RE
+\}
+.sp
+在整体网络状态中，online 状态取决于所有必需链接各自的 online 状态。
+受管理的链接默认为必需链接。这种情况下，online 状态为下列之一：
+.PP
+unknown
+.RS 4
+所有链接的 online 状态都是 unknown（即没有必需链接）\&.
+.sp
+Added in version 249\&.
+.RE
+.PP
+offline
+.RS 4
+所有必需链接均为 offline\&.
+.sp
+Added in version 249\&.
+.RE
+.PP
+partial
+.RS 4
+部分（但非全部）必需链接为 online\&.
+.sp
+Added in version 249\&.
+.RE
+.PP
+online
+.RS 4
+所有必需链接均为 online\&.
+.sp
+Added in version 249\&.
+.RE
+.sp
+Added in version 219\&.
+.RE
+.PP
+\fBlldp\fR [\fIPATTERN\&...\fR]
+.RS 4
+显示已发现的 LLDP（Link Layer Discovery Protocol）邻居。
+若指定了一个或多个 \fIPATTERN\fR，则只显示这些接口上的邻居；
+否则显示所有接口上已发现的邻居。
+注意该功能要求在特定接口上启用
+\fILLDP=\fR，详见
+\fBsystemd.network\fR(5)。
+.sp
+产生的输出类似：
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+LINK    SYSTEM\-NAME SYSTEM\-DESCRIPTION CHASSIS\-ID        PORT\-ID PORT\-DESCRIPTION CAPS
+enp0s25 GS1900      \-                  00:e0:4c:00:00:00 2       Port #2           \&.\&.b\&.\&.\&.\&.\&.\&.\&.
+
+Capability Flags:
+o \- Other; p \- Repeater;  b \- Bridge; w \- WLAN Access Point; r \- Router;
+t \- Telephone; d \- DOCSIS cable device; a \- Station; c \- Customer VLAN;
+s \- Service VLAN, m \- Two\-port MAC Relay (TPMR)
+
+1 neighbor(s) listed\&.
+.fi
+.if n \{\
+.RE
+\}
+.sp
+Added in version 219\&.
+.RE
+.PP
+\fBlabel\fR
+.RS 4
+显示可用于地址选择的数字地址标签。这与
+\fBip-addrlabel\fR(8)
+显示的信息相同。关于地址标签的讨论，请参见
+\m[blue]\fBRFC 3484\fR\m[]\&\s-2\u[1]\d\s+2。
+.sp
+产生的输出类似：
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+Prefix/Prefixlen                          Label
+        ::/0                                  1
+    fc00::/7                                  5
+    fec0::/10                                11
+    2002::/16                                 2
+    3ffe::/16                                12
+ 2001:10::/28                                 7
+    2001::/32                                 6
+::ffff:0\&.0\&.0\&.0/96                             4
+        ::/96                                 3
+       ::1/128                                0
+.fi
+.if n \{\
+.RE
+\}
+.sp
+Added in version 234\&.
+.RE
+.PP
+\fBdelete\fR \fIDEVICE\&...\fR
+.RS 4
+删除虚拟网络设备。可接受接口名或索引号\&.
+.sp
+Added in version 243\&.
+.RE
+.PP
+\fBup\fR \fIDEVICE\&...\fR
+.RS 4
+启用设备。可接受接口名或索引号\&.
+.sp
+Added in version 246\&.
+.RE
+.PP
+\fBdown\fR \fIDEVICE\&...\fR
+.RS 4
+禁用设备。可接受接口名或索引号\&.
+.sp
+Added in version 246\&.
+.RE
+.PP
+\fBrenew\fR \fIDEVICE\&...\fR
+.RS 4
+续订动态配置，例如从 DHCP 服务器获得的地址。
+可接受接口名或索引号\&.
+.sp
+Added in version 244\&.
+.RE
+.PP
+\fBforcerenew\fR \fIDEVICE\&...\fR
+.RS 4
+向所有已连接的客户端发送 FORCERENEW 消息，触发 DHCP 重新配置。
+可接受接口名或索引号\&.
+.sp
+Added in version 246\&.
+.RE
+.PP
+\fBreconfigure\fR \fIDEVICE\&...\fR
+.RS 4
+重新配置网络接口。可接受接口名或索引号\&.
+注意这不会重新加载指定接口所对应的
+\&.netdev
+或
+\&.network
+文件。因此若修改了配置文件，必须先调用
+\fBnetworkctl reload\fR
+以应用新设置。
+.sp
+Added in version 244\&.
+.RE
+.PP
+\fBreload\fR
+.RS 4
+重新加载
+\&.netdev
+与
+\&.network
+文件。
+.sp
+若发现新增或修改过的
+\&.netdev
+文件，则相应地创建或更新对应的 netdev。
+注意若对应接口已存在，部分新设置可能不会生效。
+例如 VLAN ID 在接口创建后无法更改，因此若匹配的 VLAN 接口已存在，
+修改 [VLAN] \fIId=\fR 不会生效。
+要应用此类设置，需要在重载前手动移除相应接口。
+另请注意，即使某个
+\&.netdev
+文件被删除，
+\fBsystemd-networkd\fR(8)
+也不会删除与该文件对应的既有 netdev。
+.sp
+若发现新增、修改或删除的
+\&.network
+文件，则重新配置所有匹配该文件的接口。
+.sp
+Added in version 244\&.
+.RE
+.PP
+\fBedit\fR \fIFILE\fR|\fI@DEVICE\fR\&...
+.RS 4
+编辑网络配置文件，包括
+\&.network、
+\&.netdev 与
+\&.link
+文件。若未找到与给定名称匹配的网络配置文件，
+则会在
+/etc/
+或
+/run/
+下新建一个，具体取决于是否指定了
+\fB\-\-runtime\fR。
+特别地，若名称以
+"@" 开头，则将其视为网络接口，
+编辑操作将在与之关联的网络配置文件上进行。
+此外，接口名之后可以附加
+":network"
+（默认）、
+":link" 或
+":netdev"，以选择要操作的网络配置类型。
+.sp
+若指定了
+\fB\-\-drop\-in=\fR，则编辑 drop-in 文件而非主配置文件。
+除非指定了
+\fB\-\-no\-reload\fR，
+否则在编辑
+\&.network
+或
+\&.netdev
+文件结束后会重新加载
+\fBsystemd-networkd\fR(8)。
+对
+\&.link
+文件与
+\fBsystemd-udevd\fR(8) 同理。
+注意重新加载后更改的链接设置不会自动生效。
+要使之生效，需为对应接口触发 uevent。
+更多信息参见
+\fBsystemd.link\fR(5)。
+.sp
+若指定了
+\fB\-\-stdin\fR，则新内容从标准输入读取。
+在此模式下，文件的原有内容会被丢弃。
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fBcat\fR [\fIFILE\fR|\fI@DEVICE\fR\&...]
+.RS 4
+显示网络配置文件。该命令以与
+\fBedit\fR 类似的方式支持
+"@"
+前缀，并额外支持后缀
+":all"，用于一次性显示与该接口关联的所有类型配置文件。
+未指定参数时，显示
+\fBnetworkd.conf\fR(5)
+及其 drop-in 文件。
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fBmask\fR \fIFILE\fR\&...
+.RS 4
+屏蔽网络配置文件，包括
+\&.network、
+\&.netdev 与
+\&.link
+文件。将在
+/etc/
+或
+/run/
+下创建同名符号链接（取决于是否指定了
+\fB\-\-runtime\fR），指向
+/dev/null\&。
+若目标目录或优先级更高的目录（例如指定了
+\fB\-\-runtime\fR
+而既有配置位于
+/etc/）下存在同名的非空配置文件，则中止该操作。
+.sp
+该命令与
+\fBedit\fR 一样支持
+\fB\-\-no\-reload\fR。
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fBunmask\fR \fIFILE\fR\&...
+.RS 4
+取消屏蔽网络配置文件，即撤销
+\fBmask\fR 的效果。
+注意该命令无视目录作用域，即
+\fB\-\-runtime\fR 不起作用。
+.sp
+该命令与
+\fBedit\fR 和
+\fBmask\fR 一样支持
+\fB\-\-no\-reload\fR。
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fBpersistent\-storage\fR \fIBOOL\fR
+.RS 4
+通知
+\fBsystemd-networkd.service\fR(8)
+该服务的持久存储已就绪。
+该命令由 systemd\-networkd\-persistent\-storage\.service 调用。
+通常不应由用户或管理员手动调用该命令。
+.sp
+Added in version 256\&.
+.RE
+.SH "选项"
+.PP
+可识别的选项如下：
+.PP
+\fB\-a\fR \fB\-\-all\fR
+.RS 4
+与
+\fBstatus\fR 一起使用时，显示所有链接。
+.sp
+Added in version 219\&.
+.RE
+.PP
+\fB\-s\fR \fB\-\-stats\fR
+.RS 4
+与
+\fBstatus\fR 一起使用时，显示链接统计信息。
+.sp
+Added in version 243\&.
+.RE
+.PP
+\fB\-l\fR, \fB\-\-full\fR
+.RS 4
+输出不做省略（不显示省略号）。
+.sp
+Added in version 245\&.
+.RE
+.PP
+\fB\-n\fR, \fB\-\-lines=\fR
+.RS 4
+与
+\fBstatus\fR 一起使用时，控制显示的日志行数，
+从最近的行开始计数。接受一个正整数参数，默认为 10\&.
+.sp
+Added in version 245\&.
+.RE
+.PP
+\fB\-\-drop\-in=\fR\fB\fINAME\fR\fR
+.RS 4
+与
+\fBedit\fR 一起使用时，编辑名为
+\fINAME\fR 的 drop-in 文件而非主配置文件。
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-\-no\-reload\fR
+.RS 4
+与
+\fBedit\fR、
+\fBmask\fR 或
+\fBunmask\fR
+一起使用时，操作结束后不会重新加载
+\fBsystemd-networkd.service\fR(8)
+或
+\fBsystemd-udevd.service\fR(8)。
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-\-runtime\fR
+.RS 4
+与
+\fBedit\fR 或
+\fBmask\fR 一起使用时，操作
+/run/
+下的文件而非
+/etc/
+下的文件。
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-stdin\fR
+.RS 4
+与
+\fBedit\fR 一起使用时，文件内容将从标准输入读取，
+且不会启动编辑器。在此模式下，文件的原有内容会被自动替换。
+这便于用脚本"编辑"配置，
+尤其是一次性创建并填充 drop-in 目录。
+.sp
+在此模式下可以用
+\fB\-\-drop\-in=\fR
+"编辑"多个 drop-in，相同内容会写入全部文件。
+否则应当恰好指定一个主配置文件。
+.sp
+Added in version 257\&.
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+对特权操作不向用户询问认证信息。
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出。可取
+"short"
+（尽可能短的输出，不含多余空白或换行）、
+"pretty"
+（同内容的带缩进与换行的美化版本）或
+"off"
+（关闭 JSON 输出，默认值）。
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助信息并退出。
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短版本信息并退出。
+.RE
+.PP
+\fB\-\-no\-legend\fR
+.RS 4
+不打印图例，即列标题与带提示的页脚。
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不将输出送入分页器。
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0，失败时返回非零的错误码。
+.SH "相关命令"
+.PP
+\fBsystemd-networkd.service\fR(8), \fBsystemd.network\fR(5), \fBsystemd.netdev\fR(5), \fBip\fR(8)
+.SH "备注"
+.IP " 1." 4
+RFC 3484
+.RS 4
+\%https://tools.ietf.org/html/rfc3484
+.RE

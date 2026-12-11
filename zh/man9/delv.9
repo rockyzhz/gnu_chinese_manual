@@ -1,0 +1,435 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH DELV 9 "2026-12-11" "BIND 9.20.24-1ubuntu0.5-Ubuntu" "系统管理命令"
+.nh
+.ad l
+.SH "名称"
+delv \- DNS 查询与验证工具
+.SH "概要"
+.sp
+\fBdelv\fP [@server] [ [\fB\-4\fP] | [\fB\-6\fP] ] [\fB\-a\fP anchor\-file] [\fB\-b\fP address] [\fB\-c\fP class] [\fB\-d\fP level] [\fB\-i\fP] [\fB\-m\fP] [\fB\-p\fP port#] [\fB\-q\fP name] [\fB\-t\fP type] [\fB\-x\fP addr] [name] [type] [class] [queryopt...]
+.sp
+\fBdelv\fP [\fB\-h\fP]
+.sp
+\fBdelv\fP [\fB\-v\fP]
+.sp
+\fBdelv\fP [queryopt...] [query...]
+.SH "描述"
+.sp
+\fBdelv\fP 是一个发送 DNS 查询并验证结果的工具，
+它使用与 \fBnamed\fP（\%<#\:std-iscman-named>）相同的
+内部解析器与验证器逻辑。
+.sp
+\fBdelv\fP 向指定的名称服务器发送获取并验证所请求数据
+所需的全部查询；这包括最初的请求查询、
+为跟随 CNAME 或 DNAME 链而发出的后续查询、
+对 DNSKEY 的查询，以及为建立 DNSSEC 验证信任链而对 DS 记录的查询。
+它不执行迭代解析，而是模拟一个配置为
+DNSSEC 验证并转发的名称服务器的行为。
+.sp
+默认情况下，响应使用针对根区域（"."）的内置 DNSSEC 信任锚进行验证。
+\fBdelv\fP 返回的记录要么被完全验证，要么未被签名。
+若验证失败，输出中会包含对失败的解释；
+验证过程可以被详细跟踪。
+由于 \fBdelv\fP 不依赖外部服务器来执行验证，
+因此可用于检查本地名称服务器可能不可信的环境中的 DNS 响应的有效性。
+.sp
+除非被告知查询某个特定名称服务器，\fBdelv\fP 会尝试
+\fB/etc/resolv.conf\fP 中列出的每一个服务器。
+若找不到可用的服务器地址，\fBdelv\fP 会把查询发送到本地主机地址
+（IPv4 为 127.0.0.1，IPv6 为 ::1）。
+.sp
+未给出任何命令行参数或选项时，\fBdelv\fP
+对 "."（根区域）执行一次 NS 查询。
+.SH "简单用法"
+.sp
+\fBdelv\fP 的典型调用形式如下：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+delv @server name type
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+其中：
+.INDENT 0.0
+.TP
+.B server
+是要查询的名称服务器的名称或 IP 地址。
+它可以是点分十进制记法的 IPv4 地址，
+也可以是冒号分隔记法的 IPv6 地址。
+当所给的 \fBserver\fP 参数是主机名时，
+\fBdelv\fP 会先解析该名称再查询该名称服务器
+（但请注意，这次初始查找\fI不\fP受 DNSSEC 验证）。
+.sp
+若未提供 \fBserver\fP 参数，\fBdelv\fP 会查阅
+\fB/etc/resolv.conf\fP；若在其中找到地址，就查询该地址上的名称服务器。
+若使用了 \fB\-4\fP 或 \fB\-6\fP 选项，
+则只尝试相应传输方式的地址。
+若找不到可用地址，\fBdelv\fP
+会把查询发送到本地主机地址（IPv4 为 127.0.0.1，IPv6 为 ::1）。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B name
+是要查找的域名。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B type
+表示需要何种类型的查询——ANY、A、MX 等。
+\fBtype\fP 可以是任何有效的查询类型。
+若未提供 \fBtype\fP 参数，\fBdelv\fP 执行 A 记录查找。
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.TP
+.B \-a anchor\-file
+该选项指定从哪个文件读取备用的 DNSSEC 根区域信任锚。
+.sp
+默认情况下，与根区域名称（\fI\&.\fP）不匹配的密钥会被忽略。
+若希望使用备用的密钥名称，可用 \fB+root\fP 选项指定。
+.sp
+注意：读取信任锚时，\fBdelv\fP 对
+\fBtrust\-anchors\fP、\fBinitial\-key\fP 与 \fBstatic\-key\fP 一视同仁。
+也就是说，对于托管密钥，被信任的是 \fIinitial\fP 密钥；
+不支持 \fBRFC 5011\fP
+（\%<https://\:datatracker\:.ietf\:.org/\:doc/\:html/\:rfc5011\:.html>）
+的密钥管理。
+\fBdelv\fP 不查阅 \fBnamed\fP（\%<#\:std-iscman-named>）
+维护的托管密钥数据库。
+这意味着若 \fBdelv\fP 内置的默认密钥被吊销，
+就必须把 \fBdelv\fP 更新到更新版本才能继续验证。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-b address
+该选项把查询的源 IP 地址设为 \fBaddress\fP。
+它必须是主机某个网络接口上的有效地址，或是 \fB0.0.0.0\fP，或是 \fB::\fP。
+可通过追加
+\fB#<port>\fP
+来指定可选的源端口。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-c class
+该选项为所请求的数据设置查询类别。
+目前 \fBdelv\fP 只支持类别 \fBIN\fP，其它取值一律忽略。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d level
+该选项把系统级调试级别设为 \fBlevel\fP。
+允许范围为 0 到 99，默认为 0（不调试）。
+随着调试级别升高，\fBdelv\fP 的调试跟踪会变得更详细。
+更多调试细节参见下文的 \fB+mtrace\fP、\fB+rtrace\fP 与 \fB+vtrace\fP 选项。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-h
+该选项显示 \fBdelv\fP 的帮助用法输出并退出。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-i
+该选项设置不安全模式，禁用内部 DNSSEC 验证
+（但请注意，这并不会在上游查询中设置 CD 位。
+若被查询的服务器正在执行 DNSSEC 验证，它就不会返回无效数据；
+这可能导致 \fBdelv\fP 超时。
+当需要检查无效数据以调试 DNSSEC 问题时，请使用
+\fBdig +cd\fP（\%<#\:cmdoption-dig-arg-cd>）。）
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m
+该选项启用内存使用调试。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-p port#
+该选项指定查询使用的目的端口，而不是标准的 DNS 端口号 53。
+该选项用于配置为在非标准端口上侦听查询的名称服务器。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-q name
+该选项把查询名设为 \fBname\fP。
+虽然不使用 \fB\-q\fP 选项也可以指定查询名，
+但有时需要把名称与类型或类别区分开
+（例如查找名称 "ns" 时，它可能被误解为类型 NS，
+或查找名称 "ch" 时，它可能被误解为类别 CH）。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-t type
+该选项把查询类型设为 \fBtype\fP，
+它可以是 BIND 9 支持的任何有效查询类型，但区域传送类型 AXFR 与 IXFR 除外。
+与 \fB\-q\fP 一样，它在名称有歧义时有助于区分查询名、类型或类别。
+有时必须把名称与类型区分开。
+.sp
+默认查询类型为 "A"，
+除非提供 \fB\-x\fP 选项以指示反向查找，此时为 "PTR"。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-v
+该选项打印 \fBdelv\fP 的版本并退出。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-x addr
+该选项执行反向查找，把地址映射为名称。
+\fBaddr\fP 是点分十进制记法的 IPv4 地址，或是冒号分隔的 IPv6 地址。
+使用 \fB\-x\fP 时无需提供 \fBname\fP 或 \fBtype\fP 参数；
+\fBdelv\fP 会自动查找类似 \fB11.12.13.10.in\-addr.arpa\fP 的名称，
+并把查询类型设为 PTR。
+IPv6 地址使用 IP6.ARPA 域下的半字节格式查找。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-4
+该选项强制 \fBdelv\fP 只使用 IPv4。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-6
+该选项强制 \fBdelv\fP 只使用 IPv6。
+.UNINDENT
+.SH "查询选项"
+.sp
+\fBdelv\fP 提供了若干查询选项，它们影响结果的显示方式，
+在某些情况下也影响查找的执行方式。
+.sp
+每个查询选项由一个以加号（\fB+\fP）开头的关键字标识。
+有些关键字设置或重置某个选项，
+前面可以加上字符串 \fBno\fP 以否定该关键字的含义。
+另一些关键字为诸如超时间隔之类的选项赋值，
+其形式为
+\fB+keyword=value\fP。
+查询选项如下：
+.INDENT 0.0
+.TP
+.B +cdflag, +nocdflag
+该选项控制 \fBdelv\fP 所发查询中是否设置 CD（checking disabled，检查禁用）位。
+在验证型解析器之后排查 DNSSEC 问题时，这可能有用。
+验证型解析器会屏蔽无效响应，使其难以取回用于分析。
+在查询上设置 CD 标志会让解析器返回无效响应，
+随后 \fBdelv\fP 便可在内部对其进行验证并详细报告错误。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +class, +noclass
+该选项控制打印记录时是否显示 CLASS。默认为显示 CLASS。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +hint=FILE, +nohint
+该选项指定从哪个文件加载根提示（root hints）；
+在使用名称服务器模式（\fBdelv +ns\fP）时，
+它们用于查找根名称服务器。
+若未指定该选项，则使用内置的根提示。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ns, +nons
+该选项切换名称服务器模式。
+使用该选项时，\fBdelv\fP 进程会实例化一个完整的递归解析器，
+并用其查找所请求的查询名与类型。
+开启该选项还会激活 \fB+mtrace\fP、\fB+strace\fP 与 \fB+rtrace\fP，
+从而记录每一次迭代查询，
+包括来自各权威服务器的完整响应报文。
+这些被记录的报文会像平常一样写入 \fBstdout\fP 而不是 \fBstderr\fP，
+以便更容易捕获完整的跟踪输出。
+.sp
+这旨在与 \fBdig +trace\fP 的行为类似，
+但由于它使用与 \fBnamed\fP 相同的代码，
+因此能更准确地复现
+一个缓存为空、正在处理递归查询的递归名称服务器的行为。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +qmin[=MODE], +noqmin
+与 \fB+ns\fP 一起使用时，该选项启用 QNAME 最小化模式。
+MODE 的有效取值为 \fBrelaxed\fP 与 \fBstrict\fP。
+默认禁用 QNAME 最小化。
+若指定了 \fB+qmin\fP 但省略 MODE，则使用 \fBrelaxed\fP 模式。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ttl, +nottl
+该选项控制打印记录时是否显示 TTL。默认为显示 TTL。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +rtrace, +nortrace
+该选项切换解析器取数日志。
+它报告 \fBdelv\fP 在执行解析与验证过程中发出的每个查询的名称与类型，
+包括最初的查询以及为跟随 CNAME 和建立 DNSSEC 验证信任链
+而发出的全部后续查询。
+.sp
+这等价于把 "resolver" 日志类别的调试级别设为 1。
+用 \fB\-d\fP 选项把系统级调试级别设为 1 会产生相同输出，
+但也会影响其它日志类别。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +mtrace, +nomtrace
+该选项切换所收到报文的日志记录。
+它详细转储 \fBdelv\fP 在执行解析与验证过程中收到的响应。
+.sp
+这等价于把 "resolver" 日志类别的 "packets" 模块调试级别设为 10。
+用 \fB\-d\fP 选项把系统级调试级别设为 10 会产生相同输出，
+但也会影响其它日志类别。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +strace, +nostrace
+该选项切换所发出报文的日志记录。
+它详细转储 \fBdelv\fP 在执行解析与验证过程中发出的查询。
+开启该选项还会激活 \fB+mtrace\fP。
+.sp
+这等价于把 "resolver" 日志类别的 "packets" 模块调试级别设为 11。
+用 \fB\-d\fP 选项把系统级调试级别设为 11 会产生相同输出，
+但也会影响其它日志类别。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +vtrace, +novtrace
+该选项切换验证日志。
+它显示验证器在判断应答是有效签名、未签名还是无效时的内部过程。
+.sp
+这等价于把 "dnssec" 日志类别的 "validator" 模块调试级别设为 3。
+用 \fB\-d\fP 选项把系统级调试级别设为 3 会产生相同输出，
+但也会影响其它日志类别。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +short, +noshort
+该选项在冗长应答与简洁应答之间切换。
+默认以冗长形式打印应答。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +comments, +nocomments
+该选项切换输出中注释行的显示。默认为打印注释。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +rrcomments, +norrcomments
+该选项切换输出中按记录注释的显示
+（例如 DNSKEY 记录的可读密钥信息）。
+默认打印按记录的注释。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +crypto, +nocrypto
+该选项切换 DNSSEC 记录中加密字段的显示。
+这些字段的内容对调试大多数 DNSSEC 验证失败并不必要，
+去掉它们更容易看清常见失败原因。
+默认显示这些字段。
+若省略，则用字符串 \fB[omitted]\fP 替代，
+或在 DNSKEY 的情况下以密钥 ID 作为替代，例如 \fB[ key id = value ]\fP。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +restarts
+在使用名称服务器模式（\fBdelv +ns\fP）时，
+该选项设置在终止解析前最多跟随的 CNAME 查询次数。
+这可防止 \fBdelv\fP 在出现 CNAME 循环时挂起。
+默认为 11。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +maxqueries
+该选项指定在放弃之前为解析一个名称最多发出的查询数。
+默认为 50。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +maxtotalqueries
+该选项指定在放弃之前为解析一个客户端请求最多发出的查询数。
+默认为 200。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +trust, +notrust
+该选项控制打印记录时是否显示信任级别。
+默认显示信任级别。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +split[=W], +nosplit
+该选项把资源记录中较长的十六进制或 base64 格式字段
+切分为 \fBW\fP 个字符的块（\fBW\fP 向上取整到最接近的 4 的倍数）。
+\fB+nosplit\fP 或 \fB+split=0\fP 会使字段完全不被切分。
+默认为 56 个字符；多行模式激活时为 44 个字符。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +all, +noall
+该选项把显示选项 \fB+comments\fP、
+\fB+rrcomments\fP 与 \fB+trust\fP 作为一组进行设置或清除。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +multiline, +nomultiline
+该选项以带可读注释的冗长多行格式打印长记录
+（例如 RRSIG、DNSKEY 与 SOA 记录）。
+默认把每条记录打印在单行上，以便于机器解析 \fBdelv\fP 的输出。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +dnssec, +nodnssec
+该选项指示是否在 \fBdelv\fP 输出中显示 RRSIG 记录。
+默认显示。
+注意（与 \fBdig\fP（\%<#\:std-iscman-dig>）不同）这\fI不\fP控制
+是否请求 DNSSEC 记录或是否对其验证。
+DNSSEC 记录总是被请求，验证也总是进行，
+除非使用 \fB\-i\fP 或 \fB+noroot\fP 加以抑制。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +root[=ROOT], +noroot
+该选项指示是否执行常规 DNSSEC 验证，
+若是则指定信任锚的名称。
+默认为使用 "."（根区域）的信任锚进行验证，其密钥为内置。
+若指定不同的信任锚，则必须用 \fB\-a\fP 指定包含该密钥的文件。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tcp, +notcp
+该选项控制发送查询时是否使用 TCP。
+默认使用 UDP，除非收到被截断的响应。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +unknownformat, +nounknownformat
+该选项以未知 RR 类型展示格式
+（\fBRFC 3597\fP，\%<https://\:datatracker\:.ietf\:.org/\:doc/\:html/\:rfc3597\:.html>）
+打印全部 RDATA。
+默认为对已知类型按其类型的展示格式打印 RDATA。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +yaml, +noyaml
+该选项以 YAML 格式打印响应数据。
+.UNINDENT
+.SH "文件"
+.sp
+\fB/etc/resolv.conf\fP
+.SH "相关命令"
+.sp
+\fBdig(1)\fP（\%<#\:std-iscman-dig>）、
+\fBnamed(8)\fP（\%<#\:std-iscman-named>）、
+\fBRFC 4034\fP（\%<https://\:datatracker\:.ietf\:.org/\:doc/\:html/\:rfc4034\:.html>）、
+\fBRFC 4035\fP（\%<https://\:datatracker\:.ietf\:.org/\:doc/\:html/\:rfc4035\:.html>）、
+\fBRFC 4431\fP（\%<https://\:datatracker\:.ietf\:.org/\:doc/\:html/\:rfc4431\:.html>）、
+\fBRFC 5074\fP（\%<https://\:datatracker\:.ietf\:.org/\:doc/\:html/\:rfc5074\:.html>）、
+\fBRFC 5155\fP（\%<https://\:datatracker\:.ietf\:.org/\:doc/\:html/\:rfc5155\:.html>）。
+.SH "作者"
+Internet Systems Consortium
+.SH "版权"
+2026, Internet Systems Consortium
