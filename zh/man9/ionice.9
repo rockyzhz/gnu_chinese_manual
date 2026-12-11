@@ -1,0 +1,188 @@
+'\" t
+.ll 140
+.\"     Title: ionice
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "IONICE" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+ionice \- 设置或获取进程的 I/O 调度类与优先级
+.SH "概述"
+.sp
+\fBionice\fP [\fB\-c\fP \fI类\fP] [\fB\-n\fP \fI级别\fP] [\fB\-t\fP] \fB\-p\fP \fIPID\fP
+.sp
+\fBionice\fP [\fB\-c\fP \fI类\fP] [\fB\-n\fP \fI级别\fP] [\fB\-t\fP] \fB\-P\fP \fIPGID\fP
+.sp
+\fBionice\fP [\fB\-c\fP \fI类\fP] [\fB\-n\fP \fI级别\fP] [\fB\-t\fP] \fB\-u\fP \fIUID\fP
+.sp
+\fBionice\fP [\fB\-c\fP \fI类\fP] [\fB\-n\fP \fI级别\fP] [\fB\-t\fP] \fI命令\fP [参数] ...
+.SH "描述"
+.sp
+本程序设置或获取程序的 I/O 调度类与优先级。
+若不给参数或只给 \fB\-p\fP，\fBionice\fP 会查询该进程当前的 I/O 调度类与优先级。
+.sp
+给出 \fI命令\fP 时，\fBionice\fP 会带给定参数运行该命令。
+若未指定 \fI类\fP，\fI命令\fP 将以“best\-effort”调度类执行。
+默认优先级级别为 4。
+.sp
+截至目前，进程可以处于三种调度类之一：
+.sp
+\fBIdle\fP（空闲）
+.RS 4
+以空闲 I/O 优先级运行的程序，只有在一段既定的宽限期内没有任何其它程序请求磁盘 I/O 时，
+才能取得磁盘时间。空闲 I/O 进程对正常系统活动的影响应当为零。
+本调度类不接受优先级参数。目前普通用户也可以使用本调度类（自内核 2.6.25 起）。
+.RE
+.sp
+\fBBest\-effort\fP（尽力而为）
+.RS 4
+这是任何未请求特定 I/O 优先级的进程实际使用的调度类。
+本类接受 \fI0\-7\fP 的优先级参数，数字越小优先级越高。
+以相同 best\-effort 优先级运行的程序按轮转方式服务。
+.sp
+注意在 2.6.26 之前的内核中，未请求 I/O 优先级的进程形式上使用
+“\fBnone\fP”作为调度类，但 I/O 调度器会把这类进程当作处于 best\-effort 类。
+best\-effort 类内的优先级由进程的 CPU nice 级别动态推导：
+io_priority = (cpu_nice + 20) / 5。
+.sp
+对 2.6.26 之后、使用 CFQ I/O 调度器的内核，未请求 I/O 优先级的进程
+继承其 CPU 调度类。I/O 优先级由进程的 CPU nice 级别推导
+（与 2.6.26 之前的内核相同）。
+.RE
+.sp
+\fBRealtime\fP（实时）
+.RS 4
+无论系统中还有什么事在发生，RT 调度类都最先获得磁盘访问。
+因此使用 RT 类需要谨慎，因为它可能把其它进程饿死。
+与 best\-effort 类一样，这里定义了 8 个优先级级别，
+表示给定进程在每个调度窗口内能获得多大的时间片。
+普通（即非 root）用户不能使用本调度类。
+.RE
+.SH "选项"
+.sp
+\fB\-c\fP, \fB\-\-class\fP \fI类\fP
+.RS 4
+指定要用的调度类的名称或编号；\fB0\fP 表示 none，
+\fB1\fP 表示 realtime，\fB2\fP 表示 best\-effort，\fB3\fP 表示 idle。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-classdata\fP \fI级别\fP
+.RS 4
+指定调度类的数据。仅当该类接受参数时才有效。
+对 realtime 与 best\-effort，\fI0\-7\fP 是有效数据（优先级级别），
+\fB0\fP 表示最高优先级。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-pid\fP \fIPID\fP...
+.RS 4
+指定要获取或设置调度参数的正在运行的进程的进程 ID。
+.RE
+.sp
+\fB\-P\fP, \fB\-\-pgid\fP \fIPGID\fP...
+.RS 4
+指定要获取或设置调度参数的正在运行的进程的进程组 ID。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-ignore\fP
+.RS 4
+忽略设置所请求优先级时的失败。若指定了 \fI命令\fP，则即便未能设置
+所需的调度优先级也照样运行它；这可能因权限不足或内核版本较旧而发生。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-uid\fP \fIUID\fP...
+.RS 4
+指定要获取或设置调度参数的正在运行的进程的用户 ID。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "备注"
+.sp
+自 2.6.13 起，Linux 配合 CFQ I/O 调度器即支持 I/O 调度优先级与调度类。
+.SH "示例"
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+# \fBionice\fP \-c 3 \-p 89
+.RE
+.sp
+把 PID 为 89 的进程设为空闲 I/O 进程。
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+# \fBionice\fP \-c 2 \-n 0 bash
+.RE
+.sp
+以最高优先级把 \*(Aqbash\*(Aq 作为 best\-effort 程序运行。
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+# \fBionice\fP \-p 89 91
+.RE
+.sp
+.RE
+.sp
+打印 PID 为 89 与 91 的进程的调度类与优先级。
+.SH "作者"
+.sp
+.MTO "jens\(ataxboe.dk" "Jens Axboe" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+\fBioprio_set\fP(2)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBionice\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
