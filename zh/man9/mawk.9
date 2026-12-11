@@ -1,0 +1,1878 @@
+.ll 140
+.TH "MAWK" "9" "2026-01-28" "Version 1.3.4" "用户命令"
+.SH "名称"
+mawk \- 模式扫描与文本处理语言
+.SH "概要"
+\fBmawk\fP
+[\-\fBW
+.IR option ]
+[\-\fBF
+.IR value ]
+[\-\fBv
+.IR var=value ]
+[\-\|\-] 'program text' [file ...]
+.br
+\fBmawk\fP
+[\-\fBW
+.IR option ]
+[\-\fBF
+.IR value ]
+[\-\fBv
+.IR var=value ]
+[\-\fBf
+.IR program-file ]
+[\-\|\-] [file ...]
+.SH "描述"
+\fBmawk\fP
+是 AWK 编程语言的解释器。
+AWK 语言
+适合操作数据文件、
+提取与处理文本，
+以及原型化和试验各种算法。
+\fBmawk\fP
+是一个 \fInew awk\fR，即它按 Aho、Kernighan 与 Weinberger 所著的
+.I "The AWK Programming Language,"
+Addison-Wesley Publishing, 1988（下称 AWK 书）中的定义实现 AWK 语言。
+\fBmawk\fP
+符合 POSIX 1003.2（草案 11.3）对 AWK 语言的定义，
+该定义包含 AWK书中未描述的少数特性，
+\fBmawk\fP
+另外提供少量扩展。
+.PP
+一个 AWK 程序是一串 \fIpattern {action}\fR 对以及函数定义。
+短程序通常在命令行上输入，一般用 ' ' 括起来以免被 shell 解释。
+较长的程序可以用 \-f 选项从文件中读入。
+数据输入从命令行给出的文件列表读取；若该列表为空，则从标准输入读取。
+输入按记录分隔符变量 \fBRS\fR 拆成记录。
+初始时
+.B RS
+= "\en"，此时记录与行等同。
+每条记录都与每个
+.I pattern
+比较，若匹配，就执行
+.I "{action}"
+对应的程序文本。
+.SH "选项"
+.TP
+\-\fBF \fIvalue\fP
+把字段分隔符 \fBFS\fR 设为
+.IR value 。
+.TP
+\-\fBf \fIfile\fR
+程序文本从 \fIfile\fR 读取，而不是从命令行读取。
+可以使用多个
+.B \-f
+选项。
+.TP
+\-\fBv \fIvar=value\fR
+把
+.I value
+赋给程序变量
+.IR var 。
+.TP
+\-\|\-
+表示选项明确结束。
+.PP
+上述选项在任何兼容 POSIX 的 AWK 实现中都会提供。
+实现特有的选项以
+.BR \-W
+为前缀。
+\fBmawk\fP
+提供如下选项：
+.TP
+\-\fBW \fRdump
+把程序内部表示的类汇编语言列表写到 stdout 并以 0 退出
+（编译成功时）。
+.TP
+\-\fBW \fRexec \fIfile\fR
+程序文本从
+.I file
+读取，这是最后一个选项。
+.IP
+在支持
+.B #!
+\*(``magic number\*('' 约定的可执行脚本的系统上，
+这是 \-\fBf\fP 的一种有用替代方式。
+这类脚本隐式地把脚本自身的路径名作为最后一个参数传递，
+并期望
+.B #!
+行上不超过一个 \*(``\-\*('' 选项。
+由于 \fBmawk\fP
+可以用逗号分隔来合并多个 \-\fBW\fP 选项，
+当需要额外的 \-\fBW\fP 选项时可以使用本选项。
+.TP
+\-\fBW \fRhelp
+把用法信息打印到 stderr 并退出（等同 \*(``\-\fBW\ \fRusage\*(''）。
+.TP
+\-\fBW \fRinteractive
+把对 stdout 的写设为无缓冲，把从 stdin 的读设为行缓冲。
+来自 stdin 的记录总是行，与
+.BR RS
+的取值无关。
+.TP
+\-\fBW \fRposix
+修改 \fBmawk\fP
+的行为，使其更符合 POSIX：
+.RS
+.IP \(bu 2
+强制
+\fBmawk\fP
+不把 '\en' 视为空格。
+.IP
+原来的 \*(``posix_space\*('' 仍被识别，但已废弃。
+.IP \(bu 2
+允许十六进制、\*(``inf\*(''（无穷大）和 \*(``nan\*(''（非数）。
+.IP
+The Open Group Base Specifications Issue 8
+允许但不要求这些特性。
+.RE
+.TP
+\-\fBW \fRrandom=\fInum\fR
+以给定参数调用 \fBsrand\fP
+（并覆盖自动播种行为）。
+.TP
+\-\fBW \fRsprintf=\fInum\fR
+把
+\fBmawk\fP
+内部 sprintf 缓冲区的大小调整为
+.I num
+字节。
+极少用到本选项就意味着
+\fBmawk\fP
+应当重新编译。
+.TP
+\-\fBW \fRtraditional
+去掉诸如区间表达式这类传统 \fIawk\fP
+不支持的特性。
+.TP
+\-\fBW \fRusage
+把用法信息打印到 stderr 并退出（等同 \*(``\-\fBW\ \fRhelp\*(''）。
+.TP
+\-\fBW \fRversion
+\fBmawk\fP
+把版本与版权写到 stdout，把编译期限制写到 stderr 并以 0 退出。
+.PP
+\fBmawk\fP
+接受上述选项的缩写，例如
+\*(``\-\fBW\ \fRv\*('' 和 \*(``\-\fBW\fRv\*(''
+都会让 \fBmawk\fP
+显示版本。
+.PP
+\fBmawk\fP
+允许用逗号分隔来合并多个 \fB\-W\fP 选项，例如 \-Wsprint=2000,posix。
+这对只支持一个参数的可执行
+.B #!
+\*(``magic number\*('' 调用很有用，例如 \-\fBWinteractive,exec\fP。
+.SH "AWK 语言"
+.SS "\fB1. 程序结构"
+AWK 程序是一串
+.I "pattern {action}"
+对以及用户函数定义。
+.PP
+模式可以是：
+.nf
+.RS 5
+\fBBEGIN\fR
+\fBEND\fR
+expression
+expression , expression
+.sp
+.RE
+.fi
+.I pattern {action}
+中二者只能省略其一。
+若省略
+.I {action}
+，则默认为 { print }。
+若省略
+.I pattern
+，则默认匹配任何内容。
+.B BEGIN
+和
+.B END
+模式必须有动作。
+.PP
+语句以换行、分号或两者结束。
+动作或循环体之类的语句组像 C 语言一样用 {\ ...\ } 括起来。
+块中最后一条语句不需要结束符。
+空行没有意义；空语句用分号结束。
+长语句可用反斜杠 \e\| 续行。
+在逗号、左花括号、&&、||、
+.BR do 、
+.BR else 、
+.BR if
+语句的右括号、
+.B while
+或
+.B for
+语句的右括号，以及函数定义的右括号之后，
+语句可以在没有反斜杠的情况下断行。
+注释以 # 开始，直到行尾（不含行尾）。
+.PP
+以下语句控制块内的程序流程。
+.RS 5
+.PP
+.B if
+( expr )
+.I statement
+.PP
+.B if
+( expr )
+.I statement
+.B else
+.I statement
+.PP
+.B while
+( expr )
+.I statement
+.PP
+.B do
+.I statement
+.B while
+( expr )
+.PP
+.B for
+(
+\fIopt_expr\fR ;
+\fIopt_expr\fR ;
+\fIopt_expr\fR
+)
+.I statement
+.PP
+.B for
+( \fIvar \fBin \fIarray\fR )
+.I statement
+.PP
+.B continue
+.PP
+.B break
+.RE
+.SS "\fB2. 数据类型、转换与比较"
+基本数据类型有两种：数值和字符串。
+数值常量可以是像 \-2 这样的整数，
+像 1.08 这样的十进制数，
+或像 \-1.1e4 或 .28E\-3 这样的科学计数法。
+所有数字在内部都以浮点算术表示和运算。
+因此例如表达式
+0.2e2 == 20
+为真，而真用 1.0 表示。
+.PP
+字符串常量用双引号括起。
+.sp
+.ce
+"This is a string with a newline at the end.\en"
+.sp
+字符串可以用反斜杠（\e）转义换行来跨行延续。
+可识别以下转义序列。
+.nf
+.sp
+	\e\e		\e
+	\e"		"
+	\ea		alert, ascii 7
+	\eb		backspace, ascii 8
+	\et		tab, ascii 9
+	\en		newline, ascii 10
+	\ev		vertical tab, ascii 11
+	\ef		formfeed, ascii 12
+	\er		carriage return, ascii 13
+	\eddd		1, 2 or 3 octal digits for ascii ddd
+	\exhh		1 or 2 hex digits for ascii  hh
+.sp
+.fi
+若转义的是其它任意字符 \ec，得到的就是 \ec，即
+\fBmawk\fP
+忽略该转义。
+.PP
+实际上有三种基本数据类型；第三种是
+.I "number and string"
+，它同时具有数值和字符串值。
+用户定义的变量在首次被引用时出现，
+并初始化为
+.IR null ，
+即一个数值和字符串类型，其数值值为 0、字符串值为 ""。
+非平凡的数值与字符串类型数据来自输入，
+通常存放在字段中（参见第 4 节）。
+.PP
+表达式的类型由其上下文决定，必要时会发生自动类型转换。
+例如，为求值语句
+.nf
+.sp
+	y = x + 2  ;  z = x  "hello"
+.sp
+.fi
+存入变量 y 的值将是数值类型。
+若 x 不是数值，
+则从 x 读出的值会先转换为数值，再与 2 相加并存入 y。
+存入变量 z 的值将是字符串类型，
+x 的值会在必要时转换为字符串，与 "hello" 相连。
+（当然，任何转换都不会改变 x 中存放的值和类型。）
+字符串表达式按其最长数值前缀转换为数值，与
+\fBatof\fP(3) 相同。
+数值表达式转换为字符串时，
+把
+.I expr
+替换为
+.BR sprintf(CONVFMT ,
+.IR expr )，
+除非
+.I expr
+在宿主机器上可表示为精确整数，此时转换为 \fBsprintf\fR("%d", expr)。
+.B Sprintf()
+是 AWK 内建函数，功能与
+\fBsprintf\fP(3)
+相同；
+\fBCONVFMT\fP
+是内建变量，用于数字到字符串的内部转换，初始值为 "%.6g"。
+可以强制进行显式类型转换，
+\fIexpr ""\fP
+是字符串，
+.IR  expr +0
+是数值。
+.PP
+求值
+\fIexpr1 rel-op expr2\fP
+时，若两个操作数都是数值，或一个数值一个字符串，则比较按数值进行；
+若两个操作数都是字符串，则按字符串比较；
+若一个操作数是字符串，则把非字符串的那个转换后按字符串比较。
+结果为数值 1 或 0。
+.PP
+在诸如
+\fBif\fR ( expr ) \fIstatement\fR
+这样的布尔上下文中，
+字符串表达式当且仅当它不是空字符串 "" 时为真；
+数值当且仅当数值上不为零时为真。
+.SS "\fB3. 正则表达式"
+在 AWK 语言中，记录、字段和字符串经常要测试是否匹配某个
+.IR "regular expression" 。
+正则表达式用斜杠括起，
+.nf
+.sp
+	\fIexpr\fR ~ /\fIr\fR/
+.sp
+.fi
+是一个 AWK 表达式，当 \fIexpr\fR \*(``matches\*(''
+.IR r
+时其值为 1，即 \fIexpr\fR 的某个子串属于
+.IR r
+所定义的字符串集合。
+没有匹配时该表达式值为 0；
+把 ~ 换成 \*(``not match\*('' 运算符 !~ 则含义相反。
+作为 pattern-action 对时，
+.nf
+.sp
+	/\fIr\fR/ { \fIaction\fR }   and\
+   \fB$0\fR ~ /\fIr\fR/ { \fIaction\fR }
+.sp
+.fi
+两者相同，
+对每条匹配
+.IR r
+的输入记录执行
+.IR action 。
+事实上，/\fIr\fR/ 是一个 AWK 表达式，
+除出现在匹配运算符右侧或作为期望正则表达式参数的内建函数实参传入外，
+它处处等价于 (\fB$0\fR ~ /\fIr\fR/)。
+.PP
+AWK 使用扩展正则表达式，与
+\fBgrep\fP(1) 的 \fB\-E\fP 选项相同。
+正则表达式元字符，即在正则表达式中有特殊含义的字符，为：
+.nf
+.sp
+	\\ ^ $ . [ ] | ( ) * + ? { }
+.sp
+.fi
+若使用命令行选项 \fI-W traditional\fP，则下列字符被去掉：
+.nf
+.sp
+	{ }
+.sp
+.fi
+它们同样是正则表达式元字符，在该模式下需要转义才能表示字面字符。
+.PP
+正则表达式按如下方式由字符构成：
+.RS 5
+.TP
+\fIc\fR
+匹配任何非元字符
+.IR c 。
+.TP
+\e\fIc\fR
+匹配由字符串常量中同样使用的转义序列所定义的字符；
+若 \e\fIc\fR 不是转义序列，则匹配字面字符 \fIc\fR。
+.TP
+\&.
+匹配任意字符（包括换行）。
+.TP
+^
+匹配字符串开头。
+.TP
+$
+匹配字符串结尾。
+.TP
+[c1c2c3...]
+匹配字符类
+c1c2c3...
+中的任何字符。
+字符区间在类 [...] 内部用
+c1\-c2
+表示。
+.TP
+[^c1c2c3...]
+匹配字符类
+c1c2c3...
+之外的任何字符。
+.RE
+.sp
+正则表达式按如下方式由其它正则表达式构成：
+.RS 5
+.TP
+\fIr1\fR\fIr2\fR
+匹配紧跟在
+\fIr1\fR
+之后的
+\fIr2\fR
+（\fIconcatenation\fR）。
+.TP
+\fIr1\fR | \fIr2\fR
+匹配
+\fIr1\fR
+或
+\fIr2\fR
+（\fIalternation\fR）。
+.TP
+\fIr\fR*
+匹配 \fIr\fR 重复零次或多次。
+.TP
+\fIr\fR+
+匹配 \fIr\fR 重复一次或多次。
+.TP
+\fIr\fR?
+匹配 \fIr\fR 零次或一次（\fIrepetition\fR）。
+.TP
+(\fIr\fR)
+匹配 \fIr\fR（\fIgrouping\fR）。
+.sp
+.TP
+\fIr\fR{n}
+匹配 \fIr\fR 恰好 n 次。
+.TP
+\fIr\fR{n,}
+匹配 \fIr\fR 重复 n 次或多次。
+.TP
+\fIr\fR{n,m}
+匹配 \fIr\fR 重复 n 到 m 次（含两端）。
+.TP
+\fIr\fR{,m}
+匹配 \fIr\fR 重复 0 到 m 次（非标准选项）。
+.RE
+.PP
+运算符的优先级由低到高依次为：
+.nf
+.sp
+alternation concatenation repetition grouping
+.sp
+.fi
+.PP
+例如，
+.nf
+.sp
+	/^[_a\-zA\-Z][_a\-zA\-Z0\-9]*$/  and
+	/^[\-+]?([0\-9]+\e\|.?|\e\|.[0\-9])[0\-9]*([eE][\-+]?[0\-9]+)?$/
+.sp
+.fi
+分别匹配 AWK 标识符和 AWK 数值常量。
+注意 \*(``.\*('' 必须转义才能被识别为小数点，
+而元字符在字符类内部并不特殊。
+.PP
+任何表达式都可以用在 ~ 或 !~ 运算符的右侧，
+或传给期望正则表达式的内建函数。
+必要时它会被转换成字符串，然后按正则表达式解释。
+例如，
+.nf
+.sp
+	BEGIN { identifier = "[_a\-zA\-Z][_a\-zA\-Z0\-9]*" }
+
+	$0 ~ "^" identifier
+.sp
+.fi
+打印所有以 AWK 标识符开头的行。
+.PP
+\fBmawk\fP
+识别空正则表达式 //\|，它匹配空串，
+因此在任意字符串的开头、结尾以及每个字符之间都能匹配。
+例如，
+.nf
+.sp
+	echo  abc | mawk '{ gsub(//, "X")' ; print }
+	XaXbXcX
+.sp
+.fi
+.SS "\fB4. 记录与字段"
+记录每次读入一条，存放在
+.I field
+变量
+.BR $0 。
+记录被拆成
+.I fields
+，存放在
+.BR $1 、
+.BR $2 ", ...,"
+.BR $NF 。
+内建变量
+.B NF
+被设为字段数，
+而
+.B NR
+和
+.B FNR
+各加 1。
+高于
+.B $NF
+的字段被设为 ""。
+.PP
+给
+.B $0
+赋值会导致字段和
+.B NF
+重新计算。
+给
+.B NF
+或某个字段赋值会导致
+.B $0
+由各
+.B $i
+用
+.BR OFS
+分隔后拼接而重新构造。
+给下标大于
+.BR NF
+的字段赋值会增大
+.B NF
+并导致
+.B $0
+重新构造。
+.PP
+存放在字段中的输入数据是字符串，
+除非整个字段具有数值形式，此时类型为 number and string。
+例如，
+.sp
+.nf
+	echo 24 24E |
+	mawk '{ print($1>100, $1>"100", $2>100, $2>"100") }'
+	0 1 1 1
+.fi
+.sp
+.B $0
+和
+.B $2
+是字符串，
+.B $1
+是 number and string。
+第一个比较按数值进行，第二个按字符串进行，第三个按字符串进行
+（100 被转换成 "100"），
+最后一个也按字符串进行。
+.SS "\fB5. 表达式与运算符"
+表达式语法与 C 类似。
+基本表达式是数值常量、字符串常量、变量、字段、数组和函数调用。
+变量、数组或函数的标识符可以是由字母、数字和下划线组成、
+且不以数字开头的序列。
+变量无需声明；首次被引用时即存在，
+并初始化为
+.IR null 。
+.PP
+新的表达式由下列运算符构成，按优先级由低到高排列。
+.PP
+.RS 5
+.nf
+.vs +2p  \"  open up a little
+\fIassignment\fR		=  +=  \-=  *=  /=  %=  ^=
+\fIconditional\fR		?  :
+\fIlogical or\fR		||
+\fIlogical and\fR		&&
+\fIarray membership\fR	\fBin
+\fImatching\fR		~   !~
+\fIrelational\fR		<  >   <=  >=  ==  !=
+\fIconcatenation\fR		(no explicit operator)
+\fIadd ops\fR			+  \-
+\fImul ops\fR			*  /  %
+\fIunary\fR			+  \-
+\fIlogical not\fR		!
+\fIexponentiation\fR		^
+\fIinc and dec\fR		++ \-\|\- (both post and pre)
+\fIfield\fR			$
+.vs
+.RE
+.PP
+.fi
+赋值、条件和幂运算从右向左结合；其它运算符从左向右结合。
+任何表达式都可以加括号。
+.SS "\fB6. 数组"
+AWK 提供一维数组。
+数组元素写作 \fIarray\fR[\fIexpr\fR]。
+.I Expr
+在内部被转换成字符串类型，
+因此例如 A[1] 与 A["1"] 是同一个元素，实际下标是 "1"。
+以字符串为下标的数组称为关联数组。
+数组初始为空；元素在被首次访问时才存在。
+表达式
+\fIexpr\fB in\fI array\fR
+在
+\fIarray\fR[\fIexpr\fR]
+存在时值为 1，否则为 0。
+.PP
+.B for
+语句有一种形式会遍历数组的每个下标。
+.nf
+.sp
+	\fBfor\fR ( \fIvar\fB in \fIarray \fR) \fIstatement\fR
+.sp
+.fi
+它把
+.I var
+依次设为
+.I array
+的每个下标并执行
+.IR statement 。
+.I var
+遍历
+.I array
+各下标的次序没有定义。
+.PP
+语句
+.B delete
+\fIarray\fR[\fIexpr\fR]
+使
+\fIarray\fR[\fIexpr\fR]
+不再存在。
+\fBmawk\fP
+支持
+.B delete
+.I array
+特性，可删除
+.IR array
+的全部元素。
+.PP
+多维数组通过用内建变量
+.BR SUBSEP
+连接来合成。
+\fIarray\fR[\fIexpr1\fR,\fIexpr2\fR]
+等价于
+\fIarray\fR[\fIexpr1\fR \fBSUBSEP \fIexpr2\fR]。
+测试多维元素时使用带括号的下标，例如
+.sp
+.nf
+	if ( (i, j) in A )  print A[i, j]
+.fi
+.sp
+.SS "\fB7. 内建变量"
+以下变量是内建的，在程序执行前完成初始化。
+.RS 5
+.TP
+.B ARGC
+命令行参数的个数。
+.TP
+.B ARGV
+命令行参数数组，0..ARGC\-1。
+.TP
+.B CONVFMT
+数字到字符串内部转换所用的格式，初始值 = "%.6g"。
+.TP
+.B ENVIRON
+以环境变量为下标的数组。
+环境变量串
+\fIvar=value\fR 存为
+\fBENVIRON\fR[\fIvar\fR] =
+.IR value 。
+.TP
+.B FILENAME
+当前输入文件名。
+.TP
+.B FNR
+在
+.BR FILENAME
+中的当前记录号。
+.TP
+.B FS
+按正则表达式把记录拆成字段。
+.TP
+.B NF
+当前记录中的字段数。
+.TP
+.B NR
+整个输入流中的当前记录号。
+.TP
+.B OFMT
+打印数字所用的格式；初始值 = "%.6g"。
+.TP
+.B OFS
+输出时插在字段之间，初始值 = " "。
+.TP
+.B ORS
+输出时终止每条记录，初始值 = "\en"。
+.TP
+.B RLENGTH
+上一次调用内建函数
+.BR match()
+所设置的长度。
+.TP
+.B RS
+输入记录分隔符，初始值 = "\en"。
+.TP
+.B RSTART
+上一次调用
+.BR match()
+所设置的下标。
+.TP
+.B SUBSEP
+用于构造多个数组下标，初始值 = "\e034"。
+.RE
+.SS "\fB8. 内建函数"
+\fB字符串函数\fP
+.RS 5
+.TP
+gsub(\fIr,s,t\fR)  gsub(\fIr,s\fR)
+全局替换，把变量
+.I t
+中正则表达式
+.I r
+的每次匹配替换为串
+.IR s 。
+返回替换次数。
+若省略
+.I t
+，则使用
+.B $0
+。
+替换串
+.I s
+中的
+.I &
+会被替换为
+.IR t
+中匹配到的子串。
+\e& 和 \e\e 分别在替换串中放入字面的 & 和 \e。
+.TP
+index(\fIs,t\fR)
+若
+.I t
+是
+.IR s
+的子串，返回
+.I t
+开始的位置，否则返回 0。
+.I s
+的第一个字符位于位置 1。
+.TP
+length(\fIs\fR)
+返回串或数组
+.IR s
+的长度。
+.TP
+match(\fIs,r\fR)
+返回正则表达式
+.I r
+在串
+.IR s
+中首次出现的最长匹配的下标。
+没有匹配时返回 0。
+作为副作用，
+.B RSTART
+被设为返回值，
+.B RLENGTH
+被设为匹配长度，无匹配时为 \-1。
+若匹配到空串，
+.B RLENGTH
+被设为 0；
+匹配在开头时返回 1，匹配在结尾时返回 length(\fIs\fR)+1。
+.TP
+split(\fIs,A,r\fR)  split(\fIs,A\fR)
+把串
+.I s
+按正则表达式
+.I r
+拆成字段，字段装入数组
+.IR A 。
+返回字段数。
+更多细节参见下面的第 11 节。
+若省略
+.I r
+，则使用
+.BR FS 。
+.TP
+sprintf(\fIformat,expr-list\fR)
+返回按
+.IR format
+把
+.I expr-list
+构造出的串。
+参见下面 printf() 的说明。
+.TP
+sub(\fIr,s,t\fR)  sub(\fIr,s\fR)
+单次替换，同 gsub()，但最多替换一次。
+.TP
+substr(\fIs,i,n\fR)  substr(\fIs,i\fR)
+返回串
+.IR s
+从下标
+.IR i
+开始、长度为
+.IR n
+的子串。
+若省略
+.I n
+，则返回
+.IR s
+从
+.I i
+开始的后缀。
+.TP
+tolower(\fIs\fR)
+返回
+.I s
+的副本，其中所有大写字符都转换为小写。
+.TP
+toupper(\fIs\fR)
+返回
+.I s
+的副本，其中所有小写字符都转换为大写。
+.RE
+.PP
+\fB时间函数\fP
+.PP
+这些函数在支持相应 C 函数
+\fBmktime\fP 和 \fBstrftime\fP 的系统上可用：
+.RS 5
+.TP
+mktime(\fIspecification\fR)
+把日期说明转换为时间戳，其单位与 \fBsystime\fP 相同。
+日期说明是包含日期各部分的十进制整数的串：
+.RS
+.TP 3
+.B YYYY
+年，例如 2012
+.TP 3
+.B MM
+一年中的月份，从 1 开始
+.TP 3
+.B DD
+一个月中的日，从 1 开始
+.TP 3
+.B HH
+小时（0-23）
+.TP 3
+.B MM
+分钟（0-59）
+.TP 3
+.B SS
+秒（0-59）
+.TP 3
+.B DST
+说明如何处理时区与夏令时：
+.RS 5
+.TP 3
+正值
+夏令时生效
+.TP 3
+零（默认）
+夏令时不生效
+.TP 3
+负值
+mktime()
+应当（利用时区信息和系统数据库）尝试判断指定时刻夏令时是否生效。
+.RE
+.RE
+.TP
+strftime([\fIformat\fR [, \fItimestamp\fP [, \fIutc\fP ]]])
+用给定格式（传给 C 函数 \fBstrftime\fP）格式化给定时间戳：
+.RS
+.IP \(bu 2
+若缺少 \fIformat\fP 参数，使用 "%c"。
+.IP \(bu 2
+若缺少 \fItimestamp\fP 参数，使用
+\fBsystime\fP
+的当前值。
+.IP \(bu 2
+若存在 \fIutc\fP 参数且非零，结果为 UTC；
+否则使用本地时间。
+.RE
+.TP
+systime()
+返回当前时刻的秒数，
+即自历元（POSIX 系统上为 1970-01-01 00:00:00 UTC）以来的秒数。
+.RE
+.PP
+\fB算术函数\fP
+.RS 5
+.TP
+atan2(\fIy,x\fR)
+\fIy\fR/\fIx\fR 的反正切，范围在 \-(*p 与 (*p 之间。
+.TP
+cos(\fIx\fR)
+余弦函数，\fIx\fR 以弧度为单位。
+.TP
+exp(\fIx\fR)
+指数函数。
+.TP
+int(\fIx\fR)
+返回 \fIx\fR 向零截断的结果。
+.TP
+log(\fIx\fR)
+自然对数。
+.TP
+rand()
+返回零到一之间的随机数。
+.TP
+sin(\fIx\fR)
+正弦函数，\fIx\fR 以弧度为单位。
+.TP
+sqrt(\fIx\fR)
+返回 \fIx\fR 的平方根。
+.TP
+srand(\fIexpr\fR)
+.TP
+srand()
+为随机数生成器播种，
+若省略 \fIexpr\fP 则使用时钟，
+并返回上一次播种的值。
+Srand(\fIexpr\fR) 可用于重复伪随机序列。
+.IP
+注意：
+\fBmawk\fP
+通常配置为在启动时用时钟为随机数生成器播种，
+因此无需调用 srand()。
+该特性可通过条件编译取消，
+也可用 \fB\-Wrandom\fP 选项覆盖。
+.RE
+.SS "\fB9. 输入与输出"
+输出语句有两种：
+.B print
+和
+.BR printf 。
+.RS 5
+.TP
+print
+把
+.B "$0  ORS"
+写到标准输出。
+.TP
+print expr1, expr2, ..., exprn
+把
+expr1 \fBOFS\fR expr2 \fBOFS\fR ... exprn \fBORS
+写到标准输出。
+数值表达式按
+.BR OFMT
+转换为字符串。
+.TP
+printf \fIformat, expr-list\fR
+相当于 C 库函数 printf 向标准输出写数据。
+完整的 ANSI C 格式说明都能识别，
+转换包括 %c、%d、%e、%E、%f、%g、%G、%i、%o、%s、%u、%x、%X 和 %%，
+以及长度修饰符 h 和 l。
+.RE
+.PP
+print 或 printf 的参数列表可选地用括号括起。
+print 用
+.B OFMT
+打印数字，精确整数则用 "%d"。
+"%c" 配数值参数时打印相应的 8 位字符，配字符串参数时打印该串的首字符。
+print 和 printf 的输出可通过在 print 语句末尾追加
+>
+.IR file 、
+>>
+.I file
+或
+|
+.I command
+重定向到文件或命令。
+重定向只打开一次
+.I file
+或
+.I command
+，后续重定向会追加到已打开的流。
+按惯例，
+\fBmawk\fP
+把文件名
+.RS 3
+.IP \(bu 2
+"/dev/stderr" 与 stderr 关联，
+.IP \(bu 2
+"/dev/stdout" 与 stdout 关联，
+.IP \(bu 2
+"\-" 和 "/dev/stdin" 与 stdin 关联。
+.RE
+.PP
+与 stderr 的关联尤其有用，因为它允许把 print 和 printf 重定向到 stderr。
+这些名字也可以传给函数。
+.PP
+输入函数
+.B getline
+有以下各种形式。
+.RS 5
+.TP
+getline
+读入
+.BR $0 ，
+更新字段、
+.BR NF 、
+.B NR
+和
+.BR FNR 。
+.TP
+getline < \fIfile\fR
+从 \fIfile\fR 读入
+.B $0
+，更新字段和
+.BR NF 。
+.TP
+getline \fIvar\fR
+把下一条记录读入
+.IR var ，
+更新
+.B NR
+和
+.BR FNR 。
+.TP
+getline \fIvar\fR < \fIfile\fR
+把
+.I file
+的下一条记录读入
+.IR var 。
+.TP
+\fIcommand\fR | getline
+从
+.I command
+把一条记录经管道读入
+.B $0
+并更新字段和
+.BR NF 。
+.TP
+\fIcommand\fR | getline \fIvar\fR
+从
+.I command
+把一条记录经管道读入
+.IR var 。
+.RE
+.PP
+Getline 在遇到文件末尾时返回 0，出错时返回 \-1，其它情况返回 1。
+.PP
+管道末尾的命令由 /bin/sh 执行。
+.PP
+函数 \fBclose\fR(expr) 关闭与
+.IR expr
+关联的文件或管道。
+若
+.I expr
+是打开的文件，Close 返回 0；
+若
+.I expr
+是管道命令，返回其退出状态；
+其它情况返回 \-1。
+Close 用于重读文件或命令、确保输出管道的另一端已结束，
+或节省文件资源。
+.PP
+函数 \fBfflush\fR(expr) 刷新与
+.IR expr
+关联的输出文件或管道。
+若
+.I expr
+是打开的输出流，Fflush 返回 0，否则返回 \-1。
+不带参数的 Fflush 刷新 stdout。
+带空参数（""）的 Fflush 刷新所有打开的输出。
+.PP
+函数
+\fBsystem\fR(\fIexpr\fR)
+用 C 运行库的 \fBsystem\fP 调用执行
+.I expr
+，并返回相应的命令等待状态：
+.IP \(bu 2
+若 \fBsystem\fP 调用失败并把状态置为 -1，
+\fBmawk\fP
+返回该值。
+.IP \(bu 2
+若命令正常退出，
+\fBmawk\fP
+返回其退出状态。
+.IP \(bu 2
+若命令因信号（如 \fBSIGHUP\fP）而退出，
+\fBmawk\fP
+返回信号号加 256。
+.PP
+对
+.B ENVIRON
+数组的改动不会传给用
+.B system
+或管道执行的命令。
+.SS "\fB10. 用户定义函数"
+用户定义函数的语法为
+.nf
+.sp
+	\fBfunction\fR name( \fIargs\fR ) { \fIstatements\fR }
+.sp
+.fi
+函数体可以包含 return 语句
+.nf
+.sp
+	\fBreturn\fI opt_expr\fR
+.sp
+.fi
+return 语句不是必需的。
+函数调用可以嵌套或递归。
+函数按值传递表达式，按引用传递数组。
+多余的实参充当局部变量，并初始化为
+.IR null 。
+例如，csplit(\fIs,\|A\fR) 把
+.I s
+的每个字符放入数组
+.I A
+并返回
+.IR s
+的长度。
+.nf
+.sp
+	function csplit(s, A,	n, i)
+	{
+	  n = length(s)
+	  for( i = 1 ; i <= n ; i++ ) A[i] = substr(s, i, 1)
+	  return n
+	}
+.sp
+.fi
+在传入的实参与局部变量之间留空格是惯例。
+函数可以在定义之前被引用，
+但函数名与实参的 '(' 必须紧挨着，
+以免与字符串连接混淆。
+.PP
+函数形参通常是标量值（数值或字符串）。
+若前向引用的函数把数组作为形参，则该函数对应的形参按数组处理。
+.SS "\fB11. 拆分字符串、记录与文件"
+AWK 程序用同一算法把字符串用 split() 拆成数组，
+把记录按
+.BR FS
+拆成字段。
+\fBmawk\fP
+用基本相同的算法按
+.BR RS
+把文件拆成记录。
+.PP
+Split(\fIexpr,\|A,\|sep\fR) 的工作方式如下：
+.RS 3
+.TP 5
+(1)
+若省略
+.I sep
+，则用
+.BR FS
+代替。
+.I Sep
+可以是表达式或正则表达式。
+若它是非字符串类型的表达式，则被转换成字符串。
+.TP 5
+(2)
+若
+.I sep
+= " "（单个空格），
+则从
+.IR expr
+的前后裁掉 <SPACE>，
+并且
+.I sep
+变为 <SPACE>。
+\fBmawk\fP
+把 <SPACE> 定义为正则表达式
+/[\ \et\en]+/。
+否则
+.I sep
+按正则表达式处理，
+但长度为 1 的字符串中的元字符会被忽略，
+例如
+split(x, A, "*") 与 split(x, A, /\e*/) 相同。
+.TP 5
+(3)
+若 expr 不是字符串，则被转换成字符串。
+若 expr 是空串 ""，split() 返回 0
+并把
+.I A
+置空。
+否则，
+.I sep
+在
+.IR expr
+中所有互不重叠、非空且最长的匹配
+把
+.I expr
+分成若干字段并装入
+.IR A 。
+字段依次放在
+A[1]、A[2]、...、A[n] 中，split() 返回 n，
+即字段数，等于匹配数加一。
+放入
+.I A
+中看起来是数值的数据类型为 number and string。
+.RE
+.PP
+把记录拆成字段的做法相同，只是各部分装入
+.BR $1 、
+\fB$2\fR、...、
+.BR $NF 。
+若
+.B $0
+为空，
+.B NF
+被设为 0，所有
+.B $i
+被设为 ""。
+.PP
+\fBmawk\fP
+用同样的算法把文件拆成记录，
+但略有差别：
+.B RS
+在这里其实是终止符而非分隔符
+（\fBORS\fR 其实也是终止符）。
+.RS 5
+.PP
+例如，若
+.B FS
+= ":+" 且
+.B $0
+= "a::b:"，则
+.B NF
+= 3，
+.B $1
+= "a"，
+.B $2
+= "b"，
+.B $3
+= ""；
+但若 "a::b:" 是输入文件的内容且
+.B RS
+= ":+"，则只有两条记录 "a" 和 "b"。
+.RE
+.PP
+.B RS
+= " " 没有特殊含义。
+.PP
+若
+.B FS
+= ""，则
+\fBmawk\fP
+把记录拆成一个个字符；
+同理，split(\fIs,A,\fR"") 把
+.I s
+的各个字符放入
+.IR A 。
+.SS "\fB12. 多行记录"
+由于
+\fBmawk\fP
+把
+.B RS
+解释为正则表达式，多行记录很容易实现。
+设置
+.B RS
+= "\en\en+" 可让一行或多行空行分隔记录。
+若
+.B FS
+= " "（默认），则按上面 <SPACE> 的规则，
+单个换行变成空格并充当字段分隔符。
+.RS 5
+.PP
+例如，若
+.IP \(bu 2
+文件内容是 "a\ b\enc\en\en"，
+.IP \(bu 2
+\fBRS\fP = "\en\en+" 且
+.IP \(bu 2
+\fBFS\fP = "\ "，
+.PP
+则有一条记录 \*(``a\ b\enc\*(''，
+它有三个字段 \*(``a\*(''、\*(``b\*('' 和 \*(``c\*(''：
+.IP \(bu 2
+使用
+.B FS
+= \*(``\en\*('' 时得到两个字段 \*(``a b\*('' 和 \*(``c\*(''；
+.IP \(bu 2
+使用
+.B FS
+= \*(``\*('' 时得到一个与该记录相同的字段。
+.RE
+.PP
+若希望含空格或制表符的行也算空行，
+设置
+.B RS
+= \*(``\en([\ \et]*\en)+\*(''。
+为与其它 awk 兼容，设置
+.B RS
+= "" 的效果等同于先去掉文件首尾的空行，
+再按
+.B RS
+= \*(``\en\en+\*('' 的方式确定记录。
+POSIX 要求当
+.B RS
+= "" 时 \*(``\en\*('' 总是分隔记录，
+与
+.BR FS
+的取值无关。
+\fBmawk\fP
+不支持该约定，因为把 \*(``\en\*('' 定义为 <SPACE> 后已无必要。
+.PP
+大多数情况下，为多行记录修改
+.B RS
+时，也会想同时把
+.B ORS
+改成 \*(``\en\en\*(''，
+以便输出时保留记录之间的间隔。
+.SS "\fB13. 程序执行"
+本节描述程序的执行顺序。
+首先
+.B ARGC
+被设为传给程序执行阶段的命令行参数总数。
+.IP \(bu 2
+.B ARGV[0]
+被设为 AWK 解释器的名字，
+.IP \(bu 2
+\fBARGV[1]\fR ...
+.B ARGV[ARGC\-1]
+保存除选项和程序源码之外的其余命令行参数。
+.PP
+例如，
+.nf
+.sp
+	mawk  \-f  prog  v=1  A  t=hello  B
+.sp
+.fi
+.B ARGC
+= 5，其中
+.RS
+.B ARGV[0]
+= "mawk"，
+.br
+.B ARGV[1]
+= "v=1"，
+.br
+.B ARGV[2]
+= "A"，
+.br
+.B ARGV[3]
+= "t=hello" 且
+.br
+.B ARGV[4]
+= "B"。
+.RE
+.PP
+接着，每个
+.B BEGIN
+块按顺序执行。
+若程序全部由
+.B BEGIN
+块组成，则执行终止；
+否则打开输入流并继续执行。
+若
+.B ARGC
+等于 1，输入流设为 stdin；
+否则检查命令行参数
+.BR ARGV[1] " ..."
+.B ARGV[ARGC\-1]
+中是否有文件参数。
+.PP
+命令行参数分为三组：文件参数、赋值参数和空串 ""。
+赋值的形式是
+\fIvar\fR=\fIstring\fR。
+当把
+.B ARGV[i]
+作为可能的文件参数检查时，
+若它为空则跳过；
+若它是赋值参数，则执行对
+.I var
+的赋值，
+并让
+.B i
+跳到下一个参数；
+否则
+.B ARGV[i]
+被打开用于输入。
+若打开失败，执行以退出码 2 终止。
+若没有命令行参数是文件参数，则输入来自 stdin。
+.B BEGIN
+动作中的 getline 会打开输入。
+作为文件参数的 \*(``\-\*('' 表示 stdin。
+.PP
+输入流打开后，每条输入记录都与每个
+.IR pattern
+比较，
+若匹配则执行相应的
+.IR action 。
+表达式模式在布尔值为真时匹配（参见第 2 节末尾）。
+.B BEGIN
+模式在读取任何输入之前匹配，
+.B END
+模式在所有输入读完之后匹配。
+区间模式
+\fIexpr1\fR,\|\fIexpr2\fR
+匹配
+.IR expr 1
+匹配处与
+.IR expr 2
+匹配处之间的每一条记录，含两端。
+.PP
+输入流到达文件末尾时，剩余的命令行参数被检查是否有文件参数，
+若有则打开，否则认为
+.B END
+.I pattern
+已匹配，
+并执行所有
+.B END
+.I actions。
+.PP
+在示例中，赋值
+v=1
+在
+.B BEGIN
+.I actions
+执行之后发生，
+放入
+v
+的数据类型为 number and string。
+随后从文件 A 读取输入。
+A 到达文件末尾时，
+t
+被设为串 "hello"，
+并打开 B 用于输入。
+B 到达文件末尾时，执行
+.B END
+.I actions。
+.PP
+在
+.I pattern
+.I {action}
+层面，可用下列语句改变程序流程：
+.nf
+.sp
+	\fBnext
+	\fBnextfile
+	\fBexit  \fIopt_expr\fR
+.sp
+.fi
+.IP \(bu 2
+.B next
+语句使下一条输入记录被读取，
+并从程序中第一个
+.I "pattern {action}"
+对重新开始模式测试。
+.IP \(bu 2
+.B nextfile
+语句告诉 \fBmawk\fP
+停止处理当前输入文件，
+随后把 FILENAME 更新为命令行上的下一个文件，
+并把 FNR 重置为 1。
+.IP \(bu 2
+.B exit
+语句使
+.B END
+动作立即执行；
+若没有 END 动作，或
+.B exit
+出现在
+.B END
+动作中，则程序终止。
+.PP
+.I opt_expr
+设置程序的退出值，
+除非被之后的
+.B exit
+或后续错误覆盖。
+.SH "环境变量"
+\fBMawk\fP 识别以下变量：
+.RS 3
+.TP 3
+MAWKBINMODE
+（参见\fB兼容性\fP）
+.TP
+MAWK_LONG_OPTIONS
+若设置了这个变量，
+\fBmawk\fP
+用它的值决定如何处理 GNU 风格的长选项：
+.RS 5
+.TP
+allow
+\fBMawk\fP 允许把该选项与它所识别的一小组长选项比对。
+.IP
+\fB\-W\fP 选项的长名都能识别，
+例如
+\fB\-\-version\fP 源自
+\fB\-Wversion\fP。
+.TP
+error
+\fBMawk\fP 打印错误信息并退出。
+这是默认行为。
+.TP
+ignore
+\fBMawk\fP 忽略该选项，
+除非它恰好是它所识别的选项之一。
+.TP
+warn
+打印一条警告信息，其它情况下忽略该选项。
+.RE
+.IP
+若该变量未设置，
+\fBmawk\fP
+打印错误信息并退出。
+.TP
+WHINY_USERS
+这是 \fBgawk\fP 3.1.0 的特性，在 4.0.0 版中已移除。
+它告诉 \fBmawk\fP
+在开始遍历数组元素之前先对数组下标排序。
+.RE
+.SH "兼容性"
+.SS "MAWK 1.3.3 与 POSIX 1003.2 草案 11.3"
+POSIX 1003.2（草案 11.3）对 AWK 语言的定义
+是 AWK 书中的 AWK 外加若干出现在 SystemVR4 nawk 中的扩展。
+这些扩展是：
+.RS 3
+.IP \(bu 2
+新函数：toupper() 和 tolower()。
+.IP \(bu 2
+新变量：ENVIRON[\|] 和 CONVFMT。
+.IP \(bu 2
+printf() 和 sprintf() 的 ANSI C 转换说明。
+.IP \(bu 2
+新命令行选项： \-v var=value、多个 \-f 选项，
+以及作为 \-W 参数的实现选项。
+.IP \(bu 2
+对于提供 \fIsetmode\fP 函数的系统（MS-DOS 或 Windows），
+有环境变量 MAWKBINMODE 和内建变量 BINMODE。
+BINMODE 值的各 bit 告诉
+\fBmawk\fP
+如何修改
+\fBRS\fP 和 \fBORS\fP 变量：
+.RS
+.TP 3
+0
+把标准输入设为二进制模式，
+若 BIT-2 未置位，则把 \fBRS\fP 设为 "\\r\\n"（CR/LF）而非 "\\n"（LF）。
+.TP 3
+1
+把标准输出设为二进制模式，
+若 BIT-2 未置位，则把 \fBORS\fP 设为 "\\r\\n"（CR/LF）而非 "\\n"（LF）。
+.TP 3
+2
+不把 CR/LF 赋给 \fBRS\fP 和 \fBORS\fP，
+从而可以运行脚本并生成与 Unix 行尾兼容的输出。
+.RE
+.RE
+.sp
+POSIX AWK 面向逐行处理文件。
+.B RS
+可以从 "\en" 改成另一个单字符，
+但很难找到它的用途——AWK 书中没有相关例子。
+按惯例，\fBRS\fR = "" 让一行或多行空行分隔记录，从而允许多行记录。
+当 \fBRS\fR = "" 时，"\en" 总是字段分隔符，
+与
+.BR FS
+中的取值无关。
+.PP
+而
+.BR \*n ,
+另一方面，
+允许
+.B RS
+是正则表达式。
+当记录中出现 "\en" 时，它被当作空格，
+字段始终由
+.B FS
+决定。
+.PP
+去掉逐行处理的范式可以使某些程序更简单，并且常常能提高性能。
+例如，重做上面的示例 3：
+.nf
+.sp
+	BEGIN { RS = "[^A\-Za\-z]+" }
+
+	{ word[ $0 ] = "" }
+
+	END { delete  word[ "" ]
+	  for( i in word )  cnt++
+	  print cnt
+	}
+.sp
+.fi
+它通过把每个单词当作一条记录来统计不同单词的数量。
+在中等大小的文件上，
+\fBmawk\fP
+执行速度是原来的两倍，因为内层循环得以简化。
+.PP
+下面的程序把 C 程序文件中的每个注释替换成一个空格：
+.nf
+.sp
+	BEGIN {
+	  RS = "/\|\e*([^*]\||\|\e*+[^/*])*\e*+/"
+		# comment is record separator
+	  ORS = " "
+	  getline  hold
+       }
+
+       { print hold ; hold = $0 }
+
+       END { printf "%s" , hold }
+.sp
+.fi
+缓冲一条记录是为了避免最后一条记录也以空格结尾。
+.PP
+使用
+.BR \*n ,
+时，下面几种写法等价：
+.nf
+.sp
+	x ~ /a\e+b/    x ~ "a\e+b"     x ~ "a\e\e+b"
+.sp
+.fi
+这些串会被扫描两次，一次按字符串，一次按正则表达式。
+按字符串扫描时，
+\fBmawk\fP
+忽略非转义字符上的转义；
+而 AWK 书主张
+.I \ec
+被识别为
+.IR c ，
+这就要求字符串中的元字符双重转义。
+POSIX 明确拒绝定义这种行为，
+因为它会迫使必须运行于多种 awk 的程序采用
+更可移植但可读性较差的双重转义。
+.PP
+POSIX AWK 不识别 "/dev/std{in,out,err}"。
+有些系统为此提供真实设备，
+使未直接实现该特性的 AWK 也能支持它。
+.PP
+POSIX AWK 不识别字符串中的 \ex 十六进制转义序列。
+与 ANSI C 不同，
+\fBmawk\fP
+把 \ex 之后的数字个数限制为两个，
+因为当前实现只支持 8 位字符。
+.PP
+POSIX 明确把
+.B FS
+= "" 的行为留作未定义，
+并提到把记录拆成字符作为一种可能的解释，
+但目前这种用法在不同实现之间还不可移植。
+.PP
+有些特性在
+\fBmawk\fP
+和其它实现中引入之后很久才进入 POSIX 标准。
+这些特性发布于 IEEE 1003.1-2024
+（The Open Group Base Specifications Issue 8）：
+.IP \(bu 2
+内建的
+.B fflush
+最早出现在 1993 年发布到 netlib 的 AT&T awk 中，
+2012 年被批准纳入 POSIX 标准。
+.IP \(bu 2
+内建的
+.B nextfile
+最早出现在 1988 年的 gawk 中，
+1996 年被 BWK 采用，
+2012 年被 mawk 采用，
+并于 2012 年被批准纳入 POSIX 标准。
+.IP \(bu 2
+用
+.B delete
+.I array
+做整体删除于 2018 年获得批准。
+.SS "随机数"
+POSIX 没有规定启动时初始化随机数的方法。
+.PP
+实际上，多数实现不做特殊处理，
+这使 \fBsrand\fP 和 \fBrand\fP 遵循 C 运行库的行为，
+初始播种值为 1。
+有些实现（Solaris XPG4 和 Tru64）
+第一次调用 \fBsrand\fP 时返回 0，
+尽管 \fBrand\fP 的结果表现得像初始播种值为 1。
+其它实现返回 1。
+.PP
+虽然
+\fBmawk\fP
+可以在启动时无参数地调用 \fBsrand\fP
+（用时钟初始化随机数），
+但该特性可用条件编译取消。
+.SS "为兼容 GAWK 和 BWK 而添加的扩展"
+\fBMktime\fR、\fBstrftime\fP 和 \fBsystime\fP 是 \fBgawk\fP 的扩展。
+.PP
+"/dev/stdin" 特性是在 1.3.4 之后加入
+\fBmawk\fP
+的，
+用于兼容 \fBgawk\fP 和 BWK awk。
+与之对应的 "-"（/dev/stdin 的别名）在 \fB\*n\fR 1.3.3 中就已存在。
+.PP
+区间表达式，
+即扩展正则表达式（ERE）中的
+\fI{m,n}\fR 范围，
+在 awk（甚至最初的 \*(``nawk\*(''）中都不受支持：
+.IP \(bu 2
+Gawk 在 1991 年提供了该特性，
+并在 1998 年增加了关闭它的选项，
+以兼容 \*(``traditional awk\*(''。
+.IP \(bu 2
+区间表达式在 IEEE 1003.1-2001（又称 Unix 03）
+中被引入 \fIawk\fP 正则表达式，
+同时还引入了一些国际化特性。
+.IP \(bu 2
+Apple 在 2006 年 4 月修改了它的 awk 副本，
+使该版本 awk 支持区间表达式。
+.IP
+更新后的源码通过一个环境变量提供与较老的 \*(``legacy\*('' 版本的兼容性，
+使这个 \*(``Unix 2003\*('' 特性
+（或许本意是 Unix 03）成为默认。
+.IP \(bu 2
+NetBSD 开发者在 2018 年 1 月复制了这一改动，
+省略了兼容选项，
+并把它应用到 BWK awk。
+.IP \(bu 2
+\fB\*n\fP
+中的区间表达式实现基于 James Parkinson 在 2016 年 4 月提出的改动。
+.PP
+\fBMawk\fP 还识别若干 gawk 特有的命令行选项，
+以兼容脚本：
+.RS 5
+.sp
+.na
+\fB\%\-\-help\fP,
+\fB\%\-\-posix\fP,
+\fB\%\-r\fP,
+\fB\%\-\-re\-interval\fP,
+\fB\%\-\-traditional\fP,
+\fB\%\-\-version\fP
+.ad
+.RE
+.SS "POSIX 与 AWK 书中未涉及的细微差异"
+最后，下面是
+\fBmawk\fP
+对 AWK 书或 POSIX 草案中未讨论的异常情形的处理方式。
+假设各种 awk 行为一致并不安全，直接跳到下一节即可。
+.PP
+.RS 3
+.IP \(bu 2
+substr(s, i, n) 返回 s 中落在闭区间 [1, length(s)] 与半开区间 [i, i+n)
+交集内的字符。
+该交集为空时返回空串；
+因此 substr("ABC", 1, 0) = "" 且
+substr("ABC", \-4, 6) = "A"。
+.IP \(bu 2
+每个串（包括空串）都在开头处匹配空串，
+因此 s ~ // 和 s ~ "" 恒为 1，match(s, //) 和
+match(s, "") 亦然。
+后两者把
+.B RLENGTH
+设为 0。
+.IP \(bu 2
+index(s, t) 恒等于 match(s, t1)，其中 t1 是把 t 中元字符转义后的结果。
+因此要与 match 保持一致，
+index(s, "") 恒返回 1。
+而条件「index(s,t) != 0 当且仅当 t 是 s 的子串」要求 index("","") = 1。
+.IP \(bu 2
+若 getline 遇到文件末尾，getline var 不改变 var。
+同样，进入
+.B END
+动作时，
+.BR $0 、
+各字段和
+.B NF
+的值与最后一条记录相同。
+.RE
+.SH "已知问题"
+\fBmawk\fP
+用 C 库函数 printf 和 sprintf 实现 \fBprintf()\fR 与 \fBsprintf()\fR，
+因此完整的 ANSI 兼容性要求 ANSI C 库。
+实际上这意味着可能没有 h 转换修饰符。
+.sp
+此外，\fBmawk\fP
+也继承了这些库函数的任何缺陷或限制。
+.PP
+AWK 语言的实现者在给自己的程序起名时似乎总是缺乏想象力。
+.SH "示例"
+.nf
+1. 模拟 cat。
+
+	{ print }
+
+2. 模拟 wc。
+
+	{ chars += length($0) + 1  # add one for the \en
+	  words += NF
+	}
+
+	END{ print NR, words, chars }
+
+3. 统计不同 \*(``real words\*('' 的个数。
+
+	BEGIN { FS = "[^A\-Za\-z]+" }
+
+	{ for(i = 1 ; i <= NF ; i++)  word[$i] = "" }
+
+	END { delete word[""]
+	      for ( i in word )  cnt++
+	      print cnt
+	}
+
+.fi
+4. 按第一个字段对每条记录的第二字段求和。
+.nf
+
+	$1 ~ /credit\||\|gain/ { sum += $2 }
+	$1 ~ /debit\||\|loss/  { sum \-= $2 }
+
+	END { print sum }
+
+5. 对文件排序，按字符串比较
+
+	{ line[NR] = $0 "" }  # make sure of comparison type
+			      # in case some lines look numeric
+
+	END {  isort(line, NR)
+	  for(i = 1 ; i <= NR ; i++) print line[i]
+	}
+
+	#insertion sort of A[1..n]
+	function isort( A, n,	i, j, hold)
+	{
+	  for( i = 2 ; i <= n ; i++)
+	  {
+	    hold = A[j = i]
+	    while ( A[j\-1] > hold )
+	    { j\-\|\- ; A[j+1] = A[j] }
+	    A[j] = hold
+	  }
+	  # sentinel A[0] = "" will be created if needed
+	}
+
+.fi
+.SH "作者"
+Mike Brennan (brennan@whidbey.com).
+.br
+Thomas E. Dickey <dickey@invisible-island.net>.
+.SH "相关命令"
+\fBgrep\fP(1)
+.PP
+Aho、Kernighan 与 Weinberger 所著的
+.IR "The AWK Programming Language" ，
+Addison-Wesley Publishing, 1988（AWK 书）
+定义了这门语言，开篇是教程，
+随后延伸到许多有趣的程序，探讨与任何语言的编程都相关的
+软件设计与分析问题。
+.PP
+.IR "The GAWK Manual" ，
+The Free Software Foundation, 1991，是一份教程兼语言参考，
+它不追求 AWK 书那样的深度，
+并假定读者可能是初学编程的人。
+其中关于 AWK 数组的一节非常出色。
+它还讨论了 AWK 的 POSIX 要求。
+.PP
+\fBmawk-arrays\fP(7) 讨论
+\fB\*n\fP
+对数组的实现。
+.PP
+\fBmawk-code\fP(7) 给出关于 \fB\-W\ dump\fP 选项的更多信息。
+.PP
+\fIawk \(en pattern scanning and processing language\fP
+.br
+The Open Group Base Specifications Issue 8
+.br
+IEEE Std 1003.1-2024
+.br
+https://pubs.opengroup.org/onlinepubs/9799919799/utilities/awk.html
