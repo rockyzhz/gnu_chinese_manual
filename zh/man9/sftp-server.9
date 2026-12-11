@@ -1,0 +1,114 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH "SFTP-SERVER" "9" "2021年7月" "OpenSSH 10.2p1" "远程命令"
+.SH "名称"
+sftp-server \- OpenSSH SFTP 服务器子系统
+.SH "概要"
+\fBsftp-server\fR [\fB\-ehR\fR]
+[\fB\-d\fR \fIstart_directory\fR]
+[\fB\-f\fR \fIlog_facility\fR]
+[\fB\-l\fR \fIlog_level\fR]
+[\fB\-P\fR \fIdenied_requests\fR]
+[\fB\-p\fR \fIallowed_requests\fR]
+[\fB\-u\fR \fIumask\fR]
+.PP
+\fBsftp-server\fR \fB\-Q\fR \fIprotocol_feature\fR
+.SH "描述"
+\fBsftp-server\fR 是一个实现 SFTP 协议服务器端的程序，
+它通过标准输出发送协议数据，并从标准输入接收客户端请求。
+\fBsftp-server\fR 不应被直接调用，
+而应由 \fBsshd\fR(8) 通过 \fBSubsystem\fR 选项来启动。
+.PP
+传递给 \fBsftp-server\fR 的命令行标志
+应在 \fBSubsystem\fR 声明中指定。
+更多信息见 \fBsshd_config\fR(5)。
+.PP
+有效选项如下：
+.TP
+\fB\-d\fR \fIstart_directory\fR
+为用户指定一个替代的起始目录。
+路径名中可包含以下记号，它们会在运行时展开：
+%% 替换为字面字符 \(aq%\(aq，
+%d 替换为正在认证的用户的家目录，
+%u 替换为该用户的用户名。
+默认使用用户的家目录。
+此选项与 \fBsshd_config\fR(5) 的
+\fBChrootDirectory\fR 选项配合使用时很有用。
+.TP
+\fB\-e\fR
+使 \fBsftp-server\fR 将日志信息输出到标准错误，
+而不是发送给 syslog，以便调试。
+.TP
+\fB\-f\fR \fIlog_facility\fR
+指定 \fBsftp-server\fR 记录消息时使用的设施代码。
+可选值有：DAEMON、USER、AUTH、LOCAL0、LOCAL1、LOCAL2、
+LOCAL3、LOCAL4、LOCAL5、LOCAL6、LOCAL7。
+默认值为 AUTH。
+.TP
+\fB\-h\fR
+显示 \fBsftp-server\fR 的用法信息。
+.TP
+\fB\-l\fR \fIlog_level\fR
+指定 \fBsftp-server\fR 应记录哪些消息。
+可选值有：
+QUIET、FATAL、ERROR、INFO、VERBOSE、DEBUG、DEBUG1、DEBUG2 和 DEBUG3。
+INFO 和 VERBOSE 会记录 \fBsftp-server\fR
+代表客户端执行的事务。
+DEBUG 与 DEBUG1 等效。
+DEBUG2 和 DEBUG3 分别指定更高级别的调试输出。
+默认值为 ERROR。
+.TP
+\fB\-P\fR \fIdenied_requests\fR
+指定一个以逗号分隔的列表，
+列出被服务器禁止的 SFTP 协议请求。
+\fBsftp-server\fR 会对任何被禁止的请求回复失败。
+可使用 \fB\-Q\fR 标志来确定受支持的请求类型。
+如果同时指定了禁止列表和允许列表，
+则先应用禁止列表，再应用允许列表。
+.TP
+\fB\-p\fR \fIallowed_requests\fR
+指定一个以逗号分隔的列表，
+列出被服务器允许的 SFTP 协议请求。
+所有不在允许列表中的请求类型都会被记录，
+并收到一条失败回复。
+.PP
+使用此功能时必须小心，
+要确保 SFTP 客户端隐式发出的请求也被允许。
+.TP
+\fB\-Q\fR \fIprotocol_feature\fR
+查询 \fBsftp-server\fR 支持的协议功能。
+目前唯一可查询的功能是 \(aqrequests\(aq，
+它可用于禁止或允许特定请求
+（分别对应标志 \fB\-P\fR 和 \fB\-p\fR）。
+.TP
+\fB\-R\fR
+将此 \fBsftp-server\fR 实例置于只读模式。
+尝试以写入方式打开文件，
+以及其他会改变文件系统状态的操作，
+都将被拒绝。
+.TP
+\fB\-u\fR \fIumask\fR
+设置一个明确的 \fBumask\fR(2)，
+应用于新建的文件和目录，
+而不是使用用户的默认掩码。
+.PP
+在某些系统上，\fBsftp-server\fR 必须能够访问
+\fI/dev/log\fR 才能使日志记录正常工作，
+因此在 chroot 配置中使用 \fBsftp-server\fR 时，
+需要 \fBsyslogd\fR(8) 在 chroot 目录内建立一个日志套接字。
+.SH "参见"
+\fBsftp\fR(1)、
+\fBssh\fR(1)、
+\fBsshd_config\fR(5)、
+\fBsshd\fR(8)
+.PP
+T. Ylonen 和 S. Lehtinen，
+"SSH File Transfer Protocol"，
+draft-ietf-secsh-filexfer-02.txt，
+2001年10月，
+正在进行中的工作材料。
+.SH "历史"
+\fBsftp-server\fR 最早出现在 OpenBSD 2.8 中。
+.SH "作者"
+Markus Friedl <markus@openbsd.org>
