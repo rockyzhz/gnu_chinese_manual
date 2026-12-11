@@ -1,0 +1,97 @@
+.\"SPDX-License-Identifier: GPL-2.0-or-later
+.\" Copyright Nikolai Kondrashov <spbnick@gmail.com>
+.ll 140
+.TH USBHID-DUMP "9" "February 2012" "usbutils" "系统管理命令"
+.IX usbhid-dump
+.SH "名称"
+usbhid-dump \- 转储 USB HID 设备的报告描述符与报告流
+.SH "概要"
+.B usbhid-dump
+[选项]...
+.SH "描述"
+.B usbhid-dump
+使用
+.B libusb
+转储 USB 设备 HID（人机接口设备）接口的报告描述符与报告流。
+默认情况下，它转储所有已连接 USB 设备的 HID 接口，
+但可通过选项将其限制为其中的一部分，或限制为单个接口。
+.PP
+注意：usbhid-dump 会将内核驱动从它转储的接口上分离并独占使用这些接口，
+因此在此期间其他程序都无法收到输入。报告描述符的转储是瞬间完成的，
+但报告流的转储会持续进行，直到用 SIGINT（在终端中按 ^C）终止，
+或超时到期为止。
+.PP
+如果您不小心开始转储您用来控制终端的 USB 键盘的报告流，
+系统将停止接收输入，您也将无法终止 usbhid-dump。
+此时只需停止输入，等待超时到期即可。报告流转储将会停止，
+键盘会重新挂接到内核驱动，您也将重新获得控制权。
+.PP
+报告流转储的默认超时为 60 秒，可用 \-t 选项更改。
+.SH "选项"
+.TP
+.B \-h, \-\-help
+输出帮助信息并退出。
+.TP
+.B \-v, \-\-version
+输出版本信息并退出。
+.TP
+.B \-s, \-a, \-\-address=bus[:dev]
+按总线号和设备地址限制接口。两者均为 1-255 的十进制数。
+0 匹配任意总线或设备。
+.TP
+.B \-d, \-m, \-\-model=vid[:pid]
+按设备的厂商 ID 和产品 ID 限制接口。两者均为 1-FFFF 的十六进制数。
+0 匹配任意厂商或产品。
+.TP
+.B \-i, \-\-interface=NUMBER
+按接口号（0-254，十进制）限制接口。255 匹配任意接口。
+.TP
+.B \-e, \-\-entity=STRING
+要转储的实体："descriptor"、"stream" 或 "all"。
+该值可缩写到只剩一个字母。默认值为 "descriptor"。
+.TP
+.B \-t, \-\-stream-timeout=NUMBER
+报告流中断传输的超时时间，单位毫秒。0 表示无穷大。
+默认值为 60000（60 秒）。
+.TP
+.B \-p, \-\-stream-paused
+启动时暂停报告流转储的输出。
+.TP
+.B \-f, \-\-stream-feedback
+启用报告流转储反馈：每转储一次传输，就向标准错误输出一个点。
+.SH "信号"
+.TP
+.B USR1/USR2
+暂停/恢复报告流转储的输出。
+.SH "输出格式"
+.B usbhid-dump
+以数据块为单位输出转储内容。每个数据块之间以空行分隔，
+并以下面的标题行开头：
+.PP
+BUS:DEVICE:INTERFACE:ENTITY TIMESTAMP
+.PP
+其中 BUS、DEVICE 和 INTERFACE 分别是总线号、设备号和接口号。
+ENTITY 为 "DESCRIPTOR" 或 "STREAM"。
+TIMESTAMP 是以秒为单位的时间戳（自纪元起计）。
+.PP
+标题之后是实际的转储数据，以十六进制字节形式给出。
+一个描述符数据块包含完整的报告描述符。
+每个报告流数据块通常包含一份完整的报告，
+但如果报告大于端点的 wMaxPacketSize，
+它将跨越多个数据块。
+.SH "示例"
+.TP
+转储总线 2 上地址为 3 的设备的报告描述符：
+.B usbhid-dump \-a 2:3
+.TP
+转储厂商 ID 为 0x5543、产品 ID 为 0x0005 的设备的报告流：
+.B usbhid-dump \-m 5543:0005 \-es
+.TP
+转储厂商 ID 为 0x5543 的设备接口 1 的报告描述符：
+.B usbhid-dump \-m 5543 \-i 1 \-ed
+.TP
+转储所有 USB 设备全部 HID 接口的报告流（注意：如果您使用 USB 键盘，
+将失去对终端的控制）：
+.B usbhid-dump \-es
+.SH "作者"
+Nikolai Kondrashov <spbnick@gmail.com>
