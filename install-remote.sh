@@ -10,8 +10,14 @@
 #   man 9 <命令>    中文手册
 #   zman <命令>     中文手册（便捷命令）
 #
+# 可选参数（透传给 install-user.sh）：
+#   --all               装全部（远程安装的默认行为）
+#   --category LIST     只装某几类，如 --category network,disk
+#   --only LIST         只装某几个命令，如 --only ls,grep,tar
+#   --list              列出分类与各类已翻译数量
+#
 # 可选环境变量：
-#   REPO=用户名/仓库   BRANCH=main   安装到别处：DEST=...
+#   REPO=用户名/仓库   BRANCH=main
 set -euo pipefail
 
 REPO="${REPO:-rockyzhz/gnu_chinese_manual}"
@@ -64,4 +70,14 @@ DIR="$(find "$TMP" -maxdepth 1 -mindepth 1 -type d | head -1)"
 [ -n "$DIR" ] || { echo "解压失败" >&2; exit 1; }
 
 echo
-exec "$DIR/install-user.sh" "$@"
+
+# 远程一键安装默认装「全部已翻译页面」；用户显式给了 --category/--only/--list 就按用户的来。
+sel_given=0
+for a in "$@"; do
+  case "$a" in --category|--only|--list) sel_given=1;; esac
+done
+if [ "$sel_given" -eq 1 ]; then
+  exec "$DIR/install-user.sh" "$@"
+else
+  exec "$DIR/install-user.sh" --all "$@"
+fi

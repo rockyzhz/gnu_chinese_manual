@@ -5,10 +5,14 @@
 #   效果：man <命令> 仍是英文系统手册，man 9 <命令> 是中文
 #
 # 用法:
-#   ./install-user.sh                # 用户级安装（默认）
-#   ./install-user.sh --dest DIR     # 安装到指定 man 根目录
-#   ./install-user.sh --system        # 系统级安装到 /usr/local/share/man（需 root）
-#   ./install-user.sh --no-zman       # 不安装 zman 便捷命令
+#   ./install-user.sh                  用户级安装（默认只装 coreutils 类）
+#   ./install-user.sh --all            装全部已翻译页面
+#   ./install-user.sh --category LIST  只装指定分类（逗号分隔，--list 查看全部）
+#   ./install-user.sh --only LIST      只装指定命令（如 --only ls,grep,tar）
+#   ./install-user.sh --list           列出分类与各类已翻译数量
+#   ./install-user.sh --dest DIR       安装到指定 man 根目录
+#   ./install-user.sh --system         系统级安装到 /usr/local/share/man（需 root）
+#   ./install-user.sh --no-zman        不安装 zman 便捷命令
 #
 # 适配：Ubuntu 26.04 LTS（Debian/Ubuntu 系，man-db + groff）
 set -euo pipefail
@@ -16,31 +20,47 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEST=""
 WANT_ZMAN=1
+SEL_ARGS=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    --dest)    shift; DEST="${1:?--dest 需要参数}";;
-    --system)  DEST="/usr/local/share/man";;
-    --no-zman) WANT_ZMAN=0;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
+    --category) shift; SEL_ARGS+=(--category "${1:?--category 需要参数}");;
+    --only)     shift; SEL_ARGS+=(--only "${1:?--only 需要参数}");;
+    --all)      SEL_ARGS=(--all);;
+    --list)     "$ROOT/tools/select.sh" --list; exit 0;;
+    --dest)     shift; DEST="${1:?--dest 需要参数}";;
+    --system)   DEST="/usr/local/share/man";;
+    --no-zman)  WANT_ZMAN=0;;
+    -h|--help)  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0;;
     *) echo "未知参数: $1"; exit 1;;
   esac
   shift
 done
 
+[ -x "$ROOT/tools/select.sh" ] || { echo "错误：缺少 $ROOT/tools/select.sh" >&2; exit 1; }
+
 # 1) 找到中文页源目录
 SRC=""
 for d in "$ROOT"/zh/man*/; do
   [ -d "$d" ] || continue
-  SRC="$d"; break
+  SRC="${d%/}"; break
 done
 if [ -z "$SRC" ]; then
   echo "错误：在 $ROOT 下找不到 zh/man* 目录" >&2
   exit 1
 fi
-SECNUM="$(basename "$SRC")"          # man9
-SEC="${SECNUM#man}"                   # 9
+SECNUM="${SRC##*/}"          # man9
+SEC="${SECNUM#man}"
 
-# 2) 目标目录
+# 选择器调用：无参数时默认 coreutils 类，避免空数组在 set -u 下的展开坑
+sel_pages() {
+  if [ "${#SEL_ARGS[@]}" -gt 0 ]; then
+    "$ROOT/tools/select.sh" "${SEL_ARGS[@]}"
+  else
+    "$ROOT/tools/select.sh"
+  fi
+}           # 9
+
+# 2) 目标目录（用户级时顺手把 manpath 与 MANPATH 配好）
 if [ -z "$DEST" ]; then
   DEST="$HOME/.local/share/man"
   mkdir -p "$DEST"
@@ -58,18 +78,23 @@ if [ -z "$DEST" ]; then
     grep -q 'gnu_chinese_manual' "$rc" || cat >> "$rc" <<EOF
 
 # >>> gnu_chinese_manual 中文 man 页 >>>
-export MANPATH="$DEST:${MANPATH:-}"
+export MANPATH="$DEST:\${MANPATH:-}"
 # <<< gnu_chinese_manual <<<
 EOF
   done
 fi
 mkdir -p "$DEST/$SECNUM"
+
 n=0
-for f in "$SRC"/*; do
+while IFS= read -r f; do
   [ -f "$f" ] || continue
   gzip -9 -c "$f" > "$DEST/$SECNUM/$(basename "$f").gz"
   n=$((n+1))
-done
+done < <(sel_pages)
+if [ "$n" -eq 0 ]; then
+  echo "没有选中任何页面（默认只装 coreutils 类，可用 --all 装全部，或 --list 查看分类）" >&2
+  exit 1
+fi
 echo "已安装 $n 个中文 man 页面到 $DEST/$SECNUM"
 
 # 3) zman 便捷命令

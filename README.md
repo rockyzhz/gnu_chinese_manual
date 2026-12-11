@@ -9,12 +9,21 @@
 curl -fsSL https://raw.githubusercontent.com/rockyzhz/gnu_chinese_manual/main/install-remote.sh | bash
 ```
 
-无需 root，装到当前用户目录，装完立即可用：
+无需 root，装到当前用户目录，默认装**全部已翻译页面**，装完立即可用：
 
 ```bash
 man ls        # 系统英文手册（保持原样）
 man 9 ls      # 中文手册
 zman ls       # 中文手册（便捷命令）
+```
+
+只想装一部分（省磁盘、也想先看看质量）时，把参数接在后面：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/rockyzhz/gnu_chinese_manual/main/install-remote.sh \
+  | bash -s -- --list                    # 看有哪些分类
+curl -fsSL https://raw.githubusercontent.com/rockyzhz/gnu_chinese_manual/main/install-remote.sh \
+  | bash -s -- --category network,disk   # 只装网络和磁盘两类
 ```
 
 ### 环境说明
@@ -30,28 +39,33 @@ zman ls       # 中文手册（便捷命令）
 
 ## 翻译进度
 
-目前有 210 个命令的中文手册，还有 82 个常用命令没做。**
+目前已有 **214 个命令**的中文手册，全部落在 `zh/man9/`，`tools/check.sh` 校验 0 错误。
 
 说白了：日常最常敲的那批命令基本齐了——文件和目录操作、文本处理、进程查看、用户管理、
 网络排查、压缩解压、磁盘挂载、终端复用，都能 `man 9 <命令>` 看到中文。
 
-**还没做的，主要是这几类：**
+**还差什么？** 按安装来源分，剩下的活约 2000 条，但绝大多数是冷门角落（eBPF 工具组、
+SCSI 设备工具、容器 CLI 的子命令、systemd 的几十个 `.service` 手册页）。真正日常还缺的，就这么几块：
 
-- **装软件用的**：`apt-get` `dnf` `yum` `zypper` `pacman` `rpm` `snap` `flatpak`
-  （它们分属不同发行版，不装对应系统就看不了英文原页，翻译时靠的是网上文档）
-- **磁盘高级操作**：`fsck` `mkfs` `xfs_repair` `btrfs` `smartctl` `nvme` `hdparm`
-  （这类出事就是丢数据，所以想翻得慢一点、准一点）
-- **LVM 那套**：`lvcreate` `lvextend` `lvs` `pvs` `vgs` `dmsetup` `cryptsetup`
-- **调试和性能**：`strace` `ltrace` `gdb` `perf` `bpftrace` `iostat` `dstat`
-- **防火墙和网络配置**：`iptables` `ufw` `firewall-cmd` `nmcli` `tcpdump` `ifconfig` `route`
-- **系统电源**：`swapon` `swapoff` `sysctl` `telinit` `runlevel`
-- **编辑器和分页**：`vim` `vi` `nano` `emacs` `less` `more` `jq` `tree`
+- **包管理**：`apt` `dpkg` 有了，`apt-get` `apt-cache` `dpkg-query` `snap` 还没做；
+  而 `dnf` `yum` `rpm` `zypper` `pacman` 在 Debian 系里没有英文原页，得靠官方文档翻。
+- **性能与调试**：`strace` `perf` `sar` `iostat` `mpstat` `tcpdump` `ethtool` `tc` 还没做。
+  （`lsof` `pidstat` `iotop` `vmstat` `free` `ps` 都已译）
+- **防火墙**：`nft` `iptables` `ufw` 有了，`ip6tables` `arptables` `ebtables` 还空着。
+- **磁盘高级操作**：`btrfs` `xfs_repair` `xfs_db` `smartctl` `nvme` `hdparm` `cryptsetup`
+  —— 这类出事就是丢数据，翻得慢一点、准一点更好。（`fdisk` `parted` `mkfs` `fsck.ext*` 已译）
+- **编辑器与分页**：`less` `vim` `nano` `jq` `tree` 还没翻。
 
-**这些活怎么认领？** 看 [WORKLIST.md](WORKLIST.md)。想出一份力的人（或 agent）在清单里
-挑一个没被认领的命令，把状态改成「已认领」并**立刻推送**，然后翻译、自检、推送、开 MR。
-这样几个 agent 并行干活不会撞车。
+## 剩余工作量与认领
 
-认领的进度、谁在做什么，都记在那份清单里；本小节只讲「整体到哪一步了」。
+剩多少、怎么认领，都写在 [WORKLIST.md](WORKLIST.md) 里。那份清单按**安装来源（deb 包）**
+归类，类内按**使用热度**排序，每一类都有自己的子清单（`worklist/` 目录），可以只认领一类，
+也可以只认领一个包里的几条。
+
+认领规则一句话：**先在子清单里把状态改成「已认领」并立刻推到 `claims` 分支**，再去翻译；
+干完把状态改成「已完成」再推一次。这样多个 agent 并行干活不会撞车、不会重复翻。
+
+本小节只讲「整体到哪一步了」，谁在做什么、哪条被谁拿走了，都看 WORKLIST。
 
 ---
 
@@ -68,18 +82,18 @@ zman ls       # 中文手册（便捷命令）
 
 这样既不覆盖系统英文手册，也不会让 `man <命令>` 的默认行为被中文页抢走。
 
-## 已翻译命令列表（210 个）
+## 已翻译命令列表（214 个）
 
 | 分类 | 命令 |
 | --- | --- |
 | 文件与目录 | `basename` `chgrp` `chmod` `chown` `cp` `dirname` `find` `install` `link` `ln` `ls` `mkdir` `mkfifo` `mknod` `mktemp` `mv` `pwd` `readlink` `realpath` `rm` `rmdir` `stat` `sync` `touch` `truncate` `unlink` |
-| 文本处理与查找 | `awk` `cat` `cksum` `clear` `cmp` `comm` `csplit` `cut` `diff` `echo` `expand` `factor` `file` `fmt` `fold` `grep` `head` `join` `nl` `od` `paste` `pr` `printf` `ptx` `sed` `shred` `shuf` `sort` `split` `sum` `tac` `tail` `tee` `test` `tr` `tsort` `unexpand` `uniq` `wc` `xargs` |
+| 文本处理与查找 | `awk` `cat` `cksum` `clear` `cmp` `comm` `csplit` `cut` `diff` `echo` `expand` `factor` `file` `fmt` `fold` `grep` `head` `join` `nl` `od` `paste` `pathchk` `pr` `printf` `ptx` `sed` `shred` `shuf` `sort` `split` `sum` `tac` `tail` `tee` `test` `tr` `tsort` `unexpand` `uniq` `wc` `xargs` |
 | 校验与编码 | `base32` `base64` `basenc` `md5sum` `sha1sum` `sha224sum` `sha256sum` `sha384sum` `sha512sum` |
-| 进程与系统信息 | `arch` `date` `dd` `dircolors` `dmesg` `env` `expr` `false` `free` `groups` `hostid` `hostnamectl` `id` `iotop` `kill` `localectl` `loginctl` `lscpu` `lsmem` `lsmod` `lsof` `lspci` `lsusb` `nice` `nohup` `nproc` `numfmt` `pgrep` `pidstat` `pkill` `printenv` `ps` `seq` `sleep` `stty` `timeout` `true` `tty` `uname` `uptime` `users` `vmstat` `w` `watch` `which` `who` `whoami` `yes` |
+| 进程与系统信息 | `arch` `date` `dd` `dircolors` `dmesg` `env` `expr` `false` `free` `groups` `hostid` `hostnamectl` `id` `iotop` `kill` `localectl` `loginctl` `lscpu` `lsmem` `lsmod` `lsof` `lspci` `lsusb` `nice` `nohup` `nproc` `numfmt` `pgrep` `pidstat` `pkill` `printenv` `ps` `seq` `sleep` `stdbuf` `stty` `sysctl` `timeout` `true` `tty` `uname` `uptime` `users` `vmstat` `w` `watch` `which` `who` `whoami` `yes` |
 | 用户与权限 | `chfn` `chroot` `chsh` `getent` `groupadd` `groupdel` `logname` `passwd` `su` `sudo` `useradd` `userdel` `usermod` |
 | 服务与计划任务 | `crontab` `journalctl` `logger` `service` `systemctl` |
-| 网络 | `arp` `curl` `delv` `dig` `host` `ip` `mtr` `nc` `netcat` `netstat` `networkctl` `nmap` `nslookup` `nsupdate` `ping` `resolvconf` `resolvectl` `rsync` `scp` `ss` `ssh` `telnet` `tracepath` `traceroute` `wget` |
-| 安全与过滤 | `chattr` `chcon` `nft` `runcon` |
+| 网络 | `arp` `curl` `delv` `dig` `host` `hostname` `ifconfig` `ip` `mtr` `nc` `netcat` `netstat` `networkctl` `nmap` `nslookup` `nsupdate` `ping` `resolvconf` `resolvectl` `route` `rsync` `scp` `ss` `ssh` `telnet` `tracepath` `traceroute` `wget` |
+| 安全与过滤 | `chattr` `chcon` `iptables` `nft` `runcon` `ufw` |
 | 磁盘与文件系统 | `blkid` `debugfs` `df` `dmidecode` `du` `e2fsck` `fdisk` `fsck.ext2` `fsck.ext3` `fsck.ext4` `gdisk` `lsblk` `mdadm` `mke2fs` `mkfs` `mksquashfs` `mount` `parted` `sfdisk` `sgdisk` `tune2fs` |
 | LVM 与卷管理 | `lvm` `pvcreate` `vgchange` `vgcreate` |
 | 压缩归档 | `bzip2` `gzip` `tar` `unzip` `xz` `zip` |
@@ -89,24 +103,41 @@ zman ls       # 中文手册（便捷命令）
 
 ## 目录结构
 
-    zh/man9/          中文译文 roff 源（统一第 9 节，文件名 <命令>.9）
-    tools/build.sh    编译成 build/<命令>.9.gz
-    tools/check.sh    校验节号一致 / groff 无错 / NAME 段存在
-    install-remote.sh 远程一键安装入口（curl | bash）
-    install-user.sh   用户级安装（无需 root）
-    install.sh        系统级安装（/usr/local/share/man，需 root）
-    TRANSLATE.md      翻译规范
-    WORKLIST.md       待翻译命令认领清单（面向 agent）
+    zh/man9/           中文译文 roff 源（统一第 9 节，文件名 <命令>.9）
+    tools/select.sh    按分类 / 单命令挑页面（--list --category --only --all）
+    tools/categories.tsv  命令 → 分类映射（由 gen_categories.py 生成）
+    tools/gen_categories.py  从本机 dpkg 数据库重新生成分类与 worklist/
+    tools/build.sh     编译成 build/<命令>.9.gz
+    tools/check.sh     校验节号一致 / groff 无错 / NAME 段存在
+    worklist/          20 份分类子清单（每条命令的认领状态）
+    install-remote.sh  远程一键安装入口（curl | bash）
+    install-user.sh    用户级安装（无需 root）
+    install.sh         系统级安装（/usr/local/share/man，需 root）
+    TRANSLATE.md       翻译规范
+    WORKLIST.md        待翻译命令认领总表（面向 agent）
 
 ## 其它安装方式
 
 ```bash
 git clone --depth 1 https://github.com/rockyzhz/gnu_chinese_manual.git
 cd gnu_chinese_manual
-./install-user.sh              # 用户级，装到 ~/.local/share/man
-./install.sh                   # 系统级，装到 /usr/local/share/man（需 root）
-./install.sh --system          # 装到 /usr/share/man（需 root）
+
+./install-user.sh --list                     # 列出分类（中文类别名 + 该类已翻译数量）
+./install-user.sh                            # 用户级安装，默认只装 coreutils 类（111 个，最常用）
+./install-user.sh --all                      # 用户级安装全部（214 个）
+./install-user.sh --category network,disk    # 按分类装
+./install-user.sh --only ls,grep,tar         # 按命令装
+
+./install.sh                                 # 系统级，装到 /usr/local/share/man（需 root，默认 coreutils 类）
+./install.sh --all --system                  # 装全部到 /usr/share/man（需 root）
 ```
+
+**本地安装默认只装 coreutils 类**是有意的：`ls` `cp` `mv` `chmod` `ps` `df` 这批每天都会敲的命令
+占全部译文的一半价值，装完立刻就够用；剩下的按分类或按命令再补，不会一次性塞满磁盘。
+（远程一句话安装是例外，它默认装全部——多数人跑一次就不想再管了。）
+
+`--category` 与 `--only` 可与其他参数自由组合；分类清单由 `tools/categories.tsv` 提供，
+由 `tools/gen_categories.py` 从本机 dpkg 数据库生成，命令归属以**可执行文件所属的包**为准。
 
 用户级安装会：
 

@@ -667,4 +667,814 @@ PSH、RST、SYN、FIN）或数字组合，例如
 告诉 Nmap 何时停止扫描：如果已经扫描的端口比例超过给定值，而剩下的端口
 中关闭端口比例很高，就可以提前停止。这样可以在几乎不损失信息的前提下大幅
 加速对大型端口集合的扫描。默认不启用。
+
+.SH "服务与版本检测"
+\fB\-sV\fR（版本检测）
+.RS 4
+要求 Nmap 对每个开放端口做版本探测，判断运行的服务及其版本，这是 Nmap
+最有用的功能之一。版本检测由探针数据库（nmap\-service\-probes）驱动，向端口
+发送各种测试数据，再匹配响应。它需要与某种端口扫描一起使用（或由 Nmap
+自动选择），会在扫描完成后对开放端口继续探测。
+.PP
+\fB\-\-version\-intensity \fI强度\fR
+.RS 2
+设置版本检测强度，范围 0 到 9，默认 7。强度越高，发送的探针越多，匹配越准确，
+但也越慢、越容易被发现。
+.RE
+.PP
+\fB\-\-version\-light\fR
+.RS 2
+使用较轻的版本检测，等效于 \fB\-\-version\-intensity 2\fR。
+.RE
+.PP
+\fB\-\-version\-all\fR
+.RS 2
+尝试每一类探针，而不只是匹配最可能的服务。
+.RE
+.PP
+\fB\-\-version\-trace\fR
+.RS 2
+跟踪版本检测过程，打印所有探针与响应，适合排查版本识别失败的原因。
+.RE
+.PP
+\fB\-\-versiondb \fI文件\fR
+.RS 2
+使用指定的服务探针文件，而不是内置的 nmap\-service\-probes。
+.RE
+.RE
+.PP
+版本检测的结果会显示服务名称、产品、版本号与额外信息，例如
+\fBOpenSSH 9\&.6p1 Ubuntu 3ubuntu13\fR。
+
+.SH "操作系统检测"
+\fB\-O\fR（启用操作系统检测）
+.RS 4
+要求 Nmap 对目标做 TCP/IP 指纹匹配，从而识别操作系统。它通过发送一组精心
+构造的包，观察目标的响应特征（TCP 选项、ISN 生成方式、IP ID 递增方式等），
+与数据库 \fInmap\-os\-db\fR 中的数千条指纹比对。
+.PP
+操作系统检测需要 root 权限，且只能对同时有开放与关闭端口的在线主机进行。
+若没有匹配的指纹，Nmap 会给出大致的平台提示与"网络距离"估计。用 \fB\-O\fR
+时最好同时使用 \fB\-v\fR 以看到更多提示信息。
+.RE
+.PP
+\fB\-\-osscan\-limit\fR（限制 OS 检测）
+.RS 4
+当目标主机不满足一项必要条件（例如没有开放或没有关闭端口）时，Nmap 会限制
+检测强度以减少无谓的发包。使用该选项时 Nmap 会更快放弃不适合 OS 检测的主机。
+.RE
+.PP
+\fB\-\-osscan\-guess\fR（猜测操作系统）
+.RS 4
+让 Nmap 在无法精确匹配时给出更激进的猜测，把可能的 OS 按可能性排序输出，
+例如以百分比表示。这会降低准确性，但对难以识别的主机有帮助。
+.RE
+.PP
+\fB\-\-max\-os\-tries \fI次数\fR
+.RS 4
+对无法精确匹配的主机，指定最多尝试多少个候选指纹（从最接近的开始）。默认值
+为 5。增大该值可提高匹配成功率，但扫描时间会延长，而且在经过严格防火墙时
+容易暴露扫描行为。
+.RE
+.PP
+\fB\-\-max\-retransmissions \fI次数\fR
+.RS 4
+限制 OS 检测期间 TCP 的重传次数，默认值为 2。它影响超时与重试行为：
+重传越多越可能获得响应，但也越慢。
+.RE
+
+.SH "Nmap 脚本引擎（NSE）"
+Nmap 脚本引擎（NSE）让用户可以用 Lua 脚本扩展 Nmap，执行从网络发现到漏洞
+检测的各类任务。Nmap 发行版自带数百个脚本，覆盖认证、广播、暴力破解、默认
+扫描、发现、拒绝服务（DoS）、漏洞利用、外部资源、模糊测试、入侵检测、恶意
+软件、安全、版本检测与漏洞检测等类别。
+.PP
+脚本也可以由服务器或用户自定义。NSE 脚本用 Lua 编写，通过 \fBnmap\fR 库
+访问 Nmap 的功能，通过 \fBnse\fR 库管理脚本运行环境，通过 \fBlibssh2\fR 等
+库访问协议。
+.PP
+\fB\-sC\fR（执行默认脚本）
+.RS 4
+执行那些在脚本分类与安全评级上被判定为默认启用的脚本，等价于
+\fB\-\-script=default\fR。默认脚本会带来有用的基础信息，但不包含可能影响
+目标的风险脚本。
+.RE
+.PP
+\fB\-\-script \fI脚本表达式\fR\fR
+.RS 4
+按类别、脚本名或文件名指定要运行的脚本。形式可以是
+\fB\-\-script=http\-title\fR（按名称）、\fB\-\-script=vuln\fR（按类别）、
+\fB\-\-script="http\-*"\fR（通配符）等。可以用逗号分隔多个脚本或类别，
+也可以用布尔组合与 \fB\-\-script\-args\fR 传参。
+.PP
+通配符与布尔运算的语法与 shell 类似，但要用 Nmap 的表达式语法。注意在 shell
+中加引号，以防被 shell 展开，例如
+\fB\-\-script "http\-* and not brute"\fR。
+.PP
+脚本列表（\fB\-\-script\-help\fR）需要脚本数据库，用
+\fB\-\-script\-updatedb\fR 可强制重建。脚本文件通常位于
+\fI/usr/share/nmap/scripts\fR 目录。
+.RE
+.PP
+\fB\-\-script\-args \fI参数\fR\fR
+.RS 4
+向脚本传递参数，格式为 \fI名\fR=\fI值\fR，多项用逗号分隔，例如
+\fB\-\-script\-args user=foo,pass="bar"\fR。多个脚本共用参数时，可以用逗号
+重新开始一组参数以按脚本名限定。参数值中若含逗号或等号，需加引号或改用
+\fB\-\-script\-args\-file\fR 从文件读取。
+.PP
+\fB\-\-script\-args\-file\fR 从文件读取参数，适合参数较多或含有特殊字符的
+情形；此外还有 \fB\-\-script\-args\-file\-string\fR 形式，直接给出参数串。
+.RE
+.PP
+\fB\-\-script\-trace\fR
+.RS 4
+跟踪脚本执行过程，打印进入与退出以及脚本输出的细节，用于调试。
+.RE
+.PP
+\fB\-\-script\-updatedb\fR
+.RS 4
+在运行脚本之前强制更新脚本数据库。该命令可以在离线状态下执行，用于刷新
+\fB\-\-script\-help\fR 的输出，需要相应目录的写权限。
+.RE
+.PP
+\fB\-\-script\-help \fI模式\fR\fR
+.RS 4
+显示脚本帮助。模式可以是脚本名、类别名或 \fBall\fR，也可以用布尔表达式
+筛选。它会读取脚本数据库，若无数据库则需先运行 \fB\-\-script\-updatedb\fR。
+.RE
+
+.SH "时序与性能"
+Nmap 的性能选项常互相影响，修改其中一项就会牵动整体速度与准确性，因此不建议
+随意改动，除非你确实理解其含义。最简单的方式是用 \fB\-T\fR 选项设置时序模板。
+.TP
+.B \-T paranoid（0）、\-T sneaky（1）
+几乎不做并行、速度很慢，适合避开 IDS 检测。
+.TP
+.B \-T polite（2）
+降低扫描速度与并行度以减少带宽占用与对目标的影响。
+.TP
+.B \-T normal（3）
+Nmap 的默认时序。
+.TP
+.B \-T aggressive（4）、\-T insane（5）
+适合对速度有要求的局域网扫描，会显著增加并行度与发包速率。目标网络承受不了时
+慎用。
+.PP
+\fB\-\-min\-hostgroup \fI组大小\fR、\fB\-\-max\-hostgroup \fI组大小\fR\fR
+.RS 4
+Nmap 先把目标主机分组，再并行扫描各组。默认最小为 1，最大为 4096。增大分组
+会提高吞吐量，但会让扫描的时间分布更难预测。
+.RE
+.PP
+\fB\-\-min\-parallelism \fI数量\fR、\fB\-\-max\-parallelism \fI数量\fR\fR
+.RS 4
+控制同时进行的探针数量。增加并行度可加快扫描，但也可能丢包或触发限速。
+.RE
+.PP
+\fB\-\-initial\-rtt\-timeout \fI时间\fR、\fB\-\-min\-rtt\-timeout \fI时间\fR、\fB\-\-max\-rtt\-timeout \fI时间\fR\fR
+.RS 4
+控制往返时间（RTT）的估算与超时。初始值影响前几次探测的等待时间；最小值与
+最大值限制自适应调整的范围。
+.RE
+.PP
+\fB\-\-max\-retries \fI次数\fR
+.RS 4
+限制探测的最大重试次数。重试次数越多，结果越可靠，扫描越慢。
+.RE
+.PP
+\fB\-\-host\-timeout \fI时间\fR\fR
+.RS 4
+指定主机扫描的超时时间。超时后 Nmap 放弃对该主机的扫描并在输出中标注。
+.RE
+.PP
+\fB\-\-scan\-delay \fI时间\fR、\fB\-\-max\-scan\-delay \fI时间\fR\fR
+.RS 4
+控制发包延迟。默认 Nmap 根据网络状况自适应调整；指定这些选项可固定或限制
+最大延迟（默认最大 1 秒）。
+.RE
+.PP
+\fB\-\-min\-rate \fI速率\fR、\fB\-\-max\-rate \fI速率\fR\fR
+.RS 4
+限制每秒发出的探针数。\fB\-\-min\-rate\fR 与 \fB\-\-max\-rate\fR 一起用可让
+吞吐量更平稳，避免突发速率触发限速。
+.RE
+.PP
+\fB\-\-defeat\-rst\-ratelimit\fR
+.RS 4
+Linux 与 BSD 等系统内核会限制 RST 包的发送频率。该选项让 Nmap 使用原始
+套接字直接发 RST 并采用其他技巧绕过内核限速，从而提高扫描速度，代价是消耗
+更多带宽。
+.RE
+.PP
+\fB\-\-nsock\-engine \fI引擎\fR\fR
+.RS 4
+选择 NSE 使用的 I/O 引擎类型。可用的引擎有 \fBepoll\fR、\fBpoll\fR、
+\fBkqueue\fR 与 \fBselect\fR，默认会挑选最合适的引擎。
+.RE
+
+.SH "防火墙/IDS 规避与欺骗"
+Nmap 提供了许多绕过防火墙与入侵检测系统（IDS）的技巧，但这些技巧只有在理解
+目标网络环境时才有意义，它们也可能带来性能损失与误报。
+.PP
+\fB\-f\fR（使包分片）
+.RS 4
+要求 Nmap 把包分成多个 IP 分片。分片会让防火墙、IDS 的包检查更困难，但有
+些系统会丢弃分片包，而且分片会显著降低速度。默认情况下 Nmap 不做分片，
+\fB\-f\fR 表示把包分成小片段；\fB\-ff\fR 会发送更多分片，而 \fB\-\-mtu\fR
+可以自定义分片大小。
+.RE
+.PP
+\fB\-\-mtu \fI字节数\fR\fR
+.RS 4
+指定分片的最大传输单元（MTU），单位为字节，必须为 8 的倍数。不能与
+\fB\-f\fR 同时使用。
+.RE
+.PP
+\fB\-D \fI诱饵1,诱饵2,...\fR\fR
+.RS 4
+让 Nmap 用指定的诱饵地址发送扫描包，从而隐藏真实扫描源。诱饵之间用逗号分隔，
+可以用 \fBME\fR 表示真实主机的位置，也可以用 \fBRND\fR 生成随机地址，如
+\fB\-D RND:10\fR。诱饵地址应当是真实在线的主机，否则会被目标发现。
+.PP
+使用诱饵会显著降低速度与可靠性。若某台诱饵主机不可用，目标可能只看到部分
+诱饵。在路由可追踪的情况下，目标仍可判断发包者，所以诱饵并不能完全隐藏
+真实地址，更多是增加干扰。
+.RE
+.PP
+\fB\-S \fI源地址\fR\fR
+.RS 4
+伪造源 IP 地址，需要配合接口选项 \fB\-e\fR 使用，并且通常要 root 权限。
+伪造地址时目标无法把包回给真实主机，因此必须能通过其他方式看到响应（例如
+同网段嗅探）。
+.RE
+.PP
+\fB\-e \fI接口\fR\fR
+.RS 4
+指定发送与接收包所用的网络接口，例如 \fB\-e eth0\fR。Nmap 会按路由自动选择
+接口，指定后可以强制使用特定接口。
+.RE
+.PP
+\fB\-\-source\-port \fI端口号\fR\fR；\fB\-\-source\-port \fI范围\fR\fR；\fB\-g \fI端口号\fR\fR
+.RS 4
+指定发送的包的源端口。某些防火墙规则只允许来自特定源端口（如 53 或 20）的
+流量，此时可用该选项伪装，例如 \fB\-\-source\-port 53\fR。\fB\-g\fR 与
+\fB\-\-source\-port\fR 含义相同。
+.RE
+.PP
+\fB\-\-data\-length \fI字节数\fR\fR
+.RS 4
+在发送的包中附加指定长度的随机数据。这会让扫描包更像正常流量，也更不容易
+被防火墙与 IDS 识别。
+.RE
+.PP
+\fB\-\-data \fI十六进制串\fR\fR；\fB\-\-data\-string \fI字符串\fR\fR
+.RS 4
+在包中附加自定义数据：前者用十六进制表示，后者用普通字符串。用它们可以构造
+特定载荷以绕过基于内容签名的检测。
+.RE
+.PP
+\fB\-\-randomize\-hosts\fR
+.RS 4
+随机化目标主机的扫描顺序。默认 Nmap 按命令行给出的顺序扫描主机（但同一目标
+内的端口顺序是随机的）。随机化主机顺序可以让扫描更隐蔽，避免被基于顺序的
+IDS 识别。
+.RE
+.PP
+\fB\-\-spoof\-mac \fIMAC 地址/前缀/厂商名\fR\fR
+.RS 4
+使用自定义的 MAC 地址，或在多家厂商之间随机选择，让扫描在二层更难被识别。
+该选项只在与目标同网段、且使用原始以太网帧时生效，可用厂商名（如 Apple）
+或前缀（如 \fB00:13:*:0A:0E:0B\fR）指定。使用该选项时会自动启用
+\fB\-\-send\-eth\fR，用 \fB0\fR 表示完全随机地址。
+.RE
+.PP
+\fB\-\-badsum\fR
+.RS 4
+发送错误的 TCP/UDP 校验和。多数主机在收到校验和错误的包时会直接丢弃，但
+某些防火墙与 IDS 可能仍会响应，从而暴露自身。可用来探测目标系统的处理方式。
+.RE
+
+.SH "输出"
+任何安全工具的价值都取决于它产生的输出，复杂的测试与算法如果以混乱、难以
+理解的方式呈现也毫无价值。考虑到 Nmap 被许多人和软件以各种方式使用，没有
+任何单一格式能让所有人满意。因此 Nmap 提供了多种格式，包括供人直接阅读的
+交互式模式，以及便于软件解析的 XML。
+.PP
+除了多种输出格式外，Nmap 还提供控制输出详细程度以及调试信息的选项。输出
+可以写到标准输出，也可以写到指定文件，Nmap 可以对文件追加或覆盖。输出文件
+还可以用来恢复被中断的扫描。
+.PP
+Nmap 提供五种输出格式。默认的是交互式输出，写到标准输出（stdout）。此外
+还有普通输出，与交互式输出类似，但显示较少的运行时信息与警告，因为它预期
+在扫描完成后被分析，而不是在扫描过程中阅读。
+.PP
+XML 输出是最重要的输出类型之一，它可以转换为 HTML，可被 Nmap 图形界面等
+程序轻松解析，或导入数据库。
+.PP
+剩下的两种是简易的 grepable 输出（把目标主机的多数信息放在一行）以及
+sCRiPt KiDDi3 0utPUt（给自认为是 |<\-r4d 的用户）。
+.PP
+交互式输出是默认的，没有对应的命令行选项；另外四种格式选项使用相同语法，
+都只接受一个参数，即结果要保存的文件名。可以同时指定多种格式，但每种格式
+只能指定一次。例如你可能希望保存普通输出供自己阅读，同时保存同一扫描的 XML
+供程序分析，可以这样写：
+\fB\-oX myscan\&.xml \-oN myscan\&.nmap\fR。本章用 myscan\&.xml 这种简短
+名字举例，一般建议使用描述性更强的名称。文件名是个人偏好问题，作者习惯用
+包含扫描日期并描述扫描目标的长名字，放在以被扫描公司命名的目录里。
+.PP
+虽然这些选项把结果保存到文件，Nmap 仍会像往常一样把交互式输出打印到标准
+输出。例如命令 \fBnmap \-oX myscan\&.xml target\fR 会把 XML 写入
+myscan\&.xml，并把同样的交互式结果填满标准输出，如同没有指定 \fB\-oX\fR
+一样。把文件名参数写成连字符可以改变这一行为：Nmap 会关闭交互式输出，改为把
+指定格式的结果打印到标准输出。因此命令 \fBnmap \-oX \- target\fR 只会把 XML
+输出发到标准输出。严重的错误仍会打印到标准错误（stderr）。
+.PP
+与某些 Nmap 参数不同，日志选项标志（如 \fB\-oX\fR）与文件名或连字符之间的
+空格是必须的。若省略空格写成 \fB\-oG\-\fR 或 \fB\-oXscan\&.xml\fR 这类形式，
+Nmap 的向后兼容特性会创建名为 G\- 和 Xscan\&.xml 的\fI普通格式\fR输出文件。
+.PP
+所有这些文件名参数都支持类似 \fBstrftime\fR 的转换。%H、%M、%S、%m、%d、
+%y、%Y 与 \fBstrftime\fR 完全一致；%T 等同于 %H%M%S，%R 等同于 %H%M，
+%D 等同于 %m%d%y。% 后跟其他字符就得到该字符（%% 得到百分号）。因此
+\fB\-oX \*(Aqscan\-%T\-%D\&.xml\*(Aq\fR 会生成形如
+scan\-144840\-121307\&.xml 的 XML 文件。
+.PP
+Nmap 还提供控制扫描详细程度以及追加到输出文件而非覆盖的选项，下面逐一说明。
+.PP
+\fBNmap 输出格式\fR
+.PP
+\fB\-oN \fI文件名\fR\fR（普通输出）
+.RS 4
+要求把普通输出写到指定文件。如上所述，它与交互式输出略有差别。
+.RE
+.PP
+\fB\-oX \fI文件名\fR\fR（XML 输出）
+.RS 4
+要求把 XML 输出写到指定文件。Nmap 自带一个文档类型定义（DTD），可让 XML
+解析器校验 Nmap 的 XML 输出。它主要面向程序处理，但也有助于人工阅读。DTD
+定义了该格式的合法元素，并常常列出元素可以取的属性与值。最新版本可从
+\fBhttps://svn\&.nmap\&.org/nmap/docs/nmap\&.dtd\fR 获取。
+.PP
+XML 是一种稳定、易于被软件解析的格式。所有主流编程语言都有免费的 XML
+解析器，包括 C/C++、Perl、Python 与 Java，甚至有人为其中多数语言编写了专门
+处理 Nmap 输出的绑定，例如 Perl CPAN 中的 \fBNmap::Scanner\fR 与
+\fBNmap::Parser\fR。几乎所有非平凡程序与 Nmap 交互时都优先选择 XML 格式。
+.PP
+XML 输出会引用一个 XSL 样式表，可用于把结果格式化为 HTML。最简单的用法是把
+XML 输出直接放进 Firefox、IE 等浏览器打开。由于 \fInmap\&.xsl\fR 的文件
+系统路径是硬编码的，默认只能在运行 Nmap 的机器（或配置类似的机器）上这样
+显示。使用 \fB\-\-webxml\fR 或 \fB\-\-stylesheet\fR 选项可以生成可移植的
+XML 文件，在任何联网机器上都能渲染为 HTML。
+.RE
+.PP
+\fB\-oS \fI文件名\fR\fR（ScRipT KIdd|3 oUTpuT）
+.RS 4
+script kiddie 输出与交互式输出类似，只是经过后处理，以迎合那些曾因 Nmap
+一贯的大小写规范与拼写而瞧不上它的 l33t HaXXorZ。幽默感欠佳者请注意：这个
+选项是在取笑 script kiddie，而不是在"帮助他们"，请勿就此向作者开火。
+.RE
+.PP
+\fB\-oG \fI文件名\fR\fR（grepable 输出）
+.RS 4
+这种输出格式放在最后介绍，因为它已被废弃。XML 格式强大得多，对有经验的
+用户几乎同样方便。XML 是有标准、有数十个优秀解析器的格式，而 grepable 输出
+只是作者自己写的小把戏。XML 可扩展以支持 Nmap 发布的新特性，而 grepable
+输出常常因为无处安放而不得不省略这些特性。
+.PP
+不过 grepable 输出仍然相当流行。它把每台主机放在一行里，可被 grep、awk、
+cut、sed、diff、Perl 等标准 Unix 工具轻松搜索与解析。即便作者本人也常在
+命令行做一次性测试时用它。找出所有开放 SSH 端口或运行 Solaris 的主机，
+只需要一个简单的 grep 定位主机，再管道给 awk 或 cut 打印所需字段。
+.PP
+grepable 输出由注释（以井号 # 开头的行）与目标行组成。目标行包含若干带标签
+的字段，字段之间用制表符分隔并以冒号结尾。这些字段是
+Host、Ports、Protocols、Ignored State、OS、Seq Index、IP ID 与 Status。
+.PP
+其中最重要的通常是 Ports，它给出每个感兴趣端口的细节：一个以逗号分隔的端口
+条目列表，每个端口条目代表一个感兴趣端口，包含七个以斜杠（/）分隔的子字段：
+端口号、状态、协议、属主、服务、SunRPC 信息与版本信息。
+.PP
+与 XML 输出一样，本手册无法完整记录这一格式。更详细的 Nmap grepable 输出
+格式说明见
+\fBhttps://nmap\&.org/book/output\-formats\-grepable\-output\&.html\fR。
+.RE
+.PP
+\fB\-oA \fI基本名\fR\fR（输出到全部格式）
+.RS 4
+为方便起见，可以指定 \fB\-oA \fI基本名\fR，一次性把扫描结果保存为普通、XML
+与 grepable 三种格式，分别写入 \fI基本名\fR\&.nmap、\fI基本名\fR\&.xml 与
+\fI基本名\fR\&.gnmap。与多数程序一样，文件名前可以加目录路径，例如 Unix
+上的 ~/nmaplogs/foocorp/ 或 Windows 上的 c:\\ehacking\\esco。
+.RE
+.PP
+\fB详细度与调试选项\fR
+.PP
+\fB\-v\fR（提高详细度），\fB\-v\fR\fI级别\fR（设置详细度）
+.RS 4
+提高详细度，让 Nmap 打印更多扫描过程信息。发现的开放端口会即时显示，扫描
+预计超过几分钟时还会给出完成时间估计。用两次或更多次可进一步提高详细度，
+如 \fB\-vv\fR，也可以直接指定级别，例如 \fB\-v3\fR。
+.PP
+多数变化只影响交互式输出，部分也影响普通输出与 script kiddie 输出。其他输出
+类型是给机器处理的，因此 Nmap 默认就在这些格式中给出充分细节。不过在其他
+模式下也有若干变化可以大幅减少输出体积，例如 grepable 输出中列出所有被扫描
+端口的注释行只在详细模式下打印，因为它可能相当长。
+.RE
+.PP
+\fB\-d\fR（提高调试级别），\fB\-d\fR\fI级别\fR（设置调试级别）
+.RS 4
+当详细模式仍不够用时，调试模式会给出海量信息。与详细度选项（\fB\-v\fR）
+一样，调试通过命令行标志（\fB\-d\fR）开启，重复指定可提高级别，如
+\fB\-dd\fR，也可以直接设置级别，例如 \fB\-d9\fR 设为九级。这是最高有效
+级别，除非你只扫很少的端口与目标，否则会产生数千行输出。
+.PP
+怀疑 Nmap 有缺陷，或不明白 Nmap 在做什么以及为什么这样做时，调试输出很有用。
+由于该特性主要面向开发者，调试行并不总是自我解释，你可能会看到类似
+Timeout vals: srtt: \-1 rttvar: \-1 to: 1000000 delta 14987 ==> srtt: 14987
+rttvar: 14987 to: 100000 的内容。看不懂某行时，只能忽略它、到源码里查，
+或向开发列表（nmap\-dev）求助。有些行不言自明，但调试级别越高信息越晦涩。
+.RE
+.PP
+\fB\-\-reason\fR（主机与端口状态的原因）
+.RS 4
+显示每个端口被判定为某状态的原因，以及每台主机在线与否的原因。该选项显示
+决定端口或主机状态的包类型，例如来自关闭端口的 RST 包，或来自在线主机的
+echo 回应。Nmap 能给出的信息取决于扫描或 ping 的类型：SYN 扫描（\fB\-sS\fR）
+与 SYN Ping（\fB\-PS\fR）非常详细，而 TCP connect 扫描（\fB\-sT\fR）受
+\fBconnect\fR 系统调用实现的限制。该特性会被调试选项（\fB\-d\fR）自动启用，
+即使不指定该选项，结果也会存入 XML 日志文件。
+.RE
+.PP
+\fB\-\-stats\-every \fI时间\fR\fR（定期打印时序统计）
+.RS 4
+每隔 \fI时间\fR 打印一条时序状态信息。时间采用"时序与性能"一节所述的规格，
+例如 \fB\-\-stats\-every 10s\fR 每 10 秒给出一次状态更新。更新会打印到交互式
+输出（屏幕）与 XML 输出。
+.RE
+.PP
+\fB\-\-packet\-trace\fR（跟踪收发的包与数据）
+.RS 4
+让 Nmap 打印每个收发包的摘要。这常用于调试，但对新用户也是理解 Nmap 底层
+在做什么的好办法。为避免打印数千行，可以指定有限的端口，例如
+\fB\-p20\-30\fR。若只关心版本检测子系统的活动，改用 \fB\-\-version\-trace\fR；
+若只关心脚本跟踪，指定 \fB\-\-script\-trace\fR。使用 \fB\-\-packet\-trace\fR
+则以上内容全部包含在内。
+.RE
+.PP
+\fB\-\-open\fR（只显示开放（或可能开放）的端口）
+.RS 4
+有时你只关心真正能连上的端口（open），不希望结果里堆满 closed、filtered 与
+closed|filtered 的端口。输出定制通常在扫描后用 grep、awk、Perl 等工具完成，
+但由于请求众多，Nmap 加入了该特性。指定 \fB\-\-open\fR 后只显示至少有一个
+open、open|filtered 或 unfiltered 端口的主机，并且只显示处于这些状态的端口。
+这三种状态的处理方式与平常一致，意味着当 open|filtered 与 unfiltered 数量
+过多时可能被压缩成计数值。
+.PP
+从 Nmap 7\&.40 起，\fB\-\-open\fR 选项隐含 \fB\-\-defeat\-rst\-ratelimit\fR，
+因为后者只影响被 \fB\-\-open\fR 隐藏的 closed 与 filtered 端口。
+.RE
+.PP
+\fB\-\-iflist\fR（列出接口与路由）
+.RS 4
+打印 Nmap 检测到的接口列表与系统路由后退出。这适合调试路由问题或设备特性
+识别错误（例如 Nmap 把 PPP 连接当成以太网）。
+.RE
+.PP
+\fB杂项输出选项\fR
+.PP
+\fB\-\-append\-output\fR（追加到输出文件而非覆盖）
+.RS 4
+用 \fB\-oX\fR、\fB\-oN\fR 等输出格式标志指定文件名时，默认会覆盖该文件。
+若希望保留文件原有内容并追加新结果，指定 \fB\-\-append\-output\fR。本次
+Nmap 执行中指定的所有输出文件名都会改为追加而不是覆盖。它对 XML
+（\fB\-oX\fR）扫描数据效果不佳，因为结果文件在手工修正之前通常无法正确解析。
+.RE
+.PP
+\fB\-\-resume \fI文件名\fR\fR（继续被中断的扫描）
+.RS 4
+有些大规模的 Nmap 扫描可能持续数天，并不总能跑完：工作时段可能禁止运行
+Nmap、网络可能中断、运行 Nmap 的机器可能按计划或意外重启，Nmap 自身也可能
+崩溃；管理员也可能按 Ctrl\-C 取消。从头重新扫描往往不可取，幸运的是，只要
+保留了扫描输出文件，就可以让 Nmap 从中断处继续。只需指定 \fB\-\-resume\fR
+并把输出文件作为参数，不允许其他参数，因为 Nmap 会解析输出文件以复用先前的
+参数。调用方式即 \fBnmap \-\-resume \fI日志文件名\fR。Nmap 会把新结果追加到
+上次执行指定的数据文件中。普通、grepable、XML 三种主要输出格式都可以用来
+恢复扫描。
+.RE
+.PP
+\fB\-\-noninteractive\fR（禁用运行时交互）
+.RS 4
+有时（例如在 shell 后台运行 Nmap）不希望 Nmap 监视并响应键盘输入，关于扫描
+期间如何控制 Nmap 参见"运行时交互"一节。用 \fB\-\-noninteractive\fR 可以
+阻止 Nmap 接管终端。
+.RE
+.PP
+\fB\-\-stylesheet \fI路径或 URL\fR\fR（设置用于转换 XML 输出的 XSL 样式表）
+.RS 4
+Nmap 自带名为 \fInmap\&.xsl\fR 的 XSL 样式表，用于查看 XML 输出或将其转换
+为 HTML。XML 输出中包含一条 \fBxml\-stylesheet\fR 指令，指向 Nmap 最初安装
+\fInmap\&.xsl\fR 的位置。可以用 \fBxsltproc\fR 等 XSLT 处理器把 XML 文件
+转换为 HTML 文件。直接在浏览器中打开 XML 文件已不再好用，因为现代浏览器限制
+了样式表的加载位置。若想使用别的样式表，把它作为 \fB\-\-stylesheet\fR 的
+参数，必须给出完整路径名或 URL。常见的用法是
+\fB\-\-stylesheet https://nmap\&.org/svn/docs/nmap\&.xsl\fR，这会让 XSLT
+处理器从 Nmap\&.Org 加载最新版样式表。\fB\-\-webxml\fR 选项做同样的事但更
+省打字与记忆。从 Nmap\&.Org 加载 XSL 便于在未安装 Nmap（因而没有
+\fInmap\&.xsl\fR）的机器上查看结果，所以 URL 往往更实用；但出于隐私考虑，
+默认仍使用 \fInmap\&.xsl\fR 的本地文件系统路径。
+.RE
+.PP
+\fB\-\-webxml\fR（从 Nmap\&.Org 加载样式表）
+.RS 4
+这是一个便利选项，不过是
+\fB\-\-stylesheet https://nmap\&.org/svn/docs/nmap\&.xsl\fR 的别名。
+.RE
+.PP
+\fB\-\-no\-stylesheet\fR（不在 XML 中声明 XSL 样式表）
+.RS 4
+指定该选项可阻止 Nmap 为 XML 输出关联任何 XSL 样式表，
+\fBxml\-stylesheet\fR 指令会被省略。
+.RE
+
+.SH "杂项选项"
+本节介绍一些比较重要（以及不那么重要）却又无处安放的选项。
+.PP
+\fB\-6\fR（启用 IPv6 扫描）
+.RS 4
+Nmap 对其最流行的功能提供 IPv6 支持：ping 扫描、端口扫描、版本检测与 Nmap
+脚本引擎都支持 IPv6。命令语法与平常相同，只需额外加上 \fB\-6\fR 选项。当然，
+若指定的是地址而非主机名，必须使用 IPv6 语法。地址可能形如
+3ffe:7501:4819:2000:210:f3ff:fe03:14d0，因此建议使用主机名。输出与平常一样，
+唯一的 IPv6 痕迹是"感兴趣的端口"一行中显示的 IPv6 地址。
+.PP
+虽然 IPv6 并未席卷全球，但在某些国家（通常位于亚洲）使用广泛，且多数现代
+操作系统都支持它。用 Nmap 做 IPv6 扫描时，扫描源与目标都必须配置好 IPv6。
+若你的 ISP（像大多数一样）不给你分配 IPv6 地址，可以免费使用广泛的隧道代理，
+它们与 Nmap 配合良好。作者使用 \fBhttp://www\&.tunnelbroker\&.net\fR 上的免费
+IPv6 隧道代理服务，其他隧道代理见 Wikipedia 上的列表。6to4 隧道是另一种
+流行的免费方案。
+.PP
+在 Windows 上，原始套接字 IPv6 扫描只支持以太网设备（不支持隧道），且仅
+支持 Windows Vista 及更高版本。其他情形请使用 \fB\-\-unprivileged\fR 选项。
+.RE
+.PP
+\fB\-A\fR（激进扫描选项）
+.RS 4
+该选项启用额外的高级激进选项。目前它会启用操作系统检测（\fB\-O\fR）、版本
+扫描（\fB\-sV\fR）、脚本扫描（\fB\-sC\fR）与路由追踪
+（\fB\-\-traceroute\fR），将来可能加入更多特性。它的目的是让人不必记住一大
+堆标志就能启用一整套全面的扫描选项。不过由于默认脚本集被视为侵入性的，
+未经授权不要对目标网络使用 \fB\-A\fR。该选项只启用功能，不启用你可能同样
+想要的时序选项（如 \fB\-T4\fR）或详细度选项（如 \fB\-v\fR）。需要特权的
+选项（如操作系统检测与路由追踪）只在特权可用时才会启用。
+.RE
+.PP
+\fB\-\-datadir \fI目录名\fR\fR（指定自定义 Nmap 数据文件位置）
+.RS 4
+Nmap 在运行时从若干文件中取得特殊数据，这些文件名为
+nmap\-service\-probes、nmap\-services、nmap\-protocols、nmap\-rpc、
+nmap\-mac\-prefixes 与 nmap\-os\-db。若其中某个文件的位置已被指定（用
+\fB\-\-servicedb\fR 或 \fB\-\-versiondb\fR 选项），则对该文件使用指定位置。
+之后 Nmap 会在 \fB\-\-datadir\fR 指定的目录（若有）中查找这些文件；在那里
+找不到的文件，再到 \fBNMAPDIR\fR 环境变量指定的目录中查找。接下来是真实
+UID 与有效 UID 对应的 ~/\&.nmap；在 Windows 上是
+\fIHOME\fR\\AppData\\Roaming\\nmap（其中 \fIHOME\fR 是用户主目录，如
+C:\\Users\\user）。之后是 \fBnmap\fR 可执行文件所在位置，以及该位置加上
+\&.\&./share/nmap 后的路径。最后是编译时内置的位置，如
+/usr/local/share/nmap 或 /usr/share/nmap。
+.RE
+.PP
+\fB\-\-servicedb \fI服务文件\fR\fR（指定自定义服务文件）
+.RS 4
+要求 Nmap 使用指定的服务文件而不是自带的 nmap\-services 数据文件。使用该
+选项还会启用快速扫描（\fB\-F\fR）。关于 Nmap 数据文件的更多信息见
+\fB\-\-datadir\fR。
+.RE
+.PP
+\fB\-\-versiondb \fI服务探针文件\fR\fR（指定自定义服务探针文件）
+.RS 4
+要求 Nmap 使用指定的服务探针文件而不是自带的 nmap\-service\-probes 数据
+文件。关于 Nmap 数据文件的更多信息见 \fB\-\-datadir\fR。
+.RE
+.PP
+\fB\-\-send\-eth\fR（使用原始以太网发送）
+.RS 4
+要求 Nmap 在原始以太网（数据链路）层发送包，而不是在更高的 IP（网络）层
+发送。默认情况下 Nmap 会针对所运行的平台选择通常最优的方式。原始套接字
+（IP 层）在 Unix 机器上通常效率最高，而 Windows 由于微软禁用了原始套接字
+支持，必须使用以太网帧。在 Unix 上，若没有其他选择（如非以太网连接），Nmap
+会不顾该选项仍使用原始 IP 包。
+.RE
+.PP
+\fB\-\-send\-ip\fR（在原始 IP 层发送）
+.RS 4
+要求 Nmap 通过原始 IP 套接字发送包，而不是发送更低层的以太网帧。它是前面
+讨论的 \fB\-\-send\-eth\fR 选项的对应选项。
+.RE
+.PP
+\fB\-\-privileged\fR（假定用户拥有全部特权）
+.RS 4
+告诉 Nmap 直接假定自己有足够特权执行原始套接字发送、抓包等通常在 Unix 上
+需要 root 权限的操作。默认情况下，若请求这些操作而 \fBgeteuid\fR 不为零，
+Nmap 会退出。\fB\-\-privileged\fR 对 Linux 内核能力等可配置为允许非特权用户
+执行原始包扫描的机制很有用。请确保把该标志放在任何需要特权的选项标志
+（SYN 扫描、操作系统检测等）之前。设置 \fBNMAP_PRIVILEGED\fR 环境变量可以
+等效替代 \fB\-\-privileged\fR。
+.RE
+.PP
+\fB\-\-unprivileged\fR（假定用户缺少原始套接字特权）
+.RS 4
+该选项与 \fB\-\-privileged\fR 相反，要求 Nmap 把用户当作缺少网络原始套接字
+与抓包权限。它适合测试、调试，或操作系统的原始网络功能损坏时使用。设置
+\fBNMAP_UNPRIVILEGED\fR 环境变量可以等效替代 \fB\-\-unprivileged\fR。
+.RE
+.PP
+\fB\-\-release\-memory\fR（结束后释放内存）
+.RS 4
+要求 Nmap 在扫描结束或输出格式写完后释放内存，而不是一直保留到进程退出。
+这在长时间运行、内存受限的设备上有帮助。
+.RE
+.PP
+\fB\-V\fR；\fB\-\-version\fR（打印版本号）
+.RS 4
+打印 Nmap 版本号并退出。
+.RE
+.PP
+\fB\-h\fR；\fB\-\-help\fR（打印帮助摘要页）
+.RS 4
+打印一份包含最常用命令标志的简短帮助屏幕。不带任何参数运行 Nmap 也会做
+同样的事情。
+.RE
+
+.SH "运行时交互"
+Nmap 执行期间会捕获所有按键，这样无需中止并重启程序就能与之交互。某些特殊
+按键会更改选项，其他按键则打印状态信息告诉你扫描进展。约定是\fI小写字母增加
+输出\fR，\fI大写字母减少输出\fR。也可以按 \(oq?\&\(cq 获取帮助。
+.TP
+.B v / V
+提高 / 降低详细度级别。
+.TP
+.B d / D
+提高 / 降低调试级别。
+.TP
+.B p / P
+开启 / 关闭数据包跟踪。
+.TP
+.B ?
+打印运行时交互帮助屏幕。
+.TP
+.B 其他任意键
+打印类似下面的状态信息：
+.RS 4
+.nf
+Stats: 0:00:07 elapsed; 20 hosts completed (1 up), 1 undergoing Service Scan
+Service scan Timing: About 33\&.33% done; ETC: 20:57 (0:00:12 remaining)
+.fi
+.RE
+
+.SH "示例"
+下面是一些 Nmap 用法示例，从简单常规到稍复杂冷僻都有。其中使用了一些真实的
+IP 地址与域名以便更具体，请把它们替换为\fI你自己网络\fR中的地址/名字。虽然
+作者不认为扫描他人网络违法或应当违法，但有些网络管理员并不喜欢你未经请求
+扫描他们的网络，可能会投诉。事先取得许可才是最佳做法。
+.PP
+为测试目的，你获得许可扫描主机 scanme\&.nmap\&.org。该许可只包括用 Nmap
+扫描，不包括测试漏洞或拒绝服务攻击。为节省带宽，请每天不要对该主机发起超过
+十几次扫描。若这项免费扫描目标服务被滥用，它会被撤下，Nmap 会报
+Failed to resolve given hostname/IP: scanme\&.nmap\&.org\&.。该许可同样适用
+于 scanme2\&.nmap\&.org、scanme3\&.nmap\&.org 等主机，尽管这些主机目前尚不
+存在。
+.TP
+.B nmap \-v scanme\&.nmap\&.org
+扫描机器 scanme\&.nmap\&.org 上全部保留的 TCP 端口，\fB\-v\fR 选项启用
+详细模式。
+.TP
+.B nmap \-sS \-O scanme\&.nmap\&.org/24
+对 Scanme 所在 /24 网段的 256 个 IP 中每台在线机器发起隐蔽的 SYN 扫描，并
+尝试判定每台在线主机运行的操作系统。由于使用 SYN 扫描与操作系统检测，需要
+root 权限。
+.TP
+.B nmap \-sV \-p 22,53,110,143,4564 198\&.116\&.0\-255\&.1\-127
+发起主机枚举，并对 198\&.116\&.0\&.0/16 地址空间中 255 个可能的八位子网各自
+的前一半做 TCP 扫描。这可以检测系统是否在其标准端口上运行 SSH、DNS、POP3
+或 IMAP，或 4564 端口上运行任何服务。对发现的开放端口会做版本检测以确定运行
+的应用。
+.TP
+.B nmap \-v \-iR 100000 \-Pn \-p 80
+要求 Nmap 随机挑选 100000 台主机并扫描其 Web 服务器（80 端口）。\fB\-Pn\fR
+禁用了主机枚举，因为每台目标主机本来也只探测一个端口，先发若干探针判断主机
+在线是浪费。
+.TP
+.B nmap \-Pn \-p80 \-oX logs/pb\-port80scan\&.xml \-oG logs/pb\-port80scan\&.gnmap 216\&.163\&.128\&.20/20
+扫描 4096 个 IP 上的 Web 服务器（不 ping），并把结果保存为 grepable 与 XML
+两种格式。
+
+.SH "NMAP 图书"
+本参考指南详述了 Nmap 的全部选项，但无法充分展示如何应用这些功能快速解决
+真实任务。为此我们出版了
+\fINmap Network Scanning: The Official Nmap Project Guide to Network
+Discovery and Security Scanning\fR。书中主题包括绕开防火墙与入侵检测系统、
+优化 Nmap 性能、用 Nmap 脚本引擎自动化常见网络任务，还给出网络盘查、渗透
+测试、检测非法无线接入点、扑灭网络蠕虫爆发等常见任务的提示与步骤，并用
+示例与图示展示线缆上的真实通信过程。全书一半以上内容可在线免费阅读，更多
+信息见 \fBhttps://nmap\&.org/book\fR。
+
+.SH "缺陷"
+如同其作者，Nmap 并不完美，但你可以通过提交缺陷报告甚至编写补丁来帮助它变得
+更好。若 Nmap 的行为不符合预期，先升级到 \fBhttps://nmap\&.org\fR 提供的最新
+版本；若问题依旧，做点研究看看它是否已被发现并处理。可以在 Google 上搜索该
+问题或错误信息，那里汇集了大量论坛。若仍未解决，在我们的缺陷跟踪系统
+（\fBhttp://issues\&.nmap\&.org\fR）上创建 Issue，或把缺陷报告发到
+<dev@nmap\&.org>。若在发帖前订阅 nmap\-dev 列表，消息会绕过审核更快通过，
+订阅地址为 \fBhttps://nmap\&.org/mailman/listinfo/dev\fR。请写清你所了解的
+关于该问题的一切，以及所用的 Nmap 版本与操作系统版本。改进 Nmap 的其他建议
+也可以发到 Nmap 开发邮件列表。
+.PP
+若能编写补丁改进 Nmap 或修复缺陷，那就更好了。提交补丁或 git pull request
+的说明见
+\fBhttps://github\&.com/nmap/nmap/blob/master/CONTRIBUTING\&.md\fR。
+.PP
+安全报告等特别敏感的问题可以直接发给 Nmap 作者 Fyodor，地址为
+<fyodor@nmap\&.org>。其他报告与意见请使用开发列表或缺陷跟踪系统，因为那里
+阅读、跟进与回应的人更多。
+
+.SH "作者"
+Gordon \(lqFyodor\(rq Lyon <fyodor@nmap\&.org> 于 1997 年编写并发布了 Nmap。
+此后有数百人做出了宝贵贡献，详见随 Nmap 分发的 \fICHANGELOG\fR 文件，也可
+从 \fBhttps://nmap\&.org/changelog\&.html\fR 获取。David Fifield 与
+Daniel Miller 多年来的巨大贡献尤其值得特别致谢。
+
+.SH "法律声明"
+.SS "Nmap 版权与许可"
+Nmap 安全扫描器版权所有 (C) 1996\(en2022 Nmap Software LLC（"The Nmap
+Project"）。Nmap 也是 Nmap 项目的注册商标。它依据
+\fBNmap Public Source License\fR 发布：该许可一般允许最终用户免费下载和
+使用 Nmap，但不允许把 Nmap 用于并在商业软件或硬件产品（包括设备、虚拟机
+与传统应用）中再分发。我们通过销售专用的 Nmap OEM 版本来为此类用途提供
+支持并为项目筹措资金，详见 \fBhttps://nmap\&.org/oem\fR。已有数百家大小
+软件厂商购买了 OEM 许可，在产品中嵌入主机发现、端口扫描、操作系统检测、
+版本检测与 Nmap 脚本引擎等 Nmap 技术。
+.PP
+Nmap 项目获准再分发 Npcap——一个面向 Microsoft Windows 平台的抓包驱动与库。
+Npcap 是独立作品，有自己的许可，而非本 Nmap 许可。由于 Npcap 许可不允许
+未经特别许可再分发，包含 Npcap 的 Nmap Windows 二进制包不得未经特别许可
+再分发。
+.PP
+尽管 NPSL 基于 GPLv2，但其条款不同且并不直接兼容，也与某些其他开源许可不
+兼容。某些情况下我们可以对 Nmap 的部分代码重新许可，或授予在其他开源软件中
+使用它的特别许可，此类请求请发往 fyodor@nmap\&.org。同样，未经版权持有人
+特别许可，我们不会把不兼容的开源软件并入 Nmap。
+.PP
+若你已收到针对 Nmap 的书面许可协议或合同（如 \fBNmap OEM 许可\fR），其中
+条款与上述不同，你可以选择按那些条款使用与再分发 Nmap。
+.SS "本 Nmap 指南的 Creative Commons 许可"
+本\fINmap 参考指南\fR版权所有 (C) 2005\(en2022 Nmap Software LLC。它依据
+\fBCreative Commons Attribution License\fR 3\&.0 版发布，这允许你随意再
+分发与修改本作品，只要注明原始出处。你也可以选择把本文档视为与 Nmap 自身
+相同的许可（见上文）。
+.SS "源代码可得性与社区贡献"
+本软件提供源代码，因为我们相信用户有权在运行程序之前确切知道它将做什么，
+这也让你可以审计软件的安全漏洞。
+.PP
+源代码还使你可以把 Nmap 移植到新平台、修复缺陷、添加新特性。我们强烈鼓励把
+你的改动作为 Github Pull Request（PR）提交，或发到 <dev@nmap\&.org> 以便
+并入主发行版。提交这类改动即视为你授予 Nmap 项目无限制、非独占的重用、修改
+与重新许可权。这一点很重要，因为无法重新许可曾给其他自由软件项目（如 KDE
+与 NASM）带来灾难性问题。我们也销售 \fBNmap OEM\fR 商业许可。若你希望对
+自己的贡献指定特殊许可条件，提交时说明即可。
+.SS "无担保"
+本程序基于"希望它有用"的目的分发，但\fI不提供任何担保\fR，也不含对适销性
+或特定用途适用性的默示担保。
+.PP
+还应注意，Nmap 偶尔会让编写不良的应用、TCP/IP 栈甚至操作系统崩溃。虽然极为
+罕见，但这仍需牢记。\fI除非你准备好承受停机损失，否则绝不要对关键任务系统
+运行 Nmap\fR。我们在此承认 Nmap 可能让系统或网络崩溃，并对 Nmap 可能造成的
+任何损害或问题免责。
+.SS "不当使用"
+由于存在轻微的崩溃风险，且少数黑帽喜欢在攻击系统前用 Nmap 做侦察，有些管理
+员在被扫描时会不高兴并投诉。因此，即使对网络做一次轻量扫描，也往往建议事先
+取得许可。
+.PP
+绝不要为 Nmap 安装特殊权限（如 suid root）。这会打开一个重大安全漏洞，
+因为系统上的其他用户（或攻击者）可用它提升权限。
+.PP
+Nmap 并非为需要失效安全性能的危险环境而设计、制造或使用，在这些环境中软件
+的失效可能直接导致死亡、人身伤害或重大财产/环境损害。
+.SS "第三方软件与资助声明"
+本产品包含 \fBApache Software Foundation\fR 开发的软件。Nmap 随附分发
+\fBLibpcap\fR 可移植抓包库的修改版本。Windows 版 Nmap 改用由 Libpcap 衍生
+的 \fBNcap 库\fR。正则表达式支持由 Philip Hazel 编写的开源 \fBPCRE 库\fR
+提供。部分原始网络功能使用 Dug Song 编写的 \fBLibdnet\fR 网络库。
+
+.SH "参见"
+.BR nc (1),
+.BR ping (8),
+.BR tcpdump (8),
+.BR ifconfig (8),
+.BR route (8),
+.BR netstat (8),
+.BR zenmap (1)
+.PP
+Nmap 官方网站：\fBhttps://nmap\&.org\fR。
 .RE

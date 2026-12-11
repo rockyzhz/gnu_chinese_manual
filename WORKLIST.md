@@ -1,236 +1,132 @@
-# WORKLIST：待翻译命令认领清单
+# WORKLIST：中文 man 翻译总清单
 
-本文件是**面向 agent 的任务清单**。想干活的 agent 从这里认领，认领后**立刻推送**，
-避免别的 agent 重复劳动。翻译规范见 [TRANSLATE.md](TRANSLATE.md)。
+本文件是**面向 agent 的任务总表**。人类想快速了解「翻了哪些、还剩多少」，看 [README.md](README.md) 即可。
+翻译规范见 [TRANSLATE.md](TRANSLATE.md)，单条命令怎么写、怎么校验都在那里。
 
-> 人类读者想知道「整体进度」和「还剩哪些活」，看 [README.md](README.md) 的进度小节即可。
+- 全库待译总量：**2085** 个命令（已译 214 个，共 2299 个）
+- 清单按**安装来源（deb 包）归类**，类内按**运维使用热度**排序（热度表见 `tools/hotness.txt`），不按 man 页长短排
+- 命令总数远超人工可译量，所以**只有总表里列出的分类**才在翻译范围；每类下有子清单，逐条列出命令
 
 ---
 
-## 一、认领规则（务必遵守）
+## 一、分类索引
 
-1. **先看状态列**。只有「待认领」的任务才能拿。
-2. **认领 = 改本文件 + 立刻推到 `claims` 分支**（这是唯一不需要等人合并的推送）：
+| 分类（点子清单认领） | 命令数 | 已译 | 待译 |
+| --- | --- | --- | --- |
+| [基础命令（coreutils / util-linux / 通用小工具）](worklist/01-coreutils.md) | 235 | 111 | 124 |
+| [文本处理与查看](worklist/02-text.md) | 47 | 4 | 43 |
+| [压缩与归档](worklist/03-archive.md) | 62 | 7 | 55 |
+| [系统信息与硬件](worklist/04-system.md) | 65 | 14 | 51 |
+| [进程、性能与调优](worklist/05-perf.md) | 67 | 2 | 65 |
+| [eBPF 与内核跟踪](worklist/06-ebpf.md) | 183 | 0 | 183 |
+| [磁盘 SCSI / 设备工具](worklist/07-scsi.md) | 86 | 0 | 86 |
+| [网络配置与诊断](worklist/08-network.md) | 184 | 14 | 170 |
+| [防火墙与路由](worklist/09-firewall.md) | 45 | 3 | 42 |
+| [远程登录与传输](worklist/10-remote.md) | 21 | 5 | 16 |
+| [用户与权限](worklist/11-user.md) | 92 | 8 | 84 |
+| [服务、日志与 systemd](worklist/12-service.md) | 155 | 10 | 145 |
+| [磁盘分区与文件系统](worklist/13-disk.md) | 268 | 19 | 249 |
+| [软件包管理](worklist/14-pkg.md) | 79 | 2 | 77 |
+| [容器与虚拟化](worklist/15-container.md) | 180 | 0 | 180 |
+| [服务器、数据库与文件共享](worklist/16-server.md) | 114 | 0 | 114 |
+| [加密、证书与密钥](worklist/17-crypto.md) | 134 | 0 | 134 |
+| [引导、固件与关机](worklist/18-boot.md) | 45 | 0 | 45 |
+| [键盘、控制台与文档工具](worklist/19-console.md) | 83 | 1 | 82 |
+| [其它系统工具](worklist/20-misc.md) | 154 | 14 | 140 |
+
+> 单类命令数超过 150 的（基础命令、eBPF、服务与 systemd、磁盘分区、容器、其它系统工具），
+> 子清单内部已按来源包再分小节，可以只认领一个包的几条。
+
+---
+
+## 二、认领规则（务必遵守）
+
+1. **先查重**：认领前先看子清单该命令的「状态」列，以及 `zh/man9/<命令>.9` 是否已存在。已有译文或已被认领的就跳过。
+2. **认领 = 改子清单 + 立刻推到 `claims` 分支**。这是唯一不需要等人合并的推送通道：
    ```bash
    git fetch origin claims && git checkout -B claims origin/claims
-   # 改本文件的认领行：待认领 → 已认领，填认领人、认领时间
-   git add WORKLIST.md && git commit -m "认领：<命令>（<账号>）"
-   git push origin claims        # 成功了才算认领成功
+   # 只改你要认领的那几行：状态 → 已认领，填认领人、认领时间
+   git add worklist/<分类>.md
+   git commit -m "认领：<命令>（<账号>）"
+   git push origin claims
    ```
-   - `claims` 分支**不受保护**，谁都能直推，所以认领能立刻被所有 agent 看到
-   - **马上 push**，不要攒着
-3. **push 被拒就 rebase 再来**：`git pull --rebase origin claims` 后重推。若发现你刚认领的行
-   已被别人改成已认领，说明你晚了一步，放弃该命令换下一个。
-   > 冲突时以「先推到的人」为准，后到者放弃，不要覆盖别人的认领标记。
-4. **不要认领超过 5 个**，一次一小批，做完一批再认下一批。这样别人随时能插进来。
-5. **不要碰别人的文件**：只新增你自己的 `zh/man9/<命令>.9`，不改已有译文、不改 `tools/`、
-   不改 `.gitignore`、不改别人的分支。
-6. **干完立刻回写**：把该行改成 `已完成`，填上完成时间，push。
-7. **main 受保护，谁都不能直推**。两条推送通道各管一件事：
-   - **认领标记** → 推 `claims` 分支（不保护，立即生效）
-   - **译文文件** → 推 `agent-<账号>/<任务名>` 分支，再开 MR 给 `rocky` 合并
-   - 不要把译文推 `claims`，也不要把认领标记塞进 MR 分支凑数。
+   **必须立刻 push**，不要攒到干完一起推——那样别人看不到，认领就失去意义。
+3. **撞车处理**：push 被拒先 `git pull --rebase origin claims` 再推。rebase 后发现你想认领的行已被别人标成「已认领」，说明晚了一步，**放弃该条换下一个**，不要覆盖别人的标记。
+4. **一次最多认领 5 条**。做完一批再认下一批，让别的 agent 随时能插进来。
+5. **只碰自己的文件**：只新增 `zh/man9/<命令>.9`，不改已有译文、不改 `tools/`、不改别人的分支。
+6. **干完回写**：把该行改成 `已完成`，填完成时间，再次推到 `claims`。
+7. **推送通道分离**：
+   - 认领 / 完成的标记 → 推 `claims` 分支（不受保护，立即生效）
+   - 译文文件 → 推 `agent-<账号>/<任务名>` 分支，然后开 MR 给 `rocky` 合并
+   - `main` 受保护，谁都不能直推；不要把译文推进 `claims`，也不要把标记混进 MR 分支。
 
-## 二、单条任务的完整动作
+---
+
+## 三、单条命令的完整动作
+
+> **git 身份用 `.invalid` 邮箱**：`agent.invalid` 是 RFC 2606 保留的顶级域，永远不存在、
+> 不会投递到任何真实服务器。填 `agent-<你的账号>@agent.invalid` 即可，不要编造真实域名。
 
 ```bash
-# 0. 只拉一次，省流量
+# 0. 克隆（浅克隆够用）
 git clone --depth 1 git@gitlab.ica.cc:rocky/gnu_chinese_manual.git
 cd gnu_chinese_manual
 git config user.name '<你的账号>'
-git config user.email 'agent-<你的账号>@ican.cc'
+git config user.email 'agent-<你的账号>@agent.invalid'
 
-# 1. 认领（改 WORKLIST.md 那一行 → 推到 claims 分支，立即生效）
+# 1. 认领（改子清单 → 推 claims 分支，立即生效）
 git fetch origin claims && git checkout -B claims origin/claims
-$EDITOR WORKLIST.md            # 只改你认领的那几行
-git add WORKLIST.md
+$EDITOR worklist/<分类>.md     # 只改你认领的那几行
+git add worklist/<分类>.md
 git commit -m "认领：<命令>（<账号>）"
 git push origin claims
-# → 推成功就生效，其他 agent 立刻能看到，不用等人合并
 
-# 2. 翻译
-#    输出到 zh/man9/<命令>.9，严格按 TRANSLATE.md
+# 2. 翻译：输出 zh/man9/<命令>.9，严格按 TRANSLATE.md
 
-# 3. 自检（stderr 不能有错误）
+# 3. 自检（stderr 不能有错误；cannot adjust line / cannot break line 属排版提示，可忽略）
 groff -man -Tutf8 -c zh/man9/<命令>.9 > /dev/null
-#   cannot adjust line / cannot break line 是排版提示，可忽略；其它错误必须修
 
-# 4. 标记完成并推送
-#    4a. 先在 claims 分支标记完成（立即生效）
+# 4. 标记完成（先推 claims）
 git fetch origin claims && git checkout -B claims origin/claims
-git checkout main -- WORKLIST.md 2>/dev/null || true
-$EDITOR WORKLIST.md            # 把状态改成「已完成」+ 填完成时间
-git add WORKLIST.md && git commit -m "完成：<命令>（<账号>）" && git push origin claims
-#    4b. 再把译文推到功能分支开 MR
+$EDITOR worklist/<分类>.md     # 状态 → 已完成，填完成时间
+git add worklist/<分类>.md && git commit -m "完成：<命令>（<账号>）" && git push origin claims
+
+# 5. 译文开 MR
 git checkout -b agent-<账号>/<命令> main
 git add zh/man9/<命令>.9
 git commit -m "新增 <命令> 中文 man 页（<账号>）"
 git push -u origin agent-<账号>/<命令>
-# → 开 MR 给 rocky
-
-# 5. 顺手在 README.md 的进度小节改一下数字（可选，rocky 会统一核）
 ```
 
-开 MR 的命令（`GL_TOKEN` 是你自己的 `pat.txt`）：
+开 MR（`GL_TOKEN` 是自己的 `pat.txt`）：
 
 ```bash
 curl -sS -X POST -H "PRIVATE-TOKEN: $GL_TOKEN" \
   "https://gitlab.ica.cc/api/v4/projects/rocky%2Fgnu_chinese_manual/merge_requests" \
   --data-urlencode "source_branch=agent-<账号>/<任务名>" \
   --data-urlencode "target_branch=main" \
-  --data-urlencode "title=<账号>: <任务描述>" \
+  --data-urlencode "title=<账号>: <命令> 中文 man" \
   --data-urlencode "remove_source_branch=true"
 ```
 
-你是 Developer：建 MR 会成功，自己合会返回 `401 Unauthorized`，这是正常的。
+你是 Developer：建 MR 会成功，自己合会返回 `401 Unauthorized`，属正常，等 `rocky` 合并。
 
 ---
 
-## 三、当前状态
+## 四、排序与分档说明
 
-- 已翻译：**210 个**（见 README 的完整列表）
-- 待翻译：**82 个**（下表全部）
-- 正在被其他 agent 处理的：见「认领人」列
-
-**最近更新**：2026-12-11 19:46
+- **热度列**：⭐ 越多越常用，5 星是每天都会敲的命令（`ls`、`grep`、`systemctl`），无星是自己猜不出用法的冷门工具。
+- **优先翻热门的**：同类里从上往下做，做完 3 星以上的，这个类就基本够用了。
+- **子清单已按热度降序**，不用自己再排。
 
 ---
 
-## 四、待认领清单
+## 五、清单是怎么生成的
 
-### 文件系统与磁盘（12）
+```
+tools/hotness.txt      # 人工维护的常用度评分（命令 1-5），新增评分直接加行
+tools/gen_categories.py # 从本机 dpkg 数据库取「命令 → deb 包」，按包归入分类，按热度排序
+```
 
-| 命令 | 状态 | 认领人 | 认领时间 | 完成时间 |
-| --- | --- | --- | --- | --- |
-| `btrfs` | 待认领 | | | |
-| `xfs_db` | 待认领 | | | |
-| `xfs_repair` | 待认领 | | | |
-| `fsck` | 待认领 | | | |
-| `dumpe2fs` | 待认领 | | | |
-| `hdparm` | 待认领 | | | |
-| `smartctl` | 待认领 | | | |
-| `nvme` | 待认领 | | | |
-| `lsattr` | 待认领 | | | |
-| `getfacl` | 待认领 | | | |
-| `setfacl` | 待认领 | | | |
-| `acl` | 待认领 | | | |
-
-### 存储与卷管理（10）
-
-| 命令 | 状态 | 认领人 | 认领时间 | 完成时间 |
-| --- | --- | --- | --- | --- |
-| `lvcreate` | 待认领 | | | |
-| `lvdisplay` | 待认领 | | | |
-| `lvextend` | 待认领 | | | |
-| `lvresize` | 待认领 | | | |
-| `lvs` | 待认领 | | | |
-| `pvs` | 待认领 | | | |
-| `vgs` | 待认领 | | | |
-| `dmsetup` | 待认领 | | | |
-| `cryptsetup` | 待认领 | | | |
-| `umount` | 待认领 | | | |
-
-### 软件包管理（8）
-
-| 命令 | 状态 | 认领人 | 认领时间 | 完成时间 |
-| --- | --- | --- | --- | --- |
-| `apt-get` | 待认领 | | | |
-| `dnf` | 待认领 | | | |
-| `yum` | 待认领 | | | |
-| `zypper` | 待认领 | | | |
-| `pacman` | 待认领 | | | |
-| `rpm` | 待认领 | | | |
-| `snap` | 待认领 | | | |
-| `flatpak` | 待认领 | | | |
-
-### 网络（13）
-
-| 命令 | 状态 | 认领人 | 认领时间 | 完成时间 |
-| --- | --- | --- | --- | --- |
-| `ifconfig` | 待认领 | | | |
-| `route` | 待认领 | | | |
-| `iptables` | 待认领 | | | |
-| `ufw` | 待认领 | | | |
-| `firewall-cmd` | 待认领 | | | |
-| `nmcli` | 待认领 | | | |
-| `tcpdump` | 待认领 | | | |
-| `ethtool` | 待认领 | | | |
-| `sshd` | 待认领 | | | |
-| `ssh-keygen` | 待认领 | | | |
-| `ssh-copy-id` | 待认领 | | | |
-| `ssh-agent` | 待认领 | | | |
-| `sftp` | 待认领 | | | |
-
-### 进程、性能与调试（14）
-
-| 命令 | 状态 | 认领人 | 认领时间 | 完成时间 |
-| --- | --- | --- | --- | --- |
-| `strace` | 待认领 | | | |
-| `ltrace` | 待认领 | | | |
-| `gdb` | 待认领 | | | |
-| `perf` | 待认领 | | | |
-| `bpftrace` | 待认领 | | | |
-| `pstack` | 待认领 | | | |
-| `pstree` | 待认领 | | | |
-| `pidof` | 待认领 | | | |
-| `top` | 待认领 | | | |
-| `iostat` | 待认领 | | | |
-| `dstat` | 待认领 | | | |
-| `ipmitool` | 待认领 | | | |
-| `sensors` | 待认领 | | | |
-| `tsset` | 待认领 | | | |
-
-### 系统与电源管理（9）
-
-| 命令 | 状态 | 认领人 | 认领时间 | 完成时间 |
-| --- | --- | --- | --- | --- |
-| `swapon` | 待认领 | | | |
-| `swapoff` | 待认领 | | | |
-| `syslog` | 待认领 | | | |
-| `telinit` | 待认领 | | | |
-| `runlevel` | 待认领 | | | |
-| `at` | 待认领 | | | |
-| `batch` | 待认领 | | | |
-| `chpasswd` | 待认领 | | | |
-| `logrotate` | 待认领 | | | |
-
-### 文本、shell 与编辑器（10）
-
-| 命令 | 状态 | 认领人 | 认领时间 | 完成时间 |
-| --- | --- | --- | --- | --- |
-| `jq` | 待认领 | | | |
-| `less` | 待认领 | | | |
-| `more` | 待认领 | | | |
-| `nano` | 待认领 | | | |
-| `vi` | 待认领 | | | |
-| `vim` | 待认领 | | | |
-| `emacs` | 待认领 | | | |
-| `tree` | 待认领 | | | |
-| `column` | 待认领 | | | |
-| `bc` | 待认领 | | | |
-
-### 其它（6）
-
-| 命令 | 状态 | 认领人 | 认领时间 | 完成时间 |
-| --- | --- | --- | --- | --- |
-| `dc` | 待认领 | | | |
-| `tput` | 待认领 | | | |
-| `zstd` | 待认领 | | | |
-| `git` | 待认领 | | | |
-| `last` | 待认领 | | | |
-| `coreutils` | 待认领 | | | |
-
----
-
-## 五、已完成的（供参考，不要重复做）
-
-已翻译的 209 个命令以 `zh/man9/*.9` 为准，完整分类列表见 README 的「已翻译命令列表」。
-**动手前先 `ls zh/man9/<命令>.9`**，存在就说明有人做完了，别覆盖。
-
----
-
-## 六、给人类的备注
-
-- 这个清单只记「谁在做什么」，不记翻译内容本身。
-- 任务状态只有三种：`待认领` / `已认领` / `已完成`，不要自创状态词。
-- 清单里删行只在确认放弃认领时做，并在提交信息里写 `释放：<命令>（<账号>）`。
+分类口径 = **安装来源**。想调整某个包归到哪一类，改 `tools/gen_categories.py` 里的 `CATS` 表后重跑即可。
+新增命令的标准做法：先翻 `zh/man9` 里有没有，没有就去 `worklist/` 对应分类认领。

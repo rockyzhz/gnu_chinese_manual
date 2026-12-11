@@ -1,0 +1,163 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH IFCONFIG "9" "2008-10-03" "net-tools 1.60" "网络工具"
+.SH "名称"
+ifconfig \- 配置网络接口
+.SH "概要"
+\fBifconfig [\-v] [\-a] [\-s] [接口]\fR
+.br
+\fBifconfig [\-v] 接口 [地址族] 选项 | 地址 ...\fR
+.SH "描述"
+\fBifconfig\fR 用来配置内核中的网络接口。系统启动时用它按需要设置好各个接口；
+此后一般只在排障或调整系统参数时才会用到它。
+.PP
+不带任何参数运行时，\fBifconfig\fR 显示当前处于活动状态的接口。只给出一个
+\fI接口\fR 参数时，只显示该接口的状态；只给出 \fB\-a\fR 参数时，显示全部
+接口的状态，包括处于 down 状态的接口。除此之外，其余用法都是配置接口。
+
+.SH "地址族"
+若接口名之后的第一个参数被识别为某种受支持的地址族的名称，那么该地址族将用于
+解析和显示所有协议地址。目前支持的地址族包括 \fBinet\fR（TCP/IP，默认）、
+\fBinet6\fR（IPv6）、\fBax25\fR（AMPR 分组无线）、\fBddp\fR（Appletalk
+第 2 阶段）、\fBipx\fR（Novell IPX）与 \fBnetrom\fR（AMPR 分组无线）。
+.PP
+IPv4 点分十进制记法中作为分段的数字可以是十进制、八进制或十六进制，规则与 ISO C
+标准一致：以 0x 或 0X 开头表示十六进制；否则以 0 开头表示八进制；否则按十进制
+解释。使用十六进制与八进制并不符合 RFC，因此不提倡使用。
+.SH "选项"
+.TP
+.B \-a
+显示当前可用的全部接口，即使它处于 down 状态
+.TP
+.B \-s
+显示简短的接口列表（类似 \fBnetstat \-i\fR）
+.TP
+.B \-v
+在某些出错情形下输出更详细的信息
+.TP
+.I 接口
+接口名称。通常是驱动名后跟一个单元编号，例如第一个以太网接口为 \fBeth0\fR。
+若内核支持别名接口，可用 \fBeth0:0\fR 之类的语法指定 eth0 的第一个别名接口，
+从而为它分配更多地址。删除别名接口用 \fBifconfig eth0:0 down\fR。
+注意：对每个作用域（即地址/掩码组合相同的同一网络）而言，删除第一个（主）别名
+会同时删除该作用域下的全部别名。
+.TP
+.B up
+该标志用于激活接口。为接口指定地址时会隐含地设置该标志；使用别名接口时，在
+别名后加一个 \fB\-\fR 可以抑制这一行为（例如 \fBeth0:0\-\fR）。使用 IPv4 的
+0\&.0\&.0\&.0 地址时也不会自动激活，因为内核会用该地址隐含地删除别名接口。
+.TP
+.B down
+该标志用于关闭此接口的驱动。
+.TP
+.B [\-]arp
+启用或禁用该接口上的 ARP 协议。
+.TP
+.B [\-]promisc
+启用或禁用接口的混杂（promiscuous）模式。启用后，接口将接收网络上的所有包。
+.TP
+.B [\-]allmulti
+启用或禁用全组播（all-multicast）模式。启用后，接口将接收网络上的所有组播包。
+.TP
+.B mtu \fIN\fR
+设置接口的最大传输单元（MTU）为 \fIN\fR。
+.TP
+.B dstaddr \fIaddr\fR
+设置点对点链路（如 PPP）的远端 IP 地址。该关键字已过时，请改用
+\fBpointopoint\fR。
+.TP
+.B netmask \fIaddr\fR
+设置接口的 IP 网络掩码。默认值是由接口 IP 地址推出的常规 A、B、C 类网络掩码，
+但也可以设为任意值。
+.TP
+.B add \fIaddr/prefixlen\fR
+为接口添加一个 IPv6 地址。
+.TP
+.B del \fIaddr/prefixlen\fR
+从接口上删除一个 IPv6 地址。
+.TP
+.B tunnel \fI::aa.bb.cc.dd\fR
+创建新的 SIT（IPv6-in-IPv4）设备，隧道终点为给定目标。
+.TP
+.B irq \fIaddr\fR
+设置该设备使用的中断线。并非所有设备都能动态更改 IRQ。
+.TP
+.B io_addr \fIaddr\fR
+设置该设备在 I/O 空间中的起始地址。
+.TP
+.B mem_start \fIaddr\fR
+设置该设备所使用共享内存的起始地址。只有少数设备需要此设置。
+.TP
+.B media \fItype\fR
+设置设备使用的物理端口或介质类型。并非所有设备都能更改此设置，能更改的设备所
+支持的值也各不相同。常见的 \fItype\fR 有 \fB10base2\fR（细缆以太网）、
+\fB10baseT\fR（双绞线 10Mbps 以太网）、\fBAUI\fR（外接收发器）等。
+特殊介质类型 \fBauto\fR 可让驱动自动探测介质，同样并非所有驱动都支持。
+.TP
+.B [\-]broadcast [\fIaddr\fR]
+若给出地址参数，则设置该接口的协议广播地址；否则设置（或清除）接口的
+\fBIFF_BROADCAST\fR 标志。
+.TP
+.B [\-]pointopoint [\fIaddr\fR]
+该关键字启用接口的点对点模式，表示两台机器之间的直连链路，链路上没有其他监听者。
+.br
+若同时给出地址参数，则设置链路另一端的协议地址，效果同已过时的 \fBdstaddr\fR
+关键字；否则设置或清除接口的 \fBIFF_POINTOPOINT\fR 标志。
+.TP
+.B hw \fIclass\fR \fIaddress\fR
+在设备驱动支持的前提下，设置接口的硬件地址。该关键字之后须给出硬件类别名以及
+硬件地址的可打印 ASCII 表示。目前支持的硬件类别包括 \fBether\fR（以太网）、
+\fBax25\fR（AMPR AX.25）、\fBARCnet\fR 与 \fBnetrom\fR（AMPR NET/ROM）。
+.TP
+.B multicast
+设置接口的组播标志。通常不需要手工设置，驱动自己会正确设置该标志。
+.TP
+.I address
+要分配给该接口的 IP 地址。
+.TP
+.B txqueuelen \fIlength\fR
+设置设备发送队列的长度。对延迟较高、速度较慢的设备（调制解调器链路、ISDN），
+把它设得小一些可以避免大批量传输过度影响 telnet 之类的交互式流量。
+.TP
+.B name \fI新名称\fR
+把接口重命名为 \fI新名称\fR。该接口必须先处于 down 状态。
+.SH "说明"
+自内核 2.2 起，别名接口不再有独立的接口统计。为原始地址打印的统计与同一设备上
+所有别名地址共享。若需要按地址分别统计，可用 \fBiptables\fR(8) 为该地址添加
+显式的记账规则。
+.PP
+以太网驱动出现中断问题时会以 EAGAIN 失败
+（\fISIOCSIIFLAGS: Resource temporarily unavailable\fR），这多半是中断冲突，
+更多信息见 \fIhttp://www\&.scyld\&.com/expert/irq-conflict\&.html\fR。
+.SH "文件"
+.I /proc/net/dev
+.br
+.I /proc/net/if_inet6
+.SH "缺陷"
+ifconfig 使用 ioctl 接口获取完整的地址信息，这使硬件地址被限制在 8 字节以内。
+由于 Infiniband 的硬件地址有 20 字节，只能正确显示前 8 字节。要显示包括硬件
+地址在内的链路层信息，请使用 \fBiproute2\fR 软件包中的 \fBip link\fR 命令。
+.PP
+appletalk DDP 与 IPX 地址可以被显示，但本命令无法修改它们。
+.SH "参见"
+.BR route (8),
+.BR netstat (8),
+.BR arp (8),
+.BR rarp (8),
+.BR iptables (8),
+.BR ifup (8),
+.BR interfaces (5),
+.BR ip (8)
+.br
+\fBhttp://physics\&.nist\&.gov/cuu/Units/binary\&.html\fR \- 二进制倍数的词头
+.SH "作者"
+Fred N\&. van Kempen, <waltje@uwalt\&.nl\&.mugnet\&.org>
+.br
+Alan Cox, <Alan\&.Cox@linux\&.org>
+.br
+Phil Blundell, <Philip\&.Blundell@pobox\&.com>
+.br
+Andi Kleen
+.br
+Bernd Eckenfels, <net-tools@lina\&.inka\&.de>

@@ -1,0 +1,613 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH UFW "9" "2023-05-01" "ufw 0.36.2" "网络工具"
+.SH "名称"
+ufw \- 管理 netfilter 防火墙的程序
+.SH "描述"
+本程序用于管理 Linux 防火墙，目标是为用户提供一套易于使用的接口。
+.SH "用法"
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] \fBenable|disable|reload\fR
+.TP
+\fBufw\fR [\fB\-\-force\fR] \fBenable\fR
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] \fBdefault\fR allow|deny|reject [incoming|outgoing|routed]
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] \fBlogging\fR on|off|\fI级别\fR
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] \fBreset\fR
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] \fBstatus\fR [verbose|numbered]
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] \fBshow\fR \fI报告名\fR
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] [\fBdelete\fR] [\fBinsert\fR \fI编号\fR] [\fBprepend\fR]
+\fBallow|deny|reject|limit\fR [\fBin|out\fR] [\fBlog|log\-all\fR]
+[ \fI端口\fR[/\fI协议\fR] | \fI应用名\fR ] [\fBcomment\fR \fI注释\fR]
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] [\fBrule\fR] [\fBdelete\fR] [\fBinsert\fR \fI编号\fR]
+[\fBprepend\fR] \fBallow|deny|reject|limit\fR
+[\fBin|out\fR [\fBon\fR \fI接口\fR]] [\fBlog|log\-all\fR] [\fBproto\fR \fI协议\fR]
+[\fBfrom\fR \fI地址\fR [\fBport\fR \fI端口\fR | \fBapp\fR \fI应用名\fR]]
+[\fBto\fR \fI地址\fR [\fBport\fR \fI端口\fR | \fBapp\fR \fI应用名\fR]]
+[\fBcomment\fR \fI注释\fR]
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] \fBroute\fR [\fBdelete\fR] [\fBinsert\fR \fI编号\fR]
+[\fBprepend\fR] \fBallow|deny|reject|limit\fR [\fBin|out\fR \fBon\fR \fI接口\fR]
+[\fBlog|log\-all\fR] [\fBproto\fR \fI协议\fR]
+[\fBfrom\fR \fI地址\fR [\fBport\fR \fI端口\fR | \fBapp\fR \fI应用名\fR]]
+[\fBto\fR \fI地址\fR [\fBport\fR \fI端口\fR | \fBapp\fR \fI应用名\fR]]
+[\fBcomment\fR \fI注释\fR]
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] [\fB\-\-force\fR] \fBdelete\fR \fI编号\fR
+.TP
+\fBufw\fR [\fB\-\-dry\-run\fR] \fBapp\fR \fBlist|info|default|update\fR
+.SH "选项"
+.TP
+\fB\-\-version\fR
+显示程序版本号并退出
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示帮助信息并退出
+.TP
+\fB\-\-dry\-run\fR
+不做任何修改，只显示将要发生的改动
+.TP
+\fBenable\fR
+重新加载防火墙并在开机时启用防火墙。参见"远程管理"一节。
+.TP
+\fBdisable\fR
+卸载防火墙并在开机时禁用防火墙
+.TP
+\fBreload\fR
+重新加载防火墙
+.TP
+\fBdefault\fR allow|deny|reject \fI方向\fR
+修改指定方向上流量的默认策略，\fI方向\fR 为 \fBincoming\fR、\fBoutgoing\fR
+或 \fBrouted\fR 之一。注意更改默认策略后，已有规则需要手工迁移。关于
+\fBdeny\fR 与 \fBreject\fR 的更多说明见"规则语法"一节。
+.TP
+\fBlogging\fR on|off|\fI级别\fR
+开关日志记录。被记录的包使用 LOG_KERN 这个 syslog 设施。配置了 rsyslog 支持的
+系统还会把日志写入 /var/log/ufw\&.log。给出 \fI级别\fR 时按该级别开启日志记录，
+默认日志级别为 \&'low\&'。详见"日志记录"一节。
+.TP
+\fBreset\fR
+禁用防火墙并把防火墙重置为安装时的默认状态。也可以加上 \fB\-\-force\fR 选项，
+不询问确认直接重置。
+.TP
+\fBstatus\fR
+显示防火墙状态以及由 ufw 管理的规则。用 \fBstatus verbose\fR 查看更多信息。
+在状态输出中，\&'Anywhere\&' 等同于 \&'any\&'、0\&.0\&.0\&.0/0（IPv4）
+与 ::/0（IPv6）。注意使用 \fBstatus\fR 时，接口的显示方式有一处细微差别。例如
+添加了如下规则：
+.PP
+.nf
+  ufw allow in on eth0 from 192\&.168\&.0\&.0/16
+  ufw allow out on eth1 to 10\&.0\&.0\&.0/8
+  ufw route allow in on eth0 out on eth1 to 10\&.0\&.0\&.0/8 from 192\&.168\&.0\&.0/16
+  ufw limit 2222/tcp comment \&'SSH port\&'
+.fi
+.PP
+\fBufw status\fR 会输出：
+.PP
+.nf
+  To                         Action      From
+  --                         ------      ----
+  Anywhere on eth0           ALLOW       192\&.168\&.0\&.0/16
+  10\&.0\&.0\&.0/8                 ALLOW OUT   Anywhere on eth1
+  10\&.0\&.0\&.0/8 on eth1         ALLOW FWD   192\&.168\&.0\&.0/16 on eth0
+  Anywhere                   LIMIT       Anywhere                 # SSH port
+.fi
+.PP
+对输入规则与输出规则而言，接口是相对防火墙系统作为端点来显示的；而对路由规则
+而言，接口是相对包穿过防火墙时的流向来显示的。
+.TP
+\fBshow\fR \fI报告名\fR
+显示运行中防火墙的信息，见"报告"一节。
+.TP
+\fBallow\fR \fI参数\fR
+添加允许规则，见"规则语法"一节。
+.TP
+\fBdeny\fR \fI参数\fR
+添加拒绝规则，见"规则语法"一节。
+.TP
+\fBreject\fR \fI参数\fR
+添加拒绝并回应的规则，见"规则语法"一节。
+.TP
+\fBlimit\fR \fI参数\fR
+添加限速规则，见"规则语法"一节。
+.TP
+\fBdelete\fR \fI规则\fR|\fI编号\fR
+删除对应的规则。
+.TP
+\fBinsert\fR \fI编号\fR \fI规则\fR
+把对应的规则插入为第 \fI编号\fR 条规则。
+.TP
+\fBprepend\fR \fI规则\fR
+把对应的规则置于规则集的最前面。
+.SH "规则语法"
+用户可以用简单语法或完整语法指定规则。简单语法只需指定端口，以及可选的协议，
+表示允许或拒绝本机上的该端口。
+.PP
+两种语法都支持为规则指定注释。对已有规则而言，给出不同的注释会更新注释，给出
+空串 \&\&'\&' 则删除注释（注意 \&'insert\&' 与 \&'prepend\&' 不能用于更新注释）。
+.PP
+简单语法的规则示例：
+.PP
+.nf
+  ufw allow 53
+.fi
+.PP
+该规则允许 tcp 与 udp 的 53 端口访问本机的任意地址。要指定协议，在端口后加上
+\&'/\&' 与协议名，例如：
+.PP
+.nf
+  ufw allow 25/tcp
+.fi
+.PP
+这将允许 tcp 的 25 端口访问本机的任意地址。如果按名称指定服务，\fBufw\fR 还会
+在 /etc/services 中查找对应的端口与协议，例如：
+.PP
+.nf
+  ufw allow smtp
+.fi
+.PP
+\fBufw\fR 同时支持入站与出站过滤，用户可以选择用 \fBin\fR 或 \fBout\fR 指定
+是针对流入还是流出的流量。若未给出方向，规则适用于流入的流量。例如：
+.PP
+.nf
+  ufw allow in http
+  ufw reject out smtp
+  ufw reject telnet comment \&'telnet is unencrypted\&'
+.fi
+.PP
+用户也可以使用更完整的语法，指定源与目标地址和端口。该语法大致基于 OpenBSD 的
+PF 语法。例如：
+.PP
+.nf
+  ufw deny proto tcp to any port 80
+.fi
+.PP
+这将拒绝访问本机 tcp 80 端口的全部流量。另一个例子：
+.PP
+.nf
+  ufw deny proto tcp from 10\&.0\&.0\&.0/8 to 192\&.168\&.0\&.1 port 25
+.fi
+.PP
+这将拒绝来自 RFC1918 A 类网络、发往地址 192\&.168\&.0\&.1 的 tcp 25 端口的
+全部流量。
+.PP
+.nf
+  ufw deny proto tcp from 2001:db8::/32 to any port 25
+.fi
+.PP
+这将拒绝来自 IPv6 网段 2001:db8::/32、发往本机 tcp 25 端口的全部流量。要让
+IPv6 防火墙生效，必须在 /etc/default/ufw 中启用 IPv6。
+.PP
+.nf
+  ufw deny in on eth0 to 224\&.0\&.0\&.1 proto igmp
+.fi
+.PP
+这将拒绝 eth0 接口上发往 224\&.0\&.0\&.1 的全部 igmp 流量。
+.PP
+.nf
+  ufw allow in on eth0 to 192\&.168\&.0\&.1 proto gre
+.fi
+.PP
+这将允许 eth0 接口上发往 192\&.168\&.0\&.1 的全部 gre 流量。
+.PP
+.nf
+  ufw allow proto tcp from any to any port 80,443,8080:8090 comment \&'web app\&'
+.fi
+.PP
+上述规则允许发往 tcp 端口 80、443 以及 8080\-8090（含首尾）的全部流量，并为
+该规则添加一条注释。指定多个端口时，端口列表必须是数字，不能包含空格，并且必须
+整体修改。例如在上例中，之后不能只删除其中的 \&'443\&' 端口。最多只能指定 15
+个端口（端口范围算 2 个端口，因此上例的端口数为 4）。
+.PP
+\fBufw\fR 支持若干种协议。以下协议在任何规则中都合法，并且在未指定协议时启用：
+\fBtcp\fR、\fBudp\fR。
+.PP
+以下协议有若干限制，未指定协议时不会启用：
+.TP
+\fBah\fR
+不带端口号时合法
+.TP
+\fBesp\fR
+不带端口号时合法
+.TP
+\fBgre\fR
+不带端口号时合法
+.TP
+\fBvrrp\fR
+不带端口号时合法
+.TP
+\fBipv6\fR
+对 IPv4 地址合法，且不带端口号
+.TP
+\fBigmp\fR
+对 IPv4 地址合法，且不带端口号
+.PP
+对于目标不是本机、而是需要经防火墙路由/转发的流量，应在规则前加上 \fBroute\fR
+关键字（路由规则与 PF 语法差别很大，而是遵循 netfilter 的 FORWARD 链约定）。
+例如：
+.PP
+.nf
+  ufw route allow in on eth1 out on eth2
+.fi
+.PP
+这将允许所有从 eth1 进入、经路由发往 eth2 的流量穿过防火墙。
+.PP
+.nf
+  ufw route allow in on eth0 out on eth1 to 12\&.34\&.45\&.67 port 80 proto tcp
+.fi
+.PP
+该规则允许从 eth0 进入的包经 eth1 穿过防火墙，发往 12\&.34\&.45\&.67 的 tcp
+80 端口。
+.PP
+除了路由规则与策略之外，还必须设置 IP 转发。可以在 /etc/ufw/sysctl\&.conf
+中设置：
+.PP
+.nf
+  net/ipv4/ip_forward=1
+  net/ipv6/conf/default/forwarding=1
+  net/ipv6/conf/all/forwarding=1
+.fi
+.PP
+然后重启防火墙：
+.PP
+.nf
+  ufw disable
+  ufw enable
+.fi
+.PP
+请注意内核参数的设置方式与操作系统相关，\fBufw\fR 的 sysctl 设置可能被覆盖，
+详见 \fBsysctl\fR 手册页。
+.PP
+\fBufw\fR 支持连接速率限制，可用于防止暴力破解登录攻击。使用 limit 规则时，
+\fBufw\fR 通常放行连接，但若某个 IP 在 30 秒内尝试发起 6 次及以上连接，就会
+拒绝这些连接。详见
+\fBhttp://www\&.debian\-administration\&.org/articles/187\fR。典型用法为：
+.PP
+.nf
+  ufw limit ssh/tcp
+.fi
+.PP
+有时希望在被拒绝时告知对方，而不是简单地忽略这些流量，此时应使用 \fBreject\fR
+而不用 \fBdeny\fR，例如：
+.PP
+.nf
+  ufw reject auth
+.fi
+.PP
+默认情况下 \fBufw\fR 会把规则应用到全部可用接口上。若要限定接口，用
+\fI方向\fR \fBon\fR \fI接口\fR 指定，其中 \fI方向\fR 为 \fBin\fR 或
+\fBout\fR（不支持接口别名）。例如要允许 eth0 上所有新的入站 http 连接，用：
+.PP
+.nf
+  ufw allow in on eth0 to any port 80 proto tcp
+.fi
+.PP
+要删除一条规则，只需在原规则前加上 \fBdelete\fR，带不带规则注释均可。例如若原
+规则为：
+.PP
+.nf
+  ufw deny 80/tcp
+.fi
+.PP
+则用下面的命令删除它：
+.PP
+.nf
+  ufw delete deny 80/tcp
+.fi
+.PP
+也可以按 \fI编号\fR 指定规则，编号见 \fBstatus numbered\fR 的输出。例如要删除
+第 \&'3\&' 条规则，用：
+.PP
+.nf
+  ufw delete 3
+.fi
+.PP
+若启用了 IPv6，且要删除的是一条同时适用于 IPv4 与 IPv6 的通用规则（例如
+\&'ufw allow 22/tcp\&'），按规则编号删除只会删掉指定的那一条；要用一条命令
+同时删掉两条，需在原规则前加上 \fBdelete\fR。
+.PP
+要插入规则，按平常的方式给出新规则，并在前面加上要插入的规则编号。例如设有四条
+规则，想把新规则插为第 3 条，用：
+.PP
+.nf
+  ufw insert 3 deny to any port 22 from 10\&.0\&.0\&.135 proto tcp
+.fi
+.PP
+类似地，要把规则加到所有同 IP 类型的规则之前，用 prepend：
+.PP
+.nf
+  ufw prepend deny from 1\&.2\&.3\&.4
+.fi
+.PP
+这对 IPS 中常见的动态防火墙特别有用。重要的是：若指定的规则是 IPv4 规则，它会被
+置于所有其他 IPv4 规则之前；若是 IPv6 规则，则置于所有 IPv6 规则之前。
+.PP
+查看带编号的规则列表，用：
+.PP
+.nf
+  ufw status numbered
+.fi
+.PP
+\fBufw\fR 支持按规则记录日志。默认情况下包匹配规则时不记录日志。给出 \fBlog\fR
+会记录所有匹配该规则的新连接，\fBlog\-all\fR 则记录所有匹配该规则的包。例如要
+放行并记录所有新的 ssh 连接，用：
+.PP
+.nf
+  ufw allow log 22/tcp
+.fi
+.PP
+关于日志记录的更多信息见"日志记录"一节。
+.SH "示例"
+.PP
+拒绝访问 53 端口：
+.PP
+.nf
+  ufw deny 53
+.fi
+.PP
+允许访问 tcp 80 端口：
+.PP
+.nf
+  ufw allow 80/tcp
+.fi
+.PP
+允许来自 RFC1918 网络的访问：
+.PP
+.nf
+  ufw allow from 10\&.0\&.0\&.0/8
+  ufw allow from 172\&.16\&.0\&.0/12
+  ufw allow from 192\&.168\&.0\&.0/16
+.fi
+.PP
+拒绝主机 1\&.2\&.3\&.4 访问 udp 514 端口：
+.PP
+.nf
+  ufw deny proto udp from 1\&.2\&.3\&.4 to any port 514
+.fi
+.PP
+允许 1\&.2\&.3\&.5 的 5469 端口访问 1\&.2\&.3\&.4 的 5469 端口：
+.PP
+.nf
+  ufw allow proto udp from 1\&.2\&.3\&.5 port 5469 to 1\&.2\&.3\&.4 port 5469
+.fi
+.SH "远程管理"
+.PP
+运行 \fBufw enable\fR 或通过 initscript 启动 \fBufw\fR 时，\fBufw\fR 会清空
+自己的链。这是 \fBufw\fR 保持状态一致所必需的，但可能断开已有连接（如 ssh）。
+\fBufw\fR 支持在启用防火墙之前先添加规则，因此管理员可以在执行
+\&'ufw enable\&' 之前先运行：
+.PP
+.nf
+  ufw allow proto tcp from any to any port 22
+.fi
+.PP
+链仍会被清空，但启用防火墙后 ssh 端口是开放的。请注意，ufw 一旦处于启用状态，
+添加或删除规则时 \fBufw\fR 不会清空链（但修改规则或更改默认策略时仍会清空）。
+默认情况下，在 ssh 会话中启用防火墙时 \fBufw\fR 会给出提示。用
+\&'ufw \-\-force enable\&' 可以跳过该提示。
+.SH "应用集成"
+.PP
+\fBufw\fR 通过读取 /etc/ufw/applications\&.d 中的配置文件来支持应用集成。
+要列出 \fBufw\fR 已知的应用配置名，用：
+.PP
+.nf
+  ufw app list
+.fi
+.PP
+用户可以在添加规则时指定应用名（含空格的配置名要加引号）。例如在简单语法下用：
+.PP
+.nf
+  ufw allow <名称>
+.fi
+.PP
+在扩展语法下用：
+.PP
+.nf
+  ufw allow from 192\&.168\&.0\&.0/16 to any app <名称>
+.fi
+.PP
+两种语法都不应再指定协议，在扩展语法中要用 \fBapp\fR 代替 \fBport\fR 子句。
+.PP
+查看某个应用的防火墙配置详情，用：
+.PP
+.nf
+  ufw app info <名称>
+.fi
+.PP
+其中 \&'<名称>\&' 是 \fBapp list\fR 命令列出的应用之一。也可以给出 \fBall\fR
+查看所有已知应用的配置。
+.PP
+应用配置使用简单的 \&.INI 格式：
+.PP
+.nf
+  [<名称>]
+  title=<标题>
+  description=<描述>
+  ports=<端口>
+.fi
+.PP
+\&'ports\&' 字段可以用 \&'|\&' 分隔的端口/协议列表，其中协议可选；也可以用逗号
+分隔的列表或范围（写作 \&'起始:结束\&'）指定多个端口，此时协议是必需的。例如：
+.PP
+.nf
+  [SomeService]
+  title=Some title
+  description=Some description
+  ports=12/udp|34|56,78:90/tcp
+.fi
+.PP
+上例中，\&'SomeService\&' 可以在应用规则中使用，它表示 UDP 端口 12、端口 34
+上的 TCP 与 UDP，以及 TCP 端口 56 与 78\-90（含首尾）。
+.PP
+创建或编辑应用配置之后，用户可以运行：
+.PP
+.nf
+  ufw app update <名称>
+.fi
+.PP
+该命令会用更新后的配置信息自动更新防火墙。若名称为 \&'all\&'，则更新全部配置。
+要更新配置并自动向防火墙添加新规则，用：
+.PP
+.nf
+  ufw app update \-\-add\-new <名称>
+.fi
+.PP
+\fBupdate \-\-add\-new\fR 命令的行为可以通过下面的命令配置：
+.PP
+.nf
+  ufw app default <策略>
+.fi
+.PP
+默认的应用策略是 \fBskip\fR，即 \fBupdate \-\-add\-new\fR 什么也不做。也可以
+把策略指定为 \fBallow\fR 或 \fBdeny\fR，使 \fBupdate \-\-add\-new\fR 能自动
+更新防火墙。\fB警告\fR：为应用配置使用默认的 \fBallow\fR 策略可能带来安全风险，
+使用前请认真考虑安全影响。
+.SH "日志记录"
+.PP
+\fBufw\fR 支持多个日志级别。未指定日志级别时默认为 \&'low\&'。用户可以用下面
+的命令指定级别：
+.PP
+.nf
+  ufw logging <级别>
+.fi
+.PP
+\fI级别\fR 可以是 \&'off\&'、\&'low\&'、\&'medium\&'、\&'high\&'、
+\&'full\&'。各级别定义如下。
+.TP
+\fBoff\fR
+关闭 ufw 管理的日志记录
+.TP
+\fBlow\fR
+记录所有不符合既定策略的被阻断包（带速率限制），以及匹配带日志规则的那些包
+.TP
+\fBmedium\fR
+包含 low 级别，再加上所有不符合既定策略的放行包、所有 INVALID 包以及所有新连接。
+全部日志记录都带速率限制
+.TP
+\fBhigh\fR
+包含 medium 级别（不限速），再加上所有包（带速率限制）
+.TP
+\fBfull\fR
+包含 high 级别，但不限速
+.PP
+高于 medium 的日志级别会产生大量日志输出，可能很快占满磁盘。在繁忙的系统上
+medium 级别也可能产生大量日志输出。
+.PP
+指定 \&'on\&' 只是意味着：若当前未开启日志记录，则按 \&'low\&' 级别开启。
+.SH "报告"
+.PP
+支持以下报告。每个报告都基于正在运行的系统，除 \fBlistening\fR 报告外均采用
+iptables 的原始格式：
+\fBraw\fR、\fBbuiltins\fR、\fBbefore\-rules\fR、\fBuser\-rules\fR、
+\fBafter\-rules\fR、\fBlogging\-rules\fR、\fBlistening\fR、\fBadded\fR。
+.PP
+\fBraw\fR 报告显示完整的防火墙，其他报告显示的是 \fBraw\fR 报告的子集。
+.PP
+\fBlistening\fR 报告列出正在运行的系统中 tcp 处于监听状态、udp 处于打开状态的
+端口，以及接口地址和在该端口上监听的程序。若程序绑定在该端口的所有接口上，则用
+星号 \&'*\&' 代替接口地址。这些信息之后是可能影响该端口连接的规则列表，规则按
+内核求值的顺序列出，第一个匹配的生效。请注意默认策略不在列表中，且只有在启用
+IPv6 时才会显示 tcp6 与 udp6。
+.PP
+\fBadded\fR 报告按规则在命令行上被添加的样子列出规则。该报告不显示运行中防火墙的
+状态（请改用 \&'ufw status\&'）。由于 \fBufw\fR 会对规则做规范化，规则看起来可能
+与最初添加的不同。另外 \fBufw\fR 不记录命令顺序，因此使用一种等价的顺序，把仅
+IPv6 的规则列在其他规则之后。
+.SH "说明"
+.PP
+安装后 \fBufw\fR 处于禁用状态，默认入站策略为 deny，默认转发策略为 deny，默认
+出站策略为 allow，并对入站与转发连接启用 NEW 连接的状态跟踪。除此之外还设置了一
+套默认规则，其作用如下：
+.TP
+- 丢弃带 RH0 扩展头的包
+.TP
+- 丢弃 INVALID 包
+.TP
+- 放行某些 icmp 包（INPUT 与 FORWARD）：IPv4 为 destination-unreachable、
+source-quench、time-exceeded、parameter-problem 与 echo-request；IPv6 为
+destination-unreachable、packet-too-big、time-exceeded、parameter-problem 与
+echo-request。
+.TP
+- 放行用于无状态地址自动配置的 icmpv6 包（INPUT）
+.TP
+- 放行来自 IPv6 链路本地地址（ffe8::/10）的 ping 回应（INPUT）
+.TP
+- 放行 DHCP 客户端流量（INPUT）
+.TP
+- 丢弃非本机流量（INPUT）
+.TP
+- 放行用于服务发现的 mDNS（zeroconf/bonjour/avahi，IPv4 为 224\&.0\&.251，
+IPv6 为 ff02::fb）（INPUT）
+.TP
+- 放行用于服务发现的 UPnP（IPv4 为 239\&.255\&.255\&.250，IPv6 为 ff02::f）（INPUT）
+.PP
+规则顺序很重要，第一个匹配的规则生效。因此添加规则时应先加更具体的规则，再加更
+宽泛的规则。
+.PP
+\fBufw\fR 并不打算通过其命令接口提供完整的防火墙功能，而是提供一种简便的方式来
+添加或删除简单的规则。
+.PP
+status 命令显示防火墙状态的基本信息，以及通过 \fBufw\fR 命令管理的规则；它不
+显示 /etc/ufw 下规则文件中的规则。要查看防火墙的完整状态，用户可以运行
+\fBufw show raw\fR，它会通过以下命令显示 filter、nat、mangle 与 raw 表：
+.br
+\fBiptables \-n \-L \-v \-x \-t <表>\fR
+.br
+\fBip6tables \-n \-L \-v \-x \-t <表>\fR
+.PP
+更多细节见 \fBiptables\fR 与 \fBip6tables\fR 的文档。
+.PP
+若默认策略设为 REJECT，\fBufw\fR 可能干扰在 ufw 框架之外添加的规则，详见
+README。
+.PP
+默认允许 IPv6。若希望改为只在回环接口上接受 IPv6 流量，把 /etc/default/ufw 中的
+IPV6 设为 \&'no\&' 并重新加载 \fBufw\fR。启用 IPv6 后，可以像 IPv4 规则一样
+指定规则，并会用 \fBufw status\fR 显示。同时匹配 IPv4 与 IPv6 地址的规则对两种
+IP 版本都生效。例如启用 IPv6 后，下面的规则会同时放行 IPv4 与 IPv6 流量访问 22
+端口：
+.PP
+.nf
+  ufw allow 22
+.fi
+.PP
+通过使用 ipv6 协议（\&'41\&'）可以支持 IPv6 over IPv4 隧道与 6to4。该协议
+只能用于完整语法，例如：
+.PP
+.nf
+  ufw allow to 10\&.0\&.0\&.1 proto ipv6
+  ufw allow to 10\&.0\&.0\&.1 from 10\&.4\&.0\&.0/16 proto ipv6
+.fi
+.PP
+通过使用 esp（\&'50\&'）与 ah（\&'51\&'）协议可以支持 IPSec。这些协议只能
+用于完整语法，例如：
+.PP
+.nf
+  ufw allow to 10\&.0\&.0\&.1 proto esp
+  ufw allow to 10\&.0\&.0\&.1 from 10\&.4\&.0\&.0/16 proto esp
+  ufw allow to 10\&.0\&.0\&.1 proto ah
+  ufw allow to 10\&.0\&.0\&.1 from 10\&.4\&.0\&.0/16 proto ah
+.fi
+.PP
+通过使用 vrrp 协议（\&'112\&'）可以支持 keepalived。该协议只能用于完整语法，
+例如：
+.PP
+.nf
+  ufw allow to 224\&.0\&.0\&.0/24 from 10\&.0\&.0\&.1 proto vrrp
+.fi
+.PP
+除命令行接口外，\fBufw\fR 还提供了一套框架，让管理员能够修改默认行为并充分利用
+netfilter 的能力，更多信息见 \fBufw\-framework\fR 手册页。
+.SH "参见"
+\fBufw\-framework\fR(8), \fBiptables\fR(8), \fBip6tables\fR(8),
+\fBiptables\-restore\fR(8), \fBip6tables\-restore\fR(8), \fBsysctl\fR(8),
+\fBsysctl\&.conf\fR(5)
+.SH "作者"
+ufw 版权所有 2008\-2023，Canonical Ltd\&.
