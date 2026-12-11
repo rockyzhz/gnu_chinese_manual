@@ -1,0 +1,235 @@
+'\" t
+.ll 140
+.\"     Title: script
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "SCRIPT" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+script \- 记录终端会话的完整过程
+.SH "概述"
+.sp
+\fBscript\fP [选项] [\fI文件\fP]
+.SH "描述"
+.sp
+\fBscript\fP 把你终端会话中的所有内容记录成一份“会话稿”。
+终端数据以原始形式存入日志文件，时间信息则存入另一份（可选的）结构化日志文件。
+要事后用 \fBscriptreplay\fP(1) 回放会话、以及存放会话的附加信息，都需要这份时间日志文件。
+.sp
+自 2.35 版本起，\fBscript\fP 支持多流，可以把输入与输出记到不同文件，
+也可以全部记到同一个文件。该版本还支持新的时间文件，用于记录附加信息。
+命令 \fBscriptreplay \-\-summary\fP 随后可提供全部信息。
+.sp
+若给出参数 \fI文件\fP 或选项 \fB\-\-log\-out\fP \fI文件\fP，
+\fBscript\fP 会把对话保存到该 \fI文件\fP 中。若未给出文件名，
+对话会保存到 \fItypescript\fP 文件中。
+.sp
+注意：用 \fB\-\-log\-in\fP 或 \fB\-\-log\-io\fP 记录输入时，
+可能记录下安全敏感信息，因为日志文件包含所有终端会话输入（例如密码），
+且不受终端回显标志设置的影响。
+.SH "选项"
+.sp
+下文中的 \fI大小\fP 参数后面可以跟倍数后缀 KiB（=1024）、MiB（=1024*1024），
+以及 GiB、TiB、PiB、EiB、ZiB 与 YiB（“iB”可以省略，例如“K”与“KiB”含义相同）；
+也可以跟 KB（=1000）、MB（=1000*1000），以及 GB、TB、PB、EB、ZB 与 YB。
+.sp
+\fB\-a\fP, \fB\-\-append\fP
+.RS 4
+把输出追加到 \fI文件\fP 或 \fItypescript\fP，保留原有内容。
+.RE
+.sp
+\fB\-c\fP, \fB\-\-command\fP \fI命令\fP
+.RS 4
+运行 \fI命令\fP，而不是交互式 shell。
+当某程序在标准输出不是 tty 时行为不同，用它就能方便地由脚本捕获其输出。
+.RE
+.sp
+\fB\-E\fP, \fB\-\-echo\fP \fI时机\fP
+.RS 4
+本选项控制会话伪终端从端的 \fBECHO\fP 标志。支持的模式有 \fIalways\fP、
+\fInever\fP 或 \fIauto\fP。
+.sp
+默认为 \fIauto\fP \(em 此时伪终端从端启用 \fBECHO\fP；
+若当前标准输入是终端，则对它禁用 \fBECHO\fP 以避免双重回显；
+若当前标准输入不是终端（例如管道：\fBecho date | script\fP），
+则对伪终端从端保持启用 \fBECHO\fP，使标准输入数据在被记入会话日志的同时也能在屏幕上看到。
+.sp
+注意 \*(Aqnever\*(Aq 模式会影响会话输出日志的内容，因为用户的输入不会被重复到输出中。
+.RE
+.sp
+\fB\-e\fP, \fB\-\-return\fP
+.RS 4
+返回子进程的退出状态。使用与 bash 因信号终止时相同的格式
+（即退出状态为 128 + 信号编号）。子进程的退出状态也始终会存入会话稿文件。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-flush\fP
+.RS 4
+每次写入后刷新输出。这对远程协作很有用：一个人执行 \fBmkfifo\fP \fIfoo\fP；
+\fBscript \-f\fP \fIfoo\fP，另一个人就能用 \fBcat\fP \fIfoo\fP 实时旁观正在做什么。
+注意刷新会影响性能；也可以用 \fBSIGUSR1\fP 按需刷新日志。
+.RE
+.sp
+\fB\-\-force\fP
+.RS 4
+允许默认输出文件 \fItypescript\fP 是硬链接或符号链接。命令会跟随符号链接。
+.RE
+.sp
+\fB\-B\fP, \fB\-\-log\-io\fP \fI文件\fP
+.RS 4
+把输入与输出记到同一个 \fI文件\fP。注意本选项只有在同时指定
+\fB\-\-log\-timing\fP 时才有意义，否则无法把输出流与输入流从日志 \fI文件\fP 中分开。
+.RE
+.sp
+\fB\-I\fP, \fB\-\-log\-in\fP \fI文件\fP
+.RS 4
+把输入记到 \fI文件\fP。若只指定 \fB\-\-log\-in\fP，则输出日志被禁用。
+.sp
+请谨慎使用该记录功能，因为它记录所有输入，
+包括终端禁用回显标志时的输入（例如密码输入）。
+.RE
+.sp
+\fB\-O\fP, \fB\-\-log\-out\fP \fI文件\fP
+.RS 4
+把输出记到 \fI文件\fP。若未给出 \fB\-\-log\-out\fP 或 \fB\-\-log\-in\fP 选项，
+默认把输出记到名为 \fItypescript\fP 的文件。若只指定 \fB\-\-log\-in\fP，
+则输出日志被禁用。
+.RE
+.sp
+\fB\-T\fP, \fB\-\-log\-timing\fP \fI文件\fP
+.RS 4
+把时间信息记到 \fI文件\fP。目前支持两种时间文件格式。当只启用一个流
+（输入或输出）的记录时，使用经典格式；使用 \fB\-\-log\-io\fP 时，
+或同时使用 \fB\-\-log\-in\fP 与 \fB\-\-log\-out\fP 时，使用多流格式。
+另见 \fB\-\-logging\-format\fP。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-logging\-format\fP \fI格式\fP
+.RS 4
+强制使用\fI高级\fP或\fI经典\fP时间日志格式。默认情况下，
+只记录输出时用经典格式；输入与输出都记录时用高级格式。
+.sp
+\fB经典格式\fP
+.RS 4
+时间日志包含两个字段，以空格分隔。第一个字段表示距离上一次输出过了多长时间，
+第二个字段表示这次输出了多少个字符。
+.RE
+.sp
+\fB高级（多流）格式\fP
+.RS 4
+第一个字段是条目类型标识（\*(AqI\*(Aqnput、\*(AqO\*(Aqutput、\*(AqH\*(Aqeader、\*(AqS\*(Aqignal）。
+第二个字段是距离上一个条目过了多长时间，条目的其余部分是各类型专有的数据。
+.RE
+.RE
+.sp
+\fB\-o\fP, \fB\-\-output\-limit\fP \fI大小\fP
+.RS 4
+把会话稿与时间文件的大小限制为 \fI大小\fP，超出该大小后停止子进程。
+计算文件大小时不计入 \fBscript\fP 命令加在子进程输出前后的开始与结束消息。
+由于存在缓冲，最终输出文件可能大于指定值。
+.RE
+.sp
+\fB\-q\fP, \fB\-\-quiet\fP
+.RS 4
+安静模式（不向标准输出写开始与结束消息）。
+.RE
+.sp
+\fB\-t\fP[\fI文件\fP], \fB\-\-timing\fP[\fB=\fP\fI文件\fP]
+.RS 4
+把时间数据输出到标准错误，或（若给出）\fI文件\fP。
+本选项已弃用，请改用 \fB\-\-log\-timing\fP，后者 \fI文件\fP 参数不可省略。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "信号"
+.sp
+收到 \fBSIGUSR1\fP 时，\fBscript\fP 会立即刷新输出文件。
+.SH "环境变量"
+.sp
+\fBscript\fP 会使用以下环境变量：
+.sp
+\fBSHELL\fP
+.RS 4
+若存在变量 \fBSHELL\fP，\fBscript\fP 派生出的 shell 就是该 shell。
+若未设置 \fBSHELL\fP，则假定为 Bourne shell（多数 shell 会自动设置该变量）。
+.RE
+.SH "备注"
+.sp
+派生出的 shell 退出时，脚本随之结束（对 Bourne shell（\fBsh\fP(1p)）是
+\fIcontrol\-D\fP；对 C\-shell，\fBcsh\fP(1)，则是 \fIexit\fP、\fIlogout\fP
+或 \fIcontrol\-d\fP（未设置 \fIignoreeof\fP 时））。
+.sp
+某些交互式命令，例如 \fBvi\fP(1)，会在会话稿文件中留下杂乱内容。
+\fBscript\fP 最适合用于不操纵屏幕的命令，其结果本意是模拟硬拷贝终端。
+.sp
+不建议在非交互式 shell 中运行 \fBscript\fP。\fBscript\fP 的内层 shell
+总是交互式的，这可能导致意料之外的结果。若在 shell 初始化文件中使用 \fBscript\fP，
+必须避免进入死循环。例如可以使用只由登录 shell 读取的 \fB.profile\fP 文件：
+.sp
+.if n .RS 4
+.nf
+.fam C
+if test \-t 0 ; then
+    script
+    exit
+fi
+.fam
+.fi
+.if n .RE
+.sp
+还应避免在命令管道中使用 \fBscript\fP，因为 \fBscript\fP 读取的输入可能比你预想的多。
+.SH "历史"
+.sp
+\fBscript\fP 命令出现于 3.0BSD。
+.SH "缺陷"
+.sp
+\fBscript\fP 把\fI所有\fP内容都放进日志文件，包括换行与退格。
+这跟一般用户的预期不一样。
+.sp
+\fBscript\fP 主要是为交互式终端会话设计的。当标准输入不是终端时
+（例如：\fBecho foo | script\fP），会话可能挂起，因为脚本会话中的交互式 shell
+收不到 EOF，而 \fBscript\fP 无从得知何时关闭会话。更多信息见\fB备注\fP一节。
+.SH "相关命令"
+.sp
+\fBcsh\fP(1)（用于 \fIhistory\fP 机制）、
+\fBscriptreplay\fP(1)、
+\fBscriptlive\fP(1)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪系统" "。"
+.SH "可用性"
+.sp
+\fBscript\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核档案库" " 下载。"
