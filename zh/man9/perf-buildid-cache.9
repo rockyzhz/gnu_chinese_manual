@@ -1,0 +1,129 @@
+'\" t
+.ll 140
+.\"     Title: perf-buildid-cache
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF-BUILDID-CACHE" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+perf buildid\-cache \- 管理 build\-id 缓存
+.SH "概述"
+.sp
+.if n .RS 4
+.nf
+\fIperf buildid\-cache <选项>\fP
+.fi
+.if n .RE
+.SH "描述"
+.sp
+本子命令管理 build\-id 缓存，可向缓存添加、删除、更新文件，也可从缓存中清除文件。
+将来还应当为缓存占用的空间设置上限等。
+它还会扫描目标二进制中的 SDT（静态定义跟踪点），并连同 build\-id 一起记入缓存，
+供 perf\-probe 使用。详情见 \fBperf\-probe\fP(1)。
+.SH "选项"
+.sp
+\fB\-a\fP, \fB\-\-add=\fP
+.RS 4
+把指定的文件加入缓存。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-force\fP
+.RS 4
+不作抱怨，直接执行。
+.RE
+.sp
+\fB\-k\fP, \fB\-\-kcore\fP
+.RS 4
+把指定的 kcore 文件加入缓存。对当前主机而言就是 /proc/kcore，
+读取它需要 root 权限。注意：以 root 身份运行 \fIperf buildid\-cache\fP
+可能会更新 root 的 build\-id 缓存而不是用户的，用 \fB\-v\fP 选项查看文件实际写在哪里。
+注意：被复制的文件只含代码段，不含整个核心镜像。
+还要注意："kallsyms" 与 "modules" 两个文件必须也位于同一目录，它们也会被复制。
+三个文件都以仅 root 可读的权限创建。
+若缓存中已有同一 build\-id 且模块及其地址都相同的 kcore，
+则不会再次添加 kcore。用 \fB\-v\fP 选项查看是否真的复制了 kcore。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-remove=\fP
+.RS 4
+从缓存中删除与指定文件 build\-id 相同的已缓存二进制。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-purge=\fP
+.RS 4
+从缓存中清除路径为指定路径的所有已缓存二进制，包括较早的缓存。
+.RE
+.sp
+\fB\-P\fP, \fB\-\-purge\-all\fP
+.RS 4
+清除所有已缓存的二进制。这会清空整个缓存。
+.RE
+.sp
+\fB\-M\fP, \fB\-\-missing=\fP
+.RS 4
+列出指定文件在缓存中缺失的 build id。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-update=\fP
+.RS 4
+更新缓存中的指定文件。注意这不会删除较早的条目，
+因为标注旧的（或远程的）perf\&.data 时仍可能需要它们。
+只有当缓存中已有完全相同的 build\-id 时，才会用新的替换。
+它可用来把 kallsyms 与内核 dso 更新为 vmlinux，以便支持标注。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-list\fP
+.RS 4
+列出缓存中所有有效的二进制。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+输出更详细的信息。
+.RE
+.sp
+\fB\-\-target\-ns=PID\fP
+.RS 4
+从目标 PID 取得挂载命名空间信息。
+当为处于与 perf(1) 不同的挂载命名空间中的进程创建 uprobe 时要用到它。
+.RE
+.sp
+\fB\-\-debuginfod[=URLs]\fP
+.RS 4
+指定取回 perf\&.data 中二进制时使用的 debuginfod URL。
+其语法与 DEBUGINFOD_URLS 变量相同，例如：
+.sp
+.if n .RS 4
+.nf
+buildid\-cache\&.debuginfod=http://192\&.168\&.122\&.174:8002
+.fi
+.if n .RE
+.sp
+若未给出 URLs，则使用系统环境变量 DEBUGINFOD_URLS 的值。
+.RE
+.SH "相关命令"
+.sp
+\fBperf\-record\fP(1)、\fBperf\-report\fP(1)、\fBperf\-buildid\-list\fP(1)
