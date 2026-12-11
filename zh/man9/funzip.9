@@ -1,0 +1,107 @@
+.\"  Copyright (c) 1990-2009 Info-ZIP.  All rights reserved.
+.\"
+.\"  See the accompanying file LICENSE, version 2009-Jan-02 or later
+.\"  (the contents of which are also included in unzip.h) for terms of use.
+.\"  If, for some reason, all these files are missing, the Info-ZIP license
+.\"  also may be found at:  ftp://ftp.info-zip.org/pub/infozip/license.html
+.\"
+.\" funzip.1 by Greg Roelofs and others.
+.\"
+.\" =========================================================================
+.\" define .EX/.EE (for multiline user-command examples; normal Courier font)
+.de EX
+.in +4n
+.nf
+.ft CW
+..
+.de EE
+.ft R
+.fi
+.in -4n
+..
+.\" =========================================================================
+.ll 140
+.TH FUNZIP "9" "20 April 2009 (v3.95)" "Info-ZIP" "用户命令"
+.SH "名称"
+funzip \- 从管道中的 ZIP 归档提取文件的过滤器
+.SH "概要"
+\fBfunzip\fP [\fB\-password\fP] [\fIinput[.zip|.gz]\fP]
+.SH "参数"
+.TP
+[\fI\-password\fP]
+若 ZIP 归档已加密，则使用此可选密码。某些站点可能不支持解密。
+详情见「描述」一节。
+.TP
+[\fIinput[.zip|.gz]\fP]
+可选的输入归档文件说明。详情见「描述」一节。
+.SH "描述"
+.I funzip
+不带文件参数时充当过滤器；也就是说，它假定有一个 ZIP 归档
+（或一个经 \fIgzip\fP(1) 压缩的文件）正通过管道送入标准输入，
+并将归档中的第一个成员提取到标准输出。当标准输入来自 tty 设备时，
+.I funzip
+认为这不可能是一股（二进制）压缩数据流，于是改为显示一段简短的帮助文本。
+若给出了文件参数，则从指定文件读取输入，而非从标准输入读取。
+.PP
+加密 zip 文件的密码可以在命令行上指定（位于文件名之前，如有文件名），
+方法是在密码前加一个连字符。请注意，这在许多系统上构成安全风险；
+正在运行的进程往往可以通过简单的命令查看（例如 Unix 下的 \fIps\fP(1)），
+命令行历史也可以被读取。如果 zip 文件的第一个条目已加密，
+而命令行上没有指定密码，系统会提示用户输入密码，
+且密码不会在控制台上回显。
+.PP
+鉴于只能提取单个成员的限制，\fIfunzip\fP 与 \fItar\fP(1) 之类的
+二级归档程序配合使用时最为有用。下一节给出了一个示例，
+说明在向磁带做磁盘备份时如何这样使用。
+.SH "示例"
+用 \fIfunzip\fP 提取归档 test.zip 的第一个成员文件，
+并通过管道送入 \fImore\fP(1)：
+.PP
+.EX
+funzip test.zip | more
+.EE
+.PP
+用 \fIfunzip\fP 测试 test.zip 的第一个成员文件
+（任何错误都会报告到标准错误）：
+.PP
+.EX
+funzip test.zip > /dev/null
+.EE
+.PP
+用 \fIzip\fP 和 \fIfunzip\fP 代替 \fIcompress\fP(1) 和
+\fIzcat\fP(1)（或 \fIgzip\fP(1) 和 \fIgzcat\fP(1)）进行磁带备份：
+.PP
+.EX
+tar cf \- . | zip \-7 | dd of=/dev/nrst0 obs=8k
+dd if=/dev/nrst0 ibs=8k | funzip | tar xf \-
+.EE
+.PP
+（其中 nrst0 例如是一台 SCSI 磁带驱动器。）
+.SH "缺陷"
+把加密文件通过管道送入 \fImore\fP 并让 \fIfunzip\fP 提示输入密码时，
+终端有时会被重置为无回显模式。这显然是两个程序之间的竞态条件造成的；
+\fIfunzip\fP 在 \fImore\fP 读取终端状态之前就把终端模式改成了无回显，
+而 \fImore\fP 在退出前又把终端「恢复」成了这一模式。要恢复正常，
+可对同一文件运行 \fIfunzip\fP，但把输出重定向到 /dev/null，
+而不是通过管道送入 more；再次提示输入密码后，
+\fIfunzip\fP 会正确地重置终端。
+.PP
+目前没有办法从 ZIP 归档中提取第一个成员以外的其他成员。
+当一个 ZIP 归档被包含在另一个归档之内时，这本会很有用。
+如果第一个成员是目录，\fIfunzip\fP 只会创建该目录然后退出。
+.PP
+\fIfunzip\fP 的功能应合并进 \fIunzip\fP 本身（在未来版本中）。
+.SH "参见"
+\fIgzip\fP(1)、\fIunzip\fP(1)、\fIunzipsfx\fP(1)、\fIzip\fP(1)、
+\fIzipcloak\fP(1)、\fIzipinfo\fP(1)、\fIzipnote\fP(1)、\fIzipsplit\fP(1)
+.SH "网址"
+Info-ZIP 主页目前位于
+.EX
+http://www.info-zip.org/pub/infozip/
+.EE
+或
+.EX
+ftp://ftp.info-zip.org/pub/infozip/ .
+.EE
+.SH "作者"
+Mark Adler (Info-ZIP)
