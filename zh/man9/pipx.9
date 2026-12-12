@@ -1,0 +1,1032 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH PIPX 9 "2025\-10\-01" "pipx" "Python 生成的手册"
+.SH "名称"
+pipx \- 安装并运行 Python 软件包中的应用。
+.SH "概要"
+.sp
+.B pipx
+[\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-version] {install,install\-all,uninject,inject,pin,unpin,upgrade,upgrade\-all,upgrade\-shared,uninstall,uninstall\-all,reinstall,reinstall\-all,list,interpreter,run,runpip,ensurepath,environment,completions} ...
+.SH "描述"
+.sp
+安装并运行 Python 软件包中的应用。
+.sp
+可执行文件既可以全局安装到隔离的虚拟环境中，
+也可以直接在临时虚拟环境中运行。
+.sp
+虚拟环境的位置是 ~/.local/share/pipx/venvs。
+指向应用的符号链接放在 ~/.local/bin。
+指向手册页的符号链接放在 ~/.local/share/man。
+.sp
+可选的环境变量：
+.sp
+.RS 4
+.nf
+  PIPX_HOME              覆盖 pipx 的默认位置。虚拟环境将安装到
+                        $PIPX_HOME/venvs。
+  PIPX_GLOBAL_HOME       指定 \-\-global 选项时改用它，而不用 PIPX_HOME。
+  PIPX_BIN_DIR           覆盖应用安装位置。应用会被符号链接或复制到此处。
+  PIPX_GLOBAL_BIN_DIR    指定 \-\-global 选项时改用它，而不用 PIPX_BIN_DIR。
+  PIPX_MAN_DIR           覆盖手册页安装位置。手册页会被符号链接或复制到此处。
+  PIPX_GLOBAL_MAN_DIR    指定 \-\-global 选项时改用它，而不用 PIPX_MAN_DIR。
+  PIPX_DEFAULT_PYTHON    覆盖命令默认使用的 python。
+  PIPX_USE_EMOJI         覆盖表情符号行为。默认值随平台而异。
+  PIPX_HOME_ALLOW_SPACE  覆盖 home 路径中含空格时的默认警告
+.fi
+.RE
+.SH "选项"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-version\fR
+打印版本号并退出
+
+.SH
+"子命令"
+.TP
+\fBpipx\fR \fI\,install\/\fR
+安装软件包
+.TP
+\fBpipx\fR \fI\,install\-all\/\fR
+安装所有软件包
+.TP
+\fBpipx\fR \fI\,uninject\/\fR
+从已有虚拟环境中卸载注入的软件包
+.TP
+\fBpipx\fR \fI\,inject\/\fR
+把软件包安装到已有虚拟环境中
+.TP
+\fBpipx\fR \fI\,pin\/\fR
+固定指定软件包，防止其被升级
+.TP
+\fBpipx\fR \fI\,unpin\/\fR
+取消固定指定软件包
+.TP
+\fBpipx\fR \fI\,upgrade\/\fR
+升级软件包
+.TP
+\fBpipx\fR \fI\,upgrade\-all\/\fR
+升级所有软件包。对每个软件包执行 `pip install \-U <pkgname>`。
+.TP
+\fBpipx\fR \fI\,upgrade\-shared\/\fR
+升级共享库。
+.TP
+\fBpipx\fR \fI\,uninstall\/\fR
+卸载软件包
+.TP
+\fBpipx\fR \fI\,uninstall\-all\/\fR
+卸载所有软件包
+.TP
+\fBpipx\fR \fI\,reinstall\/\fR
+重新安装软件包
+.TP
+\fBpipx\fR \fI\,reinstall\-all\/\fR
+重新安装所有软件包
+.TP
+\fBpipx\fR \fI\,list\/\fR
+列出已安装的软件包
+.TP
+\fBpipx\fR \fI\,interpreter\/\fR
+与 pipx 管理的解释器交互
+.TP
+\fBpipx\fR \fI\,run\/\fR
+把软件包的最新版本下载到临时虚拟环境，然后从中运行一个应用。
+同样兼容本地 `__pypackages__` 目录（实验性）。
+.TP
+\fBpipx\fR \fI\,runpip\/\fR
+在已有的 pipx 管理的虚拟环境中运行 pip
+.TP
+\fBpipx\fR \fI\,ensurepath\/\fR
+确保 pipx 运行所需的目录在 PATH 环境变量中。
+.TP
+\fBpipx\fR \fI\,environment\/\fR
+打印 pipx 所用环境变量和路径的列表。
+.TP
+\fBpipx\fR \fI\,completions\/\fR
+打印启用 pipx 的 shell 补全的说明
+
+.SH "命令 \fI\,'pipx install\&'\/\fR"
+.sp
+.nf
+usage: pipx install [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-include\-deps]
+                    [\-\-force] [\-\-suffix SUFFIX] [\-\-python PYTHON]
+                    [\-\-fetch\-missing\-python] [\-\-preinstall PREINSTALL]
+                    [\-\-system\-site\-packages] [\-\-index\-url INDEX_URL]
+                    [\-\-editable] [\-\-pip\-args PIP_ARGS]
+                    package_spec [package_spec ...]
+.fi
+.sp
+install 命令是在系统上全局安装 Python 软件包中应用的首选方式。
+它为该软件包创建一个隔离的虚拟环境，
+然后确保该软件包的应用可以在你的 $PATH 上访问。
+该软件包安装在 share/man/man[1\-9] 中的手册页，
+在支持 man 且环境变量 `PIPX_MAN_DIR`
+（默认为 ~/.local/share/man）所在路径在手册搜索路径
+（$MANPATH）中的操作系统上，可以用 man 查看。
+.sp
+效果是：应用可以在任意位置运行，
+它们所在的软件包可以干净地升级或卸载。
+保证不会有依赖版本冲突，也不会干扰操作系统的 python
+软件包。完成这些不需要 \&'sudo\&'。
+.sp
+.RS 4
+.nf
+pipx install PACKAGE_SPEC ...
+pipx install \-\-python PYTHON PACKAGE_SPEC
+pipx install VCS_URL
+pipx install ./LOCAL_PATH
+pipx install ZIP_FILE
+pipx install TAR_GZ_FILE
+.fi
+.RE
+.sp
+PACKAGE_SPEC 参数直接传给 `pip install`。
+.sp
+虚拟环境将安装到 `$PIPX_HOME/venvs`。
+pipx home 的默认位置是 ~/.local/share/pipx，
+可通过设置环境变量 `PIPX_HOME` 覆盖。
+若使用 `\-\-global` 选项，pipx home 的默认位置改为 /opt/pipx，
+可通过设置环境变量 `PIPX_GLOBAL_HOME` 覆盖。
+.sp
+应用的默认位置是 ~/.local/bin，
+可通过设置环境变量 `PIPX_BIN_DIR` 覆盖。
+若使用 `\-\-global` 选项，应用的默认位置改为 /usr/local/bin，
+可通过设置环境变量 `PIPX_GLOBAL_BIN_DIR` 覆盖。
+.sp
+手册页的默认位置是 ~/.local/share/man，
+可通过设置环境变量 `PIPX_MAN_DIR` 覆盖。
+若使用 `\-\-global` 选项，手册页的默认位置改为 /usr/local/share/man，
+可通过设置环境变量 `PIPX_GLOBAL_MAN_DIR` 覆盖。
+.sp
+用于安装软件包的默认 python 可执行文件是
+/usr/bin/python3.13，
+可通过设置环境变量 `PIPX_DEFAULT_PYTHON` 覆盖。
+.sp
+.TP
+\fBpackage_spec\fR
+软件包名或 pip 安装规格
+
+.SH "选项 \fI\,'pipx install\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-include\-deps\fR
+包含依赖软件包的应用
+
+.TP
+\fB\-\-force\fR, \fB\-f\fR
+修改已有虚拟环境以及 PIPX_BIN_DIR 和 PIPX_MAN_DIR 中的文件
+
+.TP
+\fB\-\-suffix\fR \fI\,SUFFIX\/\fR
+虚拟环境和可执行文件名的可选后缀。注意：后缀功能属实验性，可能有变化。
+
+.TP
+\fB\-\-python\fR \fI\,PYTHON\/\fR
+用于安装的 Python。可取可执行文件名（python3.11）、
+可用系统 Python 的版本号或传给 py 启动器的值（3.11），
+或可执行文件的完整路径。要求 Python 3.9 或更高版本。
+
+.TP
+\fB\-\-fetch\-missing\-python\fR
+若本地系统找不到指定的 python 版本，是否从 GitHub 获取独立构建的 python。
+
+.TP
+\fB\-\-preinstall\fR \fI\,PREINSTALL\/\fR
+在安装主软件包之前，先装入虚拟环境的可选软件包。
+若想预装多个软件包，可多次使用该标志。
+
+.TP
+\fB\-\-system\-site\-packages\fR
+让虚拟环境可以访问系统的 site\-packages 目录。
+
+.TP
+\fB\-\-index\-url\fR \fI\,INDEX_URL\/\fR, \fB\-i\fR \fI\,INDEX_URL\/\fR
+Python 软件包索引的基础 URL
+
+.TP
+\fB\-\-editable\fR, \fB\-e\fR
+以可编辑模式安装项目
+
+.TP
+\fB\-\-pip\-args\fR \fI\,PIP_ARGS\/\fR
+直接传给 pip install/upgrade 命令的任意 pip 参数
+
+.SH "命令 \fI\,'pipx install\-all\&'\/\fR"
+.sp
+.nf
+usage: pipx install\-all [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-force]
+                        [\-\-python PYTHON] [\-\-fetch\-missing\-python]
+                        [\-\-system\-site\-packages] [\-\-index\-url INDEX_URL]
+                        [\-\-editable] [\-\-pip\-args PIP_ARGS]
+                        spec_metadata_file
+.fi
+.sp
+按规格元数据文件安装所有软件包。
+.sp
+.TP
+\fBspec_metadata_file\fR
+由 pipx list \-\-json 生成的规格元数据文件
+
+.SH "选项 \fI\,'pipx install\-all\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-force\fR, \fB\-f\fR
+修改已有虚拟环境以及 PIPX_BIN_DIR 和 PIPX_MAN_DIR 中的文件
+
+.TP
+\fB\-\-python\fR \fI\,PYTHON\/\fR
+用于安装的 Python。可取可执行文件名（python3.11）、
+可用系统 Python 的版本号或传给 py 启动器的值（3.11），
+或可执行文件的完整路径。要求 Python 3.9 或更高版本。
+
+.TP
+\fB\-\-fetch\-missing\-python\fR
+若本地系统找不到指定的 python 版本，是否从 GitHub 获取独立构建的 python。
+
+.TP
+\fB\-\-system\-site\-packages\fR
+让虚拟环境可以访问系统的 site\-packages 目录。
+
+.TP
+\fB\-\-index\-url\fR \fI\,INDEX_URL\/\fR, \fB\-i\fR \fI\,INDEX_URL\/\fR
+Python 软件包索引的基础 URL
+
+.TP
+\fB\-\-editable\fR, \fB\-e\fR
+以可编辑模式安装项目
+
+.TP
+\fB\-\-pip\-args\fR \fI\,PIP_ARGS\/\fR
+直接传给 pip install/upgrade 命令的任意 pip 参数
+
+.SH "命令 \fI\,'pipx uninject\&'\/\fR"
+.sp
+.nf
+usage: pipx uninject [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-leave\-deps]
+                     package dependencies [dependencies ...]
+.fi
+.sp
+从已有的 pipx 管理的虚拟环境中卸载注入的软件包。
+.sp
+.TP
+\fBpackage\fR
+要注入的已有 pipx 管理的虚拟环境名称
+
+.TP
+\fBdependencies\fR
+要从该虚拟环境中取消注入的软件包名
+
+.SH "选项 \fI\,'pipx uninject\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-leave\-deps\fR
+只卸载主注入软件包，其依赖仍保持安装状态。
+
+.SH "命令 \fI\,'pipx inject\&'\/\fR"
+.sp
+.nf
+usage: pipx inject [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-r file]
+                   [\-\-include\-apps] [\-\-include\-deps] [\-\-system\-site\-packages]
+                   [\-\-index\-url INDEX_URL] [\-\-editable] [\-\-pip\-args PIP_ARGS]
+                   [\-\-force] [\-\-with\-suffix]
+                   package [dependencies ...]
+.fi
+.sp
+把软件包安装到已有的 pipx 管理的虚拟环境中。
+.sp
+.TP
+\fBpackage\fR
+要注入的已有 pipx 管理的虚拟环境名称
+
+.TP
+\fBdependencies\fR
+要注入该虚拟环境的软件包——可以是软件包名，也可以是 pip 软件包规格
+
+.SH "选项 \fI\,'pipx inject\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-r\fR \fI\,file\/\fR, \fB\-\-requirement\fR \fI\,file\/\fR
+包含要注入该虚拟环境的软件包的文件，每行一个软件包名或 pip 软件包规格。
+可多次指定。
+
+.TP
+\fB\-\-include\-apps\fR
+把注入软件包中的应用加入你的 PATH，并使其手册页可见
+
+.TP
+\fB\-\-include\-deps\fR
+包含依赖软件包的应用。隐含 \-\-include\-apps
+
+.TP
+\fB\-\-system\-site\-packages\fR
+让虚拟环境可以访问系统的 site\-packages 目录。
+
+.TP
+\fB\-\-index\-url\fR \fI\,INDEX_URL\/\fR, \fB\-i\fR \fI\,INDEX_URL\/\fR
+Python 软件包索引的基础 URL
+
+.TP
+\fB\-\-editable\fR, \fB\-e\fR
+以可编辑模式安装项目
+
+.TP
+\fB\-\-pip\-args\fR \fI\,PIP_ARGS\/\fR
+直接传给 pip install/upgrade 命令的任意 pip 参数
+
+.TP
+\fB\-\-force\fR, \fB\-f\fR
+修改已有虚拟环境以及 PIPX_BIN_DIR 和 PIPX_MAN_DIR 中的文件
+
+.TP
+\fB\-\-with\-suffix\fR
+给要注入的软件包加上该虚拟环境的后缀（若有）
+
+.SH "命令 \fI\,'pipx pin\&'\/\fR"
+.sp
+.nf
+usage: pipx pin [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-injected\-only]
+                [\-\-skip SKIP [SKIP ...]]
+                package
+.fi
+.sp
+固定指定软件包，防止其被升级
+.sp
+.TP
+\fBpackage\fR
+要固定的已安装软件包
+
+.SH "选项 \fI\,'pipx pin\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-injected\-only\fR
+只固定虚拟环境中注入的软件包，使其在升级操作中不被升级。
+注意，若你希望主软件包和注入的软件包都被固定，不应传入该选项。
+
+.TP
+\fB\-\-skip\fR \fI\,SKIP [SKIP ...]\/\fR
+跳过这些软件包。隐含 `\-\-injected\-only`。
+
+.SH "命令 \fI\,'pipx unpin\&'\/\fR"
+.sp
+.nf
+usage: pipx unpin [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] package
+.fi
+.sp
+取消固定指定软件包及其虚拟环境中所有注入的软件包，使其可以被升级
+.sp
+.TP
+\fBpackage\fR
+要取消固定的已安装软件包
+
+.SH "选项 \fI\,'pipx unpin\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.SH "命令 \fI\,'pipx upgrade\&'\/\fR"
+.sp
+.nf
+usage: pipx upgrade [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-include\-injected]
+                    [\-\-force] [\-\-system\-site\-packages] [\-\-index\-url INDEX_URL]
+                    [\-\-editable] [\-\-pip\-args PIP_ARGS] [\-\-install]
+                    [\-\-python PYTHON] [\-\-fetch\-missing\-python]
+                    packages [packages ...]
+.fi
+.sp
+在 pipx 管理的虚拟环境中通过执行 \&'pip install \-\-upgrade PACKAGE\&'
+升级一个或多个软件包
+.sp
+.TP
+\fBpackages\fR
+要升级的软件包名
+
+.SH "选项 \fI\,'pipx upgrade\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-include\-injected\fR
+同时升级注入主应用环境中的软件包
+
+.TP
+\fB\-\-force\fR, \fB\-f\fR
+修改已有虚拟环境以及 PIPX_BIN_DIR 和 PIPX_MAN_DIR 中的文件
+
+.TP
+\fB\-\-system\-site\-packages\fR
+让虚拟环境可以访问系统的 site\-packages 目录。
+
+.TP
+\fB\-\-index\-url\fR \fI\,INDEX_URL\/\fR, \fB\-i\fR \fI\,INDEX_URL\/\fR
+Python 软件包索引的基础 URL
+
+.TP
+\fB\-\-editable\fR, \fB\-e\fR
+以可编辑模式安装项目
+
+.TP
+\fB\-\-pip\-args\fR \fI\,PIP_ARGS\/\fR
+直接传给 pip install/upgrade 命令的任意 pip 参数
+
+.TP
+\fB\-\-install\fR
+若软件包规格不存在则安装它
+
+.TP
+\fB\-\-python\fR \fI\,PYTHON\/\fR
+用于安装的 Python。可取可执行文件名（python3.11）、
+可用系统 Python 的版本号或传给 py 启动器的值（3.11），
+或可执行文件的完整路径。要求 Python 3.9 或更高版本。
+
+.TP
+\fB\-\-fetch\-missing\-python\fR
+若本地系统找不到指定的 python 版本，是否从 GitHub 获取独立构建的 python。
+
+.SH "命令 \fI\,'pipx upgrade\-all\&'\/\fR"
+.sp
+.nf
+usage: pipx upgrade\-all [\-h] [\-\-quiet] [\-\-verbose] [\-\-global]
+                        [\-\-include\-injected] [\-\-skip SKIP [SKIP ...]]
+                        [\-\-force]
+.fi
+.sp
+在各自的虚拟环境中通过执行 \&'pip install \-\-upgrade PACKAGE\&'
+升级所有软件包
+
+.SH "选项 \fI\,'pipx upgrade\-all\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-include\-injected\fR
+同时升级注入主应用环境中的软件包
+
+.TP
+\fB\-\-skip\fR \fI\,SKIP [SKIP ...]\/\fR
+跳过这些软件包
+
+.TP
+\fB\-\-force\fR, \fB\-f\fR
+修改已有虚拟环境以及 PIPX_BIN_DIR 和 PIPX_MAN_DIR 中的文件
+
+.SH "命令 \fI\,'pipx upgrade\-shared\&'\/\fR"
+.sp
+.nf
+usage: pipx upgrade\-shared [\-h] [\-\-quiet] [\-\-verbose] [\-\-global]
+                           [\-\-pip\-args PIP_ARGS]
+.fi
+.sp
+升级共享库。
+
+.SH "选项 \fI\,'pipx upgrade\-shared\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-pip\-args\fR \fI\,PIP_ARGS\/\fR
+直接传给 pip install/upgrade 命令的任意 pip 参数
+
+.SH "命令 \fI\,'pipx uninstall\&'\/\fR"
+.sp
+.nf
+usage: pipx uninstall [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] package
+.fi
+.sp
+卸载 pipx 管理的虚拟环境：删除该环境以及指向其应用的所有文件。
+.sp
+.TP
+\fBpackage\fR
+
+.SH "选项 \fI\,'pipx uninstall\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.SH "命令 \fI\,'pipx uninstall\-all\&'\/\fR"
+.sp
+.nf
+usage: pipx uninstall\-all [\-h] [\-\-quiet] [\-\-verbose] [\-\-global]
+.fi
+.sp
+卸载所有 pipx 管理的软件包
+
+.SH "选项 \fI\,'pipx uninstall\-all\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.SH "命令 \fI\,'pipx reinstall\&'\/\fR"
+.sp
+.nf
+usage: pipx reinstall [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-python PYTHON]
+                      [\-\-fetch\-missing\-python]
+                      package
+.fi
+.sp
+重新安装软件包。
+.sp
+先卸载软件包，再用 pipx install PACKAGE 安装，
+选项与当初安装该软件包时相同。
+.sp
+.TP
+\fBpackage\fR
+
+.SH "选项 \fI\,'pipx reinstall\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-python\fR \fI\,PYTHON\/\fR
+用于安装的 Python。可取可执行文件名（python3.11）、
+可用系统 Python 的版本号或传给 py 启动器的值（3.11），
+或可执行文件的完整路径。要求 Python 3.9 或更高版本。
+
+.TP
+\fB\-\-fetch\-missing\-python\fR
+若本地系统找不到指定的 python 版本，是否从 GitHub 获取独立构建的 python。
+
+.SH "命令 \fI\,'pipx reinstall\-all\&'\/\fR"
+.sp
+.nf
+usage: pipx reinstall\-all [\-h] [\-\-quiet] [\-\-verbose] [\-\-global]
+                          [\-\-python PYTHON] [\-\-fetch\-missing\-python]
+                          [\-\-skip SKIP [SKIP ...]]
+.fi
+.sp
+重新安装所有软件包。
+.sp
+先卸载软件包，再用 pipx install PACKAGE 安装，
+选项与当初安装该软件包时相同。
+当你升级到新版本 Python 并希望所有软件包也都用上最新版时，这很有用。
+.sp
+.SH "选项 \fI\,'pipx reinstall\-all\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-python\fR \fI\,PYTHON\/\fR
+用于安装的 Python。可取可执行文件名（python3.11）、
+可用系统 Python 的版本号或传给 py 启动器的值（3.11），
+或可执行文件的完整路径。要求 Python 3.9 或更高版本。
+
+.TP
+\fB\-\-fetch\-missing\-python\fR
+若本地系统找不到指定的 python 版本，是否从 GitHub 获取独立构建的 python。
+
+.TP
+\fB\-\-skip\fR \fI\,SKIP [SKIP ...]\/\fR
+跳过这些软件包
+
+.SH "命令 \fI\,'pipx list\&'\/\fR"
+.sp
+.nf
+usage: pipx list [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-include\-injected]
+                 [\-\-json | \-\-short | \-\-pinned | \-\-skip\-maintenance]
+.fi
+.sp
+列出用 pipx 安装的软件包和应用
+
+.SH "选项 \fI\,'pipx list\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-include\-injected\fR
+显示注入主应用环境中的软件包
+
+.TP
+\fB\-\-json\fR
+以 json 格式输出丰富数据。
+
+.TP
+\fB\-\-short\fR
+只列出软件包。
+
+.TP
+\fB\-\-pinned\fR
+只列出已固定的软件包。同时传入 \-\-include\-injected 可列出被固定的注入软件包。
+
+.TP
+\fB\-\-skip\-maintenance\fR
+（已废弃）无操作
+
+.SH "命令 \fI\,'pipx interpreter\&'\/\fR"
+.sp
+.nf
+usage: pipx interpreter [\-h] [\-\-quiet] [\-\-verbose] [\-\-global]
+                        {list,prune,upgrade} ...
+.fi
+.sp
+与 pipx 管理的解释器交互
+
+.SH "选项 \fI\,'pipx interpreter\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.SH
+"子命令 \fI\,'pipx interpreter\&'\/\fR"
+.TP
+\fBpipx interpreter\fR \fI\,list\/\fR
+列出可用的解释器
+.TP
+\fBpipx interpreter\fR \fI\,prune\/\fR
+清除未使用的解释器
+.TP
+\fBpipx interpreter\fR \fI\,upgrade\/\fR
+把已安装的解释器升级到最新的可用微版本/补丁版本
+
+.SH "命令 \fI\,'pipx interpreter list\&'\/\fR"
+.sp
+.nf
+usage: pipx interpreter list [\-h]
+.fi
+.sp
+列出可用的解释器
+
+.SH "命令 \fI\,'pipx interpreter prune\&'\/\fR"
+.sp
+.nf
+usage: pipx interpreter prune [\-h]
+.fi
+.sp
+清除未使用的解释器
+
+.SH "命令 \fI\,'pipx interpreter upgrade\&'\/\fR"
+.sp
+.nf
+usage: pipx interpreter upgrade [\-h]
+.fi
+.sp
+把已安装的解释器升级到最新的可用微版本/补丁版本
+
+.SH "命令 \fI\,'pipx run\&'\/\fR"
+.sp
+.nf
+usage: pipx run [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-no\-cache] [\-\-path]
+                [\-\-pypackages] [\-\-spec SPEC] [\-\-python PYTHON]
+                [\-\-fetch\-missing\-python] [\-\-system\-site\-packages]
+                [\-\-index\-url INDEX_URL] [\-\-editable] [\-\-pip\-args PIP_ARGS]
+                app ...
+.fi
+.sp
+把软件包的最新版本下载到临时虚拟环境，然后从中运行一个应用。
+该环境会被缓存并复用最多 14 天。
+这意味着随后对同一软件包调用 \&'run\&' 会更快，
+因为可以复用缓存的虚拟环境。
+.sp
+为支持 PEP 582，若存在本地 __pypackages__ 目录，
+\&'run\&' 会使用在其中找到的应用。
+请注意该行为属实验性，是 pythonloc 的配套工具，
+未来可能修改或移除。参见 https://github.com/cs01/pythonloc。
+.sp
+.TP
+\fBapp ...\fR
+应用/软件包名，以及要传给它的任何参数
+
+.SH "选项 \fI\,'pipx run\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-no\-cache\fR
+若存在缓存的虚拟环境，也不复用它
+
+.TP
+\fB\-\-path\fR
+把应用名解释为本地路径
+
+.TP
+\fB\-\-pypackages\fR
+要求应用从本地 __pypackages__ 目录运行
+
+.TP
+\fB\-\-spec\fR \fI\,SPEC\/\fR
+传给 pip 的软件包名或具体安装来源。
+执行 `pip install \-U SPEC`。
+例如 `\-\-spec mypackage==2.0.0` 或 `\-\-spec  git+https://github.com/user/repo.git@branch`
+
+.TP
+\fB\-\-python\fR \fI\,PYTHON\/\fR
+用于安装的 Python。可取可执行文件名（python3.11）、
+可用系统 Python 的版本号或传给 py 启动器的值（3.11），
+或可执行文件的完整路径。要求 Python 3.9 或更高版本。
+
+.TP
+\fB\-\-fetch\-missing\-python\fR
+若本地系统找不到指定的 python 版本，是否从 GitHub 获取独立构建的 python。
+
+.TP
+\fB\-\-system\-site\-packages\fR
+让虚拟环境可以访问系统的 site\-packages 目录。
+
+.TP
+\fB\-\-index\-url\fR \fI\,INDEX_URL\/\fR, \fB\-i\fR \fI\,INDEX_URL\/\fR
+Python 软件包索引的基础 URL
+
+.TP
+\fB\-\-editable\fR, \fB\-e\fR
+以可编辑模式安装项目
+
+.TP
+\fB\-\-pip\-args\fR \fI\,PIP_ARGS\/\fR
+直接传给 pip install/upgrade 命令的任意 pip 参数
+
+.SH "命令 \fI\,'pipx runpip\&'\/\fR"
+.sp
+.nf
+usage: pipx runpip [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] package ...
+.fi
+.sp
+在已有的 pipx 管理的虚拟环境中运行 pip
+.sp
+.TP
+\fBpackage\fR
+要在其中运行 pip 的已有 pipx 管理的虚拟环境名称
+
+.TP
+\fBpipargs\fR
+要转发给 pip 命令的参数
+
+.SH "选项 \fI\,'pipx runpip\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.SH "命令 \fI\,'pipx ensurepath\&'\/\fR"
+.sp
+.nf
+usage: pipx ensurepath [\-h] [\-\-quiet] [\-\-verbose] [\-\-global] [\-\-prepend]
+                       [\-\-force] [\-\-all\-shells]
+.fi
+.sp
+确保 pipx 存放应用的目录在你的 PATH 环境变量中。
+若 pipx 是通过 `pip install \-\-user` 安装的，
+还要确保 pipx 本身在你的 PATH 中。
+请注意，运行该命令可能会修改你的 shell 配置文件（如 \&'~/.bashrc\&'）。
+
+.SH "选项 \fI\,'pipx ensurepath\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-prepend\fR
+把目录前置到 PATH 而不是追加。
+若你希望 pipx 应用优先于系统应用，这很有用。
+
+.TP
+\fB\-\-force\fR, \fB\-f\fR
+即使你的 PATH 看起来已包含指向 pipx 和 pipx 所安装应用的路径，
+也仍然向 shell 配置文件添加文本。
+
+.TP
+\fB\-\-all\-shells\fR
+在所有 shell 中添加目录，而不只是当前 shell。
+
+.SH "命令 \fI\,'pipx environment\&'\/\fR"
+.sp
+.nf
+usage: pipx environment [\-h] [\-\-quiet] [\-\-verbose] [\-\-global]
+                        [\-\-value VARIABLE]
+.fi
+.sp
+打印 pipx 所用环境变量的名称和当前取值，
+随后是由环境变量以及平台特定默认值推导出的 pipx 内部变量。
+.sp
+可用变量：
+.sp
+.RS 4
+.nf
+PIPX_HOME, PIPX_GLOBAL_HOME, PIPX_BIN_DIR, PIPX_GLOBAL_BIN_DIR,
+PIPX_MAN_DIR, PIPX_GLOBAL_MAN_DIR, PIPX_SHARED_LIBS,
+PIPX_DEFAULT_PYTHON, PIPX_FETCH_MISSING_PYTHON, PIPX_USE_EMOJI,
+PIPX_HOME_ALLOW_SPACE
+.fi
+.RE
+.SH "选项 \fI\,'pipx environment\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.TP
+\fB\-\-value\fR \fI\,VARIABLE\/\fR, \fB\-V\fR \fI\,VARIABLE\/\fR
+打印该变量的值。
+
+.SH "命令 \fI\,'pipx completions\&'\/\fR"
+.sp
+.nf
+usage: pipx completions [\-h] [\-\-quiet] [\-\-verbose] [\-\-global]
+.fi
+.sp
+打印启用 pipx 的 shell 补全的说明
+
+.SH "选项 \fI\,'pipx completions\&'\/\fR"
+.TP
+\fB\-\-quiet\fR, \fB\-q\fR
+减少输出量。可多次使用，分别对应 ERROR 和 CRITICAL 日志级别。最多用 2 次。
+
+.TP
+\fB\-\-verbose\fR, \fB\-v\fR
+增加输出量。可多次使用，分别对应 INFO、DEBUG 和 NOTSET 日志级别。最多用 3 次。
+
+.TP
+\fB\-\-global\fR
+对所有用户全局执行该操作。
+
+.SH "作者"
+.sp
+.IR pipx (1)
+由 Chad Smith 及各位贡献者编写。
+项目主页见
+.UR https://pipx.pypa.io
+.UE
+.SH "相关命令"
+.sp
+.IR pip (1),
+.IR virtualenv (1)

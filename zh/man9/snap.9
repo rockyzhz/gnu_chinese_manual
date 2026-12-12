@@ -1,0 +1,1601 @@
+.ll 140
+.TH snap 9 "04 September 2026" "" "系统管理命令"
+.SH "名称"
+snap \- 与 snaps 交互的工具
+.SH "概要"
+\fBsnap\fP [OPTIONS]
+.SH "描述"
+snap 命令用于安装、配置、刷新和删除 snaps。
+Snaps 是可以在多种不同 Linux 发行版上工作的软件包，
+可实现最新应用和工具的安全交付与运行。
+.SH "选项"
+.SH "命令"
+.SS "abort"
+中止待处理的变更
+.sp
+\fIabort\fP 命令尝试中止仍有待处理任务的变更。
+.sp
+\fB用法\fP: snap [OPTIONS] abort [abort-OPTIONS]
+.TP
+\fB\fB\-\-last\fR\fP
+选择给定类型的最后一次变更（install、refresh、remove、try、auto-refresh 等）。
+类型末尾的问号表示若未找到该类型的变更，则不做任何事（而不是返回错误）。
+注意问号可能需要从 shell 中转义保护。
+.SS "ack"
+向系统添加断言
+.sp
+\fIack\fP 命令尝试向系统断言数据库添加一个断言。
+.sp
+该断言也可以是某个已有断言的较新修订版，将替换原有断言。
+.sp
+要成功，该断言必须有效，其签名必须能用已知公钥验证，
+并且该断言必须与数据库中的断言及其前置断言一致。
+.SS "alias"
+设置手动别名
+.sp
+\fIalias\fP 命令把给定的 snap 应用别名为给定的别名。
+.sp
+设置该手动别名后，即可直接用该别名调用相应的应用命令。
+.sp
+\fB用法\fP: snap [OPTIONS] alias [alias-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.SS "aliases"
+列出系统中的别名
+.sp
+\fIaliases\fP 命令列出系统中所有可用的别名及其状态。
+.sp
+$ snap aliases <snap>
+.sp
+只列出指定 snap 定义的别名。
+.SS "changes"
+列出系统变更
+.sp
+\fIchanges\fP 命令显示最近执行的系统变更摘要。
+.sp
+\fB用法\fP: snap [OPTIONS] changes [changes-OPTIONS]
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示最长 60 天的相对时间，之后显示 YYYY-MM-DD。
+.SS "check-snapshot"
+检查快照
+.sp
+\fIcheck-snapshot\fP 命令校验指定快照中所含 snaps 的用户数据、系统数据和配置数据。
+.sp
+该检查操作执行的是恢复快照时同样进行的数据完整性校验。
+.sp
+默认情况下，该命令检查快照中的全部数据。
+也可以指定要检查哪些 snaps 的数据、或哪些用户的数据，或两者兼有。
+.sp
+若某个 snap 被包含在 check-snapshot 操作中，
+目前无法把它的系统数据和配置数据排除在检查之外。
+该限制将来可能会取消。
+.sp
+\fB用法\fP: snap [OPTIONS] check-snapshot [check-snapshot-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-users\fR\fP
+只检查指定用户（逗号分隔）的数据（默认为所有用户）
+.SS "component"
+显示 snap 组件的详细信息
+.sp
+\fIcomponent\fP 命令显示 snap 组件的详细信息。
+.sp
+必须指定恰好一个 snap 及其一个或多个组件，形式为
+<snap>+<component>+[<component>...]。
+.sp
+\fB用法\fP: snap [OPTIONS] component [component-OPTIONS]
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+.TP
+\fB\fB\-\-no-wait\fR\fP
+.SS "components"
+列出已安装 snaps 的可用组件和已安装组件
+.sp
+\fIcomponents\fP 命令显示当前已安装的这组 snaps 中已安装和可用的组件摘要。
+.sp
+可以把 snap 名称作为位置参数提供，以查询特定已安装 snap 的组件。
+.SS "connect"
+把 plug 连接到 slot
+.sp
+\fIconnect\fP 命令把 plug 连接到 slot。
+可以用以下方式调用：
+.sp
+$ snap connect <snap>:<plug> <snap>:<slot>
+.sp
+把给定的 plug 连接到给定的 slot。
+.sp
+$ snap connect <snap>:<plug> <snap>
+.sp
+把特定的 plug 连接到给定 snap 中唯一一个与所连接接口匹配的 slot。
+若存在多个可能的 slot，该命令失败。
+.sp
+$ snap connect <snap>:<plug>
+.sp
+把给定的 plug 连接到 core snap 中名称与该 plug 名称匹配的 slot。
+.sp
+\fB用法\fP: snap [OPTIONS] connect [connect-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.SS "connections"
+列出接口连接
+.sp
+\fIconnections\fP 命令列出系统中 plugs 与 slots 之间的连接。
+.sp
+除非提供 <snap>，否则列出的是系统中所有 snaps 的已连接 plugs 和 slots。
+在此模式下，可传入 --all 以同时列出未连接的 plugs 和 slots。
+.sp
+$ snap connections <snap>
+.sp
+列出指定 snap 的已连接和未连接的 plugs 与 slots。
+.sp
+\fB用法\fP: snap [OPTIONS] connections [connections-OPTIONS]
+.TP
+\fB\fB\-\-all\fR\fP
+显示已连接和未连接的 plugs 与 slots
+.SS "create-cohort"
+为一组 snaps 创建 cohort 密钥
+.sp
+\fIcreate-cohort\fP 命令为给定的一组 snaps 创建一组 cohort 密钥。
+.sp
+cohort 是某个 snap 的「频道映射」在某一时刻的视图或快照，
+在其它约束条件（如频道或架构）给定的情况下固定该 snap 的修订号集合。
+cohort 随后由一个不透明的、每个 snap 各自不同的密钥标识，该密钥在各系统之间通用。
+使用给定 cohort 密钥对该 snap 进行安装或刷新时，
+会使用固定的修订号，最长可达 90 天；
+此后在同一个 cohort 密钥下会固定一组新的修订号，并开始新的 90 天窗口。
+.SS "debug"
+运行调试命令
+.sp
+.sp
+debug 命令包含一组额外的子命令。
+.sp
+调试命令可能随时被移除，在非开发系统上可能无法使用。
+.SS "debug api"
+对 snapd API 执行原始查询
+.sp
+对 snapd API 执行原始查询。复杂输入可从标准输入读取，输出打印到标准输出。
+参见下面的示例：
+.sp
+列出所有 snaps：
+$ snap debug api /v2/snaps
+.sp
+查找名为 foo 的 snaps：
+$ snap debug api '/v2/find?name=foo'
+.sp
+请求刷新 snap \&'some-snap\&'：
+$ echo '{"action": "refresh"}' | snap debug api -X POST \\
+      -H 'Content-Type: application/json' /v2/snaps/some-snap
+.sp
+向 UID 12345 的会话代理发送请求：
+$ snap debug api --session-agent-uid=12345 /v1/session-info
+.sp
+\fB用法\fP: snap [OPTIONS] debug api [api-OPTIONS]
+.TP
+\fB\fB\-\-snap-socket\fR\fP
+使用 snap 访问套接字
+.TP
+\fB\fB\-\-session-agent-uid\fR\fP
+与给定 UID 的会话代理通信
+.TP
+\fB\fB\-\-disable-auth\fR\fP
+禁用来自 auth.json 的授权
+.TP
+\fB\fB\-H\fR, \fB\-\-header\fR\fP
+设置请求头（可多次使用），头的种类和值以 \&': \&' 分隔
+.TP
+\fB\fB\-X\fR, \fB\-\-request\fR\fP
+使用的 HTTP 方法（默认为 GET）
+.TP
+\fB\fB\-\-fail\fR\fP
+请求出错时失败
+.SS "debug confinement"
+打印系统所处的限制模式
+.sp
+\fIconfinement\fP 命令打印系统所处的限制模式（strict、partial 或 none）。
+.SS "debug connectivity"
+检查网络连通状态
+.sp
+\fIconnectivity\fP 命令检查 snapd 的网络连通性。
+.SS "debug device-cgroup"
+显示 snap 的设备 cgroup 中允许的设备
+.sp
+\fIdevice-cgroup\fP 命令显示某个 snap 的设备 cgroup 中目前允许的设备。
+在 cgroup v1 上，该命令读取 devices.list 文件；
+在 cgroup v2 上，该命令读取 BPF 设备哈希映射。
+.sp
+该命令需要 root 权限。
+.SS "debug execution"
+获取 snap 工具链命令在执行方面的信息
+.sp
+显示 snap 工具链执行方面的调试信息，例如重新执行、工具位置等。
+.SS "debug execution apparmor"
+显示 apparmor
+.SS "debug execution internal-tool"
+显示内部工具执行信息
+.SS "debug execution snap"
+显示 snap 执行信息
+.SS "debug features"
+获取完整的功能标签列表
+.sp
+显示 json 输出，其中包含 snapd 和 snap 中所有功能标签的完整列表。
+功能标签是一组数据，描述 snapd 内部的重要代码路径，
+包括任务、变更、接口、端点、snap 命令以及 ensure 辅助函数。
+.SS "debug lsm"
+（内部）获取 LSM 的状态信息
+.sp
+（内部）获取 LSM 的状态信息
+.SS "debug migrate-home"
+把 snaps 的目录迁移到 ~/Snap。
+.sp
+把 snaps 的目录迁移到 ~/Snap。
+.sp
+\fB用法\fP: snap [OPTIONS] debug migrate-home [migrate-home-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+.SS "debug mount-namespace"
+调试和检查 snap 的挂载命名空间
+.sp
+debug mount-namespace 命令不带任何标志调用时，显示给定 snap 的挂载命名空间信息。
+用 --shell 可在该挂载命名空间内启动 shell 或运行命令。
+用 --discard 可丢弃某个 snap 的挂载命名空间（如果存在）。
+.sp
+该命令可能需要 root 权限。
+.sp
+\fB用法\fP: snap [OPTIONS] debug mount-namespace [mount-namespace-OPTIONS]
+.TP
+\fB\fB\-\-shell\fR\fP
+在挂载命名空间内打开 shell 或执行命令
+.TP
+\fB\fB\-\-discard\fR\fP
+丢弃挂载命名空间
+.SS "debug paths"
+打印系统路径
+.sp
+\fIpaths\fP 命令打印 snapd 检测到并使用的路径列表。
+.SS "debug refresh-app-awareness"
+（内部）列出 refresh-app-awareness 的详细信息
+.sp
+（内部）列出 refresh-app-awareness 的详细信息
+.sp
+\fB用法\fP: snap [OPTIONS] debug refresh-app-awareness [refresh-app-awareness-OPTIONS]
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+.SS "debug sandbox-features"
+打印系统上可用的沙箱功能
+.sp
+sandbox 命令打印描述 snapd 在给定系统上所用的各个沙箱组件之功能的标签。
+.sp
+\fB用法\fP: snap [OPTIONS] debug sandbox-features [sandbox-features-OPTIONS]
+.TP
+\fB\fB\-\-required\fR\fP
+确保给定的 backend:feature 可用
+.SS "debug seeding"
+获取 seeding 和 preseeding 的详细信息
+.sp
+获取 seeding 和 preseeding 的详细信息
+.sp
+\fB用法\fP: snap [OPTIONS] debug seeding [seeding-OPTIONS]
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+.SS "debug snap-downloads-cache"
+显示本地 snaps 下载缓存的统计信息
+.sp
+显示本地 snap 下载缓存的统计信息。
+.sp
+\fB用法\fP: snap [OPTIONS] debug snap-downloads-cache [snap-downloads-cache-OPTIONS]
+.TP
+\fB\fB\-\-cache\fR\fP
+缓存目录，若与默认位置不同
+.TP
+\fB\fB\-\-max-items\fR\fP
+缓存中不同条目的最大数量，若与默认值不同
+.TP
+\fB\fB\-\-all\fR\fP
+列出所有条目
+.TP
+\fB\fB\-\-max-size-bytes\fR\fP
+所有剩余缓存条目的最大大小
+.TP
+\fB\fB\-\-max-age\fR\fP
+条目的最大存活时间
+.SS "debug stacktraces"
+获取所有 snapd goroutine 的调用栈
+.sp
+获取所有 snapd goroutine 的调用栈。
+.SS "debug state"
+检查 snapd 状态文件。
+.sp
+检查 snapd 状态文件，绕过 snapd API。
+.sp
+\fB用法\fP: snap [OPTIONS] debug state [state-OPTIONS]
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示最长 60 天的相对时间，之后显示 YYYY-MM-DD。
+.TP
+\fB\fB\-\-changes\fR\fP
+列出所有变更
+.TP
+\fB\fB\-\-task\fR\fP
+要检查的任务 ID
+.TP
+\fB\fB\-\-change\fR\fP
+要检查的变更 ID
+.TP
+\fB\fB\-\-check\fR\fP
+检查变更的一致性
+.TP
+\fB\fB\-\-connections\fR\fP
+列出所有连接
+.TP
+\fB\fB\-\-connection\fR\fP
+显示匹配连接的详细信息（snap 或 snap:plug,snap:slot 或 snap:plug-or-slot
+.TP
+\fB\fB\-\-is-seeded\fR\fP
+输出 seeding 状态（true 或 false）
+.TP
+\fB\fB\-\-dot\fR\fP
+Dot（graphviz）输出
+.TP
+\fB\fB\-\-no-hold\fR\fP
+在变更输出中省略处于 \&'Hold\&' 状态的任务
+.SS "debug timings"
+获取某个变更中各任务的耗时
+.sp
+\fItimings\fP 命令显示每个任务运行所耗时间的详细信息。
+.sp
+\fB用法\fP: snap [OPTIONS] debug timings [timings-OPTIONS]
+.TP
+\fB\fB\-\-last\fR\fP
+选择给定类型的最后一次变更（install、refresh、remove、try、auto-refresh 等）。
+类型末尾的问号表示若未找到该类型的变更，则不做任何事（而不是返回错误）。
+注意问号可能需要从 shell 中转义保护。
+.TP
+\fB\fB\-\-ensure\fR\fP
+显示与给定 Ensure 活动（auto-refresh、become-operational、refresh-catalogs、refresh-hints、seed 之一）相关的变更耗时
+.TP
+\fB\fB\-\-all\fR\fP
+显示给定 Ensure 或启动活动的所有执行耗时，而不只是最近一次
+.TP
+\fB\fB\-\-startup\fR\fP
+显示给定子系统（load-state、ifacemgr 之一）启动的耗时
+.TP
+\fB\fB\-\-verbose\fR\fP
+显示更多信息
+.SS "debug validate-seed"
+校验 snap seed
+.sp
+校验位于包含 seed.yaml 文件的目录中的 snap seed 是否正确。
+.SS "disable"
+在系统中禁用某个 snap
+.sp
+\fIdisable\fP 命令禁用某个 snap。该 snap 的二进制文件和服务将不再可用，
+但所有数据仍然保留，且可以轻易重新启用该 snap。
+.sp
+\fB用法\fP: snap [OPTIONS] disable [disable-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.SS "disconnect"
+断开 plug 与 slot 的连接
+.sp
+\fIdisconnect\fP 命令断开 plug 与 slot 的连接。
+可以用以下方式调用：
+.sp
+$ snap disconnect <snap>:<plug> <snap>:<slot>
+.sp
+断开特定的 plug 与特定的 slot。
+.sp
+$ snap disconnect <snap>:<slot or plug>
+.sp
+断开与给定 plug 或 slot 相连的所有内容。
+对 core snap 可以省略 snap 名称。
+.sp
+当一个自动连接被手动断开时，其断开状态在 snap 刷新后仍被保留。
+可给 disconnect 命令加上 --forget 标志来重置该行为，
+从而在 snap 刷新后重新启用自动重连。
+.sp
+\fB用法\fP: snap [OPTIONS] disconnect [disconnect-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-forget\fR\fP
+忘记关于给定连接的已记录状态。
+.SS "download"
+下载给定的 snap
+.sp
+\fIdownload\fP 命令把给定的 snap、组件及其配套断言下载到当前目录，
+文件扩展名分别为 .snap、.comp 和 .assert。
+.sp
+\fB用法\fP: snap [OPTIONS] download [download-OPTIONS]
+.TP
+\fB\fB\-\-channel\fR\fP
+使用此频道而不是 stable
+.TP
+\fB\fB\-\-edge\fR\fP
+从 edge 频道安装
+.TP
+\fB\fB\-\-beta\fR\fP
+从 beta 频道安装
+.TP
+\fB\fB\-\-candidate\fR\fP
+从 candidate 频道安装
+.TP
+\fB\fB\-\-stable\fR\fP
+从 stable 频道安装
+.TP
+\fB\fB\-\-revision\fR\fP
+下载某个 snap 的给定修订版。下载组件时，下载与给定 snap 修订版关联的组件。
+.TP
+\fB\fB\-\-basename\fR\fP
+用该基本名作为 snap、组件和断言文件的文件名（默认为 <snap>_<revision>）
+.TP
+\fB\fB\-\-target-directory\fR\fP
+下载到该目录（默认为当前目录）
+.TP
+\fB\fB\-\-only-components\fR\fP
+只下载给定组件，不下载 snap
+.TP
+\fB\fB\-\-cohort\fR\fP
+从给定 cohort 下载
+.SS "enable"
+在系统中启用某个 snap
+.sp
+\fIenable\fP 命令启用此前被禁用的 snap。
+.sp
+\fB用法\fP: snap [OPTIONS] enable [enable-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.SS "export-key"
+导出加密公钥
+.sp
+\fIexport-key\fP 命令导出一个公钥断言体，可供其它系统导入。
+.sp
+\fB用法\fP: snap [OPTIONS] export-key [export-key-OPTIONS]
+.TP
+\fB\fB\-\-account\fR\fP
+把公钥材料格式化为针对该 account-id 的 account-key 请求
+.SS "export-snapshot"
+导出快照
+.sp
+把快照导出到给定文件名。
+.SS "find"
+查找可安装的软件包
+.sp
+\fIfind\fP 命令向商店查询可用的软件包。
+.sp
+使用 --private 标志时（该标志要求用户已登录商店，
+参见 \&'snap help login\&'），改为搜索用户拥有开发者访问权的私有 snaps，
+无论是直接拥有还是通过商店的协作功能获得。
+.sp
+发布者名称后的绿色对勾（需支持和显示颜色与 Unicode）
+表示该发布者已通过验证。
+.sp
+\fB用法\fP: snap [OPTIONS] find [find-OPTIONS]
+.TP
+.sp
+\fB别名\fP: search
+.sp
+.TP
+\fB\fB\-\-private\fR\fP
+搜索私有 snaps。
+.TP
+\fB\fB\-\-narrow\fR\fP
+只搜索 “stable” 频道中的 snaps。
+.TP
+\fB\fB\-\-section\fR [\fI="show-all-sections-please"\fR] <default: \fI"no-section-specified"\fR>\fP
+把搜索限制到给定分区。
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+用少量颜色突出显示部分内容。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.SS "forget"
+删除快照
+.sp
+\fIforget\fP 命令删除一个快照。该操作无法撤销。
+.sp
+一个快照包含其中每个 snap 的用户数据、系统数据和配置数据的归档。
+.sp
+默认情况下，该命令忘记快照中的全部数据。
+也可以指定要忘记哪些 snaps 的数据。
+.sp
+\fB用法\fP: snap [OPTIONS] forget [forget-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.SS "get"
+打印配置项
+.sp
+\fIget\fP 命令打印给定 snap 的配置项。
+.sp
+    $ snap get snap-name username
+    frank
+.sp
+若提供了多个选项名，则返回相应的值：
+.sp
+    $ snap get snap-name username password
+    Key       Value
+    username  frank
+    password  ...
+.sp
+嵌套值可通过带点号的路径获取：
+.sp
+    $ snap get snap-name author.name
+    frank
+.sp
+\fB用法\fP: snap [OPTIONS] get [get-OPTIONS]
+.TP
+\fB\fB\-t\fR\fP
+严格类型，带 null 值和带引号的字符串
+.TP
+\fB\fB\-d\fR\fP
+即使只有一个键也总是返回文档
+.TP
+\fB\fB\-l\fR\fP
+即使只有一个键也总是返回列表
+.TP
+\fB\fB\-\-default\fR\fP
+找不到值时使用的严格类型默认值
+.TP
+\fB\fB\-\-with\fR \fI<param>=<constraint>\fR\fP
+用于过滤 confdb 查询的参数约束
+.TP
+\fB\fB\-\-wait-for\fR\fP
+等待 confdb 访问的最长时间（例如 10s）
+.SS "help"
+显示某个命令的帮助
+.sp
+\fIhelp\fP 命令显示 snap 命令的相关信息。
+.sp
+\fB用法\fP: snap [OPTIONS] help [help-OPTIONS]
+.TP
+\fB\fB\-\-all\fR\fP
+显示所有命令的简短摘要
+.SS "import-snapshot"
+导入快照
+.sp
+把导出的快照集导入系统。导入后的快照具有新的快照 ID，
+可用 restore 命令恢复。
+.sp
+\fB用法\fP: snap [OPTIONS] import-snapshot [import-snapshot-OPTIONS]
+.TP
+\fB\fB\-\-abs-time\fR\fP
+.SS "info"
+显示 snaps 的详细信息
+.sp
+\fIinfo\fP 命令显示 snaps 的详细信息。
+.sp
+snaps 可以按名称或按路径指定；
+名称会在商店和已安装的 snaps 中查找；
+路径可以指向 .snap 文件，也可以指向包含适合 \&'snap try\&' 的已解包 snap 的目录
+（例如 snapcraft 生成的 \&'prime\&' 目录）。
+.sp
+\fB用法\fP: snap [OPTIONS] info [info-OPTIONS]
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+用少量颜色突出显示部分内容。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示最长 60 天的相对时间，之后显示 YYYY-MM-DD。
+.TP
+\fB\fB\-\-verbose\fR\fP
+包含该 snap 的更多细节（展开的备注、base 等）
+.SS "install"
+在系统上安装 snaps
+.sp
+\fIinstall\fP 命令在系统上安装指定的 snaps。
+.sp
+若要安装同一个 snap 的多个实例，
+可在 snap 名称后附加下划线和唯一标识符（每个实例各一个）。
+.sp
+并行实例在安装时会隐式传入 --unaliased，以避免与已有安装冲突。
+该行为可以通过传入 --prefer 改变：
+--prefer 会优先启用给定 snap 的所有别名，
+与其它 snaps 冲突的别名中，自动别名将被禁用，手动别名将被删除。
+.sp
+不带其它选项时，snaps 安装后跟踪 stable 频道，
+并采用严格的安全限制。一个 snap 的所有可用频道都列在其 \&'snap info\&' 输出中。
+.sp
+使用 --revision 时，后续的刷新通常会取消该修订版覆盖，
+把 snap 带回其所跟踪频道的当前修订版。
+.sp
+用 --name 可在从 snap 文件安装时设置实例名称。
+.sp
+安装采用 classic 限制的 snaps 需要传入 --classic 显式确认。
+.sp
+\fB用法\fP: snap [OPTIONS] install [install-OPTIONS]
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+用少量颜色突出显示部分内容。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-channel\fR\fP
+使用此频道而不是 stable
+.TP
+\fB\fB\-\-edge\fR\fP
+从 edge 频道安装
+.TP
+\fB\fB\-\-beta\fR\fP
+从 beta 频道安装
+.TP
+\fB\fB\-\-candidate\fR\fP
+从 candidate 频道安装
+.TP
+\fB\fB\-\-stable\fR\fP
+从 stable 频道安装
+.TP
+\fB\fB\-\-devmode\fR\fP
+启用开发模式，对严格 snaps 放宽限制，或确认 devmode snap 的安装
+.TP
+\fB\fB\-\-jailmode\fR\fP
+把 snap 置于强制限制模式
+.TP
+\fB\fB\-\-classic\fR\fP
+确认安装使用 classic 限制的 snap
+.TP
+\fB\fB\-\-revision\fR\fP
+安装某个 snap 的给定修订版
+.TP
+\fB\fB\-\-dangerous\fR\fP
+即使给定 snap 文件没有预先确认的签名也安装，
+这意味着它未经过校验，可能有危险（--devmode 隐含此选项）
+.TP
+\fB\fB\-\-unaliased\fR\fP
+安装给定 snap，但不启用其自动别名
+.TP
+\fB\fB\-\-prefer\fR\fP
+优先启用给定 snap 的所有别名，而不是其它 snaps 的冲突别名
+.TP
+\fB\fB\-\-name\fR\fP
+以给定实例名称安装该 snap 文件
+.TP
+\fB\fB\-\-cohort\fR\fP
+把该 snap 安装到给定 cohort
+.TP
+\fB\fB\-\-ignore-validation\fR\fP
+忽略其它 snaps 的校验对安装的阻止
+.TP
+\fB\fB\-\-transaction\fR <default: \fI"per-snap"\fR>\fP
+每个 snap 使用一个事务，或所有指定 snaps 共用一个事务
+.TP
+\fB\fB\-\-quota-group\fR\fP
+安装时把该 snap 加入某个配额组
+.SS "interface"
+显示 snap 接口的详细信息
+.sp
+\fIinterface\fP 命令显示 snap 接口的详细信息。
+.sp
+若未提供接口名称，则显示至少有一个连接的接口名称列表；
+若提供 --all，则显示所有接口。
+.sp
+\fB用法\fP: snap [OPTIONS] interface [interface-OPTIONS]
+.TP
+\fB\fB\-\-attrs\fR\fP
+显示接口属性
+.TP
+\fB\fB\-\-all\fR\fP
+包含未使用的接口
+.SS "known"
+显示给定类型的已知断言
+.sp
+\fIknown\fP 命令显示给定类型的已知断言。
+若在断言类型之后提供了 header=value 对，
+则所显示的断言还必须具有与所给值匹配的指定头部。
+.sp
+\fB用法\fP: snap [OPTIONS] known [known-OPTIONS]
+.TP
+\fB\fB\-\-remote\fR\fP
+通过 snapd（若可能）向商店查询该断言
+.TP
+\fB\fB\-\-direct\fR\fP
+直接向商店查询该断言，不经由 snapd
+.SS "list"
+列出已安装的 snaps
+.sp
+\fIlist\fP 命令显示当前系统中已安装 snaps 的摘要。
+.sp
+发布者名称后的绿色对勾（需支持和显示颜色与 Unicode）
+表示该发布者已通过验证。
+.sp
+\fB用法\fP: snap [OPTIONS] list [list-OPTIONS]
+.TP
+\fB\fB\-\-all\fR\fP
+显示所有修订版
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+用少量颜色突出显示部分内容。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.SS "login"
+向 snapd 和商店认证
+.sp
+\fIlogin\fP 命令把用户向 snapd 和 snap 商店认证，
+并把凭据保存到 ~/.snap/auth.json 文件。
+此后与 snapd 的通信将使用这些凭据。
+.sp
+与 snapd 交互并不需要登录。但登录后可以免用 sudo 进行交互，
+并可使用一些面向开发者的功能，详见 find、install 和 refresh 命令的帮助。
+.sp
+可在 https://login.ubuntu.com 创建账号
+.SS "logout"
+从 snapd 和商店登出
+.sp
+\fIlogout\fP 命令把当前用户从 snapd 和商店登出。
+.SS "logs"
+获取服务的日志
+.sp
+\fIlogs\fP 命令获取给定服务的日志，并按时间顺序显示。
+.sp
+\fB用法\fP: snap [OPTIONS] logs [logs-OPTIONS]
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示最长 60 天的相对时间，之后显示 YYYY-MM-DD。
+.TP
+\fB\fB\-n\fR <default: \fI"10"\fR>\fP
+只显示给定行数，或显示 \&'all\&'。
+.TP
+\fB\fB\-f\fR\fP
+等待新行并边到边打印。
+.SS "model"
+获取本设备当前使用的 model
+.sp
+\fImodel\fP 命令返回本设备当前使用的 model 断言信息。
+.sp
+默认情况下，输出只包含 model 的关键标识信息，
+但可以扩展为包含断言的所有非 meta 头部。
+.sp
+详细输出以结构化的、类似 yaml 的格式呈现。
+.sp
+同样，也可以用当前使用的 serial 断言代替 model 断言来输出。
+.sp
+\fB用法\fP: snap [OPTIONS] model [model-OPTIONS]
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示最长 60 天的相对时间，之后显示 YYYY-MM-DD。
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+用少量颜色突出显示部分内容。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.TP
+\fB\fB\-\-serial\fR\fP
+打印 serial 断言而不是 model 断言。
+.TP
+\fB\fB\-\-verbose\fR\fP
+打印断言的所有具体字段。
+.TP
+\fB\fB\-\-assertion\fR\fP
+打印原始断言。
+.SS "okay"
+确认警告
+.sp
+\fIokay\fP 命令确认 \&'snap warnings\&' 列出的警告。
+.sp
+确认后，警告不会再次出现，除非它再次发生且已经过了足够长的时间。
+.SS "pack"
+把给定目录打包为 snap
+.sp
+\fIpack\fP 命令把给定的 snap-dir 打包为 snap，并把结果写入 target-dir。
+若省略 target-dir，结果写入当前目录。
+若 source-dir 和 target-dir 都省略，pack 命令打包当前目录。
+.sp
+snap 的默认文件名可以完全由其 snap.yaml 推导出来，
+但某些情况下由脚本提供文件名更简便。
+这时可给出 --filename 覆盖默认值。
+若该文件名不是绝对路径，则视为相对于 target-dir。
+.sp
+与 --check-skeleton 一起使用时，pack 只检查 snap-dir 是否含有有效的 snap 元数据，
+否则报错。
+snap 元数据文件中列出、但权限位有误的应用命令会导致报错。
+snap-dir 中缺失的命令会列在诊断消息中。
+.sp
+\fB用法\fP: snap [OPTIONS] pack [pack-OPTIONS]
+.TP
+\fB\fB\-\-check-skeleton\fR\fP
+只校验 snap-dir 的元数据
+.TP
+\fB\fB\-\-filename\fR\fP
+输出到该文件名
+.TP
+\fB\fB\-\-compression\fR\fP
+使用的压缩方式（例如 xz 或 lzo）
+.SS "prefer"
+启用某个 snap 的别名，并禁用冲突的别名
+.sp
+\fIprefer\fP 命令优先启用给定 snap 的所有别名，
+而不是其它 snaps 的冲突别名，后者将被禁用（手动别名则被删除）。
+.sp
+\fB用法\fP: snap [OPTIONS] prefer [prefer-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.SS "prepare-image"
+准备设备镜像
+.sp
+\fIprepare-image\fP 命令执行创建设备镜像所需的若干步骤。
+.sp
+对于 core 镜像，不直接调用它，而通常通过 ubuntu-image 调用。
+.sp
+准备 classic 镜像时支持 --classic 模式
+.sp
+\fB用法\fP: snap [OPTIONS] prepare-image [prepare-image-OPTIONS]
+.TP
+\fB\fB\-\-classic\fR\fP
+启用 classic 模式以准备 classic model 镜像
+.TP
+\fB\fB\-\-preseed\fR\fP
+预置（仅 UC20+）
+.TP
+\fB\fB\-\-preseed-sign-key\fR\fP
+用于签署 preseed 断言的密钥名称，否则使用默认密钥
+.TP
+\fB\fB\-\-apparmor-features-dir\fR\fP
+apparmor 内核特性目录的可选路径（仅 UC20+）
+.TP
+\fB\fB\-\-sysfs-overlay\fR\fP
+运行预置步骤时使用的可选 sysfs 覆盖层
+.TP
+\fB\fB\-\-arch\fR\fP
+当 model 未指定时，为 --classic 指定 snaps 的架构
+.TP
+\fB\fB\-\-channel\fR\fP
+使用的频道
+.TP
+\fB\fB\-\-snap\fR \fI<snap>[=<channel>]\fR\fP
+从商店或本地文件包含给定 snap，和/或指定给定 snap 跟踪的频道
+.TP
+\fB\fB\-\-comp\fR \fI<snap>+<comp>\fR\fP
+从商店或本地文件包含给定组件
+.TP
+\fB\fB\-\-revisions\fR\fP
+指定一个 seeds.manifest 文件，其中引用应安装的 snaps 的确切修订版
+.TP
+\fB\fB\-\-write-revisions\fR [\fI="./seed.manifest"\fR]\fP
+写入一个 manifest 文件，其中包含镜像所用确切 snap 修订版的引用。
+manifest 的路径是可选的。
+.TP
+\fB\fB\-\-validation\fR\fP
+控制是忽略还是强制执行校验。（默认：ignore）
+.TP
+\fB\fB\-\-allow-snapd-kernel-mismatch\fR\fP
+是否允许 snapd snap 与内核中 snapd 的版本不一致
+.TP
+\fB\fB\-\-assert\fR \fI<filename>\fR\fP
+包含来自本地文件的断言
+.SS "quota"
+显示一组 snaps 的配额组
+.sp
+\fIquota\fP 命令显示某个配额组的信息，
+包括其中所含的 snaps 集合和任何子组、
+其资源约束以及这些受约束资源的当前用量。
+.SS "quotas"
+显示配额组
+.sp
+\fIquotas\fP 命令显示所有配额组。
+.SS "reboot"
+重启进入选定的系统和模式
+.sp
+\fIreboot\fP 命令把系统重启进入所选恢复系统的特定模式。
+.sp
+不带系统标签也不带模式调用时，只触发常规重启。
+.sp
+不带标签调用时，"run" 模式使用当前系统；
+"recover"、"factory-reset" 和 "install" 模式使用默认的恢复系统。
+.sp
+注意 "run" 模式只对当前系统可用。
+.sp
+\fB用法\fP: snap [OPTIONS] reboot [reboot-OPTIONS]
+.TP
+\fB\fB\-\-run\fR\fP
+启动进入 run 模式
+.TP
+\fB\fB\-\-install\fR\fP
+启动进入 install 模式
+.TP
+\fB\fB\-\-recover\fR\fP
+启动进入 recover 模式
+.TP
+\fB\fB\-\-factory-reset\fR\fP
+启动进入 factory-reset 模式
+.SS "recovery"
+列出可用的恢复系统
+.sp
+\fIrecovery\fP 命令列出可用的恢复系统。
+.sp
+使用 --show-keys 时，显示可用于解锁加密分区的恢复密钥，
+前提是设备专用的自动解锁不起作用。
+.sp
+\fB用法\fP: snap [OPTIONS] recovery [recovery-OPTIONS]
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+用少量颜色突出显示部分内容。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.TP
+\fB\fB\-\-show-keys\fR\fP
+显示恢复密钥（若可用），用于解锁加密分区。
+.SS "refresh"
+刷新系统中的 snaps
+.sp
+\fIrefresh\fP 命令更新指定的 snaps；若未指定任何 snap，则更新系统中所有 snaps。
+.sp
+不带其它选项时，snaps 会被刷新到其所跟踪频道的当前修订版，
+并保留其限制选项。一个 snap 的所有可用频道都列在其 \&'snap info\&' 输出中。
+.sp
+使用 --revision 时，后续的刷新通常会取消该修订版覆盖。
+.sp
+Hold（--hold）用于推迟 snaps 的刷新更新：
+未指定 snaps 时推迟所有 snaps，指定 snaps 时推迟所指定的 snaps。
+.sp
+未指定 snaps 时，--hold 只对自动刷新有效，
+既不会阻止 \&'snap refresh\&' 的一般刷新请求，
+也不会阻止 \&'snap refresh target-snap\&' 的特定 snap 请求。
+.sp
+指定 snaps 时，--hold 对它们的自动刷新和
+来自 \&'snap refresh\&' 的一般刷新请求都有效。
+但来自 \&'snap refresh target-snap\&' 的特定 snap 请求仍不受阻止，会照常进行。
+.sp
+\fB用法\fP: snap [OPTIONS] refresh [refresh-OPTIONS]
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+用少量颜色突出显示部分内容。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示最长 60 天的相对时间，之后显示 YYYY-MM-DD。
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-channel\fR\fP
+使用此频道而不是 stable
+.TP
+\fB\fB\-\-edge\fR\fP
+从 edge 频道安装
+.TP
+\fB\fB\-\-beta\fR\fP
+从 beta 频道安装
+.TP
+\fB\fB\-\-candidate\fR\fP
+从 candidate 频道安装
+.TP
+\fB\fB\-\-stable\fR\fP
+从 stable 频道安装
+.TP
+\fB\fB\-\-devmode\fR\fP
+启用开发模式，对严格 snaps 放宽限制，或确认 devmode snap 的安装
+.TP
+\fB\fB\-\-jailmode\fR\fP
+把 snap 置于强制限制模式
+.TP
+\fB\fB\-\-classic\fR\fP
+确认安装使用 classic 限制的 snap
+.TP
+\fB\fB\-\-amend\fR\fP
+允许尝试刷新商店中不存在的 snap
+.TP
+\fB\fB\-\-revision\fR\fP
+刷新到给定修订版
+.TP
+\fB\fB\-\-cohort\fR\fP
+把该 snap 刷新到给定 cohort
+.TP
+\fB\fB\-\-leave-cohort\fR\fP
+把该 snap 刷新出其 cohort
+.TP
+\fB\fB\-\-list\fR\fP
+显示下次刷新会更新到的 snaps 的新版本
+.TP
+\fB\fB\-\-time\fR\fP
+显示自动刷新信息但不执行刷新
+.TP
+\fB\fB\-\-ignore-validation\fR\fP
+忽略其它 snaps 的校验对刷新的阻止
+.TP
+\fB\fB\-\-tracking\fR\fP
+显示所提供 snaps 的频道跟踪信息
+.TP
+\fB\fB\-\-transaction\fR <default: \fI"per-snap"\fR>\fP
+每个 snap 使用一个事务，或所有指定 snaps 共用一个事务
+.TP
+\fB\fB\-\-hold\fR [\fI="forever"\fR]\fP
+在指定时长内（未指定值则为永远）推迟刷新
+.TP
+\fB\fB\-\-unhold\fR\fP
+取消刷新推迟
+.SS "remodel"
+改造本设备
+.sp
+\fIremodel\fP 命令改变设备的 model 断言，
+或改为新的修订版，或改为全新的 model。
+.sp
+在此过程中，它会把隐含的变更应用到设备上：新的必需 snaps、新的内核或 gadget 等。
+.sp
+除非用 --snap 和 --assertion 选项以本地文件提供，
+否则 snaps 和断言都从商店下载。
+若使用这些选项，则应提供所有所需的 snaps 和断言的本地文件，否则改造将失败。
+.sp
+\fB用法\fP: snap [OPTIONS] remodel [remodel-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-snap\fR\fP
+使用一个或多个本地可用的 snaps。
+.TP
+\fB\fB\-\-assertion\fR\fP
+使用一个或多个本地可用的断言文件。
+.TP
+\fB\fB\-\-offline\fR\fP
+只使用预装的以及本地提供的 snaps 和断言。
+在本地提供任何 snaps 或断言即隐含 --offline。
+.SS "remove"
+从系统中删除 snaps
+.sp
+\fIremove\fP 命令从系统中删除指定的 snap 实例。
+.sp
+默认情况下，删除该 snap 的所有修订版，包括其数据和公共数据目录。
+传入 --revision 选项时，只删除指定的修订版。
+.sp
+除非禁用了自动快照，删除时会保存该 snap 全部数据的快照，
+之后可用 snap restore 进行恢复。
+--purge 选项可禁用自动创建快照。
+.sp
+\fB用法\fP: snap [OPTIONS] remove [remove-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-revision\fR\fP
+只删除给定修订版
+.TP
+\fB\fB\-\-purge\fR\fP
+删除该 snap，但不保存其数据的快照
+.TP
+\fB\fB\-\-terminate\fR\fP
+删除前终止与该 snap 关联的运行中进程
+.SS "remove-quota"
+删除配额组
+.sp
+\fIremove-quota\fP 命令删除给定的配额组。
+.sp
+目前只能删除不含子组的配额组。
+要删除含子组的配额组，必须先删除这些子组直到该组不再有子组，然后才能删除该组本身。
+.sp
+\fB用法\fP: snap [OPTIONS] remove-quota [remove-quota-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+.SS "report-issue"
+显示联系信息并可选择打开相关问题跟踪器
+.sp
+\fIreport-issue\fP 命令通过列出 snap 发布者提供的可用联系信息来帮助报告 snap 的问题，
+并可选择用用户的网页浏览器打开问题报告链接。
+.SS "restart"
+重启服务
+.sp
+\fIrestart\fP 命令重启给定的服务。
+.sp
+若给出 --reload 选项，则对每个带 reload 命令的服务执行 reload 而非 restart。
+.sp
+\fB用法\fP: snap [OPTIONS] restart [restart-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-system\fR\fP
+该操作只应影响系统服务。
+.TP
+\fB\fB\-\-user\fR\fP
+该操作只应影响当前用户的用户服务。
+.TP
+\fB\fB\-\-users\fR\fP
+若提供并设为 \&'all\&'，该操作应影响所有用户的服务。
+.TP
+\fB\fB\-\-reload\fR\fP
+若该服务有 reload 命令，则用它代替重启。
+.SS "restore"
+恢复快照
+.sp
+\fIrestore\fP 命令用指定快照中相应的数据，
+替换所含 snaps 当前的用户数据、系统数据和配置数据。
+.sp
+默认情况下，该命令恢复快照中的全部数据。
+也可以指定要恢复哪些 snaps 的数据、或哪些用户的数据，或两者兼有。
+.sp
+若某个 snap 被包含在恢复操作中，
+目前无法把它的系统数据和配置数据排除在恢复之外。
+该限制将来可能会取消。
+.sp
+\fB用法\fP: snap [OPTIONS] restore [restore-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-users\fR\fP
+只恢复指定用户（逗号分隔）的数据（默认为所有用户）
+.SS "revert"
+把给定 snap 恢复到之前的状态
+.sp
+\fIrevert\fP 命令把给定 snap 恢复到最近一次刷新之前的状态。
+这会重新启用之前的 snap 修订版，
+并使用与该修订版关联的原有数据，
+丢弃最近那个修订版所做的数据更改。
+作为例外，snap 明确选择在修订版之间共享的数据不受该恢复过程影响。
+.sp
+\fB用法\fP: snap [OPTIONS] revert [revert-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-devmode\fR\fP
+启用开发模式，对严格 snaps 放宽限制，或确认 devmode snap 的安装
+.TP
+\fB\fB\-\-jailmode\fR\fP
+把 snap 置于强制限制模式
+.TP
+\fB\fB\-\-classic\fR\fP
+确认安装使用 classic 限制的 snap
+.TP
+\fB\fB\-\-revision\fR\fP
+恢复到给定修订版
+.SS "run"
+运行给定的 snap 命令
+.sp
+\fIrun\fP 命令以正确的限制和环境执行给定的 snap 命令。
+.sp
+\fB用法\fP: snap [OPTIONS] run [run-OPTIONS]
+.TP
+\fB\fB\-\-shell\fR\fP
+运行 shell 而不是该命令（便于调试）
+.TP
+\fB\fB\-\-debug-log\fR\fP
+在 snap 启动的早期阶段启用调试日志
+.TP
+\fB\fB\-\-strace\fR [\fI="with-strace"\fR] <default: \fI"no-strace"\fR>\fP
+在 strace 下运行该命令（便于调试）。这里也可以指定额外的 strace 选项。
+把 --raw 传给 strace 的早期 snap 辅助工具。
+.TP
+\fB\fB\-\-gdbserver\fR [\fI=":0"\fR] <default: \fI"no-gdbserver"\fR>\fP
+用 gdbserver 运行该命令
+.TP
+\fB\fB\-\-trace-exec\fR\fP
+显示 exec 调用的耗时数据
+.SS "save"
+保存当前数据的快照
+.sp
+\fIsave\fP 命令为给定 snaps 创建当前用户数据、系统数据和配置数据的快照。
+.sp
+默认情况下，该命令保存所有 snaps 对所有用户的数据。
+也可以指定要保存哪些 snaps 的数据、或哪些用户的数据，或两者兼有。
+.sp
+若某个 snap 被包含在保存操作中，
+目前无法把它的系统数据和配置数据排除在快照之外。
+该限制将来可能会取消。
+.sp
+\fB用法\fP: snap [OPTIONS] save [save-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示简短的相对时间。
+.TP
+\fB\fB\-\-users\fR\fP
+只快照指定用户（逗号分隔）的数据（默认为所有用户）
+.SS "saved"
+列出当前存储的快照
+.sp
+\fIsaved\fP 命令显示此前用 \&'save\&' 命令创建的快照列表。
+.sp
+\fB用法\fP: snap [OPTIONS] saved [saved-OPTIONS]
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示简短的相对时间。
+.TP
+\fB\fB\-\-id\fR\fP
+只显示某个特定快照。
+.SS "services"
+查询服务状态
+.sp
+\fIservices\fP 命令列出所指定服务的信息，
+或当前已安装的所有 snaps 中的服务信息。
+.sp
+以 root 用户执行时，任何用户服务的 \&'Startup\&' 列显示其是否全局启用
+（即 systemctl is-enabled）。
+要查看 root 用户自身的用户服务的实际 \&'Startup\&'|\&'Current\&' 状态，
+可提供 --user。
+.sp
+以非 root 用户执行时，用户服务的 \&'Startup\&'|\&'Current\&' 状态
+是调用者用户的当前状态。
+要查看用户服务的全局启用状态，可提供 --global。
+.sp
+\fB用法\fP: snap [OPTIONS] services [services-OPTIONS]
+.TP
+\fB\fB\-g\fR, \fB\-\-global\fR\fP
+显示用户服务的全局启用状态，而不是当前用户的状态。
+.TP
+\fB\fB\-u\fR, \fB\-\-user\fR\fP
+显示用户服务的当前状态，而不是全局启用状态。
+.SS "set"
+更改配置项
+.sp
+\fIset\fP 命令按要求更改所给的配置项。
+.sp
+    $ snap set snap-name username=frank password=$PASSWORD
+.sp
+所有配置更改一次性持久化，并且只在该 snap 的配置钩子成功返回后才生效。
+.sp
+嵌套值可通过带点号的路径修改：
+.sp
+    $ snap set snap-name author.name=frank
+.sp
+配置项可用感叹号取消设置：
+    $ snap set snap-name author!
+.sp
+\fB用法\fP: snap [OPTIONS] set [set-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-t\fR\fP
+把值严格解析为 JSON 文档
+.TP
+\fB\fB\-s\fR\fP
+把值解析为字符串
+.TP
+\fB\fB\-\-wait-for\fR\fP
+等待 confdb 访问的最长时间（例如 10s）
+.SS "set-quota"
+创建或更新配额组。
+.sp
+\fIset-quota\fP 命令用指定的一组 snaps 更新或创建配额组。
+.sp
+配额组对其所含的 snaps 或 snap 服务设置资源限制。
+一个 snap 最多只能属于一个配额组，但配额组可以嵌套。
+嵌套的配额组受如下限制：子组中各项现有配额的总和，
+不能超过这些嵌套组所属父组的配额。
+.sp
+所提供的所有 snaps 都被追加到该组；
+要把某个 snap 从配额组中移除，必须用 remove-quota 删除整个组再重新创建，且不包含该 snap。
+要从配额组中移除某个子组，必须直接用 remove-quota 命令删除该子组。
+.sp
+若要给各个服务设置限制，可以把一个或多个服务放入某个子组。
+每个服务所属的 snap 必须属于该子组的父组。
+这些子组具有与嵌套组相同的限制，
+即其资源用量的总和不能超过为父组设置的资源限制。
+含服务的子组不能设置自己的 journal 配额，
+而是自动继承其父配额组可能具有的 journal 配额。
+.sp
+配额组的内存上限可以提高但不能降低。
+要降低配额组的内存上限，必须用 remove-quota 命令删除整个组，
+再以更低的限制重新创建。
+提高配额组的内存上限不会重启与该组中 snaps 关联的任何服务。
+.sp
+配额组的 CPU 上限在设置之后既可以提高也可以降低。
+CPU 上限可写成一个百分比，表示允许该配额组使用总体 CPU 资源的某个百分比。
+设为 50% 表示允许该配额组使用允许的 CPU 集中所有 CPU 核心的至多 50%。
+把该百分比设为 2x100% 表示允许该配额组在两个 CPU 核心上各使用至多 100%。
+.sp
+配额组的 CPU 集上限可以修改，以加入新的 CPU，或从已设置的配额中移除现有的 CPU。
+.sp
+配额组的线程上限可以提高但不能降低。
+要降低配额组的线程上限，必须用 remove-quota 命令删除整个组，
+再以更低的限制重新创建。
+.sp
+journal 上限在设置到某个组之后可以提高也可以降低。
+设置 journal 上限会使组中的 snaps 进入同一个 journal 命名空间，
+这会影响 log 命令的行为。
+.sp
+可以在已有配额组上设置新的配额，
+但若不删除并重新创建整个组，就无法从配额组中移除已有配额。
+.sp
+向配额组加入新的 snaps，会导致该 snap 中所有未禁用的服务被重启。
+.sp
+已有的子组不能从一个父组移到另一个父组。
+.sp
+\fB用法\fP: snap [OPTIONS] set-quota [set-quota-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-memory\fR [\fI=\fR]\fP
+内存配额，格式为 <number><unit>（例如 64MB、1GB）
+.TP
+\fB\fB\-\-cpu\fR [\fI=\fR]\fP
+CPU 配额，格式为 <percentage>% 或 <count>x<percentage>%（例如 50%、2x100%）
+.TP
+\fB\fB\-\-cpu-set\fR [\fI=\fR]\fP
+CPU 集配额，格式为逗号分隔的 CPU 核心索引列表（例如 0,1,3）
+.TP
+\fB\fB\-\-threads\fR [\fI=\fR]\fP
+线程配额，为正整数（例如 512）
+.TP
+\fB\fB\-\-journal-size\fR [\fI=\fR]\fP
+journal 大小配额，格式为 <number><unit>（例如 16MB）
+.TP
+\fB\fB\-\-journal-rate-limit\fR [\fI=\fR]\fP
+journal 速率上限，格式为 <消息条数>/<时间段>（例如 100/1s、1000/1m）
+.TP
+\fB\fB\-\-parent\fR [\fI=\fR]\fP
+父配额组
+.SS "sign"
+签署断言
+.sp
+\fIsign\fP 命令用指定的密钥签署断言，
+输入的头部取自通过标准输入提供的 JSON 映射。
+断言的主体可通过 "body" 伪头部指定。
+.sp
+\fB用法\fP: snap [OPTIONS] sign [sign-OPTIONS]
+.TP
+\fB\fB\-k\fR <default: \fI"default"\fR>\fP
+使用的密钥名称，否则使用默认密钥
+.TP
+\fB\fB\-\-chain\fR\fP
+追加必要的账号和账号密钥断言，使任何设备都能校验已签署的断言。
+.TP
+\fB\fB\-\-update-timestamp\fR\fP
+把输出的 "timestamp" 头部更新为当前时间
+.SS "start"
+启动服务
+.sp
+\fIstart\fP 命令启动给定服务，并可选择启用它们。
+.sp
+\fB用法\fP: snap [OPTIONS] start [start-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-system\fR\fP
+该操作只应影响系统服务。
+.TP
+\fB\fB\-\-user\fR\fP
+该操作只应影响当前用户的用户服务。
+.TP
+\fB\fB\-\-users\fR\fP
+若提供并设为 \&'all\&'，该操作应影响所有用户的服务。
+.TP
+\fB\fB\-\-enable\fR\fP
+除了现在启动该服务，还安排它在开机时启动。
+.SS "stop"
+停止服务
+.sp
+\fIstop\fP 命令停止给定服务，并可选择禁用它们。
+.sp
+\fB用法\fP: snap [OPTIONS] stop [stop-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-system\fR\fP
+该操作只应影响系统服务。
+.TP
+\fB\fB\-\-user\fR\fP
+该操作只应影响当前用户的用户服务。
+.TP
+\fB\fB\-\-users\fR\fP
+若提供并设为 \&'all\&'，该操作应影响所有用户的服务。
+.TP
+\fB\fB\-\-disable\fR\fP
+除了现在停止该服务，还安排它不再在开机时启动。
+.SS "switch"
+把 snap 切换到其它频道
+.sp
+\fIswitch\fP 命令把给定 snap 切换到其它频道，而不执行刷新。
+一个 snap 的所有可用频道都列在其 \&'snap info\&' 输出中。
+.sp
+\fB用法\fP: snap [OPTIONS] switch [switch-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-channel\fR\fP
+使用此频道而不是 stable
+.TP
+\fB\fB\-\-edge\fR\fP
+从 edge 频道安装
+.TP
+\fB\fB\-\-beta\fR\fP
+从 beta 频道安装
+.TP
+\fB\fB\-\-candidate\fR\fP
+从 candidate 频道安装
+.TP
+\fB\fB\-\-stable\fR\fP
+从 stable 频道安装
+.TP
+\fB\fB\-\-cohort\fR\fP
+把该 snap 切换到给定 cohort
+.TP
+\fB\fB\-\-leave-cohort\fR\fP
+把该 snap 切换出其 cohort
+.SS "tasks"
+列出某个变更的任务
+.sp
+\fItasks\fP 命令显示与某个变更关联的任务摘要。
+.sp
+\fB用法\fP: snap [OPTIONS] tasks [tasks-OPTIONS]
+.TP
+.sp
+\fB别名\fP: change
+.sp
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示最长 60 天的相对时间，之后显示 YYYY-MM-DD。
+.TP
+\fB\fB\-\-last\fR\fP
+选择给定类型的最后一次变更（install、refresh、remove、try、auto-refresh 等）。
+类型末尾的问号表示若未找到该类型的变更，则不做任何事（而不是返回错误）。
+注意问号可能需要从 shell 中转义保护。
+.TP
+\fB\fB\-\-format\fR <default: \fI"text"\fR>\fP
+输出格式
+.SS "try"
+在系统中测试未打包的 snap
+.sp
+\fItry\fP 命令把未打包的 snap 安装到系统中以供测试。
+即使安装之后，仍会继续使用未打包的 snap 内容，
+因此其中非元数据的改动会立即生效。
+snap.yaml 中所做的元数据改动则需要重新安装才会生效。
+.sp
+若省略 snap-dir 参数，try 命令会尝试推断它：
+若相对当前工作目录能找到 snapcraft.yaml 文件和 prime 目录，
+或能找到 meta/snap.yaml 文件。
+.sp
+\fB用法\fP: snap [OPTIONS] try [try-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-devmode\fR\fP
+启用开发模式，对严格 snaps 放宽限制，或确认 devmode snap 的安装
+.TP
+\fB\fB\-\-jailmode\fR\fP
+把 snap 置于强制限制模式
+.TP
+\fB\fB\-\-classic\fR\fP
+确认安装使用 classic 限制的 snap
+.SS "unalias"
+删除手动别名，或某个 snap 的全部别名
+.sp
+\fIunalias\fP 命令在所给参数是手动别名时删除该别名；
+若参数是 snap 名称，则禁用该 snap 的所有别名，包括手动别名。
+.sp
+\fB用法\fP: snap [OPTIONS] unalias [unalias-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.SS "unset"
+删除配置项
+.sp
+\fIunset\fP 命令按要求删除所给的配置项。
+.sp
+	$ snap unset snap-name name address
+.sp
+所有配置更改一次性持久化，并且只在该 snap 的配置钩子成功返回后才生效。
+.sp
+嵌套值可通过带点号的路径删除：
+.sp
+	$ snap unset snap-name user.name
+.sp
+\fB用法\fP: snap [OPTIONS] unset [unset-OPTIONS]
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.TP
+\fB\fB\-\-wait-for\fR\fP
+等待 confdb 访问的最长时间（例如 10s）
+.SS "validate"
+列出或应用校验集
+.sp
+\fIvalidate\fP 命令列出或应用校验集，
+校验集说明哪些 snaps 必须或允许一起安装，并可选择限定为固定修订版。
+.sp
+校验集可以处于监控模式，此时其约束不被强制执行；
+也可以处于强制模式，此时 snapd 不允许会导致 snaps 违反该校验集约束的操作。
+.sp
+\fB用法\fP: snap [OPTIONS] validate [validate-OPTIONS]
+.TP
+\fB\fB\-\-monitor\fR\fP
+监控给定的校验集
+.TP
+\fB\fB\-\-enforce\fR\fP
+强制执行给定的校验集
+.TP
+\fB\fB\-\-forget\fR\fP
+忘记给定的校验集
+.TP
+\fB\fB\-\-refresh\fR\fP
+刷新或安装 snaps 以满足已强制执行的校验集
+.TP
+\fB\fB\-\-color\fR <default: \fI"auto"\fR>\fP
+用少量颜色突出显示部分内容。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.TP
+\fB\fB\-\-no-wait\fR\fP
+不等待操作完成，只打印变更 ID。
+.SS "version"
+显示版本详情
+.sp
+\fIversion\fP 命令显示正在运行的客户端、服务端和操作系统的版本。
+.sp
+\fB用法\fP: snap [OPTIONS] version [version-OPTIONS]
+.TP
+\fB\fB\-\-verbose\fR\fP
+显示详细输出
+.SS "wait"
+等待配置生效
+.sp
+\fIwait\fP 命令等待直到某个配置变为真。
+.SS "warnings"
+列出警告
+.sp
+\fIwarnings\fP 命令列出已向系统报告的警告。
+.sp
+用 \&'snap warnings\&' 列出警告后，可用 \&'snap okay\&' 让它们不再显示。
+以这种方式静音的警告不会再次列出，
+除非它再次发生，_并且_ 已经过了冷却时间。
+.sp
+警告会自动过期，过期后即被遗忘。
+.sp
+\fB用法\fP: snap [OPTIONS] warnings [warnings-OPTIONS]
+.TP
+\fB\fB\-\-abs-time\fR\fP
+显示绝对时间（RFC 3339 格式）。否则显示最长 60 天的相对时间，之后显示 YYYY-MM-DD。
+.TP
+\fB\fB\-\-unicode\fR <default: \fI"auto"\fR>\fP
+使用少量 Unicode 字符以提高可读性。
+.TP
+\fB\fB\-\-all\fR\fP
+显示所有警告
+.TP
+\fB\fB\-\-verbose\fR\fP
+显示更多信息
+.SS "watch"
+观察进行中的变更
+.sp
+\fIwatch\fP 命令等待给定的 change-id 完成，并显示进度（若有）。
+.sp
+\fB用法\fP: snap [OPTIONS] watch [watch-OPTIONS]
+.TP
+\fB\fB\-\-last\fR\fP
+选择给定类型的最后一次变更（install、refresh、remove、try、auto-refresh 等）。
+类型末尾的问号表示若未找到该类型的变更，则不做任何事（而不是返回错误）。
+注意问号可能需要从 shell 中转义保护。
+.SS "whoami"
+显示登录所用的电子邮件地址
+.sp
+\fIwhoami\fP 命令显示当前用户登录所用的电子邮件地址。
+.SH "注意"
+.IP " 1. " 4
+在线文档
+.RS 4
+\%https://docs.snapcraft.io
+.RE
+.SH "缺陷"
+.sp
+请通过 \fI\%https://bugs.launchpad.net/snapd/+filebug\fP 报告所有缺陷
