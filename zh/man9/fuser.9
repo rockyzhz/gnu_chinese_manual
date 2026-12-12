@@ -1,0 +1,414 @@
+.ll 140
+.TH "fuser" "9" "2022-11-02" "psmisc" "用户命令"
+.\"
+.\" Copyright 1993-2005 Werner Almesberger
+.\"           2005-2023 Craig Small
+.\" This program is free software; you can redistribute it and/or modify
+.\" it under the terms of the GNU General Public License as published by
+.\" the Free Software Foundation; either version 2 of the License, or
+.\" (at your option) any later version.
+.\"
+.SH "名称"
+.br
+fuser \- 标识正在使用文件或套接字的进程
+.SH "概要"
+.ad l
+.B fuser
+.RB [ \-fuv ]
+.RB [ \-a | \-s ]
+.RB [ \-4 | \-6 ]
+.RB [ \-c | \-m | \-n
+.IR space ]
+.RB [ \ \-k
+.RB [ \-i ]
+.RB [ \-M ]
+.RB [ \-w ]
+.RB [ \-\c
+.IR SIGNAL ]
+]
+.IR name " ..."
+.br
+.B fuser \-l
+.br
+.B fuser \-V
+.ad b
+.SH "描述"
+.B fuser
+.br
+显示正在使用指定文件或文件系统的进程的 PID。
+.br
+在默认显示模式
+.br
+下，每个文件名之后跟一个字母，表示访问类型：
+.PP
+.RS
+.PD 0
+.TP
+.B c
+.br
+当前目录。
+.TP
+.B e
+.br
+正在运行的可执行文件。
+.TP
+.B f
+.br
+打开的文件。
+.B f
+.br
+在默认显示模式下省略。
+.TP
+.B F
+.br
+以写方式打开的文件。
+.B F
+.br
+在默认显示模式下省略。
+.TP
+.B r
+.br
+根目录。
+.TP
+.B m
+.br
+已映射（mmap）的文件或共享库。
+.TP
+.B .
+.br
+占位符，在默认显示模式下省略。
+.PD
+.RE
+.LP
+.B fuser
+.br
+在没有任何一个指定文件被访问，或发生致命错误时返回非零返回码。
+.br
+如果至少找到一处访问，
+.B fuser
+.br
+返回零。
+.PP
+要查找使用 TCP 和 UDP 套接字的进程，必须用
+.B \-n
+.br
+选项选定相应的名称空间。默认情况下，
+.B fuser
+.br
+会同时查找 IPv6 和 IPv4 套接字。要改变默认行为，
+.br
+请使用
+.B \-4
+.br
+和
+.B \-6
+.br
+选项。套接字可以按本地端口、远端端口和远端地址来指定。
+.br
+所有字段都是可选的，但缺失字段前面的逗号必须保留：
+.PP
+.RI [ lcl_port ][,[ rmt_host ][,[ rmt_port ]]]
+.PP
+IP 地址和端口号既可用符号形式，也可用数字形式。
+.PP
+.B fuser
+.br
+只把 PID 输出到标准输出，其余内容都送到标准错误。
+.SH "选项"
+.TP
+.BR \-a ", " \-\-all
+.br
+显示命令行上指定的所有文件。默认情况下，只显示至少被一个进程
+.br
+访问过的文件。
+.TP
+.B \-c
+.br
+与 \fB\-m\fR 选项相同，用于兼容 POSIX。
+.TP
+.B \-f
+.br
+被静默忽略，用于兼容 POSIX。
+.TP
+.BR \-k ", " \-\-kill
+.br
+终止正在访问该文件的进程。除非用
+.BI \- SIGNAL\/\c
+.br
+另行指定，否则发送 SIGKILL。
+.B fuser
+.br
+进程绝不会杀死自己，但可能杀死其它
+.B fuser
+.br
+进程。执行
+.B fuser
+.br
+的进程在尝试终止之前，其有效用户 ID 会被设置为其真实用户 
+ID。
+.TP
+.BR \-i ", " \-\-interactive
+.br
+在终止进程之前先请求用户确认。
+.br
+如果没有同时给出
+.B \-k
+.br
+，此选项将被静默忽略。
+.TP
+.BR \-I ", " \-\-inode
+.br
+对于名称空间
+.B file
+.br
+，让所有比较都基于指定文件的 inode，而不是文件名，
+.br
+即使是在基于网络的文件系统上也是如此。
+.TP
+.BR \-l ", " \-\-list\-signals
+.br
+列出所有已知的信号名称。
+.TP
+.BI -m " NAME\fR, " "\-\-mount " NAME
+.I NAME
+.br
+指定某个已挂载文件系统上的文件，或者某个已挂载的块设备。
+.br
+所有访问该文件系统上文件的进程都会被列出。
+.br
+如果指定的是目录，则会自动改为
+.IR NAME /
+.br
+，从而使用可能挂载在该目录上的任意文件系统。
+.TP
+.BR \-M ", " \-\-ismountpoint
+.br
+只有当
+.I NAME
+.br
+指定的是挂载点时，请求才会被满足。这是一道极其有用的安全带，
+.br
+可防止在
+.I NAME
+.br
+恰好不是文件系统时把机器搞垮。
+.TP
+.B \-w
+.br
+只终止具有写访问权限的进程。如果没有同时给出
+.B \-k
+.br
+，此选项将被静默忽略。
+.TP
+.BI \-n " NAMESPACE\fR, " "\-\-namespace " NAMESPACE
+.br
+选择其它名称空间。支持的名称空间有
+.B file
+.br
+（文件名，默认）、
+.B udp
+.br
+（本地 UDP 端口）和
+.B tcp
+.br
+（本地 TCP 端口）。对端口而言，既可指定端口号，
+.br
+也可指定符号名称。若不存在歧义，可以使用简写形式
+.IB name / space
+.br
+（例如
+.IB 80 / tcp \fR)。
+.TP
+.BR \-s ", " \-\-silent
+.br
+静默运行。
+.B  \-u
+.br
+和
+.B \-v
+.br
+在此模式下被忽略。
+.B \-a
+.br
+不能与
+.BR \-s .
+.br
+一起使用。
+.TP
+.BI \- SIGNAL
+.br
+终止进程时使用指定的信号而不是 SIGKILL。信号可以按名称指定
+.br
+（例如
+.BR \-HUP ）
+.br
+或按编号指定（例如
+.BR \-1 ）。
+.br
+如果没有使用
+.B \-k
+.br
+选项，此选项将被静默忽略。
+.TP
+.BR \-u ", " \-\-user
+.br
+在每个 PID 后附加进程所有者的用户名。
+.TP
+.BR \-v ", " \-\-verbose
+.br
+详细模式。进程以
+.BR  ps -like
+.br
+风格显示。字段 PID、USER 和 COMMAND 与
+.BR ps .
+.br
+类似。ACCESS 显示进程访问文件的方式。详细模式还会显示某个文件
+.br
+是否正被当作挂载点、knfs 导出或交换文件来访问。
+.br
+这种情况下显示的是
+.B kernel
+.br
+而不是 PID。
+.TP
+.BR \-V ", " \-\-version
+.br
+显示版本信息。
+.TP
+.BR \-4 ", " \-\-ipv4
+.br
+只查找 IPv4 套接字。此选项不能与
+.B \-6
+.br
+选项一起使用，且仅在 tcp 和 udp 名称空间中有效。
+.TP
+.BR \-6 ", " \-\-ipv6
+.br
+只查找 IPv6 套接字。此选项不能与
+.B \-4
+.br
+选项一起使用，且仅在 tcp 和 udp 名称空间中有效。
+.SH "文件"
+.TP
+/proc
+.br
+proc 文件系统的位置
+.SH "示例"
+.TP
+.B fuser \-km /home
+.br
+终止以任何方式访问文件系统 /home 的所有进程。
+.TP
+.BI "if fuser \-s /dev/ttyS1; then :; else " command "; fi"
+.br
+当没有其它进程正在使用 /dev/ttyS1 时执行
+.I command
+。
+.TP
+.B fuser telnet/tcp
+.br
+显示（本地）TELNET 端口上的所有进程。
+.SH "限制"
+.br
+以同一种方式多次访问同一个文件或文件系统的进程只会显示一次。
+.PP
+如果同一个对象在命令行上被多次指定，其中某些条目可能会被忽略。
+.PP
+.B fuser
+.br
+除非以特权运行，否则可能只能收集到部分信息。
+.br
+因此，属于其它用户的
+.br
+进程所打开的文件可能不会被列出，可执行文件也可能只被归类为已映射。
+.PP
+.B fuser
+.br
+无法报告那些它没有权限查看其文件描述符表的进程。
+.br
+这个问题最常见
+.br
+的情形是以非 root 用户运行
+.B fuser
+.br
+时查找 TCP 或 UDP 套接字。这种情况下
+.B fuser
+.br
+会报告没有访问。
+.PP
+以 SUID root 方式安装
+.B fuser
+.br
+可以避免与信息不完整有关的问题，但从安全和隐私角度看，
+.br
+这可能并不可取。
+.PP
+.B udp
+.br
+和
+.B tcp
+.br
+名称空间以及 UNIX 域套接字，在 1.3.78 之前的内核上无法搜索。
+.PP
+只有使用
+.B \-v
+.br
+选项时，才会显示由内核发起的访问。
+.PP
+.B \-k
+.br
+选项只对进程有效。如果用户是内核，
+.B fuser
+.br
+会打印一条提示，但不会采取除此之外的任何动作。
+.PP
+.B fuser
+.br
+看不到在不同挂载命名空间中由进程挂载的块设备。
+.br
+这是因为进程文件
+.br
+描述符表中显示的设备 ID 来自该进程所在的命名空间，
+.br
+而不是 fuser 
+.br
+的
+.br
+命名空间，因而无法匹配。
+.SH "已知问题"
+.PP
+.B fuser \-m  /dev/sgX
+.br
+会显示（或用 \fB\-k\fR 标志终止）所有进程，
+.br
+即便你并没有配置该设备。
+.br
+它对其它某些设备也可能如此。
+.PP
+挂载选项 \fB\-m\fR 会匹配与指定文件处于同一设备上的任何文件；
+.br
+如果你只想指定挂载点，请同时使用 \fB\-M\fR 
+.br
+选项。
+.PP
+.B fuser
+.br
+不会匹配已映射的文件，例如当进程的共享库位于
+.BR btrfs (5)
+.br
+文件系统上时，
+.BR stat (2)
+.br
+与 \fI/proc/<PID>/maps\fR 的设备 ID 不同，
+.br
+因而无法匹配。
+.SH "相关命令"
+.BR kill (1),
+.BR killall (1),
+.BR stat (2),
+.BR btrfs (5),
+.BR lsof (8),
+.BR mount_namespaces (7),
+.BR pkill (1),
+.BR ps (1),
+.BR kill (2).

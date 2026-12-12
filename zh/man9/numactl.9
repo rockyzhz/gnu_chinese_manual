@@ -1,0 +1,573 @@
+.ll 140
+.TH "numactl" "9" "Mar 2004" "SuSE Labs" "Linux 管理员手册"
+'\" t
+.\" Copyright 2003,2004 Andi Kleen, SuSE Labs.
+.\"
+.\" Permission is granted to make and distribute verbatim copies of this
+.\" manual provided the copyright notice and this permission notice are
+.\" preserved on all copies.
+.\"
+.\" Permission is granted to copy and distribute modified versions of this
+.\" manual under the conditions for verbatim copying, provided that the
+.\" entire resulting derived work is distributed under the terms of a
+.\" permission notice identical to this one.
+.\" 
+.\" Since the Linux kernel and libraries are constantly changing, this
+.\" manual page may be incorrect or out-of-date.  The author(s) assume no
+.\" responsibility for errors or omissions, or for damages resulting from
+.\" the use of the information contained herein.  
+.\" 
+.\" Formatted or processed versions of this manual, if unaccompanied by
+.\" the source, must acknowledge the copyright and authors of this work.
+.SH "名称"
+.br
+numactl \- 控制进程的 NUMA 策略或共享内存
+.SH "概要"
+.B numactl
+[
+.B \-\-all
+] [
+.B \-\-balancing
+] [
+.B \-\-interleave nodes
+] [
+.B \-\-weighted\-interleave nodes
+] [
+.B \-\-preferred node 
+] [
+.B \-\-preferred-many nodes
+] [
+.B \-\-membind nodes
+] [ 
+.B \-\-cpunodebind nodes
+] [
+.B \-\-physcpubind cpus
+] [
+.B \-\-localalloc
+] [\-\-] command {arguments ...}
+.br
+.B numactl \-\-show
+.br
+.B numactl \-\-hardware [\-\-cpu-compress]
+.br
+.B numactl \-\-version
+.br
+.B numactl 
+[
+.B \-\-huge
+] [
+.B \-\-offset offset
+] [
+.B \-\-shmmode shmmode
+] [
+.B \-\-length length
+] [
+.B \-\-strict
+]
+.br
+[
+.B \-\-shmid id
+]
+.B \-\-shm shmkeyfile
+|
+.B \-\-file tmpfsfile
+.br
+[
+.B \-\-touch
+] [
+.B \-\-dump
+] [
+.B \-\-dump-nodes
+]
+memory policy
+.SH "描述"
+.B numactl
+.br
+以指定的 NUMA 调度策略或内存放置策略运行进程。
+.br
+该策略在启动 command 时设定，并被其所有子进程继承。
+.br
+此外它还可以为共享内存段或文件设置持久策略。
+.PP
+如果 command 带有可能被误认为 numactl 选项的选项，
+.br
+请在 command 之前使用 --。
+.PP
+.I nodes
+.br
+可以写成 N,N,N 或 N\-N 或 N,N\-N 或 N\-N,N\-N 
+.br
+等形式。
+.br
+相对
+.I nodes
+.br
+可以写成 +N,N,N 或 +N\-N 或 +N,N\-N 等形式。
+.br
+其中的 + 表示节点号相对于进程在当前 cpuset 
+.br
+中允许的节点集合。
+.br
+A !N\-N 写法表示 N\-N 的反集，即除 N\-N 之外的所有节点。
+.br
+若与 + 写法一起使用，请写成 !+N\-N。指定
+.I same
+.br
+时使用命令行上先前给出的 nodemask。
+.br
+all 表示当前 cpuset 中的所有节点。
+.PP
+节点也可以不用数字，而写成:
+.TS
+tab(|);
+l l.
+.br
+netdev:DEV|与网络设备 DEV 相连的节点。
+.br
+file:PATH |PATH 的块设备所在的节点。
+.br
+ip:HOST   |HOST 的网络设备所在的节点
+.br
+block:PATH|块设备 PATH 所在的节点
+.br
+pci:[seg:]bus:dev[:func]|PCI 设备所在的节点。
+.TE
+
+请注意，block 只能解析内核的块设备名；
+.br
+对于 /dev 中的 udev 名称请使用
+.I file:
+.TP
+.br
+可用的策略设置如下:
+.TP
+.B \-\-all, \-a
+.br
+取消默认的 cpuset 感知，使用户在后续策略设置中
+.br
+可以使用所有可能的 CPU/节点。
+.TP
+.B \-\-interleave=nodes, \-i nodes
+.br
+设置内存交错策略。内存将在
+.I nodes
+.br
+上以轮转方式分配。
+.br
+当无法在当前交错目标上分配内存时，
+.br
+则回退到其他节点。
+.br
+在 \-\-interleave、\-\-membind 和 \-\-cpunodebind 
+.br
+中
+.br
+可以指定多个节点。
+.TP
+.B \-\-weighted\-interleave=nodes, \-w nodes
+.br
+设置加权内存交错策略。内存将按各节点的加权比例分配，
+.br
+这些比例可从
+.I /sys/kernel/mm/mempolicy/weighted_interleave/node*
+.br
+读取。
+.br
+当无法在当前交错目标上分配内存时，
+.br
+则回退到其他节点。
+.TP
+.B \-\-membind=nodes, \-m nodes
+.br
+只从给定节点分配内存。当这些节点上
+.br
+没有足够的可用内存时，分配将失败。
+.I nodes
+.br
+可按上述方式指定。
+.TP
+.B \-\-cpunodebind=nodes, \-N nodes
+.br
+只在
+.I nodes
+.br
+的 CPU 上执行
+.I command
+。
+.br
+注意，一个节点可能包含多个 CPU。
+.I nodes
+.br
+可按上述方式指定。
+.TP
+.B \-\-physcpubind=cpus, \-C cpus
+.br
+只在
+.I cpus
+.br
+上执行
+.I process
+。
+.br
+可使用
+.I /proc/cpuinfo
+.br
+的
+.I processor
+.br
+字段中显示的 CPU 编号，
+.br
+也可使用相对于当前 cpuset 的相对 CPU 编号。
+.br
+可以指定 \(aqall\(aq，表示当前 cpuset 中的所有 
+CPU。
+.br
+物理
+.I cpus
+.br
+可以写成 N,N,N 或 N\-N 或 N,N\-N 或 N\-N,N\-N 
+.br
+等形式。
+.br
+相对
+.I cpus
+.br
+可以写成 +N,N,N 或 +N\-N 或 +N,N\-N 等形式。
+.br
+其中的 + 表示 CPU 编号相对于进程在当前 cpuset 
+.br
+中允许的 CPU 
+.br
+集合。
+.br
+A !N\-N 写法表示 N\-N 的反集，即除 N\-N 之外的所有 
+CPU。
+.br
+若与 + 写法一起使用，请写成 !+N\-N。
+.TP
+.B \-\-localalloc, \-l 
+.br
+尝试在进程所在的当前节点上分配，但若该处无法分配内存，
+.br
+则回退到其他节点。
+.TP
+.B \-\-preferred=node, \-p node
+.br
+优先在
+.I node
+.br
+上分配内存，但若该处无法分配内存，
+.br
+则回退到其他节点。
+.br
+此选项只接受单个节点号。
+.br
+可以使用相对写法。
+.TP
+.B \-\-balancing, \-b
+.br
+若内核支持，则为进程启用 Linux 内核的 NUMA 
+.br
+平衡。
+.br
+它只应与
+.I \-\-membind, \-m
+.br
+一起使用，否则将被忽略。
+.TP
+.B \-\-preferred-many=nodes, \-P nodes
+.br
+优先在
+.I nodes
+.br
+上分配内存，但若该处无法分配内存，
+.br
+则回退到其他节点。
+.br
+此选项接受一组首选节点的掩码，其中离本地最近的节点
+.br
+被认为最优先。
+.br
+可以使用相对写法。
+.TP
+.B \-\-show, \-s
+.br
+显示当前进程的 NUMA 策略设置。
+.TP
+.B \-\-hardware, \-H
+.br
+显示系统上可用节点的清单。设置
+.B \-\-cpu-compress
+.br
+选项时以 CPU 范围显示。
+.br
+这不是默认行为，不会破坏任何已有脚本。
+.TP 0
+.br
+Numactl 可以为 SYSV 共享内存段或 shmfs/hugetlbfs 
+.br
+中的
+.br
+文件设置策略。
+.TP
+.B \-\-version
+.br
+打印 numactl 包的版本并退出。
+.TP
+ 
+以下策略设置是持久的，将被该共享内存的所有映射使用。
+.br
+这里选项的顺序很重要。
+.br
+该指定至少必须包含
+.I \-\-shm、
+.I \-\-shmid、
+.I \-\-file
+.br
+之一以指明共享内存段或文件，并包含如上所述的内存策略
+(
+.I \-\-interleave、
+.I \-\-localalloc、
+.I \-\-preferred、
+.I \-\-preferred-many、
+.I \-\-membind
+)。
+.TP
+.B \-\-huge
+.br
+创建 SYSV 共享内存段时使用大页。
+.br
+只在 \-\-shmid 或 \-\-shm 之前有效。
+.TP 
+.B \-\-offset
+.br
+指定共享内存段内的偏移量，默认为 0。
+.br
+有效单位为
+.I m
+.br
+（表示 MB）、
+.I g 
+.br
+（表示 GB）、
+.I k 
+.br
+（表示 KB），
+.br
+其他情况则指定为字节数。
+.TP
+.B \-\-strict
+.br
+当共享内存段中被施加策略的区域里，某个页面已经以
+.br
+冲突的策略被调入内存时，给出错误。
+.br
+默认为静默忽略这种情况。
+.TP
+.B \-\-shmmode shmmode
+.br
+只在 \-\-shmid 或 \-\-shm 之前有效。
+.br
+创建共享内存段时将其设为数值模式
+.I shmmode。
+.TP
+.B \-\-length length
+.br
+把策略施加到共享内存段中
+.I length
+.br
+长度的范围，或把
+.br
+该段的长度加长。默认为使用剩余长度。
+.br
+创建共享内存段时需要指定，此时给出新段的长度。
+.br
+有效单位为
+.I m
+.br
+（表示 MB）、
+.I g 
+.br
+（表示 GB）、
+.I k 
+.br
+（表示 KB），
+.br
+其他情况则指定为字节数。
+.TP
+.B \-\-shmid id
+.br
+创建或使用数字 ID 为
+.I id
+.br
+的共享内存段。
+.TP 
+.B \-\-shm shmkeyfile
+.br
+创建或使用一个共享内存段，其 ID 由
+.I ftok(3)
+.br
+根据 shmkeyfile 生成。
+.TP
+.B \-\-file tmpfsfile
+.br
+为 tmpfs 或 hugetlbfs 中的文件设置策略。
+.TP
+.B \-\-touch
+.br
+触碰页面以尽早施加策略。默认为不触碰，
+.br
+策略在应用映射并访问某个页面时才施加。
+.TP
+.B \-\-dump
+.br
+转储指定范围内的策略。
+.TP
+.B \-\-dump-nodes
+.br
+转储指定范围内的所有节点（非常冗长！）
+.TP
+.br
+有效的节点说明符
+.TS
+tab(:);
+l l. 
+.br
+all:所有节点
+.br
+number:节点号
+.br
+number1{,number2}:节点 number1 和节点 number2
+.br
+number1-number2:从 number1 到 number2 的节点
+.br
+! nodes:对后面的说明符取反
+.TE
+.SH "示例"
+numactl \-\-physcpubind=+0-4,8-12 myapplic arguments
+.br
+在当前 cpuset 的 0-4 和 8-12 号 CPU 上运行 
+myapplic。
+
+numactl \-\-interleave=all bigdatabase arguments
+.br
+运行大数据库，其内存在所有 CPU 上交错分配。
+
+numactl \-\-weighted\-interleave=all bigdatabase arguments
+.br
+运行大数据库，其内存在所有 CPU 上按加权比例交错分配。
+
+numactl \-\-cpunodebind=0 \-\-membind=0,1 process
+.br
+在 0 号节点上运行 process，其内部分配在 0 
+.br
+号和 1 号节点上。
+
+numactl \-\-cpunodebind=0 \-\-membind=0,1 -- process -l
+.br
+如上运行 process，但其中的选项（-l）会被误认为
+.br
+numactl 的选项。
+
+numactl \-\-cpunodebind=0 \-\-balancing \-\-membind=0,1 process
+.br
+在 0 号节点上运行 process，其内部分配在 0 
+.br
+号和 1 号节点上。
+.br
+如果可能，用 Linux 内核的 NUMA 平衡机制优化
+.br
+页面放置。
+
+numactl \-\-cpunodebind=netdev:eth0 \-\-membind=netdev:eth0 network-server
+.br
+在网络设备 eth0 所在的节点上运行 network-server，
+.br
+其内存也位于同一节点。
+
+numactl \-\-preferred=1 numactl \-\-show
+.br
+设定首选节点为 1，并显示由此得到的状态。
+
+numactl \-\-preferred-many=0x3 numactl \-\-show
+.br
+设定首选节点为 1 和 2，并显示由此得到的状态。
+
+numactl --length 1g --shm /tmp/shmkey --interleave=all
+.br
+把 /tmp/shmkey 指定的大小为 1g 的 sysv 共享内存区域
+.br
+在所有节点上交错分配。
+
+把一个 tmpfs 文件放在 2 个节点上:
+  numactl --membind=2 dd if=/dev/zero of=/dev/shm/A bs=1M count=1024
+  numactl --membind=3 dd if=/dev/zero of=/dev/shm/A seek=1024 bs=1M count=1024
+
+
+numactl --localalloc /dev/shm/file
+.br
+把共享内存文件
+.I file
+.br
+的策略重置为默认的 localalloc 策略。
+.SH "备注"
+.br
+需要支持 NUMA 策略的内核。
+
+命令不是通过 shell 执行的。如果要在子进程中使用
+.br
+shell 元字符，请用 sh \-c 作为包装。
+
+目前无法为 hugetlbfs 文件设置策略，
+.br
+因为它无法通过 truncate 扩展。
+
+大于 numactl 地址空间的共享内存段无法被
+.br
+完全施加策略。这在 32 位体系结构上可能成为问题。
+.br
+分块处理也许可行。
+
+旧的
+.I --cpubind
+.br
+接受的是节点号而非 CPU 号，已被弃用，
+.br
+由新的
+.I --cpunodebind
+.br
+和
+.I --physcpubind
+.br
+选项取代。
+.SH "文件"
+.I /proc/cpuinfo
+.br
+列出活动的 CPU。详见
+.I proc(5)
+。
+
+.I /sys/devices/system/node/node*/numastat
+.br
+给出 NUMA 内存命中统计。
+.SH "版权"
+Copyright 2002,2004 Andi Kleen, SuSE Labs.
+numactl and the demo programs are under the GNU General Public License, v.2
+.SH "相关命令"
+.I set_mempolicy(2)
+,
+.I get_mempolicy(2)
+,
+.I mbind(2)
+,
+.I sched_setaffinity(2)
+, 
+.I sched_getaffinity(2)
+,
+.I proc(5)
+, 
+.I ftok(3)
+,
+.I shmat(2)
+,
+.I migratepages(8)

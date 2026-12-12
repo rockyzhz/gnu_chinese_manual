@@ -1,0 +1,310 @@
+.ll 140
+.TH "perf-timechart" "9" "12/02/2026" "perf" "perf 手册"
+'\" t
+.\"     Title: perf-timechart
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+.br
+perf-timechart \- 用于可视化工作负载期间系统整体行为的工具
+.SH "概要"
+.sp
+.nf
+.fi
+.SH "描述"
+.sp
+.br
+perf timechart 有两种变体：
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+\*(Aqperf timechart record <command>\*(Aq 用于记录任意工作负载的
+.br
+系统级事件\&. 默认情况下 timechart 只记录调度器和
+.br
+CPU 事件（任务切换、运行时间、CPU 电源状态等）
+，
+.br
+但也可以用 \-I 参数记录 IO（磁盘、网络）活动\&.
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+\*(Aqperf timechart\*(Aq 用于把跟踪数据转换为可缩放矢量图形
+.br
+(SVG) 文件，可用 Inkscape 等常见 SVG 阅读器查看\&.
+.br
+具体包含调度器/CPU 事件还是 IO 事件，取决于 
+perf\&.data
+.br
+文件中的事件\&.
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+在 IO 模式下，每个条带包含上下两幅图表\&.
+.br
+上条带显示入向事件（磁盘读取、入站网络数据包）
+\&.
+.br
+下条带显示出向事件（磁盘写入、出站网络数据包）
+\&.
+.br
+此外还有 poll 条带，显示应用程序在 poll/epoll/select
+.br
+系统调用中花费的时间\&.
+.fi
+.if n \{\
+.RE
+\}
+.SH "时间线图选项"
+.PP
+\-o, \-\-output=
+.RS 4
+选择输出文件（默认：output\&.svg）
+.RE
+.PP
+\-i, \-\-input=
+.RS 4
+选择输入文件（默认：perf\&.data，除非标准输入是 
+fifo）
+.RE
+.PP
+\-w, \-\-width=
+.RS 4
+选择 SVG 文件的宽度（默认：1000）
+.RE
+.PP
+\-P, \-\-power\-only
+.RS 4
+只输出图示中的 CPU 电源部分
+.RE
+.PP
+\-T, \-\-tasks\-only
+.RS 4
+不输出处理器状态切换
+.RE
+.PP
+\-p, \-\-process
+.RS 4
+按名称或 PID 选择要显示的进程
+.RE
+.PP
+\-f, \-\-force
+.RS 4
+不做抱怨，直接执行\&.
+.RE
+.PP
+\-\-symfs=<directory>
+.RS 4
+相对于该目录查找带符号的文件\&.
+.RE
+.PP
+\-n, \-\-proc\-num
+.RS 4
+至少为给定数量的任务打印任务信息\&.
+.RE
+.PP
+\-t, \-\-topology
+.RS 4
+按拓扑关系排列 CPU\&.
+.RE
+.PP
+\-\-highlight=<duration_nsecs|task_name>
+.RS 4
+高亮运行时间超过给定时长的任务，或具有给定名称的
+.br
+任务（使用不同颜色）\&. 若给出数字，则 \(cqs 
+.br
+解释为
+.br
+纳秒数\&. 若给出非数字字符串，则 \(cqs 解释为任务名\&.
+.RE
+.PP
+\-\-io\-skip\-eagain
+.RS 4
+不绘制 EAGAIN IO 事件\&.
+.RE
+.PP
+\-\-io\-min\-time=<nsecs>
+.RS 4
+把微小事件按 min\-time 的时长绘制\&. 当你需要观察极小且
+.br
+很快的 IO 时很有用\&. 可以加上 ms 或 us 后缀，
+.br
+以毫秒或
+.br
+微秒为单位指定时间\&. 默认值为 1ms\&.
+.RE
+.PP
+\-\-io\-merge\-dist=<nsecs>
+.RS 4
+合并相隔 merge\-dist 纳秒以内的事件\&. 这样可以减少 
+SVG
+.br
+中的图形数量，使其更便于渲染\&. 可以加上 ms 
+.br
+或 us 后缀，
+.br
+以毫秒或微秒为单位指定时间\&. 默认值为 1us\&.
+.RE
+.SH "记录选项"
+.PP
+\-P, \-\-power\-only
+.RS 4
+只记录与电源有关的事件
+.RE
+.PP
+\-T, \-\-tasks\-only
+.RS 4
+只记录与任务有关的事件
+.RE
+.PP
+\-I, \-\-io\-only
+.RS 4
+只记录与 IO 有关的事件
+.RE
+.PP
+\-g, \-\-callchain
+.RS 4
+执行调用图（调用链／回溯）记录
+.RE
+.PP
+\-o, \-\-output=
+.RS 4
+选择输出文件（默认：perf\&.data）
+.RE
+.SH "示例"
+.sp
+$ perf timechart record git pull
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+[ perf record: Woken up 13 times to write data ]
+[ perf record: Captured and wrote 4\&.253 MB perf\&.data (~185801 samples) ]
+.fi
+.if n \{\
+.RE
+\}
+.sp
+$ perf timechart
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+Written 10\&.2 seconds of trace to output\&.svg\&.
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.br
+记录全系统范围的时间线图：
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ perf timechart record
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+然后生成时间线图并高亮 \*(Aqgcc\*(Aq 任务：
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ perf timechart \-\-highlight gcc
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.br
+记录全系统范围的 IO 事件：
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ perf timechart record \-I
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+然后生成时间线图：
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+$ perf timechart
+.fi
+.if n \{\
+.RE
+\}
+.SH "相关命令"
+.sp
+\fBperf-record\fR(1)
