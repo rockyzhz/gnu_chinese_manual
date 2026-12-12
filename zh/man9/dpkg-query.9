@@ -1,0 +1,490 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH dpkg-query 9 "2026-03-31" "1.23.7" "dpkg 套件"
+.SH "名称"
+dpkg\-query \- 查询 dpkg 数据库的工具
+.SH "概要"
+.sp
+\&\fBdpkg\-query\fR
+[\fIoption\fR...] \fIcommand\fR
+.SH "描述"
+.sp
+\&\fBdpkg\-query\fR 是一个用于显示 \fBdpkg\fR 数据库中所列软件包信息的工具。
+.SH "命令"
+.sp
+.TP
+\fB\-l\fR, \fB\-\-list\fR [\fIpackage-name-pattern\fR...]
+列出与一个或多个模式匹配的所有已知软件包，无论其状态如何；
+这里的状态包括任何依赖关系字段（如 \fBBreaks\fR、\fBEnhances\fR 等）中
+引用到的实际软件包或虚拟软件包。
+若未给出 \fIpackage-name-pattern\fR，则列出 \fI/var/lib/dpkg/status\fR 中的
+所有软件包，但排除标记为未安装的那些（即此前已被清除的软件包）。
+\fIpackage-name-pattern\fR 中允许使用普通的 shell 通配符字符。
+请注意，通常需要给 \fIpackage-name-pattern\fR 加引号，
+以免 shell 对其做文件名展开。
+例如，下面的命令会列出所有以 \(lqlibc6\(rq 开头的软件包名：
+.RS 4
+.sp
+.nf
+\& dpkg\-query \-l \*(Aqlibc6*\*(Aq
+.fi
+.RE
+.sp
+输出的前三列依次是期望动作、软件包状态和错误标记。
+.sp
+期望动作：
+.RS 4
+.PD 0
+.TP
+u = 未知
+.TP
+i = 安装
+.TP
+h = 保持
+.TP
+r = 删除
+.TP
+p = 清除
+.RE
+.RS 4
+.PD
+.sp
+软件包状态：
+.RS 4
+.PD 0
+.TP
+n = 未安装
+.TP
+c = 仅配置文件
+.TP
+H = 半安装
+.TP
+U = 已解包
+.TP
+F = 半配置
+.TP
+W = 等待触发器
+.TP
+t = 触发器待处理
+.TP
+i = 已安装
+.RE
+.RS 4
+.PD
+.sp
+错误标记：
+.RS 4
+.PD 0
+.TP
+<empty> = （无）
+.TP
+R = 需重新安装
+.RE
+.RS 4
+.PD
+.sp
+状态或错误字母为大写时，表示该软件包很可能引发严重问题。
+关于上述状态与标记的说明，参见 \fBdpkg\fR\|(1)。
+.sp
+该选项的输出格式不可配置，但会随终端宽度自动变化。
+它面向人类阅读者，不便于机器解析。
+若要配置输出格式，请参见 \fB\-W\fR（\fB\-\-show\fR）
+和 \fB\-\-showformat\fR。
+.RE
+.TP
+\fB\-W\fR, \fB\-\-show\fR [\fIpackage-name-pattern\fR...]
+与 \fB\-\-list\fR 选项一样，该选项列出匹配给定模式的所有软件包，
+但输出可用 \fB\-\-showformat\fR 选项自定义。
+.sp
+默认输出格式为每个匹配的软件包一行，
+每行由软件包名和已安装版本组成，二者以制表符分隔。
+对于 \fBMulti-Arch\fR 字段取值为 \fBsame\fR 或具有外部架构
+（既非本机架构也非 \fBall\fR 的架构）的软件包，
+软件包名会带上架构限定符。
+.TP
+\fB\-s\fR, \fB\-\-status\fR [\fIpackage-name\fR...]
+报告指定软件包的状态。
+这只是显示已安装软件包状态数据库中的相应条目。
+若未指定 \fIpackage-name\fR，则显示状态数据库中的全部软件包条目
+（自 dpkg 1.19.1 起）。
+列出多个 \fIpackage-name\fR 时，各请求的状态条目之间以空行分隔，
+顺序与命令行参数中给出的顺序相同。
+.TP
+\fB\-L\fR, \fB\-\-listfiles\fR \fIpackage-name\fR...
+列出 \fIpackage-name\fR 在系统中安装的文件。
+列出多个 \fIpackage-name\fR 时，各文件列表之间以空行分隔，
+顺序与命令行参数中给出的顺序相同。
+.sp
+每个文件转移（diversion）都单独打印在其被转移文件之后的一行，
+前缀为下列本地化字符串之一：
+.sp
+.RS 4
+.nf
+  locally diverted to: \fIdiverted-to\fR
+  package diverts others to: \fIdiverted-to\fR
+  diverted by \fIpkg\fR to: \fIdiverted-to\fR
+.fi
+.RE
+.sp
+\fB提示\fR：以机器方式解析输出时，通常应把区域设置设为
+\fBC.UTF\-8\fR，以获得可重现的结果。
+在某些系统上，如果 \fBLANGUAGE\fR 环境变量已被设置，
+可能还需要相应地调整它（参见 \fBlocale\fR\|(7)）。
+.sp
+该命令不列出维护者脚本创建的多余文件，也不列出 alternatives。
+.TP
+\fB\-\-control\-list\fR \fIpackage-name\fR
+列出 \fIpackage-name\fR 在系统中安装的控制文件
+（自 dpkg 1.16.5 起）。
+这些文件可用作 \fB\-\-control\-show\fR 的输入参数。
+.TP
+\fB\-\-control\-show\fR \fIpackage-name\fR \fIcontrol-file\fR
+把 \fIpackage-name\fR 在系统中安装的 \fIcontrol-file\fR
+打印到标准输出（自 dpkg 1.16.5 起）。
+.TP
+\fB\-c\fR, \fB\-\-control\-path\fR \fIpackage-name\fR [\fIcontrol-file\fR]
+列出 \fIpackage-name\fR 在系统中安装的控制文件路径
+（自 dpkg 1.15.4 起）。
+若指定了 \fIcontrol-file\fR，则仅在该控制文件存在时列出其路径。
+.sp
+\fB警告\fR：该命令已废弃，因为它能直接访问 dpkg 内部数据库；
+凡是可以由 \fB\-\-control\-list\fR 和 \fB\-\-control\-show\fR
+得到相同结果的场合，都请改用这两个命令。
+不过，只要还存在至少一个必须使用该命令的场合
+（即需要移除有破坏性的 postrm 维护者脚本时），
+而且目前没有更好的解决方案，该命令就不会被移除。
+.TP
+\fB\-S\fR, \fB\-\-search\fR \fIfilename-search-pattern\fR...
+搜索拥有与给定模式相对应文件的软件包。
+模式中可以使用普通 shell 通配符字符，
+其中星号（\fB*\fR）和问号（\fB?\fR）会匹配斜杠，
+反斜杠（\fB\e\fR）用作转义字符。
+.sp
+若 \fIfilename-search-pattern\fR 的首字符不是
+\(oq\fB*[?/\fR\(cq 之一，则视为子串匹配，
+并隐式地在前后加上 \(oq\fB*\fR\(cq（即
+\fB*\fR\fIfilename-search-pattern\fR\fB*\fR）。
+若后续字符串中含有 \(oq\fB*[?\e\fR\(cq 中的任何字符，
+则按 glob 模式处理；否则会去掉末尾的 \(oq\fB/\fR\(cq 或
+\(oq\fB/.\fR\(cq，并按字面路径查找。
+.sp
+该命令不列出维护者脚本创建的多余文件，也不列出 alternatives。
+.sp
+输出格式为每个匹配模式一行，
+先列出拥有该路径名的软件包，之间用逗号（U+002C \(oq\fB,\fR\(cq）
+和空格（U+0020 \(oq\fB \fR\(cq）分隔，
+然后是冒号（U+003A \(oq\fB:\fR\(cq）和空格，
+最后是路径名。例如：
+.sp
+.RS 4
+.nf
+\&  pkgname1, pkgname2: pathname1
+\&  pkgname3: pathname2
+.fi
+.RE
+.sp
+文件转移用下列本地化字符串打印：
+.sp
+.RS 4
+.nf
+  diversion by \fIpkgname\fR from: \fIdiverted-from\fR
+  diversion by \fIpkgname\fR to: \fIdiverted-to\fR
+.fi
+.RE
+.sp
+或对本地转移：
+.sp
+.RS 4
+.nf
+  local diversion from: \fIdiverted-from\fR
+  local diversion to: \fIdiverted-to\fR
+.fi
+.RE
+.sp
+\fB提示\fR：以机器方式解析输出时，通常应把区域设置设为
+\fBC.UTF\-8\fR，以获得可重现的结果。
+.TP
+\fB\-p\fR, \fB\-\-print\-avail\fR [\fIpackage-name\fR...]
+显示软件包的详细信息，取自 \fI/var/lib/dpkg/available\fR。
+若未指定 \fIpackage-name\fR，则显示 \fIavailable\fR 数据库中的
+全部软件包条目（自 dpkg 1.19.1 起）。
+列出多个 \fIpackage-name\fR 时，各请求的 \fIavailable\fR 条目之间
+以空行分隔，顺序与命令行参数中给出的顺序相同。
+.sp
+基于 APT 的前端用户应改用 \fBapt show\fR \fIpackage-name\fR，
+因为只有使用 \fBdselect\fR 时 \fIavailable\fR 文件才会保持最新。
+.TP
+\fB\-?\fR, \fB\-\-help\fR
+显示用法消息并退出。
+.TP
+\fB\-\-version\fR
+显示版本号并退出。
+.SH "选项"
+.sp
+.TP
+\fB\-\-admindir=\fR\fIdir\fR
+更改 \fBdpkg\fR 数据库的位置。
+默认位置是 \fI/var/lib/dpkg\fR。
+.TP
+\fB\-\-root=\fR\fIdirectory\fR
+把根目录设为 \fIdirectory\fR，
+这也会把管理目录设为 \(Fo\fIdirectory\fR/var/lib/dpkg\(Fc
+（自 dpkg 1.21.0 起）。
+.TP
+\fB\-\-load\-avail\fR
+在使用 \fB\-\-show\fR 和 \fB\-\-list\fR 命令时也加载 available 文件；
+这两个命令现在默认只查询 status 文件（自 dpkg 1.16.2 起）。
+.TP
+\fB\-\-no\-pager\fR
+显示信息时禁用任何分页器（自 dpkg 1.19.2 起）。
+.TP
+\fB\-f\fR, \fB\-\-showformat=\fR\fIformat\fR
+该选项用于指定 \fB\-\-show\fR 所产生输出的格式
+（短选项自 dpkg 1.13.1 起提供）。
+格式是一个字符串，会对每个列出的软件包输出一次。
+.sp
+在格式字符串中，\(lq\fB\e\fR\(rq 引出转义序列：
+.RS 4
+.PD 0
+.TP
+\fB\en\fR 换行
+.TP
+\fB\er\fR 回车
+.TP
+\fB\et\fR 制表符
+.RE
+.RS 4
+.PD
+.sp
+\(lq\fB\e\fR\(rq 放在任何其他字符之前，会取消该字符的特殊含义，
+这在处理 \(lq\fB\e\fR\(rq 和 \(lq\fB$\fR\(rq 时很有用。
+.sp
+用 \(lq\fB${\fR\fIfield\fR[\fB;\fR\fIwidth\fR]\fB}\fR\(rq 这样的语法
+插入对软件包字段的变量引用，即可包含软件包信息。
+除非宽度为负值（此时使用左对齐），否则字段右对齐输出。
+可识别下列 \fIfield\fR，但它们在 status 文件中未必可用
+（只有内部字段或二进制软件包中存储的字段才会出现在其中）：
+.RS 4
+.PD 0
+.TP
+\fBArchitecture\fR
+.TP
+\fBBugs\fR
+.TP
+\fBConffiles\fR（内部）
+.TP
+\fBConfig-Version\fR（内部）
+.TP
+\fBConflicts\fR
+.TP
+\fBBreaks\fR
+.TP
+\fBDepends\fR
+.TP
+\fBDescription\fR
+.TP
+\fBDescription\-md5\fR（内部，与前端相关）
+.TP
+\fBEnhances\fR
+.TP
+\fBProtected\fR
+.TP
+\fBEssential\fR
+.TP
+\fBFilename\fR（内部，与前端相关）
+.TP
+\fBHomepage\fR
+.TP
+\fBInstalled-Size\fR
+.TP
+\fBMD5sum\fR（内部，与前端相关）
+.TP
+\fBMaintainer\fR
+.TP
+\fBMulti-Arch\fR
+.TP
+\fBOrigin\fR
+.TP
+\fBPackage\fR
+.TP
+\fBPre-Depends\fR
+.TP
+\fBPriority\fR
+.TP
+\fBProvides\fR
+.TP
+\fBRecommends\fR
+.TP
+\fBReplaces\fR
+.TP
+\fBRevision\fR（已废弃）
+.TP
+\fBSection\fR
+.TP
+\fBSHA1\fR（内部，与前端相关）
+.TP
+\fBSHA256\fR（内部，与前端相关）
+.TP
+\fBSHA512\fR（内部，与前端相关）
+.TP
+\fBSize\fR（内部，与前端相关）
+.TP
+\fBSource\fR
+.TP
+\fBStatus\fR（内部）
+.TP
+\fBSuggests\fR
+.TP
+\fBTag\fR（通常不在 .deb 中，而在仓库的 Packages 文件中）
+.TP
+\fBTriggers-Awaited\fR（内部）
+.TP
+\fBTriggers-Pending\fR（内部）
+.TP
+\fBVersion\fR
+.RE
+.RS 4
+.PD
+.sp
+下列是虚拟字段，由 \fBdpkg-query\fR 根据其他字段的值生成
+（注意它们不使用控制文件中的有效字段名）：
+.RS 4
+.PD 0
+.TP
+\fBbinary:Package\fR
+包含二进制软件包名，可能带架构限定符，如 \(lqlibc6:amd64\(rq
+（自 dpkg 1.16.2 起）。
+对于 \fBMulti-Arch\fR 字段取值为 \fBsame\fR 或具有外部架构
+（既非本机架构也非 \fBall\fR 的架构）的软件包，
+会带上架构限定符以消除歧义。
+.TP
+\fBbinary:Synopsis\fR
+包含软件包的简短描述（自 dpkg 1.19.1 起）。
+.TP
+\fBbinary:Summary\fR
+\fBbinary:Synopsis\fR 的别名（自 dpkg 1.16.2 起）。
+.TP
+\fBdb:Status\-Abbrev\fR
+包含缩写的软件包状态（三个字符），如 \(lqii \(rq 或 \(lqiHR\(rq
+（自 dpkg 1.16.2 起）。
+详见 \fB\-\-list\fR 命令的说明。
+.TP
+\fBdb:Status\-Want\fR
+包含软件包的期望状态，是 Status 字段的一部分
+（自 dpkg 1.17.11 起）。
+.TP
+\fBdb:Status\-Status\fR
+包含软件包状态字，是 Status 字段的一部分
+（自 dpkg 1.17.11 起）。
+.TP
+\fBdb:Status\-Eflag\fR
+包含软件包状态错误标记，是 Status 字段的一部分
+（自 dpkg 1.17.11 起）。
+.TP
+\fBdb\-fsys:Files\fR
+包含软件包文件系统条目列表，各条目以换行分隔
+（自 dpkg 1.19.3 起）。
+.TP
+\fBdb\-fsys:Last\-Modified\fR
+包含软件包文件系统条目最后一次修改的时间戳（秒）
+（自 dpkg 1.19.3 起）。
+.TP
+\fBsource:Package\fR
+包含该二进制软件包的源软件包名（自 dpkg 1.16.2 起）。
+.TP
+\fBsource:Version\fR
+包含该二进制软件包的源软件包版本（自 dpkg 1.16.2 起）
+.TP
+\fBsource:Upstream\-Version\fR
+包含该二进制软件包的源软件包上游版本（自 dpkg 1.18.16 起）
+.RE
+.RS 4
+.sp
+默认格式字符串为 \(lq\fB${binary:Package}\et${Version}\en\fR\(rq。
+实际上，status 文件中的所有其他字段（即用户自定义字段）也可以请求。
+它们会原样打印，不作转换，也不做错误检查。
+要获取 \fBdpkg\fR 的维护者和已安装版本，可以运行：
+.sp
+.RS 4
+.nf
+\& dpkg\-query \-f=\*(Aq${binary:Package} ${Version}\et${Maintainer}\en\*(Aq \e
+\&  \-W dpkg
+.fi
+.RE
+.RS 4
+.RE
+.SH "退出状态"
+.sp
+.TP
+\fB0\fR
+请求的查询成功完成。
+.TP
+\fB1\fR
+请求的查询全部或部分失败，原因是没有找到文件或软件包
+（\fB\-\-control\-path\fR、\fB\-\-control\-list\fR 和
+\fB\-\-control\-show\fR 除外，对它们而言此类错误是致命的）。
+.TP
+\fB2\fR
+因命令行用法无效，或与系统的交互（如访问数据库、内存分配等）
+导致致命或不可恢复的错误。
+.SH "环境"
+.sp
+.SS "外部环境"
+.TP
+\fBSHELL\fR
+指定通过 shell 启动命令时要执行的程序（自 dpkg 1.19.2 起）。
+.TP
+\fBPAGER\fR
+.TP
+\fBDPKG_PAGER\fR
+指定要使用的分页器命令（自 dpkg 1.19.1 起），
+它将以 \(Fo\fR\f(CB$SHELL\fR\fB \-c\fR\(Fc 的方式执行。
+若未设置 \fBSHELL\fR，则改用 \(Fo\fBsh\fR\(Fc。
+.sp
+\fBDPKG_PAGER\fR 会覆盖 \fBPAGER\fR 环境变量
+（自 dpkg 1.19.2 起）。
+若 \fBDPKG_PAGER\fR 或 \fBPAGER\fR 指向的程序都不存在，
+则按以下顺序尝试（自 dpkg 1.22.12 起）：
+默认分页器 \fBpager\fR、\fBless\fR\|(1)、\fBmore\fR\|(1)，
+最后是 \fBcat\fR\|(1)。
+.TP
+\fBDPKG_ROOT\fR
+若已设置且未指定 \fB\-\-root\fR 选项，
+则用作文件系统根目录（自 dpkg 1.21.0 起）。
+.TP
+\fBDPKG_ADMINDIR\fR
+若已设置且未指定 \fB\-\-admindir\fR 选项，
+则用作 \fBdpkg\fR 数据目录。
+.TP
+\fBDPKG_DEBUG\fR
+以八进制值设置调试掩码（自 dpkg 1.21.10 起）。
+当前可接受的标志见 \fBdpkg \-\-debug\fR 选项的说明，
+但并非所有这些标志对本程序都有影响。
+.TP
+\fBDPKG_COLORS\fR
+设置颜色模式（自 dpkg 1.18.5 起）。
+当前可接受的取值为：\fBauto\fR（默认）、\fBalways\fR 和 \fBnever\fR。
+.TP
+\fBDPKG_NLS\fR
+若已设置，则用于决定是否启用本地语言支持
+（也称国际化或 i18n 支持）（自 dpkg 1.22.7 起）。
+可接受的取值为：\fB0\fR 和 \fB1\fR（默认）。
+.SS "内部环境"
+.TP
+\fBLESS\fR
+由 \fBdpkg-query\fR 定义为 \(lq\fB\-FRSXMQ\fR\(rq（若尚未设置），
+在启动分页器时使用（自 dpkg 1.19.2 起）。
+要改变默认行为，可把该变量预设为其他值（包括空字符串），
+或设置 \fBPAGER\fR、\fBDPKG_PAGER\fR 变量，
+用 \(Fo\fB\-+\fR\(Fc 禁用特定选项，例如
+\fBDPKG_PAGER="less \-+F"\fR。
+.SH "安全"
+.sp
+查询操作不应需要 root 权限；
+而通过某种提权命令把它们的执行委托给非特权用户，
+可能带来安全影响（如权限提升），
+例如工具自动调用分页器时。
+.SH "相关命令"
+.sp
+\&\fBdpkg\fR\|(1).

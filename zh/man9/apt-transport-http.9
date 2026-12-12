@@ -1,0 +1,170 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH "APT\-TRANSPORT\-HTTP" 9 "04\ \&April\ \&2019" "APT 3.2.2" "APT"
+.nh
+.ad l
+.SH "名称"
+apt\-transport\-http \- APT 通过 HTTP（超文本传输协议）下载所用的传输方式
+.SH "描述"
+.PP
+该 APT 传输方式允许使用通过 HTTP 访问的仓库\&。
+它默认提供，很可能是所有传输方式中使用最多的一种\&。
+请注意，传输方式绝不会被用户直接调用，
+而是由 APT 工具按用户配置来使用\&。
+.PP
+HTTP 是一种不加密的传输协议，
+这意味着与远端服务器（或代理）之间的整个通信过程
+都可能被有能力攻击者观测到，这类攻击者通常称为“中间人”（MITM）\&。
+但这样的攻击者
+\fInot\fR
+不能篡改通信内容来破坏系统的安全性，
+因为 APT 的数据安全模型与所选的传输方式无关\&。
+这一点在
+\fBapt\-secure\fR(8)\&
+中有详细说明\&。
+可用传输方式一览见
+\fBsources.list\fR(5)\&。
+.SH "选项"
+.PP
+可以在
+\fBapt.conf\fR(5)
+文件中设置各种选项来改变其行为，
+从代理配置到针对特定服务器限制的变通办法\&。
+.SS "代理配置"
+.PP
+环境变量
+\fBhttp_proxy\fR
+支持系统范围的配置\&。
+APT 专用的代理可通过选项
+Acquire::http::Proxy\& 配置\&。
+只应对某些主机使用的代理可通过
+Acquire::http::Proxy::\fIhost\fR\& 指定\&。
+更细粒度的控制可通过代理自动探测实现，下文另有详述\&。
+所有这些选项都使用 URI 格式
+\fIscheme\fR://[[\fIuser\fR][:\fIpass\fR]@]\fIhost\fR[:\fIport\fR]/\&。
+支持的 URI 方案为
+socks5h
+（使用远端 DNS 解析的 SOCKS5）、
+http
+和
+https\&。
+认证信息可以通过
+\fBapt_auth.conf\fR(5)
+提供，而不必直接写在 URI 里\&。
+.PP
+APT 的各种配置选项都支持特殊取值
+DIRECT
+，表示不应使用任何代理\&。
+出于同样目的，也支持环境变量
+\fBno_proxy\fR\&。
+.PP
+此外，针对符合 HTTP/1\&.1 的代理缓存提供了三项设置：
+Acquire::http::No\-Cache
+指示代理在任何情况下都不得使用其缓存的响应\&。
+Acquire::http::Max\-Age
+设置代理缓存中索引文件允许的最大时长（以秒计）\&。
+Acquire::http::No\-Store
+指定代理不应把请求的归档文件存入其缓存，
+这可用于防止代理的缓存被（体积很大的）\&.deb 文件塞满\&。
+.SS "自动代理配置"
+.PP
+Acquire::http::Proxy\-Auto\-Detect
+可用于指定一个外部命令来探测要使用的 HTTP 代理\&。
+它唯一的参数是一个表示待联系主机的 URI，
+以便按主机做不同配置\&。
+APT 期望该命令在标准输出上以一行输出代理地址，
+格式为前述 URI 格式，或者输出单词
+DIRECT
+表示不应使用代理\&。
+若无输出，则表示应使用通用代理设置\&。
+.PP
+请注意，若已通过
+Acquire::http::Proxy::\fIhost\fR\&
+设置了针对特定主机的代理配置，则该主机不会使用自动探测\&。
+.PP
+示例实现请见
+\fBsquid\-deb\-proxy\-client\fR(1)
+和
+\fBauto\-apt\-proxy\fR(1)
+软件包\&。
+.PP
+该选项优先于旧选项名
+Acquire::http::ProxyAutoDetect\&。
+.SS "连接配置"
+.PP
+选项
+Acquire::http::Timeout
+设置该方法使用的超时计时器；
+该值同时适用于连接和数据传输的超时\&。
+.PP
+可用
+Acquire::http::Dl\-Limit
+限制所用带宽，它接受以千字节每秒为单位的整数值\&。
+默认值为 0，表示不启用限制并尝试使用全部可用带宽\&。
+请注意，该选项会隐式地禁止同时从多个服务器下载\&。
+.PP
+设置
+Acquire::http::Pipeline\-Depth
+可用于启用 HTTP 流水线（RFC 2616 第 8\&.1\&.2\&.2 节），
+在高延迟连接上可能有益\&。
+它指定一个流水线中发送多少个请求\&。
+APT 会在运行时尝试探测并绕过行为异常的 web 服务器和代理，
+但若你知道自己所用的服务器不符合 HTTP/1\&.1 规范，
+可把该值设为 0 来禁用流水线\&。
+默认启用，取值为 10\&。
+.PP
+Acquire::http::AllowRedirect
+控制 APT 是否跟随重定向，默认启用\&。
+.PP
+Acquire::http::User\-Agent
+可用于为 http 下载方法设置不同的 User\-Agent，
+因为某些代理只在客户端使用已知标识时才允许访问\&。
+.PP
+Acquire::http::SendAccept
+默认启用，它会为无文件扩展名的请求向服务器发送
+Accept: text/*
+头字段，以防服务器尝试进行内容协商\&。
+.SH "示例"
+.sp
+.RS 4
+.nf
+Acquire::http {
+	Proxy::example\&.org "DIRECT";
+	Proxy "socks5h://apt:pass@127\&.0\&.0\&.1:9050";
+	Proxy\-Auto\-Detect "/usr/local/bin/apt\-http\-proxy\-auto\-detect";
+	No\-Cache "true";
+	Max\-Age "3600";
+	No\-Store "true";
+	Timeout "10";
+	Dl\-Limit "42";
+	Pipeline\-Depth "0";
+	AllowRedirect "false";
+	User\-Agent "My APT\-HTTP";
+	SendAccept "false";
+};
+.fi
+.RE
+.SH "相关命令"
+.PP
+\fBapt.conf\fR(5)
+\fBapt_auth.conf\fR(5)
+\fBsources.list\fR(5)
+.SH "缺陷"
+.PP
+\fBAPT 缺陷页\fR\&.
+如果你想报告 APT 的缺陷，请参见
+/usr/share/doc/debian/bug\-reporting\&.txt
+或
+\fBreportbug\fR(1)
+命令\&。
+.SH "作者"
+.PP
+\fBAPT 团队\fR
+.SH "备注"
+.sp
+.IP " 1." 4
+APT 缺陷页
+.RS 4
+\%https://bugs.debian.org/src:apt
+.RE
