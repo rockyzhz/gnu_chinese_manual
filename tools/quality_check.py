@@ -21,6 +21,7 @@
 import glob
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -208,6 +209,14 @@ def check(path, fix=False):
             text, changed = dedupe_th(text)
             if changed:
                 fixed_items.append("重复 .TH")
+
+    # .TH 必须五字段齐全（ss.9 曾是 `.TH SS 9` 只剩两个参数）
+    th0 = next((l for l in text.split("\n") if l.startswith(".TH")), "")
+    try:
+        if th0 and len(shlex.split(th0)) < 6:
+            problems.append(("小", f".TH 字段不全（{len(shlex.split(th0)) - 1} 个，应 5 个）"))
+    except ValueError:
+        problems.append(("小", ".TH 引号不配对"))
 
     if not re.search(r'^\.SH\s+(NAME|"名称"|名称|"NAME")', text, re.M):
         problems.append(("硬", "缺 NAME 段"))
