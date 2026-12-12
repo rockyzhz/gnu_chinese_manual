@@ -1,0 +1,224 @@
+.ll 140
+.TH "debconf-apt-progress" "9" "2026-02-16" "" "Debconf"
+.de Sp \" Vertical space (when we can't use .PP)
+.if t .sp .5v
+.if n .sp
+..
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve \" End verbatim text
+.ft R
+.fi
+..
+.ie n \{\
+.    ds C` ""
+.    ds C' ""
+'br\}
+.el\{\
+.    ds C`
+.    ds C'
+'br\}
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.de IX
+..
+.nr rF 0
+.if \n(.g .if rF .nr rF 1
+.if (\n(rF:(\n(.g==0)) \{\
+.    if \nF \{\
+.        de IX
+.        tm Index:\\$1\t\\n%\t"\\$2"
+..
+.        if !\nF==2 \{\
+.            nr % 0
+.            nr F 2
+.        \}
+.    \}
+.\}
+.rr rF
+.IX Title "DEBCONF-APT-PROGRESS 1"
+.if n .ad l
+.nh
+.SH "名称"
+.br
+debconf\-apt\-progress \- 用 debconf 显示进度条来安装软件包
+.SH "概要"
+.IX Header "SYNOPSIS"
+.Vb 5
+\& debconf\-apt\-progress [\-\-] command [args ...]
+\& debconf\-apt\-progress \-\-config
+\& debconf\-apt\-progress \-\-start
+\& debconf\-apt\-progress \-\-from waypoint \-\-to waypoint [\-\-] command [args ...]
+\& debconf\-apt\-progress \-\-stop
+.Ve
+.SH "描述"
+.IX Header "DESCRIPTION"
+\&\fBdebconf-apt-progress\fR 用 debconf 显示进度条来安装软件包。
+.br
+给出的 \fIcommand\fR 应当是任意命令行 apt 前端；
+.br
+具体来说，它必须把进度信息发送到
+\f(CW\*(C`APT::Status\-Fd\*(C'\fR 配置选项所选择的文件描述符，
+.br
+并且在调用 debconf 时 (直接或间接)
+.br
+保持 \f(CW\*(C`APT::Keep\-Fds\*(C'\fR 配置选项指定的文件描述符处于打开状态，
+.br
+因为这些文件描述符将用于 debconf 透传协议。
+.PP
+你提供的命令的参数通常应当包含 \fB\-y\fR (针对
+\&\fBapt-get\fR 或 \fBaptitude\fR) 或类似的参数，
+.br
+以免 apt 前端提示用户输入。
+\fBdebconf-apt-progress\fR 无法自行做这件事，
+.br
+因为合适的参数在不同 apt 前端之间可能不同。
+.PP
+\fB\-\-start\fR、\fB\-\-stop\fR、\fB\-\-from\fR 和 \fB\-\-to\fR 选项
+.br
+可用于创建一个分为多段的进度条，
+.br
+以对应安装的不同阶段，前提是调用者是 debconf confmodule。
+.br
+调用者也可以按自己的意愿用 debconf 协议
+.br
+与进度条本身交互。
+.PP
+debconf 启动时会锁定它的配置数据库，
+.br
+这使得让一个 debconf 实例显示进度条、
+.br
+另一个实例透传正在安装的软件包所提出的问题
+.br
+变得很不方便。
+.br
+如果你在使用多段进度条，
+.br
+就需要在启动 debconf 前先 eval \fB\-\-config\fR 选项的输出
+.br
+来绕过这一点。参见下面 EXAMPLES 一节中的 "EXAMPLES"。
+.SH "选项"
+.IX Header "OPTIONS"
+.IP \fB\-\-config\fR 4
+.IX Item "--config"
+.br
+打印启动进度条前端所需的环境变量。
+.IP \fB\-\-start\fR 4
+.IX Item "--start"
+.br
+启动进度条，默认从 0 走到 100。
+.br
+用 \fB\-\-from\fR 和 \fB\-\-to\fR 可以使用别的端点。
+.IP "\fB\-\-from\fR \fIwaypoint\fR" 4
+.IX Item "--from waypoint"
+.br
+与 \fB\-\-start\fR 一起使用时，让进度条从 \fIwaypoint\fR
+.br
+而不是 0 开始。
+.Sp
+.br
+否则，安装软件包时其进度条从这个 "waypoint" 开始。
+.br
+必须与 \fB\-\-to\fR 一起使用。
+.IP "\fB\-\-to\fR \fIwaypoint\fR" 4
+.IX Item "--to waypoint"
+.br
+与 \fB\-\-start\fR 一起使用时，让进度条在 \fIwaypoint\fR
+.br
+而不是 100 结束。
+.Sp
+.br
+否则，安装软件包时其进度条在这个 "waypoint" 结束。
+.br
+必须与 \fB\-\-from\fR 一起使用。
+.IP \fB\-\-stop\fR 4
+.IX Item "--stop"
+.br
+停止正在运行的进度条。
+.IP \fB\-\-no\-progress\fR 4
+.IX Item "--no-progress"
+.br
+不启动、不停止也不步进进度条。
+.br
+apt 的进度消息、介质更换事件和 debconf 问题
+.br
+仍会透传给 debconf。
+.IP "\fB\-\-dlwaypoint\fR \fIpercentage\fR" 4
+.IX Item "--dlwaypoint percentage"
+.br
+指定进度条中用于下载软件包的百分比。
+.br
+其余部分用于安装软件包。
+.br
+默认下载占 15%，其余 85% 用于安装。
+.IP "\fB\-\-logfile\fR \fIfile\fR" 4
+.IX Item "--logfile file"
+.br
+把 apt 的常规输出送到指定文件。
+.IP \fB\-\-logstderr\fR 4
+.IX Item "--logstderr"
+.br
+把 apt 的常规输出送到标准错误。
+.br
+若既未给出 \fB\-\-logfile\fR 也未给出 \fB\-\-logstderr\fR，
+.br
+则 apt 的常规输出会被丢弃。
+.IP \fB\-\-\fR 4
+.IX Item "--"
+.br
+终止选项。由于你通常需要给被执行的命令
+.br
+至少加上 \fB\-y\fR 参数，
+.br
+所以一般要用 \fB\-\-\fR，
+.br
+以免它被当作 \fBdebconf-apt-progress\fR 自身的选项。
+.SH "示例"
+.IX Header "EXAMPLES"
+.br
+在进度条内安装 GNOME 桌面与 X 窗口系统开发环境：
+.PP
+.Vb 1
+\& debconf\-apt\-progress \-\- aptitude \-y install gnome x\-window\-system\-dev
+.Ve
+.PP
+在单个进度条内安装 GNOME、KDE 和 XFCE 桌面，
+.br
+GNOME 和 KDE 各占进度条的 45%，XFCE 占剩下的 10%：
+.PP
+.Vb 10
+\& #! /bin/sh
+\& set \-e
+\& case $1 in
+\&   \*(Aq\*(Aq)
+\&     eval "$(debconf\-apt\-progress \-\-config)"
+\&     "$0" debconf
+\&     ;;
+\&   debconf)
+\&     . /usr/share/debconf/confmodule
+\&     debconf\-apt\-progress \-\-start
+\&     debconf\-apt\-progress \-\-from 0 \-\-to 45 \-\- apt\-get \-y install gnome
+\&     debconf\-apt\-progress \-\-from 45 \-\-to 90 \-\- apt\-get \-y install kde
+\&     debconf\-apt\-progress \-\-from 90 \-\-to 100 \-\- apt\-get \-y install xfce4
+\&     debconf\-apt\-progress \-\-stop
+\&     ;;
+\& esac
+.Ve
+.SH "返回码"
+.IX Header "RETURN CODE"
+.br
+返回所指定命令的退出码，
+.br
+除非用户在进度条上按了取消按钮。
+.br
+若按了取消按钮，则返回 30。
+.br
+为避免混淆，如果命令本身返回 30，则返回 3。
+.SH "作者"
+.IX Header "AUTHORS"
+Colin Watson <cjwatson@debian.org>
+.PP
+Joey Hess <joeyh@debian.org>

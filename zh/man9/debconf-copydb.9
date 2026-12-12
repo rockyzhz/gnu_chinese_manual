@@ -1,0 +1,151 @@
+.ll 140
+.TH "debconf-copydb" "9" "2026-02-16" "" "Debconf"
+.de Sp \" Vertical space (when we can't use .PP)
+.if t .sp .5v
+.if n .sp
+..
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve \" End verbatim text
+.ft R
+.fi
+..
+.ie n \{\
+.    ds C` ""
+.    ds C' ""
+'br\}
+.el\{\
+.    ds C`
+.    ds C'
+'br\}
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.de IX
+..
+.nr rF 0
+.if \n(.g .if rF .nr rF 1
+.if (\n(rF:(\n(.g==0)) \{\
+.    if \nF \{\
+.        de IX
+.        tm Index:\\$1\t\\n%\t"\\$2"
+..
+.        if !\nF==2 \{\
+.            nr % 0
+.            nr F 2
+.        \}
+.    \}
+.\}
+.rr rF
+.IX Title "DEBCONF-COPYDB 1"
+.if n .ad l
+.nh
+.SH "名称"
+.br
+debconf\-copydb \- 复制 debconf 数据库
+.SH "概要"
+.IX Header "SYNOPSIS"
+.Vb 1
+\& debconf\-copydb sourcedb destdb [\-\-pattern=pattern] [\-\-owner\-pattern=pattern] [\-\-config=Foo:bar]
+.Ve
+.SH "描述"
+.IX Header "DESCRIPTION"
+\&\fBdebconf-copydb\fR 把一个已有 debconf 数据库中的条目
+.br
+复制到另一个数据库中，后者也可以是新建的。
+.br
+这两个数据库的格式可能不同；若不同，则会自动进行转换。
+.SH "选项"
+.IX Header "OPTIONS"
+.IP \fIsourcedb\fR 4
+.IX Item "sourcedb"
+.br
+源数据库的名称。通常它会在你的
+.br
+debconf.conf (或 .debconfrc) 文件中定义。
+.IP \fIdestdb\fR 4
+.IX Item "destdb"
+.br
+目标数据库的名称。它可以在
+.br
+debconf.conf 或 .debconfrc 中定义，
+.br
+你也可以在命令行上定义它 (见下文)。
+.IP "\fB\-p\fR \fIpattern\fR, \fB\-\-pattern\fR \fIpattern\fR" 4
+.IX Item "-p pattern, --pattern pattern"
+.br
+若指定此项，则只复制 \fIsourcedb\fR 中
+.br
+名字匹配该模式的条目。
+.IP "\fB\-\-owner\-pattern\fR \fIpattern\fR" 4
+.IX Item "--owner-pattern pattern"
+.br
+若指定此项，则只复制 \fIsourcedb\fR 中
+.br
+属主匹配该模式的条目。
+.IP "\fB\-c\fR \fIfoo:bar\fR, \fB\-\-config\fR \fIFoo:bar\fR" 4
+.IX Item "-c foo:bar, --config Foo:bar"
+.br
+把选项 Foo 设为 bar。这类似于在
+.br
+debconf.conf 中写入：
+.Sp
+.Vb 1
+\&  Foo: bar
+.Ve
+.Sp
+.br
+不过在命令行上你多半不想带上那个空格
+.br
+(或把它引起来："Foo: bar")。
+.br
+一般需要多次使用它，以拼出一整段配置。
+.br
+debconf.conf 用空行来分隔各段，
+.br
+而本程序认为 "Name:dbname" 表示新一段的开始。
+.SH "示例"
+.IX Header "EXAMPLES"
+.Vb 1
+\&  debconf\-copydb configdb backup
+.Ve
+.PP
+把 configdb 全部复制到 backup，
+.br
+前提是你已经在 debconf.conf 中定义了 backup 数据库。
+.PP
+.Vb 3
+\&  debconf\-copydb configdb newdb \-\-pattern=\*(Aq^slrn/\*(Aq \e
+\&        \-\-config=Name:newdb \-\-config=Driver:File \e
+\&        \-\-config=Filename:newdb.dat
+.Ve
+.PP
+把 slrn 的数据从 configdb 复制到 newdb。
+.br
+newdb 未在 rc 文件中定义，因此用 \-\-config 开关
+.br
+即时搭出这个数据库。
+.PP
+.Vb 2
+\&  debconf\-copydb configdb stdout \-c Name:stdout \-c Driver:Pipe \e
+\&        \-c InFd:none \-\-pattern=\*(Aq^foo/\*(Aq
+.Ve
+.PP
+输出 debconf 数据库中与 foo 软件包相关的所有条目。
+.PP
+.Vb 4
+\&  debconf\-copydb configdb pipe \-\-config=Name:pipe \e
+\&                \-\-config=Driver:Pipe \-\-config=InFd:none | \e
+\&        ssh remotehost debconf\-copydb pipe configdb \e
+\&                \-\-config=Name:pipe \-\-config=Driver:Pipe
+.Ve
+.PP
+这利用专用的 pipe 驱动把数据库复制到远程系统。
+.SH "相关命令"
+.IX Header "SEE ALSO"
+\&\fBdebconf.conf\fR|(5)
+.SH "作者"
+.IX Header "AUTHOR"
+Joey Hess <joeyh@debian.org>
