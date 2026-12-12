@@ -1,0 +1,1039 @@
+.ll 140
+.TH "perf-top" "9" "12/02/2026" "perf" "perf 手册"
+'\" t
+.\"     Title: perf-top
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+.br
+perf-top \- 系统性能剖析工具\&.
+.SH "概要"
+.sp
+.nf
+\fIperf top\fR [\-e <EVENT> | \-\-event=EVENT] [<options>]
+.fi
+.SH "描述"
+.sp
+.br
+本命令实时生成并显示性能计数器剖析文件\&.
+.SH "选项"
+.PP
+\-a, \-\-all\-cpus
+.RS 4
+全系统范围采集\&.（默认）
+.RE
+.PP
+\-c <count>, \-\-count=<count>
+.RS 4
+采样事件的时间间隔\&.
+.RE
+.PP
+\-C <cpu\-list>, \-\-cpu=<cpu>
+.RS 4
+仅在给定的 CPU 列表上监控\&. 可以用逗号分隔的
+.br
+列表提供多个 CPU，中间不加空格：0,1\&. CPU
+.br
+范围用 \-: 指定：0\-2\&. 默认监控所有 CPU\&.
+.RE
+.PP
+\-d <seconds>, \-\-delay=<seconds>
+.RS 4
+两次刷新之间延迟的秒数\&.
+.RE
+.PP
+\-e <event>, \-\-event=<event>
+.RS 4
+选择 PMU 事件\&. 选择方式可以是符号化的事件名（用
+\fIperf list\fR
+.br
+列出全部事件），也可以是形如 rN 的原始 PMU
+.br
+事件，其中 N 是十六进制值，表示原始寄存器编码，
+.br
+其布局与事件控制寄存器的条目一致，见
+/sys/bus/event_source/devices/cpu/format/*\&.
+.RE
+.PP
+\-\-filter=<filter>
+.RS 4
+事件过滤器\&. 该选项应跟在事件选择器（\-e）
+.br
+之后\&.
+.br
+语法参见
+\fBperf-record\fR(1)\&.
+.RE
+.PP
+\-E <entries>, \-\-entries=<entries>
+.RS 4
+显示这么多条函数\&.
+.RE
+.PP
+\-f <count>, \-\-count\-filter=<count>
+.RS 4
+只显示事件数多于该值的函数\&.
+.RE
+.PP
+\-\-group\-sort\-idx
+.RS 4
+按组内索引 n 处的事件对输出排序\&. 若 n 无效，
+.br
+则按第一个事件排序\&. 可以支持事件数量不同的多个
+.br
+组\&. 警告：本选项应用于已分组的事件\&.
+.RE
+.PP
+\-F <freq>, \-\-freq=<freq>
+.RS 4
+以此频率进行采样分析\&. 使用
+\fImax\fR
+.br
+表示当前允许的最高频率，即内核
+\&.perf_event_max_sample_rate sysctl 中的值\&.
+.RE
+.PP
+\-i, \-\-inherit
+.RS 4
+子任务不继承计数器\&.
+.RE
+.PP
+\-k <path>, \-\-vmlinux=<path>
+.RS 4
+vmlinux 的路径\&. 注解功能需要此选项\&.
+.RE
+.PP
+\-\-ignore\-vmlinux
+.RS 4
+忽略 vmlinux 文件\&.
+.RE
+.PP
+\-\-kallsyms=<file>
+.RS 4
+kallsyms 的路径名
+.RE
+.PP
+\-m <pages>, \-\-mmap\-pages=<pages>
+.RS 4
+mmap 数据页的数量（必须是 2 的幂），或以字节为
+.br
+单位并附加单位字符 \- B/K/M/G\& 的大小规格\&.
+.br
+该大小会向上取整到最接近的 2 的幂次页大小\&.
+.RE
+.PP
+\-p <pid>, \-\-pid=<pid>
+.RS 4
+对已存在的进程 ID（逗号分隔的列表）采集事件\&.
+.RE
+.PP
+\-t <tid>, \-\-tid=<tid>
+.RS 4
+对已存在的线程 ID（逗号分隔的列表）采集事件\&.
+.RE
+.PP
+\-u, \-\-uid=
+.RS 4
+记录属于该 uid 的线程中的事件\&. 可以是名称或
+.br
+数字\&.
+.RE
+.PP
+\-r <priority>, \-\-realtime=<priority>
+.RS 4
+以该 RT SCHED_FIFO 优先级采集数据\&.
+.RE
+.PP
+\-\-sym\-annotate=<symbol>
+.RS 4
+注解该符号\&.
+.RE
+.PP
+\-K, \-\-hide_kernel_symbols
+.RS 4
+隐藏内核符号\&.
+.RE
+.PP
+\-U, \-\-hide_user_symbols
+.RS 4
+隐藏用户符号\&.
+.RE
+.PP
+\-\-demangle\-kernel
+.RS 4
+对内核符号反修饰\&.
+.RE
+.PP
+\-D, \-\-dump\-symtab
+.RS 4
+转储用于采样分析的符号表\&.
+.RE
+.PP
+\-v, \-\-verbose
+.RS 4
+输出更详细的信息（显示计数器打开错误等）\&.
+.RE
+.PP
+\-z, \-\-zero
+.RS 4
+在每次显示更新时将历史数据清零\&.
+.RE
+.PP
+\-s, \-\-sort
+.RS 4
+按以下键排序：pid、comm、dso、symbol、parent、
+srcline、weight、local_weight、abort、in_tx、
+.br
+transaction、overhead、sample、period\&. 请参见
+.br
+perf\-report 手册页中 \-\-sort 的说明\&.
+.RE
+.PP
+\-\-fields=
+.RS 4
+指定输出字段 \-\- 可以用 CSV 格式指定多个键\&.
+.br
+可用字段有：overhead、overhead_sys、overhead_us、
+.br
+overhead_children、sample 和 period\&. 也可以包含任意
+.br
+排序键\&.
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+默认情况下，未在 \-\-field 中指定的每个排序键都会被
+.br
+自动追加\&.
+.fi
+.if n \{\
+.RE
+\}
+.RE
+.PP
+\-n, \-\-show\-nr\-samples
+.RS 4
+显示一列给出采样次数\&.
+.RE
+.PP
+\-\-show\-total\-period
+.RS 4
+显示一列给出周期之和\&.
+.RE
+.PP
+\-\-dsos
+.RS 4
+只考虑这些 dso 中的符号\&. 该选项会影响
+.br
+overhead 列的百分比\&. 更多信息参见 \-\-percentage\&.
+.RE
+.PP
+\-\-comms
+.RS 4
+只考虑这些 comm 中的符号\&. 该选项会影响
+.br
+overhead 列的百分比\&. 更多信息参见 \-\-percentage\&.
+.RE
+.PP
+\-\-symbols
+.RS 4
+只考虑这些符号\&. 该选项会影响 overhead 列的
+.br
+百分比\&. 更多信息参见 \-\-percentage\&.
+.RE
+.RE
+.PP
+\-M, \-\-disassembler\-style=
+.RS 4
+为 objdump 设置反汇编风格。
+.RE
+.PP
+\-\-addr2line=<path>
+.RS 4
+addr2line 可执行文件的路径。
+.RE
+.PP
+\-\-objdump=<path>
+.RS 4
+objdump 可执行文件的路径。
+.RE
+.PP
+\-\-prefix=PREFIX, \-\-prefix\-strip=N
+.RS 4
+从可执行文件中的源文件路径名里去掉前 N 个条目，
+.br
+并加上 PREFIX\&. 这样就能显示在文件系统布局不同的
+.br
+系统上编译的源代码。
+.RE
+.PP
+\-\-source
+.RS 4
+将源代码与汇编代码交替显示\&. 默认启用，
+.br
+可用 \-\-no\-source 禁用\&.
+.RE
+.PP
+\-\-asm\-raw
+.RS 4
+显示汇编指令的原始指令编码\&.
+.RE
+.PP
+\-g
+.RS 4
+启用调用图（栈链／回溯）记录\&.
+.RE
+.PP
+\-\-call\-graph [mode,type,min[,limit],order[,key][,branch]]
+.RS 4
+设置并启用调用图（栈链／回溯）记录，隐含 \-
+.br
+g\&. 详见 perf\-record 与 perf\-report man 
+.br
+页中
+\-\-call\-graph 一节\&.
+.RE
+.PP
+\-\-children
+.RS 4
+将子进程的调用链累加到父条目上，以便在输出中
+.br
+显示\&. 输出将新增 "Children" 列，并按数据排序\&.
+.br
+需要启用 \-
+.br
+g/\-\-call\-graph 选项\&. 更多细节见 \(oq开销
+.br
+计算\(cq 一节\&. 默认启用，可用 \-\-no\-children 
+.br
+禁用\&.
+.RE
+.PP
+\-\-max\-stack
+.RS 4
+设置解析调用链时的栈深度上限，超出该深度的内容
+.br
+将被忽略\&. 这是在信息丢失与更快处理之间的取舍，
+.br
+尤其是对调用链栈可能很长的负载而言\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+默认：存在时为 /proc/sys/kernel/perf_event_max_stack，
+.br
+否则为 127\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-ignore\-callees=<regex>
+.RS 4
+忽略与给定正则匹配函数的被调用者\&. 这样会把
+.br
+每个此类函数的调用者集中收集到调用图树的同一处\&.
+.RE
+.PP
+\-\-percent\-limit
+.RS 4
+不显示开销低于该百分比的条目\&. （默认：0）\&.
+.RE
+.PP
+\-\-percentage
+.RS 4
+确定如何显示已过滤条目的开销百分比\&. 过滤器可由
+\-\-comms、\-\-dsos 和/或 \-\-symbols 选项，以及
+.br
+TUI 上的缩放操作（线程、dso 等）应用\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+"relative" 表示仅相对于经过过滤的条目，因此所显示
+.br
+条目的总和始终为 100%\&. "absolute" 表示保留应用
+.br
+过滤器之前与之后的原始数值\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-w, \-\-column\-widths=<width[,width\&...]>
+.RS 4
+强制把每列宽度设为给定的列表，以便在宽大的终端
+.br
+上更易阅读\&. 0 表示不限制（默认行为）\&.
+.RE
+.PP
+\-\-proc\-map\-timeout
+.RS 4
+处理已存在的线程 /proc/XXX/mmap 时，由于该文件可能
+.br
+非常大，可能耗时很长\&. 这类情况下需要超时\&.
+.br
+此选项设置超时上限\&. 默认值为 500 毫秒\&.
+.RE
+.PP
+\-b, \-\-branch\-any
+.RS 4
+启用已取分支栈采样\&. 任何类型的已取分支都可被采样\&.
+.br
+这是 \-\-branch\-filter any 的快捷方式\&.
+.br
+更多信息见 \-\-branch\-filter\&.
+.RE
+.PP
+\-j, \-\-branch\-filter
+.RS 4
+启用已取分支栈采样\&. 每次采样捕获一系列连续的
+.br
+已取分支\&. 每次采样捕获的分支数取决于底层硬件、
+.br
+关注的分支类型以及所执行的代码\&. 可以通过启用
+.br
+过滤器来选择所捕获的分支类型\&. 完整的修饰符列表
+.br
+请见 perf record man 页\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+该选项要求在 any、any_call、any_ret、ind_call、
+.br
+cond 中
+.br
+至少指定一种分支类型\&. 特权级可以省略，此时分支
+.br
+过滤器将套用相关事件的特权级\&. 内核 (k) 与 
+hypervisor (hv)
+.br
+特权级均受权限限制\&. 对多个事件进行采样时，
+.br
+所有采样
+.br
+事件都启用分支栈采样\&. 所有事件的采样分支类型相同\&.
+.br
+各种过滤器必须以逗号分隔的列表指定：
+\-\-branch\-filter any_ret,u,k
+.br
+注意此特性并非在所有处理器上都可用\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-branch\-history
+.RS 4
+把采样到的已取分支地址加入调用栈\&. 这样就可以
+.br
+检查程序到达每个采样点所走的路径\&.
+.RE
+.PP
+\-\-raw\-trace
+.RS 4
+显示 traceevent 输出时，不使用 print fmt 或插件\&.
+.RE
+.PP
+\-H, \-\-hierarchy
+.RS 4
+启用层次化输出\&. 在层次模式下，每个排序键按条件
+.br
+对样本分组，再用较低层级的排序键进一步细分\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+例如，在普通输出中：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf report \-s dso,sym
+#
+# Overhead  Shared Object      Symbol
+# \&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+    50\&.00%  [kernel\&.kallsyms]  [k] kfunc1
+    20\&.00%  perf               [\&.] foo
+    15\&.00%  [kernel\&.kallsyms]  [k] kfunc2
+    10\&.00%  perf               [\&.] bar
+     5\&.00%  libc\&.so            [\&.] libcall
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+在层次化输出中：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf report \-s dso,sym \-\-hierarchy
+#
+#   Overhead  Shared Object / Symbol
+# \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+    65\&.00%    [kernel\&.kallsyms]
+      50\&.00%    [k] kfunc1
+      15\&.00%    [k] kfunc2
+    30\&.00%    perf
+      20\&.00%    [\&.] foo
+      10\&.00%    [\&.] bar
+      5\&.00%    libc\&.so
+        5\&.00%    [\&.] libcall
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-overwrite
+.RS 4
+启用本选项后只使用最近的记录，这在
+.br
+Knights Landing/Mill 之类核心数较多的机器上
+.br
+有帮助，但目前默认禁用，因为该技术所使用的
+.br
+暂停机制会导致 PERF_RECORD_MMAP 等元数据事件
+.br
+丢失，从而使
+\fIperf top\fR
+.br
+无法解析样本，导致界面上出现大量未知样本\&.
+.br
+如果你正运行在这类机器上，且所分析的工作负载
+.br
+不会创建短命线程和／或不会大量使用可执行
+.br
+mmap 操作，请启用本选项\&. 解决这一情况的
+.br
+工作正在规划之中，在那之前本选项将保持默认
+.br
+禁用\&.
+.RE
+.PP
+\-\-force
+.RS 4
+不执行所有权验证\&.
+.RE
+.PP
+\-\-num\-thread\-synthesize
+.RS 4
+为已有进程合成事件时所使用的线程数\&.
+.br
+默认情况下，线程数等于在线 CPU 的数量\&.
+.RE
+.PP
+\-\-namespaces
+.RS 4
+记录 PERF_RECORD_NAMESPACES 类型的事件，并用
+\fIcgroup_id\fR
+.br
+排序键显示\&.
+.RE
+.PP
+\-G name, \-\-cgroup name
+.RS 4
+只监视名为 "name" 的容器（cgroup）\&.
+.br
+本选项仅在 per\-cpu 模式下可用\&.
+.br
+必须已挂载 cgroup 文件系统\&.
+.br
+当属于容器 "name" 的所有线程在被监视的 CPU 上
+.br
+运行时，它们都会被监视\&.
+.br
+可以提供多个 cgroup\&.
+.br
+每个 cgroup 对应分配给相应的事件，即第一个
+.br
+cgroup 对应第一个事件，第二个 cgroup 对应第二个
+.br
+事件，依此类推\&.
+.br
+可以使用形如 \-G foo,,bar\&. 的写法来提供一个
+.br
+空 cgroup（始终监视）\&.
+.br
+Cgroup 必须有相应的事件，即它们总是指向命令行
+.br
+前面定义的事件\&.
+.br
+如果用户想跟踪某个特定 cgroup 的多个事件，
+.br
+可以使用
+\fI\-e e1 \-e e2 \-G foo,foo\fR
+.br
+或者直接使用
+\fI\-e e1 \-e e2 \-G foo\fR\&.
+.RE
+.PP
+\-\-all\-cgroups
+.RS 4
+记录 PERF_RECORD_CGROUP 类型的事件，并用
+\fIcgroup\fR
+.br
+排序键显示\&.
+.RE
+.PP
+\-\-switch\-on EVENT_NAME
+.RS 4
+只考虑在找到该事件之后的事件\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+E\&.g\&.:
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Find out where broadcast packets are handled
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf probe \-L icmp_rcv
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Insert a probe there:
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf probe icmp_rcv:59
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Start perf top and ask it to only consider the cycles events when a
+broadcast packet arrives This will show a menu with two entries and
+will start counting when a broadcast packet arrives:
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf top \-e cycles,probe:icmp_rcv \-\-switch\-on=probe:icmp_rcv
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Alternatively one can ask for a group and then two overhead columns
+will appear, the first for cycles and the second for the switch\-on event\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+perf top \-e \*(Aq{cycles,probe:icmp_rcv}\*(Aq \-\-switch\-on=probe:icmp_rcv
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+This may be interesting to measure a workload only after some initialization
+phase is over, i\&.e\&. insert a perf probe at that point and use the above
+examples replacing probe:icmp_rcv with the just\-after\-init probe\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-switch\-off EVENT_NAME
+.RS 4
+在找到该事件之后停止考虑事件\&.
+.RE
+.PP
+\-\-show\-on\-off\-events
+.RS 4
+同时显示 \-\-switch\-on/off 事件\&.
+.br
+目前这在
+\fIperf top\fR
+.br
+中没有作用，但将来很可能会把默认行为改为在
+\-\-group 模式下不显示 switch\-on/off 事件；若除
+.br
+on/off 事件之外只有一个事件，则直接进入直方图
+.br
+浏览器，就像未显式指定任何事件时的
+\fIperf top\fR
+.br
+那样\&.
+.RE
+.PP
+\-\-stitch\-lbr
+.RS 4
+显示使用拼接 LBR 的调用图，这样可以得到更完整的
+.br
+调用图\&.
+.br
+本选项必须与 \-\-call\-graph lbr 记录一起使用\&.
+.br
+默认禁用\&.
+.br
+在常见的调用栈溢出情形下，它能够比默认的 lbr
+.br
+调用栈输出重建出更好的调用栈\&.
+.br
+但这种做法并非万无一失\&.
+.br
+在某些情况下，它可能因为匹配错误而产生错误的
+.br
+调用栈\&.
+.br
+已知限制包括：setjmp/longjmp 之类的异常处理
+.br
+会导致调用／返回无法匹配\&.
+.RE
+.SH "交互提示按键"
+.PP
+[d]
+.RS 4
+显示刷新延迟\&.
+.RE
+.PP
+[e]
+.RS 4
+显示的条目数量\&.
+.RE
+.PP
+[E]
+.RS 4
+当有多个计数器活动时要显示的事件\&.
+.RE
+.PP
+[f]
+.RS 4
+性能剖析显示过滤器（>= 命中次数）\&.
+.RE
+.PP
+[F]
+.RS 4
+注解显示过滤器（>= 占总数的 %）\&.
+.RE
+.PP
+[s]
+.RS 4
+为符号添加注解\&.
+.RE
+.PP
+[S]
+.RS 4
+停止注解，返回完整剖析显示\&.
+.RE
+.PP
+[K]
+.RS 4
+隐藏内核符号\&.
+.RE
+.PP
+[U]
+.RS 4
+隐藏用户符号\&.
+.RE
+.PP
+[z]
+.RS 4
+切换每次显示更新时事件计数是否清零\&.
+.RE
+.PP
+[qQ]
+.RS 4
+退出\&.
+.RE
+.sp
+.br
+按下任何未绑定的键都会显示一个菜单，并提示输入\&.
+.SH "开销计算"
+.sp
+.br
+当 perf 收集调用链时，CPU 开销可以分两列显示为
+\fIChildren\fR 和 \fISelf\fR（挂钟开销则有相应的
+\fIWall\fR 列）\&. \fIself\fR 开销只需把该项的所有
+.br
+period 值相加即可算出——该项通常是一个函数（符号）
+\&.
+.br
+这是 perf 历来显示的值，所有 \fIself\fR 开销值之和应为
+100%\&.
+.sp
+\fIchildren\fR 开销的计算方法是把所有子函数的 period 值
+.br
+相加，这样即使高层函数自身没有执行多少，也能显示它们的
+.br
+总开销\&. 这里的 \fIChildren\fR 指的是由另一个（父）
+.br
+函数
+.br
+调用的函数\&.
+.sp
+.br
+可能让人困惑的是，所有 \fIchildren\fR 开销值之和会超过
+.br
+100%，因为其中每一个都已经是其子函数 \fIself\fR 
+.br
+开销的
+.br
+累计值\&. 但启用此功能后，即使样本分散在各个子函数上，
+.br
+用户也能找出开销最大的函数\&.
+.sp
+.br
+请看下面的例子；其中有三个函数\&.
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+
+\&.ft C
+void foo(void) {
+    /* do something */
+}
+
+void bar(void) {
+    /* do something */
+    foo();
+}
+
+int main(void) {
+    bar()
+    return 0;
+}
+\&.ft
+
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.br
+在这个例子中，\fIfoo\fR 是 \fIbar\fR 的子函数，
+\fIbar\fR 又是 \fImain\fR 的直接子函数，因此 \fIfoo\fR
+.br
+同时也是 \fImain\fR 的子函数\&. 换句话说，
+\fImain\fR 是
+\fIfoo\fR 和 \fIbar\fR 的父函数，而 \fIbar\fR 是
+\fIfoo\fR 的父函数\&.
+.sp
+.br
+假设所有样本都只记录在 \fIfoo\fR 和 \fIbar\fR 
+.br
+中\&.
+.br
+当以调用链方式记录时，在 perf report 常见的（仅显示 
+self
+.br
+开销）输出中会看到类似下面的结果\&.
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+
+\&.ft C
+Overhead  Symbol
+\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+  60\&.00%  foo
+          |
+          \-\-\- foo
+              bar
+              main
+              __libc_start_main
+
+  40\&.00%  bar
+          |
+          \-\-\- bar
+              main
+              __libc_start_main
+\&.ft
+
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.br
+启用 \-\-children 选项时，子函数（即 \fIfoo\fR 
+.br
+和
+\fIbar\fR）的 \fIself\fR 开销值会加到其父函数上，以计算
+\fIchildren\fR 开销\&. 此时报告可能显示为\&.
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+
+\&.ft C
+Children      Self  Symbol
+\&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.  \&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+ 100\&.00%     0\&.00%  __libc_start_main
+          |
+          \-\-\- __libc_start_main
+
+ 100\&.00%     0\&.00%  main
+          |
+          \-\-\- main
+              __libc_start_main
+
+ 100\&.00%    40\&.00%  bar
+          |
+          \-\-\- bar
+              main
+              __libc_start_main
+
+  60\&.00%    60\&.00%  foo
+          |
+          \-\-\- foo
+              bar
+              main
+              __libc_start_main
+\&.ft
+
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.br
+在上面的输出中，\fIfoo\fR 的 \fIself\fR 开销（60%）
+.br
+被加到
+\fIbar\fR、\fImain\fR 和 \fI__libc_start_main\fR 的
+\fIchildren\fR 开销上\&. 同样，\fIbar\fR 的 \fIself\fR 开销
+.br
+（40%）被加到 \fImain\fR 和 \fI\e_\e_libc_start_main\fR 
+.br
+的
+\fIchildren\fR 开销上\&.
+.sp
+.br
+因此 \fI\e_\e_libc_start_main\fR 和 \fImain\fR 
+.br
+排在前面，
+.br
+因为它们的 \fIchildren\fR 开销相同（都是 100%）
+.br
+，尽管它们
+.br
+的 \fIself\fR 开销为零；同时它们是 \fIfoo\fR 
+.br
+和 \fIbar\fR
+.br
+的父函数\&.
+.sp
+.br
+从 v3\&.16 起，\fIchildren\fR 开销默认显示，
+.br
+输出按其数值
+.br
+排序\&. 要禁用 \fIchildren\fR 开销，可在命令行指定
+\-\-no\-children 选项，或在 perf 配置文件中加入
+\fIreport\&.children = false\fR 或
+\fItop\&.children = false\fR\&.
+.SH "相关命令"
+.sp
+\fBperf-stat\fR(1), \fBperf-list\fR(1), \fBperf-report\fR(1)
