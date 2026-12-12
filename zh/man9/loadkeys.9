@@ -1,0 +1,311 @@
+.ll 140
+.TH "loadkeys" "9" "6 Feb 1994" "kbd" "键盘控制台工具"
+.SH "名称"
+.br
+loadkeys \- 载入键盘转换表
+.SH "概要"
+.B loadkeys
+[\fI\,OPTION\/\fR]... \fI\,FILENAME\/\fR...
+.br
+.B loadkeys
+.I --default
+.br
+.B loadkeys
+.I --mktable
+.br
+.B loadkeys
+.I --bkeymap
+.br
+.B loadkeys
+.I --parse
+.LP
+.SH "描述"
+.LP
+.br
+程序
+.B loadkeys
+.br
+读取由
+.IR FILENAME... .
+.br
+指定的一个或多个文件。它的主要用途是为控制台
+.br
+装载内核键表。可以用
+.I -C
+.br
+(或
+.I --console
+.br
+) 选项指定控制台设备。
+.SH "重置为默认值"
+.br
+如果给出
+.I -d
+.br
+(或
+.I --default
+.br
+) 选项，
+.B loadkeys
+.br
+就装载一份默认键表，通常是文件
+.I defkeymap.map
+.br
+，它位于
+.I /usr/share/keymaps
+.br
+或
+.IR /usr/src/linux/drivers/tty/vt 。
+.br
+(大概前者是用户定义的，而后者是 PC 的
+.br
+qwerty 键盘映射 —— 也许并不是你想要的。)
+.br
+有时键表处于奇怪状态 (某个晦涩未知的修饰键组合
+.br
+按下了减号) 时，直接输入
+`loadkeys defkeymap.map'
+.br
+要方便得多。
+.SH "装载内核键表"
+.B loadkeys
+.br
+的主要功能是装载或修改键盘驱动程序的转换表。
+.br
+指定文件名时，可以用短横线 (-) 表示标准输入。
+.br
+若未指定任何文件，则数据从标准输入读入。
+.LP
+.br
+许多国家和键盘类型已有现成的合适键表，
+.br
+像 `loadkeys uk' 这样的命令也许就能满足需要。
+.br
+另一方面，自己构造键表也
+.br
+很容易。用户只需说明
+.br
+每个键对应哪些符号。可以用
+.BR showkey (1)
+.br
+查出某个键的键码，而键表格式见
+.BR keymaps (5)
+.br
+也可以从
+.BR dumpkeys (1)
+.br
+的输出中看到。
+.SH "装载内核重音表"
+.br
+若输入文件不含任何 compose 键定义，则内核重音表
+.br
+保持不变，除非给出
+.I -c
+.br
+(或
+.I --clearcompose
+.br
+) 选项，此时内核重音表会被清空。
+.br
+若输入文件含有 compose 键定义，则所有旧定义都被
+.br
+删除，并替换为所指定的新条目。内核重音表是一串
+.br
+(默认为 68 条) 条目，用来描述死键附加符号与
+.br
+compose 键的行为。例如，一行
+.LP
+.RS
+compose ',' 'c' to ccedilla
+.RE
+.LP
+.br
+表示 <ComposeKey><,><c> 必须组合为 <ccedilla>。
+.br
+该表当前的内容可以用
+.br
+`dumpkeys \-\-compose\-only' 查看。
+.SH "装载内核字符串表"
+.br
+选项
+.I -s
+.br
+(或
+.I --clearstrings
+.br
+) 会清空内核字符串表。若不给出此选项，
+.B loadkeys
+.br
+只会添加或替换字符串，而不会删除它们。
+.br
+(因此，要达到确定的状态必须使用 \-s 选项。)
+.br
+内核字符串表是一串以 F31 之类名称命名的字符串。
+.br
+可以让功能键 F5 (在普通 PC 键盘上) 输出文本
+.br
+`Hello!'，而 Shift+F5 输出 `Goodbye!'，只需在
+.br
+键表中加入下列行
+.LP
+.RS
+keycode 63 = F70 F71
+.br
+string F70 = "Hello!"
+.br
+string F71 = "Goodbye!"
+.RE
+.LP
+.br
+功能键的默认绑定是一组特定的转义序列，
+.br
+大多受 VT100 终端启发。
+.SH "创建内核源表"
+.br
+若给出
+.I -m
+.br
+(或
+.I --mktable
+.br
+) 选项，
+.B loadkeys
+.br
+会向标准输出打印一个文件，可用作
+.I /usr/src/linux/drivers/tty/vt/defkeymap.c，
+.br
+其中给出内核的默认键绑定
+.br
+(并且不会修改当前键表)。
+.SH "创建二进制键表"
+.br
+若给出
+.I -b
+.br
+(或
+.I --bkeymap
+.br
+) 选项，
+.B loadkeys
+.br
+会向标准输出打印一个文件，可作为二进制键表
+.br
+供 Busybox 的
+.B loadkmap
+.br
+命令使用
+.br
+(并且不会修改当前键表)。
+.SH "Unicode 模式"
+.B loadkeys
+.br
+会自动检测控制台处于 Unicode 模式还是 ASCII
+.br
+(XLATE) 模式。装载键表时，字面键符号 (例如
+.BR section )
+.br
+会据此解析；数值键符号则会被转换成适合当前
+.br
+控制台模式的形式，无论
+.br
+它们以何种写法指定
+.br
+(十进制、八进制、十六进制或 Unicode)。
+.LP
+.br
+选项
+.I -u
+.br
+(或
+.IR --unicode )
+.br
+会强制
+.B loadkeys
+.br
+把所有键表转换为 Unicode。若键盘处于非 Unicode
+.br
+模式 (例如 XLATE)，则
+.B loadkeys
+.br
+会在其运行期间把它改为 Unicode。此时会打印一条
+.br
+警告信息。
+.LP
+.br
+建议运行
+.BR kbd_mode (1)
+.br
+(在
+.B loadkeys
+.br
+之前)，而不是使用
+.I -u
+.br
+选项。
+.SH "其它选项"
+.TP
+.B \-a \-\-ascii
+.br
+强制转换为 ASCII。
+.TP
+.B \-h \-\-help
+.B loadkeys
+.br
+把版本号和一段简短的使用说明打印到程序的
+.br
+标准错误输出并退出。
+.TP
+.B \-p \-\-parse
+.B loadkeys
+.br
+只查找并解析键表，不做任何实际操作。
+.TP
+.B \-q \-\-quiet
+.B loadkeys
+.br
+抑制所有常规输出。
+.TP
+.B \-V \-\-version
+.B loadkeys
+.br
+打印版本号并退出。
+.SH "警告"
+.br
+请注意，任何对
+.B /dev/console
+.br
+有读权限的人都可以运行
+.B loadkeys
+.br
+从而改变键盘布局，甚至可能使键盘无法使用。
+.br
+另请注意，键盘转换表为
+.br
+所有虚拟控制台共用，
+.br
+所以对键绑定的任何改动会同时影响所有虚拟控制台。
+.LP
+.br
+还请注意，由于改动影响所有虚拟控制台，它们在
+.br
+你的会话结束之
+.br
+后依然存在。这
+.br
+意味着即使在登录提示符处，
+.br
+键绑定也可能不是用户所期望的样子。
+.SH "文件"
+.TP
+.I /usr/share/keymaps
+.br
+键表的默认目录。
+.LP
+.TP
+.I /usr/src/linux/drivers/tty/vt/defkeymap.map
+.br
+默认内核键表。
+.LP
+.SH "相关命令"
+.BR dumpkeys (1),
+.BR keymaps (5)

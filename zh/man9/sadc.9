@@ -1,0 +1,286 @@
+.ll 140
+.TH "sadc" "9" "AUGUST 2023" "Linux" "系统管理命令" -*- nroff -*-
+.\" sadc manual page - (C) 1999-2020 Sebastien Godard (sysstat <at> orange.fr)
+.SH "名称"
+.br
+sadc \- 系统活动数据收集器。
+
+.SH "概要"
+.B /usr/libexec/sysstat/sadc [ \-C
+.I comment
+.BI "] [ \-D ] [ \-F ] [ \-f ] [ \-L ] [ \-V ] [ \-S { " "keyword" "[,...] | ALL | XALL } ] ["
+.IB "interval " "[ " "count " "] ] [ " "outfile " "]"
+
+.SH "描述"
+.RB "sadc" " 命令按指定的次数采样系统数据"
+.RI "(" "count" ")，采样间隔以秒为单位 (" "interval" ")。"
+.br
+它以二进制格式写入指定的
+.IR "outfile " "或标准输出。若 " "outfile"
+.RB "设为 " "\-" "，则 " "sadc"
+.br
+使用标准的系统活动每日数据文件(见下文)
+。
+.br
+在这种情况下，如果该文件已经存在，
+.br
+且是上一个月生成的，
+.B sadc
+.br
+将覆盖它。默认情况下，
+.B sadc
+.br
+收集内核提供的绝大部分数据。
+.br
+但还有一些可选的指标，必须显式传递相应选项给
+.BR "sadc " "才会被收集(见下面的 " "\-S " "选项)。"
+.PP
+标准的系统活动每日数据文件名为
+.IR "saDD " "，除非使用选项"
+.B \-D
+.br
+，此时其名称为
+.IR "saYYYYMMDD" "，其中 " "YYYY " "代表当前年份，" "MM " "代表当前月份，而 " "DD"
+.br
+代表当前日期。默认情况下它位于
+.I /var/log/sysstat
+.br
+目录中。不过也可以为它指定其它位置：
+.br
+如果
+.I outfile
+.br
+是一个目录(而不是普通文件)，那么它将被视为保存标准系统活动每日数据文件
+.br
+的目录。
+.PP
+.RI "如果未指定 " "count"
+.br
+参数，
+.B sadc
+.br
+将持续不断地写入数据。当
+.IR "interval " "和 " "count"
+.br
+都未指定、并且未使用选项
+.B \-C
+.br
+时，将写入一条虚拟记录，用于在系统启动时标记计数器从 
+.br
+0 重新开始的时间。
+.br
+例如，系统启动脚本之一可以通过如下命令项把重启标记写入每日数据文件：
+
+.B /usr/libexec/sysstat/sadc \-
+
+.RB "sadc " "命令被设计为作为 " "sar " "命令的后端使用。"
+.PP
+.RB "注意： " "sadc"
+.br
+命令只报告本机的活动情况。
+
+.SH "选项"
+.TP
+.BI "\-C " "comment"
+.br
+当
+.IR "interval " "和 " "count"
+.br
+参数都未指定时，此选项指示
+.B sadc
+.br
+写入一条包含指定
+.I comment
+.br
+字符串的虚拟记录。随后可用
+.B sar
+.br
+的选项
+.BR "\-C " "显示该注释。"
+.TP
+.B \-D
+.br
+使用
+.RI "saYYYYMMDD " "代替 " "saDD"
+.br
+作为标准系统活动每日数据文件名。
+.TP
+.B \-F
+.br
+将强制创建
+.I outfile
+.br
+。若该文件已存在且其格式为
+.B sadc
+.br
+所不熟悉，则它将被截断。这对于由旧版本
+.B sadc
+.br
+创建的、其格式已不再与当前版本兼容的每日数据文件可能有用。
+.TP
+.B \-f
+.br
+将使用 fdatasync() 以确保数据被写入磁盘。
+.br
+这与常规操作的区别在于，
+.br
+系统突然
+.br
+复位时
+.I saDD
+.br
+数据文件被损坏的可能性更小。不过其代价是
+.B sadc
+.br
+进程内的性能下降，因为数据写入底层磁盘而非仅仅写入缓存时，
+.br
+前向进度会被阻塞。
+.TP
+.B \-L
+.B sadc
+.br
+在写入或截断
+.I outfile
+.br
+之前会尝试对其获取排他锁。获取锁失败是致命的，
+.br
+除非是在尝试向已存在的文件写入普通记录(即既非虚拟记录也非头部记录)
+.br
+的情况，
+.br
+此时
+.B sadc
+.br
+会在下一个间隔时重试。通常来说，锁失败的唯一原因是另一个
+.BR "sadc " "进程也在写同一个文件。这在使用 " "cron"
+.br
+启动
+.BR "sadc" "时可能发生。如果系统负载很重，在 "
+.B cron
+.br
+启动新的
+.B sadc
+.br
+时，旧的
+.B sadc
+.br
+可能仍在运行。若不加锁，这种情况可能导致系统活动文件损坏。
+.TP
+.BI "\-S { " "keyword" "[,...] | ALL | XALL }"
+.br
+可用的关键字有
+.BR "DISK" ", " "INT" ", " "IPV6" ", " "POWER" ", " "SNMP" ", " "XDISK" ", " "ALL " "和 " "XALL" "。"
+.br
+指定
+.B sadc
+.br
+应采集哪些可选活动。
+.br
+某些活动是可选的，以防止数据文件变得过大。
+.BR "DISK " "关键字表示 " "sadc"
+.br
+应采集块设备的数据。"
+.BR "INT " "关键字表示 " "sadc"
+.br
+应采集系统中断的数据。"
+.BR "IPV6 " "关键字表示应由 " "sadc" "采集 IPv6 统计信息。"
+.BR "POWER " "关键字表示 " "sadc"
+.br
+应采集电源管理统计信息。"
+.BR "SNMP " "关键字表示应由 " "sadc" "采集 SNMP 统计信息。"
+.BR "ALL " "关键字等同于指定上面所有关键字，因此"
+.br
+所有上述活动都会被采集。
+.IP
+.RB "XDISK " "关键字是 " "DISK"
+.br
+的扩展，表示除磁盘统计信息之外，还应由
+.B sadc
+.br
+采集分区和文件系统的统计信息。此选项仅适用于 
+.br
+2.6.25 及更高版本的内核。
+.B XALL
+.br
+关键字等同于指定上面所有关键字(包括关键字扩展)
+.br
+，因此所有可能的活动
+.br
+都会被采集。
+.IP
+.br
+重要提示：保存在已有数据文件中的活动(包括可选活动)
+.br
+优先于用选项
+.BR "\-S" "所选择的活动。"
+.br
+因此，向已有数据文件追加数据时，选项
+.B \-S
+.br
+将被忽略。
+.TP
+.B \-V
+.br
+打印版本号后退出。
+
+.SH "环境"
+.RB "sadc" " 命令会考虑以下环境变量："
+.TP
+.B S_TIME_DEF_TIME
+.br
+如果该变量存在且其值为
+.BR "UTC " "，则 " "sadc"
+.br
+将以 UTC 时间保存数据。
+.B sadc
+.br
+也将使用 UTC 时间而非本地时间来确定位于
+.I /var/log/sysstat
+.br
+目录中的当前每日数据文件。
+
+.SH "示例"
+.TP
+.B /usr/libexec/sysstat/sadc 1 10 /tmp/datafile
+.br
+向
+.IR "/tmp/datafile " "二进制文件写入 10 条一秒间隔的记录。"
+.TP
+.B /usr/libexec/sysstat/sadc \-C """Backup Start"" /tmp/datafile
+.br
+将注释 "Backup Start" 插入文件
+.IR "/tmp/datafile" "。"
+
+.SH "错误"
+.RI "必须挂载 " "/proc"
+.br
+文件系统，
+.BR "sadc " "命令才能工作。"
+.PP
+所有统计信息不一定都可用，取决于所使用的内核版本。
+.B sadc
+.br
+假定你至少在使用 2.6 内核。
+
+.SH "文件"
+.I /var/log/sysstat/saDD
+.br
+.I /var/log/sysstat/saYYYYMMDD
+.RS
+.br
+标准系统活动每日数据文件及其默认位置。
+.IR "YYYY " "代表当前年份，" "MM " "代表当前月份，而 " "DD"
+.br
+代表当前日期。
+.RE
+.IR "/proc " "和 " "/sys " "中包含各种带有系统统计信息的文件。"
+
+.SH "作者"
+Sebastien Godard (sysstat <at> orange.fr)
+
+.SH "相关命令"
+.BR "sar" "(1), " "sa1" "(8), " "sa2" "(8), " "sadf" "(1), " "sysstat" "(5)"
+.PP
+.I https://github.com/sysstat/sysstat
+.br
+.I https://sysstat.github.io/

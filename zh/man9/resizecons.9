@@ -1,0 +1,105 @@
+.ll 140
+.TH "resizecons" "9" "17 Jan 1995" "kbd" "键盘控制台工具"
+.SH "名称"
+.br
+resizecons \- 更改内核对控制台尺寸的认识
+.SH "概要"
+.BI "resizecons " COLSxROWS
+.br
+.BI "resizecons -lines " ROWS
+.SH "描述"
+.I resizecons
+.br
+命令用于更改控制台的视频模式。
+.br
+这涉及几个方面：(a) 内核必须知道这一变化，
+.br
+(b) 硬件必须知道这一变化，(c) 用户程序必须知道
+.br
+这一变化，(d) 控制台字体可能需要调整。
+.br
+(a) 通过 ioctl VT_RESIZE 告知内核这一变化。
+.br
+这会使内核为所有虚拟终端重新分配屏幕内存，
+.br
+若内存不足则可能失败。
+.br
+(此时请先尝试释放一些虚拟终端。)
+.br
+若该 ioctl 成功但后续某一步失败 (例如你没有 root 权限)，
+.br
+屏幕可能陷入非常混乱的状态。
+.br
+其中最困难的是 (b)，因为它需要详细了解显卡硬件，
+.br
+并设置众多寄存器。只改变行数要略容易一些，
+.br
+给出
+.I -lines
+.br
+选项时，
+.I resizecons
+.br
+会自行尝试完成这件事。
+.br
+(很可能需要 root 权限。)
+.br
+命令
+.I "resizecons COLSxROWS"
+.br
+会执行
+.I "restoretextmode -r COLSxROWS"
+.br
+(因此要求你已安装 svgalib)。这里的 COLSxROWS
+.br
+是先前由
+.I "restoretextmode -w COLSxROWS"
+.br
+创建的文件。
+.br
+同样，要么需要 root 权限，要么
+.I restoretextmode
+.br
+必须以 setuid root 方式运行。
+.br
+为处理 (c)，
+.I resizecons
+.br
+会对每个活动的控制台 (范围为 tty0..tty15)
+.br
+执行一次 `stty rows ROWS cols COLS'，并且若找到文件
+.br
+/tmp/selection.pid，就向
+.I selection
+.br
+发送 SIGWINCH 信号。
+.br
+最后，(d) 通过执行一条
+.I setfont
+.br
+命令来处理。多数情况下加载的是错误的字体，
+.br
+你可能需要随后自己再执行一次
+.I setfont
+。
+.SH "错误"
+.I resizecons
+.br
+并非在所有硬件上都能工作。例如在 x86 和 x86_64
+.br
+之外的平台上无法使用。若想寻找替代方案，可参见
+.BR fbset (1)
+.br
+程序。
+.br
+该命令原先叫
+.I resize，
+.br
+后为避免与另一个同名命令冲突而改名。
+.SH "相关命令"
+.BR setfont (8),
+.BR stty (1),
+.BR selection (1),
+.BR restoretextmode (8),
+.BR deallocvt (8),
+.BR fbset (1)
