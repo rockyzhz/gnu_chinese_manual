@@ -1,0 +1,587 @@
+.ll 140
+.TH "sadf" "9" "AUGUST 2023" "Linux" "系统管理命令"
+.\" sadf manual page - (C) 1999-2023 Sebastien Godard (sysstat <at> orange.fr)
+.SH "名称"
+.br
+sadf \- 以多种格式显示由 sar 收集的数据。
+
+.SH "概要"
+.B sadf [ \-C ] [ \-c | \-d | \-g | \-j | \-l | \-p | \-r | \-x ] [ \-H ] [ \-h ] [ \-T | \-t | \-U ] [ \-V ] [ \-O
+.IB "opts " "[,...] ] [ \-P { " "cpu_list " "| ALL } ] [ \-s [ "
+.IB "start_time " "] ] ] [ \-e [ " "end_time " "] ] ]"
+.BI "[ \-\-dev=" "dev_list " "] [ \-\-fs=" "fs_list " "] [ \-\-iface=" "iface_list" "] [ \-\-int=" "int_list " "] [ \-\-"
+.IB "sar_options " "] [ " "interval " "[ " "count " "] ] [ " "datafile " "| " "\-[0\-9]+ " "]"
+
+.SH "描述"
+.RB "命令 " "sadf"
+.br
+用于显示由
+.BR "sar" "(1) 命令创建的数据文件的内容。但与 " "sar" "
+.br
+不同，" "sadf"
+.br
+可以把数据写成许多不同的格式(CSV、XML 等)。
+.br
+默认格式易于被
+.BR "awk " "(参见选项 " "\-p" ") 等模式处理命令"
+.br
+处理。此外，" "sadf"
+.br
+命令还可用来绘制
+.B sar
+.br
+收集的各种活动的图形，
+.br
+并以 SVG(可缩放矢量图形)格式
+.br
+显示在你的 Web 浏览器中
+.br
+(参见选项
+.BR "\-g" ")。"
+.PP
+.RB "命令 " "sadf"
+.br
+提取
+.I datafile
+.br
+文件中保存的记录并写入标准输出。该文件必须由
+.BR "sar " "创建，且其版本须与 " "sadf" " 兼容。若省略"
+.I datafile
+.RB "，" "sadf"
+.br
+则使用标准的系统活动每日数据文件。
+.br
+也可以把
+.BR "\-1" "、" "\-2 " "等作为参数传给 " "sadf"
+.br
+以显示若干天前的数据。例如，
+.B \-1
+.br
+指向昨天的标准系统活动文件。
+.PP
+标准的系统活动每日数据文件名为
+.IR "saDD " "或 " "saYYYYMMDD" "，其中"
+.IR "YYYY " "表示当前年份，" "MM " "表示当前月份，" "DD"
+.br
+表示当前日期。
+.B sadf
+.br
+会查找
+.IR "saDD " "和 " "saYYYYMMDD" " 中"
+.br
+最近的那个并使用它。默认情况下它位于
+.I /var/log/sysstat
+.br
+目录中。但也可以为它指定别的位置：如果
+.I datafile
+.br
+是一个目录(而不是普通文件)，则将其视为
+.br
+标准系统活动每日数据文件所在的目录。
+.PP
+.RI "参数 " "interval " "和 " "count " "用于指示"
+.BR "sadf " "选取间隔"
+.IR "count " "秒的记录。若未设置 " "count"
+.br
+参数，则显示数据文件中保存的所有记录。
+.PP
+.B sar
+.br
+的所有活动标志都可以写在命令行上，用以指明要报告
+.br
+哪些活动。在指定它们之前，先在命令行上写上一对双横线
+.RB "(" "\-\-" ")"
+.br
+以免与
+.B sadf
+.br
+自身的标志混淆。
+.br
+不指定任何标志则只选取 CPU 活动。
+
+.SH "选项"
+.TP
+.B \-C
+.RB "指示 " "sadf " "显示文件中存在的注释。"
+.TP
+.B \-c
+.br
+把旧的系统活动二进制数据文件(9.1.6 及更高版本)
+.br
+转换为当前最新格式。使用如下语法：
+
+.BI "sadf \-c " "old_datafile " "> " "new_datafile"
+
+转换过程可用选项
+.BR "\-O " "(参见下文)"
+.br
+控制。
+.TP
+.B \-d
+.br
+以易于被关系型数据库系统导入的格式
+.br
+打印数据文件的内容。输出由
+.br
+以分号分隔的字段组成。每条记录包含
+.br
+创建该文件的主机名、间隔值
+.br
+(若不适用则为 \-1)、以多数数据库都易于接受的
+.br
+形式表示的时间戳，以及由
+.IR "sar_options " "命令行选项"
+.br
+指定的其它以分号分隔的数据字段。
+.br
+注意时间戳输出可由选项
+.BR "\-T" "、" "\-t " "和 " "\-U" " 控制。"
+.TP
+.BI "\-\-dev=" "dev_list"
+.br
+指定要显示统计信息的块设备：
+.BR "sadf" "。"
+.I dev_list
+.br
+是以逗号分隔的设备名列表。可与
+.BR "\-d " "from " "sar" " 搭配使用。"
+.PP
+.BI "\-e [ " "hh" ":" "mm" "[:" "ss" "] ]"
+.br
+.BI "\-e [ " "seconds_since_the_epoch " "]"
+.RS
+.br
+设置报告的结束时间。默认的结束
+.br
+时间是 18:00:00。小时必须采用 24 小时制，或以
+.br
+自纪元以来的秒数给出(10 位数字)。
+.RE
+.TP
+.BI "\-\-fs=" "fs_list"
+.br
+指定要显示统计信息的文件系统：
+.BR "sadf" "。"
+.I fs_list
+.br
+是以逗号分隔的文件系统名或挂载点列表。可与
+.BR "\-F " "from " "sar" " 搭配使用。"
+.TP
+.B \-g
+.br
+以 SVG(可缩放矢量图形)格式打印数据文件的内容。
+.br
+该选项可让你在 Web 浏览器中显示一些漂亮的图形。
+.br
+使用如下语法：
+
+.BI "sadf \-g " "your_datafile " "[ \-\- " "sar_options " "] > " "output.svg"
+
+然后用你喜爱的 Web 浏览器打开生成的 SVG 文件。
+.br
+输出可用选项
+.BR "\-O " "(参见下文)"
+.br
+控制。
+.TP
+.B \-H
+.br
+只显示报告的标题部分(在适用时)。若未指定格式，
+.br
+则显示数据文件的标题数据(元数据)。
+.TP
+.B \-h
+.br
+与选项
+.BR "\-d " "配合使用时，所有活动将横向显示在单独一行上。"
+.TP
+.BI "\-\-iface=" "iface_list"
+.br
+指定要显示统计信息的网络接口：
+.BR "sadf" "。"
+.I iface_list
+.br
+是以逗号分隔的接口名列表。可与
+.BR "\-n DEV " "and " "\-n EDEV " "from " "sar" " 搭配使用。"
+.TP
+.BI "\-\-int=" "int_list"
+.br
+指定要显示统计信息的中断名称：
+.BR "sadf" "。"
+.I int_list
+.br
+是以逗号分隔的值或值的范围(例如
+.BR "0\-16,35,40\-" ")。可与 " "\-I " "from " "sar" " 搭配使用。"
+.TP
+.B \-j
+.br
+以 JSON(JavaScript 对象表示法)
+.br
+格式打印数据文件的内容。
+.br
+时间戳可由选项
+.BR "\-T " "和 " "\-t" " 控制。"
+.TP
+.B \-l
+.br
+把数据文件的内容导出到 PCP(Performance Co-Pilot)
+.br
+归档。
+.br
+归档的名称可用关键字
+.BR "pcparchive= " "配合选项 " "\-O" " 指定。"
+.TP
+.BI "\-O " "opts" "[,...]"
+.br
+使用指定的选项来控制
+.BR "sadf" " 的输出。"
+.br
+下列选项用于控制
+.BR "sadf \-g" " 显示的 SVG 输出："
+.RS
+.IP autoscale
+.br
+根据当前视图的缩放比例，把某一视图的所有图形
+.br
+绘制得尽可能大。为此使用一个倍数(10、100、
+1000……）
+.br
+来放大图形绘制结果。
+.br
+当同一视图上绘制了多个图形、其中一些只有很小的值
+.br
+而另一些值很高时，该选项可能有用，
+.br
+因为后者会使前者几乎看不见。
+.IP bwcol
+.br
+使用黑白调色板绘制图形。
+.IP customcol
+.br
+使用可自定义的调色板而不是默认调色板来绘制
+.br
+图形。参见下文的环境变量
+.B S_COLORS_PALETTE
+.br
+以了解如何自定义该调色板。
+.IP debug
+.br
+在 SVG 输出文件中添加有帮助的注释。
+.TP
+.RI "height=" "value"
+.br
+将 SVG 画布高度设置为
+.IR "value" "。"
+.IP oneday
+.br
+显示 24 小时内的图形数据。注意小时默认仍以 
+.br
+UTC 打印：
+.br
+你应当使用选项
+.BR "\-T " "以本地时间打印它们"
+.br
+并获得一个从午夜开始的时间窗口。
+.IP packed
+.br
+把来自同一活动(且针对同一设备)的所有视图
+.br
+归到同一行。
+.IP showidle
+.br
+在 CPU 统计的图形中也显示 %idle 状态。
+.IP showinfo
+.br
+在每个视图上显示附加信息(如日期和主机名)。
+.IP showtoc
+.br
+在 SVG 输出开头添加一个目录，其中包含指向
+.br
+各项活动第一个图形的链接。
+.IP skipempty
+.br
+不显示所有图形都只有零值的视图。
+.RE
+.IP
+.br
+以下选项可在把旧的系统活动二进制数据文件
+.br
+转换为当前最新格式时使用：
+.RS
+.TP
+.RI "hz=" "value"
+.br
+指定旧数据文件创建所在机器的每秒时钟滴答数。
+.RE
+.IP
+.br
+以下选项可在数据导出到 PCP 归档时使用：
+.RS
+.TP
+.RI "pcparchive=" "name"
+.br
+指定要创建的 PCP 归档的名称。
+.RE
+.IP
+.br
+以下选项用于控制
+.BR "sadf \-r" ":"
+.br
+所显示的原始输出。
+.RS
+.IP debug
+.br
+显示额外信息，主要用于调试目的。
+.RE
+.TP
+.BI "\-P { " "cpu_list " "| ALL }"
+.RB "告诉 " "sadf"
+.br
+只报告指定处理器(或多个处理器)的
+.br
+与处理器相关的统计数据。
+.I cpu_list
+.br
+是一个以逗号分隔的值列表或值的范围(例如
+.BR "0,2,4\-7,12\-" ")."
+.br
+注意处理器 0 是第一个处理器，而处理器
+.BR "all " "表示所有处理器的全局平均值。指定 " "ALL"
+.br
+关键字将报告每个处理器的统计信息，
+.br
+以及所有处理器的全局统计信息。
+.TP
+.B \-p
+.br
+以便于
+.BR "awk" "."
+.br
+这类模式处理命令轻松处理的格式，
+.br
+打印数据文件的内容。
+.br
+输出由以制表符分隔的字段组成。每条记录包含
+.br
+创建该文件的主机名、间隔值
+.br
+(若不适用则为 \-1)、时间戳、设备名
+.br
+(若不适用则为 \-)、字段名及其取值。
+.br
+注意时间戳输出可由选项
+.BR "\-T" ", " "\-t " "和 " "\-U" "."
+.br
+控制。
+.TP
+.B \-r
+.br
+打印数据文件的原始内容。使用此格式时，
+.br
+所有计数器的取值都按从内核读取到的原样显示，
+.br
+这意味着例如不会对经过的时间间隔计算平均值。
+.br
+输出可用选项
+.BR "\-O " "(见上文)。"
+.br
+控制。
+.PP
+.BI "\-s [ " "hh" ":" "mm" "[:" "ss" "] ]"
+.br
+.BI "\-s [ " "seconds_since_the_epoch " "]"
+.RS
+.br
+设置数据的起始时间，使
+.B sadf
+.br
+命令提取时间标记为指定时间或其之后的记录。
+.br
+默认起始时间为 08:00:00。
+.br
+小时必须以 24 小时制给出，或者以自纪元以来的
+.br
+秒数给出(表示为 10 位数字)。
+.RE
+.TP
+.B \-T
+.br
+以本地时间而非 UTC(协调世界时)显示时间戳。
+.TP
+.B \-t
+.br
+以数据文件创建者当时的本地时间而非
+.br
+UTC(协调世界时)显示时间戳。
+.TP
+.B \-U
+.br
+以自纪元以来的秒数显示时间戳
+.br
+(UTC - 协调世界时)。
+.TP
+.B \-V
+.br
+打印版本号后退出。
+.TP
+.B \-x
+.br
+以 XML 格式打印数据文件的内容。
+.br
+时间戳可由选项
+.BR "\-T " "和 " "\-t" "."
+.br
+控制。
+.br
+相应的 DTD(文档类型定义)和 XML Schema 包含在
+.br
+sysstat 源码包中，也可在
+.IR "https://sysstat.github.io/" "."
+.br
+获取。
+
+.SH "环境变量"
+.RB "命令 " "sadf"
+.br
+会考虑以下环境变量：
+.TP
+.B S_COLORS_PALETTE
+.br
+指定
+.B sadf \-g
+.br
+渲染 SVG 输出时所用的颜色。只有在使用选项
+.BR "customcol " "(见选项 " "\-O" ")."
+.br
+选择了自定义调色板时，才会考虑此环境变量。
+.br
+其值是以冒号分隔的能力列表，每项与一个六位的、
+.br
+三字节的十六进制数(十六进制三元组)相关联，
+.br
+表示一种颜色，默认值为
+
+.B 0=000000:1=1a1aff:2=1affb2:3=b21aff:
+.br
+.B 4=1ab2ff:5=ff1a1a:6=ffb31a:7=b2ff1a:
+.br
+.B 8=efefef:9=000000:A=1a1aff:B=1affb2:
+.br
+.B C=b21aff:D=1ab2ff:E=ff1a1a:F=ffb31a:
+.br
+.B G=bebebe:H=000000:I=000000:K=ffffff:
+.br
+.B L=000000:T=000000:W=000000:X=000000
+
+由十六进制数字
+.RB "(" "0 " "到 " "F" ") 用于指定"
+.br
+调色板中的前十六种颜色(这些颜色用于绘制图形)
+，
+.br
+例如 3=ffffff 表示调色板中的第三种颜色是白色
+（0xffffff）。
+.br
+其他能力有：
+.RS
+.TP
+.B G=
+.br
+指定用于绘制网格线的颜色。
+.TP
+.B H=
+.br
+指定用于显示报表头部的颜色。
+.TP
+.B I=
+.br
+指定用于显示额外信息(例如日期、主机名……)
+.br
+的颜色
+.TP
+.B K=
+.br
+指定图形背景的颜色。
+.TP
+.B L=
+.br
+指定默认颜色(例如用于显示目录表)。
+.TP
+.B T=
+.br
+指定用于显示图形标题的颜色。
+.TP
+.B W=
+.br
+指定用于显示警告和错误消息的颜色。
+.TP
+.B X=
+.br
+指定用于绘制坐标轴和显示刻度的颜色。
+.RE
+.TP
+.B S_TIME_DEF_TIME
+.br
+如果此变量存在且其值为
+.BR "UTC " "则 " "sadf"
+.br
+将使用 UTC 时间而非本地时间，来确定
+.IR /var/log/sysstat
+.br
+目录中当前的每日数据文件。
+
+.SH "示例"
+.TP
+.B sadf \-d /var/log/sysstat/sa21 \-\- \-r \-n DEV
+.br
+从系统活动文件
+.IR "sa21" ","
+.br
+中提取内存和网络统计信息，
+.br
+并以可导入数据库的格式显示它们。
+.TP
+.B sadf \-p \-P 1
+.br
+从当前每日数据文件中提取处理器 1(第二个处理器)
+.br
+的 CPU 统计信息，并以便于模式处理命令
+.br
+轻松处理的格式显示它们。
+
+.SH "缺陷"
+.br
+SVG 输出(由选项
+.BR "\-g" ")"
+.br
+创建)完全符合 SVG 1.1 标准。
+.br
+图形已能在包括 Firefox、Chrome 和 Opera 在内的
+.br
+各种 web 浏览器中成功显示。然而在微软浏览器上
+.br
+SVG 渲染是有问题的(在 Internet Explorer 11 和
+.br
+Edge 13.1 上测试过)：所以请不要使用它们。
+
+.SH "文件"
+.I /var/log/sysstat/saDD
+.br
+.I /var/log/sysstat/saYYYYMMDD
+.RS
+.br
+标准系统活动每日数据文件及其默认位置。
+.IR "YYYY " "表示当前年份，" "MM " "表示当前月份，" "DD"
+.br
+表示当前日期。
+.RE
+
+.SH "作者"
+Sebastien Godard (sysstat <at> orange.fr)
+
+.SH "相关命令"
+.BR "sar" "(1), " "sadc" "(8), " "sa1" "(8), " "sa2" "(8), " "sysstat" "(5)"
+.PP
+.I https://github.com/sysstat/sysstat
+.br
+.I https://sysstat.github.io/

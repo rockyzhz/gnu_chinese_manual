@@ -1,0 +1,2462 @@
+.ll 140
+.TH "sar.sysstat" "9" "DECEMBER 2024" "Linux" "系统管理命令"
+.\" sar manual page - (C) 1999-2024 Sebastien Godard (sysstat <at> orange.fr)
+.SH "名称"
+.br
+sar \- 收集、报告或保存系统活动信息。
+
+.SH "概要"
+.B sar [ \-A ] [ \-B ] [ \-b ] [ \-C ] [ \-D ] [ \-d ] [ \-F [ MOUNT ] ] [ \-H ] [ \-h ] [ \-p ]
+.B [ \-r [ ALL ] ] [ \-S ] [ \-t ] [ \-u [ ALL ] ] [ \-V ] [ \-v ] [ \-W ] [ \-w ] [ \-x ] [ \-y ] [ \-z ]
+.B [ \-\-dec={ 0 | 1 | 2 } ]
+.BI "[ \-\-dev=" "dev_list " "] [ \-\-fs=" "fs_list " "] [ \-\-help ] [ \-\-human ] [ \-\-iface=" "iface_list"
+.BI "] [ \-\-int=" "int_list " "] [ \-\-pretty ] [ \-\-sadc ] [ \-I [ SUM | ALL ] ] [ \-P { " "cpu_list"
+.B | ALL } ] [ \-m {
+.IB "keyword" "[,...] | ALL } ] [ \-n { " "keyword" "[,...] | ALL } ] [ \-q [ " "keyword" "[,...] | ALL ] ]"
+.B [ \-j { SID | ID | LABEL | PATH | UUID | ... } ]
+.BI "[ \-f [ " "filename " "] | \-o [ " "filename " "] | \-[0\-9]+ ]"
+.BI "[ \-i " "interval " "] [ \-s [ " "start_time "
+.BI "] ] [ \-e [ " "end_time " "] ] ] [ " "interval " "[ " "count " "] ]"
+
+.SH "描述"
+.RB "sar" " 命令将操作系统中所选的累积活动计数器的"
+.br
+内容写到标准输出。该计数系统基于
+.IR "count " "与 " "interval"
+.br
+参数中的取值，按照指定的秒数间隔，
+.br
+重复指定的次数写出信息。
+.br
+如果
+.IR "interval " "参数设为零，那么 "
+.B sar
+.br
+ 命令显示自系统启动以来的平均统计值。如果指定了
+.IR "interval " "参数而未指定 " "count "
+.br
+参数，则将连续不断地生成报告。
+.br
+所收集的数据除了显示在屏幕上之外，
+.br
+还可以保存到由
+.BI "\-o " "filename"
+.br
+标志所指定的文件中。如果
+.IR "filename " "被省略，"
+.B sar
+.br
+则使用标准的系统活动每日数据文件(见下文)。
+.br
+默认情况下，内核提供的全部可用数据都保存在该
+.br
+数据文件中。
+.PP
+.RB "sar" " 命令提取先前保存在文件中的记录，"
+.br
+并将其写到标准输出。该文件既可以是由
+.B \-f
+.br
+ 标志指定的那个文件，也可以是默认的标准系统活动每日数据文件。
+.br
+还可以把
+.BR "\-1" ", " "\-2 " "等作为参数传给 " "sar"
+.br
+以显示若干天之前的数据。例如，
+.BR "\-1 " "指向昨天的标准系统活动文件。"
+.PP
+标准系统活动每日数据文件命名为
+.IR "saDD " "或 " "saYYYYMMDD" "，其中"
+.IR "YYYY " "表示当前年份，" "MM " "表示当前月份，而 " "DD"
+.br
+表示当前日期。只有在未明确指定文件名时，
+.B sar
+.br
+才默认使用这些文件。
+.br
+当用于把数据写入文件时(使用其选项
+.BR "\-o" "），" "sar"
+.br
+将使用
+.I saYYYYMMDD
+.RB "(如果同时指定了选项 " "\-D")，否则使用 "
+.IR "saDD" "。"
+.br
+当用于显示先前保存在文件中的记录时，
+.B sar
+.br
+将查找
+.IR "saDD " "和 " "saYYYYMMDD" "中最新的一个并加以使用。"
+.PP
+标准系统活动每日数据文件默认位于
+.I /var/log/sysstat
+.br
+目录中。不过也可以为它们指定其他位置：如果在选项
+.BR "\-f " "或 " "\-o"
+.br
+中使用的是目录(而不是普通文件)，
+.br
+那么该目录将被视为存放数据文件的目录。
+.PP
+.RB "在没有 " "\-P " "标志时，" "sar"
+.br
+命令报告系统范围(所有处理器全局)的统计信息，
+.br
+其中以百分比表示的数值取平均，
+.br
+其余数值取总和。如果给出了
+.BR "\-P " "标志，则 " "sar"
+.br
+命令报告与指定的一个或多个处理器相关的活动。如果给出
+.BR "\-P ALL " "，则 " "sar"
+.br
+命令报告每个单独处理器的统计信息，
+.br
+以及所有处理器的全局统计信息。处于离线状态的处理器不予显示。
+.PP
+可以使用各标志来选择有关特定系统活动的信息。
+.br
+不指定任何标志时只选择 CPU 活动。
+.br
+指定
+.B \-A
+.br
+标志则选择所有可能的活动。
+.PP
+.B sar
+.br
+命令的默认形式(CPU 利用率报告)可能是用户开始调查系统活动时
+.br
+最先运行的功能之一，因为它能监视主要的系统资源。
+.br
+如果 CPU 利用率接近 100 百分比
+.br
+(user + nice + system)，则所采样的工作负载是受 CPU 限制的。
+
+如果需要多个样本和多份报告，为
+.BR "sar " "命令指定一个输出文件会很方便。将 " "sar"
+.br
+命令作为后台进程运行。其语法如下：
+
+.BI "sar \-o " "datafile interval count " ">/dev/null 2>&1 &"
+
+所有数据都以二进制形式采集并保存到文件
+.RI "(" "datafile" ")."
+.br
+之后可以用
+.BR "sar " "命令配合 " "\-f " "选项选择性地显示这些数据。"
+.br
+设置
+.IR "interval " "和 " "count " "参数即可选择以 " "interval"
+.br
+秒为间隔的 " "count " "条记录。如果未设置 "
+.I count
+.br
+参数，则选中文件中保存的所有记录。
+.br
+以这种方式采集数据有助于刻画一段时间内的系统使用情况，
+.br
+并确定使用高峰时段。
+.PP
+.RB "注意： " "sar"
+.br
+命令只报告本机的活动情况。
+.SH "选项"
+.TP
+.B \-A
+.br
+这等同于指定
+.BR "\-bBdFHISvwWy \-m ALL \-n ALL \-q ALL \-r ALL \-u ALL" "."
+.br
+该选项还隐含指定
+.B \-I ALL \-P ALL
+.br
+除非在命令行上显式设置了这些选项。
+.TP
+.B \-B
+.br
+报告分页统计信息。显示以下值：
+.RS
+.IP pgpgin/s
+.br
+系统每秒从磁盘调入的总千字节数。
+.IP pgpgout/s
+.br
+系统每秒写出到磁盘的总千字节数。
+.IP fault/s
+.br
+系统每秒产生的缺页次数(主缺页 + 次缺页)。
+.br
+这不是产生 I/O 的缺页计数，因为有些缺页可以在不进行
+.br
+I/O 的情况下被解决。
+.IP majflt/s
+.br
+系统每秒产生的主缺页次数，即那些必须从磁盘加载
+.br
+内存页的缺页。
+.IP pgfree/s
+.br
+系统每秒放入空闲链表的页面数。
+.IP pgscank/s
+.br
+kswapd 守护进程每秒扫描的页面数。
+.IP pgscand/s
+.br
+每秒直接扫描的页面数。
+.IP pgsteal/s
+.br
+系统每秒为满足内存需求而从缓存(pagecache 和
+.br
+swapcache)中回收的页面数。
+.IP pgprom/s
+.br
+系统每秒提升的页面数(即从慢速内存类型迁移到
+.br
+快速内存类型)。
+.IP pgdem/s
+.br
+系统每秒降级的页面数(即从快速内存类型迁移到
+.br
+慢速内存类型)。
+.RE
+.TP
+.B \-b
+.br
+报告 I/O 和传输速率统计信息。显示以下值：
+.RS
+.IP tps
+.br
+每秒发往物理设备的传输总次数。
+.br
+一次传输是对物理设备的一次 I/O 请求。多个逻辑请求
+.br
+可以合并为对设备的单次 I/O 请求。
+.br
+一次传输的大小不确定。
+.IP rtps
+.br
+每秒发往物理设备的读请求总次数。
+.IP wtps
+.br
+每秒发往物理设备的写请求总次数。
+.IP dtps
+.br
+每秒发往物理设备的丢弃请求总次数。
+.IP bread/s
+.br
+每秒从设备读取的数据总量，以块计。
+.br
+块等价于扇区，因此大小为 512 字节。
+.IP bwrtn/s
+.br
+每秒写入设备的数据总量，以块计。
+.IP bdscd/s
+.br
+每秒为设备丢弃的数据总量，以块计。
+.RE
+.TP
+.B \-C
+.br
+从文件读取数据时，指示
+.BR "sar " "显示由 " "sadc" " 插入的注释。"
+.TP
+.B \-D
+.RI "使用 " "saYYYYMMDD " "代替 " "saDD"
+.br
+作为标准系统活动每日数据文件名。此选项
+.br
+只有与选项
+.BR "\-o " "一起使用并将数据保存到文件时才会生效。"
+.TP
+.B \-d
+.br
+报告每个块设备的活动情况。
+.br
+显示数据时，设备名按其在
+.IR "/dev" "中"
+.IR "/dev " "中(应该)出现的样子显示。"
+.BR "sar " "使用"
+.IR "/sys " "中的数据来根据主设备号和次设备号确定设备名。"
+.RB "如果该名称解析失败，" "sar " "将使用由"
+.IR "/etc/sysstat/sysstat.ioconf " "文件控制的名称映射。"
+.br
+如果使用了选项
+.B \-j
+.br
+(见下文)，也可以打印持久的设备名。除非使用选项
+.B \-\-dev=
+.br
+指定了受限列表(参见对应的选项条目)，
+.br
+否则显示所有设备的统计信息。
+.br
+注意磁盘活动取决于
+.BR "sadc" "\(aq's options " "\-S DISK " "and " "\-S XDISK"
+.br
+才能被收集。显示以下值：
+.RS
+.IP tps
+.br
+每秒发往物理设备的传输总次数。
+.br
+一次传输是对物理设备的一次 I/O 请求。多个逻辑请求
+.br
+可以合并为对设备的单次 I/O 请求。
+.br
+一次传输的大小不确定。
+.IP rkB/s
+.br
+每秒从设备读取的千字节数。
+.IP wkB/s
+.br
+每秒写入设备的千字节数。
+.IP dkB/s
+.br
+每秒为设备丢弃的千字节数。
+.IP areq\-sz
+.br
+发往该设备的 I/O 请求的平均大小(以千字节计)。
+.br
+注意：在以前的版本中，该字段名为 avgrq\-sz，以扇区为单位表示。
+.IP aqu\-sz
+.br
+发往该设备的请求的平均队列长度。
+.br
+注意：在以前的版本中，该字段名为 avgqu\-sz。
+.IP await
+.br
+发往该设备的 I/O 请求得到服务的平均时间(以毫秒计)。
+.br
+这包括请求在队列中排队的时间以及为其服务所花费的时间。
+.IP %util
+.br
+发往该设备的 I/O 请求所占用的时间百分比
+.br
+(即该设备的带宽利用率)。对于串行处理请求的设备，
+.br
+当该值接近 100% 时即表示设备已饱和。但对于并行处理请求的
+.br
+设备，例如 RAID 阵列和现代 SSD，该数值并不反映其性能上限。
+.RE
+.TP
+.B \-\-dec={ 0 | 1 | 2 }
+.br
+指定使用的小数位数(0 到 2，默认值为 2)。
+.TP
+.BI "\-\-dev=" "dev_list"
+.br
+指定需要由
+.BR "sar" "显示统计信息的块设备。"
+.IR "dev_list " "是以逗号分隔的设备名列表。"
+.PP
+.BI "\-e [ " "hh" ":" "mm" "[:" "ss" "] ]"
+.br
+.BI "\-e [ " "seconds_since_the_epoch " "]"
+.RS
+.br
+设置报告的结束时间。默认的结束时间为
+.br
+18:00:00。小时必须采用 24 小时制，或采用自纪元以来的秒数
+.br
+(以 10 位数字给出)。
+.br
+当数据从文件读取或写入文件时(选项
+.BR "\-f " "or " "\-o" ")，可以使用此选项。"
+.RE
+.TP
+.B \-F [ MOUNT ]
+.br
+显示当前已挂载文件系统的统计信息。伪文件系统将被忽略。在报告末尾，
+.B sar
+.br
+将显示所有这些文件系统的汇总。使用
+.B MOUNT
+.br
+参数关键字表示将报告挂载点而不是文件系统设备。除非使用选项
+.B \-\-fs=
+.br
+指定了受限列表(参见对应的选项条目)，
+.br
+否则显示所有文件系统的统计信息。
+.br
+注意文件系统统计信息取决于
+.BR "sadc" "\(aq's option " "\-S XDISK "
+.br
+才能被收集。
+
+显示以下值：
+.RS
+.IP MBfsfree
+.br
+空闲空间总量，以兆字节计(包括仅特权用户可用的空间)。
+.IP MBfsused
+.br
+已用空间总量，以兆字节计。
+.IP %fsused
+.br
+文件系统已用空间的百分比，以特权用户所见为准。
+.IP %ufsused
+.br
+文件系统已用空间的百分比，以非特权用户所见为准。
+.IP Ifree
+.br
+文件系统中空闲文件节点的总数。
+.IP Iused
+.br
+文件系统中已用文件节点的总数。
+.IP %Iused
+.br
+文件中已用文件节点的百分比。
+.RE
+.TP
+.BI "\-f [ " "filename " "]"
+.BI "从 " "filename " "中提取记录(由"
+.BI "\-o " "filename"
+.BI "选项创建)。"
+.I filename
+.BI "参数的默认值是当前的标准系统活动每日数据文件。如果 "
+.I filename
+.BI "是目录而不是普通文件，则将其视为存放标准系统活动每日数据文件的"
+.BI "目录。选项"
+.BR "\-f " "与选项 " "\-o" "互斥。"
+.TP
+.BI "\-\-fs=" "fs_list"
+.br
+指定需要由
+.BR "sar" "显示统计信息的文件系统。"
+.I fs_list
+.br
+是以逗号分隔的文件系统名或挂载点列表。
+.TP
+.B \-H
+.br
+报告巨页使用情况统计信息。显示以下值：
+.RS
+.IP kbhugfree
+.br
+尚未分配的巨页内存量，以千字节计。
+.IP kbhugused
+.br
+已分配的巨页内存量，以千字节计。
+.IP %hugused
+.br
+已分配的巨页内存占巨页内存总量的百分比。
+.IP kbhugrsvd
+.br
+保留的巨页内存量，以千字节计。
+.IP kbhugsurp
+.br
+超额的巨页内存量，以千字节计。
+.RE
+.TP
+.B \-h
+.br
+此选项等同于指定
+.BR "\-\-pretty \-\-human" "."
+.TP
+.B \-\-help
+.br
+显示简短的帮助信息然后退出。
+.TP
+.B \-\-human
+.br
+以人类可读的格式打印大小(例如 1.0k、1.2M 等)。
+.br
+使用此选项显示的单位将取代与各项指标关联的任何其它默认单位
+.br
+(例如千字节、扇区等)。
+.TP
+.BI "\-I [ SUM | ALL ]"
+.br
+报告中断统计信息。所显示的值是给定处理器或所有处理器上
+.br
+每秒的中断次数。
+.br
+可以使用
+.B \-\-int=
+.br
+指定中断列表(参见该选项)。
+.B SUM
+.br
+关键字表示要显示每秒接收到的中断总次数。
+.B ALL
+.br
+关键字表示要报告所有中断的统计信息
+.br
+(这是默认值)。
+.br
+注意中断统计信息取决于
+.BR "sadc" "\(aq's option " "\-S INT"
+.br
+才能被收集。
+.TP
+.BI "\-i " "interval"
+.br
+选择时间点尽可能接近
+.RI "由 " "interval " "参数指定的秒数的数据记录。"
+.TP
+.BI "\-\-iface=" "iface_list"
+.br
+指定需要由
+.BR "sar" "显示统计信息的网络接口。"
+.I iface_list
+.br
+是以逗号分隔的接口名列表。
+.TP
+.BI "\-\-int=" "int_list"
+.br
+指定需要由
+.BR "sar" "显示统计信息的中断名。"
+.I int_list
+.br
+是以逗号分隔的值或值的范围列表(例如
+.BR "0\-16,35,40\-" "）。
+.TP
+.B \-j { SID | ID | LABEL | PATH | UUID | ... }
+.br
+显示持久设备名。将此选项与选项
+.BR "\-d" "配合使用。关键字 " "ID" ", " "LABEL" ","
+.br
+等指定持久名称的类型。这些关键字不受限制，
+.br
+唯一的前提是在
+.IR "/dev/disk" "中存在"
+.RB "包含所需持久名称的目录。"
+.RB "关键字 " "SID"
+.br
+尝试获取一个稳定的标识符用作设备名。对于同一个物理设备，
+.br
+稳定标识符不会因重启而改变。如果存在该标识符，
+.br
+它通常是设备的 WWN(World Wide Name)，
+.IR "/dev/disk/by\-id " "目录中读取到的值。"
+.TP
+.BI "\-m { " "keyword" "[,...] | ALL }"
+.br
+报告电源管理统计信息。
+.br
+注意这些统计信息取决于
+.BR "sadc" "\(aq's option " "\-S POWER " "才能被收集。"
+
+可能的关键字有
+.BR "BAT" ", " "CPU" ", " "FAN" ", " "FREQ" ", " "IN" ", " "TEMP " "and " "USB" "."
+.RB "使用 " "BAT"
+.br
+关键字时，报告有关电池容量的统计信息。
+.br
+显示以下值：
+.RS
+.IP %cap
+.br
+电池容量。
+.IP cap/min
+.br
+电池每分钟损失或获得的容量。
+.IP status
+.br
+电池的充电状态：
+.br
+↑(满)、↗(充电)、
+.br
+→(未充电)、↘(放电)、
+.br
+?(未知)。
+.RE
+
+.IP
+.RB "使用 " "CPU"
+.br
+关键字时，报告有关 CPU 的统计信息。
+.br
+显示以下值：
+.RS
+.IP MHz
+.br
+以 MHz 表示的 CPU 瞬时时钟频率。
+.RE
+
+.IP
+.RB "使用 " "FAN"
+.br
+关键字时，报告有关风扇转速的统计信息。
+.br
+显示以下值：
+.RS
+.IP rpm
+.br
+以每分钟转数表示的风扇转速。
+.IP drpm
+.br
+该字段为当前风扇转速(rpm)与下限之差，
+.br
+其中下限为 fan_min。
+.IP DEVICE
+.br
+传感器设备名。
+.RE
+
+.IP
+.RB "使用 " "FREQ"
+.br
+关键字时，报告有关 CPU 时钟频率的统计信息。
+.br
+显示以下值：
+.RS
+.IP wghMHz
+.br
+以 MHz 表示的 CPU 时钟频率加权平均值。
+.br
+注意，此选项需要内核中编译进
+.br
+cpufreq-stats 驱动才能生效。
+.RE
+
+.IP
+.RB "使用 " "IN"
+.br
+关键字时，报告有关电压输入的统计信息。
+.br
+显示以下值：
+.RS
+.IP inV
+.br
+以伏特表示的电压输入。
+.IP %in
+.br
+相对输入值。值为 100% 表示电压输入
+.br
+已达到其上限(in_max)，而值为 0% 表示
+.br
+已达到其下限(in_min)。
+.IP DEVICE
+.br
+传感器设备名。
+.RE
+
+.IP
+.RB "使用 " "TEMP"
+.br
+关键字时，报告有关设备温度的统计信息。
+.br
+显示以下值：
+.RS
+.IP degC
+.br
+以摄氏度表示的设备温度。
+.IP %temp
+.br
+相对设备温度。值为 100% 表示温度
+.br
+已达到其上限(temp_max)。
+.IP DEVICE
+.br
+传感器设备名。
+.RE
+
+.IP
+.RB "使用 " "USB " "关键字时，" "sar"
+.br
+命令会对当前插入系统的所有 USB 设备拍取快照。
+.br
+在报告末尾，
+.B sar
+.br
+将显示所有这些 USB 设备的汇总信息。
+.br
+显示以下值：
+.RS
+.IP BUS
+.br
+USB 设备的根集线器编号。
+.IP idvendor
+.br
+厂商 ID 号(由 USB 组织分配)。
+.IP idprod
+.br
+产品 ID 号(由制造商分配)。
+.IP maxpower
+.br
+设备的最大功耗(以 mA 表示)。
+.IP manufact
+.br
+制造商名称。
+.IP product
+.br
+产品名称。
+.RE
+
+.IP
+.RB "关键字 " "ALL"
+.br
+等同于指定上面的所有关键字，因此将报告
+.br
+全部电源管理统计信息。
+.TP
+.BI "\-n { " "keyword" "[,...] | ALL }"
+.br
+报告网络统计信息。
+
+可用的关键字有
+.BR "DEV" ", " "EDEV" ", " "FC" ", " "ICMP" ", " "EICMP" ", " "ICMP6" ", " "EICMP6" ","
+.BR "IP" ", " "EIP" ", " "IP6" ", " "EIP6" ", " "NFS" ", " "NFSD" ", " "SOCK" ", " "SOCK6" ","
+.BR "SOFT" ", " "TCP" ", " "ETCP" ", " "UDP " "and " "UDP6" "."
+
+.RB "使用 " "DEV"
+.br
+关键字时，报告来自网络设备的统计信息。
+.br
+除非使用选项
+.B \-\-iface=
+.br
+指定了受限列表(参见对应的选项条目)，
+.br
+否则将显示所有网络接口的统计信息。
+.br
+显示以下值：
+.RS
+.IP IFACE
+.br
+报告统计信息的网络接口名称。
+.IP rxpck/s
+.br
+每秒接收的数据包总数。
+.IP txpck/s
+.br
+每秒发送的数据包总数。
+.IP rxkB/s
+.br
+每秒接收的千字节总数。
+.IP txkB/s
+.br
+每秒发送的千字节总数。
+.IP rxcmp/s
+.br
+每秒接收的压缩包数量(用于 cslip 等)。
+.IP txcmp/s
+.br
+每秒发送的压缩包数量。
+.IP rxmcst/s
+.br
+每秒接收的组播数据包数量。
+.IP %ifutil
+.br
+网络接口的利用率百分比。对于半双工接口，
+.br
+利用率按 rxkB/s 与 txkB/s 之和占接口速率的
+.br
+百分比计算。对于全双工接口，取 rxkB/S 或
+.br
+txkB/s 中的较大者。
+.RE
+
+.IP
+.RB "使用 " "EDEV"
+.br
+关键字时，报告网络设备的故障(错误)统计信息。
+.br
+除非使用选项
+.B \-\-iface=
+.br
+指定了受限列表(参见对应的选项条目)，
+.br
+否则将显示所有网络接口的统计信息。
+.br
+显示以下值：
+.RS
+.IP IFACE
+.br
+报告统计信息的网络接口名称。
+.IP rxerr/s
+.br
+每秒接收的错误数据包总数。
+.IP txerr/s
+.br
+每秒发送数据包时发生的错误总数。
+.IP coll/s
+.br
+每秒发送数据包时发生的冲突次数。
+.IP rxdrop/s
+.br
+每秒因 linux 缓冲区空间不足而丢弃的
+.br
+接收数据包数量。
+.IP txdrop/s
+.br
+每秒因 linux 缓冲区空间不足而丢弃的
+.br
+发送数据包数量。
+.IP txcarr/s
+.br
+每秒发送数据包时发生的载波错误次数。
+.IP rxfram/s
+.br
+每秒接收数据包时发生的帧对齐错误次数。
+.IP rxfifo/s
+.br
+每秒接收数据包时发生的 FIFO 溢出错误次数。
+.IP txfifo/s
+.br
+每秒发送数据包时发生的 FIFO 溢出错误次数。
+.RE
+
+.IP
+.RB "使用 " "FC"
+.br
+关键字时，报告有关光纤通道通信的统计信息。
+.br
+注意，光纤通道统计信息需要
+.BR "sadc" "\(aq's option " "\-S DISK"
+.br
+才能被收集。
+.br
+显示以下值：
+.RS
+.IP FCHOST
+.br
+报告统计信息的光纤通道主机总线适配器(HBA)
+.br
+接口名称。
+.IP fch_rxf/s
+.br
+每秒接收的帧总数。
+.IP fch_txf/s
+.br
+每秒发送的帧总数。
+.IP fch_rxw/s
+.br
+每秒接收的传输字总数。
+.IP fch_txw/s
+.br
+每秒发送的传输字总数。
+.RE
+
+.IP
+.RB "使用 " "ICMP"
+.br
+关键字时，报告有关 ICMPv4 网络通信的统计信息。
+.br
+注意，ICMPv4 统计信息需要
+.BR "sadc" "\(aq's option " "\-S SNMP"
+.br
+才能被收集。
+.br
+显示以下值(方括号内为正式 SNMP 名称)：
+.RS
+.IP imsg/s
+.br
+该实体每秒接收的 ICMP 消息总数
+[icmpInMsgs]。
+.br
+注意，该计数器包含 ierr/s 所计数的全部内容。
+.IP omsg/s
+.br
+该实体每秒尝试发送的 ICMP 消息总数
+[icmpOutMsgs]。
+.br
+注意，该计数器包含 oerr/s 所计数的全部内容。
+.IP iech/s
+.br
+每秒接收的 ICMP Echo(请求)消息数量 [icmpInEchos]。
+.IP iechr/s
+.br
+每秒接收的 ICMP Echo Reply 消息数量 [icmpInEchoReps]。
+.IP oech/s
+.br
+每秒发送的 ICMP Echo(请求)消息数量 [icmpOutEchos]。
+.IP oechr/s
+.br
+每秒发送的 ICMP Echo Reply 消息数量 [icmpOutEchoReps]。
+.IP itm/s
+.br
+每秒接收的 ICMP Timestamp(请求)消息数量 [icmpInTimestamps]。
+.IP itmr/s
+.br
+每秒接收的 ICMP Timestamp Reply 消息数量 [icmpInTimestampReps]。
+.IP otm/s
+.br
+每秒发送的 ICMP Timestamp(请求)消息数量 [icmpOutTimestamps]。
+.IP otmr/s
+.br
+每秒发送的 ICMP Timestamp Reply 消息数量 [icmpOutTimestampReps]。
+.IP iadrmk/s
+.br
+每秒接收的 ICMP Address Mask Request 消息数量 [icmpInAddrMasks]。
+.IP iadrmkr/s
+.br
+每秒接收的 ICMP Address Mask Reply 消息数量 [icmpInAddrMaskReps]。
+.IP oadrmk/s
+.br
+每秒发送的 ICMP Address Mask Request 消息数量 [icmpOutAddrMasks]。
+.IP oadrmkr/s
+.br
+每秒发送的 ICMP Address Mask Reply 消息数量 [icmpOutAddrMaskReps]。
+.RE
+
+.IP
+.RB "使用 " "EICMP"
+.br
+关键字时，报告有关 ICMPv4 错误消息的统计信息。
+.br
+注意，ICMPv4 统计信息需要
+.BR "sadc" "\(aq's option " "\-S SNMP"
+.br
+才能被收集。
+.br
+显示以下值(方括号内为正式 SNMP 名称)：
+.RS
+.IP ierr/s
+.br
+该实体每秒接收但判定为存在 ICMP 特定错误
+.br
+(ICMP 校验和错误、长度错误等)的 ICMP 消息数量
+[icmpInErrors]。
+.IP oerr/s
+.br
+该实体因 ICMP 内部发现问题(例如缓冲区不足)
+.br
+而每秒未能发送的 ICMP 消息数量 [icmpOutErrors]。
+.IP idstunr/s
+.br
+每秒接收的 ICMP Destination Unreachable 消息数量
+[icmpInDestUnreachs]。
+.IP odstunr/s
+.br
+每秒发送的 ICMP Destination Unreachable 消息数量
+[icmpOutDestUnreachs]。
+.IP itmex/s
+.br
+每秒接收的 ICMP Time Exceeded 消息数量 [icmpInTimeExcds]。
+.IP otmex/s
+.br
+每秒发送的 ICMP Time Exceeded 消息数量 [icmpOutTimeExcds]。
+.IP iparmpb/s
+.br
+每秒接收的 ICMP Parameter Problem 消息数量 [icmpInParmProbs]。
+.IP oparmpb/s
+.br
+每秒发送的 ICMP Parameter Problem 消息数量 [icmpOutParmProbs]。
+.IP isrcq/s
+.br
+每秒接收的 ICMP Source Quench 消息数量 [icmpInSrcQuenchs]。
+.IP osrcq/s
+.br
+每秒发送的 ICMP Source Quench 消息数量 [icmpOutSrcQuenchs]。
+.IP iredir/s
+.br
+每秒接收的 ICMP Redirect 消息数量 [icmpInRedirects]。
+.IP oredir/s
+.br
+每秒发送的 ICMP Redirect 消息数量 [icmpOutRedirects]。
+.RE
+
+.IP
+.RB "使用 " "ICMP6"
+.br
+关键字时，报告有关 ICMPv6 网络通信的统计信息。
+.br
+注意，ICMPv6 统计信息需要
+.BR "sadc" "\(aq's option " "\-S IPV6"
+.br
+才能被收集。
+.br
+显示以下值(方括号内为正式 SNMP 名称)：
+.RS
+.IP imsg6/s
+.br
+该接口每秒接收的 ICMP 消息总数，其中包括
+.br
+ierr6/s 所计数的全部内容 [ipv6IfIcmpInMsgs]。
+.IP omsg6/s
+.br
+该接口每秒尝试发送的 ICMP 消息总数 [ipv6IfIcmpOutMsgs]。
+.IP iech6/s
+.br
+该接口每秒接收的 ICMP Echo(请求)消息数量
+[ipv6IfIcmpInEchos]。
+.IP iechr6/s
+.br
+该接口每秒接收的 ICMP Echo Reply 消息数量
+[ipv6IfIcmpInEchoReplies]。
+.IP oechr6/s
+.br
+该接口每秒发送的 ICMP Echo Reply 消息数量
+[ipv6IfIcmpOutEchoReplies]。
+.IP igmbq6/s
+.br
+ICMPv6 Group Membership Query 消息数量
+.br
+接口每秒接收的消息数
+[ipv6IfIcmpInGroupMembQueries].
+.IP igmbr6/s
+.br
+接口每秒接收的 ICMPv6 组员资格响应消息数
+[ipv6IfIcmpInGroupMembResponses].
+.IP ogmbr6/s
+.br
+接口每秒发送的 ICMPv6 组员资格响应
+.br
+消息数
+[ipv6IfIcmpOutGroupMembResponses].
+.IP igmbrd6/s
+.br
+接口每秒接收的 ICMPv6 组员资格削减消息数
+[ipv6IfIcmpInGroupMembReductions].
+.IP ogmbrd6/s
+.br
+接口每秒发送的 ICMPv6 组员资格削减
+.br
+消息数
+[ipv6IfIcmpOutGroupMembReductions].
+.IP irtsol6/s
+.br
+接口每秒接收的 ICMP 路由器请求消息数
+[ipv6IfIcmpInRouterSolicits].
+.IP ortsol6/s
+.br
+接口每秒发送的 ICMP 路由器请求
+.br
+消息数
+[ipv6IfIcmpOutRouterSolicits].
+.IP irtad6/s
+.br
+接口每秒接收的 ICMP 路由器通告消息数
+[ipv6IfIcmpInRouterAdvertisements].
+.IP inbsol6/s
+.br
+接口每秒接收的 ICMP 邻居请求消息数
+[ipv6IfIcmpInNeighborSolicits].
+.IP onbsol6/s
+.br
+接口每秒发送的 ICMP 邻居请求
+.br
+消息数
+[ipv6IfIcmpOutNeighborSolicits].
+.IP inbad6/s
+.br
+接口每秒接收的 ICMP 邻居通告
+.br
+消息数
+[ipv6IfIcmpInNeighborAdvertisements].
+.IP onbad6/s
+.br
+接口每秒发送的 ICMP 邻居通告
+.br
+消息数
+[ipv6IfIcmpOutNeighborAdvertisements].
+.RE
+
+.IP
+.RB "使用 " "EICMP6"
+.br
+关键字时，将报告关于 ICMPv6 错误消息的统计信息。
+.br
+请注意，ICMPv6 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S IPV6"
+.br
+选项才能采集。
+.br
+将显示下列数值(方括号内为正式的 SNMP 名称)：
+.RS
+.IP ierr6/s
+.br
+接口每秒接收但被判定为具有 ICMP 特有
+.br
+错误的 ICMP 消息数(ICMP 校验和错误、长度错误等)
+[ipv6IfIcmpInErrors]
+.IP idtunr6/s
+.br
+接口每秒接收的 ICMP 目的不可达
+.br
+消息数
+[ipv6IfIcmpInDestUnreachs].
+.IP odtunr6/s
+.br
+接口每秒发送的 ICMP 目的不可达
+.br
+消息数
+[ipv6IfIcmpOutDestUnreachs].
+.IP itmex6/s
+.br
+接口每秒接收的 ICMP 超时消息数
+[ipv6IfIcmpInTimeExcds].
+.IP otmex6/s
+.br
+接口每秒发送的 ICMP 超时消息数
+[ipv6IfIcmpOutTimeExcds].
+.IP iprmpb6/s
+.br
+接口每秒接收的 ICMP 参数问题消息数
+[ipv6IfIcmpInParmProblems].
+.IP oprmpb6/s
+.br
+接口每秒发送的 ICMP 参数问题消息数
+[ipv6IfIcmpOutParmProblems].
+.IP iredir6/s
+.br
+接口每秒接收的重定向消息数
+[ipv6IfIcmpInRedirects].
+.IP oredir6/s
+.br
+接口每秒发送的重定向消息数
+[ipv6IfIcmpOutRedirects].
+.IP ipck2b6/s
+.br
+接口每秒接收的 ICMP 分组过大消息数
+[ipv6IfIcmpInPktTooBigs].
+.IP opck2b6/s
+.br
+接口每秒发送的 ICMP 分组过大消息数
+[ipv6IfIcmpOutPktTooBigs].
+.RE
+
+.IP
+.RB "使用 " "IP"
+.br
+关键字时，将报告关于 IPv4 网络流量的统计信息。
+.br
+请注意，IPv4 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S SNMP"
+.br
+选项才能采集。
+.br
+将显示下列数值(方括号内为正式的 SNMP 名称)：
+.RS
+.IP irec/s
+.br
+每秒从接口接收的输入数据报总数，
+.br
+其中包括接收时出错的那些 [ipInReceives].
+.IP fwddgm/s
+.br
+每秒的输入数据报数，这些数据报的最终 IP 目的
+.br
+地址不是本实体，因此曾尝试查找路由以将它们
+.br
+转发到该最终目的地址 [ipForwDatagrams].
+.IP idel/s
+.br
+每秒成功交付给 IP 用户协议(包括 ICMP)的
+.br
+输入数据报总数 [ipInDelivers].
+.IP orq/s
+.br
+每秒由本地 IP 用户协议(包括 ICMP)提交给 IP
+.br
+请求传输的 IP 数据报总数 [ipOutRequests]。
+.br
+请注意，此计数器不包含 fwddgm/s 中统计的任何数据报。
+.IP asmrq/s
+.br
+每秒接收的、需要在本实体上重新组装的
+.br
+IP 分片数 [ipReasmReqds].
+.IP asmok/s
+.br
+每秒成功重新组装的 IP 数据报数 [ipReasmOKs].
+.IP fragok/s
+.br
+每秒在本实体上成功分片的 IP 数据报数
+[ipFragOKs].
+.IP fragcrt/s
+.br
+每秒因在本实体上进行分片而生成的
+.br
+IP 数据报分片数 [ipFragCreates].
+.RE
+
+.IP
+.RB "使用 " "EIP"
+.br
+关键字时，将报告关于 IPv4 网络错误的统计信息。
+.br
+请注意，IPv4 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S SNMP"
+.br
+选项才能采集。
+.br
+将显示下列数值(方括号内为正式的 SNMP 名称)：
+.RS
+.IP ihdrerr/s
+.br
+每秒因 IP 首部出错而丢弃的输入数据报数，
+.br
+其中包括校验和错误、版本号不符、其他格式
+.br
+错误、生存时间超出、处理 IP 选项时发现的
+.br
+错误等 [ipInHdrErrors]
+.IP iadrerr/s
+.br
+每秒因 IP 首部目的字段中的 IP 地址不是
+.br
+可在本实体接收的有效地址而丢弃的输入数据报数。
+.br
+该计数包含无效地址(例如 0.0.0.0)和不受支持的
+.br
+类别地址(例如 E 类)。对于不是 IP 路由器、
+.br
+因而不转发数据报的实体，此计数器包含因目的
+.br
+地址不是本地地址而丢弃的数据报 [ipInAddrErrors].
+.IP iukwnpr/s
+.br
+每秒成功接收的本地寻址数据报中，因协议未知
+.br
+或不受支持而丢弃的数量 [ipInUnknownProtos].
+.IP idisc/s
+.br
+每秒的输入 IP 数据报数，这些数据报在继续处理
+.br
+过程中没有遇到问题，但仍被丢弃(例如因缓冲区
+.br
+空间不足)[ipInDiscards]。
+.br
+请注意，此计数器不包含在等待重新组装期间
+.br
+被丢弃的任何数据报。
+.IP odisc/s
+.br
+每秒的输出 IP 数据报数，这些数据报在发往其
+.br
+目的地址的传输过程中没有遇到问题，但仍被
+.br
+丢弃(例如因缓冲区空间不足)[ipOutDiscards]。
+.br
+请注意，若 fwddgm/s 中统计的任何分组满足这一
+.br
+(任意的)丢弃条件，此计数器也会包含它们。
+.IP onort/s
+.br
+每秒因找不到路由而无法发往其目的地址、
+.br
+从而被丢弃的 IP 数据报数 [ipOutNoRoutes]。
+.br
+请注意，此计数器包含 fwddgm/s 中统计的、
+.br
+满足这一 \(aqno-route\(aq 条件的任何分组。
+.br
+请注意，这包括主机因所有默认路由器均已宕机
+.br
+而无法路由的任何数据报。
+.IP asmf/s
+.br
+每秒由 IP 重新组装算法检出的失败次数
+.br
+(无论何种原因：超时、出错等)[ipReasmFails]。
+.br
+请注意，这未必是被丢弃的 IP 分片计数，
+.br
+因为某些算法在接收分片时会将其合并，
+.br
+从而丢失对分片数量的跟踪。
+.IP fragf/s
+.br
+每秒因需要在本实体上分片却无法分片
+.br
+(例如因为设置了 Don't Fragment 标志)而
+.br
+被丢弃的 IP 数据报数 [ipFragFails].
+.RE
+
+.IP
+.RB "使用 " "IP6"
+.br
+关键字时，将报告关于 IPv6 网络流量的统计信息。
+.br
+请注意，IPv6 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S IPV6"
+.br
+选项才能采集。
+.br
+将显示下列数值(方括号内为正式的 SNMP 名称)：
+.RS
+.IP irec6/s
+.br
+每秒从接口接收的输入数据报总数，
+.br
+其中包括接收时出错的那些
+[ipv6IfStatsInReceives].
+.IP fwddgm6/s
+.br
+每秒的输出数据报数，这些数据报由本实体接收
+.br
+并转发到其最终目的地址
+[ipv6IfStatsOutForwDatagrams].
+.IP idel6/s
+.br
+每秒成功交付给 IPv6 用户协议(包括 ICMP)的
+.br
+数据报总数
+[ipv6IfStatsInDelivers].
+.IP orq6/s
+.br
+每秒由本地 IPv6 用户协议(包括 ICMP)提交给
+.br
+IPv6 请求传输的 IPv6 数据报总数
+[ipv6IfStatsOutRequests]。
+.br
+请注意，此计数器不包含 fwddgm6/s 中统计的
+.br
+任何数据报。
+.IP asmrq6/s
+.br
+每秒接收的、需要在该接口上重新组装的
+.br
+IPv6 分片数 [ipv6IfStatsReasmReqds].
+.IP asmok6/s
+.br
+每秒成功重新组装的 IPv6 数据报数
+[ipv6IfStatsReasmOKs].
+.IP imcpck6/s
+.br
+接口每秒接收的多播分组数
+[ipv6IfStatsInMcastPkts].
+.IP omcpck6/s
+.br
+接口每秒发送的多播分组数
+[ipv6IfStatsOutMcastPkts].
+.IP fragok6/s
+.br
+每秒在该输出接口上成功分片的 IPv6 数据报数
+[ipv6IfStatsOutFragOKs].
+.IP fragcr6/s
+.br
+每秒因在该输出接口上进行分片而生成的
+.br
+输出数据报分片数 [ipv6IfStatsOutFragCreates].
+.RE
+
+.IP
+.RB "使用 " "EIP6"
+.br
+关键字时，将报告关于 IPv6 网络错误的统计信息。
+.br
+请注意，IPv6 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S IPV6"
+.br
+选项才能采集。
+.br
+将显示下列数值(方括号内为正式的 SNMP 名称)：
+.RS
+.IP ihdrer6/s
+.br
+每秒因 IPv6 首部出错而丢弃的输入数据报数，
+.br
+其中包括版本号不符、其他格式错误、跳数超出、
+.br
+处理 IPv6 选项时发现的错误等
+[ipv6IfStatsInHdrErrors]
+.IP iadrer6/s
+.br
+每秒因 IPv6 首部目的字段中的 IPv6 地址不是
+.br
+可在本实体接收的有效地址而丢弃的输入数据报数。
+.br
+该计数包含无效地址(例如 ::0)和不受支持的地址
+.br
+(例如带未分配前缀的地址)。对于不是 IPv6
+.br
+路由器、因而不转发数据报的实体，此计数器包含
+.br
+因目的地址不是本地地址而丢弃的数据报
+[ipv6IfStatsInAddrErrors].
+.IP iukwnp6/s
+.br
+每秒成功接收的本地寻址数据报中，因协议未知
+.br
+或不受支持而丢弃的数量
+[ipv6IfStatsInUnknownProtos].
+.IP i2big6/s
+.br
+每秒因大小超出输出接口的链路 MTU 而无法
+.br
+转发的输入数据报数 [ipv6IfStatsInTooBigErrors].
+.IP idisc6/s
+.br
+每秒的输入 IPv6 数据报数，这些数据报在继续处理
+.br
+过程中没有遇到问题，但仍被丢弃(例如因缓冲区
+.br
+空间不足)
+.br
+[ipv6IfStatsInDiscards]. 请注意，此
+.br
+计数器不包含在等待重新组装期间被丢弃的
+.br
+任何数据报。
+.IP odisc6/s
+.br
+每秒的输出 IPv6 数据报数，这些数据报在发往其
+.br
+目的地址的传输过程中没有遇到问题，但仍被
+.br
+丢弃(例如因缓冲区空间不足)
+.br
+[ipv6IfStatsOutDiscards]. 请
+.br
+注意，若 fwddgm6/s 中统计的任何分组
+.br
+满足此(自由裁量)丢弃标准。
+.IP inort6/s
+.br
+每秒因找不到路由而无法转发到目的地、
+.br
+被丢弃的输入数据报数量 [ipv6IfStatsInNoRoutes]。
+.IP onort6/s
+.br
+每秒因找不到路由而无法转发到目的地、
+.br
+被丢弃的本地生成的 IP 数据报数量
+[unknown formal SNMP name]。
+.IP asmf6/s
+.br
+IPv6 重组算法每秒检测到的失败次数
+.br
+(无论何种原因：超时、错误等)[ipv6IfStatsReasmFails]。
+.br
+注意这不一定是丢弃的 IPv6 分片数，
+.br
+因为某些算法可以在接收分片时将其合并，
+.br
+从而失去对分片数量的跟踪。
+.IP fragf6/s
+.br
+每秒被丢弃的 IPv6 数据报数量，原因是它们
+.br
+需要在此输出接口上进行分片，却无法分片
+[ipv6IfStatsOutFragFails]。
+.IP itrpck6/s
+.br
+每秒因数据报帧携带的数据不足而被丢弃的
+.br
+输入数据报数量 [ipv6IfStatsInTruncatedPkts]。
+.RE
+
+.IP
+.RB "使用 " "NFS"
+.br
+关键字时，将报告 NFS 客户端活动的统计信息。
+.br
+显示如下数值：
+.RS
+.IP call/s
+.br
+每秒发出的 RPC 请求数。
+.IP retrans/s
+.br
+每秒的 RPC 请求数，指其中需要重传的请求数
+.br
+(例如因服务器超时)。
+.IP read/s
+.br
+每秒发起的 \(aqread\(aq RPC 调用数。
+.IP write/s
+.br
+每秒发起的 \(aqwrite\(aq RPC 调用数。
+.IP access/s
+.br
+每秒发起的 \(aqaccess\(aq RPC 调用数。
+.IP getatt/s
+.br
+每秒发起的 \(aqgetattr\(aq RPC 调用数。
+.RE
+
+.IP
+.RB "使用 " "NFSD"
+.br
+关键字时，将报告 NFS 服务器活动的统计信息。
+.br
+显示如下数值：
+.RS
+.IP scall/s
+.br
+每秒接收的 RPC 请求数。
+.IP badcall/s
+.br
+每秒接收的错误 RPC 请求数，指处理时
+.br
+产生错误的那些请求。
+.IP packet/s
+.br
+每秒接收的网络数据包数。
+.IP udp/s
+.br
+每秒接收的 UDP 包数。
+.IP tcp/s
+.br
+每秒接收的 TCP 包数。
+.IP hit/s
+.br
+每秒的应答缓存命中数。
+.IP miss/s
+.br
+每秒的应答缓存未命中数。
+.IP sread/s
+.br
+每秒接收的 \(aqread\(aq RPC 调用数。
+.IP swrite/s
+.br
+每秒接收的 \(aqwrite\(aq RPC 调用数。
+.IP saccess/s
+.br
+每秒接收的 \(aqaccess\(aq RPC 调用数。
+.IP sgetatt/s
+.br
+每秒接收的 \(aqgetattr\(aq RPC 调用数。
+.RE
+
+.IP
+.RB "使用 " "SOCK"
+.br
+关键字时，将报告正在使用的套接字统计信息(IPv4)。
+.br
+显示如下数值：
+.RS
+.IP totsck
+.br
+系统使用的套接字总数。
+.IP tcpsck
+.br
+当前正在使用的 TCP 套接字数。
+.IP udpsck
+.br
+当前正在使用的 UDP 套接字数。
+.IP rawsck
+.br
+当前正在使用的 RAW 套接字数。
+.IP ip\-frag
+.br
+当前排队中的 IP 分片数。
+.IP tcp\-tw
+.br
+处于 TIME_WAIT 状态的 TCP 套接字数。
+.RE
+
+.IP
+.RB "使用 " "SOCK6"
+.br
+关键字时，将报告正在使用的套接字统计信息(IPv6)。
+.br
+注意 IPv6 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S IPV6"
+.br
+才能采集。
+.br
+显示如下数值：
+.RS
+.IP tcp6sck
+.br
+当前正在使用的 TCPv6 套接字数。
+.IP udp6sck
+.br
+当前正在使用的 UDPv6 套接字数。
+.IP raw6sck
+.br
+当前正在使用的 RAWv6 套接字数。
+.IP ip6\-frag
+.br
+当前正在使用的 IPv6 分片数。
+.RE
+
+.IP
+.RB "使用 " "SOFT"
+.br
+关键字时，将报告基于软件的网络处理统计信息。
+.br
+显示如下数值：
+.RS
+.IP total/s
+.br
+每秒处理的网络帧总数。
+.IP dropd/s
+.br
+每秒丢弃的网络帧总数，原因是处理队列中
+.br
+没有空间。
+.IP squeezd/s
+.br
+每秒 softirq 处理函数终止的次数，
+.br
+原因是其时间预算已用尽或达到了时间上限，
+.br
+但仍可能有更多工作可做。
+.IP rx_rps/s
+.br
+每秒 CPU 被唤醒的次数，用于通过处理器间中断
+.br
+处理数据包。
+.IP flw_lim/s
+.br
+每秒达到流限制的次数。
+.br
+流限制是一项可选的 RPS 特性，可用于把每个流
+.br
+排入 backlog 的数据包数量限制在一定数量以内。
+.br
+这有助于确保较小的流仍能被处理，
+.br
+即使大得多的流正在持续推入数据包。
+.IP blg_len
+.br
+网络 backlog 的长度。
+.RE
+
+.IP
+.RB "使用 " "TCP"
+.br
+关键字时，将报告 TCPv4 网络流量的统计信息。
+.br
+注意 TCPv4 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S SNMP"
+.br
+才能采集。
+.br
+显示如下数值(方括号内为正式 SNMP 名)：
+.RS
+.IP active/s
+.br
+每秒 TCP 连接从 CLOSED 状态直接跃迁到
+.br
+SYN\-SENT 状态的次数 [tcpActiveOpens]。
+.IP passive/s
+.br
+每秒 TCP 连接从 LISTEN 状态直接跃迁到
+.br
+SYN\-RCVD 状态的次数 [tcpPassiveOpens]。
+.IP iseg/s
+.br
+每秒接收的段总数，其中包括以错误状态接收的段
+.br
+[tcpInSegs]。此计数包含在当前已建立连接上
+.br
+接收到的段。
+.IP oseg/s
+.br
+每秒发送的段总数，其中包括当前连接上的段，
+.br
+但不含仅包含重传八位组的段 [tcpOutSegs]。
+.RE
+
+.IP
+.RB "使用 " "ETCP"
+.br
+关键字时，将报告 TCPv4 网络错误的统计信息。
+.br
+注意 TCPv4 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S SNMP"
+.br
+才能采集。
+.br
+显示如下数值(方括号内为正式 SNMP 名)：
+.RS
+.IP atmptf/s
+.br
+每秒 TCP 连接从 SYN\-SENT 状态或 SYN\-RCVD 状态
+.br
+直接跃迁到 CLOSED 状态的次数，加上每秒 TCP
+.br
+连接从 SYN\-RCVD 状态直接跃迁到 LISTEN
+.br
+状态的次数 [tcpAttemptFails]。
+.IP estres/s
+.br
+每秒 TCP 连接从 ESTABLISHED 状态或
+.br
+CLOSE\-WAIT 状态
+.br
+直接跃迁到 CLOSED 状态的次数 [tcpEstabResets]。
+.IP retrseg/s
+.br
+每秒重传的段总数，即包含一个或多个先前已发送
+.br
+八位组的 TCP 段的数量 [tcpRetransSegs]。
+.IP isegerr/s
+.br
+每秒以错误状态接收的段总数(例如错误的
+.br
+TCP 校验和)[tcpInErrs]。
+.IP orsts/s
+.br
+每秒发送的带 RST 标志的 TCP 段数 [tcpOutRsts]。
+.RE
+
+.IP
+.RB "使用 " "UDP"
+.br
+关键字时，将报告 UDPv4 网络流量的统计信息。
+.br
+注意 UDPv4 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S SNMP"
+.br
+才能采集。
+.br
+显示如下数值(方括号内为正式 SNMP 名)：
+.RS
+.IP idgm/s
+.br
+每秒交付给 UDP 用户的 UDP 数据报总数
+[udpInDatagrams]。
+.IP odgm/s
+.br
+每秒由此实体发出的 UDP 数据报总数 [udpOutDatagrams]。
+.IP noport/s
+.br
+每秒接收但目的端口上没有对应应用的 UDP
+.br
+数据报总数 [udpNoPorts]。
+.IP idgmerr/s
+.br
+每秒接收但因目的端口上没有应用之外的原因而无法
+.br
+交付的 UDP 数据报数 [udpInErrors]。
+.RE
+
+.IP
+.RB "使用 " "UDP6"
+.br
+关键字时，将报告 UDPv6 网络流量的统计信息。
+.br
+注意 UDPv6 统计信息依赖于
+.BR "sadc" "\(aqs option " "\-S IPV6"
+.br
+才能采集。
+.br
+显示如下数值(方括号内为正式 SNMP 名)：
+.RS
+.IP idgm6/s
+.br
+每秒交付给 UDP 用户的 UDP 数据报总数
+[udpInDatagrams]。
+.IP odgm6/s
+.br
+每秒由此实体发出的 UDP 数据报总数 [udpOutDatagrams]。
+.IP noport6/s
+.br
+每秒接收但目的端口上没有对应应用的 UDP
+.br
+数据报总数 [udpNoPorts]。
+.IP idgmer6/s
+.br
+每秒接收但因目的端口上没有应用之外的原因而无法
+.br
+交付的 UDP 数据报数 [udpInErrors]。
+.RE
+
+.IP
+.RB "「" "ALL" "」"
+.br
+关键字等同于指定上面所有关键字，因此会报告所有网络
+.br
+活动。
+.TP
+.BI "\-o [ " "filename " "]"
+.br
+以二进制形式将读数保存到文件中。每条读数
+.br
+是一条独立的记录。
+.I filename
+.br
+参数的默认值是当前的标准系统活动每日数据文件。若
+.I filename
+.br
+是目录而非普通文件，则将其视为存放标准系统活动每日
+.br
+数据文件的目录。选项
+.BR "\-o " "与选项 " "\-f" "互斥。"
+.br
+内核可获得的全部数据都会保存到该文件中(实际上，
+.BR "sar " "调用其数据收集器 " "sadc " "并带上选项 " "\-S ALL" "。"
+.RB "参见 " "sadc" "(8) 手册页)。"
+.TP
+.BI "\-P { " "cpu_list " "| ALL }"
+.br
+报告指定处理器(或多个处理器)的按处理器统计信息。
+.I cpu_list
+.br
+是以逗号分隔的值或值范围的列表(例如
+.BR "0,2,4\-7,12\-" "）。"
+.br
+注意处理器 0 是第一个处理器，而处理器
+.B all
+.br
+是所有处理器的全局平均值。
+.br
+指定
+.B ALL
+.br
+关键字会报告每个单独处理器的统计信息，以及所有处理器的
+.br
+全局统计信息。处于离线状态的处理器不会显示。
+.TP
+.BR "\-p" ", " "\-\-pretty"
+.br
+使报告更易于人工阅读。
+.br
+该选项在显示例如网络接口
+.br
+或块设备统计信息时可能特别有用。
+.TP
+.BI "\-q [ " "keyword" "[,...] | ALL ]"
+.br
+报告系统负载和压力停顿统计信息。
+
+可能的关键字有
+.BR "CPU" ", " "IO" ", " "LOAD" ", " "MEM " "和 " "PSI" "。"
+
+.RB "使用 " "CPU"
+.br
+关键字时，将报告 CPU 压力统计信息。
+.br
+显示如下数值：
+.RS
+.IP %scpu\-10
+.br
+过去 10 秒窗口内，至少有一些可运行任务因 CPU
+.br
+无法提供给它们而被延迟的时间百分比。
+.IP %scpu\-60
+.br
+过去 60 秒窗口内，至少有一些可运行任务因 CPU
+.br
+无法提供给它们而被延迟的时间百分比。
+.IP %scpu\-300
+.br
+过去 300 秒窗口内，至少有一些可运行任务因 CPU
+.br
+无法提供给它们而被延迟的时间百分比。
+.IP %scpu
+.br
+至少有一些可运行任务因 CPU
+.br
+对它们不可用，在最近一个时间间隔内。
+.RE
+
+.IP
+.RB "使用 " "IO"
+.br
+关键字时，将报告 I/O 压力统计信息。
+.br
+显示的值如下：
+.RS
+.IP %sio\-10
+.br
+最近 10 秒窗口内，至少部分任务因等待 I/O
+.br
+而阻塞的时间所占百分比。
+.IP %sio\-60
+.br
+最近 60 秒窗口内，至少部分任务因等待 I/O
+.br
+而阻塞的时间所占百分比。
+.IP %sio\-300
+.br
+最近 300 秒窗口内，至少部分任务因等待 I/O
+.br
+而阻塞的时间所占百分比。
+.IP %sio
+.br
+最近一个时间间隔内，至少部分任务因等待 I/O
+.br
+而阻塞的时间所占百分比。
+.IP %fio\-10
+.br
+最近 10 秒窗口内，所有非空闲任务都因等待 I/O
+.br
+而停滞的时间所占百分比。
+.IP %fio\-60
+.br
+最近 60 秒窗口内，所有非空闲任务都因等待 I/O
+.br
+而停滞的时间所占百分比。
+.IP %fio\-300
+.br
+最近 300 秒窗口内，所有非空闲任务都因等待 I/O
+.br
+而停滞的时间所占百分比。
+.IP %fio
+.br
+最近一个时间间隔内，所有非空闲任务都因等待 I/O
+.br
+而停滞的时间所占百分比。
+.RE
+
+.IP
+.RB "使用 " "LOAD"
+.br
+关键字时，将报告队列长度与负载均值统计信息。
+.br
+显示的值如下：
+.RS
+.IP runq\-sz
+.br
+运行队列长度(正在运行或等待运行时刻的任务数)。
+.IP plist\-sz
+.br
+任务列表中的任务数。
+.IP ldavg\-1
+.br
+最近一分钟的系统负载均值。
+.br
+负载均值按指定时间间隔内可运行或正在运行的任务
+.br
+(R 状态)数与处于不可中断睡眠(D 状态)状态的任务数
+.br
+的平均值计算得出。
+.IP ldavg\-5
+.br
+过去 5 分钟的系统负载均值。
+.IP ldavg\-15
+.br
+过去 15 分钟的系统负载均值。
+.IP blocked
+.br
+当前被阻塞、等待 I/O 完成的任务数。
+.RE
+
+.IP
+.RB "使用 " "MEM"
+.br
+关键字时，将报告内存压力统计信息。
+.br
+显示的值如下：
+.RS
+.IP %smem\-10
+.br
+最近 10 秒窗口内，至少部分任务等待内存资源的
+.br
+时间所占百分比。
+.IP %smem\-60
+.br
+最近 60 秒窗口内，至少部分任务等待内存资源的
+.br
+时间所占百分比。
+.IP %smem\-300
+.br
+最近 300 秒窗口内，至少部分任务等待内存资源的
+.br
+时间所占百分比。
+.IP %smem
+.br
+最近一个时间间隔内，至少部分任务等待内存资源的
+.br
+时间所占百分比。
+.IP %fmem\-10
+.br
+最近 10 秒窗口内，所有非空闲任务都因等待内存资源
+.br
+而停滞的时间所占百分比。
+.IP %fmem\-60
+.br
+最近 60 秒窗口内，所有非空闲任务都因等待内存资源
+.br
+而停滞的时间所占百分比。
+.IP %fmem\-300
+.br
+最近 300 秒窗口内，所有非空闲任务都因等待内存资源
+.br
+而停滞的时间所占百分比。
+.IP %fmem
+.br
+最近一个时间间隔内，所有非空闲任务都因等待内存资源
+.br
+而停滞的时间所占百分比。
+.RE
+
+.IP
+.RB "使用 " "PSI"
+.br
+关键字等同于同时指定 CPU、IO 和 MEM 关键字，
+.br
+因此将报告全部压力阻塞统计信息。
+
+.RB "使用 " "ALL"
+.br
+关键字等同于指定上述所有关键字，
+.br
+因此将报告全部统计信息。
+.TP
+.B \-r [ ALL ]
+.br
+报告内存利用率统计信息。
+.B ALL
+.br
+关键字表示应当显示全部内存字段。
+.br
+可能显示的值如下：
+.RS
+.IP kbmemfree
+.br
+可用空闲内存的数量，单位为 KiB。
+.IP kbavail
+.br
+在不进行交换的情况下，可用于启动新应用程序的
+.br
+内存数量估计值，单位为 KiB。
+.br
+该估计值考虑到系统需要一定的页缓存才能良好
+.br
+运行，并且并非所有可回收的 slab 都可被回收，
+.br
+因为其中有对象正在使用。这些因素的影响因系统
+.br
+而异。
+.IP kbmemused
+.br
+已用内存的数量，单位为 KiB(计算方式为已安装内存总量 \-
+kbmemfree \- kbbuffers \- kbcached \- kbslab）。
+.IP %memused
+.br
+已用内存的百分比。
+.IP kbbuffers
+.br
+内核用作缓冲区的内存数量，单位为 KiB。
+.IP kbcached
+.br
+内核用于缓存数据的内存数量，单位为 KiB。
+.IP kbcommit
+.br
+当前工作负载所需的内存数量，单位为 KiB。
+.br
+这是对需要多少 RAM/交换空间才能保证永不发生
+.br
+内存耗尽的估计值。
+.IP %commit
+.br
+当前工作负载所需内存占内存总量(RAM+交换空间)的
+.br
+百分比。由于内核通常会超额分配内存，该数值
+.br
+可能大于 100%。
+.IP kbactive
+.br
+活跃内存的数量，单位为 KiB(最近被使用过的内存，
+.br
+通常不会回收，除非确有必要)。
+.IP kbinact
+.br
+非活跃内存的数量，单位为 KiB(最近较少被使用的内存，
+.br
+更容易被回收用于其他用途)。
+.IP kbdirty
+.br
+等待回写到磁盘的内存数量，单位为 KiB。
+.IP kbanonpg
+.br
+映射到用户空间页表中的非文件后备页面数量，
+.br
+单位为 KiB。
+.IP kbslab
+.br
+内核用于缓存自身数据结构所占的内存数量，
+.br
+单位为 KiB。
+.IP kbkstack
+.br
+用于内核栈空间的内存数量，单位为 KiB。
+.IP kbpgtbl
+.br
+专用于最低级页表的内存数量，单位为 KiB。
+.IP kbvmused
+.br
+已用虚拟地址空间的内存数量，单位为 KiB。
+.RE
+.TP
+.B \-S
+.br
+报告交换空间利用率统计信息。
+.br
+显示的值如下：
+.RS
+.IP kbswpfree
+.br
+空闲交换空间的数量，单位为 KiB。
+.IP kbswpused
+.br
+已用交换空间的数量，单位为 KiB。
+.IP %swpused
+.br
+已用交换空间的百分比。
+.IP kbswpcad
+.br
+已缓存的交换内存数量，单位为 KiB。
+.br
+这是曾经被换出、现在又被换回，但仍然留在交换区
+.br
+中的内存(如果需要内存，它不必再次被换出，
+.br
+因为它已经在交换区中。这可以节省 I/O)。
+.IP %swpcad
+.br
+已缓存交换内存占已用交换空间数量的百分比。
+.RE
+.PP
+.BI "\-s [ " "hh" ":" "mm" "[:" "ss" "] ]"
+.br
+.BI "\-s [ " "seconds_since_the_epoch " "]"
+.RS
+.br
+设置数据的起始时间，使
+.B sar
+.br
+命令提取在指定时间或之后加上时间标记的记录。
+.br
+默认起始时间为 08:00:00。
+.br
+小时必须以 24 小时制给出，或以自纪元以来的秒数
+.br
+给出(为一个 10 位数字)。此选项仅在从文件读取
+.br
+数据时可用(选项
+.BR "\-f" ")."
+.RE
+.TP
+.B \-\-sadc
+.br
+指明调用哪个数据收集器
+.BR "sar" "."
+.br
+如果要在
+.B PATH
+.br
+中查找该数据收集器，请输入 "which sadc" 了解
+.br
+它的位置。
+.TP
+.B \-t
+.br
+从每日数据文件读取数据时，指明
+.B sar
+.br
+应以数据文件创建者所在的本地时区显示时间戳。
+.br
+不使用此选项时，
+.B sar
+.br
+命令以用户的本地时区显示时间戳。
+.TP
+.B \-u [ ALL ]
+.br
+报告 CPU 利用率。
+.B ALL
+.br
+关键字表示应当显示全部 CPU 字段。
+.br
+报告中可能显示的字段如下：
+.RS
+.IP %user
+.br
+在用户级(应用程序)执行时发生的 CPU 利用率
+.br
+百分比。请注意，该字段包含运行虚拟处理器所花费的
+.br
+时间。
+.IP %usr
+.br
+在用户级(应用程序)执行时发生的 CPU 利用率
+.br
+百分比。请注意，该字段不包含运行虚拟处理器所花费的
+.br
+时间。
+.IP %nice
+.br
+以 nice 优先级在用户级执行时发生的 CPU 利用率
+.br
+百分比。
+.IP %system
+.br
+在系统级(内核)执行时发生的 CPU 利用率
+.br
+百分比。请注意，该字段包含服务硬件和软件中断所花费的
+.br
+时间。
+.IP %sys
+.br
+在系统级(内核)执行时发生的 CPU 利用率
+.br
+百分比。请注意，该字段不包含服务硬件或软件中断所花费的
+.br
+时间。
+.IP %iowait
+.br
+CPU 空闲且系统存在未完成的磁盘 I/O 请求的
+.br
+时间所占百分比。
+.IP %steal
+.br
+hypervisor 为其他虚拟处理器提供服务期间，虚拟 CPU
+.br
+非自愿等待所花费的时间所占百分比。
+.IP %irq
+.br
+CPU 服务硬件中断所花费的时间所占百分比。
+.IP %soft
+.br
+CPU 服务软件中断所花费的时间所占百分比。
+.IP %guest
+.br
+CPU 运行虚拟处理器所花费的时间所占百分比。
+.IP %gnice
+.br
+CPU 运行具有 nice 优先级的客户机所花费的时间
+.br
+所占百分比。
+.IP %idle
+.br
+CPU 空闲且系统没有未完成的磁盘 I/O 请求的
+.br
+时间所占百分比。
+.RE
+.TP
+.B \-V
+.br
+打印版本号后退出。
+.TP
+.B \-v
+.br
+报告 inode、文件及其他内核表的状态。
+.br
+显示的值如下：
+.RS
+.IP dentunusd
+.br
+目录缓存中未使用的缓存项数。
+.IP file\-nr
+.br
+系统所使用的文件句柄数。
+.IP inode\-nr
+.br
+系统所使用的 inode 处理器数。
+.IP pty\-nr
+.br
+系统所使用的伪终端数。
+.RE
+.TP
+.B \-W
+.br
+报告交换统计信息。显示的值如下：
+.RS
+.IP pswpin/s
+.br
+系统每秒换入的交换页总数。
+.IP pswpout/s
+.br
+系统每秒换出的交换页总数。
+.RE
+.TP
+.B \-w
+.br
+报告任务创建与系统切换活动。
+.br
+显示的值如下：
+.RS
+.IP proc/s
+.br
+每秒创建的任务总数。
+.IP cswch/s
+.br
+每秒的上下文切换总数。
+.RE
+.TP
+.B \-x
+.br
+扩展报告：在报告末尾除平均值之外还显示最小值
+.br
+与最大值。
+.TP
+.B \-y
+.br
+报告 TTY 设备活动。显示的值如下：
+.RS
+.IP rcvin/s
+.br
+当前串行线路每秒的接收中断数。
+.br
+串行线路号在 TTY 列中给出。
+.IP xmtin/s
+.br
+当前串行线路每秒的发送中断数。
+.IP framerr/s
+.br
+当前串行线路每秒的帧错误数。
+.IP prtyerr/s
+.br
+当前串行线路每秒的奇偶校验错误数。
+.IP brk/s
+.br
+当前串行线路每秒的断点(break)数。
+.IP ovrun/s
+.br
+当前串行线路每秒的溢出错误数。
+.RE
+.TP
+.B \-z
+.RB "让 " "sar"
+.br
+省略采样期内没有活动的任何设备的输出。
+.SH "环境变量"
+.B sar
+.br
+命令会考虑下列环境变量：
+.TP
+.B S_COLORS
+.br
+默认情况下，当输出连接到终端时统计信息以彩色显示。
+.br
+可以用该变量改变这些设置。该变量的可能取值为
+.IR "never" ", " "always " "或 " "auto"
+.br
+(后者等同于默认设置)。
+.br
+请注意，用于显示某个取值的颜色
+.br
+(红色、黄色或其它颜色)本身并不表示存在任何问题，
+.br
+它只是表示该取值处于不同的范围之内。
+.TP
+.B S_COLORS_SGR
+.br
+指定在终端上显示统计信息时所用的颜色及其它属性。
+.br
+其值是一个以冒号分隔的能力列表，默认值为
+.BR "C=33;22:I=32;22:N=34;1:R=31;22:W=35;1:X=31;1:Z=34;22" "。"
+.br
+支持的能力有：
+.RS
+.TP
+.B C=
+.br
+插入到二进制每日数据文件中的注释所使用的 SGR
+.br
+(Select Graphic Rendition，选择图形呈现)子串。
+.TP
+.B I=
+.br
+用于项目名称或取值(例如网络接口、CPU 编号……)
+.br
+的 SGR 子串。
+.TP
+.B N=
+.br
+用于非零统计值的 SGR 子串。
+.TP
+.B R=
+.br
+用于重启消息的 SGR 子串。
+.TP
+.BR "W=" "(或 " "M=" ")"
+.br
+用于 75% 到 90% 区间内的百分比取值的 SGR 子串
+.br
+(或者根据该指标的含义，用于 10% 到 25% 区间内的百分比取值)。
+.br
+它也用于 \-10 到 \-5 区间内的负值。
+.TP
+.BR "X=" "(或 " "H=" ")"
+.br
+用于大于或等于 90% 的百分比取值的 SGR 子串
+.br
+(或者根据该指标的含义，用于小于或等于 10% 的百分比取值)。
+.br
+它也用于小于或等于 \-10 的负值。
+.TP
+.B Z=
+.br
+用于零值的 SGR 子串。
+.RE
+.TP
+.B S_REPEAT_HEADER
+.br
+该变量含有最大行数，超过该行数后
+.B sar
+.br
+在输出不是终端时必须显示一次表头。
+.TP
+.B S_TIME_DEF_TIME
+.br
+如果该变量存在且其值为
+.BR "UTC " "则 " "sar"
+.br
+将以 UTC 时间保存其数据(数据仍然以本地时间显示)。
+.B sar
+.br
+还会使用 UTC 时间而不是本地时间，来确定位于
+.I /var/log/sysstat
+.br
+目录中的当前每日数据文件。该变量对于用户分布在
+.br
+多个时区的服务器可能有用。
+.TP
+.B S_TIME_FORMAT
+.br
+如果该变量存在且其值为
+.B ISO
+.br
+那么在打印报告表头中的日期时将忽略当前区域设置。
+.RB "此时 " "sar"
+.br
+命令将改用 ISO 8601 格式(YYYY-MM-DD)。
+.br
+时间戳也将符合 ISO 8601 格式。
+
+.SH "示例"
+.TP
+.B sar \-u 2 5
+.br
+每 2 秒报告一次 CPU 使用率，共显示 5 行。
+.TP
+.B sar \-I \-\-int=14 \-o int14.file 2 10
+.br
+每 2 秒报告一次 IRQ 14 的统计信息，共显示 10 行。
+.br
+数据保存在名为
+.IR "int14.file" " 的文件中。"
+.TP
+.B sar \-r \-n DEV \-f /var/log/sysstat/sa16
+.RI "显示保存在每日数据文件 " "sa16" "中的内存和网络统计信息。"
+.TP
+.B sar \-A
+.br
+显示保存在当前每日数据文件中的所有统计信息。
+
+.SH "错误"
+.IR "/proc " "文件系统必须挂载，"
+.BR "sar " "命令才能工作。"
+.PP
+所有统计信息不一定都可用，这取决于所使用的内核版本。
+.B sar
+.br
+假定你使用的内核至少是 2.6。
+.PP
+.RB "虽然 " "sar"
+.br
+显示的单位对应于千字节(kB)、兆字节(MB)……，
+.br
+但它实际使用的是二进制千字节(kiB)、二进制兆字节(MiB)……
+.br
+1 二进制千字节等于 1024 字节，1 二进制兆字节等于 1024 二进制千字节。
+
+.SH "文件"
+.I /var/log/sysstat/saDD
+.br
+.I /var/log/sysstat/saYYYYMMDD
+.RS
+.br
+标准系统活动每日数据文件及其默认位置。
+.IR "YYYY " "表示当前年份，" "MM " "表示当前月份，而 " "DD"
+.br
+表示当前日期。
+.RE
+
+.IR "/proc " "和 " "/sys " "包含各种带有系统统计信息的文件。"
+
+.SH "作者"
+Sebastien Godard (sysstat <at> orange.fr)
+
+.SH "相关命令"
+.BR "sadc" "(8), " "sa1" "(8), " "sa2" "(8), " "sadf" "(1), " "sysstat" "(5), " "pidstat" "(1),"
+.BR "mpstat" "(1), " "iostat" "(1), " "vmstat" "(8)"
+.PP
+.I https://github.com/sysstat/sysstat
+.br
+.I https://sysstat.github.io/
