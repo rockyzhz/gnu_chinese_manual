@@ -1,0 +1,2144 @@
+'\" t
+.ll 140
+.\"     Title: perf-intel-pt
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-INTEL\-PT" "9" "12/02/2026" "perf" "用户命令"
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+
+.SH "名称"
+perf\-intel\-pt \- perf 工具中对 Intel 处理器追踪的支持
+.SH "概述"
+.SH "描述"
+.sp
+Intel 处理器追踪（Intel Processor Trace，Intel PT）是 Intel 架构的扩展，
+用于收集控制流、执行模式与时间等信息，并把它压缩成高度紧凑的二进制包。
+技术细节见《Intel 64 与 IA\-32 架构软件开发手册》第 36 章 Intel Processor
+Trace。
+.sp
+Intel PT 最早在基于 Broadwell 微架构的 Intel Core M 与第五代 Intel Core
+处理器上获得支持。
+.sp
+追踪数据由 \fIperf record\fR 收集，存放在 perf\&.data 文件中。可选选项见下文
+\fIperf record\fR 一节。
+.sp
+追踪数据必须经过\fI解码\fR，即遍历目标代码并匹配追踪数据包。例如 TNT 包只
+说明某个条件分支是否被执行，解码器须确切知道当时执行的是哪条指令才能利用该包。
+.sp
+解码是即时进行的。解码器输出的样本格式与 perf 硬件事件的样本相同，就像记录
+了 "instructions" 或 "branches" 事件一样。目前有三个工具支持这种输出：
+\fIperf script\fR、\fIperf report\fR 与 \fIperf inject\fR，用法见下文。
+.sp
+Intel PT 的主要特点是解码器能确定软件执行的确切流程。借助 Intel PT 可以弄清
+软件为何、如何到达某一点，或为何呈现某种行为。软件无需重新编译，故 Intel PT
+对调试版与发布版都适用；但需要拿到实际执行的映像，这使得它在 JIT 编译环境或
+自修改代码中用起来有难度。另外还需要符号才能解释地址的含义。
+.sp
+Intel PT 的局限之一是会产出海量追踪数据（每核每秒数百 MB），解码耗时长，
+可比收集时间高两三个数量级。另一个局限是追踪带来的性能影响，其大小取决于
+使用场景与具体架构。
+.SH "快速上手"
+.sp
+宜从小处着手。稍不注意就会采到远超处理能力的数据。
+.sp
+Intel PT 最简单的用法是只对小程序做用户空间剖析。用 \fIperf record\fR 采集
+数据，例如只追踪 \fIls\fR 的用户空间部分：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//
+.fam
+.fi
+.if n .RE
+.sp
+再用 \fIperf report\fR 剖析，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//u ls
+.fam
+.fi
+.if n .RE
+.sp
+若要连内核空间一起追踪，就有个问题：内核含自修改代码。/proc/kcore 里已有
+一份相当可用的内核映像，但要拿到准确的映像，须在与采集数据相同的条件下复制
+一份 /proc/kcore。\fIperf record\fR 若给出 \-\-kcore 选项就会复制
+/proc/kcore，但对 /proc/kcore 的访问是受限的，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf report
+.fam
+.fi
+.if n .RE
+.sp
+该命令会创建名为 \fIpt_ls\fR 的目录，把 perf\&.data 文件（名字就叫 \fIdata\fR）
+以及 /proc/kcore、/proc/kallsyms 与 /proc/modules 的副本放进去。其它工具
+认得这种目录格式，故改用 \fIperf report\fR 即为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+sudo perf record \-o pt_ls \-\-kcore \-e intel_pt// \-\- ls
+.fam
+.fi
+.if n .RE
+.sp
+由于样本是事后合成的，可以在剖析时选择采样周期。例如每微秒采一个样本：
+.sp
+.if n .RS 4
+.nf
+.fam C
+sudo perf report \-i pt_ls
+.fam
+.fi
+.if n .RE
+.sp
+\-\-itrace 选项的详情见下文相应小节。
+.sp
+注意周期越小，产出的样本越多，处理时间也越长。
+.sp
+另外，随着采样周期变小，Intel PT 时间信息的粗糙度会开始扭曲采样的统计值。
+.sp
+为表示软件控制流，会产出 "branches" 样本。默认每一处分支都合成一个分支样本。
+想了解有哪些数据可用，可给 \fIperf script\fR 工具加上全部 itrace 采样选项，
+它会列出所有样本。
+.sp
+.if n .RS 4
+.nf
+.fam C
+sudo perf report pt_ls \-\-itrace=i1usge
+.fam
+.fi
+.if n .RE
+.sp
+有个默认不打印的有趣字段 \fIflags\fR，可这样显示：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//u ls
+perf script \-\-itrace=iybxwpe
+.fam
+.fi
+.if n .RE
+.sp
+标志串为 "bcrosyiABExghDt"，依次代表分支、调用、返回、条件分支、系统调用、
+异步事件、中断、事务中止、追踪开始、追踪结束、处于事务中、VM 进入、VM 退出、
+中断被禁用、中断禁用切换。
+.sp
+perf script 还支持更高层的指令追踪导出方式：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-itrace=iybxwpe \-F+flags
+.fam
+.fi
+.if n .RE
+.sp
+也可使用 xed 反汇编器，需先安装 xed 工具（见下文 XED 一节）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-insn\-trace=disasm
+.fam
+.fi
+.if n .RE
+.sp
+把长追踪里的全部指令都导出来会相当慢。通常宜先从较高层次的解码开始，例如
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-insn\-trace \-\-xed
+.fam
+.fi
+.if n .RE
+.sp
+或
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-call\-trace
+.fam
+.fi
+.if n .RE
+.sp
+然后选取感兴趣的时间区间，再用如下命令细看该区间：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-call\-ret\-trace
+.fam
+.fi
+.if n .RE
+.sp
+查看追踪时也常用 \-C 选项只看指定 CPU：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-time starttime,stoptime \-\-insn\-trace=disasm
+.fam
+.fi
+.if n .RE
+.sp
+上面这条命令会导出 CPU 1 上该时间区间内的全部指令。
+.sp
+另一个默认不打印的有趣字段是 \fIipc\fR，可这样显示：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-time starttime,stoptime \-\-insn\-trace=disasm \-C 1
+.fam
+.fi
+.if n .RE
+.sp
+每周期指令数（IPC）依记录方式有两种算法。
+.sp
+若使用了 \fIcyc\fR 配置项（见下文配置项一节），则依 CYC 包的周期计数计算 IPC
+与 cycles 事件；否则使用 MTC 包，参见 \fImtc\fR 配置项。用 MTC 时数值不太
+准确，因为计时本身就不太准。
+.sp
+由于 Intel PT 并非每执行一条分支或一条指令都更新周期计数，这些值常常为 0。
+有值时，它们表示自上次更新以来的指令条数与周期数，因此代表该事件类型自上次
+IPC 以来的平均周期数。注意 "branches" 事件的 IPC 与 "instructions" 事件
+的 IPC 是分别计算的。
+.sp
+即便用了 \fIcyc\fR 配置项，也能为每次时间戳变化产出 IPC 信息，代价是准确度。
+给 itrace 加 \fIA\fR 选项即可。受时间戳粒度所限，报告的周期数不变而实际周期
+数会增加。指令数已知，但若报告 IPC，周期数可能偏低，于是 IPC 偏高。采样周期
+越大，这种不准确越不明显：周期数偏低的量很小，周期数大时就无关紧要。把
+\fIA\fR 选项与 dlfilter\-show\-cycles\&.so 同用也能得到更细粒度的周期信息。
+.sp
+还需注意，IPC 的指令计数可能含也可能不含当前指令。若周期计数关联的是异步分支
+（如缺页或中断），则指令计数不含当前指令，否则含。这与更新周期计数时当前指令
+是否已退休（retire）一致。
+.sp
+另需注意，"branches" 事件目前不采样未执行的条件分支，故其 IPC 值不出现，
+例如以未执行分支开头的 TNT 包所对应的 CYC 包。要看所有可能的 IPC 值，可改用
+"instructions" 事件，例如 \-\-itrace=i0ns。
+.sp
+除了自己写脚本分析数据，还可把数据导出到 sqlite 或 postgresql 数据库，具体
+见脚本 export\-to\-sqlite\&.py 或 export\-to\-postgresql\&.py，数据库用法示例见
+脚本 exported\-sql\-viewer\&.py。
+.sp
+另有脚本 intel\-pt\-events\&.py，演示如何解包电源事件与 PTWRITE 的原始数据。
+该脚本也显示分支，并支持两个由选项选择的额外模式：
+.RS 4
+.IP \(bu 2.3
+\-\-insn\-trace —— 指令追踪
+.IP \(bu 2.3
+\-\-src\-trace —— 源码追踪
+.RE
+.sp
+intel\-pt\-events\&.py 脚本还有以下选项：
+.RS 4
+.IP \(bu 2.3
+\-\-all\-switch\-events —— 显示全部切换事件，而不只是最后连续的那些。
+.IP \(bu 2.3
+\-\-interleave [<n>] —— 把同一时间戳的样本输出交错排列，使同一 CPU
+的样本连续出现不超过 n 个。\fIn\fR 默认为 4。该选项只影响输出顺序，且只
+在同一时间戳时起作用。
+.RE
+.sp
+如前所述，很容易采到过多数据。限制采集量的一种办法是用 \fI快照\fR 模式，
+下文再述。参见下文的 \fI新的快照选项\fR 与 \fIIntel PT 的工作模式\fR。
+.sp
+另一个问题是解码器报错。原因可能是拿不到执行的映像、代码自修改或经 JIT
+编译，也可能匹配不上旁路信息（如上下文切换与 mmap），使解码器不知道执行了
+什么代码。
+.sp
+还有性能问题：perf 复制数据不够快，缓冲区满了就丢数据。详情见下文
+\fI缓冲区处理\fR。
+.SH "perf record"
+.SS "新事件"
+.sp
+Intel PT 内核驱动为 Intel PT 新建了一个 PMU。选择 PMU 事件的写法是先给 PMU
+名，再跟以斜杠分隔的 "config"。这里做了增强，允许使用默认的 "config"，例如
+选项
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt//
+.fam
+.fi
+.if n .RE
+.sp
+将使用默认配置值。目前它等同于
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/tsc,noretcomp=0/
+.fam
+.fi
+.if n .RE
+.sp
+也等同于
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/tsc=1,noretcomp=0/
+.fam
+.fi
+.if n .RE
+.sp
+注意还有其它配置项，见下文配置项一节。
+.sp
+配置项列在 /sys/devices/intel_pt/format 中。它们是传给 perf_event_open 系统
+调用的 struct perf_event_attr 中 config 成员的位域，对应 IA32_RTIT_CTL MSR
+的位域。各项及其定义如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-itrace=be \-F+ipc
+.fam
+.fi
+.if n .RE
+.sp
+注意每个配置项都要单独覆盖默认配置，即
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ grep \-H \&. /sys/bus/event_source/devices/intel_pt/format/*
+/sys/bus/event_source/devices/intel_pt/format/cyc:config:1
+/sys/bus/event_source/devices/intel_pt/format/cyc_thresh:config:19\-22
+/sys/bus/event_source/devices/intel_pt/format/mtc:config:9
+/sys/bus/event_source/devices/intel_pt/format/mtc_period:config:14\-17
+/sys/bus/event_source/devices/intel_pt/format/noretcomp:config:11
+/sys/bus/event_source/devices/intel_pt/format/psb_period:config:24\-27
+/sys/bus/event_source/devices/intel_pt/format/tsc:config:10
+.fam
+.fi
+.if n .RE
+.sp
+等同于：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/noretcomp=0/
+.fam
+.fi
+.if n .RE
+.sp
+故要禁用 TSC 包，用：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/tsc=1,noretcomp=0/
+.fam
+.fi
+.if n .RE
+.sp
+也可以直接给出 config 数值：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/tsc=0/
+.fam
+.fi
+.if n .RE
+.sp
+注意与所有事件一样，事件后面可带事件修饰符：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/config=0x400/
+.fam
+.fi
+.if n .RE
+.sp
+\fIh\fR、\fIG\fR 与 \fIH\fR 用于虚拟化，Intel PT 不用。\fIp\fR 也与 Intel PT
+无关。故对 Intel PT 只有 \fIu\fR 与 \fIk\fR 有意义。
+.sp
+若给出 \-vv 选项，会显示 perf_event_attr，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+u       userspace
+k       kernel
+h       hypervisor
+G       guest
+H       host
+p       precise ip
+.fam
+.fi
+.if n .RE
+.SS "配置项"
+.sp
+配置项是用 \-e intel_pt// 事件选项给出的参数，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+perf_event_attr:
+type                             6
+size                             112
+config                           0x400
+{ sample_period, sample_freq }   1
+sample_type                      IP|TID|TIME|CPU|IDENTIFIER
+read_format                      ID
+disabled                         1
+inherit                          1
+exclude_kernel                   1
+exclude_hv                       1
+enable_on_exec                   1
+sample_id_all                    1
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+sys_perf_event_open: pid 31104  cpu 0  group_fd \-1  flags 0x8
+sys_perf_event_open: pid 31104  cpu 1  group_fd \-1  flags 0x8
+sys_perf_event_open: pid 31104  cpu 2  group_fd \-1  flags 0x8
+sys_perf_event_open: pid 31104  cpu 3  group_fd \-1  flags 0x8
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+.fam
+.fi
+.if n .RE
+.sp
+该项选择周期精确模式。每个配置项都可带值，值默认为 1，故上面等同于：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/cyc/
+.fam
+.fi
+.if n .RE
+.sp
+有些项默认已设置，须显式设为 0 才能关闭。例如关闭分支追踪：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/cyc=1/
+.fam
+.fi
+.if n .RE
+.sp
+多个配置项以逗号分隔，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt/branch=0/
+.fam
+.fi
+.if n .RE
+.sp
+还有公共配置项，参见 \fBperf-record\fR(1) 文档。
+.sp
+Intel PT 的配置项如下。
+.sp
+\fBtsc\fR
+.RS 4
+始终支持。产出 TSC 时间戳包以提供计时信息。某些情况下没有计时信息也能解码，
+例如不重叠可执行内存映射的按线程上下文。
+.sp
+默认配置选用 tsc（即 tsc=1）。
+.RE
+.sp
+\fBnoretcomp\fR
+.RS 4
+始终支持。禁用“返回压缩”，使函数返回时产出 TIP 包。包会更多，但解码可能
+更可靠。
+.sp
+默认配置不选用 noretcomp（即 noretcomp=0）。
+.RE
+.sp
+\fBpsb_period\fR
+.RS 4
+用于指定 PSB 包的频率。
+.sp
+PSB 包是同步包，为解码或从错误中恢复提供起点。
+.sp
+是否支持 psb_period 由下面的文件表明：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/psb_cyc
+.fam
+.fi
+.if n .RE
+.sp
+支持的值为 "1"，否则为 "0"。
+.sp
+合法取值由下面的文件给出：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/psb_periods
+.fam
+.fi
+.if n .RE
+.sp
+文件内容为十六进制数，其各位表示合法取值，例如第 2 位置位表示取值 2 合法。
+.sp
+psb_period 值换算为 PSB 包之间的近似追踪字节数：
+.sp
+.if n .RS 4
+.nf
+.fam C
+2 ^ (value + 11)
+.fam
+.fi
+.if n .RE
+.sp
+例如取值 3 表示 PSB 之间 16KiB 字节。
+.sp
+若给出非法值，错误信息会列出合法值，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf record \-e intel_pt/psb_period=15/u uname
+Invalid psb_period for intel_pt\&. Valid values are: 0\-5
+.fam
+.fi
+.if n .RE
+.sp
+若选用 MTC 包，默认配置取值为 3（即 psb_period=3），或用所支持的最接近的
+较小值（0 始终受支持）。否则默认为 0。
+.sp
+若预期解码可靠且缓冲区较大，可用较大的 PSB 周期。
+.sp
+由于 PSB 会带一个 TSC 包，在没有 MTC 或 CYC 时，PSB 周期也会影响计时信息的
+粒度。
+.RE
+.sp
+\fBmtc\fR
+.RS 4
+产出 MTC 计时包。
+.sp
+MTC 包提供的时戳信息比 TSC 包更细。MTC 包用硬件晶体时钟（CTC）记时，
+CTC 与 TSC 的关系经 TMA 包给出。
+.sp
+是否支持该特性由下面的文件表明：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/mtc
+.fam
+.fi
+.if n .RE
+.sp
+支持的值为 "1"，否则为 "0"。
+.sp
+MTC 包的频率也可指定，见下文 mtc_period。
+.RE
+.sp
+\fBmtc_period\fR
+.RS 4
+指定 MTC 包的产出频率，如何判断是否支持 MTC 包见上文 mtc。
+.sp
+合法取值由下面的文件给出：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/mtc_periods
+.fam
+.fi
+.if n .RE
+.sp
+文件内容为十六进制数，其各位表示合法取值，例如第 2 位置位表示取值 2 合法。
+.sp
+mtc_period 值换算为 MTC 频率：
+.sp
+.if n .RS 4
+.nf
+.fam C
+CTC\-frequency / (2 ^ value)
+.fam
+.fi
+.if n .RE
+.sp
+例如取值 3 表示 CTC 频率的八分之一。
+.sp
+CTC 即硬件晶体时钟，其频率可依 cpuid 叶 0x15 中给出的值与 TSC 对应。
+.sp
+若给出非法值，错误信息会列出合法值，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf record \-e intel_pt/mtc_period=15/u uname
+Invalid mtc_period for intel_pt\&. Valid values are: 0,3,6,9
+.fam
+.fi
+.if n .RE
+.sp
+默认值为 3 或所支持的最接近的较小值（0 始终受支持）。
+.RE
+.sp
+\fBcyc\fR
+.RS 4
+产出 CYC 计时包。
+.sp
+CYC 包提供的时戳信息比 MTC 与 TSC 包更细。CYC 包含自上一个 CYC 包以来的
+CPU 周期数。与 MTC、TSC 包不同，CYC 包只在同时发送其它包时才发送。
+.sp
+是否支持该特性由下面的文件表明：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/psb_cyc
+.fam
+.fi
+.if n .RE
+.sp
+支持的值为 "1"，否则为 "0"。
+.sp
+指定阈值可减少 CYC 包的产出数量，见下文 cyc_thresh。
+.RE
+.sp
+\fBcyc_thresh\fR
+.RS 4
+指定 CYC 包的产出频率，如何判断是否支持 CYC 包见上文 cyc。
+.sp
+合法 cyc_thresh 取值由下面的文件给出：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/cycle_thresholds
+.fam
+.fi
+.if n .RE
+.sp
+文件内容为十六进制数，其各位表示合法取值，例如第 2 位置位表示取值 2 合法。
+.sp
+cyc_thresh 值表示发出 CYC 包前必须经过的最小 CPU 周期数。CPU 周期数为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+2 ^ (value \- 1)
+.fam
+.fi
+.if n .RE
+.sp
+例如取值 4 表示须经过 8 个 CPU 周期才能发出 CYC 包。注意 CYC 包仍只在发送
+其它包时发送，而不是每 8 个 CPU 周期就发一次。
+.sp
+若给出非法值，错误信息会列出合法值，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf record \-e intel_pt/cyc,cyc_thresh=15/u uname
+Invalid cyc_thresh for intel_pt\&. Valid values are: 0\-12
+.fam
+.fi
+.if n .RE
+.sp
+默认不请求 CYC 包。
+.RE
+.sp
+\fBpt\fR
+.RS 4
+指定直通（pass\-through），启用 \fIbranch\fR 配置项。
+.sp
+默认配置在可用时选用 \fIpt\fR，故用户无需显式给出该项。
+.RE
+.sp
+\fBbranch\fR
+.RS 4
+启用分支追踪。分支追踪默认开启，要关闭须用 \fIbranch=0\fR。
+.sp
+默认配置在可用时选用 \fIbranch\fR。
+.RE
+.sp
+\fBptw\fR
+.RS 4
+启用 PTWRITE 包，它由 ptwrite 指令执行时产出。
+.sp
+是否支持该特性由下面的文件表明：
+.sp
+支持的值为 "1"，否则为 "0"。
+.sp
+另一种办法见下文“模拟 PTWRITE”。
+.RE
+.sp
+\fBfup_on_ptw\fR
+.RS 4
+启用一项功能：在 PTWRITE 包之后紧跟一个 FUP 包。FUP 包给出 ptwrite 指令
+的地址。没有 fup_on_ptw 时，若启用了分支追踪，解码器用上一个分支的地址，
+否则地址为零。注意即使分支追踪被禁用，fup_on_ptw 仍然有效。
+.RE
+.sp
+\fBpwr_evt\fR
+.RS 4
+启用电源事件。电源事件提供 CPU C 状态变化的信息。
+.sp
+是否支持该特性由下面的文件表明：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/ptwrite
+.fam
+.fi
+.if n .RE
+.sp
+支持的值为 "1"，否则为 "0"。
+.RE
+.sp
+\fBevent\fR
+.RS 4
+启用事件追踪（Event Trace）。该事件提供异步事件的信息。
+.sp
+是否支持该特性由下面的文件表明：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/power_event_trace
+.fam
+.fi
+.if n .RE
+.sp
+支持的值为 "1"，否则为 "0"。
+.RE
+.sp
+\fBnotnt\fR
+.RS 4
+禁用 TNT 包。没有 TNT 包就无法遍历可执行代码重建控制流；但 FUP、TIP、
+TIP\&.PGE 与 TIP\&.PGD 包仍能指示异步控制流以及（若禁用了返回压缩，见
+noretcomp）返回语句。去掉 TNT 包的好处是减小追踪大小，降低追踪开销。
+.sp
+是否支持该特性由下面的文件表明：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/event_trace
+.fam
+.fi
+.if n .RE
+.sp
+支持的值为 "1"，否则为 "0"。
+.RE
+.sp
+\fBaux\-action=start\-paused\fR
+.RS 4
+以暂停状态开始追踪，参见“暂停与恢复追踪”一节。
+.RE
+.SS "其它事件上的配置项"
+.sp
+有些 Intel PT 特性要与其它事件配合，如 AUX 区采样与经 PT 的 PEBS。此时那些
+事件可使用下列配置项：
+.sp
+\fBaux\-sample\-size\fR
+.RS 4
+用于设置 AUX 区样本大小，参见“AUX 区采样选项”一节。
+.RE
+.sp
+\fBaux\-output\fR
+.RS 4
+用于选择经 PT 的 PEBS，参见“经 Intel PT 的 PEBS”一节。
+.RE
+.sp
+\fBaux\-action\fR
+.RS 4
+用于暂停或恢复追踪，参见“暂停与恢复追踪”一节。
+.RE
+.SS "AUX 区采样选项"
+.sp
+要选用 Intel PT 的“采样”，可用 AUX 区采样选项：
+.sp
+其后可选地跟以字节为单位的样本大小，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+/sys/bus/event_source/devices/intel_pt/caps/tnt_disable
+.fam
+.fi
+.if n .RE
+.sp
+此外必须定义要采样的 Intel PT 事件，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-aux\-sample
+.fam
+.fi
+.if n .RE
+.sp
+在其它事件上创建的样本会带上 Intel PT 数据，例如下面这条会在 branch\-misses
+事件上创建 Intel PT 样本，注意事件须用 {} 分组：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-aux\-sample=8192
+.fam
+.fi
+.if n .RE
+.sp
+\fI\-\-aux\-sample\fR 的替代做法是给事件加 \fIaux\-sample\-size\fR 配置项。
+此时分组是隐含的，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-e intel_pt//u
+.fam
+.fi
+.if n .RE
+.sp
+等同于：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-\-aux\-sample \-e \*(Aq{intel_pt//u,branch\-misses:u}\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+但这样还能再用地址过滤，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//u \-e branch\-misses/aux\-sample\-size=8192/u
+.fam
+.fi
+.if n .RE
+.sp
+样本大小须足够大，至少容得下一个 PSB 包，否则会给出警告：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e \*(Aq{intel_pt//u,branch\-misses/aux\-sample\-size=8192/u}\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+判断方法为：若 sample_size \(la psb_period + 256 则显示该警告。使用采样时，
+psb_period 默认为 0（2KiB）。
+.sp
+默认样本大小为 4KiB。
+.sp
+样本大小经 struct perf_event_attr 的 aux_sample_size 传入。样本大小受事件
+最大尺寸 64KiB 限制。不附带追踪样本时很难知道事件有多大，故工具会校验样本
+大小不超过 60KiB。
+.SS "新的快照选项"
+.sp
+从内核看，全量追踪与快照的区别在于：全量追踪不会覆盖用户尚未收集的追踪数据
+（用户通过推进 aux_tail 表示已收集）；而快照模式下让追踪一直运行并覆盖缓冲区
+中的旧数据，这样一旦发生值得关注的事，就可以停下并抓取该时刻前后情况的快照。
+.sp
+为选用快照模式新增了一个选项：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//u \-\-filter \*(Aqfilter * @/bin/ls\*(Aq \-e branch\-misses/aux\-sample\-size=8192/u \-\- ls
+.fam
+.fi
+.if n .RE
+.sp
+默认快照大小即 auxtrace mmap 大小。若既未指定 auxtrace mmap 大小也未指定
+快照大小，则特权用户（或 /proc/sys/kernel/perf_event_paranoid < 0 时）默认
+4MiB，非特权用户 128KiB。非特权用户若未指定 mmap 页数，mmap 页数会按下文
+“新的 auxtrace mmap 大小选项”一节缩减。
+.sp
+若给出 \-vv 选项，会显示快照大小，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Intel PT sample size (%zu) may be too small for PSB period (%zu)
+.fam
+.fi
+.if n .RE
+.SS "新的 auxtrace mmap 大小选项"
+.sp
+Intel PT 缓冲区大小由 \-m 选项的附加部分指定，例如
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-S
+.fam
+.fi
+.if n .RE
+.sp
+表示缓冲区大小为 16 页，即 64KiB。
+.sp
+注意 \-m 原有功能不变。auxtrace mmap 大小由附加的逗号与数值指定。
+.sp
+Intel PT 的默认 auxtrace mmap 大小：特权用户（或
+/proc/sys/kernel/perf_event_paranoid < 0）为 4MiB/页大小，非特权用户为
+128KiB。非特权用户若未指定 mmap 页数，mmap 页数会从默认的 512KiB/页大小
+减为 256KiB/页大小，否则用户很可能因超出 mlock 限额（见
+/proc/self/limits 中的 Max locked memory）而报错。注意 perf 不会把每个 CPU
+的前 512KiB（实际为 /proc/sys/kernel/perf_event_mlock_kb 减一页）计入
+mlock 限额，故非特权用户可用 512KiB/CPU 加上自己的 mlock 限额（默认为
+64KiB，且不随 CPU 数倍增）。
+.sp
+全量追踪模式下缓冲区大小须为 2 的幂，最小 2 页。快照模式或采样模式下同理，
+但最小为 1 页。
+.sp
+若给出 \-vv 选项，会显示 mmap 大小与 auxtrace mmap 大小，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+Intel PT snapshot size: %zu
+.fam
+.fi
+.if n .RE
+.SS "Intel PT 的工作模式"
+.sp
+Intel PT 可用于三种模式：全量追踪模式、采样模式、快照模式。
+.sp
+全量追踪模式连续追踪，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-m,16
+.fam
+.fi
+.if n .RE
+.sp
+采样模式给其它事件附加 Intel PT 样本，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+mmap length 528384
+auxtrace mmap length 4198400
+.fam
+.fi
+.if n .RE
+.sp
+快照模式在收到信号或 "snapshot" 控制命令时抓取已有数据。例如用信号：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//u uname
+.fam
+.fi
+.if n .RE
+.sp
+注意发送的信号是 SIGUSR2。注意由于用了 \-v 选项，会显示 "Recording AUX
+area tracing snapshot"。
+.sp
+用 "snapshot" 控制命令的好处是访问由 FIFO 的访问权限控制，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-\-aux\-sample \-e intel_pt//u \-e branch\-misses:u
+.fam
+.fi
+.if n .RE
+.sp
+这三种 Intel PT 工作模式不能同时使用。
+.SS "缓冲区处理"
+.sp
+缓冲区可能存在限制（即单个 ToPa 项），这意味着实际缓冲区大小限于 2 的幂且
+不超过 4MiB（MAX_PAGE_ORDER）。为提供其它大小、特别是任意大的大小，会把
+多个缓冲区逻辑上串接起来。但切换缓冲区必须借助中断，这会带来两个潜在问题：
+a) 中断可能没被及时处理，导致当前缓冲区满而丢失部分追踪数据；b) 中断可能
+拖慢系统，影响性能测量结果。
+.sp
+若丢失追踪数据，驱动会在 PERF_RECORD_AUX 事件中置位 \fItruncated\fR，工具
+会把它作为错误报告。
+.sp
+全量追踪模式下，驱动会等数据拷出后才允许（逻辑）缓冲区回绕。若数据未能及时
+拷出，同样会在 PERF_RECORD_AUX 事件中置位 \fItruncated\fR。若驱动须等待，
+intel_pt 事件会被禁用。由于很难知道何时发生，perf 工具拷出数据后总会重新启用
+intel_pt 事件。
+.SS "Intel PT 与 build id"
+.sp
+默认情况下 "perf record" 会后处理事件流，为所有采样地址对应的可执行文件找出
+全部 build id。出于耗时考虑，此过程有意不对 Intel PT 解码，而是把遇到的所有
+可执行文件（来自 mmap、comm 或 task 事件）的 build id 写入 perf\&.data 文件。
+.sp
+要查看 perf\&.data 文件中含有的 build id，用命令：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-v \-e intel_pt//u \-S \&./loopy 1000000000 &
+[1] 11435
+kill \-USR2 11435
+Recording AUX area tracing snapshot
+.fam
+.fi
+.if n .RE
+.sp
+若 perf\&.data 文件含 Intel PT 数据，该命令等同于：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ mkfifo perf\&.control
+$ mkfifo perf\&.ack
+$ cat perf\&.ack &
+[1] 15235
+$ sudo ~/bin/perf record \-\-control fifo:perf\&.control,perf\&.ack \-S \-e intel_pt//u \-\- sleep 60 &
+[2] 15243
+$ ps \-e | grep perf
+15244 pts/1    00:00:00 perf
+$ kill \-USR2 15244
+bash: kill: (15244) \- Operation not permitted
+$ echo snapshot > perf\&.control
+ack
+.fam
+.fi
+.if n .RE
+.SS "快照模式与事件禁用"
+.sp
+做快照时，intel_pt 事件经 IOCTL（即 PERF_EVENT_IOC_DISABLE）被禁用。但这样做
+也可能一并禁用旁路信息的收集。为防止这一点，引入了一个哑软件事件，使
+intel_pt 被禁用期间（如 mmap 之类的）追踪事件仍可继续记录。这对保证有完整
+的旁路信息以解码后续快照很重要。
+.sp
+为此写了一个测试。查找测试用：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf buildid\-list
+.fam
+.fi
+.if n .RE
+.sp
+运行测试用：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf buildid\-list \-\-with\-hits
+.fam
+.fi
+.if n .RE
+.SS "perf record 的模式（此处无新内容）"
+.sp
+perf record 基本上按三种模式之一工作：按线程、按 CPU、仅工作负载。
+.sp
+“按线程”模式由 \-t 或 \-\-per\-thread 选择（配合 \-p 或 \-u 或只给工作负载）。
+“按 CPU”模式由 \-C 或 \-a 选择。“仅工作负载”模式指不用其它选项只给一条要
+运行的命令（即工作负载）。
+.sp
+按线程模式追踪一个确切的线程列表。没有继承。每个线程有自己的事件缓冲区。
+.sp
+按 CPU 模式追踪所有进程（或所选 cgroup 中的进程，即 \-G 选项；或用 \-p、\-u
+选定的进程）。每个 CPU 有自己的缓冲区。允许继承。
+.sp
+仅工作负载模式下，追踪工作负载但用按 CPU 的缓冲区。允许继承。注意现在用
+\-\-per\-thread 选项即可按线程模式追踪工作负载。
+.SS "特权用户与非特权用户"
+.sp
+除非 /proc/sys/kernel/perf_event_paranoid 设为 \-1，非特权用户会受内存限制，
+这影响上文所述其可用的缓冲区大小。
+.sp
+4\&.2 版内核引入了对上下文切换元数据事件 PERF_RECORD_SWITCH 的支持，使非
+特权用户能看到自己的进程何时被换出与换入，但看不到被谁换出/换入；后者留给
+PERF_RECORD_SWITCH_CPU_WIDE，它只在系统范围上下文中可用，需要 CAP_PERFMON
+或 CAP_SYS_ADMIN。
+.sp
+这些元数据事件的详情见提交 45ac1403f564（"perf: Add PERF_RECORD_SWITCH to
+indicate context switches"）。
+.sp
+在低于 4\&.2 版的内核上，须注意下列事项，因为此时要靠 sched:sched_switch
+追踪点获取上述信息：
+.sp
+除非 /proc/sys/kernel/perf_event_paranoid 设为 \-1，非特权用户无权使用追踪点，
+这意味着旁路信息不足以在按 CPU 模式下解码 Intel PT，若工作负载会创建新进程，
+仅工作负载模式下也可能不够。
+.sp
+另注意使用追踪点需要 debugfs 的读权限。故若 debugfs 未挂载或用户无读权限，
+在按 CPU 模式下同样无法解码 Intel PT。
+.SS "sched_switch 追踪点"
+.sp
+在没有 PERF_RECORD_SWITCH 元数据事件的内核上，sched_switch 追踪点用于提供
+Intel PT 解码所需的旁路数据。
+.sp
+sched_switch 事件会自动加入，例如下面显示的事件列表中第二个事件：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf test list
+\&.\&.\&.
+23: Test using a dummy software event to keep tracking
+.fam
+.fi
+.if n .RE
+.sp
+注意只有用户有权使用时才加入 sched_switch 事件，且只在按 CPU 模式下加入。
+.sp
+另注意只有请求了 TSC 包时才加入 sched_switch 事件，因为没有计时信息时
+sched_switch 事件无法与 Intel PT 追踪对应。
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf test 23
+23: Test using a dummy software event to keep tracking     : Ok
+.fam
+.fi
+.if n .RE
+.SH "perf script"
+.sp
+默认情况下 perf script 会解码 perf\&.data 文件中找到的追踪数据。这可进一步用
+新选项 \-\-itrace 控制。
+.SS "新的 \-\-itrace 选项"
+.sp
+不给选项等同于
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-itrace=
+.fam
+.fi
+.if n .RE
+.sp
+后者又等同于
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-itrace=ipe
+.fam
+.fi
+.if n .RE
+.sp
+各字母含义：
+.sp
+.RS 4
+.IP "i" 4
+合成 "instructions" 事件
+.IP "y" 4
+合成 "cycles" 事件
+.IP "b" 4
+合成 "branches" 事件
+.IP "x" 4
+合成 "transactions" 事件
+.IP "w" 4
+合成 "ptwrite" 事件
+.IP "p" 4
+合成 "power" 事件（含 PSB 事件）
+.IP "c" 4
+合成分支事件（仅调用）
+.IP "r" 4
+合成分支事件（仅返回）
+.IP "o" 4
+合成经 PT 的 PEBS 事件
+.IP "I" 4
+输出事件追踪事件
+.IP "e" 4
+输出错误事件
+.IP "d" 4
+创建调试文件
+.IP "f" 4
+输出断言的 IPC（仅指令事件）
+.IP "m" 4
+输出主时钟
+.IP "M" 4
+输出 MTC 时间戳（仅指令事件）
+.IP "t" 4
+输出 TSC 时间戳（仅指令事件）
+.IP "a" 4
+输出使用 TSC 计算的时间戳（仅指令事件）
+.IP "g" 4
+添加调用链
+.IP "G" 4
+向其它事件添加调用链
+.IP "l" 4
+添加最近分支条目
+.IP "L" 4
+向其它事件添加最近分支条目
+.IP "s" 4
+在合成的事件中跳过前 N 个采样周期
+.IP "q" 4
+快速解码
+.IP "A" 4
+每次时间戳变化都断言 IPC
+.IP "Z" 4
+假设没有 TSC
+.IP "T" 4
+使用周期性时间戳
+.RE
+.sp
+错误事件显示解码器在何处丢失了追踪。错误事件相当重要，用户必须知道所看到的
+是否完整图景。给 "e" 选项后可跟标志，以决定报告或不报告哪些错误。每个标志
+前须写 \fI+\fR 或 \fI\-\fR。Intel PT 支持的标志有：
+.sp
+.RS 4
+.IP "\-o" 4
+抑制溢出错误
+.IP "\-l" 4
+抑制追踪数据丢失错误
+.RE
+.sp
+例如只看错误而排除溢出与数据丢失错误：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-itrace=e\-o \-l
+.fam
+.fi
+.if n .RE
+.sp
+"d" 选项会创建一个名为 "intel_pt\&.log" 的文件，内含全部解码出的包与指令。
+注意该选项会拖慢解码器，且结果文件可能极大。"d" 选项后可跟标志，以决定
+记录或不记录哪些调试信息。每个标志前须写 \fI+\fR 或 \fI\-\fR。Intel PT 支持
+的标志有：
+.sp
+.RS 4
+.IP "\-a" 4
+抑制 perf 事件的记录
+.IP "+a" 4
+记录全部 perf 事件
+.IP "+e" 4
+只在解码出错时输出（大小可配置）
+.IP "+o" 4
+输出到标准输出而非 "intel_pt\&.log"
+.RE
+.sp
+默认记录出的 perf 事件会受所给时间区间过滤，但 +a 标志会覆盖这一点。+e 标志
+对分析错误有用。此时日志大小默认为 16384 字节，可用 \fBperf-config\fR(1)
+更改，例如 perf config itrace\&.debug\-log\-buffer\-size=30000。
+.sp
+另可指定 "instructions" 事件的周期，例如
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//u uname
+.fam
+.fi
+.if n .RE
+.sp
+把周期设为 10us，即每 10 微秒的追踪合成一条指令样本。"us" 也可换成 "ms"
+（毫秒）、"ns"（纳秒）、"t"（TSC 节拍）或 "i"（指令数）。
+.sp
+"ms"、"us" 与 "ns" 会换算成 TSC 节拍。
+.sp
+Intel PT 提供的计时信息并不覆盖每条指令。因此用于采样时，解码器按每条指令
+一个节拍估算距上一个计时包的时间。样本上的时间\fB不\fR作调整，仍反映最后
+已知的 TSC 值。
+.sp
+对 Intel PT，默认周期为 100us。
+.sp
+设为零周期意为“尽可能频繁”。对 Intel PT，这等同于周期为 1、单位
+\fIinstructions\fR（即 \-\-itrace=i1i）。
+.sp
+指令或事务事件的调用链大小（默认 16，最大 1024）也可指定，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-itrace=e \-F\-flags
+.fam
+.fi
+.if n .RE
+.sp
+指令或事务事件的最近分支条目数（默认 64，最大 1024）也可指定，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-itrace=i10us
+.fam
+.fi
+.if n .RE
+.sp
+注意每个样本都会清空最近分支条目，故相邻样本间不重叠。
+.sp
+G 与 L 选项专为采样模式设计，用法类似 g 与 l，但把调用链与分支栈附加到
+所选其它事件上，而不是附加到合成的样本上。例如，要为 \fIls\fR 记录
+branch\-misses 事件，再加上由 Intel PT 追踪得出的调用链：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-itrace=i1i\-\-call\-graph=200
+.fam
+.fi
+.if n .RE
+.sp
+不过 G 其实是 perf report 的默认值，故等同于只写：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-itrace=i1i\-\-branch\-history=200
+.fam
+.fi
+.if n .RE
+.sp
+G 与 L 选项的一个注意事项是它们与“大 PEBS”配合不佳。大 PEBS 指 PEBS 记录
+由硬件累积后一次性写入事件缓冲区，这减少了中断，但时戳可能很晚。由于 Intel
+PT 追踪按时间戳同步，PEBS 事件就对不上追踪。目前大 PEBS 只在下列情况下使用：
+硬件支持；使用 PEBS；给出事件周期而非频率；样本类型限于下列标志：
+PERF_SAMPLE_IP | PERF_SAMPLE_TID | PERF_SAMPLE_ADDR | PERF_SAMPLE_ID |
+PERF_SAMPLE_CPU | PERF_SAMPLE_STREAM_ID | PERF_SAMPLE_DATA_SRC |
+PERF_SAMPLE_IDENTIFIER | PERF_SAMPLE_TRANSACTION | PERF_SAMPLE_PHYS_ADDR |
+PERF_SAMPLE_REGS_INTR | PERF_SAMPLE_REGS_USER | PERF_SAMPLE_PERIOD
+（有时）| PERF_SAMPLE_TIME。由于 Intel PT 采样模式用的样本类型不同于上表，
+Intel PT 采样模式不会用大 PEBS。要在其它情况避免大 PEBS，就不要指定事件
+周期，即避免 \fIperf record\fR 的 \-c 选项、\-\-count 选项或 \fIperiod\fR
+配置项。
+.sp
+要完全禁用追踪解码，用 \-\-no\-itrace 选项。
+.sp
+也可跳过开头所生成的事件（instructions、branches、transactions），用于忽略
+初始化代码。
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e branch\-misses/aux\-output=1/u \-e intel_pt//u \-e branch\-misses:u ls
+.fam
+.fi
+.if n .RE
+.sp
+跳过前一百万条指令。
+.sp
+q 选项改变追踪的解码方式：解码快得多，但细节少得多。具体说，用 q 选项时
+解码器不解码 TNT 包，也不遍历目标代码，而是从 FUP 与 TIP 包取 IP。q 选项可
+与 b、i 选项同用，但不使用周期。q 选项解码更快，但只有在关心的控制流由
+FUP、TIP、TIP\&.PGE 或 TIP\&.PGD 包表示或指示时才有用（见下文）。不过可以
+用 q 选项找出时间区间，再用 \-\-time 完整解码。
+.sp
+只用单个 q 选项时\fB不会\fR解码：
+.RS 4
+.IP \(bu 2.3
+直接调用与 jmp
+.IP \(bu 2.3
+条件分支
+.IP \(bu 2.3
+非分支指令
+.RE
+.sp
+只用单个 q 选项时\fB会\fR解码：
+.RS 4
+.IP \(bu 2.3
+中断之类的异步分支
+.IP \(bu 2.3
+间接分支
+.IP \(bu 2.3
+函数返回目标地址（\fB前提是\fR用了 noretcomp 配置项，见配置项一节）
+.IP \(bu 2.3
+（控制流）追踪的开始
+.IP \(bu 2.3
+（控制流）追踪的结束，若不在上下文之外
+.IP \(bu 2.3
+电源事件、ptwrite、事务开始与中止
+.IP \(bu 2.3
+与 PSB 包关联的指令指针
+.RE
+.sp
+注意 q 选项不规定合成哪些事件，例如要显示电源事件还须加 p 选项。
+.sp
+重复 q 选项（双 q，即 qq）解码更快、细节更少。解码器只解码扩展 PSB（PSB+）
+包，若 PSB+ 内（即 PSB 与 PSBEND 之间）有 FUP 包则取指令指针。注意 PSB 包在
+追踪中按 psb_period 配置项（见配置项一节）定期出现。若 PSB+ 出现时正在追踪
+控制流，就会有 FUP 包。
+.sp
+用 qq 选项时\fB不会\fR解码：
+.RS 4
+.IP \(bu 2.3
+除与 PSB 包关联的指令指针之外的一切
+.RE
+.sp
+用 qq 选项时\fB会\fR解码：
+.RS 4
+.IP \(bu 2.3
+与 PSB 包关联的指令指针
+.RE
+.sp
+Z 选项相当于记录不带 TSC 的追踪（即配置项 tsc=0）。在解码虚拟机的追踪时，
+用它可避免时间戳问题。
+.SS "dlfilter\-show\-cycles\&.so"
+.sp
+可用 dlfilter\-show\-cycles\&.so 显示周期数，此时 itrace 的 A 选项可提供
+更细粒度的周期信息：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e branch\-misses/aux\-output=1/u \-e intel_pt//u ls
+.fam
+.fi
+.if n .RE
+.sp
+要看 dlfilter 列表：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-itrace=g16 \-\-no\-itrace
+.fam
+.fi
+.if n .RE
+.sp
+另见 \fBperf-dlfilters\fR(1)。
+.SS "dump 选项"
+.sp
+perf script 有 \-D 选项，用于“转储”事件，即显示二进制数据。
+.sp
+使用 \-D 时，会显示 Intel PT 包。包解码器不理会 PSB 包，只解码字节，故在数据
+损坏处，实际解码器所见可能与包解码器所见不同。一个例子是缓冲区切换中断太慢
+导致缓冲区被写满：此时缓冲区中最后一个包可能被截断，紧接着就是 PSB，因为追踪
+在下一个缓冲区中继续。
+.sp
+要禁用 Intel PT 包的显示，把 \-D 选项与 \-\-no\-itrace 同用。
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-itrace=g16 \-\-no\-itrace=s1000000
+.fam
+.fi
+.if n .RE
+.SH "perf report"
+.sp
+默认情况下 perf report 会解码 perf\&.data 文件中找到的追踪数据。这可进一步用
+新选项 \-\-itrace 控制，方式与 perf script 完全相同，只是默认值为
+\-\-itrace=igxe。
+.SH "perf inject"
+.sp
+perf inject 也接受 \-\-itrace 选项，此时追踪数据会被移除并替换成合成的事件，
+例如：
+.sp
+下面是配合 autofdo 使用 Intel PT 的例子。它需要 autofdo
+（https://github\&.com/google/autofdo）与第 5 版 gcc。冒泡排序的示例取自
+AutoFDO 教程（https://gcc\&.gnu\&.org/wiki/AutoFDO/Tutorial），改为把元素
+个数作为参数。
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-itrace=A \-\-dlfilter dlfilter\-show\-cycles\&.so
+.fam
+.fi
+.if n .RE
+.sp
+注意目前用 Intel PT 相对 LBR 并无优势，但若将来对数据利用得更充分，情况可能
+改变。
+.SH "经 Intel PT 的 PEBS"
+.sp
+有些硬件支持把 PEBS 记录重定向到 Intel PT 追踪中。用 aux\-output 配置项即可
+选用记录，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-dlfilter\-list
+.fam
+.fi
+.if n .RE
+.sp
+最初软件只支持重定向至多一个 PEBS 事件，因为无法区分不同事件。为克服这一点，
+较新的内核与 perf 工具增加了对 PERF_RECORD_AUX_OUTPUT_HW_ID 旁路事件的支持。
+要检查经 PT 的 PEBS 追踪中是否存在该事件：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-D
+.fam
+.fi
+.if n .RE
+.sp
+要显示 Intel PT 追踪中的 PEBS 事件，用 itrace 的 \fIo\fR 选项，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf inject \-\-itrace \-\-strip
+.fam
+.fi
+.if n .RE
+.SH "XED"
+.sp
+\-\-xed 需要 xed 工具。安装方法如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+git clone https://github\&.com/google/autofdo\&.git
+.fam
+.fi
+.if n .RE
+.sp
+xed 基本测试：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-itrace=i0\-\-dont\-print\-types
+\-\-dont\-use\-error_count
+\-\-begin\-instr=\-1
+\-\-begin\-debug 10
+.fam
+.fi
+.if n .RE
+.SH "追踪虚拟机（仅内核）"
+.sp
+目前内核追踪支持“无时间戳”解码（即不带 TSC 时间戳）或 VM 时间校正两种方式。
+VM 时间校正是用 \fIperf inject\fR 的额外一步，要求 VMX TSC 偏移不变且没有
+VMX TSC 缩放。
+.sp
+其它限制与注意事项：
+.sp
+.RS 4
+.IP \(bu 2.3
+VMX 控制可能抑制解码所需的包，导致解码错误
+.IP \(bu 2.3
+VMX 控制可能阻挡发往宿主机的 perf NMI，导致追踪数据丢失
+.IP \(bu 2.3
+客户机内核的自修改代码（如 jump label 或 JIT 编译的 eBPF）会导致解码错误
+.IP \(bu 2.3
+无法获知客户机线程信息
+.IP \(bu 2.3
+无法获知客户机 VCPU，但或许可从宿主线程推断
+.IP \(bu 2.3
+不支持调用链
+.RE
+.SS "使用“无时间戳”解码的例子"
+.sp
+启动虚拟机：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//u \-e branch\-misses/aux\-output=1/u ls
+.fam
+.fi
+.if n .RE
+.sp
+挂载客户机文件系统。注意 sshfs 需加 \-o direct_io 才能读取 proc 文件；读
+/proc/kcore 需要 root 权限。
+.sp
+.if n .RS 4
+.nf
+.fam C
+auxtrace error: AUX output event not found
+.fam
+.fi
+.if n .RE
+.sp
+复制客户机的 /proc/kallsyms、/proc/modules 与 /proc/kcore：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf script \-\-itrace=o\-p
+.fam
+.fi
+.if n .RE
+.sp
+找出虚拟机进程：
+.sp
+.if n .RS 4
+.nf
+.fam C
+sudo apt\-get install libxed\-dev
+.fam
+.fi
+.if n .RE
+.sp
+开始一个不设时限的 perf record，追踪虚拟机进程，在虚拟机上做点操作，然后
+按 Ctrl\-C 停止。不支持 TSC，故须指定 tsc=0，这意味着 mtc 无用，故再加
+mtc=0。不过 IPC 仍可确定，故可加 cyc=1。只支持内核解码，故须指定 \fIk\fR。
+Intel PT 同时追踪宿主与客户机，故须指定 \-\-guest 与 \-\-host。没有时间戳时
+须指定 \-\-per\-thread 以区分线程。
+.sp
+.if n .RS 4
+.nf
+.fam C
+xed \-i aaa
+.fam
+.fi
+.if n .RE
+.sp
+可用 perf script 给出指令追踪：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt//u \-\- \&./vm_to_test 2>&1 | tee vm_to_test\&.log
+.fam
+.fi
+.if n .RE
+.SS "使用 VM 时间校正的例子"
+.sp
+启动虚拟机：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ uname \-r
+6\&.8\&.0\-060800rc3\-generic
+.fam
+.fi
+.if n .RE
+.sp
+挂载客户机文件系统。注意 sshfs 需加 \-o direct_io 才能读取 proc 文件；读
+/proc/kcore 需要 root 权限。
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ cat /etc/ssh/sshd_config | grep PermitRootLogin
+.fam
+.fi
+.if n .RE
+.sp
+复制客户机的 /proc/kallsyms、/proc/modules 与 /proc/kcore：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# mount \-t sshfs \-o direct_io,allow_other root@localhost:/ /mnt
+.fam
+.fi
+.if n .RE
+.sp
+找出虚拟机进程：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# cp /mnt/proc/kallsyms kallsyms
+# cp /mnt/proc/modules modules
+# cp /mnt/proc/kcore kcore
+.fam
+.fi
+.if n .RE
+.sp
+开始一个不设时限的 perf record，追踪虚拟机进程，在虚拟机上做点操作，然后
+按 Ctrl\-C 停止。IPC 可确定，故可加 cyc=1。只支持内核解码，故须指定 \fIk\fR。
+Intel PT 同时追踪宿主与客户机，故须指定 \-\-guest 与 \-\-host。
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ ps \-e | grep qemu
+.fam
+.fi
+.if n .RE
+.sp
+现在可用 \fIperf inject\fR 确定 VMX TSC 偏移。注意 Intel PT 的 TSC 包只有
+7 字节，故 TSC 偏移可能在第 8 字节上与真实值不同；这没有影响，所得时间戳
+依然正确。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-k \-e intel_pt/tsc=0,mtc=0,cyc=1/ \-\-guest \-\-host \-\-per\-thread \-p <pid>
+.fam
+.fi
+.if n .RE
+.sp
+上面各虚拟 CPU 各有不同的虚拟机控制结构（VMCS），并已算出各自的 TSC 偏移。
+若 TSC 偏移不变，同一虚拟机上它们应全都相同。
+.sp
+已知 TSC 偏移后，可把它传给 \fIperf inject\fR：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf script \-\-insn\-trace=disasm \-\-time 100ms,200ms
+.fam
+.fi
+.if n .RE
+.sp
+注意 \fIperf inject\fR 的 \-\-vm\-time\-correlation 选项格式为：
+.sp
+.if n .RS 4
+.nf
+.fam C
+qemu \-m 4G \-smp 4 \-kernel ... \-append "... no\-kvmclock ..."
+.fam
+.fi
+.if n .RE
+.sp
+故可为不同 VMCS 指定不同的 TSC 偏移。"dry\-run" 表示处理文件但不更新它。
+另注意加 \-\-itrace=d 选项可得到 intel_pt\&.log 文件。
+.sp
+没有报错，那就真正执行：
+.sp
+可用 \fIperf script\fR 看有无解码错误：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# mount \-t sshfs \-o direct_io,allow_other root@localhost:/ /mnt
+.fam
+.fi
+.if n .RE
+.sp
+没有错误。
+.sp
+可用 \fIperf script\fR 给出带时间戳的指令追踪：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# cp /mnt/proc/kallsyms kallsyms
+# cp /mnt/proc/modules modules
+# cp /mnt/proc/kcore kcore
+.fam
+.fi
+.if n .RE
+.SH "追踪虚拟机（含用户空间）"
+.sp
+可以用 perf record 在虚拟机内记录旁路事件，以便解码宿主机上的 Intel PT 追踪。
+客户机 perf\&.data 文件中的旁路事件可用 perf inject 注入宿主机 perf\&.data 文件。
+.sp
+所需步骤如下。
+.sp
+在客户机上：
+.sp
+检查启动时是否用了 no\-kvmclock 内核命令行选项。注意这对实现宿主与客户机的
+时间对应至关重要。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# ps \-e | grep qemu
+.fam
+.fi
+.if n .RE
+.sp
+目前不支持 BPF，故如有可能请禁用 JIT 编译：
+.sp
+启动 perf record 收集旁路事件：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-k \-e intel_pt/cyc=1/ \-\-guest \-\-host \-p <pid>
+.fam
+.fi
+.if n .RE
+.sp
+在宿主机上：
+.sp
+启动 perf record 收集 Intel PT 追踪。注意宿主机追踪会非常快地变得很大，故
+从开始到停止的这些步骤要在尽可能短的时间内完成。
+.sp
+在客户机上：
+.sp
+跑一个小测试用例，本例只用 \fIuname\fR：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf inject \-i perf\&.data \-o perf\-inject\&.data \-\-vm\-time\-correlation=dry\-run
+.fam
+.fi
+.if n .RE
+.sp
+在宿主机上：
+.sp
+停止 Intel PT 追踪：
+.sp
+在客户机上：
+.sp
+停止追踪：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf inject \-i perf\-inject\&.data \-o perf\-inject\&.data \-\-vm\-time\-correlation=0,0x1234
+.fam
+.fi
+.if n .RE
+.sp
+然后把 guest\-sideband\-testing\-guest\-perf\&.data 复制到宿主机（此处略）。
+.sp
+在宿主机上：
+.sp
+有了两份 perf\&.data 记录，并已把属主改为该用户。
+.sp
+确定 TSC 偏移：
+.sp
+.if n .RS 4
+.nf
+.fam C
+\-\-vm\-time\-correlation=[vcpu,]<tsc\-offset>[,<tsc\-scale>]
+.fam
+.fi
+.if n .RE
+.sp
+注意需要 QEMU 的 \-name debug\-threads=on 选项，才能像上面那样用线程名判断
+哪个线程在跑哪个 VCPU。libvirt 似乎默认就会这样做。
+.sp
+创建 guestmount，假设客户机名为 \fIvm_to_test\fR：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf inject \-i perf\-inject\&.data \-o perf\-inject\&.data \-\-vm\-time\-correlation=0,0x1234
+.fam
+.fi
+.if n .RE
+.sp
+把客户机的 perf\&.data 文件注入宿主机的 perf\&.data 文件。
+.sp
+注意由于用了 guestmount 选项，客户机的目标文件与调试文件会被复制到 build ID
+缓存中，VDSO 是明显的例外。如有需要，可仿照 perf\-archive 脚本的做法手工
+复制 VDSO。
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf script \-i perf\-inject\&.data \-\-itrace=ce
+.fam
+.fi
+.if n .RE
+.sp
+下面显示结果摘录。本例选的 CPU 与时间区间用于展示 \fIuname\fR 开始在客户机上
+运行时客户机与宿主机的交互。
+.sp
+注意：
+.sp
+.RS 4
+.IP \(bu 2.3
+显示的 CPU（本例为 [002]）始终是宿主机 CPU
+.IP \(bu 2.3
+虚拟机内发生的事件以 VM:13376 VCPU:003 开头，其中的 13376 是虚拟机监控器
+PID，003 是 VCPU 号
+.IP \(bu 2.3
+只显示调用与错误，即 \-\-itrace=ce
+.IP \(bu 2.3
+进出虚拟机的分支被拆开，显示为进出 "0 [unknown] ([unknown])" 的两条分支
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf script \-\-itrace=it \-\-time 100ms,200ms
+.fam
+.fi
+.if n .RE
+.SH "追踪虚拟机 \- 客户机代码"
+.sp
+KVM 测试程序的常见情形是：测试程序自己充当虚拟机监控器，创建、运行并销毁
+虚拟机，客户机目标代码就来自它自己的目标代码。此时虚拟机里并不跑操作系统，
+只跑由监控器测试程序载入的函数，且恰好载入在同一虚拟地址。为此给 perf script
+与 perf kvm report 增加了 \-\-guest\-code 选项。
+.sp
+下面是一个追踪内核 KVM 自测程序的例子：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ uname \-r
+6\&.8\&.0\-060800rc3\-generic
+.fam
+.fi
+.if n .RE
+.SH "事件追踪"
+.sp
+事件追踪记录异步事件的信息，如中断、故障、VM 退出与进入。信息记在 CFE 与
+EVD 包中，中断标志也记在 MODE\&.Exec 包中。CFE 包有一个类型字段，标识下列
+之一：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ echo 0 > /proc/sys/net/core/bpf_jit_enable
+.fam
+.fi
+.if n .RE
+.sp
+更多细节见《Intel 64 与 IA\-32 架构软件开发手册》（076 或更新版本）。
+.sp
+能否做事件追踪由文件
+/sys/bus/event_source/devices/intel_pt/caps/event_trace 表明。
+.sp
+用 "event" 配置项选用事件追踪的记录，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ perf record \-\-no\-aux\-trace \-\-switch\-events \-e sched:sched_switch \-\- sleep 60
+.fam
+.fi
+.if n .RE
+.sp
+事件追踪事件用 \-\-itrace 的 I 选项输出，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-\-no\-aux\-sample \-e intel_pt//u \-p <pid>
+.fam
+.fi
+.if n .RE
+.sp
+perf script 按如下形式显示含 CFE 类型、向量与事件数据的事件：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ uname
+.fam
+.fi
+.if n .RE
+.sp
+IP 标志表示该事件是否绑定到 IP，包括启用了流控包生成的各种情况，以及 CFE
+包 IP 位置位时。
+.sp
+perf script 按如下形式显示中断标志的变化：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# kill \-INT <pid>
+.fam
+.fi
+.if n .RE
+.sp
+其中 "via branch" 表示这是一条分支（中断或从中断返回），"non branch" 表示
+是 CFI、STI 或 POPF 之类的指令。
+.sp
+此外，中断标志的当前状态由 perf script 的 "D"（中断被禁用）标志的有无来
+表示。若中断标志发生变化，还会带上 "t" 标志，即：
+.sp
+.RS 4
+.IP "t" 4
+中断变为禁用 IF=1 \-> IF=0
+.IP "D" 4
+中断处于禁用状态 IF=0
+.IP "Dt" 4
+中断变为启用 IF=0 \-> IF=1
+.RE
+.sp
+脚本 intel\-pt\-events\&.py 演示了如何用 Python 脚本访问事件追踪信息。
+.SH "禁用 TNT"
+.sp
+用 "notnt" 配置项禁用 TNT 包，例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+$ kill \-INT <pid2>
+.fam
+.fi
+.if n .RE
+.sp
+此时 \-\-itrace 的 q 选项被强制使用，因为已无法遍历可执行代码重建控制流。
+.SH "模拟 PTWRITE"
+.sp
+较新的 perf 工具支持模拟 ptwrite 指令的做法，在硬件不支持 ptwrite 指令时
+很有用。
+.sp
+该做法不用 ptwrite 指令，而用一个函数，它产生的追踪把负载数据编进 TNT 包。
+函数示例如下：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf inject \-\-vm\-time\-correlation=dry\-run \-\-guest\-data=guest\&.data,<pid>,<offset>
+.fam
+.fi
+.if n .RE
+.sp
+例如，用上述函数的测试程序：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf inject \-\-buildid\-cache=guestmount/\.build\-id\-cache \-\-guestmount=guestmount \-\-guest\-data=...
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf inject \-\-buildid\-cache=guestmount/\.build\-id\-cache \-\-guestmount=guestmount \-\-guest\-data=...
+.fam
+.fi
+.if n .RE
+.sp
+可以这样编译并追踪：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf script \-\-itrace=ce \-\-time 100ms,200ms
+.fam
+.fi
+.if n .RE
+.SH "管道模式"
+.sp
+管道模式对 Intel PT（可能还有其它 auxtrace 用户）是个问题。不建议用管道
+作为 Intel PT 的数据输出，原因如下。
+.sp
+本质上 auxtrace 缓冲区的行为与常规 perf 事件缓冲区不同：常规缓冲区的头尾
+由软件更新，而 auxtrace 的数据由硬件写入，故写入数据时头尾不会更新。
+.sp
+对 Intel PT，头尾只在软件禁用追踪时更新，例如：全量追踪且系统范围时，缓冲区
+越过水位线时；全量追踪且非系统范围时，缓冲区越过水位线或上下文切换时；快照
+模式下同上，另加做快照时；采样模式下同上，另加采样时。
+.sp
+这意味着按完整轮次排序不起作用：可能出现某个 auxtrace 缓冲区，其数据在时间上
+往前延伸，甚至可能一直到追踪开头。
+.sp
+对 perf\&.data 文件，解决办法是预先遍历追踪并把 auxtrace 缓冲区排入队列。
+.sp
+对管道模式，事件顺序与时间戳预计会被打乱。
+.SH "暂停与恢复追踪"
+.sp
+较新的内核允许用其它选定事件暂停或恢复 Intel PT 追踪，这通过
+"aux\-action" 配置项设置：
+.sp
+.RS 4
+.IP \(bu 2.3
+"aux\-action=pause" 用于要暂停 Intel PT 追踪的事件。
+.IP \(bu 2.3
+"aux\-action=resume" 用于要恢复 Intel PT 追踪的事件。
+.IP \(bu 2.3
+"aux\-action=start\-paused" 用于 Intel PT 事件，使其以暂停状态开始。
+.RE
+.sp
+例如，命令行工具 uname 运行时只追踪 uname 系统调用（sys_newuname）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf record \-e intel_pt//u \-o perf\&.data \&./kvm\-unit\-tests x86_emulator
+.fam
+.fi
+.if n .RE
+.sp
+上例用的是追踪点，但任何类型的采样事件都可以。
+.sp
+例如，用断点事件在 arch_cpu_idle_enter() 与 arch_cpu_idle_exit() 之间
+追踪：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# perf script \-\-guest\-code \-\-itrace=ce
+.fam
+.fi
+.if n .RE
+.sp
+用 kprobe 追踪 __alloc_pages()：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt/aux\-action=start\-paused/\e
+  \-e syscalls:sys_enter_newuname/aux\-action=resume/\e
+  \-e syscalls:sys_exit_newuname/aux\-action=pause/ \-\- uname
+.fam
+.fi
+.if n .RE
+.sp
+用 uprobe 事件从 main() 开始追踪：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt/aux\-action=start\-paused/\e
+  \-e probe_arch_cpu_idle_enter/aux\-action=resume/\e
+  \-e probe_arch_cpu_idle_exit/aux\-action=pause/ \-\- sleep 1
+.fam
+.fi
+.if n .RE
+.sp
+用不同周期的 cycles 事件偶尔追踪：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt/aux\-action=start\-paused/\e
+  \-e kprobes:__alloc_pages/aux\-action=resume/\e
+  \-e kretprobes:__alloc_pages/aux\-action=pause/ \-\- uname
+.fam
+.fi
+.if n .RE
+.SH "示例"
+.sp
+示例见 perf wiki 页面“Perf tools support for Intel® Processor Trace”：
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt/aux\-action=start\-paused/\e
+  \-e probe_exit/aux\-action=resume/ \-\- uname
+.fam
+.fi
+.if n .RE
+.SH "相关命令"
+.sp
+\fBperf-record\fR(1)，\fBperf-script\fR(1)，\fBperf-report\fR(1)，
+\fBperf-inject\fR(1)
+.sp
+.if n .RS 4
+.nf
+.fam C
+perf record \-e intel_pt/aux\-action=start\-paused/\e
+  \-e cycles/period=100000,aux\-action=resume/ \-\- sleep 1
+.fam
+.fi
+.if n .RE
