@@ -1,0 +1,719 @@
+.ll 140
+.TH "preconv" "9" "2 December 2025" "groff 1.23.0" ""
+.SH "名称"
+.br
+preconv \- 准备供排版使用的文件
+.I groff
+.
+.
+.
+.
+.do nr *groff_preconv_1_man_C \n[.cp]
+.cp 0
+.
+.nr do-fallback 0
+.if !\n(.f           .nr do-fallback 1 \" mandoc
+.if  \n(.g .if !d MR .nr do-fallback 1 \" older groff
+.if !\n(.g           .nr do-fallback 1 \" non-groff *roff
+.if \n[do-fallback]  \{
+.  de MR
+.    ie \\n(.$=1 \
+.      I \%\\$1
+.    el \
+.      IR \%\\$1 (\\$2)\\$3
+.  .
+.\}
+.rr do-fallback
+.
+.
+.SH "概要"
+.
+.SY preconv
+.RB [ \-dr ]
+.RB [ \-D\~\c
+.IR fallback-encoding ]
+.RB [ \-e\~\c
+.IR encoding ]
+.RI [ file\~ .\|.\|.]
+.YS
+.
+.
+.SY preconv
+.B \-h
+.
+.SY preconv
+.B \-\-help
+.YS
+.
+.
+.SY preconv
+.B \-v
+.
+.SY preconv
+.B \-\-version
+.YS
+.
+.
+.SH "描述"
+.
+.I preconv
+.br
+读取每个
+.IR file ,
+.br
+把其中编码过的字符转换成
+.MR \%troff 1
+.br
+能够解释的形式，
+.br
+再把结果送到标准输出流。
+.
+.br
+目前，这意味着范围在 0\[en]127 之内的码点
+.br
+(在 US-ASCII、
+ISO~8859
+.br
+或 Unicode 中)
+.br
+保持原样，
+.br
+其余的则被转换成
+.I groff
+.br
+的特殊字符形式
+.RB \[lq] \[rs][\c
+.BI u XXXX ]\c
+\[rq]，
+.br
+其中
+.I XXXX
+.br
+是对应于某个 Unicode 码点的
+.br
+四到六位十六进制数。
+.
+.br
+默认情况下，
+.I preconv
+.br
+还会在每个
+.IR file ,
+.br
+的开头插入一条
+.I roff
+.B .lf
+.br
+请求，
+.br
+以便后续处理
+.br
+(包括诊断信息)
+.br
+识别该文件；
+.B \-r
+.br
+选项会取消这一行为。
+.
+.
+.PP
+在通常的使用场景中，
+.br
+无须直接运行
+.I preconv；
+.br
+而应改用
+.IR groff .
+.br
+的
+.B \-k
+.br
+或
+.B \-K
+.br
+选项来调用它。
+.
+.br
+若命令行上没有给出
+.I file
+.br
+操作数，
+.br
+或者
+.I file
+.br
+为
+.RB \[lq] \- \[rq]，
+.br
+则读取标准输入流。
+.
+.
+.PP
+.I preconv
+.br
+用下面的算法来判定输入编码，
+.br
+在首次成功时即停止。
+.
+.
+.IP 1. 4n
+.br
+若已用选项
+.BR \-e ,
+.br
+明确指定了输入编码，
+.br
+就使用它。
+.
+.
+.IP 2.
+.br
+若输入以 Unicode 字节序标记开头，
+.br
+则相应地判定编码为 UTF-8、
+UTF-16
+.br
+或 UTF-32。
+.
+.
+.IP 3.
+.br
+若输入流可定位，
+.br
+则检查输入的第一行和第二行，
+.br
+看其中是否有可识别的 GNU~Emacs
+.br
+文件局部变量，
+.br
+用于标识字符编码，
+.br
+下文简称为 \[lq]编码标记\[rq]。
+.
+.br
+若找到，
+.br
+就使用它。
+.
+.
+.IP 4.
+.br
+若输入流可定位，
+.br
+并且系统上提供了
+.I uchardet
+.br
+库，
+.br
+就用它来尝试推断文件的编码。
+.
+.
+.IP 5.
+.br
+若
+.B \-D
+.br
+选项指定了编码，
+.br
+就使用它。
+.
+.
+.IP 6.
+.br
+使用当前区域设置所指定的编码
+.RI ( LC_CTYPE )，
+.br
+但若区域设置为
+\[lq]C\[rq]、
+\[lq]POSIX\[rq]
+.br
+或为空，
+.br
+则假定为 Latin-1
+(ISO~8859-1)。
+.
+.
+.PP
+上述过程中的编码标记与
+.I uchardet
+.br
+方法都依赖于可定位的输入流；
+.br
+当
+.I preconv
+.br
+从管道读取时，
+.br
+该流不可定位，
+.br
+这些检测方法会被跳过。
+.
+.br
+若对你的输入文件进行字符编码检测不可靠，
+.br
+请用
+.IR preconv 's
+.B \-D
+.br
+或
+.B \-e
+.br
+选项，
+.br
+或适当配置你的区域设置，
+.br
+以便让其中某一种方法奏效。
+.I groff
+.br
+也支持
+.I \%GROFF_ENCODING
+.br
+环境变量，
+.br
+它可被
+.B \-K
+.br
+选项覆盖。
+.
+.br
+所有这些取值(或参数)
+.br
+都列在下一小节的已识别编码标记清单中，
+.br
+并且还受
+.I iconv
+.br
+库支持的影响。
+.
+.
+.SS "编码标记"
+.
+.br
+支持多种字符编码的文本编辑器
+.br
+需要在输入文件中用标记
+.br
+来标明该文件的编码。
+.
+.br
+借助启发式方法固然可以猜出
+.br
+正确的输入编码，
+.br
+而且这些方法对绝大多数自然语言文本
+.br
+都是可靠的，
+.br
+但并非绝对可靠。
+.
+.br
+在输入过短
+.br
+或不代表某种自然语言时，
+.br
+启发式方法就可能失败。
+.
+.
+.PP
+因此，
+.I preconv
+.br
+支持 GNU~Emacs
+.br
+所使用的编码标记约定
+.br
+(但有一些限制)。
+.
+.br
+这种写法出现在输入文件中
+.br
+专门标记为 \[lq]文件局部变量\[rq]的区域里。
+.
+.
+.PP
+若
+.I preconv
+.br
+在输入文件的第一行或第二行的
+.I roff
+.br
+注释中遇到下面的语法，
+.br
+就会解释它。
+.
+.br
+注释形式 \[lq]\[rs]"\[rq] 与
+\[lq]\[rs]#\[rq]
+.br
+都能识别，
+.br
+但控制字符
+.br
+(或不换行控制字符)
+.br
+必须是默认的那个，
+.br
+并且必须位于行首。
+.
+.br
+同样地，
+.br
+转义字符也必须是默认的那个。
+.
+.
+.RS
+.EX
+.B \-*\- \c
+.RB [.\|.\|. ; ]\~\c
+.B coding: \c
+.I encoding\c
+.RB [ ;\~ .\|.\|.\&]\~\c
+.B \-*\-
+.EE
+.RE
+.
+.
+.PP
+.I preconv
+.br
+所解释的变量只有 \[lq]coding\[rq]，
+.br
+它可取下列各值。
+.
+.
+.PP
+下面的清单包含
+.IR preconv .
+.br
+所识别的全部 MIME \[lq]charset\[rq] 参数值，
+.br
+且不区分大小写。
+.
+.RS
+\%big5,
+\%cp1047,
+\%euc\-jp,
+\%euc\-kr,
+\%gb2312,
+\%iso\-8859\-1,
+\%iso\-8859\-2,
+\%iso\-8859\-5,
+\%iso\-8859\-7,
+\%iso\-8859\-9,
+\%iso\-8859\-13,
+\%iso\-8859\-15,
+\%koi8\-r,
+\%us\-ascii,
+\%utf\-8,
+\%utf\-16,
+\%utf\-16be,
+\%utf\-16le
+.RE
+.
+.
+.PP
+此外，
+.br
+还识别下列其他编码标记，
+.br
+它们各自映射到上面清单中的某个合适取值。
+.
+.RS
+\%ascii,
+\%chinese\-big5,
+\%chinese\-euc,
+\%chinese\-iso\-8bit,
+\%cn\-big5,
+\%cn\-gb,
+\%cn\-gb\-2312,
+\%cp878,
+\%csascii,
+\%csisolatin1,
+\%cyrillic\-iso\-8bit,
+\%cyrillic\-koi8,
+\%euc\-china,
+\%euc\-cn,
+\%euc\-japan,
+\%euc\-japan\-1990,
+\%euc\-korea,
+\%greek\-iso\-8bit,
+\%iso\-10646/utf8,
+\%iso\-10646/utf\-8,
+\%iso\-latin\-1,
+\%iso\-latin\-2,
+\%iso\-latin\-5,
+\%iso\-latin\-7,
+\%iso\-latin\-9,
+\%japanese\-euc,
+\%japanese\-iso\-8bit,
+\%jis8,
+\%koi8,
+\%korean\-euc,
+\%korean\-iso\-8bit,
+\%latin\-0,
+\%latin1,
+\%latin\-1,
+\%latin\-2,
+\%latin\-5,
+\%latin\-7,
+\%latin\-9,
+\%mule\-utf\-8,
+\%mule\-utf\-16,
+\%mule\-utf\-16be,
+\%mule\-utf\-16\-be,
+\%mule\-utf\-16be\-with\-signature,
+\%mule\-utf\-16le,
+\%mule\-utf\-16\-le,
+\%mule\-utf\-16le\-with\-signature,
+\%utf8,
+\%utf\-16\-be,
+\%utf\-16\-be\-with\-signature,
+\%utf\-16be\-with\-signature,
+\%utf\-16\-le,
+\%utf\-16\-le\-with\-signature,
+\%utf\-16le\-with\-signature
+.RE
+.
+.
+.PP
+编码标记末尾的
+\[lq]\-dos\[rq]、
+\[lq]\-unix\[rq]
+.br
+和
+\[lq]\-mac\[rq]
+.br
+后缀
+.br
+(表示文件所用的行尾约定)
+.br
+在与上述标记比较时会被忽略。
+.
+.
+.SS "\f[I]iconv\f[] 支持"
+.
+.I preconv
+.br
+虽然能识别上面列出的所有编码标记，
+.br
+但它自己只能解释三种编码：
+Latin-1、
+.br
+代码页 1047
+.br
+以及 UTF-8。
+.
+.br
+若编译时配置了
+.I iconv
+.br
+支持，
+.br
+且运行时也可用，
+.br
+则其他所有编码都交给
+.I iconv
+.br
+库函数处理，
+.br
+而这些函数可能识别更多编码字符串。
+.
+.br
+命令
+.RB \[lq] preconv\~\-v \[rq]
+.br
+会说明是否配置了
+.I iconv
+.br
+支持。
+.
+.
+.PP
+使用
+.I iconv
+.br
+意味着输入中编码为该编码下
+.br
+非法码点的字符，
+.br
+可能会从输出流中丢弃，
+.br
+或者被映射为 Unicode 替换字符
+(U+FFFD)。
+.
+.br
+比较下面这些例子，
+.br
+输入为 \[lq]caf\['e]\[rq]
+.br
+(注意那个带锐音符的 \[lq]e\[rq])，
+.br
+由于长度很短，
+.br
+难以据此推断所用编码。
+.
+.RS
+.EX
+printf \[aq]caf\[rs]351\[rs]n\[aq] | LC_ALL=en_US.UTF\-8 preconv
+printf \[aq]caf\[rs]351\[rs]n\[aq] | preconv \-e us\-ascii
+printf \[aq]caf\[rs]351\[rs]n\[aq] | preconv \-e latin\-1
+.EE
+.RE
+.
+.br
+带锐音符的 \[lq]e\[rq] 在三种情况下的
+.br
+命运各不相同。
+.
+.br
+在第一种情况中，
+.I uchardet
+.br
+未能检测出编码
+.br
+(不过你系统上的该库
+.br
+行为可能有所不同)，
+.br
+于是
+.I preconv
+.br
+退回使用区域设置，
+.br
+其中八进制 351 开启了一个不完整的 UTF-8 序列，
+.br
+结果得到 Unicode 替换字符。
+.
+.br
+在第二种情况中，
+.br
+它在所声明的 US-ASCII 输入编码下
+.br
+不是一个可表示的字符，
+.br
+因而被
+.IR iconv .
+.br
+丢弃。
+.
+.br
+在最后一种情况中，
+.br
+它被正确检测并映射。
+.
+.
+.SS "限制"
+.
+.I preconv
+.br
+无法对看不到的输入做任何转换。
+.
+.br
+例子包括由随后运行的预处理器
+.br
+所插入的文件，
+.br
+其中有
+.MR \%soelim 1 ;
+.br
+由
+.I \%troff
+.br
+自身通过
+.RB \[lq] so \[rq]
+.br
+及类似请求包含的文件；
+.br
+以及通过
+.B \-d
+.br
+命令行选项传给
+.I \%troff
+.br
+的字符串定义。
+.
+.
+.P
+.I preconv
+.br
+假定其输入使用默认的转义字符，
+.br
+即反斜杠
+.BR \[rs] ,
+.br
+并相应地写出特殊字符转义序列。
+.
+.
+.SH "选项"
+.
+.B \-h
+.br
+和
+.B \-\-help
+.br
+显示用法信息，
+.br
+而
+.B \-v
+.br
+和
+.B \-\-version
+.br
+显示版本信息；
+.br
+它们都会随即退出。
+.
+.
+.TP
+.B \-d
+.br
+把调试信息送到标准错误流。
+.
+.
+.TP
+.BI \-D\~ fallback-encoding
+.br
+当所有检测方法都失败时，
+.br
+报告
+.I fallback-encoding
+。
+.
+.
+.TP
+.BI \-e\~ encoding
+.br
+跳过检测，
+.br
+假定使用
+.IR encoding ;
+.br
+参见
+.IR groff 's
+.B \-K
+.br
+选项。
+.
+.
+.TP
+.B \-r
+.br
+以 \[lq]raw\[rq] 方式写出文件；
+.br
+不添加
+.B .lf
+.br
+请求。
+.
+.
+.SH "相关命令"
+.
+.MR groff 1 ,
+.MR iconv 3 ,
+.MR locale 7
+.
+.
+.
+.cp \n[*groff_preconv_1_man_C]
+.do rr *groff_preconv_1_man_C
+.

@@ -1,0 +1,541 @@
+.ll 140
+.TH "soelim" "9" "2 December 2025" "groff 1.23.0" ""
+'\" p
+.SH "名称"
+\%soelim \- 递归地内插
+.I roff
+.br
+或其它文本文件中的源请求
+.
+.
+.
+.
+.do nr *groff_soelim_1_man_C \n[.cp]
+.cp 0
+.
+.nr do-fallback 0
+.if !\n(.f           .nr do-fallback 1 \" mandoc
+.if  \n(.g .if !d MR .nr do-fallback 1 \" older groff
+.if !\n(.g           .nr do-fallback 1 \" non-groff *roff
+.if \n[do-fallback]  \{\
+.  de MR
+.    ie \\n(.$=1 \
+.      I \%\\$1
+.    el \
+.      IR \%\\$1 (\\$2)\\$3
+.  .
+.\}
+.rr do-fallback
+.
+.mso pic.tmac
+.
+.
+.
+.ie t .ds tx T\h'-.1667m'\v'.224m'E\v'-.224m'\h'-.125m'X
+.el   .ds tx TeX
+.
+.
+.
+.SH "概要"
+.
+.SY \%soelim
+.RB [ \-Crt ]
+.RB [ \-I
+.IR dir ]
+.RI [ input-file\~ .\|.\|.]
+.YS
+.
+.
+.SY \%soelim
+.B \-\-help
+.YS
+.
+.
+.SY \%soelim
+.B \-v
+.
+.SY \%soelim
+.B \-\-version
+.YS
+.
+.
+.SH "描述"
+.
+GNU
+.I soelim \" GNU
+.br
+是
+.MR groff 7
+.br
+文档排版系统的预处理器。
+.
+.I \%soelim
+.br
+作为一个过滤器工作，
+.br
+用来消除
+.MR roff 7
+.br
+输入文件中的源请求；
+.br
+也就是说，
+.br
+它把每个文本
+.I input-file
+.br
+中形如
+.RB \[lq] .so
+.IR included-file \[rq]
+.br
+的行
+.br
+递归地替换为
+.IR included-file
+.br
+的内容。
+.
+.br
+默认情况下，
+.br
+它还写出
+.B lf
+.br
+请求，
+.br
+记录每个
+.I input-file
+.br
+和
+.IR included-file ,
+.br
+的名字与行号，
+.br
+以便后续处理产生的任何诊断信息
+.br
+都能准确地追溯到原始输入。
+.
+.br
+选项允许抑制这些信息
+.RB ( \-r )
+，
+.br
+或者改用
+\*[tx] 注释提供这些信息
+.RB ( \-t )。
+.
+.br
+在没有
+.I input-file
+.br
+参数时，
+.I \%soelim
+.br
+读取标准输入流。
+.
+.br
+输出写到标准输出流。
+.
+.
+.PP
+如果
+.I macro-file
+.br
+的名字含有反斜杠，
+.br
+请用
+.B \[rs]\[rs]
+.br
+或
+.B \[rs]e
+.br
+来内嵌它。
+.
+.br
+要内嵌一个空格，
+.br
+写成
+.RB \[lq] \[rs]\~ \[rq]
+.br
+(反斜杠后跟一个空格)。
+.
+.IR macro-file ,
+.br
+中的其它转义序列，
+.br
+包括
+.RB \[lq] \[rs][rs] \[rq],
+.br
+都会使
+.I \%soelim
+.br
+不替换该源请求。
+.
+.
+.PP
+点号必须位于行首，
+.br
+其后必须紧跟
+.RB \[lq] so \[rq]
+.br
+(中间不得有空格或制表符)，
+.I \%soelim
+.br
+才会处理这一行。
+.
+.br
+这一约定使源请求
+.br
+可以被 \[lq]保护\[rq]而不受
+.IR \%soelim ,
+.br
+处理，
+.br
+例如作为宏定义的一部分，
+.br
+或者
+.RB \[lq] if \[rq]
+.br
+请求的一部分。
+.
+.
+.PP
+在
+.RB \[lq] so \[rq]
+.br
+与其
+.I macro-file
+.br
+参数之间，
+.br
+也必须至少有一个空格。
+.
+.B \-C
+.br
+选项可以取消这一要求。
+.
+.
+.PP
+以上就是
+.IR \%soelim 's
+.br
+对
+.I roff
+.br
+语言理解的极限；
+.br
+例如，
+.br
+它并不把输入行
+.
+.RS
+.EX
+\&.if 1 .so otherfile
+.EE
+.RE
+.
+.br
+替换为
+.IR otherfile .
+.br
+的内容。
+.
+.br
+因此，
+.br
+使用
+.B \-r
+.br
+选项时，
+.I \%soelim
+.br
+可用于处理一般的文本文件，
+.br
+把一棵输入文档树压平。
+.
+.
+.PP
+.I soelim \" generic
+.br
+是为这样的情形设计的：
+.br
+一个
+.I roff \" generic
+.br
+源请求的目标
+.br
+需要由
+.MR \%eqn 1 ,
+.MR \%pic 1 ,
+.MR \%refer 1 ,
+.br
+或
+.MR \%tbl 1
+.br
+这样的预处理器处理。
+.
+.MR groff 1
+.br
+通常的处理顺序如下。
+.
+.if !'\%'\%' \{
+.br
+下图使用
+.I soelim
+.br
+和
+.I troff
+.br
+的传统名称；
+.br
+在本系统上，
+.br
+GNU 版本安装为
+.I \%soelim
+.br
+和
+.IR \%troff .
+.\}
+.
+.
+.PP
+.ie t \{\
+.PS
+.ps 10
+.vs 12
+box invisible width 0.5 height 0.4 "input" "file";
+move to last box .bottom;
+down;
+arrow 0.3;
+box invisible width 0.8 height 0.2 "preprocessor";
+move to last box .right
+right;
+arrow 0.3;
+A: box invisible width 0.35 height 0.2 "troff";
+move to last box .top;
+up;
+move 0.3;
+box invisible width 0.6 height 0.4 "sourced" "file";
+line <- up 0.3 from A.top;
+move to A.right;
+right;
+arrow 0.3;
+box invisible width 0.85 height 0.2 "postprocessor";
+move to last box .bottom;
+down;
+arrow 0.3;
+box invisible width 0.5 height 0.4 "output" "file"
+.ps
+.vs
+.PE
+.\}
+.el \{\
+.EX
+          input        sourced
+          file          file
+            \[bv]             \[bv]
+            \[da]             \[da]
+        preprocessor \[an]\[->] troff \[an]\[->] postprocessor
+                                      \[bv]
+                                      \[da]
+                                   output
+                                    file
+.EE
+.\}
+.PP
+也就是说，
+.br
+用
+.RB \[lq] so \[rq]
+.br
+包含的文件通常
+.I 只
+.br
+由排版器
+.IR \%troff
+.br
+读取。
+.
+.I \%soelim
+.I 不
+.br
+是
+.I \%troff
+.br
+包含文件所必需的。
+.
+.
+.PP
+如果某个要被包含的文件
+.br
+还需要预处理，
+.br
+则它必须
+.I 先于
+.br
+输入文件经过预处理器
+.br
+被读取。
+.
+.IR \%soelim ,
+.br
+通常通过
+.IR groff 's
+.B \-s
+.br
+选项调用，
+.br
+正是用来完成这件事的。
+.
+.
+.PP
+.ie t \{\
+.PS
+.ps 10
+.vs 12
+box invisible width 0.5 height 0.4 "input" "file";
+move to last box .bottom;
+down;
+arrow 0.3;
+A: box invisible width 0.5 height 0.2 "soelim";
+line <- 0.3;
+box invisible width 0.5 height 0.4 "sourced" "file";
+move to A.right;
+right;
+arrow 0.3;
+box invisible width 0.8 height 0.2 "preprocessor";
+arrow 0.3;
+box invisible width 0.35 height 0.2 "troff";
+arrow 0.3
+box invisible width 0.85 height 0.2 "postprocessor";
+move to last box .bottom;
+down;
+arrow 0.3;
+box invisible width 0.5 height 0.4 "output" "file"
+.ps
+.vs
+.PE
+.\}
+.el \{\
+.EX
+          input
+          file
+            \[bv]
+            \[da]
+          soelim \[an]\[->] preprocessor \[an]\[->] troff \[an]\[->] \
+postprocessor
+            \[ua]                                     \[bv]
+            \[bv]                                     \[da]
+         sourced                               output
+          file                                  file
+.EE
+.\}
+.
+.
+.SH "选项"
+.
+.B \-\-help
+.br
+显示用法信息，
+.br
+而
+.B \-v
+.br
+和
+.B \-\-version
+.br
+显示版本信息；
+.br
+它们都会随即退出。
+.
+.
+.TP
+.B \-C
+.br
+即使
+.B .so
+.br
+后面跟的不是空格或换行，
+.br
+也识别以它开头的输入行。
+.
+.TP
+.BI \-I\~ dir
+.br
+在
+.I dir
+.br
+路径中搜索
+.I input-
+.br
+和
+.I included-files
+.
+.B \-I
+.br
+可以多次指定；
+.br
+各个
+.I dir
+.br
+按给定的顺序搜索。
+.
+.br
+要在其它目录之前搜索当前工作目录，
+.br
+请在合适的位置加上
+.RB \[lq] "\-I .\&" \[rq]
+；
+.br
+否则它在最后被搜索。
+.
+.
+.TP
+.B \-r
+.br
+以 \[lq]raw\[rq] 方式写出文件；
+.br
+不添加
+.B lf
+.br
+请求。
+.
+.
+.TP
+.B \-t
+.br
+输出以
+.RB \[lq] % \[rq]
+.br
+开头的
+\*[tx] 注释行，
+.br
+标明当前文件名和行号，
+.br
+而不是为同一目的输出
+.B lf
+.br
+请求。
+.
+.
+.PP
+如果同时给出
+.B \-r
+.br
+和
+.B \-t
+，
+.br
+则以后指定的那个起作用。
+.
+.
+.SH "相关命令"
+.
+.MR groff 1
+.
+.
+.rm tx
+.
+.cp \n[*groff_soelim_1_man_C]
+.do rr *groff_soelim_1_man_C
+.
+.
