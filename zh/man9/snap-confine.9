@@ -1,0 +1,184 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.ll 140
+.TH "snap-confine" 9 "2017-09-18" "2.28" "snappy 套件"
+.SH "名称"
+snap-confine \- 用于约束 snappy 应用的内部工具
+.SH "概述"
+.INDENT 0.0
+.INDENT 3.5
+snap\-confine [\-\-classic] [\-\-base BASE] SECURITY_TAG COMMAND [...ARGUMENTS]
+.UNINDENT
+.UNINDENT
+.SH "描述"
+.sp
+\fIsnap\-confine\fP 是 \fIsnapd\fP 内部使用的程序，用于为 snap 应用构建执行环境。
+.SH "选项"
+.sp
+\fIsnap\-confine\fP 程序接受两个选项：
+.INDENT 0.0
+.INDENT 3.5
+\fI\-\-classic\fP 请求所谓的_经典_ _约束_，即应用完全不受约束（就像在经典系统中一样，故名如此）。这会禁用为每个 snap 单独设置的挂载命名空间。\fIsnapd\fP 服务会生成允许一切操作的宽松 apparmor 与 seccomp 配置文件。
+.sp
+\fI\-\-base BASE\fP 指示 snap\-confine 使用给定的基础 snap 作为根文件系统。若省略，则默认为 \fIcore\fP snap。该值由 \fIsnapd\fP 在启动应用进程时从 snap 元数据中导出。
+.UNINDENT
+.UNINDENT
+.SH "特性"
+.SS "Apparmor 配置文件"
+.sp
+\fIsnap\-confine\fP 会切换到 apparmor 配置文件 \fI$SECURITY_TAG\fP\&. 该配置文件是
+\fB强制性的\fP，没有它 \fIsnap\-confine\fP 将拒绝运行。
+.sp
+该配置文件必须在使用 \fIsnap\-confine\fP 之前加载进内核\&. 通常这由 \fIsnapd\fP 负责安排\&. 配置文件中详细描述了应用进程被允许执行的操作，包括系统调用、文件路径、访问模式、linux capabilities 等\&. 该 apparmor 配置文件还可以进行广泛的 dbus 仲裁\&. 详情请参阅 apparmor 文档\&.
+.SS "Seccomp 配置文件"
+.sp
+\fIsnap\-confine\fP 会查找
+\fI/var/lib/snapd/seccomp/bpf/$SECURITY_TAG.bin\fP 文件\&. 该文件是
+\fB强制性的\fP，没有它 \fIsnap\-confine\fP 将拒绝运行\&. 该文件包含由 snap\-confine 加载进内核的 seccomp bpf 二进制程序\&.
+.sp
+该文件由 \fI/usr/lib/snapd/snap\-seccomp\fP 编译器从 \fI$SECURITY_TAG.src\fP 文件生成，后者使用一种自定义语法，描述允许的系统调用集合以及可选的调用参数\&. 该配置文件随后用于约束所启动的应用\&.
+.sp
+作为一项安全预防措施，被禁止的系统调用会导致所启动的应用可执行文件被内核杀死\&. 将来这一限制可能会改为返回 \fIEPERM\fP\&.
+.SS "挂载配置文件"
+.sp
+\fIsnap\-confine\fP 使用一个辅助进程 \fIsnap\-update\-ns\fP，把挂载命名空间配置文件应用到新建的挂载命名空间上\&. 该工具会查找 \fI/var/lib/snapd/mount/snap.$SNAP_NAME.fstab\fP 文件\&. 若存在，则读取并解析它，按类似 \fIfstab(5)\fP 文件的方式处理\&. 其中列出的挂载指令按顺序执行\&. 所有指令都必须成功，任何一次失败都会中止执行\&.
+.sp
+默认情况下，所有挂载项都以下列标志开头：\fIbind\fP、\fIro\fP、\fInodev\fP、\fInosuid\fP\&. 其中某些标志可以通过相应的选项反转（例如 \fIrw\fP 可使挂载点变为可写）\&.
+.sp
+另外会启用某些附加特性，它们通过使用以 \fIx\-snapd\-\fP 为前缀的挂载选项来传递\&.
+.sp
+作为一项安全预防措施，目前只支持 \fIbind\fP 挂载\&.
+.SS "挂载命名空间的共享"
+.sp
+自 1.0.41 版起，同一个 snap 的所有应用将共享同一个挂载命名空间\&. 来自不同 snap 的应用仍使用各自独立的挂载命名空间\&.
+.SH "环境变量"
+.sp
+\fIsnap\-confine\fP 响应以下环境变量
+.INDENT 0.0
+.TP
+.B \fISNAP_CONFINE_DEBUG\fP:
+定义该变量时，程序会打印有关所执行动作的额外诊断信息\&. 全部输出都送到 stderr\&.
+.UNINDENT
+.sp
+以下变量仅在 \fIsnap\-confine\fP 不是 setuid root 时才会用到\&. 这只适用于测试该程序本身的情形\&.
+.INDENT 0.0
+.TP
+.B \fISNAPPY_LAUNCHER_INSIDE_TESTS\fP:
+内部变量，不应依赖它\&.
+.TP
+.B \fISNAPPY_LAUNCHER_SECCOMP_PROFILE_DIR\fP:
+内部变量，不应依赖它\&.
+.TP
+.B \fISNAP_USER_DATA\fP:
+形如 /home/$LOGNAME/snap/$SNAP_NAME/$SNAP_REVISION 的目录的完整路径\&.
+.sp
+该目录由 snap\-confine 在启动时创建\&. 这是一项临时特性，之后将并入 snapd\(aqs 的 snap\-run 命令\&. 可创建的目录集合受 apparmor 约束\&.
+.UNINDENT
+.SH "文件"
+.sp
+\fIsnap\-confine\fP 和 \fIsnap\-update\-ns\fP 使用以下文件：
+.sp
+\fI/var/lib/snapd/mount/snap.*.fstab\fP:
+.INDENT 0.0
+.INDENT 3.5
+挂载配置文件的描述\&.
+.UNINDENT
+.UNINDENT
+.sp
+\fI/var/lib/snapd/seccomp/bpf/*.src\fP:
+.INDENT 0.0
+.INDENT 3.5
+/usr/lib/snapd/snap\-seccomp 配置文件编译器的输入\&.
+.UNINDENT
+.UNINDENT
+.sp
+\fI/var/lib/snapd/seccomp/bpf/*.bin\fP:
+.INDENT 0.0
+.INDENT 3.5
+编译后的 seccomp bpf 配置文件程序\&.
+.UNINDENT
+.UNINDENT
+.sp
+\fI/run/snapd/ns/\fP:
+.INDENT 0.0
+.INDENT 3.5
+用于保存共享挂载命名空间的目录\&.
+.sp
+\fIsnap\-confine\fP 在内部把该目录转换为一个私有的 bind 挂载\&. 其语义与以下挂载命令完全相同：
+.sp
+mount \-\-bind /run/snapd/ns /run/snapd/ns
+mount \-\-make\-private /run/snapd/ns
+.UNINDENT
+.UNINDENT
+.sp
+\fI/run/snapd/ns/.lock\fP:
+.INDENT 0.0
+.INDENT 3.5
+一个基于 \fIflock(2)\fP 的锁文件，用于创建 \fI/run/snapd/ns/\fP 并把它转换为私有的 bind 挂载\&.
+.UNINDENT
+.UNINDENT
+.sp
+\fI/run/snapd/ns/$SNAP_NAME.lock\fP:
+.INDENT 0.0
+.INDENT 3.5
+一个基于 \fIflock(2)\fP 的锁文件，用于创建或加入以 \fI/run/snaps/ns/$SNAP_NAME.mnt\fP\&. 表示的挂载命名空间\&.
+.UNINDENT
+.UNINDENT
+.sp
+\fI/run/snapd/ns/$SNAP_NAME.mnt\fP:
+.INDENT 0.0
+.INDENT 3.5
+该文件可以是：
+.INDENT 0.0
+.IP \(bu 2
+一个空文件，在挂载命名空间被保留之前或被卸载之后可能会看到它\&.
+.IP \(bu 2
+一个属于 \fInsfs\fP 文件系统的文件，表示某个 snap 的完整挂载命名空间\&. 该文件是从任意 snap 中的第一个进程 bind 挂载自 \fI/proc/self/ns/mnt\fP 的\&.
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.sp
+\fI/proc/self/mountinfo\fP:
+.INDENT 0.0
+.INDENT 3.5
+读取该文件以判断是否需要创建 \fI/run/snapd/ns/\fP 并把它转换为私有的 bind 挂载，如上文所述\&.
+.UNINDENT
+.UNINDENT
+.sp
+请注意，apparmor 配置文件位于 \fIsnap\-confine\fP 之外，直接加载进内核\&. 实际的 apparmor 配置文件由 \fIsnapd\fP 管理\&.
+.SH "缺陷报告"
+.sp
+请用 \%<https://\:bugs\:.launchpad\:.net/\:snapd/\:+filebug> 报告所有缺陷
+.SH "作者"
+zygmunt.krynicki@canonical.com
+.SH "版权"
+Canonical Ltd.
+.\" End of generated man page.
