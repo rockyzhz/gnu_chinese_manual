@@ -1,0 +1,159 @@
+'\" t
+.ll 140
+.\"     Title: blkdiscard
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: Chinese
+.\"
+.TH "BLKDISCARD" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+blkdiscard \- 丢弃设备上的扇区
+.SH "概述"
+.sp
+\fBblkdiscard\fP [选项] [\fB\-o\fP \fIoffset\fP] [\fB\-l\fP \fIlength\fP] \fIdevice\fP
+.SH "描述"
+.sp
+\fBblkdiscard\fP 用于丢弃设备上的扇区。
+这对固态硬盘（SSD）和精简配置的存储很有用。
+与 \fBfstrim\fP(8) 不同，此命令直接作用于块设备。
+.sp
+默认情况下，\fBblkdiscard\fP 会丢弃设备上的所有块。
+可以使用选项按范围或大小修改这一行为，详见下文。
+.sp
+\fIdevice\fP 参数是块设备的路径名。
+.sp
+\fB警告：设备上被丢弃区域内的所有数据都会丢失！\fP
+.sp
+自 util\-linux v2.41 起，\fBfdisk\fP 可以使用 \*(AqT\*(Aq
+命令丢弃分区和未分区区域上的扇区。
+此外，\fBsfdisk\fP 提供 \-\-discard\-free 选项，
+用于丢弃未分区区域。
+.SH "选项"
+.sp
+\fIoffset\fP 和 \fIlength\fP 参数之后可以带乘法后缀，
+例如 KiB（=1024）、MiB（=1024*1024），
+以及依此类推的 GiB、TiB、PiB、EiB、ZiB 和 YiB
+（"iB" 部分可以省略，例如 "K" 与 "KiB" 含义相同）；
+也可以使用 KB（=1000）、MB（=1000*1000），
+以及依此类推的 GB、TB、PB、EB、ZB 和 YB。
+.sp
+\fB\-f\fP, \fB\-\-force\fP
+.RS 4
+禁用所有检查。
+自 v2.36 起，默认以独占模式（\fBO_EXCL\fP）打开块设备，
+以避免与已挂载的文件系统或其它内核子系统发生冲突。
+\fB\-\-force\fP 选项会禁用独占访问模式。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-offset\fP \fIoffset\fP
+.RS 4
+开始丢弃的字节偏移量。
+给出的值必须与设备的扇区大小对齐。
+默认值为零。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-length\fP \fIlength\fP
+.RS 4
+要丢弃的字节数（从起点开始计算）。
+给出的值必须与设备的扇区大小对齐。
+如果指定的值越过设备末尾，
+\fBblkdiscard\fP 会在设备大小的边界处停止。
+默认值表示一直丢弃到设备末尾。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-step\fP \fIlength\fP
+.RS 4
+每轮迭代中丢弃的字节数。
+默认是用一次 ioctl 调用丢弃全部数据。
+.RE
+.sp
+\fB\-q\fP, \fB\-\-quiet\fP
+.RS 4
+不输出警告信息。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-secure\fP
+.RS 4
+执行安全丢弃。
+安全丢弃与常规丢弃的区别在于，
+垃圾回收可能生成的所有被丢弃块的副本也必须一并擦除。
+这需要设备提供支持。
+.RE
+.sp
+\fB\-z\fP, \fB\-\-zeroout\fP
+.RS 4
+用零填充代替丢弃。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+显示对齐之后的 \fIoffset\fP 和 \fIlength\fP 值。
+如果指定了 \fB\-\-step\fP 选项，
+则每秒打印一次丢弃进度。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "退出状态"
+.sp
+\fBblkdiscard\fP 有以下退出状态值：
+.sp
+\fB0\fP
+.RS 4
+成功
+.RE
+.sp
+\fB1\fP
+.RS 4
+失败；调用方式不正确、权限不足或任何其它常规错误
+.RE
+.sp
+\fB2\fP
+.RS 4
+失败；自 v2.39 起，表示设备不支持丢弃操作
+.RE
+.SH "作者"
+.sp
+.MTO "lczerner\(atredhat.com" "Lukas Czerner" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+\fBfstrim\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题跟踪器" "."
+.SH "可用性"
+.sp
+\fBblkdiscard\fP 命令属于 util\-linux 软件包，
+可以从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核归档" "." 下载。
