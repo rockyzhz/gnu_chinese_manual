@@ -125,6 +125,34 @@ def english_paragraphs(text):
     return blocks
 
 
+def dedupe_th(text):
+    """pod2man 原文头部整段照抄时会出现两个 .TH：顶部中文的 + 原文英文的。
+
+    保留中文那个，删掉英文 .TH 及其上方连续的 .\\" 注释行里的 .IX Title。
+    """
+    lines = text.split("\n")
+    idx = [i for i, l in enumerate(lines) if l.startswith(".TH")]
+    if len(idx) <= 1:
+        return text, False
+
+    def is_cn(i):
+        return '"9"' in lines[i] or " 9 " in lines[i]
+
+    keep = next((i for i in idx if is_cn(i)), idx[0])
+    drop = set()
+    for i in idx:
+        if i == keep:
+            continue
+        drop.add(i)
+        j = i - 1
+        while j >= 0 and lines[j].startswith('.\\"'):
+            if ".IX Title" in lines[j]:
+                drop.add(j)
+            j -= 1
+    out = [l for i, l in enumerate(lines) if i not in drop]
+    return "\n".join(out), True
+
+
 def check_th_line(cmd, text):
     """返回 (问题描述 or None, 修好的 TH 行 or None)。"""
     src = pick_src(cmd, text)
@@ -171,6 +199,15 @@ def check(path, fix=False):
 
     if not re.search(r"^\.ll\s", text, re.M):
         problems.append(("小", "缺 .ll 140"))
+
+    th_lines = [i for i, l in enumerate(text.split("\n"), 1)
+                if l.startswith(".TH")]
+    if len(th_lines) > 1:
+        problems.append(("小", f"重复 .TH（第 {'、'.join(map(str, th_lines))} 行）"))
+        if fix:
+            text, changed = dedupe_th(text)
+            if changed:
+                fixed_items.append("重复 .TH")
 
     if not re.search(r'^\.SH\s+(NAME|"名称"|名称|"NAME")', text, re.M):
         problems.append(("硬", "缺 NAME 段"))
