@@ -30,8 +30,8 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 本地克隆后也可以按分类或按命令挑着装：
 
 ```bash
-./install-user.sh                          # 默认只装最常用的 coreutils 类（111 个）
-./install-user.sh --all                    # 装全部（214 个）
+./install-user.sh                          # 默认只装最常用的 coreutils 类（147 个）
+./install-user.sh --all                    # 装全部（597 个）
 ./install-user.sh --category network,disk  # 按分类
 ./install-user.sh --only ls,grep,tar       # 按命令
 ./install.sh --all                         # 装到 /usr/local/share/man（需 root）
@@ -58,18 +58,23 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 现在有哪些
 
-**214 个命令**的中文手册，全部在 `zh/man9/` 下。
+<!-- stats:begin -->
 
-日常最常敲的那批基本齐了：文件和目录操作、文本处理、进程查看、用户管理、网络排查、
-压缩解压、磁盘挂载、终端复用，都能看到中文。
+**597 个命令**的中文手册，全部在 `zh/man9/` 下。
 
-按使用热度分，还缺的主要是这些（完整清单见下文「参与翻译」）：
+清单共 2296 个命令，已译 597，还剩 1699（26% 完成）。
 
-- **装软件**：`apt-get` `apt-cache` `dpkg-query` `snap`
-- **性能调试**：`strace` `perf` `iostat` `mpstat` `tcpdump` `ethtool` `tc`
-- **防火墙**：`ip6tables`
-- **磁盘高级操作**：`btrfs` `xfs_repair` `xfs_db` `hdparm` `cryptsetup`
-- **编辑器与分页**：`less` `vim` `nano` `jq` `tree`
+日常最常敲的那批基本齐了：文件和目录操作、文本处理、进程查看、用户管理、网络排查、压缩解压、磁盘挂载、终端复用，都能看到中文。
+
+按分类看，缺口最大的是这几类（完整清单见下文「参与翻译」）：
+
+- **磁盘分区与文件系统**（268 条里还缺 248）：`badblocks` `btrfs` `btrfs-balance` `btrfs-check` `btrfs-convert` `btrfs-device` `btrfs-filesystem` `btrfs-find-root` `btrfs-image` `btrfs-inspect-internal` 等
+- **eBPF 与内核跟踪**（183 条里还缺 183）：`argdist-bpfcc` `bashreadline-bpfcc` `bindsnoop-bpfcc` `biolatency-bpfcc` `biolatpcts-bpfcc` `biopattern-bpfcc` `biosnoop-bpfcc` `biotop-bpfcc` `bitesize-bpfcc` `bpflist-bpfcc` 等
+- **容器与虚拟化**（180 条里还缺 180）：`docker` `docker-attach` `docker-bake` `docker-build` `docker-builder` `docker-builder-build` `docker-builder-prune` `docker-checkpoint` `docker-checkpoint-create` `docker-checkpoint-ls` 等
+- **网络配置与诊断**（184 条里还缺 169）：`arpd` `bridge` `cloud-id` `cloud-init` `cloud-init-per` `ctstat` `dcb` `dcb-app` `dcb-apptrust` `dcb-buffer` 等
+- **服务、日志与 systemd**（153 条里还缺 143）：`30-systemd-environment-d-generator` `aa-enabled` `aa-exec` `aa-features-abi` `aa-load` `aa-remove-unknown` `aa-status` `aa-teardown` `apparmor_parser` `apparmor_status` 等
+
+<!-- stats:end -->
 
 ## 环境说明
 
@@ -84,7 +89,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 参与翻译
 
-还有 2085 个命令没翻。任务清单和翻译规范在 `agent` 分支：
+还有 1699 个命令没翻。任务清单和翻译规范在 `agent` 分支：
 
 ```bash
 git fetch origin agent && git checkout agent
