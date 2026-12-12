@@ -1,0 +1,828 @@
+.ll 140
+.TH "perf-trace" "9" "12/02/2026" "perf" "perf 手册"
+'\" t
+.\"     Title: perf-trace
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+.br
+perf-trace \- 受 strace 启发的工具
+.SH "概要"
+.sp
+.nf
+\fIperf trace\fR
+\fIperf trace record\fR
+.fi
+.SH "描述"
+.sp
+.br
+该命令显示与目标相关联的事件，最初是系统调用，
+.br
+但也可以是其它系统事件，例如缺页、任务生命周期事件、
+.br
+调度事件等\&.
+.sp
+.br
+除了像其它 perf 工具那样处理 perf\&.data 文件外，
+.br
+它还是一种实时模式工具\&. 可以使用 \fIperf 
+record\fR
+.br
+命令生成这些文件，但会话中必须包含 raw_syscalls
+.br
+事件（\-e \fIraw_syscalls:*\fR）\&. 或者，
+.br
+也可以用
+\fIperf trace record\fR 作为快捷方式，在把事件写入
+.br
+文件时自动包含 raw_syscalls 事件\&.
+.sp
+.br
+以下选项适用于 perf trace；perf trace record 
+.br
+的选项
+.br
+请参见 perf record 手册页\&.
+.SH "选项"
+.PP
+\-a, \-\-all\-cpus
+.RS 4
+从所有 CPU 进行系统范围的采集\&.
+.RE
+.PP
+\-e, \-\-expr, \-\-event
+.RS 4
+要显示的系统调用及其它 perf 事件（跟踪点、
+.br
+HW 缓存事件等）列表\&. 支持通配，例如：
+.br
+"epoll_*"、"\fBmsg\fR" 等\&. 完整的事件列表
+.br
+参见 \fIperf list\fR\&. 加前缀 ! 表示显示除
+.br
+所指定之外的所有系统调用\&. 可能需要对它
+.br
+加转义\&.
+.RE
+.PP
+\-\-filter=<filter>
+.RS 4
+事件过滤器\&. 该选项应跟在事件选择器（\-e）
+.br
+之后，后者用于选择跟踪点事件\&.
+.RE
+.PP
+\-D msecs, \-\-delay msecs
+.RS 4
+程序启动后等待 msecs 毫秒再开始测量\&.
+.br
+这有助于滤除程序的启动阶段，该阶段往往
+.br
+差别很大\&.
+.RE
+.PP
+\-o, \-\-output=
+.RS 4
+输出文件名\&.
+.RE
+.PP
+\-p, \-\-pid=
+.RS 4
+记录已有进程 ID（逗号分隔的列表）上的事件\&.
+.RE
+.PP
+\-t, \-\-tid=
+.RS 4
+记录已有线程 ID（逗号分隔的列表）上的事件\&.
+.RE
+.PP
+\-u, \-\-uid=
+.RS 4
+记录属于该 uid 的线程中的事件\&. 可给出
+.br
+用户名或用户号\&.
+.RE
+.PP
+\-G, \-\-cgroup
+.RS 4
+记录某个 cgroup 中各线程的事件\&.
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+在 /sys/fs/cgroup/perf_event 目录下查找要设置的
+.br
+cgroup，然后去掉 /sys/fs/cgroup/perf_event/ 
+.br
+这一
+.br
+部分，再试试：
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+会把所有 raw_syscalls:sys_{enter,exit}、pgfault、
+.br
+vfs_getname 等以及 sched:sched_switch 都设置到
+\*(AqA\*(Aq cgroup，而：
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+perf trace \-G A \-e sched:*switch
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+则只会把 sched:sched_switch 事件设置到
+\*(AqA\*(Aq cgroup，其它所有事件
+.br
+（raw_syscalls:sys_{enter,exit} 等）仍"没有"
+.br
+cgroup（留在根 cgroup 上、系统范围等等）\&.
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+perf trace \-e sched:*switch \-G A
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+多个 cgroup：
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+perf trace \-G A \-e sched:*switch \-G B
+.fi
+.if n \{\
+.RE
+\}
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+.br
+系统调用类事件归入 \*(AqA\*(Aq cgroup，
+.br
+sched:sched_switch 归入 \*(AqB\*(Aq cgroup\&.
+.fi
+.if n \{\
+.RE
+\}
+.RE
+.PP
+\-\-filter\-pids=
+.RS 4
+滤除这些 pid 以及 \fItrace\fR 自身的事件
+.br
+（逗号分隔的列表）\&.
+.RE
+.PP
+\-v, \-\-verbose
+.RS 4
+提高详细程度\&.
+.RE
+.PP
+\-\-no\-inherit
+.RS 4
+子任务不继承计数器\&.
+.RE
+.PP
+\-m, \-\-mmap\-pages=
+.RS 4
+mmap 数据页的数量（必须是 2 的幂），或者
+.br
+带单位字符 \- B/K/M/G\&. 的字节大小规格\&.
+.br
+该大小向上取整到最接近的 2 的幂的页值\&.
+.RE
+.PP
+\-C, \-\-cpu
+.RS 4
+只在给出的 CPU 列表上采集样本\&. 多个 CPU
+.br
+可用不带空格的逗号分隔列表给出：0,1\&.
+.br
+CPU 范围用 \- 指定：0\-2\&. 在每线程模式且
+.br
+继承模式开启时（默认），仅当线程运行在指定
+.br
+的 CPU 上时才捕获事件\&. 默认监控所有 CPU\&.
+.RE
+.PP
+\-\-duration
+.RS 4
+只显示持续时间大于 N\&.M ms 的事件\&.
+.RE
+.PP
+\-\-sched
+.RS 4
+累计线程运行时间，并在会话结束时给出汇总\&.
+.RE
+.PP
+\-\-failure
+.RS 4
+只显示失败的系统调用，即返回值小于 0 的调用\&.
+.RE
+.PP
+\-i, \-\-input
+.RS 4
+处理来自给定 perf 数据文件的事件\&.
+.RE
+.PP
+\-T, \-\-time
+.RS 4
+打印完整时间戳，而不是相对于第一个样本的时间\&.
+.RE
+.PP
+\-\-comm
+.RS 4
+在进程 ID 旁边显示进程的 COMM，默认启用，
+.br
+可用 \-\-no\-comm 禁用。
+.RE
+.PP
+\-s, \-\-summary
+.RS 4
+只按线程显示系统调用的摘要，含最小、最大和
+.br
+平均耗时（以毫秒计）以及相对标准差。
+.RE
+.PP
+\-S, \-\-with\-summary
+.RS 4
+显示所有系统调用，随后按线程给出摘要，含最小、
+.br
+最大和平均耗时（以毫秒计）以及相对标准差。
+.RE
+.PP
+\-\-errno\-summary
+.RS 4
+与 \-s 或 \-S 一起使用，用于显示各系统调用所
+.br
+遇到的 errno 的统计信息；只使用该选项时会触发
+\-\-summary。
+.RE
+.PP
+\-\-summary\-mode=mode
+.RS 4
+与 \-s 或 \-S 一起使用，用于选择摘要的显示方式。
+.br
+默认按线程显示系统调用摘要。可取值为：thread、
+total、cgroup。
+.RE
+.PP
+\-\-tool_stats
+.RS 4
+显示工具统计信息，例如通过挂钩 open 系统调用的
+.br
+返回值 + vfs_getname，或通过读取 /proc/pid/fd 
+.br
+等
+.br
+方式发现 fd\(->pathname 的次数。
+.RE
+.PP
+\-f, \-\-force
+.RS 4
+不要抱怨，直接去做。
+.RE
+.PP
+\-F=[all|min|maj], \-\-pf=[all|min|maj]
+.RS 4
+跟踪缺页。可选指定只跟踪轻微缺页、严重缺页还是
+.br
+全部缺页。默认值为 maj。
+.RE
+.PP
+\-\-syscalls
+.RS 4
+跟踪系统调用。该选项默认启用，可用
+\-\-no\-syscalls 禁用。
+.RE
+.PP
+\-\-call\-graph [mode,type,min[,limit],order[,key][,branch]]
+.RS 4
+设置并启用调用图（栈链／回溯）记录。详见
+.br
+perf\-record 和 perf\-report 手册页中的
+\-\-call\-graph
+.br
+一节。对
+\fIperf trace\fR
+.br
+而言最有用的是
+\fIdwarf\fR
+.br
+和
+\fIlbr\fR，在可用时请尝试：
+\fIperf trace \-\-call\-graph dwarf\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+使用该选项时，对 root 用户会依据内核的
+.br
+perf_event_mlock_kb sysctl，将 \-\-mmap\-pages 
+.br
+的值
+.br
+提高到非 root 用户最大值的 4 倍。仅当用户未指定
+\-\-mmap\-pages 值时才这样做。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-kernel\-syscall\-graph
+.RS 4
+在系统调用退出路径上显示内核调用链。
+.RE
+.PP
+\-\-max\-events=N
+.RS 4
+处理完 N 个事件后停止。注意，类 strace 事件只在
+.br
+退出时或系统调用被中断时才会被考虑，也就是说在
+.br
+这些情况下该选项等同于打印的行数。
+.RE
+.PP
+\-\-switch\-on EVENT_NAME
+.RS 4
+只在找到该事件之后才考虑其后的事件。
+.RE
+.PP
+\-\-switch\-off EVENT_NAME
+.RS 4
+找到该事件之后就不再考虑其后的事件。
+.RE
+.PP
+\-\-show\-on\-off\-events
+.RS 4
+同时显示 \-\-switch\-on/off 事件。
+.RE
+.PP
+\-\-max\-stack
+.RS 4
+设置解析调用链时的栈深度上限，超出指定深度的部分
+.br
+将被忽略。注意，此时只涉及输出展示部分，内核本身
+.br
+并不限制；调用链的开销需通过 \-\-call\-graph 
+dwarf
+.br
+中的调节项来设置。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+在编译时内置了 DWARF 展开功能的系统上，当命令行上
+.br
+没有 \-\-call\-graph 时，等价于
+\*(Aq\-\-call\-graph dwarf\*(Aq。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+默认值：实时会话（不带 \-\-input/\-i）时为
+.br
+/proc/sys/kernel/perf_event_max_stack（若存在）
+，
+.br
+否则为 127。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-min\-stack
+.RS 4
+设置解析调用链时的栈深度下限，低于指定深度的部分
+.br
+将被忽略。默认禁用。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+在编译时内置了 DWARF 展开功能的系统上，当命令行上
+.br
+没有 \-\-call\-graph 时，等价于
+\*(Aq\-\-call\-graph dwarf\*(Aq。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-\-print\-sample
+.RS 4
+为便于调试，打印 raw_syscalls:sys_{enter,exit} 
+.br
+跟踪点的
+.br
+PERF_RECORD_SAMPLE PERF_SAMPLE_ 信息。
+.RE
+.PP
+\-\-proc\-map\-timeout
+.RS 4
+处理已存在的线程 /proc/XXX/mmap 时，由于文件可能很
+.br
+大，可能耗时很长。这种情况下需要设置超时。
+.br
+本选项
+.br
+设置超时上限。默认值为 500 毫秒。
+.RE
+.PP
+\-\-sort\-events
+.RS 4
+对成批的事件进行排序；当发现可能出现乱序事件时使用，
+.br
+例如线程在处理系统调用期间被迁移到另一个 CPU 
+.br
+时。
+.RE
+.PP
+\-\-libtraceevent_print
+.RS 4
+使用 libtraceevent 打印跟踪点参数。默认情况下
+\fIperf trace\fR
+.br
+使用与类 strace 的进入+退出行相同的美化器来增强
+.br
+跟踪点参数。
+.RE
+.PP
+\-\-force\-btf
+.RS 4
+使用 btf_dump 美化打印系统调用参数数据，而不是使用
+.br
+手工编写的美化打印器。该选项用于测试 perf 
+.br
+trace 中的
+.br
+BTF 集成。基于 btf_dump 的美化打印是手工美化打印器的
+.br
+后备方案，因为后者对整数标志和结构体指针美化得更好。
+.RE
+.PP
+\-\-bpf\-summary
+.RS 4
+在 BPF 中收集系统调用统计信息。仅适用于实时模式，
+.br
+与不需要参数信息的 \-s/\-\-summary 选项配合良好。
+.RE
+.PP
+\-\-max\-summary=N
+.RS 4
+摘要模式下的最大行数。注意，该限制针对每个条目
+.br
+（线程或 cgroup）。
+.RE
+.SH "缺页"
+.sp
+.br
+在跟踪缺页事件时，跟踪输出的格式如下：
+.sp
+<min|maj>fault [<ip\&.symbol>+<ip\&.offset>] \(rA <\m[blue]\fBaddr\&.dso@addr\&.offset\fR\m[]\&\s-2\u[1]\d\s+2> (<map type><addr level>)\&.
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+.br
+min/maj 表示该缺页事件是次要缺页还是主要缺页；
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+.br
+ip\&.symbol 显示指令指针（引发缺页的代码）
+.br
+对应的符号；
+.br
+若没有可用的调试符号，perf trace 会打印原始的 
+IP；
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+.br
+addr\&.dso 显示发生缺页的地址所属的 DSO；
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+.br
+map type 的取值或者为
+\fId\fR
+.br
+（表示不可执行的映射），或者为
+\fIx\fR
+.br
+（表示可执行的映射）；
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+.br
+addr level 的取值或者为
+\fIk\fR
+.br
+（表示内核 dso），或者为
+\fI\&.\fR
+.br
+（表示用户态 dso\&.）。
+.RE
+.sp
+.br
+为了解析符号，你可能需要安装调试符号\&.
+.sp
+.br
+请注意，目前 duration 始终为 0，并不能反映缺页处理所花的实际时间！
+.sp
+.br
+指定 \-\-verbose 时，perf trace 会尝试以 \m[blue]\fBdso@symbol\fR\m[]\&\s-2\u[2]\d\s+2+offset\&. 
+.br
+的形式，打印 IP 与缺页地址的所有可用信息。
+.SH "示例"
+.sp
+.br
+只跟踪主要缺页：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ perf trace \-\-no\-syscalls \-F
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.br
+跟踪系统调用以及主要缺页和次要缺页：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ perf trace \-F all
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+1416\&.547 ( 0\&.000 ms): python/20235 majfault [CRYPTO_push_info_+0x0] => /lib/x86_64\-linux\-gnu/libcrypto\&.so\&.1\&.0\&.0@0x61be0 (x\&.)
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+.br
+如你所见，python 进程中发生了一次主要缺页，
+.br
+它来自
+.br
+CRYPTO_push_info_ 例程，该例程在 libcrypto\&.so\&. 
+.br
+内部的某处引发了缺页。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.br
+跟踪前 4 个 open、openat 或 open_by_handle_at 
+.br
+系统调用
+.br
+（未来可能会有更多系统调用匹配到这里）：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ perf trace \-e open* \-\-max\-events 4
+[root@jouet perf]# trace \-e open* \-\-max\-events 4
+2272\&.992 ( 0\&.037 ms): gnome\-shell/1370 openat(dfd: CWD, filename: /proc/self/stat) = 31
+2277\&.481 ( 0\&.139 ms): gnome\-shell/3039 openat(dfd: CWD, filename: /proc/self/stat) = 65
+3026\&.398 ( 0\&.076 ms): gnome\-shell/3039 openat(dfd: CWD, filename: /proc/self/stat) = 65
+4294\&.665 ( 0\&.015 ms): sed/15879 openat(dfd: CWD, filename: /etc/ld\&.so\&.cache, flags: CLOEXEC) = 3
+$
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.br
+追踪运行某个工作负载时发生的第一次次要缺页故障：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# perf trace \-F min \-\-max\-stack=7 \-\-max\-events 1 sleep 1
+   0\&.000 ( 0\&.000 ms): sleep/18006 minfault [__clear_user+0x1a] => 0x5626efa56080 (?k)
+                                     __clear_user ([kernel\&.kallsyms])
+                                     load_elf_binary ([kernel\&.kallsyms])
+                                     search_binary_handler ([kernel\&.kallsyms])
+                                     __do_execve_file\&.isra\&.33 ([kernel\&.kallsyms])
+                                     __x64_sys_execve ([kernel\&.kallsyms])
+                                     do_syscall_64 ([kernel\&.kallsyms])
+                                     entry_SYSCALL_64 ([kernel\&.kallsyms])
+#
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.br
+追踪接下来在第一个 CPU 上发生的次要缺页故障：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# perf trace \-F min \-\-call\-graph=dwarf \-\-max\-events 1 \-\-cpu 0
+   0\&.000 ( 0\&.000 ms): Web Content/17136 minfault [js::gc::Chunk::fetchNextDecommittedArena+0x4b] => 0x7fbe6181b000 (?\&.)
+                                     js::gc::FreeSpan::initAsEmpty (inlined)
+                                     js::gc::Arena::setAsNotAllocated (inlined)
+                                     js::gc::Chunk::fetchNextDecommittedArena (/usr/lib64/firefox/libxul\&.so)
+                                     js::gc::Chunk::allocateArena (/usr/lib64/firefox/libxul\&.so)
+                                     js::gc::GCRuntime::allocateArena (/usr/lib64/firefox/libxul\&.so)
+                                     js::gc::ArenaLists::allocateFromArena (/usr/lib64/firefox/libxul\&.so)
+                                     js::gc::GCRuntime::tryNewTenuredThing<JSString, (js::AllowGC)1> (inlined)
+                                     js::AllocateString<JSString, (js::AllowGC)1> (/usr/lib64/firefox/libxul\&.so)
+                                     js::Allocate<JSThinInlineString, (js::AllowGC)1> (inlined)
+                                     JSThinInlineString::new_<(js::AllowGC)1> (inlined)
+                                     AllocateInlineString<(js::AllowGC)1, unsigned char> (inlined)
+                                     js::ConcatStrings<(js::AllowGC)1> (/usr/lib64/firefox/libxul\&.so)
+                                     [0x18b26e6bc2bd] (/tmp/perf\-17136\&.map)
+#
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.br
+追踪接下来的两个 sched:sched_switch 事件、四个
+.br
+block:*_plug 事件、接下来一个 block:*_unplug 
+.br
+事件，
+.br
+以及接下来三个 net:*dev_queue 事件，最后一个事件
+.br
+附带最多 16 条目的回溯，范围为整个系统：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# perf trace \-e sched:*switch/nr=2/,block:*_plug/nr=4/,block:*_unplug/nr=1/,net:*dev_queue/nr=3,max\-stack=16/
+   0\&.000 :0/0 sched:sched_switch:swapper/2:0 [120] S ==> rcu_sched:10 [120]
+   0\&.015 rcu_sched/10 sched:sched_switch:rcu_sched:10 [120] R ==> swapper/2:0 [120]
+ 254\&.198 irq/50\-iwlwifi/680 net:net_dev_queue:dev=wlp3s0 skbaddr=0xffff93498051f600 len=66
+                                     __dev_queue_xmit ([kernel\&.kallsyms])
+ 273\&.977 :0/0 net:net_dev_queue:dev=wlp3s0 skbaddr=0xffff93498051f600 len=78
+                                     __dev_queue_xmit ([kernel\&.kallsyms])
+ 274\&.007 :0/0 net:net_dev_queue:dev=wlp3s0 skbaddr=0xffff93498051ff00 len=78
+                                     __dev_queue_xmit ([kernel\&.kallsyms])
+2930\&.140 kworker/u16:58/2722 block:block_plug:[kworker/u16:58]
+2930\&.162 kworker/u16:58/2722 block:block_unplug:[kworker/u16:58] 1
+4466\&.094 jbd2/dm\-2\-8/748 block:block_plug:[jbd2/dm\-2\-8]
+8050\&.123 kworker/u16:30/2694 block:block_plug:[kworker/u16:30]
+8050\&.271 kworker/u16:30/2694 block:block_plug:[kworker/u16:30]
+#
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.sp
+\fBperf-record\fR(1), \fBperf-script\fR(1)
+.SH "备注"
+.IP " 1." 4
+addr.dso@addr.offset
+.RS 4
+\%mailto:addr.dso@addr.offset
+.RE
+.IP " 2." 4
+dso@symbol
+.RS 4
+\%mailto:dso@symbol
+.RE
