@@ -1,0 +1,135 @@
+'\" t
+.\"     Title: apt-transport-https
+.\"    Author: APT team
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 04\ \&January\ \&2026
+.\"    Manual: APT
+.\"    Source: APT 3.2.2
+.\"  Language: English
+.\"
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.TH "APT\-TRANSPORT\-HTTP" 9 "04\ \&January\ \&2026" "APT 3.2.2" "APT 套件"
+.SH "名称"
+apt-transport-https \- 通过 HTTP 安全协议（HTTPS）下载所用的 APT 传输方式
+.SH "描述"
+.PP
+本 APT 传输方式允许使用经由 HTTP 安全协议（HTTPS）访问的仓库，该协议也称为 TLS 之上的 HTTP\&. 自 apt 1\&.5 起默认可用，在此之前则以软件包
+apt\-transport\-https\&. 的形式提供。请注意，传输方式绝不会被用户直接调用，而是由 APT 工具根据用户配置加以使用\&.
+.PP
+HTTP 本身是一种未加密的传输协议（参见
+\fBapt-transport-http\fR(1)），正如其后缀的 S 所表明的，它被包裹在一个称为传输层安全（TLS）的加密层之中，从而提供端到端加密\&. 能力足够强的攻击者仍可观察到通信的双方，对加密通信的深入分析也可能暴露出重要细节\&. 可用的其它传输方式概览见
+\fBsources.list\fR(5)\&.
+.SH "选项"
+.PP
+HTTPS 协议基于 HTTP 协议，因此
+\fBapt-transport-http\fR(1)
+所支持的全部选项也可通过
+Acquire::https
+使用，并默认取
+Acquire::http\&. 中所规定的相同值。本手册页只记录
+\fIhttps 所独有\fR\&. 的选项。
+.SS "服务器证书"
+.PP
+默认情况下，系统所信任的全部证书（参见
+ca\-certificates
+软件包）都用于验证服务器证书\&. 可以通过
+Acquire::https::CAInfo
+选项及其针对具体主机的变体
+Acquire::https::\fIhost\fR::CAInfo\&. 配置其它证书颁发机构（CA）。CAInfo 选项指定一个由 CA 证书（PEM 格式）拼接而成的文件，构成 APT 用于验证从你的自签名根证书出发的那条路径的证书链\&. 如果远程服务器在交换过程中提供了整条证书链，该文件只需包含根证书\&. 否则需要提供整条证书链\&. 如果你需要支持多个颁发机构，唯一的办法就是把全部内容拼接起来\&.
+.PP
+可以通过选项
+Acquire::https::CRLFile
+和
+Acquire::https::\fIhost\fR::CRLFile\&. 配置自定义的证书吊销列表（CRL）。与上一个选项一样，需要指定一个 PEM 格式的文件\&.
+.SS "关闭安全机制"
+.PP
+在服务器认证过程中，若证书验证因某种原因失败（已过期、已被吊销、中间人攻击等\&.），连接将失败\&. 在所有情况下这显然都是你所要的结果，也正是选项
+Acquire::https::Verify\-Peer
+及其针对具体主机的变体所默认提供的（true）\&. 如果你
+\fI确切地\fR
+知道自己在做什么，把该选项设为 "false" 可让你跳过对等端证书的验证并使交换得以成功\&. 再次强调，此选项仅供调试或测试之用，因为它取消了一使用 HTTPS 所带来的全部安全保护\&.
+.PP
+同理，选项
+Acquire::https::Verify\-Host
+及其针对具体主机的变体可用于停用某项安全特性：服务器提供的证书中含有服务器的身份标识，该标识应与访问它时所用的 DNS 名称相符\&. 默认情况下，按照 RFC 2818 的要求，会用镜像站名称与证书中查到的身份标识作比较\&. 这一默认行为是安全的，不应更改；但如果你知道自己所用服务器的 DNS 名称与其证书中的身份标识并不相符，可以把该选项设为 "false"，从而不进行该比较\&.
+.SS "客户端认证"
+.PP
+除支持基于密码的认证（参见
+\fBapt_auth.conf\fR(5)）之外，HTTPS 还支持通过
+Acquire::https::SSLCert
+和
+Acquire::https::SSLKey\&. 进行基于客户端证书的认证。二者应分别设为 X\&.509 客户端证书的文件名及其对应的（未加密的）私钥文件名，二者均为 PEM 格式\&. 实践中强烈建议使用这两个选项针对具体主机的变体\&.
+.SH "示例"
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+Acquire::https {
+	Proxy::example\&.org "DIRECT";
+	Proxy "socks5h://apt:pass@127\&.0\&.0\&.1:9050";
+	Proxy\-Auto\-Detect "/usr/local/bin/apt\-https\-proxy\-auto\-detect";
+	No\-Cache "true";
+	Max\-Age "3600";
+	No\-Store "true";
+	Timeout "10";
+	Dl\-Limit "42";
+	Pipeline\-Depth "0";
+	AllowRedirect "false";
+	User\-Agent "My APT\-HTTPS";
+	SendAccept "false";
+
+	CAInfo "/path/to/ca/certs\&.pem";
+	CRLFile "/path/to/all/crl\&.pem";
+	Verify\-Peer "true";
+	Verify\-Host::broken\&.example\&.org "false";
+	SSLCert::example\&.org "/path/to/client/cert\&.pem";
+	SSLKey::example\&.org "/path/to/client/key\&.pem"
+};
+.fi
+.if n \{\
+.RE
+\}
+.SH "相关命令"
+.PP
+\fBapt-transport-http\fR(1)
+\fBapt.conf\fR(5)
+\fBapt_auth.conf\fR(5)
+\fBsources.list\fR(5)
+.SH "缺陷报告"
+.PP
+\m[blue]\fBAPT 缺陷页面\fR\m[]\&s-2\u[1]\d\s+2\&. 如果你想报告 APT 中的缺陷，请参见
+/usr/share/doc/debian/bug\-reporting\&.txt
+或
+\fBreportbug\fR(1)
+命令\&.
+.SH "作者"
+.PP
+\fBAPT 团队\fR
+.RS 4
+.RE
+.SH "注记"
+.IP " 1." 4
+APT 缺陷页面
+.RS 4
+\%https://bugs.debian.org/src:apt
+.RE
