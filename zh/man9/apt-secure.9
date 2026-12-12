@@ -1,0 +1,489 @@
+.ll 140
+.TH "apt-secure" "9" "23\ \&November\ \&2024" "APT 3.2.2" "APT"
+'\" t
+.\"     Title: apt-secure
+.\"    Author: Jason Gunthorpe
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 23\ \&November\ \&2024
+.\"    Manual: APT
+.\"    Source: APT 3.2.2
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+.br
+apt-secure \- APT 的归档认证支持
+.SH "描述"
+.PP
+从 0\&.6 版本开始，
+\fBAPT\fR
+.br
+中包含了对所有仓库的 Release 文件做签名校验的代码\&.
+.br
+这可以确保归档中的软件包等数据不会被
+.br
+那些没有 Release 文件签名密钥的人篡改\&.
+.br
+从 1\&.1 版本开始，
+\fBAPT\fR
+.br
+要求仓库提供近期的认证信息，才能不受阻碍地使用该仓库\&.
+.br
+自 1\&.5 版本起，APT 在继续应用来自该仓库的更新之前，
+.br
+需要确认 Release 文件中关于仓库的信息发生了变化\&.
+.PP
+注意：所有基于 APT 的软件包管理前端，例如
+\fBapt-get\fR(8)、
+\fBaptitude\fR(8)
+.br
+和
+\fBsynaptic\fR(8)
+.br
+都支持这一认证特性，因此本手册页仅为简便起见
+.br
+统一用
+APT
+.br
+指代它们\&.
+.SH "用户配置"
+.PP
+密钥通常应当包含在相应的
+\&.sources
+.br
+文件中，方式是把 ASCII armored 密钥内嵌到
+Signed\-By
+.br
+选项里\&.为此，把空行替换为一个点，
+.br
+然后把所有行缩进两个空格\&.更多信息请参见
+\fBsources.list\fR(5)\&.
+.PP
+另外，密钥也可以放在
+/etc/apt/keyrings
+.br
+目录中（用于本地密钥），
+.br
+或放在
+/usr/share/keyrings
+.br
+目录中（用于由软件包管理的密钥），
+.br
+然后在
+\&.sources
+.br
+文件中通过
+Signed\-By: /etc/apt/keyrings/example\-archive\-keyring\&.asc
+.br
+选项引用，或在传统的
+\&.list
+.br
+格式中使用
+deb [signed\-by=/etc/apt/keyrings/example\-archive\-keyring\&.asc] \&.\&.\&.
+\&.这种方式对于 2\&.4 之前不支持内嵌密钥的 APT 版本可能有用\&.
+.br
+ASCII armored 密钥必须使用
+\&.asc
+.br
+扩展名，非 armored 密钥必须使用
+\&.gpg
+.br
+扩展名\&.
+.PP
+要生成适合在 APT 中使用的密钥，需要使用 GnuPG，
+.br
+即执行
+\fBgpg \-\-export\-options export\-minimal [\-\-armor] \-\-export\fR
+.br
+命令\&.早期使用
+\fB\-\-keyring file \-\-import\fR
+.br
+的方案在较新的 GnuPG 版本中已不再适用，
+.br
+因为它们改用了新的内部格式（"GPG keybox database"）
+\&.
+.PP
+注意，默认安装中已经包含了从默认仓库安全获取软件包所需的
+.br
+全部密钥，因此只有在添加第三方仓库时才需要管理密钥\&.
+\fBextrepo\fR
+.br
+软件包可以用来轻松管理多个外部仓库\&.
+.SH "未签名的仓库"
+.PP
+如果某个归档的 Release 文件未签名，或者根本没有 
+.br
+Release 文件，
+.br
+那么当前的 APT 版本在
+\fBupdate\fR
+.br
+操作中默认会拒绝从它们下载数据\&.
+.br
+即使强制下载，前端例如
+\fBapt-get\fR(8)
+.br
+也会在安装请求中包含来自此类未认证归档的软件包时
+.br
+要求明确确认\&.
+.PP
+可以通过把配置选项
+\fBAcquire::AllowInsecureRepositories\fR
+.br
+设置为
+true
+.br
+来强制所有 APT 客户端只给出警告\&.
+.br
+也可以通过
+\fBsources.list\fR(5)
+.br
+选项
+allow\-insecure=yes
+.br
+单独允许某些仓库处于不安全状态\&.
+.br
+请注意，强烈不建议使用不安全的仓库，
+.br
+而所有强制 APT 继续支持这类仓库的选项最终都会被移除\&.
+.br
+用户还可以使用
+\fBTrusted\fR
+.br
+选项来关闭这些警告，
+.br
+但一定要理解
+\fBsources.list\fR(5)
+.br
+中详述的影响\&.
+.PP
+一个先前已被认证、但在某次
+\fBupdate\fR
+.br
+操作中会失去这一状态的仓库，
+.br
+会在所有 APT 客户端中引发错误，
+.br
+无论是否设置了允许或禁止使用不安全仓库的选项\&.
+.br
+可以通过额外把
+\fBAcquire::AllowDowngradeToInsecureRepositories\fR
+.br
+设置为
+true
+.br
+来消除该错误，
+.br
+或对单个仓库使用
+\fBsources.list\fR(5)
+.br
+选项
+allow\-downgrade\-to\-insecure=yes\&.
+.SH "已签名的仓库"
+.PP
+从 APT 归档到最终用户的信任链由若干步骤构成\&.
+\fBapt\-secure\fR
+.br
+是这条链上的最后一步\&.
+.br
+信任一个归档并不意味着你信任其中的软件包不含恶意代码，
+.br
+而是意味着你信任该归档的维护者\&.
+.br
+确保归档完整性不被破坏，是归档维护者的责任\&.
+.PP
+apt\-secure 不在软件包级别审查签名\&.
+.br
+如果你需要这方面的工具，应当看看
+\fBdebsig\-verify\fR
+.br
+和
+\fBdebsign\fR
+.br
+（分别由 debsig\-verify 和 devscripts 软件包提供）
+\&.
+.PP
+Debian 中的信任链起始于（例如）维护者把新软件包或软件包的新版本
+.br
+上传到 Debian 归档\&.要使这次上传生效，
+.br
+必须用 Debian 软件包维护者密钥环之一（可在 
+.br
+debian\-keyring 软件包中获得）
+.br
+中包含的密钥进行签名\&.
+.br
+维护者的密钥会按照预先确立的流程由其他维护者签名，
+.br
+以确保密钥持有者的身份\&.
+.br
+所有基于 Debian 的发行版都有类似的流程\&.
+.PP
+上传的软件包一经校验并纳入归档，维护者签名会被剥离，
+.br
+同时计算软件包的校验和并写入 Packages 文件\&.
+.br
+随后所有 Packages 文件的校验和被计算出来并写入 
+.br
+Release 文件\&.
+.br
+Release 文件再由本次 Ubuntu 发行版的归档密钥签名，
+.br
+并与软件包及 Packages 文件一起分发到 Ubuntu 
+.br
+镜像站\&.
+.br
+这些密钥位于
+ubuntu\-keyring
+.br
+软件包所提供的 Ubuntu 归档密钥环中\&.
+.PP
+最终用户可以自行校验 Release 文件的签名，
+.br
+从中提取软件包的校验和，
+.br
+再与自己手动下载的软件包校验和做比较
+.br
+——或者干脆依赖 APT 自动完成这些工作\&.
+.PP
+请注意，这与逐个软件包检查签名是不同的\&.
+.br
+它旨在防范两种可能的攻击：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+.br
+网络 "man in the middle" 攻击\&.没有签名校验，
+.br
+恶意实体可以介入软件包的下载过程，
+.br
+或通过控制网络设备（路由器、交换机等\&.），
+.br
+或通过把流量重定向到恶意服务器（借助 ARP 或 
+.br
+DNS 欺骗攻击），
+.br
+来提供恶意软件\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+.br
+镜像站被攻破\&.没有签名校验，
+.br
+恶意实体可以攻陷镜像主机并修改其中的文件，
+.br
+从而把恶意软件传播给所有从该主机下载软件包的用户\&.
+.RE
+.PP
+不过，它并不能防御主服务器本身被攻破（即对软件包进行签名的那台服务器）
+，
+.br
+也不能防御用于签名 Release 文件的密钥被攻破\&.
+.br
+无论如何，这一机制可以与逐软件包的签名相互补充\&.
+.SH "信息变更"
+.PP
+Release 文件除包含仓库中各文件的校验和外，
+.br
+还包含关于该仓库的一般信息，
+.br
+例如发行版的来源、代号或版本号\&.
+.PP
+这些信息会显示在多处地方，
+.br
+因此仓库所有者应始终确保其正确性\&.
+.br
+此外，用户配置例如
+\fBapt_preferences\fR(5)
+.br
+可能依赖并利用这些信息\&.
+.br
+因此自 1\&.5 版本起，用户必须明确确认变更，
+.br
+以表明用户已为仓库中发行的新的大版本（例如由代号所指明的大版本）
+.br
+做好了充分准备\&.
+.SH "仓库配置"
+.PP
+如果你要在自己维护的归档中提供归档签名，必须做到：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fI创建一个顶层 Release 文件\fR（如果它还不存在）\&.
+.br
+可以运行
+\fBapt\-ftparchive release\fR
+.br
+来实现（该命令由 apt\-utils 提供）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fI对它进行签名\fR\&.可以运行
+\fBgpg \-\-clearsign \-o InRelease Release\fR
+.br
+以及
+\fBgpg \-abs \-o Release\&.gpg Release\fR
+.br
+来实现\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fI发布密钥指纹\fR，这样你的用户就知道
+.br
+为了认证归档中的文件需要导入哪个密钥\&.
+.br
+最好把你的密钥放进单独的密钥环软件包中，
+.br
+就像 Ubuntu 用
+ubuntu\-keyring
+.br
+所做的那样，
+.br
+以便日后能够自动分发更新和密钥轮换\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fI提供如何添加你的归档和密钥的说明\fR\&.
+.br
+如果你的用户不能安全地获取你的密钥，
+.br
+那么上面描述的信任链就被破坏了\&.
+.br
+如何帮助用户添加你的密钥，取决于你的归档和目标用户群体，
+.br
+从把你的密钥环软件包收入用户已经配置好的另一个归档
+.br
+（例如其发行版的默认仓库），
+.br
+到利用信任网络（web of trust）\&.
+.RE
+.PP
+每当归档的内容发生变化（新增或删除软件包）时，
+.br
+归档维护者都必须遵循上面列出的前两个步骤\&.
+.SH "相关命令"
+.PP
+\fBapt.conf\fR(5),
+\fBapt-get\fR(8),
+\fBsources.list\fR(5),
+\fBapt-ftparchive\fR(1),
+\fBdebsign\fR(1),
+\fBdebsig-verify\fR(1),
+\fBgpg\fR(1)
+.PP
+若想了解更多背景信息，可以阅读
+.br
+《Securing Debian Manual》的
+\m[blue]\fBDebian Security Infrastructure\fR\m[]\&\s-2\u[1]\d\s+2
+.br
+一章（该手册也可在 harden\-doc 软件包中获得）
+，
+.br
+以及 V\&. Alex Brennen 所著的
+\m[blue]\fBStrong Distribution HOWTO\fR\m[]\&\s-2\u[2]\d\s+2\&.
+.SH "错误"
+.PP
+\m[blue]\fBAPT bug page\fR\m[]\&\s-2\u[3]\d\s+2\&.
+.br
+如果你想报告 APT 中的错误，请参见
+/usr/share/doc/debian/bug\-reporting\&.txt
+.br
+或
+\fBreportbug\fR(1)
+.br
+命令\&.
+.SH "作者"
+.PP
+APT 由 APT 团队
+<apt@packages\&.debian\&.org>
+.br
+编写\&.
+.SH "手册页作者"
+.PP
+本手册页基于 Javier Fernández\-Sanguino Peña、
+Isaac Jones、Colin Walters、Florian Weimer 
+.br
+和 Michael Vogt 的工作\&.
+.SH "致谢作者"
+.PP
+\fBJason Gunthorpe\fR
+.RS 4
+.RE
+.PP
+\fBAPT 团队\fR
+.RS 4
+.RE
+.SH "备注"
+.IP " 1." 4
+Debian Security Infrastructure
+.RS 4
+\%https://www.debian.org/doc/manuals/securing-debian-manual/ch07
+.RE
+.IP " 2." 4
+Strong Distribution HOWTO
+.RS 4
+\%http://www.cryptnet.net/fdp/crypto/strong_distro.html
+.RE
+.IP " 3." 4
+APT bug page
+.RS 4
+\%https://bugs.debian.org/src:apt
+.RE

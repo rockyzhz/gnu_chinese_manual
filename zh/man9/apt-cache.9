@@ -1,0 +1,973 @@
+.ll 140
+.TH "apt-cache" "9" "14\ \&March\ \&2024" "APT 3.2.2" "APT"
+'\" t
+.\"     Title: apt-cache
+.\"    Author: Jason Gunthorpe
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 14\ \&March\ \&2024
+.\"    Manual: APT
+.\"    Source: APT 3.2.2
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+.br
+apt-cache \- 查询 APT 缓存
+.SH "概要"
+.HP \w'\fBapt\-cache\fR\ 'u
+\fBapt\-cache\fR [\fB\-agipns\fR] [\fB\-o=\fR\fB\fIconfig_string\fR\fR] [\fB\-c=\fR\fB\fIconfig_file\fR\fR] {gencaches | showpkg\ \fIpkg\fR...  | showsrc\ \fIpkg\fR...  | stats | dump | dumpavail | unmet | search\ \fIregex\fR...  | show\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | depends\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | rdepends\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | pkgnames\ [\fIprefix\fR]  | dotty\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | xvcg\ \fIpkg\fR\ [{=\fIpkg_version_number\fR\ |\ /\fItarget_release\fR}]...  | policy\ [\fIpkg\fR...]  | madison\ \fIpkg\fR...  | {\-v\ |\ \-\-version} | {\-h\ |\ \-\-help}}
+.SH "描述"
+.PP
+\fBapt\-cache\fR
+.br
+对 APT\*(Aqs 软件包缓存\&. 执行多种操作\&.
+\fBapt\-cache\fR
+.br
+并不改变系统状态，但提供了检索软件包元数据、
+.br
+生成有意义输出的操作\&. 元数据经由诸如
+\fBapt\-get\fR
+.br
+等命令的
+\*(Aqupdate\*(Aq
+.br
+命令获取并更新，
+.br
+因此若上次更新距今太久，元数据可能已经过时；
+.br
+作为交换，
+\fBapt\-cache\fR
+.br
+可以脱离已配置软件源的可用性独立工作
+.br
+（例如离线时）\&.
+.PP
+除非给出
+\fB\-h\fR 或
+\fB\-\-help\fR
+.br
+选项，否则必须给出下列命令之一\&.
+.PP
+\fBgencaches\fR
+.RS 4
+gencaches
+.br
+创建 APT\*(Aqs 软件包缓存\&. 所有需要该缓存的命令
+.br
+在缓存缺失或过期时都会隐式地执行此操作\&.
+.RE
+.PP
+\fBshowpkg\fR \fB\fIpkg\fR\fR\fB\&...\fR
+.RS 4
+showpkg
+.br
+显示命令行上所列软件包的信息\&. 其余参数为软件包名称\&.
+.br
+它会列出每个所列软件包的可用版本与反向依赖，
+.br
+以及每个版本的正向依赖\&.
+.br
+正向（普通）依赖是指该软件包所依赖的软件包；
+.br
+反向依赖则是依赖该软件包的软件包\&.
+.br
+因此，一个软件包的正向依赖必须被满足，
+.br
+而反向依赖则不必\&. 例如，
+\fBapt\-cache showpkg libreadline2\fR
+.br
+会输出类似如下的内容：
+.sp
+.if n \{\
+.RS 4
+\}
+.nf
+Package: libreadline2
+Versions: 2\&.1\-12(/var/state/apt/lists/foo_Packages),
+Reverse Depends: 
+  libreadlineg2,libreadline2
+  libreadline2\-altdev,libreadline2
+Dependencies:
+2\&.1\-12 \- libc5 (2 5\&.4\&.0\-0) ncurses3\&.0 (0 (null))
+Provides:
+2\&.1\-12 \- 
+Reverse Provides: 
+.fi
+.if n \{\
+.RE
+\}
+.br
+由此可以看出，libreadline2 的 2\&.1\-12 版本
+.br
+依赖 libc5 与 ncurses3\&.0，
+.br
+必须安装它们 libreadline2 才能工作\&.
+.br
+反过来，libreadlineg2 与 libreadline2\-altdev
+.br
+又依赖 libreadline2\&.
+.br
+若已安装 libreadline2，则 libc5、ncurses3\&.0（以及 
+ldso）
+.br
+也必须一并安装；而 libreadlineg2 与
+.br
+libreadline2\-altdev 则不必安装\&.
+.br
+输出中其余部分的确切含义，最好查阅 apt 源码\&.
+.RE
+.PP
+\fBstats\fR
+.RS 4
+stats
+.br
+显示缓存的一些统计信息\&. 不需要其他参数\&.
+.br
+报告的统计项如下：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+\}
+Total package names
+.br
+即在缓存中发现的软件包名称数量\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+\}
+Normal packages
+.br
+即普通软件包名称的数量；
+.br
+这类软件包在自身名称与其他软件包在依赖关系中
+.br
+对它们所使用的名称之间是一一对应的\&.
+.br
+大多数软件包都属于这一类\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+\}
+Pure virtual packages
+.br
+即仅以虚拟包名形式存在的软件包数量；
+.br
+也就是说，这些软件包只是"提供"该虚拟包名，
+.br
+而没有任何软件包实际使用该名称\&.
+.br
+例如，Debian 系统中的 "mail\-transport\-agent"
+.br
+就是一个纯虚拟包；有若干软件包提供
+"mail\-transport\-agent"，
+.br
+但并不存在名为 "mail\-transport\-agent" 的软件包\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+\}
+Single virtual packages
+.br
+即只有一个软件包提供某个特定虚拟包的软件包数量\&.
+.br
+例如，在 Debian 系统中，"X11\-text\-viewer"
+.br
+是一个虚拟包，但只有一个软件包 xless
+.br
+提供 "X11\-text\-viewer"\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+\}
+Mixed virtual packages
+.br
+即既提供某个特定虚拟包、又以该虚拟包名
+.br
+作为自身名称的软件包数量\&.
+.br
+例如，在 Debian 系统中，"debconf"
+.br
+既是一个实际存在的软件包，也由 debconf\-tiny
+.br
+软件包提供\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+\}
+Missing
+.br
+即在依赖关系中被引用、却没有任何软件包提供的
+.br
+软件包名称数量\&.
+.br
+缺失的软件包可能说明并未访问到完整的发行版，
+.br
+或者某个软件包（真实或虚拟）已从发行版中移除\&.
+.br
+它们通常出现在 Conflicts 或 Breaks 语句中\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+\}
+Total distinct
+.br
+versions 即在缓存中发现的软件包版本数量\&.
+.br
+若同时访问到多个发行版（例如 "stable" 与 "unstable"）
+，
+.br
+该数值可能远大于软件包名称总数\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+\}
+Total dependencies
+.br
+即缓存中所有软件包所声明的依赖关系数量\&.
+.RE
+.sp
+.RE
+.PP
+\fBshowsrc\fR \fB\fIpkg\fR\fR\fB\&...\fR
+.RS 4
+showsrc
+.br
+显示与给定软件包名称匹配的所有源软件包记录\&.
+.br
+所有版本都会显示，
+.br
+也会显示所有声明该名称为二进制软件包的记录\&.
+.br
+使用
+\fB\-\-only\-source\fR
+.br
+只显示源软件包名称\&.
+.RE
+.PP
+\fBdump\fR
+.RS 4
+dump
+.br
+列出缓存中每个软件包的简要清单\&.
+.br
+它主要用于调试\&.
+.RE
+.PP
+\fBdumpavail\fR
+.RS 4
+dumpavail
+.br
+把可用列表输出到标准输出\&.
+.br
+它适合与
+\fBdpkg\fR(1)
+.br
+配合使用，
+.br
+也是
+\fBdselect\fR(1)
+.br
+方法所使用的\&.
+.RE
+.PP
+\fBunmet\fR
+.RS 4
+unmet
+.br
+显示软件包缓存中所有未满足依赖关系的摘要\&.
+.RE
+.PP
+\fBshow\fR \fB\fIpkg\fR\fR\fB\&...\fR
+.RS 4
+show
+.br
+执行的功能类似于
+\fBdpkg \-\-print\-avail\fR；
+.br
+它显示所指定软件包的软件包记录\&.
+.RE
+.PP
+\fBsearch\fR \fB\fIregex\fR\fR\fB\&...\fR
+.RS 4
+search
+.br
+对所有可用的软件包列表执行全文检索，
+.br
+查找给定的 POSIX 正则表达式模式，参见
+\fBregex\fR(7)\&.
+.br
+它在软件包名称与描述中搜索该正则表达式的出现位置，
+.br
+并打印出软件包名称与简短描述，
+.br
+其中也包括虚拟包名称\&.
+.br
+若给出
+\fB\-\-full\fR
+.br
+则对每个匹配到的软件包产生与
+show
+.br
+相同的输出；若给出
+\fB\-\-names\-only\fR
+.br
+则只搜索软件包名称与所提供的软件包，
+.br
+而不搜索长描述\&.
+.sp
+.br
+可以使用分开的参数来指定多个搜索模式，
+.br
+它们之间是\*(Aq与\*(Aq的关系\&.
+.RE
+.PP
+\fBdepends\fR \fB\fIpkg\fR\fR\fB\&...\fR
+.RS 4
+depends
+.br
+列出某个软件包的每一项依赖，
+.br
+以及所有可能满足该依赖的其他软件包\&.
+.RE
+.PP
+\fBrdepends\fR \fB\fIpkg\fR\fR\fB\&...\fR
+.RS 4
+rdepends
+.br
+列出某个软件包的每一项反向依赖\&.
+.RE
+.PP
+\fBpkgnames\fR [\fIprefix\fR]
+.RS 4
+该命令打印 APT 所知的每个软件包的名称\&.
+.br
+可选参数是用于过滤名称列表的前缀匹配\&.
+.br
+其输出适合在 shell 的 tab 补全函数中使用，
+.br
+并且生成速度极快\&.
+.br
+该命令最好与
+\fB\-\-generate\fR
+.br
+选项一起使用\&.
+.sp
+.br
+注意，APT 所知的软件包并不一定可以下载、安装
+.br
+或已经安装，例如虚拟软件包也会出现在生成的列表中\&.
+.RE
+.PP
+\fBdotty\fR \fB\fIpkg\fR\fR\fB\&...\fR
+.RS 4
+dotty
+.br
+接受命令行上的软件包列表，
+.br
+生成适合
+\m[blue]\fBGraphViz\fR\m[]\&\s-2\u[1]\d\s+2
+.br
+软件包中的 dotty 使用的输出\&.
+.br
+结果是一组节点与边，
+.br
+用来表示软件包之间的关系\&.
+.br
+默认情况下，所给软件包会追溯出所有依赖它们的软件包；
+.br
+这可能产生非常大的图\&.
+.br
+若要把输出限制为仅命令行上列出的软件包，
+.br
+请设置
+APT::Cache::GivenOnly
+.br
+选项\&.
+.sp
+.br
+生成的节点会有多种形状；
+.br
+普通软件包是方框，纯虚拟软件包是三角形，
+.br
+混合虚拟软件包是菱形，缺失的软件包是六边形\&.
+.br
+橙色方框表示递归已停止（叶子软件包），
+.br
+蓝色线是 pre\-depends，绿色线是 conflicts\&.
+.sp
+.br
+注意，dotty 无法为较大的软件包集合绘制图形\&.
+.RE
+.PP
+\fBxvcg\fR \fB\fIpkg\fR\fR\fB\&...\fR
+.RS 4
+与
+dotty
+.br
+相同，只是用于
+\m[blue]\fBVCG tool\fR\m[]\&\s-2\u[2]\d\s+2\&.
+.RE
+.PP
+\fBpolicy\fR [\fIpkg\fR\&...]
+.RS 4
+policy
+.br
+用于帮助调试与首选文件有关的问题\&.
+.br
+不带参数时，它会打印出每个软件源的优先级\&.
+.br
+否则它会打印出所指定软件包优先级选择的详细信息\&.
+.RE
+.PP
+\fBmadison\fR \fB\fIpkg\fR\fR\fB\&...\fR
+.RS 4
+apt\-cache\*(Aqs
+madison
+.br
+命令试图模仿 Debian 归档管理工具
+.br
+madison\&. 的输出格式及其部分功能\&.
+.br
+它以表格形式显示一个软件包的可用版本\&.
+.br
+与原来的
+.br
+madison 不同，
+.br
+它只能显示 APT 已获取软件包列表的那个体系结构
+.br
+（APT::Architecture）的信息\&.
+.RE
+.SH "选项"
+.PP
+所有命令行选项都可以通过配置文件设置，
+.br
+各选项的说明会指出应设置哪个配置项\&.
+.br
+对于布尔选项，可以用类似
+\fB\-f\-\fR,\fB\-\-no\-f\fR、
+\fB\-f=no\fR
+.br
+之类的写法覆盖配置文件中的设置\&.
+.PP
+\fB\-p\fR, \fB\-\-pkg\-cache\fR
+.RS 4
+选择用于存放软件包缓存的文件\&.
+.br
+软件包缓存是所有操作所用的主缓存\&.
+.br
+配置项：
+Dir::Cache::pkgcache\&.
+.RE
+.PP
+\fB\-s\fR, \fB\-\-src\-cache\fR
+.RS 4
+选择用于存放源缓存的文件\&.
+.br
+源缓存仅被
+gencaches
+.br
+使用，保存从远程软件源解析得到的软件包信息\&.
+.br
+在构建软件包缓存时，
+.br
+会使用源缓存以避免重新解析所有软件包文件\&.
+.br
+配置项：
+Dir::Cache::srcpkgcache\&.
+.RE
+.PP
+\fB\-q\fR, \fB\-\-quiet\fR
+.RS 4
+安静模式；产生适合日志记录的输出，省略进度指示器\&.
+.br
+更多的 q 会带来更安静的效果，最多可到 2\&.
+.br
+也可以使用
+\fB\-q=#\fR
+.br
+设置安静级别，从而覆盖配置文件\&.
+.br
+配置项：
+quiet\&.
+.RE
+.PP
+\fB\-i\fR, \fB\-\-important\fR
+.RS 4
+只打印重要的依赖关系；供
+unmet
+.br
+与
+depends
+.br
+使用\&.
+.br
+只打印 Depends 与 Pre\-Depends 关系\&.
+.br
+配置项：
+APT::Cache::Important\&.
+.RE
+.PP
+\fB\-\-no\-pre\-depends\fR, \fB\-\-no\-depends\fR, \fB\-\-no\-recommends\fR, \fB\-\-no\-suggests\fR, \fB\-\-no\-conflicts\fR, \fB\-\-no\-breaks\fR, \fB\-\-no\-replaces\fR, \fB\-\-no\-enhances\fR
+.RS 4
+默认情况下，
+\fBdepends\fR
+.br
+与
+\fBrdepends\fR
+.br
+会打印所有依赖关系\&.
+.br
+可以用这些标志进行调整，省略指定类型的依赖关系\&.
+.br
+配置项：
+APT::Cache::Show\fIDependencyType\fR
+.br
+，例如：
+APT::Cache::ShowRecommends\&.
+.RE
+.PP
+\fB\-\-implicit\fR
+.RS 4
+默认情况下，
+\fBdepends\fR
+.br
+与
+\fBrdepends\fR
+.br
+只打印元数据中显式表达的依赖关系\&.
+.br
+加上此标志后，还会显示根据所遇到的数据
+.br
+隐式添加的依赖关系\&.
+.br
+例如
+Conflicts: foo
+.br
+就隐含地表示该软件包也与来自其他任何体系结构的
+.br
+软件包 foo 冲突\&.
+.br
+配置项：
+APT::Cache::ShowImplicit\&.
+.RE
+.PP
+\fB\-f\fR, \fB\-\-full\fR
+.RS 4
+搜索时打印完整的软件包记录\&.
+.br
+配置项：
+APT::Cache::ShowFull\&.
+.RE
+.PP
+\fB\-a\fR, \fB\-\-all\-versions\fR
+.RS 4
+为所有可用版本打印完整记录\&.
+.br
+这是默认行为；要关闭它，请使用
+\fB\-\-no\-all\-versions\fR\&.
+.br
+若指定了
+\fB\-\-no\-all\-versions\fR，
+.br
+则只显示候选版本（即会被选中安装的那个版本）
+\&.
+.br
+该选项仅适用于
+show
+.br
+命令\&.
+.br
+配置项：
+APT::Cache::AllVersions\&.
+.RE
+.PP
+\fB\-g\fR, \fB\-\-generate\fR
+.RS 4
+自动重新生成软件包缓存，而不是直接使用现有缓存\&.
+.br
+这是默认行为；要关闭它，请使用
+\fB\-\-no\-generate\fR\&.
+.br
+配置项：
+APT::Cache::Generate\&.
+.RE
+.PP
+\fB\-\-names\-only\fR, \fB\-n\fR
+.RS 4
+只在软件包名称与所提供的软件包名称中搜索，
+.br
+而不搜索长描述\&.
+.br
+配置项：
+APT::Cache::NamesOnly\&.
+.RE
+.PP
+\fB\-\-all\-names\fR
+.RS 4
+让
+pkgnames
+.br
+打印所有名称，包括虚拟软件包与缺失的依赖项\&.
+.br
+配置项：
+APT::Cache::AllNames\&.
+.RE
+.PP
+\fB\-\-recurse\fR
+.RS 4
+让
+depends
+.br
+与
+rdepends
+.br
+以递归方式工作，
+.br
+从而所提到的所有软件包都只打印一次\&.
+.br
+配置项：
+APT::Cache::RecurseDepends\&.
+.RE
+.PP
+\fB\-\-installed\fR
+.RS 4
+把
+depends
+.br
+与
+rdepends
+.br
+的输出限制为当前已安装的软件包\&.
+.br
+配置项：
+APT::Cache::Installed\&.
+.RE
+.PP
+\fB\-\-with\-source\fR \fB\fIfilename\fR\fR
+.RS 4
+把给定文件添加为元数据来源\&.
+.br
+可以重复使用以添加多个文件\&.
+.br
+目前支持
+*\&.deb、
+*\&.dsc、
+*\&.changes、
+Sources
+.br
+与
+Packages
+.br
+文件以及源软件包目录\&.
+.br
+文件只按名称匹配，不按内容匹配！
+.sp
+Sources
+.br
+与
+Packages
+.br
+只要扩展名正确，
+.br
+就可以用 apt 支持的任意压缩格式\&.
+.br
+若需要把多个这类文件存放在同一目录中，
+.br
+可以在文件名后加一个你自选的前缀，
+.br
+最后一个字符须为下划线（"_"）\&.
+.br
+例如：my\&.example_Packages\&.xz
+.sp
+.br
+注意这些来源会被视为可信（参见
+\fBapt-secure\fR(8)）\&.
+.br
+配置项：
+APT::Sources::With\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示简要的用法摘要\&.
+.RE
+.PP
+\fB\-v\fR, \fB\-\-version\fR
+.RS 4
+显示程序版本\&.
+.RE
+.PP
+\fB\-\-audit\fR
+.RS 4
+显示审计（与通知）消息\&.
+.br
+它会覆盖安静选项，但只针对通知消息，
+.br
+而不针对进度消息\&.
+.RE
+.PP
+\fB\-c\fR, \fB\-\-config\-file\fR
+.RS 4
+配置文件；指定要使用的配置文件\&.
+.br
+程序会先读取默认配置文件，然后再读取该配置文件\&.
+.br
+若需要在解析默认配置文件之前设置配置项，
+.br
+请用
+\fBAPT_CONFIG\fR
+.br
+环境变量指定文件\&.
+.br
+语法信息参见
+\fBapt.conf\fR(5)\&.
+.RE
+.PP
+\fB\-o\fR, \fB\-\-option\fR
+.RS 4
+设置某个配置项；这将设置任意一个配置选项\&.
+.br
+语法为
+\fB\-o Foo::Bar=bar\fR\&.
+\fB\-o\fR
+.br
+与
+\fB\-\-option\fR
+.br
+可以多次使用以设置不同的选项\&.
+.RE
+.PP
+\fB\-\-cli\-version\fR
+.RS 4
+请求某个特定的 CLI 版本\&.
+.br
+这是一个形如 MAJOR\&.MINOR 的模式\&.
+.br
+可以省略 MINOR 版本，此时将使用所支持的最新次版本号\&.
+.sp
+.br
+版本轨道的表示方式如下：版本 3\&.2
+.br
+对应的等价版本有 0\&.32、1\&.22 和 2\&.12，
+.br
+它们各自针对其指定的主版本实现了新特性\&.
+.sp
+.br
+一种特殊情况是 X\&.9 版本模式：
+.br
+像 2\&.9 这样的版本后面跟的是 3\&.0，
+.br
+而 2\&.10 则直接接在 2\&.8 之后；
+.br
+这是因为我们用奇数版本号作为开发系列
+.br
+（2\&.9 是 3\&.0 的开发系列）\&.
+.sp
+.br
+该特性是在 APT 3\&.1\&.10 中引入的，
+.br
+取代了按二进制程序区分的配置\&.
+.br
+在较旧的二进制程序上，可以用
+\fBAPT::Version\fR
+.br
+达到类似效果，例如使用
+\fB\-o APT::Version=2\fR
+.br
+让
+\fBapt\fR(8)
+.br
+表现得像 2\&.x 系列\&.
+.sp
+.br
+对
+\fBapt\fR(8)
+.br
+默认值为当前 APT 版本，
+.br
+对经典命令则为
+0\&.(10 * major + minor)\&.
+.br
+0\&.X 系列已软弃用，其他命令将来会转入 2\&.x 
+.br
+系列\&.
+.RE
+.PP
+\fB\-\-no\-color\fR, \fB\-\-color\fR
+.RS 4
+开启或关闭颜色\&.
+.br
+在受支持的终端上，
+\fBapt\fR(8)
+.br
+默认开启颜色，
+.br
+也可以用
+\fBNO_COLOR\fR
+.br
+或
+\fBAPT_NO_COLOR\fR
+.br
+环境变量关闭，
+.br
+还可通过
+\fBAPT::Color\fR
+.br
+配置项与作用域进一步配置，
+.br
+相关信息参见
+\fBapt.conf\fR(5)\&.
+.RE
+.SH "文件"
+.PP
+/etc/apt/sources\&.list
+.RS 4
+用于获取软件包的位置\&.
+.br
+配置项：
+Dir::Etc::SourceList\&.
+.RE
+.PP
+/etc/apt/sources\&.list\&.d/
+.RS 4
+用于获取软件包的位置的文件片段\&.
+.br
+配置项：
+Dir::Etc::SourceParts\&.
+.RE
+.PP
+/var/lib/apt/lists/
+.RS 4
+存放
+\fBsources.list\fR(5)
+.br
+中指定的各个软件包资源的状态信息\&.
+.br
+配置项：
+Dir::State::Lists\&.
+.RE
+.PP
+/var/lib/apt/lists/partial/
+.RS 4
+存放传输中状态信息的区域\&.
+.br
+配置项：
+Dir::State::Lists
+.br
+（将隐式附加
+partial
+）
+.RE
+.SH "相关命令"
+.PP
+\fBapt.conf\fR(5),
+\fBsources.list\fR(5),
+\fBapt-get\fR(8),
+\fBapt-patterns\fR(7)
+.SH "诊断"
+.PP
+\fBapt\-cache\fR
+.br
+正常运行时返回 0，出错时返回十进制数 100\&.
+.SH "缺陷"
+.PP
+\m[blue]\fBAPT bug page\fR\m[]\&\s-2\u[3]\d\s+2\&.
+.br
+若要报告 APT 中的错误，请参见
+/usr/share/doc/debian/bug\-reporting\&.txt
+.br
+或
+\fBreportbug\fR(1)
+.br
+命令\&.
+.SH "作者"
+.PP
+\fBJason Gunthorpe\fR
+.RS 4
+.RE
+.PP
+\fBAPT team\fR
+.RS 4
+.RE
+.SH "备注"
+.IP " 1." 4
+GraphViz
+.RS 4
+\%https://graphviz.org/
+.RE
+.IP " 2." 4
+VCG tool
+.RS 4
+\%https://www.rw.cdl.uni-saarland.de/people/sander/private/html/gsvcg1.html
+.RE
+.IP " 3." 4
+APT bug page
+.RS 4
+\%https://bugs.debian.org/src:apt
+.RE

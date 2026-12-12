@@ -1,0 +1,242 @@
+.ll 140
+.TH "numastat" "9" "1.0.0" "Bill Gray" "系统管理命令"
+.SH "名称"
+.LP
+\fBnumastat\fP \- 显示进程与操作系统的每 NUMA 节点内存统计
+.SH "概要"
+.LP
+\fBnumastat\fP
+.br
+.LP
+\fBnumastat\fP [\fI\-V\fP]
+.br
+.LP
+\fBnumastat\fP [\fI\<PID>|<pattern>...\fP]
+.br
+.LP
+\fBnumastat\fP [\fI\-c\fP] [\fI\-m\fP] [\fI\-n\fP] [\fI\-p <PID>|<pattern>\fP] [\fI\-s[<node>]\fP] [\fI\-v\fP] [\fI\-z\fP] [\fI\<PID>|<pattern>...\fP]
+.br
+.SH "描述"
+.LP
+.B numastat
+.br
+不带任何命令选项和参数运行时，显示来自内核内存分配器的
+.br
+每节点 NUMA 命中与未命中系统统计。 这种默认的
+\fBnumastat\fP 行为与长期以来使用的
+\fBnumastat\fP perl 脚本严格兼容，该脚本由 Andi Kleen 编写。
+.br
+默认的 \fBnumastat\fP 统计按以下类别显示每节点的数字
+.br
+（以内存页为单位）：
+.LP
+.B numa_hit
+.br
+是按预期成功分配在本节点上的内存。
+.LP
+.B numa_miss
+.br
+是进程本偏好其它节点却仍分配到本节点上的内存。
+.br
+ 每个
+.I numa_miss
+.br
+在另一个节点上都有一个
+.I numa_foreign
+。
+.LP
+.B numa_foreign
+.br
+是本应分配给本节点、却实际分配到其它节点的内存。
+.br
+ 每个
+.I numa_foreign
+.br
+在另一个节点上都有一个
+.I numa_miss
+。
+.LP
+.B interleave_hit
+.br
+是按预期成功交错分配在本节点上的内存。
+.LP
+.B local_node
+.br
+是进程运行在本节点时分配到本节点的内存。
+.LP
+.B other_node
+.br
+是进程运行在其它节点时分配到本节点的内存。
+.LP
+.br
+给 \fBnumastat\fP 命令提供的任何选项或参数都会
+.br
+显著改变显示的内容和格式。 指定的选项会使显示单位
+.br
+变为兆字节，并按下文说明改变 \fBnumastat\fP 
+.br
+的其它具体行为。
+.LP
+.br
+内存使用信息反映的是系统上的常驻页。
+.SH "选项"
+.LP
+.TP
+\fB\-c\fR
+.br
+根据数据内容动态缩小列宽，以尽量减小表格显示宽度。
+.br
+使用此选项时，内存数量会被舍入到最接近的兆字节
+.br
+（而不是通常保留两位小数的显示方式）。
+.br
+使用此选项时列宽与列间距会有些难以预测，
+.br
+但在 NUMA 节点较多的系统上，更紧凑的显示会非常有用。
+.TP
+\fB\-m\fR
+.br
+显示类似 meminfo 的系统范围内存使用信息。 
+.br
+此选项
+.br
+给出按节点划分的内存使用信息，与 /proc/meminfo 
+.br
+中的内容相似。
+.TP
+\fB\-n\fR
+.br
+显示原始的 \fBnumastat\fP 统计信息。 它显示的信息
+.br
+与 \fBnumastat\fP 的默认行为相同，但单位为兆字节，
+.br
+并且相对于原先的 \fBnumastat\fP 行为还会有其它格式与
+.br
+版面变化。
+.TP
+\fB\-p\fR <\fBPID\fP> 或 <\fBpattern\fP>
+.br
+显示指定 PID 或模式匹配的按节点内存分配信息。
+.br
+如果 \-p 参数只是数字，则假定为数值 PID。 如果
+.br
+参数中的字符不全是数字，则假定为用于在进程命令行中
+.br
+搜索的文本片段模式。 例如，
+\fBnumastat -p qemu\fP 会尝试查找并显示命令行中
+.br
+含有 "qemu" 的进程的信息。 在 \fBnumastat\fP 
+.br
+选项标志
+.br
+处理完成之后剩余的任何命令行参数，都假定为额外的
+.br
+<\fBPID\fP> 或 <\fBpattern\fP> 进程说明符。
+.br
+ 在这个意义上，
+\fB\-p\fP 选项标志是可选的：\fBnumastat qemu\fP 等价于
+\fBnumastat -p qemu\fP
+.TP
+\fB\-s[<node>]\fR
+.br
+在显示前将表内数据按降序排序，使占用内存最多的
+.br
+排在最前。 未指定 <node> 时，表格按总计列排序。
+.br
+如果提供了可选的 <node> 参数，则数据按 <node> 
+.br
+列排序。
+.br
+注意 <node> 必须紧跟在 \fB\-s\fP 之后，中间不能有空白
+.br
+（例如 \fBnumastat \-s2\fP）。 由于 \fB\-s\fP 
+.br
+可以带
+.br
+可选参数，它必须始终是复合选项字符串中的最后一个选项字符。
+.br
+例如，不要使用 \fBnumastat \-msc\fP（它多半不会如你所期望那样工作）
+，
+.br
+而应使用 \fBnumastat \-mcs\fP
+.TP
+\fB\-v\fR
+.br
+使某些报告更加详细。 特别是显示多个进程的进程信息时，
+.br
+将对每个进程显示详细信息。
+.br
+通常显示多个进程的按节点信息时，只显示总计行。
+.TP
+\fB\-V\fR
+.br
+显示 \fBnumastat\fP 的版本信息并退出。
+.TP
+\fB\-z\fR
+.br
+跳过显示值全部为零的表格行和列。 在 NUMA 节点较多的
+.br
+系统上，这可大幅减少大量无趣的零数据。 注意，
+.br
+当使用
+.br
+此选项后仍显示出全零的行或列时，很可能意味着该行或该列中
+.br
+至少有一个值实际上非零，只是显示时舍入成了零。
+.SH "备注"
+\fBnumastat\fP 尝试折叠表格显示，使其在输出终端上
+.br
+便于阅读。 通常假定终端宽度为 80 个字符。 当
+\fBresize\fP 命令可用时，\fBnumastat\fP 尝试根据
+\fBresize\fP 的输出动态确定并微调输出 tty 宽度。
+.br
+如果 \fBnumastat\fP 的输出不是发往 tty，则可能产生很长的
+.br
+输出行，具体取决于存在多少 NUMA 节点。 在所有情况下，
+.br
+都可以通过 \fBNUMASTAT_WIDTH\fP 环境变量显式指定输出宽度。
+.br
+例如 \fBNUMASTAT_WIDTH=100  numastat\fP。 
+.br
+在 NUMA 节点较多的
+.br
+系统上，\fBnumastat \-c \-z ....\fP 会非常有助于
+.br
+有选择地减少显示的信息量。
+.SH "环境变量"
+.LP
+.TP
+NUMASTAT_WIDTH
+.SH "文件"
+.LP
+\fI/proc/*/numa_maps\fP
+.br
+\fI/sys/devices/system/node/node*/meminfo\fP
+.br
+\fI/sys/devices/system/node/node*/numastat\fP
+.SH "示例"
+.I numastat \-c \-z \-m \-n
+.br
+.I numastat \-czs libvirt kvm qemu
+.br
+.I watch \-n1 numastat
+.br
+.I watch \-n1 \-\-differences=cumulative numastat
+.SH "作者"
+.LP
+.br
+最初的 \fBnumastat\fP perl 脚本由 Andi Kleen
+.br
+<andi.kleen@intel.com> 于 2003 年前后编写。
+.br
+ 当前的
+\fBnumastat\fP 程序由 Bill Gray <bgray@redhat.com> 于 2012 年
+.br
+编写，默认与原脚本兼容，并增加了显示按节点的系统内存使用情况
+.br
+以及按节点的进程内存分配情况的选项。
+.SH "相关命令"
+.LP
+.BR numactl (8),
+.BR set_mempolicy( 2),
+.BR numa (3)
