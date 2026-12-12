@@ -1,0 +1,60 @@
+'\" t
+.ll 140
+.TH MEMHOG 9 "2003,2004" "SuSE Labs" "Linux 管理员手册"
+.SH "名称"
+memhog \- 按指定策略分配内存，用于测试
+.SH "语法"
+.B memhog
+[
+.B \-r<NUM>
+] [
+.B size kmg
+] [
+.B policy nodeset
+] [
+.B \-f<filename>
+]
+.SH "描述"
+.B memhog
+为给定大小映射一块内存区域，并设置 numa 策略（如果指定了策略）。随后用 memset 按给定的迭代次数更新这块内存区域。
+.TP
+.B \-r<num>
+重复 memset NUM 次。
+.TP
+.B \-f<file>
+打开文件作为 mmap 的后备存储。
+.TP
+.B \-H
+禁用透明大页。
+.TP
+.B \-size
+以字节为单位的分配大小，尺寸后缀不区分大小写（G=gigabyte，M=megabyte，K=kilobyte）。
+支持的 numa 策略：
+.TP
+.B interleave
+内存按节点轮转方式分配。当当前的 interleave 无法分配内存时，会回退到其它节点。可以指定多个节点。
+.TP
+.B membind
+只从指定节点分配内存。当这些节点可用内存不足时，分配将失败。可以指定多个节点。
+.TP
+.B preferred
+优先在指定节点上分配内存，若该处无法分配则回退到其它节点。此选项只接受单个节点编号。
+.TP
+.B default
+内存将在本地节点（线程所在的节点）上分配。
+.SH "示例"
+.TP
+# 分配一块 1G 的区域，以 memhog.mmap 文件作为 mmap 的后备存储，绑定到节点 0，重复测试 6 次
+memhog -r6 1G --membind 0 -fmemhog.mmap
+.TP
+# 分配一块 1G 的区域，在节点 0-3 间轮转分配，重复测试 4 次
+memhog -r4 1G --interleave 0-3
+.TP
+# 分配一块 1G 的区域，使用（隐含的）默认策略，重复测试 8 次
+memhog -r8 1G
+.SH "作者"
+Andi Kleen (ak@suse.de)
+.SH "许可"
+GPL v2
+.SH "相关命令"
+.I mmap(2), memset(3), numactl(8), numastat(8)
