@@ -32,5 +32,9 @@ for f in zh/man*/*; do
   fi
   if [ -n "$err" ]; then echo "[错误] $f: ${err}"; bad=$((bad+1)); else ok=$((ok+1)); fi
 done
+# .TH 第 3、4 字段与原文一致性（见 tools/check_th.py）
+thout="$(python3 "${ROOT}/tools/check_th.py" 2>&1 | tail -1)"
+echo "${thout}"
+
 echo "通过 ${ok} 个，错误 ${bad} 个，仅排版提示 ${warn} 个，无英文对照 ${noen} 个"
 [ "$bad" -eq 0 ]
