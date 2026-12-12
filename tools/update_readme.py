@@ -11,6 +11,7 @@
 """
 import os
 import re
+import subprocess
 import sys
 from collections import defaultdict
 
@@ -52,6 +53,16 @@ def load_categories():
 
 
 def translated():
+    """只数版本库里的译文。
+
+    不能用 os.listdir：工作区里可能有别人认领但还没合并的未跟踪文件，
+    会把 README 的数字算大。
+    """
+    out = subprocess.run(["git", "ls-tree", "--name-only", "HEAD", "zh/man9/"],
+                         cwd=ROOT, capture_output=True, text=True)
+    if out.returncode == 0 and out.stdout.strip():
+        return {os.path.basename(f)[:-2] for f in out.stdout.split()
+                if f.endswith(".9")}
     d = os.path.join(ROOT, "zh", "man9")
     return {f[:-2] for f in os.listdir(d) if f.endswith(".9")}
 
