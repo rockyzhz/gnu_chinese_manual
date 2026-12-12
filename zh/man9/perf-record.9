@@ -1,0 +1,1461 @@
+'\" t
+.ll 140
+.\"     Title: perf-record
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 12/02/2026
+.\"    Manual: perf Manual
+.\"    Source: perf
+.\"  Language: Chinese
+.\"
+.TH "PERF\-RECORD" "9" "12/02/2026" "perf" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+
+.ll 140
+.SH "名称"
+perf\-record \- 运行一条命令并把它的性能概况记录到 perf\&.data
+.SH "概述"
+.sp
+\fIperf record\fR [\-e <EVENT> | \-\-event=EVENT] [\-a] <command>
+\fIperf record\fR [\-e <EVENT> | \-\-event=EVENT] [\-a] \-\- <command> [<options>]
+.SH "描述"
+.sp
+本命令运行一条命令，并把由此得到性能计数器概况收集到 perf\&.data \- 文件，
+过程中不显示任何输出。
+.sp
+该文件之后可用 \fIperf report\fR 检视。
+.SH "选项"
+.PP
+<command>\&...
+.RS 4
+在 shell 中可以指定的任意命令。
+.RE
+.PP
+\-e, \-\-event=
+.RS 4
+选择 PMU 事件。选择方式可以是：
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+符号事件名（用 \fIperf list\fR 列出全部事件）
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+形如 rN 的原始 PMU 事件，其中 N 是十六进制值，表示原始寄存器编码，其位域布局由 /sys/bus/event_source/devices/cpu/format/* 中的条目描述。
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+符号或原始 PMU 事件，后接可选的冒号与事件修饰符列表，例如 cpu\-cycles:p\&. 事件修饰符详见 \fBperf\-list\fR(1) 手册页。
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+形如 \fIpmu/param1=0x3,param2/\fR 的符号式 PMU 事件，其中 \fIparam1\fR、\fIparam2\fR 等由 /sys/bus/event_source/devices/<pmu>/format/* 中为该 PMU 定义的格式给出。
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+形如 \fIpmu/config=M,config1=N,config3=K/\fR 的符号式事件，其中 M、N、K 是数字（十进制、十六进制或八进制）。\*(Aqconfig\*(Aq、\*(Aqconfig1\*(Aq 与 \*(Aqconfig2\*(Aq 的可接受取值由 /sys/bus/event_source/devices/<pmu>/format/* 中相应的条目定义，param1 与 param2 作为该 PMU 的格式定义于 /sys/bus/event_source/devices/<pmu>/format/*。
+.RE
+.sp
+.if n .RS 4
+.nf
+此外还有一些未在 ../<pmu>/format/* 中定义的参数。这些参数可用于按事件覆盖默认的 config 取值。
+常用的有：
+- 'period': 设置事件采样周期
+- 'freq': 设置事件采样频率
+- 'time': 禁用/启用时间戳。可接受值为 1 表示启用时间戳，0 表示禁用时间戳。
+          默认值为 1。
+- 'call-graph': 禁用/启用调用链。可接受的字符串有 "fp" 表示 FP 模式，
+               "dwarf" 表示 DWARF 模式，"lbr" 表示 LBR 模式，"no" 表示禁用调用链。
+- 'stack-size': dwarf 模式下的用户栈大小
+- 'name' : 用户自定义的事件名。可用单引号（'）转义名字中的符号，避免被 shell
+          与工具解析，例如 name='CPU_CLK_UNHALTED\&.THREAD:cmask=0x1'.
+- 'aux-output': 生成 AUX 记录而非事件。这要求同时给出一个 AUX 区事件。
+- 'aux-action': "pause" 或 "resume"，在此事件发生时暂停或恢复相应的 AUX
+                区事件（即组内组长）。在 AUX 区事件自身上用
+                "start-paused"，使其以暂停状态开始。
+- 'aux-sample-size': 设置 AUX 区采样的样本大小。若已使用
+                '--aux-sample' 选项，把 aux-sample-size 置 0 可对该事件禁用
+                AUX 区采样。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+更多参数见 linkperf:perf\-list[1] 手册页。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+注意：若用户显式设置了与这些参数冲突的选项，则以参数设置的值为准。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+同样未在 ../<pmu>/format/* 中定义的还有 PMU 驱动特有的配置参数。
+任何以 @ 开头的配置参数都不在用户空间解释，而是直接下发给 PMU 驱动。
+例如：
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+perf record -e some_event/@cfg1,@cfg2=config/ ...
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+可以看到 'cfg1' 与 'cfg2=config' 被下发给与该事件关联的 PMU 驱动作进一步处理。
+配置参数的内容不受限制，只要其语义为 PMU 驱动所理解和支持即可。
+.fam
+.fi
+.if n .RE
+.sp
+.RS 4
+.IP \(bu 2.3
+形如 \fI\emem:addr[/len][:access]\fR 的硬件断点事件，其中 addr 是要在内存中打断点的地址。access 是内存访问类型（读、写、执行），可写作 \fI\emem:addr[:[r][w][x]]\fR\&. len 是断点覆盖的字节范围，即从指定 addr 起的字节数。若要剖析 0x1000 处的读写访问，设 \fImem:0x1000:rw\fR\&. 若要剖析 [0x1000~1008) 处的写访问，设 \fImem:0x1000/8:w\fR\&.
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+由一对花括号包围的一组事件（"{event1,event2,\&...}"）\&. 各事件以逗号分隔，整组须加引号以免被 shell 解释。查看分组事件时还需在 "perf report" 上使用 \-\-group。
+.RE
+.PP
+\-\-filter=<filter>
+.RS 4
+事件过滤器。此选项须跟在事件选择器（\-e）之后。若事件是 tracepoint，过滤器串由内核解析；若事件是硬件追踪 PMU（如 Intel PT 或 CoreSight），则按地址过滤器处理；否则表示适用于任意事件的一般过滤器，用 BPF 实现。
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+tracepoint 过滤器。在 tracepoint 的情况下，多个 \*(Aq\-\-filter\*(Aq 选项用 \*(Aq&&\*(Aq 组合。
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+地址过滤器。硬件追踪 PMU 通过在 /sys/bus/event_source/devices/<pmu>/nr_addr_filters 中给出非零值，表示可接受若干地址过滤器。地址过滤器的格式为：
+.RE
+.sp
+.if n .RS 4
+.nf
+filter|start|stop|tracestop <start> [/ <size>] [@<file name>]
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+其中：
+- 'filter': 定义要追踪的区域。
+- 'start': 定义开始追踪的地址。
+- 'stop': 定义停止追踪的地址。
+- 'tracestop': 定义停止追踪所处区域。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+<file name> 是目标文件的名字，<start> 是该文件中待追踪代码的偏移量，<size> 是待追踪区域的大小。\*(Aqstart\*(Aq 与 \*(Aqstop\*(Aq 过滤器无须指定 <size>。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+若未指定目标文件，则假定是内核，此时 start 地址必须是当前的内核内存地址。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+<start> 也可以通过给出符号名来指定。若符号名不唯一，可插入 #n 加以区分，其中 n 选取按地址排序的第 n 个符号；也可用 #0、#g 或 #G 只选全局符号。<size> 同样可通过符号名指定，此时大小按该符号末尾计算。对 \*(Aqfilter\*(Aq 与 \*(Aqtracestop\*(Aq 过滤器，若省略 <size> 而 <start> 是符号，大小也按该符号末尾计算。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+若省略 <size> 且 <start> 为 '*'，则起止与大小由第一个和最后一个符号算出，即追踪整个文件。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+若给出符号名（或 '*'），必须用空白字符包围。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+传给内核的过滤器未必与输入的完全相同。用 \-v 选项可看到实际传给内核的过滤器。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+若追踪区域不在单个映射之内，内核可能无法配置该区域。可查看 MMAP 事件（或 /proc/<pid>/maps）来判断是否存在这种情况。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+多个过滤器可用空格或逗号分隔。
+.fam
+.fi
+.if n .RE
+.sp
+.RS 4
+.IP \(bu 2.3
+BPF 过滤器。BPF 过滤器可访问样本数据并据此作出判断。使用 BPF 过滤器时用户须设置合适的样本类型。BPF 过滤器需要 root 权限。样本数据字段可用小写字母指定，多个过滤器用逗号分隔。例如：
+.RE
+.sp
+.if n .RS 4
+.nf
+  --filter 'period > 1000, cpu == 1'
+或
+  --filter 'mem_op == load || mem_op == store, mem_lvl > l1'
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+前一个过滤器只接受周期大于 1000 且 CPU 号为 1 的样本；后一个接受读或写内存操作，且其内存层级须高于 L1。由于 mem_op 与 mem_lvl 字段来自（内存）data_source，它只对设置了 data_source 字段的某些事件有效。
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+用户还须请求收集相应信息（在上面的例子中用 \-d 选项）。否则会显示：
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+$ sudo perf record -e cycles --filter 'mem_op == load'
+Error: cycles event does not have PERF_SAMPLE_DATA_SRC
+ Hint: please add -d option to perf record.
+failed to set filter "BPF" on event cycles with 22 (Invalid argument)
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+本质上，BPF 过滤器的表达式为：
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+<term> <operator> <value> (("," | "||") <term> <operator> <value>)*
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+<term> 可以是：
+  ip, id, tid, pid, cpu, time, addr, period, txn, weight, phys_addr,
+  code_pgsz, data_pgsz, weight1, weight2, weight3, ins_lat, retire_lat,
+  p_stage_cyc, mem_op, mem_lvl, mem_snoop, mem_remote, mem_lock,
+  mem_dtlb, mem_blk, mem_hops, uid, gid
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+<operator> 可以是：
+  ==, !=, >, >=, <, <=, &
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+<value> 可以是：
+  <number>（适用于任何 term）
+  na, load, store, pfetch, exec（用于 mem_op）
+  l1, l2, l3, l4, cxl, io, any_cache, lfb, ram, pmem（用于 mem_lvl）
+  na, none, hit, miss, hitm, fwd, peer（用于 mem_snoop）
+  remote（用于 mem_remote）
+  na, locked（用于 mem_locked）
+  na, l1_hit, l1_miss, l2_hit, l2_miss, any_hit, any_miss, walk, fault（用于 mem_dtlb）
+  na, by_data, by_addr（用于 mem_blk）
+  hops0, hops1, hops2, hops3（用于 mem_hops）
+.fam
+.fi
+.if n .RE
+.PP
+\-\-exclude\-perf
+.RS 4
+不记录 perf 自身发出的事件。此选项须跟在选择 tracepoint 事件的\-e 之后。它向过滤器中加入表达式 \fIcommon_pid != $PERFPID\fR。若已有其它 \fI\-\-filter\fR，新表达式将以 \fI&&\fR 与它们组合。
+.RE
+.PP
+\-\-latency
+.RS 4
+启用用于延迟剖析的数据收集。用 perf report \-\-latency 查看以延迟为中心的概况。
+.RE
+.PP
+\-a, \-\-all\-cpus
+.RS 4
+从全部 CPU 做系统范围采集（未指定目标时的默认行为）。
+.RE
+.PP
+\-p, \-\-pid=
+.RS 4
+在已存在的进程 ID 上记录事件（逗号分隔的列表）。
+.RE
+.PP
+\-t, \-\-tid=
+.RS 4
+在已存在的线程 ID 上记录事件（逗号分隔的列表）。此选项默认也禁用继承，加 \-\-inherit 可开启。
+.RE
+.PP
+\-u, \-\-uid=
+.RS 4
+在属于该 uid 的线程中记录事件。可给名字或编号。
+.RE
+.PP
+\-r, \-\-realtime=
+.RS 4
+以该 RT SCHED_FIFO 优先级采集数据。
+.RE
+.PP
+\-\-no\-buffering
+.RS 4
+不经缓冲直接采集数据。
+.RE
+.PP
+\-c, \-\-count=
+.RS 4
+事件采样周期。
+.RE
+.PP
+\-o, \-\-output=
+.RS 4
+输出文件名。
+.RE
+.PP
+\-i, \-\-no\-inherit
+.RS 4
+子任务不继承计数器。
+.RE
+.PP
+\-F, \-\-freq=
+.RS 4
+按此频率剖析。用 \fImax\fR 表示使用当前允许的最高频率，即内核 perf_event_max_sample_rate sysctl 中的值；若超过该值则会被限流至此。参见 \-\-strict\-freq。
+.RE
+.PP
+\-\-strict\-freq
+.RS 4
+若指定频率不可用则报错退出。
+.RE
+.PP
+\-m, \-\-mmap\-pages=
+.RS 4
+mmap 数据页的数目（必须是 2 的幂），或带单位字符后缀（\- B/K/M/G）的字节数大小。
+该大小会向上取整到最近的 2 的幂页值。加上逗号可为 AUX 追踪区指定一个附加参数，其语义与普通 mmap 区相同。
+.RE
+.PP
+\-g
+.RS 4
+为内核空间与用户空间都启用调用图（栈链/回溯）记录。
+.RE
+.PP
+\-\-call\-graph
+.RS 4
+设置并启用调用图（栈链/回溯）记录，隐含 \-g\&. 默认值为 "fp"（用于用户空间）。
+内核空间所用的回溯方法取决于当前内核配置所用的 unwinder，即
+CONFIG_UNWINDER_FRAME_POINTER (fp) 或 CONFIG_UNWINDER_ORC (orc)。
+此处指定的选项只控制用户空间所用的方法。
+可接受的选项有 "fp"（帧指针）、"dwarf"（DWARF 的 CFI \- Call Frame Information）
+与 "lbr"（硬件 Last Branch Record 机制）。
+在某些以 gcc \-\-fomit\-frame\-pointer 构建二进制的系统上，用 "fp" 方法会
+产生虚假的调用图，此时应改用 "dwarf"（若可用，即 perf 工具链接了 libunwind 或
+libdw 库）。用 "lbr" 方法不需要任何编译器选项，它从硬件 LBR 寄存器生成调用图。
+其主要限制是只在较新的 Intel 平台上可用（如 Haswell），只能得到用户态调用链，
+且不能与分支栈采样同时使用。
+使用 "dwarf" 记录时，perf 还会记录（用户）栈转储，默认大小为 8192（字节）。
+可在逗号之后给出大小来改变它，如 "\-\-call\-graph dwarf,4096"。
+使用 "fp" 记录时，perf 默认尝试保存最多 sysctl\&.kernel\&.perf_event_max_stack
+所指定的栈条目数，可在逗号之后给出该数目来改变它，如 "\-\-call\-graph fp,32"。
+此外 "defer" 可与 "fp" 一起使用（如 "\-\-call\-graph fp,defer"），以启用延迟的
+用户态调用链，即在线程返回用户空间时才采集用户态调用链。
+.RE
+.PP
+\-q, \-\-quiet
+.RS 4
+不打印任何警告或消息，便于脚本使用。
+.RE
+.PP
+\-v, \-\-verbose
+.RS 4
+更详细地输出（如显示计数器打开错误等）。
+.RE
+.PP
+\-s, \-\-stat
+.RS 4
+记录每线程的事件计数。与 \fIperf report \-T\fR 一起使用可看到这些值。
+.RE
+.PP
+\-d, \-\-data
+.RS 4
+记录样本的虚拟地址。隐含 \-\-sample\-mem\-info 与 \-\-data\-mmap\&.
+.RE
+.PP
+\-\-phys\-data
+.RS 4
+记录样本的物理地址。
+.RE
+.PP
+\-\-data\-page\-size
+.RS 4
+记录所采样数据地址的数据页大小。
+.RE
+.PP
+\-\-code\-page\-size
+.RS 4
+记录所采样代码地址（ip）的页大小。
+.RE
+.PP
+\-T, \-\-timestamp
+.RS 4
+记录样本时间戳。与 \fIperf report \-D\fR 一起使用可看到时间戳，例如。
+.RE
+.PP
+\-P, \-\-period
+.RS 4
+记录样本周期。
+.RE
+.PP
+\-\-sample\-cpu
+.RS 4
+记录样本所在的 CPU。
+.RE
+.PP
+\-\-sample\-identifier
+.RS 4
+记录样本标识符，即在传给 perf_event_open 系统调用的 struct perf_event_attr 参数的 sample_type 成员中置 PERF_SAMPLE_IDENTIFIER 位。
+.RE
+.PP
+\-\-sample\-mem\-info
+.RS 4
+记录内存操作的样本数据来源信息。它需要硬件支持，且可能只对特定事件有效。
+若不确定，请考虑改用 \fIperf mem record\fR。
+.RE
+.PP
+\-n, \-\-no\-samples
+.RS 4
+不采样。
+.RE
+.PP
+\-R, \-\-raw\-samples
+.RS 4
+从所有已打开的计数器采集原始样本记录（tracepoint 计数器的默认行为）。
+.RE
+.PP
+\-C, \-\-cpu
+.RS 4
+只在给出的 CPU 列表上采集样本。多个 CPU 可用不带空格的逗号分隔列表给出：0,1\&.
+CPU 范围用 \- 表示：0\-2\&. 在按线程模式且开启继承（默认）时，只有线程在指定
+CPU 上执行时才采集样本。默认监控所有 CPU。
+用户态任务可能在 CPU 之间迁移，因此追踪指定 CPU 时会创建一个哑事件，
+以跟踪全部 CPU 的旁路信息。
+.RE
+.PP
+\-B, \-\-no\-buildid
+.RS 4
+不把二进制的 build id 保存到 perf\&.data 文件中。这会跳过记录之后的后处理，
+而该后处理有时会让记录的最后一步耗时很长，因为它要处理所有事件以寻找 mmap 记录。
+代价是：若记录时所用的工作负载二进制在本地被重新构建或升级，符号可能解析错误，
+因为此时唯一可用的键是路径名。也可把 "record\&.build\-id" 配置变量设为 \*(Aqskip，
+永久获得此行为。
+.RE
+.PP
+\-N, \-\-no\-buildid\-cache
+.RS 4
+不更新 buildid 缓存。在 perf\&.data 文件中的信息（含 buildid）已经够用时，
+这能省下一些开销。也可把 "record\&.build\-id" 配置变量设为 \fIno\-cache\fR 以获得同样效果。
+.RE
+.PP
+\-G name,\&..., \-\-cgroup name,\&...
+.RS 4
+只在名为 "name" 的容器（cgroup）内监控。此选项仅在按 CPU 模式下可用。
+cgroup 文件系统必须已挂载。当容器 "name" 的所有线程在被监控的 CPU 上运行时会被监控。
+可给出多个 cgroup。每个 cgroup 对应相应的事件，即第一个 cgroup 对应第一个事件，
+第二个对应第二个事件，依此类推。可以用 \-G foo,,bar 这样的写法给出空 cgroup（始终监控）。
+cgroup 必须有对应的事件，即它们总是指代命令行中先前定义的事件。若用户想为特定
+cgroup 跟踪多个事件，可写 \fI\-e e1 \-e e2 \-G foo,foo\fR，或直接写
+\fI\-e e1 \-e e2 \-G foo\fR\&.
+若想对某个 cgroup 与全系统都监控 \fIcycles\fR，可用命令行：
+\fIperf stat \-e cycles \-G cgroup_name \-a \-e cycles\fR\&.
+.RE
+.PP
+\-b, \-\-branch\-any
+.RS 4
+启用已 taken 分支栈采样。可采样任意类型的已 taken 分支。这是 \-\-branch\-filter any 的简写。
+更多信息见 \-\-branch\-filter。
+.RE
+.PP
+\-j, \-\-branch\-filter
+.RS 4
+启用已 taken 分支栈采样。每个样本捕获一系列连续的已 taken 分支。
+每个样本捕获的分支数取决于底层硬件、关注的分支类型以及所执行的代码。
+可以通过启用过滤器来选择要捕获的分支类型。定义了以下过滤器：
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+any: 任意类型的分支
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+any_call: 任意函数调用或系统调用
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+any_ret: 任意函数返回或系统调用返回
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+ind_call: 任意间接分支
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+ind_jmp: 任意间接跳转
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+call: 直接调用，含远调用（进入/退出内核）
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+u: 仅当分支目标在用户态时
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+k: 仅当分支目标在内核中时
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+hv: 仅当目标在虚拟化层时
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+in_tx: 仅当目标处于硬件事务中时
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+no_tx: 仅当目标不处于硬件事务中时
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+abort_tx: 仅当目标是硬件事务中止时
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+cond: 条件分支
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+stack: 保存调用栈
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+no_flags: 不保存分支标志，如预测、误预测等
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+no_cycles: 不保存分支周期数
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+hw_index: 保存分支的硬件索引
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+save_type: 采样时保存分支类型，以便日后取不到二进制时仍能使用。在支持 Intel 架构 LBR 的平台（第 12 代及以后的客户端，或第 4 代及以后的 Xeon 服务器）上，启用已 taken 分支栈采样时会无条件启用保存分支类型。
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+priv: 采样时保存特权状态，以便日后取不到二进制时仍能使用
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+counter: 保存自上一条分支条目以来该事件发生的次数。此特性目前只受更新的 CPU 支持，如 Intel Sierra Forest 及之后的平台；在不受支持的内核或 CPU 上使用会报错。
+.RE
+.sp
+该选项至少需要在 any、any_call、any_ret、ind_call、cond 中选一个分支类型。
+特权级别可以省略，此时分支过滤器沿用相应事件的特权级别。内核（k）与虚拟化（hv）
+特权级别都受权限限制。对多个事件采样时，所有采样事件都会启用分支栈采样，
+且各事件采样到的分支类型相同。各个过滤器须以逗号分隔的列表给出：
+\-\-branch\-filter any_ret,u,k 注意此特性未必在所有处理器上都可用。
+.PP
+\-W, \-\-weight
+.RS 4
+启用带权采样。每个样本额外记录一个权重，可用 weight 与 local_weight 排序键显示。
+目前这在现代 Intel CPU 上适用于 TSX 中止事件以及精确模式下的部分内存事件。
+.RE
+.PP
+\-\-namespaces
+.RS 4
+记录 PERF_RECORD_NAMESPACES 类型的事件。这会启用 \fIcgroup_id\fR 排序键。
+.RE
+.PP
+\-\-all\-cgroups
+.RS 4
+记录 PERF_RECORD_CGROUP 类型的事件。这会启用 \fIcgroup\fR 排序键。
+.RE
+.PP
+\-\-transaction
+.RS 4
+为与事务有关的事件记录事务标志。
+.RE
+.PP
+\-\-per\-thread
+.RS 4
+使用按线程的 mmap。默认创建按 CPU 的 mmap。此选项覆盖该默认行为，改用按线程的 mmap。
+其副作用是自动禁用继承。若与 \-a 或 \-C 选项同时使用，\-\-per\-thread 会被忽略并给出警告。
+.RE
+.PP
+\-D, \-\-delay=
+.RS 4
+程序启动后先等待 msecs 毫秒再开始测量（\-1 表示以事件禁用状态启动），
+或只在指定的若干毫秒区间内启用事件（例如 \-D 10\-20,30\-40 表示先等 10 毫秒，
+启用 10 毫秒，再等 10 毫秒，再启用 10 毫秒，然后停止）。
+注意，延迟启用事件有助于滤掉程序的启动阶段，因为该阶段往往很不一样。
+.RE
+.PP
+\-I, \-\-intr\-regs
+.RS 4
+在中断时（即计数器溢出时）为每个样本捕获机器状态（寄存器）。
+捕获的寄存器列表取决于体系结构。此选项默认关闭。
+可以用符号名选择要采样的寄存器，例如在 x86 上用 ax、si。
+用 \-\-intr\-regs=\e? 列出可用的寄存器。
+给出寄存器名时传入逗号分隔的列表，如 \-\-intr\-regs=ax,bx\&.
+寄存器列表与体系结构有关。
+.RE
+.PP
+\-\-user\-regs
+.RS 4
+与 \-I 类似，但在采样时捕获用户态寄存器。用 \-\-user\-regs=\e? 列出可用的用户态寄存器。
+.RE
+.PP
+\-\-running\-time
+.RS 4
+记录读事件（:S）中的运行时间与启用时间。
+.RE
+.PP
+\-k, \-\-clockid
+.RS 4
+设置 perf_event_type 记录中各时间字段所用的时钟 id。参见 clock_gettime()\&.
+特别地支持 CLOCK_MONOTONIC 与 CLOCK_MONOTONIC_RAW，某些事件还可能允许
+CLOCK_BOOTTIME、CLOCK_REALTIME 与 CLOCK_TAI\&.
+.RE
+.PP
+\-S, \-\-snapshot
+.RS 4
+选择 AUX 区追踪的快照模式。此选项只对 AUX 区追踪事件有效。
+可选地在此选项之后跟一个字符串，给出某些快照捕获参数：
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIe\fR: 退出时再取一次快照，保证输出文件中至少有一个快照；
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+<size>: 若该 PMU 支持，可指定想要的快照大小。
+.RE
+.sp
+在快照模式下，追踪数据只在收到 SIGUSR2 信号时捕获；若给出上面的 \fIe\fR 选项，退出时也会捕获。
+.PP
+\-\-aux\-sample[=OPTIONS]
+.RS 4
+选择 AUX 区采样。\-e 选项所选的事件中至少要有一个是 AUX 区事件。
+其它事件上会生成样本，其中含有来自 AUX 区的数据。可选地给出样本大小，
+否则默认为 4KiB。
+.RE
+.PP
+\-\-proc\-map\-timeout
+.RS 4
+处理已存在线程的 /proc/XXX/mmap 时可能耗时很长，因为该文件可能很大。
+此时需要一个超时。此选项设置超时上限，默认值为 500 毫秒。
+.RE
+.PP
+\-\-switch\-events
+.RS 4
+记录上下文切换事件，即 PERF_RECORD_SWITCH 或 PERF_RECORD_SWITCH_CPU_WIDE 类型的事件。
+在某些情况下（如 Intel PT、CoreSight 或 Arm SPE）切换事件会自动启用，
+可用 \-\-no\-switch\-events 选项抑制。
+.RE
+.PP
+\-\-vmlinux=PATH
+.RS 4
+指定带 debuginfo 的 vmlinux 路径。（BPF 序言开启时有效）
+.RE
+.PP
+\-\-buildid\-all
+.RS 4
+无论是否真的命中，都记录所有 DSO 的 build\-id。
+.RE
+.PP
+\-\-buildid\-mmap
+.RS 4
+在 map 事件中记录 build\-id 的旧选项，如今已是默认行为。
+其行为与 \-\-no\-buildid 相同。用 \-\-no\-buildid\-mmap 关闭。
+.RE
+.PP
+\-\-aio[=n]
+.RS 4
+在异步（Posix AIO）追踪写入模式下使用 <n> 个控制块（默认 1，最大 4）。
+只有当 perf 工具链接的 libc 库提供 Posix AIO API 实现时才支持异步模式。
+.RE
+.PP
+\-\-affinity=mode
+.RS 4
+按 \fImode\fR 值所定义的策略设置追踪读取线程的亲和性掩码：
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+node \- 线程亲和性掩码设为所处理 mmap 缓冲区的 NUMA 节点 cpu 掩码
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+cpu \- 线程亲和性掩码设为所处理 mmap 缓冲区的 cpu
+.RE
+.PP
+\-\-mmap\-flush=number
+.RS 4
+指定从 mmap 数据页中取出并处理以输出的最小字节数。可用 B/K/M/G 后缀给出该数目。
+允许的最大值是已 mmap 数据页大小的四分之一。
+默认选项值为 1 字节，即输出写线程每次在 mmap 缓冲中发现新数据时就把数据取出，
+可能压缩（\-z）后写入输出 perf\&.data 或管道。
+与较小的数据块相比，较大的数据块压缩效果更好，因此从输出体积的角度看，
+从 mmap 数据页中取出较大的数据块更可取。
+此外在某些情况下，用更大的数据量执行较少的输出写系统调用，可能比用更小的数据量
+执行更多的写系统调用更省时间，从而降低运行时剖析的开销。
+.RE
+.PP
+\-z, \-\-compression\-level[=n]
+.RS 4
+以指定级别 n 生成压缩追踪（默认 1 \- 压缩最快，22 \- 追踪体积最小）。
+.RE
+.PP
+\-\-all\-kernel
+.RS 4
+把所用的全部事件配置为在内核空间运行。
+.RE
+.PP
+\-\-all\-user
+.RS 4
+把所用的全部事件配置为在用户空间运行。
+.RE
+.PP
+\-\-kernel\-callchains
+.RS 4
+只从内核空间采集调用链，即把 perf_event_attr\&.exclude_callchain_user 置 1。
+.RE
+.PP
+\-\-user\-callchains
+.RS 4
+只从用户空间采集调用链，即把 perf_event_attr\&.exclude_callchain_kernel 置 1。
+不要同时使用 \-\-kernel\-callchains 与 \-\-user\-callchains，否则不会采集到任何调用链。
+.RE
+.PP
+\-\-timestamp\-filename
+.RS 4
+在输出文件名后追加时间戳。
+.RE
+.PP
+\-\-timestamp\-boundary
+.RS 4
+记录时间戳边界（首批/末批样本的时间）。
+.RE
+.PP
+\-\-switch\-output[=mode]
+.RS 4
+生成多个带时间戳前缀的 perf\&.data 文件，按 \fImode\fR 值切换到新文件：
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+"signal" \- 收到 SIGUSR2 时切换（默认值）
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+<size> \- 达到大小阈值时切换，该大小应为带单位字符后缀（\- B/K/M/G）的数字
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+<time> \- 达到时间阈值时切换，该值应为带单位字符后缀（\- s/m/h/d）的数字
+.RE
+.sp
+.if n .RS 4
+.nf
+注意：大小阈值的精度很大程度上取决于你的配置，即环形缓冲区（\-m）的数量与大小。
+取值较大时（如 >5M）一般更精确，取值较小时实际大小会有出入。
+.fam
+.fi
+.if n .RE
+.sp
+一种可能的用法是：在收到外部事件时把 perf\&.data 文件切分，之后（可能经 perf script）
+处理它，以判断该次 perf\&.data 快照是否值得保留。
+此选项隐含 \-\-timestamp\-filename、\-\-no\-buildid 与 \-\-no\-buildid\-cache\&.
+后两者的原因是减少数据文件切换的开销。仍可用下面的方式把它们打开：
+.sp
+.if n .RS 4
+.nf
+--switch-output --no-no-buildid  --no-no-buildid-cache
+.fam
+.fi
+.if n .RE
+.PP
+\-\-switch\-output\-event
+.RS 4
+触发 perf\&.data 文件切换的事件，会自动选择 \-\-switch\-output=signal，
+结果类似，因为内部的旁路线程也会向主线程发送 SIGUSR2。
+它使用与 \-\-event 相同的语法，但本身不会被记录，只在单独的旁路线程处理到
+\-\-switch\-output 事件时用于尽快切换 perf\&.data 文件。
+该旁路线程还用于其它用途，如即时处理 PERF_RECORD_BPF_EVENT 记录、
+向内核索取额外的 BPF 信息等。
+.RE
+.PP
+\-\-switch\-max\-files=N
+.RS 4
+用 \-\-switch\-output 轮转 perf\&.data 时只保留 N 个文件。
+.RE
+.PP
+\-\-dry\-run
+.RS 4
+解析选项后退出。\-\-dry\-run 可用来发现命令行选项中的错误。
+若配置文件中的 llvm\&.dump\-obj 设为 true，\fIperf record \-\-dry\-run \-e\fR
+可充当 BPF 脚本编译器。
+.RE
+.PP
+\-\-synth=TYPE
+.RS 4
+收集并合成给定类型的事件（逗号分隔）。注意此选项控制的是从 /proc 文件系统
+合成出的、代表已存在线程状态的事件。
+内核事件（以及某些其它事件）无论此选项如何选择都会被记录。
+例如 \-\-synth=no 仍会得到内核与模块的 MMAP 事件。
+可用的类型有：
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fItask\fR \- 为每个任务合成 FORK 与 COMM 事件
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fImmap\fR \- 为每个进程合成 MMAP 事件（隐含 \fItask\fR）
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIcgroup\fR \- 为每个 cgroup 合成 CGROUP 事件
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIall\fR \- 合成全部事件（默认）
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIno\fR \- 不合成上述任何事件
+.RE
+.PP
+\-\-tail\-synthesize
+.RS 4
+不在记录开始时收集非样本事件（如 fork、comm、mmap），而是在输出文件收尾时收集。
+这样收集到的非样本事件反映的是记录结束时系统的状态。
+.RE
+.PP
+\-\-overwrite
+.RS 4
+让所有事件使用可覆盖的环形缓冲区。可覆盖的环形缓冲区工作方式类似飞行记录仪：
+一旦写满，内核会覆盖最旧的记录，
+这些记录因而永远不会进入 perf\&.data 文件。
+同时使用 \fI\-\-overwrite\fR 与
+\fI\-\-switch\-output\fR 时，
+perf 会记录并丢弃事件，
+直到收到信号，这意味着检测到了值得拍下当前事件快照的异常情况，
+快照内容即当时环形缓冲区中容纳的那些最新事件。
+\fIoverwrite\fR 属性也可以用配置项为某个事件设置或取消，例如：
+\fIcycles/overwrite/\fR 与 \fIinstructions/no\-overwrite/\fR\&.
+此选项隐含 \-\-tail\-synthesize\&.
+.RE
+.PP
+\-\-kcore
+.RS 4
+复制一份 /proc/kcore 并放到 perf 数据文件所在目录中。
+.RE
+.PP
+\-\-max\-size=<size>
+.RS 4
+限制样本数据的最大大小，<size> 应为带单位字符后缀（\- B/K/M/G）的数字。
+.RE
+.PP
+\-\-num\-thread\-synthesize
+.RS 4
+为已存在进程合成事件时运行的线程数，默认线程数为 1。
+.RE
+.PP
+\-\-control=fifo:ctl\-fifo[,ack\-fifo], \-\-control=fd:ctl\-fd[,ack\-fd]
+.RS 4
+ctl\-fifo / ack\-fifo 被打开后按如下方式用作 ctl\-fd / ack\-fd\&.
+在 ctl\-fd 描述符上监听用于控制测量的命令。
+可用的命令有：
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIenable\fR: 启用事件
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIdisable\fR: 禁用事件
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIenable name\fR: 启用名为 \fIname\fR 的事件
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIdisable name\fR: 禁用名为 \fIname\fR 的事件
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIsnapshot\fR: AUX 区追踪快照\&.
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIstop\fR: 停止 perf record
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fIping\fR: ping
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\*(Aqevlist [\-v|\-g|\-F] : 列出全部事件
+.RE
+.sp
+.if n .RS 4
+.nf
+-F  只显示每个事件所用的采样频率。
+-v  显示所有字段。
+-g  显示事件分组信息。
+.fam
+.fi
+.if n .RE
+.sp
+可用 \-\-delay=\-1 选项以事件禁用状态开始测量。可选地向 ack\-fd 描述符发送控制命令
+完成通知（\fIack\en\fR），以便与控制进程同步。下面是测量期间启用与禁用事件的
+bash 脚本示例：
+.sp
+.if n .RS 4
+.nf
+#!/bin/bash
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+ctl_dir=/tmp/
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+ctl_fifo=${ctl_dir}perf_ctl\&.fifo
+test -p ${ctl_fifo} && unlink ${ctl_fifo}
+mkfifo ${ctl_fifo}
+exec {ctl_fd}<>${ctl_fifo}
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+ctl_ack_fifo=${ctl_dir}perf_ctl_ack\&.fifo
+test -p ${ctl_ack_fifo} && unlink ${ctl_ack_fifo}
+mkfifo ${ctl_ack_fifo}
+exec {ctl_fd_ack}<>${ctl_ack_fifo}
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+perf record -D -1 -e cpu-cycles -a               \e
+            --control fd:${ctl_fd},${ctl_fd_ack} \e
+            -- sleep 30 &
+perf_pid=$!
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+sleep 5  && echo 'enable' >&${ctl_fd} && read -u ${ctl_fd_ack} e1 && echo "enabled(${e1})"
+sleep 10 && echo 'disable' >&${ctl_fd} && read -u ${ctl_fd_ack} d1 && echo "disabled(${d1})"
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+exec {ctl_fd_ack}>&\-
+unlink ${ctl_ack_fifo}
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+exec {ctl_fd}>&\-
+unlink ${ctl_fifo}
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+wait -n ${perf_pid}
+exit $?
+.fam
+.fi
+.if n .RE
+.PP
+\-\-threads=<spec>
+.RS 4
+用并行线程把收集到的追踪数据写入多个数据文件。<spec> 的值可以是用户自定义的掩码列表。
+以冒号分隔的掩码定义由哪个线程监控哪些 CPU，该线程的亲和性掩码用斜杠分隔：
+.RE
+.sp
+.if n .RS 4
+.nf
+<cpus mask 1>/<affinity mask 1>:<cpus mask 2>/<affinity mask 2>:...
+.fam
+.fi
+.if n .RE
+.sp
+各 CPU 或亲和性掩码不得与其它对应的掩码重叠。无效的 CPU 会被忽略，
+但只含无效 CPU 的掩码是不允许的。
+例如用户给出下面的写法：
+.sp
+.if n .RS 4
+.nf
+0,2-4/2-4:1,5-7/5-7
+.fam
+.fi
+.if n .RE
+.sp
+表示并行线程布局由两个线程组成：第一个线程监控 CPU 0 与 2\-4，其亲和性掩码为 2\-4，
+第二个线程监控 CPU 1 与 5\-7，其亲和性掩码为 5\-7\&.
+<spec> 的值也可以是表示预定义并行线程布局的字符串：
+.sp
+.RS 4
+.IP \(bu 2.3
+cpu \- 为每个被监控的 cpu 创建一个新的数据流线程
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+core \- 按核心分组的 CPU 创建一个新线程
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+package \- 按封装分组的 CPU 创建一个新线程
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+numa \- 按 NUMA 域分组的 CPU 创建一个新线程
+.RE
+.sp
+预定义布局可用于 CPU 数量很多的系统，以免生成多个按 cpu 的流式线程，
+同时仍能避免数据目录文件中出现 LOST 事件。
+该选项不给值或给空值时默认为 CPU 布局。
+由选项值定义或给出的掩码会经过 \-C 选项所给掩码的过滤。
+.PP
+\-\-debuginfod[=URLs]
+.RS 4
+指定缓存 perf\&.data 中二进制时所用的 debuginfod URL，其语法与 DEBUGINFOD_URLS
+环境变量相同，例如：
+.RE
+.sp
+.if n .RS 4
+.nf
+http://192\&.168\&.122\&.174:8002
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+若未指定 URL，则使用 DEBUGINFOD_URLS 系统环境变量的值。
+.fam
+.fi
+.if n .RE
+.PP
+\-\-off\-cpu
+.RS 4
+启用基于 BPF 的 off\-cpu 剖析。BPF 程序收集任务调度信息及（用户态）栈回溯，
+并把它们保存为名为 "offcpu\-time" 的软件事件的样本数据。
+样本周期为任务睡眠的纳秒数。
+注意 BPF 目前只能使用帧指针（"fp"）采集栈回溯，因此未带帧指针构建的应用程序
+可能会看到虚假的地址。
+off\-cpu 剖析由两类样本构成：直接样本，行为与常规样本相同；
+以及累积样本，存放在 BPF 栈回溯映射中，在所有常规样本之后呈现。
+.RE
+.PP
+\-\-off\-cpu\-thresh
+.RS 4
+当任务的 off\-cpu 时间达到该阈值（毫秒）时，生成一个直接的 off\-cpu 样本。默认值为 500ms。
+.RE
+.PP
+\-\-setup\-filter=<action>
+.RS 4
+准备供普通用户使用的 BPF 过滤器。动作应为 "pin" 或 "unpin"。过滤器在被 pin 之后即可使用。
+.RE
+.PP
+\-\-data\-mmap
+.RS 4
+为不可执行映射记录 MMAP 事件。perf 基本上只记录可执行映射，
+但用样本地址分析数据访问时，记录数据映射是有用的。
+因此使用 \-d 选项会启用它，除非手工指定 \-\-no\-data\-mmap。
+.RE
+.SH "Intel 混合支持"
+.sp
+perf 工具对 Intel 混合事件的支持。
+.sp
+在某些 Intel 平台（如 AlderLake）上，平台是混合的，由 atom cpu 与 core cpu 组成。
+每个 cpu 有各自的事件列表。部分事件在 core cpu 上可用，部分在 atom cpu 上可用，
+还有些在两者上都可用。
+.sp
+内核通过 sysfs 导出两个新的 cpu pmu：
+/sys/bus/event_source/devices/cpu_core /sys/bus/event_source/devices/cpu_atom
+.sp
+这些目录下会创建 \fIcpus\fR 文件。例如：
+.sp
+.if n .RS 4
+.nf
+cat /sys/bus/event_source/devices/cpu_core/cpus 0-15
+cat /sys/bus/event_source/devices/cpu_atom/cpus 16-23
+.fam
+.fi
+.if n .RE
+.sp
+这表示 cpu0\-cpu15 是 core cpu，cpu16\-cpu23 是 atom cpu\&.
+.sp
+与从前一样，用 perf\-list 列出符号事件。
+.sp
+.if n .RS 4
+.nf
+perf list
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+inst_retired\&.any [Fixed Counter: Counts the number of instructions retired\&. Unit: cpu_atom] inst_retired\&.any [Number of instructions retired\&. Fixed Counter \- architectural event\&. Unit: cpu_core]
+.fam
+.fi
+.if n .RE
+.sp
+简述中会加上 \fIUnit: xxx\fR，以表明该事件属于哪个 pmu。同名事件可以对应不同的 pmu。
+.sp
+用特定 pmu 启用混合事件
+.sp
+要启用仅 core 或仅 atom 的事件，支持如下语法：
+.sp
+.if n .RS 4
+.nf
+        cpu_core/<event name>/
+或
+        cpu_atom/<event name>/
+.fam
+.fi
+.if n .RE
+.sp
+例如，在 core cpu 上统计 \fIcycles\fR 事件。
+.sp
+.if n .RS 4
+.nf
+perf stat -e cpu_core/cycles/
+.fam
+.fi
+.if n .RE
+.sp
+为一个硬件事件自动创建两个事件
+.sp
+当创建某个事件，而该事件在 atom 与 core 上都可用时，会自动创建两个事件，
+一个用于 atom，另一个用于 core。多数硬件事件与缓存事件在 cpu_core 与 cpu_atom 上都可用。
+.sp
+硬件事件有预定义的 config（如 cycles 为 0），但在混合平台上内核需要知道该事件来自何处
+（来自 atom 还是来自 core）。原来的 perf 事件类型 PERF_TYPE_HARDWARE 携带不了 pmu 信息，
+因此该类型现被扩展为可识别 PMU 的类型，PMU 类型 ID 存放在 attr\&.config[63:32]。
+.sp
+PMU 类型 ID 从 sysfs 获取：
+/sys/bus/event_source/devices/cpu_atom/type /sys/bus/event_source/devices/cpu_core/type
+.sp
+PERF_TYPE_HARDWARE 的新 attr\&.config 布局：
+.sp
+.if n .RS 4
+.nf
+PERF_TYPE_HARDWARE: 0xEEEEEEEE000000AA AA: hardware event ID EEEEEEEE: PMU type ID
+.fam
+.fi
+.if n .RE
+.sp
+缓存事件与此类似。类型 PERF_TYPE_HW_CACHE 也被扩展为可识别 PMU 的类型，
+PMU 类型 ID 存放在 attr\&.config[63:32]。
+.sp
+PERF_TYPE_HW_CACHE 的新 attr\&.config 布局：
+.sp
+.if n .RS 4
+.nf
+PERF_TYPE_HW_CACHE: 0xEEEEEEEE00DDCCBB BB: hardware cache ID CC: hardware cache op ID DD: hardware cache op result ID EEEEEEEE: PMU type ID
+.fam
+.fi
+.if n .RE
+.sp
+启用硬件事件而未指定 pmu 时（如本例中的 perf stat \-e cycles \-a），会自动创建两个事件。
+.sp
+.if n .RS 4
+.nf
+-----------------------------------------------------------------
+perf_event_attr:
+  size                             120
+  config                           0x400000000
+  sample_type                      IDENTIFIER
+  read_format                      TOTAL_TIME_ENABLED|TOTAL_TIME_RUNNING
+  disabled                         1
+  inherit                          1
+  exclude_guest                    1
+-----------------------------------------------------------------
+.fam
+.fi
+.if n .RE
+.sp
+以及
+.sp
+.if n .RS 4
+.nf
+-----------------------------------------------------------------
+perf_event_attr:
+  size                             120
+  config                           0x800000000
+  sample_type                      IDENTIFIER
+  read_format                      TOTAL_TIME_ENABLED|TOTAL_TIME_RUNNING
+  disabled                         1
+  inherit                          1
+  exclude_guest                    1
+-----------------------------------------------------------------
+.fam
+.fi
+.if n .RE
+.sp
+类型 0 是 PERF_TYPE_HARDWARE\&. 0x400000000 中的 0x4 表示它是 cpu_core pmu，
+0x800000000 中的 0x8 表示它是 cpu_atom pmu（atom pmu 的类型 id 是随机的）。
+.sp
+内核在 cpu0\-cpu15（core cpu）上创建 \fIcycles\fR (0x400000000)，
+在 cpu16\-cpu23（atom cpu）上创建 \fIcycles\fR (0x800000000)。
+.sp
+perf\-stat 的结果显示两个事件：
+.sp
+.if n .RS 4
+.nf
+Performance counter stats for 'system wide':
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+6,744,979      cpu_core/cycles/
+1,965,552      cpu_atom/cycles/
+.fam
+.fi
+.if n .RE
+.sp
+第一个 \fIcycles\fR 是 core 事件，第二个是 atom 事件\&.
+.sp
+线程模式的例子：
+.sp
+perf\-stat 报告混合事件的缩放计数，并显示百分比。该百分比是事件的运行时间与启用时间之比。
+.sp
+一个例子是 \fItriad_loop\fR 运行在 cpu16（atom core）上，
+此时可以看到 core cycles 的缩放值为 160,444,092，百分比为 0\&.47%\&.
+.sp
+.if n .RS 4
+.nf
+perf stat -e cycles -- taskset -c 16 \&./triad_loop
+.fam
+.fi
+.if n .RE
+.sp
+与前面一样，会创建两个事件。
+.sp
+.if n .RS 4
+.nf
+\&.ft C
+perf_event_attr:
+  size                             120
+  config                           0x400000000
+  sample_type                      IDENTIFIER
+  read_format                      TOTAL_TIME_ENABLED|TOTAL_TIME_RUNNING
+  disabled                         1
+  inherit                          1
+  enable_on_exec                   1
+  exclude_guest                    1
+\&.ft
+.fam
+.fi
+.if n .RE
+.sp
+以及
+.sp
+.if n .RS 4
+.nf
+\&.ft C
+perf_event_attr:
+  size                             120
+  config                           0x800000000
+  sample_type                      IDENTIFIER
+  read_format                      TOTAL_TIME_ENABLED|TOTAL_TIME_RUNNING
+  disabled                         1
+  inherit                          1
+  enable_on_exec                   1
+  exclude_guest                    1
+\&.ft
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+Performance counter stats for 'taskset -c 16 \&./triad_loop':
+.fam
+.fi
+.if n .RE
+.sp
+.if n .RS 4
+.nf
+233,066,666      cpu_core/cycles/                                              (0\&.43%)
+604,097,080      cpu_atom/cycles/                                              (99\&.57%)
+.fam
+.fi
+.if n .RE
+.sp
+perf\-record：
+.sp
+若 perf record 中没有指定 \fI\-e\fR，在混合平台上会创建两个默认的 \fIcycles\fR 并加入事件列表，
+一个用于 core，另一个用于 atom。
+.sp
+perf\-stat：
+.sp
+若 perf stat 中没有指定 \fI\-e\fR，在混合平台上除软件事件外，
+还会按顺序创建下列事件并加入事件列表。
+.sp
+.if n .RS 4
+.nf
+cpu_core/cycles/, cpu_atom/cycles/, cpu_core/instructions/, cpu_atom/instructions/, cpu_core/branches/, cpu_atom/branches/, cpu_core/branch-misses/, cpu_atom/branch-misses/
+.fam
+.fi
+.if n .RE
+.sp
+当然，perf\-stat 与 perf\-record 都支持用特定 pmu 启用混合事件。
+.sp
+.if n .RS 4
+.nf
+e\&.g\&. perf stat -e cpu_core/cycles/ perf stat -e cpu_atom/cycles/ perf stat -e cpu_core/r1a/ perf stat -e cpu_atom/L1-icache-loads/ perf stat -e cpu_core/cycles/,cpu_atom/instructions/ perf stat -e {cpu_core/cycles/,cpu_core/instructions/}
+.fam
+.fi
+.if n .RE
+.sp
+但 \fI{cpu_core/cycles/,cpu_atom/instructions/}\fR 会给出警告并禁用分组，
+因为组内的 pmu 不匹配（cpu_core 与 cpu_atom）。
+.SH "相关命令"
+.sp
+\fBperf\-stat\fR(1)，\fBperf\-list\fR(1)，\fBperf\-intel\-pt\fR(1)
