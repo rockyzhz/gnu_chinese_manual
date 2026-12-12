@@ -1,0 +1,808 @@
+.\"
+.de CO
+\dB\\$1\fP \fI\\$2\fP
+..
+.ll 140
+.TH CRASH "9" "" "" "系统管理命令"
+.SH "名称"
+crash \- 分析 Linux 崩溃转储数据或运行中的系统
+.SH "语法"
+.B crash
+[\fIOPTION\fR]... \fINAMELIST MEMORY-IMAGE[@ADDRESS]    (dumpfile form)\fR
+.br
+.B crash
+[\fIOPTION\fR]... \fI[NAMELIST]                         (live system form)\fR
+.SH "描述"
+.B crash
+是一个用于交互式分析 Linux 系统运行期间状态、或内核发生崩溃并生成
+核心转储之后的系统状态的工具。这些转储由
+.I netdump、
+.I diskdump、
+.I LKCD、
+.I kdump、
+.I xendump、
+.I kvmdump
+或
+.I VMware
+设施生成。它大致基于 SVR4 UNIX 的
+.B crash
+命令，但通过与
+.B gdb(1)
+调试器完全合并而得到了显著增强。二者的结合实际上把传统 UNIX
+crash 工具与内核紧密相关的特性，同
+.B gdb(1)
+在源代码级上的调试能力结合到了一起。
+.PP
+在
+.I dumpfile form
+下，必须同时给出 NAMELIST 和 MEMORY-IMAGE 参数。在
+.I live system form
+下，如果内核的
+.I vmlinux
+文件不在已知位置（例如
+.I /usr/lib/debug/lib/modules/<kernel-version>
+目录）中，就必须给出 NAMELIST 参数。
+.PP
+.B crash
+工具还经过了扩展，以支持分析 Xen hypervisor 崩溃时生成的转储文件。
+在这种情况下，NAMELIST 参数必须是
+.I xen-syms
+二进制文件。Xen hypervisor 不支持实时系统分析。
+.PP
+.B crash
+工具的命令集由一些通用的内核核心分析工具组成，例如所有进程的内核栈
+回溯、源代码反汇编、格式化的内核结构体和变量显示、虚拟内存数据、
+链表转储等，同时还包含若干深入考察特定内核子系统的命令。也可以输入适当的
+.B gdb
+命令，这些命令会转交给
+.B gdb
+模块执行。
+如需要，命令可以放在
+.I $HOME/.crashrc
+文件、当前目录下的
+.I .crashrc
+文件，或两者之中。初始化时先执行
+.I $HOME/.crashrc
+中的命令，随后执行
+.I ./.crashrc
+文件中的命令。
+.PP
+.B crash
+工具的设计目标是不依赖 Linux 版本。当新的内核源代码影响到
+.B crash
+及其命令集的正常功能时，该工具会更新以识别新的内核代码改动，
+同时保持对早期版本的向后兼容。
+.SH "选项"
+.de BS
+\fB\\$1\fP\ \fR\\$2\fP
+..
+.TP
+.BI NAMELIST
+这是未压缩内核映像（即
+.I vmlinux
+文件）的路径，或是 Xen hypervisor 映像（即
+.I xen-syms
+文件）的路径，该映像是用 “\-g” 选项编译出来的。
+在使用
+.I dumpfile form
+时，
+.I vmlinux
+文件可以是 gzip 或 bzip2 格式的压缩文件。
+.TP
+.BI MEMORY-IMAGE[@ADDRESS]
+由
+.I netdump、
+.I diskdump、
+.I LKCD、
+.I kdump、
+.I xendump、
+.I kvmdump
+或
+.I VMware
+设施创建的内核核心转储文件。
+.PP
+如果没有给出 MEMORY-IMAGE 参数，会话将在实时系统上启动，这通常需要 root
+权限，因为访问系统内存要使用设备文件。默认情况下，如果
+.I /dev/crash
+存在就使用它；若不存在则使用
+.I /dev/mem
+；但如果内核配置了
+.B CONFIG_STRICT_DEVMEM
+，则使用
+.I /proc/kcore
+。可以显式给出
+.I /dev/crash、
+.I /dev/mem
+或
+.I /proc/kcore。
+.PP
+如果转储文件是没有描述文件内容的头部信息的原始 RAM 转储文件，则必须在
+MEMORY-IMAGE 后附加 @ADDRESS。可以给出多个 MEMORY-IMAGE@ADDRESS 有序对，
+每个转储文件包含一段连续的 RAM，其中 ADDRESS 值是该块物理起始地址的
+十六进制表示。这些物理地址值将用于在 /var/tmp 中创建一个临时 ELF 头，
+它只在 crash 会话期间存在。如果原始 RAM 转储文件代表的是活动内存来源
+（例如 memory-backend-file 对象用 QEMU mem-path 参数指定的内存），则必须在
+MEMORY-IMAGE 名称前加上 “live:”。
+.PP
+作为 VMware 设施，
+.B crash
+工具能够处理由虚拟机挂起或客户机核心转储生成的 VMware 虚拟机内存转储。
+在这种情况下，应使用 .vmss 或 .guest 文件作为 MEMORY-IMAGE，并且 .vmem
+文件必须位于同一目录中。
+.TP
+.BI mapfile
+如果 NAMELIST 文件不是正在运行的（实时系统形式）内核，或系统崩溃时正在运行的
+（转储文件形式）内核，就应在命令行给出原始内核的
+.I System.map
+文件。
+.P
+.BI -h \ [option]
+.br
+.BI \-\-help \ [option]
+.RS
+不带
+.I option
+参数时，显示
+.B crash
+的用法帮助信息。如果
+.I option
+参数是某个
+.B crash
+命令名，则显示该命令的帮助页。如果它是字符串 “input”，则显示
+介绍
+.B crash
+各种命令行输入选项的页面。如果它是字符串 “output”，则显示介绍命令行
+输出选项的页面。如果它是字符串 “all”，则显示所有可能的帮助信息。显示帮助
+信息后，
+.B crash
+退出。
+.RE
+.TP
+.B \-s
+启动时直接静默进入 “crash>” 提示符，不显示任何版本、GPL 或
+.B crash
+初始化信息；并且默认情况下，运行期命令的输出不会传给任何滚动命令。
+.TP
+.BI \-i \ file
+在显示 “crash>” 提示符以供用户交互输入之前，先执行
+.I file
+中的命令。
+.TP
+.BI \-d \ num
+设置内部调试级别。数字越大，
+.B crash
+初始化和运行时打印的调试数据就越多。
+.TP
+.B \-S
+使用
+.I /boot/System.map
+作为
+.I mapfile\fP。
+.TP
+.B \-e \fIvi | emacs\fR
+把
+.B readline(3)
+的命令行编辑模式设置为 “vi” 或 “emacs”。默认编辑模式是 “vi”。
+.TP
+.B \-f
+如果压缩过的
+.I vmlinux
+文件的原名不是以 “vmlinux” 开头，则强制使用该压缩文件。
+.TP
+.B \-k
+指出 NAMELIST 文件是 LKCD 的 “Kerntypes” 调试信息文件。
+.TP
+.BI -g \ [namelist]
+判断
+.I vmlinux
+或
+.I xen-syms
+名称列表文件是否包含调试数据。
+.TP
+.B \-t
+显示系统崩溃时间戳并退出。
+.TP
+.B \-L
+初始化时调用 mlockall(MCL_CURRENT|MCL_FUTURE)，尝试把它的全部虚拟地址空间锁定到内存中。
+如果该系统调用失败，会显示一条错误信息，但会话会继续。
+.TP
+.BI \-c \ tty-device
+把
+.I tty-device
+打开为用于输出调试信息的主控台。
+.TP
+.BI \-p \ page-size
+如果无法从转储文件确定处理器的页面大小，且也不能使用处理器默认值，则使用
+.I page-size。
+.TP
+.BI \-o \ filename
+只用于原始 RAM 转储文件的 MEMORY-IMAGE@ADDRESS 格式，指定新建 ELF vmcore 的
+文件名，该 vmcore 将被创建并用作转储文件。它会被保存下来，以便将来作为独立的
+vmcore 使用，从而取代原始的 RAM 转储文件。
+.P
+.B -m \fIoption=value\fR
+.br
+.B --machdep \fIoption=value\fR
+.RS
+把一对选项和值传给机器相关代码。这些与体系结构相关的选项/值对只在极少数
+情况下才需要：
+.P
+.nf
+X86_64:
+  phys_base=<physical-address>
+  irq_eframe_link=<value>
+  irq_stack_gap=<value>
+  max_physmem_bits=<value>
+  kernel_image_size=<value>
+  vm=orig       (pre-2.6.11 virtual memory address ranges)
+  vm=2.6.11     (2.6.11 and later virtual memory address ranges)
+  vm=xen        (Xen kernel virtual memory address ranges)
+  vm=xen-rhel4  (RHEL4 Xen kernel virtual memory address ranges)
+  vm=5level     (5-level page tables)
+  page_offset=<PAGE_OFFSET-value>
+PPC64:
+  vm=orig
+  vm=2.6.14     (4-level page tables)
+IA64:
+  phys_start=<physical-address>
+  init_stack_size=<size>
+  vm=4l         (4-level page tables)
+ARM:
+  phys_base=<physical-address>
+ARM64:
+  phys_offset=<physical-address>
+  kimage_voffset=<kimage_voffset-value>
+  max_physmem_bits=<value>
+  vabits_actual=<value>
+X86:
+  page_offset=<CONFIG_PAGE_OFFSET-value>
+.fi
+.RE
+.TP
+.B \-x
+自动从指定目录加载扩展模块。如果
+.B CRASH_EXTENSIONS
+shell 环境变量中指定了目录，则使用该目录。否则使用
+.I /usr/lib64/crash/extensions
+（64 位体系结构）或
+.I /usr/lib/crash/extensions
+（32 位体系结构）；如果它们不存在，则使用
+.I ./extensions
+目录。
+.TP
+.BI --active
+只跟踪每个 cpu 上的活动任务。
+.TP
+.BI --buildinfo
+显示 crash 二进制的构建日期、构建者的用户 ID、构建所在机器的主机名、
+目标体系结构、版本号和编译器版本。
+.TP
+.BI --memory_module \ modname
+使用
+.I modname
+作为
+.B crash.ko
+模块的替代内核模块，该模块用来创建
+.I /dev/crash
+设备。
+.TP
+.BI --memory_device \ device
+使用
+.I device
+作为
+.I /dev/crash、
+.I /dev/mem
+或
+.I /proc/kcore
+设备的替代设备。
+.TP
+.BI --log \ dumpfile
+转储内核日志缓冲区的内容。不需要内核名称列表参数，但转储文件必须包含取自
+原始 /proc/vmcore ELF 头部的 VMCOREINFO 数据。注意：该选项已废弃，对
+内核（>=v5.10）不再有效。
+.TP
+.B --no_kallsyms
+不使用内核模块目标文件中由 kallsyms 生成的符号信息。
+.TP
+.B --no_modules
+不访问也不显示任何与内核模块有关的信息。
+.TP
+.B --no_ikconf
+不尝试读取编译进以
+.B CONFIG_IKCONFIG
+配置的内核中的配置数据。
+.TP
+.B --no_data_debug
+不校验它所使用的全部结构体成员偏移和结构体大小的有效性。
+.TP
+.B --no_kmem_cache
+不初始化内核的 slab 缓存基础设施，使用 kmem_cache 相关数据的命令将无法工作。
+.TP
+.B --no_elf_notes
+不使用压缩 kdump 头部中保存于 ELF NT_PRSTATUS 注释里的寄存器做回溯。
+.TP
+.B --kmem_cache_delay
+把内核 slab 缓存基础设施的初始化推迟到运行期命令需要它时再进行。
+.TP
+.B --readnow
+把该标志传给内嵌的
+.B gdb
+模块，覆盖它从 NAMELIST 读取符号表时所采用的两阶段策略。
+.TP
+.B --smp
+指定被分析的系统是 SMP 内核。
+.P
+.B -v
+.br
+.B --version
+.RS
+显示
+.B crash
+工具的版本、内嵌
+.B gdb
+模块的版本、GPL 信息和版权声明。
+.RE
+.TP
+.BI --cpus \ number
+指定被分析的 SMP 系统中 cpu 的
+.I number
+数量。
+.TP
+.BI --osrelease \ dumpfile
+显示 kdump
+.I dumpfile
+头部中的 OSRELEASE vmcoreinfo 字符串。
+.TP
+.BI --hyper
+强制会话作为 Xen hypervisor 会话进行。
+.TP
+.BI --p2m_mfn \ pfn
+当 Xen hypervisor 或其 dom0 内核崩溃时，通常用 Xen hypervisor 或 dom0 内核
+来分析转储文件。也可以在命令行给出客户机 domU 内核的
+.I pfn
+值
+.I pfn_to_mfn_list_list
+，连同它的 NAMELIST 和转储文件一起分析任一客户机 domU 内核。
+.TP
+.BI --xen_phys_start \ physical-address
+为较老的 xendump 转储文件提供 Xen hypervisor 文本段和静态数据的基物理地址，
+这些转储文件的文件头部没有传递该信息。
+.TP
+.B --zero_excluded
+如果 makedumpfile(8) 设施已过滤压缩 kdump 转储文件，排除了各种非必要的页面，
+或者由于创建过程中出现 ENOSPC 或其他错误而把压缩的或 ELF 的 kdump 转储文件
+标记为不完整，那么任何读取缺失页面的尝试都会失败。使用该标志后，对这些
+页面的读取将返回以零填充的内存。
+.TP
+.B --no_panic
+不尝试找出内核崩溃时正在运行的任务。把初始上下文设为 cpu 0 上的 “swapper”
+任务。
+.TP
+.B --more
+使用
+.I /bin/more
+作为命令输出滚动程序，覆盖默认的
+.I /usr/bin/less
+以及
+.I ./.crashrc
+或
+.I $HOME/.crashrc
+中的任何设置。
+.TP
+.B --less
+使用
+.I /usr/bin/less
+作为命令输出滚动程序，覆盖
+.I ./.crashrc
+或
+.I $HOME/.crashrc
+中的任何设置。
+.TP
+.B --hex
+把默认命令输出基数设为 16，覆盖默认基数 10 以及
+.I ./.crashrc
+或
+.I $HOME/.crashrc
+中的任何基数设置。
+.TP
+.B --dec
+把默认命令输出基数设为 10，覆盖
+.I ./.crashrc
+或
+.I $HOME/.crashrc
+中的任何基数设置。这是默认的基数设置。
+.TP
+.B --CRASHPAGER
+使用
+.B CRASHPAGER
+shell 环境变量中定义的分页输出命令，覆盖
+.I ./.crashrc
+或
+.I $HOME/.crashrc
+中的任何设置。
+.TP
+.B --no_scroll
+不把运行期命令输出传给任何滚动命令。
+.TP
+.B --no_strip
+不对克隆的内核文本符号名做去符号处理。
+.TP
+.B --no_crashrc
+不执行
+.I $HOME/.crashrc
+或
+.I ./.crashrc
+中的命令。
+.TP
+.BI --mod \ directory
+用
+.B mod -S
+命令加载内核模块的调试信息时，在
+.I directory
+中而不是标准位置查找它们的目标文件。
+.TP
+.BI --src \ directory
+在指定目录而不是编译进调试信息中的标准位置查找内核源代码。
+.TP
+.BI --kaslr \ offset | auto
+如果 x86、x86_64、s390x 或 loongarch64 内核配置了
+.B CONFIG_RANDOMIZE_BASE，
+则该偏移值等于编译进 vmlinux 文件的符号值与它们重定位后的 KASLR 值之间的
+差值。若设为 auto，则自动计算 KASLR 偏移值。
+.TP
+.BI --reloc \ size
+分析以
+.B CONFIG_PHYSICAL_START
+值配置且该值大于其
+.B CONFIG_PHYSICAL_ALIGN
+值的实时 x86 内核时，需要给出一个重定位大小，其值等于两者之差。
+.TP
+.BI --hash \ count
+设置用于链表收集和校验的内部哈希队列头数量。默认数量为 32768。
+.TP
+.B --minimal
+启动一个受限于
+.I log、dis、rd、sym、eval、set
+和
+.I exit
+命令的会话。该选项或许能提供一种途径，从损坏或被截断的转储文件中提取
+少量/快速信息，或在某个内核子系统初始化例程会导致
+.B crash
+会话中止的情况下继续工作。
+.TP
+.BI --kvmhost \ [32|64]
+检查 x86 KVM 客户机转储文件时，该选项指定创建该转储文件的 KVM 主机是 x86
+（32 位）还是 x86_64（64 位）机器，覆盖自动确定的值。
+.TP
+.BI --kvmio \ <size>
+覆盖自动计算出的 KVM 客户机 I/O 空洞大小。
+.TP
+.BI --offline \ [show|hide]
+显示或隐藏与离线 cpu 有关的命令输出。默认设置为 show。
+.SH "命令"
+每个
+.B crash
+命令通常属于以下类别之一：
+.TP
+.I 符号显示
+显示内核文本/数据的内容，充分借助
+.B gdb
+的力量以符号形式格式化和显示数据结构。
+.TP
+.I 系统状态
+.B crash
+命令中的大多数是一组“了解内核”的命令，它们在系统范围或按任务逐个深入
+考察各个内核子系统。
+.TP
+.I 实用功能
+一组用途各异的辅助命令，有的很简单，有的则相当强大。
+.TP
+.I 会话控制
+控制
+.B crash
+会话本身的命令。
+.PP
+下面这个按字母顺序排列的列表只是对每个
+.B crash
+命令的非常简单的概览。
+但由于单个命令往往有若干选项，其输出差别很大，因此建议通过执行
+.I crash\ -h\ \fI<command>\fP
+查看每个命令的完整描述，或在
+.B crash
+会话中直接输入
+.B \fIhelp command\fP。
+.TP
+.I *
+“pointer to” 是
+.I struct
+或
+.I union
+命令的简写。它显示内核结构体或联合体的内容。
+.TP
+.I alias
+为命令创建一个单词形式的别名。
+.TP
+.I ascii
+显示 ASCII 字符图表，或把数值转换为它的 ASCII 组成部分。
+.TP
+.I bpf
+提供当前已加载 eBPF 程序和映射的信息。
+.TP
+.I bt
+显示任务的内核栈回溯。如果给出
+.I \-a
+选项，则显示所有 CPU 上活动任务的栈回溯。它常与
+.I foreach
+命令一起使用，用一条命令显示所有任务的回溯。
+.TP
+.I btop
+把字节值（物理偏移）转换为页号。
+.TP
+.I dev
+显示字符设备和块设备分配、I/O 端口使用、I/O 内存使用以及 PCI 设备数据
+方面的信息。
+.TP
+.I dis
+反汇编内存，可以是整个内核函数、从某地址开始的指定条数指令，或从函数
+起始处到指定内存位置。
+.TP
+.I eval
+计算表达式或数值类型，并以十六进制、十进制、八进制和二进制显示结果。
+.TP
+.I exit
+使
+.B crash
+退出。
+.TP
+.I extend
+动态加载或卸载
+.B crash
+共享对象扩展模块。
+.TP
+.I files
+显示某个上下文中已打开文件的信息。
+.TP
+.I foreach
+对系统中指定的（或全部）任务重复执行指定命令。
+.TP
+.I fuser
+显示正在使用指定文件或套接字的任务。
+.TP
+.I gdb
+把其参数传给内嵌的
+.B gdb
+模块。它适用于执行与
+.B crash
+命令同名的
+.B gdb
+命令。
+.TP
+.I help
+单独使用时显示命令菜单；后跟命令名时，显示该命令的完整描述、选项和示例。
+它的输出比本手册页完整、有用得多。
+.TP
+.I ipcs
+显示 System V IPC 设施的数据。
+.TP
+.I irq
+显示中断请求号和下半部中断处理方面的数据。
+.TP
+.I kmem
+显示内核内存使用情况的信息。
+.TP
+.I list
+显示链表的内容。
+.TP
+.I log
+按时间顺序显示内核 log_buf 的内容。
+.TP
+.I mach
+显示特定于机器类型的数据。
+.TP
+.I mod
+显示当前已安装内核模块的信息，或添加、删除指定内核模块的符号信息或调试信息。
+.TP
+.I mount
+显示当前已挂载文件系统的信息。
+.TP
+.I net
+显示各种与网络有关的数据。
+.TP
+.I p
+把其参数传给
+.B gdb
+的 “print” 命令进行计算和显示。
+.TP
+.I ps
+显示系统中指定进程或全部进程的进程状态。
+.TP
+.I pte
+把 PTE 的十六进制内容转换为它的物理页地址和页位设置。
+.TP
+.I ptob
+把页框号转换为它的字节值。
+.TP
+.I ptov
+把十六进制物理地址转换为内核虚拟地址。
+.TP
+.I q
+是 “exit” 命令的别名。
+.TP
+.I rd
+显示内存的内容，输出可按若干不同方式格式化。
+.TP
+.I repeat
+无限重复执行一条命令，可选择每次执行命令之间延迟指定秒数。
+.TP
+.I runq
+显示运行队列上的任务。
+.TP
+.I sbitmapq
+转储 sbitmap_queue 结构体的内容和位图中已使用的位。同时显示与
+sbitmap_queue 关联的结构体数组的转储。
+.TP
+.I search
+在用户或内核内存空间的某段范围内搜索给定值。
+.TP
+.I set
+设置新的上下文，或取得当前上下文用于显示。
+.TP
+.I sig
+显示一个或多个任务的信号处理数据。
+.TP
+.I struct
+显示结构体定义，或显示指定地址处内核结构体的内容。
+.TP
+.I swap
+显示每个已配置交换设备的信息。
+.TP
+.I sym
+把符号转换为它的虚拟地址，或把静态内核虚拟地址转换为它的符号——在合适的
+情况下转换为符号加偏移量的值。
+.TP
+.I sys
+显示特定于系统的数据。
+.TP
+.I task
+显示 task_struct 的内容。
+.TP
+.I tree
+显示红黑树或基数树的内容。
+.TP
+.I timer
+按时间顺序显示新旧两种风格的定时器队列项。
+.TP
+.I union
+与
+.I struct
+命令类似，但它作用于内核联合体。
+.TP
+.I vm
+显示某个上下文的基本虚拟内存信息。
+.TP
+.I vtop
+把用户或内核虚拟地址转换为它的物理地址。
+.TP
+.I waitq
+遍历等待队列链表，显示阻塞在指定等待队列上的任务。
+.TP
+.I whatis
+显示结构体、联合体、typedef 或文本/数据符号的定义。
+.TP
+.I wr
+修改实时系统上内存的内容。只有在使用
+.I /dev/mem
+作为访问系统内存的设备文件时才能使用，显然应当极其谨慎地使用。
+.PP
+当以 Xen hypervisor 二进制文件作为 NAMELIST 调用
+.B crash
+时，命令集略有变化。
+.I *、alias、ascii、bt、dis、eval、exit、extend、
+.I gdb、help、list、log、p、pte、rd、repeat、
+.I search、set、struct、sym、sys、union、
+.I whatis、wr
+和
+.I q
+命令与上面相同。以下命令是 Xen hypervisor 专用的：
+.TP
+.I domain
+显示所选域或全部域的域结构体内容。
+.TP
+.I doms
+显示所选域或全部域的域状态。
+.TP
+.I dumpinfo
+显示所选 cpu 或全部 cpu 的 Xen 转储信息。
+.TP
+.I pcpus
+显示所选 cpu 或全部 cpu 的物理 cpu 信息。
+.TP
+.I vcpus
+显示所选 vcpu 或全部 vcpu 的 vcpu 状态。
+.SH "文件"
+.TP
+.I .crashrc
+初始化命令。该文件可以位于用户的
+.B HOME
+目录和/或当前目录中。
+.I HOME
+目录中
+.I .crashrc
+文件里的命令先于当前目录中
+.I .crashrc
+文件里的命令执行。
+.SH "环境"
+.TP
+.B EDITOR
+命令输入使用
+.BR readline(3)
+读取。
+如果
+.B EDITOR
+设为
+.I emacs
+或
+.I vi
+，则使用相应的键位绑定。如果未设置
+.B EDITOR
+，则使用
+.I vi
+。这可以用
+.IR .crashrc
+文件中的
+.B set vi
+或
+.B set emacs
+命令覆盖，也可以在
+.B crash
+命令行中输入
+.B -e emacs
+覆盖。
+.TP
+.B CRASHPAGER
+如果设置了
+.B CRASHPAGER
+，则其值用作接收命令输出的程序名。如果没有设置，命令输出默认送到
+.B /usr/bin/less -E -X
+。
+.TP
+.B CRASH_MODULE_PATH
+指定用于查找内核模块目标文件的替代目录树。
+.TP
+.B CRASH_EXTENSIONS
+指定一个目录，其中包含在使用了
+.B -x
+命令行选项时会被自动加载的扩展模块。
+.SH "注意"
+.PP
+如果
+.B crash
+不能工作，请寻找更新的版本：内核的演进经常使
+.B crash
+必须更新。
+.PP
+命令
+.B set scroll off
+会使输出直接送到终端，而不再经过分页程序。例如在
+.BR emacs
+窗口中运行
+.B crash
+时，这会很有用。
+.SH "作者"
+Dave Anderson <anderson@redhat.com> 编写了
+.B crash。
+.TP
+Jay Fenlason <fenlason@redhat.com> 和 Dave Anderson <anderson@redhat.com> 编写了本手册页。
+.SH "相关命令"
+.PP
+.B crash
+内部的
+.I help
+命令提供的文档比本手册页更完整、更准确。
+.PP
+.I https://github.com/crash-utility
+——\fBcrash\fR 工具的主页。
+.PP
+.BR netdump (8),
+.BR gdb (1),
+.BR makedumpfile (8)

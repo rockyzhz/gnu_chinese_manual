@@ -1,0 +1,123 @@
+.\" Copyright (c) 2017-2025 The strace developers.
+.\" All rights reserved.
+.\"
+.\" SPDX-License-Identifier: LGPL-2.1-or-later
+.\"
+.\" Required option.
+.de OR
+.  ie \\n(.$-1 \
+.    RI "\fB\\$1\fP" "\ \\$2"
+.  el \
+.    BR "\\$1"
+..
+.\"
+.ll 140
+.TH "strace-log-merge" "9" "2025-07-02" "strace 6.19" "用户命令"
+.\"
+.SH "名称"
+strace\-log\-merge \- 合并 strace \-ff \-tt 的输出
+.\"
+.SH "语法"
+.SY strace\-log\-merge
+.IR STRACE_LOG
+.YS
+.SY strace\-log\-merge
+.OR \-\-help
+.YS
+.\"
+.SH "描述"
+.B strace\-log\-merge
+合并由
+.B strace \-ff \-tt[t]
+命令产生的日志文件。它把进程 ID（PID）加到每一行开头，并按时间戳把合并后的输出做时序排序。
+.\"
+.SH "选项"
+.\"
+.TP
+.B \-\-help
+显示程序用法并退出。
+.TP
+.I STRACE_LOG
+指定
+.B strace \-ff \-tt[t]
+命令所产生的日志文件的文件名前缀。本工具会读取所有匹配
+.I STRACE_LOG.*
+模式的文件。
+.SH "退出状态"
+.TP
+.B 0
+成功
+.TP
+.B 非零
+发生了错误。可能是缺少参数（此时会打印用法信息），也可能是处理
+.I STRACE_LOG ".*"
+文件时失败。
+.\"
+.SH "使用示例"
+.sp
+.nf
+.ft CW
+$ strace -o sleepy -ff -tt -e trace=execve,nanosleep \\
+        sh -c 'sleep 0.1 & sleep 0.2 & sleep 0.3'
+$ strace-log-merge sleepy | fold -w 72 -s
+13475 21:13:52.040837 execve("/bin/sh", ["sh", "-c", "sleep 0.1 & sleep
+0.2 & sleep 0."...], 0x7ffde54b2450 /* 33 vars */) = 0
+13478 21:13:52.044050 execve("/bin/sleep", ["sleep", "0.3"],
+0x5631be4f87a8 /* 33 vars */) = 0
+13476 21:13:52.044269 execve("/bin/sleep", ["sleep", "0.1"],
+0x5631be4f87a8 /* 33 vars */) = 0
+13477 21:13:52.044389 execve("/bin/sleep", ["sleep", "0.2"],
+0x5631be4f87a8 /* 33 vars */) = 0
+13478 21:13:52.046207 nanosleep({tv_sec=0, tv_nsec=300000000}, NULL) = 0
+13476 21:13:52.046303 nanosleep({tv_sec=0, tv_nsec=100000000}, NULL) = 0
+13477 21:13:52.046318 nanosleep({tv_sec=0, tv_nsec=200000000}, NULL) = 0
+13476 21:13:52.146852 +++ exited with 0 +++
+13475 21:13:52.146942 --- SIGCHLD {si_signo=SIGCHLD,
+si_code=CLD_EXITED, si_pid=13476, si_uid=1000, si_status=0, si_utime=0,
+si_stime=0} ---
+13477 21:13:52.247782 +++ exited with 0 +++
+13475 21:13:52.247885 --- SIGCHLD {si_signo=SIGCHLD,
+si_code=CLD_EXITED, si_pid=13477, si_uid=1000, si_status=0, si_utime=0,
+si_stime=0} ---
+13478 21:13:52.347680 +++ exited with 0 +++
+13475 21:13:52.347786 --- SIGCHLD {si_signo=SIGCHLD,
+si_code=CLD_EXITED, si_pid=13478, si_uid=1000, si_status=0, si_utime=0,
+si_stime=0} ---
+13475 21:13:52.348069 +++ exited with 0 +++
+.ft R
+.fi
+.sp
+.\"
+.SH "注意"
+.I strace\-log\-merge
+可能无法正确排序那些用
+.B \-tt
+生成并且跨越午夜时刻的日志。这是因为标准的
+.B \-tt
+时间戳缺少日期信息，而正确排序需要它。对
+.B strace
+使用
+.B \-ttt
+选项可以解决这个问题，因为它的时间戳格式包含日期。
+.\"
+.SH "缺陷"
+.I strace\-log\-merge
+不校验输入文件的格式。它假定所有匹配
+.I STRACE_LOG ".*"
+通配模式的文件都是来自同一次
+.B strace
+会话且格式正确的日志文件。
+.\"
+.SH "历史"
+.I strace\-log\-merge
+的最初版本由 Denys Vlasenko 于 2012 年编写。
+.\"
+.SH "报告缺陷"
+关于
+.B strace\-log\-merge
+的问题应报告到
+.B strace
+邮件列表：<strace\-devel@lists.strace.io>。
+.\"
+.SH "相关命令"
+.BR strace (1)
