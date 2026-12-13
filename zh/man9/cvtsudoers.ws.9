@@ -1,0 +1,1223 @@
+.\" Automatically generated from the cvtsudoers.mdoc.in file.  Do not edit.
+.\"
+.\" SPDX-License-Identifier: ISC
+.\"
+.\" Copyright (c) 2018, 2021-2025 Todd C. Miller <Todd.Miller@sudo.ws>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.TH "CVTSUDOERS" "9" "February 22, 2025" "Sudo 1.9.17p2" "用户命令"
+.ll 140
+.SH "名称"
+\fBcvtsudoers\fR \- 在 sudoers 文件格式之间转换
+.SH "概述"
+\fBcvtsudoers\fR [\fB\-ehMpV\fR] [\fB\-b\fR \fIdn\fR] [\fB\-c\fR \fIconf_file\fR]
+[\fB\-d\fR \fIdeftypes\fR] [\fB\-f\fR \fIoutput_format\fR] [\fB\-i\fR \fIinput_format\fR]
+[\fB\-I\fR \fIincrement\fR] [\fB\-l\fR \fIlog_file\fR] [\fB\-m\fR \fIfilter\fR]
+[\fB\-o\fR \fIoutput_file\fR] [\fB\-O\fR \fIstart_point\fR] [\fB\-P\fR \fIpadding\fR]
+[\fB\-s\fR \fIsections\fR] [\fIinput_file\fR ...]
+.SH "描述"
+\fBcvtsudoers\fR
+工具接受一个或多个以
+\fIsudoers\fR
+或 LDIF 格式给出的安全策略作为输入，并生成一份指定格式的策略作为输出。
+默认输入格式为
+\fIsudoers\fR。
+默认输出格式为 LDIF。
+只能转换语法正确的策略文件。
+.PP
+如果未指定
+\fIinput_file\fR，或它为
+\-，
+则从标准输入读取策略。
+输入文件可以选择以一个宿主名加冒号
+(:)
+为前缀，以便在合并多个文件时把策略规则限定到特定宿主。
+默认情况下，结果写到标准输出。
+.PP
+选项如下：
+.TP
+\fB\-b\fR \fIdn\fR, \fB\-\-base\fR=\fIdn\fR
+执行 LDAP 查询时使用的基 DN（可辨识名称）。
+对 my-domain.com 域而言，通常形如
+"ou=SUDOers,dc=my-domain,dc=com"。
+若未指定此选项，则改用
+\fBSUDOERS_BASE\fR
+环境变量的值。
+仅在转换为 LDIF 格式时需要。
+.TP
+\fB\-c\fR \fIconf_file\fR, \fB\-\-config\fR=\fIconf_file\fR
+指定配置文件的路径。
+默认为
+\fI/etc/cvtsudoers.conf\fR。
+.TP
+\fB\-d\fR \fIdeftypes\fR, \fB\-\-defaults\fR=\fIdeftypes\fR
+只转换指定类型的
+\fIDefaults\fR
+条目。
+可以指定一个或多个
+\fIDefaults\fR
+类型，以逗号
+(,)
+分隔。
+支持的类型有：
+.RS
+.TP
+all
+所有 Defaults 条目。
+.TP
+global
+全局 Defaults 条目，无论用户、runas、宿主或命令如何都适用。
+.TP
+user
+按用户的 Defaults 条目。
+.TP
+runas
+按 runas 用户的 Defaults 条目。
+.TP
+host
+按宿主的 Defaults 条目。
+.TP
+command
+按命令的 Defaults 条目。
+.RE
+.IP
+更多信息见
+\fBsudoers\fR(5)
+的
+\fBDefaults\fR
+小节。
+.IP
+如果未指定
+\fB\-d\fR
+选项，将转换所有
+\fIDefaults\fR
+条目。
+.TP
+\fB\-e\fR, \fB\-\-expand\-aliases\fR
+展开
+\fIinput_file\fR
+中的别名。
+当输出
+\fIformat\fR
+为 JSON 或 sudoers 时，默认保留别名。
+.TP
+\fB\-f\fR \fIoutput_format\fR, \fB\-\-output\-format\fR=\fIoutput_format\fR
+指定输出格式（不区分大小写）。
+支持以下格式：
+.RS
+.TP
+CSV
+CSV（逗号分隔值）文件常被电子表格和报表生成器使用。
+更多细节见下文「CSV 输出格式」小节。
+.TP
+JSON
+JSON（JavaScript Object Notation）文件通常比传统
+\fIsudoers\fR
+格式更容易被第三方应用处理。
+各种值都有显式类型，消除了
+\fIsudoers\fR
+格式的许多歧义。
+更多细节见下文「JSON 输出格式」小节。
+.TP
+LDIF
+LDIF（LDAP Data Interchange Format）文件可以导入 LDAP 服务器，供
+\fBsudoers.ldap\fR(5)
+使用。
+.PP
+转换为 LDIF 有以下限制：
+.RS
+.IP \(bu 4
+命令、宿主、runas 和用户特定的 Defaults 行无法转换，因为它们在 sudoers LDAP schema 中没有对应物。
+.IP \(bu 4
+sudoers LDAP schema 不支持命令、宿主、runas 和用户别名，因此转换过程中会展开它们。
+.RE
+.TP
+sudoers
+传统 sudoers 格式。
+会从解析后的输入文件重建一个新的 sudoers 文件。
+注释不保留，来自任何 include 文件的数据将内联输出。
+.RE
+.TP
+\fB\-\-group\-file\fR=\fIfile\fR
+当同时指定
+\fB\-M\fR
+选项时，使用
+\fIfile\fR
+而不是系统组数据库来执行组查询。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+向标准输出显示简短的帮助消息并退出。
+.TP
+\fB\-i\fR \fIinput_format\fR, \fB\-\-input\-format\fR=\fIinput_format\fR
+指定输入格式。
+支持以下格式：
+.RS
+.TP
+LDIF
+LDIF（LDAP Data Interchange Format）文件可以从 LDAP 服务器导出，用来转换
+\fBsudoers.ldap\fR(5)
+所用的安全策略。
+如果指定了基 DN（可辨识名称），则只处理匹配该基 DN 的 sudoRole 对象。
+sudoRole 中指定的 sudoOptions 并非全部都能从 LDIF 转换为 sudoers 格式。
+.TP
+sudoers
+传统 sudoers 格式。
+这是默认输入格式。
+.RE
+.TP
+\fB\-I\fR \fIincrement\fR, \fB\-\-increment\fR=\fIincrement\fR
+生成 LDIF 输出时，把每个 sudoOrder 属性增加指定的数值。
+默认增量为 1。
+.TP
+\fB\-l\fR \fIlog_file\fR, \fB\-\-logfile\fR=\fIlog_file\fR
+把转换警告记录到
+\fIlog_file\fR
+而不是标准错误。
+这在合并多个
+\fIsudoers\fR
+文件时特别有用，因为合并可能产生大量警告。
+.TP
+\fB\-m\fR \fIfilter\fR, \fB\-\-match\fR=\fIfilter\fR
+只输出匹配指定
+\fIfilter\fR
+的规则。
+\fIfilter\fR
+表达式由一个或多个
+\fBkey\fR=\fIvalue\fR
+对组成，以逗号
+(,)
+分隔。
+\fBkey\fR
+可以是
+"cmnd"（或
+"cmd"）、
+"host"、
+"group"
+或
+"user"。
+例如
+\fBuser\fR=\fIoperator\fR
+或
+\fBhost\fR=\fIwww\fR。
+大写的
+\fICmnd_Alias\fR、
+\fIHost_Alias\fR
+或
+\fIUser_Alias\fR
+可以指定为
+"cmnd"、
+"host"
+或
+"user"。
+.PP
+匹配的
+\fIsudoers\fR
+规则也可能包含不属于
+\fIfilter\fR
+的用户、组和宿主。
+当一条规则包含多个用户、组或宿主时会出现这种情况。
+要从规则中剪除不匹配的用户、组或宿主，可以使用
+\fB\-p\fR
+选项。
+.PP
+默认情况下，匹配
+\fIfilter\fR
+时不会查询密码和组数据库，因此用户和组不必存在于本地系统上（参见
+\fB\-M\fR
+选项）。
+只有被过滤后的策略规则引用的别名才会显示。
+.TP
+\fB\-M\fR, \fB\-\-match\-local\fR
+当同时指定
+\fB\-m\fR
+选项时，在匹配
+\fIfilter\fR
+中的用户和组时使用密码和组数据库信息。
+只有
+\fIfilter\fR
+中存在于本地系统上的用户和组才会匹配，并且用户的组会自动加入
+\fIfilter\fR。
+如果
+\fI不\fR指定
+\fB\-M\fR，filter
+中的用户和组不必存在于本地系统上，但用于匹配的所有组都必须在
+\fIfilter\fR
+中显式列出。
+.TP
+\fB\-o\fR \fIoutput_file\fR, \fB\-\-output\fR=\fIoutput_file\fR
+把转换后的输出写到
+\fIoutput_file\fR。
+如果未指定
+\fIoutput_file\fR，或它为
+\-，
+则把转换后的
+\fIsudoers\fR
+策略写到标准输出。
+.TP
+\fB\-O\fR \fIstart_point\fR, \fB\-\-order\-start\fR=\fIstart_point\fR
+生成 LDIF 输出时，第一个 sudoRole 对象的 sudoOrder 属性使用
+\fIstart_point\fR
+指定的数字。
+后续的 sudoRole 对象使用加上
+\fIincrement\fR
+生成的 sudoOrder 值，详见
+\fB\-I\fR
+选项。
+默认起始点为 1。
+起始点为 0 将禁止在生成的 LDIF 文件中生成 sudoOrder 属性。
+.TP
+\fB\-\-passwd\-file\fR=\fIfile\fR
+当同时指定
+\fB\-M\fR
+选项时，使用
+\fIfile\fR
+而不是系统 passwd 数据库来执行 passwd 查询。
+.TP
+\fB\-p\fR, \fB\-\-prune\-matches\fR
+当同时指定
+\fB\-m\fR
+选项时，
+\fBcvtsudoers\fR
+会从匹配条目中剪除不匹配的用户、组和宿主。
+.TP
+\fB\-P\fR \fIpadding\fR, \fB\-\-padding\fR=\fIpadding\fR
+生成 LDIF 输出时，通过连接
+\fIorder_start\fR
+和
+\fIincrement\fR
+来构造初始 sudoOrder 值，把
+\fIincrement\fR
+用零填充到
+\fIpadding\fR
+位数字。
+例如，若
+\fIorder_start\fR
+为 1027、
+\fIpadding\fR
+为 3、
+\fIincrement\fR
+为 1，则第一个条目的 sudoOrder 值为 1027000，随后是 1027001、1027002 等。
+如果 sudoRole 条目数超过 padding 所能容纳的数量，
+\fBcvtsudoers\fR
+会报错退出。
+默认不进行填充。
+.TP
+\fB\-s\fR \fIsections\fR, \fB\-\-suppress\fR=\fIsections\fR
+抑制安全策略中特定
+\fIsections\fR
+的输出。
+可以指定一个或多个小节名，以逗号
+(,)
+分隔。
+支持的小节名有：
+\fBdefaults\fR、
+\fBaliases\fR
+和
+\fBprivileges\fR（可缩写为
+\fBprivs\fR）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印
+\fBcvtsudoers\fR
+和
+\fIsudoers\fR
+语法版本并退出。
+.SS "合并多个文件"
+指定多个输入文件时，
+\fBcvtsudoers\fR
+会尝试把它们合并成单个策略文件。
+它假定各待合并策略文件中的用户名和组名是一致的。
+例如，一台宿主上的用户
+"bob"
+与另一台宿主上的用户
+"bob"
+是同一个人。
+.PP
+合并策略文件时，可以在输入文件名前加上宿主名前缀，以冒号
+(:)
+分隔。
+合并文件时，宿主名会在可能的情况下用于把策略规则限定到该特定宿主。
+.PP
+合并过程如下：
+.RS
+.IP \(bu 4
+每个输入文件都被解析为内部 sudoers 数据结构。
+.IP \(bu 4
+别名被合并并在必要时重命名以避免冲突。
+发生冲突时，先找到的别名保持原样，后续同名别名会用数字后缀重命名，后缀以下划线
+(_)
+分隔。
+例如，若有两个不同的别名都叫
+SERVERS，
+第一个保持原样，第二个被重命名为
+SERVERS_1。
+对重命名别名的引用也会在策略文件中更新。
+重复的别名（内容完全相同者）会被剪除。
+.IP \(bu 4
+Defaults 设置被合并并去除重复。
+如果 Defaults 设置存在冲突，会为每个冲突发出一条警告。
+如果输入文件指定了宿主名，
+\fBcvtsudoers\fR
+会把该文件中的全局 Defaults 设置改为宿主特定的设置。
+无法宿主化的命令、用户或 runas 特定 Defaults 设置会发出警告。
+.IP \(bu 4
+按用户的规则被合并并去除重复。
+如果输入文件指定了宿主名，
+\fBcvtsudoers\fR
+会把指定宿主名为
+ALL
+的规则改为与被合并策略文件关联的宿主名。
+目前规则的合并还相当简单，后续版本会改进。
+.RE
+.PP
+可以合并不同格式的策略文件。
+.SS "cvtsudoers.conf 文件"
+形如
+"keyword = value"
+的选项也可以在配置文件中指定，默认为
+\fI/etc/cvtsudoers.conf\fR。
+识别以下关键字：
+.TP
+\fBdefaults\fR = \fIdeftypes\fR
+见命令行选项
+\fB\-d\fR
+的说明。
+.TP
+\fBexpand_aliases\fR = \fIyes\fR | \fIno\fR
+见命令行选项
+\fB\-e\fR
+的说明。
+.TP
+\fBgroup_file\fR = \fIfile\fR
+见命令行选项
+\fB\-\-group\-file\fR
+的说明。
+.TP
+\fBinput_format\fR = \fIldif\fR | \fIsudoers\fR
+见命令行选项
+\fB\-i\fR
+的说明。
+.TP
+\fBmatch\fR = \fIfilter\fR
+见命令行选项
+\fB\-m\fR
+的说明。
+.TP
+\fBmatch_local\fR = \fIyes\fR | \fIno\fR
+见命令行选项
+\fB\-M\fR
+的说明。
+.TP
+\fBorder_increment\fR = \fIincrement\fR
+见命令行选项
+\fB\-I\fR
+的说明。
+.TP
+\fBorder_start\fR = \fIstart_point\fR
+见命令行选项
+\fB\-O\fR
+的说明。
+.TP
+\fBoutput_format\fR = \fIcsv\fR | \fIjson\fR | \fIldif\fR | \fIsudoers\fR
+见命令行选项
+\fB\-f\fR
+的说明。
+.TP
+\fBpadding\fR = \fIpadding\fR
+见命令行选项
+\fB\-P\fR
+的说明。
+.TP
+\fBpasswd_file\fR = \fIfile\fR
+见命令行选项
+\fB\-\-passwd\-file\fR
+的说明。
+.TP
+\fBprune_matches\fR = \fIyes\fR | \fIno\fR
+见命令行选项
+\fB\-p\fR
+的说明。
+.TP
+\fBsudoers_base\fR = \fIdn\fR
+见命令行选项
+\fB\-b\fR
+的说明。
+.TP
+\fBsuppress\fR = \fIsections\fR
+见命令行选项
+\fB\-s\fR
+的说明。
+.PP
+命令行上的选项会覆盖配置文件中的值。
+.SS "JSON 输出格式"
+\fIsudoers\fR
+的 JSON 格式可以包含以下任意顶层对象：
+.TP
+Defaults
+一个对象数组，每个对象包含一个
+\fIOptions\fR
+数组和一个可选的
+\fIBinding\fR
+数组。
+.PP
+\fIOptions\fR
+数组由一个或多个对象组成，每个对象包含一个对应于
+\fIsudoers\fR
+\fIDefaults\fR
+设置的
+"name:value"
+对。
+对列表进行操作的
+\fIOptions\fR
+还会在对象中包含一个
+\fIoperation\fR
+条目，
+= 为
+"list_assign"，
++= 为
+"list_add"，
+-= 为
+"list_remove"。
+.PP
+可选的
+\fIBinding\fR
+数组由一个或多个对象组成，每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+如果存在
+\fIBinding\fR，则只有当指定的
+\fIcommand\fR、
+\fIhostname\fR、
+\fInetgroup\fR、
+\fInetworkaddr\fR、
+\fInonunixgid\fR、
+\fInonunixgroup\fR、
+\fIusergid\fR、
+\fIusergroup\fR、
+\fIuserid\fR、
+\fIusername\fR
+或 alias 条目之一匹配时，该设置才会生效。
+.PP
+例如，以下
+\fIsudoers\fR
+条目：
+.nf
+Defaults@somehost set_home, env_keep += DISPLAY
+.fi
+.PP
+转换为：
+.nf
+"Defaults": [
+    {
+        "Binding": [
+            { "hostname": "somehost" }
+        ],
+        "Options": [
+            { "set_home": true },
+            {
+                "operation": "list_add",
+                "env_keep": [
+                    "DISPLAY"
+                ]
+            }
+        ]
+    }
+]
+.fi
+.TP
+User_Aliases
+一个 JSON 对象，包含一个或多个
+\fIsudoers\fR
+\fIUser_Alias\fR
+条目，其中每个具名别名的值是一个包含一个或多个对象的数组。
+每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+名称可以是
+\fInetgroup\fR、
+\fInonunixgid\fR、
+\fInonunixgroup\fR、
+\fIuseralias\fR、
+\fIusergid\fR、
+\fIusergroup\fR、
+\fIuserid\fR
+或
+\fIusername\fR。
+.PP
+例如，以下
+\fIsudoers\fR
+条目：
+.nf
+User_Alias SYSADMIN = will, %wheel, +admin
+.fi
+.PP
+转换为：
+.nf
+"User_Aliases": {
+    "SYSADMIN": [
+        { "username": "will" },
+        { "usergroup": "wheel" },
+        { "netgroup": "admin" }
+    ]
+}
+.fi
+.TP
+Runas_Aliases
+一个 JSON 对象，包含一个或多个
+\fIsudoers\fR
+\fIRunas_Alias\fR
+条目，其中每个具名别名的值是一个包含一个或多个对象的数组。
+每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+名称可以是
+\fInetgroup\fR、
+\fInonunixgid\fR、
+\fInonunixgroup\fR、
+\fIrunasalias\fR、
+\fIusergid\fR、
+\fIusergroup\fR、
+\fIuserid\fR
+或
+\fIusername\fR。
+.PP
+例如，以下
+\fIsudoers\fR
+条目：
+.nf
+Runas_Alias DB = oracle, sybase : OP = root, operator
+.fi
+.PP
+转换为：
+.nf
+"Runas_Aliases": {
+    "DB": [
+        { "username": "oracle" },
+        { "username": "sybase" }
+    ],
+    "OP": [
+        { "username": "root" },
+        { "username": "operator" }
+    ]
+}
+.fi
+.TP
+Host_Aliases
+一个 JSON 对象，包含一个或多个
+\fIsudoers\fR
+\fIHost_Alias\fR
+条目，其中每个具名别名的值是一个包含一个或多个对象的数组。
+每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+名称可以是
+\fIhostalias\fR、
+\fIhostname\fR、
+\fInetgroup\fR
+或
+\fInetworkaddr\fR。
+.PP
+例如，以下
+\fIsudoers\fR
+条目：
+.nf
+Host_Alias DORMNET = 128.138.243.0, 128.138.204.0/24
+Host_Alias SERVERS = boulder, refuge
+.fi
+.PP
+转换为：
+.nf
+"Host_Aliases": {
+    "DORMNET": [
+        { "networkaddr": "128.138.243.0" },
+        { "networkaddr": "128.138.204.0/24" }
+    ],
+    "SERVERS": [
+        { "hostname": "boulder" },
+        { "hostname": "refuge" }
+    ]
+}
+.fi
+.TP
+Cmnd_Aliases
+一个 JSON 对象，包含一个或多个
+\fIsudoers\fR
+\fICmnd_Alias\fR
+条目，其中每个具名别名的值是一个包含一个或多个对象的数组。
+每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+名称可以是另一个
+\fIcmndalias\fR
+或一个
+\fIcommand\fR。
+例如，以下
+\fIsudoers\fR
+条目：
+.nf
+Cmnd_Alias SHELLS = /bin/bash, /bin/csh, /bin/sh, /bin/zsh
+Cmnd_Alias VIPW = /usr/bin/chpass, /usr/bin/chfn, /usr/bin/chsh, \\
+                  /usr/bin/passwd, /usr/sbin/vigr, /usr/sbin/vipw
+.fi
+.PP
+转换为：
+.nf
+"Cmnd_Aliases": {
+    "SHELLS": [
+        { "command": "/bin/bash" },
+        { "command": "/bin/csh" },
+        { "command": "/bin/sh" },
+        { "command": "/bin/zsh" }
+    ],
+    "VIPW": [
+        { "command": "/usr/bin/chpass" },
+        { "command": "/usr/bin/chfn" },
+        { "command": "/usr/bin/chsh" },
+        { "command": "/usr/bin/passwd" },
+        { "command": "/usr/sbin/vigr" },
+        { "command": "/usr/sbin/vipw" }
+    ]
+}
+.fi
+.TP
+User_Specs
+一个 JSON 数组，包含一个或多个对象，每个对象表示一个
+\fIsudoers\fR
+User_Spec。
+\fIUser_Specs\fR
+数组中的每个对象应包含一个
+\fIUser_List\fR
+数组、一个
+\fIHost_List\fR
+数组和一个
+\fICmnd_Specs\fR
+数组。
+.PP
+\fIUser_List\fR
+由一个或多个对象组成。
+每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+名称可以是
+\fInetgroup\fR、
+\fInonunixgid\fR、
+\fInonunixgroup\fR、
+\fIuseralias\fR、
+\fIusergid\fR、
+\fIusergroup\fR、
+\fIuserid\fR
+或
+\fIusername\fR。
+如果
+\fIusername\fR
+被设为特殊值
+\fBALL\fR，
+它将匹配任何用户。
+.PP
+\fIHost_List\fR
+由一个或多个对象组成。
+每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+名称可以是
+\fIhostalias\fR、
+\fIhostname\fR、
+\fInetgroup\fR
+或
+\fInetworkaddr\fR。
+如果
+\fIhostname\fR
+被设为特殊值
+\fBALL\fR，
+它将匹配任何宿主。
+.PP
+\fICmnd_Specs\fR
+数组由一个或多个 JSON 对象组成，描述一条可以运行的命令。
+每个
+\fICmnd_Specs\fR
+由一个
+\fICommands\fR
+数组、一个可选的
+\fIrunasusers\fR
+数组、一个可选的
+\fIrunasgroups\fR
+数组和一个可选的
+\fIOptions\fR
+数组组成。
+.PP
+\fICommands\fR
+数组由一个或多个对象组成，对象包含
+"name:value"
+对元素。
+支持以下名称和值：
+.RS
+.TP
+command
+包含要运行命令的字符串。
+特殊值
+\fBALL\fR
+将匹配任何命令。
+.TP
+negated
+一个布尔值，若为真则否定与该对象执行的任何比较。
+.TP
+sha224
+\fIcommand\fR
+的一个或多个 SHA224 摘要，以字符串形式给出。
+同类型的多个摘要存储为数组。
+.TP
+sha256
+\fIcommand\fR
+的一个或多个 SHA256 摘要，以字符串形式给出。
+同类型的多个摘要存储为数组。
+.TP
+sha384
+\fIcommand\fR
+的一个或多个 SHA384 摘要，以字符串形式给出。
+同类型的多个摘要存储为数组。
+.TP
+sha512
+\fIcommand\fR
+的一个或多个 SHA512 摘要，以字符串形式给出。
+同类型的多个摘要存储为数组。
+.RE
+.PP
+\fIrunasusers\fR
+数组由描述命令可以以哪些用户身份运行的对象组成。
+每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+名称可以是
+\fInetgroup\fR、
+\fInonunixgid\fR、
+\fInonunixgroup\fR、
+\fIrunasalias\fR、
+\fIusergid\fR、
+\fIusergroup\fR、
+\fIuserid\fR
+或
+\fIusername\fR。
+如果
+\fIusername\fR
+被设为特殊值
+\fBALL\fR，
+它将匹配任何用户。
+如果
+\fIusername\fR
+被设为空字符串
+""，
+它将匹配调用用户。
+.PP
+\fIrunasgroups\fR
+数组由描述命令可以以哪些组身份运行的对象组成。
+每个对象包含一个
+"name:value"
+对和一个可选的
+\fInegated\fR
+条目，
+negated
+会否定与该对象执行的任何比较。
+名称可以是
+\fIrunasalias\fR、
+\fIusergid\fR
+或
+\fIusergroup\fR。
+如果
+\fIusergroup\fR
+被设为特殊值
+\fBALL\fR，
+它将匹配任何组。
+.PP
+\fIOptions\fR
+数组的格式与
+\fIDefaults\fR
+对象中的相同。
+\fIsudoers\fR
+中的任何
+\fITag_Spec\fR
+条目都会转换为
+\fIOptions\fR。
+拥有
+"sudo ALL"
+权限的用户会自动启用
+\fIsetenv\fR
+选项，以匹配
+\fIsudoers\fR
+提供的隐式行为。
+.PP
+例如，以下
+\fIsudoers\fR
+条目：
+.nf
+millert ALL = (ALL : ALL) NOPASSWD: ALL, !/usr/bin/id
+.fi
+.PP
+转换为：
+.nf
+"User_Specs": [
+    {
+        "User_List": [
+            { "username": "millert" }
+        ],
+        "Host_List": [
+            { "hostname": "ALL" }
+        ],
+        "Cmnd_Specs": [
+            {
+                "runasusers": [
+                    { "username": "ALL" }
+                ],
+                "runasgroups": [
+                    { "usergroup": "ALL" }
+                ],
+                "Options": [
+                    { "authenticate": false },
+                    { "setenv": true }
+                ],
+                "Commands": [
+                    { "command": "ALL" },
+                    {
+                        "command": "/usr/bin/id",
+                        "negated": true
+                    }
+                ]
+            }
+        ]
+    }
+]
+.fi
+.SS "CSV 输出格式"
+CSV（逗号分隔值）文件常被电子表格和报表生成器使用。
+对于 CSV 输出，
+\fBcvtsudoers\fR
+会给包含逗号的字符串加上双引号。
+字符串内部出现的每个双引号字符都会输出两个双引号。
+这种给逗号加引号的方法与大多数电子表格程序兼容。
+.PP
+\fBcvtsudoers\fR
+的 CSV 输出有三个可能的小节，各小节之间以空行分隔：
+.TP
+defaults
+此小节包含
+\fIsudoers\fR
+中的任何
+\fIDefaults\fR
+设置。
+defaults
+小节以下列标题行开始：
+.nf
+defaults_type,binding,name,operator,value
+.fi
+.PP
+字段如下：
+.RS
+.TP
+defaults_type
+Defaults
+设置的类型；为
+\fIdefaults\fR、
+\fIdefaults_command\fR、
+\fIdefaults_host\fR、
+\fIdefaults_runas\fR
+或
+\fIdefaults_user\fR
+之一。
+.TP
+binding
+对于
+\fIdefaults_command\fR、
+\fIdefaults_host\fR、
+\fIdefaults_runas\fR
+和
+\fIdefaults_user\fR，这是使设置得以应用所必须匹配的值。
+.TP
+name
+\fIDefaults\fR
+设置的名称。
+.TP
+operator
+运算符决定值如何应用到设置上。
+可以是
+=（赋值）、
++=（追加）
+或
+-=（移除）。
+.TP
+value
+设置的值，通常是一个字符串；对在布尔上下文中使用的设置而言是
+\fItrue\fR
+或
+\fIfalse\fR。
+.RE
+.TP
+aliases
+此小节包含来自
+\fIsudoers\fR
+的任何
+\fICmnd_Alias\fR、
+\fIHost_Alias\fR、
+\fIRunas_Alias\fR
+或
+\fIUser_Alias\fR
+条目。
+aliases
+小节以下列标题行开始：
+.nf
+alias_type,alias_name,members
+.fi
+.PP
+字段如下：
+.RS
+.TP
+alias_type
+别名的类型；为
+\fICmnd_Alias\fR、
+\fIHost_Alias\fR、
+\fIRunas_Alias\fR
+或
+\fIUser_Alias\fR
+之一。
+.TP
+alias_name
+别名的名称；一个以大写字母开头、由大写字母、数字或下划线组成的字符串。
+.TP
+members
+属于该别名的成员的逗号分隔列表。
+由于使用了逗号，若
+\fImembers\fR
+包含多于一个成员，它会被双引号包围。
+.RE
+.TP
+rules
+此小节包含授予权限的
+\fIsudoers\fR
+规则。
+rules
+小节以下列标题行开始：
+.nf
+rule,user,host,runusers,rungroups,options,command
+.fi
+.PP
+字段如下：
+.RS
+.TP
+rule
+该字段指示一个
+\fIsudoers\fR
+\fIrule\fR
+条目。
+.TP
+user
+规则适用的用户。
+也可以是 Unix 组（以
+%
+字符为前缀）、非 Unix 组（以
+%:
+为前缀）、网络组（以
++
+字符为前缀）或
+\fIUser_Alias\fR。
+若设为特殊值
+\fBALL\fR，
+它将匹配任何用户。
+.TP
+host
+规则适用的宿主。
+也可以是网络组（以
++
+字符为前缀）或
+\fIHost_Alias\fR。
+若设为特殊值
+\fBALL\fR，
+它将匹配任何宿主。
+.TP
+runusers
+命令可以以其身份运行的用户（或
+\fIRunas_Alias\fR）的可选逗号分隔列表。
+若包含多于一个成员，该值会被双引号包围。
+若设为特殊值
+\fBALL\fR，
+它将匹配任何用户。
+若为空，则假定是 root 用户。
+.TP
+rungroups
+命令可以以其身份运行的组（或
+\fIRunas_Alias\fR）的可选逗号分隔列表。
+若包含多于一个成员，该值会被双引号包围。
+若设为特殊值
+\fBALL\fR，
+它将匹配任何组。
+若为空，则使用
+\fIrunuser\fR
+的组。
+.TP
+options
+要应用到命令上的
+\fIDefaults\fR
+设置的可选列表。
+\fIsudoers\fR
+中的任何
+\fITag_Spec\fR
+条目都会转换为
+\fIoptions\fR。
+.TP
+commands
+允许用户运行的命令列表，可带参数。
+若设为特殊值
+\fBALL\fR，
+它将匹配任何命令。
+.RE
+.PP
+例如，以下
+\fIsudoers\fR
+条目：
+.nf
+millert ALL = (ALL : ALL) NOPASSWD: ALL, !/usr/bin/id
+.fi
+.PP
+转换为：
+.nf
+rule,millert,ALL,ALL,ALL,"!authenticate","ALL,!/usr/bin/id"
+.fi
+.SH "文件"
+.TP
+\fI/etc/cvtsudoers.conf\fR
+\fBcvtsudoers\fR
+的默认配置
+.SH "示例"
+把
+\fI/etc/sudoers\fR
+转换为 LDIF（LDAP Data Interchange Format），其中
+\fIldap.conf\fR
+文件使用 my-domain,dc=com 的
+\fIsudoers_base\fR，结果存入
+\fIsudoers.ldif\fR：
+.nf
+$ cvtsudoers -b ou=SUDOers,dc=my-domain,dc=com -o sudoers.ldif \\
+             /etc/sudoers
+.fi
+.PP
+把
+\fI/etc/sudoers\fR
+转换为 JSON 格式，结果存入
+\fIsudoers.json\fR：
+.nf
+$ cvtsudoers -f json -o sudoers.json /etc/sudoers
+.fi
+.PP
+解析
+\fI/etc/sudoers\fR，
+只显示用户
+\fIambrose\fR
+在宿主
+\fIhastur\fR
+上匹配的规则：
+.nf
+$ cvtsudoers -f sudoers -m user=ambrose,host=hastur /etc/sudoers
+.fi
+.PP
+与上例相同，但展开别名，并从展开的条目中剪除不匹配的用户和宿主。
+.nf
+$ cvtsudoers -ep -f sudoers -m user=ambrose,host=hastur /etc/sudoers
+.fi
+.PP
+把
+\fIsudoers.ldif\fR
+从 LDIF 转换为传统
+\fIsudoers\fR
+格式：
+.nf
+$ cvtsudoers -i ldif -f sudoers -o sudoers.new sudoers.ldif
+.fi
+.PP
+把一个全局
+\fIsudoers\fR
+文件与来自
+"xyzzy"
+和
+"plugh"
+两台宿主的两个宿主特定策略文件合并：
+.nf
+$ cvtsudoers -f sudoers -o sudoers.merged sudoers \\
+    xyzzy:sudoers.xyzzy plugh:sudoers.plugh
+.fi
+.SH "相关命令"
+\fBsudoers\fR(5)、
+\fBsudoers.ldap\fR(5)、
+\fBsudo\fR(8)
+.SH "作者"
+多年来许多人都在为
+sudo
+工作；本版本主要由以下人员编写：
+.RS
+\fBTodd C. Miller\fR
+.RE
+.PP
+sudo
+发行版（https://www.sudo.ws/about/contributors/）中的 CONTRIBUTORS.md 文件列出了为
+sudo
+做出贡献的人员的完整名单。
+.SH "缺陷"
+如果你认为在
+\fBcvtsudoers\fR
+中发现了缺陷，可以在 sudo 缺陷数据库 https://bugzilla.sudo.ws/ 提交缺陷报告，或在
+https://github.com/sudo-project/sudo/issues 上开一个 issue。
+如果你更愿意使用电子邮件，可以把消息发送到 sudo-workers 邮件列表
+https://www.sudo.ws/mailman/listinfo/sudo-workers（公开）
+或 <sudo@sudo.ws>（私有）。
+.PP
+请不要通过公开的 GitHub issue、Bugzilla 或邮件列表报告安全漏洞。
+请改用电子邮件报告给 <Todd.Miller@sudo.ws>。
+如果愿意，你可以使用 https://www.sudo.ws/dist/PGPKEYS 处的密钥用 PGP 加密你的消息。
+.SH "支持"
+通过 sudo-users 邮件列表可获得有限免费支持，参见
+https://www.sudo.ws/mailman/listinfo/sudo-users 以订阅或检索归档。
+.SH "免责声明"
+\fBcvtsudoers\fR
+按「原样」提供，不作出任何明示或默示的保证，包括但不限于对适销性和特定用途适用性的默示保证。
+完整细节见随
+sudo
+分发的 LICENSE.md 文件或 https://www.sudo.ws/about/license/。
