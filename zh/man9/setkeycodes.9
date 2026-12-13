@@ -1,0 +1,76 @@
+.ll 140
+.TH "setkeycodes" "9" "24 October 2024" "kbd" "键盘控制台工具"
+.SH NAME
+\fB\%setkeycodes\fP \-
+装载内核扫描码到键码的映射表项
+.SH SYNOPSIS
+.B setkeycodes
+[\fI\,options\/\fR]
+.I "scancode keycode ..."
+.SH DESCRIPTION
+.I setkeycodes
+命令每次读取两个参数，每一对参数由一个扫描码（以十六进制给出）
+和一个键码（以十进制给出）组成。
+对于每一对这样的参数，它告诉内核键盘驱动，
+把指定的扫描码映射到指定的键码。
+
+该命令只对使用略微特殊的键盘的人有用：
+这类键盘有少数按键产生的扫描码内核并不识别。
+
+.SH "原理"
+通常的 PC 键盘在每次按键和松开时都会产生一系列扫描码。
+（扫描码可由 \fBshowkey \-s\fP 显示，
+参见
+.BR showkey (1)
+）内核解析这一串扫描码，
+并把它转换成一串键码（即按键与松开事件）。
+（键码由 \fBshowkey\fP 显示。）
+除去少数具有特殊含义的扫描码、
+Pause 键产生的序列、
+与 shift 状态有关的扫描码，
+以及键的按下与松开这一位之外，
+扫描码流由未转义的扫描码 xx（7 位）
+和转义的扫描码 e0 xx（8+7 位）组成。
+可以给这些扫描码或扫描码对指定一个相应的键码（范围为 1-127）。
+例如，如果你有一个 Macro 键，
+按
+.BR showkey (1)
+显示它产生 e0 6f，
+那么命令
+.RS
+.B "setkeycodes e06f 112"
+.RE
+将给它指定键码 112，
+随后就可以用
+.BR loadkeys (1)
+来定义该键的功能。
+.LP
+有些较老的内核可能把一段较低的扫描码范围硬连线到对应的键码；
+此时 setkeycodes 在试图重新映射这些扫描码时会失败。
+
+.SH "2.6 内核"
+在 2.6 内核中键码的范围是 1-255，而不是 1-127。
+（最好把使用范围限制在 1-239 之内。）
+.LP
+在 2.6 内核中，raw 模式（又称扫描码模式）并不算很「原始」。
+使用 setkeycodes 之后，showkey \-s 返回的码值会改变。
+这是一个内核缺陷。另见
+.BR showkey (1).
+.SH OPTIONS
+.TP
+\fB\-C\fR, \fB\-\-console\fR=\fI\,DEV\/\fR
+要使用的控制台设备。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本号。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印此使用说明。
+.SH "缺陷"
+X 的键码与 Linux 的键码毫无关系。
+非寻常的按键在 Linux 下可能显示出来，但在 X 下却不行。
+.SH "相关命令"
+.BR dumpkeys (1),
+.BR loadkeys (1),
+.BR showkey (1),
+.BR getkeycodes (8)
