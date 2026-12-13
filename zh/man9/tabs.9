@@ -1,0 +1,343 @@
+.ll 140
+.TH "tabs" "9" "2025-08-16" "ncurses 6.6" "用户命令"
+.\"***************************************************************************
+.\" Copyright 2018-2024,2025 Thomas E. Dickey                                *
+.\" Copyright 2008-2016,2017 Free Software Foundation, Inc.                  *
+.\"                                                                          *
+.\" Permission is hereby granted, free of charge, to any person obtaining a  *
+.\" copy of this software and associated documentation files (the            *
+.\" "Software"), to deal in the Software without restriction, including      *
+.\" without limitation the rights to use, copy, modify, merge, publish,      *
+.\" distribute, distribute with modifications, sublicense, and/or sell       *
+.\" copies of the Software, and to permit persons to whom the Software is    *
+.\" furnished to do so, subject to the following conditions:                 *
+.\"                                                                          *
+.\" The above copyright notice and this permission notice shall be included  *
+.\" in all copies or substantial portions of the Software.                   *
+.\"                                                                          *
+.\" THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS  *
+.\" OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF               *
+.\" MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.   *
+.\" IN NO EVENT SHALL THE ABOVE COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,   *
+.\" DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR    *
+.\" OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR    *
+.\" THE USE OR OTHER DEALINGS IN THE SOFTWARE.                               *
+.\"                                                                          *
+.\" Except as contained in this notice, the name(s) of the above copyright   *
+.\" holders shall not be used in advertising or otherwise to promote the     *
+.\" sale, use or other dealings in this Software without prior written       *
+.\" authorization.                                                           *
+.\"***************************************************************************
+.ie \n(.g \{\
+.ds lq \(lq
+.ds rq \(rq
+.\}
+.el \{\
+.ie t .ds lq \(lq
+.el   .ds lq ""
+.ie t .ds rq \(rq
+.el   .ds rq ""
+.\}
+.
+.de bP
+.ie n  .IP \(bu 4
+.el    .IP \(bu 2
+..
+.
+.SH NAME
+\fB\%tabs\fP \-
+设置终端制表位
+.SH SYNOPSIS
+\fBtabs\fP [\fIoptions\fP] [\fItabstop-list\fP]
+.SH DESCRIPTION
+\fBtabs\fP 程序清除并设置终端上的制表位。
+它使用 terminfo 的 \fBclear_all_tabs\fP 与 \fBset_tab\fP 功能。
+若其中任何一个缺失，
+\fBtabs\fP 就无法清除/设置制表位。
+终端应当配置为使用硬制表位，例如
+.PP
+.RS 4
+.EX
+stty tab0
+.EE
+.RE
+.PP
+与 \fBclear\fP(1) 一样，\fBtabs\fP 向标准输出写入。
+你可以把标准输出重定向到某个文件（这样 \fBtabs\fP 就不会真正改变制表位），
+之后再用 \fBcat\fP 把该文件送到屏幕上，
+那时才设置制表位。
+.PP
+这些是硬件制表位，运行在终端中的应用程序无法快速查询它们，
+甚至根本无法查询。
+Curses 及其他全屏应用程序
+可能会在优化终端输出时使用硬件制表位。
+如果硬件制表位与终端数据库中的
+信息不一致，
+结果将不可预料。
+在运行 curses 程序之前，
+你应当要么把制表位重置为标准间隔
+.PP
+.RS 4
+.EX
+tabs \-8
+.EE
+.RE
+.PP
+要么使用 \fBreset\fP 程序，
+因为常规的初始化序列并不保证制表位已被重置。
+.SH 选项
+.SS "通用选项"
+.TP 5
+.BI \-T "name"
+告诉 \fBtabs\fP 使用哪一种终端类型。
+如果不给出此选项，\fBtabs\fP 将使用 \fB$TERM\fP
+环境变量。
+若该变量也未设置，则使用 \fIansi+tabs\fR 条目。
+.TP 5
+.B \-d
+调试选项会显示一条标尺线，随后是两行数据。
+第一行数据显示预期的制表位，用星号标出。
+第二行数据显示实际的制表位，同样用星号标出。
+.TP 5
+.B \-n
+此选项告诉 \fBtabs\fP 检查选项并运行任何调试选项，
+但不修改终端设置。
+.TP
+\fB\-V\fP
+报告本程序所用的 \fI\%ncurses\fP 版本，然后退出。
+.PP
+\fBtabs\fP 程序只处理一份制表位列表。
+在所有被处理且定义了列表的选项中，
+最后处理的那个决定了要处理的列表。
+.SS "隐式列表"
+使用单个数字作为选项，
+例如 \*(lq\fB\-5\fP\*(rq 以给定间隔设置制表位
+（此时为 1、6、11、16、21 等）。
+制表位会一直重复到屏幕的右边距。
+.PP
+使用 \*(lq\fB\-0\fP\*(rq 清除所有制表位。
+.PP
+使用 \*(lq\fB\-8\fP\*(rq 把制表位设为标准间隔。
+.SS "显式列表"
+显式列表可以写在选项之后
+（这不使用 \*(lq\-\*(rq）。
+列表中的值必须按数值递增排列，
+并且大于零。
+它们以逗号或空白分隔，例如
+.PP
+.RS 4
+.EX
+.nf
+tabs 1,6,11,16,21
+tabs 1 6 11 16 21
+.fi
+.EE
+.RE
+.PP
+使用 \*(lq+\*(rq 可把一个数字当作相对于前一个值的增量，
+例如
+.PP
+.RS 4
+.EX
+tabs 1,+5,+5,+5,+5
+.EE
+.RE
+.PP
+这等价于前面的 1,6,11,16,21 例子。
+.SS "标准制表位"
+POSIX 定义了若干组制表位。
+.TP 5
+.B \-a
+汇编器，IBM S/370，第一种格式
+.br
+1,10,16,36,72
+.TP 5
+.B \-a2
+汇编器，IBM S/370，第二种格式
+.br
+1,10,16,40,72
+.TP 5
+.B \-c
+COBOL，标准格式
+.br
+1,8,12,16,20,55
+.TP 5
+.B \-c2
+COBOL 紧凑格式
+.br
+1,6,10,14,49
+.TP 5
+.B \-c3
+COBOL 紧凑格式扩展版
+.br
+1,6,10,14,18,22,26,30,34,38,42,46,50,54,58,62,67
+.TP 5
+.B \-f
+FORTRAN
+.br
+1,7,11,15,19,23
+.TP 5
+.B \-p
+PL/I
+.br
+1,5,9,13,17,21,25,29,33,37,41,45,49,53,57,61
+.TP 5
+.B \-s
+SNOBOL
+.br
+1,10,55
+.TP 5
+.B \-u
+UNIVAC 1100 汇编器
+.br
+1,12,20,44
+.SS 页边距
+少数终端提供了更改左右页边距的手段。
+\fBtabs\fP 通过一个选项支持该功能。
+.TP 5
+.BI +m \ margin
+其效果取决于终端是否具备页边距功能：
+.RS
+.bP
+如果终端提供设置左边距的功能，
+\fBtabs\fP 就使用它，
+并据此调整可用的制表位宽度。
+.bP
+如果终端不提供页边距功能，
+\fBtabs\fP 就模仿其效果，
+在每行的合适位置放置制表位。
+终端的左边距本身不会被修改。
+.RE
+.IP
+如果省略
+.I margin
+参数，默认值为 10。
+使用
+.B +m0
+可重置左边距，
+也就是把它设为终端显示区域的左边缘。
+在设置左边距之前，
+\fBtabs\fP 会先重置页边距，以减少把光标移到当前左边距
+左侧所带来的问题。
+.PP
+在设置或重置左边距时，
+\fBtabs\fP 也可能重置右边距。
+.SH 文件
+.TP
+.I /usr/share/tabset
+制表位初始化数据库
+.SH 可移植性
+IEEE Std 1003.1/The Open Group Base Specifications Issue\ 7
+(POSIX.1-2008)
+描述了一个
+.I tabs
+工具。
+不过，
+.bP
+该标准描述了一个
+.B +m
+选项，用于设置终端的左边距。
+终端数据库中极少有条目提供支持该功能所需的
+.B \%set_left_margin
+.RB ( smgl )
+或
+.B \%set_left_margin_parm
+.RB ( smglp )
+功能。
+.bP
+与
+.IR tput ,
+.I tabs
+在 X/Open Curses Issue\ 7 中没有规范说明。
+.PP
+.B \-d
+（debug）和
+.B \-n
+（no-op）选项是
+.I \%ncurses
+的扩展，其他实现并不提供。
+.SH 历史
+.I tabs
+工具最早出现在 PWB/Unix 1.0（1977）中。
+精简版本随 Seventh Edition Unix
+（1979 年初）
+以及 3BSD
+（同年稍后）
+一同发布；
+它支持 \*(lq\-n\*(rq 选项，用于把第一个制表位设在左边距处。
+该选项未由 POSIX 规定。
+.PP
+PWB/Unix 的
+.I tabs
+工具在 System III（1980）中回归，
+并使用内置的表格
+来支持半打左右的硬拷贝终端（打印机）类型。
+它还包含设置左边距的逻辑，
+以及从文件复制制表设置的功能。
+.PP
+AT&T Unix 后续发行版中的程序版本，
+例如 SVr4，
+增加了对终端数据库的支持，
+但保留了那些用于支持打印机的表格。
+到那时，
+System\ V
+.I tput
+已经吸收了 BSD 1982 年的
+.I tset
+的制表位初始化功能，
+不过它使用的是
+.I \%term\%info
+数据库来实现。
+.PP
+.B +m
+选项在 POSIX Base Specifications Issue\ 5
+（Unix98，1997）中得到文档说明，
+随后在 Issue\ 6
+（Unix03，2004）中被删除
+且未说明动机，
+尽管引言中的注释
+\*(lqand optionally adjusts the margin\*(rq 仍然保留，
+在删除时被忽略了。
+Issue 6 及以后版本记录的
+.I tabs
+工具没有设置页边距的机制。
+.IR \%ncurses 's
+实现中的
+.B +m
+选项与 SVr4 的功能不同，
+它使用终端功能而非内置表格。
+.PP
+POSIX 未对制表位数量设限。
+其他实现则设有上限，
+PWB/Unix 的
+.I tabs
+工具上限为 20。
+虽然某些终端可能不接受任意数量的制表位，
+.I \%ncurses
+仍会尝试把制表位设置到右边距，
+只要相应的列表足够长。
+.PP
+Issue\ 6 的
+.I tabs
+参考手册页中的 \*(lqRationale\*(rq 一节
+详述了委员会如何考虑重新设计
+.I tabs
+和
+.I tput
+工具，
+但最终没有确定更好的方案。
+其中声称
+.PP
+.RS 4
+no known historical version of
+.I tabs
+supports the capability of setting arbitrary tab stops.
+.RE
+.PP
+上文「显式列表」小节描述的功能在 PWB/Unix 中就已实现，
+不过它确实允许设置任意制表位。
+.SH 参见
+\fB\%infocmp\fP(1),
+\fB\%tset\fP(1),
+\fB\%ncurses\fP(3NCURSES),
+\fB\%terminfo\fP(5)
