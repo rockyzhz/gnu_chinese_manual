@@ -1,0 +1,486 @@
+.\" Automatically generated from the sudoreplay.mdoc.in file.  Do not edit.
+.\"
+.\" SPDX-License-Identifier: ISC
+.\"
+.\" Copyright (c) 2009-2023 Todd C. Miller <Todd.Miller@sudo.ws>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.TH "SUDOREPLAY" "9" "January 16, 2023" "Sudo 1.9.17p2" "系统管理命令"
+.ll 140
+.SH "名称"
+\fBsudoreplay\fR \- 回放 sudo 会话日志
+.SH "概述"
+\fBsudoreplay\fR [\fB\-FhnRS\fR] [\fB\-d\fR \fIdir\fR] [\fB\-f\fR \fIfilter\fR]
+[\fB\-m\fR \fInum\fR] [\fB\-s\fR \fInum\fR] \fIID\fR[\fI@offset\fR]
+.PP
+\fBsudoreplay\fR [\fB\-h\fR] [\fB\-d\fR \fIdir\fR] \fB\-l\fR [\fIsearch expression\fR]
+.SH "描述"
+\fBsudoreplay\fR
+回放或列出由
+\fBsudo\fR
+创建的输出日志。
+回放时，
+\fBsudoreplay\fR
+可以按实时播放会话，也可以根据命令行选项调整播放速度（更快或更慢）。
+.PP
+\fIID\fR
+应当是由数字和大写字母组成的六字符序列，例如
+"0100A5"，
+或者一个路径名。
+\fIID\fR
+可以带一个可选的
+\fI@offset\fR
+后缀，用于从指定的时间偏移处开始回放。
+\fI@offset\fR
+以自会话开始起的秒数给出，可带小数部分。
+.PP
+路径名可以是相对于 I/O 日志目录
+\fI/var/log/sudo-io\fR
+的（除非被
+\fB\-d\fR
+选项覆盖），也可以是以
+/
+字符开头的完全限定路径。
+当通过
+\fBsudo\fR
+运行命令且
+sudoers
+文件中启用了
+\fIlog_output\fR
+时，一条
+"TSID=ID"
+字符串会经由
+syslog(3)
+或写入
+sudo
+日志文件。
+\fIID\fR
+也可以用
+\fBsudoreplay\fR
+的列表模式来确定。
+.PP
+在列表模式下，
+\fBsudoreplay\fR
+可以基于用户、tty 或所运行命令等多种条件查找会话的
+\fIID\fR。
+.PP
+在回放模式下，如果标准输入和输出连接到终端且未指定
+\fB\-n\fR
+选项，
+\fBsudoreplay\fR
+会以交互方式运行。
+在交互模式下，
+\fBsudoreplay\fR
+会尝试把终端尺寸调整为与会话一致，并直接写到终端（并非所有终端都支持）。
+此外，它还会轮询键盘并对以下按键作出响应：
+.TP
+\fB\en\fR 或 \fB\er\fR
+跳到下一个回放事件；在长时间停顿时很有用。
+.TP
+\fB空格\fR
+暂停输出；按任意键恢复。
+.TP
+\fB<\fR
+把播放速度降低一半。
+.TP
+\fB>\fR
+把播放速度加倍。
+.PP
+会话可以用 control-C 中断。
+会话结束时，若终端尺寸在回放期间被改变过，会恢复为其原始尺寸。
+.PP
+选项如下：
+.TP
+\fB\-d\fR \fIdir\fR, \fB\-\-directory\fR=\fIdir\fR
+把会话日志存储在
+\fIdir\fR
+中，而不是默认的
+\fI/var/log/sudo-io\fR。
+.TP
+\fB\-f\fR \fIfilter\fR, \fB\-\-filter\fR=\fIfilter\fR
+选择要显示的 I/O 类型。
+默认情况下，
+\fBsudoreplay\fR
+会显示命令的标准输出、标准错误和 tty 输出。
+\fIfilter\fR
+参数是一个逗号分隔的列表，由以下一个或多个组成：
+\fIstdin\fR、
+\fIstdout\fR、
+\fIstderr\fR、
+\fIttyin\fR
+和
+\fIttyout\fR。
+.TP
+\fB\-F\fR, \fB\-\-follow\fR
+启用「跟随模式」。
+回放会话时，
+\fBsudoreplay\fR
+会忽略文件结束符，持续回放直到日志完成。
+这可用于回放仍在进行中的会话，类似
+"tail \-f"。
+当会话计时文件上的写位被清除时，I/O 日志即视为完成。
+1.9.1 之前的
+sudo
+版本在完成时不会清除写位。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+向标准输出显示简短的帮助消息并退出。
+.TP
+\fB\-l\fR, \fB\-\-list\fR [\fIsearch expression\fR]
+启用「列表模式」。
+在该模式下，
+\fBsudoreplay\fR
+会以与
+sudo
+日志文件格式类似的方式列出可用的会话，按文件名（或序号）排序。
+日志数据中出现的控制字符会以带
+#
+前缀的八进制格式显示。
+例如，水平制表符显示为
+"#011"，
+嵌入的回车符显示为
+"#015"。
+命令名与参数中的空格同样以八进制格式显示。
+.PP
+如果指定了
+\fIsearch expression\fR，
+它将用于限制所显示的
+\fIID\fR。
+表达式由以下谓词组成：
+.RS
+.TP
+command \fIpattern\fR
+当所运行的命令匹配 POSIX 扩展正则表达式
+\fIpattern\fR
+时为真。
+.TP
+cwd \fIdirectory\fR
+当命令是在指定的当前工作目录下运行时为真。
+.TP
+fromdate \fIdate\fR
+当命令是在
+\fIdate\fR
+当天或之后运行时为真。
+受支持的日期和时间格式见下文「日期与时间格式」小节。
+.TP
+group \fIrunas_group\fR
+当命令是以指定的
+\fIrunas_group\fR
+运行时为真。
+除非运行
+\fBsudo\fR
+时明确指定了
+\fIrunas_group\fR，
+日志中的该字段为空。
+.TP
+host \fIhostname\fR
+当命令是在指定的
+\fIhostname\fR
+上运行时为真。
+.TP
+runas \fIrunas_user\fR
+当命令是以指定的
+\fIrunas_user\fR
+运行时为真。
+默认情况下，
+\fBsudo\fR
+以
+\fBroot\fR
+用户运行命令。
+.TP
+todate \fIdate\fR
+当命令是在
+\fIdate\fR
+当天或之前运行时为真。
+受支持的日期和时间格式见下文「日期与时间格式」小节。
+.TP
+tty \fItty name\fR
+当命令是在指定的终端设备上运行时为真。
+\fItty name\fR
+应不带
+\fI/dev/\fR
+前缀给出，例如
+\fItty01\fR
+而不是
+\fI/dev/tty01\fR。
+.TP
+user \fIuser name\fR
+当该
+\fIID\fR
+匹配由
+\fIuser name\fR
+运行的命令时为真。
+.RE
+.PP
+谓词可以缩写为最短的唯一字符串。
+.PP
+谓词可以用
+\fIand\fR、
+\fIor\fR
+和
+\fI!\fR
+运算符组合，也可以用
+(
+和
+)
+分组（括号通常需要在 shell 中转义）。
+\fIand\fR
+运算符是可选的，相邻谓词之间默认为隐含的
+\fIand\fR，
+除非用
+\fIor\fR
+分隔。
+.TP
+\fB\-m\fR \fImax_wait\fR, \fB\-\-max\-wait\fR=\fImax_wait\fR
+指定按键之间或输出数据之间等待时长的上限。
+默认情况下，
+\fBsudoreplay\fR
+会精确重现按键之间或程序输出之间的延迟。
+但当会话包含长时间停顿时，这可能很磨人。
+指定
+\fB\-m\fR
+选项后，
+\fBsudoreplay\fR
+会把停顿限制为至多
+\fImax_wait\fR
+秒。
+该值可以是浮点数，例如
+\fI2.5\fR。
+\fImax_wait\fR
+为零或更小将完全消除停顿。
+.TP
+\fB\-n\fR, \fB\-\-non\-interactive\fR
+不提示用户输入，也不尝试重新调整终端尺寸。
+会话内容写到标准输出，而不是直接写到用户的终端。
+.TP
+\fB\-R\fR, \fB\-\-no\-resize\fR
+不尝试重新调整终端尺寸以匹配会话的终端尺寸。
+.TP
+\fB\-S\fR, \fB\-\-suspend\-wait\fR
+在命令被挂起期间等待。
+默认情况下，
+\fBsudoreplay\fR
+会忽略命令被挂起到恢复之间的时间间隔。
+如果指定了
+\fB\-S\fR
+选项，
+\fBsudoreplay\fR
+会改为等待。
+.TP
+\fB\-s\fR \fIspeed_factor\fR, \fB\-\-speed\fR=\fIspeed_factor\fR
+此选项使
+\fBsudoreplay\fR
+调整按键之间或程序输出之间等待的秒数。
+可用于放慢或加快显示。
+例如，
+\fIspeed_factor\fR
+为
+\fI2\fR
+会使输出快一倍，而
+\fIspeed_factor\fR
+为
+\fI.5\fR
+会使输出慢一半。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印
+\fBsudoreplay\fR
+的版本号并退出。
+.SS "日期与时间格式"
+时间和日期可以用多种方式指定，常见格式包括：
+.TP
+HH:MM:SS am MM/DD/CCYY timezone
+24 小时制时间可以代替 am/pm。
+.TP
+HH:MM:SS am Month, Day Year timezone
+24 小时制时间可以代替 am/pm，月份与星期名可以缩写。
+月份和星期名称必须用英文指定。
+.TP
+CCYY-MM-DD HH:MM:SS
+ISO 时间格式
+.TP
+DD Month CCYY HH:MM:SS
+月份名可以缩写。
+.PP
+时间或日期都可以省略，am/pm 和时区是可选的。
+若未指定日期，则默认为当天；若未指定时间，则使用指定日期的第一秒。
+时间和日期中较次要的部分也可以省略，此时按零处理。
+.PP
+以下都是有效的时间与日期规格：
+.TP
+now
+当前的时间和日期。
+.TP
+tomorrow
+从现在起恰好一天之后。
+.TP
+yesterday
+24 小时之前。
+.TP
+2 hours ago
+2 小时之前。
+.TP
+next Friday
+下一个（即将到来的）星期中那个周五的第一秒。
+不要与「本周五」混淆，后者匹配当前周中的那个周五。
+.TP
+last week
+当前时间，但 7 天之前。
+它等价于
+"a week ago"。
+.TP
+a fortnight ago
+当前时间，但 14 天之前。
+.TP
+10:01 am 9/17/2009
+2009 年 9 月 17 日上午 10:01。
+.TP
+10:01 am
+当天上午 10:01。
+.TP
+10
+当天上午 10:00。
+.TP
+9/17/2009
+2009 年 9 月 17 日 00:00 am。
+.TP
+10:01 am Sep 17, 2009
+2009 年 9 月 17 日上午 10:01。
+.PP
+相对时间规格并不总按预期工作。
+例如，
+"next"
+限定符意在与某天名称连用，如
+"next Monday"。
+当与周、月、年等单位连用时，结果会比预期多一个单位。
+例如
+"next week"
+得到的时间是恰好两周之后，这可能不是本意。
+\fBsudoreplay\fR
+的未来版本会处理这个问题。
+.SS "调试 sudoreplay"
+1.8.4 及以上版本的
+\fBsudoreplay\fR
+支持灵活的调试框架，通过
+\fBsudo.conf\fR(5)
+文件中的
+\fIDebug\fR
+行配置。
+.PP
+关于配置
+\fBsudo.conf\fR(5)
+的更多信息，参见其手册。
+.SH "文件"
+.TP
+\fI/etc/sudo.conf\fR
+调试框架配置
+.TP
+\fI/var/log/sudo-io\fR
+默认 I/O 日志目录。
+.TP
+\fI/var/log/sudo-io/00/00/01/log\fR
+示例会话日志信息。
+.TP
+\fI/var/log/sudo-io/00/00/01/log.json\fR
+示例会话日志信息（JSON 格式）。
+.TP
+\fI/var/log/sudo-io/00/00/01/stdin\fR
+示例会话标准输入日志。
+.TP
+\fI/var/log/sudo-io/00/00/01/stdout\fR
+示例会话标准输出日志。
+.TP
+\fI/var/log/sudo-io/00/00/01/stderr\fR
+示例会话标准错误日志。
+.TP
+\fI/var/log/sudo-io/00/00/01/ttyin\fR
+示例会话 tty 输入文件。
+.TP
+\fI/var/log/sudo-io/00/00/01/ttyout\fR
+示例会话 tty 输出文件。
+.TP
+\fI/var/log/sudo-io/00/00/01/timing\fR
+示例会话计时文件。
+.PP
+除非某个命令曾把
+\fBsudo\fR
+用作管道的一部分，否则
+\fIstdin\fR、
+\fIstdout\fR
+和
+\fIstderr\fR
+文件将为空。
+.SH "示例"
+列出用户
+\fImillert\fR
+运行过的会话：
+.nf
+# sudoreplay -l user millert
+.fi
+.PP
+列出用户
+\fIbob\fR
+运行过的、命令包含字符串 vi 的会话：
+.nf
+# sudoreplay -l user bob command vi
+.fi
+.PP
+列出用户
+\fIjeff\fR
+运行过的、匹配某个正则表达式的会话：
+.nf
+# sudoreplay \-l user jeff command '/bin/[a\-z]*sh'
+.fi
+.PP
+列出 jeff 或 bob 在控制台上运行过的会话：
+.nf
+# sudoreplay -l ( user jeff or user bob ) tty console
+.fi
+.SH "相关命令"
+\fBscript\fR(1)、
+\fBsudo.conf\fR(5)、
+\fBsudo\fR(8)
+.SH "作者"
+多年来许多人都在为
+sudo
+工作；本版本主要由以下人员编写：
+.RS
+\fBTodd C. Miller\fR
+.RE
+.PP
+sudo
+发行版（https://www.sudo.ws/about/contributors/）中的 CONTRIBUTORS.md 文件列出了为
+sudo
+做出贡献的人员的完整名单。
+.SH "缺陷"
+如果你认为在
+\fBsudoreplay\fR
+中发现了缺陷，可以在 sudo 缺陷数据库 https://bugzilla.sudo.ws/ 提交缺陷报告，或在
+https://github.com/sudo-project/sudo/issues 上开一个 issue。
+如果你更愿意使用电子邮件，可以把消息发送到 sudo-workers 邮件列表
+https://www.sudo.ws/mailman/listinfo/sudo-workers（公开）
+或 <sudo@sudo.ws>（私有）。
+.PP
+请不要通过公开的 GitHub issue、Bugzilla 或邮件列表报告安全漏洞。
+请改用电子邮件报告给 <Todd.Miller@sudo.ws>。
+如果愿意，你可以使用 https://www.sudo.ws/dist/PGPKEYS 处的密钥用 PGP 加密你的消息。
+.SH "支持"
+通过 sudo-users 邮件列表可获得有限免费支持，参见
+https://www.sudo.ws/mailman/listinfo/sudo-users 以订阅或检索归档。
+.SH "免责声明"
+\fBsudoreplay\fR
+按「原样」提供，不作出任何明示或默示的保证，包括但不限于对适销性和特定用途适用性的默示保证。
+完整细节见随
+sudo
+分发的 LICENSE.md 文件或 https://www.sudo.ws/about/license/。
