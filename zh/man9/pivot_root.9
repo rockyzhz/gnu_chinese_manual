@@ -1,0 +1,127 @@
+.ll 140
+.TH "PIVOT_ROOT" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理"
+'\" t
+.\"     Title: pivot_root
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+pivot_root \- 改变根文件系统
+.SH "概述"
+.sp
+\fBpivot_root\fP \fInew_root\fP \fIput_old\fP
+.SH "描述"
+.sp
+\fBpivot_root\fP 将当前进程的根文件系统移动到目录 \fIput_old\fP，
+并使 \fInew_root\fP 成为新的根文件系统。
+由于 \fBpivot_root\fP(8) 只是简单地调用 \fBpivot_root\fP(2)，
+更多细节请参阅后者的手册页。
+.sp
+请注意，根据 \fBpivot_root\fP 的具体实现，
+调用者的根目录和当前工作目录可能改变，也可能不改变。
+下面给出的 \fBpivot_root\fP 调用序列在两种情况下都有效，
+前提是 \fBpivot_root\fP 和 \fBchroot\fP 位于当前的 \fBPATH\fP 中：
+.sp
+.if n .RS 4
+.nf
+.fam C
+cd new_root
+pivot_root . put_old
+exec chroot . command
+.fam
+.fi
+.if n .RE
+.sp
+请注意，\fBchroot\fP 必须同时在旧根目录和新根目录下可用，
+因为 \fBpivot_root\fP 可能已经隐式地改变了 shell 的根目录，
+也可能没有。
+.sp
+请注意，\fBexec chroot\fP 会替换当前运行的可执行文件，
+如果之后需要卸载旧根目录，这一点是必需的。
+另外请注意，标准输入、标准输出和标准错误
+可能仍然指向旧根文件系统上的某个设备，使其保持忙状态。
+在调用 \fBchroot\fP 时很容易改变它们
+（见下文；注意此处没有前导斜杠，
+这样无论 \fBpivot_root\fP 是否改变了 shell\(cqs 根目录都能正常工作）。
+.SH "选项"
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "示例"
+.sp
+在交互式 shell 中把根文件系统切换到 \fI/dev/hda1\fP：
+.sp
+.if n .RS 4
+.nf
+.fam C
+mount /dev/hda1 /new\-root
+cd /new\-root
+pivot_root . old\-root
+exec chroot . sh <dev/console >dev/console 2>&1
+umount /old\-root
+.fam
+.fi
+.if n .RE
+.sp
+从 NFS 服务器 10.0.0.1:/my_root 挂载新的根文件系统并运行 \fBinit\fP：
+.sp
+.if n .RS 4
+.nf
+.fam C
+ifconfig lo 127.0.0.1 up   # for portmap
+# configure Ethernet or such
+portmap   # for lockd (implicitly started by mount)
+mount \-o ro 10.0.0.1:/my_root /mnt
+killall portmap   # portmap keeps old root busy
+cd /mnt
+pivot_root . old_root
+exec chroot . sh \-c \*(Aqumount /old_root; exec /sbin/init\*(Aq \(rs
+  <dev/console >dev/console 2>&1
+.fam
+.fi
+.if n .RE
+.SH "相关命令"
+.sp
+\fBchroot\fP(1),
+\fBpivot_root\fP(2),
+\fBmount\fP(8),
+\fBswitch_root\fP(8),
+\fBumount\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "."
+.SH "获取方式"
+.sp
+\fBpivot_root\fP 命令属于 util\-linux 软件包，可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
