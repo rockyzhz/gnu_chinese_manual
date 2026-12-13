@@ -1,0 +1,824 @@
+.ll 140
+.TH "infocmp" "9" "2025-11-11" "ncurses 6.6" "用户命令"
+.ds lq \(lq
+.ds rq \(rq
+.ds aq \(aq
+.de bP
+.ie n  .IP \(bu 4
+.el    .IP \(bu 2
+..
+.
+."***************************************************************************
+." Copyright 2018-2024,2025 Thomas E. Dickey                                *
+." Copyright 1998-2017,2018 Free Software Foundation, Inc.                  *
+."                                                                          *
+." Permission is hereby granted, free of charge, to any person obtaining a  *
+." copy of this software and associated documentation files (the            *
+." "Software"), to deal in the Software without restriction, including      *
+." without limitation the rights to use, copy, modify, merge, publish,      *
+." distribute, distribute with modifications, sublicense, and/or sell       *
+." copies of the Software, and to permit persons to whom the Software is    *
+." furnished to do so, subject to the following conditions:                 *
+."                                                                          *
+." The above copyright notice and this permission notice shall be included  *
+." in all copies or substantial portions of the Software.                   *
+."                                                                          *
+." THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS  *
+." OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF               *
+." MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.   *
+." IN NO EVENT SHALL THE ABOVE COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,   *
+." DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR    *
+." OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR    *
+." THE USE OR OTHER DEALINGS IN THE SOFTWARE.                               *
+."                                                                          *
+." Except as contained in this notice, the name(s) of the above copyright   *
+." holders shall not be used in advertising or otherwise to promote the     *
+." sale, use or other dealings in this Software without prior written       *
+." authorization.                                                           *
+."***************************************************************************
+."
+." $Id: infocmp.1m,v 1.128 2025/11/12 00:52:57 tom Exp $
+.SH "名称"
+\fBinfocmp\fP \-
+比较或打印 \fIterminfo\fP 描述
+.SH "概述"
+.HP
+.B infocmp
+.RB [ \-\
+1\
+c\
+C\
+d\
+D\
+e\
+E\
+F\
+g\
+G\
+i\
+I\
+K\
+l\
+L\
+n\
+p\
+q\
+r\
+t\
+T\
+u\
+U\
+V\
+W\
+x\
+]
+.RB [ \-A\ \c
+.IR directory ]
+.RB [ \-B\ \c
+.IR directory ]
+.RB [ \-Q\ \c
+.IR encoding ]
+.RB [ \-R\ \c
+.IR subset ]
+.RB [ \-s\ \c
+.IR key ]
+.RB [ \-v\ \c
+.IR level ]
+.RB [ \-w\ \c
+.IR width ]
+.RI [ \%terminal\%-type
+\&.\|.\|.\& ]
+.SH "描述"
+.B infocmp
+以多种可选择的格式
+报告
+.I \%term\%info
+数据库中已编译条目的
+人类可读的终端类型描述，
+比较这些条目，
+并重写条目，
+把
+.RB \*(lq use \*(''
+表达式替换为按引用指向其他条目的内容。
+一个
+.I "%term\%info entry"
+包含
+一个或多个终端类型标识符的列表、
+终端类型的人类可读描述，
+以及刻画其编程接口的终端
+.I capabilities
+列表。
+在所有情况下，
+程序先报告布尔值能力项，
+然后是数值型能力项，
+最后是字符串型能力项。
+.SS "默认选项"
+如果未指定任何选项且指定了零个或一个
+.I terminal-types
+，
+.B infocmp
+假定使用
+.B \-I
+选项。
+如果指定了多于一个，
+程序就假定使用
+.B \-d
+选项。
+.SS "源列表选项 [\-I] [\-L] [\-C] [\-r]"
+\fB\-I\fP、\fB\-L\fP 和 \fB\-C\fP 选项会为每个指定的终端
+生成一份源列表。
+.PP
+.TP
+.B \-I
+使用 \fIterminfo\fP 能力代码
+.TP
+.B \-L
+使用 \*(lq长\*(rq 能力名
+.TP
+.B \-C
+使用 \fItermcap\fP 能力代码
+.TP
+.B \-r
+与 \fB\-C\fP 一起使用时，包含非标准能力项
+.TP
+.B \-K
+与 \fB\-C\fP 一起使用时，改善 BSD 兼容性
+.PP
+如果未给出
+.I terminal-types
+，
+则使用环境变量 \fITERM\fP 作为终端名。
+.PP
+\fB\-C\fP 选项生成的源可以直接用作
+\fBtermcap\fP 条目，
+但并非所有带参数的字符串都能转换为
+\fBtermcap\fP 格式。
+\fBinfocmp\fP 会尽力转换大部分带参数的信息，
+未能转换的部分会在输出中明确标出并注释掉。
+这些部分应当手工编辑。
+.PP
+为了得到转换为 \fBtermcap\fP 格式的最佳结果，
+你应当同时使用 \fB\-C\fP 和 \fB\-r\fP。
+通常 termcap 描述限制在 1023 字节以内。
+\fBinfocmp\fP 会裁掉不太关键的部分以使其符合限制。
+如果你要转换到那些（很少见的）
+接受无限大小 termcap 的实现，
+可以加上 \fB\-T\fP 选项。
+不过更常见的是，
+你必须帮助 termcap 实现，
+裁掉多余的空白
+（为此可使用 \fB\-0\fP 选项）。
+.PP
+字符串的所有填充信息都会被集中收集起来，
+放在 \fBtermcap\fP 所期望的字符串开头处。
+强制填充
+（末尾带 \*(lq/\*(rq 的填充信息）将变为可选填充。
+.PP
+所有已不被 \fBterminfo\fP 支持、
+但可以从其他 \fBterminfo\fP 变量推导出来的
+\fBtermcap\fP 变量都会被输出。
+并非所有
+\fBterminfo\fP 能力项都会被转换；
+通常只输出那些曾属于 \fBtermcap\fP 的变量。
+指定 \fB\-r\fP 选项会取消这一限制，
+允许所有能力项都以 \fItermcap\fP 形式输出。
+通常你会同时使用 \fB\-C\fP 和 \fB\-r\fP 选项。
+实际使用的格式为来自 terminfo 格式的转义字符
+加入了一些改进。
+若要求更严格的 BSD 兼容转换，
+请使用 \fB\-K\fP 选项而不是 \fB\-C\fP。
+.PP
+注意，由于填充被收集到能力项的开头，
+并非所有能力项都会被输出。
+不支持强制填充。
+由于
+\fBtermcap\fP 字符串没有这么灵活，
+把 \fBterminfo\fP 字符串能力项转换成等价的
+\fBtermcap\fP 格式并不总是可行。
+随后把 \fBtermcap\fP 文件再转换回
+\fBterminfo\fP 格式，
+未必能重现原来的 \fBterminfo\fP 源。
+.PP
+一些常见的 \fBterminfo\fP 参数序列、
+它们的 \fBtermcap\fP 等价形式，
+以及通常含有这类序列的一些终端类型如下：
+.PP
+.TP
+\fIterminfo\fP
+\fItermcap\fP
+终端类型
+.TP
+\fB%p1%c\fP
+\fB%.\fP
+ansi\-m
+.TP
+\fB%p1%d\fP
+\fB%d\fP
+ansi, vt100
+.TP
+\fB%p1%*' *'%+%c\fP
+\fB%+x\fP
+vt52
+.TP
+\fB%i\fP
+\fB%iq\fP
+ansi, vt100
+.TP
+\fB%p1%?%*'x*'%>%t%p1%*'y*'%+%;\fP
+\fB%>xy\fP
+annarbor4080
+.TP
+\fB%p2\fR\|.\|.\|.\|\fP%p1\fP
+\fB%r\fP
+hpgeneric
+.PP
+.SS "条目比较选项 [\-d] [\-c] [\-n]"
+给出
+.BR \-c "、"
+.BR \-d "或"
+.BR \-n "时，"
+.B infocmp
+会把第一个指定的
+.I terminal-type
+的
+.I \%term\%info
+描述
+与其后各操作数的描述进行比较。
+如果指定的
+.I terminal-types
+少于所需数量，
+.B infocmp
+就以环境变量
+.I TERM
+代替它们。
+.PP
+如果某个能力项仅为一种终端类型定义，
+所报告的值取决于该能力项的类型：
+.bP
+.B F
+表示缺失的布尔变量
+.bP
+.B NULL
+表示缺失的整数或字符串变量
+.PP
+.B \-c
+和
+.B \-d
+选项会在 \*(lq*'\*(rq 字符之间报告字符串能力项的值。
+使用
+.B \-q
+选项可区分
+.I absent
+和
+.I canceled
+能力项；
+参见 \fB\%terminfo\fP(5)。
+.PP
+比较选项决定报告的形式。
+.TP 5
+.B \-d
+列出两个条目之间
+.I 不同
+的每个能力项。
+每个能力项名之后是 \*(lq:\*(rq
+和以逗号分隔的能力项值，
+然后是一个句点。
+.TP
+.B \-c
+列出两个条目
+.IR 共有 "。"
+的每个能力项。
+.B infocmp
+忽略在任一条目中缺失的能力项。
+每个能力项名之后是 \*(lq=\*(rq、
+一个空格、
+能力项值，
+然后是一个句点。
+.IP
+如果进一步指定
+.B \-u
+选项，
+.B infocmp
+会重写第一个类型的描述，
+使用 \*(lquse=\*('' 语法
+把第二个类型作为构建块。
+.TP
+.B \-n
+列出在给定条目中
+.I 没有
+出现的能力项。
+每个能力项名之前是 \*(lq!\*(rq
+之后是一个句点。
+.IP
+通常只显示常规能力项。
+使用
+.B \-x
+选项可添加 BSD 兼容能力项
+（名字以 \*(lqOT\*('' 开头）。
+.SS "use= 选项 [\-u]"
+\fB\-u\fP 选项生成第一个终端 \fIterminal-type\fP 的
+\fBterminfo\fP 源描述，
+它相对于其他 \fIterminal-types\fP 条目所给描述之和。
+它的做法是
+分析第一个 \fIterminal-types\fP 与其他 \fIterminal-types\fP 之间的差异，
+并生成一个带 \fBuse=\fP 字段的描述来引用其他终端。
+这样就可以把通用的 terminfo 条目
+改造到某个终端的描述之中。
+或者，如果存在两个相似的终端，
+但它们是在不同时期或由不同人编写的，
+因而每个描述都是完整描述，
+使用 \fBinfocmp\fP
+可以显示如何把其中一个描述
+改成相对于另一个的形式。
+.PP
+如果某个能力项在第一个 \fIterminal-type\fP 中已不存在，
+但其他某个 \fIterminal-type\fP 条目中却有它的值，
+则该能力项会带 at 符号（@）打印出来。
+如果第一个 \fIterminal-type\fP 中的值
+在其他任何 \fIterminal-type\fP 条目中都找不到，
+或者含有该能力项的其他 \fIterminal-type\fP 条目中的第一个
+给出的值与第一个 \fIterminal-type\fP 中的不同，
+则该能力项的值会被打印出来。
+.PP
+其他 \fIterminal-type\fP 条目的顺序是有意义的。
+由于 terminfo 编译器 \fBtic\fP 从左到右扫描各能力项，
+指定两个 \fBuse=\fP 条目而它们对同一能力项含有不同内容时，
+结果会随条目给出的顺序而不同。
+\fBinfocmp\fP 在发现这类不一致时，
+会标记其他 \fIterminal-type\fP 条目之间的此类问题。
+.PP
+另外，在含有某能力项的 \fBuse=\fP 条目之后
+再次指定该能力项，会导致第二次指定被忽略。
+用 \fBinfocmp\fP 重建描述，
+可以有效地检查原始源描述中的一切是否都指定正确。
+.PP
+另一种不会导致编译结果错误、
+但会拖慢编译时间的错误，
+是指定了多余的 \fBuse=\fP 字段。
+\fBinfocmp\fP 会标记所有其他
+并非必需的 \fIterminal-type use=\fP 字段。
+.SS "更换数据库 [\-A \fIdirectory\fP] [\-B \fIdirectory\fP]"
+与其它 \fI\%ncurses\fP 工具一样，
+\fBinfocmp\fP 会在若干位置查找终端描述。
+你可以使用 \fI\%TERMINFO\fP 和 \fI\%TERMINFO_DIRS\fP 环境变量
+覆盖编译时内置的搜索位置列表。
+参见 \fBncurses\fP(3NCURSES)，以及
+\fBterminfo\fR(5) 中的
+\fIFetching Compiled Descriptions\fP 一节。
+.PP
+你也可以用 \fB\-A\fP
+和 \fB\-B\fP 选项覆盖搜索位置的列表，
+在比较终端描述时使用：
+.bP
+\fB\-A\fP 选项设置第一个 \fIterminal-type\fP 的位置
+.bP
+\fB\-B\fP 选项设置其他
+\fIterminal-types\fP 的位置
+.PP
+使用这些选项就可以
+比较位于两个不同数据库中的同名终端的描述。
+例如，
+你可以用这一功能比较由不同人创建的同一终端的描述。
+.SS "其他选项"
+.TP 5
+\fB\-0\fP
+使各字段打印在同一行上，不换行。
+.TP 5
+\fB\-1\fP
+使各字段每行打印一个。
+否则，
+各字段会每行打印若干个，
+最大宽度为 60 个字符。
+.TP
+\fB\-a\fP
+让 \fBinfocmp\fP 保留被注释掉的能力项
+而不是丢弃它们。
+能力项的注释方式是在前面加一个句点。
+.TP
+\fB\-D\fP
+让 \fBinfocmp\fP 打印它所知道的数据库位置，
+然后退出。
+.TP 5
+\fB\-E\fP
+把给定终端的能力项以表格形式输出，
+这是 \fB<term.h>\fP 中 TERMTYPE 结构
+（终端能力结构）C 初始化式所需要的。
+此选项对准备为给定终端类型硬连线连接的
+curses 库版本很有用。
+所有表格都声明为 static，
+并按类型和相应终端条目的名字命名。
+.sp
+在 \fI\%ncurses\fP 5.0 之前，
+不需要区分 \fB\-e\fP 和 \fB\-E\fP 选项；
+但对扩展名的支持要求把终端能力项数组
+与 TERMTYPE 结构分开。
+.TP 5
+\fB\-e\fP
+把给定终端的能力项以 C 初始化式输出，
+用于 \fB<term.h>\fP 中的 TERMTYPE 结构
+（终端能力结构）。
+此选项对准备为给定终端类型硬连线连接的
+curses 库版本很有用。
+.TP 5
+\fB\-F\fP
+比较 terminfo 文件。
+这假定随后的两个参数是文件名。
+在这些文件之间成对查找匹配的条目，
+两个条目只要有任意一个名字相同即视为匹配。
+打印到标准输出的报告
+列出在另一个文件中没有匹配的条目，
+以及有多个匹配的条目。
+对于恰好有一个匹配的条目，
+报告会包含差异说明。
+通常为了减少报告的篇幅，
+在查找差异之前不解析引用，
+但也可以同时指定 \fB\-r\fP 来强制解析。
+.TP 5
+\fB\-f\fP
+显示含 if/then/else/endif 表达式的复杂 terminfo 字符串，
+并缩进以便阅读。
+.TP 5
+\fB\-G\fP
+以十进制形式显示常量字面量，
+而不是显示它们的字符等价物。
+.TP 5
+\fB\-g\fP
+以带引号的形式显示常量字符字面量，
+而不是显示它们的十进制等价物。
+.TP 5
+\fB\-i\fP
+分析条目中的初始化字符串
+（\fBis1\fP、\fBis2\fP、\fBis3\fP）、
+复位字符串
+（\fBrs1\fP、\fBrs2\fP、\fBrs3\fP），
+以及用于启动/停止光标定位模式的字符串
+（\fBsmcup\fP、\fBrmcup\fP），
+还有用于启动/停止键盘模式的
+（\fBsmkx\fP、\fBrmkx\fP）。
+.IP
+对于每个字符串，
+该程序尝试用条目中其他能力项、
+某些 X3.64/ISO 6429/ECMA\-48 能力项
+以及某些 DEC VT 系列的私有模式
+（所识别的特殊序列集合是按完整性而非按现有 terminfo 数据库来选取的）
+来把它分析为一系列动作。
+每一行报告由能力项名、
+后接一个冒号和一个空格、
+再后接能力项字符串的可打印展开
+组成，
+其中与已识别动作对应的部分
+被翻译成用 {} 括起的说明。
+.IP
+下面是被识别的 DEC/ANSI 特殊序列列表：
+.PP
+.TP
+RIS
+完全复位
+.TP
+SC
+保存光标
+.TP
+RC
+恢复光标
+.TP
+LL
+回到左下角
+.TP
+RSR
+复位滚动区域
+.TP
+DECSTR
+软复位（VT320）
+.TP
+S7C1T
+7 位控制符（VT220）
+.TP
+ISO DEC G0
+为 G0 启用 DEC 图形字符
+.TP
+ISO UK G0
+为 G0 启用英国字符
+.TP
+ISO US G0
+为 G0 启用美国字符
+.TP
+ISO DEC G1
+为 G1 启用 DEC 图形字符
+.TP
+ISO UK G1
+为 G1 启用英国字符
+.TP
+ISO US G1
+为 G1 启用美国字符
+.TP
+DECPAM
+应用键盘模式
+.TP
+DECPNM
+普通键盘模式
+.TP
+DECANSI
+进入 ANSI 模式
+.TP
+ECMA[+\-]AM
+键盘动作模式
+.TP
+ECMA[+\-]IRM
+插入替换模式
+.TP
+ECMA[+\-]SRM
+发送接收模式
+.TP
+ECMA[+\-]LNM
+换行模式
+.TP
+DEC[+\-]CKM
+应用光标键
+.TP
+DEC[+\-]ANM
+设置 VT52 模式
+.TP
+DEC[+\-]COLM
+132 列模式
+.TP
+DEC[+\-]SCLM
+平滑滚动
+.TP
+DEC[+\-]SCNM
+反显模式
+.TP
+DEC[+\-]OM
+原点模式
+.TP
+DEC[+\-]AWM
+自动换行模式
+.TP
+DEC[+\-]ARM
+自动重复模式
+.sp
+它还识别与 ANSI/ISO 6429/ECMA 设置图形属性
+相对应的一种 SGR 动作，
+其取值为 NORMAL、BOLD、UNDERLINE、BLINK 和 REVERSE。
+除 NORMAL 外，
+所有取值都可加上前缀
+.RS
+.bP
+\*(lq+\*(''（开启）或
+.bP
+\*(lq\-\*(''（关闭）。
+.RE
+.IP
+SGR0 表示一个空的高亮序列
+（等价于 {SGR:NORMAL}）。
+.TP 5
+\fB\-l\fP
+把输出格式设为 terminfo。
+.TP 5
+\fB\-p\fP
+比较字符串时忽略填充说明。
+.TP 5
+\fB\-Q\fP \fIn\fP
+不以 terminfo（文本）格式显示源，
+而是以十六进制或 base64 形式打印已编译的（二进制）格式，
+具体取决于该选项的值：
+.RS 8
+.TP 3
+1
+十六进制
+.TP 3
+2
+base64
+.TP 3
+3
+十六进制和 base64
+.RE
+.IP
+例如，这会把已编译的 terminfo 值
+以字符串形式打印出来，
+该字符串可赋值给
+\fI\%TERMINFO\fP 环境变量：
+.PP
+.RS 9
+.EX
+infocmp \-0 \-q \-Q2
+.EE
+.RE
+.TP 5
+\fB\-q\fP
+这会让输出略微简短：
+.RS
+.bP
+省略小标题，
+并用 \*(lq\-\*('' 表示缺失的能力项、
+用 \*(lq@\*('' 表示被取消的（而不是 \*(lqNULL\*(''）的能力项，
+从而缩短比较列表。
+.bP
+不过，
+它会显示缺失能力项与被取消能力项之间的差别。
+.bP
+在源列表中省略 \*(lqReconstructed from\*('' 注释。
+.RE
+.TP 5
+\fB\-R\fIsubset\fR
+把输出限制到给定的子集。
+此选项用于 SVr1、Ultrix 或 HP-UX 上
+那些不支持完整 SVR4/XSI Curses terminfo 集合的
+古老 terminfo 版本，
+以及像 AIX 那样带有与 SVr4/XSI 不兼容的自身扩展的变种。
+.RS
+.bP
+可用的 terminfo 子集有
+\*(lqSVr1\*(''、\*(lqUltrix\*(''、\*(lqHP\*('' 和 \*(lqAIX\*(''；
+详情参见 \fBterminfo\fP(5)。
+.bP
+你还可以选择子集 \*(lqBSD\*(''，
+它只选取具有 4.4BSD 所识别的 termcap 等价物的能力项。
+.bP
+如果为 \fB\-R\fP 选择其他任何值，
+就等同于不选择子集，
+即使用所有能力项。
+.RE
+.IP
+如果以下选项在命令行参数中排在后面处理，
+它们会覆盖用 \fB\-R\fP 选定的子集：
+.RS
+.TP 5
+\fB\-C\fP
+附带把子集设为 \*(lqBSD\*(''。
+.TP 5
+\fB\-I\fP
+把子集设为所有能力项。
+.TP 5
+\fB\-r\fP
+把子集设为所有能力项。
+.RE
+.TP
+\fB\-s \fI[d|i|l|c]\fR
+\fB\-s\fP 选项按下述参数
+对每种类型内的字段排序：
+.br
+.RS 5
+.TP 5
+\fBd\fP
+保持字段在 \fIterminfo\fP 数据库中的存储顺序。
+.TP 5
+\fBi\fP
+按 \fIterminfo\fP 名字排序。
+.TP 5
+\fBl\fP
+按长 C 变量名排序。
+.TP 5
+\fBc\fP
+按 \fItermcap\fP 名字排序。
+.RE
+.IP
+如果不给出 \fB\-s\fP 选项，
+打印出的字段将在每种类型内
+按 \fBterminfo\fP 名字做字母序排序，
+\fB\-C\fP 或 \fB\-L\fP 选项除外，
+它们分别导致按 \fBtermcap\fP 名字
+或长 C 变量名排序。
+.TP 5
+\fB\-T\fP
+取消对生成的文本的大小限制。
+这主要对测试和分析有用，
+因为已编译的描述是有大小限制的
+（例如 termcap 为 1023，terminfo 为 4096）。
+.TP
+\fB\-t\fP
+让 \fBtic\fP 丢弃被注释掉的能力项。
+通常在从 terminfo 转换到 termcap 时，
+不可转换的能力项会被注释掉。
+.TP 5
+\fB\-U\fP
+让 \fBinfocmp\fP 在解析完源文件后
+不再对数据做后处理。
+此特性在比较两个源文件的实际内容时很有帮助，
+因为它排除了 \fBinfocmp\fP 为补全缺失数据而作出的推断。
+.TP 5
+\fB\-V\fP
+报告本程序所用的
+\fI\%ncurses\fP
+版本，然后退出。
+.TP 5
+\fB\-v\fP \fIn\fP
+在程序运行时把跟踪信息打印到标准错误。
+.IP
+可选参数 \fIn\fP 是 1 到 10 之间的数字（含两端），
+表示所需信息的详细程度。
+如果 \fI\%ncurses\fP 没有带跟踪支持编译，
+则忽略该可选参数。
+.TP
+\fB\-W\fP
+单独使用
+\fB\-w\fP
+选项不会强制折行长字符串。
+请使用 \fB\-W\fP 选项来做到这一点。
+.TP 5
+\fB\-w\fP \fIwidth\fP
+把输出改为 \fIwidth\fP 个字符宽。
+.TP
+\fB\-x\fP
+打印用户自定义能力项的信息
+（参见 \fBuser_caps\fP(5)）。
+这些是 terminfo 集合的扩展，
+可以用 \fBtic\fP 的 \fB\-x\fP 选项载入。
+.SH "文件"
+.TP
+.I /etc/terminfo
+已编译终端描述数据库
+.SH "扩展"
+以下选项是
+.I \%ncurses
+扩展：
+.BR \-0 "、"
+.BR \-1 "、"
+.BR \-a "、"
+.BR \-e "、"
+.BR \-E "、"
+.BR \-f "、"
+.BR \-F "、"
+.BR \-g "、"
+.BR \-G "、"
+.BR \-i "、"
+.BR \-l "、"
+.BR \-p "、"
+.BR \-q "、"
+.BR \-Q "、"
+.BR \-R "、"
+.BR \-t "、"
+.BR \-T "、"
+以及
+.B \-V
+。
+.SH "可移植性"
+X/Open Curses Issue\ 7（2009）规定了
+.IR \%infocmp "."
+它没有提到生成
+.I \%term\%cap
+格式描述的选项。
+.PP
+SVr4 的
+.I \%infocmp
+不区分缺失的能力项和被取消的能力项。
+它还把缺失的整数能力项报告为
+.B \-1
+（其内部表示形式）。
+.I \%ncurses
+把这些显示为 \*(lqNULL\*(''，
+以与缺失的字符串能力项保持一致。
+.PP
+.I \%ncurses
+.I \%infocmp
+的
+.B \-r
+选项使用 SVr4 意义上的 \*(lqtermcap\*('' 能力项。
+BSD
+.I curses
+的能力项集合更受限制。
+若只想看 4.4BSD 中存在的能力项，
+请使用
+.RB \*(lq "\-r \-RBSD" \*(''。
+.SH "历史"
+虽然 System V Release 2 提供了 terminfo 库，
+但它没有用于反编译终端描述的文档化工具。
+Tony Hansen（AT&T）在 1984 年初
+为 System V Release 3 编写了第一个 \fBinfocmp\fP。
+.PP
+Eric Raymond 在 1995 年利用 AT&T 的文档
+为 \fI\%ncurses\fP 提供了等效的 \fBinfocmp\fP。
+此外，他还添加了若干新特性，例如：
+.bP
+\fB\-e\fP 选项，用于支持 \fIfallback\fP
+（编译时内置的）终端描述
+.bP
+\fB\-i\fP 选项，用于辅助分析
+.PP
+后来，Thomas Dickey 添加了 \fB\-x\fP（用户自定义能力项）
+选项，以及 \fB\-E\fP 选项
+以支持带用户自定义能力项的 fallback 条目。
+.PP
+完整列表参见 \fIEXTENSIONS\fP 一节。
+.PP
+2010 年，Roy Marples 为 NetBSD 提供了 \fBinfocmp\fP 程序。
+它的功能弱于 SVr4 或 \fI\%ncurses\fP 版本
+（例如缺少 X/Open 文档中的排序选项），
+但确实包含了从 \fI\%ncurses\fP 改编来的 \fB\-x\fP 选项。
+.SH "缺陷"
+\fB\%infocmp\fP(1) 的 \fB\-F\fP 选项
+本应是 \fB\%toe\fP(1) 的一种模式。
+.SH "作者"
+Eric S. Raymond <esr@snark.thyrsus.com>
+与
+.br
+Thomas E. Dickey <dickey@invisible\-island.net>
+.SH "参见"
+\fB\%captoinfo\fP(1)、
+\fB\%infotocap\fP(1)、
+\fB\%tic\fP(1)、
+\fB\%toe\fP(1)、
+\fB\%ncurses\fP(3NCURSES)、
+\fB\%terminfo\fP(5)、
+\fB\%user_caps\fP(5)
+.PP
+https://invisible\-island.net/ncurses/tctest.html
