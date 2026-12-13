@@ -1,0 +1,515 @@
+.\" Automatically generated from the visudo.mdoc.in file.  Do not edit.
+.\"
+.\" SPDX-License-Identifier: ISC
+.\"
+.\" Copyright (c) 1996,1998-2005, 2007-2023
+.\"	Todd C. Miller <Todd.Miller@sudo.ws>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.\" Sponsored in part by the Defense Advanced Research Projects
+.\" Agency (DARPA) and Air Force Research Laboratory, Air Force
+.\" Materiel Command, USAF, under agreement number F39502-99-1-0512.
+.\"
+.TH "VISUDO" "9" "July 27, 2023" "Sudo 1.9.17p2" "系统管理命令"
+.ll 140
+.SH "名称"
+\fBvisudo\fR \- 编辑 sudoers 文件
+.SH "概述"
+\fBvisudo\fR [\fB\-chIOPqsV\fR] [[\fB\-f\fR] \fIsudoers\fR]
+.SH "描述"
+\fBvisudo\fR
+以安全的方式编辑
+\fIsudoers\fR
+文件，与
+\fBvipw\fR(8)
+类似。
+\fBvisudo\fR
+会对
+\fIsudoers\fR
+文件加锁以防多人同时编辑，执行基本的有效性检查，并在安装编辑后的文件之前检查语法错误。
+如果
+\fIsudoers\fR
+文件当前正在被编辑，你会收到一条消息要求稍后再试。
+.PP
+如果
+\fIsudoers\fR
+文件不存在，只要编辑器不是未写入任何内容就退出，它就会被创建。
+.PP
+\fBvisudo\fR
+在编辑后解析
+\fIsudoers\fR
+文件，如果存在语法错误则不会保存更改。
+发现错误时，
+\fBvisudo\fR
+会打印一条消息指出错误发生的行号，用户会收到
+"What now?"
+提示。
+此时用户可以输入
+e
+重新编辑
+\fIsudoers\fR
+文件，输入
+x
+不保存更改退出，或输入
+Q
+退出并保存更改。
+Q
+选项应当极为谨慎地使用，因为如果
+\fBvisudo\fR
+认为存在语法错误，
+\fBsudo\fR
+也会这么认为。
+如果在检测到语法错误后输入
+e
+来编辑
+\fIsudoers\fR
+文件，光标将被置于错误发生的行上（如果编辑器支持该功能）。
+.PP
+有两个
+\fIsudoers\fR
+设置决定
+\fBvisudo\fR
+运行哪个编辑器：
+.TP
+editor
+允许与
+\fBvisudo\fR
+一起使用的编辑器的冒号
+(:)
+分隔列表。
+\fBvisudo\fR
+会尽可能选择与用户的
+\fBSUDO_EDITOR\fR、
+\fBVISUAL\fR
+或
+\fBEDITOR\fR
+环境变量匹配的编辑器，否则选择列表中第一个存在且可执行的编辑器。
+\fBsudo\fR
+不会保留
+\fBSUDO_EDITOR\fR、
+\fBVISUAL\fR
+或
+\fBEDITOR\fR
+环境变量，除非它们出现在
+sudoers
+文件中的
+\fIenv_keep\fR
+列表里或
+\fIenv_reset\fR
+选项被禁用。
+默认编辑器路径是
+\fI/usr/bin/editor\fR，
+可在编译时通过
+--with-editor
+配置选项设置。
+.TP
+env_editor
+如果设置了此项，
+\fBvisudo\fR
+会先使用
+\fBSUDO_EDITOR\fR、
+\fBVISUAL\fR
+或
+\fBEDITOR\fR
+环境变量的值，然后才回退到默认编辑器列表。
+\fBvisudo\fR
+通常以 root 身份运行，因此该选项可能允许拥有
+\fBvisudo\fR
+权限的用户以 root 身份运行任意命令而不留下日志。
+另一种做法是把一列冒号分隔的「安全」编辑器放入
+\fIeditor\fR
+变量。
+这样
+\fBvisudo\fR
+只有在
+\fBSUDO_EDITOR\fR、
+\fBVISUAL\fR
+或
+\fBEDITOR\fR
+匹配
+\fIeditor\fR
+中指定的值时才会使用它们。
+如果
+\fIenv_reset\fR
+标志启用，则当
+\fBvisudo\fR
+通过
+\fBsudo\fR
+调用时，
+\fBSUDO_EDITOR\fR、
+\fBVISUAL\fR
+和/或
+\fBEDITOR\fR
+环境变量必须出现在
+\fIenv_keep\fR
+列表中，
+\fIenv_editor\fR
+标志才能生效。
+默认值为
+\fIon\fR，
+可在编译时通过
+--with-env-editor
+配置选项设置。
+.PP
+选项如下：
+.TP
+\fB\-c\fR, \fB\-\-check\fR
+启用「仅检查」模式。
+对现有的
+\fIsudoers\fR
+文件（及其包含的其他文件）检查语法错误。
+如果未指定
+\fIsudoers\fR
+文件路径，
+\fBvisudo\fR
+还会检查文件的所有权和权限（参见
+\fB\-O\fR
+和
+\fB\-P\fR
+选项）。
+除非指定了
+\fB\-q\fR
+选项，否则会向标准输出打印一条描述
+\fIsudoers\fR
+状态的消息。
+如果检查成功完成，
+\fBvisudo\fR
+以值 0 退出。
+如果遇到错误，
+\fBvisudo\fR
+以值 1 退出。
+.TP
+\fB\-f\fR \fIsudoers\fR, \fB\-\-file\fR=\fIsudoers\fR
+指定替代的
+\fIsudoers\fR
+文件位置，见下文。
+从 1.8.27 版起，可以不使用
+\fB\-f\fR
+选项而直接指定
+\fIsudoers\fR
+路径。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+向标准输出显示简短的帮助消息并退出。
+.TP
+\fB\-I\fR, \fB\-\-no\-includes\fR
+禁用对 include 文件的编辑，除非其中已存在语法错误。
+默认情况下，
+\fBvisudo\fR
+会编辑主
+\fIsudoers\fR
+文件以及通过
+\fI@include\fR
+或
+\fI#include\fR
+指令包含的文件。
+通过
+\fI@includedir\fR
+或
+\fI#includedir\fR
+包含的文件除非含有语法错误，否则绝不会被编辑。
+.TP
+\fB\-O\fR, \fB\-\-owner\fR
+强制
+\fIsudoers\fR
+文件的默认所有权（用户和组）。
+在编辑模式下，被编辑文件的所有权会被设为默认值。
+在检查模式
+(\fB\-c\fR)
+下，如果所有权不正确会报告错误。
+若未指定
+\fIsudoers\fR
+文件，该选项默认启用。
+.TP
+\fB\-P\fR, \fB\-\-perms\fR
+强制
+\fIsudoers\fR
+文件的默认权限（mode）。
+在编辑模式下，被编辑文件的权限会被设为默认值。
+在检查模式
+(\fB\-c\fR)
+下，如果文件权限不正确会报告错误。
+若未指定
+\fIsudoers\fR
+文件，该选项默认启用。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+启用「安静」模式。
+该模式下不打印语法错误的详细信息。
+此选项仅在与
+\fB\-c\fR
+选项组合时有用。
+.TP
+\fB\-s\fR, \fB\-\-strict\fR
+启用对
+\fIsudoers\fR
+文件的严格检查。
+如果引用了某个别名但该别名实际未定义，或者别名之间存在循环，
+\fBvisudo\fR
+会将其视为语法错误。
+无法把别名与仅由大写字母、数字和下划线
+(_)
+字符组成的宿主名或用户名区分开。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印
+\fBvisudo\fR
+和
+\fIsudoers\fR
+语法版本并退出。
+.PP
+可以指定一个
+\fIsudoers\fR
+文件来代替默认的
+\fI/etc/sudoers\fR。
+使用的临时文件是所指定的
+\fIsudoers\fR
+文件名加上
+".tmp"
+后缀。
+仅在「仅检查」模式下，可以使用
+\-
+表示将从标准输入读取
+\fIsudoers\fR。
+由于策略是作为整体求值的，仅检查单个
+\fIsudoers\fR
+include 文件的语法错误是不够的。
+.SS "调试与 sudoers 插件参数"
+1.8.4 及以上版本的
+\fBvisudo\fR
+支持灵活的调试框架，通过
+\fBsudo.conf\fR(5)
+文件中的
+\fIDebug\fR
+行配置。
+.PP
+从
+sudo
+1.8.12 起，
+\fBvisudo\fR
+还会解析
+\fIsudoers\fR
+插件的参数，以覆盖默认的
+\fIsudoers\fR
+路径名、用户 ID、组 ID 和文件模式。
+这些参数（如果存在）应列在插件路径之后（即
+\fIsudoers.so\fR
+之后）。
+可以指定多个参数，以空白分隔。
+例如：
+.nf
+Plugin sudoers_policy sudoers.so sudoers_mode=0400
+.fi
+.PP
+支持以下参数：
+.TP
+sudoers_file=pathname
+\fIsudoers_file\fR
+参数可用于覆盖
+\fIsudoers\fR
+文件的默认路径。
+.TP
+sudoers_uid=user-ID
+\fIsudoers_uid\fR
+参数可用于覆盖 sudoers 文件的默认所有者。
+应以数字用户 ID 的形式指定。
+.TP
+sudoers_gid=group-ID
+\fIsudoers_gid\fR
+参数可用于覆盖 sudoers 文件的默认组。
+必须以数字组 ID（而不是组名）的形式指定。
+.TP
+sudoers_mode=mode
+\fIsudoers_mode\fR
+参数可用于覆盖 sudoers 文件的默认文件模式。
+应以八进制值的形式指定。
+.PP
+关于配置
+\fBsudo.conf\fR(5)
+的更多信息，参见其手册。
+.SH "环境变量"
+根据
+\fIeditor\fR
+和
+\fIenv_editor\fR
+这两个
+\fIsudoers\fR
+设置的值，可能查询以下环境变量：
+.TP
+\fBSUDO_EDITOR\fR
+由
+\fBvisudo\fR
+调用作为要使用的编辑器
+.TP
+\fBVISUAL\fR
+当
+\fBSUDO_EDITOR\fR
+未设置时由
+\fBvisudo\fR
+使用
+.TP
+\fBEDITOR\fR
+当
+\fBSUDO_EDITOR\fR
+和
+\fBVISUAL\fR
+都未设置时由
+\fBvisudo\fR
+使用
+.SH "文件"
+.TP
+\fI/etc/sudo.conf\fR
+Sudo 前端配置
+.TP
+\fI/etc/sudoers\fR
+谁可以运行什么命令的列表
+.TP
+\fI/etc/sudoers.tmp\fR
+\fBvisudo\fR
+使用的默认临时文件
+.SH "诊断"
+除了报告
+\fIsudoers\fR
+语法错误之外，
+\fBvisudo\fR
+还可能产生以下消息：
+.TP
+sudoers file busy, try again later.
+其他人正在编辑
+\fIsudoers\fR
+文件。
+.TP
+/etc/sudoers: Permission denied
+你没有以 root 身份运行
+\fBvisudo\fR。
+.TP
+you do not exist in the passwd database
+你的用户 ID 未出现在系统 passwd 数据库中。
+.TP
+Warning: {User,Runas,Host,Cmnd}_Alias referenced but not defined
+你要么试图使用一个未声明的 {User,Runas,Host,Cmnd}_Alias，要么列出了一个仅由大写字母、数字和下划线
+(_)
+字符组成的用户名或宿主名。
+后一种情况下可以忽略这些警告
+(\fBsudo\fR
+不会报错)。
+该消息以
+\fIsudoers\fR
+文件的路径名和使用未定义别名的行号为前缀。
+在
+\fB\-s\fR
+(strict) 模式下这些是错误而不是警告。
+.TP
+Warning: unused {User,Runas,Host,Cmnd}_Alias
+指定的 {User,Runas,Host,Cmnd}_Alias 已定义但从未使用。
+该消息以
+\fIsudoers\fR
+文件的路径名和定义未使用别名的行号为前缀。
+你可以考虑把未使用的别名注释掉或删除。
+.TP
+Warning: cycle in {User,Runas,Host,Cmnd}_Alias
+指定的 {User,Runas,Host,Cmnd}_Alias 直接或通过它所包含的别名引用了自身。
+该消息以
+\fIsudoers\fR
+文件的路径名和检测到循环的行号为前缀。
+除非
+\fBvisudo\fR
+以
+\fB\-s\fR
+(strict) 模式运行，这只是一个警告，因为
+\fBsudo\fR
+在解析
+\fIsudoers\fR
+文件时会忽略循环。
+.TP
+ignoring editor backup file
+在处理
+\fI@includedir\fR
+或
+\fI#includedir\fR
+时，发现一个名字以
+~
+或
+\fI.bak\fR
+结尾的文件。
+这类文件会被
+\fBsudo\fR
+和
+\fBvisudo\fR
+跳过。
+.TP
+ignoring file name containing '.'
+在处理
+\fI@includedir\fR
+或
+\fI#includedir\fR
+时，发现一个名字包含
+.
+字符的文件。
+这类文件会被
+\fBsudo\fR
+和
+\fBvisudo\fR
+跳过。
+.TP
+unknown defaults entry "name"
+\fIsudoers\fR
+文件中包含一条
+\fBvisudo\fR
+无法识别的
+\fIDefaults\fR
+设置。
+.SH "相关命令"
+\fBvi\fR(1)、
+\fBsudo.conf\fR(5)、
+\fBsudoers\fR(5)、
+\fBsudo\fR(8)、
+\fBvipw\fR(8)
+.SH "作者"
+多年来许多人都在为
+sudo
+工作；本版本主要由以下人员编写：
+.RS
+\fBTodd C. Miller\fR
+.RE
+.PP
+sudo
+发行版（https://www.sudo.ws/about/contributors/）中的 CONTRIBUTORS.md 文件列出了为
+sudo
+做出贡献的人员的完整名单。
+.SH "注意事项"
+如果
+\fBvisudo\fR
+所用的编辑器允许 shell 逃逸，就没有简单的办法阻止用户获得 root shell。
+.SH "缺陷"
+如果你认为在
+\fBvisudo\fR
+中发现了缺陷，可以在 sudo 缺陷数据库 https://bugzilla.sudo.ws/ 提交缺陷报告，或在
+https://github.com/sudo-project/sudo/issues 上开一个 issue。
+如果你更愿意使用电子邮件，可以把消息发送到 sudo-workers 邮件列表
+https://www.sudo.ws/mailman/listinfo/sudo-workers（公开）
+或 <sudo@sudo.ws>（私有）。
+.PP
+请不要通过公开的 GitHub issue、Bugzilla 或邮件列表报告安全漏洞。
+请改用电子邮件报告给 <Todd.Miller@sudo.ws>。
+如果愿意，你可以使用 https://www.sudo.ws/dist/PGPKEYS 处的密钥用 PGP 加密你的消息。
+.SH "支持"
+通过 sudo-users 邮件列表可获得有限免费支持，参见
+https://www.sudo.ws/mailman/listinfo/sudo-users 以订阅或检索归档。
+.SH "免责声明"
+\fBvisudo\fR
+按「原样」提供，不作出任何明示或默示的保证，包括但不限于对适销性和特定用途适用性的默示保证。
+完整细节见随
+sudo
+分发的 LICENSE.md 文件或 https://www.sudo.ws/about/license/。
