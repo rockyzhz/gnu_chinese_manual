@@ -1,0 +1,323 @@
+.ll 140
+.TH "GETOPT" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+\" t
+.\"     Title: getopt
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+getopt \- 解析命令行选项（增强版）
+.SH "概述"
+.sp
+\fBgetopt\fP \fIoptstring\fP \fIparameters\fP
+.sp
+\fBgetopt\fP [选项] [\fB\-\-\fP] \fIoptstring\fP \fIparameters\fP
+.sp
+\fBgetopt\fP [选项] \fB\-o\fP|\fB\-\-options\fP \fIoptstring\fP [选项] [\fB\-\-\fP] \fIparameters\fP
+.SH "描述"
+.sp
+\fBgetopt\fP 用于拆分（解析）命令行中的选项，以便 shell 过程方便地处理，
+并用于检查选项是否有效。它使用 GNU 的 \fBgetopt\fP(3) 例程完成这一工作。
+.sp
+传给 \fBgetopt\fP 的参数可分为两部分：
+修改 \fBgetopt\fP 解析方式的选项
+（即 \fBSYNOPSIS\fP 中的 \fIoptions\fP 和 \fIoptstring\fP），
+以及待解析的参数（即 \fBSYNOPSIS\fP 中的 \fIparameters\fP）。
+第二部分从第一个既不是选项也不是选项参数的非选项参数处开始，
+或从第一次出现 \*(Aq\fB\-\-\fP\*(Aq 之后开始。
+如果第一部分中没有找到 \*(Aq\fB\-o\fP\*(Aq 或 \*(Aq\fB\-\-options\fP\*(Aq 选项，
+则第二部分的第一个参数被用作短选项字符串。
+.sp
+如果设置了环境变量 \fBGETOPT_COMPATIBLE\fP，
+或者第一个 \fIparameter\fP 不是选项
+（即不以 \*(Aq\fB\-\fP\*(Aq 开头，即 \fBSYNOPSIS\fP 中的第一种格式），
+则 \fBgetopt\fP 生成的输出将与其他版本的 \fBgetopt\fP(1) 兼容。
+它仍会进行参数重排并识别可选参数
+（更多信息参见 \fBCOMPATIBILITY\fP 一节）。
+.sp
+传统的 \fBgetopt\fP(1) 实现无法正确处理参数和非选项参数中的空白字符
+以及其他 shell 专有的特殊字符。
+为解决这个问题，本实现可以生成带引号的输出，
+该输出必须再由 shell 解释一次（通常使用 \fBeval\fP 命令）。
+这样可以保留这些字符，但你必须以不再与其他版本兼容的方式调用 \fBgetopt\fP
+（即 \fBSYNOPSIS\fP 中的第二种或第三种格式）。
+要判断安装的 \fBgetopt\fP(1) 是否是这个增强版本，
+可以使用一个特殊测试选项（\fB\-T\fP）。
+.SH "选项"
+.sp
+\fB\-a\fP, \fB\-\-alternative\fP
+.RS 4
+允许长选项以单个 \*(Aq\fB\-\fP\*(Aq 开头。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-longoptions\fP \fIlongopts\fP
+.RS 4
+需要识别的长（多字符）选项。可以一次指定多个选项名，用逗号分隔。
+该选项可以多次给出，各次给出的 \fIlongopts\fP 是累加的。
+\fIlongopts\fP 中每个长选项名后面可以跟一个冒号表示它有必需参数，
+跟两个冒号表示它有可选参数。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-name\fP \fIprogname\fP
+.RS 4
+\fBgetopt\fP(3) 例程报告错误时使用的名称。
+注意，\fBgetopt\fP(1) 的错误仍然被报告为来自 getopt。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-options\fP \fIshortopts\fP
+.RS 4
+需要识别的短（单字符）选项。
+如果没有该选项，则使用 \fBgetopt\fP 第一个不以 \*(Aq\fB\-\fP\*(Aq 开头
+（且不是选项参数）的参数作为短选项字符串。
+\fIshortopts\fP 中每个短选项字符后面可以跟一个冒号表示它有必需参数，
+跟两个冒号表示它有可选参数。
+shortopts 的第一个字符可以是 \*(Aq\fB+\fP\*(Aq 或 \*(Aq\fB\-\fP\*(Aq，
+用以影响选项的解析方式和输出的生成方式
+（详见 \fBSCANNING MODES\fP 一节）。
+.RE
+.sp
+\fB\-q\fP, \fB\-\-quiet\fP
+.RS 4
+禁止 \fBgetopt\fP(3) 报告错误。
+.RE
+.sp
+\fB\-Q\fP, \fB\-\-quiet\-output\fP
+.RS 4
+不生成正常输出。错误仍由 \fBgetopt\fP(3) 报告，除非同时使用 \fB\-q\fP。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-shell\fP \fIshell\fP
+.RS 4
+把引号约定设置为 \fIshell\fP 的约定。
+如果没有给出 \fB\-s\fP 选项，则使用 \fBBASH\fP 的约定。
+目前有效的参数是 \*(Aq\fBsh\fP\*(Aq、\*(Aq\fBbash\fP\*(Aq、
+\*(Aq\fBcsh\fP\*(Aq 和 \*(Aq\fBtcsh\fP\*(Aq。
+.RE
+.sp
+\fB\-T\fP, \fB\-\-test\fP
+.RS 4
+测试你的 \fBgetopt\fP(1) 是这个增强版本还是旧版本。
+该选项不产生任何输出，并把错误状态置为 4。
+\fBgetopt\fP(1) 的其他实现，
+以及在设置了环境变量 \fBGETOPT_COMPATIBLE\fP 时的本版本，
+会返回 \*(Aq\fB\-\-\fP\*(Aq 和错误状态 0。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-unquoted\fP
+.RS 4
+不对输出加引号。
+注意，在这种模式下，空白字符和特殊（依赖 shell 的）字符
+可能造成混乱（就像在其他 \fBgetopt\fP(1) 实现中一样）。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "解析"
+.sp
+本节说明 \fBgetopt\fP 参数中第二部分的格式
+（即 \fBSYNOPSIS\fP 中的 \fIparameters\fP）。
+下一节（\fBOUTPUT\fP）说明生成的输出。
+这些参数通常是调用 shell 函数时传入的参数。
+必须注意，调用 shell 函数时的每个参数
+都恰好对应 \fBgetopt\fP 参数列表中的一个参数（参见 \fBEXAMPLES\fP）。
+所有解析都由 GNU 的 \fBgetopt\fP(3) 例程完成。
+.sp
+参数从左到右解析。每个参数被归类为短选项、长选项、选项的参数或非选项参数。
+.sp
+简单的短选项是 \*(Aq\fB\-\fP\*(Aq 后跟一个短选项字符，
+但 \*(Aq:\*(Aq、\*(Aq;\*(Aq 和 \*(Aq?\*(Aq 字符除外，
+因为这些被 \fBgetopt\fP(3) 保留。
+如果选项有必需参数，它可以紧接在选项字符之后写出，
+也可以作为下一个参数给出
+（即在命令行上用空白分隔）。
+如果选项有可选参数，则在给出时必须紧接在选项字符之后。
+.sp
+可以在一个 \*(Aq\fB\-\fP\*(Aq 之后指定多个短选项，
+只要它们（最后一个可能除外）都没有必需或可选参数。
+.sp
+长选项通常以 \*(Aq\fB\-\-\fP\*(Aq 开头，后跟长选项名。
+如果选项有必需参数，它可以紧接在长选项名之后并用 \*(Aq\fB=\fP\*(Aq 分隔，
+也可以作为下一个参数给出（即在命令行上用空白分隔）。
+如果选项有可选参数，则在给出时必须紧接在长选项名之后，
+并用 \*(Aq\fB=\fP\*(Aq 分隔（如果添加了 \*(Aq\fB=\fP\*(Aq 但其后没有内容，
+则被理解为没有给出参数；这是一个小缺陷，参见 \fBBUGS\fP）。
+长选项可以缩写，只要缩写没有歧义。
+.sp
+每个不以 \*(Aq\fB\-\fP\*(Aq 开头、也不是前一个选项的必需参数的参数，
+都是非选项参数。
+在 \*(Aq\fB\-\-\fP\*(Aq 参数之后的每个参数总是被解释为非选项参数。
+如果设置了环境变量 \fBPOSIXLY_CORRECT\fP，
+或者短选项字符串以 \*(Aq\fB+\fP\*(Aq 开头，
+那么一旦找到第一个非选项参数，其余所有参数都被解释为非选项参数。
+.SH "输出"
+.sp
+上一节描述的每个元素都会生成相应的输出。
+输出的顺序与输入中各元素的顺序相同，非选项参数除外。
+输出可以采用 \fI兼容\fP（\fI不加引号\fP）模式，
+也可以采用能保留参数和非选项参数中空白字符及其他特殊字符的方式生成
+（参见 \fBQUOTING\fP）。
+当输出在 shell 脚本中被处理时，
+它看起来像是由若干可逐个处理的独立元素组成
+（在多数 shell 语言中使用 shift 命令）。
+在不加引号模式下这并不完美，
+因为含有空白或特殊字符的元素可能在意料之外的位置被拆分。
+.sp
+如果解析参数时出现问题，例如找不到必需参数或无法识别某个选项，
+则会在标准错误输出上报告错误，该出错元素不产生输出，
+并返回非零的错误状态。
+.sp
+对于短选项，\*(Aq\fB\-\fP\*(Aq 和选项字符会作为一个参数一起生成。
+如果该选项带参数，下一个参数就是该参数。
+如果该选项带可选参数但没有找到，
+则在引用模式下会生成下一个参数且内容为空，
+而在不加引号（兼容）模式下不会生成第二个参数。
+注意，许多其他 \fBgetopt\fP(1) 实现不支持可选参数。
+.sp
+如果在一个 \*(Aq\fB\-\fP\*(Aq 之后指定了多个短选项，
+那么它们在输出中各自作为一个独立参数出现。
+.sp
+对于长选项，\*(Aq\fB\-\-\fP\*(Aq 和完整的选项名会作为一个参数一起生成。
+无论该选项是被缩写，还是在输入中以单个 \*(Aq\fB\-\fP\*(Aq 给出，都是如此。
+参数的处理方式与短选项相同。
+.sp
+通常，在所有选项及其参数都生成之前，不会生成非选项参数的输出。
+之后生成一个单独的 \*(Aq\fB\-\-\fP\*(Aq 参数，
+再按找到的顺序给出非选项参数，每个作为一个独立参数。
+只有当短选项字符串的首字符是 \*(Aq\fB\-\fP\*(Aq 时，
+非选项参数才会在它们在输入中出现的位置输出
+（使用 \fBSYNOPSIS\fP 中第一种格式时不支持这一点；
+此时所有出现在前面的 \*(Aq\fB\-\fP\*(Aq 和 \*(Aq\fB+\fP\*(Aq 都被忽略）。
+.SH "引用"
+.sp
+在兼容模式下，参数或非选项参数中的空白字符
+或 \*(Aqspecial\*(Aq 字符不能被正确处理。
+由于输出被送回 shell 脚本，脚本并不知道该如何把输出拆分成独立参数。
+为规避这个问题，本实现提供了引用功能：
+生成输出时在每个参数外面加上引号。
+当该输出再次被送入 shell 时（通常通过 shell 的 \fBeval\fP 命令），
+它就会被正确地拆分成独立参数。
+.sp
+如果设置了环境变量 \fBGETOPT_COMPATIBLE\fP，
+使用了 \fBSYNOPSIS\fP 的第一种形式，
+或者发现了 \*(Aq\fB\-u\fP\*(Aq 选项，则不会启用引用。
+.sp
+不同的 shell 使用不同的引用约定。
+你可以用 \*(Aq\fB\-s\fP\*(Aq 选项选择你所使用的 shell。
+目前支持下列 shell：\*(Aq\fBsh\fP\*(Aq、\*(Aq\fBbash\fP\*(Aq、
+\*(Aq\fBcsh\fP\*(Aq 和 \*(Aq\fBtcsh\fP\*(Aq。
+实际上只区分两种“风格”：sh 风格和 csh 风格的引用约定。
+很可能即使你使用其他 shell 脚本语言，其中某种风格仍可适用。
+.SH "扫描模式"
+.sp
+短选项字符串的第一个字符可以是 \*(Aq\fB\-\fP\*(Aq 或 \*(Aq\fB+\fP\*(Aq，
+用以指示一种特殊的扫描模式。
+如果使用 \fBSYNOPSIS\fP 中的第一种调用形式，这些字符会被忽略；
+不过环境变量 \fBPOSIXLY_CORRECT\fP 仍会被检查。
+.sp
+如果第一个字符是 \*(Aq\fB+\fP\*(Aq，或者设置了环境变量 \fBPOSIXLY_CORRECT\fP，
+那么一旦找到第一个非选项参数（即不以 \*(Aq\fB\-\fP\*(Aq 开头
+且不是选项参数的参数），解析就停止。
+其余参数全部被解释为非选项参数。
+.sp
+如果第一个字符是 \*(Aq\fB\-\fP\*(Aq，
+则非选项参数会在它们被找到的位置输出；
+在正常情况下，它们都被收集在输出末尾，
+位于生成的 \*(Aq\fB\-\-\fP\*(Aq 参数之后。
+注意，\*(Aq\fB\-\-\fP\*(Aq 参数仍然会生成，
+但在这种模式下它总是最后一个参数。
+.SH "兼容性"
+.sp
+这个版本的 \fBgetopt\fP(1) 尽量做到与其他版本兼容。
+通常你只需用本版本替换它们，无需任何修改，并且还能获得一些好处。
+.sp
+如果 getopt 第一个参数的首字符不是 \*(Aq\fB\-\fP\*(Aq，
+则 \fBgetopt\fP 进入兼容模式。
+它会把第一个参数解释为短选项字符串，并解析所有其他参数。
+它仍会进行参数重排（即所有非选项参数都在末尾输出），
+除非设置了环境变量 \fBPOSIXLY_CORRECT\fP，
+在这种情况下 \fBgetopt\fP 会在短选项之前自动加上 \*(Aq\fB+\fP\*(Aq。
+.sp
+环境变量 \fBGETOPT_COMPATIBLE\fP 强制 \fBgetopt\fP 进入兼容模式。
+同时设置该环境变量和 \fBPOSIXLY_CORRECT\fP 可以为“棘手”的程序
+提供 100% 的兼容性。不过通常两者都不需要设置。
+.sp
+在兼容模式下，短选项字符串开头的 \*(Aq\fB\-\fP\*(Aq 和 \*(Aq\fB+\fP\*(Aq 字符会被忽略。
+.SH "返回码"
+.sp
+解析成功时 \fBgetopt\fP 返回错误码 \fB0\fP；
+\fBgetopt\fP(3) 返回错误时返回 \fB1\fP；
+无法理解自身参数时返回 \fB2\fP；
+发生内存不足之类的内部错误时返回 \fB3\fP；
+以 \fB\-T\fP 调用时返回 \fB4\fP。
+.SH "示例"
+.sp
+\fBgetopt\fP(1) 发行版中提供了 (ba)sh 和 (t)csh 的示例脚本，
+安装在 \fI/usr/share/doc/util\-linux/examples/\fP 目录中。
+.SH "环境变量"
+.sp
+\fBPOSIXLY_CORRECT\fP
+.RS 4
+该环境变量由 \fBgetopt\fP(3) 例程检查。
+如果设置了它，一旦找到一个既不是选项也不是选项参数的参数，解析就停止。
+其余参数也都被解释为非选项参数，无论它们是否以 \*(Aq\fB\-\fP\*(Aq 开头。
+.RE
+.sp
+\fBGETOPT_COMPATIBLE\fP
+.RS 4
+强制 \fBgetopt\fP 使用 \fBSYNOPSIS\fP 中指定的第一种调用格式。
+.RE
+.SH "缺陷"
+.sp
+\fBgetopt\fP(3) 能解析带空可选参数的长选项（但短选项不行）。
+本 \fBgetopt\fP(1) 把为空的可选参数当作没有给出处理。
+.sp
+如果完全不需要任何短选项变量，其语法并不直观
+（必须显式把它们设置为空字符串）。
+.SH "作者"
+.sp
+.MTO "frodo\(atfrodo.looijaard.name" "Frodo Looijaard" ""
+.SH "参见"
+.sp
+\fBbash\fP(1)、
+\fBtcsh\fP(1)、
+\fBgetopt\fP(3)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "."
+.SH "获取方式"
+.sp
+\fBgetopt\fP 命令属于 util\-linux 软件包，
+可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
+下载。
