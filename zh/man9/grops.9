@@ -1,0 +1,1831 @@
+.ll 140
+.TH "grops" "9" "2 December 2025" "groff 1.23.0" "图形与排版工具"
+.
+.\" ====================================================================
+.\" Legal Terms
+.\" ====================================================================
+.\"
+.\" Copyright (C) 1989-2018, 2020 Free Software Foundation, Inc.
+.\"
+.\" Permission is granted to make and distribute verbatim copies of this
+.\" manual provided the copyright notice and this permission notice are
+.\" preserved on all copies.
+.\"
+.\" Permission is granted to copy and distribute modified versions of
+.\" this manual under the conditions for verbatim copying, provided that
+.\" the entire resulting derived work is distributed under the terms of
+.\" a permission notice identical to this one.
+.\"
+.\" Permission is granted to copy and distribute translations of this
+.\" manual into another language, under the above conditions for
+.\" modified versions, except that this permission notice may be
+.\" included in translations approved by the Free Software Foundation
+.\" instead of in the original English.
+.
+.
+.\" Save and disable compatibility mode (for, e.g., Solaris 10/11).
+.do nr *groff_grops_1_man_C \n[.cp]
+.cp 0
+.
+.\" Define fallback for groff 1.23's MR macro if the system lacks it.
+.nr do-fallback 0
+.if !\n(.f           .nr do-fallback 1 " mandoc
+.if  \n(.g .if !d MR .nr do-fallback 1 " older groff
+.if !\n(.g           .nr do-fallback 1 " non-groff *roff
+.if \n[do-fallback]  \{\
+.  de MR
+.    ie \\n(.$=1 \
+.      I \%\\$1
+.    el \
+.      IR \%\\$1 (\\$2)\\$3
+.  .
+.\}
+.rr do-fallback
+.
+.\" This macro definition is poor style from a portability standpoint,
+.\" but it's a good test and demonstration of the standard font
+.\" repertoire for the devices where it has any effect at all, and so
+.\" should be retained.
+.de FT
+.  if '\\*(.T'ps' .ft \\$1
+.  if '\\*(.T'pdf' .ft \\$1
+..
+.
+.\" ====================================================================
+.SH "名称"
+.\" ====================================================================
+.
+.B grops \-
+.I groff
+的 PostScript 输出驱动程序
+.
+.\" ====================================================================
+.SH "语法"
+.\" ====================================================================
+.
+.SY grops
+.RB [ \-glm ]
+.RB [ \-b\~\c
+.IR brokenness-flags ]
+.RB [ \-c\~\c
+.IR num-copies ]
+.RB [ \-F\~\c
+.IR font-directory ]
+.RB [ \-I\~\c
+.IR inclusion-directory ]
+.RB [ \-p\~\c
+.IR paper-format ]
+.RB [ \-P\~\c
+.IR prologue-file ]
+.RB [ \-w\~\c
+.IR rule-thickness ]
+.RI [ file\~ .\|.\|.]
+.YS
+.
+.
+.SY grops
+.B \-\-help
+.YS
+.
+.
+.SY grops
+.B \-v
+.
+.SY grops
+.B \-\-version
+.YS
+.
+.
+.\" ====================================================================
+.SH "描述"
+.\" ====================================================================
+.
+GNU
+.I roff
+的 PostScript 输出驱动程序把
+.MR \%troff 1
+的输出翻译成 PostScript。
+.
+通常，当
+.MR groff 1
+得到
+.RB \[lq] \-T\~ps \[rq]
+选项时，由它调用
+.I grops
+。
+.
+（在本安装中，
+.B \%ps
+是默认输出设备。）
+.
+可用
+.I groff
+的
+.B \-P
+选项把上面列出的任何选项传给
+.IR grops 。
+.
+若没有给出
+.I file
+参数，
+或
+.I file
+为
+\[lq]\-\[rq]，
+则
+.I grops
+从标准输入流读取。
+.
+输出写到标准输出流。
+.
+.
+.P
+当以多个
+.I file
+参数调用时，
+.I grops
+不会产生合法的文档结构
+（即不符合文档结构约定）。
+.
+要打印这种拼接后的输出，
+必须在打印程序或预览程序中停用 DSC 处理。
+.
+.
+.P
+关于为
+.I grops
+安装字体的指导，
+请参见下面的「字体安装」一节。
+.
+.\" ====================================================================
+.SH "选项"
+.\" ====================================================================
+.
+.B \-\-help
+显示用法信息，
+而
+.B \-v
+与
+.B \-\-version
+显示版本信息；
+之后都会退出。
+.
+.
+.TP
+.BI \-b\~ n
+绕开各种软件与设备的问题，
+绕开假脱机程序、预览程序
+和较老的打印机带来的问题。
+.
+通常，
+.I grops
+产生的是 PostScript \%LanguageLevel\~2 级别的输出，
+符合 3.0 版的文档结构约定。
+.
+有些软件和设备无法处理这样的数据流。
+.
+.I n
+的值决定
+.I grops
+为让其输出能被这类使用者接受而采取的措施。
+.
+若
+.I n
+为
+.BR 0 ，
+.I grops
+不作任何绕行处理，
+这是默认行为；
+可以通过修改
+.I grops
+的
+.I DESC
+文件中的
+.B broken
+指令来改变它。
+.
+.
+.IP
+加上 1 表示不生成
+.B %%Begin\%Document\%Setup
+与
+.B %%End\%Document\%Setup
+注释；
+早期的 TranScript 版本会被
+.B %%End\%Prolog
+注释与第一个
+.B %%Page
+注释之间的任何内容弄糊涂，
+所以需要这一处理。
+.
+.
+.IP
+加上 2 表示省略被包含文件中以
+.BR %!\& ,
+开头的行，
+这些行会使 Sun 的
+.I pageview
+预览程序出错。
+.
+.
+.IP
+加上 4 表示省略被包含文件中以
+.BR %%Page ,
+.B %%Trailer
+和
+.BR %%End\%Prolog ;
+开头的行；
+这对无法理解
+.B %%Begin\%Document
+与
+.B %%End\%Document
+注释的假脱机程序是必需的。
+.
+.
+.IP
+加上 8 表示在 PostScript 输出的第一行写
+.B %!PS\-Adobe\-2.0
+而不是
+.B %!PS\-Adobe\-3.0
+；
+当使用 Sun 的 Newsprint
+且打印机要求页面反转时需要这一处理。
+.
+.
+.IP
+加上 16 表示省略介质尺寸信息
+（即既不输出
+.B %%Document\%Media
+注释，也不输出
+.B setpagedevice
+PostScript 命令）。
+.
+这是
+.I groff
+1.18.1 及更早版本的行为；
+对于不理解 PostScript
+\%LanguageLevel\~2
+的老式打印机是必需的，
+在输出还要进一步加工成 EPS 文件时也同样必需；
+参见下面「封装 PostScript」小节。
+.
+.
+.TP
+.BI \-c\~ n
+输出
+.I n
+份每页的副本。
+.
+.
+.TP
+.BI \-F\~ dir
+在字体与设备描述文件以及 PostScript 前导文件的搜索路径前面加上目录
+.IR dir /dev name ;
+.I name
+是设备名，通常是
+.BR ps 。
+.
+.
+.TP
+.B \-g
+生成用于猜测页面长度的 PostScript 代码。
+.
+只有在可成像区域在页面上垂直居中时该猜测才正确。
+.
+.br
+这样生成的文档无需修改，
+在美制信纸与 A4 纸上均可
+直接打印。
+.
+.
+.TP
+.BI \-I\~ dir
+在目录
+.I dir
+中查找
+.B \[rs]X\[aq]ps: file\[aq]
+与
+.B \[rs]X\[aq]ps: import\[aq]
+转义序列中所指名的文件。
+.
+.B \-I
+可以指定多次；
+各个
+.I dir
+按给出的顺序被搜索。
+.
+若要在其它目录之前搜索当前工作目录，
+请在合适的位置加上
+.RB \[lq] "\-I .\&" \[rq]；
+否则它总是最后被搜索。
+.
+.
+.TP
+.B \-l
+使用横向（landscape）方向而不是纵向（portrait）。
+.
+.
+.TP
+.B \-m
+为该文档开启手动送纸。
+.
+.
+.TP
+.BI \-p\~ fmt
+设置输出介质的物理尺寸，
+覆盖
+.I DESC
+文件中的
+.BR \%papersize ,
+.BR \%paperlength
+和
+.B \%paperwidth
+指令。
+.
+.I fmt
+可以是
+.B \%papersize
+指令所接受的任何参数；
+参见
+.MR groff_font 5 。
+.
+.
+.TP
+.BI \-P\~ prologue
+使用文件
+.I prologue
+作为 PostScript 前导文件；
+该文件在
+.I groff
+的字体搜索路径中查找，
+并覆盖默认设置
+（参见下面「文件」一节）
+以及环境变量
+.IR GROPS_PROLOGUE 。
+.
+.
+.TP
+.BI \-w\~ n
+以
+.I n
+千分之一 em 的粗细绘制标尺线（横线）。
+.
+默认粗细为
+.B 40
+（0.04\~em）。
+.
+.SH "用法"
+.
+输入
+.I grops
+的内容必须采用
+.MR \%troff 1
+输出的格式，
+该格式在
+.MR groff_out 5
+中有所描述。
+.
+此外，所用设备的设备描述文件与字体描述文件必须满足
+某些要求。
+.
+设备分辨率必须是 72 乘以
+.BR sizescale
+的整数倍。
+.
+设备描述文件必须包含有效的纸张格式；
+参见
+.MR groff_font 5
+。
+.
+每个字体描述文件必须包含一条指令
+.
+.RS
+.EX
+.RI internalname\~ psname
+.EE
+.RE
+.
+它说明该字体的 PostScript 名称为
+.IR psname 。
+.
+.
+.P
+字体描述文件还可以包含一条指令
+.
+.RS
+.EX
+.RI encoding\~ enc-file
+.EE
+.RE
+.
+它说明应当使用
+.I enc-file
+所描述的编码对该 PostScript 字体重新编码；
+该文件应由如下形式的若干行组成：
+.
+.RS
+.EX
+.I pschar code
+.EE
+.RE
+.
+其中
+.I pschar
+是字符的 PostScript 名称，
+.I code
+是它在编码中的位置，以十进制整数表示；
+有效取值范围为 0 到 255。
+.
+以
+.B #
+开头的行和空行将被忽略。
+.
+字体描述文件中给出的每个字符的编码，
+必须与编码文件中该字符的编码相对应；
+如果不对该 PostScript 字体重新编码，
+则必须与该字体默认编码中的编码相对应。
+.
+该编码可以在
+.I \%troff
+中与
+.B \[rs]N
+转义序列一起使用来选取字符，
+即使该字符没有
+.I groff
+字形名也不例外。
+.
+字体描述文件中的每个字符都必须存在于该 PostScript 字体中，
+并且字体描述文件中给出的宽度必须与该 PostScript 字体中使用的宽度一致。
+.
+.I grops
+假定 groff 名为
+.B space
+的字符是空白的
+（在页面上不留下任何记号）；
+它可以利用这样的字符生成更高效、更紧凑的 PostScript 输出。
+.
+.
+.P
+.I grops
+能够显示 PostScript 字体中的所有字形；
+它并不限于其中的 256 个。
+.I enc-file
+（若未指定编码文件，则为默认编码）
+只定义前 256 个字符的字形顺序；
+其他所有字形通过
+.I grops
+即时生成的额外编码向量来访问。
+.
+.
+.P
+.I grops
+可以把渲染文档所需的字体嵌入文档之中；
+这称为\[lq]字体内嵌\[rq]。
+.
+这类字体必须采用 PFA 格式。
+.
+使用
+.MR pfbtops 1
+可将 PFB 格式的 Type\~1 字体转换为 PFA 格式。
+.
+可内嵌的字体必须列在一个
+.I download
+文件中，该文件的行格式为：
+.
+.RS
+.EX
+.I psname file
+.EE
+.RE
+.
+其中
+.I psname
+是字体的 PostScript 名称，
+.I file
+是包含该字体的文件名；
+以
+.B #
+开头的行和空行将被忽略；
+各字段之间可以用制表符或空格分隔。
+.
+.I file
+使用与
+.I groff
+字体描述文件相同的查找机制来定位。
+.
+该
+.I download
+文件本身也使用同样的机制来查找；
+目前，在设备与字体描述搜索路径中只使用找到的第一个匹配文件。
+.
+.
+.P
+如果包含可内嵌字体或被导入文档的文件符合 Adobe 文档结构约定（Document Structuring Conventions），
+那么
+.I grops
+会充分解释这些文件中的注释，以确保自身输出符合该约定。
+.
+它还会提供
+.I download
+文件中列出的所需字体资源，以及所需的任何文件资源。
+.
+它还能够处理资源之间的依赖关系。
+.
+例如，假设你有一个名为 Garamond 的可内嵌字体，
+还有一个名为 Garamond-Outline 的可内嵌字体，后者依赖于
+Garamond
+（通常它会被定义为复制 Garamond 的字体字典，
+并改变 PaintType），
+那么在 PostScript 文档中就必须先出现 Garamond，再出现 Garamond-Outline。
+.
+.I grops
+会自动处理这一点，
+只要 Garamond-Outline 的可内嵌字体文件
+通过文档结构约定表明了它对 Garamond 的依赖关系，
+例如以下列几行开头：
+.
+.RS
+.EX
+%!PS\-Adobe\-3.0 Resource\-Font
+%%DocumentNeededResources: font Garamond
+%%EndComments
+%%IncludeResource: font Garamond
+.EE
+.RE
+.
+在这种情况下，
+Garamond 与 Garamond-Outline 都需要列在
+.I download
+文件中。
+.
+可内嵌字体的
+.B %%Document\%Supplied\%Resources
+注释中不应包含它自己的名称。
+.
+.
+.P
+.I grops
+不解释
+.B %%Document\%Fonts
+注释。
+.
+应当使用
+.BR %%Document\%Needed\%Resources 、
+.BR %%Document\%Supplied\%Resources 、
+.BR %%Include\%Resource 、
+.BR %%Begin\%Resource
+和
+.BR %%End\%Resource
+注释
+（或者使用旧式的
+.BR %%Document\%Needed\%Fonts 、
+.BR %%Document\%Supplied\%Fonts 、
+.BR %%Include\%Font 、
+.BR %%Begin\%Font
+和
+.BR %%End\%Font
+注释）。
+.
+.
+.P
+默认的描边颜色和填充颜色为黑色。
+.
+对于在 \[lq]rgb\[rq] 颜色空间中定义的颜色，
+使用
+.B setrgbcolor
+；
+对于 \[lq]cmy\[rq] 和 \[lq]cmyk\[rq]，
+使用
+.BR setcmykcolor ；
+对于 \[lq]gray\[rq]，
+使用
+.BR setgray 。
+.
+.B setcmykcolor
+是 PostScript \%LanguageLevel\~2 命令，
+因此在某些较老的打印机上不可用。
+.
+.
+.\" ====================================================================
+.SS "字体"
+.\" ====================================================================
+.
+.P
+安装在字体位置 1 至 4 上的样式称为
+.BR R 、
+.BR I 、
+.BR B
+和
+.BR BI 。
+.
+文本字体分为若干字族：
+.BR A 、
+.BR BM 、
+.BR C 、
+.BR H 、
+.BR HN 、
+.BR N 、
+.BR P
+和
+.RB T，
+每个字族在上述各样式中都有成员。
+.
+.
+.RS
+.TP
+.B AR
+.FT AR
+AvantGarde-Book
+.FT
+.
+.TP
+.B AI
+.FT AI
+AvantGarde-BookOblique
+.FT
+.
+.TP
+.B AB
+.FT AB
+AvantGarde-Demi
+.FT
+.
+.TP
+.B ABI
+.FT ABI
+AvantGarde-DemiOblique
+.FT
+.
+.TP
+.B BMR
+.FT BMR
+Bookman-Light
+.FT
+.
+.TP
+.B BMI
+.FT BMI
+Bookman-LightItalic
+.FT
+.
+.TP
+.B BMB
+.FT BMB
+Bookman-Demi
+.FT
+.
+.TP
+.B BMBI
+.FT BMBI
+Bookman-DemiItalic
+.FT
+.
+.TP
+.B CR
+.FT CR
+Courier
+.FT
+.
+.TP
+.B CI
+.FT CI
+Courier-Oblique
+.FT
+.
+.TP
+.B CB
+.FT CB
+Courier-Bold
+.FT
+.
+.TP
+.B CBI
+.FT CBI
+Courier-BoldOblique
+.FT
+.
+.TP
+.B HR
+.FT HR
+Helvetica
+.FT
+.
+.TP
+.B HI
+.FT HI
+Helvetica-Oblique
+.FT
+.
+.TP
+.B HB
+.FT HB
+Helvetica-Bold
+.FT
+.
+.TP
+.B HBI
+.FT HBI
+Helvetica-BoldOblique
+.FT
+.
+.TP
+.B HNR
+.FT HNR
+Helvetica-Narrow
+.FT
+.
+.TP
+.B HNI
+.FT HNI
+Helvetica-Narrow-Oblique
+.FT
+.
+.TP
+.B HNB
+.FT HNB
+Helvetica-Narrow-Bold
+.FT
+.
+.TP
+.B HNBI
+.FT HNBI
+Helvetica-Narrow-BoldOblique
+.FT
+.
+.TP
+.B NR
+.FT NR
+NewCenturySchlbk-Roman
+.FT
+.
+.TP
+.B NI
+.FT NI
+NewCenturySchlbk-Italic
+.FT
+.
+.TP
+.B NB
+.FT NB
+NewCenturySchlbk-Bold
+.FT
+.
+.TP
+.B NBI
+.FT NBI
+NewCenturySchlbk-BoldItalic
+.FT
+.
+.TP
+.B PR
+.FT PR
+Palatino-Roman
+.FT
+.
+.TP
+.B PI
+.FT PI
+Palatino-Italic
+.FT
+.
+.TP
+.B PB
+.FT PB
+Palatino-Bold
+.FT
+.
+.TP
+.B PBI
+.FT PBI
+Palatino-BoldItalic
+.FT
+.
+.TP
+.B TR
+.FT TR
+Times-Roman
+.FT
+.
+.TP
+.B TI
+.FT TI
+Times-Italic
+.FT
+.
+.TP
+.B TB
+.FT TB
+Times-Bold
+.FT
+.
+.TP
+.B TBI
+.FT TBI
+Times-BoldItalic
+.FT
+.
+.RE
+.
+.
+.br
+.ne 2v
+.P
+另有一种文本字体不属于任何字族。
+.
+.
+.RS
+.TP
+.B ZCMI
+.FT ZCMI
+ZapfChancery-MediumItalic
+.FT
+.RE
+.
+.
+.P
+特殊字体包括
+.BR S ，即 PostScript 的 Symbol 字体；
+.BR ZD ，即 Zapf Dingbats；
+.B SS
+（倾斜的符号字体），
+它包含由 Symbol 派生的小写希腊字母斜体形式；
+.BR EURO ，
+它提供一个欧元符号字形，供缺少该字形的旧设备使用；
+以及
+.BR ZDR ，
+即 ZapfDingbats 的反向版本
+（符号沿垂直轴翻转）。
+.
+这些字体中的大多数字形没有名称，
+必须使用
+.BR \[rs]N
+来访问。
+.
+后三种不是标准的 PostScript 字体，
+而是由
+.I groff
+提供，因此包含在默认的
+.I download
+文件中。
+.
+.
+.\" ====================================================================
+.SS "设备控制命令"
+.\" ====================================================================
+.
+.I grops
+能够识别由
+.B \[rs]X
+转义序列产生的设备控制命令，
+但只解释那些以
+.RB \[lq] ps: \[rq]
+标记开头的命令。
+.
+.
+.TP
+.BI "\[rs]X\[aq]ps: exec\~" code \[aq]
+.RS
+执行任意的 PostScript 命令
+.IR code 。
+.
+在解释
+.B \[rs]X
+转义序列时，
+PostScript 的
+.I \%currentpoint
+被设置为
+.I grops
+的绘制位置，随后才执行
+.IR code 。
+.
+原点位于页面左上角；
+.IR x \~coordinates
+向右增大，
+.IR y \~coordinates
+沿页面向下增大。
+.
+定义了一个把
+.I groff
+基本单位转换为当前生效的坐标系的
+.RB procedure\~ u
+（只要用户不改变缩放比例）。
+.
+例如，
+.
+.RS
+.EX
+\&.nr x 1i
+\[rs]X\[aq]ps: exec \[rs]nx u 0 rlineto stroke\[aq]
+.EE
+.RE
+.
+绘制一条一英寸长的水平线。
+.
+.I code
+可以对图形状态作出修改，
+但这些修改只持续到本页结束为止。
+.
+由
+.B def
+和
+.B mdef
+命令指定的定义组成的一个字典位于字典栈的顶部。
+.
+如果你的代码要向该字典添加定义，
+应当使用
+.RB \[lq] "\[rs]X\[aq]ps: mdef\~"
+.IB n \[aq]\c
+\[rq]
+为它们分配空间。
+.
+任何定义都只持续到本页结束为止。
+.
+如果你使用
+.B \[rs]Y
+转义序列并给出一个宏名作为参数，
+那么
+.I code
+可以跨多行书写。
+.
+例如，
+.
+.RS
+.EX
+\&.nr x 1i
+\&.de y
+\&ps: exec
+\&\[rs]nx u 0 rlineto
+\&stroke
+\&..
+\&\[rs]Yy
+.EE
+.RE
+.
+是绘制一英寸长水平线的另一种方式。
+.
+在定义宏
+.RB \[lq] y \[rq]\[em]时，
+在
+.RB \[lq] nx \[rq]\[em]前加的唯一一个反斜杠
+是为了把用户指定的尺寸
+.RB \[lq] 1i \[rq]
+转换为
+.I groff
+基本单位，而基本单位又会通过
+.B u
+过程转换为 PostScript 单位。
+.
+.
+.P
+.I grops
+只是把用户指定的 PostScript 代码包装进一个字典，
+此外不做别的事。
+.
+特别地，
+它不会分别用
+.B save
+和
+.BR restore
+来开始和结束插入的代码。
+.
+如有必要，这必须由用户自己提供。
+.RE
+.
+.
+.TP
+.BI "\[rs]X\[aq]ps: file\~" name \[aq]
+这与
+.B exec
+命令相同，只是 PostScript 代码从文件
+.IR name
+中读取。
+.
+.
+.TP
+.BI "\[rs]X\[aq]ps: def\~" code \[aq]
+把
+.I code
+中包含的一个 PostScript 定义放入前导区。
+.
+每条
+.B \[rs]X
+命令最多应包含一个定义。
+.
+较长的定义可以拆分到多条
+.B \[rs]X
+命令中；
+所有
+.I code
+参数只是用换行符连接在一起。
+.
+这些定义被放入一个字典中，
+该字典在执行
+.B exec
+命令时会自动压入字典栈。
+.
+如果你使用
+.B \[rs]Y
+转义序列并给出一个宏名作为参数，
+那么
+.I code
+可以跨多行书写。
+.
+.
+.TP
+.BI "\[rs]X\[aq]ps: mdef\~" "n code" \[aq]
+与
+.BR def
+类似，
+但
+.I code
+最多可以包含
+.IR n \~definitions
+个定义。
+.
+.I grops
+需要知道
+.I code
+包含多少个定义，
+以便创建一个大小合适的 PostScript 字典来容纳它们。
+.
+.
+.TP
+.BI "\[rs]X\[aq]ps: import\~" "file llx lly urx ury width\~"\c
+.RI [ height ]\c
+.B \[aq]
+从
+.IR file
+导入一个 PostScript 图形。
+.
+参数
+.IR llx 、
+.IR lly 、
+.IR urx
+和
+.I ury
+给出该图形在默认 PostScript 坐标系中的边界框。
+.
+它们都应为整数：
+.I llx
+和
+.I lly
+是图形左下角的
+.I x
+和
+.IR y \~coordinates
+；
+.I urx
+和
+.I ury
+是图形右上角的
+.I x
+和
+.IR y \~coordinates
+；
+.I width
+和
+.I height
+是整数，给出该图形期望的宽度和高度，
+单位为
+.I groff
+基本单位。
+.
+.
+.IP
+该图形会被缩放到具有上述宽度和高度，
+并被平移，
+使图形的左下角位于与
+.B \[rs]X
+命令相关联的位置。
+.
+如果省略 height 参数，
+则图形在
+.I x
+和
+.IR y \~axes
+方向上等比缩放，
+以达到指定的宽度。
+.
+.
+.IP
+.B \[rs]X
+命令中的内容不会被
+.IR \%troff
+解释，
+因此不会自动为该图形添加垂直空间，
+并且
+.I width
+和
+.I height
+参数不允许附加缩放指示符。
+.
+.
+
+.IP
+如果该 PostScript 文件符合 Adobe 文档结构约定
+并包含
+.B %%Bounding\%Box
+注释，
+那么可以在
+.I groff
+输入中用
+.B psbb
+请求自动提取出边界框。
+.
+.
+.IP
+关于提供便捷的高层接口以插入 PostScript 图形的
+.B PSPIC
+宏，
+参见
+.MR groff_tmac 5
+。
+.
+.
+.TP
+.B \[rs]X\[aq]ps: invis\[aq]
+.TQ
+.B \[rs]X\[aq]ps: endinvis\[aq]
+被这些
+.B \[rs]X
+命令括起来的文本与绘图命令不会产生任何输出。
+.
+这些命令用于在用
+.IR grops
+处理之前预览
+.I \%troff
+的输出时；
+如果预览程序无法显示某些字符或其他结构，
+就可以用这些
+.B \[rs]X
+命令把它们括起来，
+改用其他替代字符或结构进行预览。
+.
+.
+.RS
+.P
+例如，
+.I \%gxditview
+无法正确显示
+.B \[rs][em]
+字符，因为标准 X11 字体没有提供该字符；
+执行下面的请求可以解决该问题。
+.
+.IP
+.EX
+\&.char \[rs][em] \[rs]X\[aq]ps: invis\[aq]\[rs]
+\[rs]Z\[aq]\[rs]v\[aq]-.25m\[aq]\[rs]h\[aq].05m\[aq]\c
+\[rs]D\[aq]l .9m 0\[aq]\[rs]h\[aq].05m\[aq]\[aq]\[rs]
+\[rs]X\[aq]ps: endinvis\[aq]\[rs][em]
+.EE
+.
+.
+.P
+在这种情况下，
+.I \%gxditview
+无法显示
+.B \[rs][em]
+字符并绘制该直线，
+而
+.I grops
+则打印
+.B \[rs][em]
+字符并忽略该直线
+（这段代码已经写在文件
+.IR Xps.tmac
+中；
+当为
+.I grops
+准备的文档用
+.IR \%gxditview
+预览时，该文件会被载入）。
+.RE
+.
+.P
+如果已通过
+.RB \[lq] "ps: def" \[rq]
+或
+.RB \[lq] "ps: mdef" \[rq]
+设备控制命令定义了 PostScript 过程
+.BR BPhook ，
+那么它会在每一页的开头执行
+（在
+.I groff
+绘制或写出任何内容之前）。
+.
+例如，
+若要在页面内容下方衬以浅灰色的 \[lq]DRAFT\[rq] 字样，
+可以使用
+.
+.
+.RS
+.P
+.EX
+\&.de XX
+ps: def
+/BPhook
+{ gsave .9 setgray clippath pathbbox exch 2 copy
+  .5 mul exch .5 mul translate atan rotate pop pop
+  /NewCenturySchlbk-Roman findfont 200 scalefont setfont
+  (DRAFT) dup stringwidth pop \-.5 mul \-70 moveto show
+  grestore }
+def
+\&..
+\&.devicem XX
+.EE
+.RE
+.
+.
+.P
+或者，
+若要让直线和多边形使用平头线帽与斜接接头来绘制，
+而不用
+.I grops
+通常采用的圆头线帽与圆接头，
+可以使用
+.
+.RS
+.EX
+\&.de XX
+ps: def
+/BPhook { 2 setlinecap 0 setlinejoin } def
+\&..
+\&.devicem XX
+.EE
+.RE
+.
+（平头线帽
+.RB (\[lq] "0 setlinecap" \[rq])
+与平头线帽相反，
+即便各线段并不相连，
+也能在带框的表格中形成真正的直角）。
+.
+.
+.\" ====================================================================
+.SS "封装式 PostScript"
+.\" ====================================================================
+.
+.I grops
+本身并不输出边界框信息。
+.
+下面的脚本
+.IR groff2eps
+可生成 EPS 文件。
+.
+.
+.RS
+.P
+.EX
+#! /bin/sh
+groff \-P\-b16 "$1" > "$1".ps
+gs \-dNOPAUSE \-sDEVICE=bbox \-\- "$1".ps 2> "$1".bbox
+sed \-e "/\[ha]%%Orientation/r $1.bbox" \[rs]
+    \-e "/\[ha]%!PS\-Adobe\-3.0/s/$/ EPSF\-3.0/" "$1".ps > "$1".eps
+rm "$1".ps "$1".bbox
+.EE
+.RE
+.
+.
+.P
+然后你可以用
+.RB \[lq] "groff2eps foo" \[rq]
+把文件
+.I foo
+转换为
+.IR foo.eps 。
+.
+.
+.\" ====================================================================
+.SS "TrueType 及其他字体格式"
+.\" ====================================================================
+.
+如果先把 TrueType 字体转换为 Type\~42 格式，
+就可以与
+.I grops
+一起使用；
+Type\~42 是一种 PostScript 包装格式，
+等同于
+.MR pfbtops 1
+中所述的 PFA 格式。
+.
+生成 Type\~42 包装格式有多种方法；
+其中一些需要使用 PostScript 解释器，例如 Ghostscript\[em]参见
+.MR gs 1
+。
+.
+.
+.P
+一种做法是使用
+.UR https://fontforge.org/
+FontForge
+.UE ，
+这是一个字体编辑器，可以转换大多数轮廓字体格式。
+.
+下面是使用 Roboto Slab Serif 字体配合
+.IR grops
+的示例。
+.
+其中使用了一些变量，便于你改写为适合自己的脚本。
+.
+.
+.RS 4
+.P
+.EX
+MAP=/usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%font/devps/generate/text.map
+TTF=/usr/share/fonts/truetype/roboto/slab/RobotoSlab\-Regular.ttf
+BASE=$(basename \[dq]$TTF\[dq])
+INT=${BASE%.ttf}
+PFA=$INT.pfa
+AFM=$INT.afm
+GFN=RSR
+DIR=$HOME/.local/groff/font
+mkdir \-p \[dq]$DIR\[dq]/devps
+fontforge \-lang=ff \-c \[dq]Open(\[rs]\[dq]$TTF\[rs]\[dq]);\[rs]
+\tGenerate(\[rs]\[dq]$DIR/devps/$PFA\[rs]\[dq]);\[dq]
+afmtodit \[dq]$DIR/devps/$AFM\[dq] \[dq]$MAP\[dq] \
+\[dq]$DIR/devps/$GFN\[dq]
+printf \[dq]$BASE\[rs]t$PFA\[rs]n\[dq] >> \[dq]$DIR/devps/download\[dq]
+.EE
+.RE
+.
+.
+.P
+.I fontforge
+和
+.I afmtodit
+可能会根据字体属性产生警告信息。
+.
+测试过程很简单。
+.
+.
+.RS 4
+.P
+.EX
+printf \[dq].ft RSR\[rs]nHello, world!\[rs]n\[dq] | groff \-F \
+\[dq]$DIR\[dq] > hello.ps
+.EE
+.RE
+.
+.
+.P
+一旦确认该字体工作正常，
+你可能希望生成任何可用的相关样式
+（例如
+Roboto Slab
+还有 \[lq]Bold\[rq]、
+\[lq]Light\[rq]
+和
+\[lq]Thin\[rq]
+样式），
+并在环境中设置
+.I GROFF_FONT_PATH
+使其包含存放所生成字体的目录，
+这样就不必再使用
+.B \-F
+选项。
+.
+.
+.\" ====================================================================
+.SH "字体安装"
+.\" ====================================================================
+.
+下面是为
+.I grops
+安装字体的分步指南。
+.
+.IP \[bu] 2n
+把你的字体转换成
+.I groff
+能够理解的形式。
+.
+即 PFA 格式的 PostScript Type\~1 字体，或 PostScript Type\~42 字体，
+并配套一个 AFM 文件。
+.
+PFA 文件开头如下。
+.
+.RS
+.RS \" two RS calls to get inboard of IP indentation
+.EX
+%!PS\-AdobeFont\-1.0:
+.EE
+.RE
+.
+PFB 文件同样含有这个字符串，
+只是前面加了一些不可打印的字节。
+.
+如果你的字体是 PFB 格式，
+请用
+.IR groff 's
+.MR pfbtops 1
+程序把它转换为 PFA。
+.
+对于 TrueType 及其他字体格式，
+我们推荐使用
+.IR fontforge ，
+它可以转换大多数轮廓字体格式。
+.
+Type\~42 字体文件开头如下。
+.
+.RS
+.EX
+%!PS\-TrueTypeFont
+.EE
+.RE
+.
+这是用于 TrueType 字体的包装格式。
+.
+旧式 PostScript 打印机可能不支持这种字体
+（也就是说，
+它们可能没有内置的 TrueType 字体解释器）。
+.
+在接下来的步骤中，
+我们以 CTAN 的
+.UR https://\:ctan.org/\:tex\-archive/\:fonts/\:brushscr
+BrushScriptX-Italic
+.UE
+字体的 PFA 格式为例。
+.RE \" now restore left margin
+.
+.
+.IP \[bu]
+用
+.MR afmtodit 1
+程序把 AFM 文件转换为
+.I groff
+字体描述文件。
+.
+例如，
+.
+.RS
+.RS \" two RS calls to get inboard of IP indentation
+.EX
+$ \c
+.B afmtodit BrushScriptX\-Italic.afm text.map BSI
+.EE
+.RE
+.
+把 Adobe 字体度量文件
+.I BrushScriptX\-Italic.afm
+转换为
+.I groff
+字体描述文件
+.IR BSI 。
+.RE \" now restore left margin
+.
+.
+.IP
+如果你拥有一个字体族，
+其中提供常规正体（roman）、
+粗体、
+斜体
+和
+粗斜体
+等样式
+（其中 \[lq]italic\[rq] 也可以是 \[lq]oblique\[rq] 或 \[lq]slanted\[rq]），
+我们建议分别使用字母
+.BR R 、
+.BR B 、
+.BR I
+和
+.BR BI
+作为
+.I groff
+字体族名称的后缀，
+以启用
+.IR groff 's
+字体族与样式选择功能。
+.
+一个例子是
+.IR groff 's
+对 Times 的内建支持：
+字体族名称缩写为
+.BR T ，
+因此
+.I groff
+字体名称为
+.BR TR 、
+.BR TB 、
+.BR TI
+和
+.BR TBI 。
+.
+但在我们的例子中，
+BrushScriptX 字体只有斜体一种样式。
+.
+.
+.IP \[bu]
+把
+.I groff
+字体描述文件安装到
+.I grops
+用于查找设备与字体文件描述的搜索路径中的
+.I devps
+子目录里。
+.
+关于当前字体搜索路径的值，
+参见
+.MR \%troff 1
+的 \[lq]环境变量\[rq]一节中的
+.I GROFF_FONT_PATH
+条目。
+.
+虽然
+.I groff
+不直接使用 AFM 文件，
+但把 AFM 文件与字体描述文件放在一起保存仍是个好主意。
+.
+.
+.IP \[bu]
+在
+.I devps/download
+文件中登记字体，
+以便在
+.I grops
+生成的 PostScript 文件中定位并内嵌它们。
+.
+字体搜索路径中遇到的第一个
+.I download
+文件才会被读取。
+.
+如果不确定，
+可以把默认的
+.I download
+文件
+（参见下面的 \[lq]文件\[rq]一节）
+复制到字体搜索路径中的第一个目录，
+并把你的字体添加到那里。
+.
+.I grops
+使用的 PostScript 字体名称
+保存在
+.I groff
+字体描述文件的
+.B internalname
+字段中。
+.
+（这个名称未必与字体文件名相似。）
+.
+我们向
+.IR download
+添加如下一行。
+.
+.RS
+.RS \" two RS calls to get inboard of IP indentation
+.EX
+BrushScriptX\-Italic\[->]BrushScriptX\-Italic.pfa
+.EE
+.RE \" but only one to get back to it
+.
+各字段之间用一个制表符分隔，
+该制表符在上式中显示为 \[->]。
+.RE \" now restore left margin
+.
+.
+.IP \[bu]
+测试新字体的选择与内嵌。
+.
+.RS
+.RS \" two RS calls to get inboard of IP indentation
+.EX
+printf "\[rs]\[rs]f[BSI]Hello, world!\[rs]n" \
+| groff \-T ps \-P \-e >hello.ps
+see hello.pdf
+.EE
+.RE
+.RE \" now restore left margin
+.
+.
+.\" ====================================================================
+.SH "旧字体"
+.\" ====================================================================
+.
+.I groff
+1.19.2 及更早版本包含了对 Adobe 定义的基础 35 种 PostScript level 2 字体中
+略有差异的一组描述。
+.
+较旧的那一组有 229 个字形和更多字偶间距对；
+较新的一组有 314 个字形，并包含欧元字形。
+.
+为了向后兼容，
+这些旧字体描述也安装在
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%oldfont/\:\%devps
+目录中。
+.
+.
+.P
+要使用它们，
+必须确保
+.I grops
+在默认的系统字体（同名）之前找到这些字体：
+或者给
+.I grops
+加上
+.B \-F
+命令行选项，
+.
+.RS
+.EX
+$ \c
+.B groff \-Tps \-P\-F \-P/usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%oldfont \c
+\&.\|.\|.
+.EE
+.RE
+.
+或者把该目录加入
+.IR groff 's
+字体与设备描述搜索路径环境变量，
+.
+.RS
+.EX
+$ \c
+.B GROFF_FONT_PATH=\:/usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%oldfont \[rs]
+.RS
+.B groff \-Tps \c
+\&.\|.\|.
+.RE
+.EE
+.RE
+.
+在命令运行时生效。
+.
+.
+.br
+.ne 3v
+.\" ====================================================================
+.SH 环境变量
+.\" ====================================================================
+.
+.TP
+.I GROFF_FONT_PATH
+一个目录列表，
+用于在其中查找所选输出设备的设备与字体描述文件目录。
+.
+参见
+.MR \%troff 1
+和
+.MR groff_font 5 。
+.
+.
+.TP
+.I GROPS_PROLOGUE
+如果该变量被设置为
+.IR foo ，
+那么
+.I grops
+就使用文件
+.I foo
+（位于字体路径中）
+来代替默认的前导文件
+.IR prologue 。
+.
+选项
+.B \-P
+会覆盖这个环境变量。
+.
+.
+.TP
+.I SOURCE_DATE_EPOCH
+一个时间戳
+（以自 Unix 纪元起的秒数表示），
+用作输出创建时间戳，以取代当前时间。
+.
+该时间使用
+.MR gmtime 3
+和
+.MR asctime 3
+转换为便于阅读的形式，
+并记录在一条 PostScript 注释中。
+.
+.
+.TP
+.I TZ
+把当前时间转换为便于阅读的形式时所用的时区；
+参见
+.MR tzset 3 。
+如果使用
+.I SOURCE_DATE_EPOCH ，
+则始终使用 UTC 将其转换为便于阅读的形式。
+.
+.
+.\" ====================================================================
+.SH 文件
+.\" ====================================================================
+.
+.TP
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%font/\:\%devps/\:\%DESC
+描述
+.B ps
+输出设备。
+.
+.
+.TP
+.IR /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%font/\:\%devps/ F
+描述在
+.B ps
+设备上名为
+.RI as\~ F
+的字体。
+.
+.
+.TP
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%font/\:\%devps/\:\%download
+列出可内嵌到 PostScript 文档中
+（或下载到设备）的字体。
+.
+.
+.TP
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%font/\:\%devps/\:\%prologue
+是默认的 PostScript 前导文件，
+它会被加在每个输出文件的开头。
+.
+.
+.TP
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%font/\:\%devps/\:\%text.enc
+描述大多数 PostScript Type\~1 字体所用的编码方案；
+.B ps
+设备的字体描述文件中的
+.B \%encoding
+指令即指向它。
+.
+.
+.TP
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%tmac/\:\%ps.tmac
+定义供
+.B ps
+输出设备使用的宏。
+.
+当选择
+.B ps
+输出设备时，
+它会由
+.I troffrc
+自动载入。
+.
+.
+.TP
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%tmac/\:\%pspic.tmac
+定义用于在文档中内嵌图像的
+.B PSPIC
+宏；
+参见
+.MR groff_tmac 5 。
+.
+它会由
+.I troffrc
+自动载入。
+.
+.
+.TP
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%tmac/psold.tmac
+为未能完整覆盖 ISO Latin-1 字符集的文本字体提供替代字形；
+借助它，
+.I groff
+可以生成诸如 eth（\[Sd]）和 thorn（\[Tp]）这类
+旧式 PostScript 打印机本身并不支持的字形。
+.
+.
+.P
+.I grops
+使用模板
+.RI \[lq] grops XXXXXX\[rq]
+创建临时文件；
+关于其存放位置，
+参见
+.MR groff 1
+。
+.
+.
+.\" ====================================================================
+.SH "参见"
+.\" ====================================================================
+.
+.UR http://\:partners\:.adobe\:.com/\:public/\:developer/\:en/\:ps/\
+\:5001\:.DSC_Spec\:.pdf
+PostScript Language Document Structuring Conventions Specification
+.UE
+.
+.
+.P
+.MR afmtodit 1 ，
+.MR groff 1 ，
+.MR \%troff 1 ，
+.MR pfbtops 1 ，
+.MR groff_char 7 ，
+.MR groff_font 5 ，
+.MR groff_out 5 ，
+.MR groff_tmac 5
+.
+.
+.\" Clean up.
+.rm FT
+.
+.\" Restore compatibility mode (for, e.g., Solaris 10/11).
+.cp \n[*groff_grops_1_man_C]
+.do rr *groff_grops_1_man_C
+.
+.
+.\" Local Variables:
+.\" fill-column: 72
+.\" mode: nroff
+.\" End:
+.\" vim: set filetype=groff textwidth=72:
