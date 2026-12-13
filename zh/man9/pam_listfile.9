@@ -1,0 +1,254 @@
+.ll 140
+.TH "PAM_LISTFILE" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_listfile
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_listfile \- 基于任意文件拒绝或允许服务
+.SH "概述"
+.HP \w'\fBpam_listfile\&.so\fR\ 'u
+\fBpam_listfile\&.so\fR item=[tty|user|rhost|ruser|group|shell] sense=[allow|deny] file=\fI/path/filename\fR onerr=[succeed|fail] [apply=[\fIuser\fR|\fI@group\fR]] [quiet]
+.SH "描述"
+.PP
+pam_listfile 是一个 PAM 模块，
+它提供了一种基于任意文件
+拒绝或允许服务的手段\&.
+.PP
+本模块获取
+\fBitem\fR
+中类型如下所述的条目 \-\-
+\fIuser\fR
+表示用户名，
+\fIPAM_USER\fR;
+\fItty\fR
+表示发起该请求的终端名称（如果有），
+\fIPAM_TTY\fR;
+\fIrhost\fR
+表示发起该请求的远程主机名称（如果有），
+\fIPAM_RHOST\fR; 以及
+\fIruser\fR
+表示发起该请求的远程用户名（如果可用），
+\fIPAM_RUSER\fR
+\-\- 并在
+\fBfile=\fR\fB\fIfilename\fR\fR\&.
+filename
+中查找该条目的实例，
+该文件每行列出一个条目\&. 如果找到该条目，
+那么当
+\fBsense=allow\fR
+时返回
+\fIPAM_SUCCESS\fR，
+使授权请求成功；否则当
+\fBsense=deny\fR
+时返回
+\fIPAM_AUTH_ERR\fR，
+使授权请求失败\&.
+.PP
+如果遇到错误（例如
+filename
+不存在，
+或者遇到构造有误的参数），
+那么当
+\fBonerr=succeed\fR
+时返回
+\fIPAM_SUCCESS\fR，
+否则当
+\fBonerr=fail\fR
+时返回
+\fIPAM_AUTH_ERR\fR
+或
+\fIPAM_SERVICE_ERR\fR
+（视情况而定）\&.
+.PP
+还可以使用附加参数
+\fBapply=\fR，
+把上述检查限制到特定用户
+（\fBapply=\fR\fB\fIusername\fR\fR）
+或指定组
+（\fBapply=\fR\fB\fI@groupname\fR\fR）\&. 这一附加限制
+仅在与
+\fItty\fR、
+\fIrhost\fR
+和
+\fIshell\fR
+条目一起使用时才有意义\&.
+.PP
+除最后这一个参数外，
+其余所有参数都应指定；
+不要指望存在任何默认行为\&.
+.PP
+本模块不授予任何凭据\&.
+.SH "选项"
+.PP
+.PP
+item=[tty|user|rhost|ruser|group|shell]
+.RS 4
+在文件中列出并需要查找的条目\&.
+.RE
+.PP
+sense=[allow|deny]
+.RS 4
+在文件中找到该条目时采取的动作\&.
+若在文件中未找到该条目，
+则采取相反的动作\&.
+.RE
+.PP
+file=/path/filename
+.RS 4
+每行包含一个条目的文件\&.
+该文件必须是普通文件，
+且不能对所有用户可写\&.
+.RE
+.PP
+onerr=[succeed|fail]
+.RS 4
+当出现诸如无法打开文件之类的
+异常情况时的处理方式\&.
+.RE
+.PP
+apply=[user|@group]
+.RS 4
+限制该限制项所适用的用户类别\&.
+请注意，当使用
+\fBitem=[user|ruser|group]\fR
+时这没有意义，
+而对于
+\fBitem=[tty|rhost|shell]\fR
+则具有意义\&.
+.RE
+.PP
+quiet
+.RS 4
+不将服务拒绝或列表文件缺失
+视为需要记录的错误\&.
+.RE
+.SH "提供的模块类型"
+.PP
+提供所有模块类型（\fBauth\fR、
+\fBaccount\fR、
+\fBpassword\fR
+和
+\fBsession\fR）\&.
+.SH "返回值"
+.PP
+.PP
+PAM_AUTH_ERR
+.RS 4
+认证失败\&.
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误\&.
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+该规则不适用于
+\fBapply\fR
+选项\&.
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+服务模块出错\&.
+.RE
+.PP
+PAM_SUCCESS
+.RS 4
+成功\&.
+.RE
+.SH "示例"
+.PP
+经典的 \*(Aqftpusers\*(Aq 认证
+可以用
+/etc/pam\&.d/ftpd
+中的如下条目来实现：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#
+# deny ftp\-access to users listed in the /etc/ftpusers file
+#
+auth    required       pam_listfile\&.so \e
+        onerr=succeed item=user sense=deny file=/etc/ftpusers
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+请注意，
+/etc/ftpusers
+文件中列出的用户
+（出人意料地）
+\fInot\fR
+被允许访问 ftp 服务\&.
+.PP
+若只想允许特定用户登录，
+可以使用
+/etc/pam\&.d/login
+中的如下条目：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#
+# permit login to users listed in /etc/loginusers
+#
+auth    required       pam_listfile\&.so \e
+        onerr=fail item=user sense=allow file=/etc/loginusers
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+要使该示例生效，
+所有允许使用 login 服务的用户
+都应列在文件
+/etc/loginusers
+中\&. 除非你明确想把 root 锁在外面，
+否则请确保这样做之后
+仍为 root 留有登录途径：
+可以将 root 列入
+/etc/loginusers，
+或者列入一个能够
+\fIsu\fR
+到 root 账户的用户\&.
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_listfile 由 Michael K\&. Johnson <johnsonm@redhat\&.com> 和 Elliot Lee <sopwith@cuc\&.edu> 编写\&.
