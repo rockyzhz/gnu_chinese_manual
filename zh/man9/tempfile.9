@@ -1,0 +1,95 @@
+.ll 140
+.TH "TEMPFILE" "9" "27 Jun 2012" "Debian" "系统管理命令"
+.\" -*- nroff -*-
+.SH "名称"
+tempfile \- 以安全的方式创建临时文件
+.SH "概述"
+.B tempfile
+[\-d DIR] [\-p STRING] [\-s STRING] [\-m MODE] [\-n FILE] [\-\-directory=DIR]
+[\-\-prefix=STRING] [\-\-suffix=STRING] [\-\-mode=MODE]
+[\-\-name=FILE] [\-\-help] [\-\-version]
+.SH "描述"
+.B tempfile
+以安全的方式创建临时文件。
+它使用
+.BR mkstemps (3)
+来选定文件名，
+并以 O_RDWR | O_CREAT | O_EXCL 打开该文件。
+文件名会打印到标准输出上。
+.PP
+创建文件时所使用的目录
+按以下顺序查找：
+.TP 3
+a)
+如果环境变量
+.B TMPDIR
+存在，
+并且其中含有一个合适的目录名，
+则使用该目录。
+.TP
+b)
+否则，如果
+.I \-\-directory
+参数已指定且合适，
+则使用它。
+.TP
+c)
+否则，在合适的情况下使用
+.I P_tmpdir
+（在
+.IR <stdio.h> )
+中定义）。
+.TP
+d)
+最后，可以使用一个由实现决定的目录
+.RI ( /tmp )
+。
+.SH "选项"
+.TP
+.BI "\-d, \-\-directory " DIR
+将文件放在 DIR 中。
+.TP
+.BI "\-m, \-\-mode " MODE
+以 MODE 而不是 0600 打开该文件。
+.TP
+.BI "\-n, \-\-name " FILE
+使用 FILE 作为文件名，而不使用
+.BR tempnam (3) .
+如果给出了此选项，
+则忽略 \-d、\-p 和 \-s 选项。
+.TP
+.BI "\-p, \-\-prefix " STRING
+使用 STRING 中最多五个字母来生成文件名。
+.TP
+.BI "\-s, \-\-suffix " STRING
+以 STRING 作为后缀生成该文件。
+.TP
+.B \-\-help
+在标准输出上打印用法消息并成功退出。
+.TP
+.B \-\-version
+在标准输出上打印版本信息并成功退出。
+.SH "返回值"
+退出状态为 0 表示临时文件已成功创建。
+其它任何退出状态都表示发生了错误。
+.SH "缺陷"
+在 NFS 分区上创建文件时，
+无法保证排他创建。
+tempfile 不能创建临时目录。
+tempfile 已被废弃，你应当改用
+.BR mktemp (1)
+来代替它。
+.SH "示例"
+.nf
+#!/bin/sh
+#[...]
+t=$(tempfile) || exit
+trap "rm \-f \-\- \*(Aq$t\*(Aq" EXIT
+#[...]
+rm \-f \-\- "$t"
+trap - EXIT
+exit
+.fi
+.SH "相关命令"
+.BR tempnam (3),
+.BR mktemp (1)
