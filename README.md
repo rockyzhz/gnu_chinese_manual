@@ -30,8 +30,8 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 本地克隆后也可以按分类或按命令挑着装：
 
 ```bash
-./install-user.sh                          # 默认只装最常用的 coreutils 类（173 个）
-./install-user.sh --all                    # 装全部（756 个）
+./install-user.sh                          # 默认只装最常用的 coreutils 类（174 个）
+./install-user.sh --all                    # 装全部（757 个）
 ./install-user.sh --category network,disk  # 按分类
 ./install-user.sh --only ls,grep,tar       # 按命令
 ./install.sh --all                         # 装到 /usr/local/share/man（需 root）
@@ -60,9 +60,9 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 <!-- stats:begin -->
 
-**756 个命令**的中文手册，全部在 `zh/man9/` 下。
+**757 个命令**的中文手册，全部在 `zh/man9/` 下。
 
-清单共 2296 个命令，已译 756，还剩 1540（32% 完成）。
+清单共 2296 个命令，已译 757，还剩 1539（32% 完成）。
 
 日常最常敲的那批基本齐了：文件和目录操作、文本处理、进程查看、用户管理、网络排查、压缩解压、磁盘挂载、终端复用，都能看到中文。
 
@@ -89,7 +89,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 参与翻译
 
-还有 1540 个命令没翻。任务清单和翻译规范在 `agent` 分支：
+还有 1539 个命令没翻。任务清单和翻译规范在 `agent` 分支：
 
 ```bash
 git fetch origin agent && git checkout agent
