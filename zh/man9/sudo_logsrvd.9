@@ -1,0 +1,413 @@
+.\" Automatically generated from the sudo_logsrvd.mdoc.in file.  Do not edit.
+.\"
+.\" SPDX-License-Identifier: ISC
+.\"
+.\" Copyright (c) 2019-2024 Todd C. Miller <Todd.Miller@sudo.ws>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.TH "SUDO_LOGSRVD" "9" "July 14, 2024" "Sudo 1.9.17p2" "系统管理命令"
+.ll 140
+.SH "名称"
+\fBsudo_logsrvd\fR \- sudo 事件与 I/O 日志服务器
+.SH "概述"
+\fBsudo_logsrvd\fR [\fB\-hnV\fR] [\fB\-f\fR \fIfile\fR] [\fB\-R\fR \fIpercentage\fR]
+.SH "描述"
+\fBsudo_logsrvd\fR
+是一个高性能日志服务器，接收来自
+\fBsudo\fR
+的事件与 I/O 日志。
+它可用于实现对
+sudo
+日志的集中记录。
+该服务器有两种运行模式：本地与中继。
+默认情况下，
+\fBsudo_logsrvd\fR
+把日志存储在本地，但也可以配置为把它们中继到另一台支持
+\fBsudo_logsrv.proto\fR(5)
+协议的服务器。
+.PP
+不中继时，事件日志条目既可以通过
+syslog(3)
+记录，也可以记录到本地文件。
+\fBsudo_logsrvd\fR
+在本地存储的 I/O 日志可以用
+\fBsudoreplay\fR(8)
+工具回放，方式与回放由
+sudoers
+插件直接生成的日志相同。
+.PP
+该服务器还支持重启被中断的日志传输。
+为了把已完成的 I/O 日志与未完成的区分开，I/O 日志的计时文件会在日志完成时被置为只读。
+.PP
+\fBsudo_logsrvd\fR
+的配置参数可以在
+\fBsudo_logsrvd.conf\fR(5)
+文件中指定，也可以在通过
+\fB\-f\fR
+选项指定的文件中指定。
+.PP
+\fBsudo_logsrvd\fR
+在收到 SIGHUP 时会重新读取其配置文件，在收到 SIGUSR1 时把服务器状态写入调试文件（如果配置了的话）。
+.PP
+选项如下：
+.TP
+\fB\-f\fR \fIfile\fR, \fB\-\-file\fR=\fIfile\fR
+从
+\fIfile\fR
+读取配置，而不是默认的
+\fI/etc/sudo_logsrvd.conf\fR。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+向标准输出显示简短的帮助消息并退出。
+.TP
+\fB\-n\fR, \fB\-\-no\-fork\fR
+以前台方式运行
+\fBsudo_logsrvd\fR，
+而不是脱离终端成为守护进程。
+.TP
+\fB\-R\fR \fIpercentage\fR, \fB\-\-random\-drop\fR=\fIpercentage\fR
+对每条消息，服务器都有
+\fIpercentage\fR
+的概率丢弃该连接。
+这仅用于调试客户端重启连接的能力。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印
+\fBsudo_logsrvd\fR
+版本并退出。
+.SS "保护服务器连接"
+发送到
+\fBsudo_logsrvd\fR
+的 I/O 日志数据可能包含密码等敏感信息，应当用传输层安全（TLS）加以保护。
+这要求服务器持有签名证书，并且若在
+\fBsudo_logsrvd.conf\fR(5)
+中启用了
+\fItls_checkpeer\fR，
+客户端也要持有签名证书。
+.PP
+这些证书既可以由知名证书颁发机构（CA）签发，也可以使用私有 CA。
+创建私有 CA 的步骤说明见下文示例部分。
+.SS "调试 sudo_logsrvd"
+\fBsudo_logsrvd\fR
+支持灵活的调试框架，通过
+\fBsudo.conf\fR(5)
+文件中的
+\fIDebug\fR
+行配置。
+.PP
+关于配置
+\fBsudo.conf\fR(5)
+的更多信息，参见其手册。
+.SH "文件"
+.TP
+\fI/etc/sudo.conf\fR
+Sudo 前端配置
+.TP
+\fI/etc/sudo_logsrvd.conf\fR
+Sudo 日志服务器配置文件
+.TP
+\fI/var/log/sudo_logsrvd/incoming\fR
+启用
+\fIstore_first\fR
+中继设置时存放新日志簿（journal）的目录
+.TP
+\fI/var/log/sudo_logsrvd/outgoing\fR
+启用
+\fIstore_first\fR
+中继设置时存放已完成日志簿的目录
+.TP
+\fI/var/log/sudo-io\fR
+默认 I/O 日志文件位置
+.TP
+\fI/run/sudo/sudo_logsrvd.pid\fR
+\fBsudo_logsrvd\fR
+的进程 ID 文件
+.SH "示例"
+.SS "创建自签名证书"
+除非你使用由知名证书颁发机构（或本地企业 CA）签发的证书，否则需要创建自己的 CA 来为
+\fBsudo_logsrvd\fR、
+\fBsudo_sendlog\fR
+以及
+sudoers
+插件所用的证书签名。
+以下步骤使用
+openssl(1)
+命令创建密钥和证书。
+.SS "初始设置"
+首先，我们需要创建一个目录结构来存放 CA 的文件。
+为此我们将在
+\fI/etc/ssl/sudo\fR
+中创建一个新的目录层级。
+.nf
+# mkdir /etc/ssl/sudo
+# cd /etc/ssl/sudo
+# mkdir certs csr newcerts private
+# chmod 700 private
+# touch index.txt
+# echo 1000 > serial
+.fi
+.PP
+serial 和 index.txt 文件用于跟踪已签发的证书。
+.PP
+接下来，我们需要复制一份 openssl.conf 文件并为我们的新 CA 定制它。
+openssl.cnf 的路径与系统有关，但最常见的位置是
+\fI/etc/ssl/openssl.cnf\fR。
+如果它在你系统上的位置不同，就需要调整下面的示例。
+.nf
+# cp /etc/ssl/openssl.cnf .
+.fi
+.PP
+现在编辑当前目录下的
+\fIopenssl.cnf\fR
+文件，确保它包含
+"ca"、"CA_default"、"v3_ca"
+和
+"usr_cert"
+这些小节。
+这些小节至少应包含以下设置：
+.nf
+[ ca ]
+default_ca              = CA_default
+
+[ CA_default ]
+dir                     = /etc/ssl/sudo
+certs                   = $dir/certs
+database                = $dir/index.txt
+certificate             = $dir/cacert.pem
+serial                  = $dir/serial
+
+[ v3_ca ]
+subjectKeyIdentifier    = hash
+authorityKeyIdentifier  = keyid:always,issuer
+basicConstraints        = critical,CA:true
+keyUsage                = cRLSign, keyCertSign
+
+[ usr_cert ]
+basicConstraints        = CA:FALSE
+keyUsage                = nonRepudiation, digitalSignature, \\
+                          keyEncipherment
+subjectKeyIdentifier    = hash
+authorityKeyIdentifier  = keyid,issuer
+.fi
+.PP
+如果你的
+\fIopenssl.conf\fR
+文件已经有
+"CA_default"
+小节，可能只需要修改
+"dir"
+设置，并在
+"keyUsage"
+设置被注释掉的情况下启用它们。
+.SS "创建 CA 密钥与证书"
+为了创建并签署我们自己的证书，需要为 CA 的根创建一个私钥和一个证书。
+首先创建私钥并用口令保护它：
+.nf
+# openssl genrsa -aes256 -out private/cakey.pem 4096
+# chmod 400 private/cakey.pem
+.fi
+.PP
+接下来生成根证书，为各站点相关字段填入合适的值：
+.nf
+# openssl req -config openssl.cnf -key private/cakey.pem \\
+    -new -x509 -days 7300 -sha256 -extensions v3_ca \\
+    -out cacert.pem
+
+Enter pass phrase for private/cakey.pem:
+You are about to be asked to enter information that will be
+incorporated into your certificate request.
+What you are about to enter is what is called a Distinguished Name
+or a DN.
+There are quite a few fields but you can leave some blank.
+For some fields there will be a default value,
+If you enter '.', the field will be left blank.
+-----
+Country Name (2 letter code) [AU]:US
+State or Province Name (full name) [Some-State]:Colorado
+Locality Name (eg, city) []:
+Organization Name (eg, company) [Internet Widgets Pty Ltd]:sudo
+Organizational Unit Name (eg, section) []:sudo Certificate Authority
+Common Name (e.g., server FQDN or YOUR name) []:sudo Root CA
+Email Address []:
+
+# chmod 444 cacert.pem
+.fi
+.PP
+最后，校验根证书：
+.nf
+# openssl x509 -noout -text -in cacert.pem
+.fi
+.SS "创建并签署证书"
+服务器与客户端证书将由先前创建的根 CA 签署。
+通常不会直接用根 CA 签署服务器/客户端证书，而是先创建由根 CA 签署的中间证书，再用中间证书签署 CSR（证书签名请求）。
+本例中为简单起见跳过这一步，直接用根 CA 签署 CSR。
+.PP
+首先生成不带口令的私钥。
+.nf
+# openssl genrsa -out private/logsrvd_key.pem 2048
+# chmod 400 private/logsrvd_key.pem
+.fi
+.PP
+接下来为服务器证书创建一个证书签名请求（CSR）。
+组织名必须与根证书中给出的名称一致。
+公共名应是服务器的 IP 地址或完全限定域名。
+.nf
+# openssl req -config openssl.cnf -key private/logsrvd_key.pem -new \\
+    -sha256 -out csr/logsrvd_csr.pem
+
+Enter pass phrase for private/logsrvd_key.pem:
+You are about to be asked to enter information that will be
+incorporated into your certificate request.
+What you are about to enter is what is called a Distinguished Name
+or a DN.
+There are quite a few fields but you can leave some blank.
+For some fields there will be a default value,
+If you enter '.', the field will be left blank.
+-----
+Country Name (2 letter code) [AU]:US
+State or Province Name (full name) [Some-State]:Colorado
+Locality Name (eg, city) []:
+Organization Name (eg, company) [Internet Widgets Pty Ltd]:sudo
+Organizational Unit Name (eg, section) []:sudo log server
+Common Name (e.g., server FQDN or YOUR name) []:logserver.example.com
+Email Address []:
+
+Please enter the following 'extra' attributes
+to be sent with your certificate request
+A challenge password []:
+An optional company name []:
+.fi
+.PP
+现在签署刚刚创建的 CSR：
+.nf
+# openssl ca -config openssl.cnf -days 375 -notext -md sha256 \\
+    -in csr/logsrvd_csr.pem -out certs/logsrvd_cert.pem
+
+Using configuration from openssl.cnf
+Enter pass phrase for ./private/cakey.pem:
+Check that the request matches the signature
+Signature ok
+Certificate Details:
+        Serial Number: 4096 (0x1000)
+        Validity
+            Not Before: Nov 11 14:05:05 2019 GMT
+            Not After : Nov 20 14:05:05 2020 GMT
+        Subject:
+            countryName               = US
+            stateOrProvinceName       = Colorado
+            organizationName          = sudo
+            organizationalUnitName    = sudo log server
+            commonName                = logserve.example.com
+        X509v3 extensions:
+            X509v3 Basic Constraints:
+                CA:FALSE
+            X509v3 Key Usage:
+                Digital Signature, Non Repudiation, Key Encipherment
+            X509v3 Subject Key Identifier:
+                4C:50:F9:D0:BE:1A:4C:B2:AC:90:76:56:C7:9E:16:AE:E6:9E:E5:B5
+            X509v3 Authority Key Identifier:
+                keyid:D7:91:24:16:B1:03:06:65:1A:7A:6E:CF:51:E9:5C:CB:7A:95:3E:0C
+
+Certificate is to be certified until Nov 20 14:05:05 2020 GMT (375 days)
+Sign the certificate? [y/n]:y
+
+1 out of 1 certificate requests certified, commit? [y/n]y
+Write out database with 1 new entries
+Data Base Updated
+.fi
+.PP
+最后，校验新证书：
+.nf
+# openssl verify -CAfile cacert.pem certs/logsrvd_cert.pem
+certs/logsrvd_cert.pem: OK
+.fi
+.PP
+\fI/etc/ssl/sudo/certs\fR
+目录中现在包含一个已签署、已校验的证书，可供
+\fBsudo_logsrvd\fR
+使用。
+.PP
+要生成客户端证书，用不同的文件名重复上述过程即可。
+.SS "配置 sudo_logsrvd 使用 TLS"
+要让客户端/服务器通信使用 TLS，需要把
+\fBsudo_logsrvd\fR
+和
+sudoers
+插件都配置为使用 TLS。
+假设使用前文相同的路径名，为
+\fBsudo_logsrvd\fR
+配置 TLS 需要以下设置：
+.nf
+# Listen on port 30344 for TLS connections to any address.
+listen_address = *:30344(tls)
+
+# Path to the certificate authority bundle file in PEM format.
+tls_cacert = /etc/ssl/sudo/cacert.pem
+
+# Path to the server's certificate file in PEM format.
+tls_cert = /etc/ssl/sudo/certs/logsrvd_cert.pem
+
+# Path to the server's private key file in PEM format.
+tls_key = /etc/ssl/sudo/private/logsrvd_key.pem
+.fi
+.PP
+根 CA 证书
+(\fIcacert.pem\fR)
+必须安装在运行
+\fBsudo_logsrvd\fR
+的系统上。
+如果在客户端启用了对端认证，客户端系统上也必须有一份
+\fIcacert.pem\fR
+的副本。
+.SH "相关命令"
+\fBsudo.conf\fR(5)、
+\fBsudo_logsrv.proto\fR(5)、
+\fBsudo_logsrvd.conf\fR(5)、
+\fBsudoers\fR(5)、
+\fBsudo\fR(8)、
+\fBsudo_sendlog\fR(8)、
+\fBsudoreplay\fR(8)
+.SH "作者"
+多年来许多人都在为
+sudo
+工作；本版本主要由以下人员编写：
+.RS
+\fBTodd C. Miller\fR
+.RE
+.PP
+sudo
+发行版（https://www.sudo.ws/about/contributors/）中的 CONTRIBUTORS.md 文件列出了为
+sudo
+做出贡献的人员的完整名单。
+.SH "缺陷"
+如果你认为在
+\fBsudo_logsrvd\fR
+中发现了缺陷，可以在 sudo 缺陷数据库 https://bugzilla.sudo.ws/ 提交缺陷报告，或在
+https://github.com/sudo-project/sudo/issues 上开一个 issue。
+如果你更愿意使用电子邮件，可以把消息发送到 sudo-workers 邮件列表
+https://www.sudo.ws/mailman/listinfo/sudo-workers（公开）
+或 <sudo@sudo.ws>（私有）。
+.PP
+请不要通过公开的 GitHub issue、Bugzilla 或邮件列表报告安全漏洞。
+请改用电子邮件报告给 <Todd.Miller@sudo.ws>。
+如果愿意，你可以使用 https://www.sudo.ws/dist/PGPKEYS 处的密钥用 PGP 加密你的消息。
+.SH "支持"
+通过 sudo-users 邮件列表可获得有限免费支持，参见
+https://www.sudo.ws/mailman/listinfo/sudo-users 以订阅或检索归档。
+.SH "免责声明"
+\fBsudo_logsrvd\fR
+按「原样」提供，不作出任何明示或默示的保证，包括但不限于对适销性和特定用途适用性的默示保证。
+完整细节见随
+sudo
+分发的 LICENSE.md 文件或 https://www.sudo.ws/about/license/。
