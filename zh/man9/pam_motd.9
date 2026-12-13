@@ -1,0 +1,224 @@
+.ll 140
+.TH "PAM_MOTD" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_motd
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_motd \- 显示 motd 文件
+.SH "概述"
+.HP \w'\fBpam_motd\&.so\fR\ 'u
+\fBpam_motd\&.so\fR [motd=\fI/path/filename\fR] [motd_dir=\fI/path/dirname\&.d\fR]
+.SH "描述"
+.PP
+pam_motd 是一个 PAM 模块，
+可在成功登录之后
+显示任意的 motd（每日消息）文件\&。
+默认情况下，pam_motd 会显示下列位置中的文件：
+.PP
+.RS 4
+/etc/motd
+.RE
+.RS 4
+/run/motd
+.RE
+.RS 4
+/usr/lib/motd
+.RE
+.RS 4
+/etc/motd\&.d/
+.RE
+.RS 4
+/run/motd\&.d/
+.RE
+.RS 4
+/usr/lib/motd\&.d/
+.RE
+.PP
+每条消息的大小限制为 64KB\&。
+.PP
+如果
+/etc/motd
+不存在，则显示
+/run/motd\&。
+如果
+/run/motd
+不存在，则显示
+/usr/lib/motd\&。
+.PP
+目录同样遵循这种覆盖行为\&。
+/etc/motd\&.d/
+中的文件会覆盖
+/run/motd\&.d/
+和
+/usr/lib/motd\&.d/
+中同名的文件\&。
+/run/motd\&.d/
+中的文件会覆盖
+/usr/lib/motd\&.d/
+中同名的文件\&。
+.PP
+上述目录中的文件
+按名称的字典序显示\&。
+此外，读取这些文件时会使用
+系统中正在认证的目标用户的凭据
+来进行过滤\&。
+.PP
+要屏蔽某条消息，
+可在
+/etc/motd\&.d
+中放置一个指向
+/dev/null
+的符号链接，
+其文件名与要屏蔽的消息相同\&。
+例如：创建如下符号链接即可屏蔽
+/usr/lib/motd\&.d/my_motd\&。
+.PP
+\fBln \-s /dev/null /etc/motd\&.d/my_motd\fR
+.PP
+显示 motd 文件之后会设置
+\fBMOTD_SHOWN=pam\fR
+环境变量，
+即使所有消息都通过符号链接
+被屏蔽也是如此\&。
+.SH "选项"
+.PP
+motd=/path/filename
+.RS 4
+把
+/path/filename
+文件作为每日消息显示\&。
+可以指定以冒号分隔的
+多个待尝试路径\&。
+该选项默认为
+/etc/motd:/run/motd:/usr/lib/motd\&。
+.RE
+.PP
+motd_dir=/path/dirname\&.d
+.RS 4
+会扫描
+/path/dirname\&.d
+目录，并显示其中
+包含的每个文件\&。
+可以指定以冒号分隔的
+多个待扫描目录\&。
+该选项默认为
+/etc/motd\&.d:/run/motd\&.d:/usr/lib/motd\&.d\&。
+.RE
+.PP
+\fBnoupdate\fR
+.RS 4
+不运行
+/etc/update\-motd\&.d
+中的脚本来刷新 motd 文件\&。
+.RE
+.PP
+未指定任何选项时，
+两个选项都采用默认行为\&。
+指定其中任意一个（或两个）选项，
+都会使两个选项都不再使用默认行为\&。
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+模块类型\&。
+.SH "返回值"
+.PP
+PAM_ABORT
+.RS 4
+无法获取全部相关数据或选项\&。
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误\&。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+这是本模块的默认值\&。
+.RE
+.SH "示例"
+.PP
+对
+/etc/pam\&.d/login
+的建议用法为：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+session  optional  pam_motd\&.so
+      
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+要使用位于其它位置的
+motd
+文件：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+session  optional  pam_motd\&.so motd=/elsewhere/motd
+      
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+要使用位于其它位置的
+motd
+文件，
+并同时使用相应的
+\&.d
+目录：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+session  optional  pam_motd\&.so motd=/elsewhere/motd motd_dir=/elsewhere/motd\&.d
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBmotd\fR(5),
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7),
+\fBupdate-motd\fR(5)
+.SH "作者"
+.PP
+pam_motd 由 Ben Collins <bcollins@debian\&.org> 编写\&。
