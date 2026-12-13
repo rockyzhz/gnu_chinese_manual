@@ -1,0 +1,1417 @@
+.\" Automatically generated from the sudo.mdoc.in file.  Do not edit.
+.\"
+.\" SPDX-License-Identifier: ISC
+.\"
+.\" Copyright (c) 1994-1996, 1998-2005, 2007-2025
+.\"	Todd C. Miller <Todd.Miller@sudo.ws>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.\" Sponsored in part by the Defense Advanced Research Projects
+.\" Agency (DARPA) and Air Force Research Laboratory, Air Force
+.\" Materiel Command, USAF, under agreement number F39502-99-1-0512.
+.\"
+.TH "SUDO" "9" "June 7, 2025" "Sudo 1.9.17p2" "用户命令"
+.ll 140
+.SH "名称"
+\fBsudo\fR,
+\fBsudoedit\fR \- 以另一用户的身份执行命令
+.SH "概述"
+\fBsudo\fR \fB\-h\fR | \fB\-K\fR | \fB\-k\fR | \fB\-V\fR
+.br
+\fBsudo\fR \fB\-v\fR [\fB\-ABkNnS\fR] [\fB\-a\fR \fItype\fR] [\fB\-g\fR \fIgroup\fR]
+[\fB\-h\fR \fIhost\fR] [\fB\-p\fR \fIprompt\fR] [\fB\-u\fR \fIuser\fR]
+.br
+\fBsudo\fR \fB\-l\fR [\fB\-ABkNnS\fR] [\fB\-a\fR \fItype\fR] [\fB\-g\fR \fIgroup\fR]
+[\fB\-h\fR \fIhost\fR] [\fB\-p\fR \fIprompt\fR] [\fB\-U\fR \fIuser\fR] [\fB\-u\fR \fIuser\fR]
+[\fIcommand\fR [\fIarg\fR ...]]
+.br
+\fBsudo\fR [\fB\-ABbEHnPS\fR] [\fB\-a\fR \fItype\fR] [\fB\-C\fR \fInum\fR]
+[\fB\-c\fR \fIclass\fR] [\fB\-D\fR \fIdirectory\fR] [\fB\-g\fR \fIgroup\fR]
+[\fB\-h\fR \fIhost\fR] [\fB\-p\fR \fIprompt\fR] [\fB\-R\fR \fIdirectory\fR]
+[\fB\-r\fR \fIrole\fR] [\fB\-t\fR \fItype\fR] [\fB\-T\fR \fItimeout\fR]
+[\fB\-u\fR \fIuser\fR] [\fIVAR\fR=\fIvalue\fR] [\fB\-i\fR | \fB\-s\fR]
+[\fIcommand\fR [\fIarg\fR ...]]
+.br
+\fBsudoedit\fR [\fB\-ABkNnS\fR] [\fB\-a\fR \fItype\fR] [\fB\-C\fR \fInum\fR]
+[\fB\-c\fR \fIclass\fR] [\fB\-D\fR \fIdirectory\fR] [\fB\-g\fR \fIgroup\fR]
+[\fB\-h\fR \fIhost\fR] [\fB\-p\fR \fIprompt\fR] [\fB\-R\fR \fIdirectory\fR]
+[\fB\-r\fR \fIrole\fR] [\fB\-t\fR \fItype\fR] [\fB\-T\fR \fItimeout\fR]
+[\fB\-u\fR \fIuser\fR] \fIfile\fR ...
+.SH "描述"
+\fBsudo\fR
+允许被授权的用户以超级用户或其他用户的身份执行
+\fIcommand\fR，
+具体由安全策略指定。
+确定用户名时会使用调用者的
+\fI真实\fR用户 ID（而非有效用户 ID）来查询安全策略。
+.PP
+\fBsudo\fR
+为安全策略、审计和输入/输出日志提供插件架构。
+第三方可以开发和分发自己的插件，与
+\fBsudo\fR
+前端无缝协作。
+默认安全策略是
+\fIsudoers\fR，
+它通过文件
+\fI/etc/sudoers\fR
+或 LDAP 进行配置。
+更多信息见下文「插件」小节。
+.PP
+安全策略决定用户拥有哪些运行
+\fBsudo\fR
+的权限（如果有的话）。
+策略可能要求用户用密码或其他认证机制进行身份验证。
+如果需要认证，且用户未在可配置的时限内输入密码，
+\fBsudo\fR
+将退出。
+该时限因策略而异；
+\fIsudoers\fR
+安全策略的默认密码提示超时为 0 分钟。
+.PP
+安全策略可以支持凭据缓存，使用户能够在一段时间内再次运行
+\fBsudo\fR
+而无需认证。
+默认情况下，
+\fIsudoers\fR
+策略按终端为单位缓存凭据 15 分钟。
+更多信息见
+\fBsudoers\fR(5)
+中的
+\fItimestamp_type\fR
+和
+\fItimestamp_timeout\fR
+选项。
+通过带
+\fB\-v\fR
+选项运行
+\fBsudo\fR，用户可以更新缓存的凭据而不运行
+\fIcommand\fR。
+.PP
+在
+\fBsudo\fR
+是获取超级用户权限的主要方法的系统上，务必避免安全策略配置文件中出现语法错误。
+对于默认安全策略
+\fBsudoers\fR(5)，
+应使用
+\fBvisudo\fR(8)
+工具修改配置文件，它会确保不引入语法错误。
+.PP
+当以
+\fBsudoedit\fR
+调用时，隐含
+\fB\-e\fR
+选项（见下文说明）。
+.PP
+安全策略和审计插件可以记录运行
+\fBsudo\fR
+的成功和失败尝试。
+如果配置了 I/O 插件，正在运行的
+\fIcommand\fR
+的输入和输出也可能被记录。
+.PP
+选项如下：
+.TP
+\fB\-A\fR, \fB\-\-askpass\fR
+通常，如果
+\fBsudo\fR
+需要密码，会从用户的终端读取。
+如果指定了
+\fB\-A\fR（askpass）选项，则执行一个（可能是图形界面的）辅助程序来读取用户密码并把密码输出到标准输出。
+如果设置了
+\fBSUDO_ASKPASS\fR
+环境变量，它指定辅助程序的路径。
+否则，如果
+\fBsudo.conf\fR(5)
+中有一行指定了 askpass 程序，就使用该值。
+例如：
+.nf
+# Path to askpass helper program
+Path askpass /usr/bin/ssh-askpass
+.fi
+.PP
+如果没有可用的 askpass 程序，
+\fBsudo\fR
+将报错退出。
+.TP
+\fB\-a\fR \fItype\fR, \fB\-\-auth\-type\fR=\fItype\fR
+若
+\fI/etc/login.conf\fR
+允许，验证用户时使用指定的
+\fBBSD\fR
+认证
+\fItype\fR。
+系统管理员可以在
+\fI/etc/login.conf\fR
+中加入一条
+"auth-sudo"
+条目来指定一组 sudo 专用的认证方法。
+此选项仅在支持
+BSD
+认证的系统上可用。
+.TP
+\fB\-B\fR, \fB\-\-bell\fR
+在存在终端时，把响铃作为密码提示的一部分。
+使用 askpass 程序时此选项无效。
+.TP
+\fB\-b\fR, \fB\-\-background\fR
+在后台运行给定的
+\fIcommand\fR。
+无法用 shell 作业控制来操纵
+\fBsudo\fR
+启动的后台进程。
+大多数交互式
+\fIcommand\fR
+在后台模式下无法正常工作。
+.TP
+\fB\-C\fR \fInum\fR, \fB\-\-close\-from\fR=\fInum\fR
+执行
+\fIcommand\fR
+之前关闭所有大于或等于
+\fInum\fR
+的文件描述符。
+不允许小于三的值。
+默认情况下，
+\fBsudo\fR
+执行
+\fIcommand\fR
+时关闭除标准输入、标准输出和标准错误之外的所有已打开文件描述符。
+安全策略可以限制用户使用此选项的能力。
+\fIsudoers\fR
+策略只有在管理员启用了
+\fIclosefrom_override\fR
+选项时才允许使用
+\fB\-C\fR
+选项。
+.TP
+\fB\-c\fR \fIclass\fR, \fB\-\-login\-class\fR=\fIclass\fR
+以指定登录
+\fIclass\fR
+的资源限制和调度优先级运行
+\fIcommand\fR。
+\fIclass\fR
+参数可以是
+\fI/etc/login.conf\fR
+中定义的类名，也可以是单个
+\- 字符。
+若
+\fIclass\fR
+为
+\-，则使用目标用户的默认登录类。
+否则，必须以超级用户（用户 ID 0）身份运行
+\fIcommand\fR，或
+\fBsudo\fR
+必须从已经以超级用户身份运行的 shell 中启动。
+如果以登录 shell 的方式运行
+\fIcommand\fR，将应用
+\fI/etc/login.conf\fR
+中的其他设置（如 umask 和环境变量），如果存在的话。
+此选项仅在支持
+BSD
+登录类的系统上可用。
+.TP
+\fB\-D\fR \fIdirectory\fR, \fB\-\-chdir\fR=\fIdirectory\fR
+在指定的
+\fIdirectory\fR
+中运行
+\fIcommand\fR，而不是当前工作目录。
+若用户无权指定工作目录，安全策略可能返回错误。
+.TP
+\fB\-E\fR, \fB\-\-preserve\-env\fR
+向安全策略表明用户希望保留其现有的环境变量。
+若用户无权保留环境，安全策略可能返回错误。
+.TP
+\fB\-\-preserve\-env\fR=\fIlist\fR
+向安全策略表明用户希望把逗号分隔的环境变量
+\fIlist\fR
+加入从用户环境中保留的变量。
+若用户无权保留环境，安全策略可能返回错误。
+此选项可以多次指定。
+.TP
+\fB\-e\fR, \fB\-\-edit\fR
+编辑一个或多个
+\fIfile\fR
+而不是运行
+\fIcommand\fR。
+查询安全策略时，用字符串
+"sudoedit"
+代替路径名。
+如果用户获得策略授权，将执行以下步骤：
+.RS
+.nf
+1.  制作待编辑文件的临时副本，属主设为调用用户。
+2.  运行策略指定的编辑器来编辑临时文件。
+    \fIsudoers\fR 策略按顺序使用 \fBSUDO_EDITOR\fR、\fBVISUAL\fR 和
+    \fBEDITOR\fR 环境变量。
+    若三者都未设置，则使用 \fIeditor\fR \fBsudoers\fR(5) 选项列出的
+    第一个程序。
+3.  如果临时文件被修改过，把它们复制回原位置并删除临时版本。
+.fi
+.PP
+为防止编辑未授权的文件，除非安全策略明确允许，将强制执行以下限制：
+.RE
+.RS
+.IP \(bu 4
+不得编辑符号链接（1.8.15 及更高版本）。
+.IP \(bu 4
+当待编辑路径上的父目录可被调用用户写且该用户不是 root 时，不跟随路径上的符号链接（1.8.16 及更高版本）。
+.IP \(bu 4
+不得编辑位于调用用户可写目录中的文件，除非该用户是 root（1.8.16 及更高版本）。
+.RE
+.PP
+绝不允许用户编辑设备特殊文件。
+.PP
+如果指定的文件不存在，会创建它。
+与
+\fIsudo\fR
+运行的大多数
+\fIcommand\fR
+不同，编辑器运行时调用用户的环境不做修改。
+如果编辑后临时文件变为空，安装之前会提示用户。
+如果由于某种原因
+\fBsudo\fR
+无法用编辑后的版本更新文件，用户会收到警告，编辑后的副本将保留在临时文件中。
+.TP
+\fB\-g\fR \fIgroup\fR, \fB\-\-group\fR=\fIgroup\fR
+运行
+\fIcommand\fR
+时，把主组设为
+\fIgroup\fR，而不是目标用户密码数据库条目所指定的主组。
+\fIgroup\fR
+可以是组名，也可以是加了
+# 前缀的数字组 ID（GID）（例如
+#0 表示 GID 0）。
+以 GID 运行
+\fIcommand\fR
+时，许多 shell 要求用反斜杠转义
+#。
+如果未指定
+\fB\-u\fR
+选项，
+\fIcommand\fR
+将以调用用户身份运行。
+无论哪种情况，主组都会被设为
+\fIgroup\fR。
+\fIsudoers\fR
+策略允许通过
+\fB\-g\fR
+选项指定目标用户所属的任意组，只要未使用
+\fB\-P\fR
+选项。
+.TP
+\fB\-H\fR, \fB\-\-set\-home\fR
+请求安全策略把
+\fBHOME\fR
+环境变量设为目标用户密码数据库条目所指定的主目录。
+取决于策略，这可能本来就是默认行为。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+向标准输出显示简短的帮助消息并退出。
+.TP
+\fB\-h\fR \fIhost\fR, \fB\-\-host\fR=\fIhost\fR
+在指定的
+\fIhost\fR
+上运行
+\fIcommand\fR，前提是安全策略插件支持远程
+\fIcommand\fR。
+\fIsudoers\fR
+插件目前不支持运行远程
+\fIcommand\fR。
+此选项也可与
+\fB\-l\fR
+选项结合，列出用户在远程宿主上的权限。
+.TP
+\fB\-i\fR, \fB\-\-login\fR
+以登录 shell 的方式运行目标用户密码数据库条目所指定的 shell。
+这意味着 shell 会读取登录专用的资源文件，如
+\fI.profile\fR、
+\fI.bash_profile\fR
+或
+\fI.login\fR。
+如果指定了
+\fIcommand\fR，它作为一条简单
+\fIcommand\fR
+通过
+\fB\-c\fR
+选项传给 shell。
+\fIcommand\fR
+及其
+\fIarg\fR
+用空格分隔拼接起来，除字母数字、下划线、连字符和美元符号之外的每个字符（包括空白）都用反斜杠
+\\ 转义。
+如果未指定
+\fIcommand\fR，则执行交互式 shell。
+\fBsudo\fR
+会在运行 shell 之前尝试切换到该用户的主目录。
+\fIcommand\fR
+的运行环境与用户登录时收到的环境类似。
+指定
+\fIcommand\fR
+时，大多数 shell 的行为与交互式会话不同；细节请查阅 shell 的手册。
+\fBsudoers\fR(5)
+手册中的「命令环境」小节记录了使用
+\fIsudoers\fR
+策略时
+\fB\-i\fR
+选项如何影响
+\fIcommand\fR
+的运行环境。
+.TP
+\fB\-K\fR, \fB\-\-remove\-timestamp\fR
+与
+\fB\-k\fR
+选项类似，但它删除该用户的每一个缓存凭据，无论终端或父进程 ID 是什么。
+下次运行
+\fBsudo\fR
+时，若安全策略要求认证，则必须输入密码。
+无法把
+\fB\-K\fR
+选项与
+\fIcommand\fR
+或其他选项结合使用。
+此选项不需要密码。
+并非所有安全策略都支持凭据缓存。
+.TP
+\fB\-k\fR, \fB\-\-reset\-timestamp\fR
+不带
+\fIcommand\fR
+使用时，使该用户当前会话的缓存凭据失效。
+下次在该会话中运行
+\fBsudo\fR
+时，若安全策略要求认证，则必须输入密码。
+默认情况下，
+\fIsudoers\fR
+策略为每个终端（无终端时为父进程 ID）使用单独的缓存记录。
+这防止
+\fB\-k\fR
+选项干扰在不同终端会话中运行的
+\fBsudo\fR
+命令。
+更多信息见
+\fBsudoers\fR(5)
+中的
+\fItimestamp_type\fR
+选项。
+此选项不需要密码，它的加入是为了允许用户在
+\fI.logout\fR
+文件中撤销
+\fBsudo\fR
+权限。
+.PP
+与
+\fIcommand\fR
+或可能需要密码的选项结合使用时，此选项使
+\fBsudo\fR
+忽略用户的缓存凭据。
+因此，
+\fBsudo\fR
+会提示输入密码（如果安全策略要求），并且不会更新用户的缓存凭据。
+.PP
+并非所有安全策略都支持凭据缓存。
+.TP
+\fB\-l\fR, \fB\-\-list\fR
+未指定
+\fIcommand\fR
+时，列出调用用户（或
+\fB\-U\fR
+选项指定的
+\fIuser\fR）在当前宿主上的权限。
+如果此选项被多次指定且安全策略支持详细输出格式，则使用更长的列表格式。
+.PP
+若指定了
+\fIcommand\fR，且安全策略允许调用用户（或
+\fB\-U\fR
+选项指定的
+\fIuser\fR）在当前宿主上运行它，则显示
+\fIcommand\fR
+的完全限定路径及其任何
+\fIarg\fR。
+若
+\fB\-l\fR
+被指定多次（且安全策略支持），则以详细格式连同
+\fIcommand\fR
+一起显示匹配的规则。
+若指定了
+\fIcommand\fR
+但策略不允许，
+\fBsudo\fR
+将以状态值 1 退出。
+.TP
+\fB\-N\fR, \fB\-\-no\-update\fR
+不更新用户的缓存凭据，即使用户成功认证。
+与
+\fB\-k\fR
+标志不同，已有的缓存凭据若仍然有效则会被使用。
+要检测用户的缓存凭据何时有效（或何时不需要认证），可以使用：
+.nf
+sudo -Nnv
+.fi
+.PP
+并非所有安全策略都支持凭据缓存。
+.TP
+\fB\-n\fR, \fB\-\-non\-interactive\fR
+避免以任何形式提示用户输入。
+如果运行
+\fIcommand\fR
+需要密码，
+\fBsudo\fR
+会显示错误消息并退出。
+.TP
+\fB\-P\fR, \fB\-\-preserve\-groups\fR
+原样保留调用用户的组向量。
+默认情况下，
+\fIsudoers\fR
+策略会把组向量初始化为目标用户所属组的列表。
+但真实和有效组 ID 仍会被设置为与目标用户一致。
+.TP
+\fB\-p\fR \fIprompt\fR, \fB\-\-prompt\fR=\fIprompt\fR
+使用自定义密码提示，支持可选的转义序列。
+\fIsudoers\fR
+策略支持以下百分号
+(%) 转义序列：
+.RS
+.TP
+%H
+展开为包含域名的宿主名（仅当机器的宿主名是全限定名，或在
+\fBsudoers\fR(5)
+中设置了
+\fIfqdn\fR
+选项时）。
+.TP
+%h
+展开为不含域名的本地宿主名。
+.TP
+%p
+展开为其密码被请求的用户的名称（遵循
+\fBsudoers\fR(5)
+中的
+\fIrootpw\fR、
+\fItargetpw\fR
+和
+\fIrunaspw\fR
+标志）。
+.TP
+%U
+展开为
+\fIcommand\fR
+将以之运行的用户登录名（默认为 root，除非同时指定了
+\fB\-u\fR
+选项）。
+.TP
+%u
+展开为调用用户的登录名。
+.TP
+%%
+两个连续的
+% 字符合并为单个
+% 字符。
+.RE
+.PP
+自定义提示会覆盖安全策略或
+\fBSUDO_PROMPT\fR
+环境变量指定的默认提示。
+在使用 PAM 的系统上，自定义提示还会覆盖 PAM 模块指定的提示，除非
+\fIsudoers\fR
+中的
+\fIpassprompt_override\fR
+标志被禁用。
+.TP
+\fB\-R\fR \fIdirectory\fR, \fB\-\-chroot\fR=\fIdirectory\fR
+在运行
+\fIcommand\fR
+之前切换到指定的根
+\fIdirectory\fR（参见
+\fBchroot\fR(8)）。
+若用户无权指定根目录，安全策略可能返回错误。
+.PP
+此选项已被弃用，将在
+\fBsudo\fR
+的未来版本中移除。
+.TP
+\fB\-r\fR \fIrole\fR, \fB\-\-role\fR=\fIrole\fR
+以包含指定
+\fIrole\fR
+的 SELinux 安全上下文运行
+\fIcommand\fR。
+.TP
+\fB\-S\fR, \fB\-\-stdin\fR
+把提示写到标准错误、从标准输入读取密码，而不是使用终端设备。
+.TP
+\fB\-s\fR, \fB\-\-shell\fR
+运行
+\fBSHELL\fR
+环境变量（若已设置）或调用用户密码数据库条目所指定的 shell。
+如果指定了
+\fIcommand\fR，它作为一条简单命令通过
+\fB\-c\fR
+选项传给 shell。
+\fIcommand\fR
+及其
+\fIarg\fR
+用空格分隔拼接起来，除字母数字、下划线、连字符和美元符号之外的每个字符（包括空白）都用反斜杠
+\\ 转义。
+如果未指定
+\fIcommand\fR，则执行交互式 shell。
+指定
+\fIcommand\fR
+时，大多数 shell 的行为与交互式会话不同；细节请查阅 shell 的手册。
+.TP
+\fB\-t\fR \fItype\fR, \fB\-\-type\fR=\fItype\fR
+以包含指定
+\fItype\fR
+的 SELinux 安全上下文运行
+\fIcommand\fR。
+若未指定
+\fItype\fR，默认类型从
+\fIrole\fR
+推导。
+.TP
+\fB\-U\fR \fIuser\fR, \fB\-\-other\-user\fR=\fIuser\fR
+与
+\fB\-l\fR
+选项结合使用，列出
+\fIuser\fR
+的权限而不是调用用户的权限。
+安全策略可以限制列出其他用户权限的能力。
+使用
+\fIsudoers\fR
+策略时，
+\fB\-U\fR
+选项仅限 root 用户，以及对指定
+\fIuser\fR
+拥有
+"list"
+权限、或能够在当前宿主上以 root 或
+\fIuser\fR
+身份运行任意
+\fIcommand\fR
+的用户使用。
+.TP
+\fB\-T\fR \fItimeout\fR, \fB\-\-command\-timeout\fR=\fItimeout\fR
+用于为
+\fIcommand\fR
+设置超时。
+如果在
+\fIcommand\fR
+退出之前超时到期，
+\fIcommand\fR
+将被终止。
+安全策略可以限制用户设置超时的能力。
+\fIsudoers\fR
+策略要求用户指定的超时被显式启用。
+.TP
+\fB\-u\fR \fIuser\fR, \fB\-\-user\fR=\fIuser\fR
+以默认目标用户（通常为
+\fBroot\fR）之外的用户运行
+\fIcommand\fR。
+\fIuser\fR
+可以是用户名，也可以是加了
+# 前缀的数字用户 ID（UID）（例如
+#0 表示 UID 0）。
+以 UID 运行
+\fIcommand\fR
+时，许多 shell 要求用反斜杠转义
+#。
+某些安全策略可能把 UID 限制为密码数据库中列出的那些。
+\fIsudoers\fR
+策略允许不在密码数据库中的 UID，只要未设置
+\fItargetpw\fR
+选项。
+其他安全策略可能不支持此特性。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印
+\fBsudo\fR
+版本字符串以及任何已配置插件的版本字符串。
+如果调用者已经是 root，
+\fB\-V\fR
+选项会显示构建
+\fBsudo\fR
+时传给 configure 的选项；插件可能显示默认选项之类的附加信息。
+.TP
+\fB\-v\fR, \fB\-\-validate\fR
+更新用户的缓存凭据，必要时对用户进行认证。
+对
+\fIsudoers\fR
+插件而言，这会把
+\fBsudo\fR
+超时再延长默认的 15 分钟，但不运行
+\fIcommand\fR。
+并非所有安全策略都支持缓存凭据。
+.TP
+\fB\-\-
+\fB\-\-
+用于界定
+\fBsudo\fR
+选项的结束。
+其后的选项传给
+\fIcommand\fR。
+.PP
+接受值的选项只能指定一次，除非说明中另有说明。
+这是为了防范由写得不好的脚本调用
+\fBsudo\fR
+且输入由用户控制而引发的问题。
+.PP
+要为
+\fIcommand\fR
+设置的环境变量也可以以
+\fIVAR\fR=\fIvalue\fR
+的形式作为选项传给
+\fBsudo\fR，例如
+\fBLD_LIBRARY_PATH\fR=\fI/usr/local/pkg/lib\fR。
+环境变量可能受安全策略插件施加的限制。
+\fIsudoers\fR
+策略对作为选项传入的环境变量施加与现有环境变量相同的限制，但有一个重要区别。
+如果
+\fIsudoers\fR
+中设置了
+\fIsetenv\fR
+选项、待运行的
+\fIcommand\fR
+带有
+\fBSETENV\fR
+标签，或匹配的
+\fIcommand\fR
+是
+\fBALL\fR，则用户可以设置原本被禁止的变量。
+更多信息见
+\fBsudoers\fR(5)。
+.SH "命令执行"
+\fBsudo\fR
+执行
+\fIcommand\fR
+时，安全策略指定该
+\fIcommand\fR
+的执行环境。
+通常，真实和有效的用户与组 ID 会被设置为与密码数据库中指定的目标用户一致，组向量根据组数据库初始化（除非指定了
+\fB\-P\fR
+选项）。
+.PP
+安全策略可以指定以下参数：
+.RS
+.IP \(bu 4
+真实和有效用户 ID
+.IP \(bu 4
+真实和有效组 ID
+.IP \(bu 4
+补充组 ID
+.IP \(bu 4
+环境列表
+.IP \(bu 4
+当前工作目录
+.IP \(bu 4
+文件创建模式掩码（umask）
+.IP \(bu 4
+SELinux 角色和类型
+.IP \(bu 4
+调度优先级（又称 nice 值）
+.RE
+.SS "进程模型"
+\fBsudo\fR
+运行
+\fIcommand\fR
+有两种截然不同的方式。
+.PP
+如果 I/O 日志插件配置为记录终端 I/O，或安全策略明确要求，则会分配一个新的伪终端（"pty"），并用
+\fBfork\fR(2)
+创建第二个
+\fBsudo\fR
+进程，称为
+\fImonitor\fR（监控进程）。
+\fImonitor\fR
+创建一个以自身为会话首进程、以该 pty 为控制终端的新终端会话，再次调用
+\fBfork\fR(2)，按上述方式设置执行环境，然后用
+\fBexecve\fR(2)
+系统调用在子进程中运行
+\fIcommand\fR。
+\fImonitor\fR
+的存在是为了在用户终端与运行
+\fIcommand\fR
+的 pty 之间中继作业控制信号。
+这使得可以正常地挂起和恢复
+\fIcommand\fR。
+如果没有
+\fImonitor\fR，
+\fIcommand\fR
+将处于 POSIX 所称的
+"孤儿进程组"状态，它不会从内核收到任何作业控制信号。
+当
+\fIcommand\fR
+退出或被信号终止时，
+\fImonitor\fR
+把
+\fIcommand\fR
+的退出状态传给主
+\fBsudo\fR
+进程并退出。
+主
+\fBsudo\fR
+进程收到
+\fIcommand\fR
+的退出状态后，把该退出状态传给安全策略的 close 函数以及任何已配置审计插件的 close 函数，然后退出。
+使用 sudoers 策略时，sudo 1.9.14 及以上版本默认采用此模式。
+.PP
+如果未使用 pty，
+\fBsudo\fR
+调用
+\fBfork\fR(2)，按上述方式设置执行环境，并用
+\fBexecve\fR(2)
+系统调用在子进程中运行
+\fIcommand\fR。
+主
+\fBsudo\fR
+进程等待
+\fIcommand\fR
+完成，然后把
+\fIcommand\fR
+的退出状态传给安全策略的 close 函数以及任何已配置审计插件的 close 函数，然后退出。
+作为特例，如果策略插件未定义 close 函数，
+\fBsudo\fR
+将直接执行
+\fIcommand\fR
+而不是先调用
+\fBfork\fR(2)。
+\fIsudoers\fR
+策略插件只在启用 I/O 日志、需要 pty、指定了 SELinux 角色、
+\fIcommand\fR
+带有关联超时，或启用了
+\fIpam_session\fR
+或
+\fIpam_setcred\fR
+选项时才定义 close 函数。
+在使用 PAM 的系统上，
+\fIpam_session\fR
+和
+\fIpam_setcred\fR
+默认都是启用的。
+使用 sudoers 策略时，1.9.14 之前的 sudo 版本默认采用此模式。
+.PP
+在使用 PAM 的系统上，安全策略的 close 函数负责关闭 PAM 会话。
+它也可以记录
+\fIcommand\fR
+的退出状态。
+.SS "信号处理"
+当
+\fIcommand\fR
+作为
+\fBsudo\fR
+进程的子进程运行时，
+\fBsudo\fR
+会把它收到的信号中继给
+\fIcommand\fR。
+\fBSIGINT\fR
+和
+\fBSIGQUIT\fR
+信号只在
+\fIcommand\fR
+运行于新 pty 中、或信号由用户进程（而非内核）发出时才被中继。
+这防止了用户每次按 control-C 时
+\fIcommand\fR
+收到两次
+\fBSIGINT\fR。
+某些信号（如
+\fBSIGSTOP\fR
+和
+\fBSIGKILL\fR）无法被捕获，因此不会中继给
+\fIcommand\fR。
+一般规则是：想挂起
+\fBsudo\fR
+正在运行的
+\fIcommand\fR
+时，应使用
+\fBSIGTSTP\fR
+而不是
+\fBSIGSTOP\fR。
+.PP
+作为特例，
+\fBsudo\fR
+不会中继由它正在运行的
+\fIcommand\fR
+发出的信号。
+这防止
+\fIcommand\fR
+意外杀死自身。
+在某些系统上，
+\fBreboot\fR(8)
+工具会在重启系统前向除自身之外的所有非系统进程发送
+\fBSIGTERM\fR。
+这可以防止
+\fBsudo\fR
+把它收到的
+\fBSIGTERM\fR
+信号回传给
+\fBreboot\fR(8)——如果回传，它可能在系统真正重启前退出，使系统处于类似单用户模式的半死状态。
+但请注意，此检查只适用于
+\fBsudo\fR
+运行的
+\fIcommand\fR，不适用于该
+\fIcommand\fR
+可能创建的任何其他进程。
+因此，通过
+\fBsudo\fR
+运行一个调用
+\fBreboot\fR(8)
+或
+\fBshutdown\fR(8)
+的脚本可能使系统进入这种未定义状态，除非用
+\fBexec\fR
+函数族而不是
+\fBsystem\fR
+（它在
+\fIcommand\fR
+与调用进程之间插入一个 shell）来运行
+\fBreboot\fR(8)
+或
+\fBshutdown\fR(8)。
+.SS "插件"
+插件可以通过
+\fBsudo.conf\fR(5)
+文件中的
+\fIPlugin\fR
+指令指定。
+它们可以作为动态共享对象加载（在支持的系统上），也可以直接编译进
+\fBsudo\fR
+二进制。
+如果不存在
+\fBsudo.conf\fR(5)
+文件，或它不含任何
+\fIPlugin\fR
+行，
+\fBsudo\fR
+将使用
+\fBsudoers\fR(5)
+作为策略、审计和 I/O 日志插件。
+\fI/etc/sudo.conf\fR
+文件的细节见
+\fBsudo.conf\fR(5)
+手册，
+\fBsudo\fR
+插件架构的更多信息见
+\fBsudo_plugin\fR(5)
+手册。
+.SH "退出值"
+\fIcommand\fR
+成功执行后，
+\fBsudo\fR
+的退出状态就是被执行程序的退出状态。
+如果
+\fIcommand\fR
+因收到信号而终止，
+\fBsudo\fR
+会向自己发送与终止
+\fIcommand\fR
+相同的信号。
+.PP
+如果指定了
+\fB\-l\fR
+选项而未指定
+\fIcommand\fR，当用户被允许运行
+\fBsudo\fR
+并且（按安全策略要求）成功认证时，
+\fBsudo\fR
+以 0 退出。
+若在
+\fB\-l\fR
+选项下指定了
+\fIcommand\fR，只有当安全策略允许该
+\fIcommand\fR
+时退出值才为 0，否则为 1。
+.PP
+如果认证失败、存在配置/权限问题，或给定的
+\fIcommand\fR
+无法执行，
+\fBsudo\fR
+以值 1 退出。
+在后一种情况下，错误字符串会打印到标准错误。
+.PP
+如果
+\fBsudo\fR
+无法对用户
+\fBPATH\fR
+中的一个或多个条目执行
+\fBstat\fR(2)，会向标准错误打印一条错误。
+（如果该目录不存在或它实际上不是目录，该条目被忽略且不打印错误。）
+正常情况下不应发生这种情况。
+\fBstat\fR(2)
+返回
+"permission denied"
+最常见的原因是你正在运行 automounter，而
+\fBPATH\fR
+中的某个目录位于当前不可达的机器上。
+.SH "安全注意事项"
+\fBsudo\fR
+在执行外部
+\fIcommand\fR
+时尽力保证安全。
+.PP
+为防止命令欺骗，
+\fBsudo\fR
+在用户
+\fBPATH\fR
+中搜索
+\fIcommand\fR
+时，把
+"."
+和
+""（两者都表示当前目录）放在最后检查（如果它们在
+\fBPATH\fR
+中）。
+取决于安全策略，用户的
+\fBPATH\fR
+环境变量可能被修改、替换或原样传给
+\fBsudo\fR
+执行的程序。
+.PP
+绝不应授予用户
+\fBsudo\fR
+权限去执行该用户可写的文件，或位于该用户可写目录中的文件。
+如果用户能修改或替换
+\fIcommand\fR，就无法限制他们还能运行哪些其他
+\fIcommand\fR。
+.PP
+默认情况下，
+\fBsudo\fR
+只记录它显式运行的
+\fIcommand\fR。
+如果用户运行
+sudo su
+或
+sudo sh
+这样的
+\fIcommand\fR，之后从该 shell 运行的
+\fIcommand\fR
+不再受
+\fBsudo\fR
+安全策略的约束。
+提供 shell 逃逸的
+\fIcommand\fR（包括大多数编辑器）也是如此。
+如果启用了 I/O 日志，后续
+\fIcommand\fR
+的输入和/或输出会被记录，但不会有这些
+\fIcommand\fR
+的传统日志。
+因此，通过
+\fBsudo\fR
+给用户授权时必须谨慎，确认该
+\fIcommand\fR
+不会在无意中给用户一个有效的 root shell。
+关于解决此问题的方法，见
+\fBsudoers\fR(5)
+中的「防止 shell 逃逸」小节。
+.PP
+为防止潜在敏感信息的泄露，
+\fBsudo\fR
+在执行期间默认禁用 core dump（对运行的
+\fIcommand\fR
+则重新启用）。
+这一历史做法源于大多数操作系统默认允许 set-user-ID 进程 dump core 的年代。
+为了帮助调试
+\fBsudo\fR
+的崩溃，你可以在
+\fBsudo.conf\fR(5)
+文件中把
+"disable_coredump"
+设为 false 来重新启用 core dump，如下所示：
+.nf
+Set disable_coredump false
+.fi
+.PP
+更多信息见
+\fBsudo.conf\fR(5)
+手册。
+.SH "环境变量"
+\fBsudo\fR
+使用以下环境变量。
+\fIcommand\fR
+环境的实际内容由安全策略控制。
+.TP
+\fBEDITOR\fR
+\fB\-e\fR（sudoedit）模式下，若
+\fBSUDO_EDITOR\fR
+和
+\fBVISUAL\fR
+都未设置，则使用的默认编辑器。
+.TP
+\fBMAIL\fR
+指定了
+\fB\-i\fR
+选项时，或在
+\fIsudoers\fR
+中启用
+\fIenv_reset\fR
+时（除非
+\fBMAIL\fR
+在
+\fIenv_keep\fR
+列表中），设为目标用户的邮件 spool。
+.TP
+\fBHOME\fR
+指定了
+\fB\-i\fR
+或
+\fB\-H\fR
+选项时；指定了
+\fB\-s\fR
+选项且
+\fIsudoers\fR
+中设置了
+\fIset_home\fR
+时；
+\fIsudoers\fR
+中启用了
+\fIalways_set_home\fR
+时；或
+\fIsudoers\fR
+中启用了
+\fIenv_reset\fR
+且
+\fBHOME\fR
+不在
+\fIenv_keep\fR
+列表中时，设为目标用户的主目录。
+.TP
+\fBLOGNAME\fR
+指定了
+\fB\-i\fR
+选项时；
+\fIsudoers\fR
+中启用了
+\fIset_logname\fR
+选项时；或
+\fIsudoers\fR
+中启用了
+\fIenv_reset\fR
+选项时（除非
+\fBLOGNAME\fR
+在
+\fIenv_keep\fR
+列表中），设为目标用户的登录名。
+.TP
+\fBPATH\fR
+可能被安全策略覆盖。
+.TP
+\fBSHELL\fR
+与
+\fB\-s\fR
+选项一起使用时，用于确定要运行的 shell。
+.TP
+\fBSUDO_ASKPASS\fR
+指定一个辅助程序的路径，在没有终端可用或指定了
+\fB\-A\fR
+选项时用它读取密码。
+.TP
+\fBSUDO_COMMAND\fR
+设为 sudo 运行的
+\fIcommand\fR，包括任何
+\fIarg\fR。
+\fIarg\fR
+会在 4096 字符处截断，以避免潜在的执行错误。
+.TP
+\fBSUDO_EDITOR\fR
+\fB\-e\fR（sudoedit）模式下使用的默认编辑器。
+.TP
+\fBSUDO_GID\fR
+设为调用 sudo 的用户的组 ID。
+.TP
+\fBSUDO_HOME\fR
+设为调用 sudo 的用户的主目录。
+.TP
+\fBSUDO_PROMPT\fR
+在未指定
+\fB\-p\fR
+选项时，用作默认的密码提示。
+.TP
+\fBSUDO_PS1\fR
+如果设置，被运行程序的
+\fBPS1\fR
+将设为它的值。
+.TP
+\fBSUDO_TTY\fR
+若存在，设为调用 sudo 的用户的终端设备。
+.TP
+\fBSUDO_UID\fR
+设为调用 sudo 的用户的用户 ID。
+.TP
+\fBSUDO_USER\fR
+设为调用 sudo 的用户的登录名。
+.TP
+\fBUSER\fR
+设为与
+\fBLOGNAME\fR
+相同的值，见上文说明。
+.TP
+\fBVISUAL\fR
+\fB\-e\fR（sudoedit）模式下，若
+\fBSUDO_EDITOR\fR
+未设置，则使用的默认编辑器。
+.SH "文件"
+.TP
+\fI/etc/sudo.conf\fR
+\fBsudo\fR
+前端配置
+.SH "示例"
+以下示例假定安全策略已正确配置。
+.PP
+列出一个不可读目录的文件清单：
+.nf
+$ sudo ls /usr/local/protected
+.fi
+.PP
+在存放 ~yaz 的文件系统未以 root 导出的机器上，列出用户 yaz 的主目录：
+.nf
+$ sudo -u yaz ls ~yaz
+.fi
+.PP
+以用户 www 的身份编辑
+\fIindex.html\fR
+文件：
+.nf
+$ sudoedit -u www ~www/htdocs/index.html
+.fi
+.PP
+查看只有 root 和 adm 组用户能访问的系统日志：
+.nf
+$ sudo -g adm more /var/log/syslog
+.fi
+.PP
+以 jim 的身份、用另一个主组运行编辑器：
+.nf
+$ sudoedit -u jim -g audio ~jim/sound.txt
+.fi
+.PP
+关闭一台机器：
+.nf
+$ sudo shutdown -r +15 "quick reboot"
+.fi
+.PP
+对 /home 分区中的目录做用量统计。
+这些
+\fIcommand\fR
+在子 shell 中运行，以便
+cd 命令和文件重定向能够生效。
+.nf
+$ sudo sh -c "cd /home ; du -s * | sort -rn > USAGE"
+.fi
+.SH "诊断"
+\fBsudo\fR
+产生的错误消息包括：
+.TP
+editing files in a writable directory is not permitted
+默认情况下，当任何父目录可被调用用户写时，
+\fBsudoedit\fR
+不允许编辑该文件。
+这避免了可能让用户覆盖任意文件的竞态条件。
+更多信息见
+\fBsudoers\fR(5)
+中的
+\fIsudoedit_checkdir\fR
+选项。
+.TP
+editing symbolic links is not permitted
+默认情况下，
+\fBsudoedit\fR
+打开文件时不跟随符号链接。
+更多信息见
+\fBsudoers\fR(5)
+中的
+\fIsudoedit_follow\fR
+选项。
+.TP
+effective uid is not 0, is sudo installed setuid root?
+\fBsudo\fR
+未以 root 权限运行。
+\fBsudo\fR
+二进制必须为 root 用户所有且设置了 set-user-ID 位。
+此外，它不能位于以
+nosuid
+选项挂载的文件系统上，也不能位于把 uid 0 映射为无特权 uid 的 NFS 文件系统上。
+.TP
+effective uid is not 0, is sudo on a file system with the 'nosuid' option set or an NFS file system without root privileges?
+\fBsudo\fR
+未以 root 权限运行。
+\fBsudo\fR
+二进制的属主和权限都正确，但它仍然没有以 root 权限运行。
+最常见的原因是
+\fBsudo\fR
+二进制所在的文件系统以
+nosuid
+选项挂载，或它是把 uid 0 映射为无特权 uid 的 NFS 文件系统。
+.TP
+fatal error, unable to load plugins
+加载或初始化
+\fBsudo.conf\fR(5)
+中指定的插件时发生错误。
+.TP
+invalid environment variable name
+通过
+\fB\-E\fR
+选项指定的一个或多个环境变量名包含等号
+(=)。
+\fB\-E\fR
+选项的参数应当是不带值的环境变量名。
+.TP
+no password was provided
+\fBsudo\fR
+尝试读取密码时没有收到任何字符。
+如果没有终端可用（或指定了
+\fB\-S\fR
+选项）且标准输入已从
+\fI/dev/null\fR
+重定向，就会发生这种情况。
+.TP
+a terminal is required to read the password
+\fBsudo\fR
+需要读取密码，但没有可用的机制。
+通过
+\fBssh\fR(1)
+运行的远程命令默认没有可用终端；给
+\fBssh\fR(1)
+传
+\fB\-t\fR
+选项会让它分配一个终端，这样
+\fBsudo\fR
+应当就能读取密码。
+要让
+\fBsudo\fR
+在无终端的情况下运行本地命令，可以用
+\fB\-S\fR
+选项从标准输入读取密码，或者通过
+\fBsudo.conf\fR(5)
+文件或设置
+\fBSUDO_ASKPASS\fR
+环境变量来配置 askpass 辅助程序。
+.TP
+no writable temporary directory found
+\fBsudoedit\fR
+无法找到可用的临时目录来存放其中间文件。
+.TP
+The "no new privileges" flag is set, which prevents sudo from running as root.
+\fBsudo\fR
+由一个设置了 Linux
+"no new privileges"
+标志的进程运行。
+这会使可执行文件运行时忽略 set-user-ID 位，从而阻止
+\fBsudo\fR
+正常工作。
+最可能的原因是在设置了此标志的容器中运行
+\fBsudo\fR。
+请查阅文档，看是否可以把容器配置为不设置该标志。
+.TP
+sudo must be owned by uid 0 and have the setuid bit set
+\fBsudo\fR
+未以 root 权限运行。
+\fBsudo\fR
+二进制的属主或权限不正确。
+它必须为 root 用户所有且设置了 set-user-ID 位。
+.TP
+sudoedit is not supported on this platform
+只有支持设置有效用户 ID 的系统才能运行
+\fBsudoedit\fR。
+.TP
+timed out reading password
+用户在密码超时（默认 5 分钟）到期前未输入密码。
+.TP
+you do not exist in the passwd database
+你的用户 ID 未出现在系统 passwd 数据库中。
+.TP
+you may not specify environment variables in edit mode
+只有运行
+\fIcommand\fR
+时才能指定环境变量。
+编辑文件时，编辑器以用户的环境原样运行。
+.SH "参见"
+\fBsu\fR(1)、
+\fBstat\fR(2)、
+\fBlogin_cap\fR(3)、
+\fBpasswd\fR(5)、
+\fBsudo.conf\fR(5)、
+\fBsudo_plugin\fR(5)、
+\fBsudoers\fR(5)、
+\fBsudoers_timestamp\fR(5)、
+\fBsudoreplay\fR(8)、
+\fBvisudo\fR(8)
+.SH "历史"
+sudo
+的简史见
+\fBsudo\fR
+发行版中的 HISTORY.md 文件（https://www.sudo.ws/about/history/）。
+.SH "作者"
+多年来许多人都在为
+\fBsudo\fR
+工作；本版本主要由以下人员编写的代码构成：
+.RS
+\fBTodd C. Miller\fR
+.RE
+.PP
+为
+\fBsudo\fR
+做出贡献的人员的完整名单见
+\fBsudo\fR
+发行版中的 CONTRIBUTORS.md 文件（https://www.sudo.ws/about/contributors/）。
+.SH "注意事项"
+如果允许用户通过
+\fBsudo\fR
+运行任意
+\fIcommand\fR，就没有简单的方法阻止该用户获得 root shell。
+此外，许多程序（如编辑器）允许用户通过 shell 逃逸运行
+\fIcommand\fR，从而绕过
+\fBsudo\fR
+的检查。
+不过，在大多数系统上，可以用
+\fBsudoers\fR(5)
+插件的
+\fInoexec\fR
+功能阻止 shell 逃逸。
+.PP
+直接通过 sudo 运行
+cd
+命令是没有意义的，例如：
+.nf
+$ sudo cd /usr/local/protected
+.fi
+.PP
+因为
+\fIcommand\fR
+退出后，父进程（你的 shell）仍然保持原样。
+\fB\-D\fR
+选项可用于在特定
+\fIdirectory\fR
+中运行
+\fIcommand\fR。
+.PP
+通过
+\fBsudo\fR
+运行 shell 脚本可能暴露使 set-user-ID shell 脚本在某些操作系统上不安全的同一批内核缺陷（如果你的操作系统有
+/dev/fd/
+目录，set-user-ID shell 脚本通常是安全的）。
+.SH "缺陷"
+如果你认为在
+\fBsudo\fR
+中发现了缺陷，可以在 sudo 缺陷数据库 https://bugzilla.sudo.ws/ 提交缺陷报告，或在
+https://github.com/sudo-project/sudo/issues 上开一个 issue。
+如果你更愿意使用电子邮件，可以把消息发送到 sudo-workers 邮件列表
+https://www.sudo.ws/mailman/listinfo/sudo-workers（公开）
+或 <sudo@sudo.ws>（私有）。
+.PP
+请不要通过公开的 GitHub issue、Bugzilla 或邮件列表报告安全漏洞。
+请改用电子邮件报告给 <Todd.Miller@sudo.ws>。
+如果愿意，你可以使用 https://www.sudo.ws/dist/PGPKEYS 处的密钥用 PGP 加密你的消息。
+.SH "支持"
+通过 sudo-users 邮件列表可获得有限免费支持，参见
+https://www.sudo.ws/mailman/listinfo/sudo-users 以订阅或检索归档。
+.SH "免责声明"
+\fBsudo\fR
+按「原样」提供，不作出任何明示或默示的保证，包括但不限于对适销性和特定用途适用性的默示保证。
+完整细节见随
+\fBsudo\fR
+分发的 LICENSE.md 文件或 https://www.sudo.ws/about/license/。
