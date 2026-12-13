@@ -1,0 +1,236 @@
+.ll 140
+.TH "PAM_UMASK" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_umask
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_umask \- 用于设置文件模式创建掩码的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_umask\&.so\fR\ 'u
+\fBpam_umask\&.so\fR [debug] [silent] [usergroups] [nousergroups] [umask=\fImask\fR]
+.SH "描述"
+.PP
+pam_umask 是一个 PAM 模块，
+用于设置当前环境的
+文件模式创建掩码。
+该掩码会影响分配给
+新建文件的默认权限。
+.PP
+PAM 模块按以下顺序，
+尝试从下列位置
+获取 umask 值：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+用户 GECOS 字段中的
+umask= 条目
+（详见下文）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+umask= 参数
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/etc/login\&.defs 中的
+UMASK 条目
+（受 /etc/login\&.defs 中
+USERGROUPS_ENAB 的影响）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/etc/default/login 中的
+UMASK= 条目
+.RE
+.PP
+GECOS 字段以逗号
+\*(Aq,\*(Aq
+字符分隔\&.
+条目必须设置在其
+\*(Aqother\*(Aq
+（子）字段中
+（即 GECOS 字段内的
+第 5 个字段），
+例如可以使用
+\fBchfn \-\-other\fR
+来设置\&.
+除 umask= 条目之外，
+本模块还识别 pri= 条目
+（它设置会话的
+nice 优先级值），
+以及 ulimit= 条目
+（它设置会话中进程
+可创建文件的最大大小）\&.
+.SH "选项"
+.PP
+.PP
+debug
+.RS 4
+输出调试信息\&.
+.RE
+.PP
+silent
+.RS 4
+不打印提示性消息\&.
+.RE
+.PP
+usergroups
+.RS 4
+如果用户不是 root，
+且用户名与主组名相同，
+则掩码的组权限位
+被设置为与属主权限位相同
+（例如：022 \-> 002、
+077 \-> 007）\&.
+请注意，不建议
+显式使用此选项\&.
+如果 /etc/login\&.defs
+启用了 USERGROUPS_ENAB，
+且 umask 未在
+/etc/login\&.defs
+以外的其他位置
+显式设置，
+则 pam_umask 默认
+启用此功能
+（这与不使用 PAM 时
+login 的行为相兼容）\&.
+.RE
+.PP
+nousergroups
+.RS 4
+这与上文描述的
+usergroups 选项
+正好相反。
+当 pam_umask 编译时
+默认启用了 usergroups，
+而你希望在运行时
+禁用它时，
+该选项会很有用\&.
+.RE
+.PP
+umask=mask
+.RS 4
+将调用进程的文件模式
+创建掩码（umask）设置为
+\fBmask\fR
+& 0777\&.
+该值按八进制解释\&.
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+类型\&.
+.SH "返回值"
+.PP
+.PP
+PAM_SUCCESS
+.RS 4
+新的 umask 设置成功\&.
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误\&.
+.RE
+.PP
+PAM_CONV_ERR
+.RS 4
+应用程序提供的对话方法
+未能取得用户名\&.
+.RE
+.PP
+PAM_INCOMPLETE
+.RS 4
+应用程序提供的对话方法
+返回了 PAM_CONV_AGAIN\&.
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+未提供用户名\&.
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+未知用户\&.
+.RE
+.SH "示例"
+.PP
+在
+/etc/pam\&.d/login
+中加入下面这一行，
+即可在登录时
+设置特定于用户的 umask：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        session optional pam_umask\&.so umask=0022
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_umask 由 Thorsten Kukuk <kukuk@thkukuk\&.de> 编写\&.
