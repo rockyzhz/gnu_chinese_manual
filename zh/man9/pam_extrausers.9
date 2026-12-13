@@ -1,0 +1,314 @@
+.ll 140
+.TH "PAM_EXTRAUSERS" "9" "08/26/2026" "[FIXME: source]" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_extrausers
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: [FIXME: source]
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_extrausers \- 用于 libnss\-extrausers 认证的模块
+.SH "概述"
+.HP \w'\fBpam_extrausers\&.so\fR\ 'u
+\fBpam_extrausers\&.so\fR [\&.\&.\&.]
+.SH "描述"
+.PP
+本模块与标准的 Unix 认证模块 pam_unix\&. 类似，
+但它不使用 /etc/passwd 和 /etc/shadow，
+而是使用 /var/lib/extrausers/passwd
+和 /var/lib/extrausers/shadow\&.
+.PP
+account 组件根据以下
+\fIshadow\fR
+元素确定用户账号与密码的状态：expire、
+last_change、max_change、min_change 和
+warn_change\&. 对于最后一项，它可能会建议
+用户修改密码，或者通过
+\fBPAM_AUTHTOKEN_REQD\fR
+返回值推迟向用户提供服务，直到用户设置了
+新密码\&. 上列各条目在
+\fBshadow\fR(5)
+手册页中有文档说明\&. 若用户记录中不含
+其中一项或多项，则相应的
+\fIshadow\fR
+检查不会执行\&.
+.PP
+auth 组件负责检查用户凭据（密码）\&.
+本模块的默认行为是：当用户的正式密码为空时，
+不允许该用户访问服务\&.
+.PP
+password 组件负责更新用户密码\&.
+默认的加密散列方式取自
+\fI/etc/login\&.defs\fR
+文件中的
+\fBENCRYPT_METHOD\fR
+变量\&.
+.PP
+session 组件在用户登录或离开系统时记录日志\&.
+.PP
+本模块其它函数所支持的剩余参数将被静默忽略\&.
+其它参数则通过
+\fBsyslog\fR(3)
+记为错误\&.
+.SH "选项"
+.PP
+\fBdebug\fR
+.RS 4
+开启通过
+\fBsyslog\fR(3)
+进行的调试\&.
+.RE
+.PP
+\fBaudit\fR
+.RS 4
+比 debug 更为极端一些\&.
+.RE
+.PP
+\fBnullok\fR
+.RS 4
+本模块的默认行为是：当用户的正式密码为空时，
+不允许该用户访问服务\&.
+\fBnullok\fR
+参数覆盖这一默认行为，允许任何密码为空的
+用户访问服务\&.
+.RE
+.PP
+\fBnullok_secure\fR
+.RS 4
+本模块的默认行为是：当用户的正式密码为空时，
+不允许该用户访问服务\&.
+\fBnullok_secure\fR
+参数覆盖这一默认行为，允许任何密码为空的
+用户访问服务，但前提是 PAM_TTY 的取值是
+/etc/securetty
+中所列的值之一\&.
+.RE
+.PP
+\fBtry_first_pass\fR
+.RS 4
+在提示用户输入密码之前，本模块先尝试使用前一个
+堆叠模块所设置的密码，若该密码同样能满足
+本模块的要求\&.
+.RE
+.PP
+\fBuse_first_pass\fR
+.RS 4
+参数
+\fBuse_first_pass\fR
+强制本模块使用前一个堆叠模块的密码，
+且绝不会提示用户输入密码 \- 若没有可用的
+密码或该密码不合适，用户将被拒绝访问\&.
+.RE
+.PP
+\fBnodelay\fR
+.RS 4
+该参数可用于避免在整体认证失败时由 auth 组件
+请求延迟\&. 默认行为是在失败时延迟约两秒\&.
+.RE
+.PP
+\fBuse_authtok\fR
+.RS 4
+在修改密码时，强制本模块将新密码设为先前堆叠的
+\fBpassword\fR
+模块所提供的密码（这用于下文所记录的
+\fBpam_cracklib\fR
+模块堆叠示例中）\&.
+.RE
+.PP
+\fBnot_set_pass\fR
+.RS 4
+该参数用于告知本模块：不要关注其它（堆叠的）
+密码模块的旧密码或新密码，也不要把它们
+提供给本模块\&.
+.RE
+.PP
+\fBnis\fR
+.RS 4
+使用 NIS RPC 来设置新密码\&.
+.RE
+.PP
+\fBremember=\fR\fB\fIn\fR\fR
+.RS 4
+每个用户最近的
+\fIn\fR
+个密码保存在
+/etc/security/opasswd
+中，以便强制实施密码变更历史，并防止用户
+过于频繁地在相同密码之间来回切换\&.
+应当改用
+\fBpam_pwhistory\fR
+模块来实现此功能\&.
+.RE
+.PP
+\fBshadow\fR
+.RS 4
+尝试维护基于 shadow 的系统\&.
+.RE
+.PP
+\fBmd5\fR
+.RS 4
+用户下次修改密码时，使用 MD5 算法对其加密\&.
+.RE
+.PP
+\fBbigcrypt\fR
+.RS 4
+用户下次修改密码时，使用 DEC C2 算法对其加密\&.
+.RE
+.PP
+\fBsha256\fR
+.RS 4
+用户下次修改密码时，使用 SHA256 算法对其加密\&.
+若
+\fBcrypt\fR(3)
+函数不认识 SHA256 算法，则回退到 MD5\&.
+.RE
+.PP
+\fBsha512\fR
+.RS 4
+用户下次修改密码时，使用 SHA512 算法对其加密\&.
+若
+\fBcrypt\fR(3)
+函数不认识 SHA512 算法，则回退到 MD5\&.
+.RE
+.PP
+\fBblowfish\fR
+.RS 4
+用户下次修改密码时，使用 blowfish 算法对其加密\&.
+若
+\fBcrypt\fR(3)
+函数不认识 blowfish 算法，则回退到 MD5\&.
+.RE
+.PP
+\fBrounds=\fR\fB\fIn\fR\fR
+.RS 4
+将 SHA256、SHA512 和 blowfish 密码散列算法的
+可选轮数设置为
+\fIn\fR\&.
+.RE
+.PP
+\fBbroken_shadow\fR
+.RS 4
+忽略账号管理模块在读取用户 shadow 信息时
+产生的错误\&.
+.RE
+.PP
+\fBminlen=\fR\fB\fIn\fR\fR
+.RS 4
+将密码的最小长度设置为
+\fIn\fR
+个字符\&. 默认值为 6\&.
+基于 DES crypt 的密码最长为 8 个字符\&.
+.RE
+.PP
+\fBobscure\fR
+.RS 4
+对密码强度启用一些额外的检查\&.
+这些检查基于原始 shadow 软件包中的
+"obscure" 检查\&.
+其行为与 pam_cracklib 模块类似，但采用的是
+非词典式的检查\&. 实现了以下检查：
+.PP
+\fBPalindrome\fR
+.RS 4
+验证新密码不是旧密码的回文（即其反转形式）\&.
+.RE
+.PP
+\fBCase Change Only\fR
+.RS 4
+验证新密码不只是与旧密码大小写不同而已\&.
+.RE
+.PP
+\fBSimilar\fR
+.RS 4
+验证新密码与旧密码不过分相似\&.
+.RE
+.PP
+\fBSimple\fR
+.RS 4
+新密码是否过于简单？这取决于密码的长度以及
+所用字符类型（字母、数字等）的种类数量\&.
+.RE
+.PP
+\fBRotated\fR
+.RS 4
+新密码是否是旧密码的轮换形式？（例如，
+"billy" 与 "illyb"）
+.RE
+.sp
+.RE
+.PP
+无效的参数会通过
+\fBsyslog\fR(3)
+记为错误\&.
+.SH "提供的模块类型"
+.PP
+所有模块类型（\fBaccount\fR、
+\fBauth\fR、
+\fBpassword\fR
+和
+\fBsession\fR
+）都提供\&.
+.SH "返回值"
+.PP
+PAM_IGNORE
+.RS 4
+忽略本模块\&.
+.RE
+.SH "示例"
+.PP
+在
+/etc/pam\&.d/common\-password
+中使用的一种示例写法如下：
+.sp
+.if n \{\\
+.RS 4
+.\}
+.nf
+password        [success=2 default=ignore]      pam_extrausers\&.so obscure sha512
+password        [success=1 default=ignore]      pam_unix\&.so obscure sha512
+# here\*(Aqs the fallback if no module succeeds
+password        requisite                       pam_deny\&.so
+# prime the stack with a positive return value if there isn\*(Aqt one already;
+# this avoids us returning an error just because nothing sets a success code
+# since the modules above will each just jump around
+password        required                        pam_permit\&.so
+# and here are more per\-package modules (the "Additional" block)
+password        optional        pam_gnome_keyring\&.so
+password        optional        pam_ecryptfs\&.so
+      
+.fi
+.if n \{\\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBlogin.defs\fR(5),
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_extrausers 由许多人共同编写\&.
