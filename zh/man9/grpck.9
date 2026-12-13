@@ -1,0 +1,296 @@
+.ll 140
+.TH "GRPCK" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "系统管理命令"
+'\" t
+.\"     Title: grpck
+.\"    Author: Julianne Frances Haugh
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/04/2026
+.\"    Manual: System Management Commands
+.\"    Source: shadow-utils 4.17.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+grpck \- 校验组文件的完整性
+.SH "概述"
+.HP \w'\fBgrpck\fR\ 'u
+\fBgrpck\fR [options] [\fIgroup\fR [\ \fIshadow\fR ]]
+.SH "描述"
+.PP
+\fBgrpck\fR
+命令校验组信息的完整性\&.
+它检查
+/etc/group
+和
+/etc/gshadow
+中的所有条目
+是否具有正确的格式
+并包含有效的数据\&.
+对于格式不正确
+或存在其它无法纠正错误的条目，
+用户会收到提示
+要求将其删除\&.
+.PP
+检查的内容如下，
+用以验证每个条目：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+字段数量正确
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+组名唯一且有效
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+组标识符有效
+（仅
+/etc/group
+）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+成员与管理员列表有效
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+在
+/etc/gshadow
+文件中有对应的条目
+（对于 gshadow 检查
+则对应
+/etc/group
+）
+.RE
+.PP
+字段数量正确和组名唯一这两项检查
+属于致命错误\&.
+如果某个条目的字段数量有误，
+用户会收到提示
+要求删除整个行\&.
+如果用户不作肯定答复，
+则跳过所有后续检查\&.
+组名重复的条目会被提示删除，
+但其余检查仍会进行\&.
+所有其它错误都只是警告，
+建议用户运行
+\fBgroupmod\fR
+命令来修正错误\&.
+.PP
+操作
+/etc/group
+和
+/etc/gshadow
+文件的命令
+无法修改已损坏或重复的条目\&.
+在这些情况下应使用
+\fBgrpck\fR
+来删除有问题的条目\&.
+.SH "选项"
+.PP
+\fB\-r\fR
+和
+\fB\-s\fR
+选项不能组合使用\&.
+.PP
+适用于
+\fBgrpck\fR
+命令的选项如下：
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示帮助信息并退出\&.
+.RE
+.PP
+\fB\-r\fR, \fB\-\-read\-only\fR
+.RS 4
+以只读模式执行
+\fBgrpck\fR
+命令\&.
+这会使所有涉及更改的询问
+无需用户干预
+即回答
+\fIno\fR
+\&.
+.RE
+.PP
+\fB\-R\fR, \fB\-\-root\fR\ \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，
+并使用
+\fICHROOT_DIR\fR
+目录中的配置文件\&.
+仅支持绝对路径\&.
+.RE
+.PP
+\fB\-s\fR, \fB\-\-sort\fR
+.RS 4
+按 GID 对
+/etc/group
+和
+/etc/gshadow
+中的条目排序\&.
+.RE
+.PP
+\fB\-S\fR, \fB\-\-silence\-warnings\fR
+.RS 4
+抑制比较有争议的警告，
+特别是关于
+/etc/group
+与
+/etc/ghadow
+中列出的组成员之间
+不一致的警告\&.
+.RE
+.PP
+默认情况下，
+\fBgrpck\fR
+操作
+/etc/group
+和
+/etc/gshadow
+\&.
+用户可以使用
+\fIgroup\fR
+和
+\fIshadow\fR
+参数选择其他文件\&.
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的下列配置变量会改变本工具的行为：
+.PP
+\fBMAX_MEMBERS_PER_GROUP\fR (number)
+.RS 4
+每个组条目中成员的最大数量\&.
+达到该上限时，
+将在
+/etc/group
+中开始一个新的组条目（行），
+它具有相同的名称、口令和 GID\&.
+.sp
+默认值为 0，
+表示一个组中的成员数量不受限制\&.
+.sp
+此特性（分割组）可用来限制组文件中行的长度\&.
+这对于确保 NIS 组的行不超过 1024 个字符很有用\&.
+.sp
+如果需要强制实施这样的限制，可以使用 25\&.
+.sp
+注意：并非所有工具（即使是 Shadow 工具集）
+都支持分割组\&.
+除非确实需要，否则不要使用该变量\&.
+.RE
+.SH "文件"
+.PP
+/etc/group
+.RS 4
+组帐号信息\&.
+.RE
+.PP
+/etc/gshadow
+.RS 4
+安全的组帐号信息\&.
+.RE
+.PP
+/etc/passwd
+.RS 4
+用户帐号信息\&.
+.RE
+.SH "退出值"
+.PP
+\fBgrpck\fR
+命令以下列值退出：
+.PP
+\fI0\fR
+.RS 4
+成功
+.RE
+.PP
+\fI1\fR
+.RS 4
+命令语法无效
+.RE
+.PP
+\fI2\fR
+.RS 4
+一个或多个错误的组条目
+.RE
+.PP
+\fI3\fR
+.RS 4
+无法打开组文件
+.RE
+.PP
+\fI4\fR
+.RS 4
+无法锁定组文件
+.RE
+.PP
+\fI5\fR
+.RS 4
+无法更新组文件
+.RE
+.SH "相关命令"
+.PP
+\fBgroup\fR(5),
+\fBgroupmod\fR(8),
+\fBgshadow\fR(5),
+\fBpasswd\fR(5),
+\fBpwck\fR(8),
+\fBshadow\fR(5)\&.
