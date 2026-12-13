@@ -1,0 +1,1271 @@
+.ll 140
+.TH "LSFD" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+'\" t
+.\"     Title: lsfd
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+lsfd \- 列出文件描述符
+.SH "概述"
+.sp
+\fBlsfd\fP [选项]
+.SH "描述"
+.sp
+\fBlsfd\fP 旨在成为 Linux 系统上 \fBlsof\fP(8) 的现代替代品。
+与 \fBlsof\fP 不同，\fBlsfd\fP 专门针对 Linux 内核；
+它以更简洁的代码支持命名空间等 Linux 特有功能。
+\fBlsfd\fP 并非 \fBlsof\fP 的直接替代品，
+两者的命令行接口和输出格式都不相同。
+.sp
+默认输出随时可能发生变化。因此只要可能，
+就应当避免在脚本中使用默认输出。
+在需要稳定输出的环境中，请始终使用
+\fB\-\-output\fP \fIcolumns\-list\fP 显式定义期望的列。
+.sp
+\fBlsfd\fP 使用 Libsmartcols 进行输出格式化与过滤。
+关于自定义输出格式，请参见 \fB\-\-output\fP 选项的说明；
+关于过滤，请参见 \fB\-\-filter\fP 选项。
+使用 \fBlsfd \-\-list\-columns\fP 可获取所有可用列的列表。
+.SH "选项"
+.sp
+\fB\-l\fP, \fB\-\-threads\fP
+.RS 4
+以线程级别列出。
+.RE
+.sp
+\fB\-J\fP, \fB\-\-json\fP
+.RS 4
+使用 JSON 输出格式。
+.RE
+.sp
+\fB\-n\fP, \fB\-\-noheadings\fP
+.RS 4
+不打印标题行。
+.RE
+.sp
+\fB\-o\fP, \fB\-\-output\fP \fIlist\fP
+.RS 4
+指定要打印的输出列。可用列的详细信息请参见
+\fB输出列\fP 一节。
+.sp
+若 \fIlist\fP 以 +\fIlist\fP 的格式给出
+（例如 \fBlsfd \-o +DELETED\fP），则默认列列表将被扩展。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-raw\fP
+.RS 4
+使用原始输出格式。
+.RE
+.sp
+\fB\-\-notruncate\fP
+.RS 4
+不截断各列中的文本。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-pid\fP \fIpids\fP
+.RS 4
+仅收集指定进程的信息。
+\fIpids\fP 是一个 pid 列表，可用逗号或空白字符作为分隔符。
+该选项可与 \fBpidof\fP(1) 配合使用。参见 \fB过滤示例\fP。
+.sp
+\fB\-Q\fP 选项若使用包含 PID 的表达式（例如 \-Q (PID == 1)），
+与 \fB\-p\fP 选项（例如 \-p 1）可能产生相同的输出，
+但使用 \fB\-p\fP 选项效率要高得多，
+因为 \fB\-p\fP 选项在处理流程中更早的阶段就起作用，
+而 \fB\-Q\fP 选项则不是。
+.RE
+.sp
+\fB\-i\fP[4|6], \fB\-\-inet\fP[=4|=6]
+.RS 4
+仅列出 IPv4 套接字和/或 IPv6 套接字。
+.RE
+.sp
+\fB\-Q\fP, \fB\-\-filter\fP \fIexpr\fP
+.RS 4
+仅打印与 \fIexpr\fP 所表示条件匹配的文件。
+另请参见 \fBscols\-filter\fP(5) 和 \fB过滤示例\fP。
+.RE
+.sp
+\fB\-C\fP, \fB\-\-counter\fP \fIlabel\fP:\fIfilter_expr\fP
+.RS 4
+定义用于 \fB\-\-summary\fP 输出的自定义计数器。
+\fBlsfd\fP 会创建一个名为 \fIlabel\fP 的计数器。
+在收集信息期间，\fBlsfd\fP 统计与 \fIfilter_expr\fP 匹配的文件，
+并把统计到的数量存入名为 \fIlabel\fP 的计数器。
+\fBlsfd\fP 会先应用由 \fB\-\-filter\fP 选项定义的过滤器，
+再进行计数；被过滤器排除的文件不会被计入。
+.sp
+关于 \fIfilter_expr\fP，请参见 \fBscols\-filter\fP(5)。
+\fIlabel\fP 不应包含 \f(CR{\fP 或 \f(CR:\fP。
+可以多次指定该选项以定义多个计数器。
+.sp
+另请参见 \fB计数器示例\fP。
+.RE
+.sp
+\fB\-\-summary\fP[\fB=\fP\fIwhen\fP]
+.RS 4
+该选项控制摘要行的输出。可选参数 \fIwhen\fP
+可以是 \fBonly\fP、\fBappend\fP 或 \fBnever\fP。
+若省略 \fIwhen\fP 参数，则默认为 \fBonly\fP。
+.sp
+摘要报告各项计数器。计数器由一个标签和一个整数值组成。
+\fB\-\-counter\fP 是用于定义计数器的选项。
+如果用户没有定义任何计数器，
+\fBlsfd\fP 就使用预定义的内置计数器（默认计数器）
+的定义来生成摘要输出。
+.sp
+注意：同时使用 \fB\-\-summary\fP 和 \fB\-\-json\fP
+可能导致输出损坏。只有把 \fB\-\-summary\fP=\fBonly\fP
+与 \fB\-\-json\fP 结合使用才是有效的。
+.RE
+.sp
+\fB\-\-debug\-filter\fP
+.RS 4
+转储过滤器的内部数据结构并退出。
+这仅对 \fBlsfd\fP 的开发者有用。
+.RE
+.sp
+\fB\-\-dump\-counters\fP
+.RS 4
+转储 \fB\-\-summary\fP 输出中所用计数器的定义。
+.RE
+.sp
+\fB\-\-hyperlink\fP[=\fImode\fP]
+.RS 4
+将路径打印为终端超链接。\fImode\fP 可设为 "always"、"never" 或 "auto"。
+可选参数 \fIwhen\fP 可设为 "auto"、"never" 或 "always"。
+若省略 \fIwhen\fP 参数，则默认为 "auto"。
+"auto" 设置表示只有在输出到终端时才会使用超链接。
+.RE
+.sp
+\fB\-H\fP, \fB\-\-list\-columns\fP
+.RS 4
+列出可在 \fB\-\-output\fP 选项中指定的可用列。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "输出列"
+.sp
+每一列都有一种类型。类型用 < 和 > 括起来。
+.sp
+注意：各列的名称和类型目前尚不稳定，
+在将来的版本中可能会发生更改。
+.sp
+AINODECLASS <\f(CRstring\fP>
+.RS 4
+匿名 inode 的类别。
+.RE
+.sp
+ASSOC <\f(CRstring\fP>
+.RS 4
+文件与进程之间的关联。
+.RE
+.sp
+BLKDRV <\f(CRstring\fP>
+.RS 4
+由 \f(CR/proc/devices\fP 解析出的块设备驱动程序名。
+.RE
+.sp
+BPF\-MAP.ID <\f(CRnumber\fP>
+.RS 4
+Bpf map ID。
+.RE
+.sp
+BPF\-MAP.TYPE <\f(CRstring\fP>
+.RS 4
+解码后的 bpf map 类型名称。
+.RE
+.sp
+BPF\-MAP.TYPE.RAW <\f(CRnumber\fP>
+.RS 4
+Bpf map 类型（原始值）。
+.RE
+.sp
+BPF.NAME <\f(CRstring\fP>
+.RS 4
+Bpf 对象名称。
+.RE
+.sp
+BPF\-PROG.ID <\f(CRnumber\fP>
+.RS 4
+Bpf 程序 ID。
+.RE
+.sp
+BPF\-PROG.TAG <\f(CRstring\fP>
+.RS 4
+Bpf 程序 TAG。
+.RE
+.sp
+BPF\-PROG.TYPE <\f(CRstring\fP>
+.RS 4
+解码后的 bpf 程序类型名称。
+.RE
+.sp
+BPF\-PROG.TYPE.RAW <\f(CRnumber\fP>
+.RS 4
+Bpf 程序类型（原始值）。
+.RE
+.sp
+CHRDRV <\f(CRstring\fP>
+.RS 4
+由 \f(CR/proc/devices\fP 解析出的字符设备驱动程序名。
+.RE
+.sp
+COMMAND <\f(CRstring\fP>
+.RS 4
+打开该文件的进程的命令。
+.RE
+.sp
+DELETED <\f(CRboolean\fP>
+.RS 4
+能否从文件系统中访问到该文件。
+.RE
+.sp
+DEV <\f(CRstring\fP>
+.RS 4
+包含该文件的设备 ID。
+.RE
+.sp
+DEVTYPE <\f(CRstring\fP>
+.RS 4
+设备类型（\f(CRblk\fP、\f(CRchar\fP 或 \f(CRnodev\fP）。
+.RE
+.sp
+ENDPOINTS <\f(CRstring\fP>
+.RS 4
+与该 fd 通信的 IPC 端点信息。
+.sp
+\fBlsfd\fP 只收集 \fBlsfd\fP 所扫描进程中的端点；
+如果用 \fB\-p\fP 选项限制了进程范围，
+\fBlsfd\fP 可能会遗漏某些端点。
+.sp
+该列的格式取决于与该 fd 关联的对象：
+.sp
+FIFO 类型、mqueue 类型、ptmx 和 pts 来源
+.RS 4
+\fIPID\fP,\fICOMMAND\fP,\fIASSOC\fP[\-r][\-w]
+.sp
+末尾的字符（[\-r][\-w]）表示端点的读和/或写模式。
+.RE
+.sp
+eventfd 类型
+.RS 4
+\fIPID\fP,\fICOMMAND\fP,\fIASSOC\fP
+.RE
+.sp
+UNIX\-STREAM
+.RS 4
+\fIPID\fP,\fICOMMAND\fP,\fIASSOC\fP[\-r?][\-w?]
+.sp
+关于末尾的字符（[\-r?][\-w?]），
+请参见 \fISOCK.SHUTDOWN\fP 的说明。
+.RE
+.RE
+.sp
+EVENTFD.ID <\f(CRnumber\fP>
+.RS 4
+Eventfd ID。
+.RE
+.sp
+EVENTPOLL.TFDS <\f(CRstring\fP>
+.RS 4
+eventpoll 文件所监视的文件描述符。
+.RE
+.sp
+FD <\f(CRnumber\fP>
+.RS 4
+该文件的文件描述符。
+.RE
+.sp
+FLAGS <\f(CRstring\fP>
+.RS 4
+打开该文件时指定的标志。
+.RE
+.sp
+FUID <\f(CRnumber\fP>
+.RS 4
+该文件所有者的用户 ID 号。
+.RE
+.sp
+INET.LADDR <\f(CRstring\fP>
+.RS 4
+本地 IP 地址。
+.RE
+.sp
+INET.RADDR <\f(CRstring\fP>
+.RS 4
+远端 IP 地址。
+.RE
+.sp
+INET6.LADDR <\f(CRstring\fP>
+.RS 4
+本地 IP6 地址。
+.RE
+.sp
+INET6.RADDR <\f(CRstring\fP>
+.RS 4
+远端 IP6 地址。
+.RE
+.sp
+INODE <\f(CRnumber\fP>
+.RS 4
+inode 号。
+.RE
+.sp
+INOTIFY.INODES <\f(CRstring\fP>
+.RS 4
+INOTIFY.INODES.RAW 的整理版本。
+元素的格式为
+\fIinode\-number\fP,\fIsource\-of\-inode\fP。
+.RE
+.sp
+INOTIFY.INODES.RAW <\f(CRstring\fP>
+.RS 4
+被监视的 inode 列表。元素的格式为
+\fIinode\-number\fP\f(CR,\fP\fIdevice\-major\fP\f(CR:\fP\fIdevice\-minor\fP。
+.RE
+.sp
+KNAME <\f(CRstring\fP>
+.RS 4
+从 \f(CR/proc/\fP\fIpid\fP\f(CR/fd/\fP\fIfd\fP 或
+\f(CR/proc/\fP\fIpid\fP\f(CR/map_files/\fP\fIregion\fP
+中提取的原始文件名。
+.RE
+.sp
+KTHREAD <\f(CRboolean\fP>
+.RS 4
+该进程是否为内核线程。
+.RE
+.sp
+MAJ:MIN <\f(CRstring\fP>
+.RS 4
+特殊文件的设备 ID，或包含该文件的设备 ID。
+.RE
+.sp
+MAPLEN <\f(CRnumber\fP>
+.RS 4
+文件映射的长度（以页为单位）。
+.RE
+.sp
+MISCDEV <\f(CRstring\fP>
+.RS 4
+由 \f(CR/proc/misc\fP 解析出的 misc 字符设备名称。
+.RE
+.sp
+MNTID <\f(CRnumber\fP>
+.RS 4
+挂载 ID。
+.RE
+.sp
+MODE <\f(CRstring\fP>
+.RS 4
+访问模式（rwx）。
+.RE
+.sp
+NAME <\f(CRstring\fP>
+.RS 4
+KNAME 的整理版本。它与 KNAME 基本相同。
+.sp
+有些文件具有特殊的格式和信息来源：
+.sp
+AF_VSOCK
+.RS 4
+state=\fISOCK.STATE\fP type=\fISOCK.TYPE\fP laddr=\fIVSOCK.LADDR\fP[ raddr=\fIVSOCK.RADDR\fP]
+.sp
+监听套接字不显示 \f(CRraddr\fP。
+.RE
+.sp
+bpf\-map
+.RS 4
+id=\fIBPF\-MAP.ID\fP type=\fIBPF\-MAP.TYPE\fP[ name=\fIBPF.NAME\fP]
+.RE
+.sp
+bpf\-prog
+.RS 4
+id=\fIBPF\-PROG.ID\fP type=\fIBPF\-PROG.TYPE\fP tag= \fIBPF\-PROG.TAG\fP [ name=\fIBPF.NAME\fP]
+.RE
+.sp
+eventpoll
+.RS 4
+tfds=\fIEVENTPOLL.TFDS\fP
+.RE
+.sp
+eventfd
+.RS 4
+id=\fIEVENTFD.ID\fP
+.RE
+.sp
+inotify
+.RS 4
+inodes=\fIINOTIFY.INODES\fP
+.RE
+.sp
+misc:tun
+.RS 4
+iface=\fITUN.IFACE\fP
+.RE
+.sp
+NETLINK
+.RS 4
+protocol=\fINETLINK.PROTOCOL\fP[ lport=\fINETLINK.LPORT\fP[ group=\fINETLINK.GROUPS\fP]]
+.RE
+.sp
+PACKET
+.RS 4
+type=\fISOCK.TYPE\fP[ protocol=\fIPACKET.PROTOCOL\fP][ iface=\fIPACKET.IFACE\fP]
+.RE
+.sp
+pidfd
+.RS 4
+pid=\fITARGET\-PID\fP comm=\fITARGET\-COMMAND\fP nspid=\fITARGET\-NSPIDS\fP
+.sp
+\fBlsfd\fP 从 \f(CR/proc/\fP\fIpid\fP\f(CR/fdinfo/\fP\fIfd\fP
+中提取 \fITARGET\-PID\fP 和 \fITARGET\-NSPIDS\fP。
+.RE
+.sp
+PING
+.RS 4
+state=\fISOCK.STATE\fP[ id=\fIPING.ID\fP][ laddr=\fIINET.LADDR\fP [ raddr=\fIINET.RADDR\fP]]
+.RE
+.sp
+PINGv6
+.RS 4
+state=\fISOCK.STATE\fP[ id=\fIPING.ID\fP][ laddr=\fIINET6.LADDR\fP [ raddr=\fIINET6.RADDR\fP]]
+.RE
+.sp
+ptmx
+.RS 4
+tty\-index=\fIPTMX.TTY\-INDEX\fP
+.sp
+\fBlsfd\fP 从 \f(CR/proc/\fP\fIpid\fP\f(CR/fdinfo/\fP\fIfd\fP
+中提取 \fIPTMX.TTY\-INDEX\fP。
+.RE
+.sp
+RAW
+.RS 4
+state=\fISOCK.STATE\fP[ protocol=\fIRAW.PROTOCOL\fP [ laddr=\fIINET.LADDR\fP [ raddr=\fIINET.RADDR\fP]]]
+.RE
+.sp
+RAWv6
+.RS 4
+state=\fISOCK.STATE\fP[ protocol=\fIRAW.PROTOCOL\fP [ laddr=\fIINET6.LADDR\fP [ raddr=\fIINET6.RADDR\fP]]]
+.RE
+.sp
+signalfd
+.RS 4
+mask=\fISIGNALFD.MASK\fP
+.RE
+.sp
+TCP, TCPv6
+.RS 4
+state=\fISOCK.STATE\fP[ laddr=\fITCP.LADDR\fP [ raddr=\fITCP.RADDR\fP]]
+.RE
+.sp
+timerfd
+.RS 4
+clockid=\fITIMERFD.CLOCKID\fP[ remaining=\fITIMERFD.REMAINING\fP [ interval=\fITIMERFD.INTERVAL\fP]]
+.RE
+.sp
+UDP, UDPv6
+.RS 4
+state=\fISOCK.STATE\fP[ laddr=\fIUDP.LADDR\fP [ raddr=\fIUDP.RADDR\fP]]
+.sp
+若 \fIUDP.RADDR\fP 为 \f(CR0.0.0.0\fP 且 \fIUDP.RPORT\fP 为 0，
+\fBlsfd\fP 会隐藏 \f(CRraddr=\fP。
+.RE
+.sp
+UDP\-LITE, UDPLITEv6
+.RS 4
+state=\fISOCK.STATE\fP[ laddr=\fIUDPLITE.LADDR\fP [ raddr=\fIUDPLITE.RADDR\fP]]
+.RE
+.sp
+UNIX\-STREAM
+.RS 4
+state=\fISOCK.STATE\fP[ path=\fIUNIX.PATH\fP]
+.RE
+.sp
+UNIX
+.RS 4
+state=\fISOCK.STATE\fP[ path=\fIUNIX.PATH\fP] type=\fISOCK.TYPE\fP
+.RE
+.RE
+.RS 3
+.ll -.6i
+.sp
+注意，本列中会去掉 \f(CR(deleted)\fP 标记。
+要了解能否从文件系统访问该文件，
+请参见 \fIKNAME\fP、\fIDELETED\fP 或 \fIXMODE\fP。
+.br
+.RE
+.ll
+.sp
+NETLINK.GROUPS <\f(CRnumber\fP>
+.RS 4
+Netlink 多播组。
+.RE
+.sp
+NETLINK.LPORT <\f(CRnumber\fP>
+.RS 4
+Netlink 本地端口 ID。
+.RE
+.sp
+NETLINK.PROTOCOL <\f(CRstring\fP>
+.RS 4
+Netlink 协议。
+.RE
+.sp
+NLINK <\f(CRnumber\fP>
+.RS 4
+链接计数。
+.RE
+.sp
+NS.NAME <\f(CRstring\fP>
+.RS 4
+与该文件关联的命名空间名称（\fINS.TYPE\fP:[\fIINODE\fP]）。
+.RE
+.sp
+NS.TYPE <\f(CRstring\fP>
+.RS 4
+与该文件关联的命名空间类型。
+类型可以是 \f(CRmnt\fP、\f(CRcgroup\fP、\f(CRuts\fP、\f(CRipc\fP、
+\f(CRuser\fP、\f(CRpid\fP、\f(CRnet\fP、\f(CRtime\fP 或 \f(CRunknown\fP。
+.RE
+.sp
+OWNER <\f(CRstring\fP>
+.RS 4
+该文件的所有者。
+.RE
+.sp
+PACKET.IFACE <\f(CRstring\fP>
+.RS 4
+与该 packet 套接字关联的接口名称。
+.RE
+.sp
+PACKET.PROTOCOL <\f(CRstring\fP>
+.RS 4
+与该 packet 套接字关联的二层协议。
+.RE
+.sp
+PARTITION <\f(CRstring\fP>
+.RS 4
+由 \f(CR/proc/partition\fP 解析出的块设备名称。
+.RE
+.sp
+PID <\f(CRnumber\fP>
+.RS 4
+打开该文件的进程的 PID。
+.RE
+.sp
+PIDFD.COMM <\f(CRstring\fP>
+.RS 4
+pidfd 所针对的进程的命令。
+.RE
+.sp
+PIDFD.NSPID <\f(CRstring\fP>
+.RS 4
+pidfd 的 \f(CR/proc/\fP\fIpid\fP\f(CR/fdinfo/\fP\fIfd\fP 中 NSpid 字段的值。
+.sp
+引自 Linux 源码树中的 kernel/fork.c：
+.RS 3
+.ll -.6i
+.sp
+如果支持 pid 命名空间，那么该函数还会打印
+所给 pidfd 所指代的进程在从当前实例所在的 pid 命名空间
+开始的所有后代 pid 命名空间中的 pid，
+也就是说 Pid 字段与 NSpid 字段的第一项是相同的。
+.sp
+注意，这与 /proc/<pid>/status 中的 Pid 和 NSpid 字段不同，
+在后者中 Pid 和 NSpid 始终相对于 procfs 实例所在的 pid 命名空间显示。
+.br
+.RE
+.ll
+.RE
+.sp
+PIDFD.PID <\f(CRnumber\fP>
+.RS 4
+pidfd 所针对的进程的 PID。
+.RE
+.sp
+PING.ID <`number`>
+.RS 4
+PING 套接字上使用的 ICMP echo request ID。
+.RE
+.sp
+POS <\f(CRnumber\fP>
+.RS 4
+文件位置。
+.RE
+.sp
+RAW.PROTOCOL <\f(CRnumber\fP>
+.RS 4
+raw 套接字的协议号。
+.RE
+.sp
+RDEV <\f(CRstring\fP>
+.RS 4
+设备 ID（如果是特殊文件）。
+.RE
+.sp
+SIGNALFD.MASK <\f(CRstring\fP>
+.RS 4
+被屏蔽的信号。
+.RE
+.sp
+SIZE <\f(CRnumber\fP>
+.RS 4
+文件大小。
+.RE
+.sp
+SOCK.LISTENING <\f(CRboolean\fP>
+.RS 4
+监听套接字。
+.RE
+.sp
+SOCK.NETS <\f(CRnumber\fP>
+.RS 4
+标识该套接字所属网络命名空间的 inode。
+.RE
+.sp
+SOCK.PROTONAME <\f(CRstring\fP>
+.RS 4
+协议名称。
+.RE
+.sp
+SOCK.SHUTDOWN <\f(CRstring\fP>
+.RS 4
+套接字的关闭状态。
+.sp
+[\-r?]
+.RS 4
+若第一个字符是 \fIr\fP，则允许接收。
+若是 \fI\-\fP，则禁止接收。
+若是 \fI?\fP，则状态未知。
+.RE
+.sp
+[\-w?]
+.RS 4
+若第二个字符是 \fIw\fP，则允许发送。
+若是 \fI\-\fP，则禁止发送。
+若是 \fI?\fP，则状态未知。
+.RE
+.RE
+.sp
+SOCK.STATE <\f(CRstring\fP>
+.RS 4
+套接字的状态。
+.RE
+.sp
+SOCK.TYPE <\f(CRstring\fP>
+.RS 4
+套接字的类型。这里的“类型”指的是
+socket 系统调用的第二个参数：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+stream
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+dgram
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+raw
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+rdm
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+seqpacket
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+dccp
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+packet
+.RE
+.RE
+.sp
+SOURCE <\f(CRstring\fP>
+.RS 4
+包含该文件的文件系统、分区或设备。
+对于 \fITYPE\fP 列为 ERROR 的关联项，
+\fBlsfd\fP 会用 \fIsyscall\fP:_errno_ 填充该列。
+.RE
+.sp
+STTYPE <\f(CRstring\fP>
+.RS 4
+由 \fBstat\fP(2) 返回的原始文件类型：
+BLK、CHR、DIR、FIFO、LINK、REG、SOCK 或 UNKN。
+.RE
+.sp
+TCP.LADDR <\f(CRstring\fP>
+.RS 4
+本地三层（\fIINET.LADDR\fP 或 \fIINET6.LADDR\fP）地址和本地 TCP 端口。
+.RE
+.sp
+TCP.LPORT <\f(CRnumber\fP>
+.RS 4
+本地 TCP 端口。
+.RE
+.sp
+TCP.RADDR <\f(CRstring\fP>
+.RS 4
+远端三层（\fIINET.RADDR\fP 或 \fIINET6.RADDR\fP）地址和远端 TCP 端口。
+.RE
+.sp
+TCP.RPORT <\f(CRnumber\fP>
+.RS 4
+远端 TCP 端口。
+.RE
+.sp
+TID <\f(CRnumber\fP>
+.RS 4
+打开该文件的进程的线程 ID。
+.RE
+.sp
+TIMERFD.CLOCKID <\f(CRstring\fP>
+.RS 4
+时钟 ID。
+.RE
+.sp
+TIMERFD.INTERVAL <\f(CRnumber\fP>
+.RS 4
+时间间隔。
+.RE
+.sp
+TIMERFD.REMAINING <\f(CRnumber\fP>
+.RS 4
+剩余时间。
+.RE
+.sp
+PTMX.TTY\-INDEX <\f(CRnumber\fP>
+.RS 4
+对端的 TTY 索引。
+.RE
+.sp
+TUN.IFACE <\f(CRstring\fP>
+.RS 4
+tun 设备背后的网络接口。
+.RE
+.sp
+TYPE <\f(CRstring\fP>
+.RS 4
+\fISTTYPE\fP 的整理版本。与 \fISTTYPE\fP 相同，但有若干例外。
+对于 \fISOCK\fP，打印 \fISOCK.PROTONAME\fP 的值。
+对于 \fIUNKN\fP，若 \fISOURCE\fP 为 \f(CRanon_inodefs\fP，
+则打印 \fIAINODECLASS\fP 的值。
+.sp
+若 \fBlsfd\fP 在调用系统调用以获取目标
+文件描述符的信息时出错，\fBlsfd\fP 会把该列填为 ERROR。
+.RE
+.sp
+UDP.LADDR <\f(CRstring\fP>
+.RS 4
+本地 IP 地址和本地 UDP 端口。
+.RE
+.sp
+UDP.LPORT <\f(CRnumber\fP>
+.RS 4
+本地 UDP 端口。
+.RE
+.sp
+UDP.RADDR <\f(CRstring\fP>
+.RS 4
+远端 IP 地址和远端 UDP 端口。
+.RE
+.sp
+UDP.RPORT <\f(CRnumber\fP>
+.RS 4
+远端 UDP 端口。
+.RE
+.sp
+UDPLITE.LADDR <\f(CRstring\fP>
+.RS 4
+本地 IP 地址和本地 UDPLite 端口。
+.RE
+.sp
+UDPLITE.LPORT <\f(CRnumber\fP>
+.RS 4
+本地 UDP 端口。
+.RE
+.sp
+UDPLITE.RADDR <\f(CRstring\fP>
+.RS 4
+远端 IP 地址和远端 UDPLite 端口。
+.RE
+.sp
+UDPLITE.RPORT <\f(CRnumber\fP>
+.RS 4
+远端 UDP 端口。
+.RE
+.sp
+UID <\f(CRnumber\fP>
+.RS 4
+用户 ID 号。
+.RE
+.sp
+UNIX.PATH <\f(CRstring\fP>
+.RS 4
+UNIX 域套接字的文件系统路径名。
+.RE
+.sp
+USER <\f(CRstring\fP>
+.RS 4
+该进程的用户。
+.RE
+.sp
+VSOCK.LADDR <\f(CRstring\fP>, VSOCK.RADDR <\f(CRstring\fP>
+.RS 4
+本地 VSOCK 地址。元素的格式为
+\fIVSOCK.LCID\fP\f(CR:\fP\fIVSOCK.LPORT\fP。
+.sp
+已知的 CID 将被解码：\(lq*\(rq、\(lqhypervisor\(rq、
+\(lqlocal\(rq 或 \(lqhost\(rq。
+已知的端口将被解码：\(lq*\(rq。
+.RE
+.sp
+VSOCK.LCID <\f(CRnumber\fP>, VSOCK.RCID <\f(CRnumber\fP>
+.RS 4
+本地和远端 VSOCK 上下文标识符。
+.RE
+.sp
+VSOCK.LPORT <\f(CRnumber\fP>, VSOCK.RPORT <\f(CRnumber\fP>
+.RS 4
+本地和远端 VSOCK 端口。
+.RE
+.sp
+XMODE <\f(CRstring\fP>
+.RS 4
+\fIMODE\fP 的扩展版本。该列可能会增长；
+当 \fBlsfd\fP 支持新的文件描述符状态和/或内存映射状态时，
+可能会向 \fIXMODE\fP 追加新的字母。
+.sp
+[\-r]
+.RS 4
+以只读方式打开或映射。这也会出现在 \fIMODE\fP 中。
+.RE
+.sp
+[\-w]
+.RS 4
+以写方式打开或映射。这也会出现在 \fIMODE\fP 中。
+.RE
+.sp
+[\-x]
+.RS 4
+映射为可执行代码。这也会出现在 \fIMODE\fP 中。
+.RE
+.sp
+[\-D]
+.RS 4
+已从文件系统中删除。另请参见 \fIDELETED\fP。
+.RE
+.sp
+[\-Ll]
+.RS 4
+已加锁或已加租约。\fIl\fP 表示读锁、共享锁或读租约。
+\fIL\fP 表示写锁、排他锁或写租约。
+若文件描述符同时持有读/共享锁与写/排他锁或租约，
+则使用 \fIL\fP 作为标志。
+.RE
+.sp
+[\-m]
+.RS 4
+已多路复用。若该文件描述符被 eventpoll 文件
+或经典的多路复用系统调用（select、pselect、poll 和 ppoll）
+所监视，则设置此标志位。
+注意，如果对经典系统调用的一次调用被中断，
+\fBlsfd\fP 可能无法为该次调用所监视的文件描述符标记 \fIm\fP。
+参见 \fBrestart_syscall\fP(2)。
+.RE
+.RE
+.SH "过滤示例"
+.sp
+\fBlsfd\fP 只有少数几个用于过滤的选项。在多数情况下，
+你所需要了解的是 \fB\-Q\fP（或 \fB\-\-filter\fP）选项。
+把它与 \fB\-o\fP（或 \fB\-\-output\fP）选项结合使用，
+就可以按需自定义输出。
+.sp
+列出与 PID 1 和 PID 2 进程相关联的文件：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(Aq(PID == 1) or (PID == 2)\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+用另一种方式做同样的事：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(Aq(PID == 1) || (PID == 2)\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+用更高效的方式做同样的事：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-\-pid 1,2
+.fam
+.fi
+.if n .RE
+.sp
+也可以用空白字符代替逗号：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-\-pid \*(Aq1 2\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+利用 \fBpidof\fP(1) 列出与 "firefox" 相关联的文件：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-\-pid "$(pidof firefox)"
+.fam
+.fi
+.if n .RE
+.sp
+列出 PID 1 进程打开的第 1 个文件描述符：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(Aq(PID == 1) and (FD == 1)\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+用另一种方式做同样的事：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(Aq(PID == 1) && (FD == 1)\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出所有正在运行的可执行文件：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(AqASSOC == "exe"\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+用另一种方式做同样的事：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(AqASSOC eq "exe"\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+做同样的事，但只打印文件名：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-o NAME \-Q \*(AqASSOC eq "exe"\*(Aq | sort \-u
+.fam
+.fi
+.if n .RE
+.sp
+列出与进程相关联的已删除文件：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(AqDELETED\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出非普通文件：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(AqTYPE != "REG"\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出块设备：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(AqDEVTYPE == "blk"\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+使用 TYPE 列做同样的事：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(AqTYPE == "BLK"\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出名称中包含 "dconf" 目录的文件：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(AqNAME =~ ".\(rs*/dconf/.*"\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出在 QEMU 虚拟机中打开的文件：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(Aq(COMMAND =~ ".\(rs*qemu.*") and (FD >= 0)\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出在 0.5 秒内到期的 timerfd 文件：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-Q \*(Aq(TIMERFD.remaining < 0.5) and (TIMERFD.remaining > 0.0)\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出通过 unix 流式套接字通信的进程：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd  \-Q \*(AqTYPE == "UNIX\-STREAM" && UNIX.PATH =~ ".+"\*(Aq \-oUNIX.PATH,PID,COMMAND,FD,SOCK.STATE,ENDPOINTS
+.fam
+.fi
+.if n .RE
+.sp
+列出通过指定 unix 流式套接字通信的进程：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd  \-Q \*(AqTYPE == "UNIX\-STREAM" && UNIX.PATH == "@/tmp/.X11\-unix/X0"\*(Aq \-oUNIX.PATH,PID,COMMAND,FD,SOCK.STATE,ENDPOINTS
+.fam
+.fi
+.if n .RE
+.SH "计数器示例"
+.sp
+报告 netlink 套接字描述符和 unix 套接字描述符的数量：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-\-summary=only \(rs
+        \-C \*(Aqnetlink sockets\*(Aq:\*(Aq(NAME =~ "NETLINK:.*")\*(Aq \(rs
+        \-C \*(Aqunix sockets\*(Aq:\*(Aq(NAME =~ "UNIX:.*")\*(Aq
+VALUE COUNTER
+   57 netlink sockets
+ 1552 unix sockets
+.fam
+.fi
+.if n .RE
+.sp
+做同样的事，但以 JSON 格式打印：
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# lsfd \-\-summary=only \-\-json \(rs
+        \-C \*(Aqnetlink sockets\*(Aq:\*(Aq(NAME =~ "NETLINK:.*")\*(Aq \(rs
+        \-C \*(Aqunix sockets\*(Aq:\*(Aq(NAME =~ "UNIX:.*")\*(Aq
+{
+   "lsfd\-summary": [
+      {
+         "value": 15,
+         "counter": "netlink sockets"
+      },{
+         "value": 798,
+         "counter": "unix sockets"
+      }
+   ]
+}
+.fam
+.fi
+.if n .RE
+.SH "历史"
+.sp
+\fBlsfd\fP 命令自 v2.38 起是 util\-linux 软件包的一部分。
+.SH "作者"
+.sp
+.MTO "yamato\(atredhat.com" "Masatake YAMATO" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+\fBbpftool\fP(8),
+\fBbps\fP(8),
+\fBlslocks\fP(8),
+\fBlsof\fP(8),
+\fBpidof\fP(1),
+\fBproc\fP(5),
+\fBscols\-filter\fP(5),
+\fBsocket\fP(2),
+\fBss\fP(8),
+\fBstat\fP(2),
+\fBvsock\fP(7)
+.SH "报告缺陷"
+.sp
+要报告缺陷，请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "."
+.SH "获取方式"
+.sp
+\fBlsfd\fP 命令是 util\-linux 软件包的一部分，
+可以从以下地址下载：\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
