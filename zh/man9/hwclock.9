@@ -1,0 +1,880 @@
+.ll 140
+.TH "HWCLOCK" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理"
+'\" t
+.\"     Title: hwclock
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+hwclock \- 时间时钟管理工具
+.SH "概述"
+.sp
+\fBhwclock\fP [\fIfunction\fP] [\fIoption\fP...]
+.SH "描述"
+.sp
+\fBhwclock\fP 是管理各类时间时钟的管理工具。它可以：显示硬件时钟的
+时间；把硬件时钟设置为指定的时间；根据系统时钟设置硬件时钟；根据
+硬件时钟设置系统时钟；补偿硬件时钟的漂移；校正系统时钟的时间比例
+（timescale）；设置内核的时区、NTP 时间比例和 epoch（仅 Alpha 机型）；
+以及根据漂移速率预测未来的硬件时钟值。
+.sp
+自 v2.26 起，\fB\-\-hctosys\fP 功能和 \fB\-\-directisa\fP 选项发生了
+重要变更，并新增了 \fB\-\-update\-drift\fP 选项。参见下文各自的说明。
+.SH "函数"
+.sp
+以下功能互斥，一次只能指定其中一个。如果一个都不指定，默认为
+\fB\-\-show\fP。
+.sp
+\fB\-a, \-\-adjust\fP
+.RS 4
+在硬件时钟上加上或减去时间，以补偿自上次设置或调整时钟以来的系统性
+漂移。参见下文 \fB调整功能\fP 一节的讨论。
+.RE
+.sp
+\fB\-\-getepoch\fP; \fB\-\-setepoch\fP
+.RS 4
+这些功能仅用于 Alpha 机器，并且只能通过 Linux 内核的 RTC 驱动使用。
+.sp
+它们用于读取和设置内核的硬件时钟 epoch 值。Epoch 指硬件时钟中
+年份值为零时所对应的公元年份数。例如，如果机器的 BIOS 把硬件时钟中的
+年份计数器设置为自 1952 年起的完整年数，那么内核的硬件时钟 epoch
+值就必须是 1952。
+.sp
+\fB\-\-setepoch\fP 功能需要配合 \fB\-\-epoch\fP 选项来指定年份。
+例如：
+.sp
+\fBhwclock \-\-setepoch \-\-epoch=1952\fP
+.sp
+RTC 驱动会尝试猜测正确的 epoch 值，因此可能并不需要设置它。
+.sp
+在 Alpha 机器上，\fBhwclock\fP 每次读取或设置硬件时钟时都会使用这个
+epoch 值。对于 ISA 机器，内核使用固定的硬件时钟 epoch 值 1900。
+.RE
+.sp
+\fB\-\-param\-get=\fP\fIparameter\fP; \fB\-\-param\-set=\fP\fIparameter\fP=\fIvalue\fP
+.RS 4
+读取和设置 RTC 的参数。例如，可用它来查询 RTC 的特性，或设置 RTC 的
+Backup Switchover Mode（备用电源切换模式）。
+.sp
+\fIparameter\fP 可以是一个数值的 RTC 参数（参见内核的
+\fIinclude/uapi/linux/rtc.h\fP），也可以是一个别名。有效别名的列表见
+\fB\-\-help\fP。\fIparameter\fP 和 \fIvalue\fP 若以 0x 开头，则按
+十六进制解释，否则按十进制解释。
+.RE
+.sp
+\fB\-\-predict\fP
+.RS 4
+根据 \fB\-\-date\fP 选项给出的时间以及 \fI/etc/adjtime\fP 中的信息，
+预测硬件时钟将来的读数。例如，在设置硬件时钟的唤醒（也称 alarm）时，
+可以用它来考虑漂移。参见 \fBrtcwake\fP(8)。
+.sp
+如果硬件时钟会被当前操作系统的 \fBhwclock\fP 命令之外的东西修改，
+例如 \*(Aq11 minute mode\*(Aq，或因双启动另一个操作系统而被修改，
+则不要使用此功能。
+.RE
+.sp
+\fB\-r\fP, \fB\-\-show\fP; \fB\-\-get\fP
+.RS 4
+读取硬件时钟，并以 \fBISO 8601\fP 格式将其时间输出到标准输出。即使
+硬件时钟保持为 UTC，显示的时间也始终是本地时间。参见
+\fB\-\-localtime\fP 选项。
+.sp
+未指定任何功能时，默认就是显示硬件时钟的时间。
+.sp
+\fB\-\-get\fP 功能还会根据 \fI/etc/adjtime\fP 中的信息，对读出的时间
+施加漂移修正。如果硬件时钟会被当前操作系统的 \fBhwclock\fP 命令之外的
+东西修改，例如 \*(Aq11 minute mode\*(Aq，或因双启动另一个操作系统而被
+修改，则不要使用此功能。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-hctosys\fP
+.RS 4
+根据硬件时钟设置系统时钟。从硬件时钟读出的时间会先经过补偿以计入
+系统性漂移，然后再用于设置系统时钟。参见下文 \fB调整功能\fP 一节的
+讨论。
+.sp
+系统时钟必须保持在 UTC 时间比例上，日期时间应用程序才能与系统配置的
+时区正确配合工作。如果硬件时钟保持为本地时间，那么从中读出的时间
+必须先转换到 UTC 时间比例，再用于设置系统时钟。\fB\-\-hctosys\fP
+功能会根据 \fI/etc/adjtime\fP 文件中的信息，或命令行参数
+\fB\-\-localtime\fP 和 \fB\-\-utc\fP 来完成这一转换。注意：这里
+不会做夏令时调整。参见下文 \fBLOCAL 与 UTC\fP 一节的讨论。
+.sp
+内核还保存着一个时区值，\fB\-\-hctosys\fP 功能会把它设置为系统所
+配置的时区。系统时区由 \fBTZ\fP 环境变量或 \fI/etc/localtime\fP 文件
+配置，其解释方式与 \fBtzset\fP(3) 相同。内核时区值中已废弃的
+\fItz_dsttime\fP 字段被置为零。（该字段过去的含义详见
+\fBsettimeofday\fP(2)。）
+.sp
+在启动脚本中使用时，若 \fB\-\-hctosys\fP 功能是开机后第一个调用
+\fBsettimeofday\fP(2) 的程序，它将通过内核变量
+\fIpersistent_clock_is_local\fP 设置 NTP 的 \*(Aq11 minute mode\*(Aq
+时间比例。如果硬件时钟的时间比例配置发生了变化，就需要重启以通知
+内核。参见下文 \fB内核自动同步硬件时钟\fP 一节的讨论。
+.sp
+这是一个适合在系统启动脚本中、在文件系统以读写方式挂载之前使用的
+功能。
+.sp
+此功能绝不应在系统运行期间使用。系统时间跳变会引起问题，例如损坏
+文件系统的时间戳。另外，如果硬件时钟已被别的东西改动过，例如
+NTP 的 \*(Aq11 minute mode\*(Aq，那么 \fB\-\-hctosys\fP 在计入漂移
+补偿后会设置错误的时间。
+.sp
+可以把 \fI/etc/adjtime\fP 中的漂移因子设为零，以禁止漂移补偿。只要
+关机时（或其他任何地方）没有把 \fB\-\-update\-drift\fP 选项与
+\fB\-\-systohc\fP 一起使用，该设置就会一直有效。另一种禁止方式是
+调用 \fB\-\-hctosys\fP 功能时使用 \fB\-\-noadjfile\fP 选项。
+第三种方式是删除 \fI/etc/adjtime\fP 文件。此时 \fBHwclock\fP 默认对
+硬件时钟使用 UTC 时间比例。如果硬件时钟走的是本地时间，就需要在
+文件中定义它。可以调用 \fBhwclock \-\-localtime \-\-adjust\fP 来完成：
+当该文件不存在时，这条命令实际上不会调整时钟，但它会创建该文件，
+配置为本地时间，并把漂移因子设为零。
+.sp
+在多操作系统双启动的情况下，可能需要禁止 \fBhwclock\fP 的漂移修正。
+如果在这个 Linux 实例停止期间，另一个操作系统改动了硬件时钟的值，
+那么再次启动这个实例时所施加的漂移修正将是错误的。
+.sp
+要使 \fBhwclock\fP 的漂移修正正确工作，必须确保在 Linux 实例未运行
+期间没有任何东西改动硬件时钟。
+.RE
+.sp
+\fB\-\-set\fP
+.RS 4
+把硬件时钟设置为 \fB\-\-date\fP 选项给出的时间，并更新
+\fI/etc/adjtime\fP 中的时间戳。若同时使用 \fB\-\-update\-drift\fP
+选项，还会（重新）计算漂移因子。如果 \fB\-\-set\fP 失败，请去掉该
+选项再试。参见下文 \fB\-\-update\-drift\fP。
+.RE
+.sp
+\fB\-\-systz\fP
+.RS 4
+这是 \fB\-\-hctosys\fP 功能的替代方案，它既不读取硬件时钟也不设置
+系统时钟，因此不会做任何漂移修正。它用于内核版本高于 2.6、且已知
+开机时内核已根据硬件时钟设置过系统时钟的系统上的启动脚本。
+.sp
+它执行下列操作，这些操作在上文 \fB\-\-hctosys\fP 功能中有详细说明：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+按需要把系统时钟的时间比例校正为 UTC。只是这一步不再通过设置系统
+时钟来完成，而是由 \fBhwclock\fP 告知内核，由内核处理该变更。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+设置内核的 NTP \*(Aq11 minute mode\*(Aq 时间比例。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+设置内核的时区。
+.RE
+.RE
+.sp
+前两项只在开机后第一次调用 \fBsettimeofday\fP(2) 时才有效。因此，
+这个选项只有在启动脚本中使用才有意义。如果硬件时钟的时间比例配置
+发生了变化，就需要重启以通知内核。
+.sp
+\fB\-w\fP, \fB\-\-systohc\fP
+.RS 4
+根据系统时钟设置硬件时钟，并更新 \fI/etc/adjtime\fP 中的时间戳。
+若同时使用 \fB\-\-update\-drift\fP 选项，还会（重新）计算漂移因子。
+如果 \fB\-\-systohc\fP 失败，请去掉该选项再试。参见下文
+\fB\-\-update\-drift\fP。
+.RE
+.sp
+\fB\-\-vl\-read\fP, \fB\-\-vl\-clear\fP
+.RS 4
+某些 RTC 设备能够监控备用电池的电压，从而让用户知道电池需要更换。
+\fB\-\-vl\-read\fP 功能读取 Voltage Low（电压过低）信息，并把结果
+解码为便于阅读的形式。\fB\-\-vl\-clear\fP 功能复位 Voltage Low
+信息，某些 RTC 设备在更换电池后需要这样做。
+.sp
+可能返回哪些信息，详见内核的 \fIinclude/uapi/linux/rtc.h\fP。请注意，
+并非所有 RTC 设备都具备这种监控能力，也并非所有驱动都支持读取该信息。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "选项"
+.sp
+\fB\-\-adjfile=\fP\fIfilename\fP
+.RS 4
+覆盖默认的 \fI/etc/adjtime\fP 文件路径。
+.RE
+.sp
+\fB\-\-date=\fP\fIdate_string\fP
+.RS 4
+此选项必须与 \fB\-\-set\fP 或 \fB\-\-predict\fP 功能一起使用，否则
+会被忽略。
+.sp
+\fBhwclock \-\-set \-\-date=\*(Aq16:45\*(Aq\fP
+.sp
+\fBhwclock \-\-predict \-\-date=\*(Aq2525\-08\-14 07:11:05\*(Aq\fP
+.sp
+参数必须是本地时间，即使硬件时钟保持为 UTC 也是如此。参见
+\fB\-\-localtime\fP 选项。因此，参数中不应包含任何时区信息。它也不应是
+诸如 "+5 minutes" 这样的相对时间，因为 \fBhwclock\fP 的精度取决于
+参数值与按下回车键时刻之间的相关性。小数秒会被静默丢弃。此选项能够
+理解多种时间和日期格式，但仍应遵守上述限制。
+.RE
+.sp
+\fB\-\-delay=\fP\fIseconds\fP
+.RS 4
+此选项可用于覆盖设置时钟时间时内部使用的延迟。对 rtc_cmos，默认值是
+0.5（500 毫秒）；其他 RTC 类型的延迟为 0。如果无法确定 RTC 类型
+（从 sysfs 获取），出于向后兼容的考虑，默认值同样为 0.5。
+.sp
+500 毫秒这一默认值是基于常用的 MC146818A 兼容（x86）硬件时钟。这种
+硬件时钟只能设置为整数秒加半秒。之所以需要整数秒，是因为没有接口
+可以设置或获取小数秒。之所以还需要额外的半秒延迟，是因为硬件时钟
+在设置新时间之后恰好 500 毫秒才更新到下一秒。遗憾的是，这种行为是
+硬件特有的，在某些情况下需要使用其他延迟。
+.RE
+.sp
+\fB\-D\fP, \fB\-\-debug\fP
+.RS 4
+等价于使用 \fB\-\-verbose\fP。\fB\-\-debug\fP 选项已被废弃，在未来的
+版本中可能被重新赋予用途或删除。
+.RE
+.sp
+\fB\-\-directisa\fP
+.RS 4
+此选项对 x86 和 x86_64 系列中兼容 ISA 的机器有意义，对其他机器则
+没有作用。此选项指示 \fBhwclock\fP 使用显式的 I/O 指令访问硬件时钟。
+不使用此选项时，\fBhwclock\fP 会使用 rtc 设备文件，并假定它由 Linux
+RTC 设备驱动驱动。自 v2.26 起，当 rtc 驱动不可用时不再自动使用
+directisa；原先的做法会造成不安全的状况，可能允许两个进程同时访问
+硬件时钟。用户态对硬件的直接访问只应用于测试、排查故障，以及在其他
+所有方法都失败时的最后手段。参见 \fB\-\-rtc\fP 选项。
+.RE
+.sp
+\fB\-\-epoch=\fP\fIyear\fP
+.RS 4
+使用 \fB\-\-setepoch\fP 功能时必须提供此选项。\fIyear\fP 的最小值
+是 1900，最大值取决于系统（\fBULONG_MAX \- 1\fP）。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-rtc=\fP\fIfilename\fP
+.RS 4
+覆盖 \fBhwclock\fP 默认的 rtc 设备文件名。否则它会按以下顺序使用找到的
+第一个设备：\fI/dev/rtc0\fP、\fI/dev/rtc\fP、\fI/dev/misc/rtc\fP。
+对于 \fBIA\-64:\fP \fI/dev/efirtc\fP \fI/dev/misc/efirtc\fP
+.RE
+.sp
+\fB\-l\fP, \fB\-\-localtime\fP; \fB\-u\fP, \fB\-\-utc\fP
+.RS 4
+指明硬件时钟被设置在哪个时间比例上。
+.sp
+硬件时钟可以配置为使用 UTC 或本地时间比例，但时钟本身并不说明正在
+使用哪一种。\fB\-\-localtime\fP 或 \fB\-\-utc\fP 选项把这一信息告知
+\fBhwclock\fP 命令。如果指定错了（或两者都没指定而取到了错误的默认值），
+那么设置和读取硬件时钟都会出错。
+.sp
+如果既不指定 \fB\-\-utc\fP 也不指定 \fB\-\-localtime\fP，那么将使用
+上一次在设置功能（\fB\-\-set\fP、\fB\-\-systohc\fP 或 \fB\-\-adjust\fP）
+中给出的那个，该值记录在 \fI/etc/adjtime\fP 中。如果 adjtime 文件
+不存在，默认值为 UTC。
+.sp
+注意：当硬件时钟保持为本地时间时，夏令时切换可能出现不一致。参见
+下文 \fBLOCAL 与 UTC\fP 一节的讨论。
+.RE
+.sp
+\fB\-\-noadjfile\fP
+.RS 4
+禁用 \fI/etc/adjtime\fP 提供的功能。使用此选项时，\fBhwclock\fP 既不
+读取也不写入该文件。使用此选项时必须指定 \fB\-\-utc\fP 或
+\fB\-\-localtime\fP。
+.RE
+.sp
+\fB\-\-test\fP
+.RS 4
+实际不改变系统上的任何东西，即不改变各个时钟，也不改变
+\fI/etc/adjtime\fP（此选项隐含 \fB\-\-verbose\fP）。
+.RE
+.sp
+\fB\-\-update\-drift\fP
+.RS 4
+更新 \fI/etc/adjtime\fP 中硬件时钟的漂移因子。它只能与 \fB\-\-set\fP
+或 \fB\-\-systohc\fP 一起使用。
+.sp
+两次设置之间至少需要间隔四个小时。这是为了避免无效的计算。间隔越长，
+得到的漂移因子越精确。
+.sp
+此选项是在 v2.26 中加入的，因为系统通常会在关机时调用
+\fBhwclock \-\-systohc\fP；按旧的行为这会自动（重新）计算漂移因子，
+从而导致若干问题：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+在使用 NTP 且内核采用 \*(Aq11 minute mode\*(Aq 时，漂移因子会被覆盖
+成接近零的值。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+它将不再允许使用 \*(Aqcold\*(Aq 漂移修正。在大多数配置下，使用
+\*(Aqcold\*(Aq 漂移会得到更好的结果。Cold（冷漂移）指机器处于关机
+状态时的漂移，它可能对漂移因子有显著影响。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+每次关机都（重新）计算漂移因子会得到次优的结果。例如，如果临时性
+状况导致机器异常发热，漂移因子的计算就会超出有效范围。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+会显著增加系统关机时间（自 v2.31 起，不使用 \fB\-\-update\-drift\fP
+时不会读取 RTC）。
+.RE
+.RE
+.sp
+让 \fBhwclock\fP 计算漂移因子是一个不错的起点，但要得到最佳结果，
+很可能还需要直接编辑 \fI/etc/adjtime\fP 文件来调整它。在大多数配置下，
+一旦为机器调校出最优的漂移因子，就不应再改动它。因此，原来自动
+（重新）计算漂移的行为被改为必须显式使用此选项。参见下文
+\fB调整功能\fP 一节的讨论。
+.sp
+此选项要求在设置之前先读取硬件时钟。如果读取失败，此选项会导致
+设置类功能失败。例如，硬件时钟因断电而损坏时就会这样。那种情况下
+必须先不带此选项设置时钟。否则得到的漂移修正因子无论如何都是无效的。
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+显示 \fBhwclock\fP 在内部所做工作的更多细节。
+.RE
+.SH "注意事项"
+.SS "Linux 系统中的时钟"
+.sp
+有两类日期时间时钟：
+.sp
+\fB硬件时钟：\fP 这是一个独立的硬件设备，有自己的供电域（电池、电容等），
+在机器关机甚至拔掉电源时仍然工作。
+.sp
+在兼容 ISA 的系统上，这个时钟是 ISA 标准的一部分。控制程序只能按整秒
+读取或设置该时钟，但它也能检测 1 秒时钟滴答的边沿，因此该时钟实际上
+具有近乎无限的精度。
+.sp
+这个时钟通常被称为硬件时钟、实时时钟、RTC、BIOS 时钟和 CMOS 时钟。
+大写形式的 Hardware Clock 是专为 \fBhwclock\fP 的使用而造出的名称。
+Linux 内核也把它称为持久时钟（persistent clock）。
+.sp
+一些非 ISA 系统有若干个实时时钟，其中只有一个拥有自己的供电域。
+一种功耗极低的外接 I2C 或 SPI 时钟芯片可能搭配备用电池用作硬件时钟，
+用来初始化一个功能更完整的集成实时时钟，后者用于大多数其他用途。
+.sp
+\fB系统时钟：\fP 这个时钟是 Linux 内核的一部分，由定时器中断驱动。
+（在 ISA 机器上，定时器中断是 ISA 标准的一部分。）它仅在 Linux 运行于
+该机器上时才有意义。系统时间是自 1970 年 1 月 1 日 00:00:00 UTC 起的
+秒数（更简洁地说，是自 1969 年 UTC 起的秒数）。不过系统时间并不是
+整数，它具有近乎无限的精度。
+.sp
+系统时间才是真正重要的。硬件时钟的基本用途是在 Linux 未运行时保持
+时间，以便开机时用它初始化系统时钟。注意，在 ISA 最初为之设计的 DOS
+中，硬件时钟是唯一的实时时钟。
+.sp
+重要的是，系统时间不应出现不连续的情况，例如在系统运行期间用
+\fBdate\fP(1) 程序来设置它就会造成这种情况。不过，在系统运行期间，
+你可以随意改动硬件时钟，而 Linux 下次启动时会使用硬件时钟中已调整的
+时间。注意：目前大多数系统还做不到这一点，因为关机时会调用
+\fBhwclock \-\-systohc\fP。
+.sp
+Linux 内核的时区由 \fBhwclock\fP 设置。但不要被误导 \(em 几乎没有人
+关心内核认为自己处于哪个时区。相反，那些关心时区的程序（也许是因为
+它们想为你显示本地时间）几乎总是用更传统的方法确定时区：使用 \fBTZ\fP
+环境变量或 \fI/etc/localtime\fP 文件，正如 \fBtzset\fP(3) 的手册页
+所解释的那样。不过，某些程序以及 Linux 内核的边缘部分（例如文件系统）
+确实使用内核的时区值。vfat 文件系统就是一个例子。如果内核时区值不正确，
+vfat 文件系统就会报告并设置错误的文件时间戳。另一个例子是内核的
+NTP \*(Aq11 minute mode\*(Aq。如果内核的时区值和/或
+\fIpersistent_clock_is_local\fP 变量不正确，那么硬件时钟就会被
+\*(Aq11 minute mode\*(Aq 设置错误。参见下文 \fB内核自动同步硬件时钟\fP
+一节的讨论。
+.sp
+使用 \fB\-\-hctosys\fP 或 \fB\-\-systz\fP 功能时，\fBhwclock\fP 会把
+内核的时区设置为 \fBTZ\fP 或 \fI/etc/localtime\fP 所指示的值。
+.sp
+内核的时区值实际上由两部分组成：1) tz_minuteswest 字段，表示本地时间
+（未经 DST 调整）比 UTC 落后多少分钟；2) tz_dsttime 字段，表示当前
+所在地正在生效的夏令时（DST）约定类型。第二个字段在 Linux 下并未使用，
+始终为零。另见 \fBsettimeofday\fP(2)。
+.SS "访问硬件时钟的方法"
+.sp
+\fBhwclock\fP 读写硬件时钟值的方式有很多种。最常用的方式是对 rtc 设备
+特殊文件进行 I/O，该文件被假定由 rtc 设备驱动驱动。另外，使用带 udev 的
+rtc 框架的 Linux 系统能够支持多个硬件时钟。这可能带来覆盖默认 rtc
+设备的需要，通过 \fB\-\-rtc\fP 选项指定一个设备即可。
+.sp
+然而，由于较老的系统没有 rtc 驱动，这种方法并非总是可用。在这些系统上，
+访问硬件时钟的方法取决于系统硬件。
+.sp
+在兼容 ISA 的系统上，\fBhwclock\fP 可以通过对端口 0x70 和 0x71 做 I/O，
+直接访问构成该时钟的 "CMOS memory" 寄存器。它使用真正的 I/O 指令完成
+这一点，因此只有在以超级用户有效用户 ID 运行时才能这样做。可以通过指定
+\fB\-\-directisa\fP 选项来使用这种方法。
+.sp
+这是一种非常糟糕的访问时钟的方法，原因与用户态程序通常不应该直接做
+I/O 并禁用中断完全相同。\fBhwclock\fP 提供它是为了测试、排查故障，
+以及因为在没有可用 rtc 设备驱动的 ISA 系统上，它可能是唯一可用的方法。
+.SS "调整功能"
+.sp
+硬件时钟通常不是很准确。然而，它的大部分不准确是可以完全预测的 \(em
+它每天都会走快或走慢相同的量。这称为系统性漂移。\fBhwclock\fP 的
+\fB\-\-adjust\fP 功能让你可以对硬件时钟施加系统性漂移修正。
+.sp
+它的工作方式是这样的：\fBhwclock\fP 维护一个文件 \fI/etc/adjtime\fP，
+其中保存了一些历史信息。这个文件称为 adjtime 文件。
+.sp
+假设你开始时没有 adjtime 文件。你执行一条 \fBhwclock \-\-set\fP 命令，
+把硬件时钟设置为真实的当前时间。\fBhwclock\fP 创建 adjtime 文件，并在
+其中记录当前时间作为上次校准时钟的时刻。五天后，时钟走快了 10 秒，
+于是你执行 \fBhwclock \-\-set \-\-update\-drift\fP 命令把它调回去
+10 秒。\fBhwclock\fP 更新 adjtime 文件，把当前时间记为上次校准的时刻，
+并记录每天 2 秒的系统性漂移速率。24 小时过去后，你执行一条
+\fBhwclock \-\-adjust\fP 命令。\fBhwclock\fP 查阅 adjtime 文件，
+发现时钟在无人干预时每天走快 2 秒，而且它恰好已经停了整整一天。
+于是它从硬件时钟中减去 2 秒。然后它把当前时间记录为上次调整的时刻。
+又一个 24 小时过去，你再次执行 \fBhwclock \-\-adjust\fP。
+\fBhwclock\fP 做同样的事：减去 2 秒，并用当前时间更新 adjtime 文件，
+作为上次调整的时刻。
+.sp
+当你在 \fB\-\-set\fP 或 \fB\-\-systohc\fP 中使用 \fB\-\-update\-drift\fP
+选项时，系统性漂移速率会通过比较完全经过漂移修正的当前硬件时钟时间
+与新设置的时间来（重新）计算，并据此根据 adjtime 文件中上次校准的
+时间戳推导出 24 小时的漂移速率。更新后的漂移因子随后被保存到
+\fI/etc/adjtime\fP 中。
+.sp
+设置硬件时钟时会引入少量误差，因此 \fB\-\-adjust\fP 不做任何小于
+1 秒的调整。过一段时间，当你再次请求调整时，累计的漂移会超过 1 秒，
+\fB\-\-adjust\fP 就会连同小数部分一起作出调整。
+.sp
+\fBhwclock \-\-hctosys\fP 也使用 adjtime 文件中的数据来补偿从硬件时钟
+读出的值，然后再用它设置系统时钟。它不受 \fB\-\-adjust\fP 的 1 秒
+限制，会立即修正小于 1 秒的漂移值。它不改变硬件时钟的时间，也不改变
+adjtime 文件。这可能使得不再需要使用 \fB\-\-adjust\fP，除非系统上还有
+别的东西需要硬件时钟被补偿。
+.SS "adjtime 文件"
+.sp
+虽然它的名字源于只用于控制调整这一历史用途，但实际上它还包含
+\fBhwclock\fP 在多次调用之间使用的其他信息。
+.sp
+adjtime 文件的格式为 ASCII 文本：
+.sp
+第 1 行：三个用空格分隔的数字：1) 以秒/天为单位的系统性漂移速率，
+浮点十进制数；2) 最近一次调整或校准后所得的、自 1969 年 UTC 起的
+秒数，十进制整数；3) 零（为兼容 \fBclock\fP(8)），浮点十进制数。
+.sp
+第 2 行：一个数字：最近一次校准后所得的、自 1969 年 UTC 起的秒数。
+如果尚未校准过，或已知此前的任何校准都已无关紧要（例如，因为自那次
+校准以来发现硬件时钟中并不包含有效时间），则为零。这是一个十进制整数。
+.sp
+第 3 行："UTC" 或 "LOCAL"。指明硬件时钟被设置为协调世界时还是本地
+时间。你始终可以用 \fBhwclock\fP 命令行上的选项覆盖该值。
+.sp
+你可以把此前与 \fBclock\fP(8) 程序一起使用的 adjtime 文件拿来给
+\fBhwclock\fP 使用。
+.SS "内核自动同步硬件时钟"
+.sp
+你应当了解某些系统中硬件时钟保持同步的另一种方式。Linux 内核有一种
+模式，每 11 分钟把系统时间复制到硬件时钟。这种模式是编译期选项，
+因此并非所有内核都具备该能力。当你使用像 NTP 这样精巧的机制来保持
+系统时间同步时，这个模式很有用。（NTP 是一种让系统时间与网络上的
+时间服务器或连接到系统的无线电时钟保持同步的方式。参见 RFC 1305。）
+.sp
+如果内核编译时带有 \*(Aq11 minute mode\*(Aq 选项，那么当内核的时钟
+纪律处于同步状态时该模式就会生效。处于这种状态时，内核
+\fItime_status\fP 变量的第 6 位（即掩码 0x0040 中置位的那一位）
+被清除。该值会作为 \fBadjtimex \-\-print\fP 或 \fBntptime\fP 命令的
+\*(Aqstatus\*(Aq 行输出。
+.sp
+需要像 NTP 守护进程这样的外部影响，才能把内核的时钟纪律置于同步状态，
+从而打开 \*(Aq11 minute mode\*(Aq。运行任何以老式方法设置系统时钟的
+程序（包括 \fBhwclock \-\-hctosys\fP）都可以把它关闭。不过，如果
+NTP 守护进程仍在运行，它会在下次同步系统时钟时再次把
+\*(Aq11 minute mode\*(Aq 打开。
+.sp
+如果你的系统启用了 \*(Aq11 minute mode\*(Aq，那么它可能需要在启动脚本中
+使用 \fB\-\-hctosys\fP 或 \fB\-\-systz\fP，尤其是在硬件时钟被配置为
+使用本地时间比例时。除非内核被告知硬件时钟在使用哪种时间比例，
+否则它可能会用错误的比例覆盖它。内核默认使用 UTC。
+.sp
+第一个设置系统时钟的用户态命令会把硬件时钟所使用的时间比例告知内核。
+这一过程通过 \fIpersistent_clock_is_local\fP 内核变量完成。如果
+\fB\-\-hctosys\fP 或 \fB\-\-systz\fP 是第一个，那么它会根据 adjtime
+文件或相应的命令行参数来设置该变量。请注意，使用此能力后，如果
+硬件时钟的时间比例配置发生了变化，就需要重启以通知内核。
+.sp
+\fBhwclock \-\-adjust\fP 不应与 NTP 的 \*(Aq11 minute mode\*(Aq 一起使用。
+.SS "ISA 硬件时钟的世纪值"
+.sp
+有某种标准把 ISA 机器上的 CMOS 内存第 50 字节定义为所属世纪的指示符。
+\fBhwclock\fP 不使用也不设置该字节，因为有些机器并不是这样定义它的，
+而且实际上也没有必要，因为年份中的世纪部分已经足以很好地暗示它
+属于哪个世纪。
+.sp
+如果你确实需要使用 CMOS 世纪字节，请联系 \fBhwclock\fP 的维护者；
+可能需要增加一个选项。
+.sp
+注意，本节只在你使用 "direct ISA" 方法访问硬件时钟时才有意义。ACPI
+提供了访问世纪值的标准方式（在硬件支持世纪值时）。
+.SH "日期\-时间配置"
+.SS "没有外部同步时如何计时"
+.sp
+以下讨论基于如下前提条件：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+没有运行任何会改动日期时间时钟的程序，例如 NTP 守护进程或 cron 作业。"
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+系统时区已配置为正确的本地时间。参见下文
+\fBPOSIX 与 \*(AqRIGHT\*(Aq\fP 一节。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+在启动早期按以下顺序调用：\fBadjtimex \-\-tick\fP \fIvalue\fP
+\fB\-\-frequency\fP \fIvalue\fP \fBhwclock \-\-hctosys\fP
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+在关机时调用：\fBhwclock \-\-systohc\fP
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+没有 \fBadjtimex\fP 的系统可以使用 \fBntptime\fP。
+.RE
+.RE
+.sp
+无论是否用 NTP 守护进程来维持精确计时，把系统配置成能自行保持相当
+准确的日期时间都是有意义的。
+.sp
+实现这一点的第一步，是对整体情况有清晰的理解。这里有两个完全独立的
+硬件设备，各自按自己的速度运行，并以各自的速率偏离 \*(Aq正确\*(Aq
+时间。对它们各自而言，漂移修正的方法和软件是不同的。然而，大多数
+系统被配置为在启动和关机时交换这两个时钟的值。于是单个设备各自的
+计时误差就在彼此之间来回传递。如果只为其中一个配置漂移修正，
+另一个的漂移就会叠加到它上面。
+.sp
+为系统时钟配置漂移修正时，只要不关闭机器就可以避免这个问题。
+再加上 \fBhwclock\fP 的全部精度（包括计算漂移因子）都取决于系统时钟
+的速率是否正确，这意味着应当先配置系统时钟。
+.sp
+系统时钟的漂移用 \fBadjtimex\fP(8) 命令的 \fB\-\-tick\fP 和
+\fB\-\-frequency\fP 选项来校正。两者配合使用：tick 是粗调，
+frequency 是微调。（对于没有 \fBadjtimex\fP 软件包的系统，可以改用
+\fBntptime \-f\fP \fIppm\fP。）
+.sp
+有些 Linux 发行版试图用 \fBadjtimex\fP 的比较操作自动计算系统时钟的
+漂移。用另一个同样在漂移的时钟作参考来校正一个正在漂移的时钟，
+就好比一条狗想咬住自己的尾巴。或许最终会成功，但在那之前很可能
+要付出巨大的努力并经历挫折。这种自动化也许比不配置有所改善，
+但指望得到最佳结果就是错误了。手工配置更好的选择是使用
+\fBadjtimex\fP 的 \fB\-\-log\fP 选项。
+.sp
+更有效的做法也许是用 \fBsntp\fP，或 \fBdate \-Ins\fP 加上一个精确
+计时器来跟踪系统时钟的漂移，然后手工算出修正量。
+.sp
+设置好 tick 和 frequency 值之后，继续测试并改进调整，直到系统时钟
+保持良好走时。更多信息以及手工计算漂移的示例，参见 \fBadjtimex\fP(2)。
+.sp
+一旦系统时钟走时平稳，就接着处理硬件时钟。
+.sp
+一般来说，冷漂移对大多数使用场景效果最好。即使是 24/7 运行的机器
+（其正常停机时间只是重启一次）也应如此。在这种情况下漂移因子的
+取值影响不大。但偶尔机器会长时间停机，这时冷漂移会得到更好的结果。
+.sp
+\fB计算冷漂移的步骤：\fP
+.sp
+1
+.RS 4
+\fB确保启动时不会启动 NTP 守护进程。\fP
+.RE
+.sp
+2
+.RS 4
+关机时 \fI系统时钟\fP 的时间必须是正确的！
+.RE
+.sp
+3
+.RS 4
+关闭系统。
+.RE
+.sp
+4
+.RS 4
+让机器停放一段较长时间，期间不改动硬件时钟。
+.RE
+.sp
+5
+.RS 4
+启动系统。
+.RE
+.sp
+6
+.RS 4
+立即用 \fBhwclock\fP 设置正确的时间，并加上 \fB\-\-update\-drift\fP
+选项。
+.RE
+.sp
+注意：如果第 6 步使用 \fB\-\-systohc\fP，那么在执行之前必须刚刚
+（第 6a 步）把系统时钟设置正确。
+.sp
+让 \fBhwclock\fP 计算漂移因子是一个不错的起点，但要得到最佳结果，
+很可能还需要直接编辑 \fI/etc/adjtime\fP 文件来调整它。继续测试并
+改进漂移因子，直到硬件时钟在启动时被正确校正。要检验这一点，
+先确保关机前系统时间是正确的，然后在启动后立即使用 \fBsntp\fP，
+或 \fBdate \-Ins\fP 加上一个精确计时器进行核对。
+.SS "LOCAL 与 UTC"
+.sp
+把硬件时钟保持在本地时间比例上，会导致夏令时结果不一致：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+如果 Linux 在夏令时切换期间正在运行，写入硬件时钟的时间会针对该
+变更进行调整。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+如果 Linux 在夏令时切换期间没有运行，从硬件时钟读出的时间不会针对
+该变更进行调整。
+.RE
+.sp
+兼容 ISA 系统上的硬件时钟只保存日期和时间，它没有时区概念，也不
+知道夏令时。因此，当 \fBhwclock\fP 被告知硬件时钟处于本地时间时，
+它会假定那就是 \*(Aq正确\*(Aq的本地时间，对读出的时间不作任何调整。
+.sp
+只有当硬件时钟保持在 UTC 时间比例上时，Linux 才能透明地处理夏令时
+切换。这一点对系统管理员很方便，因为 \fBhwclock\fP 的输出以及
+\fB\-\-date\fP 选项的参数都使用本地时间。
+.sp
+像 Linux 这样的 POSIX 系统，设计上就是让系统时钟在 UTC 时间比例上运行。
+硬件时钟的用途是初始化系统时钟，因此把它也保持在 UTC 也是合理的。
+.sp
+不过，Linux 确实会尽力兼顾硬件时钟处于本地时间比例的情况。这主要是
+为了与较老版本的 MS Windows 双启动。从 Windows 7 开始，RealTimeIsUniversal
+注册表键应当能够正常工作，从而让其硬件时钟保持在 UTC。
+.SS "POSIX 与 \*(AqRIGHT\*(Aq"
+.sp
+关于日期时间配置的讨论若不谈时区就是不完整的，而这方面的内容在
+\fBtzset\fP(3) 中已有充分的说明。似乎没有任何文档提到的，是时区
+数据库中 \*(Aqright\*(Aq 目录（有时称为 tz 或 zoneinfo）。
+.sp
+zoneinfo 系统中有两个彼此独立的数据库：posix 和 \*(Aqright\*(Aq。
+\*(AqRight\*(Aq（现在名为 zoneinfo\-leaps）包含闰秒，而 posix 不包含。
+要使用 \*(Aqright\*(Aq 数据库，系统时钟必须设置为（UTC + 闰秒），
+这等价于（TAI \- 10）。这样就可以计算跨越闰秒时刻的两个日期之间
+精确的秒数。随后系统时钟通过使用 \*(Aqright\*(Aq 时区文件（它们会
+减去闰秒）被转换为正确的民用时间（包括 UTC）。注意：这种配置被
+认为仍处于实验阶段，并且已知存在问题。
+.sp
+要把系统配置为使用某个特定的数据库，必须把该目录下所有文件都复制
+到 \fI/usr/share/zoneinfo\fP 的根目录。文件绝不会直接从 posix 或
+\*(Aqright\*(Aq 子目录中使用，例如 TZ=\*(Aq\fIright/Europe/Dublin\fP\*(Aq。
+这种习惯变得非常普遍，以至于上游 zoneinfo 项目重新整理了系统的
+文件树，把 posix 和 \*(Aqright\*(Aq 子目录移出 zoneinfo 目录，
+改成同级的目录：
+.sp
+\fI/usr/share/zoneinfo\fP、\fI/usr/share/zoneinfo\-posix\fP、
+\fI/usr/share/zoneinfo\-leaps\fP
+.sp
+遗憾的是，一些 Linux 发行版又在软件包里把它改回了旧的目录结构。
+于是系统管理员伸手去取 \*(Aqright\*(Aq 子目录的问题依然存在。
+这会导致系统时区被配置为包含闰秒，而 zoneinfo 数据库却被配置为
+不包含闰秒。于是当某个应用程序（例如世界时钟）需要 South_Pole
+时区文件，或者某个邮件 MTA、或者 \fBhwclock\fP 需要 UTC 时区文件时，
+它们会从 \fI/usr/share/zoneinfo\fP 的根目录获取，因为那才是它们
+应该去的地方。这些文件不包含闰秒，但系统时钟现在包含了闰秒，
+因而导致时间转换出错。
+.sp
+试图混用来自这两个独立数据库的文件是行不通的，因为它们各自要求
+系统时钟使用不同的时间比例。zoneinfo 数据库必须被配置为使用 posix
+或 \*(Aqright\*(Aq，如上所述，或者给 \fITZDIR\fP 环境变量指定一个
+数据库路径。
+.SH "退出状态"
+.sp
+将返回下列退出值之一：
+.sp
+\fBEXIT_SUCCESS\fP (\*(Aq0\*(Aq on POSIX systems)
+.RS 4
+程序执行成功。
+.RE
+.sp
+\fBEXIT_FAILURE\fP (\*(Aq1\*(Aq on POSIX systems)
+.RS 4
+操作失败，或者命令语法无效。
+.RE
+.SH "环境变量"
+.sp
+\fBTZ\fP
+.RS 4
+如果设置了此变量，其取值优先于系统配置的时区。
+.RE
+.sp
+\fBTZDIR\fP
+.RS 4
+如果设置了此变量，其取值优先于系统配置的时区数据库目录路径。
+.RE
+.SH "文件"
+.sp
+\fI/etc/adjtime\fP
+.RS 4
+\fBhwclock\fP 的配置与状态文件。另见 \fBadjtime_config\fP(5)。
+.RE
+.sp
+\fI/etc/localtime\fP
+.RS 4
+系统时区文件。
+.RE
+.sp
+\fI/usr/share/zoneinfo/\fP
+.RS 4
+系统时区数据库目录。
+.RE
+.sp
+\fBhwclock\fP 可能尝试用于访问硬件时钟的设备文件：
+\fI/dev/rtc0\fP \fI/dev/rtc\fP \fI/dev/misc/rtc\fP \fI/dev/efirtc\fP
+\fI/dev/misc/efirtc\fP
+.SH "相关命令"
+.sp
+\fBdate\fP(1),
+\fBadjtime_config\fP(5),
+\fBadjtimex\fP(8),
+\fBgettimeofday\fP(2),
+\fBsettimeofday\fP(2),
+\fBcrontab\fP(1p),
+\fBtzset\fP(3)
+.SH "作者"
+.sp
+由 \c
+.MTO "bryanh\(atgiraffe\-data.com" "Bryan Henderson" ","
+1996 年 9 月撰写，基于 Charles Hedrick、Rob Hooft 和 Harald Koenig 在
+\fBclock\fP(8) 程序上所做的工作。完整的历史与致谢请见源代码。
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "."
+.SH "获取方式"
+.sp
+\fBhwclock\fP 命令是 util\-linux 软件包的一部分，可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
