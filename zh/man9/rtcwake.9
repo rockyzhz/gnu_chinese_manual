@@ -1,0 +1,282 @@
+.ll 140
+.TH "RTCWAKE" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理"
+.\" t
+.\"     Title: rtcwake
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+rtcwake \- 进入系统睡眠状态，直到指定的唤醒时刻
+.SH "概述"
+.sp
+\fBrtcwake\fP [options] [\fB\-d\fP \fIdevice\fP] [\fB\-m\fP \fIstandby_mode\fP] {\fB\-s\fP \fIseconds\fP|\fB\-t\fP \fItime_t\fP}
+.SH "描述"
+.sp
+本程序用于进入系统睡眠状态，并在指定的时刻自动从睡眠中唤醒。
+.sp
+它使用跨平台的 Linux 接口进入系统睡眠状态，并最迟在指定时刻之前退出。
+它可以使用任何支持标准驱动模型唤醒标志的 RTC 框架驱动。
+.sp
+通常它像旧的 \fBapmsleep\fP 工具那样使用，用来从 ACPI S1（待机）
+或 S3（挂起到内存）之类的挂起状态中唤醒。大多数平台都能在没有 BIOS、APM
+或 ACPI 类似机制的情况下实现这些状态。
+.sp
+在某些系统上，它也可以像 \fBnvram\-wakeup\fP 那样使用，从 ACPI S4
+（挂起到磁盘）之类的状态中唤醒。并非所有系统都具备适合这类挂起模式的
+持久化介质。
+.sp
+请注意闹钟功能取决于硬件；并非每个 RTC 都能设置最远 24 小时之后的闹钟。
+.sp
+挂起的准备过程可能被活跃的硬件打断；例如无线 USB 输入设备在按下返回键后
+仍会继续发送一小段时间的事件。\fBrtcwake\fP 试图避免这个问题，
+它会等待终端安静下来之后才进入系统睡眠。
+.SH "选项"
+.sp
+\fB\-A\fP, \fB\-\-adjfile\fP \fIfile\fP
+.RS 4
+指定调整文件的其它路径。
+.RE
+.sp
+\fB\-a\fP, \fB\-\-auto\fP
+.RS 4
+从 \fIadjtime\fP 文件读取时钟模式（硬件时钟设为 UTC 还是本地时间），
+\fBhwclock\fP(8) 就把该信息存放在这个文件里。这是默认行为。
+.RE
+.sp
+\fB\-\-date\fP \fItimestamp\fP
+.RS 4
+将唤醒时间设为 \fItimestamp\fP 的值。\fItimestamp\fP 的格式可以是以下任一种：
+.RE
+.TS
+allbox tab(:);
+lt lt.
+T{
+.sp
+YYYYMMDDhhmmss
+T}:T{
+.sp
+
+T}
+T{
+.sp
+YYYY\-MM\-DD hh:mm:ss
+T}:T{
+.sp
+
+T}
+T{
+.sp
+YYYY\-MM\-DD hh:mm
+T}:T{
+.sp
+（秒将设为 00）
+T}
+T{
+.sp
+YYYY\-MM\-DD
+T}:T{
+.sp
+（时间将设为 00:00:00）
+T}
+T{
+.sp
+hh:mm:ss
+T}:T{
+.sp
+（日期将设为今天）
+T}
+T{
+.sp
+hh:mm
+T}:T{
+.sp
+（日期将设为今天，秒设为 00）
+T}
+T{
+.sp
+tomorrow
+T}:T{
+.sp
+（时间设为 00:00:00）
+T}
+T{
+.sp
++5min
+T}:T{
+.sp
+
+T}
+.TE
+.sp
+.sp
+\fB\-d\fP, \fB\-\-device\fP \fIdevice\fP
+.RS 4
+使用指定的 \fIdevice\fP 作为实时时钟，而不是 \fBrtc0\fP。
+只有当你的系统有多个 RTC 时该选项才有意义。你可以在此指定
+\fBrtc1\fP、\fBrtc2\fP 等。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-local\fP
+.RS 4
+无论 \fIadjtime\fP 文件的内容如何，都假定硬件时钟设为本地时间。
+.RE
+.sp
+\fB\-\-list\-modes\fP
+.RS 4
+列出可用的 \fB\-\-mode\fP 选项参数。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-mode\fP \fImode\fP
+.RS 4
+进入给定的待机状态。\fImode\fP 的有效取值为：
+.sp
+\fBstandby\fP
+.RS 4
+ACPI 状态 S1。该状态的省电幅度虽小但真实，同时能以极低的延迟切换回
+工作状态。这是默认模式。
+.RE
+.sp
+\fBfreeze\fP
+.RS 4
+进程被冻结，所有设备被挂起，所有处理器进入空闲状态。该状态是通用状态，
+不需要任何平台特定的支持，但由于系统仍处于运行状态，比挂起到内存省电更多。
+（自 Linux 3.9 起提供。）
+.RE
+.sp
+\fBmem\fP
+.RS 4
+ACPI 状态 S3（挂起到内存）。该状态能显著省电，因为系统中的一切都进入
+低功耗状态，唯独内存除外——内存进入自刷新模式以保持其中的内容。
+.RE
+.sp
+\fBdisk\fP
+.RS 4
+ACPI 状态 S4（挂起到磁盘）。该状态省电最多，即使没有电源管理的底层平台
+支持也可使用。它的工作方式与挂起到内存类似，但多出最后一步把内存内容
+写入磁盘。
+.RE
+.sp
+\fBoff\fP
+.RS 4
+ACPI 状态 S5（关机）。这是通过调用 \*(Aq/sbin/shutdown\*(Aq 实现的。
+ACPI 官方并不支持，但通常可以正常工作。
+.RE
+.sp
+\fBno\fP
+.RS 4
+不挂起，只设置 RTC 唤醒时间。
+.RE
+.sp
+\fBon\fP
+.RS 4
+不挂起，但持续读取 RTC 设备直到出现闹钟时间。此模式对调试有用。
+.RE
+.sp
+\fBdisable\fP
+.RS 4
+禁用先前设置的闹钟。
+.RE
+.sp
+\fBshow\fP
+.RS 4
+按如下格式打印闹钟信息："alarm: off|on <time>"。其中的时间采用
+ctime() 的输出格式，例如 "alarm: on Tue Nov 16 04:48:45 2010"。
+.RE
+.RE
+.sp
+\fB\-n\fP, \fB\-\-dry\-run\fP
+.RS 4
+该选项会完成除真正设置闹钟、挂起系统或等待闹钟之外的所有操作。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-seconds\fP \fIseconds\fP
+.RS 4
+将唤醒时间设为从现在起 \fIseconds\fP 秒之后。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-time\fP \fItime_t\fP
+.RS 4
+将唤醒时间设为绝对时间 \fItime_t\fP。\fItime_t\fP 是自
+1970\-01\-01 00:00 UTC 起的秒数。用 \fBdate\fP(1) 工具在人类可读的
+时间与 \fItime_t\fP 之间换算。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-utc\fP
+.RS 4
+无论 \fIadjtime\fP 文件的内容如何，都假定硬件时钟设为 UTC（协调世界时）。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+输出详细信息。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "注意事项"
+.sp
+目前有些 PC 系统只能依靠本驱动所访问的内核代码退出 \fBmem\fP 之类的
+睡眠状态。它们需要用户空间的代码帮忙才能让 framebuffer 重新工作。
+.SH "文件"
+.sp
+\fI/etc/adjtime\fP
+.SH "历史"
+.sp
+该程序在 Linux 2.6 的内核提交信息（GIT commit
+87ac84f42a7a580d0dd72ae31d6a5eb4bfe04c6d）中出现之前，
+曾多次发布在 LKML 和其它邮件列表上。
+.SH "作者"
+.sp
+本程序由\c
+.MTO "dbrownell\(atusers.sourceforge.net" "David Brownell" ""
+编写，\c
+.MTO "bwalle\(atsuse.de" "Bernhard Walle" "。"
+改进。
+.SH "版权"
+.sp
+This is free software. You may redistribute copies of it under the terms of the \c
+.URL "http://www.gnu.org/licenses/gpl.html" "GNU General Public License" "."
+There is NO WARRANTY, to the extent permitted by law.
+.SH "相关命令"
+.sp
+\fBadjtime_config\fP(5),
+\fBhwclock\fP(8),
+\fBdate\fP(1)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "。"
+.SH "获取方式"
+.sp
+\fBrtcwake\fP 命令属于 util\-linux 软件包，可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核归档" "。"
