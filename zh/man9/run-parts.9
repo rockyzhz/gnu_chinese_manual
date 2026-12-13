@@ -1,0 +1,163 @@
+.ll 140
+.TH "RUN\-PARTS" "9" "27 Jun 2012" "Debian" "系统管理命令"
+.\" Hey, Emacs!  This is an -*- nroff -*- source file.
+.\" Build-from-directory and this manpage are Copyright 1994 by Ian Jackson.
+.\" Changes to this manpage are Copyright 1996 by Jeff Noxon.
+.\" More
+.\"
+.\" This is free software; see the GNU General Public Licence version 2
+.\" or later for copying conditions.  There is NO warranty.
+.SH "名称"
+run\-parts \- 运行目录中的脚本或程序
+.SH "概述"
+.B run\-parts
+[\-\-test] [\-\-verbose] [\-\-debug] [\-\-report] [\-\-lsbsysinit] [\-\-regex=RE]
+[\-\-umask=umask] [\-\-arg=argument] [\-\-exit\-on\-error] [\-\-help]
+[\-\-version] [\-\-list] [\-\-reverse] [\-\-] DIRECTORY [DIRECTORY ...]
+.PP
+.B run\-parts
+\-V
+.SH "描述"
+.B run\-parts
+运行在目录
+.IR directory
+中找到的、
+名字满足下文所述限制条件的所有可执行文件。
+其他文件和目录将被静默忽略。
+
+如果既没有给出 \-\-lsbsysinit 选项，
+也没有给出 \-\-regex 选项，
+那么文件名必须完全由 ASCII 大写和小写字母、
+ASCII 数字、ASCII 下划线以及 ASCII 连字符组成。
+
+如果给出了 \-\-lsbsysinit 选项，
+那么文件名不能以
+\&.dpkg\-old、\&.dpkg\-dist、\&.dpkg\-new 或 \&.dpkg\-tmp 结尾，
+并且必须属于下列一个或多个命名空间：
+LANANA 指定的命名空间（^[a\-z0\-9]+$）；
+LSB 的分层命名空间与保留命名空间
+（^_?([a\-z0\-9_.]+\-)+[a\-z0\-9]+$）；
+以及 Debian cron 脚本命名空间（^[a\-zA\-Z0\-9_\-]+$）。
+
+如果给出了 \-\-regex 选项，
+那么文件名必须匹配该选项参数所指定的
+自定义扩展正则表达式。
+
+除非给出 \-\-reverse 选项，
+否则各文件按其名字的字典序
+（依照 C/POSIX 区域的字符排序规则）
+依次顺序运行；
+若给出了该选项，
+则按相反的顺序运行。
+
+如果指定了一个以上的 DIRECTORY，
+那么较早目录中同名的文件
+将优先于后面参数所指定目录中的文件。
+这样 run-parts 就可以同时接收
+/usr 和 /etc 下的脚本目录，
+但同名时 /etc 中的文件会覆盖 /usr 中的脚本。
+要达到这一效果，
+必须先指定 /etc 下的目录，
+再指定 /usr 下的路径。
+
+.SH "选项"
+.TP
+.B \-\-test
+打印将被运行的脚本的名字，
+但并不真正运行它们。
+.TP
+.B \-\-list
+打印所有匹配文件的文件名
+（不局限于可执行文件），
+但并不真正运行它们。
+该选项不能与 \-\-test 一起使用。
+.TP
+.B \-v, \-\-verbose
+在运行每个脚本之前，
+把它的名字打印到标准错误输出。
+.TP
+.B \-\-report
+类似于
+.BR \-\-verbose ，
+但只打印产生输出的那些脚本的名字。
+脚本的名字会被打印到脚本最先产生输出的流上，
+也就是标准输出或标准错误输出。
+.TP
+.B \-d, \-\-debug
+打印到标准错误输出：
+哪些脚本被选中运行，
+哪些没有。
+.TP
+.B \-\-reverse
+反转脚本的执行顺序。
+.TP
+.B \-\-exit\-on\-error
+一旦某个脚本返回非零退出码，
+就立即退出。
+.TP
+.B \-\-stdin
+使用临时文件把标准输入多路复用给
+正在运行的脚本。
+.TP
+.B \-\-lsbsysinit
+使用 LSB 命名空间，而不使用传统行为。
+.TP
+.B \-\-new\-session
+在各自独立的进程会话中运行每个脚本。
+若使用该选项，
+杀死 run-parts 不会杀死当前正在运行的脚本，
+它会一直运行到结束。
+.TP
+.BI \-\-regex= RE
+按照自定义的扩展正则表达式校验文件名
+.IR RE 。
+示例请参见“示例”一节。
+.TP
+.BI "\-u, \-\-umask=" umask
+在运行脚本之前把 umask 设为
+.I umask
+。
+.I umask
+应当以八进制给出。
+默认的 umask 为 022。
+.TP
+.BI "\-a, \-\-arg=" argument
+把
+.I argument
+传递给脚本。
+每个需要传递的参数都要使用一次
+.B \-\-arg
+。
+.TP
+.B "\-\-"
+表示选项在此结束。
+在
+.B "\-\-"
+之后的任何文件名都不会被当作选项解释，
+即使它以连字符开头。
+.TP
+.B \-h, \-\-help
+显示用法信息并退出。
+.TP
+.B \-V, \-\-version
+显示版本和版权信息并退出。
+
+.SH "示例"
+打印 /etc 下所有以 \(aqp\(aq 开头并以 \(aqd\(aq 结尾的文件名：
+.P
+run-parts \-\-list \-\-regex \[aq]^p.*d$\[aq] /etc
+
+.SH "版权"
+Copyright (C) 1994 Ian Jackson.
+.P
+Copyright (C) 1996 Jeff Noxon.
+.P
+Copyright (C) 1996, 1997, 1998 Guy Maor
+.P
+Copyright (C) 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009 Clint Adams
+
+.B run\-parts
+is free software; see the GNU General Public License version 2 or
+later for copying conditions.  There is
+.I no
+warranty.
