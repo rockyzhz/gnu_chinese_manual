@@ -1,0 +1,180 @@
+.ll 140
+.TH "PAM_FILTER" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_filter
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_filter \- PAM 过滤器模块
+.SH "概述"
+.HP \w'\fBpam_filter\&.so\fR\ 'u
+\fBpam_filter\&.so\fR [debug] [new_term] [non_term] run1|run2 \fIfilter\fR [\fI\&\.\&\.\&.\fR]
+.SH "描述"
+.PP
+本模块旨在成为一个平台，
+用于访问在用户与应用程序之间
+传递的所有输入/输出。
+它仅适用于基于 tty\-based 的应用程序，
+以及 (stdin/stdout) 应用程序。
+.PP
+要使本模块正常工作，
+系统上必须已安装
+\fIfilters\fR。
+模块自带的这一个过滤器
+只是把输入与输出流中的
+大写字母与小写字母互换。
+（这可能非常烦人，
+对基于 termcap 的编辑器也不友好。）
+.PP
+模块的每个组成部分都有权调用所需的过滤器。
+过滤器总是以调用方应用程序的权限
+通过 \fBexecv\fR(2) 执行，
+\fI而不是\fR以用户的权限执行。
+正因如此，
+用户通常无法在不关闭其会话的情况下
+将其终止。
+.SH "选项"
+.PP
+.PP
+debug
+.RS 4
+打印调试信息。
+.RE
+.PP
+new_term
+.RS 4
+过滤器的默认行为是设置
+\fIPAM_TTY\fR 项，
+以指示用户用于连接应用程序的终端。
+该参数表示过滤器应将
+\fIPAM_TTY\fR 设置为经过过滤的伪终端。
+.RE
+.PP
+non_term
+.RS 4
+不要尝试设置
+\fIPAM_TTY\fR 项。
+.RE
+.PP
+runX
+.RS 4
+为了使模块能够调用过滤器，
+它需要知道何时进行调用。
+必须给出该参数，
+以告诉过滤器何时执行。
+.sp
+\fIX\fR 的允许取值为
+\fI1\fR 和
+\fI2\fR。
+它们指明过滤器应当运行的确切时机。
+要理解这一概念，
+建议先阅读
+\fBpam\fR(3) 手册页。
+基本上，
+对于每个管理组，
+最多有两种调用模块函数的方式。
+在 \fIauthentication\fR 和
+\fIsession\fR 组件的情况下，
+实际上存在两个独立的函数。
+对于认证的情形，
+这两个函数是
+\fBpam_authenticate\fR(3) 和
+\fBpam_setcred\fR(3)，
+其中 \fBrun1\fR 表示从
+\fBpam_authenticate\fR 函数中运行过滤器，
+\fBrun2\fR 表示从
+\fBpam_setcred\fR 中运行过滤器。
+在会话模块的情况下，
+\fIrun1\fR 意味着过滤器在
+\fBpam_open_session\fR(3) 阶段被调用，
+而 \fIrun2\fR 对应
+\fBpam_close_session\fR(3)。
+.sp
+对于 account 组件的情形，
+\fIrun1\fR 或 \fIrun2\fR 均可使用。
+.sp
+对于 password 组件，
+\fIrun1\fR 用于表示在第一次调用
+\fBpam_chauthtok\fR(3)
+（即 \fIPAM_PRELIM_CHECK\fR 阶段）
+时运行过滤器，
+\fIrun2\fR 用于表示在第二次调用时
+（即 \fIPAM_UPDATE_AUTHTOK\fR 阶段）
+运行过滤器。
+.RE
+.PP
+filter
+.RS 4
+要运行的过滤器的完整路径名，
+以及该过滤器可能需要的任何命令行参数。
+.RE
+.SH "提供的模块类型"
+.PP
+提供所有模块类型（\fBauth\fR、
+\fBaccount\fR、
+\fBpassword\fR
+和
+\fBsession\fR）。
+.SH "返回值"
+.PP
+.PP
+PAM_SUCCESS
+.RS 4
+已成功设置新的过滤器。
+.RE
+.PP
+PAM_ABORT
+.RS 4
+严重错误，立即中止。
+.RE
+.SH "示例"
+.PP
+在
+/etc/pam\&.d/login
+中加入下面一行，
+即可了解如何在用户登录后
+配置 login 交换大写字母与小写字母：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        session required pam_filter\&.so run1 /lib/security/pam_filter/upperLOWER
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_filter 由 Andrew G\&. Morgan <morgan@kernel\&.org> 编写。
