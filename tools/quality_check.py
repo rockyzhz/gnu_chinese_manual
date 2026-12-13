@@ -21,7 +21,6 @@
 import glob
 import os
 import re
-import shlex
 import subprocess
 import sys
 
@@ -210,13 +209,16 @@ def check(path, fix=False):
             if changed:
                 fixed_items.append("重复 .TH")
 
-    # .TH 必须五字段齐全（ss.9 曾是 `.TH SS 9` 只剩两个参数）
+    # .TH 必须五字段齐全（ss.9 曾是 `.TH SS 9` 只剩两个参数）。
+    # 用 check_th.parse_th 数，与 .TH 校验同一套解析：部分原文自带畸形引号
+    # （pslog.1 的 `"2020-09-09"Linux"`），shlex 判引号不配对，但 groff 能正常
+    # 渲染、字段确实是 5 个，照抄原文的译文不该报。
     th0 = next((l for l in text.split("\n") if l.startswith(".TH")), "")
-    try:
-        if th0 and len(shlex.split(th0)) < 6:
-            problems.append(("小", f".TH 字段不全（{len(shlex.split(th0)) - 1} 个，应 5 个）"))
-    except ValueError:
-        problems.append(("小", ".TH 引号不配对"))
+    if th0:
+        nf = len(parse_th(th0))
+        if nf < 5:
+            why = "，引号不配对" if th0.count('"') % 2 else ""
+            problems.append(("小", f".TH 字段不全（{nf} 个，应 5 个{why}）"))
 
     if not re.search(r'^\.SH\s+(NAME|"名称"|名称|"NAME")', text, re.M):
         problems.append(("硬", "缺 NAME 段"))
