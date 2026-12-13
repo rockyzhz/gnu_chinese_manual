@@ -1,0 +1,204 @@
+.ll 140
+.TH "PAM_EXEC" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_exec
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_exec \- 调用外部命令的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_exec\&.so\fR\ 'u
+\fBpam_exec\&.so\fR [debug] [expose_authtok] [seteuid] [quiet] [quiet_log] [stdout] [log=\fIfile\fR] [type=\fItype\fR] \fIcommand\fR [\fI\&.\&.\&.\fR]
+.SH "描述"
+.PP
+pam_exec 是一个可用于运行外部命令的 PAM 模块。
+.PP
+子进程的环境被设置为当前的 PAM 环境列表，
+即
+\fBpam_getenvlist\fR(3)
+所返回的列表。
+此外，下列 PAM 条目将作为环境变量导出：
+\fIPAM_RHOST\fR、
+\fIPAM_RUSER\fR、
+\fIPAM_SERVICE\fR、
+\fIPAM_TTY\fR、
+\fIPAM_USER\fR
+以及
+\fIPAM_TYPE\fR，后者包含下列模块类型之一：
+\fBaccount\fR、
+\fBauth\fR、
+\fBpassword\fR、
+\fBopen_session\fR
+和
+\fBclose_session\fR。
+.PP
+由 pam_exec 调用的命令应当意识到，
+用户可以控制环境变量。
+.SH "选项"
+.PP
+.PP
+debug
+.RS 4
+输出调试信息。
+.RE
+.PP
+expose_authtok
+.RS 4
+在认证和修改密码期间，
+被调用的命令可以从
+\fBstdin\fR(3)
+读取密码。
+只有密码的前
+\fIPAM_MAX_RESP_SIZE\fR
+字节会被提供给该命令。
+.RE
+.PP
+log=file
+.RS 4
+命令的输出会追加到 file。
+.RE
+.PP
+type=type
+.RS 4
+仅当模块类型与给定的类型匹配时，才运行该命令。
+.RE
+.PP
+stdout
+.RS 4
+默认情况下，所执行命令的输出被写入
+/dev/null。
+使用该选项时，所执行命令的 stdout 输出
+会重定向到调用该模块的应用程序。
+如何处理这些输出由该应用程序负责。
+\fBlog\fR
+选项将被忽略。
+.RE
+.PP
+quiet
+.RS 4
+默认情况下，如果外部命令失败，
+pam_exec\&.so 会回显其退出状态。
+指定该选项将抑制该消息。
+.RE
+.PP
+quiet_log
+.RS 4
+默认情况下，如果外部命令失败，
+pam_exec\&.so 会记录其退出状态。
+指定该选项将抑制该日志消息。
+.RE
+.PP
+seteuid
+.RS 4
+默认情况下，pam_exec\&.so 会使用调用进程的真实用户 ID
+执行外部命令。
+指定该选项意味着以有效用户 ID 运行该命令。
+.RE
+.SH "提供的模块类型"
+.PP
+提供所有模块类型（\fBauth\fR、
+\fBaccount\fR、
+\fBpassword\fR
+和
+\fBsession\fR）。
+.SH "返回值"
+.PP
+.PP
+PAM_SUCCESS
+.RS 4
+外部命令已成功执行。
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误。
+.RE
+.PP
+PAM_CONV_ERR
+.RS 4
+应用程序提供的对话方法未能获取用户名。
+.RE
+.PP
+PAM_INCOMPLETE
+.RS 4
+应用程序提供的对话方法返回了 PAM_CONV_AGAIN。
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+未给出参数，或给出的参数个数有误。
+.RE
+.PP
+PAM_SYSTEM_ERR
+.RS 4
+发生系统错误，或要执行的命令失败。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+调用了
+\fBpam_setcred\fR，
+此时不会执行命令。
+或者，为 type= 参数给出的值与模块类型不匹配。
+.RE
+.SH "示例"
+.PP
+在 /etc/pam\&.d/passwd 中加入下面一行，
+以便在每次修改本地密码后重建 NIS 数据库：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        password optional pam_exec\&.so seteuid /usr/bin/make \-C /var/yp
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+这将执行命令
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+make \-C /var/yp
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+并使用有效用户 ID。
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_exec 由 Thorsten Kukuk <kukuk@thkukuk\&.de> 和 Josh Triplett <josh@joshtriplett\&.org> 编写。
