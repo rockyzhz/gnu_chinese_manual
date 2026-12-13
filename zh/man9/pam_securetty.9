@@ -1,0 +1,180 @@
+.ll 140
+.TH "PAM_SECURETTY" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_securetty
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_securetty \- 将 root 登录限制在特定设备上
+.SH "概述"
+.HP \w'\fBpam_securetty\&.so\fR\ 'u
+\fBpam_securetty\&.so\fR [debug]
+.SH "描述"
+.PP
+pam_securetty 是一个 PAM 模块，
+它仅允许用户在
+"安全"的 tty 上
+以 root 身份登录，
+其中安全的 tty 由
+securetty
+文件中的列表定义。
+pam_securetty 首先检查
+/etc/securetty
+是否存在。
+如果不存在，
+且该模块编译时启用了 vendordir 支持，
+则改用
+/securetty。
+pam_securetty 还会检查
+securetty
+文件是否为普通文件，
+而不是全局可写的。
+它还允许在内核命令行中
+通过
+\fBconsole=\fR
+开关指定的 tty 上，
+以及
+/sys/class/tty/console/active
+中列出的 tty 上
+以 root 身份登录。
+.PP
+本模块对非 root 用户不起作用，
+并要求应用程序
+正确填写
+\fBPAM_TTY\fR
+项。
+.PP
+按照惯例，
+它应当作为
+\fBrequired\fR
+认证方式列在
+所有
+\fBsufficient\fR
+认证方式之前。
+.SH "选项"
+.PP
+debug
+.RS 4
+打印调试信息。
+.RE
+.PP
+noconsole
+.RS 4
+不在内核命令行或 sys 文件
+所指定的内核控制台设备上
+自动允许 root 登录，
+除非该设备
+也列在
+securetty
+文件中。
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBauth\fR
+模块类型。
+.SH "返回值"
+.PP
+PAM_SUCCESS
+.RS 4
+该用户可以继续进行认证。
+该用户不是 root，
+或者 root 用户
+正试图在可接受的设备上登录。
+.RE
+.PP
+PAM_AUTH_ERR
+.RS 4
+认证被拒绝。
+root 正试图通过不可接受的设备登录，
+或者
+securetty
+文件是全局可写的，
+或者不是普通文件。
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误。
+.RE
+.PP
+PAM_CONV_ERR
+.RS 4
+应用程序提供的对话方法
+未能获取用户名。
+.RE
+.PP
+PAM_INCOMPLETE
+.RS 4
+应用程序提供的对话方法
+返回了 PAM_CONV_AGAIN。
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+在模块确定用户名或 tty 时
+发生了错误，
+或者模块无法打开
+securetty
+文件。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+模块在
+/etc/passwd
+文件中
+找不到该用户名，
+因而无法验证该用户
+的 UID 是否为 0。
+因此，
+本模块的运行结果
+将被忽略。
+.RE
+.SH "示例"
+.PP
+.if n \{\
+.RS 4
+.\}
+.nf
+auth  required  pam_securetty\&.so
+auth  required  pam_unix\&.so
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBsecuretty\fR(5),
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_securetty 由 Elliot Lee <sopwith@cuc\&.edu> 编写。
