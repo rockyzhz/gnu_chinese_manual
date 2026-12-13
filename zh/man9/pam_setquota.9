@@ -1,0 +1,225 @@
+.ll 140
+.TH "PAM_SETQUOTA" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_setquota
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_setquota \- 用于在会话开始时设置或修改磁盘配额的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_setquota\&.so\fR\ 'u
+\fBpam_setquota\&.so\fR [fs=\fI/home\fR] [overwrite=\fI0\fR] [debug=\fI0\fR] [startuid=\fI1000\fR] [enduid=\fI0\fR] [bsoftlimit=\fI19000\fR] [bhardlimit=\fI20000\fR] [isoftlimit=\fI3000\fR] [ihardlimit=\fI4000\fR]
+.SH "描述"
+.PP
+pam_setquota 是一个 PAM 模块，
+用于在会话开始时设置或修改磁盘配额
+.PP
+这使得配额可以配合集中式用户数据库使用，
+例如 MySQL 或 LDAP。
+.SH "选项"
+.PP
+.PP
+fs=/home
+.RS 4
+策略所适用的设备文件或挂载点。
+默认为包含用户主目录的文件系统。
+.RE
+.PP
+overwrite=0
+.RS 4
+覆盖已存在的配额。
+注意：启用此选项后，
+管理员将无法再借助
+\fBedquota\fR(8)
+为某个文件系统的用户
+手工配置不同的配额
+（默认为 0）
+.RE
+.PP
+debug=0
+.RS 4
+启用调试。
+值为 1 时会输出某个设备上的
+旧配额和新配额。
+值为 2 时还会在
+\fBfs\fR
+未设置的情况下，
+打印出匹配到的以及
+已找到的文件系统。
+（默认为 0）
+.RE
+.PP
+startuid=1000
+.RS 4
+描述策略所应用的 UID 范围的起始值。
+（默认取自 login\&.defs 中的 UID_MIN；
+若 UID_MIN 未定义，
+则取编译时定义的 uidmin 值。）
+.RE
+.PP
+enduid=0
+.RS 4
+描述策略所应用的 UID 范围的结束值。
+设置
+\fIenduid=0\fR
+将得到一个无上界的 UID 范围
+（即所有大于
+\fBstartuid\fR
+的 uid 都会被包含）。
+（默认为 0）
+.RE
+.PP
+bsoftlimit=19000
+.RS 4
+磁盘配额块的软限制，
+其定义参见
+\fBquotactl\fR(2)。
+注意：
+\fBbsoftlimit\fR
+和
+\fBbhardlimit\fR
+\fImust\fR
+必须同时设置！
+.RE
+.PP
+bhardlimit=20000
+.RS 4
+磁盘配额块的硬限制，
+其定义参见
+\fBquotactl\fR(2)。
+注意：
+\fBbsoftlimit\fR
+和
+\fBbhardlimit\fR
+\fImust\fR
+必须同时设置！
+.RE
+.PP
+isoftlimit=3000
+.RS 4
+inode 的软限制，
+其定义参见
+\fB quotactl\fR(2)。
+注意：
+\fBisoftlimit\fR
+和
+\fBihardlimit\fR
+\fImust\fR
+必须同时设置！
+.RE
+.PP
+ihardlimit=4000
+.RS 4
+inode 的硬限制，
+其定义参见
+\fB quotactl\fR(2)。
+注意：
+\fBisoftlimit\fR
+和
+\fBihardlimit\fR
+\fImust\fR
+必须同时设置！
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+模块类型。
+.SH "返回值"
+.PP
+.PP
+PAM_SUCCESS
+.RS 4
+配额设置成功。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+未执行任何操作，原因可能是：
+用户的 UID 位于指定范围之外；
+配额已经存在但未配置
+\fBoverwrite=1\fR；
+或者根本没有配置任何限制。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+未找到该用户。
+.RE
+.PP
+PAM_PERM_DENIED
+.RS 4
+无法打开
+/proc/mounts。
+.sp
+未找到指定的文件系统或设备。
+.sp
+无法获取该用户的配额限制。
+更多信息请参见 syslog。
+.sp
+无法设置该用户的配额限制。
+更多信息请参见 syslog。
+.sp
+\fBisoftlimit\fR/\fBihardlimit\fR
+或
+\fBbsoftlimit\fR/\fBbhardlimit\fR
+未同时设置。
+.RE
+.SH "示例"
+.PP
+一次调用 `pam_setquota`
+会将特定策略应用到某个 UID 范围。
+对特定的 UID 范围应用不同的策略，
+需要多次调用 pam_setquota。
+最后匹配到的条目
+决定了最终生效的配额。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+      session  required   pam_setquota\&.so bsoftlimit=1000 bhardlimit=2000 isoftlimit=1000 ihardlimit=2000 startuid=1000 enduid=0 fs=/home
+      session  required   pam_setquota\&.so bsoftlimit=19000 bhardlimit=20000 isoftlimit=3000 ihardlimit=4000 startuid=2001 enduid=3000 fs=/dev/sda1
+      session  required   pam_setquota\&.so bsoftlimit=19000 bhardlimit=20000 isoftlimit=3000 ihardlimit=4000 startuid=3001 enduid=4000 fs=/dev/sda1 overwrite=1
+    
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(8)
+.SH "作者"
+.PP
+pam_setquota 最初由 Ruslan Savchenko <savrus@mexmat\&.net> 编写。
+.PP
+后续修改由 Shane Tzen <shane@ict\&.usc\&.edu>、
+Sven Hartge <sven@svenhartge\&.de>
+和 Keller Fuchs <kellerfuchs@hashbang\&.sh> 完成。
