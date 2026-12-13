@@ -1,0 +1,172 @@
+.ll 140
+.TH "PAM_KEYINIT" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_keyinit
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_keyinit \- 内核会话密钥环初始化模块
+.SH "概述"
+.HP \w'\fBpam_keyinit\&.so\fR\ 'u
+\fBpam_keyinit\&.so\fR [debug] [force] [revoke]
+.SH "描述"
+.PP
+pam_keyinit PAM 模块确保调用进程拥有一个不同于
+用户默认会话密钥环的会话密钥环\&。
+.PP
+本模块检查进程的会话密钥环是否就是
+\fBuser-session-keyring\fR(7)，
+若是，则创建一个新的
+\fBsession-keyring\fR(7)
+来取代它\&。若创建了新的会话密钥环，
+它会在会话密钥环中安装一个指向
+\fBuser-keyring\fR(7)
+的链接，从而让该用户共有的密钥
+能够自动通过它访问\&。此后，
+调用进程的会话密钥环将由其所有子进程继承，
+除非子进程自行覆盖\&。
+.PP
+为了让其他 PAM 模块能够向密钥环附加令牌，
+本模块同时提供
+\fIauth\fR
+（仅限于
+\fBpam_setcred\fR(3)）
+和
+\fIsession\fR
+两个组件\&。会话密钥环在该模块中被创建\&。
+此外，本模块应当尽早出现在 PAM 配置中\&。
+.PP
+本模块主要供登录进程使用\&。请注意，
+会话密钥环被替换之后，
+旧的会话密钥环及其中的密钥将不再可访问\&。
+.PP
+通常不应由
+\fBsu\fR
+之类的程序调用本模块，
+因为通常希望密钥集合能够向下传递到
+替代的上下文中\&。密钥拥有自身的权限系统
+用于管理这一点\&。
+.PP
+keyutils 软件包可用于更直接地操作密钥\&。
+可以从下列位置获取：
+.PP
+\m[blue]\fBKeyutils\fR\m[]\&_1[]_2
+.SH "选项"
+.PP
+debug
+.RS 4
+使用
+\fBsyslog\fR(3)
+记录调试信息\&。
+.RE
+.PP
+force
+.RS 4
+无条件地导致调用进程的会话密钥环被替换\&。
+.RE
+.PP
+revoke
+.RS 4
+若该会话密钥环最初就是为此进程创建的，
+则在调用进程退出时撤销其会话密钥环\&。
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+模块类型\&。
+.SH "返回值"
+.PP
+PAM_SUCCESS
+.RS 4
+本模块通常返回该值
+.RE
+.PP
+PAM_AUTH_ERR
+.RS 4
+认证失败\&。
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误\&。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+该返回值应被 PAM 分发器忽略\&。
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+无法确定用户名\&。
+.RE
+.PP
+PAM_SESSION_ERR
+.RS 4
+若模块参数无效，
+或者发生 ENOMEM 之类的系统错误，
+本模块将返回该值\&。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+未知用户\&。
+.RE
+.SH "示例"
+.PP
+将下面一行添加到登录配置中，
+以便每次登录会话都使用自己的会话密钥环：
+.sp
+.if n \{
+.RS 4
+.\}
+.nf
+session  required  pam_keyinit\&.so
+      
+.fi
+.if n \{
+.RE
+.\}
+.PP
+这可以防止同一用户的密钥从一个会话
+泄漏到另一个会话\&。
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7),
+\fBkeyctl\fR(1)
+.SH "作者"
+.PP
+pam_keyinit 由 David Howells <dhowells@redhat\&.com> 编写\&。
+.SH "注意事项"
+.IP " 1." 4
+Keyutils
+.RS 4
+\%http://people.redhat.com/~dhowells/keyutils/
+.RE
