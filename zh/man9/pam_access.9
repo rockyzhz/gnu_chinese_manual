@@ -1,0 +1,174 @@
+.ll 140
+.TH "PAM_ACCESS" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_access
+.\"    Author: [see the "AUTHORS" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_access \- PAM 模块，用于 logdaemon 风格的登录访问控制
+.SH "概述"
+.HP \w'\fBpam_access\&.so\fR\ 'u
+\fBpam_access\&.so\fR [debug] [noaudit] [nodefgroup] [nodns] [quiet_log] [accessfile=\fIfile\fR] [fieldsep=\fIsep\fR] [listsep=\fIsep\fR]
+.SH "描述"
+.PP
+\fBpam_access\fR PAM 模块主要用于访问管理。它提供 logdaemon 风格的
+登录访问控制，依据可以是登录名、主机名或域名、互联网地址或网络号，
+也可以是终端线路名、X
+\fI$DISPLAY\fR
+的取值，或者在非网络登录时所使用的 PAM 服务名。
+.PP
+默认情况下，访问管理的规则取自配置文件
+/etc/security/access\&.conf
+（若未另行指定其它文件）。随后会读取
+/etc/security/access\&.d/
+目录中各个单独的
+*\&.conf
+文件。这些文件按照系统区域设置的顺序逐个解析。
+各个文件所起的作用，等同于按解析顺序把所有文件拼接在一起。
+这意味着一旦在某个文件中匹配到某个模式，就不再解析后续文件。
+如果用
+\fBaccessfile\fR
+选项显式指定了配置文件，那么上述目录中的文件就不会被解析。
+.PP
+如果 Linux PAM 编译时带有审计支持，该模块会在根据来源
+（主机、tty 等）拒绝访问时进行报告。
+.SH "选项"
+.PP
+accessfile=/path/to/access\&.conf
+.RS 4
+指明使用另一个
+access\&.conf
+风格的配置文件来覆盖默认配置。当不同的服务需要不同的访问列表时，
+这会很有用。
+.RE
+.PP
+debug
+.RS 4
+大量调试信息会通过
+\fBsyslog\fR(3)
+输出。
+.RE
+.PP
+noaudit
+.RS 4
+不把来自被禁止的主机和 tty 的登录记录报告给审计子系统。
+.RE
+.PP
+nodefgroup
+.RS 4
+不括在圆括号中的用户标记不会与组数据库进行匹配。
+为保持向后兼容，默认行为是对未括在圆括号中的标记
+也尝试进行组数据库匹配。
+.RE
+.PP
+nodns
+.RS 4
+不把标记解析为主机名，只解析 IPv4 和 IPv6 地址。
+这意味着若要允许从远程主机登录，必须在
+access\&.conf
+中指定 IP 地址。
+.RE
+.PP
+quiet_log
+.RS 4
+不通过
+\fBsyslog\fR(3)
+记录拒绝访问的信息。
+.RE
+.PP
+fieldsep=separators
+.RS 4
+该选项修改 pam_access 在解析访问配置文件时识别的字段分隔字符。
+例如：
+\fBfieldsep=|\fR
+会使默认的 `:\*(Aq 字符被视为字段值的一部分，
+而 `|\*(Aq 成为字段分隔符。对于希望把 pam_access 用于基于 X 的
+应用程序的系统来说，这可能有用，因为
+\fBPAM_TTY\fR
+项很可能是 "hostname:0" 这种形式，其值中含有 `:\*(Aq 字符。
+不过通常你并不需要这样做。
+.RE
+.PP
+listsep=separators
+.RS 4
+该选项修改 pam_access 在解析访问配置文件时识别的列表分隔字符。
+例如：
+\fBlistsep=,\fR
+会使默认的 ` \*(Aq（空格）和 `\et\*(Aq（制表符）
+被视为列表元素值的一部分，而 `,\*(Aq 成为唯一的列表元素分隔符。
+在组信息取自 Windows 域的系统上这可能有用，因为默认的内置组
+"Domain Users"、"Domain Admins" 中含有空格。
+.RE
+.SH "模块类型"
+.PP
+提供全部模块类型（\fBauth\fR、\fBaccount\fR、\fBpassword\fR 和
+\fBsession\fR）。
+.SH "返回值"
+.PP
+PAM_SUCCESS
+.RS 4
+已授予访问权限。
+.RE
+.PP
+PAM_PERM_DENIED
+.RS 4
+未授予访问权限。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+调用了
+\fBpam_setcred\fR
+，而它不做任何事情。
+.RE
+.PP
+PAM_ABORT
+.RS 4
+无法获取全部相关的数据或选项。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+系统不认识该用户。
+.RE
+.SH "文件"
+.PP
+/etc/security/access\&.conf
+.RS 4
+默认配置文件
+.RE
+.SH "相关命令"
+.PP
+\fBaccess.conf\fR(5)、
+\fBpam.d\fR(5)、
+\fBpam\fR(7)。
+.SH "作者"
+.PP
+logdaemon 风格的登录访问控制方案由 Wietse Venema 设计并实现。
+pam_access PAM 模块由 Alexei Nogin <alexei@nogin\&.dnttm\&.ru> 开发。
+IPv6 支持以及网络（地址）/网络掩码功能由
+Mike Becher <mike\&.becher@lrz\-muenchen\&.de> 开发并提供。
