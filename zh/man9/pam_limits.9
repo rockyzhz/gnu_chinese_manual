@@ -1,0 +1,173 @@
+.ll 140
+.TH "PAM_LIMITS" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_limits
+.\"    Author: [see the "AUTHORS" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_limits \- 限制资源的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_limits\&.so\fR\ 'u
+\fBpam_limits\&.so\fR [conf=\fI/path/to/limits\&.conf\fR] [debug] [set_all] [utmp_early] [noaudit]
+.SH "描述"
+.PP
+pam_limits PAM 模块为用户会话中可以获得的
+系统资源设置限制\&。使用
+\fIuid=0\fR
+的用户同样受到这些限制的影响\&。
+.PP
+默认情况下，限制取自
+/etc/security/limits\&.conf
+配置文件\&。随后会读取
+/etc/security/limits\&.d/
+目录中各个 *\&.conf 文件\&。
+这些文件按 "C" locale 的顺序依次解析\&。
+各个文件的作用等同于把它们按解析顺序
+拼接在一起\&。如果通过模块选项显式指定了
+配置文件，则不会解析上述目录中的文件\&。
+.PP
+本模块不得由多线程应用程序调用\&。
+.PP
+若 Linux PAM 编译时带有审计支持，
+则当本模块因并发登录会话数量上限
+而拒绝访问时，会向审计系统报告\&。
+.SH "选项"
+.PP
+conf=/path/to/limits\&.conf
+.RS 4
+指定一个替代的 limits\&.conf 风格的配置文件，
+以覆盖默认配置\&。
+.RE
+.PP
+debug
+.RS 4
+输出调试信息\&。
+.RE
+.PP
+set_all
+.RS 4
+将配置文件中未指定取值的限制，
+设置为 PID 为 1 的进程所使用的限制\&。
+请注意，如果 init 进程是 systemd，
+那么这些限制并非内核默认限制，
+因此不应使用该选项\&。
+.RE
+.PP
+utmp_early
+.RS 4
+某些有缺陷的应用程序实际上会在用户
+被允许进入系统之前就为其分配 utmp 条目\&。
+如果你所配置 PAM 的某些服务存在这种行为，
+可以有选择地使用该模块参数来补偿这种行为，
+同时仍用单个 limits\&.conf 文件
+保持系统范围的一致性\&。
+.RE
+.PP
+noaudit
+.RS 4
+不向审计子系统报告超出最大登录次数的情况\&。
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+模块类型\&。
+.SH "返回值"
+.PP
+PAM_ABORT
+.RS 4
+无法获取当前限制\&。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+未找到该用户的限制\&。
+.RE
+.PP
+PAM_PERM_DENIED
+.RS 4
+无法设置新的限制\&。
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+无法读取配置文件\&。
+.RE
+.PP
+PAM_SESSION_ERR
+.RS 4
+恢复账户名时出错\&。
+.RE
+.PP
+PAM_SUCCESS
+.RS 4
+限制已更改\&。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+系统不认识该用户\&。
+.RE
+.SH "文件"
+.PP
+/etc/security/limits\&.conf
+.RS 4
+默认配置文件
+.RE
+.SH "示例"
+.PP
+对于需要资源限制的服务（例如 login），
+请在
+/etc/pam\&.d/login
+中把下列一行作为该服务的最后一行
+（通常位于 pam_unix session 行之后）：
+.sp
+.if n \{
+.RS 4
+.\}
+.nf
+#%PAM\-1\&.0
+#
+# Resource limits imposed on login sessions via pam_limits
+#
+session  required  pam_limits\&.so
+    
+.fi
+.if n \{
+.RE
+.\}
+.PP
+对每个使用本模块的服务，
+请把 "login" 替换为相应的服务名\&。
+.SH "相关命令"
+.PP
+\fBlimits.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)\&。
+.SH "作者"
+.PP
+pam_limits 最初由 Cristian Gafton <gafton@redhat\&.com> 编写
