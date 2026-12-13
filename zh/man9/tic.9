@@ -1,0 +1,865 @@
+.ll 140
+.TH "tic" "9" "2025-11-11" "ncurses 6.6" "用户命令"
+.ds lq \(lq
+.ds rq \(rq
+.de bP
+.ie n  .IP \(bu 4
+.el    .IP \(bu 2
+..
+.
+."***************************************************************************
+." Copyright 2018-2024,2025 Thomas E. Dickey                                *
+." Copyright 1998-2016,2017 Free Software Foundation, Inc.                  *
+."                                                                          *
+." Permission is hereby granted, free of charge, to any person obtaining a  *
+." copy of this software and associated documentation files (the            *
+." "Software"), to deal in the Software without restriction, including      *
+." without limitation the rights to use, copy, modify, merge, publish,      *
+." distribute, distribute with modifications, sublicense, and/or sell       *
+." copies of the Software, and to permit persons to whom the Software is    *
+." furnished to do so, subject to the following conditions:                 *
+."                                                                          *
+." The above copyright notice and this permission notice shall be included  *
+." in all copies or substantial portions of the Software.                   *
+."                                                                          *
+." THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS  *
+." OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF               *
+." MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.   *
+." IN NO EVENT SHALL THE ABOVE COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,   *
+." DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR    *
+." OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR    *
+." THE USE OR OTHER DEALINGS IN THE SOFTWARE.                               *
+."                                                                          *
+." Except as contained in this notice, the name(s) of the above copyright   *
+." holders shall not be used in advertising or otherwise to promote the     *
+." sale, use or other dealings in this Software without prior written       *
+." authorization.                                                           *
+."***************************************************************************
+."
+." $Id: tic.1m,v 1.128 2025/11/12 00:49:19 tom Exp $
+.SH "名称"
+\fB\%tic\fP \-
+为 \fIterm\%info\fR 或 \fItermcap\fR 编译终端描述
+.SH "概述"
+\fBtic\fP
+[\fB\-0\fP
+\fB\-1\fP
+\fB\-a\fP
+\fB\-c\fP
+\fB\-C\fP
+\fB\-D\fP
+\fB\-f\fP
+\fB\-g\fP
+\fB\-G\fP
+\fB\-I\fP
+\fB\-K\fP
+\fB\-L\fP
+\fB\-N\fP
+\fB\-q\fP
+\fB\-r\fP
+\fB\-s\fP
+\fB\-t\fP
+\fB\-T\fP
+\fB\-U\fP
+\fB\-V\fP
+\fB\-W\fP
+\fB\-x\fP]
+[\fB\-e\fP \fIterminal\-type\-list\fP]
+[\fB\-o\fP \fIdir\fP]
+[\fB\-Q\fP[\fIn\fP]]
+[\fB\-R\fP \fIsubset\fP]
+[\fB\-v\fP[\fIn\fP]]
+[\fB\-w\fP[\fIn\fP]]
+\fIfile\fP
+.SH "描述"
+.B \%tic
+把源格式的
+.I \%term\%info
+文件转换成
+\fB\%ncurses\fP(3NCURSES)
+库所使用的已编译格式。
+.PP
+正如 \fBterm\fP(5) 所述，
+数据库可以是目录树
+（每个终端条目一个文件），
+也可以是散列数据库
+（每个条目一条记录）。
+.B \%tic
+命令只写入一种类型的条目，
+取决于它是如何构建的。
+.bP
+对于目录树，
+顶层目录
+（例如
+.IR \%/usr/share/terminfo ","
+）指定数据库的位置。
+.bP
+对于散列数据库，则需要一个文件名。
+如果按给定名称找不到该文件，
+但加上后缀 \*(lq.db\*(rq 之后能找到，
+则使用后者。
+.IP
+散列数据库的默认名称与默认目录名相同
+（只是加上 \*(lq.db\*(rq 后缀）。
+.PP
+无论哪种情况（目录或散列数据库），
+.B \%tic
+都会在容器不存在时创建它。
+对目录来说，这个容器是 \*(lqterminfo\*(rq 叶节点，
+对散列数据库来说则是
+.I terminfo.db
+文件。
+.PP
+编译结果通常放在系统的
+.I \%term\%info
+数据库
+.IR \%/etc/terminfo "."
+中。
+已编译的终端描述也可以放到别的
+.I \%term\%info
+数据库中。
+有两种办法实现这一点：
+.bP
+第一，可以使用 \fB\-o\fP 选项覆盖系统默认值，
+也可以在进程环境中把变量 \fI\%TERMINFO\fP
+设置为一个有效的数据库位置。
+.bP
+第二，如果
+.B \%tic
+无法写入
+.I \%/etc/terminfo
+或由
+.I \%TERMINFO
+变量指定的位置，
+它就会查找目录
+.I \%$HOME/.terminfo
+（散列数据库则为
+.IR $HOME/.terminfo.db ")"；
+如果该位置存在，条目就放在那里。
+.PP
+读取
+.I \%term\%info
+条目的库预期按以下顺序依次查找：
+.bP
+由
+.I \%TERMINFO
+环境变量指定的位置，
+.bP
+.IR \%$HOME/.terminfo ","
+.bP
+.I \%TERMINFO_DIRS
+环境变量中列出的目录，
+.bP
+编译时内置的目录列表
+.br
+.RI \%( /etc/terminfo:/lib/terminfo:/usr/share/terminfo ),
+以及
+.bP
+系统的
+.I \%term\%info
+数据库
+.RI \%( /etc/terminfo )。
+.PP
+\fBterminfo\fP(5) 中
+\*(lq获取已编译描述\*(rq 一节有更详细的说明。
+.SS "别名"
+.B \%tic
+与
+.B \%infotocap
+和
+.BR \%captoinfo ";"
+是同一个程序，
+通常它们是指向本程序的链接，
+或由本程序复制而来。
+.bP
+当以
+.BR \%infotocap ","
+调用时，
+.B \%tic
+会设置
+.B \-I
+选项。
+.bP
+当以
+.BR \%captoinfo ","
+调用时，
+.B \%tic
+会设置
+.B \-C
+选项。
+.SH "选项"
+.TP
+.B \-0
+把输出限制为单行。
+.TP
+.B \-1
+把输出限制为单列。
+.TP
+.B \-a
+让
+.B \%tic
+保留被注释掉的能力项，而不是丢弃它们。
+能力项的注释方式是在前面加一个句点。
+.B \-a
+隐含
+.BR \-x "，"
+因为
+.B \%tic
+把被注释掉的条目视为用户自定义的名字。
+如果源文件是
+.I termcap
+格式，
+.B \%tic
+接受版本 6 所要求的两字符名字。
+." TD added this comment in 2003, prompted by discussion with Don Libes.
+." Quoting from SunOS 4.1.3 termcap(5):
+."	Each  termcap  entry consist of a number of colon-separated (:) fields.
+."	The first field for each terminal lists the various names by  which  it
+."	is  known, separated by bar ( | ) characters.  The first name is always
+."	two characters long, and is used by older (version  6)  systems  (which
+."	store  the  terminal  type  in a 16-bit word in a system-wide database).
+." Version 6 sounds like Unix version 6, but termcap was introduced a few
+." years later.  The SunOS man page was based on material in 4.2BSD.
+否则这些名字会被忽略。
+.TP
+\fB\-C\fP
+强制把源转换成
+.I termcap
+格式。
+注意：此选项不同于
+\fB\%infocmp\fP(1) 的
+.B \-C
+选项，因为它不只是转换能力名，
+还把
+.I \%term\%info
+字符串能力值转换成
+.I termcap
+格式。
+.B \%tic
+把不可转换的能力项
+以
+.I \%term\%info
+名字保留在条目中，
+但用两个前导句点将其注释掉。
+实际使用的格式
+为来自
+.I \%term\%info
+格式的转义字符
+加入了一些改进。
+若要求更严格的 BSD 兼容转换，
+请同时指定
+.B \-K
+。
+.IP
+如果
+.B \-C
+与
+.BR \-c "、"
+组合使用，
+.B \%tic
+会做额外的检查，
+报告
+.I \%term\%info
+能力值没有
+.I termcap
+语法中
+精确对应物的情况。
+例如：
+.RS
+.bP
+.B sgr
+通常无法转换，
+因为
+.I termcap
+无法处理两个以上的参数，
+而且
+.I termcap 's
+用于编码带参数能力项的语言
+缺少
+.IR \%term\%info 's
+许多算术和逻辑运算符。
+.RE
+.TP
+.B \-c
+让
+.B \%tic
+只对
+.I file
+做校验，
+包括语法问题和无效的
+.RB \*(lq use \*(''
+引用；
+不会产生输出。
+如果同时指定
+.B \-C
+.RB ( \-I )
+与此选项，
+.B \%tic
+会对那些在
+.RB \*(lq use \*(''
+解析之后
+超过 1023（4096）字节的条目给出警告。
+由于较老的
+.I termcap
+库中缓冲区长度是固定的，
+而且对缓冲区长度的检查存在缺陷
+（并且
+.IR \%term\%info )
+中记录了限制），
+这些条目可能导致其他实现产生核心转储。
+.IP
+.B \%tic
+会检查字符串能力项，
+确保带参数的那些是合法表达式。
+它只校验标准字符串能力项，
+忽略用
+.B \-x
+选项定义的那些。
+.TP
+\fB\-D\fP
+让
+.B \%tic
+打印它所知道的数据库位置，然后退出。
+显示的第一个位置就是它本会写入已编译终端描述的位置。
+如果
+.B \%tic
+按照上面概述的规则
+无法找到可写的数据库位置，
+它将打印一条诊断信息并以错误状态退出，
+而不是打印数据库位置列表。
+.TP
+\fB\-e \fIlist\fR
+把写入和转换限制在以逗号分隔的终端类型
+.I list
+中。
+如果某个终端的名字或别名匹配列表中的某个名字，
+该条目将照常写入或转换。
+否则不会为它产生任何输出。
+如果该选项值中含有 '/'，
+则被解释为包含该列表的文件。
+（注意：根据
+.B \%tic
+的编译方式，
+此选项可能需要 \fB\-I\fP 或 \fB\-C\fP。）
+.TP
+\fB\-f\fP
+显示含 if/then/else/endif 表达式的复杂 terminfo 字符串，
+并缩进以便阅读。
+.TP
+\fB\-G\fP
+以十进制形式显示常量字面量，
+而不是显示它们的字符等价物。
+.TP
+\fB\-g\fP
+以带引号的形式显示常量字符字面量，
+而不是显示它们的十进制等价物。
+.TP
+\fB\-I\fP
+强制把源转换成 terminfo 格式。
+.TP
+\fB\-K\fP
+抑制某些长期存在的
+.I \%ncurses\fP
+对 termcap 格式的扩展，
+例如表示空格的 "\es"。
+.TP
+\fB\-L\fP
+强制把源转换成 terminfo 格式，
+使用 <\fBterm.h\fP> 中列出的 C 语言长变量名。
+.TP
+\fB\-N\fP
+禁用智能默认值。
+通常在从 termcap 转换到 terminfo 时，
+编译器会对字符串能力项
+\fBreset1_string\fP、\fBcarriage_return\fP、\fBcursor_left\fP、
+\fBcursor_down\fP、\fBscroll_forward\fP、\fBtab\fP、\fBnewline\fP、
+\fBkey_backspace\fP、\fBkey_left\fP 和 \fBkey_down\fP
+的默认值作出若干假设，
+然后尝试用废弃的 termcap 能力项推算出正确的值。
+它通常还会
+抑制废弃 termcap 能力项（如 \fBbs\fP）的输出。
+此选项强制进行更字面的转换，
+同时也保留那些废弃能力项。
+.TP
+\fB\-o\fIdir\fR
+把已编译条目写入给定的数据库位置。
+该选项会覆盖 \fI\%TERMINFO\fP 环境变量。
+.TP
+\fB\-Q\fIn\fR
+不以 terminfo（文本）格式显示源，
+而是以十六进制或 base64 形式打印已编译的（二进制）格式，
+具体取决于该选项的值：
+.RS 8
+.TP 3
+1
+十六进制
+.TP 3
+2
+base64
+.TP 3
+3
+十六进制和 base64
+.RE
+.TP
+\fB\-q\fP
+显示转换后的源时抑制注释和空行。
+.TP
+\fB\-R\fIsubset\fR
+把输出限制到给定的子集。
+此选项用于 SVr1、Ultrix 或 HP-UX 上
+那些不支持完整 SVR4/XSI Curses terminfo 集合的
+古老 terminfo 版本，
+以及像 AIX 3.x 那样带有与 SVr4/XSI 不兼容的自身扩展的
+彻底损坏的移植版本。
+.IP
+可用的子集有
+.RS
+\*(lqSVr1\*(rq、
+\*(lqUltrix\*(rq、
+\*(lqHP\*(rq、
+\*(lqBSD\*(rq 和
+\*(lqAIX\*(rq。
+.RE
+.IP
+详情参见 \fBterminfo\fP(5)。
+.TP
+\fB\-r\fP
+强制进行条目解析（因此不会剩下 tc 能力项），
+即使在转换到 termcap 格式时也是如此。
+如果你正在为某个 termcap 库
+（例如 GNU termcap 1.3 及以前版本，
+或 4.3BSD 的 BSD termcap）
+准备 termcap 文件，
+而该库不处理每个条目中的多个 tc 能力项，
+就可能需要此选项。
+.TP
+\fB\-s\fP
+通过显示条目被写入的数据库位置，
+以及已编译条目的数量，
+来概括编译过程。
+.TP
+\fB\-T\fP
+取消对生成的文本的大小限制。
+这主要对测试和分析有用，
+因为已编译的描述是有大小限制的
+（例如 termcap 为 1023，terminfo 为 4096）。
+.TP
+\fB\-t\fP
+让
+.B \%tic
+丢弃被注释掉的能力项。
+通常在从 terminfo 转换到 termcap 时，
+不可转换的能力项会被注释掉。
+.TP
+\fB\-U\fP
+让
+.B \%tic
+在解析完源文件后不再对数据做后处理。
+通常它会推断出较老的 terminfo 数据或 termcap 中
+常常缺失的数据。
+.TP
+\fB\-V\fP
+报告本程序所用的
+.I \%ncurses\fP
+版本，然后退出。
+.TP
+\fB\-v\fIn\fR
+指定把（详细的）输出写到标准错误，
+其中含有显示
+.BR \%tic 's
+进展的跟踪信息。
+.IP
+可选参数 \fIn\fP 是 1 到 9 之间的数字（含两端），
+表示所需信息的详细程度。
+.RS
+.bP
+如果 \fI\%ncurses\fP 没有带跟踪支持编译，
+则忽略该可选参数。
+.bP
+如果省略 \fIn\fP，默认级别为 1。
+.bP
+如果指定了 \fIn\fP 且大于 1，
+详细程度会增加，
+输出（连同跟踪信息）会写入
+\*(lqtrace\*(rq 文件。
+.RE
+.RS
+.PP
+调试标志的级别如下：
+.TP 4
+1
+所创建和链接的文件名
+.TP 2
+与 \*(lquse\*(rq 设施有关的信息
+.TP 3
+散列算法的统计数据
+.TP 4
+扩展能力项的细节
+.TP 5
+（未使用）
+.TP 6
+（未使用）
+.TP 7
+进入字符串表的条目
+.TP 8
+扫描器遇到的记号列表
+.TP 9
+构造散列表时计算出的所有值
+.RE
+.TP
+\fB\-W\fP
+单独使用
+\fB\-w\fP
+选项不会强制折行长字符串。
+请使用 \fB\-W\fP 选项来做到这一点。
+.IP
+如果同时指定 \fB\-f\fP 和 \fB\-W\fP 选项，
+当 \fB\-f\fP 已经拆分过该行时，
+后者会被忽略。
+.TP
+\fB\-w\fIn\fR
+指定输出的宽度。
+该参数是可选的。
+如果省略，默认为 60。
+.TP
+\fB\-x\fP
+把未知的能力项视为用户自定义的
+（参见 \fBuser_caps\fP(5)）。
+也就是说，如果你提供了
+.B \%tic
+不识别的能力名，
+它会从语法推断其类型（布尔型、数值型或字符串），
+并为其建立一个扩展表条目。
+名字以 \*(lqk\*(rq 开头的用户自定义字符串能力项
+被当作功能键处理。
+.SS "参数"
+.TP
+.I file
+包含一个或多个源格式的
+.I \%term\%info
+终端描述；参见 \fBterminfo\fP(5)。
+文件中的每个描述
+描述一种特定终端类型的能力项。
+.IP
+如果
+.I file
+是 \*(lq\-\*(rq，
+则从标准输入流读取数据。
+.I file
+参数也可以是字符设备的路径。
+.SS "处理"
+\fBterminfo\fP(5) 记录了
+.BR \%tic "."
+所识别能力项中的全部，只有一个例外。
+例外是
+.B use
+能力项，
+它使终端类型描述能够通过引用包含其他描述。
+.PP
+.B \%tic
+顺序地读取并编译终端类型描述；
+在任一时刻，程序最多编译一个
+.I current
+条目。
+." That is, tic doesn't recursively compile entries to resolve "use=".
+当
+.B \%tic
+在当前条目中遇到
+.BI use= entry\-name
+字段时，
+它从
+.I \%/etc/terminfo
+读取
+.I entry\-name
+的已编译描述，以补全当前条目。
+如果
+.B \%tic
+已经编译过
+.I entry\-name
+在
+.IR file "、"
+当前条目之前的描述，
+.B \%tic
+会优先使用它。
+." XXX: Check this--tic doesn't read ahead in or index the input file,
+." does it?  Otherwise this feature would break when reading from a
+." pipe.  --GBR
+.B \%tic
+为当前条目复制
+.I entry\-name
+中的能力项，
+但当前条目显式定义的那些除外。
+上述做法对能力项的取消有影响。
+当
+.I entry\-1
+声明
+.RB \*(lq use=\c
+.IR entry\-2 \*(lq,
+时，
+.I entry\-2
+中被取消的能力项也必须出现在
+.I entry\-1
+中且位于
+.RB \*(lq use=\c
+.IR entry\-2 \*(lq
+之前，
+这样这些能力项才会在
+.IR entry\-1 "."
+中被取消。
+.PP
+在旧式存储格式中已编译条目不能超过
+4096 字节，
+使用扩展数字格式时不能超过
+32768 字节。
+名字字段不能超过
+512 字节。
+超过最大别名长度的终端名
+（在长文件名系统上为 32 个字符，其他系统上为 14 个字符）
+将被截断到最大别名长度，
+并打印一条警告消息。
+.SH "文件"
+.TP
+.I /etc/terminfo
+已编译终端描述数据库
+.SH "注记"
+有一些证据表明历史上的
+.B \%tic
+实现把
+描述字段中不含空白的内容
+当作额外的别名或短名。
+本
+.B \%tic
+不这样做，
+但当描述字段可能被这样处理时会给出警告，
+并检查其中是否有危险字符。
+.SH "扩展"
+与 SVr4 的
+.I tic
+命令不同，
+.I \%ncurses
+.I tic
+可以编译
+.I termcap
+源。
+事实上，
+.I \%term\%info
+中的条目与 termcap 语法可以在同一个源文件中混用。
+关于
+.I \%ncurses
+.B \%tic
+视为与
+.I \%term\%info
+名字等价的
+.I termcap
+能力名列表，
+参见 \fBterminfo\fP(5)。
+.PP
+SVr4 手册页没有清楚说明
+.RB \*(lq use \*(''
+能力项的解析规则。
+.IR ncurses 's
+.B \%tic
+会在源文件中的任何位置、
+或以
+.I \%TERMINFO
+环境变量指定位置为根的文件树中的任何位置
+（如果定义了 \fI\%TERMINFO\fP）、
+或用户的
+.I \%$HOME/.terminfo
+数据库中
+（如果存在）、
+或（最后）在系统已编译条目集合中的任何位置
+找到
+.RB \*(lq use \*(''
+的目标。
+.PP
+.I \%ncurses
+.B \%tic
+的错误消息与 GNU C 的错误消息格式相同，
+可以被 GNU Emacs 的 \*(lqcompile\*(rq 设施解析。
+.PP
+除
+.B \-c
+和
+.BR \-v "、"
+之外，其余选项都不可移植。
+.bP
+.I \%ncurses
+.BR \%tic 's
+的大多数选项
+都不被 SVr4
+.IR tic "."
+支持。
+.PP
+.RS
+.B \-0
+.B \-1
+.B \-C
+.B \-G
+.B \-I
+.B \-N
+.B \-R
+.B \-T
+.B \-V
+.B \-a
+.B \-e
+.B \-f
+.B \-g
+.B \-o
+.B \-r
+.B \-s
+.B \-t
+.B \-x
+.RE
+.bP
+NetBSD 的
+.I tic
+支持
+.I \%ncurses
+.B \%tic
+的若干选项。
+.PP
+.RS
+.B \-a
+.B \-o
+.B \-x
+.RE
+.bP
+NetBSD 还增加了
+.BR \-S ","
+这一特性，其作用与
+.I \%ncurses
+.BR \%infocmp 's
+.B \-e
+和
+.B \-E
+选项相同。
+.PP
+SVr4
+.IR tic 's
+.B \-c
+模式不报告坏的
+.RB \*(lq use \*(''
+链接。
+.PP
+除非把
+.I \%TERMINFO
+环境变量显式设为
+.I \%$HOME/.terminfo
+数据库，否则 SVr4 不会编译条目到
+该数据库，也不会从中读取条目。
+.SH "可移植性"
+X/Open Curses Issue\ 7（2009）对 \fBtic\fP 有简要描述。
+它列出一个选项：\fB\-c\fP。
+遗漏 \fB\-v\fP 出人意料。
+变更历史称该描述派生自 Tru64。
+根据它的手册页，该系统也支持 \fB\-v\fP 选项。
+.PP
+Issue\ 7 发布后不久，Tru64 就被停止支持。
+截至 2019 年，存活的
+\fBtic\fP
+实现有 SVr4（AIX、HP-UX 和 Solaris）、
+\fI\%ncurses\fP
+以及 NetBSD curses。
+所有 SVr4 的 \fBtic\fP 程序都支持 \fB\-v\fP 选项。
+NetBSD 的 \fBtic\fP 程序遵循 X/Open 的文档，
+省略了 \fB\-v\fP 选项。
+.PP
+X/Open 的理由说明称，某些
+\fBtic\fP
+实现在省略
+\fIfile\fP
+参数时从标准输入读取终端描述。
+但这些实现都没有这样做。
+它还评论说，有些实现可能选择从
+\*(''./terminfo.src\*(''
+读取，但那是来自 SVr2 的过时行为，
+并非（例如）SVr3 的文档化特性。
+.SH "历史"
+System V Release 2 提供了 \fBtic\fP 工具。
+它接受一个选项：\fB\-v\fP（后面可跟一个数字）。
+根据 Ross Ridge 在 \fImytinfo\fP 中的评论，
+这个版本的 \fBtic\fP
+无法表示被取消的能力项。
+.PP
+System V Release 3 提供了另一个 \fBtic\fP 工具，
+由 Pavel Curtis 编写
+（在 \fIpcurses\fP 中最初名为 \*(lqcompile\*(rq）。
+它增加了 \fB\-c\fP 选项用于检查文件中的错误，
+但要注意 \*(lquse=\*(rq 链接中的错误不会被报告。
+System V Release 3 记录了一些
+在 \fIpcurses\fP 中没有出现的警告消息。
+随着开发推进到 System V Release 4，
+程序本身改动不大，
+但能力项表从 180 项（\fIpcurses\fP）
+增长到 464 项（Solaris）。
+.PP
+在 \fI\%ncurses\fP 开发早期（1993 年），
+Zeyd Ben-Halim 使用 \fImytinfo\fP 中的表
+把 \fIpcurses\fP 表扩展到 469 个能力项
+（456 个与 SVr4 匹配，8 个仅存在于 SVr4，13 个不在 SVr4 中）。
+这 13 个中有 11 个最终被舍弃
+（也许是为了与 X/Open Curses 草案保持一致）。
+例外的是
+\fB\%memory_lock_above\fP 和
+\fB\%memory_unlock\fP（参见 \fB\%user_caps\fP(5)）。
+.PP
+Eric Raymond 把 \fImytinfo\fP 中的部分内容并入 \fI\%ncurses\fP，
+以实现从 termcap 到 terminfo 的源转换，
+并将其扩展以开始开发相应的从 terminfo 到 termcap 的源转换，
+Thomas Dickey 在数年中完成了这项开发。
+.PP
+1999 年，Thomas Dickey 增加了 \fB\-x\fP 选项
+以支持用户自定义的能力项。
+.PP
+2010 年，Roy Marples 为 NetBSD 提供了
+\fBtic\fP 程序和 terminfo 库。
+该实现改造了 \fI\%ncurses\fP 的若干特性，
+包括
+.BR \%tic 's
+\fB\-x\fP 选项。
+.PP
+\fB\-c\fP 选项让
+\fB\%tic
+检查 terminfo 源文件中的问题。
+持续的开发提供了更多检查：
+.bP
+.I pcurses
+有 8 条警告。
+.bP
+1996 年的 \fI\%ncurses\fP 有 16 条警告。
+.bP
+Solaris（SVr4）
+.I curses
+有 28 条警告。
+.bP
+2019 年的 NetBSD
+.I tic
+有 19 条警告。
+.bP
+2019 年的 \fI\%ncurses\fP 有 96 条警告。
+.PP
+.IR \%ncurses 's
+.B \%tic
+所做的检查
+有助于
+转换到 termcap，
+也有助于指出错误和不一致之处。
+它还用于确保与用户自定义能力项的一致性。
+.IR \%ncurses 's
+终端数据库中有 527 个不同的能力项；
+其中 128 个是用户自定义的。
+.SH "作者"
+Eric S. Raymond <esr@snark.thyrsus.com>
+与
+.br
+Thomas E. Dickey <dickey@invisible\-island.net>
+.SH "参见"
+\fB\%captoinfo\fP(1)、
+\fB\%infocmp\fP(1)、
+\fB\%infotocap\fP(1)、
+\fB\%toe\fP(1)、
+\fB\%ncurses\fP(3NCURSES)、
+\fB\%term\fP(5)、
+\fB\%terminfo\fP(5)、
+\fB\%user_caps\fP(5)
