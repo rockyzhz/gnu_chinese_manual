@@ -1,0 +1,240 @@
+.ll 140
+.TH "PAM_SUCCEED_IF" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_succeed_if
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_succeed_if \- 测试账户属性
+.SH "概述"
+.HP \w'\fBpam_succeed_if\&.so\fR\ 'u
+\fBpam_succeed_if\&.so\fR [\fIflag\fR...] [\fIcondition\fR...]
+.SH "描述"
+.PP
+pam_succeed_if\&.so 的设计目标是依据被认证用户所属
+账户的属性，或其他 PAM 项的取值，
+来决定认证成功还是失败。
+其用途之一是根据该测试结果来选择
+是否加载其他模块。
+.PP
+应当以模块参数的形式向本模块提供
+一个或多个条件，只有当所有条件都满足时，
+认证才会成功。
+.SH "选项"
+.PP
+以下
+\fIflag\fR
+受支持：
+.PP
+debug
+.RS 4
+开启发送到 syslog 的调试消息。
+.RE
+.PP
+use_uid
+.RS 4
+使用应用程序运行时所属用户的账户来求值条件，
+而不是使用被认证用户的账户。
+.RE
+.PP
+quiet
+.RS 4
+不把失败或成功记录到系统日志。
+.RE
+.PP
+quiet_fail
+.RS 4
+不把失败记录到系统日志。
+.RE
+.PP
+quiet_success
+.RS 4
+不把成功记录到系统日志。
+.RE
+.PP
+audit
+.RS 4
+把未知用户记录到系统日志。
+.RE
+.PP
+\fICondition\fR 由三个词构成：
+一个字段、一项测试以及一个待测值。
+.PP
+可用字段有
+\fIuser\fR、
+\fIuid\fR、
+\fIgid\fR、
+\fIshell\fR、
+\fIhome\fR、
+\fIruser\fR、
+\fIrhost\fR、
+\fItty\fR
+和
+\fIservice\fR：
+.PP
+field < number
+.RS 4
+字段的数值小于 number。
+.RE
+.PP
+field <= number
+.RS 4
+字段的数值小于或等于 number。
+.RE
+.PP
+field eq number
+.RS 4
+字段的数值等于 number。
+.RE
+.PP
+field >= number
+.RS 4
+字段的数值大于或等于 number。
+.RE
+.PP
+field > number
+.RS 4
+字段的数值大于 number。
+.RE
+.PP
+field ne number
+.RS 4
+字段的数值不等于 number。
+.RE
+.PP
+field = string
+.RS 4
+字段与给定的字符串完全匹配。
+.RE
+.PP
+field != string
+.RS 4
+字段与给定的字符串不匹配。
+.RE
+.PP
+field =~ glob
+.RS 4
+字段匹配给定的 glob。
+.RE
+.PP
+field !~ glob
+.RS 4
+字段不匹配给定的 glob。
+.RE
+.PP
+field in item:item:\&.\&.\&.
+.RS 4
+字段包含在以冒号分隔的条目列表中。
+.RE
+.PP
+field notin item:item:\&.\&.\&.
+.RS 4
+字段不包含在以冒号分隔的条目列表中。
+.RE
+.PP
+user ingroup group[:group:\&.\&.\&.\&.]
+.RS 4
+用户属于给定的组。
+.RE
+.PP
+user notingroup group[:group:\&.\&.\&.\&.]
+.RS 4
+用户不属于给定的组。
+.RE
+.PP
+user innetgr netgroup
+.RS 4
+(user,host) 属于给定的 netgroup。
+.RE
+.PP
+user notinnetgr group
+.RS 4
+(user,host) 不属于给定的 netgroup。
+.RE
+.SH "提供的模块类型"
+.PP
+提供所有模块类型（\fBaccount\fR、
+\fBauth\fR、
+\fBpassword\fR
+和
+\fBsession\fR）。
+.SH "返回值"
+.PP
+PAM_SUCCESS
+.RS 4
+条件为真。
+.RE
+.PP
+PAM_AUTH_ERR
+.RS 4
+条件为假。
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+发生了服务错误，或者参数无法被正确解析。
+.RE
+.SH "示例"
+.PP
+用于模拟
+\fIpam_wheel\fR
+的行为，但没有回退到 group 0 的机制，
+只能通过同时检查 root 组成员资格来近似实现：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+auth required pam_succeed_if\&.so quiet user ingroup wheel:root
+    
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+在类型匹配的前提下，只有当 UID 大于 500 时
+才加载 othermodule 规则。
+调整 default 之后的数字可以跳过若干条规则。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+type [default=1 success=ignore] pam_succeed_if\&.so quiet uid > 500
+type required othermodule\&.so arguments\&.\&.\&.
+    
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBglob\fR(7)、
+\fBpam\fR(7)
+.SH "作者"
+.PP
+Nalin Dahyabhai <nalin@redhat\&.com>
