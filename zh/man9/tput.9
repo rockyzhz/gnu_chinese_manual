@@ -1,0 +1,1024 @@
+.ll 140
+.TH "tput" "9" "2025-11-11" "ncurses 6.6" "用户命令"
+.ds lq \(lq
+.ds rq \(rq
+.ds ga \(ga
+.de bP
+.ie n  .IP \(bu 4
+.el    .IP \(bu 2
+..
+.SH "名称"
+\fB\%tput\fP \-
+初始化终端、测试其各项功能，或查询 \fI\%term\%info\fP 数据库
+.SH "语法"
+\fBtput\fP [\fB\-v\fP] [\fB\-T\fP \fIterminal-type\fP]
+{\fIcap-code\fP [\fIparameter\fP .\|.\|.\&]} .\|.\|.
+.PP
+\fBtput\fP [\fB\-v\fP] [\fB\-T\fP \fIterminal-type\fP] [\fB\-x\fP] \fBclear\fP
+.PP
+\fBtput\fP [\fB\-v\fP] [\fB\-T\fP \fIterminal-type\fP] \fBinit\fP
+.PP
+\fBtput\fP [\fB\-v\fP] [\fB\-T\fP \fIterminal-type\fP] \fB\%reset\fP
+.PP
+\fBtput\fP [\fB\-v\fP] [\fB\-T\fP \fIterminal-type\fP] \fB\%longname\fP
+.PP
+\fBtput\fP [\fB\-v\fP] \fB\-S\fP
+.PP
+\fBtput\fP [\fB\-v\fP] \fB\-V\fP
+.SH "描述"
+.B \%tput
+使用
+.I \%term\%info
+库和数据库，把与终端相关的能力和信息提供给 shell，
+用来初始化或复位终端，
+或者
+报告当前
+（或指定的）
+终端类型的描述。
+终端能力通过
+.IR cap-code "."
+访问。
+.PP
+\fB\%terminfo\fP(5) 详细讨论了终端能力，
+并给出了标准化的
+.IR cap-codes "."
+的完整列表。
+\fB\%user_caps\fP(5) 介绍了其它广泛使用
+但非标准的能力。
+.PP
+获取能力值时，
+结果取决于该能力的类型。
+.TP 9
+布尔型
+.B \%tput
+在终端拥有
+.I cap-code
+时把退出状态置为
+.B 0
+，
+否则置为
+.B 1
+。
+.TP
+数值型
+.B \%tput
+在已定义时把
+.I cap-code
+的十进制值写入标准输出流，
+后跟一个换行符；
+若未定义，则写入
+.RB ( \-1 )。
+.TP
+字符串型
+.B \%tput
+在已定义时把
+.I cap-code
+的值写入标准输出流，
+且不带尾随换行符。
+.PP
+在使用标准输出上返回的值之前，
+应用程序应当检查
+.BR \%tput 's
+的退出状态，
+确认其为 0；
+参见下文「退出状态」一节。
+.SS "操作数"
+一般来说，
+操作数是
+.IR cap-code "，"
+即终端数据库中的某个能力代码，
+或是该能力的参数。
+其中有三个由
+.BR \%tput ":"
+特别识别：
+.BR init "、"
+.BR \%reset "，"
+以及
+.BR \%longname "."
+虽然它们形似能力代码，
+实际上却被特殊处理；
+我们称之为「伪能力」。
+.TP 11
+.I cap-code
+表示终端数据库中的某个能力。
+.IP
+如果
+.I cap-code
+是带参数的字符串类型，
+.B \%tput
+就把
+.I cap-code
+之后的参数解释为该能力的参数，
+数量不超过该能力所需的固定个数。
+.IP
+多数参数是数值型的。
+只有少数终端能力需要字符串参数；
+.B \%tput
+使用一张表来判断哪些能力应当按字符串传递。
+通常
+.B \%tput
+使用 \fB\%tparm\fP(3NCURSES) 来完成替换。
+若没有为该能力给出任何参数，
+.B \%tput
+则原样写出该字符串而不做替换。
+.TP
+.B init
+初始化终端。
+若终端数据库存在，
+且有与用户终端类型对应的条目，
+则会发生以下事情。
+.RS
+.TP 5
+(1)
+.B \%tput
+获取该终端的模式设置。
+它依次测试与下列对象相对应的文件描述符：
+.RS
+.bP
+标准错误流，
+.bP
+标准输出流，
+.bP
+标准输入流，
+.bP
+以及
+.bP
+.I \%/dev/tty
+.RE
+.IP
+以获得终端设置。
+取得这些设置之后，
+.B \%tput
+会记住今后更新时应当使用哪个描述符。
+.TP
+(2)
+如果无法从操作系统获得终端的尺寸，
+但环境或终端类型数据库条目中描述了尺寸，
+.B \%tput
+就会更新操作系统对尺寸的认知。
+.TP
+(3)
+.B \%tput
+更新终端模式。
+.RS
+.bP
+按条目中的规定打开或关闭制表符扩展，
+并且
+.bP
+若不扩展制表符，
+则设置标准制表位
+（每 8 个空格一个）。
+.RE
+.TP
+(4)
+若存在初始化能力
+（详见
+\fB\%terminfo\fP(5) 中的「制表符与初始化」一节），
+.B \%tput
+就把它们写入标准输出流。
+.TP
+(5)
+.B \%tput
+刷新标准输出流。
+.RE
+.IP
+如果某个条目缺少完成上述某项活动所需的信息，
+.br
+该活动会被静默跳过。
+.TP
+.B reset
+重新初始化终端。
+复位与初始化有两点不同。
+.RS
+.TP 5
+(1)
+.B \%tput
+把终端模式设置为「正常」状态，
+.RS
+.bP
+启用规范（cooked）模式和回显模式，
+.bP
+禁用 cbreak 模式和 raw 模式，
+.bP
+启用换行转换，
+.bP
+并把任何特殊输入字符设置为默认值。
+.RE
+.TP 5
+(2)
+如果为该终端类型定义了复位能力，
+.B \%tput
+就把它们写入输出流。
+否则，
+.B \%tput
+使用任何已定义的初始化能力。
+复位能力的细节见
+\fB\%terminfo\fP(5) 中的「制表符与初始化」一节。
+.RE
+.TP
+.B longname
+.I \%term\%info
+条目以一个或多个名字开头，
+应用程序可以通过这些名字引用该条目，
+它们位于能力列表之前。
+各名字之间用
+.B |
+字符分隔。
+X/Open Curses 把最后一个名字称为「长名字」，
+并指出其中可以包含空白。
+.IP
+.B \%tic
+在最后一个名字不含空白时会给出警告，
+这是为了兼容那些
+.I \%term\%info
+旧条目——它们曾把长名字当作可选特性。
+长名字也常被称为描述字段。
+.IP
+如果终端数据库存在，
+且有与用户终端类型对应的条目，
+.B \%tput
+就把它的描述报告到标准输出流，
+且不带尾随换行符。
+参见 \fB\%terminfo\fP(5)。
+.PP
+.I 注意:
+把
+.B "tput init"
+或
+.B "tput reset"
+的输出重定向到文件
+只能捕获它们的部分动作。
+对终端模式的改动不受文件描述符重定向的影响，
+因为终端模式是通过 \fI\%ioctl\fP(2) 改变的。
+.SS "别名"
+如果
+.B \%tput
+通过名字为
+.BR clear "、"
+.BR init "、"
+或
+.BR \%reset
+的链接被调用，
+它的行为就如同以相应的（伪）能力操作数运行。
+例如，
+执行一个指向
+.B \%tput
+的、名为
+.B \%reset
+的链接，
+其效果与
+.B "tput \%reset"
+相同。
+.PP
+这一特性由
+.I \%ncurses
+5.2 在 2000 年引入。
+它很少被使用。
+.TP
+.B \%clear
+是一个独立的程序，
+既更小也更常被使用。
+.TP
+.B init
+与另一个广泛使用的程序同名。
+.TP
+.B \%reset
+由 \fB\%tset\fP(1) 工具提供
+（同样通过名为
+.B \%reset
+的链接）。
+.SS "终端尺寸"
+除伪能力
+（例如
+.BR init ）
+之外，
+.B \%tput
+还特别对待
+.B lines
+和
+.B cols
+这两个
+.IR cap-codes "："
+它可以调用 \fB\%setupterm\fP(3NCURSES) 来获得终端尺寸。
+.bP
+第一，
+.B \%tput
+试图从终端数据库中获取这些能力。
+对终端模拟器来说这通常会失败，
+.br
+因为它们没有固定的窗口尺寸，因而省略了这些能力。
+.bP
+然后它向操作系统询问终端的尺寸，
+这通常有效，
+除非连接是经过不支持「NAWS」
+（关于窗口尺寸的协商）的串行线路。
+.bP
+最后，它检查环境变量
+.I LINES
+和
+.IR \%COLUMNS "，"
+它们可能覆盖终端尺寸。
+.PP
+如果给出了
+.B \-T
+选项，
+.B \%tput
+会调用
+.BR \%use_tioctl(TRUE) " "
+从而忽略环境变量，
+转而依赖操作系统
+（最终是终端数据库）。
+.SH "选项"
+.TP 9
+.B \-S
+每次调用
+.B \%tput
+时获取多个能力。
+这些能力必须从标准输入流传给
+.B \%tput
+，而不是取自命令行
+（参见下文「示例」一节）。
+每行只允许一个
+.I cap-code
+。
+.B \-S
+选项会改变
+.B 0
+和
+.B 1
+这两个退出状态的含义
+（参见下文「退出状态」一节）。
+.IP
+有些能力使用字符串参数而非数值参数。
+.B \%tput
+依靠内置的表以及输入中是否存在参数
+来决定如何解释它们，
+以及是否使用 \fB\%tparm\fP(3NCURSES)。
+.TP
+.BI \-T\  type
+指定终端的
+.IR type "。"
+通常不需要这个选项，
+因为默认值取自
+.I TERM
+环境变量。
+若指定了该选项，
+环境变量
+.I LINES
+和
+.I \%COLUMNS
+也会被忽略。
+.TP
+.B \-v
+使
+.B \%tput
+以详细方式运行，
+报告各种警告。
+.TP
+.B \-V
+报告与
+.B \%tput
+关联的
+.I \%ncurses
+版本，
+并以成功状态退出。
+.TP
+.B \-x
+阻止
+.B "tput clear"
+尝试清除回滚缓冲区。
+.SH "退出状态"
+通常应当按如下方式解释
+.BR \%tput "'s"
+的退出状态。
+.PP
+未指定
+.B \-S
+时：
+.TP 5
+.B 0
+存在布尔型或字符串型能力
+.TP
+.B 1
+缺少布尔型或数值型能力
+.TP
+.B 2
+用法错误或未指定终端类型
+.TP
+.B 3
+无法识别的终端类型
+.TP
+.B 4
+无法识别的能力代码
+.TP
+.B >4
+系统错误（4 + \fBerrno\fP）
+.PP
+使用
+.B \-S
+选项时，
+某些状态的含义会发生变化。
+.PP
+指定
+.B \-S
+时：
+.TP 5
+.B 0
+所有操作数均已解释
+.TP
+.B 1
+未使用
+.TP
+.B 4
+部分操作数未被解释
+.SH "环境"
+若未指定
+.B \-T
+选项，
+.B \%tput
+会读取至多三个环境变量。
+.TP 9
+.I COLUMNS
+以字符数指定屏幕宽度。
+.TP
+.I LINES
+以字符数指定屏幕高度。
+.TP
+.I TERM
+表示终端类型。
+每种终端类型各不相同，
+尽管许多类型彼此相似。
+.SH "文件"
+.TP
+.I /usr/share/tabset
+制表位初始化数据库
+.TP
+.I /etc/terminfo
+已编译的终端描述数据库
+.SH "可移植性"
+随着时间推移，
+.I \%ncurses
+的
+.B \%tput
+在两个方面与 System\ V 的版本不同，
+其中一个如今基本只具有历史意义。
+.bP
+System\ V 的
+.B "tput cap\-code"
+把结果写到标准输出，
+而标准输出未必是终端设备。
+不过，
+那些用来操纵终端模式的操作数可能并不使用标准输出。
+.IP
+System\ V 的
+.I tput
+的
+.B init
+和
+.B \%reset
+操作数采用了来自 4.1cBSD
+.I tset
+的逻辑，
+用来操纵终端模式。
+它检查与终端设备关联的同样那些文件描述符
+（以及
+.IR \%/dev/tty ")"
+，就像现在的
+.I \%ncurses
+所做的那样；
+若一个都没有，
+最终就假定是 1200 波特率的终端。
+在更新终端模式时，
+它会忽略错误。
+.IP
+在
+.I \%ncurses
+6.1 之前
+（参见下文「历史」一节），
+.B \%tput
+并不修改终端模式。
+现在它采用与 System\ V 类似的方案，
+使用与
+.B \%tset
+共用的函数
+（最终基于 4.4BSD 的
+.IR tset ）。
+若它无法打开终端
+（例如由 \fIcron\fP(1) 运行时），
+.B \%tput
+便以错误状态退出。
+.bP
+System\ V 的
+.I tput
+假定某个
+.I cap-code
+操作数的类型是数值型，
+只要其值的全部字符都是十进制数字；
+若不是，
+它就把该
+.I cap-code
+当作字符串型能力。
+.IP
+大多数支持
+.I cap-code
+操作数的实现使用 \fB\%tparm\fP(3NCURSES) 函数来展开其参数。
+该函数要求参数是数值与字符串的混合，
+因此
+.B \%tput
+必须知道每种参数应使用哪种类型。
+.IP
+.I \%ncurses
+的
+.B \%tput
+使用一张表来确定标准
+.I cap-code
+操作数的参数类型，
+并用一个内部函数来分析非标准的
+.I cap-code
+操作数。
+.IP
+虽然这种分析比 System\ V 的实用程序更可靠，
+但也引入了一个可移植性问题。
+一位 OpenBSD 开发者改编了
+.I \%ncurses
+中的内部库函数，
+把基于 NetBSD
+.IR termcap
+的
+.I tput
+移植到
+.IR \%term\%info "，"
+并修改它以解释命令行上的多个
+.I cap-codes
+（及其参数）。
+可移植的应用不应依赖这一特性；
+.I \%ncurses
+提供它只是为了支持专为 OpenBSD 编写的应用。
+.PP
+.I \%ncurses
+对
+.IR tput "、"
+与其它实现不同的「通用」实现，
+在编译时包含 termcap 支持的情况下，
+同时接受
+.I termcap
+和
+.I \%term\%info
+两种
+.I cap-codes
+。
+不过在这种情况下，
+.I termcap
+与
+.I \%term\%info
+代码有两处歧义；
+.I \%ncurses
+假定采用
+.I \%term\%info
+代码。
+.bP
+.I cap-code
+.B dl
+对
+.I termcap
+表示
+.B \%delete_line "，"
+而对
+.IR \%term\%info "."
+表示
+.B \%parm_delete_line "。"
+.I termcap
+用代码
+.B DL
+表示
+.BR \%parm_delete_line "。"
+.I \%term\%info
+用代码
+.B dl1
+表示
+.BR \%delete_line "。"
+.bP
+.I cap-code
+.B ed
+对
+.I termcap
+表示
+.B \%exit_delete_mode "，"
+而对
+.IR \%term\%info "."
+表示
+.B \%clr_eos "。"
+.I termcap
+用代码
+.B cd
+表示
+.BR \%clr_eos "。"
+.I \%term\%info
+用代码
+.B rmdc
+表示
+.BR \%exit_delete_mode "。"
+.PP
+.B \%longname
+操作数、
+.B \-S
+选项以及下文
+.B cup
+示例中用到的参数替换特性，
+在 SVr4（1989）之前的 AT&T/USL
+.I curses
+中都不受支持。
+后来，4.3BSD-Reno（1990）增加了对
+.B \%longname
+的支持，
+并在 1994 年由 NetBSD 增加了对参数替换特性的支持。
+.PP
+IEEE Std 1003.1／The Open Group Base Specifications Issue\ 7
+（POSIX.1-2008）
+只记录了
+.BR clear "、"
+.BR init "，"
+和
+.B \%reset
+这几个操作数。
+这一取舍引出若干值得注意的观察。
+.bP
+.I \%ncurses
+支持
+.B clear
+就像支持其它任何标准
+.IR cap-code "。"
+其余几个
+.RB ( init
+和
+.BR \%longname ")"
+则不对应终端能力。
+.bP
+像 Solaris、IRIX64 和 HP-UX 这类基于 SVr4 的系统上的
+.I tput
+，
+以及 AIX 和 Tru64 等其它系统上的
+.I tput
+，
+也支持标准
+.I cap-code
+操作数。
+.bP
+像 FreeBSD 这样的少数平台，
+其各自的
+.I tput
+命令识别的是
+.I termcap
+代码而不是
+.I \%term\%info
+能力代码。
+自 2010 年起，
+NetBSD 的
+.I tput
+改用
+.I \%term\%info
+代码；
+在此之前，
+它（与 FreeBSD 一样）
+识别
+.I termcap
+代码。
+.IP
+自 2021 年起，
+FreeBSD 使用
+.I \%ncurses
+的
+.BR tput "，"
+并配置为同时支持
+.I \%term\%info
+（优先测试）和
+.I termcap
+（作为后备）。
+.PP
+由于（看来）所有经认证的 Unix 系统都支持完整的能力代码集合，
+只记录少数几个的理由可能并不明显。
+.bP
+X/Open Curses Issue\ 7 对
+.B tput
+的记述方式不同，
+其中包含
+.I cap-code
+以及本实现所用的其它特性。
+.bP
+也就是说，
+.IR tput ":"
+存在两个标准：POSIX（一个子集）与 X/Open Curses（完整实现）。
+POSIX 只记录一个子集，
+以避免把 X/Open Curses 和终端能力数据库纳入其中的复杂性。
+.bP
+虽然完全可以不用
+.IR curses "、"
+就写出一个
+.I tput
+程序，
+但凡带有
+.I curses
+实现的系统都提供一个
+.I tput
+实用程序，
+而它同时也支持标准
+.IR cap-codes "。"
+.PP
+X/Open Curses Issue\ 7（2009）是第一个记录这些实用程序的版本。
+然而，X/Open Curses 的这一部分并不遵循既有惯例
+（即 System\ V
+.I curses
+的行为）。
+.bP
+它把退出状态 4 分配给「无效操作数」，
+其含义可能与「未知能力」相同。
+例如，
+Solaris
+.I xcurses
+的源代码在这种情况下使用「invalid」一词。
+.bP
+它把退出状态 255 分配给未在
+.I \%term\%info
+数据库中指定的数值变量。
+这很可能是一处文档错误，
+把写到标准输出表示数值能力缺失或被取消的
+.B \-1
+误当成了（无符号的）退出状态。
+.PP
+各种 System\ V 实现
+（AIX、HP-UX、Solaris）
+使用与
+.IR \%ncurses "."
+相同的退出状态。
+.PP
+NetBSD 的
+.I curses
+所记录的退出状态
+既不对应
+.I \%ncurses
+也不对应 X/Open Curses。
+.SH "历史"
+Bill Joy 在 1980 年 10 月开发 4BSD 期间编写了一个
+.I tput
+命令。
+这个最初版本只清除屏幕，
+并未随正式发行版发布。
+.PP
+System\ V 开发了另一个
+.I tput
+命令。
+.bP
+SVr2（1984）提供了一个简陋的
+.I tput
+，它用每个
+能力名来检查参数，并返回相应的值。
+这一版本的
+.I tput
+对带参数的能力不使用 \fB\%tparm\fP(3NCURSES)。
+.bP
+SVr3（1987）用一个功能更全的程序取代了它，
+该程序对
+.B init
+和
+.B \%reset
+操作数
+（占整个程序的一半以上）的支持
+吸收了 Eric Allman 编写的 BSD
+.I tset
+的
+.B \%reset
+特性。
+.bP
+SVr4（1989）通过在
+.B init
+逻辑中使用
+.B \%orig_colors
+.RB ( oc )
+和
+.B \%orig_pair
+.RB ( op )
+能力而加入了颜色初始化。
+.PP
+Keith Bostic 为在 4.3BSD-Reno（1990）中发布而重构了 BSD 的
+.I tput，
+使之遵循 System\ V
+.I tput
+的接口，
+做法是接受若干以
+.I \%term\%info
+（伪）能力命名的参数：
+.BR clear "、"
+.BR init "、"
+.BR \%longname "，"
+以及
+.BR \%reset "。"
+不过，
+由于他手头只有
+.I termcap，
+该程序对其它能力接受
+.I termcap
+代码。
+同时，
+Bostic 的 BSD
+.I tput
+并不像更早的 BSD
+.I tset
+那样修改终端模式。
+在同一时期，
+Bostic 还添加了一个名为
+.B clear
+的 shell 脚本，用
+.I tput
+来清除屏幕。
+这些后来成为 BSD 的「现代」
+.IR tput "."
+实现。
+.PP
+.I \%ncurses
+的
+.B \%tput
+的起源既不在 System\ V，也不在 BSD，
+而是在 Ross Ridge 的
+.I \%mytinfo
+软件包中，
+该软件包于 1992 年 12 月发布在
+.I comp.sources.unix
+上。
+Ridge 的程序比 BSD 的程序更精细地利用了终端能力。
+Eric Raymond 在 1995 年 6 月把该
+.I tput
+程序
+（以及
+.IR \%mytinfo ")"
+的其它部分）用于
+.I \%ncurses
+。
+他几乎原封不动地吸收了处理终端能力的部分，
+并改进了命令行参数的处理方式。
+.PP
+在
+.I \%ncurses
+6.1（2018）之前，
+它的
+.B \%tset
+和
+.B \%tput
+两个实用程序是有差异的。
+.bP
+.B \%tset
+更有效，
+它会复位终端的模式和特殊输入字符。
+.bP
+另一方面，
+.BR \%tset "'s"
+用于复位终端的终端能力种类较为有限；
+它只有
+.B \%reset_1string
+.RB ( rs1 )、"
+.B \%reset_2string
+.RB ( rs2 )、"
+以及
+.B \%reset_file
+.RB ( rf )
+的等价物，
+而没有
+.BR \%tput "."
+所具有的制表位与边距更新特性。
+.PP
+.I \%reset
+程序传统上是
+.B \%tset
+的别名，
+因为它能够复位终端的模式和特殊输入字符。
+.PP
+自
+.I \%ncurses
+6.1 起，
+这两个程序的「reset」特性（大体上）相同。
+仍存在两处细微差异。
+.bP
+在执行复位时，
+.B \%tset
+程序会检查设备看起来是否是伪终端
+（终端模拟器程序可能使用伪终端），
+若不是，
+就等待一秒，
+以防它正在与硬件终端通信。
+.bP
+两个程序把终端初始化字符串写入不同的流；
+即
+.B \%tset
+写入标准错误，
+而
+.BR \%tput "."
+写入标准输出。
+.SH "示例"
+.TP
+.B "tput init"
+按照
+.I TERM
+环境变量中终端的类型初始化终端。
+若系统登录时不能可靠地初始化终端，
+可在导出
+.I TERM
+环境变量之后，
+把这条命令加入
+.I \%$HOME/.profile
+。
+.TP
+.B "tput \-T5620 reset"
+复位 AT&T 5620 终端，
+覆盖
+.I TERM
+环境变量中的终端类型。
+.TP
+.B "tput cnorm"
+把光标设为正常可见。
+.TP
+.B "tput home"
+把光标移到第 0 行第 0 列，
+即屏幕的左上角，
+通常称为「home」光标位置。
+.TP
+.B "tput clear"
+清除屏幕：
+把
+.B \%clear_screen
+能力的值写入标准输出流。
+.TP
+.B "tput cols"
+报告当前终端类型使用的列数。
+.TP
+.B "tput \-Tadm3a cols"
+报告 ADM-3A 终端使用的列数。
+.TP
+.B "strong=\(gatput smso\(ga normal=\(gatput rmso\(ga"
+把 shell 变量设为能力值：
+.B strong
+和
+.BR normal "，"
+分别用于开始和结束
+终端的突出显示模式。
+可以用它们来显示提示符。
+.IP
+.EX
+.RS 14
+printf "${strong}Username:${normal} "
+.RE
+.EE
+.TP
+.B "tput hc"
+通过退出状态指出终端是否为硬拷贝设备。
+.TP
+.B "tput cup 23 4"
+把光标移到第 23 行第 4 列。
+.TP
+.B "tput cup"
+报告
+.B \%cursor_address
+.RB ( cup )
+能力
+（用于移动光标）的值，
+不替换任何参数。
+.TP
+.B "tput longname"
+报告
+.I \%term\%info
+数据库对
+.I TERM
+环境变量中所指定终端类型的描述。
+.TP
+.B "tput \-S"
+处理多个能力。
+.B \-S
+选项配合 shell 的「heredoc」使用效果很好。
+.IP
+.EX
+.nf
+.RB $\  "tput \-S <<!"
+.RB >\  clear
+.RB >\  "cup 10 10"
+.RB >\  bold
+.RB >\  !
+.fi
+.EE
+.IP
+上述做法会清除屏幕、
+把光标移到位置
+(10, 10)
+并打开粗体
+（高亮）
+模式。
+.TP
+.B "tput clear cup 10 10 bold"
+执行与上述
+.B "tput \-S"
+示例相同的动作。
+.SH "参见"
+\fB\%clear\fP(1)、
+\fB\%stty\fP(1)、
+\fB\%tabs\fP(1)、
+\fB\%tset\fP(1)、
+\fB\%termcap\fP(3NCURSES)、
+\fB\%terminfo\fP(5)、
+\fB\%user_caps\fP(5)
