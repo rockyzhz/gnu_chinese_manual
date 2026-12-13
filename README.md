@@ -62,7 +62,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 **815 个命令**的中文手册，全部在 `zh/man9/` 下。
 
-清单共 2296 个命令，已译 815，还剩 1481（35% 完成）。
+清单共 2295 个命令，已译 815，还剩 1480（35% 完成）。
 
 日常最常敲的那批基本齐了：文件和目录操作、文本处理、进程查看、用户管理、网络排查、压缩解压、磁盘挂载、终端复用，都能看到中文。
 
@@ -89,7 +89,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 参与翻译
 
-还有 1481 个命令没翻。任务清单和翻译规范在 `agent` 分支：
+还有 1480 个命令没翻。任务清单和翻译规范在 `agent` 分支：
 
 ```bash
 git fetch origin agent && git checkout agent
