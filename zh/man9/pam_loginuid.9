@@ -1,0 +1,112 @@
+.ll 140
+.TH "PAM_LOGINUID" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_loginuid
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_loginuid \- 将用户的登录 uid 记录到进程属性
+.SH "概述"
+.HP \w'\fBpam_loginuid\&.so\fR\ 'u
+\fBpam_loginuid\&.so\fR [require_auditd]
+.SH "描述"
+.PP
+pam_loginuid 模块为已完成认证的进程
+设置 loginuid 进程属性\&.
+这是应用程序能够被正确审计
+所必需的\&.
+本 PAM 模块只应用于
+login、sshd、gdm、vsftpd、crond
+和 atd 之类的入口应用程序\&.
+除此之外可能还有其他入口应用程序\&.
+不应当将它用于 sudo 或 su
+之类的应用程序，
+因为那会把 loginuid 改为
+用户刚刚切换到的账户，
+从而违背本模块的用途\&.
+.SH "选项"
+.PP
+require_auditd
+.RS 4
+给出该选项时，
+本模块会查询审计守护进程的状态，
+若其未运行则拒绝登录\&.
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+模块类型\&.
+.SH "返回值"
+.PP
+.PP
+PAM_SUCCESS
+.RS 4
+loginuid 值已设置；
+若请求了检查，则 auditd 正在运行\&.
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+系统上不存在 /proc/self/loginuid 文件，
+或登录进程运行在 uid 命名空间内
+且内核不支持覆盖 loginuid\&.
+.RE
+.PP
+PAM_SESSION_ERR
+.RS 4
+其他任何错误导致无法设置 loginuid，
+或 auditd 未在运行\&.
+.RE
+.SH "示例"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#%PAM\-1\&.0
+auth       required     pam_unix\&.so
+auth       required     pam_nologin\&.so
+account    required     pam_unix\&.so
+password   required     pam_unix\&.so
+session    required     pam_unix\&.so
+session    required     pam_loginuid\&.so
+    
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7),
+\fBauditctl\fR(8),
+\fBauditd\fR(8)
+.SH "作者"
+.PP
+pam_loginuid 由 Steve Grubb <sgrubb@redhat\&.com> 编写
