@@ -1,0 +1,944 @@
+'\\" t
+.\"     Title: polkit
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: February 2021
+.\"    Manual: polkit
+.\"    Source: polkit
+.\"  Language: Chinese
+.\"
+.TH "POLKIT" "9" "February 2021" "polkit" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.ll 140
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+polkit \- 授权管理器
+.SH "概览"
+.PP
+polkit 提供一套授权 API，供特权程序（\(lq机制\(rq，MECHANISMS）使用，这些机制为非特权程序（\(lq主体\(rq，SUBJECTS）提供服务，通常通过某种进程间通信机制进行。在这种场景中，机制通常将主体视为不可信。对于来自主体的每个请求，机制需要判断该请求是否已获得授权，或者是否应拒绝为该主体提供服务。使用 polkit API，机制可以把这一决策交给一个受信任的一方：polkit 权威（authority）。
+.PP
+polkit 权威以系统守护进程
+\fBpolkitd\fR(8)
+的形式实现，它本身几乎没有特权，因为它以
+\fIpolkitd\fR
+系统用户身份运行。机制、主体和认证代理通过系统消息总线与权威通信。
+.PP
+除充当权威之外，polkit 还允许用户通过认证管理员用户或客户端所属会话的属主来获得临时授权。这适用于机制需要验证系统操作者确实是该用户、或确实是管理员的场景。
+.SH "系统架构"
+.PP
+polkit 的系统架构由\fI权威\fR（实现为系统消息总线上的一个服务）和每个用户会话一个的\fI认证代理\fR（由用户的图形环境提供并启动）组成。\fI动作\fR由应用程序定义。供应商、站点和系统管理员可以通过\fI授权规则\fR控制授权策略。
+.sp
+.RS 4
+[IMAGE]\&\s-2\u[1]\d\s+2
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+ |   Authentication  |
+ |       Agent       |
+ +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+ | libpolkit\-agent\-1 |
+ +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+        ^                                  +\-\-\-\-\-\-\-\-\-+
+        |                                  | Subject |
+        +\-\-\-\-\-\-\-\-\-\-\-\-\-\-+                   +\-\-\-\-\-\-\-\-\-+
+                       |                        ^
+                       |                        |
+User Session           |                        |
+=======================|========================|=============
+System Context         |                        |
+                       |                        |
+                       |                    +\-\-\-+
+                       V                    |
+                     /\-\-\-\-\-\-\-\-\-\-\-\-\e         |
+                     | System Bus |         |
+                     \e\-\-\-\-\-\-\-\-\-\-\-\-/         |
+                       ^        ^           V
+                       |        |      +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+        +\-\-\-\-\-\-\-\-\-\-\-\-\-\-+        |      |      Mechanism      |
+        |                       |      +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+        V                       +\-\-\-\-> | libpolkit\-gobject\-1 |
++\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+                   +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|    polkitd(8)    |
++\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+| org\&.freedesktop\&. |
+|    PolicyKit1    |<\-\-\-\-\-\-\-\-\-+
++\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+          |
+          ^                   |
+          |            +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+          |            | /etc/polkit\-1/actions/*\&.policy             |
+          |            | /run/polkit\-1/actions/*\&.policy             |
+          |            | /usr/local/share/polkit\-1/actions/*\&.policy |
+          |            | /usr/share/polkit\-1/actions/*\&.policy       |
+          |            +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+          |
+   +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+   | /etc/polkit\-1/rules\&.d/*\&.rules              |
+   | /run/polkit\-1/rules\&.d/*\&.rules              |
+   | /usr/local/share/polkit\-1/rules\&.d/*\&.rules  |
+   | /usr/share/polkit\-1/rules\&.d/*\&.rules        |
+   +\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+为方便起见，
+libpolkit\-gobject\-1
+库封装了 polkit D\-Bus API，可供任何 C/C++ 程序以及支持
+\m[blue]\fBGObjectIntrospection\fR\m[]\&\s-2\u[2]\d\s+2
+的高级语言（如 JavaScript 和 Python）使用。机制也可以使用 D\-Bus API 或
+\fBpkcheck\fR(1)
+命令来检查授权。libpolkit\-agent\-1
+库对原生认证系统（如
+\fBpam\fR(8)）进行了抽象，并提供了与 polkit D\-Bus 服务注册和通信的设施。
+.PP
+编写 polkit 应用程序的更多信息参见
+\m[blue]\fB开发者文档\fR\m[]\&\s-2\u[3]\d\s+2。
+.SH "认证代理"
+.PP
+认证代理用于让会话的用户证明该会话的用户确实是本人（通过以该用户身份认证）或管理员（通过以管理员身份认证）。为了与用户会话的其余部分（例如外观风格）良好集成，认证代理应由用户所用的用户会话提供。例如，认证代理可能如下所示：
+.sp
+.RS 4
+[IMAGE]\&\s-2\u[4]\d\s+2
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
++\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|                                                          |
+|  [Icon]  Authentication required                         |
+|                                                          |
+|          Authentication is required to format INTEL      |
+|          SSDSA2MH080G1GC (/dev/sda)                      |
+|                                                          |
+|          Administrator                                   |
+|                                                          |
+|          Password: [__________________________________]  |
+|                                                          |
+| [Cancel]                                  [Authenticate] |
++\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+如果系统配置为没有
+\fIroot\fR
+账户，则可能提示输入被指定为管理员的特定用户：
+.sp
+.RS 4
+[IMAGE]\&\s-2\u[5]\d\s+2
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
++\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+|                                                          |
+|  [Icon]  Authentication required                         |
+|                                                          |
+|          Authentication is required to format INTEL      |
+|          SSDSA2MH080G1GC (/dev/sda)                      |
+|                                                          |
+|          [Icon] David Zeuthen                            |
+|                                                          |
+|          Password: [__________________________________]  |
+|                                                          |
+| [Cancel]                                  [Authenticate] |
++\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-+
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+不在桌面环境下运行的应用程序（例如从
+\fBssh\fR(1)
+登录启动）可能没有关联的认证代理。这类应用程序可以使用
+PolkitAgentTextListener
+类型或
+\fBpkttyagent\fR(1)
+辅助程序，让用户通过文本界面进行认证。
+.SH "声明动作"
+.PP
+机制需要声明一组\fI动作\fR才能使用 polkit。动作对应于客户端可以请求机制执行的操作，定义在机制安装到
+/usr/share/polkit\-1/actions
+目录的 XML 文件中。
+.PP
+polkit 动作有命名空间，且只能包含字符 "[A\-Z][a\-z][0\-9]\&.\-"，例如 ASCII 字母、数字、句点和连字符。每个 XML 文件可以包含多个动作，但所有动作必须位于同一命名空间中，且文件需以该命名空间命名，扩展名为
+\&.policy。
+.PP
+XML 文件必须有如下 doctype 声明
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+<?xml version="1\&.0" encoding="UTF\-8"?>
+<!DOCTYPE policyconfig PUBLIC "\-//freedesktop//DTD polkit Policy Configuration 1\&.0//EN"
+"http://www\&.freedesktop\&.org/software/polkit/policyconfig\-1\&.dtd">
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fIpolicyconfig\fR
+元素必须恰好出现一次。可在
+\fIpolicyconfig\fR
+内部使用的元素包括：
+.PP
+\fIvendor\fR
+.RS 4
+在 XML 文档中提供动作的项目或供应商的名称。可选。
+.RE
+.PP
+\fIvendor_url\fR
+.RS 4
+指向在 XML 文档中提供动作的项目或供应商的 URL。可选。
+.RE
+.PP
+\fIicon_name\fR
+.RS 4
+表示在 XML 文档中提供动作的项目或供应商的图标。图标名必须遵循
+\m[blue]\fBFreedesktop\&.org 图标命名规范\fR\m[]\&\s-2\u[6]\d\s+2。可选。
+.RE
+.PP
+\fIaction\fR
+.RS 4
+声明一个动作。动作名用
+id
+属性指定，只能包含字符 "[A\-Z][a\-z][0\-9]\&.\-"，例如 ASCII 字母、数字、句点和连字符。
+.RE
+.PP
+可在
+\fIaction\fR
+内部使用的元素包括：
+.PP
+\fIdescription\fR
+.RS 4
+动作的人类可读描述，例如
+\(lq安装未签名软件\(rq。
+.RE
+.PP
+\fImessage\fR
+.RS 4
+需要认证而在请求凭据时向用户显示的人类可读消息，例如
+\(lq安装未签名软件需要认证\(rq。
+.RE
+.PP
+\fIdefaults\fR
+.RS 4
+该元素用于指定客户端的隐式授权。可在
+\fIdefaults\fR
+内部使用的元素包括：
+.PP
+\fIallow_any\fR
+.RS 4
+适用于任何客户端的隐式授权。可选。
+.RE
+.PP
+\fIallow_inactive\fR
+.RS 4
+适用于本地控制台上非活动会话中客户端的隐式授权。可选。
+.RE
+.PP
+\fIallow_active\fR
+.RS 4
+适用于本地控制台上活动会话中客户端的隐式授权。可选。
+.RE
+.sp
+\fIallow_any\fR、\fIallow_inactive\fR
+和
+\fIallow_active\fR
+元素都可包含以下值：
+.PP
+no
+.RS 4
+未授权。
+.RE
+.PP
+yes
+.RS 4
+已授权。
+.RE
+.PP
+auth_self
+.RS 4
+需要由客户端所属会话的属主进行认证。注意在多用户系统上这对大多数用途来说限制不够；一般建议使用
+auth_admin*。
+.RE
+.PP
+auth_admin
+.RS 4
+需要由管理员用户进行认证。
+.RE
+.PP
+auth_self_keep
+.RS 4
+类似
+auth_self，但授权会保留一小段时间（例如五分钟）。上面关于
+auth_self
+的警告同样适用。
+.RE
+.PP
+auth_admin_keep
+.RS 4
+类似
+auth_admin，但授权会保留一小段时间（例如五分钟）。
+.RE
+.RE
+.PP
+\fIannotate\fR
+.RS 4
+用于为动作添加键/值对注记。键用
+key
+属性指定，值用
+value
+属性指定。该元素可出现零次或多次。已知注记见下文。
+.RE
+.PP
+\fIvendor\fR
+.RS 4
+用于按动作覆盖供应商。可选。
+.RE
+.PP
+\fIvendor_url\fR
+.RS 4
+用于按动作覆盖供应商 URL。可选。
+.RE
+.PP
+\fIicon_name\fR
+.RS 4
+用于按动作覆盖图标名。可选。
+.RE
+.PP
+为了本地化，\fIdescription\fR
+和
+\fImessage\fR
+元素可以带不同的
+xml:lang
+属性多次出现。
+.PP
+要列出已安装的 polkit 动作，使用
+\fBpkaction\fR(1)
+命令。
+.SS "已知的注记"
+.PP
+org\&.freedesktop\&.policykit\&.exec\&
+注记由 polkit 附带的
+\fBpkexec\fR
+程序使用——详情参见
+\fBpkexec\fR(1)
+手册页。
+.PP
+org\&.freedesktop\&.policykit\&.imply\&
+注记（其值是包含以空格分隔的动作标识符列表的字符串）可用于定义\fI元动作\fR。其工作方式是：如果主体获得了带此注记的某动作的授权，那么它也获得该注记指定的任何动作的授权。此注记的典型用途是定义带单个锁定按钮的 UI shell，该按钮应解锁来自不同机制的多个动作。
+.PP
+org\&.freedesktop\&.policykit\&.owner\&
+注记可用于定义一组可以查询客户端是否有权执行此动作的用户。如果未指定此注记，则只有 root 可以查询以其他用户身份运行的客户端是否获得某动作的授权。此注记的值是包含以空格分隔的
+PolkitIdentity
+条目列表的字符串，例如
+"unix\-user:42 unix\-user:colord"。此注记的典型用途是以系统用户而非 root 身份运行的守护进程。
+.SH "授权规则"
+.PP
+\fBpolkitd\fR
+按以下顺序从这些目录读取
+\&.rules
+文件：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/etc/polkit\-1/rules\&.d
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/run/polkit\-1/rules\&.d
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/usr/local/share/polkit\-1/rules\&.d
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/usr/share/polkit\-1/rules\&.d
+.RE
+.PP
+这些目录按每个文件的基本名以字典序处理。如果顺序相同，列表中靠前目录中的文件先处理。例如，对于以下四个文件，处理顺序为：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/etc/polkit\-1/rules\&.d/10\-auth\&.rules
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/run/polkit\-1/rules\&.d/10\-auth\&.rules
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/usr/local/share/polkit\-1/rules\&.d/10\-auth\&.rules
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+/usr/share/polkit\-1/rules\&.d/10\-auth\&.rules
+.RE
+.PP
+所有这些目录都会被监视，因此如果规则文件被更改、添加或删除，现有规则将被清除，所有文件会被重新读取和处理。规则文件用
+\m[blue]\fBJavaScript\fR\m[]\&\s-2\u[7]\d\s+2
+编程语言编写，并通过全局
+polkit
+对象（类型为
+\fBPolkit\fR）与
+\fBpolkitd\fR
+交互。
+.PP
+虽然特定版本 polkit 使用的 JavaScript 解释器可能支持非标准特性（如
+\fIlet\fR
+关键字），但授权规则必须符合
+\m[blue]\fBECMA\-262 第 5 版\fR\m[]\&\s-2\u[8]\d\s+2（换句话说，未来版本的 polkit 所用的 JavaScript 解释器可能会改变）。
+.PP
+授权规则面向且仅面向以下两类受众：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+系统管理员
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+特殊用途的操作系统/环境
+.RE
+.PP
+特别是，应用程序、机制和通用操作系统绝不应包含任何授权规则。
+.SS "Polkit 类型"
+.PP
+polkit
+对象上可用以下方法：
+.HP \w'void\ addRule('u
+.BI "void addRule(polkit\&.Result\ function(" "action" ",\ " "subject" ")\ {\&.\&.\&.});"
+.HP \w'void\ addAdminRule('u
+.BI "void addAdminRule(string[]\ function(" "action" ",\ " "subject" ")\ {\&.\&.\&.});"
+.HP \w'void\ log('u
+.BI "void log(string\ " "message" ");"
+.HP \w'string\ spawn('u
+.BI "string spawn(string[]\ " "argv" ");"
+.PP
+\fBaddRule()\fR
+方法用于添加一个函数，每当对
+\fIaction\fR
+和
+\fIsubject\fR
+执行授权检查时都可能调用它。函数按添加顺序调用，直到某个函数返回值。因此，要让某条授权规则先于其他规则处理，请把它放入
+/etc/polkit\-1/rules\&.d
+下一个排序在其他规则文件之前的文件中，例如
+00\-early\-checks\&.rules。每个函数应返回
+polkit\&.Result
+中的值
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+polkit\&.Result = {
+    NO              : "no",
+    YES             : "yes",
+    AUTH_SELF       : "auth_self",
+    AUTH_SELF_KEEP  : "auth_self_keep",
+    AUTH_ADMIN      : "auth_admin",
+    AUTH_ADMIN_KEEP : "auth_admin_keep",
+    NOT_HANDLED     : null
+};
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+即对应可用作 defaults 的那些值。如果函数返回
+\fBpolkit\&.Result\&.NOT_HANDLED\fR、\fBnull\fR、\fBundefined\fR
+或根本不返回值，则尝试下一个用户函数。
+.PP
+请记住，如果返回
+\fBpolkit\&.Result\&.AUTH_SELF_KEEP\fR
+或
+\fBpolkit\&.Result\&.AUTH_ADMIN_KEEP\fR，那么在接下来的一小段时间（例如五分钟）内，对相同动作标识符和主体的授权检查都会成功（即返回
+\fBpolkit\&.Result\&.YES\fR），\fI即使\fR检查所携带的变量不同。因此，如果授权规则的结果依赖这类变量，就不应使用
+\fB"*_KEEP"\fR
+常量（如果需要类似功能，授权规则可以使用
+\m[blue]\fB\fBDate\fR\fR\m[]\&\s-2\u[9]\d\s+2
+类型作为时间戳轻松实现临时授权）。
+.PP
+\fBaddAdminRule()\fR
+方法用于添加一个函数，每当需要管理员认证时都可能调用它。该函数用于指定：对由
+\fIaction\fR
+和
+\fIsubject\fR
+标识的授权检查，哪些身份可用于管理员认证。添加的函数按添加顺序调用，直到某个函数返回值。每个函数应返回字符串数组，其中每个字符串形如
+"unix\-group:<group>"、\fB"unix\-netgroup:<netgroup>"\fR
+或
+"unix\-user:<user>"。如果函数返回
+\fBnull\fR、\fBundefined\fR
+或根本不返回值，则尝试下一个函数。
+.PP
+无法保证用
+\fBaddRule()\fR
+或
+\fBaddAdminRule()\fR
+注册的函数一定被调用——例如某个早期的规则文件可以注册一个总是返回值的函数，从而确保后添加的函数永远不会被调用。
+.PP
+如果用户提供的代码执行时间过长，不会抛出异常，脚本会被立即杀掉（当前限制为 15 秒）。这用于捕捉失控的脚本。
+.PP
+\fBspawn()\fR
+方法生成由参数向量
+\fIargv\fR
+标识的外部辅助程序并等待其终止。如果发生错误或辅助程序未以退出码 0 正常退出，则抛出异常。如果辅助程序在 10 秒内未退出，则将其杀掉。否则，程序的\fI标准输出\fR以字符串形式返回。\fBspawn()\fR
+方法应节制使用，因为辅助程序可能耗时很长或不确定，且在辅助程序运行期间无法处理其他授权检查。注意，被生成的程序将以无特权的
+\fIpolkitd\fR
+系统用户身份运行。
+.PP
+\fBlog()\fR
+方法将给定的
+\fImessage\fR
+写入系统日志，并加上 JavaScript 文件名和行号前缀。日志条目使用
+\fBLOG_AUTHPRIV\fR
+标志发出，意味着日志条目通常最终进入
+/var/log/secure
+文件。\fBlog()\fR
+方法通常只在调试规则时使用。\fBAction\fR
+和
+\fBSubject\fR
+类型定义了适合日志记录的
+\fBtoString()\fR
+方法，例如
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+polkit\&.addRule(function(action, subject) {
+    if (action\&.id == "org\&.freedesktop\&.policykit\&.exec") {
+        polkit\&.log("action=" + action);
+        polkit\&.log("subject=" + subject);
+    }
+});
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+当用户在 shell 中运行 \*(Aqpkexec \-u bateman bash \-i\*(Aq 时会产生如下输出：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+May 24 14:28:50 thinkpad polkitd[32217]: /etc/polkit\-1/rules\&.d/10\-test\&.rules:3: action=[Action id=\*(Aqorg\&.freedesktop\&.policykit\&.exec\*(Aq command_line=\*(Aq/usr/bin/bash \-i\*(Aq program=\*(Aq/usr/bin/bash\*(Aq user=\*(Aqbateman\*(Aq user\&.gecos=\*(AqPatrick Bateman\*(Aq user\&.display=\*(AqPatrick Bateman (bateman)\*(Aq]
+May 24 14:28:50 thinkpad polkitd[32217]: /etc/polkit\-1/rules\&.d/10\-test\&.rules:4: subject=[Subject pid=1352 user=\*(Aqdavidz\*(Aq groups=davidz,wheel, seat=\*(Aqseat0\*(Aq session=\*(Aq1\*(Aq local=true active=true]
+.fi
+.if n \{\
+.RE
+.\}
+.SS "Action 类型"
+.PP
+传递给用户函数的
+\fIaction\fR
+参数是一个对象，包含正在检查的动作的信息。其类型为
+\fBAction\fR，具有以下属性：
+.PP
+\fBstring\fR id
+.RS 4
+动作标识符，例如
+\fIorg\&.freedesktop\&.policykit\&.exec\fR。
+.RE
+.PP
+\fBAction\fR
+类型上可用以下方法：
+.HP \w'string\ lookup('u
+.BI "string lookup(string\ " "key" ");"
+.PP
+\fBlookup()\fR
+方法用于查找机制传递的 polkit 变量。例如，\fBpkexec\fR(1)
+机制设置了变量
+\fIprogram\fR，在 JavaScript 中可以用表达式
+action\&.lookup("program")
+获取。如果给定的
+\fIkey\fR
+没有值，则返回
+\fBundefined\fR。
+.PP
+每个动作有哪些变量可用，请查阅各机制的文档。
+.SS "Subject 类型"
+.PP
+传递给用户函数的
+\fIsubject\fR
+参数是一个对象，包含被检查进程的信息。其类型为
+\fBSubject\fR，具有以下属性
+.PP
+\fBint\fR pid
+.RS 4
+进程 ID。
+.RE
+.PP
+\fBint\fR uid
+.RS 4
+主体用户的 UID。
+.RE
+.PP
+\fBstring\fR user
+.RS 4
+用户名。
+.RE
+.PP
+\fBstring[]\fR groups
+.RS 4
+\fIuser\fR
+用户所属的组数组。
+.RE
+.PP
+\fBstring\fR seat
+.RS 4
+主体关联的座位（seat）——如果不在本地座位上则为空。
+.RE
+.PP
+\fBstring\fR session
+.RS 4
+主体关联的会话。
+.RE
+.PP
+\fBstring\fR system_unit
+.RS 4
+主体进程所属的 systemd 单元（如果有）。注意这只能匹配系统单元，因为用户单元可以无特权地以任何名称创建（不像系统单元需要 root 才能创建）。在用户单元中运行的进程在此属性中返回用户会话单元（例如：
+user\-1000\&.service）。
+.RE
+.PP
+\fBboolean\fR local
+.RS 4
+仅当 seat 是本地的时才设为
+\fBtrue\fR。
+.RE
+.PP
+\fBboolean\fR no_new_privileges
+.RS 4
+仅在
+\fIsystem_unit\fR
+非空时设置，且仅当所引用的 systemd 服务单元启用了
+\fINoNewPrivileges=\fR
+设置时才设为
+\fBtrue\fR。这确保进程无法通过执行 setuid 二进制程序获得任何新特权。
+.RE
+.PP
+\fBboolean\fR active
+.RS 4
+仅当会话是活动的时才设为
+\fBtrue\fR。
+.RE
+.PP
+\fBSubject\fR
+类型上可用以下方法：
+.HP \w'boolean\ isInGroup('u
+.BI "boolean isInGroup(string\ " "groupName" ");"
+.HP \w'boolean\ isInNetGroup('u
+.BI "boolean isInNetGroup(string\ " "netGroupName" ");"
+.PP
+\fBisInGroup()\fR
+方法可用于检查主体是否在给定组中，\fBisInNetGroup()\fR
+可用于检查主体是否在给定网络组中。
+.SS "授权规则示例"
+.PP
+允许
+admin
+组中的所有用户执行用户管理，而不更改其他用户的策略：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+polkit\&.addRule(function(action, subject) {
+    if (action\&.id == "org\&.freedesktop\&.accounts\&.user\-administration" &&
+        subject\&.isInGroup("admin")) {
+        return polkit\&.Result\&.YES;
+    }
+});
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+定义管理员用户为
+wheel
+组中的用户：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+polkit\&.addAdminRule(function(action, subject) {
+    return ["unix\-group:wheel"];
+});
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+禁止
+children
+组的用户更改主机名配置（即任何标识符以
+org\&.freedesktop\&.hostname1\&.
+开头的动作），并允许其他任何人在以自己身份认证后执行：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+polkit\&.addRule(function(action, subject) {
+    if (action\&.id\&.indexOf("org\&.freedesktop\&.hostname1\&.") == 0) {
+        if (subject\&.isInGroup("children")) {
+            return polkit\&.Result\&.NO;
+        } else {
+            return polkit\&.Result\&.AUTH_SELF_KEEP;
+        }
+    }
+});
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+运行外部辅助程序来判断当前用户是否可以重启系统：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+polkit\&.addRule(function(action, subject) {
+    if (action\&.id\&.indexOf("org\&.freedesktop\&.login1\&.reboot") == 0) {
+        try {
+            // user\-may\-reboot 仅在传入的用户名获得授权时
+            // 才以成功状态退出（退出码 0）
+            polkit\&.spawn(["/opt/company/bin/user\-may\-reboot",
+                          subject\&.user]);
+            return polkit\&.Result\&.YES;
+        } catch (error) {
+            // 不可以，但允许管理员认证
+            return polkit\&.Result\&.AUTH_ADMIN;
+        }
+    }
+});
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+以下示例展示授权决策如何依赖
+\fBpkexec\fR(1)
+机制传递的变量：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+polkit\&.addRule(function(action, subject) {
+    if (action\&.id == "org\&.freedesktop\&.policykit\&.exec" &&
+        action\&.lookup("program") == "/usr/bin/cat") {
+        return polkit\&.Result\&.AUTH_ADMIN;
+    }
+});
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+以下示例展示机制传递变量的另一种用法。此例中机制是
+\m[blue]\fBUDisks\fR\m[]\&\s-2\u[10]\d\s+2，它定义了一组用于匹配的
+\m[blue]\fB动作和变量\fR\m[]\&\s-2\u[11]\d\s+2：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+// 允许 \*(Aqengineers\*(Aq 组中的用户对某些驱动器
+// 执行任何操作而无需认证
+//
+polkit\&.addRule(function(action, subject) {
+    if (action\&.id\&.indexOf("org\&.freedesktop\&.udisks2\&.") == 0 &&
+        action\&.lookup("drive\&.vendor") == "SEAGATE" &&
+        action\&.lookup("drive\&.model") == "ST3300657SS" &&
+        subject\&.isInGroup("engineers")) {
+            return polkit\&.Result\&.YES;
+        }
+    }
+});
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+允许作为
+admin\&.service
+systemd 系统单元一部分运行的所有进程执行用户管理，只要它们不能获得新特权：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+polkit\&.addRule(function(action, subject) {
+    if (action\&.id == "org\&.freedesktop\&.accounts\&.user\-administration" &&
+        subject\&.system_unit == "admin\&.service" &&
+        subject\&.no_new_privileges) {
+        return polkit\&.Result\&.YES;
+    }
+});
+.fi
+.if n \{\
+.RE
+.\}
+.SH "作者"
+.PP
+由 David Zeuthen
+<davidz@redhat\&.com>
+编写，并得到了许多其他人的大量帮助。
+.SH "缺陷"
+.PP
+请将错误报告发送至发行版或 polkit\-devel 邮件列表，参见
+\m[blue]\fB\%https://github.com/polkit-org/polkit#bugs-and-development\fR\m[]。
+.SH "相关命令"
+.PP
+\fBpolkitd\fR(8)、
+\fBpkaction\fR(1)、
+\fBpkcheck\fR(1)、
+\fBpkexec\fR(1)、
+\fBpkttyagent\fR(1)
+.SH "注记"
+.IP " 1." 4
+/usr/share/gtk-doc/html/polkit-1/polkit-architecture.png
+.IP " 2." 4
+GObjectIntrospection
+.RS 4
+\%https://live.gnome.org/GObjectIntrospection
+.RE
+.IP " 3." 4
+开发者文档
+.RS 4
+\%http://www.freedesktop.org/software/polkit/docs/latest/
+.RE
+.IP " 4." 4
+/usr/share/gtk-doc/html/polkit-1/polkit-authentication-agent-example.png
+.IP " 5." 4
+/usr/share/gtk-doc/html/polkit-1/polkit-authentication-agent-example-wheel.png
+.IP " 6." 4
+Freedesktop.org 图标命名规范
+.RS 4
+\%http://standards.freedesktop.org/icon-naming-spec/icon-naming-spec-latest.html
+.RE
+.IP " 7." 4
+JavaScript
+.RS 4
+\%http://en.wikipedia.org/wiki/JavaScript
+.RE
+.IP " 8." 4
+ECMA-262 第 5 版
+.RS 4
+\%http://en.wikipedia.org/wiki/ECMAScript#ECMAScript.2C_5th_Edition
+.RE
+.IP " 9." 4
+\fBDate\fR
+.RS 4
+\%https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date
+.RE
+.IP "10." 4
+UDisks
+.RS 4
+\%http://udisks.freedesktop.org/docs/latest/udisks.8.html
+.RE
+.IP "11." 4
+动作和变量
+.RS 4
+\%http://udisks.freedesktop.org/docs/latest/udisks-polkit-actions.html
+.RE
