@@ -1,0 +1,276 @@
+.ll 140
+.TH "GROUPMOD" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "系统管理命令"
+'\" t
+.\"     Title: groupmod
+.\"    Author: Julianne Frances Haugh
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/04/2026
+.\"    Manual: System Management Commands
+.\"    Source: shadow-utils 4.17.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+groupmod \- 修改系统上的组定义
+.SH "概述"
+.HP \w'\fBgroupmod\fR\ 'u
+\fBgroupmod\fR [\fIoptions\fR] \fIGROUP\fR
+.SH "描述"
+.PP
+\fBgroupmod\fR
+命令通过修改组数据库中相应的条目，
+来修改指定
+\fIGROUP\fR
+的定义\&.
+.SH "选项"
+.PP
+适用于
+\fBgroupmod\fR
+命令的选项如下：
+.PP
+\fB\-a\fR, \fB\-\-append\fR
+.RS 4
+如果使用 \-U 指定组成员，
+则把它们追加到现有的成员列表中，
+而不是替换该列表\&.
+.RE
+.PP
+\fB\-g\fR, \fB\-\-gid\fR \&\fIGID\fR
+.RS 4
+将给定
+\fIGROUP\fR
+的组 ID 更改为
+\fIGID\fR\&.
+.sp
+\fIGID\fR
+的值必须是非负十进制整数\&.
+除非使用
+\fB\-o\fR
+选项，否则该值必须唯一\&.
+.sp
+以该组作为主组的用户将被更新，
+使该组继续作为他们的主组\&.
+.sp
+任何仍带有旧组 ID 且必须继续归属于
+\fIGROUP\fR
+的文件，都必须手动更改其组 ID\&.
+.sp
+对于
+/etc/login\&.defs
+中的
+\fBGID_MIN\fR、
+\fBGID_MAX\fR、
+\fBSYS_GID_MIN\fR
+或
+\fBSYS_GID_MAX\fR，
+不会执行任何检查\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示帮助信息并退出\&.
+.RE
+.PP
+\fB\-n\fR, \fB\-\-new\-name\fR \&\fINEW_GROUP\fR
+.RS 4
+组名将从
+\fIGROUP\fR
+更改为
+\fINEW_GROUP\fR
+名\&.
+.RE
+.PP
+\fB\-o\fR, \fB\-\-non\-unique\fR
+.RS 4
+与
+\fB\-g\fR
+选项一起使用时，
+允许将组的
+\fIGID\fR
+更改为非唯一值\&.
+.RE
+.PP
+\fB\-p\fR, \fB\-\-password\fR \&\fIPASSWORD\fR
+.RS 4
+加密后的口令，其形式与
+\fBcrypt\fR(3)
+的返回值相同\&.
+.sp
+\fBNote:\fR
+不建议使用该选项，
+因为列出进程的用户能够看到该口令
+（或加密后的口令）\&.
+.sp
+请确保该口令符合系统的口令策略\&.
+.RE
+.PP
+\fB\-R\fR, \fB\-\-root\fR \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，
+并使用该目录中的配置文件\&.
+仅支持绝对路径\&.
+.RE
+.PP
+\fB\-P\fR, \fB\-\-prefix\fR \&\fIPREFIX_DIR\fR
+.RS 4
+在
+\fIPREFIX_DIR\fR
+目录中应用更改，
+并使用该目录中的配置文件\&.
+该选项不执行 chroot，
+其目的是准备交叉编译目标\&.
+一些限制：NIS 和 LDAP 的用户/组不会被校验\&.
+PAM 认证使用的是宿主机的文件\&.
+不支持 SELinux\&.
+.RE
+.PP
+\fB\-U\fR, \fB\-\-users\fR
+.RS 4
+以逗号分隔的用户名列表，
+这些用户名将被添加为该组的成员\&.
+.sp
+默认行为（如果未指定
+\fB\-g\fR
+和
+\fB\-U\fR
+选项）
+由
+/etc/login\&.defs
+中的
+\fBUSERGROUPS_ENAB\fR
+变量决定\&.
+.RE
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的下列配置变量会改变本工具的行为：
+.PP
+\fBMAX_MEMBERS_PER_GROUP\fR (number)
+.RS 4
+每个组条目中成员的最大数量\&.
+达到该上限时，
+将在
+/etc/group
+中开始一个新的组条目（行），
+它具有相同的名称、口令和 GID\&.
+.sp
+默认值为 0，
+表示一个组中的成员数量不受限制\&.
+.sp
+此特性（分割组）可用来限制组文件中行的长度\&.
+这对于确保 NIS 组的行不超过 1024 个字符很有用\&.
+.sp
+如果需要强制实施这样的限制，可以使用 25\&.
+.sp
+注意：并非所有工具（即使是 Shadow 工具集）
+都支持分割组\&.
+除非确实需要，否则不要使用该变量\&.
+.RE
+.SH "文件"
+.PP
+/etc/group
+.RS 4
+组帐号信息\&.
+.RE
+.PP
+/etc/gshadow
+.RS 4
+安全的组帐号信息\&.
+.RE
+.PP
+/etc/login\&.defs
+.RS 4
+Shadow 口令工具集配置\&.
+.RE
+.PP
+/etc/passwd
+.RS 4
+用户帐号信息\&.
+.RE
+.SH "退出值"
+.PP
+\fBgroupmod\fR
+命令以下列值退出：
+.PP
+\fI0\fR
+.RS 4
+E_SUCCESS: 成功
+.RE
+.PP
+\fI2\fR
+.RS 4
+E_USAGE: 命令语法无效
+.RE
+.PP
+\fI3\fR
+.RS 4
+E_BAD_ARG: 选项的参数无效
+.RE
+.PP
+\fI4\fR
+.RS 4
+E_GID_IN_USE: 组 ID 已被占用
+.RE
+.PP
+\fI6\fR
+.RS 4
+E_NOTFOUND: 指定的组不存在
+.RE
+.PP
+\fI9\fR
+.RS 4
+E_NAME_IN_USE: 组名已被占用
+.RE
+.PP
+\fI10\fR
+.RS 4
+E_GRP_UPDATE: 无法更新组文件
+.RE
+.PP
+\fI11\fR
+.RS 4
+E_CLEANUP_SERVICE: 无法设置清理服务
+.RE
+.PP
+\fI12\fR
+.RS 4
+E_PAM_USERNAME: 无法确定用于 pam 的用户名
+.RE
+.PP
+\fI13\fR
+.RS 4
+E_PAM_ERROR: pam 返回了错误，
+参见 syslog 中 facility id 为 groupmod 的 PAM 错误消息
+.RE
+.SH "相关命令"
+.PP
+\fBchfn\fR(1),
+\fBchsh\fR(1),
+\fBpasswd\fR(1),
+\fBgpasswd\fR(8),
+\fBgroupadd\fR(8),
+\fBgroupdel\fR(8),
+\fBlogin.defs\fR(5),
+\fBuseradd\fR(8),
+\fBuserdel\fR(8),
+\fBusermod\fR(8)\&.
