@@ -1,0 +1,273 @@
+.ll 140
+.TH "setfont" "8" "24 October 2024" "kbd" "键盘控制台工具"
+.SH NAME
+setfont \- 加载 EGA/VGA 控制台屏幕字体
+.SH SYNOPSIS
+.B setfont
+.RB [ -O
+.IR font+umap.orig ]
+.RB [ -o
+.IR font.orig ]
+.RB [ -om
+.IR cmap.orig ]
+.RB [ -ou
+.IR umap.orig ]
+.RB [ -\c
+.IR N ]
+.RI [ "font.new ...\&" ]
+.RB [ -m
+.IR cmap ]
+.RB [ -u
+.IR umap ]
+.RB [ -C
+.IR console ]
+.RB [ -h\c
+.IR H ]
+.RB [ -f ]
+.RB [ -v ]
+.RB [ -V ]
+.SH DESCRIPTION
+.B setfont
+命令从文件
+.I font.new
+读取一种字体并将其加载到 EGA/VGA 字符发生器中，并可选择性地输出先前的字体。
+它也可以加载各种映射表并输出先前的版本。
+.LP
+如果不给定参数（或者只给定选项
+.RI \- N
+，
+其中
+.I N
+为某个数），则加载默认的
+.RI (8x N )
+字体（见下文）。
+可以给出若干个小字体，它们都包含一张 Unicode 表，
+.B setfont
+会把它们合并起来并加载其并集。
+典型用法：
+.TP
+.B setfont
+加载默认字体。
+.TP
+.B "setfont drdos8x16"
+加载指定的字体（此处为含 448 个字形的 drdos 字体）。
+.TP
+.B "setfont cybercafe -u cybercafe"
+加载一种本身不带 Unicode 映射的指定字体，并显式提供一张映射表。
+.TP
+.B "setfont LatArCyrHeb-19 -m 8859-2"
+加载一种指定的字体（此处为合并了多个字符集的 512 字形字体），
+并指明其本地字符集为 ISO 8859-2。
+.LP
+注意：如果一种字体含有超过 256 个字形，那么 16 种颜色中只能同时使用 8 种。
+这会使控制台的观感变差（强度减弱，甚至丢失部分颜色）。
+
+.SH "字体格式"
+标准的 Linux 字体格式是 PSF 字体。
+它含有一个描述字体属性（如字符大小）的头部，随后是字形位图，
+并且可选地跟有一张 Unicode 映射表，给出每个字形对应的 Unicode 值。
+此外还识别若干其他（已废弃的）字体格式。
+如果输入文件采用代码页格式（大概带有 .cp 后缀），
+其中含有三个字体，尺寸例如为 8x8、8x14 和 8x16，
+那么必须使用选项 \-8、\-14 或 \-16 之一来选定其中之一。
+原始字体文件是大小为
+.RI 256* N
+字节的二进制文件，包含 256 个字符各自的位图，
+每个扫描行占一字节，每个字符占
+.I N
+字节（0 <
+.I N
+<= 32）。
+多数字体的宽度为 8 位，但在使用 framebuffer 设备（fb）时可以采用其他宽度。
+
+.SH "字体高度"
+程序
+.B setfont
+并不内置关于 VGA 视频模式的知识，它只是请求内核用给定的位图
+加载显卡的字符 ROM。然而自 Linux 1.3.1 起，
+内核已足够了解 EGA/VGA 视频模式，以便选择不同的行间距。
+默认的字符高度将是从字体推断出的
+.I N
+或由选项指定的
+.I N
+。不过用户可以用
+.I "\-h"
+选项指定不同的字符高度
+.IR H 。
+
+.SH "控制台映射"
+从用户程序输出到控制台显示的路径中涉及若干种映射。
+如果控制台处于 utf8 模式（参见
+.BR unicode_start (1)），
+那么内核期望用户程序的输出以 UTF-8 编码（参见
+.BR utf-8 (7)），
+并将其转换为 Unicode（ucs2）。
+否则使用一张从 8 位程序输出到 16 位 Unicode 值的转换表。
+这样的转换表称为
+.IR "Unicode 控制台映射" 。
+共有四张：其中三张内置于内核中，第四张可用
+.B setfont
+的
+.I "\-m"
+选项设置。
+
+转义序列用于在这四张表之间选择；
+加载某张
+.I cmap
+之后，
+.B setfont
+会输出转义序列 Esc ( K，使该表成为当前生效的转换表。
+.LP
+.I "\-m"
+选项的合适取值例如有
+.IR 8859-1 、
+.IR 8859-2 "、..."
+.IR 8859-15 、
+.IR cp437 "、..."
+.IR cp1250 。
+.LP
+给定待显示符号的 Unicode 值后，内核利用字体的 Unicode 映射信息
+在字体中找出正确的字形并显示它。
+.LP
+旧字体没有 Unicode 映射信息，为了处理它们，
+提供了直接到字体的映射（同样用
+.I "\-m"
+加载），给出用户字节与字体位置之间的对应关系。
+最常见的对应关系由文件
+.I trivial
+给出（其中用户字节值直接用作字体位置）。
+有时其他对应关系更合适，因为 PC 视频硬件要求绘线字符
+位于字体中的特定位置。
+.LP
+给出
+.I "\-m none"
+参数会禁止加载并激活映射表。
+先前的控制台映射可以用
+.I "\-om file"
+选项保存到文件中。
+setfont 的这些选项使
+.BR mapscrn (8)
+变得多余。（不过读一读那个手册页或许还有用处。）
+
+.SH "Unicode 字体映射"
+字体中的字形与 Unicode 值之间的对应关系由一张 Unicode 映射表描述。
+许多字体在字体文件中就包含了一张 Unicode 映射表，
+也可以用
+.I "\-u"
+选项指明一张显式的映射表。
+程序
+.B setfont
+会加载这样一张 Unicode 映射表，除非给定
+.I "\-u none"
+参数。当使用 \-O 选项时，
+先前的 Unicode 映射表会作为所保存字体文件的一部分被保存下来。
+它也可以用
+.I "\-ou file"
+选项单独保存到文件中。
+setfont 的这些选项使
+.BR loadunimap (8)
+变得多余。
+.LP
+Unicode 映射表应当把某个字形赋给「缺失字符」值 U+fffd，
+否则缺失的字符将不被转换，结果通常会令人费解。
+
+通常并不需要映射表，因为 Unicode 映射表已经包含在字体中
+（有时这由 .psfu 扩展名体现），
+所以多数用户无需操心这些映射表的确切含义与工作方式。
+
+可以使用
+.BR psfaddtable (1)
+为 psf 字体添加一张 Unicode 映射表。
+
+.SH 选项
+.TP
+\fB\-\fR\fI\,N\/\fR, \fB\-\-default8x\fR=\fI\,N\/\fR
+加载默认字体
+.RI (default8x N ) 。
+.TP
+\fB\-h\fR\fI\,N\/\fR, \fB\-\-font-height\fR=\fI\,N\/\fR
+覆盖字体高度。短选项的前缀与数字之间不得有空格。
+.TP
+\fB\-d\fR, \fB\-\-double\fR
+将字体尺寸放大一倍，即在垂直和水平方向上复制其所有像素。
+这适用于像素密度较高（例如 "4k"）的显示器，在这类显示器上
+标准字体太小而难以看清。
+受内核限制，此选项仅适用于 16x16 或更小的字体。
+.TP
+\fB\-o\fR, \fB\-\-output-font\fR=\fI\,FILE\/\fR
+把先前的字体保存到
+.IR FILE 。
+.TP
+\fB\-om\fR, \fB\-\-output-consolemap\fR=\fI\,FILE\/\fR
+把控制台映射保存到
+.IR FILE 。
+.TP
+\fB\-ou\fR, \fB\-\-output-unicodemap\fR=\fI\,FILE\/\fR
+把先前的 Unicode 映射保存到
+.IR FILE 。
+.TP
+\fB\-O\fR, \fB\-\-output-fullfont\fR=\fI\,FILE\/\fR
+把先前的字体和 Unicode 映射保存到
+.IR FILE 。
+.TP
+\fB\-m\fR, \fB\-\-consolemap\fR=\fI\,FILE\/\fR
+从
+.I FILE
+加载控制台映射或 Unicode 控制台映射。
+.TP
+\fB\-u\fR, \fB\-\-unicodemap\fR=\fI\,FILE\/\fR
+从
+.I FILE
+加载描述该字体的 Unicode 表。
+.TP
+\fB\-C\fR, \fB\-\-console\fR=\fI\,DEVICE\/\fR
+为指定的控制台设置字体。（可能需要 root 权限。）
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+强制加载 Unicode 映射：即使指定的映射为空，
+setfont 也会发出加载该 Unicode 映射的系统调用。
+这在某些不常见的情形下可能有用。
+.TP
+\fB\-R\fR, \fB\-\-reset\fR
+把屏幕字体、尺寸和 Unicode 映射重置为开机时的默认值。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+输出详细信息。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本号并退出。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印一段描述各选项的说明并退出。
+
+.SH 注意
+PC 视频硬件允许把「强度」位要么用于表示亮度，
+要么用于寻址字体中 512 个（而非 256 个）字形。
+因此，如果字体含有超过 256 个字形，
+控制台将降为 8 种颜色（而非 16 种）。
+
+.SH 文件
+.TP
+.I /usr/share/consolefonts
+默认字体目录。
+.LP
+.TP
+.I /usr/share/unimaps
+Unicode 映射表的默认目录。
+.LP
+.TP
+.I /usr/share/consoletrans
+屏幕映射表的默认目录。
+.LP
+默认字体是文件
+.I default
+（或者
+.IR default8x N
+，如果给过 \-N 选项且 N 为某个数），
+也许带有合适的扩展名（例如 .psf）。
+.SH "参见"
+.BR psfaddtable (1),
+.BR unicode_start (1),
+.BR loadunimap (8),
+.BR utf-8 (7),
+.BR mapscrn (8)
