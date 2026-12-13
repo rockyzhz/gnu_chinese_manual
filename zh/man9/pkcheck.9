@@ -1,0 +1,152 @@
+'\\" t
+.\"     Title: pkcheck
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: May 2009
+.\"    Manual: pkcheck
+.\"    Source: polkit
+.\"  Language: Chinese
+.\"
+.TH "PKCHECK" "9" "May 2009" "polkit" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.ll 140
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pkcheck \- 检查进程是否获得授权
+.SH "语法"
+.HP \w'\fBpkcheck\fR\ 'u
+\fBpkcheck\fR [\fB\-\-version\fR] [\fB\-\-help|\-h\fR]
+.HP \w'\fBpkcheck\fR\ 'u
+\fBpkcheck\fR [\fB\-\-list\-temp\fR]
+.HP \w'\fBpkcheck\fR\ 'u
+\fBpkcheck\fR [\fB\-\-revoke\-temp\fR]
+.HP \w'\fBpkcheck\fR\ 'u
+\fBpkcheck\fR \fB\-\-action\-id|\-a\fR\ \fIaction\fR {\fB\-\-process|\-p\fR\ {\ \fIpid\fR\ |\ \fIpid,pid\-start\-time\fR\ |\ \fIpid,pid\-start\-time,uid\fR\ } | \fB\-\-system\-bus\-name|\-s\fR\ \fIbusname\fR} [\fB\-\-allow\-user\-interaction|\-u\fR] [\fB\-\-enable\-internal\-agent\fR] [\fB\-\-detail|\-d\fR\ \fIkey\fR\ \fIvalue\fR...]
+.SH "描述"
+.PP
+\fBpkcheck\fR
+用于检查由
+\fB\-\-process\fR
+（见下文）或
+\fB\-\-system\-bus\-name\fR
+指定的进程是否获得
+\fIaction\fR
+的授权。\fB\-\-detail\fR
+选项可以使用零次或多次，用于传递关于
+\fIaction\fR
+的细节。如果传入了
+\fB\-\-allow\-user\-interaction\fR，\fBpkcheck\fR
+会在等待认证时阻塞。
+.PP
+调用
+\fBpkcheck \-\-list\-temp\fR
+将列出当前会话的所有临时授权，
+\fBpkcheck \-\-revoke\-temp\fR
+将撤销当前会话的所有临时授权。
+.PP
+该命令是 polkit D\-Bus 接口的简单封装；详情参见 D\-Bus 接口文档。
+.SH "返回值"
+.PP
+如果指定进程已获得授权，
+\fBpkcheck\fR
+以返回值 0 退出。如果授权结果包含任何细节，这些细节将以环境变量风格的键/值对形式打印在标准输出上，例如先输出键名后跟等号，然后输出值后跟换行符。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+KEY1=VALUE1
+KEY2=VALUE2
+KEY3=VALUE3
+\&.\&.\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+不在 [a\-zA\-Z0\-9_] 中的字节使用以
+\fI\e\fR
+为前缀的八进制编码转义。例如，UTF\-8 字符串
+\fIføl,你好\fR
+将打印为
+\fIf\e303\e270l\e54\e344\e275\e240\e345\e245\e275\fR。
+.PP
+如果指定进程未获得授权，
+\fBpkcheck\fR
+以返回值 1 退出，并在标准错误上输出诊断消息。细节打印在标准输出上。
+.PP
+如果指定进程因没有可用的认证代理而未获得授权，或未传入
+\fB\-\-allow\-user\-interaction\fR，\fBpkcheck\fR
+以返回值 2 退出，并在标准错误上输出诊断消息。细节打印在标准输出上。
+.PP
+如果指定进程因用户关闭了认证对话框/请求而未获得授权，
+\fBpkcheck\fR
+以返回值 3 退出，并在标准错误上输出诊断消息。细节打印在标准输出上。
+.PP
+如果检查授权时发生错误，
+\fBpkcheck\fR
+以返回值 127 退出，诊断消息打印在标准错误上。
+.PP
+如果传入的一个或多个选项格式有误，
+\fBpkcheck\fR
+以返回值 126 退出。如果 stdin 是 tty，还会显示本手册页。
+.SH "注记"
+.PP
+不要对
+\fB\-\-process\fR
+使用裸
+\fIpid\fR
+或
+\fIpid,start\-time\fR
+语法形式，两者都存在竞态条件。新代码应始终使用
+\fIpid,pid\-start\-time,uid\fR。\fIstart\-time\fR
+的值可以通过查询例如
+\fBproc\fR(5)
+文件系统来确定（取决于操作系统）。如果传入的参数少于 3 个，
+\fBpkcheck\fR
+会尝试在内部查找它们，但请注意这可能有竞态问题。
+.PP
+如果你的程序是带有自定义 Unix 域套接字的守护进程，应通过操作系统机制（如
+PEERCRED）来确定
+\fIuid\fR
+参数。
+.SH "认证代理"
+.PP
+\fBpkcheck\fR
+与其他 polkit 应用程序一样，会使用为相关进程注册的认证代理。但是，如果没有可用的认证代理，并且传入了
+\fB\-\-enable\-internal\-agent\fR
+选项，\fBpkcheck\fR
+可以注册自己的文本认证代理。
+.SH "作者"
+.PP
+由 David Zeuthen
+<davidz@redhat\&.com>
+编写，并得到了许多其他人的大量帮助。
+.SH "缺陷"
+.PP
+请将错误报告发送至发行版或 polkit\-devel 邮件列表，参见
+\m[blue]\fB\%https://github.com/polkit-org/polkit#bugs-and-development\fR\m[]。
+.SH "相关命令"
+.PP
+\fBpolkit\fR(8)、
+\fBpolkitd\fR(8)、
+\fBpkaction\fR(1)、
+\fBpkexec\fR(1)、
+\fBpkttyagent\fR(1)
