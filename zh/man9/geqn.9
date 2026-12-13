@@ -1,0 +1,2856 @@
+.ll 140
+.TH "geqn" "9" "2 December 2025" "groff 1.23.0" "groff 手册"
+.SH "名称"
+\%eqn \- 为
+.I groff
+.br
+\&或 MathML 格式化数学（公式）
+.br
+.
+.
+.
+.
+.do nr *groff_eqn_1_man_C \n[.cp]
+.cp 0
+.
+.nr do-fallback 0
+.if !\n(.f           .nr do-fallback 1 \" mandoc
+.if  \n(.g .if !d MR .nr do-fallback 1 \" older groff
+.if !\n(.g           .nr do-fallback 1 \" non-groff *roff
+.if \n[do-fallback]  \{\
+.  de MR
+.    ie \\n(.$=1 \
+.      I \%\\$1
+.    el \
+.      IR \%\\$1 (\\$2)\\$3
+.  .
+.\}
+.rr do-fallback
+.
+.
+.ie \n(.V<\n(.v \
+.  ds tx T\h'-.1667m'\v'.224m'E\v'-.224m'\h'-.125m'X
+.el \
+.  ds tx TeX
+.
+.
+.SH "概要"
+.
+.SY \%eqn
+.RB [ \-CNrR ]
+.RB [ \- d
+.IR xy ]
+.RB [ \-f
+.IR F ]
+.RB [ \-m
+.IR n ]
+.RB [ \-M
+.IR dir ]
+.RB [ \-p
+.IR n ]
+.RB [ \-s
+.IR n ]
+.RB [ \-T
+.IR dev ]
+.RI [ file\~ .\|.\|.]
+.YS
+.
+.
+.SY \%eqn
+.B \-\-help
+.YS
+.
+.
+.SY \%eqn
+.B \-v
+.
+.SY \%eqn
+.B \-\-version
+.YS
+.
+.
+.SH "描述"
+.
+.I eqn
+\&（GNU 实现）
+.br
+\&是
+.MR groff 7
+.br
+\&文档排版系统的一部分。
+.br
+.I \%eqn
+.br
+\&是一个
+.MR \%troff 1
+.br
+\&预处理器，
+.br
+\&它把嵌入在
+.MR roff 7
+.br
+\&输入文件中的、
+.br
+\&用其自有语言书写的表达式，
+.br
+\&转换为由
+.MR \%troff 1
+.br
+\&排版的数学记号。
+.br
+\&它把每个
+.I file
+.br
+\&的内容复制到标准输出流，
+.br
+\&但对位于以
+.B .EQ
+.br
+\&和
+.BR .EN
+.br
+\&开头的行之间、
+.br
+\&或位于用户指定的一对定界符之内的每个
+.I equation
+.br
+\&（公式）进行翻译。
+.br
+\&通常，
+.I \%eqn
+.br
+\&并不由用户直接执行，
+.br
+\&而是通过给
+.MR groff 1
+.br
+\&指定
+.B \-e
+\&选项来调用。
+.br
+GNU
+.I eqn
+.br
+\&的输入语法与 AT&T
+.IR eqn
+.br
+\&高度兼容，
+.br
+\&但它产生的输出
+.br
+\&无法由 AT&T
+.IR troff
+.br
+\&处理；
+.br
+\&必须使用 GNU
+.I troff
+.br
+\&（或实现了相关 GNU 扩展的
+.I troff
+.br
+\&实现）。
+.br
+\&如果命令行上没有给出
+.I file
+.br
+\&操作数，
+.br
+\&或
+.I file
+.br
+\&为
+.RB \[lq] \- \[rq]，
+.br
+\&则
+.I \%eqn
+.br
+\&读取标准输入流。
+.
+.
+.PP
+.br
+\&除非使用了
+.B \-R
+.br
+\&选项，
+.br
+.I \%eqn
+.br
+\&会依次在
+.B \-M
+.br
+\&选项给出的目录、
+.br
+.if !'no'no' .IR /usr/\:\%lib/\:\%groff/\:\%site\-tmac ,
+.br
+.IR /usr/\:\%share/\:\%groff/\:\%site\-tmac ,
+.br
+\&以及标准宏目录
+.br
+.IR /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%tmac
+.br
+\&中查找文件
+.I eqnrc
+.br
+\&并在任何输入文件之前处理它
+.br
+\&（如果该文件存在且可读）。
+.
+.
+.PP
+.br
+\&本手册页主要讨论 GNU
+.I eqn
+.br
+\&与 AT&T
+.IR eqn
+.br
+\&之间的差异。
+.br
+GNU
+.I eqn
+.br
+输入语言的大部分新特性都源自 \*[tx]。
+.br
+下文有些地方会提及 \*[tx] 与 GNU
+.I eqn
+.br
+\&的差异；
+.br
+如果你不熟悉 \*[tx]，可放心忽略这些内容。
+.
+.
+.PP
+.br
+\&有三点值得特别注意。
+.
+.IP \[bu] 2n
+.br
+GNU
+.I eqn
+.br
+\&在用
+.RB \[lq] "\-T\~MathML" \[rq]
+.br
+\&选项调用时输出 Presentation MathML。
+.
+.
+.IP \[bu]
+.br
+GNU
+.I eqn
+.br
+\&对终端设备的支持并不好，
+.br
+\&不过对简单输入也许够用。
+.
+.
+.IP \[bu]
+.br
+GNU
+.I eqn
+.br
+\&把输入记号
+.RB \[lq] .\|.\|.\& \[rq]
+.br
+\&排成位于文字基线上的省略号，
+.br
+\&而不是 AT&T
+.I eqn
+.br
+\&中居中的三点。
+.br
+\&要使用 GNU 扩展宏
+.BR cdots
+.br
+\&在数学轴上排出省略号。
+.
+.
+.SS "公式的构成"
+.
+.I eqn
+.br
+\&输入由记号（token）组成。
+.br
+\&考虑牛顿第二运动定律的一种写法：
+.
+.
+.
+.PP
+.RS
+.EX
+\&.EQ
+F =
+m a
+\&.EN
+.EE
+.RE
+.
+.
+.PP
+.br
+\&经编码后成为
+.EQ
+F =
+m a.
+.EN
+.br
+.BR F 、
+.BR = 、
+.BR m
+.br
+\&和
+.B a
+.br
+\&中的每一个都是一个记号。
+.br
+\&空格与换行可以互换；
+.br
+\&它们分隔记号，
+.br
+\&但既不换行，
+.br
+\&也不在输出中产生空白。
+.
+.
+.PP
+.br
+\&下列输入字符不仅分隔记号，
+.br
+\&还负责管理其分组与间距。
+.
+.
+.TP
+.B "{ }"
+.br
+\&花括号用于分组。
+.br
+.RB \[lq] "e sup a b" \[rq]
+.br
+\&表示
+.ie n .RI \[lq]( e "\~to\~the\~" a )\~times\~ b \[rq]，
+.el \{\
+.EQ
+e sup a b ,
+.EN
+.\}
+.br
+\&而
+.RB \[lq] "e sup { a b }" \[rq]
+.br
+\&表示
+.ie n .RI \[lq] e "\~to\~the\~(" a \~times\~ b )\[rq]。
+.el \{\
+.EQ
+e sup { a b } .
+.EN
+.\}
+.br
+\&花括号紧跟在
+.RB \[lq] left \[rq]
+.br
+\&或
+.RB \[lq] right \[rq]
+.br
+\&原语之后时，
+.br
+\&不再具有特殊含义。
+.
+.
+.TP
+.B "\[ha] \[ti]"
+.br
+\&分别为
+.I 半空格
+.br
+\&和
+.I 全空格。
+.br
+\&可用它们微调输出的外观。
+.
+.
+.PP
+.br
+\&制表符和引导字符（leader）除了分隔记号外，
+.br
+\&还会把绘图位置推进到下一个制表位，
+.br
+\&但在
+.I eqn
+.br
+\&输入中很少使用。
+.br
+\&它们出现时，
+.br
+\&必须位于最外层的词法作用域。
+.br
+\&粗略地说，
+.br
+\&这意味着它们不能出现在用于消除输入歧义的花括号之内；
+.br
+\&若发生这种情况，
+.I \%eqn
+.br
+\&会报错。
+.br
+\&（记号分隔的其他规则见下文“宏”小节。）
+.
+.
+.PP
+.br
+\&其他记号则是原语、宏、
+.br
+\&前述两者的参数，
+.br
+\&或是公式的组成部分。
+.
+.PP
+.br
+.I 原语
+.br
+\&是
+.I eqn
+.br
+\&语言的基本关键字。
+.br
+\&它们可以配置预处理器的内部状态，
+.br
+\&比如设置“全局”字体选择或字号
+.br
+.RB （ gfont
+.br
+\&和
+.BR gsize ），
+.br
+\&或声明、删除宏
+.br
+.RB \%（\[lq] define \[rq]
+.br
+\&和
+.BR undef ）；
+.br
+\&这类原语称为
+.I 命令。
+.br
+\&其他原语对其后的记号执行排版操作
+.br
+\&（例如
+.BR fat 、
+.BR over 、
+.BR sqrt
+.br
+\&或
+.BR up ）。
+.
+.
+.PP
+.br
+\&公式
+.I 组成部分
+.br
+\&包括数学变量、常量、
+.br
+\&数值字面量和运算符。
+.br
+.I \%eqn
+.br
+\&把某些输入字符序列重新映射为
+.I groff
+.br
+\&的特殊字符转义序列，
+.br
+\&一是为了输入公式时省事，
+.br
+\&二是为了确保使用无样式字体中的字形；
+.br
+\&参见
+.MR groff_char 7 。
+.
+.
+.TS
+tab(@);
+Lf(CR) Lf(CR) Lw(1i) Lf(CR) Lf(CR).
++@\[rs][pl]@\&@\[aq]@\[rs][fm]
+-@\[rs][mi]@\&@<=@\[rs][<=]
+\&=@\[rs][eq]@\&@>=@\[rs][>=]
+.TE
+.
+.
+.PP
+.I 宏
+.br
+\&让原语、组成部分和其他宏可以被汇集起来，
+.br
+\&并用单个记号引用。
+.br
+\&预定义宏便于编写形态接近口头表述的
+.I eqn
+.br
+\&输入；
+.br
+\&例如
+.BR cos 、
+.BR hat 、
+.BR inf
+.br
+\&和
+.BR lim 。
+.
+.
+.SS "间距与字形"
+.
+GNU
+.I eqn
+.br
+\&为公式的组成部分指定类型，
+.br
+\&并据此调整它们之间的间距。
+.br
+\&可识别的类型如下；
+.br
+\&大多数只影响间距，
+.br
+\&但
+.RB \%\[lq] ordinary \[rq]
+.br
+\&的
+.RB \%\[lq] letter \[rq]
+.br
+\&子类型还会指定样式。
+.
+.
+.RS 2n
+.PP
+.TS
+Lf(CR) Lx
+Af(CR) Lx
+Af(CR) Lx
+Lf(CR) Lx.
+ordinary	T{
+character such as \[lq]1\[rq],
+\[lq]a\[rq],
+or
+\[lq]!\&\[rq]
+T}
+letter	character to be italicized by default
+digit	\f[I]n/a\f[]
+operator	T{
+large operator such as
+.ds Su \[lq]\s+5\[*S]\s0\[rq]
+.if \n(.g .if !c\[*S] .ds Su the summation operator
+\*[Su]
+.rm Su
+T}
+binary	binary operator such as \[lq]\[pl]\[rq]
+relation	relational operator such as \[lq]=\[rq]
+opening	opening bracket such as \[lq](\[rq]
+closing	closing bracket such as \[lq])\[rq]
+punctuation	punctuation character such as \[lq],\[rq]
+inner	sub-formula contained within brackets
+suppress	component to which automatic spacing is not applied
+.TE
+.RE
+.
+.
+.PP
+.br
+\&有两个原语可给公式组成部分指定类型。
+.
+.
+.TP
+.BI type\~ "t e"
+.br
+\&对
+.RI 表达式\~ e
+.br
+\&应用
+.RI 类型\~ t 。
+.
+.
+.TP
+.BI chartype\~ "t text"
+.br
+\&为（不加引号的）
+.I text
+.br
+\&中的每个字符永久指定
+.RI 类型\~ t 。
+.
+.
+.PP
+.br
+.I \%eqn
+.br
+\&按下列命令的设置建立间距与样式。
+.br
+.
+.RS
+.TS
+tab(@);
+Lf(CR)1 Lf(CR).
+chartype \[dq]letter\[dq]@abcdefghiklmnopqrstuvwxyz
+chartype \[dq]letter\[dq]@ABCDEFGHIKLMNOPQRSTUVWXYZ
+chartype \[dq]letter\[dq]@\[rs][*a]\[rs][*b]\[rs][*g]\[rs][*d]\[rs][*e]\
+\[rs][*z]
+chartype \[dq]letter\[dq]@\[rs][*y]\[rs][*h]\[rs][*i]\[rs][*k]\[rs][*l]\
+\[rs][*m]
+chartype \[dq]letter\[dq]@\[rs][*n]\[rs][*c]\[rs][*o]\[rs][*p]\[rs][*r]\
+\[rs][*s]
+chartype \[dq]letter\[dq]@\[rs][*t]\[rs][*u]\[rs][*f]\[rs][*x]\[rs][*q]\
+\[rs][*w]
+chartype \[dq]binary\[dq]@*\[rs][pl]\[rs][mi]
+chartype \[dq]relation\[dq]@<>\[rs][eq]\[rs][<=]\[rs][>=]
+chartype \[dq]opening\[dq]@{([
+chartype \[dq]closing\[dq]@})]
+chartype \[dq]punctuation\[dq]@,;:.
+chartype \[dq]suppress\[dq]@\[ha]\[ti]
+.TE
+.RE
+.
+.
+.PP
+.br
+.I \%eqn
+.br
+\&给所有其他普通
+.I roff
+.br
+字符（包括数字 0\[en]9）
+.br
+\&指定
+.RB \%\[lq] ordinary \[rq]
+.br
+\&类型。
+.br
+\&（
+.RB \[lq] digit \[rq]
+.br
+\&类型并未使用，
+.br
+\&但可供定制。）
+.br
+\&按照数学排版的惯例，
+.br
+\&小写希腊字母被指定为
+.RB \%\[lq] letter \[rq]
+.br
+\&类型以排成斜体，
+.br
+\&大写希腊字母则不这样处理。
+.br
+\&用于产生省略号的宏，
+.br
+\&即
+.RB \[lq] .\|.\|. \[rq]、
+.BR cdots
+.br
+\&和
+.BR ldots ，
+.br
+\&使用
+.RB \%\[lq] inner \[rq]
+.br
+\&类型。
+.
+.
+.SS "原语"
+.
+.I \%eqn
+.br
+\&原样支持下列 AT&T
+.I eqn
+.br
+\&原语：
+.br
+.BR above 、
+.BR back 、
+.BR bar 、
+.BR bold 、
+.BR \%define 、
+.BR down 、
+.BR fat 、
+.BR font 、
+.BR from 、
+.BR fwd 、
+.BR gfont 、
+.BR gsize 、
+.BR italic 、
+.BR left 、
+.BR lineup 、
+.BR mark 、
+.BR \%matrix 、
+.BR \%ndefine 、
+.BR over 、
+.BR right 、
+.BR roman 、
+.BR size 、
+.BR sqrt 、
+.BR sub 、
+.BR sup 、
+.BR \%tdefine 、
+.BR to 、
+.BR \%under
+.br
+\&和
+.BR up 。
+.
+.
+.SS "新原语"
+.
+GNU 扩展原语
+.RB \[lq] type \[rq]
+.br
+\&和
+.B \%chartype
+.br
+\&已在前面“间距与字形”小节中讨论；
+.br
+.RB \[lq] set \[rq]
+.br
+\&在下面“定制”小节中讨论；
+.br
+.B grfont
+.br
+\&和
+.B gbfont
+.br
+\&在“字体”小节中讨论。
+.br
+\&在下列语法说明中，
+.I X
+.br
+\&可以是任何未出现在该处括号参数中的字符。
+.
+.
+.TP
+.IB e1 \~accent\~ e2
+.br
+\&把
+.I e2
+.br
+\&设为
+.IR e1
+.br
+\&上方的重音符号。
+.br
+\&这里假定
+.I e2
+.br
+\&的高度适合不带升部的小写字母；
+.br
+.I \%eqn
+.br
+\&会依据
+.IR e1
+.br
+\&的高度将它垂直移动。
+.br
+\&例如，
+.B hat
+.br
+\&的定义如下：
+.
+.
+.RS
+.IP
+.EX
+accent { "\[ha]" }
+.EE
+.RE
+.
+.
+.IP
+.br
+.BR dotdot 、
+.BR dot 、
+.BR tilde 、
+.BR vec
+.br
+\&和
+.B dyad
+.br
+\&也都用
+.B \%accent
+.br
+\&原语定义。
+.
+.
+.TP
+.BI big\~ e
+.br
+\&放大表达式
+.IR e ；
+.br
+\&其语义相当于 CSS 的
+.RB \[lq] large \[rq]。
+.br
+\&在
+.I \%troff
+.br
+\&输出中，
+.br
+\&字号增大 5 个缩放点。
+.br
+MathML 输出则产生：
+.
+.
+.RS
+.IP
+.EX
+<mstyle \%mathsize=\[aq]big\[aq]>
+.EE
+.RE
+.
+.
+.TP
+.BI copy\~ file
+.TQ
+.BI include\~ file
+.br
+\&插入
+.IR file
+.br
+\&的内容，
+.br
+\&省略以
+.B .EQ
+.br
+\&或
+.BR .EN
+.br
+\&开头的行。
+.br
+\&如果
+.I file
+.br
+\&是相对路径名，
+.br
+\&则相对于当前工作目录查找。
+.
+.
+.TP
+.BI ifdef\~ "name X anything X"
+.br
+\&如果
+.I name
+.br
+\&已定义为原语或宏，
+.br
+\&则解释
+.IR anything 。
+.
+.
+.TP
+.BI nosplit\~ text
+.br
+\&与
+.RI \[dq] text \[dq]
+.br
+\&相同，
+.br
+\&但由于
+.I text
+.br
+\&没有加引号，
+.br
+\&它会被宏展开；
+.br
+\&它不被拆分，
+.br
+\&字符间距也不按前面“间距与字形”小节的规则调整。
+.
+.
+.TP
+.IB e\~ opprime
+.br
+\&与
+.BR prime
+.br
+\&类似，
+.br
+\&但把撇号作为运算符
+.RI 置于\~ e
+.br
+\&之上。
+.br
+\&在输入
+.RB \[lq] "A opprime sub 1" \[rq]
+.br
+\&中，
+.br
+\[lq]1\[rq] 作为 \[lq]A\[rq]
+.br
+\&的下标紧贴在撇号下方
+.br
+\&（这是数学排版的惯例）；
+.br
+\&而使用
+.B prime
+.br
+\&时，
+.br
+\[lq]1\[rq] 是撇号字符的下标。
+.br
+.B \%opprime
+.br
+\&的优先级与
+.B bar
+.br
+\&及
+.RB \%\[lq] under \[rq]
+.br
+\&相同，
+.br
+\&但低于其他原语，
+.br
+\&只高于
+.B \%accent
+.br
+\&和
+.BR uaccent 。
+.br
+\&在未加引号的文本中，
+.br
+\&不是该输入行第一个字符的中性撇号
+.RB （ \[aq] ）
+.br
+\&会被当作
+.BR \%opprime
+.br
+\&处理。
+.
+.
+.TP
+.BI sdefine\~ "name X anything X"
+.br
+\&与
+.RB \%\[lq] define \[rq]
+.br
+\&相同，
+.br
+\&但带参数调用时
+.I name
+.br
+\&不会被识别为宏。
+.
+.
+.TP
+.IB e1 \~smallover\~ e2
+.br
+\&与
+.BR over
+.br
+\&相同，
+.br
+\&但会缩小
+.I e1
+.br
+\&和
+.IR e2
+.br
+\&的字号，
+.br
+\&并减少
+.I e1
+.br
+\&与
+.I e2
+.br
+\&之间以及它们与分数线之间的垂直间距。
+.br
+.B over
+.br
+原语对应显示公式样式中 \*[tx] 的
+.B \[rs]over
+.br
+\&原语；
+.br
+.B smallover
+.br
+对应非显示（\[lq]行内\[rq]）样式中
+.br
+.B \[rs]over
+.br
+\&的行为。
+.
+.
+.TP
+.BI space\~ n
+.br
+\&设置公式周围的额外垂直间距，
+.br
+\&取代默认值，
+.br
+\&其中
+.IR n \~是
+.br
+\&以 em 的百分之一为单位的整数。
+.br
+\&若为正，
+.br
+.IR n \~会增加
+.br
+\&公式之前的垂直间距；
+.br
+\&若为负，
+.br
+\&则增加公式之后的垂直间距。
+.br
+\&该原语是
+.IR groff
+.br
+\&的
+.B \[rs]x
+.br
+\&转义序列的接口，
+.br
+\&但符号约定相反。
+.br
+\&若公式是
+.MR \%pic 1
+.br
+\&图形的一部分，
+.br
+\&该原语不起作用。
+.
+.
+.TP
+.BI special\~ "troff-macro e"
+.br
+\&对
+\~\.I  e
+.br
+\&调用
+.I troff-macro
+.br
+\&以构造一个对象。
+.br
+.I troff
+.br
+\&字符串
+.B 0s
+.br
+\&包含
+\~\.I  e
+.br
+\&的
+.I eqn
+.br
+\&输出，
+.br
+\&而寄存器
+.BR 0w 、
+.BR 0h 、
+.BR 0d 、
+.BR 0skern
+.br
+\&和
+.B 0skew
+.br
+\&分别包含
+\~\.I  e
+.br
+\&的宽度、高度、深度、
+.br
+\&下标内缩量（subscript kern）
+.br
+\&和倾斜量（skew）。
+.br
+\&（对象的
+.I 下标内缩量
+.br
+表示该对象上的下标应向右\[lq]缩进\[rq]多少，
+.br
+\&即相对于同字号的非下标字形左移多少。
+.br
+\&对象的
+.I 倾斜量
+.br
+\&表示其上方重音符号应放在对象中心偏右多远。）
+.br
+\&该宏必须修改
+.B 0s
+.br
+\&以输出期望的结果，
+.br
+\&在
+.IR e
+.br
+\&开头把绘图位置恢复到文字基线，
+.br
+\&并把上述寄存器更新为结果的新尺寸。
+.
+.
+.IP
+.br
+\&假定你希望实现一种用一条斜线划掉表达式的构造。
+.
+.
+.RS
+.IP
+.EX
+\&.de Ca
+\&.  ds 0s \[rs]
+\[rs]Z\[aq]\[rs]\[rs]*(0s\[aq]\[rs]
+\[rs]v\[aq]\[rs]\[rs]n(0du\[aq]\[rs]
+\[rs]D\[aq]l \[rs]\[rs]n(0wu \-\[rs]\[rs]n(0hu\-\[rs]\
+\[rs]n(0du\[aq]\[rs]
+\[rs]v\[aq]\[rs]\[rs]n(0hu\[aq]
+\&..
+\&.EQ
+special Ca "x \[rs][mi] 3 \[rs][pl] x" \[ti] 3
+\&.EN
+.EE
+.RE
+.
+.
+.IP
+.br
+\&这里使用
+.B \[rs][mi]
+.br
+\&和
+.B \[rs][pl]
+.br
+特殊字符而不是 + 和 \-，
+.br
+\&因为它们是
+.I \%troff
+.br
+\&宏参数的一部分，
+.br
+\&所以
+.I \%eqn
+.br
+\&不会把它们转换为数学字形。
+.br
+\&下面是一个更复杂的构造，
+.br
+\&它在表达式周围画一个方框，
+.br
+\&方框底部落在文字基线上。
+.br
+\&我们定义
+.I eqn
+.br
+\&宏
+.B box
+.br
+\&来包装对
+.I \%troff
+.br
+\&宏
+.BR Bx
+.br
+\&的调用。
+.
+.
+.RS
+.IP
+.EX
+\&.de Bx
+\&.ds 0s \[rs]
+\[rs]Z\[aq]\[rs]\[rs]h\[aq]1n\[aq]\[rs]\[rs]*[0s]\[aq]\[rs]
+\[rs]v\[aq]\[rs]\[rs]n(0du+1n\[aq]\[rs]
+\[rs]D\[aq]l \[rs]\[rs]n(0wu+2n 0\[aq]\[rs]
+\[rs]D\[aq]l 0 \-\[rs]\[rs]n(0hu\-\[rs]\[rs]n(0du\-2n\[aq]\[rs]
+\[rs]D\[aq]l \-\[rs]\[rs]n(0wu\-2n 0\[aq]\[rs]
+\[rs]D\[aq]l 0 \[rs]\[rs]n(0hu+\[rs]\[rs]n(0du+2n\[aq]\[rs]
+\[rs]h\[aq]\[rs]\[rs]n(0wu+2n\[aq]
+\&.nr 0w +2n
+\&.nr 0d +1n
+\&.nr 0h +1n
+\&..
+\&.EQ
+define box \[aq] special Bx $1 \[aq]
+box(foo) \[ti] "bar"
+\&.EN
+.EE
+.RE
+.
+.
+.TP
+.BI "split \[dq]" text \[dq]
+.br
+\&等价于
+.IR text ，
+.br
+\&但由于
+.I text
+.br
+\&加了引号，
+.br
+\&它不会被宏展开；
+.br
+\&它会被拆分，
+.br
+\&字符间距也按前面“间距与字形”小节的规则调整。
+.
+.
+.TP
+.IB e1 \~uaccent\~ e2
+.br
+\&把
+.I e2
+.br
+\&设为
+.IR e1
+.br
+\&下方的重音符号。
+.br
+\&这里假定
+.I e2
+.br
+\&的高度适合不带降部的字母；
+.br
+.I \%eqn
+.br
+\&会依据
+.I e1
+.br
+\&是否有降部对它进行垂直移动。
+.br
+.B utilde
+.br
+\&是用
+.B uaccent
+.br
+\&预定义的、位于基线之下的波浪重音。
+.
+.
+.TP
+.BI undef\~ name
+.br
+\&删除宏或原语
+.IR name
+.br
+\&的定义，
+.br
+\&使其变为未定义。
+.
+.
+.TP
+.BI vcenter\~ e
+.br
+\&把
+.I e
+.br
+\&相对于
+.I 数学轴
+.br
+\&垂直居中；
+.br
+\&数学轴是一条水平线，
+.br
+\&分数线以及
+\[lq]\[pl]\[rq]
+.br
+\&和
+\[lq]\[mi]\[rq]
+.br
+\&等字符都以它为基准对齐。
+.br
+MathML 本身就是这样处理的，
+.br
+\&所以
+.I \%eqn
+.br
+\&在产生该输出格式时会忽略该原语。
+.br
+\&内建的
+.B sum
+.br
+\&宏等价于如下定义：
+.RS
+.IP
+.EX
+define sum ! { type "operator" vcenter size +5 \[rs](*S } !
+.EE
+.RE
+.
+.ne 8v
+.SS "扩展原语"
+.
+GNU
+.I eqn
+.br
+\&扩展了某些 AT&T
+.I eqn
+.br
+\&原语的语法，
+.br
+\&并引入了一处有意为之的不兼容。
+.
+.
+.TP
+.B "delim on"
+.br
+.I \%eqn
+.br
+\&特殊识别
+.B \%delim
+.br
+\&原语的
+.RB \[lq] on \[rq]
+.br
+\&参数，
+.br
+\&用来恢复此前被
+.RB \%\[lq] "delim off" \[rq]
+.br
+\&禁用的定界符。
+.br
+\&如果从未指定过定界符，
+.br
+\&这两条命令都不起作用。
+.br
+\&预计很少有
+.I eqn
+.br
+\&文档会把
+\[lq]o\[rq]
+.br
+\&和
+\[lq]n\[rq]
+.br
+\&分别用作左右定界符。
+.br
+\&若是如此，
+.br
+\&可以考虑对调二者，
+.br
+\&或另选其他定界符。
+.
+.
+.TP
+.BI col\~ n\~\c
+.BR {\~ .\|.\|.\& \~}
+.TQ
+.BI ccol\~ n\~\c
+.BR {\~ .\|.\|.\& \~}
+.TQ
+.BI lcol\~ n\~\c
+.BR {\~ .\|.\|.\& \~}
+.TQ
+.BI rcol\~ n\~\c
+.BR {\~ .\|.\|.\& \~}
+.TQ
+.BI pile\~ n\~\c
+.BR {\~ .\|.\|.\& \~}
+.TQ
+.BI cpile\~ n\~\c
+.BR {\~ .\|.\|.\& \~}
+.TQ
+.BI lpile\~ n\~\c
+.BR {\~ .\|.\|.\& \~}
+.TQ
+.BI rpile\~ n\~\c
+.BR {\~ .\|.\|.\& \~}
+.br
+\&整数
+.RI 值\~ n
+.br
+\&（以 em 的百分之一为单位）
+.br
+\&通过
+.IR groff
+.br
+\&的
+.B \[rs]x
+.br
+\&转义序列
+.br
+\&增大各行之间的垂直间距
+.br
+\&（该值在 MathML 模式下不起作用）。
+.br
+\&接受负值，
+.br
+\&但负值不起作用。
+.br
+\&若矩阵或堆叠中出现多个
+.IR n ，
+.br
+\&则使用最大值。
+.
+.
+.SS "定制"
+.
+\&当
+.I \%eqn
+.br
+\&生成
+.I \%troff
+.br
+\&输入时，
+.br
+\&公式的外观由大量参数控制。
+.br
+\&在生成 MathML 时这些参数不起作用，
+.br
+\&因为那时排版交由 MathML 渲染引擎完成。
+.br
+\&用
+.B set
+.br
+\&原语配置这些参数。
+.
+.
+.TP
+.BI set\~ "p n"
+.br
+\&把参数
+\~\.I  p
+.br
+\&设为整数值
+\~\.I  n ；
+.br
+\&除非另有说明，
+.IR n \~以
+.br
+em 的百分之一为单位。
+.br
+\&例如，
+.
+.
+.RS
+.IP
+.EX
+set x_height 45
+.EE
+.RE
+.
+.
+.IP
+.br
+\&表示
+.I \%eqn
+.br
+应假定字体的 x 高度为 0.45\~em。
+.br
+\&可用参数如下；
+.br
+\&默认值显示在括号中。
+.br
+\&我们希望这些描述便于理解，
+.br
+\&而非严格精确定义。
+.
+.
+.TP 17n
+.B minimum_size
+.br
+\&设置公式排版所用字号的下限
+.br
+\&（单位为缩放点）
+.br
+.RB （ 5 ）。
+.
+.
+.TP
+.B fat_offset
+.br
+.B fat
+.br
+\&原语通过把公式的两份副本按此量水平错开叠印来加粗公式
+.br
+.RB （ 4 ）。
+.br
+\&在 MathML 模式下，
+.br
+\&受
+.B \%fat_offset
+.br
+\&影响的组成部分改用：
+.RS
+.RS
+.EX
+<mstyle mathvariant=\[aq]double\-struck\[aq]>
+.EE
+.RE
+.RE
+.
+.
+.TP
+.B over_hang
+.br
+\&分数线比分子与分母宽度的最大值长两倍此量；
+.br
+\&换言之，
+.br
+\&它比分子和分母至少各多伸出此量
+.br
+.RB （ 0 ）。
+.
+.
+.TP
+.B accent_width
+.br
+\&当
+.B bar
+.br
+\&或
+.B \%under
+.br
+\&作用于单个字符时，
+.br
+\&线条长度为此值
+.br
+.RB （ 31 ）。
+.br
+\&通常，
+.B bar
+.br
+\&或
+.B \%under
+.br
+\&产生的线条长度等于其作用对象的宽度；
+.br
+\&作用于单个字符时，
+.br
+\&这样得到的线条往往显得过长。
+.
+.
+.TP
+.B delimiter_factor
+.br
+\&由
+.B left
+.br
+\&和
+.B right
+.br
+\&原语生成的可伸缩定界符，
+.br
+\&其总高度与总深度至少为
+.br
+\&定界符所括子公式偏离数学轴的最大距离的两倍
+.br
+\&的此千分数
+.br
+.RB （ 900 ）。
+.
+.
+.TP
+.B delimiter_shortfall
+.br
+\&由
+.B left
+.br
+\&和
+.B right
+.br
+\&原语生成的可伸缩定界符，
+.br
+\&其总高度与总深度不小于
+.br
+\&定界符所括子公式偏离数学轴的最大距离的两倍
+.br
+\&减去此值
+.br
+.RB （ 50 ）。
+.
+.
+.TP
+.B null_delimiter_space
+.br
+\&在分数线的每侧插入这么多水平间距
+.br
+.RB （ 12 ）。
+.
+.
+.TP
+.B script_space
+.br
+\&下标和上标的宽度增加此量
+.br
+.RB （ 5 ）。
+.
+.
+.TP
+.B thin_space
+.br
+\&在标点字符后自动插入这么多间距。
+.br
+\&它也配置由
+.B \[ha]
+.br
+\&记号产生的空格的宽度
+.br
+.RB （ 17 ）。
+.
+.
+.TP
+.B medium_space
+.br
+\&在二元运算符两侧自动插入这么多间距
+.br
+.RB （ 22 ）。
+.
+.
+.TP
+.B thick_space
+.br
+\&在关系符两侧自动插入这么多间距。
+.br
+\&它也配置由
+.B \[ti]
+.br
+\&记号产生的空格的宽度
+.br
+.RB （ 28 ）。
+.
+.
+.TP
+.B x_height
+.br
+不带升部的小写字母（如 \[lq]x\[rq]）的高度
+.br
+.RB （ 45 ）。
+.
+.
+.TP
+.B axis_height
+.br
+\[lq]\[pl]\[rq]
+.br
+\&和
+\[lq]\[mi]\[rq]
+.br
+\&等字符中心高于基线的高度
+.br
+.RB （ 26 ）。
+.br
+\&使该值与你所用字体相匹配非常重要。
+.
+.
+.TP
+.B default_rule_thickness
+.br
+\&应设为
+.B \[rs][ru]
+.br
+\&字符的粗细，
+.br
+\&或由
+.B \[rs]D
+.br
+\&转义序列画出的水平线的粗细
+.br
+.RB （ 4 ）。
+.
+.
+.TP
+.B num1
+.br
+.B over
+.br
+\&原语把分子上移至少此量
+.br
+.RB （ 70 ）。
+.
+.
+.TP
+.B num2
+.br
+.B smallover
+.br
+\&原语把分子上移至少此量
+.br
+.RB （ 36 ）。
+.
+.
+.TP
+.B denom1
+.br
+.B over
+.br
+\&原语把分母下移至少此量
+.br
+.RB （ 70 ）。
+.
+.
+.TP
+.B denom2
+.br
+.B smallover
+.br
+\&原语把分母下移至少此量
+.br
+.RB （ 36 ）。
+.
+.
+.TP
+.B sup1
+.br
+\&通常上标至少上移此量
+.br
+.RB （ 42 ）。
+.
+.
+.TP
+.B sup2
+.br
+\&上标中的上标、上限，
+.br
+\&或
+.B smallover
+.br
+\&分数的分子中的上标，
+.br
+\&至少上移此量
+.br
+.RB （ 37 ）。
+.br
+\&按照惯例，
+.br
+\&此值小于
+.BR sup1 。
+.
+.
+.TP
+.B sup3
+.br
+\&分母、平方根、下标
+.br
+\&或下限中的上标
+.br
+\&至少上移此量
+.br
+.RB （ 28 ）。
+.br
+\&按照惯例，
+.br
+\&此值小于
+.BR sup2 。
+.
+.
+.TP
+.B sub1
+.br
+\&下标通常至少下移此量
+.br
+.RB （ 20 ）。
+.
+.
+.TP
+.B sub2
+.br
+\&同时有下标和上标时，
+.br
+\&下标至少下移此量
+.br
+.RB （ 23 ）。
+.
+.
+.TP
+.B sup_drop
+.br
+\&上标的基线至多比其所附对象的顶端低此量
+.br
+.RB （ 38 ）。
+.
+.
+.TP
+.B sub_drop
+.br
+\&下标的基线至少比其所附对象的底端低此量
+.br
+.RB （ 5 ）。
+.
+.
+.TP
+.B big_op_spacing1
+.br
+\&上限的基线至少比其所附对象的顶端高此量
+.br
+.RB （ 11 ）。
+.
+.
+.TP
+.B big_op_spacing2
+.br
+\&下限的基线至少比其所附对象的底端低此量
+.br
+.RB （ 17 ）。
+.
+.
+.TP
+.B big_op_spacing3
+.br
+\&上限的底端至少比其所附对象的顶端高此量
+.br
+.RB （ 20 ）。
+.
+.
+.TP
+.B big_op_spacing4
+.br
+\&下限的顶端至少比其所附对象的底端低此量
+.br
+.RB （ 60 ）。
+.
+.
+.TP
+.B big_op_spacing5
+.br
+\&在上限和下限的上方、下方都增加这么多垂直间距
+.br
+.RB （ 10 ）。
+.
+.
+.TP
+.B baseline_sep
+.br
+\&堆叠或矩阵中各行的基线通常相距此值
+.br
+.RB （ 140 ）。
+.br
+\&通常等于
+.B num1
+.br
+\&与
+.BR denom1
+.br
+\&之和。
+.
+.
+.TP
+.B shift_down
+.br
+\&矩阵或堆叠中最上基线与最下基线之间的中点，
+.br
+\&相对数学轴下移此量
+.br
+.RB （ 26 ）。
+.br
+\&通常等于
+.BR axis_height 。
+.
+.
+.TP
+.B column_sep
+.br
+\&矩阵中各列之间增加这么多间距
+.br
+.RB （ 100 ）。
+.
+.
+.TP
+.B matrix_side_sep
+.br
+\&矩阵两侧各增加这么多间距
+.br
+.RB （ 17 ）。
+.
+.ne 4v
+.TP
+.B draw_lines
+.br
+\&若非零，
+.br
+.I \%eqn
+.br
+\&使用
+.I troff
+.br
+\&的
+.B \[rs]D
+.br
+\&转义序列画线，
+.br
+\&而不是使用
+.B \[rs]l
+.br
+\&转义序列和
+.B \[rs][ru]
+.br
+\&特殊字符。
+.br
+.I eqnrc
+.br
+\&文件设置默认值：
+.br
+.BR 1 \~在
+.BR ps 、
+.BR html
+.br
+\&和 X11 设备上，
+.br
+\&其余情况为
+.RB \~0 。
+.
+.
+.TP
+.B body_height
+.br
+\&是假定的公式高于文字基线的高度；
+.br
+.I \%eqn
+.br
+\&用
+.I troff
+.br
+\&的
+.B \[rs]x
+.br
+\&转义序列把超出的部分作为额外的行前间距加入
+.br
+.RB （ 85 ）。
+.
+.
+.TP
+.B body_depth
+.br
+\&是假定的公式低于文字基线的深度；
+.br
+.I \%eqn
+.br
+\&用
+.I troff
+.br
+\&的
+.B \[rs]x
+.br
+\&转义序列把超出的部分作为额外的行后间距加入
+.br
+.RB （ 35 ）。
+.
+.
+.TP
+.B nroff
+.br
+\&若非零，
+.br
+.B \%ndefine
+.br
+\&的行为与
+.B \%define
+.br
+\&相同，
+.br
+\&且忽略
+.BR \%tdefine ；
+.br
+\&否则
+.B \%tdefine
+.br
+\&的行为与
+.B \%define
+.br
+\&相同，
+.br
+\&且忽略
+.BR \%ndefine 。
+.br
+.I eqnrc
+.br
+\&文件设置默认值：
+.br
+.BR 1 \~在
+.BR ascii 、
+.BR latin1 、
+.BR utf8
+.br
+\&和
+.B cp1047
+.br
+\&设备上，
+.br
+\&其余情况为
+.RB \~0 。
+.RE
+.
+.
+.SS "宏"
+.
+\&在 GNU
+.IR eqn
+.br
+\&中，
+.br
+\&宏可以带参数。
+.br
+\&由
+.BR \%define 、
+.BR \%ndefine
+.br
+\&或
+.B \%tdefine
+.br
+\&原语定义、
+.br
+\&并在其后紧跟左括号的词，
+.br
+\&会被视为
+.I 带参数的宏调用：
+.br
+\&其后直到匹配的右括号为止的记号，
+.br
+\&都被视为以逗号分隔的参数。
+.br
+\&仅在这种上下文中，
+.br
+\&逗号和括号也充当记号分隔符。
+.br
+\&位于宏参数内部的嵌套括号中的逗号，
+.br
+\&不会终止该宏参数。
+.br
+\&在宏定义中，
+.BI $ n\c
+.br
+\&（其中
+.I n
+.br
+\&为 1 到 9）
+.br
+\&会被替换为第
+.IR n
+.br
+\&个参数；
+.br
+\&若参数少于
+.IR n \~个，
+.br
+\&则替换为空。
+.
+.
+.SS "预定义宏"
+.
+GNU
+.I eqn
+.br
+\&支持 AT&T
+.I eqn
+.br
+\&提供的预定义宏：
+.br
+.BR and 、
+.BR \%approx 、
+.BR arc 、
+.BR cos 、
+.BR cosh 、
+.BR del 、
+.BR det 、
+.BR dot 、
+.BR \%dotdot 、
+.BR dyad 、
+.BR exp 、
+.BR for 、
+.BR grad 、
+.BR half 、
+.BR hat 、
+.BR if 、
+.BR \%inter 、
+.BR Im 、
+.BR inf 、
+.BR int 、
+.BR lim 、
+.BR ln 、
+.BR log 、
+.BR max 、
+.BR min 、
+.BR \%nothing 、
+.BR \%partial 、
+.BR prime 、
+.BR prod 、
+.BR Re 、
+.BR sin 、
+.BR sinh 、
+.BR sum 、
+.BR tan 、
+.BR tanh 、
+.BR tilde 、
+.BR times 、
+.BR union 、
+.BR vec 、
+.BR == 、
+.BR != 、
+.BR += 、
+.BR \-> 、
+.BR <\- 、
+.BR << 、
+.BR >> ，
+.br
+\&以及
+.RB \[lq] .\|.\|. \[rq]。
+.br
+\&小写的古典希腊字母可用下列宏名：
+.br
+.BR \%alpha 、
+.BR beta 、
+.BR chi 、
+.BR delta 、
+.BR \%epsilon 、
+.BR eta 、
+.BR gamma 、
+.BR iota 、
+.BR kappa 、
+.BR lambda 、
+.BR mu 、
+.BR nu 、
+.BR omega 、
+.BR \%omicron 、
+.BR phi 、
+.BR pi 、
+.BR psi 、
+.BR rho 、
+.BR sigma 、
+.BR tau 、
+.BR theta 、
+.BR \%upsilon 、
+.BR xi
+.br
+\&和
+.BR zeta 。
+.br
+\&首字母大写
+.RB \%\%( Alpha )
+.br
+\&或全部大写
+.RB \%\%( ALPHA )
+.br
+\&即可得到大写形式。
+.
+.
+.PP
+.br
+GNU
+.I eqn
+.br
+\&还定义了宏
+.BR cdot 、
+.BR cdots
+.br
+\&和
+.B utilde
+.br
+\&（均已在上面讨论）、
+.BR \%dollar
+.br
+\&（排一个美元符号）
+.br
+\&以及
+.BR ldots
+.br
+\&（在文字基线上排省略号）。
+.
+.
+.SS "字体"
+.
+.I \%eqn
+.br
+\&最多使用三种字形来排公式：
+.br
+\&斜体（oblique）、
+.br
+\&正体（roman）
+.br
+\&和粗体。
+.br
+\&用原语
+.BR gfont 、
+.BR \%grfont
+.br
+\&和
+.B \%gbfont
+.br
+\&分别指定它们对应的
+.I groff
+.br
+\&字形。
+.br
+\&默认值分别是样式
+.BR I 、
+.BR R
+.br
+\&和
+.B B
+.br
+\&（作用于当前字族）。
+.br
+.B \%chartype
+.br
+\&原语
+.br
+\&（见上文）
+.br
+\&设置字符的类型，
+.br
+\&而类型决定排版所用的字形。
+.br
+.RB \%\[lq] letter \[rq]
+.br
+\&类型排成斜体；
+.br
+\&其他类型排成正体。
+.br
+\&用
+.B bold
+.br
+\&原语选择（正体的）粗体样式。
+.
+.
+.TP
+.BI gbfont\~ f
+.br
+\&选择
+.IR f
+.br
+\&作为粗体字体。
+.br
+\&这是 GNU 扩展。
+.
+.
+.TP
+.BI gfont\~ f
+.br
+\&选择
+.IR f
+.br
+\&作为斜体字体。
+.
+.
+.TP
+.BI grfont\~ f
+.br
+\&选择
+.IR f
+.br
+\&作为正体字体。
+.br
+\&这是 GNU 扩展。
+.
+.ne 4v
+.SH "选项"
+.
+.B \-\-help
+.br
+\&显示用法消息，
+.br
+\&而
+.B \-v
+.br
+\&和
+.B \-\-version
+.br
+\&显示版本信息；
+.br
+\&这些选项都会在输出后退出。
+.
+.
+.TP
+.B \-C
+.br
+\&即使
+.B .EQ
+.br
+\&和
+.B .EN
+.br
+\&后面跟的不是空格或换行，
+.br
+\&也能识别。
+.
+.
+.TP
+.BI \-d\~ xy
+.br
+\&为不以
+.BR .EQ / .EN
+.br
+\&括起来的公式
+.br
+\&指定
+.I x
+.br
+\&为左端定界符、
+\~\.I  y
+.br
+\&为右端定界符。
+.br
+.I x
+.br
+\&和
+.I y
+.br
+\&不必不同。
+.br
+\&源文件中的任何
+.RB \%\[lq] delim
+.IR xy \[rq]
+.br
+\&语句都会覆盖此选项。
+.
+.
+.TP
+.BI \-f\~ F
+.br
+\&等价于
+.RB \[lq] gfont
+.IR F \[rq]。
+.
+.
+.TP
+.BI \-m\~ n
+.br
+\&等价于
+.RB \[lq] "set \%minimum_size"
+.IR n \[rq]。
+.
+.
+.TP
+.BI \-M\~ dir
+.br
+在上一节 \[lq]描述\[rq]
+.br
+\&所列目录之前，
+.br
+\&先在
+.I dir
+.br
+\&中查找
+.IR eqnrc 。
+.
+.
+.TP
+.B \-N
+.br
+\&禁止定界符内出现换行。
+.br
+\&该选项使
+.I \%eqn
+.br
+\&在缺少结束定界符时能更好地恢复。
+.
+.
+.TP
+.BI \-p\~ n
+.br
+\&把上下标的字号设为比周围文本小
+.IR n \~点。
+.br
+\&此选项已过时。
+.br
+.I \%eqn
+.br
+\&通常把上下标设为周围文本字号的 70%。
+.
+.
+.TP
+.B \-r
+.br
+\&下标字号相对公式的基础字号最多只缩小一次。
+.
+.
+.TP
+.B \-R
+.br
+\&不加载
+.IR eqnrc 。
+.
+.
+.TP
+.BI \-s\~ n
+.br
+\&等价于
+.RB \[lq] gsize
+.IR n \[rq]。
+.br
+\&此选项已过时。
+.
+.
+.TP
+.BI \-T\~ dev
+.br
+\&为设备
+.IR dev
+.br
+\&准备输出。
+.br
+\&多数情况下，
+.br
+\&其效果是定义值为
+\~\.B 1
+.br
+\&的宏
+.IR dev ；
+.br
+.I eqnrc
+.br
+\&用它提供适合该设备的定义。
+.br
+\&不过，
+.br
+如果指定的驱动程序为 \[lq]MathML\[rq]，
+.br
+\&则输出 MathML 标记而非
+.I \%troff
+.br
+\&输入，
+.br
+\&而且完全不加载
+.IR eqnrc 。
+.br
+\&默认输出设备是
+.BR \%ps 。
+.
+.
+.SH "文件"
+.
+.TP
+.I /usr/\:\%share/\:\%groff/\:\%1.23.0/\:\%tmac/\:\%eqnrc
+.br
+\&初始化文件。
+.
+.
+.SH "MathML 模式的限制"
+.
+MathML 的设计前提是
+.br
+\&它无法知道渲染所用媒介和设备的精确物理特性。
+.br
+\&它对运动和尺寸的控制程度不如
+.I \%troff
+.br
+\&那么精细。
+.
+.
+.IP \[bu] 2n
+.br
+.I \%eqn
+.br
+\&的定制参数对生成的 MathML 没有任何影响。
+.
+.
+.IP \[bu]
+.br
+.BR \%special 、
+.BR up 、
+.BR down 、
+.BR fwd
+.br
+\&和
+.B back
+.br
+\&原语无法实现，
+.br
+\&只会产生一条 MathML
+.RB \%\[lq]<merror>\[rq]
+.br
+\&消息。
+.
+.
+.IP \[bu]
+.br
+.B vcenter
+.br
+\&原语被静默忽略，
+.br
+\&因为以数学轴居中正是 MathML 的默认行为。
+.
+.
+.IP \[bu]
+.br
+.I \%eqn
+.br
+\&在
+.I troff
+.br
+\&模式下会额外放大的字符
+.br
+\&（尤其是积分号）
+.br
+\&可能显得过小，
+.br
+\&需要手动调整其
+.RB \[lq]<mstyle>\[rq]
+.br
+\&包装。
+.
+.
+.PP
+.br
+\&与
+.I troff
+.br
+\&模式一样，
+.br
+.I \%eqn
+.br
+\&在 MathML 模式下保留
+.B .EQ
+.br
+\&和
+.B .EN
+.br
+\&记号，
+.br
+\&但不输出与
+.B \%delim
+.br
+\&定界符对应的内容。
+.br
+\&不过，
+.br
+\&可以把它们识别为以
+.br
+\[lq]<math>\[rq]
+.br
+\&开头、
+.br
+\&以
+.br
+\[lq]</math>\[rq]
+.br
+\&结尾、
+.br
+\&且不跨行的字符序列。
+.
+.
+.SH "注意事项"
+.
+\&若记号不应被识别为宏名或原语名，
+.br
+\&或需要交由
+.I troff
+.br
+\&解释，
+.br
+\&则必须给它们加上双引号。
+.br
+\&尤其是像
+.RB \[lq] pi \[rq]
+.br
+\&和
+.RB \[lq] PI \[rq]
+.br
+\&这样的短记号，
+.br
+\&可能与
+.I troff
+.br
+\&的标识符冲突。
+.br
+\&例如，
+.br
+.I eqn
+.br
+\&命令
+.RB \%\[lq]\^ "gfont PI" \^\[rq]
+.br
+\&并不能为全局斜体字形选择
+.IR groff
+.br
+\&的 Palatino 斜体，
+.br
+\&必须改用
+.RB \%\[lq]\^ "gfont \[dq]PI\[dq]" \^\[rq]。
+.
+.
+.PP
+.br
+\&带定界符的公式，
+.br
+\&按输入行开头处的字号排版，
+.br
+\&而不一定按紧挨着左定界符之前的字号。
+.
+.
+.PP
+.br
+与 \*[tx] 不同，
+.br
+.I eqn
+.br
+\&本身不区分显示公式样式和行内公式样式；
+.br
+\&参见上文
+.B smallover
+.br
+\&原语。
+.br
+\&不过，
+.br
+\&宏包常常把
+.B EQ
+.br
+\&和
+.B EN
+.br
+\&宏定义为显示其中的公式。
+.br
+\&这些宏可能接受参数，
+.br
+\&以便给公式加标签或标题；
+.br
+\&参见该宏包的文档。
+.
+.
+.SH "缺陷"
+.
+.I eqn
+.br
+\&滥用了术语——
+.br
+它的\[lq]公式\[rq]
+.br
+\&可能是不等式、
+.br
+\&裸表达式，
+.br
+\&或完全无法理解的胡话。
+.br
+\&但如今已无法更改。
+.
+.
+.PP
+.br
+\&在
+.I nroff
+.br
+\&模式下，
+.br
+\&小写希腊字母以正体而非斜体排印。
+.
+.
+.PP
+.br
+\&在 MathML 模式下，
+.br
+.B mark
+.br
+\&和
+.B lineup
+.br
+\&特性不起作用。
+.br
+\&理论上，
+.br
+\&它们可以用
+.RB \%\[lq]<maligngroup>\[rq]
+.br
+\&元素实现。
+.
+.
+.PP
+.br
+\&在 MathML 模式下，
+.br
+\&数值字面量的每个数位都会得到一个独立的
+.RB \[lq]<mn>\:</mn>\[rq]
+.br
+\&对，
+.br
+\&小数点则标记为
+.RB \[lq]<mo>\:</mo>\[rq]。
+.br
+\&规范允许这样做，
+.br
+\&但效率不高。
+.
+.
+.SH "示例"
+.
+\&首先用三角恒等式说明
+.I \%eqn
+.br
+\&的用法。
+.
+.
+.RS
+.PP
+.EX
+\&.EQ
+sin ( alpha + beta ) = sin alpha cos beta + cos alpha sin beta
+\&.EN
+.EE
+.if t \{\
+.
+.
+.PP
+.RS
+.EQ
+sin ( alpha + beta ) = sin alpha cos beta + cos alpha sin beta
+.EN
+.RE
+.\}
+.RE
+.
+.
+.PP
+.br
+\&如果数学内容会频繁出现在行文中，
+.br
+\&先设置定界符会很方便。
+.
+.
+.RS
+.PP
+.EX
+\&.EQ
+delim $$
+\&.EN
+.
+Having cached a table of logarithms,
+the property $ln ( x y ) = ln x + ln y$ sped calculations.
+.EE
+.if t \{\
+.
+.
+.PP
+.RS
+.EQ
+delim $$
+.EN
+.
+Having cached a table of logarithms,
+the property $ln ( x y ) = ln x + ln y$ sped calculations.
+.
+.EQ
+delim off
+.EN
+.RE
+.\}
+.RE
+.
+.
+.PP
+.br
+\&求根公式展示了分数与根式的用法，
+.br
+\&也是使用全空格记号
+.BR \[ti]
+.br
+\&的好机会。
+.
+.
+.RS
+.PP
+.EX
+\&.EQ
+x = { \- b \[ti] \[rs][+\-] \[ti] sqrt { b sup 2 \- 4 a c } } \
+over { 2 a }
+\&.EN
+.EE
+.if t \{\
+.
+.
+.PP
+.RS
+.EQ
+x = { - b ~ \[+-] ~ sqrt { b sup 2 - 4 a c } } over { 2 a }
+.EN
+.RE
+.\}
+.RE
+.
+.
+.PP
+.br
+\&另一种做法是把正负号定义为二元运算符。
+.br
+\&自动间距会使正负号两侧的空白比用
+\[ti]
+.br
+时少 0.06\~em，
+.br
+\&这正是二元运算符所用的
+.B medium_space
+\&参数宽度与全空格宽度之差。
+.br
+\&此外，
+.br
+\&我们还可以定义宏
+\[lq]frac\[rq]
+\&来排分数。
+.
+.
+.RS
+.PP
+.EX
+\&.EQ
+chartype "binary" \[rs][+\-]
+define frac ! { $1 } over { $2 } !
+x = frac(\- b \[rs][+\-] sqrt { b sup 2 \- 4 a c }, 2 a)
+\&.EN
+.EE
+.if t \{\
+.
+.
+.PP
+.RS
+.EQ
+chartype "binary" \[+-]
+define frac ! { $1 } over { $2 } !
+x = frac(- b \[+-] sqrt { b sup 2 - 4 a c }, 2 a)
+.EN
+.RE
+.\}
+.RE
+.
+.
+.SH "相关命令"
+.
+\[lq]Typesetting Mathematics\[em]User's Guide\[rq]
+.br
+\&（第二版），
+.br
+作者 Brian W.\& Kernighan
+.br
+和 Lorinda L.\& Cherry，
+.br
+1978 年，
+.br
+AT&T 贝尔实验室计算机科学技术报告第 17 号。
+.
+.
+.PP
+.IR The\~\*[tx]book ，
+.br
+作者 Donald E.\& Knuth，
+.br
+1984 年，
+.br
+Addison-Wesley Professional。
+.br
+附录\~G
+.br
+更详细地讨论了上一节\[lq]定制\[rq]中的许多参数。
+.
+.
+.PP
+.MR groff_char 7 ，
+.br
+特别是\[lq]逻辑符号\[rq]、
+.br
+\[lq]数学符号\[rq]
+.br
+和\[lq]希腊字形\[rq]
+.br
+\&小节，
+.br
+\&介绍了许多在数学排版中有用的特殊字符转义序列。
+.
+.
+.PP
+.MR groff 1 、
+.MR \%troff 1 、
+.MR \%pic 1 、
+.MR groff_font 5
+.
+.
+.rm tx
+.
+.cp \n[*groff_eqn_1_man_C]
+.do rr *groff_eqn_1_man_C
+.
+.
+.\" Local Variables:
+.\" fill-column: 72
+.\" mode: nroff
+.\" tab-width: 12
+.\" End:
+.\" vim: set filetype=groff tabstop=12 textwidth=72:
