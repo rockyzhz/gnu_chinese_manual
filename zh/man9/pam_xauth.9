@@ -1,0 +1,221 @@
+.ll 140
+.TH "PAM_XAUTH" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_xauth
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_xauth \- 用于在用户之间转发 xauth 密钥的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_xauth\&.so\fR\ 'u
+\fBpam_xauth\&.so\fR [debug] [xauthpath=\fI/path/to/xauth\fR] [systemuser=\fIUID\fR] [targetuser=\fIUID\fR]
+.SH "描述"
+.PP
+pam_xauth PAM 模块用于在用户之间转发 xauth 密钥
+（有时也称为 "cookies"）\&.
+.PP
+没有 pam_xauth 时，当启用了 xauth 并且用户使用
+\fBsu\fR(1)
+命令去获取另一个用户的权限，
+该用户便无法再访问原用户的 X 显示，
+因为新用户没有访问该显示所需的密钥\&.
+pam_xauth 通过在创建会话时
+把密钥从运行 su 的用户（源用户）
+转发给源用户所假冒的那个身份的用户（目标用户），
+并在会话销毁时删除该密钥，
+从而解决了这个问题\&.
+.PP
+这意味着，例如，当你在 xterm 会话中运行
+\fBsu\fR(1)
+时，无需显式处理
+\fBxauth\fR(1)
+xauth 命令或 ~/\&.Xauthority 文件
+就能运行 X 程序\&.
+.PP
+只有在 xauth 能够列出与 $DISPLAY 环境变量
+关联的密钥时，pam_xauth 才会转发密钥\&.
+.PP
+基本的访问控制由调用用户主目录下的
+~/\&.xauth/export
+和目标用户主目录下的
+~/\&.xauth/import
+提供\&.
+.PP
+如果用户拥有
+~/\&.xauth/import
+文件，那么该用户只会收到文件中列出的
+用户发来的 cookie\&.
+如果不存在
+~/\&.xauth/import
+文件，那么该用户接受来自任何其他用户的 cookie\&.
+.PP
+如果用户拥有
+\&.xauth/export
+文件，那么该用户只会向文件中列出的
+用户转发 cookie\&.
+如果不存在
+~/\&.xauth/export
+文件，且调用用户不是
+\fBroot\fR，
+那么该用户会向任何其他用户转发 cookie\&.
+如果不存在
+~/\&.xauth/export
+文件，且调用用户是
+\fBroot\fR，
+那么该用户
+\fInot\fR
+不会向其他用户转发 cookie\&.
+.PP
+import 文件和 export 文件都支持通配符
+（例如
+\fI*\fR）\&.
+import 文件和 export 文件都可以为空，
+这表示不允许任何用户\&.
+.SH "选项"
+.PP
+debug
+.RS 4
+打印调试信息\&.
+.RE
+.PP
+xauthpath=/path/to/xauth
+.RS 4
+指定 xauth 程序的路径
+（默认预期位于
+/usr/X11R6/bin/xauth、
+/usr/bin/xauth
+或
+/usr/bin/X11/xauth
+）\&.
+.RE
+.PP
+systemuser=UID
+.RS 4
+指定被视为属于 "system" 用户的最高 UID\&.
+除 root 和（若已指定的）"targetuser" 之外，
+pam_xauth 将拒绝向 UID 小于或等于该数值的
+用户转发凭据\&.
+.RE
+.PP
+targetuser=UID
+.RS 4
+指定唯一一个可豁免 systemuser 检查的目标 UID\&.
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+类型\&.
+.SH "返回值"
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误\&.
+.RE
+.PP
+PAM_PERM_DENIED
+.RS 4
+被 import/export 文件拒绝访问\&.
+.RE
+.PP
+PAM_SESSION_ERR
+.RS 4
+无法确定用户名、UID 或访问用户主目录\&.
+.RE
+.PP
+PAM_SUCCESS
+.RS 4
+成功\&.
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+不认识该用户\&.
+.RE
+.SH "示例"
+.PP
+在调用 su 时要在用户之间转发 xauth 密钥，
+请在
+/etc/pam\&.d/su
+中加入下面这一行：
+.sp
+.if n {\
+.RS 4
+.}
+.nf
+session  optional  pam_xauth\&.so
+      
+.fi
+.if n {\
+.RE
+.}
+.sp
+.SH "实现细节"
+.PP
+只有在由 setuid 程序调用、
+其中 \fBgetuid\fR() 调用返回运行该程序的
+用户的 ID，并且 PAM 能够提供该用户试图假冒的
+账户名称时，
+pam_xauth \fI才\fR
+能工作\&.
+这类程序的典型例子是
+\fBsu\fR(1)\&.
+该程序必须同时调用
+\fBpam_open_session\fR()
+和
+\fBpam_close_session\fR()，
+其中 ruid 设为调用者的 uid，euid 设为 root，
+并且必须把目标用户的名称作为 PAM_USER 项提供出去\&.
+.PP
+pam_xauth 以源用户的身份调用
+\fBxauth\fR(1)
+以提取 $DISPLAY 对应的密钥，
+然后再以目标用户的身份调用 xauth，
+把该密钥合并进一个临时数据库，
+并在稍后删除该数据库\&.
+.PP
+无法让 pam_xauth 在会话关闭时不去删除密钥\&.
+.SH "文件"
+.PP
+~/\&.xauth/import
+.RS 4
+XXX
+.RE
+.PP
+~/\&.xauth/export
+.RS 4
+XXX
+.RE
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_xauth 由 Nalin Dahyabhai <nalin@redhat\&.com> 编写，
+其原始版本基于 Michael K\&. Johnson <johnsonm@redhat\&.com> 的实现\&.
