@@ -1,0 +1,197 @@
+.ll 140
+.TH "CHMEM" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理"
+.\" t
+.\"     Title: chmem
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+chmem \- 配置内存
+.SH "概述"
+.sp
+\fBchmem\fP [\fB\-h] [\fP\-V*] [\fB\-v\fP] [\fB\-e\fP|\fB\-d\fP] [\fISIZE\fP|\fIRANGE\fP \fB\-b\fP \fIBLOCKRANGE\fP] [\fB\-z\fP \fIZONE\fP]
+.SH "描述"
+.sp
+\fBchmem\fP 命令把指定大小或指定范围的内存置为在线或离线。
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+把 \fISIZE\fP 指定为 <size>[m|M|g|G]。用 m 或 M 时，<size> 以 MiB
+（1024 x 1024 字节）指定内存大小；用 g 或 G 时，<size> 以 GiB
+（1024 x 1024 x 1024 字节）指定内存大小。默认单位是 MiB。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+按 \fBlsmem\fP(1) 命令输出中显示的形式，把 \fIRANGE\fP 指定为
+0x<start>\-0x<end>。<start> 是第一个字节的十六进制地址，<end> 是该内存范围中
+最后一个字节的十六进制地址。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{
+.  sp -1
+.  IP \(bu 2.3
+.\}
+按 \fBlsmem\fP(1) 命令输出中显示的形式，把 \fIBLOCKRANGE\fP 指定为
+<first>\-<last> 或 <block>。<first> 是第一个内存块的编号，<last> 是该内存范围中
+最后一个内存块的编号。也可以只指定单个内存块。使用 \fIBLOCKRANGE\fP
+需要 \fB\-\-blocks\fP 选项。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+把 \fIZONE\fP 指定为内存区的名称，如 \fBlsmem \-o +ZONES\fP 命令输出中所示。
+该输出会为每个内存范围显示一个或多个有效内存区。如果显示多个内存区，
+则该内存范围当前属于第一个内存区。默认情况下，只要 Movable 属于有效内存区，
+\fBchmem\fP 就会把内存置为在线并放入 Movable 区。可以用 \fB\-\-zone\fP 选项
+指定另一个有效内存区来改变这一默认行为。对于内存气球，建议尽量选择 Movable 区
+来置内存在线或离线。该区中的内存更有可能再次被置为离线，但它不能用于任意的
+内核分配，只能用于可迁移页面（如匿名页面和页缓存页面）。用 \fB\-\-help\fP 选项
+可以查看所有可用的内存区。
+.RE
+.sp
+\fISIZE\fP 和 \fIRANGE\fP 必须与 Linux 的内存块大小对齐，具体见
+\fBlsmem\fP(1) 命令的输出。
+.sp
+把内存置为在线可能因各种原因失败。在虚拟化系统上，如果 hypervisor 剩余的
+内存不足（例如内存被超额分配），就可能失败。把内存置为离线也可能失败，
+原因是 Linux 无法释放内存。如果请求的内存只有一部分能被置为在线或离线，
+命令会给出消息，说明实际置为在线或离线的内存量，而不是请求的量。
+.sp
+把内存置为在线时，\fBchmem\fP 从编号最小的内存块开始；把内存置为离线时，
+\fBchmem\fP 从编号最大的内存块开始。
+.SH "选项"
+.sp
+\fB\-b\fP, \fB\-\-blocks\fP
+.RS 4
+对 \fB\-\-enable\fP 和 \fB\-\-disable\fP 选项使用 \fIBLOCKRANGE\fP 参数，
+而不是 \fIRANGE\fP 或 \fISIZE\fP。
+.RE
+.sp
+\fB\-d\fP, \fB\-\-disable\fP
+.RS 4
+把指定的 \fIRANGE\fP、\fISIZE\fP 或 \fIBLOCKRANGE\fP 内存置为离线。
+.RE
+.sp
+\fB\-e\fP, \fB\-\-enable\fP
+.RS 4
+把指定的 \fIRANGE\fP、\fISIZE\fP 或 \fIBLOCKRANGE\fP 内存置为在线。
+.RE
+.sp
+\fB\-z\fP, \fB\-\-zone\fP
+.RS 4
+选择把指定的 \fIRANGE\fP、\fISIZE\fP 或 \fIBLOCKRANGE\fP 内存置为在线或
+离线时所在的内存 \fIZONE\fP。默认情况下只要可能，内存会被置为在线
+并放入 Movable 区。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+详细模式。让 \fBchmem\fP 打印其进展的调试信息。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "退出状态"
+.sp
+\fBchmem\fP 的退出状态取值如下：
+.sp
+\fB0\fP
+.RS 4
+成功
+.RE
+.sp
+\fB1\fP
+.RS 4
+失败
+.RE
+.sp
+\fB64\fP
+.RS 4
+部分成功
+.RE
+.SH "示例"
+.sp
+\fBchmem \-\-enable 1024\fP
+.RS 4
+该命令请求把 1024 MiB 内存置为在线。
+.RE
+.sp
+\fBchmem \-e 2g\fP
+.RS 4
+该命令请求把 2 GiB 内存置为在线。
+.RE
+.sp
+\fBchmem \-\-disable 0x00000000e4000000\-0x00000000f3ffffff\fP
+.RS 4
+该命令请求把从 0x00000000e4000000 开始、到 0x00000000f3ffffff 结束的
+内存范围置为离线。
+.RE
+.sp
+\fBchmem \-b \-d 10\fP
+.RS 4
+该命令请求把编号为 10 的内存块置为离线。
+.RE
+.SH "相关命令"
+.sp
+\fBlsmem\fP(1)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "。"
+.SH "获取方式"
+.sp
+\fBchmem\fP 命令属于 util\-linux 软件包，可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核归档" "。"
