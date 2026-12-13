@@ -1,0 +1,470 @@
+.ll 140
+.TH "NEWUSERS" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "系统管理命令"
+'\" t
+.\"     Title: newusers
+.\"    Author: Julianne Frances Haugh
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/04/2026
+.\"    Manual: System Management Commands
+.\"    Source: shadow-utils 4.17.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+newusers \- 批量更新并创建新用户
+.SH "概述"
+.HP \w'\fBnewusers\fR\ 'u
+\fBnewusers\fR [\fIoptions\fR] [\fIfile\fR]
+.SH "描述"
+.PP
+\fBnewusers\fR
+命令读取
+\fIfile\fR
+（默认读取标准输入），
+并用其中的信息更新一批已有用户，
+或者创建新用户\&.
+每一行的格式与标准口令文件相同
+（参见
+\fBpasswd\fR(5)），
+但有以下例外：
+.PP
+pw_name:pw_passwd:pw_uid:pw_gid:pw_gecos:pw_dir:pw_shell
+.PP
+\fIpw_name\fR
+.RS 4
+这是用户的名称\&.
+.sp
+它可以是新用户的名称，
+也可以是某个已有用户
+（或此前由
+\fBnewusers\fR
+创建的用户）的名称\&.
+若是已有用户，
+则该用户的信息将被修改；
+否则将创建一个新用户\&.
+.RE
+.PP
+\fIpw_passwd\fR
+.RS 4
+该字段将被加密，
+并用作加密后口令的新值\&.
+.RE
+.PP
+\fIpw_uid\fR
+.RS 4
+该字段用于定义用户的 UID\&.
+.sp
+若该字段为空，
+则由
+\fBnewusers\fR
+自动指定一个新的（未被使用的）UID\&.
+.sp
+若该字段是一个数字，
+则该数字将用作 UID\&.
+.sp
+若该字段是某个已有用户
+（或此前由
+\fBnewusers\fR
+创建的用户）的名称，
+则使用该用户所指定的 UID\&.
+.sp
+若已有用户的 UID 发生改变，
+则该用户文件的所有权
+需要手工修正\&.
+.RE
+.PP
+\fIpw_gid\fR
+.RS 4
+该字段用于定义用户的主组 ID\&.
+.sp
+若该字段是某个已有组
+（或此前由
+\fBnewusers\fR
+创建的组）的名称，
+则使用该组的 GID 作为用户的主组 ID\&.
+.sp
+若该字段是一个数字，
+则该数字将作为用户的主组 ID\&.
+若不存在具有该 GID 的组，
+则创建一个以该 GID 为 GID、
+以用户名为名称的新组\&.
+.sp
+若该字段为空，
+则创建一个以用户为名称的新组，
+其 GID 由
+\fBnewusers\fR
+自动确定，
+用作该用户的主组 ID
+以及新组的 GID\&.
+.sp
+若该字段是一个并不存在
+（且此前未由
+\fBnewusers\fR
+创建）的组名，
+则创建一个以该名称为名的新组，
+其 GID 由
+\fBnewusers\fR
+自动确定，
+用作该用户的主组 ID
+以及新组的 GID\&.
+.RE
+.PP
+\fIpw_gecos\fR
+.RS 4
+该字段被复制到用户的 GECOS 字段中\&.
+.RE
+.PP
+\fIpw_dir\fR
+.RS 4
+该字段用于定义用户的家目录\&.
+.sp
+若该字段指定的目录尚不存在，
+则创建该目录，
+其所有权设置为被创建或被更新的用户
+及其主组\&.
+请注意，
+\fInewusers does not create parent directories \fR
+即新用户家目录的父目录不会被创建\&.
+若父目录不存在，
+newusers 命令将无法创建家目录，
+并会向标准错误输出一条消息，
+告知用户此失败\&.
+若创建家目录失败，
+newusers 命令不会中止，
+也不会向调用它的 shell 返回失败，
+而是继续处理所指定的一批新用户\&.
+.sp
+若已有用户的家目录被更改，
+\fBnewusers\fR
+不会把旧目录的内容移动或复制到新位置\&.
+这需要手工完成\&.
+.RE
+.PP
+\fIpw_shell\fR
+.RS 4
+该字段定义用户的 shell\&.
+该字段不做任何检查\&.
+.RE
+.PP
+\fBnewusers\fR
+首先尝试创建或修改所有指定的用户，
+然后再把这些改动写入用户或组数据库\&.
+若发生错误（最后写入数据库的步骤除外），
+则不会向数据库提交任何改动\&.
+.PP
+在第一遍处理中，
+新建的用户带有锁定的口令
+（未创建的用户不会被更改口令）\&.
+第二遍处理使用 PAM 更新口令\&.
+更新口令失败会被报告，
+但不会中止其它口令的更新\&.
+.PP
+该命令适用于大型系统环境，
+在这样的环境中一次可更新许多账户\&.
+.SH "选项"
+.PP
+适用于
+\fBnewusers\fR
+命令的选项如下：
+.PP
+\fB\-\-badname\fR \&
+.RS 4
+允许不符合规范的用户名\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示帮助信息并退出\&.
+.RE
+.PP
+\fB\-r\fR, \fB\-\-system\fR
+.RS 4
+创建一个系统账户\&.
+.sp
+系统用户在
+/etc/shadow
+中创建，
+不带口令老化信息，
+其数字标识符取自
+login\&.defs
+中定义的
+\fBSYS_UID_MIN\fR\-\fBSYS_UID_MAX\fR
+范围，
+而不是
+\fBUID_MIN\fR\-\fBUID_MAX\fR
+（创建组时相应地使用
+\fBGID\fR
+的对应项）\&.
+.RE
+.PP
+\fB\-R\fR, \fB\-\-root\fR \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，
+并使用
+\fICHROOT_DIR\fR
+目录中的配置文件\&.
+仅支持绝对路径\&.
+.RE
+.SH "注意事项"
+.PP
+输入文件必须加以保护，
+因为其中含有未加密的口令\&.
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的下列配置变量会改变本工具的行为：
+.PP
+\fBGID_MAX\fR (number), \fBGID_MIN\fR (number)
+.RS 4
+由
+\fBuseradd\fR、
+\fBgroupadd\fR
+或
+\fBnewusers\fR
+创建普通组时所使用的组 ID 范围\&.
+.sp
+\fBGID_MIN\fR
+（相应地
+\fBGID_MAX\fR）的默认值为
+1000（相应地 60000）\&.
+.RE
+.PP
+\fBHOME_MODE\fR (number)
+.RS 4
+新家目录的权限模式\&.
+若未指定，
+则使用
+\fBUMASK\fR
+来创建该模式\&.
+.sp
+\fBuseradd\fR
+和
+\fBnewusers\fR
+用该变量设置所创建家目录的权限模式\&.
+.RE
+.PP
+\fBMAX_MEMBERS_PER_GROUP\fR (number)
+.RS 4
+每个组条目中成员的最大数量\&.
+达到该上限时，
+将在
+/etc/group
+中开始一个新的组条目（行），
+它具有相同的名称、口令和 GID\&.
+.sp
+默认值为 0，
+表示一个组中的成员数量不受限制\&.
+.sp
+此特性（分割组）可用来限制组文件中行的长度\&.
+这对于确保 NIS 组的行不超过 1024 个字符很有用\&.
+.sp
+如果需要强制实施这样的限制，可以使用 25\&.
+.sp
+注意：并非所有工具（即使是 Shadow 工具集）
+都支持分割组\&.
+除非确实需要，否则不要使用该变量\&.
+.RE
+.PP
+\fBPASS_MAX_DAYS\fR (number)
+.RS 4
+口令最多可使用的天数\&.
+如果口令比这更旧，
+则将强制更改口令\&.
+如果未指定，则假定为 \-1
+（这将禁用该限制）\&.
+.RE
+.PP
+\fBPASS_MIN_DAYS\fR (number)
+.RS 4
+两次口令更改之间允许的最少天数\&.
+早于此时限尝试进行的任何口令更改都将被拒绝\&.
+如果未指定，则假定为 0
+（这将禁用该限制）\&.
+.RE
+.PP
+\fBPASS_WARN_AGE\fR (number)
+.RS 4
+口令到期前发出警告的天数\&.
+零表示仅在到期当天发出警告，
+值 \-1 表示不发出警告\&.
+如果未指定，则不提供警告\&.
+.RE
+.PP
+\fBSUB_GID_MIN\fR (number), \fBSUB_GID_MAX\fR (number), \fBSUB_GID_COUNT\fR (number)
+.RS 4
+如果
+/etc/subuid
+存在，
+则
+\fBuseradd\fR
+和
+\fBnewusers\fR
+命令（除非该用户已有从属组 ID）
+会为每个新用户从
+\fBSUB_GID_MIN\fR
+到
+\fBSUB_GID_MAX\fR
+的范围内分配
+\fBSUB_GID_COUNT\fR
+个未使用的组 ID\&.
+.sp
+\fBSUB_GID_MIN\fR、
+\fBSUB_GID_MAX\fR、
+\fBSUB_GID_COUNT\fR
+的默认值分别为
+100000、600100000 和 65536\&.
+.RE
+.PP
+\fBSUB_UID_MIN\fR (number), \fBSUB_UID_MAX\fR (number), \fBSUB_UID_COUNT\fR (number)
+.RS 4
+如果
+/etc/subuid
+存在，
+则
+\fBuseradd\fR
+和
+\fBnewusers\fR
+命令（除非该用户已有从属用户 ID）
+会为每个新用户从
+\fBSUB_UID_MIN\fR
+到
+\fBSUB_UID_MAX\fR
+的范围内分配
+\fBSUB_UID_COUNT\fR
+个未使用的用户 ID\&.
+.sp
+\fBSUB_UID_MIN\fR、
+\fBSUB_UID_MAX\fR、
+\fBSUB_UID_COUNT\fR
+的默认值分别为
+100000、600100000 和 65536\&.
+.RE
+.PP
+\fBSYS_GID_MAX\fR (number), \fBSYS_GID_MIN\fR (number)
+.RS 4
+由
+\fBuseradd\fR、
+\fBgroupadd\fR
+或
+\fBnewusers\fR
+创建系统组时所使用的组 ID 范围\&.
+.sp
+\fBSYS_GID_MIN\fR
+（相应地
+\fBSYS_GID_MAX\fR）的默认值为
+101（相应地 \fBGID_MIN\fR\-1）\&.
+.RE
+.PP
+\fBSYS_UID_MAX\fR (number), \fBSYS_UID_MIN\fR (number)
+.RS 4
+由
+\fBuseradd\fR
+或
+\fBnewusers\fR
+创建系统用户时所使用的用户 ID 范围\&.
+.sp
+\fBSYS_UID_MIN\fR
+（相应地
+\fBSYS_UID_MAX\fR）的默认值为
+101（相应地 \fBUID_MIN\fR\-1）\&.
+.RE
+.PP
+\fBUID_MAX\fR (number), \fBUID_MIN\fR (number)
+.RS 4
+由
+\fBuseradd\fR
+或
+\fBnewusers\fR
+创建普通用户时所使用的用户 ID 范围\&.
+.sp
+\fBUID_MIN\fR
+（相应地
+\fBUID_MAX\fR）的默认值为
+1000（相应地 60000）\&.
+.RE
+.PP
+\fBUMASK\fR (number)
+.RS 4
+文件创建模式掩码被初始化为该值\&.
+如果未指定，则掩码将被初始化为 022\&.
+.sp
+若未设置
+\fBHOME_MODE\fR，
+则
+\fBuseradd\fR
+和
+\fBnewusers\fR
+用该掩码设置所创建家目录的权限模式\&.
+.sp
+它也被
+\fBpam_umask\fR
+用作默认的 umask 值\&.
+.RE
+.SH "文件"
+.PP
+/etc/passwd
+.RS 4
+用户账户信息\&.
+.RE
+.PP
+/etc/shadow
+.RS 4
+安全的用户账户信息\&.
+.RE
+.PP
+/etc/group
+.RS 4
+组账户信息\&.
+.RE
+.PP
+/etc/gshadow
+.RS 4
+安全的组账户信息\&.
+.RE
+.PP
+/etc/login\&.defs
+.RS 4
+Shadow 口令工具集配置\&.
+.RE
+.PP
+/etc/pam\&.d/newusers
+.RS 4
+\fBnewusers\fR
+的 PAM 配置\&.
+.RE
+.PP
+/etc/subgid
+.RS 4
+每个用户的从属组 ID\&.
+.RE
+.PP
+/etc/subuid
+.RS 4
+每个用户的从属用户 ID\&.
+.RE
+.SH "相关命令"
+.PP
+\fBlogin.defs\fR(5),
+\fBpasswd\fR(1),
+\fBsubgid\fR(5), \fBsubuid\fR(5),
+\fBuseradd\fR(8)\&.
