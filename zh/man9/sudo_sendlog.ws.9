@@ -1,0 +1,180 @@
+.\" Automatically generated from the sudo_sendlog.mdoc.in file.  Do not edit.
+.\"
+.\" SPDX-License-Identifier: ISC
+.\"
+.\" Copyright (c) 2019-2024 Todd C. Miller <Todd.Miller@sudo.ws>
+.\"
+.\" Permission to use, copy, modify, and distribute this software for any
+.\" purpose with or without fee is hereby granted, provided that the above
+.\" copyright notice and this permission notice appear in all copies.
+.\"
+.\" THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+.\" WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+.\" MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+.\" ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+.\" WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+.\" ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+.\" OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+.\"
+.TH "SUDO_SENDLOG" "9" "July 14, 2024" "Sudo 1.9.17p2" "系统管理命令"
+.ll 140
+.SH "名称"
+\fBsudo_sendlog\fR \- 将 sudo I/O 日志发送到日志服务器
+.SH "概述"
+\fBsudo_sendlog\fR [\fB\-AnV\fR] [\fB\-b\fR \fIca_bundle\fR]
+[\fB\-c\fR \fIcert_file\fR] [\fB\-h\fR \fIhost\fR] [\fB\-i\fR \fIiolog-id\fR]
+[\fB\-k\fR \fIkey_file\fR] [\fB\-p\fR \fIport\fR] [\fB\-r\fR \fIrestart-point\fR]
+[\fB\-R\fR \fIreject-reason\fR] [\fB\-s\fR \fIstop-point\fR]
+[\fB\-t\fR \fInumber\fR] \fIpath\fR
+.SH "描述"
+\fBsudo_sendlog\fR
+可用于把现有的
+sudoers
+I/O 日志
+\fIpath\fR
+发送到远程日志服务器（如
+\fBsudo_logsrvd\fR(8)）
+以进行集中存储。
+.PP
+选项如下：
+.TP
+\fB\-A\fR, \-accept\-only
+只发送 accept 事件，不发送该日志关联的 I/O。
+这可用于在不带任何关联 I/O 的情况下测试 accept 事件的记录。
+.TP
+\fB\-b\fR, \-ca\-bundle
+证书颁发机构捆绑文件（PEM 格式）的路径，在认证日志服务器时代替系统的默认证书颁发机构数据库使用。
+默认使用系统的默认证书颁发机构数据库。
+.TP
+\fB\-c\fR, \-cert
+客户端证书文件（PEM 格式）的路径。
+当与远程日志服务器的连接以 TLS 保护时，必须进行此设置。
+.TP
+\fB\-\-help\fR
+向标准输出显示简短的帮助消息并退出。
+.TP
+\fB\-h\fR, \-host
+连接到指定的
+\fIhost\fR
+而不是 localhost。
+.TP
+\fB\-i\fR, \-iolog\-id
+在重启日志传输时使用指定的
+\fIiolog-id\fR。
+\fIiolog-id\fR
+由服务器在创建远程 I/O 日志时报告。
+此选项只能与
+\fB\-r\fR
+选项一起使用。
+.TP
+\fB\-k\fR, \-key
+客户端私钥文件（PEM 格式）的路径。
+当与远程日志服务器的连接以 TLS 保护时，必须进行此设置。
+.TP
+\fB\-n\fR, \-no\-verify
+如果指定，则在 TLS 握手期间不验证服务器的证书。
+默认情况下，
+\fBsudo_sendlog\fR
+会验证服务器的证书有效，且其中包含服务器的主机名或其 IP 地址。
+只有当与远程日志服务器的连接以 TLS 保护时才支持此设置。
+.TP
+\fB\-p\fR, \-port
+连接日志服务器时使用指定的网络
+\fIport\fR
+而不是默认端口 30344。
+.TP
+\fB\-r\fR, \-restart
+重启到日志服务器的中断连接。
+指定的
+\fIrestart-point\fR
+用于告诉服务器从哪个时间点继续该日志。
+\fIrestart-point\fR
+以
+"seconds,nanoseconds"
+形式给出，通常是收到的来自服务器的最后一个提交点。
+重启传输时还必须指定
+\fB\-i\fR
+选项。
+.TP
+\fB\-R\fR, \-reject
+使用指定的
+\fIreject-reason\fR
+为该命令发送 reject 事件，即使它实际上已在本地被接受。
+这可用于测试 reject 事件的记录；不会发送任何 I/O。
+.TP
+\fB\-s\fR, \-stop\-after
+到达
+\fIstop-point\fR
+时停止发送日志记录并关闭连接。
+这可用于测试目的，向服务器发送部分 I/O 日志。
+部分日志可以使用
+\fB\-r\fR
+选项重启。
+\fIstop-point\fR
+是以
+"seconds,nanoseconds"
+形式给出的已流逝时间。
+.TP
+\fB\-t\fR, \-test
+打开
+\fInumber\fR
+个到日志服务器的并发连接，并在每个连接上发送指定的 I/O 日志文件。
+此选项对性能测试很有用。
+.TP
+\fB\-V\fR, \-version
+打印
+\fBsudo_sendlog\fR
+版本并退出。
+.SS "调试 sendlog"
+\fBsudo_sendlog\fR
+支持灵活的调试框架，通过
+\fBsudo.conf\fR(5)
+文件中的
+\fIDebug\fR
+行配置。
+.PP
+关于配置
+\fBsudo.conf\fR(5)
+的更多信息，参见其手册。
+.SH "文件"
+.TP
+\fI/etc/sudo.conf\fR
+Sudo 前端配置
+.SH "相关命令"
+\fBsudo.conf\fR(5)、
+\fBsudo_logsrv.proto\fR(5)、
+\fBsudo\fR(8)、
+\fBsudo_logsrvd\fR(8)
+.SH "作者"
+多年来许多人都在为
+sudo
+工作；本版本主要由以下人员编写：
+.RS
+\fBTodd C. Miller\fR
+.RE
+.PP
+sudo
+发行版（https://www.sudo.ws/about/contributors/）中的 CONTRIBUTORS.md 文件列出了为
+sudo
+做出贡献的人员的完整名单。
+.SH "缺陷"
+如果你认为在
+\fBsudo_sendlog\fR
+中发现了缺陷，可以在 sudo 缺陷数据库 https://bugzilla.sudo.ws/ 提交缺陷报告，或在
+https://github.com/sudo-project/sudo/issues 上开一个 issue。
+如果你更愿意使用电子邮件，可以把消息发送到 sudo-workers 邮件列表
+https://www.sudo.ws/mailman/listinfo/sudo-workers（公开）
+或 <sudo@sudo.ws>（私有）。
+.PP
+请不要通过公开的 GitHub issue、Bugzilla 或邮件列表报告安全漏洞。
+请改用电子邮件报告给 <Todd.Miller@sudo.ws>。
+如果愿意，你可以使用 https://www.sudo.ws/dist/PGPKEYS 处的密钥用 PGP 加密你的消息。
+.SH "支持"
+通过 sudo-users 邮件列表可获得有限免费支持，参见
+https://www.sudo.ws/mailman/listinfo/sudo-users 以订阅或检索归档。
+.SH "免责声明"
+\fBsudo_sendlog\fR
+按「原样」提供，不作出任何明示或默示的保证，包括但不限于对适销性和特定用途适用性的默示保证。
+完整细节见随
+sudo
+分发的 LICENSE.md 文件或 https://www.sudo.ws/about/license/。
