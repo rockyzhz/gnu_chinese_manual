@@ -1,0 +1,148 @@
+.ll 140
+.TH "PAM_WHEEL" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_wheel
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_wheel \- 仅允许 wheel 组的成员获得 root 访问权限
+.SH "概述"
+.HP \w'\fBpam_wheel\&.so\fR\ 'u
+\fBpam_wheel\&.so\fR [debug] [deny] [group=\fIname\fR] [root_only] [trust]
+.SH "描述"
+.PP
+pam_wheel PAM 模块用于强制实施所谓的
+\fIwheel\fR
+组\&. 默认情况下，如果申请用户是
+\fIwheel\fR
+组的成员，则允许其访问目标用户\&. 如果不存在该名称的组，
+则模块使用组 ID 为
+\fB0\fR
+的组\&.
+.SH "选项"
+.PP
+debug
+.RS 4
+打印调试信息\&.
+.RE
+.PP
+deny
+.RS 4
+反转认证操作的含义：如果用户试图获得 UID 0 访问权限，
+并且是 wheel 组（或
+\fBgroup\fR
+选项所指定的组）的成员，则拒绝访问\&. 反之，
+如果用户不在该组中，则返回 PAM_IGNORE（除非同时指定了
+\fBtrust\fR，此时返回 PAM_SUCCESS）\&.
+.RE
+.PP
+group=name
+.RS 4
+不使用 wheel 组或 GID 0 组进行检查，而改用
+\fB\fIname\fR\fR
+组执行认证\&.
+.RE
+.PP
+root_only
+.RS 4
+仅当目标用户的 UID 为 0 时，才检查 wheel 组成员资格\&.
+.RE
+.PP
+trust
+.RS 4
+如果用户是 wheel 组成员，pam_wheel 模块将返回 PAM_SUCCESS
+而不是 PAM_IGNORE（因此，只需稍加调整模块的堆叠，
+wheel 组成员即可在无需密码提示的情况下 su 到 root）\&.
+.RE
+.SH "提供的模块类型"
+.PP
+提供
+\fBauth\fR
+和
+\fBaccount\fR
+模块类型。
+.SH "返回值"
+.PP
+PAM_AUTH_ERR
+.RS 4
+认证失败。
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+该返回值应被 PAM 分发忽略。
+.RE
+.PP
+PAM_PERM_DENY
+.RS 4
+权限被拒绝。
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+无法确定用户名。
+.RE
+.PP
+PAM_SUCCESS
+.RS 4
+成功。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+未知用户。
+.RE
+.SH "示例"
+.PP
+默认情况下 root 账户即可获得访问权限（rootok），
+只有 wheel 组成员才能成为 root（wheel），
+而 Unix 则认证非 root 申请者\&.
+.sp
+.if n \{\n.RS 4
+.\}
+.nf
+su      auth     sufficient     pam_rootok\&.so
+su      auth     required       pam_wheel\&.so
+su      auth     required       pam_unix\&.so
+      
+.fi
+.if n \{\n.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_wheel 由 Cristian Gafton <gafton@redhat\&.com> 编写。
