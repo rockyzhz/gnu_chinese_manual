@@ -1,0 +1,195 @@
+.ll 140
+.TH "PAM_PWHISTORY" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_pwhistory
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_pwhistory \- 记住密码历史的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_pwhistory\&.so\fR\ 'u
+\fBpam_pwhistory\&.so\fR [debug] [use_authtok] [enforce_for_root] [remember=\fIN\fR] [retry=\fIN\fR] [authtok_type=\fISTRING\fR] [file=\fI/path/filename\fR] [conf=\fI/path/to/config\-file\fR]
+.SH "描述"
+.PP
+本模块保存每个用户最近使用过的密码，
+以强制实施密码更改历史，
+并防止用户过于频繁地交替使用相同的密码。
+.PP
+本模块无法与 kerberos 一起工作。
+一般而言，将本模块与 NIS 或 LDAP 配合使用没有多大意义，
+因为旧密码存放在本地机器上，
+在其他机器上不可用于检查密码历史。
+.SH "选项"
+.PP
+debug
+.RS 4
+通过
+\fBsyslog\fR(3)
+打开调试功能。
+.RE
+.PP
+use_authtok
+.RS 4
+在更改密码时，强制本模块使用先前堆叠的
+\fBpassword\fR
+模块所提供的新密码
+（这用于下文记录的
+\fBpam_passwdqc\fR
+模块堆叠示例中）。
+.RE
+.PP
+enforce_for_root
+.RS 4
+若设置了此选项，则检查同样对 root 强制执行。
+.RE
+.PP
+remember=N
+.RS 4
+保存每个用户最近的
+\fIN\fR
+个密码。默认值为
+\fI10\fR。取值为
+\fI0\fR
+时，本模块将保持
+opasswd
+文件的现有内容不变。
+.RE
+.PP
+retry=N
+.RS 4
+在返回错误之前，最多提示用户
+\fIN\fR
+次。默认值为
+\fI1\fR。
+.RE
+.PP
+authtok_type=STRING
+.RS 4
+更多信息请参见
+\fBpam_get_authtok\fR(3)。
+.RE
+.PP
+file=/path/filename
+.RS 4
+将密码历史存入文件
+/path/filename
+而不是默认位置。默认位置为
+/etc/security/opasswd。
+.RE
+.PP
+conf=/path/to/config\-file
+.RS 4
+使用另一个配置文件以替代默认的
+/etc/security/pwhistory\&.conf。
+.RE
+.PP
+配置模块行为的选项在
+\fBpwhistory.conf\fR(5)
+手册页中做了描述。
+在模块命令行上指定的选项将覆盖配置文件中的取值。
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBpassword\fR
+模块类型。
+.SH "返回值"
+.PP
+PAM_AUTHTOK_ERR
+.RS 4
+没有输入新密码、用户中止了密码更改，
+或者新密码无法设置。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+密码历史功能已被禁用。
+.RE
+.PP
+PAM_MAXTRIES
+.RS 4
+密码被拒绝的次数过多。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+系统不认识该用户。
+.RE
+.SH "示例"
+.PP
+例如，密码部分可以这样写：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#%PAM\-1\&.0
+password     required       pam_pwhistory\&.so
+password     required       pam_unix\&.so        use_authtok
+      
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+与
+\fBpam_passwdqc\fR
+配合使用：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#%PAM\-1\&.0
+password     required       pam_passwdqc\&.so    config=/etc/passwdqc\&.conf
+password     required       pam_pwhistory\&.so   use_authtok
+password     required       pam_unix\&.so        use_authtok
+      
+.fi
+.if n \{\
+.RE
+.\}
+.SH "文件"
+.PP
+/etc/security/opasswd
+.RS 4
+存放密码历史的默认文件
+.RE
+.PP
+/etc/security/pwhistory\&.conf
+.RS 4
+pam_pwhistory 选项的配置文件
+.RE
+.SH "相关命令"
+.PP
+\fBpwhistory.conf\fR(5),
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+\fBpam_get_authtok\fR(3)
+.SH "作者"
+.PP
+pam_pwhistory 由 Thorsten Kukuk <kukuk@thkukuk\&.de> 编写。
