@@ -1,0 +1,294 @@
+.ll 140
+.TH "CHGPASSWD" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "系统管理命令"
+'\" t
+.\"     Title: chgpasswd
+.\"    Author: Thomas Kłoczko <kloczek@pld.org.pl>
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/04/2026
+.\"    Manual: System Management Commands
+.\"    Source: shadow-utils 4.17.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+chgpasswd \- 以批量模式更新组口令
+.SH "概述"
+.HP \w'\fBchgpasswd\fR\ 'u
+\fBchgpasswd\fR [\fIoptions\fR]
+.SH "描述"
+.PP
+\fBchgpasswd\fR
+命令从标准输入读取组名和口令的列表，
+并利用这些信息更新一组现有的组\&.
+每一行的格式如下：
+.PP
+\fIgroup_name\fR:\fIpassword\fR
+.PP
+默认情况下，提供的口令必须以明文形式给出，
+并由
+\fBchgpasswd\fR
+进行加密\&.
+.PP
+默认加密算法可通过
+/etc/login\&.defs
+中的
+\fBENCRYPT_METHOD\fR
+变量为系统定义，
+也可以用
+\fB\-e\fR、
+\fB\-m\fR
+或
+\fB\-c\fR
+选项覆盖\&.
+.PP
+本命令适用于大型系统环境，
+在这样的环境中可以一次性创建许多帐号\&.
+.SH "选项"
+.PP
+适用于
+\fBchgpasswd\fR
+命令的选项如下：
+.PP
+\fB\-c\fR, \fB\--crypt\-method\fR
+.RS 4
+使用指定的方法加密口令\&.
+.sp
+可用的方法有
+\fIDES\fR、
+\fIMD5\fR、\fISHA256\fR、\fISHA512\fR、\fIYESCRYPT\fR
+和
+\fINONE\fR，
+前提是你的 libc 支持这些方法\&.
+.RE
+.PP
+\fB\-e\fR, \fB\--encrypted\fR
+.RS 4
+提供的口令已经是加密形式\&.
+.RE
+.PP
+\fB\-h\fR, \fB\--help\fR
+.RS 4
+显示帮助信息并退出\&.
+.RE
+.PP
+\fB\-m\fR, \fB\--md5\fR
+.RS 4
+当提供的口令未加密时，
+使用 MD5 加密代替 DES\&.
+.RE
+.PP
+\fB\-R\fR, \fB\--root\fR \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，
+并使用
+\fICHROOT_DIR\fR
+目录中的配置文件\&. 仅支持绝对路径\&.
+.RE
+.PP
+\fB\-s\fR, \fB\--sha\-rounds\fR
+.RS 4
+使用指定的轮数加密口令\&.
+.sp
+该选项只能与以下加密方法一起使用：
+\fISHA256\fR \fISHA512\fR
+\fIYESCRYPT\fR
+.sp
+默认情况下，SHA256 或 SHA512 的轮数由
+/etc/login\&.defs
+中的 SHA_CRYPT_MIN_ROUNDS 和
+SHA_CRYPT_MAX_ROUNDS 变量定义\&.
+.sp
+SHA256 和 SHA512 的轮数最小为 1000，
+最大为 999,999,999\&. 默认轮数为 5000\&.
+.sp
+默认情况下，YESCRYPT 的轮数由
+/etc/login\&.defs
+中的 YESCRYPT_COST_FACTOR 定义\&.
+.sp
+YESCRYPT 的轮数最小为 1，
+最大为 11\&. 默认轮数为 5\&.
+.RE
+.SH "注意事项"
+.PP
+请记得设置权限或 umask，
+以防止其他用户读取未加密的文件\&.
+.PP
+请确保口令与加密方法符合系统的口令策略\&.
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的下列配置变量会改变本工具的行为：
+.PP
+\fBENCRYPT_METHOD\fR (string)
+.RS 4
+这定义了系统默认用于加密口令的加密算法
+（如果命令行上没有指定算法）\&.
+.sp
+它可以取以下值之一：
+\fIDES\fR
+（默认）、
+\fIMD5\fR、\fISHA256\fR、\fISHA512\fR、\fIYESCRYPT\fR\&.
+MD5 和 DES 不应用于新的哈希值，
+有关建议参见
+crypt(5)
+\&.
+.sp
+注意：该参数会覆盖
+\fBMD5_CRYPT_ENAB\fR
+变量\&.
+.sp
+注意：这仅影响组口令的生成\&.
+用户口令的生成由 PAM 完成，
+并受 PAM 配置的约束\&.
+建议将该变量设置为与 PAM 配置保持一致\&.
+.RE
+.PP
+\fBMAX_MEMBERS_PER_GROUP\fR (number)
+.RS 4
+每个组条目中成员的最大数量\&.
+达到该上限时，
+将在
+/etc/group
+中开始一个新的组条目（行），
+它具有相同的名称、口令和 GID\&.
+.sp
+默认值为 0，
+表示一个组中的成员数量不受限制\&.
+.sp
+此特性（分割组）可用来限制组文件中行的长度\&.
+这对于确保 NIS 组的行不超过 1024 个字符很有用\&.
+.sp
+如果需要强制实施这样的限制，可以使用 25\&.
+.sp
+注意：并非所有工具（即使是 Shadow 工具集）
+都支持分割组\&.
+除非确实需要，否则不要使用该变量\&.
+.RE
+.PP
+\fBMD5_CRYPT_ENAB\fR (boolean)
+.RS 4
+指明口令是否必须使用基于 MD5 的算法加密\&.
+如果设置为
+\fIyes\fR，
+新口令将使用基于 MD5 的算法加密，
+该算法与 FreeBSD 近期版本所使用的算法兼容\&.
+它支持长度不受限制的口令以及更长的 salt 字符串\&.
+如果需要把加密后的口令复制到
+不理解新算法的其它系统上，
+则设置为
+\fIno\fR\&.
+默认值为
+\fIno\fR\&.
+.sp
+该变量已被
+\fBENCRYPT_METHOD\fR
+变量或任何用于配置加密算法的命令行选项所取代\&.
+.sp
+该变量已废弃\&.
+请改用
+\fBENCRYPT_METHOD\fR\&.
+.sp
+注意：这仅影响组口令的生成\&.
+用户口令的生成由 PAM 完成，
+并受 PAM 配置的约束\&.
+建议将该变量设置为与 PAM 配置保持一致\&.
+.RE
+.PP
+\fBSHA_CRYPT_MIN_ROUNDS\fR (number), \fBSHA_CRYPT_MAX_ROUNDS\fR (number)
+.RS 4
+当
+\fBENCRYPT_METHOD\fR
+设置为
+\fISHA256\fR
+或
+\fISHA512\fR
+时，该变量定义了加密算法默认使用的 SHA 轮数
+（即命令行未指定轮数时）\&.
+.sp
+轮数越多，暴力破解口令就越困难\&.
+但请注意，认证用户也需要消耗更多的 CPU 资源\&.
+.sp
+如果未指定，libc 将选用默认轮数（5000），
+对于现代硬件而言低了好几个数量级\&.
+.sp
+这些值必须位于 1000\-999,999,999 范围内\&.
+.sp
+如果只设置了
+\fBSHA_CRYPT_MIN_ROUNDS\fR
+或
+\fBSHA_CRYPT_MAX_ROUNDS\fR
+中的其中一个值，则使用该值\&.
+.sp
+如果
+\fBSHA_CRYPT_MIN_ROUNDS\fR
+>
+\fBSHA_CRYPT_MAX_ROUNDS\fR，
+则使用较高的那个值\&.
+.sp
+注意：这仅影响组口令的生成\&.
+用户口令的生成由 PAM 完成，
+并受 PAM 配置的约束\&.
+建议将该变量设置为与 PAM 配置保持一致\&.
+.RE
+.PP
+\fBYESCRYPT_COST_FACTOR\fR (number)
+.RS 4
+当
+\fBENCRYPT_METHOD\fR
+设置为
+\fIYESCRYPT\fR
+时，该变量定义了加密算法默认使用的代价因子
+（即命令行未指定代价因子时）\&.
+.sp
+代价因子越高，暴力破解口令就越困难\&.
+但请注意，认证用户也需要消耗更多的 CPU 资源\&.
+.sp
+该值必须位于 1\-11 范围内\&.
+.sp
+注意：这仅影响组口令的生成\&.
+用户口令的生成由 PAM 完成，
+并受 PAM 配置的约束\&.
+建议将该变量设置为与 PAM 配置保持一致\&.
+.RE
+.SH "文件"
+.PP
+/etc/group
+.RS 4
+组帐号信息\&.
+.RE
+.PP
+/etc/gshadow
+.RS 4
+安全的组帐号信息\&.
+.RE
+.PP
+/etc/login\&.defs
+.RS 4
+Shadow 口令工具集配置\&.
+.RE
+.SH "相关命令"
+.PP
+\fBgpasswd\fR(1),
+\fBgroupadd\fR(8),
+\fBlogin.defs\fR(5)\&.
+
