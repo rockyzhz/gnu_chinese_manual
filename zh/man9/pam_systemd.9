@@ -1,0 +1,569 @@
+'\\" t
+.TH "PAM_SYSTEMD" "9" "" "systemd 259.9" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.ll 140
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_systemd \- 在 systemd 登录管理器中注册用户会话
+.SH "概要"
+.PP
+pam_systemd\&.so
+.SH "描述"
+.PP
+\fBpam_systemd\fR
+向 systemd 登录管理器
+\fBsystemd\-logind\&.service\fR(8)
+注册用户会话，进而注册 systemd 控制组层级。
+.PP
+当为用户定义了
+\m[blue]\fBJSON 用户记录\fR\m[]\&\s-2\u[1]\d\s+2
+时，该模块还会按其中的配置向新会话应用各种资源管理与运行时参数。
+.PP
+登录时，该模块与
+systemd\-logind\&.service
+配合确保以下事项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 1.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  1." 4.2
+.\}
+如果尚不存在，用户运行时目录
+/run/user/$UID
+会被创建，或作为应用了配额的新
+"tmpfs"
+文件系统挂载，并将其属主改为正在登录的用户。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 2.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  2." 4.2
+.\}
+\fI$XDG_SESSION_ID\fR
+环境变量被初始化。如果审计功能可用且
+\fBpam_loginuid\&.so\fR
+在本模块之前运行（强烈推荐如此），该变量从审计会话 ID（/proc/self/sessionid）初始化；否则使用独立的会话计数器。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 3.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  3." 4.2
+.\}
+为该会话创建一个新的 systemd scope 单元。如果这是该用户的第一个并发会话，
+user\&.slice
+下的隐式每用户 slice 单元会被自动创建，scope 被放入其中。运行 systemd 用户管理器实例的系统服务
+user@\&.service
+的一个实例会被启动。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 4.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  4." 4.2
+.\}
+基于用户 JSON 记录（如已定义）中的相应数据，为用户配置
+"$TZ"、"$EMAIL"
+和
+"$LANG"
+环境变量。此外，用户记录中显式配置的所有环境变量都会被导入，umask、nice 级别和资源限制也会被初始化。
+.RE
+.PP
+登出时，该模块确保以下事项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 1.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  1." 4.2
+.\}
+如果在
+\fBlogind\&.conf\fR(5)
+中启用（\fIKillUserProcesses=\fR），会话的所有进程都会被终止。如果用户的最后一个并发会话结束，该用户的 systemd 实例也会被终止，其 slice 单元同样如此。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 2.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  2." 4.2
+.\}
+如果用户的最后一个并发会话结束，用户运行时目录
+/run/user/$UID
+及其全部内容也会被移除。
+.RE
+.PP
+如果系统启动时使用的 init 系统不是 systemd，本模块不做任何事并立即返回
+\fBPAM_SUCCESS\fR。
+.SH "选项"
+.PP
+支持以下选项：
+.PP
+\fIclass=\fR
+.RS 4
+接受一个字符串参数，用于设置会话类别。
+\fIXDG_SESSION_CLASS\fR
+环境变量（见下文）优先。查询会话类别的方法参见
+\fBsd_session_get_class\fR(3)。定义了以下会话类别：
+.sp
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.B Table\ \&1.\ \&会话类别
+.TS
+allbox tab(:);
+lB lB.
+T{
+Name
+T}:T{
+Explanation
+T}
+.T&
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l.
+T{
+\fBuser\fR
+T}:T{
+常规的交互式用户会话。这是会话注册时已知 TTY 或 X 显示的会话的默认类别。
+T}
+T{
+\fBuser\-early\fR
+T}:T{
+与 \fBuser\fR 类似，但该类别的会话不排在 \fBsystemd-user-sessions.service\fR(8) 之后，即可能在允许建立常规会话之前启动。此会话类别是本应归入 \fBuser\fR 类别的 root 用户会话的默认类别，见上文。Added in v256\&.
+T}
+T{
+\fBuser\-light\fR
+T}:T{
+与 \fBuser\fR 类似，但该类别的会话不会拉起用户的 \fBuser@.service\fR(5)，因此可能没有运行用户的服务管理器。Added in v258\&.
+T}
+T{
+\fBuser\-early\-light\fR
+T}:T{
+与 \fBuser\-early\fR 类似，但该类别的会话不会拉起用户的 \fBuser@.service\fR(5)，因此可能没有运行用户的服务管理器。Added in v258\&.
+T}
+T{
+\fBuser\-incomplete\fR
+T}:T{
+与 \fBuser\fR 类似，用于尚未完全建立好的会话，即尚未挂载主目录等情况。由 \fBsystemd-homed.service\fR(8) 使用，允许用户在主目录挂载前通过 \fBssh\fR(1) 登录，把挂载推迟到用户提供解锁密码之后。主目录激活后，此类会话会升级为常规的 \fBuser\fR 类别。
+T}
+T{
+\fBgreeter\fR
+T}:T{
+与 \fBuser\fR 类似，用于显示管理器临时生成的、提示用户输入登录凭据的会话。
+T}
+T{
+\fBlock\-screen\fR
+T}:T{
+与 \fBuser\fR 类似，用于显示管理器临时生成的、显示锁屏的会话，锁屏可用于解锁被锁定的用户账户或会话。
+T}
+T{
+\fBbackground\fR
+T}:T{
+用于后台会话，例如由 \fBcron\fR(8) 及类似工具调用的会话。这是会话注册时未知 TTY 或 X 显示的会话的默认类别。
+T}
+T{
+\fBbackground\-light\fR
+T}:T{
+与 \fBbackground\fR 类似，但该类别的会话不会拉起用户的 \fBuser@.service\fR(5)，因此可能没有运行用户的服务管理器。Added in v256\&.
+T}
+T{
+\fBmanager\fR
+T}:T{
+用户的服务 \fBuser@.service\fR(5) 以此会话类别注册。Added in v256\&.
+T}
+T{
+\fBmanager\-early\fR
+T}:T{
+与 \fBmanager\fR 类似，但用于 root 用户。对照 \fBuser\fR 与 \fBuser\-early\fR 的情形。Added in v256\&.
+T}
+T{
+\fBnone\fR
+T}:T{
+跳过向 logind 注册此会话。不会创建会话 scope，也不会启动用户服务管理器。Added in v258\&.
+T}
+.TE
+.sp 1
+如果 PAM 模块选项和
+\fI$XDG_SESSION_CLASS\fR
+环境变量都未指定会话类别，则会根据各种会话参数自动选择类别，例如会话类型（如已知）、会话是否有 TTY 或 X11 显示以及用户的处置方式。注意，许多工具允许通过
+\fI$XDG_SESSION_CLASS\fR
+环境变量为新分配的 PAM 会话显式设置会话类别。例如，经典 UNIX cron 任务支持环境变量赋值（见
+\fBcrontab\fR(5)），可用于为每个 cron 任务单独在
+\fBbackground\fR
+与
+\fBbackground\-light\fR
+会话类别之间选择；也可以用
+\fBrun0 \-\-setenv=XDG_SESSION_CLASS=user\-light\fR
+为被调用的特权会话在
+\fBuser\fR
+与
+\fBuser\-light\fR
+之间选择。
+.sp
+Added in version 197\&.
+.RE
+.PP
+\fItype=\fR
+.RS 4
+接受一个字符串参数，用于设置会话类型。
+\fIXDG_SESSION_TYPE\fR
+环境变量（见下文）优先。取值为
+\fBunspecified\fR、
+\fBtty\fR、
+\fBx11\fR、
+\fBwayland\fR、
+\fBmir\fR
+或
+\fBweb\fR
+之一。会话类型的详情参见
+\fBsd_session_get_type\fR(3)。
+.sp
+Added in version 209\&.
+.RE
+.PP
+\fIdesktop=\fR
+.RS 4
+接受一个简短的桌面环境标识字符串。
+\fIXDG_SESSION_DESKTOP\fR
+环境变量（见下文）优先。此选项可用于指明所使用的会话桌面（在适用的场合且该信息可用时）。例如：
+\fBGNOME\fR
+或
+\fBKDE\fR。建议使用与
+\fI$XDG_CURRENT_DESKTOP\fR
+相同的标识符和大小写，如
+\m[blue]\fB桌面入口规范\fR\m[]\&\s-2\u[2]\d\s+2
+所定义。（不过注意，此选项只接受单个条目，而不像
+\fI$XDG_CURRENT_DESKTOP\fR
+那样接受冒号分隔的列表。）更多细节参见
+\fBsd_session_get_desktop\fR(3)。
+.sp
+Added in version 240\&.
+.RE
+.PP
+\fIarea=\fR
+.RS 4
+接受一个文件名作为参数。如果指定了该参数且用户登录其账户，则
+\fI$HOME\fR
+环境变量将被设为
+~/Areas/
+加上指定字符串后缀，但仅当该目录存在时。此外，
+\fI$XDG_AREA\fR
+变量将被设为（不带前缀的）该参数。
+.sp
+此功能可用于在用户的主目录内维护多个独立的次级主目录。通常，若账户允许（\fBpam_systemd_home\fR(8)
+提供的账户允许），登录时要进入的区域在登录时指定；若未提供，可用此参数定义默认值。
+.sp
+注意，这只在登录期间调整
+\fI$HOME\fR，不影响以其他方式报告的用户主目录。具体而言，\fBsshd\fR(8)
+将继续只在用户的主目录中查找 SSH 密钥，而不会在其任何区域中查找。
+.sp
+注意，默认登录区域也可以作为用户账户的一部分配置。通过
+\fIarea=\fR
+指定的区域会覆盖在那里配置的默认区域。还要注意，如果用户在登录时显式指定区域，则它覆盖前两者。另注意，把此参数设为空字符串的效果是撤销用户记录中配置的任何默认区域，即确保用户登录其账户的主目录。
+.sp
+区域概念的详情参见
+\fBpam_systemd_home\fR(8)。
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fIdefault\-capability\-bounding\-set=\fR, \fIdefault\-capability\-ambient\-set=\fR
+.RS 4
+接受一个逗号分隔的进程能力列表（如
+\fBCAP_WAKE_ALARM\fR、
+\fBCAP_BLOCK_SUSPEND\fR
+等），在用户记录未直接编码相应能力集时，为被调用会话的进程设置。能力概念的细节参见
+\fBcapabilities\fR(7)。未指定时，默认 bounding set 保持不变（即通常包含全部能力）。对于常规用户，如果 PAM 会话关联本地 seat 或为 systemd 用户服务
+user@\&.service
+调用，默认 ambient set 设为
+\fBCAP_WAKE_ALARM\fR；否则默认为空集。
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fIdebug\fR[=]
+.RS 4
+接受一个可选的布尔参数。若为 yes 或不带参数，模块在运行时会记录调试信息。
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR。
+.SH "环境变量"
+.PP
+以下环境变量由该模块初始化，可供用户会话的进程使用：
+.PP
+\fI$XDG_SESSION_ID\fR
+.RS 4
+简短的会话标识符，适合用于文件名。该字符串本身应视为不透明的，尽管它通常就是
+/proc/self/sessionid
+报告的审计会话 ID。每个 ID 在机器运行期间只会分配一次，因此可用于唯一标记此会话的文件或其他资源。将此 ID 与
+\fBsd_id128_get_boot\fR(3)
+返回的引导标识符组合，可得到全局唯一的标识符。
+.RE
+.PP
+\fI$XDG_RUNTIME_DIR\fR
+.RS 4
+一个用户私有、用户可写的目录路径，它与用户在机器上的登录时长绑定。用户首次登录时自动创建，用户最终登出时移除。如果一个用户同时登录两次，两个会话将看到相同的
+\fI$XDG_RUNTIME_DIR\fR
+和相同的内容。如果用户登录一次、登出、再登录，中间该目录的内容会丢失，但应用程序不应依赖此行为，必须能够处理过时的文件。要在此目录中存储会话私有数据，用户应在文件名中包含
+\fI$XDG_SESSION_ID\fR
+的值。此目录应用于运行时文件系统对象，如
+\fBAF_UNIX\fR
+套接字、FIFO、PID 文件等。保证此目录是本地的，并提供操作系统所能提供的最大文件系统特性集。更多细节参见
+\m[blue]\fBXDG 基本目录规范\fR\m[]\&\s-2\u[3]\d\s+2。
+如果当前用户不是该会话的原始用户，则不设置
+\fI$XDG_RUNTIME_DIR\fR。
+.RE
+.PP
+\fI$TZ\fR, \fI$EMAIL\fR, \fI$LANG\fR
+.RS 4
+如果已知登录用户的 JSON 用户记录，这些变量从记录中的相应数据初始化。
+.sp
+Added in version 245\&.
+.RE
+.PP
+\fI$SHELL_PROMPT_PREFIX\fR, \fI$SHELL_PROMPT_SUFFIX\fR, \fI$SHELL_WELCOME\fR
+.RS 4
+这些环境变量在已设置的情况下从服务凭据
+"shell\&.prompt\&.prefix"、
+"shell\&.prompt\&.suffix"
+和
+"shell\&.welcome"
+初始化。它们被传递给被调用的会话进程，在其中被导入任何 shell 提示符（具体是
+\fI$SHELL_PROMPT_PREFIX\fR
+作为
+\fI$PS1\fR
+的前缀、\fI$SHELL_PROMPT_SUFFIX\fR
+作为后缀），或在 shell 首次初始化时打印到屏幕上。
+.sp
+Added in version 257\&.
+.RE
+.PP
+以下环境变量由该模块读取，PAM 服务可用它们向模块传递元数据。如果调用 PAM 模块时这些变量未设置但可以通过其他途径确定，则由模块设置，从而在已知的情况下为会话和应用程序初始化这些变量。
+.PP
+\fI$XDG_SESSION_TYPE\fR
+.RS 4
+会话类型。可在模块参数行中代替
+\fItype=\fR
+使用，通常更推荐。
+.sp
+Added in version 209\&.
+.RE
+.PP
+\fI$XDG_SESSION_CLASS\fR
+.RS 4
+会话类别。可在模块参数行中代替
+\fIclass=\fR
+使用，通常更推荐。
+.sp
+Added in version 209\&.
+.RE
+.PP
+\fI$XDG_SESSION_DESKTOP\fR
+.RS 4
+桌面标识符。可在模块参数行中代替
+\fIdesktop=\fR
+使用，通常更推荐。
+.sp
+Added in version 209\&.
+.RE
+.PP
+\fI$XDG_SEAT\fR
+.RS 4
+会话应注册到的 seat 名称（如有）。
+.sp
+Added in version 209\&.
+.RE
+.PP
+\fI$XDG_VTNR\fR
+.RS 4
+会话应注册到的 VT 编号（如有）。（仅适用于有 VT 的 seat，如
+"seat0"）
+.sp
+Added in version 209\&.
+.RE
+.PP
+\fI$XDG_AREA\fR
+.RS 4
+如果已选择要登录的区域（用户主目录内的次级主目录），此变量被设为区域名（不含任何路径前缀）；否则不设置。区域的详情见上文。
+.sp
+Added in version 258\&.
+.RE
+.PP
+如果未设置，
+\fBpam_systemd\fR
+将基于
+\fI$DISPLAY\fR
+变量初始化
+\fI$XDG_SEAT\fR
+和
+\fI$XDG_VTNR\fR（如果后者已设置）。
+.SH "会话限制"
+.PP
+栈中位于
+\fBpam_systemd\&.so\fR
+之前的 PAM 模块可以使用 PAM 上下文对象设置会话范围限制。这些对象的数据以
+\fBNUL\fR
+结尾的 C 字符串提供，直接映射到相应的单元资源控制指令。注意，这些限制适用于用户的单个会话，不适用于作为整体的所有用户进程。特别是，运行
+\fBsystemd \-\-user\fR
+管理器进程及其子进程的每用户
+\fBuser@\&.service\fR
+单元实例在任何会话之外跟踪、由用户的所有会话共享，不在这些限制的覆盖范围内。
+.PP
+有关资源的更多信息参见
+\fBsystemd.resource-control\fR(5)。有关如何设置上下文对象的更多信息参见
+\fBpam_set_data\fR(3)。
+.PP
+\fIsystemd\&.memory_max=\fR
+.RS 4
+设置单元的
+\fIMemoryMax=\fR。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fIsystemd\&.tasks_max=\fR
+.RS 4
+设置单元的
+\fITasksMax=\fR。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fIsystemd\&.cpu_weight=\fR
+.RS 4
+设置单元的
+\fICPUWeight=\fR。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fIsystemd\&.io_weight=\fR
+.RS 4
+设置单元的
+\fIIOWeight=\fR。
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fIsystemd\&.runtime_max_sec=\fR
+.RS 4
+设置单元的
+\fIRuntimeMaxSec=\fR。
+.sp
+Added in version 244\&.
+.RE
+.PP
+另一个 PAM 模块可以提供的示例数据：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+pam_set_data(handle, "systemd\&.memory_max", (void *)"200M", cleanup);
+pam_set_data(handle, "systemd\&.tasks_max",  (void *)"50",   cleanup);
+pam_set_data(handle, "systemd\&.cpu_weight", (void *)"100",  cleanup);
+pam_set_data(handle, "systemd\&.io_weight",  (void *)"340",  cleanup);
+pam_set_data(handle, "systemd\&.runtime_max_sec", (void *)"3600", cleanup);
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "示例"
+.PP
+下面是一个 PAM 配置片段示例，允许用户会话由
+systemd\-logind\&.service
+管理：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#%PAM\-1\&.0
+\-auth     [success=done authtok_err=bad perm_denied=bad maxtries=bad default=ignore] pam_systemd_home\&.so
+auth      sufficient pam_unix\&.so
+auth      required   pam_deny\&.so
+
+account   required   pam_nologin\&.so
+\-account  [success=done authtok_expired=bad new_authtok_reqd=bad maxtries=bad acct_expired=bad default=ignore] pam_systemd_home\&.so
+account   required   pam_unix\&.so
+
+\-password sufficient pam_systemd_home\&.so
+password  sufficient pam_unix\&.so sha512 shadow try_first_pass
+password  required   pam_deny\&.so
+
+\-session  optional   pam_keyinit\&.so revoke
+\-session  optional   pam_loginuid\&.so
+\-session  optional   pam_systemd_home\&.so
+\fB\-session  optional   pam_systemd\&.so\fR
+session   required   pam_unix\&.so
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-user-sessions.service\fR(8), \fBuser@.service\fR(5), \fBsystemd-logind.service\fR(8), \fBlogind.conf\fR(5), \fBloginctl\fR(1), \fBpam_systemd_home\fR(8), \fBpam.conf\fR(5), \fBpam.d\fR(5), \fBpam\fR(8), \fBpam_loginuid\fR(8), \fBsystemd.scope\fR(5), \fBsystemd.slice\fR(5), \fBsystemd.service\fR(5)
+.SH "备注"
+.IP " 1." 4
+JSON 用户记录
+.RS 4
+\%https://systemd.io/USER_RECORD
+.RE
+.IP " 2." 4
+桌面入口规范
+.RS 4
+\%https://standards.freedesktop.org/desktop-entry-spec/latest/
+.RE
+.IP " 3." 4
+XDG 基本目录规范
+.RS 4
+\%https://standards.freedesktop.org/basedir-spec/basedir-spec-latest.html
+.RE
