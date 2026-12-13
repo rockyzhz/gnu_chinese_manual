@@ -1,0 +1,166 @@
+.ll 140
+.TH "PAM_TTY_AUDIT" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_tty_audit
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.SH "名称"
+pam_tty_audit \- 为指定用户启用或禁用 TTY 审计
+.SH "概述"
+.HP \w'\fBpam_tty_audit\&.so\fR\ 'u
+\fBpam_tty_audit\&.so\fR [disable=\fIpatterns\fR] [enable=\fIpatterns\fR]
+.SH "描述"
+.PP
+pam_tty_audit PAM 模块用于
+启用或禁用 TTY 审计。默认情况下，
+内核不会审计任何 TTY 上的输入。
+.SH "选项"
+.PP
+disable=patterns
+.RS 4
+对每个匹配
+\fB\fIpatterns\fR\fR
+的用户，禁用 TTY 审计。该选项会覆盖命令行上
+先前匹配同一用户名的
+\fBenable\fR
+选项。关于
+\fB\fIpatterns\fR\fR
+的进一步说明，请参见“注意事项”。
+.RE
+.PP
+enable=patterns
+.RS 4
+对每个匹配
+\fB\fIpatterns\fR\fR
+的用户，启用 TTY 审计。该选项会覆盖命令行上
+先前匹配同一用户名的
+\fBdisable\fR
+选项。关于
+\fB\fIpatterns\fR\fR
+的进一步说明，请参见“注意事项”。
+.RE
+.PP
+open_only
+.RS 4
+在打开会话时设置 TTY 审计标志，
+但在关闭会话时不恢复该标志。某些不使用
+\fBfork()\fR
+运行已认证会话的服务需要该选项，
+例如
+\fBsudo\fR。
+.RE
+.PP
+log_passwd
+.RS 4
+在 ECHO 模式关闭而 ICANON 模式开启时
+记录击键。tty 在输入密码期间
+正处于这种模式。默认情况下不记录密码。
+该选项在较老的内核（3\&.9?）上
+可能不可用。
+.RE
+.SH "提供的模块类型"
+.PP
+仅支持
+\fBsession\fR
+类型。
+.SH "返回值"
+.PP
+PAM_SESSION_ERR
+.RS 4
+读取或修改 TTY 审计标志时出错。
+更多细节请参见系统日志。
+.RE
+.PP
+PAM_SUCCESS
+.RS 4
+成功。
+.RE
+.SH "注意事项"
+.PP
+启用 TTY 审计后，
+该用户启动的所有进程都会继承这一状态。
+特别是，由用户重启的守护进程
+仍会保持 TTY 审计启用状态，
+并会审计其它用户的 TTY 输入，
+除非已显式地为这些用户禁用审计。
+因此，建议对大多数使用 PAM 的守护进程
+将
+\fBdisable=*\fR
+作为第一个选项。
+.PP
+要查看内核为审计而记录的数据，
+请使用命令
+\fBaureport \-\-tty\fR\&.
+.PP
+\fB\fIpatterns\fR\fR
+是以逗号分隔的 glob 模式列表
+或 uid 范围。范围的写法为
+\fImin_uid\fR:\fImax_uid\fR
+其中一个值可以为空。如果
+\fImin_uid\fR
+为空，
+则只匹配 uid 为
+\fImax_uid\fR
+的用户。如果
+\fImax_uid\fR
+为空，
+则匹配 uid 大于或等于
+\fImin_uid\fR
+的用户。
+.PP
+请注意，在某些情况下，
+即使未使用
+\fBlog_passwd\fR，
+TTY 审计也可能记录密码。
+例如，ssh 会话中的所有输入
+都会被记录，即使远程主机上运行的
+某个软件中正在输入密码也是如此，
+因为只有本地 TTY 的状态
+才会影响本地 TTY 审计。
+
+.SH "示例"
+.PP
+审计所有管理操作。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+session	required pam_tty_audit\&.so disable=* enable=root
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBaureport\fR(8),
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_tty_audit 由 Miloslav Trmač <mitr@redhat\&.com> 编写。
+log_passwd 选项由 Richard Guy Briggs <rgb@redhat\&.com> 添加。
