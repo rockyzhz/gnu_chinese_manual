@@ -1,0 +1,198 @@
+.ll 140
+.TH "PAM_ENV" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_env
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_env \- 设置或取消设置环境变量的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_env\&.so\fR\ 'u
+\fBpam_env\&.so\fR [debug] [conffile=\fIconf\-file\fR] [envfile=\fIenv\-file\fR] [readenv=\fI0|1\fR] [user_envfile=\fIenv\-file\fR] [user_readenv=\fI0|1\fR]
+.SH "描述"
+.PP
+pam_env PAM 模块可用于设置或取消设置环境变量。
+既支持使用先前已设置的环境变量，也支持使用
+\fIPAM_ITEM\fRs 之类的条目，例如
+\fIPAM_RHOST\fR。
+.PP
+默认情况下，设置或取消设置变量的规则取自配置文件
+/etc/security/pam_env\&.conf。
+也可以使用
+\fIconffile\fR
+选项指定另一个文件。
+.PP
+其次，会读取一个文件（默认为 /etc/environment），
+其中包含以单独行给出的简单
+\fIKEY=VAL\fR
+键值对。
+通过
+\fIenvfile\fR
+选项可以指定另一个文件，
+通过
+\fIreadenv\fR
+选项可以完全禁用该功能。
+.PP
+第三，它会读取用户配置文件（默认为
+$HOME/\&.pam_environment）。
+默认文件可以用
+\fIuser_envfile\fR
+选项更改，
+也可以用
+\fIuser_readenv\fR
+选项打开或关闭。
+.PP
+由于设置 PAM 环境变量可能对其他模块产生副作用，
+本模块应当是栈上的最后一个模块。
+.PP
+只有当主应用程序调用
+\fBpam_setcred\fR(3)
+或
+\fBpam_open_session\fR(3)
+时，本模块才会执行。
+如果由
+\fBpam_authenticate\fR(3)
+调用，本模块不做任何事并返回
+\fIPAM_IGNORE\fR。
+.SH "选项"
+.PP
+conffile=/path/to/pam_env\&.conf
+.RS 4
+指定一个替代的 pam_env\&.conf 格式配置文件，
+以覆盖默认配置。
+当不同服务需要不同的环境变量时，
+这一选项会很有用。
+.RE
+.PP
+debug
+.RS 4
+大量调试信息将通过
+\fBsyslog\fR(3)
+输出。
+.RE
+.PP
+envfile=/path/to/environment
+.RS 4
+指定一个替代的 environment 文件以覆盖默认文件。
+其语法为每行一个
+\fIKEY=VAL\fR
+键值对。
+为兼容 bash，可以指定
+\fIexport\fR
+指令，但该指令将被忽略。
+当不同服务需要不同的环境变量时，
+这一选项会很有用。
+.RE
+.PP
+readenv=0|1
+.RS 4
+打开或关闭对 envfile 所指定文件的读取
+（0 表示关闭，1 表示打开）。
+该选项默认打开。
+.RE
+.PP
+user_envfile=filename
+.RS 4
+指定一个替代的
+\&.pam_environment
+文件以覆盖默认文件。
+其语法与
+\fI/etc/security/pam_env\&.conf\fR
+相同。
+该文件名相对于用户主目录。
+当不同服务需要不同的环境变量时，
+这一选项会很有用。
+.RE
+.PP
+user_readenv=0|1
+.RS 4
+打开或关闭对用户专用环境文件的读取。
+0 表示关闭，1 表示打开。
+该选项默认关闭，因为在未征得系统管理员同意的情况下，
+PAM 环境中的用户自定义环境变量
+可能影响栈中后续模块的行为。
+.sp
+由于该功能存在安全方面的问题，
+自 1\&.5\&.0 版本起即已废弃，
+将来某个时候将被完全移除。
+.RE
+.SH "提供的模块类型"
+.PP
+提供
+\fBauth\fR
+和
+\fBsession\fR
+模块类型。
+.SH "返回值"
+.PP
+PAM_ABORT
+.RS 4
+无法获取全部相关数据或选项。
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存缓冲区错误。
+.RE
+.PP
+PAM_IGNORE
+.RS 4
+未找到 pam_env\&.conf 和环境文件，
+或者该模块由
+\fBpam_authenticate\fR(3)
+调用。
+.RE
+.PP
+PAM_SUCCESS
+.RS 4
+环境变量已设置。
+.RE
+.SH "文件"
+.PP
+/etc/security/pam_env\&.conf
+.RS 4
+默认配置文件
+.RE
+.PP
+/etc/environment
+.RS 4
+默认环境文件
+.RE
+.PP
+$HOME/\&.pam_environment
+.RS 4
+用户专用环境文件
+.RE
+.SH "相关命令"
+.PP
+\fBpam_env.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7),
+\fBenviron\fR(7)。
+.SH "作者"
+.PP
+pam_env 由 Dave Kinchlea <kinch@kinch\&.ark\&.com> 编写。
