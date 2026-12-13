@@ -1,0 +1,158 @@
+.ll 140
+.TH "IPCRM" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+\" t
+.\"     Title: ipcrm
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+ipcrm \- 删除某些 IPC 资源
+.SH "概述"
+.sp
+\fBipcrm\fP [选项]
+.sp
+\fBipcrm\fP [\fBshm\fP|\fBmsg\fP|\fBsem\fP] \fIID\fP ...
+.SH "描述"
+.sp
+\fBipcrm\fP 从系统中删除 POSIX 和 System V 的进程间通信（IPC）对象
+以及相关的数据结构。要删除此类对象，你必须是超级用户，
+或者该对象的创建者或所有者。
+.sp
+POSIX 和 System V 的 IPC 对象分为三类：共享内存、消息队列和信号量。
+删除消息队列或信号量对象是立即生效的
+（无论是否仍有进程持有该对象的 IPC 标识符）。
+共享内存对象只有在当前所有已连接（attach）它的进程
+都把该对象从各自虚拟地址空间中解除连接（\fBshmdt\fP(2)）之后才会被删除。
+.sp
+支持两种语法风格。旧的 Linux 历史语法先指定一个三字母关键字，
+指明要删除哪一类对象，随后是一个或多个该类型的 IPC 标识符。
+.sp
+符合 SUS 规范的语法允许在一条命令行中指定三种类型中任意数量（含零个）的对象，
+对象可以用键（key）或标识符指定（见下文）。
+键和标识符都可以用十进制、十六进制（以 \*(Aq0x\*(Aq 或 \*(Aq0X\*(Aq 开头）
+或八进制（以 \*(Aq0\*(Aq 开头）给出。
+.sp
+删除的具体细节见 \fBshmctl\fP(2)、\fBshm_unlink\fP(3)、\fBmsgctl\fP(2)、
+\fBmq_unlink\fP(3)、\fBsemctl\fP(2) 和 \fBsem_unlink\fP(3)。
+标识符和键可以用 \fBlsipc\fP(1) 或 \fBipcs\fP(1) 查到。
+.SH "选项"
+.sp
+\fB\-a\fP, \fB\-\-all\fP [\fBshm\fP] [\fBpshm\fP] [\fBmsg\fP] [\fBpmsg\fP] [\fBsem\fP] [\fBpsem\fP]
+.RS 4
+删除所有资源。当提供了选项参数时，只删除指定类型的资源。
+.sp
+\fI警告！\fP 如果你不确定使用这些资源的软件会如何响应对象缺失，
+就不要使用 \fB\-a\fP。有些程序在启动时创建这些资源，
+可能并没有处理对象意外消失的代码。
+.RE
+.sp
+\fB\-M\fP, \fB\-\-shmem\-key\fP \fIshmkey\fP
+.RS 4
+在最后一次解除连接之后，删除用 \fIshmkey\fP 创建的共享内存段。
+.RE
+.sp
+\fB\-m\fP, \fB\-\-shmem\-id\fP \fIshmid\fP
+.RS 4
+在最后一次解除连接之后，删除由 \fIshmid\fP 标识的共享内存段。
+.RE
+.sp
+\fB\-\-posix\-shmem\fP \fIname\fP
+.RS 4
+删除用 \fIname\fP 创建的 POSIX 共享内存段。
+.RE
+.sp
+\fB\-Q\fP, \fB\-\-queue\-key\fP \fImsgkey\fP
+.RS 4
+删除用 \fImsgkey\fP 创建的消息队列。
+.RE
+.sp
+\fB\-q\fP, \fB\-\-queue\-id\fP \fImsgid\fP
+.RS 4
+删除由 \fImsgid\fP 标识的消息队列。
+.RE
+.sp
+\fB\-\-posix\-mqueue\fP \fIname\fP
+.RS 4
+删除用 \fIname\fP 创建的 POSIX 消息队列。
+.RE
+.sp
+\fB\-S\fP, \fB\-\-semaphore\-key\fP \fIsemkey\fP
+.RS 4
+删除用 \fIsemkey\fP 创建的信号量。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-semaphore\-id\fP \fIsemid\fP
+.RS 4
+删除由 \fIsemid\fP 标识的信号量。
+.RE
+.sp
+\fB\-\-posix\-semaphore\fP \fIname\fP
+.RS 4
+删除用 \fIname\fP 创建的 POSIX 具名信号量。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "注意事项"
+.sp
+在 Linux 的第一个实现中，\fBipcrm\fP 使用的是 \fBSYNOPSIS\fP 第二行所示的已废弃语法。
+其他 *nix 实现中 \fBipcrm\fP 的功能此后被补充进来，
+即可以按键（而不只是标识符）删除资源，并遵循相同的命令行语法。
+为保持向后兼容，旧语法仍然受支持。
+.SH "参见"
+.sp
+\fBipcmk\fP(1)、
+\fBipcs\fP(1)、
+\fBlsipc\fP(1)、
+\fBmsgctl\fP(2)、
+\fBmq_unlink\fP(3)、
+\fBmsgget\fP(2)、
+\fBsemctl\fP(2)、
+\fBsemget\fP(2)、
+\fBsem_unlink\fP(3)、
+\fBshmctl\fP(2)、
+\fBshmdt\fP(2)、
+\fBshmget\fP(2)、
+\fBshm_unlink\fP(3)、
+\fBftok\fP(3)、
+\fBsysvipc\fP(7)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "."
+.SH "获取方式"
+.sp
+\fBipcrm\fP 命令属于 util\-linux 软件包，
+可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
+下载。
