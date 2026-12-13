@@ -1,0 +1,425 @@
+.ll 140
+.TH "reset" "9" "2025-01-18" "ncurses 6.6" "用户命令"
+.\"***************************************************************************
+.\" Copyright 2018-2024,2025 Thomas E. Dickey                                *
+.\" Copyright 1998-2016,2017 Free Software Foundation, Inc.                  *
+.\"                                                                          *
+.\" Permission is hereby granted, free of charge, to any person obtaining a  *
+.\" copy of this software and associated documentation files (the            *
+.\" "Software"), to deal in the Software without restriction, including      *
+.\" without limitation the rights to use, copy, modify, merge, publish,      *
+.\" distribute, distribute with modifications, sublicense, and/or sell       *
+.\" copies of the Software, and to permit persons to whom the Software is    *
+.\" furnished to do so, subject to the following conditions:                 *
+.\"                                                                          *
+.\" The above copyright notice and this permission notice shall be included  *
+.\" in all copies or substantial portions of the Software.                   *
+.\"                                                                          *
+.\" THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS  *
+.\" OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF               *
+.\" MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.   *
+.\" IN NO EVENT SHALL THE ABOVE COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,   *
+.\" DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR    *
+.\" OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR    *
+.\" THE USE OR OTHER DEALINGS IN THE SOFTWARE.                               *
+.\"                                                                          *
+.\" Except as contained in this notice, the name(s) of the above copyright   *
+.\" holders shall not be used in advertising or otherwise to promote the     *
+.\" sale, use or other dealings in this Software without prior written       *
+.\" authorization.                                                           *
+.\"***************************************************************************
+.
+.ie \n(.g \{\
+.ds lq \(lq
+.ds rq \(rq
+.ds hat \(ha
+.\}
+.el \{\
+.ie t .ds lq \(lq
+.el   .ds lq ""
+.ie t .ds rq \(rq
+.el   .ds rq ""
+.ds       hat  ^
+.\}
+.
+.de bP
+.ie n  .IP \(bu 4
+.el    .IP \(bu 2
+..
+.
+.SH NAME
+\fB\%tset\fP,
+\fB\%reset\fP \-
+初始化或重置终端状态
+.SH SYNOPSIS
+\fBtset\fP [\fB\-IQVcqrsw\fP] [\fB\-\fP] [\fB\-e\fP \fIch\fP] [\fB\-i\fP \fIch\fP] [\fB\-k\fP \fIch\fP] [\fB\-m\fP \fImapping\fP] [\fIterminal-type\fP]
+.br
+\fBreset\fP [\fB\-IQVcqrsw\fP] [\fB\-\fP] [\fB\-e\fP \fIch\fP] [\fB\-i\fP \fIch\fP] [\fB\-k\fP \fIch\fP] [\fB\-m\fP \fImapping\fP] [\fIterminal-type\fP]
+.SH DESCRIPTION
+.SS "\fItset\fP \(em 初始化"
+本程序用于初始化终端。
+.PP
+首先，\fBtset\fP 获取你终端当前的终端模式设置。
+它是依次测试
+.bP
+标准错误输出、
+.bP
+标准输出、
+.bP
+标准输入以及
+.bP
+最终的 \*(lq/dev/tty\*(rq
+.PP
+来取得终端设置的。
+取得这些设置之后，\fBtset\fP 记住更新设置时应当使用哪个文件描述符。
+.PP
+接着，\fBtset\fP 确定你所使用的终端类型。
+这一确定过程按如下方式进行，取最先找到的终端类型。
+.PP
+1. 命令行上给出的 \fBterminal\fP 参数。
+.PP
+2. \fITERM\fP 环境变量的值。
+.PP
+3. （仅 BSD 系统。）\fI/etc/ttys\fP 文件中与标准错误输出设备关联的终端类型。
+（在 System\ V 主机以及采用该约定的系统上，
+\fI\%getty\fP(8) 通过按 \fI\%/etc/inittab\fP 传给它的类型设置
+\fITERM\fP 来完成这项工作。）
+.PP
+4. 默认终端类型 \*(lqunknown\*(rq
+并不适用于 curses 应用程序。
+.PP
+如果命令行上没有指定终端类型，随后应用 \fB\-m\fP 选项的映射；
+参见小节 \*(lq终端类型映射\*(rq。
+若终端类型以问号（\*(lq?\*(rq）开头，
+则提示用户确认终端类型。
+空响应表示确认该类型，
+也可以另输入一个类型以指定新类型。
+终端类型确定之后，
+即检索该终端的终端描述。
+若没有找到相应类型的终端描述，
+则提示用户另给一个终端类型。
+.PP
+终端描述检索到之后，
+.bP
+若启用了 \*(lq\fB\-w\fP\*(rq 选项，\fBtset\fP 可以更新终端的窗口尺寸。
+.IP
+如果无法从操作系统取得窗口尺寸，
+但终端描述（或环境，例如
+\fILINES\fP 与 \fI\%COLUMNS\fP 变量给出了这一信息）中有所说明，
+则用它来设置操作系统所认为的窗口尺寸。
+.bP
+若启用了 \*(lq\fB\-c\fP\*(rq 选项，
+则设置退格、中断与行删除字符
+（以及许多其他内容）
+.bP
+除非启用了 \*(lq\fB\-I\fP\*(rq 选项，
+否则终端初始化与制表初始化字符串会送到标准错误输出；
+并且，若终端设备看起来不是伪终端
+（终端模拟程序可能使用伪终端），
+\fBtset\fP 会等待一秒，以防有人发出了硬件复位。
+.bP
+最后，若擦除、中断与行删除字符发生了变化，
+或未取其默认值，则把它们的值显示到标准错误输出。
+.SS "\fIreset\fP \(em 重新初始化"
+以 \fBreset\fP 调用时，\fBtset\fP 把终端模式设置为 \*(lqsane\*(rq 值：
+.bP
+设置规范（\*(lqcooked\*(rq）模式与回显模式，
+.bP
+关闭 cbreak 与 raw 模式，
+.bP
+打开换行转换，并且
+.bP
+把特殊输入字符重置为其默认值
+.PP
+然后再执行上述的终端初始化过程。
+此外，它不使用终端的 \fIinitialization\fP 字符串，
+而改用终端的 \fIreset\fP 字符串。
+.PP
+\fBreset\fP 命令适用于某个程序异常退出、
+把终端留在异常状态之后：
+.bP
+你可能需要输入
+.sp
+    \fI<LF>\fBreset\fI<LF>\fR
+.sp
+（换行字符通常是 control-J）才能让终端恢复工作，
+因为在异常状态下回车可能已不起作用。
+.bP
+此外，终端往往不会回显该命令。
+.SS "设置环境"
+把终端类型以及终端能力的信息输入 shell 的环境通常是必要的。
+这通过 \fB\-s\fP 选项完成。
+.PP
+指定 \fB\-s\fP 选项时，把用于把这些信息写入 shell 环境的命令
+写到标准输出。
+若 \fISHELL\fP 环境变量以 \*(lqcsh\*(rq 结尾，
+这些命令用于 \fIcsh\fP(1)，
+否则用于 \fIsh\fP(1)。
+\fIcsh\fP 命令会设置并取消 shell 变量 \fBnoglob\fP，
+使其保持未设置状态。
+\fB.login\fP
+或 \fB.profile\fP 文件中的下面一行即可正确初始化环境：
+.sp
+    eval \(gatset \-s options ... \(ga
+.
+.SS "终端类型映射"
+当终端并非硬连线接入系统（或当前系统信息不正确）时，
+从 \fI/etc/ttys\fP 文件或 \fITERM\fP 环境变量导出的终端类型
+往往是诸如 \fBnetwork\fP、\fBdialup\fP 或 \fBunknown\fP 这样的通用名称。
+在启动脚本中使用 \fBtset\fP 时，
+通常希望能提供此类端口上所用终端类型的信息。
+.PP
+\fB\-m\fP 选项把某组条件映射到一种终端类型，
+也就是告诉 \fBtset\fP
+\*(lq如果我在这条端口上且速率是某个值，
+就猜我是那种终端\*(rq。
+.PP
+\fB\-m\fP 选项的参数由可选的端口类型、可选的运算符、
+可选的波特率说明、可选的冒号（\*(lq:\*(rq）字符以及终端类型组成。
+端口类型是一个字符串（由运算符或冒号字符界定）。
+运算符可以是
+\*(lq>\*(rq、
+\*(lq<\*(rq、
+\*(lq@\*(rq
+和
+\*(lq!\*(rq
+的任意组合；
+\*(lq>\*(rq 表示大于，
+\*(lq<\*(rq 表示小于，
+\*(lq@\*(rq 表示等于，
+\*(lq!\*(rq 表示反转该测试的判断。
+波特率以数字给出，
+与标准错误输出的速率（它应当是控制终端）比较。
+终端类型是一个字符串。
+.PP
+若命令行上没有指定终端类型，则把 \fB\-m\fP 映射应用到终端类型上。
+若端口类型与波特率与该映射相符，
+则用映射中指定的终端类型替换当前类型。
+若指定了多个映射，则使用第一个适用的映射。
+.PP
+例如，考虑下面的映射：\fBdialup>9600:vt100\fP。
+端口类型是 dialup，运算符是 >，波特率说明是 9600，
+终端类型是 vt100。
+该映射的结果是：
+若终端类型为 \fBdialup\fP
+且波特率大于 9600 波特，则使用 \fBvt100\fP 这一终端类型。
+.PP
+若没有指定波特率，
+则终端类型匹配任何波特率。
+若没有指定端口类型，则终端类型匹配任何端口类型。
+例如 \fB\-m dialup:vt100 \-m :?xterm\fP
+会使任何 dialup 端口（无论波特率多少）匹配终端类型 vt100，
+并使任何非 dialup 端口类型匹配终端类型 ?xterm。
+注意，由于开头有问号，
+在默认端口上会询问用户是否确实在使用 xterm 终端。
+.PP
+\fB\-m\fP 选项参数中不允许出现空白字符。
+此外，为避免元字符带来的问题，
+建议把整个 \fB\-m\fP 选项参数放在单引号字符之间，
+并建议 \fIcsh\fP 用户在任何感叹号（\*(lq!\*(rq）之前
+插入一个反斜杠字符（\*(lq\e\*(rq）。
+.SH 选项
+各选项如下：
+.TP 5
+.B \-c
+设置控制字符与模式。
+.TP 5
+.BI \-e\  ch
+把擦除字符设为 \fIch\fP。
+.TP
+.B \-I
+不向终端发送终端初始化与制表初始化字符串。
+.TP
+.BI \-i\  ch
+把中断字符设为 \fIch\fP。
+.TP
+.BI \-k\  ch
+把行删除字符设为 \fIch\fP。
+.TP
+.BI \-m\  mapping
+指定从端口类型到终端的映射；
+参见小节 \*(lq终端类型映射\*(rq。
+.TP
+.B \-Q
+不显示擦除、中断与行删除字符的任何值。
+通常 \fBtset\fP 会显示与系统默认值不同的控制字符的值。
+.TP
+.B \-q
+把终端类型显示到标准输出，并不以任何方式初始化终端。
+单独使用 \*(lq\-\*(rq 选项与此等价，但属于旧式写法。
+.TP
+.B \-r
+把终端类型打印到标准错误输出。
+.TP
+.B \-s
+把用于初始化环境变量 \fITERM\fP 的 shell 命令序列打印到标准输出；
+参见小节 \*(lq设置环境\*(rq。
+.TP
+.B \-V
+报告本程序所用的 \fI\%ncurses\fP 版本，然后退出。
+.TP
+.B \-w
+把窗口调整为与通过 \fBsetupterm\fP(3NCURSES) 推算出的尺寸一致。
+通常这没有效果，
+除非 \fBsetupterm\fP 无法探测到窗口尺寸。
+.PP
+\fB\-e\fP、\fB\-i\fP 和 \fB\-k\fP
+选项的参数既可直接写成实际字符，
+也可用 \*(lqhat\*(rq
+记法给出，即 control-h 可写成 \*(lq\*^H\*(rq 或 \*(lq\*^h\*(rq。
+.PP
+如果既没给出 \fB\-c\fP 也没给出 \fB\-w\fP，则两者都视为已给出。
+.SH 环境
+\fBtset\fP 命令使用下列环境变量：
+.TP 5
+.I SHELL
+告诉 \fBtset\fP 是用 \fIsh\fP(1) 还是
+\fIcsh\fP(1) 语法来初始化 \fITERM\fP。
+.TP 5
+.I TERM
+表示你的终端类型。
+每种终端类型各不相同，尽管许多很相似。
+.TP 5
+.I TERMCAP
+可表示 termcap 数据库的位置。
+若它不是绝对路径名，例如以 \*(lq/\*(rq 开头，
+\fBtset\fP 会在查找终端描述之前从环境中去掉该变量。
+.SH 文件
+.TP
+.I /etc/ttys
+系统端口名到终端类型的映射数据库（仅 BSD 版本）。
+.TP
+.I /etc/terminfo
+已编译终端描述数据库目录
+.SH 可移植性
+IEEE Std 1003.1/The Open Group Base Specifications Issue\ 7
+(POSIX.1-2008)
+和
+X/Open Curses Issue\ 7
+都没有记载 \fBtset\fP 或 \fBreset\fP。
+.PP
+AT&T 的 \fBtput\fP 工具（AIX、HP-UX、Solaris）
+除基于 termcap 的功能外，
+还吸收了终端模式操作以及 BSD（4.1c）中 \fBtset\fP 的重置制表位功能，
+大概是想让 \fBtset\fP 变得过时。
+不过，那些系统至今仍提供 \fBtset\fP。
+事实上，常用的 \fBreset\fP 工具始终是 \fBtset\fP 的别名。
+.PP
+\fB\%tset\fP 工具提供与 BSD 环境的向后兼容性；
+在多数现代 Unix 系统上，
+\fI\%/etc/inittab\fP 和 \fI\%getty\fP(8) 可以为每条拨号线路
+恰当地设置 \fITERM\fP，
+从而免去了 \fB\%tset\fP 最重要的用途。
+本实现的行为与 4.4BSD 的 \fBtset\fP 相同，
+只有下面要讨论的少数例外。
+.PP
+有几个选项有所不同，
+因为在基于 terminfo 的 \fI\%ncurses\fP 下已不再支持 \fI\%TERMCAP\fP 变量：
+.bP
+BSD \fBtset\fP 的 \fB\-S\fP 选项已不再可用；
+它会向标准错误输出打印一条错误消息并退出。
+.bP
+\fB\-s\fP 选项只设置 \fITERM\fP，
+而不设置 \fI\%TERMCAP\fP。
+.PP
+4.4BSD 曾有一个未文档化的特性：
+通过名为 \*(lqTSET\*(rq 的链接
+（或任何以大写字母开头的其它名字）
+调用 \fBtset\fP 会把终端设置为仅使用大写字母。
+该特性已被删除。
+.PP
+\fB\-A\fP、\fB\-E\fP、\fB\-h\fP、\fB\-u\fP 和 \fB\-v\fP
+选项在 4.4BSD 中从 \fBtset\fP
+工具里被删除。
+它们在 4.3BSD 中都未被文档化，
+最多也只有有限的用途。
+\fB\-a\fP、\fB\-d\fP 和 \fB\-p\fP 选项同样
+既无文档也用处不大，但因为看起来被广泛使用而保留下来。
+强烈建议把这些选项的任何用法改为使用 \fB\-m\fP 选项。
+因此，上面的用法概要中没有列出
+\fB\-a\fP、\fB\-d\fP 和 \fB\-p\fP 选项。
+.PP
+很老的系统（例如 3BSD）使用不同的终端驱动程序，
+该驱动程序在 1980 年代初的 4BSD 中被替换。
+为兼容这些较老的系统，4BSD 的 \fBtset\fP 提供了
+\fB\-n\fP 选项，用于指定应使用新的终端驱动程序。
+本实现不提供该选择。
+.PP
+不帶参数地指定 \fB\-e\fP、\fB\-i\fP
+和 \fB\-k\fP 选项仍然是被允许的，
+不过强烈建议修正这类用法，
+显式给出相应字符。
+.PP
+自 4.4BSD 起，
+把 \fBtset\fP 作为 \fBreset\fP 执行不再意味着隐含 \fB\-Q\fP 选项。
+此外，
+在 \fBtset\fP 的某些历史实现中，
+\- 选项与 \fIterminal\fP 参数之间的交互已被移除。
+.PP
+\fB\-c\fP 和 \fB\-w\fP 选项在更早的实现中并不存在。
+不过，4.4BSD 提供了另一种窗口尺寸变更功能。
+.bP
+在 4.4BSD 中，若 \fBtset\fP 无法从操作系统取得窗口尺寸，
+则使用 termcap 描述中的窗口尺寸来设置窗口尺寸。
+.bP
+在 \fI\%ncurses\fP 中，\fBtset\fP 使用
+\fB\%setupterm\fP(3NCURSES) 获得窗口尺寸，
+其来源可能是操作系统、
+\fILINES\fP 与 \fICOLUMNS\fP 环境变量，
+或终端描述。
+.PP
+从终端类型描述中获得窗口尺寸，
+对两种实现来说都是常见做法，
+但被视为即将废弃的做法。
+它唯一的实际用途是针对硬件终端。
+一般而言，
+只有在从操作系统获取该值时出现问题的情况下，
+窗口尺寸才会保持未初始化状态
+（此时 \fB\%setupterm\fP 仍会失败）。
+因此，\fILINES\fP 与 \fI\%COLUMNS\fP 环境变量
+对绕过窗口尺寸问题可能有用，
+但其缺点是若窗口被重新调整大小，
+就必须重新计算并重新赋值。
+随 \fI\%xterm\fP(1) 一起发布的 \fI\%resize\fP(1) 程序有助于完成这项工作。
+.SH 历史
+Kurt Shoens 编写的 \fB\%reset\fP 命令出现在 1BSD
+（1978 年 3 月）。
+它把 \fIerase\fP 与 \fIkill\fP 字符
+分别设为 \fB\*^H\fP（退格）与 \fB@\fP。
+Mark Horton 在 3BSD
+（1979 年 10 月）中改进了这个 \fB\%reset\fP，
+加入了 \fIintr\fP、
+\fIquit\fP、
+\fIstart\fP/\fIstop\fP
+以及 \fIeof\fP
+字符，并把程序改为不修改任何用户设置。
+那个版本的 \fB\%reset\fP 不使用 \fI\%termcap\fP。
+.PP
+Eric Allman 为 1BSD 编写了另一个 \fBtset\fP 命令，
+使用的是 \fI\%termcap\fP 的前身 \fI\%ttycap\fP。
+Allman 在源代码中的注释表明
+他于 1977 年 10 月开始这项工作，
+并在随后几年中继续开发。
+到 1979 年底，
+它已迁移到 \fI\%termcap\fP 并处理 \fI\%TERMCAP\fP
+变量。
+后来的注释表明，\fBtset\fP 于 1980 年 9 月被修改，
+以便在以 \fB\%reset\fP 调用时
+使用从 3BSD 的 \*(lqreset\*(rq 程序抄来的逻辑。
+这个版本出现在 4.1cBSD 中，
+\*(lq  并于 1982 年底反向移植到 2.9BSD。
+Keith Bostic 和 Jim Bloom 等其他开发者继续修改
+\fBtset\fP，直到 1993 年发布 4.4BSD。
+.PP
+\fI\%ncurses\fP 实现由 Eric S.\& Raymond
+<esr@snark.thyrsus.com>
+从 4.4BSD 源码略作改编，以使用 \fI\%terminfo\fP API。
+.SH 参见
+\fB\%csh\fP(1),
+\fB\%sh\fP(1),
+\fB\%stty\fP(1),
+\fB\%terminfo\fP(3NCURSES),
+\fB\%tty\fP(4),
+\fB\%terminfo\fP(5),
+\fB\%ttys\fP(4),
+\fB\%environ\fP(7)
