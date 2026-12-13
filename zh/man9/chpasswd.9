@@ -1,0 +1,228 @@
+.ll 140
+.TH "CHPASSWD" "9" "12/04/2026" "shadow\-utils 4\&.17\&.4" "系统管理命令"
+'\" t
+.\"     Title: chpasswd
+.\"    Author: Julianne Frances Haugh
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/04/2026
+.\"    Manual: System Management Commands
+.\"    Source: shadow-utils 4.17.4
+.\"  Language: English
+.\"
+.SH "名称"
+chpasswd \- 批量更新口令
+.SH "概述"
+.HP \w'\fBchpasswd\fR\ 'u
+\fBchpasswd\fR [\fIoptions\fR]
+.SH "描述"
+.PP
+\fBchpasswd\fR
+命令从标准输入读取用户名和口令的列表，
+并利用这些信息更新一组现有用户\&.
+每一行的格式如下：
+.PP
+\fIuser_name\fR:\fIpassword\fR
+.PP
+默认情况下，口令必须以明文提供，
+并由
+\fBchpasswd\fR
+进行加密\&. 如果存在口令老化信息，
+也会一并更新\&.
+.PP
+默认情况下，口令由 PAM 加密，
+但即使不推荐，你也可以使用
+\fB\-e\fR、
+\fB\-m\fR
+或
+\fB\-c\fR
+选项来选择其它加密方法\&.
+.PP
+除非使用 PAM 来加密口令，
+否则
+\fBchpasswd\fR
+会先在内存中更新所有口令，
+然后在所有用户都没有出错的情况下，
+将全部更改写入磁盘\&.
+.PP
+当使用 PAM 加密口令
+（并在系统数据库中更新口令）时，
+如果某个口令无法更新，
+\fBchpasswd\fR
+会继续更新后续用户的口令，
+并在退出时返回错误码\&.
+.PP
+本命令适用于大型系统环境，
+在这样的环境中可以一次性创建许多帐号\&.
+.SH "选项"
+.PP
+适用于
+\fBchpasswd\fR
+命令的选项如下：
+.PP
+\fB\-c\fR, \fB\-\-crypt\-method\fR\ \&\fIMETHOD\fR
+.RS 4
+使用指定的方法加密口令\&.
+.sp
+可用的方法有
+\fIDES\fR、
+\fIMD5\fR、\fISHA256\fR、\fISHA512\fR、\fIYESCRYPT\fR
+和
+\fINONE\fR，
+前提是你的 libc 支持这些方法\&.
+.sp
+默认情况下，使用 PAM 加密口令\&.
+.RE
+.PP
+\fB\-e\fR, \fB\-\-encrypted\fR
+.RS 4
+提供的口令已经是加密形式\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示帮助信息并退出\&.
+.RE
+.PP
+\fB\-m\fR, \fB\-\-md5\fR
+.RS 4
+当提供的口令未加密时，
+使用 MD5 加密代替 DES\&.
+.RE
+.PP
+\fB\-R\fR, \fB\-\-root\fR\ \&\fICHROOT_DIR\fR
+.RS 4
+在
+\fICHROOT_DIR\fR
+目录中应用更改，
+并使用
+\fICHROOT_DIR\fR
+目录中的配置文件\&. 仅支持绝对路径\&.
+.RE
+.PP
+\fB\-P\fR, \fB\-\-prefix\fR\ \&\fIPREFIX_DIR\fR
+.RS 4
+对位于
+\fIPREFIX_DIR\fR
+目录下的根文件系统中找到的配置文件应用更改\&.
+该选项不执行 chroot，
+其目的是准备交叉编译目标\&.
+一些限制：NIS 和 LDAP 的用户/组不会被校验\&.
+PAM 认证使用的是宿主机的文件\&. 不支持 SELinux\&.
+.RE
+.PP
+\fB\-s\fR, \fB\-\-sha\-rounds\fR\ \&\fIROUNDS\fR
+.RS 4
+使用指定的轮数加密口令\&.
+.sp
+该选项只能与以下加密方法一起使用：
+\fISHA256\fR \fISHA512\fR
+\fIYESCRYPT\fR
+.sp
+默认情况下，SHA256 或 SHA512 的轮数由
+/etc/login\&.defs
+中的 SHA_CRYPT_MIN_ROUNDS 和
+SHA_CRYPT_MAX_ROUNDS 变量定义\&.
+.sp
+SHA256 和 SHA512 的轮数最小为 1000，
+最大为 999,999,999\&. 默认轮数为 5000\&.
+.sp
+默认情况下，YESCRYPT 的轮数由
+/etc/login\&.defs
+中的 YESCRYPT_COST_FACTOR 定义\&.
+.sp
+YESCRYPT 的轮数最小为 1，
+最大为 11\&. 默认轮数为 5\&.
+.RE
+.SH "注意事项"
+.PP
+请记得设置权限或 umask，
+以防止其他用户读取未加密的文件\&.
+.SH "配置"
+.PP
+/etc/login\&.defs
+中的下列配置变量会改变本工具的行为：
+.PP
+\fBSHA_CRYPT_MIN_ROUNDS\fR (number), \fBSHA_CRYPT_MAX_ROUNDS\fR (number)
+.RS 4
+当
+\fBENCRYPT_METHOD\fR
+设置为
+\fISHA256\fR
+或
+\fISHA512\fR
+时，该变量定义了加密算法默认使用的 SHA 轮数
+（即命令行未指定轮数时）\&.
+.sp
+轮数越多，暴力破解口令就越困难\&.
+但请注意，认证用户也需要消耗更多的 CPU 资源\&.
+.sp
+如果未指定，libc 将选用默认轮数（5000），
+对于现代硬件而言低了好几个数量级\&.
+.sp
+这些值必须位于 1000\-999,999,999 范围内\&.
+.sp
+如果只设置了
+\fBSHA_CRYPT_MIN_ROUNDS\fR
+或
+\fBSHA_CRYPT_MAX_ROUNDS\fR
+中的其中一个值，则使用该值\&.
+.sp
+如果
+\fBSHA_CRYPT_MIN_ROUNDS\fR
+>
+\fBSHA_CRYPT_MAX_ROUNDS\fR，
+则使用较高的那个值\&.
+.sp
+注意：这仅影响组口令的生成\&.
+用户口令的生成由 PAM 完成，
+并受 PAM 配置的约束\&.
+建议将该变量设置为与 PAM 配置保持一致\&.
+.RE
+.PP
+\fBYESCRYPT_COST_FACTOR\fR (number)
+.RS 4
+当
+\fBENCRYPT_METHOD\fR
+设置为
+\fIYESCRYPT\fR
+时，该变量定义了加密算法默认使用的代价因子
+（即命令行未指定代价因子时）\&.
+.sp
+代价因子越高，暴力破解口令就越困难\&.
+但请注意，认证用户也需要消耗更多的 CPU 资源\&.
+.sp
+该值必须位于 1\-11 范围内\&.
+.sp
+注意：这仅影响组口令的生成\&.
+用户口令的生成由 PAM 完成，
+并受 PAM 配置的约束\&.
+建议将该变量设置为与 PAM 配置保持一致\&.
+.RE
+.SH "文件"
+.PP
+/etc/passwd
+.RS 4
+用户帐号信息\&.
+.RE
+.PP
+/etc/shadow
+.RS 4
+安全的用户帐号信息\&.
+.RE
+.PP
+/etc/login\&.defs
+.RS 4
+Shadow 口令工具集配置\&.
+.RE
+.PP
+/etc/pam\&.d/chpasswd
+.RS 4
+\fBchpasswd\fR
+的 PAM 配置\&.
+.RE
+.SH "相关命令"
+.PP
+\fBpasswd\fR(1),
+\fBnewusers\fR(8),
+\fBlogin.defs\fR(5),
+\fBuseradd\fR(8)\&.
