@@ -86,7 +86,7 @@ def main():
         if not m:
             continue
         sf = parse_th(m.group(0))
-        tl = next((l for l in body.split("\n")[:40] if l.startswith(".TH")), None)
+        tl = next((l for l in body.split("\n")[:200] if l.startswith(".TH")), None)
         if tl is None:
             continue
         tf = parse_th(tl)

@@ -163,7 +163,7 @@ def check_th_line(cmd, text):
     if not m:
         return None, None
     sf = parse_th(m.group(0))
-    tl = next((l for l in text.split("\n")[:40] if l.startswith(".TH")), None)
+    tl = next((l for l in text.split("\n")[:200] if l.startswith(".TH")), None)
     if tl is None:
         return "缺 .TH 行", None
     tf = parse_th(tl)
