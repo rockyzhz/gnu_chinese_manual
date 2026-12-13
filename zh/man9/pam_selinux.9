@@ -1,0 +1,186 @@
+.ll 140
+.TH "PAM_SELINUX" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_selinux
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_selinux \- 用于设置默认安全上下文的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_selinux\&.so\fR\ 'u
+\fBpam_selinux\&.so\fR [open] [close] [restore] [nottys] [debug] [verbose] [select_context] [env_params] [use_current_range]
+.SH "描述"
+.PP
+pam_selinux 是一个 PAM 模块，
+它为下一个被执行的进程
+设置默认的 SELinux 安全上下文\&。
+.PP
+当新会话开始时，
+模块的 open_session 部分会计算并设置
+下一次
+\fBexecve\fR(2)
+调用所使用的执行安全上下文、
+控制终端的文件安全上下文，
+以及用于创建新内核密钥环的安全上下文\&。
+.PP
+当会话结束时，
+模块的 close_session 部分会恢复
+open_session 部分做出更改之前
+所生效的旧安全上下文\&。
+.PP
+把 pam_selinux 加入 PAM 栈
+可能会干扰其他会执行应用程序的
+PAM 模块的行为\&。
+为避免这种情况，
+\fIpam_selinux\&.so open\fR
+应当放在 PAM 栈中这些模块之后，
+而
+\fIpam_selinux\&.so close\fR
+应当放在它们之前\&。
+当无法这样安排时，
+可以使用
+\fIpam_selinux\&.so restore\fR
+临时恢复原有的安全上下文\&。
+.SH "选项"
+.PP
+open
+.RS 4
+只执行模块的 open_session 部分\&。
+.RE
+.PP
+close
+.RS 4
+只执行模块的 close_session 部分\&。
+.RE
+.PP
+restore
+.RS 4
+在模块的 open_session 部分中，
+临时恢复上一次调用该模块之前
+所处的安全上下文\&。
+再次调用本模块而不带 restore 选项时，
+将会重新设置新的安全上下文\&。
+.RE
+.PP
+nottys
+.RS 4
+不设置控制终端的安全上下文\&。
+.RE
+.PP
+debug
+.RS 4
+通过
+\fBsyslog\fR(3)
+打开调试消息\&。
+.RE
+.PP
+verbose
+.RS 4
+尝试在设置安全上下文时通知用户\&。
+.RE
+.PP
+select_context
+.RS 4
+尝试向用户询问自定义的安全上下文角色\&。
+若启用了 MLS，还要询问敏感度级别\&。
+.RE
+.PP
+env_params
+.RS 4
+尝试从 PAM 环境变量中获取
+自定义的安全上下文角色\&。
+若启用了 MLS，还要获取敏感度级别\&。
+此选项与 select_context 选项互斥\&。
+相应的 PAM 环境变量为
+\fISELINUX_ROLE_REQUESTED\fR、
+\fISELINUX_LEVEL_REQUESTED\fR
+和
+\fISELINUX_USE_CURRENT_RANGE\fR\&。
+前两个变量是自说明的，
+最后一个若设置为 1，
+则使 PAM 模块的行为等同于
+在模块的命令行中指定了 use_current_range\&。
+.RE
+.PP
+use_current_range
+.RS 4
+对用户上下文使用当前进程的敏感度级别，
+而不使用默认级别\&。
+同时也会抑制
+向用户询问敏感度级别
+或从 PAM 环境变量中获取该级别\&。
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+模块类型\&。
+.SH "返回值"
+.PP
+PAM_SUCCESS
+.RS 4
+安全上下文设置成功\&。
+.RE
+.PP
+PAM_SESSION_ERR
+.RS 4
+无法获取或设置有效的上下文\&。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+系统不认识该用户\&。
+.RE
+.PP
+PAM_BUF_ERR
+.RS 4
+内存分配错误\&。
+.RE
+.SH "示例"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+auth     required  pam_unix\&.so
+session  required  pam_permit\&.so
+session  optional  pam_selinux\&.so
+    
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBexecve\fR(2),
+\fBtty\fR(4),
+\fBpam.d\fR(5),
+\fBpam\fR(7),
+\fBselinux\fR(8)
+.SH "作者"
+.PP
+pam_selinux 由 Dan Walsh <dwalsh@redhat\&.com> 编写\&。
