@@ -1,0 +1,606 @@
+.ll 140
+.TH "RVIEW" "9" "2025 Jun 27" "" "用户命令"
+.SH "名称"
+rview \- Vi IMproved，一个程序员的文本编辑器
+.SH "概述"
+.br
+.B vim
+[options] [file ..]
+.br
+.B vim
+[options] \-
+.br
+.B vim
+[options] \-t tag
+.br
+.B vim
+[options] \-q [errorfile]
+.PP
+.br
+.B ex
+.br
+.B view
+.br
+.B gvim
+.B gview
+.B evim
+.B eview
+.br
+.B rvim
+.B rview
+.B rgvim
+.B rgview
+.SH "描述"
+.B Vim
+是一个向上兼容 Vi 的文本编辑器。 它可以用于编辑各种纯文本文件， 
+尤其适合编辑程序。
+.PP
+它在 Vi 的基础上做了大量增强：多级撤销、多窗口与多缓冲区、语法高亮、 
+命令行编辑、文件名补全、在线帮助、可视区域选择等。 
+参见 ":help vi_diff.txt"，其中概述了
+.B Vim
+与 Vi 之间的差异。
+.PP
+运行
+.B Vim
+时，可以通过 ":help" 命令从在线帮助系统获得大量帮助信息。 
+参见下文的「在线帮助」一节。
+.PP
+最常见的用法是用下列命令启动
+.B Vim
+来编辑单个文件：
+.PP
+	vim file
+.PP
+更一般地，
+.B Vim
+的启动方式为：
+.PP
+	vim [options] [filelist]
+.PP
+如果缺少 filelist，编辑器将以空缓冲区启动。 
+否则可使用下列四种方式之一来选择一个或多个待编辑文件。
+.TP 12
+file ..
+文件名列表。 第一个文件成为当前文件并读入缓冲区， 
+光标会定位在缓冲区的第一行。 
+可以用 ":next" 命令切换到其它文件。 
+要编辑以短横线开头的文件，请在 filelist 之前加上 "\-\-"。
+.TP
+\-
+待编辑的文件从标准输入读取。 命令从标准错误读取， 
+标准错误应是一个 tty。
+.TP
+\-t {tag}
+待编辑的文件和初始光标位置取决于一个 "tag"，即一种跳转标签。 
+在标签文件中查找 {tag}，对应的文件成为当前文件， 
+对应的命令被执行。 
+这主要用于 C 程序，此时 {tag} 可以是函数名。 
+其效果是包含该函数的文件成为当前文件， 
+光标定位到函数的起始处。 
+参见 ":help tag\-commands"。
+.TP
+\-q [errorfile]
+以 quickFix 模式启动。 
+读取文件 [errorfile] 并显示第一个错误。 
+若省略 [errorfile]，则从 'errorfile' 选项取得文件名 
+（Amiga 上默认为 "AztecC.Err"，其它系统上为 "errors.err"）。 
+可以用 ":cn" 命令跳转到后续错误。 
+参见 ":help quickfix"。
+.PP
+.B Vim
+的行为随命令名的不同而不同（可执行文件本身可能仍是同一个文件）。
+.TP 10
+vim
+"常规"方式，一切均为默认值。
+.TP
+ex
+以 Ex 模式启动。 
+用 ":vi" 命令回到普通模式。 
+也可以用 "\-e" 参数达到同样效果。
+.TP
+view
+以只读模式启动，你将受到保护而无法写入文件。 
+也可以用 "\-R" 参数达到同样效果。
+.TP
+gvim gview
+图形界面（GUI）版本，会开启一个新窗口。 
+也可以用 "\-g" 参数达到同样效果。
+.TP
+evim eview
+简易模式的图形界面版本，会开启一个新窗口。 
+也可以用 "\-y" 参数达到同样效果。
+.TP
+rvim rview rgvim rgview
+与上面类似，但带有限制：无法启动 shell 命令， 
+也无法挂起
+.B Vim。 
+也可以用 "\-Z" 参数达到同样效果。
+.SH "选项"
+选项可以任意顺序给出，位于文件名之前或之后。 
+不带参数的选项可以在一个短横线之后组合使用。
+.TP 12
++[num]
+对第一个文件，光标将定位到第 "num" 行。 
+若省略 "num"，光标将定位到最后一行。
+.TP
++/{pat}
+对第一个文件，光标将定位到 {pat} 首次出现的行。 
+可用搜索模式参见 ":help search\-pattern"。
+.TP
++{command}
+.TP
+\-c {command}
+{command} 将在第一个文件读入之后执行。 
+{command} 被解释为一条 Ex 命令。 
+若 {command} 中含有空格，则必须用双引号括起来 
+（这取决于所使用的 shell）。 
+示例：vim "+set si" main.c
+.br
+注意：最多可以使用 10 条 "+" 或 "\-c" 命令。
+.TP
+\-A
+如果
+.B Vim
+编译时带有 ARABIC 支持（用于编辑从右向左排列的文件并使用阿拉伯键盘映射）， 
+此选项使
+.B Vim
+以阿拉伯模式启动，即设置 'arabic'。 
+否则给出错误信息并
+.B Vim
+中止。
+.TP
+\-b
+二进制模式。 
+会设置若干选项，
+从而可以编辑二进制文件或可执行文件。
+.TP
+\-C
+兼容模式。 设置 'compatible' 选项。 
+这将使
+.B Vim
+的行为大多与 Vi 相同，即使存在 .vimrc 文件也是如此。
+.TP
+\-d
+以 diff 模式启动。 
+应有两个到八个文件名参数。 
+.B Vim
+将打开所有文件并显示它们之间的差异。 
+工作方式与 vimdiff(1) 类似。
+.TP
+\-d {device}, \-dev {device}
+打开 {device} 作为终端使用。 
+仅在 Amiga 上可用。 
+示例：
+"\-d con:20/30/600/150"。
+.TP
+\-D
+调试模式。 执行脚本中的第一条命令时进入调试模式。
+.TP
+\-e
+启动
+.B Vim
+进入 Ex 模式，就如同可执行文件名为 "ex" 一样。
+.TP
+\-E
+启动
+.B Vim
+进入改进的 Ex 模式，就如同可执行文件名为 "exim" 一样。
+.TP
+\-f
+前台运行。 对图形界面版本而言，
+.B Vim
+不会 fork 并从启动它的 shell 中分离。 
+在 Amiga 上，不会重新启动
+.B Vim
+以打开新窗口。 
+当
+.B Vim
+由某个要等待编辑会话结束的程序执行时应使用此选项 
+（例如邮件程序）。 
+在 Amiga 上 ":sh" 和 ":!" 命令将无法工作。
+.TP
+\-F
+如果
+.B Vim
+编译时带有 FKMAP 支持（用于编辑从右向左排列的文件并使用波斯键盘映射）， 
+此选项使
+.B Vim
+以波斯模式启动，即设置 'fkmap' 和 'rightleft'。 
+否则给出错误信息并
+.B Vim
+中止。
+.br
+注意：波斯语支持已在 8.1.0932 补丁中移除。
+.TP
+\-g
+如果
+.B Vim
+编译时带有 GUI 支持，此选项启用图形界面。 
+如果未编译进 GUI 支持，则给出错误信息并
+.B Vim
+中止。
+.TP
+\-H
+如果
+.B Vim
+编译时带有 RIGHTLEFT 支持（用于编辑从右向左排列的文件并使用希伯来键盘映射）， 
+此选项使
+.B Vim
+以希伯来模式启动，即设置 'hkmap' 和 'rightleft'。 
+否则给出错误信息并
+.B Vim
+中止。
+.TP
+\-i {viminfo}
+指定读写 viminfo 文件时使用的文件名， 
+而不是默认的 "~/.viminfo"。 
+也可以给出名称 "NONE" 来跳过使用 .viminfo 文件。
+.TP
+\-l
+Lisp 模式。 
+打开 'lisp' 和 'showmatch' 选项。
+.TP
+\-L
+与 \-r 相同。
+.TP
+\-m
+禁止修改文件。 
+复位 'write' 选项。 
+仍可修改缓冲区，但无法写入文件。
+.TP
+\-M
+不允许修改。 'modifiable' 和 'write' 选项将被取消设置， 
+因此不允许更改，也无法写入文件。 
+注意这些选项仍可被重新设置以允许修改。
+.TP
+\-n
+不使用交换文件。 
+崩溃后无法恢复。 
+若要在极慢的介质上编辑文件（例如软盘）时很有用。 
+也可以用 ":set uc=0" 达到同样效果， 
+用 ":set uc=200" 撤销。
+.TP
+\-N
+非兼容模式。 复位 'compatible' 选项。 
+这会使
+.B Vim
+的行为稍好一些，但对 Vi 的兼容性较差， 
+即使不存在 .vimrc 文件也是如此。
+.TP
+\-nb
+成为 NetBeans 的编辑器服务器。 详见相关文档。
+.TP
+\-o[N]
+以堆叠方式打开 N 个窗口。 
+省略 N 时，为每个文件打开一个窗口。
+.TP
+\-O[N]
+以并排方式打开 N 个窗口。 
+省略 N 时，为每个文件打开一个窗口。
+.TP
+\-p[N]
+打开 N 个标签页。 
+省略 N 时，为每个文件打开一个标签页。
+.TP
+\-P {parent-title}
+仅限 Win32 GUI：指定父应用程序的标题。 
+在可能的情况下，Vim 将在该应用程序内部的 MDI 窗口中运行。 
+{parent-title} 必须出现在父应用程序的窗口标题中， 
+请确保它足够具体。 
+注意该实现仍属初级阶段，
+对所有应用程序都不适用， 
+而且菜单无法工作。
+.TP
+\-r
+列出交换文件，并给出关于如何使用它们进行恢复的信息。
+.TP
+\-r {file}
+恢复模式。 
+使用交换文件恢复崩溃的编辑会话。 
+交换文件是文本文件名后附加 ".swp" 得到的文件。 
+参见 ":help recovery"。
+.TP
+\-R
+只读模式。 
+将设置 'readonly' 选项。 
+仍可编辑缓冲区，但可防止意外覆盖文件。 
+若确实要覆盖文件，可在 Ex 命令后加感叹号， 
+如 ":w!"。 
+\-R 选项也隐含 \-n 选项（见上文）。 
+可用 ":set noro" 复位 'readonly' 选项。 
+参见 ":help 'readonly'"。
+.TP
+\-s
+静默模式。 仅当以 "Ex" 启动或在 "\-s" 选项之前给出了 "\-e" 选项时有效。
+.TP
+\-s {scriptin}
+读取脚本文件 {scriptin}。 
+文件中的字符被解释为你输入的字符。 
+同样可以用命令 ":source! {scriptin}" 实现。 
+如果在编辑器退出之前到达文件末尾， 
+则继续从键盘读取字符。
+.TP
+\-S {file}
+{file} 将在第一个文件读入之后被 source。 
+这等价于 \-c "source {file}"。 
+{file} 不能以 '\-' 开头。 
+若省略 {file}，则使用 "Session.vim" 
+（仅当 \-S 是最后一个参数时有效）。
+.TP
+\-T {terminal}
+告诉
+.B Vim
+你正在使用的终端名称。 
+仅在自动方式不起作用时才需要指定。 
+它应该是
+.B Vim
+已知的终端（内置），或在 termcap 或 terminfo 文件中定义过的终端。
+.TP
+\-u {vimrc}
+使用文件 {vimrc} 中的命令进行初始化。 
+其它所有初始化步骤都被跳过。 
+可用它编辑特殊类型的文件。 
+也可以给出名称 "NONE" 以跳过全部初始化。 
+更多细节参见 vim 中的 ":help initialization"。
+.TP
+\-U {gvimrc}
+使用文件 {gvimrc} 中的命令进行图形界面初始化。 
+其它所有 GUI 初始化步骤都被跳过。 
+也可以给出名称 "NONE" 以跳过全部 GUI 初始化。 
+更多细节参见 vim 中的 ":help gui\-init"。
+.TP
+\-v
+启动
+.B Vim
+进入 Vi 模式，就如同可执行文件名为 "vi" 一样。 
+仅当可执行文件名为 "ex" 时才有此效果。
+.TP
+\-V[N]
+详细模式。 给出关于哪些文件被 source、 
+以及读取和写入 viminfo 文件的信息。 
+可选的数字 N 是 'verbose' 的值，默认为 10。
+.TP
+\-V[N]{filename}
+与 \-V 相同，并把 'verbosefile' 设为 {filename}。 
+其结果是信息不被显示，而是写入文件 {filename}。 
+{filename} 不能以数字开头。
+.TP
+\-w{number}
+把 'window' 选项设为 {number}。
+.TP
+\-w {scriptout}
+在你输入的所有字符被记录到文件 {scriptout} 中之前， 
+一直记录，直到你退出
+.B Vim。 
+若想创建供 "vim \-s" 或 ":source!" 使用的脚本文件， 
+这很有用。 
+若 {scriptout} 文件已存在，则追加到其内容之后。
+.TP
+\-W {scriptout}
+与 \-w 类似，但会覆盖已存在的文件。
+.TP
+\-x
+如果
+.B Vim
+编译时带有加密支持，则写入文件时使用加密。 
+会提示输入加密口令。
+.TP
+\-X
+不连接 X 服务器。 这可缩短终端中的启动时间， 
+但不会使用窗口标题和剪贴板。
+.TP
+\-Y
+不连接 Wayland 合成器
+.TP
+\-y
+启动
+.B Vim
+进入简易模式，就如同可执行文件名为 "evim" 或 "eview" 一样。 
+使
+.B Vim
+的行为如同一个"点击即输入"的编辑器。
+.TP
+\-Z
+受限模式。 工作方式如同以 "r" 启动的可执行文件。
+.TP
+\-\-
+表示选项结束。 
+其后的参数将作为文件名处理。 
+可用它编辑以 '\-' 开头的文件名。
+.TP
+\-\-clean
+不使用任何个人配置（vimrc、插件等）。 
+在干净的 Vim 环境下查看问题能否重现时很有用。
+.TP
+\-\-cmd {command}
+类似使用 "\-c"，但该命令在处理任何 vimrc 文件之前执行。 
+最多可使用 10 条这样的命令，且与 "\-c" 命令相互独立。
+.TP
+\-\-echo\-wid
+仅限 GTK GUI：在标准输出上回显窗口 ID。
+.TP
+\-\-gui\-dialog\-file {name}
+使用图形界面时，不显示对话框， 
+而是把对话框的标题和消息
+写入文件 {name}。 
+该文件会被创建
+或追加。 
+这只对测试有用，可避免测试卡在看不见的对话框上。 
+在无图形界面时，
+该参数被忽略。
+.TP
+\-\-help, \-h, \-?
+给出命令行参数和选项的简要帮助， 
+随后
+.B Vim
+退出。
+.TP
+\-\-literal
+按字面处理文件名参数，不展开通配符。 
+在 Unix 上无此效果，因为通配符由 shell 展开。
+.TP
+\-\-log {filename}
+如果
+.B Vim
+编译时带有 eval 和 channel 特性，则开始记录日志并把条目写入 {filename}。 
+这相当于在启动早期调用
+.I ch_logfile({filename}, 'ao')。
+.TP
+\-\-nofork
+前台运行。 对图形界面版本而言，
+.B Vim
+不会 fork 并从启动它的 shell 中分离。
+.TP
+\-\-noplugin
+跳过插件加载。 \-u NONE 已隐含此行为。
+.TP
+\-\-not\-a\-term
+告诉
+.B Vim
+用户知道输入和/或输出未连接到终端。 
+这样可避免原本会出现的警告和两秒延迟。
+.TP
+\-\-remote
+连接到一个 Vim 服务器，让它编辑其余参数中给出的文件。 
+若未找到服务器，则给出警告并在当前 Vim 中编辑这些文件。
+.TP
+\-\-remote\-expr {expr}
+连接到一个 Vim 服务器，在其中计算 {expr} 并把结果打印到标准输出。
+.TP
+\-\-remote\-send {keys}
+连接到一个 Vim 服务器并向其发送 {keys}。
+.TP
+\-\-remote\-silent
+与 \-\-remote 相同，但未找到服务器时不给出警告。
+.TP
+\-\-remote\-wait
+与 \-\-remote 相同，但 Vim 在文件编辑完成之前不会退出。
+.TP
+\-\-remote\-wait\-silent
+与 \-\-remote\-wait 相同，但未找到服务器时不给出警告。
+.TP
+\-\-serverlist
+列出所有能找到的 Vim 服务器名称。
+.TP
+\-\-servername {name}
+使用 {name} 作为服务器名。 
+它用于当前的 Vim；但若与 \-\-remote 参数一同使用， 
+则表示要连接的服务器名称。 
+若使用 socketserver 后端，当名称以 "/"、"./" 或 "../" 开头时， 
+则被视为套接字的绝对路径、相对路径或相对路径。
+.TP
+\-\-clientserver {backend}
+使用 {backend} 作为客户端/服务器功能的后端， 
+分别为 "socket" 或 "x11"。 
+仅当同时编译了 socketserver 与 X11 特性时可用。
+.TP
+\-\-socketid {id}
+仅限 GTK GUI：使用 GtkPlug 机制在另一个窗口中运行 gVim。
+.TP
+\-\-startuptime {file}
+启动过程中把计时信息写入文件 {fname}。
+.TP
+\-\-ttyfail
+当标准输入或标准输出不是终端（tty）时立即退出。
+.TP
+\-\-version
+打印版本信息并退出。
+.TP
+\-\-windowid {id}
+仅限 Win32 GUI：让 gVim 尝试使用窗口 {id} 作为父窗口， 
+从而在该窗口内部运行。
+.SH "在线帮助"
+在
+.B Vim
+中输入 ":help" 即可开始入门。 
+输入 ":help subject" 可获得某个特定主题的帮助。 
+例如 ":help ZZ" 可获得 "ZZ" 命令的帮助。 
+使用 <Tab> 和 CTRL-D 补全主题 
+（参见 ":help cmdline\-completion"）。 
+各处都有标签以便从一个地方跳到另一个地方 
+（类似超链接，参见 ":help"）。 
+所有文档文件都可以用这种方式查看，例如 ":help syntax.txt"。
+.SH "文件"
+.TP 15
+/usr/local/share/vim/vim??/doc/*.txt
+.B Vim
+的文档文件。 
+用 ":help doc\-file\-list" 可获得完整列表。
+.br
+.I vim??
+是短版本号，例如 vim91 对应
+.B Vim 9.1
+.TP
+/usr/local/share/vim/vim??/doc/tags
+用于在文档文件中查找信息的标签文件。
+.TP
+/usr/local/share/vim/vim??/syntax/syntax.vim
+系统范围的语法初始化。
+.TP
+/usr/local/share/vim/vim??/syntax/*.vim
+各种语言的语法文件。
+.TP
+/usr/local/share/vim/vimrc
+系统范围的
+.B Vim
+初始化。
+.TP
+~/.vimrc, ~/.vim/vimrc, $XDG_CONFIG_HOME/vim/vimrc
+你自己的
+.B Vim
+初始化（使用找到的第一个文件）。
+.TP
+/usr/local/share/vim/gvimrc
+系统范围的 gvim 初始化。
+.TP
+~/.gvimrc, ~/.vim/gvimrc, $XDG_CONFIG_HOME/vim/gvimrc
+你自己的
+.B gVim
+初始化（使用找到的第一个文件）。
+.TP
+/usr/local/share/vim/vim??/optwin.vim
+供 ":options" 命令使用的脚本，是查看和设置选项的好方法。
+.TP
+/usr/local/share/vim/vim??/menu.vim
+.B gVim
+的系统范围菜单初始化。
+.TP
+/usr/local/share/vim/vim??/bugreport.vim
+生成错误报告的脚本。 参见 ":help bugs"。
+.TP
+/usr/local/share/vim/vim??/filetype.vim
+根据文件名检测文件类型的脚本。 参见 ":help 'filetype'"。
+.TP
+/usr/local/share/vim/vim??/scripts.vim
+根据内容检测文件类型的脚本。 参见 ":help 'filetype'"。
+.TP
+/usr/local/share/vim/vim??/print/*.ps
+用于 PostScript 打印的文件。
+.PP
+最新信息请查阅 VIM 主页：
+.br
+<URL:http://www.vim.org/>
+.SH "相关命令"
+vimtutor(1)
+.SH "作者"
+.B Vim
+的大部分工作由 Bram Moolenaar 完成，还有许多人的帮助。 
+在
+.B Vim
+中参见 ":help credits"。
+.br
+.B Vim
+基于 Stevie，后者由 Tim Thompson、 
+Tony Andrews 和 G.R. (Fred) Walter 编写。 
+虽然原有的代码几乎已不剩。
+.SH "缺陷"
+可能存在。 
+参见 ":help todo" 以了解已知问题列表。
+.PP
+注意，有些被一些人视为缺陷的东西， 
+实际上是由于过于忠实地复现 Vi 的行为所致。 
+如果你认为其它事情是缺陷，仅仅因为"Vi 的做法不同"， 
+那么你应当仔细查看 vi_diff.txt 文件 
+（或在 Vim 中输入 :help vi_diff.txt）。 
+还应查看 'compatible' 和 'cpoptions' 选项。
