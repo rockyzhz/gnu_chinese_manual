@@ -1,0 +1,262 @@
+.ll 140
+.TH "PAM_NAMESPACE" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_namespace
+.\"    Author: [see the "AUTHORS" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_namespace \- 用于为会话配置命名空间的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_namespace\&.so\fR\ 'u
+\fBpam_namespace\&.so\fR [debug] [unmnt_remnt] [unmnt_only] [require_selinux]
+[gen_hash] [ignore_config_error] [ignore_instance_parent_mode]
+[unmount_on_close] [use_current_context] [use_default_context] [mount_private]
+.SH "描述"
+.PP
+pam_namespace PAM 模块为一个会话
+建立带有多实例目录的私有命名空间\&。
+多实例目录会根据用户名
+（在使用 SELinux 时，
+则根据用户名、安全上下文
+或两者兼有）
+提供自身的不同实例\&。
+如果存在可执行脚本
+/etc/security/namespace\&.init，
+则它用于在实例目录建立并
+挂载到多实例目录之后对其进行初始化\&。
+该脚本接收的参数包括：
+多实例目录路径、实例目录路径、
+实例目录是否为新建的标志
+（0 表示否，1 表示是）
+以及用户名\&。
+该脚本以完整的 root 权限调用，
+在此上下文中访问实例目录时
+务必谨慎，
+因为它由创建它的非特权用户所控制\&。
+.PP
+pam_namespace 模块使会话命名空间
+与父命名空间相互分离\&。
+在父命名空间中执行的
+任何挂载/卸载操作
+（例如挂载设备）
+都不会反映到会话命名空间中\&。
+若要把父命名空间中选定的
+挂载/卸载事件传播到
+已分离的会话命名空间，
+管理员可以使用特殊的
+shared\-subtree
+特性\&。
+有关 shared\-subtree 特性的更多信息，
+请参阅 mount(8) 手册页，
+以及 http://lwn\&.net/Articles/159077
+和 http://lwn\&.net/Articles/159092
+处的 shared\-subtree 介绍\&。
+.SH "选项"
+.PP
+debug
+.RS 4
+大量调试信息将使用 syslog 记录
+.RE
+.PP
+unmnt_remnt
+.RS 4
+对于 su 和 newrole 之类的程序，
+登录会话已经建立了
+一个多实例命名空间\&。
+对这些程序而言，
+多实例化依据新的用户 ID
+或安全上下文进行，
+不过命令首先需要撤销
+由登录所执行的多实例化\&。
+该参数指示命令在继续依据
+新的 ID/上下文进行新的多实例化之前，
+先撤销之前的多实例化
+.RE
+.PP
+unmnt_only
+.RS 4
+对于希望自行撤销已有绑定挂载
+并处理实例目录的可信程序，
+该参数允许它们卸载
+当前已挂载的实例目录
+.RE
+.PP
+require_selinux
+.RS 4
+如果未启用 selinux，则返回失败
+.RE
+.PP
+gen_hash
+.RS 4
+不使用安全上下文字符串作为实例名，
+而是生成并使用其 md5 散列值\&。
+.RE
+.PP
+ignore_config_error
+.RS 4
+如果配置文件中对应某个
+多实例目录的某一行存在格式错误，
+则跳过该行并处理下一行\&。
+不使用该选项时，
+pam 会向调用程序返回错误，
+从而导致会话终止\&。
+.RE
+.PP
+ignore_instance_parent_mode
+.RS 4
+默认情况下，
+实例父目录应当采用
+限制性模式 000\&。
+使用该选项时，
+管理员可以选择忽略
+实例父目录的模式\&。
+该选项应当谨慎使用，
+因为它会削弱多实例化机制的
+安全与隔离目标\&。
+.RE
+.PP
+unmount_on_close
+.RS 4
+显式卸载多实例目录，
+而不是依赖命名空间中最后一个进程退出后
+命名空间的自动销毁\&。
+只有在通过其它手段确保
+会话关闭后私有命名空间中
+不会残留任何运行中的进程时，
+才应当使用该选项\&。
+只有在同一进程连续发起
+多次 pam 会话调用的情况下，
+该选项才有用\&。
+.RE
+.PP
+use_current_context
+.RS 4
+对于不通过 setexeccon 调用
+更改 SELinux 上下文的服务很有用\&。
+模块将使用调用进程的当前 SELinux 上下文
+进行级别和上下文的多实例化\&。
+.RE
+.PP
+use_default_context
+.RS 4
+对于不使用 pam_selinux 通过 setexeccon 调用
+更改 SELinux 上下文的服务很有用\&。
+模块将使用用户的默认 SELinux 上下文
+进行级别和上下文的多实例化\&。
+.RE
+.PP
+mount_private
+.RS 4
+该选项可用于 / 挂载点
+或其子挂载被设为共享的系统
+（例如使用
+\fBmount \-\-make\-rshared /\fR
+命令）\&。
+模块会标记整个目录树，
+从而使多实例化命名空间中的
+任何挂载和卸载操作都保持私有\&。
+通常 pam_namespace 会尝试检测
+共享的 / 挂载点，
+并自动将多实例目录设为私有\&。
+只有当仅某个子树为共享
+而 / 并非共享时，
+才必须使用该选项\&。
+.sp
+请注意，若使用了该选项，
+或自动检测到了共享的 / 挂载点，
+则在私有命名空间中进行的
+挂载和卸载不会影响父命名空间\&。
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBsession\fR
+模块类型\&。
+该模块不得从多线程进程中调用\&。
+.SH "返回值"
+.PP
+PAM_SUCCESS
+.RS 4
+命名空间设置成功\&。
+.RE
+.PP
+PAM_SERVICE_ERR
+.RS 4
+设置命名空间时发生
+非预期的系统错误\&。
+.RE
+.PP
+PAM_SESSION_ERR
+.RS 4
+发生非预期的命名空间配置错误\&。
+.RE
+.SH "文件"
+.PP
+/etc/security/namespace\&.conf
+.RS 4
+主配置文件
+.RE
+.PP
+/etc/security/namespace\&.d
+.RS 4
+附加配置文件目录
+.RE
+.PP
+/etc/security/namespace\&.init
+.RS 4
+实例目录的初始化脚本
+.RE
+.SH "示例"
+.PP
+对于需要多实例化的 <service>
+（例如 login），
+请把下面一行放入
+/etc/pam\&.d/<service>
+作为 session 组中的最后一行：
+.PP
+session required pam_namespace\&.so [arguments]
+.PP
+要在图形显示管理器 gdm 下使用多实例化，
+请参阅 gdm\*(Aqs 的文档\&。
+.SH "相关命令"
+.PP
+\fBnamespace.conf\fR(5),
+\fBpam.d\fR(5),
+\fBmount\fR(8),
+\fBpam\fR(7)\&。
+.SH "作者"
+.PP
+命名空间设置方案由
+Stephen Smalley、Janak Desai
+和 Chad Sellers 设计\&。
+pam_namespace PAM 模块由
+Janak Desai <janak@us\&.ibm\&.com>、
+Chad Sellers <csellers@tresys\&.com>
+和 Steve Grubb <sgrubb@redhat\&.com> 开发\&。
+Xavier Toth <txtoth@gmail\&.com>
+和 Tomas Mraz <tmraz@redhat\&.com>
+还做出了额外改进\&。
