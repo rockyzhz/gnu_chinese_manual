@@ -1,0 +1,420 @@
+.ll 140
+.TH "PAM_UNIX" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_unix
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_unix \- 用于传统密码认证的 PAM 模块
+.SH "概述"
+.HP \w'\fBpam_unix\&.so\fR\ 'u
+\fBpam_unix\&.so\fR [\&.\&.\&.]
+.SH "描述"
+.PP
+这是标准的 Unix 认证模块。它使用系统库中的
+标准调用来获取和设置账户信息以及完成认证。
+通常这些信息取自 /etc/passwd 文件，
+若启用了 shadow，
+还会取自 /etc/shadow 文件。
+.PP
+账户组件的任务是根据以下
+\fIshadow\fR
+元素确定用户账户与密码的状态:
+expire、last_change、max_change、
+min_change、warn_change。
+对于最后一项，
+它可以建议用户修改密码，
+或者通过
+\fBPAM_AUTHTOKEN_REQD\fR
+返回值推迟向用户提供服务，
+直到用户设置了新密码。
+上面列出的这些条目在
+\fBshadow\fR(5)
+手册页中都有文档说明。
+如果用户的记录中不包含其中一项或多项，
+则不会执行相应的
+\fIshadow\fR
+检查。
+.PP
+认证组件的任务是检查用户的凭据（密码）。
+本模块的默认行为是，
+当用户的正式密码为空时，
+不允许其访问服务。
+.PP
+本模块提供了一个辅助程序
+\fBunix_chkpwd\fR(8)，
+用于在用户密码存放于只读保护的数据库中时
+检查该密码。
+该程序非常简单，
+只会检查调用它的那一个用户的密码。
+它由本模块的认证组件
+代表用户透明地调用。
+借助这种方式，
+诸如
+\fBxlock\fR(1)
+之类的应用程序
+无需以 setuid\-root 方式运行即可正常工作。
+默认情况下，
+本模块会在执行该辅助程序的期间
+临时关闭对 SIGCHLD 的处理。
+通常这样做是正确的，
+因为许多应用程序并未准备好处理
+来自子进程的这一信号，
+而那个子进程是由
+\fBfork()\fRd
+产生的，它们对此并不知情。
+\fBnoreap\fR
+模块参数可用于抑制这一临时屏蔽，
+在配合某些应用程序使用时
+可能需要这样做。
+.PP
+通过辅助程序，
+pam_unix 模块所支持的密码最大长度为
+\fIPAM_MAX_RESP_SIZE\fR
+\- 目前是 512 字节。
+会话函数提供给模块的密码的其余部分
+将被忽略。
+.PP
+本模块的密码组件的任务是更新用户的密码。
+默认的加密散列算法取自
+\fI/etc/login\&.defs\fR
+中的
+\fBENCRYPT_METHOD\fR
+变量。
+.PP
+本模块的会话组件
+会在用户登录或离开系统时记录日志。
+.PP
+本模块其他函数所支持之外的其余参数
+会被静默忽略。
+其他参数则通过
+\fBsyslog\fR(3)
+作为错误记入日志。
+.SH "选项"
+.PP
+debug
+.RS 4
+通过
+\fBsyslog\fR(3)
+开启调试。
+.RE
+.PP
+audit
+.RS 4
+比 debug 更为激进的调试级别。
+.RE
+.PP
+quiet
+.RS 4
+关闭信息性消息，
+也就是关于会话开启与关闭的消息，
+这些消息通过
+\fBsyslog\fR(3)
+输出。
+.RE
+.PP
+nullok
+.RS 4
+本模块的默认行为是，
+当用户的正式密码为空时
+不允许其访问服务。
+\fBnullok\fR
+参数可以覆盖这一默认行为。
+.RE
+.PP
+nullresetok
+.RS 4
+即使未设置
+\fBnullok\fR，
+也允许用户在强制执行密码重置时
+使用空密码进行认证。
+若不要求密码重置且未设置
+\fBnullok\fR，
+则拒绝使用空密码进行认证。
+.RE
+.PP
+try_first_pass
+.RS 4
+在提示用户输入密码之前，
+模块先尝试使用前一个堆叠模块的密码，
+以确认该密码同样能满足本模块的要求。
+.RE
+.PP
+use_first_pass
+.RS 4
+参数
+\fBuse_first_pass\fR
+强制模块使用前一个堆叠模块的密码，
+并且绝不会提示用户 \- 如果没有可用的密码，
+或者该密码并不合适，
+则该用户将被拒绝访问。
+.RE
+.PP
+nodelay
+.RS 4
+该参数可用于避免认证组件
+在整体认证失败时请求延迟。
+默认行为是模块在失败时
+请求约两秒的延迟。
+.RE
+.PP
+use_authtok
+.RS 4
+在更改密码时，
+强制模块将新密码设为先前堆叠的
+\fBpassword\fR
+模块所提供的那一个
+（这用于下文记录的
+\fBpam_passwdqc\fR
+模块堆叠示例中）。
+.RE
+.PP
+authtok_type=type
+.RS 4
+该参数可用于在更改密码时
+修改密码提示信息，
+使其包含密码的类型。
+默认为空。
+.RE
+.PP
+nis
+.RS 4
+使用 NIS RPC 来设置新密码。
+.RE
+.PP
+remember=n
+.RS 4
+每个用户最近的
+\fIn\fR
+个密码被保存在
+/etc/security/opasswd
+中，
+以强制实施密码更改历史，
+并防止用户过于频繁地
+反复使用相同的密码。
+旧密码使用 MD5 密码散列算法存储。
+应改用
+\fBpam_pwhistory\fR
+模块来替代该选项。
+.RE
+.PP
+shadow
+.RS 4
+尝试维护一个基于 shadow 的系统。
+.RE
+.PP
+md5
+.RS 4
+当用户下次更改密码时，
+使用 MD5 算法对其加密。
+.RE
+.PP
+bigcrypt
+.RS 4
+当用户下次更改密码时，
+使用 DEC C2 算法对其加密。
+.RE
+.PP
+sha256
+.RS 4
+当用户下次更改密码时，
+使用 SHA256 算法对其加密。
+SHA256 算法必须为
+\fBcrypt\fR(3)
+函数所支持。
+.RE
+.PP
+sha512
+.RS 4
+当用户下次更改密码时，
+使用 SHA512 算法对其加密。
+SHA512 算法必须为
+\fBcrypt\fR(3)
+函数所支持。
+.RE
+.PP
+blowfish
+.RS 4
+当用户下次更改密码时，
+使用 blowfish 算法对其加密。
+blowfish 算法必须为
+\fBcrypt\fR(3)
+函数所支持。
+.RE
+.PP
+gost_yescrypt
+.RS 4
+当用户下次更改密码时，
+使用 gost\-yescrypt 算法对其加密。
+gost\-yescrypt 算法必须为
+\fBcrypt\fR(3)
+函数所支持。
+.RE
+.PP
+yescrypt
+.RS 4
+当用户下次更改密码时，
+使用 yescrypt 算法对其加密。
+yescrypt 算法必须为
+\fBcrypt\fR(3)
+函数所支持。
+.RE
+.PP
+rounds=n
+.RS 4
+将 SHA256、SHA512、blowfish、
+gost\-yescrypt 和 yescrypt 密码散列算法的
+可选轮数设置为
+\fIn\fR。
+.RE
+.PP
+broken_shadow
+.RS 4
+在账户管理模块中，
+忽略读取用户 shadow 信息时的错误。
+.RE
+.PP
+minlen=n
+.RS 4
+将密码的最小长度设置为
+\fIn\fR
+个字符。
+基于 DES crypt 的密码最大长度为 8 个字符。
+.RE
+.PP
+\fBobscure\fR
+.RS 4
+对密码强度启用一些额外的检查。
+这些检查基于最初 shadow 包中
+名为 "obscure" 的检查。
+其行为与 pam_cracklib 模块类似，
+但适用于非基于词典的检查。
+实现了以下检查:
+.PP
+\fBPalindrome\fR
+.RS 4
+验证新密码不是旧密码的回文
+（即旧密码的倒序）。
+.RE
+.PP
+\fBCase Change Only\fR
+.RS 4
+验证新密码不是旧密码
+仅改变大小写后的结果。
+.RE
+.PP
+\fBSimilar\fR
+.RS 4
+验证新密码与旧密码并非过于相似。
+.RE
+.PP
+\fBSimple\fR
+.RS 4
+新密码是否过于简单？
+这取决于密码的长度
+以及所用字符类型（字母、数字等）的数量。
+.RE
+.PP
+\fBRotated\fR
+.RS 4
+新密码是否是旧密码的轮转版本？
+（例如 "billy" 与 "illyb"）
+.RE
+.sp
+.RE
+.PP
+no_pass_expiry
+.RS 4
+设置后忽略由用户的
+\fIshadow\fR
+条目所定义的密码过期规则。
+该选项仅在
+\fIpam_unix\fR
+未被用于认证，
+或者其返回认证失败
+（即其他认证来源或方法成功）时才会生效。
+例如
+\fIsshd\fR
+中的公钥认证。
+模块将返回
+\fBPAM_SUCCESS\fR
+而不是最终可能返回的
+\fBPAM_NEW_AUTHTOK_REQD\fR
+或
+\fBPAM_AUTHTOK_EXPIRED\fR。
+.RE
+.PP
+无效的参数通过
+\fBsyslog\fR(3)
+记入日志。
+.SH "提供的模块类型"
+.PP
+提供了所有模块类型（\fBaccount\fR、
+\fBauth\fR、
+\fBpassword\fR
+和
+\fBsession\fR）。
+.SH "返回值"
+.PP
+PAM_IGNORE
+.RS 4
+忽略此模块。
+.RE
+.SH "示例"
+.PP
+对于
+/etc/pam\&.d/login
+的一个示例用法为:
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# Authenticate the user
+auth       required   pam_unix\&.so
+# Ensure user\*(Aqs account and password are still active
+account    required   pam_unix\&.so
+# Change the user\*(Aqs password, but at first check the strength
+# with pam_passwdqc(8)
+password   required   pam_passwdqc\&.so config=/etc/passwdqc\&.conf
+password   required   pam_unix\&.so use_authtok nullok yescrypt
+session    required   pam_unix\&.so
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBlogin.defs\fR(5),
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_unix 由多人编写。
