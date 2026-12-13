@@ -1,0 +1,113 @@
+.ll 140
+.TH "PAM\-AUTH\-UPDATE" "9" "08/23/2008" "Debian" "系统管理命令"
+.\" Copyright (C) 2008 Canonical Ltd.
+.\"
+.\" Author: Steve Langasek <steve.langasek@canonical.com>
+.\"
+.\" This program is free software; you can redistribute it and/or modify
+.\" it under the terms of version 3 of the GNU General Public License as
+.\" published by the Free Software Foundation.
+.\"
+.\" .\" This program is distributed in the hope that it will be useful,
+.\" but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\" MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+.\" GNU General Public License for more details.
+.\"
+.\" You should have received a copy of the GNU General Public License
+.\" along with this program; if not, write to the Free Software
+.\" Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301,
+.\" USA.
+.SH "名称"
+pam\-auth\-update \- 使用软件包附带的配置文件管理 PAM 配置
+.SH "概述"
+.B pam\-auth\-update
+.RB [ \-\-package " [" \-\-remove
+.IR profile " [" profile\fR... "]]]"
+.RB [ \-\-force ]
+.RB [ \-\-enable
+.IR profile " [" profile\fR... "]]]"
+.RB [ \-\-disable
+.IR profile " [" profile\fR... "]]]"
+.SH "描述"
+.I pam\-auth\-update
+是一个实用工具，允许使用 PAM 模块软件包所提供的预定义配置文件，
+来配置系统的中央认证策略。
+随软件包一同安装在
+.I /usr/share/pam\-configs/
+目录下的配置文件规定了要启用的模块及其选项、
+相对于其他配置文件的优先顺序，
+以及某个配置文件是否默认启用。
+提供 PAM 模块的软件包在安装时通过调用
+.BR "pam\-auth\-update \-\-package" .
+注册各自的配置文件。
+配置文件的选择通过标准的 debconf 接口完成。
+当添加或删除软件包时，
+配置文件的选择问题会以 \(aqmedium\(aq 优先级询问，
+因此默认情况下无需用户交互。
+用户也可以直接调用
+.B pam\-auth\-update
+来更改自己的认证配置。
+.PP
+该脚本会尽力尊重对
+.IR "/etc/pam.d/common-*" 。
+所做的本地修改。
+对模块选项列表的本地改动会被保留；
+而在受管理的配置栈片段内新增模块，则会使
+.B pam\-auth\-update
+把这些配置文件视为已被本地修改，
+除非指定了
+.B \-\-force
+选项，否则不再改动这些配置文件。
+.PP
+如果用户指定
+.B pam\-auth\-update
+应当覆盖本地的配置改动，
+那么这些被本地修改过的文件会保存在
+.I /etc/pam.d/
+目录下，文件名会附加后缀
+.IR "\.pam\-old" 。
+.SH "选项"
+.TP
+.B \-\-package
+表示调用者是软件包维护脚本，
+它会把 debconf 问题的优先级降低到 \(aqmedium\(aq，
+从而默认不会向用户提问。
+.TP
+.B \-\-disable \fIprofile \fR[\fIprofile\fR...]
+在系统配置中禁用指定的配置文件，
+系统管理脚本可以用它来禁用配置文件。
+.TP
+.B \-\-enable \fIprofile \fR[\fIprofile\fR...]
+在系统配置中启用指定的配置文件，
+用于启用那些默认并未启用的配置文件。
+.TP
+.B \-\-remove \fIprofile \fR[\fIprofile\fR...]
+从系统配置中移除指定的配置文件。
+.B pam\-auth\-update \-\-remove
+应当在从磁盘上删除其所引用的模块之前，
+先从配置中移除相应的配置文件，
+以确保在软件包升级或卸载过程中
+PAM 始终处于一致且可用的状态。
+.TP
+.B \-\-force
+覆盖当前的 PAM 配置，不作任何提示。
+该选项
+.B 不得
+被软件包维护脚本使用；它仅供管理员使用。
+.SH "文件"
+.PP
+.I /etc/pam.d/common\-*
+.RS 4
+PAM 的全局配置，影响所有已安装的服务。
+.RE
+.PP
+.I /usr/share/pam\-configs/
+.RS 4
+由软件包提供的认证配置文件。
+.RE
+.SH "作者"
+Steve Langasek <steve.langasek@canonical.com>
+.SH "版权"
+Copyright (C) 2008 Canonical Ltd.
+.SH "相关命令"
+PAM(7), pam.d(5), debconf(7)
