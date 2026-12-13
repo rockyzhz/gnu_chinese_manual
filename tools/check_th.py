@@ -4,7 +4,7 @@
 底本判定：系统里同时装了 GNU 与 uutils 两套 coreutils，
 同一个命令可能有两个英文页。译文译自哪一套，用正文特征判定：
 
-  - SYNOPSIS 里出现多个 `\\fB\\-X\\fR|` 紧凑写法 → uutils 页
+  - SYNOPSIS 里出现 `\\fB\\-X\\fR|` 紧凑写法（至少一处）→ uutils 页
   - 出现 `\\fI\\,OPTION\\/` → GNU 页
   - 两套都没有 → 用 man -w 解析到的页
 
@@ -63,7 +63,7 @@ def pick_src(cmd, body):
     if g and r:
         uu = len(re.findall(r"\\fB\\-[A-Za-z]\\fR\|", body))
         gn = body.count("\\fI\\,OPTION\\/")
-        if uu >= 2 and gn == 0:
+        if uu >= 1 and gn == 0:
             return r[0]
         if gn >= 1:
             return g[0]
