@@ -1,0 +1,109 @@
+.ll 140
+.TH "FSFREEZE" "9" "2025-12-15" "util\-linux 2.41.3" "System Administration"
+\" t
+.\"     Title: fsfreeze
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+fsfreeze \- 挂起对文件系统的访问（Ext3/4、ReiserFS、JFS、XFS）
+.SH "概述"
+.sp
+\fBfsfreeze\fP \fB\-\-freeze\fP|\fB\-\-unfreeze\fP \fImountpoint\fP
+.SH "描述"
+.sp
+\fBfsfreeze\fP 挂起或恢复对文件系统的访问。
+.sp
+\fBfsfreeze\fP 阻止对文件系统的新访问，并在磁盘上生成一个稳定的映像。
+\fBfsfreeze\fP 打算与支持创建快照的硬件 RAID 设备配合使用。
+.sp
+对于 \fBdevice\-mapper\fP 设备，\fBfsfreeze\fP 是不必要的。
+device\-mapper（以及 LVM）在请求创建快照时会自动冻结该设备上的文件系统。
+更多细节请见 \fBdmsetup\fP(8) 手册页。
+.sp
+\fImountpoint\fP 参数是挂载该文件系统的目录路径名。
+该文件系统必须处于已挂载状态才能被冻结（参见 \fBmount\fP(8)）。
+.sp
+注意，如果文件系统以传统的 atime 行为挂载，
+访问时间的更新也会被挂起
+（挂载选项 \fBstrictatime\fP，更多细节参见 \fBmount\fP(8)）。
+.SH "选项"
+.sp
+\fB\-f\fP, \fB\-\-freeze\fP
+.RS 4
+该选项请求冻结指定的文件系统，使其不再被修改。
+选中它时，文件系统中所有正在进行的事务都允许完成，
+新的 \fBwrite\fP(2) 系统调用被阻止，其他修改文件系统的调用也被阻止，
+所有脏数据、元数据和日志信息都被写入磁盘。
+任何试图写入已冻结文件系统的进程都会阻塞，
+等待该文件系统被解冻。
+.sp
+注意，即使在冻结之后，磁盘上的文件系统仍可能包含
+那些尚在卸载过程中的文件的信息。
+这些文件要等到文件系统被解冻或快照被完整干净地挂载之后才会真正删除。
+.RE
+.sp
+\fB\-u\fP, \fB\-\-unfreeze\fP
+.RS 4
+该选项用于解冻文件系统并允许操作继续。
+此前被冻结阻塞的任何文件系统修改都会被解除阻塞并允许完成。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "文件系统支持"
+.sp
+只有文件系统支持冻结时该命令才能工作。
+支持冻结的文件系统包括（2016\-12\-18）：\fBbtrfs\fP、\fBext2/3/4\fP、\fBf2fs\fP、
+\fBjfs\fP、\fBnilfs2\fP、\fBreiserfs\fP 和 \fBxfs\fP。
+这份列表可能不完整，因为还会有更多文件系统获得支持。
+如果不确定，最简单的确认办法是创建一个小的 loopback 挂载并测试冻结它。
+.SH "注意事项"
+.sp
+本手册页基于 \fBxfs_freeze\fP(8)。
+.SH "作者"
+.sp
+由 Hajime Taira 编写。
+.SH "参见"
+.sp
+\fBmount\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "."
+.SH "获取方式"
+.sp
+\fBfsfreeze\fP 命令属于 util\-linux 软件包，
+可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
+下载。
