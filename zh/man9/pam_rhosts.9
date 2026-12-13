@@ -1,0 +1,164 @@
+.ll 140
+.TH "PAM_RHOSTS" "9" "08/26/2026" "Linux\-PAM" "Linux\-PAM 手册"
+'\" t
+.\"     Title: pam_rhosts
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets v1.79.2 <http://docbook.sf.net/>
+.\"      Date: 08/26/2026
+.\"    Manual: Linux-PAM Manual
+.\"    Source: Linux-PAM
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_rhosts \- rhosts PAM 模块
+.SH "概述"
+.HP \w'\fBpam_rhosts\&.so\fR\ 'u
+\fBpam_rhosts\&.so\fR
+.SH "描述"
+.PP
+本模块为服务执行标准的网络认证，
+这与传统的
+\fBrlogin\fR
+和
+\fBrsh\fR
+等程序的做法相同。
+.PP
+本模块的认证机制
+基于两个文件的内容：
+/etc/hosts\&.equiv
+（或
+~/\&.rhosts）。
+首先，
+前一个文件中列出的主机
+被视为与 localhost 等同。
+其次，
+后一个文件的用户私有副本
+用于把
+"\fIremote\-host remote\-user\fR"
+配对映射到该用户
+在当前主机上的账户。
+如果用户的主机
+出现在
+/etc/hosts\&.equiv
+中，
+且其远程账户
+与本地账户相同，
+或者其远程账户
+在其个人配置文件中
+有相应的条目，
+则允许该用户访问。
+.PP
+本模块对远程用户进行认证，
+该用户由
+\fIPAM_RUSER\fR
+项内部指定，
+并从远程主机发起连接，
+该主机由
+\fBPAM_RHOST\fR
+项内部指定。
+因此，
+为使应用程序与此认证模块兼容，
+必须在调用
+\fBpam_authenticate()\fR
+之前设置这些项。
+本模块本身无法
+通过探测网络连接
+来获取此类信息。
+.SH "选项"
+.PP
+debug
+.RS 4
+打印调试信息。
+.RE
+.PP
+silent
+.RS 4
+不打印提示性消息。
+.RE
+.PP
+superuser=account
+.RS 4
+将
+\fIaccount\fR
+作为 root 处理。
+.RE
+.SH "提供的模块类型"
+.PP
+仅提供
+\fBauth\fR
+模块类型。
+.SH "返回值"
+.PP
+PAM_AUTH_ERR
+.RS 4
+无法确定远程主机、
+远程用户名或本地用户名，
+或者访问被
+\&.rhosts
+文件拒绝。
+.RE
+.PP
+PAM_USER_UNKNOWN
+.RS 4
+系统不认识该用户。
+.RE
+.SH "示例"
+.PP
+若要通过
+/etc/hosts\&.equiv
+或
+\&.rhosts
+授予远程用户
+使用
+\fBrsh\fR
+的权限，
+请在
+/etc/pam\&.d/rsh
+中添加以下几行：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#%PAM\-1\&.0
+#
+auth     required       pam_rhosts\&.so
+auth     required       pam_nologin\&.so
+auth     required       pam_env\&.so
+auth     required       pam_unix\&.so
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "相关命令"
+.PP
+\fBrootok\fR(3),
+\fBhosts.equiv\fR(5),
+\fBrhosts\fR(5),
+\fBpam.conf\fR(5),
+\fBpam.d\fR(5),
+\fBpam\fR(7)
+.SH "作者"
+.PP
+pam_rhosts 由 Thorsten Kukuk <kukuk@thkukuk\&.de> 编写
