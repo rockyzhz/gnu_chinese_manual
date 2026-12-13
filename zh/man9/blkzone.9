@@ -1,0 +1,274 @@
+.ll 140
+.TH "BLKZONE" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理"
+'\" t
+.\"     Title: blkzone
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+blkzone \- 在设备上运行区域命令
+.SH "概述"
+.sp
+\fBblkzone\fP \fIcommand\fP [options] \fIdevice\fP
+.SH "描述"
+.sp
+\fBblkzone\fP 用于在支持 Zoned Block Commands (ZBC) 或
+Zoned\-device ATA Commands (ZAC) 的设备上运行 zone 命令。
+要操作的区域可以使用 offset、count 和 length 选项来指定。
+.sp
+\fIdevice\fP 参数是块设备的路径名。
+.SH "命令"
+.SS "report"
+.sp
+\fBblkzone report\fP 命令用于报告设备的区域信息。
+.sp
+默认情况下，该命令将报告从块设备起始处开始的所有区域。
+可以使用选项来改变这一行为，即改变起始区域或报告的大小，
+详见下文。
+.sp
+报告输出：
+.TS
+allbox tab(:);
+lt lt.
+T{
+.sp
+start
+T}:T{
+.sp
+区域起始扇区
+T}
+T{
+.sp
+len
+T}:T{
+.sp
+区域长度（扇区数）
+T}
+T{
+.sp
+cap
+T}:T{
+.sp
+区域容量（扇区数）
+T}
+T{
+.sp
+wptr
+T}:T{
+.sp
+区域写指针位置
+T}
+T{
+.sp
+reset
+T}:T{
+.sp
+建议重置写指针
+T}
+T{
+.sp
+non\-seq
+T}:T{
+.sp
+非顺序写资源有效
+T}
+T{
+.sp
+cond
+T}:T{
+.sp
+区域状态
+T}
+T{
+.sp
+type
+T}:T{
+.sp
+区域类型
+T}
+.TE
+.sp
+.sp
+区域状态：
+.TS
+allbox tab(:);
+lt lt.
+T{
+.sp
+cl
+T}:T{
+.sp
+已关闭
+T}
+T{
+.sp
+nw
+T}:T{
+.sp
+非写指针
+T}
+T{
+.sp
+em
+T}:T{
+.sp
+空
+T}
+T{
+.sp
+fu
+T}:T{
+.sp
+已满
+T}
+T{
+.sp
+oe
+T}:T{
+.sp
+显式打开
+T}
+T{
+.sp
+oi
+T}:T{
+.sp
+隐式打开
+T}
+T{
+.sp
+ol
+T}:T{
+.sp
+离线
+T}
+T{
+.sp
+ro
+T}:T{
+.sp
+只读
+T}
+T{
+.sp
+x?
+T}:T{
+.sp
+保留状态（不应报告）
+T}
+.TE
+.sp
+.SS "capacity"
+.sp
+\fBblkzone capacity\fP 命令用于报告设备的容量信息。
+.sp
+默认情况下，该命令将报告设备上所有区域容量之和，以扇区数计。
+可以使用选项来改变这一行为，即改变起始区域或报告的大小，
+详见下文。
+.SS "reset"
+.sp
+\fBblkzone reset\fP 命令用于重置一个或多个区域。
+与 \fBsg_reset_wp\fP(8) 不同，该命令工作在块层上，
+可以重置一段范围的区域。
+.SS "open"
+.sp
+\fBblkzone open\fP 命令用于显式打开一个或多个区域。
+与 \fBsg_zone\fP(8) 的 open 操作不同，该命令工作在块层上，
+可以打开一段范围的区域。
+.SS "close"
+.sp
+\fBblkzone close\fP 命令用于关闭一个或多个区域。
+与 \fBsg_zone\fP(8) 的 close 操作不同，该命令工作在块层上，
+可以关闭一段范围的区域。
+.SS "finish"
+.sp
+\fBblkzone finish\fP 命令用于完成（转换到已满状态）一个或多个区域。
+与 \fBsg_zone\fP(8) 的 finish 操作不同，该命令工作在块层上，
+可以完成一段范围的区域。
+.sp
+默认情况下，\fBreset\fP、\fBopen\fP、\fBclose\fP 和
+\fBfinish\fP 命令从设备扇区 0 处的区域开始操作，并作用于所有区域。
+可以使用选项来改变这一行为，详见下文。
+.SH "选项"
+.sp
+\fIoffset\fP 和 \fIlength\fP 选项参数之后可以带乘性后缀 KiB (=1024)、
+MiB (=1024*1024)，依此类推至 GiB、TiB、PiB、EiB、ZiB 和 YiB
+（"iB" 可以省略，例如 "K" 与 "KiB" 含义相同），也可以带后缀 KB (=1000)、
+MB (=1000*1000)，依此类推至 GB、TB、PB、EB、ZB 和 YB。
+此外，可以使用 0x 前缀，以十六进制指定 \fIoffset\fP 和 \fIlength\fP。
+.sp
+\fB\-o\fP, \fB\-\-offset\fP \fIsector\fP
+.RS 4
+以扇区偏移量指定的起始区域。所提供的偏移量以扇区为单位（512 字节），
+应当与某个区域的起点相符。默认值为零。
+.RE
+.sp
+\fB\-l\fP, \fB\-\-length\fP \fIsectors\fP
+.RS 4
+命令所能操作的扇区最大数目。默认值为 \fIoffset\fP 之后剩余的扇区数。
+该选项不能与 \fB\-\-count\fP 选项一起使用。
+.RE
+.sp
+\fB\-c\fP, \fB\-\-count\fP \fIcount\fP
+.RS 4
+命令所能操作的区域最大数目。默认值为从 \fIoffset\fP 开始的区域数目。
+该选项不能与 \fB\-\-length\fP 选项一起使用。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-force\fP
+.RS 4
+强制在系统正在使用的块设备上更改区域状态。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+显示报告中返回的区域数目，或者被重置的扇区范围。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "作者"
+.sp
+.MTO "shaun\(attancheff.com" "Shaun Tancheff" ","
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "相关命令"
+.sp
+\fBsg_rep_zones\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "问题追踪器" "。"
+.SH "获取方式"
+.sp
+\fBblkzone\fP 命令属于 util\-linux 软件包，可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux 内核归档" "。"
