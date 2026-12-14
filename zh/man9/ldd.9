@@ -1,0 +1,149 @@
+.ll 140
+.\" Copyright 1995-2000, David Engel <david@ods.com>
+.\" Copyright 1995, Rickard E. Faith <faith@cs.unc.edu>
+.\" Copyright 2000, Ben Collins <bcollins@debian.org>
+.\" Copyright 2000, Jakub Jelinek <jakub@redhat.com>
+.\" Copyright 2012-2016, Michael Kerrisk <mtk.manpages@gmail.com>
+.\" Copyright, the authors of the Linux man-pages project
+.\"
+.\" SPDX-License-Identifier: GPL-1.0-or-later
+.\"
+.TH ldd 9 2026-02-08 "Linux man-pages 6.17" "用户命令"
+.SH "名称"
+ldd \- 打印共享对象的依赖关系
+.SH "概述"
+.SY ldd
+.RI [ 选项 \~.\|.\|.\&]
+.IR 文件 \~.\|.\|.
+.YS
+.SH "描述"
+\fBldd\fR
+打印命令行上指定的每个程序或共享对象所需的共享对象（共享库）。
+其用法及输出示例如下：
+.P
+.in +4n
+.EX
+.RB $ " ldd /bin/ls" ;
+    linux\-vdso.so.1 (0x00007ffcc3563000)
+    libselinux.so.1 => /lib64/libselinux.so.1 (0x00007f87e5459000)
+    libcap.so.2 => /lib64/libcap.so.2 (0x00007f87e5254000)
+    libc.so.6 => /lib64/libc.so.6 (0x00007f87e4e92000)
+    libpcre.so.1 => /lib64/libpcre.so.1 (0x00007f87e4c22000)
+    libdl.so.2 => /lib64/libdl.so.2 (0x00007f87e4a1e000)
+    /lib64/ld\-linux\-x86\-64.so.2 (0x00005574bf12e000)
+    libattr.so.1 => /lib64/libattr.so.1 (0x00007f87e4817000)
+    libpthread.so.0 => /lib64/libpthread.so.0 (0x00007f87e45fa000)
+.EE
+.in
+.P
+在通常情况下，
+\fBldd\fR
+会调用标准动态链接器（见
+.BR ld.so (8)），
+并把
+.B LD_TRACE_LOADED_OBJECTS
+环境变量设为 1。
+这会使动态链接器检查程序的动态依赖关系，
+按照
+.BR ld.so (8)
+所描述的规则找出并加载满足这些依赖的对象。
+对于每一项依赖，
+\fBldd\fR
+会显示匹配对象的位置以及它被加载到的（十六进制）地址。
+（\fIlinux\-vdso\fR 与
+\fIld\-linux\fR
+这两个共享依赖比较特殊，
+见
+.BR vdso (7)
+与
+.BR ld.so (8)。）
+.SS "安全"
+请注意在某些情况下
+（例如程序指定了
+.IR ld\-linux.so
+以外的 ELF 解释器时），
+某些版本的
+\fBldd\fR
+会尝试通过直接执行该程序来获取依赖信息，
+这可能导致执行该程序的 ELF 解释器里定义的任何代码，
+甚至可能执行该程序本身。
+.\" 以下说明在原文中被注释掉，保留为中文注释：
+.\" glibc 主线版的 ldd 允许出现这种情况（例如 glibc 2.15 中的
+.\"      try_trace "$file"
+.\" 一行），但许多发行版的 ldd 似乎已从脚本中删除了这条代码路径。
+.\" 详情参见 http://www.catonmat.net/blog/ldd-arbitrary-code-execution/
+（在 glibc 2.27 之前，
+glibc 提交 eedca9772e99c72ab4c3c34e43cc764250aa3e3c
+中的上游
+\fBldd\fR
+实现就是这样做的，
+不过大多数发行版提供的修改版本并不如此。）
+.P
+因此，你
+.I 绝不
+应该在不可信的可执行文件上使用
+\fBldd\fR，
+因为这可能导致执行任意代码。
+处理不可信的可执行文件时，
+更安全的替代办法是：
+.P
+.in +4n
+.EX
+.RB $ " objdump \-p /path/to/program | grep NEEDED" ;
+.EE
+.in
+.P
+但请注意，该替代办法只显示可执行文件的直接依赖，
+而
+\fBldd\fR
+显示的是可执行文件的整棵依赖树。
+.SH "选项"
+.TP
+.B \-\-version
+打印
+.BR ldd .
+的版本号。
+.TP
+.B \-\-verbose
+.TQ
+.B \-v
+打印全部信息，例如符号版本信息。
+.TP
+.B \-\-unused
+.TQ
+.B \-u
+打印未被使用的直接依赖。
+（自 glibc 2.3.4 起提供。）
+.TP
+.B \-\-data\-relocs
+.TQ
+.B \-d
+执行重定位并报告缺失的对象（仅 ELF）。
+.TP
+.B \-\-function\-relocs
+.TQ
+.B \-r
+对数据对象和函数都执行重定位，
+并报告缺失的对象或函数（仅 ELF）。
+.TP
+.B \-\-help
+显示用法信息。
+.SH "缺陷"
+\fBldd\fR
+不能用于 a.out 共享库。
+.P
+\fBldd\fR
+对某些极老的 a.out 程序不起作用，
+这些程序是在编译器发行版加入
+\fBldd\fR
+支持之前构建的。
+如果在这样的程序上使用
+\fBldd\fR，
+该程序将尝试以
+.I argc
+= 0 运行，结果将不可预测。
+.SH "相关命令"
+.BR pldd (1)、
+.BR sprof (1)、
+.BR ld.so (8)、
+.BR ldconfig (8)
