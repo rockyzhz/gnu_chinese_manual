@@ -1,0 +1,806 @@
+.\" 本文件是 Debian adduser 软件包 adduser(8) 手册页的中文翻译。
+.\" 译文仅供参考，以英文原文为准。
+.\" 原文版权声明如下（保留英文原文）：
+.\""
+.\" Copyright: 1994 Ian A. Murdock <imurdock@debian.org>
+.\"            1995 Ted Hajek <tedhajek@boombox.micro.umn.edu>
+.\"            1997-1999 Guy Maor
+.\"            2000-2003 Roland Bauerschmidt <rb@debian.org>
+.\"            2004-2025 Marc Haber <mh+debian-packages@zugschlus.de>
+.\"            2005-2009 Jörg Hoh <joerg@joerghoh.de>
+.\"            2006-2011 Stephen Gran <sgran@debian.org>
+.\"            2011 Justin B Rye <jbr@edlug.org.uk>
+.\"            2016 Afif Elghraoui <afif@debian.org>
+.\"            2016 Helge Kreutzmann <debian@helgefjell.de>
+.\"            2021-2022 Jason Franklin <jason@oneway.dev>
+.\"            2022 Matt Barry <matt@hazelmollusk.org>
+.\"
+.\" This is free software; see the GNU General Public License version
+.\" 2 or later for copying conditions.  There is NO warranty.
+.ll 140
+.TH "ADDUSER" "9" "" "Debian GNU/Linux" "系统管理命令"
+.SH "名称"
+adduser, addgroup - 添加或管理用户和组
+.SH "概要"
+\fBadduser\fP \fIuser\fP
+.br
+\fBadduser\fP \fB\-\-system\fP \fIuser\fP
+.br
+\fBadduser\fP \fB\-\-group\fP \fIgroup\fP
+.br
+\fBaddgroup\fP \fIgroup\fP
+.br
+\fBaddgroup\fP \fB\-\-system\fP \fIgroup\fP
+.br
+\fBadduser\fP \fIuser\fP \fIgroup\fP
+.br
+\fBadduser\fP \fB\-\-help\fP
+.br
+\fBadduser\fP \fB\-\-version\fP
+.SH "描述"
+\fBadduser\fP 和 \fBaddgroup\fP 按照命令行选项以及 \fI/etc/adduser.conf\fP 中的配置信息，
+.br
+向系统中添加用户和组。
+.br
+与 \fBuseradd\fP、\fBgroupadd\fP 和 \fBusermod\fP 这些程序相比，
+.br
+\fBadduser\fP、\fBaddgroup\fP 更接近发行版中立，
+.br
+是 Debian 专门定制的前端。
+.br
+.br
+默认情况下，\fBadduser\fP 和 \fBaddgroup\fP 会选择符合 Debian 政策
+.br
+.br
+规定的 UID 和 GID 值、创建带有骨架配置的主目录、运行自定义脚本，
+.br
+并具备其他功能。
+.br
+.br
+.PP
+\fBadduser\fP 和 \fBaddgroup\fP 的定位是策略层，
+.br
+让软件包维护者和本地管理员能够按 Debian 期望的方式创建本地系统账户，
+.br
+并免除他们去适配可能不断变化的 Debian 政策规定这一负担。
+.br
+\fBadduser \-\-system\fP 尤其注意做到：在软件包维护者脚本中只需一次调用，
+.br
+不必再套条件判断、压制错误或添加其他辅助代码。
+.br
+.PP
+\fBadduser\fP 遵循 Debian 政策第 9.2.2 章中记载的
+.br
+「动态分配的系统用户与组」和「动态分配的用户账户」之间的区分。
+.br
+.PP
+全部选项的完整列表与说明见「选项」一节。
+.br
+.PP
+\fBadduser\fP 和 \fBaddgroup\fP 可按以下五种模式之一运行：
+.br
+.SS "添加普通（非系统）用户"
+以下命令只带一个非选项参数，且不含 \fB\-\-system\fP 或 \fB\-\-group\fP 选项时，
+\fBadduser\fP 会添加一个普通用户，
+.br
+即在 Debian 政策意义上的动态分配的用户账户。
+.br
+在 \fBadduser\fP 中通常称其为非系统用户。
+.br
+.PP
+\fBadduser\fP 会从配置文件中 \fBFIRST_UID\fP 和 \fBLAST_UID\fP 指定的范围内
+.br
+选择第一个可用的 UID。
+.br
+该范围可以用 \fB\-\-firstuid\fP 和 \fB\-\-lastuid\fP 选项覆盖。
+.br
+最后，UID 也可以用 \fB\-\-uid\fP 选项完全手工指定。
+.br
+.PP
+默认情况下，每个用户都会得到一个同名的对应组。
+.br
+这种做法通常称为用户组（usergroups），
+.br
+它便于维护组可写的目录：只需把相关用户加入该新组、
+.br
+在目录上设置组 ID 位（set-group-ID），
+.br
+并确保所有用户都使用 002 的 umask 即可。
+.br
+.PP
+对于用户组，\fBadduser\fP 会从配置文件中 \fBFIRST_GID\fP 和 \fBLAST_GID\fP 指定的范围内
+.br
+选择第一个可用的 GID。
+.br
+该范围可以用 \fB\-\-firstgid\fP 和 \fB\-\-lastgid\fP 选项覆盖。
+.br
+最后，GID 也可以用 \fB\-\-gid\fP 选项完全手工指定。
+.br
+.PP
+\fBUSERS_GID\fP、\fBUSERS_GROUP\fP 和 \fBUSERGROUPS\fP 之间的相互作用
+.br
+在 \fBadduser.conf\fP(5) 中有详细说明。
+.br
+.PP
+新用户的主组也可以在命令行上覆盖：用 \fB\-\-gid\fP 按组 ID 指定，
+.br
+或用 \fB\-\-ingroup\fP 按组名指定。
+.br
+此外，只要在配置文件中把 \fBADD_EXTRA_GROUPS\fP 设为 1，
+.br
+或在命令行上传入 \fB\-\-add\-extra\-groups\fP，就可以把用户加入
+.br
+由 \fBEXTRA_GROUPS\fP 定义的一个或多个附加组。
+.br
+.PP
+如果这些功能没有被禁用、也没有被命令行选项覆盖，
+.br
+\fBadduser\fP 会把 \fI/etc/skel\fP 中的文件复制到主目录，
+.br
+并提示输入备注字段和口令。
+.br
+.PP
+UID、备注、主目录和 shell 也可能已经由
+.br
+\fBUID_POOL\fP 和 \fBGID_POOL\fP 选项预先确定，
+详见 \fBadduser.conf\fP(5)。
+.br
+.PP
+若想为新用户建立加密的主目录，请加上 \fB\-\-encrypt\-home\fP 选项。
+.br
+更多信息请参阅 \fBecryptfs\-setup\-private\fP(1) 的 \-b 选项。
+.br
+.SS "添加系统用户"
+以下命令只带一个非选项参数，并带 \fB\-\-system\fP 选项时，
+.br
+\fBadduser\fP 会添加一个动态分配的系统用户，
+.br
+在 \fBadduser\fP 软件包的语境中常简称为系统用户。
+.br
+.PP
+\fBadduser\fP 会从配置文件中 \fBFIRST_SYSTEM_UID\fP 和 \fBLAST_SYSTEM_UID\fP 指定的范围内
+.br
+选择第一个可用的 UID。
+.br
+这可以用 \fB\-\-uid\fP 选项覆盖。
+.br
+.PP
+默认情况下，系统用户的主组被指定为 \fBnogroup\fP。
+.br
+若要把一个已存在的组指定为主组，请使用 \fB\-\-gid\fP 或 \fB\-\-ingroup\fP 选项。
+.br
+如果给出了 \fB\-\-group\fP 选项、而同名组尚不存在，则会以相同的 ID 创建该组。
+.br
+.PP
+如果没有指定主目录，新系统用户的默认主目录是 \fI\%/nonexistent\fP。
+.br
+该目录在任何 Debian 系统上都不应存在，\fBadduser\fP 也绝不会自动创建它。
+.br
+.PP
+如果用 \fB\-\-home\fP 选项指定了主目录、而该目录已经存在
+.br
+（例如软件包在该目录中自带了一些文件），
+.br
+\fBadduser\fP 会静默地不把该目录的所有者改为新建用户。
+.br
+改变所有者可能推翻本地管理员的决定，
+.br
+而把这一情况报告出来又会破坏 \fBadduser\fP 在软件包安装期间的静默特性。
+.br
+如果在软件包的维护者脚本中使用了 \fBadduser \-\-home\fP，
+.br
+可以在调用 \fBadduser\fP 之后对主目录显式执行一次递归的 \fBchown\fP。
+.br
+.PP
+除非用 \fB\-\-shell\fP 选项显式指定 shell，新系统用户的 shell 会被设为\c
+.br
+\fI/usr/sbin/nologin\fP。
+.br
+\fBadduser \-\-system\fP 不会为新账户设置口令，也不会复制骨架配置文件。
+.br
+.PP
+其他选项的行为与创建普通用户时相同。
+.br
+\fBUID_POOL\fP 和 \fBGID_POOL\fP 所引用的文件同样会生效。
+.br
+.SS "添加组"
+如果调用 \fBadduser\fP 时给出 \fB\-\-group\fP 选项而不带 \fB\-\-system\fP 选项，
+.br
+或者相应地调用 \fBaddgroup\fP，就会添加一个用户组。
+.br
+.PP
+如果调用 \fBadduser \-\-group\fP 或 \fBaddgroup\fP 时带上 \fB\-\-system\fP 选项，
+.br
+就会创建一个动态分配的系统组，
+.br
+在 \fBadduser\fP 软件包的语境中常简称为系统组。
+.br
+.PP
+GID 会从配置文件中为 GID 指定的相应范围内选择
+.br
+（\fBFIRST_GID\fP、\fBLAST_GID\fP、\fBFIRST_SYSTEM_GID\fP、\fBLAST_SYSTEM_GID\fP）
+。
+.br
+若要覆盖这一机制，可以用 \fB\-\-gid\fP 选项直接给出 GID。
+.br
+.PP
+对于非系统组，配置文件中指定的范围可以用
+.br
+\fB\-\-firstgid\fP 和 \fB\-\-lastgid\fP 选项覆盖。
+.br
+.PP
+新建的组不包含任何成员。
+.br
+.PP
+.SS "把已有用户加入已有组"
+以下命令带两个非选项参数时，\fBadduser\fP 会把一个已有用户加入一个已有的组。
+.br
+.SH "选项"
+\fBadduser\fP 的不同模式允许不同的选项。
+.br
+如果某个选项没有列出适用模式，则它在所有模式下都被接受。
+.br
+.PP
+出于历史原因，某些选项可能存在短版本写法。
+.br
+这些写法会继续被支持，但已从文档中移除。
+.br
+建议用户改用选项的长版本写法。
+.br
+.TP
+.B \-\-add\-extra\-groups
+把新用户加入配置文件 \fBEXTRA_GROUPS\fP 设置所定义的附加组。
+.br
+旧写法 \fB\-\-add_extra_groups\fP 已废弃，
+.br
+只在 Debian bookworm 中仍受支持。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP。
+.br
+.TP
+.B \-\-allow\-all\-names
+允许任何被底层 \fBuseradd\fP(8) 支持的用户名和组名。
+.br
+见下文「有效的名称」。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP、
+.br
+\fBaddgroup\fP、\fBaddgroup \-\-system\fP。
+.br
+.TP
+.B \-\-allow\-bad\-names
+禁用对名称的 \fBNAME_REGEX\fP 和 \fBSYS_NAME_REGEX\fP 检查。
+.br
+此时只对名称的有效性做较宽松的检查。
+.br
+见下文「有效的名称」。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP、
+.br
+\fBaddgroup\fP、\fBaddgroup \-\-system\fP。
+.br
+.TP
+.BI \-\-comment " comment"
+为所生成的新条目设置备注字段。
+.br
+如果给出了该选项，\fBadduser\fP 就不会再询问该信息。
+.br
+该字段也被称为 GECOS 字段，
+.br
+其中包含供 \fBfinger\fR(1) 命令使用的信息。
+.br
+该字段过去由 \fB\-\-gecos\fR 选项设置，
+.br
+该选项已废弃，将在 Debian bookworm 之后被移除。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP。
+.br
+.TP
+.BI \-\-conf " file"
+使用 \fIfile\fP 代替 \fI/etc/adduser.conf\fP。
+.br
+可以给出多个 \fB\-\-conf\fR 选项。
+.br
+.TP
+.B \-\-debug
+等价于
+.br
+.B \-\-stdoutmsglevel=debug。
+.br
+已废弃。
+.br
+.TP
+.B \-\-disabled\-login
+.br
+.TQ
+.B \-\-disabled\-password
+不运行 \fBpasswd\fP(1) 来设置口令。
+.br
+但在大多数情况下仍然可以登录
+.br
+（例如使用 SSH 密钥或通过 PAM），
+.br
+其原因超出了 \fBadduser\fP 的职责范围。
+.br
+\fB\-\-disabled\-login\fP 还会把 shell 设为 \fI/usr/sbin/nologin\fP。
+.br
+适用模式：\fBadduser\fP。
+.br
+.TP
+.BI \-\-firstuid " ID"
+.br
+.TQ
+.BI \-\-lastuid " ID"
+.br
+.TQ
+.BI \-\-firstgid " ID"
+.br
+.TQ
+.BI \-\-lastgid " ID"
+覆盖选择 UID 所用范围中的第一个 UID、最后一个 UID、
+.br
+第一个 GID 和最后一个 GID
+.br
+（即配置文件中的 \fBFIRST_UID\fP、\fBLAST_UID\fP、\fBFIRST_GID\fP 和 \fBLAST_GID\fP，
+.br
+以及 \fBFIRST_SYSTEM_UID\fP、\fBLAST_SYSTEM_UID\fP、
+.br
+\fBFIRST_SYSTEM_GID\fP 和 \fBLAST_SYSTEM_GID\fP）。
+.br
+如果组是作为用户组创建的，\fB\-\-firstgid\fP 和 \fB\-\-lastgid\fP 会被忽略，
+.br
+该组会得到与用户相同的 ID。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP；
+.br
+对 \fB\-\-firstgid\fP 和 \fB\-\-lastgid\fP 而言也适用于 \fBaddgroup\fP。
+.br
+.TP
+.B \-\-force\-badname
+.br
+.TQ
+.B \-\-allow\-badname
+这些是 \fB\-\-allow\-bad\-names\fR 的废弃写法。
+.br
+它们将在 Debian 13 的发布周期内被移除。
+.br
+.TP
+.B \-\-extrausers
+改用 extra users 数据库。
+.br
+.TP
+.BI \-\-gid " GID "
+创建组时，该选项把新组的组 ID 号设为 \fIGID\fP。
+.br
+创建用户时，该选项把新用户的主组 ID 号设为 \fIGID\fP。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP、
+.br
+\fBaddgroup\fP、\fBaddgroup \-\-system\fP。
+.br
+.TP
+.B \-\-group
+在 \fBadduser \-\-system\fP 中使用该选项，表示新用户应得到一个同名的组作为主组。
+.br
+如果该同名组尚不存在，则会创建它。
+.br
+如果未与 \fB\-\-system\fP 一起使用，则会用给定的名字创建一个组。
+.br
+后者是程序以 \fBaddgroup\fP 名字被调用时的默认行为。
+.br
+适用模式：\fBadduser \-\-system\fP、
+.br
+\fBaddgroup\fP、\fBaddgroup \-\-system\fP。
+.br
+.TP
+.B \-\-help
+显示简要说明。
+.br
+.TP
+.BI \-\-home " dir"
+把 \fIdir\fP 用作该用户的主目录，
+.br
+而不用配置文件中指定的默认值
+.br
+（若使用 \fBadduser \-\-system\fP，则为 \fI/nonexistent\fP）。
+.br
+如果该目录不存在，则创建它。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP。
+.br
+.TP
+.BI \-\-ingroup " GROUP"
+创建用户时，该选项把新用户的主组 ID 号设为指定组的 GID。
+.br
+与 \fB\-\-gid\fP 选项不同，这里用组名而不是数字 ID 来指定组。
+.br
+该组必须已经存在。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP。
+.br
+.TP
+.BI \-\-lastuid " ID"
+.br
+.TQ
+.BI \-\-lastgid " ID"
+覆盖最后一个 UID / 最后一个 GID。
+.br
+参见 \fB\-\-firstuid\fP。
+.br
+.TP
+.B \-\-no\-create\-home
+不为新用户创建主目录。
+.br
+注意：新用户主目录的路径名仍会被写入 \fI\%/etc/passwd\fP 文件中相应的字段。
+.br
+使用该选项并不意味着该字段应当为空。
+.br
+它的意思是告诉 \fB\%adduser\fP：新用户的主目录将由其他机制负责初始化。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP。
+.br
+.TP
+.B \-\-quiet
+等价于
+.br
+.B \-\-stdoutmsglevel=warn。
+.br
+已废弃。
+.br
+.TP
+.BI \-\-shell " shell"
+把 \fIshell\fP 用作该用户的登录 shell，
+.br
+而不用配置文件中指定的默认值
+.br
+（若使用 \fBadduser \-\-system\fP，则为 \fI/usr/sbin/nologin\fP）
+。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP。
+.br
+.TP
+.B \-\-system
+通常，\fBadduser\fP 创建的是 Debian 政策第 9.2.2 章所定义的
+.br
+动态分配的用户账户和组。
+使用该选项后，\fBadduser\fP 会创建动态分配的系统用户和组，
+.br
+并相应地切换模式。
+.br
+适用模式：\fBadduser\fP、\fBaddgroup\fP。
+.br
+.TP
+.BI \-\-uid  " ID"
+强制把新用户的用户 ID 设为给定的数字。
+.br
+如果该用户 ID 已被占用，\fBadduser\fP 会失败。
+.br
+适用模式：\fBadduser\fP、\fBadduser \-\-system\fP。
+.br
+.TP
+.B \-\-verbose
+等价于
+.br
+.B \-\-stdoutmsglevel=info。
+.br
+已废弃。
+.br
+.TP
+.BI \-\-stdoutmsglevel  " prio"
+.br
+.TQ
+.BI \-\-stderrmsglevel  " prio"
+.br
+.TQ
+.BI \-\-logmsglevel  " prio"
+取值为 trace、debug、info、warn、err 和 fatal。
+.br
+取值为 \fItrace\fP、\fIdebug\fP、\fIinfo\fP、\fIwarn\fP、\fIerr\fP 和 \fIfatal\fP。
+.br
+优先级等于或高于此处设定值的消息会被输出到相应的介质。
+.br
+输出到标准错误的消息不会再在标准输出上重复一次。
+.br
+这样本地管理员就能分别控制 \fBadduser\fP 在控制台和日志中的啰嗦程度，
+.br
+stdoutmsglevel、stderrmsglevel 和 logmsglevel 的默认值分别是 warn、warn 和 info。
+.br
+stdoutmsglevel、stderrmsglevel 和 logmsglevel 的默认值分别是 warn、warn 和 info。
+.br
+.TP
+.BR \-v " , " \-\-version
+显示版本与版权信息。
+.br
+.SH "有效的名称"
+历史上，\fBadduser\fP(8) 和 \fBaddgroup\fP(8) 要求名称符合 IEEE Std 1003.1-2001，
+.br
+该标准只允许组名和用户名中出现以下字符：
+.br
+字母、数字、下划线、句点、at 符号（@）和连字符。
+.br
+名称不得以连字符或 @ 开头。
+.br
+用户名末尾允许出现 "$" 符号，以便支持典型的 Samba 机器账户。
+.br
+.PP
+\fBNAME_REGEX\fP 和 \fBSYS_NAME_REGEX\fP 的默认设置
+.br
+允许用户名包含字母和数字，外加连字符（\-）和下划线（_）；
+.br
+名称必须以字母开头（系统用户则可以用下划线开头）。
+.br
+.PP
+限制最宽松的策略可通过 \fB\-\-allow-all-names\fP 选项获得，
+.br
+它只做与 \fBuseradd\fP(8) 相同的检查。
+.br
+请注意，在 Debian 13 中 useradd 的检查已经变得严格了不少。
+.br
+.PP
+改变默认行为可以用来创建令人困惑或误导性的名称；请谨慎使用。
+.br
+.SH "日志记录"
+\fBadduser\fP 采用详尽且可配置的日志机制，
+.br
+以便把输出详细程度调整到系统管理员需要的水准。
+.br
+.PP
+\fBadduser\fR 打印的每条消息都有一个由作者指定的优先级值。
+.br
+该优先级不能在运行时修改。
+.br
+可用的优先级值为
+.br
+\fBcrit\fR、\fBerror\fR、\fBwarning\fR、\fBinfo\fR、\fBdebug\fR 和 \fBtrace\fR。
+.br
+.br
+.PP
+如果发现某条消息的优先级不正确，请提交缺陷报告。
+.br
+.PP
+每当生成一条消息，程序都会决定把它打印到标准输出、标准错误还是 syslog。
+.br
+这主要由配置项 \fBSTDOUTMSGLEVEL\fR、\fBSTDERRMSGLEVEL\fR 和 \fBLOGMSGLEVEL\fR
+.br
+各自独立控制。
+.br
+出于测试目的，这些设置可以在命令行上覆盖。
+.br
+.PP
+只有优先级等于或高于相应消息级别的消息才会被记录到相应的输出介质。
+.br
+已经写入标准错误的消息不会再被写到标准输出一次。
+.br
+.SH "退出值"
+.TP
+.B 0
+成功：用户或组已按要求存在。
+.br
+这有两种可能：该用户或组是由本次 \fBadduser\fP 调用创建的，
+.br
+或者在调用 \fBadduser\fP 之前该用户或组就已按要求存在于系统中。
+.br
+如果对一个已经存在、且属性符合或兼容所请求属性的用户调用 \fBadduser \-\-system\fP，
+.br
+它同样会返回 0。
+.TP
+.B 11
+要求 \fBadduser\fP 创建的对象已经存在。
+.TP
+.B 12
+要求 \fBadduser\fP 或 \fBdeluser\fP 操作的对象不存在。
+.TP
+.B 13
+要求 \fBadduser\fP 或 \fBdeluser\fP 操作的对象不具备完成该操作所需的属性：
+.br
+要求创建为系统用户（组）的已经存在，但它不是系统用户（组）；
+.br
+或者要求以某个 UID（GID）创建的用户（组）已经存在，但它的 UID（GID）
+不同；
+.br
+或者要求删除的系统用户（组）确实存在，但它不是系统用户（组）。
+.TP
+.B 21
+为新用户（组）显式指定的 UID（GID）已被占用。
+.TP
+.B 22
+所请求的范围内没有可用的 UID（GID）。
+.TP
+.B 23
+新用户的主组所指的 GID 对应的组不存在。
+.TP
+.B 31
+为新用户或新组选择的名称不符合选定的命名规则。
+.TP
+.B 32
+新用户的主目录必须是绝对路径。
+.TP
+.B 33
+useradd 返回退出码 19 "invalid user or group name"。
+.br
+这意味着所选的用户名或组名不符合 useradd 的限制，adduser 无法创建该用户。
+.br
+.TP
+.B 41
+要求删除的组不是空组。
+.TP
+.B 42
+要求从组中移除的用户本来就不是该组成员。
+.TP
+.B 43
+无法把用户从其主组中移除，
+.br
+或者用任何方法都没有为新用户选出主组。
+.TP
+.B 51
+检测到命令行参数个数或顺序不正确。
+.TP
+.B 52
+配置文件中设置了不兼容的选项。
+.TP
+.B 53
+检测到彼此不兼容的命令行选项。
+.TP
+.B 54
+\fBadduser\fP 和 \fBdeluser\fP 以非 root 身份被调用，因而无法工作。
+.br
+.TP
+.B 55
+\fBdeluser\fP 拒绝删除 \fIroot\fP 账户。
+.TP
+.B 56
+所请求的功能需要安装更多软件包，见 adduser 软件包的 Recommends: 和 Suggests: 字段。
+.br
+.TP
+.B 61
+\fBadduser\fP 因某种原因被中止，并尝试回滚执行期间所做的修改。
+.TP
+.B 62
+\fBadduser\fP 内部错误。
+.br
+这不应该发生。
+.br
+请尝试重现问题并提交缺陷报告。
+.TP
+.B 71
+创建和处理锁时出错。
+.TP
+.B 72
+访问配置文件时出错。
+.TP
+.B 73
+访问池文件时出错。
+.TP
+.B 74
+读取池文件出错，文件中存在语法错误。
+.TP
+.B 75
+访问辅助文件时出错。
+.TP
+.B 81
+找不到 \fBadduser\fP 或 \fBdeluser\fP 所需的可执行文件。请检查安装情况与依赖关系。
+.br
+.TP
+.B 82
+执行外部命令时返回了意外的错误。
+.TP
+.B 83
+外部命令被信号终止。
+.TP
+.B 84
+系统调用因意外的错误而终止。
+.PP
+也可能是出于许多其他尚未记录的原因，这些原因会打印到控制台。
+.br
+届时不妨提高日志级别，让 \fBadduser\fP 输出更多信息。
+.br
+.SH "安全性"
+\fBadduser\fP 需要 root 权限，并通过 \fB\-\-conf\fP 命令行选项
+.br
+支持使用不同的配置文件。
+.br
+不要用 \fBsudo\fP(8) 或类似工具，
+.br
+以限定命令行参数的方式给 \fBadduser\fP 授予部分权限。
+.br
+这种做法很容易被绕过，可能让用户创建任意账户。
+.br
+如有此需求，请考虑自己写一个包装脚本，并把执行该脚本的权限授予他人。
+.br
+.SH "相关文件"
+.TP
+.I /etc/adduser.conf
+\fBadduser\fP(8) 和 \fBaddgroup\fP(8) 的默认配置文件
+.br
+.TP
+.I /usr/local/sbin/adduser.local
+可选的本地定制附加项，参见 \fBadduser.local\fP(8)。
+.br
+.SH "说明"
+遗憾的是，「系统账户」（system account）一词在 Debian 中有双重用法。
+.br
+它既指真正的 Debian 系统上的账户，
+.br
+以此来区别于可能存在于 Debian 上某个应用程序用户数据库中的「应用账户」
+.br
+.br
+（application account）；
+按此定义，「系统账户」可能登录真实系统，拥有 UID，
+.br
+也可以拥有文件和进程。
+.br
+相反，Debian 政策第 9.2.2 章区分的是「动态分配的系统用户与组」
+.br
+和「动态分配的用户账户」，
+.br
+二者都是「系统账户」的特殊实例。
+.br
+务必注意不要把这两套术语搞混。
+.br
+由于 \fBadduser\fP 和 \fBdeluser\fP(8) 从不涉及「应用账户」，
+.br
+而且本软件包中的一切内容都与「系统账户」有关，
+.br
+所以「用户账户」和「系统账户」这两个词在本软件包的语境中其实并无歧义。
+.br
+为清晰起见，本文档在需要与「应用账户」或由目录服务管理的账户相区分时，
+.br
+使用「本地系统账户或组」这一说法。
+.br
+.PP
+自 20 世纪 90 年代以来，\fBadduser\fP 曾有过一个愿景：
+.br
+成为 Debian 中用来创建和删除普通账户与系统账户的各种目录服务的统一前端。
+.br
+该愿景已于 2022 年被放弃。
+.br
+其理由包括：小型服务器系统本来就不会对企业目录服务有写权限；
+.br
+本地安装的软件包很难与集中控制的系统账户配合管理；
+.br
+企业目录服务本就有自己的管理流程；
+.br
+以及 \fBadduser\fP 团队的人力恐怕永远不足以编写并维护对需要支持的大量目录服务的支持。
+.br
+.PP
+\fBadduser\fP 将约束自己只做管理本地系统账户的策略层，
+.br
+实际工作交给 \fBpasswd\fP 软件包中的工具完成。
+.br
+.SH "缺陷"
+文档和代码中围绕「系统账户」这一术语的用法不一致即为缺陷。
+.br
+请报告此类问题，以便我们改进文档。
+.br
+.PP
+\fBadduser\fP 特别注重能被直接用于 Debian 维护者脚本，
+.br
+而不必再套条件判断、压制错误或添加其他辅助代码。
+.br
+软件包维护者唯一需要编写的，是在 postrm 脚本中检查该可执行文件是否存在。
+.br
+\fBadduser\fP 的维护者认为需要额外辅助代码即为缺陷，
+.br
+并鼓励同行的 Debian 软件包维护者在遇到这种情况时向 \fBadduser\fP 软件包提交缺陷报告。
+.br
+.SH "相关命令"
+.BR adduser.conf (5),
+.BR deluser (8),
+.BR groupadd (8),
+.BR useradd (8),
+.BR usermod (8),
+.BR /usr/share/doc/base-passwd/users-and-groups.html
+.br
+（任何 Debian 系统上都有）、Debian 政策 9.2.2、
+.br
+RFC8264 "PRECIS Framework: Preparation, Enforcement, and Comparison of
+.br
+Internationalized Strings in Application Protocols"、
+.br
+RFC8265 "PRECIS Representing Usernames and Passwords"、
+.br
+https://wiki.debian.org/UserAccounts。
+.br
+.SH "作者"
+本手册页由 Debian adduser 软件包维护者编写。
+.br
