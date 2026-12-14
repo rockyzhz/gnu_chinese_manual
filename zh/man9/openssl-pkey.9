@@ -1,0 +1,257 @@
+.\" 本文件是 OpenSSL pkey(1) 手册页的中文翻译（节号改为 9，便于与本项目其它页面统一）。
+.\" 译文仅供参考，以英文原文为准。
+.\" 原文版权声明如下（保留英文原文）：
+.\"
+.\" Copyright 2006\-2023 The OpenSSL Project Authors. All Rights Reserved.
+.\"
+.\" Licensed under the Apache License 2.0 (the "License").  You may not use
+.\" this file except in compliance with the License.  You can obtain a copy
+.\" in the file LICENSE in the source distribution or at
+.\" <https://www.openssl.org/source/license.html>.
+.de Sp \" Vertical space (when we can't use .PP)
+.if t .sp .5v
+.if n .sp
+..
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve \" End verbatim text
+.ft R
+.fi
+..
+.\" \*(C` and \*(C' are quotes in nroff, nothing in troff, for use with C<>.
+.ie n \{\
+.    ds C` ""
+.    ds C' ""
+'br\}
+.el\{\
+.    ds C`
+.    ds C'
+'br\}
+.\"
+.\" Escape single quotes in literal strings from groff's Unicode transform.
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.
+.ll 140
+.TH "OPENSSL-PKEY" "9" "2026-01-27" "3.5.5" "OpenSSL 手册"
+
+.SH "名称"
+openssl\-pkey \- 公钥或私钥处理命令
+.SH SYNOPSIS
+\&\fBopenssl\fR \fBpkey\fR
+[\fB\-help\fR]
+[\fB\-engine\fR \fIid\fR]
+[\fB\-provider\fR \fIname\fR]
+[\fB\-provider\-path\fR \fIpath\fR]
+[\fB\-provparam\fR \fI[name:]key=value\fR]
+[\fB\-propquery\fR \fIpropq\fR]
+[\fB\-check\fR]
+[\fB\-pubcheck\fR]
+[\fB\-in\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-inform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR]
+[\fB\-passin\fR \fIarg\fR]
+[\fB\-pubin\fR]
+[\fB\-out\fR \fIfilename\fR]
+[\fB\-outform\fR \fBDER\fR|\fBPEM\fR]
+[\fB\-\fR\f(BIcipher\fR]
+[\fB\-passout\fR \fIarg\fR]
+[\fB\-traditional\fR]
+[\fB\-pubout\fR]
+[\fB\-noout\fR]
+[\fB\-text\fR]
+[\fB\-text_pub\fR]
+[\fB\-ec_conv_form\fR \fIarg\fR]
+[\fB\-ec_param_enc\fR \fIarg\fR]
+.SH "描述"
+此命令用于处理公钥或私钥。
+.br
+它们可以在各种形式之间转换，也可以打印出其各个组成部分。
+.SH "选项"
+.SS "通用选项"
+.IP \fB\-help\fR 4
+\&输出用法消息。
+.IP "\fB\-engine\fR \fIid\fR" 4
+\&见 \fBopenssl\fR\|(1) 中的「Engine Options」（引擎选项）。
+.br
+\&此选项已废弃。
+.IP "\fB\-provider\fR \fIname\fR" 4
+.PD 0
+.IP "\fB\-provider\-path\fR \fIpath\fR" 4
+.IP "\fB\-provparam\fR \fI[name:]key=value\fR" 4
+.IP "\fB\-propquery\fR \fIpropq\fR" 4
+.PD
+\&见 \fBopenssl\fR\|(1)、\fBprovider\fR\|(7) 和 \fBproperty\fR\|(7) 中的「Provider Options」（提供者选项）。
+.IP \fB\-check\fR 4
+\&此选项检查密钥对中公钥部分与私钥部分的一致性。
+.IP \fB\-pubcheck\fR 4
+\&此选项检查公钥本身、
+.br
+\&或密钥对中公钥部分的正确性。
+.SS "输入选项"
+.IP "\fB\-in\fR \fIfilename\fR|\fIuri\fR" 4
+\&指定读取密钥的输入文件，若未给出此选项则使用标准输入。
+.Sp
+\&若密钥输入是加密的且未给出 \fB\-passin\fR，则会提示输入口令。
+.IP "\fB\-inform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR" 4
+\&密钥输入格式；默认未指定。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP "\fB\-passin\fR \fIarg\fR" 4
+\&密钥输入所用的口令来源。
+.Sp
+\&关于 \fBarg\fR 格式的更多信息，请参阅 \fBopenssl\-passphrase\-options\fR\|(1)。
+.IP \fB\-pubin\fR 4
+\&默认从输入中读取私钥。使用此选项则改为读取公钥。
+.br
+\&若输入中没有公钥而有私钥，则使用它的公开部分。
+.SS "输出选项"
+.IP "\fB\-out\fR \fIfilename\fR" 4
+\&此选项指定保存密钥编码输出和／或文本输出的文件，
+.br
+\&若未给出此选项则使用标准输出。
+.br
+\&输出文件名可以与输入文件名相同，此时会替换文件内容。
+.br
+\&注意文件 I/O 并不是原子的：输出文件会先被截断，然后再写入。
+.Sp
+\&若设置了任何加密选项却未给出 \fB\-passout\fR，则会提示输入口令。
+.br
+\&当口令输入被中断时，输出文件不会被改动。
+.IP "\fB\-outform\fR \fBDER\fR|\fBPEM\fR" 4
+\&密钥输出格式；默认为 \fBPEM\fR。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP \fB\-\fR\f(BIcipher\fR 4
+\&用给定的加密算法加密 PEM 编码的私钥。
+.br
+\&\fBEVP_get_cipherbyname()\fR 接受的任何算法名都可以，例如 \fBaes128\fR。
+.br
+\&DER 输出不支持加密。
+.IP "\fB\-passout\fR \fIarg\fR" 4
+\&输出文件所用的口令来源。
+.Sp
+\&关于 \fBarg\fR 格式的更多信息，请参阅 \fBopenssl\-passphrase\-options\fR\|(1)。
+.IP \fB\-traditional\fR 4
+\&通常私钥按标准格式写出：即带相应加密算法（若有）的 PKCS#8 形式。
+.br
+\&若指定了 \fB\-traditional\fR 选项，
+.br
+\&则改用较旧的「传统」格式。
+.IP \fB\-pubout\fR 4
+\&默认输出私钥和公钥；
+.br
+\&此选项把输出限定为公开部分。
+.br
+\&若输入是公钥，此选项会自动设置。
+.Sp
+\&与 \fB\-text\fR 一起使用时，它等价于 \fB\-text_pub\fR。
+.IP \fB\-noout\fR 4
+\&不以编码形式输出密钥。
+.IP \fB\-text\fR 4
+\&以纯文本形式输出密钥的各个组成部分
+.br
+\&（也可以与 PEM 编码形式一起输出）。
+.br
+\&它不能与 DER 格式的编码输出一起使用。
+.IP \fB\-text_pub\fR 4
+\&只以文本形式输出公开部分的组成部分（对私钥也是如此）。
+.br
+\&它不能与 DER 格式的编码输出一起使用。
+.IP "\fB\-ec_conv_form\fR \fIarg\fR" 4
+\&此选项仅适用于基于椭圆曲线的密钥。
+.Sp
+\&它指定椭圆曲线上的点如何转换成八位组串。
+.br
+\&可能的取值有：\fBcompressed\fR（默认值）、\fBuncompressed\fR 和 \fBhybrid\fR。
+.br
+\&关于点转换形式的更多信息，请阅读 X9.62 标准。
+.br
+\&\fB注意\fR：由于专利问题，\fBcompressed\fR 选项
+.br
+\&默认对二进制曲线禁用，
+.br
+\&可以在编译时定义预处理宏 \fBOPENSSL_EC_BIN_PT_COMP\fR 来启用它。
+.IP "\fB\-ec_param_enc\fR \fIarg\fR" 4
+\&此选项仅适用于基于椭圆曲线的公钥和私钥。
+.Sp
+\&它指定椭圆曲线参数的编码方式。
+.br
+\&可能的取值有：\fBnamed_curve\fR，即 EC 参数用 OID 表示；
+.br
+\&或 \fBexplicit\fR，即显式给出 EC 参数
+.br
+\&（EC 参数结构的定义见 RFC 3279）。
+.br
+\&默认值为 \fBnamed_curve\fR。
+.br
+\&\fB注意\fR：RFC 3279 所规定的 \fBimplicitlyCA\fR 方案，
+.br
+\&目前在 OpenSSL 中尚未实现。
+.SH "示例"
+去掉私钥上的口令：
+.PP
+.Vb 1
+\& openssl pkey \-in key.pem \-out keyout.pem
+.Ve
+.PP
+用三重 DES 加密私钥：
+.PP
+.Vb 1
+\& openssl pkey \-in key.pem \-des3 \-out keyout.pem
+.Ve
+.PP
+把私钥从 PEM 格式转换为 DER 格式：
+.PP
+.Vb 1
+\& openssl pkey \-in key.pem \-outform DER \-out keyout.der
+.Ve
+.PP
+把私钥的各个组成部分打印到标准输出：
+.PP
+.Vb 1
+\& openssl pkey \-in key.pem \-text \-noout
+.Ve
+.PP
+把私钥的公开部分打印到标准输出：
+.PP
+.Vb 1
+\& openssl pkey \-in key.pem \-text_pub \-noout
+.Ve
+.PP
+只输出私钥的公开部分：
+.PP
+.Vb 1
+\& openssl pkey \-in key.pem \-pubout \-out pubkey.pem
+.Ve
+.PP
+把 EC 参数编码改为 \fBexplicit\fR：
+.PP
+.Vb 1
+\& openssl pkey \-in key.pem \-ec_param_enc explicit \-out keyout.pem
+.Ve
+.PP
+把 EC 点转换形式改为 \fBcompressed\fR：
+.PP
+.Vb 1
+\& openssl pkey \-in key.pem \-ec_conv_form compressed \-out keyout.pem
+.Ve
+.SH "相关命令"
+\fBopenssl\fR\|(1)、
+\fBopenssl\-genpkey\fR\|(1)、
+\fBopenssl\-rsa\fR\|(1)、
+\fBopenssl\-pkcs8\fR\|(1)、
+\fBopenssl\-dsa\fR\|(1)、
+\fBopenssl\-genrsa\fR\|(1)、
+\fBopenssl\-gendsa\fR\|(1)
+.SH "历史"
+\fB\-engine\fR 选项在 OpenSSL 3.0 中废弃。
+.SH "版权"
+Copyright 2006\-2023 The OpenSSL Project Authors. All Rights Reserved.
+.PP
+Licensed under the Apache License 2.0 (the "License").  You may not use
+this file except in compliance with the License.  You can obtain a copy
+in the file LICENSE in the source distribution or at
+<https://www.openssl.org/source/license.html>.
