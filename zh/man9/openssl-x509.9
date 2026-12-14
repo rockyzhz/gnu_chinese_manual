@@ -1,0 +1,812 @@
+.\" 本文件是 OpenSSL x509(1) 手册页的中文翻译（节号改为 9，便于与本项目其它页面统一）。
+.\" 译文仅供参考，以英文原文为准。
+.\" 原文版权声明如下（保留英文原文）：
+.\"
+.\" Copyright 2000\-2024 The OpenSSL Project Authors. All Rights Reserved.
+.\"
+.\" Licensed under the Apache License 2.0 (the "License").  You may not use
+.\" this file except in compliance with the License.  You can obtain a copy
+.\" in the file LICENSE in the source distribution or at
+.\" <https://www.openssl.org/source/license.html>.
+.de Sp \" Vertical space (when we can't use .PP)
+.if t .sp .5v
+.if n .sp
+..
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve \" End verbatim text
+.ft R
+.fi
+..
+.\" \*(C` and \*(C' are quotes in nroff, nothing in troff, for use with C<>.
+.ie n \{\
+.    ds C` ""
+.    ds C' ""
+'br\}
+.el\{\
+.    ds C`
+.    ds C'
+'br\}
+.\"
+.\" Escape single quotes in literal strings from groff's Unicode transform.
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.
+.ll 140
+.TH "OPENSSL-X509" "9" "2026-01-27" "3.5.5" "OpenSSL 手册"
+.SH "名称"
+openssl\-x509 \- 证书显示与签名命令
+.SH SYNOPSIS
+\&\fBopenssl\fR \fBx509\fR
+[\fB\-help\fR]
+[\fB\-in\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-passin\fR \fIarg\fR]
+[\fB\-new\fR]
+[\fB\-x509toreq\fR]
+[\fB\-req\fR]
+[\fB\-copy_extensions\fR \fIarg\fR]
+[\fB\-inform\fR \fBDER\fR|\fBPEM\fR]
+[\fB\-vfyopt\fR \fInm\fR:\fIv\fR]
+[\fB\-key\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-keyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR]
+[\fB\-signkey\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-out\fR \fIfilename\fR]
+[\fB\-outform\fR \fBDER\fR|\fBPEM\fR]
+[\fB\-nocert\fR]
+[\fB\-noout\fR]
+[\fB\-dateopt\fR]
+[\fB\-text\fR]
+[\fB\-certopt\fR \fIoption\fR]
+[\fB\-fingerprint\fR]
+[\fB\-alias\fR]
+[\fB\-serial\fR]
+[\fB\-startdate\fR]
+[\fB\-enddate\fR]
+[\fB\-dates\fR]
+[\fB\-subject\fR]
+[\fB\-issuer\fR]
+[\fB\-nameopt\fR \fIoption\fR]
+[\fB\-email\fR]
+[\fB\-hash\fR]
+[\fB\-subject_hash\fR]
+[\fB\-subject_hash_old\fR]
+[\fB\-issuer_hash\fR]
+[\fB\-issuer_hash_old\fR]
+[\fB\-ext\fR \fIextensions\fR]
+[\fB\-ocspid\fR]
+[\fB\-ocsp_uri\fR]
+[\fB\-purpose\fR]
+[\fB\-pubkey\fR]
+[\fB\-modulus\fR]
+[\fB\-checkend\fR \fInum\fR]
+[\fB\-checkhost\fR \fIhost\fR]
+[\fB\-checkemail\fR \fIhost\fR]
+[\fB\-checkip\fR \fIipaddr\fR]
+[\fB\-set_serial\fR \fIn\fR]
+[\fB\-next_serial\fR]
+[\fB\-not_before\fR \fIdate\fR]
+[\fB\-not_after\fR \fIdate\fR]
+[\fB\-days\fR \fIarg\fR]
+[\fB\-preserve_dates\fR]
+[\fB\-set_issuer\fR \fIarg\fR]
+[\fB\-set_subject\fR \fIarg\fR]
+[\fB\-subj\fR \fIarg\fR]
+[\fB\-force_pubkey\fR \fIfilename\fR]
+[\fB\-clrext\fR]
+[\fB\-extfile\fR \fIfilename\fR]
+[\fB\-extensions\fR \fIsection\fR]
+[\fB\-sigopt\fR \fInm\fR:\fIv\fR]
+[\fB\-badsig\fR]
+[\fB\-\fR\f(BIdigest\fR]
+[\fB\-CA\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-CAform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR]
+[\fB\-CAkey\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-CAkeyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR]
+[\fB\-CAserial\fR \fIfilename\fR]
+[\fB\-CAcreateserial\fR]
+[\fB\-trustout\fR]
+[\fB\-setalias\fR \fIarg\fR]
+[\fB\-clrtrust\fR]
+[\fB\-addtrust\fR \fIarg\fR]
+[\fB\-clrreject\fR]
+[\fB\-addreject\fR \fIarg\fR]
+[\fB\-rand\fR \fIfiles\fR]
+[\fB\-writerand\fR \fIfile\fR]
+[\fB\-engine\fR \fIid\fR]
+[\fB\-provider\fR \fIname\fR]
+[\fB\-provider\-path\fR \fIpath\fR]
+[\fB\-provparam\fR \fI[name:]key=value\fR]
+[\fB\-propquery\fR \fIpropq\fR]
+.SH "描述"
+本命令是一个多用途的证书处理命令。
+.br
+它可以打印证书信息，把证书转换成各种形式，编辑证书的信任设置，
+.br
+从头生成证书，或从证书请求生成证书，
+.br
+\&再对它们做自签名，或像「微型 CA」那样为它们签名。
+.PP
+生成的证书带有 X.509 版本 3。
+.br
+除非另有规定，
+.br
+\&默认会按 \fBx509v3_config\fR\|(5) 中所述包含密钥标识符扩展。
+.PP
+由于选项数量很多，它们被分成了若干小节。
+.SH "选项"
+.SS "输入、输出与通用选项"
+.IP \fB\-help\fR 4
+\&输出用法消息。
+.IP "\fB\-in\fR \fIfilename\fR|\fIuri\fR" 4
+\&此选项指定从中读取证书的输入，
+.br
+\&若使用了 \fB\-req\fR 标志，则指定读取证书请求的输入文件。
+.br
+\&两种情况下都默认为标准输入。
+.Sp
+\&此选项不能与 \fB\-new\fR 标志一起使用。
+.IP "\fB\-passin\fR \fIarg\fR" 4
+\&密钥和证书文件的口令来源。
+.br
+\&关于 \fIarg\fR 格式的更多信息，请参阅 \fBopenssl\-passphrase\-options\fR\|(1)。
+.IP \fB\-new\fR 4
+\&从头生成证书，而不使用输入的证书或证书请求。
+.br
+\&因此它与 \fB\-in\fR、\fB\-req\fR 选项互斥。
+.br
+\&这时必须给出 \fB\-set_subject\fR 选项。
+.br
+\&要包含的公钥可以用 \fB\-force_pubkey\fR 选项给出，
+.br
+\&默认使用 \fB\-key\fR（或 \fB\-signkey\fR）选项给出的密钥，
+.br
+\&这意味着自签名。
+.IP \fB\-x509toreq\fR 4
+\&输出一个 PKCS#10 证书请求（而不是证书）。
+.br
+\&必须用 \fB\-key\fR（或 \fB\-signkey\fR）选项提供用于自签名的私钥；
+.br
+\&对应的公钥会被放入 subjectPKInfo 字段。
+.Sp
+\&默认不会复制输入证书中所含的 X.509 扩展。
+.br
+\&要添加的 X.509 扩展可以用 \fB\-extfile\fR 选项指定。
+.IP \fB\-req\fR 4
+\&默认输入中期望的是一个证书。
+.br
+\&使用此选项时则改为期望一个 PKCS#10 证书请求，
+.br
+\&而且该请求必须是正确自签名的。
+.Sp
+\&默认不会复制请求中所含的 X.509 扩展。
+.br
+\&要添加的 X.509 扩展可以用 \fB\-extfile\fR 选项指定。
+.IP "\fB\-copy_extensions\fR \fIarg\fR" 4
+\&此选项决定在用 \fB\-x509toreq\fR 选项把证书转换为请求时，
+.br
+\&或在用 \fB\-req\fR 选项把请求转换为证书时，
+.br
+\&应如何处理 X.509 扩展。
+.br
+\&若 \fIarg\fR 为 \fBnone\fR 或未给出此选项，则忽略扩展。
+.br
+\&若 \fIarg\fR 为 \fBcopy\fR 或 \fBcopyall\fR，则复制所有扩展，
+.br
+\&只是生成证书请求时不会接管 subject identifier 和 authority key identifier 扩展。
+.Sp
+\&可以用 \fB\-ext\fR 选项进一步限定要复制哪些扩展。
+.IP "\fB\-inform\fR \fBDER\fR|\fBPEM\fR" 4
+\&要使用的输入文件格式；默认先尝试 PEM。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP "\fB\-vfyopt\fR \fInm\fR:\fIv\fR" 4
+\&在校验操作中向签名算法传递选项。
+.br
+\&这些选项的名称和取值与具体算法相关。
+.IP "\fB\-key\fR \fIfilename\fR|\fIuri\fR" 4
+\&此选项提供用于为新证书或证书请求签名的私钥。
+.br
+\&除非给出了 \fB\-force_pubkey\fR，否则对应的公钥会被放入
+.br
+\&新证书或证书请求中，从而形成自签名。
+.Sp
+\&此选项不能与 \fB\-CA\fR 选项一起使用。
+.Sp
+\&它把颁发者名称设为使用者名称（即成为自颁发）。
+.br
+\&除非提供了 \fB\-preserve_dates\fR 选项，
+.br
+\&否则它把有效起始日期设为当前时间，
+.br
+\&结束日期则由 \fB\-days\fR 选项决定。
+.br
+\&起始日期和结束日期也可以用 \fB\-not_before\fR 和 \fB\-not_after\fR 选项显式给出。
+.IP "\fB\-signkey\fR \fIfilename\fR|\fIuri\fR" 4
+\&此选项是 \fB\-key\fR 的别名。
+.IP "\fB\-keyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR" 4
+\&密钥输入格式；默认未指定。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP "\fB\-out\fR \fIfilename\fR" 4
+\&指定要写入的输出文件名，默认为标准输出。
+.IP "\fB\-outform\fR \fBDER\fR|\fBPEM\fR" 4
+\&输出格式；默认为 \fBPEM\fR。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP \fB\-nocert\fR 4
+\&不输出证书（下面各选项要求打印的内容除外）。
+.IP \fB\-noout\fR 4
+\&此选项阻止输出（下面各选项要求打印的内容除外）。
+.SS "证书打印选项"
+注意：\fB\-alias\fR 和 \fB\-purpose\fR 选项也是打印选项，
+.br
+\&但它们是在「信任设置」一节中说明的。
+.IP \fB\-dateopt\fR 4
+\&指定日期输出格式。取值有：rfc_822 和 iso_8601，默认为 rfc_822。
+.IP \fB\-text\fR 4
+\&以文本形式打印证书。
+.br
+\&会打印全部细节，包括公钥、签名算法、颁发者与使用者名称、序列号、
+.br
+\&\&任何已存在的扩展以及任何信任设置。
+.IP "\fB\-certopt\fR \fIoption\fR" 4
+\&定制 \fB\-text\fR 所用的打印格式。
+.br
+\&\fIoption\fR 参数可以是单个选项，也可以是用逗号分隔的多个选项。
+.br
+\&\fB\-certopt\fR 开关也可以多次使用来设定多个选项。
+.br
+\&更多信息请参阅「文本打印标志」一节。
+.IP \fB\-fingerprint\fR 4
+\&计算并打印整个证书 DER 编码形式的摘要（见摘要选项）。
+.br
+\&这通常被称为「指纹」。
+.br
+\&由于消息摘要本身的性质，证书的指纹对该证书是唯一的，
+.br
+\&指纹相同的两个证书可以认为是同一个证书。
+.IP \fB\-alias\fR 4
+\&打印证书的「别名」（绰号），若有的话。
+.IP \fB\-serial\fR 4
+\&打印证书序列号。
+.IP \fB\-startdate\fR 4
+\&打印证书的起始日期，即 notBefore 日期。
+.IP \fB\-enddate\fR 4
+\&打印证书的到期日期，即 notAfter 日期。
+.IP \fB\-dates\fR 4
+\&打印证书的起始日期和到期日期。
+.IP \fB\-subject\fR 4
+\&打印使用者名称。
+.IP \fB\-issuer\fR 4
+\&打印颁发者名称。
+.IP "\fB\-nameopt\fR \fIoption\fR" 4
+\&此选项规定使用者名称或颁发者名称的显示方式。
+.br
+\&详情请参阅 \fBopenssl\-namedisplay\-options\fR\|(1)。
+.IP \fB\-email\fR 4
+\&打印电子邮件地址（若有）。
+.IP \fB\-hash\fR 4
+\&出于向后兼容的原因，它是「\-subject_hash」的同义词。
+.IP \fB\-subject_hash\fR 4
+\&打印证书使用者名称的「散列值」。
+.br
+\&OpenSSL 用它构造索引，以便按使用者名称查找目录中的证书。
+.IP \fB\-subject_hash_old\fR 4
+\&用 OpenSSL 1.0.0 之前所用的旧算法
+.br
+\&打印证书使用者名称的「散列值」。
+.IP \fB\-issuer_hash\fR 4
+\&打印证书颁发者名称的「散列值」。
+.IP \fB\-issuer_hash_old\fR 4
+\&用 OpenSSL 1.0.0 之前所用的旧算法
+.br
+\&打印证书颁发者名称的「散列值」。
+.IP "\fB\-ext\fR \fIextensions\fR" 4
+\&以文本形式打印证书扩展。
+.br
+\&也可以用来限定要复制哪些扩展。
+.br
+\&扩展用逗号分隔的字符串给出，例如 "subjectAltName, subjectKeyIdentifier"。
+.br
+\&扩展名请参阅 \fBx509v3_config\fR\|(5) 手册页。
+.IP \fB\-ocspid\fR 4
+\&打印使用者名称和公钥的 OCSP 散列值。
+.IP \fB\-ocsp_uri\fR 4
+\&打印 OCSP 响应者地址（若有）。
+.IP \fB\-purpose\fR 4
+\&此选项对证书扩展进行测试并输出结果。
+.br
+\&更完整的说明请参阅 \fBopenssl\-verification\-options\fR\|(1) 中的
+.br
+\&「Certificate Extensions」（证书扩展）。
+.IP \fB\-pubkey\fR 4
+\&以 PEM 格式打印证书的 SubjectPublicKeyInfo 块。
+.IP \fB\-modulus\fR 4
+\&此选项打印证书所含公钥的模数值。
+.SS "证书检查选项"
+.IP "\fB\-checkend\fR \fIarg\fR" 4
+\&检查证书是否在接下来 \fIarg\fR 秒内到期，
+.br
+\&若会到期则以非零值退出，否则以零退出。
+.IP "\fB\-checkhost\fR \fIhost\fR" 4
+\&检查证书是否与指定的主机匹配。
+.IP "\fB\-checkemail\fR \fIemail\fR" 4
+\&检查证书是否与指定的电子邮件地址匹配。
+.IP "\fB\-checkip\fR \fIipaddr\fR" 4
+\&检查证书是否与指定的 IP 地址匹配。
+.SS "证书输出选项"
+.IP "\fB\-set_serial\fR \fIn\fR" 4
+\&指定要使用的序列号。
+.br
+\&此选项可以与 \fB\-key\fR、\fB\-signkey\fR 或 \fB\-CA\fR 选项一起使用。
+.br
+\&与 \fB\-CA\fR 选项一起使用时，
+.br
+\&不会使用（\fB\-CAserial\fR 选项指定的）序列号文件。
+.Sp
+\&序列号可以是十进制，也可以是十六进制（若以 \f(CW\*(C`0x\*(C'\fR 开头）。
+.IP \fB\-next_serial\fR 4
+\&把序列号设为证书中号码加一。
+.IP "\fB\-not_before\fR \fIdate\fR" 4
+\&此选项允许显式设置起始日期。
+.br
+\&日期的格式为 YYMMDDHHMMSSZ（与 ASN1 UTCTime 结构相同），
+.br
+\&或 YYYYMMDDHHMMSSZ（与 ASN1 GeneralizedTime 结构相同）。
+.br
+\&两种格式中都必须给出秒 SS 和时区 Z。
+.br
+\&也可以用「today」（今天）。
+.Sp
+\&不能与 \fB\-preserve_dates\fR 选项一起使用。
+.IP "\fB\-not_after\fR \fIdate\fR" 4
+\&此选项允许显式设置到期日期。
+.br
+\&日期的格式为 YYMMDDHHMMSSZ（与 ASN1 UTCTime 结构相同），
+.br
+\&或 YYYYMMDDHHMMSSZ（与 ASN1 GeneralizedTime 结构相同）。
+.br
+\&两种格式中都必须给出秒 SS 和时区 Z。
+.br
+\&也可以用「today」（今天）。
+.Sp
+\&不能与 \fB\-preserve_dates\fR 选项一起使用。
+.br
+\&此选项会覆盖 \fB\-days\fR 选项。
+.IP "\fB\-days\fR \fIarg\fR" 4
+\&指定新生成的证书从今天起多少天后到期。默认为 30。
+.Sp
+\&不能与 \fB\-preserve_dates\fR 选项一起使用。
+.br
+\&若设置了 \fB\-not_after\fR 选项，则以显式给出的到期日期为准。
+.IP \fB\-preserve_dates\fR 4
+\&给证书签名时，保留任何输入证书中 notBefore 和 notAfter 日期，
+.br
+\&而不是把它们调整为当前时间和时长。
+.br
+\&不能与 \fB\-days\fR、\fB\-not_before\fR 和 \fB\-not_after\fR 选项一起使用。
+.IP "\fB\-set_issuer\fR \fIarg\fR" 4
+\&创建证书时把其颁发者名称设为给定值。
+.Sp
+\&参数格式的要求参见 \fB\-set_subject\fR。
+.IP "\fB\-set_subject\fR \fIarg\fR" 4
+\&创建证书时把其使用者名称设为给定值。
+.br
+\&当证书为自签名时，颁发者名称也会被设为同一个值，
+.br
+\&除非给出了 \fB\-set_issuer\fR 选项。
+.Sp
+\&参数的格式必须为 \f(CW\*(C`/type0=value0/type1=value1/type2=...\*(C'\fR。
+.br
+\&特殊字符可以用 \f(CW\*(C`\e\*(C'\fR（反斜杠）转义，空白字符会保留。
+.br
+\&允许取空值，但相应的类型不会被写入证书中。
+.br
+\&只给出一个 \f(CW\*(C`/\*(C'\fR 将得到空的 RDN 序列（NULL\-DN）。
+.br
+\&在描述集合成员的各个 AttributeValueAssertion（AVA）之间，
+.br
+\&用 \f(CW\*(C`+\*(C'\fR 字符代替 \f(CW\*(C`/\*(C'\fR，即可构成多值 RDN。
+.br
+\&例如：
+.Sp
+\&\f(CW\*(C`/DC=org/DC=OpenSSL/DC=users/UID=123456+CN=John Doe\*(C'\fR
+.Sp
+\&此选项可以与 \fB\-new\fR 和 \fB\-force_pubkey\fR 选项一起使用，
+.br
+\&从而无需提供输入的证书或证书请求就能创建新证书。
+.IP "\fB\-subj\fR \fIarg\fR" 4
+\&此选项是 \fB\-set_subject\fR 的别名。
+.IP "\fB\-force_pubkey\fR \fIfilename\fR" 4
+\&创建新证书或证书请求时，把其公钥设为给定的密钥，
+.br
+\&而不是输入中所含、
+.br
+\&或用 \fB\-key\fR（或 \fB\-signkey\fR）选项给出的密钥。
+.br
+\&若输入中没有公钥而有私钥，则使用它的公开部分。
+.Sp
+\&此选项可以与 \fB\-new\fR 和 \fB\-set_subject\fR 一起使用，
+.br
+\&直接生成含有任意所需公钥的证书。
+.Sp
+\&此选项也适合创建自颁发但不自签名的证书，
+.br
+\&例如当该密钥无法用于签名时（如 DH）。
+.IP \fB\-clrext\fR 4
+\&把证书转换为新证书时默认保留所有证书扩展。
+.Sp
+\&转换证书或证书请求时，
+.br
+\&\fB\-clrext\fR 选项阻止从源对象接管任何扩展。
+.br
+\&无论哪种情况，生成证书请求时都不会包含
+.br
+\&subject identifier 和 authority key identifier 扩展。
+.IP "\fB\-extfile\fR \fIfilename\fR" 4
+\&含有要添加的证书和请求 X.509 扩展的配置文件。
+.IP "\fB\-extensions\fR \fIsection\fR" 4
+\&extfile 中要从中加入 X.509 扩展的那个段。
+.br
+\&若未指定此选项，则扩展要么应位于无名的（默认）段中，
+.br
+\&要么默认段中应含有一个名为 "extensions" 的变量，指出要使用的段。
+.Sp
+\&扩展段格式的细节请参阅 \fBx509v3_config\fR\|(5) 手册页。
+.Sp
+\&除非另有规定，
+.br
+\&默认会按 \fBx509v3_config\fR\|(5) 中所述包含密钥标识符扩展。
+.IP "\fB\-sigopt\fR \fInm\fR:\fIv\fR" 4
+\&在签名操作中向签名算法传递选项。
+.br
+\&此选项可以给出多次。
+.br
+\&通过此选项提供的名称和取值与具体算法相关。
+.IP \fB\-badsig\fR 4
+\&在写出之前破坏签名；这对测试很有用。
+.IP \fB\-\fR\f(BIdigest\fR 4
+\&要使用的摘要算法。
+.br
+\&它影响任何使用消息摘要的签名或打印选项，
+.br
+\&例如 \fB\-fingerprint\fR、\fB\-key\fR 和 \fB\-CA\fR 选项。
+.br
+\&\fBopenssl\-dgst\fR\|(1) 命令支持的摘要算法都可以使用。
+.br
+\&若未指定，则 \fB\-fingerprint\fR 时使用 SHA1，
+.br
+\&否则使用签名算法的默认摘要，通常是 SHA256。
+.SS "微型 CA 选项"
+.IP "\fB\-CA\fR \fIfilename\fR|\fIuri\fR" 4
+\&指定用于签名的「CA」证书。
+.br
+\&给出此选项时，它的作用相当于一个「微型 CA」：
+.br
+\&「CA」证书的使用者名称会被作为颁发者名称写入新证书，
+.br
+\&随后用下面详述的「CA」密钥对其签名。
+.Sp
+\&此选项不能与 \fB\-key\fR（或 \fB\-signkey\fR）一起使用。
+.br
+\&此选项通常与引用某个 CSR 的 \fB\-req\fR 选项配合使用。
+.br
+\&若没有 \fB\-req\fR 选项，则除非给出 \fB\-new\fR 选项
+.br
+\&（从头生成证书），否则输入必须是已存在的证书。
+.IP "\fB\-CAform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR," 4
+\&CA 证书的格式；默认未指定。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP "\fB\-CAkey\fR \fIfilename\fR|\fIuri\fR" 4
+\&设置用于给证书签名的 CA 私钥。
+.br
+\&该私钥必须与 \fB\-CA\fR 所给证书的公钥匹配。
+.br
+\&若未提供此选项，则私钥必须存在于 \fB\-CA\fR 的输入之中。
+.IP "\fB\-CAkeyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR" 4
+\&CA 密钥的格式；默认未指定。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP "\fB\-CAserial\fR \fIfilename\fR" 4
+\&设置要使用的 CA 序列号文件。
+.Sp
+\&用此选项和 \fB\-CA\fR 选项创建证书时，
+.br
+\&证书序列号会存入给定的文件。
+.br
+\&该文件由一行组成，
+.br
+\&其中包含上次所用序列号的偶数个十六进制数字。
+.br
+\&读入这个数字后，把它加一使用，并更新该文件。
+.Sp
+\&默认文件名为 CA 证书文件的基本名加上 \fI.srl\fR。
+.br
+\&例如，若 CA 证书文件名为 \fImycacert.pem\fR，
+.br
+\&则期望找到名为 \fImycacert.srl\fR 的序列号文件。
+.Sp
+\&若指定了 \fB\-CA\fR 选项，
+.br
+\&\&既未给出 \fB\-CAserial\fR 也未给出 \fB\-CAcreateserial\fR，
+.br
+\&而且默认的序列号文件并不存在，
+.br
+\&则会生成一个随机数；这是推荐的做法。
+.IP \fB\-CAcreateserial\fR 4
+\&用此选项和 \fB\-CA\fR 选项时，
+.br
+\&若 CA 序列号文件不存在则创建它。
+.br
+\&会生成一个随机数用于该证书，
+.br
+\&并把它保存到上面所述方式确定的序列号文件中。
+.SS "信任设置"
+\fB受信任的证书\fR（trusted certificate）是一种普通证书，
+.br
+\&\&只是附带了若干额外信息，例如证书允许和禁止的用途，
+.br
+\&\&可能还有一个「别名」（绰号）。
+.PP
+通常在校验证书时至少要有一个证书是「受信任的」。
+.br
+\&默认情况下，受信任的证书必须存放在本地，并且必须是根 CA：
+.br
+\&任何以该 CA 结尾的证书链随后都可以用于任何用途。
+.PP
+信任设置目前只用于根 CA。
+.br
+\&它们可以更精细地控制根 CA 能用于哪些用途。
+.br
+\&例如，可以让某个 CA 只对 SSL 客户端用途受信任，而不对 SSL 服务器用途受信任。
+.PP
+关于信任设置的含义，更多信息请参阅 \fBopenssl\-verification\-options\fR\|(1)。
+.PP
+OpenSSL 将来的版本会识别任何证书上的信任设置，而不只是根 CA。
+.IP \fB\-trustout\fR 4
+\&把任何 PEM 格式的证书输出标记为 <trusted>（受信任）证书而不是普通证书。
+.br
+\&输入可以是普通证书也可以是受信任的证书，
+.br
+\&但默认输出普通证书，并丢弃任何信任设置。
+.br
+\&使用 \fB\-trustout\fR 选项则输出受信任的证书。
+.br
+\&若修改了任何信任设置，会自动输出受信任的证书。
+.IP "\fB\-setalias\fR \fIarg\fR" 4
+\&设置证书的「别名」。
+.br
+\&这样就能用绰号来指代该证书，例如 "Steve's Certificate"（Steve 的证书）。
+.IP \fB\-clrtrust\fR 4
+\&清除证书全部允许或受信任的用途。
+.IP "\fB\-addtrust\fR \fIarg\fR" 4
+\&添加一个受信任的证书用途。
+.br
+\&这里可以用任何对象名，
+.br
+\&但目前只定义了 \fBclientAuth\fR、\fBserverAuth\fR、
+.br
+\&\fBemailProtection\fR 和 \fBanyExtendedKeyUsage\fR。
+.br
+\&自 OpenSSL 1.1.0 起，最后一个在被拒绝时会屏蔽所有用途，
+.br
+\&在被信任时则启用所有用途。
+.br
+\&其它 OpenSSL 应用可能定义额外的用途。
+.IP \fB\-clrreject\fR 4
+\&清除证书全部禁止或拒绝的用途。
+.IP "\fB\-addreject\fR \fIarg\fR" 4
+\&添加一个禁止的信任锚用途。
+.br
+\&它接受与 \fB\-addtrust\fR 选项相同的取值。
+.SS "通用选项"
+.IP "\fB\-rand\fR \fIfiles\fR, \fB\-writerand\fR \fIfile\fR" 4
+\&详情请参阅 \fBopenssl\fR\|(1) 中的「Random State Options」（随机状态选项）。
+.IP "\fB\-engine\fR \fIid\fR" 4
+\&见 \fBopenssl\fR\|(1) 中的「Engine Options」（引擎选项）。
+.br
+\&此选项已废弃。
+.IP "\fB\-provider\fR \fIname\fR" 4
+.PD 0
+.IP "\fB\-provider\-path\fR \fIpath\fR" 4
+.IP "\fB\-provparam\fR \fI[name:]key=value\fR" 4
+.IP "\fB\-propquery\fR \fIpropq\fR" 4
+.PD
+\&见 \fBopenssl\fR\|(1)、\fBprovider\fR\|(7) 和 \fBproperty\fR\|(7) 中的「Provider Options」（提供者选项）。
+.SS "文本打印标志"
+除了定制名称打印格式之外，
+.br
+\&在给出 \fBtext\fR 选项时，
+.br
+\&还可以用 \fBcertopt\fR 选项定制实际打印的字段。
+.br
+\&默认行为是打印全部字段。
+.IP \fBcompatible\fR 4
+\&使用旧格式。这等价于完全不指定打印选项。
+.IP \fBno_header\fR 4
+\&不打印标题信息，即那些写着 "Certificate" 和 "Data" 的行。
+.IP \fBno_version\fR 4
+\&不打印版本号。
+.IP \fBno_serial\fR 4
+\&不打印序列号。
+.IP \fBno_signame\fR 4
+\&不打印所用的签名算法。
+.IP \fBno_validity\fR 4
+\&不打印有效期，即 \fBnotBefore\fR 和 \fBnotAfter\fR 字段。
+.IP \fBno_subject\fR 4
+\&不打印使用者名称。
+.IP \fBno_issuer\fR 4
+\&不打印颁发者名称。
+.IP \fBno_pubkey\fR 4
+\&不打印公钥。
+.IP \fBno_sigdump\fR 4
+\&不给出证书签名的十六进制转储。
+.IP \fBno_aux\fR 4
+\&不打印证书信任信息。
+.IP \fBno_extensions\fR 4
+\&不打印任何 X509V3 扩展。
+.IP \fBext_default\fR 4
+\&保持默认的扩展行为：尝试打印不支持的证书扩展。
+.IP \fBext_error\fR 4
+\&对不支持的证书扩展打印错误消息。
+.IP \fBext_parse\fR 4
+\&对不支持的扩展做 ASN1 解析。
+.IP \fBext_dump\fR 4
+\&对不支持的扩展做十六进制转储。
+.IP \fBca_default\fR 4
+\&\fBopenssl\-ca\fR\|(1) 所用的取值，
+.br
+\&等价于 \fBno_issuer\fR、\fBno_pubkey\fR、\fBno_header\fR 和 \fBno_version\fR。
+
+.SH "示例"
+注意：这些示例中的 '\e' 表示该示例应写在同一行内。
+.PP
+打印证书内容：
+.PP
+.Vb 1
+\& openssl x509 \-in cert.pem \-noout \-text
+.Ve
+.PP
+打印证书的「Subject Alternative Name」扩展：
+.PP
+.Vb 1
+\& openssl x509 \-in cert.pem \-noout \-ext subjectAltName
+.Ve
+.PP
+打印证书的更多扩展：
+.PP
+.Vb 1
+\& openssl x509 \-in cert.pem \-noout \-ext subjectAltName,nsCertType
+.Ve
+.PP
+打印证书序列号：
+.PP
+.Vb 1
+\& openssl x509 \-in cert.pem \-noout \-serial
+.Ve
+.PP
+打印证书的使用者名称：
+.PP
+.Vb 1
+\& openssl x509 \-in cert.pem \-noout \-subject
+.Ve
+.PP
+以 RFC2253 形式打印证书的使用者名称：
+.PP
+.Vb 1
+\& openssl x509 \-in cert.pem \-noout \-subject \-nameopt RFC2253
+.Ve
+.PP
+在支持 UTF8 的终端上以单行形式打印证书的使用者名称：
+.PP
+.Vb 1
+\& openssl x509 \-in cert.pem \-noout \-subject \-nameopt oneline,\-esc_msb
+.Ve
+.PP
+打印证书的 SHA1 指纹：
+.PP
+.Vb 1
+\& openssl x509 \-sha1 \-in cert.pem \-noout \-fingerprint
+.Ve
+.PP
+把证书从 PEM 格式转换为 DER 格式：
+.PP
+.Vb 1
+\& openssl x509 \-in cert.pem \-inform PEM \-out cert.der \-outform DER
+.Ve
+.PP
+把证书转换为证书请求：
+.PP
+.Vb 1
+\& openssl x509 \-x509toreq \-in cert.pem \-out req.pem \-key key.pem
+.Ve
+.PP
+用 CA 扩展把证书请求转换为自签名证书：
+.PP
+.Vb 2
+\& openssl x509 \-req \-in careq.pem \-extfile openssl.cnf \-extensions v3_ca \e
+\&        \-key key.pem \-out cacert.pem
+.Ve
+.PP
+用上面的 CA 证书为一个证书请求签名，并添加用户证书扩展：
+.PP
+.Vb 2
+\& openssl x509 \-req \-in req.pem \-extfile openssl.cnf \-extensions v3_usr \e
+\&        \-CA cacert.pem \-CAkey key.pem \-CAcreateserial
+.Ve
+.PP
+把证书设为对 SSL 客户端用途受信任，并把其别名改为
+.br
+"Steve's Class 1 CA"：
+.PP
+.Vb 2
+\& openssl x509 \-in cert.pem \-addtrust clientAuth \e
+\&        \-setalias "Steve\*(Aqs Class 1 CA" \-out trust.pem
+.Ve
+.SH "注意事项"
+名称选项所用的 UTF8 格式转换假定 T61String 使用 ISO8859\-1 字符集。
+.br
+\&这并不正确，但 Netscape 和 MSIE 都是这样做的，
+.br
+\&许多证书也是如此。
+.br
+\&所以尽管这不正确，
+.br
+\&却更可能把大多数证书正确地打印出来。
+.PP
+\fB\-email\fR 选项会搜索使用者名称和 subject alternative name 扩展。
+.br
+\&只会打印不重复的电子邮件地址：
+.br
+\&同一个地址不会被打印多次。
+.SH "缺陷"
+在某些情况下，指定错误的私钥、使用不合适的 X.509 扩展，
+.br
+\&或使用不一致的选项，就可能生成无效的证书或请求：这些都应加以检查。
+.PP
+本应有选项可以显式设置起始和结束日期之类的内容，
+.br
+\&而不是只能给出相对当前时间的偏移。
+.SH "相关命令"
+\fBopenssl\fR\|(1)、
+\fBopenssl\-req\fR\|(1)、
+\fBopenssl\-ca\fR\|(1)、
+\fBopenssl\-genrsa\fR\|(1)、
+\fBopenssl\-gendsa\fR\|(1)、
+\fBopenssl\-verify\fR\|(1)、
+\fBx509v3_config\fR\|(5)
+.SH "历史"
+在 OpenSSL 1.0.0 之前，\fB\-subject_hash\fR 和 \fB\-issuer_hash\fR 选项
+.br
+\&所用的散列算法基于已废弃的 MD5 算法和识别名的编码。
+.br
+\&在 OpenSSL 1.0.0 及以后，
+.br
+\&它基于使用 SHA1 的 DN 规范形式。
+.br
+\&这意味着任何使用旧形式的目录，
+.br
+\&都必须用 \fBopenssl\-rehash\fR\|(1) 或类似的工具重建其链接。
+.PP
+\fB\-signkey\fR 选项在 OpenSSL 3.0 中更名为 \fB\-key\fR，
+.br
+\&旧名称作为别名保留。
+.PP
+\fB\-engine\fR 选项在 OpenSSL 3.0 中废弃。
+.PP
+\fB\-C\fR 选项在 OpenSSL 3.0 中被移除。
+.PP
+自 OpenSSL 3.2 起，生成的证书带有 X.509 版本 3，
+.br
+\&并且默认包含密钥标识符扩展。
+.SH "版权"
+Copyright 2000\-2024 The OpenSSL Project Authors. All Rights Reserved.
+.PP
+Licensed under the Apache License 2.0 (the "License").  You may not use
+this file except in compliance with the License.  You can obtain a copy
+in the file LICENSE in the source distribution or at
+<https://www.openssl.org/source/license.html>.
