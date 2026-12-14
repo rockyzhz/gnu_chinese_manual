@@ -1,0 +1,75 @@
+.ll 140
+.TH "PAM_CAP" "9" "April 2024" "" "加密与密钥工具"
+.SH "名称"
+\fBpam_cap\fR \- 能力（capabilities）PAM 模块
+.SH "概述"
+[服务名] \fBauth\fR 控制标志 \fBpam_cap\fR [选项]
+.SH "描述"
+\fBpam_so\fR 模块可用于指定要继承给以 PAM 应用为根的进程树的
+\fIInheritable\fR 能力。
+该模块还支持屏蔽 \fIBounding\fR 向量能力，
+以及添加 \fIAmbient\fR 向量能力。
+.P
+为使一般 PAM 应用正常工作，
+该应用必须以至少设置了 \fBCAP_SETPCAP\fR 的方式运行，
+也就是在其 \fIPermitted\fR 能力标志中将其置起。
+许多 PAM 应用以 \fIroot\fR 身份运行，
+而 root 的 \fIBounding\fR 集合中所有位都已置起，
+因此这一要求通常都能满足。
+要授予某个 \fIAmbient\fR 向量能力，
+相应的 Permitted 位也必须对应用可用。
+.P
+\fBpam_so\fR 模块是一个 Linux\-PAM \fIauth\fR 模块。
+它为 \fBpam_sm_authenticate()\fR 和
+\fBpam_sm_setcred()\fR 提供功能。
+真正修改能力向量可继承三元组的是后者，
+也就是配置好的 \fIIAB\fR。
+在常见的应用配置中，你可能会看到这样一行：
+.IP "" 4
+.nf
+auth    optional    pam_cap\.so
+.fi
+.IP "" 0
+.P
+模块的参数有：
+.IP "\[ci]" 4
+\fBdebug\fR：虽然受支持，但目前不起作用。
+.IP "\[ci]" 4
+\fBconfig=\fR\fI/path/to/file\fR：
+覆盖该模块的默认配置。
+该文件未指定时的默认值是
+\fB/etc/security/capability\.conf\fR。
+注意，\fBconfig=/dev/null\fR 也是有效取值。
+有关何时适合这样做，请参见下面的 \fBdefault=\fR。
+.IP "\[ci]" 4
+\fBkeepcaps\fR：这是 \fBpam_cap\.so\fR 模块为帮助应用支持使用
+\fIAmbient\fR 能力向量所能做的全部事情。
+目前应用对 \fIAmbient\fR 集合的支持还很差。
+.IP "\[ci]" 4
+\fBautoauth\fR：该参数使 \fBpam_cap\.so\fR 模块在被认证的
+\fBPAM_USER\fR 存在时返回 \fBPAM_SUCCESS\fR。
+若不给出该参数，
+则只有当 \fBPAM_USER\fR 被当前配置文件中的某条特定规则覆盖时，
+\fBpam_cap\.so\fR 才会返回 \fBPAM_SUCCESS\fR。
+.IP "\[ci]" 4
+\fBdefault=\fR\fIIAB\fR：若当前配置文件中含有 "\fB*\fR" 规则，
+则忽略该参数。
+若没有这样的规则，
+则把 \fIIAB\fR 三元组插入到配置文件末尾，
+并适用于所有未被更早规则覆盖的 \fBPAM_USER\fR。
+注意，如果你希望所有 \fBPAM_USER\fR 都被这条默认规则覆盖，
+可以给出模块参数 \fBconfig=/dev/null\fR。
+.IP "\[ci]" 4
+\fBdefer\fR：该参数安排把授予用户的 \fIIAB\fR 能力
+推迟到 Linux\-PAM 认证栈中足够靠后的时刻添加，
+以确保它们得以保留。
+也就是说，在应用执行
+\fBsetuid(UID)\fR 调用\fI之后\fR。
+因此，配合 \fBkeepcaps\fR 模块参数，
+这类合规的应用可以借助 \fBpam_cap\.so\fR
+支持授予 \fIAmbient\fR 向量能力。
+.IP "" 0
+.SH "相关命令"
+.BR pam.conf (5),
+.BR capability.conf (5),
+.BR pam (8).
