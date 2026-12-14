@@ -1,0 +1,943 @@
+.\" 本文件是 OpenSSL req(1) 手册页的中文翻译（节号改为 9，便于与本项目其它页面统一）。
+.\" 译文仅供参考，以英文原文为准。
+.\" 原文版权声明如下（保留英文原文）：
+.\"
+.\" Copyright 2000\-2025 The OpenSSL Project Authors. All Rights Reserved.
+.\"
+.\" Licensed under the Apache License 2.0 (the "License").  You may not use
+.\" this file except in compliance with the License.  You can obtain a copy
+.\" in the file LICENSE in the source distribution or at
+.\" <https://www.openssl.org/source/license.html>.
+.de Sp \" Vertical space (when we can't use .PP)
+.if t .sp .5v
+.if n .sp
+..
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve \" End verbatim text
+.ft R
+.fi
+..
+.\" \*(C` and \*(C' are quotes in nroff, nothing in troff, for use with C<>.
+.ie n \{\
+.    ds C` ""
+.    ds C' ""
+'br\}
+.el\{\
+.    ds C`
+.    ds C'
+'br\}
+.\"
+.\" Escape single quotes in literal strings from groff's Unicode transform.
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.
+.ll 140
+.TH "OPENSSL-REQ" "9" "2026-01-27" "3.5.5" "OpenSSL 手册"
+.SH "名称"
+openssl\-req \- PKCS#10 证书请求与证书生成命令
+.SH SYNOPSIS
+\&\fBopenssl\fR \fBreq\fR
+[\fB\-help\fR]
+[\fB\-cipher\fR]
+[\fB\-inform\fR \fBDER\fR|\fBPEM\fR]
+[\fB\-outform\fR \fBDER\fR|\fBPEM\fR]
+[\fB\-in\fR \fIfilename\fR]
+[\fB\-passin\fR \fIarg\fR]
+[\fB\-out\fR \fIfilename\fR]
+[\fB\-passout\fR \fIarg\fR]
+[\fB\-text\fR]
+[\fB\-pubkey\fR]
+[\fB\-noout\fR]
+[\fB\-verify\fR]
+[\fB\-modulus\fR]
+[\fB\-new\fR]
+[\fB\-newkey\fR \fIarg\fR]
+[\fB\-pkeyopt\fR \fIopt\fR:\fIvalue\fR]
+[\fB\-noenc\fR]
+[\fB\-nodes\fR]
+[\fB\-key\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-keyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR]
+[\fB\-keyout\fR \fIfilename\fR]
+[\fB\-keygen_engine\fR \fIid\fR]
+[\fB\-\fR\f(BIdigest\fR]
+[\fB\-config\fR \fIfilename\fR]
+[\fB\-section\fR \fIname\fR]
+[\fB\-x509\fR]
+[\fB\-x509v1\fR]
+[\fB\-CA\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-CAkey\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-not_before\fR \fIdate\fR]
+[\fB\-not_after\fR \fIdate\fR]
+[\fB\-days\fR \fIn\fR]
+[\fB\-set_serial\fR \fIn\fR]
+[\fB\-newhdr\fR]
+[\fB\-copy_extensions\fR \fIarg\fR]
+[\fB\-extensions\fR \fIsection\fR]
+[\fB\-reqexts\fR \fIsection\fR]
+[\fB\-addext\fR \fIext\fR]
+[\fB\-precert\fR]
+[\fB\-utf8\fR]
+[\fB\-reqopt\fR]
+[\fB\-subject\fR]
+[\fB\-subj\fR \fIarg\fR]
+[\fB\-multivalue\-rdn\fR]
+[\fB\-sigopt\fR \fInm\fR:\fIv\fR]
+[\fB\-vfyopt\fR \fInm\fR:\fIv\fR]
+[\fB\-batch\fR]
+[\fB\-verbose\fR]
+[\fB\-quiet\fR]
+[\fB\-nameopt\fR \fIoption\fR]
+[\fB\-rand\fR \fIfiles\fR]
+[\fB\-writerand\fR \fIfile\fR]
+[\fB\-engine\fR \fIid\fR]
+[\fB\-provider\fR \fIname\fR]
+[\fB\-provider\-path\fR \fIpath\fR]
+[\fB\-provparam\fR \fI[name:]key=value\fR]
+[\fB\-propquery\fR \fIpropq\fR]
+.SH "描述"
+本命令主要用于创建和处理 PKCS#10 格式的证书请求（CSR）。
+.br
+\&此外，它还能生成自签名证书，例如用作根 CA 的证书。
+.SH "选项"
+.IP \fB\-help\fR 4
+\&输出用法消息。
+.IP "\fB\-inform\fR \fBDER\fR|\fBPEM\fR" 4
+\&要使用的 CSR 输入文件格式；默认先尝试 PEM。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP "\fB\-outform\fR \fBDER\fR|\fBPEM\fR" 4
+\&输出格式；默认未指定。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.Sp
+\&数据是一个 PKCS#10 对象。
+.IP "\fB\-cipher\fR \fIname\fR" 4
+\&指定用于加密私钥的加密算法。
+.br
+\&若未指定加密算法，默认使用 AES\-256\-CBC。
+.br
+\&可以提供任何合法的 OpenSSL 加密算法名来覆盖此默认值。
+.IP "\fB\-in\fR \fIfilename\fR" 4
+\&指定读取证书请求的输入文件名。
+.br
+\&若未指定 \fB\-x509\fR 或 \fB\-CA\fR，则默认为标准输入。
+.br
+\&只有在未指定创建类选项
+.br
+\&（\fB\-new\fR、\fB\-newkey\fR 或 \fB\-precert\fR）时才读取证书请求。
+.IP "\fB\-sigopt\fR \fInm\fR:\fIv\fR" 4
+\&在签名操作中向签名算法传递选项。
+.br
+\&这些选项的名称和取值与具体算法相关。
+.IP "\fB\-vfyopt\fR \fInm\fR:\fIv\fR" 4
+\&在校验操作中向签名算法传递选项。
+.br
+\&这些选项的名称和取值与具体算法相关。
+.IP "\fB\-passin\fR \fIarg\fR" 4
+\&私钥和证书输入所用的口令来源。
+.br
+\&关于 \fBarg\fR 格式的更多信息，请参阅 \fBopenssl\-passphrase\-options\fR\|(1)。
+.IP "\fB\-passout\fR \fIarg\fR" 4
+\&输出文件所用的口令来源。
+.br
+\&关于 \fBarg\fR 格式的更多信息，请参阅 \fBopenssl\-passphrase\-options\fR\|(1)。
+.IP "\fB\-out\fR \fIfilename\fR" 4
+\&指定要写入的输出文件名，默认为标准输出。
+.IP \fB\-text\fR 4
+\&以文本形式打印证书请求。
+.IP \fB\-subject\fR 4
+\&打印证书请求的使用者名称
+.br
+\&（若使用了 \fB\-x509\fR，则打印证书的使用者名称）。
+.IP \fB\-pubkey\fR 4
+\&打印公钥。
+.IP \fB\-noout\fR 4
+\&此选项阻止输出证书请求的编码形式。
+.IP \fB\-modulus\fR 4
+\&打印该请求所含公钥的模数值。
+.IP \fB\-verify\fR 4
+\&校验请求上的自签名。
+.br
+\&若校验失败，程序立即退出，
+.br
+\&也就是说会跳过后续的选项处理（例如 \fB\-text\fR）。
+.IP \fB\-new\fR 4
+\&此选项生成一个新的证书请求。
+.br
+\&它会提示用户输入相关字段的取值。
+.br
+\&具体提示哪些字段、以及字段的最大与最小长度，
+.br
+\&由配置文件和所请求的扩展共同规定。
+.Sp
+\&若未给出 \fB\-key\fR 选项，则用配置文件中指定、
+.br
+\&或用 \fB\-newkey\fR 和 \fB\-pkeyopt\fR 选项给出的信息生成新私钥，
+.br
+\&否则默认使用 2048 位的 RSA 密钥。
+.IP "\fB\-newkey\fR \fIarg\fR" 4
+\&除非给出 \fB\-key\fR，否则此选项用于生成新的私钥。
+.br
+\&随后它的使用方式与通过 \fB\-key\fR 选项给出的私钥相同。
+.Sp
+\&此选项隐含 \fB\-new\fR 标志，
+.br
+\&用于创建新的证书请求，或者在使用 \fB\-x509\fR 时创建新证书。
+.Sp
+\&参数有若干种形式。
+.Sp
+\&[\fBrsa:\fR]\fInbits\fR 生成一个 \fInbits\fR 位的 RSA 密钥。
+.br
+\&若省略 \fInbits\fR，即写成 \fB\-newkey\fR \fBrsa\fR，
+.br
+\&则使用配置文件中 \fBdefault_bits\fR 选项规定的默认密钥长度；
+.br
+\&若没有该选项，则使用 2048。
+.Sp
+\&其它算法支持 \fB\-newkey\fR \fIalgname\fR:\fIfile\fR 形式，
+.br
+\&其中 \fIfile\fR 是用 \f(CW\*(C`openssl genpkey \-genparam\*(C'\fR 生成的算法参数文件，
+.br
+\&或者是算法与之匹配的 X.509 证书。
+.Sp
+\&\fBparam:\fR\fIfile\fR 用参数文件或证书 \fIfile\fR 生成密钥，算法由参数决定。
+.Sp
+\&\fIalgname\fR[:\fIfile\fR] 用给定算法 \fIalgname\fR 生成密钥。
+.br
+\&若给出了参数文件 \fIfile\fR，则使用其中指定的参数，
+.br
+\&此时算法参数必须与 \fIalgname\fR 匹配。
+.br
+\&若未给出算法参数，
+.br
+\&则任何必需的参数都应通过 \fB\-pkeyopt\fR 选项指定。
+.Sp
+\&\fBdsa:\fR\fIfilename\fR 用文件 \fIfilename\fR 中的参数生成 DSA 密钥。
+.br
+\&\fBec:\fR\fIfilename\fR 生成 EC 密钥（ECDSA 和 ECDH 算法都可用），
+.br
+\&\fBgost2001:\fR\fIfilename\fR 生成 GOST R 34.10\-2001 密钥
+.br
+\&（需要在配置文件中配置 \fBgost\fR 引擎）。
+.br
+\&若只给出 \fBgost2001\fR，
+.br
+\&则应通过 \fB\-pkeyopt\fR \fIparamset:X\fR 指定参数集。
+.IP "\fB\-pkeyopt\fR \fIopt\fR:\fIvalue\fR" 4
+\&把公钥算法选项 \fIopt\fR 设为 \fIvalue\fR。
+.br
+\&具体支持哪些选项取决于所用公钥算法及其实现。
+.br
+\&更多细节请参阅 \fBopenssl\-genpkey\fR\|(1) 中的「KEY GENERATION OPTIONS」（密钥生成选项）。
+.IP "\fB\-key\fR \fIfilename\fR|\fIuri\fR" 4
+\&此选项提供用于为新证书或证书请求签名的私钥。
+.br
+\&除非给出了 \fB\-in\fR，否则对应的公钥会被放入
+.br
+\&新证书或证书请求中，从而形成自签名。
+.Sp
+\&对证书签名而言，此选项会被 \fB\-CA\fR 选项覆盖。
+.Sp
+\&对于 PEM 格式的文件，此选项也接受 PKCS#8 格式的私钥。
+.IP "\fB\-keyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR" 4
+\&私钥的格式；默认未指定。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.IP "\fB\-keyout\fR \fIfilename\fR" 4
+\&此选项指定写入新创建、或从 \fB\-key\fR 读入的私钥所用的文件名。
+.br
+\&若既未给出 \fB\-keyout\fR 也未给出 \fB\-key\fR 选项，
+.br
+\&则使用配置文件中 \fBdefault_keyfile\fR 选项指定的文件名（若有）。
+.br
+\&因此，若要写出私钥同时又提供了 \fB\-key\fR 选项，
+.br
+\&就应当显式给出 \fB\-keyout\fR 选项。
+.br
+\&若生成了新密钥却又未指定文件名，则把密钥写到标准输出。
+.IP \fB\-noenc\fR 4
+\&若指定此选项，则创建的私钥不会被加密。
+.IP \fB\-nodes\fR 4
+\&此选项自 OpenSSL 3.0 起废弃；请改用 \fB\-noenc\fR。
+.IP \fB\-\fR\f(BIdigest\fR 4
+\&指定用于对请求签名的消息摘要算法。
+.br
+\&OpenSSL \fBdgst\fR 命令支持的摘要算法都可以使用。
+.br
+\&此选项会覆盖配置文件中指定的摘要算法。
+.Sp
+\&某些公钥算法会覆盖这一选择。
+.br
+\&例如 DSA 签名总是使用 SHA1，
+.br
+\&GOST R 34.10 签名总是使用 GOST R 34.11\-94（\fB\-md_gost94\fR），
+.br
+\&而 Ed25519 和 Ed448 从不使用任何摘要。
+.IP "\fB\-config\fR \fIfilename\fR" 4
+\&此选项允许指定另一个配置文件。
+.br
+\&该选项可选；默认值的说明请参阅 \fBopenssl\fR\|(1) 中的「COMMAND SUMMARY」（命令摘要）。
+.IP "\fB\-section\fR \fIname\fR" 4
+\&指定要使用的配置段名称；默认为 \fBreq\fR。
+.IP "\fB\-subj\fR \fIarg\fR" 4
+\&为新请求设置使用者名称，
+.br
+\&或在处理证书请求时替换其使用者名称。
+.Sp
+\&参数的格式必须为 \f(CW\*(C`/type0=value0/type1=value1/type2=...\*(C'\fR。
+.br
+\&特殊字符可以用 \f(CW\*(C`\e\*(C'\fR（反斜杠）转义，空白字符会保留。
+.br
+\&允许取空值，但相应的类型不会被写入请求中。
+.br
+\&只给出一个 \f(CW\*(C`/\*(C'\fR 将得到空的 RDN 序列（NULL\-DN）。
+.br
+\&在描述集合成员的各个 AttributeValueAssertion（AVA）之间，
+.br
+\&用 \f(CW\*(C`+\*(C'\fR 字符代替 \f(CW\*(C`/\*(C'\fR，即可构成多值 RDN。
+.br
+\&例如：
+.Sp
+\&\f(CW\*(C`/DC=org/DC=OpenSSL/DC=users/UID=123456+CN=John Doe\*(C'\fR
+.IP \fB\-multivalue\-rdn\fR 4
+\&此选项已废弃，且没有任何效果。
+.IP \fB\-x509\fR 4
+\&此选项输出证书而不是证书请求。
+.br
+\&它通常用于生成测试证书。
+.br
+\&\fB\-CA\fR 选项会隐含启用它。
+.Sp
+\&若未给出 \fB\-in\fR，此选项隐含 \fB\-new\fR 标志。
+.Sp
+\&若用 \fB\-in\fR 选项给出了已有的请求，
+.br
+\&则将其转换为证书；否则会从头创建一个请求。
+.Sp
+\&除非用 \fB\-set_serial\fR 选项指定，
+.br
+\&否则序列号将使用一个大的随机数。
+.Sp
+\&除非使用 \fB\-copy_extensions\fR 选项，
+.br
+\&否则不会从任何提供的请求输入文件中复制 X.509 扩展。
+.Sp
+\&要添加的 X.509 扩展可以在配置文件中指定，
+.br
+\&可能还会用到 \fB\-config\fR 和 \fB\-extensions\fR 选项，
+.br
+\&并且／或者使用 \fB\-addext\fR 选项。
+.Sp
+\&除非给出 \fB\-x509v1\fR，生成的证书带有 X.509 版本 3。
+.br
+\&除非另有规定，
+.br
+\&默认会按 \fBx509v3_config\fR\|(5) 中所述包含密钥标识符扩展。
+.IP \fB\-x509v1\fR 4
+\&请求生成 X.509 版本 1 的证书。
+.br
+\&它隐含 \fB\-x509\fR。
+.br
+\&若给出了 X.509 扩展，则无论如何都会设为 X.509 版本 3。
+.IP "\fB\-CA\fR \fIfilename\fR|\fIuri\fR" 4
+\&指定用于为新证书签名的「CA」证书，并隐含启用 \fB\-x509\fR。
+.br
+\&给出此选项时，它的作用相当于一个「微型 CA」：
+.br
+\&「CA」证书的使用者名称会被作为颁发者名称写入新证书，
+.br
+\&随后用下面指定的「CA」密钥对其签名。
+.IP "\fB\-CAkey\fR \fIfilename\fR|\fIuri\fR" 4
+\&设置用于给证书签名的「CA」私钥。
+.br
+\&该私钥必须与 \fB\-CA\fR 所给证书的公钥匹配。
+.br
+\&若未提供此选项，则私钥必须存在于 \fB\-CA\fR 的输入之中。
+.IP "\fB\-not_before\fR \fIdate\fR" 4
+\&使用 \fB\-x509\fR 时，此选项允许显式设置起始日期，
+.br
+\&否则会被忽略。
+.br
+\&\fIdate\fR 的格式为 YYMMDDHHMMSSZ
+.br
+\&（与 ASN1 UTCTime 结构相同），
+.br
+\&或 YYYYMMDDHHMMSSZ（与 ASN1 GeneralizedTime 结构相同）。
+.br
+\&两种格式中都必须给出秒 SS 和时区 Z。
+.br
+\&也可以用「today」（今天）。
+.IP "\fB\-not_after\fR \fIdate\fR" 4
+\&使用 \fB\-x509\fR 时，此选项允许显式设置到期日期，
+.br
+\&否则会被忽略。
+.br
+\&\fIdate\fR 的格式为 YYMMDDHHMMSSZ
+.br
+\&（与 ASN1 UTCTime 结构相同），
+.br
+\&或 YYYYMMDDHHMMSSZ（与 ASN1 GeneralizedTime 结构相同）。
+.br
+\&两种格式中都必须给出秒 SS 和时区 Z。
+.br
+\&也可以用「today」（今天）。
+.Sp
+\&此选项会覆盖 \fB\-days\fR 选项。
+.IP "\fB\-days\fR \fIn\fR" 4
+\&使用 \fB\-x509\fR 时，此选项规定证书从今天起有效多少天，
+.br
+\&否则会被忽略。\fIn\fR 应为正整数。默认值为 30 天。
+.Sp
+\&无论 \fB\-not_before\fR 选项如何，天数总是从今天算起。
+.br
+\&与 \fB\-not_after\fR 选项一起使用时，
+.br
+\&显式给出的到期日期优先。
+.IP "\fB\-set_serial\fR \fIn\fR" 4
+\&输出自签名证书时使用的序列号。
+.br
+\&可以写成十进制值，
+.br
+\&若以 \f(CW\*(C`0x\*(C'\fR 开头则可为十六进制值。
+.br
+\&若未给出，则使用一个大的随机数。
+.IP "\fB\-copy_extensions\fR \fIarg\fR" 4
+\&此选项决定在使用 \fB\-x509\fR 时，
+.br
+\&应如何处理证书请求中的 X.509 扩展。
+.br
+\&若 \fIarg\fR 为 \fBnone\fR 或未给出此选项，则忽略扩展。
+.br
+\&若 \fIarg\fR 为 \fBcopy\fR 或 \fBcopyall\fR，
+.br
+\&则把请求中的所有扩展都复制到证书中。
+.Sp
+\&此选项的主要用途是让证书请求为某些扩展
+.br
+\&（例如 subjectAltName）提供取值。
+.IP "\fB\-extensions\fR \fIsection\fR, \fB\-reqexts\fR \fIsection\fR" 4
+\&可用于覆盖配置段名称，
+.br
+\&X.509 扩展正是从该段读入证书（使用 \fB\-x509\fR 时）或证书请求的。
+.br
+\&这样就能在同一个配置文件中用多个不同的段
+.br
+\&来规定用途各异的请求。
+.IP "\fB\-addext\fR \fIext\fR" 4
+\&为证书（使用 \fB\-x509\fR 时）或证书请求添加一个特定的扩展。
+.br
+\&参数必须采用配置文件中那种 \f(CW\*(C`key=value\*(C'\fR 对的形式。
+.Sp
+\&若用此选项添加的扩展与配置文件扩展段中定义的某个扩展 OID 相同，
+.br
+\&则会覆盖后者。
+.Sp
+\&此选项可以给出多次。
+.br
+\&此时同一个键不得重复给出。
+.IP \fB\-precert\fR 4
+\&证书中会被加入一个 poison 扩展，使其成为「预证书」（见 RFC6962）。
+.br
+\&它可以提交给证书透明（Certificate Transparency）日志，
+.br
+\&以获得签名证书时间戳（SCT）。
+.br
+\&随后这些 SCT 可以作为扩展嵌入预证书，
+.br
+\&再去掉 poison 并为证书签名。
+.Sp
+\&此选项隐含 \fB\-new\fR 标志。
+.IP \fB\-utf8\fR 4
+\&此选项使字段取值被解释为 UTF8 字符串，
+.br
+\&默认则解释为 ASCII。
+.br
+\&这意味着字段取值无论是从终端提示输入，
+.br
+\&还是来自配置文件，都必须是非法的 UTF8 字符串。
+.IP "\fB\-reqopt\fR \fIoption\fR" 4
+\&定制 \fB\-text\fR 所用的打印格式。
+.br
+\&\fIoption\fR 参数可以是单个选项，也可以是用逗号分隔的多个选项。
+.Sp
+\&请参阅 \fBopenssl\-x509\fR\|(1) 命令中关于 \fB\-certopt\fR 参数的讨论。
+.IP \fB\-newhdr\fR 4
+\&在输出请求的 PEM 文件头尾行中加入单词 \fBNEW\fR。
+.br
+\&有些软件（Netscape 证书服务器）和某些 CA 需要这样做。
+.IP \fB\-batch\fR 4
+\&非交互模式。
+.IP \fB\-verbose\fR 4
+\&打印关于所执行操作的额外细节。
+.IP \fB\-quiet\fR 4
+\&打印更少的操作细节，在批处理脚本或管道中可能很方便
+.br
+\&（具体来说，生成密钥期间的「进度点」会被抑制）。
+.IP "\fB\-keygen_engine\fR \fIid\fR" 4
+\&指定一个引擎（用其唯一的 \fIid\fR 串表示），
+.br
+\&它将用于密钥生成操作。
+.IP "\fB\-nameopt\fR \fIoption\fR" 4
+\&此选项规定使用者名称或颁发者名称的显示方式。
+.br
+\&详情请参阅 \fBopenssl\-namedisplay\-options\fR\|(1)。
+.IP "\fB\-rand\fR \fIfiles\fR, \fB\-writerand\fR \fIfile\fR" 4
+\&详情请参阅 \fBopenssl\fR\|(1) 中的「Random State Options」（随机状态选项）。
+.IP "\fB\-engine\fR \fIid\fR" 4
+\&见 \fBopenssl\fR\|(1) 中的「Engine Options」（引擎选项）。
+.br
+\&此选项已废弃。
+.IP "\fB\-provider\fR \fIname\fR" 4
+.PD 0
+.IP "\fB\-provider\-path\fR \fIpath\fR" 4
+.IP "\fB\-provparam\fR \fI[name:]key=value\fR" 4
+.IP "\fB\-propquery\fR \fIpropq\fR" 4
+.PD
+\&见 \fBopenssl\fR\|(1)、\fBprovider\fR\|(7) 和 \fBproperty\fR\|(7) 中的「Provider Options」（提供者选项）。
+
+.SH "配置文件格式"
+配置选项在配置文件的 \fBreq\fR 段中指定。
+.br
+可以用 \fB\-section\fR 选项指定另一个段名。
+.br
+与所有配置文件一样，若在指定段中没有给出某个值，
+.br
+\&也会到开头那个无名的 \fBdefault\fR 段中查找。
+.PP
+可用的选项详述如下。
+.IP "\fBinput_password\fR, \fBoutput_password\fR" 4
+\&输入私钥文件（若存在）和输出私钥文件（若将要创建）所用的口令。
+.br
+\&命令行选项 \fBpassin\fR 和 \fBpassout\fR 会覆盖配置文件中的取值。
+.IP \fBdefault_bits\fR 4
+\&指定默认的密钥长度（以位为单位）。
+.Sp
+\&此选项与 \fB\-new\fR 选项一起用于生成新密钥。
+.br
+\&可以在 \fB\-newkey\fR 选项中显式给出密钥长度来覆盖它。
+.br
+\&可接受的最小密钥长度为 512 位。
+.br
+\&若未指定密钥长度，则使用 2048 位。
+.IP \fBdefault_keyfile\fR 4
+\&这是写入私钥所用的默认文件名。
+.br
+\&若未指定，则把密钥写到标准输出。
+.br
+\&它可以通过 \fB\-keyout\fR 选项覆盖。
+.IP \fBoid_file\fR 4
+\&此选项指定一个含有附加 \fBOBJECT IDENTIFIERS\fR（对象标识符）的文件。
+.br
+\&文件的每一行应由对象标识符的数字形式、一个空白、
+.br
+\&短名称、又一个空白和最后的全名组成。
+.IP \fBoid_section\fR 4
+\&此选项指定配置文件中含有额外对象标识符的一个段。
+.br
+\&每一行应由对象标识符的短名称、一个 \fB=\fR 和数字形式组成。
+.br
+\&使用此选项时短名和全名是相同的。
+.IP \fBRANDFILE\fR 4
+\&启动时会把指定的文件载入随机数生成器，
+.br
+\&退出时会向其写入 256 字节。
+.br
+\&它用于私钥生成。
+.IP \fBencrypt_key\fR 4
+\&若将其设为 \fBno\fR，则所生成的私钥不会被加密。
+.br
+\&这等价于命令行选项 \fB\-noenc\fR。
+.br
+\&为兼容起见，\fBencrypt_rsa_key\fR 是等价的选项。
+.IP \fBdefault_md\fR 4
+\&此选项指定要使用的摘要算法。
+.br
+\&OpenSSL \fBdgst\fR 命令支持的摘要算法都可以使用。
+.br
+\&此选项可以在命令行上被覆盖。
+.br
+\&某些签名算法（即 Ed25519 和 Ed448）会忽略已设置的任何摘要。
+.IP \fBstring_mask\fR 4
+\&此选项会屏蔽掉某些字段中某些字符串类型的用法。
+.br
+\&大多数用户不需要修改此选项。
+.br
+\&它可以设为下面几个值：
+.RS 4
+.IP "\fButf8only\fR \- only UTF8Strings are used (this is the default value)" 4
+\&只使用 UTF8String（这是默认值）。
+.PD 0
+.IP "\fBpkix\fR \- any string type except T61Strings" 4
+\&除 T61String 之外的任何字符串类型。
+.IP "\fBnombstr\fR \- any string type except BMPStrings and UTF8Strings" 4
+\&除 BMPString 和 UTF8String 之外的任何字符串类型。
+.IP "\fBdefault\fR \- any kind of string type" 4
+\&任意字符串类型。
+.RE
+.RS 4
+.PD
+.Sp
+\&注意：2003 年之后 \fButf8only\fR 是 RFC2459 中的 PKIX 推荐做法，
+.br
+\&也是 \fBstring_mask\fR 的默认值；\fBdefault\fR 并不是默认选项。
+.br
+\&\fBnombstr\fR 值是对某些软件的一种变通，
+.br
+\&这些软件处理变长的 BMPString 和 UTF8String 时会有问题。
+.RE
+.IP \fBreq_extensions\fR 4
+\&此选项指定配置文件中含有一组扩展的一个段，
+.br
+\&这些扩展会加到证书请求中。
+.br
+\&它可以通过 \fB\-reqexts\fR（或 \fB\-extensions\fR）命令行开关覆盖。
+.br
+\&扩展段格式的细节请参阅 \fBx509v3_config\fR\|(5) 手册页。
+.IP \fBx509_extensions\fR 4
+\&此选项指定配置文件中含有一组扩展的一个段，
+.br
+\&使用 \fB\-x509\fR 时这些扩展会加到所生成的证书中。
+.br
+\&它可以通过 \fB\-extensions\fR 命令行开关覆盖。
+.IP \fBprompt\fR 4
+\&若将其设为 \fBno\fR，则不再提示输入证书字段，
+.br
+\&而是直接从配置文件中取值。
+.br
+\&它还会改变 \fBdistinguished_name\fR 和 \fBattributes\fR 段所期望的格式。
+.IP \fButf8\fR 4
+\&若将其设为 \fByes\fR，则字段取值被解释为 UTF8 字符串，
+.br
+\&默认则解释为 ASCII。
+.br
+\&这意味着字段取值无论是从终端提示输入，
+.br
+\&还是来自配置文件，都必须是合法的 UTF8 字符串。
+.IP \fBattributes\fR 4
+\&此选项指定含有任何请求属性的段：其格式与 \fBdistinguished_name\fR 相同。
+.br
+\&通常其中可以包含 challengePassword 或 unstructuredName 等类型。
+.br
+\&OpenSSL 的请求签名工具目前会忽略它们，
+.br
+\&但某些 CA 可能需要它们。
+.IP \fBdistinguished_name\fR 4
+\&此选项指定这样一个段：
+.br
+\&生成证书或证书请求时要提示输入的识别名（DN）字段就定义在那里。
+.br
+\&其格式在下一节中说明。
+.SH "识别名与属性段格式"
+识别名段和属性段有两种不同的格式。
+.br
+\&若把 \fBprompt\fR 选项设为 \fBno\fR，
+.br
+\&则这些段只由字段名和取值组成，例如：
+.PP
+.Vb 3
+\& CN=My Name
+\& OU=My Organization
+\& emailAddress=someone@somewhere.org
+.Ve
+.PP
+这样外部程序（例如图形界面程序）就能生成一个含全部字段名和取值的模板文件，
+.br
+\&直接交给本命令使用。
+.br
+\&这类配置文件的一个例子见「示例」一节。
+.PP
+另一种情况：若没有 \fBprompt\fR 选项，或它并未设为 \fBno\fR，
+.br
+\&那么文件中就含有提示输入字段的信息，由如下形式的行组成：
+.PP
+.Vb 4
+\& fieldName="prompt"
+\& fieldName_default="default field value"
+\& fieldName_min= 2
+\& fieldName_max= 4
+.Ve
+.PP
+"fieldName" 是所用的字段名，例如 commonName（或 CN）。
+.br
+\&"prompt" 字符串用于提示用户输入相应内容。
+.br
+\&若用户什么都没输入，则使用默认值；
+.br
+\&若没有默认值，则省略该字段。
+.br
+\&即使有默认值，只要用户输入 \&"." 字符，仍然可以省略该字段。
+.PP
+输入的字符数必须在 fieldName_min 与 fieldName_max 限制之间：
+.br
+\&根据所用字段还可能有额外的限制
+.br
+\&（例如 countryName 只能是两个字符长，而且必须能放进 PrintableString）。
+.PP
+有些字段（例如 organizationName）在一个 DN 中可以使用多次。
+.br
+\&这会带来一个问题，因为配置文件无法识别出现两次的同名项。
+.br
+\&为避免这个问题，若字段名中含有若干字符之后跟一个句点，
+.br
+\&这些字符会被忽略。
+.br
+\&例如，第二个 organizationName 可以写成 "1.organizationName" 来输入。
+.PP
+实际允许的字段名是任何对象标识符的短名或全名。
+.br
+\&它们被编译进 OpenSSL，包括 commonName、countryName、localityName、
+.br
+\&organizationName、organizationalUnitName、stateOrProvinceName 等常用取值。
+.br
+\&此外还包括 emailAddress，以及 name、surname、givenName、initials 和 dnQualifier。
+.PP
+附加的对象标识符可以用配置文件中的 \fBoid_file\fR 或 \fBoid_section\fR 选项定义。
+.br
+\&任何附加字段都会被当作 DirectoryString 处理。
+.SH "示例"
+查看并校验证书请求：
+.PP
+.Vb 1
+\& openssl req \-in req.pem \-text \-verify \-noout
+.Ve
+.PP
+指定用于加密私钥的加密算法：
+.PP
+.Vb 1
+\& openssl req \-newkey rsa:2048 \-keyout privatekey.pem \-out request.csr \-cipher aes\-256\-cbc
+.Ve
+.PP
+先创建一个私钥，再据此生成证书请求：
+.PP
+.Vb 2
+\& openssl genrsa \-out key.pem 2048
+\& openssl req \-new \-key key.pem \-out req.pem
+.Ve
+.PP
+同上，但只用 req：
+.PP
+.Vb 1
+\& openssl req \-newkey rsa:2048 \-keyout key.pem \-out req.pem
+.Ve
+.PP
+生成一个自签名根证书：
+.PP
+.Vb 1
+\& openssl req \-x509 \-newkey rsa:2048 \-keyout key.pem \-out req.pem
+.Ve
+.PP
+创建一个 SM2 私钥，再据此生成证书请求：
+.PP
+.Vb 2
+\& openssl ecparam \-genkey \-name SM2 \-out sm2.key
+\& openssl req \-new \-key sm2.key \-out sm2.csr \-sm3 \-sigopt "distid:1234567812345678"
+.Ve
+.PP
+查看并校验一个 SM2 证书请求：
+.PP
+.Vb 1
+\& openssl req \-verify \-in sm2.csr \-sm3 \-vfyopt "distid:1234567812345678"
+.Ve
+.PP
+\fBoid_file\fR 选项所指向文件的一个例子：
+.PP
+.Vb 2
+\& 1.2.3.4        shortName       A longer Name
+\& 1.2.3.6        otherName       Other longer Name
+.Ve
+.PP
+\fBoid_section\fR 所指向的一个段，其中使用了变量展开：
+.PP
+.Vb 2
+\& testoid1=1.2.3.5
+\& testoid2=${testoid1}.6
+.Ve
+.PP
+一个提示输入字段取值的示例配置文件：
+.PP
+.Vb 6
+\& [ req ]
+\& default_bits           = 2048
+\& default_keyfile        = privkey.pem
+\& distinguished_name     = req_distinguished_name
+\& attributes             = req_attributes
+\& req_extensions         = v3_ca
+\&
+\& dirstring_type = nombstr
+\&
+\& [ req_distinguished_name ]
+\& countryName                    = Country Name (2 letter code)
+\& countryName_default            = AU
+\& countryName_min                = 2
+\& countryName_max                = 2
+\&
+\& localityName                   = Locality Name (eg, city)
+\&
+\& organizationalUnitName         = Organizational Unit Name (eg, section)
+\&
+\& commonName                     = Common Name (eg, YOUR name)
+\& commonName_max                 = 64
+\&
+\& emailAddress                   = Email Address
+\& emailAddress_max               = 40
+\&
+\& [ req_attributes ]
+\& challengePassword              = A challenge password
+\& challengePassword_min          = 4
+\& challengePassword_max          = 20
+\&
+\& [ v3_ca ]
+\&
+\& subjectKeyIdentifier=hash
+\& authorityKeyIdentifier=keyid:always,issuer:always
+\& basicConstraints = critical, CA:true
+.Ve
+.PP
+一个含全部字段取值的示例配置：
+.PP
+.Vb 7
+\& [ req ]
+\& default_bits           = 2048
+\& default_keyfile        = keyfile.pem
+\& distinguished_name     = req_distinguished_name
+\& attributes             = req_attributes
+\& prompt                 = no
+\& output_password        = mypass
+\&
+\& [ req_distinguished_name ]
+\& C                      = GB
+\& ST                     = Test State or Province
+\& L                      = Test Locality
+\& O                      = Organization Name
+\& OU                     = Organizational Unit Name
+\& CN                     = Common Name
+\& emailAddress           = test@email.address
+\&
+\& [ req_attributes ]
+\& challengePassword              = A challenge password
+.Ve
+.PP
+在命令行上给出最常用属性（使用者名称和扩展）的例子：
+.PP
+.Vb 4
+\& openssl req \-new \-subj "/C=GB/CN=foo" \e
+\&                  \-addext "subjectAltName = DNS:foo.co.uk" \e
+\&                  \-addext "certificatePolicies = 1.2.3.4" \e
+\&                  \-newkey rsa:2048 \-keyout key.pem \-out req.pem
+.Ve
+.SH "注意事项"
+由 MSIE 中的 \fBXenroll\fR 生成的证书请求带有已添加的扩展。
+.br
+\&其中包含决定密钥用途（仅签名或通用）的 \fBkeyUsage\fR 扩展，
+.br
+\&以及脚本在 \fBextendedKeyUsage\fR 扩展中输入的其它 OID。
+.SH "诊断信息"
+下列消息是常被问到的：
+.PP
+.Vb 2
+\&        Using configuration from /some/path/openssl.cnf
+\&        Unable to load config info
+.Ve
+.PP
+过一段时间之后会接着出现：
+.PP
+.Vb 2
+\&        unable to find \*(Aqdistinguished_name\*(Aq in config
+\&        problems making Certificate Request
+.Ve
+.PP
+第一条错误消息就是线索：它找不到配置文件！
+.br
+\&某些操作（例如查看证书请求）并不需要配置文件，所以并不强制使用它。
+.br
+\&然而生成证书或请求确实需要配置文件。
+.br
+\&这可以视为一个缺陷。
+.PP
+另一条令人费解的消息是：
+.PP
+.Vb 2
+\&        Attributes:
+\&            a0:00
+.Ve
+.PP
+当没有任何属性、而请求中又包含了正确的空 \fBSET OF\fR 结构
+.br
+\&（其 DER 编码为 0xa0 0x00）时，就会显示这条消息。
+.br
+\&若你只看到：
+.PP
+.Vb 1
+\&        Attributes:
+.Ve
+.PP
+那么 \fBSET OF\fR 是缺失的，这种编码在技术上无效（但会被容忍）。
+.br
+\&更多信息请参阅命令行选项 \fB\-asn1\-kludge\fR 的说明。
+.SH "缺陷"
+OpenSSL 对 T61String（又名 TeletexString）的处理是有问题的：
+.br
+\&它实际上把它们当作 ISO\-8859\-1（Latin 1）处理，
+.br
+\&Netscape 和 MSIE 的行为也类似。
+.br
+\&若你需要 PrintableString 中不可用的字符，
+.br
+\&而又不想或不能使用 BMPString，就可能遇到问题。
+.PP
+由于这种 T61String 的处理方式，
+.br
+\&在 OpenSSL 中表示带重音字符唯一正确的方法是使用 BMPString：
+.br
+\&可惜 Netscape 目前处理不了这种字符串。
+.br
+\&若必须在 Netscape 和 MSIE 中使用带重音字符，
+.br
+\&目前就只能使用无效的 T61String 形式。
+.PP
+当前的提示方式不太友好。
+.br
+\&它不允许你确认刚刚输入的内容。
+.br
+\&其它内容，例如证书请求中的扩展，则静态地定义在配置文件里。
+.br
+\&其中有些（例如 subjectAltName 中的电子邮件地址）本应由用户输入。
+.SH "相关命令"
+\fBopenssl\fR\|(1)、
+\fBopenssl\-x509\fR\|(1)、
+\fBopenssl\-ca\fR\|(1)、
+\fBopenssl\-genrsa\fR\|(1)、
+\fBopenssl\-gendsa\fR\|(1)、
+\fBconfig\fR\|(5)、
+\fBx509v3_config\fR\|(5)
+.SH "历史"
+默认的加密算法在 OpenSSL 3.5 中由 3DES 改为 AES\-256。
+.PP
+\fB\-section\fR 选项在 OpenSSL 3.0.0 中加入。
+.PP
+\fB\-multivalue\-rdn\fR 选项在 OpenSSL 3.0.0 中已过时，且没有任何效果。
+.PP
+\fB\-engine\fR 选项在 OpenSSL 3.0 中废弃。
+.br
+\fB\-nodes\fR 选项同样在 OpenSSL 3.0 中废弃；请改用 \fB\-noenc\fR。
+.PP
+\fB\-reqexts\fR 选项在 OpenSSL 3.2 中成为 \fB\-extensions\fR 的别名。
+.PP
+自 OpenSSL 3.2 起，除非给出 \fB\-x509v1\fR，
+.br
+\&生成的证书带有 X.509 版本 3，
+.br
+\&并且默认包含密钥标识符扩展。
+.PP
+自 OpenSSL 3.3 起，\fB\-verify\fR 选项失败时将以 1 退出。
+.SH "版权"
+Copyright 2000\-2025 The OpenSSL Project Authors. All Rights Reserved.
+.PP
+Licensed under the Apache License 2.0 (the "License").  You may not use
+this file except in compliance with the License.  You can obtain a copy
+in the file LICENSE in the source distribution or at
+<https://www.openssl.org/source/license.html>.
