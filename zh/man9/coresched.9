@@ -1,0 +1,217 @@
+.ll 140
+.TH "CORESCHED" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+\" t
+.\"     Title: coresched
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+coresched \- 管理任务的核心调度 cookie
+.SH "概述"
+.sp
+\fBcoresched\fP [\fBget\fP] [\fB\-s\fP \fIpid\fP]
+.sp
+\fBcoresched\fP \fBnew\fP [\fB\-t\fP \fItype\fP] \fB\-d\fP \fIpid\fP
+.sp
+\fBcoresched\fP \fBnew\fP [\fB\-t\fP \fItype\fP] \-\- \fIcommand\fP [\fIargument\fP...]
+.sp
+\fBcoresched\fP \fBcopy\fP [\fB\-s\fP \fIpid\fP] [\fB\-t\fP \fItype\fP] \fB\-d\fP \fIpid\fP
+.sp
+\fBcoresched\fP \fBcopy\fP [\fB\-s\fP \fIpid\fP] [\fB\-t\fP \fItype\fP] \-\- \fIcommand\fP [\fIargument\fP...]
+.SH "描述"
+.sp
+\fBcoresched\fP 命令用于根据 \fIpid\fP 获取或修改
+运行中进程的核心调度 cookie，
+或者以核心调度 cookie 启动新的 \fIcommand\fP。
+.sp
+核心调度允许定义一组可以共享同一物理核心的任务。
+其实现方式是为每个任务分配一个 cookie。
+只有 cookie 相同的任务才允许被调度到同一物理核心上。
+.sp
+可以为任务分配新的随机 cookie，
+也可以从另一个任务复制 cookie。
+无法自行指定 cookie 的取值。
+.SH "功能"
+.sp
+\fBget\fP
+.RS 4
+获取 \fB\-s\fP 指定的 PID 的核心调度 cookie。
+若省略 \fB\-s\fP，则获取当前 \fBcoresched\fP 进程的 cookie。
+.RE
+.sp
+\fBnew\fP
+.RS 4
+为 \fB\-d\fP 指定的已有 PID 分配新的 cookie，
+或者以新 cookie 执行 \fIcommand\fP。
+.RE
+.sp
+\fBcopy\fP
+.RS 4
+把已有 PID（\fB\-s\fP）的 cookie
+复制到另一个 PID（\fB\-d\fP），
+或者以该 cookie 执行 \fIcommand\fP。
+若省略 \fB\-s\fP，则获取当前 \fBcoresched\fP 进程的 cookie。
+.RE
+.sp
+若未指定任何功能，则运行 \fBget\fP 功能。
+.SH "选项"
+.sp
+\fB\-s\fP, \fB\-\-source\fP \fIPID\fP
+.RS 4
+从哪个 \fIPID\fP 获取 cookie。
+若省略此选项，则从当前 \fBcoresched\fP 进程获取 cookie。
+.RE
+.sp
+\fB\-d\fP, \fB\-\-dest\fP \fIPID\fP
+.RS 4
+要修改哪个 \fIPID\fP 的 cookie。
+.RE
+.sp
+\fB\-t\fP, \fB\-\-dest\-type\fP \fITYPE\fP
+.RS 4
+将被修改 cookie 的 PID 的类型。
+可以是以下三个值之一：
+.sp
+.RS 4
+.IP \(bu 2.3
+\fBpid\fP，即进程 ID
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fBtgid\fP，即线程组 ID（默认值）
+.RE
+.sp
+.RS 4
+.IP \(bu 2.3
+\fBpgid\fP，即进程组 ID
+.RE
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+修改任务 cookie 时显示额外信息。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助信息并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本信息并退出。
+.RE
+.SH "示例"
+.sp
+获取 coresched 任务自身（通常继承自其父进程）
+的核心调度 cookie：
+.RS 4
+\fBcoresched get\fP
+.RE
+.sp
+获取 PID 为 \fI123\fP 的任务的核心调度 cookie：
+.RS 4
+\fBcoresched get \-s\fP \fI123\fP
+.RE
+.sp
+为 PID 为 \fI123\fP 的任务分配新的核心调度 cookie：
+.RS 4
+\fBcoresched new \-d\fP \fI123\fP
+.RE
+.sp
+以新的核心调度 cookie 启动一个新任务：
+.RS 4
+\fBcoresched new\fP \-\- \fIcommand\fP [\fIargument\fP...]
+.RE
+.sp
+把当前 coresched 进程的 cookie 复制给
+pid 为 \fI456\fP 的另一个任务：
+.RS 4
+\fBcoresched copy \-d\fP \fI456\fP
+.RE
+.sp
+把 pid 为 \fI123\fP 的任务的 cookie
+复制给 pid 为 \fI456\fP 的另一个任务：
+.RS 4
+\fBcoresched copy \-s\fP \fI123\fP \fB\-d\fP \fI456\fP
+.RE
+.sp
+把 pid 为 \fI123\fP 的任务的 cookie
+复制给新任务 \fIcommand\fP：
+.RS 4
+\fBcoresched copy \-s\fP \fI123\fP \-\- \fIcommand\fP [\fIargument\fP...]
+.RE
+.sp
+把 pid 为 \fI123\fP 的任务的 cookie
+复制给进程组 ID 为 \fI456\fP 的进程组：
+.RS 4
+\fBcoresched copy \-s\fP \fI123\fP \fB\-t\fP \fIpgid\fP \fB\-d\fP \fI456\fP
+.RE
+.SH "权限"
+.sp
+获取或修改某进程的核心调度 cookie，
+需要对该进程拥有 \fBPTRACE_MODE_READ_REALCREDS\fP
+的 ptrace 访问权限。
+更多信息请参见 \fBptrace\fP(2) 中
+"Ptrace access mode checking" 一节。
+.SH "退出状态"
+.sp
+成功时，\fBcoresched\fP 返回 0。
+若 \fBcoresched\fP 失败，则打印错误信息并返回 1。
+.sp
+若正在执行 \fIcommand\fP，\fBcoresched\fP 的返回值
+即为 \fIcommand\fP 的返回值。
+.SH "注意事项"
+.sp
+\fBcoresched\fP 需要内核支持核心调度。
+可通过内核配置选项 \fBCONFIG_SCHED_CORE\fP 启用。
+.SH "作者"
+.sp
+.MTO "thijs\(atraymakers.nl" "Thijs Raymakers" ","
+.MTO "pauld\(atredhat.com" "Phil Auld" ""
+.SH "版权"
+.sp
+Copyright © 2024 Thijs Raymakers and Phil Auld. This is free software licensed under the EUPL.
+.SH "参见"
+.sp
+\fBchrt\fP(1),
+\fBnice\fP(1),
+\fBrenice\fP(1),
+\fBtaskset\fP(1),
+\fBptrace\fP(2),
+\fBsched\fP(7)
+.sp
+Linux 内核源文件 \fIDocumentation/admin\-guide/hw\-vuln/core\-scheduling.rst\fP
+.SH "报告缺陷"
+.sp
+报告缺陷请使用\c
+.URL "https://github.com/util\-linux/util\-linux/issues" "issue tracker" "."
+.SH "获取方式"
+.sp
+\fBcoresched\fP 命令属于 util\-linux 软件包，
+可从\c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
