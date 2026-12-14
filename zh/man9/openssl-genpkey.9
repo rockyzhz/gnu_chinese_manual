@@ -1,0 +1,585 @@
+.\" 本文件是 OpenSSL genpkey(1) 手册页的中文翻译（节号改为 9，便于与本项目其它页面统一）。
+.\" 译文仅供参考，以英文原文为准。
+.\" 原文版权声明如下（保留英文原文）：
+.\"
+.\" Copyright 2006\-2025 The OpenSSL Project Authors. All Rights Reserved.
+.\"
+.\" Licensed under the Apache License 2.0 (the "License").  You may not use
+.\" this file except in compliance with the License.  You can obtain a copy
+.\" in the file LICENSE in the source distribution or at
+.\" <https://www.openssl.org/source/license.html>.
+.de Sp \" Vertical space (when we can't use .PP)
+.if t .sp .5v
+.if n .sp
+..
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve \" End verbatim text
+.ft R
+.fi
+..
+.\" \*(C` and \*(C' are quotes in nroff, nothing in troff, for use with C<>.
+.ie n \{\
+.    ds C` ""
+.    ds C' ""
+'br\}
+.el\{\
+.    ds C`
+.    ds C'
+'br\}
+.\"
+.\" Escape single quotes in literal strings from groff's Unicode transform.
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.
+.ll 140
+.TH "OPENSSL-GENPKEY" "9" "2026-01-27" "3.5.5" "OpenSSL 手册"
+.SH "名称"
+openssl\-genpkey \- 生成私钥或密钥对
+.SH SYNOPSIS
+\&\fBopenssl\fR \fBgenpkey\fR
+[\fB\-help\fR]
+[\fB\-out\fR \fIfilename\fR]
+[\fB\-outpubkey\fR \fIfilename\fR]
+[\fB\-outform\fR \fBDER\fR|\fBPEM\fR]
+[\fB\-verbose\fR]
+[\fB\-quiet\fR]
+[\fB\-pass\fR \fIarg\fR]
+[\fB\-\fR\f(BIcipher\fR]
+[\fB\-paramfile\fR \fIfile\fR]
+[\fB\-algorithm\fR \fIalg\fR]
+[\fB\-pkeyopt\fR \fIopt\fR:\fIvalue\fR]
+[\fB\-genparam\fR]
+[\fB\-text\fR]
+[\fB\-rand\fR \fIfiles\fR]
+[\fB\-writerand\fR \fIfile\fR]
+[\fB\-engine\fR \fIid\fR]
+.PP
+[\fB\-provider\fR \fIname\fR]
+[\fB\-provider\-path\fR \fIpath\fR]
+[\fB\-provparam\fR \fI[name:]key=value\fR]
+[\fB\-propquery\fR \fIpropq\fR]
+[\fB\-config\fR \fIconfigfile\fR]
+.SH "描述"
+本命令生成一个私钥或一对密钥。
+.SH "选项"
+.IP \fB\-help\fR 4
+\&输出用法消息。
+.IP "\fB\-out\fR \fIfilename\fR" 4
+\&把私钥输出到指定文件。
+.br
+\&若未指定此参数，则使用标准输出。
+.IP "\fB\-outpubkey\fR \fIfilename\fR" 4
+\&把公钥输出到指定文件。
+.br
+\&若未指定此参数，则不输出公钥。
+.IP "\fB\-outform\fR \fBDER\fR|\fBPEM\fR" 4
+\&输出格式（给出 \fB\-genparam\fR 时除外），
+.br
+\&默认为 \fBPEM\fR。
+.br
+\&详情请参阅 \fBopenssl\-format\-options\fR\|(1)。
+.Sp
+\&给出 \fB\-genparam\fR 时，\fB\-outform\fR 被忽略。
+.IP \fB\-verbose\fR 4
+\&生成密钥时输出“状态点”。
+.IP \fB\-quiet\fR 4
+\&生成密钥时不输出“状态点”。
+.IP "\fB\-pass\fR \fIarg\fR" 4
+\&输出文件的口令来源。
+.br
+\&关于 \fIarg\fR 格式的更多信息，请参阅 \fBopenssl\-passphrase\-options\fR\|(1)。
+.IP \fB\-\fR\f(BIcipher\fR 4
+\&此选项用给定的加密算法加密私钥。
+.br
+\&\fBEVP_get_cipherbyname()\fR 接受的任何算法名都可以，例如 \fBdes3\fR。
+.IP "\fB\-algorithm\fR \fIalg\fR" 4
+\&要使用的公钥算法，例如 RSA、DSA、DH 或 DHX。
+.br
+\&使用此选项时，它必须位于任何 \fB\-pkeyopt\fR 选项之前。
+.br
+\&\fB\-paramfile\fR 与 \fB\-algorithm\fR 两个选项互斥。
+.br
+\&除内建的标准算法外，引擎或提供者还可以加入其它算法。
+.Sp
+\&用于生成私钥的内建算法名有：RSA、RSA\-PSS、EC、X25519、X448、
+.br
+\&ED25519、ED448、ML\-DSA 和 ML\-KEM。
+.Sp
+\&用于生成参数（见 \fB\-genparam\fR 选项）的内建算法名有：DH、DSA 和 EC。
+.Sp
+\&注意：算法名 X9.42 DH 可以用作 DHX 密钥的同义词，
+.br
+\&而 PKCS#3 指的是 DH 密钥。
+.br
+\&DH 与 DHX 密钥之间有些选项并不通用。
+.IP "\fB\-pkeyopt\fR \fIopt\fR:\fIvalue\fR" 4
+\&把公钥算法选项 \fIopt\fR 设为 \fIvalue\fR。
+.br
+\&具体支持哪些选项取决于所用公钥算法及其实现。
+.br
+\&更多细节请参阅后文的「密钥生成选项」和「参数生成选项」。
+.Sp
+\&要列出某个算法可用的 \fIopt\fR 值，请用：
+\&\fBopenssl\fR \fBgenpkey\fR \-algorithm XXX \-help
+.IP \fB\-genparam\fR 4
+\&生成一组参数而不是私钥。
+.br
+\&使用此选项时，它必须位于任何 \fB\-algorithm\fR、\fB\-paramfile\fR 或 \fB\-pkeyopt\fR 选项之前。
+.IP "\fB\-paramfile\fR \fIfilename\fR" 4
+\&有些公钥算法基于一组参数生成私钥。
+.br
+\&这些参数可以用此选项提供。
+.br
+\&若使用此选项，所用的公钥算法由参数决定。
+.br
+\&使用此选项时，它必须位于任何 \fB\-pkeyopt\fR 选项之前。
+.br
+\&\fB\-paramfile\fR 与 \fB\-algorithm\fR 两个选项互斥。
+.IP \fB\-text\fR 4
+\&在 PEM 或 DER 结构之外，
+.br
+\&还以（未加密的）文本形式打印私钥、公钥和参数。
+.IP "\fB\-rand\fR \fIfiles\fR, \fB\-writerand\fR \fIfile\fR" 4
+\&详情请参阅 \fBopenssl\fR\|(1) 中的「Random State Options」（随机状态选项）。
+.IP "\fB\-engine\fR \fIid\fR" 4
+\&见 \fBopenssl\fR\|(1) 中的「Engine Options」（引擎选项）。
+.br
+\&此选项已废弃。
+.IP "\fB\-provider\fR \fIname\fR" 4
+.PD 0
+.IP "\fB\-provider\-path\fR \fIpath\fR" 4
+.IP "\fB\-provparam\fR \fI[name:]key=value\fR" 4
+.IP "\fB\-propquery\fR \fIpropq\fR" 4
+.PD
+\&见 \fBopenssl\fR\|(1)、\fBprovider\fR\|(7) 和 \fBproperty\fR\|(7) 中的「Provider Options」（提供者选项）。
+.IP "\fB\-config\fR \fIconfigfile\fR" 4
+\&见 \fBopenssl\fR\|(1) 中的「Configuration Option」（配置项选项）。
+.SH "密钥生成选项"
+各算法、乃至同一算法的不同实现所支持的选项都可能不同。
+.br
+\&OpenSSL 各实现所提供的选项详述如下。
+.br
+\&X25519、X448、ED25519 和 ED448 算法没有定义密钥生成选项。
+.SS "RSA 密钥生成选项"
+.IP \fBrsa_keygen_bits:numbits\fR 4
+\&所生成密钥的位数。未指定时使用 2048。
+.IP \fBrsa_keygen_primes:numprimes\fR 4
+\&所生成密钥中素数的个数。未指定时使用 2。
+.IP \fBrsa_keygen_pubexp:value\fR 4
+\&RSA 公开指数值。
+.br
+\&可以是一个很大的十进制数，
+.br
+\&若以 \f(CW\*(C`0x\*(C'\fR 开头则可为十六进制数。
+.br
+\&默认值为 65537。
+.SS "RSA-PSS 密钥生成选项"
+注意：默认情况下 \fBRSA\-PSS\fR 密钥没有任何参数限制。
+.IP "\fBrsa_keygen_bits\fR:\fInumbits\fR, \fBrsa_keygen_primes\fR:\fInumprimes\fR, \fBrsa_keygen_pubexp\fR:\fIvalue\fR" 4
+\&这些选项与 \fBRSA\fR 算法中的含义相同。
+.IP \fBrsa_pss_keygen_md\fR:\fIdigest\fR 4
+\&若设置，则密钥受限，只能使用 \fIdigest\fR 做签名。
+.IP \fBrsa_pss_keygen_mgf1_md\fR:\fIdigest\fR 4
+\&若设置，则密钥受限，只能用 \fIdigest\fR 作为其 MGF1 参数。
+.IP \fBrsa_pss_keygen_saltlen\fR:\fIlen\fR 4
+\&若设置，则密钥受限，并由 \fIlen\fR 指定最小盐长度。
+.SS "EC 密钥生成选项"
+EC 密钥生成选项也可用于参数生成。
+.IP \fBec_paramgen_curve\fR:\fIcurve\fR 4
+\&要使用的 EC 曲线。
+.br
+\&OpenSSL 支持 NIST 曲线名，例如「P\-256」。
+.IP \fBec_param_enc\fR:\fIencoding\fR 4
+\&参数所用的编码方式。
+.br
+\&\fIencoding\fR 参数必须是 \fBnamed_curve\fR 或 \fBexplicit\fR，
+.br
+\&默认值为 \fBnamed_curve\fR。
+.SS "ML-DSA 密钥生成选项"
+.IP \fBhexseed\fR:\fIseed\fR 4
+\&以十六进制形式指定可选的 ML\-DSA 种子 \fIseed\fR。
+.br
+\&种子为 32 字节，即 64 个十六进制数字。
+.br
+\&由显式种子生成时，密钥完全由种子值决定。
+.br
+\&若其他用户能看到运行中进程的命令行参数，
+.br
+\&此选项可能危及私钥的安全，除测试外最好避免使用。
+.Sp
+\&更多细节请参阅 \fBEVP_PKEY\-ML\-DSA\fR\|(7)。
+.SS "ML-KEM 密钥生成选项"
+.IP \fBhexseed\fR:\fIseed\fR 4
+\&以十六进制形式指定可选的 ML\-KEM 种子 \fIseed\fR。
+.br
+\&种子为 64 字节，即 128 个十六进制数字。
+.br
+\&由显式种子生成时，密钥完全由种子值决定。
+.br
+\&若其他用户能看到运行中进程的命令行参数，
+.br
+\&此选项可能危及私钥的安全，除测试外最好避免使用。
+.Sp
+\&更多细节请参阅 \fBEVP_PKEY\-ML\-KEM\fR\|(7)。
+.SS "DH 密钥生成选项"
+.IP \fBgroup\fR:\fIname\fR 4
+\&若在此使用具名群组，则不需要 \fBparamfile\fR 选项。
+.br
+\&参见下文「DH 参数生成选项」一节。
+.SH "参数生成选项"
+各算法、乃至同一算法的不同实现所支持的选项都可能不同。
+.br
+\&OpenSSL 各实现所提供的选项详述如下。
+.SS "DSA 参数生成选项"
+.IP \fBdsa_paramgen_bits\fR:\fInumbits\fR 4
+\&所生成素数的位数。未指定时使用 2048。
+.IP \fBdsa_paramgen_q_bits\fR:\fInumbits\fR 4
+.PD 0
+.IP \fBqbits\fR:\fInumbits\fR 4
+.PD
+\&q 参数的位数。必须是 160、224 或 256 之一。未指定时使用 224。
+.IP \fBdsa_paramgen_md\fR:\fIdigest\fR 4
+.PD 0
+.IP \fBdigest\fR:\fIdigest\fR 4
+.PD
+\&参数生成过程中使用的摘要算法。必须是 \fBsha1\fR、\fBsha224\fR 或 \fBsha256\fR 之一。
+.br
+\&若设置，则 \fBq\fR 的位数将与指定摘要的输出长度一致，
+.br
+\&并忽略 \fBdsa_paramgen_q_bits\fR 参数。
+.br
+\&若未设置，则使用输出长度与 \fBq\fR 位数相匹配的摘要，
+.br
+\&即 q 长为 160 时用 \fBsha1\fR，
+.br
+\&为 224 时用 \fBsha224\fR，为 256 时用 \fBsha256\fR。
+.IP \fBproperties\fR:\fIquery\fR 4
+\&从提供者取用摘要时使用的 \fIdigest\fR 属性查询串 \fIquery\fR。
+.IP \fBtype\fR:\fItype\fR 4
+\&要使用的生成类型。
+.br
+\&将其设为 1 表示使用旧的 FIPS186\-2 参数生成方式。
+.br
+\&默认值 0 表示使用 FIPS186\-4 参数生成方式。
+.IP \fBgindex\fR:\fIindex\fR 4
+\&生成和校验生成元 g 的规范形式时使用的索引。
+.br
+\&将其设为 0..255 范围内的正值即可启用此模式。
+.br
+\&更大的值只会用到最低的一个字节。
+.br
+\&随后在校验密钥、验证 g 的值时必须复用同一个 \fIindex\fR。
+.br
+\&若未设置此值，则 g 无法被验证。默认值为 \-1。
+.IP \fBhexseed\fR:\fIseed\fR 4
+\&要使用的种子数据 \fIseed\fR，而不是在内部生成随机种子。
+.br
+\&此选项只应用于测试目的。
+.br
+\&它要么为所生成的参数产生固定的值，
+.br
+\&要么在该种子未能生成有效素数时失败。
+.SS "DH 参数生成选项"
+对大多数用例来说，推荐使用 \fBgroup\fR 选项而不是 \fBtype\fR 各类选项。
+.br
+\&注意：若未指定任何参数生成选项，默认并不使用 \fBgroup\fR 选项。
+.IP \fBgroup\fR:\fIname\fR 4
+.PD 0
+.IP \fBdh_param\fR:\fIname\fR 4
+.PD
+\&使用具名 DH 群组为 DH 参数选取固定的取值。
+.br
+\&若设置了此值，则忽略所有其它选项。
+.Sp
+\&与 \fBalgorithm\fR 取 \fB"DH"\fR 时相关的合法值为：
+\&"ffdhe2048"、"ffdhe3072"、"ffdhe4096"、"ffdhe6144"、"ffdhe8192"、
+\&"modp_1536"、"modp_2048"、"modp_3072"、"modp_4096"、"modp_6144"、"modp_8192"。
+.Sp
+\&与 \fBalgorithm\fR 取 \fB"DHX"\fR 时相关的合法值为
+.br
+\&RFC5114 中的名称："dh_1024_160"、"dh_2048_224"、"dh_2048_256"。
+.IP \fBdh_rfc5114\fR:\fInum\fR 4
+\&若设置此选项，则使用相应的 RFC5114 参数，
+.br
+\&而不是生成新的参数。
+.br
+\&\fInum\fR 的取值可以是 1、2 或 3，
+.br
+\&分别等价于用 \fBgroup\fR 选项指定
+.br
+\&"dh_1024_160"、"dh_2048_224" 或 "dh_2048_256"。
+.br
+\&若设置了此值，则忽略所有其它选项。
+.IP \fBpbits\fR:\fInumbits\fR 4
+.PD 0
+.IP \fBdh_paramgen_prime_len\fR:\fInumbits\fR 4
+.PD
+\&素数参数 \fIp\fR 的位数。默认为 2048。
+.IP \fBqbits\fR:\fInumbits\fR 4
+.PD 0
+.IP \fBdh_paramgen_subprime_len\fR:\fInumbits\fR 4
+.PD
+\&次素数参数 \fIq\fR 的位数。默认为 224。
+.br
+\&只有在与 \fBdh_paramgen_type\fR 选项配合生成 DHX 参数时才相关。
+.IP \fBsafeprime-generator\fR:\fIvalue\fR 4
+.PD 0
+.IP \fBdh_paramgen_generator\fR:\fIvalue\fR 4
+.PD
+\&生成元 \fIg\fR 所用的值。默认为 2。
+.br
+\&要使用此参数，\fBalgorithm\fR 选项必须是 \fB"DH"\fR。
+.IP \fBtype\fR:\fIstring\fR 4
+\&要生成的 DH 参数类型名。合法值有：
+.RS 4
+.IP """generator""" 4
+\&使用带 \fBsafeprime_generator\fR 选项的安全素数生成器。
+.br
+\&\fBalgorithm\fR 选项必须是 \fB"DH"\fR。
+.IP """fips186_4""" 4
+\&按 FIPS186\-4 生成参数。
+.br
+\&\fBalgorithm\fR 选项必须是 \fB"DHX"\fR。
+.IP """fips186_2""" 4
+\&按 FIPS186\-4 生成参数。
+.br
+\&\fBalgorithm\fR 选项必须是 \fB"DHX"\fR。
+.IP """group""" 4
+\&可与 \fBpbits\fR 选项配合，从
+.br
+\&"ffdhe2048"、"ffdhe3072"、"ffdhe4096"、"ffdhe6144" 或 "ffdhe8192" 中选一个。
+.br
+\&\fBalgorithm\fR 选项必须是 \fB"DH"\fR。
+.IP """default""" 4
+\&根据 \fBalgorithm\fR 选择一个默认类型。
+.br
+\&OpenSSL 默认提供者用它来为向后兼容设定类型。
+.br
+\&若 \fBalgorithm\fR 为 \fB"DH"\fR，则使用 \fB"generator"\fR。
+.br
+\&若 \fBalgorithm\fR 为 \fB"DHX"\fR，则使用 \fB"fips186_2"\fR。
+.RE
+.RS 4
+.RE
+.IP \fBdh_paramgen_type\fR:\fIvalue\fR 4
+\&要生成的 DH 参数类型。
+.br
+\&合法值为 0、1、2 或 3，
+.br
+\&分别对应于把 \fBtype\fR 选项设为
+.br
+\&"generator"、"fips186_2"、"fips186_4" 或 "group"。
+.IP \fBdigest\fR:\fIdigest\fR 4
+\&参数生成过程中使用的摘要算法。必须是 \fBsha1\fR、\fBsha224\fR 或 \fBsha256\fR 之一。
+.br
+\&若设置，则 \fBqbits\fR 的位数将与指定摘要的输出长度一致，
+.br
+\&并忽略 \fBqbits\fR 参数。
+.br
+\&若未设置，则使用输出长度与 \fBq\fR 位数相匹配的摘要，
+.br
+\&即 q 长为 160 时用 \fBsha1\fR，
+.br
+\&为 224 时用 \fBsha224\fR，为 256 时用 \fBsha256\fR。
+.br
+\&只有 "fips186_4" 和 "fips186_2" 密钥生成方式会用到此项。
+.IP \fBproperties\fR:\fIquery\fR 4
+\&从提供者取用摘要时使用的 \fIdigest\fR 属性查询串 \fIquery\fR。
+.br
+\&只有 "fips186_4" 和 "fips186_2" 密钥生成方式会用到此项。
+.IP \fBgindex\fR:\fIindex\fR 4
+\&生成和校验生成元 g 的规范形式时使用的索引。
+.br
+\&将其设为 0..255 范围内的正值即可启用此模式。
+.br
+\&更大的值只会用到最低的一个字节。
+.br
+\&随后在校验密钥、验证 g 的值时必须复用同一个 \fIindex\fR。
+.br
+\&若未设置此值，则 g 无法被验证。默认值为 \-1。
+.br
+\&只有 "fips186_4" 和 "fips186_2" 密钥生成方式会用到此项。
+.IP \fBhexseed\fR:\fIseed\fR 4
+\&要使用的种子数据 \fIseed\fR，而不是在内部生成随机种子。
+.br
+\&此选项只应用于测试目的。
+.br
+\&它要么为所生成的参数产生固定的值，
+.br
+\&要么在该种子未能生成有效素数时失败。
+.br
+\&只有 "fips186_4" 和 "fips186_2" 密钥生成方式会用到此项。
+.SS "EC 参数生成选项"
+EC 参数生成选项与密钥生成时相同。参见上文「EC 密钥生成选项」。
+.SH "注意事项"
+建议优先使用 genpkey 程序而不是各算法专用的工具，
+.br
+\&因为这样可以选用额外的算法选项，
+.br
+\&也能使用由 ENGINE 提供的算法。
+.SH "示例"
+用默认参数生成一个 RSA 私钥：
+.PP
+.Vb 1
+\& openssl genpkey \-algorithm RSA \-out key.pem
+.Ve
+.PP
+用 128 位 AES 和口令「hello」加密输出的私钥：
+.PP
+.Vb 1
+\& openssl genpkey \-algorithm RSA \-out key.pem \-aes\-128\-cbc \-pass pass:hello
+.Ve
+.PP
+生成一个公开指数为 3 的 2048 位 RSA 密钥：
+.PP
+.Vb 2
+\& openssl genpkey \-algorithm RSA \-out key.pem \e
+\&     \-pkeyopt rsa_keygen_bits:2048 \-pkeyopt rsa_keygen_pubexp:3
+.Ve
+.PP
+生成可被校验的 2048 位 DSA 参数：
+.br
+\&gindex 和种子的输出值在校验密钥时是必需的，
+.br
+\&且不会被保存到输出的 pem 文件中。
+.PP
+.Vb 2
+\& openssl genpkey \-genparam \-algorithm DSA \-out dsap.pem \-pkeyopt pbits:2048 \e
+\&     \-pkeyopt qbits:224 \-pkeyopt digest:SHA256 \-pkeyopt gindex:1 \-text
+.Ve
+.PP
+由参数生成 DSA 密钥：
+.PP
+.Vb 1
+\& openssl genpkey \-paramfile dsap.pem \-out dsakey.pem
+.Ve
+.PP
+使用安全素数群组 ffdhe4096 生成 4096 位 DH 密钥：
+.PP
+.Vb 1
+\& openssl genpkey \-algorithm DH \-out dhkey.pem \-pkeyopt group:ffdhe4096
+.Ve
+.PP
+使用 RFC5114 的 group3 生成带 256 位子群的 2048 位 X9.42 DH 密钥：
+.PP
+.Vb 1
+\& openssl genpkey \-algorithm DHX \-out dhkey.pem \-pkeyopt dh_rfc5114:3
+.Ve
+.PP
+用 DH 参数文件生成 DH 密钥：
+.PP
+.Vb 1
+\& openssl genpkey \-paramfile dhp.pem \-out dhkey.pem
+.Ve
+.PP
+输出安全素数群组 ffdhe2048 的 DH 参数：
+.PP
+.Vb 1
+\& openssl genpkey \-genparam \-algorithm DH \-out dhp.pem \-pkeyopt group:ffdhe2048
+.Ve
+.PP
+使用 RFC5114 的 group2 输出带 224 位子群的 2048 位 X9.42 DH 参数：
+.PP
+.Vb 1
+\& openssl genpkey \-genparam \-algorithm DHX \-out dhp.pem \-pkeyopt dh_rfc5114:2
+.Ve
+.PP
+用 FIP186\-4 密钥生成方式输出带 224 位子群的 2048 位 X9.42 DH 参数：
+.PP
+.Vb 3
+\& openssl genpkey \-genparam \-algorithm DHX \-out dhp.pem \-text \e
+\&     \-pkeyopt pbits:2048 \-pkeyopt qbits:224 \-pkeyopt digest:SHA256 \e
+\&     \-pkeyopt gindex:1 \-pkeyopt dh_paramgen_type:2
+.Ve
+.PP
+用 FIP186\-2 密钥生成方式输出带 160 位子群的 1024 位 X9.42 DH 参数：
+.PP
+.Vb 3
+\& openssl genpkey \-genparam \-algorithm DHX \-out dhp.pem \-text \e
+\&     \-pkeyopt pbits:1024 \-pkeyopt qbits:160 \-pkeyopt digest:SHA1 \e
+\&     \-pkeyopt gindex:1 \-pkeyopt dh_paramgen_type:1
+.Ve
+.PP
+输出 2048 位 DH 参数：
+.PP
+.Vb 2
+\& openssl genpkey \-genparam \-algorithm DH \-out dhp.pem \e
+\&     \-pkeyopt dh_paramgen_prime_len:2048
+.Ve
+.PP
+使用生成元输出 2048 位 DH 参数：
+.PP
+.Vb 3
+\& openssl genpkey \-genparam \-algorithm DH \-out dhpx.pem \e
+\&     \-pkeyopt dh_paramgen_prime_len:2048 \e
+\&     \-pkeyopt dh_paramgen_type:1
+.Ve
+.PP
+生成 EC 参数：
+.PP
+.Vb 3
+\& openssl genpkey \-genparam \-algorithm EC \-out ecp.pem \e
+\&        \-pkeyopt ec_paramgen_curve:secp384r1 \e
+\&        \-pkeyopt ec_param_enc:named_curve
+.Ve
+.PP
+由参数生成 EC 密钥：
+.PP
+.Vb 1
+\& openssl genpkey \-paramfile ecp.pem \-out eckey.pem
+.Ve
+.PP
+直接生成 EC 密钥：
+.PP
+.Vb 3
+\& openssl genpkey \-algorithm EC \-out eckey.pem \e
+\&        \-pkeyopt ec_paramgen_curve:P\-384 \e
+\&        \-pkeyopt ec_param_enc:named_curve
+.Ve
+.PP
+生成一个 X25519 私钥：
+.PP
+.Vb 1
+\& openssl genpkey \-algorithm X25519 \-out xkey.pem
+.Ve
+.PP
+生成一个 ED448 私钥：
+.PP
+.Vb 1
+\& openssl genpkey \-algorithm ED448 \-out xkey.pem
+.Ve
+.PP
+生成一个 ML\-DSA\-65 私钥：
+.PP
+.Vb 1
+\& openssl genpkey \-algorithm ML\-DSA\-65 \-out ml\-dsa\-key.pem
+.Ve
+.PP
+生成一个 ML\-KEM\-768 私钥：
+.PP
+.Vb 1
+\& openssl genpkey \-algorithm ML\-KEM\-768 \-out ml\-kem\-key.pem
+.Ve
+.SH "历史"
+能用 NIST 曲线名、以及能直接生成 EC 密钥，
+.br
+\&是在 OpenSSL 1.0.2 中加入的。
+.br
+\&生成 X25519 密钥的能力在 OpenSSL 1.1.0 中加入。
+.br
+\&生成 X448、ED25519 和 ED448 密钥的能力在 OpenSSL 1.1.1 中加入。
+.PP
+\fB\-engine\fR 选项在 OpenSSL 3.0 中废弃。
+.PP
+对 \fBML\-DSA\fR 和 \fBML\-KEM\fR 的支持在 OpenSSL 3.5 中加入。
+.SH "版权"
+Copyright 2006\-2025 The OpenSSL Project Authors. All Rights Reserved.
+.PP
+Licensed under the Apache License 2.0 (the "License").  You may not use
+this file except in compliance with the License.  You can obtain a copy
+in the file LICENSE in the source distribution or at
+<https://www.openssl.org/source/license.html>.
