@@ -1,0 +1,609 @@
+.\" 本文件是 OpenSSL enc(1) 手册页的中文翻译（节号改为 9，便于与本项目其它页面统一）。
+.\" 译文仅供参考，以英文原文为准。
+.\" 原文版权声明如下（保留英文原文）：
+.\"
+.\" Copyright 2000\-2025 The OpenSSL Project Authors. All Rights Reserved.
+.\"
+.\" Licensed under the Apache License 2.0 (the "License").  You may not use
+.\" this file except in compliance with the License.  You can obtain a copy
+.\" in the file LICENSE in the source distribution or at
+.\" <https://www.openssl.org/source/license.html>.
+.de Sp \" Vertical space (when we can't use .PP)
+.if t .sp .5v
+.if n .sp
+..
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve \" End verbatim text
+.ft R
+.fi
+..
+.\" \*(C` and \*(C' are quotes in nroff, nothing in troff, for use with C<>.
+.ie n \{\
+.    ds C` ""
+.    ds C' ""
+'br\}
+.el\{\
+.    ds C`
+.    ds C'
+'br\}
+.\"
+.\" Escape single quotes in literal strings from groff's Unicode transform.
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.
+.ll 140
+.TH "OPENSSL-ENC" "9" "2026-01-27" "3.5.5" "OpenSSL 手册"
+.SH "名称"
+openssl\-enc \- 对称加密算法
+.SH SYNOPSIS
+\&\fBopenssl\fR \fBenc\fR|\fIcipher\fR
+[\fB\-\fR\f(BIcipher\fR]
+[\fB\-help\fR]
+[\fB\-list\fR]
+[\fB\-ciphers\fR]
+[\fB\-in\fR \fIfilename\fR]
+[\fB\-out\fR \fIfilename\fR]
+[\fB\-pass\fR \fIarg\fR]
+[\fB\-e\fR]
+[\fB\-d\fR]
+[\fB\-a\fR]
+[\fB\-base64\fR]
+[\fB\-A\fR]
+[\fB\-k\fR \fIpassword\fR]
+[\fB\-kfile\fR \fIfilename\fR]
+[\fB\-K\fR \fIkey\fR]
+[\fB\-iv\fR \fIIV\fR]
+[\fB\-S\fR \fIsalt\fR]
+[\fB\-salt\fR]
+[\fB\-nosalt\fR]
+[\fB\-z\fR]
+[\fB\-md\fR \fIdigest\fR]
+[\fB\-iter\fR \fIcount\fR]
+[\fB\-pbkdf2\fR]
+[\fB\-saltlen\fR \fIsize\fR]
+[\fB\-p\fR]
+[\fB\-P\fR]
+[\fB\-bufsize\fR \fInumber\fR]
+[\fB\-nopad\fR]
+[\fB\-v\fR]
+[\fB\-debug\fR]
+[\fB\-none\fR]
+[\fB\-skeymgmt\fR \fIskeymgmt\fR]
+[\fB\-skeyopt\fR \fIopt\fR:\fIvalue\fR]
+[\fB\-engine\fR \fIid\fR]
+[\fB\-rand\fR \fIfiles\fR]
+[\fB\-writerand\fR \fIfile\fR]
+[\fB\-provider\fR \fIname\fR]
+[\fB\-provider\-path\fR \fIpath\fR]
+[\fB\-provparam\fR \fI[name:]key=value\fR]
+[\fB\-propquery\fR \fIpropq\fR]
+.PP
+\&\fBopenssl\fR \fIcipher\fR [\fB...\fR]
+.SH "描述"
+对称加密命令组允许使用各种分组密码和流密码对数据进行加密或解密，
+.br
+\&所用密钥既可以基于口令导出，也可以显式给出。
+.br
+它还能单独执行 Base64 编码或解码，
+.br
+\&或者在加密、解密之外附带执行。
+.SH "选项"
+.IP \fB\-\fR\f(BIcipher\fR 4
+\&要使用的加密算法。
+.IP \fB\-help\fR 4
+\&输出用法消息。
+.IP \fB\-list\fR 4
+\&列出全部受支持的加密算法。
+.IP \fB\-ciphers\fR 4
+\&\fB\-list\fR 的别名，用于显示全部受支持的加密算法。
+.IP "\fB\-in\fR \fIfilename\fR" 4
+\&输入文件名，默认为标准输入。
+.IP "\fB\-out\fR \fIfilename\fR" 4
+\&输出文件名，默认为标准输出。
+.IP "\fB\-pass\fR \fIarg\fR" 4
+\&口令来源。
+.br
+\&关于 \fIarg\fR 格式的更多信息，请参阅 \fBopenssl\-passphrase\-options\fR\|(1)。
+.IP \fB\-e\fR 4
+\&加密输入数据：这是默认行为。
+.IP \fB\-d\fR 4
+\&解密输入数据。
+.IP \fB\-a\fR 4
+\&对数据做 Base64 处理。
+.br
+\&也就是说，若执行加密，数据在加密之后再做 Base64 编码；
+.br
+\&若执行解密，输入数据先做 Base64 解码，然后再解密。
+.Sp
+\&未给出 \fB\-A\fR 选项时，
+.br
+\&编码时每 64 个字符之后插入一个换行，
+.br
+\&解码时则要求输入的前 1024 个字节内出现换行。
+.IP \fB\-base64\fR 4
+\&与 \fB\-a\fR 相同。
+.IP \fB\-A\fR 4
+\&若已设置 \fB\-a\fR 选项，Base64 编码的输出将不含任何换行符，
+.br
+\&Base64 解码也不再要求出现换行。
+.br
+\&因此，在解码来历不明的输入时，使用 \fB\-A\fR 选项可能会有帮助。
+.IP "\fB\-k\fR \fIpassword\fR" 4
+\&用以派生密钥的口令。
+.br
+\&保留此项是为了兼容旧版本的 OpenSSL。
+.br
+\&它已被 \fB\-pass\fR 参数取代。
+.IP "\fB\-kfile\fR \fIfilename\fR" 4
+\&从 \fIfilename\fR 的第一行读取用以派生密钥的口令。
+.br
+\&保留此项是为了兼容旧版本的 OpenSSL。
+.br
+\&它已被 \fB\-pass\fR 参数取代。
+.IP "\fB\-md\fR \fIdigest\fR" 4
+\&使用指定的摘要算法由口令生成密钥。
+.br
+\&默认算法为 sha\-256。
+.IP "\fB\-iter\fR \fIcount\fR" 4
+\&派生加密密钥时对口令迭代指定次数。
+.br
+\&次数越高，暴力破解所得文件所需的时间就越长。
+.br
+\&此选项会启用 PBKDF2 算法来派生密钥。
+.IP \fB\-pbkdf2\fR 4
+\&使用 PBKDF2 算法，
+.br
+\&默认迭代次数为 10000，
+.br
+\&除非用 \fB\-iter\fR 命令行选项另行指定。
+.IP \fB\-saltlen\fR 4
+\&设置使用 \fB\-pbkdf2\fR 选项时的盐长度。
+.br
+\&出于兼容性考虑，默认值为 8 字节。
+.br
+\&目前的最大值为 16 字节。
+.br
+\&若未使用 \fB\-pbkdf2\fR 选项，则忽略此选项，
+.br
+\&并使用固定的 8 字节盐长。
+.br
+\&加密时所用的盐长度，解密时也必须使用。
+.IP \fB\-nosalt\fR 4
+\&不在密钥派生过程中使用盐。
+.br
+\&除非用于测试目的或兼容极旧版本的 OpenSSL，
+.br
+\&否则\fB不应\fR使用此选项。
+.IP \fB\-salt\fR 4
+\&加密时使用盐（随机生成，
+.br
+\&或由 \fB\-S\fR 选项给出），这是默认行为。
+.IP "\fB\-S\fR \fIsalt\fR" 4
+\&要使用的实际盐值：
+.br
+\&必须以十六进制数字字符串表示。
+.br
+\&若在加密时使用此选项，解密时需要再次提供完全相同的值。
+.br
+\&此盐值可能会被截断或补零，以符合盐长度（参见 \fB\-saltlen\fR）。
+.IP "\fB\-K\fR \fIkey\fR" 4
+\&要使用的实际密钥：
+.br
+\&必须是以十六进制数字构成的字符串。
+.br
+\&若只指定密钥，则还必须用 \fB\-iv\fR 选项指定初始向量（IV）。
+.br
+\&同时指定密钥和口令时，将采用 \fB\-K\fR 选项给出的密钥，
+.br
+\&而由口令生成的 IV 则会被采用。
+.br
+\&同时指定密钥和口令没有太大意义。
+.IP "\fB\-iv\fR \fIIV\fR" 4
+\&要使用的实际初始向量：
+.br
+\&必须是以十六进制数字构成的字符串。
+.br
+\&仅使用 \fB\-K\fR 选项指定密钥时，必须显式指定 IV。
+.br
+\&若通过其它某个选项指定口令，则由该口令生成 IV。
+.IP \fB\-p\fR 4
+\&打印所用的密钥和 IV。
+.IP \fB\-P\fR 4
+\&打印所用的密钥和 IV 后立即退出：
+.br
+\&不执行任何加密或解密。
+.IP "\fB\-bufsize\fR \fInumber\fR[\fBk\fR]" 4
+\&设置 I/O 缓冲区大小。
+.br
+\&可指定的最大值为 \fB2^31\-1\fR（2147483647）字节。
+.br
+\&可加 \fBk\fR 后缀，表示 \fInumber\fR 以 KiB（1024 字节的倍数）为单位。
+.IP \fB\-nopad\fR 4
+\&禁用标准分组填充。
+.IP \fB\-v\fR 4
+\&详细打印；显示一些关于 I/O 和缓冲区大小的统计信息。
+.IP \fB\-debug\fR 4
+\&调试用于 I/O 的 BIO。
+.IP \fB\-z\fR 4
+\&加密后用 zlib 压缩加密数据，
+.br
+\&或解密前先解压。
+.br
+\&仅当 OpenSSL 以 zlib 或 zlib\-dynamic 选项编译时，此选项才存在。
+.IP \fB\-none\fR 4
+\&使用 NULL 密码（不对输入做任何加密或解密）。
+.IP "\fB\-skeymgmt\fR \fIskeymgmt\fR" 4
+\&某些提供者（provider）可能支持不透明（opaque）对称密钥对象。
+.br
+\&要使用它们，需要知道所用 \fBEVP_SKEYMGMT\fR 的名称。
+.br
+\&若未指定，则使用加密算法的名称。
+.Sp
+\&要查明合适的对称密钥管理的名称，
+.br
+\&请参阅 \f(CW\*(C`openssl list \-skey\-managers\*(C'\fR 命令的输出。
+.IP "\fB\-skeyopt\fR \fIopt\fR:\fIvalue\fR" 4
+\&要获取已有的不透明对称密钥或生成新的对称密钥，
+.br
+\&需以 opt:value 的形式指定密钥选项。
+.br
+\&这些选项不能与任何直接或间接隐含原始密钥的选项一起使用。
+.IP "\fB\-rand\fR \fIfiles\fR, \fB\-writerand\fR \fIfile\fR" 4
+\&详情请参阅 \fBopenssl\fR\|(1) 中的「Random State Options」（随机状态选项）。
+.IP "\fB\-provider\fR \fIname\fR" 4
+.PD 0
+.IP "\fB\-provider\-path\fR \fIpath\fR" 4
+.IP "\fB\-provparam\fR \fI[name:]key=value\fR" 4
+.IP "\fB\-propquery\fR \fIpropq\fR" 4
+.PD
+\&见 \fBopenssl\fR\|(1)、\fBprovider\fR\|(7) 和 \fBproperty\fR\|(7) 中的「Provider Options」（提供者选项）。
+.IP "\fB\-engine\fR \fIid\fR" 4
+\&见 \fBopenssl\fR\|(1) 中的「Engine Options」（引擎选项）。
+.br
+\&此选项已废弃。
+.SH "注意事项"
+本程序既可按 \f(CW\*(C`openssl \fR\f(CIcipher\fR\f(CW\*(C'\fR 调用，
+.br
+\&也可按 \f(CW\*(C`openssl enc \-\fR\f(CIcipher\fR\f(CW\*(C'\fR 调用。
+.br
+\&第一种形式不能用于由引擎提供的加密算法，
+.br
+\&因为这种形式在读取配置文件、加载任何 ENGINE 之前就已处理完毕。
+.br
+\&使用 \fBopenssl\-list\fR\|(1) 命令可获取受支持的加密算法列表。
+.PP
+提供全新加密算法（例如提供 gost89 算法的 ccgost 引擎）的引擎
+.br
+\&应在配置文件中配置。
+.br
+\&在命令行上用 \fB\-engine\fR 选项指定的引擎，
+.br
+\&只能用于为 OpenSSL 核心或配置文件中指明的另一个引擎所支持的
+.br
+\&加密算法提供硬件辅助实现。
+.PP
+当 enc 命令列出受支持的加密算法时，
+.br
+\&配置文件中指定的引擎所提供的加密算法也会一并列出。
+.PP
+如果需要派生密钥和 IV，程序会提示输入口令。
+.PP
+如果密钥是由口令派生的，
+.br
+\&除非要与旧版本的 OpenSSL 保持兼容，
+.br
+\&否则\fB应当始终\fR使用 \fB\-salt\fR 选项。
+.PP
+不使用 \fB\-salt\fR 选项时，
+.br
+\&口令可能遭到高效的字典攻击，
+.br
+\&用流密码加密的数据也可能被攻击。
+.br
+\&原因在于，没有盐时同一个口令总会生成同样的加密密钥。
+.PP
+当盐是随机生成的时候
+.br
+\&（也就是说，在用口令加密、
+.br
+\&且没有通过 \fB\-S\fR 选项显式给出盐的情况下），
+.br
+\&加密数据的前几个字节会被保留下来存放盐，以便日后解密。
+.PP
+有些加密算法的密钥较小，
+.br
+\&另一些若使用不当则会带来安全隐患。
+.br
+\&建议初学者直接使用 CBC 模式下的强分组密码，例如 AES。
+.PP
+所有分组密码通常都使用 PKCS#7 填充，
+.br
+\&也称为标准分组填充。
+.br
+\&这可以用于做一次粗浅的完整性检查或口令检查。
+.br
+\&不过，由于随机数据通过该检查的机会远高于 1/256，
+.br
+\&所以这算不上很好的检查。
+.PP
+若禁用了填充，则输入数据的长度必须是加密算法分组长度的整数倍。
+.PP
+所有 RC2 加密算法都使用相同的密钥长度和有效密钥长度。
+.PP
+Blowfish 和 RC5 算法使用 128 位密钥。
+.PP
+请注意，OpenSSL 3.0 改变了 \fB\-S\fR 选项的作用。
+.br
+\&加密时，通过此选项显式给出的盐值不再被附加到密文之前，
+.br
+\&解密时必须再次显式提供该盐值。
+.br
+\&反过来，解密时若使用 \fB\-S\fR 选项，
+.br
+\&则要求密文前面没有附加盐值。
+.PP
+用 OpenSSL 3.0 或更高版本解密在 OpenSSL 1.1.1 下用显式盐加密的数据时，
+.br
+\&不要使用 \fB\-S\fR 选项，
+.br
+\&此时盐会从密文中读取。
+.br
+\&要生成可用 OpenSSL 1.1.1 解密的密文，
+.br
+\&也不要使用 \fB\-S\fR 选项，
+.br
+\&此时盐会被随机生成并附加在输出之前。
+.SH "支持的加密算法"
+请注意，其中一些加密算法可以在编译时禁用，
+.br
+\&另一些则只有在配置文件中配置了合适的引擎时才可用。
+.br
+\&用 \fB\-list\fR 选项调用本命令时
+.br
+\&（即 \f(CW\*(C`openssl enc \-list\*(C'\fR）的输出，
+.br
+\&是所用 OpenSSL 版本受支持的加密算法列表，
+.br
+\&其中也包括已配置引擎所提供的加密算法。
+.PP
+本命令不支持 CCM 和 GCM 这类认证加密模式
+.br
+\&（AEAD），将来也不会支持。
+.br
+\&原因在于，在认证标签可以被验证之前就必须开始流式输出
+.br
+\&（例如未使用 \fB\-out\fR 时输出到标准输出）。
+.br
+\&当本命令用于管道中时，接收端在认证失败后无法回滚。
+.br
+\&目前常用的 AEAD 模式在密钥、IV 或 nonce 被复用时，
+.br
+\&还会造成机密性和／或完整性的灾难性失效；
+.br
+\&而 \fBopenssl enc\fR 把密钥、IV、nonce 管理的全部负担都交给用户，
+.br
+\&暴露 AEAD 模式的风险实在太大。
+.br
+\&这些密钥、IV、nonce 管理上的问题同样影响本命令目前提供的其它模式，
+.br
+\&只不过在这些情况下失效方式没那么极端，
+.br
+\&而且在稳定的发行版分支上也无法移除这些功能。
+.br
+\&对于大批量数据加密，
+.br
+\&无论采用认证加密模式还是其它模式，都推荐使用 \fBopenssl\-cms\fR\|(1)，
+.br
+\&因为它提供标准的数据格式，并会完成所需的密钥、IV、nonce 管理。
+.PP
+当 enc 用于密钥包装模式时，输入数据无法流式处理，
+.br
+\&也就是说必须一趟处理完。
+.br
+\&因此，输入数据的大小必须小于缓冲区大小
+.br
+\&（\-bufsize 参数，默认 8*1024 字节）。
+.br
+\&“*\-wrap”类加密算法要求输入长度为 8 字节的整数倍，
+.br
+\&因为不涉及填充。
+.br
+\&“*\-wrap\-pad”类加密算法允许任意长度的输入。
+.br
+\&这两种情况都不需要 IV。参见下面的示例。
+.PP
+.Vb 1
+\& base64                Base 64 编码
+\&
+\& bf\-cbc               Blowfish，CBC 模式
+\& bf                    bf-cbc 的别名
+\& blowfish              bf-cbc 的别名
+\& bf\-cfb               Blowfish，CFB 模式
+\& bf\-ecb               Blowfish，ECB 模式
+\& bf\-ofb               Blowfish，OFB 模式
+\&
+\& cast\-cbc             CAST，CBC 模式
+\& cast                  cast-cbc 的别名
+\& cast5\-cbc            CAST5，CBC 模式
+\& cast5\-cfb            CAST5，CFB 模式
+\& cast5\-ecb            CAST5，ECB 模式
+\& cast5\-ofb            CAST5，OFB 模式
+\&
+\& chacha20              ChaCha20 算法
+\&
+\& des\-cbc              DES，CBC 模式
+\& des                   des-cbc 的别名
+\& des\-cfb              DES，CFB 模式
+\& des\-ofb              DES，OFB 模式
+\& des\-ecb              DES，ECB 模式
+\&
+\& des\-ede\-cbc         双密钥三重 DES EDE，CBC 模式
+\& des\-ede              双密钥三重 DES EDE，ECB 模式
+\& des\-ede\-cfb         双密钥三重 DES EDE，CFB 模式
+\& des\-ede\-ofb         双密钥三重 DES EDE，OFB 模式
+\&
+\& des\-ede3\-cbc        三密钥三重 DES EDE，CBC 模式
+\& des\-ede3             三密钥三重 DES EDE，ECB 模式
+\& des3                  des-ede3-cbc 的别名
+\& des\-ede3\-cfb        三密钥三重 DES EDE，CFB 模式
+\& des\-ede3\-ofb        三密钥三重 DES EDE，OFB 模式
+\&
+\& desx                  DESX 算法
+\&
+\& gost89                GOST 28147-89，CFB 模式（由 ccgost 引擎提供）
+\& gost89\-cnt           GOST 28147-89，CNT 模式（由 ccgost 引擎提供）
+\&
+\& idea\-cbc             IDEA 算法，CBC 模式
+\& idea                  与 idea-cbc 相同
+\& idea\-cfb             IDEA，CFB 模式
+\& idea\-ecb             IDEA，ECB 模式
+\& idea\-ofb             IDEA，OFB 模式
+\&
+\& rc2\-cbc              128 位 RC2，CBC 模式
+\& rc2                   rc2-cbc 的别名
+\& rc2\-cfb              128 位 RC2，CFB 模式
+\& rc2\-ecb              128 位 RC2，ECB 模式
+\& rc2\-ofb              128 位 RC2，OFB 模式
+\& rc2\-64\-cbc          64 位 RC2，CBC 模式
+\& rc2\-40\-cbc          40 位 RC2，CBC 模式
+\&
+\& rc4                   128 位 RC4
+\& rc4\-64               64 位 RC4
+\& rc4\-40               40 位 RC4
+\&
+\& rc5\-cbc              RC5 算法，CBC 模式
+\& rc5                   rc5-cbc 的别名
+\& rc5\-cfb              RC5 算法，CFB 模式
+\& rc5\-ecb              RC5 算法，ECB 模式
+\& rc5\-ofb              RC5 算法，OFB 模式
+\&
+\& seed\-cbc             SEED 算法，CBC 模式
+\& seed                  seed-cbc 的别名
+\& seed\-cfb             SEED 算法，CFB 模式
+\& seed\-ecb             SEED 算法，ECB 模式
+\& seed\-ofb             SEED 算法，OFB 模式
+\&
+\& sm4\-cbc              SM4 算法，CBC 模式
+\& sm4                   sm4-cbc 的别名
+\& sm4\-cfb              SM4 算法，CFB 模式
+\& sm4\-ctr              SM4 算法，CTR 模式
+\& sm4\-ecb              SM4 算法，ECB 模式
+\& sm4\-ofb              SM4 算法，OFB 模式
+\&
+\& aes\-[128|192|256]\-cbc 128/192/256 位 AES，CBC 模式
+\& aes[128|192|256]      aes-[128|192|256]-cbc 的别名
+\& aes\-[128|192|256]\-cfb 128/192/256 位 AES，128 位 CFB 模式
+\& aes\-[128|192|256]\-cfb1 128/192/256 位 AES，1 位 CFB 模式
+\& aes\-[128|192|256]\-cfb8 128/192/256 位 AES，8 位 CFB 模式
+\& aes\-[128|192|256]\-ctr 128/192/256 位 AES，CTR 模式
+\& aes\-[128|192|256]\-ecb 128/192/256 位 AES，ECB 模式
+\& aes\-[128|192|256]\-ofb 128/192/256 位 AES，OFB 模式
+\&
+\& aes\-[128|192|256]\-wrap 用 128/192/256 位 AES 做密钥包装
+\& aes\-[128|192|256]\-wrap\-pad 用 128/192/256 位 AES 做带填充的密钥包装
+\&
+\& aria\-[128|192|256]\-cbc 128/192/256 位 ARIA，CBC 模式
+\& aria[128|192|256]     aria-[128|192|256]-cbc 的别名
+\& aria\-[128|192|256]\-cfb 128/192/256 位 ARIA，128 位 CFB 模式
+\& aria\-[128|192|256]\-cfb1 128/192/256 位 ARIA，1 位 CFB 模式
+\& aria\-[128|192|256]\-cfb8 128/192/256 位 ARIA，8 位 CFB 模式
+\& aria\-[128|192|256]\-ctr 128/192/256 位 ARIA，CTR 模式
+\& aria\-[128|192|256]\-ecb 128/192/256 位 ARIA，ECB 模式
+\& aria\-[128|192|256]\-ofb 128/192/256 位 ARIA，OFB 模式
+\&
+\& camellia\-[128|192|256]\-cbc 128/192/256 位 Camellia，CBC 模式
+\& camellia[128|192|256] camellia-[128|192|256]-cbc 的别名
+\& camellia\-[128|192|256]\-cfb 128/192/256 位 Camellia，128 位 CFB 模式
+\& camellia\-[128|192|256]\-cfb1 128/192/256 位 Camellia，1 位 CFB 模式
+\& camellia\-[128|192|256]\-cfb8 128/192/256 位 Camellia，8 位 CFB 模式
+\& camellia\-[128|192|256]\-ctr 128/192/256 位 Camellia，CTR 模式
+\& camellia\-[128|192|256]\-ecb 128/192/256 位 Camellia，ECB 模式
+\& camellia\-[128|192|256]\-ofb 128/192/256 位 Camellia，OFB 模式
+.Ve
+.SH "示例"
+仅对一个二进制文件做 base64 编码：
+.PP
+.Vb 1
+\& openssl base64 \-in file.bin \-out file.b64
+.Ve
+.PP
+解码同一个文件：
+.PP
+.Vb 1
+\& openssl base64 \-d \-in file.b64 \-out file.bin
+.Ve
+.PP
+用提示输入的口令和 PBKDF2 密钥派生，
+.br
+\&以 AES\-128 加密一个文件：
+.PP
+.Vb 1
+\& openssl enc \-aes128 \-pbkdf2 \-in file.txt \-out file.aes128
+.Ve
+.PP
+用给定的口令解密一个文件：
+.PP
+.Vb 2
+\& openssl enc \-aes128 \-pbkdf2 \-d \-in file.aes128 \-out file.txt \e
+\&    \-pass pass:<password>
+.Ve
+.PP
+先加密一个文件再做 base64 编码（例如以便通过邮件发送），
+.br
+\&使用 CTR 模式的 AES\-256 和 PBKDF2 密钥派生：
+.PP
+.Vb 1
+\& openssl enc \-aes\-256\-ctr \-pbkdf2 \-a \-in file.txt \-out file.aes256
+.Ve
+.PP
+先对一个文件做 Base64 解码，再用文件中给出的口令解密：
+.PP
+.Vb 2
+\& openssl enc \-aes\-256\-ctr \-pbkdf2 \-d \-a \-in file.aes256 \-out file.txt \e
+\&    \-pass file:<passfile>
+.Ve
+.PP
+AES 密钥包装：
+.PP
+.Vb 3
+\& openssl enc \-e \-a \-id\-aes128\-wrap\-pad \-K 000102030405060708090A0B0C0D0E0F \-in file.bin
+\&或
+\& openssl aes128\-wrap\-pad \-e \-a \-K 000102030405060708090A0B0C0D0E0F \-in file.bin
+.Ve
+.SH "缺陷"
+\fB\-A\fR 选项用于大文件时不能正常工作。
+.br
+\&另一方面，不用 \fB\-A\fR 选项做 base64 解码时，
+.br
+\&若输入的前 1024 个字节内没有换行符，
+.br
+\&则输入的前两行会被忽略。
+.PP
+\fBopenssl enc\fR 命令只支持参数固定的有限几种算法。
+.br
+\&因此，举例来说，
+.br
+\&如果想用 76 位密钥的 RC2 或 84 位密钥的 RC4，就无法使用本程序。
+.SH "相关命令"
+\fBopenssl\-list\fR\|(1)、\fBEVP_SKEY\fR\|(3)
+.SH "历史"
+默认摘要算法在 OpenSSL 1.1.0 中由 MD5 改为 SHA256。
+.PP
+\fB\-list\fR 选项在 OpenSSL 1.1.1e 中加入。
+.PP
+\fB\-ciphers\fR 和 \fB\-engine\fR 选项在 OpenSSL 3.0 中废弃。
+.PP
+\fB\-saltlen\fR 选项在 OpenSSL 3.2 中加入。
+.PP
+\fB\-skeymgmt\fR 和 \fB\-skeyopt\fR 选项在 OpenSSL 3.5 中加入。
+.SH "版权"
+Copyright 2000\-2025 The OpenSSL Project Authors. All Rights Reserved.
+.PP
+Licensed under the Apache License 2.0 (the "License").  You may not use
+this file except in compliance with the License.  You can obtain a copy
+in the file LICENSE in the source distribution or at
+<https://www.openssl.org/source/license.html>.
