@@ -1,0 +1,374 @@
+.ll 140
+.TH "GPG-CONNECT-AGENT" "9" "2025-02-19" "GnuPG 2.4.8" "加密与密钥工具"
+.SH "名称"
+.B gpg-connect-agent
+\- 与正在运行的代理通信
+.SH "概述"
+.B  gpg-connect-agent
+.RI [ 选项 ] [命令]
+.SH "描述"
+\fBgpg\-connect\-agent\fP 是一个与正在运行的 \fBgpg\-agent\fP 通信的工具。
+它可用于查看 \fBgpg\-agent\fP 通过 Assuan 接口提供的命令，
+对编写简单的脚本应用也可能有用。
+输入从标准输入读取，输出打印到标准输出。
+.PP
+它与以服务器模式运行 \fBgpg\-agent\fP 非常相似，
+区别在于这里连接的是一个已在运行的实例。
+.PP
+可以使用以下选项：
+.TP
+.B  \-\-dirmngr
+连接到正在运行的目录管理器（密钥服务器客户端），
+而不是 gpg-agent。
+若 dirmngr 未在运行，则启动它。
+.TP
+.B  \-\-keyboxd
+连接到正在运行的 keybox 守护进程，而不是 gpg-agent。
+若 keyboxd 未在运行，则启动它。
+.TP
+.B  \-S
+.TQ
+.B  \-\-raw\-socket \fIname\fP
+连接到套接字 \fIname\fP，
+并假定它是一个 Assuan 风格的服务器。
+不执行任何特殊的初始化或环境检查。
+该选项可用于直接连接任意 Assuan 风格的套接字服务器。
+.TP
+.B  \-E
+.TQ
+.B  \-\-exec
+把命令行剩余部分当作一个程序及其参数，
+以 Assuan 服务器的方式执行它。
+例如运行 \fBgpgsm\fP 的方法如下：
+.RS 2
+.nf
+ gpg\-connect\-agent \-\-exec gpgsm \-\-server
+.fi
+.RE
+请注意，这种情况下命令行上不能使用其它选项。
+.TP
+.B  \-v
+.TQ
+.B  \-\-verbose
+运行时输出额外信息。
+.TP
+.B  \-q
+.TP
+.B  \-\-quiet
+尽量保持安静。
+.TP
+.B  \-\-homedir \fIdir\fP
+把主目录名设为 \fIdir\fP。
+若不使用该选项，主目录默认为 \(oq\fI~/.gnupg\fP\(cq。
+它只在命令行上给出时才被识别。
+它还会覆盖通过环境变量 \(oq\fIGNUPGHOME\fP\(cq
+或在 Windows 系统上通过注册表项
+\fIHKCU\[rs]Software\[rs]GNU\[rs]GnuPG:HomeDir\fP
+所指定的主目录。
+.PP
+在 Windows 系统上可以把 GnuPG 安装为便携式应用程序。
+此时只考虑这一个命令行选项，
+其它设置主目录的方式都被忽略。
+.TP
+.B  \-\-chuid \fIuid\fP
+把当前用户改为 \fIuid\fP，
+它可以是数字也可以是名字。
+这可用于从 root 账号为另一个用户运行 gpg-connect-agent。
+若 \fIuid\fP 不是当前的 UID，
+则会设置一个标准的 PATH 并清除环境变量 GNUPGHOME。
+要覆盖后者可使用选项 \fB\-\-homedir\fP。
+该选项只在命令行上使用时才有效果。
+该选项目前在 Windows 上完全没有作用。
+.TP
+.B  \-\-no\-ext\-connect
+使用 \fB\-S\fP 或 \fB\-\-exec\fP 时，
+\fBgpg\-connect\-agent\fP
+以扩展模式连接到 Assuan 服务器，以允许传递描述符。
+该选项使其改用旧模式。
+.TP
+.B  \-\-no\-autostart
+若 gpg-agent 或 dirmngr 尚未启动，则不要启动它。
+.TP
+.B  \-\-no\-history
+在交互模式下，命令行历史通常会保存在 GnuPG 主目录下的一个文件中，
+并在需要时恢复。
+该选项禁止使用该文件。
+.TP
+.B  \-\-agent\-program \fIfile\fP
+指定在没有任何代理运行时所要启动的代理程序。
+默认值通过带选项 \fB\-\-list\-dirs\fP 运行 \fBgpgconf\fP 得到。
+请注意，管道符号（\fB|\fP）是回归测试套件所用的技巧，
+因此不能出现在文件名中。
+.TP
+.B  \-\-dirmngr\-program \fIfile\fP
+指定在没有任何目录管理器（密钥服务器客户端）运行时
+.br
+所要启动的程序。
+该选项只有与选项 \fB\-\-dirmngr\fP 一起使用才有作用。
+.TP
+.B  \-\-keyboxd\-program \fIfile\fP
+指定在没有任何 keybox 守护进程运行时所要启动的程序。
+该选项只有与选项 \fB\-\-keyboxd\fP 一起使用才有作用。
+.TP
+.B  \-r \fIfile\fP
+.TQ
+.B  \-\-run \fIfile\fP
+启动时执行 \fIfile\fP 中的命令，
+然后继续使用常规的输入方式。
+请注意，命令行上给出的命令在执行完该文件之后才执行。
+.TP
+.B  \-s
+.TQ
+.B  \-\-subst
+启动时执行命令 \fB/subst\fP。
+.TP
+.B  \-\-hex
+以十六进制格式打印数据行，
+并给出非控制字符的 ASCII 表示。
+.TP
+.B  \-\-decode
+对数据行进行解码，
+即去掉百分号转义，同时保证每一新行都以 D 和一个空格开头。
+.TP
+.B  \-u
+.TQ
+.B  \-\-unbuffered
+把标准输入和标准输出设为无缓冲 I/O 模式。
+这在编写脚本时有时很有用。
+.P
+.SH "控制命令"
+读取 Assuan 命令时，
+gpg-agent 还允许使用若干用于控制其操作的特殊命令。
+.br
+这些控制命令都以斜杠（\fB/\fP）开头。
+.TP
+.B  /echo \fIargs\fP
+只打印 \fIargs\fP。
+.TP
+.B  /let \fIname\fP \fIvalue\fP
+把变量 \fIname\fP 设为 \fIvalue\fP。
+只有在使用过 \fB/subst\fP 时，
+变量才会被替换到输入中。
+引用变量时，在名字前加美元符号，
+也可以选择用花括号把名字括起来。
+合法名字的规则与标准 Bourne shell 完全相同。
+这一点目前尚未强制执行，将来可能会强制。
+使用花括号时不允许名字前后有空白。
+.PP
+若某个变量未找到，
+则会在环境中查找，找到后复制到变量表中。
+.PP
+可以使用变量函数：
+函数名之后必须至少跟一个空格和至少一个参数。
+可用函数如下：
+.RS
+.TP
+.B  get
+返回由参数描述的值。可用参数有：
+.RS
+.TP
+.B  cwd
+当前工作目录。
+.TP
+.B  homedir
+GnuPG 主目录。
+.TP
+.B  sysconfdir
+GnuPG 的系统配置目录。
+.TP
+.B  bindir
+GnuPG 的二进制文件目录。
+.TP
+.B  libdir
+GnuPG 的库目录。
+.TP
+.B  libexecdir
+GnuPG 中可执行文件所在的库目录。
+.TP
+.B  datadir
+GnuPG 的数据目录。
+.TP
+.B  serverpid
+当前服务器的 PID。
+必须给出过命令 \fB/serverpid\fP 才能得到有用的值。
+.RE
+.TP
+.B  unescape \fIargs\fP
+从 \fIargs\fP 中去掉 C 风格的转义。
+请注意 \fB\[rs]0\fP 和 \fB\[rs]x00\fP 会隐式终止返回的字符串。
+要转换的字符串是紧跟在函数名分隔空格之后的全部参数。
+.TP
+.B  unpercent \fIargs\fP
+.TQ
+.B  unpercent+ \fIargs\fP
+从 \fIargs\fP 中去掉百分号风格的转义。
+请注意 \fB%00\fP 会隐式终止该字符串。
+要转换的字符串是紧跟在函数名分隔空格之后的全部参数。
+\fBunpercent+\fP 还会把加号映射为空格。
+.TP
+.B  percent \fIargs\fP
+.TQ
+.B  percent+ \fIargs\fP
+用百分号风格的转义来转义 \fIargs\fP。
+制表符、换页符、换行符、回车和冒号都会被转义。
+\fBpercent+\fP 还会把空格映射为加号。
+.TP
+.B  errcode \fIarg\fP
+.TQ
+.B  errsource \fIarg\fP
+.TQ
+.B  errstring \fIarg\fP
+假定 \fIarg\fP 是整数，
+用 \fBstrtol\fP 求值，并返回相应的 gpg-error 错误码、错误来源，
+或一段包含错误码与错误来源的格式化字符串。
+.TP
+.B  +
+.TQ
+.B  \-
+.TQ
+.B  *
+.TQ
+.B  /
+.TQ
+.B  %
+把所有参数用 \fBstrtol\fP 当作长整数求值，
+再对该运算符求值。
+除以零会得到空字符串。
+.TP
+.B  !
+.TQ
+.B  |
+.TQ
+.B  &
+把所有参数用 \fBstrtol\fP 当作长整数求值，
+再应用逻辑运算符 NOT、OR 或 AND。
+NOT 运算符只作用于最后一个参数。
+.RE
+.TP
+.B  /definq \fIname\fP \fIvar\fP
+对名为 \fIname\fP 的查询使用变量 \fIvar\fP 的内容。
+\fIname\fP 可以是星号（\fB*\fP）以匹配任意查询。
+.TP
+.B  /definqfile \fIname\fP \fIfile\fP
+对名为 \fIname\fP 的查询使用文件 \fIfile\fP 的内容。
+\fIname\fP 可以是星号（\fB*\fP）以匹配任意查询。
+.TP
+.B  /definqprog \fIname\fP \fIprog\fP
+对匹配 \fIname\fP 的查询运行 \fIprog\fP，
+并把整行作为命令行参数传给它。
+.TP
+.B  /datafile \fIname\fP
+把服务器的全部数据行写入文件 \fIname\fP。
+该文件以写入方式打开，若不存在则创建。
+已存在的文件会先被截断为 0。
+写入文件的数据是完全解码后的。
+\fIname\fP 用单个短横线时写入标准输出。
+该文件会保持打开，
+直到用该命令设置新文件，或不带参数地使用该命令。
+.TP
+.B  /showdef
+打印所有定义。
+.TP
+.B  /cleardef
+删除所有定义。
+.TP
+.B  /sendfd \fIfile\fP \fImode\fP
+以 \fImode\fP 打开 \fIfile\fP
+（该模式必须是一个合法的 \fBfopen\fP 模式字符串），
+并把该文件描述符发送给服务器。
+这通常后面跟着 \fBINPUT FD\fP 之类的命令，
+以设定其它命令的输入来源。
+.TP
+.B  /recvfd
+尚未实现。
+.TP
+.B  /open \fIvar\fP \fIfile\fP [\fImode\fP]
+打开 \fIfile\fP 并把其文件描述符赋给 \fIvar\fP。
+警告：该命令是实验性的，将来版本中可能改变。
+.TP
+.B  /close \fIfd\fP
+关闭文件描述符 \fIfd\fP。
+警告：该命令是实验性的，将来版本中可能改变。
+.TP
+.B  /showopen
+显示已打开文件的列表。
+.TP
+.B  /serverpid
+向服务器发送 Assuan 命令 \fBGETINFO pid\fP，
+并把返回的 PID 存为内部用途。
+.TP
+.B  /sleep
+睡眠一秒。
+.TP
+.B  /hex
+.TQ
+.B  /nohex
+与命令行选项 \fB\-\-hex\fP 相同。
+.TP
+.B  /decode
+.TQ
+.B  /nodecode
+与命令行选项 \fB\-\-decode\fP 相同。
+.TP
+.B  /subst
+.TQ
+.B  /nosubst
+启用或禁用变量替换。
+默认是禁用的，除非使用过命令行选项 \fB\-\-subst\fP。
+一旦启用过 /subst，输入行前导的空白会被去掉，
+这使脚本更易阅读。
+.TP
+.B  /while \fIcondition\fP
+.TQ
+.B  /end
+这两个命令提供了一种执行循环的方式。
+只要对 \fIcondition\fP 的求值结果为非零，
+或为字符串 \fBtrue\fP 或 \fByes\fP，
+\fBwhile\fP 与相应的 \fBend\fP 之间的所有行都会被执行。
+求值方式是调用 \fBstrtol\fP 函数处理 \fIcondition\fP。示例：
+.RS 2
+.nf
+  /subst
+  /let i 3
+  /while $i
+    /echo loop counter is $i
+    /let i ${\- $i 1}
+  /end
+.fi
+.RE
+.TP
+.B  /if \fIcondition\fP
+.TQ
+.B  /end
+这两个命令提供了一种条件执行的方式。
+只有当对 \fIcondition\fP 的求值结果为非零，
+或为字符串 \fBtrue\fP 或 \fByes\fP 时，
+\fBif\fP 与相应的 \fBend\fP 之间的所有行才会被执行。
+求值方式是调用 \fBstrtol\fP 函数处理 \fIcondition\fP。
+.TP
+.B  /run \fIfile\fP
+执行 \fIfile\fP 中的命令。
+.TP
+.B  /history \-\-clear
+清除命令历史。
+.TP
+.B  /bye
+终止连接与程序。
+.TP
+.B  /help
+打印可用控制命令的列表。
+.P
+.SH "相关命令"
+\fBgpg\-agent\fP(1),
+\fBscdaemon\fP(1)
+.PP
+本工具的完整文档以 Texinfo 手册形式维护。
+如果你的站点已正确安装 GnuPG 和 info 程序，
+那么命令
+.RS 2
+.nf
+info gnupg
+.fi
+.RE
+应当能让你访问完整的手册，
+其中包含菜单结构和索引。
