@@ -1,0 +1,761 @@
+.ll 140
+.TH "DIRMNGR" "9" "2025-02-19" "GnuPG 2.4.8" "加密与密钥工具"
+.SH "名称"
+.B dirmngr
+\- GnuPG 的网络访问守护进程
+.SH "概述"
+.B  dirmngr
+.RI [ 选项 ]
+.I 命令
+.RI [ 参数 ]
+.SH "描述"
+自 GnuPG 2.1 版本起，
+\fBdirmngr\fP 负责访问 OpenPGP 密钥服务器。
+与以往版本一样，
+它也用作管理并下载 X.509 证书吊销列表（CRL）的服务器，
+用于下载 X.509 证书，并提供对 OCSP 提供者的访问。
+dirmngr 由 \fBgpg\fP、\fBgpgsm\fP
+或通过 \fBgpg\-connect\-agent\fP 工具在内部调用。
+.PP
+.SH "命令"
+命令与选项不作区分，唯一区别是只允许给出一个命令。
+.TP
+.B  \-\-version
+打印程序版本与许可信息。
+请注意，此命令不能缩写。
+.TP
+.B  \-\-help, \-h
+打印一份概括最常用命令行选项的使用说明。
+请注意，此命令不能缩写。
+.TP
+.B  \-\-dump\-options
+打印所有可用选项与命令的列表。
+请注意，此命令不能缩写。
+.TP
+.B  \-\-server
+以服务器模式运行，并在 \fBstdin\fP 上等待命令。
+默认模式是创建一个套接字并在其上监听命令。
+这只用于测试。
+.TP
+.B  \-\-daemon
+以后台守护进程模式运行，并在套接字上监听命令。
+GnuPG 的其它组件按需启动 \fBdirmngr\fR 时用的就是这种方式。
+若要强制启动 \fBdirmngr\fP，
+一般最好使用 \fBgpgconf \-\-launch dirmngr\fP。
+.TP
+.B  \-\-supervised
+在前台运行，把日志发往 stderr，
+并在文件描述符 3 上监听，该描述符必须已绑定到一个监听套接字。
+该选项已废弃，在 Windows 上不受支持。
+.TP
+.B  \-\-list\-crls
+把 CRL 缓存的内容列到 \fBstdout\fP。
+这大概只对调试有用。
+.TP
+.B  \-\-load\-crl \fIfile\fP
+该命令需要一个文件名作为附加参数，
+它会让 dirmngr 尝试把 \fIfile\fP 中的 CRL 导入自己的缓存。
+请注意，
+只有当 dirmngr 能用自己的方式直接取得 CA 的证书时才可能做到这一点。
+一般来说，
+更好的办法是使用 \fBgpgsm\fP 的
+\fB\-\-call\-dirmngr loadcrl filename\fP 命令，
+这样 \fBgpgsm\fP 可以为 dirmngr 提供帮助。
+.TP
+.B  \-\-fetch\-crl \fIurl\fP
+该命令需要一个 URL 作为附加参数，
+它会让 dirmngr 尝试从该 \fIurl\fP 获取 CRL 并导入自己的缓存。
+这主要对调试有用。
+\fBdirmngr\-client\fP 为已在运行的 dirmngr 提供了同样的功能。
+.TP
+.B  \-\-shutdown
+该命令关闭一个正在运行的 Dirmngr 实例。
+该命令目前没有作用。
+.TP
+.B  \-\-flush
+该命令从 dirmngr 的缓存中移除所有 CRL。
+这样客户端的请求就会触发重新读取最新的 CRL。
+.P
+.SH "选项"
+请注意，除 \fB\-\-options\fP 和 \fB\-\-homedir\fP 外，
+所有长选项都可以在配置文件中去掉前导的两个短横线后给出。
+.TP
+.B  \-\-options \fIfile\fP
+从 \fIfile\fP 读取配置，而不是从默认的每用户配置文件读取。
+默认配置文件名为 \(oq\fIdirmngr.conf\fP\(cq，应位于主目录中。
+.TP
+.B  \-\-homedir \fIdir\fP
+把主目录名设为 \fIdir\fP。
+该选项只在命令行上使用时才有效。
+默认是用户主目录之下的 \(oq\fI.gnupg\fP\(cq 目录，
+除非设置了环境变量 \fBGNUPGHOME\fP，此时使用该变量的值。
+许多种数据都存放在这个目录中。
+.TP
+.B  \-v
+.TP
+.B  \-\-verbose
+运行时输出额外信息。
+可以多次给出详细选项来提高详细程度，
+例如 \fB\-vv\fP。
+.TP
+.B  \-\-log\-file \fIfile\fP
+把所有日志输出追加到 \fIfile\fP。
+这对于了解代理实际做了什么很有帮助。
+用 \(oq\fIsocket://\fP\(cq 表示记录到套接字。
+.TP
+.B  \-\-compatibility\-flags \fIflags\fP
+设置兼容性标志，以绕过某些问题或模拟某些缺陷。
+\fIflags\fP 以逗号分隔的标志名列表给出，各标志之间按位或。
+特殊标志 "none" 会清空该列表，
+从而可以从空列表重新开始。
+若只想知道可用标志的列表，可以只写单词 "help"。
+.TP
+.B  \-\-faked\-system\-time \fIepoch\fP
+该选项只对测试有用；
+它把系统时间设置到 \fIepoch\fP，
+该值是自 1970 年以来经过的秒数。
+也可以把 \fIepoch\fP 写成完整的 ISO 时间字符串
+（例如 "20070924T154812"）。
+.TP
+.B  \-\-debug\-level \fIlevel\fP
+选择用于排查问题的调试级别。
+\fIlevel\fP 可以是数值，也可以是关键字：
+.RS
+.TP
+.B  none
+完全不做调试，也可用小于 1 的数值代替该关键字。
+.TP
+.B  basic
+一些基本调试消息，也可用 1 到 2 之间的数值代替该关键字。
+.TP
+.B  advanced
+更详细的调试消息，也可用 3 到 5 之间的数值代替该关键字。
+.TP
+.B  expert
+更为详细的消息，也可用 6 到 8 之间的数值代替该关键字。
+.TP
+.B  guru
+所有能得到的调试消息，也可用大于 8 的数值代替该关键字。
+只有在使用该关键字时才会启用哈希跟踪文件的创建。
+.RE
+.PP
+这些消息与实际调试标志的对应关系没有明确规定，
+可能随本程序的新版本而变化。
+不过它们是经过仔细挑选的，以便尽最大可能帮助调试。
+.TP
+.B  \-\-debug \fIflags\fP
+设置调试标志。
+所有标志按位或，
+\fIflags\fP 可以用 C 语言语法给出（例如 0x0042），
+也可以给出以逗号分隔的标志名列表。
+要获取所有受支持标志的列表，可以只用单个单词 "help"。
+该选项只对调试有用，其行为可能随时改变而不另行通知。
+.TP
+.B  \-\-debug\-all
+等同于 \fB\-\-debug=0xffffffff\fP
+.TP
+.B  \-\-tls\-debug \fIlevel\fP
+在 \fIlevel\fP 级别上启用 TLS 层调试。
+调试级别的具体内容取决于所使用的 TLS 库，并不固定。
+.TP
+.B  \-\-debug\-wait \fIn\fP
+以服务器模式运行时，
+在进入实际处理循环之前等待 \fIn\fP 秒并打印进程号，
+以便留出时间挂接调试器。
+.TP
+.B  \-\-disable\-check\-own\-socket
+在某些平台上，\fBdirmngr\fP 能够检测到自己的套接字文件被删除
+并据此自行退出。
+该选项出于调试目的禁用这一自检。
+.TP
+.B  \-s
+.TQ
+.B  \-\-sh
+.TQ
+.B  \-c
+.TQ
+.B  \-\-csh
+把守护进程模式下的信息输出格式调整为适用于标准 Bourne shell
+或相应的 C shell。
+默认根据环境变量 \fBSHELL\fP 猜测，这在几乎所有情况下都够用。
+.TP
+.B  \-\-force
+启用该选项会强制加载已过期的 CRL；
+这只对调试有用。
+.TP
+.B  \-\-use\-tor
+.TQ
+.B  \-\-no\-use\-tor
+选项 \fB\-\-use\-tor\fP 把 Dirmngr、进而把 GnuPG
+切换到「Tor 模式」，
+使所有网络访问都经由 Tor（一个匿名网络）路由。
+该模式下会禁用某些其它功能。
+\fB\-\-use\-tor\fP 的效果无法被任何其它命令覆盖，
+甚至重新加载 dirmngr 也无法取消。
+使用 \fB\-\-no\-use\-tor\fP 可停用 Tor。
+默认是在启动时或重新加载 dirmngr 后若 Tor 可用就使用它。
+Tor 是否可用的检测方式是尝试连接到端口 9050 或 9150 上的 SOCKS 代理；
+若这些端口上有其它类型的代理在监听，
+就应当使用 \fB\-\-no\-use\-tor\fP。
+.TP
+.B  \-\-standard\-resolver
+该选项强制使用系统的标准 DNS 解析代码。
+这主要用于调试。
+请注意，在 Windows 上不会使用标准解析器，
+使用该选项时所有 DNS 访问都会返回错误「Not Implemented」。
+把它与启用 Tor 模式一起使用会返回错误「Not Enabled」。
+.TP
+.B  \-\-recursive\-resolver
+在可能的情况下使用递归解析器而不是 stub 解析器。
+.TP
+.B  \-\-resolver\-timeout \fIn\fP
+把 DNS 解析器的超时时间设为 N 秒，默认是 30 秒。
+.TP
+.B  \-\-connect\-timeout \fIn\fP
+.TP
+.B  \-\-connect\-quick\-timeout \fIn\fP
+把 HTTP 与通用 TCP 连接尝试的超时时间设为 N 秒。
+当某些 Assuan 命令给出了 --quick 选项时，
+使用 quick 变体所设置的值。
+该 quick 值不会超过常规连接超时时间。
+默认值分别是 15 秒和 2 秒。
+请注意，超时时间针对每一次连接尝试；
+.br
+连接代码会尝试连接为服务器列出的全部地址。
+.TP
+.B  \-\-listen\-backlog \fIn\fP
+设置待处理连接队列的大小，默认是 64。
+.TP
+.B  \-\-allow\-version\-check
+允许 Dirmngr 连接到 \fBhttps://versions.gnupg.org\fP
+获取当前的软件版本列表。
+在 Debian 打包的版本中该选项不起作用，
+因为软件更新应由发行版负责。
+更多细节请参见命令 \fBgpgconf\fP 的选项 \fB\-\-query\-swdb\fP。
+请注意，无论该选项如何设置，
+始终可以用下面的命令触发一次版本检查：
+.RS 2
+.nf
+       gpg\-connect\-agent \-\-dirmngr 'loadswdb \-\-force' /bye
+.fi
+.RE
+.TP
+.B  \-\-keyserver \fIname\fP
+把 \fIname\fP 用作你的密钥服务器。
+这是 \fBgpg\fP 与之通信以接收密钥、发送密钥和搜索密钥的服务器。
+\fIname\fP 的格式是一个 URI：
+\(oqscheme:[//]keyservername[:port]\(cq。
+其中 scheme 是密钥服务器的类型：
+"hkp" 表示 HTTP（或兼容）密钥服务器，"ldap" 表示 LDAP 密钥服务器。
+请注意，你安装的 GnuPG 版本可能还支持其它类型的密钥服务器。
+密钥服务器的 scheme 不区分大小写。
+密钥服务器名之后可以给出可选的密钥服务器配置选项，
+它们与 \fBgpg\fP 的 \fB\-\-keyserver\-options\fP 相同，
+但只作用于这一个密钥服务器。
+.PP
+有些密钥服务器之间会互相同步，
+因此并不总需要把密钥发送到多个服务器。
+有些密钥服务器使用轮转 DNS，
+每次使用时给出不同的密钥服务器。
+.PP
+若恰好配置了两个密钥服务器，
+且其中只有一个是 Tor 隐藏服务（.onion），
+则 dirmngr 会根据本机是否正在运行 Tor 来选择使用哪个密钥服务器。
+每次新建连接时都会检查 Tor 是否在运行。
+.PP
+若没有显式配置密钥服务器，
+dirmngr 将使用内置默认值 \fBhkps://keys.openpgp.org\fP。
+为避免使用默认密钥服务器，可以把值设为 \fBnone\fP。
+.PP
+请注意，上述默认值是 Debian 特有的选择，
+上游 GnuPG 更倾向于使用 \fBhttps://keyserver.ubuntu.com\fP。
+更多细节参见 /usr/share/doc/gpgconf/NEWS.Debian.gz。
+.PP
+Active Directory 上运行着密钥服务器的 Windows 用户，
+可以用短形式 \fBldap:///\fP 作为 \fIname\fP 来访问该目录。
+.PP
+访问匿名 LDAP 密钥服务器时，
+\fIname\fP 一般就是 \fBldaps://ldap.example.com\fP。
+绝不应指定 BaseDN 参数。
+若需要认证，事情会复杂一些，有两种可用方法：
+.PP
+较新的方法（自 2.2.28 版本起）是使用与选项 \fB\-\-ldapserver\fP
+完全相同的语法。
+细节请参见该选项；这里给出一个示例：
+.RS 2
+.nf
+       keyserver ldap:ldap.example.com::uid=USERNAME,ou=GnuPG Users,
+       dc=example,dc=com:PASSWORD::starttls
+.fi
+.RE
+.PP
+另一种方法是为 \fIname\fP 使用完整的 URL；例如：
+.RS 2
+.nf
+       keyserver ldaps://ldap.example.com/????bindname=uid=USERNAME
+       %2Cou=GnuPG%20Users%2Cdc=example%2Cdc=com,password=PASSWORD
+.fi
+.RE
+.PP
+把这些内容全部写在一行且不留空格，
+并保持 '%2C' 原样不变。
+请按 LDAP 管理员给出的说明替换 USERNAME、PASSWORD 和 'dc' 各部分。
+请注意，这里只支持简单认证
+（即明文口令），
+因此强烈建议使用 ldaps
+（自 2.2.28 起 "ldaps" 默认为端口 389 并使用 STARTTLS）。
+在 Windows 上，可以在第四个问号之后、
+bindname 与 password 参数之前加上 \fBgpgNtds=1\fP，
+以请求通过 AD 进行认证。
+.TP
+.B  \-\-nameserver \fIipaddr\fP
+在「Tor 模式」下，
+Dirmngr 通过 Tor 使用公共解析器来解析 DNS 名称。
+若不使用默认的公共解析器 \fB8.8.8.8\fP，
+可以用该选项给出另一个。
+请注意，必须给出数字形式的 IP 地址（IPv6 或 IPv4），
+并且不会对 \fIipaddr\fP 做任何错误检查。
+.TP
+.B  \-\-disable\-ipv4
+.TP
+.B  \-\-disable\-ipv6
+禁用所有 IPv4 或 IPv6 地址的使用。
+.TP
+.B  \-\-disable\-ldap
+完全禁用 LDAP 的使用。
+.TP
+.B  \-\-disable\-http
+禁用使用 HTTP 获取 CRL。
+这同时会禁用 OCSP 请求。
+对密钥服务器和其它文件的 HTTP 访问仍可正常工作。
+这是一个遗留选项，
+来自 CRL 分发点尚不常见的年代；
+若目的是避免通过 HTTP 获取 CRL，
+更好的做法是使用明确的选项 \fB\-\-ignore\-http\-dp\fP。
+.TP
+.B  \-\-ignore\-http\-dp
+在查找 CRL 的位置时，
+待测试的证书通常包含所谓的 CRL 分发点（DP）条目，
+它们是描述如何访问 CRL 的 URL。
+最先找到的 DP 条目会被采用。
+使用该选项时，
+在寻找合适的 DP 时会忽略所有使用 HTTP scheme 的条目。
+.TP
+.B  \-\-ignore\-ldap\-dp
+这与 \fB\-\-ignore\-http\-dp\fP 类似，但忽略使用 LDAP scheme 的条目。
+两个选项可以组合使用，从而完全忽略 DP。
+.TP
+.B  \-\-ignore\-ocsp\-service\-url
+忽略证书中包含的所有 OCSP URL，
+其效果是强制使用默认的响应方。
+.TP
+.B  \-\-honor\-http\-proxy
+若已设置环境变量 \(oq\fIhttp_proxy\fP\(cq，
+则用其值访问 HTTP 服务器。
+若在 Windows 上使用了该选项但没有设置该环境变量，
+则从系统读取代理设置。
+.TP
+.B  \-\-http\-proxy \fIhost\fP[:\fIport\fP]
+使用 \fIhost\fP 和 \fIport\fP 访问 HTTP 服务器。
+无论是否设置了 \fB\-\-honor\-http\-proxy\fP，
+使用该选项都会覆盖环境变量 \(oq\fIhttp_proxy\fP\(cq。
+.TP
+.B  \-\-ldap\-proxy \fIhost\fP[:\fIport\fP]
+使用 \fIhost\fP 和 \fIport\fP 连接 LDAP 服务器。
+若省略 \fIport\fP，则使用端口 389（标准 LDAP 端口）。
+这会覆盖 LDAP URL 中指定的主机和端口部分，
+在 URL 中省略主机和端口时也使用该值。
+.TP
+.B  \-\-only\-ldap\-proxy
+除了用 \fB\-\-ldap\-proxy\fP 配置的 LDAP「代理」之外，
+绝不使用其它任何服务器。
+通常在使用「代理」连接失败时，
+\fBdirmngr\fP 会尝试使用其它已配置的 LDAP 服务器。
+.TP
+.B  \-\-ldapserverlist\-file \fIfile\fP
+从文件读取用于查询 CRL 和 X.509 证书的 LDAP 服务器列表，
+而不是使用默认的每用户 LDAP 服务器列表文件。
+\fIfile\fP 的默认值是 \(oq\fIdirmngr_ldapservers.conf\fP\(cq。
+.PP
+该服务器列表文件每行一个 LDAP 服务器，格式为
+\fBhostname:port:username:password:base_dn:flags\fP
+.PP
+以 \(oq#\(cq 开头的行是注释行。
+.PP
+请注意，与往常一样，填入的所有字符串都应采用 UTF-8 编码。
+显然，
+若口令原本以 Latin-1 编码就会出问题。
+这里没有别的解决办法，
+只能把这类口令以二进制编码放入文件中
+（即非 ASCII 字符不会以可读形式显示）。
+（\fBgpgconf\fP 工具可能对前端有帮助，
+因为它支持用百分号转义字符串来编辑该配置文件。）
+.TP
+.B  \-\-ldapserver \fIspec\fP
+这是指定用于获取 CRL 和 X.509 证书的 LDAP 服务器的另一种方式。
+使用该选项时，
+在 \(oq\fIdirmngr_ldapservers.conf\fP\(cq
+（或由 \fB\-\-ldapserverlist\-file\fP 给出的文件）
+中配置的服务器会被清空。
+请注意，
+收到重新加载信号后不会再读取 \(oq\fIdirmngr_ldapservers.conf\fP\(cq，
+但 \fB\-\-ldapserver\fP 选项会被再次读取。
+.PP
+\fIspec\fP 要么是一个合法的 LDAP URL，
+要么是形如
+\fBhostname:port:username:password:base_dn:flags:\fP
+的冒号分隔列表，
+可带可选前缀 \fBldap:\fP
+（但不带那两个会把它变成合法 LDAP URL 的斜杠）。
+\fBflags\fP 是一个或多个以逗号分隔的关键字：
+.RS
+.TP
+.B  plain
+默认值：完全不使用 TLS 加密连接，默认端口是 389。
+.TP
+.B  starttls
+使用 STARTTLS 加密连接，默认端口是 389。
+.TP
+.B  ldaptls
+把 LDAP 隧道穿过 TLS 连接，默认端口是 636。
+.TP
+.B  ntds
+在 Windows 上使用当前用户通过 Active Directory 对 LDAP 连接进行认证。
+.TP
+.B  areconly
+在 Windows 上解析 LDAP 服务器名时只使用 A 或 AAAA 记录。
+.RE
+.PP
+请注意，在 URL 形式的说明中，
+scheme \fBldaps://\fP 指的是 STARTTLS，
+而不是 LDAP-over-TLS。
+.TP
+.B  \-\-ldaptimeout \fIsecs\fP
+指定 LDAP 查询在超时之前等待的秒数，默认是 15 秒。
+0 表示永不超时。
+.TP
+.B  \-\-add\-servers
+该选项让 dirmngr 把校验证书与 CRL 时发现的所有服务器
+加入内部的可查询服务器列表，
+该列表用于获取证书和 CRL。
+一般来说不应当使用该选项。
+.PP
+在尝试验证一张带有 CRL 分发点的证书时，
+该选项可能有用，
+因为其分发点可能指向一个尚未列在 ldapserverlist 中的服务器。
+dirmngr 总会去该服务器尝试下载 CRL，
+而用于签署该 CRL 的证书很可能就在同一台服务器上。
+因此若 dirmngr 不把这个新服务器加入列表，
+往往就无法验证该 CRL 的签名，
+除非使用 \fB\-\-add\-servers\fP 选项。
+.PP
+请当心：使用该选项可能招致拒绝服务攻击，
+.br
+并把搜索请求泄漏给未知的第三方。
+这是因为任意服务器都会被加入内部 LDAP 服务器列表，
+而该列表既用于所有未指定服务器的 LDAP 查询，
+也用作没有返回结果的查询的后备。
+.TP
+.B  \-\-allow\-ocsp
+该选项在客户端请求时启用 OCSP 支持。
+.PP
+默认拒绝 OCSP 请求，
+因为它们可能侵犯用户隐私；
+例如，可以借此跟踪用户阅读邮件的时间。
+.TP
+.B  \-\-ocsp\-responder \fIurl\fP
+若证书中没有关于指定响应方的信息，
+则把 \fIurl\fP 用作默认的 OCSP 响应方。
+请注意，\fB\-\-ocsp\-signer\fP 也必须设为一个有效的证书。
+.TP
+.B  \-\-ocsp\-signer \fIfpr\fP|\fIfile\fP
+使用指纹为 \fIfpr\fP 的证书检查默认 OCSP 响应方的应答。
+也可以给出一个文件名，
+此时预期该应答由该文件中所描述的某张证书签署。
+任何包含斜杠、点号或波浪号的参数都被视为文件名。
+通常的文件名展开照常进行：
+开头的波浪号加斜杠会被替换为 \(oq\fIHOME\fP\(cq 的内容；
+不以斜杠开头的名字是相对文件名，
+会在主目录中查找。
+为确保 \fIfile\fP 是在主目录中查找的，
+可以给名字加上 "./" 前缀，
+或使用含有点号的名字。
+.PP
+若应答是由这些指纹所描述的证书签署的，
+则不再检查该证书的有效性。
+.PP
+该文件的格式是一份 SHA-1 指纹列表，
+每行一个，字节之间可选用冒号分隔。
+空行和以散列号开头的行会被忽略。
+.TP
+.B  \-\-ocsp\-max\-clock\-skew \fIn\fP
+可接受的 OCSP 响应方与本机时钟之间的偏差秒数。
+默认是 600（10 分钟）。
+.TP
+.B  \-\-ocsp\-max\-period \fIn\fP
+在 thisUpdate 字段所给时间之后，
+应答最多被视为有效的秒数。
+默认是 7776000（90 天）。
+.TP
+.B  \-\-ocsp\-current\-period \fIn\fP
+在 NEXT_UPDATE 数据所给时间之后，
+OCSP 应答被视为有效的秒数。
+默认是 10800（3 小时）。
+.TP
+.B  \-\-max\-replies \fIn\fP
+一次查询返回的项目不超过 \fIn\fP 个，默认是 10。
+.TP
+.B  \-\-ignore\-cert\-extension \fIoid\fP
+把 \fIoid\fP 加入被忽略的证书扩展列表。
+\fIoid\fP 应为点分十进制形式，例如 \fB2.5.29.3\fP。
+该选项可以多次使用。
+标记为关键性的、
+且 OID 与列表中某项匹配的证书扩展，
+会被视为已实际处理，
+因此证书不会因未知的关键扩展而被拒绝。
+请谨慎使用该选项，
+因为扩展被标记为关键通常是有其原因的。
+.TP
+.B  \-\-ignore\-crl\-extension \fIoid\fP
+把 \fIoid\fP 加入被忽略的 CRL 扩展列表。
+\fIoid\fP 应为点分十进制形式。
+标记为关键性的、
+且 OID 与列表中某项匹配的 CRL 扩展，
+会被视为已实际处理，
+因此证书不会因未知的关键扩展而被拒绝。
+请谨慎使用该选项，
+因为扩展被标记为关键通常是有其原因的。
+.TP
+.B  \-\-ignore\-cert \fIfpr\fP|\fIfile\fP
+完全忽略指纹为 \fIfpr\fP 的证书。
+作为指纹的替代，也可以给出一个文件名，
+此时该文件中描述的所有证书都会被忽略。
+.br
+任何包含斜杠、点号或波浪号的参数都被视为文件名。
+通常的文件名展开照常进行：
+开头的波浪号加斜杠会被替换为 \(oq\fIHOME\fP\(cq 的内容；
+不以斜杠开头的名字是相对文件名，
+会在主目录中查找。
+为确保 \fIfile\fP 是在主目录中查找的，
+可以给名字加上 "./" 前缀，
+或使用含有点号的名字。
+该文件的格式是一份 SHA-1 指纹列表，
+每行一个，字节之间可选用冒号分隔。
+空行和以散列号开头的行会被忽略。
+.PP
+该选项可作为把某些证书排除在系统证书库之外的快捷变通办法。
+.TP
+.B  \-\-hkp\-cacert \fIfile\fP
+使用 \fIfile\fP 中的根证书验证
+与 \fBhkps\fP 一起使用的 TLS 证书
+（通过 TLS 访问密钥服务器）。
+若该文件为 PEM 格式，
+则 \fIfile\fP 应当带 .pem 后缀。
+该选项可以多次给出，以加入更多根证书。
+支持波浪号展开。
+.PP
+若不存在 \fBhkp\-cacert\fP 指令，
+dirmngr 将使用系统的 CA 证书。
+.P
+.SH "示例"
+下面是一个显示 dirmngr 内部 OpenPGP 密钥服务器地址表的示例。
+其输出仅供调试参考，不属于已定义的 API。
+.RS 2
+.nf
+  gpg\-connect\-agent \-\-dirmngr 'keyserver \-\-hosttable' /bye
+.fi
+.RE
+.PP
+若要禁用你在某个密钥服务器池中注意到的特定主机，
+可以使用
+.RS 2
+.nf
+ gpg\-connect\-agent \-\-dirmngr 'keyserver \-\-dead pgpkeys.bnd.de' /bye
+.fi
+.RE
+.PP
+\fBkeyserver\fP 命令的说明可用下面的命令打印：
+.RS 2
+.nf
+ gpg\-connect\-agent \-\-dirmngr 'help keyserver' /bye
+.fi
+.RE
+.SH "文件"
+dirmngr 以守护进程模式运行时使用若干目录：
+有若干配置文件用于控制 dirmngr 的运行。
+默认情况下它们都可以在当前主目录中找到
+（参见：[选项 --homedir]）。
+.TP
+.B  dirmngr.conf
+这是 \fBdirmngr\fP 启动时读取的标准配置文件。
+其中可以包含任意有效的长选项；
+前导的两个短横线不能写，且选项不能缩写。
+收到 \fBSIGHUP\fP 后也会再次读取该文件，
+不过并非所有选项都会真正生效。
+该默认文件名可在命令行上更改
+（参见：[选项 --options]）。
+你应当备份该文件。
+.TP
+.B  /etc/gnupg/trusted\-certs
+该目录中应放满你在检查 CRL 和签署 OCSP 应答时所信任的
+根 CA 证书。
+.PP
+通常这些证书与使用 dirmngr 的那些应用所用的证书相同。
+预期每个证书文件恰好包含一张 DER 编码的证书，
+文件后缀为 \(oq\fI.crt\fP\(cq 或 \(oq\fI.der\fP\(cq。
+\fBdirmngr\fP 在启动时以及收到 SIGHUP 时读取这些证书。
+无法读取的证书或不构成合格 X.509 证书的证书会被忽略；
+细节参见日志文件。
+.PP
+使用 dirmngr 的应用（如 gpgsm）
+可以按与使用 extra-certs 目录相同的方式请求这些证书，
+以补全信任链。
+.PP
+请注意，
+对于 OCSP 应答，
+用选项 \fB\-\-ocsp\-signer\fP 指定的证书总是被视为可以签署 OCSP 请求。
+.TP
+.B  /etc/gnupg/extra\-certs
+该目录可以包含额外的证书，
+它们在启动时被预载到内部缓存中。
+使用 dirmngr 的应用（如 gpgsm）
+可以请求缓存中的证书以补全信任链。
+当你手头有几张中间 CA 证书，
+或几张通常用于签署 OCSP 应答的证书时，
+这样做很方便。
+在联网查找之前，系统会先尝试这些证书。
+这些证书同样必须以 DER 编码，
+并带 \(oq\fI.crt\fP\(cq 或 \(oq\fI.der\fP\(cq 后缀。
+.TP
+.B  ~/.gnupg/crls.d
+该目录用于存放缓存的 CRL。
+若 \(oq\fIcrls.d\fP\(cq 不存在，dirmngr 会创建它，
+但你需要确保上一级目录存在。
+.P
+有若干选项控制 TLS 与 CRL 所用受信任证书的使用。
+下面概述这些根 CA 证书的用途和来源：
+.TP
+.B  系统
+这些系统根证书用于：FIXME
+.PP
+系统提供的证书来源取决于平台。
+在 Windows 上使用 Windows 系统存储中的全部证书，
+即 \fBROOT\fP 和 \fBCA\fP。
+.PP
+在其它平台上，
+证书从下列列表中最先找到的文件读取：
+\(oq\fI/etc/ssl/ca\-bundle.pem\fP\(cq、
+\(oq\fI/etc/ssl/certs/ca\-certificates.crt\fP\(cq、
+\(oq\fI/etc/pki/tls/cert.pem\fP\(cq、
+\(oq\fI/usr/local/share/certs/ca\-root\-nss.crt\fP\(cq、
+\(oq\fI/etc/ssl/cert.pem\fP\(cq。
+.TP
+.B  GnuPG
+存放在目录 \(oq\fI/etc/gnupg/trusted\-certs\fP\(cq 中的
+GnuPG 专用证书只用于验证 CRL。
+.TP
+.B  OpenPGP 密钥服务器
+访问 OpenPGP 密钥服务器时，
+只使用由配置选项 \fBhkp\-cacert\fP 设置的证书。
+.TP
+.B  OpenPGP 密钥服务器池
+这通常只是从文件
+\(oq\fI/usr/share/gnupg/gnupg/sks\-keyservers.netCA.pem\fP\(cq
+读取的一张证书。
+若该文件存在，
+就用它访问特殊密钥服务器
+\fBhkps.pool.sks\-keyservers.net\fP
+（或 \(oq\fIhkps://keys.gnupg.net\fP\(cq）。
+.PP
+请注意，
+\fBgpgsm\fP 只有在其文件 \(oq\fItrustlist.txt\fP\(cq 中列出的
+根 CA 证书才会被它用于自身用途。
+\fBdirmngr\fP 不使用该列表——除了 FIXME 之外。
+.SH "注意"
+为了能看到诊断信息，
+通常至少应把下列几行写入配置文件
+\(oq\fI~/gnupg/dirmngr.conf\fP\(cq：
+.RS 2
+.nf
+log\-file ~/dirmngr.log
+verbose
+.fi
+.RE
+.PP
+你可能需要查看日志文件，
+以确认所有期望的根 CA 证书都已正确加载。
+.PP
+要能够执行 OCSP 请求，你大概还需要加入这一行：
+.RS 2
+.nf
+allow\-ocsp
+.fi
+.RE
+.PP
+为确保新选项被读到，
+或确保安装新版本 GnuPG 后运行的是正确的 dirmngr 版本，
+你应当结束已有的 dirmngr 进程，
+以便其它组件按需启动新的实例：
+.RS 2
+.nf
+gpgconf \-\-kill dirmngr
+.fi
+.RE
+.PP
+可以用下面的命令直接与 dirmngr 交互：
+.RS 2
+.nf
+gpg\-connect\-agent \-\-dirmngr
+.fi
+.RE
+.PP
+在提示符处输入 \fBHELP\fP 可查看命令列表；
+输入 \fBHELP\fP 后跟命令名则可得到该命令的帮助。
+.SH "信号"
+正在运行的 \fBdirmngr\fP 可以通过信号控制，
+即用 \fBkill\fP 命令向进程发送信号。
+下面是受支持的信号列表：
+.TP
+.B  SIGHUP
+该信号清除所有内部缓存的 CRL 以及任何缓存的证书。
+随后证书缓存会像启动时那样重新初始化，
+并从配置文件重新读取选项。
+与其发送该信号，更好的做法是使用
+.RS 2
+.nf
+gpgconf \-\-reload dirmngr
+.fi
+.RE
+.TP
+.B  SIGTERM
+关闭进程，但会等待当前所有请求完成。
+若进程收到 3 次该信号而请求仍在等待中，
+则强制关闭。
+你也可以使用
+.RS 2
+.nf
+gpgconf \-\-kill dirmngr
+.fi
+.RE
+来代替该信号
+.TP
+.B  SIGINT
+立即关闭进程。
+.TP
+.B  SIGUSR1
+把一些缓存统计信息打印到日志文件。
+.P
+.SH "相关命令"
+\fBgpgsm\fP(1),
+\fBdirmngr\-client\fP(1)
+.PP
+本工具的完整文档以 Texinfo 手册形式维护。
+如果你的站点已正确安装 GnuPG 和 info 程序，
+那么命令
+.RS 2
+.nf
+info gnupg
+.fi
+.RE
+应当能让你访问完整的手册，
+其中包含菜单结构和索引。
