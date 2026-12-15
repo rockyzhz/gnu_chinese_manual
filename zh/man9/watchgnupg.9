@@ -1,0 +1,123 @@
+.ll 140
+.TH "WATCHGNUPG" "9" "2025-02-19" "GnuPG 2.4.8" "加密与密钥工具"
+.SH "名称"
+.B watchgnupg
+\- 从套接字读取并打印日志
+.SH "概述"
+.B  watchgnupg
+.RB [ \-\-force ]
+.RB [ \-\-verbose ]
+.I socketname
+.SH "描述"
+大多数主要工具在配置得当的情况下，
+都能把日志文件写到 Unix 域套接字。
+\fBwatchgnupg\fP 是这类套接字的简单监听器。
+它会给输出加上时间戳，
+并确保较长的行不会与其它工具的日志输出交织在一起。
+本工具不适用于 Windows。
+.PP
+\fBwatchgnupg\fP 通常这样调用：
+.RS 2
+.nf
+watchgnupg
+.fi
+.RE
+这是下列写法的简写：
+.RS 2
+.nf
+watchgnupg \-\-force $(gpgconf \-\-list\-dirs socketdir)/S.log
+.fi
+.RE
+要监视使用不同主目录运行的 GnuPG，使用
+.RS 2
+.nf
+watchgnupg \-\-homedir DIR
+.SH "选项"
+\fBwatchgnupg\fP 支持以下选项：
+.TP
+.B  \-\-force
+删除已存在的套接字文件。
+若命令行上没有给出套接字名，
+则隐含使用本选项。
+.TP
+.B  \-\-homedir \fIDIR\fP
+若命令行上没有给出套接字名，
+则把 \fIDIR\fP 传给 gpgconf，
+从而使用主目录为 DIR 的 GnuPG 所对应的套接字。
+请注意，watchgnupg 会忽略环境变量 \fIGNUPGHOME\fP。
+.TP
+.B  \-\-tcp \fIn\fP
+不从本地套接字读取，
+而是在 TCP 端口 \fIn\fP 上监听连接。
+也可以把 Unix 域套接字作为第二个来源一并给出。
+本选项不使用默认套接字名。
+.TP
+.B  \-\-time\-only
+不打印时间戳中的日期部分。
+.TP
+.B  \-\-verbose
+启用额外的提示信息输出。
+.TP
+.B  \-\-version
+打印程序版本并退出。
+.TP
+.B  \-\-help
+显示简短帮助页并退出。
+.P
+.SH "示例"
+.RS 2
+.nf
+$ watchgnupg \-\-time\-only
+.fi
+.RE
+这会在本地套接字
+（例如 \(oq\fI/var/run/user/1234/gnupg/S.log\fP\(cq）上等待连接，
+并显示所有日志条目。
+要使其生效，
+需要为所有要显示日志的模块使用 \fBlog\-file\fP 选项。
+配置文件建议写为：
+.RS 2
+.nf
+log\-file socket://
+.fi
+.RE
+如果不希望使用上述默认套接字
+（即「echo $(gpgconf \[en]list-dirs socketdir)/S.log」给出的那个），
+可以指定任意套接字名，
+例如
+.nf
+\(oq\fIsocket:///home/foo/bar/mysocket\fP\(cq
+.fi
+出于调试目的，也可以进行远程日志记录。
+使用该功能时请注意，
+信息会以明文形式通过网络发送。
+在配置文件中使用如下语法：
+.RS 2
+.nf
+log\-file tcp://192.168.1.1:4711
+.fi
+.RE
+端口可以任意，不必是上面示例中的 4711；
+但只支持 IP 地址（v4 与 v6），不支持主机名。
+你需要以 \fBtcp\fP 选项启动 \fBwatchgnupg\fP。
+请注意，在 Windows 下，
+注册表项
+\fIHKCU\[rs]Software\[rs]GNU\[rs]GnuPG:DefaultLogFile\fP
+可用于把默认日志输出从 \fBstderr\fP 改为该项给出的内容。
+不过唯一有用的取值是用于远程调试的 TCP 名称。
+.SH "相关命令"
+\fBgpg\fP(1),
+\fBgpgsm\fP(1),
+\fBgpg\-agent\fP(1),
+\fBscdaemon\fP(1)
+.PP
+本工具的完整文档以 Texinfo 手册形式维护。
+如果你的站点已正确安装 GnuPG 和 info 程序，
+那么命令
+.RS 2
+.nf
+info gnupg
+.fi
+.RE
+应当能让你访问完整的手册，
+其中包含菜单结构和索引。
