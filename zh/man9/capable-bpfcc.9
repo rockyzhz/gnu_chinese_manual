@@ -1,0 +1,103 @@
+.ll 140
+.TH capable 9 "2020-03-08" "USER COMMANDS" "用户命令"
+.SH "名称"
+capable \- 跟踪安全能力检查（cap_capable()）\&.
+.SH "概述"
+.B capable [\-h] [\-v] [\-p PID] [\-K] [\-U] [\-x] [\-\-cgroupmap MAPPATH]
+           [\-\-mntnsmap MAPPATH] [--unique]
+.SH "描述"
+它跟踪内核中的安全能力检查，
+并为每次调用打印细节\&.
+这既有助于一般调试，
+也有助于安全加固：
+确定某个应用所需能力的一份白名单\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF、bcc\&.
+.SH "选项"
+\-h
+使用说明\&.
+.TP
+\-v
+包含非审计的能力检查\&.
+这些检查被认为无足轻重、
+也没有必要审计，
+例如为影响 overcommit 行为而在内存分配上
+进行的 CAP_SYS_ADMIN 检查\&.
+.TP
+\-K
+在输出中包含内核栈回溯\&.
+.TP
+\-U
+在输出中包含用户空间栈回溯\&.
+.TP
+\-x
+在 TID 和 INSETID 列中显示额外字段\&.
+.TP
+\-\-cgroupmap MAPPATH
+只跟踪此 BPF map 中的 cgroup（在内核内过滤）\&.
+.TP
+\-\-mntnsmap  MAPPATH
+只跟踪此 BPF map 中的挂载命名空间（在内核内过滤）\&.
+.TP
+\-\-unique
+对相同的 PID 或 cgroup 不重复打印栈\&.
+.SH "示例"
+.TP
+全系统跟踪所有能力检查：
+#
+.B capable
+.TP
+跟踪 PID 181 的能力检查：
+#
+.B capable \-p 181
+.TP
+只在一组 cgroup 中跟踪能力检查
+（更多细节见 bcc 源码中的 special_filtering.md）：
+#
+.B capable \-\-cgroupmap /sys/fs/bpf/test01
+.SH "字段"
+.TP
+TIME(s)
+能力检查的时间：HH:MM:SS\&.
+.TP
+UID
+用户 ID\&.
+.TP
+PID
+进程 ID\&.
+.TP
+COMM
+进程名\&.
+CAP
+能力编号\&.
+NAME
+能力名称\&.
+描述参见 capabilities(7)&.
+.TP
+AUDIT
+这是否为审计事件\&.
+用 \-v 可包含非审计事件\&.
+INSETID
+INSETID 位是否被设置（Linux >= 5.1）\&.
+.SH "开销"
+它给能力检查加上低开销的插桩，
+而能力检查的频率预计较低，
+不过这取决于具体应用\&.
+使用前请先在实验环境中测试\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+capabilities(7)
