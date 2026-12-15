@@ -1,0 +1,92 @@
+.ll 140
+.TH "MIGRATE-PUBRING-FROM-CLASSIC-GPG" "9" "April 2016" "" "加密与密钥工具"
+.SH "名称"
+migrate\-pubring\-from\-classic\-gpg \- 把公钥钥匙环从 GnuPG「经典」格式迁移到「现代」格式
+.SH "概述"
+.B migrate\-pubring\-from\-classic\-gpg
+.RB "[ " GPGHOMEDIR " |"
+.IR \-\-default " ]"
+.SH "描述"
+.B migrate\-pubring\-from\-classic\-gpg
+把 GnuPG 主目录 GPGHOMEDIR 中的公钥钥匙环
+从「经典」钥匙环格式（pubring.gpg）
+迁移为「现代」钥匙盒格式（pubring.kbx），
+迁移使用 GnuPG 2.1 或 2.2 版本。
+.PP
+指定
+.B \-\-default
+表示选择标准的 GnuPG 主目录
+（先查看 \fB$GNUPGHOME\fP，
+若未设置则回退到 \fB~/.gnupg\fP）。
+.SH "选项"
+.BR \-h ", " \-\-help ", " \-\-usage
+输出简短的使用信息。
+.SH "诊断"
+本程序会向 stderr 输出相当多的文本
+（也许太多了）。
+.PP
+迁移期间，本工具会把若干数据备份到
+GPGHOMEDIR 下一个带时间戳的子目录中。
+.SH "限制"
+钥匙盒格式拒绝了不少「经典」钥匙环格式过去可以接受的
+OpenPGP 证书。
+这些过滤是防御性的，
+因为被拒绝的证书要么在密码学上不可靠，
+要么性能上危险地低劣。
+这意味着某些迁移可能产生警告消息，
+说明迁移并不完整。
+这通常是好事！
+.PP
+已知限制：
+.B 被灌水的证书
+.RS 4
+作为针对 SKS 密钥服务器网络攻击的一部分，
+一些 OpenPGP 证书被灌入了伪造的认证信息
+（参见
+.nf
+https://tools.ietf.org/\:html/\:draft\-dkg\-openpgp\-abuse\-resistant\-keystore\-03#\:section\-2.1）。
+.fi
+.PP
+钥匙盒格式拒绝导入任何大于 5\~MiB 的 OpenPGP 证书。
+自 GnuPG 2.2.17 起，
+如果 gpg 遇到这类被灌水的证书，
+会重试导入并剥离所有第三方认证信息
+（参见 \fBself\-sig\-only\fP，见
+.BR gpg (1)）。
+.PP
+迁移含被灌水证书的钥匙环时，
+典型的错误消息如下：
+.RE
+.RS 8
+error writing keyring 'pubring.kbx': Provided object is too large
+.RE
+.B OpenPGPv3 公钥（又称「PGP-2」密钥）
+.RS 4
+现代 OpenPGP 实现使用所谓的「OpenPGP v4」公钥。
+公钥格式的较早版本存在严重的已知问题。
+有关 v3 密钥被弃用的详情和原因，
+参见
+.br
+https://tools.ietf.org/html/rfc4880#section\-5.5.2 。
+.PP
+迁移过程中，钥匙盒格式会完全跳过 v3 密钥，
+GnuPG 会给出如下消息：
+.RE
+.RS 8
+skipped PGP-2 keys: 1
+.RE
+.SH "环境变量"
+.B GNUPGHOME
+在设置该变量并给出 \-\-default 时，
+用于选择 GnuPG 主目录。
+.B GPG
+要使用的
+.B gpg
+可执行文件名（默认为
+.B gpg
+）。
+.SH "相关命令"
+.BR gpg (1)
+.SH "作者"
+Copyright (C) 2016 Daniel Kahn Gillmor for the Debian project.
+Please report bugs via the Debian BTS.
