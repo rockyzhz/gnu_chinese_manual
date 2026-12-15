@@ -1,0 +1,314 @@
+.ll 140
+.TH "OPENSSL-PKEYUTL" "9" "2026-01-27" "3.5.5" "OpenSSL 工具"
+.ds lq \[lq]
+.ds rq \[rq]
+.SH "名称"
+openssl\-pkeyutl \- 非对称密钥命令
+.SH "概述"
+.IX Header "SYNOPSIS"
+\&\fBopenssl\fR \fBpkeyutl\fR
+[\fB\-help\fR]
+[\fB\-in\fR \fIfile\fR]
+[\fB\-rawin\fR]
+[\fB\-digest\fR \fIalgorithm\fR]
+[\fB\-out\fR \fIfile\fR]
+[\fB\-secret\fR \fIfile\fR]
+[\fB\-sigfile\fR \fIfile\fR]
+[\fB\-inkey\fR \fIfilename\fR|\fIuri\fR]
+[\fB\-keyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR]
+[\fB\-passin\fR \fIarg\fR]
+[\fB\-pubin\fR]
+[\fB\-certin\fR]
+[\fB\-rev\fR]
+[\fB\-sign\fR]
+[\fB\-verify\fR]
+[\fB\-verifyrecover\fR]
+[\fB\-encrypt\fR]
+[\fB\-decrypt\fR]
+[\fB\-derive\fR]
+[\fB\-peerkey\fR \fIfile\fR]
+[\fB\-peerform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR]
+[\fB\-encap\fR]
+[\fB\-decap\fR]
+[\fB\-kdf\fR \fIalgorithm\fR]
+[\fB\-kdflen\fR \fIlength\fR]
+[\fB\-kemop\fR \fImode\fR]
+[\fB\-pkeyopt\fR \fIopt\fR:\fIvalue\fR]
+[\fB\-pkeyopt_passin\fR \fIopt\fR[:\fIpassarg\fR]]
+[\fB\-hexdump\fR]
+[\fB\-asn1parse\fR]
+[\fB\-engine\fR \fIid\fR]
+[\fB\-engine_impl\fR]
+[\fB\-rand\fR \fIfiles\fR]
+[\fB\-writerand\fR \fIfile\fR]
+[\fB\-provider\fR \fIname\fR]
+[\fB\-provider\-path\fR \fIpath\fR]
+[\fB\-provparam\fR \fI[name:]key=value\fR]
+[\fB\-propquery\fR \fIpropq\fR]
+[\fB\-config\fR \fIconfigfile\fR]
+.SH "描述"
+.IX Header "DESCRIPTION"
+.ad l
+本命令可用于使用任意受支持的算法，
+对非对称密钥（公钥或私钥）执行底层操作。
+.PP
+默认情况下假定执行的是签名操作
+（参见 \fB\-sign\fR 选项）。
+.SH "选项"
+.IX Header "OPTIONS"
+.IP \fB\-help\fR 4
+.IX Item "-help"
+打印使用说明。
+.IP "\fB\-in\fR \fIfilename\fR" 4
+.IX Item "-in filename"
+指定要从中读取数据的输入文件名，
+若未指定该选项则读取标准输入。
+.IP \fB\-rawin\fR 4
+.IX Item "-rawin"
+.ad l
+指出用于签名或验证的输入数据是原始数据，
+即不经过任何消息摘要算法进行散列。
+除 EdDSA 之外，
+用户可以通过 \fB\-digest\fR 选项指定摘要算法。
+对于 RSA、DSA 和 ECDSA 等签名算法，
+默认的摘要算法是 SHA256；
+对于 SM2 则为 SM3。
+.Sp
+此选项只能与 \fB\-sign\fR 和 \fB\-verify\fR 一起使用。
+对于 EdDSA（Ed25519 和 Ed448 算法），
+自 OpenSSL 3.5 起此选项是隐含的，
+在更早的版本中则必须显式给出。
+.Sp
+自 OpenSSL 3.5 起，\fB\-digest\fR 选项隐含 \fB\-rawin\fR。
+.IP "\fB\-digest\fR \fIalgorithm\fR" 4
+.IX Item "-digest algorithm"
+此选项只能与 \fB\-sign\fR 和 \fB\-verify\fR 一起使用。
+它指定在签名之前对输入数据进行散列、
+以及用输入密钥进行验证时所使用的摘要算法。
+若签名算法并不要求在签名前
+先通过可插拔的散列函数对输入做预处理
+（例如 EdDSA），则可以省略此选项。
+若省略此选项但签名算法又需要它，
+同时又给出了 \fB\-rawin\fR 选项，
+则将使用默认值（详见 \fB\-rawin\fR）。
+若给出了此选项，
+则自 OpenSSL 3.5 起隐含 \fB\-rawin\fR，
+在更早的版本中则必须显式给出。
+.Sp
+目前尚不支持 HashEdDSA
+（即 EdDSA 的 ph 或 \*(lqprehash\*(rq 变体），
+因此 \fB\-digest\fR 选项不能与 EdDSA 一起使用。
+.IP "\fB\-out\fR \fIfilename\fR" 4
+.IX Item "-out filename"
+指定要写出的输出文件名，默认写入标准输出。
+.IP "\fB\-secret\fR \fIfilename\fR" 4
+.IX Item "-secret filename"
+指定在通过 \fB\-encap\fR 选项进行封装
+或通过 \fB\-decap\fR 选项进行解封装时
+所用的共享密钥输出文件名。
+\fB\-encap\fR 选项还会产生单独的（公开的）密文输出，
+它默认写到标准输出，
+但由于它是 \fIbinary\fR 二进制非文本数据，
+通常也会重定向到由 \fI\-out\fR 选项选定的文件。
+.IP "\fB\-sigfile\fR \fIfile\fR" 4
+.IX Item "-sigfile file"
+签名文件，仅 \fB\-verify\fR 操作需要且允许使用。
+.IP "\fB\-inkey\fR \fIfilename\fR|\fIuri\fR" 4
+.IX Item "-inkey filename|uri"
+输入的密钥，默认应为私钥。
+.IP "\fB\-keyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR" 4
+.IX Item "-keyform DER|PEM|P12|ENGINE"
+密钥格式；默认不指定。
+详情请见 \fBopenssl\-format\-options\fR|(1)。
+.IP "\fB\-passin\fR \fIarg\fR" 4
+.IX Item "-passin arg"
+输入密钥的口令来源。
+有关 \fIarg\fR 格式的更多信息，
+请见 \fBopenssl\-passphrase\-options\fR|(1)。
+.IP \fB\-pubin\fR 4
+.IX Item "-pubin"
+默认从密钥输入中读取私钥。
+使用此选项则改为读取公钥。
+若输入中没有公钥而只有私钥，
+则使用该私钥的公钥部分。
+.IP \fB\-certin\fR 4
+.IX Item "-certin"
+输入是一份含公钥的证书。
+.IP \fB\-rev\fR 4
+.IX Item "-rev"
+反转输入缓冲区的顺序。
+这对于某些以小端格式表示缓冲区的库
+（例如 CryptoAPI）很有用。
+此选项不能与 \fB\-rawin\fR 一起使用。
+.IP \fB\-sign\fR 4
+.IX Item "-sign"
+.ad l
+对输入数据签名并输出签名结果，这需要私钥。
+建议在适用时配合使用消息摘要操作，
+详情请见 \fB\-rawin\fR 与 \fB\-digest\fR 选项。
+否则，通过 \fB\-in\fR 选项给出的输入数据
+将被认为已经是摘要，
+但在某些情况下（例如使用默认 PKCS#1 填充模式的 RSA）
+这可能还需要额外的
+\fB\-pkeyopt\fR \f(CW\*(C`digest:\*(C'\fR\fImd\fR。
+即使对于 ECDSA 等其他算法，
+额外的 \fB\-pkeyopt\fR 选项不影响签名输出，
+仍建议给出它，
+因为这样可以检查输入长度是否与预期的摘要相符。
+.IP \fB\-verify\fR 4
+.IX Item "-verify"
+用 \fB\-sigfile\fR 选项给出的签名验证输入数据，
+并指出验证是成功还是失败。
+除非指定或隐含 \fB\-rawin\fR 选项，
+否则通过 \fB\-in\fR 选项给出的输入数据
+被认为是散列值。
+在给出原始数据时，
+若摘要算法适用（它可能可以从签名中推断出来，
+也可能取默认值），则也应指定该算法。
+.IP \fB\-verifyrecover\fR 4
+.IX Item "-verifyrecover"
+验证给出的签名并输出恢复出的数据（签名载荷）。
+例如，在 RSA PKCS#1 的情况下，
+恢复出的数据是摘要算法 OID 及其值的
+\fBEMSA\-PKCS\-v1_5\fR DER 编码，
+具体参见 RFC8017 第 9.2 节：
+.PP
+.nf
+<https://datatracker.ietf.org/doc/html/rfc8017#section-9.2>
+.fi
+.PP
+.Sp
+注意，此处通过 \fB\-in\fR 选项给出的输入
+不是签名输入（与 \fB\-sign\fR 和 \fB\-verify\fR 选项不同），
+而是一个签名输出值，
+通常由 \fB\-sign\fR 选项产生。
+.Sp
+此选项仅可用于 RSA 密钥。
+.IP \fB\-encrypt\fR 4
+.IX Item "-encrypt"
+使用公钥加密输入数据。
+.IP \fB\-decrypt\fR 4
+.IX Item "-decrypt"
+使用私钥解密输入数据。
+.IP \fB\-derive\fR 4
+.IX Item "-derive"
+使用自有的私钥 (EC)DH 密钥和对端密钥导出共享密钥。
+.IP "\fB\-peerkey\fR \fIfile\fR" 4
+.IX Item "-peerkey file"
+包含用于密钥导出（协商）操作的对端
+公钥或私钥 (EC)DH 密钥的文件。
+它的类型必须与 \fB\-inkey\fR 给出的自有私钥类型一致。
+.IP "\fB\-peerform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR|\fBENGINE\fR" 4
+.IX Item "-peerform DER|PEM|P12|ENGINE"
+对端密钥格式；默认不指定。
+详情请见 \fBopenssl\-format\-options\fR|(1)。
+.IP \fB\-encap\fR 4
+.IX Item "-encap"
+使用密钥封装机制（\fBKEM\fR），
+把共享密钥封装（\fBencapsulate\fR）到对端的
+\fBpublic\fR 公钥上。
+封装结果（即密文，非文本的二进制数据）
+默认写到标准输出，
+否则写到由 \fI\-out\fR 指定的文件。
+必须同时给出 \fI\-secret\fR 选项，
+以指定封装过程中生成的共享密钥值的输出文件。
+目前支持多种公钥算法的封装：
+ML-KEM、X25519、X449 以及 EC。
+ECX 与 EC 算法使用 RFC9180 的 DHKEM 构造：
+.nf
+<https://www.rfc-editor.org/rfc/rfc9180>
+.fi
+也可以通过 \&\fBRSASVE\fR 构造使用 RSA 密钥进行封装。
+.Sp
+在 API 层面，对于少数混合型 ECDHE（不含 DHKEM）
+与 \fBML-KEM\fR 算法也支持封装与解封装，
+但它们主要供 TLS 使用，不应单独使用。
+无论如何，这些混合算法都没有标准的公钥与私钥格式，
+因此无法提供所需的密钥材料。
+.IP \fB\-decap\fR 4
+.IX Item "-decap"
+.ad l
+使用 \fB\-private\fR 密钥对已封装的密钥进行解封装，
+从而导出与封装到对应公钥时所得相同的共享密钥。
+已封装的密钥默认从标准输入读取，
+否则从 \fB\-in\fR 指定的文件读取。
+导出的共享密钥写入 \fB\-secret\fR 选项指定的文件，
+该选项 \fImust\fR 也必须给出。
+目前支持多种公钥算法的解封装：
+ML-KEM、X25519、X448 以及 EC。
+ECX 与 EC 算法使用 RFC9180 的 DHKEM 构造：
+.nf
+<https://www.rfc-editor.org/rfc/rfc9180>
+.fi
+也可以通过 \&\fBRSASVE\fR 构造使用 RSA 密钥进行解封装。
+.IP "\fB\-kemop\fR \fImode\fR" 4
+.IX Item "-kemop mode"
+此选项与 \fI\-encap\fR/\fI\-decap\fR 命令一起使用，
+指定在所选密钥类型没有默认的
+共享密钥封装与解封装方式时，
+所使用且特定于该密钥算法的 KEM \fImode\fR。
+目前所有受支持的算法都只支持其默认的 \fImode\fR，
+因此该选项虽然可用，却不是必需的。
+.IP "\fB\-kdf\fR \fIalgorithm\fR" 4
+.IX Item "-kdf algorithm"
+使用密钥派生函数 \fIalgorithm\fR。
+目前支持的算法有 \fBTLS1\-PRF\fR 和 \fBHKDF\fR。
+注意：通常还必须设置附加参数以及 KDF 的输出长度，
+才能正常工作。
+关于各算法所支持的字符串参数，
+请见 \fBEVP_PKEY_CTX_set_hkdf_md\fR|(3)
+与 \fBEVP_PKEY_CTX_set_tls1_prf_md\fR|(3)。
+.IP "\fB\-kdflen\fR \fIlength\fR" 4
+.IX Item "-kdflen length"
+设置 KDF 的输出长度。
+.IP "\fB\-pkeyopt\fR \fIopt\fR:\fIvalue\fR" 4
+.IX Item "-pkeyopt opt:value"
+以 opt:value 形式给出的公钥选项。
+更多细节参见下面的\*(lq注意事项\*(rq。
+.IP "\fB\-pkeyopt_passin\fR \fIopt\fR[:\fIpassarg\fR]" 4
+.IX Item "-pkeyopt_passin opt[:passarg]"
+允许从标准输入或口令来源读取公钥选项 \fIopt\fR。
+若只指定 \fIopt\fR，
+则用户将被提示在标准输入上输入口令。
+也可以指定 \fIpassarg\fR，
+它的取值可以是 \fBopenssl\-passphrase\-options\fR|(1)
+所支持的任意形式。
+.IP \fB\-hexdump\fR 4
+.IX Item "-hexdump"
+以十六进制转储方式输出数据。
+.IP \fB\-asn1parse\fR 4
+.IX Item "-asn1parse"
+解析 ASN.1 输出数据以检查其 DER 编码，
+并打印其中的错误。
+与 \fB\-verifyrecover\fR 选项一起使用时，
+若某个 ASN.1 DER 编码结构是直接签名的
+（即签名前没有对它做散列），
+或者需要检查 PKCS#1 v1.5 格式的签名
+（该格式带有 DER 编码），则可能很有用。
+.IP "\fB\-engine\fR \fIid\fR" 4
+.IX Item "-engine id"
+参见 \fBopenssl\fR|(1) 中的 \*(lqEngine Options\*(rq。
+此选项已废弃。
+.IP \fB\-engine_impl\fR 4
+.IX Item "-engine_impl"
+与 \fB\-engine\fR 选项一起使用时，
+它指定在加密运算中也使用引擎 \fIid\fR。
+.IP "\fB\-rand\fR \fIfiles\fR, \fB\-writerand\fR \fIfile\fR" 4
+.IX Item "-rand files, -writerand file"
+详情请见 \fBopenssl\fR|(1) 中的
+\*(lqRandom State Options\*(rq。
+.IP "\fB\-provider\fR \fIname\fR" 4
+.IX Item "-provider name"
+.PD 0
+.IP "\fB\-provider\-path\fR \fIpath\fR" 4
+.IX Item "-provider-path path"
+.IP "\fB\-provparam\fR \fI[name:]key=value\fR" 4
+.IX Item "-provparam [name:]key=value"
+.IP "\fB\-propquery\fR \fIpropq\fR" 4
+.IX Item "-propquery propq"
+.PD
+参见 \fBopenssl\fR|(1)、\fBprovider\fR|(7) 与 \fBproperty\fR|(7) 中的
+\*(lqProvider Options\*(rq。
+.IP "\fB\-config\fR \fIconfigfile\fR" 4
+.IX Item "-config configfile"
+参见 \fBopenssl\fR|(1) 中的 \*(lqConfiguration Option\*(rq。
