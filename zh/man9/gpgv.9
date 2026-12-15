@@ -1,0 +1,162 @@
+.ll 140
+.ds lq \(lq
+.ds rq \(rq
+.TH "GPGV" "9" "2025-02-19" "GnuPG 2.4.8" "加密与密钥工具"
+.SH "名称"
+.B gpgv
+\- 验证 OpenPGP 签名
+.SH "概述"
+.B  gpgv
+.RI [ 选项 ]
+.I signed_files
+.SH "描述"
+\fBgpgv\fP 是一个 OpenPGP 签名验证工具。
+.PP
+本程序实际上是 \fBgpg\fP 的精简版本，
+只能检查签名。
+它比功能完整的 \fBgpg\fP 略小，
+并且用一种不同（也更简单）的方式来检查
+用于生成签名的公钥是否有效。
+它没有配置文件，只实现了少量选项。
+.PP
+\fBgpgv\fP 假定钥匙环中的所有密钥都值得信任。
+这也意味着它不检查密钥是否已过期或被吊销。
+.PP
+若没有给出 \fB\-\-keyring\fP 选项，
+\fBgpgv\fP 会在 GnuPG 的主目录中查找名为
+\*(lqdefault\*(rq 的钥匙环，
+即 \(oq\fItrustedkeys.kbx\fP\(cq（优先）
+或 \(oq\fItrustedkeys.gpg\fP\(cq；
+该主目录或是默认主目录，
+或是由 \fB\-\-homedir\fP 选项设置的主目录，
+或是由 \fBGNUPGHOME\fP 环境变量设置的主目录。
+若使用了任何 \fB\-\-keyring\fP 选项，
+\fBgpgv\fP 就不再查找默认钥匙环。
+\fB\-\-keyring\fP 选项可以多次使用，
+所有指定的钥匙环会一起使用。
+.SH "返回值"
+一切正常时程序返回 0，
+至少有一个签名无效时返回 1，
+发生致命错误时返回其他错误码。
+.SH "选项"
+\fBgpgv\fP 识别以下选项：
+.TP
+.B  \-\-verbose
+.TQ
+.B  \-v
+在处理过程中给出更多信息。
+若使用两次，会详细列出输入数据。
+.TP
+.B  \-\-quiet
+.TQ
+.B  \-q
+尽量保持安静。
+.TP
+.B  \-\-keyring \fIfile\fP
+把 \fIfile\fP 加入钥匙环列表。
+若 \fIfile\fP 以波浪号加斜杠开头，
+这些字符会被替换为 HOME 目录。
+若文件名中不含斜杠，
+则假定它位于主目录中
+（未使用 \-\-homedir 时即「~/.gnupg」）。
+.TP
+.B  \-\-output \fIfile\fP
+.TQ
+.B  \-o \fIfile\fP
+把输出写入 \fIfile\fP；
+要写入标准输出请使用 \fB\-\fP。
+该选项可用于从明文签名或二进制签名中取出已签名的文本；
+它对分离签名同样有效，
+但在后一种情况下该选项通常没有用。
+请注意，已存在的文件会被覆盖。
+.TP
+.B  \-\-status\-fd \fIn\fP
+把特殊的状态字符串写入文件描述符 \fIn\fP。
+它们的列表见文档中的 DETAILS 文件。
+.TP
+.B  \-\-logger\-fd \fBn\fP
+把日志输出写入文件描述符 \fBn\fP，而不是 stderr。
+.TP
+.B  \-\-log\-file \fBfile\fP
+与 \fB\-\-logger\-fd\fP 相同，
+只是日志数据写入文件 \fBfile\fP。
+用 \(oq\fIsocket://\fP\(cq 表示记录到套接字。
+.TP
+.B  \-\-ignore\-time\-conflict
+GnuPG 通常会检查与密钥和签名相关的时间戳是否合理。
+但有时由于时钟问题，
+签名看起来比密钥更早。
+该选项把这些检查降级为警告。
+.TP
+.B  \-\-homedir \fIdir\fP
+把主目录名设为 \fIdir\fP。
+未使用该选项时，主目录默认为 \(oq\fI~/.gnupg\fP\(cq。
+只有 在命令行上给出时才被识别。
+它还会覆盖通过环境变量 \(oq\fIGNUPGHOME\fP\(cq
+或（在 Windows 系统上）通过注册表项
+\fIHKCU\[rs]Software\[rs]GNU\[rs]GnuPG:HomeDir\fP
+所指定的主目录。
+.PP
+在 Windows 系统上可以把 GnuPG 安装为便携式应用程序。
+此时只考虑这一个命令行选项，
+其它设置主目录的方式都被忽略。
+.TP
+.B  \-\-weak\-digest \fBname\fP
+把指定的摘要算法视为弱算法。
+基于弱摘要算法生成的签名通常会被拒绝。
+若要把多个算法都视为弱算法，
+可以多次提供本选项。
+MD5 始终被视为弱算法，无需显式列出。
+.TP
+.B  \-\-enable\-special\-filenames
+该选项启用一种模式，
+其中形如 \(oq\fI\-&n\fP\(cq 的文件名
+（n 为非负十进制数）
+指的是文件描述符 n，
+而不是同名的文件。
+.TP
+.B  \-\-assert\-pubkey\-algo \fIalgolist\fP
+该选项的作用与 \fBgpg\fP 中的说明相同。
+.P
+.SH "示例"
+.TP
+.B  gpgv \fBpgpfile\fP
+.TQ
+.B  gpgv \fBsigfile\fP [\fBdatafile\fP]
+验证文件的签名。
+第二种形式用于分离签名，
+其中 \fBsigfile\fP 是分离签名
+（可以是 ASCII 装甲格式或二进制格式），
+\fBdatafile\fP 包含已签名的数据；
+若 \fBdatafile\fP 为「-」，则已签名的数据应从
+\fBstdin\fP 读取；
+若未给出 \fBdatafile\fP，
+则保存已签名数据的文件名由 \fBsigfile\fP 去掉扩展名
+（「.asc」「.sig」或「.sign」）得到。
+.P
+.SH "文件"
+.TP
+.B  ~/.gnupg/trustedkeys.gpg
+存放允许的密钥的默认钥匙环。
+.P
+.SH "环境"
+.TP
+.B  HOME
+用于定位默认主目录。
+.TP
+.B  GNUPGHOME
+若设置，则用该目录代替「~/.gnupg」。
+.P
+.SH "相关命令"
+\fBgpg\fP(1)
+.PP
+本工具的完整文档以 Texinfo 手册形式维护。
+如果你的站点已正确安装 GnuPG 和 info 程序，
+那么命令
+.RS 2
+.nf
+info gnupg
+.fi
+.RE
+应当能让你访问完整的手册，
+其中包含菜单结构和索引。
