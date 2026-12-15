@@ -1,0 +1,303 @@
+.ll 140
+.TH "OPENSSL-PKCS8" "9" "2026-01-27" "3.5.5" "OpenSSL 工具"
+.SH "名称"
+openssl\-pkcs8 \- PKCS#8 格式私钥转换命令
+.SH "概述"
+.IX Header "SYNOPSIS"
+\&\fBopenssl\fR \fBpkcs8\fR
+[\fB\-help\fR]
+[\fB\-topk8\fR]
+[\fB\-inform\fR \fBDER\fR|\fBPEM\fR]
+[\fB\-outform\fR \fBDER\fR|\fBPEM\fR]
+[\fB\-in\fR \fIfilename\fR]
+[\fB\-passin\fR \fIarg\fR]
+[\fB\-out\fR \fIfilename\fR]
+[\fB\-passout\fR \fIarg\fR]
+[\fB\-iter\fR \fIcount\fR]
+[\fB\-noiter\fR]
+[\fB\-nocrypt\fR]
+[\fB\-traditional\fR]
+[\fB\-v2\fR \fIalg\fR]
+[\fB\-v2prf\fR \fIalg\fR]
+[\fB\-v1\fR \fIalg\fR]
+[\fB\-scrypt\fR]
+[\fB\-scrypt_N\fR \fIN\fR]
+[\fB\-scrypt_r\fR \fIr\fR]
+[\fB\-scrypt_p\fR \fIp\fR]
+[\fB\-saltlen\fR \fIsize\fR]
+[\fB\-rand\fR \fIfiles\fR]
+[\fB\-writerand\fR \fIfile\fR]
+[\fB\-engine\fR \fIid\fR]
+[\fB\-provider\fR \fIname\fR]
+[\fB\-provider\-path\fR \fIpath\fR]
+[\fB\-provparam\fR \fI[name:]key=value\fR]
+[\fB\-propquery\fR \fIpropq\fR]
+.SH "描述"
+.IX Header "DESCRIPTION"
+本命令用于处理 PKCS#8 格式的私钥。
+它既能处理未加密的 PKCS#8 PrivateKeyInfo 格式，
+也能处理采用多种 PKCS#5（v1.5 与 v2.0）
+和 PKCS#12 算法的 EncryptedPrivateKeyInfo 格式。
+.SH "选项"
+.IX Header "OPTIONS"
+.IP \fB\-help\fR 4
+.IX Item "-help"
+打印使用说明。
+.IP \fB\-topk8\fR 4
+.IX Item "-topk8"
+通常输入为 PKCS#8 私钥，输出文件中写入私钥。
+使用 \fB\-topk8\fR 选项时情况相反：
+读取私钥并写出 PKCS#8 格式的密钥。
+.IP "\fB\-inform\fR \fBDER\fR|\fBPEM\fR, \fB\-outform\fR \fBDER\fR|\fBPEM\fR" 4
+.IX Item "-inform DER|PEM, -outform DER|PEM"
+输入与输出格式；默认为 \fBPEM\fR。
+详情请见 \fBopenssl\-format\-options\fR\|(1)。
+.Sp
+若要把密钥从 PKCS#8 形式（即不使用 \fB\-topk8\fR 选项）
+转换过来，则输入文件必须是 PKCS#8 格式。
+除非包含 \fB\-nocrypt\fR，否则预期输入的是加密密钥。
+.Sp
+若不使用 \fB\-topk8\fR 且设置为 \fBPEM\fR 模式，
+输出文件将是 PKCS#8 格式的未加密私钥。
+若使用 \fB\-traditional\fR 选项，
+则改为写出传统格式的私钥。
+.Sp
+若不使用 \fB\-topk8\fR 且设置为 \fBDER\fR 模式，
+输出文件将是传统 DER 格式的未加密私钥。
+.Sp
+若使用 \fB\-topk8\fR，则输入文件可以是任何受支持的私钥，
+其格式由 \fB\-inform\fR 指定。
+除非包含 \fB\-nocrypt\fR，
+输出文件将是使用所指定加密参数的加密 PKCS#8 格式。
+.IP \fB\-traditional\fR 4
+.IX Item "-traditional"
+当存在该选项且未使用 \fB\-topk8\fR 时，
+写出的是传统格式的私钥。
+.IP "\fB\-in\fR \fIfilename\fR" 4
+.IX Item "-in filename"
+指定要从中读取密钥的输入文件，
+若未指定该选项则读取标准输入。
+若密钥已加密，则会提示输入口令，
+除非给出了 \fB\-passin\fR。
+.IP "\fB\-passin\fR \fIarg\fR, \fB\-passout\fR \fIarg\fR" 4
+.IX Item "-passin arg, -passout arg"
+输入文件和输出文件的密码来源。
+关于 \fBarg\fR 格式的更多信息，
+参见 \fBopenssl\-passphrase\-options\fR\|(1)。
+.IP "\fB\-out\fR \fIfilename\fR" 4
+.IX Item "-out filename"
+指定要写出密钥的输出文件，默认为标准输出。
+输出文件名可以与输入文件名相同，
+这会导致文件内容被替换。
+请注意文件 I/O 不是原子操作：
+输出文件会先被截断，然后写入。
+.Sp
+若设置了任何加密选项且未给出 \fB\-passout\fR，
+则会提示输入口令。
+当口令输入被中断时，输出文件不受影响。
+.IP "\fB\-iter\fR \fIcount\fR" 4
+.IX Item "-iter count"
+创建新的 PKCS#8 容器时，
+对口令使用给定的迭代次数来派生 PKCS#8 输出的加密密钥。
+数值越大，暴力破解 PKCS#8 容器所需的时间越长。
+.IP \fB\-noiter\fR 4
+.IX Item "-noiter"
+创建新的 PKCS#8 容器时，使用 1 作为迭代次数。
+.IP \fB\-nocrypt\fR 4
+.IX Item "-nocrypt"
+生成或读入的 PKCS#8 密钥通常是 PKCS#8
+EncryptedPrivateKeyInfo 结构，
+使用合适的基于密码的加密算法。
+使用该选项时，预期或输出的是未加密的 PrivateKeyInfo 结构。
+该选项完全不对私钥加密，
+只应在确有必要时使用。
+某些软件（例如部分版本的 Java
+代码签名软件）曾使用未加密的私钥。
+.IP "\fB\-v2\fR \fIalg\fR" 4
+.IX Item "-v2 alg"
+此选项设置 PKCS#5 v2.0 算法。
+.Sp
+\fIalg\fR 参数是要使用的加密算法，
+有效值包括 \&\fBaes128\fR、\fBaes256\fR 和 \fBdes3\fR。
+若未指定此选项，则使用 \fBaes256\fR。
+.IP "\fB\-v2prf\fR \fIalg\fR" 4
+.IX Item "-v2prf alg"
+此选项设置与 PKCS#5 v2.0 搭配使用的 PRF 算法。
+典型取值是 \fBhmacWithSHA256\fR。
+若未设置此选项，则使用该密码的默认值，
+没有默认值时使用 \fBhmacWithSHA256\fR。
+.Sp
+某些实现可能不支持自定义 PRF 算法，
+而需要 \fBhmacWithSHA1\fR 选项才能工作。
+.IP "\fB\-v1\fR \fIalg\fR" 4
+.IX Item "-v1 alg"
+此选项表示应使用 PKCS#5 v1.5 或 PKCS#12 算法。
+一些较老的实现可能不支持 PKCS#5 v2.0，
+因而需要此选项。
+若未指定，则使用 PKCS#5 v2.0 形式。
+.IP \fB\-scrypt\fR 4
+.IX Item "-scrypt"
+使用 \fBscrypt\fR 算法加密私钥，采用默认参数：
+目前为 N=16384、r=8、p=1，
+以及 CBC 模式下 256 位的 AES 密钥。
+可使用 \fB\-scrypt_N\fR、\fB\-scrypt_r\fR、
+\&\fB\-scrypt_p\fR 和 \fB\-v2\fR 选项修改这些参数。
+.IP "\fB\-scrypt_N\fR \fIN\fR, \fB\-scrypt_r\fR \fIr\fR, \fB\-scrypt_p\fR \fIp\fR" 4
+.IX Item "-scrypt_N N, -scrypt_r r, -scrypt_p p"
+设置 scrypt 的 \fIN\fR、\fIr\fR 或 \fIp\fR 参数。
+.IP \fB\-saltlen\fR 4
+.IX Item "-saltlen"
+设置 PBE 算法所用盐的长度（字节）。
+若未指定该值，PBES2 的默认值为 16（128 位），
+PBES1 为 8（64 位）。
+.IP "\fB\-rand\fR \fIfiles\fR, \fB\-writerand\fR \fIfile\fR" 4
+.IX Item "-rand files, -writerand file"
+详情请见 \fBopenssl\fR\|(1) 中的
+"Random State Options"。
+.IP "\fB\-engine\fR \fIid\fR" 4
+.IX Item "-engine id"
+参见 \fBopenssl\fR\|(1) 中的 "Engine Options"。
+此选项已废弃。
+.IP "\fB\-provider\fR \fIname\fR" 4
+.IX Item "-provider name"
+.PD 0
+.IP "\fB\-provider\-path\fR \fIpath\fR" 4
+.IX Item "-provider-path path"
+.IP "\fB\-provparam\fR \fI[name:]key=value\fR" 4
+.IX Item "-provparam [name:]key=value"
+.IP "\fB\-propquery\fR \fIpropq\fR" 4
+.IX Item "-propquery propq"
+.PD
+参见 \fBopenssl\fR\|(1)、\fBprovider\fR\|(7) 与 \fBproperty\fR\|(7) 中的
+"Provider Options"。
+.SH "注意事项"
+.IX Header "NOTES"
+默认情况下，把密钥转换为 PKCS#8 格式时，
+使用 256 位 AES 配合 HMAC 与 SHA256 的 PKCS#5 v2.0。
+.PP
+一些较老的实现不支持 PKCS#5 v2.0 格式，
+而需要较旧的 PKCS#5 v1.5 形式，
+还可能需要 56 位 DES 这类不安全的弱加密算法。
+.PP
+使用 PKCS#5 v2.0 算法和高迭代次数加密的私钥，
+比使用传统 SSLeay 兼容格式加密的私钥更安全。
+因此若认为额外的安全性重要，
+就应当转换这些密钥。
+.PP
+可以写出 PKCS#8 格式的 DER 编码加密私钥，
+因为加密细节包含在 ASN1 级别，
+而传统格式则把它们包含在 PEM 级别。
+.SH "PKCS#5 V1.5 与 PKCS#12 算法"
+.IX Header "PKCS#5 V1.5 AND PKCS#12 ALGORITHMS"
+\fB\-v1\fR 命令行选项可配合多种算法使用，
+其中包括 PKCS#5 v1.5 与 PKCS#12。
+下面有更详细的说明。
+.IP "\fBPBE\-MD2\-DES PBE\-MD5\-DES\fR" 4
+.IX Item "PBE-MD2-DES PBE-MD5-DES"
+这些算法包含在最初的 PKCS#5 v1.5 规范中。
+由于它们都使用 DES，只提供 56 位保护。
+.IP "\fBPBE\-SHA1\-RC2\-64\fR, \fBPBE\-MD2\-RC2\-64\fR, \fBPBE\-MD5\-RC2\-64\fR, \fBPBE\-SHA1\-DES\fR" 4
+.IX Item "PBE-SHA1-RC2-64, PBE-MD2-RC2-64, PBE-MD5-RC2-64, PBE-SHA1-DES"
+这些算法在最初的 PKCS#5 v1.5 规范中并未提及，
+但它们使用相同的密钥派生算法，并被一些软件支持。
+它们在 PKCS#5 v2.0 中有提及。
+它们使用 64 位 RC2 或 56 位 DES。
+.IP "\fBPBE\-SHA1\-RC4\-128\fR, \fBPBE\-SHA1\-RC4\-40\fR, \fBPBE\-SHA1\-3DES\fR, \fBPBE\-SHA1\-2DES\fR, \fBPBE\-SHA1\-RC2\-128\fR, \fBPBE\-SHA1\-RC2\-40\fR" 4
+.IX Item "PBE-SHA1-RC4-128, PBE-SHA1-RC4-40, PBE-SHA1-3DES, PBE-SHA1-2DES, PBE-SHA1-RC2-128, PBE-SHA1-RC2-40"
+这些算法使用 PKCS#12 基于密码的加密算法，
+允许使用三重 DES 或 128 位 RC2 这样的强加密算法。
+.SH "示例"
+.IX Header "EXAMPLES"
+用默认参数（256 位密钥的 AES 与
+\fBhmacWithSHA256\fR）把私钥转换为 PKCS#8 格式：
+.PP
+.Vb 1
+\& openssl pkcs8 \-in key.pem \-topk8 \-out enckey.pem
+.Ve
+.PP
+把私钥转换为未加密的 PKCS#8 格式：
+.PP
+.Vb 1
+\& openssl pkcs8 \-in key.pem \-topk8 \-nocrypt \-out enckey.pem
+.Ve
+.PP
+用三重 DES 把私钥转换为 PKCS#5 v2.0 格式：
+.PP
+.Vb 1
+\& openssl pkcs8 \-in key.pem \-topk8 \-v2 des3 \-out enckey.pem
+.Ve
+.PP
+用 CBC 模式下 256 位 AES 与 \fBhmacWithSHA512\fR PRF，
+把私钥转换为 PKCS#5 v2.0 格式：
+.PP
+.Vb 1
+\& openssl pkcs8 \-in key.pem \-topk8 \-v2 aes\-256\-cbc \-v2prf hmacWithSHA512 \-out enckey.pem
+.Ve
+.PP
+用与 PKCS#5 1.5 兼容的算法（DES）
+把私钥转换为 PKCS#8：
+.PP
+.Vb 1
+\& openssl pkcs8 \-in key.pem \-topk8 \-v1 PBE\-MD5\-DES \-out enckey.pem
+.Ve
+.PP
+用与 PKCS#12 兼容的算法（3DES）
+把私钥转换为 PKCS#8：
+.PP
+.Vb 1
+\& openssl pkcs8 \-in key.pem \-topk8 \-out enckey.pem \-v1 PBE\-SHA1\-3DES
+.Ve
+.PP
+读取 DER 格式的未加密 PKCS#8 私钥：
+.PP
+.Vb 1
+\& openssl pkcs8 \-inform DER \-nocrypt \-in key.der \-out key.pem
+.Ve
+.PP
+把私钥从任意 PKCS#8 加密格式转换为传统格式：
+.PP
+.Vb 1
+\& openssl pkcs8 \-in pk8.pem \-traditional \-out key.pem
+.Ve
+.PP
+把私钥转换为 PKCS#8 格式，
+使用 AES\-256 加密并对口令迭代一百万次：
+.PP
+.Vb 1
+\& openssl pkcs8 \-in key.pem \-topk8 \-v2 aes\-256\-cbc \-iter 1000000 \-out pk8.pem
+.Ve
+.SH "标准"
+.IX Header "STANDARDS"
+本 PKCS#5 v2.0 实现的测试向量曾以三重 DES、DES 和 RC2
+配合高迭代次数的形式发布到 pkcs-tng 邮件列表，
+数人确认能够解密由此产生的私钥。
+因此可以认为，就这些算法而言，
+该 PKCS#5 v2.0 实现至少是相当准确的。
+.PP
+PKCS#8 DSA（以及其他）私钥的格式没有得到很好的文档说明：
+它隐藏在 PKCS#11 v2.01 的第 11.9 节中。
+OpenSSL 默认的 DSA PKCS#8 私钥格式符合这一标准。
+.SH "缺陷"
+.IX Header "BUGS"
+应当有一个选项能打印出所用的加密算法，
+以及迭代次数之类的其他细节。
+.SH "参见"
+.IX Header "SEE ALSO"
+\&\fBopenssl\fR\|(1),
+\&\fBopenssl\-dsa\fR\|(1),
+\&\fBopenssl\-rsa\fR\|(1),
+\&\fBopenssl\-genrsa\fR\|(1),
+\&\fBopenssl\-gendsa\fR\|(1)
+.SH "历史"
+.IX Header "HISTORY"
+\fB\-iter\fR 选项是在 OpenSSL 1.1.0 中加入的。
+.PP
+\fB\-engine\fR 选项在 OpenSSL 3.0 中被废弃。
+.SH "版权"
+.IX Header "COPYRIGHT"
+Copyright 2000\-2023 The OpenSSL Project Authors. All Rights Reserved.
+.PP
+Licensed under the Apache License 2.0 (the "License").  You may not use
+this file except in compliance with the License.  You can obtain a copy
+in the file LICENSE in the source distribution or at
+<https://www.openssl.org/source/license.html>.
