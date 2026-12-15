@@ -1,0 +1,81 @@
+.ll 140
+.TH biopattern 9 "2022-02-21" "USER COMMANDS" "用户命令"
+.SH "名称"
+biopattern \- 识别随机／顺序的磁盘访问模式\&.
+.SH "概述"
+.B biopattern [\-h] [\-d DISK] [interval] [count]
+.SH "描述"
+该工具跟踪块设备 I/O（磁盘 I/O），
+并为每个磁盘或指定磁盘打印随机／顺序 I/O 的比例，
+或者在按 Ctrl-C 时，或在给定的秒数间隔之后打印\&.
+
+它通过跟踪内核跟踪点 block:block_rq_complete 来工作\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+显示帮助信息并退出\&.
+.TP
+\-d
+只跟踪该磁盘\&.
+.TP
+interval
+每隔 interval 秒打印一次输出（若给出）\&.
+.TP
+count
+间隔汇总的次数\&.
+.SH "示例"
+.TP
+跟踪所有磁盘的访问模式，并在 Ctrl-C 时打印汇总：
+#
+.B biopattern
+.TP
+只跟踪磁盘 sdb：
+#
+.B biopattern -d sdb
+.TP
+打印 1 秒的汇总，共 10 次：
+#
+.B biopattern 1 10
+.SH "字段"
+.TP
+TIME
+输出的时间，格式为 HH:MM:SS\&.
+.TP
+DISK
+磁盘设备名\&.
+.TP
+%RND
+随机 I/O 的比例\&.
+.TP
+%SEQ
+顺序 I/O 的比例\&.
+.TP
+COUNT
+该间隔内的 I/O 数量\&.
+.TP
+KBYTES
+该间隔内这些 I/O 的总千字节数\&.
+.SH "开销"
+由于块设备 I/O 的频率通常相对较低（< 10,000/s），
+该工具的开销预计很低或可以忽略\&.
+对于高 IOPS 的存储系统，
+请先测试并量化再使用\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Rocky Xing
+.SH "相关命令"
+biosnoop(8), biolatency(8), iostat(1)
