@@ -1,0 +1,649 @@
+.ll 140
+.TH "OPENSSL-VERIFICATION-OPTIONS" "9" "2026-01-27" "3.5.5" "OpenSSL"
+.SH "名称"
+openssl\-verification\-options \- 通用的 X.509 证书验证选项
+.SH "概述"
+.IX Header "SYNOPSIS"
+\&\fBopenssl\fR
+\&\fIcommand\fR
+[ \fIoptions\fR ... ]
+[ \fIparameters\fR ... ]
+.SH "描述"
+.IX Header "DESCRIPTION"
+在 OpenSSL 库和各种 OpenSSL 命令中，
+有许多场合需要验证 X.509 证书。
+.PP
+证书验证由 \fBX509_verify_cert\fR\|(3) 实现。
+这是一个由若干步骤组成、
+并取决于众多选项的复杂过程。
+其中最重要的部分将在下面几节中详述。
+.PP
+简而言之，需要从待验证的 \fItarget certificate\fR（目标证书）开始，
+建立并验证一条证书链，
+直到某个依据某种策略受到信任的证书为止。
+证书验证可以在 \fIpurpose\fR（用途）的语境下进行，
+用途是对目标证书预期用途的高层说明，
+例如用于 TLS 服务器的 \f(CW\*(C`sslserver\*(C'\fR，
+或者（默认情况下）用于任何用途。
+.PP
+各 OpenSSL 命令如何处理错误的细节，
+记录在相应的命令手册页上。
+.PP
+DANE 支持记录在 \fBopenssl\-s_client\fR\|(1)、
+\&\fBSSL_CTX_dane_enable\fR\|(3)、\fBSSL_set1_host\fR\|(3)、
+\&\fBX509_VERIFY_PARAM_set_flags\fR\|(3) 和 \fBX509_check_host\fR\|(3) 中。
+.SS "信任锚"
+.IX Subsection "Trust Anchors"
+一般而言，根据 RFC 4158 和 RFC 5280，
+\fItrust anchor\fR（信任锚）是任何公钥及与之相关的主体可分辨名称（DN），
+.br
+它出于某种原因被视为可信，
+因而可以接受作为证书链的根。
+.PP
+实践中，信任锚以证书的形式给出，
+其关键字段是公钥和主体 DN。
+除 RFC 5280 的要求之外，
+OpenSSL 还会检查这类证书的有效期，
+并利用另外一些字段。
+特别是，若存在主体密钥标识符扩展，
+则在建链时用它来匹配信任锚。
+.PP
+在最简单也最常见的情形中，
+默认情况下信任锚就是放在 \fItrust store\fR（信任库）中的
+所有自签名「根」CA 证书，
+信任库是一组在特定用途上受到信任的证书的集合。
+这类似于 Mozilla Firefox 的信任库，
+以及 Apple 和 Microsoft 的证书库等等。
+.PP
+从 OpenSSL 的角度看，信任锚是一个证书，
+它应当附带一个明确的标注，
+说明该证书可以充当目标证书在哪些用途上的信任锚。
+在 PEM 编码中，这用 \f(CW\*(C`TRUSTED CERTIFICATE\*(C'\fR 字符串表示。
+这种标注提供一组正向信任属性，
+明确声明对所列用途的信任，
+和/或一组负向信任属性，
+明确拒绝将其用于所列用途。
+这些用途使用扩展密钥用法（EKU）所定义的值来编码，
+EKU 可以出现在终端实体证书的 X.509 扩展中。
+另见下面的「扩展密钥用法」一节。
+.PP
+目前认可的用途有
+\&\fBclientAuth\fR（SSL 客户端用途）、\fBserverAuth\fR（SSL 服务器用途）、
+\&\fBemailProtection\fR（S/MIME 邮件用途）、\fBcodeSigning\fR（对象签名用途）、
+\&\fBOCSPSigning\fR（OCSP 响应者用途）、\fBOCSP\fR（OCSP 请求用途）、
+\&\fBtimeStamping\fR（TSA 服务器用途）和 \fBanyExtendedKeyUsage\fR。
+自 OpenSSL 1.1.0 起，
+其中最后一项在被拒绝时禁止所有用途，
+在受信任时则允许所有用途。
+.PP
+一个证书（可以是 CA 证书，也可以是终端实体证书），
+当且仅当满足以下全部条件时，
+才被视为给定用途上的信任锚：
+.IP \(bu 4
+它是信任库中的一个元素。
+.IP \(bu 4
+它没有拒绝该用途的负向信任属性。
+.IP \(bu 4
+它有接受该用途的正向信任属性，
+.br
+或者（默认情况下）满足以下兼容性条件之一：
+它是自签名的，或者给出了 \fB\-partial_chain\fR 选项
+（相当于设置了 \fBX509_V_FLAG_PARTIAL_CHAIN\fR 标志）。
+.SS "认证路径构建"
+.IX Subsection "Certification Path Building"
+首先，从目标证书开始建立证书链，
+直到某个信任锚为止。
+.PP
+建链是迭代进行的：
+依次查找具有合适密钥用法、
+且按下述方式与当前「主体」证书的颁发者相匹配的证书。
+若存在这样的证书，
+则取找到的第一个当前有效的证书，
+否则取所有这类证书中最近期过期的那一个。
+为提高效率，不做回溯，
+因此其他同样匹配的候选颁发者证书会被忽略。
+.PP
+当加入一个自签名证书时，链的构建即停止。
+此时它必须与某个信任锚完全匹配，否则建链失败。
+.PP
+一个候选颁发者证书与主体证书相匹配，
+当且仅当满足以下全部条件：
+.IP \(bu 4
+它的主体名与主体证书的颁发者名相匹配。
+.IP \(bu 4
+若主体证书带有授权密钥标识符扩展，
+则其每个子字段都等于候选颁发者证书中相应的
+主体密钥标识符、序列号和颁发者字段，
+以这两个证书中都存在的对应字段为限。
+.IP \(bu 4
+用于签署主体证书的证书签名算法受到支持，
+.br
+且与候选颁发者证书的公钥算法相同。
+.PP
+查找时先在信任库中搜索颁发者证书。
+若在那里找不到匹配项，
+则查询给出的话，不受信任的（「中间」）CA 证书列表。
+.SS "认证路径验证"
+.IX Subsection "Certification Path Validation"
+当证书链构建过程成功后，
+会对链的各个组成部分及其连接做仔细检查。
+.PP
+第一步是检查每个证书是否格式良好。
+这些检查中有一部分只有给出 \fB\-x509_strict\fR 选项时才启用。
+.PP
+第二步是检查每个证书的 X.509v3 扩展
+是否与指定的用途（若有）相一致。
+若未给出 \fB\-purpose\fR 选项，
+则除 CMS 签名检查（默认检查 \f(CW\*(C`smimesign\*(C'\fR）
+和 SSL/(D)TLS 连接建立（默认检查 \f(CW\*(C`sslserver\*(C'\fR 
+或 \f(CW\*(C`sslclient\*(C'\fR）之外，
+不做这类检查。
+目标证书或「叶」证书的 X.509v3 扩展
+必须与指定的用途相容。
+链中其余所有证书都被检查为有效的 CA 证书，
+并且可能还会进行一些非标准的检查。
+所需扩展的详细说明见下面的「证书扩展」一节。
+.PP
+第三步是检查链中最后一个证书上的信任设置
+（通常是自签名的根 CA 证书）。
+它必须为给定用途所信任。
+为与先前版本的 OpenSSL 兼容，
+没有任何信任属性的自签名证书被视为对所有用途都有效。
+.PP
+第四步也是最后一步，是检查证书链的有效性。
+对链中的每个元素（包括根 CA 证书），
+按 \f(CW\*(C`notBefore\*(C'\fR 和 \f(CW\*(C`notAfter\*(C'\fR 字段规定的有效期，
+与当前系统时间作比较。
+可以用 \fB\-attime\fR 标志使用「当前」之外的时间作为参考。
+证书签名也会被检查
+（通常是自签名的根 CA 证书的签名除外，
+它仅在给出 \fB\-check_ss_sig\fR 选项时才验证）。
+验证证书签名时，
+会检查候选颁发者证书的 keyUsage 扩展（若存在）
+是否允许 digitalSignature（用于签署代理证书），
+或是否允许 keyCertSign（用于签署其它证书）。
+若所有操作都成功完成，则认为证书有效；
+若有任一操作失败，则该证书无效。
+.SH "选项"
+.IX Header "OPTIONS"
+.SS "受信任证书选项"
+.IX Subsection "Trusted Certificate Options"
+以下选项指定如何提供可用作特定用途信任锚的证书。
+.br
+如前所述，这样一组证书称为 \fItrust store\fR（信任库）。
+.PP
+注意 OpenSSL 并不提供默认的信任锚集合。
+许多 Linux 发行版包含一个系统默认集合，
+并把 OpenSSL 配置为指向它。
+Mozilla 维护着一个有影响力的信任库，可在下列地址找到：
+.nf
+<https://www.mozilla.org/en\-US/about/governance/policies/security\-group/certs/>
+.fi
+.PP
+要加入信任库的证书
+可用以下选项指定。
+.IP "\fB\-CAfile\fR \fIfile\fR" 4
+.IX Item "-CAfile file"
+加载指定文件，其中包含 DER 格式的受信任证书，
+若输入为 PEM 格式，也可能包含多个证书。
+PEM 编码的证书也可以设置信任属性。
+.IP \fB\-no\-CAfile\fR 4
+.IX Item "-no-CAfile"
+不加载默认的受信任证书文件。
+.IP "\fB\-CApath\fR \fIdir\fR" 4
+.IX Item "-CApath dir"
+把指定目录用作一组受信任证书，即一个信任库。
+文件应当以各证书 X.509 SubjectName 的散列值命名。
+这样库就可以提取 IssuerName、
+对其散列，并直接查找文件以获得颁发者证书。
+关于如何创建这类目录，
+参见 \fBopenssl\-rehash\fR\|(1)。
+.IP \fB\-no\-CApath\fR 4
+.IX Item "-no-CApath"
+不使用默认的受信任证书目录。
+.IP "\fB\-CAstore\fR \fIuri\fR" 4
+.IX Item "-CAstore uri"
+把 \fIuri\fR 用作 CA 证书的存储库。
+该 URI 既可以指向单个证书，也可以指向一组证书。
+对于 \f(CW\*(C`file:\*(C'\fR 方案的 URI，
+若 URI 指向单个文件还是目录，
+它的作用分别等同于 \fB\-CAfile\fR 或 \fB\-CApath\fR。
+关于 \f(CW\*(C`file:\*(C'\fR 方案的更多信息，
+参见 \fBossl_store\-file\fR\|(7)。
+.Sp
+构建服务器证书链（例如用 \fBopenssl\-s_server\fR\|(1)）
+或客户端证书链（例如用 \fBopenssl\-s_time\fR\|(1)）时，
+也会使用这些证书。
+.IP \fB\-no\-CAstore\fR 4
+.IX Item "-no-CAstore"
+不使用默认的受信任 CA 证书存储库。
+.SS "验证选项"
+.IX Subsection "Verification Options"
+可用以下标志对证书验证作精细调整。
+.IP \fB\-verbose\fR 4
+.IX Item "-verbose"
+打印关于所执行操作的额外信息。
+.IP "\fB\-attime\fR \fItimestamp\fR" 4
+.IX Item "-attime timestamp"
+使用 \fItimestamp\fR 指定的时间而非当前系统时间执行验证检查。
+\fItimestamp\fR 是自 1970 年 1 月 1 日起的秒数
+（即 Unix 纪元时间）。
+.IP \fB\-no_check_time\fR 4
+.IX Item "-no_check_time"
+该选项禁止按当前时间检查证书和 CRL 的有效期。
+若用 \fB\-attime\fR 选项指定了验证时间，
+则该检查不会被禁止。
+.IP \fB\-x509_strict\fR 4
+.IX Item "-x509_strict"
+该选项禁用针对损坏证书的不合规变通做法。
+因此，对不符合 RFC 5280 的证书会抛出错误。
+.Sp
+设置该选项时，
+除其它条件外，还会检查下列证书格式良好性条件：
+.RS 4
+.IP \(bu 4
+CA 证书的 basicConstraints 必须标记为 critical。
+.IP \(bu 4
+CA 证书必须显式包含 keyUsage 扩展。
+.IP \(bu 4
+若给出了 pathlenConstraint，则必须允许密钥用法 keyCertSign。
+.IP \(bu 4
+非 CA 证书不得给出 pathlenConstraint。
+.IP \(bu 4
+任何证书的颁发者名都不得为空。
+.IP \(bu 4
+CA 证书、keyUsage 为 crlSign 的证书，
+以及没有 subjectAlternativeName 的证书，
+其主体名都不得为空。
+.IP \(bu 4
+若给出了 subjectAlternativeName 扩展，则它不得为空。
+.IP \(bu 4
+signatureAlgorithm 字段必须与证书签名一致。
+.IP \(bu 4
+给出的任何 authorityKeyIdentifier 和 subjectKeyIdentifier
+都不得标记为 critical。
+.IP \(bu 4
+除非是自签名的，
+X.509v3 证书必须给出 authorityKeyIdentifier。
+.IP \(bu 4
+所有 X.509v3 CA 证书都必须给出 subjectKeyIdentifier。
+.RE
+.RS 4
+.RE
+.IP \fB\-ignore_critical\fR 4
+.IX Item "-ignore_critical"
+通常，若存在 OpenSSL 不支持的未处理关键扩展，
+则该证书会被拒绝（这是 RFC5280 的要求）。
+设置该选项后，关键扩展将被忽略。
+.IP \fB\-issuer_checks\fR 4
+.IX Item "-issuer_checks"
+已忽略。
+.IP \fB\-crl_check\fR 4
+.IX Item "-crl_check"
+通过尝试查找有效的 CRL 来检查终端实体证书的有效性。
+若找不到有效的 CRL，则会出错。
+.IP \fB\-crl_check_all\fR 4
+.IX Item "-crl_check_all"
+通过尝试查找有效的 CRL，
+检查链中 \fBall\fR（全部）证书的有效性。
+.IP \fB\-use_deltas\fR 4
+.IX Item "-use_deltas"
+启用对增量 CRL 的支持。
+.IP \fB\-extended_crl\fR 4
+.IX Item "-extended_crl"
+启用扩展 CRL 特性，
+例如间接 CRL 和备用 CRL 签名密钥。
+.IP "\fB\-suiteB_128_only\fR, \fB\-suiteB_128\fR, \fB\-suiteB_192\fR" 4
+.IX Item "-suiteB_128_only, -suiteB_128, -suiteB_192"
+分别启用 128 位安全级别、128 位或 192 位、
+以及仅 192 位安全级别下的 Suite B 模式操作。
+详见 RFC6460。特别地，支持的签名算法
+被限制为只支持 ECDSA 与 SHA256 或 SHA384，
+且只支持椭圆曲线 P\-256 和 P\-384。
+.IP "\fB\-auth_level\fR \fIlevel\fR" 4
+.IX Item "-auth_level level"
+把证书链认证安全级别设置为 \fIlevel\fR。
+认证安全级别决定验证证书链时可接受的签名和公钥强度。
+.br
+要使证书链通过验证，
+链中所有证书的公钥都必须达到指定的安全 \fIlevel\fR。
+签名算法的安全级别对链中所有证书都强制执行，
+唯独链的 \fItrust anchor\fR（信任锚）除外，
+因为它要么被直接信任，要么通过其签名之外的方式验证。
+可用级别的定义参见 \fBSSL_CTX_set_security_level\fR\|(3)。
+默认安全级别为 \-1，即「未设置」。
+在安全级别 0 或更低时，所有算法都可接受。
+安全级别 1 要求至少相当于 80 位的安全性，
+并具有广泛的互操作性，
+不过它会拒绝例如 MD5 签名或短于 1024 位的 RSA 密钥。
+.IP \fB\-partial_chain\fR 4
+.IX Item "-partial_chain"
+允许在能构建出不完整链时验证通过。
+.br
+也就是说，链的末尾是一个通常不受信任的证书
+（因为它没有匹配的正向信任属性，也不是自签名的），
+但它是信任库中的一个元素。
+该证书可以是自颁发的，也可以属于某个中间 CA。
+.IP \fB\-check_ss_sig\fR 4
+.IX Item "-check_ss_sig"
+若链中最后一个证书据称是自签名的，则验证其签名。
+如果它是不合规的 CA 证书，
+且其密钥用途限制未包含 keyCertSign 位，
+则这是被禁止的，并会产生错误。
+该验证默认关闭，因为它并不增加任何安全性。
+.IP \fB\-allow_proxy_certs\fR 4
+.IX Item "-allow_proxy_certs"
+允许验证代理证书。
+.IP \fB\-trusted_first\fR 4
+.IX Item "-trusted_first"
+自 OpenSSL 1.1.0 起，该选项默认启用且无法关闭。
+.Sp
+构建证书链时，
+通过 \fB\-CAfile\fR、\fB\-CApath\fR、\fB\-CAstore\fR 或 \fB\-trusted\fR 指定的受信任证书，
+总是先于通过 \fB\-untrusted\fR 指定的任何证书使用。
+.IP \fB\-no_alt_chains\fR 4
+.IX Item "-no_alt_chains"
+自 OpenSSL 1.1.0 起，由于 \fB\-trusted_first\fR 总是启用，
+该选项不起作用。
+.IP "\fB\-trusted\fR \fIfile\fR" 4
+.IX Item "-trusted file"
+把 \fIfile\fR 解析为一组一个或多个证书。
+其中每个证书若具有合适的正向信任属性，
+或是自签名的，或是指定了 \fB\-partial_chain\fR 选项，
+则被视为受信任。
+该选项隐含 \fB\-no\-CAfile\fR、\fB\-no\-CApath\fR 和 \fB\-no\-CAstore\fR 选项，
+并且不能与 \fB\-CAfile\fR、\fB\-CApath\fR 或 \fB\-CAstore\fR 选项一起使用，
+因此只有用 \fB\-trusted\fR 选项指定的证书才是信任锚。
+该选项可多次使用。
+.IP "\fB\-untrusted\fR \fIfile\fR" 4
+.IX Item "-untrusted file"
+把 \fIfile\fR 解析为一组一个或多个证书。
+所有证书（通常是中间 CA 的证书）都被视为不受信任，
+.br
+可用于从目标证书到信任锚构建证书链。
+该选项可多次使用。
+.IP "\fB\-policy\fR \fIarg\fR" 4
+.IX Item "-policy arg"
+启用策略处理，并把 \fIarg\fR 加入用户初始策略集
+（参见 RFC5280）。
+策略 \fIarg\fR 可以是对象名，也可以是数字形式的 OID。
+该参数可以出现多次。
+.IP \fB\-explicit_policy\fR 4
+.IX Item "-explicit_policy"
+设置策略变量 require-explicit-policy（参见 RFC5280）。
+.IP \fB\-policy_check\fR 4
+.IX Item "-policy_check"
+启用证书策略处理。
+.IP \fB\-policy_print\fR 4
+.IX Item "-policy_print"
+打印与策略处理有关的诊断信息。
+.IP \fB\-inhibit_any\fR 4
+.IX Item "-inhibit_any"
+设置策略变量 inhibit-any-policy（参见 RFC5280）。
+.IP \fB\-inhibit_map\fR 4
+.IX Item "-inhibit_map"
+设置策略变量 inhibit-policy-mapping（参见 RFC5280）。
+.IP "\fB\-purpose\fR \fIpurpose\fR" 4
+.IX Item "-purpose purpose"
+对目标证书预期用途的高层说明。
+目前预定义的用途有 \f(CW\*(C`sslclient\*(C'\fR、\f(CW\*(C`sslserver\*(C'\fR、
+\&\f(CW\*(C`nssslserver\*(C'\fR、\f(CW\*(C`smimesign\*(C'\fR、
+\&\f(CW\*(C`smimeencrypt\*(C'\fR、\f(CW\*(C`crlsign\*(C'\fR、
+\&\f(CW\*(C`ocsphelper\*(C'\fR、\f(CW\*(C`timestampsign\*(C'\fR、
+\&\f(CW\*(C`codesign\*(C'\fR 和 \f(CW\*(C`any\*(C'\fR。
+若启用了对端证书验证，
+则 TLS 实现以及由此的 \fBopenssl\-s_client\fR\|(1) 和 \fBopenssl\-s_server\fR\|(1) 命令
+默认分别检查与 TLS 服务器（\f(CW\*(C`sslserver\*(C'\fR）
+或 TLS 客户端用途（\f(CW\*(C`sslclient\*(C'\fR）的一致性。
+默认情况下，可通过 \fBopenssl\-cms\fR\|(1) 完成的 CMS 签名验证
+会检查与 S/MIME 签名用途（\f(CW\*(C`smimesign\*(C'\fR）的一致性。
+.Sp
+虽然 IETF RFC 5280 说
+\fBid-kp-serverAuth\fR 和 \fBid-kp-clientAuth\fR 仅供 WWW 使用，
+但实践中它们被用于各种 TLS 客户端和服务器，
+OpenSSL 也是这样假定的。
+.IP "\fB\-verify_depth\fR \fInum\fR" 4
+.IX Item "-verify_depth num"
+把证书链限制为至多 \fInum\fR 个中间 CA 证书。
+最深的链最多可含 \fInum\fR+2 个证书，
+因为终端实体证书和信任锚证书都不计入
+\&\fB\-verify_depth\fR 限制。
+.IP "\fB\-verify_email\fR \fIemail\fR" 4
+.IX Item "-verify_email email"
+验证 \fIemail\fR 是否与主体可分辨名称中的电子邮件地址，
+或主体可分辨名称中的 email 相匹配。
+.IP "\fB\-verify_hostname\fR \fIhostname\fR" 4
+.IX Item "-verify_hostname hostname"
+验证 \fIhostname\fR 是否与主体可分辨名称中的 DNS 名，
+或主体证书中的通用名相匹配。
+.IP "\fB\-verify_ip\fR \fIip\fR" 4
+.IX Item "-verify_ip ip"
+验证 \fIip\fR 是否与主体证书的
+主体可分辨名称替代项中的 IP 地址相匹配。
+.IP "\fB\-verify_name\fR \fIname\fR" 4
+.IX Item "-verify_name name"
+使用一组以 \fIname\fR 标识的验证参数，
+也称为验证方法。
+目前预定义的方法有 \f(CW\*(C`ssl_client\*(C'\fR、
+\&\f(CW\*(C`ssl_server\*(C'\fR、\f(CW\*(C`smime_sign\*(C'\fR（别名 \f(CW\*(C`pkcs7\*(C'\fR）、
+\&\f(CW\*(C`code_sign\*(C'\fR 和 \f(CW\*(C`default\*(C'\fR。
+它们模拟了 SSL/(D)TLS、
+CMS/PKCS7（含 S/MIME）和代码签名中
+所用的用途与信任设置的组合。
+.Sp
+验证参数包括信任模型、
+各种标志（其中一部分也可通过其它命令行选项设置），
+.br
+以及验证用途，而后者又隐含对证书密钥用法
+和扩展密钥用法的要求。
+.Sp
+信任模型决定在验证给定证书链时
+哪些辅助信任或拒绝 OID 适用。
+它们可以用 \fBopenssl\-x509\fR\|(1) 的
+\fB\-addtrust\fR 和 \fB\-addreject\fR 选项给出。
+.SS "扩展验证选项"
+.IX Subsection "Extended Verification Options"
+有时可能有不止一条证书链通向某个终端实体证书。
+这通常发生在根 CA 或中间 CA
+为另一个组织中的 CA 签署证书时。
+另一个原因是某个 CA 可能拥有使用两种不同签名格式的中间证书，
+例如 SHA\-1 和 SHA\-256 摘要。
+.PP
+可用以下选项提供数据，
+使 OpenSSL 命令能够生成一条替代链。
+.IP "\fB\-xkey\fR \fIinfile\fR, \fB\-xcert\fR \fIinfile\fR, \fB\-xchain\fR" 4
+.IX Item "-xkey infile, -xcert infile, -xchain"
+指定额外的证书、私钥和证书链。
+它们的行为与 \fB\-cert\fR、\fB\-key\fR 和 \fB\-cert_chain\fR 选项相同。
+指定后，客户端将使用返回第一条有效链的回调。
+.IP \fB\-xchain_build\fR 4
+.IX Item "-xchain_build"
+指定应用是否应为通过 \fB\-xkey\fR、\fB\-xcert\fR 和 \fB\-xchain\fR 选项
+给出的额外证书构建证书链，以提供给服务器。
+.IP "\fB\-xcertform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR" 4
+.IX Item "-xcertform DER|PEM|P12"
+额外证书的输入格式。
+该选项不起作用，仅为向后兼容而保留。
+.IP "\fB\-xkeyform\fR \fBDER\fR|\fBPEM\fR|\fBP12\fR" 4
+.IX Item "-xkeyform DER|PEM|P12"
+额外密钥的输入格式。
+该选项不起作用，仅为向后兼容而保留。
+.SS "证书扩展"
+.IX Subsection "Certificate Extensions"
+\fB\-purpose\fR 和 \fB\-verify_name\fR 等选项会触发对特定证书扩展的处理，
+这些扩展决定了证书可以用于什么。
+.PP
+\fIBasic Constraints\fR
+.IX Subsection "Basic Constraints"
+.PP
+basicConstraints 扩展的 CA 标志用于确定
+该证书能否用作 CA。
+若 CA 标志为真，则它是 CA；
+若 CA 标志为假，则它不是 CA。
+\fB所有\fR CA 都应当把 CA 标志设为真。
+.PP
+若 basicConstraints 扩展不存在，
+这也包括它是 X.509v1 证书的情形，
+则该证书被视为「可能的 CA」，
+并按该证书的预期用途检查其它扩展。
+目前支持把没有 basicConstraints 的证书当作 CA 处理，
+但这在未来可能改变。
+.PP
+\fIKey Usage\fR
+.IX Subsection "Key Usage"
+.PP
+若存在 keyUsage 扩展，
+则对证书的用途会施加额外限制。
+若存在 keyUsage 扩展，CA 证书 \fB必须\fR 置位 keyCertSign 位。
+.PP
+\fIExtended Key Usage\fR
+.IX Subsection "Extended Key Usage"
+.PP
+extKeyUsage（EKU）扩展对证书用途施加额外限制。
+若终端实体证书中存在该扩展（无论是否关键），
+则该密钥只允许用于所指定的用途，
+而特殊的 EKU \fBanyExtendedKeyUsage\fR 则允许所有用途。
+.PP
+注意根据 RFC 5280 第 4.2.1.12 节，
+扩展密钥用法扩展只出现在终端实体证书中，
+因此其第 6 节描述的标准认证路径验证
+并不包含对 CA 证书的 EKU 检查。
+CA/Browser Forum 要求在用于 TLS 服务器、S/MIME 和代码签名的下级 CA 证书中
+出现相应的 EKU（根 CA 证书除外），
+同时沿用 RFC 5280 的证书有效性概念和证书路径验证。
+.PP
+出于历史原因，OpenSSL 有自己解释和检查
+CA 证书上 EKU 扩展的方式，未来可能改变。
+它并不要求 CA 证书中存在 EKU 扩展，
+但在验证用途为
+\&\f(CW\*(C`sslclient\*(C'\fR、\f(CW\*(C`nssslserver\*(C'\fR、\f(CW\*(C`sslserver\*(C'\fR、
+\&\f(CW\*(C`smimesign\*(C'\fR 或 \f(CW\*(C`smimeencrypt\*(C'\fR 时，
+它会检查任何存在的 EKU 扩展（不含
+\&\f(CW\*(C`anyExtendedKeyUsage\*(C'\fR）是否包含相应的 EKU，
+详见下文。
+此外，即便对信任锚证书它也进行这些检查。
+.PP
+\fIChecks Implied by Specific Predefined Policies\fR
+.IX Subsection "Checks Implied by Specific Predefined Policies"
+.PP
+下面给出每项检查的具体说明。
+上面关于 basicConstraints、keyUsage 和 X.509v1 证书的说明
+适用于 \fB所有\fR CA 证书。
+.IP "\fB(D)TLS 客户端\fR (\"\"sslclient\"\")" 4
+.IX Item "(D)TLS Client (sslclient)"
+任何给出的扩展密钥用法扩展都必须允许
+\f(CW\*(C`clientAuth\*(C'\fR（「TLS WWW 客户端认证」）。
+.Sp
+对目标证书，
+密钥用法必须允许 \f(CW\*(C`digitalSignature\*(C'\fR 和/或 \f(CW\*(C`keyAgreement\*(C'\fR。
+Netscape 证书类型必须不存在，或置位 SSL 客户端位。
+.Sp
+对其它所有证书适用常规的 CA 检查。
+此外，Netscape 证书类型必须不存在，或置位 SSL CA 位。
+这是在 basicConstraints 扩展不存在时使用的变通做法。
+.IP "\fB(D)TLS 服务器\fR (\"\"sslserver\"\")" 4
+.IX Item "(D)TLS Server (sslserver)"
+任何给出的扩展密钥用法扩展都必须允许
+\f(CW\*(C`serverAuth\*(C'\fR（「TLS WWW 服务器认证」），
+和/或包含某个 SGC OID。
+.Sp
+对目标证书，密钥用法必须允许
+\f(CW\*(C`digitalSignature\*(C'\fR、\f(CW\*(C`keyEncipherment\*(C'\fR，
+和/或 \f(CW\*(C`keyAgreement\*(C'\fR。
+Netscape 证书类型必须不存在，或置位 SSL 服务器位。
+.Sp
+对其它所有证书适用常规的 CA 检查。
+此外，Netscape 证书类型必须不存在，或置位 SSL CA 位。
+这是在 basicConstraints 扩展不存在时使用的变通做法。
+.IP "\fBNetscape SSL 服务器\fR (\"\"nssslserver\"\")" 4
+.IX Item "Netscape SSL Server (nssslserver)"
+除上文关于 \fBsslserver\fR 的描述之外，
+为了让 Netscape SSL 客户端能够连接到 SSL 服务器，
+其 EE 证书必须置位 \fBkeyEncipherment\fR 位（若存在 keyUsage 扩展）。
+这并非总是成立，因为某些密码套件用该密钥作数字签名。
+除此之外与普通 SSL 服务器相同。
+.IP "\fB常规 S/MIME 检查\fR" 4
+.IX Item "Common S/MIME Checks"
+任何给出的扩展密钥用法扩展都必须允许 \f(CW\*(C`emailProtection\*(C'\fR。
+.Sp
+对目标证书，Netscape 证书类型必须不存在，
+或应当置位 S/MIME 位。
+若 Netscape 证书类型中未置位 S/MIME 位，
+则可以容忍 SSL 客户端位作为替代，但会给出警告。
+这是因为某些 Verisign 证书没有置位 S/MIME 位。
+.Sp
+对其它所有证书适用常规的 CA 检查。
+此外，Netscape 证书类型必须不存在，或置位 S/MIME CA 位。
+这是在 basicConstraints 扩展不存在时使用的变通做法。
+.IP "\fBS/MIME 签名\fR (\"\"smimesign\"\")" 4
+.IX Item "S/MIME Signing (smimesign)"
+除常规的 S/MIME 检查之外，
+对目标证书，密钥用法必须允许
+\f(CW\*(C`digitalSignature\*(C'\fR 和/或 \fBnonRepudiation\fR。
+.IP "\fBS/MIME 加密\fR (\"\"smimeencrypt\"\")" 4
+.IX Item "S/MIME Encryption (smimeencrypt)"
+除常规的 S/MIME 检查之外，
+对目标证书，密钥用法必须允许 \f(CW\*(C`keyEncipherment\*(C'\fR。
+.IP "\fBCRL 签名\fR (\"\"crlsign\"\")" 4
+.IX Item "CRL Signing (crlsign)"
+对目标证书，密钥用法必须允许 \f(CW\*(C`cRLSign\*(C'\fR。
+.Sp
+对其它所有证书适用常规的 CA 检查，
+但此时 basicConstraints 必须存在。
+.IP "\fBOCSP 辅助\fR (\"\"ocsphelper\"\")" 4
+.IX Item "OCSP Helper (ocsphelper)"
+对目标证书，此阶段不做检查，
+但适用特殊检查，参见 \fBOCSP_basic_verify\fR\|(3)。
+.Sp
+对其它所有证书适用常规的 CA 检查。
+.IP "\fB时间戳签名\fR (\"\"timestampsign\"\")" 4
+.IX Item "Timestamp Signing (timestampsign)"
+对目标证书，若存在密钥用法扩展，
+则它必须包含 \f(CW\*(C`digitalSignature\*(C'\fR 和/或 \f(CW\*(C`nonRepudiation\*(C'\fR，
+且不得包含其它位。
+EKU 扩展必须存在，且只包含 \f(CW\*(C`timeStamping\*(C'\fR。
+此外，它必须标记为 critical。
+.Sp
+对其它所有证书适用常规的 CA 检查。
+.IP "\fB代码签名\fR (\"\"codesign\"\")" 4
+.IX Item "Code Signing (codesign)"
+对目标证书，
+密钥用法必须存在并标记为 critical，
+且包含 <digitalSignature>，
+但不得包含 \f(CW\*(C`keyCertSign\*(C'\fR 或 \f(CW\*(C`cRLSign\*(C'\fR。
+EKU 扩展必须存在且包含 \f(CW\*(C`codeSign\*(C'\fR，
+但不得包含 \f(CW\*(C`anyExtendedKeyUsage\*(C'\fR 或 \f(CW\*(C`serverAuth\*(C'\fR。
+.Sp
+对其它所有证书适用常规的 CA 检查。
+.SH "缺陷"
+.IX Header "BUGS"
+颁发者检查仍受底层 X509_LOOKUP API 的限制。
+其后果之一是，主体名匹配的受信任证书必须位于
+文件（由 \fB\-CAfile\fR 选项指定）、
+目录（由 \fB\-CApath\fR 指定）
+或存储库（由 \fB\-CAstore\fR 指定）中。
+若存在多个这样的匹配项（可能分散在多个位置），
+则只识别其中第一个（按上述位置顺序）。
+.SH "参见"
+.IX Header "SEE ALSO"
+\&\fBX509_verify_cert\fR\|(3),
+\&\fBOCSP_basic_verify\fR\|(3),
+\&\fBopenssl\-verify\fR\|(1),
+\&\fBopenssl\-ocsp\fR\|(1),
+\&\fBopenssl\-ts\fR\|(1),
+\&\fBopenssl\-s_client\fR\|(1),
+\&\fBopenssl\-s_server\fR\|(1),
+\&\fBopenssl\-smime\fR\|(1),
+\&\fBopenssl\-cmp\fR\|(1),
+\&\fBopenssl\-cms\fR\|(1)
+.SH "历史"
+.IX Header "HISTORY"
+由 \fB\-x509_strict\fR 启用的检查在 OpenSSL 3.0 中得到了扩展。
+.SH "版权"
+.IX Header "COPYRIGHT"
+Copyright 2000\-2024 The OpenSSL Project Authors. All Rights Reserved.
+.PP
+Licensed under the Apache License 2.0 (the "License").  You may not use
+this file except in compliance with the License.  You can obtain a copy
+in the file LICENSE in the source distribution or at
+<https://www.openssl.org/source/license.html>.
