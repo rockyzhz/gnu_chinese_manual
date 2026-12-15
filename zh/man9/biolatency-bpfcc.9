@@ -1,0 +1,123 @@
+.ll 140
+.TH biolatency 9 "2020-12-30" "USER COMMANDS" "用户命令"
+.SH "名称"
+biolatency \- 以直方图汇总块设备 I/O 延迟\&.
+.SH "概述"
+.B biolatency [\-h] [\-F] [\-T] [\-Q] [\-m] [\-D] [\-F] [\-e] [\-j] [\-d DISK] [interval [count]]
+.SH "描述"
+biolatency 跟踪块设备 I/O（磁盘 I/O），
+并记录 I/O 延迟（时间）的分布\&.
+该分布以直方图形式打印，
+或在按 Ctrl-C 时打印，
+或在给定的秒数间隔之后打印\&.
+
+磁盘 I/O 操作的延迟，
+从请求发往设备算起，
+直到操作完成\&.
+可以用 \-Q 选项把在内核中排队的时间也计算在内\&.
+
+该工具使用内核内的 eBPF map 存储时间戳和直方图，
+以提高效率\&.
+
+它通过动态跟踪各种内核 blk_*() 函数来工作，
+因此内核中这些函数一旦有变动，就需要相应更新\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+\-h
+打印使用说明\&.
+.TP
+\-T
+在输出中包含时间戳\&.
+.TP
+\-m
+以毫秒为输出直方图\&.
+.TP
+\-D
+为每个磁盘设备打印一张直方图\&.
+.TP
+\-F
+为每组 I/O 标志打印一张直方图\&.
+.TP
+\-j
+打印直方图字典
+.TP
+\-e
+显示扩展汇总（总计、平均值）
+.TP
+\-d DISK
+只跟踪该磁盘
+.TP
+interval
+输出间隔，以秒计\&.
+.TP
+count
+输出次数\&.
+.SH "示例"
+.TP
+以直方图汇总块设备 I/O 延迟：
+#
+.B biolatency
+.TP
+打印 1 秒的汇总，共 10 次：
+#
+.B biolatency 1 10
+.TP
+打印 1 秒的汇总，直方图以毫秒为单位，
+并在输出中包含时间戳：
+#
+.B biolatency \-mT 1
+.TP
+在 I/O 时间中包含操作系统排队时间：
+#
+.B biolatency \-Q
+.TP
+分别显示每个磁盘设备的延迟直方图：
+#
+.B biolatency \-D
+.TP
+以字典格式显示延迟直方图：
+#
+.B biolatency \-j
+.TP
+同时显示扩展汇总（总计、平均值）：
+#
+.B biolatency \-e
+.SH "字段"
+.TP
+usecs
+微秒区间
+.TP
+msecs
+毫秒区间
+.TP
+count
+落入该区间的 I/O 数量
+.TP
+distribution
+用于可视化分布的 ASCII 条形图（count 列）
+.SH "开销"
+该工具跟踪内核函数，
+并维护内核内的时间戳和直方图，
+它们被异步复制到用户空间\&.
+这种方法非常高效，
+对大多数存储 I/O 速率（< 10k IOPS）而言开销应当可以忽略\&.
+若你的存储环境 IOPS 更高，
+请先测试并量化开销再使用\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Brendan Gregg, Rocky Xing
+.SH "相关命令"
+biosnoop(8)
