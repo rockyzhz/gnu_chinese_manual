@@ -1,0 +1,222 @@
+.ll 140
+.TH argdist 9 "2016-02-11" "USER COMMANDS" "用户命令"
+.SH "名称"
+argdist \- 跟踪函数并显示其参数值的直方图或频次统计\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B argdist [-h] [-p PID] [-z STRING_SIZE] [-i INTERVAL] [-d DURATION] [-n COUNT] [-v] [-T TOP] [-H specifier] [-C specifier] [-I header] [-t TID]
+.SH "描述"
+argdist 挂接到函数入口点和出口点，
+收集指定的参数值，
+并把它们存入一个直方图或一个频次集合，
+后者统计某个参数值出现的次数\&.
+它还可以过滤参数值，
+并一次性在多个入口点插桩\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+只跟踪进程 PID 中的函数\&.
+.TP
+\-t TID
+只跟踪线程 TID 中的函数\&.
+.TP
+\-z STRING_SIZE
+收集字符串参数（类型为 char*）时，
+最多收集 STRING_SIZE 个字符\&.
+更长的字符串会被截断\&.
+.TP
+\-i INTERVAL
+每 INTERVAL 秒打印一次收集到的数据\&.
+默认为 1 秒\&.
+.TP
+\-d DURATION
+跟踪的总时长，以秒计\&.
+.TP
+\-n NUMBER
+打印收集到的数据 COUNT 次后退出\&.
+.TP
+\-v
+显示生成的 BPF 程序，用于调试\&.
+.TP
+\-T TOP
+收集频次统计时，只显示前 TOP 个条目\&.
+.TP
+\-H specifiers, \-C specifiers
+一个或多个探针说明符，
+用来告诉 argdist 要探测哪些函数、
+收集哪些参数、如何聚合它们，
+以及是否执行过滤\&.
+参见下面的"描述符语法"\&.
+.TP
+\-I header
+一个或多个应当包含进 BPF 程序的头文件\&.
+这样就能使用这些头文件中提供的结构定义、
+枚举和常量\&.
+你应当提供与在 BPF 程序中包含时相同的路径，
+例如 'linux/blkdev.h' 或 'linux/time.h'\&.
+注意：在许多情况下，
+argdist 会自动推导出所需的头文件\&.
+.SH "描述符语法"
+说明符的一般语法如下：
+
+.B {p,r,t,u}:{[library],category}:function(signature):type[,type...]:expr[,expr...][:filter]][#label]
+.TP
+.B {p,r,t,u}
+探针类型 —— "p" 表示函数入口，
+"r" 表示函数返回，
+"t" 表示内核跟踪点，
+"u" 表示 USDT 探针；
+\-H 表示直方图收集，\-C 表示频次统计\&.
+它指明探针放在哪里，
+以及该探针是收集频次统计信息，
+还是把收集到的值聚合成直方图\&.
+计数探针会收集每个参数值被观察到的次数，
+而直方图探针会把参数值收集进直方图\&.
+直方图探针只能使用整型；
+计数探针则没有这种限制\&.
+.TP
+.B [library]
+包含该探针的库\&.
+指定待探测函数所在 .so 或可执行文件的完整路径\&.
+或者你也可以只给出库名：
+例如 "c" 指的是 libc\&.
+若未指定库名，则假定是内核\&.
+.TP
+.B category
+内核跟踪点的类别\&.
+例如：net、sched、block\&.
+.TP
+.B function(signature)
+待探测的函数及其签名\&.
+函数名必须完全匹配，探针才会被放置\&.
+而签名只在你打算
+基于该签名收集参数值时才需要\&.
+例如，若你只想收集第一个参数，
+就不必在签名中写出其余参数\&.
+捕获内核跟踪点时，
+这里应是事件名，例如 net_dev_start_xmit\&.
+内核跟踪点的签名应为空\&.
+捕获 USDT 探针时，这里应是探针名，
+例如 reloc_complete\&.
+USDT 探针的签名应为空\&.
+.TP
+.B [type[,type...]]
+要捕获的表达式的类型\&.
+这是由探针收集的直方图或原始事件集合中
+各键的类型\&.
+.TP
+.B [expr[,expr...]]
+要捕获的表达式\&.
+这些是赋给直方图或原始事件集合的值\&.
+你可以直接使用参数，
+或使用涉及参数的合法 C 表达式，例如 "size % 10"\&.
+跟踪点可以访问一个名为 "args" 的特殊结构，
+它按跟踪点格式排布
+（可以用 tplist 获取该格式）\&.
+例如，block:block_rq_complete 跟踪点
+可以访问 args->nr_sector\&.
+USDT 探针可以通过 arg1、arg2 等特殊变量
+访问跟踪程序定义的参数\&.
+要获取它们的类型，请使用 tplist 工具\&.
+返回探针可以通过 $entry(paramname) 这个特殊变量
+使用函数进入时收到的参数值\&.
+返回探针还可以通过 $retval 访问函数的返回值，
+通过 $latency 访问函数的执行时间（纳秒）\&.
+注意，把 $latency 或 $entry(paramname) 变量加入表达式
+会在函数入口处引入一个额外的探针来收集这些数据，
+因而带来额外开销\&.
+.TP
+.B [filter]
+施加于所捕获数据的过滤器\&.
+只有通过过滤器的参数值才会被收集\&.
+它是任意引用参数值的合法 C 表达式，
+例如 "fd == 1 && length > 16"\&.
+在返回探针中，这里也可以使用
+$entry、$retval 和 $latency 变量\&.
+过滤表达式还可以使用 STRCMP 伪函数，
+把一个预定义字符串与一个字符串参数作比较\&.
+例如：STRCMP("test.txt", file)\&.
+参数顺序很重要：第一个参数必须是带引号的字面字符串，
+第二个参数可以是运行时字符串\&.
+.TP
+.B [label]
+打印所探测值时显示的标签\&.
+默认是探针说明符\&.
+.SH "示例"
+.TP
+打印传给 kmalloc 的分配大小的直方图：
+#
+.B argdist -H 'p::__kmalloc(u64 size):u64:size'
+.TP
+打印进程 1005 调用 malloc 且分配大小为 16 字节的次数：
+#
+.B argdist -p 1005 -C 'p:c:malloc(size_t size):size_t:size:size==16'
+.TP
+窥探 gets() 返回的所有字符串：
+#
+.B argdist -C 'r:c:gets():char*:$retval'
+.TP
+打印长于 1ms 的读取大小的直方图：
+#
+.B argdist -H 'r::__vfs_read(void *file, void *buf, size_t count):size_t:$entry(count):$latency > 1000000'
+.TP
+打印进程 1005 中对某个文件描述符号的写入发起次数：
+#
+.B argdist -p 1005 -C 'p:c:write(int fd):int:fd'
+.TP
+打印进程 1005 中 read() 返回的错误码的直方图：
+#
+.B argdist -p 1005 -H 'r:c:read()'
+.TP
+打印所有进程中传给 write() 的缓冲区大小的直方图，
+其中文件描述符为 1（STDOUT）：
+#
+.B argdist -H 'p:c:write(int fd, const void *buf, size_t count):size_t:count:fd==1'
+.TP
+统计所有进程中 libc 里 fork() 的调用次数，按 pid 分组：
+#
+.B argdist -C 'p:c:fork():int:$PID;fork per process'
+.TP
+打印完成块 I/O 请求的扇区数的直方图：
+#
+.B argdist -H 't:block:block_rq_complete():u32:nr_sector'
+.TP
+按中断请求（IRQ）聚合中断：
+#
+.B argdist -C 't:irq:irq_handler_entry():int:irq'
+.TP
+打印用作线程入口点的函数及其常见程度：
+#
+.B argdist -C 'u:pthread:pthread_start():u64:arg2' -p 1337
+.TP
+打印 sleep() 和 nanosleep() 参数值的直方图：
+#
+.B argdist -H 'p:c:sleep(u32 seconds):u32:seconds' -H 'p:c:nanosleep(struct timespec *req):long:req->tv_nsec'
+.TP
+窥探进程 2780 对 STDOUT 的写入，字符串大小上限为 120 个字符：
+#
+.B argdist -p 2780 -z 120 -C 'p:c:write(int fd, char* buf, size_t len):char*:buf:fd==1'
+.TP
+对被读取的文件以及 __vfs_read 的读取大小分组：
+#
+.B argdist -C 'p::__vfs_read(struct file *file, void *buf, size_t count):char*,size_t:file->f_path.dentry->d_iname,count:file->f_path.dentry->d_iname[0]!=0'
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Sasha Goldshtein
