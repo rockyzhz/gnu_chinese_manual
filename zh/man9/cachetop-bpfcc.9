@@ -1,0 +1,104 @@
+.ll 140
+.TH cachetop 9 "2016-01-30" "USER COMMANDS" "用户命令"
+.SH "名称"
+cachetop \- 按进程统计 Linux 页缓存命中／未命中率\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B cachetop [\-p PID]
+[interval]
+.SH "描述"
+它跟踪四个内核函数，
+并每 \fBinterval\fR 秒打印一份按进程的汇总\&.
+这有助于刻画进程的工作负载特征，
+以及观察操作使用模式随时间的变化\&.
+它提供一个类 \fBtop\fR 的界面，
+默认按 \fBHITS\fR 升序排序\&.
+
+它通过动态跟踪内核页缓存函数来工作，
+这些函数一旦有变动，就需要相应更新\&.
+可编辑脚本以自定义要跟踪哪些函数\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "选项"
+.TP
+\-p PID
+只跟踪该 PID\&.
+.SH "按键绑定"
+可以用下列按键绑定来控制 \fBcachetop\fR 的输出\&.
+.TP
+.B <
+改用上一列排序\&.
+.TP
+.B >
+改用下一列排序\&.
+.TP
+.B r
+切换排序方向（默认升序）\&.
+.TP
+.B q
+退出 cachetop\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "示例"
+.TP
+每五秒更新一次汇总：
+#
+.B cachetop
+.TP
+每秒打印一次汇总：
+#
+.B cachetop 1
+.SH "字段"
+.TP
+PID
+引起缓存活动的进程 ID\&.
+.TP
+UID
+引起缓存活动的进程的用户 ID\&.
+.TP
+CMD
+进程名\&.
+.TP
+HITS
+页缓存命中次数\&.
+.TP
+MISSES
+页缓存未命中次数\&.
+.TP
+DIRTIES
+加入页缓存的脏页数量\&.
+.TP
+READ_HIT%
+页缓存使用的读命中率\&.
+.TP
+WRITE_HIT%
+页缓存使用的写命中率\&.
+.TP
+BUFFERS_MB
+取自 /proc/meminfo 的缓冲区大小\&.
+.TP
+CACHED_MB
+取自 /proc/meminfo 的当前页缓存中的数据量\&.
+.SH "开销"
+它跟踪各种内核页缓存函数并维护内核内计数，
+这些计数被异步复制到用户空间\&.
+虽然操作速率可能非常高（>1G/秒），
+我们仍可能有多达 34% 的开销，
+但这仍是一种相当高效的跟踪这些事件的方式，
+因此对普通工作负载来说开销预计很小\&.
+请在测试环境中测量\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Emmanuel Bretelle, Rocky Xing
+.SH "相关命令"
+cachestat (8)
