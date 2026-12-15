@@ -31,7 +31,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ```bash
 ./install-user.sh                          # 默认只装最常用的 coreutils 类（232 个）
-./install-user.sh --all                    # 装全部（1030 个）
+./install-user.sh --all                    # 装全部（1036 个）
 ./install-user.sh --category network,disk  # 按分类
 ./install-user.sh --only ls,grep,tar       # 按命令
 ./install.sh --all                         # 装到 /usr/local/share/man（需 root）
@@ -60,17 +60,17 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 <!-- stats:begin -->
 
-**1030 个命令**的中文手册，全部在 `zh/man9/` 下。
+**1036 个命令**的中文手册，全部在 `zh/man9/` 下。
 
-清单共 2295 个命令，已译 1030，还剩 1265（44% 完成）。
+清单共 2295 个命令，已译 1036，还剩 1259（45% 完成）。
 
 日常最常敲的那批基本齐了：文件和目录操作、文本处理、进程查看、用户管理、网络排查、压缩解压、磁盘挂载、终端复用，都能看到中文。
 
 按分类看，缺口最大的是这几类（完整清单见下文「参与翻译」）：
 
 - **磁盘分区与文件系统**（268 条里还缺 248）：`badblocks` `btrfs` `btrfs-balance` `btrfs-check` `btrfs-convert` `btrfs-device` `btrfs-filesystem` `btrfs-find-root` `btrfs-image` `btrfs-inspect-internal` 等
-- **eBPF 与内核跟踪**（183 条里还缺 183）：`argdist-bpfcc` `bashreadline-bpfcc` `bindsnoop-bpfcc` `biolatency-bpfcc` `biolatpcts-bpfcc` `biopattern-bpfcc` `biosnoop-bpfcc` `biotop-bpfcc` `bitesize-bpfcc` `bpflist-bpfcc` 等
 - **容器与虚拟化**（180 条里还缺 180）：`docker` `docker-attach` `docker-bake` `docker-build` `docker-builder` `docker-builder-build` `docker-builder-prune` `docker-checkpoint` `docker-checkpoint-create` `docker-checkpoint-ls` 等
+- **eBPF 与内核跟踪**（183 条里还缺 178）：`biopattern-bpfcc` `biosnoop-bpfcc` `biotop-bpfcc` `bitesize-bpfcc` `bpflist-bpfcc` `bpftool` `bpftool-btf` `bpftool-cgroup` `bpftool-feature` `bpftool-gen` 等
 - **网络配置与诊断**（184 条里还缺 169）：`arpd` `bridge` `cloud-id` `cloud-init` `cloud-init-per` `ctstat` `dcb` `dcb-app` `dcb-apptrust` `dcb-buffer` 等
 - **服务、日志与 systemd**（153 条里还缺 143）：`30-systemd-environment-d-generator` `aa-enabled` `aa-exec` `aa-features-abi` `aa-load` `aa-remove-unknown` `aa-status` `aa-teardown` `apparmor_parser` `apparmor_status` 等
 
@@ -89,7 +89,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 参与翻译
 
-还有 1265 个命令没翻。任务清单和翻译规范在 `agent` 分支：
+还有 1259 个命令没翻。任务清单和翻译规范在 `agent` 分支：
 
 ```bash
 git fetch origin agent && git checkout agent
