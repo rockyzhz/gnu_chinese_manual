@@ -1,0 +1,88 @@
+.ll 140
+.TH cachestat 9 "2016-01-30" "USER COMMANDS" "用户命令"
+.SH "名称"
+cachestat \- Linux 页缓存命中／未命中率的统计\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B cachestat
+[-T] [interval [count]]
+.SH "描述"
+它跟踪四个内核函数并打印每秒的汇总\&.
+这有助于刻画工作负载的总体特征，
+以及观察操作使用模式随时间的变化\&.
+
+它通过动态跟踪内核页缓存函数来工作，
+这些函数一旦有变动，就需要相应更新\&.
+可编辑脚本以自定义要跟踪哪些函数\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "示例"
+.TP
+每秒打印一次汇总：
+#
+.B cachestat
+.TP
+每秒打印一次带时间戳的汇总：
+#
+.B cachestat -T
+.TP
+每五秒打印一次输出，共三次：
+#
+.B cachestat 5 3
+.TP
+每五秒打印一次带时间戳的输出，共三次：
+#
+.B cachestat -T 5 3
+.SH "字段"
+.TP
+TIME
+时间戳\&.
+.TP
+HITS
+页缓存命中次数\&.
+.TP
+MISSES
+页缓存未命中次数\&.
+.TP
+DIRTIES
+加入页缓存的脏页数量\&.
+.TP
+HITRATIO
+命中率的百分比\&.
+.TP
+READ_HIT%
+页缓存使用的读命中率\&.
+.TP
+WRITE_HIT%
+页缓存使用的写命中率\&.
+.TP
+BUFFERS_MB
+取自 /proc/meminfo 的缓冲区大小\&.
+.TP
+CACHED_MB
+取自 /proc/meminfo 的当前页缓存中的数据量\&.
+.SH "开销"
+它跟踪各种内核页缓存函数并维护内核内计数，
+这些计数被异步复制到用户空间\&.
+虽然操作速率可能非常高（>1G/秒），
+我们仍可能有多达 34% 的开销，
+但这仍是一种相当高效的跟踪这些事件的方式，
+因此对普通工作负载来说开销预计很小\&.
+请在测试环境中测量\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Allan McAleavy
+.SH "相关命令"
+https://github.com/brendangregg/perf-tools/blob/master/fs/cachestat
