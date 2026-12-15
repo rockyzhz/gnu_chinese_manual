@@ -1,0 +1,116 @@
+.ll 140
+.TH biotop 9 "2016-02-06" "USER COMMANDS" "用户命令"
+.SH "名称"
+biotop \- 按进程排列的块设备（磁盘）I/O 排行\&.
+.SH "概述"
+.B biotop [\-h] [\-C] [\-r MAXROWS] [\-p PID] [interval] [count]
+.SH "描述"
+这就是磁盘版的 top\&.
+
+它跟踪块设备 I/O（磁盘 I/O），
+并每隔 interval（默认 1 秒）打印一份按进程的汇总\&.
+该汇总按吞吐量（千字节）排序，
+列出占用最多的磁盘\&.
+所显示的 PID 和进程名是自 I/O 首次创建时测得的，
+通常可据此确定负责该 I/O 的进程\&.
+
+为提高效率，
+它使用内核内的 eBPF map，
+按 I/O 请求缓存进程详情（PID 和 comm），
+并缓存计算 I/O 延迟所需的起始时间戳以及最终汇总\&.
+
+它通过动态跟踪各种内核 blk_*() 函数来工作，
+因此内核中这些函数一旦有变动，就需要相应更新\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-C
+不清屏\&.
+.TP
+\-r MAXROWS
+打印的最大行数\&.
+默认为 20\&.
+.TP
+\-p PID
+只跟踪该 PID\&.
+.TP
+interval
+更新间隔，以秒计\&.
+.TP
+count
+间隔汇总的次数\&.
+.SH "示例"
+.TP
+按进程汇总块设备 I/O，屏幕每秒刷新：
+#
+.B biotop
+.TP
+不清屏：
+#
+.B biotop -C
+.TP
+5 秒汇总，只显示 10 次：
+#
+.B biotop 5 10
+.SH "字段"
+.TP
+loadavg:
+/proc/loadavg 的内容
+.TP
+PID
+缓存的进程 ID（若有）\&.
+它通常（但不保证）可用于确定
+负责该 I/O 的进程\&.
+.TP
+COMM
+缓存的进程名（若有）\&.
+它通常（但不保证）可用于确定
+负责该 I/O 的进程\&.
+.TP
+D
+方向：R == 读，W == 写\&.
+这是一种简化\&.
+.TP
+MAJ
+主设备号\&.
+.TP
+MIN
+次设备号\&.
+.TP
+DISK
+磁盘设备名\&.
+.TP
+I/O
+该间隔内的 I/O 数量\&.
+.TP
+Kbytes
+该间隔内这些 I/O 的总千字节数\&.
+.TP
+AVGms
+I/O 从发往设备到完成的平均时间（延迟），
+以毫秒计\&.
+.SH "开销"
+由于块设备 I/O 的频率通常相对较低（< 10,000/s），
+该工具的开销预计很低或可以忽略\&.
+对于高 IOPS 的存储系统，
+请先测试并量化再使用\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Brendan Gregg, Rocky Xing
+.SH "灵感来源"
+William LeFebvre 的 top(1)
+.SH "相关命令"
+biosnoop(8), biolatency(8), iostat(1)
