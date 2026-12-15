@@ -1,0 +1,903 @@
+.ll 140
+.TH "GPGCONF" "9" "2025-02-19" "GnuPG 2.4.8" "加密与密钥工具"
+.ds lq \[lq]
+.ds rq \[rq]
+.SH "名称"
+gpgconf \- 修改 \fI.gnupg\fP 主目录
+.SH "语法"
+.B gpgconf
+.RI [ options ]
+.B \-\-list\-components
+.br
+.B gpgconf
+.RI [ options ]
+.B \-\-list\-options
+.I component
+.br
+.B gpgconf
+.RI [ options ]
+.B \-\-change\-options
+.I component
+
+.SH "描述"
+.ad l
+\fBgpgconf\fP 是一个用于自动且较为安全地查询和修改
+\(oq\fI.gnupg\fP\(cq 主目录中配置文件的工具。它的设计初衷
+并非由用户手工调用，而是由图形用户界面（GUI）自动调用。
+（请注意，目前尚未做任何锁定，因此应当避免并发访问。
+虽然有一些预防措施可以避免并发使用造成的损坏，但结果
+仍可能不一致，某些修改也可能丢失。这种无状态设计
+使得提供更多保证变得困难。）
+
+\fBgpgconf\fP 提供对 GnuPG 系统中一个或多个组件配置的访问。
+这些组件大致对应于 GnuPG 框架中存在的程序，例如 GPG、
+GPGSM、DirMngr 等。但这并非严格的一一对应关系。并非
+所有配置选项都可以通过 \fBgpgconf\fP 访问。
+\fBgpgconf\fP 提供一种通用的、抽象的方法，来访问能够通过
+这种机制实际控制的最重要的配置选项。
+
+\fBgpgconf\fP 可用于收集和更改各组件中可用的选项，也可以
+提供这些选项的默认值。\fBgpgconf\fP 会给出详细的类型信息，
+可用于限制用户输入，而不必真正提交这些修改。
+
+\fBgpgconf\fP 为配置编辑器提供后端。该配置编辑器通常是
+一个图形界面程序，显示当前选项及其默认值，并允许用户
+修改这些选项。随后可以再次通过 \fBgpgconf\fP 使这些修改
+生效。本节中把以这种方式使用 \fBgpgconf\fP 的程序称为
+GUI。
+
+.SH "命令"
+必须给出下列命令之一：
+
+.TP
+.B  \-\-list\-components
+列出所有组件。未指定任何命令时，默认使用此命令。
+
+.TP
+.B  \-\-check\-programs
+列出所有可用的后端程序，并测试它们是否可运行。
+
+.TP
+.B  \-\-list\-options \fIcomponent\fP
+列出组件 \fIcomponent\fP 的所有选项。
+
+.TP
+.B  \-\-change\-options \fIcomponent\fP
+更改组件 \fIcomponent\fP 的选项。
+
+.TP
+.B  \-\-check\-options \fIcomponent\fP
+检查组件 \fIcomponent\fP 的选项。
+
+.TP
+.B  \-\-apply\-profile \fIfile\fP
+把 \fIfile\fP 中列出的配置设置应用到配置文件。如果
+\fIfile\fP 既没有后缀也不含斜杠，该命令会先尝试读取
+数据目录（\fBgpgconf \-\-list\-dirs datadir\fP）中带
+\fB.prf\fP 后缀的文件，然后才逐字读取该文件。配置文件
+按方括号括起的组件名划分为若干节。每一节随后列出要
+写入相应配置文件的选项。
+
+.TP
+.B  \-\-apply\-defaults
+.ad l
+使用来自全局配置文件（通常是
+\(oq\fI/etc/gnupg/gpgconf.conf\fP\(cq）的值更新所有配置
+文件。注意：这是遗留机制，请改用全局配置文件。
+
+.TP
+.B  \-\-list\-dirs [\fInames\fP]
+.TQ
+.B  \-L
+列出 \fBgpgconf\fP 使用的目录。每行列出一个目录，每行
+由以冒号分隔的字段组成：第一个字段给出目录类型
+（例如 \fBsysconfdir\fP），第二个字段给出经过百分号
+转义的目录。虽然套接字文件名并非目录，但
+\fBgpg\-agent\fP 和 \fBdirmngr\fP 使用的套接字文件名
+也会被打印出来。注意，套接字文件名以及
+\fBhomedir\fP 行是默认名称，可能被命令行开关覆盖。
+如果给出了 \fInames\fP，则只打印列表名所指定的目录
+或文件名，不做任何转义。
+
+.TP
+.B  \-\-list\-config [\fIfilename\fP]
+以冒号分隔的格式列出全局配置文件。如果给出了
+\fIfilename\fP，则改为检查该文件。
+
+.TP
+.B  \-\-check\-config [\fIfilename\fP]
+对全局配置文件运行语法检查。如果给出了
+\fIfilename\fP，则改为检查该文件。
+
+.TP
+.B  \-\-query\-swdb \fIpackage_name\fP [\fIversion_string\fP]
+.ad l
+返回 \fIpackage_name\fP 的当前版本；如果给出了
+\fIversion_string\fP，还会给出一个指示，说明是否有
+可用更新。含有软件版本信息的实际文件会自动下载并由
+\fBdirmngr\fP 检查。\fBdirmngr\fP 使用一个阈值来避免
+过于频繁地下载该文件，并且默认仅在能够通过 Tor 完成
+时才这样做。要强制更新该文件，可以使用本命令：
+
+.RS 2
+.nf
+       gpg\-connect\-agent \-\-dirmngr 'loadswdb \-\-force' /bye
+.fi
+.RE
+
+.TP
+.B  \-\-reload [\fIcomponent\fP]
+.TQ
+.B  \-R
+重新加载全部组件或指定组件。这基本上等同于向该组件
+发送 SIGHUP 信号。不支持重载的组件会被忽略。如果
+未给出 \fIcomponent\fP，或对 \fIcomponent\fP 使用 "all"，
+则重载所有以守护进程方式运行的组件。
+
+.TP
+.B  \-\-launch [\fIcomponent\fP]
+如果 \fIcomponent\fP 尚未运行，则启动它。
+\fBcomponent\fP 必须是守护进程。一般并不需要这样做，
+因为系统会按需启动这些守护进程。不过，直接使用
+\fBgpg\-agent\fP 或 \fBdirmngr\fP 的外部软件可以使用
+本命令，以确保它们已被启动。对 \fIcomponent\fP 使用
+"all" 将启动所有以守护进程方式运行的组件。
+
+.TP
+.B  \-\-kill [\fIcomponent\fP]
+.TQ
+.B  \-K
+终止以守护进程方式运行的指定组件，包括
+\fBgpg\-agent\fP、\fBdirmngr\fP 和 \fBscdaemon\fP。不以
+守护进程方式运行的 \fBcomponent\fP 会被忽略。对
+\fIcomponent\fP 使用 "all" 将终止所有以守护进程方式
+运行的组件。请注意，目前 reload 和 kill 对
+\fBscdaemon\fP 的效果相同。
+
+.TP
+.B  \-\-create\-socketdir
+在 /run/user 或 /var/run/user 之下创建一个用于套接字的
+目录。只有在使用非默认主目录且希望使用基于 /run 的
+套接字时，才需要此命令。对于默认主目录，GnuPG 会
+即时创建该目录。
+
+.TP
+.B  \-\-remove\-socketdir
+删除由命令 \fB\-\-create\-socketdir\fP 创建的目录。
+
+.TP
+.B  \-\-unlock \fIname\fP
+.TQ
+.B  \-\-lock \fIname\fP
+.ad l
+移除为 \(oq\fIfile\fP\(cq 保留的陈旧锁文件。该文件应当
+位于当前的 GnuPG 主目录中。通常不需要本命令，因为
+GnuPG 能够检测并移除陈旧的锁文件。使用本命令前，
+请确认被该锁文件保护的文件确实未被使用。
+\fB\-\-lock\fP 命令可用于给一个被误删的锁文件重新
+加锁。请注意，这些命令在 Windows 上不起作用，因为
+锁文件的存在本身并不表示该锁处于活动状态。
+
+.P
+
+.SH "选项"
+可以使用下列选项：
+
+.TP
+.B  \-o \fIfile\fP
+.TQ
+.B  \-\-output \fIfile\fP
+把输出写入 \fIfile\fP。默认写入标准输出。
+
+.TP
+.B  \-v
+.TQ
+.B  \-\-verbose
+运行时输出附加信息。具体而言，这会为数值字段
+附加可供阅读的描述。
+
+.TP
+.B  \-q
+.TQ
+.B  \-\-quiet
+尽量保持安静。
+
+.TP
+.B  \-\-homedir \fIdir\fP
+.ad l
+把主目录的名称设置为 \fIdir\fP。如果未使用本选项，
+主目录默认为 \(oq\fI~/.gnupg\fP\(cq。只有在命令行
+给出时才会被识别。它还会覆盖通过环境变量
+\(oq\fIGNUPGHOME\fP\(cq（或在 Windows 系统上通过注册表项
+\fIHKCU\[rs]Software\[rs]GNU\[rs]GnuPG:HomeDir\fP）
+所指定的主目录。
+
+在 Windows 系统上，可以把 GnuPG 安装为便携式应用程序。
+在这种情形下只有本命令行选项有效，其他所有设置
+主目录的方式都被忽略。
+
+.TP
+.B  \-\-chuid \fIuid\fP
+把当前用户切换为 \fIuid\fP，该值可以是数字也可以是
+名字。可以从 root 账户使用本命令，以获取指定用户的
+GnuPG 环境信息，或启动、终止守护进程。如果
+\fIuid\fP 不是当前的 UID，则会设置一个标准的 PATH，
+并取消环境变量 GNUPGHOME。要覆盖后者，可以使用选项
+\fB\-\-homedir\fP。本选项目前在 Windows 上不起作用。
+
+.TP
+.B  \-n
+.TQ
+.B  \-\-dry\-run
+实际上不做任何更改。目前仅为 \fB\-\-change\-options\fP
+实现了本选项，可用于测试目的。
+
+.TP
+.B  \-r
+.TQ
+.B  \-\-runtime
+.ad l
+只能与 \fB\-\-change\-options\fP 一起使用。如果某个被
+修改的选项可以在运行中的守护进程里改变，则向该守护
+进程发送信号，要求它在更改之后重新解析其配置文件。
+
+这意味着这些更改将在运行时生效，就可行范围而言。
+否则，它们将在相应后端程序下次启动时生效。
+
+.TP
+.B  \-\-status\-fd \fIn\fP
+把特殊的状态字符串写入文件描述符 \fIn\fP。本程序返回
+状态消息 SUCCESS 或 FAILURE，当调用方使用 double fork
+方式且难以取得进程返回码时，这些消息会很有帮助。
+
+.SH "用法"
+.ad l
+命令 \fB\-\-list\-components\fP 会列出所有可用 \fBgpgconf\fP
+配置的组件。通常，一个组件对应一个与 GnuPG 相关的
+程序，并包含该程序配置文件中可以用 \fBgpgconf\fP 修改
+的选项。但这并非必然。组件也可能是若干程序中挑选
+出来的一组选项，或者完全由虚拟选项组成，这些虚拟
+选项具有特殊作用，而不是恰好改变某个配置文件中的
+一个选项。
+
+组件是一组在语义上彼此相关的配置选项。此外，对某个
+组件的若干更改可以用一次操作原子地完成。GUI 例如
+可以为每个组件提供一个菜单项，或者为每个组件提供
+一个选项卡页。
+
+命令 \fB\-\-list\-components\fP 列出所有可用组件，每行
+一个。每行的格式为：
+
+\fB\fIname\fP:\fIdescription\fP:\fIpgmname\fP:\fP
+
+.TP
+.B  name
+本字段包含组件的名称标签。该名称标签用于在与
+\fBgpgconf\fP 的一切通信中指定该组件。名称标签应
+逐字使用，因此它不采用任何转义格式。
+
+.TP
+.B  description
+本字段中的 \fIstring\fP 包含组件的、供人阅读的描述。
+它可以显示给 GUI 的用户以供参考。它经过
+\fIpercent-escaped\fP 并且是 \fIlocalized\fP 的。
+
+.TP
+.B  pgmname
+本字段中的 \fIstring\fP 包含该程序文件的绝对名称。
+它可以用于无歧义地调用该程序。它经过
+\fIpercent-escaped\fP。
+.P
+
+示例：
+.RS 2
+.nf
+$ gpgconf \-\-list\-components
+gpg:GPG for OpenPGP:/usr/local/bin/gpg2:
+gpg\-agent:GPG Agent:/usr/local/bin/gpg\-agent:
+scdaemon:Smartcard Daemon:/usr/local/bin/scdaemon:
+gpgsm:GPG for S/MIME:/usr/local/bin/gpgsm:
+dirmngr:Directory Manager:/usr/local/bin/dirmngr:
+.fi
+.RE
+
+
+.SS "检查程序"
+.ad l
+
+命令 \fB\-\-check\-programs\fP 与 \fB\-\-list\-components\fP
+相似，但它作用于后端程序而不是组件。它会运行每个
+程序，以测试该程序是否已安装并且可以运行。这还包括
+对该程序所有配置文件选项的语法检查。
+
+命令 \fB\-\-check\-programs\fP 列出所有可用程序，每行
+一个。每行的格式为：
+
+\fB\fIname\fP:\fIdescription\fP:\fIpgmname\fP:\fIavail\fP:\fIokay\fP:\fIcfgfile\fP:\fIline\fP:\fIerror\fP:\fP
+
+.TP
+.B  name
+本字段包含程序的名称标签，它与组件的名称相同。
+该名称标签应逐字使用，因此它不采用任何转义格式。
+本字段可以为空，用以表示上一个名称的错误描述的
+延续，此时 description 与 pgmname 字段也为空。
+
+.TP
+.B  description
+本字段中的 \fIstring\fP 包含组件的、供人阅读的描述。
+它可以显示给 GUI 的用户以供参考。它经过
+\fIpercent-escaped\fP 并且是 \fIlocalized\fP 的。
+
+.TP
+.B  pgmname
+本字段中的 \fIstring\fP 包含该程序文件的绝对名称。
+它可以用于无歧义地调用该程序。它经过
+\fIpercent-escaped\fP。
+
+.TP
+.B  avail
+本字段中的 \fIboolean value\fP 表明该程序是否已安装
+并且可以运行。
+
+.TP
+.B  okay
+本字段中的 \fIboolean value\fP 表明该程序的配置文件
+在语法上是否正确。
+
+.TP
+.B  cfgfile
+如果配置文件中出现了错误（表现为字段 \fBokay\fP 中
+的值为假），本字段给出出错的配置文件名。它经过
+\fIpercent-escaped\fP。
+
+.TP
+.B  line
+如果配置文件中出现了错误，本字段给出配置文件里
+出错语句的行号。它是一个 \fIunsigned number\fP。
+
+.TP
+.B  error
+如果配置文件中出现了错误，本字段给出配置文件里
+出错语句的错误文本。它经过 \fIpercent-escaped\fP 并且
+是 \fIlocalized\fP 的。
+
+.P
+
+
+在下面的例子中，\fBdirmngr\fP 不可运行，而
+\fBscdaemon\fP 的配置文件不正确。
+
+.RS 2
+.nf
+$ gpgconf \-\-check\-programs
+gpg:GPG for OpenPGP:/usr/local/bin/gpg2:1:1:
+gpg\-agent:GPG Agent:/usr/local/bin/gpg\-agent:1:1:
+scdaemon:Smartcard Daemon:/usr/local/bin/scdaemon:1:0:
+gpgsm:GPG for S/MIME:/usr/local/bin/gpgsm:1:1:
+dirmngr:Directory Manager:/usr/local/bin/dirmngr:0:0:
+.fi
+.RE
+
+
+以与 \fB\-\-check\-programs\fP 相同的方式处理命令配置
+文件，但只针对组件 \fIcomponent\fP。
+
+
+.SS "列出选项"
+.ad l
+
+每个组件包含一个或多个选项。选项可以归入选项组，
+以便 GUI 向用户直观提示哪些选项彼此相关。
+
+命令 \fB\fP 列出组件 \fIcomponent\fP 中所有的选项
+（以及它们所属的分组），每行一项。\fIcomponent\fP 必须是
+\fB\-\-list\-components\fP 命令输出中字段 \fIname\fP
+里的字符串。
+
+每个选项和每个分组各占一行。首先是所有不属于任何
+分组的选项。然后是一行描述某个分组的行。接着是属于
+该分组的全部选项。然后是下一个分组，依此类推。并不
+一定需要分组（如果没有分组，输出将在最后一个非分组
+选项之后结束）。
+
+每行的格式为：
+
+\fB\fIname\fP:\fIflags\fP:\fIlevel\fP:\fIdescription\fP:\fItype\fP:\fIalt-type\fP:\fIargname\fP:\fIdefault\fP:\fIargdef\fP:\fIvalue\fP\fP
+
+.TP
+.B  name
+本字段包含分组或选项的名称标签。该名称标签用于在
+与 \fBgpgconf\fP 的一切通信中指定该分组或选项。
+名称标签应逐字使用，因此它不采用任何转义格式。
+
+.TP
+.B  flags
+flags 字段包含一个 \fIunsigned number\fP。其值是下列
+标志值的按位或组合：
+
+.RS
+.TP
+.B  group (1)
+如果设置了这个标志，那么该行描述的是一个分组而不是
+一个选项。
+.RE
+
+下列标志值只对选项有定义（即未使用 \fBgroup\fP
+标志时）。
+
+.RS
+.TP
+.B  optional arg (2)
+如果设置了这个标志，那么参数是可选的。对于
+\fItype\fP 为 \fB0\fP（none）的选项，绝不会设置它。
+
+.TP
+.B  list (4)
+如果设置了这个标志，那么该选项可以多次给出。
+
+.TP
+.B  runtime (8)
+如果设置了这个标志，那么该选项可以在运行时更改。
+
+.TP
+.B  default (16)
+如果设置了这个标志，那么存在一个默认值。
+
+.TP
+.B  default desc (32)
+如果设置了这个标志，那么存在一个（运行时的）默认值
+描述。它与 \fBdefault\fP 标志互斥。
+
+.TP
+.B  no arg desc (64)
+如果设置了这个标志，并且设置了 \fBoptional arg\fP
+标志，那么在未给出参数时该选项具有特殊含义。
+
+.TP
+.B  no change (128)
+.ad l
+如果设置了这个标志，\fBgpgconf\fP 会忽略更改该值的
+请求。GUI 前端应当把该选项置灰。请注意，手工修改
+配置文件仍然是可能的。
+.RE
+
+.TP
+.B  level
+.ad l
+本字段对选项和分组都有定义。它包含一个
+\fIunsigned number\fP，用于指定显示该分组或选项时
+所处的专家级别。对于选项定义了下列专家级别（对于
+分组具有类似含义）：
+
+.RS
+.TP
+.B  basic (0)
+该选项应当始终提供给用户。
+
+.TP
+.B  advanced (1)
+该选项可以提供给高级用户。
+
+.TP
+.B  expert (2)
+该选项只应当提供给专家用户。
+
+.TP
+.B  invisible (3)
+该选项通常绝不应显示出来，即使用户是专家也不显示。
+
+.TP
+.B  internal (4)
+该选项仅供内部使用。请忽略它。
+.RE
+
+分组的级别始终是其所含全部选项中最低的那个级别。
+
+.TP
+.B  description
+本字段对选项和分组都有定义。本字段中的 \fIstring\fP
+包含该选项或分组的、供人阅读的描述。它可以显示给
+GUI 的用户以供参考。它经过 \fIpercent-escaped\fP 并且
+是 \fIlocalized\fP 的。
+
+.TP
+.B  type
+本字段只对选项有定义。它包含一个 \fIunsigned number\fP，
+用于指定该选项参数的类型（如果有参数的话）。定义了
+下列类型：
+
+基本类型：
+
+.RS
+.TP
+.B  none (0)
+不允许有参数。
+
+.TP
+.B  string (1)
+一个 \fIunformatted string\fP。
+
+.TP
+.B  int32 (2)
+一个 \fIsigned number\fP。
+
+.TP
+.B  uint32 (3)
+一个 \fIunsigned number\fP。
+.RE
+
+复杂类型：
+
+.RS
+.TP
+.B  pathname (32)
+一个描述文件路径名的 \fIstring\fP。该文件不一定
+需要存在。
+
+.TP
+.B  ldap server (33)
+一个描述 LDAP 服务器的 \fIstring\fP，格式为：
+
+\fB\fIhostname\fP:\fIport\fP:\fIusername\fP:\fIpassword\fP:\fIbase_dn\fP\fP
+
+.TP
+.B  key fingerprint (34)
+一个含有 40 位指纹的 \fIstring\fP，用于指定一个证书。
+
+.TP
+.B  pub key (35)
+一个描述证书的 \fIstring\fP，可用用户 ID、密钥 ID
+或指纹来表示。
+
+.TP
+.B  sec key (36)
+一个描述带有密钥的证书的 \fIstring\fP，可用用户 ID、
+密钥 ID 或指纹来表示。
+
+.TP
+.B  alias list (37)
+.ad l
+一个描述别名列表的 \fIstring\fP，就像 gpg 的 group
+选项所使用的那个列表。该列表由一个键、一个等号以及
+以空格分隔的值组成。
+.RE
+
+将来还会增加更多类型。关于如何应对未知类型，请
+参见 \fIalt-type\fP 字段。
+
+.TP
+.B  alt-type
+本字段与 \fItype\fP 相同，只是只允许使用 \fB0\fP 到
+\fB31\fP 这些类型。GUI 应当按照 \fItype\fP 所指定的
+格式向用户呈现该选项。但如果 GUI 不支持参数类型
+\fItype\fP，它仍可以用更通用的基本类型
+\fIalt-type\fP 显示该选项。GUI 必须支持所有已定义的
+基本类型，才能显示全部选项。将来可能会增加更多
+基本类型。如果 GUI 遇到不支持的基本类型，它应当报告
+错误并中止该操作。
+
+.TP
+.B  argname
+本字段只对参数类型 \fItype\fP 不为 \fB0\fP 的选项
+有定义。在这种情形下，它可以含有一个经过
+\fIpercent-escaped\fP 且 \fIlocalized\fP 的 \fIstring\fP，
+为该参数给出一个简短名称。该字段也可以为空，那样
+就是不知道简短名称。
+
+.TP
+.B  default
+.ad l
+本字段只为设置了 \fBdefault\fP 或 \fBdefault desc\fP
+标志的选项有定义。如果设置了 \fBdefault\fP 标志，其
+格式与 \fIoption argument\fP 相同（详见 [Format
+conventions]）。如果默认值为空，则说明不知道默认值。
+否则，该值指定该选项的默认值。如果设置了
+\fBdefault desc\fP 标志，该字段要么为空，要么包含
+未给出该选项时所产生效果的描述。
+
+.TP
+.B  argdef
+.ad l
+本字段只为设置了 \fBoptional arg\fP 标志的选项有定义。
+如果没有设置 \fBno arg desc\fP 标志，其格式与
+\fIoption argument\fP 相同（详见 [Format conventions]）。
+如果默认值为空，则说明不知道默认值。否则，该值指定
+该选项的默认参数。如果设置了 \fBno arg desc\fP 标志，
+该字段要么为空，要么包含未给出参数时该选项所产生
+效果的描述。
+
+.TP
+.B  value
+.ad l
+本字段只为选项有定义。其格式与 \fIoption argument\fP
+相同。如果它为空，则说明当前配置中并未显式设置该
+选项，此时适用默认值（如果有默认值的话）。否则，它
+包含该选项的当前值。请注意，即使该选项本身不接受
+实际参数，本字段仍然有意义（在这种情形下，它包含
+该选项出现的次数）。
+.P
+
+
+.SS "修改选项"
+
+用于把组件 \fIcomponent\fP 的选项更改为指定值的命令。
+\fIcomponent\fP 必须是 \fB\-\-list\-components\fP 命令
+输出中字段 \fIname\fP 里的字符串。必须按照下列格式
+在标准输入上提供要更改的选项：
+
+\fB\fIname\fP:\fIflags\fP:\fInew-value\fP\fP
+
+.TP
+.B  name
+这是要更改的选项名称。\fIname\fP 必须是
+\fB\-\-list\-options\fP 命令输出中字段 \fIname\fP
+里的字符串。
+
+.TP
+.B  flags
+flags 字段包含一个 \fIunsigned number\fP。其值是下列
+标志值的按位或组合：
+
+.RS
+.TP
+.B  default (16)
+如果设置了这个标志，那么该选项将被删除，改为使用
+默认值（如果适用的话）。
+.RE
+
+.TP
+.B  new-value
+.ad l
+该选项的新值。只有在未设置 \fBdefault\fP 标志时，
+本字段才有定义。其格式与 \fIoption argument\fP 相同。
+如果它为空（或省略该字段），则使用默认参数（仅当
+该选项的参数是可选时才允许这样做）。否则，该选项
+将被设置为所指定的值。
+.P
+
+
+本命令的输出与 \fB\-\-check\-options\fP 对修改后配置文件
+的输出相同。
+
+示例：
+
+要设置基本类型为 \fBnone (0)\fP 的 force 选项：
+
+.RS 2
+.nf
+$ echo 'force:0:1' | gpgconf \-\-change\-options dirmngr
+.fi
+.RE
+
+要删除 force 选项：
+
+.RS 2
+.nf
+$ echo 'force:16:' | gpgconf \-\-change\-options dirmngr
+.fi
+.RE
+
+\fB\-\-runtime\fP 选项可以影响更改何时生效。
+
+
+.SS "列出全局选项"
+
+一些遗留应用程序会查看 gpgconf 工具自身的全局配置文件，
+也就是 \(oq\fIgpgconf.conf\fP\(cq 这个文件。现代应用程序
+不应再使用它，而应使用按组件划分的全局配置文件，它比
+\(oq\fIgpgconf.conf\fP\(cq 更灵活。不建议同时使用这两种
+文件。
+
+以冒号分隔的列表格式是面向记录的，它用第一个字段来
+标识记录类型：
+
+.TP
+.B  k
+.ad l
+这描述一个键记录，用于开始定义某个用户／组的新规则
+集。键记录的格式为：
+
+  \fBk:\fIuser\fP:\fIgroup\fP:\fP
+
+.RS
+.TP
+.B  user
+这是键的 user 字段。它经过百分号转义。详见
+gpgconf.conf 格式的定义。
+
+.TP
+.B  group
+这是键的 group 字段。它经过百分号转义。
+.RE
+
+.TP
+.B  r
+.ad l
+这描述一条规则记录。直到下一个键记录为止的所有规则
+记录构成该键的一个规则集。规则记录的格式为：
+
+  \fBr:::\fIcomponent\fP:\fIoption\fP:\fIflag\fP:\fIvalue\fP:\fP
+
+.RS
+.TP
+.B  component
+这是规则的 component 部分。它是一个普通字符串。
+
+.TP
+.B  option
+这是规则的 option 部分。它是一个普通字符串。
+
+.TP
+.B  flag
+这是规则的 flags 部分。每条规则只允许有一个标志，
+但通过使用相同的 component 和 option，可以给一个选项
+指派若干标志。它是一个普通字符串。
+
+.TP
+.B  value
+.ad l
+这是该选项的可选值。它是一个经过百分号转义的字符串，
+并以单引号表示字符串。仅当需要区分未指定值与空
+字符串时才需要这个引号。
+.RE
+
+.P
+
+
+未知的记录类型应当被忽略。请注意，有意不提供通过
+\fBgpgconf\fP 更改全局选项文件的功能。
+
+
+.SS "获取并比较软件版本"
+
+GnuPG 项目运行着一个服务器，用于查询与 GnuPG 相关的
+软件包的当前版本。\fBgpgconf\fP 可以用于访问这个在线
+数据库。为了支持离线操作，该功能的做法是让
+\fBdirmngr\fP 从 \fBhttps://versions.gnupg.org\fP 下载
+一个文件，检验该文件的签名，并把该文件存放到 GnuPG
+主目录中。如果在使用 \fBgpgconf\fP 时 \fBdirmngr\fP 正在
+运行，它可以要求 \fBdirmngr\fP 在自己使用该文件之前
+先刷新该文件。
+
+命令 \fB\-\-query\-swdb\fP 以冒号分隔的格式返回给定
+软件包的信息：
+
+
+.TP
+.B  name
+这是所请求的软件包名称。请注意，"gnupg" 是一个
+特殊名称，它会被替换为实现此版本 GnuPG 的实际软件包。
+对于这个名称，也不必指定版本，因为此时 \fBgpgconf\fP
+会使用它自己的版本。
+
+.TP
+.B  iversion
+.ad l
+当前已安装的版本，或者空字符串。该值取自命令行参数，
+但如果未给出，也可能由 gpg 提供。
+
+.TP
+.B  status
+软件包的状态，其含义如下表所示：
+.RS
+.TP
+.B  \-
+没有可用的信息。这或者是因为未指定当前版本，或者
+是因为出现了错误。
+.TP
+.B  ?
+在线数据库中不知道给定的名称。
+.TP
+.B  u
+有可用的软件更新。
+.TP
+.B  c
+已安装的软件版本是最新的。
+.TP
+.B  n
+已安装的版本已经比发布版本更新。
+.RE
+
+.TP
+.B  urgency
+如果该值（空字符串应当视为零）大于零，则表示有重要的
+更新可用。
+
+.TP
+.B  error
+这返回一个 \fBgpg\-error\fP 错误码，用于区分各种
+失败模式。
+
+.TP
+.B  filedate
+这给出含有版本号的那个文件的日期，采用标准 ISO 格式
+（\fByyyymmddThhmmss\fP）。该日期由 \fBdirmngr\fP 从
+文件签名中提取。
+
+.TP
+.B  verified
+这给出该文件被下载的日期，采用 ISO 格式。该值可用于
+评估信息的时效性。
+
+.TP
+.B  version
+这从该文件中返回所请求软件的版本字符串。
+
+.TP
+.B  reldate
+这以 ISO 格式返回发布日期。
+
+.TP
+.B  size
+这以十进制字节数返回该软件包的大小。
+
+.TP
+.B  hash
+这返回该软件包的十六进制 SHA-2 哈希值。
+
+.P
+
+
+将来输出中还可能增加更多字段。
+
+
+.SH "文件"
+
+
+.TP
+.B  gpgconf.ctl
+  在 Unix 下，\(oq\fIgpgconf.ctl\fP\(cq 可用于更改一些
+  编译时内建的目录，即预期放置 GnuPG 组件的目录。
+  该文件应当与 \(oq\fIgpgconf\fP\(cq 位于同一目录中。
+  物理安装目录会被直接求值，不使用符号链接。文件中的
+  空行以及以井号开头的行都会被忽略。关键字后面必须
+  跟可选的空白字符、一个等号、可选的空白字符，然后
+  是其值。环境变量按标准 shell 方式进行替换，最终的
+  值必须以斜杠开头，末尾的斜杠会被去掉。合法的关键字
+  为 \fBrootdir\fP、\fBsysconfdir\fP、\fBsocketdir\fP
+  和 \fB.enable\fP。对于未知关键字不打印错误。
+  \fB.enable\fP 关键字是特殊的：如果使用了该关键字且
+  其值求为真，则整个文件都被忽略。
+
+  在 Windows 下，该文件用于把 GnuPG 安装为便携式应用
+  程序。预期在与工具 \(oq\fIgpgconf.exe\fP\(cq 同一目录中
+  存在一个名为 \(oq\fIgpgconf.ctl\fP\(cq 的空文件。此时
+  安装的根目录就是该目录；如果 \(oq\fIgpgconf.exe\fP\(cq
+  直接安装在名为 \(oq\fIbin\fP\(cq 的目录之下，则是它的
+  父目录。此外还需要确保下列目录存在且可写：
+  \(oq\fIROOT/home\fP\(cq 用作 GnuPG 主目录，
+  \(oq\fIROOT/var/cache/gnupg\fP\(cq 用于内部缓存文件。
+
+
+.TP
+.B  /etc/gnupg/gpgconf.conf
+  如果该文件存在，它会被当作全局配置文件处理。这是一
+  种遗留机制，不应与按组件划分的现代全局配置文件
+  一起使用。发行版的 \(oq\fIexamples\fP\(cq 目录中可以
+  找到一份带注释的示例。
+
+.TP
+.B  \fIGNUPGHOME\fP/swdb.lst
+  一个含有当前软件版本的文件。\fBdirmngr\fP 会按需从
+  在线资源创建该文件。
+
+.P
+
+
+.SH "参见"
+\fBgpg\fP(1),
+\fBgpgsm\fP(1),
+\fBgpg\-agent\fP(1),
+\fBscdaemon\fP(1),
+\fBdirmngr\fP(1)
+
+本工具的完整文档以 Texinfo 手册的形式维护。如果你的
+站点上正确安装了 GnuPG 和 info 程序，那么命令
+
+.RS 2
+.nf
+info gnupg
+.fi
+.RE
+
+应当让你能够访问包含菜单结构和索引的完整手册。
