@@ -25,24 +25,31 @@ def parse_th(line):
     body = line[4:].strip()
     fields, cur, i, n = [], [], 0, len(body)
     inq = False
+    started = False
     while i < n:
         ch = body[i]
         if ch == "\\" and i + 1 < n:
             cur.append(body[i:i + 2])
+            started = True
             i += 2
             continue
         if ch == '"':
             inq = not inq
+            started = True
             i += 1
             continue
         if ch in " \t" and not inq:
-            fields.append("".join(cur))
-            cur = []
+            if started:
+                fields.append("".join(cur))
+                cur = []
+                started = False
             i += 1
             continue
         cur.append(ch)
+        started = True
         i += 1
-    fields.append("".join(cur))
+    if started:
+        fields.append("".join(cur))
     return fields
 
 
