@@ -1,0 +1,133 @@
+.ll 140
+.TH btrfsslower 9 "2016-02-15" "USER COMMANDS" "用户命令"
+.SH "名称"
+btrfsslower \- 跟踪缓慢的 btrfs 文件操作，并给出每个事件的细节\&.
+.SH "概述"
+.B btrfsslower [\-h] [\-j] [\-p PID] [min_ms] [\-d DURATION]
+.SH "描述"
+该工具跟踪常见的 btrfs 文件操作：读、写、打开和同步\&.
+它测量这些操作所花的时间，
+并为超过阈值的那次操作打印细节\&.
+
+警告：参见"开销"一节\&.
+
+默认使用 10 毫秒的最小阈值\&.
+若使用 0 作为阈值，则所有事件都会打印
+（警告：输出会很冗长）\&.
+
+由于它通过跟踪 btrfs_file_operations 接口函数来工作，
+这些函数一旦有变动，就需要相应更新\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+\-p PID
+只跟踪该 PID\&.
+.TP
+min_ms
+要跟踪的最小 I/O 延迟（时长），以毫秒计\&.
+默认为 10 ms\&.
+.TP
+\-d DURATION
+跟踪的总时长，以秒计\&.
+.SH "示例"
+.TP
+跟踪慢于 10 ms 的同步文件读写：
+#
+.B btrfsslower
+.TP
+跟踪慢于 1 ms 的操作：
+#
+.B btrfsslower 1
+.TP
+跟踪慢于 1 ms 的操作，只以可解析格式（csv）输出字段：
+#
+.B btrfsslower \-j 1
+.TP
+跟踪所有文件读写（警告：输出会很冗长）：
+#
+.B btrfsslower 0
+.TP
+跟踪慢于 1 ms 的操作，只针对 PID 181：
+#
+.B btrfsslower \-p 181 1
+.TP
+只跟踪 10 秒：
+#
+.B btrfsslower \-d 10
+.SH "字段"
+.TP
+TIME(s)
+自第一次看到 I/O 以来 I/O 完成的时间，以秒计\&.
+.TP
+COMM
+进程名\&.
+.TP
+PID
+进程 ID\&.
+.TP
+T
+操作类型。R == 读，W == 写，O == 打开，S == fsync\&.
+.TP
+OFF_KB
+该 I/O 的文件偏移量，以千字节计\&.
+.TP
+BYTES
+I/O 的大小，以字节计\&.
+.TP
+LAT(ms)
+I/O 的延迟（时长），
+从 VFS 把它发给文件系统算起，
+到它完成为止\&.
+这段时间包含块设备 I/O、
+文件系统 CPU 周期、文件系统锁、
+运行队列延迟等\&.
+它比在块设备接口层测量
+更能准确反映应用程序
+执行文件系统 I/O 时所受的延迟\&.
+.TP
+FILENAME
+缓存的内核文件名（来自 dentry->d_name.name）\&.
+.TP
+ENDTIME_us
+完成时间戳，微秒（仅 \-j）\&.
+.TP
+OFFSET_b
+文件偏移量，字节（仅 \-j）\&.
+.TP
+LATENCY_us
+I/O 的延迟（时长），以微秒计（仅 \-j）\&.
+.SH "开销"
+它给 btrfs 写入和 fsync 加上低开销的插桩，
+也给所有系统读取和打开操作加上插桩
+（这是 btrfs_file_operations 接口当前实现的结果）\&.
+特别是，来自文件系统缓存的所有读写
+在跟踪期间都会产生额外开销\&.
+这类读写可能非常频繁
+（取决于工作负载，例如 1M/秒），
+到那个程度时该工具的开销可能变得明显\&.
+使用前请先测量并量化\&.
+若这仍是问题，
+可以考虑改用只在内核中打印汇总的工具，
+例如 btrfsdist(8)\&.
+.PP
+注意，该工具的开销应低于 fileslower(8)，
+因为它只针对 btrfs 函数，
+而不是所有文件读写路径
+（后者还可能包含套接字 I/O）\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+btrfsdist(8), biosnoop(8), funccount(8), fileslower(8)
