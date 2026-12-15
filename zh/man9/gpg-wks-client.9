@@ -1,0 +1,227 @@
+.ll 140
+.TH "GPG-WKS-CLIENT" "9" "2025-02-19" "GnuPG 2.4.8" "加密与密钥工具"
+.SH "名称"
+.B gpg-wks-client
+\- Web 密钥服务的客户端
+.SH "概述"
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-supported
+.I user-id
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-check
+.I user-id
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-create
+.I fingerprint
+.I user-id
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-receive
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-read
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-mirror
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-install\-key
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-remove\-key
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-print\-wkd\-hash
+.br
+.B gpg-wks-client
+.RI [ 选项 ]
+.B \-\-print\-wkd\-url
+.SH "描述"
+\fBgpg\-wks\-client\fP 用于向 Web 密钥服务提供者发送请求。
+这通常是把一个密钥上传到 Web 密钥目录中。
+.PP
+使用 \fB\-\-supported\fP 命令，
+调用者可以测试某个站点是否支持 Web 密钥服务。
+参数是待测域名中的任意地址，
+例如 \(oq\fIfoo@example.net\fP\(cq。
+若该站点支持 Web 密钥服务，命令返回成功。
+该操作是静默的；
+若要得到诊断输出，请使用选项 \fB\-\-verbose\fP。
+该命令的另一种形式参见选项 \fB\-\-with\-colons\fP。
+.PP
+使用 \fB\-\-check\fP 命令，
+调用者可以测试给定邮件地址是否对应一把密钥。
+若存在可用密钥，命令返回成功。
+.PP
+\fB\-\-create\fP 命令用于发送发布到 Web 密钥目录的请求。
+参数是待发布密钥的指纹和用户标识。
+命令的输出是一封格式正确的邮件，包含所有标准邮件头。
+该邮件可以交给 \fBsendmail(8)\fP 或其它工具真正发送出去。
+若系统上安装了 \fBsendmail(8)\fP，
+则可用选项 \fB\-\-send\fP 直接发送所创建的请求。
+若服务提供者要求使用「mailbox-only」用户标识，
+而没有找到这样的用户标识，
+\fBgpg\-wks\-client\fP 会尝试使用另一个用户标识。
+.PP
+\fB\-\-receive\fP 与 \fB\-\-read\fP 命令
+用于处理服务提供者发来的确认邮件。
+前者要求给出加密的 MIME 消息，
+后者要求给出已解密的 MIME 消息。
+这两个命令的结果都是另一封邮件，
+其发送方式与 \fB\-\-create\fP 所创建的邮件相同。
+.PP
+命令 \fB\-\-install\-key\fP
+可手动把一把密钥安装到某个本地目录
+（参见选项 \fB\-C\fP），
+该目录结构仿照 WKD 的布局。
+参数是一个含密钥块的文件和要安装的用户标识。
+若第一个参数看起来像指纹，
+则从当前钥匙环中取出该密钥；
+要强制使用文件，
+请给第一个参数加上前缀 \(oq./\(cq。
+若未给出参数，
+则从标准输入读取参数，
+预期格式是每行一个指纹和邮箱地址，以空格分隔。
+命令 \fB\-\-remove\-key\fP
+从该目录中移除一把密钥，
+其唯一参数是用户标识。
+.PP
+命令 \fB\-\-mirror\fP 与 \fB\-\-install\-key\fP 类似，
+但它从为 Dirmngr 配置的 LDAP 服务器取得密钥。
+若未给出参数，则安装所有密钥和用户标识。
+若给出了参数，
+则把它们视为域名，用以限制要安装的密钥。
+选项 \fB\-\-blacklist\fP 可用于进一步限制要安装的密钥。
+.PP
+命令 \fB\-\-print\-wkd\-hash\fP
+打印命令行给出或从标准输入读入的用户标识
+（每行一个用户标识）
+所对应的 WKD 用户标识符和邮箱地址。
+.PP
+命令 \fB\-\-print\-wkd\-url\fP
+打印用于从 WKD 获取给定用户标识之密钥的 URL。
+这里使用的是目前更受推荐的带子域名的格式。
+.PP
+所有命令也可以不写前导的两个短横线。
+.SH "选项"
+\fBgpg\-wks\-client\fP 支持以下选项：
+.TP
+.B  \-\-send
+使用 \fBsendmail\fP 命令直接发送所创建的邮件。
+该选项要求系统中已安装该命令。
+.TP
+.B  \-\-with\-colons
+该选项目前只对 \fB\-\-supported\fP 命令有效。
+使用它时，
+命令行上的所有参数都被视为域名并逐一测试是否支持 WKD。
+输出格式为每个域名一行，
+各字段以冒号分隔。
+目前指定的字段如下
+（将来版本可能增加字段）：
+.RS
+.TP
+.B  1 - domain
+域名。虽然合法域名不要求加引号，
+但本字段规定按标准 C 语言的方式加引号。
+.TP
+.B  2 - WKD
+若取值为真，表示该域名支持 Web 密钥目录。
+.TP
+.B  3 - WKS
+若取值为真，
+表示该域名支持把密钥上传到目录的 Web 密钥服务协议。
+.TP
+.B  4 - error\-code
+其中可能含有一个 gpg 错误码，用来描述某些失败。
+可用 \(oqgpg\-error CODE\(cq 解释该错误码。
+.TP
+.B  5 - protocol\-version
+服务器所支持的最低协议版本。
+.TP
+.B  6 - auth\-submit
+服务器策略文件中的 auth-submit 标志。
+.TP
+.B  7 - mailbox\-only
+服务器策略文件中的 mailbox-only 标志。
+.RE
+.TP
+.B  \-\-output \fIfile\fP
+.TQ
+.B  \-o
+把创建的邮件写入 \fIfile\fP 而非标准输出。
+注意 \fIfile\fP 取值 \fB\-\fP 与写入标准输出等价。
+若该选项与 \fB\-\-check\fP 命令一起使用且找到了密钥，
+则该密钥会被写入指定文件。
+.TP
+.B  \-\-status\-fd \fIn\fP
+把特殊的状态字符串写入文件描述符 \fIn\fP。
+本程序只返回 SUCCESS 或 FAILURE 两种状态消息，
+当调用者采用双重 fork 的方式而不便取得进程返回码时，
+这些消息很有帮助。
+.TP
+.B  \-C \fIdir\fP
+.TQ
+.B  \-\-directory \fIdir\fP
+把 \fIdir\fP 用作命令
+\fB\-\-mirror\fP、\fB\-\-install\-key\fP 和 \fB\-\-remove\-key\fP
+的顶层目录。
+默认值为 \(oq\fIopenpgpkey\fP\(cq。
+.TP
+.B  \-\-blacklist \fIfile\fP
+该选项用于在镜像操作中排除某些邮件地址。
+\fIfile\fP 的格式为每行一个邮件地址
+（只写 addrspec，例如 \(oqpostel@isi.edu\(cq）。
+空行和以 '#' 开头的行会被忽略。
+.TP
+.B  \-\-add\-revocs
+.TQ
+.B  \-\-no\-add\-revocs
+若启用，
+则把与 WKD 中所用 addrspec 相同的吊销证书追加到该密钥上。
+较新的 gpg 版本能够导入并对已有密钥应用这些吊销证书。
+请注意，
+与 \fB\-\-mirror\fP 命令一起使用时，
+吊销证书是在本地钥匙环中查找的，而不在 LDAP 目录中查找。
+默认为 \fB\-\-add\-revocs\fP。
+.TP
+.B  \-\-verbose
+输出额外的信息。
+.TP
+.B  \-\-quiet
+关闭几乎全部信息输出。
+.TP
+.B  \-\-version
+打印程序版本并退出。
+.TP
+.B  \-\-help
+显示一份简要的帮助信息并退出。
+.P
+.SH "示例"
+要在缺少集成支持的客户端中使用这些服务，
+可以使用 mailcap 机制。
+只需把
+.RS 2
+.nf
+application/vnd.gnupg.wks; \[rs]
+  /usr/bin/gpg\-wks\-client \-v \-\-read \-\-send; \[rs]
+  needsterminal; \[rs]
+  description=WKS message
+.fi
+.RE
+放入 \(oq\fI/etc/mailcap\fP\(cq 即可。
+这假定系统上已安装 /usr/lib/sendmail。
+采用该配置后，
+任何真正的邮件程序都会为从 Web 密钥服务收到的消息运行 gpg-wks-client。
+.SH "相关命令"
+\fBgpg\-wks\-server\fP(1)
