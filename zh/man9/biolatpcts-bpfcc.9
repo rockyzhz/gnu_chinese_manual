@@ -1,0 +1,96 @@
+.ll 140
+.TH biolatpcts 9 "2020-04-17" "USER COMMANDS" "用户命令"
+.SH "名称"
+biolatpcts \- 监视块设备的 I/O 延迟分布\&.
+.SH "概述"
+.B biolatpcts [\-h] [\-i INTERVAL] [\-w which] [\-p PCT,...] [\-j] [\-v] DEV
+.SH "描述"
+
+biolatpcts 跟踪指定设备的块设备 I/O（磁盘 I/O），
+并定期计算和打印每种 I/O 类型的
+完成延迟分布百分位数\&.
+示例：
+
+ # biolatpcts /dev/nvme0n1
+ nvme0n1    p1    p5   p10   p16   p25   p50   p75   p84   p90   p95   p99  p100
+ read     95us 175us 305us 515us 895us 985us 995us 1.5ms 2.5ms 3.5ms 4.5ms  10ms
+ write     5us   5us   5us  15us  25us 135us 765us 855us 885us 895us 965us 1.5ms
+ discard   5us   5us   5us   5us 135us 145us 165us 205us 385us 875us 1.5ms 2.5ms
+ flush     5us   5us   5us   5us   5us   5us   5us   5us   5us 1.5ms 4.5ms 5.5ms
+ [...]
+
+biolatpcts 每三秒以表格形式打印一组预设的延迟百分位数\&.
+该间隔可以用 \-i 选项更改\&.
+
+延迟从发往设备算起，
+直到操作完成\&.
+起点可以用 \-w 选项更改\&.
+
+可以用 \-p 选项指定任意多个百分位数\&.
+输入的百分位数字符串会原样出现在输出中，
+以便于机器消费\&.
+
+\-j 选项启用 json 输出\&.
+每个间隔的结果打印在一行上\&.
+
+该工具通过 kprobe 跟踪 blk_account_io_done()，
+并把完成延迟分桶到每 CPU 的数组中工作\&.
+它可能需要更新以适应该函数的变化\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF、CONFIG_KPROBES 和 bcc\&.
+.SH "选项"
+\-h
+打印使用说明\&.
+.TP
+\-i INTERVAL, \-\-interval INTERVAL
+报告间隔\&.（默认：3）
+.TP
+\-w {from\-rq\-alloc,after\-rq\-alloc,on\-device}, \-\-which {from\-rq\-alloc,after\-rq\-alloc,on\-device}
+测量哪一种延迟\&.（默认：on-device）
+.TP
+\-p PCT,..., \-\-pcts PCT,...
+要计算的百分位数\&.（默认：1,5,10,16,25,50,75,84,90,95,99,100）
+.TP
+\-j, \-\-json
+以 json 输出\&.
+.TP
+\-v, \-\-verbose
+启用调试输出\&.
+.TP
+DEV
+目标块设备\&.
+/dev/DEVNAME、DEVNAME 或 MAJ:MIN\&.
+.SH "示例"
+.TP
+每秒打印 sda 的 I/O 延迟百分位数
+#
+.B biolatpcts \-i 1 sda
+.TP
+每秒以 json 格式打印 nvme0n1 的全\-9 I/O 延迟百分位数
+#
+.B biolatpcts \-p 99,99.9,99.99,99.999 \-j \-i 1 /dev/nvme0n1
+.SH "开销"
+该工具跟踪内核函数，
+并维护内核内每 CPU 的延迟分桶，
+它们被异步复制到用户空间\&.
+这种方法非常高效，
+对大多数存储 I/O 速率而言开销应当可以忽略\&.
+若你的存储设备 IOPS 极高，
+请先测试并量化开销再使用\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Tejun Heo
+.SH "相关命令"
+biolatency(8), biosnoop(8)
