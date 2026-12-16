@@ -1,0 +1,168 @@
+.ll 140
+.TH stackcount 9 "2016-01-14" "USER COMMANDS" "用户命令"
+.SH "名称"
+stackcount \- 统计函数调用及其栈跟踪。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B stackcount [\-h] [\-p PID] [\-c CPU] [\-i INTERVAL] [\-D DURATION] [\-T]
+              [\-r] [\-s] [\-P] [\-K] [\-U] [\-v] [\-d] [\-f] [\-\-debug] pattern
+.SH "描述"
+stackcount 跟踪函数，并连同其完整栈跟踪
+（内核栈与用户栈）一起做频率统计，
+在内核内汇总以提高效率。
+这样便能研究频率更高的事件。
+输出由唯一的栈跟踪及其出现次数构成。
+除内核与用户函数外，
+还支持内核跟踪点与 USDT 跟踪点。
+.PP
+pattern 是可带 '*' 通配符的字符串，
+类似文件通配（glob）。
+若想使用正则表达式，请用 \-r 选项。
+.PP
+此工具仅适用于 Linux 4.6+。
+栈跟踪通过新的 `BPF_STACK_TRACE` API 获取。
+4.6 之前的内核请见 tools/old 下的版本。
+.SH "运行要求"
+CONFIG_BPF 与 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-r
+允许搜索模式使用正则表达式。
+默认只允许 "*" 通配符。
+.TP
+\-s
+显示地址偏移。
+.TP
+\-P
+按进程分别显示栈。
+.TP
+\-K
+只显示内核栈。
+.TP
+\-U
+只显示用户栈。
+.TP
+\-T
+在间隔输出中附带时间戳。
+.TP
+\-v
+显示原始地址。
+.TP
+\-d
+在内核栈与用户栈之间打印分隔符 ("--")。
+.TP
+\-\-debug
+加载 BPF 程序时打印其源码（用于调试）。
+.TP
+\-i interval
+汇总间隔，单位为秒。
+.TP
+\-D duration
+跟踪总时长，单位为秒。
+\-f
+折叠输出格式。
+.TP
+\-p PID
+只跟踪此进程 ID（在内核内过滤）。
+.TP
+\-c CPU
+只跟踪此 CPU（在内核内过滤）。
+.TP
+.TP
+pattern
+函数名或搜索模式。可含通配符 ("*")。
+若使用 \-r 选项，可含正则表达式。
+.SH "示例"
+.TP
+统计 submit_bio() 的内核与用户栈跟踪：
+#
+.B stackcount submit_bio
+.TP
+带分隔符统计 submit_bio() 的栈：
+#
+.B stackcount \-d submit_bio
+.TP
+只统计 submit_bio() 的内核栈跟踪：
+#
+.B stackcount \-K submit_bio
+.TP
+只统计 submit_bio() 的用户栈跟踪：
+#
+.B stackcount \-U submit_bio
+.TP
+统计 ip_output() 的栈跟踪：
+#
+.B stackcount ip_output
+.TP
+显示符号偏移：
+#
+.B stackcount \-s ip_output
+.TP
+显示偏移与原始地址（详细）：
+#
+.B stackcount \-sv ip_output
+.TP
+统计匹配 tcp_send* 的内核函数的栈：
+#
+.B stackcount 'tcp_send*'
+.TP
+同上，但使用正则表达式：
+#
+.B stackcount \-r '^tcp_send.*'
+.TP
+每 5 秒输出一次，并附时间戳：
+#
+.B stackcount \-Ti 5 ip_output
+.TP
+只在 PID 185 在 CPU 上运行时统计栈：
+#
+.B stackcount \-p 185 ip_output
+.TP
+只统计 CPU 1 的栈：
+#
+.B stackcount \-c 1 put_prev_entity
+.TP
+统计 PID 185 中 malloc 动态堆分配的用户栈：
+#
+.B stackcount \-p 185 c:malloc
+.TP
+统计 PID 185 中线程创建（USDT 跟踪点）的用户栈：
+#
+.B stackcount \-p 185 u:pthread:pthread_create
+.TP
+用内核跟踪点统计上下文切换事件的栈：
+#
+.B stackcount t:sched:sched_switch
+.SH "开销"
+本工具在内核内汇总唯一的栈跟踪以提高效率，
+能跟踪比用户空间后处理方法
+更高的函数调用速率。
+栈跟踪数据仅在打印输出时
+才复制到用户空间，通常只发生一次。
+得益于新的 BPF_STACK_TRACE 表 API，
+栈遍历也在内核的优化代码路径中进行，
+应比旧版本脚本所用的 eBPF 跟踪器
+手动遍历更高效。
+据此，调用速率低于 10,000 次/秒时，
+开销可忽略不计。
+生产环境使用前请先测试。
+也可先用 funccount 摸清函数调用速率。
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行包中配套的
+_examples.txt 文件，
+内含此工具的示例用法、输出与说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 - 开发中。
+.SH "作者"
+Brendan Gregg, Sasha Goldshtein
+.SH "相关命令"
+stacksnoop(8), funccount(8)
