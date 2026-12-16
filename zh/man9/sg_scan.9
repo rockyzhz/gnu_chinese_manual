@@ -1,0 +1,95 @@
+.ll 140
+.TH SG_SCAN "9" "May 2013" "sg3_utils\-1.36" "sg3_utils 工具"
+.SH "名称"
+sg_scan \- 扫描 sg 设备（或 SCSI/ATAPI/ATA 设备）
+并打印结果
+.SH "概述"
+.B sg_scan
+[\fI\-a\fR]
+[\fI\-i\fR]
+[\fI\-n\fR]
+[\fI\-w\fR]
+[\fI\-x\fR]
+[\fIDEVICE\fR]*
+.SH "描述"
+若未给出 \fIDEVICE\fR 名称，
+sg_scan 会扫描 sg 设备，
+为当前绑定到 SCSI 设备的每个 sg 设备
+输出一行信息。
+若给出了一个或多个 \fIDEVICE\fR，
+则只扫描这些设备。
+每个设备都以 O_NONBLOCK 标志打开，
+这样扫描就不会在被其他进程持有
+O_EXCL 锁的设备上“挂起”。
+.PP
+给出的任何 \fIDEVICE\fR 名称
+预期（在某种程度上）符合
+存储体系结构模型
+（Storage Architecture Model，SAM，
+见 www.t10.org）。
+与 Linux SCSI 子系统关联的任何设备名
+（如 /dev/sda 和 /dev/st0m）都适用。
+与 ATAPI 设备关联的设备名
+（如大多数 CD/DVD 驱动器和 ATAPI 磁带机）
+也适用。
+若设备不属于以上类别，
+则尝试 ATA IDENTIFY 命令。
+.PP
+在 Linux 2.6 和 3 系列内核中，
+lsscsi 工具可能会有帮助。
+除了提供更多信息
+（通过挖掘 sysfs 伪文件系统中的数据）外，
+它执行时不需要 root 权限，
+而本工具通常需要。
+.SH "选项"
+.TP
+\fB\-a\fR
+按字母顺序扫描（即 sga、sgb、sgc）。
+注意，带字母索引的 sg 设备节点
+自 Linux 内核 2.2 系列起已被弃用。
+.TP
+\fB\-i\fR
+执行一次 SCSI INQUIRY，
+在第二行（缩进）输出结果。
+若设备是 ATA 磁盘，
+则输出 ATA IDENTIFY 命令的信息。
+.TP
+\fB\-n\fR
+按数字顺序扫描（即 sg0、sg1...）[默认]
+.TP
+\fB\-w\fR
+打开 sg 设备时使用读写标志
+（默认为只读）
+.TP
+\fB\-x\fR
+输出关于排队的额外信息
+.SH "注释"
+本工具编写时，
+Linux 尚不支持 SCSI 设备热插拔。
+它使用一种简单的算法，
+按数字或字母升序扫描 sg 设备节点，
+在连续出现 4 次错误后停止。
+.PP
+在 Linux 内核 2.6 系列中，
+本工具使用 sysfs 查找
+哪些 sg 设备节点处于活动状态，
+只检查这些节点。
+因此 sg 设备节点的编号中
+可以有很大的“空洞”
+（例如移除适配器之后），
+所有活动的 sg 设备节点仍会被列出。
+本工具假定 sg 设备节点
+采用通常的命名约定，
+搜索范围从 /dev/sg0 到 /dev/sg4095（含）。
+.SH "退出状态"
+sg_scan 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 D. Gilbert 和 F. Jansen 编写
+.SH "版权"
+Copyright \(co 1999\-2013 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B lsscsi(8)
