@@ -1,0 +1,89 @@
+.ll 140
+.TH nfsdist 9 "2017-09-08" "USER COMMANDS" "用户命令"
+.SH "名称"
+nfsdist \- 汇总 NFS 操作延迟\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B nfsdist [\-h] [\-T] [\-m] [\-p PID] [interval] [count]
+.SH "描述"
+本工具汇总常见 NFS 文件操作所花的时间（延迟）：
+读、写、打开和 getattrs，
+并以 2 的幂次直方图的形式呈现\&.
+它使用内核内的 eBPF 映射来存储直方图，
+以提高效率\&.
+.PP
+由于它通过跟踪 nfs_file_operations
+接口函数来工作，
+这些函数若有任何变化，
+它都需要随之更新\&.
+.PP
+由于这使用了 BPF，
+只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+间隔输出中不包含时间戳\&.
+.TP
+\-m
+以毫秒为单位输出\&.
+.TP
+\-p PID
+只跟踪该 PID\&.
+.SH "示例"
+.TP
+跟踪 NFS 操作时间，并在 Ctrl-C 时打印汇总：
+#
+.B nfsdist
+.TP
+只跟踪 PID 181：
+#
+.B nfsdist -p 181
+.TP
+打印 1 秒汇总，共 10 次：
+#
+.B nfsdist 1 10
+.TP
+1 秒汇总，以毫秒为单位打印
+#
+.B nfsdist \-m 1
+.SH "字段"
+.TP
+msecs
+该桶的毫秒范围\&.
+.TP
+usecs
+该桶的微秒范围\&.
+.TP
+count
+该时间范围内的操作数\&.
+.TP
+distribution
+分布的 ASCII 表示（count 列）\&.
+.SH "开销"
+这会给这些 NFS 操作添加低开销的插桩，
+包括来自文件系统缓存的读和写\&.
+这类读和写可能非常频繁
+（取决于工作负载；例如 1M/sec），
+此时该工具的开销可能变得明显\&.
+使用前请先测量和量化\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可以在 bcc 发行版中查找配套的
+_examples.txt 文件，其中包含该工具的
+示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Samuel Nair
+.SH "相关命令"
+nfsslower(8)
