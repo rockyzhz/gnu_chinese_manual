@@ -1,0 +1,267 @@
+.ll 140
+.TH SG_VERIFY "9" "December 2019" "sg3_utils\-1.45" "sg3_utils 工具"
+.SH "名称"
+sg_verify \- 对块设备发出 SCSI VERIFY 命令
+.SH "概述"
+.B sg_verify
+[\fI\-\-0\fR] [\fI\-\-16\fR] [\fI\-\-bpc=BPC\fR] [\fI\-\-count=COUNT\fR]
+[\fI\-\-dpo\fR] [\fI\-\-ff\fR] [\fI\-\-ebytchk=BCH\fR] [\fI\-\-group=GN\fR]
+[\fI\-\-help\fR] [\fI\-\-in=IF\fR] [\fI\-\-lba=LBA\fR] [\fI\-\-ndo=NDO\fR]
+[\fI\-\-quiet\fR] [\fI\-\-readonly\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] [\fI\-\-vrprotect=VRP\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送一条或多条 SCSI
+VERIFY（10 或 16）命令。这些 SCSI
+命令定义在 SBC\-2 与 SBC\-3 标准中，
+见 https://www.t10.org，
+以及 SBC\-4 草案中。
+.PP
+未给出 \fI\-\-ndo=NDO\fR 时，校验从
+\fI\-\-lba=LBA\fR 选项给出的逻辑块地址
+开始，持续 \fI\-\-count=COUNT\fR 个块。
+每条 VERIFY 命令校验的块数不超过
+\fI\-\-bpc=BPC\fR，因此必要时会发送
+多条 VERIFY 命令。介质校验操作由
+\fIDEVICE\fR 执行（例如假设每个块带有
+额外的 EEC 数据，用它核对逻辑块内容）。
+没有消息就是好消息（即若未检出校验
+错误，则不向 stderr 发送任何消息，
+Unix 退出状态为 0）。
+.PP
+给出 \fI\-\-ndo=NDO\fR 时，
+\fI\-\-bpc=BPC\fR 选项被忽略。只发出
+一条 VERIFY 命令，比较从
+\fI\-\-lba=LBA\fR 选项给出的逻辑块地址
+开始，持续 \fI\-\-count=COUNT\fR 个块。
+该 VERIFY 命令带有一个 \fINDO\fR 字节
+长的数据输出缓冲区。数据输出缓冲区的
+内容取自 \fIFN\fR 文件（若给出了
+\fI\-\-in=FN\fR）或取自 stdin。
+在数据输出缓冲区与 \fIDEVICE\fR 上的
+逻辑块之间进行比较。若比较通过，则
+不向 stderr 发送消息，Unix 退出状态
+为 0。若比较失败，则返回一个检测键
+为 MISCOMPARE 的检测缓冲区；此时
+Unix 退出状态为 14。除非给出了
+\fI\-\-quiet\fR 选项，否则会向 stderr
+发送与 MISCOMPARE 检测缓冲区相关的
+消息。
+.PP
+在 SBC\-3 修订版 34 中，所有 SCSI
+VERIFY 命令中的 BYTCHK 字段由一位
+扩展为两位。这要求对本工具的选项做
+一些改动，见下面的「选项变更」一节。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+选项按长选项名的字母顺序排列。
+.TP
+\fB\-0\fR, \fB\-\-0\fR
+把一个 \fINDO\fR 字节长、填满零的
+缓冲区作为 VERIFY 命令的数据输出部分
+发送。因此不读取 stdin，若给出了
+\fI\-\-in=IF\fR 则产生错误。当 \fIBCH\fR
+为 3 时可用来检查 \fIDEVICE\fR
+（如一块磁盘）的部分或全部是否为
+零填充块。
+.TP
+\fB\-S\fR, \fB\-\-16\fR
+使用 VERIFY(16) 命令（默认是
+VERIFY(10)）。即使没有这个选项，
+使用过大的 \fI\-\-lba=LBA\fR 也会使
+本工具发出 VERIFY(16) 命令。
+.TP
+\fB\-b\fR, \fB\-\-bpc\fR=\fIBPC\fR
+若给出了 \fI\-\-ndo=NDO\fR，此选项
+被忽略。否则 \fIBPC\fR 指定单条 SCSI
+VERIFY 命令最多校验的块数。默认值
+是 128 个块，对于块大小为 512 字节
+的磁盘相当于 64 KB。若 \fIBPC\fR 小于
+\fICOUNT\fR，则向 \fIDEVICE\fR 发送
+多条 SCSI VERIFY 命令。对于默认的
+VERIFY(10)，\fIBPC\fR 不能超过 0xffff
+（65,535）；对于 VERIFY(16)，
+\fIBPC\fR 不能超过 0x7fffffff
+（2,147,483,647）。对于较新的块设备
+（磁盘），此值可能受块限制 VPD 页中
+最大传输长度字段的约束。
+.TP
+\fB\-c\fR, \fB\-\-count\fR=\fICOUNT\fR
+其中 \fICOUNT\fR 指定要校验的块数。
+默认值是 1。若 \fICOUNT\fR 大于
+\fIBPC\fR（或其默认值 128），且未给出
+\fINDO\fR、或其为 0、或更小，则向
+设备发送多条 SCSI VERIFY 命令。否则
+\fICOUNT\fR 成为所发 SCSI VERIFY
+命令的校验长度字段内容。
+.B sg_readcap
+工具可用来查明块设备（如一块磁盘）
+最多有多少个块。
+.TP
+\fB\-d\fR, \fB\-\-dpo\fR
+禁用换出（disable page out）把设备
+缓存中已读块的缓存保留优先级降为
+最低。这意味着其他命令读到的块更
+可能留在设备缓存中。
+.TP
+\fB\-E\fR, \fB\-\-ebytchk\fR=\fIBCH\fR
+把 BYTCHK 字段设为 \fIBCH\fR，覆盖
+\fI\-\-ndo=NDO\fR 选项设定的值（1）。
+\fIBCH\fR 接受 1、2 或 3，不过
+sbc3r34 保留了值 2。若给出此选项，
+也必须给出 \fI\-\-ndo=NDO\fR。若
+\fIBCH\fR 为 3，则 \fINDO\fR 应为一个
+逻辑块的大小（若 \fIVRP\fR 大于 0，
+再加上部分或全部保护信息的大小）。
+.TP
+\fB\-f\fR, \fB\-\-ff\fR
+把一个 \fINDO\fR 字节长、填满 0xff
+字节的缓冲区作为 VERIFY 命令的数据
+输出部分发送。因此不读取 stdin，若
+给出了 \fI\-\-in=IF\fR 则产生错误。
+当 \fIBCH\fR 为 3 时可用来检查
+\fIDEVICE\fR（如一块磁盘）的部分或
+全部是否为 0xff 字节填充块。
+.TP
+\fB\-g\fR, \fB\-\-group\fR=\fIGN\fR
+其中 \fIGN\fR 成为 SCSI VERIFY(16)
+命令中组号字段的内容。可为 0 到 63
+（含）。\fIGN\fR 的默认值是 0。注意，
+此选项对 SCSI VERIFY(10) 命令被忽略。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息后退出。
+.TP
+\fB\-i\fR, \fB\-\-in\fR=\fIIF\fR
+其中 \fIIF\fR 是文件的名字，将从中
+读取 \fINDO\fR 个字节并放入数据输出
+缓冲区。这只在给出了
+\fI\-\-ndo=NDO\fR 选项时进行。若未给出
+此选项，则读取 stdin。若 \fIIF\fR 是
+"\-"，也使用 stdin。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+其中 \fILBA\fR 指定校验操作起始的
+第一个块的逻辑块地址。\fILBA\fR 假定
+为十进制，除非以 '0x' 为前缀或以
+'h' 为后缀（见下文）。默认值是 0
+（即设备起始处）。
+.TP
+\fB\-n\fR, \fB\-\-ndo\fR=\fINDO\fR
+\fINDO\fR 是从 \fIFN\fR 文件（若给出了
+\fI\-\-in=FN\fR）或从 stdin 取得的
+字节数。这些字节被放入与 SCSI
+VERIFY 命令相关的数据输出缓冲区，
+\fINDO\fR 被放入 cdb 的校验长度字段。
+\fINDO\fR 的默认值是 0，最大值取决于
+操作系统。若未给出
+\fI\-\-ebytchk=BCH\fR 选项，则 cdb 中的
+BYTCHK 字段设为 1。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+抑制与 MISCOMPARE 检测键相关的、
+原本会发送到 stderr 的检测缓冲区
+消息。退出状态仍设为 14，即表示
+MISCOMPARE 的检测键值。
+.TP
+\fB\-r\fR, \fB\-\-readonly\fR
+以只读方式打开 DEVICE，而不是默认的
+读写方式。Linux sg 驱动对 SCSI
+VERIFY 命令需要读写访问，但其他访问
+方法可能要求只读访问。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.TP
+\fB\-P\fR, \fB\-\-vrprotect\fR=\fIVRP\fR
+其中 \fIVRP\fR 是 VERIFY 命令 cdb 中
+vrprotect 字段的值。必须是 0 到 7
+（含）之间的值。默认值是零。
+.SH "BYTCHK"
+BYTCHK 是 VERIFY(10) 与 VERIFY(16)
+命令中一个字段的名字（两位宽）。当
+设为 1 或 3 时（sbc3r34 保留值 2），
+表示随 SCSI VERIFY 命令将发送一个
+数据输出缓冲区供设备（磁盘）检查。
+使用 \fI\-\-ndo=NDO\fR 选项把 BYTCHK
+字段设为 1，\fINDO\fR 是放入数据输出
+缓冲区的字节数。这些字节取自 stdin
+或 \fIIF\fR（来自 \fI\-\-in=FN\fR
+选项）。\fI\-\-ebytchk=BCH\fR 选项可
+用来用 \fIBCH\fR 覆盖 BYTCHK 字段值 1。
+.PP
+\fINDO\fR 的计算留给用户。其值取决于
+逻辑块大小（可用 sg_readcap 工具查明）、
+\fICOUNT\fR 与 \fIVRP\fR 的值。若
+\fIVRP\fR 大于 0，则每个逻辑块将包含
+额外的（至少）8 字节保护信息。
+.PP
+当 BYTCHK 字段为 0 时，设备（磁盘）
+执行的校验过程由厂商决定。通常是
+把磁盘上的每个块与其纠错码（ECC）
+核对，ECC 也是保存在磁盘上的额外
+数据。
+.PP
+许多操作系统对数据输出（和数据输入）
+缓冲区的最大大小设有限制。对于
+Linux，曾经一度限制在不到 1 MB，
+后来有所提高。
+.SH "选项变更"
+本工具的早期版本有一个
+\fI\-\-bytchk=NDO\fR 选项，它设定
+BYTCHK 位，并把 cdb 校验长度字段
+设为 \fINDO\fR。该选项的短形式是
+\fI\-B NDO\fR。为向后兼容，该选项
+仍然存在，但不再记录。取而代之的是
+\fI\-\-ndo=NDO\fR，其短形式是
+\fI\-n NDO\fR。\fI\-\-ndo=NDO\fR 把
+BYTCHK 字段设为 1，除非被
+\fI\-\-ebytchk=BCH\fR 覆盖。
+.SH "注释"
+各种数值参数（如 \fILBA\fR）可带乘数
+后缀，或以十六进制给出。见
+sg3_utils(8) man 页中的
+"NUMERIC ARGUMENTS" 一节。
+.PP
+在块被判定为缺陷之前尝试的纠错量
+与重试次数，部分由 Verify Error
+Recovery 模式页控制。SBC\-3 草案
+（修订版 29 第 6.4.9 节，关于 Verify
+Error Recovery 模式页）中的一条注释
+建议，要使检查次数最少（从而使校验
+检查最「灵敏」），在该模式页中做如下
+设置：把 EER 位设为 0、PER 位设为 1、
+DTE 位设为 1、DCR 位设为 1、校验重试
+次数设为 0、校验恢复时间限制设为 0。
+模式页可用
+.B sdparm
+工具修改。
+.PP
+SSC\-2 标准及以后版本中定义的 SCSI
+VERIFY(6) 命令（即用于磁带驱动器
+系统的）本工具不支持。
+.SH "退出状态"
+sg_verify 成功时退出状态为 0。当
+\fIBCH\fR 不为 0 时进行比较，若比较
+失败则退出状态为 14，正好是
+MISCOMPARE 的检测键值。其他情况见
+sg3_utils(8) man 页中的 EXIT STATUS
+一节。
+.PP
+本工具的早期版本在发生 MISCOMPARE
+时把退出状态设为 98。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com>
+报告缺陷。
+.SH "版权"
+Copyright \(co 2004\-2019 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sdparm(sdparm), sg_modes(sg3_utils), sg_readcap(sg3_utils),
+.B sg_inq(sg3_utils)
