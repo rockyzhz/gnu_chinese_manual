@@ -1,0 +1,129 @@
+.ll 140
+.TH tcpretrans 9 "2016-02-14" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcpretrans \- 跟踪或统计 TCP 重传和 TLP。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B tcpretrans [\-h] [\-s] [\-l] [\-c] [\-4 | \-6]
+.SH "描述"
+本工具跟踪 TCP 重传，
+显示地址、端口和 TCP 状态信息，
+有时还显示 PID
+（尽管通常不会，
+因为重传通常是内核在超时时发送的）\&.
+为使开销极低，
+仅跟踪 TCP 重传函数。
+它并不跟踪每一个数据包
+（不像 tcpdump(8) 或抓包工具那样）\&.
+可选地，它可以按用户发出信号的间隔
+统计重传次数，
+以发现流所经过的可能丢包的网络路径。
+
+本工具动态跟踪内核的
+tcp_retransmit_skb() 和
+tcp_send_loss_probe() 函数，
+当内核对这些函数作出修改时，
+本工具也需要相应更新。
+
+由于使用了 BPF，
+只有 root 用户才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-s
+显示 TCP 序列号\&.
+.TP
+\-l
+包括尾部丢包探测（TLP）尝试
+（在某些情况下，
+内核可能不会完成 TLP 的发送）\&.
+.TP
+\-c
+按流统计发生的重传\&.
+.TP
+\-4
+仅跟踪 IPv4 协议族\&.
+.TP
+\-6
+仅跟踪 IPv6 协议族\&.
+.SH "示例"
+.TP
+跟踪 TCP 重传：
+#
+.B tcpretrans
+.TP
+跟踪 TCP 重传和 TLP 尝试：
+#
+.B tcpretrans \-l
+.TP
+仅跟踪 IPv4 协议族：
+#
+.B tcpretrans \-4
+.TP
+仅跟踪 IPv6 协议族：
+#
+.B tcpretrans \-6
+.SH "字段"
+.TP
+TIME
+重传发生的时间\&.
+.TP
+PID
+当时在 CPU 上运行的进程 ID\&.
+这比听起来用处小，
+因为对于基于定时器的重传，
+它通常是 0，即内核\&.
+.TP
+IP
+IP 地址族（4 或 6）\&.
+.TP
+LADDR
+本地 IP 地址\&.
+.TP
+LPORT
+本地端口\&.
+.TP
+T>
+事件类型：R> 表示重传，
+L> 表示尾部丢包探测\&.
+.TP
+RADDR
+远端 IP 地址\&.
+.TP
+RPORT
+远端端口\&.
+.TP
+STATE
+TCP 会话状态\&.
+.TP
+SEQ
+TCP 序列号\&.
+.TP
+RETRANSMITS
+自启动以来累计发生的重传次数\&.
+.SH "开销"
+应当可以忽略不计：
+TCP 重传事件应当很少（<1000/s），
+而本工具为每个事件增加的开销很低，
+因此总代价可忽略\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可查看 bcc 发行包中配套的
+_examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+tcpconnect(8), tcpaccept(8)
