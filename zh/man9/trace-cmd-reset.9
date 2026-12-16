@@ -1,0 +1,320 @@
+.ll 140
+.TH "TRACE\-CMD\-RESET" "9" "01/22/2026" "libtracefs" "libtracefs 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+trace-cmd-reset \- 关闭全部 Ftrace 跟踪，
+恢复系统完整性能
+.SH "概述"
+.sp
+\fBtrace\-cmd reset\fR [\fIOPTIONS\fR]
+.SH "描述"
+.sp
+trace\-cmd(1) 的 reset 命令关闭
+Ftrace 的全部跟踪\&。
+这将使系统性能恢复到
+启用跟踪之前的水平\&。
+之所以需要这样做，是因为
+\fItrace\-cmd\-record(1)\fR、
+\fItrace\-cmd\-stop(1)\fR 和
+\fItrace\-cmd\-extract(1)\fR
+即使在数据已从缓冲区取出之后，
+也不会禁用跟踪器\&。
+其理由是，用户可能想通过
+Ftrace 伪文件系统
+手动启用跟踪器，
+或检查 Ftrace 的其他部分，
+以了解 trace\-cmd 做了什么\&。
+执行 reset 命令之后，
+环形缓冲区中的数据
+以及所用的选项都会丢失\&。
+.SH "选项"
+.sp
+请注意，命令行上
+指定选项的顺序很重要\&。
+参见“示例”\&。
+.PP
+\fB\-b\fR \fIbuffer_size\fR
+.RS 4
+内核启动时，Ftrace 环形缓冲区
+大小最小（每 CPU 3 页）\&。
+首次使用跟踪器时，
+环形缓冲区大小会扩展到
+所设置的值
+（默认每 CPU 1\&.4 Megs）\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果不再进行跟踪，
+此选项可缩小环形缓冲区，
+以释放可用内存\&。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd reset \-b 1
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+受影响的缓冲区实例是
+最近一个在先的 *\-B*、*\-t*
+或 *\-a* 选项所指定的
+一个（或多个）实例：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+用在 *\-B* 之后时，
+调整命令行上其前面的
+那个缓冲区实例的大小\&。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+用在 *\-a* 之后时，
+调整除顶层实例外的
+全部缓冲区实例的大小\&。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+用在 *\-t* 之后，
+或在任何 *\-B* 或 *\-a* 之前时，
+调整顶层实例的大小\&。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-B\fR \fIbuffer\-name\fR
+.RS 4
+如果内核支持多个缓冲区，
+这将只重置
+给定缓冲区的跟踪\&。
+它不影响任何其他缓冲区\&。
+此选项可多次使用，
+以指定不同的缓冲区\&。
+给出此选项时，
+顶层缓冲区不会被重置
+（除非同时给出
+\fB\-t\fR
+选项）\&。
+.RE
+.PP
+\fB\-a\fR
+.RS 4
+重置全部现有
+缓冲区实例的跟踪\&。
+使用此选项时，
+顶层实例不会被重置，
+除非给出
+\fB\-t\fR
+\&。
+.RE
+.PP
+\fB\-d\fR
+.RS 4
+此选项删除最近一个在先的
+\fB\-B\fR
+或
+\fB\-a\fR
+选项所指定的实例缓冲区\&。
+由于顶层实例缓冲区
+不能删除，
+在命令行上紧跟
+\fB\-t\fR
+之后使用此选项，
+或在任何
+\fB\-B\fR
+或
+\fB\-a\fR
+选项之前使用此选项，
+都是无效的\&。
+.RE
+.PP
+\fB\-t\fR
+.RS 4
+重置顶层实例缓冲区\&。
+没有
+\fB\-B\fR
+或
+\fB\-a\fR
+选项时，这与默认行为相同\&。
+但如果使用了
+\fB\-B\fR
+或
+\fB\-a\fR
+，而顶层实例缓冲区
+也应被重置，
+则必须使用此选项\&。
+.RE
+.PP
+\fB\-k\fR \fIdynevent\-name\fR
+.RS 4
+此选项允许在重置期间
+保留指定的动态事件\&。
+有效参数为
+\fBkprobe\fR、
+\fBkretprobe\fR、
+\fBuprobe\fR、
+\fBuretprobe\fR、
+\fBeprobe\fR、
+\fBsynth\fR
+和
+\fBall\fR
+（表示保留全部动态事件）\&。
+此选项可多次使用，
+以指定不同的动态事件类型\&。
+.RE
+.SH "示例"
+.sp
+重置 instance\-one 的跟踪，
+并将其每 CPU 缓冲区大小
+设为 4096kb\&。
+同时删除 instance\-two\&。
+顶层实例和任何其他实例
+不受影响：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd reset \-B instance\-one \-b 4096 \-B instance\-two \-d
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+删除全部实例缓冲区\&。
+顶层实例不受影响：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd reset \-a \-d
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+删除全部实例缓冲区，
+并同时重置顶层实例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd reset \-t \-a \-d
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+无效\&。
+此命令意味着
+试图删除顶层实例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd reset \-a \-t \-d
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+重置顶层实例，
+并将其每 CPU 缓冲区大小
+设为 1024kb\&。
+如果存在任何实例缓冲区，
+它们不受影响：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd reset \-b 1024
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+防止 \fBkprobes\fR 和
+\fBkretprobes\fR
+在重置期间被销毁：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd reset \-k kprobe \-k kretprobe
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.sp
+trace\-cmd(1), trace\-cmd\-record(1), trace\-cmd\-report(1), trace\-cmd\-start(1), trace\-cmd\-stop(1), trace\-cmd\-extract(1), trace\-cmd\-split(1), trace\-cmd\-list(1), trace\-cmd\-listen(1)
+.SH "作者"
+.sp
+由 Steven Rostedt 撰写，<\m[blue]\fBrostedt@goodmis\&.org\fR\m[]\&\s-2\u[1]\d\s+2>
+.SH "资源"
+.sp
+\m[blue]\fBhttps://git\&.kernel\&.org/pub/scm/utils/trace\-cmd/trace\-cmd\&.git/\fR\m[]
+.SH "版权"
+.sp
+Copyright (C) 2010 Red Hat, Inc\&. Free use of this software is granted under the terms of the GNU Public License (GPL)\&.
+.SH "注释"
+.IP " 1." 4
+rostedt@goodmis.org
+.RS 4
+\%mailto:rostedt@goodmis.org
+.RE
