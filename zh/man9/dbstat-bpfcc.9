@@ -1,0 +1,77 @@
+.ll 140
+.TH dbstat 9 "2017-02-15" "USER COMMANDS" "用户命令"
+.SH "名称"
+dbstat \- 收集 MySQL/PostgreSQL 查询延迟的直方图\&.
+.SH "概述"
+.B dbstat [\-v] [\-p PID [PID ...]] [\-m THRESHOLD] [\-u] [\-i INTERVAL] {mysql,postgres}
+.SH "描述"
+该工具跟踪 MySQL 或 PostgreSQL 服务器处理的查询，
+并收集查询延迟的直方图\&.
+直方图在收集结束时打印，
+或者按指定的间隔打印\&.
+它使用用户静态定义跟踪（USDT）探针，
+这是为支持 DTrace 而加入 MySQL 和 PostgreSQL 的一项功能，
+但在某些安装上可能并未启用\&.
+参见运行要求\&.
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF、bcc，
+以及支持 USDT 探针的 MySQL 服务器（配置构建时用 \-DENABLE_DTRACE=1）
+或支持 USDT 探针的 PostgreSQL 服务器（配置构建时用 \-\-enable-dtrace）\&.
+.SH "选项"
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+跟踪该 PID\&.
+如果没有指定 PID，
+该工具会尝试自动探测系统上正在运行的 MySQL 或 PostgreSQL 进程\&.
+.TP
+\-m THRESHOLD
+要跟踪的最小查询延迟（耗时），
+以毫秒计\&.
+默认为跟踪所有查询\&.
+.TP
+\-u
+以微秒显示查询延迟（默认是毫秒）\&.
+.TP
+\-i INTERVAL
+按这个间隔打印汇总（直方图），以秒计\&.
+.TP
+{mysql,postgres}
+要跟踪的数据库引擎\&.
+.SH "示例"
+.TP
+显示 MySQL 查询延迟的直方图：
+#
+.B dbstat mysql
+.TP
+显示进程 408 中慢于 10ms 的 PostgreSQL 查询延迟直方图：
+#
+.B dbstat postgres -p 408 -m 10
+.TP
+按 3 秒间隔显示 PostgreSQL 查询延迟的直方图：
+#
+.B dbstat postgres -i 3
+.SH "开销"
+它为查询添加低开销的插桩，
+只有在查询超过阈值时才把输出数据从内核送到用户态\&.
+如果服务器的查询速率低于 1,000/秒，
+预计开销可以忽略不计\&.
+如果查询速率更高，
+请先测试以评估开销\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Sasha Goldshtein
+.SH "相关命令"
+dbslower(8)
