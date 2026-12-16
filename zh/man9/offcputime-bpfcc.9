@@ -1,0 +1,154 @@
+.ll 140
+.TH offcputime 9 "2016-01-14" "USER COMMANDS" "用户命令"
+.SH "名称"
+offcputime \- 按内核栈跟踪汇总
+off-CPU 时间\&. 使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B offcputime [\-h] [\-p PID | \-t TID | \-u | \-k] [\-U | \-K] [\-d] [\-f] [\-\-stack\-storage\-size STACK_STORAGE_SIZE] [\-m MIN_BLOCK_TIME] [\-M MAX_BLOCK_TIME] [\-\-state STATE] [duration]
+.SH "描述"
+本程序显示被阻塞、处于
+\&"off-CPU" 状态的栈跟踪和任务名，
+以及它们未运行的总时长：
+即它们的 \&"off-CPU 时间"\&.
+它的原理是跟踪线程何时阻塞、
+何时返回 CPU，
+测量它们处于 off-CPU 的时间，
+以及阻塞时的栈跟踪和任务名\&.
+这些数据在内核中用 eBPF map 汇总，
+按唯一的栈跟踪和任务名
+对 off-CPU 时间求和\&.
+.PP
+输出的汇总有助于找出
+线程阻塞的原因，
+并量化它们处于 off-CPU 的时间\&.
+它涵盖各种阻塞活动：
+磁盘 I/O、网络 I/O、锁、缺页、
+非自愿上下文切换等\&.
+.PP
+这与 CPU 剖析（例如 CPU 火焰图）
+互为补充，后者显示在 CPU 上
+花费的时间\&. 本工具显示
+off-CPU 的时间，其输出，
+尤其是 \-f 格式，
+可用于生成
+\&"off-CPU 时间火焰图"\&.
+.PP
+参见 http://www.brendangregg.com/FlameGraphs/offcpuflamegraphs.html
+.PP
+本工具仅适用于 Linux 4.6+\&.
+它使用新的 `BPF_STACK_TRACE` 表
+API 来生成内核内的栈跟踪\&.
+对于 4.6 之前的内核，
+请参阅 tools/old 下的版本\&.
+.PP
+注意：本工具仅跟踪在跟踪期间
+开始并结束的 off-CPU 时间\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+仅跟踪此进程 ID（在内核中过滤）\&.
+.TP
+\-t TID
+仅跟踪此线程 ID（在内核中过滤）\&.
+.TP
+\-u
+仅跟踪用户线程（不含内核线程）\&.
+.TP
+\-k
+仅跟踪内核线程（不含用户线程）\&.
+.TP
+\-U
+仅显示用户空间的栈
+（不含内核空间栈）\&.
+.TP
+\-K
+仅显示内核空间的栈
+（不含用户空间栈）\&.
+.TP
+\-d
+在内核/用户栈之间插入分隔符\&.
+.TP
+\-f
+以折叠栈格式打印输出\&.
+.TP
+\-\-stack\-storage\-size STACK_STORAGE_SIZE
+更改可存储和显示的
+唯一栈跟踪数量\&.
+.TP
+\-m MIN_BLOCK_TIME
+存储跟踪的最小时间，
+单位为微秒（默认为 1）
+.TP
+\-M MAX_BLOCK_TIME
+存储跟踪的最大时间，
+单位为微秒（默认为 U64_MAX）
+.TP
+\-\-state
+按此线程状态位掩码过滤
+（例如，2 == TASK_UNINTERRUPTIBLE）\&.
+状态定义见 include/linux/sched.h\&.
+.TP
+duration
+跟踪持续时间，单位为秒\&.
+.SH "示例"
+.TP
+跟踪所有线程阻塞事件，
+并按内核栈跟踪和
+off-CPU 总时间汇总（在内核中）：
+#
+.B offcputime
+.TP
+仅跟踪 5 秒：
+#
+.B offcputime 5
+.TP
+跟踪 5 秒，并以折叠栈格式
+输出（适用于火焰图）：
+#
+.B offcputime -f 5
+.TP
+仅跟踪 PID 185：
+#
+.B offcputime -p 185
+.SH "开销"
+本工具在内核中汇总唯一的
+栈跟踪以提高效率，
+使其能比在用户空间
+后处理的方法跟踪
+更高频率的事件\&.
+栈跟踪和时间数据仅在
+打印输出时复制到用户空间一次\&.
+尽管这些技术大大降低了开销，
+调度器事件仍是高频事件，
+可超过每秒 100 万次，
+因此仍应谨慎使用\&.
+在生产环境使用前请先测试\&.
+.PP
+如果开销仍成问题，
+请查看代码中的
+MINBLOCK_US 可调参数\&.
+如果目标是追查较长的阻塞事件，
+可增大该值以过滤较短的
+阻塞事件，进一步降低开销\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行包中查找
+配套的 _examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+stackcount(8)
