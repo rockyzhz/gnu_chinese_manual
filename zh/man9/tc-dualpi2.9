@@ -1,0 +1,364 @@
+.ll 140
+.TH DUALPI2 "9" "29 Oct 2024" "iproute2" "系统管理命令"
+.SH "名称"
+tc-dualpi2 \- 双队列比例积分控制器 AQM（平方改进版）
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.BR tc " " qdisc " ... " dualpi2
+.br
+.RB "[ " limit
+.IR PACKETS " ]"
+.br
+.RB "[ " memlimit
+.IR BYTES " ]"
+.br
+.RB "[ " coupling_factor
+.IR NUMBER " ]"
+.br
+.RB "[ " step_thresh
+.IR TIME | PACKETS " ]"
+.br
+.RB "[ " min_qlen_step
+.IR PACKETS " ]"
+.br
+.RB "[ " drop_on_overload " | " overflow " ]"
+.br
+.RB "[ " drop_enqueue " | " drop_dequeue " ]"
+.br
+.RB "[ " l4s_ect " | " any_ect " ]"
+.br
+.RB "[ " classic_protection
+.IR PERCENTAGE " ] "
+.br
+.RB "[ " max_rtt
+.IR TIME
+.RB " [ " typical_rtt
+.IR TIME " ]] "
+.br
+.RB "[ " target
+.IR TIME " ]"
+.br
+.RB "[ " tupdate
+.IR TIME " ]"
+.br
+.RB "[ " alpha
+.IR float " ]"
+.br
+.RB "[ " beta
+.IR float " ] "
+.br
+.RB "[ " split_gso " | " no_split_gso " ]"
+.SH "描述"
+DUALPI2 AQM 是 DUALQ 耦合 AQM 与 PI2 基础 AQM 的组合。
+PI2 AQM（细节见下文引用的论文）
+既是对 PIE AQM 的扩展，也是对它的简化。
+PI2 使得 PIE 的许多启发式规则不再必要，
+同时仍能控制 TCP-Prague 这类可扩展的拥塞控制。
+使用 PI2 时，Reno/Cubic 可以与 Prague 并行使用，
+从而保持窗口公平性。
+DUALQ 在低延迟的 Prague 流
+与需要更大队列的 Reno/Cubic 流之间提供延迟隔离。
+主要设计目标是：
+.PP
+.TP
+\(bu
+L4S —— 低损耗、低延迟、可扩展的拥塞控制支持
+.TP
+\(bu
+DualQ 选项可将 L4S 流量分离到低延迟队列（L-queue），
+而不损害因拥塞耦合被调度到传统队列（C-queue）
+中的其余流量
+.TP
+\(bu
+可配置的过载策略
+.TP
+\(bu
+利用驻留时间可靠地估计队列延迟
+.TP
+\(bu
+实现简单
+.TP
+\(bu
+保证稳定性与快速响应
+.PP
+.ad l
+DualPI2 的详细 PI2 参数（alpha、beta 和 tupdate）
+很难调对，如果只是随手尝试或猜测，通常会得到糟糕的结果。
+这些参数需要在明确的典型目标下
+计算成一组彼此协调的取值。
+DualPI2 提供了一组默认参数，
+适用于通用 Internet 场景：最大 RTT 约为 100ms，
+典型 RTT 约为 15ms。
+如果你的部署偏离了上述目标
+（例如在数据中心中），
+强烈建议使用
+.I "" max_rtt
+和
+.I "" typical_rtt
+（或 target）辅助参数。
+这些辅助参数用于针对上述目标
+给出理论上最优的 PI2 参数（alpha、beta 和 tupdate），
+并可作为进一步微调、实验和测试的基础。
+.ad b
+.SH "算法"
+DUALPI2 的设计目标是：为 L4S 流量提供低损耗和低延迟，
+同时不损害传统流量。
+每个更新间隔内，系统会根据队列延迟
+计算出一个新的内部基础概率。
+该基础概率的更新量取决于
+当前队列延迟与
+.I "" target
+延迟之间的差值，
+以及与上一个
+.I "" tupdate
+间隔期间的排队延迟相比队列的增长情况。
+积分增益因子
+.RB "" alpha
+用于以足够缓慢的速度
+把持续存在的队列误差修正到用户指定的目标延迟，
+而比例增益因子
+.RB "" beta
+用于快速补偿队列的变化（增长或收缩）。
+.PP
+更新后的基础概率用作决策是否标记与丢弃数据包的输入。
+DUALPI2 相应地为两个队列中的每一个
+对计算出的概率进行缩放。
+对 L-queue，概率乘以
+.RB "" coupling_factor
+；
+对 C-queue，则取其平方，
+以补偿 Reno/Cubic 的平方根速率方程。
+ECT 标识符（
+.RB "" l4s_ect | any_ect
+）用于把流量分类到相应的队列。
+.PP
+如果 DUALPI2 AQM 检测到过载
+（即收到过多不响应的流量），
+它可以仅使用
+.RB "" drop
+来发出拥塞信号，而不考虑 ECN 字段；
+也可以改为限制丢弃概率，
+让队列继续增长并最终
+.RB "" overflow
+（类似 tail-drop）。
+.PP
+更多细节见下文引用的 RFC。
+.SH "选项"
+.TP
+.BI limit " PACKETS"
+限制可入队的数据包数量。
+达到该限制后，传入的数据包将被丢弃。
+此限制对 L-queue 和 C-queue 通用。
+默认为
+.I 10000
+个数据包，这相当于在 1Gbps 链路上约 125ms 的延迟。
+.TP
+.BI memlimit " BYTES"
+限制可使用的内存总量。
+达到该上限后，传入的数据包将被丢弃。
+此 memlimit 对 L-queue 和 C-queue 通用。
+默认为
+.I 10000 * interface MTU bytes.
+.TP
+.BI coupling_factor " NUMBER"
+设置传统队列与 L4S 之间的耦合速率因子。
+默认为
+.I 2
+.TP
+.BI l4s_ect | any_ect
+配置 ECT 分类器。
+ECT 码点与之匹配的报文将被送入 L-queue，
+在那里获得可扩展的标记。
+默认为
+.I l4s_ect
+，即 L4S 标识符 ECT(1)。
+将其设为
+.I any_ect
+会使所有 ECN 字段非零的报文都被送入 L-queue。
+这使它能够向后兼容
+DCTCP 等机制。
+请注意，DCTCP 只应用于数据中心内部流量，
+且要求 RTT 很低、AQM 延迟目标大于这些 RTT，
+并与 Internet 流量隔离
+（即使采用符合 Prague 规范的 CC 也是如此），
+因为 DCTCP 并不支持 Prague 的全部要求，
+而这些要求对于保证拥塞控制在 Internet 的 RTT 范围内良好工作至关重要。
+.TP
+.BI step_thresh " TIME | PACKETS"
+设置 L-queue 的步进阈值。
+驻留时间超过该阈值的报文
+将始终被标记。
+该值可以用时间单位
+（即 us、ms、s）指定，
+也可以用数据包数
+（p、pkt、packet(s)）指定。
+不带单位的值视为时间（us）。
+如果按数据包定义步进，
+请务必在入口接口上禁用 GRO。
+默认为
+.I 1ms
+.TP
+.BI min_qlen_step " PACKETS"
+当 L-queue 的队列长度超过该值时，
+传入并入队到 L-queue 的报文
+可以应用步进阈值。
+默认为
+.I 0
+个数据包。
+这意味着每个入队到 L-queue 且驻留时间
+超过步进阈值的报文都会被标记。
+.TP
+.B drop_on_overload | overflow
+控制过载策略。
+.I drop_on_overload
+在过载时于两个队列中同时丢弃，
+以保持 L-queue 中的延迟。
+.I overflow
+则牺牲延迟来避免丢包，
+最终在达到
+.I limit
+时表现为 taildrop 行为。
+默认为
+.I drop_on_overload
+.TP
+.B drop_enqueue | drop_dequeue
+决定报文是基于 PI 被丢弃还是被标记。
+基于
+.I step_thresh
+的 L4S 标记始终在出队时进行。
+默认为
+.I drop_dequeue
+.TP
+.BI classic_protection " PERCENTAGE"
+保护 C-queue，使其不受 L-queue 中不响应流量的影响。
+这将 C-queue 中的最大调度延迟
+限制为 L-queue 中延迟的
+.I (100 - PERCENTAGE)
+倍。
+默认为
+.I 10
+.TP
+.BI typical_rtt " TIME"
+.TP
+.BI max_rtt " TIME"
+指定将由 DUALPI2 控制的流量的最大往返时间（RTT）
+和/或典型 RTT。
+这些值使用时间单位（即 us、ms、s）指定。
+不带单位的值视为 us。
+如果
+.I max_rtt
+或
+.I typical_rtt
+中有一个未指定，
+则缺失的值按以下关系计算：
+.I max_rtt = typical_rtt * 6.
+如果给出了其中任一参数，
+它将用于根据下文引用的 IETF RFC 附录 A.1
+中的关系自动计算
+.I alpha, beta, target, and tupdate,
+的合适取值，
+以实现稳定的控制。
+因此，这些推导出的取值
+将覆盖用户最终自行提供的取值。
+该 qdisc 的默认工作范围使用
+.I max_rtt = 100ms
+和
+.I typical_rtt = 15ms
+，适合控制 Internet 流量。
+.TP
+.BI target " TIME"
+设置预期的队列延迟。
+默认为
+.I 15
+ms。
+不带单位的值视为 us。
+.TP
+.BI tupdate " TIME"
+设置系统计算丢弃概率的频率。
+默认为
+.I 16
+ms。
+不带单位的值视为微秒。
+该值应小于所支持最大 RTT 的三分之一。
+.TP
+.BI alpha " float"
+.TP
+.BI beta " float"
+设置 PI 控制器的积分增益因子 alpha 与比例增益因子 beta，
+单位为 Hz。
+它们可以基于控制理论计算得出。
+默认值为
+.I 0.16
+和
+.I 3.2
+Hz，
+在 tupdate 为 16ms 时，
+可为 RTT 不超过 100ms 提供稳定控制。
+请注意，与 PIE 不同，
+这些是真正未经缩放的增益因子。
+如果未提供，
+则会在提供其中之一或两者时
+根据
+.I typical_rtt and max_rtt
+自动推导。
+.TP
+.B split_gso | no_split_gso
+决定如何处理聚合报文。
+可以用
+.I no_split_gso
+把聚合包视为单个报文
+（因此在标记与丢弃上同生共死），
+以牺牲部分尾延迟换取 CPU 使用量；
+也可以用
+.I split_gso
+逐个处理报文（即将其拆分），
+从而实现细粒度的报文标记/丢弃，
+以控制排队延迟。
+默认为
+.I split_gso
+.SH "示例"
+以默认参数为 Internet 设置 DUALPI2：
+ # sudo tc qdisc add dev eth0 root dualpi2
+.PP
+使用 ECT(0) 以传统 DCTCP 为数据中心设置 DUALPI2：
+ # sudo tc qdisc add dev eth0 root dualpi2 any_ect
+.SH "过滤器"
+该 qdisc 可以与 tc-filters 配合使用。
+更准确地说，它会尊重过滤器
+"stealing packets"（窃取数据包）的行为，
+同时也接受其他分类方案。
+.TP
+优先级/classid 被设为
+.I 1
+的报文
+将与 L4S 流量一起入队到 L-queue，
+因而受到更高标记概率的影响
+（若它们被标记为非 ECT，则会被丢弃）。
+.TP
+优先级/classid 被设为
+.I 2
+的报文
+也会入队到 L-queue，
+但若为非 ECT 则永远不会被丢弃
+（除非 qdisc 已满从而退化为 taildrop）。
+.TP
+最后，其他所有 classid/priority 都映射到 C-queue。
+.SH "参见"
+.BR tc (8),
+.BR tc-pie (8)
+.SH "来源"
+.TP
+\(bu
+IETF RFC9332 : https://datatracker.ietf.org/doc/html/rfc9332
+.TP
+\(bu
+CoNEXT \&'16 Proceedings of the 12th International on Conference on emerging Networking Experiments and Technologies : "PI2: A Linearized AQM for both Classic and Scalable TCP"
+.SH "作者"
+DUALPI2 由 Koen De Schepper、Olga Albisser、Henrik Steen、
+Olivier Tilmans 和 Chia-Yu Chang 实现，
+他们也是本 man 页的作者。
+请将缺陷报告与勘误发送至 Linux 网络开发邮件列表：
+<netdev@vger.kernel.org>。
