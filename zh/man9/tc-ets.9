@@ -1,0 +1,173 @@
+.ll 140
+.TH TC "9" "December 2019" "iproute2" "系统管理命令"
+.SH "名称"
+ETS \- 增强型传输选择调度器
+.SH "概述"
+.B tc qdisc ... ets [ bands
+number
+.B ] [ strict
+number
+.B ] [ quanta
+bytes bytes bytes...
+.B ] [ priomap
+band band band...
+.B ]
+.sp
+.B tc class ... ets [ quantum
+bytes
+.B ]
+.SH "描述"
+增强型传输选择（Enhanced Transmission Selection）调度器
+是一种有类别的排队规则，它把 PRIO 和 DRR 两种排队规则
+的功能合并到一个调度器中。ETS 便于配置一组严格优先
+和带宽共享的频带，以实现 802.1Qaz 中所述的传输选择。
+.PP
+用 'tc qdisc add' 创建时，会创建固定数量的频带。
+每个频带都是一个类别，但不能用 'tc class' 命令
+直接添加和删除频带。取而代之，要创建的频带数量
+必须在添加排队规则时在命令行上指定。
+.PP
+引用频带时所用 classid 的次编号是频带编号加一。
+因此频带 0 的 classid 为 major:1，频带 1 为 major:2，
+依此类推。
+.PP
+ETS 频带分为两种类型：若干个可以是严格模式，
+其余的则是带宽共享模式。
+.SH "算法"
+出队时，如果存在严格频带，会先尝试严格频带。
+先尝试频带 0。如果它没有交付数据包，接下来尝试频带 1，
+依此类推，直到某个频带交付了一个数据包，
+或者严格频带全部尝试完毕。
+.PP
+如果没有从任何严格频带出队数据包，
+且存在带宽共享频带，则按 DRR 算法进行出队。
+每个带宽共享频带都分配有一个亏空计数器，
+其初值是
+.B quanta
+元素所分配的量子。ETS 维护一个（内部的）“活跃”列表，
+其中是排队规则非空的带宽共享频带。
+该列表用于出队。如果数据包大小小于或等于亏空计数器，
+则从列表头部的频带出队一个数据包。
+如果计数器太小，则将其增加
+.B quantum
+并转到活跃列表中的下一个频带。
+.PP
+只有拥有自己队列的排队规则才应添加到带宽共享频带之下。
+在它们下面挂接 TBF 之类非工作守恒的排队规则没有意义 \-\-
+活跃列表中的其他排队规则将被跳过，
+直到出队操作成功为止。严格频带不存在这一限制。
+.SH "分类"
+ETS 排队规则允许用三种方式决定将数据包入队到哪个频带：
+.PP
+- 数据包优先级可以直接设置为类别句柄，
+此时数据包将被放入该队列。例如，句柄为 11: 的
+排队规则的 2 号频带，其 classid 为 11:3。
+要标记数据包排队到该频带，应将数据包优先级
+设置为 0x110003。
+.PP
+- 挂接到排队规则的 tc 过滤器可以使用
+\fBflowid\fR 关键字将数据包放入某个频带。
+.PP
+- 作为最后手段，ETS 排队规则查阅其 priomap（见下文），
+它根据数据包优先级将数据包映射到频带。
+.SH "参数"
+.TP
+strict
+应以严格模式创建的频带数量。如果未给出，该值为 0。
+.TP
+quanta
+.ad l
+每个带宽共享频带都需要知道其量子，
+即调度器转到下一个带宽共享频带之前，
+该频带允许出队的字节数。
+.B quanta
+参数列出各个带宽共享频带的量子。
+每个量子的最小值是 1。如果未给出
+.B quanta
+，默认是没有带宽共享频带，但请注意，
+当指定大量的
+.B bands
+时，多出的频带默认处于带宽共享模式。
+.TP
+bands
+.ad l
+显式给出的频带数量。该值至少必须大到足以涵盖
+通过
+.B strict
+关键字指定的严格频带，以及在
+.B quanta
+中指定的带宽共享频带。如果给出的值更大，
+多出的频带处于带宽共享模式，其量子由接口 MTU 推导。
+如果未给出值，则创建的频带数量刚好足以涵盖
+.B strict
+和
+.B quanta
+关键字所暗示的全部频带。
+.TP
+priomap
+priomap 将数据包的优先级映射到频带。
+该参数是一个数字列表。第一个数字表示
+优先级为 0 的数据包应放入哪个频带，
+第二个对应优先级 1，依此类推。
+.PP
+列表中最多可以有 16 个数字。如果数字较少，
+则未提及优先级之一的流量所去的默认频带是最后一个。
+.SH "示例与用法"
+.P
+添加一个有 8 个带宽共享频带的排队规则，
+使用接口 MTU 作为它们的量子。由于所有量子相同，
+这将导致带宽在各频带之间平均分配，
+每个频带约占链路的 12.5%。低的 8 个优先级
+以反向 1:1 的方式进入各个频带
+（即最高优先级进入第一个频带）。
+.P
+# tc qdisc add dev eth0 root handle 1: ets bands 8 priomap 7 6 5 4 3 2 1 0
+.br
+# tc qdisc show dev eth0
+.br
+qdisc ets 1: root refcnt 2 bands 8 quanta 1514 1514 1514 1514 1514 1514 1514 1514 priomap 7 6 5 4 3 2 1 0 7 7 7 7 7 7 7 7
+.P
+调整上述排队规则的第一个频带，给它 2650 的量子，
+这将使它约占链路的 20%（其余频带约占 11.5%）：
+.P
+# tc class change dev eth0 classid 1:1 ets quantum 2650
+.br
+# tc qdisc show dev eth0
+.br
+qdisc ets 1: root refcnt 2 bands 8 quanta 2650 1514 1514 1514 1514 1514 1514 1514 priomap 7 6 5 4 3 2 1 0 7 7 7 7 7 7 7 7
+.P
+创建一个纯严格的排队规则，
+优先级与频带之间为反向 1:1 映射：
+.P
+# tc qdisc add dev eth0 root handle 1: ets strict 8 priomap 7 6 5 4 3 2 1 0
+.br
+# tc qdisc sh dev eth0
+.br
+qdisc ets 1: root refcnt 2 bands 8 strict 8 priomap 7 6 5 4 3 2 1 0 7 7 7 7 7 7 7 7
+.P
+添加一个有 6 个频带的排队规则，
+其中 3 个严格、3 个 ETS，权重为 35%-30%-25%：
+.P
+# tc qdisc add dev eth0 root handle 1: ets strict 3 quanta 3500 3000 2500 priomap 0 1 1 1 2 3 4 5
+.br
+# tc qdisc sh dev eth0
+.br
+qdisc ets 1: root refcnt 2 bands 6 strict 3 quanta 3500 3000 2500 priomap 0 1 1 1 2 3 4 5 5 5 5 5 5 5 5 5
+.P
+创建一个排队规则，使优先级为 2、3 和 4 的流量
+严格优先于其他流量，其余流量进入等权重的
+带宽共享类别：
+.P
+# tc qdisc add dev eth0 root handle 1: ets bands 8 strict 3 priomap 3 4 0 1 2 5 6 7
+.br
+# tc qdisc sh dev eth0
+.br
+qdisc ets 1: root refcnt 2 bands 8 strict 3 quanta 1514 1514 1514 1514 1514 priomap 3 4 0 1 2 5 6 7 7 7 7 7 7 7 7 7
+.SH "相关命令"
+.BR tc (8),
+.BR tc-prio (8),
+.BR tc-drr (8)
+.SH "作者"
+本手册页和代码本身的部分内容取自 PRIO 和 DRR 排队规则。
+.br
+ETS 排队规则本身由 Petr Machata 编写。
