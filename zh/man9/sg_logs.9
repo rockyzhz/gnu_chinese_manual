@@ -1,0 +1,1017 @@
+.ll 140
+.TH SG_LOGS "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_logs \- 用 SCSI LOG SENSE 命令访问日志页
+.SH "概述"
+.B sg_logs
+[\fI\-\-ALL\fR] [\fI\-\-all\fR] [\fI\-\-brief\fR] [\fI\-\-exclude\fR]
+[\fI\-\-filter=FL\fR] [\fI\-\-full\fR] [\fI\-\-hex\fR] [\fI\-\-json[=JO]\fR]
+[\fI\-\-js\-file=JFN\fR] [\fI\-\-list\fR] [\fI\-\-maxlen=LEN\fR]
+[\fI\-\-name\fR] [\fI\-\-no_inq\fR] [\fI\-\-page=PG\fR] [\fI\-\-paramp=PP\fR]
+[\fI\-\-pcb\fR] [\fI\-\-ppc\fR] [\fI\-\-pdt=DT\fR] [\fI\-\-raw\fR]
+[\fI\-\-readonly\fR] [\fI\-\-sp\fR] [\fI\-\-temperature\fR]
+[\fI\-\-transport\fR] [\fI\-\-undefined\fR] [\fI\-\-vendor=VP\fR]
+[\fI\-\-verbose\fR] \fIDEVICE\fR
+.PP
+.B sg_logs
+\fI\-\-inhex=FN\fR  [\fI\-\-ALL\fR] [\fI\-\-all\fR] [\fI\-\-brief\fR]
+[\fI\-\-exclude\fR] [\fI\-\-filter=FL\fR] [\fI\-\-full\fR] [\fI\-\-hex\fR]
+[\fI\-\-json[=JO]\fR] [\fI\-\-js\-file=JFN\fR] [\fI\-\-list\fR]
+[\fI\-\-name\fR] [\fI\-\-page=PG\fR] [\fI\-\-pdt=DT\fR] [\fI\-\-raw\fR]
+[\fI\-\-undefined\fR] [\fI\-\-vendor=VP\fR]
+.PP
+.B sg_logs
+\fI\-\-select\fR  [\fI\-\-control=PC\fR] [\fI\-\-page=PG\fR] [\fI\-\-raw\fR]
+[\fI\-\-reset\fR] [\fI\-\-sp\fR] [\fI\-\-verbose\fR] \fIDEVICE\fR
+.PP
+.B sg_logs
+\fI\-\-enumerate\fR  [\fI\-\-filter=FL\fR] [\fI\-\-help\fR]
+[\fI\-\-vendor=VP\fR] [\fI\-\-version\fR]
+.PP
+.B sg_logs
+[\fI\-a\fR] [\fI\-A\fR] [\fI\-b\fR] [\fI\-c=PC\fR] [\fI\-D=DT\fR] [\fI\-e\fR]
+[\fI\-E\fR] [\fI\-f=FL\fR] [\fI\-F\fR] [\fI\-h\fR] [\fI\-H\fR] [\fI\-i=FN\fR]
+[\fI\-l\fR] [\fI\-L\fR] [\fI\-m=LEN\fR] [\fI\-M=VP\fR] [\fI\-n\fR]
+[\fI\-p=PG\fR] [\fI\-paramp=PP\fR] [\fI\-pcb\fR] [\fI\-ppc\fR] [\fI\-r\fR]
+[\fI\-R\fR] [\fI\-select\fR] [\fI\-sp\fR] [\fI\-t\fR] [\fI\-T\fR] [\fI\-u\fR]
+[\fI\-v\fR] [\fI\-V\fR] [\fI\-?\fR] [\fI\-x\fR] \fIDEVICE\fR
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送
+SCSI LOG SENSE 命令，
+然后输出其响应。
+LOG SENSE 命令用于获取日志页，
+已知的日志页默认会被解码。
+当给出 \fI\-\-reset\fR 和/或
+\fI\-\-select\fR 选项时，
+则向 \fIDEVICE\fR 发出
+SCSI LOG SELECT 命令。
+另外，一个或多个日志页响应
+也可以放在文件中，
+用 \fI\-\-inhex=FN\fR 选项读取；
+此时解码的是这些响应，
+\fIDEVICE\fR 参数即使给出
+也会被忽略。
+.PP
+在 SPC\-4 修订版 5 中，
+LOG SENSE 和 LOG SELECT 命令
+都引入了子页码。
+同时 LOG SELECT 命令
+还引入了页码字段。
+日志子页码的范围是
+0 到 255（0xff），含两端。
+子页码值 255
+可以看作通配符。
+.PP
+上面的概述节分为五种形式。
+第一种形式给出可用于
+向 \fIDEVICE\fR 发送
+LOG SENSE 命令
+并解码其响应的选项。
+第二种形式从文件
+（名为 \fIFN\fR）获取数据，
+并把它当作 LOG SENSE 命令的
+响应来解码。
+第三种形式给出可用于
+发送 LOG SELECT 命令的选项。
+第四种形式归集了
+各种管理选项。
+最后一种形式给出旧的、
+已弃用的命令行接口，
+保留它是为了向后兼容。
+.PP
+不给任何选项、只给 \fIDEVICE\fR，
+等同于用 \fI\-\-list\fR 选项
+调用本工具。
+此时会列出受支持日志页
+（但不包括子页）的名称。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+选项按长选项名的
+字母顺序排列。
+.TP
+\fB\-A\fR, \fB\-\-ALL\fR
+获取并解码 \fIDEVICE\fR 支持的
+全部日志页和子页。
+这需要两个阶段：
+先获取“受支持的日志页和子页”
+日志页，
+然后对其响应中的每一项，
+获取并显示对应的
+日志页（或子页）。
+注意，许多 SCSI 设备
+不支持 LOG SENSE 子页，
+对该选项会以非法请求
+检测键（sense key）回应。
+此时本工具会改为
+获取受支持日志页日志页，
+继续执行。
+换句话说，
+如果 \fI\-\-ALL\fR 选项失败，
+就改用 \fI\-\-all\fR。
+原因是几乎可以肯定
+\fIDEVICE\fR 没有
+要报告的日志子页。
+.br
+若要在获取受支持日志页
+和子页日志页失败时
+强制报错，
+请同时使用 \fI\-\-ALL\fR 和
+\fI\-\-full\fR 选项。
+.br
+由于有些厂商不在
+“受支持的日志页和子页”
+日志页中列出全部日志页，
+还可以再给出 '\-lll' 选项。
+这样会合并两个
+“受支持……”日志页，
+然后从合并后的列表中
+获取各页内容。
+.br
+如果同时给出 \fI\-\-page=PG\fR，
+本选项会覆盖它。
+.TP
+\fB\-a\fR, \fB\-\-all\fR
+输出 \fIDEVICE\fR 支持的
+全部日志页。
+这需要两个阶段：
+先获取“受支持的日志页”
+日志页，
+然后对其响应中的每一项，
+获取并显示对应的日志页。
+使用两次时（例如 '\-aa'），
+会获取全部日志页和子页。
+.br
+如果同时给出 \fI\-\-page=PG\fR，
+本选项会覆盖它。
+.TP
+\fB\-b\fR, \fB\-\-brief\fR
+缩减某些日志页的输出量。
+例如给出 \fI\-\-brief\fR 时，
+磁带警报（Tape Alert）日志页
+只输出标志被置位的参数。
+.TP
+\fB\-c\fR, \fB\-\-control\fR=\fIPC\fR
+\fIPC\fR 参数接受 0、1、2 或 3：
+    \fB0\fR : 当前阈值
+    \fB1\fR : 当前累积值
+    \fB2\fR : 默认阈值
+    \fB3\fR : 默认累积值
+.br
+默认值是 1
+（即当前累积值）。
+.TP
+\fB\-e\fR, \fB\-\-enumerate\fR
+该选项用于输出本工具
+内部表中关于已知日志页的信息，
+包括其名称、缩写和字段。
+给出该选项时，
+\fIDEVICE\fR 参数被忽略。
+给出一次时（例如 '\-e'），
+列出全部已知页，
+按缩写的字母升序排列。
+.br
+给出两次时，
+排除厂商专有页。
+给出三次时，
+列出全部已知页，
+按数值升序排列；
+给出四次时，
+从数值顺序中
+排除厂商专有页。
+.br
+\fI\-\-filter=FL\fR 和
+\fI\-\-verbose\fR 选项
+会减少枚举的输出。
+.TP
+\fB\-E\fR, \fB\-\-exclude\fR
+该选项从输出中排除
+厂商专有的页和参数。
+试图解码厂商专有的页和参数
+未必效果好，原因有很多。
+该选项把输出限制在
+T10 定义的页和参数。
+.br
+只排除草案中标为
+\&'厂商专有' 的参数字段。
+因此标为 '保留' 的
+参数码仍会显示。
+.TP
+\fB\-f\fR, \fB\-\-filter\fR=\fIFL\fR
+当给出 \fIDEVICE\fR 时，
+\fIFL\fR 是参数码；
+当给出 \fI\-\-enumerate\fR 时，
+\fIFL\fR 是外围设备类型
+（pdt）（或其他）。
+.br
+在参数码的情形下，
+\fIFL\fR 是 0 到 65535
+（0xffff）之间的值，
+只输出与该码匹配的参数段。
+如果给出 \fB\-\-hex\fR 选项，
+日志参数以十六进制输出，
+而不解码。
+如果 \fB\-\-hex\fR 选项用两次，
+每行十六进制的行首地址
+会被去掉。
+如果给出 \fB\-\-raw\fR 选项，
+日志参数以二进制输出。
+大多数日志页包含
+一个或多个日志参数。
+不遵循这一惯例的例子，
+是那些列出受支持日志页
+（和子页）的页。
+.br
+在 \fI\-\-enumerate\fR 的情形下，
+当 \fIFL\fR >= 0 时，
+它被当作 pdt 值，
+只枚举与该 pdt 关联的日志页，
+加上 SPC 中列出的通用页。
+如果 \fIFL\fR 是 \-1，
+过滤不起作用，
+等同于不给该选项；
+当 \fIFL\fR 是 \-2 时，
+只枚举 SPC 中列出的通用页。
+如果 \fIFL\fR 是 \-10，
+只枚举通用直接访问类
+（例如磁盘）页。
+如果 \fIFL\fR 是 \-11，
+只枚举通用磁带类页
+（例如包括 ADC）。
+.TP
+\fB\-F\fR, \fB\-\-full\fR
+该选项只用于两种情形：
+应用客户端（AC）日志页，
+以及与 \fI\-\-ALL\fR 选项合用。
+通常 AC 日志页有
+16,000 多字节的用户提供数据。
+默认不是全部打印，
+而是只打印前 64 字节数据。
+给出该选项时，
+应用客户端日志页
+会被完整解码。
+.br
+当该选项与 \fI\-\-ALL\fR 选项
+同时给出时，
+如果受支持日志页和子页
+日志页不可用，
+本工具将报错退出。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+默认动作是把已知的
+日志页号（和子页号）
+解码成文本。
+使用该选项一次时，
+响应以十六进制输出。
+使用两次时，
+每行十六进制右侧
+显示对应的 ASCII。
+使用三次时，
+十六进制没有行首地址，
+也没有行尾 ASCII，
+适合放入文件（或管道）。
+该文件以后可以由另一次
+使用 \fI\-\-inhex=FN\fR 选项的
+调用来使用。
+.br
+该选项的一个较弱形式
+叫 \fI\-\-undefined\fR，
+它处理本工具无法解码的
+字段的十六进制输出格式。
+.TP
+\fB\-i\fR, \fB\-\-in\fR=\fIFN\fR
+与 \fI\-\-inhex=FN\fR 选项相同。
+为向后兼容而保留。
+.TP
+\fB\-i\fR, \fB\-\-inhex\fR=\fIFN\fR
+该选项可用于两种情形。
+一种是与 \fI\-\-select\fR 合用，
+向给定的 \fIDEVICE\fR 发送
+LOG SELECT 命令；
+见下面的 LOG SELECT 节。
+.br
+另一种情形是不给
+\fIDEVICE\fR 参数，
+此时 \fIFN\fR 的内容
+被当作 LOG SENSE 命令的响应
+（即一个或多个日志页）来解码。
+解码时，页号和子页号
+取自 \fIFN\fR，
+而外围设备类型
+要么是通用的（即来自 SPC），
+要么是 \fI\-\-pdt=DT\fR
+给出的值。
+.br
+\fIFN\fR 被当作文件名
+（或 '\-' 表示标准输入），
+其中包含表示日志页的
+ASCII 十六进制或二进制。
+十六进制应排列为
+1 或 2 位数字表示一个字节，
+字节之间以空白或逗号分隔。
+从井号（含）到行尾的
+一切内容都被忽略。
+如果同时给出 \fI\-\-raw\fR 选项，
+\fIFN\fR 被当作二进制处理。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，
+而不是纯文本形式。
+注意，短形式和长形式的参数
+本身是可选的，
+若出现则以 "=" 开头，
+且该 "=" 周围
+不允许有空白。
+.br
+见 sg3_utils_json 手册页，
+或对 \fIJO\fR 使用 '?'
+以获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+并发送到名为 \fIJFN\fR 的文件。
+如果该文件存在，
+则将其截断。
+默认情况下，
+JSON 输出发送到标准输出。
+.br
+给出该选项时，
+隐含 \fI\-\-json[=JO]\fR 选项，
+无需再给出。
+但仍可能需要
+\fI\-\-json[=JO]\fR 选项，
+把 \fIJO\fR 参数
+设为非默认值。
+.TP
+\fB\-l\fR, \fB\-\-list\fR
+列出该设备支持的
+日志检测页的名称。
+这是通过读取
+“受支持的日志页”日志页完成的。
+使用一次时，
+只列出日志页，不列子页。
+使用两次时，
+输出“受支持的日志页和子页”
+日志页。
+有些厂商不在
+“受支持的日志页和子页”
+日志页中列出某些日志页
+（例如没有子页的那些）。
+要得到完整的清单，
+该选项可以使用三次
+（例如 '\-lll'），
+两个日志页的输出会被合并。
+即使“受支持的日志页和子页”
+日志页不受支持，
+使用该选项三次
+也会从“受支持的日志页”
+日志页得到列表。
+在没有其他选项时，
+给出该选项会显示
+页/子页名称，
+但不显示其内容。
+.br
+\&'\-lll' 形式与 \fI\-\-ALL\fR 选项
+合用可能有用，
+可显示“受支持日志页”或
+“受支持日志页和子页”
+日志页中任一所指的
+全部页的内容。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+设置 LOG SENSE cdb 中的
+“分配长度”字段。
+这是响应最大长度（字节）。
+没有该选项时
+（或 \fILEN\fR 等于 0），
+本工具先获取 4 字节响应，
+然后按第一个（4 字节）响应
+指示的长度做第二次访问。
+\fILEN\fR 的负值和 1
+不被接受。
+响应可能相当大
+（例如后台扫描结果日志页），
+该选项可用于限制
+返回的信息量。
+.br
+默认 \fILEN\fR 是 65532，
+除非给出 \fI\-\-in=FN\fR 选项；
+在那种情况下默认是 262144。
+.TP
+\fB\-n\fR, \fB\-\-name\fR
+把某些日志页解码为
+\&'name=value' 条目，
+每行一个。
+名称不含空格，
+可以是缩写；
+值是十进制的，
+除非以 '0x' 为前缀。
+嵌套由行首空格表示。
+这种形式旨在
+相对容易解析。
+.br
+该选项已被
+\fI\-\-json[=JO]\fR 选项取代。
+如果两者都给出，
+该选项被忽略。
+.TP
+\fB\-x\fR, \fB\-\-no_inq\fR
+抑制输出从最初调用
+INQUIRY 命令（标准响应）
+得到的信息。
+默认（假设没有给出
+其他抑制该输出的选项）
+是输出几个设备标识字符串。
+.br
+如果该选项给出两次（或更多），
+则不发送 INQUIRY 命令，
+因此也不会有
+设备标识字符串输出。
+另外，外围设备类型（PDT）字段
+也不会被获取，
+所以本工具将无法区分
+某些与设备相关的日志页。
+本工具将假定 PDT 为 0
+（即磁盘），
+除非给出 \fI\-\-pdt=DT\fR 选项。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。
+请把它用作第一个选项。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPG\fR
+要访问的日志页名称/编号。
+\fIPG\fR 可以是缩写、页号，
+或页号与子页号的组合。
+可用缩写可用
+\fI\-\-enumerate\fR 选项列出。
+页号（0 到 63）和子页号
+（0 到 255）以逗号分隔。
+它们是十进制的，
+除非给出十六进制指示。
+十六进制数可以用
+前导 "0x" 或尾随 "h" 指定。
+.br
+少数缩写指定一段子页值范围，
+此时缩写后可跟逗号
+再跟子页号。
+这种方法也可用于
+获取受支持子页日志页
+（例如 \-\-page=temp,0xff）。
+.TP
+\fB\-P\fR, \fB\-\-paramp\fR=\fIPP\fR
+\fIPP\fR 是要放入
+LOG SENSE cdb 中
+同名字段的参数指针值。
+预期是 0 到 65535
+（0x0 到 0xffff）范围内的数。
+当给出的值大于 0 时，
+应选择 \fI\-\-ppc\fR 选项。
+默认值是 0。
+.br
+对于有参数码的日志页，
+\fIDEVICE\fR 应在其响应中
+只返回参数码等于
+或高于 \fIPP\fR 的参数。
+.TP
+\fB\-q\fR, \fB\-\-pcb\fR
+显示参数控制字节设置
+（仅当日志参数
+以 ASCII 输出时才相关）。
+该字节包括 DU 和 TSD 位，
+以及 '格式与链接' 字段
+（2 位宽）。
+.TP
+\fB\-D\fR, \fB\-\-pdt\fR=\fIDT\fR
+\fIDT\fR 是当外围设备类型（PDT）
+无法从 \fIDEVICE\fR 获得时
+所使用的类型。
+有几种情形：
+未给出 \fIDEVICE\fR 时
+（例如给出 \fI\-\-inhex=FN\fR 或
+\fI\-\-enumerate\fR 选项时），
+以及给出 \fIDEVICE\fR 并与
+\fI\-\-no_inq\fR 选项合用时。
+后者会阻止本工具发送
+SCSI INQUIRY 命令，
+而本工具通常正是从那里
+找到与被解码日志页
+关联的 PDT。
+.br
+可以使用 \-1 到 31（含）之间的
+数值，其中 \-1 表示
+SPC 中的内容。
+SCSI 主命令（SPC）
+对所有 SCSI 设备都是通用的。
+\fIDT\fR 也可以给出
+\&'tape'、'disk' 和 'processor'
+这样的名称。
+默认值是 0 或 SBC 的 'disk'
+（也可以给出关联的标准缩写，
+在本例中是 'sbc'）。
+.TP
+\fB\-Q\fR, \fB\-\-ppc\fR
+设置 LOG SENSE cdb 中的
+参数指针控制（PPC）位。
+默认是 0（即清零）。
+该位已在 SPC\-4 修订版 18 中
+被废弃。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+把响应以二进制
+输出到标准输出。
+错误消息和警告
+输出到标准错误。
+.br
+该选项也可以与
+\fI\-\-in=FN\fR 一起给出，
+此时 \fIFN\fR 的内容
+被解释为二进制数据
+（响应照常解码，
+不以二进制转储）。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（例如在 Unix 中
+使用 O_RDONLY 标志）。
+默认动作是尝试
+以读写方式打开 \fIDEVICE\fR，
+如果失败，
+再尝试以只读方式打开。
+然而，当读写打开成功时，
+关闭时仍可能有
+不想要的动作
+（例如有些操作系统会试图
+执行 SYNCHRONIZE CACHE 命令）。
+因此该选项强制
+以只读方式打开 \fIDEVICE\fR，
+如果失败，本工具将退出。
+注意，像 \fI\-\-select\fR
+这样的选项
+很可能需要读写打开。
+.TP
+\fB\-R\fR, \fB\-\-reset\fR
+使用 SCSI LOG SELECT 命令
+（置 PCR 位）
+重置全部日志页
+（或给定的页）。
+具体重置什么，
+取决于伴随的 SP 位
+（即 \fI\-\-sp\fR 选项，
+默认为 0）
+和 \fIPC\fR（“页控制”）值
+（默认为 1）。
+给出该选项也隐含
+\fI\-\-select\fR 选项。
+该选项似乎会清除
+错误计数器日志页，
+但不影响自检结果、
+启停周期计数器和温度
+等日志页。
+如果计数器达到最大值，
+可能需要该选项来清除日志页，
+因为计数器所在的日志页
+将“卡”在其最大值，
+直到某种用户干预
+（例如用该选项调用 sg_logs）。
+.TP
+\fB\-S\fR, \fB\-\-select\fR
+使用 LOG SELECT 命令。
+默认动作
+（即既不给该选项
+也不给 \fI\-\-reset\fR 时）
+是执行 LOG SENSE 命令。
+见 LOG SELECT 节。
+.TP
+\fB\-s\fR, \fB\-\-sp\fR
+设置保存参数（SP）位。
+默认是 0（即清零）。
+置位时，
+指示设备把当前日志页参数
+（由 DS 和 TSD 参数码指示）
+存入某个非易失位置。
+因此日志参数
+将在电源周期之间保留。
+该选项通常不需要，
+尤其是当控制模式页中的
+GLTSD 标志清零时，
+它会使 \fIDEVICE\fR 定期把
+全部可保存的日志参数
+存入非易失存储。
+.TP
+\fB\-t\fR, \fB\-\-temperature\fR
+输出温度。
+先查看温度日志页，
+如果不可用，
+再尝试信息异常日志页，
+它也可能有当前温度
+（尤其是在较旧的磁盘上）。
+.TP
+\fB\-T\fR, \fB\-\-transport\fR
+输出传输
+（'协议专用端口'）日志页。
+等同于设置 '\-\-page=18h'。
+.TP
+\fB\-u\fR, \fB\-\-undefined\fR
+要看到字段被解码，
+不能使用 \fI\-\-hex\fR 选项。
+然而有些字段
+在 T10 文档中没有定义，
+此时它们以十六进制输出。
+该选项控制 '未定义' 字段
+以十六进制输出时的格式。
+多次使用该选项的含义
+与 \fI\-\-hex\fR 选项相同。
+例如 '\-uu' 会以十六进制
+输出未定义字段，
+每行右侧有 ASCII 呈现。
+.TP
+\fB\-M\fR, \fB\-\-vendor\fR=\fIVP\fR
+其中 \fIVP\fR 是厂商/制造商
+（例如 Seagate 的 "sea"）
+或产品（组）缩写
+（例如第 5 代 LTO（磁带）
+联盟的 "lto5"）。
+要么整个日志页是厂商专有的
+（例如页号 0x30 到 0x3f），
+要么 T10 定义的日志页的
+一部分是厂商专有的。
+例如 SPC\-5 定义了
+页 0x2f（信息异常日志页）的
+参数码 0x0，
+并声明其余参数码
+（即 0x1 到 0xffff）
+是厂商专有的。
+使用 "xxx" 作为 \fIVP\fR
+将列出可用的缩写。
+.br
+如果该选项与 \fI\-\-page=PG\fR
+合用且 \fIPG\fR 是缩写，
+则该选项被忽略。
+如果 \fIPG\fR 是数字
+（例如 0xc0），
+则 \fIVP\fR 用于选择
+要解码的是哪个厂商专有页
+（例如共享页号 0xc0 的那些）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+与 \fI\-\-enumerate\fR 合用时，
+在已知日志页名称列表中，
+没有关联解码逻辑的那些
+后面跟有 "[hex only]"。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "LOG SELECT"
+SCSI LOG SELECT 命令可用于
+把某些参数重置为
+厂商专有的默认值，
+把它们保存到非易失存储
+（即介质），
+或提供新的页内容。
+该命令在 SPC\-3 和 SPC\-4 之间
+发生了变化，
+增加了页码和子页码字段，
+它们只有在参数列表长度
+为零时才能非零。
+.PP
+要发出 LOG SELECT 命令，
+需要 \fI\-\-select\fR
+（或 \fI\-\-reset\fR）选项。
+如果未给出 \fI\-\-in=FN\fR 选项
+（或 \fIFN\fR 实际上为空），
+参数列表长度字段被设为零。
+如果给出了 \fI\-\-in=FN\fR 选项，
+其解码后的数据被放入
+数据输出缓冲区，
+其长度（字节）被放入
+参数列表长度字段。
+.PP
+与 LOG SELECT 命令一起
+生效的其他选项是
+\fI\-\-control=PC\fR、
+\fI\-\-reset\fR（它置 PCR 位）
+和 \fI\-\-sp\fR。
+.SH "应用客户端"
+这是用作用户提供数据
+容器的日志页的名称。
+应用客户端是 SCSI 术语，
+指发出命令给 SCSI 启动器
+（通常称为主机总线适配器
+（HBA））的程序。
+因此，例如，本工具就是
+一个 SCSI 应用客户端。
+.PP
+应用客户端日志页有
+64 个日志参数，
+参数码为 0 到 63。
+每个可容纳 252 字节的
+用户二进制数据。
+那 252 字节（或更少）的
+用户数据，
+加上 4 字节前缀
+（总共 256 字节），
+可以用 \fI\-\-in=FN\fR 选项提供。
+典型的前缀是 '0,n,83,fc'。
+"n" 是十六进制的参数码，
+所以最后一个日志参数
+会是 '0,3f,83,fc'。
+该日志参数以后可以用
+\&'\-\-page=0xf \-\-filter=0x<n>'
+读回。
+.SH "用 INHEX 代替设备"
+本节适用于使用
+\fI\-\-inhex=FN\fR 选项
+且没有 \fIDEVICE\fR 参数时。
+这可以看作一种重放设施，
+其中 \fIFN\fR 文件
+由本工具先前的一次调用创建，
+最可能是用 '\-HHHHH' 选项，
+并用命令行输出重定向
+来创建 \fIFN\fR。
+.PP
+如果 \fI\-\-all\fR 选项给出一次，
+\fIFN\fR 中找到的全部页
+（但不包括子页）都会被解码，
+或者如果本工具无法
+解码其中一些，
+则以十六进制输出。
+如果 \fI\-\-all\fR 选项
+给出两次或更多，
+\fIFN\fR 中找到的全部页和子页
+都会被解码。
+两种情况下，
+页都按在 \fIFN\fR 中
+出现的顺序解码。
+.PP
+其次，如果给出
+\fI\-\-page=PG\fR] 选项，
+则在 \fIFN\fR 中搜索
+与 \fIPG\fR 的匹配，
+如果找到，
+该日志（子）页会被解码。
+如果 \fI\-\-list\fR 选项给出一次，
+则解码受支持日志页
+日志页 [0x0,0x0]（如果存在）。
+如果 \fI\-\-list\fR 选项
+给出两次或更多，
+则解码受支持日志页和子页
+日志页 [0x0,0xff]（如果存在）。
+.PP
+如果没有给出上述
+任何选择选项，
+本工具将尝试解码
+\fIFN\fR 中找到的第一个日志页。
+如果 \fIFN\fR 中
+第一个之后还有更多日志页，
+它们会被忽略。
+.SH "注释"
+本工具通常会用
+SCSI LOG SENSE 命令
+对日志页做双重获取。
+第一次获取请求 4 字节响应
+（即在 cdb 的“分配长度”字段
+中放入 4）。
+从该响应中，
+它可以算出响应的实际长度，
+这正是它在第二次获取时
+所请求的长度。
+这是 SCSI 中的典型做法，
+并且在标准中保证可行。
+然而有些较旧的设备不遵守。
+对于那些设备，
+使用 \fI\-\-maxlen=LEN\fR 选项
+将做单次获取。
+252 的值应是一个安全的起点。
+.PP
+各种日志页保存着
+错误率、设备温度、
+自设备生产以来的启停周期，
+以及最近 20 次自检的结果
+等信息。
+自检可以用 sg_senddiag(8)
+工具启动。
+smartmontools 软件包
+以适合监控 SCSI 磁盘
+和磁带驱动器健康状况的形式，
+提供了 sg_logs 中找到的
+许多信息。
+.PP
+找出本工具能解码哪些日志页
+的最简单方法，
+是使用 \fI\-\-enumerate\fR 选项。
+有些页名是已知的，
+但没有解码逻辑；
+当 \fI\-\-verbose\fR 选项
+与 \fI\-\-enumerate\fR 合用时，
+这类情况在日志页名称后
+有 "[hex only]"。
+.PP
+SPC\-6 明确允许厂商
+_不_ 报告设备支持的
+全部页和子页。
+这削弱了那些报告
+受支持页和子页列表的页的
+有用性。
+给出的一个保证是，
+所报告的页应按升序排列。
+.SH "退出状态"
+sg_logs 成功时
+退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "旧命令行选项"
+本节中的选项是
+sg3_utils 1.23 版之前
+唯一可用的选项。
+从那以后，
+本工具默认使用
+较新的命令行选项，
+可以用 \fI\-\-old\fR（或 \fI\-O\fR）
+作为第一个选项来覆盖。
+另一种强制使用这些
+旧命令行选项的方法，
+见环境变量节。
+.PP
+带参数或两个或更多字母的选项
+可以再加一个 '\-' 前缀。
+例如：'\-pcb' 和 '\-\-pcb'
+都是可接受的。
+.TP
+\fB\-a\fR
+输出 \fIDEVICE\fR 支持的
+全部日志页。
+等同于主要说明中的
+\fI\-\-all\fR。
+.TP
+\fB\-A\fR
+输出 \fIDEVICE\fR 支持的
+全部日志页和子页。
+等同于主要说明中的
+\fI\-\-ALL\fR。
+.TP
+\fB\-c\fR=\fIPC\fR
+等同于主要说明中的
+\fI\-\-control=PC\fR。
+.TP
+\fB\-D\fR=\fIDT\fR
+等同于主要说明中的
+\fI\-\-pdt=DT\fR。
+.TP
+\fB\-e\fR
+枚举内部表，
+显示关于已知日志页的信息。
+等同于主要说明中的
+\fI\-\-enumerate\fR。
+.TP
+\fB\-E\fR
+等同于主要说明中的
+\fI\-\-exclude\fR。
+.TP
+\fB\-h\fR
+抑制对已知日志检测页的解码，
+改为以十六进制打印响应。
+.TP
+\fB\-i\fR=\fIFN\fR
+\fIFN\fR 被当作文件名
+（或 '\-' 表示标准输入），
+其中包含表示日志页的
+ASCII 十六进制，
+它将作为 LOG SELECT 命令的
+参数数据发送。
+见 LOG SELECT 节。
+.TP
+\fB\-H\fR
+与本节中的 '\-h' 作用相同，
+等同于主要说明中的
+\fI\-\-hex\fR。
+.TP
+\fB\-l\fR
+列出该 \fIDEVICE\fR 支持的
+全部日志检测页的名称。
+等同于主要说明中的
+\fI\-\-list\fR。
+.TP
+\fB\-L\fR
+列出该 \fIDEVICE\fR 支持的
+全部日志检测页和子页的名称。
+等同于主要说明中的
+\&'\-\-list \-\-list'。
+.TP
+\fB\-m\fR=\fILEN\fR
+只请求 \fILEN\fR 字节的响应数据。
+默认是 0，
+被解释为全部可用数据。
+\fILEN\fR 是十进制的，
+除非它有前导 '0x'
+或尾随 'h'。
+等同于主要说明中的
+\fI\-\-maxlen=LEN\fR。
+.TP
+\fB\-M\fR=\fIVP\fR
+等同于主要说明中的
+\fI\-\-vendor=VP\fR。
+.TP
+\fB\-n\fR
+等同于主要说明中的
+\fI\-\-name\fR。
+.TP
+\fB\-N\fR, \fB\-\-new\fR
+切换到较新式样的选项。
+.TP
+\fB\-p\fR=\fIPG\fR
+要访问的日志页码。
+\fIPG\fR 可以是缩写、页号，
+或页号与子页号的组合。
+可用缩写可用
+\fI\-\-enumerate\fR 选项列出。
+页号（0 到 3f）和子页号
+（0 到 ff）以逗号分隔。
+这些数字被假定为十六进制。
+.TP
+\fB\-paramp\fR=\fIPP\fR
+\fIPP\fR 是要放入命令中的
+参数指针值（十六进制）。
+应是 0 到 ffff（含）之间的数。
+.TP
+\fB\-pcb\fR
+显示参数控制字节设置
+（仅当日志参数
+以 ASCII 输出时才相关）。
+.TP
+\fB\-ppc\fR
+设置参数指针控制（PPC）位。
+默认是 0（即清零）。
+.TP
+\fB\-r\fR
+使用 SCSI LOG SELECT 命令
+（置 PCR 位）
+重置全部日志页
+（或给定的页）。
+等同于主要说明中的
+\fI\-\-reset\fR。
+.TP
+\fB\-R\fR
+等同于主要说明中的
+\fI\-\-readonly\fR。
+.TP
+\fB\-select\fR
+使用 LOG SELECT 命令。
+等同于主要说明中的
+\fI\-\-select\fR。
+.TP
+\fB\-sp\fR
+设置保存参数（SP）位。
+默认是 0（即清零）。
+等同于主要说明中的
+\fI\-\-sp\fR。
+.TP
+\fB\-t\fR
+输出温度。
+等同于主要说明中的
+\fI\-\-temperature\fR。
+.TP
+\fB\-T\fR
+输出传输
+（'协议专用端口'）日志页。
+等同于主要说明中的
+\fI\-\-transport\fR。
+.TP
+\fB\-v\fR
+提高详细程度。
+.TP
+\fB\-V\fR
+打印版本字符串后退出。
+.TP
+\fB\-x\fR
+抑制 INQUIRY 命令。
+等同于主要说明中的
+\fI\-\-no_inq\fR。
+.TP
+\fB\-?\fR
+输出用法信息后退出。
+.SH "环境变量"
+自 sg3_utils 1.23 版起，
+可以给出环境变量
+SG3_UTILS_OLD_OPTS。
+当它存在时，
+本工具将预期旧命令行选项。
+因此，该环境变量的存在
+等同于把 \fI\-\-old\fR
+（或 \fI\-O\fR）用作
+第一个命令行选项。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com>
+报告缺陷。
+.SH "版权"
+Copyright \(co 2002\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B smartctl(smartmontools), sg_senddiag(8)
