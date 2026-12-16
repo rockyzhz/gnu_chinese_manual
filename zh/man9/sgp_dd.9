@@ -1,0 +1,479 @@
+.ll 140
+.TH SGP_DD "9" "February 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sgp_dd \- 在文件与设备之间复制数据，
+尤其适用于 SCSI 设备
+.SH "概述"
+.B sgp_dd
+[\fIbs=BS\fR] [\fIcount=COUNT\fR] [\fIibs=BS\fR] [\fIif=IFILE\fR]
+[\fIiflag=FLAGS\fR] [\fIobs=BS\fR] [\fIof=OFILE\fR] [\fIoflag=FLAGS\fR]
+[\fIseek=SEEK\fR] [\fIskip=SKIP\fR] [\fI\-\-help\fR] [\fI\-\-version\fR]
+.PP
+[\fIbpt=BPT\fR] [\fIcoe=\fR0|1] [\fIcdbsz=\fR6|10|12|16] [\fIdeb=VERB\fR]
+[\fIdio=\fR0|1] [\fIsync=\fR0|1] [\fIthr=THR\fR] [\fItime=\fR0|1]
+[\fIverbose=VERB\fR] [\fI\-\-chkaddr\fR] [\fI\-\-dry\-run\fR]
+[\fI\-\-progress\fR] [\fI\-\-verbose\fR]
+.SH "描述"
+在任意文件之间复制数据。
+专门针对作为 Linux SCSI 通用（sg）
+设备和原始设备的“文件”。
+语法和语义与
+.B dd(1)
+类似，但不做任何转换。
+使用 POSIX 线程（常称“pthreads”）
+提高并行度。
+在某些情况下可提高速度。
+.PP
+上文概述中的第一组是“标准”Unix
+.B dd(1)
+操作数。第二组是本工具新增的
+额外选项。两组均在下文定义。
+.SH "选项"
+.TP
+\fBbpt\fR=\fIBPT\fR
+每次 IO 事务使用 \fIBPT\fR 个块
+（接近复制末尾时可更少）。
+块大小小于 2048 字节时默认 128，
+否则默认 32。
+因此 bs=512 时，默认每次读、写
+各传送 64 KiB 数据
+（接近传输末尾或受内存限制时更少）。
+访问 cd/dvd 驱动器时，
+块大小通常为 2048 字节，
+bpt 默认为 32，
+同样意味着 64 KiB 的传输。
+.TP
+\fBbs\fR=\fIBS\fR
+其中 \fIBS\fR
+.B 必须
+是物理设备的块大小。
+注意这与
+.B dd(1)
+不同，后者允许 'bs' 为实际设备
+块大小的整数倍。
+默认 512，对磁盘通常正确，
+但对光盘不正确
+（光盘通常为 2048 字节块）。
+.TP
+\fBcdbsz\fR=6 | 10 | 12 | 16
+在 sg 设备名上发出的 SCSI READ
+和/或 WRITE 命令的大小。
+默认 10 字节 SCSI 命令块
+（除非计算表明可能超过
+4 字节块号，
+此时默认 16 字节 SCSI 命令）。
+.TP
+\fBcoe\fR=0 | 1
+设为 1 表示出错继续。
+仅适用于 sg 设备上的错误。
+因此其他文件上的错误会
+使 sgp_dd 停止。
+默认 0，表示遇任何错误即停止。
+更多信息见 'coe' 标志。
+.TP
+\fBcount\fR=\fICOUNT\fR
+从 \fIIFILE\fR 向 \fIOFILE\fR
+复制 \fICOUNT\fR 个块。
+默认取 \fIIFILE\fR 与 \fIOFILE\fR
+块数的较小者，
+该块数由 sg 设备通过
+SCSI READ CAPACITY 命令报告，
+或由块设备（或其分区）报告。
+普通文件不会被探测大小。
+若给出 \fIskip=SKIP\fR 或
+\fIseek=SEEK\fR 且 count 为推导
+（即未显式给出），
+则该 count 会相应减小，
+使复制不越出设备。
+若文件名是块设备分区且
+未给出 \fICOUNT\fR，
+则使用分区大小而非整个设备大小。
+若未给出 \fICOUNT\fR 且无法推导，
+则发出错误消息，不进行复制。
+.TP
+\fBdeb\fR=\fIVERB\fR
+输出调试信息。
+\fIVERB\fR 为 0（默认）时
+调试信息最少，
+\fIVERB\fR 越大调试量越大
+（\fIVERB\fR 为 9 时调试输出最多）。
+.TP
+\fBdio\fR=0 | 1
+默认 0，选择间接 IO。
+值为 1 时尝试直接 IO，
+若不可用则回退到间接 IO，
+并在完成时注明。
+若选择直接 IO 且
+/sys/module/sg/parameters/allow_dio
+的值为 0，则发出警告
+（并执行间接 IO）。
+更细粒度控制可用
+\&'iflag=dio' 或 'oflag=dio'。
+.TP
+\fBibs\fR=\fIBS\fR
+若给出，必须与 'bs=' 选项
+给出的 \fIBS\fR 相同。
+.TP
+\fBif\fR=\fIIFILE\fR
+从 \fIIFILE\fR 读取而非 stdin。
+若 \fIIFILE\fR 为 '\-' 则读 stdin。
+除非给出 \fISKIP\fR，
+否则从 \fIIFILE\fR 开头开始读。
+.TP
+\fBiflag\fR=\fIFLAGS\fR
+其中 \fIFLAGS\fR 是以逗号分隔的
+一个或多个下述标志列表。
+这些标志与 \fIIFILE\fR 关联，
+\fIIFILE\fR 为 stdin 时被忽略。
+.TP
+\fBobs\fR=\fIBS\fR
+若给出，必须与 'bs=' 选项
+给出的 \fIBS\fR 相同。
+.TP
+\fBof\fR=\fIOFILE\fR
+写入 \fIOFILE\fR 而非 stdout。
+若 \fIOFILE\fR 为 '\-' 则写 stdout。
+若 \fIOFILE\fR 为 /dev/null
+则不实际写入。
+若 \fIOFILE\fR 为 '.'（句点），
+则与 /dev/null 同样处理
+（这是一种简写记法）。
+若 \fIOFILE\fR 已存在，
+则_不_截断；
+除非给出 'oflag=append' 或 \fISEEK\fR，
+否则从 \fIOFILE\fR 开头覆盖。
+.TP
+\fBoflag\fR=\fIFLAGS\fR
+其中 \fIFLAGS\fR 是以逗号分隔的
+一个或多个下述标志列表。
+这些标志与 \fIOFILE\fR 关联，
+\fIOFILE\fR 为 /dev/null、'.'（句点）
+或 stdout 时被忽略。
+.TP
+\fBseek\fR=\fISEEK\fR
+从 \fIOFILE\fR 开头起
+偏移 \fISEEK\fR 个 bs 大小的块
+开始写入。
+默认块 0（即文件开头）。
+.TP
+\fBskip\fR=\fISKIP\fR
+从 \fIIFILE\fR 开头起
+偏移 \fISKIP\fR 个 bs 大小的块
+开始读取。
+默认块 0（即文件开头）。
+.TP
+\fBsync\fR=0 | 1
+为 1 时，在传输结束时
+对 \fIOFILE\fR 执行
+SYNCHRONIZE CACHE 命令。
+仅当 \fIOFILE\fR 为 sg 设备
+文件名时有效。
+.TP
+\fBthr\fR=\fITHR\fR
+其中 \fITHR\fR 是试图并行复制的
+工作线程数（默认 4）。
+最小 1，最大 1024。
+.TP
+\fBtime\fR=0 | 1
+为 1 时，对传输计时并
+计算吞吐量，
+完成时将结果输出（到 stderr）。
+为 0（默认）时不计时。
+.TP
+\fBverbose\fR=\fIVERB\fR
+增加详细程度。
+与 \fIdeb=VERB\fR 相同。
+为兼容 sg_dd 和 sgm_dd 而添加。
+.TP
+\fB\-c\fR, \fB\-\-chkaddr\fR
+本选项检查所读每个块是否包含
+该块的（32 位）块地址。
+若检查失败，
+复制以比较不一致错误退出。
+本检查与
+\&'sg_dd iflag=00,ff' 生成包含自身
+（32 位、大端）块地址的块
+相配合。
+\fI\-\-chkaddr\fR 使用一次时，
+只检查每个块中的第一个块地址。
+使用两次时，
+检查（能容纳于块内的）
+每个块地址。
+.TP
+\fB\-d\fR, \fB\-\-dry\-run\fR
+完成所有命令行解析与准备，
+但跳过实际复制或读取。
+该准备可能包括打开
+\fIIFILE\fR 或 \fIOFILE\fR
+以确定其长度。
+本选项可用于在执行前
+测试复杂命令行调用的语法。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息并退出。
+.TP
+\fB\-p\fR, \fB\-\-progress\fR
+本选项使进度报告每两分钟
+输出一次，直至复制完成。
+复制完成后打印一行 "completed"，
+以区分最终报告与先前的进度报告。
+使用两次时进度报告为每分钟，
+使用三次时为每 30 秒。
+.br
+若给出本选项，
+则隐式设置 'time=1' 选项。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+使用一次时等价于 \fIverbose=1\fR。
+使用两次（如 "\-vv"）时
+等价于 \fIverbose=2\fR，依此类推。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本信息并退出。
+.SH "标志"
+以下是标志及其含义列表：
+.TP
+append
+使 O_APPEND 标志被加入
+\fIOFILE\fR 的打开操作。
+对普通文件，这将使数据
+追加到已有数据末尾。
+不能与 \fIseek=SEEK\fR 选项同用，
+二者冲突。
+本工具默认从文件开头
+覆盖已有数据，
+或在给出 \fISEEK\fR 时
+从块 \fISEEK\fR 开始覆盖。
+注意，试图向设备文件
+（如磁盘）'append' 通常会被忽略，
+或可能导致报告错误。
+.TP
+coe
+出错继续。
+与 'iflag=' 一起给出时，
+单个 SCSI 命令中检测到的错误
+（通常为 'bpt' 个块）
+会被记录（向 stderr 发送错误消息），
+然后在缓冲区中为相应写操作
+填入零，复制继续。
+注意，'iflag=coe' 时
+.B sg_dd
+工具在这种错误情形下更精细。
+与 'oflag=' 一起给出时，
+SCSI WRITE 命令报告的任何错误
+都报告到 stderr，复制继续
+（如同未发生任何事）。
+.TP
+dio
+要求与本标志关联的 sg 设备节点
+做直接 IO。
+若直接 IO 不可用，
+则回退到间接 IO 并在完成时注明。
+若选择直接 IO 且
+/sys/module/sg/parameters/allow_dio
+的值为 0，则发出警告
+（并执行间接 IO）。
+.TP
+direct
+使 O_DIRECT 标志被加入
+\fIIFILE\fR 和/或 \fIOFILE\fR
+的打开操作。
+本标志要求 IO 有一定内存对齐。
+因此用户内存缓冲区
+按页大小对齐。
+对 sg、普通或原始文件无影响。
+.TP
+dpo
+在 SCSI READ 和 WRITE 命令中
+设置 DPO 位（disable page out）。
+6 字节 cdb 变体的 READ 和 WRITE
+不支持。
+表示数据不太可能需要
+留在设备（如磁盘）缓存中。
+可加速介质复制，
+和/或使介质复制对其他
+设备用户的影响更小。
+.TP
+dsync
+使 O_SYNC 标志被加入
+\fIIFILE\fR 和/或 \fIOFILE\fR
+的打开操作。
+加前缀 'd' 是为减少与
+\&'sync=0|1' 选项的混淆，
+后者动作不同
+（即传输结束时同步到介质）。
+.TP
+excl
+使 O_EXCL 标志被加入
+\fIIFILE\fR 和/或 \fIOFILE\fR
+的打开操作。
+.TP
+fua
+使 FUA（force unit access）位
+在 SCSI READ 和/或 WRITE
+命令中被设置。
+仅对 sg 设备有效。
+6 字节变体的 SCSI READ 和 WRITE
+命令不支持 FUA 位。
+仅对 sg 设备文件名有效。
+.TP
+mmap
+只能用于 \fIiflag=FLAGS\fR 或
+\fIoflag=FLAGS\fR 参数列表，
+不能两者都用。
+被指定的复制一侧将使用
+基于 mmap(2) 系统调用的
+内存映射 IO。
+对 sg 设备使用 mmap(2)
+系统调用时，
+sg 驱动程序会将其 DMA 目的或
+源缓冲区重映射到用户空间。
+.TP
+null
+无影响，只是占位符。
+.SH "已退役选项"
+以下是一些仍存在的已退役选项：
+.TP
+coe=0 | 1
+出错继续默认 0（关闭）。
+为 1 时，等价于上文标志一节
+所述的 'iflag=coe oflag=coe'。
+类似
+.B dd(1)
+工具中的 'conv=noerror,sync'。
+默认 0，表示遇错停止。
+sg_dd 工具对读执行
+更高级的 coe=1 处理。
+.TP
+fua=0 | 1 | 2 | 3
+force unit access 位。
+为 3 时，\fIIFILE\fR 与 \fIOFILE\fR
+都设置 fua；
+为 2 时在 \fIIFILE\fR 上设置 fua；
+为 1 时在 \fIOFILE\fR 上设置 fua；
+为 0（默认）时两者都清除 fua。
+见 'fua' 标志。
+.SH "注释"
+原始设备必须先绑定到块设备，
+才能使用 sgp_dd。
+有关绑定原始设备的更多信息，见
+.B raw(8)。
+为安全起见，使用前应以
+\&'sg_map' 检查 sg 设备到
+SCSI 块设备的映射。
+.PP
+原始设备分区信息通常可用
+.B fdisk(8)
+找到［"\-ul" 参数对此有用］。
+.PP
+各种数值参数（如 \fISKIP\fR）
+可带乘数后缀或以十六进制给出。
+见 sg3_utils(8) man 页的
+“NUMERIC ARGUMENTS”一节。
+.PP
+\fICOUNT\fR、\fISKIP\fR 和
+\fISEEK\fR 参数可取 64 位值
+（即非常大的数）。
+其他值限于有符号 32 位数
+所能容纳的范围。
+.PP
+数据通常经两阶段到达用户空间：
+先由 SCSI 适配器 DMA 到内核缓冲区，
+再由 sg 驱动程序将数据
+复制到用户内存
+（写操作顺序相反）。
+这称为“间接 IO”，
+另有 'dio' 选项可选择
+“直接 IO”，直接 DMA 到用户内存。
+由于某些问题，
+sg 驱动程序中“直接 IO”被禁用，
+需要更改配置才能激活。
+.PP
+所有提示、警告和错误输出
+都发送到 stderr，
+以便 dd 的输出文件可以是 stdout
+而不受污染。
+若未给出任何选项，
+则输出用法消息，不做其他事。
+.PP
+为何使用 sgp_dd？
+因为某些情况下它速度是 dd 的两倍
+（主要针对 sg 设备，
+原始设备也有一些提升）。
+另一原因是大复制会填满
+块设备缓存，
+对机器其他活动有负面影响。
+.SH "信号"
+信号处理借自 dd：
+SIGINT、SIGQUIT 和 SIGPIPE
+输出待传输的剩余块数以及
+records in + out 计数；
+然后执行其默认动作。
+SIGUSR1 使同样信息被输出，
+但复制继续。
+信号引起的所有输出都发送到 stderr。
+.SH "示例"
+用法与 dd 颇为相似：
+.PP
+   sgp_dd if=/dev/sg0 of=t bs=512 count=1MB
+.PP
+这将把与 /dev/sg0 关联的设备
+（其块应为 512 字节）的
+100 万个 512 字节块
+复制到名为 t 的文件。
+假设 /dev/sda 与 /dev/sg0
+是同一设备，则上文等价于：
+.PP
+   dd if=/dev/sda of=t bs=512 count=1000000
+.PP
+不过若 bs 更大且 count 相应缩放，
+dd 的速度可能提高。
+用原始设备在 ATA 磁盘上
+做类似操作：
+.PP
+   raw /dev/raw/raw1 /dev/hda
+   sgp_dd if=/dev/raw/raw1 of=t bs=512 count=1MB
+.PP
+将 SCSI 磁盘分区复制到
+ATA 磁盘分区：
+.PP
+   raw /dev/raw/raw2 /dev/hda3
+   sgp_dd if=/dev/sg0 skip=10123456 of=/dev/raw/raw2 bs=512
+.PP
+这假设在给定 skip 块地址
+（该磁盘 5 GB 点之后）处
+SCSI 磁盘上有有效分区，
+且该分区延伸到 SCSI 磁盘末尾。
+显式 count 可能是更安全的选择。
+.PP
+从一块 SCSI 磁盘向另一块
+几何形状相似的磁盘快速复制
+（跨过源磁盘上的错误）：
+.PP
+   sgp_dd if=/dev/sg0 of=/dev/sg1 bs=512 coe=1
+.SH "退出状态"
+sgp_dd 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+由于本工具工作层次高于单个命令，
+且有 'coe' 和 'retries' 标志，
+单个 SCSI 命令失败
+不一定导致进程退出。
+.SH "作者"
+由 Douglas Gilbert 与 Peter Allworth 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2000\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+本工具的更简单、非线程版本
+但具有更高级“出错继续”逻辑，
+名为
+.B sg_dd
+也位于 sg3_utils 包中。
+lmbench 包包含
+.B lmdd
+同样值得关注。
+.B raw(8), dd(1)
