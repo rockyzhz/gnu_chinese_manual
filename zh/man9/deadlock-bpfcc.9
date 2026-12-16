@@ -1,0 +1,164 @@
+.ll 140
+.TH deadlock 9 "2017-02-01" "USER COMMANDS" "用户命令"
+.SH "名称"
+deadlock \- 查找运行中程序里潜在的锁顺序反转（死锁）\&.
+.SH "概述"
+.B deadlock [\-h] [\--binary BINARY] [\--dump-graph DUMP_GRAPH]
+.B          [\--verbose] [\--lock-symbols LOCK_SYMBOLS]
+.B          [\--unlock-symbols UNLOCK_SYMBOLS]
+.B          pid
+.SH "描述"
+deadlock 查找运行中进程里的潜在死锁\&.
+该程序默认在 `pthread_mutex_lock` 和 `pthread_mutex_unlock`
+上挂载 uprobe，以构建互斥锁等待有向图，
+然后在该图中寻找环\&.
+该图具有如下性质：
+
+- 图中的节点表示互斥锁\&.
+
+- 若存在某个线程 T，其中 lock(A) 被调用，
+且 lock(B) 在 unlock(A) 被调用之前就被调用过，
+则存在边 (A, B)\&.
+
+如果该图中存在环，
+这表明存在锁顺序反转（潜在死锁）\&.
+若程序发现了锁顺序反转，
+它会转储由互斥锁构成的环，
+转储每个互斥锁被获取之处的栈回溯，
+然后退出\&.
+
+本程序只能找出在程序跟踪该进程期间
+所发生的潜在死锁\&.
+它无法找出在程序挂接到该进程之前
+可能已经发生的死锁\&.
+
+本工具不适用于共享互斥锁和递归互斥锁\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h, --help
+显示此帮助信息并退出\&.
+.TP
+\--binary BINARY
+若设置此项，则跟踪该路径下二进制文件中的互斥锁\&.
+对于静态链接的二进制文件，不需要此参数\&.
+对于动态链接的二进制文件，此参数是必需的，
+且应为该二进制文件所使用的 pthread 库路径\&.
+例如：/lib/x86_64-linux-gnu/libpthread.so.0
+.TP
+\--dump-graph DUMP_GRAPH
+若设置此项，则把互斥锁图转储到指定文件中\&.
+.TP
+\--verbose
+打印互斥锁等待图的统计信息\&.
+.TP
+\--lock-symbols LOCK_SYMBOLS
+要跟踪的加锁符号列表，以逗号分隔\&.
+默认为 pthread_mutex_lock\&.
+这些符号不能被内联到二进制文件中\&.
+.TP
+\--unlock-symbols UNLOCK_SYMBOLS
+要跟踪的解锁符号列表，以逗号分隔\&.
+默认为 pthread_mutex_unlock\&.
+这些符号不能被内联到二进制文件中\&.
+.TP
+\-t THREADS, --threads THREADS
+指定要跟踪的最大线程数，默认为 65536\&.
+注意：每个线程占用 40 字节\&.
+.TP
+\-e EDGES, --edges EDGES
+指定最多可以记录的边数，默认为 65536\&.
+注意：每条边占用 88 字节\&.
+.TP
+pid
+要跟踪的进程 ID
+.SH "示例"
+.TP
+查找 PID 181 中潜在的锁顺序反转\&.
+对于静态链接的二进制文件，不需要 --binary 参数\&.
+#
+.B deadlock 181
+.TP
+查找 PID 181 中潜在的锁顺序反转\&.
+如果该进程是由动态链接的可执行文件创建的，
+则 --binary 参数是必需的，
+且必须是 pthread 库的路径：
+#
+.B deadlock 181 --binary /lib/x86_64-linux-gnu/libpthread.so.0
+.TP
+查找 PID 181 中潜在的锁顺序反转\&.
+如果该进程是由静态链接的可执行文件创建的，
+可以选择性地传入该二进制文件的位置\&.
+在较老且不包含 https://lkml.org/lkml/2017/1/13/585 所述变更的内核上，
+路径中包含 `:` 的二进制文件无法用 uprobe 挂接\&.
+作为变通办法，我们可以为该二进制文件创建一个符号链接，
+并改用 `--binary` 选项提供该符号链接名：
+#
+.B deadlock 181 --binary /usr/local/bin/lockinversion
+.TP
+查找 PID 181 中潜在的锁顺序反转，
+并把互斥锁等待图转储到文件中：
+#
+.B deadlock 181 --dump-graph graph.json
+.TP
+查找 PID 181 中潜在的锁顺序反转，
+并打印互斥锁等待图的统计信息：
+#
+.B deadlock 181 --verbose
+.TP
+查找 PID 181 中潜在的锁顺序反转，
+使用自定义的互斥锁：
+#
+.B deadlock 181
+.B      --lock-symbols custom_mutex1_lock,custom_mutex2_lock
+.B      --unlock_symbols custom_mutex1_unlock,custom_mutex2_unlock
+.SH "输出"
+本程序不输出任何字段\&.
+相反，它会持续运行，
+直到发现潜在死锁，或用户按下 Ctrl-C\&.
+若程序发现了潜在死锁，
+它将按如下格式输出栈回溯和锁顺序反转，然后退出：
+.TP
+Potential Deadlock Detected!
+.TP
+Cycle in lock order graph: Mutex M0 => Mutex M1 => Mutex M0
+.TP
+Mutex M1 acquired here while holding Mutex M0 in Thread T:
+.B [stack trace]
+.TP
+Mutex M0 previously acquired by the same Thread T here:
+.B [stack trace]
+.TP
+Mutex M0 acquired here while holding Mutex M1 in Thread S:
+.B [stack trace]
+.TP
+Mutex M1 previously acquired by the same Thread S here:
+.B [stack trace]
+.TP
+Thread T created by Thread R here:
+.B [stack trace]
+.TP
+Thread S created by Thread Q here:
+.B [stack trace]
+.SH "开销"
+它跟踪被跟踪进程上所有的互斥锁加锁和解锁事件，
+以及所有的线程创建事件\&.
+若该进程拥有许多线程和互斥锁，
+这带来的开销可能很高\&.
+你只应当在对性能下降可以接受的进程上运行本工具\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Kenny Yu
