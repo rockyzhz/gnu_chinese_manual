@@ -1,0 +1,151 @@
+.ll 140
+.TH CoDel "9" "23 May 2012" "iproute2" "系统管理命令"
+.SH "名称"
+CoDel \- 受控延迟主动队列管理算法
+.SH "概述"
+.B tc qdisc ... codel
+[
+.B limit
+PACKETS ] [
+.B target
+TIME ] [
+.B interval
+TIME ] [
+.B ecn
+|
+.B noecn
+] [
+.B ce_threshold
+TIME ]
+
+.SH "描述"
+CoDel（读作 "coddle"）是一种自适应的
+"免调参"主动队列管理算法（AQM）方案，
+旨在弥补 RED 及其变体的不足。
+其开发目标如下：
+.IP * 4
+应当无需参数。
+.IP *
+应当在允许流量突发的同时
+保持低延迟。
+.IP *
+应当控制延迟。
+.IP *
+应当动态适应链路速率的变化，
+且不影响利用率。
+.IP *
+应当简单高效，并能从简单路由器
+扩展到复杂路由器。
+
+.SH "算法"
+CoDel 带来了三项主要创新。
+它不用队列大小或队列平均值，
+而是用局部最小队列作为
+常驻/持续队列的度量。
+其次，它用一个跟踪最小延迟的
+单一状态变量，来判断该延迟
+相对于常驻队列延迟的位置。
+第三，它不用字节或数据包数
+度量队列大小，而是用数据包
+在队列中的停留时间来度量。
+
+CoDel 测量局部最小队列延迟
+（即常驻队列延迟），
+并将其与给定的可接受队列延迟
+.B target
+的值比较。
+只要最小队列延迟小于
+.B target，
+或缓冲区中的字节数少于一个 MTU，
+就不丢弃数据包。
+当最小队列延迟超过
+.B target
+的时间长于
+.B interval
+时，CoDel 进入丢包模式。
+在该模式下，数据包按控制律
+设定的不同丢包时刻被丢弃。
+该控制律确保丢包使吞吐量
+呈线性变化。
+一旦最小延迟降到
+.B target
+以下，就不再丢弃数据包。
+
+更多细节见下文引用的论文。
+
+.SH "参数"
+.SS limit
+是实际队列大小的硬上限。
+达到该上限时，丢弃入站数据包。
+若调低该值，则丢弃数据包
+以满足新的上限。
+默认值为 1000 个数据包。
+
+.SS target
+是可接受的最小常驻/持续队列延迟。
+该最小延迟通过跟踪数据包
+经历的局部最小队列延迟来确定。
+默认值也是推荐值，为 5ms。
+
+.SS interval
+用于确保所测最小延迟不过时。
+最小延迟必须在最近一个长度为
+.B interval
+的时间段内被经历过。
+它应设为大致等于瓶颈处
+最坏情况 RTT 的量级，
+以便端点有足够时间作出反应。
+默认值为 100ms。
+
+.SS ecn | noecn
+可用于标记数据包而非丢弃它们。
+若已启用
+.BR ecn ，
+可用
+.B noecn
+将其关闭，反之亦然。
+默认情况下，
+.B ecn
+处于关闭状态。
+
+.SS ce_threshold
+设置一个阈值，超过该阈值时，
+所有数据包都被标记为
+ECN 经历拥塞（Congestion Experienced）。
+这对 DCTCP 风格的拥塞控制算法有用，
+这类算法需要在非常浅的
+排队阈值处进行标记。
+
+.SH "示例"
+ # tc qdisc add dev eth0 root codel
+ # tc -s qdisc show
+   qdisc codel 801b: dev eth0 root refcnt 2 limit 1000p target 5.0ms
+interval 100.0ms
+    Sent 245801662 bytes 275853 pkt (dropped 0, overlimits 0 requeues 24)
+    backlog 0b 0p requeues 24
+     count 0 lastcount 0 ldelay 2us drop_next 0us
+     maxpacket 7306 ecn_mark 0 drop_overlimit 0
+
+ # tc qdisc add dev eth0 root codel limit 100 target 4ms interval 30ms ecn
+ # tc -s qdisc show
+   qdisc codel 801c: dev eth0 root refcnt 2 limit 100p target 4.0ms
+interval 30.0ms ecn
+    Sent 237573074 bytes 268561 pkt (dropped 0, overlimits 0 requeues 5)
+    backlog 0b 0p requeues 5
+     count 0 lastcount 0 ldelay 76us drop_next 0us
+     maxpacket 2962 ecn_mark 0 drop_overlimit 0
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-red (8)
+
+.SH "来源"
+Kathleen Nichols and Van Jacobson, "Controlling Queue Delay", ACM Queue,
+http://queue.acm.org/detail.cfm?id=2209336
+
+.SH "作者"
+CoDel 由 Eric Dumazet 和
+David Taht 实现。
+本手册页由 Vijay Subramanian 编写。
+更正请报告给 Linux 网络邮件列表
+<netdev@vger.kernel.org>。
