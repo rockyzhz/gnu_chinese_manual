@@ -1,0 +1,505 @@
+.ll 140
+.TH SG_VPD "9" "April 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_vpd \- 获取 SCSI VPD 页并（或）解码其响应
+.SH "概述"
+.B sg_vpd
+[\fI\-\-all\fR] [\fI\-\-enumerate\fR] [\fI\-\-examine\fR] [\fI\-\-force\fR]
+[\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-ident\fR] [\fI\-\-inhex=FN\fR]
+[\fI\-\-json[=JO]\fR] [\fI\-\-js\-file=JFN\fR] [\fI\-\-long\fR]
+[\fI\-\-maxlen=LEN\fR] [\fI\-\-page=PG\fR] [\fI\-\-quiet\fR] [\fI\-\-raw\fR]
+[\fI\-\-sinq_inraw=RFN\fR] [\fI\-\-vendor=VP\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] [\fIDEVICE\fR]
+.SH "描述"
+给出 \fIDEVICE\fR 时，本工具获取一个
+Vital Product Data（VPD）页，
+并将其解码，或以 ASCII 十六进制
+或二进制输出。VPD 页用
+SCSI INQUIRY 命令获取。
+.PP
+也可以给出 \fI\-\-inhex=FN\fR 选项。
+此时假定 \fIFN\fR 是一个文件名
+（\&'\-' 表示标准输入），其中包含
+表示 VPD 页响应的 ASCII 十六进制。
+若同时给出 \fI\-\-raw\fR 选项，
+则假定输入为二进制
+（而非 ASCII 十六进制）。
+.PP
+最重要的页大概是
+Device Identification VPD 页
+（页号：0x83）。自 SPC\-3 起，
+对该页的支持已被标为强制。
+可用 \fI\-\-ident\fR 选项获取该页。
+.PP
+解释 VPD 页（以及 INQUIRY
+标准响应）所用的参考文档是
+T10/BSR INCITS 566 Revision 6，
+即 2021 年 10 月 22 日的
+SPC\-6 草案。可在
+https://www.t10.org 找到。
+.PP
+除 \fIDEVICE\fR 外不给出任何选项时，
+获取并解码
+\&"Supported VPD pages"（0x0）VPD 页。
+.SH "选项"
+长选项的参数对短选项同样是强制的。
+选项按长选项名的字母顺序排列。
+.TP
+\fB\-a\fR, \fB\-\-all\fR
+解码所有 VPD 页。与 \fIDEVICE\fR
+一起使用时，要解码的页取自
+\&"Supported VPD pages" VPD 页。
+无法解码的页以十六进制显示；
+加上 \fI\-\-long\fR 选项，
+可在每行十六进制右侧显示 ASCII。
+.br
+若本选项与 \fI\-\-inhex=FN\fR 选项
+一起使用，则假定文件 \fIFN\fR
+包含 1 个或多个 VPD 页
+（ASCII 十六进制或二进制）。
+解码持续到文件读完
+（或发生错误）为止。
+会对每个 VPD 页的长度
+以及 VPD 页号的升序
+（SPC\-4 所要求）做合理性检查，
+因此可能检出坏数据。
+.br
+若同时给出 \fI\-\-page=PG\fR 选项，
+则不解码页号大于 \fIPG\fR
+（或其数值等价形式）的 VPD 页。
+.TP
+\fB\-e\fR, \fB\-\-enumerate\fR
+列出已知 VPD 页的名称，
+先是标准页
+（即 T10 定义的页），
+然后是厂商特定页。
+每组按缩写顺序排序。
+\fIDEVICE\fR 和大多数其他选项
+会被忽略，本工具在列出
+VPD 页名称后退出。
+可与 \fI\-\-page=PG\fR 一起使用，
+其中 \fIPG\fR 为数值。
+此时它搜索所有页号与 \fIPG\fR
+匹配的 VPD 页的摘要行。
+可与 \fI\-\-vendor=VP\fR 一起使用，
+将输出限制为厂商/产品 \fIVP\fR
+的已知厂商特定页。
+.TP
+\fB\-E\fR, \fB\-\-examine\fR
+扫描全部 VPD 空间的一部分
+（页号 0x0 到 0xff），
+并输出找到的任何页。
+本选项给出一次时，
+扫描从页 0x80 开始；
+给出两次时，扫描从 0x0 开始；
+给出三次时，扫描从 0xc0 开始。
+本选项不理会 VPD 页 0x0 的内容，
+该页本应包含所有受支持
+VPD 页的列表。有些厂商要么
+忘记列出某些标准页，
+要么可能故意不列出
+0xc0 到 0xff 范围内的厂商特定页。
+.br
+若未给出 \fI\-\-page=PG\fR 选项，
+扫描在页 0xff 结束。
+若给出 \fI\-\-page=PG\fR 选项，
+扫描在页 \fIPG\fR 结束。
+扫描前会检查起始页
+是否小于或等于结束页；
+若不是，则交换起始与结束页号。
+.br
+列出模式页和 VPD 页的
+sdparm 工具也有一个
+功能类似的 \fB\-\-examine\fR 选项。
+注意，T10 已修改大多数
+列出受支持页的页
+（例如 VPD、模式和日志页；
+受支持命令），
+加上了含糊措辞
+\&"may or may not list all ..."\&。
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+作为合理性检查，获取 0x0 页
+（\&"Supported VPD pages" VPD 页）
+以外的 VPD 页时，
+通常做法是先获取页 0x0，
+只有当请求的页是受支持页之一时，
+才继续获取请求的页。
+.br
+给出本选项时，访问请求的 VPD 页前
+跳过对 VPD 页 0x0 的检查。
+已知预先检查 VPD 页 0x0
+会使某些 USB 设备崩溃，
+因此请谨慎使用。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出汇总命令行选项的用法信息，
+然后退出。若给出了 \fIDEVICE\fR，
+则忽略它。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以 ASCII 十六进制输出请求的 VPD 页。
+可多次使用，
+见 ATA information vpd 页一节。
+.br
+要生成适合放入文件、
+供以后调用时用 \fI\-\-inhex=FN\fR
+选项读取的输出，
+请使用 \&'\-HHHH' 选项
+（例如 \&'sg_vpd \-p di \-HHHH /dev/sg3 > dev_id.hex'\&）。
+使用 \&'\-HHHH' 的原因是
+标明发送到标准输出的是
+无修饰的十六进制
+（不带其他文本或地址偏移）。
+.TP
+\fB\-i\fR, \fB\-\-ident\fR
+解码 device identification（0x83）VPD 页。
+使用一次时，本选项与
+\&'\-\-page=di' 效果相同。
+使用两次时，解码 device
+identification VPD 页的
+逻辑单元标识符的短形式。
+后一种情况下，本选项与
+\&'\-\-quiet \-\-page=di_lu' 效果相同。
+.TP
+\fB\-I\fR, \fB\-\-inhex\fR=\fIFN\fR
+预期 \fIFN\fR 是一个文件名
+（或 \&'\-' 表示标准输入），
+其中包含表示 VPD 页
+（或标准 INQUIRY）响应的
+ASCII 十六进制或二进制。
+然后本工具解码该响应。
+最好同时提供 \fI\-\-page=PG\fR 选项；
+若不提供，本工具会尝试猜测
+该响应对应哪个 VPD 页
+（或标准 INQUIRY）。
+十六进制应排成 1 位或 2 位数字，
+各表示一个字节，
+以空白或逗号分隔。
+从井号起至行尾的任何内容
+都会被忽略。
+若同时给出 \fI\-\-raw\fR 选项，
+则将 \fIFN\fR 当作二进制处理。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，
+而非纯文本形式。
+注意，短形式和长形式的参数
+本身是可选的，若存在，
+则以 \&"=" 开头，
+且该 \&"=" 两侧不允许有空白。
+.br
+见 sg3_utils_json 手册页，
+或将 \fIJO\fR 设为 \&'?' 以获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+并发送到名为 \fIJFN\fR 的文件。
+若该文件已存在，则将其截断。
+默认情况下，JSON 输出发送到标准输出。
+.br
+给出本选项时，
+即隐含 \fI\-\-json[=JO]\fR 选项，
+无需再给出。
+仍可能需要 \fI\-\-json[=JO]\fR 选项
+来将 \fIJO\fR 参数设为非默认值。
+.TP
+\fB\-l\fR, \fB\-\-long\fR
+解码某些 VPD 页时，
+给出稍多一些输出。
+例如，ATA Information VPD 页
+只有在给出本选项时，
+才显示签名（十六进制）
+和 IDENTIFY (PACKET) DEVICE
+（十六进制）。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+其中 \fILEN\fR 是（最大）响应长度，
+以字节为单位。
+它被放入 cdb 的
+\&"allocation length" 字段。
+若未给出（或 \fILEN\fR 为零），
+则使用 252
+（ATA Information VPD 页除外，
+其默认为 572），
+并且若响应表明该值不足，
+则发送另一条 INQUIRY 命令，
+在 cdb 的 \&"allocation length"
+字段中放入更大的值。
+若给出本选项且 \fILEN\fR 大于 0，
+则只发送一条 INQUIRY 命令。
+由于许多简单设备对 INQUIRY 命令
+实现得很差（且不支持 VPD 页），
+因此 \fILEN\fR 最安全的取值是 36。
+更多信息见 sg_inq(8) 手册页。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPG\fR
+其中 \fIPG\fR 是要解码或输出的 VPD 页。
+\fIPG\fR 参数可以是缩写、数字，
+或一对以逗号分隔的
+数字/缩写。
+VPD 页缩写可用
+\fI\-\-enumerate\fR 选项查看。
+若给出数字，则假定为十进制，
+除非它带有十六进制指示符，
+即前导的 \&'0x' 或尾随的 \&'h'\&。
+若给出一个数字，
+则假定它是 VPD 页号。
+若给出两个数字（或缩写），
+则第二个与 \fIVP\fR 相同
+（见 \fI\-\-vendor=VP\fR 选项）。
+若未给出本选项
+（也未给出 \&'\-i'\&、\&'\-l' 和 \&'\-V'\&），
+则获取并解码
+\&"Supported VPD pages"（0x0）VPD 页。
+若 \fIPG\fR 为 \&'\-1' 或 \&'sinq'\&，
+则输出标准 INQUIRY 响应。
+本选项也可与 \fI\-\-enumerate\fR
+一起使用（见其说明）。
+.br
+若在 \&'Supported VPD pages'
+VPD 页（0x0）中找不到 \fIPG\fR，
+则返回 EDOM。
+要绕过此检查，
+请使用 \fI\-\-force\fR 选项。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+减少解码和错误输出的量。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+若不与 \fI\-\-inhex=FN\fR 一起使用，
+则以二进制输出请求的 VPD 页。
+使用本选项时，
+输出应通过管道送入文件
+或另一个工具。
+二进制发送到标准输出，
+错误发送到标准错误。
+.br
+若与 \fI\-\-inhex=FN\fR 一起使用，
+则将 \fIFN\fR 的内容当作二进制处理。
+.TP
+\fB\-Q\fR, \fB\-\-sinq_inraw\fR=\fIRFN\fR
+其中 \fIRFN\fR 是包含二进制
+标准 INQUIRY 响应数据的文件名，
+该数据与 \fIDEVICE\fR 或 \fIFN\fR 匹配。
+Linux 将此标准 INQUIRY 响应
+放在其 sysfs 伪文件系统中。
+典型位置是
+/sys/class/scsi_device/<hctl>/device/inquiry，
+其中 <hctl> 是以冒号分隔的
+四部分数值元组。
+该元组将该设备与系统上
+任何其他设备区分开来。
+Linux 还在同一目录中
+以二进制形式放置一些
+VPD 页响应，名称如 \&"vpd_pg83"\&，
+其中最后两位数字构成
+十六进制 VPD 页号，
+其二进制内容就在其中。
+.br
+有些 VPD 页
+（例如 Extended Inquiry VPD 页）
+依赖于了解标准 INQUIRY 响应中的
+设置，才能解释该 VPD 页中的字段。
+本选项与 \fI\-\-all\fR、
+\fI\-\-examine\fR 或 \fI\-\-page=PG\fR
+一起使用时，可让本工具在
+同一次调用中处理标准 INQUIRY 响应
+和 VPD 页。
+.br
+\fI\-\-raw\fR 选项对本选项没有影响。
+本选项可同时给出 \fIDEVICE\fR 参数。
+.TP
+\fB\-M\fR, \fB\-\-vendor\fR=\fIVP\fR
+其中 \fIVP\fR 是厂商
+（例如 \&"sea" 表示 Seagate）
+或厂商/产品缩略语
+（例如 \&"hp3par" 表示 HP 的 3PAR 阵列）。
+许多厂商重复使用了
+厂商特定 VPD 页范围开头的页号
+（例如页 0xc0），
+本选项是只选择感兴趣页的一种方式。
+将 \fIVP\fR 设为 \&"xxx"
+将列出可用的缩略语。
+.br
+若本选项与 \fI\-\-page=PG\fR
+一起使用且 \fIPG\fR 是缩略语，
+则忽略本选项。
+若 \fIPG\fR 是数字（例如 0xc0），
+则用 \fIVP\fR 来选择要解码的
+厂商特定页
+（例如共用页号 0xc0 的页）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.SH "ATA INFORMATION VPD 页"
+该 VPD 页（0x89 或 \&'ai'\&）
+由 SCSI to ATA Translation
+标准定义。它包含有关 SAT 层的信息、
+ATA 设备的 \&"signature"\&，
+以及对 ATA IDENTIFY (PACKET) DEVICE
+命令的响应。后一部分有 512 字节
+标识、能力和设置数据，
+hdparm 工具能够解码它
+（因此本工具不解码它）。
+.PP
+为使该页的输出不杂乱，
+除非给出 \fI\-\-long\fR 选项
+（或 \fI\-\-hex\fR 或 \fI\-\-raw\fR），
+否则不输出签名和
+IDENTIFY (PACKET) DEVICE 响应。
+给出 \fI\-\-long\fR 选项时，
+IDENTIFY (PACKET) DEVICE 响应
+按 ATA 设备的惯例，
+以 256 个（16 位）字输出。
+要将该响应看作字节串，
+请使用 \&'\-HH' 选项。
+要将输出格式化为适合 hdparm 解码，
+请使用 \&'\-HHH' 或 \&'\-rr' 选项。
+例如，若 \&'dev/sdb' 是 SAT 层后的
+SATA 磁盘，则此命令：
+\&'sg_vpd \-p ai \-HHH /dev/sdb | hdparm \-\-Istdin'
+应能解码 ATA IDENTIFY (PACKET) DEVICE
+响应。
+.SH "注释"
+由于有些 VPD 页
+（例如 Extended INQUIRY 页）
+依赖于标准 INQUIRY 响应中的设置，
+因此当 \fIPG\fR 设为 \&'\-1' 或 \&'sinq' 时，
+标准 INQUIRY 响应作为
+伪 VPD 页输出。此外，
+给出 \&'\-\-long' 选项时，
+会利用标准 INQUIRY 响应信息
+（例如 PDT 和 PROTECT 字段），
+扩展某些字段的解码
+（例如 Extended INQUIRY 页的 SPT 字段）。
+.PP
+\fIDEVICE\fR 以只读标志打开
+（例如在 Unix 中用 O_RDONLY 标志）。
+.SH "退出状态"
+sg_vpd 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "示例"
+本页示例使用 Linux 设备名。
+其他受支持操作系统中
+合适的设备名见 sg3_utils(8) 手册页。
+.PP
+要查看设备支持哪些 VPD 页，
+请不带选项使用。
+先显示命令行调用，
+随后是典型响应：
+.PP
+   # sg_vpd /dev/sdb
+.br
+Supported VPD pages VPD page:
+  Supported VPD pages [sv]
+  Unit serial number [sn]
+  Device identification [di]
+  Extended inquiry data [ei]
+  Block limits (SBC) [bl]
+.PP
+要查看每个受支持页关联的
+VPD 页号，请在上述命令行
+加上 \&'\-\-long' 选项。
+要查看某个 VPD 页，
+可将其页号或缩写给
+\&'\-\-page=' 选项。
+页名缩写显示在上面的方括号中。
+下一个示例列出
+Extended inquiry data VPD 页：
+.PP
+   # sg_vpd \-\-page=ei /dev/sdb
+   extended INQUIRY data VPD page:
+     ACTIVATE_MICROCODE=0 SPT=0 GRD_CHK=0 APP_CHK=0 REF_CHK=0
+     UASK_SUP=0 GROUP_SUP=0 PRIOR_SUP=0 HEADSUP=1 ORDSUP=1 SIMPSUP=1
+     WU_SUP=0 CRD_SUP=0 NV_SUP=0 V_SUP=0
+     P_I_I_SUP=0 LUICLR=0 R_SUP=0 CBCS=0
+     Multi I_T nexus microcode download=0
+     Extended self\-test completion minutes=0
+     POA_SUP=0 HRA_SUP=0 VSA_SUP=0
+.PP
+要检查磁盘是否支持
+任何保护类型，
+请对 Extended inquiry data VPD 页
+使用 \&'\-\-long' 选项：
+.PP
+   # sg_vpd \-\-page=ei \-\-long /dev/sdb
+   extended INQUIRY data VPD page:
+     ACTIVATE_MICROCODE=0
+     SPT=1 [protection types 1 and 2 supported]
+     GRD_CHK=1
+     ....
+.PP
+搜索所有共用 VPD 页号 0xb0
+的页的名称（和缩略语）。
+.PP
+   # sg_vpd \-\-page=0xb0 \-\-enumerate
+   Matching standard VPD pages:
+     bl         0xb0      Block limits (SBC)
+     oi         0xb0      OSD information
+     sad        0xb0      Sequential access device capabilities (SSC)
+.PP
+下面是一些使用 \&"\-\-all" 选项的示例。
+将所有 VPD 页的
+ASCII 十六进制表示发送到文件：
+.PP
+   # sg_vpd \-\-all \-HHHH /dev/sg3 > all_vpds.hex
+.PP
+之后某个时间可用以下命令
+解码该文件：
+.PP
+   # sg_vpd \-\-all \-\-inhex=all_vpds.hex
+.PP
+要做与前一示例等价的操作，
+但使用包含二进制的文件：
+.PP
+   # sg_vpd \-\-all \-\-raw /dev/sg3 > all_vpds.bin
+   # sg_vpd \-\-all \-\-raw \-\-inhex=all_vpds.bin
+.PP
+注意，第二次（\-\-inhex）调用
+必须给出 \&"\-\-raw"\&，
+以提醒本工具 all_vpds.bin
+包含二进制，因为它默认假定
+为 ASCII 十六进制。
+接下来我们只解码 T10 指定的 VPD 页，
+排除从页号 0xc0 开始的
+厂商特定 VPD 页：
+.PP
+   # sg_vpd \-\-all \-\-page=0xbf \-\-raw \-\-inhex=all_vpds.bin
+.PP
+在 Linux 中，一些重要 VPD 页响应
+（例如 0、80h 和 83h）的二进制映像
+缓存在 sysfs 伪文件系统的文件中。
+由于 VPD 页内容几乎从不改变，
+解码那些文件将给出
+与探测设备相同的输出，
+且还有一个好处：
+解码那些文件不需要 root 权限。
+下面显示长形式和短形式：
+.PP
+   sg_vpd \-\-raw \-\-inhex=/sys/class/scsi_generic/sg3/device/vpd_pg83
+.PP
+   sg_vpd \-rI /sys/class/scsi_generic/sg3/device/vpd_pg83
+.PP
+若 /dev/sg3 是 2:0:0:0 处的磁盘，
+则此调用应给出更详细的输出，
+但与前两个示例基本相同。
+.PP
+   sg_vpd \-v \-r \-I /sys/class/scsi_disk/2:0:0:0/device/vpd_pg83
+.PP
+更多示例见
+https://sg.danny.cz/sg/sg3_utils.html 网页。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2006\-2023 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_inq(sg3_utils), sg3_utils(sg3_utils), sdparm(sdparm), hdparm(hdparm)
