@@ -1,0 +1,170 @@
+.ll 140
+.TH FQ_CoDel "9" "4 June 2012" "iproute2" "系统管理命令"
+.SH "名称"
+CoDel \- 带受控延迟（CoDel）的公平排队（FQ）
+.SH "概述"
+.B tc qdisc ... fq_codel
+[
+.B limit
+PACKETS ] [
+.B flows
+NUMBER ] [
+.B target
+TIME ] [
+.B interval
+TIME ] [
+.B quantum
+BYTES ] [
+.B ecn
+|
+.B noecn
+] [
+.B ce_threshold
+TIME ] [
+.B ce_threshold_selector
+VALUE/MASK ] [
+.B memory_limit
+BYTES ]
+
+.SH "描述"
+FQ_Codel（公平排队受控延迟）是一种排队规则，
+它将公平排队与 CoDel AQM 方案结合在一起。
+FQ_Codel 使用随机模型将进入的数据包
+分类到不同的流中，
+用于为使用该队列的所有流
+提供公平的带宽份额。
+每个这样的流都由
+CoDel 排队规则管理。
+由于 CoDel 内部使用 FIFO 队列，
+因此避免了流内的重新排序。
+
+.SH "参数"
+.SS limit
+与
+.B codel
+的语义相同，
+是实际队列大小的硬性上限。
+当达到此上限时，
+进入的数据包将被丢弃。
+默认值为 10240 个数据包。
+
+.SS memory_limit
+为此 FQ-CoDel 实例中可排队的
+总字节数设置上限。
+将执行
+.B limit
+参数的数据包上限
+与内存上限中较低的一个。
+默认值为 32 MB。
+
+.SS flows
+是进入的数据包被分类到的流的数量。
+由于哈希的随机性质，
+多个流可能最终被哈希到同一个槽位。
+较新的流优先于较旧的流。
+此参数只能在加载时设置，
+因为必须为哈希表分配内存。
+默认值为 1024。
+
+.SS target
+与
+.B codel
+的语义相同，
+是可接受的最小持续/持久队列延迟。
+通过跟踪数据包经历的
+局部最小队列延迟来识别此最小延迟。
+默认值为 5ms。
+
+.SS interval
+与
+.B codel
+的语义相同，
+用于确保测得的最小延迟不会变得太旧。
+最小延迟必须在长度为
+.BR interval
+的最后一个时间段内经历过。
+它应设置为通过瓶颈的最坏情况 RTT 的量级，
+以便端点有足够的时间做出反应。
+默认值为 100ms。
+
+.SS quantum
+是用作公平排队算法中 \&'deficit' 的字节数。
+默认值设置为 1514 字节，
+对应于以太网 MTU 加上 14 字节的硬件报头长度。
+
+.SS ecn | noecn
+与
+.B codel
+的语义相同，
+可用于标记数据包而不是丢弃它们。
+如果已启用
+.BR ecn ，
+则可以使用
+.B noecn
+将其关闭，反之亦然。
+与
+.B codel
+不同，
+.B ecn
+默认开启。
+
+.SS ce_threshold
+设置一个阈值，
+超过该阈值时所有数据包都将被标记为
+ECN 已经历拥塞（Congestion Experienced）。
+这对 DCTCP 风格的拥塞控制算法很有用，
+这类算法需要在非常浅的排队阈值下进行标记。
+
+.SS ce_threshold_selector
+设置一个过滤器，
+使
+.B ce_threshold
+功能仅应用于该 qdisc 所见流量的一部分。
+如果已设置，
+MASK 值将与 IP 报头的 diffserv/ECN 字节
+进行按位与运算，
+只有当此掩码运算的结果等于 VALUE 时，
+.B ce_threshold
+逻辑才会应用于该数据包。
+
+.SS drop_batch
+设置当超过
+.B limit
+或
+.B memory_limit
+时要丢弃的最大数据包数量。
+默认值为 64。
+
+.SH "示例"
+#tc qdisc add   dev eth0 root fq_codel
+.br
+#tc -s qdisc show
+.br
+qdisc fq_codel 8002: dev eth0 root refcnt 2 limit 10240p flows 1024 quantum 1514
+ target 5.0ms interval 100.0ms ecn
+   Sent 428514 bytes 2269 pkt (dropped 0, overlimits 0 requeues 0)
+   backlog 0b 0p requeues 0
+    maxpacket 256 drop_overlimit 0 new_flow_count 0 ecn_mark 0
+    new_flows_len 0 old_flows_len 0
+
+#tc qdisc add dev eth0 root fq_codel limit 2000 target 3ms interval 40ms noecn
+.br
+#tc -s qdisc show
+.br
+qdisc fq_codel 8003: dev eth0 root refcnt 2 limit 2000p flows 1024 quantum 1514
+target 3.0ms interval 40.0ms
+ Sent 2588985006 bytes 1783629 pkt (dropped 0, overlimits 0 requeues 34869)
+ backlog 0b 0p requeues 34869
+  maxpacket 65226 drop_overlimit 0 new_flow_count 73 ecn_mark 0
+  new_flows_len 1 old_flows_len 3
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-codel (8),
+.BR tc-red (8)
+
+.SH "作者"
+FQ_CoDel 由 Eric Dumazet 实现。
+本手册页由 Vijay Subramanian 编写。
+请将更正报告发送到 Linux Networking
+邮件列表 <netdev@vger.kernel.org>。
