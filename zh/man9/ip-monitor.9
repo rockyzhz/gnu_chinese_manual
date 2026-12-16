@@ -1,0 +1,141 @@
+.ll 140
+.TH IP\-MONITOR "9" "13 Dec 2012" "iproute2" "系统管理命令"
+.SH "名称"
+ip-monitor, rtmon \- 状态监测
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.BR "ip monitor" " [ " all " |"
+.IR OBJECT-LIST " ] ["
+.BI file " FILENAME "
+] [
+.BI label
+] [
+.BI all-nsid
+] [
+.BI dev " DEVICE "
+]
+.sp
+
+.SH "选项"
+
+.TP
+.BR "\-t" , " \-timestamp"
+在事件消息之前单独一行打印时间戳，
+格式如下：
+    Timestamp: <Day> <Month> <DD> <hh:mm:ss> <YYYY> <usecs> usec
+    <EVENT>
+
+.TP
+.BR "\-ts" , " \-tshort"
+在事件消息之前同一行打印短时间戳，
+格式如下：
+    [<YYYY>-<MM>-<DD>T<hh:mm:ss>.<ms>] <EVENT>
+
+.SH "描述"
+.B ip
+工具可以持续监测设备、地址
+和路由的状态。
+这个选项的格式略有不同。
+具体来说，
+.B monitor
+命令位于命令行最前面，
+随后是对象列表：
+
+.BR "ip monitor" " [ " all " |"
+.IR OBJECT-LIST " ] ["
+.BI file " FILENAME "
+] [
+.BI label
+] [
+.BI all-nsid
+] [
+.BI dev " DEVICE "
+]
+
+.I OBJECT-LIST
+是要监测的对象类型列表。
+它可以包含
+.BR link ", " address ", " route ", " mroute ", " maddress ", " acaddress ", "
+.BR prefix ", "neigh ", " netconf ", "  rule ", " stats ", " nsid " 和 "
+.BR nexthop "。"
+如果没有给出
+.B file
+参数，
+.B ip
+会打开 RTNETLINK 并监听它，
+按前面各节描述的格式
+转储状态变化。
+
+.P
+如果设置了
+.BI label
+选项，每条消息之前会显示一个前缀，
+表明该消息所属的族。例如：
+.sp
+.in +2
+[NEIGH]10.16.0.112 dev eth0 lladdr 00:04:23:df:2f:d0 REACHABLE
+[LINK]3: eth1: <BROADCAST,MULTICAST> mtu 1500 qdisc pfifo_fast state DOWN group default
+    link/ether 52:54:00:12:34:57 brd ff:ff:ff:ff:ff:ff
+.in -2
+.sp
+
+.P
+如果设置了
+.BI all-nsid
+选项，程序会监听所有
+已在程序运行所在的网络命名空间中
+分配了 nsid 的网络命名空间。
+消息之前会显示一个前缀，
+表明消息来源的网络命名空间。例如：
+.sp
+.in +2
+[nsid 0]10.16.0.112 dev eth0 lladdr 00:04:23:df:2f:d0 REACHABLE
+.in -2
+.sp
+
+.P
+如果给出了
+.BI file
+选项，程序不监听 RTNETLINK，
+而是打开给定的文件并转储其内容。
+该文件应包含以二进制格式保存的
+RTNETLINK 消息。
+这样的文件可以用
+.B rtmon
+工具生成。该工具的命令行语法与
+.BR "ip monitor"
+类似。
+理想情况下，
+.B rtmon
+应在发出第一条网络配置命令之前启动。
+例如，如果在启动脚本中插入：
+.sp
+.in +8
+rtmon file /var/log/rtmon.log
+.in -8
+.sp
+之后就能查看完整的历史记录。
+
+.P
+不过，
+.B rtmon
+也可以在任何时候启动。
+它会在历史记录之前加上
+启动时刻转储的状态快照。
+
+.P
+如果给出了
+.BI dev
+选项，程序只打印与该设备相关的事件。
+
+.SH "相关命令"
+.br
+.BR ip (8)
+
+.SH "作者"
+Original Manpage by Michail Litvak <mci@owl.openwall.com>
+.br
+Manpage revised by Nicolas Dichtel <nicolas.dichtel@6wind.com>
