@@ -1,0 +1,335 @@
+.ll 140
+.TH IP\-NEIGHBOUR "9" "20 Dec 2011" "iproute2" "系统管理命令"
+.SH "名称"
+ip-neighbour \- 邻居/ARP 表管理。
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip
+.RI "[ " OPTIONS " ]"
+.B neigh
+.RI " { " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.BR "ip neigh" " { " add " | " del " | " change " | " replace " } { "
+.IR ADDR " [ "
+.B  lladdr
+.IR LLADDR " ] [ "
+.B nud
+.IR STATE " ] |"
+.B proxy
+.IR ADDR " } [ "
+.B  dev
+.IR DEV " ] [ "
+.BR router " ] [ "
+.BR use " ] [ "
+.BR managed " ] [ "
+.BR extern_learn " ] [ "
+.BR extern_valid " ]"
+
+.ti -8
+.BR "ip neigh" " { " show " | " flush " } [ " proxy " ] [ " to
+.IR PREFIX " ] [ "
+.B  dev
+.IR DEV " ] [ "
+.B  nud
+.IR STATE " ] [ "
+.B  vrf
+.IR NAME " ] ["
+.BR nomaster " ]"
+
+.ti -8
+.B ip neigh get
+.IR ADDR
+.B  dev
+.IR DEV
+
+.ti -8
+.IR STATE " := {"
+.BR permanent " | " noarp " | " stale " | " reachable " | " none " |"
+.BR incomplete " | " delay " | " probe " | " failed " }"
+
+.SH "描述"
+.B ip neigh
+命令操纵
+.I 邻居
+对象，它为共享同一链路的主机
+建立协议地址与链路层地址
+之间的绑定。
+邻居条目组织成表。
+IPv4 邻居表还有另一个名字
+——ARP 表。
+
+.P
+相应命令显示邻居绑定
+及其属性，添加新邻居条目，
+并删除旧条目。
+
+.TP
+ip neighbour add
+添加新的邻居条目
+.TP
+ip neighbour change
+修改现有条目
+.TP
+ip neighbour replace
+添加新条目或修改现有条目
+.RS
+.PP
+这些命令创建新的邻居记录，
+或更新现有记录。
+
+.TP
+.BI to " ADDRESS " （默认）
+邻居的协议地址。
+它可以是 IPv4 或 IPv6 地址。
+
+.TP
+.BI dev " NAME"
+该邻居所附着的接口。
+
+.TP
+.BI proxy
+表示我们是否在为此邻居条目
+做代理
+
+.TP
+.BI router
+表示该邻居是否为路由器
+
+.TP
+.BI use
+此邻居条目处于“使用中”。
+此选项可用于向内核表明，
+某控制器正在使用这个动态条目。
+若条目不存在，内核将解析它。
+若它存在，将触发一次
+刷新该邻居条目的尝试。
+
+.TP
+.BI managed
+此邻居条目是“受管理的”。
+此选项可用于向内核表明，
+某控制器正在使用这个动态条目。
+与“use”不同，若条目不存在，
+内核将解析它，并周期性地
+尝试自动刷新该邻居条目，
+使其在可能时保持已解析状态。
+
+.TP
+.BI extern_learn
+此邻居条目是外部学习到的。
+此选项可用于向内核表明，
+这是控制器学到的动态条目。
+内核不会回收这样的条目。
+
+.TP
+.BI extern_valid
+此邻居条目是外部学习到的，
+且已被判定为有效。
+内核不会删除或使该条目失效，
+但可以探测该条目，并在条目
+变得可达时通知用户空间。
+若探测条目后未收到确认，
+内核会把条目恢复为 stale 状态。
+
+.TP
+.BI lladdr " LLADDRESS"
+邻居的链路层地址。
+.I LLADDRESS
+也可以是
+.BR "null" 。
+
+.TP
+.BI nud " STATE"
+邻居条目的状态。
+.B nud
+是 \&'Neighbour Unreachability Detection'
+（邻居不可达检测）的缩写。
+状态可取下列值之一：
+
+.RS
+.TP
+.B permanent
+邻居条目永久有效，
+只能以管理方式删除。
+.TP
+.B noarp
+邻居条目有效。
+不会尝试验证此条目，
+但它可在其生存期到期时删除。
+.TP
+.B reachable
+邻居条目有效，
+直至可达性超时到期。
+.TP
+.B stale
+邻居条目有效但可疑。
+若条目原本有效，且本命令
+未改变其地址，则
+.B ip neigh
+的此选项不改变邻居状态。
+.TP
+.B none
+.ad l
+这是一个伪状态，
+用于最初创建邻居条目时，
+或在条目可被自由删除之前
+尝试删除它之后。
+.ad b
+.TP
+.B incomplete
+邻居条目尚未被验证/解析。
+.TP
+.B delay
+邻居条目的验证当前被延迟。
+.TP
+.B probe
+正在探测该邻居。
+.TP
+.B failed
+已超过最大探测次数仍未成功，
+邻居验证最终失败。
+.RE
+.RE
+
+.TP
+ip neighbour delete
+删除邻居条目
+.RS
+.PP
+参数与
+.BR "ip neigh add"
+相同，只是
+.B lladdr
+和
+.B nud
+会被忽略。
+
+.PP
+.B 警告：
+尝试删除或手动修改内核创建的
+.B noarp
+条目，可能导致不可预知的行为。
+特别是，即使在
+.B NOARP
+接口上，或地址为组播或广播时，
+内核也可能尝试解析此地址。
+.RE
+
+.TP
+ip neighbour show
+列出邻居条目
+.RS
+.TP
+.BI to " ADDRESS " （默认）
+选择要列出的邻居的前缀。
+
+.TP
+.BI dev " NAME"
+只列出附着在此设备上的邻居。
+
+.TP
+.BI vrf " NAME"
+只列出给定 VRF 的邻居。
+
+.TP
+.BI nomaster
+只列出附着在无主接口上的邻居。
+
+.TP
+.BI proxy
+列出邻居代理。
+
+.TP
+.B unused
+只列出当前未在使用的邻居。
+
+.TP
+.BI nud " STATE"
+只列出处于此状态的邻居条目。
+.I NUD_STATE
+取下文列出的值，或特殊值
+.B all
+（意为所有状态）。
+此选项可出现多次。
+若无此选项，
+.B ip
+列出除
+.B none
+和
+.BR "noarp"
+以外的所有条目。
+.RE
+
+.TP
+ip neighbour flush
+刷新（清除）邻居条目
+.RS
+此命令的参数与
+.B show
+相同。区别在于：不给参数时
+它不运行，且默认要清除的
+邻居状态不包括
+.B permanent
+和
+.BR "noarp" 。
+
+.PP
+使用
+.B -statistics
+选项时，命令变得冗长。
+它打印已删除邻居的数量，
+以及清除邻居表所用的轮数。
+若该选项给出两次，
+.B ip neigh flush
+还会转储所有已删除的邻居。
+.RE
+
+.TP
+ip neigh get
+给定设备，查找通往某目的地的
+邻居条目
+.RS
+
+.TP
+.BI proxy
+表示我们是否应查找代理邻居条目
+
+.TP
+.BI to " ADDRESS " （默认）
+选择要查询的邻居的前缀。
+
+.TP
+.BI dev " NAME"
+获取附着在此设备上的邻居条目。
+.RE
+
+.SH "示例"
+.PP
+ip neighbour
+.RS
+显示内核中当前的邻居表。
+.RE
+.PP
+ip neigh flush dev eth0
+.RS
+删除设备 eth0 上邻居表中的条目。
+.RE
+.PP
+ip neigh get 10.0.1.10 dev eth0
+.RS
+在内核中执行邻居查找，
+并返回一个邻居条目。
+.RE
+
+.SH "相关命令"
+.br
+.BR ip (8)
+
+.SH "作者"
+原始 man 页由 Michail Litvak <mci@owl.openwall.com> 编写
