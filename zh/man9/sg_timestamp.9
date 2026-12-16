@@ -1,0 +1,182 @@
+.ll 140
+.TH SG_TIMESTAMP "9" "April 2018" "sg3_utils\-1.43" "SCSI 与设备工具"
+.SH "名称"
+sg_timestamp \- 在 SCSI 设备上报告或设置时间戳
+.SH "概述"
+.B sg_timestamp
+[\fI\-\-elapsed\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR]
+[\fI\-\-milliseconds=MS\fR] [\fI\-\-no\-timestamp\fR] [\fI\-\-origin\fR]
+[\fI\-\-raw\fR] [\fI\-\-readonly\fR] [\fI\-\-seconds=SECS\fR] [\fI\-\-srep\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+.\" Add any additional description here
+向 \fIDEVICE\fR 发送 SCSI REPORT TIMESTAMP 或 SET TIMESTAMP 命令\&.
+.br
+这些命令见于 SPC\-5 草案标准修订版 7（spc5r07.pdf）\&.
+.PP
+若给出了 \fI\-\-milliseconds=MS\fR 或 \fI\-\-seconds=SECS\fR 之一
+（两者不能同时给出），
+则发送 SET TIMESTAMP 命令；
+否则发送 REPORT TIMESTAMP 命令\&.
+.PP
+时间戳以自 1970\-01\-01 00:00:00 UTC 起的毫秒数
+在 \fIDEVICE\fR 与主机之间发送和接收，
+并保存在一个 48 位无符号整数中\&.
+.br
+Unix 机器也使用同一纪元，
+但它们通常保存的是自该纪元起的秒数\&.
+.br
+Unix 的 date 命令（尤其是其 "+%s" 格式）
+便于在时间戳与更易读的形式之间转换\&.
+.br
+参见下面的“示例”一节\&.
+.PP
+还有一个选项类似的配套工具 sg_sat_datetime，
+可用于访问或设置 ATA 设备（通常是 SATA 磁盘）中的日期和时间\&.
+.br
+sg_sat_datetime 通过 SCSI to ATA Translation（SAT）层
+发出 ATA 命令\&.
+.SH "选项"
+长选项的参数对短选项同样是必需的\&.
+.TP
+\fB\-e\fR, \fB\-\-elapsed\fR
+假定 REPORT TIMESTAMP 中的时间戳是自某个事件
+（如电源循环或硬复位）起经过的时间，
+并把输出格式化为 “<n> days hh:mm:ss.xxx”，
+其中 hh 是小时（00 到 23，含）；
+mm 是分钟（00 到 59，含）；
+ss 是秒（00 到 59，含）；
+xxx 是毫秒（000 到 999，含）\&.
+.br
+若天数为 0，
+则不会输出 “0 days”，
+除非该选项被给出两次或更多次\&.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息然后退出\&.
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以 ASCII 十六进制形式在标准错误上输出 REPORT TIMESTAMP 的响应\&.
+.br
+该响应不会被解码\&.
+.TP
+\fB\-m\fR, \fB\-\-milliseconds\fR=\fIMS\fR
+\fIMS\fR 是要用 SCSI SET TIMESTAMP 命令
+在 \fIDEVICE\fR 中设置的、自 1970\-01\-01 00:00:00 UTC 起的毫秒数\&.
+.TP
+\fB\-N\fR, \fB\-\-no\-timestamp\fR
+调用 REPORT TIMESTAMP 时，
+此选项抑制时间戳值（以秒或毫秒计）的输出\&.
+.br
+在尝试解码时间戳起点（见 \fI\-\-origin\fR 选项）时，
+这有助于让输出不那么杂乱\&.
+.TP
+\fB\-o\fR, \fB\-\-origin\fR
+REPORT TIMESTAMP 返回的参数数据中含有一个“时间戳起点”字段\&.
+.br
+给出此选项时，
+该字段会被解码并在输出时间戳值之前打印出来\&.
+.br
+默认动作（即未给出该选项时）是不打印这个解码后的字段\&.
+.br
+T10 把该字段定义为“初始化返回设备时钟的最近事件”\&.
+.br
+值为 0 表示上电或硬复位初始化了时钟；
+2 表示由 SET TIMESTAMP 初始化了时钟；
+3 表示由其他方法初始化了时钟\&.
+.br
+给出一次时，输出一个描述性字符串（在时间戳值之前的那一行）；
+.br
+给出两次时，输出 TIMESTAMP ORIGIN 字段的值
+.br
+（十进制，取值 0 到 7，含）；
+.br
+给出三次时，输出一行形如 ‘TIMESTAMP_ORIGIN=<value>’ 的内容\&.
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制形式（输出到标准输出）给出 SCSI REPORT TIMESTAMP 的响应
+（即 data\-out 缓冲区）\&.
+.br
+注意，给出此选项时 \fI\-\-origin\fR 和 \fI\-\-srep\fR 选项会被忽略\&.
+.br
+此外，所有错误消息和详细消息都输出到标准错误\&.
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR\&.
+.br
+默认动作是以读写方式打开 \fIDEVICE\fR\&.
+.TP
+\fB\-s\fR, \fB\-\-seconds\fR=\fISECS\fR
+\fISECS\fR 是要用 SCSI SET TIMESTAMP 命令
+在 \fIDEVICE\fR 中设置的、自 1970\-01\-01 00:00:00 UTC 起的秒数\&.
+.br
+在用于 SET TIMESTAMP 命令之前，
+\fISECS\fR 会乘以 1000\&.
+.TP
+\fB\-S\fR, \fB\-\-srep\fR
+报告自 1970\-01\-01 00:00:00 UTC 起的秒数\&.
+.br
+做法是把 SCSI REPORT TIMESTAMP 命令返回的值除以 1000\&.
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）\&.
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串然后退出\&.
+.SH "退出状态"
+sg_timestamp 成功时退出状态为 0\&.
+.br
+否则参见 sg3_utils(8) 手册页\&.
+.SH "说明"
+控制扩展模式页中的 TCMOS 位和 SCSIP 位（见 sdparm）
+会改变 \fIDEVICE\fR 所持时间戳的行为\&.
+.PP
+目前只有 Utilization 日志页（sbc4r09.pdf）中的
+“基于日期和时间的利用率”参数使用时间戳\&.
+.br
+参见 sg_logs 工具\&.
+.br
+厂商专属命令和日志页也可能使用时间戳\&.
+.SH "示例"
+在 Unix 机器（如 Linux、FreeBSD 和 Solaris）上，
+使用时间戳时 date 命令很有用\&.
+.PP
+若要从 \fIDEVICE\fR 获取时间戳并显示为易读形式，
+可以使用：
+.PP
+   # sg_timestamp \-S /dev/sdb
+   1448993950
+   # date \-\-date=@1448993950
+   Tue Dec  1 13:19:10 EST 2015
+   # date \-R \-\-date="@1448993950"
+   Tue, 01 Dec 2015 13:19:10 \-0500
+.PP
+后两条 date 命令显示的是同一日期的不同形式
+（即自 1970\-01\-01 00:00:00 UTC 起的 1448993950 秒）\&.
+.br
+sg_timestamp 和 date 命令可以用反引号组合起来：
+.PP
+   # date \-R \-\-date=@`sg_timestamp \-S /dev/sdc`
+   Wed, 16 Dec 2015 20:12:59 \-0500
+.PP
+若要把 \fIDEVICE\fR 上的时间戳设置为当前时间（近似），
+可以使用：
+.PP
+   # date +%s
+   1448993955
+   # sg_timestamp \-\-seconds=1448993955 /dev/sdb
+.PP
+这两条命令行可以用反引号合并成一条：
+.PP
+   # sg_timestamp \-\-seconds=`date +%s` /dev/sdb
+.SH "作者"
+由 Douglas Gilbert 编写\&.
+.SH "报告缺陷"
+请把缺陷报告到 <dgilbert at interlog dot com>\&.
+.SH "版权"
+Copyright \(co 2015\-2018 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "另见"
+.B sdparm(sdparm), sg_logs(sg3_utils), sg_sat_datetime(sg3_utils)
