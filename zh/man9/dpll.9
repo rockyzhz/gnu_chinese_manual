@@ -1,0 +1,466 @@
+.ll 140
+.TH DPLL "9" "23 October 2025" "iproute2" "系统管理命令"
+.SH "名称"
+dpll \- 数字锁相环（DPLL）子系统管理
+.SH "概述"
+.ad l
+.in +8
+.ti -8
+.B dpll
+.RI "[ " OPTIONS " ]"
+.B device
+.RI "{ " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.B dpll
+.RI "[ " OPTIONS " ]"
+.B pin
+.RI "{ " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.B dpll
+.RI "[ " OPTIONS " ]"
+.B monitor
+
+.ti -8
+.IR OPTIONS " := { "
+\fB\-V\fR[\fIersion\fR] |
+\fB\-j\fR[\fIson\fR] |
+\fB\-p\fR[\fIretty\fR] }
+
+.SH "描述"
+.B dpll
+工具用于配置和监测数字锁相环
+（DPLL）设备与引脚。DPLL 用于
+各种硬件中的时钟同步，尤其是在
+电信和网络设备中。
+.PP
+一个 DPLL 设备可以锁定到一个或
+多个输入引脚，并提供同步的输出。
+引脚可以是物理的外部信号
+（如 GNSS 1PPS、SyncE），也可以是
+内部振荡器。
+
+.SH "选项"
+.TP
+.BR "\-V" , " \-Version"
+打印
+.B dpll
+工具的版本并退出。
+
+.TP
+.BR "\-j" , " \-json"
+以 JavaScript 对象表示法（JSON）
+输出结果。
+
+.TP
+.BR "\-p" , " \-pretty"
+与 \-j 组合时，生成带缩进和
+换行的美化 JSON 输出，
+便于人工阅读。
+
+.SH "设备命令"
+
+.SS dpll device show [ id ID ]
+
+显示 DPLL 设备的信息。
+如果未指定参数，
+则显示系统中的全部设备。
+
+.TP
+.BI id " ID"
+只显示指定数字标识符的设备。
+
+.PP
+输出包括：
+.RS
+.IP \[bu] 2
+设备 ID
+.IP \[bu]
+提供该设备的模块名
+.IP \[bu]
+时钟 ID（唯一标识符）
+.IP \[bu]
+工作模式（manual、automatic、
+holdover、freerun）
+.IP \[bu]
+锁定状态（locked-ho-ack、locked、
+unlocked、holdover）
+.IP \[bu]
+温度（如支持）
+.IP \[bu]
+类型（PPS 或 EEC）
+.RE
+
+.SS dpll device set id ID [ phase-offset-monitor { enable | disable } ] [ phase-offset-avg-factor FACTOR ]
+
+配置 DPLL 设备参数。
+
+.TP
+.BI id " ID"
+指定要配置的设备（必填）。
+
+.TP
+.BI phase-offset-monitor " { enable | disable | true | false | 0 | 1 }"
+启用或禁用设备与其引脚之间的
+相位偏移监测。启用后，内核会
+持续测量并报告相位差。
+
+.TP
+.BI phase-offset-avg-factor " FACTOR"
+设置应用于相位偏移计算的
+平均因子（1-255）。数值越大，
+测量越平滑，但响应越慢。
+
+.SS dpll device id-get [ module-name NAME ] [ clock-id ID ] [ type TYPE ]
+
+根据标识属性获取设备 ID。
+在脚本中需要查找设备的数字 ID 时
+很有用。应至少指定一个属性
+来标识该设备。
+
+.TP
+.BI module-name " NAME"
+内核模块名。
+
+.TP
+.BI clock-id " ID"
+64 位时钟标识符，
+以十进制或十六进制（0x 前缀）表示。
+
+.TP
+.BI type " TYPE"
+设备类型：
+.BR pps " 或 " eec 。
+
+.SH "引脚命令"
+
+.SS dpll pin show [ id ID ] [ device ID ]
+
+显示 DPLL 引脚的信息。
+如果未指定参数，
+则显示系统中的全部引脚。
+
+.TP
+.BI id " ID"
+只显示指定数字标识符的引脚。
+
+.TP
+.BI device " ID"
+只显示与指定设备 ID 关联的引脚。
+
+.PP
+输出包括：
+.RS
+.IP \[bu] 2
+引脚 ID
+.IP \[bu]
+模块名
+.IP \[bu]
+时钟 ID
+.IP \[bu]
+板卡标签（来自设备树或 ACPI 的
+硬件标签）
+.IP \[bu]
+引脚类型（mux、ext、
+synce-eth-port、int-oscillator、gnss）
+.IP \[bu]
+频率及支持的频率范围
+.IP \[bu]
+能力（state-can-change、
+priority-can-change、
+direction-can-change）
+.IP \[bu]
+相位调整范围、粒度与当前值
+.IP \[bu]
+父设备关系（方向、优先级、
+状态、相位偏移）
+.IP \[bu]
+父引脚关系
+.IP \[bu]
+参考同步信息
+.IP \[bu]
+Esync 频率支持（如适用）
+.RE
+
+.SS dpll pin set id ID [ PARAMETER VALUE ] ...
+
+配置 DPLL 引脚参数。
+可以在一条命令中指定多个参数。
+
+.TP
+.BI id " ID"
+指定要配置的引脚（必填）。
+
+.TP
+.BI frequency " FREQ"
+以 Hz 设置引脚频率。
+引脚必须支持指定的频率
+（查看 pin show 输出中的
+frequency-supported 范围）。
+
+.TP
+.BI phase-adjust " ADJUSTMENT"
+以皮秒设置相位调整。
+该值微调输出信号的相位。
+负值使相位向后移动，
+正值使相位向前移动。
+该值必须位于 phase-adjust-min
+与 phase-adjust-max 范围内。
+
+.TP
+.BI esync-frequency " FREQUENCY"
+为有能力的引脚以 Hz 设置增强型
+SyncE（同步以太网）频率。
+
+.TP
+.BI parent-device " DEVICE_ID " "[ " "direction DIR" " ] [ " "prio PRIO" " ] [ " "state STATE" " ]"
+配置该引脚与父 DPLL 设备之间的
+关系。
+.RS
+.TP
+.BI direction " { input | output }"
+设置引脚相对于父设备的方向。
+.TP
+.BI prio " PRIORITY"
+设置该引脚在父设备上的
+优先级（0-255）。
+.TP
+.BI state " { connected | disconnected | selectable }"
+设置引脚在父设备上的状态。
+.RE
+
+.TP
+.BI parent-pin " PIN_ID " "[ " "state STATE" " ]"
+配置与父引脚的关系。
+
+.TP
+.BI reference-sync " PIN_ID " "[ " "state STATE" " ]"
+配置与另一引脚的参考同步关系。
+
+.SS dpll pin id-get [ SELECTOR ] ...
+
+根据标识属性获取引脚 ID。
+
+.TP
+.BI module-name " NAME"
+按内核模块名过滤。
+
+.TP
+.BI clock-id " ID"
+按 64 位时钟标识符过滤。
+
+.TP
+.BI board-label " LABEL"
+按板卡标签（硬件标识符）过滤。
+
+.TP
+.BI panel-label " LABEL"
+按面板标签过滤。
+
+.TP
+.BI package-label " LABEL"
+按封装标签过滤。
+
+.TP
+.BI type " TYPE"
+按引脚类型过滤：
+.BR mux ", " ext ", " synce-eth-port ", " int-oscillator ", " gnss 。
+
+.SH "监测命令"
+
+.SS dpll monitor
+
+实时监测 DPLL 子系统事件。
+显示以下方面的通知：
+.RS
+.IP \[bu] 2
+设备的创建、删除与配置变更
+.IP \[bu]
+引脚的创建、删除与配置变更
+.IP \[bu]
+锁定状态变更
+.IP \[bu]
+相位偏移更新
+.IP \[bu]
+频率变更
+.RE
+
+.PP
+事件以其类型为前缀：
+[DEVICE_CREATE]、[DEVICE_CHANGE]、
+[DEVICE_DELETE]、[PIN_CREATE]、
+[PIN_CHANGE]、[PIN_DELETE]。
+
+.PP
+按 Ctrl+C 停止监测。
+
+.SH "示例"
+
+.SS "显示全部 DPLL 设备"
+.nf
+.B dpll device show
+.fi
+
+.SS "以 JSON 格式显示指定设备"
+.nf
+.B dpll -j device show id 0
+.fi
+
+.SS "在设备 0 上启用相位偏移监测"
+.nf
+.B dpll device set id 0 phase-offset-monitor enable
+.fi
+
+.SS "显示全部引脚"
+.nf
+.B dpll pin show
+.fi
+
+.SS "以美化 JSON 输出显示引脚"
+.nf
+.B dpll -jp pin show id 5
+.fi
+
+.SS "将引脚频率设置为 10 MHz"
+.nf
+.B dpll pin set id 0 frequency 10000000
+.fi
+
+.SS "配置引脚与父设备的关系"
+.nf
+.B dpll pin set id 1 parent-device 0 prio 10 direction input state connected
+.fi
+
+.SS "将相位调整 -1000 皮秒"
+.nf
+.B dpll pin set id 2 phase-adjust -1000
+.fi
+
+.SS "一次设置多个引脚参数"
+.nf
+.B dpll pin set id 3 frequency 10000000 phase-adjust -1000
+.fi
+
+.SS "监测 DPLL 事件"
+.nf
+.B dpll monitor
+.fi
+
+.SS "以 JSON 格式监测事件"
+.nf
+.B dpll -jp monitor
+.fi
+
+.SS "按模块名获取设备 ID"
+.nf
+.B dpll device id-get module-name ice
+.fi
+
+.SS "按板卡标签获取引脚 ID"
+.nf
+.B dpll pin id-get board-label "GNSS-1PPS"
+.fi
+
+.SH "相位调整"
+相位调整以皮秒（1e-12 秒）指定，
+可微调信号相位。这对 5G 网络、
+高频交易等精确时间同步应用
+至关重要。
+
+.PP
+重要注意事项：
+.RS
+.IP \[bu] 2
+设置数值前检查 phase-adjust-min
+与 phase-adjust-max
+.IP \[bu]
+某些硬件要求数值是
+phase-adjust-gran 的倍数
+.IP \[bu]
+负值使相位向后移动（时间上更早）
+.IP \[bu]
+正值使相位向前移动（时间上更晚）
+.IP \[bu]
+内核会校验所有相位调整请求
+.RE
+
+.SH "能力"
+引脚可能具有各种能力，
+决定允许哪些操作：
+
+.TP
+.B state-can-change
+引脚的状态（connected/
+disconnected/selectable）可以修改。
+
+.TP
+.B priority-can-change
+引脚的优先级可以修改。这可能
+适用于顶层优先级，也可能适用于
+父设备关系内的优先级。
+
+.TP
+.B direction-can-change
+引脚的方向（input/output）
+可以修改。
+
+.PP
+尝试配置变更之前，使用
+.B dpll pin show
+检查引脚支持哪些能力。
+
+.SH "退出状态"
+.TP
+.B 0
+成功
+.TP
+.B 1
+一般失败
+.TP
+.B 2
+参数或用法无效
+.TP
+.B 255
+Netlink 通信错误
+
+.SH "注释"
+.IP \[bu] 2
+DPLL 子系统需要内核支持
+（CONFIG_DPLL=y 或 m）
+.IP \[bu]
+硬件支持因设备和驱动而异
+.IP \[bu]
+某些操作需要特定的硬件能力
+.IP \[bu]
+相位偏移值由硬件测量，
+不能直接设置
+.IP \[bu]
+设备/引脚配置的变更可能影响
+系统时钟同步
+
+.SH "相关命令"
+.BR ip (8),
+.BR devlink (8),
+.BR ethtool (8)
+
+.PP
+Linux 内核文档：
+.I Documentation/driver-api/dpll.rst
+
+.PP
+Netlink 规范：
+.I Documentation/netlink/specs/dpll.yaml
+
+.SH "作者"
+dpll 由 Arkadiusz Kubalewski、
+Vadim Fedorenko 等人编写。
+.PP
+本手册页由 Petr Oros 编写。
+
+.SH "报告缺陷"
+向 <netdev@vger.kernel.org> 报告缺陷
