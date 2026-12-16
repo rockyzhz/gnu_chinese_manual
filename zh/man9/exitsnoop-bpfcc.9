@@ -1,0 +1,114 @@
+.ll 140
+.TH exitsnoop 9 "2019-05-28" "USER COMMANDS" "用户命令"
+.SH "名称"
+exitsnoop \- 跟踪所有进程的终止事件（退出、致命信号）\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B exitsnoop [\-h] [\-t] [\-utc] [\-x] [\-p PID] [\-label LABEL] [\-per\-thread]
+.SH "描述"
+exitsnoop 跟踪进程的终止事件，显示命令名和终止原因，
+终止原因要么是正常退出，要么是致命信号\&.
+
+它可以捕获所有用户的进程、容器中的进程，
+以及变成僵尸进程的进程\&.
+
+它通过动态跟踪内核的 sched_process_exit() 函数来工作，
+因此内核中该函数一旦有变动，就需要相应更新\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-t
+增加一列，显示时间戳\&.
+.TP
+\-utc
+增加一列，显示时间戳，使用 UTC 时区\&.
+.TP
+\-x
+排除成功退出的进程，即 exit( 0 )\&.
+.TP
+\-p PID
+只跟踪该进程 ID（在内核中过滤）\&.
+.TP
+\-label LABEL
+用 LABEL 标记每一行（默认为 \&'exit\&'），
+标记位于第一列（若有时间戳则位于第二列）\&.
+.TP
+\-per\-thread
+按线程跟踪终止事件\&.
+.SH "示例"
+.TP
+跟踪所有进程的终止事件：
+#
+.B exitsnoop
+.TP
+跟踪所有进程的终止事件，并包含时间戳：
+#
+.B exitsnoop \-t
+.TP
+排除成功退出的进程，只包含非零退出码和致命信号：
+#
+.B exitsnoop \-x
+.TP
+只跟踪 PID 181：
+#
+.B exitsnoop \-p 181
+.TP
+用 \&'EXIT\&' 标记每一行输出：
+#
+.B exitsnoop \-\-label EXIT
+.TP
+按线程跟踪终止事件：
+#
+.B exitsnoop \-\-per\-thread
+.SH "字段"
+.TP
+TIME-TZ
+进程终止的时间 HH:MM:SS.sss，带毫秒，
+其中 TZ 为本地时区，若使用 \-\-utc 选项则为 \&'UTC\&'\&.
+.TP
+LABEL
+使用 \-\-label 选项时可选的标记\&.
+当多个跟踪工具的输出被排序合并到同一个输出中时，
+它与 \-t 选项的时间戳一起使用会很有用\&.
+.TP
+PCOMM
+进程／命令名\&.
+.TP
+PID
+进程 ID\&.
+.TP
+PPID
+将会收到 PID 终止通知的那个进程的进程 ID\&.
+.TP
+TID
+线程 ID\&.
+.TP
+EXIT_CODE
+exit() 的退出码，或致命信号的信号编号\&.
+.SH "开销"
+该工具跟踪内核的 sched_process_exit() 函数，并为每个事件打印输出\&.
+由于该事件的频率通常预期较低（< 1000/s），
+其开销也预期可以忽略\&.
+如果你有进程终止频率很高的应用程序，
+请先测试并了解其开销后再使用\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Arturo Martin-de-Nicolas
+.SH "相关命令"
+execsnoop(8)
