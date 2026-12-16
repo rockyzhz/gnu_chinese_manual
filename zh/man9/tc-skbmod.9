@@ -1,0 +1,166 @@
+.ll 140
+.TH "skbmod action in tc" "9" "21 Sep 2016" "iproute2" "系统管理命令"
+.SH "名称"
+skbmod \- 易用的数据包编辑动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action skbmod " "{ " "set "
+.IR SETTABLE " | "
+.BI swap " SWAPPABLE"
+.RB " | " ecn
+.RI "} [ " CONTROL " ] [ "
+.BI index " INDEX "
+]
+
+.ti -8
+.IR SETTABLE " := "
+.RB " [ " dmac
+.IR DMAC " ] "
+.RB " [ " smac
+.IR SMAC " ] "
+.RB " [ " etype
+.IR ETYPE " ] "
+
+.ti -8
+.IR SWAPPABLE " := "
+.B mac
+.ti -8
+
+.IR CONTROL " := {"
+.BR reclassify " | " pipe " | " drop " | " shot " | " continue " | " pass " }"
+.SH "描述"
+.B skbmod
+动作旨在作为现有
+.B pedit
+动作的易用性升级。
+不必再手动编辑以太网报头中
+8 位、16 位或 32 位的片段，
+.B skbmod
+允许对受支持的元素作完整替换。
+动作必须是
+.BR set "、" swap " 和 " ecn
+之一。
+.BR set " 和 " swap
+只影响以太网数据包，而
+.B ecn
+只影响 IP 数据包。
+.SH "选项"
+.TP
+.BI dmac " DMAC"
+将目的 MAC 地址改为指定的地址。
+.TP
+.BI smac " SMAC"
+将源 MAC 地址改为指定的地址。
+.TP
+.BI etype " ETYPE"
+将以太类型改为指定的值。
+.TP
+.BI mac
+用于交换 MAC 地址。
+.TP
+.B ecn
+用于把支持 ECN 的传输（ECT）IP 数据包
+标记为已遇到拥塞（CE）。
+不影响不支持 ECN 的传输（Non-ECT）数据包。
+.TP
+.I CONTROL
+以下关键字用于控制在此动作之后，
+如何继续遍历排队规则、类、
+过滤器与动作构成的树。
+.RS
+.TP
+.B reclassify
+从当前列表中的第一个过滤器重新开始。
+.TP
+.B pipe
+继续执行附加到同一过滤器的下一个动作。
+.TP
+.B drop
+.TQ
+.B shot
+丢弃该数据包。
+.TP
+.B continue
+用排在下一位的过滤器继续分类。
+.TP
+.B pass
+结束分类过程，返回调用它的排队规则，
+作进一步的数据包处理。这是默认行为。
+.RE
+.SH "示例"
+先看下面这个带 pedit 动作的过滤器：
+
+.RS
+.EX
+tc filter add dev eth1 parent 1: protocol ip prio 10 \\
+	u32 match ip protocol 1 0xff flowid 1:2 \\
+	action pedit munge offset -14 u8 set 0x02 \\
+	munge offset -13 u8 set 0x15 \\
+	munge offset -12 u8 set 0x15 \\
+	munge offset -11 u8 set 0x15 \\
+	munge offset -10 u16 set 0x1515 \\
+	pipe
+.EE
+.RE
+
+使用 skbmod 动作，这条命令可简化为：
+
+.RS
+.EX
+tc filter add dev eth1 parent 1: protocol ip prio 10 \\
+	u32 match ip protocol 1 0xff flowid 1:2 \\
+	action skbmod set dmac 02:15:15:15:15:15 \\
+	pipe
+.EE
+.RE
+
+若还要同时编辑源 MAC 地址和以太类型，
+复杂度会上升。
+若要用 skbmod 改动全部三个字段：
+
+.RS
+.EX
+tc filter add dev eth5 parent 1: protocol ip prio 10 \\
+	u32 match ip protocol 1 0xff flowid 1:2 \\
+	action skbmod \\
+	set etype 0xBEEF \\
+	set dmac 02:12:13:14:15:16 \\
+	set smac 02:22:23:24:25:26
+.EE
+.RE
+
+交换以太网报头中的目的与源 MAC 地址：
+
+.RS
+.EX
+tc filter add dev eth3 parent 1: protocol ip prio 10 \\
+	u32 match ip protocol 1 0xff flowid 1:2 \\
+	action skbmod \\
+	swap mac
+.EE
+.RE
+
+最后，为支持 ECN 的传输（ECT）数据包
+在 IP 报头中标记 CE 码点：
+
+.RS
+.EX
+tc filter add dev eth0 parent 1: protocol ip prio 10 \\
+	u32 match ip protocol 1 0xff flowid 1:2 \\
+	action skbmod \\
+	ecn
+.EE
+.RE
+
+单条命令中，
+.BR set "、" swap " 和 " ecn
+只能使用其中一个。
+试图在单条命令中使用多个，
+属于未定义行为；
+应改为把多条命令用管道串联。
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-u32 (8),
+.BR tc-pedit (8)
