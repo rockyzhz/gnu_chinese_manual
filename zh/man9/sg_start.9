@@ -1,0 +1,420 @@
+.ll 140
+.TH SG_START "9" "April 2021" "sg3_utils\-1.47" "sg3_utils 工具"
+.SH "名称"
+sg_start \- 发送 SCSI START STOP UNIT 命令：
+启动、停止、装载或弹出介质
+.SH "概述"
+.B sg_start
+[\fI0\fR] [\fI1\fR] [\fI\-\-eject\fR] [\fI\-\-help\fR] [\fI\-\-fl=FL\fR]
+[\fI\-\-immed\fR] [\fI\-\-load\fR] [\fI\-\-loej\fR] [\fI\-\-mod=PC_MOD\fR]
+[\fI\-\-noflush\fR] [\fI\-\-pc=PC\fR] [\fI\-\-readonly\fR] [\fI\-\-start\fR]
+[\fI\-\-stop\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.PP
+.B sg_start
+[\fI\-\-eject\fR] [\fI\-\-fl=FL\fR] [\fI\-i\fR] [\fI\-\-imm=0|1\fR]
+[\fI\-\-load\fR] [\fI\-\-loej\fR] [\fI\-\-mod=PC_MOD\fR] [\fI\-\-noflush\fR]
+[\fI\-\-pc=PC\fR] [\fI\-r\fR] [\fI\-\-start\fR] [\fI\-\-stop\fR] [\fI\-v\fR]
+[\fI\-V\fR] [\fI0|1\fR] \fIDEVICE\fR
+.SH "描述"
+sg_start 向 \fIDEVICE\fR 发送
+带所选选项的 SCSI START STOP UNIT 命令。
+最常用的选项是 \fI\-\-stop\fR，
+用于停转磁盘；
+以及 \fI\-\-start\fR，
+用于起转磁盘。
+对已经在转动的磁盘使用
+\fI\-\-start\fR 无害。
+还有更细粒度的控制：
+「电源状态」（power condition）：
+活动、空闲或待机。
+这用 \fI\-\-pc=PC\fR 选项设置。
+在某些语境下，「停止」状态
+也可视为一种额外的电源状态。
+.PP
+包含可移动介质的设备，
+如 cd/dvd，
+可使用 \fI\-\-loej\fR 选项：
+与 \fI\-\-start\fR 一起用时
+装载介质（即先装载介质再起转）。
+反之，\fI\-\-loej\fR 与
+\fI\-\-stop\fR 一起用时
+可弹出介质
+（即先停转再弹出介质）。
+更简单地，装载或弹出
+可移动介质可分别用
+\fI\-\-load\fR 或 \fI\-\-eject\fR 选项请求。
+.PP
+若未给出任何选项或参数，
+则假定 \fI\-\-start\fR；
+正如本工具的名称所示。
+.PP
+本工具支持两种命令行语法，
+概述中先给出的是首选语法，
+并在本节中说明。
+后面的旧命令行语法一节
+概述第二组选项。
+.PP
+Linux 注意事项：最好不要把
+标准块设备名（如 /dev/sdc）
+与 \fI\-\-stop\fR 选项一起使用。
+改用 sg 或 bsg 设备节点
+（见 lsscsi(8)）。
+块层有时会注意到磁盘停转，
+然后决定：「这不对」，
+又把它重新起转！
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+.TP
+\fB0\fR
+与 \fI\-\-stop\fR 动作相同。
+.TP
+\fB1\fR
+与 \fI\-\-start\fR 动作相同。
+.TP
+\fB\-e\fR, \fB\-\-eject\fR
+停止介质并将其从驱动器中弹出。
+仅适用于带可移动介质的设备。
+可能会被忽略（阻止），见下文。
+注意，这是可以在磁带机或
+CD/DVD/BD 播放器上做的操作，
+不能在硬盘或 SSD 上做！
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-f\fR, \fB\-\-fl\fR=\fIFL\fR
+设置光盘要「跳转」到的
+格式层号（MMC\-5 中定义）。
+\fIFL\fR 的值可为 0 到 3。
+选择此选项时，
+按 MMC\-5 要求在 cdb 中
+设置 FL、LoEj 和 Start 位；
+因此用户无需设置
+\fI\-\-start\fR 和/或 \fI\-\-load\fR 选项。
+.TP
+\fB\-i\fR, \fB\-\-immed\fR
+设置 START STOP UNIT 命令的
+IMM 位，使本工具立即返回，
+不等待介质完成所请求的操作。
+默认是等待介质完成
+所请求的操作后再返回。
+.TP
+\fB\-l\fR, \fB\-\-load\fR
+装载驱动器中的介质并启动它。
+仅适用于可移动介质。
+.TP
+\fB\-L\fR, \fB\-\-loej\fR
+设置 START STOP UNIT 命令的
+LOEJ 位。
+这在单元启动时装载介质，
+或在单元停止时弹出介质
+（即与 cdb 中的 START 位配合工作）。
+当 \&'pc > 0\&' 时忽略此选项。
+默认关闭（即不尝试装载或弹出介质）。
+若未给出启动/停止指示
+（即既无 \fI\-\-start\fR
+也无 \fI\-\-stop\fR）
+而给出了此选项，
+则假定装载并启动动作。
+.TP
+\fB\-m\fR, \fB\-\-mod\fR=\fIPC_MOD\fR
+其中 \fIPC_MOD\fR 是
+「电源状态修饰符」值。
+0 到 15（含）有效，0 为默认。
+cdb 中的这个
+「电源状态修饰符」字段
+是在 sbc3r13 之后添加的。
+.TP
+\fB\-n\fR, \fB\-\-noflush\fR
+在限制介质访问的
+本工具变体之前，
+不向介质执行刷新
+（如 SYNCHRONIZE CACHE 所做的）。
+使用 \fB\-\-stop\fR 选项
+就是限制介质访问的一个例子。
+cdb 中的这个 \&'noflush\&' 字段
+是在 sbc3r13 之后添加的。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。
+请作为第一个选项使用。
+.TP
+\fB\-p\fR, \fB\-\-pc\fR=\fIPC\fR
+其中 \fIPC\fR 是「电源状态」值。
+0 到 15（含）有效。
+默认值为 0。
+当 \&'\-\-pc=0\&' 时，
+\fB\-\-eject\fR、\fB\-\-load\fR、
+\fB\-\-loej\fR、\fB\-\-start\fR
+和 \fB\-\-stop\fR 有效。
+一些常见值是：
+1 表示「活动」电源状态（SBC）；
+2 表示空闲电源状态；
+3 表示待机电源状态；
+5 表示睡眠电源状态（MMC）；
+7 表示 LU_CONTROL（SBC）；
+0xa（十进制 10）表示
+FORCE_IDLE_0（SBC）；
+0xb（十进制 11）表示
+FORCE_STANDBY_0（SBC）。
+更多信息见 www.t10.org 上
+近期的 SBC\-3、MMC\-5 和 SAS 草案。
+.TP
+\fB\-r\fR, \fB\-\-readonly\fR
+以只读模式打开 \fIDEVICE\fR。
+在 Linux 中，
+若 \fIDEVICE\fR 是 ATA 磁盘，
+可能需要这样做来阻止
+讨厌的起转。
+这种讨厌的起转可能在本命令
+结束时发生，抵消
+\fI\-\-stop\fR 选项的效果。
+.TP
+\fB\-s\fR, \fB\-\-start\fR
+启动（起转）\fIDEVICE\fR。
+这设置 cdb 中的 START 位。
+对已启动的设备使用此选项无害。
+在没有其他选项时，
+此选项为默认
+（即设置 START cdb 位）。
+.TP
+\fB\-S\fR, \fB\-\-stop\fR
+停止（停转）\fIDEVICE\fR。
+这清除 cdb 中的 START 位。
+此操作通常在硬盘或 SSD 上做。
+对于 SSD，
+它将被置于低功耗模式，
+之后在恢复正常 IO 之前
+可能需要一次启动操作。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+可多次使用。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+为避免混淆，
+\fI0\fR、\fI1\fR、\fI\-\-eject\fR、
+\fI\-\-load\fR、\fI\-\-start\fR
+和 \fI\-\-stop\fR 中
+只应给出一个。
+.PP
+有一个关联的「电源状态」
+模式页（0x1a），
+其中可设置定时器值，
+以便在一段时间不活动后
+转换到空闲或待机状态。
+可用 sdparm 工具查看
+电源状态模式页，
+并在需要时更改它。
+若 \fIDEVICE\fR 处于空闲或
+待机电源状态，
+则 REQUEST SENSE 命令
+（见 sg_requests 工具）
+在近期的 SCSI 设备上
+应给出「no sense」检测键
+和「Low power condition on」
+附加检测代码。
+.PP
+弹出可移动介质
+（如 \&'sg_start \-\-eject /dev/hdd\&'，
+其中 \fIDEVICE\fR 是 ATAPI cd/dvd 驱动器）
+可能会被先前的
+SCSI PREVENT ALLOW MEDIUM REMOVAL
+命令阻止（见 sg_prevent）。
+在这种情况下，
+本工具应以设备生成的错误失败：
+illegal request / medium removal prevented。
+这可用 sg_prevent 覆盖，
+或例如
+\&'sdparm \-\-command=unlock /dev/hdd\&'。
+.PP
+SCSI TEST UNIT READY 命令
+可用来查明 \fIDEVICE\fR
+是否已准备好传输数据。
+若旋转介质已停止
+或仍在加速到全速，
+则 TEST UNIT READY 命令将给出
+「not ready」检测键
+和更有信息量的附加检测代码。
+见 sg_turs 工具。
+.PP
+在 2.4 系列 Linux 内核中，
+\fIDEVICE\fR 必须是
+SCSI 通用（sg）设备。
+在 2.6 系列中，
+也可指定块设备
+（如 SCSI 磁盘和 DVD 驱动器）。
+例如「sg_start 0 /dev/sda」
+在 2.6 系列内核中可以工作。
+.PP
+在 Linux 2.6 系列中，
+尤其是 ATA 磁盘，
+使用本工具停止（停转）磁盘
+可能不够，
+其他机制会在之后某个时候
+重新启动磁盘。
+用户还可另外用
+\&'echo offline > /sys/block/sda/device/state\&'
+把磁盘标记为「offline」，
+其中 sda 是磁盘的块设备名。
+要重新启动磁盘，
+可把「offline」换成「running」。
+注意，一旦 \&'state\&' 设为 offline，
+在设回 running 之前
+不能向设备发送任何 SCSI 命令。
+另外，通过直通接口停止磁盘
+（如 /dev/sg1 或 /dev/bsg/1:0:0:0）
+可减少不想要的副作用
+（如本工具完成时又重新启动它）。
+.SH "退出状态"
+sg_start 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "旧命令行选项"
+本节中的选项是 sg3_utils
+1.23 版之前唯一可用的选项。
+从那以后，本工具默认使用
+较新的命令行选项，
+可用 \fI\-\-old\fR（或 \fI\-O\fR）
+作为第一个选项来覆盖。
+另一种强制使用这些旧命令行
+选项的方法见「环境变量」一节。
+.PP
+注意，\fI\-\-loej\fR 在旧接口中的
+动作略有不同：
+当既未给出 \fI\-\-start\fR
+也未给出 \fI\-\-stop\fR
+（也没有它们的代理）时，
+\fI\-\-loej\fR 执行弹出操作。
+在相同情况下，
+较新的接口将执行装载操作。
+.PP
+sg_start 的早期版本有
+一个 \&'\-s\&' 选项，
+在发出 START STOP UNIT 命令之前
+执行 SYNCHRONIZE CACHE 命令。
+根据近期的 SBC\-2 草案，
+这在需要时隐式完成。
+因此 \&'\-s\&' 选项已被去掉。
+.PP
+除 \&'\-v\&' 和 \&'\-V\&' 外，
+所有选项都可带单个「\-」给出。
+例如：「sg_start \-stop /dev/sda」
+和「sg_start \-\-stop /dev/sda」
+等价。
+单「\-」形式是为了向后兼容。
+.TP
+\fB0\fR
+停止（停转）\fIDEVICE\fR。
+.TP
+\fB1\fR
+启动（起转）\fIDEVICE\fR。
+.TP
+\fB\-\-eject\fR
+停止介质并将其从驱动器中弹出。
+.TP
+\fB\-\-fl\fR=\fIFL\fR
+设置光盘要「跳转」到的
+格式层号（MMC\-5 中定义）。
+.TP
+\fB\-i\fR
+设置 START STOP UNIT 命令的
+IMM 位，使本工具立即返回，
+不等待介质停转。
+效果与 \&'\-\-imm=1\&' 相同。
+默认动作
+（不用此选项或 \&'\-\-imm=1\&' 选项时）
+是等待介质停转后再返回。
+.TP
+\fB\-\-imm\fR=\fI0|1\fR
+当 immediate 位为 1 时，
+本工具在 \fIDEVICE\fR
+收到命令后立即返回。
+当此选项为 0（默认）时，
+本工具在命令完成其动作后返回
+（即它等待设备启动或停止）。
+.TP
+\fB\-\-load\fR
+装载驱动器中的介质并启动它。
+.TP
+\fB\-\-loej\fR
+设置 START STOP UNIT cdb 中的
+LOEJ 位。
+当指示「启动」操作时，
+执行装载并启动。
+当指示「停止」操作时，
+执行停止并弹出。
+当既未指示「启动」
+也未指示「停止」操作时，
+执行停止并弹出。
+[注意，最后一个动作
+与新接口不同，
+在新接口中同名选项
+默认装载并启动。]
+.TP
+\fB-N\fR, \fB\-\-new\fR
+切换到较新式选项。
+.TP
+\fB\-\-mod\fR=\fIPC_MOD\fR
+其中 \fIPC_MOD\fR 是
+「电源状态修饰符」值。
+0 到 15（含）有效，0 为默认。
+此字段是在 sbc3r13 之后添加的。
+.TP
+\fB\-\-noflush\fR
+在限制介质访问的
+本工具变体之前，
+不向介质执行刷新
+（如 SYNCHRONIZE CACHE 所做的）。
+使用 \fB\-\-stop\fR 选项
+就是限制介质访问的一个例子。
+此字段是在 sbc3r13 之后添加的。
+.TP
+\fB\-\-pc\fR=\fIPC\fR
+其中 \fIPC\fR 是
+「电源状态」值（十六进制）。
+0 到 f（含）有效。
+默认值为 0。
+.TP
+\fB\-r\fR
+见上文的 \fI\-\-readonly\fR 选项。
+对 ATA 磁盘可能有用。
+.TP
+\fB\-\-start\fR
+启动（起转）\fIDEVICE\fR。
+.TP
+\fB\-\-stop\fR
+停止（停转）\fIDEVICE\fR。
+含义与「0」参数相同。
+.TP
+\fB\-v\fR
+详细：执行 SCSI 命令之前
+以十六进制把命令输出到控制台。
+也接受 \&'\-vv\&' 和 \&'\-vvv\&'，
+详细程度更高。
+.TP
+\fB\-V\fR
+打印版本字符串后退出。
+.SH "环境变量"
+从 sg3_utils 1.23 版起，
+可给出环境变量
+SG3_UTILS_OLD_OPTS。
+当它存在时，
+本工具将预期旧命令行选项。
+因此，此环境变量的存在
+等价于把 \fI\-\-old\fR（或 \fI\-O\fR）
+用作第一个命令行选项。
+.SH "作者"
+Written by K. Garloff and D. Gilbert
+.SH "报告缺陷"
+Report bugs to <dgilbert at interlog dot com>.
+.SH "版权"
+Copyright \(co 2002\-2021 Kurt Garloff, Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_prevent(sg3_utils), sg_requests(sg3_utils), sg_turs(sg3_utils)
+.B sdparm(sdparm), lsscsi(lsscsi)
