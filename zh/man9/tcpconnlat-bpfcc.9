@@ -1,0 +1,158 @@
+.ll 140
+.TH tcpconnlat 9 "2016-02-19" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcpconnlat \- 跟踪 TCP 主动连接延迟\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B tcpconnlat [\-h] [\-t] [\-p PID] [\-L] [\-4 | \-6] [-v] [min_ms]
+.SH "描述"
+本工具跟踪主动发起的 TCP 连接
+（例如经 connect() 系统调用），
+并显示本地测得的连接延迟（时间）：
+从发出 SYN 到收到响应包的时间\&.
+这是一个有用的性能指标，
+通常涵盖内核 TCP/IP 处理
+与网络往返时间
+（不含应用运行时间）\&.
+.PP
+所有连接尝试都会被跟踪，
+即使最终失败
+（响应为 RST 包）\&.
+.PP
+本工具通过内核动态跟踪
+TCP/IP 函数工作，
+这些函数如有变化，
+工具需相应更新\&.
+今后应改用静态跟踪点，
+待其可用时再更新\&.
+.PP
+由于使用 BPF，
+只有 root 用户能使用本工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-t
+包含时间戳列\&.
+.TP
+\-p PID
+仅跟踪此进程 ID
+（在内核中过滤）\&.
+.TP
+\-L
+包含 LPORT 列\&.
+.TP
+\-4
+仅跟踪 IPv4 协议族\&.
+.TP
+\-6
+仅跟踪 IPv6 协议族\&.
+.TP
+\-v
+打印生成的 BPF 程序，
+用于调试\&.
+.TP
+min_ms
+要跟踪的最小持续时间，
+以毫秒为单位\&.
+.SH "示例"
+.TP
+跟踪所有主动 TCP 连接，
+并显示连接延迟
+（SYN->响应往返）：
+#
+.B tcpconnlat
+.TP
+包含时间戳：
+#
+.B tcpconnlat \-t
+.TP
+仅跟踪 PID 181：
+#
+.B tcpconnlat \-p 181
+.TP
+跟踪 connect，
+并包含 LPORT：
+#
+.B tcpconnlat \-L
+.TP
+仅跟踪 IPv4 协议族：
+#
+.B tcpconnlat \-4
+.TP
+仅跟踪 IPv6 协议族：
+#
+.B tcpconnlat \-6
+.TP
+跟踪延迟超过 10 ms 的 connect：
+#
+.B tcpconnlat 10
+.TP
+打印 BPF 程序：
+#
+.B tcpconnlat \-v
+.SH "字段"
+.TP
+TIME(s)
+响应包的时间，以秒为单位\&.
+.TP
+PID
+发起连接的进程 ID\&.
+.TP
+COMM
+发起连接的进程名\&.
+.TP
+IP
+IP 地址族（4 或 6）\&.
+.TP
+SADDR
+源 IP 地址\&.
+.TP
+DADDR
+目的 IP 地址\&.
+.TP
+LPORT
+源端口
+.TP
+DPORT
+目的端口
+.TP
+LAT(ms)
+从发出 TCP connect
+（在内核中测量）
+到收到该连接响应包的时间
+（可以是 SYN,ACK 或 RST 等）\&.
+这段时间涵盖内核到内核的延迟，
+包括内核 TCP/IP 处理
+与中间的网络往返\&.
+通常不包含应用处理
+新连接所花的时间\&.
+.SH "开销"
+本工具跟踪内核 tcp_v[46]_connect
+函数，并为每个事件打印输出\&.
+由于其速率通常预计较低
+（< 1000/s），
+开销也预计可忽略\&.
+若应用以高速率调用 connect()，
+例如代理服务器，
+则使用前应测试并了解此开销\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查看
+配套的 _examples.txt 文件，
+其中含本工具的示例用法、
+输出与说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+tcpconnect(8), tcpaccept(8), funccount(8), tcpdump(8)
