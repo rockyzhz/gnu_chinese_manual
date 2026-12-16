@@ -1,0 +1,91 @@
+.ll 140
+.TH llcstat 9 "2015-08-18" "USER COMMANDS" "用户命令"
+.SH "名称"
+llcstat \- 按进程汇总 CPU 缓存访问与未命中。
+使用 Linux eBPF/bcc。
+.SH "概述"
+.B llcstat [\-h] [\-c SAMPLE_PERIOD] [duration]
+.SH "描述"
+llcstat 对系统范围的 CPU 缓存访问
+与缓存未命中进行插桩，
+并按 PID 与 CPU 汇总。
+这些事件在不同架构上有不同含义。
+在 x86-64 上，它们表示 LLC
+（末级缓存）的未命中与访问。
+这有助于定位和调试
+缓存命中率引发的性能问题。
+.PP
+其原理是使用 BPF perf 事件跟踪，
+采样 uapi/linux/perf_event.h 中
+定义的对应事件，即
+PERF_COUNT_HW_CACHE_REFERENCES 与
+PERF_COUNT_HW_CACHE_MISSES。
+每采样到一个事件，附加的 BPF
+程序记录事件发生时的 PID 与
+CPU ID，并存入表中。
+.PP
+这利用了 Linux 4.9 的一项功能
+（BPF_PROG_TYPE_PERF_EVENT）。
+.PP
+由于使用 BPF，只有 root 用户
+才能使用此工具。
+.SH "运行要求"
+CONFIG_BPF 与 bcc。
+.SH "选项"
+.TP
+\-h
+打印用法信息。
+.TP
+\-c SAMPLE_PERIOD
+每这么多个缓存访问与
+缓存未命中事件中采样一个。
+.TP
+\-t
+按 PID/TID 汇总缓存访问与未命中
+.TP
+duration
+跟踪时长，单位为秒。
+.SH "示例"
+.TP
+每 100 个事件采样一个，跟踪 20 秒：
+#
+.B llcstat -c 100 20
+.SH "字段"
+.TP
+PID
+进程 ID
+.TP
+NAME
+进程名
+.TP
+CPU
+CPU ID
+.TP
+REFERENCE
+缓存访问事件数
+.TP
+MISS
+缓存未命中事件数
+.TP
+HIT%
+缓存命中率
+.SH "来源"
+此工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中配套的
+_examples.txt 文件，其中包含
+此工具的示例用法、输出与说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Teng Qin
+.SH "相关命令"
+.TP
+Perf 可用作通用的事件计数工具。
+LLC 的一个示例：
+#
+.B perf top -e cache-misses -e cache-references -a -ns pid,cpu,comm
