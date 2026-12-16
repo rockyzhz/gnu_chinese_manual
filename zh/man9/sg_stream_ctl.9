@@ -1,0 +1,142 @@
+.ll 140
+.TH SG_STREAM_CTL "9" "March 2018" "sg3_utils\-1.43" "sg3_utils 工具"
+.SH "名称"
+sg_stream_ctl \- 发送 SCSI STREAM CONTROL 或
+GET STREAM STATUS 命令
+.SH "概述"
+.B sg_stream_ctl
+[\fI\-\-brief\fR] [\fI\-\-close\fR] [\fI\-\-ctl=CTL\fR] [\fI\-\-get\fR]
+[\fI\-\-help\fR] [\fI\-\-id=SID\fR] [\fI\-\-maxlen=LEN\fR] [\fI\-\-open\fR]
+[\fI\-\-readonly\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送一条 SCSI
+STREAM CONTROL 或 GET STREAM STATUS 命令。
+这两条命令连同 WRITE STREAM（16 和 32），
+以及 Block Limits Extension VPD 页 [0xb7]
+中的若干字段，共同支持流（streams）概念。
+流命令是在 SBC\-4 草案 8
+（2015 年 9 月）中加入的。
+.PP
+STREAM CONTROL 与 GET STREAM STATUS
+两条命令都预期从 \fIDEVICE\fR 接收数据
+（称为 \&'data\-in\&'）。就 STREAM CONTROL 而言，
+只有 \&'open\&'（STR_CTL<\-\-0x1）真正需要
+data\-in，因为打开成功时其中含有
+「Assigned stream id」（所分配的流 id）。
+所分配的流 id 应供后续的 WRITE STREAM
+命令使用，最终供 STREAM CONTROL 的
+close（STR_CTL<\-\-0x2）使用。
+有效的流 id 在 1 至 65535 之间，含两端。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-b\fR, \fB\-\-brief\fR
+此选项将 GET STREAM STATUS 命令的
+输出缩减为发送到 stdout 的每行仅
+一个数字（十进制）。这些数字是当前
+打开的流 id。若发生错误，则向 stdout
+发送 \-1，错误相关的消息发送到 stderr。
+默认做法是打印 GET STREAM STATUS
+响应中更多的文字（和字段）。
+.TP
+\fB\-c\fR, \fB\-\-close\fR
+选择 STREAM CONTROL 命令并设置
+STR_CTL<\-\-0x2（即 \&'close\&'）。
+还应给出 \fI\-\-id=SID\fR 选项，因为它
+默认为 0，而 0 不是有效的流 id。
+.TP
+\fB\-C\fR, \fB\-\-ctl\fR=\fICTL\fR
+\fICTL\fR 是放入 STREAM CONTROL 命令
+（cdb）的 STR_CTL 字段的值。
+它是一个两比特字段，因此有 4 种取值：
+0 和 3 保留；1 打开一条新流，
+2 关闭给定的流 id。\&'\-\-ctl=1\&' 等价于
+\&'\-\-open\&'，而 \&'\-\-ctl=2\&' 等价于 \&'\-\-close\&'。
+.TP
+\fB\-g\fR, \fB\-\-get\fR
+选择 GET STREAM STATUS 命令。
+若还给出了 \fI\-\-id=SID\fR 选项，
+则响应从 \fISID\fR 起（含 \fISID\fR）
+列出打开的流 id。若未给出
+\fI\-\-id=SID\fR 选项（或 \fISID\fR 为 0），
+则只要分配长度足够长（默认为 248 字节，
+可用 \fI\-\-maxlen=LEN\fR 选项覆盖），
+所有打开的流 id 都会在响应（data\-in）
+中返回。若未给出任何「选择」选项，
+这便是本工具的默认动作
+（即 GET STREAM STATUS 命令）。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息，然后退出。
+.TP
+\fB\-i\fR, \fB\-\-id\fR=\fISID\fR
+\fISID\fR 是一个流 id，取值在 1 至 65535
+之间。STREAM CONTROL（close）用它
+标识要关闭的流。GET STREAM STATUS
+命令用它作为起始流 id（从该 id 起，
+含该 id）；因此小于 \fISID\fR 的流 id
+不会出现在响应中。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+\fILEN\fR 是响应的最大长度。它成为
+两条命令中的 ALLOCATION LENGTH 字段。
+（未给出此选项时）默认值对
+STREAM CONTROL 为 8 字节，
+对 GET STREAM STATUS 为 248 字节。
+.TP
+\fB\-o\fR, \fB\-\-open\fR
+选择 STREAM CONTROL 命令并设置
+STR_CTL<\-\-0x1（即 \&'open\&'）。
+若给出了 \fI\-\-id=SID\fR 选项，则将其忽略。
+用户应留意响应，因为打开成功时
+「Assigned stream id」会打印到 stdout，
+若不成功则向 stdout 发送 \&'\-1\&'，
+错误消息发送到 stderr。若还给出了
+\fI\-\-brief\fR 选项，则发送到 stdout 的
+只有所分配流 id 的一个数字
+（1 至 65535，含两端），
+或出错时的 \&'\-1\&'。
+.TP
+\fB\-r\fR, \fB\-\-readonly\fR
+此选项在底层操作系统打开给定的
+\fIDEVICE\fR 时设置一个 \&'read\-only\&' 标志。
+这可能不起作用，因为操作系统不易判断
+一条直通命令对介质（或其元数据）是
+逻辑读还是逻辑写操作，因此它们采取
+规避风险的立场，无论直通命令实际
+执行什么，都要求以读写类型的权限
+打开 \fIDEVICE\fR。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.SH "注释"
+流没有专门的读命令。这意味着可以使用
+「普通」的 READ（6、10、12、16 或 32）。
+注意，流关闭时，与该流 id 关联的
+所有资源都会被移除，已写入 LBA 中的
+数据除外。为确保回读数据不会因错误
+恢复（存在介质错误时）而延迟太久，
+用户可在 \&'Read\-write error recovery\&'
+模式页中设置 RECOVERY TIME LIMIT
+字段（RTL，非零值的单位：毫秒）。
+这可用 sdparm 工具完成。
+.PP
+SCSI WRITE STREAM（16 和 32）命令
+可在本软件包的 sg_write_x 工具中找到。
+.SH "退出状态"
+sg_stream_ctl 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2018 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_vpd,sg_write_x(sg3_utils); sdparm(sdparm)
