@@ -1,0 +1,529 @@
+.ll 140
+.TH SG3_UTILS_JSON "9" "August 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg3_utils_json \- 部分 sg3_utils 工具的 JSON 输出
+.SH "概述"
+.B sg_*
+\fI\-\-json[=JO]\fR [\fI\-\-js\-file=JFN\fR] [\fIOTHER_OPTIONS\fR]
+[\fIDEVICE\fR]
+.SH "描述"
+sg3_utils 是一个工具包，
+通过宿主操作系统提供的
+SCSI 直通（pass through）接口，
+向给定的 \fIDEVICE\fR 发送 SCSI 命令。
+有些工具，主要是解码
+SCSI 命令返回的结构化数据的工具
+（如 sg_vpd），
+可以选择提供 JSON 输出，
+而不是简单的纯文本输出。
+默认仍为纯文本输出。
+.PP
+JavaScript Object Notation（JSON）
+是一种开放标准的文件格式，
+可用于程序之间的数据交换，
+包括跨网络交换。见
+https://en.wikipedia.org/wiki/JSON \&。
+JSON 有许多变体，
+本软件包使用 json-builder 的 C 实现，
+见
+https://github.com/json-parser/json-builder \&，
+它实现了四种简单的 JSON 数据类型：
+字符串、整数、布尔值和 null。
+它的另外两种数据类型是
+JSON 对象和 JSON 数组。
+.PP
+本项目对 JSON 对象名使用
+'snake_case' 约定：
+全部使用小写字母或数字，
+各个单词用单个下划线连接
+（如 "starting_lba"）。
+不应有前导或尾随的下划线字符。
+json-builder 库使用
+SPDX\-License\-Identifier: BSD\-2\-Clause，
+这与 sg3_utils 包中
+大多数工具的许可证相同。
+.PP
+json-builder 库相对轻量
+（700 行 C 代码），
+它完全「隐藏」在 sg3_utils 库内部，
+因此它的函数接口和数据类型
+不（直接）向 sg3_utils 包中的
+工具开放。
+这就是为什么 json-builder 的接口
+（一个名为 sg_json_builder.h 的文件）
+位于 lib 目录而不是 include 目录。
+在 github 上呈现的 json-builder
+与其配套的 json-parser
+共享一些头文件。
+作者已修改 json-builder 的头文件，
+纳入 json-parser 头文件中
+所需的内容，
+从而只构建 builder 而不构建 parser。
+parser 以后可以添加，
+但目前看来没有必要。
+.PP
+sg3_utils 包中 JSON 功能的
+用户界面，很大程度上
+基于 Christian Franke 等人在 smartctl
+中所做的工作；
+smartctl 是 smartmontools 包中
+一个从磁盘（和其他存储设备）
+获取 S.M.A.R.T. 信息的工具。
+.PP
+本手册页讨论
+\fI\-\-json[=JO]\fR 和 \fI\-\-js\-file=JFN\fR
+命令行选项。
+注意 \fI\-\-json\fR 的参数本身是可选的。
+在其短形式中，
+\fI\-\-json\fR 选项可以是
+\fI\-j\fR 或 \fI\-J\fR
+（如果尚未被占用，优先小写）。
+短形式也可以带参数，
+但 "=" 必须位于 \fIJO\fR 参数之前，
+且 "=" 两侧不能有空格。
+.PP
+本手册页对引号作了一些讲究。
+JSON 对象名周围使用双引号，
+单引号用于所有其他用途。
+.SH "环境变量"
+SG3_UTILS_JSON_OPTS 环境变量
+允许用户覆盖 \fIJO\fR 设置的默认值。
+这些设置又可以被命令行
+\fI\-\-json[=JO]\fR 选项覆盖。
+如果与 SG3_UTILS_JSON_OPTS
+关联的字符串无法解析，
+则向 stderr 发送这条错误消息：
+\&'error parsing SG3_UTILS_JSON_OPTS environment variable, ignore'。
+.SH "选项"
+由于 \fI\-\-json[=JO]\fR 的参数是可选的，
+在短形式中，
+选项与其参数之间不能有空格。
+.TP
+\fB\-j[=JO]\fR, \fB\-\-json\fR\fI[=JO]\fR
+\fIJO\fR 是一个由零个或多个字符
+组成的字符串，
+除否定字符外，
+其顺序并不重要
+（'\-' 为首选）。
+否定字符必须紧挨着
+它所切换的（布尔）特性之前出现。
+.br
+在短形式中，
+如果 \fI\-j\fR 这个字母已被占用，
+选项字母可以不是 \fI\-j\fR
+（其次优先 \fI\-J\fR）。
+例如 sg_ses 工具使用 \fI\-j\fR
+表示它的 'join' 操作。
+另外，由于短形式选项的参数
+本身是可选的，
+如果给出了 \fIJO\fR，
+短形式选项、"=" 和 \fIJO\fR
+之间不能有空格。
+一些短形式的例子：
+\&'-jl' 请求 JSON 输出
+（不带参数选项），
+并请求所调用工具中
+\&'-l' 短选项所表示的含义；
+\&'-j=h' 请求 JSON 输出，
+并将一些整数额外呈现为
+十六进制的 JSON 字符串。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+并发送到名为 \fIJFN\fR 的文件。
+如果该文件存在，
+则将其截断。
+默认情况下，
+JSON 输出发送到 stdout。
+.br
+当给出此选项时，
+\fI\-\-json[=JO]\fR 选项是隐含的，
+不必再给出。
+\fI\-\-json[=JO]\fR 选项
+仍可能需要用来把 \fIJO\fR 参数
+设为非默认值。
+.br
+如果 \fI\-J\fR 这个短选项已被占用，
+短选项可以不是 \fI\-J\fR。
+.SH "JSON 控制字符"
+每个 \fIJO\fR 字符串由零个或多个
+以下 JSON 控制字符组成。
+.TP
+\fB0\fR
+如果美化打印（pretty printing）
+JSON 输出，
+制表位为 2 个空格。
+.TP
+\fB2\fR
+如果美化打印 JSON 输出，
+制表位为 2 个空格。
+.TP
+\fB4\fR
+如果美化打印 JSON 输出，
+制表位为 4 个空格。
+.br
+这是美化打印 JSON 时
+默认的制表设置。
+.TP
+\fB8\fR
+如果美化打印 JSON 输出，
+制表位为 8 个空格。
+.TP
+\fB\-\fR
+否定字符。
+切换其后控制字符的
+（布尔）含义。
+.TP
+\fBe\fR
+这是一个表示 "exit status"
+（退出状态）的布尔控制字符。
+如果激活，
+则在 JSON 输出的末尾
+放置一个 "exit status" 字段。
+该字段的整数值是
+本工具退出时返回给操作系统的
+Unix 退出状态值。
+值为 0 表示正常退出
+（即未检测到错误）。
+.br
+此布尔控制字符默认开启（true）。
+.TP
+\fBh\fR
+这是一个表示 'hexadecimal'
+（十六进制）的布尔控制字符。
+许多与 SCSI 相关的值
+最好（或至少在历史上）
+以十六进制查看，
+而 JSON 输出偏好十进制整数
+（假定最大为 64 位、有符号）。
+大多数 SCSI 字段的最大大小是
+64 位无符号数。
+另外，一些 SCSI 字段是掩码，
+最好以十六进制查看。
+当此控制字符激活时，
+大多数具有整数值的
+（非平凡）字段，
+改为接收一个子对象，
+其中至少包含一个带整数值的
+"i" 字段，
+和一个带相应十六进制值的
+"hex" 字段（JSON 字符串）。
+该十六进制字符串没有
+十六进制装饰
+（即没有前导的 '0x'，
+也没有尾随的 'h'）。
+.br
+此布尔控制字符默认关闭（false）。
+.TP
+\fBk\fR
+这是一个布尔控制字符，
+用于更精细地控制
+非美化打印的 JSON 输出。
+如果 'p' 控制字符设为开启（true），
+则此选项没有效果。
+.br
+如果 'p' 控制字符设为关闭（false）
+且此控制字符设为关闭（false），
+则单行 JSON 输出
+包含一些空格以便阅读。
+如果 'p' 控制字符设为关闭（false）
+且此控制字符设为开启（true），
+则 JSON 单行输出被 'packed'（紧缩），
+去掉所有不必要的空格。
+.br
+此布尔控制字符默认关闭（false）。
+.TP
+\fBl\fR
+这是一个布尔控制字符，
+控制是否输出引导（lead\-in）字段。
+引导字段位于 JSON 输出的开头，
+包括 "json_format_version" 和
+"utility_invoked" 子对象。
+"utility_invoked" 子对象包括
+"name"、"version_date" 字符串字段，
+以及一个名为 "argv" 的 JSON 数组，
+其中每个命令行参数占一项。
+如果 \fIo\fR 控制字符也激活，
+那么在可用的情况下，
+非 JSON 输出
+（即原来的 'plain text' 形式）
+会放入一个名为
+"plain_text_output" 的数组中，
+'normal' 输出的每一行占一个元素。
+.br
+此布尔控制字符默认开启（true）。
+.TP
+\fBn\fR
+这是一个表示 "name_extra"
+的布尔控制字符。
+它用于提供关于它所属名称的
+额外信息。
+最常见的用法是
+写出缩写名称的全称
+（例如把 T10 名称 'SKSV'
+写成 'Sense Key Specific Valid'）。
+另一个用途是注明
+某个 T10 字段已过时，
+以及它在哪个 T10 标准中
+首次变为过时。
+另外，如果命名字段的值
+是一个单位不明确的物理量
+（例如超时），
+那么 "name_extra" 可以说明这一点
+（例如 'unit: millisecond'）。
+只有部分字段有关联的
+"name_extra" 数据。
+.br
+此布尔控制字符默认关闭（false）。
+.TP
+\fBo\fR
+这是一个布尔控制字符，
+控制是否将正常
+（即非 JSON）的输出行
+放入一个 JSON 数组中
+（正常输出的每一行占一个元素），
+该数组位于 utility_invoked
+主体之内
+（见控制字符 \fIl\fR）。
+该数组的名称是
+"plain_text_output"。
+即使引导字段控制字符
+（\fIl\fR）被否定，
+此控制字符仍然有效。
+.br
+此布尔控制字符默认关闭（false）。
+.TP
+\fBp\fR
+此布尔控制字符控制
+JSON 输出是 'pretty printed'
+（美化打印），
+还是以相对紧凑的流发送，
+以便更高效地通过
+通信信道传输。
+.br
+美化打印的输出形式中，
+每个 JSON 名称与其关联的
+整数、字符串或布尔值占一行；
+每个数组元素占一行。
+其值为关联 JSON 对象的
+JSON 对象和数组，
+其名称单独占一行。
+这些行按当前的制表设置缩进，
+以表示嵌套层级。
+基本上，美化打印形式
+是供人阅读的。
+.br
+非美化打印的输出有两种形式，
+见 'packed' 控制字符 ['k']。
+.br
+此布尔控制字符默认开启（true）。
+.TP
+\fBs\fR
+此布尔控制字符控制：
+具有已定义含义的 T10 字段值
+是否用一个通常名为 "meaning"
+的附加 JSON 子对象展开。
+激活时，
+该字段名带有一个子对象，
+其中至少包含一个
+带该字段整数值的 "i" 字段，
+和一个通常名为 "meaning" 的
+JSON 字符串对象，
+其字符串对应于
+"i" 字段中值的 T10 定义含义。
+.br
+此布尔控制字符默认开启（true）。
+.TP
+\fBv\fR
+这是一个整数控制字符，
+控制调试输出的多少。
+它可以给出多次，
+以提高输出中
+JSON 调试的详细程度。
+.br
+注意，此 verbose 控制字符
+是 JSON 专用的，
+而大多数工具支持的
+\fI\-\-verbose\fR 选项
+（短形式：\fI\-v\fR，
+经常重复：\fI\-vvv\fR）
+则更为通用。
+.br
+此整数控制字符默认设为 0。
+.SH "输出处理"
+对于所有支持 \fI\-\-json\fR 选项的工具，
+默认值保持不变，
+即解码后的信息
+以纯文本形式发送到 stdout。
+错误报告到 stderr，
+并可能导致工具提前终止
+（例如命令行选项语法错误）。
+.PP
+当给出 \fI\-\-json\fR 选项
+且未检测到错误时，
+通常只有 JSON 发送到 stdout。
+在解析 SCSI 响应的过程中，
+会在内存中构建一棵
+JSON 表示的树。
+在所有其他动作完成之后
+（或许除最后的退出状态报告外），
+该 JSON 树被 'dumped'（转储）到 stdout。
+这意味着，
+如果有任何非 JSON 输出
+发送到 stdout，
+它将出现在 JSON 输出之前。
+.PP
+如果 \fI\-\-json\fR 选项的 \fIJO\fR 参数中
+有 'o' 控制字符，
+那么原来的纯文本输出
+会放入一个名为
+"plain_text_output" 的 JSON 数组中，
+该数组位于名为
+"utility_invoked" 的 JSON 对象之内。
+原来的 'plain text' 输出的每一行
+都放入 JSON 数组的
+各自一个元素中。
+.PP
+在工具解析从 SCSI 设备
+返回的数据的过程中，
+会在内存中构建一棵 JSON 树
+（例如 sg_vpd 解析
+SCSI INQUIRY 命令返回的 VPD 页）。
+SCSI 的 'list' 变成
+命名的 JSON 数组
+（例如在 Device Identification
+VPD 页中，
+有一个 'Designation descriptor list'，
+它变成一个名为
+"designation_descriptor_list"
+的 JSON 数组）。
+.PP
+在工具完成时，
+会考虑输出形式
+（即美化打印、单行
+或紧缩单行）
+对该 JSON 树进行 'measured'（测量）。
+对于美化打印的 JSON 输出，
+还会给出每个缩进的大小
+（以空格计，即制表宽度）。
+然后将 JSON 输出到
+一个单独的 C 字符串中，
+再发送到 stdout。
+如果一个 NULL 字符
+（ASCII 零，C 字符串终止符）
+以某种方式进入了一个
+按规范应以空格填充的字段，
+那么 JSON 输出
+可能看起来被截断了。
+.PP
+注意，这种 JSON 处理意味着，
+如果工具因任何原因被中止，
+则不会出现 JSON 输出。
+而在正常的纯文本输出处理中，
+在这种糟糕情况下
+工具中止之前
+可能会出现一些输出。
+.SH "布尔值或 0/1"
+一般来说，
+本软件包生成的 JSON
+将 1 位的 SCSI 字段输出为
+整数值 0（表示 false）
+和 1（表示 true）。
+这遵循 SCSI 的惯例，
+它早于布尔值的普遍使用。
+另外，SCSI 的保留字段
+输出为整数值 0。
+SCSI 命令及相关数据描述符的扩展，
+通常使用命令或数据描述符中
+先前保留的部分。
+.SH "与其他选项的交互"
+如上所述，
+默认输出是使用 7 位 ASCII 的
+纯文本形式。
+\fI\-\-json[=JO]\fR 选项
+被设计为该纯文本形式的替代方案。
+还有其他替代输出格式，
+例如将响应输出为
+十六进制字节序列，
+或 'raw' 二进制输出；
+这两者都优先于
+\fI\-\-json[=JO]\fR 选项。
+其他专门的输出格式
+（例如 'sg_inq \-\-export'）
+通常也会优先于 JSON 输出。
+.PP
+当 \fI\-\-raw\fR 选项
+与 \fI\-\-inhex=FN\fR 选项一起使用时，
+只有输入到工具的数据
+被解释为二进制。
+因此输出格式默认为纯文本形式，
+从而如果同时使用
+\fI\-\-json[=JO]\fR 选项，
+可以改为 JSON。
+.PP
+通常只有一种形式的 JSON 输出，
+因此像 \fI\-\-brief\fR 和
+\fI\-\-quiet\fR 这样的选项
+在 JSON 输出中被忽略。
+在某些情况下
+（即 'sg_inq \-\-descriptors'），
+JSON 输出会被展开。
+.SH "错误"
+除了最后的 "exit_status"
+JSON 对象外，
+没有尝试将错误转换为 JSON 形式；
+在该对象中，值为 0
+表示 'no errors'（无错误）。
+表示有问题的退出状态值
+范围为 1 到 255。
+.PP
+如果有要求，
+sg_decode_sense 工具
+会将 SCSI sense 数据
+解析为 JSON 形式。
+因此，如果另一个工具
+因 sense 数据报告而失败
+（最常见于使用
+\fI\-\-verbose\fR 选项时），
+该 sense 数据（十六进制字节）
+可以复制粘贴到命令行上，
+跟在 'sg_decode_sense \-j ' 之后，
+这样就应该能将该 sense 数据
+呈现为 JSON。
+.PP
+否则，当选择了 JSON 输出
+且检测到错误时，
+错误消息以纯文本形式
+发送到 stderr。
+通常，一旦检测到错误，
+工具就会退出，
+先按上文所述
+转储内存中的 JSON 树，
+并设置一个非零的退出状态。
+JSON 输出将是格式良好的，
+但会缺少检测到错误的那一点之后
+的任何字段或列表元素。
+.PP
+总结是，
+当选择了 JSON 输出且发生错误时，
+每个工具处理错误的方式
+与未选择 JSON 输出时相同。
+在大多数情况下，
+错误消息以纯文本形式
+发送到 stderr。
+.SH "作者"
+由 Douglas Gilbert 编写。
+有些工具是他人贡献的，
+见 CREDITS 文件和各个源文件
+（在 'src' 目录中）。
+.SH "报告缺陷"
+将缺陷报告到
+<dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2022\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2 or the BSD\-2\-Clause
+license. There is NO warranty; not even for MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg3_utils(sg3_utils), smartctl(smartmontools)
