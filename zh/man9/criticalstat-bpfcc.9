@@ -1,0 +1,91 @@
+.ll 140
+.TH criticalstat 9 "2018-06-07" "USER COMMANDS" "用户命令"
+.SH "名称"
+criticalstat \- 查找并报告内核中长时间原子临界区的跟踪器
+.SH "概述"
+.B criticalstat [\-h] [\-p] [\-i] [\-d DURATION]
+.SH "描述"
+
+criticalstat 跟踪并报告内核中出现原子临界区的情况，
+并给出有用的栈回溯来说明它们的来源\&.
+这类临界区常常由于使用自旋锁而出现，
+或是因为驱动程序显式禁用了中断或抢占\&.
+Linux 中的 IRQ 例程同样在禁用中断的情况下执行\&.
+原因很多\&.
+这类临界区是实时系统遭遇长延迟／响应问题的根源之一\&.
+
+它通过探测内核中的 preempt/irq 和 cpuidle 跟踪点来工作\&.
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+此外，内核还必须启用某些 CONFIG 选项\&.
+参见下文\&.
+
+.SH "运行要求"
+根据你所用的内核版本，启用下列内核配置：
+    - CONFIG_DEBUG_PREEMPT
+    - CONFIG_PREEMPT_TRACER
+    
+    对于 4.19 及以后的内核：
+    - CONFIG_PREEMPTIRQ_TRACEPOINTS
+    - CONFIG_TRACE_IRQFLAGS
+    - CONFIG_TRACE_PREEMPT_TOGGLE
+    
+    对于 4.15 到 4.18 的内核：
+    - CONFIG_PREEMPTIRQ_EVENTS
+    - CONFIG_PROVE_LOCKING
+    - CONFIG_DEBUG_PREEMPT
+此外，在较老的内核上还应关闭下列选项：
+    - CONFIG_LOCKDEP
+
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p
+查找在本地 CPU 上禁用了抢占的长时间区段\&.
+.TP
+\-i
+查找在本地 CPU 上禁用了中断的长时间区段\&.
+.TP
+\-d DURATION
+只识别长于 DURATION 微秒的区段\&.
+.SH "示例"
+.TP
+以默认选项运行：中断被禁用了超过 100 微秒
+#
+.B criticalstat
+.TP
+查找抢占被禁用了超过 100 微秒的区段\&.
+#
+.B criticalstat -p
+.TP
+查找 IRQ 被禁用了超过 500 微秒的区段\&.
+#
+.B criticalstat -d 500
+.TP
+查找抢占被禁用了超过 500 微秒的区段\&.
+#
+.B criticalstat -p -d 500
+.SH "开销"
+如果应用花大量时间在内核态，
+该工具可能带来开销\&.
+开销是可变的，但可能造成 2\-4% 的性能下降\&.
+若发现开销过大，
+请给 \-d 选项传入更大的 DURATION，
+以更激进地过滤\&.
+
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Joel Fernandes
+.SH "相关命令"
+Linux 内核的 preemptoff 和 irqoff 跟踪器
