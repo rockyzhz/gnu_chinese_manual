@@ -1,0 +1,116 @@
+.ll 140
+.TH tcprtt 9 "2020-08-23" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcprtt \- 跟踪已建立连接的 TCP RTT。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B tcprtt [\-h] [\-T] [\-D] [\-m] [\-p LPORT] [\-P RPORT] [\-a LADDR] [\-A RADDR] [\-i INTERVAL] [\-d DURATION] [\-b] [\-B] [\-e] [\-4 | \-6]
+.SH "描述"
+本工具跟踪已建立连接的 RTT
+（往返时间），用以分析网络质量。
+这对一般故障排查很有用，
+可以区分网络延迟是来自
+用户进程还是物理网络\&.
+.PP
+由于本工具使用 BPF，
+只有 root 用户才能使用\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+在输出中包含时间列（HH:MM:SS）\&.
+.TP
+\-D
+显示 bpf 文本的调试信息\&.
+.TP
+\-m
+以毫秒为单位输出直方图\&.
+.TP
+\-i INTERVAL
+每隔 interval 秒打印一次输出\&.
+.TP
+\-d DURATION
+跟踪的总时长，单位为秒\&.
+.TP
+\-p LPORT
+按本地端口过滤\&.
+.TP
+\-P RPORT
+按远程端口过滤\&.
+.TP
+\-a LADDR
+按本地地址过滤\&.
+.TP
+\-A RADDR
+按远程地址过滤\&.
+.TP
+\-b
+按本地地址显示套接字直方图\&.
+.TP
+\-B
+按远程地址显示套接字直方图\&.
+.TP
+\-e
+显示扩展汇总（平均值）\&.
+.TP
+\-4
+仅跟踪 IPv4 协议族\&.
+.TP
+\-6
+仅跟踪 IPv6 协议族\&.
+.SH "示例"
+.TP
+跟踪 TCP RTT，每 1 秒打印一次
+汇总，共 10 次：
+#
+.B tcprtt \-i 1 \-d 10
+.TP
+以毫秒汇总，并带时间戳：
+#
+.B tcprtt \-m \-T
+.TP
+仅跟踪远程地址 192.168.1.100、
+远程端口 80 的 TCP RTT：
+#
+.B tcprtt \-i 1 \-d 10 \-A 192.168.1.100 \-P 80
+.TP
+跟踪本地端口，并显示各远程
+主机的 RTT 明细：
+#
+.B tcprtt \-i 3 --lport 80 --byraddr
+.TP
+仅跟踪 IPv4 协议族：
+#
+.B tcprtt \-4
+.TP
+仅跟踪 IPv6 协议族：
+#
+.B tcprtt \-6
+.SH "开销"
+本工具跟踪内核的
+tcp_rcv_established 函数，
+并收集 TCP RTT。
+其触发频率取决于你的
+服务器应用，例如每秒接受
+数万个连接的 Web 或代理服务器\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中
+附带的 _examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+zhenwei pi
+.SH "相关命令"
+tcptracer(8), tcpconnect(8), funccount(8), tcpdump(8)
