@@ -1,0 +1,229 @@
+.ll 140
+.TH SG_RBUF "9" "October 2017" "sg3_utils\-1.43" "sg3_utils 工具"
+.SH "名称"
+sg_rbuf \- 使用 SCSI READ BUFFER 命令读取数据
+.SH "概述"
+.B sg_rbuf
+[\fI\-\-buffer=EACH\fR] [\fI\-\-dio\fR] [\fI\-\-help\fR] [\fI\-\-mmap\fR]
+[\fI\-\-quick\fR] [\fI\-\-size=OVERALL\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.PP
+.B sg_rbuf
+[\fI\-b=EACH_KIB\fR] [\fI\-d\fR] [\fI\-m\fR] [\fI\-q\fR]
+[\fI\-s=OVERALL_MIB\fR] [\fI\-t\fR] [\fI\-v\fR] [\fI\-V\fR] \fIDEVICE\fR
+.SH "描述"
+本命令用 SCSI READ BUFFER 命令
+读取数据，然后将其丢弃。
+通常读取的数据来自磁盘的内存缓存。
+假定数据能快速提供
+（尽管 SCSI 标准并不保证这一点），
+因此比从介质读取数据更快。
+本命令专为测量 SCSI 传输通道的
+传输速度而设计。
+.PP
+若要用 SCSI READ BUFFER 命令
+获取数据并可选地解码，
+请见 sg_read_buffer 工具。
+另有 sg_write_buffer 工具，
+可用于下载固件等用途。
+.PP
+本工具支持两种命令行语法，
+首选的一种在概述中排在前面，
+并在本节说明。
+后面关于旧命令行语法的一节
+概述了第二组选项。
+.PP
+这是一个仅限 Linux 的工具，
+且仅当 \fIDEVICE\fR 是 sg 设备
+（如 "/dev/sg1"）时才工作。
+sg_read_buffer 工具功能类似，
+已移植到其他操作系统，
+在 Linux 内也可使用 bsg 和
+普通块设备名（如 "/dev/sdc"）。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-b\fR, \fB\-\-buffer\fR=\fIEACH\fR
+其中 \fIEACH\fR 是每条 READ BUFFER
+命令要传输的字节数。
+默认值是 READ BUFFER（描述符）
+命令返回的实际可用缓冲区大小。
+最大值与默认值相同，
+因此该参数只能用来把每次传输的
+大小减小到小于设备的实际可用
+缓冲区大小。
+.TP
+\fB\-d\fR, \fB\-\-dio\fR
+若可用则使用直接 IO。
+此选项仅当 \fIDEVICE\fR 是
+sg 驱动程序设备节点
+（如 /dev/sg1）时可用。
+此时 sg 驱动程序会尝试配置
+SCSI 适配器的 DMA，
+直接传输到用户内存中。
+这样可省去经内核缓冲区的拷贝。
+若不可用，则会报告这一点，
+并改做间接 IO。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-m\fR, \fB\-\-mmap\fR
+若可用则使用内存映射 IO。
+此选项仅当 \fIDEVICE\fR 是
+sg 驱动程序设备节点
+（如 /dev/sg1）时可用。
+此时 sg 驱动程序会尝试配置
+SCSI 适配器的 DMA，
+直接传输到用户内存中。
+这样可省去经内核缓冲区的拷贝。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。
+请将其用作第一个选项。
+.TP
+\fB\-q\fR, \fB\-\-quick\fR
+仅把数据传输到内核缓冲区
+（通常由 SCSI 适配器卡通过 DMA），
+而不把它移到用户空间。
+此选项仅当 \fIDEVICE\fR 是
+sg 驱动程序设备节点
+（如 /dev/sg1）时可用。
+.TP
+\fB\-s\fR, \fB\-\-size\fR=\fIOVERALL\fR
+其中 \fIOVERALL\fR 是总传输大小，
+以字节为单位。
+默认值为 200 MiB
+（200*1024*1024 字节）。
+实际传输的字节数可能略少于
+所请求的，因为所有传输大小相同
+（且涉及向零取整的整数除法）。
+.TP
+\fB\-t\fR, \fB\-\-time\fR
+为本命令的大块数据传输部分计时。
+打印所用时间以及 MB/sec 计算结果。
+此处 "MB" 是 1,000,000 字节。
+内部使用 gettimeofday() 系统调用
+进行时间计算。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+可多次使用。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+本命令通常用于现代 SCSI 磁盘，
+其驱动器电子部件中有 RAM 缓存。
+若不涉及对磁介质或闪存 RAM
+等较慢设备的 IO，
+磁盘或许能足够快地提供数据，
+以饱和 SCSI 传输通道的带宽。
+瓶颈随后可能是 HBA 中的 DMA 部件、
+Linux 驱动程序或主机硬件
+（如 RAM 速度）。
+.PP
+各种数值参数（如 \fIOVERALL\fR）
+可带乘法后缀，或用十六进制给出。
+见 sg3_utils(8) 手册页中的
+"NUMERIC ARGUMENTS" 一节。
+.SH "示例"
+在测试系统上，/dev/sg0 对应
+U2W SCSI 总线上的一块快速磁盘
+（最大 80 MB/sec）。
+磁盘规格称其缓存为 4 MB。
+   $ time ./sg_rbuf /dev/sg0
+   READ BUFFER reports: buffer capacity=3434944,
+     offset boundary=6
+   Read 200 MiB (actual 199 MiB, 209531584 bytes),
+     buffer size=3354 KiB
+   real 0m5.072s, user 0m0.000s, sys 0m2.280s
+.PP
+所以约为 40 MB/sec，
+利用率 40%。
+现在加上 "\-q" 选项，
+吞吐量提高，利用率降到 0%。
+   $ time ./sg_rbuf \-q /dev/sg0
+   READ BUFFER reports: buffer capacity=3434944,
+     offset boundary=6
+   Read 200 MiB (actual 199 MiB, 209531584 bytes),
+     buffer size=3354 KiB
+   real 0m2.784s, user 0m0.000s, sys 0m0.000s
+.SH "退出状态"
+sg_rbuf 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "旧命令行选项"
+本节中的选项是 sg3_utils
+1.23 版之前唯一可用的选项。
+自那以后，本工具默认使用
+较新的命令行选项，
+可通过把 \fI\-\-old\fR（或 \fI\-O\fR）
+用作第一个选项来覆盖。
+另一种强制使用这些旧命令行选项的
+方法见「环境变量」一节。
+.TP
+\fB\-b\fR=\fIEACH_KIB\fR
+其中 \fIEACH_KIB\fR 是每条
+READ BUFFER 命令要传输的
+千字节数（即 1024 字节单位）。
+与主要说明中的
+\fI\-\-buffer=EACH\fR 选项类似，
+但单位不同。
+.TP
+\fB\-d\fR
+若可用则使用直接 IO。
+等同于主要说明中的
+\fI\-\-dio\fR 选项。
+.TP
+\fB\-m\fR
+若可用则使用内存映射 IO。
+等同于主要说明中的
+\fI\-\-mmap\fR 选项。
+.TP
+\fB-N\fR, \fB\-\-new\fR
+切换到较新式选项。
+.TP
+\fB\-q\fR
+仅把数据传输到内核缓冲区
+（通常由 SCSI 适配器卡通过 DMA），
+而不把它移到用户空间。
+等同于主要说明中的
+\fI\-\-quick\fR 选项。
+.TP
+\fB\-s\fR=\fIOVERALL_MIB\fR
+其中 \fIOVERALL_MIB\fR 是总传输大小，
+以兆字节（1048576 字节）为单位。
+与主要说明中的
+\fI\-\-size=OVERALL\fR 选项类似，
+但单位不同。
+.TP
+\fB\-t\fR
+为本命令的大块数据传输部分计时。
+等同于主要说明中的
+\fI\-\-time\fR 选项。
+.TP
+\fB\-v\fR
+提高详细程度。
+可多次使用。
+.TP
+\fB\-V\fR
+打印版本字符串后退出。
+.SH "环境变量"
+自 sg3_utils 1.23 版起，
+可给出环境变量 SG3_UTILS_OLD_OPTS。
+当它存在时，本工具将期望
+旧命令行选项。
+因此该环境变量的存在等同于
+把 \fI\-\-old\fR（或 \fI\-O\fR）
+用作第一个命令行选项。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2000\-2017 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_read_buffer, sg_write_buffer, sg_test_rwbuf(all in sg3_utils)
