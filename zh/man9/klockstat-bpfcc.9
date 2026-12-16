@@ -1,0 +1,199 @@
+.ll 140
+.TH klockstat 9 "2019-10-22" "USER COMMANDS" "用户命令"
+.SH "名称"
+klockstat \- 跟踪内核互斥锁事件
+并显示锁统计信息。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B klockstat [\-h] [\-i] [\-n] [\-s] [\-c] [\-S FIELDS] [\-p] [\-t] [\-d DURATION]
+.SH "描述"
+klockstat 跟踪内核互斥锁事件，
+显示锁统计信息，
+并显示以下数据：
+
+                                  Caller   Avg Spin  Count   Max spin Total spin
+                      psi_avgs_work+0x2e       3675      5       5468      18379
+                     flush_to_ldisc+0x22       2833      2       4210       5667
+                       n_tty_write+0x30c       3914      1       3914       3914
+                               isig+0x5d       2390      1       2390       2390
+                   tty_buffer_flush+0x2a       1604      1       1604       1604
+                      commit_echoes+0x22       1400      1       1400       1400
+          n_tty_receive_buf_common+0x3b9       1399      1       1399       1399
+
+                                  Caller   Avg Hold  Count   Max hold Total hold
+                     flush_to_ldisc+0x22      42558      2      76135      85116
+                      psi_avgs_work+0x2e      14821      5      20446      74106
+          n_tty_receive_buf_common+0x3b9      12300      1      12300      12300
+                       n_tty_write+0x30c      10712      1      10712      10712
+                               isig+0x5d       3362      1       3362       3362
+                   tty_buffer_flush+0x2a       3078      1       3078       3078
+                      commit_echoes+0x22       3017      1       3017       3017
+
+每个使用内核互斥锁的调用者
+都显示在一行中。
+
+前一部分行显示获取锁的数据，
+即获取给定锁所花的时间。
+
+  “Caller”       \- 获取互斥锁的符号
+  “Average Spin” \- 获取互斥锁的平均时间
+  “Count”        \- 互斥锁被获取的次数
+  “Max spin”     \- 获取互斥锁的最大时间
+  “Total spin”   \- 获取互斥锁所花的总时间
+
+后一部分行显示持有锁的数据，
+即持有给定锁所花的时间。
+
+  “Caller”       \- 持有互斥锁的符号
+  “Average Hold” \- 互斥锁被持有的平均时间
+  “Count”        \- 互斥锁被持有的次数
+  “Max hold”     \- 互斥锁被持有的最大时间
+  “Total hold”   \- 持有互斥锁所花的总时间
+
+其工作原理是跟踪
+mutex_lock/unlock 的 kprobe，
+在映射中更新锁统计信息，
+并在 Python 部分处理它们。
+
+由于使用 BPF，
+只有 root 用户才能使用此工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印用法信息。
+.TP
+\-i SEC
+按此间隔（秒）打印摘要
+.TP
+\-c CALLER
+打印由给定调用者过滤器
+获取的锁（例如 pipe_）
+.TP
+\-S FIELDS
+按 FIELDS 字符串定义的
+特定列对数据排序
+（默认按 Max 列排序）
+
+FIELDS 字符串包含 1 或 2 个字段，
+描述获取和持有数据
+要按其排序的列。
+可用字段如下：
+
+  acq_max      对应 “Max spin” 列
+  acq_total    对应 “Total spin” 列
+  acq_count    对应 “Count” 列
+
+  hld_max      对应 “Max hold” 列
+  hld_total    对应 “Total hold” 列
+  hld_count    对应 “Count” 列
+
+见“示例”。
+.TP
+\-n COUNT
+打印 COUNT 个锁
+.TP
+\-s COUNT
+打印 COUNT 个栈条目
+.TP
+\-p PID
+仅跟踪此进程 ID
+（在内核中过滤）。
+.TP
+\-t TID
+仅跟踪此线程 ID
+（在内核中过滤）。
+.TP
+\-d DURATION
+跟踪的总持续时间（秒）。
+.TP
+\-\-stack-storage-size STACK_STORAGE_SIZE
+更改可存储和显示的
+唯一栈跟踪的数量。
+.SH "示例"
+.TP
+按获取次数对获取锁的结果排序：
+#
+.B klockstat -S acq_count
+.TP
+按持有总时间对持有锁的结果排序：
+#
+.B klockstat -S hld_total
+.TP
+以上两者的组合：
+#
+.B klockstat -S acq_count,hld_total
+.TP
+全系统跟踪：
+#
+.B klockstat
+.TP
+仅跟踪 5 秒：
+#
+.B klockstat -d 5
+.TP
+每 5 秒显示一次统计信息
+#
+.B klockstat -i 5
+.TP
+跟踪 PID 123 的锁：
+#
+.B klockstat -p 123
+.TP
+跟踪 TID 321 的锁：
+#
+.B klockstat -t 321
+.TP
+仅显示调用者包含 “pipe_”
+子字符串的锁的统计信息
+#
+.B klockstat -c pipe_
+.TP
+显示 3 个锁：
+#
+.B klockstat -n 3
+.TP
+为开销最大的锁
+显示 10 层栈：
+#
+.B klockstat -n 1 -s 10
+
+Tracing lock events... Hit Ctrl-C to end.
+^C
+                                  Caller   Avg Spin  Count   Max spin Total spin
+                          pipe_wait+0xa9        670 397691      17273  266775437
+                          pipe_wait+0xa9
+                         pipe_read+0x206
+                     new_sync_read+0x12a
+                           vfs_read+0x9d
+                          ksys_read+0x5f
+                      do_syscall_64+0x5b
+     entry_SYSCALL_64_after_hwframe+0x44
+
+                                  Caller   Avg Hold  Count   Max hold Total hold
+                     flush_to_ldisc+0x22      28381      3      65484      85144
+                     flush_to_ldisc+0x22
+                  process_one_work+0x1b0
+                      worker_thread+0x50
+                            kthread+0xfb
+                      ret_from_fork+0x35
+.SH "来源"
+此工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找
+配套的 _examples.txt 文件，
+其中包含此工具的
+示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "致谢"
+此工具基于 David Valin
+<dvalin@redhat.com>
+及其脚本的工作。
+.SH "作者"
+Jiri Olsa
