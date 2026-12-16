@@ -1,0 +1,195 @@
+.ll 140
+.TH SG_MAP "9" "May 2013" "sg3_utils\-1.36" "sg3_utils 工具"
+.SH "名称"
+sg_map \- 显示 Linux sg 设备与其他
+SCSI 设备之间的映射关系
+.SH "概述"
+.B sg_map
+[\fI\-a\fR] [\fI-h\fR] [\fI\-i\fR] [\fI\-n\fR] [\fI\-scd\fR] [\fI\-sd\fR]
+[\fI\-sr\fR] [\fI\-st\fR] [\fI\-V\fR] [\fI\-x\fR]
+.SH "描述"
+有时很难确定某个 sg 设备名
+（例如 /dev/sg0）指的是哪个
+SCSI 设备。本命令遍历各个
+sg 设备，找出对应的 SCSI
+磁盘、cdrom 或磁带设备名
+（如果有的话）。扫描仪就是
+一种例子：这类 SCSI 设备除了
+sg 设备名之外，没有其他
+SCSI 设备名。
+.PP
+本工具已弃用，多年未更新，
+只修复非常明显的缺陷。
+除非使用的是非常旧的 Linux
+版本（例如 2.4 系列或更早），
+否则请使用 lsscsi(8) 之类的
+工具，或 udev(8) 提供的功能。
+.SH "选项"
+.TP
+\fB\-a\fR
+假定 sg 设备使用字母式设备名，
+依次遍历 /dev/sga、/dev/sgb
+等等。默认是数字扫描。
+注意，自 Linux 内核 2.2 系列
+起，带字母索引的 sg 设备节点
+已被弃用。
+.TP
+\fB\-h\fR
+打印用法信息，然后退出。
+.TP
+\fB\-i\fR
+另外执行一次标准 INQUIRY，
+对找到的设备输出厂商、产品
+和修订版字符串。
+.TP
+\fB\-n\fR
+假定 sg 设备使用数字式设备名，
+依次遍历 /dev/sg0、/dev/sg1
+等等。默认就是数字扫描。
+.TP
+\fB\-scd\fR
+显示到 /dev/scd0、/dev/scd1
+等形式的 SCSI cdrom 设备名
+的映射。
+.TP
+\fB\-sd\fR
+显示到 SCSI 磁盘设备名的映射。
+.TP
+\fB\-sr\fR
+显示到 /dev/sr0、/dev/sr1
+等形式的 SCSI cdrom 设备名
+的映射。
+.TP
+\fB\-st\fR
+显示到 SCSI 磁带设备名的映射。
+.TP
+\fB\-V\fR
+打印版本字符串，然后退出
+（不再做其他事情）。
+.TP
+\fB\-x\fR
+在每个活动的 sg 设备名之后，
+显示五个数：<host_number>
+<bus> <scsi_id> <lun> <scsi_type>。
+.SH "注释"
+如果没有给出以 "\-s" 开头的
+选项，则显示到所有 SCSI 磁盘、
+cdrom 和磁带设备名的映射。
+.PP
+如果存在设备文件系统（devfs），
+会输出一行说明。devfs 原生的
+scsi 层次结构使得 sg 设备名与
+对应的磁盘、cdrom 或磁带
+设备名之间的关系很容易确定，
+从而不再需要本命令。不过，
+许多应用程序仍会到传统位置
+查找 Linux SCSI 设备名。
+[devfs 提供了一个兼容守护进程
+devfsd，其默认配置会把 Linux
+设备名加回到传统位置。
+.PP
+很多时候，映射信息可以通过
+观察命令 "sg_map" 的输出
+得到。不过，如果设备是在
+启动之后添加的，这样做
+可能会产生误导。
+.PP
+在 Linux 内核 2.6 系列中，
+分析 sysfs 可以得到与本工具
+显示的映射相近的结果。主要
+区别在于，sysfs 分析以主、
+次设备号的形式显示 sg 节点与
+其他 SCSI 设备节点之间的映射。
+主设备号 8、次设备号 16
+通常是 /dev/sdb，但并非必然
+如此。与 udev 相关的功能可能
+给主设备号 8、次设备号 16
+分配其他设备节点名。本版本的
+sg_map 已扩展，能处理形如
+"/dev/sd<str>" 的稀疏磁盘设备
+节点名，其中 <str> 可以是
+[a\-z,aa\-zz,aaa\-zzz] 之一。
+关于在 sg 设备名与更高层名称
+之间映射的更精确方法（即更少
+的目录扫描），包括查找用户
+自定义名称，请参阅 sg_map26
+工具。
+.PP
+本工具写于 Linux 还不支持
+SCSI 设备热插拔的年代。它
+使用简单的算法，按数字或字母
+升序扫描 sg 设备节点，连续
+出现 5 次错误后停止。
+.PP
+在 Linux 内核 2.6 系列中，
+本工具利用 sysfs 找出哪些 sg
+设备节点处于活动状态，只检查
+这些节点。因此，即使 sg 设备
+节点编号中有很大的“空洞”
+（例如移除适配器之后），所有
+活动的 sg 设备节点仍会被列出。
+本工具假定 sg 设备节点采用
+常规命名，在 /dev/sg0 到
+/dev/sg4095（含）范围内搜索。
+.SH "示例"
+我的系统有一块 SCSI 磁盘、
+一台 cd 刻录机和一台 dvd
+播放器：
+   $ sg_map
+   # Note: the devfs pseudo file system is present
+   /dev/sg0  /dev/sda
+   /dev/sg1  /dev/sr0
+   /dev/sg2  /dev/sr1
+.PP
+为了找出哪个 sg 设备名对应
+那块磁盘：
+   $ sg_map \-sd
+   # Note: the devfs pseudo file system is present
+   /dev/sg0  /dev/sda
+   /dev/sg1
+   /dev/sg2
+.PP
+"\-x" 选项给出如下输出：
+   sg_map \-x
+   # Note: the devfs pseudo file system is present
+   /dev/sg0  1 0 1 0  0  /dev/sda
+   /dev/sg1  2 0 4 0  5  /dev/sr0
+   /dev/sg2  2 0 6 0  5  /dev/sr1
+.PP
+添加一台 SCSI 扫描仪后，
+输出变为：
+   $ sg_map
+   # Note: the devfs pseudo file system is present
+   /dev/sg0  /dev/sda
+   /dev/sg1  /dev/sr0
+   /dev/sg2  /dev/sr1
+   /dev/sg3
+.PP
+用排除法可知，/dev/sg3
+必定是那台扫描仪。
+.SH "退出状态"
+sg_map 成功时退出状态为 0。
+其他情况请参阅 sg3_utils(8)
+手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+请将缺陷报告发送至
+<dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2000\-2013 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_map26(8)
+,
+.B scsi_info(8)
+,
+.B scsidev(8)
+,
+.B devfsd(8)
+,
+.B lsscsi(8)
+,
+.B udev(7)
