@@ -1,0 +1,366 @@
+.ll 140
+.TH DEVLINK\-SB "9" "14 Apr 2016" "iproute2" "系统管理命令"
+.SH "名称"
+devlink-sb \- devlink 共享缓冲区配置
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B devlink
+.RI "[ " OPTIONS " ]"
+.B sb
+.RI  " { " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.IR OPTIONS " := { "
+\fB\-V\fR[\fIersion\fR] |
+\fB\-n\fR[\fIno-nice-names\fR] }
+
+.ti -8
+.BR "devlink sb show "
+.RI "[ " DEV " [ "
+.B sb
+.IR SB_INDEX " ] ]"
+
+.ti -8
+.BR "devlink sb pool show "
+.RI "[ " DEV " [ "
+.B sb
+.IR SB_INDEX " ] "
+.br
+.B pool
+.IR POOL_INDEX " ]"
+
+.ti -8
+.BI "devlink sb pool set " DEV "
+.RB "[ " sb
+.IR SB_INDEX " ] "
+.br
+.BI pool " POOL_INDEX "
+.br
+.BI size " POOL_SIZE "
+.br
+.BR thtype " { " static " | " dynamic " }"
+
+.ti -8
+.BR "devlink sb port pool show "
+.RI "[ " DEV/PORT_INDEX " [ "
+.B sb
+.IR SB_INDEX " ] "
+.br
+.B pool
+.IR POOL_INDEX " ]"
+
+.ti -8
+.BI "devlink sb port pool set " DEV/PORT_INDEX "
+.RB "[ " sb
+.IR SB_INDEX " ] "
+.br
+.BI pool " POOL_INDEX "
+.br
+.BI th " THRESHOLD "
+
+.ti -8
+.BR "devlink sb tc bind show "
+.RI "[ " DEV/PORT_INDEX " [ "
+.B sb
+.IR SB_INDEX " ] "
+.br
+.BI tc " TC_INDEX "
+.br
+.B type
+.RB "{ " ingress " | " egress " } ]"
+
+.ti -8
+.BI "devlink sb tc bind set " DEV/PORT_INDEX "
+.RB "[ " sb
+.IR SB_INDEX " ] "
+.br
+.BI tc " TC_INDEX "
+.br
+.BR type " { " ingress " | " egress " }"
+.br
+.BI pool " POOL_INDEX "
+.br
+.BI th " THRESHOLD "
+
+.ti -8
+.BR "devlink sb occupancy show "
+.RI "{ " DEV " | " DEV/PORT_INDEX " } [ "
+.B sb
+.IR SB_INDEX " ] "
+
+.ti -8
+.BR "devlink sb occupancy snapshot "
+.IR DEV " [ "
+.B sb
+.IR SB_INDEX " ]"
+
+.ti -8
+.BR "devlink sb occupancy clearmax "
+.IR DEV " [ "
+.B sb
+.IR SB_INDEX " ]"
+
+.ti -8
+.B devlink sb help
+
+.SH "描述"
+.SS devlink sb show - 显示可用的共享缓冲区及其属性
+
+.PP
+.I "DEV"
+- 指定要显示共享缓冲区的
+devlink 设备。
+若省略此参数，则列出
+所有设备的所有共享缓冲区。
+
+.PP
+.I "SB_INDEX"
+- 指定共享缓冲区。
+若省略此参数，则选择
+索引为 0 的共享缓冲区。
+此参数在每条命令中的
+行为相同。
+
+.SS devlink sb pool show - 显示可用的池及其属性
+
+.PP
+.I "DEV"
+- 指定要显示池的
+devlink 设备。
+若省略此参数，则列出
+所有设备的所有池。
+
+显示可用的池，列出其
+.B type, size, thtype
+和
+.B cell_size。cell_size
+是共享缓冲区内内存的
+分配粒度。若传给 set 命令的
+.B size
+不是
+.B cell_size
+的倍数，驱动可能会
+向上取整、向下取整
+或拒绝它。
+
+.SS devlink sb pool set - 设置池的属性
+
+.PP
+.I "DEV"
+- 指定要设置池的
+devlink 设备。
+
+.TP
+.BI size " POOL_SIZE"
+池的大小，单位为字节。
+
+.TP
+.BR thtype " { " static " | " dynamic " } "
+池阈值类型。
+
+.I static
+- 池的阈值将以
+字节为单位传入。
+
+.I dynamic
+- 池的阈值（"to_alpha"）
+将用于按以下公式
+计算 alpha 参数：
+.br
+.in +16
+alpha = 2 ^ (to_alpha - 10)
+.in -16
+
+.in +10
+传入值的范围为 0 到 20。
+计算出的 alpha 用于确定
+流的最大用量：
+.in -10
+.br
+.in +16
+max_usage = alpha / (1 + alpha) * Free_Buffer
+.in -16
+
+.SS devlink sb port pool show - 显示端口-池组合及各自的阈值
+.I "DEV/PORT_INDEX"
+- 指定 devlink 端口。
+
+.TP
+.BI pool " POOL_INDEX"
+池索引。
+
+.SS devlink sb port pool set - 设置端口-池阈值
+.I "DEV/PORT_INDEX"
+- 指定 devlink 端口。
+
+.TP
+.BI pool " POOL_INDEX"
+池索引。
+
+.TP
+.BI th " THRESHOLD"
+阈值。该值的类型为字节
+或 "to_alpha"，取决于
+为该池设置的
+.B thtype。
+
+.SS devlink sb tc bind show - 显示端口-TC 到池的绑定及各自的阈值
+
+.I "DEV/PORT_INDEX"
+- 指定 devlink 端口。
+
+.TP
+.BI tc " TC_INDEX"
+入口或出口 TC 的索引，
+通常在 0 到 8 范围内
+（取决于设备）。
+
+.TP
+.BR type " { " ingress " | " egress " } "
+TC 类型。
+
+.SS devlink sb tc bind set - 设置端口-TC 到池的绑定及指定阈值
+
+.I "DEV/PORT_INDEX"
+- 指定 devlink 端口。
+
+.TP
+.BI tc " TC_INDEX"
+入口或出口 TC 的索引，
+通常在 0 到 8 范围内
+（取决于设备）。
+
+.TP
+.BR type " { " ingress " | " egress " } "
+TC 类型。
+
+.TP
+.BI pool " POOL_INDEX"
+要绑定到的池的索引。
+
+.TP
+.BI th " THRESHOLD"
+阈值。该值的类型为字节
+或 "to_alpha"，取决于
+为该池设置的
+.B thtype。
+
+.SS devlink sb occupancy show - 显示设备或端口的共享缓冲区占用值
+
+.PP
+此命令用于浏览共享缓冲区
+占用值。每个端口-池组合
+以及所有端口-TC 组合
+（连同该端口-TC 所绑定的池）
+的值都会显示。值的格式为：
+.br
+.in +16
+current_value/max_value
+.in -16
+注意，在显示值之前，
+必须先发出
+.B occupancy snapshot
+命令。
+
+.PP
+.I "DEV"
+- 指定要显示占用值的
+devlink 设备。
+
+.I "DEV/PORT_INDEX"
+- 指定要显示占用值的
+devlink 端口。
+
+.SS devlink sb occupancy snapshot - 为设备拍摄共享缓冲区占用快照
+此命令用于拍摄共享缓冲区
+占用值的快照。之后，
+可用
+.B occupancy show
+命令显示这些值。
+
+.PP
+.I "DEV"
+- 指定要拍摄占用快照的
+devlink 设备。
+
+.SS devlink sb occupancy clearmax - 清除设备共享缓冲区的占用水位线
+此命令用于重置整个设备
+达到的最大占用值。注意，
+在浏览重置后的值之前，
+必须发出
+.B occupancy snapshot
+命令。
+
+.PP
+.I "DEV"
+- 指定要清除占用水位线的
+devlink 设备。
+
+.SH "示例"
+.PP
+devlink sb show
+.RS 4
+列出可用的共享缓冲区。
+.RE
+.PP
+devlink sb pool show
+.RS 4
+列出可用的池及其配置。
+.RE
+.PP
+devlink sb port pool show pci/0000:03:00.0/1 pool 0
+.RS 4
+显示指定端口和池的
+端口-池设置。
+.RE
+.PP
+sudo devlink sb port pool set pci/0000:03:00.0/1 pool 0 th 15
+.RS 4
+更改指定端口和池的阈值。
+.RE
+.PP
+devlink sb tc bind show pci/0000:03:00.0/1 tc 0 type ingress
+.RS 4
+显示指定端口和 TC 的
+池绑定与阈值。
+.RE
+.PP
+sudo devlink sb tc bind set pci/0000:03:00.0/1 tc 0 type ingress pool 0 th 9
+.RS 4
+设置指定端口和 TC 的
+池绑定与阈值。
+.RE
+.PP
+sudo devlink sb occupancy snapshot pci/0000:03:00.0
+.RS 4
+为指定的 devlink 设备
+拍摄共享缓冲区占用快照。
+.RE
+.PP
+devlink sb occupancy show pci/0000:03:00.0/1
+.RS 4
+从快照中显示
+指定端口的占用情况。
+.RE
+.PP
+sudo devlink sb occupancy clearmax pci/0000:03:00.0
+.RS 4
+清除指定 devlink 设备的
+共享缓冲区水位线。
+.RE
+
+
+.SH "相关命令"
+.BR devlink (8),
+.BR devlink-dev (8),
+.BR devlink-port (8),
+.BR devlink-monitor (8),
+.br
+
+.SH "作者"
+Jiri Pirko <jiri@mellanox.com>
