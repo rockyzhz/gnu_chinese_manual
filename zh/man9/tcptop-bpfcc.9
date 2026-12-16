@@ -1,0 +1,158 @@
+.ll 140
+.TH tcptop 9 "2020-03-08" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcptop \- 按主机汇总 TCP 发送/接收吞吐量\&.
+TCP 版的 top\&.
+.SH "概述"
+.B tcptop [\-h] [\-C] [\-S] [\-p PID] [\-\-cgroupmap MAPPATH]
+          [--mntnsmap MAPPATH] [interval] [count] [\-4 | \-6]
+.SH "描述"
+这是 TCP 会话版的 top\&.
+
+本工具按主机汇总 TCP 发送/接收的
+Kbytes，并打印一份会刷新的汇总，
+同时显示其他系统范围的指标\&.
+
+本工具使用动态跟踪来跟踪内核
+TCP 发送/接收函数，需要随内核
+变化而更新\&.
+
+被跟踪的 TCP 函数通常调用频率
+低于逐包函数，因此开销更低\&.
+跟踪数据在内核内使用 BPF 映射
+汇总，进一步降低开销\&.在 TCP
+事件率非常高时，开销仍可能
+可测\&.更多详情见「开销」一节\&.
+
+由于使用 BPF，只有 root 用户
+能使用本工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-C
+不清屏\&.
+.TP
+\-S
+不打印系统汇总行（负载平均值）\&.
+.TP
+\-p PID
+只跟踪此 PID\&.
+.TP
+\-\-cgroupmap MAPPATH
+只跟踪此 BPF 映射中的 cgroup
+（在内核内过滤）\&.
+.TP
+\--mntnsmap  MAPPATH
+只跟踪此 BPF 映射中的挂载
+命名空间（在内核内过滤）\&.
+.TP
+interval
+两次更新之间的间隔，单位秒
+（默认 1）\&.
+.TP
+count
+间隔汇总的次数（默认很多次）\&.
+.TP
+\-4
+只跟踪 IPv4 协议族\&.
+.TP
+\-6
+只跟踪 IPv6 协议族\&.
+.SH "示例"
+.TP
+按活跃会话汇总 TCP 吞吐量，
+每 1 秒刷新：
+#
+.B tcptop
+.TP
+不清屏（滚动输出），
+每 5 秒汇总一次：
+#
+.B tcptop \-C 5
+.TP
+只跟踪 PID 181，且不清屏：
+#
+.B tcptop \-Cp 181
+.TP
+只跟踪一组 cgroup（更多详情见
+bcc 源码中的 special_filtering.md）：
+#
+.B tcptop \-\-cgroupmap /sys/fs/bpf/test01
+.TP
+只跟踪 IPv4 协议族：
+#
+.B tcptop \-4
+.TP
+只跟踪 IPv6 协议族：
+#
+.B tcptop \-6
+.SH "字段"
+.TP
+loadavg:
+ /proc/loadavg 的内容
+.TP
+PID
+进程 ID\&.
+.TP
+COMM
+进程名\&.
+.TP
+LADDR
+本地地址（IPv4）和 TCP 端口
+.TP
+RADDR
+远程地址（IPv4）和 TCP 端口
+.TP
+LADDR6
+源地址（IPv6）和 TCP 端口
+.TP
+RADDR6
+目的地址（IPv6）和 TCP 端口
+.TP
+RX_KB
+接收的 Kbytes
+.TP
+TX_KB
+发送的 Kbytes
+.SH "开销"
+本工具跟踪 TCP 中所有发送/接收，
+位于 TCP/IP 协议栈的高层
+（接近应用），这些函数通常调用
+频率低于逐包函数，从而降低
+开销\&.它还在内核内汇总数据，
+进一步降低开销\&.这些技术有
+帮助，但在高发送/接收率下仍
+可能有可测的开销，例如每秒
+100k 事件时约为一个 CPU 的
+~13%\&.使用 funccount 统计本
+工具中的 kprobe 以得知该速率，
+因为开销与速率成正比\&.测试的
+一些生产服务器样本显示，TCP
+事件总速率为每秒 4k 到 15k，
+在这些速率下 CPU 开销为一个
+CPU 的 0.5% 到 2.0%\&.如果你的
+发送/接收率低（例如 <1000/秒），
+则开销预计可忽略；请先在
+实验环境中测试\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+也请在 bcc 发行包中查找配套的
+_examples.txt 文件，其中包含本
+工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "灵感来源"
+William LeFebvre 的 top(1)
+.SH "相关命令"
+tcpconnect(8), tcpaccept(8)
