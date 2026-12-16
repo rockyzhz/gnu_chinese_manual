@@ -1,0 +1,410 @@
+.ll 140
+.TH SG_OPCODES "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_opcodes \- 报告所支持的 SCSI 命令或任务管理功能
+.SH "概述"
+.B sg_opcodes
+[\fI\-\-alpha\fR] [\fI\-\-compact\fR] [\fI\-\-enumerate\fR] [\fI\-\-help\fR]
+[\fI\-\-hex\fR] [\fI\-\-inhex=FN\fR] [\fI\-\-json[=JO]\fR]
+[\fI\-\-js\-file=JFN\fR] [\fI\-\-mask\fR] [\fI\-\-mlu\fR]
+[\fI\-\-no-inquiry\fR] [\fI\-\-opcode=OP[,SA]\fR] [\fI\-\-pdt=DT\fR]
+[\fI\-\-raw\fR] [\fI\-\-rctd\fR] [\fI\-\-repd\fR] [\fI\-\-sa=SA\fR]
+[\fI\-\-tmf\fR] [\fI\-\-unsorted\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+\fIDEVICE\fR
+.PP
+.B sg_opcodes
+[\fI\-a\fR] [\fI\-c\fR] [\fI\-e\fR] [\fI\-H\fR] [\fI\-i=FN\fR] [\fI\-j\fR]
+[\fI\-m\fR] [\fI\-M\fR] [\fI\-n\fR] [\fI\-o=OP\fR] [\fI\-p=DT\fR] [\fI\-q\fR]
+[\fI\-R\fR] [\fI\-s=SA\fR] [\fI\-t\fR] [\fI\-u\fR] [\fI\-v\fR] [\fI\-V\fR]
+[\fI\-?\fR] \fIDEVICE\fR
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送一条 SCSI
+REPORT SUPPORTED OPERATION CODES
+或 REPORT SUPPORTED TASK MANAGEMENT FUNCTIONS
+命令，然后输出响应。默认动作是报告所支持的操作码。
+在该模式下，它要么列出全部所支持的命令，
+要么给出由 \fI\-\-opcode=OP\fR 选项指定
+（可能再辅以 \fI\-\-sa=SA\fR 选项的补充信息）
+的某个具体命令的详细信息。
+.PP
+SCSI 命令的名称取决于其外设类型（例如磁盘）。
+REPORT SUPPORTED OPERATION CODES 与
+REPORT SUPPORTED TASK MANAGEMENT FUNCTIONS 命令
+在 CD 和 DVD 设备的 MMC 命令集中不受支持。
+本工具会执行一次 INQUIRY 以获取外设类型，
+并打印厂商、产品和修订版字符串。
+.PP
+以前也可以通过 SCSI INQUIRY 命令中的 CmdDt 位
+查询所支持的操作码（见 sg_inq(8)）。
+不过该机制已被淘汰，
+并于 2002 年 2 月在 SPC\-3（修订版 4）中
+被 REPORT SUPPORTED OPERATION CODES 命令取代。
+.PP
+本工具支持两种命令行语法，首选的一种
+在概述中排在前面，并在本节说明。
+后面关于旧命令行语法的一节
+概述了第二组选项。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-a\fR, \fB\-\-alpha\fR
+在列出全部所支持命令时，
+并不要求设备服务器（即 \fIDEVICE\fR）
+对命令列表排序。给出本选项时，
+所支持命令的列表按名称（字母顺序）排序。
+当本选项与 \fB\-\-unsorted\fR 选项都未给出时，
+所支持命令的列表按数值排序
+（先按操作码，再按服务动作）。
+.TP
+\fB\-c\fR, \fB\-\-compact\fR
+有些命令名，尤其是与某些服务动作关联的命令名，
+正变得越来越长。这可能导致在某些终端上，
+每条命令一行的模式发生折行。
+给出本选项时，操作码与服务动作字段
+合并为单个字段，服务动作以逗号为前缀，
+直接显示在操作码之后。
+若该命令没有关联的服务动作，
+则操作码之后不显示逗号和服务动作。
+给出本选项时不显示 CDB 大小字段。
+.TP
+\fB\-e\fR, \fB\-\-enumerate\fR
+本选项根据给定的操作码、外设类型，
+以及可选的服务动作，
+打印 SCSI 命令的名称。
+若给出了 \fIDEVICE\fR，则忽略它。
+操作码、外设类型和服务动作
+若未给出则默认为零。
+因此若只给出本选项，
+则输出 "Test Unit ready"，
+因为其操作码为 0、没有服务动作，
+且它在 SCSI Primary Commands (SPC)
+标准中定义，为所有外设类型所共有。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出汇总命令行选项的用法信息，然后退出。
+若给出了 \fIDEVICE\fR 则忽略它。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以 ASCII 十六进制把响应输出到 stdout。
+使用一次或两次时，
+每行以相对（十六进制）地址开头，
+第一行十六进制输出从 0 开始。
+区别在于使用两次时，
+十六进制字节在每行右侧以 ASCII 呈现；
+不可打印字符替换为 "."。
+.br
+使用三次或更多次时，
+每行没有前导的相对地址。
+这种输出适合重定向到文件，
+之后可把该文件交给 \fI\-\-inhex=FN\fR 选项。
+.TP
+\fB\-i\fR, \fB\-\-inhex\fR=\fIFN\fR
+其中 \fIFN\fR 是文件名，
+其内容被假定为 ASCII 十六进制。
+若同时给出了 \fIDEVICE\fR，
+则忽略 \fIDEVICE\fR，发出警告，
+工具继续运行，解码名为 \fIFN\fR 的文件。
+更多信息见 sg3_utils 手册页的
+"HEX, BINARY AND JSON FORMATS" 一节。
+若同时给出 \fI\-\-raw\fR 选项，
+则 \fIFN\fR 的内容按二进制处理。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，而非纯文本形式。
+注意短形式和长形式的参数本身都是可选的，
+若存在则以 "=" 开头，
+且该 "=" 周围不允许有空白。
+.br
+见 sg3_utils_json 手册页，
+或用 '?' 作为 \fIJO\fR 以获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+并发送到名为 \fIJFN\fR 的文件。
+若该文件存在则将其截断。
+默认情况下，JSON 输出发送到 stdout。
+.br
+给出本选项时，
+即隐含 \fI\-\-json[=JO]\fR 选项，无需再给出。
+但为把 \fIJO\fR 参数设为非默认值，
+可能仍需要 \fI\-\-json[=JO]\fR 选项。
+.TP
+\fB\-m\fR, \fB\-\-mask\fR
+另外以十六进制打印 cdb 掩码。
+因此 12 字节的 cdb 会有
+12 字节的十六进制掩码。
+若把十六进制（在头脑中）展开为二进制，
+则 "1" 表示 cdb 中相应位置可以设置，
+"0" 表示 cdb 中相应位置不得设置。
+对于用户试图在 cdb 中设置的 "0" 掩码位置，
+设备可能忽略它，也可能报告错误，
+通常检测键为 "illegal request"。
+.TP
+\fB\-M\fR, \fB\-\-mlu\fR
+另外打印一个指示（0 或 1），
+表明该命令是否影响所在目标中的
+全部逻辑单元。MLU（Multiple Logical Units）
+是 REPORT SUPPORTED OPERATION CODES 响应中的一位，
+由提案 18\-045r1 引入
+（可能也在 spc5r20 中）。
+不加本选项时，列出全部操作码的默认输出格式
+不包含 MLU 指示。
+.TP
+\fB\-n\fR, \fB\-\-no-inquiry\fR
+在调用 SCSI REPORT SUPPORTED OPERATION CODES
+或 REPORT SUPPORTED TASK MANAGEMENT FUNCTIONS
+命令之前，会先执行一条 SCSI INQUIRY 命令。
+原因是确定 \fIDEVICE\fR 的外设类型（pdt），
+这有助于把操作码翻译为命令名。
+默认情况下，本工具在 stdout 上
+打印 INQUIRY 命令响应的摘要。
+若给出本选项（或 \fI\-\-raw\fR 选项），
+则不在 stdout 上打印该摘要。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。请用作第一个选项。
+.TP
+\fB\-o\fR, \fB\-\-opcode\fR=\fIOP[,SA]\fR
+将查询 \fIDEVICE\fR 上给定的操作码
+（即 \fIOP\fR 值），
+它是 SCSI 命令的第一个字节。
+可选地，若给出了 \fISA\fR 值，
+则将其用作该 SCSI 命令的服务动作。
+注意 \fIOP\fR 与 \fIOP,0\fR 不是一回事，
+因为 SCSI 确实允许服务动作为 0
+（但在本命令中不允许）。
+\fIOP\fR 与 \fISA\fR 为十进制，
+除非以 "0x" 为前缀或带后缀 "h"。
+\fIOP\fR 应在 0 到 255（0xff）范围内（含）。
+\fISA\fR 应在 0 到 65535（0xffff）范围内（含）。
+未给出本选项时，
+列出 \fIDEVICE\fR 所支持的全部可用 SCSI 命令。
+.TP
+\fB\-p\fR, \fB\-\-pdt\fR=\fIDT\fR
+其中 \fIDT\fR 是外设类型。
+它与 \fI\-\-enumerate\fR 一起使用，
+用于区分某个命令操作码
+（以及可能的服务动作）
+被多种设备类型共用的情形。
+.br
+可使用 \-1 到 31（含）之间的数值，
+其中 \-1 表示 SPC 中的内容。
+也可以给出 'tape'、'disk' 和 'processor'
+之类的名称。
+.br
+本选项也可与 \fI\-\-no-inquiry\fR 选项一起使用，
+以抑制本工具执行 INQUIRY 命令，
+因为执行它的主要原因是
+找出 \fIDEVICE\fR 的外设类型。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制输出响应（到 stdout），
+除非同时给出了 \fI\-\-inhex=FN\fR 选项。
+在那种情况下，输入文件名（\fIFN\fR）
+按二进制解码
+（且输出不是二进制，但可能是十六进制）。
+.TP
+\fB\-R\fR, \fB\-\-rctd\fR
+在 cdb 中设置报告命令超时描述符（RCTD）位。
+响应可能包含也可能不包含命令超时描述符。
+若可用则将其输出。
+若受支持则有两个值：
+标称命令超时和推荐命令超时。
+两者单位均为秒。
+值为零表示未指示超时，
+在相应的解码输出中显示为 "\-"。
+.TP
+\fB\-q\fR, \fB\-\-repd\fR
+在报告任务管理功能的 cdb 中
+设置读取扩展参数数据（REPD）位。
+响应中预期 16 字节而非默认的 4 字节。
+这是在 SPC\-4（修订版 26）中添加的。
+.TP
+\fB\-s\fR, \fB\-\-sa\fR=\fISA\fR
+将查询 \fIDEVICE\fR 上
+具有给定服务动作（即 \fISA\fR 值）的命令。
+与 \fI\-\-opcode=OP\fR 选项配合使用。
+若未给出本选项、给出了 \fI\-\-opcode=OP\fR，
+且所涉命令确实有服务动作，
+则假定其值为 0。
+\fISA\fR 为十进制，
+预期在 0 到 65535（0xffff）范围内（含）。
+.TP
+\fB\-t\fR, \fB\-\-tmf\fR
+列出所支持的任务管理功能。
+这是用 SCSI REPORT SUPPORTED
+TASK MANAGEMENT FUNCTIONS 命令完成的。
+选择本选项时，
+\fI\-\-alpha\fR、\fI\-\-opcode=OP\fR、
+\fI\-\-rctd\fR、\fI\-\-sa=SA\fR
+和 \fI\-\-unsorted\fR 选项将被忽略。
+.TP
+\fB\-u\fR, \fB\-\-unsorted\fR
+在列出全部所支持命令时，
+并不要求设备服务器（即 \fIDEVICE\fR）
+对命令列表排序。给出本选项时，
+所支持命令的列表按 \fIDEVICE\fR 给出的顺序。
+未给出本选项时，
+所支持命令按数值排序
+（先按操作码，再按服务动作）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。可以多次使用。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.SH "注释"
+截至 SPC\-5 修订版 8，
+所认可的任务管理功能有：
+abort set、abort task set、clear ACA、
+clear task set、logical unit reset、
+query task、query asynchronous event、
+query task set 和 I_T nexus reset。
+在 SPC\-4 修订版 26 中，
+target reset 和 wakeup
+任务管理功能已被淘汰。
+.PP
+在 2.4 系列 Linux 内核中，
+\fIDEVICE\fR 必须是 SCSI generic (sg) 设备。
+在 2.6 系列中，也可以指定块设备
+（例如 SCSI 磁盘和 DVD 驱动器）。
+例如 "sg_opcodes /dev/sda"
+在 2.6 系列内核中可以工作。
+.SH "退出状态"
+sg_opcodes 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "旧命令行选项"
+本节的选项是 sg3_utils 1.23 版之前
+唯一可用的选项。自那以后，
+本工具默认使用较新的命令行选项，
+可通过把 \fI\-\-old\fR（或 \fI\-O\fR）
+用作第一个选项来覆盖。
+另一种强制使用这些旧命令行选项的方法，
+见「环境变量」一节。
+.TP
+\fB\-a\fR
+按字母顺序对命令排序。
+等同于主要描述中的 \fI\-\-alpha\fR。
+.TP
+\fB\-c\fR
+见上文的 \fI\-\-compact\fR 选项。
+.TP
+\fB\-e\fR
+见上文的 \fI\-\-enumerate\fR 选项。
+.TP
+\fB\-H\fR
+见上文的 \fI\-\-hex\fR 选项。
+.TP
+\fB\-m\fR
+见上文的 \fI\-\-mask\fR 选项。
+.TP
+\fB\-n\fR
+不在 stdout 上打印 SCSI INQUIRY 响应的摘要。
+.TP
+\fB-N\fR, \fB\-\-new\fR
+切换到较新式选项。
+.TP
+\fB\-o\fR=\fIOP\fR
+将查询 \fIDEVICE\fR 上给定的操作码
+（即 \fIOP\fR），
+它是 SCSI 命令的第一个字节。
+\fIOP\fR 为十六进制，
+预期在 0 到 ff 范围内（含）。
+未给出本选项时，
+列出 \fIDEVICE\fR 所支持的全部可用 SCSI 命令。
+.TP
+\fB\-p\fR=\fIDT\fR
+见上文的 \fI\-\-pdt=DT\fR 选项。
+.TP
+\fB\-q\fR
+在报告 TMF 的 cdb 中
+设置读取扩展参数数据（REPD）位。
+等同于主要描述中的 \fI\-\-repd\fR。
+.TP
+\fB\-R\fR
+在 cdb 中设置报告命令超时描述符（RCTD）位。
+等同于主要描述中的 \fI\-\-rctd\fR。
+.TP
+\fB\-s\fR=\fISA\fR
+将查询 \fIDEVICE\fR 上
+具有给定服务动作（即 \fISA\fR）的命令。
+与 \fI\-o=OP\fR 选项配合使用。
+若未给出本选项、给出了 \fI\-o=OP\fR，
+且所涉命令确实有服务动作，
+则假定其值为 0。
+\fISA\fR 为十六进制，
+预期在 0 到 ffff 范围内（含）。
+.TP
+\fB\-t\fR
+列出所支持的任务管理功能。
+等同于主要描述中的 \fI\-\-tmf\fR。
+.TP
+\fB\-u\fR
+按 \fIDEVICE\fR 给出的顺序
+输出全部所支持命令。
+等同于主要描述中的 \fI\-\-unsorted\fR。
+.TP
+\fB\-v\fR
+提高详细程度。可以多次使用。
+.TP
+\fB\-V\fR
+打印版本字符串，然后退出。
+.TP
+\fB\-?\fR
+输出用法信息。忽略所有其他参数。
+.SH "示例"
+本页的示例使用 Linux 设备名。
+其他所支持操作系统中合适的设备名，
+见 sg3_utils(8) 手册页。
+.PP
+要查看某个具体命令的信息，
+把其操作码交给 '\-\-op=' 选项。
+先给出命令行调用，
+随后是典型响应：
+.PP
+   # sg_opcodes \-\-op=93h /dev/sdb
+.PP
+  Opcode=0x93
+  Command_name: Write same(16)
+  Command supported [conforming to SCSI standard]
+  Usage data: 93 e2 00 00 00 00 ff ff ff ff 00 00 ff ff 00 00
+.PP
+下一个示例显示所支持的任务管理功能：
+.PP
+   # sg_opcodes \-\-tmf \-n /dev/sdb
+.PP
+Task Management Functions supported by device:
+    Abort task
+    Abort task set
+    Clear ACA
+    Clear task set
+    Logical unit reset
+    Query task
+.PP
+在没有支持某命令的设备时，
+可用 enumerate 查出 SCSI 命令名。
+应提供操作码和服务动作（若需要）：
+.PP
+   # sg_opcodes \-\-enumerate \-\-op=0x9b,0xa
+.PP
+  SCSI command:
+    Read buffer(16), read data from echo buffer
+.SH "环境变量"
+自 sg3_utils 1.23 版起，
+可以给出环境变量 SG3_UTILS_OLD_OPTS。
+当它存在时，
+本工具将预期旧的命令行选项。
+因此该环境变量的存在，
+等同于把 \fI\-\-old\fR（或 \fI\-O\fR）
+用作第一个命令行选项。
+.SH "作者"
+Written by Douglas Gilbert
+.SH "报告缺陷"
+Report bugs to <dgilbert at interlog dot com>.
+.SH "版权"
+Copyright \(co 2004\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_inq,sg3_utils_json(sg3_utils)
