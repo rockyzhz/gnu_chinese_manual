@@ -1,0 +1,307 @@
+.ll 140
+.TH LNSTAT "9" "" "" "系统管理命令"
+.SH "名称"
+lnstat \- 统一的 Linux 网络统计
+.SH "概述"
+.B lnstat
+.RI [ options ]
+.SH "描述"
+本手册页简要说明
+.B lnstat
+命令。
+.PP
+\fBlnstat\fP 是旧 rtstat 程序的
+通用化替代品，功能更完整。
+它通常用来周期性打印
+内核导出的一组统计值。
+除路由缓存统计外，它支持
+Linux 内核通过 /proc/net/stat/
+下文件导出的任何统计。
+.PP
+/proc/net/stat/ 下每个文件
+都有一行表头，列出列名。
+\fBlnstat\fP 用这些名字作键，
+选择要打印的统计。
+对系统中每个 CPU，
+都有一行列出该文件
+每一列的实际值。
+\fBlnstat\fP 在打印前
+把这些值（实际是计数器）求和。
+每个间隔之后，
+只打印与上次值的差。
+.PP
+可用 \fB-f\fP 和 \fB-k\fP 参数
+选择文件和列。
+默认打印所有文件的所有列。
+.SH "选项"
+lnstat 支持以下选项。
+.TP
+.B \-h, \-\-help
+显示选项摘要。
+.TP
+.B \-V, \-\-version
+显示程序版本。
+.TP
+.B \-c, \-\-count <count>
+打印 <count> 个间隔。
+.TP
+.B \-d, \-\-dump
+转储可用文件/键的列表。
+.TP
+.B \-f, \-\-file <file>
+要使用的统计文件，可多次指定。
+默认扫描 /proc/net/stat 中的所有文件。
+.TP
+.B \-i, \-\-interval <intv>
+将间隔设为 \&'intv\&' 秒。
+.TP
+.B \-j, \-\-json
+以 JSON 格式显示结果
+.TP
+.B \-k, \-\-keys k,k,k,...
+只显示指定的键。每个键 \fBk\fP
+形如 \fB[file:]key\fP。
+若给出 \fB<file>\fP，
+对该键的查找限于该文件。
+否则使用第一个包含
+所找键的文件。
+.TP
+.B \-s, \-\-subject [0-2]
+指定主题/表头的显示。
+\&'0\&' 表示完全没有表头，
+\&'1\&' 只在程序开始时
+打印一次表头，
+\&'2\&' 每 20 行打印一次表头。
+.TP
+.B \-w, \-\-width n,n,n,...
+每个字段的宽度。
+.SH "使用示例"
+.TP
+.B # lnstat -d
+获取支持的统计文件列表。
+.TP
+.B # lnstat -k arp_cache:entries,rt_cache:in_hit,arp_cache:destroys
+选择指定的文件和键。
+.TP
+.B # lnstat -i 10
+使用 10 秒的间隔。
+.TP
+.B # lnstat -f ip_conntrack
+只用指定文件做统计。
+.TP
+.B # lnstat -s 0
+完全不打印表头。
+.TP
+.B # lnstat -s 20
+在开始时和每 20 行打印表头。
+.TP
+.B # lnstat -c -1 -i 1 -f rt_cache -k entries,in_hit,in_slow_tot
+每秒显示 rt_cache 字段的
+entries、in_hit 和 in_slow_tot
+键的统计。
+.SH "文件"
+.TP
+.B /proc/net/stat/arp_cache, /proc/net/stat/ndisc_cache
+邻居缓存和 ARP 相关统计。
+\fBarp_cache\fP 用于 IPv4，
+\fBndisc_cache\fP 是 IPv6 的对应项。
+.sp
+.B entries
+邻居表中的条目数。
+.sp
+.B allocs
+已分配的邻居条目数。
+.sp
+.B destroys
+已移除的邻居条目数。
+.sp
+.B hash_grows
+邻居（哈希）表扩大的次数。
+.sp
+.B lookups
+执行的查找次数。
+.sp
+.B hits
+\fBlookups\fP 中成功的次数。
+.sp
+.B res_failed
+邻居查找失败的次数。
+.sp
+.B rcv_probes_mcast
+收到的组播邻居请求数。
+（仅 IPv6。）
+.sp
+.B rcv_probes_ucast
+收到的单播邻居请求数。
+（仅 IPv6。）
+.sp
+.B periodic_gc_runs
+执行的垃圾回收运行次数。
+.sp
+.B forced_gc_runs
+执行的强制垃圾回收运行次数。
+在添加条目且表太满时发生。
+.sp
+.B unresolved_discards
+因查找失败而丢弃的
+邻居表条目数。
+.sp
+.B table_fulls
+表溢出的次数。在表已满且
+强制 GC 运行（见 \fBforced_gc_runs\fP）
+失败时发生。
+.TP
+.B /proc/net/stat/ip_conntrack, /proc/net/stat/nf_conntrack
+连接跟踪相关计数器。
+\fBip_conntrack\fP 仅为与
+旧用户空间向后兼容，
+显示与 \fBnf_conntrack\fP 相同的数据。
+.sp
+.B entries
+连接跟踪表中的条目数。
+.sp
+.B searched
+执行的连接跟踪表查找次数。
+.sp
+.B found
+\fBsearched\fP 条目中成功的次数。
+.sp
+.B new
+新增的、事先未预期的
+连接跟踪条目数。
+.sp
+.B invalid
+看到的无法跟踪的数据包数。
+.sp
+.B ignore
+看到的已连接到某个
+连接跟踪条目的数据包数。
+.sp
+.B delete
+已移除的连接跟踪条目数。
+.sp
+.B delete_list
+放入 dying 列表的
+连接跟踪条目数。
+.sp
+.B insert
+插入列表的条目数。
+.sp
+.B insert_failed
+尝试插入列表但失败的条目数
+（同一条目已存在时发生）。
+.sp
+.B drop
+因连接跟踪失败而丢弃的数据包数。
+或是新连接跟踪条目分配失败，
+或是协议辅助程序丢弃了数据包。
+.sp
+.B early_drop
+在达到表最大大小时，
+为给新条目腾空间而
+丢弃的连接跟踪条目数。
+.sp
+.B icmp_error
+因错误情形无法跟踪的数据包数。
+这是 \fBinvalid\fP 的子集。
+.sp
+.B expect_new
+在已有对它们的预期之后
+新增的连接跟踪条目数。
+.sp
+.B expect_create
+新增的预期数。
+.sp
+.B expect_delete
+删除的预期数。
+.sp
+.B search_restart
+因哈希表调整大小而
+不得不重启的
+连接跟踪表查找次数。
+.TP
+.B /proc/net/stat/rt_cache
+路由缓存统计。
+.sp
+.B entries
+路由缓存中的条目数。
+.sp
+.B in_hit
+入站数据包的路由缓存命中数。
+自 IP 路由缓存移除后已弃用，
+因此始终为零。
+.sp
+.B in_slow_tot
+为入站流量新增的
+路由缓存条目数。
+.sp
+.B in_slow_mc
+为入站流量新增的
+组播路由缓存条目数。
+.sp
+.B in_no_route
+找不到路由表条目的
+入站数据包数。
+.sp
+.B in_brd
+匹配的入站广播数据包数。
+.sp
+.B in_martian_dst
+入站的 martian 目的数据包数。
+.sp
+.B in_martian_src
+入站的 martian 源数据包数。
+.sp
+.B out_hit
+出站数据包的路由缓存命中数。
+自 IP 路由缓存移除后已弃用，
+因此始终为零。
+.sp
+.B out_slow_tot
+为出站流量新增的
+路由缓存条目数。
+.sp
+.B out_slow_mc
+为出站流量新增的
+组播路由缓存条目数。
+.sp
+.B gc_total
+垃圾回收运行总次数。
+自 IP 路由缓存移除后已弃用，
+因此始终为零。
+.sp
+.B gc_ignored
+因未达到最小 GC 间隔且
+路由缓存未满而忽略的
+垃圾回收运行次数。
+自 IP 路由缓存移除后已弃用，
+因此始终为零。
+.sp
+.B gc_goal_miss
+垃圾回收目标未达次数。
+自 IP 路由缓存移除后已弃用，
+因此始终为零。
+.sp
+.B gc_dst_overflow
+目的缓存溢出次数。
+自 IP 路由缓存移除后已弃用，
+因此始终为零。
+.sp
+.B in_hlist_search
+入站流量的哈希表链表遍历次数。
+自 IP 路由缓存移除后已弃用，
+因此始终为零。
+.sp
+.B out_hlist_search
+出站流量的哈希表链表遍历次数。
+自 IP 路由缓存移除后已弃用，
+因此始终为零。
+.SH "相关命令"
+.BR ip (8)
+.br
+.SH "作者"
+lnstat 由 Harald Welte <laforge@gnumonks.org> 编写。
+.PP
+本手册页由 Michael Prokop <mika@grml.org>
+为 Debian 项目编写
+（但也可供他人使用）。
