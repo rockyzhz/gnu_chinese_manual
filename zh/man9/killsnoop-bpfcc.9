@@ -1,0 +1,112 @@
+.ll 140
+.TH killsnoop 9 "2015-08-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+killsnoop \- 跟踪 kill() 系统调用发出的信号。
+使用 Linux eBPF/bcc。
+.SH "概述"
+.B killsnoop [\-h] [\-x] [-p PID] [-T PID] [-s SIGNAL]
+.SH "描述"
+killsnoop 跟踪 kill() 系统调用，
+显示通过这种方式发送的信号。
+这有助于排查出故障的应用程序，
+即未知机制正在发送信号的情况。
+.PP
+其工作原理是使用动态跟踪
+跟踪内核 sys_kill() 函数，
+该函数若有任何变化，
+都需要相应更新本工具。
+.PP
+本工具利用了 Linux 4.4 的特性
+（bpf_perf_event_output()）；
+对于 4.4 之前的内核，
+请参阅 tools/old 下的版本，
+它使用较旧的机制。
+.PP
+由于本工具使用 BPF，
+只有 root 用户才能使用。
+.SH "运行要求"
+CONFIG_BPF 和 bcc。
+.SH "选项"
+.TP
+\-h
+打印用法信息。
+.TP
+\-x
+只打印失败的 kill() 系统调用。
+.TP
+\-p PID
+只跟踪此进程 ID，
+即信号的发送方（在内核中过滤）。
+.TP
+\-T PID
+只跟踪此目标进程 ID，
+即信号的接收方（在内核中过滤）。
+.TP
+\-s SIGNAL
+只跟踪此信号（在内核中过滤）。
+.SH "示例"
+.TP
+跟踪所有 kill() 系统调用：
+#
+.B killsnoop
+.TP
+只跟踪失败的 kill() 系统调用：
+#
+.B killsnoop \-x
+.TP
+只跟踪 PID 181：
+#
+.B killsnoop \-p 181
+.TP
+只跟踪目标 PID 189：
+#
+.B killsnoop \-T 189
+.TP
+只跟踪信号 9：
+#
+.B killsnoop \-s 9
+.SH "字段"
+.TP
+TIME
+kill 调用的时间。
+.TP
+PID
+源进程 ID
+.TP
+COMM
+源进程名
+.TP
+SIG
+信号编号。参见 signal(7)。
+.TP
+TPID
+目标进程 ID
+.TP
+RES
+结果。0 == 成功，
+负值（错误码的负值）表示失败。
+.SH "开销"
+本工具跟踪内核 kill 函数，
+并为每个事件打印输出。
+由于其速率通常预计较低（< 100/s），
+开销预计也可以忽略不计。
+如果某个应用程序因某种原因
+以非常高的速率调用 kill()，
+请在使用前测试并了解其开销。
+.SH "来源"
+本工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可以在 bcc 发行版中查找
+配套的 _examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+opensnoop(8), funccount(8)
