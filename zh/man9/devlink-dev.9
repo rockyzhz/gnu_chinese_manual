@@ -1,0 +1,388 @@
+.ll 140
+.TH DEVLINK\-DEV "9" "14 Mar 2016" "iproute2" "系统管理命令"
+.SH "名称"
+devlink-dev \- devlink 设备配置
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B devlink
+.RI "[ " OPTIONS " ]"
+.B dev
+.RI  " { " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.IR OPTIONS " := { "
+\fB\-V\fR[\fIersion\fR] |
+\fB\-n\fR[\fIno-nice-names\fR] }
+
+.ti -8
+.B devlink dev show
+.RI "[ " DEV " ]"
+
+.ti -8
+.B devlink dev help
+
+.ti -8
+.B devlink dev eswitch set
+.I DEV
+[
+.BR mode " { " legacy " | " switchdev " } "
+] [
+.BR inline-mode " { " none " | " link " | " network " | " transport " } "
+] [
+.BR encap-mode " { " none " | " basic " } "
+]
+
+.ti -8
+.B devlink dev eswitch show
+.I DEV
+
+.ti -8
+.B devlink dev param set
+.I DEV
+.B name
+.I PARAMETER
+.B value
+.I VALUE
+.BR cmode " { " runtime " | " driverinit " | " permanent " } "
+
+.ti -8
+.B devlink dev param show
+[
+.I DEV
+.B name
+.I PARAMETER
+]
+
+.ti -8
+.B devlink dev reload
+.I DEV
+[
+.B netns
+.RI "{ " PID " | " NAME " | " ID " }"
+] [
+.BR action " { " driver_reinit " | " fw_activate " }"
+] [
+.B limit no_reset
+]
+
+.ti -8
+.B devlink dev info
+[
+.I DEV
+]
+
+.ti -8
+.B devlink dev flash
+.I DEV
+.B file
+.I PATH
+[
+.B target
+.I ID
+]
+
+.ti -8
+.B devlink dev selftests show
+[
+.I DEV
+]
+
+.ti -8
+.B devlink dev selftests run
+.I DEV
+[
+.B id
+.I ID...
+]
+
+.SH "描述"
+.SS "devlink dev show - 显示 devlink 设备属性"
+
+.PP
+.I "DEV"
+\- 指定要显示的 devlink 设备。
+省略此参数时列出所有设备。
+
+.in +4
+格式为：
+.in +2
+BUS_NAME/BUS_ADDRESS
+
+.SS "devlink dev eswitch show - 显示 devlink 设备 eswitch 属性"
+.SS "devlink dev eswitch set - 设置 devlink 设备 eswitch 属性"
+
+.TP
+.BR mode " { " legacy " | " switchdev " } "
+设置 eswitch 模式
+
+.I legacy
+\- 传统 SRIOV
+
+.I switchdev
+\- SRIOV switchdev 卸载
+
+.TP
+.BR inline-mode " { " none " | " link " | " network " | " transport " } "
+某些硬件需要 VF 驱动把部分
+数据包报头放到 TX 描述符上，
+以便 e-switch 能正确匹配和
+引导流量。
+
+.I none
+\- 无
+
+.I link
+\- L2 模式
+
+.I network
+\- L3 模式
+
+.I transport
+\- L4 模式
+
+.TP
+.BR encap-mode " { " none " | " basic " } "
+设置 eswitch 封装支持
+
+.I none
+\- 禁用封装支持
+
+.I basic
+\- 启用封装支持
+
+.SS "devlink dev param set - 为 devlink 设备配置参数设置新值"
+
+.TP
+.BI name " PARAMETER"
+指定要设置的参数名。
+
+.TP
+.BI value " VALUE"
+要设置的新值。
+
+.TP
+.BR cmode " { " runtime " | " driverinit " | " permanent " } "
+设置新值的配置模式。
+
+.I runtime
+\- 在驱动运行时设置新值。
+此配置模式不需要任何复位
+即可应用新值。
+
+.I driverinit
+\- 设置将在驱动初始化期间
+应用的新值。此配置模式需要
+用 devlink reload 命令重启
+驱动才能应用新值。
+
+.I permanent
+\- 新值写入设备的非易失性
+存储器。此配置模式需要硬
+复位才能应用新值。
+
+.SS "devlink dev param show - 显示 devlink 设备支持的配置参数属性"
+
+.B name
+.I PARAMETER
+指定要显示的参数名。
+省略此参数时列出 devlink
+设备支持的所有参数。
+
+.SS "devlink dev reload - 对驱动执行热重载"
+
+.PP
+.I "DEV"
+\- 指定要重载的 devlink 设备。
+
+.B netns
+.RI { " PID " | " NAME " | " ID " }
+\- 指定要重载到的网络命名空间，
+可用 pid、名称或 id 指定。
+
+.BR action " { " driver_reinit " | " fw_activate " }"
+\- 指定所需的重载动作。
+省略此参数时使用
+.I driver_reinit
+动作。
+注意，即使用户要求某个特定
+动作，驱动实现也可能需要
+同时执行另一个动作。例如，
+某些驱动不支持在不激活固件
+的情况下执行驱动重新初始化。
+因此，devlink reload 命令会
+返回实际执行动作的列表。
+
+.I driver_reinit
+\- 驱动实体重新初始化，应用
+devlink-param 和
+devlink-resource 的值。
+
+.I fw_activate
+\- 激活已存储且等待激活的
+新固件（如有）。未指定限制时，
+此动作可能涉及固件复位。
+若没有等待激活的新镜像，
+此动作将重载当前固件镜像。
+
+.B limit no_reset
+\- 指定重载动作的限制。
+省略此参数时限制未指定，
+重载动作不受限制。这种情况下，
+驱动实现可能按需包含复位
+或停机时间来执行动作。
+
+.I no_reset
+\- 不允许复位，不允许停机，
+不允许链路抖动，也不丢失
+任何配置。
+
+.SS "devlink dev info - 显示设备信息"
+显示驱动提供的设备信息。
+此命令可用于查询硬件组件
+或不可更新的设备组件
+（
+.I fixed
+）的版本，以及可更新的
+设备固件。对于固件组件，
+.I running
+显示当前加载到设备中的
+固件版本，而
+.I stored
+报告设备闪存中的版本。
+闪存更新后、重启前，
+.I running
+与
+.I stored
+版本可能不同。
+
+.PP
+.I "DEV"
+\- 指定要显示的 devlink 设备。
+省略此参数时列出所有设备。
+
+.SS "devlink dev flash - 写入设备的非易失性存储器"
+
+.PP
+.I "DEV"
+\- 指定要写入的 devlink 设备。
+
+.B file
+.I PATH
+\- 要写入设备闪存的文件路径。
+该路径须相对于内核固件加载器
+搜索的某个目录，例如
+/lib/firmware。
+
+.B component
+.I NAME
+\- 若设备在非易失性存储器中
+存储多个固件镜像，可用此参数
+指示要写入哪个固件镜像。
+.I NAME
+的值应与
+.B "devlink dev info"
+中的组件名一致，且可能
+取决于驱动。
+
+.SS "devlink dev selftests show - 显示 devlink 设备支持的自检"
+
+.PP
+.I "DEV"
+\- 指定 devlink 设备。
+省略此参数时列出 devlink
+设备的所有自检。
+
+.SS "devlink dev selftests run - 在 devlink 设备上运行自检"
+
+.PP
+.I "DEV"
+\- 指定要执行自检的
+devlink 设备。
+
+.B id
+.I  ID...
+\-
+.I ID
+的值应与
+.B "devlink dev selftests show"
+中显示的自检一致，以便在
+devlink 设备上执行自检。
+省略此参数时执行 devlink
+设备支持的所有自检。
+
+.SH "示例"
+.PP
+devlink dev show
+.RS 4
+显示系统上所有 devlink 设备的状态。
+.RE
+.PP
+devlink dev show pci/0000:01:00.0
+.RS 4
+显示指定 devlink 设备的状态。
+.RE
+.PP
+devlink dev eswitch show pci/0000:01:00.0
+.RS 4
+显示指定 devlink 设备的 eswitch 模式。
+.RE
+.PP
+devlink dev eswitch set pci/0000:01:00.0 mode switchdev
+.RS 4
+将指定 devlink 设备的 eswitch 模式
+设置为 switchdev。
+.RE
+.PP
+devlink dev param show pci/0000:01:00.0 name max_macs
+.RS 4
+显示参数 max_macs 的属性。
+.RE
+.PP
+devlink dev param set pci/0000:01:00.0 name internal_error_reset value true cmode runtime
+.RS 4
+将指定 devlink 设备的参数
+internal_error_reset 设置为 true。
+.RE
+.PP
+devlink dev reload pci/0000:01:00.0
+.RS 4
+对指定 devlink 设备执行热重载。
+.RE
+.PP
+devlink dev flash pci/0000:01:00.0 file firmware.bin
+.RS 4
+用提供的固件文件名刷写指定的
+devlink 设备。若驱动支持，
+用户会收到刷写状态的更新。例如：
+.br
+Preparing to flash
+.br
+Flashing 100%
+.br
+Flashing done
+.RE
+.PP
+devlink dev selftests show pci/0000:01:00.0
+.RS 4
+显示 devlink 设备支持的自检。
+.RE
+.PP
+devlink dev selftests run pci/0000:01:00.0 id flash
+.RS 4
+对 devlink 设备执行闪存测试。
+.RE
+
+.SH "相关命令"
+.BR devlink (8),
+.BR devlink-port (8),
+.BR devlink-sb (8),
+.BR devlink-monitor (8),
+.br
+
+.SH "作者"
+Jiri Pirko <jiri@mellanox.com>
