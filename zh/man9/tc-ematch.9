@@ -1,0 +1,171 @@
+.ll 140
+.TH ematch "9" "6 August 2012" "iproute2" "系统管理命令"
+.
+.SH "名称"
+ematch \- 供 "basic"、"cgroup" 或 "flow"
+过滤器使用的扩展匹配
+.
+.SH "概述"
+.sp
+.ad l
+.B "tc filter add .. basic match"
+.RI EXPR
+.B .. flowid ..
+.sp
+
+.IR EXPR " := " TERM " [ { "
+.B and | or
+}
+.IR EXPR
+]
+
+.IR TERM " := [ " \fBnot " ] { " MATCH " | '(' " EXPR " ')' } "
+
+.IR MATCH " := " module " '(' " ARGS " ')' "
+
+.IR ARGS " := " ARG1 " " ARG2 " ..
+
+.SH "匹配类型"
+
+.SS cmp
+简单比较扩展匹配：将数据包数据与给定值
+做算术比较。
+
+.IR cmp "( " ALIGN " at " OFFSET " [ " ATTRS " ] { " eq " | " lt " | " gt " } " VALUE " )
+
+.IR ALIGN " := { " u8 " | " u16 " | " u32 " } "
+
+.IR ATTRS " := [ layer " LAYER " ] [ mask " MASK " ] [ trans ]
+
+.IR LAYER " := { " link " | " network " | " transport " | " 0..2 " }
+
+.SS meta
+元数据扩展匹配
+
+.IR meta "( " OBJECT " { " eq " | " lt " |" gt " } " OBJECT " )
+
+.IR OBJECT " := { " META_ID " |  " VALUE " }
+
+.IR META_ID " := " id " [ shift " SHIFT " ] [ mask " MASK " ]
+
+.TP
+meta 属性：
+
+\fBrandom\fP 32 位随机值
+
+\fBloadavg_1\fP 最近 5 分钟的负载平均值
+
+\fBnf_mark\fP Netfilter 标记
+
+\fBvlan\fP Vlan 标签
+
+\fBsk_rcvbuf\fP 接收缓冲区大小
+
+\fBsk_snd_queue\fP 发送队列长度
+
+.PP
+meta 属性的完整列表可通过以下命令获得
+
+# tc filter add dev eth1 basic match \&'meta(list)\&'
+
+.SS nbyte
+匹配数据包数据字节序列
+
+.IR nbyte "( " NEEDLE  " at " OFFSET " [ layer " LAYER " ] )
+
+.IR NEEDLE  " := { " string " | " c-escape-sequence "  } "
+
+.IR OFFSET  " := " int
+
+.IR LAYER " := { " link " | " network " | " transport " | " 0..2 " }
+
+.SS u32
+u32 扩展匹配
+
+.IR u32 "( " ALIGN " " VALUE " " MASK " at [ nexthdr+ ] " OFFSET " )
+
+.IR ALIGN " := { " u8 " | " u16 " | " u32 " }
+
+.SS ipset
+按 ipset 成员关系测试数据包
+
+.IR ipset "( " SETNAME " " FLAGS " )
+
+.IR SETNAME " := " string
+
+.IR FLAGS " := { " FLAG " [, " FLAGS "] }
+
+标志选项与 iptables "set" 匹配所用的相同。
+
+将 ipset 扩展匹配与 "ip_set_hash:net,iface"
+集合类型一起使用时，
+可以使用 "src,dst（源 IP 地址、出接口）或
+"src,src"（源 IP 地址、入接口）语法
+查询接口。
+
+.SS ipt
+按 xtables 匹配测试数据包
+
+.IR ipt "( " [-6] " "-m " " MATCH_NAME " " FLAGS " )
+
+.IR MATCH_NAME " := " string
+
+.IR FLAGS " := { " FLAG " [, " FLAGS "] }
+
+标志选项与所用的 xtable 匹配的相同。
+
+.SS canid
+用于匹配 CAN 帧的扩展匹配规则
+
+.IR canid "( " IDLIST " )
+
+.IR IDLIST " :=  " IDSPEC [ IDLIST ]
+
+.IR IDSPEC " := { ’sff’ " CANID " | ’eff’ " CANID " }
+
+.IR CANID " := " ID [ ":MASK" ]
+
+.IR ID ", " MASK " := 十六进制数（例如 0x123）"
+
+.SH "注意事项"
+
+扩展匹配语法使用 '(' 和 ')' 对表达式分组。
+所有括号都需要正确转义，
+以防 shell 命令行直接解释它们。
+
+将 ipset 扩展匹配与 "ifb" 设备一起使用时，
+出设备将是 ifb 设备本身，例如 "ifb0"。
+原始接口（即数据包到达的设备）
+被视为入接口。
+
+.SH "示例与用法"
+
+# tc filter add .. basic match ...
+
+# \&'cmp(u16 at 3 layer 2 mask 0xff00 gt 20)\&'
+
+# \&'meta(nfmark gt 24)\&' and \&'meta(tcindex mask 0xf0 eq 0xf0)\&'
+
+# \&'nbyte("ababa" at 12 layer 1)\&'
+
+# \&'u32(u16 0x1122 0xffff at nexthdr+4)\&'
+
+检查数据包源 IP 地址是否为名为 \fBbulk\fP
+的集合的成员：
+
+# \&'ipset(bulk src)\&'
+
+检查数据包源 IP 以及数据包到达的接口
+是否为名为 \fBinteractive\fP 的
+"hash:net,iface" 集合的成员：
+
+# \&'ipset(interactive src,src)\&'
+
+检查数据包是否匹配 reqid 为 1 的
+IPSec 状态：
+
+# \&'ipt(-m policy --dir in --pol ipsec --reqid 1)\&'
+
+.SH "作者"
+
+扩展匹配基础设施由 Thomas Graf 添加。
