@@ -1,0 +1,125 @@
+.ll 140
+.TH "Packet sample action in tc" "9" "31 Jan 2017" "iproute2" "系统管理命令"
+.SH "名称"
+sample \- 数据包采样 tc 动作
+.SH "概述"
+.in +8
+.ti -8
+
+.BR tc " ... " "action sample rate"
+.I RATE
+.BR "group"
+.I GROUP
+.RB "[ " trunc
+.IR SIZE " ] "
+.RB "[ " index
+.IR INDEX " ] "
+.ti -8
+
+.BR tc " ... " "action sample index "
+.I INDEX
+.ti -8
+
+.SH "描述"
+.B sample
+动作允许对匹配分类器的数据包进行采样。
+
+数据包按照
+.B rate
+参数随机选取，并通过
+.B psample
+通用 netlink 通道采样。用户还可以指定
+数据包截断，以节省用户空间与内核之间的流量。
+每个样本都包含有关原始数据包的一些
+信息性元数据，这些元数据通过 netlink 属性
+与原始数据包数据一起发送。
+
+用户可以按上面第一种形式指定采样动作参数，
+也可以按第二种形式通过索引使用
+已有的采样动作。
+
+.SH "采样数据包的元数据字段"
+元数据通过
+.B psample
+通用 netlink 通道传递给用户空间应用程序，
+每个样本包含以下 netlink 属性：
+.TP
+.BI PSAMPLE_ATTR_IIFINDEX
+数据包的输入接口索引（如果有的话）。
+.TP
+.BI PSAMPLE_ATTR_OIFINDEX
+数据包的输出接口索引。此字段在入口
+采样时不适用。
+.TP
+.BI PSAMPLE_ATTR_ORIGSIZE
+原始数据包的大小（截断之前）。
+.TP
+.BI PSAMPLE_ATTR_SAMPLE_GROUP
+数据包被发送到的
+.B psample
+组。
+.TP
+.BI PSAMPLE_ATTR_GROUP_SEQ
+采样数据包的序号。该序号随当前
+.B psample
+组的每个采样数据包递增。
+.TP
+.BI PSAMPLE_ATTR_SAMPLE_RATE
+数据包被采样时所用的速率。
+
+.SH "选项"
+.TP
+.BI rate " RATE"
+数据包采样速率。
+.I "RATE"
+是观测到的数据包与采样数据包之间的
+期望比率。例如，
+.I "RATE"
+为 100 时，平均每观测 100 个数据包
+采样 1 个。
+.TP
+.BI trunc " SIZE"
+设置后，定义采样数据包的最大大小，
+必要时进行截断。
+.TP
+.BI group " GROUP"
+.ad l
+数据包将被发送到的
+.B psample
+组。
+.B psample
+模块定义了组的概念，允许用户在存在
+多条采样规则时匹配特定的采样数据包，
+从而只识别来自某条特定规则的数据包。
+.TP
+.BI index " INDEX"
+动作的唯一 ID。创建新的动作实例时，
+此参数允许设置新动作的索引。使用已有
+动作时，此参数允许指定已有动作的索引。
+索引必须是大于零的 32 位无符号整数。
+.SH "示例"
+将流入接口 eth0 的每 100 个数据包中的
+1 个采样到 psample 组 12：
+
+.RS
+.EX
+tc qdisc add dev eth0 handle ffff: ingress
+tc filter add dev eth0 parent ffff: matchall \\
+     action sample rate 100 group 12 index 19
+.EE
+.RE
+
+使用同一动作实例也对 eth1 采样：
+
+.RS
+.EX
+tc qdisc add dev eth1 handle ffff: ingress
+tc filter add dev eth1 parent ffff: matchall \\
+     action sample index 19
+.EE
+.RE
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-matchall (8)
+.BR psample (1)
