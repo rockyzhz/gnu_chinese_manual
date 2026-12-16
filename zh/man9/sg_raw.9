@@ -1,0 +1,453 @@
+.ll 140
+.TH SG_RAW "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_raw \- 向设备发送任意 SCSI 或 NVMe 命令
+.SH "概述"
+.B sg_raw
+[\fI\-\-binary\fR] [\fI\-\-cmdfile=CF\fR] [\fI\-\-cmdset=CS\fR]
+[\fI\-\-enumerate\fR] [\fI\-\-help\fR] [\fI\-\-infile=IFILE\fR]
+[\fI\-\-nosense\fR] [\fI\-\-nvm\fR] [\fI\-\-outfile=OFILE\fR] [\fI\-\-raw\fR]
+[\fI\-\-readonly\fR] [\fI\-\-request=RLEN\fR] [\fI\-\-scan=FO,LO\fR]
+[\fI\-\-send=SLEN\fR] [\fI\-\-skip=KLEN\fR] [\fI\-\-timeout=SECS\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR]
+\fIDEVICE\fR [CDB0 CDB1 ...]
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送任意
+SCSI 命令（6 到 256 字节）。
+可以没有关联的数据传输；也可以
+从文件读取数据发送给
+\fIDEVICE\fR；或者从
+\fIDEVICE\fR 接收数据，
+然后显示或写入文件。
+如果直通接口支持，
+还可以发送双向命令
+（即既包含发送给
+\fIDEVICE\fR 的数据，
+也包含从 \fIDEVICE\fR
+接收的数据）。
+.PP
+SCSI 命令长度可在 6 到
+256 字节之间。每个命令字节
+以普通十六进制格式
+（00..FF）指定，
+不带前缀或后缀。
+命令可以在命令行给出，
+也可以通过
+\fI\-\-cmdfile=CF\fR 选项给出。
+见下面的示例一节。
+.PP
+命令通过通用 SCSI 接口传递，
+该接口已在 Linux、FreeBSD
+和 Windows 等多种操作系统上实现。
+.PP
+已加入实验性支持，
+可向 \fIDEVICE\fR 发送
+NVMe Admin 和 NVM 命令。
+由于所有 NVMe 命令都是
+64 字节长，
+使用 \fI\-\-cmdfile=CF\fR 选项
+比在命令行键入 64 字节的
+NVMe 命令更方便。
+见下面 NVME 一节。
+本工具用基于命令长度的
+启发式方法判断给定命令是
+SCSI 还是 NVMe；
+要覆盖该启发式方法，
+使用 \fI\-\-cmdset=CS\fR 选项。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+选项按长选项名的
+字母顺序排列。
+.TP
+\fB\-b\fR, \fB\-\-binary\fR
+以二进制形式转储数据，
+即使写入 stdout 也是如此。
+.TP
+\fB\-c\fR, \fB\-\-cmdfile\fR=\fICF\fR
+\fICF\fR 是包含要执行命令的
+文件名。没有此选项时，
+命令必须在命令行给出，
+位于选项和 \fIDEVICE\fR 之后。
+.TP
+\fB\-C\fR, \fB\-\-cmdset\fR=\fICS\fR
+\fICS\fR 是表示使用哪个
+命令集（即 SCSI 或 NVMe）
+的数字。0 为默认值，
+表示使用基于命令长度的
+启发式方法。
+\fICS\fR 取 1 表示覆盖该
+启发式方法，选择 SCSI 命令集。
+\fICS\fR 取 2 表示覆盖该
+启发式方法，选择 NVMe 命令集。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示用法信息并退出。
+.TP
+\fB\-i\fR, \fB\-\-infile\fR=\fIIFILE\fR
+从 \fIIFILE\fR 读取二进制数据，
+而不是从 stdin 读取。
+若未指定 \fB\-\-send\fR，
+此选项被忽略。
+该数据若被使用，
+将成为命令的
+"data\-out" 缓冲区。
+.TP
+\fB\-n\fR, \fB\-\-nosense\fR
+不显示 SCSI Sense 信息。
+.TP
+\fB\-N\fR, \fB\-\-nvm\fR
+发送 NVMe 命令时，
+默认假定为 Admin 命令集。
+要发送 NVM 命令集
+（例如 Read 和 Write
+（用户数据）命令），
+需要给出此选项。
+.TP
+\fB\-o\fR, \fB\-\-outfile\fR=\fIOFILE\fR
+将从 \fIDEVICE\fR 接收的
+数据写入 \fIOFILE\fR。
+该数据是命令的
+"data\-in" 缓冲区。
+数据以二进制写入。
+默认情况下，数据以
+十六进制格式转储到 stdout。
+若 \fIOFILE\fR 是 '\-'，
+则数据以二进制转储到 stdout。
+若未指定 \fI\-\-request\fR，
+此选项被忽略。
+.TP
+\fB\-w\fR, \fB\-\-raw\fR
+将 \fICF\fR（即命令文件）
+解释为包含二进制内容。
+默认假定它包含
+ASCII 十六进制。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR。
+默认（没有此选项时）
+以读写方式打开。
+.TP
+\fB\-r\fR, \fB\-\-request\fR=\fIRLEN\fR
+预期从 \fIDEVICE\fR 接收
+至多 \fIRLEN\fR 字节数据。
+\fIRLEN\fR 可带后缀 'k'，
+表示使用千字节
+（1024 字节）而非字节。
+\fIRLEN\fR 为十进制，
+除非带 '0x' 前缀
+或 'h' 后缀。
+.br
+若 \fIRLEN\fR 太小
+（即小于 cdb 所示大小
+（通常是 "allocation length"
+字段），和/或小于
+\fIDEVICE\fR 试图发回的大小），
+HBA 驱动可能会报错。
+把 \fIRLEN\fR 设得比
+所需更大应无问题。
+大多数 SCSI "data\-in" 命令
+返回的数据块中，
+在其靠前的字节里包含
+一个长度，表示若 cdb 的
+"allocation length" 字段
+足够大，\fIDEVICE\fR
+"希望" 发回多少。
+实际上，\fIDEVICE\fR
+返回的字节数不会超过
+cdb 的 "allocation length"
+字段所示。
+.TP
+\fB\-Q\fR, \fB\-\-scan\fR=\fIFO\fR,\fILO\fR
+扫描一个操作码范围
+（即每个命令的第一个字节）。
+扫描的第一个操作码是
+\fIFO\fR（十进制，
+除非带 '0x' 前缀
+或 'h' 后缀）。
+扫描的最后一个操作码是
+\fILO\fR。\fILO\fR 的
+最大值为 255。
+SCSI/NVMe 命令的其余字节
+与调用时提供的一致。
+.br
+警告：此选项可能
+.B 危险。
+向设备发送多少有些任意的命令
+可能产生意外结果。
+建议将此选项与
+\fI\-\-cmdset=CS\fR 选项
+一起使用，\fICS\fR 取 1 或 2，
+以免命令集在扫描过程中
+发生变化。
+.TP
+\fB\-s\fR, \fB\-\-send\fR=\fISLEN\fR
+从 stdin 或文件读取
+\fISLEN\fR 字节数据，
+并发送给 \fIDEVICE\fR。
+在 SCSI 传输中，
+\fISLEN\fR 成为
+"data\-out" 缓冲区的长度
+（以字节计）。
+\fISLEN\fR 为十进制，
+除非带 '0x' 前缀
+或 'h' 后缀。
+.br
+用户有责任确保 cdb 中
+隐含或明示的 "data\-out"
+长度与 \fISLEN\fR 一致。
+注意，某些常见 SCSI 命令
+如 WRITE(10) 有一个
+"transfer length" 字段，
+其单位是逻辑块
+（通常为 512 或 4096 字节）。
+.TP
+\fB\-k\fR, \fB\-\-skip\fR=\fIKLEN\fR
+跳过输入文件或流的
+前 \fIKLEN\fR 字节。
+若未指定 \fI\-\-send\fR，
+此选项被忽略。
+若给出了 \fI\-\-send\fR
+而未给出此选项，
+则跳过零字节。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fISECS\fR
+等待命令完成至多
+\fISECS\fR 秒（默认：20）。
+注意，若命令超时，
+操作系统可能先中止命令，
+若不成功，
+可能尝试重置设备。
+另一种长选项形式是
+\fI\-\-tmo=SECS\fR。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+可多次使用。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示版本和许可信息并退出。
+.SH "注释"
+sg_inq 工具可用于向设备
+发送 INQUIRY 命令，
+以确定其外设类型
+（例如 '1' 表示流设备
+（磁带机）），
+这决定了设备应支持哪些
+SCSI 命令集
+（例如 SPC 和 SSC）。
+sg_vpd 工具读取并解码
+设备的 Vital Product Pages，
+其中可能包含有用信息。
+.PP
+发送超过 16 字节 CDB
+（某些情况下 12 字节 CDB）
+的能力可能受直通接口、
+低层驱动或传输方式限制。
+在 Linux 3 系列内核中，
+bsg 驱动可处理更长的 CDB；
+通过 SG_IO ioctl 访问的
+块设备（例如 /dev/sdc）
+不能处理超过 16 字节的 CDB；
+sg 驱动自 lk 3.17 起
+可处理更长的 CDB。
+.PP
+若给出 '\-vv' 选项，
+会显示 T10 为给定 CDB
+定义的命令名。
+命令行语法仍须正确，
+因此 \fIDEVICE\fR 可用
+/dev/null，因为 CDB 命令名
+解码在检查 \fIDEVICE\fR
+之前进行。
+.PP
+\fI\-\-scan=FO,LO\fR 选项的
+目的是稍稍简化查找
+隐藏或未公开命令的过程。
+应谨慎使用；例如检查
+厂商专有 SCSI 命令：
+\&'sg_raw \-\-cmdset=1 \-\-scan=0xc0,0xff /dev/sg1 0 0 0 0 0 0'。
+.SH "NVME 支持"
+对 NVMe（又称 NVM Express）
+的支持目前是实验性的。
+NVMe 概念与 SCSI 架构
+对应得相当好。
+SCSI 逻辑单元（LU）
+类似于 NVMe 命名空间
+（不过 SCSI 中 LUN 0
+非常常见，而命名空间 ID
+从 1 开始）。
+SCSI 目标设备类似于
+NVMe 控制器。
+SCSI 命令长度从 6 到
+260 字节不等
+（不过超过 32 字节的
+SCSI 命令描述块（cdb）
+不常见），
+而所有 NVMe 命令目前
+都是 64 字节长。
+SCSI 架构明确区分
+启动器（常称 HBA）
+与目标（设备），
+而（至少在 PCIe 传输上）
+NVMe 控制器同时扮演
+两个角色。
+本工具默认假定用户提供的
+64 字节命令属于 NVMe 的
+Admin 命令集。
+要发出 "NVM" 命令集的命令，
+必须给出 \fI\-\-nvm\fR 选项。
+Admin 和 NVM 命令都
+发送到提交队列 0。
+.PP
+一个重要区别是，
+SCSI 对超过 8 位
+（即超过 1 字节）的整数
+使用大端表示，
+而 NVMe 使用小端表示
+（与源自 Intel 组织的大多数
+事物一样）。
+NVMe 规范谈论 Word
+（16 位）、Double Word
+（32 位），有时还有
+Quad Word（64 位），
+且对齐要求比 SCSI 更严格。
+.PP
+一个影响本工具的区别是，
+NVMe 把指向主机内存的
+指针放在命令中，
+而 SCSI 把这一细节留给
+所用传输方式
+（例如 SAS、iSCSI、SRP）。
+由于本工具从用户处取得命令
+（在命令行或名为
+\fICF\fR 的文件中），
+但本工具会按需分配
+data\-in 或 data\-out 缓冲区，
+用户事先不知道该缓冲区的
+地址。为帮助解决这一问题，
+引入了一些特殊地址：
+地址 0xfffffffffffffffe
+被解释为"使用 data\-in
+缓冲区的地址"，
+而 0xfffffffffffffffd
+被解释为"使用 data\-out
+缓冲区的地址"。
+由于 NVMe 使用小端记法，
+第一个地址在 NVMe 命令
+字节流中表现为 "fe"
+后跟七个 "ff"。
+对该缓冲区的长度
+（以字节计）也作了
+类似安排，但由于那是
+一个 32 字节量，
+前 4 字节（全是 "ff"）
+被去掉。
+.PP
+本包源码 tarball 的
+inhex 目录中有几个
+命令文件示例：
+nvme_identify_ctl.hex、
+nvme_dev_self_test.hex、
+nvme_read_ctl.hex 和
+nvme_write_ctl.hex。
+.PP
+注意：NVMe 标准常把
+某些字段称为 "0's based"
+（以 0 为基准）。
+它们通常是某种计数，
+例如要读取的块数。
+例如在 NVMe Read 命令中，
+一个 "0's based" 的块数字段
+值为 3，表示要读 4 块！
+不，这不是玩笑。
+.SH "示例"
+除最后一个外，
+这些示例使用 Linux 设备名。
+其他受支持操作系统中
+合适的设备名，
+见 sg3_utils(8) 手册页。
+.TP
+sg_raw /dev/scd0 1b 00 00 00 02 00
+弹出 CD 驱动器 /dev/scd0
+中的介质。
+.TP
+sg_raw \-r 1k /dev/sg0 12 00 00 00 60 00
+对 /dev/sg0 执行 INQUIRY，
+并将响应数据
+（至多 1024 字节）
+转储到 stdout。
+.TP
+sg_raw \-s 512 \-i i512.bin /dev/sda 3b 02 00 00 00 00 00 02 00 00
+展示向磁盘扇区写入
+512 字节的示例
+有点危险。
+本例改为读取 i512.bin
+（假定长 512 字节），
+并用 SCSI WRITE BUFFER
+命令将其发送到
+"data" 缓冲区
+（即模式 2）。
+这是一个安全操作。
+.TP
+sg_raw \-r 512 \-o o512.bin /dev/sda 3c 02 00 00 00 00 00 02 00 00
+这将用 SCSI READ BUFFER
+命令从 "data" 缓冲区
+（即模式 2）读取
+512 字节，
+然后写入 o512.bin 文件。
+与前一个示例配合使用时，
+若两个命令都成功，
+\&'cmp i512.bin o512.bin'
+应显示匹配。
+.TP
+sg_raw \-\-infile=urandom.bin \-\-send=512 \-\-request=512 \-\-outfile=out.bin "/dev/bsg/7:0:0:0" 53 00 00 00 00 00 00 00 01 00
+这是一个通过 Linux bsg 设备
+发送的双向
+XDWRITEREAD(10) 命令。
+注意，数据从
+"urandom.bin" 读取并
+发送给设备（data\-out），
+同时结果数据（data\-in）
+放入 "out.bin" 文件。
+还要注意两者长度都是
+512 字节，
+对应 cdb 中为 1（块）
+的传输长度
+（即倒数第二个字节）。
+urandom.bin 可这样生成：
+.br
+dd if=/dev/urandom bs=512 count=1 of=urandom.bin
+.TP
+sg_raw.exe PhysicalDrive1 a1 0c 0e 00 00 00 00 00 00 e0 00 00
+本例来自 Windows，
+展示向 PhysicalDrive1 发送
+ATA STANDBY IMMEDIATE 命令。
+该 ATA 命令包含在
+SCSI ATA PASS\-THROUGH(12)
+命令中（见 SAT 或 SAT\-2
+标准，https://www.t10.org）。
+注意 STANDBY IMMEDIATE 命令
+不发送或接收任何额外数据，
+但若失败，
+应返回并显示 sense 数据。
+.TP
+NVME 示例见本包 inhex 目录中
+以 'nvme_' 开头的文件，
+例如 inhex/nvme_identify_ctl.hex。
+.SH "退出状态"
+sg_raw 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Ingo van Lil 编写
+.SH "报告缺陷"
+向 <inguin at gmx dot de> 或
+<dgilbert at interlog dot com>
+报告缺陷。
+.SH "版权"
+Copyright \(co 2001\-2023 Ingo van Lil
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_inq, sg_vpd, sg3_utils (sg3_utils), plscsi
