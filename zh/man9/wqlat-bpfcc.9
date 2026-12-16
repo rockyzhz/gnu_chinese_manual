@@ -1,0 +1,117 @@
+.ll 140
+.TH wqlat 9 "2024-01-29" "USER COMMANDS" "用户命令"
+.SH "名称"
+wqlat \- 以直方图汇总内核工作队列延迟\&.
+.SH "概述"
+.B wqlat [\-h] [\-T] [\-N] [\-W] [\-w WQNAME] [interval [count]]
+.SH "描述"
+wqlat 跟踪工作项在工作队列中的等待，
+并记录工作项排队延迟（时间）的分布\&.
+在按下 Ctrl-C 时，
+或经过给定的秒数间隔后，
+以直方图形式打印\&.
+.PP
+为提高效率，
+本工具使用内核内 eBPF 映射
+存储时间戳和直方图\&.
+.PP
+本工具使用
+workqueue:workqueue_queue_work 和
+workqueue:workqueue_execute_start
+内核跟踪点，
+这是一种稳定的跟踪机制\&.
+请注意，
+BPF 程序只能从 Linux 4.7 起
+附加到跟踪点，
+因此本工具仅支持 4.7 或更高版本内核\&.
+.PP
+由于使用 BPF，
+只有 root 用户才能使用本工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+\-h
+打印使用说明\&.
+.TP
+\-T
+在输出中包含时间戳\&.
+.TP
+\-N
+以纳秒为单位输出直方图\&.
+.TP
+\-W
+为每个工作队列打印一个直方图\&.
+.TP
+\-w WQNAME
+仅跟踪此工作队列
+.TP
+interval
+输出间隔，单位为秒\&.
+.TP
+count
+输出次数\&.
+.SH "示例"
+.TP
+以直方图汇总内核工作队列延迟：
+#
+.B wqlat
+.TP
+每 1 秒打印一次汇总，共 10 次：
+#
+.B wqlat 1 10
+.TP
+每 1 秒打印一次汇总，
+直方图以纳秒为单位，
+并在输出中包含时间戳：
+#
+.B wqlat \-NT 1
+.TP
+为每个工作队列每 1 秒打印一次汇总，
+共 10 次：
+#
+.B wqlat \-W 1 10
+.TP
+为工作队列 nvmet_tcp_wq
+每 1 秒打印一次汇总：
+#
+.B wqlat \-w nvmet_tcp_wq 1
+.SH "字段"
+.TP
+usecs
+微秒范围
+.TP
+nsecs
+纳秒范围
+.TP
+count
+落入此范围的工作项数量
+.TP
+distribution
+用于可视化分布（count 列）的
+ASCII 条形图
+.SH "开销"
+本工具跟踪内核函数，
+并在内核内维护时间戳和直方图，
+异步复制到用户空间\&.
+这种方法非常高效，
+对于大多数工作队列调度速率（< 100k），
+开销应可忽略不计\&.
+如果工作队列调度速率更高，
+请在使用前测试并量化开销\&.
+.SH "来源"
+来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中
+附带的 _examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Ping Gan
+.SH "相关命令"
+biolatency
