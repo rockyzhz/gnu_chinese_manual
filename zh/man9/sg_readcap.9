@@ -1,0 +1,336 @@
+.ll 140
+.TH SG_READCAP "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_readcap \- 发送 SCSI READ CAPACITY 命令
+.SH "概述"
+.B sg_readcap
+[\fI\-\-10\fR] [\fI\-\-16\fR] [\fI\-\-brief\fR] [\fI\-\-help\fR]
+[\fI\-\-hex\fR] [\fI\-\-inhex=FN\fR] [\fI\-\-json[=JO]\fR]
+[\fI\-\-js\-file=JFN\fR] [\fI\-\-lba=LBA\fR] [\fI\-\-long\fR] [\fI\-\-pmi\fR]
+[\fI\-\-raw\fR] [\fI\-\-readonly\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+[\fI\-\-zbc\fR] \fIDEVICE\fR
+.PP
+.B sg_readcap
+[\fI\-16\fR] [\fI\-b\fR] [\fI\-h\fR] [\fI\-H\fR] [\fI\-lba=LBA\fR]
+[\fI\-pmi\fR] [\fI\-r\fR] [\fI\-R\fR] [\fI\-v\fR] [\fI\-V\fR] [\fI\-z\fR]
+\fIDEVICE\fR
+.SH "描述"
+SCSI READ CAPACITY 命令的
+正常作用是获取 \fIDEVICE\fR 的
+块数（和块大小）。
+.PP
+SCSI READ CAPACITY 命令
+（10 字节和 16 字节 cdb 两种）
+实际上给出最后一个块的块地址
+和块大小。因此块数是
+最后一个块的块地址加一
+（因为块从零开始计数，
+即从第零块开始）。
+这是许多「差一」错误的来源。
+.PP
+READ CAPACITY(16) 响应提供
+READ CAPACITY(10) 响应中
+没有的附加信息。这包括
+保护和逻辑块置备信息，
+以及每个物理块的逻辑块数。
+所以即使介质大小未超过
+READ CAPACITY(10) 能表示的范围，
+查看 READ CAPACITY(16) 的
+响应仍可能有用。可惜现实中
+有些糟糕的 SCSI 命令集实现，
+收到 READ CAPACITY(16) 命令
+就会崩溃。
+.PP
+设备容量是块数与块大小的乘积。
+本工具以字节、MiB
+（每 MiB 1048576 字节）、GB
+（每 GB 1000000000 字节）输出
+该数值，足够大时还以 TB
+（1000 GB）输出。
+.PP
+若调用 sg_readcap 时未给
+\fI\-\-long\fR 选项，则向
+\fIDEVICE\fR 发送 10 字节 cdb
+版本（即 READ CAPACITY (10)）。
+若响应中块数报告为
+0xffffffff（即 (2**32 \- 1)），
+且未给 \fI\-\-hex\fR 选项，
+则调用 READ CAPACITY (16)
+并输出其响应。
+.PP
+本工具支持两种命令行语法，
+首选的一种在概述中先列出，
+并在本节说明。后面的
+旧命令行语法一节概述
+第二组选项。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+选项按长选项名的
+字母顺序排列。
+.TP
+\fB\-\-10\fR
+使用 READ CAPACITY 命令的
+10 字节 cdb 变体。这目前是
+本工具的默认动作。该默认值
+可能改为 16 字节变体，
+尤其在 T10 弃用 10 字节
+变体时。
+.TP
+\fB\-\-16\fR
+使用 READ CAPACITY 命令的
+16 字节 cdb 变体。见
+\&'\-\-long' 选项。
+\fB\-b\fR, \fB\-\-brief\fR
+向 stdout 输出两个十六进制数
+（以 '0x' 为前缀，空格分隔）。
+第一个数是设备上的最大块数
+（即最后一个可访问块的 lba
+加一）。第二个数是每块的
+字节大小。若操作失败，
+则向 stdout 写入 "0x0 0x0"。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+将 READ CAPACITY 命令
+（10 字节或 16 字节 cdb 变体）
+的响应以 ASCII 十六进制
+输出到 stdout。每行以
+十六进制地址或索引开头，
+从 0 开始。若此选项给两次，
+每行右侧还会附加该行
+16 字节的 ASCII 呈现。
+.br
+若此选项给三次，则每行
+输出 16 字节 ASCII 十六进制，
+无行首地址，右侧也无
+ASCII 呈现。此输出适合
+导入本工具的后续调用，
+把含十六进制的文件给
+\fI\-\-inhex=FN\fR 选项。
+给四次（或更多）时，
+此选项添加一行注释
+（以 '#' 开头），
+描述导致该输出的命令。
+.TP
+\fB\-i\fR, \fB\-\-inhex\fR=\fIFN\fR
+其中 \fIFN\fR 是文件名，
+其内容假定为 ASCII 十六进制。
+若同时给了 \fIDEVICE\fR，
+则忽略 \fIDEVICE\fR，
+发出警告，工具继续运行，
+解码名为 \fIFN\fR 的文件。
+更多信息见 sg3_utils 手册页的
+"HEX, BINARY AND JSON FORMATS"
+一节。若同时给了 \fI\-\-raw\fR
+选项，则 \fIFN\fR 的内容
+按二进制处理。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，而非
+纯文本形式。注意短形式和
+长形式的参数本身是可选的，
+若出现则以 "=" 开头，
+且该 "=" 周围不允许空白。
+.br
+见 sg3_utils_json 手册页，
+或用 '?' 作为 \fIJO\fR
+获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+发送到名为 \fIJFN\fR 的文件。
+若该文件存在则截断它。
+默认情况下 JSON 输出
+发送到 stdout。
+.br
+给出此选项时，隐含
+\fI\-\-json[=JO]\fR 选项，
+无需再给。仍可能需要
+\fI\-\-json[=JO]\fR 选项
+把 \fIJO\fR 参数设为
+非默认值。
+.TP
+\fB\-L\fR, \fB\-\-lba\fR=\fILBA\fR
+与 \fI\-\-pmi\fR 选项连用。
+此 READ CAPACITY 变体给出
+延迟之前 \fILBA\fR 之后的
+最后一个块地址。对磁盘而言，
+给定 \fILBA\fR，它给出
+同一柱面上的最高编号块
+（即磁头需要移动之前）。
+\fILBA\fR 假定为十进制，
+除非以 "0x" 为前缀
+或以 "h" 结尾。默认 0。
+此选项在 SBC\-3 修订版 26
+中已过时。
+.TP
+\fB\-l\fR, \fB\-\-long\fR
+使用 READ CAPACITY 命令的
+16 字节 cdb 变体。默认动作
+是使用 10 字节 cdb 变体，
+其最大块地址限于
+(2**32 \- 2)。当 10 字节 cdb
+READ CAPACITY 命令用于
+大小过大的设备时，
+返回的最后一个块地址为
+0xffffffff（若设备符合
+SBC\-2 或更高版本）。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。
+请用作第一个选项。
+.TP
+\fB\-p\fR, \fB\-\-pmi\fR
+部分介质指示：用于查找
+某种延迟（如磁头移动）之前的
+下一个块地址。没有此选项时，
+输出设备的总块数和块大小。
+与 \fI\-\-lba=LBA\fR 选项连用。
+此选项在 SBC\-3 修订版 26
+中已过时。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+将响应以二进制输出到 stdout。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（如在 Unix 中用 O_RDONLY
+标志）。READ CAPACITY(16)
+默认以读写方式打开。
+READ CAPACITY(10) 默认
+以只读方式打开，所以
+此选项对该情况无改变。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+可多次使用。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本字符串后退出。
+.TP
+\fB\-z\fR, \fB\-\-zbc\fR
+另外打印 READ CAPACITY 响应中
+额外的 ZBC 字段（RC_BASIS）。
+使用此选项隐含设置
+\fI\-\-16\fR 选项。
+.SH "注释"
+READ CAPACITY(16) 响应在
+SBC\-3 标准（ANSI INCITS
+514\-2014）中含 LBPRZ 位。
+逻辑块置备 VPD 页（0xb2）中
+也有含义相同的 LBPRZ 位。
+然后颇为令人困惑的是，
+T10 在 SBC\-4 草案修订版 7 中
+把 LBPRZ 位扩展为 3 位字段，
+但仅在 LB 置备 VPD 页中。
+扩展的原因是报告一种新的
+"provisioning initialization
+pattern" 状态（读取未映射
+逻辑块时）。新状态在 VPD 页中
+被赋予 LBPRZ=2，在
+READ CAPACITY(16) 响应中
+重用 LBPRZ=0。LBPRZ=1 对
+两种变体保持相同含义，
+即读取未映射逻辑块时
+返回一个全零块。
+.SH "退出状态"
+sg_readcap 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "旧命令行选项"
+本节选项在 sg3_utils
+1.23 版之前是唯一可用的。
+自那以后本工具默认使用
+较新的命令行选项，可用
+\fI\-\-old\fR（或 \fI\-O\fR）
+作为第一个选项来覆盖。
+另一种强制使用这些旧
+命令行选项的方法见
+环境变量一节。
+.TP
+\fB\-16\fR
+使用 READ CAPACITY 命令的
+16 字节 cdb 变体。
+等同于主说明中的
+\fI\-\-long\fR。
+.TP
+\fB\-b\fR
+工具向 stdout 输出两个
+十六进制数（以 '0x' 为前缀，
+空格分隔）。第一个数是
+设备上的最大块数（即
+最后一个可访问块的 lba 加一）。
+第二个数是每块的大小。
+若操作失败，则向 stdout
+写入 "0x0 0x0"。等同于
+主说明中的 \fI\-\-brief\fR。
+.TP
+\fB\-h\fR
+输出用法信息后退出。
+给 \fI\-?\fR 选项也输出
+用法信息后退出。
+.TP
+\fB\-H\fR
+将 READ CAPACITY 命令
+（10 字节或 16 字节 cdb 变体）
+的响应以 ASCII 十六进制
+输出到 stdout。
+.TP
+\fB\-lba\fR=\fILBA\fR
+与 \fI\-pmi\fR 选项连用。
+此 READ CAPACITY 变体给出
+延迟之前 \fILBA\fR 之后的
+最后一个块地址。等同于
+主说明中的 \fI\-\-lba=LBA\fR。
+.TP
+\fB-N\fR, \fB\-\-new\fR
+切换到较新式选项。
+.TP
+\fB\-pmi\fR
+部分介质指示：用于查找
+某种延迟（如磁头移动）之前的
+下一个块地址。没有此开关时，
+输出设备的总块数和块大小。
+等同于主说明中的
+\fI\-\-pmi\fR。
+.TP
+\fB\-r\fR
+将响应以二进制输出
+（到 stdout）。
+.TP
+\fB\-R\fR
+等同于主说明中的
+\fI\-\-readonly\fR。
+.TP
+\fB\-v\fR
+详细：在执行前打印
+所发命令的 cdb。
+\&'\-vv' 和 '\-vvv' 也接受，
+详细程度更高。
+.TP
+\fB\-V\fR
+输出版本字符串后退出。
+.TP
+\fB\-z\fR
+等同于主说明中的
+\fI\-\-zbc\fR。
+.SH "环境变量"
+自 sg3_utils 1.23 版起，
+可给环境变量
+SG3_UTILS_OLD_OPTS。
+它存在时，本工具将期望
+旧命令行选项。所以该
+环境变量的存在等同于用
+\fI\-\-old\fR（或 \fI\-O\fR）
+作为第一个命令行选项。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "版权"
+Copyright \(co 1999\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_inq(sg3_utils)
