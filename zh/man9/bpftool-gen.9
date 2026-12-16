@@ -1,0 +1,707 @@
+.ll 140
+.TH "bpftool-gen" "9" "" "" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+bpftool-gen \- BPF 代码生成工具
+.SH "概述"
+.sp
+\fBbpftool\fP [\fIOPTIONS\fP] \fBgen\fP \fICOMMAND\fP
+.sp
+\fIOPTIONS\fP := { { \fB\-j\fP | \fB\-\-json\fP } [{ \fB\-p\fP | \fB\-\-pretty\fP }] | { \fB\-d\fP | \fB\-\-debug\fP } | { \fB\-L\fP | \fB\-\-use\-loader\fP } | [ { \fB\-S\fP | \fB\-\-sign\fP } {\fB\-k\fP <private_key.pem>} \fB\-i\fP <certificate.x509> ] }
+.sp
+\fICOMMAND\fP := { \fBobject\fP | \fBskeleton\fP | \fBhelp\fP }
+.SH "GEN 命令"
+.nf
+\fBbpftool\fP \fBgen object\fP \fIOUTPUT_FILE\fP \fIINPUT_FILE\fP [\fIINPUT_FILE\fP\&...]
+\fBbpftool\fP \fBgen skeleton\fP \fIFILE\fP [\fBname\fP \fIOBJECT_NAME\fP]
+\fBbpftool\fP \fBgen subskeleton\fP \fIFILE\fP [\fBname\fP \fIOBJECT_NAME\fP]
+\fBbpftool\fP \fBgen min_core_btf\fP \fIINPUT\fP \fIOUTPUT\fP \fIOBJECT\fP [\fIOBJECT\fP\&...]
+\fBbpftool\fP \fBgen help\fP
+.fi
+.sp
+.SH "描述"
+.INDENT 0.0
+.TP
+.B bpftool gen object \fIOUTPUT_FILE\fP \fIINPUT_FILE\fP [\fIINPUT_FILE\fP\&...]
+将一个或多个 \fIINPUT_FILE\fP
+静态链接（合并）为单个
+结果文件 \fIOUTPUT_FILE\fP\&。
+涉及的所有文件都是
+BPF ELF 目标文件。
+.sp
+BPF 静态链接的规则
+大体与用户空间目标文件相同，
+但除了合并数据段和指令段外，
+\&.BTF 和 .BTF.ext 数据
+（若任一输入文件中存在）
+也会合并在一起。
+\&.BTF 数据会去重，
+因此各 \fIINPUT_FILE\fP 间的
+共同类型在结果 BTF 信息中
+只表示一次。
+.sp
+BPF 静态链接允许将
+BPF 源代码拆分到
+分别编译的文件中，
+再链接为单个结果
+BPF 目标文件，
+该文件可用于生成
+BPF 骨架（skeleton，
+用 \fBgen skeleton\fP 命令），
+或直接传给 \fBlibbpf\fP
+（使用 \fBbpf_object__open()\fP
+系列 API）。
+.TP
+.B bpftool gen skeleton \fIFILE\fP
+为给定的 \fIFILE\fP 生成
+BPF 骨架 C 头文件。
+.sp
+BPF 骨架是现有 libbpf API
+的替代接口，
+用于处理 BPF 对象。
+骨架代码旨在大幅缩短并简化
+从用户空间侧加载和
+使用 BPF 程序的代码。
+生成的代码针对具体的
+输入 BPF 对象 \fIFILE\fP 定制，
+通过列出可用的映射、程序、
+变量等反映其结构。
+骨架消除了按名称查找
+上述组件的需要。
+相反，若骨架实例化成功，
+它们会以有效的 libbpf 类型
+（如 \fBstruct bpf_map\fP 指针）
+填充到骨架结构中，
+可传给现有的通用 libbpf API。
+.sp
+除简单可靠地访问映射和程序外，
+骨架还为 BPF 对象内的
+每个 BPF 程序提供
+BPF 链接（\fBstruct bpf_link\fP）
+的存储。
+在需要时，受支持的 BPF 程序
+会自动附加，
+生成的 BPF 链接会存入
+骨架结构中预分配的字段，
+供用户进一步使用。
+对于 libbpf 无法自动附加的
+BPF 程序，用户可手动附加，
+但将生成的 BPF 链接存入
+每程序的链接字段。
+所有这样设置的链接
+在 BPF 骨架销毁时
+都会自动销毁。
+这消除了用户手动管理链接、
+依赖 libbpf 支持来分离程序
+和释放资源的需要。
+.sp
+BPF 骨架提供的另一设施是
+所有受支持种类的全局变量接口：
+可变、只读以及 extern 变量。
+该接口允许在 BPF 对象
+被内核加载和验证之前
+预设变量的初始值。
+对于非只读变量，
+同一接口可用于在用户空间侧
+获取全局变量的值，
+即使它们已被 BPF 代码修改。
+.sp
+生成骨架时，源 BPF 对象
+\fIFILE\fP 的内容会嵌入
+生成的代码中，
+因此无需再保留它。
+这确保骨架与 BPF 对象文件
+一一对应、始终同步。
+生成的代码采用 LGPL\-2.1 和
+BSD\-2\-Clause 双重许可。
+.sp
+骨架接口与通用 libbpf API
+互操作是设计目标和保证。
+用户应始终能够用骨架 API
+创建和加载 BPF 对象，
+之后再用 libbpf API
+继续处理具体的映射、程序等。
+.sp
+作为骨架的一部分，
+会生成几个自定义函数。
+每个函数都以对象名为前缀。
+对象名可从对象文件名派生，
+即若 BPF 对象文件名为
+\fBexample.o\fP，
+BPF 对象名即为 \fBexample\fP\&。
+对象名也可通过
+\fBname\fP \fIOBJECT_NAME\fP 参数
+显式指定。
+提供的自定义函数如下
+（假设对象名为 \fBexample\fP）：
+.INDENT 7.0
+.IP \(bu 2
+\fBexample__open\fP 和
+\fBexample__open_opts\fP\&。
+这些函数用于实例化骨架。
+它对应 libbpf 的
+\fBbpf_object__open\fP() API。
+\fB_opts\fP 变体接受额外的
+\fBbpf_object_open_opts\fP 选项。
+.IP \(bu 2
+\fBexample__load\fP\&。
+该函数创建映射、
+加载并验证 BPF 程序、
+初始化全局数据映射。
+它对应 libbpf 的
+\fBbpf_object__load\fP() API。
+.IP \(bu 2
+\fBexample__open_and_load\fP
+将 \fBexample__open\fP 和
+\fBexample__load\fP 调用
+合并为一个常用操作。
+.IP \(bu 2
+\fBexample__attach\fP 和
+\fBexample__detach\fP\&。
+这对函数分别允许附加和分离
+已加载的 BPF 对象。
+只有 libbpf 支持自动附加的
+类型的 BPF 程序
+才会被自动附加，
+其对应的 BPF 链接
+才会被实例化。
+对于其他 BPF 程序，
+用户可手动创建 BPF 链接，
+并将其赋给骨架结构中
+对应的字段。
+\fBexample__detach\fP 会分离
+自动创建的链接，
+以及用户手动填充的链接。
+.IP \(bu 2
+\fBexample__destroy\fP\&。
+分离并卸载 BPF 程序，
+释放骨架和 BPF 对象
+使用的所有资源。
+.UNINDENT
+.sp
+若 BPF 对象有全局变量，
+会创建与全局数据段布局
+对应的内存布局结构体。
+目前受支持的有：
+\fI\&.data\fP、\fI\&.bss\fP、
+\fI\&.rodata\fP 和 \fI\&.kconfig\fP
+结构体/数据段。
+这些数据段/结构体可用于
+设置变量的初始值，
+前提是在 \fBexample__load\fP
+之前设置。
+之后，若目标内核支持
+内存映射的 BPF 数组，
+同一结构体可用于
+从用户空间获取和更新
+（非只读）数据，
+其简便程度与 BPF 侧相同。
+.TP
+.B bpftool gen subskeleton \fIFILE\fP
+为给定的 \fIFILE\fP 生成
+BPF 子骨架（subskeleton）
+C 头文件。
+.sp
+子骨架与骨架类似，
+区别在于它们不拥有
+对应的映射、程序或全局变量。
+它们要求用于生成它们的
+对象文件已通过其他方式
+加载到 \fIbpf_object\fP 中。
+.sp
+当某个库被包含进
+更大的 BPF 程序时，
+此功能很有用。
+该库的子骨架可访问
+其中定义的所有对象和全局变量，
+而无需了解更大的程序。
+.sp
+因此，子骨架只定义
+两个函数：
+.INDENT 7.0
+.IP \(bu 2
+\fBexample__open(bpf_object*)\fP\&。
+从已打开（但不一定已加载）的
+\fBbpf_object\fP 实例化子骨架。
+.IP \(bu 2
+\fBexample__destroy()\fP\&。
+释放子骨架的存储，
+但\fI不会\fP卸载任何
+BPF 程序或映射。
+.UNINDENT
+.TP
+.B bpftool gen min_core_btf \fIINPUT\fP \fIOUTPUT\fP \fIOBJECT\fP [\fIOBJECT\fP\&...]
+生成最小 BTF 文件 \fIOUTPUT\fP，
+它派生自给定的 \fIINPUT\fP
+BTF 文件，
+包含所需的全部 BTF 类型，
+使一个或多个给定 eBPF 对象的
+CO\-RE 重定位得以满足。
+.sp
+当内核未以
+CONFIG_DEBUG_INFO_BTF 编译时，
+libbpf 加载 eBPF 对象时
+必须依赖外部 BTF 文件
+才能计算 CO\-RE 重定位。
+.sp
+通常，外部 BTF 文件由
+现有的内核 DWARF 数据
+用 pahole 构建。
+它包含其对应内核镜像
+使用的全部类型，
+因此体积很大。
+.sp
+min_core_btf 功能构建
+更小的 BTF 文件，
+针对一个或多个 eBPF 对象定制，
+从而可与基于 eBPF CO\-RE 的
+应用程序一同分发，
+使应用程序可移植到
+不同的内核版本。
+.sp
+用法详情见下文示例。
+.TP
+.B bpftool gen help
+打印简短的帮助信息。
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.TP
+.B  \-h\fP,\fB  \-\-help
+打印简短的帮助信息
+（类似于 \fBbpftool help\fP）。
+.TP
+.B  \-V\fP,\fB  \-\-version
+打印 bpftool 的版本号
+（类似于 \fBbpftool version\fP）、
+所用 libbpf 的版本号，
+以及编译 bpftool 时
+包含的可选功能。
+可选功能包括链接 LLVM 或
+libbfd 以提供 JIT 程序的
+反汇编器
+（\fBbpftool prog dump jited\fP），
+以及使用 BPF 骨架
+（某些功能如
+\fBbpftool prog profile\fP，
+或显示与 BPF 对象关联的 pid，
+可能依赖它）。
+.TP
+.B  \-j\fP,\fB  \-\-json
+生成 JSON 输出。
+对于无法产生 JSON 的命令，
+此选项不起作用。
+.TP
+.B  \-p\fP,\fB  \-\-pretty
+生成人类可读的 JSON 输出。
+隐含 \fB\-j\fP\&。
+.TP
+.B  \-d\fP,\fB  \-\-debug
+打印所有可用日志，
+甚至调试级别的信息。
+这包括 libbpf 的日志，
+以及尝试加载程序时
+验证器的日志。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-L\fP,\fB  \-\-use\-loader
+对于骨架，生成 \(dq轻量\(dq 骨架
+（也称为 \(dqloader\(dq 骨架）。
+轻量骨架包含一个
+loader eBPF 程序。
+它不使用 libbpf 基础设施的
+大部分，也不需要 libelf。
+.TP
+.B  \-S\fP,\fB  \-\-sign
+对于骨架，生成已签名的骨架。
+此选项必须与 \fB\-k\fP 和
+\fB\-i\fP 一同使用。
+使用此标志会隐式启用
+\fB\-\-use\-loader\fP\&。
+.TP
+.BI \-k \ <private_key.pem>
+PEM 格式私钥文件的路径，
+签名时必需。
+.TP
+.BI \-i \ <certificate.x509>
+PEM 或 DER 格式 X.509
+证书文件的路径，
+签名时必需。
+.UNINDENT
+.SH "示例"
+.sp
+\fB$ cat example1.bpf.c\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#include <stdbool.h>
+#include <linux/ptrace.h>
+#include <linux/bpf.h>
+#include <bpf/bpf_helpers.h>
+
+const volatile int param1 = 42;
+bool global_flag = true;
+struct { int x; } data = {};
+
+SEC(\(dqraw_tp/sys_enter\(dq)
+int handle_sys_enter(struct pt_regs *ctx)
+{
+      static long my_static_var;
+      if (global_flag)
+              my_static_var++;
+      else
+              data.x += param1;
+      return 0;
+}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB$ cat example2.bpf.c\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#include <linux/ptrace.h>
+#include <linux/bpf.h>
+#include <bpf/bpf_helpers.h>
+
+struct {
+      __uint(type, BPF_MAP_TYPE_HASH);
+      __uint(max_entries, 128);
+      __type(key, int);
+      __type(value, long);
+} my_map SEC(\(dq.maps\(dq);
+
+SEC(\(dqraw_tp/sys_exit\(dq)
+int handle_sys_exit(struct pt_regs *ctx)
+{
+      int zero = 0;
+      bpf_map_lookup_elem(&my_map, &zero);
+      return 0;
+}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB$ cat example3.bpf.c\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#include <linux/ptrace.h>
+#include <linux/bpf.h>
+#include <bpf/bpf_helpers.h>
+/* This header file is provided by the bpf_testmod module. */
+#include \(dqbpf_testmod.h\(dq
+
+int test_2_result = 0;
+
+/* bpf_Testmod.ko calls this function, passing a \(dq4\(dq
+ * and testmod_map\->data.
+ */
+SEC(\(dqstruct_ops/test_2\(dq)
+void BPF_PROG(test_2, int a, int b)
+{
+      test_2_result = a + b;
+}
+
+SEC(\(dq.struct_ops\(dq)
+struct bpf_testmod_ops testmod_map = {
+      .test_2 = (void *)test_2,
+      .data = 0x1,
+};
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+这是一个示例 BPF 应用程序，
+包含三个 BPF 程序，
+以及 BPF 映射和全局变量的混合。
+源代码拆分在三个源文件中。
+.sp
+\fB$ clang \-\-target=bpf \-g example1.bpf.c \-o example1.bpf.o\fP
+.sp
+\fB$ clang \-\-target=bpf \-g example2.bpf.c \-o example2.bpf.o\fP
+.sp
+\fB$ clang \-\-target=bpf \-g example3.bpf.c \-o example3.bpf.o\fP
+.sp
+\fB$ bpftool gen object example.bpf.o example1.bpf.o example2.bpf.o example3.bpf.o\fP
+.sp
+这组命令分别编译
+\fIexample1.bpf.c\fP、
+\fIexample2.bpf.c\fP 和
+\fIexample3.bpf.c\fP，
+然后将各自的目标文件
+静态链接为最终的
+BPF ELF 目标文件
+\fIexample.bpf.o\fP\&。
+.sp
+\fB$ bpftool gen skeleton example.bpf.o name example | tee example.skel.h\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+/* SPDX\-License\-Identifier: (LGPL\-2.1 OR BSD\-2\-Clause) */
+
+/* THIS FILE IS AUTOGENERATED! */
+#ifndef __EXAMPLE_SKEL_H__
+#define __EXAMPLE_SKEL_H__
+
+#include <stdlib.h>
+#include <bpf/libbpf.h>
+
+struct example {
+      struct bpf_object_skeleton *skeleton;
+      struct bpf_object *obj;
+      struct {
+              struct bpf_map *rodata;
+              struct bpf_map *data;
+              struct bpf_map *bss;
+              struct bpf_map *my_map;
+              struct bpf_map *testmod_map;
+      } maps;
+      struct {
+              struct example__testmod_map__bpf_testmod_ops {
+                      const struct bpf_program *test_1;
+                      const struct bpf_program *test_2;
+                      int data;
+              } *testmod_map;
+      } struct_ops;
+      struct {
+              struct bpf_program *handle_sys_enter;
+              struct bpf_program *handle_sys_exit;
+      } progs;
+      struct {
+              struct bpf_link *handle_sys_enter;
+              struct bpf_link *handle_sys_exit;
+      } links;
+      struct example__bss {
+              struct {
+                      int x;
+              } data;
+              int test_2_result;
+      } *bss;
+      struct example__data {
+              _Bool global_flag;
+              long int handle_sys_enter_my_static_var;
+      } *data;
+      struct example__rodata {
+              int param1;
+      } *rodata;
+};
+
+static void example__destroy(struct example *obj);
+static inline struct example *example__open_opts(
+              const struct bpf_object_open_opts *opts);
+static inline struct example *example__open();
+static inline int example__load(struct example *obj);
+static inline struct example *example__open_and_load();
+static inline int example__attach(struct example *obj);
+static inline void example__detach(struct example *obj);
+
+#endif /* __EXAMPLE_SKEL_H__ */
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB$ cat example.c\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#include \(dqexample.skel.h\(dq
+
+int main()
+{
+      struct example *skel;
+      int err = 0;
+
+      skel = example__open();
+      if (!skel)
+              goto cleanup;
+
+      skel\->rodata\->param1 = 128;
+
+      /* Change the value through the pointer of shadow type */
+      skel\->struct_ops.testmod_map\->data = 13;
+
+      err = example__load(skel);
+      if (err)
+              goto cleanup;
+
+      /* The result of the function test_2() */
+      printf(\(dqtest_2_result: %d\en\(dq, skel\->bss\->test_2_result);
+
+      err = example__attach(skel);
+      if (err)
+              goto cleanup;
+
+      /* all libbpf APIs are usable */
+      printf(\(dqmy_map name: %s\en\(dq, bpf_map__name(skel\->maps.my_map));
+      printf(\(dqsys_enter prog FD: %d\en\(dq,
+             bpf_program__fd(skel\->progs.handle_sys_enter));
+
+      /* detach and re\-attach sys_exit program */
+      bpf_link__destroy(skel\->links.handle_sys_exit);
+      skel\->links.handle_sys_exit =
+              bpf_program__attach(skel\->progs.handle_sys_exit);
+
+      printf(\(dqmy_static_var: %ld\en\(dq,
+             skel\->bss\->handle_sys_enter_my_static_var);
+
+cleanup:
+      example__destroy(skel);
+      return err;
+}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB# ./example\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+test_2_result: 17
+my_map name: my_map
+sys_enter prog FD: 8
+my_static_var: 7
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+这是为上述示例代码生成的
+骨架的精简版本。
+.SS min_core_btf
+.sp
+\fB$ bpftool btf dump file 5.4.0\-example.btf format raw\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[1] INT \(aqlong unsigned int\(aq size=8 bits_offset=0 nr_bits=64 encoding=(none)
+[2] CONST \(aq(anon)\(aq type_id=1
+[3] VOLATILE \(aq(anon)\(aq type_id=1
+[4] ARRAY \(aq(anon)\(aq type_id=1 index_type_id=21 nr_elems=2
+[5] PTR \(aq(anon)\(aq type_id=8
+[6] CONST \(aq(anon)\(aq type_id=5
+[7] INT \(aqchar\(aq size=1 bits_offset=0 nr_bits=8 encoding=(none)
+[8] CONST \(aq(anon)\(aq type_id=7
+[9] INT \(aqunsigned int\(aq size=4 bits_offset=0 nr_bits=32 encoding=(none)
+<long output>
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB$ bpftool btf dump file one.bpf.o format raw\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[1] PTR \(aq(anon)\(aq type_id=2
+[2] STRUCT \(aqtrace_event_raw_sys_enter\(aq size=64 vlen=4
+      \(aqent\(aq type_id=3 bits_offset=0
+      \(aqid\(aq type_id=7 bits_offset=64
+      \(aqargs\(aq type_id=9 bits_offset=128
+      \(aq__data\(aq type_id=12 bits_offset=512
+[3] STRUCT \(aqtrace_entry\(aq size=8 vlen=4
+      \(aqtype\(aq type_id=4 bits_offset=0
+      \(aqflags\(aq type_id=5 bits_offset=16
+      \(aqpreempt_count\(aq type_id=5 bits_offset=24
+<long output>
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB$ bpftool gen min_core_btf 5.4.0\-example.btf 5.4.0\-smaller.btf one.bpf.o\fP
+.sp
+\fB$ bpftool btf dump file 5.4.0\-smaller.btf format raw\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[1] TYPEDEF \(aqpid_t\(aq type_id=6
+[2] STRUCT \(aqtrace_event_raw_sys_enter\(aq size=64 vlen=1
+      \(aqargs\(aq type_id=4 bits_offset=128
+[3] STRUCT \(aqtask_struct\(aq size=9216 vlen=2
+      \(aqpid\(aq type_id=1 bits_offset=17920
+      \(aqreal_parent\(aq type_id=7 bits_offset=18048
+[4] ARRAY \(aq(anon)\(aq type_id=5 index_type_id=8 nr_elems=6
+[5] INT \(aqlong unsigned int\(aq size=8 bits_offset=0 nr_bits=64 encoding=(none)
+[6] TYPEDEF \(aq__kernel_pid_t\(aq type_id=8
+[7] PTR \(aq(anon)\(aq type_id=3
+[8] INT \(aqint\(aq size=4 bits_offset=0 nr_bits=32 encoding=SIGNED
+<end>
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+现在，\(dq5.4.0\-smaller.btf\(dq 文件
+可被 libbpf 用作外部 BTF 文件，
+用于将 \(dqone.bpf.o\(dq 对象
+加载到 \(dq5.4.0\-example\(dq 内核中。
+注意，生成的 BTF 文件
+不会允许加载其他 eBPF 对象，
+只能加载传给 min_core_btf 的那些。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+LIBBPF_OPTS(bpf_object_open_opts, opts, .btf_custom_path = \(dq5.4.0\-smaller.btf\(dq);
+struct bpf_object *obj;
+
+obj = bpf_object__open_file(\(dqone.bpf.o\(dq, &opts);
+
+\&...
+.EE
+.UNINDENT
+.UNINDENT
+.SH "相关命令"
+.sp
+\fBbpf\fP(2),
+\fBbpf\-helpers\fP(7),
+\fBbpftool\fP(8),
+\fBbpftool\-btf\fP(8),
+\fBbpftool\-cgroup\fP(8),
+\fBbpftool\-feature\fP(8),
+\fBbpftool\-iter\fP(8),
+\fBbpftool\-link\fP(8),
+\fBbpftool\-map\fP(8),
+\fBbpftool\-net\fP(8),
+\fBbpftool\-perf\fP(8),
+\fBbpftool\-prog\fP(8),
+\fBbpftool\-struct_ops\fP(8),
+\fBbpftool\-token\fP(8)
+.\" End of generated man page.
