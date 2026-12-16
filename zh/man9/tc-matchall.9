@@ -1,0 +1,87 @@
+.ll 140
+.TH "Match-all classifier in tc" "9" "21 Oct 2015" "iproute2" "系统管理命令"
+.SH "名称"
+matchall \- 匹配每一个数据包的流量控制过滤器
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " " filter " ... " matchall " [ "
+.BR skip_sw " | " skip_hw
+.RI " ] [ "
+.B action
+.IR ACTION_SPEC " ] [ "
+.B classid
+.IR CLASSID " ]"
+.SH "描述"
+.B matchall
+过滤器可对流经端口的每一个数据包进行分类，
+并对其执行一个动作。
+.SH "选项"
+.TP
+.BI action " ACTION_SPEC"
+对匹配的数据包应用通用动作框架中的一个动作。
+.TP
+.BI classid " CLASSID"
+将匹配的数据包送入由
+.IR CLASSID
+标识的类。
+.TP
+.BI skip_sw
+.ad l
+不要用软件处理该过滤器。若硬件不支持该过滤器的卸载，
+或接口未启用 TC 卸载，则操作将失败。
+.ad b
+.TP
+.BI skip_hw
+不要用硬件处理该过滤器。
+.SH "示例"
+将端口 eth1 的入方向流量镜像到端口 eth2：
+.RS
+.EX
+
+tc qdisc  add dev eth1 handle ffff: clsact
+tc filter add dev eth1 ingress                \\
+        matchall skip_sw                      \\
+        action mirred egress mirror           \\
+        dev eth2
+.EE
+.RE
+
+第一条命令在设备
+.BR eth1
+上创建一个句柄为
+.BR ffff:
+的 clsact 队列规则，第二条命令在其上挂载一个 matchall 过滤器，
+将入方向数据包镜像到设备 eth2。
+
+将端口 eth1 的出方向流量镜像到端口 eth2：
+.RS
+.EX
+
+tc qdisc add dev eth1 handle ffff: clsact
+tc filter add dev eth1 egress                  \\
+        matchall skip_sw                       \\
+        action mirred egress mirror            \\
+        dev eth2
+.EE
+.RE
+
+第一条命令在设备
+.BR eth1
+上创建一个句柄为
+.BR ffff:
+的 clsact 队列规则，第二条命令在其上挂载一个 matchall 过滤器，
+将出方向数据包镜像到设备 eth2。
+
+对流入接口 eth0 的数据包每 100 个采样一个，
+送到 psample 组 12：
+.RS
+.EX
+
+tc qdisc add dev eth0 handle ffff: ingress
+tc filter add dev eth0 parent ffff: matchall \\
+     action sample rate 100 group 12
+.EE
+.RE
+.SH "相关命令"
+.BR tc (8),
