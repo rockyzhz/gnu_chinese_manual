@@ -1,0 +1,138 @@
+.ll 140
+.TH SG_IDENT "9" "August 2018" "sg3_utils\-1.43" "sg3_utils 工具"
+.SH "名称"
+sg_ident \- 发送 SCSI REPORT/SET IDENTIFYING INFORMATION 命令
+.SH "概述"
+.B sg_ident
+[\fI\-\-ascii\fR] [\fI\-\-clear\fR] [\fI\-\-help\fR] [\fI\-\-itype=IT\fR]
+[\fI\-\-raw\fR] [\fI\-\-set\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+\fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI REPORT IDENTIFYING INFORMATION
+或 SET IDENTIFYING INFORMATION 命令。
+在 SPC\-4（修订版 7）之前，
+这两条命令分别称为
+REPORT DEVICE IDENTIFIER 和 SET DEVICE IDENTIFIER。
+支持这两条命令的 SCSI 设备允许用户
+写入（设置）标识信息，
+并在日后将其读回报告。
+该信息是持久的（即存储在 SCSI 设备内
+某种非易失性介质上，
+断电后仍能保留）。
+.PP
+通常为该信息分配的空间有限：
+SPC\-4（修订版 7）规定，
+对于信息类型 0，
+最小长度为 64 字节，最大为 512 字节。
+对于其他信息类型（1 到 126，含两端），
+最大长度为 256 字节。
+此外，信息类型 1 到 126（含两端）
+应包含一个以空字符结尾的 UTF\-8 字符串。
+作者曾见过只支持 16 字节的旧磁盘。
+.PP
+不给任何选项时的默认动作是
+调用 Report Identifying Information 命令，
+信息类型默认为零。
+错误报告发送到 stderr。
+默认情况下，信息以 ASCII\-HEX 形式显示
+（每行最多 16 字节），
+右侧附 ASCII 表示，
+不可打印字符以圆点代替。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-A\fR, \fB\-\-ascii\fR
+调用 Report Identifying Information 命令，
+若找到任何内容，
+将其解释为 ASCII
+（或 UTF\-8，取决于区域设置），
+并把该信息打印到 stdout。
+.TP
+\fB\-C\fR, \fB\-\-clear\fR
+以信息长度为零调用
+Set Identifying Information 命令。
+其效果是清除现有的信息。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息，然后退出。
+.TP
+\fB\-i\fR, \fB\-\-itype\fR=\fIIT\fR
+其中 \fIIT\fR 是信息类型。
+默认为零。
+最大值为 127，
+它比较特殊，
+不能与 \fI\-\-set\fR 或 \fI\-\-clear\fR 一起使用。
+信息类型 127（若受支持）会使
+REPORT IDENTIFYING INFORMATION 命令
+响应一个可用信息类型及其
+最大长度（字节）的列表。
+3 到 125（含两端）之间的奇数信息类型
+不得使用（因为它们与 SCC\-2 标准冲突）。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+调用 Report Identifying Information 命令，
+若找到任何内容，
+把该信息（可能是二进制的）发送到 stdout。
+stdout 上不会发送其他任何内容，
+但错误报告（如有）会发送到 stderr。
+.TP
+\fB\-S\fR, \fB\-\-set\fR
+先读取 stdin，直到检测到 EOF，
+然后调用 Set Identifying Information 命令，
+把从 stdin 取得的内容设置为该信息。
+读取的数据量必须在 1 到 512 字节之间
+（含两端）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.PP
+本工具允许用户向自己的 SCSI 设备
+写入自己的标识信息。
+还有其他几种用户无法更改的
+描述符（或指示符）。
+其中包括 SCSI INQUIRY 命令及其
+标准厂商与产品标识字符串
+和产品修订级别；
+还有 \&"Device Identification" VPD 页
+提供的大量信息（见 sg_vpd）。
+另有 READ MEDIA SERIAL NUMBER 命令（见 sg_rmsn）。
+用于 CD 和 DVD 的 MMC\-4 命令集
+有一个 \&"media serial number" 特性（0x109）
+[以及一个 \&"logical unit serial number" 特性]。
+这些可以用 sg_get_config 工具查看。
+.SH "示例"
+首先，要查看是否存在格式未知的
+现有信息（信息类型 0），
+不使用任何选项：
+.PP
+  # sg_ident /dev/sdb
+   00     31 32 33 34 35 36 37 38  39 30          1234567890
+.PP
+如果是 ASCII，则可以按 ASCII 打印：
+.PP
+  # sg_ident \-\-ascii /dev/sdb
+  1234567890
+.PP
+该信息可以用以下序列
+复制到文件、清除、然后重新写入：
+.PP
+  # sg_ident \-\-raw /dev/sdb > t
+  # sg_ident \-\-clear /dev/sdb
+  # cat t | sg_ident \-\-set /dev/sdb
+.SH "退出状态"
+sg_ident 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2005\-2018 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_vpd(sg3_utils), sg_rmsn(sg3_utils), sg_get_config(sg3_utils)
