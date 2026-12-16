@@ -1,0 +1,282 @@
+.ll 140
+.TH SG_SAT_READ_GPLOG "9" "January 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_sat_read_gplog \- 通过 SCSI 到 ATA 转换（SAT）层
+使用 ATA READ LOG EXT 或 SMART READ LOG 命令
+.SH "概述"
+.B sg_sat_read_gplog
+[\fI\-\-address=LA_L\fR] [\fI\-\-ck_cond\fR] [\fI\-\-count=CO\fR]
+[\fI\-\-dma\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-len=CMD_LEN\fR]
+[\fI\-\-log=LA_L\fR] [\fI\-\-page=PN\fR] [\fI\-\-ppt=PPT\fR]
+[\fI\-\-readonly\fR] [\fI\-\-smart\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送 ATA READ LOG EXT、
+ATA READ LOG DMA EXT 或 ATA SMART READ LOG 命令。
+默认发送前两个命令之一，
+读取「通用日志」页。
+只有 (S)ATA 设备（如磁盘）支持通用日志页，
+ATAPI 设备（如 DVD 读取器）不支持。
+READ LOG (DMA) EXT 命令不直接发送给设备，
+而是通过 SCSI 传输发送，
+该传输假定包含 SCSI 到 ATA 转换（SAT）层（SATL）。
+SATL 可以位于操作系统驱动中、
+主机总线适配器（HBA）固件中，
+或某个外部机箱中。
+.PP
+本工具目前不尝试解码 ATA 磁盘的响应，
+而是以 ASCII 十六进制输出响应，
+按 8 位字节或 16 位字分组。
+遵循 ATA 约定，
+这些字按小端解码
+（注意 SCSI 命令使用大端表示）。
+日志地址 0、页号 0 是「目录」日志页，
+如果没有给出 \fI\-\-hex\fR 选项，
+则会对其进行解码。
+将来本工具可能会尝试解码其他日志页。
+也许其他 ATA 工具能够根据本工具的
+十六进制输出解码这些日志页。
+.PP
+获取所有日志页看似简单：
+先读取目录日志页，
+然后访问那些关联页数大于零的日志地址。
+不幸的是并没有这么简单。
+某些日志地址
+（特别是 0xe1（「SCT 数据传输」））
+需要在获取该日志地址的日志页之前
+先执行一条 SCT 命令。
+其他日志地址也可能有问题
+（例如，有人建议「设备厂商特定日志」
+0xa0:0xdf 也应避开）。
+这就是 \fI\-\-address=LA_L\fR 和
+\fI\-\-log=LA_L\fR 选项
+被设计为接受范围列表的原因。
+.PP
+SAT\-4 标准
+（SAT ANSI INCITS 491\-201r7 先前草案：
+www.t10.org 上的 sat4r06.pdf）
+定义了三条 SCSI「ATA PASS\-THROUGH」命令：
+一条使用 12 字节「cdb」，
+另一条使用 16 字节 cdb，
+第三条使用 32 字节 cdb。
+本工具默认使用 16 字节 cdb 变体。
+.SH "选项"
+长选项的参数对短选项也是必需的。
+.TP
+\fB\-a\fR, \fB\-\-address\fR=\fILA_L\fR
+其中 \fILA_L\fR 是单个「日志地址」、
+一个日志地址范围，
+或（范围组成的）日志地址列表。
+日志地址是 0 到 255（0xff）之间的数字，
+其中日志地址 0、页号 0 是目录。
+日志地址范围的形式为「lo:hi」，
+其中日志地址「hi」必须大于或等于「lo」。
+日志地址列表是以逗号分隔的
+日志地址或日志地址范围列表。
+.br
+每个日志地址包含最多 256 个
+（SMART 日志）或 65536 个
+（通用日志）页号，从页号 0 开始。
+每个日志地址可用的页数
+在日志目录页中列出。
+.br
+\fILA_L\fR 语法概要：lo:hi,lo2:hi2,lo3:hi3 ...
+.TP
+\fB\-C\fR, \fB\-\-ck_cond\fR
+设置 ATA PASS\-THROUGH SCSI cdb 中的
+CK_COND 位。默认设置是清除（即 0）。
+设置后，无论 ATA 命令成功还是失败，
+SATL 都应产生包含 ATA 结果描述符的
+sense 缓冲区。
+清除时，只有 ATA 命令失败时，
+SATL 才应产生包含 ATA 结果描述符的
+sense 缓冲区。
+.TP
+\fB\-c\fR, \fB\-\-count\fR=\fICO\fR
+数字 \fICO\fR 放入 ATA READ LOG EXT 命令的
+「count」字段中。
+它指定要从指定日志地址读取的
+512 字节日志页数据的页数。
+从给定页号开始读取给定页地址。
+如果存在，读取的最后一个页号将是
+（\fIPN\fR + \fICO\fR \- 1）。
+.br
+对于通用日志页，
+\fICO\fR 的最大值为 0xffff（65,535）；
+对于 SMART 日志页，最大值为 0xff（255）。
+.br
+如果给定的 \fI\-\-page=\fRPN（默认 0）
+加上 \fICO\fR 超过了日志目录（日志地址 0）
+中为给定日志地址显示的数字，
+通常会报告错误。
+.br
+注意，\fICO\fR 只适用于当前日志地址；
+换句话说，不会绕回到下一个日志地址的开头。
+.TP
+\fB\-d\fR, \fB\-\-dma\fR
+使用 ATA READ LOG DMA EXT 命令，
+而不是 ATA READ LOG EXT 命令。
+某些设备需要这样才能返回有效的日志数据。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出总结命令行选项的用法消息，然后退出。
+如果给出了 \fIDEVICE\fR，则忽略它。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+给出一次时，响应以 ASCII 十六进制字节输出。
+给出两次时，响应按 ATA 约定
+（即小端）分组为 16 位字；
+这是默认输出（即不给出此选项时）。
+给出三次时（即「\-HHH」），
+输出为十六进制，按 16 位字分组
+（每行没有前导偏移量和尾随 ASCII），
+格式可被「hdparm \-\-Istdin」处理。
+.PP
+如果此选项调用四次（例如「\-HHHH」），
+日志页以十六进制字节输出，
+每行开头没有前导地址。
+这使十六进制更容易被计算机解码
+（但对人不友好）。
+如果此选项调用五次，
+则在每个 512 字节日志页之前
+输出一行以「#」字符开头的注释行。
+该注释描述随后的日志页。
+.TP
+\fB\-l\fR, \fB\-\-len\fR=\fICMD_LEN\fR
+其中 \fICMD_LEN\fR 是用于隧道传输 ATA 命令的
+SCSI ATA PASS\-THROUGH 命令的
+命令（cdb）长度。
+允许三个值：12、16 和 32（字节长）。
+12 字节变体限制最多
+（例如其「count」字段是单个字节），
+但较旧的系统可能不允许 16 或 32 字节命令。
+.TP
+\fB\-L\fR, \fB\-\-log\fR=\fILA_L\fR
+见 \fI\-\-address=LA_L\fR 选项。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPN\fR
+数字 \fIPN\fR 是页号（在日志地址内），
+放入 ATA READ LOG (DMA) EXT 命令
+「lba」字段的第 32:16 位。
+放入「lba」字段的默认值是 0。
+.br
+对于通用日志页，
+\fIPN\fR 的最大值为 0xffff（65,535）；
+对于 SMART 日志页，最大值为 0xff（255）。
+在后一种情况下，\fIPN\fR 必须为 0，
+且 \fICO\fR 为 255。
+.PP
+当指定多个日志地址时
+（通过 \fILA_L\fR 参数），
+此选项的处理方式不同。
+在多个日志地址且 \fIPN\fR 大于 0 时，
+它充当每个日志地址将输出的页数上限。
+实际输出的 512 字节日志页数
+还取决于目录日志页中
+为当前日志地址显示的页数。
+.TP
+\fB\-P\fR, \fB\-\-ppt\fR=\fIPPT\fR
+其中 \fIPPT\fR 是每次调用
+ATA READ LOG EXT 或 ATA READ LOG DMA EXT 命令时，
+从 \fIDEVICE\fR 传输的页数。
+默认值是 128（即 64 kibiBytes），
+选择该值是因为大多数操作系统
+对单条命令与设备之间传输的大小有上限。
+当用 \fI\-\-count=CO\fR 选项给出的
+日志页数很大时，
+它可能超过操作系统在单次命令调用中
+允许的范围。因此需要此选项。
+.TP
+\fB\-l\fR, \fB\-\-len\fR={32|16|12}
+这是 ATA PASS\-THROUGH 命令所用
+SCSI cdb 的长度。
+参数可以是 32、16 或 12。默认是 16。
+某些 SCSI 传输无法传送
+长于 12 字节的 SCSI 命令。
+.TP
+\fB\-r\fR, \fB\-\-readonly\fR
+使 \fIDEVICE\fR 以只读标志打开
+（Unix 中的 O_RDONLY）。
+默认动作是以读写标志打开 \fIDEVICE\fR
+（Unix 中的 O_RDWR）。
+在某些情况下，如果 \fIDEVICE\fR
+以读写标志打开，
+向 ATA 磁盘发送电源管理命令
+会被 close() 时的操作系统动作抵消
+（例如操作系统可能认为
+它需要将某些内容刷新到磁盘）。
+.TP
+\fB\-s\fR, \fB\-\-smart\fR
+在 ATA SMART 功能集中，
+「SMART」日志页已经存在了很长时间，
+早于后来添加的「通用」日志页。
+因此本工具可以很容易地扩展为
+读取「SMART」日志页，
+而不是通用日志页。
+这正是此选项的作用。
+.br
+ATA SMART READ LOG 命令没有页号字段，
+所有获取都从页号 0 开始。
+此外，页数（在其日志地址中）
+限制为单个字节（即 255）。
+通用日志目录页和 SMART 日志目录页
+格式相同
+（考虑到每个 SMART 日志地址中
+页数的单字节限制）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串
+.SH "注释"
+在 Linux 内核 2.6.29 之前，
+USB 大容量存储将 sense 数据限制为 18 字节，
+这使 \fB\-\-ck_cond\fR 选项
+产生奇怪的（截断的）结果。
+.PP
+获取单个日志地址和获取多个日志页时，
+处理方式略有不同。
+在单个日志地址情况下，
+日志地址、页号和计数
+进入 ATA READ LOG EXT 或
+ATA SMART READ LOG 命令的相应字段。
+当给出多个日志地址时，
+先加载「目录」日志页
+（log_address=0、page_number=0）。
+然后只获取目录表明
+日志页数大于零的日志地址。
+如果 \fIPN\fR 大于零，
+访问的日志页数还可能受到
+\fI\-\-page=PN\fR 选项的进一步限制。
+.SH "示例"
+首先，这里是一个避开上面「描述」一节中
+提到的有问题日志地址的示例。
+.PP
+  sg_sat_read_gplog \-a 0:0xb,0xd:0x9f,0xe0,0xe2:255 /dev/sdc
+.PP
+上面使用的是 \fI\-\-address=LA_L\fR 选项的
+短形式，列表避开了日志地址 0xc、
+0xa0 到 0xdf 以及 0xe1。
+输出将包括除这些排除项之外，
+目录表明页数大于 0 的所有日志地址。
+.br
+以下调用使用 SMART READ LOG 命令，
+而不是 READ LOG EXT 命令：
+.PP
+  sg_sat_read_gplog \-\-smart \-a 0:0xb,0xd:0x9f,0xe0,0xe2:255 /dev/sdc
+.SH "退出状态"
+sg_sat_read_gplog 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.SH "作者"
+由 Hannes Reinecke 和 Douglas Gilbert 编写
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2014\-2023 Hannes Reinecke, SUSE Linux GmbH
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_sat_identify(sg3_utils), sg_inq(sg3_utils), sdparm(sdparm),
+.B hdparm(hdparm), smartctl(smartmontools)
