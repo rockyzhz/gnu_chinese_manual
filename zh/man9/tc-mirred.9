@@ -1,0 +1,135 @@
+.ll 140
+.TH "Mirror/redirect action in tc" "9" "11 Jan 2015" "iproute2" "系统管理命令"
+.SH "名称"
+mirred \- 镜像/重定向动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action mirred"
+.I DIRECTION ACTION
+.RB "[ " index
+.IR INDEX " ] "
+.I TARGET
+
+.ti -8
+.IR DIRECTION " := { "
+.BR ingress " | " egress " }"
+
+.ti -8
+.IR TARGET " := { " DEV " | " BLOCK " }"
+
+.ti -8
+.IR DEV " :=  "
+.BI dev " DEVICENAME"
+
+.ti -8
+.IR BLOCK " :=  "
+.BI blockid " BLOCKID"
+
+.ti -8
+.IR ACTION " := { "
+.BR mirror " | " redirect " }"
+.SH "描述"
+.B mirred
+动作允许对收到的报文做镜像（复制），
+或重定向（窃取）该报文。
+镜像有时称为交换机端口分析器（SPAN），
+常用于分析或调试流量。
+当镜像到一个 tc block 时，
+报文将被镜像到该 block 中的所有端口，
+但报文入方向所在的端口除外，
+前提是该端口属于该 tc block。
+重定向与镜像类似，
+区别在于其行为是镜像到 block 中
+前 N \- 1 个端口，
+并重定向到最后一个端口
+（注意，报文到达的端口
+不会成为镜像或重定向的目标）。
+.SH "选项"
+.TP
+.B ingress
+.TQ
+.B egress
+指定报文在目标接口上
+应当出现的方向。
+.TP
+.B mirror
+.TQ
+.B redirect
+定义报文应当被复制
+.RB ( mirror )
+还是被移动
+.RB ( redirect )
+到目标接口或 block。
+.TP
+.BI index " INDEX"
+为此动作指定一个唯一的 ID，
+而不是让内核自动选择一个。
+.I INDEX
+是一个大于零的 32 位无符号整数。
+.TP
+.BI dev " DEVICENAME"
+指定要重定向或镜像到的网络接口。
+.TP
+.BI blockid " BLOCKID"
+指定要重定向或镜像到的 tc block。
+.SH "示例"
+把 eth0 上的入方向带宽限制为 1mbit/s，
+将超出的流量重定向到 lo 以便调试：
+
+.RS
+.EX
+# tc qdisc add dev eth0 handle ffff: clsact
+# tc filter add dev eth0 ingress u32 \\
+	match u32 0 0 \\
+	action police rate 1mbit burst 100k conform-exceed pipe \\
+	action mirred egress redirect dev lo
+.EE
+.RE
+
+把 eth0 上所有入方向的 ICMP 报文
+镜像到一个 dummy 接口，
+以便用 tcpdump 等工具检查：
+
+.RS
+.EX
+# ip link add dummy0 type dummy
+# ip link set dummy0 up
+# tc qdisc add dev eth0 handle ffff: clsact
+# tc filter add dev eth0 ingress protocol ip \\
+	u32 match ip protocol 1 0xff \\
+	action mirred egress mirror dev dummy0
+.EE
+.RE
+
+使用
+.B ifb
+接口，
+可以把入方向流量送经一个
+.BR sfq
+实例：
+
+.RS
+.EX
+# modprobe ifb
+# ip link set ifb0 up
+# tc qdisc add dev ifb0 root sfq
+# tc qdisc add dev eth0 handle ffff: clsact
+# tc filter add dev eth0 ingress u32 \\
+	match u32 0 0 \\
+	action mirred egress redirect dev ifb0
+.EE
+.RE
+
+.SH "限制"
+内核将嵌套限制为四层，
+以避免出现嵌套环路的可能。
+.PP
+不要把一个 IFB 设备重定向到另一个。
+IFB 是一种非常特殊的报文重定向设备。
+从 ifbX 重定向到 ifbY
+将导致所有报文都被丢弃。
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-u32 (8)
