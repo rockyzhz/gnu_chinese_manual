@@ -1,0 +1,436 @@
+.ll 140
+.TH "IP\-L2TP" "9" "19 Apr 2012" "iproute2" "系统管理命令"
+.SH "名称"
+ip-l2tp - L2TPv3 静态非托管隧道配置
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip
+.RI "[ " OPTIONS " ]"
+.B l2tp
+.RI " { " COMMAND " | "
+.BR help " }"
+.sp
+.ti -8
+.BR "ip l2tp add tunnel"
+.br
+.BI remote " ADDR " local " ADDR "
+.br
+.B tunnel_id
+.IR ID
+.B peer_tunnel_id
+.IR ID
+.br
+.RB "[ " encap " { " ip " | " udp " } ]"
+.br
+.RB "[ " udp_sport
+.IR PORT
+.RB " ] [ " udp_dport
+.IR PORT
+.RB " ]"
+.br
+.RB "[ " udp_csum " { " on " | " off " } ]"
+.br
+.RB "[ " udp6_csum_tx " { " on " | " off " } ]"
+.br
+.RB "[ " udp6_csum_rx " { " on " | " off " } ]"
+.br
+.ti -8
+.BR "ip l2tp add session"
+.RB "[ " name
+.IR NAME
+.RB " ]"
+.br
+.B tunnel_id
+.IR ID
+.B session_id
+.IR ID
+.B peer_session_id
+.IR ID
+.br
+.RB "[ " cookie
+.IR HEXSTR
+.RB " ] [ " peer_cookie
+.IR HEXSTR
+.RB " ]"
+.br
+.RB "[ " l2spec_type " { " none " | " default " } ]"
+.br
+.RB "[ " seq " { " none " | " send " | " recv " | " both " } ]"
+.br
+.ti -8
+.BR "ip l2tp del tunnel"
+.B tunnel_id
+.IR ID
+.br
+.ti -8
+.BR "ip l2tp del session"
+.B tunnel_id
+.IR ID
+.B session_id
+.IR ID
+.br
+.ti -8
+.BR "ip l2tp show tunnel" " [ " tunnel_id
+.IR ID " ]"
+.br
+.ti -8
+.BR "ip l2tp show session" " [ " tunnel_id
+.IR ID .B " ] ["
+.B session_id
+.IR ID " ]"
+.br
+.ti -8
+.IR NAME " := "
+.IR STRING
+.ti -8
+.IR ADDR " := { " IP_ADDRESS " |"
+.BR any " }"
+.ti -8
+.IR PORT " := { " NUMBER " }"
+.ti -8
+.IR ID " := { " NUMBER " }"
+.ti -8
+.ti -8
+.IR HEXSTR " := { 8 or 16 hex digits (4 / 8 bytes) }"
+.SH "描述"
+这些
+.B ip l2tp
+命令用于建立静态的、也就是所谓的
+.I unmanaged
+（非托管）L2TPv3 以太网隧道\&.
+对非托管隧道而言，没有 L2TP 控制协议，
+因此不需要用户态守护进程 ——
+隧道是在本地系统和远端对端
+分别手动执行命令创建的\&.
+.PP
+L2TPv3 适合用于第 2 层隧道\&.
+当隧道是固定的时候，
+静态隧道有助于跨 IP 网络建立网络链路\&.
+L2TPv3 隧道可以承载多个会话的数据\&.
+每个会话由 session_id 和其父隧道的
+tunnel_id 标识\&.
+必须先创建隧道，才能在其中创建会话\&.
+.PP
+创建 L2TP 隧道时要指定远端对端的 IP 地址，
+它可以是 IPv4 或 IPv6 地址\&.
+还必须指定用于抵达对端的本地 IP 地址\&.
+这就是本地系统将侦听并接收
+来自对端的 L2TP 数据包的地址\&.
+.PP
+L2TPv3 定义了两种数据包封装格式：UDP 或 IP\&.
+UDP 封装最为常见\&.
+IP 封装使用专用的 IP 协议值来承载 L2TP 数据，
+从而免去 UDP 的开销\&.
+只有当网络路径上没有 NAT 设备或防火墙时，
+才使用 IP 封装\&.
+.PP
+创建 L2TPv3 以太网会话时，
+会为该会话创建一个虚拟网络接口，
+随后必须像配置其它网络接口那样
+对它进行配置并启用\&.
+数据经该接口传递时，
+会通过 L2TP 隧道承载到对端\&.
+通过配置系统的路由表，或把该接口加入网桥，
+这个 L2TP 接口就像一根连接到对端的虚拟线路
+（伪线）\&.
+.PP
+建立非托管的 L2TPv3 以太网伪线，
+需要在本地系统和对端分别手动创建 L2TP 上下文\&.
+各处使用的参数必须一致，否则不会有数据被传递\&.
+由于建立非托管 L2TP 隧道时没有使用控制协议，
+无法做一致性检查\&.
+一旦某个 L2TP 会话的虚拟网络接口
+配置完成并启用，数据就可以被发送，
+即使对端尚未配置\&.
+若对端未配置，
+这些 L2TP 数据包会被对端丢弃\&.
+.PP
+要建立非托管 L2TP 隧道，
+请使用本文档中描述的
+.B l2tp add tunnel
+和
+.B l2tp add session
+命令\&.
+然后按需配置并启用
+该隧道的虚拟网络接口\&.
+.PP
+请注意，非托管隧道只承载以太网帧\&.
+若你需要承载 PPP 流量（L2TPv2），
+或对端不支持非托管 L2TPv3 隧道，
+就需要一个实现 L2TP 控制协议的 L2TP 服务器\&.
+L2TP 控制协议允许动态建立 L2TP 隧道和会话，
+并能检测网络故障并做出相应处理\&.
+.SS "ip l2tp add tunnel - 新增隧道"
+.TP
+.BI tunnel_id " ID"
+设置隧道 ID，它是一个 32 位整数值，
+唯一标识该隧道\&.
+所用的值必须与对端使用的 peer_tunnel_id 值一致\&.
+.TP
+.BI peer_tunnel_id " ID"
+设置对端隧道 ID，
+它是由对端分配给该隧道的 32 位整数值\&.
+所用的值必须与对端使用的 tunnel_id 值一致\&.
+.TP
+.BI remote " ADDR"
+设置远端对端的 IP 地址\&.
+可以是 IPv4 地址或 IPv6 地址\&.
+.TP
+.BI local " ADDR"
+设置用于隧道的本地接口的 IP 地址\&.
+该地址必须是某个本地接口的地址\&.
+可以是 IPv4 地址或 IPv6 地址\&.
+.TP
+.BI encap " ENCAP"
+设置隧道的封装类型\&.
+.br
+封装的有效取值为：
+.BR udp ", " ip "."
+.TP
+.BI udp_sport " PORT"
+设置隧道使用的 UDP 源端口\&.
+选择 udp 封装时必须给出\&.
+选择 ip 封装时该项被忽略\&.
+.TP
+.BI udp_dport " PORT"
+设置隧道使用的 UDP 目的端口\&.
+选择 udp 封装时必须给出\&.
+选择 ip 封装时该项被忽略\&.
+.TP
+.BI udp_csum " STATE"
+（仅 IPv4）控制在使用 UDP 封装时，
+是否为封装用的 UDP 数据包计算并检查 IPv4 UDP 校验和\&.
+默认为
+.BR off "."
+.br
+有效取值为：
+.BR on ", " off "."
+.TP
+.BI udp6_csum_tx " STATE"
+（仅 IPv6）控制在使用 UDP 封装时，
+是否为封装用的 UDP 数据包计算 IPv6 UDP 校验和\&.
+默认为
+.BR on "."
+.br
+有效取值为：
+.BR on ", " off "."
+.TP
+.BI udp6_csum_rx " STATE"
+（仅 IPv6）控制在使用 UDP 封装时，
+是否检查封装用的 UDP 数据包的 IPv6 UDP 校验和\&.
+默认为
+.BR on "."
+.br
+有效取值为：
+.BR on ", " off "."
+.SS "ip l2tp del tunnel - 销毁隧道"
+.TP
+.BI tunnel_id " ID"
+设置要删除的隧道的隧道 ID\&.
+必须先删除该隧道内的所有会话\&.
+.SS "ip l2tp show tunnel - 显示隧道信息"
+.TP
+.BI tunnel_id " ID"
+设置要显示的隧道的隧道 ID\&.
+若未指定，则打印所有隧道的信息\&.
+.SS "ip l2tp add session - 为隧道新增会话"
+.TP
+.BI name " NAME "
+设置会话网络接口的名称\&.
+默认为 l2tpethN\&.
+.TP
+.BI tunnel_id " ID"
+设置隧道 ID，它是一个 32 位整数值，
+唯一标识将要创建该会话的隧道\&.
+该隧道必须已经存在\&.
+.TP
+.BI session_id " ID"
+设置会话 ID，它是一个 32 位整数值，
+唯一标识所创建的会话\&.
+所用的值必须与对端使用的 peer_session_id 值一致\&.
+.TP
+.BI peer_session_id " ID"
+设置对端会话 ID，
+它是由对端分配给该会话的 32 位整数值\&.
+所用的值必须与对端使用的 session_id 值一致\&.
+.TP
+.BI cookie " HEXSTR"
+设置一个可选的 cookie 值，赋给该会话\&.
+这是一个 4 字节或 8 字节的值，
+以 8 个或 16 个十六进制数字指定，
+例如 014d3636deadbeef\&.
+该值必须与对端设置的 peer_cookie 值一致\&.
+cookie 值随 L2TP 数据包一起承载，
+并在对端检查是否为期望值\&.
+默认为不使用 cookie\&.
+.TP
+.BI peer_cookie " HEXSTR"
+设置一个可选的对端 cookie 值，赋给该会话\&.
+这是一个 4 字节或 8 字节的值，
+以 8 个或 16 个十六进制数字指定，
+例如 014d3636deadbeef\&.
+该值必须与对端设置的 cookie 值一致\&.
+它告诉本地系统，
+在收到的 L2TP 包中应当期待什么 cookie 值\&.
+默认为不使用 cookie\&.
+.TP
+.BI l2spec_type " L2SPECTYPE"
+设置会话的第 2 层专用头类型\&.
+.br
+有效取值为：
+.BR none ", " default "."
+.TP
+.BI seq " SEQ"
+控制序号编号，以防止或检测乱序到达的包\&.
+.B send
+在每个发出数据包的默认第 2 层专用头中
+放入一个序号\&.
+.B recv
+若包乱序到达，则对其重新排序\&.
+默认为
+.BR none "."
+.br
+有效取值为：
+.BR none ", " send ", " recv ", " both "."
+.SS "ip l2tp del session - 销毁会话"
+.TP
+.BI tunnel_id " ID"
+设置要删除的会话所在的隧道 ID\&.
+.TP
+.BI session_id " ID"
+设置要删除的会话的会话 ID\&.
+.SS "ip l2tp show session - 显示会话信息"
+.TP
+.BI tunnel_id " ID"
+设置要显示的会话的隧道 ID\&.
+若未指定，则打印所有隧道中会话的信息\&.
+.TP
+.BI session_id " ID"
+设置要显示的会话的会话 ID\&.
+若未指定，则打印所有会话的信息\&.
+.SH "示例"
+.PP
+.SS "配置 L2TP 隧道和会话"
+.nf
+site-A:# ip l2tp add tunnel tunnel_id 3000 peer_tunnel_id 4000 \\
+           encap udp local 1.2.3.4 remote 5.6.7.8 \\
+           udp_sport 5000 udp_dport 6000
+site-A:# ip l2tp add session tunnel_id 3000 session_id 1000 \\
+           peer_session_id 2000
+
+site-B:# ip l2tp add tunnel tunnel_id 4000 peer_tunnel_id 3000 \\
+           encap udp local 5.6.7.8 remote 1.2.3.4 \\
+           udp_sport 6000 udp_dport 5000
+site-B:# ip l2tp add session tunnel_id 4000 session_id 2000 \\
+           peer_session_id 1000
+
+site-A:# ip link set l2tpeth0 up mtu 1488
+
+site-B:# ip link set l2tpeth0 up mtu 1488
+.fi
+.PP
+请注意，IP 地址、UDP 端口以及隧道／会话 ID
+在各站点之间是相互对应且相反的\&.
+.SS "配置为 IP 接口"
+若只承载 IP 数据，
+这两个接口可以配置 IP 地址\&.
+这也许是最简单的配置方式\&.
+.PP
+.nf
+site-A:# ip addr add 10.42.1.1 peer 10.42.1.2 dev l2tpeth0
+
+site-B:# ip addr add 10.42.1.2 peer 10.42.1.1 dev l2tpeth0
+
+site-A:# ping 10.42.1.2
+.fi
+.PP
+现在这条链路应该可用了\&.
+按需添加静态路由，即可让数据经由新链路发送\&.
+.PP
+.SS "配置为网桥接口"
+要承载非 IP 数据，
+应把 L2TP 网络接口加入网桥，
+而不是给它分配自己的 IP 地址，
+这使用标准的 Linux 工具即可\&.
+由于此时原始以太网帧被承载在隧道内部，
+必须把 L2TP 接口的 MTU 设得足够大，
+以给这些头部留出空间\&.
+.PP
+.nf
+site-A:# ip link set l2tpeth0 up mtu 1446
+site-A:# ip link add br0 type bridge
+site-A:# ip link set l2tpeth0 master br0
+site-A:# ip link set eth0 master br0
+site-A:# ip link set br0 up
+.fi
+.PP
+如果你在使用 VLAN，
+请为每个 VLAN 建立一个网桥，
+并通过单独的 L2TP 会话桥接每个 VLAN\&.
+例如，要把 eth1 上的 VLAN ID 5
+桥接到一条 L2TP 伪线上：
+.PP
+.nf
+site-A:# ip link set l2tpeth0 up mtu 1446
+site-A:# ip link add brvlan5 type bridge
+site-A:# ip link set l2tpeth0.5 master brvlan5
+site-A:# ip link set eth1.5 master brvlan5
+site-A:# ip link set brvlan5 up
+.fi
+.PP
+把 L2TP 接口加入网桥后，
+网桥就会像经由其它任何接口那样，
+把流量经 L2TP 伪线转发\&.
+网桥会学习各接口所连主机的 MAC 地址，
+并智能地把帧从一个网桥端口转发到另一个\&.
+l2tpethN 接口不分配 IP 地址\&.
+若 L2TP 伪线两端都正确配置了网桥，
+就应该能够访问对端网桥网络中的主机\&.
+.PP
+当原始以太网帧经 L2TP 隧道桥接时，
+大帧可能会被分片，
+并根据隧道所用物理接口的 MTU，
+以一个个 IP 分片的形式转发给接收方\&.
+当以太网帧承载的是由接收方重组的协议时（比如 IP），
+这不是问题\&.
+然而，对 PPPoE 这类协议，
+这种分片可能带来问题，
+因为接收方期望收到的以太网帧与发送时完全一致\&.
+在这类情况下，
+重要的是让离开隧道的帧
+在转发之前先被重组回单个帧\&.
+为此，可在每个隧道端点启用 netfilter 连接跟踪
+（conntrack），
+或手工加载 Linux netfilter 的 defrag 模块\&.
+.PP
+.nf
+site-A:# modprobe nf_defrag_ipv4
+
+site-B:# modprobe nf_defrag_ipv4
+.fi
+.PP
+若在 IPv6 上使用 L2TP，请使用 IPv6 的 defrag 模块\&.
+.SH "互操作性"
+.PP
+某些网络设备厂商（如 Cisco）
+支持非托管（静态）L2TPv3 隧道\&.
+.PP
+在 Linux 中，非托管隧道不支持 L2TP Hello 消息\&.
+L2TP 客户端和服务器用 Hello 消息检测链路故障，
+以便自动拆除并重建动态隧道\&.
+若非 Linux 的对端支持非托管隧道中的 Hello 消息，
+必须将其关闭才能与 Linux 互通\&.
+.PP
+Linux 默认使用 L2TPv3 协议规范 RFC3931 中定义的
+Default Layer2SpecificHeader 类型\&.
+该设置必须与对端的配置一致\&.
+某些厂商的实现（如 Cisco）
+默认使用 None 类型的 Layer2SpecificHeader\&.
+.SH "相关命令"
+.br
+.BR ip (8)
+.SH "作者"
+James Chapman <jchapman@katalix.com>
