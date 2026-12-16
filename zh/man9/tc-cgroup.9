@@ -1,0 +1,91 @@
+.ll 140
+.TH "Cgroup classifier in tc" "9" " 21 Oct 2015" "iproute2" "系统管理命令"
+
+.SH "名称"
+cgroup \- 基于控制组的流量控制过滤器
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " " filter " ... " cgroup " [ " match
+.IR EMATCH_TREE " ] [ "
+.B action
+.IR ACTION_SPEC " ]"
+.SH "描述"
+此过滤器向
+.B tc
+给出一个提示：
+分类时应使用发包进程所属的 net_cls
+控制组所分配的类 ID。
+显然，它仅对本地生成的报文有用。
+.SH "选项"
+.TP
+.BI action " ACTION_SPEC"
+对匹配的报文应用通用动作框架中的某个动作。
+.TP
+.BI match " EMATCH_TREE"
+使用扩展匹配基础设施匹配报文。
+.I EMATCH_TREE
+允许的语法详见
+.BR tc-ematch (8)。
+.SH "示例"
+要使用此过滤器，
+必须先创建一个 net_cls 控制组，
+并为其分配类 ID 和进程 ID。
+下面的命令创建一个名为 "foobar" 的
+net_cls cgroup：
+
+.RS
+.EX
+modprobe cls_cgroup
+mkdir /sys/fs/cgroup/net_cls
+mount -t cgroup -onet_cls net_cls /sys/fs/cgroup/net_cls
+mkdir /sys/fs/cgroup/net_cls/foobar
+.EE
+.RE
+
+要为所创建的 cgroup 分配类 ID，
+须创建一个名为
+.I net_cls.classid
+的文件，
+其中包含要分配的类 ID，
+以十六进制、64 位宽的数字表示。
+高 32 位保留给主句柄，
+其余位保存次句柄。
+因此，例如类 ID
+.B ff:be
+须写成：
+.B 0xff00be
+（前导零可以省略）。
+延续上面的示例，
+下面的命令将类 ID 1:2 分配给
+foobar cgroup：
+
+.RS
+.EX
+echo 0x10002 > /sys/fs/cgroup/net_cls/foobar/net_cls.classid
+.EE
+.RE
+
+最后，可以将一些 PID 分配给该 cgroup：
+
+.RS
+.EX
+echo 1234 > /sys/fs/cgroup/net_cls/foobar/tasks
+echo 5678 > /sys/fs/cgroup/net_cls/foobar/tasks
+.EE
+.RE
+
+现在，只需将
+.B cgroup
+过滤器挂到一个
+.B qdisc
+上，
+来自 PID 1234 和 5678 的报文
+便会被送入类 1:2。
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-ematch (8),
+.br
+Linux 内核源代码树中的文件
+.I Documentation/cgroups/net_cls.txt
