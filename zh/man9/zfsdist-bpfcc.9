@@ -1,0 +1,86 @@
+.ll 140
+.TH zfsdist 9 "2016-02-12" "USER COMMANDS" "用户命令"
+.SH "名称"
+zfsdist \- 汇总 ZFS 操作的延迟\&。使用 Linux eBPF/bcc\&。
+.SH "概述"
+.B zfsdist [\-h] [\-T] [\-m] [\-p PID] [interval] [count]
+.SH "描述"
+本工具汇总常见 ZFS 文件操作所花的时间（延迟）：
+读、写、打开和同步，并以 2 的幂次直方图的形式呈现\&。
+它使用内核内的 eBPF 映射来存储直方图，以保证效率\&。
+.PP
+它使用内核动态跟踪来跟踪 ZPL 接口
+（ZFS POSIX Layer），该接口如有任何变化，
+本工具也需要随之更新\&。
+.TP
+本工具旨在与 ZFS on Linux 项目配合工作：
+http://zfsonlinux.org
+.PP
+由于它使用 BPF，只有 root 用户才能使用本工具\&。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&。
+.SH "选项"
+.TP
+\-h
+打印使用说明\&。
+.TP
+\-T
+在间隔输出中不包含时间戳\&。
+.TP
+\-m
+以毫秒为单位输出\&。
+.TP
+\-p PID
+只跟踪此 PID\&。
+.SH "示例"
+.TP
+跟踪 ZFS 操作时间，并在 Ctrl-C 时打印汇总：
+#
+.B zfsdist
+.TP
+只跟踪 PID 181：
+#
+.B zfsdist -p 181
+.TP
+打印 1 秒汇总，共 10 次：
+#
+.B zfsdist 1 10
+.TP
+1 秒汇总，以毫秒打印
+#
+.B zfsdist \-m 1
+.SH "字段"
+.TP
+msecs
+此桶对应的毫秒范围\&。
+.TP
+usecs
+此桶对应的微秒范围\&。
+.TP
+count
+此时间范围内的操作数\&。
+.TP
+distribution
+分布的 ASCII 表示（count 列）\&。
+.SH "开销"
+本工具为这些 ZFS 操作添加低开销的插桩，
+包括来自文件系统缓存的读和写\&。
+这类读和写可能非常频繁
+（取决于工作负载；例如每秒 100 万次），
+此时本工具的开销可能变得明显\&。
+使用前请先测量和量化\&。
+.SH "来源"
+本工具来自 bcc\&。
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可以在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中包含本工具的示例用法、输出和说明\&。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+zfssnoop(8)
