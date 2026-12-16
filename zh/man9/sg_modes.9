@@ -1,0 +1,542 @@
+.ll 140
+.TH SG_MODES "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_modes \- 用 SCSI MODE SENSE
+命令读取模式页
+.SH "概述"
+.B sg_modes
+[\fI\-\-all\fR] [\fI\-\-ALL\fR] [\fI\-\-control=PC\fR] [\fI\-\-dbd\fR]
+[\fI\-\-dbout\fR] [\fI\-\-examine\fR] [\fI\-\-flexible\fR] [\fI\-\-help\fR]
+[\fI\-\-hex\fR] [\fI\-\-list\fR] [\fI\-\-llbaa\fR] [\fI\-\-maxlen=LEN\fR]
+[\fI\-\-multiple\fR] [\fI\-\-page=PG[,SPG]\fR] [\fI\-\-raw\fR] [\fI\-R\fR]
+[\fI\-\-readwrite\fR] [\fI\-\-six\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+[\fIDEVICE\fR]
+.PP
+.B sg_modes
+[\fI\-6\fR] [\fI\-a\fR] [\fI\-A\fR] [\fI\-c=PC\fR] [\fI\-d\fR] [\fI\-D\fR]
+[\fI\-e\fR] [\fI\-f\fR] [\fI\-h\fR] [\fI\-H\fR] [\fI\-l\fR] [\fI\-L\fR]
+[\fI\-m=LEN\fR] [\fI\-M\fR] [\fI\-p=PG[,SPG]\fR] [\fI\-r\fR]
+[\fI\-subp=SPG\fR] [\fI\-v\fR] [\fI\-V\fR] [\fI\-w\fR] [\fI\-?\fR]
+[\fIDEVICE\fR]
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送一条
+MODE SENSE SCSI 命令，
+并输出其响应。MODE SENSE 命令
+有 6 字节和 10 字节（cdb）
+两种变体，本工具默认使用
+10 字节变体。SPC\-4 标准
+（以及 SPC\-5 标准）指出，
+实现者应从 SCSI MODE SELECT(6)
+和 MODE SENSE(6) 命令迁移到
+10 字节变体（例如
+MODE SENSE(10)）。在 SPC\-6
+草案第 7 修订版中，SCSI
+MODE SELECT(6) 和 MODE SENSE(6)
+命令已被移除。
+.PP
+本工具解码模式页头和
+块描述符，但以十六进制输出
+每个模式页的内容。它也没有
+更改模式页内容或块描述符
+数据的功能。模式页内容可由
+.B sdparm
+工具解码和更改。
+.PP
+本工具支持两种命令行语法，
+首选的一种在概述中排在前面，
+并在本节中说明。后面关于
+旧式命令行语法的一节概述
+第二组选项。
+.PP
+如果未给出页面（且未选择
+\fI\-\-list\fR），则假定使用
+\fI\-\-all\fR。\fI\-\-all\fR 选项在
+单个响应中请求所有模式页
+（但不包括子页）。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+.TP
+\fB\-a\fR, \fB\-\-all\fR
+输出 \fIDEVICE\fR 报告的所有
+模式页。这正是页码 63
+（0x3f）定义要做的事。
+使用一次时，不获取模式子页。
+使用两次时（例如 '\-aa'），
+请求所有模式页和子页，
+等同于 '\-\-page=63,255'。
+.TP
+\fB\-A\fR, \fB\-\-ALL\fR
+含义与使用两次 \fI\-\-all\fR
+选项相同。也就是说，获取
+所有模式页和子页。默认是
+获取所有模式页，但不获取
+模式子页。
+.TP
+\fB\-c\fR, \fB\-\-control\fR=\fIPC\fR
+\fIPC\fR 是页控制值。设备中
+每页最多保存四种不同版本：
+    \fB0\fR : 当前值（即目前生效的值）
+    \fB1\fR : 可更改值
+    \fB2\fR : 默认值（即制造商的设置）
+    \fB3\fR : 保存值
+.br
+可更改值是位掩码，显示哪些
+字段可用 MODE SELECT 更改。
+保存值将在设备下次断电重启
+或复位时恢复。如果未给出
+此选项，则假定使用当前值 [0]。
+.TP
+\fB\-d\fR, \fB\-\-dbd\fR
+禁用块描述符。默认情况下，
+MODE SENSE 响应中会返回
+块描述符（通常是一个
+（对于磁盘）或没有）。
+此选项设置 cdb 中的「禁用
+块描述符」（DBD）位，
+指示设备不要在其响应中
+返回任何块描述符。较旧的
+设备可能不支持此设置，
+并可能返回「非法请求」
+检测键；或者它们可能
+忽略它。奇怪的是，简化块
+命令集（RBC）要求设置此位。
+.TP
+\fB\-D\fR, \fB\-\-dbout\fR
+禁用输出块描述符。无论
+响应中是否存在块描述符，
+都不输出它们。
+.TP
+\fB\-e\fR, \fB\-\-examine\fR
+如果未给出 \fI\-\-page=PG[,SPG]\fR
+选项，则检查 0 到 62
+（含）范围内的每个模式页。
+如果给出了 \fI\-\-page=PG[,SPG]\fR
+选项，则检查页码为 \fIPN\fR
+的所有子页（子页 0 到 254
+（含））。如果给出某种响应，
+则打印模式（子）页的名称，
+或者如果名称未知，则打印
+其编号（十六进制）。
+.br
+列出模式页和 VPD 页的
+sdparm 工具也有一个
+\fB\-\-examine\fR 选项，
+功能类似。
+.TP
+\fB\-f\fR, \fB\-\-flexible\fR
+某些设备、桥接器和/或驱动
+程序试图在 MODE SENSE 6 字节
+和 10 字节命令之间做粗糙的
+转换，而不修正响应。这将
+导致响应被误解（通常报错
+说响应格式错误）。使用此
+选项时，会检查响应的长度，
+如果看起来不对，则按发送的
+是另一种模式检测（cdb 长度）
+来解码响应。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法消息，然后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+由于本工具显示 MODE SENSE
+命令响应的结构（即其参数头、
+零个或多个块描述符，后跟
+零个或多个模式页），但以
+十六进制输出响应的大部分
+内容。使用此选项一次时，
+唯一区别是模式页名称
+（如已知）后面跟有以
+十六进制括起来的页号
+（和子页号）。
+.br
+当此选项给出两次时，
+每行十六进制输出的末尾
+都有该十六进制的 ASCII
+表示。当此选项给出三次时，
+每行十六进制开头显示的
+十六进制地址被去掉，
+没有十六进制的 ASCII 表示，
+所有文本行都被移除。这留下
+可解析的简单十六进制，
+表示 MODE SENSE 命令响应。
+该响应的组成部分放在
+单独的行上。
+.br
+当选项给出四次或更多次时
+（推荐用于可解析形式），
+ASCII 信息行会回来，但它们
+都以 "#" 开头，解析器需要
+忽略它们。
+输出发送到 stdout，而任何
+错误消息或警告发送到
+stderr。因此，将 stdout 简单
+重定向到文件（在大多数 Unix
+shell 中用 '>' 完成）应足以
+捕获输出。如上所述，sdparm
+工具之后可用其 '\-\-inhex=FN'
+选项解码该十六进制文件。
+.TP
+\fB\-l\fR, \fB\-\-list\fR
+列出与给定 \fIDEVICE\fR 的
+外围类型匹配的命令集中
+找到的所有常用页码和
+子页码及其名称。如果未给出
+\fIDEVICE\fR 且未给出
+\fI\-\-page=PG\fR，则列出 SBC
+（例如磁盘）的常用页码和
+子页码及其名称。如果未给出
+\fIDEVICE\fR 且给出了
+\fI\-\-page=PG\fR，则列出其
+外围设备类型与赋给 \fIPG\fR
+的值匹配的命令集的常用
+页码和子页码及其名称。例如
+\&'sg_mode \-\-list \-\-page=1' 列出
+磁带设备的命令模式页和子页。
+此外，如果给出了子页码，
+则将其解释为传输标识符，
+并在主模式页列表之后列出
+命令传输特定的模式页码
+及其名称。其他选项将被忽略。
+.TP
+\fB\-L\fR, \fB\-\-llbaa\fR
+设置 MODE SENSE (10) cdb 中的
+长 LBA 接受（LLBAA）位。
+此位在 MODE SENSE (6) cdb 中
+未定义，因此同时设置 '\-L'
+和 '\-\-six' 选项会被报告为
+错误。设置后，\fIDEVICE\fR
+可能以响应中 'LongLBA' 字段
+指示的 16 字节块描述符响应。
+在大多数情况下，不需要
+设置此选项。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+\fILEN\fR 参数是最大响应长度，
+以字节为单位。它是 cdb 中的
+「分配长度」字段。未给出时
+（或 \fILEN\fR 为零），分配长度
+字段对 MODE SENSE (10) 设置为
+4096，对 MODE SENSE (6) 设置为
+252。\fILEN\fR 参数必须为
+非负数，对 MODE SENSE (10)
+不大于 65535，对
+MODE SENSE (6) 不大于 255。
+.TP
+\fB\-M\fR, \fB\-\-multiple\fR
+对每个模式页（和模式子页），
+获取所有可用的页控制。
+如 \fI\-\-control=PC\fR 选项中
+所述，最多可有四种页控制。
+模式参数头和块描述符的
+输出方式与没有此选项时相同。
+输出模式页名称（和编号）后，
+有一行包含当前、可更改、
+默认或保存页控制，后跟
+该页控制的十六进制。
+.br
+如果给出了 \fI\-\-control=PC\fR
+选项，它将被此选项覆盖。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。请用作
+第一个选项。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPG\fR
+要获取的页码。\fIPG\fR 假定为
+十进制值，除非以 '0x' 为
+前缀或带有尾随的 'h'。
+它应是 0 到 63（含）之间的
+值。未给出且需要默认值时，
+使用值 63（0x3f），它获取
+所有模式页。
+.br
+或者，可以给出模式页的
+缩写。可用缩写可用
+\fI\-\-page=xxx\fR 选项列出。
+它们几乎与 sdparm 工具中
+用于模式页的缩写相同。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPG,SPG\fR
+要获取的页码和子页码值。
+两个参数都假定为十进制，
+除非标记为十六进制。页码
+应在 0 到 63（含）之间。
+子页码应在 0 到 255（含）
+之间。子页码的默认值是 0。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制形式将响应输出到
+stdout。错误消息和警告
+（如有）发送到 stderr。
+当此选项使用两次时
+（例如 '\-rr'），则与 '\-R'
+具有相同的作用
+.TP
+\fB\-R\fR
+将选定的模式页输出到
+stdout，每行一个字节。
+每行包含两个十六进制数字
+（例如 "3e"）。可用作
+（编辑后）sg_wr_mode(8)
+工具的输入。
+.TP
+\fB\-w\fR, \fB\-\-readwrite\fR
+以「读写」模式打开
+\fIDEVICE\fR。默认是以
+只读模式打开它。
+.TP
+\fB\-6\fR, \fB\-s\fR, \fB\-\-six\fR
+默认情况下，本工具向
+\fIDEVICE\fR 发送 10 字节的
+MODE SENSE 命令。然而，
+某些 SCSI 设备仅支持 6 字节
+MODE SENSE 命令（例如 SCSI\-2
+磁带机）。此参数强制使用
+6 字节 MODE SENSE 命令。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。可以多次使用。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.SH "注释"
+如果普通的 sg_modes 工具以
+"illegal command operation code"
+失败，则尝试 '\-\-six'
+（或 '\-6'）选项。
+.PP
+本工具在发送 MODE SENSE
+命令之前执行 SCSI INQUIRY
+命令，以确定设备的外围类型
+（例如 0 \-> 直接访问设备
+（磁盘））。这有助于解码
+块描述符和模式页。
+.PP
+本工具默认以只读模式打开
+\fIDEVICE\fR（例如，在 Unix 中，
+使用 O_RDONLY 标志）。如果
+给出了 \fI\-\-readwrite\fR 选项，
+它将以读写模式打开
+\fIDEVICE\fR。
+.PP
+在 2.4 系列 Linux 内核中，
+\fIDEVICE\fR 必须是 SCSI 通用
+（sg）设备。在 2.6 系列中，
+也可以指定块设备（例如 SCSI
+磁盘和 DVD 驱动器）。例如
+"sg_modes \-a /dev/sda" 在
+2.6 系列内核中可以工作。
+.PP
+本工具没有 JSON 输出，因为
+它的主要输出是十六进制的
+模式页。因此，除了模式页
+名称及其结构外，没有什么
+被解码。sdparm 工具确实
+解码模式页内容，并且确实
+支持 JSON 输出。
+.SH "退出状态"
+sg_modes 成功时退出状态为 0。
+否则请参阅 sg3_utils(8)
+man 页。
+.SH "旧式命令行选项"
+本节中的选项是 sg3_utils
+1.23 版之前唯一可用的选项。
+从那时起，本工具默认为
+较新的命令行选项，可以通过
+使用 \fI\-\-old\fR（或 \fI\-O\fR）
+作为第一个选项来覆盖。
+有关强制使用这些旧式命令行
+选项的另一种方法，请参阅
+环境变量一节。
+.TP
+\fB\-6\fR
+默认情况下，本工具向
+\fIDEVICE\fR 发送 10 字节的
+MODE SENSE 命令。此参数
+强制使用 6 字节 MODE SENSE
+命令。请参阅主描述中的
+\fI\-\-six\fR。
+.TP
+\fB\-a\fR
+请参阅主描述中的
+\fI\-\-all\fR。
+.TP
+\fB\-A\fR
+输出 \fIDEVICE\fR 支持的所有
+模式页和子页。与新语法中的
+\&'\-\-all \-\-all' 相同。
+.TP
+\fB\-c\fR=\fIPC\fR
+\fIPC\fR 是页控制值。请参阅
+主描述中的
+\fB\-\-control\fR=\fIPC\fR。
+.TP
+\fB\-d\fR
+请参阅主描述中的
+\fB\-\-dbd\fR。
+.TP
+\fB\-D\fR
+请参阅主描述中的
+\fB\-\-dbout\fR。
+.TP
+\fB\-e\fR
+请参阅主描述中的
+\fB\-\-examine\fR。
+.TP
+\fB\-f\fR
+请参阅主描述中的
+\fB\-\-flexible\fR。
+.TP
+\fB\-h\fR
+默认操作是将已知的模式页号
+（和子页号）解码为文本。
+使用此选项时，模式页号
+（和子页号）以十六进制输出。
+.TP
+\fB\-H\fR
+与 '\-h' 选项作用相同。
+.TP
+\fB\-l\fR
+请参阅主描述中的
+\fB\-\-list\fR。
+.TP
+\fB\-L\fR
+请参阅主描述中的
+\fB\-\-llbaa\fR。
+.TP
+\fB-N\fR, \fB\-\-new\fR
+切换到较新的选项样式。
+.TP
+\fB\-m\fR=\fILEN\fR
+请参阅主描述中的
+\fB\-\-maxlen\fR=\fILEN\fR。
+.TP
+\fB\-M\fR
+请参阅主描述中的
+\fB\-\-multiple\fR。
+.TP
+\fB\-p\fR=\fIPG\fR
+\fIPG\fR 是要获取的页码。
+应是 0 到 3f（含）之间的
+十六进制数（十进制 0 到 63）。
+需要时的默认值是 3f
+（获取所有模式页）。请注意，
+在此旧格式中不接受页和/或
+子页值的缩写（因为任何以
+字母 'a' 到 'f' 开头的缩写
+都是含糊的；它可以是
+十六进制数或缩写）。
+.TP
+\fB\-p\fR=\fIPG,SPG\fR
+要获取的页码和子页码值。
+页码应是 0 到 3f（含）之间的
+十六进制数。子页码应是
+0 到 ff（含）之间的十六进制数。
+子页码的默认值是 0。
+.TP
+\fB\-r\fR
+将选定的模式页输出到
+stdout，每行一个字节。
+每行包含两个十六进制数字
+（例如 "3e"）。可用作
+（编辑后）sg_wr_mode(8)
+工具的输入。
+.TP
+\fB\-subp\fR=\fISPG\fR
+要获取的子页码。应是 0 到
+0xff（含）之间的十六进制数。
+默认值是 0。
+.TP
+\fB\-v\fR
+提高输出的详细程度。
+.TP
+\fB\-V\fR
+打印版本字符串，然后退出。
+.TP
+\fB\-w\fR
+请参阅主描述中的
+\fB\-\-readwrite\fR。
+.TP
+\fB\-?\fR
+输出用法消息，然后退出。
+忽略所有其他参数。
+.SH "环境变量"
+从 sg3_utils 1.23 版起，
+可以给出环境变量
+SG3_UTILS_OLD_OPTS。当它
+存在时，本工具将期望旧式
+命令行选项。因此，该环境
+变量的存在等同于使用
+\fI\-\-old\fR（或 \fI\-O\fR）作为
+第一个命令行选项。
+.SH "示例"
+所有模式页（但不包括模式
+子页）可以像这样以十六进制
+转储到文件：
+.PP
+   # sg_modes \-a \-HHHH /dev/sdb > modes_sdeb.hex
+.PP
+如果有任何错误，它们会被
+发送到 stderr，因此会出现在
+控制台上，而不是 modes_sdeb.hex
+文件内。尽管如此，如果发生
+错误，modes_sdeb.hex 的内容
+可能没有用处。
+.PP
+\&'\-HHHH' 选项产生十六进制
+输出，注释行以 '#' 字符开头。
+每条注释描述后面的块。
+如果一切正常，modes_sdeb.hex
+文件将适合 sdparm 工具解码：
+.PP
+   # sdparm \-a \-\-inhex=modes_sdeb.hex
+.PP
+有关更多信息，请参阅
+sdparm(8) man 页。
+.br
+要转储模式页和子页，
+请使用此调用：
+.PP
+   # sg_modes -aa -HHHH /dev/sdb > modes_sdeb.hex
+.PP
+相关的 sdparm 调用无需更改。
+sg3_utils 包的 inhex 目录中
+有一些示例输出，文件名为：
+modes_sdeb.hex。该文件是通过
+在 Linux 的 scsi_debug 驱动
+程序上使用本工具产生的。
+.PP
+每个模式页（和子页）最多
+有四种「页控制」：当前、
+可更改、默认和保存。后三种
+可能受设备支持，也可能不受。
+所有模式页和子页的所有可用
+页控制可以用此调用放入
+十六进制文件：
+.PP
+   # sg_modes \-aa \-M \-HHHH /dev/sdb > modes_mm_sdeb.hex
+.PP
+同样，相关的 sdparm 调用
+无需更改。sg3_utils 包的
+inhex 目录中有一些示例输出，
+文件名为：modes_mm_sdeb.hex。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+将缺陷报告给
+<dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2000\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sdparm(8), sg_wr_mode(8), sginfo(8),
+.B sgmode(scsirastools), scsiinfo(net), scu(net),
+.B seatools(seagate)
+.PP
+所有这些工具都提供某种
+更改模式页（或块描述符）
+参数的功能。
