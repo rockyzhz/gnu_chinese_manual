@@ -1,0 +1,232 @@
+.ll 140
+.TH SG_GET_LBA_STATUS "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_get_lba_status \- 发送 SCSI GET LBA STATUS(16 或 32) 命令
+.SH "概述"
+.B sg_get_lba_status
+[\fI\-\-16\fR] [\fI\-\-32\fR] [\fI\-\-blockhex\fR] [\fI\-\-brief\fR]
+[\fI\-\-element-id=EI\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR]
+[\fI\-\-inhex=FN\fR] [\fI\-\-json[=JO\fR]] [\fI\-\-lba=LBA\fR]
+[\fI\-\-maxlen=LEN\fR] [\fI\-\-raw\fR] [\fI\-\-readonly\fR]
+[\fI\-\-report\-type=RT\fR] [\fI\-\-scan-len=SL\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI GET LBA STATUS(16)
+或 GET LBA STATUS(32) 命令，
+并输出其响应。16 字节命令变体
+在（草案）SBC\-3 第 20 修订版中引入，
+支持逻辑块置备（logical block provisioning）的设备
+应支持该命令。GET LBA STATUS(32) 命令
+在（草案）SBC\-4 第 14 修订版中加入。
+.PP
+默认动作是把响应解码为
+每行一个 LBA 状态描述符，
+然后把表头和状态描述符输出到标准输出。
+描述符的 LBA 以十六进制输出（前缀为 '0x'），
+块数以十进制输出，
+其后是置备状态、LBA 可访问性和
+附加状态，均以十进制输出。
+置备状态的范围为 0 到 15，
+目前只使用其中 0（已映射或未知）、
+1（未映射）、2（已锚定）、3（已映射）
+和 4（未知）。
+输出量可用 \fI\-\-brief\fR 选项减少。
+.PP
+如果给出了 \fI\-\-inhex=FN\fR 选项，
+则不向 \fIDEVICE\fR 发送该 SCSI 命令，
+而是把名为 \fIFN\fR 的文件内容
+按 ASCII 十六进制解码，
+然后当作该命令的响应来处理。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-S\fR, \fB\-\-16\fR
+发送 SCSI GET LBA STATUS(16) 命令，
+即 16 字节变体。
+若既没有 \fI\-\-16\fR 也没有 \fI\-\-32\fR 选项，
+则发送 SCSI GET LBA STATUS(16) 命令。
+若同时给出 \fI\-\-16\fR 和 \fI\-\-32\fR 选项，
+则发送 GET LBA STATUS(16) 命令。
+.TP
+\fB\-T\fR, \fB\-\-32\fR
+发送 SCSI GET LBA STATUS(32) 命令，
+即 32 字节变体。
+与 \fI\-\-16\fR 选项同时给出时，
+该选项被忽略
+（即发送 GET LBA STATUS(16) 命令）。
+.TP
+\fB\-b\fR, \fB\-\-brief\fR
+使用一次时，每个 LBA 状态描述符
+占一行输出到标准输出。
+每行格式如下：
+"0x<descriptor_LBA>  0x<blocks> <provisioning_status>
+<additional_status>"。
+即描述符的起始 LBA 和块数
+以十六进制输出，
+置备状态和附加状态以十进制输出。
+使用两次时（例如 '\-bb' 或 '\-\-brief \-\-brief'），
+则把给定 \fILBA\fR 的置备状态
+（若未给出 \fI\-\-lba\fR 选项则为 LBA 0）
+输出到标准输出。
+程序会检查给定 \fILBA\fR 是否落在
+第一个返回的 LBA 状态描述符的范围内
+（按 SBC\-3 第 20 修订版本应如此），
+若不在则向标准错误发出警告。
+.TP
+\fB\-B\fR, \fB\-\-blockhex\fR
+每个 LBA 状态描述符中的块数
+通常以十进制显示。
+例外是给出 \fI\-\-brief\fR 选项时，
+此时以十六进制显示。
+该选项给出一次时，
+两种情况都以十六进制输出；
+给出两次时，
+两种情况都以十进制输出。
+.TP
+\fB\-e\fR, \fB\-\-element\-id\fR=\fIEI\fR
+其中 \fIEI\fR 是物理元素的元素标识符，
+将根据报告类型字段的值（即 \fIRT\fR）
+报告该元素的 LBA。
+该选项仅对 SCSI GET LBA STATUS(32) 命令有效
+（即发送 GET LBA STATUS(16) 命令时被忽略）。
+.br
+有效的元素标识符为非零值。
+\fIEI\fR 的默认值为 0，
+在此上下文中表示未指定元素标识符。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以 ASCII 十六进制输出该命令的响应。
+要生成适合后续调用时
+用 \fI\-\-inhex=FN\fR 选项读取的十六进制输出，
+请把该选项使用三次。
+短形式更方便：'\-HHH'。
+.TP
+\fB\-i\fR, \fB\-\-inhex\fR=\fIFN\fR
+其中 \fIFN\fR 是文件名，
+其内容被假定为 ASCII 十六进制字节。
+更多信息见 sg3_utils 手册页中的
+"HEX, BINARY AND JSON FORMATS" 一节。
+若同时给出了 \fIDEVICE\fR，则将其忽略。
+若同时给出了 \fI\-\-raw\fR 选项，
+则把 \fIFN\fR 的内容当作二进制处理。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式而非纯文本形式。
+注意短形式和长形式的参数本身是可选的，
+若存在则以 "=" 开头，
+且该 "=" 周围不允许有空白。
+.br
+见 sg3_utils_json 手册页，
+或把 \fIJO\fR 设为 '?' 以获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+并发送到名为 \fIJFN\fR 的文件。
+若该文件已存在，则将其截断。
+默认情况下，JSON 输出发送到标准输出。
+.br
+给出该选项时，
+隐含 \fI\-\-json[=JO]\fR 选项，无需再给出。
+但要把 \fIJO\fR 参数设为非默认值，
+可能仍需要 \fI\-\-json[=JO]\fR 选项。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+其中 \fILBA\fR 是要检查置备状态的
+起始逻辑块地址（LBA）。
+注意，由 \fIDEVICE\fR 决定
+返回其后多少个块的置备状态。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+其中 \fILEN\fR 是（最大）响应长度，单位为字节。
+它被放入 cdb 的 "allocation length" 字段。
+若未给出则使用 24。
+24 足以容纳响应头和一个 LBA 状态描述符。
+\fILEN\fR 应为 8 加上 16 的倍数
+（例如 24、40 和 56 都合适）。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制输出响应（到标准输出），
+除非同时给出了 \fI\-\-inhex=FN\fR 选项。
+在那种情况下，
+输入文件名（\fIFN\fR）按二进制解码
+（且输出不是二进制）。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（例如在 Unix 中使用 O_RDONLY 标志）。
+默认以读写方式打开。
+.TP
+\fB\-t\fR, \fB\-\-report\-type\fR=\fIRT\fR
+其中 \fIRT\fR 为：0 表示报告所有 LBA；
+1 表示报告使用非零置备状态的 LBA；
+2 表示报告已映射的 LBA；
+3 表示报告已解除分配的 LBA；
+4 表示报告已锚定的 LBA；
+16 表示报告可能返回未恢复错误的 LBA。
+REPORT TYPE 字段在 sbc4r12 中
+加入 GET LBA STATUS cdb。
+.br
+由于 REPORT TYPE 字段比该命令更新，
+响应中包含 RTP 位，
+用于指示 \fIDEVICE\fR 是否
+按 REPORT TYPE 字段行事
+（行事时置位，否则清零）。
+.TP
+\fB\-s\fR, \fB\-\-scan\-len\fR=\fISL\fR
+其中 \fISL\fR 是扫描长度，
+即为寻找符合给定报告类型（即 \fIRT\fR）
+的逻辑块而扫描的
+连续逻辑块的最大数量。
+该选项仅对 SCSI GET LBA STATUS(32) 命令有效
+（即发送 GET LBA STATUS(16) 命令时被忽略）。
+.br
+\fISL\fR 的默认值为 0，
+\fIDEVICE\fR 应将其解释为
+对要扫描的 LBA 数量没有限制。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+该选项引起的附加输出发送到标准错误。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+在 SBC\-3 第 25 修订版中，
+与响应中 Parameter Data Length 字段
+相关的计算被修改。
+在此之前字节偏移为 8，
+在第 25 修订版中改为 4。
+.PP
+有关逻辑块置备的讨论，
+见 https://www.t10.org 上
+sbc4r14.pdf 的第 4.7 节
+（或后续草案的相应章节）。
+.SH "示例"
+本例使用一个预先准备好的十六进制文件，
+而非真实的 \fIDEVICE\fR。
+.PP
+   # cd <folder at root of sg3_utils source package>
+   # sg_get_lba_status \-\-inhex=inhex/get_lba_status.hex
+.PP
+  Command completed due to meeting capacity of medium
+  RTP=0x0
+  [1] LBA: 0x0             blocks:  287453952  mapped (or unknown);  LBA accessibility not reported
+  [2] LBA: 0x11223300      blocks:         68  deallocated;  LBA access not reported  [may contain unrecovered errors]
+  [3] LBA: 0x11223344      blocks:         51  deallocated;  LBA extent inaccessible  [may contain unrecovered errors]
+.SH "退出状态"
+sg_get_lba_status 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2009\-2022 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_write_same,sg_unmap,sg3_utils,sg3_utils_json(sg3_utils)
