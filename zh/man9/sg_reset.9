@@ -1,0 +1,174 @@
+.ll 140
+.TH SG_RESET "9" "March 2022" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_reset \- 发送 SCSI 设备、目标、总线或主机复位；
+或检查复位状态
+.SH "概述"
+.B sg_reset
+[\fI\-\-bus\fR] [\fI\-\-device\fR] [\fI\-\-help\fR] [\fI\-\-host\fR]
+[\fI\-\-no-esc\fR] [\fI\-\-target\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+\fIDEVICE\fR
+.SH "描述"
+sg_reset 工具不带选项时（只给 \fIDEVICE\fR），
+报告 \fIDEVICE\fR 的复位状态
+（例如是否正在进行复位）。
+当给出 \fI\-\-device\fR、\fI\-\-target\fR、
+\fI\-\-bus\fR 或 \fI\-\-host\fR 选项时，
+它分别请求设备、目标、总线或主机复位。
+.PP
+设备复位作用于 \fIDEVICE\fR 对应的逻辑单元（LU）。
+在 Linux 中，它最可能由低层驱动（LLD）
+以 LOGICAL UNIT RESET 任务管理功能实现。
+.PP
+复位 SCSI 目标的能力在 Linux 内核 2.6.27 中加入。
+LLD 可能向低层驱动（LLDs）发送
+I_T NEXUS RESET 任务管理功能。
+或者它可能使用传输机制来做同样的事
+（例如对包含 SAS 目标的链路做硬复位）。
+.PP
+在 Linux 内核 2.6 和 3 系列中，
+如果用户有适当的权限，
+可以在 sd、sr（cd/dvd）、st 或 sg 设备节点上
+调用这个工具。
+.PP
+这个工具的用户在试图用它发送新的复位之前，
+可以检查是否已经有复位恢复正在进行。
+不带选项、只给 \fIDEVICE\fR 调用这个工具，
+就会做这样的检查。
+.SH "选项"
+.TP
+\fB\-b\fR, \fB\-\-bus\fR
+尝试 SCSI 总线复位。
+总线复位是 SCSI 并行接口（SPI）的概念，
+在现代传输中不存在。
+近期的 LLD 可能把它实现为对多个目标的一系列复位，
+这些目标可以被看作是 \fIDEVICE\fR 路径上
+目标的同级目标。
+.TP
+\fB\-d\fR, \fB\-\-device\fR
+尝试 SCSI 设备复位。
+这通常涉及向 \fIDEVICE\fR 发送
+LOGICAL UNIT RESET 任务管理功能。
+.TP
+\fB\-z\fR, \fB\-\-help\fR
+打印用法信息，然后退出。
+.TP
+\fB\-H\fR, \fB\-\-host\fR
+尝试主机复位。
+这个语境中的 "host" 通常称为
+主机总线适配器（HBA），
+包含一个或多个 SCSI 启动器。
+.TP
+\fB\-N\fR, \fB\-\-no\-esc\fR
+没有这个选项时，
+如果设备复位（\fI\-\-device\fR）失败，
+就会升级为目标复位。
+如果目标复位（\fI\-\-target\fR）失败，
+就会升级为总线复位。
+如果总线复位（\fI\-\-bus\fR）失败，
+就会升级为主机复位。
+有这个选项时，只尝试所请求的复位。
+也接受别名选项 \fI\-\-no-escalate\fR。
+.TP
+\fB\-\-no\-escalate\fR
+与 \fB\-N\fR、\fB\-\-no\-esc\fR 相同。
+.TP
+\fB\-t\fR, \fB\-\-target\fR
+尝试 SCSI 目标复位。
+一个 SCSI 目标包含一个或多个 LU。
+这通常涉及向 \fIDEVICE\fR 发送
+I_T NEXUS RESET 任务管理功能。
+也可能有等效的传输动作
+（例如在 SAS 中，
+对包含该目标的链路做硬复位）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（调试信息）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.SH "注释"
+Linux 内核中的错误恢复代码（SCSI 中层）
+在面对 SCSI 命令超时且设备（LU）无响应时，
+会做以下事情。
+首先尝试设备复位，
+如果不成功，再尝试目标复位。
+如果不成功，再尝试总线复位。
+如果不成功，再尝试主机复位。
+"device,target,bus,host" 的顺序
+就是 \fI\-\-no-esc\fR 选项试图阻止的复位升级。
+在大型存储配置中，
+这种升级可能（非常）不受欢迎。
+.PP
+这个工具调用 SG_SCSI_RESET ioctl，
+截至 lk 3.10.7，
+\fI\-\-no-esc\fR 选项尚不受支持。
+实现这个功能的补丁可能在 lk 3.18 或 3.19 中被接受。
+.PP
+SAM\-4 和 5 定义了硬复位、
+LOGICAL UNIT RESET 和 I_T NEXUS RESET。
+硬复位被定义为上电状态、
+微码变化或传输复位事件。
+LOGICAL UNIT RESET 和 I_T NEXUS RESET
+可以通过任务管理功能请求
+（并且对 LOGICAL UNIT RESET 的支持是强制的）。
+在 Linux 中，SCSI 子系统把到底执行哪种类型
+（如果有的话）的复位留给 LLD 决定。
+"bus reset" 是 SCSI 并行接口（SPI）的概念，
+可能不能很好地映射到近期的 SCSI 传输，
+所以它可能是一个空操作。
+"host reset" 试图重新初始化
+请求在前往 \fIDEVICE\fR 途中经过的 HBA。
+注意 "host reset" 和 "bus reset"
+可能造成附带损害。
+.PP
+这个工具不允许中止单个 SCSI 命令。
+SAM\-4 为此定义了 ABORT TASK
+和 ABORT TASK SET 任务管理功能。
+.PP
+在 SAM\-3 之前，
+有一个 TARGET RESET 任务管理功能。
+而在 SAM\-4 中出现了 I_T NEXUS RESET，
+它似乎与之密切相关：
+"I_T" 代表 Initiator\-Target（启动器\-目标）。
+.PP
+传输可能有它们自己类型的复位，
+这个工具不支持。
+例如 SAS 有链路复位，
+其中物理链路的两端
+（例如 SAS 扩展器和 SAS 磁带机之间）
+重新协商它们的连接。
+.PP
+在这个工具的 0.57 版之前，
+命令行只有短选项
+（例如 \fI\-d\fR，但没有 \fI\-\-device\fR）。
+另外，\fI\-h\fR 会调用主机复位，
+而在当前版本中 \fI\-h\fR 等同于 \fI\-\-help\fR，
+\fI\-H\fR 和 \fI\-\-host\fR 都调用主机复位。
+为了向后兼容，
+定义环境变量 SG3_UTILS_OLD_OPTS
+或 SG_RESET_OLD_OPTS。
+在这种情况下，\fI\-h\fR 将调用主机复位，
+并且输出将像以前一样详细
+（相当于现在使用 \fI\-\-verbose\fR 选项）。
+例如：
+.PP
+    SG_RESET_OLD_OPTS=1 sg_reset \-h /dev/sg1
+.br
+sg_reset: starting host reset
+.br
+sg_reset: completed host reset
+.SH "环境变量"
+自 sg3_utils 1.23 版起，
+可以给出环境变量 SG3_UTILS_OLD_OPTS
+或 SG_RESET_OLD_OPTS。
+当其中任一存在时，
+这个工具将期望注释一节中
+概述的较旧的命令行选项。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "版权"
+Copyright \(co 1999\-2022 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
