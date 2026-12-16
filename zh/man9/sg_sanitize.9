@@ -1,0 +1,342 @@
+.ll 140
+.TH SG_SANITIZE "9" "December 2020" "sg3_utils\-1.46" "sg3_utils 工具"
+.SH "名称"
+sg_sanitize \- 用 SCSI SANITIZE 命令
+清除磁盘上的全部用户数据
+.SH "概述"
+.B sg_sanitize
+[\fI\-\-ause\fR] [\fI\-\-block\fR] [\fI\-\-count=OC\fR] [\fI\-\-crypto\fR]
+[\fI\-\-dry\-run\fR] [\fI\-\-desc\fR] [\fI\-\-early\fR] [\fI\-\-fail\fR]
+[\fI\-\-help\fR] [\fI\-\-invert\fR] [\fI\-\-ipl=LEN\fR] [\fI\-\-overwrite\fR]
+[\fI\-\-pattern=PF\fR] [\fI\-\-quick\fR] [\fI\-\-test=TE\fR]
+[\fI\-\-timeout=SECS\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+[\fI\-\-wait\fR] [\fI\-\-zero\fR] [\fI\-\-znr\fR] \fIDEVICE\fR
+.SH "描述"
+本工具调用 SCSI SANITIZE 命令。
+该命令最初在 SBC\-3 修订版 27 草案中引入。
+sanitize（净化）操作的目的，
+是改变逻辑单元（例如一块磁盘）
+缓存中和介质上的信息，
+使用户数据无法恢复。
+如果用户数据无法擦除，
+或正在擦除过程中，
+sanitize 操作会阻止访问该用户数据。
+.PP
+SCSI SANITIZE 命令成功启动后，
+该磁盘上的用户数据便不再可用。
+即使磁盘断电重启，
+恢复供电后 sanitize 操作也会继续，
+直至完成。
+.PP
+本工具要求给出 \fI\-\-block\fR、
+\fI\-\-crypto\fR、\fI\-\-fail\fR
+或 \fI\-\-overwrite\fR 选项之一。
+使用 \fI\-\-block\fR、\fI\-\-crypto\fR
+或 \fI\-\-overwrite\fR 选项时，
+用户有 15 秒时间重新考虑
+是否要擦除磁盘上的全部数据，
+除非给出 \fI\-\-quick\fR 选项，
+此时 sanitize 操作立即开始。
+磁盘的 INQUIRY 响应字符串会被打印出来，
+以防给错了 \fIDEVICE\fR。
+.PP
+如果给出 \fI\-\-early\fR 选项，
+本工具会在以 IMMED 位置位的方式
+启动 SANITIZE 命令后不久退出。
+用户可以用
+"sg_requests \-\-num=9999 \-\-progress"
+监控 sanitize 操作的进度，
+它每 30 秒发送一次 REQUEST SENSE 命令。
+否则，如果给出 \fI\-\-wait\fR 选项，
+本工具会等待 SANITIZE 命令完成（或失败），
+这可能需要许多小时。
+.PP
+如果未给出 \fI\-\-wait\fR 选项，
+SANITIZE 命令以 IMMED 位置位的方式启动。
+如果 \fI\-\-early\fR 和 \fI\-\-wait\fR
+两个选项都未给出，
+本工具每 60 秒发送一次 REQUEST SENSE 命令，
+直至不再有进度指示，
+此时本工具静默退出。
+如果另外给出了 \fI\-\-verbose\fR 选项，
+退出时会有一条简短消息，
+表明 sanitize 似乎已成功。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+选项按长选项名的字母顺序排列。
+.TP
+\fB\-A\fR, \fB\-\-ause\fR
+置位 cdb 中的 AUSE 位。
+AUSE 是 "allow unrestricted sanitize exit"
+（允许无限制退出 sanitize）的缩写。
+默认动作是让 AUSE 位保持清零。
+.TP
+\fB\-B\fR, \fB\-\-block\fR
+执行"块擦除" sanitize 操作。
+.TP
+\fB\-c\fR, \fB\-\-count\fR=\fIOC\fR
+其中 \fIOC\fR 是与"覆写"
+sanitize 操作关联的"覆写次数"。
+\fIOC\fR 可取 1 到 31 之间的值，
+默认为 1。
+.TP
+\fB\-C\fR, \fB\-\-crypto\fR
+执行"加密擦除" sanitize 操作。
+注意，这种擦除通常非常快，
+因为它只是用新值覆写
+一个内部加密密钥。
+这些密钥用户无法访问，
+它们加密所有写入介质的数据，
+并解密所有从介质读出的数据。
+这样做的主要原因是让此操作快速。
+此操作不可逆。
+.TP
+\fB\-d\fR, \fB\-\-desc\fR
+设置轮询所用 REQUEST SENSE 命令中的
+DESC 字段。默认该字段置为零。
+发出 SANITIZE 命令后
+（假设 \fI\-\-early\fR 和 \fI\-\-wait\fR
+选项都未给出），
+会使用 REQUEST SENSE 轮询循环
+检查该命令的进度，
+因为它可能需要一些时间。
+.TP
+\fB\-D\fR, \fB\-\-dry\-run\fR
+此选项会解析命令行，
+做全部准备工作，
+但跳过实际的 SANITIZE 命令。
+.TP
+\fB\-e\fR, \fB\-\-early\fR
+本工具的默认动作是每 60 秒轮询磁盘，
+获取进度指示，直至 sanitize 完成。
+给出此选项时，
+一旦 IMMED 位置 1 的 SANITIZE 命令
+得到确认，本工具便"提前"退出。
+此选项与 \fI\-\-wait\fR 不能同时给出。
+.TP
+\fB\-F\fR, \fB\-\-fail\fR
+执行"退出失败模式" sanitize 操作。
+通常要求前一条 SANITIZE 命令
+已置位 AUSE 位。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-i\fR, \fB\-\-ipl\fR=\fILEN\fR
+将初始化模式长度设为 \fILEN\fR 字节。
+默认设为模式文件（\fIPF\fR）的长度，
+或在给出 \fI\-\-zero\fR 选项时设为 4。
+仅当同时给出 \fI\-\-overwrite\fR 选项时有效。
+它是从 \fIPF\fR 文件中取作初始化模式的字节数
+（如果未给出 \fI\-\-zero\fR 选项）。
+最小为 1 字节，
+最大为 \fIDEVICE\fR 的逻辑块大小
+（且不超过 65535）。
+如果 \fILEN\fR 超过 \fIPF\fR 文件大小，
+初始化模式用零填充。
+.TP
+\fB\-I\fR, \fB\-\-invert\fR
+置位覆写服务动作参数列表中的 INVERT 位。
+这只影响"覆写" sanitize 操作。
+默认为 INVERT 位清零。
+INVERT 位置位时，
+初始化模式在相邻的覆写遍之间取反。
+.TP
+\fB\-O\fR, \fB\-\-overwrite\fR
+执行"覆写" sanitize 操作。
+给出此选项时，
+必须同时给出 \fI\-\-pattern=PF\fR
+或 \fI\-\-zero\fR 选项。
+.TP
+\fB\-p\fR, \fB\-\-pattern\fR=\fIPF\fR
+其中 \fIPF\fR 是包含"覆写"
+sanitize 操作所需初始化模式的文件名。
+该文件的长度将用作初始化模式的长度，
+除非给出 \fI\-\-ipl=LEN\fR 选项。
+初始化模式的长度必须在 1 到
+\fIDEVICE\fR 的逻辑块大小之间。
+.TP
+\fB\-Q\fR, \fB\-\-quick\fR
+默认动作（即未给出此选项时）
+是给用户 15 秒时间，
+重新考虑是否对 \fIDEVICE\fR
+执行 sanitize 操作。
+给出此选项时，
+该步骤（即 15 秒警告期）被跳过。
+.TP
+\fB\-T\fR, \fB\-\-test\fR=\fITE\fR
+设置覆写服务动作参数列表中的 TEST 字段。
+这只影响"覆写" sanitize 操作。
+默认在该字段填 0。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fISECS\fR
+其中 \fISECS\fR 是 SANITIZE 命令
+超时所用的秒数。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.TP
+\fB\-w\fR, \fB\-\-wait\fR
+默认动作（即无此选项
+且无 \fI\-\-early\fR 选项时）
+是以 IMMED 位置位的方式
+启动 SANITIZE 命令，
+然后用 REQUEST SENSE 命令
+轮询进度指示，
+直至 sanitize 操作完成（或失败）。
+给出此选项时
+（且未给出 \fI\-\-early\fR 选项），
+SANITIZE 命令以 IMMED 位清零的方式启动。
+对大磁盘，这可能需要数小时。
+[加密擦除操作则可能非常快。]
+.TP
+\fB\-z\fR, \fB\-\-zero\fR
+在"覆写" sanitize 操作中，
+此选项使初始化模式为零
+（用 4 个零作为初始化模式）。
+不能与 \fI\-\-pattern=PF\fR 选项同时使用。
+如果此选项给出两次（例如 '\-zz'），
+则用 0xff 作为初始化字节。
+.TP
+\fB\-Z\fR, \fB\-\-znr\fR
+置位 cdb 中的 ZNR 位
+（zoned no reset，分区不重置）。
+在 SBC\-4 修订版 7 草案中引入。
+.SH "注释"
+SCSI SANITIZE 命令与 ATA SANITIZE 命令
+密切相关，两者都相对较新，
+ATA 命令是最先定义的。
+SCSI SANITIZE 命令的
+SCSI 到 ATA 转换（SAT）定义
+出现在 SAT\-3 修订版 4 草案中。
+.PP
+当通过 SAT 层访问 (S)ATA 磁盘时，
+OVERWRITE 的初始化模式必须为 4 字节长。
+因此，要么给出 \fI\-\-zero\fR 选项，
+要么给出一个 4 字节长的模式文件
+（用 \fI\-\-pattern=PF\fR 选项），
+或用 \fI\-\-ipl=LEN\fR 选项将其设为该长度。
+.PP
+SCSI SANITIZE 命令与
+SCSI FORMAT UNIT 命令相关。
+块擦除 sanitize 操作
+很可能与同一磁盘上的格式化
+耗时相近
+（例如 2 TB 磁盘需 9 小时）。
+格式化的主要目的是格式化结束时
+磁盘的配置
+（例如不同的逻辑块大小，
+或添加保护信息）。
+清除用户数据只是格式化的副作用。
+而 SCSI SANITIZE 命令
+以清除用户数据为主要目的。
+如果 sanitize 操作被中断
+（例如磁盘断电重启），
+上电后任何剩余的用户数据都不可用，
+且 sanitize 操作会继续。
+当格式化被中断时
+（例如磁盘断电重启），
+草案对磁盘状态几乎没有说明。
+实际上，部分原始用户数据可能残留，
+格式化可能需要重新开始。
+.PP
+查明一块磁盘（SCSI 或 ATA）
+是否支持 SANITIZE 可能颇有挑战。
+如果用户确实需要查明，
+且没有其他可用信息，
+那么尝试
+\&'sg_sanitize \-\-fail \-vvv <device>'
+并观察返回的 sense 数据，
+可能是最稳妥的办法。
+使用本工具的 \fI\-\-fail\fR 变体
+应当没有影响，
+除非它跟在一个已经失败的
+sanitize 操作之后。
+如果支持 SCSI REPORT SUPPORTED
+OPERATION CODES 命令（见 sg_opcodes），
+用它来查明是否支持 sanitize 会更好。
+.PP
+如果用 dd 命令检查某个块
+擦除前后的数据
+（即核实擦除确实生效），
+最好使用 'iflag=direct' 操作数。
+否则第一次读取可能被缓存，
+稍后读取同一 LBA 时返回缓存内容。
+显然，本工具只应用于净化这样的磁盘：
+其上已挂载的文件系统（如有）
+已在擦除前卸载！
+.SH "示例"
+这些示例使用 Linux 设备名。
+其他受支持操作系统中合适的设备名，
+见 sg3_utils(8) man 页。
+.PP
+作为预防措施，
+如果调用本工具时不带任何选项，
+除了打印用法消息外，什么也不会发生：
+.PP
+   sg_sanitize /dev/sdm
+.PP
+要做"块擦除" sanitize，
+必须给出 \fI\-\-block\fR 选项。
+用户有 15 秒时间重新考虑，
+SCSI SANITIZE 命令以 IMMED 位置位启动，
+然后本工具用 REQUEST SENSE 命令
+轮询进度指示，
+直至 sanitize 操作完成：
+.PP
+   sg_sanitize \-\-block /dev/sdm
+.PP
+要启动"块擦除" sanitize，
+并在启动后（但尚未完成时）
+从本工具返回，
+使用 \fI\-\-early\fR 选项：
+.PP
+   sg_sanitize \-\-block \-\-early /dev/sdm
+.PP
+如果不需要 15 秒重新考虑时间，
+加上 \fI\-\-quick\fR 选项：
+.PP
+   sg_sanitize \-\-block \-\-quick \-\-early /dev/sdm
+.PP
+要做"覆写" sanitize，
+可以给出模式文件：
+.PP
+   sg_sanitize \-\-overwrite \-\-pattern=rand.img /dev/sdm
+.PP
+如果该 "rand.img" 的长度为 512 字节
+（典型的逻辑块大小），
+那么要在"覆写" sanitize 操作中
+只使用前 17 字节（重复使用）：
+.PP
+   sg_sanitize \-\-overwrite \-\-pattern=rand.img \-\-ipl=17 /dev/sdm
+.PP
+要用零覆写，使用：
+   sg_sanitize \-\-overwrite \-\-zero /dev/sdm
+.SH "退出状态"
+sg_sanitize 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+除非给出 \fI\-\-wait\fR 选项，
+退出状态可能不反映格式化是否成功。
+.PP
+Unix 的惯例是"没有消息就是好消息"，
+但在 sanitize 这样的操作之后，
+这可能让人有些不安，
+尤其是它很快完成时
+（即在第一次进度轮询发出之前）。
+给出一次 \fI\-\-verbose\fR 选项，
+应能提供足够的额外输出，
+让人安心。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2011\-2020 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_requests(8), sg_format(8)
