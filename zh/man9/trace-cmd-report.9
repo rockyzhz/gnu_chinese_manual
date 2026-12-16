@@ -1,0 +1,1333 @@
+.ll 140
+.TH "TRACE\-CMD\-REPORT" "9" "01/22/2026" "libtracefs" "libtracefs 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+trace-cmd-report \- 以 ASCII 形式显示
+trace\-cmd record 创建的跟踪记录
+.SH "概述"
+.sp
+\fBtrace\-cmd report\fR [\fIOPTIONS\fR] [\fIinput\-file\fR [\fIinput\-file\fR \&...]]
+.SH "描述"
+.sp
+trace\-cmd(1) 的 report 命令将输出
+trace\-cmd record 创建的跟踪记录的
+人类可读报告\&。
+.SH "选项"
+.PP
+\fB\-i\fR \fIinput\-file\fR
+.RS 4
+默认情况下，trace\-cmd report 将读取
+\fItrace\&.dat\fR 文件\&。但
+\fB\-i\fR
+选项改为打开给定的
+\fIinput\-file\fR
+\&。注意，输入文件也可以指定为
+命令行上的最后一项\&。
+.RE
+.PP
+\fB\-e\fR
+.RS 4
+输出文件的字节序\&。trace\-cmd report
+足够智能，能够在小端机器上读取
+大端文件，反之亦然\&。
+.RE
+.PP
+\fB\-f\fR
+.RS 4
+输出已在 trace\&.dat 文件中映射的
+所有函数的列表\&。注意，此列表可能
+包含未出现在跟踪记录中的函数，
+因为它是用于将函数地址转换为
+函数名的映射列表\&。
+.RE
+.PP
+\fB\-P\fR
+.RS 4
+输出 "trace_printk()" 数据的列表\&。
+原始跟踪数据指向内核中的静态
+指针\&。此数据必须存储在
+trace\&.dat 文件中\&。
+.RE
+.PP
+\fB\-E\fR
+.RS 4
+列出文件中可能的事件（但此列表
+不一定是文件中的事件列表）\&。
+.RE
+.PP
+\fB\-\-events\fR
+.RS 4
+列出存储在 trace\&.dat 文件中的
+事件格式\&。
+.RE
+.PP
+\fB\-\-event\fR regex
+.RS 4
+打印与给定正则表达式匹配的事件\&。
+如果指定了冒号，则冒号前的字符
+将用于匹配系统，冒号后的字符
+将匹配事件\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd report \-\-event sys:read
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+上例将仅匹配系统名称包含 "sys"
+且事件名称包含 "read" 的事件\&。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd report \-\-event read
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+上例将匹配名称中包含 "read" 的
+所有事件\&。它也可能列出名称包含
+"read" 的系统的所有事件\&。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-\-check\-events\fR
+.RS 4
+解析存储在 trace\&.dat 文件中的
+事件格式字符串，并返回这些格式
+是否能被正确解析。除非指定
+\fB\-N\fR
+，否则会加载插件。
+.RE
+.PP
+\fB\-t\fR
+.RS 4
+打印完整的时间戳。数据文件中的
+时间戳通常记录到纳秒级。但默认
+显示的时间戳只到微秒级。要查看
+完整的时间戳，请添加
+\fB\-t\fR
+选项。
+.RE
+.PP
+\fB\-F\fR \fIfilter\fR
+.RS 4
+添加过滤器，限制显示哪些事件。
+在输入文件（用
+\fB\-i\fR
+指定）之后定义的过滤器只适用于
+该输入文件。在给出任何输入文件
+之前提供的过滤器被视为全局的，
+适用于所有输入文件。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+过滤器的格式为：
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+    <events> \*(Aq:\*(Aq <filter>
+    <events> = SYSTEM\*(Aq/\*(AqEVENT  | SYSTEM | EVENT | <events> \*(Aq,\*(Aq <events>
+    <filter> = EVENT_FIELD <op> <value> | <filter> \*(Aq&&\*(Aq <filter> |
+               <filter> \*(Aq||\*(Aq <filter> | \*(Aq(\*(Aq <filter> \*(Aq)\*(Aq | \*(Aq!\*(Aq <filter>
+    <op> = \*(Aq==\*(Aq | \*(Aq!=\*(Aq | \*(Aq>=\*(Aq | \*(Aq<=\*(Aq | \*(Aq>\*(Aq | \*(Aq<\*(Aq | \*(Aq&\*(Aq | \*(Aq|\*(Aq | \*(Aq^\*(Aq |
+           \*(Aq+\*(Aq | \*(Aq\-\*(Aq | \*(Aq*\*(Aq | \*(Aq/\*(Aq | \*(Aq%\*(Aq
+    <value> = NUM | STRING | EVENT_FIELD
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+SYSTEM 是要过滤的系统名称。如果
+省略 EVENT，则适用于该 SYSTEM
+下的所有事件。如果只使用一个字符
+串、不用 \*(Aq/\*(Aq 分隔 SYSTEM
+与 EVENT，则该过滤器将适用于与
+给定字符串匹配的所有系统和事件。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+忽略空白，因此 "sched:next_pid==123"
+等同于 "sched : next_pid == 123"。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+STRING 用单引号或双引号定义
+（单引号须以单引号结尾，双引号
+须以双引号结尾）。引号内的空白
+不会被忽略。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+SYSTEM 或 EVENT 的表示也可以是
+\*(Aqregcomp(3)\*(Aq 定义的正则
+表达式。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+EVENT_FIELD 是被过滤事件的字段
+名称。如果事件不含该 EVENT_FIELD，
+方程的该部分将被视为假。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+    \-F \*(Aqsched : bogus == 1 || common_pid == 2\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+"bogus == 1" 将始终求值为 FALSE，
+因为没有事件具有名为 "bogus" 的
+字段，但 "common_pid == 2" 仍会
+被求值，因为所有事件都有字段
+"common_pid"。由 PID 为 2 的进程
+追踪到的任何 "sched" 事件都将被
+显示。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+注意，EVENT_FIELD 是事件格式中
+所示的字段名（用 *\-\-events*
+显示），而不是输出中所见的名称。
+如果输出显示 "ID:foo"，但 "foo"
+所属的字段在事件格式中名为
+"name"，则过滤器中必须使用
+"name"。值也是如此。如果显示的
+值被转换为字符串符号，过滤器检查
+的是原始值，而不是显示的值。例如，
+要过滤上下文切换时处于运行状态的
+所有任务：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+    \-F \*(Aqsched/sched_switch : prev_state==0\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+虽然输出显示 \*(AqR\*(Aq，但使用
+\*(Aqprev_stat=="R"\*(Aq 将不起作用。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+注意：也可以将 \*(AqCOMM\*(Aq 指定
+为 EVENT_FIELD。这将使用记录的
+任务名（即 comm）进行比较。例如，
+要过滤掉所有 "trace\-cmd" 任务：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+    \-F \*(Aq\&.*:COMM != "trace\-cmd"\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB\-I\fR
+.RS 4
+不打印设置了 HARDIRQ 延迟标志的事件\&。
+这将过滤掉大多数来自中断上下文的事件\&。
+注意，它可能无法过滤掉处于中断上下文、
+但在内核“in interrupt”标志设置之前
+就已被调用的函数跟踪函数\&。
+.RE
+.PP
+\fB\-S\fR
+.RS 4
+不打印设置了 SOFTIRQ 延迟标志的事件\&。
+这将过滤掉大多数来自软中断上下文的事件\&。
+.RE
+.PP
+\fB\-v\fR
+.RS 4
+这会使随后的
+\fB\-F\fR
+过滤器过滤掉匹配的事件\&。
+.RE
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+    \-v \-F \*(Aqsched/sched_switch : prev_state == 0\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+将不显示任何 prev_state 为 0 的
+sched_switch 事件\&。
+去掉 *\-v* 将只打印那些事件\&。
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB\-T\fR
+.RS 4
+测试 \-F 的过滤器\&。处理完一个过滤器
+字符串后，将为每个事件显示所得的过滤器\&。
+这对于将一个过滤器用于多个事件很有用，
+因为某个字段可能并非存在于所有事件中\&。
+它还可用于确保没有拼写错误的事件字段名，
+因为拼错的字段名会被直接忽略\&。
+如果未指定
+\fB\-F\fR
+，则忽略
+\fB\-T\fR\&。
+.RE
+.PP
+\fB\-V\fR
+.RS 4
+显示详细消息（见
+\fB\-\-verbose\fR
+，但仅针对数字）
+.RE
+.PP
+\fB\-L\fR
+.RS 4
+这将不加载系统范围的插件\&。它加载
+"local only"\&。即它在 ~/\&.trace\-cmd/plugins
+目录中找到的插件\&。
+.RE
+.PP
+\fB\-N\fR
+.RS 4
+这将不加载任何插件\&。
+.RE
+.PP
+\fB\-n\fR \fIevent\-re\fR
+.RS 4
+这将使所有与该选项匹配的事件忽略
+任何已注册的处理程序（由插件注册）
+来打印事件\&。改为打印普通事件\&。
+\fIevent\-re\fR
+是由
+\fIregcomp(3)\fR
+定义的正则表达式\&。
+.RE
+.PP
+\fB\-\-profile\fR
+.RS 4
+使用
+\fB\-\-profile\fR
+选项时，"trace\-cmd report" 将先处理
+所有事件，然后输出一种格式，显示任务
+在内核中花费时间的位置，以及它们
+阻塞最严重的位置和唤醒延迟所在的位置\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+更多细节和示例见 trace\-cmd\-profile(1)\&。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-G\fR
+.RS 4
+将中断（软中断和硬中断）事件设为全局的
+（与 CPU 关联而非与任务关联）\&。
+仅对 \-\-profile 有效\&。
+.RE
+.PP
+\fB\-H\fR \fIevent\-hooks\fR
+.RS 4
+添加自定义事件匹配，以将任意两个
+事件连接在一起\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+格式见 trace\-cmd\-profile(1)\&。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-R\fR
+.RS 4
+这将以 "raw" 格式显示事件\&。即，它将
+忽略事件的打印格式，只打印每个字段的内容\&。
+.RE
+.PP
+\fB\-r\fR \fIevent\-re\fR
+.RS 4
+这将使所有与该选项匹配的事件打印
+其原始字段\&。
+\fIevent\-re\fR
+是由
+\fIregcomp(3)\fR
+定义的正则表达式\&。
+.RE
+.PP
+\fB\-l\fR
+.RS 4
+添加“延迟输出”格式。每个事件都会
+记录以下信息：中断是否被禁用、软
+中断是否被禁用、“need_resched”标志
+是否置位、抢占计数以及大内核锁。
+但默认显示不展示这些信息。此选项
+将用 6 个字符显示这些信息。当某个
+字段为零或不适用（N/A）时，显示
+\*(Aq\&.\e\*(Aq。
+.RE
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+      <idle>\-0       0d\&.h1\&. 106467\&.859747: function:             ktime_get <\-\- tick_check_idle
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+0d\&.h1\&. 表示上述信息。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+它以一个数字开头，表示事件发生的
+CPU 编号。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+第二个字符为以下之一：
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aqd\*(Aq \- 中断被禁用
+\*(Aq\&.\*(Aq \- 中断已启用
+\*(AqX\*(Aq \- 含有 trace\-cmd 尚不认识的标志
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+第三个字符是“需要重新调度”标志。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(AqN\*(Aq \- 已安排调度
+\*(Aq\&.\*(Aq \- 未安排调度
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+第四个字符表示事件触发时所处的
+上下文
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aqh\*(Aq \- 硬中断上下文
+\*(Aqs\*(Aq \- 软中断上下文
+\*(AqH\*(Aq \- 打断了软中断的硬中断上下文
+\*(Aq\&.\*(Aq \- 普通上下文
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+接下来是一个数字（应小于 10），表示
+抢占深度（调用 preempt_disable() 而
+未调用 preempt_enable() 的次数）。
+\*(Aq\&.\*(Aq 表示抢占已启用。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+在某些系统上可能存在“禁止迁移”
+（migrate disable），此时会显示一个
+数字表示它，或显示 \*(Aq\&.\*(Aq 表示
+迁移已启用。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果系统启用了 lockdep，则该数字
+表示事件触发时所持有的锁的深度。
+\*(Aq\&.\*(Aq 表示未持有任何锁。
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB\-w\fR
+.RS 4
+如果
+\fIsched_switch\fR
+和
+\fIsched_wakeup\fR
+事件均已启用，则此选项将报告任务
+首次被唤醒的时刻与它被调度运行的
+时刻之间的延迟。
+.RE
+.PP
+\fB\-q\fR
+.RS 4
+静默非关键警告。
+.RE
+.PP
+\fB\-O\fR
+.RS 4
+将选项传递给已加载的 trace\-cmd
+插件。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\-O plugin:var=value
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aqplugin:\*(Aq 和 \*(Aq=value\*(Aq 均可省略。
+对于布尔型选项，可以省略值。如果
+省略 \*(Aqplugin:\*(Aq，则所有插件中
+匹配的变量都会被设置。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+示例：  \-O fgraph:tailprint
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-\-cpu\fR <cpu list>
+.RS 4
+用于过滤事件的 CPU 列表，
+以 "," 或 ":" 分隔。
+可用 "cpuX\-cpuY" 表示法指定
+CPU 范围，cpuX 与 cpuY 之间的
+所有 CPU 都将包含在列表中。
+列表中 CPU 的顺序必须
+由小到大。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+示例： "\-\-cpu 0,3" \- 显示 CPU 0 和 3 的事件
+          "\-\-cpu 2\-4" \- 显示 CPU 2、3 和 4 的事件
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-\-cpus\fR
+.RS 4
+列出 trace 文件中有数据的
+CPU，然后退出。
+.RE
+.PP
+\fB\-\-first\-event\fR
+.RS 4
+显示所有有数据的 CPU 的
+第一个事件的时间戳。
+.RE
+.PP
+\fB\-\-last\-event\fR
+.RS 4
+显示所有有数据的 CPU 的
+最后一个事件的时间戳。
+.RE
+.PP
+\fB\-\-stat\fR
+.RS 4
+如果 trace\&.dat 文件记录了
+最终统计信息（在 record 结束时
+输出），可用
+\fB\-\-stat\fR
+选项取回它们。
+.RE
+.PP
+\fB\-\-uname\fR
+.RS 4
+如果 trace\&.dat 文件在运行期间
+记录了 uname，
+这将取回该信息。
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+如果 trace\&.dat 文件记录了
+创建它的可执行文件的版本，
+则报告该版本。
+.RE
+.PP
+\fB\-\-ts\-offset\fR offset
+.RS 4
+为之前用
+\fB\-i\fR\&.
+指定的数据文件的所有时间戳
+加上一个偏移量（为负则减去）。
+这在合并排序多个 trace\&.dat
+文件、且已知时间戳差异时
+很有用。例如，一个跟踪在
+虚拟客户机上进行，另一个
+跟踪在主机上进行。如果主机
+时间戳比客户机超前 1000 个
+单位，可如下操作：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd report \-i host\&.dat \-\-ts\-offset \-1000 \-i guest\&.dat
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+这将从所有主机事件中减去 1000 个
+时间戳单位，同时与 guest\&.dat 事件
+合并。注意，单位是跟踪中记录的
+原始单位。如果单位是纳秒，即使
+显示单位是微秒，偏移量的加（或减）
+也将以纳秒计。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-\-ts2secs\fR HZ
+.RS 4
+将当前时钟源转换为以秒为
+单位的输出（纳秒分辨率）。
+使用 x86\-tsc 之类的时钟时，
+如果已知频率，传入时钟频率
+即可将时间转换为秒。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+此选项影响它之前用 *\-i* 给出的
+任何 trace\&.dat 文件。如果此选项
+位于任何 *\-i* 选项之前，则该值
+成为所有其他 trace\&.dat 文件的
+默认转换值。如果另一个
+\-\-ts2secs 选项出现在 *\-i* trace\&.dat
+文件之后，则该选项将覆盖
+默认值。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+示例：在一台 3\&.4 GHz 机器上
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd record \-p function \-C x86\-tsc
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd report \-\-ts2ns 3400000000
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+报告将把周期时间戳转换为易读的
+秒显示。默认显示分辨率是微秒，
+除非使用 *\-t*。
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+即使使用此选项，\-\-ts\-offset 的值
+仍必须使用原始时间戳单位。
+偏移量也会被转换。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-\-ts\-diff\fR
+.RS 4
+显示事件之间的时间差。
+差值将出现在时间戳后的
+括号中。
+.RE
+.PP
+\fB\-\-ts\-check\fR
+.RS 4
+确保没有时间戳倒退，
+如果出现倒退，则打印一条
+警告消息说明此情况。
+.RE
+.PP
+\fB\-\-nodate\fR
+.RS 4
+忽略将时间戳转换为由
+\fBtrace\-cmd record\fR(3) \-\-date 选项
+设置的日期。
+.RE
+.PP
+\fB\-\-raw\-ts\fR
+.RS 4
+显示原始时间戳，
+不做任何修正。
+.RE
+.PP
+\fB\-\-align\-ts\fR
+.RS 4
+显示与第一个事件对齐的
+时间戳。
+.RE
+.PP
+\fB\-\-verbose\fR[=\fIlevel\fR]
+.RS 4
+设置日志级别。支持的日志
+级别为 "none"、"crit"、"err"、
+"warn"、"info"、"debug"、"all"，
+或其标识符 "0"、"1"、"2"、"3"、
+"4"、"5"、"6"。将日志级别
+设置为特定值，会启用该级别
+及所有之前级别的全部日志。
+如果未指定，级别默认为 "info"。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+示例：启用所有 critical、error 和 warning 日志
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd report \-\-verbose=warning
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.SH "示例"
+.sp
+使用由以下命令创建的
+trace\&.dat 文件：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+    # trace\-cmd record \-p function \-e all sleep 5
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+默认报告显示：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ # trace\-cmd report
+cpus=8
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215752: function:             mutex_unlock
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215754: function:             __mutex_unlock_slowpath
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215755: lock_release:         0xffffffff855e7448 trace_types_lock
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215757: lock_release:         0xffff892a01b54420 sb_writers
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215757: function:             preempt_count_add
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215758: preempt_disable:      caller=vfs_write+0x147 parent=vfs_write+0x147
+           sleep\-89142 [001] \&.\&.\&.2\&. 162573\&.215758: function:             rcu_read_lock_any_held
+           sleep\-89142 [001] \&.\&.\&.2\&. 162573\&.215759: function:                rcu_lockdep_current_cpu_online
+           sleep\-89142 [001] \&.\&.\&.2\&. 162573\&.215759: function:             preempt_count_sub
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215760: preempt_enable:       caller=vfs_write+0x176 parent=vfs_write+0x176
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215761: function:             __f_unlock_pos
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215761: function:             mutex_unlock
+[\&.\&.\&.]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+关于第三列的说明：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+           sleep\-89998 [002] \&.\&.\&.1\&. 223087\&.004011: lock_acquire:         0xffff892b7cf32c20 lock
+           sleep\-89998 [002] \&.\&.\&.1\&. 223087\&.004011: lock_acquire:         0xffffffff85517f00 read rcu_read_lock
+          <idle>\-0     [005] dNh2\&. 223087\&.004012: sched_wakeup:         trace\-cmd:89992 [120] CPU:005
+           sleep\-89998 [002] \&.\&.\&.1\&. 223087\&.004012: lock_acquire:         0xffffffff85517f00 read rcu_read_lock
+           sleep\-89998 [002] \&.\&.\&.1\&. 223087\&.004013: lock_release:         0xffffffff85517f00 rcu_read_lock
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+它与 Linux 内核
+/sys/kernel/tracing/trace
+文件中所示的格式相同\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# cat /sys/kernel/tracing/trace
+# tracer: nop
+#
+# entries\-in\-buffer/entries\-written: 0/0   #P:8
+#
+#                                _\-\-\-\-\-=> irqs\-off/BH\-disabled
+#                               / _\-\-\-\-=> need\-resched
+#                              | / _\-\-\-=> hardirq/softirq
+#                              || / _\-\-=> preempt\-depth
+#                              ||| / _\-=> migrate\-disable
+#                              |||| /     delay
+#           TASK\-PID     CPU#  |||||  TIMESTAMP  FUNCTION
+#              | |         |   |||||     |         |
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+与 \fB\-l\fR 选项中说明的相同\&。
+其中第一个位置是：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aq\&.\*(Aq \- 表示中断和下半部已启用
+\*(Aqd\*(Aq \- 表示中断和下半部已禁用
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+第二个位置：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(AqN\*(Aq \- 表示设置了
+      "NEED_RESCHED" 标志，内核应
+      尽快尝试调度\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+第三个位置：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aq\&.\*(Aq \- 处于正常/可调度上下文
+\*(Aqs\*(Aq \- 处于软中断上下文
+\*(Aqh\*(Aq \- 处于硬中断上下文
+\*(AqH\*(Aq \- 处于中断了软中断的硬中断上下文
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+第四个位置是抢占计数深度：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aqpass:[\&.]\*(Aq \- 抢占已启用
+\*(Aq#\*(Aq \- 禁用抢占的深度（嵌套）
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+第五列是迁移禁用计数器：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aq\&.\*(Aq \- 迁移已启用
+\*(Aq#\*(Aq \- 禁用迁移的深度（嵌套）
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+若要查看除函数跟踪外的所有内容：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ # trace\-cmd report \-v \-F \*(Aqfunction\*(Aq
+cpus=8
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215755: lock_release:         0xffffffff855e7448 trace_types_lock
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215757: lock_release:         0xffff892a01b54420 sb_writers
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215758: preempt_disable:      caller=vfs_write+0x147 parent=vfs_write+0x147
+           sleep\-89142 [001] \&.\&.\&.1\&. 162573\&.215760: preempt_enable:       caller=vfs_write+0x176 parent=vfs_write+0x176
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215762: lock_release:         0xffff892a19601ac8 &f\->f_pos_lock
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215764: sys_exit:             NR 1 = 1
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215766: sys_exit_write:       0x1
+           sleep\-89142 [001] d\&.\&.\&.\&. 162573\&.215767: irq_disable:          caller=syscall_exit_to_user_mode+0x15 parent=0x0
+           sleep\-89142 [001] d\&.\&.\&.\&. 162573\&.215768: irq_enable:           caller=syscall_exit_to_user_mode+0xed parent=0x0
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215773: lock_acquire:         0xffff892a4ad29318 read &mm\->mmap_lock
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215775: lock_release:         0xffff892a4ad29318 &mm\->mmap_lock
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.215778: lock_acquire:         0xffff892a4ad29318 read &mm\->mmap_lock
+[\&.\&.\&.]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+若只查看大于 1000 字节的
+kmalloc 调用：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ # trace\-cmd report \-F \*(Aqkmalloc: bytes_req > 1000\*(Aq
+cpus=8
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.219401: kmalloc:              (tomoyo_find_next_domain+0x84) call_site=tomoyo_find_next_domain+0x84 ptr=0xffff892a176c0000 bytes_req=4096 bytes_alloc=4096 gfp_flags=0xd40 node=\-1 accounted=false
+           sleep\-89142 [001] \&.\&.\&.\&.\&. 162573\&.219511: kmalloc:              (tomoyo_realpath_from_path+0x42) call_site=tomoyo_realpath_from_path+0x42 ptr=0xffff892a176c6000 bytes_req=4096 bytes_alloc=4096 gfp_flags=0xc40 node=\-1 accounted=false
+       trace\-cmd\-89135 [000] \&.\&.\&.\&.\&. 162573\&.244301: kmalloc:              (kvmalloc_node_noprof+0x43) call_site=kvmalloc_node_noprof+0x43 ptr=0xffff892a63f84000 bytes_req=8193 bytes_alloc=16384 gfp_flags=0x12dc0 node=\-1 accounted=false
+       trace\-cmd\-89135 [000] \&.\&.\&.\&.\&. 162573\&.244471: kmalloc:              (kvmalloc_node_noprof+0x43) call_site=kvmalloc_node_noprof+0x43 ptr=0xffff892a63f84000 bytes_req=8193 bytes_alloc=16384 gfp_flags=0x12dc0 node=\-1 accounted=false
+       trace\-cmd\-89134 [007] \&.\&.\&.\&.\&. 162573\&.267148: kmalloc:              (kvmalloc_node_noprof+0x43) call_site=kvmalloc_node_noprof+0x43 ptr=0xffff892a628d4000 bytes_req=8193 bytes_alloc=16384 gfp_flags=0x12dc0 node=\-1 accounted=false
+       trace\-cmd\-89134 [007] \&.\&.\&.\&.\&. 162573\&.267403: kmalloc:              (kvmalloc_node_noprof+0x43) call_site=kvmalloc_node_noprof+0x43 ptr=0xffff892a628d4000 bytes_req=8193 bytes_alloc=16384 gfp_flags=0x12dc0 node=\-1 accounted=false
+       trace\-cmd\-89141 [002] \&.\&.\&.\&.\&. 162573\&.290583: kmalloc:              (kvmalloc_node_noprof+0x43) call_site=kvmalloc_node_noprof+0x43 ptr=0xffff892a12d3c000 bytes_req=8193 bytes_alloc=16384 gfp_flags=0x12dc0 node=\-1 accounted=false
+       trace\-cmd\-89141 [002] \&.\&.\&.\&.\&. 162573\&.290754: kmalloc:              (kvmalloc_node_noprof+0x43) call_site=kvmalloc_node_noprof+0x43 ptr=0xffff892a12d3c000 bytes_req=8193 bytes_alloc=16384 gfp_flags=0x12dc0 node=\-1 accounted=false
+       trace\-cmd\-89139 [004] \&.\&.\&.\&.\&. 162573\&.784636: kmalloc:              (kvmalloc_node_noprof+0x43) call_site=kvmalloc_node_noprof+0x43 ptr=0xffff892a63d70000 bytes_req=8193 bytes_alloc=16384 gfp_flags=0x12dc0 node=\-1 accounted=false
+[\&.\&.\&.]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+若要查看使前一任务保持运行状态的
+唤醒和 sched 切换：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ # trace\-cmd report \-F \*(Aqsched: prev_state == 0\*(Aq \-F \*(Aqsched_waking\*(Aq
+cpus=8
+           sleep\-89142 [001] d\&.h6\&. 162573\&.215941: sched_waking:         comm=trace\-cmd pid=89135 prio=120 target_cpu=000
+          <idle>\-0     [000] dNh7\&. 162573\&.216219: sched_waking:         comm=trace\-cmd pid=89134 prio=120 target_cpu=007
+          <idle>\-0     [000] d\&.\&.2\&. 162573\&.216423: sched_switch:         swapper/0:0 [120] R ==> trace\-cmd:89135 [120]
+          <idle>\-0     [007] dNh7\&. 162573\&.216511: sched_waking:         comm=trace\-cmd pid=89141 prio=120 target_cpu=002
+          <idle>\-0     [007] d\&.\&.2\&. 162573\&.216698: sched_switch:         swapper/7:0 [120] R ==> trace\-cmd:89134 [120]
+          <idle>\-0     [002] dNh7\&. 162573\&.216776: sched_waking:         comm=trace\-cmd pid=89136 prio=120 target_cpu=001
+          <idle>\-0     [002] d\&.\&.2\&. 162573\&.216951: sched_switch:         swapper/2:0 [120] R ==> trace\-cmd:89141 [120]
+           sleep\-89142 [001] d\&.s3\&. 162573\&.231260: sched_waking:         comm=rcu_preempt pid=17 prio=120 target_cpu=002
+          <idle>\-0     [002] d\&.\&.2\&. 162573\&.231568: sched_switch:         swapper/2:0 [120] R ==> rcu_preempt:17 [120]
+           sleep\-89142 [001] d\&.s2\&. 162573\&.240425: sched_waking:         comm=rcu_preempt pid=17 prio=120 target_cpu=002
+          <idle>\-0     [002] d\&.\&.2\&. 162573\&.240719: sched_switch:         swapper/2:0 [120] R ==> rcu_preempt:17 [120]
+           sleep\-89142 [001] d\&.h7\&. 162573\&.241983: sched_waking:         comm=trace\-cmd pid=89135 prio=120 target_cpu=000
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+上面需要稍作说明\&。该过滤器指定
+"sched" 子系统，其中包括所有调度事件\&。
+任何没有格式字段 "prev_state" 的事件，
+在求值这些表达式时都会得到 FALSE，
+不会产生匹配\&。只有 sched_switch 事件
+会与之匹配\&。第二个 "\-F" 将包括
+sched_waking 事件\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+  # trace\-cmd report \-w \-F \*(Aqsched_switch, sched_wakeup\&.*\*(Aq
+[\&.\&.\&.]
+       trace\-cmd\-89141 [007] d\&.\&.2\&. 162583\&.263060: sched_switch:         trace\-cmd:89141 [120] R ==> trace\-cmd:89135 [120]
+   kworker/u36:1\-51219 [000] d\&.\&.2\&. 162583\&.266957: sched_switch:         kworker/u36:1:51219 [120] R ==> kworker/u33:2:49692 [120] Latency: 4024\&.977 usecs
+       trace\-cmd\-89135 [007] d\&.\&.2\&. 162583\&.267109: sched_switch:         trace\-cmd:89135 [120] R ==> trace\-cmd:89141 [120]
+       trace\-cmd\-89139 [001] d\&.\&.2\&. 162583\&.267147: sched_switch:         trace\-cmd:89139 [120] D ==> swapper/1:0 [120]
+   kworker/u36:2\-88857 [002] d\&.\&.2\&. 162583\&.267913: sched_switch:         kworker/u36:2:88857 [120] R ==> trace\-cmd:89136 [120]
+   kworker/u33:2\-49692 [000] d\&.\&.2\&. 162583\&.268334: sched_switch:         kworker/u33:2:49692 [120] I ==> kworker/u36:1:51219 [120]
+          <idle>\-0     [001] dNh4\&. 162583\&.268747: sched_wakeup:         sleep:89142 [120] CPU:001
+          <idle>\-0     [001] d\&.\&.2\&. 162583\&.268833: sched_switch:         swapper/1:0 [120] R ==> sleep:89142 [120] Latency: 85\&.751 usecs
+           sleep\-89142 [001] d\&.h4\&. 162583\&.269022: sched_wakeup:         trace\-cmd:89139 [120] CPU:001
+       trace\-cmd\-89141 [007] d\&.\&.2\&. 162583\&.271009: sched_switch:         trace\-cmd:89141 [120] R ==> trace\-cmd:89135 [120]
+       trace\-cmd\-89136 [002] d\&.\&.2\&. 162583\&.271020: sched_switch:         trace\-cmd:89136 [120] R ==> kworker/u36:2:88857 [120]
+   kworker/u36:2\-88857 [002] d\&.\&.2\&. 162583\&.271079: sched_switch:         kworker/u36:2:88857 [120] I ==> trace\-cmd:89136 [120]
+       trace\-cmd\-89137 [006] d\&.h2\&. 162583\&.273950: sched_wakeup:         trace\-cmd:89133 [120] CPU:006
+           sleep\-89142 [001] d\&.\&.2\&. 162583\&.274064: sched_switch:         sleep:89142 [120] Z ==> trace\-cmd:89139 [120] Latency: 5042\&.285 usecs
+       trace\-cmd\-89135 [007] d\&.\&.2\&. 162583\&.275043: sched_switch:         trace\-cmd:89135 [120] R ==> trace\-cmd:89141 [120]
+       trace\-cmd\-89137 [006] d\&.\&.2\&. 162583\&.275158: sched_switch:         trace\-cmd:89137 [120] R ==> trace\-cmd:89133 [120] Latency: 1207\&.327 usecs
+       trace\-cmd\-89136 [002] dNh3\&. 162583\&.275229: sched_wakeup:         rcu_preempt:17 [120] CPU:002
+       trace\-cmd\-89136 [002] d\&.\&.2\&. 162583\&.275294: sched_switch:         trace\-cmd:89136 [120] R ==> rcu_preempt:17 [120] Latency: 65\&.255 usecs
+     rcu_preempt\-17    [002] d\&.\&.2\&. 162583\&.275399: sched_switch:         rcu_preempt:17 [120] I ==> trace\-cmd:89136 [120]
+
+Average wakeup latency: 20082\&.580 usecs
+Maximum Latency: 1032049\&.277 usecs at timestamp: 162574\&.787022
+Minimum Latency: 29\&.023 usecs at timestamp: 162583\&.189731
+
+RT task timings:
+
+Average wakeup latency: 139\&.568 usecs
+Maximum Latency: 220\&.583 usecs at timestamp: 162577\&.347038
+Minimum Latency: 75\&.902 usecs at timestamp: 162577\&.719121
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+上面的跟踪生成任务的唤醒延迟\&。
+"sched_switch" 事件在写入事件信息后
+报告每个单独的延迟\&。在报告末尾，
+会报告平均唤醒延迟，以及最大和最小
+延迟及其发生时的时间戳\&。它对普通任务
+和实时任务都这样做\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+  # trace\-cmd report \-w \-F \*(Aqsched_switch, sched_wakeup\&.*: prio < 100 || next_prio < 100\*(Aq
+cpus=8
+          <idle>\-0     [001] dNh5\&. 162573\&.291142: sched_wakeup:         migration/1:23 [0] CPU:001
+          <idle>\-0     [001] d\&.\&.2\&. 162573\&.291237: sched_switch:         swapper/1:0 [120] R ==> migration/1:23 [0] Latency: 94\&.643 usecs
+       trace\-cmd\-89141 [002] dNh6\&. 162573\&.346785: sched_wakeup:         migration/2:28 [0] CPU:002
+       trace\-cmd\-89141 [002] d\&.\&.2\&. 162573\&.346929: sched_switch:         trace\-cmd:89141 [120] R ==> migration/2:28 [0] Latency: 143\&.971 usecs
+       trace\-cmd\-89134 [003] dNh4\&. 162573\&.410852: sched_wakeup:         migration/3:33 [0] CPU:003
+       trace\-cmd\-89134 [003] d\&.\&.2\&. 162573\&.411039: sched_switch:         trace\-cmd:89134 [120] R ==> migration/3:33 [0] Latency: 187\&.640 usecs
+          <idle>\-0     [004] dNh5\&. 162573\&.490944: sched_wakeup:         migration/4:38 [0] CPU:004
+          <idle>\-0     [004] d\&.\&.2\&. 162573\&.491098: sched_switch:         swapper/4:0 [120] R ==> migration/4:38 [0] Latency: 153\&.913 usecs
+          <idle>\-0     [005] dNh5\&. 162573\&.574955: sched_wakeup:         migration/5:43 [0] CPU:005
+          <idle>\-0     [005] d\&.\&.2\&. 162573\&.575107: sched_switch:         swapper/5:0 [120] R ==> migration/5:43 [0] Latency: 152\&.875 usecs
+          <idle>\-0     [006] dNh5\&. 162573\&.646878: sched_wakeup:         migration/6:48 [0] CPU:006
+          <idle>\-0     [006] d\&.\&.2\&. 162573\&.646992: sched_switch:         swapper/6:0 [120] R ==> migration/6:48 [0] Latency: 113\&.788 usecs
+       trace\-cmd\-89140 [002] dNh7\&. 162577\&.346818: sched_wakeup:         migration/2:28 [0] CPU:002
+       trace\-cmd\-89140 [002] d\&.\&.2\&. 162577\&.347038: sched_switch:         trace\-cmd:89140 [120] R ==> migration/2:28 [0] Latency: 220\&.583 usecs
+       trace\-cmd\-89134 [003] dNh5\&. 162577\&.410869: sched_wakeup:         migration/3:33 [0] CPU:003
+       trace\-cmd\-89141 [005] dNh6\&. 162577\&.574792: sched_wakeup:         migration/5:43 [0] CPU:005
+       trace\-cmd\-89141 [005] d\&.\&.2\&. 162577\&.574915: sched_switch:         trace\-cmd:89141 [120] R ==> migration/5:43 [0] Latency: 122\&.648 usecs
+       trace\-cmd\-89136 [007] dNh6\&. 162577\&.719045: sched_wakeup:         migration/7:53 [0] CPU:007
+       trace\-cmd\-89136 [007] d\&.\&.2\&. 162577\&.719121: sched_switch:         trace\-cmd:89136 [120] R ==> migration/7:53 [0] Latency: 75\&.902 usecs
+       trace\-cmd\-89140 [005] dNh4\&. 162581\&.574827: sched_wakeup:         migration/5:43 [0] CPU:005
+       trace\-cmd\-89140 [005] d\&.\&.2\&. 162581\&.574957: sched_switch:         trace\-cmd:89140 [120] R ==> migration/5:43 [0] Latency: 129\&.717 usecs
+   kworker/u46:1\-51211 [006] dNh4\&. 162581\&.646809: sched_wakeup:         migration/6:48 [0] CPU:006
+
+Average wakeup latency: 139\&.568 usecs
+Maximum Latency: 220\&.583 usecs at timestamp: 162577\&.347038
+Minimum Latency: 75\&.902 usecs at timestamp: 162577\&.719121
+
+RT task timings:
+
+Average wakeup latency: 139\&.568 usecs
+Maximum Latency: 220\&.583 usecs at timestamp: 162577\&.347038
+Minimum Latency: 75\&.902 usecs at timestamp: 162577\&.719121
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+上面的版本只会显示实时任务的唤醒和
+上下文切换\&。内核内部使用的 \fIprio\fR
+从 0 开始，0 为最高优先级\&。也就是说，
+\fIprio\fR 0 相当于用户空间实时优先级 99，
+优先级 98 相当于用户空间实时优先级 1\&。
+小于 100 的 prio 表示实时任务\&。注意，
+总唤醒计时与 RT 任务计时完全相同\&.
+.sp
+profile 的一个示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ # trace\-cmd record \-\-profile sleep 1
+ # trace\-cmd report \-\-profile \-\-comm sleep
+task: sleep\-21611
+  Event: sched_switch:R (1) Total: 99442 Avg: 99442 Max: 99442 Min:99442
+     <stack> 1 total:99442 min:99442 max:99442 avg=99442
+       => ftrace_raw_event_sched_switch (0xffffffff8105f812)
+       => __schedule (0xffffffff8150810a)
+       => preempt_schedule (0xffffffff8150842e)
+       => ___preempt_schedule (0xffffffff81273354)
+       => cpu_stop_queue_work (0xffffffff810b03c5)
+       => stop_one_cpu (0xffffffff810b063b)
+       => sched_exec (0xffffffff8106136d)
+       => do_execve_common\&.isra\&.27 (0xffffffff81148c89)
+       => do_execve (0xffffffff811490b0)
+       => SyS_execve (0xffffffff811492c4)
+       => return_to_handler (0xffffffff8150e3c8)
+       => stub_execve (0xffffffff8150c699)
+  Event: sched_switch:S (1) Total: 1000506680 Avg: 1000506680 Max: 1000506680 Min:1000506680
+     <stack> 1 total:1000506680 min:1000506680 max:1000506680 avg=1000506680
+       => ftrace_raw_event_sched_switch (0xffffffff8105f812)
+       => __schedule (0xffffffff8150810a)
+       => schedule (0xffffffff815084b8)
+       => do_nanosleep (0xffffffff8150b22c)
+       => hrtimer_nanosleep (0xffffffff8108d647)
+       => SyS_nanosleep (0xffffffff8108d72c)
+       => return_to_handler (0xffffffff8150e3c8)
+       => tracesys_phase2 (0xffffffff8150c304)
+  Event: sched_wakeup:21611 (1) Total: 30326 Avg: 30326 Max: 30326 Min:30326
+     <stack> 1 total:30326 min:30326 max:30326 avg=30326
+       => ftrace_raw_event_sched_wakeup_template (0xffffffff8105f653)
+       => ttwu_do_wakeup (0xffffffff810606eb)
+       => ttwu_do_activate\&.constprop\&.124 (0xffffffff810607c8)
+       => try_to_wake_up (0xffffffff8106340a)
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.sp
+trace\-cmd(1), trace\-cmd\-record(1), trace\-cmd\-start(1), trace\-cmd\-stop(1), trace\-cmd\-extract(1), trace\-cmd\-reset(1), trace\-cmd\-split(1), trace\-cmd\-list(1), trace\-cmd\-listen(1), trace\-cmd\-profile(1)
+.SH "作者"
+.sp
+由 Steven Rostedt 编写， <\m[blue]\fBrostedt@goodmis\&.org\fR\m[]\&\s-2\u[1]\d\s+2>
+.SH "资源"
+.sp
+\m[blue]\fBhttps://git\&.kernel\&.org/pub/scm/utils/trace\-cmd/trace\-cmd\&.git/\fR\m[]
+.SH "版权"
+.sp
+Copyright (C) 2010 Red Hat, Inc\&. Free use of this software is granted under the terms of the GNU Public License (GPL)\&.
+.SH "注释"
+.IP " 1." 4
+rostedt@goodmis.org
+.RS 4
+\%mailto:rostedt@goodmis.org
+.RE
