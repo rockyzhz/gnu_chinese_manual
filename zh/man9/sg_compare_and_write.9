@@ -1,0 +1,285 @@
+.ll 140
+.TH "COMPARE AND WRITE" "9" "April 2021" "sg3_utils\-1.47" "sg3_utils 工具"
+.SH "名称"
+sg_compare_and_write \- 发送 SCSI COMPARE AND WRITE 命令
+.SH "概述"
+.B sg_compare_and_write
+[\fI\-\-dpo\fR] [\fI\-\-fua\fR] [\fI\-\-fua_nv\fR] [\fI\-\-grpnum=GN\fR]
+[\fI\-\-help\fR] \fI\-\-in=IF\fR [\fI\-\-inw=WF\fR] \fI\-\-lba=LBA\fR
+[\fI\-\-num=NUM\fR] [\fI\-\-quiet\fR] [\fI\-\-timeout=TO\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] [\fI\-\-wrprotect=WP\fR]
+[\fI\-\-xferlen=LEN\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI COMPARE AND WRITE 命令。
+本工具从一个或两个文件中获取比较缓冲区和写缓冲区。
+若给出 \fI\-\-inw=WF\fR 选项，则比较缓冲区取自
+\fI\-\-in=IF\fR 指示的文件，
+写缓冲区取自 \fI\-\-inw=WF\fR 指示的文件。
+若未给出 \fI\-\-inw=WF\fR 选项，
+则拼接在一起的比较缓冲区和写缓冲区
+都取自 \fI\-\-in=IF\fR 选项指示的文件。
+.PP
+这两个缓冲区应各含 \fINUM\fR 个数据块。
+比较从 \fIDEVICE\fR 上的逻辑块地址 \fILBA\fR 开始，
+若比较失败（即所提供的比较缓冲区
+不等于 \fIDEVICE\fR 上 \fILBA\fR 处的数据），
+则 COMPARE AND WRITE 命令
+以 MISCOMPARE 检测键结束。
+此时本工具将完成并设置退出状态 14
+（恰为 MISCOMPARE 的检测键值）。
+.PP
+若比较成功，则所提供的写缓冲区
+从 \fILBA\fR 开始写入 \fIDEVICE\fR，
+共 \fINUM\fR 个块。
+.PP
+COMPARE AND WRITE 命令的
+data\-out 缓冲区实际传输的字节数，
+可能需要用户用 \fI\-\-xferlen=LEN\fR 选项给出。
+\fILEN\fR 默认值为 (2 * \fINUM\fR * 512)，
+当 \fINUM\fR 取默认值 1 时即 1024。
+若块大小不是 512，
+用户就需要使用 \fI\-\-xferlen=LEN\fR 选项。
+若给出了保护信息
+（以 \fIWP\fR 取非 0 值表示，0 为默认值），
+则当 \fINUM\fR 为 1 时 \fILEN\fR 应为 1040。
+注意，本工具不执行 SCSI READ CAPACITY 命令
+（例如用来查块大小）。
+.PP
+T10 对 SCSI COMPARE AND WRITE 命令的定义要求
+\fIDEVICE\fR 把比较和可选的写
+实现为一系列不间断的操作。
+根据 \fIDEVICE\fR 的其他一些设置，
+在比较之前可能会先执行一次校验操作。
+.PP
+当比较缓冲区与从 \fIDEVICE\fR 读出的、
+从 \fILBA\fR 开始的块之间出现不一致时，
+包含 MISCOMPARE 检测键的检测缓冲区
+会使若干消息发送到 stderr
+（包括第一个不一致字节的偏移）。
+要抑制这些消息，可使用 \fI\-\-quiet\fR 选项。
+无论是否使用 \fI\-\-quiet\fR 选项，
+退出状态都将设为 14。
+.PP
+本命令定义于 SBC\-3，其最新修订版为 36。
+SBC\-3 和其他 SCSI 文档可在
+https://www.t10.org 找到。
+.SH "选项"
+长选项的参数对短选项也是必需的。
+选项按长选项名的字母顺序排列。
+.TP
+\fB\-d\fR, \fB\-\-dpo\fR
+置位 COMPARE AND WRITE CDB 中的 DPO 位
+.TP
+\fB\-f\fR, \fB\-\-fua\fR
+置位 COMPARE AND WRITE CDB 中的 FUA 位
+.TP
+\fB\-F\fR, \fB\-\-fua_nv\fR
+置位 COMPARE AND WRITE CDB 中的 FUA_NV 位。
+该位在 SBC\-3 修订版 35d 中已被移除，
+其位置标记为“保留”。
+.TP
+\fB\-g\fR, \fB\-\-grpnum\fR=\fIGN\fR
+其中 \fIGN\fR 是要填入
+COMPARE AND WRITE CDB 中组号字段的值。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息后退出。
+.TP
+\fB\-i\fR, \fB\-\-in\fR=\fIIF\fR
+从名为 \fIIF\fR 的文件读取（二进制）数据。
+它或者是拼接的比较缓冲区和写缓冲区
+（未给出 \fI\-\-inw=WF\fR 选项时），
+或者只是比较缓冲区
+（给出了 \fI\-\-inw=WF\fR 选项时）。
+若 \fIIF\fR 为 '\-'，则读取 stdin（例如管道）。
+.TP
+\fB\-C\fR, \fB\-\-inc\fR=\fIIF\fR
+与 \fB\-\-in\fR 选项相同。
+.TP
+\fB\-D\fR, \fB\-\-inw\fR=\fIWF\fR
+从名为 \fIWF\fR 的文件读取（二进制）数据。
+它将成为写缓冲区，
+即发送给与 COMPARE AND WRITE 命令
+关联的 \fIDEVICE\fR 的
+data\-out 缓冲区的后半部分。
+注意，给出此选项时，
+\fI\-\-in=IF\fR 应存放关联的比较缓冲区。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+其中 \fILBA\fR 是 COMPARE AND WRITE 命令
+开始处的逻辑块地址。
+除非以 '0x' 为前缀或以 'h' 结尾，
+否则按十进制理解。
+.TP
+\fB\-n\fR, \fB\-\-num\fR=\fINUM\fR
+其中 \fINUM\fR 是从 \fILBA\fR 开始、
+要读出并与校验实例比较的块数。
+若匹配，则也是从 \fILBA\fR 开始
+要写入的块数 \fINUM\fR。
+\fINUM\fR 的默认值为 1。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+抑制与 MISCOMPARE 检测键关联的、
+原本会发送到 stderr 的检测缓冲区消息。
+退出状态仍设为 14，
+即表示 MISCOMPARE 的检测键值。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fITO\fR
+其中 \fITO\fR 是命令超时值，单位为秒。
+默认值为 60 秒。
+若 \fINUM\fR 很大（或为零），
+WRITE SAME 命令可能需要
+远多于 60 秒才能完成。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（调试消息）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本字符串后退出。
+.TP
+\fB\-w\fR, \fB\-\-wrprotect\fR=\fIWP\fR
+把 cdb 中的 WRPROTECT 字段设为 \fIWP\fR。
+默认值为 0，表示本工具
+不（随用户数据一起）发送保护信息。
+.TP
+\fB\-x\fR, \fB\-\-xferlen\fR=\fILEN\fR
+其中 \fILEN\fR 是 data out 缓冲区的长度，
+单位为字节。默认为 (2 * \fINUM\fR * 512) 字节。
+若 \fIDEVICE\fR 的块大小不是 512 字节，
+或 \fIWP\fR 非零
+（意味着有额外的保护信息），
+则此默认值将不正确；
+用户必须为 \fILEN\fR 提供正确的值
+.SH "注释"
+各种数值参数（例如 \fILBA\fR）
+可以带乘法后缀，也可以以十六进制给出。
+见 sg3_utils(8) man 页中的
+“NUMERIC ARGUMENTS”一节。
+.SH "示例"
+在覆盖所选（SCSI）存储设备的
+前两个块之前，先做一个小备份。
+假设逻辑块大小为 512 字节。
+把前两个块复制一份（存入 backup01.bin）：：
+.PP
+  # sg_dd if=/dev/sg1 bs=512 of=backup01.bin count=2
+  2+0 records in
+  2+0 records out
+.PP
+.B 警告：
+若 /dev/sg1 对应系统上
+一块含当前已挂载文件系统的磁盘，
+请勿继续。若可以，
+卸载该磁盘上的所有文件系统。
+若做不到，改用另一块
+没有已挂载文件系统的磁盘。
+在 Linux 中，scsi_debug 驱动
+是做实验的好选择。
+.PP
+现在把第一个块填满 0xff 字节：
+.PP
+  # sg_dd iflag=ff bs=512 of=/dev/sg1 count=1
+  1+0 records in
+  1+0 records out
+.PP
+把第二个块填满 0x0 字节：
+.PP
+  # sg_dd iflag=00 bs=512 seek=1 of=/dev/sg1 count=1
+  1+0 records in
+  1+0 records out
+.PP
+现在把这两个块复制到一个文件中：
+.PP
+  # sg_dd if=/dev/sg1 bs=512 of=ff00.bin count=2
+  2+0 records in
+  2+0 records out
+.PP
+现在可以执行一条 compare and write 命令了。
+它被告知把第一个块（即 LBA 0）
+与给定文件（即 ff00.bin）中的第一个块比较。
+若两者相等（它们应都填满 0xff 字节），
+由于比较成功，
+它会把 ff00.bin 中的第二个块
+写到 LBA 0 之上：
+.PP
+  # sg_compare_and_write \-\-in=ff00.bin \-\-lba=0 \-\-num=1 /dev/sg1
+
+.PP
+没有消息就是好消息。
+现在若再执行那条命令：
+.PP
+  # sg_compare_and_write \-\-in=ff00.bin \-\-lba=0 \-\-num=1 /dev/sg1
+  Miscompare at byte offset: 0 [0x0]
+  sg_compare_and_write failed: Miscompare
+.PP
+这是预料之中的。
+第一条 sg_compare_and_write
+最终把 0x0 字节写到了 LBA 0x0 之上。
+第二条 sg_compare_and_write 命令
+把 LBA 0x0 与 0xff 字节比较，
+立即失败（即在字节偏移 0 处）。
+现在把 ff00.bin 的前 3 个字节
+覆盖为 0x0：
+.PP
+  # sg_dd bs=1 iflag=00 of=ff00.bin count=3
+  3+0 records in
+  3+0 records out
+.PP
+注意 'bs=1' 操作数。
+dd 工具（因而 sg_dd）
+非常适合对文件做小的二进制编辑。
+现在若再执行那条 sg_compare_and_write，
+它仍会失败，但有一点小差别：
+.PP
+  # sg_compare_and_write \-\-in=ff00.bin \-\-lba=0 \-\-num=1 /dev/sg1
+  Miscompare at byte offset: 3 [0x3]
+  sg_compare_and_write failed: Miscompare
+.PP
+所以偏移 0、1、2 处的字节比较相等，
+但偏移 3 处的字节不等。
+SCSI COMPARE AND WRITE
+会在第一个比较不一致的字节处停止。
+.SH "退出状态"
+sg_compare_and_write 成功时退出状态为 0。
+若比较步骤失败，则退出状态为 14。
+其他退出状态值见 sg3_utils(8) man 页中的
+EXIT STATUS 一节。
+.PP
+本工具的早期版本在出现 MISCOMPARE 时
+把退出状态设为 98。
+.SH "作者"
+由 Shahar Salzman 编写。
+由 Douglas Gilbert 维护。
+Eric Seppanen 有所增补。
+.SH "报告缺陷"
+将缺陷报告至 shahar.salzman@kaminario.com
+或 dgilbert@interlog.com
+.SH "版权"
+Copyright \(co 2012\-2020 Kaminario Technologies LTD
+.br
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+.br
+* Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+.br
+* Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation
+and/or other materials provided with the distribution.
+.br
+* Neither the name of the <organization> nor the names of its contributors may
+be used to endorse or promote products derived from this software without
+specific prior written permission.
+.PP
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL Kaminario Technologies LTD BE LIABLE FOR ANY
+DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+.SH "相关命令"
+.B sg_xcopy, sg_receive_copy_results(sg3_utils)
