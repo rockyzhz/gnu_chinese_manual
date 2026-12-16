@@ -1,0 +1,513 @@
+.ll 140
+.TH SG_XCOPY "9" "September 2021" "sg3_utils\-1.47" "sg3_utils 工具"
+.SH "名称"
+sg_xcopy \- 使用 SCSI EXTENDED
+COPY (XCOPY) 在文件与设备之间
+复制数据
+.SH "概述"
+.B sg_xcopy
+[\fIbs=BS\fR] [\fIconv=CONV\fR] [\fIcount=COUNT\fR] [\fIibs=BS\fR]
+[\fIif=IFILE\fR] [\fIiflag=FLAGS\fR] [\fIobs=BS\fR] [\fIof=OFILE\fR]
+[\fIoflag=FLAGS\fR] [\fIseek=SEEK\fR] [\fIskip=SKIP\fR] [\fI\-\-help\fR]
+[\fI\-\-version\fR]
+.PP
+[\fIapp=\fR0|1] [\fIbpt=BPT\fR] [\fIcat=\fR0|1] [\fIdc=\fR0|1] [\fIfco=\fR0|1]
+[\fIid_usage=\fR{hold|discard|disable}] [\fIlist_id=ID\fR] [\fIprio=PRIO\fR]
+[\fItime=\fR0|1] [\fIverbose=VERB\fR] [\fI\-\-on_dst|\-\-on_src\fR]
+[\fI\-\-verbose\fR]
+.SH "描述"
+在任意文件之间复制数据。
+专用于作为支持 SCSI EXTENDED
+COPY (XCOPY) 命令的 Linux SCSI
+设备的「文件」。
+.PP
+本工具的语法和语义与
+.B dd(1)
+相似，但不支持任何「转换」。
+.PP
+上面概述中的第一组是「标准」的
+Unix
+.B dd(1)
+操作数。第二组是本工具添加的
+额外选项。两组在下面按字母
+顺序合并定义。
+.PP
+默认情况下，XCOPY 命令发送到
+\fIOFILE\fR。可用 \fI\-\-on_src\fR
+或 \fIiflag=xflag\fR 选项改为
+发送到 \fIIFILE\fR。另见
+「环境变量」一节。
+.PP
+在 SPC\-4 标准中，T10 委员会
+扩展了 XCOPY 命令，使其现在
+有两个变体：「LID1」（列表
+标识符长度为 1 字节）和
+「LID4」（列表标识符长度为
+4 字节）。本工具支持较旧的
+LID1 变体，该变体也见于
+SPC\-3 及更早版本。虽然 SPC\-4
+中的 LID1 变体与 SPC\-3 中定义
+的 XCOPY 在命令级（二进制）
+兼容，但一些命令命名已经
+改变。本工具使用较旧的
+SPC\-3 XCOPY 名称。
+.PP
+ddpt 工具支持与本工具相同的
+xcopy(LID1) 功能，选项和标志
+相同。此外 ddpt 还支持
+xcopy(LID4) 功能的一个子集，
+其名称各异，如「xcopy version
+2, lite」或 ODX。ODX 是市场
+名称，代表 Offloaded Data Xfer
+（即传输）。
+.SH "选项"
+.TP
+\fBapp\fR={0|1}
+为 1 时，复制的目标从 OFILE
+末尾开始。这假定 OFILE 是
+普通文件。默认为 0，此时
+复制的目标从 OFILE 开头开始
+（可能被 SEEK 偏移）。本选项
+不能与 \fIseek=SEEK\fR 选项
+一起使用。
+.TP
+\fBbpt\fR=\fIBPT\fR
+每次 IO 事务将使用 \fIBPT\fR
+个块（接近复制末尾时更少）。
+逻辑块大小小于 2048 字节时
+默认为 128，否则默认为 32。
+因此 bs=512 时，读和写默认
+每次各传送 64 KiB 数据
+（接近传输末尾或受内存限制
+时更少）。访问 cd/dvd 驱动器
+时，逻辑块大小通常为 2048
+字节，bpt 默认为 32，同样
+意味着 64 KiB 的传输。
+.TP
+\fBbs\fR=\fIBS\fR
+其中 \fIBS\fR
+.B 必须
+是物理设备的逻辑块大小
+（如果输入或输出文件通过 SCSI
+命令访问）。注意这与
+.B dd(1)
+不同，后者允许 \fIBS\fR 是
+整数倍。默认为设备逻辑块
+大小。
+.TP
+\fBcat\fR={0|1}
+将 SCSI EXTENDED COPY 命令段
+描述符的 CAT 位设为 0 或 1
+（默认：0）。CAT 位（与 PAD
+位一起）控制残余数据的处理。
+详见
+.B "残余数据的处理"
+一节。
+.TP
+\fBconv\fR=\fBCONV\fR
+所有 \fBCONV\fR 参数都被忽略。
+.TP
+\fBcount\fR=\fICOUNT\fR
+从 \fIIFILE\fR 向 \fIOFILE\fR
+复制 \fICOUNT\fR 个块。默认为
+SCSI 设备通过 SCSI READ
+CAPACITY 命令报告的、或块
+设备（或其分区）报告的块数
+的最小值（\fIdc=0\fR 时为
+\fIIFILE\fR，\fIdc=1\fR 时为
+\fIOFILE\fR）。普通文件不会
+被探测大小。如果给出
+\fIskip=SKIP\fR 或
+\fIseek=SEEK\fR 且计数是推导
+得出的（即未显式给出），
+则推导的计数会相应缩减，
+以免复制越出设备。如果文件
+名是块设备分区且未给出
+\fICOUNT\fR，则使用分区大小
+而非整个设备的大小。如果未
+给出 \fICOUNT\fR（或
+\fIcount=\-1\fR）且无法推导，
+则发出错误消息，不进行复制。
+.TP
+\fBdc\fR={0|1}
+将 SCSI EXTENDED COPY 命令段
+描述符的 DC 位设为 0 或 1
+（默认：0）。DC 位控制
+\fICOUNT\fR 是指源描述符
+（\fIdc=0\fR）还是目标
+描述符（\fIdc=1\fR）。
+.TP
+\fBfco\fR={0|1}
+将 SCSI EXTENDED COPY 命令段
+描述符的 FCO 位设为 0 或 1
+（默认：0）。置位 Fast Copy
+Only (FCO) 位将使复制以比
+SCSI READ 和 WRITE 命令更快
+的技术完成。如果复制无法以
+更快的方式完成，则返回感知
+键「Copy aborted」，附加感知
+为「Fast copy not possible」。
+.TP
+\fBibs\fR=\fIBS\fR
+如果给出，必须与给 'bs='
+选项的 \fIBS\fR 相同。
+.TP
+\fBid_usage\fR={hold|discard|disable}
+将 SCSI EXTENDED COPY 命令
+参数列表中名为 LIST ID USAGE
+的字段设为：参数为 'hold'
+时设为 0，参数为 'discard'
+时设为 2，参数为 'disable'
+时设为 '3'。
+.br
+如果设备有保存数据的能力
+（如「held data limit」大于零
+所示），则 \fIid_usage\fR
+默认为 'hold'，否则默认为
+\&'discard'。
+.TP
+\fBif\fR=\fIIFILE\fR
+从 \fIIFILE\fR 读取而非
+stdin。如果 \fIIFILE\fR 是
+\&'\-'，则读取 stdin。除非给出
+\fISKIP\fR，否则从 \fIIFILE\fR
+开头开始读取。
+.TP
+\fBiflag\fR=\fIFLAGS\fR
+其中 \fIFLAGS\fR 是下面列出的
+一个或多个标志的逗号分隔
+列表。这些标志与 \fIIFILE\fR
+关联，当 \fIIFILE\fR 是 stdin
+时被忽略。
+.TP
+\fBlist_id\fR=\fIID\fR
+将 SCSI EXTENDED COPY 命令
+参数列表中名为 LIST
+IDENTIFIER 的字段设为
+\fIID\fR。\fIID\fR 应为 0 到
+255（含）之间的值。\fIID\fR
+通常默认为 1，除非
+\fIid_usage=disable\fR，此时
+默认为 0。
+.TP
+\fBobs\fR=\fIBS\fR
+如果给出，必须与给 'bs='
+选项的 \fIBS\fR 相同。
+.TP
+\fBof\fR=\fIOFILE\fR
+写入 \fIOFILE\fR 而非 stdout。
+如果 \fIOFILE\fR 是 '\-'，则
+写入 stdout。如果 \fIOFILE\fR
+是 /dev/null，则不执行实际
+写入。如果 \fIOFILE\fR 是 '.'
+（句点），则与 /dev/null
+同等对待（这是简写记法）。
+如果 \fIOFILE\fR 存在，则
+_不_ 截断它；除非给出
+\&'oflag=append' 或 \fISEEK\fR，
+否则从 \fIOFILE\fR 开头开始
+覆盖。
+.TP
+\fBoflag\fR=\fIFLAGS\fR
+其中 \fIFLAGS\fR 是下面列出的
+一个或多个标志的逗号分隔
+列表。这些标志与 \fIOFILE\fR
+关联，当 \fIOFILE\fR 是
+/dev/null、'.'（句点）或
+stdout 时被忽略。
+.TP
+\fBprio\fR=\fIPRIO\fR
+将 SCSI EXTENDED COPY 命令
+参数列表中名为 PRIORITY 的
+字段设为 \fIPRIO\fR。默认值
+为 1。
+.TP
+\fBseek\fR=\fISEEK\fR
+从 \fIOFILE\fR 开头起
+\fISEEK\fR 个 bs 大小的块处
+开始写入。默认为块 0（即
+文件开头）。
+.TP
+\fBskip\fR=\fISKIP\fR
+从 \fIIFILE\fR 开头起
+\fISKIP\fR 个 bs 大小的块处
+开始读取。默认为块 0（即
+文件开头）。
+.TP
+\fBtime\fR={0|1}
+为 1 时，对传输计时并计算
+吞吐量，在完成时输出结果
+（到 stderr）。为 0（默认）
+时不进行计时。
+.TP
+\fBverbose\fR=\fIVERB\fR
+\fIVERB\fR 越大，发送到
+stderr 的调试输出越多。默认
+值为零，产生最少的调试输出。
+值为 1 时报告不重复的额外
+信息。值为 2 时报告不重复的
+SCSI 命令（即 READ 和 WRITE
+以外的命令）的 cdb 和响应。
+错误处理不视为重复。值为 3
+和 4 时输出所有 SCSI 命令
+（以及 Unix read() 和 write()
+调用），因此输出可能很多。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息并退出。
+.TP
+\fB\-\-on_dst\fR
+将 XCOPY 命令发送到输出
+文件/设备（即 \fIOFILE\fR）。
+这是默认行为，除非被
+\fI\-\-on_src\fR 或
+\fIiflag=xflag\fR 选项覆盖。
+另见下面「环境变量」一节。
+.TP
+\fB\-\-on_src\fR
+将 XCOPY 命令发送到输入
+文件/设备（即 \fIIFILE\fR）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+等价于 \fIverbose=1\fR。使用
+两次时等价于 \fIverbose=2\fR，
+以此类推。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本信息并退出。
+.SH "标志"
+以下是标志及其含义的列表：
+.TP
+append
+使 O_APPEND 标志被加入
+\fIOFILE\fR 的打开操作。对于
+普通文件，这将使数据追加到
+任何现有数据的末尾。不能与
+\fIseek=SEEK\fR 选项一起使用，
+因为它们冲突。本工具的默认
+动作是从文件开头覆盖任何
+现有数据，或者如果给出
+\fISEEK\fR，则从块 \fISEEK\fR
+开始。注意，试图向设备文件
+（例如磁盘）'append' 通常会被
+忽略，或可能导致报告错误。
+.TP
+excl
+使 O_EXCL 标志被加入
+\fIIFILE\fR 和/或 \fIOFILE\fR
+的打开操作。
+.TP
+flock
+打开关联文件（即 \fIIFILE\fR
+和/或 \fIOFILE\fR）后，尝试
+用 flock() 系统调用获取建议性
+排他锁。flock 参数为
+"FLOCK_EX | FLOCK_NB"，这将
+在锁可用时取得锁，否则产生
+「temporarily unavailable」
+错误。后一种情况下产生退出
+状态 90，且不进行复制。
+.TP
+null
+没有影响，只是占位符。
+.TP
+pad
+设置 SCSI EXTENDED COPY 命令
+段描述符的 PAD 位。PAD 位
+（与 CAT 位一起）控制残余
+数据的处理。（详见
+.B "残余数据的处理"
+一节。
+.TP
+xcopy
+没有影响；为与 ddpt 兼容而设。
+.SH "残余数据的处理"
+\fIpad\fR 和 \fIcat\fR 位控制
+残余数据的处理。由于数据可以
+用源或目标逻辑块大小来指定，
+而两者可能有不同的块大小，
+在这些情况下很可能出现残余
+数据。如果两个逻辑块大小相同，
+这些位没有影响，因为不会出现
+残余数据。
+.PP
+如果这些位都没有设置，
+EXTENDED COPY 命令将被中止，
+附加感知为 'UNEXPECTED
+INEXACT SEGMENT'。
+.PP
+如果只设置了 \fIcat\fR 位，
+残余数据将被保留并可供后续
+段描述符使用。最后一个段
+描述符的残余数据将被丢弃。
+.PP
+如果只为源描述符设置了
+\fIpad\fR 位，源或目标的任何
+残余数据都将被丢弃。
+.PP
+如果只为目标描述符设置了
+\fIpad\fR 位，任何残余源数据
+将按 \fIcat\fR 位已设置来
+处理，但任何残余目标数据将被
+填充以构成整块传输。
+.PP
+如果为源和目标都设置了
+\fIpad\fR 位，任何残余源数据
+将被丢弃，任何残余目标数据
+将被填充。
+.SH "环境变量"
+如果命令行调用没有显式（且
+无歧义地）指示 XCOPY SCSI
+命令应发送到 \fIIFILE\fR（即
+源）还是 \fIOFILE\fR（即
+目标），则检查是否存在
+XCOPY_TO_SRC 和 XCOPY_TO_DST
+环境变量。如果其中一个存在
+（但不是两者都存在），则它
+指示 SCSI XCOPY 命令将发送到
+何处。默认情况下，XCOPY 命令
+发送到 \fIOFILE\fR。
+.SH "已退役选项"
+以下是一些仍然存在的已退役
+选项：
+.TP
+append=0 | 1
+设置时等价于 'oflag=append'。
+清除时动作是覆盖现有文件
+（如果存在）；这是默认行为。
+见 'append' 标志。
+.SH "注释"
+在操作系统背后复制数据可能
+引起问题。就 Linux 而言，用户
+应查看此链接：
+  https://linux\-mm.org/Drop_Caches
+.PP
+这个命令序列可能有用：
+  sync; echo 3 > /proc/sys/vm/drop_caches
+.PP
+各种数值参数（例如 \fISKIP\fR）
+可以包含乘法后缀或以十六进制
+给出。见 sg3_utils(8) man 页
+中的「NUMERIC ARGUMENTS」一节。
+.PP
+\fICOUNT\fR、\fISKIP\fR 和
+\fISEEK\fR 参数可以取 64 位值
+（即非常大的数）。其他值限于
+能放入有符号 32 位数的值。
+.PP
+所有信息、警告和错误输出都
+发送到 stderr，这样 dd 的输出
+文件可以是 stdout 并保持不受
+污染。如果没有给出选项，则
+输出用法消息，不做其他事情。
+.PP
+如果设备支持 xcopy 操作，它应
+在其标准 INQUIRY 响应中设置
+3PC 字段（3PC 代表 Third Party
+Copy）。无论 3PC 字段的值如何，
+本工具都会尝试 xcopy 操作，
+但如果它为零（已清除），则
+预期 xcopy 操作会失败。
+.PP
+SCSI EXTENDED COPY 命令的
+状态可以用
+.B sg_copy_results(sg3_utils)
+查询
+.PP
+目前只实现了块到块的传输；
+\fIIFILE\fR 和 \fIOFILE\fR 必须
+指 SCSI 块设备。
+.PP
+不考虑分区，因此例如
+/dev/sbc2、/dev/sdc、/dev/sg2
+和 /dev/bsg/3:0:0:1 都指同一
+事物：从 LBA 0 开始的整个
+逻辑单元（即整个磁盘）。因此
+任何分区指示（例如 /dev/sdc2）
+都被忽略。用户应根据从
+\&'fdisk \-l \-u /dev/sdc' 之类
+命令获得的信息设置
+\fISKIP\fR、\fISEEK\fR 和
+\fICOUNT\fR，以考虑分区。
+.PP
+XCOPY (LID1) 能力已加入 ddpt
+工具，该工具在同名包中。ddpt
+工具将在其他操作系统上运行
+（例如 FreeBSD 和 Windows），
+而 sg_xcopy 只在 Linux 上运行。
+此外 ddpt 允许 \fIibs=\fR 和
+\fIibs=\fR 的参数不同。
+.SH "示例"
+将 2M 数据从一个设备的开头
+复制到另一个设备：
+.PP
+# sg_xcopy if=/dev/sdo of=/dev/sdp count=2048 list_id=2 dc=1
+.br
+sg_xcopy: if=/dev/sdo skip=0 of=/dev/sdp seek=0 count=1024
+.br
+Start of loop, count=1024, bpt=65535, lba_in=0, lba_out=0
+.br
+sg_xcopy: 1024 blocks, 1 command
+.PP
+检查 EXTENDED COPY 命令的
+状态：
+.PP
+# sg_copy_results \-\-status \-\-list_id=2 /dev/sdp
+.br
+Receive copy results (copy status):
+    Held data discarded: Yes
+    Copy manager status: Operation completed without errors
+    Segments processed: 1
+    Transfer count units: 0
+    Transfer count: 0
+.SH "信号"
+信号处理借鉴自 dd：SIGINT、
+SIGQUIT 和 SIGPIPE 输出剩余
+待传输块数以及记录的入+出
+计数；然后执行它们的默认
+动作。SIGUSR1 使相同信息被
+输出，但复制继续。信号引起
+的所有输出都发送到 stderr。
+.SH "退出状态"
+sg_xcopy 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.PP
+如果给出 flock 标志且其他进程
+持有建议性排他锁，则产生
+额外的退出状态 90。
+.SH "作者"
+由 Hannes Reinecke 和 Douglas
+Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com>
+报告缺陷。
+.SH "版权"
+Copyright \(co 2000\-2021 Hannes Reinecke and Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+有一个讨论 sg_dd 的网页：
+https://sg.danny.cz/sg/sg_dd.html
+.PP
+本工具的 POSIX 线程版本名为
+.B sgp_dd
+在 sg3_utils 包中。该包中的
+另一个版本名为
+.B sgm_dd
+它使用内存映射 IO 来加速
+从 sg 设备的传输。
+.PP
+lmbench 包包含
+.B lmdd
+也很有趣。关于向磁带移入和
+移出数据，见
+.B dt
+可在 https://www.scsifaq.org/RMiller_Tools/index.html 找到
+.PP
+要更改影响 SCSI 设备缓存和
+错误恢复的模式参数，见
+.B sdparm(sdparm)
+.PP
+另见
+.B dd(1), sg_copy_results(sg3_utils), ddrescue(GNU), ddpt,ddptctl(ddpt)
