@@ -1,0 +1,208 @@
+.ll 140
+.TH STAB "9" "31 October 2011" "iproute2" "系统管理命令"
+.
+.SH "名称"
+tc\-stab \- 通用包大小表操作
+.
+.SH "概述"
+.nf
+tc qdisc add ... stab
+.RS 4
+[ \fBmtu\fR BYTES ] [ \fBtsize\fR SLOTS ]
+[ \fBmpu\fR BYTES ] [ \fBoverhead\fR BYTES ]
+[ \fBlinklayer\fR { adsl | atm | ethernet } ] ...
+.RE
+.fi
+
+.SH "选项"
+BYTES 的说明请参阅 \fBtc\fR(8) 的
+\fBUNITS\fR 节。
+
+.IP \fBmtu\fR 4
+.br
+为其创建大小表的最大数据包大小，
+未显式指定时假定为 2048
+.IP \fBtsize\fR
+.br
+所需表大小，
+未显式指定时假定为 512
+.IP \fBmpu\fR
+.br
+计算中使用的最小数据包大小
+.IP \fBoverhead\fR
+.br
+计算中使用的每包大小开销
+（可以为负数）
+.IP \fBlinklayer\fR
+.br
+必需的链路层规格。
+.PP
+.
+.SH "描述"
+.
+大小表允许操纵整个调度框架所看到的
+数据包大小（当然，实际数据包大小
+保持不变）。调整后的数据包大小只计算
+一次 \- 在 qdisc 将数据包入队时。
+最初的根入队将其初始化为真实
+数据包的大小。
+
+每个 qdisc 可以使用不同的大小表，
+但调整后的大小存储在附着于接口的
+整个 qdisc 层次结构共享的区域中。
+其效果是，如果你有这样的设置，
+链中最后一个带 stab 的 qdisc
+\&"获胜"。例如，考虑 HFSC，
+其一个叶类上附着简单的 pfifo。
+如果该 pfifo qdisc 定义了 stab，
+它将覆盖 HFSC 入队期间计算的
+长度；反过来，每当 HFSC 试图
+将数据包出队时，它将在其计算中
+使用可能无效的大小。常规设置
+通常只在根 qdisc 上定义 stab，
+但进一步的覆盖为不太常规的设置
+提供了额外的灵活性。
+
+初始大小表由 \fBtc\fR 工具使用
+\fBmtu\fR 和 \fBtsize\fR 参数计算。
+该算法将每个槽的大小设置为最小的
+2 的幂值，以便整个 \fBmtu\fR
+都被大小表覆盖。\fBtsize\fR 和
+\fBmtu\fR 都不必是 2 的幂值，
+因此大小表通常会支持比 \fBmtu\fR
+所要求的更多。
+
+例如，\fBmtu\fR\~=\~1500 且
+\fBtsize\fR\~=\~128 时，将创建
+一个有 128 个槽的表，其中槽 0
+对应大小 0\-16，槽 1 对应
+17\~\-\~32，\&...，槽 127 对应
+2033\~\-\~2048。分配给每个槽的
+大小取决于 \fBlinklayer\fR 参数。
+
+对于分配给槽的大小将大于
+2^16\-1 的异常情况，stab 计算
+也是安全的（不过你会失去精度）。
+
+在数据包大小调整的内核部分，
+\fBoverhead\fR 将加到原始大小上，
+然后计算槽。如果大小会导致溢出，
+将使用多于 1 个槽来获得最终大小。
+这当然会影响精度，但它只是针对
+异常情况的防护。
+
+目前有两种创建存储在大小表中的值
+的方法 \- ethernet 和 atm (adsl)：
+
+.IP ethernet 4
+.br
+这基本上是 1\-1 映射，因此按照
+上面我们的例子（暂时不考虑
+\fBmpu\fR），槽 0 将为 8，
+槽 1 将为 16，依此类推，
+直到槽 127 为 2048。注意，
+必须指定 \fBmpu\fR\~>\~0，
+而将获得小于 \fBmpu\fR 所指定值
+的槽将改为获得 \fBmpu\fR。
+如果你不指定 \fBmpu\fR，
+大小表将根本不会创建
+（它不会有任何区别），尽管任何
+\fBoverhead\fR 值在计算期间
+都会被尊重。
+.IP "atm, adsl"
+.br
+ATM 链路层由 53 字节的信元组成，
+其中每个信元提供 48 字节的载荷。
+而且所有信元必须被完全利用，
+因此最后一个信元在必要时会填充。
+
+当计算大小表时，恰好适合最少
+信元数量的调整后大小被分配给槽。
+例如，一个 100 字节长的数据包
+需要三个 48 字节的载荷，
+因此最终大小将需要 3 个 ATM 信元
+\- 159 字节。
+
+对于 ATM 大小表，16 字节大小的槽
+完全足够。\fBmtu\fR 和 \fBtsize\fR
+的默认值创建 4 字节大小的槽。
+.PP
+.
+.SH "典型开销"
+以下值对于不同的 adsl 场景是典型的
+（基于 \fB[1]\fR 和 \fB[2]\fR）：
+
+.nf
+基于 LLC：
+.RS 4
+PPPoA \- 14 (PPP \- 2, ATM \- 12)
+PPPoE \- 40+ (PPPoE \- 8, ATM \- 18, ethernet 14, possibly FCS \- 4+padding)
+Bridged \- 32 (ATM \- 18, ethernet 14, possibly FCS \- 4+padding)
+IPoA \- 16 (ATM \- 16)
+.RE
+
+基于 VC Mux：
+.RS 4
+PPPoA \- 10 (PPP \- 2, ATM \- 8)
+PPPoE \- 32+ (PPPoE \- 8, ATM \- 10, ethernet 14, possibly FCS \- 4+padding)
+Bridged \- 24+ (ATM \- 10, ethernet 14, possibly FCS \- 4+padding)
+IPoA \- 8 (ATM \- 8)
+.RE
+.fi
+关于上述开销，有几个重要的事项：
+.
+.IP \(bu 4
+LLC 情况下的 IPoA 需要 SNAP，
+而不是 LLC\-NLPID（见 rfc2684）\-
+这就是为什么它实际上比 PPPoA
+占用更多空间。
+.IP \(bu
+在罕见情况下，FCS 可能在包含
+以太网帧的协议（Bridged 和 PPPoE）
+上被保留。在这种情况下，任何保证
+64 字节长帧大小的以太网特定填充
+也必须包括在内（见 RFC2684）。
+换句话说，它也保证你发送的任何
+数据包将至少占用 2 个 atm 信元。
+你应该相应地设置 \fBmpu\fR。
+.IP \(bu
+当查阅大小表，并且你为了另一个
+调制解调器/路由器而整形流量时，
+以太网头（不含填充）将已经加到
+初始数据包的长度上。在这种情况下，
+你应该通过从上述开销中减去 14
+来补偿。如果你直接在路由器上整形
+（例如，使用 speedtouch usb
+调制解调器）使用 ppp 守护进程，
+你使用的是没有底层 layer2 的
+原始 ip 接口，因此什么都不会添加。
+
+有关更详尽的解释，请参阅
+\fB[1]\fR 和 \fB[2]\fR。
+.
+.SH "以太网卡注意事项"
+.
+人们常常忘记，现代网卡
+（甚至台式机主板上的廉价网卡）
+和/或其驱动程序通常支持不同的
+卸载机制。在流量整形的背景下，
+\&'tso' 和 \&'gso' 可能会造成
+不良影响，因为在流量整形
+（包括 stab 计算）期间会考虑
+巨大的 TCP 段。对于慢速上行接口，
+最好使用 \fBethtool\fR 关闭
+卸载功能。
+.
+.SH "相关命令"
+.
+\fBtc\fR(8), \fBtc\-hfsc\fR(7), \fBtc\-hfsc\fR(8),
+.br
+\fB[1]\fR http://ace\-host.stuart.id.au/russell/files/tc/tc\-atm/
+.br
+\fB[2]\fR http://www.faqs.org/rfcs/rfc2684.html
+
+请将缺陷报告和补丁发送至：<netdev@vger.kernel.org>
+.
+.SH "作者"
+.
+手册页由 Michal Soltys (soltys@ziu.info) 创建
