@@ -1,0 +1,256 @@
+.ll 140
+.TH SG_WRITE_LONG "9" "January 2016" "sg3_utils\-1.42" "sg3_utils 工具"
+.SH "名称"
+sg_write_long \- 发送 SCSI WRITE LONG 命令
+.SH "概述"
+.B sg_write_long
+[\fI\-\-16\fR] [\fI\-\-cor_dis\fR] [\fI\-\-help\fR] [\fI\-\-in=IF\fR]
+[\fI\-\-lba=LBA\fR] [\fI\-\-pblock\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] [\fI\-\-wr_uncor\fR] [\fI\-\-xfer_len=BTL\fR]
+\fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI WRITE LONG
+（10 或 16 字节）命令。
+要写入 \fIDEVICE\fR 的缓冲区
+用
+.B 0xff
+字节填充，
+或从文件 \fIIF\fR 读取。
+该缓冲区包含逻辑数据
+（例如 512 字节）和 ECC 字节。
+.PP
+本工具可用于在指定的
+逻辑块地址处
+生成一个 MEDIUM ERROR。
+这对测试错误处理很有用。
+在做此类测试之前，
+可以用
+.B sg_dd
+工具把该逻辑块地址的
+原始内容复制到某个安全位置。
+测试之后，
+可以用
+.B sg_dd
+工具把原始内容
+写回该逻辑块地址。
+另一种策略是，
+在测试之前用
+.B sg_read_long
+工具读取该逻辑块地址的
+「长」内容，
+测试之后再用本工具恢复它。
+.PP
+.B 注意：
+如果注入的是可恢复错误
+（例如只改动一两个比特，
+ECC 仍能纠正数据），
+则须留意
+「读写错误恢复」模式页中的设置。
+具体来说，
+如果设置了 ARRE（针对读）
+和/或 AWRE（针对写），
+已恢复的错误会导致该 lba 被重新分配
+（旧位置被加入增长缺陷表（PLIST））。
+这不易撤销，
+还会消耗为此预留的
+（数量有限的）备用扇区。
+如有疑问，
+最安全的做法大概是清除
+ARRE 和 AWRE 位。
+这些位可以用 sdparm 工具
+检查和修改。
+例如：「sdparm \-c AWRE,ARRE /dev/sda」
+会清除这些位，
+直到磁盘断电重启为止。
+.PP
+在 SBC\-4 修订版 7 中，
+除设置 WR_UNCOR 位的情形外，
+SCSI WRITE LONG（10 和 16 字节）命令
+的所有用途都被废弃。
+SCSI READ LONG（10 和 16 字节）命令
+也在同一修订版中被废弃。
+.SH "选项"
+长选项的参数对短选项也是必需的。
+.TP
+\fB\-S\fR, \fB\-\-16\fR
+向 \fIDEVICE\fR 发送
+SCSI WRITE LONG (16) 命令。
+默认动作（不带此选项时）
+是发送 SCSI WRITE LONG (10) 命令。
+.TP
+\fB\-c\fR, \fB\-\-cor_dis\fR
+设置禁用纠正
+（即 \&'COR_DIS\&'）位。
+这会抑制各种其他机制，
+如自动块重分配、错误恢复，
+以及各种信息性异常条件的触发。
+该位在 SBC\-3 中还比较新。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-i\fR, \fB\-\-in\fR=\fIIF\fR
+从名为 \fIIF\fR 的文件读取数据
+（二进制），
+用于 SCSI WRITE LONG 命令。
+如果 \fIIF\fR 是「\-」，
+则读取 stdin。
+如果不给此选项，
+则用 0xff 字节填充。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+其中 \fILBA\fR 是要覆盖的扇区的
+逻辑块地址。
+默认为 lba 0，
+在正在使用的磁盘上
+覆盖它是很危险的。
+除非以 \&'0x\&' 为前缀
+或以 \&'h\&' 结尾，
+否则按十进制理解。
+如果 \fILBA\fR 大到
+放不进 32 位，
+则应使用 \fI\-\-16\fR 选项。
+.TP
+\fB\-p\fR, \fB\-\-pblock\fR
+设置物理块（即 \&'PBLOCK\&'）位。
+这指示 \fIDEVICE\fR
+使用所给数据
+（除非同时给了 \fI\-\-wr_uncor\fR）
+写入 \fILBA\fR 指定的物理块。
+默认动作是写入
+与所给 lba 对应的逻辑块。
+该位在 SBC\-3 中还比较新。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（调试消息）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本字符串后退出。
+.TP
+\fB\-w\fR, \fB\-\-wr_uncor\fR
+设置「写未纠正」
+（即 \&'WR_UNCOR\&'）位。
+这指示 \fIDEVICE\fR
+把所给 lba
+（或包含它的物理块，
+如果同时给了 \fI\-\-pblock\fR）
+标记为带有与之关联的
+不可恢复错误。
+注意：除命令本身
+（即 cdb）外，
+不向 \fIDEVICE\fR 传输数据。
+不带此选项时，
+默认动作是使用所提供的数据
+或 0xff 字节
+（长度为 \fI\-\-xfer_len=BTL\fR）
+写入 \fIDEVICE\fR。
+该位在 SBC\-3 中还比较新。
+.TP
+\fB\-x\fR, \fB\-\-xfer_len\fR=\fIBTL\fR
+其中 \fIBTL\fR 是字节传输长度
+（默认为 520）。
+如果所给值（或默认值）
+与设备的「长」块大小不符，
+则不会向 \fIDEVICE\fR 写入任何内容，
+而正确的 xfer_len 值
+可以从打印出
+（到 stderr）的错误响应中推断。
+.SH "注释"
+各种数值参数（例如 \fILBA\fR）
+可以带乘法后缀，
+或用十六进制给出。
+见 sg3_utils(8) man 页的
+「NUMERIC ARGUMENTS」一节。
+.PP
+10 字节的 SCSI WRITE LONG 命令
+把逻辑块地址限制为 32 位量。
+对于更大的 LBA，
+使用 \fI\-\-16\fR 选项
+发出 SCSI WRITE LONG (16) 命令。
+.SH "示例"
+本节概述如何设置一个
+数据损坏的块，
+检查错误状况，
+然后把有用的内容恢复到该扇区。
+.PP
+首先，
+如果扇区中的数据很重要，
+用 sg_read_long 工具保存它：
+.PP
+  sg_read_long \-\-lba=0x1234 \-\-out=0x1234_1.img \-x \fIBTL\fR /dev/sda
+.PP
+这个工具可能需要执行数次，
+才能确定 \fIBTL\fR 的正确值。
+接下来用本工具
+「损坏」该扇区。
+可以这样做：
+.PP
+  sg_write_long \-\-lba=0x1234 \-x \fIBTL\fR /dev/sda
+.PP
+这会写入一个扇区
+（及 ECC 数据）的 0xff 字节。
+有些磁盘可能会拒绝这样做
+（作者的磁盘中至少有一块会）。
+另一种办法是复制 0x1234_1.img 文件
+（在本例中复制为 0x1234_2.img），
+用十六进制编辑器改动一些值。
+然后写入改动后的映像：
+.PP
+  sg_write_long \-\-lba=0x1234 \-\-in=0x1234_2.img \-x \fIBTL\fR /dev/sda
+.PP
+还有一种办法是使用
+\fI\-\-wr_uncor\fR 选项，
+如果设备支持的话：
+.PP
+  sg_write_long \-\-lba=0x1234 \-\-wr_uncor /dev/sda
+.PP
+接下来我们用 sg_dd 工具
+检查扇区是否已损坏。
+例如：
+.PP
+  sg_dd if=/dev/sda blk_sgio=1 skip=0x1234 of=. bs=512 count=1 verbose=4
+.PP
+注意给出了「blk_sgio=1」选项。
+这是为了确保只读取该扇区
+（而不读其他扇区），
+并完整报告错误。
+「blk_sgio=1」选项使 sg_dd
+使用 SG_IO ioctl，
+而不是块子系统。
+.PP
+最后我们应把扇区 0x1234
+恢复到未损坏状态。
+可以写入一个全零扇区：
+.PP
+  sg_dd if=/dev/zero of=/dev/sda blk_sgio=1 seek=0x1234 bs=512 count=1
+.PP
+这会得到一个 512 字节 0x0 的
+扇区（块），
+且没有 MEDIUM ERROR，
+因为 ECC 及相关数据
+会被重新生成，
+从而格式完好。
+在这种情况下，
+\&'blk_sgio=1\&' 选项更为重要，
+因为它可以阻止块子系统
+在写之前先读
+（而读很可能会失败）。
+另一种办法是写回原始内容：
+.PP
+  sg_write_long \-\-lba=0x1234 \-\-in=0x1234_1.img \-x \fIBTL\fR /dev/sda
+.SH "退出状态"
+sg_write_long 成功时
+退出状态为 0。
+其他情况见 sg3_utils(8) man 页。
+.SH "作者"
+由 Saeed Bishara 编写。
+Douglas Gilbert 做了进一步工作。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2004\-2016 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_read_long, sg_dd (both in sg3_utils), sdparm(sdparm)
