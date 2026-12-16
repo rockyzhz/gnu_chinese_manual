@@ -1,0 +1,74 @@
+.ll 140
+.TH SG_BG_CTL "9" "May 2016" "sg3_utils\-1.43" "sg3_utils 工具"
+.ad l
+.SH "名称"
+sg_bg_ctl \- 发送 SCSI BACKGROUND CONTROL 命令
+.SH "概述"
+.B sg_bg_ctl
+[\fI\-\-ctl=CTL\fR] [\fI\-\-help\fR] [\fI\-\-time=TN\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送一条 SCSI BACKGROUND CONTROL
+命令。该命令最早见于 SBC\-4 标准草案修订版 8
+（sbc4r08.pdf）。它可用于启动和停止 \fIDEVICE\fR
+上的「高级后台操作」。只有资源精简配置设备
+（通常为固态硬盘的逻辑单元）才支持该命令。
+这些高级后台操作通常包括垃圾回收类操作，
+执行期间可能降低磁盘性能。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-c\fR, \fB\-\-ctl\fR=\fICTL\fR
+\fICTL\fR 是填入 BACKGROUND CONTROL 命令（cdb）
+的 BO_CTL 字段的值。它是两比特字段，有 4 种取值：
+0 表示不改变主机发起的高级后台操作；
+1 表示启动这些操作；2 表示停止这些操作；
+3 为保留值。默认值为 0。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-t\fR, \fB\-\-time\fR=\fITN\fR
+\fITN\fR 是高级后台操作可执行的最大时间
+（单位为 100 ms，即 1/10 秒）。当 \fICTL\fR
+参数不为 1 时，该值被忽略。默认值为 0，
+表示没有最大时间限制。只能给出 0 到 255
+（即 25.5 秒）之间的值。该值填入
+BACKGROUND CONTROL 命令的 BO_TIME 字段。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高输出的详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+据 T10 所述，对「后台控制操作」的支持由
+块设备特性 VPD 页 [0xb1] 中置位的 BOCS 位
+指示。BOCS 位的设置可用 sg_vpd 和 sdparm
+工具查看（且为只读）。后台操作控制模式页
+[0xa, 0x6] 中有一个 BO_MODE 字段，用于修改
+该操作的行为。BO_MODE 字段可用 sdparm
+工具访问，并可能修改。BO_STATUS 字段位于
+后台操作日志页 [0x15, 0x2] 中，可用 sg_logs
+工具查看。
+.PP
+描述这一领域的当前草案是 SBC\-4 修订版 10
+（sbc4r10.pdf）第 4.33 条。其中给出了后台操作
+的如下示例：「高级后台操作可包括 NAND 块
+擦除操作、介质读操作和介质写操作（例如
+垃圾回收），这些操作可能影响应用程序
+客户的普通读请求或写请求的响应时间。」
+.SH "退出状态"
+sg_bg_ctl 成功时退出状态为 0。否则见
+sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2016 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_vpd,sg_logs(sg3_utils); sdparm(sdparm)
