@@ -1,0 +1,101 @@
+.ll 140
+.TH tcpdrop 9 "2018-05-30" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcpdrop \- 跟踪内核层面的 TCP 丢包
+并显示详情。使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B tcpdrop [\-4 | \-6] [\-h]
+.SH "描述"
+本工具跟踪被内核丢弃的 TCP 包或
+报文段，并显示 IP 与 TCP 头部、
+套接字状态以及内核栈跟踪的详情。
+这对调试内核丢包率高的情况很有用，
+这类丢包会引发基于定时器的重传
+和性能问题。
+.PP
+本工具通过动态跟踪内核函数
+tcp_drop() 工作，需要较新的
+内核版本。
+.PP
+由于使用 BPF，只有 root 用户
+才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-4
+仅跟踪 IPv4 地址族。
+.TP
+\-6
+仅跟踪 IPv6 地址族。
+.TP
+\-h
+打印使用说明。
+.SH "示例"
+.TP
+跟踪内核层面的 TCP 丢包并显示详情：
+#
+.B tcpdrop
+.TP
+仅跟踪 IPv4 地址族：
+#
+.B tcpdrop \-4
+.TP
+仅跟踪 IPv6 地址族：
+#
+.B tcpdrop \-6
+.SH "字段"
+.TP
+TIME
+丢包发生的时间，格式为 HH:MM:SS\&.
+.TP
+PID
+丢包时正在 CPU 上运行的进程 ID。
+这可能与丢包无关，因为丢包可能
+发生在接收中断中，与被中断的
+PID 无关。
+.TP
+IP
+IP 地址族（4 或 6）。
+.TP
+SADDR
+源 IP 地址。
+.TP
+SPORT
+源 TCP 端口。
+.TP
+DADDR
+目的 IP 地址。
+.TP
+DPORT
+目的 TCP 端口。
+.TP
+STATE
+TCP 会话状态（"ESTABLISHED" 等）。
+.TP
+FLAGS
+TCP 标志（"SYN" 等）。
+.SH "开销"
+本工具跟踪内核 tcp_drop() 函数，
+该函数调用频率应较低，因此本工具
+的开销应可忽略不计。
+.PP
+一如既往，在生产环境使用前，
+请先针对你的工作负载类型测试
+并了解本工具的开销。
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另可查看 bcc 发行包中配套的
+_examples.txt 文件，其中包含
+本工具的示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+tcplife(8), tcpaccept(8), tcpconnect(8), tcptop(8)
