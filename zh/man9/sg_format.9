@@ -1,0 +1,1085 @@
+.ll 140
+.TH SG_FORMAT "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_format \- 格式化、用预设格式化、
+调整 SCSI 磁盘大小；格式化磁带
+.SH "概述"
+.B sg_format
+[\fI\-\-cappid\fR] [\fI\-\-cmplst=\fR{0|1}] [\fI\-\-count=COUNT\fR]
+[\fI\-\-dcrt\fR] [\fI\-\-dry\-run\fR] [\fI\-\-early\fR] [\fI\-\-ffmt=FFMT\fR]
+[\fI\-\-fmtmaxlba\fR] [\fI\-\-fmtpinfo=FPI\fR] [\fI\-\-format\fR]
+[\fI\-\-help\fR] [\fI\-\-ip\-def\fR] [\fI\-\-long\fR] [\fI\-\-mode=MP\fR]
+[\fI\-\-pfu=PFU\fR] [\fI\-\-pie=PIE\fR] [\fI\-\-pinfo\fR] [\fI\-\-poll=PT\fR]
+[\fI\-\-preset=ID\fR] [\fI\-\-quick\fR] [\fI\-\-resize\fR] [\fI\-\-rto_req\fR]
+[\fI\-\-security\fR] [\fI\-\-six\fR] [\fI\-\-size=LB_SZ\fR]
+[\fI\-\-tape=FM\fR] [\fI\-\-timeout=SECS\fR] [\fI\-\-verbose\fR]
+[\fI\-\-verify\fR] [\fI\-\-version\fR] [\fI\-\-wait\fR] \fIDEVICE\fR
+.SH "描述"
+.\" Add any additional description here
+并非所有 SCSI 直接访问设备
+都需要格式化，有些还有
+厂商特定的格式化流程。
+带旋转介质的 SCSI 磁盘
+大概是支持“标准”格式化
+操作的最大一类。它们
+通常在出厂时格式化为
+512 字节块大小，块数取
+制造商推荐的最大值。
+制造商的推荐通常会留出
+一定数量的磁道，分布在
+整个介质上，供磁盘使用
+寿命内将块重分配给
+逻辑块地址。
+.PP
+本工具发出三条 SCSI 格式化
+命令之一：FORMAT UNIT、
+FORMAT MEDIUM 或
+FORMAT WITH PRESET。
+下文描述中，未加限定说明
+的部分通常指 SCSI
+FORMAT UNIT 命令。
+FORMAT UNIT 与
+FORMAT WITH PRESET
+适用于磁盘（或类磁盘设备）。
+FORMAT MEDIUM 命令
+用于磁带。SCSI INQUIRY
+响应会给出每台 SCSI 设备的
+“外围设备类型”（PDT）。
+本工具用 PDT 检查
+\fIDEVICE\fR 与所给选项
+之间是否存在冲突（例如
+\fIDEVICE\fR 是普通磁盘时
+给出 \fI\-\-tape=FM\fR 选项）。
+如有冲突，本工具不会继续。
+.PP
+本工具可格式化现代 SCSI
+磁盘，并可能（在允许时）
+改变其块大小和块数
+（即可访问块的数量，
+也称“调整大小”）。将磁盘
+调整到小于制造商推荐块数，
+有时称为“短行程”
+（见“注释”一节）。不改变
+块大小而调整块数，可能
+不需要格式化操作。SBC\-2
+标准（见 www.t10.org）已
+废弃“format device”模式页。
+该模式页中的许多低层细节
+现由制造商自行决定。另有
+一个 Format Status 日志页，
+报告此前成功的格式化操作。
+.PP
+不带选项使用本工具时
+（即只给 \fIDEVICE\fR 参数），
+它会打印从两个来源得出的
+现有块大小和块数。这两个
+来源是 MODE SENSE 命令
+响应中的块描述符，以及
+READ CAPACITY 命令的响应。
+做此双重检查的原因是检测
+“format corrupt”状态
+（见“注释”一节）。这种用法
+不会修改磁盘。
+.PP
+带 \fI\-\-format\fR、
+\fI\-\-preset=ID\fR 或
+\fI\-\-tape=FM\fR 使用本工具时，
+它会尝试格式化给定的
+DEVICE。未给 \fI\-\-quick\fR
+选项时，会有 15 秒暂停，
+期间三次（每隔 5 秒）提示
+用户中止 sg_format。这发生在
+发出 SCSI FORMAT UNIT、
+FORMAT WITH PRESET 或
+FORMAT MEDIUM 命令之前。
+更多信息见“注释”一节。
+.PP
+保护信息（PI）是可选的，
+由一个或多个保护间隔组成，
+每个间隔是与一个逻辑块
+关联的 8 字节。PI 启用时，
+每个逻辑块将有 1、2、4、8 等
+（即 2 的幂）个保护间隔，
+与其所指的用户数据交错
+（并跟随其后）。共定义四种
+保护类型，其中保护类型 0
+表示没有保护间隔。更多
+信息见下文“保护信息”一节。
+.PP
+给出 \fI\-\-tape=FM\fR 选项时，
+向 \fIDEVICE\fR 发送 SCSI
+FORMAT MEDIUM 命令。
+FORMAT MEDIUM 定义于
+T10 的 SSC 文档中，
+用于准备卷以供使用。这可能
+包括对介质分区。更多信息
+见下文“磁带”一节。
+.PP
+FORMAT WITH PRESET 是
+在 SBC\-4 草案修订版 18 中
+加入的。由 PRESET
+IDENTIFIER 字段
+（\fI\-\-id=FWPID\fR）选定的
+预设模式被写入磁盘。可用
+Format 预设标识符及其
+关联数据的列表，见 FORMAT
+PRESETS VPD 页（0xb8）。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+选项按长选项名
+的字母顺序排列。
+.TP
+\fB\-a\fR, \fB\-\-cappid\fR
+此选项设置 MODE SELECT
+命令参数列表中 MODE SELECT
+头部的 CAPPID 位。改变
+\fICOUNT\fR（即逻辑块数）时
+需要 MODE SELECT 命令。
+该命令须在执行 FORMAT
+UNIT 命令之前成功完成。
+CAPPID 位（在 SBC\-5
+修订版 4 中引入）与
+Capacity/Product identification
+mapping VPD 页（0xba）
+密切相关。如该 VPD 页不存在，
+则不设置 CAPPID 位，
+除非此选项给出两次。
+如不支持 CAPPID 位，
+应报告 sense key 为
+illegal request，additional
+sense 为“invalid field in
+parameter list”。
+.br
+如成功，此选项可能导致
+标准 INQUIRY 响应的
+Product identification 字段
+被改变。若如此，会设置
+Unit attention 条件，
+additional sense 为
+“Inquiry data has changed”。
+.TP
+\fB\-C\fR, \fB\-\-cmplst\fR={0|1}
+将 FORMAT UNIT cdb 中的
+CMPLST（“complete list”）位
+设为 0 或 1。值为 0 时，
+考虑现有的 GLIST
+（grown list）。值为 1 时，
+忽略现有的 GLIST。CMPLST
+默认为 1，除非
+\fI\-\-ffmt=FFMT\fR 选项的值
+非零，此时 CMPLST 默认为 0。
+见下文“列表”一节。
+在大多数情况下，
+此位应保持默认值。
+.TP
+\fB\-c\fR, \fB\-\-count\fR=\fICOUNT\fR
+其中 \fICOUNT\fR 是要格式化的
+块数，或介质要调整到的大小。
+可与 \fI\-\-format\fR 或
+\fI\-\-resize\fR 一起使用。
+与 \fI\-\-format\fR 一起使用时，
+此选项可以不给，此时
+假定其为零。
+.br
+与 \fI\-\-format\fR 一起使用时，
+\fICOUNT\fR 的解释如下：
+  (\fICOUNT\fR > 0)：仅格式化
+前 \fICOUNT\fR 个块，格式化后
+READ CAPACITY 将报告
+\fICOUNT\fR 个块
+  (\fICOUNT\fR = 0) 且块大小
+不变：使用现有块数
+  (\fICOUNT\fR = 0) 且块大小
+改变：新块大小下推荐的
+最大块数
+  (\fICOUNT\fR = \-1)：使用推荐的
+最大块数
+  (\fICOUNT\fR < \-1)：非法
+与 \fI\-\-resize\fR 一起使用时，
+必须给出此选项，\fICOUNT\fR
+的解释如下：
+  (\fICOUNT\fR > 0)：调整大小后
+READ CAPACITY 将报告
+\fICOUNT\fR 个块
+  (\fICOUNT\fR = 0)：调整大小后
+READ CAPACITY 将报告 0 个块
+  (\fICOUNT\fR = \-1)：调整大小后
+READ CAPACITY 将报告其
+最大块数
+  (\fICOUNT\fR < \-1)：非法
+.br
+两种情况下，如给定的
+\fICOUNT\fR 超过（该块大小下）
+最大块数，磁盘会报告错误。
+见下文“注释”一节。
+.TP
+\fB\-D\fR, \fB\-\-dcrt\fR
+此选项设置 FORMAT UNIT
+命令参数列表头部的 DCRT 位。
+它将“disable certification”
+（禁用认证）。认证在格式化
+过程中验证块是否可用。
+使用此选项可加快格式化，
+但如可用，\fI\-\-ffmt=FFMT\fR
+大概会更好。本工具的默认
+动作（即未给此选项时）是
+清除 DCRT 位，从而请求
+“media certification”（介质认证）
+（另外，除非其他选项需要，
+FOV 位将被清除）。设置
+DCRT 位时，也必须设置
+FOV 位，故 sg_format 会这样做。
+.br
+如给出此选项两次，则通过
+清除 DCRT 位并设置 FOV 位
+来启用认证。这两个位都位于
+与 FORMAT UNIT cdb 关联的
+参数列表中。
+.TP
+\fB\-d\fR, \fB\-\-dry\-run\fR
+此选项会解析命令行、完成
+全部准备工作，但跳过实际的
+FORMAT UNIT、FORMAT
+WITH PRESET 或 FORMAT
+MEDIUM 命令。另外，如选项
+本会改变逻辑块大小，
+则给出 dry run 选项时，
+本应执行此事的 MODE
+SELECT 命令也会被跳过。
+.TP
+\fB\-e\fR, \fB\-\-early\fR
+格式化操作期间，本工具的
+默认动作是每 60 秒轮询磁盘
+一次（如 \fIFFMT\fR 非零则
+每 10 秒一次），以确定
+格式化操作的进度，直至完成。
+给出此选项时，本工具将
+“提前”退出，即格式化操作
+一开始便退出。然后用户可用
+其他工具（如 sg_turs(8) 或
+sg_requests(8)）监控正在进行
+的格式化操作的进度。
+此选项与 \fI\-\-wait\fR 互斥。
+.TP
+\fB\-t\fR, \fB\-\-ffmt\fR=\fIFFMT\fR
+\fIFFMT\fR（fast format，
+快速格式化）被置于 FORMAT
+UNIT cdb 中同名字段。该字段
+在 SBC\-4 修订版 10 中引入。
+默认值为 0，表示以往的动作，
+通常是覆写 \fIDEVICE\fR 上的
+所有块。那可能耗时很长
+（例如 10 TB 以上的硬盘
+可能需要数天）。设置
+\fIFFMT\fR 后，该时间可能
+缩短到几分钟或更少。
+因此如可用，值得一试。
+.br
+\fIFFMT\fR 的值 1 和 2 表示
+快速格式化，3 目前保留。
+这两个值包含如下描述：
+“The device server initializes
+the medium ... without
+overwriting the medium
+(i.e. resources for managing
+medium access are initialized
+and the medium is not
+written)”。1 与 2 的区别
+涉及快速格式化后，对未写入
+数据的 LBA 的读操作。
+\fIFFMT\fR 为 1 时，读操作应
+返回“unspecified logical
+block data”并无错误完成。
+\fIFFMT\fR 为 2 时，读操作
+可能产生 check condition
+状态，sense key 设为
+hardware error、medium error
+或 command aborted。更多
+细节见 SBC\-4 草案修订版 16
+第 4.34 节。
+.TP
+\fB\-b\fR, \fB\-\-fmtmaxlba\fR
+此选项仅在与
+\fI\-\-preset=ID\fR 选项一起
+给出时才有效。若如此，
+它设置 FORMAT WITH
+PRESET 命令中的
+FMTMAXLBA 字段。
+.TP
+\fB\-f\fR, \fB\-\-fmtpinfo\fR=\fIFPI\fR
+将 FORMAT UNIT cdb 中的
+FMTPINFO 字段设为 0 到 3
+之间的值。默认值为 0。
+SBC\-3 修订版 16 起的
+FMTPINFO 字段是 2 位字段
+（cdb 字节 1 的第 7 和 6 位）。
+在此修订版之前，它是
+单一位字段（cdb 字节 1 的
+第 7 位），并有一个名为
+RTO_REQ 的配套位（cdb
+字节 1 的第 6 位）。已弃用的
+选项“\-\-pinfo”和“\-\-rto\-req”
+代表旧用法。应改用此选项
+代替它们。更多信息见下文
+“保护信息”一节。
+.TP
+\fB\-F\fR, \fB\-\-format\fR
+发出三条 SCSI“format”命令
+之一。在没有
+\fI\-\-preset=ID\fR 和
+\fI\-\-tape=FM\fR 选项时，
+SCSI FORMAT UNIT
+命令被发出。
+.B 这些命令将销毁介质上保存的全部数据。
+此选项是更改磁盘块大小所必需的。
+在没有 \fI\-\-quick\fR 选项时，
+用户将有 15 秒倒计时
+来考虑这样做是否明智，
+在此期间可用 control\-C
+（以及其他 Unix 命令）
+在造成任何损害之前杀死此进程。
+.br
+当使用三次（或更多次）时，
+将绕过先行的 MODE SENSE 和
+SELECT 命令，只留下最初的
+INQUIRY 和 FORMAT UNIT 命令。
+这是为紧急情况准备的
+（例如当 MODE SENSE/SELECT
+命令无法工作时），且无法
+更改逻辑块大小。
+.br
+主机托管的分区设备
+（例如许多分区磁盘）与其他磁盘
+相比具有不同的 PDT，
+但仍可像“普通”磁盘一样格式化。
+.br
+实现细节见“注释”节，
+典型用法见“示例”节。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-I\fR, \fB\-\-ip\-def\fR
+设置默认初始化模式。
+某些磁盘（SSD）用它来标记
+格式化应完全置备
+（即为每个逻辑块关联
+一个物理块）。同样的磁盘
+（SSD）若不给出此选项，
+则可能进行精简置备。
+若给出此选项，则不能给出
+\fI\-\-security\fR 选项。
+此选项也接受 \fI\-\-ip_def\fR。
+.TP
+\fB\-l\fR, \fB\-\-long\fR
+本工具的默认动作是假设
+32 位逻辑块地址。
+以 512 字节块大小计，
+这允许单个磁盘超过 2
+太字节（将近 2 ** 41 字节）。
+此选项选择允许 64 位
+逻辑块地址的命令和参数。
+具体而言，此选项在
+MODE SENSE (10) 命令中
+设置 "longlba" 标志，并使用
+READ CAPACITY (16) 而非
+READ CAPACITY (10)。
+若未给出此选项，而
+READ CAPACITY (10) 或
+MODE SELECT 检测到某磁盘
+需要超过 32 位来表示其
+逻辑块，则会在内部设置它。
+此选项不会设置 FORMAT UNIT
+命令中的 LONGLIST 位。
+LONGLIST 位会根据其他参数
+按需设置（例如当
+\&'\-\-pie=PIE' 大于零时）。
+.TP
+\fB\-M\fR, \fB\-\-mode\fR=\fIMP\fR
+\fIMP\fR 是模式页编号
+（0 到 62，含两端），
+将用于读取并可能更改
+设备逻辑块大小。默认值为 1，
+即读写错误恢复模式页。
+.br
+所选（或默认）模式页最好
+是可保存的（即接受更改
+逻辑块大小时所用 MODE SELECT
+命令中设置的 SP 位）。
+本工具的较新版本若 SP=1 变体
+以 ILLEGAL REQUEST 的
+检测键失败，将重试 MODE SELECT。
+该重试将使用相同的
+MODE SELECT 命令，但 SP=0。
+.TP
+\fB\-P\fR, \fB\-\-pfu\fR=\fIPFU\fR
+将与 FORMAT UNIT 命令关联的
+参数块中的“保护字段用法”字段
+设置为 \fIPFU\fR。默认值为 0，
+目前唯一另一个已定义的值是 1。
+更多信息见下文“保护信息”节。
+.TP
+\fB\-q\fR, \fB\-\-pie\fR=\fIPIE\fR
+将与 FORMAT UNIT 命令关联的
+参数块中的“保护间隔指数”字段
+设置为 \fIPIE\fR。默认值为 0。
+\fIPIE\fR 仅在保护类型 2 和 3 时
+才可为非零。
+512 字节块时 0 是典型值；
+4096 字节块时值 3 可能合适
+（即 8 个保护间隔与 4096
+字节用户数据交错）。设备可能
+不支持任何非零值。此字段
+首次出现在 SBC\-3 修订版 18 中。
+.TP
+\fB\-p\fR, \fB\-\-pinfo\fR
+此选项已弃用，请改用
+\fI\-\-fmtpinfo=FPI\fR 选项。
+若使用它，则它设置
+FORMAT UNIT cdb 字节 1 的第 7 位，
+这等同于设置 \fI\-\-fmtpinfo=2\fR。
+[因此若使用 \fI\-\-pinfo\fR
+（且未给出 \fI\-\-fmtpinfo=FPI\fR
+和 \fI\-\-pfu=PFU\fR，
+或其参数为 0），
+则选择保护类型 1。]
+.TP
+\fB\-x\fR, \fB\-\-poll\fR=\fIPT\fR
+其中 \fIPT\fR 是所用轮询的类型。
+若 \fIPT\fR 为 0，则使用
+TEST UNIT READY 命令，
+否则使用 REQUEST SENSE 命令。
+目前默认值为 0，但不久将
+改为 1。见下文“注释”节。
+.TP
+\fB\-E\fR, \fB\-\-preset\fR=\fIID\fR
+此选项指示本工具发出
+SCSI FORMAT WITH PRESET 命令。
+该 cdb 中的 PRESET IDENTIFIER
+字段设置为 \fIID\fR。
+该 cdb 中的 IMMED 字段也会
+被设置，除非同时给出
+\fI\-\-wait\fR 选项，此时它被清零。
+.TP
+\fB\-Q\fR, \fB\-\-quick\fR
+默认动作（即未给出该选项时）
+是给用户 15 秒来重新考虑
+是否对 \fIDEVICE\fR 执行格式化操作。
+给出此选项时，该步骤
+（即 15 秒警告期）将被跳过。
+.TP
+\fB\-r\fR, \fB\-\-resize\fR
+磁盘不必格式化，也可以调整大小。
+这意味着更改 READ CAPACITY
+命令报告的设备块数。
+此选项应与 \fI\-\-count=COUNT\fR
+选项一起使用。使用此选项时，
+介质上所有逻辑块的内容
+保持不变。这意味着任何
+调整大小操作都可以逆转。
+此选项不能与 \fI\-\-format\fR
+一起使用，也不能与参数不同于
+现有块大小的 \fI\-\-size=LB_SZ\fR
+一起使用。
+.TP
+\fB\-R\fR, \fB\-\-rto_req\fR
+此选项已弃用，请改用
+\fI\-\-fmtpinfo=FPI\fR 选项。
+若使用它，则它设置
+FORMAT UNIT cdb 字节 1 的第 6 位。
+.TP
+\fB\-S\fR, \fB\-\-security\fR
+设置 FORMAT UNIT 命令参数列表中
+初始化模式描述符内的
+“安全初始化”(SI) 位。
+根据 SBC\-3，默认初始化模式
+“应使用安全擦除写入技术写入”。
+见“注释”节中关于 SCSI
+SANITIZE 命令的内容。
+若给出此选项，则不能给出
+\fI\-\-ip_def\fR 选项。
+.TP
+\fB\-6\fR, \fB\-\-six\fR
+使用 MODE SENSE 和 MODE SELECT
+的 6 字节变体。默认动作是
+使用 10 字节变体。某些 MO 驱动器
+在格式化时需要设置此选项。
+.TP
+\fB\-s\fR, \fB\-\-size\fR=\fILB_SZ\fR
+其中 \fILB_SZ\fR 是要将设备
+格式化为的逻辑块大小
+（即每个块中的用户字节数）。
+默认值是 MODE SENSE 命令的
+块描述符当前报告的值。
+若此选项给出的块大小不同于
+当前值，则在 FORMAT UNIT
+命令启动之前，使用
+MODE SELECT 命令来更改它
+（按 SBC 标准的建议）。
+某些 SCSI 磁盘默认有 512 字节
+逻辑块，并允许 4096 字节的
+备选逻辑块大小。若给出的大小
+磁盘不可接受，最可能在检测数据中
+出现 "Invalid field in parameter list"
+消息（需要使用 '\-v' 来解码
+检测数据）。
+.br
+注意，为添加或移除保护信息而
+格式化磁盘，不被视为其
+逻辑块大小的更改，因此
+不应使用此选项。
+.TP
+\fB\-T\fR, \fB\-\-tape\fR=\fIFM\fR
+将向 \fIDEVICE\fR 发送
+FORMAT MEDIUM 命令，
+其 FORMAT 字段设置为 \fIFM\fR。
+此选项用于准备磁带驱动器中的
+磁带（即“介质”）以供使用。
+\fIFM\fR 的值包括 0，
+表示执行“默认”格式化；
+1 表示对卷分区；
+2 表示先默认格式化再分区。
+.TP
+\fB\-m\fR, \fB\-\-timeout\fR=\fISECS\fR
+其中 \fISECS\fR 是 FORMAT UNIT、
+FORMAT WITH PRESET 或
+FORMAT MEDIUM 命令的超时，
+以秒为单位。\fISECS\fR 仅在
+超过内部超时时才会被使用，
+内部超时在 IMMED 位被设置时
+为 20 秒，在 IMMED 位未被设置时
+为 72000 秒（20 小时）或更高。
+若磁盘大小超过 4 TB，
+则超时值增至 144000 秒
+（40 小时）。若大于 8 TB，
+则超时值增至 288000 秒
+（80 小时）。若超过超时，
+操作系统通常会中止该命令。
+中止命令可能升级为 LUN 复位
+（或更糟）。超时也可能使磁盘
+或磁带格式化操作未完成。
+而那可能导致磁盘或磁带处于
+“格式化损坏”状态，需要再次
+格式化来补救。因此出于种种原因，
+最好避免命令超时。
+另一种长选项形式是 \fI\-\-tmo=SECS\fR。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+"\-vvv" 给出多得多的调试输出。
+.TP
+\fB\-y\fR, \fB\-\-verify\fR
+设置 FORMAT MEDIUM cdb 中的
+VERIFY 位。默认 VERIFY 位清零。
+此选项仅适用于磁带。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.TP
+\fB\-w\fR, \fB\-\-wait\fR
+默认格式化动作是在
+FORMAT UNIT 命令的（短）参数头中
+设置 "IMMED" 位。若给出此选项
+（即 \fI\-\-wait\fR），则不设置
+"IMMED" 位。若给出 \fI\-\-wait\fR，
+则 FORMAT UNIT、
+FORMAT WITH PRESET 或
+FORMAT MEDIUM 命令会等到
+格式化操作完成才返回其响应。
+在大型磁盘上这可能需要许多小时。
+见 \fI\-\-timeout=SECS\fR 选项。
+.br
+或者，此选项与 \fI\-\-ffmt=FFMT\fR
+（且 \fIFFMT\fR 大于 0）
+一起使用时可能有用，因为
+快速格式化可能只需几秒钟。
+.SH "列表"
+SBC\-3 草案（修订版 20）在
+第 4.10 节“介质缺陷”中定义了
+PLIST、CLIST、DLIST 和 GLIST。
+简言之，PLIST 是制造商检测到
+缺陷的“主”列表，CLIST
+（“认证”列表）包含格式化操作
+期间检测到的缺陷，DLIST 是
+可提供给格式化操作的缺陷列表。
+GLIST 是增长列表，它在格式化
+过程中以 CLIST+DLIST 开始，
+之后可因自动重新分配
+（见读写错误恢复模式页中的
+ARRE 和 AWRE 位
+（见 sdparm(8)））以及使用
+SCSI REASSIGN BLOCKS 命令
+（见 sg_reassign(8)）而“增长”。
+.PP
+到 SBC\-3 标准时
+（继草案修订版 36 之后），
+CLIST 和 DLIST 已被移除，
+只留下 PLIST 和 GLIST。
+SBC\-4 草案中仅见 PLIST 和 GLIST。
+.PP
+CMPLST 位（由 \fI\-\-cmplst=\fR0|1
+选项控制）决定在调用格式化
+操作时，是否考虑现有的 GLIST。
+sg_format 工具将 FOV 位设为零，
+这使 DPRY=0，因此考虑 PLIST；
+并使 DCRT=0，因此 CLIST
+在格式化过程中生成并被使用。
+.PP
+sg_format 工具不允许用户提供
+缺陷列表（即 DLIST）。
+.SH "保护信息"
+保护信息（PI）是与逻辑块一同
+保存的附加信息，以便应用程序
+和/或主机总线适配器能够检查
+这些逻辑块的正确性。PI 放置在
+交织于每个逻辑块中的一个或多个
+保护间隔中。每个保护间隔跟随
+其所指的用户数据。一个保护间隔
+包含 8 字节，由 2 字节的
+“逻辑块保护”（CRC）、2 字节的
+“逻辑块应用程序保护”和 4 字节的
+“逻辑块引用标签”组成。逻辑块大小
+为 512 字节的设备通常附加一个
+保护间隔，使其逻辑块数据长度为
+520 字节。逻辑块大小为 4096 字节
+的设备往往在逻辑块数据中分布
+8 个保护间隔，总大小为 4160
+字节。请注意，在所有其他用途中，
+逻辑块大小仍分别视为 512 和
+4096 字节。
+.PP
+SBC\-3 标准在 SBC\-2 标准引入的
+PI 基础上增加了若干“保护类型”。
+SBC\-3 定义了 4 种保护类型
+（类型 0 至 3），其中保护类型 0
+表示不维护 PI。虽然设备可能支持
+一种或多种保护类型，但它只能以
+4 种类型中的 1 种进行格式化。
+要更改设备的保护类型，必须重新
+格式化。更多信息请参见 SBC\-4
+草案修订版 16 第 4.21 节中的
+保护信息。
+.PP
+支持 PI 信息的设备（即支持保护
+类型 1、2 和 3 中的一种或多种）
+会在其标准 INQUIRY 响应中设置
+“PROTECT”位。它还会在 EXTENDED
+INQUIRY VPD 页面响应中设置 SPT
+字段，以指示它支持哪些保护类型。
+当 PROTECT=1 时，SPT=0 表示设备
+仅支持 PI 类型 1，SPT=1 表示设备
+支持 PI 类型 1 和 2，还有其他
+各种不明显的映射，直至 SPT=7，
+表示支持保护类型 1、2 和 3。
+磁盘的
+.B 当前
+保护类型可在 READ CAPACITY (16)
+命令响应的“P_TYPE”和“PROT_EN”
+字段中找到（例如使用
+\&'sg_readcap \-\-long' 工具）。
+.PP
+如果设备支持某种特定的保护类型，
+用户便可通过设置 FORMAT UNIT
+命令中的“FMTPINFO”和
+“Protection Field Usage”字段，
+选择以该保护类型格式化该磁盘。
+这些字段对应本工具的
+\fI\-\-fmtpinfo=FPI\fR 和
+\fI\-\-pfu=PFU\fR 选项。下面列出
+四种保护类型及其后选择它们所需
+的本工具选项：
+    \fB0\fR : \-\-fmtpinfo=0 \-\-pfu=0
+    \fB1\fR : \-\-fmtpinfo=2 \-\-pfu=0
+    \fB2\fR : \-\-fmtpinfo=3 \-\-pfu=0
+    \fB3\fR : \-\-fmtpinfo=3 \-\-pfu=1
+.br
+\fIFPI\fR（在 \fI\-\-fmtpinfo=FPI\fR
+中）的默认值为 0，
+\fIPFU\fR（在 \fI\-\-pfu=PFU\fR 中）
+的默认值为 0。因此，如果既不给出
+\fI\-\-fmtpinfo=FPI\fR 也不给出
+\fI\-\-pfu=PFU\fR，则选择保护类型
+0（即无保护信息）。
+.SH "注释"
+在改变磁盘逻辑块大小或逻辑块
+数量的格式化之后，可能需要告知
+操作系统重新初始化其对该磁盘的
+设置。在 Linux 中可通过以下方式
+完成：
+    echo 1 > /sys/block/sd{letter(s)}/device/rescan
+.br
+其中“letter(s)”在 'a' 和 'zzz'
+之间。Linux 中的 lsscsi 工具可用于
+检查磁盘的各种命名。
+.PP
+SBC\-2 标准规定，在格式化命令
+进行期间，应使用 REQUEST SENSE
+命令获取进度指示。然而，对一批
+磁盘的测试表明，TEST UNIT READY
+命令能给出进度指示（而 REQUEST
+SENSE 命令不能）。因此，本工具的
+当前版本默认使用 TEST UNIT READY
+命令轮询磁盘，以了解格式化进度。
+已添加 \fI\-\-poll=PT\fR 选项来
+控制这一点。
+.PP
+当给出 \fI\-\-format\fR、
+\fI\-\-preset=ID\fR 或
+\fI\-\-tape=FM\fR 选项而不给出
+\fI\-\-wait\fR 选项时，相应的 SCSI
+命令会设置 IMMED 位发出，这使
+SCSI 命令在启动格式化操作后即
+返回。\fI\-\-early\fR 选项将使
+sg_format 在该点退出。否则，
+\fIDEVICE\fR 会每 60 秒轮询一次，
+若 \fIFFMT\fR 非零则每 10 秒轮询
+一次。轮询使用 TEST UNIT READY
+或 REQUEST SENSE 命令，直到其中
+之一报告“全部清除”（即格式化
+操作已完成）。通常，这些轮询命令
+会导致在屏幕上输出进度指示器
+（以百分比表示）。如果用户厌倦了
+观看进度报告，可以终止 sg_format
+进程（例如用 control\-C），而不会
+影响继续进行的格式化操作。然而，
+目标或设备复位（或电源循环）
+很可能导致格式化停止，并使
+\fIDEVICE\fR 变为“format corrupt”
+（格式化损坏）。
+.PP
+当同时给出 \fI\-\-format\fR
+（\fI\-\-preset=ID\fR 或
+\fI\-\-tape\fR）和 \fI\-\-wait\fR
+选项时，本工具可能需要很长时间
+才能返回。在这种情况下，应注意
+不要向磁盘发送任何其他 SCSI
+命令，因为它可能不响应，使这些
+命令排在活动格式化命令之后。
+这可能导致操作系统驱动程序超时
+（远短于某些格式化操作适用的
+20 小时）。这可能导致操作系统
+复位磁盘，使格式化操作未完成。
+这可能使磁盘处于“format corrupt”
+状态，需要再次格式化来补救。
+现代 SCSI 设备应给出“not ready”
+（未就绪）检测键，并附带表明
+格式化正在进行的附加检测信息。
+对于较旧的设备，用户应采取预防
+措施，确保在设备格式化期间没有
+任何东西试图访问它。强烈建议在
+调用本工具之前卸载 \fIDEVICE\fR 上
+已挂载的文件系统。
+.PP
+当磁盘上的块大小（即每个块的
+字节数）被改变时，必须发送两个
+SCSI 命令：一个改变块大小的
+MODE SELECT，随后是一个 FORMAT
+命令。如果 MODE SELECT 命令成功
+而 FORMAT 失败，则磁盘可能处于
+标准称为“format corrupt”的状态。
+后续 MODE SENSE 中的块描述符会
+报告所请求的新块大小，而 READ
+CAPACITY 命令会报告现有的（即
+先前的）块大小。或者，READ
+CAPACITY 命令可能失败，报告设备
+未就绪，可能需要格式化。此情形的
+解决办法是再次格式化（这次不必
+给出新块大小），或将块大小改回
+原来的大小。
+.PP
+SBC\-2 标准规定，在格式化或调整
+大小操作中，块计数可恢复为制造商
+推荐的最大值。这可通过在 MODE
+SELECT 命令的相应块描述符字段中
+放置地址 0xffffffff（或 64 位
+等值）来完成。在有符号（二进制
+补码）算术中，该值对应 '\-1'。
+因此 \-\-count=\-1 会使块计数恢复
+为制造商推荐的最大值。要查看
+究竟执行了哪些 SCSI 命令以及传递
+了哪些参数，请在 sg_format 命令行
+中添加“\-vvv”选项。
+.PP
+FORMAT UNIT cdb 中显示的 FMTDATA
+字段在本工具中没有对应的选项。
+当它在 cdb 中设置时，表示将随 cdb
+向 \fIDEVICE\fR 发送附加参数列表。
+它按需设置，基本上当参数列表头
+中的任何字段被设置时即设置。
+.PP
+短行程（short stroking）是一种在
+硬盘上以容量换性能的技术。“硬盘”
+常用来指包含用户数据的旋转盘片的
+存储设备。固态硬盘（SSD）是较新
+形式的存储设备，不含活动部件。
+硬盘性能通常在外圈磁道（通常是
+较低的逻辑块地址）最高，因此将
+磁盘调整大小或重新格式化为较小
+容量，通常会提高平均性能。
+.PP
+其他工具可能有助于查找与格式化
+相关的信息。这些包括 sg_inq(8)，
+用于获取标准 INQUIRY 信息（例如
+PROTECT 位）和 EXTENDED INQUIRY
+VPD 页面（例如 RTO 和 GRD_CHK
+位）。sdparm(8) 工具可用于访问并
+可能改变现已过时的格式化模式页。
+.PP
+scsiformat 是另一个可在 Linux 下
+格式化 SCSI 磁盘的工具。它源自
+1997 年（最近更新），可能对固件
+属于那个年代的磁盘有用。
+.PP
+\fICOUNT\fR 数值参数可包含乘法
+后缀，或以十六进制给出。参见
+sg3_utils(8) 手册页中的
+“NUMERIC ARGUMENTS”一节。
+.PP
+SCSI SANITIZE 命令在 SBC\-3 修订版
+27 中引入。它与 ATA sanitize 磁盘
+功能集密切相关，可用于删除磁盘上
+所有现有数据。与 FORMAT UNIT 的
+安全初始化功能（参见
+\fI\-\-security\fR 选项）相比，
+sanitize 更可能在现代磁盘（包括
+SSD）上实现，且在某些情况下快得
+多。
+.PP
+支持精简配置的 SSD 通常会在格式化
+期间取消映射所有逻辑块。原因是
+提高 SSD 的耐久性。另外，精简
+配置的格式化通常比同一磁盘上完全
+配置的格式化完成得更快（参见
+\fI\-\-ip_def\fR 选项）。无论哪种
+情况，SSD 上的格式化操作往往比
+旋转介质硬盘上快得多。
+.PP
+主机管理的分区设备（即分区磁盘）
+的外围设备类型 [PDT=20 或 0x14]
+与普通磁盘不同。至少从它们支持的
+SCSI 命令数量来看，可将它们视为
+普通磁盘（例如 SSD 和硬盘）的
+超集。通常它们可像其他 SCSI 磁盘
+一样格式化。它们有自己的 T10
+标准：ZBC 标准（INCITS
+536\-2016）和 ZBC\-2 草案。
+.br
+另外两种分区磁盘变体（“host
+aware”和“Domains and Realms”）
+使用与其他磁盘相同的 PDT（即
+PDT=0），可由本工具像普通磁盘
+一样格式化。
+.SH "磁带"
+磁带系统使用磁盘所用
+FORMAT UNIT 命令的一个变体。
+磁带系统使用 FORMAT MEDIUM 命令，
+它更简单，通常 cdb 中
+只使用三个字段。
+除了共享同一操作码外，
+FORMAT UNIT 与 FORMAT MEDIUM 的
+cdb 相当不同。
+FORMAT MEDIUM 的字段为
+VERIFY、IMMED 和 FORMAT
+（TRANSFER LENGTH 始终设为 0）。
+VERIFY 位字段由
+\fI\-\-verify\fR 选项设置。
+IMMED 位由 \fI\-\-wait\fR 选项
+操纵，方式与磁盘相同；
+一处不同是，
+若未给出 \fI\-\-poll=PT\fR 选项，
+则它默认为 \fIPT\fR 为 1，
+意味着轮询用
+REQUEST SENSE 命令进行。
+.PP
+给 \fI\-\-tape=FM\fR 选项的参数
+用于设置 FORMAT 字段。
+\fIFM\fR 可取 "\-1" 到 "15" 的值，
+其中 "\-1"（默认）意味着
+不做磁带格式化；
+值 "8" 到 "15" 用于
+厂商特定的格式。
+\fI\-\-early\fR 选项也可用于
+设置 IMMED 位，
+然后退出本工具
+（而不是周期性轮询直至完成）。
+在这种情况下，
+磁带驱动器仍将忙于
+格式化一段时间，
+但根据 T10，
+它仍应完整响应
+INQUIRY 和 REPORT LUNS 命令。
+其他命令（包括 REQUEST SENSE）
+应产生 "not ready" 检测键，
+附加检测代码为
+"Logical unit not ready, format in progress"。
+此外，REQUEST SENSE 应在
+其检测数据中包含进度指示。
+.PP
+当 \fIFM\fR 为 1 或 2 时，
+Medium partition 模式页中的
+设置控制分区。
+该模式页可用 sdparm 工具
+查看和修改。
+.PP
+调用本工具之前，
+磁带可能需要定位到
+分区 0 的开头。
+在 Linux 中通常可用
+mt 工具做到
+（例如 'mt \-f /dev/st0 rewind'）。
+.SH "示例"
+这些示例使用 Linux 设备名。
+其他受支持操作系统中
+合适的设备名，
+见 sg3_utils(8) man 页。
+.PP
+在下面的第一个示例中，
+只是查出现有块数和大小，
+它们源自两个来源：
+MODE SELECT 命令响应中的
+一个块描述符，
+以及 READ CAPACITY 命令的响应。
+不做任何更改：
+.PP
+   # sg_format /dev/sdm
+.PP
+现在做一次简单格式化，
+块数和大小保持原样。
+FORMAT UNIT 命令以
+IMMED 模式执行，
+设备每 60 秒被轮询一次，
+以打印进度指示：
+.PP
+   # sg_format \-\-format /dev/sdm
+.PP
+现在同样的格式化，
+但（被动）等待
+直至格式化操作完成：
+.PP
+   # sg_format \-\-format \-\-wait /dev/sdm
+.PP
+接下来是一次格式化，
+其中块大小改为 520 字节，
+块数设为厂商的最大值
+（针对该块大小）。
+注意，并非所有磁盘都
+支持改变块大小：
+.PP
+   # sg_format \-\-format \-\-size=520 /dev/sdm
+.PP
+现在做一次调整大小操作，
+使磁盘上只有前
+0x10000（65536）个块可访问。
+其余块保持不变。
+.PP
+   # sg_format \-\-resize \-\-count=0x10000 /dev/sdm
+.PP
+现在将磁盘调整回
+其正常（最大）块数：
+.PP
+   # sg_format \-\-resize \-\-count=\-1 /dev/sdm
+.PP
+格式化 SCSI 磁盘的一个原因是
+添加保护信息。
+先检查磁盘支持哪些保护类型
+（通过检查 Extended inquiry VPD 页中的
+SPT 字段，
+以及标准 inquiry 响应中的
+Protect 位）：
+.PP
+   # sg_vpd \-p ei \-l /dev/sdb
+   extended INQUIRY data VPD page:
+     ACTIVATE_MICROCODE=0
+     SPT=1 [protection types 1 and 2 supported]
+     ....
+.PP
+以类型 1 保护格式化：
+.PP
+   # sg_format \-\-format \-\-fmtpinfo=2 /dev/sdm
+.PP
+成功以类型 1 保护格式化后，
+READ CAPACITY(16) 应显示
+类似如下内容：
+.PP
+   # sg_readcap \-l /dev/sdm
+   Read Capacity results:
+      Protection: prot_en=1, p_type=0, p_i_exponent=0 [type 1 protection]
+      Logical block provisioning: lbpme=0, lbprz=0
+      ....
+.PP
+要以类型 3 保护格式化：
+.PP
+   # sg_format \-\-format \-\-fmtpinfo=3 \-\-pfu=1 /dev/sdm
+.PP
+对于上面所示的磁盘，
+这很可能会失败，
+因为 Extended inquiry VPD 页显示
+只支持类型 1 和 2 保护。
+.PP
+以下是使用快速格式化
+（FORMAT UNIT cdb 中的 FFMT 字段）
+在 512 与 4096 字节
+逻辑块大小之间快速切换的示例。
+假设磁盘起始为
+4096 字节逻辑块大小，
+且所有重要数据已备份。
+.PP
+   # sg_format \-\-format \-\-ffmt=1 \-\-size=512 /dev/sdd
+.PP
+现在 /dev/sdd 应具有
+512 字节逻辑块大小。
+要切换回去：
+.PP
+   # sg_format \-\-format \-\-ffmt=1 \-\-size=4096 /dev/sdd
+.PP
+由于快速格式化可能非常快
+（几秒钟的事），
+使用 \-\-wait 选项可能合适。
+.PP
+要使用 Format with preset 命令，
+可使用此调用：
+.PP
+   # sg_format \-\-preset=1 \-\-fmtmaxlba /dev/sdd
+.PP
+应查阅 FORMAT PRESETS VPD 页
+（0xb8），以确认
+Preset 标识符 0x1 在那里，
+且具有预期的格式
+（即 "default host aware
+zoned block device model with 512 bytes of user data in each logical block"）。
+该 VPD 页可用
+sg_vpd 工具查看。
+.SH "退出状态"
+sg_format 成功时
+退出状态为 0。
+否则见 sg3_utils(8) man 页。
+除非给出 \fI\-\-wait\fR 选项，
+退出状态可能不反映
+格式化成功与否。
+格式化操作后使用
+sg_turs(8) 和 sg_readcap(8) 可能是明智的。
+.PP
+Unix 惯例是
+"no news is good news"，
+但在格式化这样的操作之后，
+这可能有点令人不安，
+尤其当它很快完成时
+（即在第一次进度轮询发出之前）。
+给出一次 \fI\-\-verbose\fR 选项，
+应提供足够多的额外输出，
+以平息这种不安。
+.SH "作者"
+由 Grant Grundler、James Bottomley 和 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2005\-2023 Grant Grundler, James Bottomley and Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_turs(8), sg_requests(8), sg_inq(8), sg_modes(8), sg_vpd(8),
+.B sg_reassign(8), sg_readcap(8), sg3_utils(8),
+.B sg_sanitize(8) [all in sg3_utils],
+.B lsscsi(8), mt(mt\-st), sdparm(8), scsiformat (old), hdparm(8)
