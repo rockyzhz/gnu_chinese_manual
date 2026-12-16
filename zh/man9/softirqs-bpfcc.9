@@ -1,0 +1,130 @@
+.ll 140
+.TH softirqs 9 "2015-10-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+softirqs \- 测量软 IRQ（软中断）
+事件的时间\&. 使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B softirqs [\-h] [\-T] [\-N] [\-C] [\-d] [\-c CPU] [interval] [count]
+.SH "描述"
+本工具汇总处理软 IRQ（软中断）
+所花的时间，
+既可显示总时间，
+也可显示直方图分布\&.
+mpstat(1) 的 %soft 列显示
+全系统范围的这一时间汇总，
+而 /proc/softirqs 中则提供
+软 IRQ 事件计数（但不提供时间）\&.
+
+本工具使用内核跟踪点
+irq:softirq_enter 与 irq:softirq_exit，
+这是一种稳定的跟踪机制\&.
+只有 Linux 4.7 起，
+BPF 程序才能挂载到跟踪点\&.
+tools/old 中有一版较旧的本工具，
+它改用 kprobes 而非跟踪点\&.
+
+由于使用 BPF，
+只有 root 用户才能使用本工具\&.
+.SH "运行要求"
+CONFIG_BPF 与 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+在输出中包含时间戳\&.
+.TP
+\-N
+以纳秒为单位输出\&.
+.TP
+\-C
+显示软 IRQ 事件的数目\&.
+.TP
+\-d
+以直方图形式显示 IRQ 时间分布\&.
+.TP
+\-c CPU
+仅跟踪该 CPU\&.
+.SH "示例"
+.TP
+汇总软 IRQ 事件时间，
+直到按下 Ctrl-C：
+#
+.B softirqs
+.TP
+显示软 IRQ 事件的数目：
+#
+.B softirqs \-C
+.TP
+以直方图形式显示软 IRQ 事件时间：
+#
+.B softirqs \-d
+.TP
+打印 1 秒汇总，共 10 次：
+#
+.B softirqs 1 10
+.TP
+1 秒汇总，以纳秒打印，
+并带时间戳：
+#
+.B softirqs \-NT 1
+.TP
+汇总 CPU 1 上的软 IRQ 事件时间，
+直到按下 Ctrl-C：
+#
+.B softirqs \-c 1
+.SH "字段"
+.TP
+SOFTIRQ
+执行软 IRQ 动作的内核函数名\&.
+.TP
+TOTAL_usecs
+在此软 IRQ 函数中花费的
+总时间，单位为微秒\&.
+.TP
+TOTAL_nsecs
+在此软 IRQ 函数中花费的
+总时间，单位为纳秒\&.
+.TP
+usecs
+该分桶的微秒范围\&.
+.TP
+nsecs
+该分桶的纳秒范围\&.
+.TP
+count
+该时间范围内软 IRQ 的数目\&.
+.TP
+distribution
+分布的 ASCII 表示
+（即 count 列）\&.
+.SH "开销"
+本工具跟踪内核函数，
+并在内核内维护计数，
+这些计数异步复制到用户空间\&.
+虽然中断速率可能非常高
+（>1M/sec），
+但这是一种相对高效的
+跟踪方式，
+因此对常规工作负载而言，
+预期开销较小；
+但对重负载则可能变得明显\&.
+使用前请先在测试环境中测量\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行包中
+配套的 _examples.txt 文件，
+其中包含本工具的示例用法、
+输出与说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 - 开发中\&.
+.SH "作者"
+Brendan Gregg, Sasha Goldshtein, Rocky Xing
+.SH "相关命令"
+hardirqs(8)
