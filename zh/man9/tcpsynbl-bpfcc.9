@@ -1,0 +1,86 @@
+.ll 140
+.TH tcpsynbl 9 "2019-07-03" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcpsynbl \- 以直方图显示 TCP SYN 积压队列。
+使用 BCC/eBPF\&.
+.SH "概述"
+.B tcpsynbl [\-4 | \-6]
+.SH "描述"
+本工具以直方图显示 SYN 到达时
+TCP SYN 积压队列（backlog）的大小。
+由此可以看出应用程序离积压上限、
+开始丢弃 SYN 有多近
+（丢弃会导致 SYN 重传，带来性能问题），
+它也是工作负载饱和程度的一种度量。
+显示的直方图在收到 SYN 时测量，
+每个积压上限分别显示一个直方图。
+.PP
+其工作原理是使用动态插桩跟踪
+tcp_v4_syn_recv_sock() 和
+tcp_v6_syn_recv_sock() 内核函数。
+由于这些函数在未来内核中可能变化，
+本工具可能需要维护才能继续工作。
+.PP
+由于使用 BPF，只有 root 用户才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 BCC。
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-4
+仅跟踪 IPv4 协议族。
+.TP
+\-6
+仅跟踪 IPv6 协议族。
+.SH "示例"
+.TP
+以直方图显示 TCP SYN 积压队列。
+#
+.B tcpsynbl
+.TP
+仅跟踪 IPv4 协议族：
+#
+.B tcpsynbl -4
+.TP
+仅跟踪 IPv6 协议族：
+#
+.B tcpsynbl -6
+.SH "字段"
+.TP
+backlog
+收到 SYN 时的积压队列大小。
+.TP
+count
+遇到该积压队列大小的次数。
+.TP
+distribution
+count 列的 ASCII 可视化表示。
+.SH "开销"
+入站 SYN 相比数据包和其他事件应相对较少，
+因此本工具的开销预计可以忽略不计。
+.SH "来源"
+本工具源自 Addison Wesley 2019 年出版的
+《BPF Performance Tools》一书中的
+bpftrace 工具：
+.IP
+http://www.brendangregg.com/bpf-performance-tools-book.html
+.PP
+有关本工具的更多文档，请参阅该书。
+.PP
+本版本位于 BCC 仓库中：
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可查看 bcc 发行版中配套的
+_examples.txt 文件，其中包含本工具的
+示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+tcptop(8)
