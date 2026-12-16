@@ -1,0 +1,198 @@
+.ll 140
+.TH RED "9" "13 December 2001" "iproute2" "系统管理命令"
+.SH "名称"
+red \- 随机早期检测
+.SH "概述"
+.B tc qdisc ... red
+.B limit
+bytes
+.B [ min
+bytes
+.B ] [ max
+bytes
+.B ] avpkt
+bytes
+.B [ burst
+packets
+.B ] [ ecn ] [ harddrop ] [ nodrop ] [ bandwidth
+rate
+.B ] [ probability
+chance
+.B ] [ adaptive ] [ qevent early_drop block
+index
+.B ] [ qevent mark block
+index
+.B ]
+.SH "描述"
+随机早期检测是一种无类排队规则，
+它能智能地管理自己的队列大小。
+普通队列只是在队列满时从队尾丢弃数据包，
+这未必是最优的行为。RED 也执行队尾丢弃，
+但方式更为渐进。
+.PP
+一旦队列达到某个平均长度，
+入队的数据包就有可配置的概率被标记
+（标记可能意味着被丢弃）。
+这个概率线性增加，
+直到一个称为
+.B max
+的平均队列长度点，尽管队列还可能继续变大。
+.PP
+与简单的队尾丢弃相比，这有诸多好处，
+而且不消耗太多处理器资源。
+它能防止流量突发之后出现同步重传，
+而同步重传又会引发进一步的重传，等等。
+.PP
+目标是保持较小的队列大小，
+这有利于交互性，
+同时不会在流量突发之后因过多突然丢包
+而干扰 TCP/IP 流量。
+.PP
+取决于是否配置了 ECN，
+标记要么意味着丢弃，
+要么只是把数据包标记为超限。
+.SH "算法"
+平均队列大小用于确定标记概率。
+它用指数加权移动平均来计算，
+对突发的敏感程度可以调节。
+.PP
+当平均队列大小低于
+.B min
+字节时，任何数据包都不会被标记。
+当它超过
+.B min
+时，标记的概率线性上升，
+最高达到
+.B probability，
+直到平均队列大小达到
+.B max
+字节。由于
+.B probability
+通常不设为 100%，
+队列大小有可能升到
+.B max
+字节以上，
+因此提供了
+.B limit
+参数，为队列大小设定硬上限。
+.SH "参数"
+.TP
+min
+平均队列大小达到此值时，
+标记才成为可能。默认为
+.B max
+/3
+.TP
+max
+平均队列大小达到此值时，
+标记概率达到最大。
+应至少为
+.B min
+的两倍，以防止同步重传；
+.B min
+较小时应设得更高。默认为
+.B limit
+/4
+.TP
+probability
+标记的最大概率，
+以 0.0 到 1.0 的浮点数指定。
+建议值为 0.01 或 0.02
+（即 1% 或 2%）。默认：0.02
+.TP
+limit
+实际（而非平均）队列大小的硬上限，
+以字节为单位。超出的数据包会被丢弃。
+应设得高于 max+burst。
+建议设为
+.B max
+的几倍。
+.TP
+burst
+用于确定平均队列大小受实际队列大小
+影响的速度。值越大，计算越迟缓，
+允许更长的流量突发之后才开始标记。
+实际经验支持以下经验公式：
+(min+min+max)/(3*avpkt)。
+.TP
+avpkt
+以字节为单位指定。与 burst 一起
+用于确定平均队列大小计算的时间常数。
+1000 是一个合适的值。
+.TP
+bandwidth
+这个速率用于在一段空闲时间之后
+计算平均队列大小。
+应设为你的接口的带宽。
+这并不意味着 RED 会替你做整形！
+可选。默认：10Mbit
+.TP
+ecn
+如前所述，RED 可以 \&'mark'（标记）
+或 \&'drop'（丢弃）。
+显式拥塞通知允许 RED 通知远端主机，
+其速率超过了可用带宽。
+不支持 ECN 的主机只能通过丢弃数据包来通知。
+如果指定了此参数，
+表明其主机支持 ECN 的数据包只会被标记
+而不会被丢弃，除非队列大小达到
+.B limit
+字节。推荐使用。
+.TP
+harddrop
+如果平均流队列大小高于
+.B max
+字节，此参数强制丢弃，
+而不是做 ECN 标记。
+.TP
+nodrop
+使用此参数时，
+本应被标记但不支持 ECN 的流量会被入队。
+不使用此参数时，它会被早期丢弃。
+.TP
+adaptive
+（linux-3.3 中加入）
+将 RED 设为自适应模式，
+如 http://icir.org/floyd/papers/adaptiveRed.pdf 所述
+.nf
+自适应 RED 的目标是让 'probability'
+成为 1% 到 50% 之间的动态值，
+以达到目标平均队列：
+.B (max - min) / 2
+.fi
+.SH "队列事件"
+关于队列事件的一般说明见 tc (8)。
+RED 排队规则支持以下队列事件：
+.TP
+early_drop
+数据包被早期丢弃时，
+执行关联的块。
+这包括 ECN 模式下的非 ECT 数据包。
+.TP
+mark
+在 ECN 模式下数据包被标记时，
+执行关联的块。
+.SH "示例"
+.P
+# tc qdisc add dev eth0 parent 1:1 handle 10: red
+ limit 400000 min 30000 max 90000 avpkt 1000
+ burst 55 ecn adaptive bandwidth 10Mbit
+.SH "相关命令"
+.BR tc (8),
+.BR tc-choke (8)
+.SH "来源"
+.TP
+o
+Floyd, S., and Jacobson, V., Random Early Detection gateways for
+Congestion Avoidance. http://www.aciri.org/floyd/papers/red/red.html
+.TP
+o
+Some changes to the algorithm by Alexey N. Kuznetsov.
+.TP
+o
+Adaptive RED  : http://icir.org/floyd/papers/adaptiveRed.pdf
+.SH "作者"
+Alexey N. Kuznetsov, <kuznet@ms2.inr.ac.ru>,  Alexey Makarenko
+<makar@phoenix.kharkov.ua>, J Hadi Salim <hadi@nortelnetworks.com>,
+Eric Dumazet <eric.dumazet@gmail.com>.
+本手册页由 bert hubert <ahu@ds9a.nl> 维护
