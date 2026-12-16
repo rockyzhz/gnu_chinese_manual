@@ -1,0 +1,146 @@
+.ll 140
+.TH DCB-BUFFER "9" "12 November 2020" "iproute2" "系统管理命令"
+.SH "名称"
+dcb-buffer \- 显示/操作 DCB
+（数据中心桥接）子系统的
+端口缓冲区设置
+.SH "概述"
+.sp
+.ad l
+.in +8
+
+.ti -8
+.B dcb
+.RI "[ " OPTIONS " ] "
+.B buffer
+.RI "{ " COMMAND " | " help " }"
+.sp
+
+.ti -8
+.B dcb buffer show dev
+.RI DEV
+.RB "[ " prio-buffer " ]"
+.RB "[ " buffer-size " ]"
+.RB "[ " total-size " ]"
+
+.ti -8
+.B dcb buffer set dev
+.RI DEV
+.RB "[ " prio-buffer " " \fIPRIO-MAP " ]"
+.RB "[ " buffer-size " " \fISIZE-MAP " ]"
+
+.ti -8
+.IR PRIO-MAP " := [ " PRIO-MAP " ] " PRIO-MAPPING
+
+.ti -8
+.IR PRIO-MAPPING " := { " PRIO " | " \fBall " }" \fB:\fIBUFFER\fR
+
+.ti -8
+.IR SIZE-MAP " := [ " SIZE-MAP " ] " SIZE-MAPPING
+
+.ti -8
+.IR SIZE-MAPPING " := { " BUFFER " | " \fBall " }" \fB:\fISIZE\fR
+
+.ti -8
+.IR PRIO " := { " \fB0\fR " .. " \fB7\fR " }"
+
+.ti -8
+.IR BUFFER " := { " \fB0\fR " .. " \fB7\fR " }"
+
+.ti -8
+.IR SIZE " := { " INTEGER " | " INTEGER\fBK\fR " | " INTEGER\fBM\fR " | " ... " }"
+
+.SH "描述"
+
+.B dcb buffer
+用于按流量优先级配置流量
+到端口缓冲区的分配，
+以及这些缓冲区的大小。
+它也可用于查看当前配置，
+以及端口缓冲区占用的
+设备内存总量。
+
+.SH "参数"
+
+对于可读写参数，
+下文只描述写方向，
+即与 \fBset\fR 命令一起使用时。
+对于 \fBshow\fR 命令，
+参数名只用作简单关键字，
+不带其他参数。
+这指示工具显示给定参数的值。
+未给出参数时，
+工具显示完整的缓冲区配置。
+
+.TP
+.B total-size
+只读属性，显示端口缓冲区
+占用的设备内存总量。
+如果存在隐藏或内部缓冲区，
+它可能大于各缓冲区大小的
+简单总和。
+
+.TP
+.B prio-buffer \fIPRIO-MAP
+\fIPRIO-MAP\fR 使用数组参数语法，
+详见
+.BR dcb (8)。
+键是优先级，值是缓冲区索引。
+为每个优先级设置一个缓冲区，
+该优先级的流量被导向该缓冲区。
+
+.TP
+.B buffer-size \fISIZE-MAP
+\fISIZE-MAP\fR 使用数组参数语法，
+详见
+.BR dcb (8)。
+键是缓冲区索引，
+值是该缓冲区的大小（字节）。
+大小可使用
+.BR tc (8)
+中 PARAMETERS 一节记载的记法。
+注意，工具请求的大小
+可能被驱动程序取整或封顶，
+以满足设备的要求。
+
+.SH "示例与用法"
+
+以一对一方式配置优先级映射：
+
+.P
+# dcb buffer set dev eth0 prio-buffer 0:0 1:1 2:2 3:3 4:4 5:5 6:6 7:7
+
+将所有缓冲区大小设为 10KB，
+但缓冲区 6 除外，其大小为
+1MB：
+
+.P
+# dcb buffer set dev eth0 buffer-size all:10K 6:1M
+
+显示已设置的内容：
+
+.P
+# dcb buffer show dev eth0
+.br
+prio-buffer 0:0 1:1 2:2 3:3 4:4 5:5 6:6 7:7
+.br
+buffer-size 0:10Kb 1:10Kb 2:10Kb 3:10Kb 4:10Kb 5:10Kb 6:1Mb 7:10Kb
+.br
+total-size 1222Kb
+
+.SH "退出状态"
+命令成功时退出状态为 0，
+失败时为正整数。
+
+.SH "相关命令"
+.BR dcb (8)
+
+.SH "报告缺陷"
+请将缺陷报告到
+网络开发者邮件列表
+.B <netdev@vger.kernel.org>，
+开发与维护主要在那里进行。
+无需订阅该列表即可发送邮件。
+
+.SH "作者"
+Petr Machata <me@pmachata.org>
