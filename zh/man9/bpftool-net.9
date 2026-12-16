@@ -1,0 +1,374 @@
+.ll 140
+.TH "bpftool-net" "9" "" "" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+bpftool-net \- 检查与网络相关的
+bpf 程序附加情况的工具
+.SH "概述"
+.sp
+\fBbpftool\fP [\fIOPTIONS\fP] \fBnet\fP \fICOMMAND\fP
+.sp
+\fIOPTIONS\fP := { { \fB\-j\fP | \fB\-\-json\fP } [{ \fB\-p\fP | \fB\-\-pretty\fP }] | { \fB\-d\fP | \fB\-\-debug\fP } }
+.sp
+\fICOMMANDS\fP := { \fBshow\fP | \fBlist\fP | \fBattach\fP | \fBdetach\fP | \fBhelp\fP }
+.SH "NET 命令"
+.nf
+\fBbpftool\fP \fBnet\fP { \fBshow\fP | \fBlist\fP } [ \fBdev\fP \fINAME\fP ]
+\fBbpftool\fP \fBnet attach\fP \fIATTACH_TYPE\fP \fIPROG\fP \fBdev\fP \fINAME\fP [ \fBoverwrite\fP | \fBprepend\fP ]
+\fBbpftool\fP \fBnet detach\fP \fIATTACH_TYPE\fP \fBdev\fP \fINAME\fP
+\fBbpftool\fP \fBnet help\fP
+
+\fIPROG\fP := { \fBid\fP \fIPROG_ID\fP | \fBpinned\fP \fIFILE\fP | \fBtag\fP \fIPROG_TAG\fP | \fBname\fP \fIPROG_NAME\fP }
+\fIATTACH_TYPE\fP := { \fBxdp\fP | \fBxdpgeneric\fP | \fBxdpdrv\fP | \fBxdpoffload\fP | \fBtcx_ingress\fP | \fBtcx_egress\fP }
+.fi
+.sp
+.SH "描述"
+.INDENT 0.0
+.TP
+.B bpftool net { show | list } [ dev \fINAME\fP ]
+列出内核网络子系统中的
+bpf 程序附加情况。
+.sp
+目前已实现设备驱动 xdp 附加、
+tcx、netkit 和旧式 tc
+分类器/动作附加、flow_dissector
+以及 netfilter 附加，即程序类型
+\fBBPF_PROG_TYPE_XDP\fP、
+\fBBPF_PROG_TYPE_SCHED_CLS\fP、
+\fBBPF_PROG_TYPE_SCHED_ACT\fP、
+\fBBPF_PROG_TYPE_FLOW_DISSECTOR\fP、
+\fBBPF_PROG_TYPE_NETFILTER\fP\&。
+.sp
+对于附加到特定 cgroup 的程序，
+例如 \fBBPF_PROG_TYPE_CGROUP_SKB\fP、
+\fBBPF_PROG_TYPE_CGROUP_SOCK\fP、
+\fBBPF_PROG_TYPE_SOCK_OPS\fP 和
+\fBBPF_PROG_TYPE_CGROUP_SOCK_ADDR\fP，
+用户可使用 \fBbpftool cgroup\fP
+转储 cgroup 附加情况。
+对于 sk_{filter, skb, msg, reuseport}
+和 lwt/seg6 bpf 程序，
+用户应查阅其他工具，
+例如 iproute2。
+.sp
+当前输出先列出所有 xdp 程序附加，
+随后是所有 tcx、netkit，
+然后是 tc class/qdisc bpf 程序附加，
+再是 flow_dissector，
+最后是 netfilter 程序。
+xdp 程序和 tcx/netkit/tc 程序
+均按 ifindex 编号排序。
+如果多个 bpf 程序通过 \fBtc\fP
+附加到同一网络设备，
+顺序为：先是附加到 tcx、netkit
+的所有 bpf 程序，
+然后是 tc classes，
+再是附加到非 clsact qdisc
+的所有 bpf 程序，
+最后是附加到 root 和
+clsact qdisc 的所有 bpf 程序。
+.TP
+.B bpftool net attach \fIATTACH_TYPE\fP \fIPROG\fP dev \fINAME\fP [ overwrite | prepend ]
+将 bpf 程序 \fIPROG\fP 以
+\fIATTACH_TYPE\fP 指定的类型
+附加到网络接口 \fINAME\fP\&。
+.sp
+\fIATTACH_TYPE\fP 可以是：
+\fBxdp\fP \- 尝试原生 XDP，
+若 NIC 驱动不支持
+则回退到通用 XDP；
+\fBxdpgeneric\fP \- 通用 XDP。
+在数据包已作为 skb
+进入接收路径时，
+于通用 XDP 钩子处运行；
+\fBxdpdrv\fP \- 原生 XDP。
+在驱动接收路径的
+最早位置运行；
+\fBxdpoffload\fP \- 卸载 XDP。
+在每次接收数据包时
+直接在 NIC 上运行；
+\fBtcx_ingress\fP \- 入口 TCX。
+在入口网络流量上运行；
+\fBtcx_egress\fP \- 出口 TCX。
+在出口网络流量上运行；
+.sp
+对于与 XDP 相关的附加类型
+（\fBxdp\fP、\fBxdpgeneric\fP、
+\fBxdpdrv\fP、\fBxdpoffload\fP），
+可使用 \fBoverwrite\fP 选项
+替换先前附加的 bpf 程序。
+.sp
+对于 \fBtcx_ingress\fP 和
+\fBtcx_egress\fP 附加类型，
+可使用 \fBprepend\fP 选项
+将程序附加到链的开头，
+而不是末尾。
+.TP
+.B bpftool net detach \fIATTACH_TYPE\fP dev \fINAME\fP
+分离以 \fIATTACH_TYPE\fP
+指定类型附加到网络接口
+\fINAME\fP 的 bpf 程序\&。
+要分离 bpf 程序，
+必须指定先前附加时
+使用的相同 \fIATTACH_TYPE\fP。
+.TP
+.B bpftool net help
+打印简短的帮助信息。
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.TP
+.B  \-h\fP,\fB  \-\-help
+打印简短的帮助信息
+（类似于 \fBbpftool help\fP）。
+.TP
+.B  \-V\fP,\fB  \-\-version
+打印 bpftool 的版本号
+（类似于 \fBbpftool version\fP）、
+所用 libbpf 的版本号，
+以及编译 bpftool 时
+包含的可选功能。
+可选功能包括链接 LLVM 或
+libbfd 以提供 JIT 程序的
+反汇编器（\fBbpftool prog
+dump jited\fP），以及使用
+BPF skeleton（某些功能，
+如 \fBbpftool prog profile\fP
+或显示与 BPF 对象关联的 pid，
+可能依赖它）。
+.TP
+.B  \-j\fP,\fB  \-\-json
+生成 JSON 输出。
+对于无法生成 JSON 的命令，
+此选项不起作用。
+.TP
+.B  \-p\fP,\fB  \-\-pretty
+生成便于阅读的 JSON 输出。
+隐含 \fB\-j\fP\&。
+.TP
+.B  \-d\fP,\fB  \-\-debug
+打印所有可用日志，
+甚至调试级别的信息。
+这包括来自 libbpf 的日志，
+以及尝试加载程序时
+来自验证器的日志。
+.UNINDENT
+.SH "示例"
+.nf
+\fB# bpftool net\fP
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+xdp:
+eth0(2) driver id 198
+
+tc:
+eth0(2) htb name prefix_matcher.o:[cls_prefix_matcher_htb] id 111727 act []
+eth0(2) clsact/ingress fbflow_icmp id 130246 act []
+eth0(2) clsact/egress prefix_matcher.o:[cls_prefix_matcher_clsact] id 111726
+eth0(2) clsact/egress cls_fg_dscp id 108619 act []
+eth0(2) clsact/egress fbflow_egress id 130245
+.EE
+.UNINDENT
+.UNINDENT
+.nf
+
+\fB# bpftool \-jp net\fP
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[{
+        \(dqxdp\(dq: [{
+                \(dqdevname\(dq: \(dqeth0\(dq,
+                \(dqifindex\(dq: 2,
+                \(dqmode\(dq: \(dqdriver\(dq,
+                \(dqid\(dq: 198
+            }
+        ],
+        \(dqtc\(dq: [{
+                \(dqdevname\(dq: \(dqeth0\(dq,
+                \(dqifindex\(dq: 2,
+                \(dqkind\(dq: \(dqhtb\(dq,
+                \(dqname\(dq: \(dqprefix_matcher.o:[cls_prefix_matcher_htb]\(dq,
+                \(dqid\(dq: 111727,
+                \(dqact\(dq: []
+            },{
+                \(dqdevname\(dq: \(dqeth0\(dq,
+                \(dqifindex\(dq: 2,
+                \(dqkind\(dq: \(dqclsact/ingress\(dq,
+                \(dqname\(dq: \(dqfbflow_icmp\(dq,
+                \(dqid\(dq: 130246,
+                \(dqact\(dq: []
+            },{
+                \(dqdevname\(dq: \(dqeth0\(dq,
+                \(dqifindex\(dq: 2,
+                \(dqkind\(dq: \(dqclsact/egress\(dq,
+                \(dqname\(dq: \(dqprefix_matcher.o:[cls_prefix_matcher_clsact]\(dq,
+                \(dqid\(dq: 111726,
+            },{
+                \(dqdevname\(dq: \(dqeth0\(dq,
+                \(dqifindex\(dq: 2,
+                \(dqkind\(dq: \(dqclsact/egress\(dq,
+                \(dqname\(dq: \(dqcls_fg_dscp\(dq,
+                \(dqid\(dq: 108619,
+                \(dqact\(dq: []
+            },{
+                \(dqdevname\(dq: \(dqeth0\(dq,
+                \(dqifindex\(dq: 2,
+                \(dqkind\(dq: \(dqclsact/egress\(dq,
+                \(dqname\(dq: \(dqfbflow_egress\(dq,
+                \(dqid\(dq: 130245,
+            }
+        ]
+    }
+]
+.EE
+.UNINDENT
+.UNINDENT
+.nf
+
+\fB# bpftool net attach xdpdrv id 16 dev enp6s0np0\fP
+\fB# bpftool net\fP
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+xdp:
+enp6s0np0(4) driver id 16
+.EE
+.UNINDENT
+.UNINDENT
+.nf
+
+\fB# bpftool net attach xdpdrv id 16 dev enp6s0np0\fP
+\fB# bpftool net attach xdpdrv id 20 dev enp6s0np0 overwrite\fP
+\fB# bpftool net\fP
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+xdp:
+enp6s0np0(4) driver id 20
+.EE
+.UNINDENT
+.UNINDENT
+.nf
+
+\fB# bpftool net attach xdpdrv id 16 dev enp6s0np0\fP
+\fB# bpftool net detach xdpdrv dev enp6s0np0\fP
+\fB# bpftool net\fP
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+xdp:
+.EE
+.UNINDENT
+.UNINDENT
+.nf
+
+\fB# bpftool net attach tcx_ingress name tc_prog dev lo\fP
+\fB# bpftool net\fP
+
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+tc:
+lo(1) tcx/ingress tc_prog prog_id 29
+.EE
+.UNINDENT
+.UNINDENT
+.nf
+
+\fB# bpftool net attach tcx_ingress name tc_prog2 dev lo prepend\fP
+\fB# bpftool net\fP
+
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+tc:
+lo(1) tcx/ingress tc_prog2 prog_id 30
+lo(1) tcx/ingress tc_prog prog_id 29
+.EE
+.UNINDENT
+.UNINDENT
+.nf
+
+\fB# bpftool net attach tcx_ingress name tc_prog dev lo\fP
+\fB# bpftool net detach tcx_ingress dev lo\fP
+\fB# bpftool net\fP
+
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+tc:
+.EE
+.UNINDENT
+.UNINDENT
+.SH "相关命令"
+.sp
+\fBbpf\fP(2),
+\fBbpf\-helpers\fP(7),
+\fBbpftool\fP(8),
+\fBbpftool\-btf\fP(8),
+\fBbpftool\-cgroup\fP(8),
+\fBbpftool\-feature\fP(8),
+\fBbpftool\-gen\fP(8),
+\fBbpftool\-iter\fP(8),
+\fBbpftool\-link\fP(8),
+\fBbpftool\-map\fP(8),
+\fBbpftool\-perf\fP(8),
+\fBbpftool\-prog\fP(8),
+\fBbpftool\-struct_ops\fP(8),
+\fBbpftool\-token\fP(8)
+.\" End of generated man page.
