@@ -1,0 +1,1618 @@
+.ll 140
+.TH "IP\-ROUTE" "9" "13 Dec 2012" "iproute2" "系统管理命令"
+.SH "名称"
+ip-route -  manipulate the routing tables
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip
+.RI "[ " ip-OPTIONS " ]"
+.B route
+.RI " { " COMMAND " | "
+.BR help " }"
+.sp
+.ti -8
+
+.ti -8
+.BR "ip route" " { "
+.BR show " | " flush " } "
+.I  SELECTOR
+
+.ti -8
+.BR "ip route save"
+.I SELECTOR
+
+.ti -8
+.BR "ip route restore"
+
+.ti -8
+.B  ip route get
+.I ROUTE_GET_FLAGS
+.B  [ to ]
+.IR ADDRESS " [ "
+.BI from " ADDRESS " iif " STRING"
+.RB " ] [ " oif
+.IR STRING " ] [ "
+.B  mark
+.IR MARK " ] [ "
+.B  tos
+.IR TOS " ] [ "
+.B  vrf
+.IR NAME " ] [ "
+.B  ipproto
+.IR PROTOCOL " ] [ "
+.B  sport
+.IR NUMBER " ] [ "
+.B  dport
+.IR NUMBER " ] ["
+.B  as
+.IR ADDRESS " ] ["
+.B  flowlabel
+.IR FLOWLABEL " ]
+
+.ti -8
+.BR "ip route" " { " add " | " del " | " change " | " append " | "\
+replace " } "
+.I  ROUTE
+
+.ti -8
+.IR SELECTOR " := "
+.RB "[ " root
+.IR PREFIX " ] [ "
+.B  match
+.IR PREFIX " ] [ "
+.B  exact
+.IR PREFIX " ] [ "
+.B  table
+.IR TABLE_ID " ] [ "
+.B  vrf
+.IR NAME " ] [ "
+.B  proto
+.IR RTPROTO " ] [ "
+.B  type
+.IR TYPE " ] [ "
+.B  scope
+.IR SCOPE " ]"
+
+.ti -8
+.IR ROUTE " := " NODE_SPEC " [ " INFO_SPEC " ]"
+
+.ti -8
+.IR NODE_SPEC " := [ " TYPE " ] " PREFIX " ["
+.B  tos
+.IR TOS " ] [ "
+.B  table
+.IR TABLE_ID " ] [ "
+.B  proto
+.IR RTPROTO " ] [ "
+.B  scope
+.IR SCOPE " ] [ "
+.B  metric
+.IR METRIC " ] [ "
+.B  ttl-propagate
+.RB "{ " enabled " | " disabled " } ]"
+
+.ti -8
+.IR INFO_SPEC " := { " NH " | "
+.B nhid
+.IR ID " } " "OPTIONS FLAGS" " ["
+.B  nexthop
+.IR NH " ] ..."
+
+.ti -8
+.IR NH " := [ "
+.B  encap
+.IR ENCAP " ] [ "
+.B  via
+[
+.IR FAMILY " ] " ADDRESS " ] [ "
+.B  dev
+.IR STRING " ] [ "
+.B  weight
+.IR NUMBER " ] " NHFLAGS
+
+.ti -8
+.IR FAMILY " := [ "
+.BR inet " | " inet6 " | " mpls " | " bridge " | " link " ]"
+
+.ti -8
+.IR OPTIONS " := " FLAGS " [ "
+.B  mtu
+.IR NUMBER " ] [ "
+.B  advmss
+.IR NUMBER " ] [ "
+.B  as
+[
+.B to
+]
+.IR ADDRESS " ]"
+.B  rtt
+.IR TIME " ] [ "
+.B  rttvar
+.IR TIME " ] [ "
+.B  reordering
+.IR NUMBER " ] [ "
+.B  window
+.IR NUMBER " ] [ "
+.B  cwnd
+.IR NUMBER " ] [ "
+.B  ssthresh
+.IR NUMBER " ] [ "
+.B  realms
+.IR REALM " ] [ "
+.B  rto_min
+.IR TIME " ] [ "
+.B  initcwnd
+.IR NUMBER " ] [ "
+.B  initrwnd
+.IR NUMBER " ] [ "
+.B  features
+.IR FEATURES " ] [ "
+.B  quickack
+.IR BOOL " ] [ "
+.B  congctl
+.IR NAME " ] [ "
+.B  pref
+.IR PREF " ] [ "
+.B  expires
+.IR TIME " ] ["
+.B  fastopen_no_cookie
+.IR BOOL " ]"
+
+.ti -8
+.IR TYPE " := [ "
+.BR unicast " | " local " | " broadcast " | " multicast " | "\
+throw " | " unreachable " | " prohibit " | " blackhole " | " nat " ]"
+
+.ti -8
+.IR TABLE_ID " := [ "
+.BR local "| " main " | " default " | " all " |"
+.IR NUMBER " ]"
+
+.ti -8
+.IR SCOPE " := [ "
+.BR host " | " link " | " global " |"
+.IR NUMBER " ]"
+
+.ti -8
+.IR NHFLAGS " := [ "
+.BR onlink " | " pervasive " ]"
+
+.ti -8
+.IR RTPROTO " := [ "
+.BR kernel " | " boot " | " static " |"
+.IR NUMBER " ]"
+
+.ti -8
+.IR FEATURES " := [ "
+.BR ecn " | ]"
+
+.ti -8
+.IR PREF " := [ "
+.BR low " | " medium " | " high " ]"
+
+.ti -8
+.IR ENCAP " := [ "
+.IR ENCAP_MPLS " | " ENCAP_IP " | " ENCAP_BPF " | "
+.IR ENCAP_SEG6 " | " ENCAP_SEG6LOCAL " | " ENCAP_IOAM6 " ] "
+
+.ti -8
+.IR ENCAP_MPLS " := "
+.BR mpls " [ "
+.IR LABEL " ] ["
+.B  ttl
+.IR TTL " ]"
+
+.ti -8
+.IR ENCAP_IP " := "
+.B ip
+.B id
+.IR TUNNEL_ID
+.B  dst
+.IR REMOTE_IP " [ "
+.B src
+.IR SRC " ] ["
+.B tos
+.IR TOS " ] ["
+.B  ttl
+.IR TTL " ] ["
+.BR key " ] ["
+.BR csum " ] ["
+.BR seq " ] ["
+.IR GENEVE_OPTS " | "
+.IR VXLAN_OPTS " | "
+.IR ERSPAN_OPTS " ]"
+
+.ti -8
+.IR ENCAP_BPF " := "
+.BR bpf " [ "
+.B in
+.IR PROG " ] ["
+.B out
+.IR PROG " ] ["
+.B xmit
+.IR PROG " ] ["
+.B headroom
+.IR SIZE " ]"
+
+.ti -8
+.IR ENCAP_SEG6 " := "
+.B seg6
+.BR mode " [ "
+.BR encap " | " encap.red " | " inline " | " l2encap " | " l2encap.red " ] "
+.B segs
+.IR SEGMENTS " [ "
+.B hmac
+.IR KEYID " ]"
+
+.ti -8
+.IR ENCAP_SEG6LOCAL " := "
+.B seg6local
+.BR action
+.IR SEG6_ACTION " [ "
+.IR SEG6_ACTION_PARAM " ] [ "
+.BR count " ] "
+
+.ti -8
+.IR ENCAP_IOAM6 " := "
+.BR ioam6 " ["
+.B freq
+.IR K "/" N " ] "
+.BR mode " [ "
+.BR inline " | " encap " | " auto " ] ["
+.B tunsrc
+.IR ADDRESS " ] ["
+.B tundst
+.IR ADDRESS " ] "
+.B trace
+.B prealloc
+.B type
+.IR IOAM6_TRACE_TYPE
+.B ns
+.IR IOAM6_NAMESPACE
+.B size
+.IR IOAM6_TRACE_SIZE
+
+.ti -8
+.IR ROUTE_GET_FLAGS " := "
+.IR ROUTE_GET_FLAG " [ "
+.IR ROUTE_GET_FLAGS " ] "
+
+.ti -8
+.IR ROUTE_GET_FLAG " := "
+.BR "[ "
+.BR connected " | " fibmatch " | " notify
+.BR "]"
+
+.SH "描述"
+.B ip route
+用于操作内核路由表中的条目\&.
+.sp
+.B 路由类型：
+
+.in +8
+.B unicast
+- 该路由条目描述到路由前缀所覆盖目的地的真实路径\&.
+
+.sp
+.B unreachable
+- 这些目的地不可达\&.
+数据包被丢弃，并生成 ICMP 消息
+.I host unreachable
+\&.
+本地发送方得到
+.I EHOSTUNREACH
+错误\&.
+
+.sp
+.B blackhole
+- 这些目的地不可达\&.
+数据包被静默丢弃\&.
+本地发送方得到
+.I EINVAL
+错误\&.
+
+.sp
+.B prohibit
+- 这些目的地不可达\&.
+数据包被丢弃，并生成 ICMP 消息
+.I communication administratively prohibited
+\&.
+本地发送方得到
+.I EACCES
+错误\&.
+
+.sp
+.B local
+- 这些目的地被分配给本主机\&.
+数据包被环回并在本地投递\&.
+
+.sp
+.B broadcast
+- 这些目的地是广播地址\&.
+数据包以链路广播方式发送\&.
+
+.sp
+.B throw
+- 与策略规则配合使用的特殊控制路由\&.
+若选中了这类路由，
+该表中的查找即告终止，
+并假装没有找到路由\&.
+在没有策略路由的情况下，
+它等同于路由表中不存在该路由\&.
+数据包被丢弃，并生成 ICMP 消息
+.I net unreachable
+\&.
+本地发送方得到
+.I ENETUNREACH
+错误\&.
+
+.sp
+.B nat
+- 特殊的 NAT 路由\&.
+该前缀覆盖的目的地
+被视为虚拟的（或外部的）地址，
+转发前需要翻译为真实（或内部）地址\&.
+要翻译到的地址用属性
+.BR "via" .
+选择\&.
+.B 警告：
+Linux 2.6 已不再支持路由 NAT\&.
+
+.sp
+.B anycast
+.RI "- " "not implemented"
+这些目的地是分配给本主机的
+.I anycast
+地址\&.
+它们基本等同于
+.B local
+，区别只在于：
+这类地址用作任何数据包的源地址时都是无效的\&.
+
+.sp
+.B multicast
+- 用于组播路由的特殊类型\&.
+它不存在于普通路由表中\&.
+.in -8
+
+.P
+.B 路由表：
+Linux-2.x 可以把路由打包进多个路由表，
+这些路由表用 1 到 2^32\-1 范围内的数字标识，
+或用
+.BR /usr/share/iproute2/rt_tables " 或 " /etc/iproute2/rt_tables
+中的名字标识
+（若后者存在则优先）\&.
+默认所有普通路由都插入到
+.B main
+表（ID 254），内核在计算路由时只使用这张表\&.
+取值 0、253、254 和 255 保留供内置使用\&.
+
+.sp
+实际上总还有另一张表存在，
+它不可见，却更加重要，那就是
+.B local
+表（ID 255）\&.
+这张表由本地地址和广播地址的路由组成\&.
+内核自动维护这张表，
+管理员通常既不需要修改它，
+甚至也不需要去看它\&.
+
+使用
+.I policy routing
+（策略路由）时，
+多张路由表才派上用场\&.
+
+.TP
+ip route add
+新增路由
+.TP
+ip route change
+更改路由
+.TP
+ip route replace
+更改或新增一条路由
+.RS
+.TP
+.BI to " TYPE PREFIX "（默认）
+该路由的目的前缀\&.
+若省略
+.I TYPE
+，
+.B ip
+假定类型为
+.BR "unicast" .
+.I TYPE
+的其它取值已列在上面\&.
+.I PREFIX
+是一个 IP 或 IPv6 地址，
+后面可选地跟一个斜杠和前缀长度\&.
+若缺少前缀长度，
+.B ip
+假定为全长度的主机路由\&.
+另有一个特殊的
+.I PREFIX
+.B default
+，
+它等价于 IP 的
+.B 0/0
+或 IPv6 的
+.BR "::/0" .
+
+.TP
+.BI tos " TOS"
+.TP
+.BI dsfield " TOS"
+服务类型（TOS）键\&.
+该键没有关联的掩码，
+最长匹配按如下方式理解：
+先比较路由的 TOS 与数据包的 TOS；
+若二者不相等，
+该数据包仍可能匹配 TOS 为零的路由\&.
+.I TOS
+可以是一个 8 位十六进制数，
+也可以是
+.BR /usr/share/iproute2/rt_dsfield " 或 " /etc/iproute2/rt_dsfield
+中的标识符
+（若后者存在则优先）\&.
+
+.TP
+.BI metric " NUMBER"
+.TP
+.BI preference " NUMBER"
+该路由的偏好值\&.
+.I NUMBER
+是任意 32 位数，
+取值较小的路由优先\&.
+
+.TP
+.BI table " TABLEID"
+要把该路由加入的表\&.
+.I TABLEID
+可以是一个数字，
+也可以是
+.BR /usr/share/iproute2/rt_tables " 或 " /etc/iproute2/rt_tables
+中的字符串
+（若后者存在则优先）\&.
+若省略该参数，
+.B ip
+假定为
+.B main
+表，
+但
+.BR local ", " broadcast " 和 " nat
+路由除外，
+它们默认被放入
+.B local
+表\&.
+
+.TP
+.BI vrf " NAME"
+要把该路由加入的 vrf 名称\&.
+这隐含地表示 VRF 关联的那张表\&.
+
+.TP
+.BI dev " NAME"
+输出设备名称\&.
+
+.TP
+.BI via " [ FAMILY ] ADDRESS"
+下一跳路由器的地址，
+属于地址族 FAMILY\&.
+实际上该字段的含义取决于路由类型\&.
+对普通的
+.B unicast
+路由而言，
+它是真正的下一跳路由器；
+若是以 BSD 兼容模式安装的直接路由，
+它也可以是该接口的本地地址\&.
+对 NAT 路由而言，
+它是翻译后 IP 目的地址块的第一个地址\&.
+
+.TP
+.BI src " ADDRESS"
+向该路由前缀覆盖的目的地发送时
+优先使用的源地址\&.
+
+.TP
+.BI realm " REALMID"
+该路由所属的 realm\&.
+.I REALMID
+可以是一个数字，
+也可以是
+.BR /usr/share/iproute2/rt_realms " 或 " /etc/iproute2/rt_realms
+中的字符串
+（若后者存在则优先）\&.
+
+.TP
+.BI mtu " MTU"
+.TP
+.BI "mtu lock" " MTU"
+通往目的地路径上的 MTU\&.
+若不使用
+.B lock
+修饰符，
+内核可能因路径 MTU 发现而更新该 MTU\&.
+若使用
+.B lock
+修饰符，
+则不会尝试路径 MTU 发现，
+所有数据包在 IPv4 情况下都不带 DF 位发送，
+或在 IPv6 情况下被分片到 MTU 大小\&.
+
+.TP
+.BI window " NUMBER"
+TCP 向这些目的地通告的最大窗口，
+以字节计\&.
+它限制我们的 TCP 对端允许发送给我们的最大数据突发量\&.
+
+.TP
+.BI rtt " TIME"
+初始 RTT（'Round Trip Time'，往返时延）估计值\&.
+若未指定后缀，
+单位为原始值，
+直接传给路由代码，
+以保持与先前版本的兼容\&.
+否则，
+用 s、sec 或 secs 后缀表示秒，
+用 ms、msec 或 msecs 后缀表示毫秒\&.
+
+
+.TP
+.BI rttvar " TIME " "（仅 Linux 2.3.15+）"
+初始 RTT 波动估计值\&.
+取值的指定方式与上面的
+.BI rtt
+相同\&.
+
+.TP
+.BI rto_min " TIME " "（仅 Linux 2.6.23+）"
+与该目的地通信时
+要使用的最小 TCP 重传超时时间\&.
+取值的指定方式与上面的
+.BI rtt
+相同\&.
+
+.TP
+.BI ssthresh " NUMBER " "（仅 Linux 2.3.15+）"
+初始慢启动门限的估计值\&.
+
+.TP
+.BI cwnd " NUMBER " "（仅 Linux 2.3.15+）"
+拥塞窗口的钳制上限\&.
+若不使用
+.B lock
+标志，该值会被忽略\&.
+
+.TP
+.BI initcwnd " NUMBER " "（仅 Linux 2.5.70+）"
+到该目的地连接的初始拥塞窗口大小\&.
+实际的窗口大小是该值乘以同一连接的 MSS
+（''Maximal Segment Size''，最大报文段长度）\&.
+默认为零，
+表示使用 RFC2414 中规定的取值\&.
+
+.TP
+.BI initrwnd " NUMBER " "（仅 Linux 2.6.33+）"
+到该目的地连接的初始接收窗口大小\&.
+实际窗口大小是该值乘以该连接的 MSS\&.
+默认值为零，
+表示使用慢启动的取值\&.
+
+.TP
+.BI features " FEATURES "（仅 Linux 3.18+）
+启用或禁用按路由的特性\&.
+目前唯一可用的特性是
+.B ecn
+，用于在发起到给定目的地网络的连接时
+启用显式拥塞通知\&.
+在响应来自该网络的连接请求时，
+即使
+.B net.ipv4.tcp_ecn
+这个 sysctl 被设为 0，
+也会使用 ecn\&.
+
+.TP
+.BI quickack " BOOL " "（仅 Linux 3.11+）"
+启用或禁用到该目的地的连接的快速确认\&.
+
+.TP
+.BI fastopen_no_cookie " BOOL " "（仅 Linux 4.15+）"
+对到该目的地的连接启用无 cookie 的 TCP Fastopen\&.
+
+.TP
+.BI congctl " NAME " "（仅 Linux 3.20+）"
+.TP
+.BI "congctl lock" " NAME " "（仅 Linux 3.20+）"
+仅为给定的目的地指定某个 TCP 拥塞控制算法\&.
+若未指定，
+Linux 会保持当前全局默认的 TCP 拥塞控制算法，
+或由应用设置的那个\&.
+若不使用
+.B lock
+修饰符，
+应用仍可能覆盖为该目的地建议的拥塞控制算法\&.
+若使用
+.B lock
+修饰符，
+则不允许应用覆盖为该目的地指定的拥塞控制算法，
+从而强制／保证使用所提出的算法\&.
+
+.TP
+.BI advmss " NUMBER " "（仅 Linux 2.3.15+）"
+建立 TCP 连接时向这些目的地通告的 MSS
+（''Maximal Segment Size''，最大报文段长度）\&.
+若未给出，
+Linux 使用根据第一跳设备 MTU 计算出的默认值\&.
+（若通往这些目的地的路径是不对称的，
+这个推测可能是错的。）\&.
+
+.TP
+.BI reordering " NUMBER " "（仅 Linux 2.3.15+）"
+通往该目的地路径上的最大重排\&.
+若未给出，
+Linux 使用通过
+.B sysctl
+变量
+.BR "net/ipv4/tcp_reordering" .
+选定的值\&.
+
+.TP
+.BI nexthop " NEXTHOP"
+多路径路由的下一跳\&.
+.I NEXTHOP
+是一个带有自身语法的复杂值，
+其语法与顶层参数列表类似：
+
+.in +8
+.BI via " [ FAMILY ] ADDRESS"
+- 是下一跳路由器\&.
+.sp
+
+.BI dev " NAME"
+- 是输出设备\&.
+.sp
+
+.BI weight " NUMBER"
+- 是多路径路由中该元素的权重，
+反映其相对带宽或质量\&.
+.in -8
+
+iproute2 内部使用的缓冲区
+限制了单次可指定的下一跳数量上限\&.
+若只给出
+.I ADDRESS
+，
+当前缓冲区大小允许 144 个 IPv6 下一跳
+和 253 个 IPv4 下一跳\&.
+对 IPv4 而言，
+这实际上限制了每条路由可能的下一跳数量\&.
+对 IPv6 而言，
+还可以通过
+.B "ip route append"
+命令把更多下一跳追加到同一条路由\&.
+
+.TP
+.BI scope " SCOPE_VAL"
+该路由前缀覆盖目的地的作用域\&.
+.I SCOPE_VAL
+可以是一个数字，
+也可以是
+.BR /usr/share/iproute2/rt_scopes " 或 " /etc/iproute2/rt_scopes
+中的字符串
+（若后者存在则优先）\&.
+若省略该参数，
+.B ip
+对所有经网关的
+.B unicast
+路由假定作用域为
+.B global
+，对直接
+.BR unicast " 和 " broadcast
+路由假定作用域为
+.B link
+，对
+.BR host " 为 " local
+路由假定作用域为
+.B host
+\&.
+
+.TP
+.BI protocol " RTPROTO"
+该路由的路由协议标识符\&.
+.I RTPROTO
+可以是一个数字，
+也可以是
+.BR /usr/share/iproute2/rt_protos " 或 " /etc/iproute2/rt_protos
+中的字符串
+（若后者存在则优先）\&.
+若未给出路由协议 ID，
+.B ip
+假定协议为
+.B boot
+（即假定该路由是由某个
+并不清楚自己在做什么的人添加的）\&.
+有几个协议值有固定的解释\&.
+即：
+
+.in +8
+.B redirect
+- 该路由是因 ICMP 重定向而安装的\&.
+.sp
+
+.B kernel
+- 该路由是内核在自动配置期间安装的\&.
+.sp
+
+.B boot
+- 该路由是在启动过程中安装的\&.
+若启动了路由守护进程，
+它会把这些路由全部清除\&.
+.sp
+
+.B static
+- 该路由是管理员为覆盖动态路由而安装的\&.
+路由守护进程会尊重它们，
+并且很可能还会把它们通告给对端\&.
+.sp
+
+.B ra
+- 该路由是由路由器发现协议安装的\&.
+.in -8
+
+.sp
+其余取值未被保留，
+管理员可以自行指派（或不指派）协议标记\&.
+
+.TP
+.B onlink
+假装下一跳直接连接在本链路上，
+即使它与任何接口前缀都不匹配\&.
+
+.TP
+.BI pref " PREF"
+IPv6 路由偏好\&.
+.I PREF
+是一个字符串，
+按 RFC4191 中针对路由器发现消息的定义
+指定该路由的偏好\&.
+即：
+
+.in +8
+.B low
+- 该路由优先级最低
+.sp
+
+.B medium
+- 该路由为默认优先级
+.sp
+
+.B high
+- 该路由优先级最高
+.sp
+
+.TP
+.BI nhid " ID"
+使用给定 ID 的下一跳对象作为下一跳说明\&.
+.sp
+.TP
+.BI encap " ENCAPTYPE ENCAPHDR"
+为该路由附加隧道封装属性\&.
+.sp
+.I ENCAPTYPE
+是一个字符串，
+指定受支持的封装类型\&.
+即：
+
+.in +8
+.BI mpls
+- 封装类型 MPLS
+.sp
+.BI ip
+- IP 封装（Geneve、GRE、VXLAN 等）
+.sp
+.BI bpf
+- 执行 BPF 程序
+.sp
+.BI seg6
+- 封装类型 IPv6 分段路由
+.sp
+.BI seg6local
+- 本地 SRv6 分段处理
+.sp
+.BI ioam6
+- 封装类型 IPv6 IOAM
+.sp
+.BI xfrm
+- 封装类型 XFRM
+
+.in -8
+.I ENCAPHDR
+是一组针对该
+.I ENCAPTYPE
+的特定封装属性\&.
+
+.in +8
+.B mpls
+.in +2
+.I MPLSLABEL
+- MPLS 标签栈，标签之间以
+.I "/"
+分隔
+.sp
+
+.B ttl
+.I TTL
+- 用于 MPLS 头的 TTL，或 0 表示从 IP 头继承
+.in -2
+.sp
+
+.B ip
+.in +2
+.B id
+.I TUNNEL_ID
+- 隧道 ID（例如 VXLAN 隧道中的 VNI）
+.sp
+
+.B  dst
+.I REMOTE_IP
+- 外层头的目的 IP 地址（IPv4 或 IPv6）
+.sp
+
+.B src
+.I SRC
+- 外层头的源 IP 地址（IPv4 或 IPv6）
+.sp
+
+.B tos
+.I TOS
+- 外层头的 TOS
+.sp
+
+.B ttl
+.I TTL
+- 外层头的 TTL
+.sp
+
+.B key
+- GRE 隧道中外层头带 key 的标志
+.sp
+
+.B csum
+- GRE 隧道中外层头带 csum 的标志
+.sp
+
+.B seq
+- GRE 隧道中外层头带 seq 的标志
+.sp
+
+.I GENEVE_OPTS
+- 以 CLASS:TYPE:DATA 的形式指定，
+其中 CLASS 表示为 16 位十六进制值，
+TYPE 表示为 8 位十六进制值，
+DATA 表示为变长的十六进制值\&.
+此外还可以指定多个选项，
+用逗号分隔符列出\&.
+.sp
+
+.I VXLAN_OPTS
+- 以 GBP 的形式指定，为一个 32 位数\&.
+不支持多个选项\&.
+.sp
+
+.I ERSPAN_OPTS
+- 以 VERSION:INDEX:DIR:HWID 的形式指定，
+其中 VERSION 表示为 8 位数，
+INDEX 表示为 32 位数，
+DIR 和 HWID 表示为 8 位数\&.
+不支持多个选项\&.
+注意，当 VERSION 为 1 时使用 INDEX，
+当 VERSION 为 2 时使用 DIR 和 HWID\&.
+.in -2
+.sp
+
+.B bpf
+.in +2
+.B in
+.I PROG
+- 对收到的数据包执行的 BPF 程序
+.sp
+
+.B out
+.I PROG
+- 对发出的数据包执行的 BPF 程序
+.sp
+
+.B xmit
+.I PROG
+- 对已发送的数据包执行的 BPF 程序
+.sp
+
+.B headroom
+.I SIZE
+- 头部 BPF 程序所附加的大小（xmit）
+.in -2
+.sp
+
+.B seg6
+.in +2
+.B mode inline
+- 直接在 IPv6 头之后插入分段路由头
+.sp
+
+.B mode encap
+- 把数据包封装在带 SRH 的外层 IPv6 头中
+.sp
+
+.B mode encap.red
+- 把数据包封装在带 SRH 的外层 IPv6 头中，
+并应用缩减后的分段列表\&.
+当只有一个分段且不存在 HMAC 时，
+SRH 被省略\&.
+.sp
+
+.B mode l2encap
+- 把进入的 L2 帧封装在外层 IPv6 头和 SRH 中
+.sp
+
+.B mode l2encap.red
+- 把进入的 L2 帧封装在外层 IPv6 头和 SRH 中，
+并应用缩减后的分段列表\&.
+当只有一个分段且不存在 HMAC 时，
+SRH 被省略\&.
+.sp
+
+.I SEGMENTS
+- 以逗号分隔的 IPv6 地址列表
+.sp
+
+.I KEYID
+- 十进制表示的数值\&.
+参见 \fBip-sr\fR(8)\&.
+.in -2
+.sp
+
+.B seg6local
+.in +2
+.IR SEG6_ACTION " [ "
+.IR SEG6_ACTION_PARAM " ] [ "
+.BR count " ] "
+- 对匹配的数据包执行的操作\&.
+可选的 \fBcount\fR 属性
+用于收集动作处理的统计信息\&.
+实现了三个计数器：
+1）被正确处理的数据包；
+2）被正确处理的字节；
+3）导致处理错误的数据包
+（即缺少 SID 列表、SID 列表错误等）\&.
+要获取与某个动作相关的计数器，
+请在 \fBshow\fR 命令中使用 \fB-s\fR 标志\&.
+目前支持的动作如下
+（\fBLinux 4.14+ only\fR）\&.
+.in +2
+
+.BR End " [ " flavors
+.IR FLAVORS " ] "
+- 作为中间分段端点的常规 SRv6 处理\&.
+该动作只接受 Segments Left 值非零的数据包，
+其它匹配的数据包会被丢弃\&.
+flavors 的存在
+可以根据用户提供的 Flavor 操作
+以及数据包中携带的信息，
+改变 End 行为的常规处理方式\&.
+参见 "Flavors parameters"（Flavors 参数）一节\&.
+
+.B End.X nh6
+.I NEXTHOP
+.RB [ " flavors "
+.IR FLAVORS " ] "
+- 作为中间分段端点的常规 SRv6 处理\&.
+此外，把处理后的数据包转发到给定的下一跳\&.
+该动作只接受 Segments Left 值非零的数据包，
+其它匹配的数据包会被丢弃\&.
+flavors 的存在
+可以根据用户提供的 Flavor 操作
+以及数据包中携带的信息，
+改变 End.X 行为的常规处理方式\&.
+参见 "Flavors parameters"（Flavors 参数）一节\&.
+
+
+.B End.DX6 nh6
+.I NEXTHOP
+- 解封装内层 IPv6 数据包并转发到指定下一跳\&.
+若该参数设为 ::，
+则按本地选择规则选取下一跳\&.
+该动作只接受 Segments Left 值为零或根本没有 SRH、
+且带有内层 IPv6 数据包的数据包，
+其它匹配的数据包会被丢弃\&.
+
+.BR End.DT6 " { " table " | " vrftable " } "
+.I TABLEID
+- 解封装内层 IPv6 数据包，
+并按指定的查找表转发\&.
+.I TABLEID
+可以是一个数字，
+也可以是
+.BR /usr/share/iproute2/rt_tables " 或 " /etc/iproute2/rt_tables
+中的字符串
+（若后者存在则优先）\&.
+若使用
+.B vrftable
+，参数必须是与该表 ID 关联的 VRF 设备\&.
+而且与该表 ID 关联的 VRF 表
+必须开启 VRF 严格模式
+（net.vrf.strict_mode=1）\&.
+该动作只接受 Segments Left 值为零或根本没有 SRH、
+且带有内层 IPv6 数据包的数据包，
+其它匹配的数据包会被丢弃\&.
+
+.B End.DT4 vrftable
+.I TABLEID
+- 解封装内层 IPv4 数据包，
+并按指定的查找表转发\&.
+.I TABLEID
+可以是一个数字，
+也可以是
+.BR /usr/share/iproute2/rt_tables " 或 " /etc/iproute2/rt_tables
+中的字符串
+（若后者存在则优先）\&.
+参数必须是与该表 ID 关联的 VRF 设备\&.
+而且与该表 ID 关联的 VRF 表
+必须开启 VRF 严格模式
+（net.vrf.strict_mode=1）\&.
+该动作只接受 Segments Left 值为零或根本没有 SRH、
+且带有内层 IPv4 数据包的数据包，
+其它匹配的数据包会被丢弃\&.
+
+.B End.DT46 vrftable
+.I TABLEID
+- 解封装内层 IPv4 或 IPv6 数据包，
+并按指定的查找表转发\&.
+.I TABLEID
+可以是一个数字，
+也可以是
+.BR /usr/share/iproute2/rt_tables " 或 " /etc/iproute2/rt_tables
+中的字符串
+（若后者存在则优先）\&.
+参数必须是与该表 ID 关联的 VRF 设备\&.
+而且与该表 ID 关联的 VRF 表
+必须开启 VRF 严格模式
+（net.vrf.strict_mode=1）\&.
+该动作只接受 Segments Left 值为零或根本没有 SRH、
+且带有内层 IPv4 或 IPv6 数据包的数据包，
+其它匹配的数据包会被丢弃\&.
+
+.B End.B6 srh segs
+.IR SEGMENTS " [ "
+.B hmac
+.IR KEYID " ] "
+- 把指定的 SRH 紧接在 IPv6 头之后插入，
+用新插入 SRH 的第一个分段更新目的地址，
+然后转发由此得到的数据包\&.
+原有的 SRH 不会被修改\&.
+该动作只接受 Segments Left 值非零的数据包，
+其它匹配的数据包会被丢弃\&.
+
+.B End.B6.Encaps srh segs
+.IR SEGMENTS " [ "
+.B hmac
+.IR KEYID " ] "
+- 作为中间分段端点的常规 SRv6 处理\&.
+- 作为中间分段端点的常规 SRv6 处理\&.
+此外，把匹配的数据包封装在外层 IPv6 头中，
+其后紧跟指定的 SRH\&.
+外层 IPv6 头的目的地址
+设为新 SRH 的第一个分段\&.
+源地址的设置方式参见 \fBip-sr\fR(8)\&.
+
+.B Flavors 参数
+
+flavors 表示可以修改或扩展
+部分既有行为的附加操作\&.
+.in +2
+
+.B flavors
+.IR OPERATION "[," OPERATION "] [" ATTRIBUTES "]"
+.in +2
+
+.IR OPERATION " := { "
+.BR psp " | "
+.BR usp " | "
+.BR usd " | "
+.BR next-csid " }"
+
+.IR ATTRIBUTES " := {"
+.IR "KEY VALUE" " } ["
+.IR ATTRIBUTES " ]"
+
+.IR KEY " := { "
+.BR lblen " | "
+.BR nflen " } "
+.in -2
+
+.B psp
+- 倒数第二个分段弹出（PSP）操作把 SID 列表
+（由最外层 SRH 携带）中的最后一个 SID
+复制到 IPv6 目的地址（DA），
+并把 SRH 从 IPv6 头中移除（即弹出）\&.
+PSP 操作只发生在倒数第二个 SR 分段端点节点
+（例如 Segments Left 必须为 1），
+在非倒数第二个端点节点不会发生\&.
+该 flavor 目前只被 End 行为支持\&.
+
+.B usp
+- SRH 的最终分段弹出（内核尚不支持）
+
+.B usd
+- 最终分段解封装（内核尚不支持）
+
+.B next-csid
+- NEXT-C-SID 机制提供了在单个 128 位 SID 地址内
+编码若干 SRv6 分段的可能\&.
+NEXT-C-SID flavor 可以配置为
+支持用户提供的 Locator-Block 和 Locator-Node Function 长度\&.
+若在配置带 NEXT-C-SID flavor 的 SRv6 End 行为实例时
+用户没有提供 Locator-Block 和／或 Locator-Node Function 长度，
+则默认 Locator-Block 为 32 位、
+Locator-Node Function 为 16 位\&.
+
+.BI lblen " VALUE "
+- 定义 NEXT-C-SID flavor 的 Locator-Block 长度\&.
+Locator-Block 长度必须大于 0 且能被 8 整除\&.
+该属性只能与 NEXT-C-SID flavor 一起使用\&.
+
+.BI nflen " VALUE "
+- 定义 NEXT-C-SID flavor 的 Locator-Node Function 长度\&.
+Locator-Node Function 长度必须大于 0 且能被 8 整除\&.
+该属性只能与 NEXT-C-SID flavor 一起使用\&.
+.in -4
+
+.B ioam6
+.in +2
+.B freq K/N
+- 每 N 个数据包中注入 K 个 IOAM（默认为 1/1）\&.
+
+.B mode inline
+- 直接在 IPv6 头之后插入 IOAM（默认模式）\&.
+.sp
+
+.B mode encap
+- 把数据包封装在外层 IPv6 头中并带上 IOAM\&.
+.sp
+
+.B mode auto
+- 对本地数据包自动使用 inline 模式，
+对传输中的数据包使用 encap 模式\&.
+.sp
+
+.B tunsrc
+.I ADDRESS
+- 隧道源（外层头）的 IPv6 地址，inline 模式下不使用\&.
+它是可选的：若未提供，
+则自动选择隧道源地址\&.
+
+.B tundst
+.I ADDRESS
+- 隧道目的（外层头）的 IPv6 地址，inline 模式下不使用\&.
+
+.B type
+.I IOAM6_TRACE_TYPE
+- 跟踪中所需的 IOAM 数据列表，以位域（24 位）表示\&.
+.sp
+
+.B ns
+.I IOAM6_NAMESPACE
+- 表示 IOAM 命名空间的数值\&.
+参见 \fBip-ioam\fR(8)\&.
+.sp
+
+.B size
+.I IOAM6_TRACE_SIZE
+- 预分配的跟踪数据块的大小，以八位组计\&.
+.in -2
+
+.B xfrm
+.in +2
+.B if_id
+.I IF_ID
+.B  " [ link_dev
+.IR LINK_DEV " ] "
+.in -4
+
+.in -8
+
+.TP
+.BI expires " TIME " "（仅 Linux 4.4+）"
+该路由会在 expires 时间之后被删除\&.
+.B 目前
+只支持 IPv6\&.
+
+.TP
+.BR ttl-propagate " { " enabled " | " disabled " } "
+控制 TTL 是否从任何封装层传播到未封装的数据包中，
+覆盖任何全局配置\&.
+目前只支持 MPLS\&.
+.RE
+
+.TP
+ip route delete
+删除路由
+.RS
+.B ip route del
+的参数与
+.BR "ip route add" ,
+相同，
+但它们的语义略有不同\&.
+
+键值
+.RB "(" to ", " tos ", " preference " and " table ")"
+用于选择要删除的路由\&.
+若存在可选属性，
+.B ip
+会验证它们与待删除路由的属性一致\&.
+若未找到具有给定键值和属性的路由，
+.B ip route del
+会失败\&.
+.RE
+
+.TP
+ip route show
+列出路由
+.RS
+该命令显示路由表的内容，
+或按某些条件选出的路由\&.
+
+.TP
+.BI to " SELECTOR "（默认）
+只选择来自给定目的地范围的路由\&.
+.I SELECTOR
+由一个可选修饰符
+.RB "(" root ", " match " or " exact ")"
+和一个前缀组成\&.
+.BI root " PREFIX"
+选择前缀不短于
+.IR PREFIX "."
+的路由\&.
+例如
+.BI root " 0/0"
+选择整个路由表\&.
+.BI match " PREFIX"
+选择前缀不长于
+.IR PREFIX "."
+的路由\&.
+例如
+.BI match " 10.0/16"
+会选出
+.IR 10.0/16 ","
+.IR 10/8 " and " 0/0 ,
+但不会选出
+.IR 10.1/16 " and " 10.0.0/24 .
+以及
+.IR 10.1/16 " and " 10.0.0/24 .
+还有
+.BI exact " PREFIX"
+（或只写
+.IR PREFIX ")"
+）
+选择具有该精确前缀的路由\&.
+若这些选项都不存在，
+.B ip
+假定
+.BI root " 0/0"
+，
+即列出整张表\&.
+
+.TP
+.BI tos " TOS"
+.TP
+.BI dsfield " TOS"
+只选择具有给定 TOS 的路由\&.
+
+.TP
+.BI table " TABLEID"
+显示来自这张（或这些）表的路由\&.
+默认显示
+.BR main " 表。"
+.I TABLEID
+既可以是某个真实表的 ID，
+也可以是下列特殊取值之一：
+.sp
+.in +8
+.B all
+- 列出所有表\&.
+.sp
+.B cache
+- 转储路由缓存\&.
+.in -8
+
+.TP
+.BI vrf " NAME"
+显示与该 vrf 名称关联的表中的路由
+
+.TP
+.B cloned
+.TP
+.B cached
+列出克隆路由，
+即那些因某个路由属性（例如 MTU）被更新，
+而从其它路由动态派生出来的路由\&.
+实际上它等同于
+.BR "table cache" "."
+
+.TP
+.BI from " SELECTOR"
+语法与
+.BR to ","
+相同，
+但它绑定的是源地址范围而非目的地\&.
+注意
+.B from
+选项只对克隆路由有效\&.
+
+.TP
+.BI protocol " RTPROTO"
+只列出该协议的路由\&.
+
+.TP
+.BI scope " SCOPE_VAL"
+只列出具有该作用域的路由\&.
+
+.TP
+.BI type " TYPE"
+只列出该类型的路由\&.
+
+.TP
+.BI dev " NAME"
+只列出经由该设备的路由\&.
+
+.TP
+.BI via " [ FAMILY ] PREFIX"
+只列出经由
+.IR PREFIX "."
+选出的下一跳路由器转发的路由\&.
+
+.TP
+.BI src " PREFIX"
+只列出首选源地址由
+.IR PREFIX "."
+选出的路由\&.
+
+.TP
+.BI realm " REALMID"
+.TP
+.BI realms " FROMREALM/TOREALM"
+只列出具有这些 realm 的路由\&.
+.RE
+
+.TP
+ip route flush
+清除路由表
+.RS
+该命令清除按某些条件选中的路由\&.
+
+.sp
+这些参数的语法和语义
+与
+.BR "ip route show" 
+的参数相同，
+但它不是列出路由表，而是清除它们\&.
+唯一的区别是默认动作：
+.B show
+会转储所有 IP main 路由表，而
+.B flush
+会打印辅助页面\&.
+
+.sp
+加上
+.B -statistics
+选项后，该命令会变得啰嗦，
+它会打印出被删除的路由数量，
+以及清除路由表所进行的轮数\&.
+若该选项给出两次，
+.B ip route flush
+还会按上一小节描述的格式
+转储所有被删除的路由\&.
+.RE
+
+.TP
+ip route get
+获取单条路由
+.RS
+该命令获取到某个目的地的单条路由，
+并按内核所见的样子打印其内容\&.
+
+.TP
+.BI fibmatch
+返回完整 fib 查找所匹配的路由\&.
+默认返回解析出的 dst 条目
+
+.TP
+.BI to " ADDRESS "（默认）
+目的地址\&.
+
+.TP
+.BI from " ADDRESS"
+源地址\&.
+
+.TP
+.BI tos " TOS"
+.TP
+.BI dsfield " TOS"
+服务类型\&.
+
+.TP
+.BI iif " NAME"
+预期该数据包到达所用的设备\&.
+
+.TP
+.BI oif " NAME"
+强制该数据包路由所用的输出设备\&.
+
+.TP
+.BI mark " MARK"
+防火墙标记
+.RB ( "fwmark" )
+
+.TP
+.BI vrf " NAME"
+强制该数据包路由所用的 vrf 设备\&.
+
+.TP
+.BI ipproto " PROTOCOL"
+路由查找所看到的 IP 协议
+
+.TP
+.BI sport " NUMBER"
+路由查找所看到的源端口
+
+.TP
+.BI dport " NUMBER"
+路由查找所看到的目的端口
+
+.TP
+.B connected
+若未给出源地址
+.RB "(option " from ")"
+则用第一次查找得到的首选地址作为源地址
+重新查找路由\&.
+若使用了策略路由，
+得到的可能是另一条路由\&.
+
+.TP
+.BI flowlabel " FLOWLABEL"
+路由查找所看到的 IPv6 流标签
+
+.P
+请注意，该操作并不等同于
+.BR "ip route show" .
+.B show
+显示的是已有路由\&.
+.B get
+则是解析它们，必要时创建新的克隆\&.
+本质上，
+.B get
+等同于沿着这条路径发送一个数据包\&.
+若未给出
+.B iif
+参数，
+内核会为把输出数据包发往所请求目的地的路由创建一条\&.
+这等同于 ping 该目的地
+随后再执行
+.BR "ip route ls cache" ，
+不过实际上并没有发送任何数据包\&.
+若给出了
+.B iif
+参数，
+内核会假装有一个数据包从该接口到达，
+并搜索一条转发该数据包的路径\&.
+.RE
+
+.TP
+ip route save
+把路由表信息保存到标准输出
+.RS
+该命令的行为类似
+.BR "ip route show"，
+只是输出的是原始数据，
+适合传递给
+.BR "ip route restore" .
+.RE
+
+.TP
+ip route restore
+从标准输入恢复路由表信息
+.RS
+该命令期望读入由
+.BR "ip route save" 
+返回的数据流\&.
+它会尝试把路由表信息
+精确恢复成保存时的样子，
+因此数据流中对信息的任何转换
+（例如设备索引）必须事先完成\&.
+已有的路由保持不变\&.
+数据流中指定、但表中已存在的路由会被忽略\&.
+.RE
+
+.SH "注意事项"
+自 Linux 内核 3.6 版起，IPv4 不再有路由缓存
+了\&.
+因此
+.B "ip route show cached"
+在使用该内核版本或更新版本的系统上
+永远不会打印任何条目\&.
+
+.SH "示例"
+.PP
+ip ro
+.RS 4
+显示内核中的所有路由条目\&.
+.RE
+.PP
+ip route add default via 192.168.1.1 dev eth0
+.RS 4
+添加一条默认路由（适用于所有地址），
+经由本地网关 192.168.1.1，
+该网关可在设备 eth0 上到达\&.
+.RE
+.PP
+ip route add 10.1.1.0/30 encap mpls 200/300 via 10.1.1.1 dev eth0
+.RS 4
+添加一条 IPv4 路由，并附带 MPLS 封装属性\&.
+.RE
+.PP
+ip -6 route add 2001:db8:1::/64 encap seg6 mode encap segs 2001:db8:42::1,2001:db8:ffff::2 dev eth0
+.RS 4
+添加一条 IPv6 路由，并附带 SRv6 封装和两个分段\&.
+.RE
+.PP
+ip -6 route add 2001:db8:1::/64 encap seg6local action End.DT46 vrftable 100 dev vrf100
+.RS 4
+添加一条 IPv6 路由，
+带 SRv6 解封装，
+并在 VRF 表中查找后转发\&.
+.RE
+.PP
+ip -6 route add 2001:db8:1::/64 encap seg6local action End flavors psp dev eth0
+.RS 4
+添加一条 IPv6 路由，
+带 SRv6 End 行为并启用 psp flavor\&.
+.RE
+.PP
+ip -6 route add 2001:db8:1::/64 encap seg6local action End flavors next-csid dev eth0
+.RS 4
+添加一条 IPv6 路由，
+带 SRv6 End 行为并启用 next-csid flavor\&.
+.RE
+.PP
+ip -6 route add 2001:db8:1::/64 encap seg6local action End flavors next-csid lblen 48 nflen 16 dev eth0
+.RS 4
+添加一条 IPv6 路由，
+带 SRv6 End 行为并启用 next-csid flavor，
+以及用户提供的 Locator-Block 和 Locator-Node Function 长度\&.
+.RE
+.PP
+ip -6 route add 2001:db8:1::/64 encap ioam6 freq 2/5 mode encap tundst 2001:db8:42::1 trace prealloc type 0x800000 ns 1 size 12 dev eth0
+.RS 4
+添加一条 IPv6 路由，
+带 IOAM 预分配跟踪封装（ip6ip6），
+其中只包含跳数限制和节点 ID，
+配置为 IOAM 命名空间 1，
+预分配数据块为 12 个八位组
+（每 5 个数据包中注入 2 个）\&.
+.RE
+.PP
+ip route add 10.1.1.0/30 nhid 10
+.RS 4
+添加一条 IPv4 路由，
+使用 ID 为 10 的下一跳对象\&.
+.RE
+
+.SH "相关命令"
+.br
+.BR ip (8)
+
+.SH "作者"
+原始手册页作者：Michail Litvak <mci@owl.openwall.com>
