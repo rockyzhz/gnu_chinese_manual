@@ -1,0 +1,170 @@
+.ll 140
+.TH SG_SAT_SET_FEATURES "9" "November 2014" "sg3_utils\-1.40" "sg3_utils 工具"
+.SH "名称"
+sg_sat_set_features \- 经 SCSI 到 ATA
+翻译（SAT）层使用 ATA SET FEATURES 命令
+.SH "概述"
+.B sg_sat_set_features
+[\fI\-\-count=CO\fR] [\fI\-\-ck_cond\fR] [\fI--extended\fR]
+[\fI\-\-feature=FEA\fR] [\fI\-\-help\fR] [\fI\-\-lba=LBA\fR]
+[\fI\-\-len=\fR{16|12}] [\fI\-\-readonly\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送一条
+ATA SET FEATURES 命令。
+该命令用于更改 ATA 非分组设备
+（即磁盘）和分组设备
+（例如 cd/dvd 驱动器）的设置。
+它并不直接把 SET FEATURES 命令
+发送给设备，而是经 SCSI 传输发送，
+假定该传输中包含一个
+SCSI 到 ATA 翻译（SAT）层（SATL）。
+SATL 可能位于操作系统驱动中、
+主机总线适配器固件中，
+或某个外置机箱中。
+.PP
+SAT 标准（SAT ANSI INCITS
+431\-2007，先前草案为 www.t10.org
+上的 sat\-r09.pdf）定义了两条
+SCSI "ATA PASS\-THROUGH" 命令：
+一条使用 16 字节的 "cdb"，
+另一条使用 12 字节的 cdb。
+本工具默认使用 16 字节 cdb 的变体。
+SAT\-2 也是一个标准：
+SAT\-2 ANSI INCITS 465\-2010，
+其先前草案为 sat2r09.pdf。
+SAT-3 项目已经启动，
+最新草案为 sat3r05b.pdf。
+.PP
+这些特性可以用 sg_sat_identify
+工具读取，该工具使用
+ATA IDENTIFY DEVICE
+（用于非分组设备）或
+IDENTIFY PACKET DEVICE
+（用于分组设备）命令。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-c\fR, \fB\-\-count\fR=\fICO\fR
+数值 \fICO\fR 被放入
+ATA SET FEATURES 命令的
+"count" 字段中。
+只有某些子命令
+（该术语用于指放入
+"feature" 字段的值）
+才需要设置 count 字段。
+放入 "count" 字段的默认值是 0。
+.TP
+\fB\-C\fR, \fB\-\-ck_cond\fR
+设置 ATA PASS\-THROUGH SCSI cdb
+中的 CK_COND 位。
+默认设置为清除（即 0）。
+置位时，无论 ATA 命令
+成功还是失败，SATL 都应给出
+一个包含 ATA Result 描述符的
+检测数据缓冲区。
+清除时，只有在 ATA 命令失败时，
+SATL 才应给出包含
+ATA Result 描述符的检测数据缓冲区。
+.TP
+\fB\-e\fR, \fB\-\-extended\fR
+允许扩展的 LBA 编号
+（即大于 32 位）。
+该值对较大的 LBA 编号
+会自动启用，但也可以用
+此选项对较低的 LBA 编号
+显式启用。
+.TP
+\fB\-f\fR, \fB\-\-feature\fR=\fIFEA\fR
+数值 \fIFEA\fR 被放入
+ATA SET FEATURES 命令的
+"feature" 字段中。
+有时用 "subcommand"（子命令）
+一词指代该值。
+放入 "feature" 字段的默认值是 0，
+该值是保留值，
+因此不应改变任何东西。
+两个常见例子是
+2h 启用写缓存，
+82h 禁用写缓存。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出汇总命令行选项的
+用法信息，然后退出。
+若给出了 \fIDEVICE\fR 则忽略它。
+.TP
+\fB\-L\fR, \fB\-\-lba\fR=\fILBA\fR
+数值 \fILBA\fR 被放入
+ATA SET FEATURES 命令的
+"lba" 字段中。
+只有某些子命令
+（该术语用于指放入
+"feature" 字段的值）
+才需要设置 lba 字段。
+该值通常并不是其缩写
+所暗示的 "逻辑块地址"。
+放入 "lba" 字段的默认值是 0。
+\fILBA\fR 允许的最大值是
+0xfffffffe
+（若 \fI\-\-len=\fR12 则为 0xffffff）。
+.TP
+\fB\-l\fR, \fB\-\-len\fR={16|12}
+这是 ATA PASS\-THROUGH 命令
+所用的 SCSI cdb 的长度。
+参数可以是 16 或 12。
+默认是 16。
+有些 SCSI 传输无法传送
+长于 12 字节的 SCSI 命令。
+.TP
+\fB\-r\fR, \fB\-\-readonly\fR
+使 \fIDEVICE\fR 以只读标志
+（Unix 中的 O_RDONLY）打开。
+默认动作是以读写标志
+（Unix 中的 O_RDWR）
+打开 \fIDEVICE\fR。
+在某些情况下，若 \fIDEVICE\fR
+是以读写标志打开的，
+向 ATA 磁盘发送电源管理命令
+会被 close() 时的操作系统动作
+所抵消（例如操作系统可能认为
+它需要把某些东西刷写到磁盘）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串
+.SH "注释"
+在 2.4 系列的 Linux 内核中，
+\fIDEVICE\fR 必须是
+SCSI generic（sg）设备。
+在 2.6 和 3 系列中，
+也可以指定块设备
+（例如磁盘和 ATAPI DVD）。
+例如 "sg_inq /dev/sda"
+在 2.6 系列内核中可以工作。
+从 lk 2.6.6 起，
+也可以使用其他 SCSI "char"
+设备名（例如 "/dev/st0m"）。
+在 lk 2.6.29 之前，
+USB 大容量存储将检测数据
+限制为 18 字节，
+这使 \fB\-\-ck_cond\fR 选项
+产生奇怪的（被截断的）结果。
+.SH "退出状态"
+sg_sat_set_features 成功时
+退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com>
+报告缺陷。
+.SH "版权"
+Copyright \(co 2007\-2014 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_sat_identify(sg3_utils), sg_inq(sg3_utils), sdparm(sdparm),
+.B hdparm(hdparm)
