@@ -1,0 +1,68 @@
+.ll 140
+.TH mdflush 9 "2016-02-13" "USER COMMANDS" "用户命令"
+.SH "名称"
+mdflush \- 跟踪 md 刷写事件。使用 Linux eBPF/bcc。
+.SH "概述"
+.B mdflush
+.SH "描述"
+本工具跟踪 md（Linux 多设备驱动，
+即软件 RAID）的刷写事件，
+打印刷写的时间戳和 md 设备。
+了解这些刷写发生的时机，
+有助于与无法解释的
+磁盘延迟尖峰相关联。
+.PP
+其工作原理是使用动态跟踪
+跟踪内核 md_flush_request() 函数，
+该函数如有任何变化，
+本工具都需要相应更新。
+.PP
+请注意，刷写本身很可能
+源自 I/O 栈的更高层，
+例如文件系统。
+.PP
+由于本工具使用 BPF，
+只有 root 用户可以使用。
+.SH "运行要求"
+CONFIG_BPF 和 bcc。
+.SH "示例"
+.TP
+跟踪 md 刷写事件：
+#
+.B mdflush
+.SH "字段"
+.TP
+TIME
+刷写事件的时间（HH:MM:SS）。
+.TP
+PID
+事件发出时正在 CPU 上运行的
+进程 ID。这可能标识刷写的
+起因（例如 "sync" 命令），
+但通常标识的是
+管理 I/O 的内核工作线程。
+.TP
+COMM
+该 PID 的命令名。
+.TP
+DEVICE
+md 设备名。
+.SH "开销"
+预计可忽略不计。
+.SH "来源"
+本工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中
+附带的 _examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+biosnoop(8)
