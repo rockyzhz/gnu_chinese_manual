@@ -1,0 +1,105 @@
+.ll 140
+.TH "Simple action in tc" "9" "12 Jan 2015" "iproute2" "系统管理命令"
+.SH "名称"
+simple \- 基本示例动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action simple"
+[
+.BI sdata " STRING"
+] [
+.BI index " INDEX"
+] [
+.I CONTROL
+]
+.ti -8
+.IR CONTROL " := {"
+.BR reclassify " | " pipe " | " drop " | " continue " | " ok " }"
+.SH "描述"
+这是一个教学示例，
+而不是真正实用的动作。
+每次被访问时，它都会打印给定的
+.IR STRING ，
+该字符串可以是任意长度。
+.SH "选项"
+.TP
+.BI sdata " STRING"
+要打印的实际字符串。
+.TP
+.BI index " INDEX"
+可选的动作索引值。
+.TP
+.I CONTROL
+指示
+.B tc
+在执行动作后应如何继续。
+有关
+.I CONTROL
+可能取值的说明，见
+.BR tc-actions (8)。
+.SH "示例"
+下面的示例使内核在 eth0 上
+每看到一个入站 ICMP 时，
+就大喊 \&"Incoming ICMP!"。
+步骤如下：
+.IP 1) 4
+给 eth0 添加一个入站排队规则点
+.IP 2) 4
+在 eth0 的入站方向启动一条链，
+先匹配 ICMP，
+再调用 simple 动作来喊话。
+.IP 3) 4
+显示统计信息，
+表明该动作尚未看到任何数据包
+.IP 4) 4
+向 google 发送一个 ping 数据包
+（预期会收到回复）
+.IP 5) 4
+在日志中 grep，
+查看记录的消息
+.IP 6) 4
+再次显示统计信息，
+观察计数增加了 1
+.EX
+  $ tc qdisc add dev eth0 ingress
+  $ tc filter add dev eth0 parent ffff: protocol ip prio 5 \\
+	 u32 match ip protocol 1 0xff flowid 1:1 action simple sdata "Incoming ICMP"
+
+  $ sudo tc -s filter ls dev eth0 parent ffff:
+   filter protocol ip pref 5 u32
+   filter protocol ip pref 5 u32 fh 800: ht divisor 1
+   filter protocol ip pref 5 u32 fh 800::800 order 2048 key ht 800 bkt 0 flowid 1:1
+     match 00010000/00ff0000 at 8
+	action order 1: Simple <Incoming ICMP>
+	 index 4 ref 1 bind 1 installed 29 sec used 29 sec
+	 Action statistics:
+		Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0)
+		backlog 0b 0p requeues 0
+
+
+  $ ping -c 1 www.google.ca
+  PING www.google.ca (74.125.225.120) 56(84) bytes of data.
+  64 bytes from ord08s08-in-f24.1e100.net (74.125.225.120): icmp_req=1 ttl=53 time=31.3 ms
+
+  --- www.google.ca ping statistics ---
+  1 packets transmitted, 1 received, 0% packet loss, time 0ms
+  rtt min/avg/max/mdev = 31.316/31.316/31.316/0.000 ms
+
+  $ dmesg | grep simple
+  [135354.473951] simple: Incoming ICMP_1
+
+  $ sudo tc/tc -s filter ls dev eth0 parent ffff:
+  filter protocol ip pref 5 u32
+  filter protocol ip pref 5 u32 fh 800: ht divisor 1
+  filter protocol ip pref 5 u32 fh 800::800 order 2048 key ht 800 bkt 0 flowid 1:1
+    match 00010000/00ff0000 at 8
+	action order 1: Simple <Incoming ICMP>
+	 index 4 ref 1 bind 1 installed 206 sec used 67 sec
+	Action statistics:
+	Sent 84 bytes 1 pkt (dropped 0, overlimits 0 requeues 0)
+	backlog 0b 0p requeues 0
+.EE
+.SH "相关命令"
+.BR tc (8)
+.BR tc-actions (8)
