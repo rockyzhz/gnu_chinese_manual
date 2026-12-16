@@ -1,0 +1,107 @@
+.ll 140
+.TH CBS "9" "18 Sept 2017" "iproute2" "系统管理命令"
+.SH "名称"
+CBS \- 基于信用的整形器（CBS）排队规则
+.SH "概述"
+.B tc qdisc ... dev
+dev
+.B parent
+classid
+.B [ handle
+major:
+.B ] cbs idleslope
+idleslope
+.B sendslope
+sendslope
+.B hicredit
+hicredit
+.B locredit
+locredit
+.B [ offload
+0|1
+.B ]
+.SH "描述"
+CBS（基于信用的整形器）排队规则实现
+IEEE 802.1Q-2014 第 8.6.8.2 节定义的整形算法，
+它对流量应用一种定义明确的速率限制方法。
+.PP
+该排队规则 旨在供 TSN（时间敏感网络）应用使用，
+CBS 参数直接源自 IEEE 802.1Q-2014 规范附录 L
+所描述的内容。该算法及其对延迟的影响在那里有详细说明。
+.PP
+CBS 旨在安装在另一个将数据包流映射到流量类别的
+排队规则之下，一个例子是
+.BR mqprio(8)。
+.SH "参数"
+.TP
+idleslope
+idleslope 是至少有一个数据包等待传输时
+信用的累积速率（以千比特每秒为单位）。
+当当前信用值大于或等于零时传输数据包。
+当没有要传输的数据包时，信用量置为零。
+这是 CBS 算法的主要可调参数，代表将被消耗的带宽。
+注意，计算 idleslope 时必须考虑整个数据包大小，
+包括所有层的头部（即 MAC 帧封装和物理层的任何开销），
+如 IEEE 802.1Q-2014 第 34.4 节所述。
+.PP
+例如，对于携带 284 字节有效载荷且无 VLAN 标签的
+以太网帧，必须加上 14 字节的以太网头部、
+4 字节的帧校验序列（CRC），以及 20 字节的 L1 开销：
+12 字节的包间间隙、7 字节的前导码和
+1 字节的帧起始定界符。这样总数据包大小为 322 字节，
+然后用它来计算 idleslope。
+.TP
+sendslope
+sendslope 是传输进行时信用的消耗速率
+（应为负的千比特每秒数）。
+它可以如下计算（IEEE 802.1Q-2014 第 8.6.8.2 节 g 项）：
+.PP
+sendslope = idleslope - port_transmit_rate
+.TP
+hicredit
+hicredit 定义可累积的最大信用量（以字节为单位）。
+hicredit 取决于干扰流量的特性，
+\&'max_interference_size' 是任何流量突发的最大大小，
+该突发可延迟此流量类别中一个可传输帧的传输
+（IEEE 802.1Q-2014 附录 L，公式 L-3）：
+.PP
+hicredit = max_interference_size * (idleslope / port_transmit_rate)
+.TP
+locredit
+locredit 是可达到的最小信用量。
+它是流经此排队规则的流量的函数
+（IEEE 802.1Q-2014 附录 L，公式 L-2）：
+.PP
+locredit = max_frame_size * (sendslope / port_transmit_rate)
+.TP
+offload
+当
+.B offload
+为 1 时，
+.BR cbs(8)
+将尝试配置网络接口，使 CBS 算法在控制器中运行。
+默认值为 0。
+.SH "示例"
+CBS 用于通过限制流量类别的数据速率来强制服务质量，
+要将数据包分到各个流量类别，用户可选择
+.BR mqprio(8)，
+并如下配置：
+.EX
+# tc qdisc add dev eth0 handle 100: parent root mqprio num_tc 3 \\
+	map 2 2 1 0 2 2 2 2 2 2 2 2 2 2 2 2 \\
+	queues 1@0 1@1 2@2 \\
+	hw 0
+.EE
+.P
+要用 CBS 替换当前排队规则中连接到流量类别 0 的
+当前排队规则，执行：
+.P
+.EX
+# tc qdisc replace dev eth0 parent 100:4 cbs \\
+	locredit -1470 hicredit 30 sendslope -980000 idleslope 20000
+.EE
+.PP
+这些值由以下参数得出：idleslope 为 20mbit/s，
+传输速率为 1Gbit/s，最大干扰帧大小为 1500 字节。
+.SH "作者"
+Vinicius Costa Gomes <vinicius.gomes@intel.com>
