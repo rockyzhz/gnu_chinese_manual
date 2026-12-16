@@ -1,0 +1,196 @@
+.ll 140
+.TH compactsnoop 9 "2019-11-1" "USER COMMANDS" "用户命令"
+.SH "名称"
+compactsnoop \- 跟踪内存压缩区事件\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B compactsnoop [\-h] [\-T] [\-p PID] [\-d DURATION] [\-K] [\-e]
+.SH "描述"
+compactsnoop 跟踪内存压缩区事件，
+显示哪些进程正在分配页面并触发内存压缩\&.
+这有助于排查
+compact_stall（/proc/vmstat）持续增长的原因，
+判断它是否由某些关键进程引起\&.
+它通过 raw_tracepoints 和一个 kretprobe
+来跟踪压缩区事件\&.
+对于 Centos 7.6（3.10.x 内核），
+请参见 tools/old 下的版本，
+该版本使用较旧的内存压缩机制\&.
+由于这使用了 BPF，
+只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+增加一列时间戳\&.
+.TP
+\-p PID
+只跟踪该进程 ID（在内核中过滤）\&.
+.TP
+\-d DURATION
+跟踪的总时长，以秒计\&.
+.TP
+\-K
+输出内核栈回溯\&.
+.TP
+\-e
+显示扩展字段\&.
+.SH "示例"
+.TP
+跟踪所有压缩区事件：
+#
+.B compactsnoop
+.TP
+跟踪所有压缩区事件，但只跟踪 10 秒：
+#
+.B compactsnoop -d 10
+.SH "字段"
+.TP
+TIME(s)
+调用的时间，以秒计\&.
+.TP
+COMM
+进程名\&.
+.TP
+PID
+进程 ID\&.
+.TP
+NODE
+内存节点\&.
+.TP
+ZONE
+节点所属的区域（例如 DMA、DMA32、NORMAL 等）\&.
+.TP
+ORDER
+显示是哪一阶的分配触发了内存压缩，-1 表示所有阶
+（例如写入 /proc/sys/vm/compact_memory）\&.
+.TP
+MODE
+SYNC 或 ASYNC\&.
+.TP
+FRAGIDX（额外列）
+FRAGIDX 是 fragmentation
+index（碎片化指数）的缩写，
+只有在请求大小的分配将要失败时才有意义\&.
+如果确实如此，
+碎片化指数表明问题出在外部碎片化还是内存不足\&.
+可以用该值判断应当使用页面回收还是页面压缩\&.
+.PP
+.in +8n
+该指数介于 0 和 1 之间，
+因此返回时保留 3 位小数
+.PP
+.in +8n
+0 => 分配将因内存不足而失败
+.PP
+.in +8n
+1 => 分配将因碎片化而失败
+.TP
+MIN（额外列）
+该区域的最小水位线\&.
+.TP
+LOW（额外列）
+该区域的低水位线\&.
+.TP
+HIGH（额外列）
+该区域的高水位线\&.
+.TP
+FREE（额外列）
+该区域的 nr_free_pages\&.
+.TP
+LAT(ms)
+压缩区的延迟\&.
+.TP
+STATUS
+压缩的结果\&.
+.PP
+.in +8n
+对于 CentOS 7.6 内核，状态包括：
+.PP
+.in +8n
+"skipped"（COMPACT_SKIPPED）：
+由于无法开始压缩，
+或者直接回收更合适，压缩未启动
+.PP
+.in +8n
+"continue"（COMPACT_CONTINUE）：
+压缩应继续处理下一个 pageblock
+.PP
+.in +8n
+"partial"（COMPACT_PARTIAL）：
+直接压缩只压缩了部分区域，
+并且其中还有合适的页面
+.PP
+.in +8n
+"complete"（COMPACT_COMPLETE）：
+整个区域都已压缩
+.PP
+.in +8n
+对于 4.7 及以上内核：
+.PP
+.in +8n
+"not_suitable_zone"（COMPACT_NOT_SUITABLE_ZONE）：
+用于更详细的 tracepoint 输出 ——
+压缩的内部状态
+.PP
+.in +8n
+"skipped"（COMPACT_SKIPPED）：
+由于无法开始压缩，
+或者直接回收更合适，压缩未启动
+.PP
+.in +8n
+"deferred"（COMPACT_DEFERRED）：
+由于此前失败，
+压缩被推迟而未启动
+.PP
+.in +8n
+"no_suitable_page"（COMPACT_NOT_SUITABLE_PAGE）：
+用于更详细的 tracepoint 输出 ——
+压缩的内部状态
+.PP
+.in +8n
+"continue"（COMPACT_CONTINUE）：
+压缩应继续处理下一个 pageblock
+.PP
+.in +8n
+"complete"（COMPACT_COMPLETE）：
+整个区域都已扫描，
+但未能成功压缩出合适的页面
+.PP
+.in +8n
+"partial_skipped"
+（COMPACT_PARTIAL_SKIPPED）：
+直接压缩已扫描了部分区域，
+但未能成功压缩出合适的页面
+.PP
+.in +8n
+"contended"（COMPACT_CONTENDED）：
+由于锁竞争，压缩提前终止
+.PP
+.in +8n
+"success"（COMPACT_SUCCESS）：直接压缩在断定
+此时分配应当可以成功之后终止
+.SH "开销"
+它跟踪内核压缩区的 kprobe/kretprobe 或
+raw_tracepoints，
+并为每个事件打印输出\&.
+由于其速率通常预期较低（< 1000/秒），
+开销预计也可以忽略不计\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt
+文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Wenbo Zhang
