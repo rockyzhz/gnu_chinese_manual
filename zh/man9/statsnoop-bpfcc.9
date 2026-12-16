@@ -1,0 +1,106 @@
+.ll 140
+.TH statsnoop 9 "2016-02-08" "USER COMMANDS" "用户命令"
+.SH "名称"
+.ad l
+statsnoop \- 跟踪 stat() 系统调用。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B statsnoop [\-h] [\-t] [\-x] [\-p PID]
+.SH "描述"
+statsnoop 跟踪各种 stat() 系统调用，
+显示哪些进程试图读取哪些文件的信息。
+这可用于确定配置文件和日志文件的位置，
+或排查出故障的应用程序，
+尤其是在启动阶段出故障时。
+.PP
+其原理是使用动态跟踪
+追踪内核中各种 sys_stat() 函数，
+这些函数如有变化，
+本工具也需要随之更新。
+.PP
+本工具利用了 Linux 4.4 的一项特性
+（bpf_perf_event_output()）；
+对于 4.4 以下的内核，
+请使用 tools/old 下的版本，
+它采用较旧的机制。
+.PP
+由于使用了 BPF，
+只有 root 用户才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-t
+包含时间戳列：
+自第一个事件起的秒数，
+带小数位。
+.TP
+\-x
+仅打印失败的 stat\&.
+.TP
+\-p PID
+仅跟踪此进程 ID（在内核中过滤）\&.
+.SH "示例"
+.TP
+跟踪所有 stat() 系统调用：
+#
+.B statsnoop
+.TP
+跟踪所有 stat() 系统调用，并包含时间戳：
+#
+.B statsnoop \-t
+.TP
+仅跟踪失败的 stat() 系统调用：
+#
+.B statsnoop \-x
+.TP
+仅跟踪 PID 181：
+#
+.B statsnoop \-p 181
+.SH "字段"
+.TP
+TIME(s)
+调用时间，单位为秒。
+.TP
+PID
+进程 ID
+.TP
+COMM
+进程名
+.TP
+FD
+文件描述符（成功时），或 -1（失败时）
+.TP
+ERR
+错误号（见系统的 errno.h）
+.TP
+PATH
+打开的路径
+.SH "开销"
+本工具跟踪内核 stat 函数，
+并为每个事件打印输出。
+由于其速率通常较低（< 1000/s），
+开销预计也可忽略不计。
+如果有应用程序以很高的速率
+调用 stat()，
+请在使用前先测试并了解其开销。
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行包中
+配套的 _examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+opensnoop(1)
