@@ -1,0 +1,88 @@
+.ll 140
+.TH inject 9 "2018-03-16" "USER COMMANDS" "用户命令"
+.SH "名称"
+inject \- 在输入的调用链与谓词都满足时，向函数注入相应的错误。使用 Linux eBPF/bcc。
+.SH "概述"
+.B inject -h [-I header] [-P probability] [-v] [-c count] <mode> <spec>
+.SH "描述"
+inject 在给定的调用链及其关联的谓词都满足时，向指定的内核功能注入错误。
+
+警告：该工具会向关键的内核函数注入失败，可能导致内核崩溃。
+使用该工具时，你应当清楚自己在做什么。
+
+它使用了 Linux 4.16 的一个特性（bpf_override_return()）
+
+由于使用了 BPF，只有 root 用户才能使用该工具。
+.SH "选项"
+.TP
+\-h
+打印用法信息。
+.TP
+\-v
+显示生成的 BPF 程序，便于调试或修改。
+.TP
+\-I header
+需要包含的头文件。
+.TP
+\-P probability
+可选的失败概率，默认为 1。
+.TP
+\-c count
+注入多少个错误后停止，默认永不停止。
+.SH "模式"
+.TP
+\fBkmalloc\fR
+让下列函数表示失败
+.RS 14
+int should_failslab(struct kmem_cache *s, gfp_t gfpflags)
+.RE
+.TP
+\fBbio\fR
+让下列函数表示失败
+.RS 14
+int should_fail_bio(struct bio *bio)
+.RE
+.TP
+\fBalloc_page\fR
+让下列函数表示失败
+.RS 14
+bool should_fail_alloc_page(gfp_t gfp_mask, unsigned int order)
+.RE
+.SH "规范"
+.B FUNCTION([ARGS])[(TEST)] [=> ...]
+
+以 "=>" 分隔的谓词列表。谓词由调用栈中的一个函数签名
+（函数名与参数）以及对函数参数的测试构成。
+
+缺失的谓词隐含为真。缺失的测试也隐含为真。
+如果测试不使用这些函数参数，可以不指定函数参数。
+如果错误注入函数没有作为第一个谓词列出，则会被隐含地加上。
+
+函数按其被调用的相反顺序列出，即如果 a() 调用 b()，
+则规范写作 "b() => a()"。
+.SH "运行要求"
+CONFIG_BPF, CONFIG_BPF_KPROBE_OVERRIDE, bcc
+.SH "示例"
+.EX
+inject kmalloc -v 'SyS_mount()'
+.EE
+.EX
+inject kmalloc -v 'mount_subtree() => btrfs_mount()'
+.EE
+.EX
+inject -P 0.5 -c 100 alloc_page "should_fail_alloc_page(gfp_t gfp_mask, unsigned int order) (order == 1) => qlge_refill_bq()"
+.EE
+更多示例请见 '-h' 的输出以及 tools/inject_example.txt。
+.SH "源码"
+这来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另见 bcc 发行版中的 _examples.txt 文件，
+其中包含本工具的示例用法、输出与说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 开发中。
+.SH "作者"
+Howard McLauchlan
