@@ -1,0 +1,249 @@
+.ll 140
+.TH SG_READ_BUFFER "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_read_buffer \- 发送 SCSI READ BUFFER 命令
+.SH "概述"
+.B sg_read_buffer
+[\fI\-\-eh_code=EHC\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-id=ID\fR]
+[\fI\-\-inhex=FN\fR] [\fI\-\-length=LEN\fR] [\fI\-\-mode=MO\fR]
+[\fI\-\-no_output\fR] [\fI\-\-offset=OFF\fR] [\fI\-\-raw\fR]
+[\fI\-\-readonly\fR] [\fI\-\-specific=MS\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI READ BUFFER
+命令，如有响应，则将其解码、
+以十六进制打印，
+或以二进制发送到标准输出。
+如果收到的是「描述符」模式的响应，
+且未给出 \fI\-\-hex\fR 和 \fI\-\-raw\fR，
+则将其解码。
+非描述符模式的响应
+以十六进制输出，
+除非给出了 \fI\-\-raw\fR 选项。
+.PP
+读取微代码状态
+（\&'rd_microc_st' [0xf]）和错误历史
+（\&'err_hist' [0x1c]）两种模式的响应，
+按 spc6r06.pdf 及更早的
+T10 文档所述方式解码。
+.PP
+本工具可以不带 \fIDEVICE\fR 调用，
+改为带 \fI\-\-inhex=FN\fR 选项。
+\fIFN\fR 应为文件名
+（或 '\-' 表示标准输入）。
+文件（或标准输入流）的内容
+被视为十六进制（或二进制）数据，
+代表 SCSI READ BUFFER 命令的响应，
+并按此解码。
+.SH "选项"
+长选项的参数
+对短选项同样是必需的。
+.TP
+\fB\-e\fR, \fB\-\-eh_code\fR=\fIEHC\fR
+\fIEHC\fR 是放入 cdb 的
+Buffer ID 字段的错误历史代码。
+Mode 字段设为 err_hist [0x1c]。
+该选项等价于使用
+\&'\fI\-\-mode=eh\fR \fI\-\-id=EHC\fR' 选项。
+如果同时给出该选项
+和其他选项之一，
+且两者矛盾，
+则会产生错误。
+默认（最大）响应长度
+增至 64 字节，
+可能还需要再增大
+（如需增大，
+输出被截断时会注明）。
+.br
+例如将 \fIEHC\fR 设为 0，
+此时错误历史目录将被解码
+（除非给出了 \fI\-\-hex\fR
+或 \fI\-\-raw\fR 选项）。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+多次使用时，
+还会打印模式名称及其缩写。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以十六进制输出响应。
+给出两次时，
+响应以十六进制输出，
+每行右侧附相应的
+ASCII 表示。
+给出三次时，
+十六进制不带每行开头的
+地址（索引）打印；
+这种格式适合在后续调用中
+用于 \fI\-\-inhex=FN\fR 选项。
+.TP
+\fB\-i\fR, \fB\-\-id\fR=\fIID\fR
+该选项设置 cdb 中的
+Buffer ID 字段。
+\fIID\fR 的取值在
+0（默认）到 255 之间（含）。
+Buffer ID 字段的含义
+随 cdb 中 Mode 字段的值而异。
+.TP
+\fB\-I\fR, \fB\-\-inhex\fR=\fIFN\fR
+\fIFN\fR 应为文件名
+（或 '\-' 表示标准输入），
+其中包含代表 READ BUFFER 响应的
+ASCII 十六进制或二进制数据。
+如能识别，
+本工具将解码该响应。
+最好同时提供
+\fI\-\-mode=MO\fR、\fI\-\-id=ID\fR，
+以及可能的 \fI\-\-specific=MS\fR 选项，
+因为响应中不包含这些信息。
+更多信息见 sg3_utils 手册页的
+「HEX, BINARY AND JSON FORMATS」一节。
+如果同时给出了 \fI\-\-raw\fR 选项，
+则 \fIFN\fR 的内容被视为二进制。
+.TP
+\fB\-l\fR, \fB\-\-length\fR=\fILEN\fR
+其中 \fILEN\fR 是放入 cdb
+「分配长度」字段的长度，
+单位为字节。
+默认值为 4（字节），
+若给出或隐含 'err_hist'
+模式 [0x1c]，则增至 64。
+设备返回的字节数可能更少。
+.br
+如果给出了 \fI\-\-inhex=FN\fR 选项，
+则长度的默认值增至 8192 字节。
+之后该长度可能被缩减，
+以匹配从 \fIFN\fR 内容中
+解码出的字节数。
+.TP
+\fB\-m\fR, \fB\-\-mode\fR=\fIMO\fR
+该选项设置 cdb 中的模式字段。
+\fIMO\fR 的取值在
+0（默认）到 31 之间（含）。
+也可以给出缩写。
+见下面的「模式」一节。
+要列出可用的模式缩写，
+可使用一个无效缩写
+（例如 '\-\-mode=xxx'）。
+例如，要获取读缓冲区描述符，
+给出 '\-\-mode=desc'。
+.TP
+\fB\-N\fR, \fB\-\-no_output\fR
+给出该选项时，
+向 \fIDEVICE\fR 发送 SCSI 命令后，
+处理响应、检查是否有错误，
+然后本工具退出。
+READ BUFFER 命令读到的数据
+一律忽略。
+.br
+这可能有助于为 'data' 模式 [0x2] 下
+从 \fIDEVICE\fR 缓冲区
+进行较大规模读取计时。
+.TP
+\fB\-o\fR, \fB\-\-offset\fR=\fIOFF\fR
+该选项设置 cdb 中的
+缓冲区偏移字段。
+\fIOFF\fR 的取值在
+0（默认）到 2**24\-1 之间。
+它是字节偏移量。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+如收到响应，
+则以二进制发送到标准输出。
+当该选项与 \fI\-\-inhex=FN\fR
+一起给出时，
+\fIFN\fR 的内容被视为二进制，
+本工具的输出为普通 ASCII
+（即不是二进制）。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（例如在 Unix 中使用
+O_RDONLY 标志）。
+默认以读写方式打开。
+.TP
+\fB\-S\fR, \fB\-\-specific\fR=\fIMS\fR
+该选项设置 cdb 中的
+模式专用字段。
+由于这是 3 位字段，
+\fIMS\fR 的取值在 0 到 7 之间。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度
+（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "模式"
+以下是 READ BUFFER 命令
+MODE 字段的设置列表。
+首先是本工具的 \fIMO\fR 参数
+接受的缩写。
+缩写后方括号内是相应的
+十进制和十六进制值，
+也可用于 \fIMO\fR。
+以下按数值顺序列出。
+.TP
+hd  [0, 0x0]
+合并的头部和数据
+（在 SPC\-4 中已过时）。
+.TP
+vendor  [1, 0x1]
+厂商专用。
+.TP
+data  [2, 0x2]
+数据。
+.TP
+desc  [3, 0x3]
+描述符：给出 4 字节，
+包含偏移边界字段（1 字节）
+和缓冲区容量（3 字节）。
+.TP
+echo  [10, 0xa]
+从回显缓冲区读取数据
+（在 SPC\-3 中称为「Echo buffer」）。
+.TP
+echo_desc  [11, 0xb]
+回显缓冲区描述符：
+给出 4 字节，
+其中最后（最低）13 位
+表示回显缓冲区容量。
+回显缓冲区的最大大小为
+4096 字节。
+.TP
+rd_microc_st  [15, 0xf]
+读取微代码状态。
+在 spc5r20 中新增。
+.TP
+en_ex  [26, 0x1a]
+启用扩展器通信协议
+和回显缓冲区。
+在 SPC\-4 中已过时。
+.TP
+err_hist|eh  [28, 0x1c]
+错误历史。
+该模式可使用 'err_hist'
+或短缩写 'eh'。
+在 SPC\-4 中引入。
+.SH "注释"
+选项给出的所有数字
+均视为十进制。
+数值也可以用十六进制给出，
+前面加 "0x" 或 "0X"
+（或后面带 "h" 或 "H"）。
+.SH "退出状态"
+sg_read_buffer 成功时
+退出状态为 0。
+其他情况见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Luben Tuikov 和 Douglas Gilbert 编写。
+.SH "报告缺陷"
+请将缺陷报告至
+<dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2006\-2023 Luben Tuikov and Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_write_buffer(sg3_utils)
