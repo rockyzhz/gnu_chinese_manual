@@ -1,0 +1,163 @@
+.ll 140
+.TH execsnoop 9 "2020-02-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+execsnoop-bpfcc \- 跟踪进程执行事件\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B execsnoop [\-h] [\-T] [\-t] [\-x] [\-\-cgroupmap CGROUPMAP] [\-\-mntnsmap MAPPATH]
+.B           [\-u USER] [\-q] [\-n NAME] [\-l LINE] [\-U] [\-\-max-args MAX_ARGS]
+.SH "描述"
+execsnoop 跟踪新进程，
+显示所执行的文件名和参数列表\&.
+
+它通过跟踪 execve() 系统调用
+（更常用的 exec() 变体）来工作\&.
+这样可以捕获遵循 fork->exec 序列的新进程，
+以及重新执行自身的进程\&.
+有些应用程序只 fork() 而不 exec()，
+例如为工作进程派生进程，
+这类进程不会出现在 execsnoop 的输出中\&.
+
+它通过动态跟踪内核的 sys_execve() 函数来工作，
+因此内核中该函数一旦发生变动，
+就需要相应更新\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+增加一列时间（HH:MM:SS）\&.
+.TP
+\-U
+增加一列 UID\&.
+.TP
+\-t
+增加一列时间戳\&.
+.TP
+\-u USER
+按 UID（或用户名）过滤\&.
+.TP
+\-x
+包含失败的 exec()\&.
+.TP
+\-q
+在参数周围加上"引号"\&.
+参数中的引号用反斜杠转义\&.
+这可用于跟踪空参数或含有空白的参数\&.
+.TP
+\-n NAME
+只打印与该名称匹配的命令行（正则表达式）\&.
+.TP
+\-l LINE
+只打印参数中含有该行的命令（正则表达式）\&.
+.TP
+\-\-max-args MAXARGS
+解析并显示的参数个数上限，默认为 20\&.
+.TP
+\-\-cgroupmap MAPPATH
+只跟踪该 BPF map 中的 cgroup（在内核中过滤）\&.
+.TP
+\-\-mntnsmap MAPPATH
+只跟踪该 BPF map 中的挂载命名空间（在内核中过滤）\&.
+.TP
+\-P PPID
+只跟踪该父进程 PID\&.
+.TP
+.SH "示例"
+.TP
+跟踪所有 exec() 系统调用：
+#
+.B execsnoop
+.TP
+跟踪所有 exec() 系统调用，并包含时间戳：
+#
+.B execsnoop \-t
+.TP
+显示进程 UID：
+#
+.B execsnoop \-U
+.TP
+只跟踪 UID 1000：
+#
+.B execsnoop \-u 1000
+.TP
+只跟踪由 root 启动的进程，并显示 UID 列：
+#
+.B execsnoop \-Uu root
+.TP
+包含失败的 exec()：
+#
+.B execsnoop \-x
+.TP
+在参数周围加上引号：
+#
+.B execsnoop \-q
+.TP
+只跟踪文件名中含有 "mount" 的 exec()：
+#
+.B execsnoop \-n mount
+.TP
+只跟踪参数行中含有 "testpkg" 的 exec()：
+#
+.B execsnoop \-l testpkg
+.TP
+只跟踪一组 cgroup（更多细节参见 bcc 源码中的 special_filtering.md）：
+#
+.B execsnoop \-\-cgroupmap /sys/fs/bpf/test01
+.SH "字段"
+.TP
+TIME
+exec() 返回的时间，格式为 HH:MM:SS\&.
+.TP
+TIME(s)
+exec() 返回的时间，以秒计\&.
+.TP
+UID
+用户 ID\&.
+.TP
+PCOMM
+父进程／命令名称\&.
+.TP
+PID
+进程 ID\&.
+.TP
+PPID
+父进程 ID\&.
+.TP
+RET
+exec() 的返回值\&.
+0 表示成功\&.
+只有在使用 \-x 选项时才会显示失败情况\&.
+.TP
+ARGS
+exec() 所执行的文件名，
+其后是最多 19 个参数\&.
+若已知参数列表被截断，
+则会显示省略号 "..."\&.
+.SH "开销"
+它跟踪内核的 execve 函数，
+并为每个事件打印输出\&.
+由于该频率通常较低（< 1000/s），
+其开销预计也可以忽略不计\&.
+如果你的应用程序以很高的频率调用 exec()，
+请先测试并了解其开销再使用\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Brendan Gregg, Rocky Xing
+.SH "相关命令"
+opensnoop(1)
