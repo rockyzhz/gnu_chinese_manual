@@ -1,0 +1,373 @@
+.ll 140
+.TH IP\-RULE "9" "20 Dec 2011" "iproute2" "系统管理命令"
+.SH "名称"
+ip-rule \- 路由策略数据库管理
+.SH "概述"
+.in +8
+.ti -8
+.B ip
+.RI "[ " OPTIONS " ]"
+.B rule
+.RI "{ " COMMAND " | "
+.BR help " }"
+.sp
+.ti -8
+.B  ip rule
+.RB "[ " show
+.RI "[ " SELECTOR " ]]"
+.sp
+.ti -8
+.B  ip rule
+.RB "{ " add " | " del " }"
+.I  SELECTOR ACTION
+.sp
+.ti -8
+.B ip rule
+.RB "{ " flush " | " save " | " restore " }"
+.sp
+.ti -8
+.IR SELECTOR " := [ "
+.BR not " ] ["
+.B  from
+.IR PREFIX " ] [ "
+.B  to
+.IR PREFIX " ] [ "
+.B  tos
+.IR TOS " ] [ "
+.B  dscp
+.IR DSCP\fR[\fB/\fIMASK "] ] [ "
+.B  fwmark
+.IR FWMARK\fR[\fB/\fIMASK "] ] [ "
+.B  iif
+.IR STRING " ] [ "
+.B  oif
+.IR STRING " ] [ "
+.B  priority
+.IR PREFERENCE " ] [ "
+.IR l3mdev " ] [ "
+.B uidrange
+.IR NUMBER "-" NUMBER " ] [ "
+.B ipproto
+.IR PROTOCOL " ] [ "
+.BR sport " [ "
+.IR NUMBER\fR[\fB/\fIMASK "] | "
+.IR NUMBER "-" NUMBER " ] ] [ "
+.BR dport " [ "
+.IR NUMBER\fR[\fB/\fIMASK "] | "
+.IR NUMBER "-" NUMBER " ] ] [ "
+.B  tun_id
+.IR TUN_ID " ] [ "
+.B  flowlabel
+.IR FLOWLABEL\fR[\fB/\fIMASK "] ]"
+.BR
+.sp
+.ti -8
+.IR ACTION " := [ "
+.B  table
+.IR TABLE_ID " ] [ "
+.B  protocol
+.IR PROTO " ] [ "
+.B  nat
+.IR ADDRESS " ] [ "
+.B  realms
+.RI "[" SRCREALM "\fB/\fR]" DSTREALM " ] ["
+.B  goto
+.IR NUMBER " ] " SUPPRESSOR
+.sp
+.ti -8
+.IR SUPPRESSOR " := [ "
+.B  suppress_prefixlength
+.IR NUMBER " ] [ "
+.B  suppress_ifgroup
+.IR GROUP " ]"
+.sp
+.ti -8
+.IR TABLE_ID " := [ "
+.BR local " | " main " | " default " |"
+.IR NUMBER " ]"
+.ad b
+.SH "描述"
+.PP
+\fIip rule\fR
+操纵路由策略数据库中的规则，
+该数据库控制着路由选择算法。
+.PP
+互联网中使用的经典路由算法
+只依据数据包的目的地址来做路由决策
+（理论上也会依据 TOS 字段，
+但实践中并非如此）。
+.PP
+在某些情形下，
+我们希望不仅依据目的地址，
+还依据数据包的其他字段来路由数据包：
+源地址、IP 协议、传输协议端口，
+甚至数据包载荷。
+这一任务称为 \&'policy routing\&'（策略路由）。
+.PP
+为解决这一任务，
+传统的、依据最长匹配规则排序的
+基于目的地址的路由表，
+被替换为 \&'routing policy database\&'（RPDB，
+路由策略数据库），
+它通过执行一组规则来选择路由。
+.PP
+每条策略路由规则由一个
+.B selector
+（选择器）和一个
+.B action predicate
+（动作断言）组成。
+RPDB 按优先级递减的顺序扫描
+（注意数字越小表示优先级越高，
+参见下文对
+.I PREFERENCE
+的说明）。
+每条规则的选择器应用于
+{源地址, 目的地址, 入口接口, tos, fwmark}，
+如果选择器与数据包匹配，
+就执行相应的动作。
+动作断言可能返回成功；
+此时它会给出路由或失败的指示，
+RPDB 查询随之终止。
+否则 RPDB 程序继续处理下一条规则。
+.PP
+从语义上讲，自然的动作是
+选择下一跳和输出设备。
+.PP
+启动时，内核配置默认的 RPDB，
+它由三条规则组成：
+.TP
+1.
+优先级：0，选择器：匹配一切，动作：查询路由表
+\fBlocal\fR
+（ID 255）。
+\fBlocal\fR
+表是一张特殊的路由表，
+包含针对本地地址和广播地址的
+高优先级控制路由。
+.TP
+2.
+优先级：32766，选择器：匹配一切，动作：查询路由表
+\fBmain\fR
+（ID 254）。
+\fBmain\fR
+表是普通的路由表，包含所有非策略路由。
+管理员可以删除这条规则，
+也可以用其它规则覆盖它。
+.TP
+3.
+优先级：32767，选择器：匹配一切，动作：查询路由表
+\fBdefault\fR
+（ID 253）。
+\fBdefault\fR
+表是空的。
+它为某些后处理保留，
+用于此前没有任何默认规则选中数据包的情形。
+这条规则同样可以被删除。
+.PP
+每条 RPDB 条目还有额外的属性。
+例如，每条规则都有一个指向某张路由表的指针。
+NAT 和伪装规则带有一个属性，
+用来选择要转换或伪装的新 IP 地址。
+除此之外，规则还有一些路由也具有的可选属性，
+即
+.B "realms"
+。
+这些值不会覆盖路由表中已有的取值。
+只有在路由没有选中任何属性时才会用到它们。
+.sp
+RPDB 可以包含下列类型的规则：
+.RS
+.TP
+.B unicast
+规则返回在其所引用的路由表中找到的路由。
+.TP
+.B blackhole
+规则导致数据包被静默丢弃。
+.TP
+.B unreachable
+规则产生 \(aqNetwork is unreachable\(aq 错误。
+.TP
+.B prohibit
+规则产生 \(aqCommunication is administratively
+prohibited\(aq 错误。
+.TP
+.B nat
+规则把 IP 数据包的源地址转换成其它取值。
+.RE
+.TP
+.B ip rule add
+插入一条新规则。
+.TP
+.B ip rule delete
+删除一条规则。
+.RS
+.TP
+.BI type " TYPE " (default)
+本规则的类型。
+有效类型的列表见上一小节。
+.TP
+.BI from " PREFIX"
+选择要匹配的源前缀。
+.TP
+.BI to " PREFIX"
+选择要匹配的目的前缀。
+.TP
+.BI iif " NAME"
+.ad l
+选择要匹配的入向设备。
+如果该接口是回环接口，
+则该规则只匹配源自本主机的数据包。
+这意味着你可以为转发的数据包和本地的数据包
+分别创建独立的路由表，
+从而把二者彻底分开。
+.ad b
+.TP
+.BI oif " NAME"
+选择要匹配的出向设备。
+只有源自绑定了某个设备的本地套接字的数据包，
+才有出向接口这一信息。
+.TP
+.BI tos " TOS"
+.TP
+.BI dsfield " TOS"
+选择要匹配的 TOS 值。
+.TP
+.BI dscp " DSCP\fR[\fB/\fIMASK\fR]"
+选择要匹配的 DSCP 值，可带可选掩码。
+DSCP 值可以直接写成数值
+（有效值为 0-63），
+也可以使用
+.BR /usr/share/iproute2/rt_dsfield " 或 " /etc/iproute2/rt_dsfield
+中指定的符号名
+（若后者存在，则以后者为准）。
+但请注意，该文件给出的是完整的 8 位 dsfield 值，
+而
+.B ip rule
+只使用其中的高 6 位。
+.B ip rule show
+同样会在可能时把 DSCP 值格式化为符号名。
+命令行选项
+.B \-N
+可以关闭该转换。
+.TP
+.BI fwmark " MARK"
+选择要匹配的
+.B fwmark
+值。
+.TP
+.BI uidrange " NUMBER\-NUMBER"
+选择要匹配的
+.B uid
+值。
+.TP
+.BI ipproto " PROTOCOL"
+选择要匹配的 IP 协议值。
+.TP
+.BI sport " NUMBER\fR[\fB/\fIMASK\fR] | NUMBER\-NUMBER"
+选择要匹配的源端口值，可带可选掩码。
+支持端口范围。
+.TP
+.BI dport " NUMBER\fR[\fB/\fIMASK\fR] | NUMBER\-NUMBER"
+选择要匹配的目的端口值，可带可选掩码。
+支持端口范围。
+.TP
+.BI priority " PREFERENCE"
+本规则的优先级。
+.I PREFERENCE
+是一个无符号整数值，
+数字越大表示优先级越低，
+规则按数字递增的顺序处理。
+每条规则都应当显式设置一个
+.I unique
+的优先级值。
+选项 preference 和 order 与 priority 同义。
+.TP
+.BI table " TABLEID"
+规则选择器匹配时所要查询的路由表标识符。
+也可以使用 lookup 代替 table。
+.TP
+.BI protocol " PROTO"
+安装该规则的路由协议。
+例如，zebra 安装一条规则时，
+会把 RTPROT_ZEBRA 作为安装协议。
+.TP
+.BI suppress_prefixlength " NUMBER"
+拒绝前缀长度小于等于 NUMBER 的路由决策。
+.TP
+.BI suppress_ifgroup " GROUP"
+拒绝使用属于接口组 GROUP 的设备的路由决策。
+.TP
+.BI realms " FROM/TO"
+规则匹配且路由表查询成功时所选用的 realm。
+realm
+.I TO
+仅在该路由没有选中任何 realm 时使用。
+.TP
+.BI nat " ADDRESS"
+.ad l
+待转换的 IP 地址块的基址（针对源地址）。
+.I ADDRESS
+可以是 NAT 地址块的起始地址
+（由 NAT 路由选出），
+也可以是本地主机地址（甚至可以是零）。
+最后一种情况下，路由器并不转换数据包，
+而是把它们伪装成该地址。
+使用 map-to 代替 nat 含义相同。
+.ad b
+.TP
+.BI flowlabel " FLOWLABEL\fR[\fB/\fIMASK\fR]"
+选择要匹配的 IPv6 流标签，可带可选掩码。
+.PP
+.B 注意：
+用这些命令对 RPDB 所做的更改不会立即生效。
+假定脚本完成一批更新之后，
+会用
+.BR "ip route flush cache"
+命令刷新路由缓存。
+.RE
+.TP
+.B ip rule flush
+同时转储所有已删除的规则。
+.RS
+.TP
+.BI protocol " PROTO"
+选择来源协议。
+.RE
+.TP
+.B ip rule show
+列出规则。
+该命令没有参数。
+选项 list 或 lst 与 show 同义。
+.TP
+.B ip rule save
+把规则表信息保存到标准输出。
+.RS
+.TP
+.BI protocol " PROTO"
+选择来源协议。
+.RE
+.RS
+该命令的行为与
+.BR "ip rule show"
+相同，
+只不过输出的是适合传递给
+.BR "ip rule restore"
+的原始数据。
+.RE
+.TP
+.B ip rule restore
+从标准输入恢复规则表信息。
+.RS
+该命令期望读取由
+.BR "ip rule save"
+返回的数据流。
+它会尽力把规则表信息精确地恢复成
+保存时的样子。
+表中已有的规则保持不变，
+重复的规则也不会被忽略。
+.RE
+.SH "相关命令"
+.br
+.BR ip (8)
+.SH "作者"
+原始 man 页由 Michail Litvak <mci@owl.openwall.com> 撰写
