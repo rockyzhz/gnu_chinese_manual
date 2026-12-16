@@ -1,0 +1,182 @@
+.ll 140
+.TH SG_REQUESTS "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_requests \- 发送一条或多条
+SCSI REQUEST SENSE 命令
+.SH "概述"
+.B sg_requests
+[\fI\-\-desc\fR] [\fI\-\-error\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR]
+[\fI\-\-maxlen=LEN\fR] [\fI\-\-num=NUM\fR] [\fI\-\-number=NUM\fR]
+[\fI\-\-progress\fR] [\fI\-\-raw\fR] [\fI\-\-status\fR] [\fI\-\-time\fR]
+[\fI\-\-timeout=SE\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI
+REQUEST SENSE 命令，并输出参数数据
+响应，预期为 sense 数据格式。
+支持固定格式与描述符格式两种
+sense 数据格式。
+.PP
+使用 \fI\-\-num=NUM\fR 选项可以发送
+多条 REQUEST SENSE 命令。
+这可用于计时，或监测进度指示。
+.SH "选项"
+长选项的参数对短选项同样必需。
+.TP
+\fB\-d\fR, \fB\-\-desc\fR
+设置 REQUEST SENSE SCSI cdb 中的
+DESC 位。\fIDEVICE\fR 应以描述符
+（而非固定）格式返回 sense 数据。
+这只在 \fIDEVICE\fR 识别描述符格式
+（SPC\-3 及以后）时才会发生。
+如果设备早于 SPC\-3，在保留字段中
+设置一位可能导致检查条件状态，
+sense key 为非法请求，
+但更可能被忽略。
+.TP
+\fB\-e\fR, \fB\-\-error\fR
+使用一次时，把 REQUEST SENSE 操作码
+从 0x3 改为 0xff，\fIDEVICE\fR
+应拒绝它。有很小的可能，设备厂商
+在该操作码（0xff）处实现了
+厂商专用命令。
+使用两次时，跳过发送 SCSI 命令的
+直通调用。这样做的目的是测量
+本软件包库在用户空间建立 SCSI 命令
+并处理其响应的开销。
+此选项通常与 \fI\-\-num=NUM\fR 和
+\fI\-\-time\fR 选项一起使用，
+其中 \fINUM\fR 为大数值
+（例如 1000000）。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以 ASCII 十六进制输出响应。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+其中 \fILEN\fR 是（最大）响应长度，
+以字节为单位。它放入 cdb 的
+"allocation length" 字段。
+如果未给出（或 \fILEN\fR 为零），
+则使用 252。\fILEN\fR 的最大值为
+255（但 SPC\-4 建议 252）。
+.TP
+\fB\-n\fR, \fB\-\-num\fR=\fINUM\fR
+执行 \fINUM\fR 条 SCSI
+REQUEST SENSE 命令，在达到 \fINUM\fR
+或发生错误时停止。
+\fINUM\fR 的默认值为 1。
+.TP
+\fB\-\-number\fR=\fINUM\fR
+作用与 \fI\-\-num=NUM\fR 相同。
+为兼容 sg_turs 而添加。
+.TP
+\fB\-p\fR, \fB\-\-progress\fR
+如有进度指示（百分比），则显示它。
+如果给出了 \fI\-\-num=NUM\fR，
+\fINUM\fR 大于 1，且检测到了
+初始进度指示，则本工具在后续检查前
+等待 30 秒。
+在达到 \fINUM\fR 或不再有进度指示时
+退出。忽略 \fI\-\-hex\fR、
+\fI\-\-raw\fR 和 \fI\-\-time\fR 选项。
+见下面的注释节。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制输出响应（到 stdout）。
+.TP
+\fB\-s\fR, \fB\-\-status\fR
+如果 REQUEST SENSE 命令无错误地
+完成（由其 SCSI 状态指示），
+则把参数数据的内容作为 sense 数据
+分析，并据此设置退出状态。
+默认动作（即未给出此选项时）是
+在设置退出状态时忽略参数数据的
+内容。
+某些类型的错误设置 sense key 为
+"NO SENSE"，同时附加 sense 代码中
+有非零信息（例如 FAILURE PREDICTION
+THRESHOLD EXCEEDED 代码组）；
+这使退出状态值为 10。
+如果 sense key 为 "NO SENSE"，
+且 asc 与 ascq 均为零，
+则退出状态设为 0。
+退出状态值见 sg3_utils(8) man 页。
+.TP
+\fB\-t\fR, \fB\-\-time\fR
+对 SCSI REQUEST SENSE 命令计时，
+并计算平均每秒操作数。
+.TP
+\fB\-T\fR, \fB\-\-timeout\fR=\fISE\fR
+其中 \fISE\fR 是每条 TEST UNIT READY
+命令的命令超时。\fISE\fR 的单位是秒，
+如果给出 0，则映射为 60 秒，
+即默认值。另一种长选项形式是
+\fI\-\-tmo=SE\fR。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+此外，响应（如收到）以 ASCII\-HEX
+输出。多次使用此选项可获得
+更高的详细程度。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+在 SCSI 1 和 2 中，REQUEST SENSE
+命令对 SCSI 中的错误与警告处理
+非常重要。自动 sense 能力使这条命令
+几乎变得多余。
+.PP
+然而近期的 SCSI 草案（例如 SPC\-4
+rev 14 与 SBC\-3 rev 14）提高了
+REQUEST SENSE 命令的用途。
+可以用这条命令检测空闲与待机
+（低）功耗状态。
+.PP
+REQUEST SENSE 命令在 SPC\-3 中未被
+标记为强制（即对所有 SCSI 设备），
+但在 SBC\-2（即对磁盘）、SSC\-3
+（即对磁带）和 MMC\-4
+（即对 CD/DVD/HD\-DVD/BD 驱动器）中
+被标记为强制。
+.PP
+进度指示是 sense 数据的可选部分。
+当先前一条耗时很长才完成的命令
+（通常会排除其他介质访问命令）
+仍在进行时，可以用进度指示判断
+设备还要多久才恢复正常状态。
+.PP
+对磁盘使用设置了 IMMED 位的 SCSI
+FORMAT 命令，就是一个耗时显著且
+在此期间排除其他介质访问的操作
+例子。设置 IMMED 位指示 FORMAT 命令
+在格式化开始后就把控制权交还
+应用客户端（见 SBC\-3）。
+与磁带驱动器相关的几条长耗时
+SCSI 命令也使用进度指示
+（见 SSC\-3）。
+.PP
+早期标准建议用 SCSI TEST UNIT READY
+命令轮询进度指示（见 sg_turs 工具）。
+自 SPC\-3 起，标准建议改用 SCSI
+REQUEST SENSE 命令。
+.PP
+\fIDEVICE\fR 以只读标志打开
+（例如在 Unix 中用 O_RDONLY 标志）。
+.SH "退出状态"
+sg_requests 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com>
+报告缺陷。
+.SH "版权"
+Copyright \(co 2004\-2023 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_turs (sg3_utils)
