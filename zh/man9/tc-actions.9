@@ -1,0 +1,332 @@
+.ll 140
+.TH "actions in tc" "9" "1 Aug 2017" "iproute2" "系统管理命令"
+
+.SH "名称"
+actions \- tc 中独立定义的动作
+.SH "概述"
+.B tc
+[
+.I TC_OPTIONS
+]
+.B actions
+.BR add " | " change " | " replace
+.I ACTSPEC
+
+.B tc
+[
+.I TC_OPTIONS
+]
+.B actions
+.BR get " | " delete
+.I ACTISPEC
+
+.B tc
+[
+.I TC_OPTIONS
+]
+.B actions flush
+.I ACTNAMESPEC
+
+.B tc
+[
+.I TC_OPTIONS
+]
+.B actions
+.BR ls " | " list
+.I ACTNAMESPEC
+[
+.I ACTFILTER
+]
+
+.in +8
+.I ACTSPEC
+:=
+.B action
+.I ACTDETAIL
+[
+.I INDEXSPEC
+] [
+.I COOKIESPEC
+] [
+.I FLAGS
+] [
+.I HWSTATSSPEC
+] [
+.I CONTROL
+] [
+.I SKIPSPEC
+]
+
+.I ACTISPEC
+:=
+.I ACTNAMESPEC INDEXSPEC
+
+.I ACTNAMESPEC
+:=
+.B action
+ACTNAME
+
+.I INDEXSPEC
+:=
+.BI index " INDEX"
+
+.I ACTFILTER
+:=
+.BI since " MSTIME"
+
+.I COOKIESPEC
+:=
+.BI cookie " COOKIE"
+
+.I FLAGS
+:=
+.I no_percpu
+
+.I HWSTATSSPEC
+:=
+.BR hw_stats " {"
+.IR immediate " | " delayed " | " disabled " }"
+
+.I ACTDETAIL
+:=
+.I ACTNAME ACTPARAMS
+
+.I ACTNAME
+可以是任何有效的动作类型：
+gact、mirred、bpf、connmark、
+csum、police 等。
+
+.I MSTIME
+距上次更新的时间。
+
+.I CONTROL
+:= {
+.IR reclassify " | " pipe " | " drop " | " continue " | " ok
+}
+
+.I SKIPSPEC
+:= {
+.IR skip_sw " | " skip_hw
+}
+
+.I TC_OPTIONS
+这些是
+.B tc
+特有的选项，不只是选项本身。
+更多信息请参阅
+.BR tc(8)。
+.in
+
+.SH "描述"
+.B tc
+中的
+.B actions
+对象允许用户独立于分类器（过滤器）
+定义动作。这些动作随后可以
+分配给一个或多个过滤器，
+凡匹配分类器条件的报文，
+都会对其执行该动作。
+
+每种动作类型（mirred、police 等）
+都有自己的表，用于存储
+所有已创建的动作。
+
+.SH "操作"
+.TP
+.B add
+在该动作的表中创建一个新动作。
+.TP
+.B change
+.TQ
+.B replace
+修改一个已有的动作。
+.TP
+.B get
+显示具有指定索引值的动作。
+与
+.B tc
+的
+.B -s
+选项结合时，
+显示该动作的统计信息。
+.TP
+.B delete
+删除具有指定索引值的动作。
+如果该动作已与某个分类器关联，
+它不会删除该分类器。
+.TP
+.B ls
+.TQ
+.B list
+列出指定表中的所有动作。
+与
+.B tc
+的
+.B -s
+选项结合时，
+显示指定表中所有动作的统计信息。
+与选项
+.B since
+结合时，可按毫秒做时间过滤，
+以动作上次在数据路径中
+被使用的时间为准。
+.TP
+.B flush
+删除指定表中存储的所有动作。
+
+.SH "动作选项"
+注意，这些选项适用于所有动作类型。
+.TP
+.BI index " INDEX"
+指定动作的表索引值。
+.I INDEX
+是一个 32 位值，
+对所引用的特定动作类型唯一。
+
+.RS
+对于
+.BR add "、" change " 和"
+.B replace
+操作，索引是
+.BR 可选的。
+添加新动作时，
+指定索引值会将动作分配到该索引，
+除非该索引值已被占用。
+添加操作省略索引值时，
+内核会为新动作分配一个值。
+.RE
+
+.RS
+对于
+.BR get " 和 " delete
+操作，索引是
+.B 必需的，
+用于标识要显示或删除的具体动作。
+.RE
+
+.TP
+.BI cookie " COOKIE"
+除具体动作外，还用
+.IR COOKIE
+指定的值标记匹配的报文。
+.I COOKIE
+是一个 128 位值，
+内核完全不会对其作任何解释。
+因此，它可用作关联值，
+来维护用户状态。
+要存储的值完全任意，
+不需要特定格式。
+它存储在动作结构本身之内。
+
+.TP
+.I FLAGS
+动作专属标志。目前唯一支持的标志是
+.I no_percpu，
+表示预计该动作的软件数据路径
+流量很少，不需要用 percpu
+分配器分配统计计数器。
+此选项供硬件卸载的动作使用。
+
+.TP
+.BI hw_stats " HW_STATS"
+指定新动作的硬件统计类型。
+如省略，将使用任意类型的统计计数器，
+视驱动及其资源而定。
+.I HW_STATS
+指示类型。以下任一均有效：
+.RS
+.TP
+.B immediate
+表示在转储时，用户获得的是
+转储时刻从设备查询到的
+当前硬件统计状态。
+.TP
+.B delayed
+.ad l
+表示在转储时，用户获得的硬件统计
+可能已过时一段时间，
+也许几秒钟。
+当驱动定期轮询统计更新，
+或从设备获得异步统计更新时，
+即属此种情况。
+.TP
+.B disabled
+转储中不会提供任何硬件统计。
+.RE
+
+.TP
+.BI since " MSTIME"
+转储大量动作时，
+可以指定毫秒时间过滤
+.IR MSTIME "。"
+.I MSTIME
+是距报文上次命中该动作的毫秒数。
+例如指定 "since 20000"，
+表示转储最近 20 秒内
+见过报文的所有动作。
+当内核中有大量动作，
+而你只关心最近使用的动作时，
+此选项很有用。
+
+.TP
+.I CONTROL
+.I CONTROL
+指示
+.B tc
+在执行动作后应如何继续。
+以下任一均有效：
+.RS
+.TP
+.B reclassify
+跳回挂在动作父级上的第一个过滤器，
+重新开始分类。
+.TP
+.B pipe
+继续执行下一个动作。
+这是默认的控制方式。
+.TP
+.B drop
+丢弃报文，不再运行任何后续动作。
+.TP
+.B continue
+用下一个过滤器继续分类。
+.TP
+.B pass
+返回调用的 qdisc 处理报文，
+并结束对该报文的分类。
+.RE
+
+.TP
+.I SKIPSPEC
+.I SKIPSPEC
+指示
+.B tc
+在执行动作时应如何处理。
+以下任一均有效：
+.RS
+.TP
+.B skip_sw
+不由软件处理动作。
+如果硬件不支持卸载此动作，
+操作将失败。
+.TP
+.B skip_hw
+不由硬件处理动作。
+.RE
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-bpf (8),
+.BR tc-connmark (8),
+.BR tc-csum (8),
+.BR tc-ife (8),
+.BR tc-mirred (8),
+.BR tc-nat (8),
+.BR tc-pedit (8),
+.BR tc-police (8),
+.BR tc-simple (8),
+.BR tc-skbedit (8),
+.BR tc-skbmod (8),
+.BR tc-tunnel_key (8),
+.BR tc-vlan (8),
+.BR tc-xt (8)
