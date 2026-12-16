@@ -57,7 +57,7 @@ def zcat(path):
     return subprocess.run(["zcat", path], capture_output=True, text=True).stdout
 
 
-INVALID = ("-*-", '\\"', "", "-*- nroff -*-")
+INVALID = ("-*-", '\\"', "", "-*- nroff -*-", '\\ \\&')
 
 
 def norm(value):
