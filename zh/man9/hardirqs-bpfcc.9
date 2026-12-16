@@ -1,0 +1,106 @@
+.ll 140
+.TH hardirqs 9 "2015-10-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+hardirqs \- 测量硬 IRQ（硬中断）事件处理时间。使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B hardirqs [\-h] [\-T] [\-N] [\-C] [\-d] [interval] [outputs]
+.SH "描述"
+它汇总处理硬 IRQ（硬中断）所花费的时间，
+并可以把这些时间以总计或直方图分布的形式显示\&.
+系统级的这项时间汇总可参见 mpstat(1) 的 %irq 列，
+而事件计数（但不含时间）则显示在 /proc/interrupts 中\&.
+
+该工具使用 irq:irq_handler_entry 和 irq:irq_handler_exit
+这两个内核跟踪点，这是一种稳定的跟踪机制\&.
+BPF 程序从 Linux 4.7 起才能挂接到跟踪点上\&.
+tools/old 下还提供了该工具的一个旧版本，
+它使用 kprobes 而不是跟踪点\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+在输出中包含时间戳\&.
+.TP
+\-N
+以纳秒输出\&.
+.TP
+\-C
+只统计事件\&.
+.TP
+\-d
+以直方图显示 IRQ 时间分布\&.
+.TP
+\-c CPU
+只在该 CPU 上跟踪\&.
+.SH "示例"
+.TP
+累加硬 IRQ 事件时间，直到按 Ctrl-C：
+#
+.B hardirqs
+.TP
+以直方图显示硬 IRQ 事件时间：
+#
+.B hardirqs \-d
+.TP
+打印 1 秒的汇总，共 10 次：
+#
+.B hardirqs 1 10
+.TP
+打印 1 秒的汇总，以纳秒为单位，并带时间戳：
+#
+.B hardirqs \-NT 1
+.TP
+累加 CPU 1 上的硬 IRQ 事件时间，直到按 Ctrl-C：
+#
+.B hardirqs \-c 1
+.SH "字段"
+.TP
+HARDIRQ
+该硬 IRQ 的 irq action 名称\&.
+.TP
+TOTAL_usecs
+在该硬 IRQ 上花费的总时间，以微秒计\&.
+.TP
+TOTAL_nsecs
+在该硬 IRQ 上花费的总时间，以纳秒计\&.
+.TP
+usecs
+该桶（bucket）的微秒范围\&.
+.TP
+nsecs
+该桶（bucket）的纳秒范围\&.
+.TP
+count
+该时间范围内硬 IRQ 的数量\&.
+.TP
+distribution
+分布的 ASCII 表示（count 列）\&.
+.SH "开销"
+它跟踪内核函数，并在内核中维护计数，
+这些计数会被异步拷贝到用户空间\&.
+虽然中断的发生率可能非常高（>1M/sec），
+但这仍是跟踪此类事件相对高效的方式，
+因此在正常工作负载下开销预计很小，
+但在繁重负载下可能变得明显\&.
+使用前请先在测试环境中测量\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Brendan Gregg, Hengqi Chen, Rocky Xing
+.SH "相关命令"
+softirqs(8)
