@@ -1,0 +1,158 @@
+.ll 140
+.TH IP\-VRF "9" "7 Dec 2016" "iproute2" "系统管理命令"
+.SH "名称"
+ip-vrf \- 在某个 vrf 中运行命令
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip
+.B vrf
+.RI  " { " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.BR "ip vrf show"
+.RI "[ " NAME " ]"
+
+.ti -8
+.BR "ip vrf identify"
+.RI "[ " PID " ]"
+
+.ti -8
+.BR "ip vrf pids"
+.I NAME
+
+.ti -8
+.BR "ip vrf exec "
+.RI "[ " NAME " ] " command ...
+
+.SH "描述"
+VRF 在第 3 层为路由提供流量隔离，
+类似于 VLAN 在第 2 层隔离流量。
+从根本上说，VRF 是一张独立的
+路由表。网络设备通过被从属于
+VRF 而与之关联。此时分配给该设备的
+网络地址只在该 VRF 内有效，
+主机路由与直连路由会移入
+与该 VRF 关联的路由表。
+
+进程可通过多种 API 指定 VRF——
+用 SO_BINDTODEVICE 将套接字
+绑定到 VRF 设备，用 IP_UNICAST_IF
+或 IPV6_UNICAST_IF 设置 VRF 关联，
+或用 IP_PKTINFO 或 IPV6_PKTINFO
+为某条具体消息指定 VRF。
+
+默认情况下进程不绑定任何 VRF。
+关联可以显式设置，即让程序使用
+上述 API 之一；也可以隐式设置，
+即用一个辅助程序，在创建套接字时
+为所有 IPv4 与 IPv6 套接字
+（AF_INET 与 AF_INET6）设置
+SO_BINDTODEVICE。本 ip-vrf 命令
+就是这样一个辅助工具，
+用于在某个特定 VRF 中运行命令，
+VRF 关联由父进程继承给子进程。
+
+.TP
+.B ip vrf show [ NAME ] - 显示所有已配置的 VRF
+.sp
+此命令列出所有 VRF 及其对应的
+表 id。若给出 NAME，则只显示
+该 VRF 及其表 id。后一种用法
+便于在脚本中获取某个 VRF 的表 id。
+
+.TP
+.B ip vrf exec [ NAME ] cmd ... - 在指定的 VRF 中运行 cmd
+.sp
+此命令让不感知 VRF 的应用程序
+能在默认 VRF（main 表）以外的
+VRF 中运行。把 "default" 作为
+VRF 名传入，即可在默认 VRF 中
+运行命令。若当前 shell 已关联
+另一个 VRF（例如管理 VRF），
+这会很有用。
+
+此命令要求系统以 cgroup v2 启动
+（例如使用 systemd 时，在内核
+命令行中加入
+systemd.unified_cgroup_hierarchy=1）。
+
+此命令还要求以 root 身份运行。
+或者，若赋予以下
+.BR capabilities (7)，
+也可由非特权用户运行：
+
+.RS
+.IP \fBCAP_BPF\fP
+用于加载 BPF 程序。
+.IP \fBCAP_NET_ADMIN\fP
+用于将套接字放入 cgroup。
+.IP \fBCAP_DAC_OVERRIDE\fP
+用于在 /sys 中创建 cgroup 子目录。
+.RE
+
+.IP
+若已添加这些能力，且
+.BR ip (8)
+在构建时启用了
+.BR libcap (3)，
+则这些能力会在
+.B ip vrf exec
+执行
+.BR cmd
+之前被丢弃。对于
+.BR ip (8)
+的其他一切非特权调用，
+所有能力都会被丢弃。
+
+.br
+.B 注意：
+若
+.B CAP_NET_ADMIN
+被设为
+.B INHERITABLE，
+能力将
+.B 不会
+被丢弃，以免破坏那些调用 ip 的、
+带有 ambient 能力的程序。
+
+.TP
+.B ip vrf identify [PID] - 报告进程的 VRF 关联
+.sp
+此命令显示指定进程的 VRF 关联。
+若未指定 PID，则使用当前进程的 id。
+
+.TP
+.B ip vrf pids NAME - 报告与指定 VRF 关联的进程
+.sp
+此命令显示与给定 VRF 关联的
+所有进程 id。
+
+.SH "注意事项"
+此命令要求内核在编译时启用
+CGROUPS 与 CGROUP_BPF。
+
+VRF 辅助工具*仅*影响网络层套接字。
+
+.SH "示例"
+.PP
+ip vrf exec red ssh 10.100.1.254
+.RS
+在 VRF red 的路由表中
+执行 ssh 连接 10.100.1.254。
+.RE
+
+.SH "相关命令"
+.br
+.BR ip (8),
+.BR ip-link (8),
+.BR ip-address (8),
+.BR ip-route (8),
+.BR ip-neighbor (8)
+
+.SH "作者"
+原 man 页作者：David Ahern
