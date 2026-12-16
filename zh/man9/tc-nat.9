@@ -1,0 +1,84 @@
+.ll 140
+.TH "NAT action in tc" "9" "12 Jan 2015" "iproute2" "系统管理命令"
+
+.SH "名称"
+nat \- 无状态原生地址转换动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action nat"
+.I DIRECTION OLD NEW
+
+.ti -8
+.IR DIRECTION " := { "
+.BR ingress " | " egress " }"
+
+.ti -8
+.IR OLD " := " IPV4_ADDR_SPEC
+
+.ti -8
+.IR NEW " := " IPV4_ADDR_SPEC
+
+.ti -8
+.IR IPV4_ADDR_SPEC " := { "
+.BR default " | " any " | " all " | "
+\fIin_addr\fR[\fB/\fR{\fIprefix\fR|\fInetmask\fR}]
+.SH "描述"
+.B nat
+动作可以在没有连接跟踪开销的情况下
+执行 NAT，当需要做 NAT 的流或地址
+数量很大时，这一点很有用。
+该动作最好与
+.B u32
+过滤器配合使用，以便以常数时间
+高效查找大量无状态 NAT 规则。
+.SH "选项"
+.TP
+.B ingress
+转换目的地址，即执行 DNAT。
+.TP
+.B egress
+转换源地址，即执行 SNAT。
+.TP
+.I OLD
+指定需要转换的地址。
+.TP
+.I NEW
+指定
+.I OLD
+应转换成的地址。
+.SH "注意事项"
+.IR OLD " 和 " NEW
+接受的地址格式相当灵活。
+它可以是关键字
+.BR default "、" any " 或 " all
+之一，表示全零 IP 地址；
+也可以是 IP 地址与子网掩码或前缀长度的组合，
+二者以斜杠
+.RB ( / )
+分隔。无论哪种情况，
+.I OLD
+的掩码（或前缀长度）值也会用于
+.I NEW ，
+从而保证地址的一一映射。
+
+地址转换通过一组二进制运算完成。
+首先，将原始（源或目的）地址与
+.IR OLD
+的值进行匹配。
+如果原始地址符合，
+则新地址的高位比特取自
+.I NEW
+（由
+.IR OLD
+的掩码定义），
+其余比特取自原始地址。
+
+对上层协议有初步支持，
+即 TCP、UDP 和 ICMP。
+对于前两者只重新计算校验和；
+该动作还会处理 ICMP 数据包中
+内嵌的 IP 首部，
+一并转换其中的相应地址。
+.SH "相关命令"
+.BR tc (8)
