@@ -1,0 +1,137 @@
+.ll 140
+.TH sslsniff 9 "2016-08-16" "USER COMMANDS" "用户命令"
+.SH "名称"
+sslsniff \- 打印传给 OpenSSL、GnuTLS
+或 NSS 的数据。使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B sslsniff [-h] [-p PID] [-u UID] [-x] [-c COMM] [-o] [-g] [-n] [-d]
+.B [--hexdump] [--max-buffer-size SIZE] [-l] [--handshake]
+.B [--extra-lib EXTRA_LIB]
+.SH "描述"
+sslsniff 打印发送到 OpenSSL、GnuTLS
+和 NSS 的 write/send 与 read/recv
+函数的数据，使我们能读取加密前的
+明文内容（写入时）和解密后的
+明文内容（读取时）\&.
+
+其原理是读取这两个函数的
+第二个参数（*buf）\&.
+
+由于使用了 BPF，
+只有 root 用户才能使用此工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+只跟踪此进程 PID 中的函数\&.
+.TP
+\-u UID
+只跟踪此 UID 发起的调用\&.
+.TP
+\-x
+显示额外字段：UID 和 TID\&.
+.TP
+\-c COMM
+只显示与此 COMM 完全匹配的进程\&.
+.TP
+\-o, \-\-no-openssl
+不跟踪 OpenSSL 函数\&.
+.TP
+\-g, \-\-no-gnutls
+不跟踪 GnuTLS 函数\&.
+.TP
+\-n, \-\-no-nss
+不跟踪 GnuTLS 函数\&.
+.TP
+\-\-hexdump
+以十六进制转储形式显示数据，
+而不尝试将其解码为 UTF-8
+.TP
+\-\-max-buffer-size SIZE
+设置所拦截数据的最大缓冲区大小\&.
+更长的值将被截断\&.
+默认值为 8 Kib，
+最大可能值略小于 32 Kib\&.
+.TP
+\-l, \-\-latency
+以毫秒为单位显示函数延迟\&.
+.TP
+\--handshake
+显示握手延迟，
+仅当延迟选项开启时才启用\&.
+.TP
+\--extra-lib EXTRA_LIB
+由库类型和库路径组成，
+以冒号分隔。支持的库类型有：
+openssl、gnutls、nss\&.
+可以多次指定\&.
+.SH "示例"
+.TP
+打印全系统所有对 SSL write/send
+和 read/recv 的调用：
+#
+.B sslsniff
+.TP
+只打印 UID 为 1000 的用户
+发起的 OpenSSL 调用
+#
+.B sslsniff -u 1000 --no-nss --no-gnutls
+.TP
+打印所有被跟踪函数的
+SSL 握手事件和延迟：
+#
+.B sslsniff -l --handshake
+.TP
+只打印对 /some/path/libssl.so
+中 OpenSSL 的调用
+.B sslsniff --no-openssl --no-gnutls --no-nss --extra-lib
+.B openssl:/some/path/libssl.so
+.SH "字段"
+.TP
+FUNC
+正在被调用的函数
+（write/send 或 read/recv）
+.TP
+TIME
+命令的时间，以秒为单位\&.
+.TP
+COMM
+输入的命令\&.
+.TP
+PID
+调用 SSL 的进程 ID\&.
+.TP
+LEN
+SSL 函数写入或读取的字节数\&.
+.TP
+UID
+进程的 UID，
+仅当以 -x 启动时才显示\&.
+.TP
+TID
+线程 ID，
+仅当以 -x 启动时才显示\&.
+.TP
+LAT(ms)
+以毫秒为单位的函数延迟\&.
+.SH "来源"
+此工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中配套的
+_examples.txt 文件，
+其中包含此工具的示例用法、
+输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Adrian Lopez 和 Mark Drayton
+.SH "相关命令"
+trace(8)
