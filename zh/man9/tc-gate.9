@@ -1,0 +1,140 @@
+.ll 140
+.TH GATE "9" "12 Mar 2020" "iproute2" "系统管理命令"
+.SH "名称"
+gate \- 流门控动作
+.SH "概述"
+.B tc " ... " action gate
+.ti +8
+.B [ base-time
+BASETIME ]
+.B [ clockid
+CLOCKID ]
+.ti +8
+.B sched-entry
+<gate state> <interval 1> [ <internal priority> <max octets> ]
+.ti +8
+.B sched-entry
+<gate state> <interval 2> [ <internal priority> <max octets> ]
+.ti +8
+.B sched-entry
+<gate state> <interval 3> [ <internal priority> <max octets> ]
+.ti +8
+.B ......
+.ti +8
+.B sched-entry
+<gate state> <interval N> [ <internal priority> <max octets> ]
+
+.SH "描述"
+GATE 动作允许指定的入方向帧在
+特定时隙通过，或在特定时隙被丢弃。
+tc 过滤器过滤入方向帧，
+然后 tc gate 动作指定这些帧可以在哪个时隙、
+以多少字节通过到设备，
+以及在哪个时隙帧会被丢弃。
+gate 动作还指定一个 base-time，
+告知条目列表何时开始。
+然后 gate 动作会在起始 base-time
+开始循环重复门控条目列表。
+对于软件模拟，gate 动作要求用户
+指定参考时钟类型。
+
+.SH "参数"
+
+.TP
+base-time
+.br
+以纳秒指定时刻，定义调度开始的时间。
+如果 \&'base-time' 是过去的时间，调度将开始于
+
+base-time + (N * cycle-time)
+
+其中 N 是使结果时间大于
+"now" 的最小整数，
+而 "cycle-time" 是调度中所有条目
+间隔之和。未指定 base-time 时，
+默认为 0。
+
+.TP
+clockid
+.br
+指定 qdisc 内部定时器测量时间和
+调度事件所用的时钟。
+如果 gate 动作用于卸载过滤器，
+则此参数无效。
+例如，带
+.B skip_sw
+参数的 tc filter 命令。
+
+.TP
+sched-entry
+.br
+单个调度中可以有多个
+.B sched-entry
+参数。每个的格式为：
+
+sched-entry <gate state> <interval> [ <internal priority> <max octets> ]
+
+.br
+<gate state> 表示门控状态。\&'open' 保持门开启，
+\&'close' 保持门关闭。
+.br
+<interval> 表示此时隙的纳秒数。
+.br
+<internal priority> 表示内部优先级值。
+表示此流的内部接收队列。
+"-1" 表示通配。
+<internal priority> 和 <max octets> 可以省略，
+默认为 "-1"，即此 <sched-entry> 的
+两个值均为 "-1"。
+.br
+<max octets> 表示此时隙可通过的字节数。
+超限则丢弃。"-1" 表示通配。
+<max octets> 可以省略，默认为
+"-1"，即此 <sched-entry> 的值为 "-1"。
+.br
+注意，当 "sched-entry" 的门控状态为
+"close" 时，<internal priority> 和
+<max octets> 没有意义。
+"sched-entry" 处于 "close" 状态时，
+所有帧都被丢弃。
+
+.SH "示例"
+
+以下示例显示，tc 过滤源 IP 匹配
+192.168.0.20 的帧，将保持门开启 200ms，
+并在此 sched-entry 中将流量限制为 8MB。
+然后保持流量门关闭 100ms。
+在门关闭状态到达的帧将被丢弃。
+然后周期将周期性地运行门控条目。
+调度将在 200.0s 时刻开始，
+使用参考时钟 CLOCK_TAI。
+调度由两个条目组成，
+每个持续 300ms。
+
+.EX
+# tc qdisc add dev eth0 ingress
+# tc filter add dev eth0 parent ffff: protocol ip \\
+           flower skip_hw src_ip 192.168.0.20 \\
+           action gate index 2 clockid CLOCK_TAI \\
+           base-time 200000000000ns \\
+           sched-entry open 200000000ns -1 8000000b \\
+           sched-entry close 100000000ns
+
+.EE
+
+以下命令是一个示例，过滤源 MAC 匹配
+10:00:80:00:00:00 的流，
+icmp 帧将在周期 200ms 内随时被丢弃。
+默认 basetime 为 0，
+默认 clockid 为 CLOCK_TAI。
+
+.EX
+# tc qdisc add dev eth0 ingress
+# tc filter add dev eth0 parent ffff:  protocol ip \\
+	flower ip_proto icmp dst_mac 10:00:80:00:00:00 \\
+	action gate index 12 sched-entry close 200000000ns
+
+.EE
+
+.SH "作者"
+Po Liu <Po.Liu@nxp.com>
