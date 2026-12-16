@@ -1,0 +1,173 @@
+.ll 140
+.TH SG_SAT_DATETIME "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_sat_datetime \- 报告或设置 ATA 设备上的日期和时间
+.SH "概述"
+.B sg_sat_datetime
+[\fI\-\-dma\fR] [\fI\-\-elapsed\fR] [\fI\-\-format\fR] [\fI\-\-help\fR]
+[\fI\-\-hex\fR] [\fI\-\-milliseconds=MS\fR] [\fI\-\-readonly\fR]
+[\fI\-\-seconds=SECS\fR] [\fI\-\-srep\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 ATA \fIDEVICE\fR 发送
+SET DATE & TIME EXT 或 READ LOG [DMA] EXT 命令，
+以设置日期和时间，或从设备统计日志地址 (04h)、
+通用统计页 (01h) 中读出日期和时间。
+这些命令见于 ATA 命令集 (ACS\-5) 标准。
+ATA 命令通过 ATA PASS-THROUGH SCSI 命令发送。
+.PP
+如果给出了 \fI\-\-milliseconds=MS\fR 或
+\fI\-\-seconds=SECS\fR 选项
+（两者不能同时给出），
+则发送 SET DATE & TIME 命令。
+否则发送 READ LOG EXT 命令；
+如果使用了 \-\-dma 选项，
+则发送 READ LOG DMA EXT 命令到设备。
+.PP
+与 \fIDEVICE\fR 之间收发的日期和时间，
+通常是自纪元 1970\-01\-01 00:00:00 UTC 以来的
+毫秒数，存放在一个 48 位无符号整数中。
+Unix 机器使用相同的纪元，
+但通常保存自该纪元以来的秒数。
+Unix 的 date 命令，尤其是其 "+%s" 格式，
+有助于在时间戳与更易读的形式之间转换。
+见下面的示例节。
+如果上电复位后没有设置日期和时间，
+该值等于设备上电小时数换算成的毫秒数。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-d\fR, \fB\-\-dma\fR
+使用 READ LOG DMA EXT 从设备读取日期和时间值。
+设置日期和时间时忽略此选项。
+.TP
+\fB\-e\fR, \fB\-\-elapsed\fR
+.ad l
+假定 READ LOG [DMA] EXT 返回的日期和时间
+是自某个事件（如上电周期或硬复位）以来的
+已用时间，并将输出格式化为
+\&'<n> days hh:mm:ss.xxx'，
+其中 hh 是小时（00 到 23，含端点）；
+mm 是分钟（00 到 59，含端点）；
+ss 是秒（00 到 59，含端点），
+xxx 是毫秒（000 到 999，含端点）。
+如果天数为 0，则不输出 '0 days'，
+除非此选项给出了两次或更多次。
+.br
+如果日期和时间尚未设置，此选项尤其有用。
+按 ACS-5，未设置时，
+日期和时间初始化为设备上电小时数
+换算成的毫秒数。
+.ad b
+.TP
+\fB\-f\fR, \fB\-\-format\fR
+使用默认区域设置格式化输出日期和时间。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以 ASCII 十六进制输出日期和时间。
+.TP
+\fB\-m\fR, \fB\-\-milliseconds\fR=\fIMS\fR
+其中 \fIMS\fR 是自 1970\-01\-01 00:00:00 UTC
+以来的毫秒数，
+用 ATA SET DATE & TIME EXT 命令
+设置到 \fIDEVICE\fR 中。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR。
+默认动作是以读写方式打开 \fIDEVICE\fR。
+.TP
+\fB\-s\fR, \fB\-\-seconds\fR=\fISECS\fR
+其中 \fISECS\fR 是自 1970\-01\-01 00:00:00 UTC
+以来的秒数，
+用 ATA SET DATE & TIME 命令
+设置到 \fIDEVICE\fR 中。
+\fISECS\fR 在用于 ATA SET DATE & TIME 命令之前
+会先乘以 1000。
+.TP
+\fB\-S\fR, \fB\-\-srep\fR
+报告自 1970\-01\-01 00:00:00 UTC 以来的秒数。
+做法是将 ATA READ LOG [DMA] EXT 命令
+返回的值除以 1000。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "退出状态"
+sg_sat_datetime 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "注释"
+设置日期和时间后，\fIDEVICE\fR 应立即开始累积时间。
+即：如果设置后再取回日期和时间，
+返回的值很可能已经增大。
+
+ACS-5 标准没有规定断电安全的日期和时间存储。
+除非设备具有厂商特定的断电安全能力，
+否则按 ACS-5，上电复位后，
+日期和时间应为设备上电小时数
+以毫秒返回（使用 \-\-srep 选项时以秒返回）。
+.SH "示例"
+在 Unix 机器（如 Linux、FreeBSD 和 Solaris）上，
+date 命令在处理时间戳时很有用。
+.PP
+要从 \fIDEVICE\fR 获取时间戳
+并以易读形式显示，可以使用：
+.PP
+   # sg_sat_datetime \-S /dev/sg2
+.br
+1681156506
+.PP
+   # date \-\-date=@1681156506
+.br
+Mon Apr 10 02:55:06 PM CDT 2023
+.PP
+   # date \-R \-\-date="@1681156506"
+.br
+Mon, 10 Apr 2023 14:55:06 -0500
+.PP
+后两个 date 命令显示的是同一日期的不同形式
+（即自 1970\-01\-01 00:00:00 UTC 以来 1681156506 秒）。
+sg_sat_datetime 和 date 命令
+可以用反引号组合起来：
+.PP
+   # date \-R \-\-date=@`sg_sat_datetime \-S /dev/sg2`
+.br
+Mon, 10 Apr 2023 14:55:06 -0500
+.PP
+或者，可以使用 \-\-format 选项
+按默认区域设置格式化日期和时间。
+   # sg_sat_datetime \-\-format /dev/sg2
+.br
+Mon Apr 10 15:02:54 2023
+.PP
+要将 \fIDEVICE\fR 上的日期和时间
+设置为当前时间（近似），可以使用：
+.PP
+   # date +%s
+.br
+1681157099
+.PP
+   # sg_sat_datetime \-\-seconds=1681157099 /dev/sg0
+.PP
+这两条命令行可以用反引号合并成一条：
+.PP
+   # sg_sat_datetime \-\-seconds=`date +%s` /dev/sg0
+.SH "作者"
+由 Jeremy Bauer 和 Daniel Woeste 编写，
+大量借用了 Douglas Gilbert 的
+sg_timestamp 和 sg_sat_read_gplog。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2023 Jeremy Bauer and Daniel Woeste of Western Digital
+Corporation
+.br
+This software is distributed under a FreeBSD license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sdparm(sdparm), sg_logs(sg3_utils), sg_timestamp(sg3_utils),
+.B sg_sat_read_gplog(sg3_utils)
