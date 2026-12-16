@@ -1,0 +1,167 @@
+.ll 140
+.TH DCB "9" "19 October 2020" "iproute2" "系统管理命令"
+.SH "名称"
+dcb \- 显示/操纵 DCB（数据中心桥接）设置
+.SH "概述"
+.sp
+.ad l
+.in +8
+
+.ti -8
+.B dcb
+.RI "[ " OPTIONS " ] "
+.RB "{ " app " | " buffer " | " ets " | " maxrate " | " pfc " }"
+.RI "{ " COMMAND " | " help " }"
+.sp
+
+.ti -8
+.B dcb
+.RB "[ " -force " ] "
+.BI "-batch " filename
+.sp
+
+.ti -8
+.B dcb
+.RI "[ " OPTIONS " ] "
+.B help
+.sp
+
+.SH "选项"
+
+.TP
+.BR "\-n" , " \--netns " <NETNS>
+将
+.B dcb
+切换到指定的网络命名空间
+.IR NETNS 。
+
+.TP
+.BR "\-V" , " --Version"
+打印
+.B dcb
+工具的版本并退出。
+
+.TP
+.BR "\-b", " --batch " <FILENAME>
+从给定的文件或标准输入读取命令并执行。
+第一次失败就会导致 dcb 终止。
+
+.TP
+.BR "\-f", " --force"
+批处理模式下出错时不终止 dcb。
+如果命令执行期间出现过任何错误，
+应用程序的返回码将为非零。
+
+.TP
+.BR "\-i" , " --iec"
+显示速率时，使用 ISO/IEC 的 1024 进制
+前缀（Ki、Mi、Bi），而不是 1000 进制的
+前缀（K、M、B）。
+
+.TP
+.BR "\-j" , " --json"
+生成 JSON 输出。
+
+.TP
+.BR "\-N" , " --Numeric"
+如果相关子工具会以某种方式把数字
+转换为符号名称，则抑制这种转换。
+
+.TP
+.BR "\-p" , " --pretty"
+与 -j 一起使用时，生成美观的 JSON 输出。
+
+.TP
+.BR "\-s" , " --statistics"
+如果相关对象包含任何统计计数器，
+则在 "show" 输出中一并显示。
+
+.SH "对象"
+
+.TP
+.B app
+- 应用优先级表的配置
+
+.TP
+.B buffer
+- 端口缓冲区的配置
+
+.TP
+.B ets
+- ETS（增强传输选择）的配置
+
+.TP
+.B maxrate
+- 每个 TC 的最大发送速率的配置
+
+.TP
+.B pfc
+- PFC（基于优先级的流量控制）的配置
+
+.SH "命令"
+
+\fICOMMAND\fR 指定要对对象执行的操作。
+可能的操作集合取决于对象类型。
+通常可以
+.B show
+对象，也可以调用主题
+.B help，
+它会打印可用命令的列表以及参数语法约定。
+
+.SH "数组参数"
+.ad l
+与命令一样，参数的指定也属于各个对象
+（及其命令）的范畴。然而，DCB 接口的
+很大一部分围绕着固定大小的数组，
+它们按某种键（如每个流量类别或每个优先级）
+指定一个值。因此，调整这些数组元素
+只有一种语法。它由一系列
+\fIKEY\fB:\fIVALUE\fR 对组成，其中各个键和值的
+含义取决于参数。
+
+元素按从左到右的顺序求值，后面的
+覆盖前面的。命令行上未指定的元素
+会从内核查询并保留其当前值。
+
+举例来说，假设有一个虚构的参数 tc-juju，
+它可以让给定 TC 中的流量带上好运或厄运。
+因此 \fIKEY\fR 可以是 0..7（这是 DCB 中 TC 编号的
+惯例），而 \fIVALUE\fR 可以是
+\fBnone\fR、\fBgood\fR 和 \fBbad\fR 之一。
+例如，要改变 TC 0 和 7 的 juju 值，
+而保持其余不变，可以这样写：
+
+.P
+# dcb foo set dev eth0 tc-juju 0:good 7:bad
+
+还有一个特殊键 \fBall\fR，它把同一个值
+设置到所有数组元素。它可以与通常的
+单元素语法组合。例如在下面，
+所有键的 juju 都设为 \fBnone\fR，
+只有 0 和 7 是其他值：
+
+.P
+# dcb foo set dev eth0 tc-juju all:none 0:good 7:bad
+
+.ad b
+.SH "退出状态"
+命令成功时退出状态为 0，失败时为正整数。
+
+.SH "相关命令"
+.BR dcb-app (8),
+.BR dcb-apptrust (8),
+.BR dcb-buffer (8),
+.BR dcb-ets (8),
+.BR dcb-maxrate (8),
+.BR dcb-pfc (8),
+.BR dcb-rewr (8)
+.br
+
+.SH "报告缺陷"
+请将任何缺陷报告给网络开发者邮件列表
+.B <netdev@vger.kernel.org>，
+开发和维护主要在那里进行。
+您无需订阅该列表即可向其发送消息。
+
+.SH "作者"
+Petr Machata <me@pmachata.org>
