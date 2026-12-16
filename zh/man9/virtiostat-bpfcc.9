@@ -1,0 +1,80 @@
+.ll 140
+.TH virtiostat 9 "2021-02-15" "USER COMMANDS" "用户命令"
+.SH "名称"
+virtiostat \- 跟踪 VIRTIO 设备的输入/输出统计信息。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B virtiostat [\-h] [\-T] [\-D] [-d DRIVER] [-n DEVNAME] [INTERVAL] [COUNT]
+.SH "描述"
+本工具跟踪 VIRTIO 设备的
+输入/输出统计信息。
+它工作在 VIRTIO 基础驱动的下层，
+因此可以跟踪 VIRTIO 家族的全部设备。
+例如，在客户虚拟机中，
+我们无法用 iostat 命令
+获取 9p-fs 的 IO 统计信息，
+但可以用 virtiostat 分析 IO 统计信息。
+输出结果以 In/Out SGs
+（散布列表操作，scatter list operation）
+表示与之正相关的 IOPS，
+以 In/Out BW 表示吞吐量。
+
+由于使用 BPF，只有 root 用户
+才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc。
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+在输出中包含时间列（HH:MM:SS）\&.
+.TP
+\-D
+显示 bpf 文本的调试信息\&.
+.TP
+\-d DRIVER
+按驱动名称过滤\&.
+.TP
+\-n DEVNAME
+按设备名称过滤\&.
+.TP
+INTERVAL
+每隔 interval 秒打印一次输出\&.
+.TP
+COUNT
+跟踪的总时长（秒）\&.
+.SH "示例"
+.TP
+跟踪 virtio 设备统计信息，
+每 1 秒打印一次汇总，共 10 次：
+#
+.B virtiostat 1 10
+.TP
+只跟踪 virtio 块设备：
+#
+.B virtiostat -d virtio_blk
+.SH "开销"
+本工具跟踪内核的
+virtqueue_add_sgs、virtqueue_add_outbuf、
+virtqueue_add_inbuf 和
+virtqueue_add_inbuf_ctx 函数。
+其开销取决于全部 VIRTIO 设备的 IOPS。
+.SH "来源"
+本工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中配套的
+_examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+zhenwei pi
+.SH "相关命令"
+iostat(1), iftop(8), funccount(8)
