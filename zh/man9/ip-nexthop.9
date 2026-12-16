@@ -1,0 +1,339 @@
+.ll 140
+.TH IP\-NEXTHOP "9" "30 May 2019" "iproute2" "系统管理命令"
+.SH "名称"
+ip-nexthop \- 下一跳对象管理
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip
+.RI "[ " ip-OPTIONS " ]"
+.B nexthop
+.RI " { " COMMAND " | "
+.BR help " }"
+.sp
+.ti -8
+
+.ti -8
+.BR "ip nexthop" " { "
+.BR show " | " flush " } "
+.I  SELECTOR
+
+.ti -8
+.BR "ip nexthop" " { " add " | " replace " } id "
+.I ID
+.IR  NH
+
+.ti -8
+.BR "ip nexthop" " { " get " | " del " } id "
+.I  ID
+
+.ti -8
+.BI "ip nexthop bucket list " BUCKET_SELECTOR
+
+.ti -8
+.BR "ip nexthop bucket get " id
+.I  ID
+.RI "index " INDEX
+
+.ti -8
+.IR SELECTOR " := "
+.RB "[ " id
+.IR ID " ] [ "
+.B  dev
+.IR DEV " ] [ "
+.B  vrf
+.IR NAME " ] [ "
+.B  master
+.IR DEV " ] [ "
+.BR  groups " ] [ "
+.BR  fdb " ]"
+
+.ti -8
+.IR BUCKET_SELECTOR " := "
+.IR SELECTOR
+.RB " | [ " nhid
+.IR ID " ]"
+
+.ti -8
+.IR NH " := { "
+.BR blackhole " | [ "
+.B  via
+.IR ADDRESS " ] [ "
+.B  dev
+.IR DEV " ] [ "
+.BR onlink " ] [ "
+.B encap
+.IR ENCAP " ] [ "
+.BR fdb " ] | "
+.B  group
+.IR GROUP " [ "
+.BR hw_stats " { "
+.BR on " | " off " }  ] [ "
+.BR fdb " ] [ "
+.B type
+.IR TYPE " [ " TYPE_ARGS " ] ] }"
+
+.ti -8
+.IR ENCAP " := [ "
+.IR ENCAP_MPLS " ] "
+
+.ti -8
+.IR ENCAP_MPLS " := "
+.BR mpls " [ "
+.IR LABEL " ] ["
+.B  ttl
+.IR TTL " ]"
+
+.ti -8
+.IR GROUP " := "
+.BR id "[," weight "[/...]"
+
+.ti -8
+.IR TYPE " := { "
+.BR mpath " | " resilient " }"
+
+.ti -8
+.IR TYPE_ARGS " := [ "
+.IR RESILIENT_ARGS " ] "
+
+.ti -8
+.IR RESILIENT_ARGS " := "
+.RB "[ " buckets
+.IR BUCKETS " ] [ "
+.B  idle_timer
+.IR IDLE " ] [ "
+.B  unbalanced_timer
+.IR UNBALANCED " ]"
+
+.SH "描述"
+.B ip nexthop
+用于操作内核下一跳表中的条目。
+.TP
+ip nexthop add id ID
+添加新的下一跳条目
+.TP
+ip nexthop replace id ID
+更改下一跳的配置，或添加新的下一跳
+.RS
+.TP
+.BI via " [ FAMILY ] ADDRESS"
+下一跳路由器的地址，位于地址族 FAMILY 中。
+地址族必须与下一跳实例的地址族一致。
+.TP
+.BI dev " NAME"
+输出设备。
+.TP
+.B onlink
+.ad l
+假装下一跳直接连接在这条链路上，
+即使它与任何接口前缀都不匹配。
+.TP
+.BI encap " ENCAPTYPE ENCAPHDR"
+为此路由附加隧道封装属性。
+.sp
+.I ENCAPTYPE
+是指定所支持封装类型的字符串。具体为：
+
+.in +8
+.BI mpls
+- 封装类型 MPLS
+.sp
+.in -8
+.I ENCAPHDR
+是
+.I ENCAPTYPE
+特有的一组封装属性。
+
+.in +8
+.B mpls
+.in +2
+.I MPLSLABEL
+- MPLS 标签栈，标签之间以
+.I "/"
+分隔
+.sp
+
+.B ttl
+.I TTL
+- MPLS 头使用的 TTL，或为 0 表示从 IP 头继承
+.in -2
+
+.TP
+.BI group " GROUP [ " type " TYPE [ TYPE_ARGS ] ]"
+创建下一跳组。组规格是 id 加可选的
+权重（id,weight），条目之间以 '/' 分隔。
+.sp
+.I TYPE
+是指定下一跳组类型的字符串。具体为：
+
+.in +8
+.BI mpath
+- 基于哈希阈值算法的多路径下一跳组。
+未指定类型时的默认值。
+.sp
+.BI resilient
+- 弹性下一跳组。该组对下一跳的添加和删除
+具有弹性。
+
+.sp
+.in -8
+.I TYPE_ARGS
+是
+.I TYPE
+特有的一组属性。
+
+.in +8
+.B resilient
+.in +2
+.B buckets
+.I BUCKETS
+- 下一跳桶的数量。已有组不可更改
+.sp
+
+.B idle_timer
+.I IDLE
+.ad l
+- 以秒为单位的时间，下一跳桶在此时间内
+没有流量即视为空闲。默认为 120 秒
+
+.B unbalanced_timer
+.I UNBALANCED
+.ad l
+- 以秒为单位的时间，下一跳组在此时间内
+处于不平衡状态即视为不平衡。内核会尝试
+重新平衡不平衡的组，这可能导致某些流被重置。
+值为 0 表示不进行重新平衡。默认为 0 秒
+.in -2
+
+.TP
+.B blackhole
+创建黑洞下一跳
+.TP
+.B fdb
+供二层 fdb 条目使用的下一跳和下一跳组。
+fdb 下一跳组只能包含 fdb 下一跳。
+例如：用于表示 vxlan 远端 vtep ip。
+二层 vxlan fdb 条目指向包含多个远端
+vtep ip 的 ecmp 下一跳组。
+.RE
+
+.TP
+ip nexthop delete id ID
+删除给定 id 的下一跳。
+
+.TP
+ip nexthop show
+显示下一跳表的内容，或按某些条件
+选中的下一跳。
+.RS
+.TP
+.BI dev " DEV "
+显示使用给定设备的下一跳。
+.TP
+.BI vrf " NAME "
+显示使用与该 vrf 名称关联的设备的下一跳
+.TP
+.BI master " DEV "
+显示使用从属于给定主设备的设备的下一跳
+.TP
+.BI groups
+只显示下一跳组
+.TP
+.BI fdb
+只显示 fdb 下一跳和下一跳组
+.RE
+.TP
+ip nexthop flush
+清空按某些条件选中的下一跳。
+条件选项与 show 相同。
+
+.TP
+ip nexthop get id ID
+按 id 获取单个下一跳
+
+.TP
+ip nexthop bucket show
+显示下一跳桶表的内容，或按某些条件
+选中的下一跳桶。
+.RS
+.TP
+.BI id " ID "
+.in +0
+显示属于给定 id 的下一跳组的下一跳桶
+.TP
+.BI nhid " ID "
+.in +0
+显示持有给定 id 的下一跳的下一跳桶
+.TP
+.BI dev " DEV "
+.in +0
+显示使用给定设备的下一跳桶
+.TP
+.BI vrf " NAME "
+.in +0
+显示使用与该 vrf 名称关联的设备的下一跳桶
+.TP
+.BI master " DEV "
+.in +0
+显示使用从属于给定主设备的设备的下一跳桶
+.RE
+
+.TP
+ip nexthop bucket get id ID index INDEX
+按下一跳组 id 和桶索引获取单个下一跳桶
+
+.SH "示例"
+.PP
+ip nexthop ls
+.RS 4
+显示内核中的所有下一跳条目。
+.RE
+.PP
+ip nexthop add id 1 via 192.168.1.1 dev eth0
+.RS 4
+添加 id 为 1 的 IPv4 下一跳，经网关
+192.168.1.1 从设备 eth0 发出。
+.RE
+.PP
+ip nexthop add id 2 encap mpls 200/300 via 10.1.1.1 dev eth0
+.RS 4
+添加附带 MPLS 封装属性的 IPv4 下一跳。
+.RE
+.PP
+ip nexthop add id 3 group 1/2
+.RS 4
+添加 id 为 3 的下一跳。该下一跳是一个组，
+等权重使用 id 为 1 和 2 的下一跳。
+.RE
+.PP
+ip nexthop add id 4 group 1,5/2,11
+.RS 4
+添加 id 为 4 的下一跳。该下一跳是一个组，
+使用 id 为 1 和 2 的下一跳，其中下一跳 1
+权重为 5，下一跳 2 权重为 11。
+.RE
+.PP
+ip nexthop add id 5 via 192.168.1.2 fdb
+.RS 4
+添加 id 为 5 的 fdb 下一跳。
+.RE
+.PP
+ip nexthop add id 7 group 5/6 fdb
+.RS 4
+添加 id 为 7 的 fdb 下一跳组。
+fdb 下一跳组只能包含 fdb 下一跳。
+.RE
+.PP
+ip nexthop add id 10 group 1/2 type resilient buckets 32
+.RS 4
+添加 id 为 10、带 32 个下一跳桶的
+弹性下一跳组。
+.RE
+.SH "相关命令"
+.br
+.BR ip (8)
+
+.SH "作者"
+原始 man 页由 David Ahern <dsahern@kernel.org> 编写
