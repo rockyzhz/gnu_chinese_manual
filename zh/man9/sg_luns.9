@@ -1,0 +1,479 @@
+.ll 140
+.TH SG_LUNS "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_luns \- 发送 SCSI REPORT LUNS 命令
+或解码给定的 LUN
+.SH "概述"
+.B sg_luns
+[\fI\-\-decode\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-inhex=FN\fR]
+[\fI\-\-inner\-hex\fR] [\fI\-\-json[=JO]\fR] [\fI\-\-js\-file=JFN\fR]
+[\fI\-\-linux\fR] [\fI\-\-lu_cong\fR] [\fI\-\-maxlen=LEN\fR] [\fI\-\-quiet\fR]
+[\fI\-\-raw\fR] [\fI\-\-readonly\fR] [\fI\-\-select=SR\fR]
+[\fI\-\-sinq_inraw=RFN\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+\fIDEVICE\fR
+.PP
+.B sg_luns
+\fI\-\-test=ALUN\fR [\fI\-\-decode\fR] [\fI\-\-hex\fR] [\fI\-\-inner\-hex\fR]
+[\fI\-\-lu_cong\fR] [\fI\-\-verbose\fR]
+.SH "描述"
+在概述所示的第一种形式中，
+本工具向 \fIDEVICE\fR 发送
+SCSI REPORT LUNS 命令，
+并输出响应。
+响应应当是与 \fIDEVICE\fR
+关联的 I_T 链路的 LUN 列表
+（即「LUN 清单」）。
+粗略地说，就是与发送
+REPORT LUNS 命令所经的
+目标设备共享的全部 LUN。
+该命令在 SPC\-3 和 SPC\-4
+SCSI 标准中定义，
+且必须支持。
+最新草案为 SPC\-6 修订版 1。
+.PP
+当给出 \fI\-\-test=ALUN\fR
+选项时（概述中的第二种形式），
+则按各种 SCSI 架构模型（SAM）
+标准及近期草案
+（如 SAM\-6 修订版 2 第 4.7 节）
+所述解码 \fIALUN\fR 的值。
+.PP
+下文需要时，概述所示的
+第一种形式称为「设备模式」，
+第二种形式称为「测试模式」。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+.TP
+\fB\-d\fR, \fB\-\-decode\fR
+将 LUN 解码为其组成部分，
+如 SAM\-3、SAM\-4 和 SAM\-5
+的 LUN 一节所述。
+.br
+[测试模式] 无论是否给出
+此选项，\fIALUN\fR 都会被解码。
+若此选项给出一次，
+则给定的 \fIALUN\fR 以
+T10 首选格式输出
+（即 8 对十六进制数字，
+每对以空格分隔）。
+若给出两次，则给定的
+\fIALUN\fR 以另一种 T10 格式
+输出，由四组十六进制数字
+组成，每组以「\-」分隔
+（如 C101\-0000\-0000\-0000）。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+[设备模式] 给出一次时，
+本工具以 ASCII 十六进制
+输出 REPORT LUNS 命令的
+SCSI 响应（即 data\-out 缓冲区）
+后退出。给出两次时，
+使 \fI\-\-decode\fR 以十六进制
+而非十进制输出各组成字段。
+注意这（即 '\-HH' 的处理方式）
+与 sg3_utils(8) 中的说明不同。
+\fI\-\-inner\-hex\fR 选项
+与 '\-HH' 作用相同。
+当此选项使用三次（或更多）时，
+十六进制输出适合放入文件，
+并在之后调用 sg_luns 时
+配合 \fI\-\-inhex=FN\fR 选项使用。
+.br
+[测试模式] 给出此选项时，
+\fIALUN\fR 解码出的组成字段
+以十六进制输出。
+.br
+当此选项给出三次或更多时，
+输出 ASCII 十六进制字节
+（每行至多 16 个），
+不带前导地址或索引。
+该输出适合放入文件，
+之后调用本工具时用
+\fI\-\-inhex=FN\fR 选项解码。
+当此选项使用四次时，
+在十六进制之前添加一行注释
+（以 '#' 开头），
+说明该十六进制的生成来源。
+包含此类注释的文件仍可被
+\fI\-\-inhex=FN\fR 选项解析。
+.TP
+\fB\-i\fR, \fB\-\-inhex\fR=\fIFN\fR
+\fIFN\fR 应为文件名
+（或用 '\-' 表示标准输入），
+其中包含表示 REPORT LUNS
+响应的 ASCII 十六进制或二进制。
+本工具随后解码该响应。
+更多信息见 sg3_utils 手册页
+的「HEX, BINARY AND JSON FORMATS」
+一节。若同时给出 \fI\-\-raw\fR
+选项，则 \fIFN\fR 按二进制处理。
+.TP
+\fB\-I\fR, \fB\-\-inner\-hex\fR
+与 \fI\-\-decode\fR 选项
+配合使用，使解码值
+以十六进制显示。
+默认以十进制显示解码值。
+此选项与 '\-HH' 作用相同，
+但意图略为清晰。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，
+而非纯文本形式。
+注意短形式和长形式的参数
+本身是可选的，若存在，
+以「=」开头，
+且该「=」周围不允许有空白。
+.br
+见 sg3_utils_json 手册页，
+或用 '?' 作为 \fIJO\fR
+以获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+并发送到名为 \fIJFN\fR 的文件。
+若该文件已存在，则将其截断。
+默认 JSON 输出发送到标准输出。
+.br
+给出此选项时，
+隐含 \fI\-\-json[=JO]\fR 选项，
+无需再给出。
+\fI\-\-json[=JO]\fR 选项
+可能仍需用来将 \fIJO\fR 参数
+设为非默认值。
+.TP
+\fB\-l\fR, \fB\-\-linux\fR
+此选项仅在 Linux 下可用。
+在每个 64 位 LUN 的
+T10 表示（16 位十六进制数字）
+之后，若给出此选项，
+则在其右侧方括号内
+给出十进制的 Linux LUN 整数。
+若同时两次给出 \fI\-\-hex\fR
+选项（如 \-HH），
+则 Linux LUN 整数
+以十六进制输出。
+.TP
+\fB\-L\fR, \fB\-\-lu_cong\fR
+此选项仅与 \fI\-\-decode\fR
+一起考虑。给出一次时，
+LUN 列表按每个 LU 对应的
+INQUIRY 响应中 LU_CONG 位
+已置位来解码。
+给出两次时，LUN 列表按
+每个 LU 对应的 INQUIRY 响应中
+LU_CONG 位已清零来解码。
+当未给出此选项而给出
+\fI\-\-decode\fR 时，
+则向 \fIDEVICE\fR 发送
+INQUIRY，并用其 LU_CONG 位
+的设置来解码 LUN 列表。
+.br
+[测试模式] 按其对应的
+标准 INQUIRY 响应中
+LU_CONG 位已置位来解码
+\fIALUN\fR。换言之，
+将 \fIALUN\fR 视为
+聚合 LUN。若未给出
+（或给出两次），
+则按 LU_CONG 位已清零
+来解码 \fIALUN\fR。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+其中 \fILEN\fR 是以字节计的
+（最大）响应长度。
+它被放入 cdb 的
+「allocation length」字段。
+若未给出（或 \fILEN\fR 为零），
+则使用 8192。
+\fILEN\fR 的最大允许值为 1048576。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+仅输出每个报告 LUN 的
+ASCII 十六进制表示，
+每行一个。
+不带 \fI\-\-quiet\fR 选项时，
+LUN 列表之前会打印
+表头信息。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制（到标准输出）
+输出 SCSI 响应
+（即 data\-out 缓冲区）。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（如在 Unix 中使用
+O_RDONLY 标志）。
+默认以读写方式打开。
+.TP
+\fB\-s\fR, \fB\-\-select\fR=\fISR\fR
+\fISR\fR 被放入 SCSI
+REPORT LUNS 命令的
+SELECT REPORT 字段。
+默认值为 0。
+十六进制值可用前导「0x」
+或后缀「h」给出。
+详细信息见 SPC 中的
+REPORT LUNS 命令
+（最新为 SPC\-4 修订版 37
+第 6.33 节）。
+简化而言，对于与
+\fIDEVICE\fR 关联的 I_T 链路，
+迄今为 SPC\-4 定义的
+\fISR\fR 值含义如下：
+    \fB0\fR : 大多数 LUN，不含周知逻辑单元号
+    \fB1\fR : 周知逻辑单元号
+    \fB2\fR : 此 I_T 链路可访问的全部 LUN
+    \fB0x10\fR : 仅可访问的管理 LUN
+    \fB0x11\fR : 管理 LUN 加非聚合 LUN（见 SPC\-4）
+    \fB0x12\fR : 若 \fIDEVICE\fR 是管理 LU，
+           则报告其 LUN 及其附属 LUN
+.br
+对于 \fISR\fR 值 0x10 和 0x11，
+\fIDEVICE\fR 必须是 LUN 0
+或 REPORT LUNS 周知逻辑单元。
+0xf8 至 0xff（含）之间的值
+为厂商专用，其他值为保留。
+本工具接受 0 至 255 (0xff)
+之间的任何 \fISR\fR 值。
+.TP
+\fB\-Q\fR, \fB\-\-sinq_inraw\fR=\fIRFN\fR
+其中 \fIRFN\fR 是包含二进制
+标准 INQUIRY 响应数据的文件名，
+该数据与 \fIDEVICE\fR
+或 \fIFN\fR 相匹配。
+Linux 将此标准 INQUIRY 响应
+放在其 sysfs 伪文件系统中。
+典型位置在
+/sys/class/scsi_device/<hctl>/device/inquiry，
+其中 <hctl> 是以冒号分隔的
+四部分数字元组。
+该元组将此设备与系统上的
+其他设备区分开来。
+.br
+目前，给出此选项时，
+从标准 INQUIRY 响应中
+读取 LU_CONG 字段。
+\fI\-\-raw\fR 选项对此选项
+没有影响。
+可与此选项一起给出
+\fIDEVICE\fR 参数。
+.TP
+\fB\-t\fR, \fB\-\-test\fR=\fIALUN\fR
+\fIALUN\fR 被假定为
+ASCII 十六进制数，
+或字母 'L' 后跟一个十进制数
+（见下文）。
+十六进制数最大可为 64 位
+（即 16 位十六进制数字），
+若给出的十六进制数字
+少于 16 位，则向右填充
+（如 \fI\-\-test=0122003a\fR
+表示 T10 LUN：
+01 22 00 3a 00 00 00 00）。
+\fIALUN\fR 可带 '0x' 或 '0X'
+前缀（如前例可写为
+\fI\-\-test=0x0122003a\fR）。
+\fIALUN\fR 也可在每个字节
+（或其他分组，如
+c101\-0000\-0000\-0000）之间
+带空格、制表符或 '\-'。
+但在空格或制表符分隔的情况下，
+\fIALUN\fR 需用单引号
+或双引号括起来。
+.br
+在前导 'L' 的情况下，
+其后的十进制数
+（若以 '0x' 开头则为十六进制）
+被假定为 Linux「字翻转」LUN，
+将其转换为 T10 LUN 表示
+并打印。在两种情况下，
+该数都被解释为 LUN，
+并按已给出 \fI\-\-decode\fR
+选项那样解码。
+另外，当 \fIALUN\fR 是
+十六进制数时，
+它可带后缀 'L'，
+此时输出对应的 Linux
+「字翻转」LUN 值。
+所有情况下 LUN 都会被解码。
+.br
+与 \fI\-\-decode\fR 一起使用时
+的作用在该选项下说明。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度
+（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+SCSI REPORT LUNS 命令
+对逻辑单元（LU）发现很重要。
+在目标设备被发现之后
+（通常通过某种传输专有机制），
+并在发送 INQUIRY 命令之后
+（以确定 LU_CONG 设置），
+REPORT LUNS 命令应发送到
+LUN 0（即 bus_id=0 且
+target/lun=0 的外围设备
+寻址方式），
+或发送到 REPORT LUNS
+周知 LUN
+（即 0xc101000000000000）。
+SAM\-5 要求其中之一以
+此目标设备所含 LUN 的
+清单作出响应。
+.PP
+在测试模式下，若
+\fI\-\-hex\fR 选项给出一次，
+则在解码输出中，
+某些组成字段以带前导零的
+十六进制打印。
+前导零用于指示组成字段的
+大小。例如：在外围设备
+寻址方式中（总共 16 位），
+总线 ID 宽 6 位，
+target/LUN 字段宽 8 位；
+因此两者都以两位十六进制
+数字显示
+（如 bus_id=0x02, target=0x3a）。
+.SH "示例"
+通常到用户空间程序运行时，
+SCSI LU 已被发现。
+在 Linux 中，lsscsi 工具
+列出当前存在的 LU。
+设备（LU）的 LUN 是每行
+开头元组的第四个元素。
+下文我们看到一个目标
+（或「I_T Nexus」：「6:0:0」）
+有两个 LUN：1 和 49409。
+若将 49409 转换为
+T10 LUN 格式，
+它是 0xc101000000000000，
+即 REPORT LUNS 周知 LUN。
+.PP
+  # lsscsi \-g
+  [6:0:0:1]    disk    Linux    scsi_debug       0004  /dev/sdb   /dev/sg1
+  [6:0:0:2]    disk    Linux    scsi_debug       0004  /dev/sdc   /dev/sg2
+  [6:0:0:49409]wlun    Linux    scsi_debug       0004  \-          /dev/sg3
+.PP
+我们可以向其中任何一个
+设备文件节点发送
+REPORT LUNS 命令
+（\fISR\fR 为 0x0、0x1 或 0x2），
+并得到相同结果。
+下文我们使用 /dev/sg1：
+.PP
+  # sg_luns /dev/sg1
+  Lun list length = 16 which implies 2 lun entries
+  Report luns [select_report=0x0]:
+      0001000000000000
+      0002000000000000
+.PP
+那有点嘈杂，
+所以用 \fI\-\-quiet\fR
+减少杂乱：
+.PP
+  # sg_luns \-q /dev/sg1
+  0001000000000000
+  0002000000000000
+.PP
+现在将该 LUN 解码
+为其组成部分：
+.PP
+  # sg_luns \-d \-q /dev/sg1
+  0001000000000000
+        Peripheral device addressing: lun=1
+  0002000000000000
+        Peripheral device addressing: lun=2
+.PP
+现在用 \fI\-\-select=1\fR
+查明是否有任何周知 LUN：
+.PP
+  # sg_luns \-q \-s 1 /dev/sg1
+  c101000000000000
+.PP
+那么我们总共有多少个 LUN
+（与当前 I_T Nexus 关联）：
+.PP
+  # sg_luns \-q \-s 2 /dev/sg1
+  0001000000000000
+  0002000000000000
+  c101000000000000
+.PP
+  # sg_luns \-q \-s 2 \-d /dev/sg1
+  0001000000000000
+        Peripheral device addressing: lun=1
+  0002000000000000
+        Peripheral device addressing: lun=1
+  c101000000000000
+        REPORT LUNS well known logical unit
+.PP
+以下示例使用
+\fI\-\-linux\fR 选项，
+在其他操作系统中不可用。
+方括号中的额外数字是
+行首所示 T10 LUN 的
+Linux 版本。
+.PP
+  # sg_luns \-q \-s 2 \-l /dev/sg1
+  0001000000000000    [1]
+  0002000000000000    [2]
+  c101000000000000    [49409]
+.PP
+现在我们使用
+\fI\-\-test=\fR 选项来解码
+命令行输入的 LUN
+（而非发送 REPORT LUNS
+命令并处理响应）：
+.PP
+  # sg_luns \-\-test=0002000000000000
+  Decoded LUN:
+    Peripheral device addressing: lun=2
+.PP
+  # sg_luns \-\-test="c1 01"
+  Decoded LUN:
+    REPORT LUNS well known logical unit
+.PP
+  # sg_luns \-t 0x023a004b \-H
+  Decoded LUN:
+    Peripheral device addressing: bus_id=0x02, target=0x3a
+    >>Second level addressing:
+      Peripheral device addressing: lun=0x4b
+.PP
+下一个示例是 Linux 专有的，
+我们试图查明 Linux LUN 49409
+在 T10 世界中对应什么：
+.PP
+  # sg_luns \-\-test=L49409
+  64 bit LUN in T10 preferred (hex) format:  c1 01 00 00 00 00 00 00
+  Decoded LUN:
+    REPORT LUNS well known logical unit
+.PP
+T10 与 Linux LUN 表示之间的
+映射也可以反向进行：
+.PP
+  # sg_luns \-t c101L
+  Linux 'word flipped' integer LUN representation: 49409
+  Decoded LUN:
+    REPORT LUNS well known logical unit
+.SH "退出状态"
+sg_luns 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至
+<dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2004\-2023 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_inq(8),sg3_utils(8)
