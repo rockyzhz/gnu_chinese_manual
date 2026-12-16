@@ -1,0 +1,302 @@
+.ll 140
+.TH SG_WR_MODE "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_wr_mode \- 写入（修改）SCSI 模式页
+.SH "概述"
+.B sg_wr_mode
+[\fI\-\-cfile=CF\fR] [\fI\-\-contents=H,H...\fR] [\fI\-\-dbd\fR]
+[\fI\-\-force\fR] [\fI\-\-help\fR] [\fI\-\-len=10|6\fR]
+[\fI\-\-mask=M,M...\fR] [\fI\-\-page=PG_H[,SPG_H]\fR] [\fI\-\-raw\fR]
+[\fI\-\-rtd\fR] [\fI\-\-save\fR] [\fI\-\-six\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+将修改后的模式页写入 \fIDEVICE\fR。
+使用 SCSI MODE SENSE（6 字节或 10 字节
+变体）命令获取现有的模式数据，
+其中包含一个模式页（或子页）。
+然后将其与内容（可能经过掩码）组合，
+并用 SCSI MODE SELECT（6 字节或 10 字节
+变体）命令写入修改后的模式页。
+本工具不修改块描述符；
+如果 MODE SENSE 命令获取到了
+块描述符，则随后的 MODE SELECT
+命令会把相同的块描述符写回。
+.PP
+如果给出了 \fI\-\-rtd\fR 选项，
+则除 \fI\-\-save\fR、
+\fI\-\-len=\fR10|6\fR 和 \fI\-\-six\fR
+之外的大多数其他选项都会被忽略。
+这种情况下，只向 \fIDEVICE\fR
+发送一条设置了 RTD 位
+（恢复默认值）的 MODE SELECT 命令。
+该位是在 SPC\-5 修订版 11 中
+加入此命令的，因此较旧的设备
+可能不支持它。扩展查询 VPD 页中有
+RTD_SUP 位，用于指示 \fIDEVICE\fR
+是否支持 MODE SELECT（6 和 10）
+命令中的 RTD 位。给出
+\fI\-\-rtd\fR 选项时，
+本节的其余内容可以忽略。
+.PP
+如果没有给出内容选项，
+则会打印现有模式页“当前”值的
+各个组成部分（即页眉、
+块描述符和模式页）。
+这种情况下，设备上的模式页
+不会被更改。
+.PP
+如果指定了内容、且没有指定掩码，
+则除非给出了 \fI\-\-force\fR 选项，
+内容必须在多个方面与现有模式页
+相匹配。这些方面包括长度、
+模式页代码以及（如适用）子页代码。
+如果一切正常，内容字符串就会
+作为新的模式页写入 \fIDEVICE\fR。
+.PP
+如果同时指定了内容和掩码字符串，
+则只取内容中与掩码置位位
+相对应的位位置，而与清零位
+相对应的位位置由现有模式页提供。
+给出掩码时，掩码和/或内容
+可以比现有模式页短。
+如果掩码比内容短，
+则其余字节取自内容。
+如果内容比现有模式页短，
+则其余字节取自现有模式页。
+.PP
+force 选项允许将内容字符串
+作为新的模式页写入，
+而无需事先检查现有模式页。
+这应该只对厂商特定的模式页才需要。
+现有模式数据会被忽略，
+但块描述符除外；
+如有需要，可用 \fI\-\-dbd\fR
+选项抑制块描述符。
+.PP
+修改模式页中的单个字段，
+用 sdparm 工具大概更容易。
+字段可以用缩略语或数字描述符
+来标识。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-C\fR, \fB\-\-cfile\fR=\fICF\fR
+其中 \fICF\fR 是包含模式页的
+文件名。更多信息见 sg3_utils
+手册页的“HEX, BINARY AND JSON
+FORMATS”一节。如果同时给出了
+\fI\-\-raw\fR 选项，
+则 \fIFN\fR 的内容被视为二进制。
+.TP
+\fB\-c\fR, \fB\-\-contents\fR=\fIH,H...\fR
+其中 \fIH,H...\fR 是逗号分隔的
+十六进制数字字符串，
+每个数字都应解析为一个字节值
+（即 0 到 ff，含）。也允许用
+（单个）空格分隔的十六进制
+数字字符串，但列表需要加引号。
+这是要写入 \fIDEVICE\fR 的
+模式页新内容，
+可能经掩码字符串过滤。
+.TP
+\fB\-c\fR, \fB\-\-contents\fR=-
+从标准输入读取内容字符串。
+见上文的 \fI\-\-cfile=CF\fR 选项。
+.TP
+\fB\-d\fR, \fB\-\-dbd\fR
+禁用块描述符（cdb 中的 DBD 标志）。
+某些设备类型在 MODE SENSE 命令
+返回的模式数据中包含块描述符。
+如果如此，MODE SELECT 命令
+会写入相同的块描述符。
+本选项指示 MODE SENSE 命令
+不要返回任何块描述符。
+这本应是本工具的合理默认行为，
+只是并非所有 SCSI 设备都支持
+cdb 中的 DBD 位。
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+.ad l
+强制将内容字符串作为新的模式页，
+或者至少不对现有模式页做检查。
+注意 \fIDEVICE\fR 仍可能拒绝
+模式页的新内容。
+不能与 \fI\-\-mask=M,M...\fR
+选项同时给出。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-l\fR, \fB\-\-len\fR=10 | 6
+发送给 \fIDEVICE\fR 的 SCSI 命令
+（cdb）的长度。默认值为 10，
+因此发出 10 字节的 MODE SENSE
+和 MODE SELECT 命令。
+一些旧设备不支持 10 字节变体，
+故有此选项。
+.TP
+\fB\-m\fR, \fB\-\-mask\fR=\fIM,M...\fR
+其中 \fIM,M...\fR 是逗号分隔的
+十六进制数字字符串，
+每个数字都应解析为一个字节值
+（即 0 到 ff，含）。也允许用
+（单个）空格分隔的十六进制
+数字字符串，但列表需要加引号。
+掩码（逐位）选择新模式页
+来自内容（掩码位为置位）
+还是来自现有模式页（掩码位为清零）。
+如果掩码字符串比内容字符串短，
+则其余字节取自内容字符串。
+如果内容字符串比现有模式页短，
+则其余字节取自现有模式页
+（即保持不变）。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPG_H\fR
+其中 \fIPG_H\fR 是要获取并修改的
+页代码值。页代码为十六进制，
+应在 0 到 3e（含）之间。
+注意，用于获取所有模式页的
+页代码 3f 是不允许的。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPG_H,SPG_H\fR
+其中 \fIPG_H\fR 是页代码值，
+\fISPG_H\fR 是要获取并修改的
+子页代码值。两个值均为十六进制。
+子页代码应在 0 到 fe（含）之间。
+注意，用于获取所有模式子页的
+子页代码 ff（针对给定的模式页，
+或在 3f,ff 情况下针对所有模式页）
+是不允许的。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+给出此选项时，
+\fI\-\-cfile=CF\fR 选项给出的文件
+被视为二进制（默认视为
+ASCII 十六进制）。
+.TP
+\fB\-R\fR, \fB\-\-rtd\fR
+给出此选项时，
+大多数其他操作都会被绕过，
+并向 \fIDEVICE\fR 发送一条
+设置了 RTD 位的
+MODE SELECT（6 或 10）命令。
+这会使所有模式页的全部当前值
+（以及在同时给出 \fI\-\-save\fR
+选项时的保存值）恢复为其默认值。
+.TP
+\fB\-s\fR, \fB\-\-save\fR
+在 MODE SELECT 成功时
+更改“已保存”的模式页。
+默认情况下（即不使用 \fI\-\-save\fR 时），
+MODE SELECT 成功时只更改
+“当前”的模式页值。这种情况下，
+新模式页将一直有效，
+直到设备被重置（例如断电重启）。
+设备重启时，模式页的“已保存”值
+会被恢复。因此，要使更改
+永久生效，请使用 \fI\-\-save\fR 选项。
+.br
+与 \fI\-\-rtd\fR 选项一起使用时，
+每个模式页的当前值和保存值
+都会恢复为其默认值。
+没有 \fI\-\-save\fR 选项时，
+只有每个模式页的当前值
+会恢复为其默认值。
+.TP
+\fB\-6\fR, \fB\-\-six\fR
+此选项将使 MODE SENSE 和
+MODE SELECT 命令使用 6 字节变体。
+默认是使用 10 字节选项。
+此选项等同于使用
+\fI\-\-len=6\fR 选项。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+本工具不检查内容字符串是否试图
+修改模式页中可更改的部分。
+这应由设备来做；如果某部分
+不可更改，设备应报告：
+"Invalid field in parameter list"。
+.PP
+有些模式页是不可保存的。
+如果如此，试图使用 \fI\-\-save\fR
+选项应导致设备报告错误：
+"Illegal field in cdb"。
+.PP
+设备在接受新模式页之前
+需要做各种检查。如果这些检查失败，
+则模式页不会被更改，
+设备会在检测数据中返回
+"parameter list length error"
+或 "invalid field in
+parameter list" 错误。
+.PP
+修改模式页的推荐方法是：
+用 MODE SENSE 读取它，
+修改其某一部分，
+然后用 MODE SELECT 命令
+将其写回设备。例如，读取现有的
+模式页可以用
+\&'sg_modes \-p=1a \-r /dev/sdb > mp_1a.txt'
+（电源条件模式页）来完成。
+mp_1a.txt 文件可以编辑，
+然后用作本工具的内容字符串
+（例如
+\&'sg_wr_mode \-p 1a \-s \-c \- /dev/sdb < mp_1a.txt'）。
+.PP
+用 MODE SENSE 从设备读取的内容
+与用 MODE SELECT 写入设备的内容
+之间有两个字段不同：
+模式数据长度在 MODE SELECT
+命令中是保留的（即为零），
+而每个模式（子）页中的 PS 位
+（（子）页字节 0 的位 7）
+在 MODE SELECT 命令中是保留的（零）。
+除非选择了 \fI\-\-force\fR 选项，
+内容字符串中给出的 PS 位会被清零。
+.SH "示例"
+本工具可以与 sg_modes 工具
+配合使用。要将默认模式页值
+（即设备制造商选择的模式页值）
+恢复为当前和保存的模式页值，
+可以使用以下序列：
+.PP
+  $ sg_modes \-\-control=2 \-\-page=1a \-r /dev/sda > t
+
+  $ sg_wr_mode \-\-page=1a \-\-contents=\- \-\-save /dev/sda < t
+.PP
+接下来是一个使用掩码的示例，
+将“电源条件”模式页（0x1a）的
+“空闲条件计数器”从 0x28 改为 0x37。
+注意该更改没有保存，
+因此“空闲条件计数器”在下次
+断电重启后将恢复为 0x28。
+sg_modes 的输出已节略。
+.PP
+ $ sg_modes \-\-page=1a /dev/hdc
+ >> Power condition (mmc), page_control: current
+ 00     1a 0a 00 03 00 00 00 28  00 00 01 2c
+.PP
+ $ sg_wr_mode \-p 1a \-c 0,0,0,0,0,0,0,37 \-m 0,0,0,0,0,0,0,ff /dev/hdc
+.PP
+ $ sg_modes \-p 1a /dev/hdc
+ >> Power condition (mmc), page_control: current
+ 00     1a 0a 00 03 00 00 00 37  00 00 01 2c
+.SH "退出状态"
+sg_wr_mode 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2004\-2023 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sdparm(sdparm), sg_modes(sg3_utils), sginfo(sg3_utils)
