@@ -1,0 +1,183 @@
+.ll 140
+.TH FQ-PIE "9" "23 January 2020" "iproute2" "系统管理命令"
+.SH "名称"
+FQ-PIE \- 流队列增强比例积分控制器
+.SH "概述"
+.B tc qdisc ... fq_pie
+[ \fBlimit\fR PACKETS ] [ \fBflows\fR NUMBER ]
+.br
+                    \
+[ \fBtarget\fR TIME ] [ \fBtupdate\fR TIME ]
+.br
+                    \
+[ \fBalpha\fR NUMBER ] [ \fBbeta\fR NUMBER ]
+.br
+                    \
+[ \fBquantum\fR BYTES ] [ \fBmemory_limit\fR BYTES ]
+.br
+                    \
+[ \fBecn_prob\fR PERENTAGE ] [ [\fBno\fR]\fBecn\fR ]
+.br
+                    \
+[ [\fBno\fR]\fBbytemode\fR ] [ [\fBno_\fR]\fBdq_rate_estimator\fR ]
+.SH "描述"
+FQ-PIE（流队列与增强比例积分控制器）
+是一种排队规则，
+将流队列与 PIE AQM 方案结合。
+FQ-PIE 使用 Jenkins 哈希函数
+将入站数据包分类到不同的流中，
+用于为使用该排队规则的所有流
+公平分配带宽。
+每个这样的流都由 PIE 算法管理。
+.SH "算法"
+FQ-PIE 算法由两个逻辑部分组成：
+选择从哪个队列出队的调度器，
+以及在每个队列上工作的 PIE AQM。
+FQ-PIE 的主要工作大多在调度部分。
+调度器与 PIE 算法之间的交互
+简单直接。
+.PP
+在入队阶段，使用基于哈希的方案，
+流被哈希到若干桶中，
+每个桶有自己的队列。
+桶的数量可配置，
+当前实现中默认为 1024。
+流哈希基于五元组：
+源和目的 IP 地址、端口号
+以及 IP 协议号。
+数据包成功分类到某个队列后，
+交给 PIE 算法入队。
+然后它被添加到所选队列的尾部，
+队列的字节计数按包大小更新。
+如果队列当前不活跃
+（即不在新队列列表，
+也不在旧队列列表中），
+它会被添加到新队列列表的末尾，
+其信用额度初始化为配置的 quantum。
+否则，队列留在其当前队列列表中。
+.PP
+在出队阶段，调度器先查看新队列列表；
+对于列表头部的队列，
+如果该队列的信用额度为负
+（即已至少出队了一个 quantum 的字节），
+则给它增加一个 quantum 的信用额度，
+将该队列放到旧队列列表的末尾，
+然后选择下一个队列并重新开始。
+否则，再次选择该队列出队。
+如果新队列列表为空，
+调度器以相同方式处理旧队列列表
+（检查信用额度，
+要么选择队列出队，
+要么增加信用额度
+并把队列放回列表末尾）。
+选定要出队的队列后，
+在该队列上调用 PIE 算法。
+.PP
+最后，如果 PIE 算法没有返回数据包，
+则该队列必定为空，
+调度器执行以下两件事之一：
+.PP
+如果所选出队队列来自新队列列表，
+它被移到旧队列列表的末尾。
+如果它来自旧队列列表，
+则将该队列从列表中移除，
+下次有数据包哈希到该队列时
+再将其加回（作为新队列）。
+然后（由于没有数据包可出队），
+整个出队过程从头重新开始。
+.PP
+反之，如果调度器确实从 PIE 算法
+得到了数据包，
+它从所选队列的字节信用额度中
+减去数据包大小，
+并将该数据包作为出队操作的结果返回。
+.SH "参数"
+.SS limit
+队列大小的上限，单位为数据包。
+达到上限时丢弃入站数据包。
+默认值为 10240 个数据包。
+.SS flows
+入站数据包被分类到的流的数量。
+由于哈希的随机性，
+多个流可能最终哈希到同一个槽位。
+较新的流比较旧的流优先。
+此参数只能在加载时设置，
+因为必须为哈希表分配内存。
+默认值为 1024。
+.SS target
+PIE 算法试图维持的队列延迟。
+默认目标延迟为 15ms。
+.SS tupdate
+计算系统丢包概率的时间间隔。
+默认为 15ms。
+.SS alpha
+.SS beta
+alpha 和 beta 是用于控制
+丢包概率的参数。
+它们应在 0 到 32 之间。
+.SS quantum
+quantum 表示在亏空轮询方案中
+切换到下一个队列之前，
+可从一个队列出队的字节数。
+.SS memory_limit
+允许所有流的数据包使用的
+最大总内存。
+默认为 32Mb。
+.SS ecn_prob
+丢包概率阈值，
+低于此阈值时数据包将被 ECN 标记
+而不是被丢弃。
+默认为 10%。
+设置此参数需要启用 \fBecn\fR。
+.SS \fR[\fBno\fR]\fBecn\fR
+其语义与 \fBpie\fR 相同，
+可用于标记数据包而不是丢弃它们。
+如果已启用 \fBecn\fR，
+可用 \fBnoecn\fR 将其关闭，
+反之亦然。
+.SS \fR[\fBno\fR]\fBbytemode\fR
+用于按数据包大小成比例地
+缩放丢包概率。
+\fBbytemode\fR 开启字节模式，
+\fBnobytemode\fR 关闭字节模式。
+默认情况下，\fBbytemode\fR 关闭。
+.SS \fR[\fBno_\fR]\fBdq_rate_estimator\fR
+\fBdq_rate_estimator\fR 可用于
+使用 Little 定律计算队列延迟，
+\fBno_dq_rate_estimator\fR 可用于
+使用时间戳计算队列延迟。
+默认情况下，
+\fBdq_rate_estimator\fR 关闭。
+.SH "示例"
+# tc qdisc add dev eth0 root fq_pie
+.br
+# tc -s qdisc show dev eth0
+.br
+qdisc fq_pie 8001: root refcnt 2 limit 10240p flows 1024 target 15.0ms tupdate
+16.0ms alpha 2 beta 20 quantum 1514b memory_limit 32Mb ecn_prob 10
+ Sent 159173586 bytes 105261 pkt (dropped 24, overlimits 0 requeues 0)
+ backlog 75700b 50p requeues 0
+  pkts_in 105311 overlimit 0 overmemory 0 dropped 24 ecn_mark 0
+  new_flow_count 7332 new_flows_len 0 old_flows_len 4 memory_used 108800
+.PP
+# tc qdisc add dev eth0 root fq_pie dq_rate_estimator
+.br
+# tc -s qdisc show dev eth0
+.br
+qdisc fq_pie 8001: root refcnt 2 limit 10240p flows 1024 target 15.0ms tupdate
+16.0ms alpha 2 beta 20 quantum 1514b memory_limit 32Mb ecn_prob 10
+dq_rate_estimator
+ Sent 8263620 bytes 5550 pkt (dropped 4, overlimits 0 requeues 0)
+ backlog 805448b 532p requeues 0
+  pkts_in 6082 overlimit 0 overmemory 0 dropped 4 ecn_mark 0
+  new_flow_count 94 new_flows_len 0 old_flows_len 8 memory_used 1157632
+.SH "相关命令"
+.BR tc (8),
+.BR tc-pie (8),
+.BR tc-fq_codel (8)
+.SH "来源"
+RFC 8033: https://tools.ietf.org/html/rfc8033
+.SH "作者"
+FQ-PIE 由 Mohit P. Tahiliani 实现。
+请将更正报告发送到
+Linux 网络邮件列表 <netdev@vger.kernel.org>。
