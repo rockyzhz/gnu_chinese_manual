@@ -1,0 +1,81 @@
+.ll 140
+.TH mysqld_qslower 9 "2016-08-01" "USER COMMANDS" "用户命令"
+.SH "名称"
+mysqld_qslower \- 跟踪慢于阈值的
+MySQL 服务器查询\&.
+.SH "概述"
+.B mysqld_qslower PID [min_ms]
+.SH "描述"
+此工具跟踪 MySQL 服务器处理的
+查询，并打印超过自定义延迟
+（查询持续时间）阈值的查询\&.
+默认使用 1 毫秒的最小阈值\&.
+若使用阈值 0，则打印所有查询\&.
+
+它使用用户静态定义跟踪
+（USDT）探针，这是为支持
+DTrace 而添加到 MySQL 的功能，
+但在某个 MySQL 安装中可能未
+启用\&. 见运行要求\&.
+
+由于它使用 BPF，只有 root
+用户才能使用此工具\&.
+.SH "运行要求"
+CONFIG_BPF、bcc，以及支持 USDT
+探针的 MySQL 服务器（配置构建
+时：\-DENABLE_DTRACE=1）\&.
+.SH "选项"
+PID
+跟踪此 mysqld PID\&.
+.TP
+min_ms
+要跟踪的最小查询延迟（持续
+时间），以毫秒为单位\&.
+默认为 1 ms\&.
+.SH "示例"
+.TP
+跟踪 PID 1981 的 MySQL 服务器
+中慢于 1 ms 的查询：
+#
+.B mysqld_qslower 1981
+.TP
+跟踪 PID 1981 中慢于 10 ms
+的查询：
+#
+.B mysqld_qslower 1981 10
+.SH "字段"
+.TP
+TIME(s)
+查询开始时间，以秒为单位\&.
+.TP
+PID
+被跟踪服务器的进程 ID\&.
+.TP
+MS
+查询的毫秒数，从开始到结束\&.
+.TP
+QUERY
+查询字符串，截断为 128 个字符\&.
+.SH "开销"
+这会为 MySQL 查询添加低开销
+插桩，且仅当查询超过阈值时
+才将输出数据从内核发送到用户
+级\&. 若服务器查询率低于
+1,000/sec，预计开销可忽略不计\&.
+若查询率更高，请测试以评估开销\&.
+.SH "来源"
+此工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查看配套的
+_examples.txt 文件，其中包含此
+工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+biosnoop(8)
