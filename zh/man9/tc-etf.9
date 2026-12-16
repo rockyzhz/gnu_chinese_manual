@@ -1,0 +1,176 @@
+.ll 140
+.TH ETF "9" "05 Jul 2018" "iproute2" "系统管理命令"
+.SH "名称"
+ETF \- 最早发送时间优先（ETF）排队规则
+.SH "概述"
+.B tc qdisc ... dev
+dev
+.B parent
+classid
+.B [ handle
+major:
+.B ] etf clockid
+clockid
+.B [ delta
+delta_nsecs
+.B ] [ deadline_mode ]
+.B [ offload ]
+.SH "描述"
+ETF（Earliest TxTime First，
+最早发送时间优先）排队规则
+允许应用程序控制数据包
+应从流量控制层出队
+进入网络设备的时刻。若配置了
+.B offload
+且网卡支持，它还将控制
+数据包离开网络控制器的时刻。
+.PP
+ETF 的实现方式是缓冲数据包，
+直到其发送时间（即 txtime，
+或截止时间）之前一段
+可配置的时间，该时间可通过
+.B delta
+选项配置。
+.PP
+该排队规则内部使用红黑树，
+因此数据包始终按其 txtime
+\&'排序'，并按照（下一个）
+最早的 txtime 优先出队。
+.PP
+它依赖 SO_TXTIME 套接字选项
+以及每个数据包字段中的
+SCM_TXTIME CMSG，
+来配置时间相关套接字的行为：
+用作参考的 clockid、
+该套接字的 txtime 预期模式
+是截止时间模式还是严格模式，
+以及是否应在套接字的错误队列上
+报告丢包。更多信息见
+.BR socket(7)。
+.PP
+etf 排队规则将丢弃任何
+txtime 已过去的数据包，
+或在等待出队期间过期的数据包。
+.PP
+该排队规则旨在供 TSN
+（时间敏感网络）应用程序使用，
+它提供了一种流量整形功能，
+厂商和网卡文档通常将其
+称为「Launch Time」
+（启动时间）或
+「Time-Based Scheduling」
+（基于时间的调度）。
+.PP
+ETF 应安装在另一个将数据包流
+映射到流量类的排队规则之下，
+例如
+.BR mqprio(8)。
+.SH "参数"
+.TP
+clockid
+.br
+指定排队规则内部定时器
+用于测量时间和调度事件的时钟。
+排队规则期望通过它的数据包
+使用相同的
+.B clockid
+作为其 txtime 时间戳的参考。
+它将丢弃来自不符合此要求
+的套接字的数据包。
+.PP
+有关 Linux 上时间和时钟的
+更多信息，请参阅
+.BR time(7)
+和
+.BR clock_gettime(3)。
+.TP
+delta
+.br
+在数据包入队或出队后，
+排队规则将把下一次唤醒时间
+安排在下一个 txtime
+减去此 delta 值处。
+这意味着
+.B delta
+可用作系统调度器延迟的
+修正因子。
+此值必须以纳秒为单位指定。
+默认值为 0 纳秒。
+.TP
+deadline_mode
+.br
+设置
+.B deadline_mode
+时，排队规则将以不同的语义
+处理 txtime，
+从 \&'严格'的发送时间
+变为截止时间。
+实际上，这意味着在出队流程中
+.BR etf(8)
+会将正在出队的数据包的 txtime
+设置为 \&'现在'。
+此选项默认禁用。
+.TP
+offload
+.br
+设置
+.B offload
+时，
+.BR etf(8)
+将尝试配置网络接口，
+以便在控制器中启用
+基于时间的发送仲裁。
+网卡文档通常将此功能称为
+「Launch Time」（启动时间）或
+「Time-Based Scheduling」
+（基于时间的调度）。
+此选项默认禁用。
+.TP
+skip_sock_check
+.br
+.BR etf(8)
+目前会丢弃任何没有关联套接字，
+或套接字未设置 SO_TXTIME
+套接字选项的数据包。
+但如果 launchtime 是由
+内核内的另一个实体
+（例如其他排队规则）设置的，
+这将无法工作。
+设置 skip_sock_check 将跳过
+对数据包关联套接字的检查。
+.SH "示例"
+ETF 用于实施服务质量。
+它控制每个数据包何时
+应出队和发送，
+并可用于限制某个流量类的
+数据速率。要将数据包
+分离到不同的流量类，
+用户可以选择
+.BR mqprio(8)，
+并如下配置：
+.EX
+# tc qdisc add dev eth0 handle 100: parent root mqprio num_tc 3 \\
+	map 2 2 1 0 2 2 2 2 2 2 2 2 2 2 2 2 \\
+	queues 1@0 1@1 2@2 \\
+	hw 0
+.EE
+.P
+要将流量类 0 中当前的
+排队规则替换为 ETF，
+请执行：
+.P
+.EX
+# tc qdisc replace dev eth0 parent 100:1 etf \\
+	clockid CLOCK_TAI delta 300000 offload
+.EE
+.PP
+使用上述选项，etf 将配置为
+使用 CLOCK_TAI 作为其 clockid_t，
+将在数据包 txtime 前 300 us
+调度数据包，
+并在网卡中启用该功能。
+此模式下不会配置截止时间模式。
+.SH "作者"
+Jesus Sanchez-Palencia <jesus.sanchez-palencia@intel.com>
+.br
+Vinicius Costa Gomes <vinicius.gomes@intel.com>
