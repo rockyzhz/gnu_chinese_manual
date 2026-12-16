@@ -1,0 +1,160 @@
+.ll 140
+.TH tcpcong 9 "2022-01-27" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcpcong \- 测量 TCP 拥塞状态持续时间。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B tcpcong [\-h] [\-T] [\-L] [\-R] [\-u] [\-d] [interval] [outputs]
+.SH "描述"
+本工具测量 TCP 套接字拥塞控制状态的
+持续时间，并打印 TCP 拥塞状态持续
+时间的汇总，以及状态变化的总次数\&.
+.PP
+它对内核 TCP 拥塞控制状态更新函数
+使用动态跟踪，需要随内核变化而
+更新以保持匹配\&.
+.PP
+被跟踪的函数仅在拥塞状态更新时
+才被调用，因此开销很低。我们还使用
+BPF 映射来存储跟踪数据，以减少
+开销。详见「开销」一节。
+由于使用 BPF，只有 root 用户才能
+使用本工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+包含时间戳列\&.
+.TP
+\-L
+指定本地 TCP 端口范围\&.
+.TP
+\-R
+指定远端 TCP 端口范围\&.
+.TP
+\-u
+以微秒为单位输出\&.
+.TP
+\-d
+以直方图形式显示拥塞状态持续
+时间的分布\&.
+.SH "示例"
+.TP
+显示所有 TCP 套接字的拥塞状态
+持续时间，直到按 Ctrl-C：
+#
+.B tcpcongestdura
+.TP
+每 1 秒显示所有 TCP 套接字的
+拥塞状态持续时间，共 10 次：
+#
+.B tcpcong 1 10
+.TP
+每 1 秒仅显示本地端口 3000-3006
+的拥塞状态持续时间：
+#
+.B tcpcong \-L 3000-3006  1
+.TP
+每 1 秒仅显示远端端口 5000-5005
+的拥塞状态持续时间：
+#
+.B tcpcong \-R 5000-5005  1
+.TP
+显示 1 秒的汇总，以微秒打印，
+并带时间戳：
+#
+.B tcpcong \-uT 1
+.TP
+以直方图形式显示所有 TCP 套接字
+的拥塞状态持续时间：
+#
+.B tcpcong \-d
+.SH "字段"
+.TP
+LAddrPort
+本地 IP 地址和 TCP 套接字端口\&.
+.TP
+RAddrPort
+远端 IP 地址和 TCP 套接字端口\&.
+.TP
+Open_us
+处于 open 状态的总持续时间，
+单位为微秒\&.
+.TP
+Dod_us
+处于 disorder 状态的总持续时间，
+单位为微秒\&.
+.TP
+Rcov_us
+处于 recovery 状态的总持续时间，
+单位为微秒\&.
+.TP
+Cwr_us
+处于 cwr 状态的总持续时间，
+单位为微秒\&.
+.TP
+Los_us
+处于 loss 状态的总持续时间，
+单位为微秒\&.
+.TP
+Open_ms
+处于 open 状态的总持续时间，
+单位为毫秒\&.
+.TP
+Dod_ms
+处于 disorder 状态的总持续时间，
+单位为毫秒\&.
+.TP
+Rcov_ms
+处于 recovery 状态的总持续时间，
+单位为毫秒\&.
+.TP
+Cwr_ms
+处于 cwr 状态的总持续时间，
+单位为毫秒\&.
+.TP
+Loss_ms
+处于 loss 状态的总持续时间，
+单位为毫秒\&.
+.TP
+Chgs
+状态变化的总次数\&.
+.TP
+usecs
+此桶的微秒范围\&.
+.TP
+msecs
+此桶的毫秒范围\&.
+.TP
+count
+此时间范围内拥塞状态的数量\&.
+.TP
+distribution
+分布的 ASCII 表示（即 count 列）\&.
+.SH "开销"
+本工具跟踪内核 TCP 拥塞状态变化
+函数。由于每个套接字上这些函数的
+每秒调用率很低（<10000），预计
+开销也可以忽略不计。如果你的应用
+会创建数千个 TCP 连接，请在使用前
+先测试并了解其开销\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可以在 bcc 发行版中查找配套的
+_examples.txt 文件，其中包含本工具
+的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+jacky gan
+.SH "相关命令"
+tcpretrans(8), tcpconnect(8), tcptop(8), tcpdrop(8)
