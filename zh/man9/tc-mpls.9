@@ -1,0 +1,203 @@
+.ll 140
+.TH "MPLS manipulation action in tc" "9" "22 May 2019" "iproute2" "系统管理命令"
+.SH "名称"
+tc-mpls \- tc 中的 MPLS 操作动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action mpls" " { "
+.IR POP " | " PUSH " | " MODIFY " | "
+.BR dec_ttl " } [ "
+.IR CONTROL " ]"
+
+.ti -8
+.IR POP " := "
+.BR pop " " protocol
+.IR MPLS_PROTO
+
+.ti -8
+.IR PUSH " := "
+.RB "{ " push " | " mac_push " } [ " protocol
+.IR MPLS_PROTO " ]"
+.RB " [ " tc
+.IR MPLS_TC " ] "
+.RB " [ " ttl
+.IR MPLS_TTL " ] "
+.RB " [ " bos
+.IR MPLS_BOS " ] "
+.BI label " MPLS_LABEL"
+
+.ti -8
+.IR MODIFY " := "
+.BR modify " [ " label
+.IR MPLS_LABEL " ]"
+.RB " [ " tc
+.IR MPLS_TC " ] "
+.RB " [ " ttl
+.IR MPLS_TTL " ] "
+
+.ti -8
+.IR CONTROL " := { "
+.BR reclassify " | " pipe " | " drop " | " continue " | " pass " | " goto " " chain " " CHAIN_INDEX " }"
+.SH "描述"
+.B mpls
+动作对数据包执行 mpls 封装或解封装，
+这一点由操作模式
+.IR POP ", " PUSH ", " MODIFY " 和 " DEC_TTL
+体现。
+.I POP
+模式需要知道跟在 MPLS 头之后的头的
+以太类型（例如 IPv4 或另一个 MPLS）。
+它将移除最外层的 MPLS 头，
+并用传入的以太类型替换 MAC 头中的以太类型。
+.IR PUSH " 和 " MODIFY
+模式用于更新当前的 MPLS 头信息或添加一个新的头。
+.I PUSH
+至少需要一个
+.IR MPLS_LABEL "。 "
+.I DEC_TTL
+不需要任何参数，
+只是简单地把 MPLS 头的 TTL 字段减 1。
+
+.SH "选项"
+.TP
+.B pop
+解封装模式。需要下一个头的协议类型。
+.TP
+.B push
+封装模式。在 MAC 头与网络层头之间添加 MPLS 头。
+至少需要
+.B label
+选项。
+.TP
+.B mac_push
+封装模式。在 MAC 头之前添加 MPLS 头。
+至少需要
+.B label
+选项。
+.TP
+.B modify
+替换模式。替换已有的 MPLS 标签。
+.BR label ", "
+.BR tc ", "
+和
+.B ttl
+都是可选的。
+.TP
+.B dec_ttl
+把最外层 MPLS 头中的 TTL 字段减一。
+.TP
+.BI label " MPLS_LABEL"
+指定最外层 MPLS 头的 MPLS LABEL。
+.I MPLS_LABEL
+是一个无符号的 20 位整数，
+其格式会被自动识别
+（例如加上前缀
+.RB \(aq 0x \(aq
+表示按十六进制解释等等）。
+.TP
+.BI protocol " MPLS_PROTO"
+选择要使用的协议。对于 push 动作，
+必须是
+.BR mpls_uc " 或 " mpls_mc "（" mpls_uc
+是默认值）。对于 pop 动作，
+它应当是下一个头的协议类型。
+此选项不能与 modify 一起使用。
+.TP
+.BI tc " MPLS_TC"
+选择最外层 MPLS 头的 TC 值。
+为 0-7 范围内的十进制数。
+默认为 0。
+.TP
+.BI ttl " MPLS_TTL"
+选择最外层 MPLS 头的 TTL 值。
+为 0-255 范围内的数值。
+若未显式设置，则选用一个非零的默认值。
+.TP
+.BI bos " MPLS_BOS"
+手工配置 MPLS 头压栈时的栈底标志位。
+默认情况下由 TC 依据数据包的下一个头
+自动设置（或清除）该位。
+.TP
+.I CONTROL
+执行完本动作后如何继续。
+.RS
+.TP
+.B reclassify
+跳回附加在本动作父级上的第一个过滤器，
+重新开始分类。
+.TP
+.B pipe
+继续执行下一个动作，这是默认行为。
+.TP
+.B drop
+数据包将被丢弃，不再执行后续动作。
+.TP
+.B continue
+继续使用队列中的下一个过滤器进行分类。
+.TP
+.B pass
+把数据包交回调用它的 qdisc 处理。
+这将结束分类过程。
+.RE
+.SH "示例"
+下面的示例把 eth0 上传入的 IP 数据包
+封装为 MPLS，标签为 123，
+并从 eth1 发送出去：
+
+.RS
+.EX
+#tc qdisc add dev eth0 handle ffff: ingress
+#tc filter add dev eth0 protocol ip parent ffff: flower \\
+\taction mpls push protocol mpls_uc label 123  \\
+\taction mirred egress redirect dev eth1
+.EE
+.RE
+
+在这个示例中，eth0 上传入的 MPLS 单播数据包
+被解封装并重定向到 eth1：
+
+.RS
+.EX
+#tc qdisc add dev eth0 handle ffff: ingress
+#tc filter add dev eth0 protocol mpls_uc parent ffff: flower \\
+\taction mpls pop protocol ipv4  \\
+\taction mirred egress redirect dev eth1
+.EE
+.RE
+
+下面是另一个示例，传入的以太网帧被封装为
+标签 123、TTL 64 的 MPLS。
+然后添加一个外层以太网头，
+最终把得到的帧从 eth1 发送出去：
+
+.RS
+.EX
+#tc qdisc add dev eth0 ingress
+#tc filter add dev eth0 ingress matchall \\
+\taction mpls mac_push label 123 ttl 64 \\
+\taction vlan push_eth \\
+\t\tdst_mac 02:00:00:00:00:02 \\
+\t\tsrc_mac 02:00:00:00:00:01 \\
+\taction mirred egress redirect dev eth1
+.EE
+.RE
+
+下面的示例假定传入的 MPLS 数据包标签为 123，
+且承载以太网帧。
+外层以太网头和 MPLS 头被剥离，
+然后把内层以太网帧从 eth1 发送出去：
+
+.RS
+.EX
+#tc qdisc add dev eth0 ingress
+#tc filter add dev eth0 ingress protocol mpls_uc \\
+\tflower mpls_label 123 mpls_bos 1 \\
+\taction vlan pop_eth \\
+\taction mpls pop protocol teb \\
+\taction mirred egress redirect dev eth1
+.EE
+.RE
+
+.SH "相关命令"
+.BR tc (8), tc-mirred (8), tc-vlan (8)
