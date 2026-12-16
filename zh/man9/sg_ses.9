@@ -1,0 +1,1675 @@
+.ll 140
+.TH SG_SES "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_ses \- 访问 SCSI 机箱服务（SES）设备
+.SH "概述"
+.B sg_ses
+[\fI\-\-all\fR] [\fI\-\-ALL\fR] [\fI\-\-descriptor=DES\fR]
+[\fI\-\-dev\-slot\-num=SN\fR] [\fI\-\-eiioe=A_F\fR] [\fI\-\-filter\fR]
+[\fI\-\-get=STR\fR] [\fI\-\-hex\fR] [\fI\-\-index=IIA\fR |
+\fI\-\-index=TIA,II\fR] [\fI\-\-inner\-hex\fR] [\fI\-\-join\fR]
+[\fI\-\-json[=JO]\fR] [\fI\-\-js\-file=JFN\fR] [\fI\-\-maxlen=LEN\fR]
+[\fI\-\-no\-config\fR] [\fI\-\-no\-time\fR] [\fI\-\-page=PG\fR]
+[\fI\-\-quiet\fR] [\fI\-\-raw\fR] [\fI\-\-readonly\fR]
+[\fI\-\-sas\-addr=SA\fR] [\fI\-\-status\fR] [\fI\-\-verbose\fR]
+[\fI\-\-warn\fR] \fIDEVICE\fR
+.PP
+.B sg_ses
+\fI\-\-control\fR [\fI\-\-byte1=B1\fR] [\fI\-\-clear=STR\fR]
+[\fI\-\-data=H,H...\fR] [\fI\-\-data=@FN\fR] [\fI\-\-descriptor=DES\fR]
+[\fI\-\-dev\-slot\-num=SN\fR] [\fI\-\-index=IIA\fR | \fI\-\-index=TIA,II\fR]
+[\fI\-\-mask\fR] [\fI\-\-maxlen=LEN\fR] [\fI\-\-nickname=SEN\fR]
+[\fI\-\-nickid=SEID\fR]  [\fI\-\-page=PG\fR] [\fI\-\-readonly\fR]
+[\fI\-\-sas\-addr=SA\fR] [\fI\-\-set=STR\fR] [\fI\-\-verbose\fR]
+\fIDEVICE\fR
+.PP
+.B sg_ses
+\fI\-\-data=@FN\fR \fI\-\-status\fR [\fI\-\-raw\fR \fI\-\-raw\fR]
+[<all options from first form>]
+.br
+.B sg_ses
+\fI\-\-inhex=FN\fR \fI\-\-status\fR [\fI\-\-raw\fR \fI\-\-raw\fR]
+[<all options from first form>]
+.PP
+.B sg_ses
+[\fI\-\-enumerate\fR] [\fI\-\-index=IIA\fR] [\fI\-\-list\fR] [\fI\-\-help\fR]
+[\fI\-\-version\fR]
+.SH "描述"
+从 SCSI 机箱服务（SES）设备
+获取管理信息。
+本工具也能修改 SES 设备的状态。
+\fIDEVICE\fR 应为 SES 设备，
+可以是专用的机箱服务处理器，
+此时 INQUIRY 响应中的
+外围设备类型为 13 [0xd]。
+也可以附着在其他类型的
+SCSI 设备（例如磁盘）上，
+此时其 INQUIRY 响应中
+EncServ 位被置位。
+.PP
+若给出 \fIDEVICE\fR 参数
+且不带任何选项，
+则列出所有支持的
+SES 诊断页（dpage）的名称。
+大多数命名的 dpage
+在 SES 标准与草案中定义。
+本工具最近的参考是
+SCSI Enclosure Services 4 草案，
+即 T10/BSR INCITS 555
+Revision 5，见 https://www.t10.org 。
+SES、SES\-2 与 SES\-3 的现行标准
+分别为 ANSI INCITS 305\-1998、
+ANSI INCITS 448\-2008 与
+ANSI INCITS 518\-2017。
+.PP
+SAS 扩展器通常经虚拟端口
+附着一个 SES 设备。
+有些 HBA（SCSI 发起端）
+选择在内部暴露一个 SES 设备。
+这意味着主机上的 SCSI 子系统
+能看到该 SES 设备，
+但连接在该 HBA 上的设备
+（例如 SAS 扩展器）
+看不到 HBA 的 SES 设备。
+该内部 SES 设备可能报告
+HBA 的温度，
+以及其 SCSI 端口上
+是否连接了设备。
+.PP
+概述中第一种形式用于从 SES
+\fIDEVICE\fR 获取并解码 dpage
+或字段。
+向 \fIDEVICE\fR 发送一条
+SCSI RECEIVE DIAGNOSTIC RESULTS
+命令以取得每个 dpage 响应。
+也可以不用解码获取的 dpage，
+而用 \fI\-\-hex\fR 或
+\fI\-\-raw \-\-raw\fR 选项
+以十六进制或二进制输出其内容。
+.PP
+概述中第二种形式用于修改
+SES \fIDEVICE\fR 中保存的
+dpage 或字段。
+向 \fIDEVICE\fR 发送一条
+包含「控制」dpage 的
+SCSI SEND DIAGNOSTIC 命令
+以引起变更。
+改变机箱状态（例如请求
+阵列中某磁盘托架的
+「ident」（定位）LED 闪烁）
+通常用读\-修改\-写循环完成。
+见下文「改变状态」一节。
+.PP
+概述中第三种形式展示了
+两种等价的调用。
+它们解码一个文件（名为 \fIFN\fR）
+的内容，
+其中保存着一个或多个
+SES dpage 响应的
+十六进制或二进制表示。
+通常该文件由先前以 '\-HHHH'
+选项调用本工具的第一种形式生成。
+由于不发送 SCSI 命令，
+\fIDEVICE\fR 参数即使给出
+也会被忽略。
+.PP
+概述中最后一种形式展示了
+提供命令行帮助（即用法信息）、
+列出本工具保存的 dpage 与
+字段信息表（\fI\-\-enumerate\fR）、
+或打印本工具版本字符串的选项。
+.PP
+有讨论本工具的网页：
+https://sg.danny.cz/sg/sg_ses.html 。
+向 SES 设备下载微码的支持
+已放入另一个名为
+sg_ses_microcode 的工具。
+.PP
+在以下各节中，「dpage」
+指诊断页，
+可以是用 SCSI RECEIVE
+DIAGNOSTIC RESULTS 命令获取的，
+用 SCSI SEND DIAGNOSTIC 命令
+发送给 \fIDEVICE\fR 的，
+或从 \fI\-\-data=\fR 或
+\fI\-\-inhex=FN\fR 选项
+提供的数据中获取的。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+选项按长选项名的
+字母顺序排列。
+.TP
+\fB\-a\fR, \fB\-\-all\fR
+显示 \fI\-\-join\fR 选项的输出，
+其后是其他 SES dpage。
+由于单个 \fI\-\-join\fR 选项
+不包含 Threshold In dpage，
+它在「其他 SES dpage」一节中
+单独列出。
+在此语境中，「其他」指
+所有未被 \fI\-\-join\fR 选项
+（显式）输出的 SES dpage。
+.br
+要输出所有页而不尝试 join，
+应使用 \fI\-\-page=all\fR 选项
+而非本选项。
+.br
+若本选项使用两次，
+Threshold In dpage（如可用）
+包含在 \fI\-\-join\fR 选项输出中。
+注意此时 Threshold In dpage
+不再在「其他 SES dpage」
+一节中单独列出。
+本选项使用两次等价于
+调用 \fI\-\-ALL\fR 选项。
+.br
+只要未给出 \fI\-\-control\fR
+选项，本选项即隐含
+\fI\-\-status\fR 选项。
+.br
+本选项与 \fI\-HHH\fR、
+\fI\-HHHH\fR 或 \fI\-HHHHH\fR
+选项一起使用被视为错误，
+因为会产生令人困惑的输出。
+要强行如此，
+可用六个 \fI\-H\fR（作为劝阻）。
+改用 \fI\-\-page=all\fR 选项
+与 \fI\-HHH\fR、\fI\-HHHH\fR 或
+\fI\-HHHHH\fR 选项一起使用，
+更可能产生期望的输出：
+以十六进制转储所有 SES 诊断页，
+适合之后解析或用文本编辑器
+查看。
+.TP
+\fB\-z\fR, \fB\-\-ALL\fR
+显示调用两次的 \fI\-\-join\fR
+选项的输出，
+其后是其他 SES dpage。
+由于两个 \fI\-\-join\fR 选项
+包含 Threshold In dpage，
+该 dpage 不在
+「其他 SES dpage」一节中
+单独列出。
+.br
+只要未给出 \fI\-\-control\fR
+选项，本选项即隐含
+\fI\-\-status\fR 选项。
+.TP
+\fB\-b\fR, \fB\-\-byte1\fR=\fIB1\fR
+某些可修改 dpage 可能需要
+设置字节 1（即第二个字节）。
+在 Enclosure Control dpage 中，
+字节 1 包含 INFO、NON\-CRIT、
+CRIT 与 UNRECOV 位。
+在 Subenclosure String Out、
+Subenclosure Nickname Control
+与 Download Microcode Control
+dpage 中，字节 1 是
+子机箱标识符。
+当使用 \fI\-\-control\fR 与
+\fI\-\-data=H,H...\fR 选项时生效，
+默认值为 0。
+若使用 \fI\-\-clear=STR\fR 或
+\fI\-\-set=STR\fR 选项，
+则从字节 1 读出的值
+写回字节 1。
+\fIB1\fR 为十进制，
+除非以 '0x' 或 '0X' 为前缀
+（或以 'h' 或 'H' 为后缀）。
+.TP
+\fB\-C\fR, \fB\-\-clear\fR=\fISTR\fR
+用于清除 Enclosure Control
+或 Threshold Out dpage 中的
+一个元素字段。
+必须与索引选项一起使用，
+以指定要改变哪个元素。
+若未给出 \fI\-\-page=PG\fR 选项，
+则假定为 Enclosure Control
+dpage。
+见下文「STR 格式」与
+「CLEAR、GET、SET」各节。
+.TP
+\fB\-c\fR, \fB\-\-control\fR
+经一条 SCSI SEND DIAGNOSTIC
+命令向 \fIDEVICE\fR
+发送控制信息。
+不能同时给出本选项与
+\fI\-\-status\fR。
+目前可设置 Enclosure Control、
+String Out、Threshold Out、
+Array Control（SES\-2 中已废弃）、
+Subenclosure String Out、
+Subenclosure Nickname Control
+与 Download Microcode dpage。
+若给出 \fI\-\-clear=STR\fR 或
+\fI\-\-set=STR\fR 选项，
+则假定本选项。
+.TP
+\fB\-d\fR, \fB\-\-data\fR=\fIH,H...\fR
+允许指定一串逗号分隔的
+（ASCII）十六进制字节
+（上限 1024）。
+也允许空格分隔的
+十六进制字节串，
+但列表需用引号括起。
+本选项允许指定
+控制 dpage 的参数。
+给出的字符串不应包含
+前 4 个字节
+（即页代码与长度）。
+见下文「提供的数据」一节。
+.TP
+\fB\-d\fR, \fB\-\-data\fR=\-
+从 stdin 读取一个或多个
+数据字符串，上限接近
+2**16 字节。
+stdin 可提供逗号分隔列表形式的
+ASCII 十六进制
+（即如同 \fI\-\-data=H,H...\fR
+选项）。
+另外 stdin 中还允许空格、
+制表符与换行符作为分隔符。
+检测到 EOF 时停止读取 stdin。
+见下文「提供的数据」一节。
+.TP
+\fB\-d\fR, \fB\-\-data\fR=@\fIFN\fR
+从名为 \fIFN\fR 的文件
+读取一个或多个数据字符串，
+上限接近 2**16 字节。
+文件内容按前一选项所述
+stdin 的相同方式解码。
+见下文「提供的数据」一节。
+.TP
+\fB\-D\fR, \fB\-\-descriptor\fR=\fIDES\fR
+其中 \fIDES\fR 是
+Element Descriptor dpage 中
+找到的描述符名称（字符串）。
+这是低级 \fI\-\-index=\fR 选项的
+中级索引替代方案。
+若描述符名称包含空格，
+则 \fIDES\fR 需用引号
+（单引号或双引号）括起，
+或将空格转义
+（例如前面加反斜杠）。
+见下文「描述符名称、
+设备槽位号与 SAS 地址」一节。
+.TP
+\fB\-x\fR, \fB\-\-dev\-slot\-num\fR=\fISN\fR, \fB\-\-dsn\fR=\fISN\fR
+其中 \fISN\fR 是
+Additional Element Status dpage 中
+找到的设备槽位号。
+只有 FCP 与 SAS 设备
+（EIP=1）的条目
+才有设备槽位号。
+\fISN\fR 必须是 0 到 255
+（含）范围内的数字。
+255 用于表示
+没有对应的设备槽位。
+这是低级 \fI\-\-index=\fR 选项的
+中级索引替代方案。
+见下文「描述符名称、
+设备槽位号与 SAS 地址」一节。
+.TP
+\fB\-E\fR, \fB\-\-eiioe\fR=\fIA_F\fR
+\fIA_F\fR 是字符串 'auto'
+或 'force'。
+SES\-2 与 SES\-3 之间，
+Additional Element Status（AES）
+dpage 中 'element index' 字段的
+解释有些模糊。
+引入 EIIOE 位是为了解决该问题，
+但并非所有机箱都已跟上。
+在 SES\-3 revision 12 草案中，
+EIIOE 位扩展为 2 位的
+EIIOE 字段。
+使用 '\-\-eiioe=force' 将按
+EIIOE 字段为 1 来解码 AES dpage。
+使用 '\-\-eiioe=auto' 时，
+若第一个 AES 描述符的 EIP 位
+被置位且其 element index 字段为 1，
+则按 EIIOE 字段为 1
+来解码 AES dpage
+（换言之，一种猜测 EIIOE 字段
+应为 1 还是 0 的启发式方法）。
+.br
+若机箱将实际 EIIOE 字段
+设为 1 或更大，
+则本选项没有作用。
+建议 HP JBOD 用户设置
+\-\-eiioe=auto 。
+.TP
+\fB\-e\fR, \fB\-\-enumerate\fR
+枚举本工具识别的所有已知
+诊断页（dpage）名称与
+SES 元素，
+以及本工具接受的缩写。
+若给出 \fIDEVICE\fR 则忽略它。
+本质上是转储本工具
+内部保存的表。
+.br
+若 \fI\-\-enumerate\fR 给出两次，
+则列出 \fI\-\-clear=STR\fR、
+\fI\-\-get=STR\fR 与
+\fI\-\-set=STR\fR 选项
+识别的缩略词。
+本工具列出这些信息后退出，
+因此大多数其他选项与
+\fIDEVICE\fR 被忽略。
+由于 Enclosure Control/Status
+dpage 有许多缩略词，
+可通过给出 \fI\-\-index=IIA\fR
+选项进一步限制输出
+（例如 "sg_ses \-ee \-I ts"
+只显示与 Enclosure
+Control/Status dpage 的
+Temperature Sensor 元素类型
+关联的缩略词）。
+.TP
+\fB\-f\fR, \fB\-\-filter\fR
+减少 Enclosure Status dpage
+与 Additional Element Status
+dpage 的输出量。
+给出本选项时，
+所有二进制标志都清零
+（即为 0）的行
+被过滤掉（即忽略）。
+若一行上有其他值
+（例如温度），则输出该行。
+本选项使用两次时，
+只输出与 "status=ok" 字段
+（在 Enclosure status dpage 中）
+关联的元素。
+\fI\-\-filter\fR 选项有助于
+减少 \fI\-\-join\fR 选项
+产生的输出量。
+.TP
+\fB\-G\fR, \fB\-\-get\fR=\fISTR\fR
+用于读取状态元素中的一个字段。
+必须与索引选项一起使用，
+以指定要读取哪个元素。
+默认读取 Enclosure Status dpage，
+其他可读的 dpage 只有
+Threshold In 与
+Additional Element Status dpage。
+若找到值，
+则默认以十进制输出到 stdout，
+或若同时给出 \fI\-\-hex\fR 选项，
+以 "0x" 为前缀的
+十六进制输出。
+见下文「STR 格式」与
+「CLEAR、GET、SET」各节。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息然后退出。
+由于信息很多，
+分为两页。
+最重要的是第一页所示的。
+本选项使用两次
+（例如 '\-hh'）
+以输出第二页。
+注意：\fI\-\-enumerate\fR 选项
+也可视为帮助或用法类选项。
+并且与本选项一样，
+它有「给出两次」的形式：'\-ee'。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+若给出 \fI\-\-get=STR\fR 选项，
+则以十六进制输出找到的值
+（如有），带 "0x" 前缀。
+否则以十六进制输出响应；
+每行开头带十六进制地址/索引。
+给出两次时，
+每行右侧给出 ASCII 呈现。
+给出三次或更多时，
+只输出十六进制字节，
+每行 16 个字节（或更少）。
+.br
+当访问多个 dpage 的
+所有元素时
+（例如使用 \fI\-\-join\fR 选项时）
+忽略。
+另见可与本选项一起使用的
+\fI\-\-raw\fR 选项。
+.br
+要将一个或多个 dpage 响应
+以可由 ASCII 解析的十六进制
+转储到 stdout，
+使用 \fI\-HHH\fR 或 \fI\-HHHH\fR。
+三 H 形式只输出十六进制，
+对单个 dpage 响应足够。
+当转储所有 dpage 时
+（例如用 \fI\-\-page=all\fR），
+四 H 形式添加每个 dpage 的名称，
+前面带井号（'#'）。
+因此四 H 形式的输出
+仍然可解析，
+且用户更容易查看
+并可能编辑。
+本选项使用 5 次
+（例如 \fI\-HHHHH\fR）
+会在该模式页的十六进制呈现前
+的注释中，
+在页名称之后
+添加十六进制的页代码。
+.br
+若同时给出 \fI\-\-inner\-hex\fR
+选项，
+它会改变本选项的作用。
+见 \fI\-\-inner\-hex\fR 选项的描述。
+同时给出 \fI\-HHHH\fR（或更大）
+与 \fI\-\-inner\-hex\fR 选项
+会被报告为错误。
+.br
+注意 '-H' 与 '-HH' 的含义
+已在版本 "2.72 20230130" 中互换，
+以与本包中其他工具
+以及 sg3_utils(8) 手册页中
+本选项的描述兼容。
+.TP
+\fB\-I\fR, \fB\-\-index\fR=\fIIIA\fR
+其中 \fIIIA\fR 是单个索引（II）
+或元素类型缩写（A）。
+见下文「索引」一节。
+若未给出 \fI\-\-page=PG\fR 选项，
+则假定为 Enclosure Status
+（或 Control）dpage。
+可与 \fI\-\-join\fR 选项或
+\fI\-\-clear=STR\fR、
+\fI\-\-get=STR\fR、
+\fI\-\-set=STR\fR 选项之一
+一起使用。
+要枚举可用的元素类型缩写，
+使用 \fI\-\-enumerate\fR 选项。
+.TP
+\fB\-I\fR, \fB\-\-index\fR=\fITIA,II\fR
+其中 \fITIA,II\fR 是
+类型头索引（TI）或
+元素类型缩写（A），
+其后跟单个索引（II）。
+见下文「索引」一节。
+若未给出 \fI\-\-page=PG\fR 选项，
+则假定为 Enclosure Status
+（或 Control）dpage。
+可与 \fI\-\-join\fR 选项或
+\fI\-\-clear=STR\fR、
+\fI\-\-get=STR\fR、
+\fI\-\-set=STR\fR 选项之一
+一起使用。
+要枚举可用的元素类型缩写，
+使用 \fI\-\-enumerate\fR 选项。
+.TP
+\fB\-X\fR, \fB\-\-inhex\fR=\fIFN\fR
+其中 \fIFN\fR 是文件名。
+其作用等价于
+\fI\-\-data=@FN\fR 选项。
+若 \fIFN\fR 是 '\-'，
+则读取 stdin。
+提供本选项是为了与本包中
+以类似方式使用
+\fI\-\-inhex=FN\fR（或 \fI\-\-in=FN\fR）
+的其他工具兼容。
+更多信息见 sg3_utils 手册页中
+「HEX, BINARY AND JSON FORMATS」
+一节。
+.TP
+\fB\-i\fR, \fB\-\-inner\-hex\fR
+状态 dpage 的外层被解码并打印，
+但最内层
+（例如 Element Status Descriptor）
+以十六进制输出。
+对于依赖 Configuration dpage 的
+dpage，
+本选项会考虑其结构，
+而使用 \fI\-\-no\-config\fR 选项时，
+其结构被忽略。
+可与索引选项和/或
+\fI\-\-join\fR 选项一起使用。
+本选项主要用于调试。
+.br
+本选项也可与 \fI\-\-json[=JO]\fR
+选项一起使用，
+以减少对其他 dpage 的
+解码依赖。
+在该语境中本选项可使用两次。
+见下文「JSON 信息」一节。
+.br
+\fI\-\-hex\fR 选项可与本选项
+一起给出，
+以控制每行十六进制字节右侧
+是否出现 ASCII。
+没有 \fI\-\-hex\fR 选项时，
+每行十六进制字节右侧
+出现 ASCII；
+若 \fI\-\-hex\fR 选项出现一次，
+则不出现 ASCII 呈现。
+.TP
+\fB\-j\fR, \fB\-\-join\fR
+将 Element Descriptor、
+Enclosure Status 与
+Additional Element Status dpage
+中的元素分组。
+若本选项给出两次，
+则 Threshold In dpage 中的元素
+也分组。
+顺序由 Configuration dpage 决定，
+但该 dpage 不显式显示。
+.br
+「join」输出中的信息量
+可能令人眼花缭乱。
+默认输出一切。
+提供了几个附加选项
+以减少显示量。
+若给出索引选项，
+只输出匹配的元素
+及其关联字段。
+可添加 \fI\-\-filter\fR 选项
+（见其描述）
+以减少输出量。
+也可添加 "\-\-page=aes"
+（或 "\-p 0xa"）
+以抑制没有 "aes" dpage
+组成部分的行输出。
+见下文「索引」与
+「描述符名称、设备槽位号与
+SAS 地址」各节。
+.br
+本选项隐含 \fI\-\-status\fR 选项。
+将 \fI\-\-control\fR 选项
+与本选项一起给出是错误。
+.TP
+\fB\-J\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，
+而非纯文本形式。
+注意短形式与长形式的参数
+本身是可选的，
+若存在则以 "=" 开头，
+且该 "=" 周围不允许空白。
+.br
+见 sg3_utils_json 手册页，
+或对 \fIJO\fR 使用 '?'
+以获取摘要。
+关于本工具 JSON 输出的
+更具体信息，
+见下文「JSON 信息」一节。
+.TP
+\fB\-Q\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+发送到名为 \fIJFN\fR 的文件。
+若该文件存在则截断它。
+默认情况下，
+JSON 输出发送到 stdout。
+.br
+给出本选项时，
+隐含 \fI\-\-json[=JO]\fR 选项，
+无需给出。
+仍可能需要 \fI\-\-json[=JO]\fR
+选项，
+以将 \fIJO\fR 参数
+设为非默认值。
+.TP
+\fB\-l\fR, \fB\-\-list\fR
+本选项等价于 \fI\-\-enumerate\fR。
+见该选项。
+.TP
+\fB\-M\fR, \fB\-\-mask\fR
+修改元素时，
+默认动作是读取（状态元素）、
+掩码、修改
+（基于 \fI\-\-clear=STR\fR 或
+\fI\-\-set=STR\fR），
+然后作为控制元素写回。
+掩码步骤是 sg_ses
+版本 1.98 的新功能，
+基于 SES\-3 草案 revision 6 中
+允许的内容（且在相同位置）。
+这些掩码可能演变，
+过去也曾演变。
+本选项恢复以前的逻辑，
+即忽略掩码步骤。
+默认动作
+（即没有本选项时）
+是在读\-掩码\-修改\-写序列中
+执行掩码步骤。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+\fILEN\fR 放入本工具发送的
+SCSI RECEIVE DIAGNOSTIC RESULTS
+命令的 ALLOCATION LENGTH 字段。
+它表示 SES 设备可返回的
+数据最大大小（以字节计）。
+不能超过 65535，
+默认为 65532（字节）。
+有些系统可能不允许
+如此大的大小，
+因此需要本选项。
+若 \fILEN\fR 小于 0
+或大于 65535，
+则产生错误。
+若 \fILEN\fR 为 0，
+则使用默认值，
+否则若小于 4 则忽略它
+（并向 stderr 发送警告）。
+.TP
+\fB\-n\fR, \fB\-\-nickname\fR=\fISEN\fR
+其中 \fISEN\fR 是新的
+子机箱昵称。
+只使用 \fISEN\fR 的
+前 32 个字符（字节），
+若给出更多则忽略。
+见下文「设置子机箱昵称」一节。
+.TP
+\fB\-N\fR, \fB\-\-nickid\fR=\fISEID\fR
+其中 \fISEID\fR 是
+新昵称（\fISEN\fR）
+将应用到的子机箱标识符。
+因此 \fISEID\fR 必须是
+现有的子机箱标识符。
+默认值为 0，
+即主机箱。
+.TP
+\fB\-F\fR, \fB\-\-no\-config\fR
+Element status、Array status
+（已废弃）、Element Descriptor、
+Additional element status 与
+Threshold In dpage
+全都依赖 Configuration dpage
+来解码。
+为调试目的，
+当这些 dpage 之间的关系
+有问题时，
+不使用 configuration dpage
+查看那些页可能有用。
+这正是本选项的作用。
+那些 dpage 仍有一些结构，
+无需 Configuration dpage
+即可输出，
+但给出本选项时，
+内部部分通常以十六进制输出。
+本选项与 \fI\-\-inner\-hex\fR
+选项有些相关，
+后者也对调试有用。
+.br
+本选项在不依赖
+Configuration dpage 的 dpage 上
+被忽略，
+包括 Configuration dpage 本身。
+.TP
+\fB\-y\fR, \fB\-\-no\-time\fR
+本工具现在在执行开始时，
+紧接 INQUIRY 命令之后
+发出一条 SCSI REPORT TIMESTAMP
+命令。
+这使本工具能输出
+日期\-时间戳或运行时间时长。
+返回的时间值是以毫秒计的，
+自某个纪元起。
+若该值对应的时期
+少于 3 年，
+则视为运行时间时长，
+以天、小时、分钟、秒与
+毫秒输出。
+包括 Linux、FreeBSD 与 Solaris
+在内的 Unix 系统使用
+1970 年 1 月 1 日 00:00 UTC
+作为纪元。
+日期\-时间戳输出采用
+RFC 2822 日期格式，
+在相邻两行上，
+一行 UTC，另一行本地时间。
+.br
+若因某种原因调用
+REPORT TIMESTAMP 命令
+造成问题，
+则本选项将禁用该功能。
+.br
+注意返回的时间来自机箱，
+而非执行本工具的机器。
+本工具可使用现代 SCSI 磁盘
+作为 \fIDEVICE\fR
+来获取该磁盘的时间戳；
+然后本工具会发现
+\fIDEVICE\fR 不是机箱，
+并在不造成任何危害的情况下退出。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPG\fR
+其中 \fIPG\fR 是 dpage 缩写
+或代码（一个数字）。
+若 \fIPG\fR 以数字开头，
+则假定为十进制，
+除非以 0x 为前缀表示十六进制。
+有效范围是 0 到 255
+（0x0 到 0xff）（含）。
+默认是 dpage 'sdp'，
+即页代码 0
+（即 "Supported Diagnostic Pages"），
+如果未给出其他选项。
+.br
+页代码 0xff 或缩写 "all"
+不是真正的 dpage
+（因为最高的真正 dpage 是 0x3f），
+而是使所有页代码为 0x2f
+或更小的 SES dpage 被输出。
+这可与 \fI\-HHHH\fR 或 \fI\-rr\fR
+一起使用，
+分别向 stdout 发送
+十六进制 ASCII 或二进制。
+若在获取或解码诊断页时
+检测到错误，
+会记录它，
+处理其余页，
+然后在退出状态中
+报告延迟的错误。
+若同时给出 \fI\-\-warn\fR 选项，
+则 \fI\-\-page=all\fR
+将在检测到错误时立即退出。
+.br
+要列出可用的 dpage 缩写，
+对 \fIPG\fR 给出 "xxx"；
+相同信息也可用
+\fI\-\-enumerate\fR 选项找到。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+抑制输出的警告与消息数量。
+本工具的退出状态
+不受本选项影响。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以适合之后用 \fI\-\-data=\fR
+选项调用的格式，
+以 ASCII 十六进制输出
+所选状态 dpage。
+输出去掉前 4 个字节
+（页代码与长度）的 dpage。
+使用两次时
+（例如 \fI\-rr\fR），
+完整的 dpage 内容
+以二进制输出到 stdout。
+.br
+注意单个 \fI\-\-raw\fR 选项的用法
+与 sg3_utils 包中
+大多数其他工具不同。
+.br
+当 \fI\-rr\fR 与 \fI\-\-data=\-\fR、
+\fI\-\-data=@FN\fR 或
+\fI\-\-inhex=FN\fR 一起使用时，
+stdin 或文件 FN 被解码为
+二进制流，
+持续读取直到文件结束（EOF）。
+读取该数据后，
+内部 raw 选项清零，
+因此输出不受影响。
+所以 \fI\-rr\fR 选项
+要么改变输入的处理方式，
+要么改变输出的处理方式，
+但在一次调用中不能两者都改变。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（例如在 Unix 中用 O_RDONLY 标志）。
+默认以读写方式打开。
+.TP
+\fB\-A\fR, \fB\-\-sas\-addr\fR=\fISA\fR
+这是 SAS 终端设备
+（例如 SAS 磁盘）的索引方法。
+本工具将尝试在
+Additional Element Status dpage 中
+找到 SAS 地址与 \fISA\fR
+匹配的元素或槽位。
+对于 SAS 磁盘或磁带，
+该 SAS 地址是其连接到
+该元素或槽位的端口的
+目标端口标识符。
+大多数 SAS 磁盘与磁带
+有两个这样的目标端口，
+通常连续编号。
+.br
+SAS 机箱中的 SATA 设备
+常从 SAS 扩展器获得
+「制造的」目标端口标识符；
+通常 SAS 地址接近但不同于
+扩展器本身的 SAS 地址。
+注意这个制造的目标端口标识符
+不同于 SATA 磁盘的 WWN。
+.br
+\fISA\fR 是最长 8 位的
+十六进制数字。
+可以有前导 '0x' 或 '0X'，
+或后缀 'h' 或 'H'。
+本选项是低级 \fI\-\-index=\fR
+选项的中级索引替代方案。
+见下文「描述符名称、
+设备槽位号与 SAS 地址」一节。
+.TP
+\fB\-S\fR, \fB\-\-set\fR=\fISTR\fR
+用于设置 Enclosure Control
+或 Threshold Out dpage 中的
+一个元素字段。
+必须与索引选项一起使用，
+以指定要改变哪个元素。
+若未给出 \fI\-\-page=PG\fR 选项，
+则假定为 Enclosure Control
+dpage。
+见下文「STR 格式」与
+「CLEAR、GET、SET」各节。
+.TP
+\fB\-s\fR, \fB\-\-status\fR
+经一条 SCSI RECEIVE DIAGNOSTIC
+RESULTS 命令从 \fIDEVICE\fR
+获取 dpage
+（或从 \fI\-\-data=@FN\fR 获取）。
+在没有其他隐含修改 dpage 的选项
+（例如 \fI\-\-control\fR 或
+\fI\-\-set=STR\fR）时，
+假定 \fI\-\-status\fR，
+除非给出 \fI\-\-data=\fR 选项。
+给出 \fI\-\-data=\fR 选项时
+没有默认动作：
+必须给出 \fI\-\-control\fR
+或本选项，
+以区分数据将被处理的
+两种不同方式。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+例如当本选项给出四次时
+（此时短形式更方便：'\-vvvv'），
+若内部 join 数组已生成，
+则以适合调试的形式
+输出到 stderr。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串然后退出。
+.TP
+\fB\-w\fR, \fB\-\-warn\fR
+以发送到 stderr 的警告
+警告某些不规则之处。
+join 是复杂操作，
+需要多个 dpage 的字段同步。
+SES 设备的质量各异，
+公平地说，
+T10 草案与标准中的描述
+已被多次调整
+（见 EIIOE 字段）
+以消除困惑。
+.br
+本选项将使以 \fI\-\-page=all\fR
+选项获取所有 dpage 时，
+在检测到错误时立即退出。
+.SH "索引"
+机箱可以有关于其磁盘与
+磁带驱动器以及电源等
+其他支持组件的信息，
+分布在多个 dpage 中。
+寻址 dpage 内的特定元素
+（总体或单个）很复杂。
+本节描述低级索引
+（即从大量元素中选择
+单个元素或一组相关元素）。
+如可用，
+下一节
+（「描述符名称、设备槽位号与
+SAS 地址」）
+描述的中级索引
+可能更易使用。
+.PP
+Configuration dpage 是
+低级索引的关键：
+它包含「类型头」列表，
+每个包含一个元素类型
+（例如 Array Device Slot）、
+一个子机箱标识符
+（主机箱为 0）
+和一个「可能元素数」。
+对应每个类型头，
+Enclosure Status dpage 有
+一个「总体」元素，
+加上「可能元素数」个
+单个元素，
+全都具有给定的元素类型。
+对于某些元素类型，
+「可能元素数」将为 0，
+因此 Enclosure Status dpage
+只有一个对应于该类型头的
+「总体」元素。
+Element Descriptor dpage 与
+Threshold（In 与 Out）dpage
+遵循与 Enclosure Status dpage
+类似的模式。
+.PP
+对应总体元素的数字索引是
+"\-1"。
+若 Configuration dpage 表明
+特定元素类型有 "n" 个元素，
+则其索引范围从 \-1 到 n\-1 。
+.PP
+Additional Element Status dpage
+稍复杂一些。
+它有某些元素类型的
+「可能元素数」个条目。
+它没有对应「总体」元素的条目。
+为使对应关系稍清楚些，
+该 dpage 中的每个描述符
+可选地包含一个
+「Element Index Present」（EIP）
+指示符。
+若 EIP 被置位，
+则每个元素的
+「Element Index」字段
+指 Enclosure Status dpage 中
+对应元素的位置。
+.PP
+寻址单个总体元素或
+单个单个元素用两个索引完成：
+TI 与 II。
+TI=0 对应第一个类型头条目，
+它必须是 Device Slot 或
+Array Device Slot 元素类型
+（根据 SES\-2 标准）。
+要寻址对应的总体实例，
+II 设为 \-1，
+否则 II 可设为单个实例索引。
+作为类型头索引（TI）的替代，
+可给出元素类型缩写（A）
+（例如 "ps" 表示
+Power Supply 元素类型），
+可选地后跟数字
+（例如 "ps" 指第一个
+Power Supply 元素类型；
+"ps1" 指第二个）。
+.PP
+可用两种命令行变体之一
+指定索引：
+\fI\-\-index=TIA,II\fR，
+其中 \fITIA\fR 是类型头索引（TI）
+或元素类型缩写（A）
+（例如 "ps" 或 "ps1"）。
+\fIII\fR 是单个索引或 "\-1"
+以指定总体元素。
+第二种变体是 \fI\-\-index=IIA\fR，
+其中 \fIIIA\fR 是单个索引（II）
+或元素类型缩写（A）。
+当 \fIIIA\fR 是单个索引时，
+该选项等价于 \fI\-\-index=0,II\fR。
+当 \fIIIA\fR 是元素类型缩写时，
+该选项等价于 \fI\-\-index=A,\-1\fR。
+.PP
+只要单个索引适用，
+它可被单个索引范围替代。
+其形式为：
+<first_ii>:<last_ii>。
+例如：'3:5' 将选择
+单个索引 3、4 与 5 。
+注意范围 \-1:255
+表示元素类型的所有可能元素，
+且不是错误，
+只选择存在的元素。
+以前 '\-' 用作索引范围分隔符，
+但那导致诸如 \-1\-1 的
+尴尬语法，
+用于索引：\-1（总体元素）、
+0 与 1（单个元素）。
+.PP
+为处理厂商特定元素类型
+（其类型代码应在 128 到 255 范围内），
+元素类型代码可作为
+带前导下划线的数字给出。
+例如这些等价：
+\fI\-\-index=arr\fR 与
+\fI\-\-index=_23\fR，
+因为 Array Device Slot
+元素类型代码是 23。
+\fI\-\-index=ps1\fR 与
+\fI\-\-index=_2_1\fR 也等价。
+.PP
+另一个例子：
+若 Configuration dpage 中
+第一个类型头有
+Array Device Slot 元素类型，
+则 \fI\-\-index=0,\-1\fR
+等价于 \fI\-\-index=arr\fR。
+\fI\-\-index=arr,3\fR 也
+等价于 \fI\-\-index=3\fR。
+.PP
+\fI\-\-index=\fR 选项用于
+减少输出量
+（例如只显示与第二个
+12 伏电源关联的元素）。
+它也可与 \fI\-\-clear=STR\fR、
+\fI\-\-get=STR\fR 与
+\fI\-\-set=STR\fR 选项一起使用，
+这些在下文 STR 一节中描述。
+.SH "描述符名称、设备槽位号与 SAS 地址"
+三个选项：
+\fI\-\-descriptor=DES\fR、
+\fI\-\-dev\-slot\-num=SN\fR 与
+\fI\-\-sas\-addr=SA\fR
+允许中级索引，
+作为低级 \fI\-\-index=\fR 选项的
+替代方案。
+一次调用中只能使用
+这三个选项之一。
+当使用这三个选项中任一个时，
+在元素选择发生之前
+执行 join 操作
+（但不显示）。
+.PP
+这些中级索引选项需要
+SES 设备的支持，
+且该支持是可选的。
+例如 \fI\-\-descriptor=DES\fR
+需要 SES 设备提供
+Element Descriptor dpage，
+然而那是可选的。
+而且提供的描述符名称
+需要有用，
+描述符名称全是 "0"
+不太有用。
+而且某些元素
+（例如总体元素）
+可能没有描述符名称。
+.PP
+这些中级索引选项可用于
+减少输出量
+（例如只显示与
+设备槽位号 3 相关的元素）。
+它们也可与 \fI\-\-clear=STR\fR、
+\fI\-\-get=STR\fR 与
+\fI\-\-set=STR\fR 选项一起使用，
+这些在下一节中描述。
+注意即使一个字段可被设置
+（例如 "do not remove"（dnr）），
+且该字段可用 \fI\-\-get=STR\fR
+读回以确认该改变，
+磁盘阵列仍可能忽略它
+（例如因为它没有
+锁定磁盘抽屉的机制）。
+.SH "STR 格式"
+\fI\-\-clear=STR\fR、
+\fI\-\-get=STR\fR 与
+\fI\-\-set=STR\fR 选项的
+\fISTR\fR 操作数
+全都具有相同结构。
+有两种形式：
+.PP
+      <acronym>[=<value>]
+      <start_byte>:<start_bit>[:<num_bits>][=<value>]
+.PP
+<acronym> 是常见字段列表之一
+（例如 "ident" 与 "fault"），
+本工具在内部将其转换为第二种形式。
+<start_byte> 通常在 0 到 3 范围内，
+<start_bit> 必须在 0 到 7 范围内，
+<num_bits> 必须在 1 到 64 范围内
+（默认 1）。
+位数按各种 SES 草案文档中
+所示元素表的
+从左到右意义读取。
+例如字节 2 的 8 位
+表示为 2:7:8，
+最高有效位是 2:7，
+最低有效位是 2:0 。
+.PP
+<value> 是可选的，
+但若提供给 \fI\-\-get=STR\fR
+则忽略。
+对于 \fI\-\-set=STR\fR，
+默认 <value> 是 1，
+而对于 \fI\-\-clear=STR\fR，
+默认值是 0 。
+<value> 假定为十进制，
+十六进制值可以通常方式给出。
+.PP
+支持的 <acronym> 列表
+可通过使用 \fI\-\-enumerate\fR
+选项两次（或 "\-ee"）查看。
+.SH "CLEAR、GET、SET"
+\fI\-\-clear=STR\fR、
+\fI\-\-get=STR\fR 与
+\fI\-\-set=STR\fR 选项
+在同一次调用中
+最多可使用 8 次。
+\fISTR\fR 操作数中使用的
+任何 <acronym>
+必须指同一 dpage。
+.PP
+当使用多个这些选项时
+（最多：8），
+它们按在命令行上
+出现的顺序应用。
+所以若选项相互矛盾，
+命令行上最后出现的
+将被强制执行。
+当有多个 \fI\-\-clear=STR\fR 与
+\fI\-\-set=STR\fR 选项时，
+它们所指的 dpage
+只在最后一个之后写入。
+.SH "提供的数据"
+本节描述给出 \fI\-\-data=\fR
+选项时可能发生的两种情形。
+无论 \fI\-\-data=\fR 选项的参数是
+命令行上的十六进制字节串、
+stdin（由 \fI\-\-data=\-\fR 指示）
+还是命名一个文件
+（例如 \fI\-\-data=@thresh_in_dpage.hex\fR），
+这些情形都相同。
+.PP
+第一种情形由 \fI\-\-control\fR
+选项标志。
+它使用提供的数据
+构建一个 'control' dpage，
+将用 SCSI SCSI SEND DIAGNOSTIC
+命令发送给 \fIDEVICE\fR。
+提供的 dpage 数据
+不应包含其前 4 个字节。
+那 4 个字节由本工具使用
+\fI\-\-page=PG\fR 选项添加，
+\fIPG\fR 放在字节偏移 0 处）。
+如需，
+\fI\-\-byte1=B1\fR 选项
+设置字节偏移 1，
+否则在该位置放 0。
+从提供的数据解码的字节数
+（即其长度）
+进入字节偏移 2 与 3。
+.PP
+第二种情形由 \fI\-\-status\fR
+选项标志
+（或没有 \fI\-\-control\fR 选项）。
+它解码提供的数据，
+假定它表示一条或多条
+SCSI RECEIVE DIAGNOSTIC RESULTS
+命令的响应。
+那些响应通常从本工具的
+某些先前调用捕获。
+那些先前调用可使用
+\&'\-HHH' 或 '\-HHHH' 选项与
+文件重定向，
+以十六进制捕获该响应
+（或多个响应）。
+提供的 dpage 响应数据
+按其他命令行选项解码。
+例如可给出 \fI\-\-join\fR 选项，
+那通常需要多个 dpage 的数据：
+Configuration、Enclosure status、
+Element descriptor 与
+Additional element status dpage。
+如有疑问，
+在捕获阶段使用 \fI\-\-page=all\fR；
+dpage 多于所需不是问题。
+.PP
+默认情况下，
+用户提供的数据假定为
+ASCII 十六进制，
+行不超过 512 个字符。
+一行上从井号（'#'）起
+到行尾的任何内容被忽略。
+行尾可以是 LF 或 CR,LF，
+空行被忽略。
+每对（或单个）分隔的
+十六进制数字表示一个字节
+（既不应给出前导 '0x'，
+也不应给出后缀 'h'）。
+分隔符是空格、制表符、
+逗号或行尾。
+.PP
+或者可使用二进制，
+由 '\-rr' 选项标志。
+\fI\-\-data=H,H...\fR 形式
+不能对 'H' 使用二进制值，
+只能用 ASCII 十六进制。
+其他两种形式
+（\fI\-\-data=\-\fR 与
+\fI\-\-data=@FN\fR）
+可包含二进制数据。
+注意当 '\-rr' 选项与
+\fI\-\-data=@FN\fR 一起使用时，
+它只改变输入数据的解释，
+不改变解码与输出表示。
+.SH "改变状态"
+本工具拥有改变 SES 设备状态的
+各种技术。
+如上所述，
+这通常是读\-修改\-写型操作。
+大多数可修改 dpage 有一个
+可读取的 "status"（或 "in"）页，
+和一个对应的可写回的
+"control"（或 "out"）dpage，
+以改变机箱状态。
+.PP
+本工具提供的较低级技术
+涉及用 \fI\-\-raw\fR
+以十六进制输出 "status" dpage。
+然后可用文本编辑器
+编辑十六进制
+（注意：要改变 Enclosure Control
+描述符，
+需要设置 SELECT 位）。
+接下来控制 dpage 数据
+可用 \fI\-\-data=H,H...\fR 选项
+连同 \fI\-\-control\fR 选项
+喂回；
+可能也需要给出
+\fI\-\-byte1=B1\fR 选项。
+.PP
+对 Enclosure Control dpage
+（与 Threshold Out dpage）的改变
+可在较高级完成。
+这涉及选择一个 dpage
+（在此情况下默认是
+Enclosure Control dpage）。
+接下来选择单个或总体元素索引
+（或用其 Element Descriptor
+字符串命名它）。
+然后给出元素的名称
+（例如 "ident" 表示 RQST IDENT）
+或其在该元素中的位置
+（例如在 Array Device Slot
+Control 元素中，
+RQST IDENT 是字节 2、位 1，
+长 1 位（"2:1:1"））。
+最后可给出一个值，
+若不给出，
+\fI\-\-set=STR\fR 的值默认为 1，
+\fI\-\-clear=STR\fR 默认为 0。
+.SH "设置子机箱昵称"
+Subenclosure Nickname control
+dpage 的格式不同于其
+对应的 status dpage。
+status dpage 报告所有
+子机箱昵称
+（子机箱标识符 0 是主机箱），
+而 control dpage 只允许
+改变其中一个。
+因此使用 \fB\-\-data\fR 选项技术
+改变子机箱昵称困难
+（但仍可能）。
+.PP
+为简化改变子机箱昵称，
+已添加 \fI\-\-nickname=SEN\fR 与
+\fI\-\-nickid=SEID\fR 选项。
+若 \fISEN\fR 字符串包含空格
+或其他标点，
+应将其用引号括起：
+用单引号或双引号包围
+（或将冒犯字符转义）。
+若未给出 \fI\-\-nickid=SEID\fR，
+则假定子机箱标识符为 0。
+作为防护，
+还必须给出 \fI\-\-control\fR 选项。
+若未给出 \fI\-\-page=PG\fR 选项，
+则假定 \fI\-\-page=snic\fR。
+.PP
+当给出 \fI\-\-nickname=SEN\fR 时，
+读取 Subenclosure Nickname
+Status dpage 以取得
+Generation Code 字段。
+该 Generation Code 连同
+昵称（\fISEN\fR）的不超过 32 字节
+与子机箱标识符（\fISEID\fR），
+写入 Subenclosure Nickname
+Control dpage。
+.PP
+下文「示例」一节中
+有改变昵称的示例。
+.SH "NVME 机箱"
+已为 sg_ses
+（实际上是其底层库）
+添加对 NVMe
+（也称为 NVM Express）机箱的支持。
+在 sg3_utils 包版本 1.43 与
+sg_ses 版本 2.34 中，
+它可视为实验性的。
+.PP
+该支持基于 NVME\-MI
+（Management Interface）开发者
+支持 SES\-3 标准的决定。
+这是通过添加 NVME\-MI SES Send
+与 SES Receive 命令促成的，
+它们隧道传输 SES 使用的
+dpage 内容。
+.SH "JSON 信息"
+JSON 输出
+（即给出 \fI\-\-json[=JO]\fR 选项时）
+采取的方法是
+输出诊断页信息，
+除非给出 \fI\-\-join\fR 选项。
+SES 特有的问题是
+许多诊断页依赖其他诊断页
+（例如解码 Enclosure Status 与
+Element Descriptor dpage
+都依赖 Configuration dpage）。
+.PP
+当 \fI\-\-json[=JO]\fR 与
+\fI\-\-page=PG\fR 选项
+在同一次调用中使用时，
+若 \fIPG\fR 对其他诊断页
+有任何依赖，
+则获取那些其他页。
+例如 Element Descriptor dpage
+依赖 Configuration dpage。
+在某些情况下
+（例如 dpage 配置错误或
+正在被改变），
+解码任何可能的内容、
+而不获取其他 dpage，
+可能有用。
+\fI\-\-inner\-hex\fR 选项
+可用于此。
+某些 dpage
+（例如 Enclosure Status dpage）
+在不获取 Configuration dpage 时
+根本无法解码，
+因此每个 4 字节元素
+将以十六进制输出。
+在 Element Descriptor dpage 的
+情况下，
+描述符可以 ASCII 输出，
+且当 \fI\-\-inner\-hex\fR 选项
+给出一次时如此。
+若 \fI\-\-inner\-hex\fR 选项
+给出两次，
+则每个描述符将以十六进制输出。
+.PP
+当 \fI\-\-json[=JO]\fR 与
+\fI\-\-page=PG\fR 选项
+在同一次调用中使用时，
+顶层对象名是 \fIPG\fR 的
+snake 表示法名称。
+这包括 "_diagnostic_page" 后缀。
+.PP
+当 \fI\-\-json[=JO]\fR 与
+\fI\-\-join\fR 选项
+在同一次调用中使用时
+（且未给出 \fI\-\-page=PG\fR 选项），
+顶层对象名是
+"join_of_diagnostic_pages"，
+其中包含一个名为
+"element_list" 的（JSON）数组。
+该数组中的每个元素
+以 "element_type" 字段开头，
+其后是 "descriptor" 与
+"element_number" 字段。
+"descriptor" 字段的值是字符串。
+所有具有相同 "element_type" 的元素
+分组在一起，
+以 "overall_element" 为先。
+"overall_element" 的
+"element_number" 值为 -1。
+相同 "element_type" 的单个元素
+在后续 "element_list" 数组元素中，
+以 "element_number" 值 0 开头。
+在 "element_number" 字段之后
+有一个 "overall" 字段，
+整数值为 0
+（对于「单个」元素）
+或值为 1
+（对于「总体」元素）。
+为强化该点，
+有一个 "individual" 字段，
+布尔值为 true
+（对于「单个」元素）
+或 false。
+接下来是一个名为
+"status_descriptor" 的对象，
+包含对应的 "Enclosure Status"
+dpage 的 Enclosure status 元素。
+按需要，
+对应的 Additional element status、
+Element descriptor by type 元素
+与 Threshold status 描述符
+也可能出现。
+.PP
+纯文本输出
+（默认输出）
+倾向于在一行元素值
+全为 0 时修剪输出。
+另一方面，
+当选择 JSON 输出时，
+所有满足命令行选项要求的字段
+都被输出。
+.SH "注释"
+本工具可用于获取任意
+（即非 SES）dpage
+（使用 SCSI READ DIAGNOSTIC 命令）。
+为此，
+\fI\-\-page=PG\fR 与
+\fI\-\-hex\fR 选项合适。
+非 SES dpage 可用
+sg_senddiag 工具发送给设备。
+.PP
+join 操作最麻烦的部分是
+正确关联 Additional Element
+Status 描述符。
+至少一个 SES 设备厂商
+误解了 SES\-2 标准，
+具体是其 "element index" 字段的
+解释。
+本工具中的代码按 SES\-2 标准
+解释 "element index" 字段，
+若那产生不合适的元素类型，
+则调整其索引以遵循该厂商的
+误解。
+SES\-3 草案已引入 EIIOE
+（Element Index Includes
+Overall Elements）位，
+后来成为 2 位字段，
+以解决这一歧义。
+见 \fI\-\-eiioe=A_F\fR 选项。
+.PP
+在 SES\-3 草案 revision 5 中，
+"Door Lock" 元素名称改为
+"Door"
+（且状态元素添加了 OPEN 字段）。
+因此以前的 'dl' 元素类型缩写
+已改为 'do'。
+.PP
+有些 RAID 控制器向主机操作系统
+隐藏 SES 设备节点。
+据报告有些 MegaRAID 控制器
+这样做，
+需要以下命令来暴露它们：
+.PP
+   perccli /cx set backplane expose=<on/off>
+.PP
+其中 perccli 是 Dell 版本的
+BroadCom（LSI）storcli 工具。
+.PP
+有一个相关的命令集称为 SAF\-TE
+（SCSI attached fault\-tolerant
+enclosure），
+用于机箱（包括 RAID）状态与控制。
+支持 SAF\-TE 的 SCSI 设备
+在其 INQUIRY 响应中报告
+"Processor" 外围设备类型（0x3）。
+见本包中的 sg_safte 工具
+或 Internet 上的
+safte\-monitor 工具。
+.PP
+内部 join 数组静态分配，
+其大小由 MX_JOIN_ROWS
+define 控制。
+其当前值是 520。
+.SH "示例"
+示例也可在
+https://sg.danny.cz/sg/sg_ses.html
+找到
+.PP
+以下示例使用 Linux 设备名。
+其他受支持操作系统中
+合适的设备名，
+见 sg3_utils(8) 手册页。
+.PP
+查看支持的 dpage：
+.PP
+   sg_ses /dev/bsg/6:0:2:0
+.PP
+查看 Configuration Diagnostic
+dpage：
+.PP
+   sg_ses \-\-page=cf /dev/bsg/6:0:2:0
+.PP
+查看 Enclosure Status dpage：
+.PP
+   sg_ses \-\-page=es /dev/bsg/6:0:2:0
+.PP
+获取该设备的（附着）SAS 地址
+（保存在 Additional Element
+Sense dpage（dpage 10）中）
+以十六进制打印：
+.PP
+   sg_ses \-p aes \-D ArrayDevice07 \-G at_sas_addr \-H /dev/sg3
+.PP
+要整理 Enclosure Status、
+Element Descriptor 与
+Additional Element Status dpage
+中的信息，
+可使用 \fI\-\-join\fR 选项：
+.PP
+   sg_ses \-\-join /dev/sg3
+.PP
+这将产生大量输出。
+要过滤掉不包含多少信息的行，
+添加 \fI\-\-filter\fR 选项：
+.PP
+   sg_ses \-\-join \-\-filter /dev/sg3
+.PP
+Enclosure Control 与
+Threshold dpage 各种元素中的字段
+可用 \fI\-\-clear=STR\fR 与
+\fI\-\-set=STR\fR 选项改变。
+[所有可修改 dpage 都可用
+\fI\-\-raw\fR 与
+\fI\-\-data=H,H...\fR 选项改变。]
+以下示例着眼于使
+"ArrayDevice07" 上的
+"ident" LED
+（也称为 "locate"）闪烁，
+它是一个磁盘
+（或更确切地说，
+磁盘所在的载体抽屉）：
+.PP
+   sg_ses \-\-index=7 \-\-set=2:1:1 /dev/sg3
+.PP
+在以上调用中，
+\-\-set= 选项隐含 \-\-control，
+因此后者无需给出。
+\-\-clear= 同样如此。
+另一方面，
+\-\-get= 选项隐含 \-\-status 。
+.br
+若 Element Descriptor 诊断 dpage
+显示 "ArrayDevice07" 是
+与元素索引 7 关联的描述符名称，
+则该调用等价于前一个：
+.PP
+   sg_ses \-\-descriptor=ArrayDevice07 \-\-set=2:1:1 /dev/sg3
+.PP
+进一步，
+Array Device Slot Control 元素中
+字节 2、位 1（长 1 位）字段
+是 RQST IDENT，
+用于请求磁盘载体闪烁 LED
+以便定位它。
+在这种情况下，
+"ident"（或 "locate"）
+被接受为该字段的缩略词：
+.PP
+   sg_ses \-\-descriptor=ArrayDevice07 \-\-set=ident /dev/sg3
+.PP
+停止该 LED 闪烁：
+.PP
+   sg_ses \-\-dev\-slot\-num=7 \-\-clear=ident /dev/sg3
+.PP
+以上假定描述符名称
+\&'ArrayDevice07' 对应
+设备槽位号 7。
+.PP
+现在举一个更通用但较低级技术的
+示例，
+用于改变可修改诊断 dpage。
+String（In 与 Out）诊断 dpage
+相对简单
+（与 Enclosure Status/Control
+dpage 相比）。
+然而使用该较低级技术
+很笨拙，
+涉及三个步骤：
+读、改、写。
+首先检查当前 String（In）
+dpage 内容：
+.PP
+   sg_ses \-\-page=str /dev/bsg/6:0:2:0
+.PP
+现在是「读」步骤。
+以下命令将 String dpage 的内容
+（从字节 4 起）发送到 stdout。
+输出将是 ASCII 十六进制，
+十六进制数字对表示一个字节，
+每行 16 对，空格分隔。
+重定向将 stdout 放入
+名为 "t" 的文件：
+.PP
+   sg_ses \-\-page=str \-\-raw /dev/bsg/6:0:2:0 > t
+.PP
+然后借助 SES\-3 文档
+（revision 3：第 6.1.6 节）
+用你喜欢的编辑器改变 t。
+改变可用以下命令
+发送给设备：
+.PP
+   sg_ses \-\-page=str \-\-control \-\-data=\- /dev/bsg/6:0:2:0 < t
+.PP
+若以上成功，
+String dpage 应已被改变。
+要检查，试：
+.PP
+   sg_ses \-\-page=str /dev/bsg/6:0:2:0
+.PP
+改变主机箱上的昵称：
+.PP
+   sg_ses \-\-nickname='1st enclosure' \-\-control /dev/bsg/6:0:2:0
+.PP
+要捕获机箱的整个状态
+（从 SES 角度）
+以供之后分析，
+可这样做：
+.PP
+   sg_ses \-\-page=all \-HHHH /dev/sg5 > enc_sg5_all.hex
+.PP
+注意若有错误或警告，
+它们将发送到 stderr，
+因此会出现在命令行上
+（因为只重定向 stdout）。
+可用文本编辑器查看
+enc_sg5_all.hex 。
+若之后某个时间一切看起来正常，
+可能在 enc_sg5_all.hex
+已复制到的不同机器上，
+可做 "join"。
+注意 join 反映捕获时
+机箱的状态。
+.PP
+   sg_ses \-\-data=@enc_sg5_all.hex \-\-status \-\-join
+.PP
+以上调用也可表达为：
+   sg_ses \-\-inhex=enc_sg5_all.hex \-\-join
+.PP
+\-\-join 选项隐含 \-\-status 。
+.SH "退出状态"
+sg_ses 的退出状态
+成功时为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com>
+报告缺陷。
+.SH "版权"
+Copyright \(co 2004\-2023 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_inq, sg_safte, sg_senddiag, sg_ses_microcode, sg3_utils (sg3_utils);
+.B safte\-monitor (Internet)
