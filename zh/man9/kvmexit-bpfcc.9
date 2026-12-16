@@ -1,0 +1,148 @@
+.ll 140
+.TH kvmexit 9 "2021-07-08" "USER COMMANDS" "用户命令"
+.SH "名称"
+kvmexit \- 显示每次虚拟机退出的 exit_reason
+及其统计
+.SH "概述"
+.B kvmexit [\-h] [\-p PID [\-v VCPU | \-a] ] [\-t TID | \-T 'TID1,TID2'] [duration]
+.SH "描述"
+虚拟机频繁退出会造成性能问题，
+本工具旨在定位频繁退出的原因，
+进而找到减少乃至避免退出的方法，
+方法是显示一台物理机上运行的
+所有虚拟机的每次虚拟机退出的
+详细退出原因及计数。
+.PP
+本工具使用 PERCPU_ARRAY：pcpuArrayA
+和 percpu_hash：hashA，
+协同存储每个 kvm 退出原因及其计数。
+原因是存在这样一条规律：
+一个 vcpu 退出并重新进入时，
+它往往继续在与上一个周期相同的
+物理 cpu 上运行，这也称为
+\&'cache hit'（缓存命中）。因此
+我们改用 PERCPU_ARRAY 来记录
+\&'cache hit' 情况以加快速度；
+其他情况则使用 percpu_hash。
+.PP
+由于 RAW_TRACEPOINT_PROBE(kvm_exit)
+消耗的 cpu 周期较少，
+使用本工具时，它首先尝试使用
+模块中的 raw tracepoint（原始跟踪点），
+如果失败，则回退到常规 tracepoint。
+.PP
+限制：鉴于不同架构的硬件辅助
+虚拟化技术不同，
+目前我们仅适配 Intel 的 vmx。
+.PP
+由于使用 BPF，只有 root 用户
+才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc。
+.PP
+这还需要 Linux 4.7+
+（BPF_PROG_TYPE_TRACEPOINT 支持）。
+.SH "选项"
+.TP
+\-h
+打印使用说明信息。
+.TP
+\-p PID
+仅显示具有此 PID 的进程，
+合并所有 tid，退出原因
+按降序排列。
+.TP
+\-v VCPU
+仅显示此 PID 的这个 VCPU。
+.TP
+\-a ALLTIDS
+显示此 PID 的所有 TID。
+.TP
+\-t TID
+仅显示具有此 TID 的线程，
+退出原因按降序排列。
+.TP
+\-T 'TID1,TID2'
+显示类似 {395490, 395491} 这样的
+并集的线程。
+.TP
+duration
+显示时长，睡眠若干秒后显示。
+.SH "示例"
+.TP
+显示所有线程的 kvm 退出原因
+及统计……按 Ctrl-C 结束：
+#
+.B kvmexit
+.TP
+睡眠 6 秒后显示所有线程的
+kvm 退出原因及统计：
+#
+.B kvmexit 6
+.TP
+睡眠 5 秒后显示 PID 1273795 的
+kvm 退出原因及统计：
+#
+.B kvmexit -p 1273795 5
+.TP
+睡眠 5 秒后显示 PID 1273795
+及其所有线程的 kvm 退出原因及统计：
+#
+.B kvmexit -p 1273795 5 -a
+.TP
+显示 PID 1273795 VCPU 0 的
+kvm 退出原因及统计……按 Ctrl-C 结束：
+#
+.B kvmexit -p 1273795 -v 0
+.TP
+睡眠 4 秒后显示 PID 1273795
+VCPU 0 的 kvm 退出原因及统计：
+#
+.B kvmexit -p 1273795 -v 0 4
+.TP
+睡眠 10 秒后显示 TID 1273819 的
+kvm 退出原因及统计：
+#
+.B kvmexit -t 1273819 10
+.TP
+显示 TIDS ['1273820', '1273819'] 的
+kvm 退出原因及统计……按 Ctrl-C 结束：
+#
+.B kvmexit -T '1273820,1273819'
+.SH "开销"
+本工具跟踪 "kvm_exit" 内核函数，
+记录退出原因并计算其计数。
+与填充更多 vm-exit 原因调试条目相比，
+本工具更简便、更灵活：
+bcc python 逻辑可以提供良好的
+内核聚合和自定义输出，
+bpf 内核内 percpu_array 和
+percpu_cache 进一步提高了性能。
+.PP
+使用本工具对宿主机的影响
+应可忽略不计。虽然本工具非常高效，
+但它确实会影响客户虚拟机本身，
+在客户虚拟机上的平均测试结果如下：
+.nf
+               | cpu 周期
+    no TP      |   1127
+    regular TP |   1277（下降 13%）
+    RAW TP     |   1187（下降 5%）
+.fi
+.PP
+宿主机：echo 1 > /proc/sys/net/core/bpf_jit_enable
+.SH "来源"
+来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可查看 bcc 发行版中配套的
+_examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Fei Li <lifei.shirley@bytedance.com>
