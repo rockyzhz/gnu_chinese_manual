@@ -1,0 +1,82 @@
+.ll 140
+.TH readahead 9 "2020-08-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+readahead \- 显示预读缓存的性能
+.SH "概述"
+.B readahead [\-d DURATION]
+.SH "描述"
+本工具显示给定负载下系统预读缓存
+（read\-ahead caching）的性能，
+用于排查缓存方面的问题。
+它显示缓存中未使用页的数量，
+还打印一个直方图，
+显示这些页在缓存中停留了多久。
+.PP
+本工具跟踪内核函数
+\fB__do_page_cache_readahead()\fR，
+以追踪内核预读机制的进入与退出，
+再利用 \fB__page_cache_alloc()\fR
+和 \fBmark_page_accessed()\fR 函数，
+计算页在缓存中的年龄，
+并查看有多少页始终未被访问。
+.PP
+由于本工具使用 BPF，
+只有 root 用户可以使用。
+.SS "关于 Kprobes 使用的说明"
+由于本工具使用 Kprobes，
+取决于 Linux 内核的编译方式，
+这些函数可能已被内联，
+因而无法供 Kprobes 使用。
+要查看这些函数是否可用，
+可检查 \fBvmlinux\fR 的源码和二进制文件，
+确认是否发生了内联。
+使用前也可以检查主机上的
+\fB/proc/kallsyms\fR，
+核实目标函数是否存在于其中。
+.SH "运行要求"
+CONFIG_BPF、bcc
+.SH "选项"
+\-h
+打印使用说明
+.TP
+\-d DURATION
+跟踪预读缓存系统 DURATION 秒
+.SH "示例"
+.TP
+跟踪 30 秒，显示预读缓存中
+页年龄（ms）的直方图
+以及未使用页的数量：
+#
+.B readahead \-d 30
+.SH "开销"
+本程序插桩的内核函数
+可能具有很高的调用频率，
+具体取决于应用程序的特征
+（例如顺序 IO）。
+我们建议用户先测量并监控其开销，
+再决定是否在生产环境中
+长期开启本工具。
+.SH "来源"
+本工具源自 Addison Wesley 出版的
+《BPF Performance Tools》一书
+（2019 年）中的一个 bpftrace 工具：
+.IP
+http://www.brendangregg.com/bpf-performance-tools-book.html
+.PP
+有关本工具的更多文档，请参阅该书。
+.PP
+此版本位于 BCC 仓库中：
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可查看 bcc 发行包中配套的
+_examples.txt 文件，其中包含
+本工具的示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Suchakra Sharma
+.SH "相关命令"
+readahead(2), madvise(2)
