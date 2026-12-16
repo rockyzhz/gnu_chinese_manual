@@ -1,0 +1,329 @@
+.ll 140
+.TH trace 9 "2016-02-18" "USER COMMANDS" "用户命令"
+.SH "名称"
+trace \- 跟踪函数并打印其参数或返回值，
+可选择计算过滤条件。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B trace [-h] [-b BUFFER_PAGES] [-p PID] [-L TID] [--uid UID] [-v] [-Z STRING_SIZE] [-S] [-M MAX_EVENTS] [-t]
+         [-u] [-T] [-C] [-c CGROUP_PATH] [-n NAME] [-f MSG_FILTER] [-B] [-s SYM_FILE_LIST] [-K] [-U] [-a]
+         [-I header] [-A]
+         probe [probe ...]
+.SH "描述"
+trace 探测你指定的函数，
+并在满足特定条件时
+显示跟踪消息。
+你可以控制消息格式，
+以显示函数参数和返回值\&.
+.PP
+由于它使用 BPF，
+只有 root 用户才能使用此工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+只跟踪进程 PID 中的函数\&.
+.TP
+\-L TID
+只跟踪线程 TID 中的函数\&.
+.TP
+\--uid UID
+只跟踪用户 UID 的函数\&.
+.TP
+\-v
+显示生成的 BPF 程序，
+用于调试\&.
+.TP
+\-z STRING_SIZE
+收集字符串参数（char* 类型）时，
+最多收集 STRING_SIZE 个字符。
+更长的字符串将被截断\&.
+.TP
+\-s SYM_FILE_LIST
+以 build id 格式收集栈跟踪时，
+使用这个逗号分隔的列表
+进行符号解析\&.
+.TP
+\-S
+若设置，跟踪来自 trace
+自身进程的消息。
+默认关闭，
+以避免跟踪风暴——例如，
+你跟踪 write 系统调用，
+而 trace 正在向标准输出写入\&.
+.TP
+\-M MAX_EVENTS
+最多打印 MAX_EVENTS 条
+跟踪消息，然后退出\&.
+.TP
+\-t
+打印相对于跟踪开始的时间
+（偏移量），单位为秒\&.
+.TP
+\-u
+打印 UNIX 时间戳，
+而不是相对于跟踪开始的偏移，
+需要 -t\&.
+.TP
+\-T
+打印时间列\&.
+.TP
+\-C
+打印 CPU id\&.
+.TP
+\-c CGROUP_PATH
+只跟踪 CGROUP_PATH 层级下
+进程中的函数\&.
+.TP
+\-n NAME
+只打印进程名中
+包含此名称的进程\&.
+.TP
+\-f MSG_FILTER
+只打印事件消息中
+包含此字符串的消息\&.
+.TP
+\-B
+将 STRCMP 辅助函数的参数
+视为二进制值\&.
+.TP
+\-K
+为每个事件打印内核栈\&.
+.TP
+\-U
+为每个事件打印用户栈\&.
+.TP
+\-a
+在内核栈和用户栈中
+打印虚拟地址\&.
+.TP
+\-I header
+要在 BPF 程序中包含的
+额外头文件。
+如果你的过滤或打印表达式
+使用了标准头文件中没有的
+类型或数据结构，
+就需要此选项。
+例如："linux/mm.h"\&.
+.TP
+\-A
+打印每种跟踪的聚合数量。
+应与 -M/--max-events 一起使用\&.
+.TP
+probe [probe ...]
+一个或多个探针，
+附着到函数上，
+带过滤条件和打印信息。
+见下文「探针语法」\&.
+.SH "探针语法"
+探针的一般语法如下：
+.PP
+.B [{p,r}]:[library]:function[+offset][(signature)] [(predicate)] ["format string"[, arguments]]
+.PP
+.B {t:category:event,u:library:probe} [(predicate)] ["format string"[, arguments]]
+.TP
+.B {[{p,r}],t,u}
+探针类型 \- "p" 表示函数入口，
+"r" 表示函数返回，
+"t" 表示内核 tracepoint，
+"u" 表示 USDT 探针。
+默认探针类型为 "p"\&.
+.TP
+.B [library]
+包含探针的库。
+指定要探测函数所在的
+\&.so 或可执行文件的完整路径。
+或者，你也可以只指定库名：
+例如，"c" 指 libc。
+如果未指定库名，
+则假定为内核。
+另外，如果可执行文件在 PATH 中，
+你也可以指定可执行文件名
+（不带完整路径）。
+例如，"bash"\&.
+.TP
+.B category
+tracepoint 类别。
+例如，"sched" 或 "irq"\&.
+.TP
+.B function
+要探测的函数\&.
+.B offset
+探针应注入位置相对于
+函数地址的偏移。
+例如十进制的 "kfree_skb+56"
+或十六进制的 "kfree_skb+0x38" 格式。
+仅适用于 kprobes 和 uprobes。
+省略时为零\&.
+.TP
+.B signature
+要探测函数的可选签名。
+这可以更方便地访问函数的参数，
+而不用 "arg1"、"arg2" 等
+参数指定符。
+例如，签名位置的
+"(struct timespec *ts)"
+让你可以在过滤或打印表达式中
+使用 "ts"\&.
+.TP
+.B event
+tracepoint 事件。
+例如，"block_rq_complete"\&.
+.TP
+.B probe
+USDT 探针名称。
+例如，"pthread_create"\&.
+.TP
+.B [(predicate)]
+应用于捕获数据的过滤器。
+只有当过滤器求值为真时，
+才会打印跟踪消息。
+过滤器可以使用任何有效的
+C 表达式，
+引用参数值：arg1、arg2 等，
+或返回探针中的返回值 retval。
+必要时，
+使用 C 类型转换运算符
+将参数强制转换为所需类型。
+例如，如果 arg1 的类型是 int，
+使用表达式 ((int)arg1 < 0)
+只跟踪 arg1 为负的调用。
+注意，只支持 arg1-arg6，
+且仅当函数使用标准的
+x86_64 约定，
+即前六个参数位于
+RDI、RSI、RDX、RCX、R8、R9
+寄存器中时。
+如果未指定谓词，
+则跟踪所有函数调用\&.
+.PP
+谓词表达式还可以使用
+STRCMP 伪函数，
+将预定义的字符串
+与字符串参数进行比较。
+例如：STRCMP("test", arg1)。
+参数顺序很重要：
+第一个参数必须是
+带引号的字面字符串，
+第二个参数可以是
+运行时字符串，
+最常见的是某个参数\&.
+.TP
+.B ["format string"[, arguments]]
+一个 printf 风格的格式字符串，
+将用于跟踪消息。
+你可以使用以下格式指定符：
+%s、%d、%u、%lld、%llu、
+%hd、%hu、%c、%x、%llx
+——与 printf 中的语义相同。
+确保传入的参数数量
+与格式字符串中的占位符数量
+完全一致。
+格式指定符的替换值
+可以是任何 C 表达式，
+并且可以引用与谓词中相同的
+特殊关键字（arg1、arg2 等）\&.
+.PP
+除上述格式指定符外，
+当表达式是一个可能指向
+可执行代码的地址
+（即一个符号）时，
+你还可以使用 %K 和 %U。
+trace 会将 %K 指定符
+解析为内核符号，
+如 vfs__read，
+并将 %U 指定符解析为
+该进程中的用户空间符号，
+如 sprintf\&.
+.PP
+在 tracepoint 中，
+谓词和参数都可以引用
+tracepoint 格式结构，
+它存储在特殊的 "args" 变量中。
+例如，block:block_rq_complete
+tracepoint 可以打印
+args->nr_sector
+或按其过滤。
+要了解你的 tracepoint 的格式，
+使用 tplist 工具\&.
+.PP
+在 USDT 探针中，
+arg1、...、argN 变量
+引用探针的参数。
+要确定你的探针有哪些参数，
+使用 tplist 工具\&.
+.PP
+谓词表达式和用于打印的
+格式指定符替换值
+还可以使用以下特殊关键字：
+$pid、$tgid 引用当前进程的
+pid 和 tgid；
+$uid、$gid 引用当前用户的
+uid 和 gid；
+$cpu 引用当前处理器编号\&.
+.SH "示例"
+.TP
+跟踪 open 系统调用的
+所有调用，
+并显示正在打开的文件名
+（来自用户空间）：
+#
+.B trace '::do_sys_open """%s"", arg2@user'
+.TP
+跟踪 read 系统调用中
+请求字节数大于 20,000 的
+所有调用：
+#
+.B trace '::sys_read (arg3 > 20000) """read %d bytes"", arg3'
+.TP
+跟踪所有 malloc 调用，
+并打印请求的分配大小：
+#
+.B trace ':c:malloc """size = %d"", arg1'
+.TP
+跟踪 bash 中 readline 函数的返回，
+并将返回值打印为字符串：
+#
+.B trace 'r:bash:readline """%s"", retval'
+.TP
+跟踪 block:block_rq_complete
+tracepoint，
+并打印完成的扇区数：
+#
+.B trace 't:block:block_rq_complete """%d sectors"", args->nr_sector'
+.TP
+跟踪 pthread 库的
+pthread_create USDT 探针，
+并打印线程起始函数的地址：
+#
+.B trace 'u:pthread:pthread_create """start addr = %llx"", arg3'
+.TP
+跟踪 nanosleep 系统调用，
+并以纳秒打印睡眠时长：
+#
+.B trace 'p::SyS_nanosleep(struct timespec *ts) "sleep for %lld ns", ts->tv_nsec'
+.TP
+使用 build id 机制
+跟踪 inet_pton 系统调用，
+并打印栈：
+#
+.B trace -s /lib/x86_64-linux-gnu/libc.so.6,/bin/ping 'p:c:inet_pton' -U
+.SH "来源"
+此工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可以在 bcc 发行版中查看
+配套的 _examples.txt 文件，
+其中包含此工具的示例用法、
+输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 - 开发中\&.
+.SH "作者"
+Sasha Goldshtein
