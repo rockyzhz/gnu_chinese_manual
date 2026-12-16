@@ -1,0 +1,213 @@
+.ll 140
+.TH SG_GET_ELEM_STATUS "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_get_elem_status \- 发送 SCSI GET PHYSICAL ELEMENT STATUS 命令
+.SH "概述"
+.B sg_get_elem_status
+[\fI\-\-brief\fR] [\fI\-\-filter=FLT\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR]
+[\fI\-\-inhex=FN\fR] [\fI\-\-json[=JO\fR]] [\fI\-\-js\-file=JFN\fR]
+[\fI\-\-maxlen=LEN\fR] [\fI\-\-raw\fR] [\fI\-\-readonly\fR]
+[\fI\-\-report\-type=RT\fR] [\fI\-\-starting=ELEM\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI GET PHYSICAL
+ELEMENT STATUS 命令，
+并输出其响应。
+该命令在 SBC\-4 草案修订版 16 中引入。
+.PP
+T10 草案现在同时提及
+\&'physical'（物理）和 'storage'（存储）
+两种元素。
+后者更为具体
+（即存储元素是物理元素的子集），
+指控制用户数据存储的磁盘资源。
+存储元素的一个例子是：
+旋转硬盘上与某个磁头关联的用户数据。
+当一个存储元素被 "depopulated"（移除）后，
+其原先通过 LBA 访问的存储
+便不再可用。
+物理元素更为通用，
+包含存储元素，
+也可能包括用于 "saved"（已保存）
+模式页设置的磁盘资源等。
+.PP
+本工具的默认动作是
+将响应解码为一个头部，
+以及最多 32 个物理元素状态描述符。
+状态描述符逐行输出。
+输出量可用 \fI\-\-brief\fR 选项减少。
+.PP
+若给出 \fI\-\-inhex=FN\fR 选项，
+则不向 \fIDEVICE\fR 发送此 SCSI 命令，
+而是将名为 \fIFN\fR 的文件内容
+按 ASCII 十六进制解码
+（若同时给出 \fI\-\-raw\fR 则按二进制解码），
+然后当作 GET PHYSICAL ELEMENT STATUS
+命令的响应来处理。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-b\fR, \fB\-\-brief\fR
+使用一次时，
+每个物理元素状态描述符的输出
+简化为：
+<element_id>: <element_type>,<element_health> \&.
+三者均以十进制整数输出。
+使用两次时，
+不输出引入状态描述符的
+"Element descriptors:" 一行。
+使用三次或更多次时，
+只输出响应头部。
+.TP
+\fB\-f\fR, \fB\-\-filter\fR=\fIFLT\fR
+其中 \fIFLT\fR 放入 GET PHYSICAL ELEMENT
+STATUS 命令中名为 FILTER 的两比特字段。
+该字段只定义了两个值：
+0 表示所有元素描述符；
+1 表示那些超出 'spec'（规格）
+或有移除（depopulation）信息要报告的
+元素描述符。
+两种情况下，
+REPORT TYPE 和 STARTING ELEMENT 字段
+都可能进一步限制（减少）
+返回的元素描述符数量。
+默认值为零。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以 ASCII 十六进制输出此命令的响应。
+每行 16 字节，
+行首有地址或索引，
+从 0 开始，地址也为十六进制。
+给出两次时，
+每行输出末尾附上
+每个字节的 ASCII 表示。
+给出三次或更多次时，
+只输出每个字节的 ASCII 十六进制，
+每行 16 字节
+（即既无行首地址，
+也无行尾 ASCII 表示）。
+后一种形式适合存入文件，
+在以后的调用中
+配合 \fI\-\-inhex=FN\fR 选项使用。
+.TP
+\fB\-i\fR, \fB\-\-inhex\fR=\fIFN\fR
+其中 \fIFN\fR 是文件名称，
+其内容假定为 ASCII 十六进制。
+若同时给出 \fIDEVICE\fR，
+则忽略 \fIDEVICE\fR，
+发出警告，
+工具继续运行，
+解码名为 \fIFN\fR 的文件。
+更多信息见 sg3_utils 手册页的
+"HEX, BINARY AND JSON FORMATS" 一节。
+若同时给出 \fI\-\-raw\fR 选项，
+则 \fIFN\fR 的内容按二进制处理。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，
+而非纯文本形式。
+注意短形式和长形式的参数本身是可选的，
+若出现则以 "=" 开头，
+且该 "=" 周围不允许有空白。
+.br
+见 sg3_utils_json 手册页，
+或对 \fIJO\fR 使用 '?' 获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+并发送到名为 \fIJFN\fR 的文件。
+若该文件已存在则将其截断。
+默认情况下，
+JSON 输出发送到 stdout。
+.br
+给出此选项时，
+隐含 \fI\-\-json[=JO]\fR 选项，
+无需再给出。
+但仍可能需要 \fI\-\-json[=JO]\fR 选项，
+以将 \fIJO\fR 参数设为非默认值。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+其中 \fILEN\fR 是响应的（最大）长度，
+以字节为单位。
+它放入 cdb 的 "allocation length" 字段。
+若未给出则使用 1056。
+1056 足以容纳响应头部
+加上 32 个物理元素状态描述符。
+\fILEN\fR 应为 32 的倍数
+（例如 32、64 和 96 都合适）。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制输出响应（到 stdout），
+除非同时给出 \fI\-\-inhex=FN\fR 选项。
+在那种情况下，
+输入文件（\fIFN\fR）按二进制解码
+（且输出不是二进制）。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（例如在 Unix 中使用 O_RDONLY 标志）。
+默认以读写方式打开。
+.TP
+\fB\-t\fR, \fB\-\-report\-type\fR=\fIRT\fR
+其中 \fIRT\fR 将放入 GET PHYSICAL ELEMENT
+STATUS 命令的 REPORT TYPE 字段。
+目前只定义了两个值：
+0 表示 'physical element'（物理元素），
+1 表示 'storage element'（存储元素）。
+默认值为 0 \&.
+.TP
+\fB\-s\fR, \fB\-\-starting\fR=\fIELEM\fR
+其中 \fIELEM\fR 放入 GET PHYSICAL ELEMENT
+STATUS 命令的 STARTING ELEMENT 字段。
+只返回标识符大于或等于 \fIELEM\fR 的
+物理元素。
+默认值为零，
+它虽然不是有效的元素标识符
+（因为标识符必须非零），
+但 SBC\-4 修订版 17 的附录 L
+中的一个例子给出了该值。
+因此在此上下文中，
+\fIELEM\fR 为零被认为是有效的。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度
+（即调试输出）。
+此选项产生的额外输出
+发送到 stderr。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+"Warning \- physical element status change"
+（警告 \- 物理元素状态变更）
+附加检测码 [0xb, 0x14] 是特殊的，
+应促使应用程序客户端
+调用 GET PHYSICAL ELEMENT STATUS 命令。
+该警告如何触发，
+取决于 Informational Exceptions Control
+模式页 [0xc, 0x0] 中的设置。
+.PP
+检测到一个或多个超出规格的存储元素后，
+相关磁盘应退役，
+或调用 REMOVE ELEMENT AND TRUNCATE
+（或 ... AND MODIFY ZONES）命令
+来修复该磁盘
+（并减小其存储容量）。
+.SH "退出状态"
+sg_get_elem_status 成功时
+退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2019\-2022 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_get_lba_status,sg3_utils,sg3_utils_json(sg3_utils)
