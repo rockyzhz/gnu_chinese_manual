@@ -1,0 +1,194 @@
+.ll 140
+.TH IP\-MACSEC "9" "07 Mar 2016" "iproute" "系统管理命令"
+.SH "名称"
+ip-macsec \- MACsec 设备配置
+.SH "概述"
+.BI "ip link add link " DEVICE " name " NAME " type macsec "
+[ [
+.BI address " <lladdr>"
+]
+.BI port " PORT"
+|
+.BI sci " <u64>"
+] [
+.BR cipher " { " default " | " gcm-aes-128 " | " gcm-aes-256 " | " gcm-aes-xpn-128 " | " gcm-aes-xpn-256 " } ] ["
+.BI icvlen " ICVLEN"
+] [
+.BR encrypt " { " on " | " off " } ] ["
+.BR send_sci " { " on " | " off " } ] ["
+.BR end_station " { " on " | " off " } ] ["
+.BR scb " { " on " | " off " } ] ["
+.BR protect " { " on " | " off " } ] ["
+.BR replay " { " on " | " off " } ] ["
+.BI window " WINDOW"
+] [
+.BR validate " { " strict " | " check " | " disabled " } ] ["
+.BI encodingsa " SA"
+] [
+.BR offload " { " off " | " phy " | " mac " }"
+]
+
+.BI "ip macsec add " DEV " tx sa"
+.RI "{ " 0..3 " } [ " OPTS " ]"
+.BI key " ID KEY"
+.br
+.BI "ip macsec set " DEV " tx sa"
+.RI "{ " 0..3 " } [ " OPTS " ]"
+.br
+.BI "ip macsec del " DEV " tx sa"
+.RI "{ " 0..3 " }"
+
+.BI "ip macsec add " DEV " rx " SCI
+.RB [ " on " | " off " ]
+.br
+.BI "ip macsec set " DEV " rx " SCI
+.RB [ " on " | " off " ]
+.br
+.BI "ip macsec del " DEV " rx " SCI
+
+.BI "ip macsec add " DEV " rx " SCI " sa"
+.RI "{ " 0..3 " } [ " OPTS " ]"
+.BI key " ID KEY"
+.br
+.BI "ip macsec set " DEV " rx " SCI " sa"
+.RI "{ " 0..3 " } [ " OPTS " ]"
+.br
+.BI "ip macsec del " DEV " rx " SCI " sa"
+.RI "{ " 0..3 " }"
+
+.BI "ip macsec offload " DEV
+.RB "{ " off " | " phy " | " mac " }"
+
+.B ip macsec show
+.RI [ " DEV " ]
+
+.IR OPTS " := [ "
+.BR pn " { "
+.IR 1..2^32-1 " } |"
+.BR xpn " { "
+.IR 1..2^64-1 " } ] ["
+.B salt
+.IR SALT " ] ["
+.B ssci
+.IR <u32> " ] ["
+.BR on " | " off " ]"
+.br
+.IR SCI " := { "
+.B sci
+.IR <u64> " | "
+.BI port
+.IR PORT
+.BI address " <lladdr> "
+}
+.br
+.IR PORT " := { " 1..2^16-1 " } "
+.br
+.IR SALT " := 96-bit hex string "
+
+.SH "描述"
+.B ip macsec
+命令用于在 MACsec 设备上配置
+发送安全关联，以及接收安全
+信道及其安全关联。
+该设备由
+.B ip link add
+命令以
+.I macsec
+类型创建。
+
+.SH "示例"
+.PP
+.SS "在链路 eth0 上创建 MACsec 设备（默认禁用卸载）"
+.nf
+# ip link add link eth0 macsec0 type macsec port 11 encrypt on
+.PP
+.SS "在该设备上配置安全关联"
+.nf
+# ip macsec add macsec0 tx sa 0 pn 1024 on key 01 81818181818181818181818181818181
+.PP
+.SS "配置接收信道"
+.nf
+# ip macsec add macsec0 rx port 1234 address c6:19:52:8f:e6:a0
+.PP
+.SS "配置接收关联"
+.nf
+# ip macsec add macsec0 rx port 1234 address c6:19:52:8f:e6:a0 sa 0 pn 1 on key 00 82828282828282828282828282828282
+.PP
+.SS "显示 MACsec 配置"
+.nf
+# ip macsec show
+.PP
+.SS "在接口上配置卸载"
+.nf
+# ip macsec offload macsec0 phy
+.PP
+.SS "在创建 MACsec 设备时配置卸载"
+.nf
+# ip link add link eth0 macsec0 type macsec port 11 encrypt on offload mac
+
+.SH "扩展包号示例"
+.PP
+.SS "在链路 eth0 上创建启用扩展包号的 MACsec 设备（默认禁用卸载）"
+.nf
+# ip link add link eth0 macsec0 type macsec port 11 encrypt on cipher gcm-aes-xpn-128
+.PP
+.SS "在该设备上配置安全关联"
+.nf
+# ip macsec add macsec0 tx sa 0 xpn 1024 on salt 838383838383838383838383 ssci 123 key 01 81818181818181818181818181818181
+.PP
+.SS "配置接收信道"
+.nf
+# ip macsec add macsec0 rx port 11 address c6:19:52:8f:e6:a0
+.PP
+.SS "配置接收关联"
+.nf
+# ip macsec add macsec0 rx port 11 address c6:19:52:8f:e6:a0 sa 0 xpn 1 on salt 838383838383838383838383 ssci 123 key 00 82828282828282828282828282828282
+.PP
+.SS "显示 MACsec 配置"
+.nf
+# ip macsec show
+.PP
+
+.SH "注释"
+此工具可用于配置接口的
+802.1AE 密钥。注意，802.1AE 使用
+GCM-AES，其初始化向量（IV）由
+包号派生。同一密钥不得与同一
+IV 一起使用超过一次。相反，
+密钥必须频繁重新生成和分发。
+因此，此工具主要用于调试和
+测试，或与重新配置密钥的
+用户空间应用程序配合使用。
+仅静态配置密钥并假设其可
+无限期工作是错误的。
+建议的标准化密钥管理方式是
+802.1X-2010，它由
+wpa_supplicant 实现。
+
+.SH "扩展包号注释"
+向使用
+.I macsec
+类型的
+.B ip link add
+命令传递密码算法
+.B gcm-aes-xpn-128
+或
+.B gcm-aes-xpn-256
+时，使用
+.B ip macsec
+命令时需要使用关键字
+.B \&'xpn'
+代替
+.B \&'pn'，
+此外还要使用
+.B \&'salt'
+关键字提供盐值，并使用
+.B \&'ssci'
+关键字提供 ssci。
+
+.SH "相关命令"
+.br
+.BR ip-link (8)
+.BR wpa_supplicant (8)
+.SH "作者"
+Sabrina Dubroca <sd@queasysnail.net>
