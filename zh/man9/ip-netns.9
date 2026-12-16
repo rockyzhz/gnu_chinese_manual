@@ -1,0 +1,302 @@
+.ll 140
+.TH IP\-NETNS "9" "16 Jan 2013" "iproute2" "系统管理命令"
+.SH "名称"
+ip-netns \- 进程网络命名空间管理
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip
+.RI "[ " OPTIONS " ]"
+.B netns
+.RI  " { " COMMAND " | "
+.BR help " }"
+.sp
+.ti -8
+.BR "ip netns" " [ " list " ]"
+
+.ti -8
+.B ip netns add
+.I NETNSNAME
+
+.ti -8
+.B ip netns attach
+.I NETNSNAME PID
+
+.ti -8
+.B ip [-all] netns del
+.RI "[ " NETNSNAME " ]"
+
+.ti -8
+.B ip netns set
+.I NETNSNAME NETNSID
+
+.ti -8
+.IR NETNSID " := " auto " | " POSITIVE-INT
+
+.ti -8
+.BR "ip netns identify"
+.RI "[ " PID " ]"
+
+.ti -8
+.BR "ip netns pids"
+.I NETNSNAME
+
+.ti -8
+.BR "ip [-all] netns exec "
+.RI "[ " NETNSNAME " ] " command ...
+
+.ti -8
+.BR "ip netns monitor"
+
+.ti -8
+.BR "ip netns list-id"
+.RI "[ target-nsid " POSITIVE-INT " ] [ nsid " POSITIVE-INT " ]"
+
+.SH "描述"
+网络命名空间在逻辑上是网络协议栈的
+另一份副本，拥有自己的路由、
+防火墙规则和网络设备。
+.PP
+默认情况下，进程从其父进程继承
+网络命名空间。最初所有进程共享
+来自 init 进程的同一个默认
+网络命名空间。
+.PP
+按照约定，命名的网络命名空间是
+位于
+.BR "/run/netns/" NAME
+处的一个可打开对象。打开
+.BR "/run/netns/" NAME
+得到的文件描述符引用指定的
+网络命名空间。保持该文件描述符
+打开可使网络命名空间保持存活。
+该文件描述符可与
+.B setns(2)
+系统调用配合使用，以更改与任务
+关联的网络命名空间。
+.PP
+对于感知网络命名空间的应用程序，
+约定是先在
+.BR "/etc/netns/" NAME "/"
+中查找全局网络配置文件，
+然后再到
+.BR "/etc/"
+中查找。例如，如果你想为用于
+隔离 vpn 的网络命名空间使用不同
+版本的
+.BR /etc/resolv.conf ，
+就把它命名为
+.BR /etc/netns/myvpn/resolv.conf 。
+.PP
+.B ip netns exec
+通过创建一个挂载命名空间，并将
+所有每个网络命名空间专属的配置文件
+绑定挂载到它们在 /etc 中的传统位置，
+为不感知网络命名空间的应用程序
+自动处理这一配置文件约定。
+
+.TP
+.B ip netns list \- 显示所有命名的网络命名空间
+.sp
+此命令显示 /run/netns 中的
+所有网络命名空间。
+
+.TP
+.B ip netns add NAME \- 创建一个新的命名网络命名空间
+.sp
+如果 NAME 在 /run/netns 中可用，
+此命令创建一个新的网络命名空间
+并赋予该 NAME。
+
+.TP
+.B ip netns attach NAME PID \- 为进程的网络命名空间赋予名称
+.sp
+如果 NAME 在 /run/netns 中可用，
+此命令将进程 PID 的网络命名空间
+附加到 NAME，就像它是用
+ip netns 创建的一样。
+
+.TP
+.B ip [-all] netns delete [ NAME ] \- 删除一个或多个网络命名空间的名称
+.sp
+如果 NAME 存在于 /run/netns 中，
+它将被卸载，挂载点将被移除。
+如果这是该网络命名空间的最后一个
+使用者，网络命名空间将被释放，
+所有物理设备将被移回默认命名空间；
+否则网络命名空间会一直存在，
+直到不再有使用者。如果挂载点
+正被另一个挂载命名空间使用，
+ip netns delete 可能失败。
+.PP
+如果指定了
+.B -all
+选项，则所有网络命名空间名称
+都将被移除。
+.PP
+当物理设备被移入 netns，随后
+该 netns 在有进程运行时被删除，
+就有可能丢失该物理设备：
+
+.RS 10
+$ ip netns add net0
+.RE
+.RS 10
+$ ip link set dev eth0 netns net0
+.RE
+.RS 10
+$ ip netns exec net0 SOME_PROCESS_IN_BACKGROUND
+.RE
+.RS 10
+$ ip netns del net0
+.RE
+
+.RS
+eth0 要等到 SOME_PROCESS_IN_BACKGROUND
+退出或被杀死后，才会出现在
+默认 netns 中。为防止这种情况，
+应在删除 netns 之前先杀死
+在 net0 中运行的进程：
+
+.RE
+.RS 10
+$ ip netns pids net0 | xargs kill
+.RE
+.RS 10
+$ ip netns del net0
+.RE
+
+.TP
+.B ip netns set NAME NETNSID \- 为对等网络命名空间分配 id
+.sp
+此命令为对等网络命名空间分配
+一个 id。该 id 仅在当前网络
+命名空间中有效。如果指定关键字
+"auto"，将选择一个可用的 nsid。
+内核会在某些 netlink 消息中使用
+该 id。如果内核需要时尚未分配 id，
+内核会自动分配。一旦分配，
+便无法更改。
+
+.TP
+.B ip netns identify [PID] \- 报告进程的网络命名空间名称
+.sp
+此命令遍历 /run/netns，找出指定
+进程的网络命名空间的所有名称；
+如果未指定 PID，则使用当前进程。
+
+.TP
+.B ip netns pids NAME \- 报告命名网络命名空间中的进程
+.sp
+此命令遍历 proc，找出所有以该
+命名网络命名空间为其主网络
+命名空间的进程。
+
+.TP
+.B ip [-all] netns exec [ NAME ] cmd ... \- 在命名网络命名空间中运行 cmd
+.sp
+此命令允许不感知网络命名空间的
+应用程序在默认网络命名空间之外的
+命名空间中运行，且指定网络
+命名空间的所有配置都出现在惯常的
+全局位置。它使用网络命名空间和
+绑定挂载，将文件从其网络命名空间
+专属位置移到默认位置，
+而不影响其他进程。
+.PP
+如果指定了
+.B -all
+选项，则
+.B cmd
+将在每个命名网络命名空间上同步
+执行，即使
+.B cmd
+在其中某些上失败。每次执行
+.B cmd
+时都会打印网络命名空间名称。
+
+.TP
+.B ip netns monitor \- 报告网络命名空间名称的添加和删除
+.sp
+此命令监视网络命名空间名称的
+添加和删除事件，并为看到的
+每个事件打印一行。
+
+.TP
+.B ip netns list-id [target-nsid POSITIVE-INT] [nsid POSITIVE-INT] \- 列出网络命名空间 id（nsid）
+.sp
+网络命名空间 id 用于标识对等
+网络命名空间。此命令显示当前
+网络命名空间的 nsid，并提供
+对应的 iproute2 netns 名称
+（来自 /run/netns，如有）。
+.PP
+.B target-nsid
+选项可显示指定网络命名空间的
+nsid，而不是当前网络命名空间的。
+该
+.B target-nsid
+是当前网络命名空间中的一个 nsid。
+.PP
+.B nsid
+选项可只显示这一个 nsid。它是
+当前网络命名空间中的一个 nsid。
+与
+.B target-nsid
+选项组合使用时，可将当前网络
+命名空间中的某个特定 nsid 转换为
+.B target-nsid
+网络命名空间中的 nsid。
+
+.SH "示例"
+.PP
+ip netns list
+.RS
+显示当前命名网络命名空间的列表
+.RE
+.PP
+ip netns add vpn
+.RS
+创建一个网络命名空间并将其命名为 vpn
+.RE
+.PP
+ip netns exec vpn ip link set lo up
+.RS
+在 vpn 网络命名空间中启用回环接口。
+.RE
+.PP
+ip netns add foo
+.br
+ip netns add bar
+.br
+ip netns set foo 12
+.br
+ip netns set bar 13
+.br
+ip -n foo netns set foo 22
+.br
+ip -n foo netns set bar 23
+.br
+ip -n bar netns set foo 32
+.br
+ip -n bar netns set bar 33
+.br
+ip netns list-id target-nsid 12
+.RS
+显示网络命名空间 foo 中的 nsid 列表。
+.RE
+ip netns list-id target-nsid 12 nsid 13
+.RS
+获取 bar 在网络命名空间 foo 中的 nsid（结果为 23）。
+.RE
+
+.SH "相关命令"
+.br
+.BR ip (8)
+
+.SH "作者"
+原始手册页作者 Eric W. Biederman
+.br
+手册页修订者 Nicolas Dichtel <nicolas.dichtel@6wind.com>
