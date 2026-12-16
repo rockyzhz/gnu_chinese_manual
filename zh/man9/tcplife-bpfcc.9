@@ -1,0 +1,159 @@
+.ll 140
+.TH tcplife 9 "2016-10-19" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcplife \- 跟踪 TCP 会话并汇总
+其存活时间。使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B tcplife [\-h] [\-T] [\-t] [\-w] [\-s] [\-p PID] [\-D PORTS] [\-L PORTS] [\-4 | \-6]
+.SH "描述"
+本工具跟踪在跟踪期间打开和关闭
+的 TCP 会话，并为每个会话打印
+一行汇总输出。其中包括会话的
+IP 地址、端口、持续时间和吞吐量。
+这对工作负载特征分析和流量记账
+很有用：识别正在发生的连接，
+以及传输的字节数。
+.PP
+本工具在 sock:inet_sock_set_state
+跟踪点存在时使用它（Linux 4.16
+加入），在较旧的内核上则改用
+内核动态跟踪。只跟踪 TCP 状态
+变化，因此本工具的开销预计远低于
+典型的发送/接收跟踪。
+.PP
+由于使用 BPF，只有 root 用户
+才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc。
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-s
+以逗号分隔值输出（可解析）。
+.TP
+\-t
+包含时间戳列（秒）。
+.TP
+\-T
+包含时间列（HH:MM:SS）。
+.TP
+\-w
+宽列输出（容纳 IPv6 地址）。
+.TP
+\-p PID
+只跟踪此进程 ID（在内核中过滤）。
+.TP
+\-L PORTS
+要跟踪的本地端口列表，
+以逗号分隔（在内核中过滤）。
+.TP
+\-D PORTS
+要跟踪的目标端口列表，
+以逗号分隔（在内核中过滤）。
+.TP
+\-4
+只跟踪 IPv4 地址族。
+.TP
+\-6
+只跟踪 IPv6 地址族。
+.SH "示例"
+.TP
+跟踪所有 TCP 会话，汇总存活时间
+和吞吐量：
+#
+.B tcplife
+.TP
+包含时间戳列，并使用宽列输出：
+#
+.B tcplife \-tw
+.TP
+只跟踪 PID 181：
+#
+.B tcplife \-p 181
+.TP
+只跟踪到本地端口 80 和 81 的连接：
+#
+.B tcplife \-L 80,81
+.TP
+只跟踪到远程端口 80 的连接：
+#
+.B tcplife \-D 80
+.TP
+只跟踪 IPv4 地址族：
+#
+.B tcplife \-4
+.TP
+只跟踪 IPv6 地址族：
+#
+.B tcplife \-6
+.SH "字段"
+.TP
+TIME
+调用时间，格式为 HH:MM:SS。
+.TP
+TIME(s)
+调用时间，以秒计。
+.TP
+PID
+进程 ID
+.TP
+COMM
+进程名
+.TP
+IP
+IP 地址族（4 或 6）
+.TP
+LADDR
+本地 IP 地址。
+.TP
+RADDR
+远程 IP 地址。
+.TP
+LPORT
+本地端口。
+.TP
+RPORT
+远程端口。
+.TP
+TX_KB
+发送的总千字节数。
+.TP
+RX_KB
+接收的总千字节数。
+.TP
+MS
+会话的存活时间，以毫秒计。
+.SH "开销"
+本工具跟踪内核 TCP 状态设置函数，
+其调用频率应远低于发送/接收跟踪，
+因此开销更低。本工具的开销与新
+TCP 会话的速率成正比：如果速率
+很高，超过每秒 10,000 个，那么
+仅每秒打印 10k 行格式化输出，
+就可能产生明显的开销。
+.PP
+可以用 "sar \-n TCP 1" 查出新
+TCP 会话的速率，将 active/s 和
+passive/s 两列相加即可。
+.PP
+一如既往，在生产环境使用前，
+请针对你的工作负载类型测试并
+了解本工具的开销。
+.SH "来源"
+本工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查看配套的
+_examples.txt 文件，其中包含本工具
+的示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 - 开发中。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+tcpaccept(8), tcpconnect(8), tcptop(8)
