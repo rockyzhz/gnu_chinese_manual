@@ -1,0 +1,82 @@
+.ll 140
+.TH "Route classifier in tc" "9" "21 Oct 2015" "iproute2" "系统管理命令"
+.SH "名称"
+route \- 路由流量控制过滤器
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " " filter " ... " route " [ " from
+.IR REALM " | "
+.B fromif
+.IR TAG " ] [ "
+.B to
+.IR REALM " ] [ "
+.B classid
+.IR CLASSID " ] [ "
+.B action
+.IR ACTION_SPEC " ]"
+.SH "描述"
+根据路由表条目匹配数据包。
+本过滤器的核心在于可以给
+路由表条目分配一个
+.B realm
+（域）。
+对于任何要由本过滤器分类的数据包，
+都会执行一次路由表查找，
+并用返回的
+.B realm
+来判定该数据包是否匹配。
+.SH "选项"
+.TP
+.BI action " ACTION_SPEC"
+对匹配的数据包应用通用动作
+框架中的一个动作。
+.TP
+.BI classid " CLASSID"
+把匹配的数据包送入由
+.IR CLASSID
+标识的类。
+.TP
+.BI from " REALM"
+.TQ
+.BI fromif " TAG"
+执行源路由查找。
+.I TAG
+是接口的名称，该接口在调用
+.B tc
+时必须存在于系统中。
+.TP
+.BI to " REALM"
+如果常规（即目的）路由返回给定的
+.IR REALM ，
+则匹配。
+.SH "示例"
+设子网 192.168.2.0/24 连接在 eth0 上：
+
+.RS
+.EX
+ip route add 192.168.2.0/24 dev eth0 realm 2
+.EE
+.RE
+
+则下面的
+.B route
+过滤器会匹配来自该子网的数据包：
+
+.RS
+.EX
+tc filter add ... route from 2 classid 1:2
+.EE
+.RE
+
+并把数据包送往类 1:2。
+.SH "注释"
+由于实现细节，
+.B realm
+的值必须在 0 到 255 的范围内
+（包含两端）。
+也可以改用在 /etc/iproute2/rt_realms
+中定义的易读名称。
+.SH "相关命令"
+.BR tc (8),
+.BR ip-route (8)
