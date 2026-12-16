@@ -1,0 +1,133 @@
+.ll 140
+.TH syscount 9 "2017-02-15" "USER COMMANDS" "用户命令"
+.SH "名称"
+syscount \- 汇总系统调用的次数与延迟\&.
+.SH "概述"
+.B syscount [-h] [-p PID] [-t TID] [-c PPID] [-i INTERVAL] [-d DURATION] [-T TOP] [-x] [-e ERRNO] [-L] [-m] [-P] [-l] [--syscall SYSCALL]
+.SH "描述"
+本工具跟踪系统调用的入口与出口
+跟踪点，汇总每种系统调用的次数，
+或每个进程的系统调用次数。
+它还可以收集每个系统调用或每个
+进程的延迟（调用耗时）。
+
+由于使用 BPF，只有 root 用户
+才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 与 bcc。需要 Linux 4.7+
+才能将 BPF 程序挂载到本工具使用的
+raw_syscalls:sys_{enter,exit} 跟踪点。
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+仅跟踪此进程\&.
+.TP
+\-t TID
+仅跟踪此线程\&.
+.TP
+\-c PPID
+仅跟踪此 pid 的子进程\&.
+.TP
+\-i INTERVAL
+按指定间隔（秒）打印汇总\&.
+.TP
+\-d DURATION
+跟踪的总时长（秒）\&.
+.TP
+\-T TOP
+仅打印这么多条目。默认：10\&.
+.TP
+\-x
+仅跟踪失败的系统调用（即系统调用
+返回值 < 0）\&.
+.TP
+\-e ERRNO
+仅跟踪以该错误失败的系统调用
+（例如 -e EPERM 或 -e 1）\&.
+.TP
+\-m
+以毫秒显示时间。默认：微秒\&.
+.TP
+\-P
+按进程汇总，而不是按系统调用\&.
+.TP
+\-l
+列出本工具识别的系统调用
+（硬编码列表）。超出此列表的
+系统调用仍会显示为 "[unknown: nnn]"，
+其中 nnn 为系统调用号\&.
+.TP
+\--syscall SYSCALL
+仅跟踪此系统调用（使用 -l 选项
+获取所有识别的系统调用）\&.
+.SH "示例"
+.TP
+按系统调用汇总所有系统调用：
+#
+.B syscount
+.TP
+按进程汇总所有系统调用：
+#
+.B syscount \-P
+.TP
+仅汇总失败的系统调用：
+#
+.B syscount \-x
+.TP
+仅汇总以 EPERM 失败的系统调用：
+#
+.B syscount \-e EPERM
+.TP
+仅跟踪 PID 181：
+#
+.B syscount \-p 181
+.TP
+汇总系统调用次数与延迟：
+#
+.B syscount \-L
+.SH "字段"
+.TP
+PID
+进程 ID
+.TP
+COMM
+进程名
+.TP
+SYSCALL
+系统调用名，未识别的系统调用
+显示为 "[unknown: nnn]"
+.TP
+COUNT
+事件数量
+.TP
+TIME
+总耗时（微秒或毫秒）
+.SH "开销"
+对大多数应用而言，若每秒执行
+数千乃至数万次系统调用，开销
+应可接受。速率更高时，开销可能
+变得可观。例如，跟踪一个调用
+geteuid() 400 万次的循环，仅跟踪
+系统调用次数时使其慢 1.85 倍，
+同时跟踪次数与延迟时慢 5 倍以上。
+不过这相当于每秒超过 350 万次
+系统调用的速率，并非常见情况。
+.SH "来源"
+本工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另可查看 bcc 发行包中配套的
+_examples.txt 文件，其中包含本工具的
+示例用法、输出与说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 - 开发中。
+.SH "作者"
+Sasha Goldshtein, Rocky Xing
+.SH "相关命令"
+funccount(8), ucalls(8), argdist(8), trace(8), funclatency(8)
