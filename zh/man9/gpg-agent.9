@@ -1,0 +1,893 @@
+.ll 140
+.TH "GPG-AGENT" "9" "2025-02-19" "GnuPG 2.4.8" "加密与密钥工具"
+.SH "名称"
+.B gpg-agent
+\- GnuPG 的私钥管理守护进程
+.SH "概述"
+.B  gpg-agent
+.RB [ \-\-homedir
+.IR dir ]
+.RB [ \-\-options
+.IR file ]
+.RI [ 选项 ]
+.br
+.B  gpg-agent
+.RB [ \-\-homedir
+.IR dir ]
+.RB [ \-\-options
+.IR file ]
+.RI [ 选项 ]
+.B  \-\-server
+.br
+.B  gpg-agent
+.RB [ \-\-homedir
+.IR dir ]
+.RB [ \-\-options
+.IR file ]
+.RI [ 选项 ]
+.B  \-\-daemon
+.RI [ 命令行 ]
+.SH "描述"
+\fBgpg\-agent\fP 是一个独立于任何协议来管理
+秘密（私有）密钥的守护进程。
+它用作 \fBgpg\fP 和 \fBgpgsm\fP 的后端，
+也被其它若干工具使用。
+.PP
+\fBgpg\fP、\fBgpgsm\fP、\fBgpgconf\fP
+或 \fBgpg\-connect\-agent\fP 会按需自动启动该代理，
+因此没有理由手工启动它。
+若要使用随附的安全外壳代理，
+可以用下面的命令启动代理：
+.RS 2
+.nf
+gpg\-connect\-agent /bye
+.fi
+.RE
+.PP
+若想手工终止当前正在运行的代理，
+可以安全地用下面的命令：
+.RS 2
+.nf
+gpgconf \-\-kill gpg\-agent
+.fi
+.RE
+.PP
+你应当在 \fB.bashrc\fP
+或所有 shell 调用所使用的初始化文件中
+始终加入下面几行：
+.RS 2
+.nf
+GPG_TTY=$(tty)
+export GPG_TTY
+.fi
+.RE
+.PP
+这个环境变量必须始终反映
+\fBtty\fP 命令的输出。
+在 W32 系统上不需要这一设置。
+.PP
+请确保已在默认文件名（依系统而定）下
+安装了合适的 pinentry 程序，
+或用选项 \fBpinentry\-program\fP
+指定该程序的完整名称。
+通常的做法是把实际使用的 pinentry
+（例如 \(oq\fI/usr/bin/pinentry\-gtk\fP\(cq）
+符号链接到期望的名称
+（例如 \(oq\fI/usr/bin/pinentry\fP\(cq）。
+.SH "命令"
+命令与选项不作区分，唯一区别是只允许给出一个命令。
+.TP
+.B  \-\-version
+打印程序版本与许可信息。
+请注意，此命令不能缩写。
+.TP
+.B  \-\-help
+.TQ
+.B  \-h
+打印一份概括最常用命令行选项的使用说明。
+请注意，此命令不能缩写。
+.TP
+.B  \-\-dump\-options
+打印所有可用选项与命令的列表。
+请注意，此命令不能缩写。
+.TP
+.B  \-\-server
+以服务器模式运行，并在 \fBstdin\fP 上等待命令。
+默认模式是创建一个套接字并在其上监听命令。
+.TP
+.B  \-\-daemon [\fI命令行\fP]
+以后台守护进程的方式启动 gpg-agent，
+即把它从控制台分离出来，在后台运行。
+.PP
+作为替代方案，你也可以创建一个以 gpg-agent 为父进程的新进程：
+\fBgpg\-agent \-\-daemon /bin/sh\fP。
+这样你会得到一个环境设置妥当的新 shell；
+退出该 shell 之后，gpg-agent 会在几秒内终止。
+.TP
+.B  \-\-supervised
+在前台运行，默认把日志发往 stderr，
+并在给定的文件描述符上监听，
+这些描述符必须已经绑定到监听套接字。
+该选项已废弃，在 Windows 上不受支持。
+.PP
+若在 \(oq\fIcommon.conf\fP\(cq 中
+设置了选项 \fBno\-autostart\fP，
+则所有启动尝试都会被忽略。
+.PP
+在 \-\-supervised 模式下，
+可以提供不同的文件描述符用作不同的套接字类型
+（例如 ssh、extra），
+只要它们在环境变量 \fBLISTEN_FDNAMES\fP 中被指明
+（在某些 Linux 发行版上参见 sd_listen_fds(3)
+以了解这一约定的更多信息）。
+.SH "选项"
+选项既可以在命令行上使用，
+也可以去掉前导的两个短横线后写在配置文件里。
+.TP
+.B  \-\-options \fIfile\fP
+从 \fIfile\fP 读取配置，
+而不是从默认的每用户配置文件读取。
+默认配置文件名为 \(oq\fIgpg\-agent.conf\fP\(cq，
+应位于用户主目录正下方的 \(oq\fI.gnupg\fP\(cq 目录中。
+若在选项文件中使用该选项，则忽略它。
+.TP
+.B  \-\-homedir \fIdir\fP
+把主目录名设为 \fIdir\fP。
+若不使用该选项，主目录默认为 \(oq\fI~/.gnupg\fP\(cq。
+它只在命令行上给出时才被识别。
+它还会覆盖通过环境变量 \(oq\fIGNUPGHOME\fP\(cq
+或（在 Windows 系统上）通过注册表项
+\fIHKCU\[rs]Software\[rs]GNU\[rs]GnuPG:HomeDir\fP
+所指定的主目录。
+.PP
+在 Windows 系统上可以把 GnuPG 安装为便携式应用程序。
+此时只考虑这一个命令行选项，
+其它设置主目录的方式都被忽略。
+.TP
+.B  \-v
+.TQ
+.B  \-\-verbose
+运行时输出额外信息。
+可以多次给出详细选项来提高详细程度，
+例如 \(oq\-vv\(cq。
+.TP
+.B  \-q
+.TQ
+.B  \-\-quiet
+尽量保持安静。
+.TP
+.B  \-\-batch
+不要调用 pinentry，
+也不要做任何需要人机交互的事情。
+.TP
+.B  \-\-faked\-system\-time \fIepoch\fP
+该选项只对测试有用；
+它把系统时间向前或向后调整到 \fIepoch\fP，
+即自 1970 年以来经过的秒数。
+.TP
+.B  \-\-debug\-level \fIlevel\fP
+选择用于排查问题的调试级别。
+\fIlevel\fP 可以是数值，也可以是关键字：
+.RS
+.TP
+.B  none
+完全不做调试。
+也可以用小于 1 的数值代替该关键字。
+.TP
+.B  basic
+一些基本的调试信息。
+也可以用 1 到 2 之间的数值代替该关键字。
+.TP
+.B  advanced
+更详细的调试信息。
+也可以用 3 到 5 之间的数值代替该关键字。
+.TP
+.B  expert
+更为详细的信息。
+也可以用 6 到 8 之间的数值代替该关键字。
+.TP
+.B  guru
+所有能得到的调试信息。
+也可以用大于 8 的数值代替该关键字。
+只有在使用该关键字时才会启用哈希跟踪文件的创建。
+.RE
+.PP
+这些信息与实际调试标志之间的对应关系没有明确规定，
+可能随本程序的新版本而变化。
+不过这些标志是精心挑选的，
+以最大程度帮助调试。
+.TP
+.B  \-\-debug \fIflags\fP
+设置调试标志。所有标志按位或在一起，
+\fIflags\fP 可以用 C 语言语法给出（例如 0x0042），
+也可以给出以逗号分隔的标志名列表。
+要列出所有支持的标志，可以使用单个单词 "help"。
+该选项只对调试有用，
+其行为可能随时改变而不另行通知。
+.TP
+.B  \-\-debug\-all
+与 \fB\-\-debug=0xffffffff\fP 相同。
+.TP
+.B  \-\-debug\-wait \fIn\fP
+以服务器模式运行时，
+在进入真正的处理循环之前等待 \fIn\fP 秒，
+并打印进程号。
+这给调试器留出了连接的时间。
+.TP
+.B  \-\-debug\-quick\-random
+.ad l
+该选项禁止使用最高安全随机质量级别
+（Libgcrypt 的 \fBGCRY_VERY_STRONG_RANDOM\fP），
+把所有请求都降级为标准随机质量。
+它只用于测试，不应用于任何生产环境的密钥。
+该选项只有在命令行上给出时才有效。
+.PP
+在 GNU/Linux 上，快速生成不安全密钥的另一种办法是
+用 \fBrngd\fP 把内核的熵池填入低质量随机数据。
+\fBrngd\fP 通常由 \fBrng\-tools\fP 软件包提供。
+可以这样运行：\(oqsudo rngd \-f \-r /dev/urandom\(cq。
+.TP
+.B  \-\-debug\-pinentry
+该选项启用与 pinentry 有关的额外调试信息。
+目前只有与 \fB\-\-debug 1024\fP 一起使用时才有用。
+.TP
+.B  \-\-no\-detach
+不要把进程从控制台分离。
+这主要对调试有用。
+.TP
+.B  \-\-steal\-socket
+在 \fB\-\-daemon\fP 模式下，
+gpg-agent 会检测到已经在运行的 gpg-agent，
+不允许再启动一个新实例。
+该选项可用来覆盖这一检查：
+新的 gpg-agent 进程会尝试从已在运行的进程
+接管通信套接字，并强行启动。
+一般不应使用该选项。
+.TP
+.B  \-s
+.TQ
+.B  \-\-sh
+.TQ
+.B  \-c
+.TQ
+.B  \-\-csh
+分别把守护进程模式下的信息输出格式化为
+标准 Bourne shell 或 C shell 的格式。
+默认根据环境变量 \fBSHELL\fP 来猜测，
+这在几乎所有情况下都是正确的。
+.TP
+.B  \-\-grab
+.TQ
+.B  \-\-no\-grab
+指示 pinentry 抢占键盘和鼠标。
+在 X 服务器上应使用该选项，以避免 X 嗅探攻击。
+任何对 \fB\-\-grab\fP 选项的使用
+都会覆盖已使用的 \fB\-\-no\-grab\fP 选项。
+默认为 \fB\-\-no\-grab\fP。
+.TP
+.B  \-\-log\-file \fIfile\fP
+把所有日志输出追加到 \fIfile\fP。
+这对于了解代理实际做了什么非常有帮助。
+用 \(oq\fIsocket://\fP\(cq 表示记录到套接字。
+若在 Windows 平台上既未设置日志文件
+也未设置日志文件描述符，
+则使用注册表项
+\fBHKCU\[rs]Software\[rs]GNU\[rs]GnuPG:DefaultLogFile\fP
+（若已设置）来指定日志输出。
+.TP
+.B  \-\-no\-allow\-mark\-trusted
+不允许客户端把密钥标记为可信，
+即不允许把它们放进 \(oq\fItrustlist.txt\fP\(cq 文件。
+这样可以降低用户无意中接受根 CA 密钥的可能性。
+.TP
+.B  \-\-no\-user\-trustlist
+完全忽略用户信任列表，
+只考虑全局信任列表
+（\(oq\fI/etc/gnupg/trustlist.txt\fP\(cq）。
+这意味着要使用 [选项 --no-allow-mark-trusted]。
+.TP
+.B  \-\-sys\-trustlist\-name \fIfile\fP
+把全局信任列表的默认名称从 "trustlist.txt"
+改为 \fIfile\fP。
+若 \fIfile\fP 不含斜杠也不以 "~/" 开头，
+则到系统配置目录
+（\(oq\fI/etc/gnupg\fP\(cq）中查找。
+.TP
+.B  \-\-allow\-preset\-passphrase
+该选项允许使用 \fBgpg\-preset\-passphrase\fP
+向 \fBgpg\-agent\fP 的内部缓存中预置口令。
+.TP
+.B  \-\-no\-allow\-loopback\-pinentry
+.TP
+.B  \-\-allow\-loopback\-pinentry
+禁止或允许客户端使用 loopback pinentry 特性；
+详见选项 \fBpinentry\-mode\fP。
+默认是允许。
+.PP
+Assuan 命令 \fBDELETE_KEY\fP 的 \fB\-\-force\fP 选项
+也受该选项控制：
+若禁止 loopback pinentry，则忽略该选项。
+.TP
+.B  \-\-no\-allow\-external\-cache
+.ad l
+指示 Pinentry 不要启用使用口令外部缓存的特性。
+.PP
+有些桌面环境倾向于用一个主口令解锁所有凭据，
+并可能安装了使用额外的外部缓存
+来实现该策略的 Pinentry。
+使用该选项时，Pinentry 会被建议不要使用这类缓存，
+而是一律向用户询问所需的口令。
+.TP
+.B  \-\-allow\-emacs\-pinentry
+指示 Pinentry 允许把口令输入转交给
+正在运行的 Emacs 实例。
+具体如何处理取决于所用 Pinentry 的版本。
+.TP
+.B  \-\-ignore\-cache\-for\-signing
+.ad l
+该选项让 \fBgpg\-agent\fP
+在所有签名操作中绕开口令缓存。
+请注意，还有一个每会话的选项可以控制此行为，
+但该命令行选项优先。
+.TP
+.B  \-\-default\-cache\-ttl \fIn\fP
+.ad l
+设置缓存条目的有效时间为 \fIn\fP 秒。
+默认为 600 秒。
+每次访问缓存条目时，其计时器都会重置。
+要设置条目的最长生存时间，请用 \fBmax\-cache\-ttl\fP。
+请注意，若没有客户端请求缓存操作，
+缓存的口令可能不会立即从内存中清除。
+这是因为内部的内务整理函数每隔几秒才运行一次。
+.TP
+.B  \-\-default\-cache\-ttl\-ssh \fIn\fP
+设置用于 SSH 密钥的缓存条目的有效时间
+为 \fIn\fP 秒。
+默认为 1800 秒。
+每次访问缓存条目时，其计时器都会重置。
+要设置条目的最长生存时间，
+请用 \fBmax\-cache\-ttl\-ssh\fP。
+.TP
+.B  \-\-max\-cache\-ttl \fIn\fP
+设置缓存条目的最长有效时间为 \fIn\fP 秒。
+超过该时间后，即使条目最近被访问过，
+或已用 \fBgpg\-preset\-passphrase\fP 设置过，也将过期。
+默认为 2 小时（7200 秒）。
+.TP
+.B  \-\-max\-cache\-ttl\-ssh \fIn\fP
+设置用于 SSH 密钥的缓存条目的最长有效时间
+为 \fIn\fP 秒。
+超过该时间后，即使条目最近被访问过，
+或已用 \fBgpg\-preset\-passphrase\fP 设置过，也将过期。
+默认为 2 小时（7200 秒）。
+.TP
+.B  \-\-enforce\-passphrase\-constraints
+通过不允许用户使用 ``Take it anyway'' 按钮来绕过，
+从而强制执行口令约束条件。
+.TP
+.B  \-\-min\-passphrase\-len \fIn\fP
+设置口令的最小长度。
+输入短于该值的新口令时将显示警告。
+默认为 8。
+.TP
+.B  \-\-min\-passphrase\-nonalpha \fIn\fP
+设置口令中所需的数字或特殊字符的最小数量。
+输入的数字或特殊字符少于该数量的新口令时
+将显示警告。
+默认为 1。
+.TP
+.B  \-\-check\-passphrase\-pattern \fIfile\fP
+.TQ
+.B  \-\-check\-sym\-passphrase\-pattern \fIfile\fP
+.ad l
+按 \fIfile\fP 中给出的模式检查口令。
+输入与这些模式之一匹配的新口令时将显示警告。
+若 \fIfile\fP 不含斜杠也不以 "~/" 开头，
+则到系统配置目录
+（\(oq\fI/etc/gnupg\fP\(cq）中查找。
+默认不使用任何模式文件。
+该选项的第二种形式只在创建新的对称密钥时使用，
+以便这类口令使用不同的模式。
+.PP
+安全提示：众所周知，按模式列表、甚至按完整词典
+来检查口令，对于强制使用好口令而言并不十分有效。
+用户很快就会想出绕过这类策略的办法。
+更好的策略是教育用户养成良好的安全习惯，
+并可选地定期对所有用户的口令运行口令破解器，
+以查出那些过于简单的口令。
+.TP
+.B  \-\-max\-passphrase\-days \fIn\fP
+若距上次修改已过去 \fIn\fP 天，
+则要求用户更换口令。
+若设置了 \fB\-\-enforce\-passphrase\-constraints\fP，
+用户不得绕过该检查。
+.TP
+.B  \-\-enable\-passphrase\-history
+该选项目前不起任何作用。
+.TP
+.B  \-\-pinentry\-invisible\-char \fIchar\fP
+该选项要求 Pinentry 用 \fIchar\fP 显示隐藏的字符。
+\fIchar\fP 必须是一个字符的 UTF-8 字符串。
+Pinentry 可以接受也可以忽略该请求。
+.TP
+.B  \-\-pinentry\-timeout \fIn\fP
+该选项要求 Pinentry 在 \fIn\fP 秒内
+没有用户输入时超时。
+默认值 0 表示不要求 pinentry 超时，
+但此时 Pinentry 可能使用它自己的默认超时值。
+Pinentry 可以接受也可以忽略该请求。
+.TP
+.B  \-\-pinentry\-formatted\-passphrase
+该选项要求 Pinentry 在向用户索取新口令时
+启用口令格式化，并关闭口令的遮蔽显示。
+.PP
+若启用了口令格式化，
+输入的口令中所有不换行空格字符都会被去掉。
+口令格式化通常与某些 Pinentry 的 GENPIN 特性
+生成的口令搭配使用才有意义。
+请注意，这样生成的口令若未经用户修改，
+会跳过所有口令约束检查，
+因为这类约束实际上会削弱生成的口令。
+.TP
+.B  \-\-pinentry\-program \fIfilename\fP
+用程序 \fIfilename\fP 作为 PIN 输入程序。
+默认值取决于安装方式。
+在默认配置下，默认 pinentry 的名称为
+\(oq\fIpinentry\fP\(cq；
+若该文件不存在但存在 \(oq\fIpinentry\-basic\fP\(cq，
+则使用后者。
+.PP
+在 Windows 平台上，默认使用下面列表中第一个存在的程序：
+\(oq\fIbin\[rs]pinentry.exe\fP\(cq、
+\(oq\fI..\[rs]Gpg4win\[rs]bin\[rs]pinentry.exe\fP\(cq、
+\(oq\fI..\[rs]Gpg4win\[rs]pinentry.exe\fP\(cq、
+\(oq\fI..\[rs]GNU\[rs]GnuPG\[rs]pinentry.exe\fP\(cq、
+\(oq\fI..\[rs]GNU\[rs]bin\[rs]pinentry.exe\fP\(cq、
+\(oq\fIbin\[rs]pinentry\-basic.exe\fP\(cq
+其中的文件名相对于 GnuPG 安装目录。
+.TP
+.B  \-\-pinentry\-touch\-file \fIfilename\fP
+默认情况下，gpg-agent 监听请求的套接字文件名
+会传给 Pinentry，以便它在退出前 touch 该文件
+（它只在 curses 模式下这样做）。
+该选项把传给 Pinentry 的文件改为 \fIfilename\fP。
+特殊名称 \fB/dev/null\fP 可用于完全禁用该特性。
+请注意，Pinentry 不会创建该文件，
+它只会改变该文件的修改时间和访问时间。
+.TP
+.B  \-\-scdaemon\-program \fIfilename\fP
+用程序 \fIfilename\fP 作为智能卡守护进程。
+默认值取决于安装方式，可用 \fBgpgconf\fP 命令查看。
+.TP
+.B  \-\-disable\-scdaemon
+不使用 scdaemon 工具。
+该选项的效果是禁用执行智能卡操作的能力。
+请注意，在运行时启用该选项
+不会终止已经派生出来的 scdaemon。
+.TP
+.B  \-\-disable\-check\-own\-socket
+\fBgpg\-agent\fP 会周期性地自检以检测套接字被窃取。
+这通常意味着 \fBgpg\-agent\fP 的第二个实例
+接管了套接字，此时 \fBgpg\-agent\fP 将自行终止。
+出于调试目的，可用该选项禁用这一自检。
+.TP
+.B  \-\-use\-standard\-socket
+.TQ
+.B  \-\-no\-use\-standard\-socket
+.TQ
+.B  \-\-use\-standard\-socket\-p
+自 GnuPG 2.1 起总是使用标准套接字。
+这些选项不再有任何作用。
+因此命令
+\fBgpg\-agent \-\-use\-standard\-socket\-p\fP
+总是返回成功。
+.TP
+.B  \-\-display \fIstring\fP
+.TQ
+.B  \-\-ttyname \fIstring\fP
+.TQ
+.B  \-\-ttytype \fIstring\fP
+.TQ
+.B  \-\-lc\-ctype \fIstring\fP
+.TQ
+.B  \-\-lc\-messages \fIstring\fP
+.TQ
+.B  \-\-xauthority \fIstring\fP
+这些选项用于服务器模式，以传递本地化信息。
+.TP
+.B  \-\-keep\-tty
+.TQ
+.B  \-\-keep\-display
+分别忽略更改当前 \fBtty\fP
+或 X 窗口系统 \fBDISPLAY\fP 变量的请求。
+这有助于把 pinentry 锁定在启动代理时
+所用的 \fBtty\fP 或显示屏上。
+.TP
+.B  \-\-listen\-backlog \fIn\fP
+设置等待连接的队列长度。
+默认为 64。
+.TP
+.B  \-\-extra\-socket \fIname\fP
+默认会创建额外的套接字，
+可用该选项改变套接字名称。
+要把 \fIname\fP 设为 ``none'' 或 ``/dev/null''
+可禁用该套接字的创建。
+.PP
+同时在给定的套接字上监听原生的 gpg-agent 连接。
+这个额外套接字的预期用途是设置从远程机器
+到本机该套接字的 Unix 域套接字转发。
+运行在远程机器上的 \fBgpg\fP
+随后可以连接到本地的 gpg-agent 并使用它的私钥。
+这样便可在不把私钥暴露给远程机器的前提下，
+在远程机器上解密或签名数据。
+.TP
+.B  \-\-enable\-extended\-key\-format
+.TQ
+.B  \-\-disable\-extended\-key\-format
+.ad l
+这两个选项已经废弃，不再有任何作用。
+扩展密钥格式已经使用了多年，
+自 2.1.12 起就得到支持。
+旧格式的现有密钥一被触及就会迁移到新格式。
+.TP
+.B  \-\-enable\-ssh\-support
+.TQ
+.B  \-\-enable\-win32\-openssh\-support
+.TQ
+.B  \-\-enable\-putty\-support
+在 Unix 平台上 OpenSSH 代理协议总是启用的，
+但只有在给出 \fBenable\-ssh\-support\fP 选项时，
+\fBgpg\-agent\fP 才会设置 \fBSSH_AUTH_SOCK\fP 变量。
+有些 Linux 发行版会根据该选项是否存在
+来决定是否启动旧的 ssh-agent。
+.PP
+在 Windows 上，必须使用
+\fBenable\-win32\-openssh\-support\fP 选项
+才能支持原生的 ssh 实现。
+若要把 gpg-agent 用作 PuTTY 的 Pageant 的替代品，
+则必须启用 \fBenable\-putty\-support\fP 选项。
+.PP
+在这种运行模式下，代理不仅实现 gpg-agent 协议，
+还实现 OpenSSH 使用的代理协议
+（通过单独的套接字或命名管道）
+或 PuTTY 使用的协议。
+因此可以把 gpg-agent 当作 ssh-agent 的即插即用替代品。
+.PP
+要通过代理使用的 SSH 密钥，
+需要先用 ssh-add 工具添加到 gpg-agent。
+添加密钥时，ssh-add 会询问所提供密钥文件的密码，
+并把未受保护的密钥材料发送给代理；
+这会使 gpg-agent 询问一个口令，
+该口令用于加密新收到的密钥，
+并把它保存在 gpg-agent 专用的目录中。
+.PP
+以这种方式把密钥添加到 gpg-agent 之后，
+gpg-agent 就可以使用该密钥了。
+.PP
+请注意：gpg-agent 收到签名请求时，
+可能需要提示用户输入口令，
+以便解密所存储的密钥。
+由于 ssh-agent 协议没有机制来告知代理
+它运行在哪个显示屏或终端上，
+gpg-agent 的 ssh 支持会使用启动 gpg-agent 时所在的
+TTY 或 X 显示屏。
+要把该显示屏切换为当前的，可以用下面的命令：
+.RS 2
+.nf
+gpg\-connect\-agent updatestartuptty /bye
+.fi
+.RE
+.PP
+虽然所有 GnuPG 组件都会按需启动 gpg-agent，
+但对 ssh 支持而言这做不到，因为 ssh 并不知道它的存在。
+因此，若没有运行过任何访问代理的 GnuPG 工具，
+就无法保证 ssh 能用 gpg-agent 做认证。
+要解决这一点，可以用下面这个简单的命令
+按需启动 gpg-agent：
+.RS 2
+.nf
+gpg\-connect\-agent /bye
+.fi
+.RE
+.PP
+加上 \fB\-\-verbose\fP 可以显示启动代理的进展。
+.PP
+\fB\-\-enable\-putty\-support\fP 只在 Windows 下可用，
+它允许把 gpg-agent 与 ssh 实现 \fBputty\fP 一起使用。
+这与常规的 ssh-agent 支持类似，
+但按 \fBputty\fP 的要求使用了 Windows 消息队列。
+.PP
+密钥呈现给 ssh 的顺序如下：
+.RS
+.TP
+.B  Negative Use\-for\-ssh values
+若密钥文件带有 "Use-for-ssh" 属性且其值为负，
+则这些密钥优先呈现给 ssh。
+负值以 -999 为上限，-999 的排序低于 -1。
+这些值可用于优先使用磁盘上的密钥，
+而不是从活动卡片中取得的密钥。
+.TP
+.B  Active cards
+.ad l
+活动卡片（插入读卡器或插在令牌上的卡片）
+总是会被尝试；它们按序列号排序。
+.TP
+.B  Keys listed in the sshcontrol file
+sshcontrol 文件中列出的未禁用的密钥，
+按它们在该文件中出现的顺序呈现。
+请注意，sshcontrol 文件已废弃。
+.TP
+.B  Positive Use\-for\-ssh values
+若密钥文件带有 "Use-for-ssh" 属性且其值为
+"yes"、"true" 或任意正数，
+则这些密钥按其数值排序呈现。
+"yes" 和 "true" 的值为 1；
+其它值以 99999 为上限。
+.RE
+.PP
+可以用编辑器或 \fBgpg\-connect\-agent\fP 的 "KEYATTR" 命令
+来修改 "Use-for-ssh" 的值
+（记得在密钥名后加冒号，即使用 "Use-for-ssh:"）。
+.TP
+.B  \-\-ssh\-fingerprint\-digest
+选择用于计算呈现给用户的 ssh 指纹的摘要算法，
+例如在 pinentry 对话框中呈现的指纹。
+OpenSSH 已从使用 MD5 转向更安全的 SHA256。
+.TP
+.B  \-\-auto\-expand\-secmem \fIn\fP
+允许 Libgcrypt 按需扩展其安全内存区域。
+可选的值 \fIn\fP 是一个非负整数，
+表示每块额外分配的安全内存区域建议的字节大小。
+该值向上取整到下一个 32 KiB；
+允许使用常见的 C 语言风格前缀。
+对于连接众多、负载很重的 gpg-agent，
+该选项可避免因安全内存耗尽
+而导致的签名或解密错误。
+.TP
+.B  \-\-s2k\-calibration \fImilliseconds\fP
+把默认的校准时间改为 \fImilliseconds\fP。
+给出的值以 60 秒为上限；
+值为 0 时恢复为编译时的默认值。
+该选项在收到 SIGHUP
+（或执行 \fBgpgconf \-\-reload gpg\-agent\fP）时会被重新读取，
+随后重新校准 S2K 计数。
+.TP
+.B  \-\-s2k\-count \fIn\fP
+指定用于保护口令的迭代次数。
+该选项可用于覆盖默认的自动校准。
+自动校准会计算出一个计数，
+按默认需要 100ms 来处理给定的口令。
+另见 \fB\-\-s2k\-calibration\fP。
+.PP
+要查看实际使用的迭代次数
+以及一次 S2K 操作所需的毫秒数，可用：
+.RS 2
+.nf
+gpg\-connect\-agent 'GETINFO s2k_count' /bye
+gpg\-connect\-agent 'GETINFO s2k_time' /bye
+.fi
+.RE
+.PP
+要查看自动校准得到的计数，可用：
+.RS 2
+.nf
+gpg\-connect\-agent 'GETINFO s2k_count_cal' /bye
+.fi
+.RE
+.SH "示例"
+在登录 shell 中设置环境变量 \fBGPG_TTY\fP 很重要，
+例如在 \(oq\fI~/.bashrc\fP\(cq 初始化脚本中：
+.RS 2
+.nf
+  export GPG_TTY=$(tty)
+.fi
+.RE
+.PP
+若启用了 Ssh 代理支持，
+还需要通过在初始化脚本中加入下面几行来告诉 ssh：
+.RS 2
+.nf
+unset SSH_AGENT_PID
+if [ "${gnupg_SSH_AUTH_SOCK_by:\-0}" \-ne $$ ]; then
+  export SSH_AUTH_SOCK="$(gpgconf \-\-list\-dirs agent\-ssh\-socket)"
+fi
+.fi
+.RE
+.SH "文件"
+代理的运行需要几个配置文件。
+默认情况下它们都可以在当前主目录中找到
+（参见：[选项 --homedir]）。
+.TP
+.B  gpg\-agent.conf
+这是 \fBgpg\-agent\fP 启动时读取的标准配置文件。
+它可以包含任何有效的长选项；
+前导的两个短横线不能写，且选项不能缩写。
+该文件在收到 \fBSIGHUP\fP 之后也会被读取，
+不过只有少数选项实际有效。
+这个默认名称可以在命令行上更改
+（参见：[选项 --options]）。
+你应当备份这个文件。
+.TP
+.B  trustlist.txt
+这是受信任密钥的列表。
+你应当备份这个文件。
+.PP
+以井号开头的注释行和空行会被忽略。
+要把一个密钥标记为受信任，
+需要输入它的指纹，后跟一个空格和大写字母 \fBS\fP。
+指纹各字节之间可以选用冒号分隔，
+这样便于从密钥列表输出中剪切粘贴指纹。
+若该行以 \fB!\fP 开头，
+则明确标记该密钥为不受信任。
+.PP
+下面是一个例子，其中两个密钥被标记为最终受信任，
+一个被标记为不受信任：
+.RS 2
+.nf
+  # CN=Wurzel ZS 3,O=Intevation GmbH,C=DE
+  A6935DD34EF3087973C706FC311AA2CCF733765B S
+
+  # CN=PCA\-1\-Verwaltung\-02/O=PKI\-1\-Verwaltung/C=DE
+  DC:BD:69:25:48:BD:BB:7E:31:6E:BB:80:D3:00:80:35:D4:F8:A6:CD S
+
+  # CN=Root\-CA/O=Schlapphuete/L=Pullach/C=DE
+  !14:56:98:D3:FE:9C:CA:5A:31:6E:BC:81:D3:11:4E:00:90:A3:44:C2 S
+  .fi
+.RE
+.PP
+在把密钥写入该文件之前，你必须确认其真实性。
+具体做法取决于你的组织；
+你的管理员可能已经把你认为足够可信的那些密钥
+写进了该文件。
+查找根证书指纹的地方包括 CA 寄来的信件或 CA 的网站
+（在 100% 确认那确实是该 CA 的网站之后）。
+你或许会考虑用 [选项 --no-allow-mark-trusted]
+禁止交互式地更新该文件。
+甚至把权限改成只读或许更可取，
+以免该文件被无意改动。
+.PP
+作为一项特殊功能，一行 \fBinclude\-default\fP
+会引入一份全局的受信任证书列表
+（例如 \(oq\fI/etc/gnupg/trustlist.txt\fP\(cq）。
+若本地列表不可用，也会使用这份全局列表；
+[选项 --no-user-trustlist] 强制只使用这份全局列表。
+.PP
+可以在 \fBS\fP 之后追加标记，供调用方使用：
+.RS
+.TP
+.B  relax
+放宽对某些根证书要求的检查。
+目前该标记允许使用缺少 basicConstraints 属性的根证书
+（尽管对 CA 证书而言该属性是必须项），
+并关闭对根证书的 CRL 检查。
+.TP
+.B  cm
+若对某个带该标记的 CA 最终签发的证书的验证失败，
+则改用链式验证模型再试一次。
+.TP
+.B  qual
+该 CA 允许签发用于合格签名的证书。
+该标记只在全局列表中使用时才有效果。
+现在这是标记这类 CA 的首选方式；
+旧的单独文件 \(oq\fIqualified.txt\fP\(cq 方式仍受支持。
+.TP
+.B  de\-vs
+该 CA 属于德国密级 VS-NfD 认可的 PKI 的一部分。
+它只在全局信任列表中有效。
+目前它仅用于文档说明。
+.RE
+.TP
+.B  sshcontrol
+该文件在启用安全外壳代理协议支持时使用
+（参见：[选项 --enable-ssh-support]）。
+只有该文件中存在的密钥才会在 SSH 协议中使用。
+你应当备份这个文件。
+.PP
+该文件已废弃，
+推荐改用密钥文件中的 "Use-for-ssh" 属性。
+.PP
+可用 \fBssh\-add\fP 工具向该文件添加新条目，
+也可以手工添加。
+以井号开头的注释行和空行会被忽略。
+一个条目以可选的空白开头，
+接着是 40 位十六进制数字给出的密钥的 keygrip，
+之后可选地跟以秒计的缓存 TTL，
+再之后还可以有一个存放任意标记的可选字段。
+非零的 TTL 会覆盖由 \fB\-\-default\-cache\-ttl\-ssh\fP
+设置的全局默认值。
+.PP
+唯一支持的标记是 \fBconfirm\fP。
+若某个密钥带有该标记，
+每次使用该密钥时都会弹出一个 pinentry 来确认。
+若用 \fBssh\-add\fP 命令的 \fB\-c\fP 选项
+把新密钥载入了 \fBgpg\-agent\fP，
+该标记会自动设置。
+.PP
+keygrip 之前可以加 \fB!\fP 前缀以禁用某个条目。
+.PP
+下面的例子恰好列出一个密钥。
+请注意，通过活动智能卡读卡器中的 OpenPGP 智能卡
+可用的密钥会隐式地加入该列表，
+即无需在此列出它们。
+.RS 2
+.nf
+       # Key added on: 2011\-07\-20 20:38:46
+       # Fingerprint:  5e:8d:c4:ad:e7:af:6e:27:8a:d6:13:e4:79:ad:0b:81
+       34B62F25E277CF13D3C6BCEBFD3F85D08F0A864B 0 confirm
+.fi
+.RE
+.TP
+.B  private\-keys\-v1.d/
+这是 gpg-agent 存放私钥的目录。
+每个密钥存放在一个文件中，
+文件名由 keygrip 和后缀 \(oq\fIkey\fP\(cq 组成。
+你应当备份该目录下的所有文件，
+并务必把这份备份妥善收存。
+.PP
+请注意，在较大的安装中，
+把预定义的文件放入 \(oq\fI/etc/skel/.gnupg\fP\(cq 目录很有用，
+这样新建的用户一开始就有一份可用的配置。
+对于已存在的用户，
+提供了一个小助手脚本来创建这些文件
+（参见：[addgnupghome]）。
+.SH "信号"
+正在运行的 \fBgpg\-agent\fP 可以通过信号控制，
+即用 \fBkill\fP 命令向进程发送信号。
+下面是支持的信号列表：
+.TP
+.B  SIGHUP
+.ad l
+该信号清除所有缓存的口令；
+若程序是带配置文件启动的，则会重新读取该配置文件。
+只有某些选项被理会：
+\fBquiet\fP、
+\fBverbose\fP、
+\fBdebug\fP、
+\fBdebug\-all\fP、
+\fBdebug\-level\fP、
+\fBdebug\-pinentry\fP、
+\fBno\-grab\fP、
+\fBpinentry\-program\fP、
+\fBpinentry\-invisible\-char\fP、
+\fBdefault\-cache\-ttl\fP、
+\fBmax\-cache\-ttl\fP、
+\fBignore\-cache\-for\-signing\fP、
+\fBs2k\-count\fP、
+\fBno\-allow\-external\-cache\fP、
+\fBallow\-emacs\-pinentry\fP、
+\fBno\-allow\-mark\-trusted\fP、
+\fBdisable\-scdaemon\fP
+和 \fBdisable\-check\-own\-socket\fP。
+\fBscdaemon\-program\fP 也受支持，
+但由于当前实现只调用 scdaemon 一次，
+除非手工终止 scdaemon，否则它没有多大用处。
+.TP
+.B  SIGTERM
+关闭进程，但会等待所有当前请求处理完毕。
+若进程已收到 3 个该信号而请求仍未处理完，
+则强制关闭。
+.TP
+.B  SIGINT
+立即关闭进程。
+.TP
+.B  SIGUSR1
+把内部信息转储到日志文件。
+.TP
+.B  SIGUSR2
+该信号用于内部用途。
+.SH "相关命令"
+\fBgpg\fP(1)、
+\fBgpgsm\fP(1)、
+\fBgpgconf\fP(1)、
+\fBgpg\-connect\-agent\fP(1)、
+\fBscdaemon\fP(1)
+.PP
+本工具的完整文档以 Texinfo 手册的形式维护。
+如果你的站点正确安装了 GnuPG 和 info 程序，
+那么命令
+.RS 2
+.nf
+info gnupg
+.fi
+.RE
+应当让你访问到包含菜单结构和索引的完整手册。
