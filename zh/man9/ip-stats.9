@@ -1,0 +1,203 @@
+.ll 140
+.TH IP\-STATS "9" "16 Mar 2022" "iproute2" "系统管理命令"
+.SH "名称"
+ip-stats \- 管理和显示接口统计信息
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip
+.B stats
+.RI  " { " COMMAND " | "
+.BR help " }"
+.sp
+.ti -8
+.BR "ip stats show"
+.RB "[ " dev
+.IR DEV " ] "
+.RB "[ " group
+.IR GROUP " [ "
+.BI subgroup " SUBGROUP"
+.RB " [ " suite
+.IR " SUITE" " ] ... ] ... ] ..."
+.ti -8
+.BR "ip stats set"
+.BI dev " DEV"
+.BR l3_stats " { "
+.BR on " | " off " }"
+.SH "描述"
+.TP
+.B ip stats set
+用于切换是否在给定的网络设备上
+收集某个硬件统计套件。
+支持以下统计套件：
+.in 21
+.ti 14
+.B l3_stats
+L3 统计反映
+硬件设备上
+与给定软件
+网络设备相对应
+的对象上
+发生的流量。
+.in 0
+.TP
+.B ip stats show
+.ad l
+用于显示给定网络设备上的统计信息，
+或转储所有网络设备的统计信息。
+默认请求全部统计信息。
+可以使用
+.B group
+和
+.B subgroup
+关键字来过滤所请求的统计信息。
+可以指定多个组，
+或为一个组指定多个子组。
+当某个组未给出子组时，
+请求其全部子组。
+识别以下组：
+.in 21
+.ti 14
+.B group link
+\- 链路统计信息。
+即 "ip \-s link show" 显示的
+同一套件。
+.ti 14
+.B group offload
+\- 包含若干面向硬件的统计信息的组。
+该组内的各个子组见下文。
+.ti 14
+.B group xstats
+\- 扩展统计信息。
+子组标识要显示其统计信息的
+网络设备类型。
+.ti 14
+.B group xstats_slave
+\- 给定类型网络设备的从设备的
+扩展统计信息。
+子组标识主网络设备的类型。
+.ti 14
+.B group afstats
+\- 地址族专属的网络设备统计信息组。
+.TQ
+.BR "group offload " "子组："
+.in 21
+.ti 14
+.B subgroup cpu_hit
+\- 
+.B cpu_hit
+统计套件在硬件网络设备上很有用。
+这些设备上的
+.B link
+统计同时反映硬件数据路径和
+软件数据路径的流量。
+而
+.B cpu_hit
+统计则只反映软件数据路径的流量。
+.ti 14
+.B subgroup hw_stats_info
+\- 该套件不包含流量统计，
+而是传达其他统计信息的状态。
+通过该子组，可以了解某个统计
+是否已启用，以及启用时是否有
+设备驱动程序实际配置其设备
+来收集这些统计信息。例如，
+以下情形中
+.B l3_stats
+已启用，但没有驱动程序安装它：
+# ip stats show dev swp1 group offload subgroup hw_stats_info
+.br
+56: swp1: group offload subgroup hw_stats_info
+.br
+    l3_stats on used off
+在网络设备上添加 L3 地址后，
+计数器将被安装：
+# ip addr add dev swp1 192.0.2.1/28
+.br
+# ip stats show dev swp1 group offload subgroup hw_stats_info
+.br
+56: swp1: group offload subgroup hw_stats_info
+.br
+    l3_stats on used on
+.ti 14
+.B subgroup l3_stats
+\- 这些统计反映硬件中与该网络
+设备相对应的对象上发生的 L3 流量。
+注意，该套件默认禁用，
+需要先通过
+.B ip stats set\fR
+启用。
+例如：
+# ip stats show dev swp2.200 group offload subgroup l3_stats
+.br
+112: swp2.200: group offload subgroup l3_stats on used on
+.br
+    RX:  bytes packets errors dropped   mcast
+.br
+          8900      72      2       0       3
+.br
+    TX:  bytes packets errors dropped
+.br
+          7176      58      0       0
+注意，所选组的 l3_stats_info
+也是转储内容的一部分。
+.TQ
+.BR "group xstats " "和" " group xstats_slave " "子组："
+.in 21
+.ti 14
+.B subgroup bridge\fR \- 网桥及其从设备的各种统计信息。
+.ti 21
+.BR "suite stp " "\- STP 统计信息"
+.br
+.BR "suite mcast " "\- IGMP / MLD 统计信息"
+.br
+.BR "suite vlan " "\- 每 VLAN 流量统计信息"
+.br
+.ti 14
+.B subgroup bond \fR[\fB suite 802.3ad \fR]
+\- bond 设备及其从设备上
+LACP 流量的统计信息。
+.TQ
+.BR "group afstats " "子组："
+.in 21
+.ti 14
+.B subgroup mpls
+\- 在网络设备上看到的 MPLS 流量的
+统计信息。例如：
+# ip stats show dev veth01 group afstats subgroup mpls
+.br
+3: veth01: group afstats subgroup mpls
+.br
+    RX: bytes packets errors dropped noroute
+.br
+            0       0      0       0       0
+.br
+    TX: bytes packets errors dropped
+.br
+          216       2      0       0
+.ad b
+.SH "示例"
+.PP
+# ip stats set dev swp1 l3_stats on
+.RS
+在 swp1 上启用 L3 硬件统计信息的收集。
+.RE
+.PP
+# ip stats show group offload
+.RS
+显示所有网络设备上的全部
+卸载统计信息。
+.RE
+.PP
+# ip stats show dev swp1 group link
+.RS
+显示给定网络设备上的链路统计信息。
+.RE
+.SH "相关命令"
+.br
+.BR ip (8),
+.BR ip-link (8),
+.SH "作者"
+手册页由 Petr Machata 编写。
