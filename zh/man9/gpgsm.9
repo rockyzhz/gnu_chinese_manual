@@ -1,0 +1,1133 @@
+.ll 140
+.TH "GPGSM" "9" "2025-02-19" "GnuPG 2.4.8" "加密与密钥工具"
+.ds lq \[lq]
+.ds rq \[rq]
+.SH "名称"
+gpgsm \- CMS 加密与签名工具
+.SH "概要"
+.B  gpgsm
+.RB [ \-\-homedir
+.IR dir ]
+.RB [ \-\-options
+.IR file ]
+.RI [ options ]
+.I command
+.RI [ args ]
+.SH "描述"
+.ad l
+\fBgpgsm\fP 是一个类似于 \fBgpg\fP 的工具，可在 X.509 证书和
+CMS 协议之上提供数字加密与签名服务。它主要用作 S/MIME
+邮件处理的后端程序。\fBgpgsm\fP 包含功能齐全的证书管理
+功能，并符合德国 Sphinx 项目所定义的所有规则。
+.ad b
+.SH "命令"
+.ad l
+命令与选项并不加区分，唯一区别是只允许使用一个命令。
+.ad b
+.SS "与功能无关的通用命令"
+.TP
+.B  \-\-version
+.ad l
+打印程序版本与许可信息。注意，此命令不能缩写。
+.ad b
+.TP
+.B  \-\-help, \-h
+.ad l
+打印一条用法消息，概述最有用的命令行选项。
+注意，此命令不能缩写。
+.ad b
+.TP
+.B  \-\-warranty
+.ad l
+打印担保信息。注意，此命令不能缩写。
+.ad b
+.TP
+.B  \-\-dump\-options
+.ad l
+打印所有可用选项与命令的列表。注意，此命令不能缩写。
+.ad b
+.P
+.SS "用于选择操作类型的命令"
+.TP
+.B  \-\-encrypt
+.ad l
+执行加密。数据加密给哪些密钥，必须使用选项
+\fB\-\-recipient\fP 来设定。
+.ad b
+.TP
+.B  \-\-decrypt
+.ad l
+执行解密；输入的类型会被自动判定。它可以是二进制
+形式，也可以是 PEM 编码形式；不会自动判定是否为
+base-64 编码。
+.ad b
+.TP
+.B  \-\-sign
+.ad l
+创建数字签名。所用的密钥要么是密钥库中找到的第一个
+密钥，要么是用 \fB\-\-local\-user\fP 选项设定的那一个。
+.ad b
+.TP
+.B  \-\-verify
+.ad l
+检查签名文件的有效性。视参数而定，也可以检查
+分离式签名。
+.ad b
+.TP
+.B  \-\-server
+.ad l
+以服务器模式运行，并在 \fBstdin\fP 上等待命令。
+.ad b
+.TP
+.B  \-\-call\-dirmngr \fIcommand\fP [\fIargs\fP]
+.ad l
+表现得象一个 Dirmngr 客户端，发出 \fIcommand\fP 请求，
+并带上可选的 \fIargs\fP 列表。Dirmngr 的输出打印到
+标准输出。请注意，作为参数给出的文件名应当是绝对
+文件名（即以 \fB/\fP 开头），因为它们会被原样传递给
+Dirmngr，而 Dirmngr 的工作目录可能与本客户端的并不
+相同。目前无法通过 stdin 向 Dirmngr 传递数据。
+\fIcommand\fP 中不应含有空格。
+该命令是 dirmngr 某些维护任务所必需的，在这些任务中
+dirmngr 必须能够回调 \fBgpgsm\fP。详情请参见 Dirmngr
+手册。
+.ad b
+.TP
+.B  \-\-call\-protect\-tool \fIarguments\fP
+.ad l
+某些维护操作通过外部程序 \fBgpg\-protect\-tool\fP 完成；
+该程序通常没有安装在 PATH 变量列出的目录中。本命令
+提供了一个访问该工具的简单包装器。\fIarguments\fP 会
+原样传递给该命令；使用 \(oq\-\-help\(cq 可获得受支持
+的操作列表。
+.ad b
+.P
+.SS "如何管理证书与密钥"
+.TP
+.B  \-\-generate\-key
+.TQ
+.B  \-\-gen\-key
+.ad l
+此命令可用于创建证书签名请求（CSR）或自签名证书。
+它通常与 \fB\-\-output\fP 选项一起使用，把创建的 CSR
+或证书保存到文件中。若与 \fB\-\-batch\fP 一起使用，则
+使用参数文件来创建 CSR 或证书，并且可以进一步创建
+非自签名证书。
+.ad b
+.TP
+.B  \-\-list\-keys
+.TQ
+.B  \-k
+.ad l
+列出本地密钥数据库中存储的所有可用证书。注意，
+显示的数据可能被重新格式化以便阅读，非法字符会被
+替换为安全的替代字符。
+.ad b
+.TP
+.B  \-\-list\-secret\-keys
+.TQ
+.B  \-K
+.ad l
+列出所有相应的私钥可用的证书。
+.ad b
+.TP
+.B  \-\-list\-external\-keys \fIpattern\fP
+.ad l
+使用外部服务器列出与 \fIpattern\fP 匹配的证书。这会用到
+\fBdirmngr\fP 服务。
+.ad b
+.TP
+.B  \-\-list\-chain
+.ad l
+与 \fB\-\-list\-keys\fP 相同，但还会打印构成该链的所有
+密钥。
+.ad b
+.TP
+.B  \-\-dump\-cert
+.TQ
+.B  \-\-dump\-keys
+.ad l
+以主要用于调试的格式，列出本地密钥数据库中存储的
+所有可用证书。
+.ad b
+.TP
+.B  \-\-dump\-chain
+.ad l
+与 \fB\-\-dump\-keys\fP 相同，但还会打印构成该链的所有
+密钥。
+.ad b
+.TP
+.B  \-\-dump\-secret\-keys
+.ad l
+以主要用于调试的格式，列出所有相应的私钥可用的证书。
+.ad b
+.TP
+.B  \-\-dump\-external\-keys \fIpattern\fP
+.ad l
+使用外部服务器列出与 \fIpattern\fP 匹配的证书。这会用到
+\fBdirmngr\fP 服务。它使用主要用于调试的格式。
+.ad b
+.TP
+.B  \-\-show\-certs [\fIfiles\fP]
+.ad l
+此命令以证书文件为输入，并以与 \fB\-\-dump\-cert\fP 相同
+的格式打印其相关信息。每个文件可以包含单个二进制
+证书，也可以包含多个 PEM 编码的证书。若未给出任何
+文件，则从 stdin 读取输入。
+请注意，列表格式在将来的发行版本中可能会变化，
+并且选项 \fB\-\-with\-colons\fP 目前不起作用。
+.ad b
+.TP
+.B  \-\-keydb\-clear\-some\-cert\-flags
+.ad l
+这是一个调试辅助命令，用于重置密钥数据库中的某些
+标志，这些标志用于缓存某些证书状态。当有问题的 CRL
+或异常运行的 OCSP 响应者意外吊销了证书时，它尤其
+有用。此命令没有安全问题，因为 \fBgpgsm\fP 始终确保在
+使用证书之前检查其有效性。
+.ad b
+.TP
+.B  \-\-delete\-keys \fIpattern\fP
+.ad l
+删除与 \fIpattern\fP 匹配的密钥。注意，没有直接删除密钥
+私钥部分的命令。若确实需要这样做，应先运行命令
+\fBgpgsm \-\-dump\-secret\-keys KEYID\fP，然后复制
+\*(lqkeygrip\*(rq 行中的十六进制字符串，删除由这些
+十六进制数字加上后缀 \fB.key\fP 组成的文件，该文件位于
+GnuPG 主目录（通常是 \(oq\fI~/.gnupg\fP\(cq）之下
+\(oq\fIprivate\-keys\-v1.d\fP\(cq 目录中。
+.ad b
+.TP
+.B  \-\-export [\fIpattern\fP]
+.ad l
+导出存储在 Keybox 中的所有证书，或导出由可选的
+\fIpattern\fP 指定的证书。这些模式由一份用户 ID 列表
+组成（参见：[how-to-specify-a-user-id]）。与
+\fB\-\-armor\fP 选项一起使用时，每个块之前会加上几行
+提示信息。存在一个限制：由于没有公认的通用方法把
+多于一个证书打包进一个 ASN.1 结构，二进制导出
+（即不使用 \fBarmor\fP）只对导出一个证书有效。因此
+必须指定一个恰好产生一个证书的 \fIpattern\fP。只有当
+所有 \fIpattern\fP 都以指纹或 keygrip 给出时，临时
+证书才会被导出。
+.ad b
+.TP
+.B  \-\-export\-secret\-key\-p12 \fIkey\-id\fP
+.ad l
+使用 PKCS#12 格式导出由 \fIkey\-id\fP 标识的私钥和证书。
+与 \fB\-\-armor\fP 选项一起使用时，输出之前会加上几行
+提示信息。请注意，PKCS#12 格式并不十分安全，传输
+导出的密钥时应使用适当的传输安全机制。
+（参见：[option --p12-charset]。）
+.ad b
+.TP
+.B  \-\-export\-secret\-key\-p8 \fIkey\-id\fP
+.TQ
+.B  \-\-export\-secret\-key\-raw \fIkey\-id\fP
+.ad l
+导出由 \fIkey\-id\fP 标识的证书的私钥，并去除任何加密。
+\fB...\-raw\fP 命令以 PKCS#1 格式导出；
+\fB...\-p8\fP 命令以 PKCS#8 格式导出。与
+\fB\-\-armor\fP 选项一起使用时，输出之前会加上几行
+提示信息。这些命令适用于准备 TLS 服务器所用的密钥。
+.ad b
+.TP
+.B  \-\-import [\fIfiles\fP]
+.ad l
+从 PEM 或二进制编码的文件以及仅含签名的消息中导入
+证书。此命令也可用于从 PKCS#12 文件导入私钥。
+.ad b
+.TP
+.B  \-\-learn\-card
+.ad l
+读取智能卡中私钥的信息，并从中导入证书。此命令会
+用到 \fBgpg\-agent\fP，进而用到 \fBscdaemon\fP。
+.ad b
+.TP
+.B  \-\-change\-passphrase \fIuser_id\fP
+.TQ
+.B  \-\-passwd \fIuser_id\fP
+.ad l
+更改属于指定证书 \fIuser_id\fP 的私钥的口令。请注意，
+目前尚不支持更改智能卡的口令或 PIN。
+.ad b
+.P
+.SH "选项"
+.ad l
+\fBGPGSM\fP 提供了大量选项，用于控制具体的行为，
+并更改默认配置。
+.ad b
+.SS "如何更改配置"
+.ad l
+这些选项用于更改配置，通常在选项文件中给出。
+.ad b
+.TP
+.B  \-\-options \fIfile\fP
+.ad l
+从 \fIfile\fP 而非默认的按用户配置文件读取配置。
+默认配置文件名为 \(oq\fIgpgsm.conf\fP\(cq，预期位于
+用户主目录正下方的 \(oq\fI.gnupg\fP\(cq 目录中。
+.ad b
+.TP
+.B  \-\-homedir \fIdir\fP
+.ad l
+把主目录名设为 \fIdir\fP。若未使用此选项，主目录默认为
+\(oq\fI~/.gnupg\fP\(cq。它只在命令行给出时才被识别。
+它还会覆盖通过环境变量 \(oq\fIGNUPGHOME\fP\(cq 所
+指定的主目录，或（在 Windows 系统上）通过注册表项
+\fIHKCU\[rs]Software\[rs]GNU\[rs]GnuPG:HomeDir\fP
+指定的主目录。
+在 Windows 系统上，可以把 GnuPG 作为便携式应用程序安装。
+在这种情况下只考虑这个命令行选项，忽略所有其他
+设置主目录的方式。
+.ad b
+.TP
+.B  \-v
+.TP
+.B  \-\-verbose
+.ad l
+运行时输出额外信息。可以给 \fBgpgsm\fP 多次指定 verbose
+命令来提高详细程度，例如 \(oq\-vv\(cq。
+.ad b
+.TP
+.B  \-\-keyserver \fIstring\fP
+.ad l
+这是一个已废弃的选项。它过去用于添加一个用于 X.509
+证书和 CRL 查询的 LDAP 服务器。别名
+\fB\-\-ldapserver\fP 从版本 2.2.28 到 2.2.33 以及
+2.3.2 到 2.3.4 存在，但现在完全被忽略。
+LDAP 服务器必须在 \fBdirmngr\fP 的配置中给出。
+.ad b
+.TP
+.B  \-\-policy\-file \fIfilename\fP
+.ad l
+把策略文件的默认名改为 \fIfilename\fP。默认名为
+\(oq\fIpolicies.txt\fP\(cq。
+.ad b
+.TP
+.B  \-\-agent\-program \fIfile\fP
+.ad l
+指定用于私钥操作的代理程序。默认值通过运行命令
+\fBgpgconf\fP 获得。请注意，管道符号（\fB|\fP）是
+回归测试套件的一种 hack，因此不能用在文件名中。
+.ad b
+.TP
+.B  \-\-dirmngr\-program \fIfile\fP
+.ad l
+指定用于 CRL 检查的 dirmngr 程序。默认值为
+\(oq\fI/usr/bin/dirmngr\fP\(cq。
+.ad b
+.TP
+.B  \-\-prefer\-system\-dirmngr
+.ad l
+此选项已废弃并被忽略。
+.ad b
+.TP
+.B  \-\-disable\-dirmngr
+.ad l
+完全禁用 Dirmngr 的使用。
+.ad b
+.TP
+.B  \-\-no\-autostart
+.ad l
+如果 gpg-agent 或 dirmngr 尚未启动，而其服务又是必需的，
+则不要启动它们。此选项主要用在与 gpg-agent 的连接
+被重定向到另一台机器的机器上。如果需要远端机器上的
+dirmngr，可以使用 \fBgpgconf \-\-launch dirmngr\fP 手动
+启动它。
+.ad b
+.TP
+.B  \-\-no\-secmem\-warning
+.ad l
+当所谓的"安全内存"无法使用时，不打印警告。
+.ad b
+.TP
+.B  \-\-log\-file \fIfile\fP
+.ad l
+以服务器模式运行时，把所有日志输出追加到 \fIfile\fP。
+使用 \(oq\fIsocket://\fP\(cq 则记录到套接字。
+.ad b
+.TP
+.B  \-\-log\-time
+.ad l
+即使没有使用日志文件，也为所有日志输出加上时间戳前缀。
+.ad b
+.P
+.SS "与证书相关的选项"
+.TP
+.B   \-\-enable\-policy\-checks
+.TQ
+.B  \-\-disable\-policy\-checks
+.ad l
+默认启用策略检查。这些选项可用于更改这一点。
+.ad b
+.TP
+.B   \-\-enable\-crl\-checks
+.TQ
+.B  \-\-disable\-crl\-checks
+.ad l
+默认启用 CRL 检查，并使用 DirMngr 检查被吊销的证书。
+禁用选项在网络离线时最有用，可以抑制该检查，也可
+避免新证书因包含证书特定的 CRL DP 而引入 web bug。
+禁用选项还会禁用通过证书的 authorityInfoAccess 属性
+进行颁发者证书查询；仍可使用
+\fB\-\-enable\-issuer\-key\-retrieve\fP 来利用该属性。
+.ad b
+.TP
+.B   \-\-enable\-trusted\-cert\-crl\-check
+.TQ
+.B  \-\-disable\-trusted\-cert\-crl\-check
+.ad l
+默认情况下，受信任根证书的 CRL 与其他证书一样被检查。
+这允许 CA 主动吊销自己签发的证书，而不必把所有曾
+签发的证书都放进 CRL。禁用选项可用于关闭这项额外
+检查。由于 Dirmngr 做了缓存，不会带来明显的性能提升。
+请注意，这也会禁用针对受信任根证书的 OCSP 检查。
+禁用该检查的更具体方法，是在 \(oq\fItrustlist.txt\fP\(cq
+的根 CA 行中添加 \*(lqrelax\*(rq 关键字。
+.ad b
+.TP
+.B  \-\-force\-crl\-refresh
+.ad l
+让 dirmngr 为每个请求重新加载 CRL。为获得更好的性能，
+dirmngr 实际上会通过在短时间内（例如 30 分钟）抑制
+加载来优化。此选项用于确保密钥库中保存的证书有可用的
+最新 CRL。推荐的做法是在列出密钥的命令中与
+\fB\-\-with\-validation\fP 选项一起使用它。不应在
+配置文件中使用此选项。
+.ad b
+.TP
+.B  \-\-enable\-issuer\-based\-crl\-check
+.ad l
+即使证书没有任何 CRL 分发点也运行 CRL 检查。这要求
+已在 Dirmngr 中配置了合适的 LDAP 服务器，并且能够使用
+颁发者找到 CRL。此选项恢复 GnuPG 2.2.20 及以前版本的
+行为。此选项通常没什么用。
+.ad b
+.TP
+.B   \-\-enable\-ocsp
+.TQ
+.B  \-\-disable\-ocsp
+.ad l
+默认禁用 OCSP 检查。启用选项可用于通过 Dirmngr 启用
+OCSP 检查。若同时也启用了 CRL 检查，当 OCSP 请求因
+某种原因不成功时，会使用 CRL 作为后备。请注意，你也
+必须在 Dirmngr 的配置中允许 OCSP 请求（选项
+\fB\-\-allow\-ocsp\fP）并正确配置 Dirmngr。否则会
+得到错误代码 \(oqNot supported\(cq。
+.ad b
+.TP
+.B  \-\-auto\-issuer\-key\-retrieve
+.ad l
+在校验证书链时若缺少所需的证书，尝试从外部位置加载
+该证书。这通常意味着使用 Dirmngr 搜索证书。请注意，
+此选项可能带来类似"web bug"的行为。LDAP 服务器的
+管理者可以看到你请求了哪些密钥，因此对方若发给你
+一封用全新密钥签名的消息（你本地密钥库中自然不会有
+该密钥），管理者就能得知你的 IP 地址以及你验证签名的
+时间。请注意，若未禁用 CRL 检查，颁发者证书无论如何都会
+通过 caIssuers authorityInfoAccess 方法获取。
+.ad b
+.TP
+.B  \-\-validation\-model \fIname\fP
+.ad l
+此选项更改默认的验证模型。可能取值只有 "shell"
+（默认值）、强制使用链模型的 "chain"，以及新的简化
+模型 "steed"。若 \(oq\fItrustlist.txt\fP\(cq 中的选项
+或证书的某个属性要求使用链模型，也会使用链模型。
+不过在这种情况下总是先尝试标准模型（shell）。
+.ad b
+.TP
+.B  \-\-ignore\-cert\-extension \fIoid\fP
+.ad l
+把 \fIoid\fP 加入被忽略的证书扩展列表。\fIoid\fP 应为
+点分十进制形式，例如 \fB2.5.29.3\fP。此选项可以使用
+多次。标记为关键且匹配列表中某个 OID 的证书扩展会被
+视为已经处理，因此证书不会因未知的关键扩展而被
+拒绝。谨慎使用此选项，因为扩展通常被标记为关键是
+有原因的。
+.ad b
+.P
+.SS "输入与输出"
+.TP
+.B  \-\-armor
+.TQ
+.B  \-a
+.ad l
+创建 PEM 编码的输出。默认为二进制输出。
+.ad b
+.TP
+.B  \-\-base64
+.ad l
+创建 Base-64 编码的输出；即不带头部行的 PEM。
+.ad b
+.TP
+.B  \-\-assume\-armor
+.ad l
+假定输入数据是 PEM 编码的。默认自动检测编码，但这
+可能失败。
+.ad b
+.TP
+.B  \-\-assume\-base64
+.ad l
+假定输入数据是纯 base-64 编码的。
+.ad b
+.TP
+.B  \-\-assume\-binary
+.ad l
+假定输入数据是二进制编码的。
+.ad b
+.TP
+.B  \-\-input\-size\-hint \fIn\fP
+.ad l
+此选项可用于告诉 GPGSM 输入数据的大小（以字节计）。
+\fIn\fP 必须是正的十进制数。它被
+\fB\-\-status\-fd\fP 行 \*(lqPROGRESS\*(rq 使用，
+以便在其他方式无法获得时提供 \*(lqtotal\*(rq 的值。
+.ad b
+.TP
+.B  \-\-p12\-charset \fIname\fP
+.ad l
+\fBgpgsm\fP 在为 PKCS#12 文件编码口令时使用 UTF-8
+编码。此选项可用于强制口令按指定的编码 \fIname\fP
+编码。当导入密钥所用的应用程序使用不同编码时，这
+很有用，因为那样它就无法导入 \fBgpgsm\fP 生成的文件。
+\fIname\fP 常用取值为 \fBLatin1\fP 和 \fBCP850\fP。
+请注意，\fBgpgsm\fP 本身能自动导入口令以最常用编码
+编码的任意文件。
+.ad b
+.TP
+.B  \-\-default\-key \fIuser_id\fP
+.ad l
+使用 \fIuser_id\fP 作为签名的标准密钥。若未定义其他
+签名密钥，则使用该密钥。请注意，第一个
+\fB\-\-local\-users\fP 选项也会在尚未设置时设置此
+密钥；不过 \fB\-\-default\-key\fP 总是覆盖它。
+.ad b
+.TP
+.B  \-\-local\-user \fIuser_id\fP
+.TP
+.B  \-u \fIuser_id\fP
+.ad l
+设置用于签名的用户。默认为数据库中找到的第一个私钥。
+.ad b
+.TP
+.B  \-\-recipient \fIname\fP
+.TQ
+.B  \-r
+.ad l
+加密给用户 ID \fIname\fP。给出用户 ID 有多种方式
+（参见：[how-to-specify-a-user-id]）。
+.ad b
+.TP
+.B  \-\-output \fIfile\fP
+.TQ
+.B  \-o \fIfile\fP
+.ad l
+把输出写入 \fIfile\fP。默认写入标准输出。
+.ad b
+.TP
+.B  \-\-with\-key\-data
+.ad l
+在使用 \fB\-\-list\-keys\fP 命令时显示额外信息。特别
+会打印一行标记为 \fBgrp\fP 的内容，它给出密钥的 keygrip。
+该字符串例如被用作私钥的文件名。隐含
+\fB\-\-with\-colons\fP。
+.ad b
+.TP
+.B  \-\-with\-validation
+.ad l
+列出密钥时，对每个密钥做完整的校验检查并打印结果。
+这通常是一个慢速操作，因为它需要 CRL 查询以及其他
+操作。
+与 \fB\-\-import\fP 一起使用时，会对待导入的证书进行
+校验，只有通过测试才被导入。请注意，这不影响数据库中
+已经存在的证书。因此此选项适合简单地验证一个证书。
+.ad b
+.TP
+.B  \-\-with\-md5\-fingerprint
+.ad l
+对于标准密钥列表，还打印证书的 MD5 指纹。
+.ad b
+.TP
+.B  \-\-with\-keygrip
+.ad l
+在标准密钥列表中包含 keygrip。请注意，keygrip 在
+\fB\-\-with\-colons\fP 模式下总会列出。
+.ad b
+.TP
+.B  \-\-with\-secret
+.ad l
+在使用 \fB\-\-with\-colons\fP 完成的公钥列表中，包含
+私钥存在与否的信息。
+.ad b
+.TP
+.B  \-\-no\-pretty\-dn
+.ad l
+默认 gpgsm 以更易读的格式（例如按各部分的既定顺序）
+打印可分辨名称（DN），例如颁发者或主体。但这种格式
+不能用作输入字符串。此选项把打印恢复为标准 RFC-2253
+格式，从而无需使用 --dump-cert 或 --with-colons 即可
+得到 \*(lqreal\*(rq 名称。
+.ad b
+.SS "如何改变 CMS 的创建方式"
+.TP
+.B  \-\-include\-certs \fIn\fP
+.ad l
+\fIn\fP 为 -2 时包含除根证书以外的所有证书，-1 包含
+所有证书，0 不包含任何证书，1 只包含签名者的证书，
+其他正值包含从签名者证书开始最多 \fIn\fP 个证书。
+默认值为 -2。
+.ad b
+.TP
+.B  \-\-cipher\-algo \fIoid\fP
+.ad l
+加密时使用 ASN.1 对象标识符为 \fIoid\fP 的加密算法。
+为方便起见，可以使用字符串 \fB3DES\fP、\fBAES\fP 和
+\fBAES256\fP 代替其 OID。默认值为 \fBAES\fP
+（2.16.840.1.101.3.4.1.2）。
+.ad b
+.TP
+.B  \-\-digest\-algo \fBname\fP
+.ad l
+使用 \fBname\fP 作为消息摘要算法。通常该算法由相应的
+签名证书推导得出。此选项强制使用给定的算法，可能
+导致严重的互操作性问题。
+.ad b
+.P
+.SS "通常不该做的事情"
+.TP
+.B  \-\-chuid \fIuid\fP
+.ad l
+把当前用户改为 \fIuid\fP，它可以是数字或名称。可以用
+它以 root 账户为另一个用户运行 gpgsm。若 \fIuid\fP 不是
+当前的 UID，则会设置一个标准 PATH 并取消环境变量
+GNUPGHOME。要覆盖后者，可以使用选项 \fB\-\-homedir\fP。
+此选项仅在命令行使用时才有效。目前它在 Windows 上
+完全无效。
+.ad b
+.TP
+.B  \-\-extra\-digest\-algo \fIname\fP
+.ad l
+有时签名是坏的，它们声明的摘要算法与实际使用的不同。
+\fBgpgsm\fP 使用单遍数据处理模型，因此必须依赖所
+声明的摘要算法来正确地对数据做散列。作为变通办法，
+可以使用此选项告诉 \fBgpgsm\fP 也用算法 \fIname\fP
+对数据做散列；这会稍微减慢处理速度，但可以验证这类
+坏签名。如果 \fBgpgsm\fP 打印类似
+\*(lqdigest algo 8 has not been enabled\*(rq 的错误，
+可以尝试此选项，对 \fIname\fP 使用 \(oqSHA256\(cq。
+.ad b
+.TP
+.B  \-\-compliance \fIstring\fP
+.ad l
+设置合规模式。对 \fIstring\fP 使用 "help" 可显示有效
+取值。
+.ad b
+.TP
+.B  \-\-min\-rsa\-length \fIn\fP
+.ad l
+此选项调整合规模式 "de-vs"，使其对密钥长度的要求更
+严格。例如，值 3000 会把 rsa2048 和 dsa2048 密钥变成
+不符合 VS-NfD 的密钥。
+.ad b
+.TP
+.B  \-\-require\-compliance
+.ad l
+为了检查数据是否按当前合规模式的规则加密，gpgsm 用户
+需要评估状态行。这允许前端以更灵活的方式处理合规
+检查。然而，对于脚本使用，对状态行的评估需要相当多
+的工作；可以改用此选项，以确保在合规规则未被满足时
+gpgsm 进程以失败退出。请注意，此选项目前只在 "de-vs"
+模式下有效。
+.ad b
+.TP
+.B  \-\-assert\-signer \fIfpr_or_file\fP
+.ad l
+此选项检查文件上是否至少有一个用指定密钥做出的有效
+签名。密钥可以用指纹指定，也可以用列出指纹的文件
+指定。指纹必须以紧凑格式给出或列出（中间没有冒号或
+空格）。目前只允许 SHA-1 指纹。此选项可以给出多次，
+每个指纹都会与签名密钥以及相应的主密钥比对。若
+\fIfpr_or_file\fP 指定的是文件，则空行和以井号开头的
+所有行都会被忽略。使用此选项时，只有当遇到有效且
+密钥匹配本选项给出的某个指纹的签名时，gpgsm 才保证
+返回退出码 0。
+.ad b
+.TP
+.B  \-\-always\-trust
+.ad l
+强制加密给指定的证书，不做任何证书链校验。唯一的要求
+是该证书可用于加密。请注意，若使用
+\fB\-\-require\-compliance\fP，此选项无效。
+.ad b
+.TP
+.B  \-\-ignore\-cert\-with\-oid \fIoid\fP
+.ad l
+把 \fIoid\fP 加入读取智能卡证书时检查的 OID 列表。
+\fIoid\fP 应为点分十进制形式，例如 \fB2.5.29.3\fP。
+此选项可以使用多次。目前，在 \fB\-\-learn\-card\fP
+操作期间，扩展密钥用法匹配这些 OID 之一的证书会被忽略
+而不被导入。此选项有助于让本地密钥数据库不保存智能卡
+上不需要的证书。
+.ad b
+.TP
+.B  \-\-faked\-system\-time \fIepoch\fP
+.ad l
+此选项只对测试有用；它把系统时间设置到 \fIepoch\fP，该
+值是自 1970 年以来经过的秒数。或者 \fIepoch\fP 也可以
+给出完整的 ISO 时间字符串（例如 "20070924T154812"）。
+.ad b
+.TP
+.B  \-\-with\-ephemeral\-keys
+.ad l
+在密钥列表的输出中包含标记为临时的密钥。请注意，若
+列出时给出的密钥说明是指纹或 keygrip，它们无论如何都会
+被包含。
+.ad b
+.TP
+.B  \-\-compatibility\-flags \fIflags\fP
+.ad l
+设置兼容性标志，以绕过不合规证书或数据带来的问题。
+\fIflags\fP 以逗号分隔的标志名列表给出，各标志之间
+按位或。特殊标志 "none" 会清空该列表，允许从一个空
+列表重新开始。使用单词 "help" 可获得可用标志的列表。
+.ad b
+.TP
+.B  \-\-debug\-level \fIlevel\fP
+.ad l
+选择用于排查问题的调试级别。\fIlevel\fP 可以是数值，
+也可以是关键字：
+.ad b
+.RS
+.TP
+.B  none
+.ad l
+完全不调试。可以用小于 1 的值代替该关键字。
+.ad b
+.TP
+.B  basic
+.ad l
+一些基本的调试消息。可以用 1 到 2 之间的值代替该
+关键字。
+.ad b
+.TP
+.B  advanced
+.ad l
+更详细的调试消息。可以用 3 到 5 之间的值代替该关键字。
+.ad b
+.TP
+.B  expert
+.ad l
+更为详尽的消息。可以用 6 到 8 之间的值代替该关键字。
+.ad b
+.TP
+.B  guru
+.ad l
+所有能得到的调试消息。可以用大于 8 的值代替该关键字。
+只有使用该关键字时才会启用散列跟踪文件的创建。
+.ad b
+.RE
+.ad l
+这些消息如何映射到实际的调试标志未作规定，并且可能随本
+程序的新版本而变化。不过它们是经过精心挑选的，以尽可能
+有助于调试。
+.ad b
+.TP
+.B  \-\-debug \fIflags\fP
+.ad l
+设置调试标志。所有标志按位或，\fIflags\fP 可用 C 语言
+语法给出（例如 0x0042），也可用逗号分隔的标志名列表
+给出。使用单个单词 "help" 可获得所有受支持标志的列表。
+此选项只对调试有用，其行为可能随时改变而不另行通知。
+请注意，用此选项设置的所有标志都可能被
+\fB\-\-debug\-level\fP 覆盖。
+.ad b
+.TP
+.B  \-\-debug\-all
+.ad l
+与 \fB\-\-debug=0xffffffff\fP 相同。
+.ad b
+.TP
+.B  \-\-debug\-allow\-core\-dump
+.ad l
+通常 \fBgpgsm\fP 通过编写良好的代码并出于安全原因禁用
+核心转储来避免产生核心转储。然而，缺陷是相当顽固的
+猛兽，为了消灭它们，有时保留一份核心转储会很有用。
+除非在解析选项之前就发生了 Bad Thing，否则此选项会
+启用核心转储。
+.ad b
+.TP
+.B  \-\-debug\-no\-chain\-validation
+.ad l
+这实际上不是一个调试选项，只是只在此类场合有用。
+它让 \fBgpgsm\fP 绕过所有证书链校验检查。
+.ad b
+.TP
+.B  \-\-debug\-ignore\-expiration
+.ad l
+这实际上不是一个调试选项，只是只在此类场合有用。
+它让 \fBgpgsm\fP 忽略所有 notAfter 日期，回归测试会
+用到这一点。
+.ad b
+.TP
+.B  \-\-passphrase\-fd \fBn\fP
+.ad l
+从文件描述符 \fIn\fP 读取口令。只会从文件描述符
+\fIn\fP 读取第一行。若对 \fIn\fP 使用 0，口令将从
+STDIN 读取。只有在只提供一个口令时才能这样使用。
+请注意，只有同时给出了选项 \fB\-\-batch\fP 时才会使用
+该口令。
+.ad b
+.TP
+.B  \-\-pinentry\-mode \fBmode\fP
+.ad l
+把 pinentry 模式设为 \fBmode\fP。\fBmode\fP 的允许取值为：
+.ad b
+.RS
+.TP
+.B  default
+.ad l
+使用代理的默认值，即 \fBask\fP。
+.ad b
+.TP
+.B  ask
+.ad l
+强制使用 Pinentry。
+.ad b
+.TP
+.B  cancel
+.ad l
+模拟按 Pinentry 的取消按钮。
+.ad b
+.TP
+.B  error
+.ad l
+返回 Pinentry 错误（\*(lqNo Pinentry\*(rq）。
+.ad b
+.TP
+.B  loopback
+.ad l
+把 Pinentry 查询重定向给调用者。请注意，与 Pinentry 不同，
+用户输错密码时不会再被再次提示。
+.ad b
+.RE
+.TP
+.B  \-\-request\-origin \fIorigin\fP
+.ad l
+告诉 gpgsm 假定该操作最终源自 \fIorigin\fP。根据来源
+不同会施加某些限制，Pinentry 也可能包含关于来源的
+额外说明。\fIorigin\fP 支持的取值为：\fBlocal\fP（默认值）、
+表示远端来源的 \fBremote\fP，以及表示由网页浏览器发起
+操作的 \fBbrowser\fP。
+.ad b
+.TP
+.B  \-\-no\-common\-certs\-import
+.ad l
+在创建密钥库时抑制公共证书的导入。
+.ad b
+.P
+.ad l
+所有长选项也可以在配置文件中给出，只需去掉前面的
+两个短横线。
+.ad b
+.SH "如何指定用户 ID"
+.ad l
+给 GnuPG 指定用户 ID 有不同的方式。有些只对 \fBgpg\fP
+有效，有些只对 \fBgpgsm\fP 有效。下面是指定密钥的完整
+列表：
+.ad b
+.TP
+.B  按密钥 ID。
+.ad l
+这种格式根据字符串的长度及其内容或 \fB0x\fP 前缀推断。
+X.509 证书的密钥 ID 是其 SHA-1 指纹的低 64 位。使用
+密钥 ID 只是一个捷径，所有自动化处理都应使用指纹。
+使用 \fBgpg\fP 时可以附加感叹号（!），强制使用指定的
+主密钥或次要密钥，而不去推算该使用哪个主密钥或次要
+密钥。
+示例的最后四行给出了 OpenPGP 协议内部使用的长格式
+密钥 ID。可以使用选项 \fB\-\-with\-colons\fP 查看长
+密钥 ID。
+.ad b
+.RS 2
+.nf
+234567C4
+0F34E556E
+01347A56A
+0xAB123456
+
+234AABBCC34567C4
+0F323456784E56EAB
+01AB3FED1347A5612
+0x234AABBCC34567C4
+.fi
+.RE
+.TP
+.B  按指纹。
+.ad l
+这种格式根据字符串的长度及其内容或 \fB0x\fP 前缀推断。
+请注意，\fBgpgsm\fP 只提供 20 字节版本的指纹（即证书的
+SHA-1 散列）。
+使用 \fBgpg\fP 时可以附加感叹号（!），强制使用指定的
+主密钥或次要密钥，而不去推算该使用哪个主密钥或次要
+密钥。
+指定密钥 ID 最好的办法是使用指纹。这样在出现重复密钥
+ID 时可以避免任何歧义。
+.ad b
+.RS 2
+.nf
+1234343434343434C434343434343434
+123434343434343C3434343434343734349A3434
+0E12343434343434343434EAB3484343434343434
+0xE12343434343434343434EAB3484343434343434
+.fi
+.RE
+.ad l
+\fBgpgsm\fP 还接受每对十六进制数字之间的冒号，因为
+这是呈现 X.509 指纹的事实标准。\fBgpg\fP 也允许使用
+密钥列表命令所打印的、以空格分隔的 SHA-1 指纹。
+.ad b
+.TP
+.B  按 OpenPGP 用户 ID 精确匹配。
+.ad l
+以等号开头表示。对 X.509 证书没有意义。
+.ad b
+.RS 2
+.nf
+=Heinrich Heine <heinrichh@uni\-duesseldorf.de>
+.fi
+.RE
+.TP
+.B  按电子邮件地址精确匹配。
+.ad l
+用通常的左右尖括号把电子邮件地址括起来表示。
+.ad b
+.RS 2
+.nf
+<heinrichh@uni\-duesseldorf.de>
+.fi
+.RE
+.TP
+.B  按电子邮件地址部分匹配。
+.ad l
+在搜索串前加上 \fB@\fP 表示。这使用子串搜索，但
+只考虑邮件地址（即尖括号内的部分）。
+.ad b
+.RS 2
+.nf
+@heinrichh
+.fi
+.RE
+.TP
+.B  按主体的 DN 精确匹配。
+.ad l
+以斜杠开头，紧跟 RFC-2253 编码的主体 DN 表示。请注意，
+不能使用 \fBgpgsm \-\-list\-keys\fP 打印的字符串，
+因为它为了便于阅读被重排和修改过；请使用
+\fB\-\-with\-colons\fP 打印原始的（但仍是标准转义的）
+RFC-2253 字符串。
+.ad b
+.RS 2
+.nf
+/CN=Heinrich Heine,O=Poets,L=Paris,C=FR
+.fi
+.RE
+.TP
+.B  按颁发者的 DN 精确匹配。
+.ad l
+以井号开头，紧跟一个斜杠，然后紧跟 RFC-2253 编码的
+颁发者 DN 表示。这应当返回颁发者的根证书。参见上面的
+说明。
+.ad b
+.RS 2
+.nf
+#/CN=Root Cert,O=Poets,L=Paris,C=FR
+.fi
+.RE
+.TP
+.B  按序列号和颁发者 DN 精确匹配。
+.ad l
+以井号开头，后跟十六进制表示的序列号，再跟一个斜杠，
+然后是 RFC-2253 编码的颁发者 DN。参见上面的说明。
+.ad b
+.RS 2
+.nf
+#4F03/CN=Root Cert,O=Poets,L=Paris,C=FR
+.fi
+.RE
+.TP
+.B  按 keygrip。
+.ad l
+以一个 & 号后跟 40 位十六进制的 keygrip 表示。使用命令
+\fB\-\-dump\-cert\fP 时 \fBgpgsm\fP 会打印 keygrip。
+.ad b
+.RS 2
+.nf
+&D75F22C3F86E355877348498CDC92BD21010A480
+.fi
+.RE
+.TP
+.B  按子串匹配。
+.ad l
+这是默认模式，但应用程序可能希望通过在前面加上星号
+来明确指出这一点。匹配不区分大小写。
+.ad b
+.RS 2
+.nf
+Heine
+*Heine
+.fi
+.RE
+.TP
+.B  . 和 + 前缀
+.ad l
+这些前缀保留用于查找锚定在末尾的邮件以及单词搜索
+模式。它们尚未实现，使用它们的结果未定义。
+请注意，我们重复使用了旧版 GnuPG 中用于表示所谓
+local-id 的井号标识符。它已不再使用，与 X.509 相关内容
+一起使用不应产生冲突。
+使用 DNs 的 RFC-2253 格式有一个缺点：无法把它们映射回
+原始编码，不过我们不需要这样做，因为我们的密钥数据库
+把这种编码作为元数据存储。
+.ad b
+.SH "示例"
+.RS 2
+.nf
+$ gpgsm \-er goo@bar.net <plaintext >ciphertext
+.fi
+.RE
+.SH "文件"
+.ad l
+有若干配置文件用于控制 \fBgpgsm\fP 运行的某些方面。
+除非另有说明，它们应位于当前主目录中
+（参见：[option --homedir]）。
+.ad b
+.TP
+.B  gpgsm.conf
+.ad l
+这是 \fBgpgsm\fP 在启动时读取的标准配置文件。它可以
+包含任何有效的长选项；前面的两个短横线不得写入，
+选项也不得缩写。这个默认名称可以在命令行上更改
+（参见：[gpgsm-option --options]）。你应该备份此文件。
+.ad b
+.TP
+.B  common.conf
+.ad l
+这是 \fBgpgsm\fP 在启动时读取的可选配置文件。它可以包含
+与 GnuPG 所有组件有关的选项。它当前的主要用途是
+"use-keyboxd" 选项。
+.ad b
+.TP
+.B  policies.txt
+.ad l
+这是允许的 CA 策略列表。该文件应逐行列出策略的对象
+标识符。空行和以井号开头的行会被忽略。文件中缺失的
+策略以及在证书中未标记为关键的策略只会打印一条警告；
+标记为关键而未列入该文件的证书将导致签名验证失败。
+你应该备份此文件。
+例如，若只允许策略 2.289.9.9，文件应如下所示：
+.ad b
+.RS
+.RS 2
+.nf
+# Allowed policies
+2.289.9.9
+.fi
+.RE
+.RE
+.TP
+.B  qualified.txt
+.ad l
+这是把根证书标记为可用于合格证书的传统方法。合格
+证书能够像手写签名一样创建具有法律约束力的签名。
+标记这类根证书的现代方法是在系统 trustlist.txt 中
+使用 "qual" 标志；详情参见 gpg-agent 手册页。
+此文件中的注释以井号开头，空行会被忽略。行的长度
+有限制，但这不构成严重限制，因为条目的格式是固定的
+并由 \fBgpgsm\fP 检查：非注释行以可选的空白开始，
+随后恰好是 40 个十六进制字符、空白和一个两字母的
+小写国家代码。以空白分隔的附加数据目前被忽略，
+但将来可能会用于其他目的。
+请注意，即使证书列在此文件中，也不意味着该证书被
+信任；一般而言，列在此文件中的证书还需要同时列在
+\(oq\fItrustlist.txt\fP\(cq 中。这是一个全局文件，
+安装在 sysconf 目录中（例如 \(oq\fI/etc/gnupg/qualified.txt\fP\(cq）。
+每当 \fBgpgsm\fP 使用某个证书进行签名或验证时，都会
+查阅此文件，以检查所讨论的证书最终是否由这些 CA 之一
+签发。如果是，用户会得知所验证的签名代表具有法律
+约束力的（\*(lqqualified\*(rq）签名。使用这类证书创建
+签名时，会额外提示用户确认确实要创建这样的具有法律
+约束力的签名。
+由于本软件尚未获准用于此类证书，会显示相应的提示
+以说明这一事实。
+.ad b
+.TP
+.B  help.txt
+.ad l
+这是一个纯文本文件，包含一些供 \fBpinentry\fP 使用的
+帮助条目，以及供 \fBgpg\fP 和 \fBgpgsm\fP 使用的大量
+帮助项。标准文件含英文帮助文本；要安装本地化版本，
+请使用形如 \(oq\fIhelp.LL.txt\fP\(cq 的文件名，其中 LL 表示
+语言环境。GnuPG 在数据目录中自带一组预定义的帮助文件
+（例如 \(oq\fI/usr/share/gnupg/gnupg/help.de.txt\fP\(cq），
+并允许用存放在系统配置目录中的帮助文件覆盖任何帮助项
+（例如 \(oq\fI/etc/gnupg/help.de.txt\fP\(cq）。关于帮助文件
+语法的参考，请参见已安装的 \(oq\fIhelp.txt\fP\(cq 文件。
+.ad b
+.TP
+.B  com\-certs.pem
+.ad l
+这个文件汇集了用于填充新建 \(oq\fIpubring.kbx\fP\(cq 的公共
+证书。管理员可以用自定义文件替换它。其格式是 PEM
+编码的 X.509 证书的拼接。该全局文件安装在数据目录中
+（例如 \(oq\fI/usr/share/gnupg/com\-certs.pem\fP\(cq）。
+.ad b
+.P
+.RE
+.ad l
+请注意，在较大的安装中，把预定义文件放入
+\(oq\fI/etc/skel/.gnupg/\fP\(cq 目录是有用的，这样新建的用户
+一开始就有可用的配置。对于已存在的用户，提供了一个
+小型辅助脚本用于创建这些文件（参见：[addgnupghome]）。
+出于内部用途，\fBgpgsm\fP 会创建并维护若干其他文件；
+它们都位于当前主目录中（参见：[option --homedir]）。
+只有 \fBgpgsm\fP 可以修改这些文件。
+.ad b
+.TP
+.B  pubring.kbx
+.ad l
+这是一个数据库文件，存储证书及其元信息。为调试目的可
+使用工具 \fBkbxutil\fP 显示该文件的内部结构。你应该备份
+此文件。
+.ad b
+.TP
+.B  random_seed
+.ad l
+该文件的内容用于在多次调用之间维护随机数生成器的内部
+状态。本软件的其他程序也使用同一个文件。
+.ad b
+.TP
+.B  S.gpg\-agent
+.ad l
+若该文件存在，\fBgpgsm\fP 会先尝试连接这个套接字以访问
+\fBgpg\-agent\fP，然后再启动新的 \fBgpg\-agent\fP 实例。
+在 Windows 下，这个套接字（实际上是一个描述常规 TCP
+监听端口的普通文件）是连接 \fBgpg\-agent\fP 的标准方式。
+.ad b
+.P
+.SH "参见"
+\fBgpg\fP(1)，
+\fBgpg\-agent\fP(1)
+.ad l
+本工具的完整文档以 Texinfo 手册形式维护。如果你的站点
+上正确安装了 GnuPG 和 info 程序，命令
+.ad b
+.RS 2
+.nf
+info gnupg
+.fi
+.RE
+.ad l
+应能让你访问包含菜单结构和索引的完整手册。
+.ad b
