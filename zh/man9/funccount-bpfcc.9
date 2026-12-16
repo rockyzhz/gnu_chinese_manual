@@ -1,0 +1,122 @@
+.ll 140
+.TH funccount 9 "2015-08-18" "USER COMMANDS" "用户命令"
+.SH "名称"
+funccount \- 统计匹配指定模式的函数、跟踪点和 USDT 探针调用次数\&.
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B funccount [\-h] [\-p PID] [\-i INTERVAL] [\-d DURATION] [\-T] [\-r] [\-c CPU] [\-D] pattern
+.SH "描述"
+该工具提供了一种快速确定
+哪些函数正在被调用
+以及以何种速率被调用的方法\&.
+它使用内核内的 eBPF map 来统计函数调用次数\&.
+
+警告：这会对（可能数量众多的）函数使用动态跟踪，
+这一做法在某些内核版本上曾出现问题
+（有内核 panic 或冻结的风险）\&.
+使用前请先测试，并清楚自己在做什么\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+pattern
+搜索模式。支持 "*" 通配符\&.
+参见"示例"一节\&.
+你也可以使用 \-r 来使用正则表达式\&.
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+只跟踪该进程 ID\&.
+.TP
+\-i INTERVAL
+每 INTERVAL 秒打印一次输出\&.
+.TP
+\-d DURATION
+跟踪的总时长，以秒计\&.
+.TP
+\-T
+在输出中包含时间戳\&.
+.TP
+\-r
+搜索模式使用正则表达式\&.
+.TP
+\-D
+在启动前打印 BPF 程序（用于调试）\&.
+.TP
+\-c CPU
+只在该 CPU 上跟踪\&.
+.SH "示例"
+.TP
+统计以 "vfs_" 开头的内核函数，直到按下 Ctrl-C：
+#
+.B funccount 'vfs_*'
+.TP
+统计以 "tcp_send" 开头的内核函数，直到按下 Ctrl-C：
+#
+.B funccount 'tcp_send*'
+.TP
+每秒打印一次以 "vfs_" 开头的内核函数：
+#
+.B funccount \-i 1 'vfs_*'
+.TP
+只打印以 "vfs_" 开头的内核函数，持续十秒：
+#
+.B funccount \-d 10 'vfs_*'
+.TP
+使用正则表达式匹配以 "vfs_" 开头的内核函数：
+#
+.B funccount \-r '^vfs_.*'
+.TP
+只统计进程 ID 181 的 vfs 调用：
+#
+.B funccount \-p 181 'vfs_*'
+.TP
+统计对 sched_fork 跟踪点的调用，即表明发生了一次 fork()：
+#
+.B funccount t:sched:sched_fork
+.TP
+统计 Node 进程中所有 GC USDT 探针：
+#
+.B funccount -p 185 u:node:gc*
+.TP
+统计 libc 中所有 malloc() 调用：
+#
+.B funccount c:malloc
+.TP
+只在 CPU 1 上统计以 "vfs_" 开头的内核函数：
+#
+.B funccount \-c 1 'vfs_*'
+.SH "字段"
+.TP
+FUNC
+函数名\&.
+.TP
+COUNT
+跟踪期间的调用次数\&.
+.SH "开销"
+该工具跟踪函数并维护内核内的计数，
+这些计数会被异步复制到用户空间\&.
+即便调用速率非常高（>1M/秒），
+这也是一种相对高效的跟踪此类事件的方式，
+因此对于正常的工作负载，开销预计很小\&.
+使用前请先在测试环境中测量\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Brendan Gregg, Sasha Goldshtein
+.SH "相关命令"
+stackcount(8)
+funclatency(8)
+vfscount(8)
