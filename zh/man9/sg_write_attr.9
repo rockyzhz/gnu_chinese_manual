@@ -1,0 +1,258 @@
+.ll 140
+.TH SG_WRITE_ATTR "9" "January 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_write_attr \- 发送 SCSI WRITE ATTRIBUTE 命令
+.SH "概述"
+.B sg_write_attr
+[\fI\-\-enumerate\fR] [\fI\-\-element=EA\fR]
+[\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-in=FN\fR]
+[\fI\-\-lvn=LVN\fR] [\fI\-\-pn=PN\fR] [\fI\-\-raw\fR]
+[\fI\-\-wtc\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+\fIDEVICE\fR [\fIattribute=value\fR [\fIattribute:value\fR...]]
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI WRITE ATTRIBUTE 命令，
+并附上在命令行参数中指定或从输入文件读取的
+属性\-值对。该命令在 SPC\-3 修订版 1 中引入，
+因此适用于所有 SCSI 设备。实际应用中它主要用于
+磁带系统。本工具基于 SPC\-5 标准草案修订版 17
+（spc5r17.pdf）。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-e\fR, \fB\-\-enumerate\fR
+枚举所有已知属性。属性包括标识符、长度、格式
+以及 T10 定义的名称，还有一个可代替标识符使用的
+补充缩写。某些属性还可能包含一组预定义值。
+如果给出了 \fIDEVICE\fR 或 \fIattribute=value\fR
+对，则会被忽略。
+.TP
+\fB\-E\fR, \fB\-\-element\fR=\fIEA\fR
+其中 \fIEA\fR 是元素地址，填入 WRITE ATTRIBUTE
+cdb 中。该字段只出现在 SMC\-2 和 SMC\-3 草案中，
+用于通常与磁带库关联的介质更换器。
+默认该字段设为零。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+与输入文件（\fB\-i\fR, \fB\-\-in\fR=\fIFN\fR）
+一起使用，表示输入内容为十六进制格式，
+且（每行）没有前导地址，类似于
+\fBsg_read_attr \-HHH\fR 的输出。
+.TP
+\fB\-i\fR, \fB\-\-in\fR=\fIFN\fR
+\fIFN\fR 被视为文件名（或 '\-' 表示标准输入），
+其中包含每行一对的属性\-值对、ASCII 十六进制
+或表示 WRITE ATTRIBUTE 命令有效载荷的二进制数据。
+给出此选项时，\fIattribute=value\fR 对
+（如果也给出了）会被忽略。
+.br
+默认情况下，\fIFN\fR 被认为包含属性\-值对列表，
+每行一对。空行和以 "#" 开头的行会被忽略。
+如果给出了 \fI\-\-hex\fR，\fIFN\fR 被认为包含
+以空格、制表符或逗号分隔的字节形式的
+ASCII 十六进制数据。从 "#"（含）到行尾的所有字符
+都会被忽略。如果给出了 \fI\-\-raw\fR 选项，
+\fIFN\fR 被认为包含二进制数据。当同时给出
+\fI\-\-hex\fR 和 \fI\-\-raw\fR 选项时，
+后者优先。
+.TP
+\fB\-l\fR, \fB\-\-lvn\fR=\fILVN\fR
+其中 \fILVN\fR 填入 cdb 的「逻辑卷号」字段。
+默认值为零；如果设备只有一个卷，
+其逻辑卷号必须为零。
+.TP
+\fB\-p\fR, \fB\-\-pn\fR=\fIPN\fR
+其中 \fIPN\fR 填入 cdb 的「分区号」字段。
+如果 \fIDEVICE\fR 只有一个分区，
+其分区号必须为零。\fIPN\fR 的默认值为零。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+与输入文件（\fB\-i\fR, \fB\-\-in\fR=\fIFN\fR）
+一起使用，表示输入格式为二进制，
+类似于 \fBsg_read_attr \-\-raw\fR 的输出。
+.TP
+\fB\-c\fR, \fB\-\-wtc\fR
+设置 WRITE ATTRIBUTE cdb 中的 WRITE THROUGH CACHE 位。
+这指示设备服务器只有在属性已与介质辅助内存
+同步后才返回成功状态。默认不设置 WTC 位。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SS "属性-值对格式"
+属性\-值对由属性标识符和属性值组成，
+以等号 \fB'='\fR 或冒号 \fB':'\fR 分隔。
+属性标识符可以用十进制、八进制（以 '0' 为前缀）
+或十六进制（以 '0x' 为前缀）数字表示，
+如果属性提供了缩写，也可以用缩写表示。
+分隔符决定值的表示方式：等号表示字符串或数值格式
+的值，或缩写；冒号表示由以空格或逗号分隔的
+十六进制字节组成的十六进制序列。
+.br
+字符串值可用于 ASCII 或文本格式的属性，
+而数字和缩写适用于二进制属性。
+可用的缩写可以用 \fB\-\-enumerate\fR 选项列出。
+缩写不区分大小写。
+.br
+.ad l
+对于定长二进制属性，值长度必须与属性长度完全一致。
+数值表示的二进制属性值上限受给定平台上
+unsigned long long 类型的大小限制（通常为 8 字节），
+而十六进制序列可以是任意长度。
+.ad b
+.br
+ASCII 格式属性的值左对齐，并用空格填充到属性长度。
+.br
+空值（分隔符后无内容）用于删除设备服务器中的
+指定属性。
+.br
+命令行参数中包含空格的属性\-值对
+应加引号或转义。
+.SH "注释"
+似乎只有磁带系统实现了 SCSI WRITE ATTRIBUTE 命令。
+其定义绝大部分在 SPC 标准中，因此其他设备类型
+也可以使用它。
+.br
+SCSI WRITE ATTRIBUTE 命令有效载荷中
+属性列表的总缓冲区长度为 1 MiB（1024 KiB）。
+.SH "示例"
+用缩写和字符串值设置磁带条码 ASCII 属性：
+.PP
+\fB# sg_write_attr /dev/sg1 BarCode=BARCODE01\fR
+.PP
+用十六进制标识符和字符串值设置磁带条码 ASCII 属性：
+.PP
+\fB# sg_write_attr /dev/sg1 0x806=BARCODE01\fR
+.PP
+在加引号的命令行参数中设置包含空格的字符串值的
+用户标签文本属性：
+.PP
+\fB# sg_write_attr /dev/sg1 "UserLabel=User label 1"\fR
+.PP
+用十六进制序列值设置用户标签文本属性：
+.PP
+\fB# sg_write_attr /dev/sg1 UserLabel:42,41,52,43,4F,44,45,30,32\fR
+.br
+或
+.br
+\fB# sg_write_attr /dev/sg1 "0x803:42 41 52 43 4F 44 45 30 32"\fR
+.PP
+用缩写或数字指定的值设置区域设置标识符属性：
+.PP
+\fB# sg_write_attr /dev/sg1 LocaleId=ascii\fR
+.br
+\fB# sg_write_attr /dev/sg1 LocaleId=utf-8\fR
+.br
+\fB# sg_write_attr /dev/sg1 LocaleId=0x80\fR
+.br
+\fB# sg_write_attr /dev/sg1 LocaleId:81\fR
+.br
+\fB# sg_write_attr /dev/sg1 0x805=iso-8859-9\fR
+.PP
+设置在命令行参数中指定的多个属性：
+.PP
+\fB# sg_write_attr /dev/sg1 BarCode=BARCODE01 "UserLabel=My User Label" LocaleId=iso-8859-1\fR
+.PP
+用数值或十六进制序列格式的值设置变长二进制属性：
+.PP
+\fB# sg_write_attr /dev/sg1 VCI=1\fR
+.br
+\fB# sg_write_attr /dev/sg1 VCI=65535\fR
+.br
+\fB# sg_write_attr /dev/sg1 VCI=0x012345\fR
+.br
+\fB# sg_write_attr /dev/sg1 VCI=0x0123456789abcdef\fR
+.br
+.ad l
+\fB# sg_write_attr /dev/sg1 VCI:01,23,45,67,89,ab,cd,ef,20,21,22,23,24,\:25,26,27,28,29,2a,2b,2c,2d,2e,2f\fR
+.ad b
+.PP
+用十六进制序列格式的值设置定长二进制属性：
+.PP
+\fB# sg_write_attr /dev/sg1 "MediumGUID:63 38 66 36 62 39 32 32 2d 37 38 38 39 2d 31 31 65 64 2d 38 65 35 31 2d 66 37 36 65 62 32 63 39 38 38 64 31"\fR
+.PP
+用空值删除属性：
+.PP
+\fB# sg_write_attr /dev/sg1 BarCode=\fR
+.br
+或
+.br
+\fB# sg_write_attr /dev/sg1 BarCode:\fR
+.PP
+删除多个属性：
+.PP
+\fB# sg_write_attr /dev/sg1 UserLabel= BarCode= 0x805=\fR
+.PP
+设置在文本输入文件中指定的属性：
+.PP
+\fB# sg_write_attr \-\-in=attrs.txt /dev/sg1\fR
+.br
+"attrs.txt" 文件的内容：
+.br
+\fIAppVersion=1.02.15
+.br
+UserLabel=User Label 1
+.br
+LastWritten=251120221637
+.br
+Barcode=BARCODE02
+.br
+OwningHost=backup_server
+.br
+MediaPoolName=First Media Pool
+.br
+PartUserLabel=PART01
+.br
+LUatPart=1
+.br
+AppFmtVersion=MTF0125
+.br
+VCI=0x0123456789abcdef
+.br
+MediumGUID:62 64 61 36 62 30 35 34 2d 37 38 38 39 2d 31 31 65 64 2d 39 65 64 30 2d 62 37 31 30 63 32 62 63 30 34 30 39\fR
+.PP
+设置在十六进制格式输入文件中指定的属性列表：
+.PP
+\fB# sg_write_attr \-\-in=attrs_hex.txt \-\-hex /dev/sg1\fR
+.br
+"attrs_hex.txt" 文件的内容：
+.br
+\fI00 00 00 25 08 06 01 00  20 42 41 52 43 4f 44 45
+.br
+2d 30 32 20 20 20 20 20  20 20 20 20 20 20 20 20
+.br
+20 20 20 20 20 20 20 20  20\fR
+.PP
+设置在原始二进制输入文件中指定的属性列表：
+.PP
+\fB# sg_write_attr \-\-in=attrs_raw.bin \-\-raw /dev/sg1\fR
+.br
+"attrs_raw.bin" 文件的内容：
+.br
+\fI$ od -A x -t x1z -v attrs_raw.bin
+.br
+000000 00 00 00 25 08 06 01 00 20 42 41 52 43 4f 44 45  >...%.... BARCODE<
+.br
+000010 2d 30 32 20 20 20 20 20 20 20 20 20 20 20 20 20  >-02             <
+.br
+000020 20 20 20 20 20 20 20 20 20                       >         <
+.br
+000029\fR
+.SH "退出状态"
+sg_write_attr 成功时退出状态为 0。
+否则参见 sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 和 Boris Fox 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2016\-2020 Douglas Gilbert, 2022\-2023 Boris Fox
+.br
+This software is distributed under a FreeBSD license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_read_attrs(sg3_utils)
