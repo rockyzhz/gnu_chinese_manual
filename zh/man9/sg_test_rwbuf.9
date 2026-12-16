@@ -1,0 +1,99 @@
+.ll 140
+.TH SG_TEST_RWBUF "9" "January 2018" "sg3_utils\-1.43" "sg3_utils 工具"
+.SH "名称"
+sg_test_rwbuf \- 通过发出虚拟写与读
+测试 SCSI 主机适配器
+.SH "概述"
+.B sg_test_rwbuf
+[\fI\-\-addrd=AR\fR] [\fI\-\-addwr=AW\fR] [\fI\-\-help\fR]
+[\fI\-\-quick\fR] \fI\-\-size=SZ\fR [\fI\-\-times=NUM\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.PP
+或使用旧的已弃用格式
+.B sg_test_rwbuf
+\fIDEVICE\fR \fISZ\fR [\fIAW\fR] [\fIAR\fR]
+.SH "描述"
+sg_test_rwbuf 向 \fIDEVICE\fR（如 /dev/sda
+或 /dev/sg0）的内部缓冲区写入
+\fISZ\fR 字节并读回。先向设备的数据
+缓冲区写入伪随机图案，然后读回。
+若读到的图案相同，报告 'Success'。
+若不匹配（校验和不等），则报告此事，
+并报告自第一个不匹配点起最多 24 字节；
+第一行显示写入的内容，
+第二行显示收到的内容。出于测试目的，
+可要求它多写 \fIAW\fR 字节或多读
+\fIAR\fR 字节。
+.SH "选项"
+长选项的参数对短选项也为必填。
+.TP
+\fB\-r\fR, \fB\-\-addrd\fR=\fIAR\fR
+从数据缓冲区多读 \fIAR\fR 字节
+（超出 \fISZ\fR 所指数量）。
+校验和对前 \fISZ\fR 字节计算。
+.TP
+\fB\-w\fR, \fB\-\-addwr\fR=\fIAW\fR
+向数据缓冲区多写 \fIAW\fR 字节的零
+（超出 \fISZ\fR 所指数量）。
+校验和对前 \fISZ\fR 字节生成。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-q\fR, \fB\-\-quick\fR
+执行 READ BUFFER 描述符命令，
+查出可用的数据缓冲区长度与偏移，
+打印出来后退出（不做写/读
+序列测试）。
+.TP
+\fB\-s\fR, \fB\-\-size\fR=\fISZ\fR
+其中 \fISZ\fR 为要写入、再读出并
+检查的缓冲区大小（字节）。该数值
+须小于或等于设备数据缓冲区的大小，
+后者可由 \fI\-\-quick\fR 选项看到。
+本选项与 \fI\-\-quick\fR 选项
+应给出其一。
+.TP
+\fB\-t\fR, \fB\-\-times\fR=\fINUM\fR
+其中 \fINUM\fR 为重复缓冲区
+写/读测试的次数。默认值为 1 。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高输出的详细程度。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本号（及最后更改日期）
+后退出。
+.SH "注释"
+如本工具所做的那样，以模式设为
+"data"（0x2）执行 WRITE BUFFER 命令，
+不会修改 SCSI 设备中的微码。
+因此本工具在这方面是安全的。
+[模式值 0x4、0x5、0x6 和 0x7
+才是危险的 :\-)]
+.PP
+\fB警告\fR：若同时访问该设备
+（例如因为它是带有已挂载文件系统的
+硬盘），设备的缓冲区可能正被设备
+自身用于其他数据，覆盖它可能
+也可能不会导致数据损坏！
+\fB然而\fR SPC\-3 草案标准在其
+WRITE BUFFER 命令中确实写明：
+"指定数据模式时，本命令不得改变
+逻辑单元的任何介质"。这意味着
+对带有已挂载文件系统的设备使用
+本工具是安全的。
+沿此思路进一步说，有活动已挂载
+文件系统的磁盘可能导致读回的数据
+（由于缓存活动）与写入的不同，
+从而出现校验和错误。
+.SH "退出状态"
+sg_test_rwbuf 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 D. Gilbert 与 K. Garloff 编写
+.SH "版权"
+Copyright \(co 2000\-2018 Douglas Gilbert, Kurt Garloff
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
