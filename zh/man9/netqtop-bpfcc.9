@@ -1,0 +1,70 @@
+.ll 140
+.TH netqtop 9 "2020-07-30" "USER COMMANDS" "用户命令"
+.SH "名称"
+netqtop \- 汇总网络接口各队列的 PPS、BPS、
+平均包大小，以及按包大小区间统计的包数。
+.SH "概述"
+.B netqtop [\-n nic] [\-i interval] [\-t throughput]
+.SH "描述"
+netqtop 统计指定网络接口每个队列上
+发送和接收数据包的情况，
+帮助开发者检查其流量负载是否均衡。
+结果以表格形式显示，
+列包括 PPS、BPS、平均包大小，
+以及包大小在 [0,64)、[64, 5120)、
+[512, 2048)、[2048, 16K)、[16K, 64K)
+各区间内的包数。
+每隔给定的时间间隔打印一次，
+单位为秒，默认值为 1。
+.PP
+该工具使用 net:net_dev_start_xmit 和
+net:netif_receive_skb 两个内核跟踪点。
+由于使用了跟踪点，
+该工具仅适用于 Linux 4.7 及更高版本。
+.PP
+当网络流量较大时，
+netqtop 会引入明显的开销。
+参见下文的“开销”一节。
+.SH "运行要求"
+CONFIG_bpf 和 bcc
+.SH "选项"
+.TP
+\-n NIC
+指定网卡。
+.TP
+\-i INTERVAL
+每隔 INTERVAL 秒打印一次结果。
+默认值为 1。
+.TP
+\-t THROUGHPUT
+打印每个队列的 BPS 和 PPS。
+.SH "示例"
+.TP
+统计 eth0 的数据，每 2 秒输出一次：
+#
+.B netqtop -n eth0 -i 1
+.SH "开销"
+在性能测试中，
+当打印间隔设置为 1 秒时，
+netqtop 引入的开销可导致
+PPS 下降高达 30%。
+因此使用该工具时，
+要注意可能出现的丢包。
+.PP
+它还会使 ping-pong 延迟
+增加约 1 微秒。
+.SH "来源"
+本工具来自 bcc
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可以在 bcc 发行包中查找
+netqtop_example.txt 文件，
+其中包含该工具的
+使用示例、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中
+.SH "作者"
+Yolandajn
