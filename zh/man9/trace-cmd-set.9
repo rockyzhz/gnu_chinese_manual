@@ -1,0 +1,640 @@
+.ll 140
+.TH "TRACE\-CMD\-SET" "9" "01/22/2026" "libtracefs" "libtracefs 手册"
+'\" t
+.\"     Title: trace-cmd-set
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 01/22/2026
+.\"    Manual: libtracefs Manual
+.\"    Source: libtracefs
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+trace-cmd-set \- 设置 Ftrace Linux 内部追踪器
+的一个配置参数
+.SH "概述"
+.sp
+\fBtrace\-cmd set\fR [\fIOPTIONS\fR] [\fIcommand\fR]
+.SH "描述"
+.sp
+trace\-cmd(1) 的 set 命令将设置
+Ftrace Linux 内核追踪器的一个配置参数\&.
+指定的 \fBcommand\fR 将在 ftrace 状态
+设置好之后运行\&.
+已配置的 ftrace 状态可用
+trace\-cmd\-reset(1) 命令恢复为默认\&.
+.SH "选项"
+.PP
+\fB\-p\fR \fItracer\fR
+.RS 4
+指定一个追踪器\&.
+追踪器通常不只是追踪一个事件\&.
+常见的追踪器有：
+\fBfunction\fR、
+\fBfunction_graph\fR、
+\fBpreemptirqsoff\fR、
+\fBirqsoff\fR、
+\fBpreemptoff\fR
+和
+\fBwakeup\fR\&.
+追踪器必须得到运行中内核的支持\&.
+要查看可用的追踪器列表，
+见 trace\-cmd\-list(1)\&.
+.RE
+.PP
+\fB\-e\fR \fIevent\fR
+.RS 4
+指定要追踪的事件\&.
+Linux 内核中已加入各种静态追踪点\&.
+它们按子系统分组，
+你可以启用某个子系统的所有事件，
+或指定要启用的具体事件\&.
+\fIevent\fR
+的格式为 "subsystem:event\-name"\&.
+你也可以只指定子系统而不带
+\fI:event\-name\fR，
+或只指定事件名而不带 "subsystem:"\&.
+使用 "\-e sched_switch" 将启用
+"sched_switch" 事件，
+而 "\-e sched" 将启用 "sched"
+子系统下的所有事件\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aqevent\*(Aq 还可以包含通配表达式\&. 例如 "*stat*" 将
+选择名称中含有 "stat" 字符的所有事件（或子系统）\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+关键字 \*(Aqall\*(Aq 可用于启用所有事件\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-T\fR
+.RS 4
+在每个事件上启用栈回溯\&. 例如：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+          <idle>\-0     [003] 58549\&.289091: sched_switch:         kworker/0:1:0 [120] R ==> trace\-cmd:2603 [120]
+          <idle>\-0     [003] 58549\&.289092: kernel_stack:         <stack trace>
+=> schedule (ffffffff814b260e)
+=> cpu_idle (ffffffff8100a38c)
+=> start_secondary (ffffffff814ab828)
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-\-func\-stack\fR
+.RS 4
+在所有函数上启用栈回溯\&.
+注意这只适用于 "function" 插件追踪器，
+且只有在使用了 \-l 选项并成功
+限制函数时才生效\&.
+如果函数追踪器未经过滤
+而启用了栈回溯，
+你可能会让机器活锁\&.
+.RE
+.PP
+\fB\-f\fR \fIfilter\fR
+.RS 4
+为前一个事件指定过滤器\&.
+它必须跟在
+\fB\-e\fR
+之后\&.
+它将根据事件的内容
+过滤哪些事件被记录\&.
+过滤直接传给内核，
+因此允许哪些过滤
+可能取决于你的内核版本\&.
+基本上，它让你用 C 记法
+来检查一个事件是否应被处理\&.
+.RE
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+    ==, >=, <=, >, <, &, |, && and ||
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+以上通常可安全地用于比较字段\&.
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB\-R\fR \fItrigger\fR
+.RS 4
+为前一个事件指定触发器\&.
+它必须跟在
+\fB\-e\fR
+之后\&.
+它将把给定的触发器
+加到给定的事件上\&.
+若只启用触发器而不启用事件本身，
+则把事件放在
+\fB\-v\fR
+选项之后\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+有关触发器的更多信息，见 Linux 内核源码中的
+Documentation/trace/events\&.txt\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-v\fR
+.RS 4
+这将反转命令行中
+其后指定的选项\&. 它影响：
+.RE
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+     \fB\-e\fR：使所有指定的事件不被追踪\&. 这在选择要追踪的
+           子系统但排除其中各种事件时很有用\&.
+           例如："\-e sched \-v \-e "*stat*"" 将启用 sched
+           子系统中的所有事件，但名称中含有 "stat" 的除外\&.
+     \fB\-B\fR：删除指定的 ftrace 实例\&. 命令行中不得有与该
+           实例相关的配置选项\&.
+           例如："\-v \-B bar \-B foo" 将删除实例 bar 并
+           创建一个新实例 foo\&.
+    注意：\fB\-v\fR 选项取自 grep(1) 反转其后匹配项的方式\&.
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB\-P\fR \fIpid\fR
+.RS 4
+这将只过滤指定的进程 ID\&.
+使用
+\fB\-P\fR
+可让你只追踪
+由该进程引起的事件\&.
+.RE
+.PP
+\fB\-c\fR
+.RS 4
+与
+\fB\-P\fR
+一起使用，
+也追踪该进程的子进程
+（如果内核支持）\&.
+.RE
+.PP
+\fB\-\-user\fR
+.RS 4
+以给定用户执行指定的
+\fBcommand\fR\&.
+.RE
+.PP
+\fB\-C\fR \fIclock\fR
+.RS 4
+将追踪时钟设置为 "clock"\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+使用 trace\-cmd(1) list \-C 查看有哪些时钟可用\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-l\fR \fIfunction\-name\fR
+.RS 4
+这将把
+\fIfunction\fR
+和
+\fIfunction_graph\fR
+追踪器限制为
+只追踪给定的函数名\&.
+命令行中可指定多个
+\fB\-l\fR
+以追踪多个函数\&.
+也允许有限的通配表达式\&.
+它们是
+\fImatch*\fR，
+只过滤以
+\fImatch\fR
+开头的函数\&.
+\fI*match\fR，
+只过滤以
+\fImatch\fR
+结尾的函数\&.
+\fI*match\e*\fR，
+只过滤包含
+\fImatch\fR
+的函数\&.
+.RE
+.PP
+\fB\-g\fR \fIfunction\-name\fR
+.RS 4
+此选项用于 function_graph 插件\&.
+它将绘制给定函数的调用图\&.
+即只追踪该函数
+以及它调用的所有函数\&.
+命令行中可以有多个
+\fB\-g\fR\&.
+.RE
+.PP
+\fB\-n\fR \fIfunction\-name\fR
+.RS 4
+这与
+\fB\-l\fR
+的作用相反\&.
+用
+\fB\-n\fR
+选项给出的函数
+将不会被追踪\&.
+它具有优先权，
+即如果你对同一函数
+同时使用
+\fB\-n\fR
+和
+\fB\-l\fR，
+它将不会被追踪\&.
+.RE
+.PP
+\fB\-d\fR
+.RS 4
+有些追踪器插件默认启用
+函数追踪器，
+如延迟追踪器\&.
+此选项阻止函数追踪器
+在启动时被启用\&.
+.RE
+.PP
+\fB\-D\fR
+.RS 4
+\fB\-d\fR
+选项将尝试使用 function\-trace 选项
+来禁用函数追踪器（如可用），
+否则默认使用 proc 文件：
+/proc/sys/kernel/ftrace_enabled，
+但如果 function\-trace 选项可用
+则不会触碰它\&.
+\fB\-D\fR
+选项将同时禁用 ftrace_enabled
+proc 文件以及 function\-trace 选项
+（如果它存在）\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+注意，这将为所有用户禁用函数追踪，包括 ftrace 追踪器
+之外的用户（stack_tracer、perf 等）\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-O\fR \fIoption\fR
+.RS 4
+Ftrace 有各种可启用
+或禁用的选项\&.
+这让你可以设置它们\&.
+在选项前加上文本
+\fIno\fR
+即禁用它\&.
+例如："\-O nograph\-time" 将禁用
+"graph\-time" Ftrace 选项\&.
+.RE
+.PP
+\fB\-b\fR \fIsize\fR
+.RS 4
+这将环形缓冲区大小设置为
+\fIsize\fR
+千字节\&.
+由于 Ftrace 环形缓冲区是每 CPU 的，
+此大小是内核中
+每个每 CPU 环形缓冲区的大小\&.
+在有 4 个 CPU 的机器上
+使用 "\-b 10000"，
+将使 Ftrace 的总缓冲区大小
+为 40 兆字节\&.
+.RE
+.PP
+\fB\-B\fR \fIbuffer\-name\fR
+.RS 4
+如果内核支持多个缓冲区，
+这将添加一个给定名称的缓冲区\&.
+如果缓冲区名已存在，
+该缓冲区只是被重置\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+在声明了缓冲区名之后，其后添加的所有事件都将与该
+缓冲区关联\&. 如果未指定缓冲区，或事件在缓冲区名
+之前指定，它将与主（顶层）缓冲区关联\&.
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd set \-e sched \-B block \-e block \-B time \-e timer sleep 1
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+上例将在主缓冲区中启用所有 sched 事件\&. 然后它创建
+一个 \*(Aqblock\*(Aq 缓冲区实例，并在该缓冲区中启用所有
+block 事件\&. 一个 \*(Aqtime\*(Aq 缓冲区实例被创建，所有
+timer 事件将为该实例启用\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-m\fR \fIsize\fR
+.RS 4
+每 CPU 缓冲区应有的最大大小，
+以千字节计\&.
+注意，由于向页面大小取整，
+该数字可能不完全准确\&.
+此外，这是通过在两个
+大小为给定值一半的缓冲区之间
+切换来实现的，
+因此即使写入了多得多的内容，
+输出也可能不是给定的大小\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+用它来防止长时间运行时磁盘空间耗尽\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-M\fR \fIcpumask\fR
+.RS 4
+设置要追踪的 cpumask\&.
+它只影响最后给出的缓冲区实例\&.
+如果在任何缓冲区实例之前给出，
+则它影响主缓冲区\&.
+给出的值必须是十六进制数\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd set \-p function \-M c \-B events13 \-e all \-M 5
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果省略 \-M，则掩码保持不变\&. 要启用所有 CPU，
+传入值 \*(Aq\-1\*(Aq\&.
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-i\fR
+.RS 4
+默认情况下，
+如果列出的事件 trace\-cmd 找不到，
+它将以错误退出\&.
+此选项将只是忽略命令行中列出
+但在系统上找不到的事件\&.
+.RE
+.PP
+\fB\-q\fR | \fB\-\-quiet\fR
+.RS 4
+抑制正常输出，错误除外\&.
+.RE
+.PP
+\fB\-\-max\-graph\-depth\fR \fIdepth\fR
+.RS 4
+设置 function_graph 追踪器
+追踪进一个函数的最大深度\&.
+值为一将只显示用户空间
+进入内核之处，
+而不显示内核中调用的任何函数\&.
+默认值为零，表示无限制\&.
+.RE
+.PP
+\fB\-\-cmdlines\-size\fR \fIsize\fR
+.RS 4
+设置内核追踪文件 "saved_cmdlines"
+可包含的条目数\&.
+该文件是一个循环缓冲区，
+存储命令行与 PID 之间的映射\&.
+如果已满，
+会导致追踪中出现未解析的命令行
+("<\&...>")\&.
+内核默认值为 128\&.
+.RE
+.PP
+\fB\-\-module\fR \fImodule\fR
+.RS 4
+在函数追踪中过滤模块的名称\&.
+它等价于在所有其他
+被过滤的函数之后添加
+\fI:mod:module\fR\&.
+如果没有列出其他函数过滤器，
+则所有模块函数
+都将在过滤器中被过滤\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aq\-\-module snd\*(Aq  等价于  \*(Aq\-l :mod:snd\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aq\-\-module snd \-l "*jack*"\*(Aq 等价于 \*(Aq\-l "*jack*:mod:snd"\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\*(Aq\-\-module snd \-n "*"\*(Aq 等价于 \*(Aq\-n :mod:snd\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-\-stderr\fR
+.RS 4
+让输出去往 stderr 而非 stdout，
+但被执行命令的输出不会改变\&.
+如果你想监视被执行命令的输出，
+但不想看到 trace\-cmd 的输出，
+这很有用\&.
+.RE
+.PP
+\fB\-\-fork\fR
+.RS 4
+如果列出了命令，
+trace\-cmd 将等待该命令完成，
+除非指定了
+\fB\-\-fork\fR
+选项\&.
+此时它将派生该命令
+并立即返回\&.
+.RE
+.PP
+\fB\-\-verbose\fR[=\fIlevel\fR]
+.RS 4
+设置日志级别\&.
+支持的日志级别为
+"none"、"critical"、"error"、
+"warning"、"info"、"debug"、"all"，
+或其标识符
+"0"、"1"、"2"、"3"、"4"、"5"、"6"\&.
+将日志级别设置为特定值，
+将启用该级别及之前所有级别的日志\&.
+如果未指定级别，
+级别将默认为 "info"\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+示例：启用所有 critical、error 和 warning 日志
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+trace\-cmd set \-\-verbose=warning
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.SH "示例"
+.sp
+启用所有事件进行追踪：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ # trace\-cmd set \-e all
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+设置 function 追踪器：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ # trace\-cmd set \-p function
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.sp
+trace\-cmd(1), trace\-cmd\-report(1), trace\-cmd\-start(1), trace\-cmd\-stop(1), trace\-cmd\-extract(1), trace\-cmd\-reset(1), trace\-cmd\-split(1), trace\-cmd\-list(1), trace\-cmd\-listen(1), trace\-cmd\-profile(1)
+.SH "作者"
+.sp
+Written by Tzvetomir Stoyanov (VMware) <\m[blue]\fBtz\&.stoyanov@gmail\&.com\fR\m[]\&\s-2\u[1]\d\s+2>
+.SH "资源"
+.sp
+\m[blue]\fBhttps://git\&.kernel\&.org/pub/scm/utils/trace\-cmd/trace\-cmd\&.git/\fR\m[]
+.SH "版权"
+.sp
+Copyright (C) 2010 Red Hat, Inc\&. Free use of this software is granted under the terms of the GNU Public License (GPL)\&.
+.SH "注释"
+.IP " 1." 4
+tz.stoyanov@gmail.com
+.RS 4
+\%mailto:tz.stoyanov@gmail.com
+.RE
