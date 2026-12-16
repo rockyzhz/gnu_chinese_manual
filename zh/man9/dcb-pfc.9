@@ -1,0 +1,133 @@
+.ll 140
+.TH DCB-PFC "9" "31 October 2020" "iproute2" "系统管理命令"
+.SH "名称"
+dcb-pfc \- 显示或操作 DCB（数据中心桥接）
+子系统中 PFC（基于优先级的流量控制）的设置
+.SH "概述"
+.sp
+.ad l
+.in +8
+
+.ti -8
+.B dcb
+.RI "[ " OPTIONS " ] "
+.B pfc
+.RI "{ " COMMAND " | " help " }"
+.sp
+
+.ti -8
+.B dcb pfc show dev
+.RI DEV
+.RB "[ " pfc-cap " ]"
+.RB "[ " prio-pfc " ]"
+.RB "[ " macsec-bypass " ]"
+.RB "[ " delay " ]"
+.RB "[ " requests " ]"
+.RB "[ " indications " ]"
+
+.ti -8
+.B dcb pfc set dev
+.RI DEV
+.RB "[ " prio-pfc " " \fIPFC-MAP " ]"
+.RB "[ " macsec-bypass " { " on " | " off " } ]"
+.RB "[ " delay " " \fIINTEGER\fR " ]"
+
+.ti -8
+.IR PFC-MAP " := [ " PFC-MAP " ] " PFC-MAPPING
+
+.ti -8
+.IR PFC-MAPPING " := { " PRIO " | " \fBall " }" \fB:\fR "{ "
+.IR \fBon\fR " | " \fBoff\fR " }"
+
+.ti -8
+.IR PRIO " := { " \fB0\fR " .. " \fB7\fR " }"
+
+.SH "描述"
+
+.B dcb pfc
+用于通过 Linux DCB（数据中心桥接）接口
+配置基于优先级的流量控制属性。
+PFC 允许将具有特定优先级的流量
+标记为无损，并保存相关配置，
+以及 PFC 计数器。
+
+.SH "参数"
+
+对于可读写的参数，下面只描述写入方向，
+即与 \fBset\fR 命令一起使用的情况。
+对于 \fBshow\fR 命令，参数名用作简单的关键字，
+不带其他参数。这指示工具显示给定参数的值。
+未给出任何参数时，工具显示完整的 PFC 配置。
+
+.TP
+.B pfc-cap
+只读属性，显示可同时支持 PFC
+的流量类别数量。
+
+.TP
+.B requests
+只读计数，表示每个流量类别
+发送的 PFC 帧数。仅在给出 -s 时，
+或明确请求时才显示。
+
+.TP
+.B indications
+只读计数，表示每个流量类别
+接收的 PFC 帧数。仅在给出 -s 时，
+或明确请求时才显示。
+
+.TP
+.B macsec-bypass \fR{ \fBon\fR | \fBoff\fR }
+发送站在 MACsec 被禁用时，
+是否能够绕过 MACsec 处理。
+
+.TP
+.B prio-pfc \fIPFC-MAP
+\fIPFC-MAP\fR 使用数组参数语法，详见
+.BR dcb (8)\&。
+键是优先级，值是 on / off 指示，
+表示是否对给定优先级启用 PFC。
+
+.TP
+.B delay \fIINTEGER
+为链路的往返传播延迟预留的余量，
+以比特为单位。取值应为 0..65535。
+
+.SH "示例与用法"
+
+在优先级 6 和 7 上启用 PFC，
+其余保持不变：
+
+.P
+# dcb pfc set dev eth0 prio-pfc 6:on 7:on
+
+禁用除 6 和 7 外所有优先级的 PFC，
+并将 delay 配置为 4096 比特：
+
+.P
+# dcb pfc set dev eth0 prio-pfc all:off 6:on 7:on delay 0x1000
+
+显示所设置的配置：
+
+.P
+# dcb pfc show dev eth0
+.br
+pfc-cap 8 macsec-bypass off delay 4096
+.br
+prio-pfc 0:off 1:off 2:off 3:off 4:off 5:off 6:on 7:on
+
+.SH "退出状态"
+命令成功时退出状态为 0，
+失败时为正整数。
+
+.SH "相关命令"
+.BR dcb (8)
+
+.SH "报告缺陷"
+请将缺陷报告到网络开发者邮件列表
+.B <netdev@vger.kernel.org>\&，
+开发与维护主要在那里进行。
+无需订阅该列表即可向其发送消息。
+
+.SH "作者"
+Petr Machata <me@pmachata.org>
