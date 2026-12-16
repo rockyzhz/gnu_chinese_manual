@@ -1,0 +1,133 @@
+.ll 140
+.TH funcslower 9 "2017-03-30" "USER COMMANDS" "用户命令"
+.SH "名称"
+funcslower-bpfcc \- 找出慢速的内核函数或用户函数调用\&.
+.SH "概述"
+.B funcslower [\-hf] [\-p PID] [\-U | \-K] [-m MIN_MS] [-u MIN_US] [-a ARGUMENTS] [-T] [-t] [-v] function [function ...]
+.SH "描述"
+该脚本跟踪内核函数或用户函数的进入点和返回点，
+当函数延迟超过指定阈值时打印一条消息\&.
+支持多个函数，
+也可以把不同库中的内核函数与用户函数混合使用\&.
+
+警告：参见"开销"一节\&.
+
+默认使用 1 毫秒的最小阈值\&.
+不支持递归函数：
+只跟踪最内层的递归调用\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+\-p PID
+只跟踪该 PID\&.
+.TP
+\-m MIN_NS
+跟踪的最短时长，以毫秒计\&.
+默认为 1 ms\&.
+.TP
+\-u MIN_US
+跟踪的最短时长，以微秒计\&.
+.TP
+\-a ARGUMENTS
+打印该函数的参数，最多 6 个\&.
+.TP
+\-T
+为每条记录打印 HH:MM:SS 时间戳\&.
+.TP
+\-t
+为每条记录打印秒级时间戳，精度为微秒\&.
+.TP
+\-f
+以折叠栈格式打印输出\&.
+.TP
+\-U
+只显示用户空间的栈（不含内核空间的栈）\&.
+.TP
+\-K
+只显示内核空间的栈（不含用户空间的栈）\&.
+.TP
+\-v
+打印生成的 BPF 程序，用于调试\&.
+.TP
+function
+要跟踪的函数——支持多个函数\&.
+如果只给出纯函数名，则假定为内核函数\&.
+对于用户函数，请给出库名和函数名，
+例如 bash:readline 或 c:malloc\&.
+.SH "示例"
+.TP
+跟踪慢于 1ms 的 vfs_write 调用：
+#
+.B funcslower vfs_write
+.TP
+跟踪 libc 中慢于 10us 的 open() 调用：
+#
+.B funcslower \-u 10 c:open
+.TP
+仅在 pid 135 中跟踪慢于 10us 的 malloc() 和 free()：
+#
+.B funcslower \-p 135 \-u 10 c:malloc c:free
+.TP
+跟踪 write 系统调用并打印其前 4 个参数：
+#
+.B funcslower -a 4 SyS_write
+.TP
+跟踪来自 libc 的 open，并打印用户栈和内核栈帧：
+#
+.B funcslower -UK c:open
+.SH "字段"
+.TP
+TIME
+事件的时间，以易于阅读的 HH:MM:SS 格式显示，
+或是自第一次看到事件以来以秒为单位、
+微秒精度的时间戳\&.
+.TP
+COMM
+进程名\&.
+.TP
+PID
+进程 ID\&.
+.TP
+LAT
+操作的延迟，单位为微秒（us）或毫秒（ms）\&.
+.TP
+RVAL
+函数的返回值\&.
+在诊断慢速调用与失败调用之间的关系时常常有用\&.
+.TP
+FUNC
+函数名，如果请求了参数则紧随其后列出\&.
+.SH "开销"
+开销取决于所跟踪的函数，
+可能变得非常严重\&.
+例如，跟踪 malloc() 这类常用函数，
+可能使 C/C++ 程序的速度慢上一倍甚至更多\&.
+另一方面，跟踪 SyS_setreuid() 这类低频事件，
+可能不会造成那么严重的影响；
+对于每秒被调用 100-1000 次的函数来说，
+实际上可以忽略不计\&.
+
+你应该先使用 funclatency 和 argdist 工具进行调查，
+因为它们在内核中汇总数据，
+开销比本工具低得多\&.
+若想大致了解某个特定函数被调用的次数
+（并估算开销），请使用 funccount 工具，例如：
+.PP
+# funccount c:open
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Sasha Goldshtein
+.SH "相关命令"
+funccount(8), funclatency(8), argdist(8), trace(8)
