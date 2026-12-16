@@ -1,0 +1,431 @@
+.ll 140
+.TH DEVLINK\-PORT "9" "14 Mar 2016" "iproute2" "系统管理命令"
+.SH "名称"
+devlink-port \- devlink 端口配置
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B devlink
+.RI "[ " OPTIONS " ]"
+.B port
+.RI  " { " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.IR OPTIONS " := { "
+\fB\-V\fR[\fIersion\fR] |
+\fB\-n\fR[\fIno-nice-names\fR] }
+
+.ti -8
+.BR "devlink port set "
+.IR DEV/PORT_INDEX
+.RI "[ "
+.BR type " { " eth " | " ib " | " auto " }"
+.RI "]"
+
+.ti -8
+.BR "devlink port split "
+.IR DEV/PORT_INDEX
+.BR count
+.IR COUNT
+
+.ti -8
+.BR "devlink port unsplit "
+.IR DEV/PORT_INDEX
+
+.ti -8
+.B devlink port show
+.RI "[ " DEV/PORT_INDEX " ]"
+
+.ti -8
+.B devlink port health
+.RI "{ " show " | " recover " | " diagnose " | " dump " | " set " }"
+
+.ti -8
+.BI "devlink port add"
+.RB "{"
+.IR "DEV | DEV/PORT_INDEX"
+.RB "} "
+.RB "[ " flavour
+.IR FLAVOUR " ]"
+.RB "[ " pfnum
+.IR PFNUMBER " ]"
+.RB "[ " sfnum
+.IR SFNUMBER " ]"
+.RB "[ " controller
+.IR CNUM " ]"
+.br
+
+.ti -8
+.B devlink port del
+.IR DEV/PORT_INDEX
+
+.ti -8
+.BR "devlink port function set "
+.IR DEV/PORT_INDEX
+.RI "[ "
+.BR "hw_addr "
+.RI "ADDR ]"
+.RI "[ "
+.BR state " { " active " | " inactive " }"
+.RI "]"
+.RI "[ "
+.BR roce " { " enable " | " disable " }"
+.RI "]"
+.RI "[ "
+.BR migratable " { " enable " | " disable " }"
+.RI "]"
+.RI "[ "
+.BR ipsec_crypto " { " enable " | " disable " }"
+.RI "]"
+.RI "[ "
+.BR ipsec_packet " { " enable " | " disable " }"
+.RI "]"
+.RI "[ "
+.BR max_io_eqs " EQS"
+.RI "]"
+
+.ti -8
+.BR "devlink port function rate "
+.RI "{ " show " | " set " | " add " | " del " | " help " }"
+
+.ti -8
+.B devlink dev param set
+.I DEV/PORT_INDEX
+.B name
+.I PARAMETER
+.B value
+.I VALUE
+.BR cmode " { " runtime " | " driverinit " | " permanent " } "
+
+.ti -8
+.B devlink dev param show
+[
+.I DEV/PORT_INDEX
+.B name
+.I PARAMETER
+]
+
+.ti -8
+.B devlink port help
+
+.SH "描述"
+.SS "devlink port set - 更改 devlink 端口属性"
+
+.PP
+.I "DEV/PORT_INDEX"
+- 指定要操作的 devlink 端口。
+
+.in +4
+格式为：
+.in +2
+BUS_NAME/BUS_ADDRESS/PORT_INDEX
+
+.TP
+.BR type " { " eth " | " ib " | " auto " } "
+设置端口类型
+
+.I eth
+- 以太网
+
+.I ib
+- Infiniband
+
+.I auto
+- 自动选择
+
+.SS "devlink port split - 将 devlink 端口拆分为多个"
+
+.PP
+.I "DEV/PORT_INDEX"
+- 指定要操作的 devlink 端口。
+
+.TP
+.BI count " COUNT"
+要拆分成的端口数量。
+
+.SS "devlink port unsplit - 取消拆分先前拆分的 devlink 端口"
+可在同一拆分组的任意已拆分端口上执行。
+
+.PP
+.I "DEV/PORT_INDEX"
+- 指定要操作的 devlink 端口。
+
+.SS "devlink port show - 显示 devlink 端口属性"
+
+.PP
+.I "DEV/PORT_INDEX"
+- 指定要显示的 devlink 端口。
+若省略此参数，则列出所有端口。
+
+.SS "devlink port health - devlink 健康报告与恢复"
+是
+.BR devlink-health (8)
+的别名。
+
+.ti -8
+.SS "devlink port add - 添加 devlink 端口"
+.PP
+.I "DEV"
+- 指定要操作的 devlink 设备。或者
+
+.PP
+.I "DEV/PORT_INDEX"
+- 指定所请求新端口要使用的 devlink 端口索引。
+此项可选。省略时，驱动分配唯一的端口索引。
+
+.TP
+.BR flavour " { " pcipf " | " pcisf " } "
+设置端口种类（flavour）
+
+.I pcipf
+- PCI PF 端口
+
+.I pcisf
+- PCI SF 端口
+
+.TP
+.BI pfnum " PFNUMBER "
+指定要在其上创建 SF 设备的 PCI pfnumber
+
+.TP
+.BI sfnum " SFNUMBER "
+指定分配给 SF 设备的 sfnumber。
+对于支持自动分配 SF 编号的设备，此字段可选。
+
+.TP
+.BI controller " CNUM "
+指定为其创建 SF 端口的控制器编号。
+此字段可选。仅当为外部控制器创建 SF 端口时才使用。
+
+.ti -8
+.SS "devlink port function set - 设置端口功能属性。"
+
+.PP
+.I "DEV/PORT_INDEX"
+- 指定要操作的 devlink 端口。
+
+.TP
+.BI hw_addr " ADDR"
+要设置的功能硬件地址。端口类型为以太网时，这是以太网 MAC 地址。
+
+.TP
+.BR state " { " active " | " inactive " } "
+功能要更改到的新状态。
+
+.I active
+- 功能配置完成后，激活该功能。
+
+.I inactive
+- 要使功能及其设备失效，设置为 inactive。
+
+.TP
+.BR roce " { " enable " | " disable  " } "
+设置功能的 RoCE 能力。
+
+.TP
+.BR migratable " { " enable " | " disable  " } "
+设置功能的可迁移（migratable）能力。
+
+.TP
+.BR ipsec_crypto " { " enable " | " disable  " } "
+设置功能的 IPsec 加密卸载能力。控制 XFRM 状态的加密操作（加密/解密）卸载。
+
+.TP
+.BR ipsec_packet " { " enable " | " disable  " } "
+设置功能的 IPsec 数据包卸载能力。
+控制 XFRM 状态与策略卸载
+（加密/解密操作及 IPsec 封装）。
+
+.TP
+.BR max_io_eqs " EQS"
+设置功能的 IO 事件队列最大数量。
+
+.ti -8
+.SS "devlink port del - 删除 devlink 端口"
+.PP
+.I "DEV/PORT_INDEX"
+- 指定要删除的 devlink 端口。
+
+.ti -8
+.SS "devlink port param set  - 为 devlink 端口配置参数设置新值"
+.PP
+.I "DEV/PORT_INDEX"
+- 指定要操作的 devlink 端口。
+
+.TP
+.BI name " PARAMETER"
+指定要设置的参数名。
+
+.TP
+.BI value " VALUE"
+要设置的新值。
+
+.TP
+.BR cmode " { " runtime " | " driverinit " | " permanent " } "
+设置新值的配置模式。
+
+.I runtime
+- 在驱动运行期间设置新值。此配置模式无需任何复位即可应用新值。
+
+.I driverinit
+- 设置将在驱动初始化期间应用的新值。
+此配置模式需要用 devlink reload 命令
+重启驱动才能应用新值。
+
+.I permanent
+- 新值写入设备的非易失性存储器。
+此配置模式需要硬复位才能应用新值。
+
+.SS "devlink port param show - 显示 devlink 端口支持的配置参数属性"
+
+.PP
+.I "DEV/PORT_INDEX"
+- 指定要操作的 devlink 端口。
+
+.B name
+.I PARAMETER
+指定要显示的参数名。
+若省略此参数以及端口索引，则列出 devlink 设备端口支持的所有参数。
+
+.SS "devlink port function rate - 管理 devlink 速率对象"
+是
+.BR devlink-rate (8)
+的别名。
+
+.SH "示例"
+.PP
+devlink port show
+.RS 4
+显示系统上所有 devlink 端口的状态。
+.RE
+.PP
+devlink port show pci/0000:01:00.0/1
+.RS 4
+显示指定 devlink 端口的状态。
+.RE
+.PP
+devlink port set pci/0000:01:00.0/1 type eth
+.RS 4
+将指定 devlink 端口的类型设置为以太网。
+.RE
+.PP
+devlink port split pci/0000:01:00.0/1 count 4
+.RS 4
+将指定 devlink 端口拆分为四个端口。
+.RE
+.PP
+devlink port unsplit pci/0000:01:00.0/1
+.RS 4
+取消拆分指定的先前已拆分 devlink 端口。
+.RE
+.PP
+devlink port health show
+.RS 4
+显示注册在所有 devlink 端口上的所有受支持报告器的状态与配置。
+.RE
+.PP
+devlink port health show pci/0000:01:00.0/1 reporter tx
+.RS 4
+显示注册在 pci/0000:01:00.0/1 devlink 端口上的 tx 报告器的状态与配置。
+.RE
+.PP
+devlink port add pci/0000:06:00.0 flavour pcisf pfnum 0 sfnum 88
+.RS 4
+在编号为 0 的 PCI PF 上添加种类为 PCI SF、SF 编号为 88 的 devlink 端口。
+使用该功能的示例顺序是：添加端口、
+配置功能属性并激活功能。
+功能使用完成后，
+使功能失效，最后删除端口。若希望不删除而复用端口，
+当功能处于 inactive 状态且功能运行状态为 detached 时，
+可以重新配置并再次激活。
+.RE
+.PP
+devlink port del pci/0000:06:00.0/1
+.RS 4
+删除先前创建的 devlink 端口。若功能支持状态管理，建议先停用该功能。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 hw_addr 00:00:00:11:22:33
+.RS 4
+配置 devlink 端口所代表的 PCI 功能的硬件地址。
+若端口支持更改功能状态，必须在激活功能之前配置硬件地址。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 state active
+.RS 4
+激活功能。这将启动功能枚举和驱动加载。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 state inactive
+.RS 4
+停用功能。这将启动功能拆除，导致驱动卸载和设备移除。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 roce enable
+.RS 4
+这将启用功能的 RoCE 功能。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 migratable enable
+.RS 4
+这将启用功能的可迁移功能。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 ipsec_crypto enable
+.RS 4
+这将启用功能的 IPsec 加密卸载功能。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 ipsec_packet enable
+.RS 4
+这将启用功能的 IPsec 数据包卸载功能。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 max_io_eqs 4
+.RS 4
+这将把功能的 IO 事件队列最大数量设置为 4。
+.RE
+.PP
+devlink port function set pci/0000:01:00.0/1 hw_addr 00:00:00:11:22:33 state active
+.RS 4
+配置硬件地址并同时激活功能。
+当功能与其他配置在同一命令中
+一起激活时，
+所有配置都会先应用，然后再将状态改为 active。
+.RE
+.PP
+devlink dev param show
+.RS 4
+显示（转储）注册在 devlink 中的所有设备上的所有端口参数。
+.RE
+.PP
+devlink dev param set pci/0000:01:00.0/1 name internal_error_reset value true cmode runtime
+.RS 4
+将指定 devlink 端口（#1）的参数 internal_error_reset 设置为 true。
+.RE
+.PP
+devlink port add pci/0000:06:00.0 flavour pcisf pfnum 0 sfnum 88 controller 1
+.RS 4
+在控制器 1 上添加种类为 PCI SF 的 devlink 端口，该控制器具有编号为 0 的
+PCI PF，SF 编号为 88。使用该功能的示例顺序是：添加端口、配置功能属性
+并激活功能。功能使用完成后，
+停用功能，最后删除端口。
+若希望不删除而复用端口，
+当功能处于 inactive 状态且功能运行状态为 detached 时，
+可以重新配置并再次激活。
+.RE
+
+.SH "相关命令"
+.BR devlink (8),
+.BR devlink-dev (8),
+.BR devlink-sb (8),
+.BR devlink-monitor (8),
+.BR devlink-health (8),
+.br
+
+.SH "作者"
+Jiri Pirko <jiri@mellanox.com>
