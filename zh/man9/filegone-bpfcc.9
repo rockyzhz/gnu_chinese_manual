@@ -1,0 +1,63 @@
+.ll 140
+.TH filegone 9 "2022-11-18" "USER COMMANDS" "用户命令"
+.SH "名称"
+filegone \- 追踪文件消失（被删除或重命名）的原因。使用 Linux eBPF/bcc。
+.SH "概述"
+.B filegone [\-h] [\-p PID]
+.SH "描述"
+该工具追踪文件消失/不见的原因，提供是谁删除或重命名了该文件的信息。
+
+它通过跟踪内核的 vfs_unlink()、vfs_rmdir()、vfs_rename 函数来实现。
+
+由于使用了 BPF，只有 root 用户才能使用该工具。
+.SH "运行要求"
+CONFIG_BPF and bcc.
+.SH "选项"
+.TP
+\-h
+打印用法信息。
+.TP
+\-p PID
+只跟踪该进程 ID（在内核中过滤）。
+.SH "示例"
+.TP
+跟踪所有文件消失事件
+#
+.B filegone
+.TP
+跟踪由 PID 181 引起的文件消失事件：
+#
+.B filegone \-p 181
+.SH "字段"
+.TP
+TIME
+事件发生的时间。
+.TP
+PID
+重命名/删除该文件的进程 ID。
+.TP
+COMM
+该 PID 的进程名。
+.TP
+ACTION
+对文件的操作：'DELETE' 或 'RENAME'
+.TP
+FILE
+文件名。
+.SH "开销"
+该工具跟踪内核 VFS 的文件重命名与删除函数，并为每个事件打印输出。
+由于这个速率通常预期较低（< 1000/s），开销也预期可以忽略。
+这来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另见 bcc 发行版中的 _examples.txt 文件，
+其中包含本工具的示例用法、输出与说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 开发中。
+.SH "作者"
+Curu Wong
+.SH "相关命令"
+filelife(8)
