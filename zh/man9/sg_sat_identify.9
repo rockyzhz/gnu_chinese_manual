@@ -1,0 +1,215 @@
+.ll 140
+.TH SG_SAT_IDENTIFY "9" "January 2020" "sg3_utils\-1.45" "sg3_utils 工具"
+.SH "名称"
+sg_sat_identify \- 经 SCSI 到 ATA 转换（SAT）层
+发送 ATA IDENTIFY DEVICE 命令
+.SH "概述"
+.B sg_sat_identify
+[\fI\-\-ck_cond\fR] [\fI\-\-extend\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR]
+[\fI\-\-ident\fR] [\fI\-\-len=CLEN\fR] [\fI\-\-packet\fR] [\fI\-\-raw\fR]
+[\fI\-\-readonly\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送 ATA IDENTIFY
+DEVICE 命令或 ATA IDENTIFY PACKET
+DEVICE 命令，并输出响应。
+响应这些命令的设备分别是
+ATA 磁盘和 ATAPI 设备。
+这些命令不是直接发送给设备，
+而是经 SCSI 传输发送，
+并假定其中包含 SCSI 到 ATA
+转换（SAT）层（SATL）。
+SATL 可以位于操作系统驱动中、
+主机总线适配器固件中，
+或某个外部机箱中。
+.PP
+SAT 标准（SAT ANSI INCITS
+431\-2007，先前草案为 www.t10.org
+上的 sat\-r09.pdf）定义了两条
+SCSI「ATA PASS\-THROUGH」命令：
+一条使用 16 字节的「cdb」，
+另一条使用 12 字节的 cdb。
+本工具默认使用 16 字节 cdb 的变体。
+SAT\-4 修订版 5 新增了 SCSI
+「ATA PASS\-THROUGH(32)」命令。
+SAT\-2 和 SAT\-3 现在也已成为标准：
+SAT\-2 ANSI INCITS 465\-2010 和
+SAT\-3 ANSI INCITS 517-2015。
+SAT\-4 项目已接近标准化，
+最新草案为 sat4r06.pdf。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-c\fR, \fB\-\-ck_cond\fR
+在 ATA PASS\-THROUGH SCSI cdb 中
+设置 CK_COND 位。
+默认设置为清除（即 0）。
+设置后，无论命令成功还是失败，
+SATL 都应给出包含 ATA Result
+描述符的 sense 缓冲区。
+清除时，SATL 只应在命令失败时
+才给出包含 ATA Result 描述符的
+sense 缓冲区。
+.TP
+\fB\-e\fR, \fB\-\-extend\fR
+在 ATA PASS\-THROUGH SCSI cdb 中
+设置 EXTEND 位。
+默认设置为清除（即 0）。
+设置后，向设备发送 48 位 LBA 命令。
+当 \fI\-\-len=12\fR 时，
+此选项不起作用。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出概括命令行选项的用法信息，
+然后退出。若给出了 \fIDEVICE\fR，
+则忽略它。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以十六进制输出 ATA IDENTIFY
+（PACKET）DEVICE 响应。
+默认动作（即不带任何
+\&'\-H' 选项）是以十六进制输出响应，
+并按 16 位字分组
+（即 ATA 标准所偏好的方式）。
+给出一次时，响应以 ASCII
+十六进制字节输出
+（即 SCSI 标准所偏好的方式）。
+给出两次（即 '\-HH'）时，
+输出为十六进制并按 16 位字分组，
+与默认相同，但不带表头。
+给出三次（即 '\-HHH'）时，
+输出为十六进制并按 16 位字分组，
+格式可被 'hdparm \-\-Istdin' 处理。
+\&'\-HHHH' 只是输出十六进制数据字节，
+以空格分隔，每行 16 个。
+.TP
+\fB\-i\fR, \fB\-\-ident\fR
+输出设备的全球唯一名称（WWN）。
+它应是一个 NAA\-5 的 64 位数字，
+以十六进制输出，前缀为 "0x"。
+若不可用，则输出
+"0x0000000000000000"。
+SCSI 磁盘的等价物（即其逻辑单元名称）
+可用 "sg_vpd \-ii" 找到。
+.TP
+\fB\-l\fR, \fB\-\-len\fR=CLEN
+CLEN 是 ATA PASS\-THROUGH 命令
+所用 SCSI cdb 的长度。
+CLEN 可以是 12、16 或 32，
+默认为 16。较大的 cdb 尺寸
+是 ATA 设备 48 位 LBA 寻址所需要的。
+ATA Auxiliary 和 ICC 寄存器
+只随 32 字节 cdb 变体传送。
+.TP
+\fB\-p\fR, \fB\-\-packet\fR
+（经 SATL）发送 ATA IDENTIFY
+PACKET DEVICE 命令。
+默认动作是发送 ATA IDENTIFY
+DEVICE 命令。注意 T13 的 ATAPI
+规范（即 PACKET 接口）现已过时。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制输出 ATA IDENTIFY
+（PACKET）DEVICE 响应。
+使用此选项时，输出应通过管道
+送往文件或另一个工具。
+二进制数据送往 stdout，
+错误送往 stderr。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（例如在 Unix 中使用 O_RDONLY 标志）。
+默认以读写方式打开。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串
+.SH "注释"
+由于 IDENTIFY (PACKET) DEVICE
+命令的响应对于正确使用
+ATA(PI) 设备非常重要
+（且通常是发送的第一条命令），
+SATL 应提供 ATA Information
+VPD 页面，其中包含类似的信息。
+.PP
+SCSI ATA PASS\-THROUGH (12) 命令的
+操作码是 0xa1，它与 cd/dvd
+刻录机所用 MMC 命令集的 BLANK
+命令冲突。因此，位于使用 MMC 的
+ATAPI 设备（即外设设备类型为 5）
+前面的 SATL，大概应把操作码 0xa1
+当作 BLANK 命令，
+并将其直通给 cd/dvd 驱动器。
+ATA PASS\-THROUGH (16) 命令的
+操作码（0x85）与任何命令都不冲突，
+因此是更好的选择。
+.PP
+在 Linux 内核 2.6.29 之前，
+USB 大容量存储将 sense 数据
+限制为 18 字节，这使
+\fB\-\-ck_cond\fR 选项产生奇怪的
+（截断的）结果。
+.SH "示例"
+这些示例使用 Linux 设备名和
+一个名为 hdparm 的 Linux 工具。
+其他受支持操作系统中合适的设备名，
+见 sg3_utils(8) man 页。
+.PP
+在本例中，/dev/sdb 是一块 SATA
+2.5" 磁盘，经实现 UAS
+（USB attached SCSI）协议
+（又称 UASP）的 USB（C 型接口）
+转接头连接。UAS 相比 USB
+大容量存储类有极大改进。
+.PP
+    # sg_sat_identify /dev/sdb
+    Response for IDENTIFY DEVICE ATA command:
+    00   0c5a 3fff c837 0010 0000 0000 003f 0000  .Z ?. .7 .. .. .. .? ..
+ ....
+.PP
+十六进制 ASCII（右侧为普通 ASCII）
+输出被缩略为一行
+（即前 16 字节，也就是 8 个字）。
+现在来解码其中一部分 ATA
+Identify 响应。首先 sg_inq
+可以解码几个字符串：
+.PP
+    # sg_sat_identify \-HHHH /dev/sdb | sg_inq \-\-ata \-I \-
+    ATA device: model, serial number and firmware revision:
+    ST9500420AS     5VJCE6R7 0002SDM1
+.PP
+若要获得多得多的细节，
+hdparm 工具是个不错的选择：
+.PP
+    # sg_sat_identify \-HHH /dev/sdb | hdparm \-\-Istdin
+    ATA device, with non\-removable media
+        Model Number:       ST9500420AS
+        Serial Number:      5VJCE6R7
+        Firmware Revision:  0002SDM1
+        Transport:          Serial
+    Standards:
+    ....
+.PP
+在此例中，hdparm 解码出的细节
+还有约 80 行。注意 "H" 选项
+数量的区别：三个给出按
+（小端）字（即每个 16 位）排列的
+无修饰十六进制输出，
+而四个 "H" 选项给出按字节
+（即每个 8 位）的
+无修饰十六进制输出。
+.SH "退出状态"
+sg_sat_identify 成功时退出状态为 0。
+其他情况见 sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2006\-2020 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_vpd(sg3_utils), sg_inq(sg3_utils), sdparm(sdparm), hdparm(hdparm)
