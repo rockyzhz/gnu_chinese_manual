@@ -1,0 +1,140 @@
+.ll 140
+.TH tcptracer 9 "2020-02-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcptracer \- 跟踪 TCP 已建立连接。使用
+Linux eBPF/bcc\&.
+.SH "概述"
+.B tcptracer [\-h] [\-v] [-t] [\-p PID] [\-N NETNS] [\-\-cgroupmap MAPPATH] [--mntnsmap MAPPATH] [\-4 | \-6]
+.SH "描述"
+本工具跟踪在跟踪期间打开和关闭的
+已建立 TCP 连接，并为每次 connect、
+accept 和 close 事件打印一行输出。
+输出包括事件类型、PID、IP 地址
+和端口。
+
+本工具使用内核动态跟踪实现，
+若内核实现发生变化，可能需要
+相应更新。只跟踪已建立的 TCP 连接，
+因此预期本工具的开销相当低。
+
+由于使用 BPF，只有 root 用户
+才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明。
+.TP
+\-v
+打印完整行，包含长事件类型名称
+和网络命名空间编号。
+.TP
+\-t
+在输出中包含时间戳
+.TP
+\-p PID
+仅跟踪此进程 ID（在内核中过滤）。
+.TP
+\-N NETNS
+仅跟踪此网络命名空间
+（在内核中过滤）。
+.TP
+\-\-cgroupmap MAPPATH
+仅跟踪此 BPF map 中的 cgroup
+（在内核中过滤）。
+.TP
+\-\-mntnsmap  MAPPATH
+跟踪 map 中的挂载命名空间
+（在内核中过滤）。
+.TP
+\-4
+仅跟踪 IPv4 协议族。
+.TP
+\-6
+仅跟踪 IPv6 协议族。
+.SH "示例"
+.TP
+跟踪所有 TCP 已建立连接：
+#
+.B tcptracer
+.TP
+以详细行跟踪所有 TCP 已建立连接：
+#
+.B tcptracer \-v
+.TP
+仅跟踪 PID 181：
+#
+.B tcptracer \-p 181
+.TP
+仅跟踪网络命名空间 4026531969
+中的连接：
+#
+.B tcptracer \-N 4026531969
+.TP
+仅跟踪一组 cgroup（更多细节见
+bcc 源码中的 special_filtering.md）：
+#
+.B tcptracer \-\-cgroupmap /sys/fs/bpf/test01
+.TP
+仅跟踪 IPv4 协议族：
+#
+.B tcptracer -4
+.TP
+仅跟踪 IPv6 协议族：
+#
+.B tcptracer -6
+.SH "字段"
+.TP
+TYPE
+事件类型。非详细模式下：C 表示
+connect，A 表示 accept，X 表示 close\&.
+.TP
+PID
+进程 ID
+.TP
+COMM
+进程名
+.TP
+IP
+IP 地址族（4 或 6）
+.TP
+SADDR
+源 IP 地址。
+.TP
+DADDR
+目的 IP 地址。
+.TP
+SPORT
+源端口。
+.TP
+DPORT
+目的端口。
+.TP
+NETNS
+事件发生的网络命名空间。
+.SH "开销"
+本工具跟踪内核 inet accept 函数，
+以及 TCP connect、close 和 set state
+函数。不过，它只打印已建立连接的
+信息，因此开销不应该很大。
+
+与往常一样，在生产环境使用前，
+请针对你的工作负载类型测试并
+了解本工具的开销。
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中配套的
+_examples.txt 文件，其中包含本工具的
+示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Iago López Galeiras
+.SH "相关命令"
+tcpaccept(8), tcpconnect(8), tcptop(8), tcplife(8)
