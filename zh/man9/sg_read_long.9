@@ -1,0 +1,114 @@
+.ll 140
+.TH SG_READ_LONG "9" "November 2015" "sg3_utils\-1.42" "sg3_utils 工具"
+.SH "名称"
+sg_read_long \- 发送一条 SCSI READ LONG 命令
+.SH "概述"
+.B sg_read_long
+[\fI\-\-16\fR] [\fI\-\-correct\fR] [\fI\-\-help\fR] [\fI\-\-lba=LBA\fR]
+[\fI\-\-out=OF\fR] [\fI\-\-pblock\fR] [\fI\-\-readonly\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] [\fI\-\-xfer_len=BTL\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI READ LONG 命令。
+读缓冲区以十六进制和 ASCII 形式输出到
+标准输出，或放入一个文件。注意，返回的
+数据包括逻辑块数据（对磁盘通常为 512
+字节），加上 ECC 信息（其格式为厂商
+专有），还可能包括其他专有数据。注意，
+逻辑块数据可能是编码或加密过的。
+.PP
+在 SBC\-4 修订版 7 中，SCSI READ LONG
+（10 字节和 16 字节）命令已被废弃。
+同一修订版还废弃了 SCSI WRITE LONG
+（10 字节和 16 字节）命令的全部用法，
+唯有设置 WR_UNCOR 位的情形除外。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-S\fR, \fB\-\-16\fR
+使用 SCSI READ LONG(16) 命令。默认动作
+是使用 SCSI READ LONG(10) 命令。
+READ LONG(10) 命令的 lba 字段为 32 位，
+而 READ LONG(16) 的为 64 位。
+.TP
+\fB\-c\fR, \fB\-\-correct\fR
+设置 SCSI READ LONG 命令中的 'CORRCT'
+位。设置后，数据在传回本工具之前先由
+ECC 校正。默认不设置 'CORRCT' 位，
+此时数据不作校正。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+其中 \fILBA\fR 是要读取的扇区的逻辑块
+地址。除非以 '0x' 为前缀（或以 'h'
+结尾），否则假定为十进制。默认为
+lba 0。如果 lba 大到 32 位装不下，
+则应使用 \fI\-\-16\fR 选项。
+.TP
+\fB\-o\fR, \fB\-\-out\fR=\fIOF\fR
+不向标准输出输出 ASCII 十六进制，
+而是以二进制形式发送到名为 \fIOF\fR
+的文件。如果 \fIOF\fR 给定为 '\-'，
+则（二进制）输出发送到标准输出。
+注意，所有提示和错误输出都发送到
+标准错误。
+.TP
+\fB\-p\fR, \fB\-\-pblock\fR
+设置 SCSI READ LONG 命令中的 'PBLOCK'
+位。设置后，读取包含所请求逻辑块
+地址的物理块（加上 ECC 数据）。默认
+不设置 'PBLOCK' 位，此时读取逻辑块
+（加上任何 ECC 数据）。
+.TP
+\fB\-r\fR, \fB\-\-readonly\fR
+以只读方式打开 DEVICE，而不是默认的
+读写方式。Linux sg 驱动对 SCSI
+READ LONG 命令需要读写访问，但其他
+访问方法可能要求只读访问。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.TP
+\fB\-x\fR, \fB\-\-xfer_len\fR=\fIBTL\fR
+其中 \fIBTL\fR 是字节传输长度（默认为
+520）。如果给定的值（或默认值）与
+设备的「长」块大小不匹配，则从错误
+响应中推导出合适的 \fIBTL\fR 并打印
+（到标准错误）。其意图是让用户以正确
+的传输长度重试本工具。
+.SH "注释"
+如果发现一个坏块，并且其内容（如有）
+已被取回，那么可以用 "sg_reassign"
+把该坏块映射掉。与此动作相关联，
+可以监视「增长」缺陷列表中的元素
+个数（用 "sg_reassign \-\-grown"），
+因为该磁盘可能已接近其使用寿命的
+终点。
+.PP
+各种数值参数（例如 \fILBA\fR）可以
+包含倍增后缀，或以十六进制给出。
+见 sg3_utils(8) 手册页中的
+「数值参数」一节。
+.PP
+作为一个数据点，Fujitsu 使用 54 字节
+的 ECC（每块），能够「即时」校正
+至多一个突发错误或 216 位。
+[信息取自 MAV20xxrc 产品手册。]
+.SH "退出状态"
+sg_read_long 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告到 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2004\-2016 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_reassign, sg_write_long, sg_dd
