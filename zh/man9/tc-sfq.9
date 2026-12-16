@@ -1,0 +1,291 @@
+.ll 140
+.TH TC "9" "24 January 2012" "iproute2" "系统管理命令"
+.SH "名称"
+sfq \- 随机公平队列
+.SH "概述"
+.B tc qdisc ...
+.B [ divisor
+hashtablesize
+.B ] [ limit
+packets
+.B ] [ perturb
+seconds
+.B ] [ quantum
+bytes
+.B ] [ flows
+number
+.B ] [ depth
+number
+.B ] [ headdrop
+.B ] [ redflowlimit
+bytes
+.B ] [ min
+bytes
+.B ] [ max
+bytes
+.B ] [ avpkt
+bytes
+.B ] [ burst
+packets
+.B ] [ probability
+P
+.B ] [ ecn
+.B ] [ harddrop ]
+.SH "描述"
+
+随机公平队列是一种无类排队规则，
+可用于
+.BR tc (8)
+命令的流量控制。
+
+SFQ 不整形流量，只按「流」
+调度数据包的发送。
+其目标是保证公平，
+使每条流都能轮流发送数据，
+从而防止任何单条流淹没其余流。
+
+这实际上可能对缓解拒绝服务攻击
+有一定作用。
+
+SFQ 是工作守恒的，
+因此只要有数据包可用，
+就总会发出一个数据包。
+.SH "算法"
+入队时，每个数据包按其哈希值
+被分配到一个哈希桶。
+该哈希值要么取自外部流分类器
+（用
+.B
+tc filter
+设置），
+要么在未配置外部
+分类器时取自默认的内部
+分类器。
+
+使用内部分类器时，sfq 使用
+.TP
+(i)
+源地址
+.TP
+(ii)
+目的地址
+.TP
+(iii)
+源端口和目的端口
+.P
+前提是这些信息可用。
+SFQ 了解 ipv4 和 ipv6，
+也了解 UDP、TCP 和 ESP。
+其他协议的数据包按其目的和源的
+32 位表示进行哈希。
+一条流大体对应一个 TCP/IP 连接。
+
+每个桶应代表一条唯一的流。
+由于多条流可能哈希到同一个桶，
+sfq 的内部哈希算法可按
+可配置的间隔扰动，
+使不公平只持续一小段时间。
+不过，扰动可能导致
+一些意外的包重排。
+linux-3.3 之后没有包重排问题，
+但如果重新哈希触及某个上限
+（流数或每条流的数据包数），
+则可能丢包。
+
+出队时，以轮询方式
+查询每个有数据的哈希桶。
+
+linux-3.3 之前，SFQ 的编译期
+最大长度为 128 个数据包，
+可分布在最多 128 个桶中
+（可用桶共 1024 个）。
+溢出时，对最满的桶
+执行尾丢弃，
+从而保持公平。
+
+linux-3.3 之后，SFQ 的最大
+长度为 65535 个数据包，
+divisor 上限为 65536。
+溢出时，对最满的桶执行
+尾丢弃，除非请求了 headdrop。
+
+.SH "参数"
+.TP
+divisor
+可用于设置不同的哈希表大小，
+自内核 2.6.39 起可用。
+指定的 divisor 必须是 2 的幂，
+且不能大于 65536。
+默认值：1024。
+.TP
+limit
+SFQ 的上限。
+可用于减小默认长度 127 个数据包。
+linux-3.3 之后可以调高。
+.TP
+depth
+每条流的数据包数上限
+（linux-3.3 之后）。
+默认为 127，可以调低。
+.TP
+perturb
+队列算法扰动的间隔（秒）。
+默认为 0，表示不扰动。
+不要设得太低，因为每次扰动
+都可能造成一些包重排或丢失。
+建议值：60
+使用外部流分类时，
+该值不起作用。
+最好增大 divisor 值，
+以降低哈希冲突的风险。
+.TP
+quantum
+一条流在一轮轮询过程中
+允许出队的字节数。
+默认为接口的 MTU，
+这也是建议值和最小值。
+.TP
+flows
+linux-3.3 之后，
+可以更改默认的流数上限。
+默认值为 127
+.TP
+headdrop
+SFQ 的默认行为是对一条流
+执行数据包尾丢弃。
+你可以改为请求头丢弃，
+因为这已知能为 TCP 流
+提供更好的反馈。
+.TP
+redflowlimit
+在每个 SFQ 流之上配置
+可选的 RED 模块。
+随机早期检测的原理是
+以概率方式标记或丢弃数据包。
+（RED 详情见 man tc-red）
+.nf
+redflowlimit 配置每个 SFQ 流
+实际（非平均）队列大小的
+硬上限（字节）。
+.fi
+.TP
+min
+开始可能进行标记时的
+平均队列大小。默认为
+.B max
+/3
+.TP
+max
+在该平均队列大小时，
+标记概率最大。默认为
+.B redflowlimit
+/4
+.TP
+probability
+标记的最大概率，
+以 0.0 到 1.0 的浮点数指定。
+默认值为 0.02
+.TP
+avpkt
+以字节指定。与 burst 一起
+用于确定平均队列大小计算的
+时间常数。默认值为 1000
+.TP
+burst
+用于确定平均队列大小
+受实际队列大小影响的速度。
+.nf
+默认值为：
+.B (2 * min + max) / (3 * avpkt)
+.fi
+.TP
+ecn
+RED 可以「标记」或「丢弃」。
+显式拥塞通知允许 RED
+通知远端主机其速率超出了
+可用带宽量。
+不支持 ECN 的主机只能通过
+丢弃数据包来通知。
+如果指定此参数，
+表明其主机遵守 ECN 的数据包
+只会被标记而不会被丢弃，
+除非队列大小达到
+.B depth
+个数据包。
+.TP
+harddrop
+如果平均流队列大小超过
+.B max
+字节，此参数强制丢弃，
+而不是 ECN 标记。
+.SH "示例与用法"
+
+挂载到设备 ppp0：
+.P
+# tc qdisc add dev ppp0 root sfq
+.P
+请注意，SFQ 与所有非整形
+（工作守恒）排队规则一样，
+只有在它拥有队列时才有用。
+当链路速度等于实际可用
+带宽时就是这种情况。
+这适用于普通电话调制解调器、
+ISDN 连接和直连的
+非交换以太网链路。
+.P
+大多数情况下，线缆调制解调器
+和 DSL 设备不属于这一类。
+连接到交换机并试图向
+同样连接到该交换机的
+拥塞网段发送数据时也是如此。
+.P
+在这种情况下，有效队列
+不在 Linux 内部，
+因此无法用于调度。
+.P
+将 SFQ 嵌入有类排队规则，
+以确保它拥有队列。
+
+可以与 sfq 一起使用
+外部分类器，例如仅按
+源/目的 IP 地址哈希流量：
+.P
+# tc filter add ... flow hash keys src,dst perturb 30 divisor 1024
+.P
+注意，给定的 divisor 应与
+sfq 使用的一致。
+如果你更改了 sfq 的默认值 1024，
+流哈希过滤器也使用相同的值。
+
+.P
+带可选 RED 模式的 sfq 示例：
+.P
+# tc qdisc add dev eth0 parent 1:1 handle 10: sfq limit 3000 flows 512 divisor 16384
+  redflowlimit 100000 min 8000 max 60000 probability 0.20 ecn headdrop
+
+.SH "来源"
+.TP
+o
+Paul E. McKenney "Stochastic Fairness Queuing",
+IEEE INFOCOMM'90 Proceedings, San Francisco, 1990.
+
+.TP
+o
+Paul E. McKenney "Stochastic Fairness Queuing",
+"Interworking: Research and Experience", v.2, 1991, p.113-131.
+
+.TP
+o
+另见：
+M. Shreedhar and George Varghese "Efficient Fair
+Queuing using Deficit Round Robin", Proc. SIGCOMM 95.
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-red (8)
+
+.SH "作者"
+Alexey N. Kuznetsov, <kuznet@ms2.inr.ac.ru>,
+Eric Dumazet <eric.dumazet@gmail.com>.
+.P
+本手册页由 bert hubert <ahu@ds9a.nl> 维护
