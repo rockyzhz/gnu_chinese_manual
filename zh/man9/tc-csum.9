@@ -1,0 +1,73 @@
+.ll 140
+.TH "Checksum action in tc" "9" "11 Jan 2015" "iproute2" "系统管理命令"
+.SH "名称"
+csum \- 校验和更新动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action csum"
+.I UPDATE
+
+.ti -8
+.IR UPDATE " := " TARGET " [ " UPDATE " ]"
+
+.ti -8
+.IR TARGET " := { "
+.BR ip4h " |"
+.BR icmp " |"
+.BR igmp " |"
+.BR tcp " |"
+.BR udp " |"
+.BR udplite " |"
+.BR sctp " |"
+.IR SWEETS " }"
+
+.ti -8
+.IR SWEETS " := { "
+.BR and " | " or " | " + " }"
+.SH "描述"
+.B csum
+动作触发对指定数据包包头的校验和重新计算。
+它通常用于在
+.B pedit
+动作修改了数据包内容之后，
+修正不正确的校验和。
+.SH "选项"
+.TP
+.I TARGET
+指定要更新的包头：IPv4 包头
+.RB ( ip4h )、
+ICMP 包头
+.RB ( icmp )、
+IGMP 包头
+.RB ( igmp )、
+TCP 包头
+.RB ( tcp )、
+UDP 包头
+.RB ( udp )、
+UDPLite 包头
+.RB ( udplite )
+或 SCTP 包头
+.RB ( sctp )。
+.TP
+.B SWEETS
+这些只是语法糖，内部会被忽略。
+.SH "示例"
+以下示例对源地址为 192.0.2.100 的入站数据包
+执行无状态 NAT，新的目的地址为 198.51.100.1。
+假设这些是 UDP 数据包，
+则 IP 和 UDP 校验和都必须重新计算：
+
+.RS
+.EX
+# tc qdisc add dev eth0 ingress handle ffff:
+# tc filter add dev eth0 prio 1 protocol ip parent ffff: \\
+	u32 match ip src 192.0.2.100/32 flowid :1 \\
+	action pedit munge ip dst set 198.51.100.1 pipe \\
+	csum ip and udp
+.EE
+.RE
+
+.SH "相关命令"
+.BR tc (8)、
+.BR tc-pedit (8)
