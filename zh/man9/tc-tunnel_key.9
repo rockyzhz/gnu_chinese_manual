@@ -1,0 +1,179 @@
+.ll 140
+.TH "Tunnel metadata manipulation action in tc" "9" "10 Nov 2016" "iproute2" "系统管理命令"
+.SH "名称"
+tunnel_key \- 隧道元数据操作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action tunnel_key" " { " unset " | "
+.IR SET " }"
+.ti -8
+.IR SET " := "
+.BR set " " src_ip
+.IR ADDRESS
+.BR dst_ip
+.IR ADDRESS
+.BI id " KEY_ID"
+.BI dst_port " UDP_PORT"
+.BI tos " TOS"
+.BI ttl " TTL"
+.RB "[ " csum " | " nocsum " ]"
+.SH "描述"
+.B tunnel_key
+动作与共享 IP 隧道设备配合使用，
+可以对数据包进行 IP 隧道封装或解封装，
+由
+.IR UNSET " 和 " SET
+两种操作模式体现。
+.I UNSET
+模式是可选的——即使不使用它，
+元数据信息也会在数据包处理结束时
+自动释放。
+.IR UNSET
+功能可用于流量在两个隧道之间转发的情况，
+此时第一个隧道的元数据会被用于
+第二个隧道所做的封装。
+.IR SET
+模式需要源和目的 IP
+.I ADDRESS
+以及隧道键 id
+.I KEY_ID
+，IP 隧道共享设备将用它们来创建隧道头。
+.B tunnel_key
+动作只有与
+.B mirred redirect
+动作配合、重定向到共享 IP 隧道设备时才有用，
+该设备会使用元数据（对于
+.I SET
+）并清除由它创建的元数据（对于
+.I UNSET
+）。
+.SH "选项"
+.TP
+.B unset
+清除由 IP 隧道设备创建的隧道元数据。
+此功能不是必需的，
+只在某些特定场景下使用（如上所述）。
+.TP
+.B set
+设置供 IP 隧道设备使用的隧道元数据。
+需要
+.B src_ip
+和
+.B dst_ip
+选项。
+.B id
+、
+.B dst_port
+、
+.B geneve_opts
+、
+.B vxlan_opts
+和
+.B erspan_opts
+是可选的。
+.RS
+.TP
+.B id
+隧道 ID（例如 VXLAN 隧道中的 VNI）
+.TP
+.B src_ip
+外层头源 IP 地址（IPv4 或 IPv6）
+.TP
+.B dst_ip
+外层头目的 IP 地址（IPv4 或 IPv6）
+.TP
+.B dst_port
+外层头目的 UDP 端口
+.TP
+.B geneve_opts
+Geneve 可变长度选项。
+.B geneve_opts
+以 CLASS:TYPE:DATA 的形式指定，
+其中 CLASS 表示为 16 位十六进制值，
+TYPE 表示为 8 位十六进制值，
+DATA 表示为可变长度的十六进制值。
+另外，多个选项可以用逗号分隔列出。
+.TP
+.B vxlan_opts
+Vxlan 元数据选项。
+.B vxlan_opts
+以 GBP 的形式指定，为一个 32 位数。
+不支持多个选项。
+.TP
+.B erspan_opts
+Erspan 元数据选项。
+.B erspan_opts
+以 VERSION:INDEX:DIR:HWID 的形式指定，
+其中 VERSION 表示为 8 位数，
+INDEX 表示为 32 位数，
+DIR 和 HWID 表示为 8 位数。
+不支持多个选项。注意 INDEX 在 VERSION 为 1 时使用，
+DIR 和 HWID 在 VERSION 为 2 时使用。
+.TP
+.B tos
+外层头 TOS
+.TP
+.B ttl
+外层头 TTL
+.TP
+.RB [ no ] csum
+控制外层 UDP 校验和。设置为
+.B csum
+时（这是默认值），
+会计算外层 UDP 校验和并包含在数据包中。
+设置为
+.BR nocsum
+时，外层 UDP 校验和为零。
+注意，当与 IPv6 一起使用零 UDP 校验和时，
+隧道另一端必须配置为接受此类数据包。
+在 Linux 中，这是 VXLAN 隧道接口的
+.B udp6zerocsumrx
+选项。
+.IP
+如果与 IPv6 一起使用
+.B nocsum
+，请确保你清楚自己在做什么。
+零 UDP 校验和对损坏数据包的防护较弱。
+详情见 RFC6935。
+.TP
+.B nofrag
+不允许 IP 分片。
+.RE
+.SH "示例"
+以下示例将 eth0 上传入的 ICMP 数据包
+封装进一个 vxlan 隧道，
+方法是将元数据设置为 VNI 11、
+源 IP 11.11.0.1 和目的 IP 11.11.0.2，
+并将带元数据的数据包重定向到设备 vxlan0，
+由它使用元数据进行实际封装：
+.RS
+.EX
+#tc qdisc add dev eth0 handle ffff: ingress
+#tc filter add dev eth0 protocol ip parent ffff: \\
+  flower \\
+    ip_proto icmp \\
+  action tunnel_key set \\
+    src_ip 11.11.0.1 \\
+    dst_ip 11.11.0.2 \\
+    id 11 \\
+  action mirred egress redirect dev vxlan0
+.EE
+.RE
+下面是
+.B unset
+功能的示例：外层 IP 和 VNI 11 的传入 VXLAN 流量
+由 vxlan0 解封装，
+并在重定向到 tunl1 设备之前清除元数据：
+.RS
+.EX
+#tc qdisc add dev eth0 handle ffff: ingress
+#tc filter add dev vxlan0 protocol ip parent ffff: \
+  flower \\
+	  enc_src_ip 11.11.0.2 enc_dst_ip 11.11.0.1 enc_key_id 11 \
+	action tunnel_key unset \
+	action mirred egress redirect dev tunl1
+.EE
+.RE
+.SH "相关命令"
+.BR tc (8)
