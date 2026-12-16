@@ -1,0 +1,521 @@
+.ll 140
+.TH SG_WRITE_SAME "9" "June 2020" "sg3_utils\-1.45" "sg3_utils 工具"
+.SH "名称"
+sg_write_same \- 发送 SCSI WRITE SAME 命令
+.SH "概述"
+.B sg_write_same
+[\fI\-\-10\fR] [\fI\-\-16\fR] [\fI\-\-32\fR] [\fI\-\-anchor\fR]
+[\fI\-\-ff\fR] [\fI\-\-grpnum=GN\fR] [\fI\-\-help\fR] [\fI\-\-in=IF\fR]
+[\fI\-\-lba=LBA\fR] [\fI\-\-lbdata\fR] [\fI\-\-num=NUM\fR]
+[\fI\-\-ndob\fR] [\fI\-\-pbdata\fR] [\fI\-\-timeout=TO\fR]
+[\fI\-\-unmap\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+[\fI\-\-wrprotect=WPR\fR] [\fI\-\-xferlen=LEN\fR]
+\fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI
+WRITE SAME（10、16 或 32 字节）命令。
+该命令把给定的块写入 \fIDEVICE\fR 上
+从逻辑块地址 \fILBA\fR 开始的
+连续块，共写 \fINUM\fR 次。
+.PP
+要多次写入的块的长度，
+取自 \fILEN\fR 参数，
+或给定输入文件 \fIIF\fR 的长度，
+或对 \fIDEVICE\fR 调用
+READ CAPACITY(16) 得到。
+要写入的块的内容取自输入文件 \fIIF\fR，
+否则使用零。
+如果调用了 READ CAPACITY(16)
+（这意味着未给出 \fIIF\fR），
+且 PROT_EN 位被置位，
+则会多发送 8 字节
+（即超出逻辑块大小）的 0xff。
+如果 READ CAPACITY(16) 失败，
+则用 READ CAPACITY(10)
+来确定块大小。
+.PP
+如果 \fI\-\-10\fR、\fI\-\-16\fR 和
+\fI\-\-32\fR 都未给出，
+则发送 WRITE SAME(10)，
+除非满足下列条件之一。
+如果 \fILBA\fR（加上 \fINUM\fR）
+超过 32 位，\fINUM\fR 超过 65535，
+或给出了 \fI\-\-unmap\fR 选项，
+则发送 WRITE SAME(16)。
+\fI\-\-10\fR、\fI\-\-16\fR 和
+\fI\-\-32\fR 选项互斥。
+.PP
+SBC\-3 修订版 35d 引入了
+"No Data\-Out Buffer"（NDOB）位，
+置位时可免去随命令向 \fIDEVICE\fR
+发送单个数据块的要求。
+只有 WRITE SAME（16 和 32 字节）
+支持 NDOB 位。
+给出该位时，假定用户块为零；
+如有需要，假定保护信息为 0xff。
+.PP
+在 SBC\-3 修订版 26 中，
+UNMAP 和 ANCHOR 位被加入
+WRITE SAME (10) 命令。
+由于 UNMAP 位自 SBC\-3 修订版 18 起
+已存在于 WRITE SAME (16)
+和 WRITE SAME (32) 中，
+给出 \fI\-\-unmap\fR 选项时，
+默认使用两者中较小的一个
+（即 WRITE SAME (16)）。
+要发送 WRITE SAME (10)，
+请使用 \fI\-\-10\fR 选项。
+.PP
+.B 注意：
+WRITE SAME(10、16 和 32) 命令
+可能把 \fINUM\fR 为零解释为
+写到 \fIDEVICE\fR 的末尾。
+本工具将 \fINUM\fR 默认为 1。
+WRITE SAME 命令没有 IMMED 位，
+因此如果 \fINUM\fR 很大（或为零），
+调用本工具可能耗时很长，
+甚至与 FORMAT UNIT 命令相当。
+在这种情况下，
+命令超时值 \fITO\fR 可能需要
+从默认值 60 秒调大。
+在 SBC\-3 修订版 26 中，
+WSNZ（write same no zero）位
+被加入 Block Limits VPD 页 [0xB0]。
+置位时，WRITE SAME 命令
+不接受 \fINUM\fR 为零。
+同一 SBC\-3 修订版还向
+Block Limits VPD 页加入了
+"Maximum Write Same Length" 字段。
+.PP
+Logical Block Provisioning VPD 页
+[0xB2] 包含 LBPWS 和 LBPWS10 位。
+如果 LBPWS 置位，
+则 WRITE SAME (16) 支持 UNMAP 位。
+如果 LBPWS10 置位，
+则 WRITE SAME (10) 支持 UNMAP 位。
+如果 LBPWS 或 LBPWS10 任一置位，
+且支持 WRITE SAME (32)，
+则 WRITE SAME (32) 支持 UNMAP 位。
+.PP
+为防止误执行类似
+\&'sg_write_same /dev/sda' 的命令，
+把 /dev/sda 的 LBA 0 用零覆盖，
+\fI\-\-in=IF\fR、\fI\-\-lba=LBA\fR 或
+\fI\-\-num=NUM\fR 选项
+至少必须给出一个。
+显然，本工具能销毁大量用户数据，
+请仔细检查选项。
+.SH "选项"
+长选项的参数对短选项同样必需。
+选项按长选项名的字母顺序排列。
+.TP
+\fB\-R\fR, \fB\-\-10\fR
+向 \fIDEVICE\fR 发送
+SCSI WRITE SAME (10) 命令。
+为该命令设置 \fI\-\-unmap\fR
+（和 \fI\-\-anchor\fR）选项的能力
+是在 SBC\-3 修订版 26 中加入的。
+.TP
+\fB\-S\fR, \fB\-\-16\fR
+向 \fIDEVICE\fR 发送
+SCSI WRITE SAME (16) 命令。
+.TP
+\fB\-T\fR, \fB\-\-32\fR
+向 \fIDEVICE\fR 发送
+SCSI WRITE SAME (32) 命令。
+.TP
+\fB\-a\fR, \fB\-\-anchor\fR
+在 cdb 中置位 ANCHOR 位。
+在 SBC\-3 修订版 22 中引入。
+该草案要求同时指定
+\fI\-\-unmap\fR 选项。
+.TP
+\fB\-f\fR, \fB\-\-ff\fR
+给出此选项时，
+随命令发送的 data\-out 缓冲区
+用 0xff 字节初始化。
+.TP
+\fB\-g\fR, \fB\-\-grpnum\fR=\fIGN\fR
+把 'Group number' 字段设为 \fIGN\fR。
+默认值为零。
+\fIGN\fR 应为 0 到 63 之间的值。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-i\fR, \fB\-\-in\fR=\fIIF\fR
+从名为 \fIIF\fR 的文件读取数据
+（二进制），用作 SCSI WRITE SAME
+命令的 data\-out 缓冲区。
+data\-out 缓冲区的长度为
+\fI\-\-xferlen=LEN\fR，
+未给出时为 \fIIF\fR 文件的长度。
+如果 \fIIF\fR 是 "\-"，
+则读取标准输入。
+如果此选项和 \fI\-\-ff\fR 都未给出，
+则用 0x00 字节填充，
+data\-out 缓冲区的长度取自
+\fI\-\-xferlen=LEN\fR，
+或通过调用 READ CAPACITY(16 或 10)
+得到。
+如果 READ CAPACITY(16) 的响应中
+PROT_EN 位被置位，
+则 data\-out 缓冲区大小
+会相应调整，最后 8 字节设为 0xff。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+其中 \fILBA\fR 是 WRITE SAME 命令
+起始的逻辑块地址。
+默认为 lba 0，
+在使用中的磁盘上覆盖它很危险。
+除非以 '0x' 为前缀
+或以 'h' 结尾，
+否则按十进制理解。
+.TP
+\fB\-L\fR, \fB\-\-lbdata\fR
+在 WRITE SAME cdb 中
+置位 LBDATA 位。
+该位于 2012 年 9 月的
+sbc3r32 中被废弃。
+.TP
+\fB\-N\fR, \fB\-\-ndob\fR
+在 WRITE SAME（16 和 32 字节）
+命令中置位 NDOB 位。
+NDOB 表示 No Data\-Out Buffer。
+默认清除此位。
+给出此选项时，
+不允许 \fI\-\-in=IF\fR，
+且只有 \fILEN\fR 为 0 时
+才能给出 \fI\-\-xferlen=LEN\fR。
+.br
+默认每个块都写入零，
+但根据其他设置，
+也可能写入
+"provisioning initialization pattern"。
+.TP
+\fB\-n\fR, \fB\-\-num\fR=\fINUM\fR
+其中 \fINUM\fR 是从 \fILBA\fR 开始
+要写入 data\-out 缓冲区的块数。
+\fINUM\fR 的默认值为 1。
+该值对应 WRITE SAME cdb 中的
+'Number of logical blocks' 字段。
+.br
+注意，\fINUM\fR 值为 0 时，
+可能被解释为把 data\-out 缓冲区
+写入从 \fILBA\fR 开始
+到 \fIDEVICE\fR 末尾的每个块。
+如果 Block Limits VPD 页中的
+WSNZ 位（在 sbc3r26 中引入，
+2011 年 1 月）被置位，
+则不允许值为 0，
+会产生 Invalid request sense key。
+.TP
+\fB\-P\fR, \fB\-\-pbdata\fR
+在 WRITE SAME cdb 中
+置位 PBDATA 位。
+该位于 2012 年 9 月的
+sbc3r32 中被废弃。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fITO\fR
+其中 \fITO\fR 是命令超时值，
+单位为秒。默认值为 60 秒。
+如果 \fINUM\fR 很大（或为零），
+WRITE SAME 命令完成所需时间
+可能远超过 60 秒。
+.TP
+\fB\-U\fR, \fB\-\-unmap\fR
+在 WRITE SAME(10、16 和 32) cdb 中
+置位 UNMAP 位。
+见下文「取消映射」节。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（调试信息）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本字符串后退出。
+.TP
+\fB\-w\fR, \fB\-\-wrprotect\fR=\fIWPR\fR
+把 WRITE SAME cdb 中的
+"Write protect" 字段设为 \fIWPR\fR。
+默认值为零。
+\fIWPR\fR 应为 0 到 7 之间的值。
+当 \fIWPR\fR 为 1 或更大，
+且磁盘的保护类型为 1 或更大时，
+预期或生成 8 字节额外的保护信息
+（放入命令的 data\-out 缓冲区）。
+.TP
+\fB\-x\fR, \fB\-\-xferlen\fR=\fILEN\fR
+其中 \fILEN\fR 是
+data\-out 缓冲区的长度。
+默认为 \fIIF\fR 文件的长度，
+未给出时，
+用 READ CAPACITY(16 或 10) 命令
+查找 'Logical block length in bytes'。
+如果 \fIDEVICE\fR 的保护类型
+为 1 或更大，
+且 WRPROTECT 字段
+（见 \fI\-\-wrprotect=WPR\fR）
+为 1 或更大，
+该数值可能增加 8 字节。
+如果同时给出此选项和 \fIIF\fR 选项，
+且 \fILEN\fR 超过 \fIIF\fR 文件长度，
+则 \fILEN\fR 为 data\-out 缓冲区长度，
+用零作填充字节。
+.SH "取消映射"
+逻辑块预配（logical block provisioning）
+是 SBC\-3 修订版 25 中引入的新术语，
+指把块标记为未使用的能力。
+对于大型存储阵列，
+这是预配少于 READ CAPACITY 命令
+所报告可用量的物理存储的方法，
+在 WRITE 命令需要时
+可能再分配更多物理存储。
+对于闪存（如 SSD 驱动器），
+当已知大片（或几乎全部）闪存未使用时，
+这是一种可能省电
+（也许还能省访问时间）的方法。
+SSD 需要磨损均衡算法
+才能有可接受的耐久度，
+通常会过度预配以简化这些算法；
+因此它们通常包含的物理闪存
+多于其逻辑大小所对应的量。
+.PP
+对逻辑块预配的支持，
+由 READ CAPACITY(16) 命令响应中
+LBPME 位被置位来指示
+（见 sg_readcap 工具）。
+这意味着 UNMAP 或
+WRITE SAME(16) 命令至少实现了一个。
+如果实现了 UNMAP 命令，
+则 Block Limits VPD 页中的
+"Maximum unmap LBA count" 和
+"Maximum unmap block descriptor count"
+字段都应大于零。
+READ CAPACITY(16) 命令响应
+还包含 LBPRZ 位，
+置位时表示读取已取消映射的块
+会返回零作为数据
+（如果保护信息生效，
+则为其返回 0xff 字节）。
+在 SBC\-3 修订版 27 中，
+同样的 LBPRZ 位被加入
+Logical Block Provisioning VPD 页。
+.PP
+在 SBC\-3 修订版 25 中，
+LBPU 和 ANC_SUP 位被加入
+Logical Block Provisioning VPD 页。
+LBPU 置位时表示设备支持 UNMAP 命令
+（见 sg_unmap 工具）。
+ANC_SUP 位被置位时，
+表示设备支持锚定 LBA。
+.PP
+当 cdb 中 UNMAP 位被置位时，
+data\-out 缓冲区也会被发送。
+此外，该 data\-out 缓冲区的数据部分
+应全为 0x0 字节，
+而数据保护块（若存在，
+为末尾 8 字节）应设为 0xff 字节。
+如果不满足这些条件
+且 LBPRZ 位被置位，
+则 UNMAP 位被忽略，
+data\-out 缓冲区被写入 \fIDEVICE\fR，
+如同 UNMAP 位为零。
+在没有 \fI\-\-in=IF\fR 选项时，
+本工具会尝试构建一个 data\-out 缓冲区，
+满足 \fIDEVICE\fR 对 cdb 中
+UNMAP 位采取行动的要求。
+.PP
+逻辑块也可通过 SCSI UNMAP
+和 FORMAT UNIT 命令取消映射
+（见 sg_unmap 和 sg_format 工具）。
+.PP
+SCSI 中的取消映射能力，
+与置位 "Trim" 位的
+ATA DATA SET MANAGEMENT 命令密切相关。
+该 ATA trim 能力与称为 NCQ 的
+SATA 命令队列配合不佳。
+T13 引入了名为
+SFQ DATA SET MANAGEMENT 的新命令，
+同样带有 "Trim" 位来解决该问题。
+置位 UNMAP 位的 SCSI WRITE SAME
+和 UNMAP 命令，
+与 SCSI 队列没有任何问题。
+.SH "注释"
+各种数值参数（如 \fILBA\fR）
+可包含乘数后缀，
+或以十六进制给出。
+见 sg3_utils(8) man 页中的
+"NUMERIC ARGUMENTS" 节。
+.PP
+在 Linux 中，lk 3.17 之前，
+sg 驱动不支持大于 16 字节的 cdb。
+因此与 sg 驱动关联的
+/dev/sg1 之类的设备节点，
+在本工具给出 \fI\-\-32\fR 选项时
+（或由其他选项隐含时）会失败。
+带有 /dev/bsg/6:0:0:1 之类设备节点的
+bsg 驱动，
+自 lk 2.6.28 引入起
+就支持大于 16 字节的 cdb。
+.SH "退出状态"
+sg_write_same 成功时退出状态为 0。
+其他情况见 sg3_utils(8) man 页。
+.SH "示例"
+警告：以下所有示例都会覆盖
+一个或多个块上的数据，
+可能清空整个磁盘。
+.PP
+一个简单用法是，
+从给定的 LBA（包含该 LBA）起，
+写入 63 个零块：
+.PP
+  sg_write_same \-\-lba=0x1234 \-\-num=63 /dev/sdc
+.PP
+由于未给出 \fI\-\-xferlen=LEN\fR，
+本工具会对 /dev/sdc 调用
+READ CAPACITY 命令，
+确定一个逻辑块的字节数。
+假设为 512 字节。
+由于未给出 \fI\-\-in=IF\fR，
+假定为一个零块。
+于是从 LBA 0x1234（包含）起
+写入 63 个零块
+（每块含 512 字节）。
+注意，按 SBC\-3 要求，
+data\-out 缓冲区中
+只向 SCSI WRITE SAME 命令
+传递一个零块。
+用 WRITE SAME SCSI 命令
+写入一个或多个零块，
+等同于 NVMe 命令：Write Zeroes。
+.br
+现在我们把零块写入整个磁盘。
+[注意，sanitize 类命令还会清除
+不直接可见的块和元数据]：
+.PP
+  sg_write_same \-\-lba=0x0 \-\-num=0 /dev/sdc
+.PP
+是的，在此语境中，
+\-\-num=0 表示磁盘的其余部分。
+上述调用可能因 Block Limits VPD 页中
+WSNZ 位被置位而报错。
+为绕过这一点，可尝试：
+.PP
+  sg_write_same \-\-lba=0x0 \-\-ndob /dev/sdc
+.PP
+如果受支持，
+此调用还有不发送零的
+data out 缓冲区的好处。
+注意，每个块可能写入的是
+"provisioning initialization pattern"，
+而不是零。
+.PP
+下面是类似的示例，
+但在此情况下，
+块被「取消映射」
+（ATA 术语中称 "trimmed"），
+而不是清零：
+.PP
+  sg_write_same \-\-unmap \-L 0x1234 \-n 63 /dev/sdc
+.PP
+注意，如果 READ CAPACITY(16) 响应中
+LBPRZ 位被置位
+（即 LPPRZ 是
+logical block provisioning read zeros
+的首字母缩写），
+则这两个示例做的是同一件事，
+至少从后续读取的角度看是如此。
+.PP
+本工具也可用于在以大于零的
+保护类型格式化的磁盘上
+写入保护信息（PI）。
+PI 是附加在逻辑块用户数据后的
+8 字节额外数据：
+前两个字节是 CRC（"guard"），
+接下来两个字节是
+"application tag"，
+最后四个字节是 "reference tag"。
+对于保护类型 1 和 2，
+如果 application tag 为 0xffff，
+则不应（对照用户数据）检查 guard。
+.PP
+在此示例中，
+假设逻辑块大小（用户数据）为
+512 字节，
+磁盘已用保护类型 1 格式化。
+由于我们要修改 LBA 2468，
+先取一份它的副本：
+.PP
+  dd if=/dev/sdb skip=2468 bs=512 of=2468.bin count=1
+.PP
+下面的命令行把 LBA 2468 上的
+用户数据设为零，
+PI 设为 8 个 0xFF 字节：
+.PP
+  sg_write_same \-\-lba=2468 /dev/sdb
+.PP
+读回该块应成功，
+因为 application tag 为 0xffff，
+抑制了 guard（CRC）检查
+（否则检查会出错）：
+.PP
+  dd if=/dev/sdb skip=2468 bs=512 of=/dev/null count=1
+.PP
+现在尝试创建一个二进制文件，
+用户数据为零，
+application tag 为 0x0000，
+其他两个 PI 字段为 0xff 字节。
+在文件中创建 0xff 字节
+（在 Unix 中）很麻烦，
+如下面的 "tr" 命令所示：
+.PP
+  dd if=/dev/zero bs=1 count=512 of=ud.bin
+  tr "\\000" "\\377" < /dev/zero | dd bs=1 of=ff_s.bin count=8
+  cat ud.bin ff_s.bin > lb.bin
+  dd if=/dev/zero bs=1 count=2 seek=514 conv=notrunc of=lb.bin
+.PP
+生成的文件可用
+\&'hexdump \-C lb.bin' 查看，
+应包含 520 字节。
+现在该文件可如下写入 LBA 2468：
+.PP
+  sg_write_same \-\-lba=2468 wrprotect=3 \-\-in=lb.bin /dev/sdb
+.PP
+注意 \fI\-\-wrprotect=3\fR
+而不是设为 1，
+因为我们希望即使 PI 数据现在
+表明用户数据已损坏，
+WRITE SAME 命令仍能成功。
+当尝试读取该 LBA 时，
+应发生错误：
+.PP
+  dd if=/dev/sdb skip=2468 bs=512 of=/dev/null count=1
+.PP
+dd 的错误信息不太有表现力，
+如果检查 dmesg，
+应有一行类似：
+"[sdb]  Add. Sense: Logical block guard check
+failed"。
+该块可通过再次执行
+"sg_write_same \-\-lba=1234
+/dev/sdb" 来修正，
+或恢复该 LBA 的原始内容：
+.PP
+  dd if=2468.bin bs=512 seek=2468 of=/dev/sdb conv=notrunc count=1
+.PP
+希望 dd 命令在输出文件
+是块设备时，
+永远不会尝试截断它。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2009\-2020 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.ad l
+.B sg_format,sg_get_lba_status,sg_readcap,sg_vpd,sg_unmap,
+.B sg_write_x(sg3_utils)
