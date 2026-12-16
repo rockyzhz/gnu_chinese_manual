@@ -1,0 +1,145 @@
+.ll 140
+.TH offwaketime 9 "2016-01-30" "USER COMMANDS" "用户命令"
+.SH "名称"
+offwaketime \- 按 off-CPU 栈加唤醒者栈
+汇总阻塞时间\&. 使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B offwaketime [\-h] [\-p PID | \-t TID | \-u | \-k] [\-U | \-K] [\-d] [\-f] [\-\-stack-storage-size STACK_STORAGE_SIZE] [\-m MIN_BLOCK_TIME] [\-M MAX_BLOCK_TIME] [\-\-state STATE] [duration]
+.SH "描述"
+本程序显示被阻塞而处于
+\&"off-CPU\&" 状态的内核栈跟踪与任务名，
+以及唤醒它们的线程的栈跟踪与任务名，
+还有从被阻塞到被唤醒的总耗时\&.
+它结合了 offcputime 与 wakeuptime
+两个工具的汇总方式\&.
+测得的时间与 off-CPU 时间非常接近，
+不过 off-CPU 时间可能多包含一点
+在运行队列中等待调度的时间\&.
+组合后的栈、任务名与总时间
+在内核上下文中汇总以提高效率，
+使用一个 eBPF map\&.
+.PP
+输出的汇总能进一步帮助你找出
+线程阻塞的原因，并量化从阻塞
+到唤醒的时间\&.
+它涵盖各类阻塞活动：磁盘 I/O、
+网络 I/O、锁、缺页、换页、睡眠、
+非自愿上下文切换等\&.
+.PP
+这与 CPU 剖析（如 CPU 火焰图）互补，
+后者显示 on-CPU 的时间\&.
+本工具显示 off-CPU 阻塞的时间，
+其输出，尤其是 \-f 格式，
+可用来生成 \&"off-wake time
+火焰图\&"\&.
+.PP
+参见 http://www.brendangregg.com/FlameGraphs/offcpuflamegraphs.html
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-f
+以折叠栈格式打印输出\&.
+.TP
+\-p PID
+仅跟踪此进程 ID（在内核中过滤）\&.
+可以是用逗号分隔的 PID 列表\&.
+.TP
+\-t TID
+仅跟踪此线程 ID（在内核中过滤）\&.
+可以是用逗号分隔的 TID 列表\&.
+.TP
+\-u
+仅跟踪用户线程（不含内核线程）\&.
+.TP
+\-k
+仅跟踪内核线程（不含用户线程）\&.
+.TP
+\-U
+仅显示用户空间的栈
+（不含内核空间栈）\&.
+.TP
+\-K
+仅显示内核空间的栈
+（不含用户空间栈）\&.
+.TP
+\-d, --delimited
+在内核/用户栈之间插入分隔符
+.TP
+\-\-stack-storage-size STACK_STORAGE_SIZE
+更改可存储和显示的
+唯一栈跟踪数量\&.
+.TP
+duration
+跟踪时长，单位为秒\&.
+.TP
+\-m MIN_BLOCK_TIME
+存储跟踪记录的阻塞时间下限，
+单位为微秒（默认 1）
+.TP
+\-M MAX_BLOCK_TIME
+存储跟踪记录的阻塞时间上限，
+单位为微秒（默认 U64_MAX）
+.TP
+\-\-state
+按此线程状态位掩码过滤
+（例如 2 == TASK_UNINTERRUPTIBLE）\&.
+状态定义见 include/linux/sched.h\&.
+.SH "示例"
+.TP
+跟踪所有线程阻塞事件，并（在内核中）
+按用户与内核 off-CPU 栈跟踪、
+唤醒者栈跟踪、任务名和
+总阻塞时间汇总：
+#
+.B offwaketime
+.TP
+仅跟踪 5 秒：
+#
+.B offwaketime 5
+.TP
+跟踪 5 秒，以折叠栈格式输出
+（适合生成火焰图），仅用户模式线程：
+#
+.B offwaketime -fu 5
+.TP
+仅跟踪 PID 185：
+#
+.B offwaketime -p 185
+.SH "开销"
+本工具为提高效率在内核中汇总
+唯一的栈跟踪对，从而能以比
+在用户空间后处理的方法更高的
+速率跟踪事件\&.
+栈跟踪与时间数据只在打印输出时
+拷贝到用户空间一次\&.
+这些技术虽大大降低了开销，
+但调度器事件仍是高频事件，
+每秒可超过 100 万次，
+因此仍应谨慎使用\&.
+用于生产环境前先测试\&.
+.PP
+若开销仍成问题，可看看
+最小阻塞时间选项\&.
+若目标是追查较长的阻塞事件，
+可增大该值以过滤较短的阻塞事件，
+进一步降低开销\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另可查看 bcc 发行包中配套的
+_examples.txt 文件，其中包含
+本工具的示例用法、输出与说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+offcputime(8), wakeuptime(8)
