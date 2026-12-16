@@ -1,0 +1,157 @@
+.ll 140
+.TH nfsslower 9 "2017-09-01" "USER COMMANDS" "用户命令"
+.SH "名称"
+nfsslower \- 跟踪缓慢的 NFS 文件操作，
+并给出每个事件的详情\&.
+.SH "概述"
+.B nfsslower [\-h] [\-j] [\-p PID] [min_ms]
+.SH "描述"
+本工具跟踪常见的 NFSv3 和 NFSv4
+文件操作：读、写、打开和 getattr\&.
+它测量这些操作所花的时间，
+并打印每个超过阈值的操作的详情\&.
+.PP
+警告：参见「开销」一节\&.
+.PP
+默认使用 10 毫秒的最小阈值\&.
+若阈值设为 0，则打印所有事件
+（警告：输出会很多）\&.
+.PP
+由于本工具通过跟踪
+nfs_file_operations 接口函数工作，
+这些函数若有变化，
+本工具也需要随之更新\&.
+.PP
+本工具使用 kprobe 对内核插桩，
+获取入口和出口信息；
+将来更可取的方式是使用 tracepoint\&.
+目前 nfs_read_file、nfs_write_file
+和 nfs_open_file 还没有可用的
+tracepoint，nfs_getattr 虽然有
+入口和出口 tracepoint，
+但为保持一致，我们选择使用 kprobe\&.
+.PP
+由于这使用了 BPF，
+只有 root 用户才能使用本工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+\-p PID
+只跟踪该 PID\&.
+.TP
+\-j
+以 CSV 格式输出跟踪结果\&.
+.TP
+min_ms
+要跟踪的最小 I/O 延迟（时长），
+以毫秒计\&. 默认值为 10 毫秒\&.
+.SH "示例"
+.TP
+跟踪慢于 10 毫秒的
+同步文件读和写：
+#
+.B nfsslower
+.TP
+跟踪慢于 1 毫秒的操作：
+#
+.B nfsslower 1
+.TP
+跟踪慢于 1 毫秒的操作，
+并只以可解析的格式（CSV）输出字段：
+#
+.B nfsslower \-j 1
+.TP
+跟踪所有文件读和写
+（警告：输出会很多）：
+#
+.B nfsslower 0
+.TP
+只跟踪 PID 181 中
+慢于 1 毫秒的操作：
+#
+.B nfsslower \-p 181 1
+.SH "字段"
+.TP
+TIME(s)
+自看到第一个 I/O 以来，
+I/O 完成的时间，以秒计\&.
+.TP
+COMM
+进程名\&.
+.TP
+PID
+进程 ID\&.
+.TP
+T
+操作类型\&. R == 读，W == 写，
+O == 打开，G == getattr\&.
+.TP
+OFF_KB
+I/O 的文件偏移，以 KB 计\&.
+.TP
+BYTES
+I/O 的大小，以字节计\&.
+.TP
+LAT(ms)
+I/O 的延迟（时长），
+从 VFS 向文件系统发出 I/O 起，
+到 I/O 完成为止\&.
+该时间包含 RPC 延迟、网络延迟、
+缓存查找、远程文件服务器
+处理延迟等\&.
+它更准确地衡量了应用程序
+向文件服务器发起 NFS 读/写调用时
+所承受的延迟\&.
+.TP
+FILENAME
+缓存的内核文件名
+（来自 dentry->d_name.name）\&.
+.TP
+ENDTIME_us
+完成时间戳，以微秒计（仅 \-j）\&.
+.TP
+OFFSET_b
+文件偏移，以字节计（仅 \-j）\&.
+.TP
+LATENCY_us
+I/O 的延迟（时长），
+以微秒计（仅 \-j）\&.
+.SH "开销"
+这会给 NFS 操作加上低开销的插桩，
+包括来自文件系统缓存的读和写\&.
+这类读、写，尤其是 getattr，
+可能非常频繁
+（取决于工作负载；例如每秒 100 万次），
+到那时本工具的开销
+（即使它不打印任何「较慢」事件）
+也会开始变得显著\&.
+使用前请先测量并量化\&.
+如果这持续成为问题，
+可考虑改用只在内核内
+打印汇总的工具\&.
+本工具已在 NFSv3 和 NVSv4 上测试，
+但它也可能适用于 NFSv{1,2}，
+因为它跟踪的是 nfs_file_operations
+中的通用函数\&.
+.PP
+注意，本工具的开销
+应小于 fileslower(8)，
+因为本工具只针对 NFS 函数，
+而不是所有文件读/写路径\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另外可查看 bcc 发行版中
+附带的 nfsslower_examples.txt 文件，
+其中包含本工具的
+使用示例、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Samuel Nair
+.SH "相关命令"
+biosnoop(8), funccount(8), fileslower(8)
