@@ -1,0 +1,81 @@
+.ll 140
+.TH "Generic actions in tc" "9" "11 Jan 2023" "iproute2" "系统管理命令"
+.SH "名称"
+gact \- 通用动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action gact"
+.IR CONTROL " [ " RAND " ] [ " INDEX " ]"
+.ti -8
+.IR CONTROL " := { "
+.BR reclassify " | " drop " | " continue " | " pass " | " pipe " | "
+.br
+.BI "goto chain " "CHAIN_INDEX"
+|
+.br
+.BI "jump " "JUMP_COUNT"
+}
+
+.ti -8
+.IR RAND " := "
+.BI random " RANDTYPE CONTROL VAL"
+.ti -8
+.IR RANDTYPE " := { "
+.BR netrand " | " determ " }"
+.ti -8
+.IR VAL " := 不超过 10000 的数字"
+.ti -8
+.IR JUMP_COUNT " := 从动作列表开头起的绝对跳转"
+.ti -8
+.IR INDEX " := 所用的索引值"
+.SH "描述"
+.B gact
+动作允许重新分类、丢弃、通过或接受数据包。
+目前只有两种算法。一种是确定性的，
+另一种使用内核内部的 netrand。
+.SH "选项"
+.TP
+.BI random " RANDTYPE CONTROL VAL"
+采取该动作的概率，以每
+.I VAL
+个数据包中取 1 个表示。
+.TP
+.I CONTROL
+指示数据包匹配时
+.B tc
+应如何继续处理。
+.I CONTROL
+各可能值的说明，
+见
+.BR tc-actions (8)。
+.SH "示例"
+在入口应用一条规则，
+丢弃来自给定源地址的数据包。
+.RS
+.EX
+# tc filter add dev eth0 parent ffff: protocol ip prio 6 u32 match ip src \
+10.0.0.9/32 flowid 1:16 action drop
+.EE
+.RE
+
+使用 netrand 生成器，
+随机放行源地址每 10 个数据包中的 1 个
+.RS
+.EX
+# tc filter add dev eth0 parent ffff: protocol ip prio 6 u32 match ip src \
+10.0.0.9/32 flowid 1:16 action drop random netrand ok 10
+.EE
+.RE
+
+确定性地接受每第二个数据包
+.RS
+.EX
+# tc filter add dev eth0 parent ffff: protocol ip prio 6 u32 match ip src \
+10.0.0.9/32 flowid 1:16 action drop random determ ok 2
+.EE
+.RE
+.SH "相关命令"
+.BR tc (8),
+.BR tc-actions (8),
+.BR tc-u32 (8)
