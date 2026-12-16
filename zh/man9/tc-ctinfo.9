@@ -1,0 +1,212 @@
+.ll 140
+.TH "ctinfo action in tc" "9" "4 Jun 2019" "iproute2" "系统管理命令"
+.SH "名称"
+ctinfo \- tc connmark 处理动作
+.SH "概述"
+.B tc ... action ctinfo
+[
+.B dscp
+MASK [STATEMASK] ] [
+.B cpmark
+[MASK] ] [
+.B zone
+ZONE ] [
+.B CONTROL
+] [
+.B index
+<INDEX>
+]
+
+.SH "描述"
+CTINFO（Conntrack Information，
+连接跟踪信息）是一个 tc 动作，
+用于把 conntrack 标记中的数据
+取到各个字段中。目前它有两种
+相互独立的处理模式，
+可以看作两个子功能。
+.PP
+DSCP 模式把存放在 conntrack
+connmark 中的 DSCP 复制到
+IPv4/v6 的 diffserv 字段。
+复制是否执行，可以取决于同样
+存放在 connmark 中的一个标志。
+DSCP 模式旨在帮助在入方向
+恢复数据包分类，恢复后的分类
+随后可供 CAKE 等 qdisc 使用。
+在任何需要在跨链路时保持
+入方向分类的场合都可以使用它，
+这些链路否则会按自身策略
+抹除或重新映射分类。
+.PP
+CPMARK（copymark）模式把
+conntrack connmark 复制到
+数据包的 mark 字段。不带附加
+参数时，它在功能上与现有的
+connmark 动作完全等价。
+可以指定一个可选掩码，
+限定恢复 connmark 的哪些位。
+当 DSCP 与 CPMARK 模式
+组合使用时，这可能很有用。
+.PP
+DSCP 恢复与 CPMARK 复制
+维护有简单的统计（tc -s），
+其中 set 的值表示该模式下
+被修改的数据包计数。DSCP
+还包含一个错误计数，表示
+目标数据包的 diffserv 字段
+不可写的情况。
+.SH "参数"
+.SS "DSCP 模式参数："
+.IP mask
+一个由 6 个连续位组成的掩码，
+指示 DSCP 值在 32 位
+conntrack mark 字段中的位置。
+此模式必须提供掩码。
+mask 是一个 32 位无符号值。
+.IP statemask
+一个至少 1 位的掩码，指示
+条件恢复标志在 32 位
+conntrack mark 字段中的位置。
+statemask 的位不得与 mask
+的位重叠。如果 conntrack mark
+与 statemask 按位与的结果
+非零，则恢复 DSCP。
+statemask 是一个可选的
+32 位无符号值。
+.SS "CPMARK 模式参数："
+.IP mask
+把 conntrack mark 与 mask
+按位与的结果存入数据包的
+mark 字段。默认是 0xffffffff，
+即整个 mark 字段。
+mask 是一个可选的
+32 位无符号值。
+.SS "动作的整体参数："
+.IP zone
+为数据包做 conntrack 查找时
+指定 conntrack zone。
+zone 是一个 16 位无符号
+十进制值。默认是 0。
+.IP CONTROL
+以下关键字用于控制在此动作
+之后，如何继续遍历 qdisc、
+类、过滤器和动作组成的树。
+.RS
+.TP
+.B reclassify
+从当前列表中的第一个过滤器
+重新开始。
+.TP
+.B pipe
+继续执行挂在同一过滤器上的
+下一个动作。
+.TP
+.B drop
+丢弃数据包。
+.TP
+.B shot
+.B drop
+的同义词
+.TP
+.B continue
+用排在后面的下一个过滤器
+继续分类。
+.TP
+.B pass
+结束分类过程，返回调用它的
+qdisc 继续处理数据包。
+这是默认行为。
+.RE
+.IP index
+为此动作指定一个索引，
+以便在后续命令中识别它。
+index 是一个 32 位无符号
+十进制值。
+.SH "示例"
+经 IFB 在入方向有条件恢复
+DSCP 的示例
+.RS
+.EX
+
+#Set up the IFB interface
+.br
+tc qdisc add dev ifb4eth0 handle ffff: ingress
+
+#Put CAKE qdisc on it
+.br
+tc qdisc add dev ifb4eth0 root cake bandwidth 40mbit
+
+#Set interface UP
+.br
+ip link set dev ifb4eth0 up
+
+#Add 2 actions, ctinfo to restore dscp & mirred to redirect the packets to IFB
+.br
+tc filter add dev eth0 parent ffff: protocol all prio 10 u32 \\
+    match u32 0 0 flowid 1:1 action    \\
+    ctinfo dscp 0xfc000000 0x01000000  \\
+    mirred egress redirect dev ifb4eth0
+
+tc -s qdisc show dev eth0 ingress
+
+ filter parent ffff: protocol all pref 10 u32 chain 0
+ filter parent ffff: protocol all pref 10 u32 chain 0 fh 800: ht divisor 1
+ filter parent ffff: protocol all pref 10 u32 chain 0 fh 800::800 order 2048 key ht 800 bkt 0 flowid 1:1 not_in_hw
+  match 00000000/00000000 at 0
+    action order 1: ctinfo zone 0 pipe
+    index 2 ref 1 bind 1 dscp 0xfc000000 0x01000000 installed 72 sec used 0 sec DSCP set 1333 error 0 CPMARK set 0
+    Action statistics:
+    Sent 658484 bytes 1833 pkt (dropped 0, overlimits 0 requeues 0)
+    backlog 0b 0p requeues 0
+
+    action order 2: mirred (Egress Redirect to device ifb4eth0) stolen
+    index 1 ref 1 bind 1 installed 72 sec used 0 sec
+    Action statistics:
+    Sent 658484 bytes 1833 pkt (dropped 0, overlimits 0 requeues 0)
+    backlog 0b 0p requeues 0
+.EE
+.RE
+
+在出方向有条件恢复 DSCP 的示例
+.PP
+这看起来似乎没有道理，因为用
+iptables 标记出方向数据包很容易
+实现，然而 iptables 的流分类规则
+可能非常庞大，因此某种
+「设置一次便可不管」的做法
+可能很有用，尤其是在 CPU
+受限的设备上。
+.RS
+.EX
+
+# Send unmarked connections to a marking chain which needs to store a DSCP
+and set statemask bit in the connmark
+.br
+iptables -t mangle -A POSTROUTING -o eth0 -m connmark \\
+    --mark 0x00000000/0x01000000 -g CLASS_MARKING_CHAIN
+
+# Apply marked DSCP to the packets
+.br
+tc filter add dev eth0 protocol all prio 10 u32 \\
+    match u32 0 0 flowid 1:1 action \\
+    ctinfo dscp 0xfc000000 0x01000000
+
+tc -s filter show dev eth0
+ filter parent 800e: protocol all pref 10 u32 chain 0
+ filter parent 800e: protocol all pref 10 u32 chain 0 fh 800: ht divisor 1
+ filter parent 800e: protocol all pref 10 u32 chain 0 fh 800::800 order 2048 key ht 800 bkt 0 flowid 1:1 not_in_hw
+  match 00000000/00000000 at 0
+    action order 1: ctinfo zone 0 pipe
+    index 1 ref 1 bind 1 dscp 0xfc000000 0x01000000 installed 7414 sec used 0 sec DSCP set 53404 error 0 CPMARK set 0
+    Action statistics:
+    Sent 32890260 bytes 120441 pkt (dropped 0, overlimits 0 requeues 0)
+    backlog 0b 0p requeues 0
+.br
+.RE
+.SH "相关命令"
+.BR tc (8),
+.BR tc-cake (8)
+.BR tc-connmark (8)
+.BR tc-mirred (8)
+.SH "作者"
+ctinfo 由 Kevin Darbyshire-Bryant 编写。
