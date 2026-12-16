@@ -1,0 +1,288 @@
+.ll 140
+.TH IP\-TUNNEL "9" "20 Dec 2011" "iproute2" "系统管理命令"
+.SH "名称"
+ip-tunnel \- 隧道配置
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip tunnel help
+.sp
+.ti -8
+.BR "ip "
+.RI "[ " OPTIONS " ]"
+.BR "tunnel" " { " add " | " change " | " del " | " show " | " prl " | " 6rd " }"
+.RI "[ " NAME " ]"
+.br
+.RB "[ " mode
+.IR MODE " ] [ "
+.B remote
+.IR ADDR " ] [ "
+.B  local
+.IR ADDR " ]"
+.br
+.RB "[ [" i "|" o "]" seq " ] [ [" i "|" o "]" key
+.IR KEY " ] [ "
+.RB "[" i "|" o "]" csum " ] ]"
+.br
+.RB "[ " encaplimit
+.IR ELIM " ]"
+.RB "[ " ttl "|" hoplimit
+.IR TTL " ]"
+.br
+.RB "[ " tos
+.IR TOS " ] [ "
+.B flowlabel
+.IR FLOWLABEL " ]"
+.br
+.RB "[ " prl-default
+.IR ADDR " ] [ "
+.B prl-nodefault
+.IR ADDR " ] [ "
+.B prl-delete
+.IR ADDR " ]"
+.br
+.RB "[ " 6rd-prefix
+.IR ADDR " ] ["
+.B 6rd-relay_prefix
+.IR ADDR " ] [
+.BR 6rd-reset " ]"
+.br
+.RB "[ [" no "]" pmtudisc " ]"
+.RB "[ [" no "]" ignore-df " ]"
+.RB "[ [" no "]" allow-localremote " ]"
+.br
+.RB "[ " dev
+.IR PHYS_DEV " ]"
+
+.ti -8
+.IR MODE " := "
+.RB " { " ipip " | " gre " | " sit " | " isatap " | " vti " | " ip6ip6 " | " ipip6 " | " ip6gre " | " vti6 " | " any " }"
+
+.ti -8
+.IR ADDR " := { " IP_ADDRESS " |"
+.BR any " }"
+
+.ti -8
+.IR TOS " := { " STRING " | " 00 ".." ff " |"
+.BR inherit " |"
+.BI "inherit/" STRING
+.RB "|"
+.BI "inherit/" 00 ".." ff
+.RB "}"
+
+.ti -8
+.IR ELIM " := {"
+.BR none " | "
+.IR 0 ".." 255 " }"
+
+.ti -8
+.ti -8
+.IR TTL " := { " 1 ".." 255 " | "
+.BR inherit " }"
+
+.ti -8
+.IR KEY " := { " DOTTED_QUAD " | " NUMBER " }"
+
+.SH "描述"
+.B tunnel
+对象是隧道，把数据包封装进
+IP 数据包，再经 IP 基础设施
+发送。
+封装（即外层）地址族由
+.B -f
+选项指定。默认是 IPv4。
+
+.TP
+.B ip tunnel add
+添加一条新隧道
+.TP
+.B ip tunnel change
+修改一条已有隧道
+.TP
+.B ip tunnel delete
+销毁一条隧道
+.RS
+.TP
+.BI name " NAME " (default)
+选择隧道设备名。
+
+.TP
+.BI mode " MODE"
+设置隧道模式。可用模式取决于
+封装地址族。
+.br
+IPv4 封装可用模式：
+.BR ipip ", " sit ", " isatap ", " vti " 和 " gre "。"
+.br
+IPv6 封装可用模式：
+.BR ip6ip6 ", " ipip6 ", " ip6gre ", " vti6 " 和 " any "。"
+
+.TP
+.BI remote " ADDRESS"
+设置隧道的远端端点。
+
+.TP
+.BI local " ADDRESS"
+为隧道数据包设置固定的
+本地地址。
+它必须是本机另一个接口上的
+地址。
+
+.TP
+.BI ttl " N"
+.TP
+.BI hoplimit " N"
+为隧道数据包设置固定的
+TTL（IPv4）或 hoplimit（IPv6）
+.I N
+\&。
+.I N
+是 1--255 范围内的数。0 是
+特殊值，表示数据包继承
+TTL 值。
+IPv4 隧道的默认值是：
+.BR "inherit" "。"
+IPv6 隧道的默认值是：
+.BR "64" "。"
+
+
+.TP
+.BI tos " T"
+.TP
+.BI dsfield " T"
+.TP
+.BI tclass " T"
+设置隧道数据包上的服务类型
+（IPv4）或流量类别（IPv6）字段，
+可指定为两位十六进制值
+（如 c0）或预定义字符串
+（如 internet）。
+值
+.B inherit
+使该字段从原始 IP 头复制。
+值
+.BI "inherit/" STRING
+或
+.BI "inherit/" 00 ".." ff
+会在隧道传输非 IP 数据包时，
+把该字段设为
+.I STRING
+或
+.IR 00 ".." ff
+\&。默认值是 00。
+
+.TP
+.BI dev " NAME"
+把隧道绑定到设备
+.I NAME
+上，使隧道数据包只能经此
+设备路由，到端点的路由变化
+时也不会逃逸到其他设备。
+
+.TP
+.B nopmtudisc
+在此隧道上禁用路径 MTU 发现。
+它默认启用。注意，固定 ttl
+与此选项不兼容：用固定 ttl
+做隧道时总是做 pmtu 发现。
+
+.TP
+.B ignore-df
+在此隧道上启用 IPv4 DF 抑制。
+通常，超过 MTU 的数据报会
+被分片；DF 标志的存在会抑制
+分片，转而产生 ICMP 不可达
+（需要分片）消息。启用此
+属性会使 DF 标志被忽略。
+
+.TP
+.BI key " K"
+.TP
+.BI ikey " K"
+.TP
+.BI okey " K"
+.RB ( " 仅 GRE 隧道 " )
+使用带密钥
+.IR K " 的 GRE。" K
+是数，或类似 IP 地址的
+点分四段形式。
+.B key
+参数设置双向使用的密钥。
+.BR ikey " 和 " okey
+参数为输入和输出设置
+不同的密钥。
+
+.TP
+.BR csum ", " icsum ", " ocsum
+.RB ( " 仅 GRE 隧道 " )
+为隧道数据包生成/要求校验和。
+.B ocsum
+标志为出站数据包计算校验和。
+.B icsum
+标志要求所有入站数据包都
+带有正确的校验和。
+.B csum
+标志等同于组合
+.BR "icsum ocsum" "。"
+
+.TP
+.BR seq ", " iseq ", " oseq
+.RB ( " 仅 GRE 隧道 " )
+使数据包序列化。
+.B oseq
+标志启用出站数据包的排序。
+.B iseq
+标志要求所有入站数据包都
+已序列化。
+.B  seq
+标志等同于组合
+.BR "iseq oseq" "。"
+.B 它不起作用。不要使用它。
+
+.TP
+.BI encaplimit " ELIM"
+.RB ( " 仅 IPv6 隧道 " )
+设置固定的封装上限。默认是 4。
+
+.TP
+.BI flowlabel " FLOWLABEL"
+.RB ( " 仅 IPv6 隧道 " )
+设置固定的流标签。
+
+.TP
+.BI allow-localremote
+.RB ( " 仅 IPv6 隧道 " )
+允许远端端点位于本地主机上。
+.RE
+
+.TP
+.B ip tunnel prl
+潜在路由器列表（仅 ISATAP）
+.RS
+.TP
+.BI dev " NAME"
+必填的设备名。
+
+.TP
+.BI prl-default " ADDR"
+.TP
+.BI prl-nodefault " ADDR"
+.TP
+.BI prl-delete " ADDR"
+.RB "添加或删除 " ADDR
+作为潜在路由器或默认路由器。
+.RE
+
+.TP
+.B ip tunnel show
+列出隧道
+此命令没有参数。
+
+.SH "相关命令"
+.br
+.BR ip (8)
+
+.SH "作者"
+原始 man 页作者 Michail Litvak <mci@owl.openwall.com>
