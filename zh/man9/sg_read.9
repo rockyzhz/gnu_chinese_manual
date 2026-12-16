@@ -1,0 +1,265 @@
+.ll 140
+.TH SG_READ "9" "September 2019" "sg3_utils\-1.45" "sg3_utils 工具"
+.SH "名称"
+sg_read \- 读取多块数据，
+可选用 SCSI READ 命令
+.SH "概述"
+.B sg_read
+[\fIblk_sgio=\fR0|1] [\fIbpt=BPT\fR] [\fIbs=BS\fR] [\fIcdbsz=\fR6|10|12|16]
+\fIcount=COUNT\fR [\fIdio=\fR0|1] [\fIdpo=\fR0|1] [\fIfua=\fR0|1]
+\fIif=IFILE\fR [\fImmap=\fR0|1] [\fIno_dxfer=\fR0|1] [\fIodir=\fR0|1]
+[\fIskip=SKIP\fR] [\fItime=TI\fR] [\fIverbose=VERB\fR] [\fI\-\-help\fR]
+[\fI\-\-version\fR]
+.SH "描述"
+从 Linux SCSI 通用（sg）设备、
+块设备或普通文件中读取数据，
+每个读命令都发往相同的偏移
+或逻辑块地址（lba）。
+可用于测试（或计时）磁盘缓存、
+SCSI（或其他）传输吞吐量，
+和/或 SCSI 命令开销。
+.PP
+\fICOUNT\fR 为正数时，
+每次最多读取 \fIBPT\fR 块，
+直至 \fICOUNT\fR 耗尽。
+每个读操作都从相同的 lba 开始；
+若未给出 \fISKIP\fR，
+即从文件或设备的开头开始。
+.PP
+当 \fIIFILE\fR 是 sg 设备，
+或是设置了 'blk_sgio=1' 的块设备时，
+\fICOUNT\fR 可以为负数。
+也可以给出 'bpt=0'。
+这些情况下会发出 |\fICOUNT\fR| 个
+\&"零块" SCSI READ 命令。
+\&"零块"对 SCSI READ 的 10、12
+和 16 字节命令意味着"什么也不做"
+（6 字节变体除外）。
+实际上"零块" SCSI READ 命令
+延迟很低，
+因此是测量 SCSI 命令开销
+的一种方法。
+.PP
+请注意：这是一个很旧的工具，
+磁盘 LBA 和计数都使用 32 位整数。
+因此在逻辑块长 512 字节的磁盘上，
+它无法寻址 2 太字节以外的空间。
+替代工具是 sg_dd 和 ddpt。
+.SH "选项"
+.TP
+\fBblk_sgio\fR=0 | 1
+本工具的默认动作是：
+当 \fIIFILE\fR 是块设备时，
+使用 Unix read() 命令。
+在 lk 2.6 中，
+许多块设备能处理经 SG_IO ioctl
+发出的 SCSI 命令。
+因此设置此选项后，
+若 \fIIFILE\fR 是块设备，
+SG_IO ioctl 会向其发送
+SCSI READ 命令。
+.TP
+\fBbpt\fR=\fIBPT\fR
+\fIBPT\fR 是每个读操作
+最多取回的块数。
+当剩余 \fICOUNT\fR 小于 \fIBPT\fR 时，
+取回的块数会更少。
+\fIBPT\fR 的默认值为 128。
+注意每个读操作都从相同的 lba 开始
+（由 \fIskip=SKIP\fR 给出，或为 0）。
+若 'bpt=0'，
+则 \fICOUNT\fR 被解释为
+要发出的零块 SCSI READ 命令数。
+.TP
+\fBbs\fR=\fIBS\fR
+\fIBS\fR 是每块读取的大小（字节）。
+若向 \fIIFILE\fR 发出 SCSI 命令，
+这
+.B 必须
+是物理设备的块大小（默认为 512）。
+.TP
+\fBcdbsz\fR=6 | 10 | 12 | 16
+在 sg 设备名上发出的
+SCSI READ 命令大小，
+或在给出 'blk_sgio=1' 时
+在块设备上发出的大小。
+默认是 10 字节的 SCSI READ cdb。
+.TP
+\fBcount\fR=\fICOUNT\fR
+\fICOUNT\fR 为正数时，
+读取该数目的块，
+通常用多次读操作完成。
+\fICOUNT\fR 为负数时，
+执行 |\fICOUNT\fR| 个 SCSI READ 命令，
+要求传输零块。
+此选项是必需的。
+.TP
+\fBdio\fR=0 | 1
+默认为 0，选择间接 IO。
+值为 1 时尝试直接 IO；
+若不可用，
+则回退到间接 IO，
+并在完成时注明。
+此选项仅在 \fIIFILE\fR 是 sg 设备时
+才有效。
+若选择了直接 IO，
+而 /sys/module/sg/parameters/allow_dio
+的值为 0，
+则会发出警告
+（并执行间接 IO）。
+.TP
+\fBdpo\fR=0 | 1
+设置时，SCSI READ 命令中的
+禁止换出（DPO）位被置位。
+否则 DPO 位被清零（默认）。
+.TP
+\fBfua\fR=0 | 1
+设置时，SCSI READ 命令中的
+强制单元访问（FUA）位被置位。
+否则 FUA 位被清零（默认）。
+.TP
+\fBif\fR=\fIIFILE\fR
+从此 \fIIFILE\fR 读取。
+必须给出此参数。
+若 \fIIFILE\fR 是普通文件，
+则它必须可定位
+（当 (\fICOUNT\fR > \fIBPT\fR)
+或给出 \fIskip=SKIP\fR 时）。
+因此 stdin 不可接受
+（把 "\-" 作为 \fIIFILE\fR 参数
+会被报告为错误）。
+.TP
+\fBmmap\fR=0 | 1
+默认为 0，选择间接 IO。
+值为 1 时执行内存映射 IO。
+同时选择 dio 和 mmap 是错误。
+此选项仅在 \fIIFILE\fR 是 sg 设备时
+才有效。
+.TP
+\fBno_dxfer\fR=0 | 1
+设置时，来自设备的 DMA 传输
+进入内核缓冲区后即止
+（即不再第二次拷贝到用户空间）。
+默认值为 0，
+此时传输进入用户空间。
+当 mmap 和 dio 都未设置时，
+数据传输经内核缓冲区拷贝
+（即双重拷贝）。
+主要用于测试。
+.TP
+\fBodir\fR=0 | 1
+设置时，打开作为块设备的
+\fIIFILE\fR 时附加 O_DIRECT 标志。
+默认值为 0
+（即不以 O_DIRECT 打开块设备）。
+.TP
+\fBskip\fR=\fISKIP\fR
+所有读操作都从输入文件
+（或设备）开头偏移
+\fISKIP\fR 个 bs 大小的块处开始。
+.TP
+\fBtime\fR=\fITI\fR
+\fITI\fR 为 0（默认）时不计时。
+为 1 时，对传输计时
+并计算吞吐量，
+从发出的第一个命令起
+直至完成。
+为 2 时，对传输计时
+并计算吞吐量，
+从发出的第二个命令起
+直至完成。
+为 3 时从第三个命令起计时，
+依此类推。
+还会输出每秒执行的
+平均命令数
+（SCSI READ 或 Unix read()）。
+.TP
+\fBverbose\fR=\fIVERB\fR
+\fIVERB\fR 越大，
+发送到 stderr 的调试输出越多。
+默认值为零，
+调试输出最少。
+值为 1 时报告
+不重复的额外信息。
+.TP
+\fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-\-version\fR
+输出版本字符串后退出。
+.SH "注释"
+各种数值参数（例如 \fISKIP\fR）
+可以包含乘数后缀，
+或以十六进制给出。
+见 sg3_utils(8) man 页的
+\&"NUMERIC ARGUMENTS"一节。
+.PP
+数据通常经两个阶段到达用户空间：
+先是 SCSI 适配器 DMA 到内核缓冲区，
+然后 sg 驱动把数据拷贝到用户内存。
+这称为"间接 IO"，
+还有一个 "dio" 选项
+可选择"直接 IO"，
+它会直接 DMA 到用户内存。
+由于一些问题，
+\&"直接 IO"在 sg 驱动中被禁用，
+需要改配置才能启用。
+通常用
+\&"echo 1 > /sys/module/sg/parameters/allow_dio"
+完成。
+避免两阶段拷贝的另一种方法是
+用 'mmap=1' 选择内存映射 IO。
+.SH "信号"
+信号处理借鉴自 dd：
+SIGINT、SIGQUIT 和 SIGPIPE
+输出尚待传输的块数，
+然后执行其默认动作。
+SIGUSR1 使同样的信息被输出，
+但拷贝继续进行。
+所有由信号引起的输出
+都发送到 stderr。
+.SH "示例"
+假设 /dev/sg0 是一块磁盘，
+我们想对磁盘的缓存性能计时。
+.PP
+   sg_read if=/dev/sg0 bs=512 count=1MB mmap=1 time=2
+.PP
+此命令会不断从块 0 读取
+128 个 512 字节的块。
+\&"128"是 'bpt' 的默认值，
+而"块 0"是因为
+未给出 'skip' 参数。
+这将持续到读满
+1,000,000 块为止。
+使用 'time=2' 的想法是：
+第一个 64 KiB 读操作
+会涉及读取磁介质，
+而其余读操作会"命中"磁盘缓存。
+第三个命令的输出如下：
+.PP
+  time from second command to end was 4.50 secs, 113.70 MB/sec
+  Average number of READ commands per second was 1735.27
+  1000000+0 records in, SCSI commands issued: 7813
+.SH "退出状态"
+sg_read 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2000\-2019 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+要对流式介质的读或写时间计时，
+见 sg3_utils 包中的
+.B sg_dd
+和同名包中的
+.B ddpt
+\&。
+lmbench 包包含
+.B lmdd
+也很有意思。
+.B raw(8), dd(1)
