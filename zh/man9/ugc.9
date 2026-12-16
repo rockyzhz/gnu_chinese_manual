@@ -1,0 +1,108 @@
+.ll 140
+.TH ugc 9 "2018-10-09" "USER COMMANDS" "用户命令"
+.SH "名称"
+ugc, javagc, nodegc, pythongc, rubygc \- 跟踪高级语言中的
+垃圾回收事件。
+.SH "概述"
+.B javagc [-h] [-v] [-m] [-M MINIMUM] [-F FILTER] pid
+.br
+.B nodegc [-h] [-v] [-m] [-M MINIMUM] [-F FILTER] pid
+.br
+.B pythongc [-h] [-v] [-m] [-M MINIMUM] [-F FILTER] pid
+.br
+.B rubygc [-h] [-v] [-m] [-M MINIMUM] [-F FILTER] pid
+.br
+.B ugc [-h] [-v] [-m] [-M MINIMUM] [-F FILTER] [-l {java,node,python,ruby}] pid
+.SH "描述"
+本工具在垃圾回收事件发生时对其进行跟踪，
+包括其持续时间，
+以及相应语言运行时提供的任何附加信息
+（例如被回收的代或 GC 的类型）\&.
+.PP
+本工具依赖嵌入在许多高级语言中的 USDT 探针，
+例如 Java、Node、Python 和 Ruby。
+它要求运行时已用这些探针进行插桩，
+在某些情况下，这需要从源代码构建，
+并使用 USDT 专用的标志，
+例如 "--enable-dtrace" 或 "--with-dtrace"\&.
+.PP
+由于本工具使用 BPF，
+只有 root 用户可以使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc。
+.SH "选项"
+.TP
+\-v
+打印生成的 BPF 程序，用于调试。
+.TP
+\-m
+以毫秒为单位打印时间。默认单位为微秒。
+.TP
+\-M MINIMUM
+仅显示持续时间长于此阈值的回收。
+该值以毫秒为单位给出。
+默认显示所有回收。
+.TP
+\-F FILTER
+仅显示文本描述与此字符串匹配（包含）的回收。
+默认显示所有回收。
+请注意，这里的过滤是在用户空间中执行的，
+而不是作为 BPF 程序的一部分。
+这意味着，如果有数千个回收事件，
+指定此过滤器并不会减少必须从 BPF 程序
+传输到用户空间脚本的数据量。
+.TP
+{java,node,python,ruby}
+要跟踪的语言。
+.TP
+pid
+要跟踪的进程 ID。
+.SH "示例"
+.TP
+跟踪特定 Node 进程中的垃圾回收：
+#
+.B ugc node 148
+.TP
+跟踪特定 Java 进程中的垃圾回收，
+并以毫秒为单位打印 GC 时间：
+#
+.B ugc -m java 6004
+.TP
+跟踪特定 Java 进程中的垃圾回收，
+仅当其持续时间长于 10ms，
+且详细描述中包含字符串 "Tenured" 时才显示：
+#
+.B ugc -M 10 -F Tenured java 6004
+.SH "字段"
+.TP
+START
+GC 的开始时间，
+以自跟踪开始起的秒数计。
+.TP
+TIME
+垃圾回收事件的持续时间。
+.TP
+DESCRIPTION
+运行时提供的此垃圾回收事件的描述。
+.SH "开销"
+垃圾回收事件即使频繁发生，
+在被跟踪时也不应产生可观的开销，
+因为它们仍然并不常见。
+即使每秒有数百次 GC
+（这已经是非常高的速率），
+产生的开销仍然相当可以忽略不计。
+.SH "来源"
+本工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _example.txt 文件，
+其中包含本工具的示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Sasha Goldshtein
+.SH "相关命令"
+trace(8), ustat(8), uobjnew(8)
