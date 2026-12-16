@@ -1,0 +1,155 @@
+.ll 140
+.TH funclatency 9 "2015-08-18" "USER COMMANDS" "用户命令"
+.SH "名称"
+funclatency \- 对函数计时，并以直方图打印延迟\&.
+.SH "概述"
+.B funclatency [\-h] [\-p PID] [\-i INTERVAL] [\-d DURATION] [\-T] [\-u] [\-m] [\-F] [\-r] [\-v] pattern
+.SH "描述"
+该工具跟踪函数调用并测量其耗时（延迟），
+并以直方图显示延迟的分布\&.
+计时从函数被调用开始，
+到函数返回为止，
+其中同时包含在 CPU 上运行的时间
+和处于阻塞状态所耗费的时间\&.
+
+该工具使用内核内的 eBPF map 存储时间戳和直方图，
+以提高效率\&.
+
+目前嵌套或递归函数尚无法得到正确支持，
+时间戳会被覆盖，从而产生可疑的输出\&.
+请尽量匹配单个函数，
+或者运行在同一栈层次上的函数组，
+并且它们最终不要相互调用\&.
+
+警告：这会对（可能很多的）函数进行动态跟踪，
+这种做法在某些内核版本上曾出现问题
+（有导致内核 panic 或死机的风险）\&.
+使用前请先测试，并清楚自己在做什么\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+pattern
+函数名或搜索模式\&.
+支持 "*" 通配符\&.
+参见"示例"\&.
+也可以使用 \-r 使用正则表达式\&.
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+只跟踪该进程 ID\&.
+.TP
+\-i INTERVAL
+每隔 interval 秒打印一次输出\&.
+.TP
+\-d DURATION
+跟踪的总时长，以秒计\&.
+.TP
+\-l LEVEL
+设置嵌套或递归函数的层级\&.
+.TP
+\-T
+在输出中包含时间戳\&.
+.TP
+\-u
+以微秒为单位输出直方图\&.
+.TP
+\-m
+以毫秒为单位输出直方图\&.
+.TP
+\-F
+为每个匹配到的函数分别打印一个直方图\&.
+.TP
+\-r
+对搜索模式使用正则表达式\&.
+.TP
+\-v
+打印 BPF 程序（用于调试）\&.
+.SH "示例"
+.TP
+对 do_sys_open() 内核函数计时，
+并以直方图打印其分布：
+#
+.B funclatency do_sys_open
+.TP
+对系统中所有进程的 libc read() 函数计时：
+#
+.B funclatency c:read
+.TP
+对 vfs_read() 计时，
+并以微秒为单位打印直方图：
+#
+.B funclatency \-u vfs_read
+.TP
+对 do_nanosleep() 计时，
+并以毫秒为单位打印直方图：
+#
+.B funclatency \-m do_nanosleep
+.TP
+对 libc open() 计时，
+每 2 秒打印一次输出，持续 10 秒：
+#
+.B funclatency \-i 2 -d 10 c:read
+.TP
+对 vfs_read() 计时，
+每 5 秒打印一次输出，并带上时间戳：
+#
+.B funclatency \-mTi 5 vfs_read
+.TP
+只对进程 ID 为 181 的 vfs_read() 计时：
+#
+.B funclatency \-p 181 vfs_read
+.TP
+借助通配符同时对 vfs_fstat() 和 vfs_fstatat() 调用计时：
+#
+.B funclatency \&'vfs_fstat*'
+.TP
+同时对 vfs_fstat* 调用计时，
+并为每个调用分别打印一个直方图：
+#
+.B funclatency \-F \&'vfs_fstat*'
+.SH "字段"
+.TP
+necs
+纳秒区间\&.
+.TP
+usecs
+微秒区间\&.
+.TP
+msecs
+毫秒区间\&.
+.TP
+count
+落入该区间的调用次数\&.
+.TP
+distribution
+用于可视化该分布的 ASCII 条形图（count 列）\&.
+.SH "开销"
+该工具跟踪内核函数，并在内核中维护时间戳和直方图，
+这些数据会异步复制到用户空间\&.
+虽然这种方式非常高效，
+但内核函数的调用速率也可能非常高（>1M/sec），
+此时预计开销是可以被测量到的\&.
+使用前请先在测试环境中测量，并了解其开销\&.
+你也可以使用 funccount
+在短时间内测量内核函数的调用速率，
+以便在使用前先有个预期\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Brendan Gregg, Sasha Goldshtein
+.SH "相关命令"
+funccount(8)
