@@ -1,0 +1,130 @@
+.ll 140
+.TH ppchcalls 9 "2022-10-19" "USER COMMANDS" "用户命令"
+.SH "名称"
+ppchcalls \- 汇总 ppc hcall 的计数与延迟\&.
+.SH "概述"
+.B ppchcalls [\-h] [\-p PID] [\-t TID] [\-i INTERVAL] [\-d DURATION] [\-T TOP] [\-x] [\-e ERRNO] [\-L] [\-m] [\-P] [\-l] [\-\-hcall HCALL]
+.SH "描述"
+本工具跟踪 hcall 进入与退出的原始跟踪点，
+汇总每种类型 hcall 的数量，
+或每个进程的 hcall 数量。
+它还可以收集每个 hcall 或每个进程的
+最小、最大和平均延迟。
+.PP
+由于使用了 BPF，只有 root 用户才能使用本工具\&.
+.SH "运行要求"
+CONFIG_BPF 与 bcc。
+需要 Linux 4.17+，
+才能将 BPF 程序挂载到本工具使用的
+raw_hcalls:hcall_{enter,exit} 跟踪点上\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+只跟踪该进程\&.
+.TP
+\-t TID
+只跟踪该线程\&.
+.TP
+\-i INTERVAL
+按指定间隔（秒）打印汇总\&.
+.TP
+\-d DURATION
+跟踪的总时长（秒）\&.
+.TP
+\-T TOP
+只打印这么多条目。默认：10\&.
+.TP
+\-x
+只跟踪失败的 hcall
+（即 hcall 的返回值 < 0）\&.
+.TP
+\-e ERRNO
+只跟踪以该错误失败的 hcall
+（例如 \-e EPERM 或 \-e 1）\&.
+.TP
+\-m
+以毫秒显示时间。默认：微秒\&.
+.TP
+\-P
+按进程而非按 hcall 汇总\&.
+.TP
+\-l
+列出本工具识别的 hcall（硬编码列表）。
+超出此列表的 hcall 仍会显示，
+形式为 "[unknown: nnn]"，
+其中 nnn 是 hcall 编号\&.
+.TP
+\-\-hcall HCALL
+只跟踪该 hcall
+（使用选项 \-l 获取所有可识别的 hcall）\&.
+.SH "示例"
+.TP
+按 hcall 汇总所有 hcall：
+#
+.B ppchcalls
+.TP
+按进程汇总所有 hcall：
+#
+.B ppchcalls \-P
+.TP
+只汇总失败的 hcall：
+#
+.B ppchcalls \-x
+.TP
+只汇总以 EPERM 失败的 hcall：
+#
+.B ppchcalls \-e EPERM
+.TP
+只跟踪 PID 181：
+#
+.B ppchcalls \-p 181
+.TP
+汇总 hcall 计数与延迟：
+#
+.B ppchcalls \-L
+.SH "字段"
+.TP
+PID
+进程 ID
+.TP
+COMM
+进程名
+.TP
+HCALL
+Hcall 名称，未识别的 hcall 显示为 "[unknown: nnn]"
+.TP
+COUNT
+事件数量
+.TP
+MIN
+最小耗时（us 或 ms）
+.TP
+MAX
+最大耗时（us 或 ms）
+.TP
+AVG
+平均耗时（us 或 ms）
+.SH "开销"
+对大多数应用而言，
+若每秒执行数千甚至数万次 hcall，
+开销应当可以接受。
+速率更高时，开销可能变得可观\&.
+.
+.SH "来源"
+来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可查看 bcc 发行版中配套的 _examples.txt 文件，
+其中包含本工具的示例用法、输出与说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 - 开发中\&.
+.SH "作者"
+Harsh Prateek Bora
+.SH "相关命令"
+syscount(8)
