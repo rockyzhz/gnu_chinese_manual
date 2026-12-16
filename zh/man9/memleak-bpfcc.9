@@ -1,0 +1,173 @@
+.ll 140
+.TH memleak 9 "2016-01-14" "USER COMMANDS" "用户命令"
+.SH "名称"
+memleak \- 打印未释放分配及其调用栈的
+汇总，以检测内存泄漏。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B memleak [-h] [-p PID] [-t] [-a] [-o OLDER] [-c COMMAND] [--combined-only]
+[--wa-missing-free] [-s SAMPLE_RATE] [-T TOP] [-z MIN_SIZE] [-Z MAX_SIZE]
+[-O OBJ] [INTERVAL] [COUNT]
+.SH "描述"
+memleak 跟踪并匹配内存分配与释放请求，
+并为每次分配收集调用栈。
+memleak 随后可打印汇总，
+指出哪些调用栈执行的分配
+之后未被释放。
+.PP
+跟踪特定进程时，memleak 对 libc
+的一组分配函数插桩，
+具体为：malloc、calloc、realloc、
+posix_memalign、valloc、memalign、
+pvalloc、aligned_alloc 和 free\&.
+跟踪所有进程时，memleak 对
+kmalloc/kfree、kmem_cache_alloc/
+kmem_cache_free 插桩，
+也跟踪 get_free_pages/free_pages
+进行的页面分配。
+.PP
+跟踪快速大量分配与释放内存块的
+进程时，memleak 可能引入显著开销。
+见下文“开销”一节。
+.PP
+本工具仅适用于 Linux 4.6+\&.
+栈跟踪通过新的 BPF_STACK_TRACE` API 获得。
+对于 4.6 之前的内核，
+见 tools/old 下的版本。
+内核内存分配通过跟踪点拦截，
+该功能在 Linux 4.7+ 可用。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印用法信息。
+.TP
+\-p PID
+仅跟踪此进程 ID（在内核中过滤）。
+此方式跟踪 libc 分配器。
+.TP
+\-t
+打印所有分配与释放请求及结果的跟踪。
+.TP
+\-a
+除调用栈外，
+还打印未被释放的分配列表（及其大小）。
+.TP
+\-o OLDER
+仅打印早于 OLDER 毫秒的分配。
+有助于去除误报。
+默认值为 500 毫秒。
+.TP
+\-c COMMAND
+运行指定命令，
+仅跟踪其分配。
+此方式跟踪 libc 分配器。
+.TP
+\-\-combined-only
+使用内核空间预先计算的统计信息。
+从内核拉取的数据量显著减少，
+代价是失去基于时间的
+误报过滤能力（\-o）。
+.TP
+\-\-wa-missing-free
+补上 free 的动作，
+以减轻 free 缺失时的误判。
+.TP
+\-s SAMPLE_RATE
+大约每 SAMPLE_RATE 次分配记录一次，
+以降低开销。
+.TP
+\-t TOP
+仅打印前 TOP 个栈（按大小排序）。
+默认值为 10。
+.TP
+\-z MIN_SIZE
+仅捕获大于或等于 MIN_SIZE 字节的分配。
+.TP
+\-Z MAX_SIZE
+仅捕获小于或等于 MAX_SIZE 字节的分配。
+.TP
+\-O OBJ
+挂接到指定对象中的分配函数，
+而不是解析 libc\&.
+剖析内核分配时忽略此选项。
+.TP
+INTERVAL
+每 INTERVAL 秒打印一次
+未释放分配及其调用栈的汇总。
+默认间隔为 5 秒。
+.TP
+COUNT
+打印未释放分配汇总 COUNT 次后退出。
+.SH "示例"
+.TP
+每 3 秒打印未释放的内核分配栈：
+#
+.B memleak 3
+.TP
+打印进程 1005 未释放的用户分配栈
+及分配详情：
+#
+.B memleak -p 1005 -a
+.TP
+大约每 5 次分配采样一次（约 20%）
+调用栈，打印前 5 个栈，
+共 10 次后退出。
+#
+.B memleak -s 5 --top=5 10
+.TP
+运行 ./allocs 并打印该进程
+未释放的分配栈：
+#
+.B memleak -c "./allocs"
+.TP
+仅捕获大小在 16 到 32 字节之间的分配：
+#
+.B memleak -z 16 -Z 32
+.SH "开销"
+若目标进程或内核以很高的速率
+进行分配，memleak 可能产生显著开销。
+极端情况下运行时间可能恶化达 100 倍。
+但多数情况下，
+memleak 不应造成明显变慢。
+可用 \-s 开关进一步降低开销，
+只捕获每 N 次分配中的一次。
+\-z 和 \-Z 开关也可通过
+只捕获特定大小的分配来降低开销。
+.PP
+此外，\-\-combined-only 选项通过复用
+内核已计算好的分配统计信息
+节省处理时间。
+它更快，但缺少
+具体分配的信息。
+.PP
+\-\-wa-missing-free 选项则使 memleak
+在复杂环境中更准确。
+.PP
+要确定应用程序调用 malloc/free 的速率，
+或内核调用 kmalloc/kfree 的速率，
+可用 perf 放置探针并收集统计信息。
+例如，要确定典型 10 秒内
+对 __kmalloc 的调用次数：
+.PP
+#
+.B perf probe '__kmalloc'
+.PP
+#
+.B perf stat -a -e 'probe:__kmalloc' -- sleep 10
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中配套的
+_examples.txt 文件，
+其中包含本工具的示例用法、
+输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Sasha Goldshtein
