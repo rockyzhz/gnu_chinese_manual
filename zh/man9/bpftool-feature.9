@@ -1,0 +1,175 @@
+.ll 140
+.TH "bpftool-feature" "9" "" "" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+bpftool-feature \- 检查 Linux 内核或
+网络设备的 eBPF 相关参数的工具
+.SH "概述"
+.sp
+\fBbpftool\fP [\fIOPTIONS\fP] \fBfeature\fP \fICOMMAND\fP
+.sp
+\fIOPTIONS\fP := { { \fB\-j\fP | \fB\-\-json\fP } [{ \fB\-p\fP | \fB\-\-pretty\fP }] | { \fB\-d\fP | \fB\-\-debug\fP } }
+.sp
+\fICOMMANDS\fP := { \fBprobe\fP | \fBhelp\fP }
+.SH "FEATURE 命令"
+.nf
+\fBbpftool\fP \fBfeature probe\fP [\fICOMPONENT\fP] [\fBfull\fP] [\fBunprivileged\fP] [\fBmacros\fP [\fBprefix\fP \fIPREFIX\fP]]
+\fBbpftool\fP \fBfeature list_builtins\fP \fIGROUP\fP
+\fBbpftool\fP \fBfeature help\fP
+
+\fICOMPONENT\fP := { \fBkernel\fP | \fBdev\fP \fINAME\fP }
+\fIGROUP\fP := { \fBprog_types\fP | \fBmap_types\fP | \fBattach_types\fP | \fBlink_types\fP | \fBhelpers\fP }
+.fi
+.sp
+.SH "描述"
+.INDENT 0.0
+.TP
+.B bpftool feature probe [kernel] [full] [macros [prefix \fIPREFIX\fP]]
+探测正在运行的内核，并转储若干
+eBPF 相关参数，例如 \fBbpf\fP()
+系统调用是否可用、JIT 状态、
+eBPF 程序类型是否可用、eBPF
+辅助函数是否可用等等\&.
+.sp
+默认情况下，bpftool \fB不会运行\fP
+\fBbpf_probe_write_user\fP() 和
+\fBbpf_trace_printk\fP() 这两个
+辅助函数的探测，因为它们会向
+内核日志打印警告\&.要启用它们并
+运行全部探测，应使用 \fBfull\fP
+关键字\&.
+.sp
+如果传入 \fBmacros\fP 关键字
+（但不使用 \fB\-j\fP 选项），
+输出的一个子集会以 \fB#define\fP
+宏列表的形式转储，可直接包含到
+例如 C 头文件中\&.如果再用
+\fBprefix\fP 定义 \fIPREFIX\fP，
+所提供的字符串将用作宏名的
+前缀：这样在把本命令的输出
+作为头文件包含时，可以避免
+宏名冲突\&.
+.sp
+关键字 \fBkernel\fP 可以省略\&.
+如果没有指定探测目标，默认
+行为是探测内核\&.
+.sp
+使用 \fBunprivileged\fP 关键字时，
+bpftool 只会转储没有
+\fBCAP_SYS_ADMIN\fP 权能的用户
+可用的特性\&.这种情况下可用的
+特性通常只是系统所支持参数的
+一小部分\&.无特权用户必须使用
+\fBunprivileged\fP 关键字：这是
+为了避免误检测，例如不慎以
+非 root 身份运行 bpftool 时\&.
+如果 bpftool 编译时没有 libcap，
+该关键字不可用\&.
+.TP
+.B bpftool feature probe dev \fINAME\fP [full] [macros [prefix \fIPREFIX\fP]]
+探测网络设备所支持的 eBPF
+特性，并将结果转储到控制台\&.
+.sp
+关键字 \fBfull\fP、\fBmacros\fP
+和 \fBprefix\fP 的作用与探测
+内核时相同\&.
+.TP
+.B bpftool feature list_builtins \fIGROUP\fP
+列出 bpftool 已知的项目\&.这些
+可以是 BPF 程序类型
+（\fBprog_types\fP）、BPF 映射
+类型（\fBmap_types\fP）、附加
+类型（\fBattach_types\fP）、链接
+类型（\fBlink_types\fP）或 BPF
+辅助函数（\fBhelpers\fP）\&.该
+命令不探测系统，只是列出
+bpftool 在编译时就已知的元素，
+它们由 libbpf（所有对象类型）
+或 BPF UAPI 头文件（辅助函数
+列表）提供\&.这可用于在脚本中
+遍历 BPF 类型或辅助函数\&.
+.TP
+.B bpftool feature help
+打印简短的帮助信息\&.
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.TP
+.B  \-h\fP,\fB  \-\-help
+打印简短的帮助信息
+（类似于 \fBbpftool help\fP）\&.
+.TP
+.B  \-V\fP,\fB  \-\-version
+打印 bpftool 的版本号
+（类似于 \fBbpftool version\fP）、
+所用 libbpf 的版本号，以及
+bpftool 编译时包含的可选
+特性\&.可选特性包括链接 LLVM
+或 libbfd 以提供 JIT 程序的
+反汇编器（\fBbpftool prog
+dump jited\fP），以及使用 BPF
+骨架（\fBbpftool prog profile\fP
+等某些特性，或显示与 BPF 对象
+关联的 pid，可能依赖它）\&.
+.TP
+.B  \-j\fP,\fB  \-\-json
+生成 JSON 输出\&.对于无法
+生成 JSON 的命令，该选项
+没有作用\&.
+.TP
+.B  \-p\fP,\fB  \-\-pretty
+生成便于人阅读的 JSON 输出\&.
+隐含 \fB\-j\fP\&.
+.TP
+.B  \-d\fP,\fB  \-\-debug
+打印所有可用的日志，甚至
+调试级别的信息\&.这包括尝试
+加载程序时来自 libbpf 以及
+验证器的日志\&.
+.UNINDENT
+.SH "相关命令"
+.sp
+\fBbpf\fP(2),
+\fBbpf\-helpers\fP(7),
+\fBbpftool\fP(8),
+\fBbpftool\-btf\fP(8),
+\fBbpftool\-cgroup\fP(8),
+\fBbpftool\-gen\fP(8),
+\fBbpftool\-iter\fP(8),
+\fBbpftool\-link\fP(8),
+\fBbpftool\-map\fP(8),
+\fBbpftool\-net\fP(8),
+\fBbpftool\-perf\fP(8),
+\fBbpftool\-prog\fP(8),
+\fBbpftool\-struct_ops\fP(8),
+\fBbpftool\-token\fP(8)
+.\" End of generated man page.
