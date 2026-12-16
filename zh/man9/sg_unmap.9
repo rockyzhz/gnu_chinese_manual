@@ -1,0 +1,223 @@
+.ll 140
+.TH SG_UNMAP "9" "March 2018" "sg3_utils\-1.43" "sg3_utils 工具"
+.SH "名称"
+sg_unmap \- 发送 SCSI UNMAP 命令
+（在 ATA 规范中称为 \&'trim\&'）
+.SH "概述"
+.B sg_unmap
+[\fI\-\-all=ST,RN[,LA]\fR] [\fI\-\-anchor\fR] [\fI\-\-dry\-run\fR]
+[\fI\-\-force\fR] [\fI\-\-grpnum=GN\fR] [\fI\-\-help\fR] [\fI\-\-in=FILE\fR]
+[\fI\-\-lba=LBA,LBA...\fR] [\fI\-\-num=NUM,NUM...\fR] [\fI\-\-timeout=TO\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI UNMAP 命令，
+取消映射一个或多个逻辑块。
+该命令在 SBC\-3 修订版 18 中引入，
+归在 \&"逻辑块置备\&"这一大标题之下。
+逻辑块也可以由 SCSI WRITE SAME 命令
+取消映射；见 sg_write_same 工具。
+取消映射能力与置了 \&"Trim\&" 位的
+ATA DATA SET MANAGEMENT 命令密切相关。
+.PP
+要取消映射的逻辑块可用三种方式
+向本工具指定。
+一种是把起始 LBA 给 \&'\-\-lba=\&' 选项，
+把对应的取消映射数量给 \&'\-\-num=\&' 选项。
+另一种是把起始 LBA 与取消映射数量
+成对放入文件中，
+文件名由 \&'\-\-in=\&' 选项给出。
+此外，也可用 \fI\-\-all=ST_RN[,LA]\fR 选项
+取消映射磁盘（SSD）的一大段或全部。
+所有数值均假定为十进制，
+除非以 \&"0x\&"（或 \&"0X\&"）为前缀，
+或以 \&"h\&"（或 \&"H\&"）结尾，
+此时按十六进制解释。
+十进制数值允许带后缀倍数
+（例如 \&'\-\-num=1m\&'）。
+.PP
+给出 \&'\-\-lba=\&' 选项时，
+也必须给出 \&'\-\-num=\&' 选项。
+若其中一个的参数是逗号分隔的列表，
+则另一个的列表必须有相同数目的元素。
+参数可用单个空格作分隔符，
+但需加引号或转义，
+以免被 shell 误解。
+.PP
+使用 \&'\-\-in=FILE\&' 选项时，
+文件中必须有偶数个数值，
+并按对解释：每对的第一个值是起始 LBA，
+第二个值是从该 LBA 起
+要取消映射的数量。
+一行中从 \&"#\&" 起（含该字符）的内容
+以及空行都会被忽略。
+数值可用逗号、空格和制表符分隔，
+也可分行出现。
+每行长度不应超过 1023 字节。
+.PP
+由于本工具可能导致大量数据丢失，
+在发送任何 UNMAP 命令之前，
+会给出 15 秒的 \&"冷静期\&"。
+在此期间会提醒用户将发生什么、
+涉及哪个设备，
+以便用户用 control\-C（或其他办法）
+在任何取消映射发生之前终止本工具。
+此期间可用 \fI\-\-force\fR 选项绕过。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-A\fR, \fB\-\-all\fR=\fIST,RN[,LA]\fR
+其中 \fIST\fR 是起始 LBA，
+\fIRN\fR 是重复数，
+即每条 SCSI UNMAP 命令中
+块数的最大值，
+\fILA\fR 若给出，
+是要取消映射的最后一个 LBA。
+若未给出 \fILA\fR，
+则使用 \fIDEVICE\fR 上的最后一个 LBA。
+该值由 SCSI READ CAPACITY 命令取得。
+.TP
+\fB\-a\fR, \fB\-\-anchor\fR
+置命令中的 \&'Anchor\&' 位
+（在 sbc3r22 中引入）。
+.TP
+\fB\-d\fR, \fB\-\-dry\-run\fR
+执行全部准备工作，
+包括打开 \fIDEVICE\fR
+并发送一条 \&'标准\&' SCSI INQUIRY 命令
+（以及可选的 READ CAPACITY），
+但在执行任何 SCSI UNMAP 命令之前退出。
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+绕过在发送任何 UNMAP 命令之前
+出现的 15 秒警告期。
+.TP
+\fB\-g\fR, \fB\-\-grpnum\fR=\fIGN\fR
+把 \&'Group number\&' 字段置为 \fIGN\fR。
+默认值为零。
+\fIGN\fR 应为 0 到 63 之间的值。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-I\fR, \fB\-\-in\fR=\fIFILE\fR
+其中 \fIFILE\fR 是包含成对数值的
+文件名。每对的第一个成员是起始 LBA，
+第二个成员是从该起始 LBA 起
+（含该块）要取消映射的逻辑块数。
+数值按十进制解释，
+除非另有指示。
+本选项不能与 \&'\-\-lba=\&' 选项同时出现。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA,LBA...\fR
+其中 \fILBA,LBA...\fR 是
+逗号（或空格）分隔的数值字符串，
+按起始逻辑块地址解释。
+每个数按十进制解释，
+除非以 \&'0x\&' 或 \&'0X\&' 为前缀
+（或以 \&'h\&' 或 \&'H\&' 结尾）。
+包含空格分隔符的参数需要加引号
+（或以其他方式转义）。
+给出本选项时，
+也必须给出 \&'\-\-num=\&' 选项，
+且两者的参数必须包含相同数目的元素。
+.TP
+\fB\-n\fR, \fB\-\-num\fR=\fINUM,NUM...\fR
+其中 \fINUM,NUM...\fR 是
+逗号（或空格）分隔的数值字符串，
+按要取消映射的逻辑块数解释。
+每个数按十进制解释，
+除非以 \&'0x\&' 或 \&'0X\&' 为前缀
+（或以 \&'h\&' 或 \&'H\&' 结尾）。
+注意 0 个块也是可以接受的。
+包含空格分隔符的参数需要加引号
+（或以其他方式转义）。
+给出本选项时，
+也必须给出 \&'\-\-lba=\&' 选项，
+且两者的参数必须包含相同数目的元素。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fITO\fR
+其中 \fITO\fR 是 UNMAP 命令的
+超时值（以秒为单位）。
+默认值为 60 秒。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+一些限制：LBA 最多 64 位，
+NUM 最多 32 位
+（由 UNMAP SCSI 命令参数数据的
+结构所决定）。
+NUM 还受 BLOCK LIMITS VPD 页
+（0xb0）中 MAXIMUM UNMAP LBA COUNT
+字段的约束。
+LBA,NUM 对的最大数目
+被本工具限制为 128，
+还可能受 BLOCK LIMITS VPD 页中
+MAXIMUM UNMAP BLOCK DESCRIPTOR COUNT
+字段的进一步约束。
+.PP
+由于不清楚 UNMAP 命令
+执行需要多长时间，
+提供了 \&'\-\-timeout="\&' 选项。
+默认超时时间为 60 秒。
+若要取消映射逻辑单元
+（例如磁盘驱动器）上的全部逻辑块，
+可考虑用 FORMAT UNIT SCSI 命令
+（见 sg_format 工具）作为替代。
+.PP
+对逻辑块置备的支持
+由 SCSI READ CAPACITY (16) 命令
+响应中的 LBPME 位指示
+（见 sg_readcap 工具）。
+.PP
+在 SBC\-3 修订版 25 中，
+LBPU 和 ANC_SUP 位被加入
+Logical Block Provisioning VPD 页。
+LBPU 置位时，
+表示设备支持 UNMAP 命令。
+ANC_SUP 位置位时，
+表示设备支持锚定 LBA。
+.PP
+SCSI UNMAP 命令在命令排队方面
+做的是 \&"正确的事\&"。
+然而其 ATA 对应命令：
+置了 \&"Trim\&" 位的
+DATA SET MANAGEMENT 命令，
+与称为 NCQ 的 SATA 排队
+配合得并不好。
+为解决此问题，
+T13 引入了一条名为
+SFQ DATA SET MANAGEMENT 的新命令，
+它同样带有一个 Trim 位。
+.SH "示例"
+在 sg3_utils 包的 examples 目录中，
+有一个 sg_unmap_example.txt 文件，
+展示了 \&'\-\-in=\&' 选项接受的格式。
+.PP
+要取消映射从 LBA 0x2000 起
+（含该块）到设备
+（例如磁盘或 SSD）末尾的全部块，
+且每条 SCSI UNMAP 命令
+给定 1024 个块来取消映射：
+.PP
+  sg_unmap \-\-all=0x2000,1k /dev/sg2
+.PP
+加上 \&'\-\-force\&' 可绕过 15 秒的警告。
+因此 \&'\-\-force\&' 适合批处理文件。
+.SH "退出状态"
+sg_unmap 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2009\-2018 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_format,sg_get_lba_status,sg_readcap,sg_vpd,sg_write_same(sg3_utils)
