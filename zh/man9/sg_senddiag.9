@@ -1,0 +1,419 @@
+.ll 140
+.TH SG_SENDDIAG "9" "May 2018" "sg3_utils\-1.43" "sg3_utils 工具"
+.SH "名称"
+sg_senddiag \- 执行 SCSI SEND DIAGNOSTIC 命令
+.SH "概述"
+.B sg_senddiag
+[\fI\-\-doff\fR] [\fI\-\-extdur\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR]
+[\fI\-\-list\fR] [\fI\-\-maxlen=LEN\fR] [\fI\-\-page=PG\fR] [\fI\-\-pf\fR]
+[\fI\-\-raw=H,H...\fR] [\fI\-\-raw=\-\fR] [\fI\-\-selftest=ST\fR]
+[\fI\-\-test\fR] [\fI\-\-timeout=SECS\fR] [\fI\-\-uoff\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.PP
+.B sg_senddiag
+[\fI\-doff\fR] [\fI\-e\fR] [\fI\-h\fR] [\fI\-H\fR] [\fI\-l\fR] [\fI\-pf\fR]
+[\fI\-raw=H,H...\fR] [\fI\-raw=\-\fR] [\fI\-s=ST\fR] [\fI\-t\fR]
+[\fI\-T=SECS\fR] [\fI\-uoff\fR] [\fI\-v\fR] [\fI\-V\fR] [\fI\-?\fR]
+\fIDEVICE\fR
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送 SCSI
+SEND DIAGNOSTIC 命令。
+它可以发出自检、
+查找支持的诊断页，
+或发送任意诊断页。
+.PP
+当同时给出 \fI\-\-list\fR 选项和
+\fIDEVICE\fR 时，
+本工具发送 SCSI RECEIVE DIAGNOSTIC
+RESULTS 命令取回响应
+（即所支持诊断页的页号）。
+.PP
+当给出 \fI\-\-list\fR 选项而未给出
+\fIDEVICE\fR 时，
+列出本工具所知的
+诊断页名称及其编号。
+.PP
+本工具支持两种命令行语法，
+首选的一种在概述中先列出，
+并在本节说明。
+后文关于旧命令行语法的一节
+概述第二组选项。
+.SH "选项"
+长选项的参数对短选项
+同样是必填的。
+.TP
+\fB\-d\fR, \fB\-\-doff\fR
+设置 Device Offline (DevOffL) 位
+（默认为清零）。
+仅当为默认自检设置
+\fI\-\-test\fR 选项时才有意义。
+设置后，在默认自检进行期间，
+此设备服务器（目标）控制的
+任何逻辑单元上的其他操作
+可能受到影响（延迟）。
+.TP
+\fB\-e\fR, \fB\-\-extdur\fR
+输出预期的扩展自检持续时间。
+持续时间以秒给出
+（括号内为分钟）。
+此数值取自模式页 0xa
+（即控制模式页）。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以十六进制输出 RECEIVE DIAGNOSTIC
+RESULTS 的响应，而不解码。
+只有 Supported Diagnostic Pages
+诊断页（即 page_code=0）会被解码；
+其他页（例如 SES 使用的页）
+以十六进制输出。
+.br
+如果 \fI\-\-hex\fR 使用一次，
+十六进制输出的每行开头
+带相对地址。
+如果 \fI\-\-hex\fR 使用两次，
+每行十六进制右侧显示 ASCII。
+如果 \fI\-\-hex\fR 使用三次或更多，
+只输出十六进制，
+以两个字符为一对（即一个字节），
+空格分隔，每行至多 16 字节。
+后一种形式若放入文件
+或通过管道传给另一次调用，
+适合 \fI\-\-raw=\-\fR 选项使用。
+.TP
+\fB\-l\fR, \fB\-\-list\fR
+当同时给出 \fIDEVICE\fR 时，
+列出此设备支持的
+全部诊断页名称。
+请求通过 SEND DIAGNOSTIC 命令发送
+（设置 "pF" 位），
+响应由 RECEIVE DIAGNOSTIC RESULTS
+命令取回。
+当在没有 \fI\-\-list\fR 参数的情况下使用时，
+列出本工具所知的
+诊断页名称及其编号。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+其中 \fILEN\fR 是放入 SEND DIAGNOSTIC
+命令参数列表长度字段，
+或 RECEIVE DIAGNOSTIC RESULTS
+命令分配长度字段的值。
+仅当其他选项意味着
+命令将发送或接收数据时才发生。
+默认值为 4096 字节。
+\fILEN\fR 不能超过 65535，
+即十六进制的 0xffff。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。
+请将其用作第一个选项。
+.TP
+\fB\-P\fR, \fB\-\-page\fR=\fIPG\fR
+其中 \fIPG\fR 是 RECEIVE DIAGNOSTIC
+RESULTS 命令的页码字段。
+如果给出此选项，
+该命令中的 PCV 位被设置。
+给出此选项时，
+不发送 SEND DIAGNOSTIC 命令
+（与 \fI\-\-list\fR 不同）。
+如果 \fIPG\fR 为 0，
+响应按 SPC Supported Diagnostic
+pages 诊断页解码。
+其他 \fIPG\fR 值（即 1 至 255）
+的响应以十六进制输出。
+.TP
+\fB\-p\fR, \fB\-\-pf\fR
+设置 Page Format (PF) 位。
+默认清零（即 0），
+除非给出 list \fI\-\-list\fR 选项，
+此时 Page Format 位被设置
+（SPC\-3 要求如此）。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR=\fIH,H...\fR
+逗号分隔的十六进制数字串，
+每个数字应解析为一个字节值
+（即 0 至 ff，含两端）。
+也允许（单个）空格分隔的
+十六进制字节串，
+但列表需要用引号括起。
+此序列构成一个诊断页，
+随 SCSI SEND DIAGNOSTIC 命令发送。
+多半也应同时给出
+\fI\-\-pf\fR 选项。
+.TP
+\fB\-r\fR, \fB\-\-raw=\-\fR
+从标准输入读取字节序列。
+序列可以用逗号、空格、制表符
+或换行符分隔。
+如果一行包含 "#"，则该行
+其余字符被忽略。
+否则每个非分隔字符
+应解析为一个字节值
+（即 0 至 ff，含两端）。
+此序列构成一个诊断页，
+随 SCSI SEND DIAGNOSTIC 命令发送。
+多半也应同时给出
+\fI\-\-pf\fR 选项。
+.TP
+\fB\-s\fR, \fB\-\-selftest\fR=\fIST\fR
+其中 \fIST\fR 是自检代码。
+默认值为 0，表示不活动。
+其他一些值：
+  \fB1\fR : 后台短自检
+  \fB2\fR : 后台扩展自检
+  \fB4\fR : 中止正在进行的（后台）自检
+  \fB5\fR : 前台短自检
+  \fB6\fR : 前台扩展自检
+.PP
+此选项与默认自检互斥
+（即不能同时有 (\fIST\fR > 0)
+和 \fI\-\-test\fR）。
+.TP
+\fB\-t\fR, \fB\-\-test\fR
+设置 _default_ Self Test (SelfTest) 位。
+默认清零（0）。
+\fI\-\-selftest=ST\fR 选项
+不应与此选项同时活动。
+\fI\-\-doff\fR 和/或 \fI\-\-uoff\fR 选项
+可与此选项一起使用。
+.TP
+\fB\-T\fR, \fB\-\-timeout\fR=\fISECS\fR
+其中 \fISECS\fR 是前台自检操作
+的超时值（以秒计）。
+默认值为 7200 秒（2 小时），
+任何小于默认值的
+\fISECS\fR 值都会被忽略。
+.TP
+\fB\-u\fR, \fB\-\-uoff\fR
+设置 Unit Offline (UnitOffL) 位
+（默认为清零）。
+仅当为默认自检设置
+\fI\-\-test\fR 选项时才有意义。
+设置后，在默认自检进行期间，
+此逻辑单元上的其他操作
+可能受到影响（延迟）。
+有些设备（例如 Fujitsu 磁盘）
+在设置此位时会做更多测试。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+可多次使用。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+所有设备都应支持默认自检。
+\&'short' 自检代码
+应在 2 分钟或更短时间内完成。
+\&'extended' 自检代码的最长持续时间
+因厂商而异（例如作者的磁盘
+略多于 10 分钟）。
+前台自检代码会等待直至完成，
+而后台自检代码立即返回。
+前台与后台自检代码的结果
+都放入 \&'self\-test results' 日志页
+（见 sg_logs(8)）。
+本工具的 SCSI 命令超时
+设为 60 分钟，
+以容纳缓慢的前台扩展自检。
+.PP
+如果 \fIDEVICE\fR 是磁盘，
+前台自检期间不应挂载
+位于该磁盘上的任何文件系统。
+原因是其他 SCSI 命令
+可能排在前台自检之后并超时。
+.PP
+当给出 \fI\-\-raw=H,H...\fR 选项时，
+不应选择自检。
+但应给出 \fB\-\-pf\fR
+（即 "page format"）选项。
+要发送的诊断页长度
+由给 \fI\-\-raw=H,H...\fR 选项的
+字节数导出。
+诊断页代码（编号）
+应是序列的第一个字节
+（即 SPC\-3 诊断页格式所规定）。
+见下文示例一节。
+.PP
+任意诊断页可用 sg_ses(8)
+工具读取（十六进制）
+（不限于 SES\-2 中定义的页）。
+.PP
+如果本工具不带任何选项使用
+（例如 "sg_senddiag /dev/sg1"），
+则发送一个退化的 SCSI
+SEND DIAGNOSTIC 命令，
+其除操作码外的所有字段均为零。
+有些设备将此报告为错误，
+另一些则忽略它。
+从 SPC\-3 看，
+发送这样的命令是否无效
+并不完全清楚。
+.PP
+在 2.4 系列 Linux 内核中，
+\fIDEVICE\fR 必须是 SCSI
+通用（sg）设备。
+在 2.6 系列中，
+块设备（例如 SCSI 磁盘和
+DVD 驱动器）也可以指定。
+.PP
+访问 SCSI 机箱见 sg_ses(8) 工具。
+sg_ses 使用 SES\-2（草案）标准
+所述的 SCSI SEND DIAGNOSTIC
+和 RECEIVE DIAGNOSTIC RESULTS 命令。
+.SH "退出状态"
+sg_senddiag 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "旧命令行选项"
+本节的选项是 sg3_utils
+1.23 版之前唯一可用的选项。
+自那以后，本工具默认使用
+较新的命令行选项，
+可用 \fI\-\-old\fR（或 \fI\-O\fR）
+作为第一个选项来覆盖。
+强制使用这些旧命令行选项的
+另一种方法见环境变量一节。
+.TP
+\fB\-doff\fR
+设置 Device Offline (DevOffL) 位
+（默认为清零）。
+仅当为默认自检设置
+\fI\-t\fR 选项时才有意义。
+等同于主说明中的 \fI\-\-doff\fR。
+.TP
+\fB\-e\fR
+输出预期的扩展自检持续时间。
+等同于主说明中的 \fI\-\-extdur\fR。
+.TP
+\fB\-h\fR
+以十六进制输出 RECEIVE DIAGNOSTIC
+RESULTS 的响应，而不解码。
+.TP
+\fB\-H\fR
+以十六进制输出 RECEIVE DIAGNOSTIC
+RESULTS 的响应，而不解码。
+.TP
+\fB\-l\fR
+当同时给出 \fIDEVICE\fR 时，
+列出此设备支持的
+全部诊断页名称。
+请求通过 SEND DIAGNOSTIC 命令发送
+（设置 "pf" 位），
+响应由 RECEIVE DIAGNOSTIC RESULTS
+命令取回。
+当在没有 \fIDEVICE\fR 参数的
+情况下使用时，
+列出本工具所知的
+诊断页名称及其编号。
+.TP
+\fB-N\fR, \fB\-\-new\fR
+切换到较新的选项风格。
+.TP
+\fB\-pf\fR
+设置 Page Format (PF) 位。
+默认清零（即 0），
+除非给出 \fI\-l\fR 选项，
+此时 Page Format 位被设置
+（SPC\-3 要求如此）。
+.TP
+\fB\-raw\fR=\fIH,H...\fR
+逗号分隔的十六进制数字串，
+每个数字应解析为一个字节值
+（即 0 至 ff，含两端）。
+此序列构成一个诊断页，
+随 SCSI SEND DIAGNOSTIC 命令发送。
+多半也应同时给出
+\fI\-pf\fR 选项。
+.TP
+\fB\-raw=-\fR
+从标准输入读取字节序列。
+序列可以用逗号、空格、制表符
+或换行符分隔。
+如果一行包含 "#"，则该行
+其余字符被忽略。
+否则每个非分隔字符
+应解析为一个字节值
+（即 0 至 ff，含两端）。
+此序列构成一个诊断页，
+随 SCSI SEND DIAGNOSTIC 命令发送。
+多半也应同时给出
+\fI\-pf\fR 选项。
+.TP
+\fB\-s\fR=\fIST\fR
+其中 \fIST\fR 是自检代码。
+默认值为 0，表示不活动。
+值为 1 选择后台短自检；
+2 选择后台扩展自检；
+5 选择前台短自检；
+6 选择前台扩展测试。
+值为 4 将中止
+正在进行的（后台）自检。
+此选项与默认自检互斥
+（即 \fI\-t\fR）。
+.TP
+\fB\-t\fR
+设置 _default_ Self Test (SelfTest) 位。
+默认清零（0）。
+\fI\-s=ST\fR 选项
+不应与此选项同时活动。
+\fI\-doff\fR 和/或 \fI\-uoff\fR 选项
+可与此选项一起使用。
+.TP
+\fB\-T\fR=\fISECS\fR
+其中 \fISECS\fR 是前台自检操作
+的超时值（以秒计）。
+见上文 \fI\-\-timeout=SECS\fR 选项。
+.TP
+\fB\-uoff\fR
+设置 Unit Offline (UnitOffL) 位
+（默认为清零）。
+等同于主说明中的 \fI\-\-uoff\fR。
+.TP
+\fB\-v\fR
+提高详细程度。
+可多次使用。
+.TP
+\fB\-V\fR
+打印版本字符串后退出。
+.TP
+\fB\-?\fR
+输出用法信息。
+忽略所有其他参数。
+.SH "示例"
+sg3_utils 包中的 examples
+子目录包含两个示例脚本，
+在某些 SAS 磁盘上开启
+CJTPAT（抖动模式）
+（每个 phy 一个脚本）。
+phy 1 的一种可能调用是：
+.PP
+  sg_senddiag \-\-pf \-\-raw=\- /dev/sg2 < sdiag_sas_p1_cjtpat.txt
+.PP
+还有一个开启 IDLE 模式的
+示例脚本。
+测试模式一旦启动，
+可通过重置 phy 或用
+STOP phy pattern 功能将其关闭：
+.PP
+  sg_senddiag \-\-pf \-\-raw=\- /dev/sg2 < sdiag_sas_p1_stop.txt
+.SH "环境变量"
+自 sg3_utils 1.23 版起，
+可给出环境变量 SG3_UTILS_OLD_OPTS。
+当它存在时，
+本工具将预期旧命令行选项。
+因此此环境变量的存在
+等同于使用 \fI\-\-old\fR（或 \fI\-O\fR）
+作为第一个命令行选项。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2003\-2018 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_ses(8), sg_logs(8), smartmontools(see net)
