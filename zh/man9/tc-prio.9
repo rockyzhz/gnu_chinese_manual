@@ -1,0 +1,211 @@
+.ll 140
+.TH PRIO "9" "16 December 2001" "iproute2" "系统管理命令"
+.SH "名称"
+PRIO \- 优先级排队规则
+.SH "概述"
+.B tc qdisc ... dev
+dev
+.B  ( parent
+classid
+.B | root) [ handle
+major:
+.B ] prio [ bands
+bands
+.B ] [ priomap
+band band band...
+.B ] [ estimator
+interval timeconstant
+.B ]
+
+.SH "描述"
+PRIO 排队规则是一种简单的有类
+排队规则，包含任意数量优先级
+不同的类。各类的出队顺序按
+优先级数值从高到低。PRIO 是
+调度器，绝不延迟数据包——它
+是工作守恒的排队规则，不过类中
+包含的排队规则未必如此。
+
+当无需减慢流量时，它对降低
+延迟非常有用。
+
+.SH "算法"
+用 \&'tc qdisc add\&' 创建时，会
+创建固定数量的频带。每个频带
+就是一个类，不过不能用 \&'tc
+qdisc add\&' 添加类，要创建的
+频带数量必须在把 PRIO 挂到
+其根的命令行上指定。
+
+出队时，先尝试频带 0，只有
+它没有交出数据包时，PRIO 才
+尝试频带 1，依此类推。因此
+最高可靠性的数据包应进入频带
+0，最小延迟的进入频带 1，其余
+进入频带 2。
+
+由于 PRIO 排队规则自身的次号
+为 0，频带 0 实际是 major:1，
+频带 1 是 major:2，依此类推。
+major 应替换为 \&'tc qdisc add\&'
+时用
+.B handle
+参数分配给该排队规则的主号。
+
+.SH "分类"
+PRIO 有三种方法确定数据包
+入队到哪个频带。
+.TP
+来自用户空间
+有足够权限的进程可以用
+SO_PRIORITY 直接编码目标类，
+见
+.BR socket(7)。
+.TP
+用 tc 过滤器
+挂在根排队规则上的 tc 过滤器
+可以把流量直接指向某个类
+.TP
+用 priomap
+基于数据包优先级，而优先级
+又源自分配给数据包的服务类型。
+.P
+只有 priomap 是此排队规则
+特有的。
+.SH "排队规则参数"
+.TP
+bands
+频带数量。如果从默认值 3
+改动，
+.B priomap
+也必须一并更新。
+.TP
+priomap
+priomap 把数据包的优先级
+映射到类。优先级既可由用户
+空间直接设置，也可源自数据包
+的服务类型。
+
+它决定内核分配的数据包优先级
+如何映射到频带。映射基于数据包
+的 TOS 字节，其结构如下：
+
+.nf
+0   1   2   3   4   5   6   7
++---+---+---+---+---+---+---+---+
+|           |               |   |
+|PRECEDENCE |      TOS      |MBZ|
+|           |               |   |
++---+---+---+---+---+---+---+---+
+.fi
+
+四个 TOS 位（即 \&'TOS 字段\&'）
+定义如下：
+
+.nf
+Binary Decimal  Meaning
+-----------------------------------------
+1000   8         Minimize delay (md)
+0100   4         Maximize throughput (mt)
+0010   2         Maximize reliability (mr)
+0001   1         Minimize monetary cost (mmc)
+0000   0         Normal Service
+.fi
+
+由于这四位右侧还有 1 位，TOS
+字段的实际值是 TOS 位值的
+两倍。Tcpdump -v -v 显示的是
+整个 TOS 字段的值，而不只是
+这四位。也就是下表第一列中
+看到的值：
+
+.nf
+TOS     Bits  Means                    Linux Priority    Band
+------------------------------------------------------------
+0x0     0     Normal Service           0 Best Effort     1
+0x2     1     Minimize Monetary Cost   0 Best Effort     1
+0x4     2     Maximize Reliability     0 Best Effort     1
+0x6     3     mmc+mr                   0 Best Effort     1
+0x8     4     Maximize Throughput      2 Bulk            2
+0xa     5     mmc+mt                   2 Bulk            2
+0xc     6     mr+mt                    2 Bulk            2
+0xe     7     mmc+mr+mt                2 Bulk            2
+0x10    8     Minimize Delay           6 Interactive     0
+0x12    9     mmc+md                   6 Interactive     0
+0x14    10    mr+md                    6 Interactive     0
+0x16    11    mmc+mr+md                6 Interactive     0
+0x18    12    mt+md                    4 Int. Bulk       1
+0x1a    13    mmc+mt+md                4 Int. Bulk       1
+0x1c    14    mr+mt+md                 4 Int. Bulk       1
+0x1e    15    mmc+mr+mt+md             4 Int. Bulk       1
+.fi
+
+第二列是相关四个 TOS 位的值，
+后面是其译出的含义。例如 15
+表示数据包希望货币成本最小、
+可靠性最高、吞吐量最大且延迟
+最小。
+
+第四列列出 Linux 内核如何
+解释 TOS 位，显示它们映射到
+哪个优先级。
+
+最后一列显示默认 priomap 的
+结果。在命令行上，默认 priomap
+如下：
+
+    1 2 2 2 1 2 0 0 1 1 1 1 1 1 1 1
+
+这意味着例如优先级 4 被映射
+到频带号 1。priomap 还允许
+列出更高的优先级（> 7），它们
+不对应 TOS 映射，而是通过
+其他方式设置。
+
+RFC 1349 中的下表（详情请
+阅读该 RFC）说明应用程序
+可能会如何设置其 TOS 位：
+
+.nf
+TELNET                   1000           (minimize delay)
+FTP
+        Control          1000           (minimize delay)
+        Data             0100           (maximize throughput)
+
+TFTP                     1000           (minimize delay)
+
+SMTP
+        Command phase    1000           (minimize delay)
+        DATA phase       0100           (maximize throughput)
+
+Domain Name Service
+        UDP Query        1000           (minimize delay)
+        TCP Query        0000
+        Zone Transfer    0100           (maximize throughput)
+
+NNTP                     0001           (minimize monetary cost)
+
+ICMP
+        Errors           0000
+        Requests         0000 (mostly)
+        Responses        <same as request> (mostly)
+.fi
+
+
+.SH "类"
+PRIO 类不能进一步配置——
+它们在 PRIO 排队规则挂载时
+自动创建。不过每个类还可以
+包含更进一步的排队规则。
+
+.SH "缺陷"
+低频带中的大量流量可能导致
+高频带饥饿。可以给这些频带
+挂上整形器（例如
+.BR tc-tbf(8)
+）来防止，确保它们不能独占
+链路。
+
+.SH "作者"
+Alexey N. Kuznetsov, <kuznet@ms2.inr.ac.ru>,  J Hadi Salim
+<hadi@cyberus.ca>。本手册页由 bert hubert <ahu@ds9a.nl> 维护
