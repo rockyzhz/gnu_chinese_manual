@@ -1,0 +1,158 @@
+.ll 140
+.TH "bpftool-iter" "9" "" "" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+bpftool-iter \- 创建 BPF 迭代器的工具
+.SH "概述"
+.sp
+\fBbpftool\fP [\fIOPTIONS\fP] \fBiter\fP \fICOMMAND\fP
+.sp
+\fIOPTIONS\fP := { { \fB\-j\fP | \fB\-\-json\fP } [{ \fB\-p\fP | \fB\-\-pretty\fP }] | { \fB\-d\fP | \fB\-\-debug\fP } }
+.sp
+\fICOMMANDS\fP := { \fBpin\fP | \fBhelp\fP }
+.SH "ITER 命令"
+.nf
+\fBbpftool\fP \fBiter pin\fP \fIOBJ\fP \fIPATH\fP [\fBmap\fP \fIMAP\fP]
+\fBbpftool\fP \fBiter help\fP
+
+\fIOBJ\fP := /a/file/of/bpf_iter_target.o
+\fIMAP\fP := { \fBid\fP \fIMAP_ID\fP | \fBpinned\fP \fIFILE\fP }
+.fi
+.sp
+.SH "描述"
+.INDENT 0.0
+.TP
+.B bpftool iter pin \fIOBJ\fP \fIPATH\fP [map \fIMAP\fP]
+bpf 迭代器将内核对特定内核数据
+（例如任务、bpf_maps 等）的遍历，
+与对每个内核数据对象
+（例如一个任务、一个 bpf_map 等）
+调用的 bpf 程序结合起来。
+用户空间可以通过 \fIread()\fP
+系统调用 \fI读取\fP 内核迭代器的输出。
+.sp
+\fIpin\fP 命令从 \fIOBJ\fP 创建
+一个 bpf 迭代器，并将其固定到
+\fIPATH\fP\&。\fIPATH\fP 应位于
+\fIbpffs\fP 挂载点内。它不得包含
+点字符（\(aq.\(aq），该字符保留给
+\fIbpffs\fP 的未来扩展使用。
+.sp
+映射元素 bpf 迭代器需要一个额外
+参数 \fIMAP\fP，以便 bpf 程序能
+遍历该映射的元素。用户可以在
+内核中运行一个 bpf 程序处理每个
+映射元素，进行检查、过滤、聚合等，
+而无需将数据复制到用户空间。
+.sp
+用户随后可以 \fIcat PATH\fP
+查看 bpf 迭代器的输出。
+.TP
+.B bpftool iter help
+打印简短的帮助信息。
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.TP
+.B  \-h\fP,\fB  \-\-help
+打印简短的帮助信息
+（类似于 \fBbpftool help\fP）。
+.TP
+.B  \-V\fP,\fB  \-\-version
+打印 bpftool 的版本号
+（类似于 \fBbpftool version\fP）、
+所用 libbpf 的版本号，以及编译
+bpftool 时包含的可选功能。
+可选功能包括链接 LLVM 或 libbfd，
+以提供 JIT 程序的反汇编器
+（\fBbpftool prog dump jited\fP），
+以及使用 BPF 骨架（某些功能，
+如 \fBbpftool prog profile\fP
+或显示与 BPF 对象关联的 pid，
+可能依赖它）。
+.TP
+.B  \-j\fP,\fB  \-\-json
+生成 JSON 输出。对于无法生成
+JSON 的命令，此选项不起作用。
+.TP
+.B  \-p\fP,\fB  \-\-pretty
+生成人类可读的 JSON 输出。
+蕴含 \fB\-j\fP\&。
+.TP
+.B  \-d\fP,\fB  \-\-debug
+打印所有可用日志，包括调试
+级别的信息。这包括尝试加载程序时
+来自 libbpf 以及验证器的日志。
+.UNINDENT
+.SH "示例"
+.sp
+\fB# bpftool iter pin bpf_iter_netlink.o /sys/fs/bpf/my_netlink\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+从 bpf_iter_netlink.o 创建一个
+基于文件的 bpf 迭代器，并将其
+固定到 /sys/fs/bpf/my_netlink
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB# bpftool iter pin bpf_iter_hashmap.o /sys/fs/bpf/my_hashmap map id 20\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+从 bpf_iter_hashmap.o 和 id 为 20
+的映射创建一个基于文件的
+bpf 迭代器，并将其固定到
+/sys/fs/bpf/my_hashmap
+.EE
+.UNINDENT
+.UNINDENT
+.SH "相关命令"
+.sp
+\fBbpf\fP(2),
+\fBbpf\-helpers\fP(7),
+\fBbpftool\fP(8),
+\fBbpftool\-btf\fP(8),
+\fBbpftool\-cgroup\fP(8),
+\fBbpftool\-feature\fP(8),
+\fBbpftool\-gen\fP(8),
+\fBbpftool\-link\fP(8),
+\fBbpftool\-map\fP(8),
+\fBbpftool\-net\fP(8),
+\fBbpftool\-perf\fP(8),
+\fBbpftool\-prog\fP(8),
+\fBbpftool\-struct_ops\fP(8),
+\fBbpftool\-token\fP(8)
+.\" End of generated man page.
