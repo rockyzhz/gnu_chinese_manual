@@ -1,0 +1,276 @@
+.ll 140
+.TH SG_WRITE_BUFFER "9" "November 2018" "sg3_utils\-1.45" "sg3_utils 工具"
+.SH "名称"
+sg_write_buffer \- 发送 SCSI WRITE BUFFER 命令
+.SH "概述"
+.B sg_write_buffer
+[\fI\-\-bpw=CS\fR] [\fI\-\-dry\-run\fR] [\fI\-\-help\fR] [\fI\-\-id=ID\fR]
+[\fI\-\-in=FILE\fR] [\fI\-\-length=LEN\fR] [\fI\-\-mode=MO\fR]
+[\fI\-\-offset=OFF\fR] [\fI\-\-read\-stdin\fR] [\fI\-\-skip=SKIP\fR]
+[\fI\-\-specific=MS\fR] [\fI\-\-timeout=TO\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送一个或多个 SCSI WRITE BUFFER 命令，
+连同用户提供的数据。
+有些情况下不需要数据，
+数据也可以从 \fI\-\-in=FILE\fR 选项给出的文件中读取，
+或者在给出 \fI\-\-read\-stdin\fR 或 \fI\-\-in=\-\fR 时
+从标准输入读取。
+.PP
+有些 WRITE BUFFER 命令变体没有要发送给设备的关联数据。
+例如 "activate_mc" 激活先前通过 WRITE BUFFER 命令
+发送的延迟微码。
+向 SES 设备下载微码有另一种方法，
+见 sg_ses_microcode 工具。
+.SH "选项"
+长选项的参数对短选项也是必需的。
+选项按长选项名的字母顺序排列。
+.TP
+\fB\-b\fR, \fB\-\-bpw\fR=\fICS\fR
+其中 \fICS\fR 是以字节为单位的分块大小。
+这将是每个 WRITE BUFFER 命令发送的最大字节数。
+因此如果 \fICS\fR 小于有效长度，
+就会发送多个 WRITE BUFFER 命令，
+每个命令从读取的数据中取下一块，
+并把 WRITE BUFFER 命令中的缓冲区偏移字段
+增加相应的量。
+默认分块大小为 0，
+被解释为一个非常大的数，
+因此只会发送一个 WRITE BUFFER 命令。
+此选项只应与
+"下载微码，带偏移……"的模式一起使用；
+即模式 0x6、0x7、0xd 或 0xe。
+.br
+\fICS\fR 中的数字后面可选跟 ",act" 或 ",activate"。
+这种情况下，
+在 WRITE BUFFER 命令发送到有效长度耗尽之后，
+还会发送另一个 WRITE BUFFER 命令，
+其模式设为
+"激活延迟微码模式"[模式 0xf]。
+.TP
+\fB\-d\fR, \fB\-\-dry\-run\fR
+完成所有命令行处理和健全性检查，
+包括读取输入文件。
+但在本来要发送 WRITE BUFFER SCSI 命令的地方，
+跳过该调用，
+假定它无错误地完成并继续。
+\fIDEVICE\fR 仍会被打开，
+但可以是 /dev/null（在 Unix 中）。
+建议将 \fI\-\-verbose\fR 与此选项一起使用，
+以便总览本来会发生什么。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息然后退出。
+如果多次使用，
+还会打印模式名称及其缩写。
+.TP
+\fB\-i\fR, \fB\-\-id\fR=\fIID\fR
+此选项设置 cdb 中的缓冲区 id 字段。
+\fIID\fR 是 0（默认）到 255（含）之间的值。
+.TP
+\fB\-I\fR, \fB\-\-in\fR=\fIFILE\fR
+从文件 \fIFILE\fR 读取数据，
+随 WRITE BUFFER 命令发送。
+如果 \fIFILE\fR 是 '\-'，
+则读取标准输入直到检测到 EOF
+（这与 \fI\-\-read\-stdin\fR 的动作相同）。
+数据从 \fIFILE\fR 的开头读取，
+除非它是一个普通文件
+且给出了 \fI\-\-skip=SKIP\fR 选项。
+.TP
+\fB\-l\fR, \fB\-\-length\fR=\fILEN\fR
+其中 \fILEN\fR 是要写入设备的数据长度，
+以字节为单位。
+如果未给出
+（且无法从 \fI\-\-in=FILE\fR 或 \fI\-\-read\-stdin\fR 推断出长度），
+则默认为零。
+如果给出了此选项，
+且从 \fI\-\-in=FILE\fR 或 \fI\-\-read\-stdin\fR 推断出的长度更小
+（或没有提供数据），
+则用 0xff 字节作为填充字节。
+.TP
+\fB\-m\fR, \fB\-\-mode\fR=\fIMO\fR
+此选项设置 cdb 中的 MODE 字段。
+\fIMO\fR 是 0（默认）到 31（含）之间的值。
+也可以给出缩写。
+见下面的模式一节。
+要在运行时列出可用的模式缩写，
+可给出一个无效的缩写（例如 '\-\-mode=xxx'），
+或使用 '\-hh' 选项。
+.TP
+\fB\-o\fR, \fB\-\-offset\fR=\fIOFF\fR
+此选项设置 cdb 中的 BUFFER OFFSET 字段。
+\fIOFF\fR 是 0（默认）到 2**24\-1 之间的值。
+它是一个字节偏移。
+.TP
+\fB\-r\fR, \fB\-\-read\-stdin\fR
+从标准输入读取数据直到检测到 EOF。
+这些数据随 WRITE BUFFER 命令发送给 \fIDEVICE\fR。
+此选项的动作与使用 '\-\-in=\-' 相同。
+以前此选项的长名是 \fI\-\-raw\fR，
+为向后兼容仍可使用。
+.TP
+\fB\-s\fR, \fB\-\-skip\fR=\fISKIP\fR
+此选项仅在给出 \fI\-\-in=FILE\fR
+且 \fIFILE\fR 是普通文件而非标准输入时有效。
+数据从字节偏移 \fISKIP\fR 处开始读取，
+直到文件末尾
+（或 \fI\-\-length=LEN\fR 给出的量）。
+如果未给出，字节偏移默认为 0
+（即文件开头）。
+.TP
+\fB\-S\fR, \fB\-\-specific\fR=\fIMS\fR
+\fIMS\fR 是 cdb 中的 MODE SPECIFIC 字段。
+这是一个 3 位字段，
+因此接受 0 到 7 的值。
+此字段在 SPC\-4 修订版 32 中引入，
+可用于指定激活延迟微码的额外事件
+（当 \fIMO\fR 为 0xD 时）。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fITO\fR
+\fITO\fR 是本工具发出的每个 WRITE BUFFER 命令的
+命令超时（以秒为单位）。
+其默认值为 300 秒（5 分钟），
+只有在不够用时才应更改。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串然后退出。
+.SH "模式"
+下面是 MODE 字段的 WRITE BUFFER 命令设置列表。
+首先是本工具的 \fIMO\fR 参数接受的缩写。
+缩写后面方括号中是相应的十进制和十六进制值，
+也可用于 \fIMO\fR。
+以下按数值顺序列出。
+.TP
+hd  [0, 0x0]
+组合的头部和数据（在 SPC\-4 中已过时）。
+.TP
+vendor  [1, 0x1]
+厂商特定。
+.TP
+data  [2, 0x2]
+数据（在 SPC\-3 中称为 "Write Data"）。
+.TP
+dmc  [4, 0x4]
+下载微码并激活
+（在 SPC\-3 中称为 "Download microcode"）。
+.TP
+dmc_save  [5, 0x5]
+下载微码、保存并激活
+（在 SPC\-3 中称为 "Download microcode and save"）。
+.TP
+dmc_offs  [6, 0x6]
+带偏移下载微码并激活
+（在 SPC\-3 中称为 "Download microcode with offsets"）。
+.TP
+dmc_offs_save  [7, 0x7]
+带偏移下载微码、保存并激活
+（在 SPC\-3 中称为
+"Download microcode with offsets and save"）。
+.TP
+echo  [10, 0xa]
+将数据写入回显缓冲区
+（在 SPC\-3 中称为 "Echo buffer"）。
+.TP
+dmc_offs_ev_defer  [13, 0xd]
+带偏移下载微码、选择激活事件、保存并延迟激活
+（在 SPC\-4 中引入）。
+.TP
+dmc_offs_defer  [14, 0xe]
+带偏移下载微码、保存并延迟激活
+（在 SPC\-4 中引入）。
+.TP
+activate_mc  [15, 0xf]
+激活延迟微码（在 SPC\-4 中引入）。
+.TP
+en_ex  [26, 0x1A]
+启用扩展器通信协议和回显缓冲区
+（在 SPC\-4 中已过时）。
+.TP
+dis_ex  [27, 0x1B]
+禁用扩展器通信协议（在 SPC\-4 中已过时）。
+.TP
+deh  [28, 0x1C]
+下载应用客户端错误历史
+（在 SPC\-3 中称为 "Download application log"）。
+.SH "注释"
+如果未给出 \fI\-\-length=LEN\fR，
+本工具从给定的文件 \fIFILE\fR（或标准输入）
+最多读取 8 MiB 数据。
+如果需要更大量的数据，
+应给出 \fI\-\-length=LEN\fR 选项。
+.PP
+用户应注意，
+大多数操作系统对一个 SCSI 命令
+可发送的数据量都有限制。
+在 Linux 中，
+这取决于所用的直通机制
+（例如块 SG_IO 或 sg 驱动程序）
+以及 Linux lk 2.6/3 系列中 sysfs 的各种设置
+（例如 /sys/block/sda/queue/max_sectors_kb）。
+设备（即逻辑单元）通常也对
+一个命令可处理的最大数据量有限制。
+这两种限制表明，
+随着固件文件越来越大，
+需要名称中包含 "offset" 一词的模式
+配合 \fI\-\-bpw=CS\fR 选项。
+而 \fICS\fR 可以相当小，例如 4096 字节，
+从而发送许多 WRITE BUFFER 命令。
+.PP
+.ad l
+试图下载过大的微码/固件文件
+可能导致直通层出错
+（即在 SCSI 命令发出之前）。
+在 Linux 中，
+这类错误报告可能含糊不清，
+如 "pass through os error invalid argument"。
+FreeBSD 会把这类错误很好地报告到机器控制台，
+但返回给本工具的错误信息却难以理解。
+.PP
+向设备下载不正确的微码
+可能使该设备无法工作。
+人们希望设备厂商在激活数据之前对其进行验证。
+如果 SCSI WRITE BUFFER 命令的 cdb 中
+给出了不适当的值（例如 \fILEN\fR 过大），
+设备应以 ILLEGAL REQUEST 的检测键
+和 INVALID FIELD in CDB 的附加检测代码响应。
+如果 WRITE BUFFER 命令（或一串命令）
+因设备厂商验证检查而失败，
+它应以 ILLEGAL REQUEST 的检测键
+和 COMMAND SEQUENCE ERROR 的附加检测代码响应。
+.PP
+选项给出的所有数字都假定为十进制。
+数值也可以用十六进制给出，
+前面加 "0x" 或 "0X"
+（或后面跟 "h" 或 "H"）。
+.SH "示例"
+以下命令向一个机箱发送新固件。
+在一个 WRITE BUFFER 命令中发送 1.5 MB 文件
+导致机箱暂时锁死，
+且没有更新固件。
+把固件文件分成 4 KB 的块（一个有根据的猜测）
+则更为成功：
+.PP
+  sg_write_buffer \-b 4k \-m dmc_offs_save \-I firmware.bin /dev/sg4
+.PP
+固件更新在随后的机箱电源周期中发生。
+对于现代机箱，
+Extended Inquiry VPD 页面会指示
+固件升级将在哪些情况下进行。
+.SH "退出状态"
+sg_write_buffer 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.SH "作者"
+由 Luben Tuikov 和 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2006\-2018 Luben Tuikov and Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_read_buffer, sg_ses_microcode(sg3_utils)
