@@ -1,0 +1,596 @@
+.ll 140
+.TH SG_PERSIST "9" "March 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_persist \- 使用 SCSI PERSISTENT RESERVE 命令
+访问注册与预留
+.SH "概述"
+.B sg_persist
+[\fIOPTIONS\fR] \fIDEVICE\fR
+.PP
+.B sg_persist
+[\fIOPTIONS\fR] \fI\-\-device=DEVICE\fR
+.PP
+.B sg_persist
+\fI\-\-help\fR | \fI\-\-version\fR
+.SH "描述"
+本工具允许查询和更改持久预留与注册。
+持久预留与注册通过 SCSI PERSISTENT
+RESERVE IN（PRIN）命令的子命令
+（SPC\-4 中称为“服务动作”）查询。
+持久预留与注册通过 SCSI PERSISTENT
+RESERVE OUT（PROUT）命令的子命令更改。
+.PP
+获得持久预留是一个两阶段过程。
+首先，应用程序（标准术语中称为
+I_T 关联）必须注册一个预留密钥。
+如果该注册被接受（除非另一个
+I_T 关联已注册该密钥，否则应被接受），
+应用程序便可尝试预留设备。
+预留操作必须指定预留密钥和“类型”
+（见 \fI\-\-prout\-type=TYPE\fR 选项）。
+.PP
+查询持久预留与注册的状态相对安全。
+不带选项时，本工具默认执行 PRIN
+命令的 READ KEYS 子命令。
+其他 PRIN 子命令有 READ RESERVATION、
+REPORT CAPABILITIES 和 READ FULL STATUS。
+.PP
+在尝试更改持久预留与注册之前，
+用户应清楚自己在做什么。
+SCSI Primary Commands 文档
+（即 SPC\-5 ANSI INCITS 502\-2020）
+的相关章节是第 8.14 节
+（标题为“Reservations”）、第 9.16 节
+（PRIN 命令）和第 9.17 节
+（PROUT 命令）。为防止误用，
+使用 PROUT 子命令
+（例如 \fI\-\-register\fR）时
+必须给出 \fI\-\-out\fR 选项。
+.PP
+本工具不支持较旧的 SCSI RESERVE 和
+RELEASE 命令（6 字节和 10 字节变体）。
+在 SPC\-3 中，RESERVE 和 RELEASE
+已被弃用，由持久预留取代。
+RESERVE 和 RELEASE 已从 SPC\-4 中移除，
+附录 B 给出了如何转换为持久预留
+命令的说明。有关 SCSI RESERVE 和
+RELEASE 命令的支持，请参阅名为
+\&'scsires' 的工具。
+.PP
+除 \fI\-\-help\fR 和 \fI\-\-version\fR
+外，本工具的所有变体都必须指定
+\fIDEVICE\fR。\fIDEVICE\fR 可以作为
+参数给出（通常但不一定跟在选项之后），
+也可以通过 \fI\-\-device=DEVICE\fR
+选项给出。
+.PP
+SPC\-4 不使用“子命令”一词。
+它使用“服务动作”一词，
+该词也用于 PROUT 命令相关参数块中
+某个字段名称的一部分
+（即“service action reservation key”）。
+为减少潜在混淆，引入了“子命令”一词。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+以下选项按长选项名称的字母顺序排列。
+.TP
+\fB\-l\fR, \fB\-\-alloc-length\fR=\fILEN\fR
+指定 PRIN 命令的分配长度。
+\fILEN\fR 是十六进制值。
+默认设置为数据输入缓冲区的大小（8192）。
+此参数用于验证对各种分配长度的
+PRIN 命令响应是否符合 SPC\-4
+第 18 版第 4.3.5.6 节的规定。
+\fILEN\fR 的有效值为 0\-8192。
+.TP
+\fB\-C\fR, \fB\-\-clear\fR
+Clear 是 PROUT 命令的子命令。
+它释放持久预留（如有），并清除
+设备上的所有注册。必须提供为此
+I_T_L 关联注册的预留密钥
+（由 \fI\-\-param\-rk=RK\fR 标识）。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段
+设置为 CLEAR [0x3]。
+.TP
+\fB\-d\fR, \fB\-\-device\fR=\fIDEVICE\fR
+要发送 SCSI 命令的 \fIDEVICE\fR。
+\fIDEVICE\fR 可以通过此选项提供，
+也可以通过独立参数提供。例如，
+以下两者：\&'sg_persist \-\-device=/dev/sg2'
+和 \&'sg_persist /dev/sg2' 是等价的。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出显示主要选项的用法消息。
+使用两次（例如 \&'\-hh'）可查看
+其他选项和更多帮助。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+有效 PRIN 子命令的响应将以
+十六进制输出。默认情况下
+（即不带此选项时），如果 PRIN
+子命令可识别，则响应将按 SPC\-4
+解码。可多次使用以显示更多
+十六进制、更少文本。
+.TP
+\fB\-i\fR, \fB\-\-in\fR
+指定需要 SCSI PERSISTENT RESERVE IN
+命令。这是默认行为。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+\fILEN\fR 用作 PRIN 命令的
+ALLOCATION LENGTH 字段。
+\fILEN\fR 默认为十进制值。
+要给出十六进制值，请使用 \&'0x'
+或 \&'0X' 前缀，或使用 \&'h'（或 \&'H'）
+后缀。也可以使用乘数，见 sg3_utils
+手册页中的 \fI\-\-maxlen=LEN\fR 选项。
+.br
+此选项与 \fI\-\-alloc\-length=LEN\fR
+选项相同，只是 \fILEN\fR 的表示方式
+不同。此选项默认为十进制，而
+\fI\-\-alloc\-length=LEN\fR 只接受
+十六进制。
+.TP
+\fB\-n\fR, \fB\-\-no\-inquiry\fR
+默认动作是执行标准 SCSI INQUIRY
+命令，并在执行 PRIN 或 PROUT 命令
+之前输出制造商、产品和修订字符串，
+以及外围设备类型。使用此选项时
+跳过 INQUIRY 命令。
+.TP
+\fB\-o\fR, \fB\-\-out\fR
+指定需要 SCSI PERSISTENT RESERVE OUT
+命令。
+.TP
+\fB\-Y\fR, \fB\-\-param\-alltgpt\fR
+在 PROUT 命令的参数块中设置
+\&'all target ports'（ALL_TG_PT）标志。
+仅与 \&'register' 和 \&'register and
+ignore existing key' 子命令相关。
+.TP
+\fB\-Z\fR, \fB\-\-param\-aptpl\fR
+在 PROUT 命令的参数块中设置
+\&'activate persist through power loss'
+（APTPL）标志。与 \&'register'、
+\&'register and ignore existing key'
+和 \&'register and move' 子命令相关。
+.TP
+\fB\-K\fR, \fB\-\-param\-rk\fR=\fIRK\fR
+指定 PROUT 命令参数块中的预留密钥。
+\fIRK\fR 假定为十六进制（最长 8 字节）。
+默认值为 0。大多数 PROUT 子命令
+需要此选项。
+.TP
+\fB\-S\fR, \fB\-\-param\-sark\fR=\fISARK\fR
+指定 PROUT 命令参数块中的
+服务动作预留密钥。\fISARK\fR
+假定为十六进制（最长 8 字节）。
+默认值为 0。某些 PROUT 子命令
+需要此选项。
+.TP
+\fB\-P\fR, \fB\-\-preempt\fR
+Preempt 是 PROUT 命令的子命令。
+用为此 I_T_L 关联注册的注册密钥
+（由 \fI\-\-param\-rk=RK\fR 标识）
+抢占现有持久预留
+（由 \fI\-\-param\-sark=SARK\fR 标识）。
+如果抢占后建立了新预留，则提供的
+\fI\-\-prout\-type=TYPE\fR 用作
+新预留的类型。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段
+设置为 PREEMPT [0x4]。
+.TP
+\fB\-A\fR, \fB\-\-preempt\-abort\fR
+Preempt and Abort 是 PROUT 命令的
+子命令。用为此 I_T_L 关联注册的
+注册密钥
+（由 \fI\-\-param\-rk=RK\fR 标识）
+抢占现有持久预留
+（由 \fI\-\-param\-sark=SARK\fR 标识）。
+如果抢占后建立了新预留，则提供的
+\fI\-\-prout\-type=TYPE\fR 用作
+新预留的类型。ACA 和其他待处理
+任务将被中止。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段
+设置为 PREEMPT AND ABORT [0x5]。
+.TP
+\fB\-T\fR, \fB\-\-prout\-type\fR=\fITYPE\fR
+指定 PROUT 命令的 \&'type' 参数。
+\&'register\-move'、\&'reserve'、\&'release'
+和 \&'preempt (and abort)' 子命令
+需要此参数。\fITYPE\fR 的有效值：
+1\-> write exclusive，3\-> exclusive
+access，5\-> write exclusive \-
+registrants only，6\-> exclusive
+access \- registrants only，7\-> write
+exclusive \- all registrants，8\->
+exclusive access \- all registrants。
+默认值为 0（这是无效类型）。
+每种“持久预留类型”在 PRIN 命令的
+read reservation 一节中同名小节里
+有更详细的说明
+（SPC\-4 第 37 版第 6.15.3.3 节）。
+.TP
+\fB\-s\fR, \fB\-\-read\-full\-status\fR
+Read Full Status 是 PRIN 命令的
+子命令。对于给定 SCSI 设备上的
+每个注册，它列出预留密钥和相关
+信息。如果响应中提供了 TransportID，
+则会对其解码。
+.br
+此选项发出 PERSISTENT RESERVE IN
+SCSI 命令，其服务动作字段
+设置为 READ FULL STATUS [0x3]。
+.TP
+\fB\-k\fR, \fB\-\-read\-keys\fR
+Read Keys 是 PRIN 命令的子命令。
+列出在给定 SCSI 设备上注册的
+所有预留密钥（即注册）。
+这是 SCSI PRIN 命令的默认子命令。
+.br
+此选项发出 PERSISTENT RESERVE IN
+SCSI 命令，其服务动作字段
+设置为 READ KEYS [0x0]。
+.TP
+\fB\-y\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR。
+当默认的读写打开有不需要的副作用时，
+对 PRIN 命令可能有用。给出两次时
+解释为强制读写打开，从而覆盖
+SG_PERSIST_IN_RDONLY 环境变量
+（如存在）。更多信息见
+“环境变量”一节。
+.TP
+\fB\-r\fR, \fB\-\-read\-reservation\fR
+Read Reservation 是 PRIN 命令的
+子命令。列出 \fIDEVICE\fR 上当前
+预留持有者的信息。如果当前没有
+预留，将会注明。当前预留持有者的
+信息包括其预留密钥、范围和类型。
+.br
+此选项发出 PERSISTENT RESERVE IN
+SCSI 命令，其服务动作字段
+设置为 READ RESERVATION [0x1]。
+.TP
+\fB\-s\fR, \fB\-\-read\-status\fR
+与 \fI\-\-read\-full\-status\fR 相同。
+.TP
+\fB\-G\fR, \fB\-\-register\fR
+Register 是 PROUT 命令的子命令。
+根据相关参数，它有 3 种不同的动作。
+a) 用 \&'\-\-param\-rk=0' 和
+\&'\-\-param\-sark=<new_rk>' 添加新注册；
+b) 用 \&'\-\-param\-rk=<old_rk>' 和
+\&'\-\-param\-sark=<new_rk>' 更改现有注册；
+或 c) 用 \&'\-\-param\-rk=<old_rk>' 和
+\&'\-\-param\-sark=0' 删除现有注册。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段
+设置为 REGISTER [0x0]。
+.TP
+\fB\-I\fR, \fB\-\-register\-ignore\fR
+Register and Ignore Existing Key 是
+PROUT 命令的子命令。与 \fI\-\-register\fR
+类似，只是更改预留密钥时不指定旧密钥。
+还应给出 \&'\-\-param\-sark=<new_rk>' 选项。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段设置为
+REGISTER AND IGNORE EXISTING KEY [0x6]。
+.TP
+\fB\-M\fR, \fB\-\-register\-move\fR
+register（另一个启动器）and move
+（将当前启动器持有的预留移至该
+另一个启动器）是 PROUT 命令的
+子命令。它需要另一个启动器的
+transportID。[标准使用 I_T 关联一词，
+但要强调的是有两个启动器
+（发送此命令的启动器和另一个启动器），
+但只有一个逻辑单元。]
+\fI\-\-prout\-type=TYPE\fR 和
+\fI\-\-param\-rk=RK\fR 选项需要与
+现有预留相匹配，而
+\fI\-\-param\-sark=SARK\fR 选项指定
+新（即目标）注册的预留密钥。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段
+设置为 REGISTER AND MOVE [0x7]。
+.TP
+\fB\-Q\fR, \fB\-\-relative\-target\-port\fR=\fIRTPI\fR
+PROUT \&'register and move' 子命令
+要将预留移至的相对目标端口标识符。
+\fIRTPI\fR 假定为十六进制，
+范围为 0 到 ffff（含）。默认为 0。
+.TP
+\fB\-L\fR, \fB\-\-release\fR
+Release 是 PROUT 命令的子命令。
+它释放当前持久预留。还必须指定
+与预留相匹配的
+\fI\-\-prout\-type=TYPE\fR 和
+\fI\-\-param\-rk=RK\fR 选项。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段
+设置为 RELEASE [0x2]。
+.TP
+\fB\-z\fR, \fB\-\-replace\-lost\fR
+Replace Lost Reservation 是 PROUT
+命令的子命令。它“为由应用程序
+客户端管理的丢失持久预留启动
+恢复过程”。它还阻止设备服务器
+因持久预留丢失而终止命令。
+选项应为 \&'\-\-param\-rk=0'
+（或不给出）、
+\&'\-\-param\-sark=<new_rk>' 和
+\fI\-\-prout\-type=TYPE\fR。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段设置为
+REPLACE LOST RESERVATION [0x8]。
+.TP
+\fB\-c\fR, \fB\-\-report\-capabilities\fR
+Report Capabilities 是 PRIN 命令的
+子命令。它列出 \fIDEVICE\fR 支持的
+持久预留各方面的信息。
+.br
+此选项发出 PERSISTENT RESERVE IN
+SCSI 命令，其服务动作字段
+设置为 REPORT CAPABILITIES [0x2]。
+.TP
+\fB\-R\fR, \fB\-\-reserve\fR
+Reserve 是 PROUT 命令的子命令。
+它创建新的持久预留（如允许）。
+还必须指定 \fI\-\-prout\-type=TYPE\fR
+和 \fI\-\-param\-rk=RK\fR 选项。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段
+设置为 RESERVE [0x1]。
+.TP
+\fB\-X\fR, \fB\-\-transport\-id\fR=\fITIDS\fR
+\fITIDS\fR 参数可采用几种形式之一。
+它可以是以逗号（或单个空格）分隔的
+ASCII 十六进制字节列表，表示 SPC\-5
+中定义的单个 TransportID。除 iSCSI 外，
+它们通常为 24 字节长。\fITIDS\fR 参数
+可以是传输特定的形式（例如
+"sas,5000c50005b32001" 比等价的
+十六进制字节形式
+"6,0,0,0,5,0,c5,0,5,b3,20,1" 更清晰）。
+\fITIDS\fR 参数可以是 "\-"，
+在这种情况下可以从 stdin 读取一个
+或多个 TransportID。\fITIDS\fR 参数
+可以是 "file=<name>" 形式，在这种
+情况下可以从名为 <name> 的文件读取
+一个或多个 TransportID。更多信息见
+下面的“TRANSPORT ID”一节。
+.TP
+\fB\-U\fR, \fB\-\-unreg\fR
+调用 PROUT register and move
+子命令时可选。如果给出，在另一个
+启动器注册且预留移至它之后，
+将注销当前启动器（I_T 关联）。
+不给出时，发送 PROUT 命令的
+启动器（I_T 关联）保持注册状态。
+.br
+此选项发出 PERSISTENT RESERVE OUT
+SCSI 命令，其服务动作字段
+设置为 REGISTER AND MOVE [0x7]。
+相关参数列表中设置了 UNREG 位。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+在执行前打印所发命令的 cdb。
+使用两次时，还在执行前打印 PROUT
+命令相关的参数块。使用三次时，
+还会解码给定的 transportID。
+要以低层形式查看 PRIN 命令的响应，
+请使用 \fI\-\-hex\fR 选项。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串。忽略所有其他参数。
+.TP
+\fB\-?\fR
+输出用法消息。忽略所有其他参数。
+.SH "TRANSPORT ID"
+TransportID 在持久预留中用于标识
+启动器。TransportID 的格式因所用
+传输类型而异。其格式在 SPC\-4 中
+描述（草案第 37 版见第 7.6.4 节）。
+.PP
+PROUT \&'register and move' 子命令
+需要一个 TransportID，而 PROUT
+\&'register' 子命令可以有零个、一个
+或多个 TransportID。
+.PP
+给出 \fI\-\-transport\-id=TIDS\fR 选项时，
+\fITIDS\fR 参数可以是以逗号
+（或单个空格）分隔的 ASCII 十六进制
+字节列表，表示 SPC\-4 中定义的
+单个 TransportID。或者，\fITIDS\fR
+参数可以是以 "fcp,"、"spi,"、"sbp,"、
+"srp,"、"iqn"、"sas," 或 "sop," 开头的
+传输特定字符串。"iqn" 形式是 iSCSI
+限定名称。除 "iqn" 外，其他传输
+特定的前导字符串可以用大写给出
+（例如 "FCP,"）。
+.PP
+"fcp," 形式后应跟 16 个 ASCII 十六进制
+数字，表示启动器的 N_PORT_NAME
+（例如 "fcp,10000000C9F3A571"）。
+"spi," 形式后应跟
+"<scsi_address>,<relative_target_port_identifier>"
+（均为十进制数）。"sbp," 形式后应跟
+16 个 ASCII 十六进制数字，表示
+启动器的 EUI\-64 名称。"srp," 形式后
+应跟 32 个 ASCII 十六进制数字，表示
+启动器端口标识符。"sas," 形式后应跟
+16 个 ASCII 十六进制数字，表示启动器
+端口的 SAS 地址
+（例如 "sas,5000c50005b32001"）。
+"sop," 形式接受表示路由 id 的
+十六进制数。
+.PP
+iSCSI 限定名称有两种形式。较短的
+形式包含启动器端口的 iSCSI 名称
+（例如 "iqn.5886.com.acme.diskarrays\-sn\-a8675309"）。
+较长的形式添加启动器会话 id
+（十六进制的 ISID），以 ",i,0x" 分隔。
+例如 "iqn.5886.com.acme.diskarrays\-sn\-a8675309,i,0x1234567890ab"。
+在命令行上，为防止 iSCSI 名称中的
+标点被 shell（误）解释，建议将包含
+iSCSI 名称的选项参数放在双引号中。
+iSCSI 名称以 UTF\-8 编码，因此如果
+命令行上的 iSCSI 名称中出现非
+（7 位）ASCII 字符，而它们未以 UTF\-8
+编码，就会出现困难。可以临时更改
+语言环境，例如在 sg_persist 命令行
+调用前加上 "LANG=en_US.utf\-8"。
+.PP
+或者，\fITIDS\fR 参数可以指定一个文件
+（或管道），从中读取一个或多个
+TransportID。如果 \fITIDS\fR 参数是 "\-"，
+则读取 stdin（标准输入）。
+如果 \fITIDS\fR 参数是 "file=<name>"
+形式，则读取名为 <name> 的文件。
+有效的 SPC\-4 TransportID 由前面
+段落中概述的传输特定字符串构建。
+所读数据的解析相对简单。
+空行被忽略。一行中从 "#" 开始
+（包括 "#"）的所有内容被忽略。
+前导空格和制表符被忽略。
+每行可以有一个 transportID。
+transportID 可以是以逗号、空格或
+制表符分隔的 ASCII 十六进制字节
+列表，表示 SPC\-4 中定义的
+TransportID。如有必要，用零字节
+填充到最少 24 字节长度。
+transportID 也可以是上面讨论的
+传输特定字符串类型。
+.PP
+在 SPC\-3 中，SPEC_I_PT 位设置为 1，
+且 PROUT register and ignore existing
+key 子命令允许使用 TransportID。
+在 SPC\-4 中这是不允许的，会产生
+CHECK CONDITION 状态，sense key 为
+ILLEGAL REQUEST，附加 sense 代码
+设置为 INVALID FIELD IN PARAMETER LIST。
+.SH "注释"
+在 2.4 系列 Linux 内核中，\fIDEVICE\fR
+必须是 SCSI 通用（sg）设备。
+在 2.6 系列中，可以指定任何 SCSI
+设备名（例如 /dev/sdc、/dev/st1m 或
+/dev/sg3）。例如
+"sg_persist \-\-read\-keys /dev/sdb"
+在 2.6 系列内核中可以工作。
+.PP
+SPC\-4 当前草案中 PROUT 命令支持的
+唯一范围是 "LU_SCOPE"。因此，
+提供将范围设置为其他值的选项
+似乎没有意义。
+.PP
+PROUT 子命令的大多数错误
+（例如 \fI\-\-prout\-type=TYPE\fR 缺失
+或不匹配）将导致 RESERVATION
+CONFLICT 状态。当你知道只有一个
+（活动的）启动器时，这可能有点
+令人困惑：“冲突”是与 SPC 标准
+的冲突，而不是与另一个启动器的冲突。
+.PP
+一些近期的磁盘在介质停止时接受
+某些 PRIN 和 PROUT 子命令。
+一个例外是在密钥注册操作期间设置
+APTPL 标志（使用 \fI\-\-param\-aptpl\fR
+选项），磁盘停止时它会报错。
+错误表明它希望磁盘旋转起来，
+当磁盘旋转起来后，注册成功。
+.SH "示例"
+这些示例使用 Linux 设备名。
+其他受支持操作系统中合适的设备名，
+见 sg3_utils(8) 手册页。
+.PP
+由于各种选项的默认值，最简单的示例
+执行 PRIN 命令的 \&'read keys' 子命令：
+.PP
+   sg_persist /dev/sdb
+.PP
+这与以下（冗长的）命令相同：
+.PP
+   sg_persist \-\-in \-\-read\-keys \-\-device=/dev/sdb
+.PP
+要读取当前预留，可以使用
+\&'\-\-read\-reservation' 形式或更短的 \&'\-r'：
+.PP
+   sg_persist \-r /dev/sdb
+.PP
+要
+.B 注册
+新的预留密钥 0x123abc，可以使用以下命令：
+.PP
+   sg_persist \-\-out \-\-register \-\-param\-sark=123abc /dev/sdb
+.PP
+假设上述注册成功，要
+.B 预留
+\fIDEVICE\fR（类型为 \&'write exclusive'），
+可以使用以下命令：
+.PP
+   sg_persist \-\-out \-\-reserve \-\-param\-rk=123abc
+              \-\-prout\-type=1 /dev/sdb
+.PP
+要
+.B 释放
+预留，可以给出以下命令
+（注意 \-\-param\-rk 和 \-\-prout\-type
+参数必须与预留的相匹配）：
+.PP
+   sg_persist \-\-out \-\-release \-\-param\-rk=123abc
+              \-\-prout\-type=1 /dev/sdb
+.PP
+最后，要
+.B 注销
+一个预留密钥（而不影响其他注册，
+\&'\-\-clear' 则会影响），命令有点出人意料：
+.PP
+   sg_persist \-\-out \-\-register \-\-param\-rk=123abc /dev/sdb
+.PP
+现在仔细看看上面注册和注销示例
+之间的区别。
+.PP
+一个格式合适、可通过
+\&'\-\-transport\-id=file=transport_ids.txt'
+选项传递 transportID 的示例文件，
+可以在 sg3_utils 包的 examples
+子目录中找到。同一目录中还有一个
+名为 sg_persist_tst.sh 的简单测试脚本。
+.PP
+上述命令序列已在 Seagate Savvio 10K.3
+磁盘和 1200 SSD 上测试成功，
+两者都有 SAS 接口。
+.SH "退出状态"
+sg_persist 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "环境变量"
+目前有一个可识别的环境变量：
+SG_PERSIST_IN_RDONLY。如果存在，
+且仅当选择了 PRIN 命令时，
+给定的 \fIDEVICE\fR 以只读方式打开
+（例如在 Unix 中使用 O_RDONLY 标志）。
+见 \fI\-\-readonly\fR 选项。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2004\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg3_utils(sg3_utils), scsires(internet)
