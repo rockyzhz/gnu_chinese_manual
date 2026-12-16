@@ -1,0 +1,74 @@
+.ll 140
+.TH HFSC "9" "31 October 2011" "iproute2" "系统管理命令"
+.
+.SH "名称"
+HFSC \- Linux 下的分层公平服务曲线控制
+.
+.SH "概述"
+.nf
+tc qdisc add ... hfsc [ \fBdefault\fR CLASSID ]
+
+tc class add ... hfsc [ [ \fBrt\fR SC ] [ \fBls\fR SC ] | [ \fBsc\fR SC ] ] [ \fBul\fR SC ]
+
+\fBrt\fR : 实时服务曲线
+\fBls\fR : 链路共享服务曲线
+\fBsc\fR : rt+ls 服务曲线
+\fBul\fR : 上限服务曲线
+
+\(bu 必须至少指定 \fBrt\fR、\fBls\fR
+或 \fBsc\fR 之一
+\(bu \fBul\fR 只能与 \fBls\fR 或 \fBsc\fR
+一起指定
+.
+.IP "SC := [ [ \fBm1\fR BPS ] \fBd\fR SEC ] \fBm2\fR BPS"
+\fBm1\fR : 第一段的斜率
+\fBd\fR  : 交点的 x 坐标
+\fBm2\fR : 第二段的斜率
+.PP
+.IP "SC := [ [ \fBumax\fR BYTE ] \fBdmax\fR SEC ] \fBrate\fR BPS"
+\fBumax\fR : 最大工作单元
+\fBdmax\fR : 最大延迟
+\fBrate\fR : 速率
+.PP
+.fi
+有关 BYTE、BPS 和 SEC 的说明，
+请参阅 \fBtc\fR(8) 的 \fBUNITS\fR 一节。
+.
+.SH "描述（排队规则）"
+HFSC 排队规则只有一个可选参数，
+即 \fBdefault\fR。CLASSID 指定默认
+类标识符的次要部分，未通过其他
+方式（例如 u32 过滤器、iptables
+的 CLASSIFY 目标）分类的数据包
+将被排入该类。如果未指定
+\fBdefault\fR，未分类的数据包将被
+丢弃。
+.
+.SH "描述（类）"
+HFSC 类用于为 HFSC 调度器创建
+类层次结构。有关算法的说明，
+以及 \fBrt\fR、\fBls\fR、\fBsc\fR 和
+\fBul\fR 服务曲线背后的含义，
+请参阅 \fBtc\-hfsc\fR(7)。
+.PP
+如“概述”中所示，服务曲线（SC）
+有两种指定方式：既可以指定为
+一定工作量的最大延迟，也可以
+指定为在一定时间内分配的带宽。
+显然，\fBm1\fR 就是 \fBumax\fR/\fBdmax\fR。
+.PP
+\fBm2\fR 和 \fBrate\fR 都是必填项。
+如果省略其他参数，则指定的是
+线性服务曲线。
+.
+.SH "相关命令"
+.
+\fBtc\fR(8), \fBtc\-hfsc\fR(7), \fBtc\-stab\fR(8)
+.PP
+请将缺陷报告和补丁发送至：
+<netdev@vger.kernel.org>
+.
+.SH "作者"
+.
+手册页由 Michal Soltys
+(soltys@ziu.info) 创建
