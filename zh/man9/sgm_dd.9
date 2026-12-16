@@ -1,0 +1,391 @@
+.ll 140
+.TH SGM_DD "9" "February 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sgm_dd \- 在文件与设备之间
+复制数据，尤其是 SCSI 设备
+.SH "概述"
+.B sgm_dd
+[\fIbs=BS\fR] [\fIcount=COUNT\fR] [\fIibs=BS\fR] [\fIif=IFILE\fR]
+[\fIiflag=FLAGS\fR] [\fIobs=BS\fR] [\fIof=OFILE\fR] [\fIoflag=FLAGS\fR]
+[\fIseek=SEEK\fR] [\fIskip=SKIP\fR] [\fI\-\-help\fR] [\fI\-\-version\fR]
+.PP
+[\fIbpt=BPT\fR] [\fIcdbsz=\fR6|10|12|16] [\fIdio=\fR0|1] [\fIsync=\fR0|1]
+[\fItime=\fR0|1] [\fIverbose=VERB\fR] [\fI\-\-dry\-run\fR]
+[\fI\-\-progress\fR] [\fI\-\-verbose\fR]
+.SH "描述"
+在任意文件之间复制数据。
+专为作为 Linux SCSI 通用（sg）设备
+和原始设备的「文件」优化。
+在 sg 设备上使用内存映射传输。
+语法与语义与
+.B dd(1)
+相似，但不做任何转换。
+.PP
+只有当 \fIIFILE\fR 或 \fIOFILE\fR 是
+SCSI 通用（sg）设备时，
+才执行内存映射传输。
+.PP
+如果 \fIIFILE\fR 和 \fIOFILE\fR 都是 sg 设备，
+则在 \fIIFILE\fR 上执行内存映射传输。
+如果没有指定其他标志，
+则在 \fIOFILE\fR 上执行间接 IO。
+如果给出了 'oflag=dio'，
+则尝试在 \fIOFILE\fR 上使用直接 IO。
+如果直接 IO 不可用，
+本工具会回退到间接 IO，
+并在复制结束时报告此情况。
+.PP
+上面概述中的第一组是「标准」的
+Unix
+.B dd(1)
+操作数。第二组是本工具
+增加的额外选项。
+两组都在下面定义。
+.SH "选项"
+.TP
+\fBbpt\fR=\fIBPT\fR
+每次 IO 事务使用 \fIBPT\fR 个块
+（接近复制末尾时可以更少）。
+块大小小于 2048 字节时
+默认是 128，否则默认是 32。
+所以 bs=512 时，默认每次读和写
+各传送 64 KiB 数据
+（接近传输末尾或受内存限制时更少）。
+访问 cd/dvd 驱动器时，
+块大小通常是 2048 字节，
+bpt 默认是 32，
+同样意味着每次传输 64 KiB。
+.TP
+\fBbs\fR=\fIBS\fR
+其中 \fIBS\fR
+.B 必须
+是物理设备的块大小。
+注意这与
+.B dd(1)
+不同，后者允许 \fIBS\fR 是整数倍。
+默认是 512，对磁盘通常正确，
+但对 cdrom 不正确
+（cdrom 通常是 2048 字节块）。
+对本工具而言，每次单独 IO 操作的
+最大大小是 \fIBS\fR * \fIBPT\fR 字节。
+.TP
+\fBcdbsz\fR=6 | 10 | 12 | 16
+在 sg 设备名上发出的
+SCSI READ 和/或 WRITE 命令的大小。
+默认是 10 字节 SCSI 命令块
+（除非计算表明可能超过
+4 字节块号，此时默认改用
+16 字节 SCSI 命令）。
+.TP
+\fBcount\fR=\fICOUNT\fR
+从 \fIIFILE\fR 向 \fIOFILE\fR 复制
+\fICOUNT\fR 个块。默认值是 sg 设备
+通过 SCSI READ CAPACITY 命令报告的、
+或块设备（或其分区）报告的
+（\fIIFILE\fR 与 \fIOFILE\fR 两者中的）
+最小块数。不会探测普通文件的大小。
+如果给出了 \fIskip=SKIP\fR 或 \fIseek=SEEK\fR
+且 count 是推导出来的
+（即没有显式给出），
+则推导出的 count 会相应缩小，
+使复制不会越过设备末尾。
+如果文件名是块设备分区且
+没有给出 \fICOUNT\fR，
+则使用分区的大小而非整个设备的大小。
+如果没有给出 \fICOUNT\fR 且
+无法推导，则发出错误消息，
+不进行复制。
+.TP
+\fBdio\fR=0 | 1
+允许在写端（即 \fIOFILE\fR 上）
+选择直接 IO。
+只有当读端（即 \fIIFILE\fR）
+是 sg 设备时才允许。
+为 1 时可能实现「零拷贝」复制
+（即读时内存映射传输到用户空间，
+写时从那里直接 IO，
+可能有两次 DMA 且 CPU 不复制数据）。
+默认是 0。
+\&'dio=1' 的相同作用
+也可以用 'oflag=dio' 实现。
+.TP
+\fBibs\fR=\fIBS\fR
+如果给出，必须与给 'bs=' 选项的
+\fIBS\fR 相同。
+.TP
+\fBif\fR=\fIIFILE\fR
+从 \fIIFILE\fR 读取而非 stdin。
+如果 \fIIFILE\fR 是 '\-'，
+则读取 stdin。
+除非给出了 \fISKIP\fR，
+否则从 \fIIFILE\fR 开头开始读取。
+.TP
+\fBiflag\fR=\fIFLAGS\fR
+其中 \fIFLAGS\fR 是下面列出的
+一个或多个标志的逗号分隔列表。
+这些标志与 \fIIFILE\fR 关联，
+当 \fIIFILE\fR 是 stdin 时忽略。
+.TP
+\fBobs\fR=\fIBS\fR
+如果给出，必须与给 'bs=' 选项的
+\fIBS\fR 相同。
+.TP
+\fBof\fR=\fIOFILE\fR
+写入 \fIOFILE\fR 而非 stdout。
+如果 \fIOFILE\fR 是 '\-'，
+则写入 stdout。
+如果 \fIOFILE\fR 是 /dev/null，
+则不执行实际写入。
+如果 \fIOFILE\fR 是 '.'（句点），
+则与 /dev/null 同样处理
+（这是一种简写记法）。
+如果 \fIOFILE\fR 已存在，
+则_不_截断它；
+除非给出了 'oflag=append' 或 \fISEEK\fR，
+否则从 \fIOFILE\fR 开头开始覆盖。
+.TP
+\fBoflag\fR=\fIFLAGS\fR
+其中 \fIFLAGS\fR 是下面列出的
+一个或多个标志的逗号分隔列表。
+这些标志与 \fIOFILE\fR 关联，
+当 \fIOFILE\fR 是 /dev/null、
+'.'（句点）或 stdout 时忽略。
+.TP
+\fBseek\fR=\fISEEK\fR
+从 \fIOFILE\fR 开头起
+第 \fISEEK\fR 个 bs 大小的块处
+开始写入。
+默认是块 0（即文件开头）。
+.TP
+\fBskip\fR=\fISKIP\fR
+从 \fIIFILE\fR 开头起
+第 \fISKIP\fR 个 bs 大小的块处
+开始读取。
+默认是块 0（即文件开头）。
+.TP
+\fBsync\fR=0 | 1
+为 1 时，在传输结束时
+对 \fIOFILE\fR 执行
+SYNCHRONIZE CACHE 命令。
+只有当 \fIOFILE\fR 是
+sg 设备文件名时才有效。
+.TP
+\fBtime\fR=0 | 1
+为 1 时，对传输计时并计算吞吐量，
+完成时把结果输出（到 stderr）。
+为 0（默认）时不计时。
+.TP
+\fBverbose\fR=\fIVERB\fR
+\fIVERB\fR 越大，
+发送到 stderr 的调试输出越多。
+默认值是零，给出最少的调试输出。
+值为 1 时报告不重复的额外信息。
+值为 2 时报告不重复的
+SCSI 命令（即 READ 和 WRITE 以外的命令）
+的 cdb 和响应。
+错误处理不算重复。
+值为 3 和 4 时输出所有 SCSI 命令
+（以及 Unix read() 和 write() 调用），
+因此输出可能很多。
+.TP
+\fB\-d\fR, \fB\-\-dry\-run\fR
+完成所有命令行解析和准备工作，
+但跳过实际复制或读取。
+准备工作可能包括打开 \fIIFILE\fR 或
+\fIOFILE\fR 以确定其长度。
+此选项可用于在执行前
+测试复杂命令行调用的语法。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息并退出。
+.TP
+\fB\-p\fR, \fB\-\-progress\fR
+此选项使程序每两分钟输出一次
+进度报告，直到复制完成。
+复制完成后打印一行 "completed"，
+以便把最终报告与先前的进度报告区分开。
+使用两次时进度报告每分钟一次，
+使用三次时每 30 秒一次。
+.br
+如果给出此选项，
+则隐含设置 'time=1' 选项。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+使用一次时等价于 \fIverbose=1\fR。
+使用两次时（例如 "\-vv"）
+等价于 \fIverbose=2\fR，依此类推。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本号信息并退出。
+.SH "标志"
+以下是标志及其含义的列表：
+.TP
+append
+使打开 \fIOFILE\fR 时加上 O_APPEND 标志。
+对普通文件，这会把数据追加到
+已有数据的末尾。
+不能与 \fIseek=SEEK\fR 选项一起使用，
+因为二者冲突。
+本工具的默认动作是从文件开头
+覆盖已有数据，或者如果给出了
+\fISEEK\fR，则从块 \fISEEK\fR 开始覆盖。
+注意，尝试向设备文件（例如磁盘）
+「追加」通常会被忽略，
+或可能导致报告错误。
+.TP
+dio
+只有与 oflag 一起用时才有效
+（即 'oflag=dio'）。
+其作用见上面的 'dio=1' 选项说明。
+.TP
+direct
+使打开 \fIIFILE\fR 和/或 \fIOFILE\fR 时
+加上 O_DIRECT 标志。
+此标志要求 IO 有一定的内存对齐。
+因此用户内存缓冲区按页大小对齐。
+对 sg、普通文件或原始文件没有影响。
+.TP
+dpo
+在 SCSI READ 和 WRITE 命令中
+设置 DPO 位（disable page out，
+禁止换出页）。
+6 字节 cdb 变体的 READ 和 WRITE
+不支持此位。
+表示数据不太可能需要
+留在设备（例如磁盘）缓存中。
+可能加快介质复制，
+和/或使介质复制对其他设备用户
+的影响更小。
+.TP
+dsync
+使打开 \fIIFILE\fR 和/或 \fIOFILE\fR 时
+加上 O_SYNC 标志。
+加前缀 "d" 是为了减少与
+\&'sync=0|1' 选项的混淆，
+后者有另一种作用
+（即在传输结束时同步到介质）。
+.TP
+excl
+使打开 \fIIFILE\fR 和/或 \fIOFILE\fR 时
+加上 O_EXCL 标志。
+.TP
+fua
+使 SCSI READ 和/或 WRITE 命令中
+设置 FUA（force unit access，
+强制单元访问）位。
+这只对 sg 设备有影响。
+SCSI READ 和 WRITE 命令的
+6 字节变体不支持 FUA 位。
+只有对 sg 设备文件名才有效。
+.TP
+null
+没有影响，只是一个占位符。
+.SH "已退役选项"
+以下是一些仍然存在的已退役选项：
+.TP
+fua=0 | 1 | 2 | 3
+force unit access（强制单元访问）位。
+为 3 时，在 \fIIFILE\fR 和 \fIOFILE\fR
+上都设置 fua；
+为 2 时，在 \fIIFILE\fR 上设置 fua；
+为 1 时，在 \fIOFILE\fR 上设置 fua；
+为 0（默认）时，两者都清除 fua。
+见 'fua' 标志。
+.SH "注释"
+原始设备在使用 sgm_dd 之前
+必须绑定到一个块设备。
+有关绑定原始设备的更多信息，见
+.B raw(8)。
+为安全起见，使用前应使用
+lsscsi 工具检查 sg 设备
+到 SCSI 块设备的映射。
+.PP
+原始设备的分区信息通常可以用
+.B fdisk(8)
+找到（在这方面 "\-ul" 参数很有用）。
+.PP
+各种数值参数（例如 \fISKIP\fR）
+可以带乘法后缀，
+也可以用十六进制给出。
+见 sg3_utils(8) man 页中的
+"NUMERIC ARGUMENTS" 一节。
+.PP
+count、skip 和 seek 参数
+可以取 64 位值（即很大的数）。
+其他值限于有符号 32 位数
+所能容纳的范围。
+.PP
+数据通常分两个阶段到达用户空间：
+先是 SCSI 适配器 DMA 到内核缓冲区，
+然后 sg 驱动把这些数据复制到用户内存
+（写操作则逆转这一顺序）。
+使用内存映射传输时，
+sg 保留的一块内核缓冲区
+被内存映射（见
+.B mmap(2)
+系统调用）到用户空间。
+这样做时，
+从内核缓冲区到用户空间的
+第二次（多余的）复制就不需要了。
+因此传输更快，
+对 CPU 的「蛮力」要求也更少。
+.PP
+所有提示、警告和错误输出
+都发送到 stderr，
+这样 dd 的输出文件可以是 stdout
+且不被污染。
+如果没有给出任何选项，
+则输出用法消息，
+其他什么也不做。
+.PP
+对 sg 设备，本工具发出
+适用于磁盘以及从 CD/DVD/BD 驱动器
+读取的 SCSI READ 和 WRITE（SBC）命令。
+这些命令对磁带设备格式不正确，
+因此 sgm_dd 不应用于磁带设备。
+.PP
+本工具遇到任何错误都会停止复制。
+有关更高级的「出错时继续复制」
+逻辑，见
+.B sg_dd
+工具（及其 'coe' 标志）。
+.SH "示例"
+见
+.B sg_dd(8)
+man 页中给出的示例。
+.SH "信号"
+信号处理借鉴自 dd：
+SIGINT、SIGQUIT 和 SIGPIPE
+输出剩余待传输的块数
+以及读入 + 写出的记录数；
+然后执行它们的默认动作。
+SIGUSR1 使同样的信息被输出，
+但复制继续进行。
+信号引起的所有输出都发送到 stderr。
+.SH "退出状态"
+sgm_dd 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+由于本工具工作在比单条命令
+更高的层次上，
+而且有 'coe' 和 'retries' 标志，
+单条 SCSI 命令失败
+不一定导致进程退出。
+.SH "作者"
+由 Douglas Gilbert 和 Peter Allworth 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2000\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+本工具最简单的变体叫
+.B sg_dd。
+本工具的一个 POSIX 线程版本叫
+.B sgp_dd，
+在 sg3_utils 包中。
+lmbench 包中包含
+.B lmdd，
+也很有意思。
+.B dd(1), ddpt(ddpt), raw(8)
