@@ -1,0 +1,149 @@
+.ll 140
+.TH "VLAN manipulation action in tc" "9" "12 Jan 2015" "iproute2" "系统管理命令"
+.SH "名称"
+tc-vlan \- VLAN 操作动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action vlan" " { " pop " | " pop_eth " |"
+.IR PUSH " | " MODIFY " | " PUSH_ETH " } [ " CONTROL "]"
+
+.ti -8
+.IR PUSH " := "
+.BR push " [ " protocol
+.IR VLANPROTO " ]"
+.BR " [ " priority
+.IR VLANPRIO " ] "
+.BI id " VLANID"
+
+.ti -8
+.IR MODIFY " := "
+.BR modify " [ " protocol
+.IR VLANPROTO " ]"
+.BR " [ " priority
+.IR VLANPRIO " ] "
+.BI id " VLANID"
+
+.ti -8
+.IR PUSH_ETH " := "
+.B push_eth
+.BI dst_mac " LLADDR " src_mac " LLADDR "
+
+.ti -8
+.IR CONTROL " := { "
+.BR reclassify " | " pipe " | " drop " | " continue " | " pass " | " goto " " chain " " CHAIN_INDEX " }"
+.SH "描述"
+.ad l
+.PP
+\fBvlan\fP 动作可以对数据包执行 802.1Q 封装或解封装，
+这体现在
+\fIPOP\fP、\fIPUSH\fP 和 \fIMODIFY\fP
+三种操作模式上。
+\fIPOP\fP 模式很简单，因为仅仅丢弃最外层的
+VLAN 封装不需要任何额外信息。
+\fIPUSH\fP 和 \fIMODIFY\fP 模式至少需要一个
+\fIVLANID\fP，并允许选择要使用的
+\fIVLANPROTO\fP。
+.PP
+\fBvlan\fP 动作也可用于添加或删除基础以太网头。
+\fBpop_eth\fP 模式不接受任何参数，用于删除基础以太网头。
+所有已有的 VLAN 都必须事先被丢弃。
+与之相反的操作，即添加基础以太网头，
+用 \fBpush_eth\fP 模式完成。
+此时数据包必须不含 MAC 头（不允许堆叠 MAC 头）。
+该模式主要适用于这样的情况：前一个动作已把整个原始帧
+封装在某个网络头之后，而在转发由此生成的数据包之前，
+需要为其加上一个以太网头。
+.ad b
+.SH "选项"
+.TP
+\fBpop\fP
+解封装模式，不允许任何其他参数。
+.TP
+\fBpush\fP
+封装模式，至少需要
+\fBid\fP 选项。
+.TP
+\fBmodify\fP
+替换模式，替换已存在的 802.1Q 标签，至少需要
+\fBid\fP 选项。
+.TP
+\fBpop_eth\fP
+以太网头解封装模式。只对纯以太网头有效：
+若存在 VLAN，必须先将其移除。
+.TP
+\fBpush_eth\fP
+以太网头封装模式。Ethertype 会依据网络头的类型
+自动设置。不允许链接（叠加）以太网头：
+使用此模式时数据包必须不含 MAC 头。
+需要
+\fBdst_mac\fP 和 \fBsrc_mac\fP 选项。
+.TP
+\fBid VLANID\fP
+指定要封装进去的 VLAN ID。
+\fIVLANID\fP 是一个 16 位无符号整数，
+其格式会被自动识别（例如以
+\(aq 0x \(aq 开头即按十六进制解释等）。
+.TP
+\fBprotocol VLANPROTO\fP
+选择要使用的 VLAN 协议。截至撰写时，内核只接受
+\fB802.1Q\fP 或 \fB802.1ad\fP。
+.TP
+\fBpriority VLANPRIO\fP
+选择要使用的 VLAN 优先级。为 0-7 范围内的十进制数。
+.TP
+\fBdst_mac LLADDR\fP
+选择要使用的目的 MAC 地址。
+.TP
+\fBsrc_mac LLADDR\fP
+选择要使用的源 MAC 地址。
+.TP
+\fICONTROL\fP
+执行此动作后如何继续。
+.RS
+.TP
+\fBreclassify\fP
+重新开始分类，跳回挂载在此动作父级上的第一个过滤器。
+.TP
+\fBpipe\fP
+继续执行下一个动作，这是默认行为。
+.TP
+\fBdrop\fP
+丢弃数据包，不再执行后续动作。
+.TP
+\fBcontinue\fP
+用队列中的下一个过滤器继续分类。
+.TP
+\fBpass\fP
+返回调用方 qdisc 处理数据包，这结束分类过程。
+.RE
+.SH "示例"
+.PP
+以下示例将 eth0 上来自 10.0.0.2 的传入 ICMP 数据包
+封装进 VLAN ID 123：
+.RS
+.EX
+#tc qdisc add dev eth0 handle ffff: ingress
+#tc filter add dev eth0 parent ffff: pref 11 protocol ip \\
+	u32 match ip protocol 1 0xff flowid 1:1 \\
+	    match ip src 10.0.0.2 flowid 1:1 \\
+	action vlan push id 123
+.EE
+.RE
+.PP
+下面是
+\fBpop\fP 功能的示例：eth0 上的传入 VLAN 数据包被解封装，
+然后针对这个普通数据包重新开始分类过程：
+.RS
+.EX
+#tc qdisc add dev eth0 handle ffff: ingress
+#tc filter add dev $ETH parent ffff: pref 1 protocol 802.1Q \\
+	u32 match u32 0 0 flowid 1:1 \\
+	action vlan pop reclassify
+.EE
+.RE
+.PP
+\fBpop_eth\fP 和 \fBpush_eth\fP 模式的示例，
+参见 \fBtc-mpls\fP(8)。
+.SH "相关命令"
+.BR tc "(8), " tc-mpls (8)
