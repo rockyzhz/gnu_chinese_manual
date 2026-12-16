@@ -1,0 +1,70 @@
+.ll 140
+.TH filelife 9 "2016-02-08" "USER COMMANDS" "用户命令"
+.SH "名称"
+filelife \- 追踪短命文件的生存期。使用 Linux eBPF/bcc。
+.SH "概述"
+.B filelife [\-h] [\-p PID]
+.SH "描述"
+该工具追踪文件的创建与删除，提供是谁删除了该文件、文件存活时长以及文件名的信息。
+其目的是提供短命文件的相关信息，用于调试或性能分析。
+
+它通过动态跟踪内核的 vfs_create() 与 vfs_delete() 函数来实现
+（可能还跟踪了其它函数，参见源码），
+因此内核中这些函数发生变更时需要相应更新。
+
+该工具使用了 Linux 4.4 的一个特性（bpf_perf_event_output()）；
+对于早于 4.4 的内核，请使用 tools/old 下的版本，
+它采用的是更旧的机制。
+
+由于使用了 BPF，只有 root 用户才能使用该工具。
+.SH "运行要求"
+CONFIG_BPF and bcc.
+.SH "选项"
+.TP
+\-h
+打印用法信息。
+.TP
+\-p PID
+只跟踪该进程 ID（在内核中过滤）。
+.SH "示例"
+.TP
+跟踪所有短命文件并打印详细信息：
+#
+.B filelife
+.TP
+跟踪由 PID 181 创建**并且**删除的所有短命文件：
+#
+.B filelife \-p 181
+.SH "字段"
+.TP
+TIME
+删除发生的时间。
+.TP
+PID
+删除了该文件的进程 ID。
+.TP
+COMM
+该 PID 的进程名。
+.TP
+AGE(s)
+文件从创建到删除的存活时长，单位为秒。
+.TP
+FILE
+文件名。
+.SH "开销"
+该工具跟踪内核 VFS 的文件创建与删除函数，并为每次删除打印输出。
+由于这个速率通常预期较低（< 1000/s），开销也预期可以忽略。
+这来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另见 bcc 发行版中的 _examples.txt 文件，
+其中包含本工具的示例用法、输出与说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 开发中。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+opensnoop(1)
