@@ -1,0 +1,230 @@
+.ll 140
+.TH DCB-REWR "9" "15 may 2023" "iproute2" "系统管理命令"
+.SH "名称"
+dcb-rewr \- 显示 / 操作 DCB（数据中心桥接）
+子系统的重写表
+.SH "概述"
+.sp
+.ad l
+.in +8
+
+.ti -8
+.B dcb
+.RI "[ " OPTIONS " ] "
+.B rewr
+.RI "{ " COMMAND " | " help " }"
+.sp
+
+.ti -8
+.B dcb rewr " { " show " | " flush " } " dev
+.RI DEV
+.RB "[ " prio-dscp " ]"
+.RB "[ " prio-pcp " ]"
+
+.ti -8
+.B dcb rewr " { " add " | " del " | " replace " } " dev
+.RI DEV
+.RB "[ " prio-dscp " " \fIDSCP-MAP\fB " ]"
+.RB "[ " prio-pcp " " \fIPCP-MAP\fB " ]"
+
+.ti -8
+.IR DSCP-MAP " := [ " DSCP-MAP " ] " DSCP-MAPPING
+
+.ti -8
+.IR DSCP-MAPPING " := " \fIPRIO \fB:\fR "{ " DSCP " | " \fBall\fR " }"
+
+.ti -8
+.IR PCP-MAP " := [ " PCP-MAP " ] " PCP-MAPPING
+
+.ti -8
+.IR PCP-MAPPING " := " \fIPRIO \fB:\fR PCP\fR
+
+.ti -8
+.IR DSCP " := { " \fB0\fR " .. " \fB63\fR " }"
+
+.ti -8
+.IR PCP " := { " \fB0(nd/de)\fR " .. " \fB7(nd/de)\fR " }"
+
+.ti -8
+.IR PRIO " := { " \fB0\fR " .. " \fB7\fR " }"
+
+.SH "描述"
+
+.B dcb rewr
+用于配置 DCB（数据中心桥接）子系统
+中的重写表。重写表用于根据数据包
+优先级，重写数据包头部中的某些值。
+
+DCB 重写条目与 DCB APP 条目一样，
+是选择器、协议 ID 和优先级组成的
+三元组。选择器是一个枚举，用于选定
+某个优先级命名空间。目前，
+.B dcb rewr
+仅支持 DSCP 和 PCP 两种选择器
+命名空间。
+
+重写表是 DCB 重写规则的列表，
+适用于优先级匹配的数据包。值得
+注意的是，同一选择器和优先级可以
+存在相互冲突的重写赋值。例如，
+(DSCP, 10, 1) 和 (DSCP, 11, 1)
+这两条重写条目——优先级为 1 的
+数据包应将其 DSCP 值同时重写为
+10 和 11——构成一个定义良好的
+重写表。
+.B dcb rewr
+工具通过
+.B add
+和
+.B del
+命令逐条添加和删除重写三元组，
+对重写表进行低层管理。另一方面，
+.B replace
+命令做的是这种情况下通常想要的
+事——先添加新配置，再移除过时的
+配置，从而对于给定的选择器和
+优先级，只有一条重写规则生效。
+
+.SH "命令"
+
+.TP
+.B show
+显示给定选择器的全部条目。未给定
+选择器时，按选择器分类显示重写表
+的全部条目。
+
+.TP
+.B flush
+移除给定选择器的全部条目。未给定
+选择器时，移除重写表的全部条目。
+
+.TP
+.B add
+.TQ
+.B del
+分别向 DCB 重写表添加、从中移除
+单个重写三元组。
+
+.TP
+.B replace
+取作为参数提及的条目列表，添加
+其中尚未出现在重写表中的条目。
+然后移除那些选择器和优先级在参数
+中提及、但协议 ID 不完全相同的
+条目。其效果是，对于给定的选择器
+和优先级，使表中只包含作为参数
+给出的协议 ID（一个或多个）。
+
+.SH "参数"
+
+下表以与 \fBadd\fR、\fBdel\fR 和
+\fBreplace\fR 命令配合使用的方式
+展示各参数。对于 \fBshow\fR 和
+\fBflush\fR，参数名只用作简单
+关键字，不带进一步的参数。
+
+.TP
+.B prio-dscp \fIDSCP-MAP
+\fIDSCP-MAP\fR 使用数组参数语法，
+详情见
+.BR dcb (8)\&。
+键是优先级，值是匹配优先级的流量
+的 DSCP 码点。DSCP 码点可以直接
+写成数值，也可以使用
+.B /etc/iproute2/rt_dsfield
+中指定的符号名（不过请注意，该
+文件指定的是完整的 8 位 dsfield
+值，而
+.B dcb rewr
+只使用高六位）。
+.B dcb rewr show
+同样会尽可能将 DSCP 值格式化为
+符号名。命令行选项
+.B -N
+可关闭 show 的这种转换。
+
+.TP
+.B prio-pcp \fIPCP-MAP
+\fIPCP-MAP\fR 使用数组参数语法，
+详情见
+.BR dcb (8)\&。
+键是优先级。值是匹配优先级的流量
+的 PCP/DEI。PCP/DEI 值写成数值
+与符号值的组合，以兼顾两者。PCP
+始终为数值形式，如 0 .. 7；DEI
+为符号形式，如 \&'de'（可丢弃），
+表示 DEI 位为 1，或 \&'nd'（不可
+丢弃），表示 DEI 位为 0。组合
+起来，1:2de 表示将优先级 1 映射
+为 PCP=2 且 DEI=1。
+
+.SH "示例与用法"
+
+添加一条规则，将优先级分别为 0、3
+和 6 的流量的 DSCP 重写为 0、24
+和 48：
+.P
+# dcb rewr add dev eth0 prio-dscp 0:0 3:24 6:48
+
+添加一条规则，将优先级为 3 的
+流量的 DSCP 重写为 25：
+.P
+# dcb rewr add dev eth0 prio-dscp 3:25
+.br
+# dcb rewr show dev eth0 prio-dscp
+.br
+prio-dscp 0:0 3:CS3 3:25 6:CS6
+.br
+# dcb -N rewr show dev eth0 prio-dscp
+.br
+prio-dscp 0:0 3:24 3:25 6:48
+
+重新配置该表，使重写优先级为 3 的
+流量的规则只剩一条。
+
+.P
+# dcb rewr replace dev eth0 prio-dscp 3:26
+.br
+# dcb rewr -N show dev eth0 prio-dscp
+.br
+prio-dscp 0:0 3:26 6:48
+
+清除全部 DSCP 规则：
+
+.P
+# dcb rewr flush dev eth0 prio-dscp
+.br
+# dcb rewr show dev eth0 prio-dscp
+.br
+(nothing)
+
+添加一条规则，将优先级为 1 的
+流量的 PCP 重写为 1、DEI 重写为 0；
+再添加一条规则，将优先级为 2 的
+流量的 PCP 重写为 2、DEI 重写为 1：
+
+.P
+# dcb rewr add dev eth0 prio-pcp 1:1nd 2:2de
+.br
+# dcb rewr show dev eth0 prio-pcp
+.br
+prio-pcp 1:1nd 2:2de
+
+.SH "退出状态"
+命令成功时退出状态为 0，失败时
+为正整数。
+
+.SH "相关命令"
+.BR dcb (8)
+.BR dcb-app (8)
+.BR dcb-apptrust (8)
+
+.SH "报告缺陷"
+请将任何缺陷报告给网络开发者邮件
+列表
+.B <netdev@vger.kernel.org>\&，
+开发和维护工作主要在那里进行。
+无需订阅该列表即可向其发送消息。
+
+.SH "作者"
+Daniel Machon <daniel.machon@microchip.com>
