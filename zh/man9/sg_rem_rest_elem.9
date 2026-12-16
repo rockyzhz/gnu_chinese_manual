@@ -1,0 +1,102 @@
+.ll 140
+.TH SG_REM_REST_ELEM "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_rem_rest_elem \- 发送 SCSI 移除或恢复元素命令
+.SH "概述"
+.B sg_rem_rest_elem
+[\fI\-\-capacity=RC\fR] [\fI\-\-element=EID\fR] [\fI\-\-help\fR]
+[\fI\-\-quick\fR] [\fI\-\-remove\fR] [\fI\-\-restore\fR]
+[\fI\-\-timeout=SE\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+\fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI REMOVE ELEMENT AND TRUNCATE
+[RMEAT] 或 RESTORE ELEMENTS AND REBUILD [RSEAR]
+命令。这两个命令对 \fIDEVICE\fR 都可能有巨大影响
+（与 FORMAT UNIT 命令类似：破坏数据，且完全完成
+需要很长时间），因此在真正执行之前，它们会先给用户
+重新考虑的机会（15 秒内 3 次）。
+.PP
+与 FORMAT UNIT 命令不同，这些命令似乎是为在后台
+工作而设计的。因此它们会很快返回（尽管 sbc5r01.pdf
+并未这样说明），磁盘将被置于功能受限的状态，
+在操作完成之前只执行指定的一组命令（例如 INQUIRY
+和 REPORT LUNS）。其他命令将收到检测数据，
+其检测键为 NOT READY，附加检测代码为
+\&'Depopulation in progress'（对 RMEAT 而言）或
+\&'Depopulation restoration in progress'
+（对 RSEAR 而言）。
+.PP
+REMOVE ELEMENT AND TRUNCATE 在 ZBC\-2 中有一个
+近亲，称为 REMOVE ELEMENT AND MODIFY ZONES
+[RMEMZ] 命令。后一条命令的实现见 sg_zone 工具。
+.br
+RMEAT 与 RMEMZ 的区别在于，前者「改变 LBA 与
+物理块之间的关联」，后者则不改变该关联。
+受 RMEMZ 命令影响的区域会被置于区域状态：
+「Offline」（离线）。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-c\fR, \fB\-\-capacity\fR=\fIRC\fR
+RC 表示请求容量（Requested Capacity），即用
+RMEAT 命令移除元素之后，\fIDEVICE\fR 应具有的
+逻辑块数。默认值为 0，表示由 \fIDEVICE\fR 自行
+决定元素移除后的缩减容量。RSEAR 命令忽略此值。
+.TP
+\fB\-e\fR, \fB\-\-element\fR=\fIEID\fR
+其中 \fIEID\fR 是元素标识符，为从 1 开始的
+32 位无符号整数。此字段由 RMEAT 命令使用，
+其他情况下忽略。默认值为零（无效）。因此使用
+\fI\-\-remove\fR 时，用户需要提供有效的元素标识符。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息，然后退出。
+.TP
+\fB\-q\fR, \fB\-\-quick\fR
+默认动作（即未给出此选项时）是给用户 15 秒时间，
+重新考虑是否对 \fIDEVICE\fR 执行移除或恢复元素
+操作。给出此选项时，该步骤（即 15 秒警告期）
+将被跳过。
+.TP
+\fB\-r\fR, \fB\-\-remove\fR
+使 REMOVE ELEMENT AND TRUNCATE 命令被发送到
+\fIDEVICE\fR。实际使用中，还需要同时给出
+\fI\-\-element=EID\fR。
+.TP
+\fB\-R\fR, \fB\-\-restore\fR
+使 RESTORE ELEMENTS AND REBUILD 命令被发送到
+\fIDEVICE\fR。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fISE\fR
+其中 \fISE\fR 是命令超时时间，单位为秒。
+默认值为 60 秒；若给出 0，则映射为 60。
+另一个长形式是 \fI\-\-tmo=SE\fR。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.SH "注释"
+元素一旦成功移除，就称为「已去填充」
+（depopulated）。设置了 'Restoration Allowed'
+（RALWD）位的已去填充元素（见 sg_get_elem_status），
+是将来恢复的候选对象。
+.PP
+旋转硬盘的（存储）元素通常是盘片的一面，
+与一个磁头相关联。这类硬盘通常有多张盘片，
+每张盘片有两个磁头（即盘片每面一个磁头）。
+.SH "退出状态"
+sg_rem_rest_elem 成功时退出状态为 0。
+其他情况见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告到 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2022\-2023 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_get_elem_status,sg_zone(sg3_utils)
