@@ -1,0 +1,142 @@
+.ll 140
+.TH tcpaccept 9 "2020-02-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcpaccept \- 跟踪 TCP 被动连接（accept()），
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B tcpaccept [\-h] [\-T] [\-t] [\-p PID] [\-P PORTS] [\-4 | \-6] [\-\-cgroupmap MAPPATH] [\-\-mntnsmap MAPPATH]
+.SH "描述"
+本工具跟踪 TCP 被动连接
+（例如经 accept() 系统调用建立的连接；
+connect() 建立的是主动连接）\&.
+这对一般故障排查很有用，
+可以查看本地服务器正在接受哪些新连接\&.
+.PP
+本工具动态跟踪内核的
+inet_csk_accept() 套接字函数
+（来自 tcp_prot.accept），
+内核变化时需要相应修改\&.
+.PP
+本工具只跟踪成功的 TCP accept()\&.
+向已关闭端口发起的连接尝试不会显示
+（可用其他函数跟踪）\&.
+.PP
+由于使用 BPF，只有 root 用户才能使用本工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+输出中包含时间列（HH:MM:SS）\&.
+.TP
+\-t
+输出中包含时间戳列\&.
+.TP
+\-p PID
+只跟踪此进程 ID（在内核中过滤）\&.
+.TP
+\-P PORTS
+要跟踪的本地端口列表，以逗号分隔
+（在内核中过滤）\&.
+.TP
+\-4
+只跟踪 IPv4 协议族\&.
+.TP
+\-6
+只跟踪 IPv6 协议族\&.
+.TP
+\-\-cgroupmap MAPPATH
+只跟踪此 BPF 映射中的 cgroup
+（在内核中过滤）\&.
+.TP
+\-\-mntnsmap  MAPPATH
+只跟踪此 BPF 映射中的挂载命名空间
+（在内核中过滤）\&.
+.SH "示例"
+.TP
+跟踪所有 TCP 被动连接（accept()）：
+#
+.B tcpaccept
+.TP
+跟踪所有 TCP accept，并包含时间戳：
+#
+.B tcpaccept \-t
+.TP
+只跟踪到本地端口 80 和 81 的连接：
+#
+.B tcpaccept \-P 80,81
+.TP
+只跟踪 PID 181：
+#
+.B tcpaccept \-p 181
+.TP
+只跟踪 IPv4 协议族：
+#
+.B tcpaccept \-4
+.TP
+只跟踪 IPv6 协议族：
+#
+.B tcpaccept \-6
+.TP
+只跟踪一组 cgroup
+（详情见 bcc 源码中的 special_filtering.md）：
+#
+.B tcpaccept \-\-cgroupmap /sys/fs/bpf/test01
+.SH "字段"
+.TP
+TIME
+事件时间，HH:MM:SS 格式\&.
+.TP
+TIME(s)
+事件时间，以秒计\&.
+.TP
+PID
+进程 ID
+.TP
+COMM
+进程名
+.TP
+IP
+IP 地址族（4 或 6）
+.TP
+RADDR
+远程 IP 地址\&.
+.TP
+RPORT
+远程端口
+.TP
+LADDR
+本地 IP 地址\&.
+.TP
+LPORT
+本地端口
+.SH "开销"
+本工具跟踪内核 inet_csk_accept 函数，
+并为每个事件打印输出\&.
+事件速率取决于服务器应用\&.
+如果是每秒接受数万个连接的
+Web 或代理服务器，
+本工具的开销可能可测
+（但仍远好于跟踪每个数据包）\&.
+如果每秒少于一千个，
+预计开销可以忽略不计\&.
+使用前请测试并了解此开销\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另可查看 bcc 发行包中配套的
+_examples.txt 文件，
+其中包含本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+tcptracer(8), tcpconnect(8), funccount(8), tcpdump(8)
