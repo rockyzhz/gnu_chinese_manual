@@ -1,0 +1,159 @@
+.ll 140
+.TH ustat 9 "2018-10-09" "USER COMMANDS" "用户命令"
+.SH "名称"
+ustat, javastat, nodestat, perlstat, phpstat, pythonstat, rubystat, tclstat \- 高级语言的活动统计
+.SH "概述"
+.B javastat [-C] [-S {cload,excp,gc,method,objnew,thread}] [-r MAXROWS] [-d] [interval [count]]
+.br
+.B nodestat [-C] [-S {cload,excp,gc,method,objnew,thread}] [-r MAXROWS] [-d] [interval [count]]
+.br
+.B perlstat [-C] [-S {cload,excp,gc,method,objnew,thread}] [-r MAXROWS] [-d] [interval [count]]
+.br
+.B phpstat [-C] [-S {cload,excp,gc,method,objnew,thread}] [-r MAXROWS] [-d] [interval [count]]
+.br
+.B pythonstat [-C] [-S {cload,excp,gc,method,objnew,thread}] [-r MAXROWS] [-d] [interval [count]]
+.br
+.B rubystat [-C] [-S {cload,excp,gc,method,objnew,thread}] [-r MAXROWS] [-d] [interval [count]]
+.br
+.B tclstat [-C] [-S {cload,excp,gc,method,objnew,thread}] [-r MAXROWS] [-d] [interval [count]]
+.br
+.B ustat [-l {java,node,perl,php,python,ruby,tcl}] [-C] [-S {cload,excp,gc,method,objnew,thread}] [-r MAXROWS] [-d] [interval [count]]
+.SH "描述"
+这是面向高级语言事件的 "top"，
+例如垃圾回收、异常、线程创建、
+对象分配、方法调用等。
+事件按进程聚合，
+并以类似 top 的表格打印，
+可按各种字段排序。
+并非所有语言运行时都提供
+相同的一组细节。
+.PP
+本工具使用内核内的 eBPF 映射
+存储每个进程的汇总，以提高效率。
+.PP
+本工具依赖许多高级语言中
+嵌入的 USDT 探针，
+例如 Java、Node、Perl、PHP、
+Python、Ruby 和 Tcl。
+它要求运行时已植入这些探针，
+在某些情况下需要从源代码构建，
+并加上 USDT 专用的标志，
+例如 "--enable-dtrace" 或
+"--with-dtrace"。
+对于 Java，有些探针默认未启用，
+可通过以 "-XX:+ExtendedDTraceProbes"
+标志运行 Java 进程来打开。
+对于 PHP 进程，
+环境变量 USE_ZEND_DTRACE 必须设为 1。
+.PP
+新创建的进程要到下一个
+间隔才会被跟踪。
+如果以较短的间隔运行本工具
+（例如 1-5 秒），
+这几乎不会被察觉。
+对于较长的间隔，
+你可能会错过在间隔窗口内
+启动又终止的进程。
+.PP
+由于本工具使用 BPF，
+只有 root 用户才能使用。
+.SH "运行要求"
+CONFIG_BPF 和 bcc。
+.SH "选项"
+.TP
+\-l {java,node,perl,php,python,ruby,tcl}
+要跟踪的语言。
+默认跟踪所有语言。
+.TP
+\-C
+更新之间不清屏。
+.TP
+\-S {cload,excp,gc,method,objnew,thread}
+按指定字段对输出排序。
+.TP
+\-r MAXROWS
+打印的行数不超过此数。
+.TP
+\-d
+打印生成的 BPF 程序，
+用于调试。
+.TP
+interval
+更新之间的间隔，单位为秒。
+.TP
+count
+间隔汇总的次数。
+.SH "示例"
+.TP
+汇总高级语言的活动，1 秒刷新一次：
+#
+.B ustat
+.TP
+不清屏，且只显示前 8 行：
+#
+.B ustat -Cr 8
+.TP
+5 秒汇总一次，只汇总 10 次：
+#
+.B ustat 5 10
+.SH "字段"
+.TP
+loadavg
+/proc/loadavg 的内容。
+.TP
+PID
+进程 ID。
+.TP
+CMDLINE
+进程命令行（通常第二及后续参数
+能提示正在运行的是哪个应用）。
+.TP
+METHOD/s
+间隔内方法调用的次数。
+.TP
+GC/s
+间隔内垃圾回收的次数。
+.TP
+OBJNEW/s
+间隔内分配的对象的数量。
+.TP
+CLOAD/s
+间隔内加载的类的数量。
+.TP
+EXC/s
+间隔内抛出的异常的数量。
+.TP
+THR/s
+间隔内创建的线程的数量。
+.SH "开销"
+将本工具用于高频事件时，
+例如方法调用，
+预计会明显变慢。
+不过，本工具覆盖的许多
+高级语言本身每次方法调用
+的成本就相当高，
+尤其是在解释模式下运行时。
+对于较低频率的事件，
+例如垃圾回收或线程创建，
+开销不应明显。
+具体而言，在探测 Java 进程
+且未使用 "-XX:+ExtendedDTraceProbes"
+标志时，最昂贵的探针不会发出，
+开销应当可以接受。
+.SH "来源"
+本工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中
+配套的 _example.txt 文件，
+其中包含本工具的示例用法、
+输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Sasha Goldshtein
+.SH "相关命令"
+trace(8), argdist(8), tplist(8)
