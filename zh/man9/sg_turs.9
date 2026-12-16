@@ -1,0 +1,242 @@
+.ll 140
+.TH SG_TURS "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_turs \- 发送一条或多条 SCSI TEST UNIT READY 命令
+.SH "概述"
+.B sg_turs
+[\fI\-\-ascq=ASC[,ASQ]\fR] [\fI\-\-delay=MS\fR] [\fI\-\-help\fR]
+[\fI\-\-low\fR] [\fI\-\-num=NUM\fR] [\fI\-\-number=NUM\fR]
+[\fI\-\-progress\fR] [\fI\-\-time\fR] [\fI\-\-timeout=SE\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.PP
+.B sg_turs
+[\fI\-d=MS\fR] [\fI\-n=NUM\fR] [\fI\-p\fR]  [\fI\-t\fR] [\fI\-v\fR]
+[\fI\-V\fR]
+\fIDEVICE\fR
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送一条或多条
+SCSI TEST UNIT READY 命令。
+这可用于测量每条命令的开销时间。
+注意 TEST UNIT READY 没有关联数据，
+只有一条 6 字节命令
+（每个字节都是零）
+和一个返回的 SCSI 状态值。
+.PP
+本工具支持两种命令行语法，
+首选的一种在概述中排在前面，
+并在本节中说明。
+后面关于旧命令行语法的一节
+概述了第二组选项。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-a\fR, \fB\-\-ascq\fR=\fIASC[,ASQ]\fR
+检查与 NOT READY 检测键关联的检测数据。
+如果与 \fIASC\fR 匹配，
+并且在给出了 \fIASQ\fR 时也与之匹配，
+则本工具把退出状态设为 36。
+这是一个表示良好的备选代码，
+因为退出状态 0 意味着单元已就绪。
+.PP
+加入这个选项的原因是 USB 读卡器
+（例如 SD 读卡器），
+当读卡器中没有 SD 卡时，
+这类设备常给出 0x3a,0x0
+这一附加检测码，
+表示“无介质存在”。
+附加检测码 0x3a 有多种变体，
+因此最好不给出 \fIASQ\fR 值，
+这样任何 ascq 码都能匹配。
+.TP
+\fB\-d\fR, \fB\-\-delay\fR=\fIMS\fR
+此选项使每条 TEST UNIT READY 命令
+发出之前先延迟 \fIMS\fR 毫秒。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法信息后退出。
+.TP
+\fB\-l\fR, \fB\-\-low\fR
+在未使用 [\fI\-\-progress\fR] 时，
+本工具力图尽快完成
+SCSI TEST UNIT READY 命令。
+通常它调用一个库函数来执行每条 TUR
+（sg_ll_test_unit_ready）。
+使用此选项时，
+它改用更底层的 sg_pt 接口
+（见 sg_pt.h），
+以便在每条 TUR 上节省一点时间。
+.TP
+\fB\-n\fR, \fB\-\-num\fR=\fINUM\fR
+执行 TEST UNIT READY 共 \fINUM\fR 次。
+未给出时默认为 1。
+允许使用以下后缀乘数：
+c C *1；w W *2；b B *512；
+k K KiB *1,024；KB *1,000；
+m M MiB *1,048,576；MB *1,000,000；
+g G GiB *1,073,741,824；
+以及 GB *1,000,000,000。
+另外，形如 "x<n>" 的后缀
+把前面的数字乘以 <n>。
+也可以给出十六进制数，
+以 \&'0x' 为前缀，
+或以 \&'h' 结尾。
+.TP
+\fB\-\-number\fR=\fINUM\fR
+与 \fI\-\-num=NUM\fR 相同。
+加入它是为了与 sg_requests
+及本软件包中的其他工具兼容。
+sg_request 工具已经接替了
+轮询进度指示的职责，
+而这原本是分配给
+TEST UNIT READY 命令的。
+这是 T10 作出的改变。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。请把它用作第一个选项。
+.TP
+\fB\-p\fR, \fB\-\-progress\fR
+如有进度指示（百分比），则显示它。
+如果给出了 \fI\-\-num=NUM\fR、
+\fINUM\fR 大于 1，
+且检测到了初始进度指示，
+则本工具在后续检查之前等待 30 秒。
+如果给出了 \fI\-\-delay=MS\fR 选项，
+则改为等待该毫秒数，
+而不是 30 秒。
+当达到 \fINUM\fR
+或不再有进度指示时退出。
+忽略 \fI\-\-time\fR 选项。
+见下面的注释一节。
+.TP
+\fB\-t\fR, \fB\-\-time\fR
+在完成所请求的
+TEST UNIT READY 命令条数后，
+输出总时长
+和每秒平均执行的命令数。
+.TP
+\fB\-T\fR, \fB\-\-timeout\fR=\fISE\fR
+其中 \fISE\fR 是每条
+TEST UNIT READY 命令的命令超时。
+\fISE\fR 的单位是秒，
+如果给出 0，
+则映射为 60 秒，
+这也是默认值。
+另一种长选项形式是 \fI\-\-tmo=SE\fR。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度级别。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.SH "注释"
+进度指示是检测数据中可选的一部分。
+当先前一条耗时很长的命令
+（通常会排斥其他介质访问命令）
+仍在进行时，
+可用进度指示来确定
+设备还要多久才恢复正常状态。
+大约在 SPC\-3 时，
+T10 把轮询进度指示的首选命令
+从 TEST UNIT READY 改为
+REQUEST SENSE
+（见 sg_requests 工具）。
+.PP
+磁盘所用的 SCSI FORMAT 命令
+在置位 IMMED 位时，
+就是一种耗时显著、
+且在此期间排斥其他介质访问的操作。
+置位 IMMED 位指示 FORMAT 命令
+在格式化开始后
+就把控制权交还给应用客户端
+（见 SBC\-3）。
+与磁带驱动器关联的
+若干长耗时 SCSI 命令
+也使用进度指示（见 SSC\-3）。
+.PP
+\fIDEVICE\fR 以只读标志打开
+（例如在 Unix 中用 O_RDONLY 标志）。
+.PP
+早期标准建议用
+SCSI TEST UNIT READY 命令
+轮询进度指示。
+较新的标准则似乎建议
+改用 SCSI REQUEST SENSE 命令。
+.SH "退出状态"
+sg_turs 成功时退出状态为 0
+（例如对机械磁盘而言，
+它已旋转起来
+并准备好接受 IO 命令）。
+对本工具而言，
+其他值得关注的退出状态值
+是 2、12、13 和 36。
+12 对应检测键为“未就绪”[0x2]、
+且附加检测码以
+“目标端口处于待机状态”
+[0x4, 0xb] 结尾的情形。
+13 对应检测键为“未就绪”[0x2]、
+且附加检测码为
+“目标端口处于不可用状态”
+[0x4, 0xc] 的情形。
+退出状态 36 与
+\fI\-\-ascq=ASC[,ASQ]\fR 选项关联。
+检测键为“未就绪”[0x2] 的
+所有其他情形，
+退出状态都设为 2。
+其他退出状态值
+见 sg3_utils(8) man 页。
+.SH "旧命令行选项"
+本节中的选项
+是 sg3_utils 1.23 版之前
+唯一可用的选项。
+此后本工具默认使用
+较新的命令行选项，
+把 \fI\-\-old\fR（或 \fI\-O\fR）
+用作第一个选项即可覆盖这一默认。
+另一种强制使用这些旧命令行选项的方法，
+见环境变量一节。
+.TP
+\fB\-d\fR, \fB\-\-delay\fR=\fIMS\fR
+此选项使每条 TEST UNIT READY 命令
+发出之前先延迟 \fIMS\fR 毫秒。
+.TP
+\fB\-n\fR=\fINUM\fR
+执行 TEST UNIT READY 共 \fINUM\fR 次。
+未给出时默认为 1。
+等同于主说明中的 \fI\-\-num=NUM\fR。
+.TP
+\fB-N\fR, \fB\-\-new\fR
+切换到较新式样的选项。
+.TP
+\fB\-p\fR
+如有进度指示（百分比），则显示它。
+等同于主说明中的 \fI\-\-progress\fR。
+.TP
+\fB\-t\fR
+在完成所请求的
+TEST UNIT READY 命令条数后，
+输出总时长
+和每秒平均执行的命令数。
+等同于主说明中的 \fI\-\-time\fR。
+.TP
+\fB\-v\fR
+提高详细程度级别。
+.TP
+\fB\-V\fR
+打印版本字符串后退出。
+.SH "环境变量"
+自 sg3_utils 1.23 版起，
+可以给出环境变量 SG3_UTILS_OLD_OPTS。
+当它存在时，
+本工具将预期旧的命令行选项。
+因此，这个环境变量的存在
+等同于把 \fI\-\-old\fR（或 \fI\-O\fR）
+用作第一个命令行选项。
+.SH "作者"
+由 D. Gilbert 编写
+.SH "版权"
+Copyright \(co 2000\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_inq, sg_requests (sg3_utils)
