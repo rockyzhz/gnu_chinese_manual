@@ -1,0 +1,240 @@
+.ll 140
+.TH "WRITE AND VERIFY" "9" "January 2022" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_write_and_verify \- 发送 SCSI WRITE AND VERIFY 命令
+.SH "概述"
+.B sg_write_verify
+[\fI\-\-16\fR] [\fI\-\-bytchk=BC\fR] [\fI\-\-dpo\fR] [\fI\-\-group=GN\fR]
+[\fI\-\-help\fR] [\fI\-\-ilen=ILEN\fR] [\fI\-\-in=IF\fR] \fI\-\-lba=LBA\fR
+[\fI\-\-num=NUM\fR] [\fI\-\-repeat\fR] [\fI\-\-timeout=TO\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] [\fI\-\-wrprotect=WP\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI WRITE AND VERIFY
+(10) 或 (16) 命令。要写入的数据
+从 \fIIF\fR 文件读取；若没有该文件，
+则使用一个装满 0xff 字节的缓冲区。
+随命令发送的 data\-out 缓冲区长度
+为 \fIILEN\fR 字节；若未给出，
+则为 \fIIF\fR 文件的长度。
+.PP
+写操作针对 \fIDEVICE\fR 的介质
+（也可选择其缓存），从逻辑块地址
+\fILBA\fR 开始，共 \fINUM\fR 个
+逻辑块。向介质写入之后执行验证
+操作，可将其看作一次介质读取
+（带相应的检查），但数据不返回。
+另外，如果 \fIBS\fR 设为 1，
+验证操作中从介质读回的数据还会
+与原来的 data\-out 缓冲区比较。
+.PP
+要写入的逻辑块数量（即 \fINUM\fR）
+与 data\-out 缓冲区长度（字节数，
+即 \fIILEN\fR）之间的关系，
+简单地用前者乘以逻辑块大小即可
+得到。但如果 \fIDEVICE\fR 带有
+保护信息（PI），情况就稍复杂一些。
+因此计算留给用户；在没有 \fIIF\fR
+文件时，\fIILEN\fR 的默认值
+设为 \fINUM\fR * 512。
+.PP
+若要向连续的逻辑块发送大量数据，
+单个 WRITE AND VERIFY 命令可能
+不合适（例如受操作系统限制）。
+这种情况下请参阅下文的
+「重复」一节。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+选项按长选项名的字母顺序排列。
+.TP
+\fB\-S\fR, \fB\-\-16\fR
+发送 WRITE AND VERIFY(16) 命令。
+默认发送 WRITE AND VERIFY(10)
+命令，除非 \fILBA\fR 或 \fINUM\fR
+对于 10 字节的变体来说过大。
+.TP
+\fB\-b\fR, \fB\-\-bytchk\fR=\fIBC\fR
+其中 \fIBC\fR 是放入命令 BYTCHK
+字段的值。接受 0 到 3（含）之间的
+值。默认值为 0，表示只执行向介质
+写入，然后执行验证操作。T10 目前
+定义的另一个值是 1，它还会额外
+比较写操作所用的 data\-out
+缓冲区与从介质读回的逻辑块内容。
+.TP
+\fB\-d\fR, \fB\-\-dpo\fR
+设置命令中的 DPO（disable page
+out，禁止换出）位。默认不设置。
+.TP
+\fB\-g\fR, \fB\-\-group\fR=\fIGN\fR
+其中 \fIGN\fR 是放入命令 GROUP
+NUMBER 字段的值。接受 0 到 63
+（含）之间的值。默认值为 0。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息，然后退出。
+.TP
+\fB\-I\fR, \fB\-\-ilen\fR=\fIILEN\fR
+其中 \fIILEN\fR 是将放入 data\-out
+缓冲区的字节数。如果给出了 \fIIF\fR
+文件，则从该文件读取的字节数
+不超过 \fIILEN\fR。如果 \fIIF\fR
+文件不包含 \fIILEN\fR 字节，
+则报告错误。如果没有给出 \fIIF\fR
+文件，则发送一个装有 \fIILEN\fR
+字节 0xff 的 data\-out 缓冲区。
+.TP
+\fB\-i\fR, \fB\-\-in\fR=\fIIF\fR
+从名为 \fIIF\fR 的文件读取数据
+（二进制）。如果 \fIIF\fR 是 "\-"，
+则使用标准输入。这些数据将成为
+data\-out 缓冲区，并写入
+\fIDEVICE\fR 的介质。如果 \fIBC\fR
+为 1，则该 data\-out 缓冲区会
+保留到验证操作之后，并与从介质
+读回的数据比较。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+其中 \fILBA\fR 是开始向介质写入的
+逻辑块地址。假定为十进制，除非
+以 \&'0x' 为前缀或以 \&'h' 结尾。
+必须提供。
+.TP
+\fB\-n\fR, \fB\-\-num\fR=\fINUM\fR
+其中 \fINUM\fR 是从 \fILBA\fR 开始
+向介质写入的块数。\fINUM\fR 的
+默认值为 1。
+.TP
+\fB\-R\fR, \fB\-\-repeat\fR
+此选项将持续执行 WRITE AND VERIFY
+命令，直到 \fIIF\fR 文件耗尽。
+此选项要求同时给出
+\fI\-\-ilen=ILEN\fR 和
+\fI\-\-in=IF\fR 选项。每条命令从
+下一个逻辑块地址开始，且不超过
+\fINUM\fR 个块。最后一条命令可能
+较短，块数按需要缩放。如果有残余
+字节，会向标准错误发出警告。
+参阅「重复」一节。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fITO\fR
+其中 \fITO\fR 是命令超时值，单位
+为秒。默认值为 60 秒。如果 \fINUM\fR
+很大，命令完成所需的时间可能
+远远超过 60 秒。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（调试消息）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本字符串，然后退出。
+.TP
+\fB\-w\fR, \fB\-\-wrprotect\fR=\fIWP\fR
+将 cdb 中的 WRPROTECT 字段设为
+\fIWP\fR。默认值为 0，表示 data\-out
+缓冲区中不发送保护信息（连同
+用户数据一起）。
+.SH "重复"
+对于一兆字节左右及更大的数据量，
+由于操作系统限制（例如直通式
+SCSI 接口通常限制一条 SCSI 命令
+可传递的数据量），发送多条 SCSI
+WRITE AND VERIFY 命令可能是
+合适的。用本工具实现这一点的
+机制是 \fI\-\-repeat\fR 选项。
+.PP
+在此模式下，必须给出
+\fI\-\-ilen=ILEN\fR 和
+\fI\-\-in=IF\fR 选项。\fIILEN\fR 和
+\fINUM\fR 值被视为每条 SCSI 命令的
+参数。将持续从 \fIIF\fR 文件读取
+至多 \fIILEN\fR 字节，直到文件
+耗尽。如果 \fIIF\fR 文件是标准输入，
+则一直读取到检测到 EOF 为止。
+每次迭代读取的数据成为一条新的
+WRITE AND VERIFY 命令的
+data\-out 缓冲区。
+.PP
+从文件（或标准输入）的最后一次读取
+可能读到少于 \fIILEN\fR 字节，
+此时发送给最后一条 WRITE AND
+VERIFY 命令的逻辑块数量会相应
+缩减。如果缩放后还有残余字节数，
+则将其报告到标准错误。
+.PP
+如果发生错误，则将其报告到
+标准错误，并通过退出状态报告，
+工具在该点停止。
+.SH "注释"
+其他 SCSI WRITE 命令有 Force Unit
+Access（FUA）位，但 WRITE AND
+VERIFY 命令会（隐式地）设置它，
+因此没有设置它的选项。data\-out
+缓冲区仍可能另外放入 \fIDEVICE\fR
+的缓存，设置 DPO 位是提示不要
+这样做。
+.PP
+普通的 SCSI WRITE 可用 ddpt 和
+sg_dd 工具完成。SCSI WRITE SAME
+命令可用 sg_write_same 工具完成，
+而 SCSI COMPARE AND WRITE 命令
+（sg_compare_and_write 工具）提供
+"test and set"（测试并设置）功能。
+.PP
+各种数值参数（例如 \fILBA\fR）
+可以包含乘法后缀，或以十六进制
+给出。参阅 sg3_utils(8) 手册页中
+的 "NUMERIC ARGUMENTS" 一节。
+.SH "退出状态"
+sg_write_verify 成功时退出状态为 0。
+如果验证操作失败，通常以介质错误
+表示，这会导致退出状态为 3。
+.PP
+如果 \fIBC\fR 设为 1 且它引起的
+比较失败，本工具将以退出状态 14
+表示比较不一致。其他退出状态值
+请参阅 sg3_utils(8) 手册页中的
+EXIT STATUS 一节。
+.SH "示例"
+先看一个简单的例子：将文件 t.bin
+中 512 字节长的一块数据写入
+/dev/sg4 上 LBA 0x1234 处。
+.PP
+  # sg_write_verify \-\-lba=0x1234 \-\-in=t.bin /dev/sg4
+.PP
+由于没有给出 \&'\-\-num='，它默认为
+1。此外，\fIILEN\fR 值取自 t.bin 的
+文件大小。若还要将 data\-out 与
+读回的数据比较：
+.PP
+  # sg_write_verify \-l 0x1234 \-i t.bin --bytchk=1 /dev/sg4
+.PP
+ddpt 命令可用 READ 和 WRITE 命令
+在 SCSI 设备之间复制。但它目前
+没有将这些 WRITE 提升为 WRITE AND
+VERIFY 命令的功能。使用管道可以
+这样做：
+.PP
+  # ddpt if=/dev/sg2 bs=512 bpt=8 count=11 of=\- |
+.br
+sg_write_verify \-\-in=\- \-l 0x567 \-n 8 \-\-ilen=4096 \-\-repeat /dev/sg4
+.PP
+ddpt 和 sg_write_verify 都配置为
+8 个 512 字节逻辑块的片段。由于
+读取了 11 个逻辑块，先复制前 8 个
+逻辑块，然后复制剩余的 3 个块。
+由于假定没有保护信息，data\-in 和
+data\-out 缓冲区各为 4096 字节。
+对于 sg_write_verify，这需要用
+\-\-ilen=4096 选项明确说明。
+.SH "作者"
+Bruno Goncalves and Douglas Gilbert.
+.SH "报告缺陷"
+Report bugs to <dgilbert at interlog dot com>.
+.SH "版权"
+Copyright \(co 2014\-2018 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B ddpt(in a package of that name), sg_compare_and_write(8), sg_dd(8),
+.B sg_write_same(8)
