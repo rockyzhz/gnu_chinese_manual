@@ -1,0 +1,129 @@
+.ll 140
+.TH wakeuptime 9 "2016-01-27" "USER COMMANDS" "用户命令"
+.SH "名称"
+wakeuptime \- 按唤醒者的内核栈汇总
+从睡眠到唤醒的时间。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B wakeuptime [\-h] [\-u] [\-p PID] [\-v] [\-f] [\-\-stack-storage-size STACK_STORAGE_SIZE] [\-m MIN_BLOCK_TIME] [\-M MAX_BLOCK_TIME] [duration]
+.SH "描述"
+本程序显示唤醒了其他被阻塞线程的
+线程的内核栈跟踪，
+以及唤醒者和目标的进程名，
+还有目标被阻塞时间的总和：
+即「阻塞时间」。
+它的工作原理是跟踪线程何时阻塞、
+何时被唤醒，
+并测量这段时间差。
+这一时间测量与 off-CPU 时间非常接近，
+不过 off-CPU 时间可能多包含
+一点在运行队列中等待调度的额外时间。
+栈跟踪、进程名和阻塞所花的时间
+在内核中使用 eBPF 映射汇总，
+以提高效率。
+.PP
+输出的汇总将帮助你找出线程阻塞的原因：
+显示是谁唤醒了它们，
+以及它们被阻塞了多长时间。
+这涵盖所有类型的阻塞活动：
+磁盘 I/O、网络 I/O、锁、缺页、
+非自愿上下文切换等。
+.PP
+本工具可与 offcputime 配合使用，
+后者显示被阻塞线程的栈跟踪。
+wakeuptime 显示的是唤醒者线程的栈跟踪。
+.PP
+参见 http://www.brendangregg.com/FlameGraphs/offcpuflamegraphs.html
+.PP
+本工具仅适用于 Linux 4.6+。
+它使用新的 `BPF_STACK_TRACE` 表 API
+来生成内核中的栈跟踪。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-f
+以折叠栈格式打印输出\&.
+.TP
+\-u
+只跟踪用户线程（不跟踪内核线程）\&.
+.TP
+\-v
+显示原始地址（用于非折叠格式）\&.
+.TP
+\-p PID
+只跟踪此进程 ID（在内核中过滤）\&.
+.TP
+\-\-stack-storage-size STACK_STORAGE_SIZE
+更改可存储和显示的唯一栈跟踪数量\&.
+.TP
+duration
+跟踪持续时间，单位为秒\&.
+.TP
+\-m MIN_BLOCK_TIME
+存储跟踪记录的时间下限，
+单位为微秒（默认 1）
+.TP
+\-M MAX_BLOCK_TIME
+存储跟踪记录的时间上限，
+单位为微秒（默认 U64_MAX）
+.SH "示例"
+.TP
+跟踪所有线程阻塞事件，
+并按内核栈跟踪和总阻塞时间
+（在内核中）汇总：
+#
+.B wakeuptime
+.TP
+只跟踪用户模式的目标线程：
+#
+.B wakeuptime -u
+.TP
+只跟踪 5 秒：
+#
+.B wakeuptime 5
+.TP
+跟踪 5 秒，并以折叠栈格式输出
+（适合生成火焰图）：
+#
+.B wakeuptime -f 5
+.TP
+只跟踪 PID 185：
+#
+.B wakeuptime -p 185
+.SH "开销"
+本工具在内核中汇总唯一栈跟踪以提高效率，
+使其能跟踪比在用户空间后处理的方法
+更高的事件速率。
+栈跟踪和时间数据仅在打印输出时
+复制到用户空间一次。
+虽然这些技术大大降低了开销，
+但调度器事件仍然是高频事件，
+每秒可超过 100 万次，
+因此仍应谨慎使用。
+在生产环境使用前请先测试。
+.PP
+如果开销仍然成问题，
+请查看最小阻塞时间选项。
+如果你的目标是追踪较长的阻塞事件，
+可以增大该值以过滤较短的阻塞事件，
+从而进一步降低开销。
+.SH "来源"
+来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可在 bcc 发行版中查找配套的
+_examples.txt 文件，
+其中包含本工具的示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+offcputime(8), stackcount(8)
