@@ -1,0 +1,375 @@
+.ll 140
+.TH DEVLINK\-RATE "9" "12 Mar 2021" "iproute2" "系统管理命令"
+.SH "名称"
+devlink-rate \- devlink 速率管理
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B devlink
+.RI "[ " OPTIONS " ]"
+.B port function rate
+.RI  " { " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.IR OPTIONS " := { "
+.BR -j [ \fIson "] | " -p [ \fIretty "] | " -i [ \fIec "] }"
+
+.ti -8
+.B devlink port function rate show
+.RI "[ { " DEV/PORT_INDEX " | " DEV/NODE_NAME " } ]"
+
+.ti -8
+.B devlink port function rate set
+.RI "{ " DEV/PORT_INDEX " | " DEV/NODE_NAME " } "
+.RB [ " tx_share \fIVALUE " ]
+.RB [ " tx_max \fIVALUE " ]
+.RB [ " tx_priority \fIN " ]
+.RB [ " tx_weight \fIN " ]
+.RB [ " tc-bw \fIINDEX:N " ]
+.RB "[ {" " parent \fINODE_NAME " | " noparent " "} ]"
+
+.ti -8
+.BI "devlink port function rate add " DEV/NODE_NAME
+.RB [ " tx_share \fIVALUE " ]
+.RB [ " tx_max \fIVALUE " ]
+.RB [ " tx_priority \fIN " ]
+.RB [ " tx_weight \fIN " ]
+.RB [ " tc-bw \fIINDEX:N " ]
+.RB "[ {" " parent \fINODE_NAME " | " noparent " "} ]"
+
+.ti -8
+.BI "devlink port function rate del " DEV/NODE_NAME
+
+.ti -8
+.B devlink port function rate help
+
+.SH "描述"
+
+.SS "devlink port function rate show - 显示速率对象"
+显示指定的速率对象；若未指定，
+则显示全部速率对象。
+速率对象有以下两种类型：
+.TP 8
+.B leaf
+代表单个 devlink 端口；
+由驱动创建/销毁，
+并绑定到该 devlink 端口。
+例如，某些驱动可能为每个
+与 VF 关联的 devlink 端口
+创建一个 leaf 速率对象。
+由于 leaf 与其 devlink 端口
+是一一对应关系，
+在用户空间中以对应的
+devlink 端口
+\fIDEV/PORT_INDEX\fR 来引用；
+.TP 8
+.B node
+代表一组速率对象；
+由用户创建/删除（见下文命令），
+并绑定到 devlink 设备，
+而非 devlink 端口。
+在用户空间中以
+\fIDEV/NODE_NAME\fR 来引用，
+其中节点名可为任意名称，
+但不能是十进制数字，
+以免与 leaf 冲突。
+.PP
+命令输出显示速率对象的标识符、
+类型和速率值，
+以及父节点名。
+速率值以 SI 单位打印，
+该单位更适合表示具体数值。
+要以 IEC 单位打印数值，
+使用 \fB-i\fR 开关。
+JSON（\fB-j\fR）输出
+始终以字节每秒打印速率值。
+速率值为零表示「无限制」，
+在输出中省略，
+父节点名同样省略。
+
+.SS "devlink port function rate set - 设置速率对象参数"
+允许设置速率对象的参数。
+若某个参数多次指定，
+以最后一次出现的值为准。
+.PP
+.I DEV/PORT_INDEX
+- 指定 devlink leaf 速率对象。
+.br
+.I DEV/NODE_NAME
+- 指定 devlink node 速率对象。
+.PP
+.BI tx_share " VALUE"
+- 指定所有速率对象共享的
+最小发送速率值。
+若速率对象属于某个速率组，
+则该值与该速率组内的
+速率对象共享。
+.PP
+.BI tx_max " VALUE"
+- 指定最大发送速率值。
+.PP
+.BI tx_priority " N"
+- 允许在同级节点之间
+使用严格优先级仲裁器。
+只要节点仍在其带宽限制内，
+该仲裁方案就尝试
+按优先级调度节点。
+优先级越高，
+节点被选中调度的
+概率就越高。
+.PP
+.BI tx_weight " N"
+- 允许在同级节点之间
+使用加权公平排队仲裁方案。
+该仲裁方案可与
+严格优先级同时使用。
+节点配置的速率越高，
+相对于同级节点
+获得的带宽就越多。
+数值是相对的，
+类似百分点，
+基本表示节点相对于
+同级节点应占多少带宽。
+.PP
+.BI tc-bw " INDEX:N"
+- 允许用户使用 IEEE 802.1Qaz
+标准为特定流量类别
+分配相对带宽份额。
+这些数值决定带宽
+如何在各流量类别之间
+按比例分配。
+若未指定，
+则应用默认带宽分配。
+.PP
+.TP 8
+.I VALUE
+这些参数接受浮点数，
+后面可跟一个单位
+（支持 SI 和 IEC 单位）。
+.RS
+.TP
+bit 或裸数字
+比特每秒
+.TP
+kbit
+千比特每秒
+.TP
+mbit
+兆比特每秒
+.TP
+gbit
+吉比特每秒
+.TP
+tbit
+太比特每秒
+.TP
+bps
+字节每秒
+.TP
+kbps
+千字节每秒
+.TP
+mbps
+兆字节每秒
+.TP
+gbps
+吉字节每秒
+.TP
+tbps
+太字节每秒
+.P
+要以 IEC 单位指定，
+将 SI 前缀（k-、m-、g-、t-）
+分别替换为 IEC 前缀
+（ki-、mi-、gi- 和 ti-）。
+输入不区分大小写。
+.RE
+.PP
+.TP 8
+.I INDEX
+这些参数表示 \fItc-bw\fR
+选项中的流量类别索引。
+流量类别以整数指定，
+范围为 0 到 7，
+对应 IEEE 802.1Qaz 标准
+定义的流量类别。
+.PP
+.TP 8
+.I N
+这些参数接受整数，
+表示节点的权重或优先级。
+.PP
+.BI parent " NODE_NAME \fR| " noparent
+- 将速率对象的父节点
+设置为名为 \fINODE_NAME\fR
+的现有节点，
+或取消父节点设置。
+父节点的速率限制
+适用于其所有子节点。
+实际行为取决于
+驱动的具体实现。
+由于内核逻辑，
+将父节点设置为空名（\&""）
+会被视为取消父节点设置。
+
+.SS "devlink port function rate add - 以指定参数创建 node 速率对象"
+创建 node 类型的速率对象
+并设置参数。
+参数与「set」命令相同。
+.PP
+.I DEV/NODE_NAME
+- 指定要创建的
+devlink node 速率对象。
+
+.SS "devlink port function rate del - 删除 node 速率对象"
+删除指定的
+devlink node 速率对象。
+若节点有任何子节点，
+则不能删除，
+用户必须显式取消父节点设置。
+.PP
+.I DEV/NODE_NAME
+- 指定要删除的
+devlink node 速率对象。
+
+.SS "devlink port function rate help - 显示用法信息"
+显示 devlink 速率用法信息
+
+.SH "示例"
+
+.PP
+\fB*\fR 显示全部速率对象：
+.RS 4
+.PP
+# devlink port function rate show
+.br
+pci/0000:03:00.0/1 type leaf parent some_group
+.br
+pci/0000:03:00.0/2 type leaf tx_share 12Mbit
+.br
+pci/0000:03:00.0/some_group type node tx_share 1Gbps tx_max 5Gbps
+.RE
+
+.PP
+\fB*\fR 显示绑定到
+pci/0000:03:00.0 设备
+第 1 个 devlink 端口的
+leaf 速率对象：
+.RS 4
+.PP
+# devlink port function rate show pci/0000:03:00.0/1
+.br
+pci/0000:03:00.0/1 type leaf
+.br
+.RE
+
+.PP
+\fB*\fR 以 IEC 单位显示
+leaf 速率对象的速率值：
+.RS 4
+.PP
+# devlink -i port function rate show pci/0000:03:00.0/2
+.br
+pci/0000:03:00.0/2 type leaf 11718Kibit
+.br
+.RE
+
+.PP
+\fB*\fR 显示 pci/0000:03:00.0 设备上
+名为 some_group 的
+node 速率对象：
+.RS 4
+.PP
+# devlink port function rate show pci/0000:03:00.0/some_group
+.br
+pci/0000:03:00.0/some_group type node
+.br
+.RE
+
+.PP
+\fB*\fR 以美观的 JSON 输出显示
+pci/0000:03:00.0/2
+leaf 速率对象：
+.RS 4
+.PP
+# devlink -jp port function rate show pci/0000:03:00.0/2
+.br
+{
+.br
+    "rate": {
+.br
+        "pci/0000:03:00.0/2": {
+.br
+            "type": "leaf",
+.br
+            "tx_share": 1500000
+.br
+        }
+.br
+    }
+.br
+}
+.RE
+
+.PP
+\fB*\fR 在 pci/0000:03:00.0 设备上
+创建名为 "1st_group" 的
+node 速率对象：
+.RS 4
+.PP
+# devlink port function rate add pci/0000:03:00.0/1st_group
+.RE
+
+.PP
+\fB*\fR 以指定参数创建
+node 速率对象：
+.RS 4
+.PP
+# devlink port function rate add pci/0000:03:00.0/2nd_group \\
+.br
+	tx_share 10Mbit tx_max 30Mbit parent 1st_group
+.RE
+
+.PP
+\fB*\fR 为指定的 leaf 速率对象
+设置参数：
+.RS 4
+.PP
+# devlink port function rate set pci/0000:03:00.0/1 \\
+.br
+	tx_share 2Mbit tx_max 10Mbit
+.RE
+
+.PP
+\fB*\fR 将 leaf 的父节点
+设置为 "1st_group"：
+.RS 4
+.PP
+# devlink port function rate set pci/0000:03:00.0/1 parent 1st_group
+.RE
+
+.PP
+\fB*\fR 取消 leaf 的父节点设置：
+.RS 4
+.PP
+# devlink port function rate set pci/0000:03:00.0/1 noparent
+.RE
+
+.PP
+\fB*\fR 删除 node 速率对象：
+.RS 4
+.PP
+# devlink port function rate del pci/0000:03:00.0/2nd_group
+.RE
+
+.SH "相关命令"
+.BR devlink (8),
+.BR devlink-port (8)
+.br
+
+.SH "作者"
+Dmytro Linkin <dlinkin@nvidia.com>
