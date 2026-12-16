@@ -1,0 +1,88 @@
+.ll 140
+.TH uobjnew 9 "2018-10-09" "USER COMMANDS" "用户命令"
+.SH "名称"
+uobjnew, cobjnew, javaobjnew, rubyobjnew, tclobjnew \- 汇总高级语言中的对象分配\&.
+.SH "概述"
+.B cobjnew [\-h] [\-C TOP_COUNT] [\-S TOP_SIZE] [\-v] pid [interval]
+.br
+.B javaobjnew [\-h] [\-C TOP_COUNT] [\-S TOP_SIZE] [\-v] pid [interval]
+.br
+.B rubyobjnew [\-h] [\-C TOP_COUNT] [\-S TOP_SIZE] [\-v] pid [interval]
+.br
+.B tclobjnew [\-h] [\-C TOP_COUNT] [\-S TOP_SIZE] [\-v] pid [interval]
+.br
+.B uobjnew [\-h] [\-C TOP_COUNT] [\-S TOP_SIZE] [\-v] [\-l {c,java,ruby,tcl}] pid [interval]
+.SH "描述"
+uobjnew 跟踪高级语言中的对象分配（包括 "malloc"），
+并按对象数量或字节数打印最常分配的类型汇总\&.
+该工具依赖许多高级语言（如 C、Java、Ruby 和 Tcl）中内嵌的 USDT 探针\&.
+它需要一个带这些探针插桩的运行时环境，
+这在某些情况下需要用 USDT 专用的标志（如 "--enable-dtrace" 或 "--with-dtrace"）从源代码构建\&.
+对 Java 来说，
+Java 进程必须以 "-XX:+ExtendedDTraceProbes" 标志启动\&.
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-C TOP_COUNT
+按实例数排序，打印排在最前面的对象类型\&.
+.TP
+\-S TOP_SIZE
+按大小排序，打印排在最前面的对象类型\&.
+.TP
+\-v
+打印生成的 BPF 程序，供调试使用\&.
+.TP
+{c,java,ruby,tcl}
+要跟踪的语言\&.
+.TP
+pid
+要跟踪的进程 ID\&.
+.TP
+interval
+等待这么多秒，然后打印汇总并退出\&.
+默认情况下，要等到按下 Ctrl+C 才退出\&.
+.SH "示例"
+.TP
+跟踪 Ruby 进程中的对象分配：
+#
+.B uobjnew ruby 148
+.TP
+跟踪来自 "malloc" 的对象分配，并按总大小打印前 10 个：
+#
+.B uobjnew -S 10 c 1788
+.SH "字段"
+.TP
+TYPE
+正在分配的对象类型\&.
+对 C（malloc）来说，这是块的大小\&.
+.TP
+ALLOCS
+已分配对象的数量\&.
+.TP
+BYTES
+已分配的字节数\&.
+.SH "开销"
+对象分配事件相当频繁，
+因此运行该工具的开销可能相当可观\&.
+请谨慎使用，
+并确保在生产环境中使用前先做测试\&.
+不过，
+即使每秒有数千次分配，
+在排查问题时通常也只会带来合理的开销\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _example.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Sasha Goldshtein
+.SH "相关命令"
+ustat(8), ugc(8), memleak(8)
