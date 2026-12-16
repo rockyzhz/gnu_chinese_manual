@@ -1,0 +1,159 @@
+.ll 140
+.TH "IFE action in tc" "9" "22 Apr 2016" "iproute2" "系统管理命令"
+
+.SH "名称"
+IFE \- 封装/解封装元数据
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " " action ife"
+.IR DIRECTION " [ " ACTION " ] "
+.RB "[ " dst
+.IR DMAC " ] "
+.RB "[ " src
+.IR SMAC " ] "
+.RB "[ " type
+.IR TYPE " ] "
+.RI "[ "
+.IR CONTROL " ] "
+.RB "[ " index
+.IR INDEX " ] "
+
+.ti -8
+.IR DIRECTION " := { "
+.BR decode " | " encode " }"
+
+.ti -8
+.IR ACTION " := { "
+.BI allow " ATTR"
+.RB "| " use
+.IR "ATTR value" " }"
+
+.ti -8
+.IR ATTR " := { "
+.BR mark " | " prio " | " tcindex " }"
+
+.ti -8
+.IR CONTROL " := { "
+.BR reclassify " | " use " | " pipe " | " drop " | " continue " | " ok " | " goto " " chain " " CHAIN_INDEX " }"
+.SH "描述"
+.ad l
+.B ife
+动作允许发送端封装任意元数据，
+再由接收端解封装。
+发送端以编码模式运行，
+接收端以解码模式运行。
+发送端与接收端必须指定相同的以太类型。
+将来可能会有一个已注册的以太类型
+可用作默认值。
+.SH "选项"
+.TP
+.B decode
+用于接收端；若数据包匹配，
+则解码元数据。
+.TP
+.B encode
+用于发送端。若数据包匹配，
+则编码指定的元数据。
+.TP
+.B allow
+仅用于编码方向。
+允许编码指定的元数据。
+.TP
+.B use
+仅用于编码方向。
+强制以静态方式编码指定的元数据。
+.TP
+.BR mark " [ "
+.IR u32_value " ]"
+要设置的 skb 标记值。
+仅当指定了
+.BR use " 时才需要该 u32 值。若 "
+.BR mark " 值为零，则不会编码它，"
+而是使 \&"overlimits" 统计计数递增，
+并执行
+.BR CONTROL " 动作。"
+.TP
+.BR prio " [ "
+.IR u32_value " ]"
+要设置的 skb 结构中的优先级值。
+仅当指定了
+.BR use " 时才需要该 u32 值。"
+.TP
+.BR tcindex " ["
+.IR u16_value " ]"
+要设置的 skb 结构中的流量控制索引值。
+仅当指定了
+.BR use " 时才需要该 u16 值。"
+.TP
+.BI dmac " DMAC"
+.TQ
+.BI smac " SMAC"
+可选的六字节目的或源 MAC 地址，
+用于编码。
+.TP
+.BI type " TYPE"
+可选的 16 位以太类型，用于编码。
+若未指定，将使用值 0xED3E。
+.TP
+.BI CONTROL
+在编码/解码之后要执行的动作。
+.TP
+.BI index " INDEX"
+为此动作指定一个唯一 ID，
+而不让内核自动选择。
+.I INDEX
+是一个大于零的 32 位无符号整数。
+.SH "示例"
+
+在接收端，匹配以太类型为 0xdead 的数据包，
+并重新开始分类，使其在下一条规则中
+以 prio 3 匹配 ICMP：
+.RS
+.EX
+# tc qdisc add dev eth0 handle ffff: ingress
+# tc filter add dev eth0 parent ffff: prio 2 protocol 0xdead \\
+	u32 match u32 0 0 flowid 1:1 \\
+	action ife decode reclassify
+# tc filter add dev eth0 parent ffff: prio 3 protocol ip \\
+	u32 match ip protocol 0xff flowid 1:1 \\
+	action continue
+.EE
+.RE
+
+匹配 skb 标记为 17 的数据包：
+
+.RS
+.EX
+# tc filter add dev eth0 parent ffff: prio 4 protocol ip \\
+	handle 0x11 fw flowid 1:1 \\
+	action ok
+.EE
+.RE
+
+配置发送端，为上述过滤器进行编码。
+使用目的 IP 地址 192.168.122.237/24，
+然后以十进制 17 的 skb 标记打标。
+以以太类型 0xdead 编码数据包，
+将 skb->mark 加入允许发送的元数据列表，
+并将目的 MAC 地址重写为
+02:15:15:15:15:15。
+
+.RS
+.EX
+# tc qdisc add dev eth0 root handle 1: prio
+# tc filter add dev eth0 parent 1: protocol ip prio 10 u32 \\
+	match ip dst 192.168.122.237/24 \\
+	match ip protocol 1 0xff \\
+	flowid 1:2 \\
+	action skbedit mark 17 \\
+	action ife encode \\
+	type 0xDEAD \\
+	allow mark \\
+	dst 02:15:15:15:15:15
+.EE
+.RE
+
+.SH "相关命令"
+.BR tc (8),
+.BR tc-u32 (8)
