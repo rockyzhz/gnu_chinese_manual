@@ -1,0 +1,189 @@
+.ll 140
+.TH SG_SEEK "9" "September 2018" "sg3_utils\-1.43" "sg3_utils 工具"
+.SH "名称"
+sg_seek \- 发送 SCSI SEEK、PRE-FETCH(10) 或 PRE-FETCH(16) 命令
+.SH "概述"
+.B sg_seek
+[\fI\-\-10\fR] [\fI\-\-count=NC\fR] [\fI\-\-grpnum=GN\fR] [\fI\-\-help\fR]
+[\fI\-\-immed\fR] [\fI\-\-lba=LBA\fR] [\fI\-\-num\-blocks=NUM\fR]
+[\fI\-\-pre\-fetch\fR] [\fI\-\-readonly\fR] [\fI\-\-skip=SB\fR]
+[\fI\-\-time\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR]
+[\fI\-\-wrap\-offset=WO\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI SEEK(10)、
+PRE\-FETCH(10) 或 PRE\-FETCH(16) 命令。
+SEEK 命令自 SBC\-2（2005 年）起已被弃用，
+但一些硬盘甚至一些 SSD（固态盘）
+仍然支持它。
+PRE\-FETCH 命令可以看作 SEEK 的现代替代。
+它不再说把磁盘磁头移动到
+包含所寻 LBA 的磁道，
+而是说把所寻 LBA（及给定数量的块）
+带入磁盘缓存。
+另外，PRE\-FETCH 命令还有一个 IMMED 字段。
+.PP
+PRE\-FETCH 命令可以报告“真实”错误，
+但通常会报告两种“好”状态之一。
+为此它们返回很少使用的 CONDITION MET 状态。
+如果块数确实能放进缓存（IMMED=0 时），
+或命令到达时缓存中有足够空间（IMMED=1 时），
+则返回 CONDITION MET 状态。
+如果请求的块数放不下（IMMED=0），
+或将放不下（IMMED=1），
+则返回 GOOD 状态。
+因此，如果磁盘缓存较大，
+且 PRE\-FETCH 使用得不多，
+命令更可能返回 CONDITION MET 而非 GOOD。
+这给一些 SCSI 子系统带来了问题，
+因为 CONDITION MET 很少见，
+它们会处理不当并将其当作错误
+（见下面的“注释”一节）。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-T\fR, \fB\-\-10\fR
+使用 10 字节 cdb 命令，
+即 SEEK(10) 或 PRE\-FETCH(10) 命令。
+没有 \fI\-\-pre\-fetch\fR 选项时，
+使用 SEEK(10) 命令。
+如果给出了 \fI\-\-pre\-fetch\fR 选项
+但没有本选项，
+则使用 PRE\-FETCH(16) 命令。
+.TP
+\fB\-c\fR, \fB\-\-count\fR=\fINC\fR
+\fINC\fR 是将要执行的命令
+（SEEK(10)、PRE\-FETCH(10) 或 PRE\-FETCH(16) 之一）
+的数量。
+默认值是 1。
+如果发生错误，会记录下来，
+程序继续执行直至 \fINC\fR 用尽。
+如果 \fINC\fR 为 0，
+则检查选项并打开 \fIDEVICE\fR，
+但不发送任何命令。
+.TP
+\fB\-g\fR, \fB\-\-grpnum\fR=\fIGN\fR
+\fIGN\fR 是组号，取值在 0 到 63 之间
+（十六进制为 0x3f）。
+默认值是 0。
+如果所选命令是 SEEK(10)，
+则忽略本选项。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息后退出。
+.TP
+\fB\-i\fR, \fB\-\-immed\fR
+本选项仅适用于 PRE\-FETCH(10) 和 PRE\-FETCH(16)，
+用于设置 IMMED 位。
+没有本选项时，
+\fIDEVICE\fR 在完成把请求的块
+全部或部分传输进缓存后才返回。
+如果给出了本选项，
+\fIDEVICE\fR 在对 cdb 做完合理性检查
+（例如确认 \fILBA\fR 是否大于可用块数）之后、
+在向缓存传输之前就返回。
+.br
+注意，即使给出了本选项，
+PRE\-FETCH 命令的返回状态
+仍然是 CONDITION MET 状态
+（如果缓存看起来有足够空闲空间容纳传输）
+或 GOOD 状态
+（如果缓存看起来没有足够空闲空间）。
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+\fILBA\fR 是起始逻辑块地址，
+放入所选命令的命令描述块（cdb）中。
+注意，SEEK(10) 和 PRE\-FETCH(10) 中的
+\fILBA\fR 字段是 32 位量，
+而 PRE\-FETCH(16) 中是 64 位量。
+默认值是 0。
+.TP
+\fB\-n\fR, \fB\-\-num\-blocks\fR=\fINUM\fR
+\fINUM\fR 是要放入 \fIDEVICE\fR 缓存的块数，
+从 \fILBA\fR 开始并包含 \fILBA\fR。
+SEEK(10) 命令不使用 \fINUM\fR 值。
+对 PRE\-FETCH(10)，\fINUM\fR 是 16 位量；
+对 PRE\-FETCH(16)，\fINUM\fR 是 32 位量。
+默认值是 1。
+如果 \fINUM\fR 为 0，
+\fIDEVICE\fR 将尝试传输
+从给定 \fILBA\fR 到介质末尾的所有块。
+.TP
+\fB\-p\fR, \fB\-\-pre\-fetch\fR
+本选项选择 PRE\-FETCH(10) 或 PRE\-FETCH(16) 命令。
+同时给出 \fI\-\-10\fR 时，
+选择 PRE\-FETCH(10) 命令；
+没有该选项时选择 PRE\-FETCH(16)。
+默认情况下（没有本选项
+和其他“选择”选项时），
+选择 SEEK(10) 命令。
+.TP
+\fB\-r\fR, \fB\-\-readonly\fR
+本选项在底层操作系统打开给定 \fIDEVICE\fR 时
+设置一个“只读”标志。
+这可能不起作用，
+因为操作系统不容易判断
+透传是逻辑读操作还是写操作，
+所以采取规避风险的立场，
+无论透传执行什么，
+都要求以读写方式打开 \fIDEVICE\fR。
+.TP
+\fB\-s\fR, \fB\-\-skip\fR=\fISB\fR
+\fISB\fR 是当 \fINC\fR 大于 1 时，
+重复命令之间要跳过的逻辑块地址数。
+\fISB\fR 的默认值是 1。
+\fISB\fR 可以设为 0，
+这样所有 \fINC\fR 条 PRE\-FETCH 命令
+都使用相同的 \fILBA\fR。
+.TP
+\fB\-t\fR, \fB\-\-time\fR
+如果给出，
+记录执行 \fINC\fR 条命令所用的时间。
+在本工具退出前打印出来。
+如果 \fINC\fR 大于 1，
+还会打印“每条命令”的时间。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串后退出。
+.TP
+\fB\-w\fR, \fB\-\-wrap\-offset\fR=\fIWO\fR
+\fIWO\fR 是相对于 \fILBA\fR 的块数，
+超过它时，
+把下一条命令的逻辑块地址
+重置回 \fILBA\fR。
+这种“重置到 LBA”的动作是否发生，
+取决于 \fINC\fR 和 \fISB\fR 的值。
+.SH "注释"
+在 Linux 内核 4.17 之前，
+CONDITION MET 状态会被记录为错误。
+近期的 FreeBSD 版本能正确处理
+CONDITION MET 状态。
+.PP
+如果给出了 \fI\-\-count=NC\fR
+或 \fI\-\-verbose\fR 选项，
+则会输出如下形式的汇总行：
+.PP
+    Command count=5, number of condition_mets=3, number of goods=2
+.PP
+在本工具退出之前。
+.SH "退出状态"
+sg_seek 成功时，
+退出状态为 0（GOOD）或 25（CONDITION_MET）。
+如果执行多条命令
+（例如 \fINC\fR 大于 1 时），
+则最后执行的 SEEK 或 PRE\-FETCH 命令的结果
+决定退出状态。
+其他情况见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2018 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_vpd(sg3_utils); sdparm(sdparm)
