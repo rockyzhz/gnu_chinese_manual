@@ -1,0 +1,303 @@
+.ll 140
+.TH KSNOOP 9 "" "" "用户命令"
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+..
+.de UNINDENT
+. RE
+.nr rst2man-indent-level -1
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+KSNOOP \- 跟踪内核函数入口/返回，
+显示参数/返回值的工具
+.SH "概述"
+.INDENT 0.0
+.INDENT 3.5
+\fBksnoop\fP [\fIOPTIONS\fP] { \fICOMMAND\fP  \fIFUNC\fP | \fBhelp\fP }
+.sp
+\fIOPTIONS\fP := { { \fB\-V\fP | \fB\-\-version\fP } | { \fB\-h\fP | \fB\-\-help\fP }
+| { [\fB\-P\fP | \fB\-\-pages\fP] nr_pages} | { [\fB\-p\fP | \fB\-\-pid\fP] pid} |
+[{ \fB\-s\fP | \fB\-\-stack\fP }] | [{ \fB\-d\fP | \fB\-\-debug\fP }] }
+.sp
+\fICOMMAND\fP := { \fBtrace\fP | \fBinfo\fP }
+.sp
+\fIFUNC\fP := { \fBname\fP | \fBname\fP(\fBarg\fP[,**arg]) }
+.UNINDENT
+.UNINDENT
+.SH "描述"
+.INDENT 0.0
+.INDENT 3.5
+\fIksnoop\fP 可查看与函数入口/返回
+相关的参数和返回值。
+.INDENT 0.0
+.TP
+.B \fBksnoop info\fP \fIFUNC\fP
+显示函数说明、参数和返回值类型。
+.TP
+.B \fBksnoop trace\fP \fIFUNC\fP [\fIFUNC\fP]
+跟踪函数入口和返回，显示参数和
+返回值。可以只指定函数名，
+也可以指定函数名及具名参数、
+返回值。用 \fBreturn\fP 指定返回值。
+.UNINDENT
+.sp
+\fIksnoop\fP 要求内核为自身提供 BTF；
+如需跟踪模块数据，
+还必须有模块 BTF。
+查看 /sys/kernel/btf
+可确认 BTF 是否存在。
+.sp
+\fBksnoop\fP 需要 \fICAP_BPF\fP 和
+\fICAP_TRACING\fP 权限。
+.UNINDENT
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.INDENT 3.5
+.INDENT 0.0
+.TP
+.B \-h\fP,\fB  \-\-help
+显示帮助信息
+.TP
+.B \-V\fP,\fB  \-\-version
+显示版本。
+.TP
+.B \-d\fP,\fB  \-\-debug
+显示调试输出。
+.TP
+.B \-p\fP,\fB  \-\-pid
+按 pid 过滤事件。
+.TP
+.B \-P\fP,\fB  \-\-pages
+指定 perf 事件收集时
+每 CPU 使用的页数。默认为 8。
+.TP
+.B \-s\fP,\fB  \-\-stack
+仅当指定的一组函数
+按指定顺序出现时，
+才对其进行跟踪。
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.SH "示例"
+.sp
+\fB# ksnoop info ip_send_skb\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft CR
+int  ip_send_skb(struct net  * net, struct sk_buff  * skb);
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+显示函数说明。
+.sp
+\fB# ksnoop trace ip_send_skb\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft CR
+          TIME  CPU      PID FUNCTION/ARGS
+78101668506811    1     2813 ip_send_skb(
+                                 net = *(0xffffffffb5959840)
+                                  (struct net){
+                                   .passive = (refcount_t){
+                                    .refs = (atomic_t){
+                                     .counter = (int)0x2,
+                                    },
+                                   },
+                                   .dev_base_seq = (unsigned int)0x18,
+                                   .ifindex = (int)0xf,
+                                   .list = (struct list_head){
+                                    .next = (struct list_head *)0xffff9895440dc120,
+                                    .prev = (struct list_head *)0xffffffffb595a8d0,
+                                   },
+                                 ...
+
+79561322965250    1     2813 ip_send_skb(
+                                 return =
+                                  (int)0x0
+                             );
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+显示 ip_send_skb() 的入口/返回，
+含参数和返回值。
+.sp
+\fB# ksnoop trace "ip_send_skb(skb)"\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft CR
+         TIME  CPU      PID FUNCTION/ARGS
+78142420834537    1     2813 ip_send_skb(
+                                 skb = *(0xffff989750797c00)
+                                  (struct sk_buff){
+                                   (union){
+                                    .sk = (struct sock *)0xffff98966ce19200,
+                                    .ip_defrag_offset = (int)0x6ce19200,
+                                   },
+                                   (union){
+                                    (struct){
+                                     ._skb_refdst = (long unsigned int)0xffff98981dde2d80,
+                                     .destructor = (void (*)(struct sk_buff *))0xffffffffb3e1beb0,
+                                    },
+                                ...
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+显示入口参数 \fBskb\fP\&.
+.sp
+\fB# ksnoop trace "ip_send_skb(return)"\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft CR
+         TIME  CPU      PID FUNCTION/ARGS
+78178228354796    1     2813 ip_send_skb(
+                                 return =
+                                  (int)0x0
+                             );
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+显示 ip_send_skb() 的返回值。
+.sp
+\fB# ksnoop trace "ip_send_skb(skb\->sk)"\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft CR
+          TIME  CPU      PID FUNCTION/ARGS
+78207649138829    2     2813 ip_send_skb(
+                                 skb\->sk = *(0xffff98966ce19200)
+                                  (struct sock){
+                                   .__sk_common = (struct sock_common){
+                                    (union){
+                                     .skc_addrpair = (__addrpair)0x1701a8c017d38f8d,
+                                     (struct){
+                                      .skc_daddr = (__be32)0x17d38f8d,
+                                      .skc_rcv_saddr = (__be32)0x1701a8c0,
+                                     },
+                                    },
+                                  ...
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+跟踪与参数相关的成员信息。
+仅支持一级成员。
+.sp
+\fB# ksnoop \-p 2813 "ip_rcv(dev)"\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft CR
+          TIME  CPU      PID FUNCTION/ARGS
+78254803164920    1     2813 ip_rcv(
+                                 dev = *(0xffff9895414cb000)
+                                  (struct net_device){
+                                   .name = (char[16])[
+                                    \(aql\(aq,
+                                    \(aqo\(aq,
+                                   ],
+                                   .name_node = (struct netdev_name_node *)0xffff989541515ec0,
+                                   .state = (long unsigned int)0x3,
+                                 ...
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+跟踪 \fBip_rcv()\fP 的 \fBdev\fP 参数。
+指定进程 id 2813，
+只显示该进程的事件。
+.sp
+\fB# ksnoop \-s tcp_sendmsg __tcp_transmit_skb  ip_output\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft CR
+         TIME  CPU      PID FUNCTION/ARGS
+71827770952903    1     4777 __tcp_transmit_skb(
+                                 sk = *(0xffff9852460a2300)
+                                  (struct sock){
+                                   .__sk_common = (struct sock_common){
+                                    (union){
+                                     .skc_addrpair = (__addrpair)0x61b2af0a35cbfe0a,
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+当 tcp_sendmsg 调用
+__tcp_transmit_skb，
+后者再调用 ip_output 时，
+跟踪 tcp_sendmsg、
+__tcp_transmit_skb 和
+ip_output 的入口/返回；
+即调用图与指定顺序相符时。
+顺序不必是直接调用，
+即函数 A 可调用另一个函数，
+再由其调用函数 B。
+.sp
+\fB# ksnoop "ip_send_skb(skb\->len > 100, skb)"\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.nf
+.ft CR
+          TIME  CPU      PID FUNCTION/ARGS
+39267395709745    1     2955 ip_send_skb(
+                                 skb\->len =
+                                  (unsigned int)0x89,
+                                 skb = *(0xffff89c8be81e500)
+                                  (struct sk_buff){
+                                   (union){
+                                    .sk = (struct sock *)0xffff89c6c59e5580,
+                                    .ip_defrag_offset = (int)0xc59e5580,
+                                   },
+.ft P
+.fi
+.UNINDENT
+.UNINDENT
+.sp
+跟踪 ip_send_skb() 中
+len > 100 的 skb。
+.SH "相关命令"
+.INDENT 0.0
+.INDENT 3.5
+\fBbpf\fP(2),
+.UNINDENT
+.UNINDENT
