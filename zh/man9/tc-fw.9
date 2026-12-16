@@ -1,0 +1,120 @@
+.ll 140
+.TH "Firewall mark classifier in tc" "9" "21 Oct 2015" "iproute2" "系统管理命令"
+.SH "名称"
+fw \- fwmark 流量控制过滤器
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " " filter " ... " fw " [ " classid
+.IR CLASSID " ] [ "
+.B action
+.IR ACTION_SPEC " ]"
+.SH "描述"
+.B fw
+过滤器允许根据先前由
+.BR iptables
+设置的
+.B fwmark
+对数据包进行分类。
+如果
+.B fwmark
+掩码后的值与过滤器掩码后的
+.B handle
+相匹配，
+则过滤器匹配。
+默认情况下，
+.B handle
+和
+.B fwmark
+的全部 32 位都会被掩码。
+.B iptables
+允许用
+.B MARK
+目标标记单个数据包，
+或用
+.B CONNMARK
+标记整个连接。
+使用此过滤器而不用
+.B tc
+自身完成繁重工作的好处是：
+一方面，
+将数据包过滤与分类放在一处可能更方便，
+也许只需匹配一次数据包；
+另一方面，
+熟悉
+.BR iptables " 但不熟悉 " tc
+的用户，
+为其配置添加 QoS 时会更轻松。
+.SH "选项"
+.TP
+.BI classid " CLASSID"
+将匹配的数据包推送到
+.IR CLASSID
+所标识的类。
+.TP
+.BI action " ACTION_SPEC"
+对匹配的数据包应用
+通用动作框架中的动作。
+.SH "示例"
+例如，取以下 tc 过滤器语句：
+
+.RS
+.EX
+tc filter add ... handle 6 fw classid 1:1
+.EE
+.RE
+
+当数据包的
+.B fwmark
+值为
+.BR 6
+时将会匹配。
+以下是一个示例
+.B iptables
+语句，
+用于标记从 eth0 进入的数据包：
+
+.RS
+.EX
+iptables -t mangle -A PREROUTING -i eth0 -j MARK --set-mark 6
+.EE
+.RE
+
+数据包
+.B fwmark
+的特定比特可以用
+.B skbedit
+动作设置。
+例如，
+只设置
+.B fwmark
+的一个比特，
+而不改变任何其他比特：
+
+.RS
+.EX
+tc filter add ... action skbedit mark 0x8/0x8
+.EE
+.RE
+
+然后，
+.B fw
+过滤器可以通过掩码
+.B handle
+来匹配这一比特：
+
+.RS
+.EX
+tc filter add ... handle 0x8/0x8 fw action drop
+.EE
+.RE
+
+当
+.B fwmark
+的不同比特被赋予不同含义时，
+这很有用。
+.SH "相关命令"
+.BR tc (8),
+.BR iptables (8),
+.BR iptables-extensions (8),
+.BR tc-skbedit (8)
