@@ -1,0 +1,158 @@
+.ll 140
+.TH "IP\-TCP_METRICS" "9" "23 Aug 2012" "iproute2" "系统管理命令"
+.SH "名称"
+ip-tcp_metrics \- TCP 度量信息管理
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B ip
+.RI "[ " OPTIONS " ]"
+.B tcp_metrics
+.RI "{ " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.BR "ip tcp_metrics" " { " show " | " flush " }
+.IR SELECTOR
+
+.ti -8
+.BR "ip tcp_metrics delete " [ " address " ]
+.IR ADDRESS
+
+.ti -8
+.IR SELECTOR " := "
+.RB "[ [ " address " ] "
+.IR PREFIX " ]"
+
+.SH "描述"
+.B ip tcp_metrics
+用于操作内核中为 IPv4 和 IPv6
+目的地址保存 TCP 信息的条目。
+当 TCP 套接字希望共享
+目的地址信息时创建这些条目，
+并存入以目的地址为键的缓存。
+保存的信息可包括度量值
+（最初从路由获取）、用于
+TIME-WAIT 回收的近期 TSVAL、
+Fast Open 功能的状态等。
+出于性能原因，缓存不能超过
+配置的上限，较旧的条目会被
+新信息替换，有时被回收并
+用于新的目的地址。内核从不
+删除条目，只能用此工具清除。
+
+.SS ip tcp_metrics show - 显示缓存条目
+
+.TP
+.BI address " PREFIX " (default)
+IPv4/IPv6 前缀或地址。
+若未提供前缀，则显示全部条目。
+
+.LP
+输出可包含以下信息：
+
+.BI age " <S.MMM>" sec
+\- 条目创建、重置或被套接字
+度量更新之后的时间。若度量
+在最近一小时内未更新，条目
+在使用时会被重置并以路由
+度量刷新。并非所有缓存值
+在更新时都会重置 age。
+
+.BI cwnd " <N>"
+\- CWND 度量值
+
+.BI fo_cookie " <HEX-STRING>"
+\- 在 SYN-ACK 中收到的 Cookie 值，
+供 Fast Open 用于后续 SYN
+
+.BI fo_mss " <N>"
+\- 在 SYN-ACK 中收到的 MSS 值，
+供 Fast Open 用于后续 SYN
+
+.BI fo_syn_drops " <N>/<S.MMM>" "sec ago"
+\- 初始发出的带数据 Fast Open
+SYN 被丢弃的次数，通过在 SYN
+重传后监测收到的 SYN-ACK
+检测。秒数表示距上次 SYN
+丢弃的时间，与丢弃计数一起
+可用于在一段时间内禁用
+Fast Open。
+
+.BI reordering " <N>"
+\- reordering 度量值
+
+.BI rtt " <N>" us
+\- RTT 度量值
+
+.BI rttvar " <N>" us
+\- RTTVAR 度量值
+
+.BI ssthresh " <SSTHRESH>"
+\- SSTHRESH 度量值
+
+.BI tw_ts " <TSVAL>/<SEC>" "sec ago"
+\- 近期 TSVAL 以及将其保存到
+TIME-WAIT 套接字之后经过的秒数
+
+.SS ip tcp_metrics delete - 删除单个条目
+
+.TP
+.BI address " ADDRESS " (default)
+IPv4/IPv6 地址。地址为必填参数。
+
+.SS ip tcp_metrics flush - 清除条目
+此命令清除按某些条件选中的条目。
+
+.PP
+此命令的参数与
+.B show
+相同。
+
+.SH "示例"
+.PP
+ip tcp_metrics show address 192.168.0.0/24
+.RS 4
+显示该子网目的地址的条目
+.RE
+.PP
+ip tcp_metrics show 192.168.0.0/24
+.RS 4
+同上，但 address 关键字可省略
+.RE
+.PP
+ip tcp_metrics
+.RS 4
+默认动作是显示全部
+.RE
+.PP
+ip tcp_metrics delete 192.168.0.1
+.RS 4
+从缓存中删除 192.168.0.1 的条目。
+.RE
+.PP
+ip tcp_metrics flush 192.168.0.0/24
+.RS 4
+删除该子网目的地址的条目
+.RE
+.PP
+ip tcp_metrics flush all
+.RS 4
+删除缓存中的全部条目
+.RE
+.PP
+ip -6 tcp_metrics flush all
+.RS 4
+删除缓存中的全部 IPv6 条目，
+保留 IPv4 条目。
+.RE
+
+.SH "相关命令"
+.br
+.BR ip (8)
+
+.SH "作者"
+Original Manpage by Julian Anastasov <ja@ssi.bg>
