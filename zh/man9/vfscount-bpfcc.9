@@ -1,0 +1,70 @@
+.ll 140
+.TH vfscount 9 "2015-08-18" "USER COMMANDS" "用户命令"
+.SH "名称"
+vfscount \- 统计 VFS 调用（"vfs_*"）\&.使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B vfscount [duration]
+.SH "描述"
+统计 VFS 调用\&.可用于对这些操作做
+一般性的工作负载特征分析\&.
+.PP
+它通过动态跟踪所有以 "vfs_" 开头的
+内核函数来工作\&.匹配到的函数可能
+比你想测量的更多：可编辑脚本，
+定制要跟踪的函数\&.
+.PP
+由于使用 BPF，只有 root 用户
+才能使用此工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+duration
+跟踪持续时间，单位为秒\&.
+.SH "示例"
+.TP
+统计一些 VFS 调用，直到按下 Ctrl-C：
+#
+.B vfscount
+.TP
+在十秒内统计一些 VFS 调用
+#
+.B vfscount 10
+.SH "字段"
+.TP
+ADDR
+被跟踪的指令指针地址
+（仅当 FUNC 列可疑、想复核
+地址到函数名的转换时有用）\&.
+.TP
+FUNC
+内核函数名
+.TP
+COUNT
+跟踪期间的调用次数
+.SH "开销"
+它跟踪内核 vfs 函数并在内核中维护
+计数，计数异步复制到用户空间\&.
+尽管 VFS 操作的速率可以非常高
+（>1M/秒），这仍是跟踪这些事件
+相对高效的方式，因此对正常工作负载，
+开销预计较小\&.请在测试环境中测量，
+若开销成问题，可编辑脚本减少
+所跟踪的 vfs 函数类型（目前是所有
+以 "vfs_" 开头的函数）\&.
+.SH "来源"
+来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行包中查看配套的
+_examples.txt 文件，其中包含此工具的
+使用示例、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+vfsstat(8)
