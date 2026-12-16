@@ -1,0 +1,199 @@
+.ll 140
+.TH "TRACE\-CMD\-RESTORE" "9" "01/22/2026" "libtracefs" "libtracefs 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+trace-cmd-restore \- 恢复失败的跟踪记录
+.SH "概述"
+.sp
+\fBtrace\-cmd restore\fR [\fIOPTIONS\fR] [\fIcommand\fR] cpu\-file [cpu\-file \&...]
+.SH "描述"
+.sp
+trace\-cmd(1) restore 命令用于恢复
+崩溃的 trace\-cmd\-record(1) 文件\&。
+如果 trace\-cmd record 因故失败，
+它会留下各 CPU 的数据文件，
+而不会生成最终的 trace\&.dat 文件\&。
+trace\-cmd restore 会把这些文件
+拼接起来，生成一个可用的
+trace\&.dat 文件，可用
+trace\-cmd\-report(1) 读取\&。
+.sp
+trace\-cmd record 运行时，
+会为每个 CPU 派生一个进程，
+写入一个每 CPU 文件，通常名为
+\fItrace\&.dat\&.cpuX\fR，其中 X 是
+它所跟踪的 CPU 编号\&。
+如果 trace\-cmd record 使用了
+\-o 选项，那么 CPU 数据文件
+将使用该名称，而不是
+\fItrace\&.dat\fR 这个名称\&。
+如果在跟踪完成之前发生
+意外崩溃，那么各 CPU 文件
+仍然存在，但没有可供读取的
+trace\&.dat 文件\&。trace\-cmd restore
+可以让你用现有的
+数据文件创建一个 trace\&.dat 文件\&。
+.SH "选项"
+.PP
+\fB\-c\fR
+.RS 4
+从本机创建一个部分
+trace\&.dat 文件，供之后
+配合完整的 trace\-cmd restore 使用\&。
+此选项对嵌入式设备很有用\&。
+如果服务器上存有某次崩溃的
+trace\-cmd record（或 trace\-cmd listen）
+的 cpu 文件，可以在嵌入式
+设备上带 \-c 选项运行
+trace\-cmd restore，以获取该
+嵌入式设备上存储的全部信息\&。
+然后把生成的文件复制到服务器，
+在那里用 cpu 文件运行
+trace\-cmd restore\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+如果未指定 *\-o*，生成的文件
+将名为
+\*(Aqtrace\-partial\&.dat\*(Aq\&。这是因为该文件
+不是 trace\-cmd\-report(1) 能用的完整版本\&。
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\fB\-t\fR tracing_dir
+.RS 4
+与
+\fB\-c\fR
+配合使用，覆盖读取事件
+信息的位置\&。默认从
+debugfs/tracing 目录读取
+跟踪信息\&。
+\fB\-t\fR
+会改用指定的位置\&。
+如果要创建的 trace\&.dat 文件
+来自另一台机器，这会很有用\&。
+只需 tar \-cvf events\&.tar debugfs/tracing，
+把文件复制过来并在本地解包，
+然后使用那个目录即可\&。
+.RE
+.PP
+\fB\-k\fR kallsyms
+.RS 4
+与
+\fB\-c\fR
+配合使用，覆盖读取 kallsyms
+文件的位置\&。默认使用
+/proc/kallsyms\&。
+\fB\-k\fR
+会覆盖要从中读取 kallsyms
+的文件\&。如果要创建的
+trace\&.dat 文件来自另一台机器，
+这会很有用\&。只需把
+/proc/kallsyms 文件复制到本地，
+再用
+\fB\-k\fR
+指向该文件即可\&。
+.RE
+.PP
+\fB\-o\fR output\*(Aq
+.RS 4
+默认情况下，trace\-cmd restore
+会创建一个
+\fItrace\&.dat\fR
+文件（如果指定了
+\fB\-c\fR，
+则为
+\fItrace\-partial\&.dat\fR）\&。
+你可以用
+\fB\-o\fR
+选项指定要写入的另一个文件\&。
+.RE
+.PP
+\fB\-i\fR input
+.RS 4
+默认情况下，trace\-cmd restore
+会读取当前系统的信息，
+以创建存储在
+\fItrace\&.dat\fR
+文件中的初始数据\&。
+如果崩溃发生在另一台机器上，
+那么应在那台机器上
+带 \-c 选项运行
+trace\-cmd restore，以创建
+trace\&.dat 部分文件\&。
+然后把该文件复制到当前机器，
+trace\-cmd restore 会用
+\fB\-i\fR
+加载该文件，而不是
+从当前系统读取\&。
+.RE
+.SH "示例"
+.sp
+如果崩溃发生在另一台机器上，
+你可以运行：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ trace\-cmd restore \-c \-o box\-partial\&.dat
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+然后在存有 cpu 文件的服务器上：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ trace\-cmd restore \-i box\-partial\&.dat trace\&.dat\&.cpu0 trace\&.dat\&.cpu1
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+这样就会为那台嵌入式机器
+创建一个 trace\&.dat 文件\&。
+.SH "相关命令"
+.sp
+trace\-cmd(1), trace\-cmd\-record(1), trace\-cmd\-report(1), trace\-cmd\-start(1), trace\-cmd\-stop(1), trace\-cmd\-extract(1), trace\-cmd\-reset(1), trace\-cmd\-split(1), trace\-cmd\-list(1), trace\-cmd\-listen(1)
+.SH "作者"
+.sp
+由 Steven Rostedt 编写，<\m[blue]\fBrostedt@goodmis\&.org\fR\m[]\&\s-2\u[1]\d\s+2>
+.SH "资源"
+.sp
+\m[blue]\fBhttps://git\&.kernel\&.org/pub/scm/utils/trace\-cmd/trace\-cmd\&.git/\fR\m[]
+.SH "版权"
+.sp
+Copyright (C) 2010 Red Hat, Inc\&. Free use of this software is granted under the terms of the GNU Public License (GPL)\&.
+.SH "注释"
+.IP " 1." 4
+rostedt@goodmis.org
+.RS 4
+\%mailto:rostedt@goodmis.org
+.RE
