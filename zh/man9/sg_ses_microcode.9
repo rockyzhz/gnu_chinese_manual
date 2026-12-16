@@ -1,0 +1,393 @@
+.ll 140
+.TH SG_SES_MICROCODE "9" "January 2018" "sg3_utils\-1.43" "sg3_utils 工具"
+.SH "名称"
+sg_ses_microcode \- 向 SCSI 机箱发送微码
+.SH "概述"
+.B sg_ses_microcode
+[\fI\-\-bpw=CS\fR] [\fI\-\-dry\-run\fR] [\fI\-\-ealsd\fR] [\fI\-\-help\fR]
+[\fI\-\-id=ID\fR] [\fI\-\-in=FILE\fR] [\fI\-\-length=LEN\fR]
+[\fI\-\-mode=MO\fR] [\fI\-\-non\fR] [\fI\-\-offset=OFF\fR]
+[\fI\-\-skip=SKIP\fR] [\fI\-\-subenc=MS\fR] [\fI\-\-tlength=TLEN\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+本工具尝试向与 \fIDEVICE\fR
+关联的机箱（或其某个子机箱）
+下载微码。这一过程由 T10 委员会
+维护的 SCSI 机箱服务（SES）
+标准与草案定义。
+.PP
+过程是发送一个或多个序列，
+每个序列包含一条 SCSI
+SEND DIAGNOSTIC 命令，
+其后可选择跟一条 RECEIVE
+DIAGNOSTIC RESULTS 命令。
+前者发送 Download microcode
+Control 诊断页（dpage），
+后者取回 Download microcode
+status dpage，可视为对前一条
+命令的报告。
+.PP
+默认动作（即未给出
+\fI\-\-mode=MO\fR 选项时）是
+取回 Download microcode
+status dpage 并解码。这不需要
+微码（固件）本身，因此不需要
+\fI\-\-in=FILE\fR 选项。
+.PP
+本工具的最新参考是草案
+SCSI Enclosure Services 3
+（SES\-3）文档 T10/2149\-D
+Revision 7，见
+http://www.t10.org 。
+SES 与 SES\-2 的现有标准
+分别是 ANSI INCITS 305\-1998
+与 ANSI INCITS 448\-2008。
+.PP
+本软件包中对 SES 的其他多数
+支持（除下载微码外）见
+sg_ses 工具。向 SCSI 设备
+下载固件的另一种方式是使用
+SPC\-4 中定义的 WRITE BUFFER
+命令，见 sg_write_buffer 工具。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+.TP
+\fB\-b\fR, \fB\-\-bpw\fR=\fICS\fR
+其中 \fICS\fR 是以字节为单位的
+块大小，应为 4 的倍数。
+这将是每条 SEND DIAGNOSTIC
+命令发送的最大字节数。
+因此若 \fICS\fR 小于微码的
+有效长度，就会发送多条
+SEND DIAGNOSTIC 命令，
+每条从读入数据中取下一块，
+并把 Download microcode
+control dpage 中的缓冲区
+偏移字段增加相应的量。
+默认为块大小 0，被解释为
+一个非常大的数，因此只会
+发送一条 SEND DIAGNOSTIC 命令。
+.br
+\fICS\fR 中的数字后可选择
+跟 ",act" 或 ",activate"。
+这种情况下，在微码成功发送到
+\fIDEVICE\fR 后，会再发送一个
+Download microcode control
+dpage，其模式设为
+"Activate deferred microcode"
+[0xf]。
+.TP
+\fB\-d\fR, \fB\-\-dry\-run\fR
+给出此选项时，实际执行
+SEND DIAGNOSTIC 与 RECEIVE
+DIAGNOSTIC RESULTS 命令的
+调用会被跳过。不向
+\fIDEVICE\fR 发送任何 SCSI
+命令，但仍会打开它，且必须
+给出它。可以使用虚拟设备，
+如 /dev/null（在 Unix 中）。
+.br
+本工具期望它发送的 RECEIVE
+DIAGNOSTIC RESULTS 命令得到
+一个"合理"的响应（若没有
+收到，就会中止）。因此此选项
+提供虚拟响应，包含一个主
+机箱和三个子机箱。
+虚拟响应包含良好的状态值。
+.TP
+\fB\-e\fR, \fB\-\-ealsd\fR
+在最后一条 SEND DIAGNOSTIC
+命令后退出。SES 设备不应在
+收到固件的最后一个"块"后
+立即开始更新固件。相反，
+它应至少等到发送一条
+RECEIVE DIAGNOSTIC RESULTS
+命令，给设备一个报告任何
+错误的机会。然而有些设备
+确实立即开始更新固件，
+这会使尾随的 RECEIVE
+DIAGNOSTIC RESULTS 命令被
+拖住，并常以 "target reset"
+错误中止。
+.br
+此选项使尾随的 RECEIVE
+DIAGNOSTIC RESULTS 命令被
+跳过。此选项通常与
+\fI\-\-bpw=CS\fR 选项一起使用。
+.br
+在本工具 1.10 版 [20180112]
+之前，这（即跳过最后一条
+RECEIVE DIAGNOSTIC RESULTS
+命令）是默认动作。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息然后退出。
+若多次使用，还会打印
+模式名称及其缩写。
+.TP
+\fB\-i\fR, \fB\-\-id\fR=\fIID\fR
+此选项设置 Download
+microcode control dpage 中的
+BUFFER ID 字段。\fIID\fR 是
+0（默认）到 255 之间
+（含）的值。
+.TP
+\fB\-I\fR, \fB\-\-in\fR=\fIFILE\fR
+从文件 \fIFILE\fR 读取将随
+SEND DIAGNOSTIC 命令发送的
+数据。若 \fIFILE\fR 是 '\-'
+则读取 stdin 直到检测到
+EOF（这与 \fI\-\-raw\fR 的
+动作相同）。数据从 \fIFILE\fR
+开头读取，除非它是普通文件
+且给出了 \fI\-\-skip=SKIP\fR
+选项。
+.TP
+\fB\-l\fR, \fB\-\-length\fR=\fILEN\fR
+其中 \fILEN\fR 是要写入设备的
+数据长度，以字节为单位。
+若未给出（且无法从
+\fI\-\-in=FILE\fR 或
+\fI\-\-raw\fR 推断出长度），
+则默认为零。若给出了此选项，
+而从 \fI\-\-in=FILE\fR 或
+\fI\-\-raw\fR 推断出的长度
+较小（或未提供数据），
+则使用 0xff 字节作为填充字节。
+.TP
+\fB\-m\fR, \fB\-\-mode\fR=\fIMO\fR
+此选项设置 MODE。\fIMO\fR 是
+0（即 dmc_status，也是默认）
+到 255 之间（含）的值。
+或者可以给出缩写。见下面的
+"模式"节。要在运行时列出
+可用的模式缩写，可给出一个
+无效的缩写（如 '\-\-mode=xxx'）
+或使用 '\-h' 选项。
+.TP
+\fB\-N\fR, \fB\-\-non\fR
+允许那些在发送带 Download
+microcode status dpage 的
+RECEIVE DIAGNOSTIC RESULTS
+命令后会重置其 Download
+microcode 引擎的非标准实现。
+给出此选项时，会避免发送
+该命令与 dpage 的组合，
+除非已经发生了错误。
+.TP
+\fB\-o\fR, \fB\-\-offset\fR=\fIOFF\fR
+此选项设置 Download
+microcode control dpage 中的
+BUFFER OFFSET 字段。\fIOFF\fR
+是 0（默认）到 2**32\-1
+之间的值。它是字节偏移。
+若同时给出了 \fI\-\-bpw=CS\fR
+选项，此选项会被忽略
+（并向 stderr 发送警告）。
+.TP
+\fB\-s\fR, \fB\-\-skip\fR=\fISKIP\fR
+此选项仅在给出
+\fI\-\-in=FILE\fR 且 \fIFILE\fR
+是普通文件而非 stdin 时有效。
+数据从字节偏移 \fISKIP\fR 处
+开始读取到文件末尾
+（或 \fI\-\-length=LEN\fR
+给出的量）。若未给出，
+字节偏移默认为 0
+（即文件开头）。
+.TP
+\fB\-S\fR, \fB\-\-subenc\fR=\fISEID\fR
+\fISEID\fR 是子机箱标识。
+默认为 0，即主机箱标识符。
+.TP
+\fB\-t\fR, \fB\-\-tlength\fR=\fITLEN\fR
+\fITLEN\fR 是要（或正在）下载的
+微码的总长度，以字节为单位。
+默认为 0，这在大多数情况下
+没问题。此选项仅当 \fITLEN\fR
+大于 \fILEN\fR 时才起作用。
+这种情况下，\fITLEN\fR 会被
+发送到 SES \fIDEVICE\fR，
+使它知道当它从本次调用只
+收到 \fILEN\fR 字节时，
+应预期不久后还会发送更多
+（例如由另一次调用发送）。
+此选项仅在微码的各部分以
+本工具的多次单独调用发送时
+才需要（例如微码分布在
+两个文件中）。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度
+（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串然后退出。
+.SH "模式"
+下面是本工具的 \fIMO\fR 参数
+接受的列表。先显示缩写，
+其后方括号内是也可为
+\fIMO\fR 给出的相应十进制
+与十六进制值。
+.TP
+dmc_status  [0, 0x0]
+使用 RECEIVE DIAGNOSTIC
+RESULTS 取回 Download
+microcode status dpage
+并打印出来。
+.TP
+dmc_offs  [6, 0x6]
+带偏移下载微码并激活。
+.TP
+dmc_offs_save  [7, 0x7]
+带偏移下载微码、保存并激活。
+.TP
+dmc_offs_defer  [14, 0xe]
+带偏移下载微码、保存
+并延迟激活。
+.TP
+activate_mc  [15, 0xf]
+激活延迟的微码。没有后续的
+RECEIVE DIAGNOSTIC RESULTS
+来取回 Download microcode
+status dpage，因为
+\fIDEVICE\fR 可能正在重置。
+.PP
+除 dmc_status 外，这些都被
+放入 Download microcode
+control dpage 的 Download
+microcode mode 字段中。
+在 dmc_status 的情况下，
+Download microcode status
+dpage 由 RECEIVE DIAGNOSTIC
+RESULTS 命令取回并解码。
+.SH "下载失败时"
+首先，若成功，本工具应
+保持沉默并返回。通常厂商
+在发布新固件时会改变
+"revision" 字符串（长 4 个
+字符）。这可以在 SCSI INQUIRY
+命令的响应中看到，例如使用
+sg_inq 工具。设备可能需要
+断电重启，新微码才会生效。
+另外，若使用模式
+dmc_offs_defer [0xe] 下载
+微码，则可能需要再以
+activate_mc 调用一次。
+.PP
+若出了问题，本工具通常会
+打印消息。首先要检查的是
+微码（固件）文件本身。
+它是否是为该设备型号设计的；
+是否已损坏；以及若是降级
+（即试图恢复较旧的固件），
+厂商是否允许这样做？
+.PP
+把新固件装到设备上是微妙的
+操作，T10 的标准与草案并不
+总是对其作出很好的定义。
+有人可能会猜测它们是故意
+含糊的。在测试本工具时，
+一家厂商对标准的解释有些
+出人意料。\fI\-\-non\fR 选项
+就是为应对他们的解释而
+添加的。因此若上述建议
+没有帮助，试着加上
+\fI\-\-non\fR 选项。
+.SH "注释"
+本工具可处理最大 128 MB 的
+微码，这对大多数用途应已
+足够。在内存受限的系统中，
+如此大的内存分配可能失败。
+.PP
+用户应意识到，大多数操作系统
+对一条 SCSI 命令可发送的数据
+量有限制。在 Linux 中，这
+取决于所用的直通机制
+（例如块 SG_IO 或 sg 驱动）
+以及 Linux lk 2.6/3 系列中
+sysfs 的各种设置
+（例如 /sys/block/sda/queue/max_sectors_kb）。
+设备（即逻辑单元）通常对
+一条命令可处理的最大数据量
+也有限制。这两个限制表明，
+随着固件文件越来越大，
+需要名称中含 "offset" 一词的
+模式加上 \fI\-\-bpw=CS\fR 选项。
+而 \fICS\fR 可以相当小，
+例如 4096 字节，从而导致
+发送许多条 SEND DIAGNOSTIC
+命令。
+.PP
+该非标准实现的确切错误是
+sense key 为 ILLEGAL REQUEST，
+asc/ascq 代码为 0x26,0x0，
+即 "Invalid field in
+parameter list"。若看到它，
+用 \fI\-\-non\fR 选项重试。
+.PP
+把不正确的微码下载到设备中
+可能使该设备无法工作。
+人们会希望设备厂商在激活
+数据前先验证它。
+.PP
+每条 SEND DIAGNOSTIC 命令
+都设置了 7200 秒的长
+（操作系统）超时。
+.PP
+所有随选项给出的数字都
+假定为十进制。或者数值可以
+用十六进制给出，前缀为
+"0x" 或 "0X"（或后缀为
+"h" 或 "H"）。
+.SH "示例"
+若未给出微码/固件文件，
+本工具会取回并解码
+Download microcode status
+dpage，它可能会显示另一个
+启动器正在更新微码。即使
+正在发生这种情况，取回
+状态页也不应造成任何问题：
+.PP
+  $ sg_ses_microcode /dev/sg3
+  Download microcode status diagnostic page:
+    number of secondary sub\-enclosures: 0
+    generation code: 0x0
+    sub\-enclosure identifier: 0 [primary]
+     download microcode status: No download microcode operation in progress [0x0]
+     download microcode additional status: 0x0
+     download microcode maximum size: 1048576 bytes
+     download microcode expected buffer id: 0x0
+     download microcode expected buffer id offset: 0
+.PP
+下面向机箱发送新的
+微码/固件。用一条命令发送
+1.5 MB 文件导致机箱暂时
+锁死，且没有更新固件。
+把固件文件分成 4 KB 的块
+（一个有根据的猜测）
+更为成功：
+.PP
+  sg_ses_microcode \-b 4k \-m dmc_offs_save \-I firmware.bin /dev/sg4
+.PP
+固件更新发生在下一次机箱
+断电重启时。对于现代机箱，
+Extended Inquiry VPD 页
+会指示在哪些情况下会
+进行固件升级。
+.SH "退出状态"
+sg_ses_microcode 成功时
+退出状态为 0。否则见
+sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2014\-2018 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_ses, sg_write_buffer, sg_inq(sg3_utils)
