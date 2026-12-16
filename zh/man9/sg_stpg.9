@@ -1,0 +1,171 @@
+.ll 140
+.TH SG_STPG "9" "January 2014" "sg3_utils\-1.38" "sg3_utils 工具"
+.SH "名称"
+sg_stpg \- 发送 SCSI SET TARGET PORT GROUPS 命令
+.SH "概述"
+.B sg_stpg
+[\fI\-\-active\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-offline\fR]
+[\fI\-\-optimized\fR] [\fI\-\-raw\fR] [\fI\-\-standby\fR]
+[\fI\-\-state=S,S...\fR] [\fI\-\-tp=P,P...\fR] [\fI\-\-unavailable\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI
+SET TARGET PORT GROUPS 命令。
+本工具的工作模式
+取决于是否给出 \fI\-\-tp=\fR 选项。
+.PP
+若给出 \fI\-\-tp=\fR，则
+SET TARGET PORT GROUPS 命令的
+参数块中，会为 \fI\-\-tp=\fR
+列表中的每个元素
+构建一个描述符。
+相应的非对称访问状态值
+要么取自 \fI\-\-state=\fR 列表，
+要么在未给出该选项时，
+取自某个显式状态选项
+（例如 \fI\-\-unavailable\fR），
+必要时重复使用。
+.PP
+若未给出 \fI\-\-tp=\fR，
+则向 \fIDEVICE\fR 发送一系列
+SCSI 命令，最后发送
+SET TARGET PORT GROUPS 命令。
+首先发送 INQUIRY，
+获取设备标识 VPD 页，
+找出与 \fIDEVICE\fR 关联的
+（主）目标端口组。
+然后发出
+REPORT TARGET PORT GROUPS 命令，
+查明当前状态，以及
+是否支持转换到所请求的状态。
+若支持，则发送
+SET TARGET PORT GROUPS 命令。
+.PP
+目标端口组访问在 SPC\-4 中描述，
+见 www.t10.org，
+第 5.8 节和第 5.16 节
+（2012/8/24 的 rev 36e）。
+SET TARGET PORT GROUPS 命令
+也在该文档的第 6.45 节中描述。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+选项按长选项名的
+字母顺序排列。
+.TP
+\fB\-a\fR, \fB\-\-active\fR
+设置活动/非优化状态。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息，然后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以十六进制输出
+REPORT TARGET PORT GROUPS 命令的响应，
+然后退出。
+.TP
+\fB\-O\fR, \fB\-l\fR, \fB\-\-offline\fR
+设置离线状态。这是移除设备前
+应将目标端口设置的状态。
+注意，此状态应给出
+相对目标端口标识符
+（而不是其他所有状态所用的
+目标端口组标识符）。
+.TP
+\fB\-o\fR, \fB\-\-optimized\fR
+设置活动/优化状态。若未给出
+其他状态选项或 \fI\-\-tp=\fR 选项，
+则活动/优化为默认状态。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制形式向 stdout 输出
+REPORT TARGET PORT GROUPS 命令的响应，
+然后退出。
+.TP
+\fB\-s\fR, \fB\-\-standby\fR
+设置待机状态。端口组应接受
+\&"unavailable" 状态所列的命令，
+外加 LOG SELECT/SENSE、
+MODE SELECT/SENSE、
+RECEIVE DIAGNOSTIC RESULTS、
+SEND DIAGNOSTIC、
+PERSISTENT RESERVE IN/OUT 命令。
+.TP
+\fB\-S\fR, \fB\-\-state\fR=\fIS,S...\fR
+指定一个逗号分隔的状态列表
+（一个或多个元素）。
+可给出数字或缩写。
+数字假定为十进制数，
+除非以 "0x" 为前缀
+或以 "h" 结尾，此时
+假定为十六进制值。
+只接受 0、1、2、3 或 14。
+接受的缩写为 "an"、"ao"、"o"、"s"
+或 "u"；分别代表
+活动/非优化 (1)、活动/优化 (0)、
+离线 (14)、待机 (2) 或不可用 (3)。
+.TP
+\fB\-t\fR, \fB\-\-tp\fR=\fIP,P...\fR
+指定一个逗号分隔的列表
+（一个或多个元素）。
+每个元素要么是
+目标端口组标识符
+（当相应状态不是 "offline" 时），
+要么是相对目标端口标识符
+（当相应状态是 "offline" 时）。
+每个元素假定为十进制数，
+除非以 "0x" 为前缀
+或以 "h" 结尾，此时
+假定为十六进制值。
+.TP
+\fB\-u\fR, \fB\-\-unavailable\fR
+设置不可用状态。端口组只应接受
+INQUIRY、REPORT LUNS、
+REPORT/SET TARGET PORT GROUPS、
+REQUEST SENSE 和
+READ/WRITE BUFFER 命令。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度
+（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.SH "注释"
+只要标准 INQUIRY 响应中的
+TPGS 值为 2 或 3，
+就应支持 SET TARGET PORT GROUPS 命令。
+[可用 sg_inq 工具查看。]
+.PP
+注意，离线状态称为
+\&"次要目标端口非对称访问状态"，
+取相对目标端口标识符
+（即作用于单个目标端口）。
+其他所有状态称为
+\&"主要目标端口非对称访问状态"，
+各自取目标端口组标识符
+（即作用于一个或多个目标端口）。
+.PP
+给出 \fI\-\-tp=\fR 时，
+应向 \fI\-\-state=\fR 选项
+给出相同数量的元素。
+若向 \fI\-\-tp=\fR 给出多个
+列表元素，而未向
+\fI\-\-state=\fR 选项给出
+相同数量的元素，
+则若只指定了一个状态，
+该状态将被重复。
+.SH "退出状态"
+sg_stpg 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2007\-2014 Hannes Reinecke, Christophe Varoqui and D Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_inq, sg_rtpg (sg3_utils)
