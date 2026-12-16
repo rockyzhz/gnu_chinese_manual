@@ -1,0 +1,292 @@
+.ll 140
+.TH SG_REP_ZONES "9" "June 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_rep_zones \- 发送 SCSI REPORT ZONES、
+REALMS 或 ZONE DOMAINS 命令
+.SH "概述"
+.B sg_rep_zones
+[\fI\-\-brief\fR] [\fI\-\-domain\fR] [\fI\-\-find=ZT\fR] [\fI\-\-force\fR]
+[\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-inhex=FN\fR] [\fI\-\-json[=JO\fR]]
+[\fI\-\-js\-file=JFN\fR] [\fI\-\-locator=LBA\fR] [\fI\-\-maxlen=LEN\fR]
+[\fI\-\-num=NUM\fR] [\fI\-\-partial\fR] [\fI\-\-raw\fR] [\fI\-\-readonly\fR]
+[\fI\-\-realm\fR] [\fI\-\-report=OPT\fR] [\fI\-\-start=LBA\fR]
+[\fI\-\-statistics\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR] [\fI\-\-wp\fR]
+\fIDEVICE\fR
+.SH "描述"
+向 \fIDEVICE\fR 发送 SCSI REPORT ZONES、
+REPORT REALMS 或 REPORT ZONE DOMAINS
+命令，并解码（或直接输出）返回的数据。
+这些命令见于 ZBC\-2 草案标准第 12 版
+（zbc2r12.pdf）。原版 ZBC 标准
+（INCITS 536\-2017）只定义了
+REPORT ZONES 命令，
+它也是本工具的默认命令。
+.PP
+给出 \fI\-\-domain\fR 选项时，
+发送（并解码）REPORT ZONE DOMAINS
+命令。给出 \fI\-\-realm\fR 选项时，
+发送（并解码）REPORT REALMS 命令。
+.PP
+如果给出 \fI\-\-inhex=FN\fR 选项，
+则不向 \fIDEVICE\fR 发送 SCSI 命令，
+而是把名为 \fIFN\fR 的文件内容按
+ASCII 十六进制解码（若同时给出
+\fI\-\-raw\fR 则按二进制解码），
+然后当作命令的响应来处理。
+默认假定是 REPORT ZONES 命令的响应；
+若给出 \fI\-\-domain\fR 或
+\fI\-\-realm\fR 选项，
+则假定是相应命令的响应。
+.SH "选项"
+长选项的参数对短选项同样是必填的。
+.TP
+\fB\-b\fR, \fB\-\-brief\fR
+尽管 ZBC 磁盘通常会限制 REPORT ZONES
+命令响应的大小（例如受
+"allocation length"（分配长度）字段限制），
+输出仍可能很多。此选项只解码并输出
+响应头中的字段，
+以及当前响应中最后一个描述符的字段。
+.TP
+\fB\-d\fR, \fB\-\-domain\fR
+发送或解码 SCSI REPORT ZONE DOMAINS 命令。
+.TP
+\fB\-F\fR, \fB\-\-find\fR=\fIZT\fR
+其中 \fIZT\fR 是区域类型编号，
+或区域类型的缩写。
+若 \fIZT\fR 以 '\-' 或 '!' 为前缀，
+则相等检查反转为不等检查。
+换句话说，它查找第一个类型
+.B 不是
+给定区域类型的区域。
+.br
+此选项所用的算法会考虑
+\fI\-\-hex\fR、\fI\-\-maxlen=LEN\fR、
+\fI\-\-num=NUM\fR、\fI\-\-report=OPT\fR
+和 \fI\-\-start=LBA\fR 选项（若给出），
+忽略其他选项。目前只为 Report zones
+命令实现。该算法可能反复调用
+Report zones 命令，置 PARTIAL 位，
+并逐步增大 Zone start LBA 字段。
+如此持续，直到 \fIZT\fR 条件匹配、
+\fI\-\-num=NUM\fR 耗尽，
+或区域数耗尽为止。
+.br
+\fIZT\fR 的编号和缩写在给出两次
+\fI\-\-help\fR 选项时列出。警告：
+用 '!' 反转条件可能不太实用，
+因为 shell（如 bash）可能把 '!'
+解释为有特殊含义。给 \fIZT\fR
+加上单引号可解决 bash shell 的问题
+（例如 \-\-find='!c' 表示查找第一个
+类型不是 conventional（常规）的区域）。
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+解码此命令的响应时，会做某些
+合理性检查；若检查失败，
+向 stderr 发送消息并置非零退出状态。
+给出此选项则绕过这些合理性检查。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息然后退出。
+给出两次时，输出额外的用法信息。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以十六进制把响应输出到 stdout。
+用一次时，整个响应以 ASCII 十六进制
+输出，每行带行首地址（从 0 开始）。
+用两次时，响应中的每个区域描述符
+分别以十六进制输出。用三次时，
+整个响应以十六进制输出，
+每行不带行首地址。
+.br
+此选项用两次时，可与 \fI\-\-brief\fR
+或 \fI\-\-find=ZT\fR 选项配合，
+只以十六进制输出那两个选项在没有
+\fI\-\-hex\fR 选项时本会以 ASCII
+打印的头和区域描述符。
+.br
+此选项给出三次时的输出格式，
+适合之后配合 \fI\-\-inhex=FN\fR 选项使用。
+.TP
+\fB\-i\fR, \fB\-\-inhex\fR=\fIFN\fR
+其中 \fIFN\fR 是文件名，
+其内容假定为 ASCII 十六进制。
+若同时给出 \fIDEVICE\fR，
+则忽略 \fIDEVICE\fR 并发出警告，
+工具继续解码名为 \fIFN\fR 的文件。
+更多信息见 sg3_utils 手册页的
+"HEX, BINARY AND JSON FORMATS" 一节。
+若同时给出 \fI\-\-raw\fR 选项，
+则 \fIFN\fR 的内容按二进制处理。
+.br
+注意，默认情况下本工具假定内容是
+REPORT ZONES 命令的响应。
+解码另外两个命令时，
+使用 \fI\-\-domain\fR 或
+\fI\-\-realm\fR 选项。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，而非纯文本形式。
+注意，短形式和长形式的参数本身是可选的，
+若出现则以 "=" 开头，
+且该 "=" 两侧不允许有空白。
+.br
+见 sg3_utils_json 手册页，
+或用 '?' 作为 \fIJO\fR 获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，并发送到名为
+\fIJFN\fR 的文件。若该文件已存在，
+则将其截断。默认情况下，
+JSON 输出发送到 stdout。
+.br
+给出此选项时，隐含
+\fI\-\-json[=JO]\fR 选项，无需再给出。
+\fI\-\-json[=JO]\fR 选项仍可能需要，
+以便把 \fIJO\fR 参数设为非默认值。
+.TP
+\fB\-l\fR, \fB\-\-locator\fR=\fILBA\fR
+其中 \fILBA\fR 的作用与
+\fI\-\-start=LBA\fR 中类似。
+它是 REPORT REALMS 和
+REPORT ZONE DOMAINS 命令中
+所用的字段名。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+其中 \fILEN\fR 是响应的（最大）长度，
+单位为字节。它被放入 cdb 的
+"allocation length"（分配长度）字段。
+若未给出（或 \fILEN\fR 为零），
+则使用 16384。\fILEN\fR 允许的最大值
+是 2097152。
+.TP
+\fB\-n\fR, \fB\-\-num\fR=\fINUM\fR
+其中 \fINUM\fR 是要打印的区域描述符的
+（最大）数目。默认值是零，
+表示打印 REPORT ZONES 命令返回的
+全部区域描述符。
+.TP
+\fB\-p\fR, \fB\-\-partial\fR
+在 cdb 中置 PARTIAL 位。
+未置 PARTIAL 位时，ZBC 磁盘会尝试
+构造包含从 \fILBA\fR 到磁盘末尾
+全部区域的响应。若区域数很多
+（例如 > 10,000），这个大响应会被截断，
+以免超过 cdb 中的
+"allocation length"（分配长度）字段
+（见 \fI\-\-maxlen=LEN\fR）。
+这样做的好处是，
+可以算出磁盘上（剩余的）区域数。
+缺点是可能耗费的时间。
+.br
+在 cdb 中置 PARTIAL 位时，
+只取 "allocation length"（分配长度）
+字段所暗示的区域数。
+这可能比未置 PARTIAL 位的同一命令
+快得多。
+.br
+遍历 ZBC 磁盘上的区域时，
+置 PARTIAL 位会使过程更快。
+通常 \fI\-\-start=LBA\fR 设为零，
+或设为上一次迭代中报告的最后一个区域的
+[LBA + zone_length]。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制输出响应（到 stdout），
+除非同时给出 \fI\-\-inhex=FN\fR 选项。
+在那种情况下，输入文件名（\fIFN\fR）
+按二进制解码（输出不是二进制，
+但可以是十六进制）。
+.TP
+\fB\-R\fR, \fB\-\-readonly\fR
+以只读方式打开 \fIDEVICE\fR
+（例如在 Unix 中用 O_RDONLY 标志）。
+默认以读写方式打开。
+.TP
+\fB\-e\fR, \fB\-\-realm\fR
+发送或解码 SCSI REPORT REALMS 命令。
+.TP
+\fB\-o\fR, \fB\-\-report\fR=\fIOPT\fR
+其中 \fIOPT\fR 将成为 cdb 中
+REPORTING OPTION 字段的内容。
+REPORT ZONES、REPORT ZONE DOMAINS
+和 REPORT REALMS 的报告选项各不相同。
+若给出两次 \fI\-\-help\fR 选项
+（或等价的 '\-hh'），
+会输出每个命令可用的报告选项列表
+（截至撰写时）。
+.br
+REPORT ZONES 的默认值是 0，
+表示报告全部区域的列表。
+其他一些值：1 为列出区域状态为
+empty（空）的区域；
+2 为列出区域状态为
+implicitly opened（隐式打开）的区域；
+3 为列出区域状态为
+explicitly opened（显式打开）的区域；
+4 为列出区域状态为 closed（已关闭）的区域；
+5 为列出区域状态为 full（已满）的区域；
+6 为列出区域状态为
+read only（只读）的区域；
+7 为列出区域状态为 offline（离线）的区域。
+其他值还有：0x10 为列出 'RWP recommended'
+为 true 的区域；0x11 为列出
+non\-sequential write resource active
+为 true 的区域；0x3e 为列出
+GAP 区域以外的区域；0x3f 为列出
+区域状态为 'not write pointer'
+（非写指针）的区域。
+.TP
+\fB\-s\fR, \fB\-\-start\fR=\fILBA\fR
+其中 \fILBA\fR 位于要报告的第一个区域
+的起始处或其内部。默认值是 0。
+若 \fILBA\fR 不是区域起始 LBA，
+则使用其前面的区域起始 LBA 进行报告。
+假定为十进制，除非以 '0x' 为前缀
+或以 'h' 结尾，那表示十六进制。
+.br
+REPORT ZONES 命令所用的
+zone start LBA 字段，在两个较新的
+ZBC\-2 命令中改成了
+zone domain/realm locator 字段。
+对本工具而言，\fI\-\-locator=LBA\fR
+和 \fI\-\-start=LBA\fR 可以互换。
+.TP
+\fB\-S\fR, \fB\-\-statistics\fR
+审查全部或有限数目的报告区域，
+收集统计信息并打印（到 stdout）。
+审查的区域数可由
+\fI\-\-num=NUM\fR、\fI\-\-report=OPT\fR
+和 \fI\-\-start=LBA\fR 选项的
+任意组合来限制。长选项名可缩写为
+\fI\-\-stats\fR。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串然后退出。
+.TP
+\fB\-w\fR, \fB\-\-wp\fR
+只打印写指针（十六进制）。
+在没有错误的情况下，每行打印一个
+十六进制 LBA，每个区域一行。
+可与 \fI\-\-num=NUM\fR 和
+\fI\-\-start=LBA\fR 选项配合使用，
+效果不错。
+.SH "退出状态"
+sg_rep_zones 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 撰写。
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com> 报告缺陷。
+.SH "版权"
+Copyright \(co 2014\-2023 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_reset_wp,sg_zone,sg3_utils_json(sg3_utils),
+.B zbd(libzbd), blkzone(util-linux)
