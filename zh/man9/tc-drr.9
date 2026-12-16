@@ -1,0 +1,92 @@
+.ll 140
+.TH TC "9" "January 2010" "iproute2" "系统管理命令"
+.SH "名称"
+drr \- 亏空轮询调度器
+.SH "概述"
+.B tc qdisc ... add drr
+.B [ quantum
+bytes
+.B ]
+.SH "描述"
+亏空轮询调度器（Deficit Round Robin）
+是一种有类别排队规则，
+是随机公平排队（Stochastic Fairness Queuing）
+更灵活的替代品。
+.PP
+与 SFQ 不同，它没有内建队列 \-\-
+你需要添加类别，
+然后设置过滤器对数据包作相应分类。
+这例如可用于为特定流量
+使用不同设置的 RED 排队规则。
+没有默认类别 \-\- 若数据包无法分类，
+则被丢弃。
+.SH "算法"
+每个类别被分配一个亏空计数器，
+初始化为
+.BR quantum 。
+.PP
+DRR 维护一个（内部）''活跃''类别列表，
+其中各类别的排队规则非空。
+此列表用于出队。
+若数据包大小小于或等于亏空计数器，
+则从列表头部的类别取出一个数据包。
+若计数器太小，则将其增加
+.B quantum
+并转到活跃列表中的下一个类别。
+.SH "参数"
+.TP
+quantum
+在调度器转到下一个类别之前，
+一个流允许出队的字节数。
+默认为接口的 MTU。最小值为 1。
+.SH "示例与用法"
+挂接到设备 eth0，以接口 MTU 作为其 quantum：
+.P
+# tc qdisc add dev eth0 handle 1 root drr
+.P
+添加两个类别：
+.P
+# tc class add dev eth0 parent 1: classid 1:1 drr
+.br
+# tc class add dev eth0 parent 1: classid 1:2 drr
+.P
+你还需添加至少一个过滤器来分类数据包。
+.P
+# tc filter add dev eth0 protocol .. classid 1:1
+.P
+与 SFQ 一样，DRR 只有在拥有队列时才有用 \-\-
+它是纯调度器，不延迟数据包。
+将 tbf 之类非工作守恒的排队规则挂接到它上面
+没有意义 \-\- 活跃列表中的其他排队规则
+也会变为不活跃，直到出队操作成功。
+将 DRR 嵌入 HTB 或 HFSC 之类另一排队规则内，
+以确保它拥有队列。
+.P
+你可以用 flow 过滤器将数据包
+分配到所挂接的类别，从而模拟 SFQ 行为：
+.PP
+.B tc qdisc add dev .. drr
+.PP
+.B for i in .. 1024;do
+.br
+.B "\ttc class add dev .. classid $handle:$(print %x $i)"
+.br
+.B "\ttc qdisc add dev .. fifo limit 16"
+.br
+.B done
+.PP
+.B tc filter add .. protocol ip .. $handle flow hash keys src,dst,proto,proto-src,proto-dst divisor 1024 perturb 10
+.SH "来源"
+.TP
+o
+M. Shreedhar and George Varghese "Efficient Fair
+Queuing using Deficit Round Robin", Proc. SIGCOMM 95.
+.SH "注释"
+此实现不在溢出时从最长队列丢弃数据包，
+因为限额由各个子排队规则处理。
+.SH "相关命令"
+.BR tc (8),
+.BR tc-htb (8),
+.BR tc-sfq (8)
+.SH "作者"
+sched_drr 由 Patrick McHardy 编写。
