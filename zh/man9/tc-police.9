@@ -1,0 +1,191 @@
+.ll 140
+.TH "Policing action in tc" "9" "20 Jan 2015" "iproute2" "系统管理命令"
+
+.SH "名称"
+police \- 限速动作
+.SH "概述"
+.in +8
+.ti -8
+.BR tc " ... " "action police ["
+.BI rate " RATE " burst
+.IR BYTES [\fB/ BYTES "] ] ["
+.BI pkts_rate " RATE " pkts_burst
+.IR PACKETS "] ["
+.B mtu
+.IR BYTES [\fB/ BYTES "] ] ["
+.BI peakrate " RATE"
+] [
+.BI overhead " BYTES"
+] [
+.BI linklayer " TYPE"
+] [
+.IR CONTROL " ]"
+
+.ti -8
+.BR tc " ... " filter " ... [ " estimator
+.IR "SAMPLE AVERAGE " ]
+.BR "action police avrate"
+.IR RATE " [ " CONTROL " ]"
+
+.ti -8
+.IR CONTROL " :="
+.BI conform-exceed " EXCEEDACT\fR[\fB/\fINOTEXCEEDACT"
+
+.ti -8
+.IR EXCEEDACT/NOTEXCEEDACT " := { "
+.BR pipe " | " ok " | " reclassify " | " drop " | " continue " | " goto " " chain " " CHAIN_INDEX " }"
+.SH "描述"
+.B police
+动作可以限制其所挂接过滤器所匹配流量的
+字节速率或数据包速率。
+.P
+测量字节速率有两种不同的算法：
+第一种使用内部双令牌桶，
+用
+.BR rate "、" burst "、" mtu "、" peakrate "、" overhead " 和 " linklayer
+参数配置。
+第二种使用内核内的采样机制，
+可用
+.B estimator
+过滤器参数微调。
+.P
+测量数据包速率有一种算法，
+与前面所述字节速率的第一种算法类似，
+用
+.BR pkt_rate " 和 " pkt_burst
+参数配置。
+.P
+.BR rate " 和 " pkt_rate
+参数至少必须配置一个。
+.SH "选项"
+.TP
+.BI rate " RATE"
+通过此动作的数据包的最大字节速率。
+超过此速率的数据包将按
+.B conform-exceed
+选项的定义处理。
+.TP
+.BI burst " BYTES\fR[\fB/\fIBYTES\fR]"
+设置允许的最大突发量（字节），
+其后可跟斜杠（\&'/'）符号和信元大小，
+信元大小必须是 2 的幂。
+.TP
+.BI pkt_rate " RATE"
+通过此动作的数据包的最大数据包速率。
+超过此速率的数据包将按
+.B conform-exceed
+选项的定义处理。
+.TP
+.BI pkt_burst " PACKETS"
+设置允许的最大突发量（数据包数）。
+.TP
+.BI mtu " BYTES\fR[\fB/\fIBYTES\fR]"
+这是限速器处理的最大数据包大小
+（更大的数据包将按超过配置速率处理）。
+正确设置此值可提高调度器的精度。
+取值格式与上面的
+.B burst
+相同。默认为无限制。
+.TP
+.BI peakrate " RATE"
+设置最大令牌桶耗竭速率，
+超过
+.BR rate 。
+.TP
+.BI avrate " RATE"
+使用内核内的带宽速率估计器，
+并将给定的
+.I RATE
+与之比较。
+.TP
+.BI overhead " BYTES"
+计算
+.BR rate " 和 " peakrate
+时计入封装输出设备的协议开销。
+.TP
+.BI linklayer " TYPE"
+指定链路层类型。
+.I TYPE
+可为
+.B ethernet
+（默认）、
+.BR atm " 或 " adsl
+（后两者为同义词）。
+它用于将预先计算的速率表
+与 ATM 信元大小对齐；
+对于
+.B ethernet
+则不做任何处理。
+.TP
+.BI estimator " SAMPLE AVERAGE"
+微调内核内的数据包速率估计器。
+.IR SAMPLE " 和 " AVERAGE
+是时间值，
+控制采样的频率
+以及计算平均值所跨的时间段。
+.TP
+.BI conform-exceed " EXCEEDACT\fR[\fB/\fINOTEXCEEDACT\fR]"
+定义如何处理超过或符合
+所配置带宽限制的数据包。
+可能的值为：
+.RS
+.IP continue
+不做任何处理，
+直接继续执行下一个动作。
+.IP drop
+立即丢弃数据包。
+.IP shot
+这是
+.BR drop
+的同义词。
+.IP ok
+接受数据包。
+这是符合限制的数据包的默认处理。
+.IP pass
+这是
+.BR ok
+的同义词。
+.IP reclassify
+将数据包视为与此动作所挂接的过滤器
+不匹配，
+并继续处理下一个过滤器（如有）。
+这是超过限制的数据包的默认处理。
+.IP pipe
+将数据包传给下一个动作。
+.RE
+.SH "示例"
+police 动作的典型应用是
+通过丢弃超限数据包来强制限制入站流量速率。
+虽然在发送方一侧做更好，
+但尤其在无法控制对端的场景下
+（例如拨号服务提供商），
+这往往是高负载下保持低延迟
+所能做的最佳办法。
+以下示例使用
+.B ingress
+排队规则和
+.B u32
+过滤器，
+将入站带宽限速为 1mbit/s：
+
+.RS
+.EX
+# tc qdisc add dev eth0 handle ffff: ingress
+# tc filter add dev eth0 parent ffff: u32 \\
+	match u32 0 0 \\
+	police rate 1mbit burst 100k
+.EE
+.RE
+
+由于动作不能独立存在，
+始终需要一个过滤器
+作为排队规则与动作之间的纽带。
+上面的示例为此使用了
+.B u32 ，
+其配置实际上匹配任何数据包
+（从而将其传给
+.B police
+动作）。
+
+.SH "相关命令"
+.BR tc (8)
