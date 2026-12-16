@@ -1,0 +1,145 @@
+.ll 140
+.TH PIE "9" "16 January 2014" "iproute2" "系统管理命令"
+.SH "名称"
+PIE \- 比例积分控制器增强（PIE）主动队列
+管理算法
+.SH "概述"
+.B tc qdisc ... pie
+[
+.B limit
+PACKETS ] [
+.B target
+TIME ] [
+.B tupdate
+TIME ] [
+.B alpha
+int ] [
+.B beta
+int ] [
+.B ecn
+|
+.B noecn
+] [
+.B bytemode
+|
+.B nobytemode
+] [
+.B dq_rate_estimator
+|
+.B no_dq_rate_estimator
+]
+.SH "描述"
+.ad l
+比例积分控制器增强（PIE）是一种基于控制
+理论的主动队列管理方案。它以比例积分
+控制器为基础，但目标是控制延迟。主要
+设计目标是
+ o 低延迟控制
+ o 高链路利用率
+ o 实现简单
+ o 保证稳定性并快速响应
+.SH "算法"
+PIE 旨在有效地控制延迟。首先，根据当前
+队列估计平均出队速率。该速率用于计算
+当前延迟。然后，周期性地用延迟计算
+丢弃概率。最后，数据包到达时，按此
+概率将其丢弃（或标记）。
+.PP
+PIE 根据延迟的变化趋势，即延迟是在上升
+还是下降，来调整概率。延迟会迅速收敛
+到指定的目标值。
+.PP
+alpha 和 beta 是静态选定的参数，用于控制
+丢弃概率的增长，由控制理论方法确定。
+alpha 决定当前延迟与目标延迟之间的偏差
+如何改变概率。beta 则根据延迟趋势施加
+额外的调整。
+.PP
+在 ecn 模式下，丢弃概率用于标记数据包。
+但与 RED 一样，超过 10% 时，数据包会
+按此概率被丢弃。bytemode 用于按与数据包
+大小成比例的方式丢弃数据包。
+.PP
+更多细节见下文引用的论文。
+.SH "参数"
+.SS limit
+.ad l
+队列大小上限，以数据包数计。达到此上限
+时，到达的数据包将被丢弃。默认值为
+1000 个数据包。
+.SS target
+是预期的队列延迟。默认目标延迟为 15ms。
+.SS tupdate
+是计算系统丢弃概率的频率。默认值为 15ms。
+.SS alpha
+.SS beta
+alpha 和 beta 是用于控制丢弃概率的参数。
+它们应在 0 到 32 的范围内。
+.SS ecn | noecn
+用于标记数据包而非丢弃。
+.B ecn
+开启 ecn 模式，
+.B noecn
+关闭 ecn 模式。默认情况下，
+.B ecn
+是关闭的。
+.SS bytemode | nobytemode
+用于按与数据包大小成比例的方式缩放
+丢弃概率。
+.B bytemode
+开启 bytemode，
+.B nobytemode
+关闭 bytemode。默认情况下，
+.B bytemode
+是关闭的。
+.SS dq_rate_estimator | no_dq_rate_estimator
+用于利用 Little 定律计算延迟。
+.B dq_rate_estimator
+开启 dq_rate_estimator，
+.B no_dq_rate_estimator
+关闭 no_dq_rate_estimator。默认情况下，
+.B dq_rate_estimator
+是关闭的。
+.SH "示例"
+ # tc qdisc add dev eth0 root pie
+ # tc -s qdisc show
+   qdisc pie 8036: dev eth0 root refcnt 2 limit 1000p target 15.0ms tupdate 16.0ms alpha 2 beta 20
+    Sent 31216108 bytes 20800 pkt (dropped 80, overlimits 0 requeues 0)
+    backlog 16654b 11p requeues 0
+     prob 0.006161 delay 15666us
+     pkts_in 20811 overlimit 0 dropped 80 maxq 50 ecn_mark 0
+.PP
+ # tc qdisc add dev eth0 root pie dq_rate_estimator
+ # tc -s qdisc show
+   qdisc pie 8036: dev eth0 root refcnt 2 limit 1000p target 15.0ms tupdate 16.0ms alpha 2 beta 20
+    Sent 63947420 bytes 42414 pkt (dropped 41, overlimits 0 requeues 0)
+    backlog 271006b 179p requeues 0
+     prob 0.000092 delay 22200us avg_dq_rate 12145996
+     pkts_in 41 overlimit 343 dropped 0 maxq 50 ecn_mark 0
+.PP
+ # tc qdisc add dev eth0 root pie limit 100 target 20ms tupdate 30ms ecn
+ # tc -s qdisc show
+   qdisc pie 8036: dev eth0 root refcnt 2 limit 100p target 20.0ms tupdate 32.0ms alpha 2 beta 20 ecn
+    Sent 6591724 bytes 4442 pkt (dropped 27, overlimits 0 requeues 0)
+    backlog 18168b 12p requeues 0
+     prob 0.008845 delay 11348us
+     pkts_in 4454 overlimit 0 dropped 27 maxq 65 ecn_mark 0
+.PP
+ # tc qdisc add dev eth0 root pie limit 100 target 50ms tupdate 30ms bytemode
+ # tc -s qdisc show
+   qdisc pie 8036: dev eth0 root refcnt 2 limit 100p target 50.0ms tupdate 32.0ms alpha 2 beta 20 bytemode
+    Sent 1616274 bytes 1137 pkt (dropped 0, overlimits 0 requeues 0)
+    backlog 13626b 9p requeues 0
+     prob 0.000000 delay 0us
+     pkts_in 1146 overlimit 0 dropped 0 maxq 23 ecn_mark 0
+.SH "相关命令"
+.BR tc (8),
+.BR tc-codel (8)
+.BR tc-red (8)
+.SH "来源"
+ o RFC 8033: https://tools.ietf.org/html/rfc8033
+.SH "作者"
+PIE 由 Vijay Subramanian 和 Mythili Prabhu
+实现，他们也是本手册页的作者。请将缺陷
+和更正报告至 Linux 网络开发邮件列表
+<netdev@vger.kernel.org>。
