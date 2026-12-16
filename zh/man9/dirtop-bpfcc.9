@@ -1,0 +1,130 @@
+.ll 140
+.TH dirtop 9 "2020-03-16" "USER COMMANDS" "用户命令"
+.SH "名称"
+dirtop \- 按目录统计文件读取与写入\&.
+目录版的 top\&.
+.SH "概述"
+.B dirtop \-d directory1,directory2,... [\-h] [\-C] [\-r MAXROWS] [\-s {reads,writes,rbytes,wbytes}] [\-p PID] [interval] [count]
+.SH "描述"
+这就是目录版的 top\&.
+
+它跟踪文件的读取与写入，
+并每隔 interval（默认 1 秒）打印一份按目录的汇总\&.
+默认按读取吞吐量（千字节）从高到低排序\&.
+排序方式可通过 -s 选项更改\&.
+
+为提高效率，
+它使用内核内的 eBPF map，
+按进程缓存汇总信息\&.
+
+该脚本通过内核动态跟踪来跟踪 __vfs_read() 和 __vfs_write() 函数，
+从而对显式的 read 与 write 调用插桩\&.
+若文件通过其他方式读取或写入（例如通过 mmap()），
+则这些访问无法用本工具看到\&.
+此外，
+若这些 vfs 函数发生代码变动，
+本工具也需要相应更新\&.
+
+在分析应用程序性能时，
+本工具可用于刻画文件系统的负载特征\&.
+
+请注意，
+跟踪 VFS 层的读写可能非常频繁，
+在 I/O 速率很高时，
+本工具可能开始带来可测量的开销\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-d
+定义要观察的目录列表，以逗号分隔\&.
+允许使用通配符，只要它位于单对括号之间\&.
+.TP
+\-C
+不清屏\&.
+.TP
+\-r MAXROWS
+最多打印的行数\&.
+默认为 20\&.
+.TP
+\-s {reads,writes,rbytes,wbytes}
+排序所用的列\&.
+默认为 rbytes（读取吞吐量）\&.
+.TP
+\-p PID
+仅跟踪该 PID\&.
+.TP
+interval
+两次更新之间的间隔，以秒计\&.
+.TP
+count
+汇总的次数\&.
+.SH "示例"
+.TP
+按目录汇总块设备 I/O，屏幕每 1 秒刷新一次：
+#
+.B dirtop -d \&'/hdfs/uuid/*/yarn\&'
+.TP
+不清屏，且只显示前 8 行：
+#
+.B dirtop -d \&'/hdfs/uuid/*/yarn\&' -Cr 8
+.TP
+每 5 秒汇总一次，只汇总 10 次：
+#
+.B dirtop  -d \&'/hdfs/uuid/*/yarn\&' 5 10
+.TP
+报告在多个 yarn 与 data 目录中产生的读／写 I/O：
+#
+.B dirtop -d \&'/hdfs/uuid/*/yarn,/hdfs/uuid/*/data\&'
+.SH "字段"
+.TP
+loadavg:
+/proc/loadavg 的内容\&.
+.TP
+READS
+\fBinterval\fR 期间的读取次数\&.
+.TP
+WRITES
+\fBinterval\fR 期间的写入次数\&.
+.TP
+R_Kb
+\fBinterval\fR 期间读取的总千字节数\&.
+.TP
+W_Kb
+\fBinterval\fR 期间写入的总千字节数\&.
+.TP
+PATH
+统计这些 I/O 时所处的路径\&.
+.SH "开销"
+开销取决于应用程序读写的频率，
+可能相当可观，
+最坏情况下会使应用程序减速超过 50%\&.
+对于真实世界的负载，
+开销要小得多 —— 使用前请先测试\&.
+开销之所以这么高，
+是因为 VFS 的读写可能非常频繁，
+而且尽管 eBPF 每次事件的开销非常小，
+但若把这个小开销乘以每秒一百万次事件，
+就会糟糕上一百万倍\&.
+千真万确\&.
+你可以用同样来自 bcc 的 vfsstat(8) 工具
+来估算读写的次数\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Erwan Velu
+.SH "灵感来源"
+Brendan Gregg 的 filetop(8)
+.SH "相关命令"
+vfsstat(8), vfscount(8), fileslower(8)
