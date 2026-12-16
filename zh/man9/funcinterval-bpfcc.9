@@ -1,0 +1,127 @@
+.ll 140
+.TH funcinterval 9 "2020-05-27" "USER COMMANDS" "用户命令"
+.SH "名称"
+funcinterval \- 统计同一函数、追踪点的调用间隔直方图\&.
+.SH "概述"
+.B funcinterval [\-h] [\-p PID] [\-i INTERVAL] [\-d DURATION] [\-T] [\-u] [\-m] [\-v] pattern
+.SH "描述"
+该工具以直方图的形式统计同一函数的调用间隔\&.
+
+eBPF/bcc 非常适合用于平台性能调优\&.
+通过 funclatency，我们可以剖析特定的函数，
+从而了解该函数带来的延迟开销\&.
+但有时性能下降的原因并不是函数的延迟，
+而是函数调用之间的间隔\&.
+funcinterval 正是为此目的而诞生\&.
+
+为提高效率，该工具使用内核内的 eBPF map
+来存储时间戳和直方图\&.
+
+警告：这会对（可能数量众多的）函数使用动态跟踪，
+这一做法在某些内核版本上曾出现问题
+（有内核 panic 或冻结的风险）\&.
+使用前请先测试，并清楚自己在做什么\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+pattern
+函数名\&.
+\-h
+打印使用说明\&.
+.TP
+\-p PID
+只跟踪该进程 ID\&.
+.TP
+\-i INTERVAL
+每 INTERVAL 秒打印一次输出\&.
+.TP
+\-d DURATION
+跟踪的总时长，以秒计\&.
+.TP
+\-T
+在输出中包含时间戳\&.
+.TP
+\-u
+以微秒为单位输出直方图\&.
+.TP
+\-m
+以毫秒为单位输出直方图\&.
+.TP
+\-v
+打印 BPF 程序（用于调试）\&.
+.SH "示例"
+.TP
+以直方图的形式统计 do_sys_open() 内核函数的调用间隔：
+#
+.B funcinterval do_sys_open
+.TP
+以微秒为单位统计 xhci_ring_ep_doorbell() 的调用间隔：
+#
+.B funcinterval -u xhci_ring_ep_doorbell
+.TP
+以毫秒为单位统计 do_nanosleep() 的调用间隔
+#
+.B funcinterval -m do_nanosleep
+.TP
+每隔 5 秒输出一次，并带上时间戳：
+#
+.B funcinterval -mTi 5 vfs_read
+.TP
+只统计进程 181：
+#
+.B funcinterval -p 181 vfs_read
+.TP
+统计 mm_vmscan_direct_reclaim_begin 追踪点的调用间隔：
+#
+.B funcinterval t:vmscan:mm_vmscan_direct_reclaim_begin
+.TP
+每隔 3 秒统计 top 使用的 c:malloc 的调用间隔：
+#
+.B funcinterval -p `pidof -s top` -i 3 c:malloc
+.TP
+统计 /usr/local/bin/python 的 main 函数：
+#
+.B funcinterval /usr/local/bin/python:main
+.SH "字段"
+.TP
+necs
+纳秒区间\&.
+.TP
+usecs
+微秒区间\&.
+.TP
+msecs
+毫秒区间\&.
+.TP
+count
+落入该区间的调用次数\&.
+.TP
+distribution
+用于可视化分布情况的 ASCII 条形图（count 列）\&.
+.SH "开销"
+该工具跟踪内核函数，并在内核中维护时间戳和直方图，
+这些数据会被异步复制到用户空间\&.
+尽管这种方法非常高效，但内核函数的调用速率
+也可能非常高（>1M/秒），
+此时的开销预计是可以测量到的\&.
+使用前请先在测试环境中测量并了解开销\&.
+你也可以使用 funccount 在短时间内测量内核函数的速率，
+以便在使用前心中有数\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Edward Wu
+.SH "相关命令"
+funclatency(8)
+funccount(8)
