@@ -1,0 +1,87 @@
+.ll 140
+.TH PBFIFO "9" "10 January 2002" "iproute2" "系统管理命令"
+.SH "名称"
+pfifo \- 按包数限制的先进先出队列
+.P
+bfifo \- 按字节数限制的先进先出队列
+
+.SH "概述"
+.B tc qdisc ... add pfifo
+.B [ limit
+packets
+.B ]
+.P
+.B tc qdisc ... add bfifo
+.B [ limit
+bytes
+.B ]
+
+.SH "描述"
+pfifo 与 bfifo 队列规则是不加修饰的
+先进先出队列。它们是所能实现的最简单
+队列，因此没有任何额外开销。
+.B pfifo
+以包数为单位限制队列大小。
+.B bfifo
+则以字节数为单位。
+
+与所有非默认队列规则一样，
+它们维护统计信息。这可能是
+优先选用 pfifo 或 bfifo 而非
+默认队列规则的一个理由。
+
+.SH "算法"
+系统维护一个数据包列表，
+数据包入队时插入列表尾部。
+需要向网络发送数据包时，
+从列表头部取出。
+
+如果列表过长，
+不再允许新的数据包进入。
+这称为 \&'tail drop'。
+
+.SH "参数"
+.TP
+limit
+队列最大大小。对 bfifo 以字节指定，
+对 pfifo 以包数指定。对 pfifo，
+默认值是接口的 txqueuelen，
+即用
+.BR ip (8)
+指定的值。
+该参数的范围是 [0, UINT32_MAX]。
+
+对 bfifo，默认值是 txqueuelen
+乘以接口 MTU。
+该参数的范围是 [0, UINT32_MAX] 字节。
+
+注意：计算数据包长度时
+考虑了链路层头部。
+
+.SH "输出"
+.B tc -s qdisc ls
+的输出包含 limit（以包数或字节计），
+以及实际发送的字节数和包数。
+未发送而被丢弃的数据包只出现在
+大括号内，不计入 \&'Sent'。
+
+在此示例中，队列长度为 100 个包，
+共发送 45894 字节、681 个包。
+没有数据包被丢弃，
+且由于 pfifo 队列不减慢数据包，
+也没有 overlimits：
+.P
+.nf
+# tc -s qdisc ls dev eth0
+qdisc pfifo 8001: dev eth0 limit 100p
+ Sent 45894 bytes 681 pkts (dropped 0, overlimits 0)
+.fi
+
+如果出现积压，也会一并显示。
+.SH "相关命令"
+.BR tc (8)
+
+.SH "作者"
+Alexey N. Kuznetsov, <kuznet@ms2.inr.ac.ru>
+
+本 man 页由 bert hubert <ahu@ds9a.nl> 维护
