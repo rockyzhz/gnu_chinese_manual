@@ -1,0 +1,120 @@
+.ll 140
+.TH FQ "9" "10 Sept 2015" "iproute2" "系统管理命令"
+.SH "名称"
+FQ \- 公平队列流量监管
+.SH "概述"
+.B tc qdisc ... fq
+[
+.B limit
+PACKETS ] [
+.B flow_limit
+PACKETS ] [
+.B quantum
+BYTES ] [
+.B initial_quantum
+BYTES ] [
+.B maxrate
+RATE ] [
+.B buckets
+NUMBER ] [
+.B orphan_mask
+NUMBER ] [
+.B pacing
+|
+.B nopacing
+] [
+.B ce_threshold
+TIME ]
+
+.SH "描述"
+.ad l
+FQ（Fair Queue，公平队列）是一种无类别数据包调度器，
+主要用于本地生成的流量。
+它旨在实现逐流整速（pacing）。
+FQ 会做流分离，并能遵守 TCP 协议栈设置的整速要求。
+属于同一个套接字的数据包都被视为一条「流」。
+对于非本地数据包（路由器负载），则退而使用数据包哈希。
+
+.ad l
+应用程序可通过
+.B SO_MAX_PACING_RATE
+setsockopt 调用指定最大整速速率。
+该数据包调度器会在数据包之间加入延迟，
+以遵守每个套接字上设置的速率限制。
+注意，自 linux-4.20 之后，Linux 采用了 EDT
+（Earliest Departure Time，最早出发时间），
+TCP 会直接为每个 skb 设置适当的出发时间。
+
+出队以轮询（round-robin）方式进行。
+有一个专门的 FIFO 队列留给高优先级数据包（
+.B TC_PRIO_CONTROL
+优先级），这类数据包总是优先出队。
+
+FQ 是非工作守恒的。
+
+TCP 整速对存在空闲时间的流很有好处，
+因为拥塞窗口允许 TCP 协议栈排队大量数据包。
+这样就避免了「空闲后慢启动」的选择，
+那种做法会严重影响大 BDP 流，
+以及视频流这类分块交付数据的应用。
+
+.SH "参数"
+.SS limit
+实际队列大小的硬性上限。达到该上限时，
+新数据包会被丢弃。
+若调低该值，也会丢弃数据包以满足新上限。
+默认值为 10000 个数据包。
+.SS flow_limit
+每条流可排队数据包数的硬性上限。
+默认值为 100。
+.SS quantum
+每轮出队轮询的信用额度，
+即一条流一次允许出队的字节数。
+值越大，下一条流得到服务前的等待时间越长。
+默认值为 2 * 接口 MTU 字节。
+.SS initial_quantum
+初始发送速率信用额度，
+即新流最初允许出队的字节数。
+这是专门为了能无额外延迟地使用 IW10。
+默认值为 10 * 接口 MTU，
+即「标准」以太网下为 15140。
+.SS maxrate
+一条流的最大发送速率。默认无限制。
+仅当应用程序通过
+.B SO_MAX_PACING_RATE
+设置的值大于该值时，才会忽略其设置。
+.SS buckets
+用于流查找的哈希表大小。
+每个桶都配有一棵红黑树，
+以便高效地对冲突排序。
+默认值：1024。
+.SS orphan_mask
+对于不属于任何套接字的数据包，
+fq 可以掩蔽 skb->hash 的一部分，
+减少与该流量关联的桶数。
+这是一种防 DDOS 机制，
+默认值为 1023（即这类数据包最多分配 1024 条流）。
+.SS [no]pacing
+启用或禁用流整速。默认启用。
+.SS ce_threshold
+设置一个阈值，超过该阈值时所有数据包都会被标记
+ECN Congestion Experienced（经历拥塞）。
+这对 DCTCP 风格的拥塞控制算法很有用，
+这类算法要求在极浅的排队阈值处就做标记。
+
+.SH "示例"
+#tc qdisc add dev eth0 root fq ce_threshold 4ms
+.br
+#tc -s -d qdisc show dev eth0
+.br
+qdisc fq 8001: dev eth0 root refcnt 2 limit 10000p flow_limit 100p buckets 1024 orphan_mask 1023 quantum 3028b initial_quantum 15140b low_rate_threshold 550Kbit refill_delay 40.0ms ce_threshold 4.0ms
+ Sent 72149092 bytes 48062 pkt (dropped 2176, overlimits 0 requeues 0)
+ backlog 1937920b 1280p requeues 0
+  flows 34 (inactive 17 throttled 0)
+  gc 0 highprio 0 throttled 0 ce_mark 47622 flows_plimit 2176
+.br
+.SH "相关命令"
+.BR tc (8),
+.BR socket (7)
+.SH "作者"
+FQ 由 Eric Dumazet 编写。
