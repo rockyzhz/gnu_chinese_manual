@@ -1,0 +1,336 @@
+.ll 140
+.TH SG_DECODE_SENSE "9" "May 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_decode_sense \- 解码 SCSI sense 数据及相关数据
+.SH "概述"
+.B sg_decode_sense
+[\fI\-\-binary=BFN\fR] [\fI\-\-cdb\fR] [\fI\-\-err=ES\fR] [\fI\-\-file=HFN\fR]
+[\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-inhex=HFN\fR]
+[\fI\-\-ignore\-first\fR] [\fI\-\-json[=JO]\fR] [\fI\-\-js\-file=JFN\fR]
+[\fI\-\-nodecode\fR] [\fI\-\-nospace\fR] [\fI\-\-status=SS\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] [\fI\-\-write=WFN\fR] [H1 H2 H3 ...]
+.SH "描述"
+本工具接收二进制形式或 ASCII
+十六进制字节序列形式的
+SCSI sense 数据，并将其解码。
+解码的主要依据是 SPC\-5
+ANSI INCITS 502\-2020，
+以及最新的 SPC\-6 第 6 版草案，
+可在 https://www.t10.org
+和互联网上的其他位置找到。
+.PP
+SCSI sense 数据常出现在
+内核日志文件中，是出了问题
+的结果，也可能是一条
+提示性警告。它通常以
+十六进制字节序列的形式显示，
+以 70、71、72、73、f0 或 f1
+开头。sense 数据最长可达
+252 字节，但通常要短得多，
+常见的是 18 字节，
+通常与较旧的「固定」格式
+sense 数据相关联。
+.PP
+sense 数据可以在命令行上给出，
+也可以放在文件中。如果在
+命令行上给出，sense 数据应为
+以空格分隔的十六进制字节序列。
+或者，也可以给出一个文件，
+其内容为二进制或 ASCII
+十六进制字节。后一种形式可以
+包含多行，每行有零个、一个
+或多个以空格（逗号或制表符）
+分隔的 ASCII 十六进制字节。
+可以出现井号，井号及其后
+该行的其余部分会被忽略，
+这便于写注释。
+.PP
+如果给出了 \fI\-\-cdb\fR 选项，
+那么给定的十六进制参数
+不再被视为 sense 数据，
+而是被视为 SCSI 命令描述块
+（CDB）。此时会打印出命令名。
+该名称基于给定的第一个
+十六进制字节（称为操作码），
+并可选地基于另一个称为
+「服务动作」的字段。
+.PP
+另一种可选动作是给出
+\fI\-\-err=ES\fR 时。\fIES\fR
+被视为本软件包中某个工具
+产生的、介于 0 和 255 之间的
+「退出状态」值。此时会打印
+一段描述性字符串。除
+\fI\-\-verbose\fR 外，
+其他选项都会被忽略。
+.PP
+当给出 \fI\-\-nodecode\fR 选项时，
+本工具可用于把二进制文件
+转换为十六进制，或反之。
+所转换的数据不必与
+SCSI sense 数据或 CDB 有关。
+.SH "选项"
+长选项的参数对短选项
+同样是必需的。
+.TP
+\fB\-b\fR, \fB\-\-binary\fR=\fIBFN\fR
+从名为 \fIBFN\fR 的文件中
+以二进制形式读取数据。
+本选项不能与 \fI\-\-file=HFN\fR
+或 \fI\-\-inhex=HFN\fR 一同给出，
+因为它们相互矛盾。除非给出了
+\fI\-\-nodecode\fR，否则数据
+被视为 sense 数据。
+.TP
+\fB\-c\fR, \fB\-\-cdb\fR
+把给定的十六进制参数串
+视为 SCSI CDB 中的字节，
+并解码命令名。
+.TP
+\fB\-e\fR, \fB\-\-err\fR=\fIES\fR
+\fIES\fR 应为介于 0 和 255 之间的
+「退出状态」值，工具运行结束
+后可从 shell（即工具的执行
+环境）中取得。默认情况下，
+一条指示性的错误消息会打印
+到 stdout；如果 \fI\-\-verbose\fR
+选项给出一次（或奇数次），
+则消息改打印到 stderr。
+如果 \fI\-\-verbose\fR 给出
+两次或更多次，则输出
+更长形式的消息。在所有情况下，
+消息长度都小于 128 个字符，
+并带一个结尾换行符。
+所有其他命令行选项和参数
+都会被忽略。
+.TP
+\fB\-f\fR, \fB\-\-file\fR=\fIHFN\fR
+从名为 \fIHFN\fR 的文件中
+以 ASCII 十六进制形式读取
+sense 数据。sense 数据应以
+字节序列的形式出现，
+字节之间以空格、逗号、制表符、
+连字符或换行符分隔。
+从井号（含）到该行末尾的
+一切内容都会被忽略。
+如果设置了 \fI\-\-nospace\fR，
+则 \fIHFN\fR 中的 ASCII
+十六进制数字之间不需要
+分隔符，字节由成对的
+ASCII 十六进制数字解码。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法消息，然后退出。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+本选项与 \fI\-\-write=WFN\fR
+配合使用一次时，可把写入
+\fIWFN\fR 的输出改为
+适合 C 语言编译器的
+ASCII 十六进制字节行。
+每行最多包含 16 个字节
+（例如一行以
+"0x3b,0x07,0x00,0xff" 开头）。
+.br
+在其他情况下（即未给出
+\fI\-\-write=WFN\fR，或本选项
+给出了多次），输出如
+sg3_utils(8) 手册页所述。
+.br
+\fI\-\-inhex=HFN\fR 与本选项
+使用三次的组合，可用于把
+十六进制字节（例如以连字符
+分隔的）转换为更规整的形式。
+用短选项形式调用本选项三次
+更为方便（例如 '\-HHH'）。
+.TP
+\fB\-i\fR, \fB\-\-inhex\fR=\fIHFN\fR
+作用与 \fI\-\-file=HFN\fR 相同。
+本选项是为兼容本软件包中
+其他带有 \fI\-\-inhex=\fR
+选项的工具而添加的。
+.TP
+\fB\-I\fR, \fB\-\-ignore\-first\fR
+许多输出十六进制字节的程序
+（例如 'hexdump \-C'）在每行
+第一列有一个递增计数
+（或索引）。本选项忽略每行的
+第一个十六进制值。如果给出了
+\fI\-\-binary=BFN\fR 或
+\fI\-\-nospace\fR，本选项
+不起作用。空行以及一行中
+"#" 及其后的任何字符都会被
+忽略。与 \fI\-\-file=HFN\fR
+和 \fI\-\-nodecode\fR 选项
+配合使用时很有用。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式，
+而非纯文本形式。注意，
+短形式和长形式的参数
+本身都是可选的，如果出现，
+则以 "=" 开头，且该 "="
+两侧不允许有空白。
+.br
+参见 sg3_utils_json 手册页，
+或用 '?' 作为 \fIJO\fR
+以获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，
+并发送到名为 \fIJFN\fR 的文件。
+如果该文件已存在，则将其
+截断。默认情况下，
+JSON 输出发送到 stdout。
+.br
+给出本选项时，\fI\-\-json[=JO]\fR
+选项被隐含，无需再给出。
+但仍可能需要 \fI\-\-json[=JO]\fR
+选项来把 \fIJO\fR 参数
+设置为非默认值。
+.TP
+\fB\-N\fR, \fB\-\-nodecode\fR
+不把给定数据解码为
+sense 或 cdb。当给定任意数据时
+很有用（例如在十六进制与
+二进制之间转换时）。
+.TP
+\fB\-n\fR, \fB\-\-nospace\fR
+预期 ASCII 十六进制为一串
+彼此之间没有空格的
+十六进制数字。字节通过
+每次取两个十六进制数字
+来解码，因此预期数字个数
+为偶数。这串十六进制数字
+可以在命令行上（替代
+"H1 H2 H3"），也可以分布在
+给 \fI\-\-file=\fR 的 \fIHFN\fR
+的多行中。在命令行上，
+十六进制数字序列之间的空格
+（或其他空白字符）会被忽略；
+命令行十六进制字符串的
+最大长度为 1023 个字符。
+.TP
+\fB\-s\fR, \fB\-\-status\fR=\fISS\fR
+其中 \fISS\fR 是以十六进制
+给出的 SCSI 状态字节值。
+SCSI 状态字节与 sense 数据
+相关，但又有所区别。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（调试消息）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+输出版本字符串，然后退出。
+.TP
+\fB\-w\fR, \fB\-\-write\fR=\fIWFN\fR
+把 sense 数据写出到名为
+\fIWFN\fR 的文件。如有必要，
+会创建 \fIWFN\fR。如果
+\fIWFN\fR 已存在，则在把
+sense 数据写入之前先将其截断。
+如果同时给出了 \fI\-\-hex\fR
+选项，则把 ASCII 十六进制
+写入 \fIWFN\fR（见 \fI\-\-hex\fR
+选项的说明）；否则把二进制
+写入 \fIWFN\fR。本选项是一种
+便利功能，可能有助于把
+sense 数据（或其他任何东西）的
+ASCII 十六进制表示转换为
+等价的二进制形式，
+或可编译的 ASCII 十六进制形式。
+.SH "注释"
+与本软件包中的大多数工具不同，
+本工具不访问 SCSI 设备
+（逻辑单元）。本工具访问
+与本软件包相关联的一个库。
+除其他事项外，该库负责
+解码 SCSI sense 数据。
+.PP
+sg_raw 工具接收表示 SCSI CDB 的
+ASCII 十六进制序列。当给
+sg_raw 传入 '\-vvv' 选项时，
+它会尝试解码 CDB 名称。
+.PP
+使用选项组合：
+"\fI\-\-inhex=HFN \-\-nodecode \-\-write=WFN\fR"
+可用于把十六进制（由本工具和
+本软件包中的其他工具产生）
+转换为二进制，输出文件为
+\fIWFN\fR。
+.PP
+与许多其他工具不同，这里没有
+\fI\-\-raw\fR 选项。不过，
+二进制数据可以用
+\fI\-\-binary=BFN\fR 选项输入，
+而二进制数据可以用
+\fI\-\-write=WFN\fR 选项输出
+（在没有 \fI\-\-hex\fR 选项时）。
+.SH "示例"
+sense 数据常打印在内核日志中，
+有时在给出详细或调试标志时
+也会打印在命令行上。它至少
+有 8 字节长，经常是 18 字节，
+但也可能更长。一串 sense 数据
+可能如下所示：
+.PP
+f0 00 03 00 00 12 34 0a  00 00 00 00 11 00 00 00
+.br
+00 00
+.PP
+把它剪切粘贴到
+sg_decode_sense 命令之后：
+.PP
+  sg_decode_sense f0 00 03 00 00 12 34 0a 00 00 00 00 11 00 00 00 00 00
+.PP
+对于这份 sense 数据，
+输出应如下所示：
+.PP
+ Fixed format, current;  Sense key: Medium Error
+ Additional sense: Unrecovered read error
+  Info fld=0x1234 [4660]
+.PP
+对于介质错误，Info 字段是
+相关 SCSI 命令无法读取
+（校验或写入）的编号最小的块
+的逻辑块地址（LBA）。
+.PP
+把任意二进制数据转换为
+十六进制，以便其他
+sg3_utils 工具解析。
+此时使用 \fI\-\-nodecode\fR 选项：
+.PP
+  sg_decode_sense \-N \-i vpd_zbdc.hex \-w vpd_zbdc.bin
+.PP
+\&'\-HHH' 会把十六进制输出到
+控制台（stdout），其形式
+适合本软件包中的其他工具
+作为输入来解析。而
+sg_decode_sense 也可以用
+以下方式把任意十六进制
+转换为二进制：
+.PP
+  sg_decode_sense \-N \-b vpd_zbdc.raw \-HHH
+.PP
+注意，hexdump 和 od 之类的
+工具会在每行开头放置一个
+计数器（即从 0 开始的索引），
+这在解析十六进制时很麻烦。
+\&'\-HHH' 选项不会在每行
+输出那个行首计数器。
+.SH "退出状态"
+sg_decode_sense 成功时的
+退出状态为 0。其他情况
+见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+请将缺陷报告至
+<dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2010\-2022 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_requests,sg_raw(sg3_utils)
