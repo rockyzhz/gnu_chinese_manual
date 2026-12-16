@@ -1,0 +1,289 @@
+.ll 140
+.TH SG_MAP26 "9" "April 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_map26 \- 将 SCSI 通用（sg）设备
+映射到对应的设备名
+.SH "概述"
+.B sg_map26
+[\fI\-\-dev_dir=DIR\fR] [\fI\-\-given_is=\fR0|1] [\fI\-\-help\fR]
+[\fI\-\-result=\fR0|1|2|3] [\fI\-\-symlink\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+将与 SCSI 设备关联的特殊文件
+（块设备或字符设备）
+映射到对应的 SCSI 通用（sg）设备，
+或反之。
+也可以给定 sysfs 文件，
+例如 \&'/sys/block/sda'
+或 \&'/sys/block/sda/dev'\&'。
+.PP
+除了映射到 sg 设备或从 sg 设备映射，
+还可以请求与给定设备特殊文件
+相匹配的 sysfs 文件名
+（或反之）。
+这通过 \&'\-\-result=2'\&'
+和 \&'\-\-result=3'\&' 实现。
+此功能适用于 ATA 设备
+（例如 \&'dev/hdc'\&'），
+也适用于 SCSI 设备。
+.PP
+在本工具中，
+\&"映射（mapped）\&" 指找出
+SCSI 通用（sg）节点与
+更高层 SCSI 设备名之间的关系，
+或反之。
+例如 \&'/dev/sg0'\&' 可能
+\&"映射\&" 到 \&'/dev/sda'\&'。
+映射可能不存在，
+例如相关模块未加载时。
+另外，有些 SCSI 设备
+只能通过 sg 节点访问
+（例如 SAF\-TE 和某些 SES 设备）。
+.PP
+在本工具中，
+\&"匹配（matching）\&" 指
+通过同一驱动访问的
+同一设备的不同表示形式。
+例如，\&'/dev/hdc'\&' 和
+\&'/sys/block/hdc'\&'
+通常指同一设备，
+因此被视为匹配。
+一个相关的例子是，
+如果 \&'/dev/cdrom'\&' 是指向
+\&'/dev/hdc'\&' 的符号链接，
+则 \&'/dev/cdrom'\&' 和
+\&'/dev/hdc'\&' 也被视为匹配。
+.PP
+注意，本工具需要 root 权限
+才能访问 /dev 目录中的
+存储设备节点。
+在许多情况下可改用 lsscsi 工具，
+lsscsi 不需要 root 权限，
+因为它从 sysfs 伪文件系统
+\&"挖掘（data\-mines）\&"
+所需的信息。
+.PP
+有关 bsg 和 nvme 设备节点的说明，
+见下文 \&"BSG 与 NVME 设备\&" 一节。
+.SH "选项"
+长选项的参数
+对短选项同样是必需的。
+.TP
+\fB\-d\fR, \fB\-\-dev_dir\fR=\fIDIR\fR
+其中 \fIDIR\fR 是查找结果设备特殊文件
+（或指向该文件的符号链接）
+的目录。
+仅在 \&'\-\-result=0'\&'（默认值）
+或 \&'\-\-result=2'\&' 时有效。
+如果未给出此选项，
+且 \fIDEVICE\fR 是设备特殊文件，
+则假定使用 \fIDEVICE\fR 的目录部分。
+如果未给出此选项，
+且 \fIDEVICE\fR 是 sysfs 名称，
+则在必要时假定目录为 \&'/dev'\&'。
+.TP
+\fB\-g\fR, \fB\-\-given_is\fR=0 | 1
+指定 \fIDEVICE\fR 是设备特殊文件
+（参数为 0 时），
+还是 sysfs \&'dev'\&' 文件
+（参数为 1 时）。
+sysfs \&'dev'\&' 文件的父目录
+也接受（例如
+\&'/sys/block/sda/dev'\&' 或
+\&'/sys/block/sda'\&' 均可）。
+通常无需给出此选项，
+因为本工具会先检查特殊文件
+（或指向特殊文件的符号链接），
+如果不是，
+则假定给定的是 sysfs \&'dev'\&' 文件
+（或其父目录）。
+如果给出了此选项，
+且与 \fIDEVICE\fR 的种类不一致，
+则产生错误。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息，然后退出。
+.TP
+\fB\-r\fR, \fB\-\-result\fR=0 | 1 | 2 | 3
+指定本工具试图查找
+哪种文件（或哪些文件）。
+默认是 \&"映射\&" 的设备特殊文件，
+即参数为 0 时。
+参数为 1 时，
+本工具试图查找
+\&"映射\&" 的 sysfs 节点名。
+参数为 2 时，
+本工具试图查找
+\&"匹配\&" 的设备特殊文件。
+参数为 3 时，
+本工具试图查找
+\&"匹配\&" 的 sysfs 节点名。
+.TP
+\fB\-s\fR, \fB\-\-symlink\fR
+当正在查找设备特殊文件时
+（即 \&'\-\-result=0'\&'（默认值）
+或 \&'\-\-result=2'\&' 时），
+还在同一目录中查找
+指向该设备特殊文件的符号链接。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度
+（即调试输出）。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串，然后退出。
+.SH "BSG 与 NVME 设备"
+bsg 驱动（Block Scsi Generic，
+块 SCSI 通用驱动）
+提供另一种 Unix 字符设备，
+形式为：/dev/bsg/<h:c:t:l>。
+<h:c:t:l> 是一个四元组，
+其中 \&'h'\&' 是主机号，
+\&'c'\&' 是控制器号，
+\&'t'\&' 是目标标识符，
+\&'l'\&' 是 LUN（逻辑单元号）。
+除 bsg 设备名外，
+每个设备在 open() 之后，
+其工作方式与 sg 设备类似：
+即 SCSI 命令层面的通用接口。
+.PP
+如果给本工具一个 bsg 设备，
+它会先尝试将其映射到
+SCSI 块设备。
+这将是磁盘的
+/dev/sd<字母> 形式，
+或 BD/DVD 或 CD 光驱的
+/dev/sr<编号> 形式。
+如果未找到匹配，
+则检查形式为
+/dev/st<编号> 的 SCSI 磁带机。
+如果仍失败，
+则映射到对应的 sg 设备。
+如果给出了 \fI\-\-result=2\fR 选项，
+则跳过块设备和磁带设备的检查，
+直接映射到对应的 sg 设备。
+.PP
+注意，本工具不做
+到 bsg 设备的映射。
+使用 lsscsi 工具很容易
+确定这种映射，
+因为四元组 <h:c:t:l>
+显示在每行的开头（默认），
+且它唯一标识每个 SCSI 设备。
+每行还会显示主设备名，
+如果给出了 \-\-generic 选项，
+还会显示 sg 设备节点。
+.PP
+目前 NVMe 设备节点有多种形式，
+块设备形式为：
+/dev/nvme<c>n<n>[p<pn>]，
+其中 <c> 是控制器号
+（从 0 开始），
+<n> 是命名空间标识符
+（从 1 开始），
+<pn> 是分区号（从 1 开始）。
+NVMe 字符设备节点有两种形式：
+一种形式为 /dev/nvme<c>，
+另一种形式为 /dev/ng<c>n<n>，
+其中 \&"ng\&" 较新，
+在 /proc/devices 输出中
+称为 \&'nvme-generic'\&'。
+本工具能识别 NVMe 设备，
+但不对其做映射。
+它们的命名更一致，
+因此不太需要这样的工具。
+可以使用 udev 重新映射
+内核对 NVMe 的命名方案，
+从而消除其固有的命名一致性。
+.SH "注释"
+本工具为 Linux 2.6
+（及更高版本）内核系列设计。
+它使用特殊文件的主设备号
+和次设备号
+（以及该特殊文件是块设备
+还是字符设备），
+结合 sysfs 来进行映射或匹配。
+在没有其他信息的情况下，
+假定设备特殊文件位于
+\&'/dev'\&' 目录，
+而 sysfs 挂载在 \&'/sys'\&'。
+给定设备的对应主、次设备号，
+sysfs 中的设备名是可预测的。
+然而，由于 udev 规则，
+设备特殊文件的名称
+可以是用户想要的任何名称
+（例如 \&'/dev/sda'\&' 可以命名为
+\&'/dev/my_boot_disk'\&'）。
+在试图查找结果设备特殊文件时，
+本工具使用主、次设备号
+（以及所查找的是块设备
+还是字符设备）
+来搜索设备目录。
+.PP
+本工具一次只显示一种关系。
+要概览所有 SCSI 设备、
+其特殊文件名，
+以及可选的 \&"映射\&" sg 设备名，
+见 lsscsi 工具。
+.PP
+尽管 lsscsi 在功能上
+可以替代本工具，
+但据报告，
+在连接了大量磁盘的系统中，
+本工具运行更快。
+理论上，一个 Linux 系统
+最多可连接 16383 个 SCSI 磁盘。
+.SH "示例"
+假定 sg2 映射到 sdb，
+而 dvd、cdrom 和 hdc 全都匹配。
+.PP
+  # sg_map26 /dev/sg2
+  /dev/sdb
+.PP
+  # sg_map26 /dev/sdb
+  /dev/sg2
+.PP
+  # sg_map26 \-\-result=0 /dev/sdb
+  /dev/sg2
+.PP
+  # sg_map26 \-\-result=3 /dev/sdb
+  /sys/block/sda
+.PP
+  # sg_map26 \-\-result=1 /dev/sdb
+  /sys/class/scsi_generic/sg0
+.PP
+现在查看 \&'/dev/hdc'\&' 及其同类
+.PP
+  # sg_map26 /dev/hdc
+  <error: a hd device does not map to a sg device>
+.PP
+  # sg_map26 \-\-result=3 /dev/hdc
+  /sys/block/hdc
+.PP
+  # sg_map26 \-\-result=2 /dev/hdc
+  /dev/hdc
+.PP
+  # sg_map26 \-\-result=2 \-\-symlink /dev/hdc
+  /dev/cdrom
+  /dev/dvd
+  /dev/hdc
+.PP
+  # sg_map26 \-\-result=2 \-\-symlink /sys/block/hdc
+  /dev/cdrom
+  /dev/dvd
+  /dev/hdc
+.SH "退出状态"
+sg_map26 成功时退出状态为 0。
+否则见 sg3_utils(8) 手册页。
+.SH "作者"
+由 Douglas Gilbert 编写。
+.SH "报告缺陷"
+将缺陷报告至
+<dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2005\-2023 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B udev(7), lsscsi(lsscsi)
