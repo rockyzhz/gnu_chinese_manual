@@ -1,0 +1,939 @@
+.ll 140
+.TH SG_INQ "9" "April 2023" "sg3_utils\-1.48" "sg3_utils 工具"
+.SH "名称"
+sg_inq \- 发出 SCSI INQUIRY 命令
+和/或解码其响应
+.SH "概述"
+.B sg_inq
+[\fI\-\-ata\fR] [\fI\-\-block=0|1\fR] [\fI\-\-cmddt\fR]
+[\fI\-\-descriptors\fR] [\fI\-\-export\fR] [\fI\-\-extended\fR]
+[\fI\-\-force\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR] [\fI\-\-id\fR]
+[\fI\-\-inhex=FN\fR] [\fI\-\-json[=JO]\fR] [\fI\-\-js\-file=JFN\fR]
+[\fI\-\-len=LEN\fR] [\fI\-\-long\fR] [\fI\-\-maxlen=LEN\fR]
+[\fI\-\-only\fR] [\fI\-\-page=PG\fR]  [\fI\-\-quiet\fR] [\fI\-\-raw\fR]
+[\fI\-\fI\-sinq_inraw=RFN\fR] [\fI\-\-vendor\fR] [\fI\-\-verbose\fR]
+[\fI\-\-version\fR] [\fI\-\-vpd\fR] \fIDEVICE\fR
+.PP
+.B sg_inq
+[\fI\-36\fR] [\fI\-a\fR] [\fI\-A\fR] [\fI\-b\fR] [\fI\-\-B=0|1\fR]
+[\fI\-c\fR] [\fI\-cl\fR] [\fI\-d\fR] [\fI\-e\fR] [\fI\-f\fR] [\fI\-h\fR]
+[\fI\-H\fR] [\fI\-i\fR] [\fI\-I=FN\fR] [\fI\-j[=JO]\fR] [\fI\-l=LEN\fR]
+[\fI\-L\fR] [\fI\-m\fR] [\fI\-M\fR] [\fI\-o\fR] [\fI\-p=VPD_PG\fR]
+[\fI\-P\fR] [\fI\-q\fR] [\fI\-r\fR] [\fI\-s\fR] [\fI\-u\fR] [\fI\-v\fR]
+[\fI\-V\fR] [\fI\-x\fR] [\fI\-36\fR] [\fI\-?\fR] \fIDEVICE\fR
+.SH "描述"
+当给出 \fIDEVICE\fR 时，本工具向其
+发送 SCSI INQUIRY 命令，
+然后输出响应。所有 SCSI 设备
+都应能响应“标准” INQUIRY
+命令，至少给出 36 字节响应
+（SCSI 2 及更高版本）。
+当 EVPD 和 CmdDt（现已
+过时）两个位都清零时，
+INQUIRY 称为“标准”的。
+正式地（即按 SPC 标准）
+标准 INQUIRY 响应的名称是
+“standard INQUIRY data format”，
+但这里使用
+“standard INQUIRY response”，
+因为它更短、更贴切。
+.PP
+也可以给出 \fI\-\-inhex=FN\fR
+选项。此时 \fIFN\fR 视为文件名
+（'\-' 表示标准输入），
+其中包含表示 INQUIRY
+响应的 ASCII 十六进制。
+.PP
+本工具支持两种命令行语法。
+首选的一种在概述中先列出，
+在主要的“选项”一节中描述。
+后面题为“旧式命令行选项”
+的一节描述第二组选项。
+.PP
+一个重要的“非标准” INQUIRY
+页是设备标识
+Vital Product Data (VPD)
+页 [0x83]。自 SPC\-3 起，
+支持此页是强制性的。
+\fI\-\-id\fR 选项解码此页。
+新的 VPD 页信息不再
+加入本工具。sg_vpd(8)
+工具专门用于解码
+VPD 页，并为此与本工具
+共享代码。同名包中的
+sdparm(8) 工具也解码
+VPD 页，尽管其主要用途是
+访问和修改 SCSI 模式页。
+.PP
+在 Linux 中，如果 \fIDEVICE\fR
+存在但 SCSI INQUIRY 失败
+（例如因为不支持 SG_IO
+ioctl），则尝试 ATA
+IDENTIFY (PACKET) DEVICE。
+如果成功，则输出设备
+标识字符串。\fI\-\-raw\fR 和
+\fI\-\-hex\fR 选项可用于
+操纵输出。如果给出
+\fI\-\-ata\fR 选项，则不执行
+SCSI INQUIRY，并假定
+\fIDEVICE\fR 是 ATA（或 ATAPI）。
+更多信息见下文
+“ATA 设备”一节。
+.PP
+在某些操作系统中，可以把
+NVMe 设备（例如 SSD）作为
+\fIDEVICE\fR 给出。更多信息
+见下文“NVME 设备”一节。
+.PP
+解释 INQUIRY 所用的参考
+文档是 T10/BSR INCITS
+566 Revision 6，即
+2021 年 10 月 22 日的
+SPC\-6 草案。可以在
+https://www.t10.org 找到。
+标准 INQUIRY 响应输出中
+过时和保留的项目显示在
+方括号中。
+.SH "选项"
+长选项的参数对短选项
+也是必需的。选项按长选项
+名称的字母顺序排列。
+.TP
+\fB\-a\fR, \fB\-\-ata\fR
+假定给出的 \fIDEVICE\fR 是
+ATA 或 ATAPI 设备，可以从
+主机操作系统接收 ATA 命令。
+跳过 SCSI INQUIRY 命令，
+改用 ATA IDENTIFY DEVICE
+命令（非包设备）或 ATA
+IDENTIFY PACKET DEVICE 命令。
+要以十六进制显示响应，
+加上 '\-\-verbose' 选项。
+此选项仅在 Linux 中可用。
+.TP
+\fB\-B\fR, \fB\-\-block\fR=\fI0|1\fR
+此选项控制如何打开
+\fIDEVICE\fR 的文件句柄。
+如果参数为 0，则以非阻塞
+方式打开。如果参数为 1，
+则以阻塞方式打开。在 Unix
+中，非阻塞打开以 O_NONBLOCK
+标志表示，阻塞打开则以
+没有该标志表示。默认值
+取决于操作系统和
+\fIDEVICE\fR 节点的类型。
+对于 Linux 直通设备
+（即 sg 和 bsg 驱动），
+默认值为 0。
+.TP
+\fB\-c\fR, \fB\-\-cmddt\fR
+设置 Command Support Data
+(CmdDt) 位（默认为清零(0)）。
+与 \fI\-\-page=PG\fR 选项
+一起使用，其中 \fIPG\fR
+指定要查询的 SCSI 命令
+操作码。当使用两次时
+（例如 '\-cc'），本工具
+循环遍历全部 256 个操作码
+（0 到 255，含两端）形成
+列表，只为找到的命令输出
+一行。CmdDt 位现已过时；
+它已被 REPORT SUPPORTED
+OPERATION CODES 命令取代，
+见 sg_opcodes(8) 工具。
+.TP
+\fB\-d\fR, \fB\-\-descriptors\fR
+解码并打印标准 INQUIRY
+响应中的版本描述符。
+最多有 8 个。版本描述符
+表明 \fIDEVICE\fR 符合哪些
+版本的标准和/或草案。
+先输出标准 INQUIRY 的
+通常组成部分（通常来自
+响应的前 36 字节），
+随后输出版本描述符（如有）。
+.TP
+\fB\-e\fR
+见下文 \fI\-\-vpd\fR 的条目。
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+作为健全性检查，获取 0x0 页
+（“Supported VPD pages”
+VPD 页）以外的 VPD 页时，
+通常做法是先获取 0x0 页，
+只有当请求的页是支持的页
+之一时，才继续获取请求的页。
+.br
+当给出此选项时，在访问
+请求的 VPD 页之前跳过
+对 VPD 页 0x0 的检查。
+事先检查 VPD 页 0x0
+已知会使某些 USB 设备
+崩溃，所以要小心使用。
+.TP
+\fB\-u\fR, \fB\-\-export\fR
+打印从设备获得的信息。
+输出可以通过用 \fIPG\fR
+（来自 \fI\-\-page=PG\fR）
+选择 VPD 页来修改。如果
+给出设备标识 VPD 页 0x83，
+它以如下形式打印信息：
+"SCSI_IDENT_<assoc>_<type>=<ident>"
+到标准输出。如果给出设备
+序列号 VPD 页 0x80，它以
+如下形式打印信息：
+"SCSI_SERIAL=<ident>"。
+不支持其他 VPD 页。如果
+没有给出 VPD 页，它以
+"SCSI_VENDOR=<vendor>"、
+"SCSI_MODEL=<model>" 和
+"SCSI_REVISION=<rev>"
+的形式打印信息，取自
+标准 inquiry。这对 Linux
+中的 udev(7) 等工具可能有用。
+.TP
+\fB\-E\fR, \fB\-x\fR, \fB\-\-extended\fR
+打印扩展 INQUIRY VPD 页
+[0x86]。它与给出
+\fI\-\-page=ei\fR 选项效果相同。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+打印用法消息然后退出。
+当使用两次时，在用法消息
+之后，有一个可给
+\fI\-\-page=PG\fR 选项的
+可用缩写列表。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+不解码标准 INQUIRY 响应、
+VPD 页或命令支持数据；
+而是以十六进制打印响应
+并将输出发送到标准输出。
+错误消息和警告通常输出到
+标准错误。当与 ATA
+Information VPD 页 [0x89]
+一起使用两次时，解码响应
+的开头，然后以十六进制
+字节（不是 16 位字）输出
+ATA IDENTIFY (PACKET)
+DEVICE 响应。当与 ATA
+Information VPD 页 [0x89]
+或 \fI\-\-ata\fR 选项一起
+使用三次时，本工具以
+十六进制字输出 ATA
+IDENTIFY (PACKET) DEVICE
+响应，适合输入给
+\&'hdparm \-\-Istdin'。见下注。
+.br
+要生成适合放入文件、供
+以后调用时用
+\fI\-\-inhex=FN\fR 选项的
+输出，使用 '\-HHHH' 选项
+（例如
+\&'sg_inq \-p di \-HHHH /dev/sg3 > dev_id.hex'）。
+.TP
+\fB\-i\fR, \fB\-\-id\fR
+打印设备标识 VPD 页
+[0x83]。它与给出
+\fI\-\-page=di\fR 选项效果相同。
+.TP
+\fB\-I\fR, \fB\-\-inhex\fR=\fIFN\fR
+\fIFN\fR 应为文件名
+（或 '\-' 表示标准输入），
+其中包含表示 INQUIRY
+（包括 VPD 页）响应的
+ASCII 十六进制或二进制。
+然后本工具将解码该响应。
+最好也提供
+\fI\-\-page=PG\fR 选项，
+如果不提供，本工具将尝试
+猜测该响应关联的是哪个
+VPD 页（或标准 INQUIRY）。
+十六进制应排列为 1 或 2 位
+数字表示一个字节，
+每个字节以空白或逗号分隔。
+从井号到行尾（含井号）的
+任何内容都被忽略。如果也
+给出 \fI\-\-raw\fR 选项，
+则 \fIFN\fR 视为二进制。
+.TP
+\fB\-j\fR[=\fIJO\fR], \fB\-\-json\fR[=\fIJO\fR]
+输出为 JSON 格式而非
+纯文本形式。注意短形式和
+长形式的参数本身是可选的，
+如果存在则以 "=" 开头，
+且该 "=" 周围不允许有空白。
+.br
+见 sg3_utils_json 手册页，
+或对 \fIJO\fR 使用 '?' 获取摘要。
+.TP
+\fB\-J\fR, \fB\-\-js\-file\fR=\fIJFN\fR
+输出为 JSON 格式，并发送到
+名为 \fIJFN\fR 的文件。如果
+该文件存在，则将其截断。
+默认情况下，JSON 输出
+发送到标准输出。
+.br
+当给出此选项时，
+\fI\-\-json[=JO]\fR 选项被
+隐含，无需给出。
+\fI\-\-json[=JO]\fR 选项
+可能仍需要用来把 \fIJO\fR
+参数设置为非默认值。
+.TP
+\fB\-l\fR, \fB\-\-len\fR=\fILEN\fR
+数字 \fILEN\fR 是 INQUIRY cdb
+中的“allocation length”字段。
+这是设备返回的响应的
+（最大）长度。\fILEN\fR 的
+默认值为 0，解释为：
+第一次请求 36 字节，
+如果响应中的“additional
+length”字段表明可提供
+超过 36 字节，则如有必要
+再执行一次 INQUIRY。
+.br
+如果 \fILEN\fR 大于 0，
+则只执行一条 INQUIRY 命令。
+这意味着不获取序列号
+（从 Serial Number VPD
+页 (0x80) 获得），因此
+不打印。见下文“注释”一节
+关于“36 byte INQUIRYs”的内容。
+.TP
+\fB\-L\fR, \fB\-\-long\fR
+此选项使从发送给 NVMe
+\fIDEVICE\fR 的 Identify 命令
+中解码更多信息。
+.TP
+\fB\-m\fR, \fB\-\-maxlen\fR=\fILEN\fR
+此选项与上面的
+\fI\-\-len=LEN\fR 选项作用相同。
+它是为与 sg_vpd、sg_modes 和
+sg_logs 工具兼容而添加的。
+.TP
+\fB\-O\fR, \fB\-\-old\fR
+切换到旧式选项。请作为
+命令行上的第一个选项使用。
+.TP
+\fB\-o\fR, \fB\-\-only\fR
+不尝试额外检索序列号
+VPD 页 (0x80) 来增强
+标准 INQUIRY 的输出。所以
+当给出此选项且没有其他
+选项时，本工具将发送一条
+标准 INQUIRY SCSI 命令并
+解码其响应。不会向
+\fIDEVICE\fR 发送其他 SCSI
+命令。没有此选项时，会
+发送一条额外的 SCSI 命令：
+一条（非标准）SCSI INQUIRY
+来获取 Serial Number VPD 页。
+然而 Serial Number VPD 页
+不是强制性的（而 Device
+Identification 页是强制性的，
+但十亿个 USB 盘忽略这一点），
+可能引起讨厌的错误报告。
+在大多数情况下，如果给出
+\fI\-\-maxlen=LEN\fR 选项且
+\fILEN\fR 大于 0，则不需要
+此选项。
+.br
+对于 NVMe 设备，只执行
+Identify controller，即使
+\fIDEVICE\fR 包含命名空间
+标识符。例如在 FreeBSD 中，
+给出的 \fIDEVICE\fR 名为
+/dev/nvme0ns1，则向
+/dev/nvme0 发送 Identify
+controller，不向其“ns1”
+（第一个命名空间）发送任何东西。
+.TP
+\fB\-p\fR, \fB\-\-page\fR=\fIPG\fR
+\fIPG\fR 参数可以是 VPD 页的
+编号或缩写。要列举 VPD 页
+的可用缩写，使用 '\-hh'
+或一个错误的缩写
+（例如 '\-\-page=xxx'）。
+当给出 \fI\-\-cmddt\fR 选项
+（一次）时，\fIPG\fR 解释为
+操作码编号（所以 VPD 页
+缩写没什么意义）。
+.br
+如果 \fIPG\fR 是负数，则执行
+标准 INQUIRY。这可用于
+覆盖与 \fI\-\-inhex=FN\fR
+选项相关的一些猜测逻辑。
+.br
+如果在 'Supported VPD pages'
+VPD 页 (0x0) 中找不到
+\fIPG\fR，则返回 EDOM。
+要绕过此检查，使用
+\fI\-\-force\fR 选项。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+抑制解码和错误输出的量。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+在没有 \fI\-\-inhex=FN\fR 时，
+输出响应为二进制。使用此
+选项时，输出应通过管道
+发送到文件或另一个工具。
+二进制发送到标准输出，
+错误发送到标准错误。
+.br
+如果与 \fI\-\-inhex=FN\fR
+一起使用，则 \fIFN\fR 的
+内容视为二进制。
+.TP
+\fB\-Q\fR, \fB\-\-sinq_inraw\fR=\fIRFN\fR
+其中 \fIRFN\fR 是包含与
+\fIDEVICE\fR 或 \fIFN\fR 匹配的
+二进制标准 INQUIRY 响应
+数据的文件名。Linux 把此
+标准 INQUIRY 响应放在其
+sysfs 伪文件系统中。典型
+位置在
+/sys/class/scsi_device/<hctl>/device/inquiry，
+其中 <hctl> 是以冒号分隔的
+四部分数字元组。此元组把
+该设备与系统上的任何其他
+设备区分开。Linux 还把一些
+VPD 页响应以二进制形式放在
+同一目录中，名称如
+"vpd_pg83"，其中最后两位
+数字构成其二进制内容所在的
+十六进制 VPD 页号。
+.br
+某些 VPD 页（例如 Extended
+Inquiry VPD 页）依赖于
+了解标准 INQUIRY 响应中的
+设置来解释该 VPD 页中的
+字段。此选项与 \fI\-\-all\fR、
+\fI\-\-examine\fR 或
+\fI\-\-page=PG\fR 一起使用，
+使本工具能在同一次调用中
+处理标准 INQUIRY 响应和
+VPD 页。
+.br
+\fI\-\-raw\fR 选项对此选项
+没有影响。\fIDEVICE\fR 参数
+可以与此选项一起给出。
+.TP
+\fB\-s\fR, \fB\-\-vendor\fR
+以 ASCII 输出标准 INQUIRY
+响应从偏移 36 到 55 的
+厂商特定字段。当使用两次时
+（即 '\-ss'），还以 ASCII
+输出从偏移 96 开始的厂商
+特定字段。只有当数据通过
+一些简单的健全性检查时
+才这样做。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。可以多次使用。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串然后退出。
+.TP
+\fB\-e\fR, \fB\-\-vpd\fR
+设置 Enable Vital Product
+Data (EVPD) 位（默认为
+清零(0)）。与
+\fI\-\-page=PG\fR 选项一起
+使用，其中 \fIPG\fR 指定
+要查询的 VPD 页号。如果
+没有给出 \fI\-\-page=PG\fR，
+则 \fIPG\fR 默认为零，即
+“Supported VPD pages” VPD 页。
+.SH "注释"
+某些 SCSI 命令集实现薄弱的
+设备在收到它们不理解的
+命令时会锁死（有些在收到
+它们不预期的响应长度时
+也会锁死）。这类设备需要
+小心对待，使用
+\&'\-\-len=36' 选项。没有此
+选项时，本工具将发出一条
+初始标准 INQUIRY，请求
+36 字节响应数据。如果设备
+表明它本可提供更多数据，
+则发出第二条 INQUIRY 来
+获取更长的响应。那第二条
+命令可能使有故障的设备锁死。
+.PP
+使用 SCSI 到 ATA 转换层
+（见 www.t10.org 的 SAT）的
+ATA 或 ATAPI 设备可能支持
+SCSI ATA INFORMATION VPD 页。
+这会返回 IDENTIFY (PACKET)
+DEVICE 响应及其他内容。
+ATA Information VPD 页
+可以用 '\-\-page=ai' 获取。
+.PP
+在 INQUIRY 标准响应中有一个
+\&'MultiP' 标志，当设备有
+2 个或更多端口时设置。
+一些厂商使用前面的厂商
+特定（'VS'）位来表明
+INQUIRY 命令正在访问哪个
+端口（0 \-> 相对端口 1
+（端口“a”），1 \-> 相对
+端口 2（端口“b”））。当
+\&'MultiP' 标志设置时，
+前面的厂商特定比特显示在
+括号中。符合 SPC\-3 的设备
+应使用设备标识 VPD 页
+(0x83) 来显示正在使用哪个
+端口进行访问，并使用 SCSI
+端口 VPD 页 (0x88) 来显示
+设备上所有可用端口。
+.PP
+在 2.4 系列 Linux 内核中，
+\fIDEVICE\fR 必须是 SCSI
+通用（sg）设备。在 2.6 系列
+及更高版本中，也可以指定
+块设备（例如磁盘和 ATAPI
+DVD）。例如“sg_inq /dev/sda”
+在 2.6 系列内核中可以工作。
+从 lk 2.6.6 起，也可以使用
+其他 SCSI“char”设备名
+（例如“/dev/st0m”）。
+.PP
+\fI\-\-hex\fR 和 \fI\-\-raw\fR
+输出的字节数是 36 字节，
+或给 \fI\-\-len=LEN\fR
+（或 \fI\-\-maxlen=LEN\fR）
+的数字。如果 HBA 返回的
+"resid" 表明从 \fIDEVICE\fR
+发回的字节更少，则该数字
+会减小。
+.PP
+\fIDEVICE\fR 以只读标志打开
+（例如在 Unix 中用
+O_RDONLY 标志）。
+.SH "ATA 设备"
+ATA 设备有两大类：非包设备
+（例如 ATA 磁盘）和包设备
+（ATAPI）。大多数 ATAPI 设备
+是 CD/DVD/BD 驱动器，其中
+ATAPI 传输承载 MMC 集
+（即 SCSI 命令集）。此外，
+两种 ATA 设备都可以通过
+“SCSI”（或其他）传输连接到
+主机。当 ATA 磁盘通过 SCSI
+（或非 ATA）传输控制时，
+通常使用两种方法：隧道
+（例如串行连接 SCSI (SAS)
+中的 STP）或模拟 SCSI 设备
+（例如用 SCSI 到 ATA 转换层，
+见 www.t10.org 的 SAT）。
+即使到主机的物理传输是 ATA
+（尤其在 SATA 的情况下），
+操作系统也可能选择在驱动
+“栈”中放入 SAT 层
+（例如 Linux 中的 libata）。
+.PP
+任何 SCSI 设备的主要标识
+命令是 INQUIRY。ATA 非包
+设备的相应命令是
+IDENTIFY DEVICE，而 ATA
+包设备的是 IDENTIFY
+PACKET DEVICE。
+.PP
+当为 ATAPI 设备调用本工具时
+（例如 CD/DVD/BD 驱动器，
+用“sg_inq /dev/hdc”），
+则向设备发送 SCSI INQUIRY，
+如果它响应，则解码响应
+并输出，本工具退出。要查看
+ATA IDENTIFY PACKET DEVICE
+命令的响应，加上
+\fI\-\-ata\fR 选项
+（例如“sg_inq \-\-ata /dev/hdc)。
+.PP
+本工具不解码 ATA IDENTIFY
+(PACKET) DEVICE 命令的
+响应，hdparm 在这方面做得
+很好。'\-HHH' 选项是为与
+\&'\-\-ata' 或 '\-\-page=ai'
+选项一起使用而添加的，
+以生成 "hdparm \-\-Istdin"
+可接受的格式。一个例子：
+\&'sg_inq \-\-ata \-HHH /dev/hdc | hdparm \-\-Istdin'。
+见 hdparm。
+.SH "NVME 设备"
+目前这些设备通常是直接
+连接到 PCIe 连接器或通过
+M2 连接器等专用连接器的
+SSD（固态硬盘）。Linux 和
+FreeBSD 把 NVMe 存储设备
+与 SCSI 存储分开处理，
+设备名如 /dev/nvme0n1
+（在 Linux 中）和
+/dev/nvme0ns1（在 FreeBSD 中）。
+NVM Express 组织有一份
+题为“NVM Express: SCSI
+Translation Reference”的
+文档，它定义了部分“SCSI 到
+NVMe 转换层”，通常以其
+缩写 SNTL 知名。
+.PP
+在本包支持的操作系统上，
+本工具将检测直接连接的
+NVMe 存储设备，发送
+Identify controller NVMe
+Admin 命令并解码其响应。
+NVMe 控制器在架构上类似于
+SCSI 目标设备。如果 NVMe
+\fIDEVICE\fR 表明一个命名
+空间，则向该命名空间发送
+Identify namespace NVMe
+Admin 命令并解码其响应。
+命名空间从 1 开始顺序编号。
+命名空间类似于 SCSI 逻辑
+单元，其标识符（nsid_s）
+可以视为 SCSI LUN。在上面
+Linux 和 FreeBSD 的设备名
+例子中，“n1”和“ns1”部分
+表明 nsid 1。如果 \fIDEVICE\fR
+中没有给出命名空间，则向
+控制器中找到的所有命名
+空间发送 Identify namespace
+命令并解码响应。
+.PP
+要在响应中获得更多细节，
+使用 \fI\-\-long\fR 选项。
+要只获得控制器的 Identify
+解码，使用 \fI\-\-only\fR 选项。
+.PP
+即使 \fIDEVICE\fR 呈现为
+NVMe 设备，它也可能有 SNTL
+并接受 SCSI 命令。在这种
+情况下，要发送 SCSI INQUIRY
+命令（并获取其 VPD 页），
+使用 sg_vpd(8) 工具。
+.SH "SG_INQ 和 SG_VPD"
+这两个工具有很多共同之处，
+因为 VPD 页是用 SCSI
+INQUIRY 命令获取的。随着
+更多 VPD 页被添加（且现有
+页被扩展），较新的页只用
+sg_vpd 解码。最近随着可选
+JSON 输出工作，决定把所有
+VPD 页解码放在一个名为
+sg_vpd_common.c 的源文件中，
+由 sg_inq 和 sg_vpd 两者链接。
+.PP
+这意味着 sg_inq 和 sg_vpd
+的 VPD 页解码能力将相同。
+它们的默认动作保持原样，
+即当 sg_inq 不带命令行
+选项使用时，它解码
+“standard INQUIRY data format”
+（通常称为“standard INQUIRY
+response”）响应，而当 sg_vpd
+不带选项使用时，它解码
+“Supported VPD pages” VPD 页。
+.SH "退出状态"
+sg_inq 的退出状态在成功时
+为 0。否则见 sg3_utils(8)
+手册页。
+.SH "旧式命令行选项"
+本节中的选项是 sg3_utils
+1.23 版之前唯一可用的选项。
+从那以后，本工具默认使用
+较新的命令行选项，可以通过
+使用 \fI\-\-old\fR（或
+\fI\-O\fR）作为第一个选项来
+覆盖。见“环境变量”一节
+了解强制使用这些旧式
+命令行选项的另一种方法。
+.TP
+\fB\-36\fR
+只为 INQUIRY 请求 36 字节
+响应数据。此外，即使设备在
+其响应中表明它可以提供
+更多数据，也不执行第二条
+（更长的）INQUIRY。这是
+偏执的设置。等同于“选项”
+一节中的 '\-\-len=36'。
+.TP
+\fB\-a\fR
+获取 ATA Information VPD 页
+[0x89]。等同于“选项”一节中
+的 '\-\-page=ai'。此页在
+SAT 中定义（见 www.t10.org）。
+.TP
+\fB\-A\fR
+假定给出的 \fIDEVICE\fR 是
+ATA 或 ATAPI 设备。
+等同于“选项”一节中的
+\fI\-\-ata\fR。
+.TP
+\fB\-b\fR
+解码 Block Limits VPD 页
+[0xb0]。等同于“选项”一节中
+的 '\-\-page=bl'。此页在
+SBC\-2（见 www.t10.org）
+及更高版本中定义。
+.TP
+\fB\-B\fR=\fI0|1\fR
+等同于“选项”一节中的
+\fI\-\-block=0|1\fR。
+.TP
+\fB\-c\fR
+设置 Command Support Data
+(CmdDt) 位（默认为清零(0)）。
+与 \fI\-p=VPD_PG\fR 选项
+一起使用，指定要查询的
+SCSI 命令操作码。等同于
+“选项”一节中的 \fI\-\-cmddt\fR。
+.TP
+\fB\-cl\fR
+通过循环遍历全部 256 个
+操作码，列出所有支持命令的
+命令数据（后跟命令名）。
+此选项使用 CmdDt 位，
+该位现已过时。见
+sg_opcodes(8) 工具。
+等同于“选项”一节中的
+\&'\-\-cmddt \-\-cmddt'。
+.TP
+\fB\-d\fR
+根据上下文解码。如果给出
+\fI\-e\fR 选项，或任何隐含
+\fI\-e\fR 的选项（例如 '\-i'
+或 '\-p=80'），则本工具尝试
+解码指示的 VPD 页。否则，
+版本描述符（如有）列在
+标准 INQUIRY 响应之后。
+在版本描述符的意义上，
+等同于“选项”一节中的
+\fI\-\-descriptors\fR。
+.TP
+\fB\-e\fR
+启用（即设置）Vital Product
+Data (EVPD) 位（默认为
+清零(0)）。与
+\fI\-p=VPD_PG\fR 选项一起
+使用，指定要获取的 VPD 页。
+如果没有给出
+\fI\-p=VPD_PG\fR，则假定
+VPD 页 0（列出支持的
+VPD 页）。
+.TP
+\fB\-f\fR
+等同于“选项”一节中的
+\fI\-\-force\fR。
+.TP
+\fB\-h\fR
+以十六进制输出 INQUIRY
+响应，而不是尝试解码它。
+等同于“选项”一节中的
+\fI\-\-hex\fR。
+.TP
+\fB\-H\fR
+与 \fI\-h\fR 作用相同。
+等同于“选项”一节中的
+\fI\-\-hex\fR。
+.TP
+\fB\-i\fR
+解码 Device Identification
+VPD 页 [0x83]。等同于
+“选项”一节中的 \fI\-\-id\fR。
+此页由几个“designation
+descriptors”组成。如果给出
+\fI\-h\fR，则每个描述符头
+被解码，标识符本身以
+十六进制输出。要以十六进制
+查看整个 VPD 0x83 页响应，
+使用 '\-p=83 \-h'。
+.TP
+\fB\-I\fR=\fIFN\fR
+等同于“选项”一节中的
+\fI\-\-inhex=FN\fR。
+.TP
+\fB\-j[\fR=\fIJO]\fR
+等同于“选项”一节中的
+\fI\-\-json[=JO]\fR。
+.TP
+\fB\-l\fR=\fILEN\fR
+等同于“选项”一节中的
+\fI\-\-len=LEN\fR。
+.TP
+\fB\-L\fR
+等同于“选项”一节中的
+\fI\-\-long\fR。
+.TP
+\fB\-m\fR
+解码 Management network
+addresses VPD 页 [0x85]。
+等同于“选项”一节中的
+\&'\-\-page=mna'。
+.TP
+\fB\-M\fR
+解码 Mode page policy VPD
+页 [0x87]。等同于“选项”
+一节中的 '\-\-page=mpp'。
+.TP
+\fB-N\fR, \fB\-\-new\fR
+切换到较新式选项。
+.TP
+\fB\-o\fR
+等同于“选项”一节中的
+\fI\-\-only\fR。
+.TP
+\fB\-p\fR=\fIVPD_PG\fR
+与 \fI\-e\fR 或 \fI\-c\fR
+选项一起使用。如果两者都
+没有给出，则假定 \fI\-e\fR
+选项。当也给出 \fI\-e\fR
+选项（或假定）时，此选项的
+参数是 VPD 页号。参数解释为
+十六进制，应在 0 到 ff
+（含）的范围内。只有 VPD
+页 0 被解码，它列出支持的
+VPD 页及其名称（如果已知）。
+要解码强制性的设备标识页
+(0x83)，使用 \fI\-i\fR 选项。
+一个现已过时的用法是当给出
+\fI\-c\fR 选项时，在这种
+情况下，此选项的参数假定为
+命令操作码编号。最近的 SCSI
+标准草案已把此功能移到一个
+单独的命令（见
+sg_opcodes(8)）。默认为 0，
+所以如果给出 \fI\-e\fR 而
+没有此选项，则输出 VPD 页 0。
+.TP
+\fB\-P\fR
+解码 Unit Path Report VPD
+页 [0xc0]，这是 EMC 特定的。
+等同于“选项”一节中的
+\&'\-\-page=upr'。
+.TP
+\fB\-r\fR
+以二进制向标准输出输出响应。
+等同于“选项”一节中的
+\fI\-\-raw\fR。可以两次使用
+（即 '\-rr'（且 '\-HHH'
+有相同效果）），如果与
+\fI\-A\fR 或 \fI\-a\fR 选项
+一起使用，则产生与
+"cat /proc/ide/hd<x>/identify"
+相同格式的输出，以便然后
+可以通过管道发送给
+"hdparm \-\-Istdin"。
+.TP
+\fB\-s\fR
+解码 SCSI Ports VPD 页
+[0x88]。
+等同于“选项”一节中的
+\&'\-\-page=sp'。
+.TP
+\fB\-u\fR
+等同于“选项”一节中的
+\&'\-\-export'。
+.TP
+\fB\-v\fR
+提高详细程度。可以多次使用。
+.TP
+\fB\-V\fR
+打印版本字符串然后退出。
+.TP
+\fB\-x\fR
+解码 Extended INQUIRY data
+VPD [0x86] 页。
+等同于“选项”一节中的
+\&'\-\-page=ei'。
+.TP
+\fB\-?\fR
+输出用法消息并退出。
+忽略所有其他参数。
+.SH "示例"
+本页中的示例使用 Linux
+设备名。对于其他受支持
+操作系统中合适的设备名，
+见 sg3_utils(8) 手册页。
+.PP
+要查看标准 inquiry 响应，
+不带选项使用：
+.PP
+   sg_inq /dev/sda
+.PP
+某些 SCSI 设备包含版本
+描述符，表明它们支持的
+各种 SCSI 标准和草案。
+可以用以下命令查看：
+.PP
+   sg_inq \-d /dev/sda
+.PP
+现代 SCSI 设备包含 Vital
+Product Data (VPD) 页，
+可以用 SCSI INQUIRY 命令
+查看。要列出支持的 VPD 页
+（但不列其内容），试试：
+.PP
+   sg_inq \-e /dev/sda
+.PP
+在 Linux 中，一些重要 VPD
+页响应（例如 0、80h 和 83h）
+的二进制镜像缓存在 sysfs
+伪文件系统内的文件中。
+由于 VPD 页的内容几乎从不
+改变，解码那些文件将给出
+与探测设备相同的输出，
+且有解码那些文件不需要
+root 权限的额外好处。如果
+/dev/sg3 是 2:0:0:0 处的
+磁盘，则这三次调用应
+产生相同输出：
+.PP
+   sg_inq \-\-raw \-\-inhex=/sys/class/scsi_generic/sg3/device/vpd_pg83
+.PP
+   sg_inq \-rI /sys/class/scsi_generic/sg3/device/vpd_pg83
+.PP
+   sg_inq \-r \-I /sys/class/scsi_disk/2:0:0:0/device/vpd_pg83
+.PP
+没有 \fI\-\-raw\fR 选项时，
+\fI\-\-inhex=FN\fR 选项会
+预期那些文件的内容是
+十六进制的。vpd_pg83 包含
+对 Device Identification
+VPD 页的响应（二进制），
+其页号是 83h（即十六进制）。
+.PP
+某些 VPD 页可以用 sg_inq
+工具读取，但一个名为
+sg_vpd 的较新工具专门显示
+它们的内容。sdparm 工具
+也可以用来显示 VPD 页的内容。
+.PP
+sg_inq 的更多示例以及一些
+典型输出可以在
+https://sg.danny.cz/sg/sg3_utils.html
+网页上找到。
+.SH "环境变量"
+自 sg3_utils 1.23 版起，
+可以给出环境变量
+SG3_UTILS_OLD_OPTS。当它
+存在时，本工具将预期旧式
+命令行选项。所以此环境
+变量的存在等同于使用
+\fI\-\-old\fR（或 \fI\-O\fR）
+作为第一个命令行选项。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+向 <dgilbert at interlog dot com>
+报告缺陷。
+.SH "版权"
+Copyright \(co 2001\-2023 Douglas Gilbert
+.br
+This software is distributed under the GPL version 2 or the BSD\-2\-Clause
+license. There is NO warranty; not even for MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.B sg_opcodes(8), sg_vpd(8), sg_logs(8), sg_modes(8), sg_decode_sense(8),
+.B sdparm(8), hdparm(8),sgdiag(scsirastools)
