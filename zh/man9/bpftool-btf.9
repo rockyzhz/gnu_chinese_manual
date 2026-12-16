@@ -1,0 +1,410 @@
+.ll 140
+.TH "bpftool-btf" "9" "" "" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+bpftool-btf \- 检查 BTF 数据的工具
+.SH "概述"
+.sp
+\fBbpftool\fP [\fIOPTIONS\fP] \fBbtf\fP \fICOMMAND\fP
+.sp
+\fIOPTIONS\fP := { { \fB\-j\fP | \fB\-\-json\fP } [{ \fB\-p\fP | \fB\-\-pretty\fP }] | { \fB\-d\fP | \fB\-\-debug\fP } | { \fB\-B\fP | \fB\-\-base\-btf\fP } }
+.sp
+\fICOMMANDS\fP := { \fBdump\fP | \fBhelp\fP }
+.SH "BTF 命令"
+.nf
+\fBbpftool\fP \fBbtf\fP { \fBshow\fP | \fBlist\fP } [\fBid\fP \fIBTF_ID\fP]
+\fBbpftool\fP \fBbtf dump\fP \fIBTF_SRC\fP [\fBformat\fP \fIFORMAT\fP] [\fBroot_id\fP \fIROOT_ID\fP]
+\fBbpftool\fP \fBbtf help\fP
+
+\fIBTF_SRC\fP := { \fBid\fP \fIBTF_ID\fP | \fBprog\fP \fIPROG\fP | \fBmap\fP \fIMAP\fP [{\fBkey\fP | \fBvalue\fP | \fBkv\fP | \fBall\fP}] | \fBfile\fP \fIFILE\fP }
+\fIFORMAT\fP := { \fBraw\fP | \fBc\fP [\fBunsorted\fP] }
+\fIMAP\fP := { \fBid\fP \fIMAP_ID\fP | \fBpinned\fP \fIFILE\fP }
+\fIPROG\fP := { \fBid\fP \fIPROG_ID\fP | \fBpinned\fP \fIFILE\fP | \fBtag\fP \fIPROG_TAG\fP | \fBname\fP \fIPROG_NAME\fP }
+.fi
+.sp
+.SH "描述"
+.INDENT 0.0
+.TP
+.B bpftool btf { show | list } [id \fIBTF_ID\fP]
+显示已加载 BTF 对象的信息。
+若指定了 BTF ID，
+只显示给定 BTF 对象的信息，
+否则列出系统上当前加载的
+全部 BTF 对象。
+.sp
+自 Linux 5.8 起，bpftool 能发现
+哪些进程持有指向 BTF 对象的
+打开的文件描述符（FD）。
+在这类内核上，
+bpftool 也会自动输出这些信息。
+.TP
+.B bpftool btf dump \fIBTF_SRC\fP [format \fIFORMAT\fP] [root_id \fIROOT_ID\fP]
+从给定的 \fIBTF_SRC\fP 转储 BTF 条目。
+.sp
+指定 \fBid\fP 时，
+将加载具有该 ID 的 BTF 对象，
+并输出其全部 BTF 类型。
+.sp
+给出 \fBmap\fP 时，
+预期该映射有关联的 BTF 对象，
+其中 BTF 类型描述键和值。
+可以选择只转储与键关联的
+BTF 类型（\fBkey\fP）、
+与值关联的（\fBvalue\fP）、
+键和值两者（\fBkv\fP），
+或关联 BTF 对象中的
+全部 BTF 类型（\fBall\fP）。
+若不指定，假定为 \fBkv\fP。
+.sp
+给出 \fBprog\fP 时，
+预期该程序有关联的
+带 BTF 类型的 BTF 对象。
+.sp
+指定 \fIFILE\fP 时，
+预期为一个 ELF 文件，
+其中包含 .BTF 节，
+节内是格式明确定义的
+BTF 二进制格式数据，
+通常由 clang 或 pahole 生成。
+.sp
+\fBformat\fP 选项可用来覆盖
+默认（raw）输出格式。
+支持原始（\fBraw\fP）或
+C 语法（\fBc\fP）输出格式。
+采用 C 风格格式化时，
+输出默认排序。
+使用 \fBunsorted\fP 选项
+可避免对输出排序。
+.sp
+\fBroot_id\fP 选项可用来
+把转储过滤为单个类型
+及其全部依赖类型。
+它不能与任何其他类型的
+过滤一起使用
+（例如转储映射的 BTF 时的
+\(dqkey\(dq、\(dqvalue\(dq 或 \(dqkv\(dq 参数）。
+它可以多次传入，
+以转储多个类型。
+.TP
+.B bpftool btf help
+打印简短的帮助信息。
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.TP
+.B  \-h\fP,\fB  \-\-help
+打印简短的帮助信息
+（类似于 \fBbpftool help\fP）。
+.TP
+.B  \-V\fP,\fB  \-\-version
+打印 bpftool 的版本号
+（类似于 \fBbpftool version\fP）、
+正在使用的 libbpf 版本号，
+以及编译 bpftool 时
+包含的可选特性。
+可选特性包括链接 LLVM 或
+libbfd，以提供 JIT 程序的
+反汇编器（\fBbpftool prog
+dump jited\fP），
+以及使用 BPF 骨架
+（某些特性可能依赖它，
+例如 \fBbpftool prog
+profile\fP，
+或显示与 BPF 对象关联的 pid）。
+.TP
+.B  \-j\fP,\fB  \-\-json
+生成 JSON 输出。
+对于不能生成 JSON 的命令，
+此选项不起作用。
+.TP
+.B  \-p\fP,\fB  \-\-pretty
+生成人类可读的 JSON 输出。
+隐含 \fB\-j\fP\&。
+.TP
+.B  \-d\fP,\fB  \-\-debug
+打印全部可用日志，
+甚至调试级别的信息。
+这包括 libbpf 的日志，
+以及尝试加载程序时
+验证器的日志。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-B, \-\-base\-btf \fIFILE\fP
+传入一个基础 BTF 对象。
+基础 BTF 对象通常与
+内核模块的 BTF 对象一起使用。
+为避免重复模块所需的
+全部内核符号，
+模块的 BTF 对象是\(dq拆分\(dq的，
+它们是在内核（vmlinux）
+BTF 对象之上增量构建的。
+因此基础 BTF 引用
+通常应指向内核 BTF。
+.sp
+当要处理的主 BTF 对象
+（例如要转储的模块 BTF）
+以 \fIFILE\fP 形式传入时，
+bpftool 会尝试自动检测
+基础对象的路径，
+此时传入此选项是可选的。
+当主 BTF 对象通过其他句柄
+传入时，此选项就成为必需。
+.UNINDENT
+.SH "示例"
+.sp
+\fB# bpftool btf dump id 1226\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[1] PTR \(aq(anon)\(aq type_id=2
+[2] STRUCT \(aqdummy_tracepoint_args\(aq size=16 vlen=2
+        \(aqpad\(aq type_id=3 bits_offset=0
+        \(aqsock\(aq type_id=4 bits_offset=64
+[3] INT \(aqlong long unsigned int\(aq size=8 bits_offset=0 nr_bits=64 encoding=(none)
+[4] PTR \(aq(anon)\(aq type_id=5
+[5] FWD \(aqsock\(aq fwd_kind=union
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+这给出了全部受支持 BTF 类别的
+默认输出示例。
+.sp
+\fB$ cat prog.c\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+struct fwd_struct;
+
+enum my_enum {
+        VAL1 = 3,
+        VAL2 = 7,
+};
+
+typedef struct my_struct my_struct_t;
+
+struct my_struct {
+        const unsigned int const_int_field;
+        int bitfield_field: 4;
+        char arr_field[16];
+        const struct fwd_struct *restrict fwd_field;
+        enum my_enum enum_field;
+        volatile my_struct_t *typedef_ptr_field;
+};
+
+union my_union {
+        int a;
+        struct my_struct b;
+};
+
+struct my_struct struct_global_var __attribute__((section(\(dqdata_sec\(dq))) = {
+        .bitfield_field = 3,
+        .enum_field = VAL1,
+};
+int global_var __attribute__((section(\(dqdata_sec\(dq))) = 7;
+
+__attribute__((noinline))
+int my_func(union my_union *arg1, int arg2)
+{
+        static int static_var __attribute__((section(\(dqdata_sec\(dq))) = 123;
+        static_var++;
+        return static_var;
+}
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB$ bpftool btf dump file prog.o\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[1] PTR \(aq(anon)\(aq type_id=2
+[2] UNION \(aqmy_union\(aq size=48 vlen=2
+        \(aqa\(aq type_id=3 bits_offset=0
+        \(aqb\(aq type_id=4 bits_offset=0
+[3] INT \(aqint\(aq size=4 bits_offset=0 nr_bits=32 encoding=SIGNED
+[4] STRUCT \(aqmy_struct\(aq size=48 vlen=6
+        \(aqconst_int_field\(aq type_id=5 bits_offset=0
+        \(aqbitfield_field\(aq type_id=3 bits_offset=32 bitfield_size=4
+        \(aqarr_field\(aq type_id=8 bits_offset=40
+        \(aqfwd_field\(aq type_id=10 bits_offset=192
+        \(aqenum_field\(aq type_id=14 bits_offset=256
+        \(aqtypedef_ptr_field\(aq type_id=15 bits_offset=320
+[5] CONST \(aq(anon)\(aq type_id=6
+[6] INT \(aqunsigned int\(aq size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[7] INT \(aqchar\(aq size=1 bits_offset=0 nr_bits=8 encoding=SIGNED
+[8] ARRAY \(aq(anon)\(aq type_id=7 index_type_id=9 nr_elems=16
+[9] INT \(aq__ARRAY_SIZE_TYPE__\(aq size=4 bits_offset=0 nr_bits=32 encoding=(none)
+[10] RESTRICT \(aq(anon)\(aq type_id=11
+[11] PTR \(aq(anon)\(aq type_id=12
+[12] CONST \(aq(anon)\(aq type_id=13
+[13] FWD \(aqfwd_struct\(aq fwd_kind=union
+[14] ENUM \(aqmy_enum\(aq size=4 vlen=2
+        \(aqVAL1\(aq val=3
+        \(aqVAL2\(aq val=7
+[15] PTR \(aq(anon)\(aq type_id=16
+[16] VOLATILE \(aq(anon)\(aq type_id=17
+[17] TYPEDEF \(aqmy_struct_t\(aq type_id=4
+[18] FUNC_PROTO \(aq(anon)\(aq ret_type_id=3 vlen=2
+        \(aqarg1\(aq type_id=1
+        \(aqarg2\(aq type_id=3
+[19] FUNC \(aqmy_func\(aq type_id=18
+[20] VAR \(aqstruct_global_var\(aq type_id=4, linkage=global\-alloc
+[21] VAR \(aqglobal_var\(aq type_id=3, linkage=global\-alloc
+[22] VAR \(aqmy_func.static_var\(aq type_id=3, linkage=static
+[23] DATASEC \(aqdata_sec\(aq size=0 vlen=3
+        type_id=20 offset=0 size=48
+        type_id=21 offset=0 size=4
+        type_id=22 offset=52 size=4
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+以下命令分别打印与指定映射的键、
+值、键和值两者关联的 BTF 类型，
+以及全部 BTF 类型。
+默认将打印键和值两种类型。
+.sp
+\fB# bpftool btf dump map id 123 key\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[39] TYPEDEF \(aqu32\(aq type_id=37
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB# bpftool btf dump map id 123 value\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[86] PTR \(aq(anon)\(aq type_id=87
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB# bpftool btf dump map id 123 kv\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[39] TYPEDEF \(aqu32\(aq type_id=37
+[86] PTR \(aq(anon)\(aq type_id=87
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB# bpftool btf dump map id 123 all\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[1] PTR \(aq(anon)\(aq type_id=0
+\&.
+\&.
+\&.
+[2866] ARRAY \(aq(anon)\(aq type_id=52 index_type_id=51 nr_elems=4
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+支持全部指定映射或程序的标准方式：
+.sp
+\fB# bpftool btf dump map id 123\fP
+.sp
+\fB# bpftool btf dump map pinned /sys/fs/bpf/map_name\fP
+.sp
+\fB# bpftool btf dump prog id 456\fP
+.sp
+\fB# bpftool btf dump prog tag b88e0a09b1d9759d\fP
+.sp
+\fB# bpftool btf dump prog pinned /sys/fs/bpf/prog_name\fP
+.nf
+
+\fB# bpftool btf dump file /sys/kernel/btf/i2c_smbus\fP
+（或）
+\fB# I2C_SMBUS_ID=$(bpftool btf show \-p | jq \(aq.[] | select(.name==\(dqi2c_smbus\(dq).id\(aq)\fP
+\fB# bpftool btf dump id ${I2C_SMBUS_ID} \-B /sys/kernel/btf/vmlinux\fP
+.fi
+.sp
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[104848] STRUCT \(aqi2c_smbus_alert\(aq size=40 vlen=2
+        \(aqalert\(aq type_id=393 bits_offset=0
+        \(aqara\(aq type_id=56050 bits_offset=256
+[104849] STRUCT \(aqalert_data\(aq size=12 vlen=3
+        \(aqaddr\(aq type_id=16 bits_offset=0
+        \(aqtype\(aq type_id=56053 bits_offset=32
+        \(aqdata\(aq type_id=7 bits_offset=64
+[104850] PTR \(aq(anon)\(aq type_id=104848
+[104851] PTR \(aq(anon)\(aq type_id=104849
+[104852] FUNC \(aqi2c_register_spd\(aq type_id=84745 linkage=static
+[104853] FUNC \(aqsmbalert_driver_init\(aq type_id=1213 linkage=static
+[104854] FUNC_PROTO \(aq(anon)\(aq ret_type_id=18 vlen=1
+        \(aqara\(aq type_id=56050
+[104855] FUNC \(aqi2c_handle_smbus_alert\(aq type_id=104854 linkage=static
+[104856] FUNC \(aqsmbalert_remove\(aq type_id=104854 linkage=static
+[104857] FUNC_PROTO \(aq(anon)\(aq ret_type_id=18 vlen=2
+        \(aqara\(aq type_id=56050
+        \(aqid\(aq type_id=56056
+[104858] FUNC \(aqsmbalert_probe\(aq type_id=104857 linkage=static
+[104859] FUNC \(aqsmbalert_work\(aq type_id=9695 linkage=static
+[104860] FUNC \(aqsmbus_alert\(aq type_id=71367 linkage=static
+[104861] FUNC \(aqsmbus_do_alert\(aq type_id=84827 linkage=static
+.EE
+.UNINDENT
+.UNINDENT
+.SH "相关命令"
+.sp
+\fBbpf\fP(2),
+\fBbpf\-helpers\fP(7),
+\fBbpftool\fP(8),
+\fBbpftool\-cgroup\fP(8),
+\fBbpftool\-feature\fP(8),
+\fBbpftool\-gen\fP(8),
+\fBbpftool\-iter\fP(8),
+\fBbpftool\-link\fP(8),
+\fBbpftool\-map\fP(8),
+\fBbpftool\-net\fP(8),
+\fBbpftool\-perf\fP(8),
+\fBbpftool\-prog\fP(8),
+\fBbpftool\-struct_ops\fP(8),
+\fBbpftool\-token\fP(8)
+.\" End of generated man page.
