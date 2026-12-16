@@ -1,0 +1,116 @@
+.ll 140
+.TH drsnoop 9 "2019-02-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+drsnoop \- 跟踪直接回收（direct reclaim）事件。使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B drsnoop [\-h] [\-T] [\-U] [\-p PID] [\-t TID] [\-u UID] [\-d DURATION] [-n name] [-v]
+.SH "描述"
+drsnoop 跟踪直接回收（direct reclaim）事件，
+显示哪些进程正在通过直接回收分配内存页\&.
+这有助于判断 allocstall（/proc/vmstat）持续增长时，
+是否由某些关键进程引起\&.
+
+它通过使用内核跟踪点来跟踪直接回收事件\&.
+
+它利用了 Linux 4.4 的一个特性（bpf_perf_event_output()）；
+对于早于 4.4 的内核，
+请参见 tools/old 下的版本，
+它使用的是较旧的机制\&.
+
+由于这使用了 BPF，只有 root 用户才能使用该工具\&.
+.SH "运行要求"
+需要 CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-T
+增加一列时间戳\&.
+.TP
+\-U
+显示 UID\&.
+.TP
+\-p PID
+只跟踪该进程 ID（在内核中过滤）\&.
+.TP
+\-t TID
+只跟踪该线程 ID（在内核中过滤）\&.
+.TP
+\-u UID
+只跟踪该 UID（在内核中过滤）\&.
+.TP
+\-d DURATION
+跟踪的总时长，以秒计\&.
+.TP
+\-n name
+只打印名称部分匹配 \&'name\&' 的进程\&.
+.TP
+\-v verbose
+以详细模式运行。将输出系统内存状态\&.
+.TP
+\-v
+显示系统内存状态\&.
+.SH "示例"
+.TP
+跟踪所有直接回收事件：
+#
+.B drsnoop
+.TP
+只跟踪所有直接回收事件 10 秒：
+#
+.B drsnoop -d 10
+.TP
+跟踪所有直接回收事件，并包含时间戳：
+#
+.B drsnoop \-T
+.TP
+显示 UID：
+#
+.B drsnoop \-U
+.TP
+只跟踪 PID 181：
+#
+.B drsnoop \-p 181
+.TP
+只跟踪 UID 1000：
+#
+.B drsnoop \-u 1000
+.TP
+跟踪名称部分匹配 \&'mond\&' 的进程的所有直接回收事件：
+#
+.B drnsnoop \-n mond
+.SH "字段"
+.TP
+TIME(s)
+调用的时间，以秒计\&.
+.TP
+UID
+用户 ID\&.
+.TP
+PID
+进程 ID\&.
+.TP
+TID
+线程 ID\&.
+.TP
+COMM
+进程名\&.
+.SH "开销"
+它跟踪内核直接回收跟踪点，
+并为每个事件打印输出\&.
+由于其发生率通常预期较低（< 1000/s），
+因此开销也预计可以忽略\&.
+.SH "源码"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请在 bcc 发行版中查找配套的 _examples.txt 文件，
+其中含有本工具的示例用法、输出和说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 —— 仍在开发中\&.
+.SH "作者"
+Wenbo Zhang
