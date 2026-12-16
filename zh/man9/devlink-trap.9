@@ -1,0 +1,210 @@
+.ll 140
+.TH DEVLINK\-TRAP "9" "2 August 2019" "iproute2" "系统管理命令"
+.SH "名称"
+devlink-trap \- devlink trap 配置
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B devlink
+.RI "[ " OPTIONS " ]"
+.B trap
+.RI "{ " COMMAND " |"
+.BR help " }"
+.sp
+
+.ti -8
+.IR OPTIONS " := { "
+\fB\-v\fR[\fIerbose\fR] |
+\fB\-s\fR[\fItatistics\fR] }
+
+.ti -8
+.B "devlink trap show"
+.RI "[ " DEV
+.B trap
+.IR TRAP " ]"
+
+.ti -8
+.BI "devlink trap set " DEV " trap " TRAP
+.RB "[ " action " { " trap " | " drop " | " mirror " } ]"
+
+.ti -8
+.B "devlink trap group show"
+.RI "[ " DEV
+.B group
+.IR GROUP " ]"
+
+.ti -8
+.BI "devlink trap group set " DEV " group " GROUP
+.RB "[ " action " { " trap " | " drop " | " mirror " } ]"
+.br
+.RB "[ " policer
+.IB "POLICER " ]
+.RB "[ " nopolicer " ]"
+
+.ti -8
+.BI "devlink trap policer set " DEV " policer " POLICER
+.RB "[ " rate
+.IR "RATE " ]
+.RB "[ " burst
+.IR "BURST " ]
+
+.ti -8
+.B devlink trap help
+
+.SH "描述"
+.SS "devlink trap show \- 显示可用的报文 trap 及其属性"
+
+.PP
+.I "DEV"
+\- 指定要显示其报文 trap 的 devlink 设备。
+若省略此参数，则列出所有设备的所有报文 trap。
+
+.PP
+.BI "trap " TRAP
+\- 指定报文 trap。
+仅当同时指定了 devlink 设备时适用。
+
+.SS "devlink trap set \- 设置报文 trap 的属性"
+
+.PP
+.I "DEV"
+\- 指定报文 trap 所属的 devlink 设备。
+
+.PP
+.BI "trap " TRAP
+\- 指定报文 trap。
+
+.TP
+.BR action " { " trap " | " drop " | " mirror " } "
+报文 trap 动作。
+
+.I trap
+\- 报文的唯一副本发送给 CPU。
+
+.I drop
+\- 报文被底层设备丢弃，
+且不向 CPU 发送副本。
+
+.I mirror
+\- 报文由底层设备转发，
+同时向 CPU 发送一份副本。
+
+.SS "devlink trap group show \- 显示可用的报文 trap 组及其属性"
+
+.PP
+.I "DEV"
+\- 指定要显示其报文 trap 组的
+devlink 设备。
+若省略此参数，
+则列出所有设备的所有报文 trap 组。
+
+.PP
+.BI "group " GROUP
+\- 指定报文 trap 组。
+仅当同时指定了 devlink 设备时适用。
+
+.SS "devlink trap group set \- 设置报文 trap 组的属性"
+
+.PP
+.I "DEV"
+\- 指定报文 trap 组所属的
+devlink 设备。
+
+.PP
+.BI "group " GROUP
+\- 指定报文 trap 组。
+
+.TP
+.BR action " { " trap " | " drop " | " mirror " } "
+报文 trap 动作。
+该动作为 trap 组中
+所有报文 trap 成员设置。
+非 drop trap 的动作无法更改，
+因此会被跳过。
+
+.TP
+.BI policer " POLICER"
+报文 trap 监管器（policer）。
+要绑定到报文 trap 组的监管器。
+值为
+"0"
+将解除当前绑定的监管器。
+
+.TP
+.B nopolicer
+将报文 trap 监管器
+从报文 trap 组解绑。
+
+.SS "devlink trap policer set \- 设置报文 trap 监管器的属性"
+
+.PP
+.I "DEV"
+\- 指定报文 trap 监管器所属的
+devlink 设备。
+
+.PP
+.BI "policer " POLICER
+\- 指定报文 trap 监管器。
+
+.PP
+.BI rate " RATE "
+\- 报文 trap 监管器速率，
+单位为包/秒。
+
+.PP
+.BI burst " BURST "
+\- 报文 trap 监管器突发大小，
+单位为包。
+
+.SH "示例"
+.PP
+devlink trap show
+.RS 4
+列出可用的报文 trap。
+.RE
+.PP
+devlink trap group show
+.RS 4
+列出可用的报文 trap 组。
+.RE
+.PP
+devlink -vs trap show pci/0000:01:00.0 trap source_mac_is_multicast
+.RS 4
+显示指定报文 trap 的属性与统计信息。
+.RE
+.PP
+devlink -s trap group show pci/0000:01:00.0 group l2_drops
+.RS 4
+显示指定报文 trap 组的属性与统计信息。
+.RE
+.PP
+devlink trap set pci/0000:01:00.0 trap source_mac_is_multicast action trap
+.RS 4
+将指定报文 trap 的动作设置为 \&'trap'。
+.RE
+.PP
+devlink trap policer show
+.RS 4
+列出可用的报文 trap 监管器。
+.RE
+.PP
+devlink -s trap policer show pci/0000:01:00.0 policer 1
+.RS 4
+显示指定报文 trap 监管器的属性与统计信息。
+.RE
+.PP
+devlink trap policer set pci/0000:01:00.0 policer 1 rate 1000 burst 128
+.RS 4
+设置指定报文 trap 监管器的速率与突发大小。
+.RE
+
+.SH "相关命令"
+.BR devlink (8),
+.BR devlink-dev (8),
+.BR devlink-monitor (8),
+.br
+
+.SH "作者"
+Ido Schimmel <idosch@mellanox.com>
