@@ -1,0 +1,114 @@
+.ll 140
+.TH ucalls 9 "2018-10-09" "USER COMMANDS" "用户命令"
+.SH "名称"
+ucalls, javacalls, perlcalls, phpcalls, pythoncalls, rubycalls, tclcalls \- 汇总高级
+语言的方法调用与 Linux 系统调用\&.
+.SH "概述"
+.B javacalls [-h] [-T TOP] [-L] [-S] [-v] [-m] pid [interval]
+.br
+.B perlcalls [-h] [-T TOP] [-L] [-S] [-v] [-m] pid [interval]
+.br
+.B phpcalls [-h] [-T TOP] [-L] [-S] [-v] [-m] pid [interval]
+.br
+.B pythoncalls [-h] [-T TOP] [-L] [-S] [-v] [-m] pid [interval]
+.br
+.B rubycalls [-h] [-T TOP] [-L] [-S] [-v] [-m] pid [interval]
+.br
+.B tclcalls [-h] [-T TOP] [-L] [-S] [-v] [-m] pid [interval]
+.br
+.B ucalls [-l {java,perl,php,python,ruby}] [-h] [-T TOP] [-L] [-S] [-v] [-m] pid [interval]
+.SH "描述"
+此工具汇总 Java、Perl、PHP、Python、
+Ruby 和 Tcl 等高级语言的方法调用，
+也可以跟踪 Linux 系统调用\&.
+每当方法被调用时，ucalls 记录调用次数，
+并可选择记录方法的执行时间（延迟），
+然后显示汇总结果\&.
+.PP
+它使用内核中的 eBPF 映射
+按进程存储汇总数据，以提高效率\&.
+.PP
+此工具依赖许多高级语言中内嵌的
+USDT 探针，如 Java、Perl、PHP、
+Python、Ruby 和 Tcl\&.
+它要求运行时已插装这些探针，
+在某些情况下需要从源码构建，
+并使用 USDT 专用的标志，
+如 "--enable-dtrace" 或 "--with-dtrace"\&.
+对于 Java，方法探针默认未启用，
+可用 "-XX:+ExtendedDTraceProbes" 标志
+运行 Java 进程来开启\&.
+对于 PHP 进程，必须将环境变量
+USE_ZEND_DTRACE 设置为 1\&.
+.PP
+由于它使用 BPF，只有 root 用户
+可以使用此工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-l {java,perl,php,python,ruby,tcl}
+要跟踪的语言\&.
+若未提供，则只跟踪系统调用
+（当使用 \-S 选项时）\&.
+.TP
+\-T TOP
+只打印按频率或延迟排名靠前的方法\&.
+.TP
+\-L
+收集方法调用延迟（持续时间）\&.
+.TP
+\-S
+收集 Linux 系统调用的频率与计时\&.
+.TP
+\-v
+打印生成的 BPF 程序，用于调试\&.
+.TP
+\-m
+以毫秒为单位打印时间
+（默认为微秒）\&.
+.TP
+pid
+要跟踪的进程 ID\&.
+.TP
+interval
+在这么多秒后打印汇总并退出\&.
+默认等待 Ctrl+C 来终止\&.
+.SH "示例"
+.TP
+跟踪排名前 10 的 Ruby 方法调用：
+#
+.B ucalls -T 10 -l ruby 1344
+.TP
+跟踪 Python 方法调用与 Linux 系统调用，
+包括以毫秒为单位的延迟：
+#
+.B ucalls -l python -mL 2020
+.TP
+只跟踪系统调用，并在 10 秒后打印汇总：
+#
+.B ucalls -S 788 10
+.SH "开销"
+跟踪单个方法调用会在所有高级语言中
+产生相当大的开销\&.
+对于 Java 等具有即时编译的语言，
+开销可能比解释型语言更大\&.
+另一方面，系统调用跟踪通常对大多数
+进程来说是可以容忍的，
+除非它们的系统调用速率异常之高\&.
+.SH "来源"
+此工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+还可以在 bcc 发行版中查看配套的
+_example.txt 文件，其中包含此工具的
+示例用法、输出与说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中\&.
+.SH "作者"
+Sasha Goldshtein
+.SH "相关命令"
+ustat(8), argdist(8)
