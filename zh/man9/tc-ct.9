@@ -1,0 +1,130 @@
+.ll 140
+.TH "ct action in tc" "9" "14 May 2020" "iproute2" "系统管理命令"
+.SH "名称"
+ct \- tc 连接跟踪动作
+.SH "概述"
+.in +8
+.ti -8
+.BR "tc ... action ct commit [ force ] [ zone "
+.IR ZONE
+.BR "] [ mark "
+.IR MASKED_MARK
+.BR "] [ label "
+.IR MASKED_LABEL
+.BR "] [ nat "
+.IR NAT_SPEC
+.BR "]"
+
+.ti -8
+.BR "tc ... action ct [ nat ] [ zone "
+.IR ZONE
+.BR "]"
+
+.ti -8
+.BR "tc ... action ct clear"
+
+.SH "描述"
+ct 动作是一种 tc 动作，
+用于发送数据包，
+并与 netfilter conntrack 模块交互。
+
+它可以（按概述中所示顺序）：
+
+将数据包发送到 conntrack，
+并提交连接，
+同时配置 32 位标记、128 位标签，
+以及源/目标 nat。
+
+将数据包发送到 conntrack，
+conntrack 将用连接状态
+和已配置的元数据（标记/标签）
+为数据包打标记，
+并执行先前配置的 nat。
+
+清除数据包上先前的连接跟踪状态。
+
+.SH "选项"
+.TP
+.BI zone " ZONE"
+指定将数据包发送到 conntrack
+时所用的 conntrack 区域编号。
+.TP
+.BI mark " MASKED_MARK"
+指定要为连接设置的
+带掩码的 32 位标记
+（仅与 commit 一同有效）。
+.TP
+.BI label " MASKED_LABEL"
+指定要为连接设置的
+带掩码的 128 位标签
+（仅与 commit 一同有效）。
+.TP
+.BI nat " NAT_SPEC"
+.BI Where " NAT_SPEC " ":= {src|dst} addr" " addr1" "[-" "addr2" "] [port " "port1" "[-" "port2" "]]"
+
+指定要为连接配置的 nat
+的源/目标及范围
+（仅与 commit 一同有效）。
+.RS
+.TP
+src/dst \- 配置源 nat 或目标 nat
+.TP
+.BI  "" "addr1" "/" "addr2" " \- IPv4/IPv6 地址"
+.TP
+.BI  "" "port1" "/" "port2" " \- 端口号"
+.RE
+.TP
+.BI nat
+恢复先前配置的任何 nat。
+.TP
+.BI clear
+移除数据包上的任何
+conntrack 状态和元数据
+（标记/标签）
+（必须是唯一指定的选项）。
+.TP
+.BI force
+为先前已提交的连接
+强制指定 conntrack 方向，
+使当前方向成为原始方向
+（仅与 commit 一同有效）。
+
+.SH "示例"
+以下示例展示 conntrack 区域 2 中
+经 nat 的防火墙，
+以及 conntrack 标记的用法：
+.EX
+
+#Add ingress qdisc on eth0 and eth1 interfaces
+.nf
+$ tc qdisc add dev eth0 ingress
+$ tc qdisc add dev eth1 ingress
+
+#Setup filters on eth0, allowing opening new connections in zone 2, and doing src nat + mark for each new connection
+$ tc filter add dev eth0 ingress prio 1 chain 0 proto ip flower ip_proto tcp ct_state -trk \\
+action ct zone 2 pipe action goto chain 2
+$ tc filter add dev eth0 ingress prio 1 chain 2 proto ip flower ct_state +trk+new \\
+action ct zone 2 commit mark 0xbb nat src addr 5.5.5.7 pipe action mirred egress redirect dev eth1
+$ tc filter add dev eth0 ingress prio 1 chain 2 proto ip flower ct_zone 2 ct_mark 0xbb ct_state +trk+est \\
+action ct nat pipe action mirred egress redirect dev eth1
+
+#Setup filters on eth1, allowing only established connections of zone 2 through, and reverse nat (dst nat in this case)
+$ tc filter add dev eth1 ingress prio 1 chain 0 proto ip flower ip_proto tcp ct_state -trk \\
+action ct zone 2 pipe action goto chain 1
+$ tc filter add dev eth1 ingress prio 1 chain 1 proto ip flower ct_zone 2 ct_mark 0xbb ct_state +trk+est \\
+action ct nat pipe action mirred egress redirect dev eth0
+.fi
+
+.EE
+
+.RE
+.SH "相关命令"
+.BR tc (8),
+.BR tc-flower (8)
+.BR tc-mirred (8)
+.SH "作者"
+Paul Blakey <paulb@mellanox.com>
+
+Marcelo Ricardo Leitner <marcelo.leitner@gmail.com>
+
+Yossi Kuperman <yossiku@mellanox.com>
