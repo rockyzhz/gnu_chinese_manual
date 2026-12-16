@@ -1,0 +1,777 @@
+\" t
+.\"     Title: bpftrace
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-15
+.\"    Manual: \ \&
+.\"    Source: \ \&
+.\"  Language: English
+.\"
+.ll 140
+.TH "BPFTRACE" "9" "2026-03-15" "bpftrace 1.23.0" "eBPF 工具"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+bpftrace \- 一种高级跟踪语言
+.SH "概述"
+.sp
+\fBbpftrace\fP [\fIOPTIONS\fP] \fIFILENAME\fP
+.br
+\fBbpftrace\fP [\fIOPTIONS\fP] \-e \*(Aqprogram code\*(Aq
+.sp
+若 \fIFILENAME\fP 为 "\fI\-\fP"，
+bpftrace 将从标准输入读取程序代码\&.
+.sp
+程序会持续运行，直到按下 Ctrl\-C 或调用了 \f(CRexit\fP 函数\&.
+程序退出时，所有已填充的映射都会被打印出来（详见下文）\&.
+.SH "描述"
+.sp
+bpftrace 是面向 Linux 的一种高级跟踪语言\&.
+bpftrace 以 LLVM 作为后端把脚本编译为 eBPF 字节码，
+并借助 libbpf 和 bcc 与 Linux 的 BPF 子系统交互，
+同时还利用 Linux 现有的跟踪能力\&.
+.SH "示例"
+.sp
+跟踪调用 sleep 的进程
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-e \*(Aqkprobe:do_nanosleep { printf("%d sleeping\(rsn", pid); }\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+跟踪调用 sleep 的进程，同时把 \f(CRsleep 5\fP 作为子进程启动
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-e \*(Aqkprobe:do_nanosleep { printf("%d sleeping\(rsn", pid); }\*(Aq \-c \*(Aqsleep 5\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出名字中包含 "sleep" 的所有探针
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-l \*(Aq*sleep*\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+列出程序中附加的所有探针
+.RS 4
+.RE
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-l \-e \*(Aqkprobe:do_nanosleep { printf("%d sleeping\(rsn", pid); }\*(Aq
+.fam
+.fi
+.if n .RE
+.SH "选项"
+.SS "\fB\-B\fP \fIMODE\fP"
+.sp
+设置输出缓冲模式（同时作用于终端输出和 \f(CR\-o\fP 文件输出）\&.
+.sp
+有效值如下：
+.RS 4
+\fBnone\fP 不缓冲\&. 每次 I/O 都尽快写出
+.br
+\fBline\fP 在第一个换行符处或缓冲区满时写出\&. 这是默认模式\&.
+.br
+\fBfull\fP 缓冲区满时写出\&.
+.RE
+.SS "\fB\-c\fP \fICOMMAND\fP"
+.sp
+把 \fICOMMAND\fP 作为子进程运行\&.
+.br
+子进程终止时 bpftrace 也会终止，
+就像调用了 \*(Aqexit()\*(Aq 一样\&.
+.br
+若 bpftrace 先于子进程终止，
+子进程将收到 SIGTERM 而被终止\&.
+.br
+若使用了该选项，\*(AqUSDT\*(Aq 探针只会附加到子进程\&.
+.br
+使用 \*(AqUSDT\*(Aq 时为了避免竞态，
+子进程在 \*(Aqexecve\*(Aq 之后会通过 \*(Aqptrace(2)\*(Aq 暂停，
+并在所有 \*(AqUSDT\*(Aq 探针附加完成后继续运行\&.
+.br
+子进程与 bpftrace 本身具有相同的权限（通常是 root）\&.
+.sp
+除非另有指定，bpftrace 不做任何隐式过滤\&.
+.br
+因此，若只关心 \fICOMMAND\fP 中的事件，
+你可能需要按子进程 PID 进行过滤\&.
+.br
+子进程的 PID 在程序中可通过 \*(Aqcpid\*(Aq 内建变量获得\&.
+.br
+例如，可以给带用户空间上下文的探针加上谓词
+\f(CR/pid == cpid/\fP\&.
+.SS "\fB\-d STAGE\fP"
+.sp
+启用调试模式\&.
+.br
+详见 Debug Output 一节\&.
+.SS "\fB\-\-dry\-run\fP"
+.sp
+在附加完所有探针后立即终止执行\&.
+.br
+这有助于测试脚本能否被解析、加载和附加，
+而不实际运行它\&.
+.SS "\fB\-e\fP \fIPROGRAM\fP"
+.sp
+执行 \fIPROGRAM\fP，而不是从文件或标准输入读取程序\&.
+.SS "\fB\-f\fP \fIFORMAT\fP"
+.sp
+设置输出格式\&.
+.br
+有效值如下：
+.RS 4
+\fBjson\fP
+.br
+\fBtext\fP
+.RE
+.sp
+JSON 输出兼容 NDJSON 和 JSON Lines，
+即流式输出的每一行都是单个合法 JSON 对象\&.
+.SS "\fB\-h, \-\-help\fP"
+.sp
+打印帮助摘要\&.
+.SS "\fB\-I\fP \fIDIR\fP"
+.sp
+把目录 \fIDIR\fP 加入 C 头文件的搜索路径\&.
+.br
+该选项可以多次使用\&.
+.br
+详见 Preprocessor Options 一节\&.
+.SS "\fB\-\-include\fP \fIFILENAME\fP"
+.sp
+把头文件 \fIFILENAME\fP 加入预处理器包含列表\&.
+.br
+这相当于在程序开头加入 \*(Aq#include \fIFILENAME\fP\*(Aq\&.
+.br
+该选项可以多次使用\&.
+.br
+详见 Preprocessor Options 一节\&.
+.SS "\fB\-\-info\fP"
+.sp
+打印内核与 bpftrace 构建所支持特性的详细信息\&.
+.SS "\fB\-k\fP"
+.sp
+此标志为 \*(Aqprobe_read_*\*(Aq 和映射查找 BPF 辅助函数
+返回的错误启用运行时告警\&.
+.br
+发生错误时，bpftrace 会记录一条包含源位置和错误码的告警：
+.sp
+.if n .RS 4
+.nf
+.fam C
+stdin:48\-57: WARNING: Failed to probe_read_user_str: Bad address (\-14)
+u:lib.so:"fn(char const*)" { printf("arg0:%s\(rsn", str(arg0));}
+                                                 ~~~~~~~~~
+.fam
+.fi
+.if n .RE
+.SS "\fB\-l\fP [\fISEARCH\fP|\fIFILENAME\fP]"
+.sp
+列出所有匹配 \fISEARCH\fP 模式的探针\&.
+.br
+若省略该模式，则列出所有探针\&.
+.br
+该模式支持与探针相同的通配符写法\&.
+.br
+例如 \*(Aq\-l kprobe:*file*\*(Aq 可列出名字中含 \*(Aqfile\*(Aq 的所有 \*(Aqkprobes\*(Aq\&.
+.br
+该选项可与程序一起使用，此时会列出该程序中的所有探针\&.
+.br
+详见 Listing Probes 一节\&.
+.SS "\fB\-\-no\-feature\fP \fIfeature,feature,.\|.\|.\fP"
+.sp
+禁用已检测到的特性，有效值如下：
+.RS 4
+\fBuprobe_multi\fP 禁用 uprobe_multi link
+.br
+\fBkprobe_multi\fP 禁用 kprobe_multi link
+.br
+\fBkprobe_session\fP 禁用把 kprobe/kretprobe 自动合并为 kprobe session
+.RE
+.SS "\fB\-\-no\-warnings\fP"
+.sp
+抑制 bpftrace 产生的所有告警消息\&.
+.SS "\fB\-\-probe\-filter\fP \fIREGEX\fP"
+.sp
+只附加并运行名字匹配正则表达式 \fIREGEX\fP 的探针\&.
+.br
+不匹配的探针不会被加载到内核\&.
+.br
+特殊探针（\f(CRBEGIN\fP 和 \f(CREND\fP）不受此过滤器影响\&.
+.br
+若没有探针匹配，bpftrace 会报错退出\&.
+.SS "\fB\-\-traceable\-functions\fP \fIFILENAME\fP"
+.sp
+指定包含可跟踪内核函数列表的文件\&.
+.br
+若未设置，bpftrace 使用 \f(CR/sys/kernel/tracing/available_filter_functions\fP，
+它依赖动态 ftrace\&.
+.br
+格式与 \f(CRavailable_filter_functions\fP 相同：
+每行或是 "symbol"，或是 "symbol [module]"\&.
+.SS "\fB\-o\fP \fIFILENAME\fP"
+.sp
+把 bpftrace 的跟踪输出写入 \fIFILENAME\fP 而不是标准输出\&.
+.br
+其中不包含子进程（\fB\-c\fP 选项）的输出\&.
+.br
+错误仍写入标准错误\&.
+.SS "\fB\-p\fP \fIPID\fP"
+.sp
+附加到该进程，或按 \fIPID\fP 过滤动作\&.
+.br
+若进程终止，bpftrace 也会终止\&.
+.br
+使用 USDT、uprobes、uretprobes、hardware、software、profile、interval
+或 watchpoint 探针时，它们只会附加到该进程\&.
+.br
+对于其他探针（begin/end 除外），
+pid 会充当谓词，过滤掉并非来自该 pid 的事件\&.
+.br
+若要列出 uprobes/uretprobes，
+请把目标设为 \*(Aq*\*(Aq，
+这样就会在该进程的地址空间中搜索符号\&.
+.SS "\fB\-q\fP"
+.sp
+减少消息输出\&.
+.SS "\fB\-\-unsafe\fP"
+.sp
+某些调用（如 \*(Aqsystem\*(Aq）因可能产生危险副作用
+（\*(Aqsystem("rm \-rf")\*(Aq）而被标记为不安全，默认禁用\&.
+.br
+此标志允许使用它们\&.
+.sp
+此外，它会让 kprobe/kretprobe 检查变得不那么严格\&.
+.br
+它可用于探测 bpftrace 报告为不可跟踪的函数，
+前提是内核配置允许探测 notrace 函数\&.
+.SS "\fB\-\-usdt\-file\-activation\fP"
+.sp
+根据文件路径激活 usdt 信号量\&.
+.SS "\fB\-V, \-\-version\fP"
+.sp
+打印 bpftrace 版本信息\&.
+.SS "\fB\-v\fP"
+.sp
+启用详细消息\&.
+.br
+详见 Verbose Output 一节\&.
+.SS "程序选项"
+.sp
+你还可以通过位置参数或命名参数，
+向 bpftrace 程序/脚本本身传递自定义选项\&.
+.br
+位置参数可以放在双破折号之前或之后，
+而命名参数只能放在双破折号之后；例如：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-e \*(Aqbegin { print(($1, $2, getopt("aa", 1), getopt("bb"))); }\*(Aq p1 \-\- \-\-aa=20 \-\-bb p2
+
+// (p1, p2, 20, true) is printed
+.fam
+.fi
+.if n .RE
+.sp
+或者
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace myscript.bt \-\- p1 \-\-aa=20 \-\-bb p2
+.fam
+.fi
+.if n .RE
+.sp
+在这些示例中，有两个位置参数（\f(CRp1\fP、\f(CRp2\fP）
+和两个命名参数（\f(CRaa\fP，值为 \f(CR20\fP，
+以及 \f(CRbb\fP，值为 \f(CRtrue\fP）\&.
+.br
+命名程序参数需要 \f(CR=\fP 来赋值，布尔参数除外（如上例中的 \*(Aqbb\*(Aq）\&.
+.br
+.br
+关于如何访问位置参数和命名参数，\c
+.URL "https://github.com/bpftrace/bpftrace/blob/master/docs/language.md#command\-line\-parameters" "请阅读此处" "\&."
+
+.SH "语言"
+.sp
+bpftrace 的语法、类型和概念\c
+.URL "https://github.com/bpftrace/bpftrace/blob/master/docs/language.md" "可在此处获取" "\&."
+.SH "探针"
+.sp
+bpftrace 支持多种探针类型，
+允许用户把 BPF 程序附加到不同的事件上\&.
+.br
+每个探针以提供者（如 \f(CRkprobe\fP）开头，
+后跟以冒号（\f(CR:\fP）分隔的选项列表\&.
+.br
+选项的数量及其含义取决于提供者\&.
+.br
+可选地，指定的附加点前面可以带用户提供的名字加等号
+（如 \f(CRmyname=kprobe:.\|.\|.\fP）；
+这用于某些高级特性，通常省略\&.
+.br
+.URL "https://github.com/bpftrace/bpftrace/blob/master/docs/language.md#probes" "探针类型完整列表" "\&."
+.SH "标准库"
+.sp
+标准库包括\c
+.br
+.URL "https://github.com/bpftrace/bpftrace/blob/master/docs/stdlib.md#builtins" "内建变量" "、"
+.br
+.URL "https://github.com/bpftrace/bpftrace/blob/master/docs/stdlib.md#functions" "函数" "和"
+.br
+.URL "https://github.com/bpftrace/bpftrace/blob/master/docs/stdlib.md#map\-functions" "映射函数" "，"
+.br
+.URL "https://github.com/bpftrace/bpftrace/blob/master/docs/stdlib.md" "全部可在此处获取" "\&."
+.SH "配置"
+.SS "配置变量"
+.sp
+有些行为只能通过配置变量控制，\c
+.br
+.URL "https://github.com/bpftrace/bpftrace/blob/master/docs/language.md#config\-variables" "其列表见此" "\&."
+.br
+它们可以直接通过脚本中的 Config 块（位于所有探针之前）设置，
+也可以通过对应的环境变量设置；
+环境变量名为大写并带 \f(CRBPFTRACE_\fP 前缀，
+例如 \f(CRstack_mode\fP 的环境变量为 \f(CRBPFTRACE_STACK_MODE\fP\&.
+.SS "环境变量"
+.sp
+这些变量不属于上述标准配置变量集合，
+只能作为环境变量设置\&.
+.SS "BPFTRACE_BTF"
+.sp
+默认值：None
+.sp
+BTF 文件的路径\&.
+.br
+默认情况下，bpftrace 会在若干位置查找 BTF 文件，
+详见 src/btf.cpp\&.
+.SS "BPFTRACE_KERNEL_BUILD"
+.sp
+默认值：\f(CR/lib/modules/$(uname \-r)\fP
+.sp
+仅在内核为非树内构建时与 \f(CRBPFTRACE_KERNEL_SOURCE\fP 一起使用\&.
+.SS "BPFTRACE_KERNEL_SOURCE"
+.sp
+默认值：\f(CR/lib/modules/$(uname \-r)\fP
+.sp
+bpftrace 的某些特性需要内核头文件，
+它将在此目录中查找这些头文件\&.
+.SS "BPFTRACE_VMLINUX"
+.sp
+默认值：None
+.sp
+指定按偏移量附加 kprobe 时用于内核符号解析的 vmlinux 路径\&.
+.br
+若未给出该值，bpftrace 会在预定义的位置查找 vmlinux\&.
+.br
+详见 src/attached_probe.cpp:find_vmlinux()\&.
+.SS "BPFTRACE_COLOR"
+.sp
+默认值：auto
+.sp
+为 bpftrace 日志输出消息着色\&.
+.br
+有效值为 auto、always 和 never\&.
+.SH "选项详解"
+.SS "调试输出"
+.sp
+\f(CR\-d STAGE\fP 选项会产生调试输出\&.
+.br
+它会打印由 \fISTAGE\fP 参数指定的 bpftrace 执行阶段的输出\&.
+.br
+该选项可以多次使用（使用不同的阶段名），
+特殊值 \f(CRall\fP 会打印所有受支持阶段的输出\&.
+.br
+该选项还可以在一次调用中以逗号分隔给出多个阶段\&.
+.sp
+注意：这主要供 bpftrace 开发者使用\&.
+.sp
+支持的选项如下：
+.TS
+allbox tab(:);
+lt lt.
+T{
+.sp
+\f(CRast\fP
+T}:T{
+.sp
+每遍处理后打印\ 抽象语法树\fB\ \(lqAST\(rq\fR\&.
+T}
+T{
+.sp
+\f(CRcodegen\fP
+T}:T{
+.sp
+打印 \f(CRCodegenLLVM\fP 产生的未经优化的 LLVM IR\&.
+T}
+T{
+.sp
+\f(CRcodegen\-opt\fP
+T}:T{
+.sp
+打印优化后的 LLVM IR，即将被编译为 BPF 字节码的代码\&.
+T}
+T{
+.sp
+\f(CRdis\fP
+T}:T{
+.sp
+反汇编并打印 \f(CRlibbpf\fP\ 将看到\ 的生成字节码\&.
+仅在调试构建中可用\&.
+T}
+T{
+.sp
+\f(CRlibbpf\fP
+T}:T{
+.sp
+捕获并打印 bpftrace 所用\ 全部 libbpf 操作的 libbpf 日志\&.
+T}
+T{
+.sp
+\f(CRverifier\fP
+T}:T{
+.sp
+捕获并打印 BPF 验证器日志\&.
+T}
+T{
+.sp
+\f(CRall\fP
+T}:T{
+.sp
+打印上述所有阶段的输出\&.
+T}
+.TE
+.sp
+.SS "列出探针"
+.sp
+列出探针是发现当前系统支持哪些探针的方法\&.
+.br
+列出探针支持与常规附加相同的语法，
+也可以与 \f(CR\-e\fP 或文件名参数结合，
+以查看某个程序会附加到的所有探针\&.
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-l \*(Aqkprobe:*\*(Aq
+# bpftrace \-l \*(Aqt:syscalls:*openat*
+# bpftrace \-l \*(Aqkprobe:tcp*,trace
+# bpftrace \-l \*(Aqk:*socket*,tracepoint:syscalls:*tcp*\*(Aq
+# bpftrace \-l \-e \*(Aqtracepoint:xdp:mem_* { exit(); }\*(Aq
+# bpftrace \-l my_script.bt
+# bpftrace \-lv \*(Aqenum cpu_usage_stat\*(Aq
+.fam
+.fi
+.if n .RE
+.sp
+可以指定详细模式标志（\f(CR\-v\fP）来查看支持该功能的提供者的参数（\f(CRargs\fP）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-l \*(Aqfexit:tcp_reset,tracepoint:syscalls:sys_enter_openat\*(Aq \-v
+fexit:tcp_reset
+    struct sock * sk
+    struct sk_buff * skb
+tracepoint:syscalls:sys_enter_openat
+    int __syscall_nr
+    int dfd
+    const char * filename
+    int flags
+    umode_t mode
+
+# bpftrace \-l \*(Aquprobe:/bin/bash:rl_set_prompt\*(Aq \-v\&    # works only if /bin/bash has DWARF
+uprobe:/bin/bash:rl_set_prompt
+    const char *prompt
+
+# bpftrace \-lv \*(Aqstruct css_task_iter\*(Aq
+struct css_task_iter {
+        struct cgroup_subsys *ss;
+        unsigned int flags;
+        struct list_head *cset_pos;
+        struct list_head *cset_head;
+        struct list_head *tcset_pos;
+        struct list_head *tcset_head;
+        struct list_head *task_pos;
+        struct list_head *cur_tasks_head;
+        struct css_set *cur_cset;
+        struct css_set *cur_dcset;
+        struct task_struct *cur_task;
+        struct list_head iters_node;
+};
+.fam
+.fi
+.if n .RE
+.SS "预处理器选项"
+.sp
+\f(CR\-I\fP 选项可把目录加入 bpftrace 查找头文件的目录列表\&.
+.br
+可以多次定义\&.
+.sp
+.if n .RS 4
+.nf
+.fam C
+# cat program.bt
+#include <foo.h>
+
+begin { @ = FOO }
+
+# bpftrace program.bt
+
+definitions.h:1:10: fatal error: \*(Aqfoo.h\*(Aq file not found
+
+# /tmp/include
+foo.h
+
+# bpftrace \-I /tmp/include program.bt
+
+Attached 1 probe
+.fam
+.fi
+.if n .RE
+.sp
+\f(CR\-\-include\fP 选项可默认包含头文件\&.
+.br
+可以多次定义\&.
+.br
+头文件按定义的顺序包含，
+并且会在被执行的程序中的其他任何 include 之前包含\&.
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-\-include linux/path.h \-\-include linux/dcache.h \(rs
+    \-e \*(Aqkprobe:vfs_open { printf("open path: %s\(rsn", str(((struct path *)arg0).dentry.d_name.name)); }\*(Aq
+
+Attached 1 probe
+open path: .com.google.Chrome.ASsbu2
+open path: .com.google.Chrome.gimc10
+open path: .com.google.Chrome.R1234s
+.fam
+.fi
+.if n .RE
+.SS "详细输出"
+.sp
+\f(CR\-v\fP 选项会打印程序运行时的更多信息：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace \-v \-e \*(Aqtracepoint:syscalls:sys_enter_nanosleep { printf("%s is sleeping.\(rsn", comm); }\*(Aq
+AST node count: 7
+Attached 1 probe
+
+load tracepoint:syscalls:sys_enter_nanosleep, with BTF, with func_infos: Success
+
+Program ID: 111
+Attaching tracepoint:syscalls:sys_enter_nanosleep
+iscsid is sleeping.
+iscsid is sleeping.
+[...]
+.fam
+.fi
+.if n .RE
+
+.SH "术语"
+.TS
+allbox tab(:);
+lt lt.
+T{
+.sp
+BPF
+T}:T{
+.sp
+Berkeley Packet Filter：一种内核技术，
+最初为优化报文过滤器（如 tcpdump 表达式）的处理而开发\&.
+T}
+T{
+.sp
+BPF 映射
+T}:T{
+.sp
+一种 BPF 内存对象，bpftrace 用它创建更高层的对象\&.
+T}
+T{
+.sp
+BTF
+T}:T{
+.sp
+BPF Type Format：编码 BPF 程序/映射调试信息的元数据格式\&.
+T}
+T{
+.sp
+动态跟踪
+T}:T{
+.sp
+又称动态插桩，一种通过实时修改指令文本，
+对软件事件（如函数调用和返回）插桩的技术\&.
+目标软件通常不需要特殊能力来支持动态跟踪，
+只需提供 bpftrace 能读取的符号表\&.
+由于它对所有软件文本插桩，
+因此不被视为稳定的 API，
+目标函数也可能在源码之外没有文档\&.
+T}
+T{
+.sp
+eBPF
+T}:T{
+.sp
+Enhanced BPF：对 BPF 加以扩展的内核技术，
+使其能在任何事件上执行更通用的程序，
+如下面列出的 bpftrace 程序\&.
+它利用了 BPF 的沙箱虚拟机环境\&.
+另请注意，eBPF 常常直接简称为 BPF\&.
+T}
+T{
+.sp
+kprobes
+T}:T{
+.sp
+一种 Linux 内核技术，用于为内核函数提供动态跟踪\&.
+T}
+T{
+.sp
+探针
+T}:T{
+.sp
+软件或硬件中的插桩点，
+它产生的事件可以执行 bpftrace 程序\&.
+T}
+T{
+.sp
+静态跟踪
+T}:T{
+.sp
+代码中硬编码的插桩点\&.
+由于它们是固定的，可以作为稳定 API 的一部分提供并有文档记录\&.
+T}
+T{
+.sp
+tracepoints
+T}:T{
+.sp
+一种 Linux 内核技术，用于提供静态跟踪\&.
+T}
+T{
+.sp
+uprobes
+T}:T{
+.sp
+一种 Linux 内核技术，用于为用户态函数提供动态跟踪\&.
+T}
+T{
+.sp
+USDT
+T}:T{
+.sp
+User Statically\-Defined Tracing：用户态软件的静态跟踪点\&. 有些应用支持 USDT\&.
+T}
+.TE
+.sp
+.SH "程序文件"
+.sp
+保存为文件的程序通常称为脚本，
+可以通过指定其文件名来执行\&.
+.br
+约定使用 \f(CR.bt\fP 作为文件扩展名，但并非必需\&.
+.sp
+例如，用 \f(CRcat\fP 查看 sleepers.bt 文件：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# cat sleepers.bt
+
+tracepoint:syscalls:sys_enter_nanosleep {
+  printf("%s is sleeping.\(rsn", comm);
+}
+.fam
+.fi
+.if n .RE
+.sp
+然后调用它：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# bpftrace sleepers.bt
+
+Attached 1 probe
+iscsid is sleeping.
+iscsid is sleeping.
+.fam
+.fi
+.if n .RE
+.sp
+还可以把它设为可执行，以便独立运行\&.
+.br
+先在顶部加一行解释器（\f(CR#!\fP），
+既可以是已安装 bpftrace 的路径（默认在 /usr/local/bin），
+也可以是 \f(CRenv\fP 的路径（通常就是 \f(CR/usr/bin/env\fP）后接 \f(CRbpftrace\fP
+（这样它会在你的 \f(CR$PATH\fP 中查找 bpftrace）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+#!/usr/local/bin/bpftrace
+
+tracepoint:syscalls:sys_enter_nanosleep {
+  printf("%s is sleeping.\(rsn", comm);
+}
+.fam
+.fi
+.if n .RE
+.sp
+然后把它设为可执行：
+.sp
+.if n .RS 4
+.nf
+.fam C
+# chmod 755 sleepers.bt
+# ./sleepers.bt
+
+Attached 1 probe
+iscsid is sleeping.
+iscsid is sleeping.
+.fam
+.fi
+.if n .RE
+
