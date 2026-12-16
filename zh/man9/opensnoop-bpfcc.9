@@ -1,0 +1,173 @@
+.ll 140
+.TH opensnoop 9 "2020-02-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+opensnoop \- 跟踪 open() 系统调用。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B opensnoop [\-h] [\-T] [\-U] [\-x] [\-p PID] [\-t TID] [\-u UID]
+             [\-d DURATION] [\-n NAME] [\-e] [\-f FLAG_FILTER] [\-F]
+             [--cgroupmap MAPPATH] [--mntnsmap MAPPATH]
+.SH "描述"
+opensnoop 跟踪 open() 系统调用，
+显示哪些进程试图打开哪些文件。
+这有助于确定配置文件和日志文件的
+位置，也可用于排查出故障的应用程序，
+尤其是在启动阶段。
+.PP
+其实现方式是使用动态跟踪来跟踪内核
+的 sys_open() 函数；若该函数发生变化，
+工具也需要相应更新。
+.PP
+本工具利用了 Linux 4.4 的一项特性
+（bpf_perf_event_output()）；
+对于早于 4.4 的内核，请参阅
+tools/old 下的版本，它使用较旧的机制。
+.PP
+由于使用了 BPF，只有 root 用户
+才能使用本工具。
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明。
+.TP
+\-T
+包含时间戳列。
+.TP
+\-U
+显示 UID。
+.TP
+\-x
+仅打印失败的 open。
+.TP
+\-p PID
+仅跟踪此进程 ID（在内核中过滤）。
+.TP
+\-t TID
+仅跟踪此线程 ID（在内核中过滤）。
+.TP
+\-u UID
+仅跟踪此 UID（在内核中过滤）。
+.TP
+\-d DURATION
+跟踪的总持续时间（秒）。
+.TP
+\-n name
+仅打印名称与 \&'name\&' 部分匹配的进程
+.TP
+\-e
+显示扩展字段。
+.TP
+\-f FLAG
+按 open() 标志过滤，例如 O_WRONLY。
+.TP
+\-F
+对于相对路径打开的文件，显示完整路径。
+.TP
+\--cgroupmap MAPPATH
+仅跟踪此 BPF map 中的 cgroup
+（在内核中过滤）。
+.TP
+\--mntnsmap  MAPPATH
+仅跟踪此 BPF map 中的挂载命名空间
+（在内核中过滤）。
+.SH "示例"
+.TP
+跟踪所有 open() 系统调用：
+#
+.B opensnoop
+.TP
+跟踪所有 open() 系统调用，仅持续 10 秒：
+#
+.B opensnoop -d 10
+.TP
+跟踪所有 open() 系统调用，并包含时间戳：
+#
+.B opensnoop \-T
+.TP
+显示 UID：
+#
+.B opensnoop \-U
+.TP
+仅跟踪失败的 open() 系统调用：
+#
+.B opensnoop \-x
+.TP
+仅跟踪 PID 181：
+#
+.B opensnoop \-p 181
+.TP
+仅跟踪 UID 1000：
+#
+.B opensnoop \-u 1000
+.TP
+跟踪名称与 \&'ed\&' 部分匹配的进程的
+所有 open() 系统调用：
+#
+.B opensnoop \-n ed
+.TP
+显示扩展字段：
+#
+.B opensnoop \-e
+.TP
+仅打印写入类的调用：
+#
+.B opensnoop \-f O_WRONLY \-f O_RDWR
+.TP
+仅跟踪一组 cgroup（更多详情见 bcc
+源码中的 special_filtering.md）：
+#
+.B opensnoop \-\-cgroupmap /sys/fs/bpf/test01
+.SH "字段"
+.TP
+TIME(s)
+调用时间（秒）。
+.TP
+UID
+用户 ID
+.TP
+PID
+进程 ID
+.TP
+TID
+线程 ID
+.TP
+COMM
+进程名称
+.TP
+FD
+文件描述符（成功时），或 -1（失败时）
+.TP
+ERR
+错误号（见系统的 errno.h）
+.TP
+FLAGS
+传递给 open(2) 的标志（八进制）
+.TP
+PATH
+打开的路径
+.SH "开销"
+本工具跟踪内核的 open 函数，
+并为每个事件打印输出。
+由于其速率通常预计较低
+（< 1000/s），开销预计也可忽略。
+如果某个应用程序以很高的速率
+调用 open()，请在使用前先测试
+并了解其开销。
+.SH "来源"
+本工具来自 bcc。
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行版中配套的
+_examples.txt 文件，其中包含本工具的
+示例用法、输出和说明。
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定 \- 开发中。
+.SH "作者"
+Brendan Gregg, Rocky Xing
+.SH "相关命令"
+execsnoop(8), funccount(1)
