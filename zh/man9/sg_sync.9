@@ -1,0 +1,121 @@
+.ll 140
+.TH "SG_SYNC" "9" "May 2018" "sg3_utils\-1.43" "SCSI 与设备工具"
+.SH "名称"
+sg_sync \- 发送 SCSI SYNCHRONIZE CACHE 命令
+.SH "概述"
+.B sg_sync
+[\fI\-\-16\fR] [\fI\-\-count=COUNT\fR] [\fI\-\-group=GN\fR]
+[\fI\-\-help\fR] [\fI\-\-immed\fR] [\fI\-\-lba=LBA\fR] [\fI\-\-sync\-nv\fR]
+[\fI\-\-timeout=SECS\fR] [\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+.\" Add any additional description here
+向 \fIDEVICE\fR 发送 SYNCHRONIZE CACHE(10) 或 SYNCHRONIZE CACHE(16) 命令\&.
+.br
+这些命令是为 SCSI 块设备定义的（见 SBC\-3）\&.
+.br
+若命令成功，
+这些命令会确保缓存中持有最新版本的块
+都被写入介质（也叫作“与介质同步”）\&.
+.PP
+若 \fILBA\fR 和 \fICOUNT\fR 参数都为零（它们的默认值），
+则同步缓存中的所有块\&.
+.br
+若 \fILBA\fR 大于零而 \fICOUNT\fR 为零，
+则同步缓存中地址从 \fILBA\fR 起（含）
+到设备最高 lba 的所有块\&.
+.br
+若 \fILBA\fR 与 \fICOUNT\fR 都非零，
+则把缓存中地址位于 \fILBA\fR 到
+\fILBA\fR+\fICOUNT\fR\-1（含）范围内的块与介质同步\&.
+.SH "选项"
+长选项的参数对短选项同样是必需的\&.
+.TP
+\fB\-S\fR, \fB\-\-16\fR
+执行 SYNCHRONIZE CACHE(16) 命令\&.
+.br
+默认执行 SYNCHRONIZE CACHE(10) 命令\&.
+.TP
+\fB\-c\fR, \fB\-\-count\fR=\fICOUNT\fR
+\fICOUNT\fR 是从 \fILBA\fR 起（含）要同步的块数\&.
+.br
+默认值为 0\&.
+.br
+当为 0 时，
+同步缓存中从 \fILBA\fR 参数起（含）
+到最高块地址的所有块\&.
+.TP
+\fB\-g\fR, \fB\-\-group\fR=\fIGN\fR
+\fIGN\fR 是组号，取值范围为 0 到 63（含）\&.
+.br
+默认值为 0\&.
+.br
+组号用于划分设备内收集的数据\&.
+.br
+这是 SBC\-2 中的新特性，目前大概可以忽略\&.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出用法信息然后退出\&.
+.TP
+\fB\-i\fR, \fB\-\-immed\fR
+在 SYNCHRONIZE CACHE 命令中设置 IMMED 位\&.
+.br
+这指示设备，若命令格式可接受，
+立即返回 GOOD 状态，
+而不等待缓存中的块与介质同步（即写入介质）\&.
+.TP
+\fB\-l\fR, \fB\-\-lba\fR=\fILBA\fR
+\fILBA\fR 是缓存中要与介质同步的最低逻辑块地址\&.
+.br
+默认值为 0\&.
+.TP
+\fB\-s\fR, \fB\-\-sync\-nv\fR
+把（易失）缓存与不易失缓存同步\&.
+.br
+若未给出此选项（或设备中没有不易失缓存），
+则与介质同步\&.
+.br
+SYNC_NV 位在 SBC\-3 修订版 35d 中已废弃\&.
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR=\fISECS\fR
+\fISECS\fR 是操作系统允许 SYNCHRONIZE CACHE(16)
+完成（在其尝试取消该命令之前）的秒数\&.
+.br
+最好避免取消命令（通常通过任务管理功能“abort task”）\&.
+.br
+注意此选项只与 \fI\-\-16\fR 选项一起生效\&.
+.br
+SYNCHRONIZE CACHE(10) 和 SYNCHRONIZE CACHE(16) 的默认超时均为 60 秒\&.
+.br
+注意使用 \fI\-\-immed\fR 选项可以避免超时问题\&.
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度（即调试输出）\&.
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串然后退出\&.
+.SH "说明"
+使用 SYNCHRONIZE CACHE(16) 命令时，
+\fILBA\fR 最大可达 64 位，\fICOUNT\fR 最大可达 32 位\&.
+.br
+使用 SYNCHRONIZE CACHE(10) 命令时，
+\fILBA\fR 最大可达 32 位，\fICOUNT\fR 最大可达 16 位\&.
+.PP
+各种数值参数（如 \fILBA\fR）可以带倍数后缀，
+也可以用十六进制给出\&.
+.br
+参见 sg3_utils(8) 手册页的 "NUMERIC ARGUMENTS" 一节\&.
+.SH "退出状态"
+sg_sync 成功时退出状态为 0\&.
+.br
+否则参见 sg3_utils(8) 手册页\&.
+.SH "作者"
+由 Douglas Gilbert 编写\&.
+.SH "报告缺陷"
+请把缺陷报告到 <dgilbert at interlog dot com>\&.
+.SH "版权"
+Copyright \(co 2004\-2018 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "另见"
+.B sg_start(sg3_utils)
