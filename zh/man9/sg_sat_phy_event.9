@@ -1,0 +1,133 @@
+.ll 140
+.TH SG_SAT_PHY_EVENT "9" "July 2020" "sg3_utils\-1.46" "sg3_utils 工具"
+.SH "名称"
+sg_sat_phy_event \- 通过 SAT 直通使用 ATA READ LOG EXT
+获取 SATA phy 事件计数器
+.SH "概述"
+.B sg_sat_phy_event
+[\fI\-\-ck_cond\fR] [\fI\-\-extend\fR] [\fI\-\-help\fR] [\fI\-\-hex\fR]
+[\fI\-\-ignore\fR] [\fI\-\-len=\fR{16|12}] [\fI\-\-raw\fR] [\fI\-\-reset\fR]
+[\fI\-\-verbose\fR] [\fI\-\-version\fR] \fIDEVICE\fR
+.SH "描述"
+本工具向 \fIDEVICE\fR 发送一条 ATA READ LOG EXT，
+日志页（“地址”）设为 11h，并输出响应。
+日志页 11h 在 SATA 2.5 标准中定义，
+包含 phy 事件计数器。
+该命令不是直接发送给 \fIDEVICE\fR，
+而是经由 SCSI 传输发送，
+该传输假定包含 SCSI 到 ATA 转换（SAT）层（SATL）。
+SATL 可以位于操作系统驱动中、
+主机总线适配器固件中，
+或某种外部机箱中。
+.PP
+SAT 标准（SAT ANSI INCITS 431\-2007，
+先前草案：www.t10.org 上的 sat\-r09.pdf）
+定义了两条 SCSI “ATA PASS\-THROUGH” 命令：
+一条使用 16 字节的 “cdb”，
+另一条使用 12 字节 cdb。
+本工具默认使用 16 字节 cdb 变体。
+SAT\-2 也是标准：SAT\-2 ANSI INCITS 465\-2010，
+其先前草案是 sat2r09.pdf。
+SAT-3 项目已经启动，
+最新草案是 sat3r01.pdf。
+.SH "选项"
+长选项的参数对短选项同样是必需的。
+.TP
+\fB\-c\fR, \fB\-\-ck_cond\fR
+设置 ATA PASS\-THROUGH SCSI cdb 中的 CK_COND 位。
+默认设置为清除（即 0）。
+置位时，无论命令成功还是失败，
+SATL 都应给出包含 ATA Result 描述符的
+sense 缓冲区。
+清除时，仅当命令失败时，
+SATL 才应给出包含 ATA Result 描述符的
+sense 缓冲区。
+.TP
+\fB\-e\fR, \fB\-\-extend\fR
+设置 ATA PASS\-THROUGH SCSI cdb 中的 EXTEND 位。
+默认设置为清除（即 0）。
+置位时，向设备发送 48 位 LBA 命令。
+当 \fI\-\-len=12\fR 时，此选项无效。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+输出汇总命令行选项的用法信息，然后退出。
+若给出了 \fIDEVICE\fR，则忽略它。
+.TP
+\fB\-H\fR, \fB\-\-hex\fR
+以十六进制输出 ATA READ LOG EXT 响应。
+默认动作（即不带任何 '\-H' 选项）是
+以十六进制输出响应，
+按 16 位字分组（即 ATA 标准的偏好）。
+给出一次时，响应以 ASCII 十六进制字节输出
+（即 SCSI 标准的偏好）。
+给出两次（即 '\-HH'）时，
+输出为十六进制、按 16 位字分组，
+与默认相同，但不带标题。
+.TP
+\fB\-i\fR, \fB\-\-ignore\fR
+通常 phy 计数器标识符名称会被解码。
+给出此选项时，
+输出标识符的数值、厂商标志、
+数据长度（以字节计）以及对应的值。
+.TP
+\fB\-l\fR, \fB\-\-len\fR={16|12}
+这是 ATA PASS\-THROUGH 命令所用 SCSI cdb 的长度。
+参数可以是 16 或 12。默认是 16。
+较大的 cdb 尺寸是 ATA 设备
+48 位 LBA 寻址所必需的。
+另一方面，某些 SCSI 传输
+无法传递长于 12 字节的 SCSI 命令。
+.TP
+\fB\-r\fR, \fB\-\-raw\fR
+以二进制输出 ATA READ LOG EXT 响应。
+使用此选项时，
+输出应通过管道送入文件或另一个工具。
+二进制发送到 stdout，错误发送到 stderr。
+.TP
+\fB\-R\fR, \fB\-\-reset\fR
+在当前值返回、解码并显示之后，
+重置计数器。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+提高详细程度。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印版本字符串
+.SH "注释"
+SCSI ATA PASS\-THROUGH (12) 命令的操作码是 0xa1，
+它与 cd/dvd 刻录机使用的
+MMC 命令集 BLANK 命令冲突。
+因此，位于使用 MMC 的 ATAPI 设备
+（即外设设备类型为 5）之前的 SATL，
+大概应将操作码 0xa1 视为 BLANK 命令，
+并将其透传给 cd/dvd 驱动器。
+ATA PASS\-THROUGH (16) 命令的操作码（0x85）
+不与任何命令冲突，因此是更好的选择。
+.PP
+在 2.4 系列 Linux 内核中，
+\fIDEVICE\fR 必须是 SCSI 通用（sg）设备。
+在 2.6 系列中，也可以指定块设备
+（例如磁盘和 ATAPI DVD）。
+例如 "sg_inq /dev/sda" 在 2.6 系列内核中可以工作。
+自 lk 2.6.6 起，也可以使用其他 SCSI “char” 设备名
+（例如 "/dev/st0m"）。
+在 lk 2.6.29 之前，
+USB 大容量存储将 sense 数据限制为 18 字节，
+这使得 \fB\-\-ck_cond\fR 选项
+产生奇怪的（截断的）结果。
+.SH "退出状态"
+sg_sat_identify 成功时退出状态为 0。
+否则见 sg3_utils(8) man 页。
+.SH "作者"
+由 Douglas Gilbert 编写
+.SH "报告缺陷"
+将缺陷报告至 <dgilbert at interlog dot com>。
+.SH "版权"
+Copyright \(co 2006\-2020 Douglas Gilbert
+.br
+This software is distributed under a BSD\-2\-Clause license. There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+.SH "相关命令"
+.ad l
+.B sg_sat_identify,sg_sat_read_gplog(sg3_utils),
+.B smp_rep_phy_err_log(smp_utils),sdparm(sdparm),hdparm(hdparm)
