@@ -1,0 +1,269 @@
+.ll 140
+.TH tcpconnect 9 "2020-02-20" "USER COMMANDS" "用户命令"
+.SH "名称"
+tcpconnect \- 跟踪 TCP 主动连接（connect()）。
+使用 Linux eBPF/bcc\&.
+.SH "概述"
+.B tcpconnect [\-h] [\-c] [\-t] [\-p PID] [-P PORT] [\-4 | \-6] [\-L] [-u UID] [-U] [\-\-cgroupmap MAPPATH] [\-\-mntnsmap MAPPATH] [\-d]
+.SH "描述"
+本工具跟踪 TCP 主动连接
+（例如经 connect() 系统调用发起的连接；
+accept() 是被动连接）。
+这可用于一般故障排查，
+查看本地服务器发起了哪些连接\&.
+.PP
+所有连接尝试都会被跟踪，
+即使最终失败\&.
+.PP
+其工作原理是使用动态跟踪
+跟踪内核的 tcp_v4_connect() 与
+tcp_v6_connect() 函数，
+若这些函数有变化，
+本工具也需相应更新\&.
+.PP
+指定 \-d 或 \-\-dns 选项时，
+本工具还会将 connect 调用
+与最近一次匹配所连 IP 的
+DNS 查询关联起来。
+该功能通过跟踪内核
+udp_recvmsg() 函数收集
+DNS 响应来实现\&.
+.PP
+由于使用了 BPF，
+只有 root 用户才能使用本工具\&.
+.SH "运行要求"
+CONFIG_BPF 和 bcc\&.
+.PP
+若使用 \-d 或 \-\-dns 选项，
+必须安装 dnslib 与 cachetools
+两个 Python 包。
+可用 pip3 安装，
+或在 Ubuntu 18.04+ 上用 apt
+安装 python3\-dnslib 与
+python3\-cachetools 包\&.
+.SH "选项"
+.TP
+\-h
+打印使用说明\&.
+.TP
+\-t
+包含时间戳列\&.
+.TP
+\-c
+按源 IP 与目标 IP/端口
+统计连接次数\&.
+.TP
+\-p PID
+仅跟踪此进程 ID
+（在内核内过滤）\&.
+.TP
+\-P PORT
+要跟踪的目标端口列表，
+以逗号分隔
+（在内核内过滤）\&.
+.TP
+\-4
+仅跟踪 IPv4 协议族\&.
+.TP
+\-6
+仅跟踪 IPv6 协议族\&.
+.TP
+\-L
+包含 LPORT 列\&.
+.TP
+\-U
+包含 UID 列\&.
+.TP
+\-u UID
+仅跟踪此 UID
+（在内核内过滤）\&.
+.TP
+\-\-cgroupmap MAPPATH
+仅跟踪此 BPF 映射中的 cgroup
+（在内核内过滤）\&.
+.TP
+\--mntnsmap  MAPPATH
+仅跟踪此 BPF 映射中的
+挂载命名空间
+（在内核内过滤）\&.
+.TP
+\-d
+显示与 connect 调用中 IP 地址
+对应的最近一次 DNS 查询。
+它很可能与其它列中的
+TCP 连接细节相关，
+但并不保证。
+该功能通过跟踪 udp_recvmsg
+内核函数、记录服务器收到的
+DNS 响应来实现。
+它仅支持长度不超过
+512 字节的 UDP DNS 包。
+Python 代码在内存中缓存
+10k 条 DNS 响应，
+最长保留 24 小时\&.
+.PP
+若系统收到 DNS 响应与
+跟踪到使用该响应中 IP 的
+connect 系统调用之间的
+时间差（毫秒）大于 100ms，
+本工具会在查询之后
+报告这一差值。
+对大多数应用而言，
+这些差值应相对较短。
+响应与 connect 之间延迟很长，
+可能表示异常活动，
+也可能表示所请求的 DNS 名称
+与 connect 系统调用所用的 IP
+之间存在误关联\&.
+.PP
+\-d 选项不能与计数功能
+（选项 \-c）同时使用
+.SH "示例"
+.TP
+跟踪所有 TCP 主动连接：
+#
+.B tcpconnect
+.TP
+跟踪所有 TCP 连接，
+并包含时间戳：
+#
+.B tcpconnect \-t
+.TP
+跟踪所有 TCP 连接，
+并为每个所连 IP 包含
+最近一次匹配的 DNS 查询
+#
+.B tcpconnect \-d
+.TP
+仅跟踪 PID 181：
+#
+.B tcpconnect \-p 181
+.TP
+仅跟踪端口 80 与 81：
+#
+.B tcpconnect \-P 80,81
+.TP
+仅跟踪 IPv4 协议族：
+#
+.B tcpconnect -4
+.TP
+仅跟踪 IPv6 协议族：
+#
+.B tcpconnect -6
+.TP
+跟踪所有 TCP 连接，
+并包含 LPORT：
+#
+.B tcpconnect \-L
+.TP
+跟踪所有 TCP 连接，
+并包含 UID：
+#
+.B tcpconnect \-U
+.TP
+仅跟踪 UID 1000：
+#
+.B tcpconnect \-u 1000
+.TP
+按源 IP 与目标 IP/端口
+统计连接次数：
+#
+.B tcpconnect \-c
+.TP
+仅跟踪一组 cgroup
+（详情见 bcc 源码中的
+special_filtering.md）：
+#
+.B tcpconnect \-\-cgroupmap /sys/fs/bpf/test01
+.TP
+仅跟踪一组挂载命名空间
+（详情见 bcc 源码中的
+special_filtering.md）：
+#
+.B tcpconnect \-\-mntnsmap /sys/fs/bpf/mnt_ns_set
+.SH "字段"
+.TP
+TIME(s)
+调用时间，以秒计\&.
+.TP
+UID
+用户 ID
+.TP
+PID
+进程 ID
+.TP
+COMM
+进程名
+.TP
+IP
+IP 地址协议族（4 或 6）
+.TP
+SADDR
+源 IP 地址\&.
+.TP
+LPORT
+源端口
+.TP
+DADDR
+目标 IP 地址\&.
+.TP
+DPORT
+目标端口
+.TP
+CONNECTS
+自启动以来累计的
+主动连接数\&.
+.TP
+QUERY
+显示与 connect 调用中 IP 地址
+对应的最近一次 DNS 查询。
+它很可能与其它列中的
+TCP 连接细节相关，
+但并不保证\&.
+.SH "开销"
+本工具跟踪内核的
+tcp_v[46]_connect 函数，
+并为每个事件打印输出。
+由于其速率通常预计较低
+（< 1000/s），
+开销预计也可忽略不计。
+若某应用以很高的速率
+调用 connect()，
+例如代理服务器，
+则应在使用前测试并
+了解这一开销\&.
+.PP
+若使用 \-d 选项跟踪 DNS 请求，
+本工具会跟踪 udp_recvmsg 函数，
+并为来自 UDP 端口 53 的
+任何包生成事件。
+该事件包含最多 512 字节的
+UDP 包载荷。
+典型应用不会大量使用 UDP，
+因此跟踪 udp_recvmsg 的
+性能开销预计可忽略不计；
+但是，若某应用接收大量
+UDP 包，则应测试并了解
+跟踪每条所收 UDP 消息的开销。
+此外，在 DNS 服务器上运行
+本工具的性能开销预计
+高于平均水平，
+因为所有 DNS 响应包
+都会被复制到用户空间\&.
+.SH "来源"
+本工具来自 bcc\&.
+.IP
+https://github.com/iovisor/bcc
+.PP
+另请查看 bcc 发行包中
+配套的 _examples.txt 文件，
+其中包含本工具的示例用法、
+输出与说明\&.
+.SH "操作系统"
+Linux
+.SH "稳定性"
+不稳定——开发中\&.
+.SH "作者"
+Brendan Gregg
+.SH "相关命令"
+tcptracer(8), tcpaccept(8), funccount(8), tcpdump(8)
