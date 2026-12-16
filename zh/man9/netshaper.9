@@ -1,0 +1,228 @@
+.ll 140
+.TH NETSHAPER "9" "7 Oct 2025" "iproute2" "系统管理命令"
+.SH "名称"
+netshaper \- 显示/操纵网络设备硬件整形配置
+.SH "概述"
+
+.ad l
+.in +8
+.ti -8
+.B netshaper
+.RI "[ " OPTIONS " ] { " COMMAND " | "
+.BR help " }"
+.sp
+
+.ti -8
+.IR OPTIONS " := { "
+\fB\-V\fR[\fIersion\fR] |
+\fB\-c\fR[\fIolor\fR] |
+\fB\-help\fR }
+
+.ti -8
+.B "netshaper set"
+.B dev
+.IR DEV
+.B handle scope
+.IR HANDLE_SCOPE
+.RI "[ " id
+.IR HANDLE_ID " ]"
+.B bw-max
+.IR BW_MAX
+
+.ti -8
+.B "netshaper" " { " show " | " delete " }"
+.B dev
+.IR DEV
+.B handle scope
+.IR HANDLE_SCOPE
+.RI "[ " id
+.IR HANDLE_ID " ]"
+
+.SH "描述"
+.B netshaper
+用于配置和管理网络设备上可用的
+硬件限速（整形）能力。该 API 可控制
+不同层级的整形器，包括网络设备、
+队列和调度节点，从而操纵设备的
+调度树。
+
+每个整形器在设备内由一个
+.IR handle
+唯一标识，该句柄由一个
+.I scope
+和一个可选的
+.IR id
+组成。根据 scope 的取值，整形器
+附着在特定的硬件对象上：
+
+.TP
+.B netdev
+附着在整个网络设备上的整形器。
+.I id
+参数在此作用域下可选
+（未指定时默认为 0）。
+
+.TP
+.B queue
+附着在特定设备队列上的整形器。
+.I id
+参数必填，用于指定队列编号。
+
+.TP
+.B node
+代表调度组的整形器，可放置在
+调度树中的任意位置。
+.I id
+参数必填。
+
+.SH "命令"
+
+.SS
+.B netshaper set
+- 创建或更新整形器配置
+
+以指定参数创建或更新整形器。
+除
+.I id
+（netdev 作用域）外，所有参数
+均为必填。
+
+.SS
+.B netshaper show
+- 显示整形器信息
+
+显示指定整形器的当前配置，
+包括带宽限制和设备信息。
+
+.SS
+.B netshaper delete
+- 删除整形器配置
+
+从设备上删除指定的整形器配置。
+
+.SH "参数"
+
+.TP
+.BI dev " DEV"
+指定要操作的网络设备名称。
+
+.TP
+.B handle
+定义整形器句柄，由以下部分组成：
+
+.RS
+.TP
+.BI scope " HANDLE_SCOPE"
+整形器作用域，可为：
+.BR netdev "（设备级整形器）、"
+.BR queue "（队列级整形器）或"
+.BR node "（调度节点整形器）。"
+
+.TP
+.BI id " HANDLE_ID"
+整形器的数值标识符。对
+.B netdev
+作用域可选（默认为 0），对
+.B queue
+和
+.B node
+作用域必填。
+.RE
+
+.TP
+.BI bw-max " BW_MAX"
+整形器的最大带宽限制。接受带
+后缀的数值：
+.BR kbit "、" mbit "、" gbit
+分别表示千比特、兆比特和
+吉比特每秒。
+
+.SH "选项"
+
+.TP
+.BR \-V ", " \-Version
+打印
+.B netshaper
+工具的版本并退出。
+
+.TP
+.BR \-c [ color "] = {" always " | " auto " | " never }
+配置彩色输出。若省略参数或为
+.BR always ，
+无论标准输出状态如何都启用
+彩色输出。若参数为
+.BR auto ，
+先检查标准输出是否为终端，
+再决定是否启用彩色输出。若参数为
+.BR never ，
+禁用彩色输出。若多次指定，
+以最后一次为准。
+
+.TP
+.B \-help
+显示用法信息并退出。
+
+.SH "示例"
+
+.TP
+.B 示例 1：创建设备级整形器（id 可选）
+.nf
+# netshaper set dev foo handle scope netdev bw-max 10gbit
+.fi
+.RS
+创建一个 netdev 作用域的整形器，
+id 默认为 0，并将最大带宽设为
+10 吉比特每秒。
+.RE
+
+.TP
+.B 示例 2：显示整形器配置
+.nf
+# netshaper show dev foo handle scope netdev
+.fi
+.RS
+显示指定设备和句柄的当前
+整形器配置。
+.RE
+
+.TP
+.B 示例 3：删除整形器配置
+.nf
+# netshaper delete dev eth0 handle scope netdev
+.fi
+.RS
+删除指定的整形器配置。
+.RE
+
+.SH "注释"
+.IP \(bu
+对
+.B netdev
+作用域，
+.I id
+参数可选，未指定时默认为 0。
+.IP \(bu
+对
+.B queue
+和
+.B node
+作用域，
+.I id
+参数必填。
+.IP \(bu
+带宽数值支持标准后缀：
+.BR kbit "（千比特每秒）、"
+.BR mbit "（兆比特每秒）、"
+.BR gbit "（吉比特每秒）。"
+.IP \(bu
+本命令目前支持基本的整形器
+操作。后续将根据需求增加
+更多功能。
+
+.SH "相关命令"
+.BR ip (8),
+.BR ip-link (8),
+.BR tc (8)
+
+.SH "作者"
+Erni Sri Satya Vennela <ernis@linux.microsoft.com>
