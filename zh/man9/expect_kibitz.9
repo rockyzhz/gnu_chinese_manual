@@ -1,0 +1,258 @@
+.ll 140
+.TH "KIBITZ" "9" "19 October 1994" "" "用户命令"
+.SH "名称"
+kibitz \- 让两个人与同一个 shell 交互
+.SH "概要"
+.B kibitz
+[
+.I kibitz-args
+]
+.I user
+[
+.I program program-args...
+]
+.br
+.B kibitz
+[
+.I kibitz-args
+]
+.I user@host
+[
+.I program program-args...
+]
+.SH "简介"
+.B kibitz
+允许多个（两个或更多）用户与同一个 shell（或任意程序）
+交互。用途包括：
+.RS
+.TP 4
+\(bu
+新手用户可以向有经验的用户求助。借助
+.BR kibitz ，
+有经验的用户可以看到新手正在做什么，
+并在需要时给出建议或演示正确做法。
+.TP
+\(bu
+运行
+.B kibitz
+后再启动全屏编辑器，人们就能进行对话，
+同时保留向后滚动、保存整个对话，
+甚至在对话进行中编辑对话的能力。
+.TP
+\(bu
+人们可以组队玩游戏、编辑文档，或完成其他
+各取所长、优势互补的协作任务。
+.RE
+.SH "用法"
+要启动
+.BR kibitz ，
+user1
+运行 kibitz，并把要 kibitz 的用户作为参数给出。
+例如：
+
+	kibitz user2
+
+.B kibitz
+会启动一个新的 shell（如果命令行上给出了其他程序，
+则启动该程序），同时提示 user2 运行
+.BR kibitz 。
+如果 user2 按提示运行
+.B kibitz
+，两位用户的击键都会成为该 shell 的输入。
+同样，两位用户都会收到该 shell 的输出。
+
+要终止
+.B kibitz
+，只需终止 shell 本身即可。例如，任意一方键入 ^D
+（且 shell 接受它作为 EOF），shell 就会终止，
+随后
+.BR kibitz
+也会终止。
+
+通常，所有字符都原样传递。但如果输入了转义字符
+（在
+.B kibitz
+启动时会说明），用户就可以直接与
+.B kibitz
+解释器对话。此时可以给出任何
+.BR Expect (1)
+或
+.BR Tcl (3)
+命令。此外，在解释器中还可以使用作业控制，
+例如暂停或重启
+.BR kibitz 。
+
+不同的进程可以带来不同的效果。例如，可以用下面的命令
+模拟双向的
+.BR write (1)
+会话：
+
+	kibitz user2 sleep 1000000
+
+.SH "参数"
+.B kibitz
+接受参数，这些参数同样应以空白分隔。
+
+.B \-noproc
+标志让
+.B kibitz
+在下面没有进程的情况下运行。字符会被传递给另一个
+.BR kibitz 。
+这对于把多个交互式进程连接在一起特别有用。
+在此模式下，字符不会回显给键入者。
+
+.B \-noescape
+禁用转义字符。
+
+.BI \-escape " char"
+设置转义字符。默认的转义字符是 ^]。
+
+.B \-silent
+关闭描述 kibitz 正在做什么以发起连接的信息性消息。
+
+.BI \-tty " ttyname"
+指定邀请应发送到的 tty。
+
+如果你在远程计算机上对 user2 启动
+.B kibitz
+，
+.B kibitz
+会用你当前的用户名对远程计算机执行
+.B rlogin
+。选项
+.BI \-proxy " username"
+让
+.B rlogin
+使用
+.I username
+进行远程登录（例如你在远程计算机上的账户
+使用了不同的用户名）。如果没有给出
+.B \-proxy
+标志，
+.B kibitz
+就尝试按以下顺序确定你当前的用户名：先检查环境变量
+USER 和 LOGNAME，再使用命令
+.B whoami
+和
+.BR logname 。
+
+参数
+.B \-noescape
+和
+.B \-escape
+也可以在 user2 被提示运行
+.BR kibitz
+时给出。
+.SH "两个以上用户"
+kibitz 的当前实现明确只理解两个用户，
+不过，仍然可以通过 kibitz 另一个
+.BR kibitz
+来让三个（或更多）用户进行 kibitz。
+例如，下面的命令用当前用户、user2 和 user3 运行
+.B kibitz ：
+
+	% kibitz user2 kibitz user3
+
+只需追加更多「kibitz user」命令，就可以添加更多用户。
+
+.B xkibitz
+脚本与
+.B kibitz
+类似，但支持动态添加额外用户（以及移除用户）的能力。
+.SH "注意事项"
+.B kibitz
+假定第 2 个用户与第 1 个用户具有相同的终端类型和大小。
+如果这一假定不正确，图形程序可能显示异常。
+
+.B kibitz
+能处理字符图形，但无法处理位图图形。因此，
+.nf
+
+	% xterm \-e kibitz    will work
+	% kibitz xterm       will not work
+
+.fi
+不过，借助
+.B xkibitz
+可以得到后一条命令的效果
+（参见下面的「相关命令」）。
+.B kibitz
+使用的权限与 rlogin、rsh 等相同。因此，你只能对
+你能 rlogin 的主机上的用户使用
+.B kibitz 。
+同样，如果 rlogin 会要求口令，
+.B kibitz
+也会在远程主机上提示输入口令。
+
+如果你要对远程主机上的用户使用
+.B kibitz
+，
+.B kibitz
+需要把你的提示符与登录过程中可能出现在它前面的
+其他内容区分开。（理想情况下取提示符末尾，
+但任意部分都足够。）如果你的提示符不常见，可把
+环境变量 EXPECT_PROMPT 设置为
+.BR egrep (1)
+风格的正则表达式。方括号在字符范围中应前置一个反斜杠，
+若要匹配字面方括号则应前置三个反斜杠。
+默认的提示符正则 r.e.\& 是 "($|%|#)\ "。
+
+.B kibitz
+需要两台主机上都安装
+.B kibitz
+程序。
+.B kibitz
+需要
+.BR expect (1) 。
+
+相比之下，
+.B xkibitz
+脚本使用 X 授权机制进行主机间通信，
+因此不需要登录、识别你的提示符，也不要求
+远程主机上安装 kibitz。不过它确实需要访问其他
+X 服务器的权限。
+.SH "缺陷"
+早期版本的 Sun tmpfs 中有一个缺陷，会导致
+.B kibitz
+崩溃。如果
+.B kibitz
+报告 "error flushing ...: Is a directory"，
+请向 Sun 索要补丁 #100174。
+
+如果你的 Expect 未编译进多进程支持
+（即没有可用的 select 或 poll），你就无法运行 kibitz。
+.SH "环境变量"
+如果没有在命令行上给出其他程序，则使用环境变量 SHELL
+来决定要启动的 shell。
+
+如果环境变量 EXPECT_PROMPT 存在，则它会被当作一个正则表达式，
+用于匹配登录提示符的末尾（但不会在登录过程中
+以其他方式出现）。
+另参见上文的「注意事项」。
+
+如果环境变量 USER 或 LOGNAME 已定义，在对远程计算机使用
+.B kibitz
+时，它们会被用来确定当前用户名。参见上文「参数」一节中
+.B \-proxy
+选项的说明。
+.SH "相关命令"
+.BR Tcl (3),
+.BR libexpect (3),
+.BR xkibitz (1)
+.br
+.I
+"Exploring Expect: A Tcl-Based Toolkit for Automating Interactive Programs"
+\fR作者 Don Libes，
+O'Reilly and Associates，1995 年 1 月\&。
+.br
+.I
+"Kibitz \- Connecting Multiple Interactive Programs Together", \fR作者 Don Libes,
+Software \- Practice & Experience, John Wiley & Sons, West Sussex, England,
+Vol.\& 23, No.\& 5, May, 1993.
+.SH "作者"
+Don Libes，美国国家标准与技术研究院
+
+.B kibitz
+is in the public domain.
+NIST and I would
+appreciate credit if this program or parts of it are used.
