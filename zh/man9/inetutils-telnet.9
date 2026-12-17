@@ -1,0 +1,710 @@
+.ll 140
+.\" Copyright (c) 1983, 1990, 1993
+.\"	The Regents of the University of California.  All rights reserved.
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\" 4. Neither the name of the University nor the names of its contributors
+.\"    may be used to endorse or promote products derived from this software
+.\"    without specific prior written permission.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS "AS IS" AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.\"	@(#)telnet.1	8.6 (Berkeley) 6/1/94
+.\"
+.TH "telnet" "9" "February 9, 2019" "GNU Network Utilities" "用户命令"
+.SH "名称"
+telnet \- TELNET 协议的用户界面
+.SH "概要"
+\fBtelnet\fR [\fIoptions\fR ...] [\fIhost\fR [\fIport\fR]]
+.SH "描述"
+\fBtelnet\fR 命令用于使用 TELNET 协议与另一台主机通信。
+如果调用 \fBtelnet\fR 时不带 \fIhost\fR 参数，
+它进入命令模式，其提示符为 \fBtelnet>\fR。
+在此模式下，它接受并执行下面列出的命令。
+如果带参数调用，则以这些参数执行一次 \fBopen\fR 命令。
+.SH "选项"
+.TP
+\fB\-4\fR, \fB\-ipv4\fR
+使用 IPv4 连接主机。
+.TP
+\fB\-6\fR, \fB\-ipv6\fR
+使用 IPv6 连接主机。
+.TP
+\fB\-8\fR, \fB\-binary\fR
+指定 8 位数据通路。
+这会尝试在输入和输出两个方向上协商 TELNET BINARY 选项。
+.TP
+\fB\-L\fR, \fB\-binary-output\fR
+在输出方向上指定 8 位数据通路。
+这会在输出方向上协商 BINARY 选项。
+.TP
+\fB\-e\fR, \fB\-escape\fR \fIescape-char\fR
+把 \fBtelnet\fR 的初始转义字符设置为 \fIescape-char\fR。
+如果省略 \fIescape-char\fR，则没有转义字符。
+.TP
+\fB\-E\fR, \fB\-no-escape\fR
+禁止任何字符被识别为转义字符。
+.TP
+\fB\-a\fR, \fB\-login\fR
+尝试自动登录。
+目前，如果远程系统支持，则通过 ENVIRON 选项的 USER 变量发送用户名。
+所用的名字是 \fBgetlogin\fR(2) 返回的当前用户名（如果它与当前用户 ID 相符），
+否则是与该用户 ID 关联的名字。
+.TP
+\fB\-K\fR, \fB\-no-login\fR
+指定不向远程系统自动登录。
+.TP
+\fB\-l\fR, \fB\-user\fR \fIuser\fR
+连接远程系统时，如果远程系统理解 ENVIRON 选项，
+则 \fIuser\fR 作为 USER 变量的值发送给远程系统。
+该选项隐含 \fB\-a\fR 选项。
+该选项也可以与 \fBopen\fR 命令一起使用。
+.TP
+\fB\-n\fR, \fB\-trace\fR \fItracefile\fR
+打开 \fItracefile\fR 以记录跟踪信息。
+参见下面的 \fBset tracefile\fR 命令。
+.TP
+\fB\-r\fR, \fB\-rlogin\fR
+指定类似于 \fBrlogin\fR(1) 的用户界面。
+在此模式下，转义字符设置为波浪号（~），除非被 \fB\-e\fR 选项修改。
+.TP
+\fB\-c\fR, \fB\-no-rc\fR
+禁止读取用户的 \fB.telnetrc\fR 文件。
+（参见本手册页中的 \fBtoggle skiprc\fR 命令。）
+.TP
+\fB\-d\fR, \fB\-debug\fR
+把 \fBdebug\fR 开关的初始值设为 TRUE。
+.TP
+\fB\-x\fR, \fB\-encrypt\fR
+在可能的情况下打开数据流加密。
+.TP
+\fB\-X\fR, \fB\-disable-auth\fR \fIatype\fR
+禁用 \fIatype\fR 类型的认证。
+.TP
+\fB\-k\fR, \fB\-realm\fR \fIrealm\fR
+如果正在使用 Kerberos 认证，则 \fB\-k\fR 选项请求
+telnet 在 \fIrealm\fR 域而不是远程主机自身的域中
+为远程主机获取票据，
+后者由 \fBkrb_realmofhost\fR(3) 确定。
+.TP
+\fIhost\fR
+表示远程主机的正式名称、别名或 Internet 地址。
+.TP
+\fIport\fR
+表示端口号（应用程序的地址）。
+如果未指定端口号，则使用默认的 \fBtelnet\fR 端口。
+.SH "操作"
+在 rlogin 模式下，形如 \fB~.\fR 的一行会断开与远程主机的连接；
+\fB~\fR 是 telnet 的转义字符。
+同样，形如 \fB~^Z\fR 的一行会挂起 telnet 会话。
+形如 \fB~^]\fR 的一行会转义到普通的 telnet 转义提示符。
+.PP
+连接打开之后，\fBtelnet\fR 会尝试启用 TELNET LINEMODE 选项。
+如果失败，\fBtelnet\fR 会退回到两种输入模式之一：
+「逐字符输入」或「旧式逐行输入」，具体取决于远程系统支持哪一种。
+.PP
+当 LINEMODE 启用时，字符处理在本地系统上进行，由远程系统控制。
+当需要禁用输入编辑或字符回显时，远程系统会转发这些信息。
+远程系统还会转发其上发生的任何特殊字符的变化，
+以便它们在本地系统上生效。
+.PP
+在「逐字符输入」模式下，输入的大多数文本会立即发送给远程主机处理。
+.PP
+在「旧式逐行输入」模式下，所有文本都在本地回显，
+并且（通常）只有完整的行才发送给远程主机。
+「本地回显字符」（初始为「^E」）可用于关闭和打开本地回显
+（这主要用于输入密码而不回显密码）。
+.PP
+如果启用了 LINEMODE 选项，或者 \fBlocalchars\fR 开关为 TRUE
+（「旧式逐行输入」模式的默认值；参见下文），
+则用户的 \fBquit\fR、\fBintr\fR 和 \fBflush\fR 字符会被本地截获，
+并以 TELNET 协议序列的形式发送到远端。
+如果 LINEMODE 曾经被启用，那么用户的 \fBsusp\fR 和 \fBeof\fR
+也会作为 TELNET 协议序列发送，
+并且 \fBquit\fR 作为 TELNET ABORT 而不是 BREAK 发送。
+有一些选项（参见下面的 \fBtoggle autoflush\fR 和
+\fBtoggle autosynch\fR）会使该动作清空后续发往终端的输出
+（直到远程主机确认了该 TELNET 序列），
+并清空先前的终端输入（针对 \fBquit\fR 和 \fBintr\fR）。
+.PP
+连接到远程主机时，通过键入 \fBtelnet\fR 的「转义字符」
+（初始为「^]」）可以进入 \fBtelnet\fR 命令模式。
+处于命令模式时，可以使用常规的终端编辑习惯。
+.PP
+下面列出了可用的 \fBtelnet\fR 命令。
+每条命令只需键入足以唯一标识它的那部分即可
+（对于 \fBmode\fR、\fBset\fR、\fBtoggle\fR、\fBunset\fR、\fBslc\fR、
+\fBenviron\fR 和 \fBdisplay\fR 命令的参数也是如此）。
+.TP
+\fBauth\fR \fIargument\fR ...
+\fBauth\fR 命令用于操作通过 TELNET AUTHENTICATE 选项发送的信息。
+\fBauth\fR 命令的有效参数如下：
+.RS 4
+.TP
+\fBdisable\fR \fItype\fR
+禁用指定类型的认证。
+要获得可用类型的列表，请使用 \fBauth disable ?\fR 命令。
+.TP
+\fBenable\fR \fItype\fR
+启用指定类型的认证。
+要获得可用类型的列表，请使用 \fBauth enable ?\fR 命令。
+.TP
+\fBstatus\fR
+列出各类认证的当前状态。
+.RE
+.TP
+\fBclose\fR
+关闭一个 TELNET 会话并返回命令模式。
+.TP
+\fBdisplay\fR \fIargument\fR ...
+显示全部或部分 \fBset\fR 与 \fBtoggle\fR 的值（参见下文）。
+.TP
+\fBencrypt\fR \fIargument\fR ...
+\fBencrypt\fR 命令用于操作通过 TELNET ENCRYPT 选项发送的信息。
+.PP
+注意：由于出口管制，TELNET ENCRYPT 选项在美国和加拿大以外不受支持。
+.PP
+\fBencrypt\fR 命令的有效参数如下：
+.RS 4
+.TP
+\fBdisable\fR \fItype\fR \fB[input|output]\fR
+禁用指定类型的加密。
+如果省略 input 和 output，则输入和输出都被禁用。
+要获得可用类型的列表，请使用 \fBencrypt disable ?\fR 命令。
+.TP
+\fBenable\fR \fItype\fR \fB[input|output]\fR
+启用指定类型的加密。
+如果省略 input 和 output，则输入和输出都被启用。
+要获得可用类型的列表，请使用 \fBencrypt enable ?\fR 命令。
+.TP
+\fBinput\fR
+等同于 \fBencrypt start input\fR 命令。
+.TP
+\fB\-input\fR
+等同于 \fBencrypt stop input\fR 命令。
+.TP
+\fBoutput\fR
+等同于 \fBencrypt start output\fR 命令。
+.TP
+\fB\-output\fR
+等同于 \fBencrypt stop output\fR 命令。
+.TP
+\fBstart\fR \fB[input|output]\fR
+尝试开始加密。
+如果省略 \fBinput\fR 和 \fBoutput\fR，则输入和输出都被启用。
+要获得可用类型的列表，请使用 \fBencrypt enable ?\fR 命令。
+.TP
+\fBstatus\fR
+列出加密的当前状态。
+.TP
+\fBstop\fR \fB[input|output]\fR
+停止加密。
+如果省略 input 和 output，则输入和输出上的加密都会停止。
+.TP
+\fBtype\fR \fItype\fR
+设置后续 \fBencrypt start\fR 或 \fBencrypt stop\fR 命令
+所用的默认加密类型。
+.RE
+.TP
+\fBenviron\fR \fIarguments\fR...
+\fBenviron\fR 命令用于操作可以通过 TELNET ENVIRON 选项发送的变量。
+初始的变量集合取自用户环境，
+默认只有 DISPLAY 和 PRINTER 变量被导出。
+如果使用了 \fB\-a\fR 或 \fB\-l\fR 选项，USER 变量也会被导出。
+.br
+\fBenviron\fR 命令的有效参数如下：
+.RS 4
+.TP
+\fBdefine\fR \fIvariable value\fR
+把变量 \fIvariable\fR 定义为取值 \fIvalue\fR。
+由该命令定义的变量会自动被导出。
+\fIvalue\fR 可以用单引号或双引号括起来，
+以便其中可以包含制表符和空格。
+.TP
+\fBundefine\fR \fIvariable\fR
+把 \fIvariable\fR 从环境变量列表中移除。
+.TP
+\fBexport\fR \fIvariable\fR
+把变量 \fIvariable\fR 标记为要导出到远端。
+.TP
+\fBunexport\fR \fIvariable\fR
+把变量 \fIvariable\fR 标记为不导出，
+除非远端明确要求。
+.TP
+\fBlist\fR
+列出当前的环境变量集合。
+带 \fB*\fR 标记的变量将被自动发送，
+其它变量只有在明确请求时才会发送。
+.TP
+\fB?\fR
+打印 \fBenviron\fR 命令的帮助信息。
+.RE
+.TP
+\fBlogout\fR
+向远端发送 TELNET LOGOUT 选项。
+该命令与 \fBclose\fR 命令相似；
+不过，如果远端不支持 LOGOUT 选项，则什么也不会发生。
+然而，如果远端确实支持 LOGOUT 选项，
+该命令会使远端关闭 TELNET 连接。
+如果远端还支持挂起用户会话以备稍后重新连接的概念，
+那么 logout 参数表明应当立即终止该会话。
+.TP
+\fBmode\fR \fItype\fR
+\fItype\fR 是若干选项之一，取决于 TELNET 会话的状态。
+程序会向远程主机请求许可以进入所请求的模式。
+如果远程主机能够进入该模式，则进入所请求的模式。
+.RS 4
+.TP
+\fBcharacter\fR
+禁用 TELNET LINEMODE 选项；
+或者，如果远端不理解 LINEMODE 选项，
+则进入「逐字符输入」模式。
+.TP
+\fBline\fR
+启用 TELNET LINEMODE 选项；
+或者，如果远端不理解 LINEMODE 选项，
+则尝试进入「旧式逐行输入」模式。
+.TP
+\fBisig\fR [\fB\-isig\fR]
+尝试启用（禁用）LINEMODE 选项的 TRAPSIG 模式。
+这要求 LINEMODE 选项已被启用。
+.TP
+\fBedit\fR [\fB\-edit\fR]
+尝试启用（禁用）LINEMODE 选项的 EDIT 模式。
+这要求 LINEMODE 选项已被启用。
+.TP
+\fBsofttabs\fR [\fB\-softtabs\fR]
+尝试启用（禁用）LINEMODE 选项的 SOFT_TAB 模式。
+这要求 LINEMODE 选项已被启用。
+.TP
+\fBlitecho\fR [\fB\-litecho\fR]
+尝试启用（禁用）LINEMODE 选项的 LIT_ECHO 模式。
+这要求 LINEMODE 选项已被启用。
+.TP
+\fB?\fR
+打印 \fBmode\fR 命令的帮助信息。
+.RE
+.TP
+\fBopen\fR \fIhost\fR [\fB\-l\fR \fIuser\fR] [\fIport\fR]
+打开到指定主机的连接。
+如果没有指定端口号，\fBtelnet\fR 会尝试联系默认端口上的
+TELNET 服务器。
+主机说明可以是主机名（参见 \fBhosts\fR(5)），
+也可以是以「点分记法」表示的 Internet 地址（参见 \fBinet\fR(3)）。
+\fB\-l\fR 选项可用于指定要通过 ENVIRON 选项传递给远程系统的用户名。
+连接到非标准端口时，\fBtelnet\fR 会省略任何 TELNET 选项的自动初始化。
+当端口号前带有负号时，则会进行初始的选项协商。
+连接建立之后，用户主目录下的文件 \fB.telnetrc\fR 会被打开。
+以 # 开头的行是注释行，空行被忽略。
+以非空白字符开头的行是某个机器条目的开始。
+该行的第一项是要连接的机器名称。
+该行的其余部分以及后续以空白字符开头的行都被假定为
+\fBtelnet\fR 命令，并像在 \fBtelnet\fR 命令提示符下
+手工键入一样被处理。
+.TP
+\fBquit\fR
+关闭任何已打开的 TELNET 会话并退出 \fBtelnet\fR。
+命令模式下的文件结束符也会关闭会话并退出。
+.TP
+\fBsend\fR \fIarguments\fR
+向远程主机发送一个或多个特殊字符序列。
+可以指定下列参数（一次可以指定多个参数）：
+.RS 4
+.TP
+\fBabort\fR
+发送 TELNET ABORT（中止进程）序列。
+.TP
+\fBao\fR
+发送 TELNET AO（Abort Output，中止输出）序列，
+它应使远程系统清空从远程系统发往用户终端的所有输出。
+.TP
+\fBayt\fR
+发送 TELNET AYT（Are You There，你在吗）序列，
+远程系统可能回应，也可能不回应。
+.TP
+\fBbrk\fR
+发送 TELNET BRK（Break）序列，它可能对远程系统有意义。
+.TP
+\fBec\fR
+发送 TELNET EC（Erase Character，删除字符）序列，
+它应使远程系统删除最后输入的字符。
+.TP
+\fBel\fR
+发送 TELNET EL（Erase Line，删除行）序列，
+它应使远程系统删除当前正在输入的行。
+.TP
+\fBeof\fR
+发送 TELNET EOF（End Of File，文件结束）序列。
+.TP
+\fBeor\fR
+发送 TELNET EOR（End of Record，记录结束）序列。
+.TP
+\fBescape\fR
+发送当前的 \fBtelnet\fR 转义字符（初始为「^」）。
+.TP
+\fBga\fR
+发送 TELNET GA（Go Ahead）序列，它多半对远程系统没有意义。
+.TP
+\fBgetstatus\fR
+如果远端支持 TELNET STATUS 命令，
+\fBgetstatus\fR 会发送子协商，请求服务器发送其当前的选项状态。
+.TP
+\fBip\fR
+发送 TELNET IP（Interrupt Process，中断进程）序列，
+它应使远程系统中止当前正在运行的进程。
+.TP
+\fBnop\fR
+发送 TELNET NOP（No OPeration，空操作）序列。
+.TP
+\fBsusp\fR
+发送 TELNET SUSP（SUSPend process，挂起进程）序列。
+.TP
+\fBsynch\fR
+发送 TELNET SYNCH 序列。
+该序列使远程系统丢弃所有先前键入（但尚未读取）的输入。
+该序列作为 TCP 紧急数据发送
+（如果远程系统是 BSD 4.2 系统，则可能无效——
+如果无效，终端上可能会回显一个小写的「r」）。
+.TP
+\fBdo\fR \fIcmd\fR
+.TP
+\fBdont\fR \fIcmd\fR
+.TP
+\fBwill\fR \fIcmd\fR
+.TP
+\fBwont\fR \fIcmd\fR
+发送 TELNET DO \fIcmd\fR 序列。
+\fIcmd\fR 可以是 0 到 255 之间的十进制数，
+也可以是某个特定 TELNET 命令的符号名。
+\fIcmd\fR 还可以是 \fBhelp\fR 或 \fB?\fR，
+用于打印帮助信息，其中包括已知符号名的列表。
+.TP
+\fB?\fR
+打印 \fBsend\fR 命令的帮助信息。
+.RE
+.TP
+\fBset\fR \fIargument value\fR
+.TP
+\fBunset\fR \fIargument value\fR
+\fBset\fR 命令可把若干 \fBtelnet\fR 变量中的任意一个
+设置为特定值或 TRUE。
+特殊值 \fBoff\fR 关闭与该变量关联的功能，
+这等价于使用 \fBunset\fR 命令。
+\fBunset\fR 命令会禁用任意指定的功能或将其设为 FALSE。
+变量的值可以用 \fBdisplay\fR 命令查看。
+下面列出可设置或取消设置、但不能切换的变量。
+此外，\fBtoggle\fR 命令的任何变量也可以用 \fBset\fR 和 \fBunset\fR
+命令显式设置或取消设置。
+.RS 4
+.TP
+\fBayt\fR
+如果 TELNET 处于 localchars 模式，或者 LINEMODE 已启用，
+并且键入了 status 字符，
+则向远程主机发送 TELNET AYT 序列（见前面的 \fBsend ayt\fR）。
+「Are You There」字符的初始值是终端的 status 字符。
+.TP
+\fBecho\fR
+这是这样一个值（初始为「^E」）：
+在「逐行」模式下，它在对输入的字符进行本地回显（用于常规处理）
+与抑制对输入字符的回显（用于输入密码之类）之间切换。
+.TP
+\fBeof\fR
+如果 \fBtelnet\fR 运行在 LINEMODE 或「旧式逐行输入」模式下，
+在一行的第一个字符位置输入该字符会使其被发送到远程系统。
+eof 字符的初始值取自终端的 \fBeof\fR 字符。
+.TP
+\fBerase\fR
+如果 \fBtelnet\fR 处于 \fBlocalchars\fR 模式（参见下面的
+\fBtoggle localchars\fR），并且 \fBtelnet\fR 运行在
+「逐字符输入」模式下，
+那么键入该字符时，会向远程系统发送 TELNET EC 序列
+（见上面的 \fBsend ec\fR）。
+erase 字符的初始值取自终端的 \fBerase\fR 字符。
+.TP
+\fBescape\fR
+这是 \fBtelnet\fR 转义字符（初始为「^[」），
+它（在连接到远程系统时）使程序进入 \fBtelnet\fR 命令模式。
+.TP
+\fBflushoutput\fR
+如果 \fBtelnet\fR 处于 \fBlocalchars\fR 模式（参见下面的
+\fBtoggle localchars\fR）
+并且键入了 \fBflushoutput\fR 字符，
+则向远程主机发送 TELNET AO 序列（见上面的 \fBsend ao\fR）。
+flush 字符的初始值取自终端的 \fBflush\fR 字符。
+.TP
+\fBforw1\fR
+.TP
+\fBforw2\fR
+如果 TELNET 运行在 LINEMODE 模式下，
+这些字符在被键入时会使部分行被转发到远程系统。
+转发字符的初始值取自终端的 eol 和 eol2 字符。
+.TP
+\fBinterrupt\fR
+如果 \fBtelnet\fR 处于 \fBlocalchars\fR 模式（参见下面的
+\fBtoggle localchars\fR）
+并且键入了 \fBinterrupt\fR 字符，
+则向远程主机发送 TELNET IP 序列（见上面的 \fBsend ip\fR）。
+interrupt 字符的初始值取自终端的 \fBintr\fR 字符。
+.TP
+\fBkill\fR
+如果 \fBtelnet\fR 处于 \fBlocalchars\fR 模式（参见下面的
+\fBtoggle localchars\fR），
+并且 \fBtelnet\fR 运行在「逐字符输入」模式下，
+那么键入该字符时，会向远程系统发送 TELNET EL 序列
+（见上面的 \fBsend el\fR）。
+kill 字符的初始值取自终端的 \fBkill\fR 字符。
+.TP
+\fBlnext\fR
+如果 \fBtelnet\fR 运行在 LINEMODE 或「旧式逐行输入」模式下，
+则该字符被视为终端的 \fBlnext\fR 字符。
+lnext 字符的初始值取自终端的 \fBlnext\fR 字符。
+.TP
+\fBquit\fR
+如果 \fBtelnet\fR 处于 \fBlocalchars\fR 模式（参见下面的
+\fBtoggle localchars\fR）
+并且键入了 \fBquit\fR 字符，
+则向远程主机发送 TELNET BRK 序列（见上面的 \fBsend brk\fR）。
+quit 字符的初始值取自终端的 \fBquit\fR 字符。
+.TP
+\fBreprint\fR
+如果 \fBtelnet\fR 运行在 LINEMODE 或「旧式逐行输入」模式下，
+则该字符被视为终端的 \fBreprint\fR 字符。
+reprint 字符的初始值取自终端的 \fBreprint\fR 字符。
+.TP
+\fBrlogin\fR
+这是 rlogin 转义字符。
+如果设置，则普通的 TELNET 转义字符会被忽略，
+除非它在行首且紧跟在 rlogin 转义字符之后。
+该字符位于行首并后跟一个“.”时关闭连接；
+后跟 ^Z 时挂起 telnet 命令。
+初始状态是禁用 rlogin 转义字符。
+.TP
+\fBstart\fR
+如果 TELNET TOGGLE-FLOW-CONTROL 选项已启用，
+则该字符被视为终端的 \fBstart\fR 字符。
+该字符的初始值取自终端的 \fBstart\fR 字符。
+.TP
+\fBstop\fR
+如果 TELNET TOGGLE-FLOW-CONTROL 选项已启用，
+则该字符被视为终端的 \fBstop\fR 字符。
+该字符的初始值取自终端的 \fBstop\fR 字符。
+.TP
+\fBsusp\fR
+如果 \fBtelnet\fR 处于 \fBlocalchars\fR 模式，或者 LINEMODE 已启用，
+并且键入了 \fBsuspend\fR 字符，
+则向远程主机发送 TELNET SUSP 序列（见上面的 \fBsend susp\fR）。
+suspend 字符的初始值取自终端的 \fBsuspend\fR 字符。
+.TP
+\fBtracefile\fR
+这是当 \fBnetdata\fR 或 \fBoption\fR 跟踪为 TRUE 时
+所产生的输出要写入的文件。
+如果它被设为 \fB\-\fR，则跟踪信息写入标准输出（默认值）。
+.TP
+\fBworderase\fR
+如果 \fBtelnet\fR 运行在 LINEMODE 或「旧式逐行输入」模式下，
+则该字符被视为终端的 \fBworderase\fR 字符。
+worderase 字符的初始值取自终端的 \fBworderase\fR 字符。
+.TP
+\fB?\fR
+显示合法的 \fBset\fR（\fBunset\fR）命令。
+.RE
+.TP
+\fBslc\fR \fIstate\fR
+\fBslc\fR 命令（Set Local Characters，设置本地字符）
+用于在启用 TELNET LINEMODE 选项时
+设置或更改特殊字符的状态。
+特殊字符是映射到 TELNET 命令序列（如 \fBip\fR 或 \fBquit\fR）
+或行编辑字符（如 \fBerase\fR 和 \fBkill\fR）的字符。
+默认情况下，本地特殊字符会被导出。
+.RS 4
+.TP
+\fBcheck\fR
+校验当前特殊字符的当前设置。
+程序请求远端发送所有当前的特殊字符设置，
+如果本地与远端有任何差异，本地将切换到远端的值。
+.TP
+\fBexport\fR
+切换到特殊字符的本地默认值。
+本地默认字符是 \fBtelnet\fR 启动时本地终端的字符。
+.TP
+\fBimport\fR
+切换到特殊字符的远端默认值。
+远端默认字符是建立 TELNET 连接时远程系统的字符。
+.TP
+\fB?\fR
+打印 \fBslc\fR 命令的帮助信息。
+.RE
+.TP
+\fBstatus\fR
+显示 \fBtelnet\fR 的当前状态。
+这包括所连接的对端，以及当前模式。
+.TP
+\fBtoggle\fR \fIarguments\fR ...
+在 TRUE 与 FALSE 之间切换控制 \fBtelnet\fR 如何响应事件的各种标志。
+这些标志可以用上面列出的 \fBset\fR 和 \fBunset\fR 命令
+显式设置为 TRUE 或 FALSE。
+可以指定多个参数。
+这些标志的状态可以用 \fBdisplay\fR 命令查看。
+有效参数如下：
+.RS 4
+.TP
+\fBauthdebug\fR
+打开认证代码的调试信息。
+.TP
+\fBautoflush\fR
+如果 \fBautoflush\fR 和 \fBlocalchars\fR 都为 TRUE，
+那么当识别出 \fBao\fR 或 \fBquit\fR 字符（并转换为 TELNET 序列；
+详情参见上面的 \fBset\fR），
+\fBtelnet\fR 拒绝在用户终端上显示任何数据，
+直到远程系统通过 TELNET TIMING MARK 选项确认
+它已处理完这些 TELNET 序列。
+此开关的初始值为 TRUE（如果终端用户未执行过
+“stty noflsh”），否则为 FALSE（参见 \fBstty\fR(1)）。
+.TP
+\fBautodecrypt\fR
+当协商 TELNET ENCRYPT 选项时，默认情况下
+数据流的实际加密（解密）不会自动开始。
+autoencrypt（autodecrypt）命令表明
+输出（输入）流的加密应尽快启用。
+.sp
+.PP
+注意：由于出口管制，TELNET ENCRYPT 选项在美国和加拿大以外不受支持。
+.TP
+\fBautologin\fR
+如果远端支持 TELNET AUTHENTICATION 选项，
+TELNET 尝试用它执行自动认证。
+如果不支持 AUTHENTICATION 选项，
+则用户的登录名通过 TELNET ENVIRON 选项传递。
+该命令等同于在 \fBopen\fR 命令中指定 \fBa\fR 选项。
+.TP
+\fBautosynch\fR
+如果 \fBautosynch\fR 和 \fBlocalchars\fR 都为 TRUE，
+那么当键入 \fBintr\fR 或 \fBquit\fR 字符时
+（参见上面 \fBset\fR 中对 \fBintr\fR 和 \fBquit\fR 字符的描述），
+由此产生的所发送的 TELNET 序列后面会跟随 TELNET SYNCH 序列。
+此过程应使远程系统开始丢弃所有先前键入的输入，
+直到这两个 TELNET 序列都被读取并处理。
+此开关的初始值为 FALSE。
+.TP
+\fBbinary\fR
+在输入和输出两个方向上启用或禁用 TELNET BINARY 选项。
+.TP
+\fBinbinary\fR
+在输入方向上启用或禁用 TELNET BINARY 选项。
+.TP
+\fBoutbinary\fR
+在输出方向上启用或禁用 TELNET BINARY 选项。
+.TP
+\fBcrlf\fR
+如果为 TRUE，则回车符作为 <CR><LF> 发送。
+如果为 FALSE，则回车符作为 <CR><NUL> 发送。
+此开关的初始值为 FALSE。
+.TP
+\fBcrmod\fR
+切换回车模式。
+启用此模式时，从远程主机接收到的大多数回车字符
+会被映射为回车加换行。
+此模式不影响用户键入的字符，只影响从远程主机接收的字符。
+除非远程主机只发送回车而从不发送换行，否则此模式不太有用。
+此开关的初始值为 FALSE。
+.TP
+\fBdebug\fR
+切换套接字级调试（仅对 \fBsuper user\fR 有用）。
+此开关的初始值为 FALSE。
+.TP
+\fBencdebug\fR
+打开加密代码的调试信息。
+.TP
+\fBlocalchars\fR
+如果为 TRUE，则 \fBflush\fR、\fBinterrupt\fR、\fBquit\fR、
+\fBerase\fR 和 \fBkill\fR 字符（参见上面的 \fBset\fR）
+在本地被识别，并转换为（但愿）适当的 TELNET 控制序列
+（分别为 \fBao\fR、\fBip\fR、\fBbrk\fR、\fBec\fR 和 \fBel\fR；
+参见上面的 \fBsend\fR）。
+此开关的初始值在「旧式逐行输入」模式下为 TRUE，
+在「逐字符输入」模式下为 FALSE。
+当 LINEMODE 选项启用时，\fBlocalchars\fR 的值被忽略，
+并假定始终为 TRUE。
+如果 LINEMODE 曾经被启用，那么 \fBquit\fR 作为 \fBabort\fR 发送，
+\fBeof\fR 和 \fBsuspend\fR 分别作为 \fBeof\fR 和 \fBsusp\fR 发送，
+参见上面的 \fBsend\fR）。
+.TP
+\fBnetdata\fR
+切换所有网络数据的显示（以十六进制格式）。
+此开关的初始值为 FALSE。
+.TP
+\fBoptions\fR
+切换某些内部 \fBtelnet\fR 协议处理的显示
+（与 TELNET 选项有关）。
+此开关的初始值为 FALSE。
+.TP
+\fBprettydump\fR
+当 \fBnetdata\fR 开关启用时，如果 \fBprettydump\fR 也启用，
+则 \fBnetdata\fR 命令的输出会以更便于用户阅读的格式排版。
+输出中的每个字符之间会插入空格，
+并且任何 TELNET 转义序列的开头前会加上一个“*”以便定位。
+.TP
+\fBskiprc\fR
+当 skiprc 开关为 TRUE 时，TELNET 在打开连接时会跳过读取
+用户主目录下的 \fB.telnetrc\fR 文件。
+此开关的初始值为 FALSE。
+.TP
+\fBtermdata\fR
+切换所有终端数据的显示（以十六进制格式）。
+此开关的初始值为 FALSE。
+.TP
+\fBverbose_encrypt\fR
+当 \fBverbose_encrypt\fR 开关为 TRUE 时，
+每次启用或禁用加密时 TELNET 都会打印一条消息。
+此开关的初始值为 FALSE。
+注意：由于出口管制，数据加密在美国和加拿大以外不受支持。
+.TP
+\fB?\fR
+显示合法的 \fBtoggle\fR 命令。
+.RE
+.TP
+\fBz\fR
+挂起 \fBtelnet\fR。
+该命令只在用户使用 \fBcsh\fR(1) 时有效。
+.TP
+\fB!\fR [\fIcommand\fR]
+在本地系统的子 shell 中执行一条命令。
+如果省略 \fIcommand\fR，则调用交互式子 shell。
+.TP
+\fB?\fR [\fIcommand\fR]
+获取帮助。
+不带参数时，\fBtelnet\fR 打印帮助摘要。
+如果指定了命令，\fBtelnet\fR 只打印该命令的帮助信息。
+.SH "环境变量"
+\fBtelnet\fR 至少使用 HOME、SHELL、DISPLAY 和 TERM 环境变量。
+其它环境变量可以通过 TELNET ENVIRON 选项传递到另一端。
+.SH "文件"
+.TP
+\fB~/.telnetrc\fR
+用户自定义的 telnet 启动值
+.SH "历史"
+\fBtelnet\fR 命令出现于 BSD 4.2。
+.SH "注意事项"
+.PP
+在某些远程系统上，处于「旧式逐行输入」模式时必须手工关闭回显。
+.PP
+在「旧式逐行输入」模式或 LINEMODE 下，
+终端的 \fBeof\fR 字符只有在它是行首第一个字符时
+才会被识别（并发送到远程系统）。
