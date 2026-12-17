@@ -1,0 +1,404 @@
+.ll 140
+.TH "Generic packet editor action in tc" "9" "12 Jan 2015" "iproute2" "系统管理命令"
+
+.SH "名称"
+.ad l
+pedit \- 通用数据包编辑动作
+.SH "概述"
+.ad l
+.in +8
+.ti -8
+.BR tc " ... " "action pedit [ex] munge " {
+.IR RAW_OP " | " LAYERED_OP " | " EXTENDED_LAYERED_OP " } [ " CONTROL " ]"
+
+.ti -8
+.IR RAW_OP " := "
+.BI offset " OFFSET"
+.RB "{ " u8 " | " u16 " | " u32 " } ["
+.IR AT_SPEC " ] " CMD_SPEC
+
+.ti -8
+.IR AT_SPEC " := "
+.BI at " AT " offmask " MASK " shift " SHIFT"
+
+.ti -8
+.IR LAYERED_OP " := { "
+.BI ip " IPHDR_FIELD"
+|
+.BI ip " BEYOND_IPHDR_FIELD"
+.RI } " CMD_SPEC"
+
+.ti -8
+.IR EXTENDED_LAYERED_OP " := { "
+.BI eth " ETHHDR_FIELD"
+|
+.BI ip " IPHDR_FIELD"
+|
+.BI ip " EX_IPHDR_FIELD"
+|
+.BI ip6 " IP6HDR_FIELD"
+|
+.BI tcp " TCPHDR_FIELD"
+|
+.BI udp " UDPHDR_FIELD"
+.RI } " CMD_SPEC"
+
+.ti -8
+.IR ETHHDR_FIELD " := { "
+.BR src " | " dst " | " type " }"
+
+.ti -8
+.IR IPHDR_FIELD " := { "
+.BR src " | " dst " | " tos " | " dsfield " | " ihl " | " protocol " |"
+.BR precedence " | " nofrag " | " firstfrag " | " ce " | " df " }"
+
+.ti -8
+.IR BEYOND_IPHDR_FIELD " := { "
+.BR dport " | " sport " | " icmp_type " | " icmp_code " }"
+
+.ti -8
+.IR EX_IPHDR_FIELD " := { "
+.BR ttl " }"
+
+
+.ti -8
+.IR IP6HDR_FIELD " := { "
+.BR src " | " dst " | " traffic_class " | " flow_lbl " | " payload_len " | "
+.BR nexthdr " | " hoplimit " }"
+
+.ti -8
+.IR TCPHDR_FIELD " := { "
+.BR sport " | " dport " | " flags " }"
+
+.ti -8
+.IR UDPHDR_FIELD " := { "
+.BR sport " | " dport " }"
+
+.ti -8
+.IR CMD_SPEC " := {"
+.BR clear " | " invert " | " set
+.IR VAL " | "
+.BR add
+.IR VAL " | "
+.BR decrement " | "
+.BR preserve " } [ " retain
+.IR RVAL " ]"
+
+.ti -8
+.IR CONTROL " := {"
+.BR reclassify " | " pipe " | " drop " | " shot " | " continue " | " pass " | " goto " " chain " " CHAIN_INDEX " }"
+.SH "描述"
+.ad l
+.B pedit
+动作可用于更改任意数据包数据。要更改的数据位置既可以像
+.IR RAW_OP
+那样通过给出偏移量和大小来指定，
+也可以针对首部值，通过指定要编辑的首部和字段来指定，
+此时大小会根据该首部字段的大小自动确定。
+.SH "参数"
+.ad l
+.TP
+.B ex
+使用扩展 pedit 模式。
+.I EXTENDED_LAYERED_OP
+以及 add/decrement
+.I CMD_SPEC
+仅在此模式下允许。
+.TP
+.BI offset " OFFSET " "\fR{ \fBu32 \fR| \fBu16 \fR| \fBu8 \fR}"
+指定要更改数据的偏移量。
+.I OFFSET
+是有符号整数，其进制会自动选择（例如以
+.B 0x
+为前缀表示十六进制，以
+.BR 0 )
+为前缀表示八进制）。第二个参数指定要更改的数据长度，
+即四字节
+.RB ( u32 )、
+两字节
+.RB ( u16 )
+或单个字节
+.RB ( u8 )。
+.TP
+.BI at " AT " offmask " MASK " shift " SHIFT"
+这是
+.IR RAW_OP
+的可选部分，它允许
+.I OFFSET
+随偏移
+.IR AT
+处的数据包数据而变化：该数据先与
+.I MASK
+进行按位与，再右移
+.I SHIFT
+位，然后加到
+.IR OFFSET
+上。
+.TP
+.BI eth " ETHHDR_FIELD"
+修改以太网首部字段。
+.I ETHHDR_FIELD
+支持的关键字有：
+.RS
+.TP
+.B src
+.TQ
+.B dst
+源或目的 MAC 地址，采用标准格式 XX:XX:XX:XX:XX:XX
+.TP
+.B type
+以太网类型，数值形式
+.RE
+.TP
+.BI ip " IPHDR_FIELD"
+修改 IPv4 首部字段。
+.I IPHDR_FIELD
+支持的关键字有：
+.RS
+.TP
+.B src
+.TQ
+.B dst
+源或目的 IP 地址，一个四字节值。
+.TP
+.B tos
+.TQ
+.B dsfield
+.TQ
+.B precedence
+服务类型字段，一个八位值。
+.TP
+.B ihl
+修改 IP 首部长度字段，一个四位值。
+.TP
+.B protocol
+下一层协议字段，一个八位值。
+.TP
+.B nofrag
+.TQ
+.B firstfrag
+.TQ
+.B ce
+.TQ
+.B df
+.TQ
+.B mf
+修改 IP 首部标志位。注意传给
+.B set
+命令的值并不只是一位值，而是包含标志位字段的完整字节。
+不过该值中只有相关位会被采用，其余位会被忽略。
+.RE
+.TP
+.BI ip " BEYOND_IPHDR_FIELD"
+仅用于非扩展的分层操作。它作为相对于 IP 首部起始处的偏移量传给内核，
+并假定 IP 首部为最小长度（20 字节）。
+.I BEYOND_IPHDR_FIELD
+支持的关键字有：
+.RS
+.TP
+.B dport
+.TQ
+.B sport
+目的或源端口号，16 位值。实际上 IPv4 首部并不包含这一信息。
+相反，如果 IP 首部为最小长度（20 字节），
+这会设置一个至少适用于 TCP 和 UDP 的偏移量。
+如果不是这样，则会产生意外结果。
+.TP
+.B icmp_type
+.TQ
+.B icmp_code
+同样，这允许更改超出实际 IP 首部本身的数据。
+它假定紧接（最小长度的）IP 首部之后存在 ICMP 首部。
+如果没有，或者 IP 首部大于最小的 20 字节，则会产生意外结果。
+这些字段是八位值。
+.RE
+.TP
+.BI ip " EX_IPHDR_FIELD"
+仅在使用
+.I ex
+时支持。
+.I EX_IPHDR_FIELD
+支持的关键字有：
+.RS
+.TP
+.B ttl
+.RE
+.TP
+.BI ip6 " IP6HDR_FIELD"
+.I IP6HDR_FIELD
+支持的关键字有：
+.RS
+.TP
+.B src
+.TQ
+.B dst
+.TQ
+.B traffic_class
+.TQ
+.B flow_lbl
+.TQ
+.B payload_len
+.TQ
+.B nexthdr
+.TQ
+.B hoplimit
+.RE
+.TP
+.BI tcp " TCPHDR_FIELD"
+.I TCPHDR_FIELD
+支持的关键字有：
+.RS
+.TP
+.B sport
+.TQ
+.B dport
+源或目的 TCP 端口号，16 位值。
+.TP
+.B flags
+.RE
+.TP
+.BI udp " UDPHDR_FIELD"
+.I UDPHDR_FIELD
+支持的关键字有：
+.RS
+.TP
+.B sport
+.TQ
+.B dport
+源或目的 TCP 端口号，16 位值。
+.RE
+.TP
+.B clear
+清除所寻址的数据（即将其置为零）。
+.TP
+.B invert
+翻转所寻址数据中的每一位。
+.TP
+.BI set " VAL"
+将所寻址的数据设为特定值。
+.I VAL
+的大小由
+.IR RAW_OP
+中的
+.BR u32 ", " u16 " or " u8
+关键字之一，或
+.IR LAYERED_OP
+中所寻址首部字段的大小决定。
+.TP
+.BI add " VAL"
+将所寻址的数据加上特定值。
+.I VAL
+的大小由
+.IR EXTENDED_LAYERED_OP
+中所寻址首部字段的大小决定。
+此操作仅支持扩展分层操作。
+.TP
+.BI decrement
+将所寻址的数据减一。
+此操作仅支持
+.BR ip " " ttl " and " ip6 " " hoplimit "。
+.TP
+.B preserve
+保持所寻址的数据不变。
+.TP
+.BI retain " RVAL"
+.I CMD_SPEC
+的这个可选附加部分允许排除某些位，使其不被修改。
+仅支持 32 位或更小的字段。
+.TP
+.I CONTROL
+以下关键字用于控制在此动作之后如何进一步遍历 qdisc、类、过滤器与动作树。
+.RS
+.TP
+.B reclassify
+从当前列表中的第一个过滤器重新开始。
+.TP
+.B pipe
+继续同一过滤器上附加的下一个动作。
+.TP
+.B drop
+.TQ
+.B shot
+丢弃数据包。
+.TP
+.B continue
+继续使用下一个过滤器进行分类。
+.TP
+.B pass
+结束分类过程，并返回调用它的 qdisc 继续进行数据包处理。
+这是默认行为。
+.RE
+.SH "示例"
+.ad l
+能够编辑数据包数据之后，可以实现各种功能，例如端口重定向。
+当然这并不是最有用的应用，但作为示例应该够用：
+
+首先，需要设置 qdisc，以便在其上附加过滤器。对于接收路径，简单的
+.B ingress
+qdisc 即可；对于发送路径，则需要一个有类别的 qdisc
+.RB ( HTB
+在此例中）：
+
+.RS
+.EX
+tc qdisc replace dev eth0 root handle 1: htb
+tc qdisc add dev eth0 ingress handle ffff:
+.EE
+.RE
+
+最后，可以为每个方向添加带
+.B pedit
+动作的过滤器。在此例中，
+.B u32
+用于匹配要重定向的端口号，而
+.B pedit
+则执行实际的重写：
+
+.RS
+.EX
+tc filter add dev eth0 parent 1: u32 \\
+	match ip dport 23 0xffff \\
+	action pedit pedit munge ip dport set 22
+tc filter add dev eth0 parent ffff: u32 \\
+	match ip sport 22 0xffff \\
+	action pedit pedit munge ip sport set 23
+tc filter add dev eth0 parent ffff: u32 \\
+	match ip sport 22 0xffff \\
+	action pedit ex munge ip dst set 192.168.1.199
+tc filter add dev eth0 parent ffff: u32 \\
+	match ip sport 22 0xffff \\
+	action pedit ex munge ip6 dst set fe80::dacb:8aff:fec7:320e
+tc filter add dev eth0 parent ffff: u32 \\
+	match ip sport 22 0xffff \\
+	action pedit ex munge eth dst set 11:22:33:44:55:66
+tc filter add dev eth0 parent ffff: u32 \\
+	match ip dport 23 0xffff \\
+	action pedit ex munge tcp dport set 22
+.EE
+.RE
+
+要只重写字段的一部分，请使用
+.B retain
+指令。例如，用 $DSCP 覆盖 dsfield 的 DSCP 部分而不影响 ECN：
+
+.RS
+.EX
+tc filter add dev eth0 ingress flower ... \\
+	action pedit ex munge ip dsfield set $((DSCP << 2)) retain 0xfc
+.EE
+.RE
+
+反之，要把 ECN 设为例如 1 而不影响 DSCP：
+
+.RS
+.EX
+tc filter add dev eth0 ingress flower ... \\
+	action pedit ex munge ip dsfield set 1 retain 0x3
+.EE
+.RE
+
+.SH "相关命令"
+.ad l
+.BR tc (8),
+.BR tc-htb (8),
+.BR tc-u32 (8)
