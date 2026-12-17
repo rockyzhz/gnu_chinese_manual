@@ -1,0 +1,433 @@
+.ll 140
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "MDIG" "9" "2026-06-08" "9.20.24-1ubuntu0.5-Ubuntu" "用户命令"
+.SH "名称"
+mdig \- DNS 流水线查询工具
+.SH "概要"
+.sp
+\fBmdig\fP \%<{@\:server>} [\fB\-f\fP filename] [\fB\-h\fP] [\fB\-v\fP] [ [\fB\-4\fP] | [\fB\-6\fP] ] [\fB\-m\fP] [\fB\-b\fP address] [\fB\-p\fP port#] [\fB\-c\fP class] [\fB\-t\fP type] [\fB\-i\fP] [\fB\-x\fP addr] [plusopt...]
+.sp
+\fBmdig\fP {\fB\-h\fP}
+.sp
+\fBmdig\fP [@server] {global\-opt...} { {local\-opt...} {query} ...}
+.SH "描述"
+.sp
+\fBmdig\fP 是 \fBdig\fP 的多查询/流水线查询版本：
+它不是在发送每个查询后等待响应，
+而是一开始就发送所有查询\&.
+响应按接收顺序显示，
+而不按对应查询的发送顺序显示\&.
+.sp
+\fBmdig\fP 的选项是 \fBdig\fP 选项的子集，
+分为 \(dq任意位置选项\(dq（可出现在任何位置）、
+\(dq全局选项\(dq（必须出现在查询名之前，否则会被忽略并给出警告），
+以及 \(dq本地选项\(dq（作用于命令行中的下一个查询）\&.
+.sp
+\fB@server\fP 选项是必填的全局选项\&.
+它是要查询的域名服务器的名称或 IP 地址\&.
+（与 \fBdig\fP 不同，该值不会从 \fB/etc/resolv.conf\fP 中读取\&.）
+它可以是点分十进制表示的 IPv4 地址、
+冒号分隔的 IPv6 地址或主机名\&.
+当提供的 \fBserver\fP 参数是主机名时，
+\fBmdig\fP 会先解析该名称再查询域名服务器\&.
+.sp
+\fBmdig\fP 提供若干查询选项，
+它们影响查找方式以及结果的显示方式\&.
+其中一些设置或重置查询头中的标志位，
+一些决定打印应答的哪些部分，
+另一些决定超时与重试策略\&.
+.sp
+每个查询选项由加号（\fB+\fP）开头的关键字标识\&.
+有些关键字用于设置或重置某个选项\&.
+它们前面可以加字符串 \fBno\fP 以取反\&.
+另一些关键字用于给选项赋值（如超时间隔），
+其形式为 \fB+keyword=value\fP\&.
+.SH "任意位置选项"
+.INDENT 0.0
+.TP
+.B \-f
+此选项使 \fBmdig\fP 以批处理模式运行：
+从文件 \fBfilename\fP 中读取待处理的查询请求列表\&.
+文件包含若干查询，每行一个\&.
+文件中的每个条目应采用与在命令行界面中
+向 \fBmdig\fP 提交查询时相同的形式\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-h
+此选项使 \fBmdig\fP 打印详细帮助信息（含完整选项列表）并退出\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-v
+此选项使 \fBmdig\fP 打印版本号并退出\&.
+.UNINDENT
+.SH "全局选项"
+.INDENT 0.0
+.TP
+.B \-4
+此选项强制 \fBmdig\fP 仅使用 IPv4 传输查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-6
+此选项强制 \fBmdig\fP 仅使用 IPv6 传输查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-b address
+此选项将查询的源 IP 地址设为 \fBaddress\fP\&.
+它必须是主机某个网络接口上的有效地址，
+或 \(dq0.0.0.0\(dq / \(dq::\(dq\&.
+在末尾追加 \(dq#<port>\(dq 可指定可选端口\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-m
+此选项启用内存使用调试\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-p port#
+当需要查询非标准端口号时使用此选项\&.
+\fBport#\fP 是 \fBmdig\fP 发送查询的目标端口号，
+取代标准 DNS 端口号 53\&.
+此选项用于测试已配置为
+在非标准端口上监听查询的域名服务器\&.
+.UNINDENT
+.sp
+全局查询选项包括：
+.INDENT 0.0
+.TP
+.B +additional, +noadditional
+此选项显示[或不显示]应答的附加段\&.
+默认显示\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +all, +noall
+此选项设置或清除所有显示标志\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +answer, +noanswer
+此选项显示[或不显示]应答的应答段\&.
+默认显示\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +authority, +noauthority
+此选项显示[或不显示]应答的权威段\&.
+默认显示\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +besteffort, +nobesteffort
+此选项尝试显示[或不显示]格式异常消息的内容\&.
+默认不显示格式异常的应答\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +burst
+此选项将查询推迟到下一整秒的起始时刻\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +cl, +nocl
+此选项在打印记录时显示[或不显示] CLASS\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +comments, +nocomments
+此选项切换输出中注释行的显示\&.
+默认打印注释\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +continue, +nocontinue
+此选项切换出错时（如超时）是否继续\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +crypto, +nocrypto
+此选项切换 DNSSEC 记录中密码学字段的显示\&.
+这些字段的内容对调试大多数 DNSSEC 验证失败并非必需，
+去掉它们更便于看出常见故障\&.
+默认显示这些字段\&.
+省略时它们被替换为字符串 \(dq[omitted]\(dq；
+对 DNSKEY 记录，则以密钥 ID 作为替代显示，
+例如 \fB[ key id = value ]\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +multiline, +nomultiline
+此选项切换是否以冗长的多行格式打印记录（如 SOA 记录），
+并附带人类可读的注释\&.
+默认将每条记录打印在一行内，
+以便机器解析 \fBmdig\fP 的输出\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +question, +noquestion
+此选项在返回应答时打印[或不打印]查询的问题段\&.
+默认将问题段作为注释打印\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +rrcomments, +norrcomments
+此选项切换输出中每条记录注释的显示
+（例如 DNSKEY 记录的人类可读密钥信息）\&.
+除非多行模式激活，否则默认不打印记录注释\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +short, +noshort
+此选项提供[或不提供]简明的应答\&.
+默认以详细形式打印应答\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +split=W
+此选项将资源记录中较长的十六进制或 base64 格式字段
+切分为每块 \fBW\fP 个字符（\fBW\fP 向上取整到 4 的最接近倍数）\&.
+\fB+nosplit\fP 或 \fB+split=0\fP 表示不切分字段\&.
+默认值为 56 个字符；多行模式激活时为 44 个字符\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tcp, +notcp
+此选项在查询域名服务器时使用[或不使用] TCP\&.
+默认行为是使用 UDP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ttlid, +nottlid
+此选项在打印记录时显示[或不显示] TTL\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ttlunits, +nottlunits
+此选项以人类可读的时间单位显示[或不显示] TTL：
+\(dqs\(dq、\(dqm\(dq、\(dqh\(dq、\(dqd\(dq 和 \(dqw\(dq，
+分别表示秒、分、时、天和周\&.
+此选项隐含 +ttlid\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +vc, +novc
+此选项在查询域名服务器时使用[或不使用] TCP\&.
+这是为向后兼容而提供的 \fB+tcp\fP 的替代语法\&.
+\fBvc\fP 代表 \(dqvirtual circuit\(dq（虚电路）\&.
+.UNINDENT
+.SH "本地选项"
+.INDENT 0.0
+.TP
+.B \-c class
+此选项将查询类别设为 \fBclass\fP\&.
+它可以是 BIND 9 支持的任何有效查询类别\&.
+默认查询类别为 \(dqIN\(dq\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-t type
+此选项将查询类型设为 \fBtype\fP\&.
+它可以是 BIND 9 支持的任何有效查询类型\&.
+除非提供 \fB\-x\fP 选项指示使用 \(dqPTR\(dq 查询类型进行反向查找，
+否则默认查询类型为 \(dqA\(dq\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-x addr
+此选项简化反向查找（将地址映射到名称）\&.
+\fBaddr\fP 是点分十进制表示的 IPv4 地址，
+或冒号分隔的 IPv6 地址\&.
+\fBmdig\fP 会自动对诸如 \fB11.12.13.10.in\-addr.arpa\fP 的查询名执行查找，
+并将查询类型和类别分别设为 PTR 和 IN\&.
+默认情况下，IPv6 地址在 IP6.ARPA 域下按半字节格式查找\&.
+.UNINDENT
+.sp
+本地查询选项包括：
+.INDENT 0.0
+.TP
+.B +aaflag, +noaaflag
+这是 \fB+aaonly\fP、\fB+noaaonly\fP 的同义词\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +aaonly, +noaaonly
+此选项设置查询中的 \fBaa\fP 标志\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +adflag, +noadflag
+此选项设置[或不设置]查询中的 AD（authentic data，真实数据）位\&.
+这会请求服务器按其安全策略
+返回应答段与权威段是否全部通过安全验证\&.
+AD=1 表示所有记录均通过安全验证，且应答不来自 OPT\-OUT 范围\&.
+AD=0 表示应答的某部分不安全或未经验证\&.
+此位默认设置\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +bufsize=B
+此选项将通过 EDNS0 通告的 UDP 消息缓冲区大小设为 \fBB\fP 字节\&.
+该缓冲区的最大与最小值分别为 65535 和 0\&.
+超出此范围的值会被适当地向上或向下取整\&.
+非零值会导致发送 EDNS 查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +cdflag, +nocdflag
+此选项设置[或不设置]查询中的 CD（checking disabled，禁用检查）位\&.
+这会请求服务器不对响应执行 DNSSEC 验证\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +cookie=####, +nocookie
+此选项发送[或不发送]带可选值的 COOKIE EDNS 选项\&.
+重放先前响应中的 COOKIE 可让服务器识别出先前的客户端\&.
+默认为 \fB+nocookie\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +dnssec, +nodnssec
+此选项通过在查询附加段的 OPT 记录中设置 DNSSEC OK（DO）位，
+请求发送 DNSSEC 记录\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +edns[=#], +noedns
+此选项指定[或不指定]查询所用的 EDNS 版本\&.
+有效值为 0 到 255\&.
+设置 EDNS 版本会导致发送 EDNS 查询\&.
+\fB+noedns\fP 会清除记住的 EDNS 版本\&.
+EDNS 默认设为 0\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ednsflags[=#], +noednsflags
+此选项将必须为零的 EDNS 标志位（Z 位）设为指定值\&.
+接受十进制、十六进制和八进制编码\&.
+设置某个具名标志（如 DO）会被静默忽略\&.
+默认不设置任何 Z 位\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +ednsopt[=code[:value]], +noednsopt
+此选项指定[或不指定]一个 EDNS 选项，
+其代码点为 \fBcode\fP，
+可选负载为 \fBvalue\fP（十六进制字符串）\&.
+\fB+noednsopt\fP 会清除待发送的 EDNS 选项\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +expire, +noexpire
+此选项切换是否发送 EDNS Expire 选项\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +nsid, +nonsid
+此选项切换发送查询时是否包含 EDNS 域名服务器 ID 请求\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +recurse, +norecurse
+此选项切换查询中 RD（recursion desired，期望递归）位的设置\&.
+此位默认设置，即 \fBmdig\fP 通常发送递归查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +retry=T
+此选项将向服务器重试 UDP 查询的次数设为 \fBT\fP，
+而非默认值 2\&.
+与 \fB+tries\fP 不同，这不包括初始查询\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +subnet=addr[/prefix\-length], +nosubnet
+此选项发送[或不发送]带指定 IP 地址或网络前缀的
+EDNS Client Subnet 选项\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \fBmdig +subnet=0.0.0.0/0\fP，或简写为 \fBmdig +subnet=0\fP
+此选项发送地址为空、源前缀长度为 0 的
+EDNS client\-subnet 选项，
+以此告知解析器在解析此查询时\fI不得\fP使用客户端的地址信息\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +timeout=T
+此选项将查询超时设为 \fBT\fP 秒\&.
+UDP 传输的默认超时为 5 秒，TCP 为 10 秒\&.
+尝试将 \fBT\fP 设为小于 1 的值时，
+会应用 1 秒的查询超时\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +tries=T
+此选项将向服务器尝试 UDP 查询的次数设为 \fBT\fP，
+而非默认值 3\&.
+若 \fBT\fP 小于或等于零，
+尝试次数会被静默向上取整为 1\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +udptimeout=T
+此选项将 UDP 查询重试之间的超时设为 \fBT\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +unknownformat, +nounknownformat
+此选项以未知 RR 类型的表示格式打印[或不打印]所有 RDATA
+（参见 \fBRFC 3597\fP）\&.
+默认以该类型自身的表示格式打印已知类型的 RDATA\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +yaml, +noyaml
+此选项切换是否以详细的 YAML 格式打印响应\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B +zflag, +nozflag
+此选项设置[或不设置] DNS 查询中最后一个未分配的 DNS 头部标志\&.
+此标志默认关闭\&.
+.UNINDENT
+.SH "相关命令"
+.sp
+\fBdig(1)\fP、\fBRFC 1035\fP\&.
+.SH "作者"
+Internet Systems Consortium
+.SH "版权"
+2026, Internet Systems Consortium
+.\" End of generated man page.
