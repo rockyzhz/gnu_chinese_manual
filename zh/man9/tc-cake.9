@@ -1,0 +1,743 @@
+.ll 140
+.TH CAKE 9 "19 July 2018" "iproute2" "系统管理命令"
+.SH "名称"
+CAKE \- 通用应用增强队列规则
+.SH "概述"
+.B tc qdisc ... cake
+.br
+[
+.BR bandwidth
+RATE |
+.BR unlimited*
+|
+.BR autorate-ingress
+]
+.br
+[
+.BR rtt
+TIME |
+.BR datacentre
+|
+.BR lan
+|
+.BR metro
+|
+.BR regional
+|
+.BR internet*
+|
+.BR oceanic
+|
+.BR satellite
+|
+.BR interplanetary
+]
+.br
+[
+.BR besteffort
+|
+.BR diffserv8
+|
+.BR diffserv4
+|
+.BR diffserv3*
+]
+.br
+[
+.BR flowblind
+|
+.BR srchost
+|
+.BR dsthost
+|
+.BR hosts
+|
+.BR flows
+|
+.BR dual-srchost
+|
+.BR dual-dsthost
+|
+.BR triple-isolate*
+]
+.br
+[
+.BR nat
+|
+.BR nonat*
+]
+.br
+[
+.BR wash
+|
+.BR nowash*
+]
+.br
+[
+.BR split-gso*
+|
+.BR no-split-gso
+]
+.br
+[
+.BR ack-filter
+|
+.BR ack-filter-aggressive
+|
+.BR no-ack-filter*
+]
+.br
+[
+.BR memlimit
+LIMIT ]
+.br
+[
+.BR fwmark
+MASK ]
+.br
+[
+.BR ptm
+|
+.BR atm
+|
+.BR noatm*
+]
+.br
+[
+.BR overhead
+N |
+.BR conservative
+|
+.BR raw*
+]
+.br
+[
+.BR mpu
+N ]
+.br
+[
+.BR ingress
+|
+.BR egress*
+]
+.br
+(* 表示默认值)
+
+.SH "描述"
+CAKE（Common Applications Kept Enhanced）是一种具备整形能力的
+队列规则，同时使用了 AQM 与 FQ。它结合了 COBALT（一种融合了
+Codel 与 BLUE 的 AQM 算法）、以赤字模式（deficit mode）工作的
+整形器，以及用于流隔离的 DRR++ 变体。它采用 8 路组相联哈希，
+几乎消除了哈希碰撞。优先级排队通过简化的 diffserv 实现提供。
+对各类封装方案的开销补偿也被紧密集成在其中。
+
+所有设置都是可选的；默认设置经过挑选，在大多数常见部署中都能
+表现出较好的效果。多数人只需设置
+.B bandwidth
+参数即可获得有用的结果，但仍强烈建议阅读
+.B 开销补偿
+和
+.B 往返时间
+两节。
+
+.SH "整形器参数"
+CAKE 使用赤字模式整形器，不会出现令牌桶整形器那种典型的初始
+突发。它会自动突发恰好足以维持配置吞吐量的数据量。因此，它的
+配置非常直观。
+
+.TP
+\fBunlimited\fR（默认）
+.br
+不限制带宽。
+
+.TP
+\fBbandwidth\fR RATE
+.br
+设置整形器带宽。关于 RATE 取值的细节，请参见
+.BR tc(8)
+或下文的示例。
+
+.TP
+.B autorate-ingress
+.br
+根据到达本 qdisc 的流量自动估计容量。这最适用于蜂窝链路，
+因为此类链路的质量往往随机变化。可以同时使用
+.B bandwidth
+参数来指定初始估计值。整形器会被周期性地设置为略低于估计
+速率的带宽。该估计器无法估计本队列下游链路的带宽。
+
+.SH "开销补偿参数"
+每个数据包在线路上的长度可能与 Linux 看到的长度不同。以下
+参数允许 CAKE 在内部把每个数据包视为比 Linux 报告的更大，以
+补偿这一差异。为了帮助非网络工程专家用户，这里提供了一些
+关键字以对应常见的链路技术。
+
+.SS "手动指定开销"
+.TP
+\fBoverhead\fR BYTES
+.br
+为每个数据包的长度增加 BYTES。BYTES 可以为负；接受 -64 到
+256 之间（含边界）的值。
+
+.TP
+\fBmpu\fR BYTES
+.br
+把每个数据包（包括开销）向上取整到最短长度 BYTES。BYTES 不能
+为负；接受 0 到 256 之间（含边界）的值。
+
+.TP
+.B atm
+.br
+补偿 ATM 信元成帧，这种成帧通常出现在 ADSL 链路上。该补偿在
+上述
+.B overhead
+参数之后执行。ATM 使用固定的 53 字节信元，每个信元可承载 48
+字节载荷。
+
+.TP
+.B ptm
+.br
+补偿 PTM 编码，这种编码通常出现在 VDSL2 链路上，采用 64b/65b
+编码方案。更高效的做法是直接把指定的整形器带宽乘以 64/65，
+即 0.984。详见 ITU G.992.3 附录 N 与 IEEE 802.3 第 61.3 节。
+
+.TP
+.B noatm
+.br
+禁用 ATM 与 PTM 补偿。
+
+.SS "失效保护开销关键字"
+这两个关键字用于快速、粗糙的设置。如果你无暇阅读本节其余
+内容，可以使用它们。
+
+.TP
+\fBraw\fR（默认）
+.br
+关闭 CAKE 中的所有开销补偿。Linux 报告的数据包长度将被直接
+使用。
+
+可以在 "raw" 之后追加其他开销关键字。这样做的影响是让开销
+补偿相对于所报告的数据包长度，而不是相对于底层的 IP 数据包
+长度。
+
+.TP
+.B conservative
+.br
+补偿的开销比任何广泛部署的链路技术可能产生的都要多。等价于
+.B overhead 48 atm。
+
+.SS "ADSL 开销关键字"
+大多数 ADSL 调制解调器都有办法查看正在使用哪种成帧方案。通常
+该信息也会写在 ISP 提供的设置文档中。本节的关键字旨在与这些
+信息来源对应。它们都会隐式设置
+.B atm
+标志。
+
+.TP
+.B pppoa-vcmux
+.br
+等价于
+.B overhead 10 atm
+
+.TP
+.B pppoa-llc
+.br
+等价于
+.B overhead 14 atm
+
+.TP
+.B pppoe-vcmux
+.br
+等价于
+.B overhead 32 atm
+
+.TP
+.B pppoe-llcsnap
+.br
+等价于
+.B overhead 40 atm
+
+.TP
+.B bridged-vcmux
+.br
+等价于
+.B overhead 24 atm
+
+.TP
+.B bridged-llcsnap
+.br
+等价于
+.B overhead 32 atm
+
+.TP
+.B ipoa-vcmux
+.br
+等价于
+.B overhead 8 atm
+
+.TP
+.B ipoa-llcsnap
+.br
+等价于
+.B overhead 16 atm
+
+.P
+另请参阅下文的「以太网校正系数」一节。
+
+.SS "VDSL2 开销关键字"
+VDSL2 放弃了 ATM 而改用 PTM，后者是更简洁的成帧方案。部分
+ISP 为了兼容现有的后端系统而保留了 PPPoE。
+
+.TP
+.B pppoe-ptm
+.br
+等价于
+.B overhead 30 ptm
+
+PPPoE：2B PPP + 6B PPPoE +
+.br
+以太网：6B 目的 MAC + 6B 源 MAC + 2B 以太类型 + 4B 帧校验序列 +
+.br
+PTM：1B 帧起始（S）+ 1B 帧结束（Ck）+ 2B TC-CRC（PTM-FCS）
+
+.TP
+.B bridged-ptm
+.br
+等价于
+.B overhead 22 ptm
+
+以太网：6B 目的 MAC + 6B 源 MAC + 2B 以太类型 + 4B 帧校验序列 +
+.br
+PTM：1B 帧起始（S）+ 1B 帧结束（Ck）+ 2B TC-CRC（PTM-FCS）
+
+.P
+另请参阅下文的「以太网校正系数」一节。
+
+.SS "DOCSIS 电缆开销关键字"
+DOCSIS 是通过有线电视基础设施提供互联网服务的通用标准。
+
+在这种情况下，实际的线路开销不如头端设备用于整形和计量所
+采用的数据包长度重要。后者被规定为包含 CRC（即 FCS）的以太网
+帧。
+
+.TP
+.B docsis
+.br
+等价于
+.B overhead 18 mpu 64 noatm
+
+.SS "以太网开销关键字"
+
+.TP
+.B ethernet
+.br
+计入以太网的前导码、帧间间隔与帧校验序列。当被整形的瓶颈是
+真实的以太网线缆时，使用该关键字。等价于
+.B overhead 38 mpu 84 noatm
+
+.TP
+.B ether-vlan
+.br
+为开销补偿增加 4 字节，用于计入附加在以太网帧头上的
+IEEE 802.1Q VLAN 头。注意：部分 ISP 在 PPPoE 内使用一个甚至
+两个这样的 VLAN 头；必要时可以重复使用该关键字来表示这一点。
+
+.SH "往返时间参数"
+主动队列管理（AQM）的做法是在数据包流中嵌入拥塞信号，当队列
+持续被占满时，接收方利用这些信号通知发送方减速。CAKE 根据
+COBALT（Codel 与 BLUE 两种 AQM 算法的组合）在可用时使用 ECN
+信令，否则丢弃数据包。
+
+极短的时延要求 AQM 做出极快的响应才能充分控制时延。然而，当
+实际 RTT 相对较长时，这种快速响应往往会损害吞吐量。CAKE 允许
+指定它所假设的 RTT，以调整各类参数。与该值处于同一数量级范围
+内的实际 RTT 通常都能在吞吐量和时延管理两方面表现良好。
+
+在 'lan' 设置及更低的值下，时间常数与 Linux 内核自身的抖动处于
+同一量级，因此拥塞可能被过早地标记。于是流会变得稀疏、总吞吐
+量下降，公平逻辑也几乎没有或完全没有反向压力可施加。除非你
+使用自定义内核，否则本地局域网请使用 "metro" 设置。
+
+.TP
+\fBrtt\fR TIME
+.br
+手动指定 RTT。
+
+.TP
+.B datacentre
+.br
+仅适用于极高性能的 10GigE+ 网络。
+.br
+等价于
+.B rtt 100us。
+
+.TP
+.B lan
+.br
+适用于家庭或办公室中的纯以太网（非 Wi-Fi）网络。为互联网接入
+链路整形时不要使用它。
+.br
+等价于
+.B rtt 1ms。
+
+.TP
+.B metro
+.br
+适用于流量主要位于单个城市内的情况。
+.br
+等价于
+.B rtt 10ms。
+
+.TP
+.B regional
+.br
+适用于流量主要位于一个欧洲大小国家内的情况。
+.br
+等价于
+.B rtt 30ms。
+
+.TP
+\fBinternet\fR（默认）
+.br
+适用于大多数互联网流量。
+.br
+等价于
+.B rtt 100ms。
+
+.TP
+.B oceanic
+.br
+适用于时延通常高于平均水平的互联网流量，例如澳大利亚—新西兰
+地区居民所经历的时延。
+.br
+等价于
+.B rtt 300ms。
+
+.TP
+.B satellite
+.br
+适用于经地球同步卫星传输的流量。
+.br
+等价于
+.B rtt 1000ms。
+
+.TP
+.B interplanetary
+.br
+如此命名是因为木星距地球约 1 光时。用它可（几乎）完全禁用
+AQM 动作。
+.br
+等价于
+.B rtt 3600s。
+
+.SH "流隔离参数"
+启用流隔离后，CAKE 会把不同流的数据包放入不同的队列，每个队列
+都维护各自独立的 AQM 状态。随后各队列的数据包按 DRR++ 算法
+公平地发送，该算法尽量降低「稀疏」流的时延。CAKE 使用组相联
+哈希算法来减少流碰撞。
+
+以下关键字指定是否需要基于源地址、目的地址、单个流或它们的
+任意组合来实现公平性。
+
+.TP
+.B flowblind
+.br
+禁用流隔离；所有流量对每个 tin 都经过同一个队列。
+
+.TP
+.B srchost
+.br
+仅按源地址定义流。在 ISP 回传链路的出方向路径上可能有用。
+
+.TP
+.B dsthost
+.br
+仅按目的地址定义流。在 ISP 回传链路的入方向路径上可能有用。
+
+.TP
+.B hosts
+.br
+按源—目的主机对定义流。这是主机隔离，而不是流隔离。
+
+.TP
+.B flows
+.br
+按完整的五元组（源地址、目的地址、传输协议、源端口、目的端口）
+定义流。这是 SFQ 和 fq_codel 所执行的那种流隔离。
+
+.TP
+.B dual-srchost
+.br
+按五元组定义流，公平性先按源地址施加，再按单个流施加。适合
+用于从局域网到互联网的出方向流量，无论某台局域网主机使用多少
+条流，都能防止它独自占满上行链路。
+
+.TP
+.B dual-dsthost
+.br
+按五元组定义流，公平性先按目的地址施加，再按单个流施加。适合
+用于从互联网到局域网的入方向流量，无论某台局域网主机使用多少
+条流，都能防止它独自占满下行链路。
+
+.TP
+\fBtriple-isolate\fR（默认）
+.br
+按五元组定义流，公平性同时智能地按源地址和*目的地址*施加
+（即不只是按主机对），也按单个流施加。如果你不确定该用
+dual-srchost 还是 dual-dsthost，就用它；它会同时完成这两项
+工作，防止链路*任一侧*的任一主机用它的大量流独霸链路。
+
+.TP
+.B nat
+.br
+指示 Cake 在应用流隔离规则之前先做 NAT 查找，以确定数据包的
+真实地址和端口号，从而改善 NAT「内部」各主机之间的公平性。
+该选项在 "flowblind" 或 "flows" 模式下没有实际效果，若 NAT
+由另一台主机执行也同样无效。
+
+.TP
+\fBnonat\fR（默认）
+.br
+Cake 不执行 NAT 查找。流隔离将使用 Cake 所附着接口直接可见的
+地址和端口号来进行。
+
+.SH "优先级队列参数"
+CAKE 可以依据 Diffserv 字段把流量划分到各个「tin」中。每个 tin
+都有各自独立的一组流隔离队列，并按 WRR 算法接受服务。为了
+避免反常的 Diffserv 标记激励，tin 的权重在该 tin 使用的带宽
+低于阈值时取一个「优先级共享」值，高于阈值时取较低的「带宽
+共享」值。带宽与阈值的比较采用与赤字模式整形器相同的算法。
+
+不提供对 tin 参数的详细自定义。以下预设会相对于当前的整形器
+带宽和 RTT 设置完成所有必要的调整。
+
+.TP
+.B besteffort
+.br
+把所有流量放入同一个 tin，从而禁用优先级排队。
+
+.TP
+.B precedence
+.br
+启用对 TOS「Precedence」字段的传统解释。强烈不建议在现代
+互联网上使用该预设。
+
+.TP
+.B diffserv4
+.br
+提供一个通用的 Diffserv 实现，包含四个 tin：
+
+\(bu 批量（Bulk，CS1，内核 v5.9+ 中还有 LE），阈值 6.25%，
+通常为低优先级。
+.br
+\(bu 尽力而为（Best Effort，通用），阈值 100%。
+.br
+\(bu 视频（Video，AF4x、AF3x、CS3、AF2x、CS2、TOS4、TOS1），
+阈值 50%。
+.br
+\(bu 语音（Voice，CS7、CS6、EF、VA、CS5、CS4），阈值 25%。
+
+.TP
+\fBdiffserv3\fR（默认）
+.br
+提供一个简单的通用 Diffserv 实现，包含三个 tin：
+
+\(bu 批量（Bulk，CS1，内核 v5.9+ 中还有 LE），阈值 6.25%，
+通常为低优先级。
+.br
+\(bu 尽力而为（Best Effort，通用），阈值 100%。
+.br
+\(bu 语音（Voice，CS7、CS6、EF、VA、TOS4），阈值 25%，
+Codel 间隔缩短。
+
+.TP
+\fBfwmark\fR MASK
+.br
+该选项启用基于 fwmark 的 CAKE tin 选择覆盖机制。设置后，该
+选项指定一个位掩码，它会被应用于与每个数据包关联的 fwmark。
+如果掩码运算的结果非零，则把该结果右移「掩码值中最低位连续
+未置位比特的个数」位，所得结果将用作该数据包的 tin 编号。
+这可以用于在防火墙脚本中设置策略，以覆盖 CAKE 内置的 tin 选择。
+
+.SH "其他参数"
+
+.TP
+.B ingress
+.br
+表示 CAKE 运行在入方向模式（即运行在连接的下行链路上）。这
+会使整形器也把被丢弃的数据包计入已传输的数据，因为这些包在
+CAKE 决定如何处理它们之前就已经穿过了链路。
+
+此外，AQM 会被调整为始终为每条流至少保持两个排队的数据包。
+原因是入方向模式下的重传代价更高，被丢弃的数据包必须再次穿过
+链路；因此，当活跃流的数量多到即使以最小窗口也足以占满链路时，
+保持最低数量的排队数据包可以提高吞吐量。
+
+.TP
+\fBmemlimit\fR LIMIT
+.br
+把 Cake 消耗的内存限制为 LIMIT 字节。注意这并不直接对应队列
+大小（因此不要依据带宽时延积来估算它，而应依据最坏情况下可
+接受的内存消耗），因为容纳数据包的数据结构存在一定开销，小
+数据包尤其如此。
+
+默认情况下，该限制根据带宽和 RTT 设置计算得出。
+
+.TP
+.B wash
+.br
+从你的网络视角看，进入你的 diffserv 域的流量在传输途中经常被
+错误标记，而从你的网络流出的流量则可能被过境提供商错误标记。
+
+应用 wash 选项可在优先级排队完成之后，清除所有多余的 diffserv
+标记（但不清除 ECN 位）。
+
+如果你在对入方向流量整形，且无法信任 diffserv 标记（Comcast
+Cable 等就是这种情况），最好使用单队列的 "besteffort" 模式并
+配合 wash。
+
+.TP
+.B split-gso
+.br
+该选项控制 CAKE 是否把通用分段卸载（General Segmentation
+Offload，GSO）超大数据包拆分为其在线路上传输的组成部分并逐个
+出队。
+
+超大数据包由网络协议栈为提升效率而生成。然而由于它们更大，
+出队需要更长时间，这意味着竞争流的时延更高，在较低带宽下尤其
+明显。CAKE 默认拆分 GSO 数据包，以获得尽可能低的时延。在高于
+10 Gbps 的链路速率下，设置 no-split-gso 参数可通过保留完整的
+GSO 数据包来提高可达到的最大吞吐量。
+
+.SH "用 TC 过滤器覆盖分类"
+
+CAKE 支持通过 tc filter 机制覆盖其内部对数据包的分类。可以
+通过设置 skb 上的
+.B priority
+字段把数据包分配到不同的优先级 tin，也可以通过设置
+.B classid
+参数来覆盖流的哈希。
+
+.SS "Tin 覆盖"
+要指定优先级 tin，priority 字段的大号（major number）必须与
+cake 实例的 qdisc handle 一致；若一致，小号（minor number）
+将被解释为 tin 索引。例如，要把所有 ICMP 数据包归类为 'bulk'，
+可使用如下过滤器：
+
+.RS
+.EX
+# tc qdisc replace dev eth0 handle 1: root cake diffserv3
+# tc filter add dev eth0 parent 1: protocol ip prio 1 \\
+  u32 match icmp type 0 0 action skbedit priority 1:1
+.EE
+.RE
+
+.SS "流哈希覆盖"
+要覆盖流的哈希，可以设置 classid。CAKE 会把 classid 的大号解释
+为主机隔离模式中使用的主机哈希，把其小号解释为基于流的排队中
+使用的流哈希。可以设置其中之一或两者；在相应的流隔离参数已
+设置时才会被使用（也就是说，如果 CAKE 未配置为 hosts 模式，
+大号会被忽略；如果未配置为 flows 模式，小号会被忽略）。
+
+下面这个示例会把所有 ICMP 数据包分配到第一个队列：
+
+.RS
+.EX
+# tc qdisc replace dev eth0 handle 1: root cake
+# tc filter add dev eth0 parent 1: protocol ip prio 1 \\
+  u32 match icmp type 0 0 classid 0:1
+.EE
+.RE
+
+如果只设置了主机哈希和流哈希覆盖中的一种，CAKE 会像往常一样从
+数据包计算另一个哈希。但请注意，主机隔离模式的工作原理是为流
+队列分配主机 ID；因此如果同时覆盖主机和流，同一条流不能分配
+多个主机。此外，通过覆盖机制无法为源主机和目的主机分配不同的
+主机 ID；一旦分配了主机 ID，它会被同时用作源主机和目的主机。
+
+.SH "示例"
+.EX
+# tc qdisc delete root dev eth0
+# tc qdisc add root dev eth0 cake bandwidth 100Mbit ethernet
+# tc -s qdisc show dev eth0
+
+qdisc cake 1: root refcnt 2 bandwidth 100Mbit diffserv3 triple-isolate rtt 100.0ms noatm overhead 38 mpu 84
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0)
+ backlog 0b 0p requeues 0
+ memory used: 0b of 5000000b
+ capacity estimate: 100Mbit
+ min/max network layer size:        65535 /       0
+ min/max overhead-adjusted size:    65535 /       0
+ average network hdr offset:            0
+
+                   Bulk  Best Effort        Voice
+  thresh       6250Kbit      100Mbit       25Mbit
+  target          5.0ms        5.0ms        5.0ms
+  interval      100.0ms      100.0ms      100.0ms
+  pk_delay          0us          0us          0us
+  av_delay          0us          0us          0us
+  sp_delay          0us          0us          0us
+  pkts                0            0            0
+  bytes               0            0            0
+  way_inds            0            0            0
+  way_miss            0            0            0
+  way_cols            0            0            0
+  drops               0            0            0
+  marks               0            0            0
+  ack_drop            0            0            0
+  sp_flows            0            0            0
+  bk_flows            0            0            0
+  un_flows            0            0            0
+  max_len             0            0            0
+  quantum           300         1514          762
+.EE
+
+.SS "使用一段时间后："
+.EX
+# tc -s qdisc show dev eth0
+
+qdisc cake 1: root refcnt 2 bandwidth 100Mbit diffserv3 triple-isolate rtt 100.0ms noatm overhead 38 mpu 84
+ Sent 44709231 bytes 31931 pkt (dropped 45, overlimits 93782 requeues 0)
+ backlog 33308b 22p requeues 0
+ memory used: 292352b of 5000000b
+ capacity estimate: 100Mbit
+ min/max network layer size:           28 /    1500
+ min/max overhead-adjusted size:       84 /    1538
+ average network hdr offset:           14
+
+                   Bulk  Best Effort        Voice
+  thresh       6250Kbit      100Mbit       25Mbit
+  target          5.0ms        5.0ms        5.0ms
+  interval      100.0ms      100.0ms      100.0ms
+  pk_delay        8.7ms        6.9ms        5.0ms
+  av_delay        4.9ms        5.3ms        3.8ms
+  sp_delay        727us        1.4ms        511us
+  pkts             2590        21271         8137
+  bytes         3081804     30302659     11426206
+  way_inds            0           46            0
+  way_miss            3           17            4
+  way_cols            0            0            0
+  drops              20           15           10
+  marks               0            0            0
+  ack_drop            0            0            0
+  sp_flows            2            4            1
+  bk_flows            1            2            1
+  un_flows            0            0            0
+  max_len          1514         1514         1514
+  quantum           300         1514          762
+.EE
+
+.SH "另见"
+.BR tc (8),
+.BR tc-codel (8),
+.BR tc-fq_codel (8),
+.BR tc-htb (8)
+
+.SH "作者"
+Cake 的主要作者是 Jonathan Morton，贡献者包括
+Tony Ambardar、Kevin Darbyshire-Bryant、Toke Høiland-Jørgensen、
+Sebastian Moeller、Ryan Mounce、Dean Scarff、Nils Andreas Svee
+和 Dave Täht。
+
+本手册页由 Loganaden Velvindron 编写。请将更正报告发送到
+Linux Networking 邮件列表 <netdev@vger.kernel.org>。
