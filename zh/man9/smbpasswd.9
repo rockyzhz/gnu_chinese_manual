@@ -1,0 +1,324 @@
+'\" t
+.\"     Title: smbpasswd
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "SMBPASSWD" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+smbpasswd \- 修改用户的 SMB 密码
+.SH "概述"
+.HP \w'\ 'u
+smbpasswd [\-a] [\-c\ <config\ file>] [\-x] [\-d] [\-e] [\-D\ debuglevel] [\-n] [\-r\ <remote\ machine>] [\-R\ <name\ resolve\ order>] [\-m] [\-U\ username[%password]] [\-h] [\-s] [\-w\ pass] [\-W] [\-i] [\-L] [username]
+.SH "描述"
+.PP
+本工具是 \fBsamba\fR(7) 套件的一部分\&。
+.PP
+smbpasswd 程序有多种不同的功能，具体取决于它是否由
+\fIroot\fR 用户运行\&。以普通用户身份运行时，它允许用户
+修改自己在任何存储 SMB 密码的机器上用于 SMB 会话的密码\&。
+.PP
+默认情况下（不带参数运行时），它会尝试修改当前用户在本地
+的 SMB 密码\&。这与 passwd(1) 程序的工作方式类似\&。不过，
+smbpasswd 与 passwd 程序的不同之处在于：它不是
+\fIsetuid root\fR，而是以客户端\-服务器模式工作，并与本地
+运行的 \fBsmbd\fR(8) 通信\&。因此，要成功完成此操作，本地
+机器上必须正在运行 smbd 守护进程\&。在 UNIX 机器上，加密的
+SMB 密码通常存储在默认的 passdb 后端中\&。
+.PP
+普通用户不带选项运行 smbpasswd 时，程序会提示输入旧的 SMB
+密码，然后要求输入两次新密码，以确保新密码输入正确\&。输入
+密码时不会在屏幕上回显\&。如果您的 SMB 密码为空（在
+smbpasswd 文件中由字符串 "NO PASSWORD" 指定），那么在系统
+询问旧密码时直接按 <Enter> 键即可\&。
+.PP
+普通用户还可以使用 smbpasswd 修改远程机器（例如 Windows NT
+主域控制器）上的 SMB 密码\&。请参见下面的（\fI\-r\fR）和
+\fI\-U\fR 选项\&。
+.PP
+由 root 运行时，smbpasswd 允许在 smbpasswd 文件中添加和删除
+新用户，也允许修改该文件中用户的属性\&。由 root 运行时，
+smbpasswd 直接访问本地的 smbpasswd 文件，因此即使 smbd 没有
+运行也可以进行更改\&。
+.SH "选项"
+.PP
+\-a
+.RS 4
+此选项指定将后面的用户名添加到本地 smbpasswd 文件中，并输入
+新密码（旧密码处按 <Enter>）\&。如果后面的用户名已存在于
+smbpasswd 文件中，则忽略此选项，并按常规的修改密码命令处理\&。
+请注意，默认的 passdb 后端要求用户已存在于系统密码文件
+（通常是 /etc/passwd）中，否则添加用户的请求将失败\&。
+.sp
+此选项仅在以 root 身份运行 smbpasswd 时可用\&。
+.RE
+.PP
+\-c
+.RS 4
+当需要使用非默认文件和/或位置时，此选项可用于指定
+/etc/samba/smb\&.conf 配置文件的路径和文件名\&。
+.RE
+.PP
+\-x
+.RS 4
+此选项指定将后面的用户名从本地 smbpasswd 文件中删除\&。
+.sp
+此选项仅在以 root 身份运行 smbpasswd 时可用\&。
+.RE
+.PP
+\-d
+.RS 4
+此选项指定在本地 smbpasswd 文件中将后面的用户名\fB禁用\fR\&。具体做法
+是在 smbpasswd 文件的账户控制字段中写入 \fB\*(AqD\*(Aq\fR 标志\&。
+完成后，使用该用户名通过 SMB 进行身份验证的所有尝试都将失败\&。
+.sp
+如果 smbpasswd 文件是 \*(Aqold\*(Aq 格式（Samba 2\&.0 之前的
+格式），则用户密码条目中没有用于写入此信息的空间，该命令将
+\fB失败\fR\&。有关 \*(Aqold\*(Aq 和新密码文件格式的详细信息，请参见
+\fBsmbpasswd\fR(5)\&。
+.sp
+此选项仅在以 root 身份运行 smbpasswd 时可用\&。
+.RE
+.PP
+\-e
+.RS 4
+此选项指定在本地 smbpasswd 文件中将后面的用户名\fB启用\fR（如果该
+账户此前已被禁用）\&。如果账户未被禁用，则此选项不起作用\&。
+账户一旦启用，用户即可再次通过 SMB 进行身份验证\&。
+.sp
+如果 smbpasswd 文件为 \*(Aqold\*(Aq 格式，则 smbpasswd 将无法
+启用该账户（命令将\fB失败\fR）\&。有关 \*(Aqold\*(Aq 和新密码文件格式的详细信息，
+请参见 \fBsmbpasswd\fR(5)\&。
+.sp
+此选项仅在以 root 身份运行 smbpasswd 时可用\&。
+.RE
+.PP
+\-D debuglevel
+.RS 4
+\fIdebuglevel\fR 是 0 到 10 之间的整数\&。如果未指定此参数，
+默认值为 0\&。
+.sp
+此值越高，日志文件中记录的 smbpasswd 活动信息就越详细\&。
+级别为 0 时，只记录严重错误和重要警告\&。
+.sp
+大于 1 的级别会产生相当多的日志数据，仅应在排查问题时使用\&。
+大于 3 的级别仅供开发者使用，会产生极其庞大的日志数据，
+其中大部分内容极其晦涩难懂\&。
+.RE
+.PP
+\-n
+.RS 4
+此选项指定将后面的用户名在本地 smbpasswd 文件中的密码设为
+空（即空密码）\&。具体做法是将字符串 "NO PASSWORD" 写入
+smbpasswd 文件中存储的第一个密码的第一部分\&。
+.sp
+请注意，在 smbpasswd 文件中将密码设为 "NO PASSWORD" 后，若要
+允许用户登录 Samba 服务器，管理员必须在 smb\&.conf 文件的
+[global] 段中设置以下参数：
+.sp
+null passwords = yes
+.sp
+此选项仅在以 root 身份运行 smbpasswd 时可用\&。
+.RE
+.PP
+\-r remote machine name
+.RS 4
+此选项允许用户指定要在哪台机器上修改密码\&。如果没有此参数，
+smbpasswd 默认为本地主机\&。\fIremote machine name\fR 是尝试
+修改密码时要联系的 SMB/CIFS 服务器的 NetBIOS 名称\&。在 Samba
+套件的所有程序中，该名称都使用标准名称解析机制解析为 IP
+地址\&。有关更改此解析机制的详细信息，请参见
+\fI\-R name resolve order\fR 参数\&。
+.sp
+被修改密码的用户名是当前登录的 UNIX 用户的用户名\&。有关
+修改其他用户名密码的详细信息，请参见 \fI\-U username\fR 参数\&。
+.sp
+请注意，如果要修改 Windows NT 域密码，所指定的远程机器必须
+为该域的主域控制器（备份域控制器只有用户账户数据库的只读
+副本，不允许修改密码）\&。
+.sp
+\fI注意\fR：Windows 95/98 没有真正的密码数据库，因此无法通过
+指定 Win95/98 机器作为远程目标来修改密码\&。
+.RE
+.PP
+\-R name resolve order
+.RS 4
+此选项允许 smbpasswd 的用户确定在查找所连接主机的 NetBIOS
+名称时使用哪些名称解析服务\&。
+.sp
+选项有："lmhosts"、"host"、"wins" 和 "bcast"\&。它们按如下
+方式解析名称：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBlmhosts\fR：在 Samba 的 lmhosts 文件中查找 IP 地址\&。如果
+lmhosts 中的行没有附加到 NetBIOS 名称上的名称类型（详见
+\fBlmhosts\fR(5)），则任何名称类型在查询时都会匹配\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBhost\fR：使用系统的 /etc/hosts、NIS 或 DNS 查找进行标准的
+主机名到 IP 地址解析\&。此名称解析方法取决于操作系统，例如在
+IRIX 或 Solaris 上，这可能由 /etc/nsswitch\&.conf 文件控制\&。
+请注意，仅当所查询的 NetBIOS 名称类型为 0x20（服务器）名称
+类型时，才会使用此方法，否则将被忽略\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBwins\fR：使用 \fIwins server\fR 参数中列出的 IP 地址查询
+名称\&。如果没有指定 WINS 服务器，则忽略此方法\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBbcast\fR：在每个已知的本地接口上执行广播，这些接口列在
+\fIinterfaces\fR 参数中\&。这是最不可靠的名称解析方法，因为它
+依赖于目标主机位于本地连接的子网上\&。
+.RE
+.sp
+.RE
+默认顺序为 lmhosts、host、wins、bcast\&。如果未设置此参数，
+且 \fBsmb.conf\fR(5) 文件中也没有任何条目，则将按此顺序尝试
+名称解析方法\&。
+.RE
+.PP
+\-m
+.RS 4
+此选项告知 smbpasswd 所更改的账户是机器（MACHINE）账户\&。
+目前，当 Samba 用作 NT 主域控制器时使用此选项\&。
+.sp
+此选项仅在以 root 身份运行 smbpasswd 时可用\&。
+.RE
+.PP
+\-U username
+.RS 4
+此选项只能与 \fI\-r\fR 选项一起使用\&。在远程机器上修改密码
+时，它允许用户指定该机器上将要修改密码的用户名\&。提供此
+选项是为了让在不同系统上使用不同用户名的用户能够修改这些
+密码\&。
+.RE
+.PP
+\-h
+.RS 4
+此选项打印 smbpasswd 的帮助字符串，并根据是以 root 还是以
+普通用户身份运行选择正确的帮助信息\&。
+.RE
+.PP
+\-s
+.RS 4
+此选项使 smbpasswd 静默运行（即不发出提示），并从标准输入
+而非 /dev/tty 读取旧密码和新密码（与 passwd(1) 程序的做法
+类似）\&。此选项用于帮助编写驱动 smbpasswd 的脚本的人员\&。
+.RE
+.PP
+\-w password
+.RS 4
+此参数仅在 Samba 编译时启用了 LDAP 支持的情况下可用\&。
+\fI\-w\fR 开关用于指定与 \m[blue]\fBldap admin dn\fR\m[] 一起
+使用的密码\&。请注意，该密码存储在 secrets\&.tdb 中，并以
+管理员的 DN 为键\&。这意味着，如果 \fIldap admin dn\fR 的值
+发生变化，密码也需要手动更新\&。
+.RE
+.PP
+\-W
+.RS 4
+注意：此选项与 "\-w" 相同，不同之处在于密码应通过标准输入
+输入\&。
+.sp
+此参数仅在 Samba 编译时启用了 LDAP 支持的情况下可用\&。
+\fI\-W\fR 开关用于指定与 \m[blue]\fBldap admin dn\fR\m[] 一起
+使用的密码\&。请注意，该密码存储在 secrets\&.tdb 中，并以
+管理员的 DN 为键\&。这意味着，如果 \fIldap admin dn\fR 的值
+发生变化，密码也需要手动更新\&。
+.RE
+.PP
+\-i
+.RS 4
+此选项告知 smbpasswd 所更改的账户是域间信任账户\&。目前，
+当 Samba 用作 NT 主域控制器时使用此选项\&。该账户包含有关
+另一个受信任域的信息\&。
+.sp
+此选项仅在以 root 身份运行 smbpasswd 时可用\&。
+.RE
+.PP
+\-L
+.RS 4
+以本地模式运行\&。
+.RE
+.PP
+username
+.RS 4
+此参数指定所有 \fI仅限 root 的\fR 选项要操作的用户名\&。只有
+root 能指定此参数，因为只有 root 拥有直接在本地 smbpasswd
+文件中修改属性所需的权限\&。
+.RE
+.SH "注意事项"
+.PP
+由于对于非 root 用户，smbpasswd 以客户端\-服务器模式工作并与
+本地 smbd 通信，因此必须正在运行 smbd 守护进程才能正常工作\&。
+一个常见问题是：在 \fBsmb.conf\fR(5) 文件中通过指定
+\fIallow hosts\fR 或 \fIdeny hosts\fR 条目，对可访问本地运行的
+smbd 的主机添加限制，却忽略了允许 "localhost" 访问该 smbd\&。
+.PP
+此外，只有在 Samba 已设置为使用加密密码时，smbpasswd 命令才
+有用\&。
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "相关命令"
+.PP
+\fBsmbpasswd\fR(5) 与
+\fBSamba\fR(7)\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。目前 Samba 由 Samba Team 作为开源项目继续开发，与 Linux 内核的开发方式类似\&。
