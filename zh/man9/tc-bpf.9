@@ -1,0 +1,1063 @@
+.ll 140
+.TH "BPF classifier and actions in tc" "9" "18 May 2015" "iproute2" "系统管理命令"
+.ad l
+.SH "名称"
+.ad l
+BPF \- 用于入向/出向排队规则的 BPF 可编程分类器与动作
+.SH "概述"
+.ad l
+.SS "eBPF 分类器（过滤器）或动作："
+.ad l
+.B tc filter ... bpf
+[
+.B object-file
+OBJ_FILE ] [
+.B section
+CLS_NAME ] [
+.B export
+UDS_FILE ] [
+.B verbose
+] [
+.B direct-action
+|
+.B da
+] [
+.B skip_hw
+|
+.B skip_sw
+] [
+.B police
+POLICE_SPEC ] [
+.B action
+ACTION_SPEC ] [
+.B classid
+CLASSID ]
+.br
+.B tc action ... bpf
+[
+.B object-file
+OBJ_FILE ] [
+.B section
+CLS_NAME ] [
+.B export
+UDS_FILE ] [
+.B verbose
+]
+
+.SS "cBPF 分类器（过滤器）或动作："
+.ad l
+.B tc filter ... bpf
+[
+.B bytecode-file
+BPF_FILE |
+.B bytecode
+BPF_BYTECODE ] [
+.B police
+POLICE_SPEC ] [
+.B action
+ACTION_SPEC ] [
+.B classid
+CLASSID ]
+.br
+.B tc action ... bpf
+[
+.B bytecode-file
+BPF_FILE |
+.B bytecode
+BPF_BYTECODE ]
+
+.SH "描述"
+.ad l
+扩展伯克利包过滤器（
+.B eBPF
+）与经典伯克利包过滤器
+（最初名为 BPF，为便于区分这里称为
+.B cBPF
+）都可以作为完全可编程且高效的
+分类器与动作。
+两者都提供最小指令集，用于实现
+可安全加载进内核的小型程序，
+从而在内核空间的小型虚拟机中执行。
+内核中的验证器保证指定的程序一定会终止，
+既不崩溃，也不会泄漏内核中的数据。
+
+在 Linux 中，通常认为 eBPF 是 cBPF 的
+后继者。
+内核在内部把 cBPF 表达式转换为 eBPF
+表达式，并执行后者。
+它们的执行可以由解释器完成，
+也可以在装载时即时编译（JIT），
+以原生机器码的形式运行。
+.PP
+目前，eBPF JIT 编译器支持以下架构：
+.IP * 4
+x86_64（自 Linux 3.18 起）
+.PD 0
+.IP *
+arm64（自 Linux 3.18 起）
+.IP *
+s390（自 Linux 4.1 起）
+.IP *
+ppc64（自 Linux 4.8 起）
+.IP *
+sparc64（自 Linux 4.12 起）
+.IP *
+mips64（自 Linux 4.13 起）
+.IP *
+arm32（自 Linux 4.14 起）
+.IP *
+x86_32（自 Linux 4.18 起）
+.PD
+.PP
+而以下架构已有 cBPF，但（尚未）切换到
+eBPF JIT 支持：
+.IP * 4
+ppc32
+.PD 0
+.IP *
+sparc32
+.IP *
+mips32
+.PD
+.PP
+eBPF 的指令集与 cBPF 指令集具有相似的
+基本原理，但它针对底层架构建模得更贴近，
+以更好地模拟原生指令集，
+目标是获得更好的运行时性能。
+它设计为可按一对一映射进行 JIT 编译，
+这也为编译器通过 eBPF 后端生成优化的
+eBPF 代码创造了可能，
+其运行速度几乎与原生编译的代码一样快。
+由于 LLVM 提供了这样一个 eBPF 后端，
+eBPF 程序因此可以方便地用 C 语言的
+一个子集来编写。
+除此之外，eBPF 基础设施还附带一种
+称为“映射”（maps）的结构。
+eBPF 映射是键/值存储，既可在多个
+eBPF 程序之间共享，
+也可在 eBPF 程序与用户空间应用程序之间共享。
+
+对于流量控制子系统，可以附加到入向和
+出向 qdisc 的分类器与动作可以用 eBPF 或
+cBPF 编写。
+与其他分类器和动作相比，其优势在于
+eBPF/cBPF 提供了通用框架，
+而用户可以高效地实现其高度专用的用例。
+这意味着以这种方式编写的分类器或动作
+不会受功能臃肿之累，
+因此能非常高效地执行任务。
+它允许非线性分类，
+甚至可以把动作部分并入分类过程。
+结合高效的 eBPF 映射数据结构，
+用户空间无需重新加载分类器即可向内核
+推送 classid 之类的新策略，
+也可以把统计信息收集到一个映射中，
+再用另一个映射依据测得的负载动态地
+对流量进行负载均衡——这里只举几个例子。
+
+.SH "参数"
+.ad l
+.SS object-file
+.ad l
+指向一个具有可执行可链接格式（ELF）的
+目标文件，其中包含 eBPF 操作码和 eBPF
+映射定义。
+以
+.B clang(1)
+作为 C 语言前端的 LLVM 编译器基础设施，
+就是支持生成可传给 eBPF 分类器的 eBPF
+目标文件的一个项目（详情见
+.B "示例"
+一节）。
+当要加载 eBPF 分类器或动作时，
+该选项是必选的。
+
+.SS section
+.ad l
+是目标文件中 eBPF 分类器或动作所在的
+ELF 节名。
+默认情况下分类器的节名为 “classifier”，
+动作为 “action”。
+由于单个目标文件可以包含多个分类器和
+动作，当相应的节名不同于默认值时，
+就需要显式指定。
+
+.SS export
+.ad l
+指向一个 Unix 域套接字文件。
+如果 eBPF 目标文件还包含一个名为 “maps”
+的节，其中有 eBPF 映射规范，
+那么映射文件描述符可以通过该 Unix 域
+套接字移交给一个 eBPF “代理”（agent），
+由它在 tc 生命周期结束后接管所有描述符。
+该代理可以是实现了导入端 IPC 对应的
+第三方应用，它使用这些描述符调用
+.B bpf(2)
+系统调用，从用户空间读出或更新 eBPF
+映射数据，
+例如用于监控目的或下发新策略。
+
+.SS verbose
+.ad l
+若设置，则即使 eBPF 程序加载成功，
+也会输出 eBPF 验证器的输出。
+默认情况下，只有出错时才会向用户
+输出验证器日志。
+
+.SS "direct-action | da"
+.ad l
+指示 eBPF 分类器不调用外部 TC 动作，
+而是把 TC 动作的返回码
+（\fBTC_ACT_OK\fR、\fBTC_ACT_SHOT\fR 等）
+用作分类器的返回值。
+
+.SS "skip_hw | skip_sw"
+.ad l
+硬件卸载控制标志。
+默认情况下，TC 会尽可能地尝试把过滤器
+卸载到硬件。
+.B skip_hw
+显式禁用卸载尝试。
+.B skip_sw
+强制卸载，并禁止在内核中运行 eBPF 程序。
+如果无法进行硬件卸载而设置了该标志，
+内核会报错，过滤器将完全不会被安装。
+
+.SS police
+.ad l
+是 eBPF/cBPF 分类器的可选参数，
+用于指定
+.B tc(1)
+中的一个 police，
+它会被附加到该分类器上，
+例如附加在 ingress qdisc 上。
+
+.SS action
+.ad l
+是 eBPF/cBPF 分类器的可选参数，
+用于指定
+.B tc(1)
+中的一个后续动作，
+它会被附加到该分类器上。
+
+.SS classid
+.ad l
+.SS flowid
+.ad l
+为该 eBPF/cBPF 分类器提供默认的流量控制
+类标识符。
+默认类标识符也可以被 eBPF/cBPF 程序的
+返回码覆盖。
+默认返回码
+.B -1
+表示使用此处提供的默认类标识符。
+eBPF/cBPF 程序返回 0 表示没有匹配，
+而除这两个值之外的返回码会覆盖默认的
+classid。
+这样，仅用单个 eBPF/cBPF 程序就能实现
+高效的非线性分类，
+而无需为各种类标识符准备多个独立程序，
+那将需要反复解析数据包内容。
+
+.SS bytecode
+.ad l
+仅用于加载 cBPF 分类器与动作。
+cBPF 字节码以文本字符串的形式直接传入，
+格式为
+.B \(aqs,c t f k,c t f k,c t f k,...'
+，其中
+.B s
+表示后续 4 元组的个数。
+每个这样的 4 元组由
+.B c t f k
+四个十进制数组成，
+其中
+.B c
+表示 cBPF 操作码，
+.B t
+是跳转条件为真时的偏移目标，
+.B f
+是跳转条件为假时的偏移目标，
+.B k
+是立即数常量/字面量。
+有许多工具可以生成这种可加载格式的代码，
+例如随 Linux 内核源码树在
+.B tools/net/
+下发布的
+.B bpf_asm
+，所以完全不需要手工拼凑。
+当要加载 cBPF 分类器或动作时，
+.B bytecode
+或
+.B bytecode-file
+选项是必选的。
+
+.SS bytecode-file
+.ad l
+同样用于加载 cBPF 分类器或动作。
+它与
+.B bytecode
+基本相同，
+区别在于 cBPF 字节码不通过命令行直接传入，
+而是存放在一个文本文件中。
+
+.SH "示例"
+.ad l
+.SS "eBPF 工具"
+.ad l
+一个包含 eBPF 代理代码的完整示例
+可在 iproute2 源码包的以下位置找到：
+.B examples/bpf/
+
+作为前提，内核需要启用名为
+.B bpf(2)
+的 eBPF 系统调用，
+并且带有流量控制子系统的
+.B cls_bpf
+和
+.B act_bpf
+内核模块。
+要启用 eBPF/eBPF JIT 支持，
+取决于给定架构支持两者中的哪一种：
+
+.in +4n
+.B echo 1 > /proc/sys/net/core/bpf_jit_enable
+.in
+
+给定的受限 C 文件可以通过 LLVM 编译如下：
+
+.in +4n
+.B clang -O2 -emit-llvm -c bpf.c -o - | llc -march=bpf -filetype=obj -o bpf.o
+.in
+
+编译器的调用方式将来可能还会简化，
+所以目前把这一构造以某种方式设为别名相当方便，
+例如：
+.in +4n
+.nf
+.sp
+__bcc() {
+        clang -O2 -emit-llvm -c $1 -o - | \\
+        llc -march=bpf -filetype=obj -o "`basename $1 .c`.o"
+}
+
+alias bcc=__bcc
+.fi
+.in
+
+一个最小的独立单元，
+它以默认 classid（返回码 -1）匹配所有流量，
+看起来像：
+
+.in +4n
+.nf
+.sp
+#include <linux/bpf.h>
+
+#ifndef __section
+# define __section(x)  __attribute__((section(x), used))
+#endif
+
+__section("classifier") int cls_main(struct __sk_buff *skb)
+{
+        return -1;
+}
+
+char __license[] __section("license") = "GPL";
+.fi
+.in
+
+更多示例可在下面的
+.B "eBPF 编程"
+子节中找到，
+这里重点放在工具上。
+
+还可以有各种其它的节，例如动作的节。
+因此一个 eBPF 目标文件可以包含多个入口点。
+不过在配置 tc 时必须总是指定一个具体的入口点。
+受限 C 代码中必须包含许可证，
+许可证字符串的语法与 Linux 内核模块相同。
+内核对某些 eBPF 辅助函数保留限制为仅
+GPL 兼容许可证的权利，
+因此当出现此类许可证不匹配时，
+可能会拒绝把程序加载进内核。
+
+编译得到的目标文件可以用处理普通目标文件的
+常用工具集来检查，例如用
+.B objdump(1)
+检查 ELF 节头：
+
+.in +4n
+.nf
+.sp
+objdump -h bpf.o
+[...]
+3 classifier    000007f8  0000000000000000  0000000000000000  00000040  2**3
+                CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE
+4 action-mark   00000088  0000000000000000  0000000000000000  00000838  2**3
+                CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE
+5 action-rand   00000098  0000000000000000  0000000000000000  000008c0  2**3
+                CONTENTS, ALLOC, LOAD, RELOC, READONLY, CODE
+6 maps          00000030  0000000000000000  0000000000000000  00000958  2**2
+                CONTENTS, ALLOC, LOAD, DATA
+7 license       00000004  0000000000000000  0000000000000000  00000988  2**0
+                CONTENTS, ALLOC, LOAD, DATA
+[...]
+.fi
+.in
+
+从一个在默认 ELF 节中包含分类器的目标文件
+添加 eBPF 分类器非常简单
+（注意除了 "object-file" 之外，
+也可以使用 "obj" 这样的简写）：
+
+.in +4n
+.B bcc bpf.c
+.br
+.B tc filter add dev em1 parent 1: bpf obj bpf.o flowid 1:1
+.in
+
+如果分类器位于 ELF 节 "mycls" 中，
+那么同样的命令需要这样调用：
+
+.in +4n
+.B tc filter add dev em1 parent 1: bpf obj bpf.o sec mycls flowid 1:1
+.in
+
+输出分类器配置会显示分类器的位置，
+也就是说它来自节 "mycls" 下的目标文件 "bpf.o"：
+
+.in +4n
+.B tc filter show dev em1
+.br
+.B filter parent 1: protocol all pref 49152 bpf
+.br
+.B filter parent 1: protocol all pref 49152 bpf handle 0x1 flowid 1:1 bpf.o:[mycls]
+.in
+
+同一个程序也可以安装到入向 qdisc 一侧，
+作为出向的对照……
+
+.in +4n
+.B tc qdisc add dev em1 handle ffff: ingress
+.br
+.B tc filter add dev em1 parent ffff: bpf obj bpf.o sec mycls flowid ffff:1
+.in
+
+\&……然后同样地从那里输出：
+
+.in +4n
+.B tc filter show dev em1 parent ffff:
+.br
+.B filter protocol all pref 49152 bpf
+.br
+.B filter protocol all pref 49152 bpf handle 0x1 flowid ffff:1 bpf.o:[mycls]
+.in
+
+在入向附加分类器和动作有一个限制：
+它没有实际的下层排队规则。
+入向能做的只有分类、改写、重定向或丢弃数据包。
+当入向一侧需要排队时，
+必须把数据包重定向到
+.B ifb
+设备，否则可以使用 policing。
+此外，入向可以用来在不需要的数据包到达网络栈
+上层之前就将其丢弃，
+也可以用可与出向共享的 eBPF 映射进行网络计数，
+或者作为早期的改写点和/或重定向点，
+把流量导向不同的网络设备。
+
+多个 eBPF 动作和分类器可以放在同一个目标文件
+的不同节中。
+这种情况下必须提供非默认的节名，
+本示例中的两个动作就是如此：
+
+.in +4n
+.B tc filter add dev em1 parent 1: bpf obj bpf.o flowid 1:1 \e
+.br
+.in +25n
+.B                          action bpf obj bpf.o sec action-mark \e
+.br
+.B                          action bpf obj bpf.o sec action-rand ok
+.in -25n
+.in -4n
+
+这样做的好处是，如果程序里实现了，
+分类器和两个动作就可以相互共享 eBPF 映射。
+
+为了在
+.B tc(8)
+配置生命周期结束后仍能从用户空间访问 eBPF 映射，
+可以通过 Unix 域套接字把所有权转移给
+eBPF 代理。
+实现这一点有两种方式：
+
+.B 1)
+实现自己的 eBPF 代理，
+由它负责建立 Unix 域套接字
+并实现
+.B tc(8)
+所规定的协议。
+这样的代码示例可在 iproute2 源码包中找到：
+.B examples/bpf/
+
+.B 2)
+使用
+.B tc exec
+通过 Unix 域套接字转移 eBPF 映射文件描述符，
+并启动诸如
+.B sh(1)
+这样的应用。
+这种方式的优点是 tc 会把文件描述符放入环境，
+使其像 stdin、stdout、stderr 文件描述符一样可用，
+也就是说，如果用户应用程序运行在这个
+持有文件描述符的 shell 中，
+它们可以终止并重启而不会丢失 eBPF 映射文件描述符。
+沿用前面分类器与动作组合的示例调用：
+
+.in +4n
+.B tc exec bpf imp /tmp/bpf
+.br
+.B tc filter add dev em1 parent 1: bpf obj bpf.o exp /tmp/bpf flowid 1:1 \e
+.br
+.in +25n
+.B                          action bpf obj bpf.o sec action-mark \e
+.br
+.B                          action bpf obj bpf.o sec action-rand ok
+.in -25n
+.in -4n
+
+假设 eBPF 映射与分类器、动作共享，
+那么导出一次就足够了，
+例如在分类器或动作命令中导出。
+tc 会在首次解析目标文件时建立所有 eBPF 映射文件描述符。
+
+当 shell 启动后，环境中会有几个与 eBPF 相关的变量。
+BPF_NUM_MAPS 提供通过 Unix 域套接字转移的映射总数。
+BPF_MAP<X> 的值是可在 eBPF 代理应用中访问的文件描述符编号，
+也就是说，它可以直接用作
+.B bpf(2)
+系统调用的文件描述符值，以获取或修改 eBPF 映射值。
+<X> 表示 eBPF 映射的标识符，
+它对应 tc eBPF 映射规范中
+.B struct bpf_elf_map
+的
+.B id
+成员。
+
+本例中的环境看起来如下：
+
+.in +4n
+.nf
+.sp
+sh# env | grep BPF
+    BPF_NUM_MAPS=3
+    BPF_MAP1=6
+    BPF_MAP0=5
+    BPF_MAP2=7
+sh# ls -la /proc/self/fd
+    [...]
+    lrwx------. 1 root root 64 Apr 14 16:46 5 -> anon_inode:bpf-map
+    lrwx------. 1 root root 64 Apr 14 16:46 6 -> anon_inode:bpf-map
+    lrwx------. 1 root root 64 Apr 14 16:46 7 -> anon_inode:bpf-map
+sh# my_bpf_agent
+.fi
+.in
+
+eBPF 代理非常有用，因为它可以从用户空间预填充
+eBPF 映射、通过映射监控统计信息，
+并根据反馈，例如在运行时改写 eBPF 映射值中的 classid。
+由于 eBPF 代理是作为普通应用实现的，
+它们还可以动态地从外部控制器接收流量控制策略，
+并将其下发到 eBPF 映射中，以动态适应网络状况。
+此外，eBPF 映射还可以与其他 eBPF 程序类型（例如跟踪）
+共享，因此可以实现非常强大的组合。
+
+.SS "eBPF 编程"
+.ad l
+
+eBPF 分类器与动作用受限的 C 语法实现
+（将来还可能支持新的语言前端）。
+
+头文件
+.B linux/bpf.h
+提供了可从 eBPF 程序调用的 eBPF 辅助函数。
+本手册页只提供两个最小的独立示例，
+更完整的流分类器示例请参见 iproute2 源码包中的
+.B examples/bpf
+，以更好地展示 eBPF 的一些可能性。
+
+C 程序支持的 32 位分类器返回码及其含义：
+.in +4n
+.B 0
+，表示不匹配
+.br
+.B -1
+，表示使用命令行配置的默认 classid
+.br
+.B else
+，其它任何值都会覆盖默认 classid，
+从而提供非线性匹配的能力
+.in
+
+C 程序支持的 32 位动作返回码及其含义（
+.B linux/pkt_cls.h
+）：
+.in +4n
+.B TC_ACT_OK (0)
+，终止数据包处理流水线并允许该数据包继续前进
+.br
+.B TC_ACT_SHOT (2)
+，终止数据包处理流水线并丢弃该数据包
+.br
+.B TC_ACT_UNSPEC (-1)
+，将使用 tc 配置的默认动作
+（类似于从分类器返回
+.B -1
+）
+.br
+.B TC_ACT_PIPE (3)
+，若存在下一个动作则迭代到下一个动作
+.br
+.B TC_ACT_RECLASSIFY (1)
+，终止数据包处理流水线并从头开始分类
+.br
+.B else
+，其它值都是未指定的返回码
+.in
+
+eBPF 和 cBPF 程序都支持分类器与动作返回码。
+
+为演示受限 C 语法，这里提供一个小巧的示例分类器，
+它假设出向数据包（例如源自容器的数据包）
+此前已被标记在区间 [0, 255] 内。
+该程序为不同标记保留面向用户空间的统计信息，
+并把 classid 映射到根 qdisc，
+而以标记本身作为 minor handle：
+
+.in +4n
+.nf
+.sp
+#include <stdint.h>
+#include <asm/types.h>
+
+#include <linux/bpf.h>
+#include <linux/pkt_sched.h>
+
+#include "helpers.h"
+
+struct tuple {
+        long packets;
+        long bytes;
+};
+
+#define BPF_MAP_ID_STATS        1 /* agent's map identifier */
+#define BPF_MAX_MARK            256
+
+struct bpf_elf_map __section("maps") map_stats = {
+        .type           =       BPF_MAP_TYPE_ARRAY,
+        .id             =       BPF_MAP_ID_STATS,
+        .size_key       =       sizeof(uint32_t),
+        .size_value     =       sizeof(struct tuple),
+        .max_elem       =       BPF_MAX_MARK,
+        .pinning        =       PIN_GLOBAL_NS,
+};
+
+static inline void cls_update_stats(const struct __sk_buff *skb,
+                                    uint32_t mark)
+{
+        struct tuple *tu;
+
+        tu = bpf_map_lookup_elem(&map_stats, &mark);
+        if (likely(tu)) {
+                __sync_fetch_and_add(&tu->packets, 1);
+                __sync_fetch_and_add(&tu->bytes, skb->len);
+        }
+}
+
+__section("cls") int cls_main(struct __sk_buff *skb)
+{
+        uint32_t mark = skb->mark;
+
+        if (unlikely(mark >= BPF_MAX_MARK))
+                return 0;
+
+        cls_update_stats(skb, mark);
+
+        return TC_H_MAKE(TC_H_ROOT, mark);
+}
+
+char __license[] __section("license") = "GPL";
+.fi
+.in
+
+另一个小示例是端口重定向器，
+它把目的端口 80 分流到由 RSS 引导的区间 [8080, 8087]，
+然后可以附加到入向 qdisc。
+添加出向对应部分和 IPv6 支持的任务留给读者：
+
+.in +4n
+.nf
+.sp
+#include <asm/types.h>
+#include <asm/byteorder.h>
+
+#include <linux/bpf.h>
+#include <linux/filter.h>
+#include <linux/in.h>
+#include <linux/if_ether.h>
+#include <linux/ip.h>
+#include <linux/tcp.h>
+
+#include "helpers.h"
+
+static inline void set_tcp_dport(struct __sk_buff *skb, int nh_off,
+                                 __u16 old_port, __u16 new_port)
+{
+        bpf_l4_csum_replace(skb, nh_off + offsetof(struct tcphdr, check),
+                            old_port, new_port, sizeof(new_port));
+        bpf_skb_store_bytes(skb, nh_off + offsetof(struct tcphdr, dest),
+                            &new_port, sizeof(new_port), 0);
+}
+
+static inline int lb_do_ipv4(struct __sk_buff *skb, int nh_off)
+{
+        __u16 dport, dport_new = 8080, off;
+        __u8 ip_proto, ip_vl;
+
+        ip_proto = load_byte(skb, nh_off +
+                             offsetof(struct iphdr, protocol));
+        if (ip_proto != IPPROTO_TCP)
+                return 0;
+
+        ip_vl = load_byte(skb, nh_off);
+        if (likely(ip_vl == 0x45))
+                nh_off += sizeof(struct iphdr);
+        else
+                nh_off += (ip_vl & 0xF) << 2;
+
+        dport = load_half(skb, nh_off + offsetof(struct tcphdr, dest));
+        if (dport != 80)
+                return 0;
+
+        off = skb->queue_mapping & 7;
+        set_tcp_dport(skb, nh_off - BPF_LL_OFF, __constant_htons(80),
+                      __cpu_to_be16(dport_new + off));
+        return -1;
+}
+
+__section("lb") int lb_main(struct __sk_buff *skb)
+{
+        int ret = 0, nh_off = BPF_LL_OFF + ETH_HLEN;
+
+        if (likely(skb->protocol == __constant_htons(ETH_P_IP)))
+                ret = lb_do_ipv4(skb, nh_off);
+
+        return ret;
+}
+
+char __license[] __section("license") = "GPL";
+.fi
+.in
+
+两个示例中用到的辅助头文件
+.B helpers.h
+如下：
+
+.in +4n
+.nf
+.sp
+/* Misc helper macros. */
+#define __section(x) __attribute__((section(x), used))
+#define offsetof(x, y) __builtin_offsetof(x, y)
+#define likely(x) __builtin_expect(!!(x), 1)
+#define unlikely(x) __builtin_expect(!!(x), 0)
+
+/* Object pinning settings */
+#define PIN_NONE       0
+#define PIN_OBJECT_NS  1
+#define PIN_GLOBAL_NS  2
+
+/* ELF map definition */
+struct bpf_elf_map {
+    __u32 type;
+    __u32 size_key;
+    __u32 size_value;
+    __u32 max_elem;
+    __u32 flags;
+    __u32 id;
+    __u32 pinning;
+    __u32 inner_id;
+    __u32 inner_idx;
+};
+
+/* Some used BPF function calls. */
+static int (*bpf_skb_store_bytes)(void *ctx, int off, void *from,
+                                  int len, int flags) =
+      (void *) BPF_FUNC_skb_store_bytes;
+static int (*bpf_l4_csum_replace)(void *ctx, int off, int from,
+                                  int to, int flags) =
+      (void *) BPF_FUNC_l4_csum_replace;
+static void *(*bpf_map_lookup_elem)(void *map, void *key) =
+      (void *) BPF_FUNC_map_lookup_elem;
+
+/* Some used BPF intrinsics. */
+unsigned long long load_byte(void *skb, unsigned long long off)
+    asm ("llvm.bpf.load.byte");
+unsigned long long load_half(void *skb, unsigned long long off)
+    asm ("llvm.bpf.load.half");
+.fi
+.in
+
+最佳实践是：建议在 tc 中只加载一个 eBPF 分类器，
+并在其中完成
+.B all
+必要的匹配和改写，
+而不是使用一串独立的分类器和分离的动作。
+针对特定用例量身定制的一个分类器运行起来最高效。
+
+.SS "eBPF 调试"
+.ad l
+
+tc 的
+.B filter
+和
+.B action
+命令在用于
+.B bpf
+时都支持可选的
+.B verbose
+参数，可用于查看 eBPF 验证器日志。
+默认情况下出错时才会输出该日志。
+
+如果启用了 eBPF/cBPF JIT 编译器，
+也可以让它把生成的 opcode 镜像以调试输出形式
+写入内核日志，可通过
+.B dmesg(1)
+读取：
+
+.in +4n
+.B echo 2 > /proc/sys/net/core/bpf_jit_enable
+.in
+
+Linux 内核源码树还在
+.B tools/net/
+下附带了一个名为
+.B bpf_jit_disasm
+的小工具，它从内核日志中读取出 opcode 镜像转储，
+并输出反汇编结果：
+
+.in +4n
+.B bpf_jit_disasm -o
+.in
+
+除此之外，Linux 内核还包含一个名为
+.B test_bpf
+的大型 eBPF/cBPF 测试套件模块。
+执行……
+
+.in +4n
+.B modprobe test_bpf
+.in
+
+\&……它会执行各种测试用例，
+并把结果转储到内核日志中，可通过
+.B dmesg(1)
+查看。
+结果会因 JIT 编译器是否启用而异。
+测试用例失败时，该模块将无法加载。
+这种情况下，我们敦促你向相关的 JIT 作者、
+Linux 内核和网络邮件列表提交缺陷报告。
+
+.SS "cBPF"
+.ad l
+
+尽管我们总体上建议改用
+.B eBPF
+分类器与动作，但为了完整起见，
+这里还是简要介绍一下如何用 cBPF 编程。
+
+同样，前面提到的
+.B bpf_jit_enable
+开关也可以启用。
+诸如
+.B bpf_jit_disasm
+之类的工具也与此无关，
+无论是加载 eBPF 还是 cBPF 代码。
+
+与 eBPF 不同，分类器和动作不是用受限 C 实现的，
+而是用一种极简的类汇编语言，
+或借助其它工具实现的。
+
+tc 的原始接口直接接受操作码。
+例如，最简单的匹配所有数据包并得到默认 classid 1:1
+的分类器如下：
+
+.in +4n
+.B tc filter add dev em1 parent 1: bpf bytecode '1,6 0 0 4294967295,' flowid 1:1
+.in
+
+字节码序列的第一个十进制数表示后续 4 元组的个数。
+如前所述，这样的 4 元组由
+.B c t f k
+四个十进制数组成，
+其中
+.B c
+表示 cBPF 操作码，
+.B t
+是跳转条件为真时的偏移目标，
+.B f
+是跳转条件为假时的偏移目标，
+.B k
+是立即数常量/字面量。
+这里它表示从程序无条件返回，
+立即数为 -1。
+
+因此，对于出向分类，Willem de Bruijn 在
+GNU 通用公共许可证第 2 版下
+为
+.B iptables(8)
+的 BPF 扩展实现了一个最小的独立辅助工具，
+它借用
+.B libpcap
+内部经典 BPF 编译器，
+其代码在此被改编用于
+.B tc(8)
+：
+
+.in +4n
+.nf
+.sp
+#include <pcap.h>
+#include <stdio.h>
+
+int main(int argc, char **argv)
+{
+        struct bpf_program prog;
+        struct bpf_insn *ins;
+        int i, ret, dlt = DLT_RAW;
+
+        if (argc < 2 || argc > 3)
+                return 1;
+        if (argc == 3) {
+                dlt = pcap_datalink_name_to_val(argv[1]);
+                if (dlt == -1)
+                        return 1;
+        }
+
+        ret = pcap_compile_nopcap(-1, dlt, &prog, argv[argc - 1],
+                                  1, PCAP_NETMASK_UNKNOWN);
+        if (ret)
+                return 1;
+
+        printf("%d,", prog.bf_len);
+        ins = prog.bf_insns;
+
+        for (i = 0; i < prog.bf_len - 1; ++ins, ++i)
+                printf("%u %u %u %u,", ins->code,
+                       ins->jt, ins->jf, ins->k);
+        printf("%u %u %u %u",
+               ins->code, ins->jt, ins->jf, ins->k);
+
+        pcap_freecode(&prog);
+        return 0;
+}
+.fi
+.in
+
+有了这个小辅助工具，任何
+.B tcpdump(8)
+过滤表达式都可以拿来充当分类器，
+匹配时就会得到默认 classid：
+
+.in +4n
+.B bpftool EN10MB 'tcp[tcpflags] & tcp-syn != 0' > /var/bpf/tcp-syn
+.br
+.B tc filter add dev em1 parent 1: bpf bytecode-file /var/bpf/tcp-syn flowid 1:1
+.in
+
+基本上，这样一个小生成器等价于：
+
+.in +4n
+.B tcpdump -iem1 -ddd 'tcp[tcpflags] & tcp-syn != 0' | tr '\\\\n' ',' > /var/bpf/tcp-syn
+.in
+
+由于
+.B libpcap
+在其编译器中并不支持所有 Linux 特有的 cBPF 扩展，
+Linux 内核还在
+.B tools/net/
+下附带了一个名为
+.B bpf_asm
+的最小 BPF 汇编器，以提供完全的控制。
+关于手工实现此类程序的详细语法和语义，
+请参见
+.B "延伸阅读"
+下的参考资料。
+
+在
+.B bpf_asm
+中用于分类 IPv4/TCP 数据包的简单示例，
+保存在名为
+.B foobar
+的文本文件中：
+
+.in +4n
+.nf
+.sp
+ldh [12]
+jne #0x800, drop
+ldb [23]
+jneq #6, drop
+ret #-1
+drop: ret #0
+.fi
+.in
+
+同样，这样的分类器可以这样加载：
+
+.in +4n
+.B bpf_asm foobar > /var/bpf/tcp-syn
+.br
+.B tc filter add dev em1 parent 1: bpf bytecode-file /var/bpf/tcp-syn flowid 1:1
+.in
+
+对于 BPF 分类器，Linux 内核还在
+.B tools/net/
+下提供了一个名为
+.B bpf_dbg
+的小型 BPF 调试器，
+可用它针对 pcap 文件测试分类器、单步执行，
+或在分类器程序中添加各种断点，
+并在运行时转储寄存器内容。
+
+用经典 BPF 实现动作相当受限，
+因为不支持改写数据包。
+因此，通常建议尽可能改用 eBPF。
+
+.SH "延伸阅读"
+.ad l
+关于 BPF 架构更深入、更技术性的细节，
+可以在 Linux 内核源码树中的
+.B Documentation/networking/filter.txt
+找到。
+
+关于 eBPF
+.B tc(8)
+示例的更多细节可以在 iproute2 源码树中的
+.B examples/bpf/
+找到。
+
+.SH "相关命令"
+.ad l
+.BR tc (8),
+.BR tc-ematch (8)
+.BR bpf (2)
+.BR bpf (4)
+
+.SH "作者"
+.ad l
+本手册页由 Daniel Borkmann 编写。
+
+请将更正或改进报告给 Linux 内核网络邮件列表：
+.B <netdev@vger.kernel.org>
