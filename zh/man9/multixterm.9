@@ -1,0 +1,283 @@
+.ll 140
+.TH MULTIXTERM 9 "16 August 2002" "" "用户命令"
+.SH "名称"
+multixterm \- 分别或同时驱动多个 xterm
+.SH "概述"
+.B multixterm
+[
+.I args
+]
+.SH "简介"
+multixterm 创建多个 xterm，可以同时驱动它们，
+也可以分别驱动。
+
+最简单的用法是不带任何参数运行 multixterm，
+此时命令在第一个输入框中交互输入。
+按回车（或点击 "new xterm" 按钮）即可创建一个
+运行该命令的新 xterm。
+
+在 "stdin window" 中按下的键会被重定向到
+multixterm 启动的所有 xterm。
+只需将焦点移到某个 xterm 上，即可单独驱动它。
+
+只有 stdin window 获得焦点时，按键才会被发送到 xterm。
+获得焦点时，其颜色变为 aquamarine。
+输入字符时，颜色会变为绿色并持续一秒。
+由于 stdin window 中不会回显字符，这提供了一种反馈。
+
+在 stdin window 中按住 alt 或 meta 键输入时，
+会在输入的字符前发送一个转义字符。
+这为 emacs 之类的程序提供了支持。
+
+.SH "参数"
+.RS
+.TP 4
+\-xa
+可选的 \-xa 参数指定要传递给 xterm 的参数。
+
+.TP
+\-xc
+可选的 \-xc 参数指定在每个命名的 xterm 中运行的命令
+（参见 \-xn）。未指定 \-xc 参数时，命令为当前 shell。
+
+.TP 4
+\-xd
+可选的 \-xd 参数指定用于搜索出现在 Files 菜单中的
+文件的目录。默认目录为：~/lib/multixterm
+
+.TP 4
+\-xf
+可选的 \-xf 参数指定启动时要读取的文件。
+更多信息参见下文的文件一节。
+
+.TP 4
+\-xn
+可选的 \-xn 参数指定每个 xterm 的名称。
+该名称也会替换命令参数中的任何 %n（参见 \-xc）。
+
+.TP 4
+\-xv
+可选的 \-xv 标志让 multixterm 进入详细模式，
+在此模式下它会描述自己内部进行的一些操作。
+详细输出只面向作者本人，并不打算让其他人理解。
+
+.RE
+不太常用的选项可以通过启动文件修改
+（参见下文的文件一节）。
+
+支持所有常见的 X 和 wish 标志（即 \-display、
+\-name）。它们数量众多，为避免冲突并便于记忆，
+所有 multixterm 标志都以 \-x 开头。
+
+如果有任何参数与上述标志不匹配，命令行中剩下的部分
+会提供给用户处理。默认情况下，剩下的部分被当作一组
+采用 \-xn 风格的 xterm 名称。
+默认行为可以通过 .multixtermrc 文件修改
+（参见下文的点文件一节）。
+
+.SH "示例：命令行参数"
+以下命令行使用 ssh 启动两个 xterm，分别连接到
+主机 bud 和 dexter。
+
+	multixterm \-xc "ssh %n" bud dexter
+
+.SH "文件"
+命令文件可用于驱动或初始化 multixterm。
+可以使用 File 菜单来调用其他文件。
+如果命令文件目录（参见上面的 \-xd）中存在文件，
+它们会出现在 File 菜单中。
+也可以通过 File\(->Open 加载文件。
+任何文件名都可以接受，但 File\(->Open
+浏览器默认只显示扩展名为 .mxt 的文件。
+
+文件使用 Tcl 编写，可以修改任意变量或调用任意过程。
+最主要关注的变量是 'xtermCmd'，它指定命令（参见 \-xc）
+以及 'xtermNames'，它是一个名称列表（参见 \-xn）。
+过程 xtermStartAll 会为列表中的每个名称启动一个 xterm。
+其他变量和过程可以通过查看 multixterm 本身来了解。
+
+.SH "示例文件"
+以下文件与前面的命令行示例作用相同：
+.nf
+
+	# start two xterms connected to bud and dexter
+	set xtermCmd "ssh %n"
+	set xtermNames {bud dexter}
+	xtermStartAll
+
+.fi
+.SH "点文件"
+启动时，如果存在 ~/.multixtermrc，multixterm 会读取它。
+它类似于命令文件（参见上文的文件一节），
+区别在于 .multixtermrc 不能调用 xtermStartAll。
+相反，该过程会被隐式调用，这与命令行使用 \-xn
+时的隐式调用方式类似。
+
+下面的示例 .multixtermrc 文件让每个 xterm 都通过
+ssh 连接到命令行中指定的主机。
+
+	set xtermCmd "ssh %n"
+
+于是只需这样调用 multixterm：
+
+	multixterm bud dexter
+
+如果有任何命令行参数与 multixterm 标志不匹配，
+命令行中剩下的部分会通过 argv 变量提供给 .multixtermrc。
+如果 .multixtermrc 返回时 argv 非空，
+它会被赋给 xtermNames，除非 xtermNames 也非空，
+此时 argv 的内容会被忽略。
+
+来自 multixterm 的命令会在 multixterm 初始化的早期求值。
+任何必须在初始化后期完成的操作（例如为用户界面
+添加额外的绑定）可以放在名为 "initLate" 的过程中执行。
+
+.SH "菜单"
+除非另有说明，菜单本身都是自解释的。
+部分菜单的第一项是虚线。
+点击虚线会将该菜单"撕下"（tear off）。
+
+.SH "使用建议：别名与命令文件"
+别名可用于保存冗长的命令行调用。
+命令文件同样可以用于保存这类调用，
+还能方便地共享配置。
+
+Tcl 是一种通用语言。因此 multixterm 命令文件
+可以极其灵活，例如从其他程序或每天可能变化的文件中
+加载主机名。此外，命令文件还可以用于其他目的。
+例如，命令文件可用于准备常用的固定交互序列。
+例如，向所有 xterm 发送同一字符串的命令是：
+
+    xtermSend "a particularly long string"
+
+File 菜单（撕下后）让固定序列的使用特别方便。
+交互也可以绑定到鼠标按键、按键，或通过
+.multixtermrc 文件添加到菜单中。
+
+下面的 .multixtermrc 让小型 xterm 在屏幕上横向和纵向
+平铺。（你可能需要根据屏幕调整参数。）
+在处理大量 xterm 时，这会非常有帮助。
+.nf
+
+    set yPos 0
+    set xPos 0
+
+    trace variable xtermArgs r traceArgs
+
+    proc traceArgs {args} {
+        global xPos yPos
+        set ::xtermArgs "\-geometry 80x12+$xPos+$yPos \-font 6x10"
+        if {$xPos} {
+            set xPos 0
+            incr yPos 145
+            if {$yPos > 800} {set yPos 0}
+        } else {
+            set xPos 500
+        }
+    }
+.fi
+
+上面代码中的 xtermArgs 变量就是与 \-xa 参数对应的变量。
+
+xterm 也可以直接创建。以下命令文件创建三个水平
+重叠的 xterm：
+.nf
+
+    set xPos 0
+    foreach name {bud dexter hotdog} {
+        set ::xtermArgs "\-geometry 80x12+$xPos+0 \-font 6x10"
+        set ::xtermNames $name
+        xtermStartAll
+        incr xPos 300
+    }
+
+.fi
+.SH "使用建议：按昵称选择主机"
+下面的 .multixtermrc 展示了一个例子，将参数的默认处理方式
+从主机名改为包含主机名的文件名：
+
+	set xtermNames [exec cat $argv]
+
+下面是一个变体，从 yp 数据库中获取主机名：
+
+	set xtermNames [exec ypcat $argv]
+
+下面的例子硬编码了两组主机，这样你可以用 "cluster1"
+或 "cluster2" 来调用 multixterm：
+.nf
+
+	switch $argv {
+            cluster1 {
+                set xtermNames "bud dexter"
+            }
+            cluster2 {
+                set xtermNames "frank hotdog weiner"
+            }
+        }
+
+.fi
+
+
+.SH "比较与对照"
+将 multixterm 与 xkibitz 进行比较是值得的。multixterm
+为每个 xterm 连接一个独立的进程；
+xkibitz 则将同一个进程连接到每个 xterm。
+
+.SH "局限性"
+
+multixterm 无法远程控制滚动条、调整大小，
+以及大多数其他与窗口系统相关的功能。
+
+由于 xterm 没有将尺寸信息传播给外部进程的机制，
+特别是对于字符图形应用程序（例如 vi、emacs），
+你可能需要手动确保每个 xterm 背后的 spawned 进程
+具有正确的尺寸。例如，如果你创建或设置了 xterm
+的尺寸，你可能需要向 spawned 进程发送一条带有正确
+尺寸的显式 stty 命令。
+或者，你可以在创建 xterm 时添加正确的尺寸参数
+（即 "\-geometry 80x20"）。
+
+multixterm 只能控制它自己启动的新 xterm。
+
+为方便起见，File 菜单只显示有限数量的文件。
+要显示所有文件，请使用 File\(->Open。
+
+.SH "文件"
+$DOTDIR/.multixtermrc   初始命令文件
+.br
+~/.multixtermrc         回退命令文件
+.br
+~/lib/multixterm/       默认命令文件目录
+
+.SH "缺陷"
+如果使用不可捕获的 kill 杀死 multixterm，
+它启动的 xterm 不会被杀死。
+这似乎是 xterm 本身的缺陷。
+
+发送/期望（send/expect）序列可以在 multixterm 命令文件中完成。
+然而，由于可能性非常丰富，要完整记录它所需的时间
+超过作者目前所能投入的时间。
+
+.SH "要求"
+需要 Expect 5.36.0 或更高版本。
+.br
+需要 Tk 8.3.3 或更高版本。
+
+.SH "版本"
+本手册页描述的是 multixterm 1.8 版本。
+
+multixterm 的最新版本可从
+http://expect.nist.gov/example/multixterm 获取。
+如果你的 Expect 和 Tk 版本过旧（参见上面的要求一节），
+请从 http://expect.nist.gov 下载新版本的 Expect
+
+.SH "日期"
+April 30, 2002
+
+.SH "作者"
+Don Libes <don@libes.com>
+
+.SH "许可"
+Multixterm is in the public domain; however the author would
+appreciate acknowledgement if multixterm or parts of it or ideas from
+it are used.
