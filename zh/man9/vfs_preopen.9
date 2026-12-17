@@ -1,0 +1,226 @@
+'\" t
+.\"     Title: vfs_preopen
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_PREOPEN" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_preopen \- 为读取编号文件的应用程序隐藏读取延迟
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = preopen
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+本模块可帮助需要按顺序读取编号文件、
+且对延迟要求非常严格的应用程序\&。
+视频流应用程序就是此类场景之一，
+它们希望每帧读取一个文件\&。
+.PP
+使用本模块时，会启动若干辅助进程，
+它们会投机性地打开文件并读取若干字节，
+以预热文件系统缓存，
+这样之后真正的应用程序请求到来时，
+就不再需要访问磁盘\&。
+.PP
+本模块可以叠加使用\&。
+.SH "选项"
+.PP
+preopen:posix\-basic\-regex = BOOL (default: no)
+.RS 4
+preopen:posix\-basic\-regex = yes
+会改变
+preopen:names
+选项的含义\&。更多细节见该选项的说明\&。
+.RE
+.PP
+preopen:names = /pattern1/pattern2/
+.RS 4
+preopen:names 指定文件名模式，
+这些模式会触发 preopen 辅助进程开展工作\&。
+我们假定文件按递增序号编号\&。
+因此，如果文件名为
+FRAME00000\&.frm、FRAME00001\&.frm 等，
+可以将其列为
+preopen:names=/FRAME*\&.frm/\&. 
+默认算法会找出它发现的
+前若干位（至少 3 位）数字，
+据此计算后续帧的文件名\&。
+.sp
+preopen:posix\-basic\-regex = yes
+会改变
+preopen:names
+选项的含义\&。
+它表示使用“POSIX 基本正则表达式”字符串作为模式\&。
+关键在于，每个模式都需要恰好包含一个
+以 \e( 开始、以 \e) 结束的“子表达式”，
+用于指定代表递增帧号的数字所在的位置\&。
+对于 Movie7599Frame0v1234\&.txt、
+Movie7599Frame1v1234\&.txt、
+Movie7599Frame2v1234\&.txt，
+直到 Movie7599Frame9v1234\&.txt 这样的文件名，
+可以使用
+preopen:names = /\&.*Frame\e([0\-9]\e)\&.*\e\&.txt/
+来只匹配单个数字，
+这可能不是现实中的例子，
+但它展示了此处可实现的灵活性\&。
+.RE
+.PP
+preopen:num_bytes = BYTES
+.RS 4
+指定辅助进程应投机性读取的字节数，
+默认为 1\&。
+.RE
+.PP
+preopen:helpers = NUM\-PROCS
+.RS 4
+派生的辅助进程数量，默认为 1\&。
+.RE
+.PP
+preopen:queuelen = NUM\-FILES
+.RS 4
+应投机性打开的文件数量\&。
+默认为后续的 10 个文件\&。
+.RE
+.PP
+preopen:nomatch_log_level = LOGLEVEL
+.RS 4
+为了调试或审计 preopen 逻辑的使用情况，
+可以使用本选项指定：
+记录与“preopen:names”中任何模式
+都不匹配的文件名详细信息时采用的日志级别\&。
+.sp
+默认为日志级别 5\&。另请参见
+\fBsmb.conf\fR(5)
+“\m[blue]\fB日志级别\fR\m[]”一节，
+了解对“preopen”调试类的特殊处理\&。
+.RE
+.PP
+preopen:match_log_level = LOGLEVEL
+.RS 4
+为了调试或审计 preopen 逻辑的使用情况，
+可以使用本选项指定：
+记录确实匹配“preopen:names”中模式的文件名
+详细信息时采用的日志级别\&。
+.sp
+另请参见“preopen:founddigits_log_level”
+和“preopen:push_log_level”\&。
+.sp
+默认为日志级别 5\&。另请参见
+\fBsmb.conf\fR(5)
+“\m[blue]\fB日志级别\fR\m[]”一节，
+了解对“preopen”调试类的特殊处理\&。
+.RE
+.PP
+preopen:nodigits_log_level = LOGLEVEL
+.RS 4
+为了调试或审计 preopen 配置中的问题，
+可以使用本选项指定：
+记录文件名确实匹配“preopen:names”中的模式
+却不包含预期数字时的详细信息
+所采用的日志级别\&。
+管理员通常希望注意到这种情况并调整配置，
+以便更精确地定义在文件名的何处查找数字\&。
+.sp
+默认为日志级别 1\&。另请参见
+\fBsmb.conf\fR(5)
+“\m[blue]\fB日志级别\fR\m[]”一节，
+了解对“preopen”调试类的特殊处理\&。
+.RE
+.PP
+preopen:founddigits_log_level = LOGLEVEL
+.RS 4
+为了调试或审计 preopen 逻辑的使用情况，
+可以使用本选项指定：
+记录文件名确实匹配“preopen:names”中的模式
+且包含有效的预期数字时的详细信息
+所采用的日志级别\&。
+这意味着已有足够的信息来排队执行 preopen\&。
+.sp
+默认为日志级别 3\&。另请参见
+\fBsmb.conf\fR(5)
+“\m[blue]\fB日志级别\fR\m[]”一节，
+了解对“preopen”调试类的特殊处理\&。
+.RE
+.PP
+preopen:reset_log_level = LOGLEVEL
+.RS 4
+如果匹配的文件名属于“preopen:names”中的
+另一个模式、位于不同的父目录，
+或以显著方式不同于之前发现的最后一个文件名，
+模块就需要重置其内部队列状态\&。
+这意味着不会再向属于原先队列状态的
+辅助进程推送 preopen 请求\&。
+为了调试或审计这类队列重置，
+可以使用本选项指定记录详细信息所采用的日志级别\&。
+.sp
+默认为日志级别 5\&。另请参见
+\fBsmb.conf\fR(5)
+“\m[blue]\fB日志级别\fR\m[]”一节，
+了解对“preopen”调试类的特殊处理\&。
+.RE
+.PP
+preopen:push_log_level = LOGLEVEL
+.RS 4
+为了调试或审计 preopen 逻辑的使用情况，
+可以使用本选项指定：
+记录确实已推送给 preopen 辅助进程的文件名
+详细信息时采用的日志级别\&。
+这意味着这些文件很快就会真正被预打开\&。
+.sp
+默认为日志级别 3\&。另请参见
+\fBsmb.conf\fR(5)
+“\m[blue]\fB日志级别\fR\m[]”一节，
+了解对“preopen”调试类的特殊处理\&。
+.RE
+.PP
+preopen:queue_log_level = LOGLEVEL
+.RS 4
+为了调试内部队列处理的细节，
+可以使用本选项指定记录这些细节
+所采用的日志级别\&。
+.sp
+默认为日志级别 10\&。另请参见
+\fBsmb.conf\fR(5)
+“\m[blue]\fB日志级别\fR\m[]”一节，
+了解对“preopen”调试类的特殊处理\&。
+.RE
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
+.PP
+PREOPEN VFS 模块由 Volker Lendecke
+以及 IBM 的开发人员贡献创建\&。
