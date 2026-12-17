@@ -1,0 +1,123 @@
+.ll 140
+.TH "SYSTEMD\-NETWORK\-GENERATOR" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd\-network\-generator\&.service, systemd\-network\-generator \- 从内核命令行生成网络配置
+.SH "概述"
+.PP
+systemd\-network\-generator\&.service
+.PP
+/usr/lib/systemd/systemd\-network\-generator
+.SH "描述"
+.PP
+systemd\-network\-generator\&.service
+是一个系统服务，
+把内核命令行上的
+\fIip=\fR
+及相关设置（见下文）
+翻译成
+\fBsystemd.network\fR(5)、
+\fBsystemd.netdev\fR(5)
+和
+\fBsystemd.link\fR(5)
+配置文件，
+这些文件可由
+\fBsystemd-networkd.service\fR(8)
+和
+\fBsystemd-udevd.service\fR(8)
+理解\&.
+.PP
+文件生成在
+/run/systemd/network/\&.
+.PP
+注意：尽管名字如此，
+该生成器以普通 systemd 服务的形式运行，
+\fInot\fR
+是
+\fBsystemd.generator\fR(7)
+概念的实现\&.
+.SH "内核命令行选项"
+.PP
+该工具理解下列选项：
+.PP
+\fIip=\fR, \fInameserver=\fR, \fIrd\&.route=\fR, \fIrd\&.peerdns=\fR
+.RS 4
+翻译成
+\fBsystemd.network\fR(5)
+文件\&.
+.sp
+除了
+\fBdracut.cmdline\fR(7)
+定义的参数之外，
+\fIip=\fR
+选项还接受特殊值
+"link\-local"\&.
+若选中该项，
+网络接口将仅为链路本地寻址（IPv4LL、IPv6LL）配置，
+不会启用 DHCP 或 IPv6RA\&.
+.sp
+Added in version 245\&.
+.RE
+.PP
+\fIifname=\fR, \fInet\&.ifname_policy=\fR
+.RS 4
+翻译成
+\fBsystemd.link\fR(5)
+文件\&.
+.sp
+Added in version 245\&.
+.RE
+.PP
+\fIvlan=\fR, \fIbond=\fR, \fIbridge=\fR, \fIbootdev=\fR
+.RS 4
+翻译成
+\fBsystemd.netdev\fR(5)
+文件\&.
+.sp
+Added in version 245\&.
+.RE
+.PP
+关于选项语法和细节，
+参见
+\fBdracut.cmdline\fR(7)
+和
+\fBsystemd-udevd.service\fR(8)\&.
+.SH "凭据"
+.PP
+\fBsystemd\-network\-generator\fR
+支持由
+\fIImportCredential=\fR/\fILoadCredential=\fR/\fISetCredential=\fR
+实现的服务凭据逻辑
+（细节参见
+\fBsystemd.exec\fR(5)）\&.
+传入下列凭据时会使用它们：
+.PP
+\fInetwork\&.conf\&.*\fR, \fInetwork\&.link\&.*\fR, \fInetwork\&.netdev\&.*\fR, \fInetwork\&.network\&.*\fR
+.RS 4
+这些凭据应包含有效的
+\fBnetworkd.conf\fR(5)、
+\fBsystemd.link\fR(5)、
+\fBsystemd.netdev\fR(5)、
+\fBsystemd.network\fR(5)
+配置数据\&.
+每个匹配的凭据都会生成一个独立的文件\&.
+例如：传入的凭据
+network\&.link\&.50\-foobar
+会被复制到配置文件
+50\-foobar\&.link\&.
+.sp
+请注意，
+生成的文件是全局可读的，
+因此建议不要在这些凭据中包含秘密，
+而应通过单独的凭据直接提供给
+\fBsystemd-networkd.service\fR(8)\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+请注意，
+默认情况下
+\fBsystemd-networkd.service\fR(8)
+服务被设置为从服务管理器继承这些凭据\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-networkd.service\fR(8), \fBdracut\fR(8)
