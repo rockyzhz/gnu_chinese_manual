@@ -1,0 +1,589 @@
+.ll 140
+.TH "RUN0" "9" "" "systemd 259.9" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+run0 \- 提权
+.SH "概述"
+.HP \w'\fBrun0\fR\ 'u
+\fBrun0\fR [OPTIONS...] [COMMAND...]
+.SH "描述"
+.PP
+\fBrun0\fR
+可用于临时地、以交互方式获取提升的权限或不同的权限\&.
+它的用途与
+\fBsudo\fR(8)
+类似，
+但在几个关键方面有所不同：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+被调用命令不会从调用方继承任何执行上下文或安全上下文凭据，
+因为它们是由服务管理器派生出的全新隔离服务所调用的\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+认证通过
+\m[blue]\fBpolkit\fR\m[]\&\s-2\u[1]\d\s+2 进行，
+从而把认证提示与终端隔离开来（如果可能的话）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+会为被调用的命令分配一个独立的伪终端，
+使其生命周期脱离并得到安全隔离\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+实现中不使用 SetUID/SetGID 文件访问位功能\&.
+.RE
+.PP
+总的来说，
+这应当是比
+\fBsudo\fR
+机制更安全、更稳健的替代方案，
+特别是在不支持 SetUID/SetGID 的操作系统环境中
+（例如通过在
+\fBsystemd-system.conf\fR(5)
+中设置
+\fINoNewPrivileges=\fR
+变量）\&.
+.PP
+任何通过
+\fBrun0\fR
+调用的会话都会走
+"systemd\-run0"
+PAM 栈\&.
+.PP
+请注意，
+\fBrun0\fR
+是作为
+\fBsystemd-run\fR(1)
+的一种替代性多调用方式实现的\&.
+也就是说，
+\fBrun0\fR
+是指向
+\fBsystemd\-run\fR
+可执行文件的符号链接，
+通过该符号链接调用时它的行为就像
+\fBrun0\fR
+，否则就像
+\fBsystemd\-run\fR\&.
+.PP
+请注意，
+由 \fB\-\-pty\fR
+选项默认值提供的 TTY 隔离是
+\fBrun0\fR
+的核心特性\&.
+因此重定向终端时必须格外小心，
+避免把这种控制权交给不可信的程序\&.
+.SH "选项"
+.PP
+可识别下列选项：
+.PP
+\fB\-\-unit=\fR
+.RS 4
+使用这个单元名，而不用自动生成的单元名\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-property=\fR
+.RS 4
+设置所创建服务单元的一个属性\&.
+该选项接受的赋值格式与
+\fBsystemctl\fR(1)\*(Aqs
+\fBset\-property\fR
+命令相同\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-description=\fR
+.RS 4
+为被调用的服务单元提供描述\&.
+若未指定，则用命令本身作为描述\&.
+参见
+\fBsystemd.unit\fR(5)
+中的
+\fIdescription=\fR
+\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-slice=\fR
+.RS 4
+让新的
+\&.service
+单元属于指定的 slice，
+而不是
+user\&.slice\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-slice\-inherit\fR
+.RS 4
+让新的
+\&.service
+单元属于
+\fBrun0\fR
+自身被调用时所在的 slice\&.
+该选项可以与
+\fB\-\-slice=\fR
+组合使用，
+此时通过
+\fB\-\-slice=\fR
+指定的 slice 会放在
+\fBrun0\fR
+命令被调用的 slice 之内\&.
+.sp
+示例：假设
+\fBrun0\fR
+在 slice
+foo\&.slice 中被调用，
+而
+\fB\-\-slice=\fR
+参数是
+bar\&.
+那么该单元将置于
+foo\-bar\&.slice 之下\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-user=\fR, \fB\-u\fR, \fB\-\-group=\fR, \fB\-g\fR
+.RS 4
+切换到指定的用户／组\&.
+若未指定则默认为
+"root"，
+除非使用了
+\fB\-\-area=\fR
+或
+\fB\-\-empower\fR
+（见下文），
+此时默认使用调用方用户\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-nice=\fR
+.RS 4
+以指定的 nice 级别运行被调用的会话\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-chdir=\fR, \fB\-D\fR
+.RS 4
+在指定的工作目录下运行被调用的会话\&.
+若未指定，
+则默认使用客户端\*(Aqs 当前工作目录（切换到 root 用户时），
+否则使用目标用户\*(Aqs 的主目录\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-via\-shell\fR
+.RS 4
+调用目标用户\*(Aqs 的登录 shell，
+并通过它运行指定的命令（如果有）\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-i\fR
+.RS 4
+是
+\fB\-\-via\-shell \-\-chdir=\*(Aq~\*(Aq\fR
+的快捷方式\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-setenv=\fR\fB\fINAME\fR\fR\fB[=\fR\fB\fIVALUE\fR\fR\fB]\fR
+.RS 4
+以指定的环境变量运行被调用的会话\&.
+该参数可以多次使用以设置多个变量\&.
+当
+"="
+和
+\fIVALUE\fR
+被省略时，
+将使用调用方环境中同名的变量值\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-background=\fR\fB\fICOLOR\fR\fR
+.RS 4
+在会话持续期间把终端背景色改为指定的 ANSI 颜色\&.
+若未指定，
+以 root 身份运行时背景会染成红色调，
+以其它 UID 运行时则染成黄色调，
+以提醒权限已发生变化\&.
+指定的颜色应为 ANSI X3\&.64 SGR 背景色，
+即形如
+"40",
+"41", \&...,
+"47",
+"48;2;\&...",
+"48;5;\&..."
+之类的字符串\&.
+详见
+\m[blue]\fBANSI Escape Code (Wikipedia)\fR\m[]\&\s-2\u[2]\d\s+2
+\&.
+设为空字符串则禁用\&.
+.sp
+示例：
+"\-\-background=44"
+表示蓝色背景\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-pty\fR, \fB\-\-pty\-late\fR, \fB\-\-pipe\fR
+.RS 4
+请求为
+\fBrun0\fR
+会话分配一个伪终端
+（在
+\fB\-\-pty\fR
+或
+\fB\-\-pty\-late\fR
+的情况下），
+或请求直接透传调用方的 STDIO 文件描述符
+（在
+\fB\-\-pipe\fR
+的情况下）\&.
+\fB\-\-pty\-late\fR
+与
+\fB\-\-pty\fR
+非常相似，
+但只在单元启动完成后才开始 TTY 处理，
+在此之前不处理任何口令／polkit 代理的输入\&.
+若既未指定任何开关，
+或同时指定了
+\fB\-\-pipe\fR
+和
+\fB\-\-pty\fR/\fB\-\-pty\-late\fR
+之一，
+则模式会自动选择：
+若标准输入、标准输出和标准错误输出都连接到终端，
+则分配一个伪终端
+（除非指定了
+\fB\-\-no\-ask\-password\fR
+，此时选择
+\fB\-\-pty\fR\fR，否则在
+\fB\-\-pty\-late\fR
+模式下），
+否则直接透传相应的文件描述符\&.
+.sp
+如上所述，
+该选项默认值所实现的 TTY 隔离
+对安全至关重要，
+因此覆盖它时必须格外小心\&.
+.sp
+\fB\-\-pty\fR
+和
+\fB\-\-pipe\fR
+是 v257 加入的\&.
+.sp
+\fB\-\-pty\-late\fR
+是 v258 加入的\&.
+.RE
+.PP
+\fB\-\-shell\-prompt\-prefix=\fR\fB\fISTRING\fR\fR
+.RS 4
+设置 shell 提示符前缀字符串\&.
+它最终控制被调用程序的
+\fI$SHELL_PROMPT_PREFIX\fR
+环境变量，
+该变量通常会被导入到 shell 提示符中\&.
+默认情况下 \(en 如果支持表情符号 \(en，
+会显示一个超级英雄表情（🦸）\&.
+这个默认值也可以通过向
+\fBrun0\fR
+传入
+\fI$SYSTEMD_RUN_SHELL_PROMPT_PREFIX\fR
+环境变量来更改（或关闭），
+参见下文\&.
+设为空字符串则禁用 shell 提示符前缀\&.
+.sp
+Added in version 257\&.
+.RE
+.PP
+\fB\-\-lightweight=\fR\fB\fIBOOLEAN\fR\fR
+.RS 4
+控制是否为目标用户激活按用户的服务管理器\&.
+默认情况下，
+若目标用户是
+"root"
+或系统用户，
+则不会因为
+\fBrun0\fR
+的调用而激活按用户的服务管理器，
+否则会激活\&.
+.sp
+它最终控制
+\fI$XDG_SESSION_CLASS\fR
+环境变量，
+\fBpam_systemd\fR(8)
+会遵循该变量\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-area=\fR\fB\fIAREA\fR\fR
+.RS 4
+控制要登录的目标账户的"区域"（area）\&.
+区域是目标用户主目录之内的次级主目录，
+即登录到某账户的 "foobar" 区域
+相当于在登录时把
+\fI$HOME\fR
+设为
+~/Areas/foobar
+\&.
+.sp
+若使用该选项，
+默认切换到的用户会从 root 改为调用方用户
+（但
+\fB\-\-user=\fR
+优先，参见上文）\&.
+换句话说，
+只指定区域而不指定用户，
+是一种创建调用方用户新会话的机制，
+只是区域不同\&.
+.sp
+它最终控制
+\fI$XDG_AREA\fR
+环境变量，
+\fBpam_systemd\fR(8)
+会遵循该变量\&.
+.sp
+关于区域概念的细节，
+参见
+\fBpam_systemd_home\fR(8)
+\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-empower\fR
+.RS 4
+若指定，
+run0 将提升所选用户（使用
+\fB\-\-user=\fR
+）的权限，
+若未显式选择用户则为当前用户\&.
+目前这意味着我们给被调用进程所有可用的能力，
+并把 "empower" 组作为附加组加入
+（默认允许该组执行所有 polkit 动作），
+但今后使用该选项时
+也可能授予其它权限\&.
+.sp
+请注意，
+所选用户的其它（非特权）进程
+将对该被调用进程拥有权限\&.
+若环境中可能存在
+以所选用户身份运行的恶意进程，
+请考虑不要使用该选项\&.
+.sp
+Added in version 259\&.
+.RE
+.PP
+\fB\-\-same\-root\-dir\fR
+.RS 4
+在与执行
+\fBrun0\fR
+命令相同的根目录下执行该
+\fBrun0\fR
+会话\&.
+.sp
+Added in version 259\&.
+.RE
+.PP
+\fB\-\-machine=\fR
+.RS 4
+在本地容器中执行该操作\&.
+指定要连接的容器名称\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+特权操作时不向用户询问认证信息\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印一段简短帮助信息并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印一段简短版本信息并退出\&.
+.RE
+.PP
+第一个非选项参数之后的所有命令行参数，
+都会成为所启动进程的命令行的一部分\&.
+若未指定命令行，则会调用一个交互式 shell\&.
+要调用的 shell 可通过
+\fB\-\-via\-shell\fR
+控制 —— 指定时使用目标用户\*(Aqs 的 shell ——
+或通过
+\fB\-\-setenv=SHELL=\&...\fR
+控制\&.
+默认情况下，
+本地操作时执行
+\fIoriginating user\*(Aqs\fR
+的 shell，
+而使用
+\fB\-\-machine=\fR
+操作时执行
+/bin/sh
+\&.
+.PP
+请注意，与
+\fBsudo\fR
+不同，
+\fBrun0\fR
+总是以登录 shell 的语义启动 shell，
+无论是否指定
+\fB\-i\fR
+\&.
+.SH "退出状态"
+.PP
+成功时返回 0\&.
+若
+\fBrun0\fR
+未能启动会话，或指定命令失败，
+则返回一个非零返回值\&.
+.SH "环境变量"
+.PP
+与
+\fBsystemd\-run\fR
+一样，
+会话会从服务管理器继承系统环境\&.
+此外，下列环境变量会被设置：
+.PP
+\fI$TERM\fR
+.RS 4
+从调用方的
+\fI$TERM\fR
+复制而来\&.
+可以用
+\fB\-\-setenv=\fR
+覆盖\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fI$SUDO_USER\fR
+.RS 4
+设为发起方用户的用户名\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fI$SUDO_UID\fR
+.RS 4
+设为发起方用户的数字 UNIX 用户 ID\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fI$SUDO_GID\fR
+.RS 4
+设为发起方会话的主数字 UNIX 组 ID\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fI$SHELL_PROMPT_PREFIX\fR
+.RS 4
+默认设为超级英雄表情（若支持），
+但可以用
+\fI$SYSTEMD_RUN_SHELL_PROMPT_PREFIX\fR
+环境变量（见下文）
+或
+\fB\-\-shell\-prompt\-prefix=\fR
+开关（见上文）覆盖\&.
+.sp
+Added in version 257\&.
+.RE
+.PP
+下列变量可以传给
+\fBrun0\fR
+：
+.PP
+\fI$SYSTEMD_RUN_SHELL_PROMPT_PREFIX\fR
+.RS 4
+若设置，
+则覆盖
+\fBrun0\fR
+为被调用 shell 设置的默认 shell 提示符前缀
+（超级英雄表情）\&.
+设为空字符串则禁用 shell 提示符前缀\&.
+.sp
+Added in version 257\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-run\fR(1), \fBsudo\fR(8), \fBmachinectl\fR(1), \fBpam_systemd\fR(8)
+.SH "注意事项"
+.IP " 1." 4
+polkit
+.RS 4
+\%https://www.freedesktop.org/wiki/Software/polkit
+.RE
+.IP " 2." 4
+ANSI Escape Code (Wikipedia)
+.RS 4
+\%https://en.wikipedia.org/wiki/ANSI_escape_code#SGR_(Select_Graphic_Rendition)_parameters
+.RE
