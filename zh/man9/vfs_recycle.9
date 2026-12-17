@@ -1,0 +1,163 @@
+'\" t
+.\"     Title: vfs_recycle
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_RECYCLE" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_recycle \- Samba VFS 回收站
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = recycle
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+vfs_recycle
+会拦截文件删除请求，把受影响的文件移动到临时仓库中，
+而不是立即删除\&。
+这起到与 Windows 计算机上回收站相同的效果\&。
+.PP
+回收站不会出现在 Windows 资源管理器对网络文件系统（共享）
+或任何映射驱动器的视图中\&。
+相反，当第一个文件被删除且未配置 recycle:repository 时，
+会自动创建一个名为 \&.recycle 的目录\&。
+如果配置了 recycle:repository，所创建目录的名称
+取决于 recycle:repository\&。
+用户可以从回收站中恢复文件\&。
+如果指定了 recycle:keeptree 选项，被删除的文件将出现在
+与其被删除时相同的路径下\&。
+.PP
+本模块可以堆叠使用\&。
+.SH "选项"
+.PP
+recycle:repository = PATH
+.RS 4
+被删除文件应移动到的目录路径\&。
+.sp
+如果未设置此选项，则使用默认路径 \&.recycle\&。
+.RE
+.PP
+recycle:directory_mode = MODE
+.RS 4
+将 MODE 设为创建回收站仓库时应使用的八进制模式\&。
+回收站仓库会在第一个文件被删除时创建\&。
+如果未设置 recycle:subdir_mode，MODE 也适用于子目录\&。
+.sp
+如果未设置此选项，则使用默认模式 0700\&。
+.RE
+.PP
+recycle:subdir_mode = MODE
+.RS 4
+将 MODE 设为创建回收站仓库子目录时应使用的八进制模式\&。
+.sp
+如果未设置此选项，子目录将使用
+recycle:directory_mode 中的模式创建\&。
+.RE
+.PP
+recycle:keeptree = BOOL
+.RS 4
+指定是保留目录结构，还是将被删除目录中的文件
+单独保存在仓库中\&。
+.RE
+.PP
+recycle:versions = BOOL
+.RS 4
+如果此选项为 True，被删除的两个同名文件都会保留在仓库中\&。
+较新的被删除版本会被命名为 "Copy #x of filename"\&。
+.RE
+.PP
+recycle:touch = BOOL
+.RS 4
+指定文件移动到仓库时是否更新文件的访问日期\&。
+.RE
+.PP
+recycle:touch_mtime = BOOL
+.RS 4
+指定文件移动到仓库时是否更新文件的最后修改日期\&。
+.RE
+.PP
+recycle:minsize = BYTES
+.RS 4
+小于此参数指定字节数的文件不会被放入仓库\&。
+.RE
+.PP
+recycle:maxsize = BYTES
+.RS 4
+大于此参数指定字节数的文件不会被放入仓库\&。
+.RE
+.PP
+recycle:exclude = LIST
+.RS 4
+被删除时不应放入仓库、而应按正常方式删除的文件列表\&。
+支持 * 和 ? 等通配符\&。
+.RE
+.PP
+recycle:exclude_dir = LIST
+.RS 4
+其文件被删除时不应放入仓库、而应按正常方式删除的
+目录列表\&。支持 * 和 ? 等通配符\&。
+.RE
+.PP
+recycle:noversions = LIST
+.RS 4
+指定不应使用版本管理的路径列表（支持 * 和 ? 等通配符）\&。
+仅在启用 recycle:versions 时有用\&。
+.RE
+.SH "示例"
+.PP
+将
+\fIshare\fR
+上“删除”的文件移动到
+\fI/data/share/\&.recycle\fR
+而不是直接删除：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[share]\fR
+	\m[blue]\fBpath = /data/share\fR\m[]
+	\m[blue]\fBvfs objects = recycle\fR\m[]
+	\m[blue]\fBrecycle:repository = \&.recycle\fR\m[]
+	\m[blue]\fBrecycle:keeptree = yes\fR\m[]
+	\m[blue]\fBrecycle:versions = yes\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
