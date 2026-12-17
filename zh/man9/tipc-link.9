@@ -1,0 +1,370 @@
+.ll 140
+.TH TIPC\-LINK "9" "22 Mar 2019" "iproute2" "系统管理命令"
+
+.\" For consistency, please keep padding right aligned.
+.\" For example '.B "foo " bar' and not '.B foo " bar"'
+
+.SH "名称"
+tipc-link \- 显示链路或修改链路属性
+
+.SH "概述"
+.ad l
+.in +8
+
+.ti -8
+
+.ti -8
+.B tipc link set
+.br
+.RB "[ " "{ " "priority "
+.IR PRIORITY
+.RB "| " tolerance
+.IR TOLERANCE
+.RB "| " window
+.IR "WINDOW " }
+.BI "link " LINK " ]"
+.RB "|"
+.br
+.RB "[ "
+.RB "{ " broadcast " [ "
+.IR BROADCAST
+.RB " | "
+.IR REPLICAST
+.RB " | "
+.IR AUTOSELECT
+.RB "[ " ratio
+.IR SIZE
+.RB "] " ] " } " "]"
+
+.ti -8
+.B tipc link get
+.br
+.RB "[ " "{ " "priority" " | " tolerance " | " window " } " link
+.IR LINK " ] "
+.RB "|"
+.br
+.RB "[ " { " broadcast " } " ]"
+.br
+
+.ti -8
+.B tipc link statistics
+.RB "{ " "show " "[ " link
+.I LINK
+.RB "] | " "reset
+.BI "link " "LINK "
+}
+
+.ti -8
+.B tipc link list
+.br
+
+.ti -8
+.B tipc link monitor set
+.RB "{ " "threshold" " } "
+
+.ti -8
+.B tipc link monitor get
+.RB "{ " "threshold" " } "
+
+.ti -8
+.B tipc link monitor summary
+.br
+
+.ti -8
+.B tipc link monitor list
+.br
+.RB "[ " "media " " { " eth " | " ib " } " device
+.IR "DEVICE" " ]"
+.RB "|"
+.br
+.RB "[ " "media udp name"
+.IR NAME " ]"
+.br
+
+.SH "选项"
+.ad l
+可在命令链的任意位置传递的选项（标志）。
+.TP
+.BR "\-h" , " --help"
+显示最后一个有效命令的帮助。例如
+.B tipc link --help
+显示链路帮助，而
+.B tipc --help
+显示通用帮助。选项在字符串中的位置无关紧要。
+
+.TP
+.BR "\-j", " \-json"
+以 JavaScript 对象表示法（JSON）输出结果。
+
+.TP
+.BR "\-p", " \-pretty"
+默认的 JSON 格式紧凑、解析效率更高，但大多数用户难以阅读。
+此标志增加缩进以提高可读性。
+
+.SH "描述"
+.ad l
+
+.SS "链路统计信息"
+.ad l
+
+.TP
+.BR "ACTIVE " "link state"
+.br
+一个
+.B ACTIVE
+链路正在传输流量。指向同一节点的两条链路如果具有相同的链路
+.BR priority
+可以同时成为
+.B ACTIVE
+。相同优先级的链路多于两条时，额外的链路将被置于
+.B STANDBY
+状态。
+
+.TP
+.BR "STANDBY " "link state"
+.br
+.B STANDBY
+链路的链路优先级低于
+.B ACTIVE
+链路。
+.B STANDBY
+链路有控制流量在流动，一旦
+.B ACTIVE
+链路失效即可接管。
+
+.TP
+.B MTU
+.br
+最大传输单元。两个端点在初始链路建立时通告其默认或配置的
+.B MTU
+；如果两者不同，将约定使用两者中较小的值。
+
+.TP
+.B Packets
+.br
+链路上发送或接收的 TIPC 数据包总数，包括
+.BR "fragmented " "和 " "bundled " 数据包。
+
+.TP
+.B Fragments
+.br
+以
+.BR fragments / fragmented
+的形式表示。其中
+.B fragmented
+是已被拆分成
+.BR fragments
+的数据消息的数量。随后
+.B fragments
+是这些
+.B fragmented
+消息被拆分成数据包的总数。
+
+.TP
+.B Bundles
+.br
+以
+.BR bundles / bundled
+的形式表示。如果链路变得拥塞，链路会尝试在发送前将来自小的
+.B bundled
+数据包的数据捆绑成完整 MTU 大小的
+.B bundles
+。
+
+.TP
+.B Profile
+.br
+显示
+.BR sample
+数据包大小的
+.B average
+平均值（以八位组/字节为单位）。它还显示
+.B sampled
+数据包在以下各区间内的数据包大小分布：
+
+0-64 字节
+.br
+64-256 字节
+.br
+256-1024 字节
+.br
+1024-4096 字节
+.br
+4096-16384 字节
+.br
+16384-32768 字节
+.br
+32768-66000 字节
+
+.TP
+.B Message counters
+
+.B states
+- 链路状态消息的数量
+.sp
+
+.B probes
+- 设置了探测标志的链路状态消息。通常在链路空闲时发送
+.sp
+
+.B nacks
+- 链路发送和接收的否定确认（NACK）数据包的数量
+.sp
+
+.B defs
+- 乱序接收的数据包数量
+.sp
+
+.B dups
+- 接收到的重复数据包数量
+
+.TP
+.B Congestion link
+当 TIPC 链路拥塞时，应用程序尝试发送数据的次数
+
+.TP
+.B Send queue
+.B Max
+是链路统计信息收集期间出队列中驻留过的最大消息数。
+
+.B Avg
+是链路生命周期内出队列的平均大小。
+
+.SS "链路属性"
+.ad l
+
+.TP
+.B priority
+.br
+指向特定节点的逻辑 TIPC 链路之间的优先级。链路优先级范围从 0（最低）到 31（最高）。
+
+.TP
+.B tolerance
+.br
+链路容差指定 TIPC 在断开链路之前允许通信问题存在的最大时间（毫秒）。
+默认值为 1500 毫秒。
+
+.TP
+.B window
+.br
+链路窗口控制链路端点在其发送队列中可拥有的未确认消息数量，
+超过后 TIPC 的拥塞控制机制将被激活。
+
+.SS "监控属性"
+.ad l
+
+.TP
+.B threshold
+.br
+阈值指定集群规模，超过该规模时链路监控算法将从“full-mesh”切换到“overlapping-ring”。
+如果设为 0，则 overlapping-ring 监控始终开启；如果设为大于预期集群规模的值，
+则禁用 overlapping-ring。默认值为 32。
+
+.SS "监控信息"
+.ad l
+
+.TP
+.B table_generation
+.br
+表示节点本地监控列表中的事件计数。每当本地监控列表中有变化时
+（包括本地域的变化），它都会递增。
+
+.TP
+.B cluster_size
+.br
+表示当前集群成员的数量。
+
+.TP
+.B algorithm
+.br
+承载上用于邻居监控的当前监管算法。可能的值是 full-mesh 或 overlapping-ring。
+
+.TP
+.B status
+.br
+本地节点推导出的节点状态。可能的状态是 up 或 down。
+
+.TP
+.B monitored
+.br
+本地节点选择的监控类型。可能的值是 direct 或 indirect。
+
+.TP
+.B generation
+.br
+表示域代次，即节点本地域中的事件计数。每当有变化（对端添加/移除/up/down）时，
+域代次递增，并发送新版本的节点记录以告知邻居此变化。域代次帮助域记录的接收方
+判断应忽略还是处理该记录。
+
+.TP
+.B applied_node_status
+.br
+对端节点为节点列表中后续对端报告的节点状态。节点列表是以本地节点开始的
+地址升序循环列表。可能的状态为：U 或 D。状态 U 表示 up，D 表示 down。
+
+.TP
+.B [non_applied_node:status]
+.br
+表示对端节点报告的节点及其状态。这些节点未应用于此对端节点的监控列表。
+它们通常是短暂的，发生在集群启动阶段或网络重新配置期间。
+可能的状态为：U 或 D。状态 U 表示 up，D 表示 down。
+
+.SS "广播属性"
+.ad l
+.TP
+.B  BROADCAST
+.br
+强制所有组播流量仅通过广播传输，而不考虑集群规模和目标数量。
+
+.TP
+.B REPLICAST
+.br
+强制所有组播流量仅通过 replicast 传输，而不考虑集群规模和目标数量。
+
+.TP
+.B AUTOSELECT
+.br
+根据集群规模和目标节点数量自动切换到广播或 replicast。
+
+.TP
+.B ratio SIZE
+.br
+设置 AUTOSELECT 的条件，即目标节点数相对于集群规模的百分比。
+
+.SH "示例"
+.ad l
+.PP
+tipc link monitor list
+.RS 4
+显示设备 data0 上集群成员的链路监控信息。
+.RE
+.PP
+tipc link monitor summary
+.RS 4
+monitor summary 命令打印基本属性。
+.RE
+
+.SH "退出状态"
+.ad l
+命令成功时退出状态为 0，失败时为一个正整数。
+
+.SH "相关命令"
+.ad l
+.BR tipc (8),
+.BR tipc-media (8),
+.BR tipc-bearer (8),
+.BR tipc-nametable (8),
+.BR tipc-node (8),
+.BR tipc-peer (8),
+.BR tipc-socket (8)
+.br
+.SH "报告缺陷"
+.ad l
+请将任何缺陷报告给网络开发者邮件列表
+.B <netdev@vger.kernel.org>
+相关开发与维护工作主要在该处进行。
+您无需订阅该邮件列表即可向其发送信息。
+
+.SH "作者"
+.ad l
+Richard Alpe <richard.alpe@ericsson.com>
