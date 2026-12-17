@@ -1,0 +1,2411 @@
+'\" t
+.\"     Title: mysqlslap
+.\"    Author: [FIXME: author] [see http://docbook.sf.net/el/author]
+.\" Generator: DocBook XSL Stylesheets v1.79.1 <http://docbook.sf.net/>
+.\"      Date: 09/15/2026
+.\"    Manual: MySQL Database System
+.\"    Source: MySQL 8.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "MYSQLSLAP" "9" "09/15/2026" "MySQL 8\&.4" "MySQL 数据库系统"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+mysqlslap \- 负载仿真客户端
+.SH "概述"
+.HP \w'\fBmysqlslap\ [\fR\fB\fIoptions\fR\fR\fB]\fR\ 'u
+\fBmysqlslap [\fR\fB\fIoptions\fR\fR\fB]\fR
+.SH "描述"
+.PP
+\fBmysqlslap\fR 是一个诊断程序，用于为 MySQL 服务器仿真客户端负载，
+并报告各个阶段的耗时\&。其工作方式就好像有多个客户端同时访问
+服务器\&。
+.PP
+按如下方式调用
+\fBmysqlslap\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqlslap [\fIoptions\fR]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB\-\-create\fR 或 \fB\-\-query\fR 等选项让你可以指定包含 SQL 语句的
+字符串，或包含语句的文件\&。如果指定的是文件，默认情况下每行必须
+包含一条语句（也就是说，隐式的语句分隔符是换行符）\&。使用
+\fB\-\-delimiter\fR 选项可以指定其他分隔符，从而允许一条语句跨
+多行书写，或在同一行中放置多条语句\&。文件中不能包含注释；
+\fBmysqlslap\fR 无法理解注释\&。
+.PP
+\fBmysqlslap\fR 分三个阶段运行：
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 1.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  1." 4.2
+.\}
+创建模式（schema）、表，以及测试所需的任何存储程序或数据（可
+选）\&。此阶段使用单个客户端连接\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 2.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  2." 4.2
+.\}
+运行负载测试\&。此阶段可以使用多个客户端连接\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 3.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  3." 4.2
+.\}
+清理（断开连接，如指定则删除表）\&。此阶段使用单个客户端
+连接\&。
+.RE
+.PP
+示例：
+.PP
+提供你自己创建的建表与查询 SQL 语句，使用 50 个客户端各查询
+200 次（在单行中输入命令）：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqlslap \-\-delimiter=";"
+  \-\-create="CREATE TABLE a (b int);INSERT INTO a VALUES (23)"
+  \-\-query="SELECT * FROM a" \-\-concurrency=50 \-\-iterations=200
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+让 \fBmysqlslap\fR 用一张包含两列 INT 和三列 VARCHAR 的表来自动
+构建查询 SQL 语句\&。使用五个客户端各查询 20 次\&。不创建表，也不
+插入数据（也就是说，沿用上一次测试的模式与数据）：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqlslap \-\-concurrency=5 \-\-iterations=20
+  \-\-number\-int\-cols=2 \-\-number\-char\-cols=3
+  \-\-auto\-generate\-sql
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+让程序从指定的文件中加载创建、插入和查询 SQL 语句，其中
+create\&.sql 文件包含多条建表语句，以 \*(Aq;\*(Aq 分隔；还包含多条
+插入语句，同样以 \*(Aq;\*(Aq 分隔\&。\fB\-\-query\fR 文件应包含多条
+查询语句，以 \*(Aq;\*(Aq 分隔\&。先运行所有加载语句，然后用五个
+客户端运行查询文件中的所有查询（每个客户端五次）：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqlslap \-\-concurrency=5
+  \-\-iterations=5 \-\-query=query\&.sql \-\-create=create\&.sql
+  \-\-delimiter=";"
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBmysqlslap\fR 支持以下选项，这些选项可以在命令行中指定，也可以在
+选项文件的 [mysqlslap] 和 [client] 组中指定\&。有关 MySQL 程序
+所用选项文件的信息，请参阅第\ \&6.2.2.2 节\(lq使用选项文件\(rq\&。
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR,
+\fB\-?\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--help
+T}
+.TE
+.sp 1
+显示帮助消息并退出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\fR,
+\fB\-a\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+FALSE
+T}
+.TE
+.sp 1
+当文件或命令行选项未提供 SQL 语句时，自动生成 SQL 语句\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\-add\-autoincrement\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql-add-autoincrement
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+FALSE
+T}
+.TE
+.sp 1
+为自动生成的表添加一个 AUTO_INCREMENT 列\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\-execute\-number=\fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql-execute-number=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+指定自动生成多少条查询\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\-guid\-primary\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql-guid-primary
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+FALSE
+T}
+.TE
+.sp 1
+为自动生成的表添加基于 GUID 的主键\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\-load\-type=\fR\fB\fItype\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql-load-type=type
+T}
+T{
+类型
+T}:T{
+Enumeration
+T}
+T{
+默认值
+T}:T{
+mixed
+T}
+T{
+有效值
+T}:T{
+.PP
+read
+.PP
+write
+.PP
+key
+.PP
+update
+.PP
+mixed
+T}
+.TE
+.sp 1
+指定测试负载类型\&。允许的取值为 read（扫描表）、write（向表
+插入）、key（读取主键）、update（更新主键）或 mixed（一半插入、
+一半扫描选择）\&。默认值为 mixed\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\-secondary\-indexes=\fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql-secondary-indexes=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+T{
+默认值
+T}:T{
+0
+T}
+.TE
+.sp 1
+指定为自动生成的表添加多少个二级索引\&。默认不添加任何索引\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\-unique\-query\-number=\fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql-unique-query-number=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+T{
+默认值
+T}:T{
+10
+T}
+.TE
+.sp 1
+为自动测试生成多少条不同的查询\&。例如，如果你运行一个执行
+1000 次 select 的 key 测试，可以把此选项设为 1000 来运行 1000 条
+不同的查询，也可以设为 50 来执行 50 种不同的查询\&。
+默认值为 10\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\-unique\-write\-number=\fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql-unique-write-number=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+T{
+默认值
+T}:T{
+10
+T}
+.TE
+.sp 1
+为 \fB\-\-auto\-generate\-sql\-write\-number\fR 生成多少条不同的查询\&。
+默认值为 10\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-auto\-generate\-sql\-write\-number=\fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--auto-generate-sql-write-number=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+T{
+默认值
+T}:T{
+100
+T}
+.TE
+.sp 1
+要执行多少行插入\&。默认值为 100\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-commit=\fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--commit=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+T{
+默认值
+T}:T{
+0
+T}
+.TE
+.sp 1
+提交前要执行多少条语句\&。默认值为 0（不执行提交）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-compress\fR,
+\fB\-C\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--compress[={OFF|ON}]
+T}
+T{
+已弃用
+T}:T{
+Yes
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+OFF
+T}
+.TE
+.sp 1
+如果可能，压缩客户端与服务器之间发送的所有信息\&。参见
+第\ \&6.2.8 节\(lq连接压缩控制\(rq\&。
+.sp
+此选项已弃用\&。预计会在未来版本的 MySQL 中移除\&。参见
+名为\(lq配置旧式连接压缩\(rq的一节\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-compression\-algorithms=\fR\fB\fIvalue\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--compression-algorithms=value
+T}
+T{
+类型
+T}:T{
+Set
+T}
+T{
+默认值
+T}:T{
+uncompressed
+T}
+T{
+有效值
+T}:T{
+.PP
+zlib
+.PP
+zstd
+.PP
+uncompressed
+T}
+.TE
+.sp 1
+允许用于连接服务器的压缩算法\&。可用算法与
+protocol_compression_algorithms 系统变量相同\&。默认值为
+uncompressed\&。
+.sp
+更多信息请参见第\ \&6.2.8 节\(lq连接压缩控制\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-concurrency=\fR\fB\fIN\fR\fR,
+\fB\-c \fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--concurrency=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+要仿真的并行客户端数量\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-create=\fR\fB\fIvalue\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--create=value
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+包含用于建表语句的文件或字符串\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-create\-schema=\fR\fB\fIvalue\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--create-schema=value
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+运行测试所用的模式（schema）\&。
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB注意\fR
+.ps -1
+.br
+如果同时给出 \fB\-\-auto\-generate\-sql\fR 选项，\fBmysqlslap\fR 会在
+测试运行结束时删除该模式\&。要避免这一点，请同时使用
+\fB\-\-no\-drop\fR 选项\&。
+.sp .5v
+.RE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-csv[=\fR\fB\fIfile_name\fR\fR\fB]\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--csv=[file]
+T}
+T{
+类型
+T}:T{
+File name
+T}
+.TE
+.sp 1
+以逗号分隔值（CSV）格式生成输出\&。输出会写入指定的文件；
+如果未指定文件，则写入标准输出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-debug[=\fR\fB\fIdebug_options\fR\fR\fB]\fR,
+\fB\-# [\fR\fB\fIdebug_options\fR\fR\fB]\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--debug[=debug_options]
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+d:t:o,/tmp/mysqlslap.trace
+T}
+.TE
+.sp 1
+写入调试日志\&。典型的 \fIdebug_options\fR 字符串为
+d:t:o,\fIfile_name\fR\&。默认值为 d:t:o,/tmp/mysqlslap\&.trace\&。
+.sp
+此选项仅当 MySQL 使用 \fBWITH_DEBUG\fR 编译时才可用\&。Oracle 提供的
+MySQL 发行版二进制文件\fI不\fR使用此选项编译\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-debug\-check\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--debug-check
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+FALSE
+T}
+.TE
+.sp 1
+程序退出时打印一些调试信息\&。
+.sp
+此选项仅当 MySQL 使用 \fBWITH_DEBUG\fR 编译时才可用\&。Oracle 提供的
+MySQL 发行版二进制文件\fI不\fR使用此选项编译\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-debug\-info\fR,
+\fB\-T\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--debug-info
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+FALSE
+T}
+.TE
+.sp 1
+程序退出时打印调试信息以及内存和 CPU 使用统计\&。
+.sp
+此选项仅当 MySQL 使用 \fBWITH_DEBUG\fR 编译时才可用\&。Oracle 提供的
+MySQL 发行版二进制文件\fI不\fR使用此选项编译\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-default\-auth=\fR\fB\fIplugin\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--default-auth=plugin
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+关于使用哪个客户端身份验证插件的提示\&。参见
+第\ \&8.2.17 节\(lq可插入身份验证\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-defaults\-extra\-file=\fR\fB\fIfile_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--defaults-extra-file=file_name
+T}
+T{
+类型
+T}:T{
+File name
+T}
+.TE
+.sp 1
+在全局选项文件之后读取此选项文件，但（在 Unix 上）在用户选项
+文件之前读取\&。如果文件不存在或无法访问，则发生错误\&。如果
+\fIfile_name\fR 不是绝对路径名，则相对于当前目录解释\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，请参见
+第\ \&6.2.2.3 节\(lq影响选项文件处理的命令行选项\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-defaults\-file=\fR\fB\fIfile_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--defaults-file=file_name
+T}
+T{
+类型
+T}:T{
+File name
+T}
+.TE
+.sp 1
+只使用给定的选项文件\&。如果文件不存在或无法访问，则发生错误\&。
+如果 \fIfile_name\fR 不是绝对路径名，则相对于当前目录解释\&。
+.sp
+例外：即使指定了 \fB\-\-defaults\-file\fR，客户端程序仍会读取
+\&.mylogin\&.cnf\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，请参见
+第\ \&6.2.2.3 节\(lq影响选项文件处理的命令行选项\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-defaults\-group\-suffix=\fR\fB\fIstr\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--defaults-group-suffix=str
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+不仅读取通常的选项组，还读取名称由通常名称加上后缀 \fIstr\fR 的
+选项组\&。例如，\fBmysqlslap\fR 通常读取 [client] 和 [mysqlslap]
+组\&。如果此选项写成 \fB\-\-defaults\-group\-suffix=_other\fR，
+\fBmysqlslap\fR 还会读取 [client_other] 和 [mysqlslap_other] 组\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，请参见
+第\ \&6.2.2.3 节\(lq影响选项文件处理的命令行选项\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-delimiter=\fR\fB\fIstr\fR\fR,
+\fB\-F \fR\fB\fIstr\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--delimiter=str
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+文件或命令行选项中提供的 SQL 语句所使用的分隔符\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-detach=\fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--detach=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+T{
+默认值
+T}:T{
+0
+T}
+.TE
+.sp 1
+每执行 \fIN\fR 条语句后断开（关闭并重新打开）每个连接\&。
+默认值为 0（不主动断开连接）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-enable\-cleartext\-plugin\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--enable-cleartext-plugin
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+FALSE
+T}
+.TE
+.sp 1
+启用 mysql_clear_password 明文身份验证插件\&。（参见
+第\ \&8.4.1.4 节\(lq客户端明文可插入身份验证\(rq\&。）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-engine=\fR\fB\fIengine_name\fR\fR,
+\fB\-e \fR\fB\fIengine_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--engine=engine_name
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+用于建表的存储引擎\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-get\-server\-public\-key\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--get-server-public-key
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+.TE
+.sp 1
+向服务器请求其用于基于密钥对的密码交换的 RSA 公钥\&。此选项
+适用于使用以 caching_sha2_password 身份验证插件认证的账户连接
+服务器的客户端\&。对于此类账户的连接，除非客户端请求，否则
+服务器不会向客户端发送公钥\&。对于不使用该插件认证的账户，
+此选项会被忽略\&。如果不需要基于 RSA 的密码交换，此选项也会
+被忽略，例如客户端使用安全连接连接服务器时就是如此\&。
+.sp
+如果给出 \fB\-\-server\-public\-key\-path=\fR\fB\fIfile_name\fR\fR
+且它指定了有效的公钥文件，则它的优先级高于
+\fB\-\-get\-server\-public\-key\fR\&。
+.sp
+有关 caching_sha2_password 插件的信息，请参见
+第\ \&8.4.1.2 节\(lq缓存 SHA-2 可插入身份验证\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-host=\fR\fB\fIhost_name\fR\fR,
+\fB\-h \fR\fB\fIhost_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--host=host_name
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+localhost
+T}
+.TE
+.sp 1
+连接到指定主机上的 MySQL 服务器\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-iterations=\fR\fB\fIN\fR\fR,
+\fB\-i \fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--iterations=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+运行测试的次数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-login\-path=\fR\fB\fIname\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--login-path=name
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+从 \&.mylogin\&.cnf 登录路径文件中的指定登录路径读取选项\&。
+\(lq登录路径\(rq是一个选项组，包含指定连接到哪台 MySQL 服务器以及
+以哪个账户进行认证的选项\&。要创建或修改登录路径文件，请使用
+\fBmysql_config_editor\fR 实用程序\&。参见 mysql_config_editor(1)\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，请参见
+第\ \&6.2.2.3 节\(lq影响选项文件处理的命令行选项\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-no\-login\-paths\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--no-login-paths
+T}
+.TE
+.sp 1
+跳过从登录路径文件读取选项\&。
+.sp
+有关相关信息，请参见 \fB\-\-login\-path\fR\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，请参见
+第\ \&6.2.2.3 节\(lq影响选项文件处理的命令行选项\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-no\-drop\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--no-drop
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+FALSE
+T}
+.TE
+.sp 1
+阻止 \fBmysqlslap\fR 删除它在测试运行期间创建的任何模式\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-no\-defaults\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--no-defaults
+T}
+.TE
+.sp 1
+不读取任何选项文件\&。如果程序启动时因从选项文件读取到未知选项
+而失败，可使用 \fB\-\-no\-defaults\fR 来阻止读取它们\&。
+.sp
+例外情况是：如果 \&.mylogin\&.cnf 文件存在，它在任何情况下都会
+被读取\&。这样即使使用了 \fB\-\-no\-defaults\fR，也能以比命令行更安全
+的方式指定密码\&。要创建 \&.mylogin\&.cnf，请使用
+\fBmysql_config_editor\fR 实用程序\&。参见 mysql_config_editor(1)\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，请参见
+第\ \&6.2.2.3 节\(lq影响选项文件处理的命令行选项\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-number\-char\-cols=\fR\fB\fIN\fR\fR,
+\fB\-x \fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--number-char-cols=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+如果指定了 \fB\-\-auto\-generate\-sql\fR，要使用多少列 VARCHAR\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-number\-int\-cols=\fR\fB\fIN\fR\fR,
+\fB\-y \fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--number-int-cols=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+如果指定了 \fB\-\-auto\-generate\-sql\fR，要使用多少列 INT\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-number\-of\-queries=\fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--number-of-queries=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+限制每个客户端大约执行这么多条查询\&。查询计数会考虑语句
+分隔符\&。例如，如果按如下方式调用 \fBmysqlslap\fR，则 ; 分隔符
+会被识别，因此每个查询字符串实例都计为两条查询\&。结果会
+插入 5 行（而不是 10 行）\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqlslap \-\-delimiter=";" \-\-number\-of\-queries=10
+          \-\-query="use test;insert into t values(null)"
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-only\-print\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--only-print
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+FALSE
+T}
+.TE
+.sp 1
+不连接数据库\&。\fBmysqlslap\fR 只打印它将会执行的操作\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-password[=\fR\fB\fIpassword\fR\fR\fB]\fR,
+\fB\-p[\fR\fB\fIpassword\fR\fR\fB]\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--password[=password]
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+用于连接服务器的 MySQL 账户的密码\&。密码值是可选的\&。
+如果未给出，\fBmysqlslap\fR 会提示输入\&。如果给出，则在
+\fB\-\-password=\fR 或 \fB\-p\fR 与其后的密码之间\fI不能有空格\fR\&。
+如果未指定任何密码选项，默认不发送密码\&。
+.sp
+在命令行中指定密码应视为不安全\&。为避免在命令行中给出密码，
+请使用选项文件\&。参见第\ \&8.1.2.1 节
+\(lq最终用户密码安全指南\(rq\&。
+.sp
+要明确指定没有密码并要求 \fBmysqlslap\fR 不提示输入密码，请使用
+\fB\-\-skip\-password\fR 选项\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-password1[=\fR\fB\fIpass_val\fR\fR\fB]\fR
+用于连接服务器的 MySQL 账户的多因素身份验证第 1 个因素的密码\&。
+密码值是可选的\&。如果未给出，\fBmysqlslap\fR 会提示输入\&。如果
+给出，则在 \fB\-\-password1=\fR 与其后的密码之间\fI不能有空格\fR\&。
+如果未指定任何密码选项，默认不发送密码\&。
+.sp
+在命令行中指定密码应视为不安全\&。为避免在命令行中给出密码，
+请使用选项文件\&。参见第\ \&8.1.2.1 节
+\(lq最终用户密码安全指南\(rq\&。
+.sp
+要明确指定没有密码并要求 \fBmysqlslap\fR 不提示输入密码，请使用
+\fB\-\-skip\-password1\fR 选项\&。
+.sp
+\fB\-\-password1\fR 与 \fB\-\-password\fR 同义，
+\fB\-\-skip\-password1\fR 与 \fB\-\-skip\-password\fR 也同义\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-password2[=\fR\fB\fIpass_val\fR\fR\fB]\fR
+用于连接服务器的 MySQL 账户的多因素身份验证第 2 个因素的密码\&。
+此选项的语义与 \fB\-\-password1\fR 类似；详细信息请参见该选项的
+说明\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-password3[=\fR\fB\fIpass_val\fR\fR\fB]\fR
+用于连接服务器的 MySQL 账户的多因素身份验证第 3 个因素的密码\&。
+此选项的语义与 \fB\-\-password1\fR 类似；详细信息请参见该选项的
+说明\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-pipe\fR,
+\fB\-W\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--pipe
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+在 Windows 上，使用命名管道连接服务器\&。此选项仅当服务器启动时
+启用了 named_pipe 系统变量以支持命名管道连接时才适用\&。此外，
+发起连接的用户必须是 named_pipe_full_access_group 系统变量所
+指定的 Windows 组的成员\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-plugin\-dir=\fR\fB\fIdir_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--plugin-dir=dir_name
+T}
+T{
+类型
+T}:T{
+Directory name
+T}
+.TE
+.sp 1
+查找插件的目录\&。如果使用 \fB\-\-default\-auth\fR 选项指定了身份验证
+插件但 \fBmysqlslap\fR 找不到它，请指定此选项\&。参见
+第\ \&8.2.17 节\(lq可插入身份验证\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-port=\fR\fB\fIport_num\fR\fR,
+\fB\-P \fR\fB\fIport_num\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--port=port_num
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+T{
+默认值
+T}:T{
+3306
+T}
+.TE
+.sp 1
+用于 TCP/IP 连接的端口号\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-post\-query=\fR\fB\fIvalue\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--post-query=value
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+包含测试完成后要执行的语句的文件或字符串\&。此执行不计入
+计时\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-post\-system=\fR\fB\fIstr\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--post-system=str
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+测试完成后使用 system() 执行的字符串\&。此执行不计入计时\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-pre\-query=\fR\fB\fIvalue\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--pre-query=value
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+包含运行测试前要执行的语句的文件或字符串\&。此执行不计入
+计时\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-pre\-system=\fR\fB\fIstr\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--pre-system=str
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+运行测试前使用 system() 执行的字符串\&。此执行不计入计时\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-print\-defaults\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--print-defaults
+T}
+.TE
+.sp 1
+打印程序名称以及它从选项文件中获取的所有选项\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，请参见
+第\ \&6.2.2.3 节\(lq影响选项文件处理的命令行选项\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-protocol={TCP|SOCKET|PIPE|MEMORY}\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--protocol=type
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+[see text]
+T}
+T{
+有效值
+T}:T{
+.PP
+TCP
+.PP
+SOCKET
+.PP
+PIPE
+.PP
+MEMORY
+T}
+.TE
+.sp 1
+用于连接服务器的传输协议\&。当其他连接参数通常导致使用你不
+想要的协议时，此选项很有用\&。有关允许值的详细信息，请参见
+第\ \&6.2.7 节\(lq连接传输协议\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-query=\fR\fB\fIvalue\fR\fR,
+\fB\-q \fR\fB\fIvalue\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--query=value
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+包含用于检索数据的 SELECT 语句的文件或字符串\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-server\-public\-key\-path=\fR\fB\fIfile_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--server-public-key-path=file_name
+T}
+T{
+类型
+T}:T{
+File name
+T}
+.TE
+.sp 1
+包含 PEM 格式文件的路径名，该文件保存服务器进行基于 RSA 密钥对
+的密码交换所需的公钥的客户端副本\&。此选项适用于使用
+sha256_password（已弃用）或 caching_sha2_password 身份验证插件
+认证的客户端\&。对于不使用这些插件之一认证的账户，此选项会被
+忽略\&。如果未使用基于 RSA 的密码交换，此选项也会被忽略，例如
+客户端使用安全连接连接服务器时就是如此\&。
+.sp
+如果给出 \fB\-\-server\-public\-key\-path=\fR\fB\fIfile_name\fR\fR
+且它指定了有效的公钥文件，则它的优先级高于
+\fB\-\-get\-server\-public\-key\fR\&。
+.sp
+对于 sha256_password（已弃用），此选项仅当 MySQL 使用 OpenSSL
+编译时才适用\&。
+.sp
+有关 sha256_password 和 caching_sha2_password 插件的信息，请参见
+第\ \&8.4.1.3 节\(lqSHA-256 可插入身份验证\(rq和第\ \&8.4.1.2 节
+\(lq缓存 SHA-2 可插入身份验证\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-shared\-memory\-base\-name=\fR\fB\fIname\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--shared-memory-base-name=name
+T}
+T{
+平台特定
+T}:T{
+Windows
+T}
+.TE
+.sp 1
+在 Windows 上，使用共享内存连接本地服务器时使用的共享内存名\&。
+默认值为 MYSQL\&。共享内存名称区分大小写\&。
+.sp
+此选项仅当服务器启动时启用了 shared_memory 系统变量以支持
+共享内存连接时才适用\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-silent\fR,
+\fB\-s\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--silent
+T}
+.TE
+.sp 1
+静默模式\&。不产生输出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-socket=\fR\fB\fIpath\fR\fR,
+\fB\-S \fR\fB\fIpath\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--socket={file_name|pipe_name}
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+对于连接到 localhost 的连接，要使用的 Unix 套接字文件；在
+Windows 上则要使用的命名管道名称\&。
+.sp
+在 Windows 上，此选项仅当服务器启动时启用了 named_pipe 系统变量
+以支持命名管道连接时才适用\&。此外，发起连接的用户必须是
+named_pipe_full_access_group 系统变量所指定的 Windows 组的成员\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-sql\-mode=\fR\fB\fImode\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--sql-mode=mode
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+设置客户端会话的 SQL 模式\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-ssl*\fR
+以 \fB\-\-ssl\fR 开头的选项用于指定是否使用加密连接服务器，并指明
+SSL 密钥和证书的位置\&。参见名为\(lq加密连接的命令选项\(rq的一节\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-ssl\-fips\-mode={OFF|ON|STRICT}\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--ssl-fips-mode={OFF|ON|STRICT}
+T}
+T{
+已弃用
+T}:T{
+Yes
+T}
+T{
+类型
+T}:T{
+Enumeration
+T}
+T{
+默认值
+T}:T{
+OFF
+T}
+T{
+有效值
+T}:T{
+.PP
+OFF
+.PP
+ON
+.PP
+STRICT
+T}
+.TE
+.sp 1
+控制是否在客户端启用 FIPS 模式\&。\fB\-\-ssl\-fips\-mode\fR 选项与
+其他 \fB\-\-ssl\-\fR\fB\fIxxx\fR\fR 选项不同，它并不用于建立加密连接，
+而是影响允许哪些加密操作\&。参见第\ \&8.8 节\(lqFIPS 支持\(rq\&。
+.sp
+允许使用以下 \fB\-\-ssl\-fips\-mode\fR 值：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+OFF：禁用 FIPS 模式\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+ON：启用 FIPS 模式\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+STRICT：启用 \(lq严格\(rq FIPS 模式\&。
+.RE
+.sp
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB注意\fR
+.ps -1
+.br
+如果 OpenSSL FIPS Object Module 不可用，\fB\-\-ssl\-fips\-mode\fR 唯一
+允许的取值是 OFF\&。在这种情况下，将 \fB\-\-ssl\-fips\-mode\fR 设为 ON
+或 STRICT 会导致客户端在启动时发出警告，并以非 FIPS 模式运行\&。
+.sp .5v
+.RE
+此选项已弃用\&。预计会在未来版本的 MySQL 中移除\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-tls\-ciphersuites=\fR\fB\fIciphersuite_list\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--tls-ciphersuites=ciphersuite_list
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+用于使用 TLSv1\&.3 的加密连接的允许密码套件\&。该值是一个或多个
+以冒号分隔的密码套件名称\&。此选项可指定的密码套件取决于编译
+MySQL 时使用的 SSL 库\&。详细信息请参见第\ \&8.3.2 节
+\(lq加密连接的 TLS 协议与密码\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-tls\-sni\-servername=\fR\fB\fIserver_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--tls-sni-servername=server_name
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+指定后，该名称会通过 mysql_options() 的
+MYSQL_OPT_TLS_SNI_SERVERNAME 选项传递给 libmysqlclient C API 库\&。
+服务器名称不区分大小写\&。要查看客户端为当前会话指定的服务器
+名称（如果有），请检查 Tls_sni_server_name 状态变量\&。
+.sp
+服务器名称指示（SNI）是 TLS 协议的一个扩展（OpenSSL 必须使用 TLS
+扩展编译，此选项才能生效）\&。MySQL 的 SNI 实现仅代表客户端
+一侧\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-tls\-version=\fR\fB\fIprotocol_list\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--tls-version=protocol_list
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+.PP
+TLSv1,TLSv1.1,TLSv1.2,TLSv1.3
+(OpenSSL 1.1.1 or higher)
+.PP
+TLSv1,TLSv1.1,TLSv1.2
+(otherwise)
+T}
+.TE
+.sp 1
+用于加密连接的允许 TLS 协议\&。该值是一个或多个以逗号分隔的协议
+名称\&。此选项可指定的协议取决于编译 MySQL 时使用的 SSL 库\&。
+详细信息请参见第\ \&8.3.2 节\(lq加密连接的 TLS 协议与密码\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-user=\fR\fB\fIuser_name\fR\fR,
+\fB\-u \fR\fB\fIuser_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--user=user_name,
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+用于连接服务器的 MySQL 账户的用户名\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-verbose\fR,
+\fB\-v\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--verbose
+T}
+.TE
+.sp 1
+详细模式\&。打印有关程序所做操作的更多信息\&。此选项可以多次
+使用以增加信息量\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-version\fR,
+\fB\-V\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--version
+T}
+.TE
+.sp 1
+显示版本信息并退出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-zstd\-compression\-level=\fR\fB\fIlevel\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--zstd-compression-level=#
+T}
+T{
+类型
+T}:T{
+Integer
+T}
+.TE
+.sp 1
+用于使用 zstd 压缩算法连接服务器的压缩级别\&。允许的级别为
+1 到 22，值越大表示压缩级别越高\&。默认的 zstd 压缩级别为 3\&。
+此压缩级别设置对不使用 zstd 压缩的连接没有影响\&。
+.sp
+更多信息请参见第\ \&6.2.8 节\(lq连接压缩控制\(rq\&。
+.RE
+.SH "版权"
+.br
+.PP
+Copyright \(co 1997, 2026, Oracle and/or its affiliates.
+.PP
+This documentation is free software; you can redistribute it and/or modify it only under the terms of the GNU General Public License as published by the Free Software Foundation; version 2 of the License.
+.PP
+This documentation is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+.PP
+You should have received a copy of the GNU General Public License along with the program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA or see http://www.gnu.org/licenses/.
+.sp
+.SH "相关命令"
+更多信息请参阅 MySQL 参考手册，它可能已经安装在本地，也可在
+http://dev.mysql.com/doc/ 在线获取\&。
+.SH "作者"
+Oracle Corporation (http://dev.mysql.com/).
