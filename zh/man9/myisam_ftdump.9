@@ -1,0 +1,318 @@
+\" t
+.\"     Title: myisam_ftdump
+.\"    Author: [FIXME: author] [see http://docbook.sf.net/el/author]
+.\" Generator: DocBook XSL Stylesheets v1.79.1 <http://docbook.sf.net/>
+.\"      Date: 09/15/2026
+.\"    Manual: MySQL Database System
+.\"    Source: MySQL 8.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "MYISAM_FTDUMP" "9" "09/15/2026" "MySQL 8\&.4" "MySQL 数据库系统"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+myisam_ftdump \- 显示全文索引信息
+.SH "概述"
+.HP \w'\fBmyisam_ftdump\ [\fR\fB\fIoptions\fR\fR\fB]\ \fR\fB\fItbl_name\fR\fR\fB\ \fR\fB\fIindex_num\fR\fR\ 'u
+\fBmyisam_ftdump [\fR\fB\fIoptions\fR\fR\fB] \fR\fB\fItbl_name\fR\fR\fB \fR\fB\fIindex_num\fR\fR
+.SH "描述"
+.PP
+\fBmyisam_ftdump\fR
+显示
+MyISAM
+表中
+FULLTEXT
+索引的信息\&。它直接读取
+MyISAM
+索引文件，因此必须在表所在的服务器主机上运行\&。使用
+\fBmyisam_ftdump\fR
+之前，如果服务器正在运行，请务必先执行
+FLUSH TABLES
+语句\&。
+.PP
+\fBmyisam_ftdump\fR
+会扫描并转储整个索引，速度并不特别快\&。另一方面，词频分布的变化并不频繁，因此不需要经常运行\&。
+.PP
+按如下方式调用
+\fBmyisam_ftdump\fR ：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisam_ftdump [\fIoptions\fR] \fItbl_name\fR \fIindex_num\fR
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fItbl_name\fR
+参数应为
+MyISAM
+表的名字\&。也可以通过指定表的索引文件（后缀为
+\&.MYI
+的文件）来指定表\&。如果你不是在表文件所在目录下调用
+\fBmyisam_ftdump\fR ，那么表名或索引文件名前面必须加上指向该表数据库目录的路径名\&。索引编号从 0 开始\&。
+.PP
+示例：假设
+test
+数据库包含一个名为
+mytexttable
+的表，其定义如下：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+CREATE TABLE mytexttable
+(
+  id   INT NOT NULL,
+  txt  TEXT NOT NULL,
+  PRIMARY KEY (id),
+  FULLTEXT (txt)
+) ENGINE=MyISAM;
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+在
+id
+上的索引是索引 0，在
+txt
+上的
+FULLTEXT
+索引是索引 1\&。如果你的工作目录是
+test
+数据库目录，按如下方式调用
+\fBmyisam_ftdump\fR ：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisam_ftdump mytexttable 1
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+如果指向
+test
+数据库目录的路径名是
+/usr/local/mysql/data/test，
+你也可以用这个路径名来指定表名参数\&。如果你不是在数据库目录下调用
+\fBmyisam_ftdump\fR ，这会很有用：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisam_ftdump /usr/local/mysql/data/test/mytexttable 1
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+在类 Unix 系统上，可以像下面这样用
+\fBmyisam_ftdump\fR
+按出现频率的顺序生成索引条目列表：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisam_ftdump \-c mytexttable 1 | sort \-r
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+在 Windows 上，使用：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisam_ftdump \-c mytexttable 1 | sort /R
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBmyisam_ftdump\fR
+支持以下选项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR,
+\fB\-h\fR
+\fB\-?\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+Command-Line Format
+T}:T{
+--help
+T}
+.TE
+.sp 1
+显示帮助消息并退出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-count\fR,
+\fB\-c\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+Command-Line Format
+T}:T{
+--count
+T}
+.TE
+.sp 1
+计算逐词统计信息（计数和全局权重）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-dump\fR,
+\fB\-d\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+Command-Line Format
+T}:T{
+--dump
+T}
+.TE
+.sp 1
+转储索引，包括数据偏移量和词的权重\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-length\fR,
+\fB\-l\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+Command-Line Format
+T}:T{
+--length
+T}
+.TE
+.sp 1
+报告长度分布\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-stats\fR,
+\fB\-s\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+Command-Line Format
+T}:T{
+--stats
+T}
+.TE
+.sp 1
+报告全局索引统计信息\&。如果未指定其他操作，这是默认操作\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-verbose\fR,
+\fB\-v\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+Command-Line Format
+T}:T{
+--verbose
+T}
+.TE
+.sp 1
+详细模式\&。打印更多关于程序所作所为的输出\&。
+.RE
+.SH "版权"
+.br
+.PP
+Copyright \(co 1997, 2026, Oracle and/or its affiliates.
+.PP
+This documentation is free software; you can redistribute it and/or modify it only under the terms of the GNU General Public License as published by the Free Software Foundation; version 2 of the License.
+.PP
+This documentation is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+.PP
+You should have received a copy of the GNU General Public License along with the program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA or see http://www.gnu.org/licenses/.
+.sp
+.SH "相关命令"
+更多信息请参阅 MySQL 参考手册，它可能已安装在本地，也可在
+http://dev.mysql.com/doc/
+在线获取\&。
+.SH "作者"
+Oracle Corporation (http://dev.mysql.com/).
