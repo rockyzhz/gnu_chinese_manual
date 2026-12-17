@@ -1,0 +1,714 @@
+.ll 140
+.\" t
+.\"     Title: pdbedit
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: Chinese (Simplified)
+.\"
+.TH "PDBEDIT" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pdbedit \- 管理 SAM 数据库（Samba 用户数据库）
+.SH "概述"
+.HP \w'\ 'u
+pdbedit [\-L|\-\-list] [\-v|\-\-verbose] [\-w|\-\-smbpasswd\-style] [\-u|\-\-user=USER] [\-N|\-\-account\-desc=STRING] [\-f|\-\-fullname=STRING] [\-h|\-\-homedir=STRING] [\-D|\-\-drive=STRING] [\-S|\-\-script=STRING] [\-p|\-\-profile=STRING] [\-I|\-\-domain=STRING] [\-U|\-\-user\ SID=STRING] [\-M|\-\-machine\ SID=STRING] [\-a|\-\-create] [\-r|\-\-modify] [\-m|\-\-machine] [\-x|\-\-delete] [\-b|\-\-backend=STRING] [\-i|\-\-import=STRING] [\-e|\-\-export=STRING] [\-g|\-\-group] [\-y|\-\-policies] [\-\-policies\-reset] [\-P|\-\-account\-policy=STRING] [\-C|\-\-value=LONG] [\-c|\-\-account\-control=STRING] [\-\-force\-initialized\-passwords] [\-z|\-\-bad\-password\-count\-reset] [\-Z|\-\-logon\-hours\-reset] [\-\-time\-format=STRING] [\-t|\-\-password\-from\-stdin] [\-K|\-\-kickoff\-time=STRING] [\-\-set\-nt\-hash=STRING] [\-?|\-\-help] [\-\-usage] [\-d|\-\-debuglevel=DEBUGLEVEL] [\-\-debug\-stdout] [\-\-configfile=CONFIGFILE] [\-\-option=name=value] [\-l|\-\-log\-basename=LOGFILEBASE] [\-\-leak\-report] [\-\-leak\-report\-full]
+.SH "描述"
+.PP
+本工具是
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+pdbedit 程序用于管理存储在 sam 数据库中的用户账户，
+并且只能由 root 运行\&。
+.PP
+pdbedit 工具使用 passdb 模块化接口，
+与所使用的用户数据库类型无关（目前有 smbpasswd、ldap、
+nis+ 和 tdb 几种，且无需修改工具即可添加更多类型）\&。
+.PP
+使用 pdbedit 有五种主要方式：添加用户账户、删除用户账户、
+修改用户账户、列出用户账户、导入用户账户\&。
+.SH "选项"
+.PP
+\-L|\-\-list
+.RS 4
+此选项列出用户数据库中存在的所有用户账户\&。
+该选项打印以 \*(Aq:\*(Aq 字符分隔的
+user/uid 对列表\&。
+.sp
+示例：
+pdbedit \-L
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+sorce:500:Simo Sorce
+samba:45:Test User
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-v|\-\-verbose
+.RS 4
+此选项启用详细列表格式\&。
+它使 pdbedit 列出数据库中的用户，
+并以描述性格式打印账户字段\&。
+与 \-w 一起使用时还会显示密码哈希\&。
+.sp
+示例：
+pdbedit \-L \-v
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+username:       sorce
+user ID/Group:  500/500
+user RID/GRID:  2000/2001
+Full Name:      Simo Sorce
+Home Directory: \e\eBERSERKER\esorce
+HomeDir Drive:  H:
+Logon Script:   \e\eBERSERKER\enetlogon\esorce\&.bat
+Profile Path:   \e\eBERSERKER\eprofile
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+username:       samba
+user ID/Group:  45/45
+user RID/GRID:  1090/1091
+Full Name:      Test User
+Home Directory: \e\eBERSERKER\esamba
+HomeDir Drive:  
+Logon Script:   
+Profile Path:   \e\eBERSERKER\eprofile
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-w|\-\-smbpasswd\-style
+.RS 4
+此选项设置 "smbpasswd" 列表格式\&。
+它使 pdbedit 列出数据库中的用户，
+以与 smbpasswd 文件格式兼容的格式打印账户字段\&。
+（有关详细信息，请参见
+\fBsmbpasswd\fR(5)
+）\&。与 (\-v) 一起使用时，
+则会在详细输出中显示密码哈希\&。
+.sp
+示例：
+pdbedit \-L \-w
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+sorce:500:508818B733CE64BEAAD3B435B51404EE:
+          D2A2418EFC466A8A0F6B1DBB5C3DB80C:
+          [UX         ]:LCT\-00000000:
+samba:45:0F2B255F7B67A7A9AAD3B435B51404EE:
+          BC281CE3F53B6A5146629CD4751D3490:
+          [UX         ]:LCT\-3BFA1E8D:
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-u|\-\-user username
+.RS 4
+此选项指定所请求操作（列出、添加、删除）要使用的用户名\&。
+在添加、删除和修改操作中为
+\fI必需\fR，
+在列出操作中为
+\fI可选\fR\&。
+.RE
+.PP
+\-f|\-\-fullname fullname
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定用户的全名\&。
+.sp
+示例：
+\-f "Simo Sorce"
+.RE
+.PP
+\-h|\-\-homedir homedir
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定用户的主目录网络路径\&。
+.sp
+示例：
+\-h "\e\e\e\eBERSERKER\e\esorce"
+.RE
+.PP
+\-D|\-\-drive drive
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定映射主目录所用的 Windows 盘符\&。
+.sp
+示例：
+\-D "H:"
+.RE
+.PP
+\-S|\-\-script script
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定用户的登录脚本路径\&。
+.sp
+示例：
+\-S "\e\e\e\eBERSERKER\e\enetlogon\e\esorce\&.bat"
+.RE
+.PP
+\-\-set\-nt\-hash
+.RS 4
+此选项可在修改用户账户时使用\&。
+它将使用作为十六进制字符串给出的 nt\-hash 值
+设置用户的密码\&。用于同步密码\&。
+.sp
+示例：
+\-\-set\-nt\-hash 8846F7EAEE8FB117AD06BDD830B7586C
+.RE
+.PP
+\-p|\-\-profile profile
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定用户的配置文件目录\&。
+.sp
+示例：
+\-p "\e\e\e\eBERSERKER\e\enetlogon"
+.RE
+.PP
+\-M|\*(Aq\-\-machine SID\*(Aq SID|rid
+.RS 4
+此选项可在添加或修改机器账户时使用\&。
+它用于指定机器的新主组 SID（安全标识符）或 rid\&。
+.sp
+示例：
+\-M S\-1\-5\-21\-2447931902\-1787058256\-3961074038\-1201
+.RE
+.PP
+\-U|\*(Aq\-\-user SID\*(Aq SID|rid
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定用户的新 SID（安全标识符）或 rid\&。
+.sp
+示例：
+\-U S\-1\-5\-21\-2447931902\-1787058256\-3961074038\-5004
+.sp
+示例：
+\*(Aq\-\-user SID\*(Aq S\-1\-5\-21\-2447931902\-1787058256\-3961074038\-5004
+.sp
+示例：
+\-U 5004
+.sp
+示例：
+\*(Aq\-\-user SID\*(Aq 5004
+.RE
+.PP
+\-c|\-\-account\-control account\-control
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定用户的账户控制属性\&。
+可能的标志如下\&。
+.sp
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+N: 无需密码
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+D: 账户已禁用
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+H: 需要主目录
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+T: 其他账户的临时副本
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+U: 常规用户账户
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+M: MNS 登录用户账户
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+W: 工作站信任账户
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+S: 服务器信任账户
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+L: 自动锁定
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+X: 密码不过期
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+I: 域信任账户
+.RE
+.sp
+.RE
+.sp
+示例：
+\-c "[X ]"
+.RE
+.PP
+\-K|\-\-kickoff\-time
+.RS 4
+此选项用于修改某个用户的 kickoff 时间\&。
+使用 "never" 作为参数可将 kickoff 时间设置为无限制\&。
+.sp
+示例：
+pdbedit \-K never user
+.RE
+.PP
+\-a|\-\-create
+.RS 4
+此选项用于向数据库添加用户\&。
+此命令需要以 \-u 开关指定用户名\&。
+添加新用户时，pdbedit 还会询问要使用的密码\&。
+.sp
+示例：
+pdbedit \-a \-u sorce
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+new password:
+retype new password
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB注意\fR
+.ps -1
+.br
+pdbedit 不会在设置了
+\m[blue]\fBunix password sync\fR\m[]
+时调用 unix 密码同步脚本\&。
+它只更新 Samba 用户数据库中的数据\&。
+.sp
+如果您希望添加用户并立即同步密码，请使用
+smbpasswd\*(Aqs
+\fB\-a\fR
+选项\&。
+.sp .5v
+.RE
+.RE
+.PP
+\-t|\-\-password\-from\-stdin
+.RS 4
+此选项使 pdbedit 从标准输入而不是 /dev/tty
+（如同 passwd(1) 程序那样）读取密码\&。
+密码必须提交两次，且每次均以换行符结尾\&。
+.RE
+.PP
+\-r|\-\-modify
+.RS 4
+此选项用于修改数据库中的现有用户\&。
+此命令需要以 \-u 开关指定用户名\&。
+可指定其他选项来修改指定用户的属性\&。
+保留此标志是为了向后兼容，
+但已不再需要指定它\&。
+.RE
+.PP
+\-m|\-\-machine
+.RS 4
+此选项只能与
+\fI\-a\fR
+选项一起使用\&。
+它使 pdbedit 添加机器信任账户而不是用户账户
+（\-u username 将提供机器名）\&。
+.sp
+示例：
+pdbedit \-a \-m \-u w2k\-wks
+.RE
+.PP
+\-x|\-\-delete
+.RS 4
+此选项使 pdbedit 从数据库中删除账户\&。
+它需要以 \-u 开关指定用户名\&。
+.sp
+示例：
+pdbedit \-x \-u bob
+.RE
+.PP
+\-i|\-\-import passdb\-backend
+.RS 4
+使用与 smb\&.conf 中指定的后端不同的 passdb 后端
+来检索用户\&。可用于将数据导入本地用户数据库\&。
+.sp
+此选项便于从一种 passdb 后端迁移到另一种\&。
+.sp
+示例：
+pdbedit \-i smbpasswd:/etc/smbpasswd\&.old
+.RE
+.PP
+\-e|\-\-export passdb\-backend
+.RS 4
+将所有当前可用的用户导出到指定的密码数据库后端\&。
+.sp
+此选项便于从一种 passdb 后端迁移到另一种，
+也便于备份\&。
+.sp
+示例：
+pdbedit \-e smbpasswd:/root/samba\-users\&.backup
+.RE
+.PP
+\-g|\-\-group
+.RS 4
+如果指定
+\fI\-g\fR，则
+\fI\-i in\-backend \-e out\-backend\fR
+应用于组映射而不是用户数据库\&。
+.sp
+此选项便于从一种 passdb 后端迁移到另一种，
+也便于备份\&。
+.RE
+.PP
+\-b|\-\-backend passdb\-backend
+.RS 4
+使用不同的默认 passdb 后端\&。
+.sp
+示例：
+pdbedit \-b xml:/root/pdb\-backup\&.xml \-l
+.RE
+.PP
+\-P|\-\-account\-policy account\-policy
+.RS 4
+显示账户策略\&。
+.sp
+有效策略包括：minimum password age、reset count minutes、
+disconnect time、user must logon to change password、
+password history、lockout duration、min password length、
+maximum password age 和 bad lockout attempt\&。
+.sp
+示例：
+pdbedit \-P "bad lockout attempt"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+account policy value for bad lockout attempt is 0
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-C|\-\-value account\-policy\-value
+.RS 4
+将账户策略设置为指定值\&。
+此选项只能与
+\fI\-P\fR
+选项一起使用\&。
+.sp
+示例：
+pdbedit \-P "bad lockout attempt" \-C 3
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+account policy value for bad lockout attempt was 0
+account policy value for bad lockout attempt is now 3
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-y|\-\-policies
+.RS 4
+如果指定
+\fI\-y\fR，则
+\fI\-i in\-backend \-e out\-backend\fR
+应用于账户策略而不是用户数据库\&。
+.sp
+此选项允许将账户策略从默认的 tdb\-store 迁移到
+passdb 后端，例如 LDAP 目录服务器\&。
+.sp
+示例：
+pdbedit \-y \-i tdbsam: \-e ldapsam:ldap://my\&.ldap\&.host
+.RE
+.PP
+\-\-force\-initialized\-passwords
+.RS 4
+此选项强制所有用户在下一次登录时更改其密码\&。
+.RE
+.PP
+\-N|\-\-account\-desc description
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定用户的描述字段\&。
+.sp
+示例：
+\-N "test description"
+.RE
+.PP
+\-Z|\-\-logon\-hours\-reset
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于重置用户允许的登录时间\&。
+之后用户可随时登录\&。
+.sp
+示例：
+\-Z
+.RE
+.PP
+\-z|\-\-bad\-password\-count\-reset
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于重置指定用户存储的坏登录计数\&。
+.sp
+示例：
+\-z
+.RE
+.PP
+\-\-policies\-reset
+.RS 4
+此选项用于将域中存储的通用密码策略重置为默认值\&。
+.sp
+示例：
+\-\-policies\-reset
+.RE
+.PP
+\-I|\-\-domain
+.RS 4
+此选项可在添加或修改用户账户时使用\&。
+它用于指定用户的域字段\&。
+.sp
+示例：
+\-I "MYDOMAIN"
+.RE
+.PP
+\-\-time\-format
+.RS 4
+此选项当前未使用\&。
+.RE
+.PP
+\-?|\-\-help
+.RS 4
+打印命令行选项的摘要\&。
+.RE
+.PP
+\-\-usage
+.RS 4
+显示简短用法消息\&。
+.RE
+.PP
+\-d|\-\-debuglevel=level
+.RS 4
+\fIlevel\fR
+是 0 到 10 的整数\&。
+如果未指定此参数，客户端应用程序的默认值为 1\&。
+.sp
+此值越高，记录到日志文件中有关服务器活动的
+详细信息就越多\&。在级别 0 时，
+只记录严重错误和严重警告\&。
+级别 1 是日常运行的合理级别 ——
+它生成少量关于所执行操作的信息\&。
+.sp
+高于 1 的级别将生成大量日志数据，
+应仅在调查问题时使用\&。
+高于 3 的级别仅供开发人员使用，
+会生成海量日志数据，其中大部分极其晦涩难懂\&。
+.sp
+注意，此处指定此参数将覆盖
+\m[blue]\fBlog level\fR\m[]
+参数，该参数位于
+/etc/samba/smb\&.conf
+文件中\&。
+.RE
+.PP
+\-\-debug\-stdout
+.RS 4
+这将把调试输出重定向到 STDOUT\&。
+默认情况下，所有客户端都记录到 STDERR\&。
+.RE
+.PP
+\-\-configfile=<configuration file>
+.RS 4
+指定的文件包含客户端所需的配置详情\&。
+此文件中的信息可以是通用的客户端和服务器信息，
+也可以仅提供客户端特定的信息，例如
+\m[blue]\fBclient smb encrypt\fR\m[]\&。更多信息请参见
+/etc/samba/smb\&.conf
+\&。默认配置文件名在编译时确定\&。
+.RE
+.PP
+\-\-option=<name>=<value>
+.RS 4
+从命令行将
+\fBsmb.conf\fR(5)
+选项 "<name>" 设置为值 "<value>"\&。
+这将覆盖编译时内置的默认值以及
+从配置文件读取的选项\&。
+如果名称或值包含空格，
+请将整个 \-\-option=name=value 用引号包裹\&。
+.RE
+.PP
+\-l|\-\-log\-basename=logdirectory
+.RS 4
+日志/调试文件的基本目录名\&。将追加扩展名
+\fB"\&.progname"\fR
+（例如 log\&.smbclient、log\&.smbd 等）\&。
+客户端永远不会删除日志文件\&。
+.RE
+.PP
+\-\-leak\-report
+.RS 4
+退出时启用 talloc 泄漏报告\&。
+.RE
+.PP
+\-\-leak\-report\-full
+.RS 4
+退出时启用完整的 talloc 泄漏报告\&。
+.RE
+.PP
+\-V|\-\-version
+.RS 4
+打印程序版本号\&。
+.RE
+.SH "说明"
+.PP
+此命令只能由 root 使用\&。
+.SH "版本"
+.PP
+本 man 页属于 Samba 套件
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4
+版本的一部分\&。
+.SH "相关命令"
+.PP
+\fBsmbpasswd\fR(5),
+\fBsamba\fR(7)
+.SH "作者"
+.PP
+Samba 软件及相关工具的原始作者是 Andrew Tridgell\&。
+Samba 现在由 Samba 团队作为开源项目开发，
+其开发方式类似于 Linux 内核的开发方式\&。
+.PP
+pdbedit man 页由 Simo Sorce 和 Jelmer Vernooij 编写\&。
