@@ -1,0 +1,1224 @@
+.ll 140
+.\" 	$NetBSD: ftp.1,v 1.20 2026/02/08 07:11:12 lukem Exp $
+.\" 	from	NetBSD: ftp.1,v 1.163 2026/02/07 03:11:20 lukem Exp
+.\"
+.\" Copyright (c) 1996-2026 The NetBSD Foundation, Inc.
+.\" All rights reserved.
+.\"
+.\" This code is derived from software contributed to The NetBSD Foundation
+.\" by Luke Mewburn.
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE NETBSD FOUNDATION, INC. AND CONTRIBUTORS
+.\" ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+.\" TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+.\" PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE FOUNDATION OR CONTRIBUTORS
+.\" BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+.\" CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+.\" SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+.\" INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+.\" CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+.\" ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+.\" POSSIBILITY OF SUCH DAMAGE.
+.\"
+.\"
+.\" Copyright (c) 1985, 1989, 1990, 1993
+.\"	The Regents of the University of California.  All rights reserved.
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\" 3. Neither the name of the University nor the names of its contributors
+.\"    may be used to endorse or promote products derived from this software
+.\"    without specific prior written permission.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.\"	@(#)ftp.1	8.3 (Berkeley) 10/9/94
+.\"
+.TH "TNFTP" "9" "February 7, 2026" "" "用户命令"
+.SH "名称"
+tnftp \- 因特网文件传输程序
+.SH "概要"
+\fBtnftp\fR
+[\fB\-46AadefginpRtVv\fR]
+[\fB\-b\fR \fIbufsize\fP]
+[\fB\-H\fR \fIheader\fP]
+[\fB\-N\fR \fInetrc\fP]
+[\fB\-o\fR \fIoutput\fP]
+[\fB\-P\fR \fIport\fP]
+[\fB\-q\fR \fIquittime\fP]
+[\fB\-r\fR \fIretry\fP]
+[\fB\-s\fR \fIsrcaddr\fP]
+[\fB\-T\fR \fIdir,max\fP[,\fIinc\fP]]
+[\fB\-x\fR \fIxfersize\fP]
+[[\fIuser\fP@]\fIhost\fP [\fIport\fP]]
+[[\fIuser\fP@]\fIhost\fP:\fIpath\fP[/]]
+[\fBfile:///\fP\fIpath\fP]
+[\fBftp://\fR[\fIuser\fP[:\fIpassword\fP]@]\fIhost\fP[:\fIport\fP]/\fIpath\fP[/][;type=\fItype\fP]]
+[\fBhttp://\fR[\fIuser\fP[:\fIpassword\fP]@]\fIhost\fP[:\fIport\fP]/\fIpath\fP]
+[\fBhttps://\fR[\fIuser\fP[:\fIpassword\fP]@]\fIhost\fP[:\fIport\fP]/\fIpath\fP]
+\fI...\fP
+\fBtnftp\fR [\fB\-u\fR \fIurl\fP \fIfile\fP ...]
+\fBtnftp\fR [\fB\-?\fR]
+.SH "描述"
+\fBtnftp\fR 是用户使用因特网标准文件传输协议
+（File Transfer Protocol）的界面。该程序允许用户在本地与远程
+网络站点之间传输文件。
+.PP
+最后五个参数中的文件将使用 FTP 或 HTTP 协议，或者通过直接复制，
+获取到当前目录中。这对脚本来说很理想。
+更多信息请参考下文“自动获取文件”一节。
+.PP
+选项既可在命令行上指定，也可在命令解释器中指定。
+.TP
+\fB\-4\fR
+强制 \fBtnftp\fR 只使用 IPv4 地址。
+.TP
+\fB\-6\fR
+强制 \fBtnftp\fR 只使用 IPv6 地址。
+.TP
+\fB\-A\fR
+强制使用主动模式 FTP。默认情况下，\fBtnftp\fR 会尝试使用被动
+模式 FTP；若服务器不支持被动模式，则回退到主动模式。此选项使
+\fBtnftp\fR 始终使用主动连接。它只对连接到那些不能正确实现被动
+模式的非常旧的服务器有用。
+.TP
+\fB\-a\fR
+使 \fBtnftp\fR 绕过正常登录过程，改用匿名登录。
+.TP
+\fB\-b\fR \fIbufsize\fP
+将解析 HTTP 响应行所用的缓冲区大小改为 \fIbufsize\fP 字节。
+默认的 \fIbufsize\fP 为 16384（16 KiB）。
+.TP
+\fB\-d\fR
+启用调试。
+.TP
+\fB\-e\fR
+禁用命令行编辑。用于 Emacs ange-ftp 模式很有用。
+.TP
+\fB\-f\fR
+强制经过 FTP 或 HTTP 代理的传输重新加载缓存。
+.TP
+\fB\-g\fR
+禁用文件名通配。
+.TP
+\fB\-H\fR \fIheader\fP
+将提供的 \fIheader\fP 字符串作为自定义 HTTP 头包含在 HTTP 请求
+中。\fB\-H\fR 选项可以重复使用以添加更多头。
+.TP
+\fB\-i\fR
+关闭多文件传输期间的交互式提示。
+.TP
+\fB\-N\fR \fInetrc\fP
+使用 \fInetrc\fP 而不是 \fB~/.netrc\fR。
+详见下文“.netrc 文件”一节。
+.TP
+\fB\-n\fR
+阻止 \fBtnftp\fR 在非自动获取传输的初始连接时尝试“自动登录”。
+若启用了自动登录，\fBtnftp\fR 会检查用户主目录中的
+\fB.netrc\fR 文件（见下文），寻找描述远程机器上帐户的条目。
+若不存在条目，\fBtnftp\fR 会提示输入远程机器的登录名
+（默认为本地机器上的用户身份），必要时还会提示输入密码以及
+登录所用的帐户。要为自动获取传输覆盖自动登录，请按需指定
+用户名（以及可选的密码）。
+.TP
+\fB\-o\fR \fIoutput\fP
+自动获取文件时，将内容保存到 \fIoutput\fP。\fIoutput\fP 按下文
+“文件命名约定”一节解析。若 \fIoutput\fP 不是“\fB\-\fR”且不以
+“\fB|\fR”开头，则只有指定的第一个文件会被获取到 \fIoutput\fP；
+所有其他文件都会被获取到其远程名称的基名。
+.TP
+\fB\-P\fR \fIport\fP
+将端口号设为 \fIport\fP。
+.TP
+\fB\-p\fR
+启用被动模式，以便在连接过滤防火墙后使用。此选项已废弃，因为
+\fBtnftp\fR 现在默认尝试使用被动模式，在服务器不支持被动连接时
+回退到主动模式。
+.TP
+\fB\-q\fR \fIquittime\fP
+如果连接停滞达 \fIquittime\fP 秒则退出。
+.TP
+\fB\-R\fR
+重新开始所有未经代理的自动获取。
+.TP
+\fB\-r\fR \fIretry\fP
+如果连接尝试失败则重试，暂停 \fIretry\fP 秒。
+.TP
+\fB\-s\fR \fIsrcaddr\fP
+使用 \fIsrcaddr\fP 作为所有连接的本地 IP 地址。
+.TP
+\fB\-t\fR
+启用包跟踪。
+.TP
+\fB\-T\fR \fIdirection\fP,\fImaximum\fP[,\fIincrement\fP]
+将 \fIdirection\fP 方向的最大传输速率设为 \fImaximum\fP 字节/秒，
+若指定则还将增量设为 \fIincrement\fP 字节/秒。
+详见 \fBrate\fR。
+.TP
+\fB\-u\fR \fIurl\fP \fIfile\fP ...
+将命令行上的文件上传到 \fIurl\fP，其中 \fIurl\fP 是自动获取所
+支持的 \fBftp://\fR URL 类型之一（单文件上传时可带可选的目标文件
+名），\fIfile\fP 是一个或多个要上传的本地文件。
+.TP
+\fB\-V\fR
+禁用 \fBverbose\fR 和 \fBprogress\fR，覆盖输出到终端时默认启用
+它们的设置。
+.TP
+\fB\-v\fR
+启用 \fBverbose\fR 和 \fBprogress\fR。若输出到终端（对
+\fBprogress\fR 而言还需要 \fBtnftp\fR 是前台进程），这是默认值。
+强制 \fBtnftp\fR 显示远程服务器的所有响应，并报告数据传输
+统计信息。
+.TP
+\fB\-x\fR \fIxfersize\fP
+将套接字发送和接收缓冲区的大小设为 \fIxfersize\fP 字节。
+详见 \fBxferbuf\fR。
+.TP
+\fB\-?\fR
+将帮助显示到标准输出并退出。
+.PP
+与 \fBtnftp\fR 通信的客户端主机可在命令行上指定。若这样做，
+\fBtnftp\fR 将立即尝试与该主机上的 FTP 服务器建立连接；否则
+\fBtnftp\fR 将进入其命令解释器并等待用户指令。当 \fBtnftp\fR
+等待用户指令时，会向用户提供“ftp>”提示符。
+\fBtnftp\fR 识别以下命令：
+.TP
+\fB!\fR [\fIcommand\fR [\fIargs\fR]]
+在本地机器上调用交互式 shell。若带参数，第一个参数被视为要直接
+执行的命令，其余参数作为其参数。
+.TP
+\fB$\fR \fImacro-name\fR [\fIargs\fR]
+执行用 \fBmacdef\fR 命令定义的宏 \fImacro-name\fR。
+传递给宏的参数不做通配展开。
+.TP
+\fBaccount\fR [\fIpasswd\fR]
+提供远程系统在登录成功后访问资源所需的附加密码。
+若未带参数，将以不回显的输入模式提示用户输入帐户密码。
+.TP
+\fBappend\fR \fIlocal-file\fR [\fIremote-file\fR]
+将本地文件追加到远程机器上的文件。若未指定 \fIremote-file\fR，
+本地文件名在经过任何 \fBntrans\fR 或 \fBnmap\fR 设置修改后用于
+命名远程文件。文件传输使用 \fBtype\fR、\fBform\fR、\fBmode\fR 和
+\fBstruct\fR 的当前设置。
+.TP
+\fBascii\fR
+\fBtype ascii\fR 的同义词。
+.TP
+\fBbell\fR
+安排在每条文件传输命令完成之后响铃。
+.TP
+\fBbinary\fR
+\fBtype binary\fR 的同义词。
+.TP
+\fBbye\fR
+结束与远程服务器的 FTP 会话并退出 \fBtnftp\fR。
+文件结束也会终止会话并退出。
+.TP
+\fBcase\fR
+在 \fBget\fR、\fBmget\fR 和 \fBmput\fR 命令期间切换远程计算机
+文件名的字母大小写映射。当 \fBcase\fR 开启（默认关闭）时，远程
+计算机文件名中所有字母均为大写的，在本地目录中会以小写字母写出。
+.TP
+\fBcd\fR \fIremote-directory\fR
+将远程机器上的工作目录切换到 \fIremote-directory\fR。
+.TP
+\fBcdup\fR
+将远程机器工作目录切换到当前远程工作目录的父目录。
+.TP
+\fBchmod\fR \fImode\fR \fIremote-file\fR
+将远程系统上文件 \fIremote-file\fR 的权限模式改为 \fImode\fR。
+.TP
+\fBclose\fR
+结束与远程服务器的 FTP 会话，返回命令解释器。
+任何已定义的宏都会被清除。
+.TP
+\fBconnect\fR \fIhost\fR [\fIport\fR]
+\fBopen\fR 的同义词。
+.TP
+\fBcr\fR
+在 \fBtype ascii\fR 文件获取期间切换回车符剥离。
+在 \fBtype ascii\fR 文件传输期间，记录以回车/换行序列分隔。
+当 \fBcr\fR 开启（默认）时，从该序列中剥离回车，以符合 Unix
+的单换行记录分隔符。非 Unix 远程系统上的记录可能包含单个换行；
+进行 \fBtype ascii\fR 传输时，只有关闭 \fBcr\fR 才能将这些换行
+与记录分隔符区分开。
+.TP
+\fBdebug\fR [\fIdebug-value\fR]
+切换调试模式。若指定可选的 \fIdebug-value\fR，则用它设置调试
+级别。调试开启时，\fBtnftp\fR 打印发往远程机器的每条命令，
+并在前面加上字符串“-->”。
+.TP
+\fBdelete\fR \fIremote-file\fR
+删除远程机器上的文件 \fIremote-file\fR。
+.TP
+\fBdir\fR [\fIremote-path\fR [\fIlocal-file\fR]]
+打印远程机器上目录内容的列表。列表包括服务器选择包含的任何
+系统相关信息；例如，大多数 Unix 系统会产生命令“ls -l”的输出。
+若未指定 \fIremote-path\fR，则使用当前工作目录。
+若开启了交互式提示，\fBtnftp\fR 会提示用户确认最后一个参数确实是
+接收 \fBdir\fR 输出的目标本地文件。若未指定本地文件，或
+\fIlocal-file\fR 为“-”，则输出发送到终端。
+.TP
+\fBdisconnect\fR
+\fBclose\fR 的同义词。
+.TP
+\fBedit\fR
+切换命令行编辑，以及上下文相关的命令和文件补全。
+若输入来自终端则自动启用，否则禁用。
+.TP
+\fBepsv\fR, \fBepsv4\fR, \fBepsv6\fR
+分别切换在所有 IP、IPv4 和 IPv6 连接上对扩展 EPSV 和 EPRT 命令的
+使用。先尝试 EPSV/EPRT，再尝试 PASV/PORT。默认启用。
+若扩展命令失败，则此选项将在当前连接期间临时禁用，或者直到再次
+执行 \fBepsv\fR、\fBepsv4\fR 或 \fBepsv6\fR。
+.TP
+\fBexit\fR
+\fBbye\fR 的同义词。
+.TP
+\fBfeatures\fR
+显示远程服务器支持哪些特性（使用 FEAT 命令）。
+.TP
+\fBfget\fR \fIlocalfile\fR
+获取列在 \fIlocalfile\fR 中的文件，该文件中每行一个文件名。
+.TP
+\fBform\fR \fIformat\fR
+将文件传输格式控制设为 \fIformat\fR。
+默认（也是唯一支持的）\fIformat\fR 是“non-print”。
+.TP
+\fBftp\fR \fIhost\fR [\fIport\fR]
+\fBopen\fR 的同义词。
+.TP
+\fBgate\fR [\fIhost\fR [\fIport\fR]]
+切换 gate-ftp 模式，过去用于通过 TIS FWTK 和 Gauntlet FTP 代理
+进行连接。若尚未设置 gate-ftp 服务器（无论是由用户显式设置，
+还是来自 \fBFTPSERVER\fR 环境变量），则不允许使用该模式。
+若给定 \fIhost\fR，则启用 gate-ftp 模式并把 gate-ftp 服务器设为
+\fIhost\fR。若还给定 \fIport\fR，则将该端口用于连接 gate-ftp
+服务器。
+.TP
+\fBget\fR \fIremote-file\fR [\fIlocal-file\fR]
+获取 \fIremote-file\fR 并存储到本地机器。若未指定本地文件名，
+则使用该文件在远程机器上的名称，不过会受到当前 \fBcase\fR、
+\fBntrans\fR 和 \fBnmap\fR 设置的影响。传输文件时使用
+\fBtype\fR、\fBform\fR、\fBmode\fR 和 \fBstruct\fR 的当前设置。
+.TP
+\fBglob\fR
+切换 \fBmdelete\fR、\fBmget\fR、\fBmput\fR 和 \fBmreget\fR
+的文件名展开。若用 \fBglob\fR 关闭通配，则文件名参数按字面采用
+而不展开。\fBmput\fR 的通配方式与 \fBcsh\fR(1) 相同。对
+\fBmdelete\fR、\fBmget\fR 和 \fBmreget\fR，每个远程文件名在
+远程机器上分别展开，且各列表不合并。目录名的展开可能与普通文件
+名的展开不同：确切结果取决于外部操作系统和 FTP 服务器，可通过
+执行“mls remote-files -”预览。注意：\fBmget\fR、\fBmput\fR
+和 \fBmreget\fR 并不打算用于传输文件的整个目录子树。
+这可以通过传输子树的 \fBtar\fR(1) 归档（在 \fBtype binary\fR
+模式下）来完成。
+.TP
+\fBhash\fR [\fIsize\fR]
+切换对每个已传输数据块打印散列符号（“#”）。数据块大小默认
+为 1024 字节。可通过以字节为单位指定 \fIsize\fR 来更改。
+启用 \fBhash\fR 会禁用 \fBprogress\fR。
+.TP
+\fBhelp\fR [\fIcommand\fR]
+打印关于 \fIcommand\fR 含义的说明信息。若未给定参数，
+\fBtnftp\fR 打印已知命令的列表。
+.TP
+\fBidle\fR [\fIseconds\fR]
+将远程服务器上的不活动计时器设为 \fIseconds\fR 秒。
+若省略 \fIseconds\fR，则打印当前的不活动计时器。
+.TP
+\fBimage\fR
+\fBtype binary\fR 的同义词。
+.TP
+\fBlcd\fR [\fIdirectory\fR]
+更改本地机器上的工作目录。若未指定 \fIdirectory\fR，则使用用户
+的主目录。
+.TP
+\fBless\fR \fIfile\fR
+\fBpage\fR 的同义词。
+.TP
+\fBlpage\fR \fIlocal-file\fR
+用 \fBset pager\fR 选项指定的程序显示 \fIlocal-file\fR。
+.TP
+\fBlpwd\fR
+打印本地机器上的工作目录。
+.TP
+\fBls\fR [\fIremote-path\fR [\fIlocal-file\fR]]
+\fBdir\fR 的同义词。
+.TP
+\fBmacdef\fR \fImacro-name\fR
+定义宏。后续各行被存储为宏 \fImacro-name\fR；空行（文件中的连续
+换行符，或终端上的连续回车符）终止宏输入模式。最多可有 16 个宏，
+所有已定义宏的总字符数上限为 4096。宏名最长 8 个字符。
+宏只适用于定义它的当前会话（若在会话之外定义，则适用于下一次
+\fBopen\fR 命令调用的会话），并一直保留到执行 \fBclose\fR 命令。
+要调用宏，使用 \fB$\fR 命令（见上文）。
+.PP
+宏处理器把“$”和“\e”视为特殊字符。
+“$”后跟一个（或多个）数字时，会替换为宏调用命令行上对应的参数。
+“$”后跟“i”表示宏处理器要循环执行该宏。第一遍时，“$i”替换为
+宏调用命令行上的第一个参数，第二遍替换为第二个参数，依此类推。
+“\e”后跟任意字符时，替换为该字符。使用“\e”可防止“$”被
+特殊处理。
+.TP
+\fBmdelete\fR [\fIremote-files\fR]
+删除远程机器上的 \fIremote-files\fR。
+.TP
+\fBmdir\fR \fIremote-files\fR \fIlocal-file\fR
+类似 \fBdir\fR，但可以指定多个远程文件。若开启了交互式提示，
+\fBtnftp\fR 会提示用户确认最后一个参数确实是接收 \fBmdir\fR 输出
+的目标本地文件。
+.TP
+\fBmget\fR \fIremote-files\fR
+在远程机器上展开 \fIremote-files\fR，并对产生的每个文件名执行
+\fBget\fR。关于文件名展开的细节见 \fBglob\fR。产生的文件名随后
+按 \fBcase\fR、\fBntrans\fR 和 \fBnmap\fR 设置处理。
+文件被传输到本地工作目录，可用 \fBlcd\fR \fIdirectory\fR 更改；
+可用 \fB! mkdir\fR \fIdirectory\fR 创建新的本地目录。
+.TP
+\fBmkdir\fR \fIdirectory-name\fR
+在远程机器上创建目录。
+.TP
+\fBmls\fR \fIremote-files\fR \fIlocal-file\fR
+类似 \fBls\fR，但可以指定多个远程文件，且必须指定
+\fIlocal-file\fR。若开启了交互式提示，\fBtnftp\fR 会提示用户确认
+最后一个参数确实是接收 \fBmls\fR 输出的目标本地文件。
+.TP
+\fBmlsd\fR [\fIremote-path\fR]
+以机器可解析的形式（使用 MLSD）显示 \fIremote-path\fR 的内容
+（若未给定，默认为当前目录）。显示格式可用
+\fBremopts mlst\fR ... 更改。
+.TP
+\fBmlst\fR [\fIremote-path\fR]
+以机器可解析的形式（使用 MLST）显示关于 \fIremote-path\fR 的
+详细信息（若未给定，默认为当前目录）。显示格式可用
+\fBremopts mlst\fR ... 更改。
+.TP
+\fBmode\fR \fImode-name\fR
+将文件传输传输模式设为 \fImode-name\fR。
+默认（也是唯一支持的）\fImode-name\fR 是“stream”。
+.TP
+\fBmodtime\fR \fIremote-file\fR
+以 RFC 2822 格式显示远程机器上文件的最后修改时间。
+.TP
+\fBmore\fR \fIfile\fR
+\fBpage\fR 的同义词。
+.TP
+\fBmput\fR \fIlocal-files\fR
+展开作为参数给出的本地文件列表中的通配符，并对结果列表中的每个
+文件执行 \fBput\fR。关于文件名展开的细节见 \fBglob\fR。
+产生的文件名随后按 \fBntrans\fR 和 \fBnmap\fR 设置处理。
+.TP
+\fBmreget\fR \fIremote-files\fR
+同 \fBmget\fR，但执行的是 \fBreget\fR 而非 \fBget\fR。
+.TP
+\fBmsend\fR \fIlocal-files\fR
+\fBmput\fR 的同义词。
+.TP
+\fBnewer\fR \fIremote-file\fR [\fIlocal-file\fR]
+仅当远程文件的修改时间比当前系统上的文件更新时才获取该文件。
+若当前系统上不存在该文件，则认为远程文件更“新”。
+除此之外，此命令与 \fBget\fR 完全相同。
+.TP
+\fBnlist\fR [\fIremote-path\fR [\fIlocal-file\fR]]
+\fBls\fR 的同义词。
+.TP
+\fBnmap\fR [\fIinpattern\fR \fIoutpattern\fR]
+设置或取消文件名映射机制。若未指定参数，则取消文件名映射机制。
+若指定了参数，在执行 \fBmput\fR 命令和未指定远程目标文件名的
+\fBput\fR 命令时，远程文件名会被映射。若指定了参数，在执行
+\fBmget\fR 命令和未指定本地目标文件名的 \fBget\fR 命令时，
+本地文件名会被映射。连接到文件命名约定或习惯不同的非 Unix 远程
+计算机时，此命令很有用。映射遵循 \fIinpattern\fR 和
+\fIoutpattern\fR 设定的模式。
+.PP
+\fIinpattern\fR 是传入文件名的模板（这些文件名可能已经根据
+\fBntrans\fR 和 \fBcase\fR 设置处理过）。变量模板化通过在
+\fIinpattern\fR 中包含“$1”、“$2”、...、“$9”序列来实现。
+使用“\e”可防止“$”字符被特殊处理。所有其他字符按字面处理，
+用于确定 \fBnmap\fR \fIinpattern\fR 变量的值。例如，给定
+\fIinpattern\fR“$1.$2”和远程文件名“mydata.data”，“$1”的值为
+“mydata”，“$2”的值为“data”。
+.PP
+\fIoutpattern\fR 决定映射后的结果文件名。序列“$1”、“$2”、...、
+“$9”会被替换为 \fIinpattern\fR 模板产生的任何值。序列“$0”
+会被替换为原始文件名。此外，序列“[\fIseq1\fP,\fIseq2\fP]”
+若 \fIseq1\fR 不是空串则替换为 \fIseq1\fR，否则替换为
+\fIseq2\fR。例如，命令
+.PP
+.nf
+nmap $1.$2.$3 [$1,$2].[$2,file]
+.fi
+.PP
+对输入文件名“myfile.data”和“myfile.data.old”会得到输出文件名
+“myfile.data”，对输入文件名“myfile”会得到“myfile.file”，
+对输入文件名“.myfile”会得到“myfile.myfile”。
+\fIoutpattern\fR 中可以包含空格，例如：
+.PP
+.nf
+nmap $1 sed "s/  *$//" > $1
+.fi
+.PP
+使用“\e”字符可防止“$”、“[”、“]”和“,”字符被特殊处理。
+.TP
+\fBntrans\fR [\fIinchars\fR [\fIoutchars\fR]]
+设置或取消文件名字符转换机制。若未指定参数，则取消文件名字符
+转换机制。若指定了参数，在执行 \fBmput\fR 命令和未指定远程
+目标文件名的 \fBput\fR 命令时，远程文件名字符会被转换。若指定了
+参数，在执行 \fBmget\fR 命令和未指定本地目标文件名的 \fBget\fR
+命令时，本地文件名字符会被转换。连接到命名约定或习惯不同的
+非 Unix 远程计算机时，此命令很有用。文件名字符若与
+\fIinchars\fR 中的字符匹配，则被替换为 \fIoutchars\fR 中对应
+位置的字符。若该字符在 \fIinchars\fR 中的位置在 \fIoutchars\fR
+长度之外，则从文件名中删除该字符。
+.TP
+\fBopen\fR \fIhost\fR [\fIport\fR]
+与指定的 \fIhost\fR FTP 服务器建立连接。可以提供可选的端口号，
+此时 \fBtnftp\fR 会尝试联系该端口上的 FTP 服务器。若
+\fBset auto-login\fR 选项开启（默认），\fBtnftp\fR 还会尝试自动
+将用户登录到 FTP 服务器（见下文）。
+.TP
+\fBpage\fR \fIfile\fR
+获取 \fIfile\fR，并用 \fBset pager\fR 选项指定的程序显示。
+.TP
+\fBpassive\fR [\fBauto\fR]
+切换被动模式（若未给定参数）。若给定 \fBauto\fR，则表现得如同
+\fBFTPMODE\fR 设为“auto”。若被动模式开启（默认），
+\fBtnftp\fR 会为所有数据连接发送 PASV 命令而不是 PORT 命令。
+PASV 命令请求远程服务器为数据连接打开一个端口并返回该端口的
+地址。远程服务器监听该端口，客户端连接之。使用更传统的 PORT 命令
+时，客户端监听一个端口并把该地址发给远程服务器，由服务器回连。
+当通过控制流量方向的网关路由器或主机使用 \fBtnftp\fR 时，被动
+模式很有用。（注意，尽管 RFC 1123 要求 FTP 服务器支持 PASV
+命令，但有些并不支持。）
+.TP
+\fBpdir\fR [\fIremote-path\fR]
+执行 \fBdir\fR [\fIremote-path\fR]，并用 \fBset pager\fR 选项
+指定的程序显示结果。
+.TP
+\fBpls\fR [\fIremote-path\fR]
+执行 \fBls\fR [\fIremote-path\fR]，并用 \fBset pager\fR 选项
+指定的程序显示结果。
+.TP
+\fBpmlsd\fR [\fIremote-path\fR]
+执行 \fBmlsd\fR [\fIremote-path\fR]，并用 \fBset pager\fR 选项
+指定的程序显示结果。
+.TP
+\fBpreserve\fR
+切换是否保留已获取文件的修改时间。
+.TP
+\fBprogress\fR
+切换是否显示传输进度条。对于 \fIlocal-file\fR 为“-”的传输，或以
+“|”开头的命令，进度条会被禁用。更多信息请参考“文件命名约定”
+一节。启用 \fBprogress\fR 会禁用 \fBhash\fR。
+.TP
+\fBprompt\fR
+切换交互式提示。在多文件传输期间会出现交互式提示，允许用户有
+选择地获取或存储文件。若提示关闭（默认开启），任何 \fBmget\fR 或
+\fBmput\fR 都会传输所有文件，任何 \fBmdelete\fR 都会删除所有文件。
+.PP
+提示开启时，在提示处可以使用以下命令：
+.TP
+\fBa\fR
+对当前文件回答“yes”，并对当前命令剩余的所有文件自动回答“yes”。
+.TP
+\fBn\fR
+回答“no”，不传输该文件。
+.TP
+\fBp\fR
+对当前文件回答“yes”，并关闭提示模式（如同已给出 \fBprompt off\fR）。
+.TP
+\fBq\fR
+终止当前操作。
+.TP
+\fBy\fR
+回答“yes”，并传输该文件。
+.TP
+\fB?\fR
+显示帮助消息。
+.PP
+任何其他响应都会对当前文件回答“yes”。
+.TP
+\fBproxy\fR \fIftp-command\fR
+在辅助控制连接上执行 FTP 命令。此命令允许同时连接两个远程 FTP
+服务器，在两个服务器之间传输文件。第一条 \fBproxy\fR 命令应是
+\fBopen\fR，以建立辅助控制连接。输入命令“proxy ?”可查看可在
+辅助连接上执行的其他 FTP 命令。以下命令在冠以 \fBproxy\fR 时
+行为不同：\fBopen\fR 在自动登录过程中不定义新宏；\fBclose\fR
+不擦除已有宏定义；\fBget\fR 和 \fBmget\fR 从主控制连接上的主机
+向辅助控制连接上的主机传输文件；\fBput\fR、\fBmput\fR 和
+\fBappend\fR 从辅助控制连接上的主机向主控制连接上的主机传输文件。
+第三方文件传输依赖于辅助控制连接上的服务器对 FTP 协议 PASV 命令
+的支持。
+.TP
+\fBput\fR \fIlocal-file\fR [\fIremote-file\fR]
+将本地文件存储到远程机器。若未指定 \fIremote-file\fR，则在按
+任何 \fBntrans\fR 或 \fBnmap\fR 设置处理后，使用本地文件名命名
+远程文件。文件传输使用 \fBtype\fR、\fBform\fR、\fBmode\fR 和
+\fBstruct\fR 的当前设置。
+.TP
+\fBpwd\fR
+打印远程机器上当前工作目录的名称。
+.TP
+\fBquit\fR
+\fBbye\fR 的同义词。
+.TP
+\fBquote\fR [\fIarg\fR ...]
+指定的参数会被原样发送给远程 FTP 服务器。
+.TP
+\fBrate\fR \fIdirection\fR [\fImaximum\fR [\fIincrement\fR]]
+将最大传输速率限制为 \fImaximum\fR 字节/秒。
+若 \fImaximum\fR 为 0，则禁用限速。
+.PP
+\fIdirection\fR 可取之一：
+.TP
+\fBall\fR
+两个方向。
+.TP
+\fBget\fR
+传入传输。
+.TP
+\fBput\fR
+传出传输。
+.PP
+每次收到给定信号时，\fImaximum\fR 可以按 \fIincrement\fR 字节
+（默认 1024）动态修改：
+.TP
+\fBSIGUSR1\fR
+将 \fImaximum\fR 增加 \fIincrement\fR 字节。
+.TP
+\fBSIGUSR2\fR
+将 \fImaximum\fR 减少 \fIincrement\fR 字节。结果必须为正数。
+.PP
+若未提供 \fImaximum\fR，则显示当前的限速率。
+.PP
+注意：\fBrate\fR 尚未针对 \fBtype ascii\fR 传输实现。
+.TP
+\fBrcvbuf\fR \fIsize\fR
+将套接字接收缓冲区大小设为 \fIsize\fR。
+.TP
+\fBrecv\fR \fIremote-file\fR [\fIlocal-file\fR]
+\fBget\fR 的同义词。
+.TP
+\fBreget\fR \fIremote-file\fR [\fIlocal-file\fR]
+\fBreget\fR 行为类似 \fBget\fR，不同之处在于：若 \fIlocal-file\fR
+存在且小于 \fIremote-file\fR，则假定 \fIlocal-file\fR 是
+\fIremote-file\fR 的部分传输副本，并从表面上的故障点继续传输。
+在容易掉线的网络上传输非常大的文件时，此命令很有用。
+.TP
+\fBremopts\fR \fIcommand\fR [\fIcommand-options\fR]
+将远程 FTP 服务器上 \fIcommand\fR 的选项设为 \fIcommand-options\fR
+（缺少该选项时按命令逐条处理）。已知支持选项的远程 FTP 命令包括
+MLST（用于 MLSD 和 MLST）。
+.TP
+\fBrename\fR [\fIfrom\fR [\fIto\fR]]
+将远程机器上的文件 \fIfrom\fR 重命名为 \fIto\fR。
+.TP
+\fBreset\fR
+清除应答队列。此命令重新同步与远程 FTP 服务器的命令/应答时序。
+在远程服务器违反 FTP 协议之后，可能需要重新同步。
+.TP
+\fBrestart\fR \fImarker\fR
+在指定的 \fImarker\fR 处重新开始紧随其后的 \fBget\fR 或
+\fBput\fR。在 Unix 系统上，标记通常是文件中的字节偏移。
+.TP
+\fBrhelp\fR [\fIcommand-name\fR]
+向远程 FTP 服务器请求帮助。若指定了 \fIcommand-name\fR，也会
+一并提供给服务器。
+.TP
+\fBrmdir\fR \fIdirectory-name\fR
+删除远程机器上的目录。
+.TP
+\fBrstatus\fR [\fIremote-file\fR]
+不带参数时显示远程机器的状态。若指定了 \fIremote-file\fR，
+则显示远程机器上 \fIremote-file\fR 的状态。
+.TP
+\fBrunique\fR
+切换是否以唯一文件名在本地系统上存储文件。若 \fBget\fR 或
+\fBmget\fR 命令的目标本地文件名已存在，则在名称后追加“.1”。
+若结果名称又与另一个已有文件匹配，则在原始名称后追加“.2”。
+若此过程一直持续到“.99”，则打印错误消息且不进行传输。
+生成的唯一文件名会被报告。注意，\fBrunique\fR 不影响由 shell 命令
+生成的本地文件（见下文）。默认值为关闭。
+.TP
+\fBsend\fR \fIlocal-file\fR [\fIremote-file\fR]
+\fBput\fR 的同义词。
+.TP
+\fBsendport\fR
+切换是否使用 PORT 命令。默认情况下，\fBtnftp\fR 在为每次数据
+传输建立连接时会尝试使用 PORT 命令。使用 PORT 命令可以在进行
+多次文件传输时防止延迟。若 PORT 命令失败，\fBtnftp\fR 会使用
+默认数据端口。当禁用 PORT 命令时，不会为每次数据传输尝试使用
+PORT 命令。这对某些 FTP 实现有用，它们会忽略 PORT 命令，却错误地
+表示已接受。
+.TP
+\fBset\fR [\fIoption\fR \fIvalue\fR]
+将 \fIoption\fR 设为 \fIvalue\fR。若未给出 \fIoption\fR 和
+\fIvalue\fR，则显示所有选项及其值。支持的 \fIoption\fR 值有：
+.TP
+\fBanonpass\fR
+默认为 \fB$FTPANONPASS\fR。
+.TP
+\fBftp_proxy\fR
+默认为 \fB$ftp_proxy\fR。
+.TP
+\fBhttp_proxy\fR
+默认为 \fB$http_proxy\fR。
+.TP
+\fBhttps_proxy\fR
+默认为 \fB$https_proxy\fR。
+.TP
+\fBno_proxy\fR
+默认为 \fB$no_proxy\fR。
+.TP
+\fBpager\fR
+默认为 \fB$PAGER\fR。
+.TP
+\fBprompt\fR
+默认为 \fB$FTPPROMPT\fR。
+.TP
+\fBrprompt\fR
+默认为 \fB$FTPRPROMPT\fR。
+.TP
+\fBsslnoverify\fR
+默认为 \fB$FTPSSLNOVERIFY\fR。
+.TP
+\fBsite\fR [\fIarg\fR ...]
+指定的参数会作为 SITE 命令原样发送给远程 FTP 服务器。
+.TP
+\fBsize\fR \fIremote-file\fR
+返回远程机器上 \fIremote-file\fR 的大小。
+.TP
+\fBsndbuf\fR \fIsize\fR
+将套接字发送缓冲区大小设为 \fIsize\fR。
+.TP
+\fBstatus\fR
+显示 \fBtnftp\fR 的当前状态。
+.TP
+\fBstruct\fR \fIstruct-name\fR
+将文件传输数据结构设为 \fIstruct-name\fR。
+默认（也是唯一支持的）\fIstruct-name\fR 是“file”。
+.TP
+\fBsunique\fR
+切换是否以唯一文件名在远程机器上存储文件。要成功完成传输，远程
+FTP 服务器必须支持 FTP 协议 STOU 命令。远程服务器会报告唯一名称。
+默认值为关闭。
+.TP
+\fBsystem\fR
+显示远程机器上运行的操作系统类型。
+.TP
+\fBtenex\fR
+\fBtype tenex\fR 的同义词。
+.TP
+\fBthrottle\fR
+\fBrate\fR 的同义词。
+.TP
+\fBtrace\fR
+切换包跟踪。
+.TP
+\fBtype\fR [\fItype-name\fR]
+将文件传输数据类型设为 \fItype-name\fR。若未指定类型，则打印
+当前类型。支持的 \fItype-name\fR 值有：
+.TP
+\fBascii\fR
+网络 ASCII。这是默认类型。
+.TP
+\fBbinary\fR
+8 位字节二进制传输，不做任何转换。
+.TP
+\fBebcdic\fR
+EBCDIC 传输。在 \fBtnftp\fR 中未实现。
+.TP
+\fBimage\fR
+\fBtype binary\fR 的同义词。
+.TP
+\fBtenex\fR
+将与 TENEX 机器进行二进制传输所需的文件传输类型设为本地字节大小 8。
+.TP
+\fBumask\fR [\fInewmask\fR]
+将远程服务器上的默认 umask 设为 \fInewmask\fR。
+若省略 \fInewmask\fR，则打印当前 umask。
+.TP
+\fBunset\fR \fIoption\fR
+取消 \fIoption\fR。更多信息请参考 \fBset\fR。
+.TP
+\fBusage\fR \fIcommand\fR
+打印 \fIcommand\fR 的用法消息。
+.TP
+\fBuser\fR \fIuser-name\fR [\fIpassword\fR [\fIaccount\fR]]
+向远程 FTP 服务器表明身份。若未指定 \fIpassword\fR 且服务器要求
+密码，\fBtnftp\fR 会提示用户输入（先禁用本地回显）。若未指定
+\fIaccount\fR 字段且 FTP 服务器要求它，用户会被提示输入。
+若指定了 \fIaccount\fR 字段，且远程服务器在登录序列中未要求它，
+则在登录序列完成后会向远程服务器转发一条 account 命令。除非调用
+\fBtnftp\fR 时禁用了“auto-login”，否则此过程在初始连接 FTP
+服务器时自动完成。
+.TP
+\fBverbose\fR
+切换详细模式。在详细模式下，FTP 服务器的所有响应都会显示给用户。
+此外，若详细模式开启，文件传输完成后会报告有关传输效率的统计。
+默认情况下，详细模式开启。
+.TP
+\fBxferbuf\fR \fIsize\fR
+将套接字发送和接收缓冲区大小设为 \fIsize\fR。若 \fIsize\fR 为 0，
+则使用操作系统的默认值。
+.TP
+\fB?\fR [\fIcommand\fR]
+\fBhelp\fR 的同义词。
+.PP
+含有内嵌空格的命令参数可以用引号（“\(dq”）括起来。
+.PP
+切换设置类命令可以接受显式的 \fBon\fR 或 \fBoff\fR 参数，以强制
+相应设置。
+.PP
+接受字节计数作为参数的命令（例如 \fBhash\fR、\fBrate\fR 和
+\fBxferbuf\fR）支持参数的可选后缀，用于改变参数的解释方式。
+支持的后缀有：
+.TP
+\fBb\fR
+不做修改。（可选）
+.TP
+\fBk\fR
+千；将参数乘以 1024。
+.TP
+\fBm\fR
+兆；将参数乘以 1048576。
+.TP
+\fBg\fR
+吉；将参数乘以 1073741824。
+.PP
+若 \fBtnftp\fR 在传输进行期间收到 SIGINFO（见 \fBstty\fR(1) 的
+status 参数）或 SIGQUIT 信号，当前传输速率统计会写入标准错误输出，
+格式与标准完成消息相同。
+.SH "自动获取文件"
+除标准命令外，此版本的 \fBtnftp\fR 还支持自动获取功能。
+要启用自动获取，只需在命令行上传入主机名/文件列表。
+.PP
+以下格式是自动获取元素的有效语法：
+.TP
+[\fIuser\fP@]\fIhost\fP:\fIpath\fP[/]
+“经典”FTP 格式。
+.PP
+若 \fIpath\fR 含通配字符且通配已启用（见 \fBglob\fR），则执行
+等效于 \fBmget\fR \fIpath\fR 的操作。
+.PP
+若 \fIpath\fR 的目录组成部分不含通配字符，则在本地以 \fIpath\fR
+的基名（见 \fBbasename\fR(1)）为名存储在当前目录中。否则，使用
+完整的远程名称作为本地名称，相对于本地根目录。
+.TP
+\fBftp://\fR[\fIuser\fP[:\fIpassword\fP]@]\fIhost\fP[:\fIport\fP]/\fIpath\fP[/][;type=\fItype\fP]
+一个 FTP URL。若未定义 \fBset ftp_proxy\fR，则使用 FTP 协议获取；
+否则通过 \fBset ftp_proxy\fR 中定义的代理使用 HTTP 传输该 URL。
+若未定义 \fBset ftp_proxy\fR 且给出了 \fIuser\fR，则以 \fIuser\fR
+登录。此时若提供了 \fIpassword\fR 则使用之，否则提示用户输入。
+.PP
+若提供了后缀“;type=A”或“;type=I”，则传输类型分别按
+\fBtype ascii\fR 或 \fBtype binary\fR 进行。默认传输类型为
+\fBtype binary\fR。
+.PP
+为符合 RFC 3986，\fBtnftp\fR 对“ftp://”自动获取 URL 的
+\fIpath\fR 部分解释如下：
+.IP "\-" 4
+紧跟在 \fIhost\fP[:\fIport\fP] 之后的“/”被解释为 \fIpath\fR
+之前的分隔符，而不是 \fIpath\fR 自身的一部分。
+.IP "\-" 4
+\fIpath\fR 被解释为由“/”分隔的名称组成部分列表。对于除最后
+一个之外的所有组成部分，\fBtnftp\fR 执行等效于 \fBcd\fR 命令的
+操作。对于最后一个路径组成部分，\fBtnftp\fR 执行等效于 \fBget\fR
+命令的操作。
+.IP "\-" 4
+空名称组成部分（由 \fIpath\fR 中的“//”或 \fIpath\fR 开头多余的
+“/”产生）会导致执行等效于不带目录名的 \fBcd\fR 命令的操作。
+这不太可能有用。
+.IP "\-" 4
+路径组成部分中的任何“%XX”代码（依 RFC 3986）都会被解码，其中
+XX 表示十六进制字符代码。此解码在 \fIpath\fR 被拆分为组成部分之后、
+但在每个组成部分用于等效的 \fBcd\fR 或 \fBget\fR 命令之前进行。
+一些常用代码是“%2F”（表示“/”）和“%7E”（表示“~”）。
+.PP
+上述解释具有以下后果：
+.IP "\-" 4
+路径相对于指定用户或“anonymous”用户的默认登录目录解释。若需要
+“/”目录，请使用前导路径“%2F”。若需要用户的主目录（且远程服务器
+支持该语法），请使用前导路径“%7E\fIuser\fP/”。例如，要以用户
+“myname”和密码“mypass”从“localhost”获取“/etc/motd”，请使用
+“ftp://myname:mypass@localhost/%2fetc/motd”。
+.IP "\-" 4
+可以通过谨慎选择在何处使用“/”以及何处使用“%2F”（或“%2f”）
+来控制确切的 \fBcd\fR 和 \fBget\fR 命令。例如，以下 URL 对应于
+所示命令的等效操作：
+.TP
+ftp://\fIhost\fP/\fIdir1\fP/\fIdir2\fP/\fIfile\fP
+\fBcd\fR \fIdir1\fR，\fBcd\fR \fIdir2\fR，
+\fBget\fR \fIfile\fR。
+.TP
+ftp://\fIhost\fP/%2F\fIdir1\fP/\fIdir2\fP/\fIfile\fP
+\fBcd\fR /\fIdir1\fR，\fBcd\fR \fIdir2\fR，
+\fBget\fR \fIfile\fR。
+.TP
+ftp://\fIhost\fP/\fIdir1\fP%2F\fIdir2\fP/\fIfile\fP
+\fBcd\fR \fIdir1\fP/\fIdir2\fR，\fBget\fR \fIfile\fR。
+.IP "\-" 4
+你必须对等效的 \fBcd\fR 命令中使用的每个中间目录都具有适当的访问
+权限。
+.TP
+\fBhttp://\fR[\fIuser\fP[:\fIpassword\fP]@]\fIhost\fP[:\fIport\fP]/\fIpath\fP
+一个 HTTP URL，使用 HTTP 协议获取。若定义了 \fBset http_proxy\fR，
+则将其用作 HTTP 代理服务器的 URL。若获取 \fIpath\fR 需要 HTTP 授权，
+且 URL 中有 \fIuser\fR（以及可选的 \fIpassword\fP），则在首次认证
+尝试中使用它们。
+.TP
+\fBhttps://\fR[\fIuser\fP[:\fIpassword\fP]@]\fIhost\fP[:\fIport\fP]/\fIpath\fP
+一个 HTTPS URL，使用 HTTPS 协议获取。若定义了
+\fBset https_proxy\fR，则将其用作 HTTPS 代理服务器的 URL。若获取
+\fIpath\fR 需要 HTTPS 授权，且 URL 中有 \fIuser\fR（以及可选的
+\fIpassword\fP），则在首次认证尝试中使用它们。
+.TP
+\fBfile:///\fR\fIpath\fP
+一个本地 URL，从本地主机上的 /\fIpath\fP 复制。
+.TP
+\fBabout:\fR\fItopic\fP
+显示关于 \fItopic\fR 的信息；此自动获取元素不获取任何文件。
+支持的取值包括：
+.TP
+\fBabout:ftp\fR
+关于 \fBtnftp\fR 的信息。
+.TP
+\fBabout:version\fR
+\fBtnftp\fR 的版本。报告问题时可提供此信息。
+.PP
+除非上文另有说明，且未给出 \fB\-o\fR \fIoutput\fR，否则文件以
+\fIpath\fP 的 \fBbasename\fR(1) 为名存储在当前目录。注意，若收到
+HTTP 重定向，则会使用服务器提供的新目标 URL 重试获取，并带有相应的
+新 \fIpath\fR。建议使用显式的 \fB\-o\fR \fIoutput\fR，以避免写入
+意外的文件名。
+.PP
+若经典格式或 FTP URL 格式以“/”结尾，或具有空的 \fIpath\fR 组成部分
+，则 \fBtnftp\fR 会连接到该站点并 \fBcd\fR 到路径给定的目录，并让
+用户停留在交互模式，准备接受进一步输入。若正在使用
+\fBset ftp_proxy\fR，则此功能无效。
+.PP
+直接的 HTTP 传输使用 HTTP 1.1。经代理的 FTP 和 HTTP 传输使用
+HTTP 1.0。
+.PP
+若给出 \fB\-R\fR，则所有不经由 FTP 或 HTTP 代理的自动获取都会
+重新开始。对于 FTP，这通过使用 \fBreget\fR 而不是 \fBget\fR 来
+实现。对于 HTTP，这通过使用“Range: bytes=”HTTP/1.1 指令来实现。
+.PP
+若需要 WWW 或代理 WWW 认证，系统会提示你输入用户名和密码进行认证。
+.PP
+在 URL 中指定 IPv6 数字地址时，需要用方括号括住地址，例如：
+“ftp://[::1]:21/”。这是因为冒号既用于 IPv6 数字地址，又用作端口号
+的分隔符。
+.SH "中断文件传输"
+要中断文件传输，请使用终端中断键（通常是 Ctrl-C）。发送中的传输
+会立即停止。接收中的传输会通过向远程服务器发送 FTP 协议 ABOR
+命令并丢弃此后收到的任何数据来停止。完成此操作的速度取决于远程
+服务器对 ABOR 处理的支持。若远程服务器不支持 ABOR 命令，则在远程
+服务器完成发送所请求的文件之前，提示符不会出现。
+.PP
+若在 \fBtnftp\fR 等待远程服务器对 ABOR 处理的应答时使用终端中断键
+序列，则会关闭连接。这与传统行为（在此阶段忽略终端中断）不同，
+但被认为更有用。
+.SH "文件命名约定"
+作为 \fBtnftp\fR 命令参数指定的文件按以下规则处理。
+.IP "1." 4
+若文件名为“-”，则使用 stdin（读取）或 stdout（写入）。
+.IP "2." 4
+若文件名的第一个字符是“|”，则参数的其余部分被解释为 shell
+命令。\fBtnftp\fR 随后使用 \fBpopen\fR(3) 以所提供的参数派生一个
+shell，并从其标准输出（标准输入）读取（写入）。若 shell 命令含空格，
+则参数必须加引号；例如“| ls -lt”。此机制的一个特别有用的例子是：
+“dir \(dq\(dq | more”。
+.IP "3." 4
+若未通过上述检查，且通配已启用，则本地文件名按 \fBcsh\fR(1)
+中使用的规则展开；见 \fBglob\fR 命令。若 \fBtnftp\fR 命令期望单个
+本地文件（例如 \fBput\fR），则只使用通配操作生成的第一个文件名。
+.IP "4." 4
+对于 \fBmget\fR 命令和未指定本地文件名的 \fBget\fR 命令，本地
+文件名是远程文件名，它可能被 \fBcase\fR、\fBntrans\fR 或
+\fBnmap\fR 设置修改。若 \fBrunique\fR 开启，产生的文件名随后可能
+还会被修改。
+.IP "5." 4
+对于 \fBmput\fR 命令和未指定远程文件名的 \fBput\fR 命令，远程
+文件名是本地文件名，它可能被 \fBntrans\fR 或 \fBnmap\fR 设置修改。
+若 \fBsunique\fR 开启，产生的文件名随后可能还会被远程服务器修改。
+.SH "文件传输参数"
+RFC 959 中的 FTP 规范规定了许多可能影响文件传输的参数。
+.PP
+文件传输参数数据类型被指定为“ASCII type”、“EBCDIC type”、
+“image type”（也称为二进制）和“local type”（主要用于 PDP-10 和
+PDP-20）之一。\fBtnftp\fR 只实现了 \fBtype ascii\fR、
+\fBtype binary\fR、\fBtype image\fR 以及本地字节大小为 8 的
+\fBtype tenex\fR。
+.PP
+\fBtnftp\fR 对其余文件传输参数仅通过命令支持默认值：\fBmode\fR、
+\fBform\fR 和 \fBstruct\fR。
+.SH ".netrc 文件"
+\fB.netrc\fR 文件包含自动登录过程使用的登录和初始化信息。
+它位于用户的主目录中，除非用 \fB\-N\fR \fInetrc\fP 选项覆盖，
+或在 \fBNETRC\fR 环境变量中指定。
+可识别以下标记；它们之间可以用空格、制表符或换行分隔：
+.TP
+\fBmachine\fR \fIname\fP
+标识远程机器 \fIname\fR。自动登录过程在 \fB.netrc\fR 文件中
+搜索与 \fBtnftp\fR 命令行或 \fBopen\fR 命令参数指定的远程机器
+匹配的 \fBmachine\fR 标记。一旦匹配，就处理后续的 \fB.netrc\fR
+标记，直到文件结束或遇到另一个 \fBmachine\fR 或 \fBdefault\fR
+标记为止。
+.TP
+\fBdefault\fR
+与 \fBmachine\fR \fIname\fP 相同，只是 \fBdefault\fR 匹配任何
+名称。只能有一个 \fBdefault\fR 标记，且它必须位于所有 \fBmachine\fR
+标记之后。通常用法如下：
+.PP
+.nf
+default login anonymous password user@site
+.fi
+.PP
+从而为未在 \fB.netrc\fR 中指定的机器提供自动匿名 FTP 登录。
+可通过使用 \fB\-n\fR 标志禁用自动登录来覆盖此行为。
+.TP
+\fBlogin\fR \fIname\fP
+标识远程机器上的用户。若存在此标记，自动登录过程将使用指定的
+\fIname\fR 发起登录。
+.TP
+\fBpassword\fR \fIstring\fP
+提供密码。若存在此标记，当远程服务器在登录过程中要求密码时，
+自动登录过程会提供指定的字符串。注意，若此标记出现在 \fB.netrc\fR
+文件中且对应用户不是 \fBanonymous\fR，而 \fB.netrc\fR 可被除该用户
+之外的任何人读取，则 \fBtnftp\fR 会中止自动登录过程。
+.TP
+\fBaccount\fR \fIstring\fP
+提供附加帐户密码。若存在此标记，当远程服务器要求附加帐户密码时，
+自动登录过程会提供指定的字符串；若不需要，自动登录过程会发起一条
+ACCT 命令。
+.TP
+\fBmacdef\fR \fIname\fP
+定义宏。此标记的功能与 \fBtnftp\fR 的 \fBmacdef\fR 命令相同。
+用指定的名称定义宏；其内容从 \fB.netrc\fR 的下一行开始，直到遇到
+空行（连续换行符）为止。与 \fB.netrc\fR 文件中的其他标记一样，
+\fBmacdef\fR 只适用于其前面的 \fBmachine\fR 定义。一个
+\fBmacdef\fR 条目不能用于多个 \fBmachine\fR 定义；相反，必须在
+每个要使用它的 \fBmachine\fR 之后分别定义。若定义了名为 \fBinit\fR
+的宏，它会在自动登录过程的最后一步自动执行。例如：
+.PP
+.nf
+default
+macdef init
+epsv4 off
+.fi
+.PP
+后跟一个空行。
+.SH "命令行编辑"
+\fBtnftp\fR 通过 \fBeditline\fR(3) 库支持交互式命令行编辑。
+它由 \fBedit\fR 命令启用，若输入来自 tty 则默认启用。
+可以用方向键调出并编辑前面的行，也可以使用其他 GNU Emacs 风格的
+编辑键。
+.PP
+\fBeditline\fR(3) 库用 \fB.editrc\fR 文件配置 —— 更多信息请
+参考 \fBeditrc\fR(5)。
+.PP
+\fBtnftp\fR 还提供了一个额外的键绑定，用于提供上下文相关的命令和
+文件名补全（包括远程文件补全）。要使用它，请将一个键绑定到
+\fBeditline\fR(3) 的 \fBftp-complete\fR 命令。默认情况下，它绑定
+到 TAB 键。
+.SH "命令行提示符"
+默认情况下，\fBtnftp\fR 向用户显示命令提示符“ftp> ”。
+这可以用 \fBset prompt\fR 命令更改。
+.PP
+可以用 \fBset rprompt\fR 命令在屏幕右侧（命令输入之后）显示提示符。
+.PP
+以下格式序列会被替换为给定信息：
+.TP
+\fB%/\fR
+当前的远程工作目录。
+.TP
+\fB%c\fR[0]\fIn\fP，\fB%.\fR[0]\fIn\fP
+当前远程工作目录的尾部组成部分，或若给定数字 \fIn\fP，则为
+\fIn\fP 个尾部组成部分。若 \fIn\fP 以“0”开头，则跳过的组成部分
+数量会先于尾部组成部分，格式为 “/<number>trailing”（对 \fB%c\fR）
+或 “...trailing”（对 \fB%.\fR）。
+.TP
+\fB%M\fR
+远程主机名。
+.TP
+\fB%m\fR
+远程主机名，到第一个点（“.”）为止。
+.TP
+\fB%n\fR
+远程用户名。
+.TP
+\fB%%\fR
+单个百分号字符“%”。
+.SH "环境变量"
+\fBtnftp\fR 使用以下环境变量。
+.TP
+\fBFTPANONPASS\fR
+在匿名 FTP 传输中发送的密码。默认为 “\(gawhoami\(ga@”。
+.TP
+\fBFTPMODE\fR
+覆盖默认操作模式。支持的取值有：
+.TP
+\fBactive\fR
+仅主动模式 FTP。
+.TP
+\fBauto\fR
+自动判定被动或主动（这是默认值）。
+.TP
+\fBgate\fR
+gate-ftp 模式。
+.TP
+\fBpassive\fR
+仅被动模式 FTP。
+.TP
+\fBFTPPROMPT\fR
+要使用的命令行提示符。默认为“ftp> ”。更多信息请参考
+“命令行提示符”一节。
+.TP
+\fBFTPRPROMPT\fR
+要使用的命令行右侧提示符。默认为空字符串。更多信息请参考
+“命令行提示符”一节。
+.TP
+\fBFTPSERVER\fR
+启用 \fBgate\fR 时用作 gate-ftp 服务器的主机。
+.TP
+\fBFTPSERVERPORT\fR
+启用 \fBgate\fR 时连接 gate-ftp 服务器所用的端口。默认值是
+\fBgetservbyname\fR(3) 查找“ftpgate/tcp”返回的端口。
+.TP
+\fBFTPUSERAGENT\fR
+为 HTTP User-Agent 头发送的值。
+.TP
+\fBFTPSSLNOVERIFY\fR
+设为 1 时不验证 SSL 证书。
+.TP
+\fBHOME\fR
+用于 \fB.netrc\fR 文件的默认位置（若存在）。
+.TP
+\fBNETRC\fR
+\fB.netrc\fR 文件的替代位置。
+.TP
+\fBPAGER\fR
+被各种命令用于显示文件。若为空或未设置，默认为 \fBmore\fR(1)。
+.TP
+\fBSHELL\fR
+用于默认 shell。
+.TP
+\fBftp_proxy\fR
+进行 FTP URL 请求时要使用的 FTP 代理 URL（若未定义，则使用标准
+FTP 协议）。
+.PP
+关于代理使用的更多说明见 \fBhttp_proxy\fR。
+.TP
+\fBhttp_proxy\fR
+进行 HTTP URL 请求时要使用的 HTTP 代理 URL。若需要代理认证，且
+此 URL 中含有用户名和密码，则它们会在首次尝试向代理认证时自动
+使用。
+.PP
+若用户名或密码中需要“不安全”的 URL 字符（例如“@”或“/”），
+请用 RFC 3986 的“%XX”编码对它们编码。
+.PP
+注意，在 \fBftp_proxy\fR 和 \fBhttp_proxy\fR 中使用用户名和密码
+可能与其他使用它们的程序（例如 \fBlynx\fR(1)）不兼容。
+.PP
+注意：这不用于交互式会话，只用于命令行获取。
+.TP
+\fBhttps_proxy\fR
+进行 HTTPS URL 请求时要使用的 HTTPS 代理 URL。
+.PP
+关于代理使用的更多说明见 \fBhttp_proxy\fR。
+.TP
+\fBno_proxy\fR
+以空格或逗号分隔的主机（或域）列表，对它们不使用代理。
+每个条目可带有可选的尾部“:\fIport\fP”，将匹配限制为到该端口
+的连接。
+.SH "扩展被动模式与防火墙"
+某些防火墙配置不允许 \fBtnftp\fR 使用扩展被动模式。
+若你发现即使简单的 \fBls\fR 在打印如下消息后也似乎挂起：
+.PP
+.nf
+229 Entering Extended Passive Mode (|||58551|)
+.fi
+.PP
+那么你需要用 \fBepsv4 off\fR 禁用扩展被动模式。
+关于如何使其自动完成，参见上文“.netrc 文件”一节的示例。
+.SH "相关命令"
+\fBgetservbyname\fR(3)、\fBeditrc\fR(5)、\fBservices\fR(5)、
+\fBftpd\fR(8)
+.SH "标准"
+\fBtnftp\fR 尝试符合：
+.TP
+\fBRFC 959\fR
+\fIFile Transfer Protocol\fR
+.TP
+\fBRFC 1123\fR
+\fIRequirements for Internet Hosts - Application and Support\fR
+.TP
+\fBRFC 1635\fR
+\fIHow to Use Anonymous FTP\fR
+.TP
+\fBRFC 2389\fR
+\fIFeature negotiation mechanism for the File Transfer Protocol\fR
+.TP
+\fBRFC 2428\fR
+\fIFTP Extensions for IPv6 and NATs\fR
+.TP
+\fBRFC 2616\fR
+\fIHypertext Transfer Protocol -- HTTP/1.1\fR
+.TP
+\fBRFC 2822\fR
+\fIInternet Message Format\fR
+.TP
+\fBRFC 3659\fR
+\fIExtensions to FTP\fR
+.TP
+\fBRFC 3986\fR
+\fIUniform Resource Identifier (URI)\fR
+.SH "历史"
+\fBtnftp\fR 命令出现在 4.2BSD 中。
+.PP
+诸如命令行编辑、上下文相关的命令和文件补全、动态进度条、自动获取
+文件和 URL、保留修改时间、传输速率限制、可配置的命令行提示符，
+以及其他相对标准 BSD \fBtnftp\fR 的增强，都是在 NetBSD 1.3 及
+后续版本中由 Luke Mewburn <lukem@NetBSD.org> 实现的。
+.PP
+IPv6 支持由 WIDE/KAME 项目添加（但并非所有非 NetBSD 版本的本程序
+都包含该支持，取决于操作系统是否以类似 KAME 的方式支持 IPv6）。
+.SH "缺陷"
+许多命令的正确执行依赖于远程服务器的正确行为。
+.PP
+4.2BSD \fBtype ascii\fR 传输代码中处理回车符的错误已被修正。
+此修正可能导致在 \fBtype ascii\fR 下与 4.2BSD 服务器之间传输二进制
+文件时出现错误。请通过使用 \fBtype binary\fR 来避免此问题。
+.PP
+\fBtnftp\fR 假定所有 IPv4 映射地址（形式如 \fB::ffff:10.1.1.1\fR
+的 IPv6 地址）表示可由 AF_INET 套接字处理的 IPv4 目标。然而，在
+某些 IPv6 网络配置中，此假定并不成立。在这种环境中，必须将 IPv4
+映射地址直接传递给 AF_INET6 套接字。例如，若你的站点使用 SIIT
+转换器进行 IPv6 到 IPv4 的转换，\fBtnftp\fR 无法支持你的配置。
