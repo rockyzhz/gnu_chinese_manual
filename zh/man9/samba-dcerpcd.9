@@ -1,0 +1,143 @@
+'\" t
+.\"     Title: samba-dcerpcd
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "SAMBA\-DCERPCD" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+samba\-dcerpcd \- 这是 Samba 的 DCERPC 服务器进程之一，它可以监听提供 RPC 服务的套接字，并且是它所调用的 DCERPC 服务的父进程\&。除非单独调用，否则它由 smbd 或 winbind 按需启动，并作为辅助进程仅通过命名管道（np）提供 DCERPC\&。对于大多数安装（独立服务器/成员服务器/AD 服务器）来说，这是标准设置，除非它们修改了启动脚本\&。注意，当 Samba 被配置为 Active Directory 域控制器时，调用 smbd 的 samba 进程仍会提供其正常的 DCERPC 服务，而不是 samba\-dcerpcd\&。由系统启动脚本或守护进程单独调用时，必须将全局 smb\&.conf 选项 \m[blue]\fBrpc start on demand helpers = false\fR\m[] 设为 false，以允许 samba\-dcerpcd 以独立方式启动\&。
+.SH "概述"
+.HP \w'\ 'u
+samba\-dcerpcd [\-D|\-\-daemon] [\-i|\-\-interactive] [\-F|\-\-foreground] [\-\-no\-process\-group] [\-d\ <debug\ level>] [\-\-debug\-stdout] [\-\-configfile=<configuration\ file>] [\-\-option=<name>=<value>] [\-\-leak\-report] [\-\-leak\-report\-full] [\-V|\-\-version] [\-\-libexec\-rpcds] [\-\-np\-helper] [\-\-ready\-signal\-fd=<fd>] [<SERVICE_1>] [<SERVICE_2>] [<\&.\&.\&.>]
+.SH "描述"
+.PP
+本工具是
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+samba\-dcerpcd 有两种用法\&。通常情况下，不修改启动脚本，并设置全局 smb\&.conf 选项
+\m[blue]\fBrpc start on demand helpers = true\fR\m[]
+（默认设置）时，它由
+smbd
+或
+winbind
+按需调用，命令行中包含 \-\-np\-helper，以便通过命名管道（np）提供 DCERPC\&。它也可以在独立模式下使用，此时由系统启动脚本将其与
+smbd
+或
+winbind
+分开启动\&。如果作为独立守护进程调用或从系统启动脚本启动，则必须将全局 smb\&.conf 选项
+\m[blue]\fBrpc start on demand helpers = false\fR\m[]
+设为 false\&。如果全局 smb\&.conf 选项
+\m[blue]\fBrpc start on demand helpers = true\fR\m[]
+设为 true 或保持默认值，
+samba\-dcerpcd
+将无法启动并记录错误消息\&。
+.PP
+注意，当 Samba 以 Active Directory 域控制器模式运行时，
+samba
+的 AD 代码仍将提供其正常的 DCERPC 服务，同时允许 samba\-dcerpcd 像
+smbd
+在此配置中那样提供 SRVSVC 等服务\&。
+.PP
+独立模式也可用于 Samba 框架之外，例如与 Linux 内核 SMB2 服务器 ksmbd 或可能的其他 SMB2 服务器实现一起使用\&。在此模式下，它的行为类似 inetd，代表 RPC 服务器实现监听套接字\&。
+.PP
+当客户端连接时，
+samba\-dcerpcd
+会按需启动相关的 RPC 服务二进制文件，并将连接移交给该服务\&。当某个 RPC 服务空闲一段时间后，
+samba\-dcerpcd
+会要求它再次关闭\&。
+.SH "选项"
+.PP
+\-D|\-\-daemon
+.RS 4
+如果指定，此参数会让服务器作为守护进程运行\&。也就是说，它会脱离终端并在后台运行，在相应的端口上处理请求\&。以守护进程方式运行服务器有助于在 Samba 框架之外运行
+samba\-dcerpcd\&。不过，如果配置为通过系统启动脚本启动，也可以像这样在 Samba 内部用于成员服务器\&。在 shell 命令行上执行
+samba\-dcerpcd
+时，默认使用此开关\&。
+.RE
+.PP
+\-i|\-\-interactive
+.RS 4
+如果指定此参数，即使服务器是在 shell 命令行上执行的，也会让服务器以"交互式"方式运行，而非作为守护进程运行\&。设置此参数会取消从命令行运行时的隐式守护进程模式\&。
+samba\-dcerpcd
+只接受一个连接便会终止\&。它还会登录到标准输出，就像指定了
+\-S
+参数一样\&。
+.RE
+.PP
+\-F|\-\-foreground
+.RS 4
+如果指定，此参数会让主要的
+samba\-dcerpcd
+进程不转入守护进程，即不进行双 fork 并与终端脱离\&。子进程仍如常派生以服务每个连接请求，但主进程不会退出\&。此运行模式适合在进程监督程序下运行
+samba\-dcerpcd
+，例如 Daniel J\&. Bernstein 的
+daemontools
+包中的
+supervise
+和
+svscan
+，或者 AIX 进程监视器\&。
+.RE
+.PP
+\-\-no\-process\-group
+.RS 4
+不为 samba\-dcerpcd 创建新的进程组\&。
+.RE
+.PP
+\-\-libexec\-rpcds
+.RS 4
+为 Samba 的 LIBEXECDIR 中的所有守护进程提供 RPC 服务，所有以 "rpcd_" 开头的程序都被假定为提供 RPC 服务\&。如果不使用
+\-\-libexec\-rpcds
+选项，可以在命令行上显式列出所有 RPC 服务辅助程序\&。
+.RE
+.PP
+\-\-np\-helper
+.RS 4
+按需运行
+samba\-dcerpcd
+，打开命名管道套接字，作为
+smbd
+或
+winbind
+的辅助程序\&。要以这种模式运行，必须将全局 smb\&.conf 选项
+\m[blue]\fBrpc start on demand helpers = true\fR\m[]
+设为 true（这是默认设置）\&。
+.RE
+.PP
+\-\-ready\-signal\-fd=<fd>
+.RS 4
+通过该 fd 向
+smbd
+或
+winbind
+报告服务就绪状态\&。仅供内部使用\&。
+.RE
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。目前 Samba 由 Samba Team 作为开源项目继续开发，与 Linux 内核的开发方式类似\&。
+
