@@ -1,0 +1,1020 @@
+'\" t
+.\"     Title: mysql_config_editor
+.\"    Author: [FIXME: author] [see http://docbook.sf.net/el/author]
+.\" Generator: DocBook XSL Stylesheets v1.79.1 <http://docbook.sf.net/>
+.\"      Date: 09/15/2026
+.\"    Manual: MySQL Database System
+.\"    Source: MySQL 8.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "MYSQL_CONFIG_EDITOR" "9" "09/15/2026" "MySQL 8\&.4" "MySQL 数据库系统"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+mysql_config_editor \- 配置连接 MySQL 服务器的身份验证信息
+.SH "概述"
+.HP \w'\fBmysql_config_editor\ \fR\fB\fIoptions\ command\fR\fR\ 'u
+\fBmysql_config_editor \fR\fB\fIoptions command\fR\fR
+.SH "描述"
+.PP
+\fBmysql_config_editor\fR 实用程序允许你将身份验证凭据
+存储在名为 \&.mylogin\&.cnf 的混淆登录路径文件中\&。该文件
+在 Windows 上的位置是 %APPDATA%\eMySQL 目录，在
+非 Windows 系统上则是当前用户的主目录\&。之后，MySQL
+客户端程序可以读取该文件，以获取连接 MySQL 服务器所需的
+身份验证凭据\&。
+.PP
+\&.mylogin\&.cnf 登录路径文件未混淆的格式由选项组组成，
+与其他选项文件类似\&。\&.mylogin\&.cnf 中的每个选项组
+称为一个 \(lq登录路径\(rq，它是只允许某些选项的组：
+\fBhost\fR、\fBuser\fR、\fBpassword\fR、\fBport\fR 和
+\fBsocket\fR\&。可以把登录路径选项组视为一组选项，
+用于指定要连接到哪个 MySQL 服务器以及以哪个账户
+进行身份验证\&。以下是一个未混淆的示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+[client]
+user = mydefaultname
+password = mydefaultpass
+host = 127\&.0\&.0\&.1
+[mypath]
+user = myothername
+password = myotherpass
+host = localhost
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+调用客户端程序连接到服务器时，客户端会将
+\&.mylogin\&.cnf 与其他选项文件结合使用\&。它的优先级
+高于其他选项文件，但低于客户端命令行上显式指定的选项\&。
+有关选项文件使用顺序的信息，请参见第\ \&6\&.2\&.2\&.2 节
+\(lq使用选项文件\(rq\&。
+.PP
+要指定备用登录路径文件名，请设置
+MYSQL_TEST_LOGIN_FILE 环境变量\&。该变量可被
+\fBmysql_config_editor\fR、标准 MySQL 客户端（\fBmysql\fR、
+\fBmysqladmin\fR 等）以及 \fBmysql\-test\-run\&.pl\fR 测试
+实用程序识别\&。
+.PP
+程序按如下方式使用登录路径文件中的组：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+如果未指定任何 \fB\-\-login\-path=\fR\fB\fIname\fR\fR
+选项来显式指明要使用哪个登录路径，
+\fBmysql_config_editor\fR 默认操作于 client 登录路径\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+未使用 \fB\-\-login\-path\fR 选项时，客户端程序从
+登录路径文件读取的选项组与从其他选项文件读取的
+选项组相同\&。考虑以下命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+默认情况下，\fBmysql\fR 客户端从其他选项文件读取
+[client] 和 [mysql] 组，因此它也会从登录路径文件
+读取这些组\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+使用 \fB\-\-login\-path\fR 选项时，客户端程序还会从
+登录路径文件读取指定的登录路径\&。从其他选项文件
+读取的选项组保持不变\&。考虑以下命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql \-\-login\-path=mypath
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+\fBmysql\fR 客户端从其他选项文件读取 [client] 和
+[mysql]，并从登录路径文件读取 [client]、[mysql] 和
+[mypath]\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+即使使用了 \fB\-\-no\-defaults\fR 选项，客户端程序
+仍会读取登录路径文件，除非设置了
+\fB\-\-no\-login\-paths\fR\&。这样，即使存在
+\fB\-\-no\-defaults\fR，也能以比在命令行上更安全的
+方式指定密码\&。
+.RE
+.PP
+\fBmysql_config_editor\fR 会混淆 \&.mylogin\&.cnf
+文件，使其无法以明文读取；其内容在被客户端程序
+解混淆后仅在内存中使用\&。这样，密码可以以非明文
+格式存储在文件中，供以后使用，而无需在命令行或
+环境变量中暴露\&。\fBmysql_config_editor\fR 提供 print
+命令来显示登录路径文件内容，但即使在这种情况下，
+密码值也会被掩码，绝不会以其他用户能看到的方式出现\&。
+.PP
+\fBmysql_config_editor\fR 使用的混淆可防止密码以明文
+形式出现在 \&.mylogin\&.cnf 中，并通过避免密码意外
+暴露来提供一定程度的安全保障\&。例如，如果在屏幕上
+显示普通的未混淆 my\&.cnf 选项文件，其中包含的任何
+密码都会暴露在任何人面前\&。\&.mylogin\&.cnf 则不同，
+但所使用的混淆不太可能阻止有决心的攻击者，不应
+认为它牢不可破\&。能够在你的机器上获取系统管理
+权限以访问文件的用户，付出一些努力就可能解混淆
+\&.mylogin\&.cnf 文件\&。
+.PP
+登录路径文件必须对当前用户可读可写，且其他用户
+无法访问\&。否则，\fBmysql_config_editor\fR 会忽略它，
+客户端程序也不会使用它\&。
+.PP
+按如下方式调用 \fBmysql_config_editor\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql_config_editor [\fIprogram_options\fR] \fIcommand\fR [\fIcommand_options\fR]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+如果登录路径文件不存在，\fBmysql_config_editor\fR 会创建它\&。
+.PP
+命令参数如下所示：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fIprogram_options\fR 由 \fBmysql_config_editor\fR 的通用选项组成\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+command 指示对 \&.mylogin\&.cnf 登录路径文件执行什么
+操作\&。例如，set 将登录路径写入文件，remove 删除
+登录路径，print 显示登录路径内容\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fIcommand_options\fR 指定特定于命令的任何附加选项，
+例如登录路径名称以及要在登录路径中使用的值\&。
+.RE
+.PP
+命令名在程序参数集合中的位置很重要\&。例如，以下
+命令行具有相同的参数，但产生的结果不同：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql_config_editor \-\-help set
+mysql_config_editor set \-\-help
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+第一条命令行显示 \fBmysql_config_editor\fR 的通用
+帮助消息，并忽略 set 命令\&。第二条命令行显示
+特定于 set 命令的帮助消息\&。
+.PP
+假设你想建立一个定义默认连接参数的 client
+登录路径，再建立一个名为 remote 的附加登录路径，
+用于连接主机 remote\&.example\&.com 上的 MySQL 服务器\&。
+你希望按如下方式登录：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+默认情况下，使用用户名和密码 localuser 和
+localpass 登录本地服务器
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+使用用户名和密码 remoteuser 和 remotepass 登录远程服务器
+.RE
+.PP
+要在 \&.mylogin\&.cnf 文件中设置这些登录路径，请使用
+以下 set 命令\&。每条命令输入在一行中，并在出现
+提示时输入相应的密码：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$> \fBmysql_config_editor set \-\-login\-path=client
+         \-\-host=localhost \-\-user=localuser \-\-password\fR
+Enter password: \fIenter password "localpass" here\fR
+$> \fBmysql_config_editor set \-\-login\-path=remote
+         \-\-host=remote\&.example\&.com \-\-user=remoteuser \-\-password\fR
+Enter password: \fIenter password "remotepass" here\fR
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBmysql_config_editor\fR 默认使用 client 登录路径，
+因此可以从第一条命令中省略
+\fB\-\-login\-path=client\fR 选项，而不改变其效果\&。
+.PP
+要查看 \fBmysql_config_editor\fR 写入 \&.mylogin\&.cnf
+文件的内容，请使用 print 命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$> \fBmysql_config_editor print \-\-all\fR
+[client]
+user = localuser
+password = *****
+host = localhost
+[remote]
+user = remoteuser
+password = *****
+host = remote\&.example\&.com
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+print 命令将每个登录路径显示为一组行，开头是
+用方括号括起、指明登录路径名称的组头，后面是该
+登录路径的选项值\&。密码值会被掩码，不会以明文
+出现\&。
+.PP
+如果既不指定 \fB\-\-all\fR 来显示所有登录路径，
+也不指定 \fB\-\-login\-path=\fR\fB\fIname\fR\fR
+来显示指定名称的登录路径，则 print 命令默认显示
+client 登录路径（如果存在）\&。
+.PP
+如前面的示例所示，登录路径文件可以包含多个
+登录路径\&。这样，\fBmysql_config_editor\fR 就能方便地
+设置多个 \(lq身份配置\(rq，用于连接不同的 MySQL
+服务器，或使用不同账户连接给定服务器\&。之后调用
+客户端程序时，可以使用 \fB\-\-login\-path\fR 选项
+按名称选择其中任意一个\&。例如，要连接远程服务器，
+请使用以下命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql \-\-login\-path=remote
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这里，\fBmysql\fR 从其他选项文件读取 [client] 和
+[mysql] 选项组，并从登录路径文件读取 [client]、
+[mysql] 和 [remote] 组\&。
+.PP
+要连接本地服务器，请使用以下命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql \-\-login\-path=client
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+因为 \fBmysql\fR 默认读取 client 和 mysql 登录路径，
+所以在这种情况下 \fB\-\-login\-path\fR 选项不会
+增加任何内容\&。该命令等价于：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+从登录路径文件读取的选项优先于从其他选项文件
+读取的选项\&。登录路径文件中靠后的组所读取的选项
+优先于靠前的组所读取的选项\&。
+.PP
+\fBmysql_config_editor\fR 按创建顺序将登录路径添加到
+登录路径文件中，因此应先创建较通用的登录路径，
+再创建较专用的路径\&。如果需要在文件中移动登录
+路径，可以先删除它，然后重新创建以将其添加到末尾\&。
+例如，client 登录路径更通用，因为所有客户端程序
+都会读取它，而 mysqldump 登录路径只由
+\fBmysqldump\fR 读取\&。后指定的选项会覆盖先指定的
+选项，因此按 client、mysqldump 的顺序放置登录路径，
+可使 \fBmysqldump\fR 专用选项覆盖 client 选项\&。
+.PP
+使用 \fBmysql_config_editor\fR 的 set 命令创建登录
+路径时，不必指定所有可能的选项值（主机名、用户名、
+密码、端口、套接字）\&。只有给出的值会写入该路径\&。
+以后需要的缺失值可以在调用客户端程序连接 MySQL
+服务器时指定，可以写在其他选项文件中，也可以写在
+命令行上\&。命令行上指定的任何选项都会覆盖登录
+路径文件或其他选项文件中指定的选项\&。例如，如果
+remote 登录路径中的凭据也适用于主机
+remote2\&.example\&.com，可按如下方式连接该主机上的
+服务器：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql \-\-login\-path=remote \-\-host=remote2\&.example\&.com
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+mysql_config_editor 通用选项
+.PP
+\fBmysql_config_editor\fR 支持以下通用选项，它们
+可以放在命令行上指定的任何命令之前\&。有关命令
+专用选项的说明，请参见 mysql_config_editor 命令与
+命令专用选项\&。
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR,
+\fB\-?\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--help
+T}
+.TE
+.sp 1
+显示通用帮助消息并退出\&。
+.sp
+要查看特定于命令的帮助消息，按如下方式调用
+\fBmysql_config_editor\fR，其中 \fIcommand\fR 是
+除 help 之外的命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql_config_editor \fIcommand\fR \-\-help
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-debug[=\fR\fB\fIdebug_options\fR\fR\fB]\fR,
+\fB\-# \fR\fB\fIdebug_options\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--debug[=debug_options]
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+d:t:o
+T}
+.TE
+.sp 1
+写入调试日志\&。典型的 \fIdebug_options\fR 字符串
+为 d:t:o,\fIfile_name\fR\&。默认值为
+d:t:o,/tmp/mysql_config_editor\&.trace\&。
+.sp
+仅当 MySQL 使用 \fBWITH_DEBUG\fR 构建时，此选项
+才可用\&。Oracle 提供的 MySQL 发行版二进制文件
+\fI并非\fR使用此选项构建\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-verbose\fR,
+\fB\-v\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--verbose
+T}
+.TE
+.sp 1
+详细模式\&。打印该程序执行操作的更多信息\&。如果
+某项操作没有达到预期效果，此选项可能有助于
+诊断问题\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-version\fR,
+\fB\-V\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--version
+T}
+.TE
+.sp 1
+显示版本信息并退出\&。
+.RE
+mysql_config_editor 命令与命令专用选项
+.PP
+本节描述允许的 \fBmysql_config_editor\fR 命令，
+以及每个命令允许在命令行上命令名之后跟随的
+命令专用选项\&。
+.PP
+此外，\fBmysql_config_editor\fR 支持可在任何命令
+之前使用的通用选项\&。有关这些选项的说明，请参见
+mysql_config_editor 通用选项\&。
+.PP
+\fBmysql_config_editor\fR 支持以下命令：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+help
+.sp
+显示通用帮助消息并退出\&。此命令不接受后续选项\&。
+.sp
+要查看特定于命令的帮助消息，按如下方式调用
+\fBmysql_config_editor\fR，其中 \fIcommand\fR 是
+除 help 之外的命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql_config_editor \fIcommand\fR \-\-help
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+print [\fIoptions\fR]
+.sp
+以未混淆的形式打印登录路径文件的内容，但密码
+显示为 *****\&。
+.sp
+如果未指定登录路径，默认登录路径名称为
+client\&。如果同时给出了 \fB\-\-all\fR 和
+\fB\-\-login\-path\fR，则 \fB\-\-all\fR 优先\&。
+.sp
+print 命令允许在命令名之后使用以下选项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR,
+\fB\-?\fR
+.sp
+显示 print 命令的帮助消息并退出\&。
+.sp
+要查看通用帮助消息，请使用 \fBmysql_config_editor \-\-help\fR\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-all\fR
+.sp
+打印登录路径文件中所有登录路径的内容\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-login\-path=\fR\fB\fIname\fR\fR,
+\fB\-G \fR\fB\fIname\fR\fR
+.sp
+打印指定名称的登录路径的内容\&。
+.RE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+remove [\fIoptions\fR]
+.sp
+从登录路径文件中删除登录路径，或通过从中删除选项来修改登录路径\&。
+.sp
+此命令仅从登录路径中删除用 \fB\-\-host\fR、
+\fB\-\-password\fR、\fB\-\-port\fR、\fB\-\-socket\fR 和
+\fB\-\-user\fR 选项指定的选项\&。如果未给出这些选项
+中的任何一个，remove 会删除整个登录路径\&。例如，
+此命令只从 mypath 登录路径中删除 \fBuser\fR 选项，
+而不是整个 mypath 登录路径：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql_config_editor remove \-\-login\-path=mypath \-\-user
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+此命令删除整个 mypath 登录路径：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysql_config_editor remove \-\-login\-path=mypath
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+remove 命令允许在命令名之后使用以下选项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR,
+\fB\-?\fR
+.sp
+显示 remove 命令的帮助消息并退出\&。
+.sp
+要查看通用帮助消息，请使用 \fBmysql_config_editor \-\-help\fR\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-host\fR,
+\fB\-h\fR
+.sp
+从登录路径中删除主机名\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-login\-path=\fR\fB\fIname\fR\fR,
+\fB\-G \fR\fB\fIname\fR\fR
+.sp
+要删除或修改的登录路径\&。如果未给出此选项，
+默认登录路径名称为 client\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-password\fR,
+\fB\-p\fR
+.sp
+从登录路径中删除密码\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-port\fR,
+\fB\-P\fR
+.sp
+从登录路径中删除 TCP/IP 端口号\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-socket\fR,
+\fB\-S\fR
+.sp
+从登录路径中删除 Unix 套接字文件名\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-user\fR,
+\fB\-u\fR
+.sp
+从登录路径中删除用户名\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-warn\fR,
+\fB\-w\fR
+.sp
+如果命令试图删除默认登录路径（client）且未指定
+\fB\-\-login\-path=client\fR，则发出警告并提示用户
+确认\&。此选项默认启用；使用
+\fB\-\-skip\-warn\fR 可将其禁用\&。
+.RE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+reset [\fIoptions\fR]
+.sp
+清空登录路径文件的内容\&。
+.sp
+reset 命令允许在命令名之后使用以下选项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR,
+\fB\-?\fR
+.sp
+显示 reset 命令的帮助消息并退出\&。
+.sp
+要查看通用帮助消息，请使用 \fBmysql_config_editor \-\-help\fR\&。
+.RE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+set [\fIoptions\fR]
+.sp
+将登录路径写入登录路径文件\&。
+.sp
+此命令仅将用 \fB\-\-host\fR、\fB\-\-password\fR、
+\fB\-\-port\fR、\fB\-\-socket\fR 和 \fB\-\-user\fR 选项
+指定的选项写入登录路径\&。如果未给出这些选项
+中的任何一个，\fBmysql_config_editor\fR 会将登录
+路径写为空组\&。
+.sp
+set 命令允许在命令名之后使用以下选项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR,
+\fB\-?\fR
+.sp
+显示 set 命令的帮助消息并退出\&。
+.sp
+要查看通用帮助消息，请使用 \fBmysql_config_editor \-\-help\fR\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-host=\fR\fB\fIhost_name\fR\fR,
+\fB\-h \fR\fB\fIhost_name\fR\fR
+.sp
+要写入登录路径的主机名\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-login\-path=\fR\fB\fIname\fR\fR,
+\fB\-G \fR\fB\fIname\fR\fR
+.sp
+要创建的登录路径\&。如果未给出此选项，默认
+登录路径名称为 client\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-password\fR,
+\fB\-p\fR
+.sp
+提示输入要写入登录路径的密码\&。在
+\fBmysql_config_editor\fR 显示提示后，键入密码
+并按 Enter\&。为防止其他用户看到密码，
+\fBmysql_config_editor\fR 不会回显它\&。
+.sp
+要指定空密码，请在密码提示处按 Enter\&。
+写入登录路径文件的结果登录路径包含类似下面的
+一行：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+password =
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-port=\fR\fB\fIport_num\fR\fR,
+\fB\-P \fR\fB\fIport_num\fR\fR
+.sp
+要写入登录路径的 TCP/IP 端口号\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-socket=\fR\fB\fIfile_name\fR\fR,
+\fB\-S \fR\fB\fIfile_name\fR\fR
+.sp
+要写入登录路径的 Unix 套接字文件名\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-user=\fR\fB\fIuser_name\fR\fR,
+\fB\-u \fR\fB\fIuser_name\fR\fR
+.sp
+要写入登录路径的用户名\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-warn\fR,
+\fB\-w\fR
+.sp
+如果命令试图覆盖已存在的登录路径，则发出警告
+并提示用户确认\&。此选项默认启用；使用
+\fB\-\-skip\-warn\fR 可将其禁用\&。
+.RE
+.RE
+.SH "版权"
+.br
+.PP
+Copyright \(co 1997, 2026, Oracle and/or its affiliates.
+.PP
+This documentation is free software; you can redistribute it and/or modify it only under the terms of the GNU General Public License as published by the Free Software Foundation; version 2 of the License.
+.PP
+This documentation is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+.PP
+You should have received a copy of the GNU General Public License along with the program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA or see http://www.gnu.org/licenses/.
+.sp
+.SH "相关命令"
+更多信息请参阅 MySQL 参考手册，它可能已经
+安装在本地，也可在 http://dev.mysql.com/doc/
+在线获取\&。
+.SH "作者"
+Oracle Corporation (http://dev.mysql.com/).
