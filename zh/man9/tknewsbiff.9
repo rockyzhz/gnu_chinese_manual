@@ -1,0 +1,400 @@
+.ll 140
+.TH "TKNEWSBIFF" "9" "1 January 1994" "" "用户命令"
+.SH "名称"
+tknewsbiff \- 有新闻时弹出窗口
+.SH "概要"
+.B tknewsbiff
+[
+.I server or config-file
+]
+.br
+.SH "简介"
+.B tknewsbiff
+会在你关注的新闻组中有未读新闻时弹出窗口，
+并在你阅读完新闻后移除该窗口。
+tknewsbiff 还可视需要播放声音、启动新闻阅读器等。
+
+.SH "选择新闻组"
+
+默认情况下，配置文件 ~/.tknewsbiff 描述
+tknewsbiff 的行为。其语法遵循通常的 Tcl 规则
+——不过即使你不了解 Tcl，除最晦涩的配置外，
+大多数配置也一目了然。
+
+使用 "watch" 命令描述要监视的每个新闻组
+（或新闻组集合）。例如：
+
+.nf
+
+watch dc.dining
+watch nist.*
+watch comp.unix.wizard  -threshold 3
+watch *.sources.*       -threshold 20
+
+.fi
+
+对每个新闻组模式，任何与之匹配且你已订阅
+（依据你的 newsrc 文件）的新闻组都会被报告。
+默认情况下，只要至少有一篇未读文章，
+tknewsbiff 就会报告该新闻组。"-threshold" 标志
+将阈值改为其后的数字。例如，"-threshold 3"
+表示必须有至少三篇未读文章，tknewsbiff 才会
+报告该新闻组。
+
+若未给出任何 watch 命令（或不存在配置文件），
+则监视所有已订阅的新闻组。
+
+若要抑制本来会被报告的新闻组，可使用
+"ignore" 命令。例如，下面匹配所有 comp.* 和
+nist.* 新闻组，但 nist.posix 或 .d（讨论）组除外：
+
+.nf
+
+watch comp.*
+watch nist.*
+ignore nist.posix.*
+ignore *.d
+
+.fi
+
+"-new" 标志描述该新闻组首次被报告有未读新闻
+时要执行的命令。例如，以下各行调用 UNIX 命令
+"play" 来播放声音。
+
+.nf
+
+watch dc.dining -new "exec play /usr/local/sounds/yumyum.au"
+watch rec.auto* -new "exec play /usr/local/sounds/vroom.au"
+
+.fi
+
+通过定义过程可以缩短动作的冗长描述。例如，
+若你有很多都播放声音文件的 -new 标志，可以
+定义一个 sound 过程。这样 -new 的写法就能
+短得多。
+
+.nf
+
+proc play {sound} {
+	exec play /usr/local/sounds/$sound.au
+}
+
+watch dc.dining -new "play yumyum"
+watch rec.auto* -new "play vroom"
+
+.fi
+
+顺便一提，可以在 "exec" 命令末尾加 "&"，
+让命令异步执行。不过播放声音文件时，这样做
+多半不是个好主意。
+
+"newsgroup" 是一个只读变量，包含正在被报告
+的新闻组名称。当动作由模式触发时，这很有用。
+例如，下面一行可以把新闻组名称交给语音合成器
+朗读：
+
+.nf
+
+watch * -new {
+	exec play herald.au
+	exec speak "New news has arrived in $newsgroup."
+}
+
+.fi
+
+标志 "\-display" 描述每次新闻组被报告有未读
+新闻时要执行的命令。特殊命令 "display" 是
+默认命令。它把 $newsgroup 安排到 tknewsbiff
+重绘显示时写入显示内容。例如，显式提供一个
+省略 display 命令的 -display 标志，就能禁止
+显示那些已经通过 -new 报告的新闻组。
+
+.nf
+
+watch dc.dining -new {exec play yumyum.au} -display {}
+
+.fi
+
+若想重复执行某个动作，并且
+.I 仍
+以默认方式显示该新闻组，请通过 -display 标志
+显式调用 display 命令。例如：
+
+.nf
+
+watch *security* -display {
+	exec play red-alert.au
+	display
+}
+
+.fi
+
+与 -new 和 -display 标志关联的动作，对每个
+匹配的新闻组只执行一次。所执行的命令是与配置
+文件中第一个匹配且满足给定阈值的模式关联的
+那个命令。
+
+任何仅列在配置文件中的命令，都会在 tknewsbiff
+的更新循环之前每次执行。保留（但由用户定义的）
+过程 "user" 会在新闻组被安排写入显示内容之后、
+实际写入之前立即运行。
+
+例如，假设有几个 rec.auto 组出现未读文章，
+而你为每个组播放同一声音。为避免连续多次播放
+声音，可让 -new 命令只设置一个标志。在 user
+过程中，若标志已设置就播放声音（然后重置该
+标志）。
+
+user 过程也可用于启动新闻阅读器。这样可以
+避免仅因多个新闻组有未读文章而启动多个新闻
+阅读器。（当然，应检查确保新闻阅读器尚未
+在运行。）
+
+.SH "更多变量"
+
+下面的示例行展示了可影响 tknewsbiff 行为的变量
+
+.nf
+
+set delay          120
+set server         news.nist.gov
+set server_timeout 60
+set newsrc         ~/.newsrc
+set width          40
+set height         20
+set active_file    /usr/news/lib/active
+
+.fi
+
+tknewsbiff 在检查未读新闻与休眠之间交替
+（有点像许多本科生）。"delay" 变量描述休眠
+多少秒。
+
+"server" 变量给出 NNTP 新闻服务器名称。
+默认值为 "news"。仅当未设置 "active_file" 变量
+时才使用 "server" 变量。
+
+"server_timeout" 变量描述放弃之前等待服务器
+响应的秒数。-1 表示永远等待，或等到服务器
+自身超时。默认值为 60 秒。
+
+"newsrc" 变量描述你的 .newsrc 文件名。默认
+情况下，tknewsbiff 在主目录中查找 newsrc 文件。
+若找到特定于服务器的 newsrc 就使用它。例如，
+若把 server 设为 "cubit.nist.gov"，tknewsbiff
+就会查找 ~/.newsrc-cubit.nist.gov。（这是 Emacs
+gnus 的约定——从多个服务器阅读新闻时非常
+方便。）若没有特定于服务器的 newsrc，
+tknewsbiff 使用 ~/.newsrc。
+
+"width" 变量描述 tknewsbiff 显示信息的宽度。
+若某些新闻组名称足够长，它们将被截断，以便
+仍能显示文章计数。你可以手动调整窗口大小来
+查看被截断的内容。不过，若配置文件设置了
+width 变量，下次 tknewsbiff 检查未读新闻并
+更新显示时，窗口会恢复为该大小。
+
+"height" 变量描述 tknewsbiff 显示信息时使用的
+最大高度。若报告的新闻组较少，tknewsbiff 会
+相应地缩小窗口。你可以手动调整窗口大小，
+但若配置文件设置了 height 变量，下次
+tknewsbiff 检查未读新闻并更新显示时，窗口会
+恢复为该大小。
+
+"active_file" 变量描述新闻 active 文件的名称。
+若设置，优先直接读取 active 文件而不是使用
+NNTP（即使设置了 "server" 变量）。这对测试新
+配置文件特别有用，因为你可以编辑伪造的
+active 文件，然后点击按钮 2 立即查看
+tknewsbiff 如何响应（见下文「按钮」）。
+
+若设置了环境变量 DOTDIR，则其值用作查找所有
+点文件（dotfiles）的目录，而不是主目录。
+这尤其影响 tknewsbiff 配置文件和 .newsrc 文件
+（假设未显式设置 newsrc 变量）。
+
+.SH "监视不同的新闻服务器"
+
+要监视多个服务器，运行多个 tknewsbiff。
+（由于需要不同的 .newsrc 文件，而且服务器本身
+就有不同的新闻组和文章编号，在单个进程中做
+这件事并无意义。）
+
+你可以用合适的参数让 tknewsbiff 指向不同的
+服务器。该参数会先作为配置文件名尝试，也会
+作为字符串 "~/.tknewsbiff-" 的后缀尝试。因此，
+若想监视服务器 "kidney"，把 tknewsbiff 配置
+信息保存在 ~/.tknewsbiff-kidney。下面两条命令
+都会使用该配置文件。
+
+.nf
+
+	tknewsbiff kidney
+	tknewsbiff ~/.tknewsbiff-kidney
+
+.fi
+
+两种情况下，实际联系的服务器由配置文件中
+server 变量的值设定。
+
+若未找到配置文件，则参数被用作要联系的
+服务器。这样无需任何准备即可运行 tknewsbiff。
+
+若参数是特殊关键字 "active"（或以 "/active"
+结尾），则把它用作 active 文件的名称。这转而
+用于初始化变量 "active_file"，使 tknewsbiff
+直接读取 active 文件而不使用 NNTP。
+
+创建自己的 active 文件是测试配置文件的一种
+便捷方式。例如，运行下面的命令后，你可以反复
+编辑 active 文件并触发 update-now 命令（通过
+按按钮 2 或把 delay 变量设置得很小），以观察
+tknewsbiff 的响应。
+
+active 文件必须遵循真实 active 文件的格式。
+格式为每行一个新闻组。新闻组名称之后是最高
+文章编号、最低文章编号。最后是字母 y 或 m。
+m 表示该新闻组是 moderated（受审核）的。
+y 表示允许发帖。
+
+.SH "窗口"
+
+发现未读新闻时，会弹出一个窗口。窗口中列出
+新闻组名称及每组未读文章数（除非被 -display
+标志抑制）。当不再有任何未读新闻时，窗口消失
+（不过进程仍继续运行）。
+
+.SH "按钮"
+
+可通过 bind 命令分配按钮或按键绑定。可随意
+更改。默认的 bind 命令为：
+
+.nf
+
+bind .list <1> help
+bind .list <2> update-now
+bind .list <3> unmapwindow
+
+.fi
+
+默认情况下，按钮 1（左键）绑定到 "help"。
+help 命令使 tknewsbiff 弹出帮助窗口。
+
+默认情况下，按钮 2（中键）绑定到 "update-now"。
+update-now 命令使 tknewsbiff 立即检查未读新闻。
+若你的新闻服务器很慢、维护的新闻组非常多，
+或者配置文件中模式很多，tknewsbiff 可能在实际
+更新窗口前耗费相当长时间。
+
+默认情况下，按钮 3（右键）绑定到 "unmapwindow"。
+unmapwindow 命令使 tknewsbiff 从显示中移除窗口，
+直到下次发现未读新闻为止。（mapwindow 命令使
+tknewsbiff 恢复窗口。）
+
+例如，下面是一个绑定：在列出窗口中按住 shift
+键并按按钮 1 时，弹出 xterm 并运行 rn。
+
+.nf
+
+bind .list <Shift-1> {
+	exec xterm -e rn &
+}
+
+.fi
+
+下面是一个类似的绑定。不过它会告诉 rn 只查看
+按下时鼠标下方的那个新闻组。（"display_list"
+变量稍后在本手册页中描述。）
+
+.nf
+
+bind .list <Shift-1> {
+	exec xterm -e rn [lindex $display_list [.list nearest %y]] &
+}
+
+.fi
+
+.SH "其他命令和变量"
+
+已提到的内置命令有：watch、ignore、display、
+help、update-now、unmapwindow 和 mapwindow。
+
+也可以给出任何 Tcl 和 Tk 命令。特别是，新闻组
+列表存储在列表部件 ".list" 中，滚动条存储在
+滚动条部件 ".scroll" 中。因此，例如，若想更改
+新闻组列表的前景色和背景色，可以说：
+
+.nf
+
+	.list config -bg honeydew1 -fg orchid2
+
+.fi
+
+这些也可以通过 X 资源数据库控制。然而，
+配置文件允许对任意复杂的命令求值，而不只是
+简单赋值。
+
+某些 Tcl/Tk 命令可能干扰 tknewsbiff 的正常
+功能。对于有足够知识首先给出这些命令的人
+来说，这些大概显而易见。举个简单的例子，
+程序假设列表框中的字体是等宽字体。若使用
+可变宽度字体，新闻组很可能无法对齐。
+
+以下变量可以访问，可用于较冷门的用途。其他
+所有变量都是私有的。私有变量和命令以 "_" 开头，
+因此你不必担心意外冲突。
+
+数组 "db" 是一个数据库，维护有关已读和未读
+新闻的信息。db($newsgroup,hi) 是存在的最高
+文章编号。db($newsgroup,seen) 是你已阅读的
+最高文章编号。
+
+若干列表维护有用信息。"active_list" 是已知
+新闻组的列表。"seen_list" 是处理 -new 和
+-display 标志至今已见到的新闻组列表。
+"previous_seen_list" 是上一个周期的 "seen_list"。
+"ignore_list" 是要忽略的新闻组模式列表。
+"watch_list" 是要监视的新闻组模式列表。
+"display_list" 是下次有机会时将显示的新闻组列表。
+
+.SH "更新你的文件"
+
+tknewsbiff 每次醒来检查未读新闻时，都会自动
+重新读取配置文件。若要强制 tknewsbiff 立即
+重新读取文件（例如在测试新配置，或刚修改了
+newsrc 文件时），请在显示窗口中按按钮 2
+（见上文「按钮」）。
+
+.SH "注意事项"
+
+tknewsbiff 把未读文章数定义为存在的最高文章
+编号减去你已读的最高文章编号。因此，若你读过
+该新闻组的最后一篇文章但没读其他文章，
+tknewsbiff 会认为没有未读文章。（通过读取
+active 文件无法做得更好，而通过 NNTP 更准确
+地做到这一点会非常耗时，因为服务器没有高效
+的方式报告其新闻组中自身的空洞。）幸运的是，
+大多数人把这种定义视为一种特性。它让你可以
+阅读文章，然后把它们标记为 "未读"，而
+tknewsbiff 不会继续告诉你它们未读。
+
+.SH "无谓的担忧"
+
+你的新闻管理员可能会担心，许多人使用
+tknewsbiff 会严重影响 NNTP 服务器。事实上，
+即使 delay 非常低，影响也可忽略不计。为收集
+所需全部信息，tknewsbiff 只使用一次 NNTP
+查询——它只请求 active 文件。NNTP 服务器不做
+计算、格式化等，只是发送该文件。所有有意思的
+处理都在本地的 tknewsbiff 程序自身中完成。
+
+.SH "缺陷"
+
+本手册页比程序还长。
+
+.SH "相关命令"
+.I
+"Exploring Expect: A Tcl-Based Toolkit for Automating Interactive Programs"
+\fR作者 Don Libes，O\(aqReilly and Associates，1995 年 1 月\&。
+.SH "作者"
+Don Libes，美国国家标准与技术研究院
