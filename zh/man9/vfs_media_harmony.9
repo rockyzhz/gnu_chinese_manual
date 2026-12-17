@@ -1,0 +1,166 @@
+'\" t
+.\"     Title: vfs_media_harmony
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_MEDIA_HARMONY" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_media_harmony \- 允许多个 Avid 客户端共享网络驱动器\&。
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = media_harmony
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+vfs_media_harmony
+VFS 模块允许 Avid 剪辑工作站共享网络驱动器\&。
+它通过以下方式做到这一点：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 1.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  1." 4.2
+.\}
+为每个客户端提供各自的 Avid msmMMOB\&.mdb 和
+msmFMID\&.pmr 文件副本，并创建相应目录\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 2.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  2." 4.2
+.\}
+允许每个客户端显式控制 Avid 应用在 Avid 媒体目录上
+看到的写入时间\&。
+.RE
+.sp
+.RE
+.PP
+本模块可以堆叠使用\&。
+.SH "配置"
+.PP
+vfs_media_harmony
+会自动把客户端针对 Avid 数据库文件或 Avid
+Creating 目录的请求重定向到该客户端专属的文件版本\&。
+要使这部分功能生效，除了启用本模块之外无需额外配置\&。
+.PP
+如果 Mac 和 Windows Avid 客户端要访问同一个文件夹，
+应为它们配置单独的共享定义，并在 Windows 共享中
+排除隐藏的 Mac 文件\&。参见“示例”\&。
+.PP
+要允许每个客户端控制 Avid 应用何时刷新其 Avid 数据库，
+请为每个客户端和每个 Avid 媒体目录创建名为
+[avid_dir_name]_[client_ip_address]_[client_username]
+的文件\&。要触发 Avid 数据库刷新，
+请更新这些文件的写入时间\&。参见“示例”\&。
+.PP
+还必须设置
+cache locked write times = no
+选项，客户端才能控制其 Avid 媒体文件夹的写入时间\&。
+.SH "示例"
+.PP
+为 Mac 和 Windows 客户端启用 media_harmony：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[avid_mac]\fR
+	\m[blue]\fBpath = /avid\fR\m[]
+	\m[blue]\fBvfs objects = media_harmony\fR\m[]
+	\m[blue]\fBcache locked write times = no\fR\m[]
+        \fI[avid_win]\fR
+	\m[blue]\fBpath = /avid\fR\m[]
+	\m[blue]\fBvfs objects = media_harmony\fR\m[]
+	\m[blue]\fBcache locked write times = no\fR\m[]
+	\m[blue]\fBveto files = /\&.DS_Store/\&._@/\&.Trash@/\&.Spotlight@/\&.hidden/\&.hotfiles@/\&.vol/\fR\m[]
+	\m[blue]\fBdelete veto files = yes\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+创建允许用户 david 和 susan 控制各自 Avid 数据库刷新的文件：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+	touch \*(Aq/avid/OMFI MediaFiles_192\&.168\&.1\&.10_david\*(Aq \e
+		\*(Aq/avid/OMFI MediaFiles_192\&.168\&.1\&.11_susan\*(Aq \e
+		\*(Aq/avid/Avid MediaFiles/MXF/1_192\&.168\&.1\&.10_david\*(Aq \e
+		\*(Aq/avid/Avid MediaFiles/MXF/1_192\&.168\&.1\&.11_susan\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+为用户 david 触发 Avid 数据库刷新：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+	touch \*(Aq/avid/OMFI MediaFiles_192\&.168\&.1\&.10_david\*(Aq \e
+		\*(Aq/avid/Avid MediaFiles/MXF/1_192\&.168\&.1\&.10_david\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+如果要管理大量 Avid 媒体文件夹，
+可以给每位剪辑师一份经过适当修改的
+examples/scripts/vfs/media_harmony/trigger_avid_update\&.py，
+用来创建和更新这些文件\&。
+.SH "注意事项"
+.PP
+vfs_media_harmony
+设计用于在 Avid MediaFiles 或 OMFI MediaFiles 目录中
+查找媒体的 Avid 剪辑应用\&。
+它并非设计为在所有情况下都按预期用于一般用途\&。
+例如：即使某个客户端专属文件（如
+msmMMOB\&.mdb_192\&.168\&.1\&.10_userx）不出现在目录列表中，
+仍然可以将其打开\&。
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
