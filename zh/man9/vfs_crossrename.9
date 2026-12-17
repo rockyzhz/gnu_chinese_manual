@@ -1,0 +1,112 @@
+'\" t
+.\"     Title: vfs_crossrename
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_CROSSRENAME" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_crossrename \- 在服务器端跨文件系统重命名文件
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = crossrename
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+vfs_crossrename
+VFS 模块允许在源和目标位于不同物理设备时
+仍执行服务器端重命名操作\&。
+在资源管理器中，如果“移动”发生在单个共享或设备内部，
+通常就是重命名操作\&。
+通常这类重命名会返回 NT_STATUS_NOT_SAME_DEVICE，
+客户端只能手动复制并删除来移动文件\&。
+如果由服务器通过复制完成重命名，效率会高得多\&。
+vfs_crossrename 就尝试在服务器端执行这种跨设备重命名\&。
+.PP
+不过，本模块目前尚不能解决以下限制：
+.PP
+.RS 4
+.PP
+文件的 ACL 不会被保留，
+.RE
+.PP
+.RS 4
+.PP
+EA 中的元数据不会被保留，
+.RE
+.PP
+.RS 4
+.PP
+整个子目录的重命名无法递归执行，此时仍返回
+STATUS_NOT_SAME_DEVICE，由客户端决定如何处理，
+.RE
+.PP
+.RS 4
+.PP
+大文件的重命名操作可能导致客户端挂起，
+因为客户端期望重命名操作很快返回\&。
+.RE
+.PP
+本模块并非完全可堆叠\&。它可以与其他模块组合，
+但应放在
+vfs objects
+列表的最后\&。它会直接访问操作系统文件系统中的文件\&。
+.SH "选项"
+.PP
+crossrename:sizelimit = BYTES
+.RS 4
+只有文件大小不超过以 MiB 计的给定大小时，才会执行
+服务器端跨设备重命名，以避免超时\&。
+sizelimit 的默认值为 20（MiB）
+.RE
+.SH "示例"
+.PP
+在共享内部为最大 50MB 的所有文件启用服务器端跨设备重命名：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[testshare]\fR
+	\m[blue]\fBpath = /data/mounts\fR\m[]
+	\m[blue]\fBvfs objects = crossrename\fR\m[]
+	\m[blue]\fBcrossrename:sizelimit = 50\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
