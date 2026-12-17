@@ -1,0 +1,202 @@
+.ll 140
+.TH "AUTOEXPECT" "9" "30 June 1995" "" "用户命令"
+.SH "名称"
+autoexpect \- 通过观察会话生成 Expect 脚本
+.SH "概述"
+.B autoexpect
+[
+.I args
+]
+[
+.I program args...
+]
+.SH "简介"
+
+autoexpect 会观察你与另一个程序的交互，并创建
+一个能重现这些交互的 Expect 脚本。对于直线式
+脚本，autoexpect 比手写脚本省下大量时间。即使
+你是 Expect 专家，也会发现用 autoexpect 来自动化
+交互中比较无脑的部分很方便。把 autoexpect 脚本
+的片段剪贴拼合起来，比从头写容易得多。如果你
+是个新手，甚至可能只需要学会怎样调用 autoexpect，
+无须再学任何 Expect 知识。
+
+使用 autoexpect 最简单的方式是在命令行不带参数
+地调用它。例如：
+
+	% autoexpect
+
+默认情况下，autoexpect 会为你派生一个 shell。
+如果给出程序名和参数，autoexpect 就会派生那个
+程序。例如：
+
+	% autoexpect ftp ftp.cme.nist.gov
+
+派生出的程序运行起来后，正常与之交互即可。当
+你退出该 shell（或你指定的程序）时，autoexpect
+会为你创建一个新脚本。默认情况下，autoexpect
+把新脚本写入 \&``script.exp\&''。你可以用 \-f 选项
+后跟新的脚本名来改变这一点。
+
+下面的示例运行 \&``ftp ftp.cme.nist.gov\&''，并把
+生成的 Expect 脚本存入文件 \&``nist\&''。
+.nf
+
+	% autoexpect \-f nist ftp ftp.cme.nist.gov
+
+.fi
+必须理解：autoexpect 并不保证生成的脚本能用，
+因为它不可避免地要对某些事情进行猜测 \(en
+而且偶尔会猜错。不过，找出并修正这些问题通常
+非常容易。典型的问题有：
+.RS
+.TP 4
+\(bu
+时机。多得惊人的程序（rn、ksh、zsh、telnet 等\&）
+和设备（如调制解调器）会忽略在提示符出现后
+\&``太快\&'' 到达的按键。如果你发现新脚本在某处
+卡住，试着在上一次 send 之前加一小段 sleep。
+
+你可以通过改写生成脚本开头附近的变量
+\&``force_conservative\&''，在整个脚本中强制启用
+这种行为。这种 \&``保守\&'' 模式会让 autoexpect
+在发送每个字符之前自动短暂停顿（十分之一秒）。
+据我所知，这能让所有程序都安分下来。
+
+如果你只是想快速确认问题确实出在时机上（或者
+根本不在乎脚本跑得多快），这种保守模式就很有用。
+在生成脚本之前，也可以用 \-c 选项强制启用同样的
+模式。
+
+幸运的是，这种时机问题很罕见。例如，telnet
+只在进入其转义序列之后才忽略字符。调制解调器
+只在第一次连接到它之后立即忽略字符。少数程序
+会一直表现出这种行为，但通常有个开关可以关掉
+它。例如，rn 的 \-T 选项就能禁用这种行为。
+
+下面的示例以保守模式启动 autoexpect。
+.nf
+
+	autoexpect \-c
+
+.fi
+\-C 选项定义一个用于切换保守模式的按键。下面的
+示例以 ^L 作为切换键启动 autoexpect（此时为非
+保守模式）。（注意 ^L 要原样输入 \(en 即输入一个
+真正的 control-L）。
+.nf
+
+	autoexpect \-C ^L
+
+.fi
+下面的示例以 ^L 作为切换键、以保守模式启动
+autoexpect。
+.nf
+
+	autoexpect \-c \-C ^L
+
+.fi
+.TP
+\(bu
+回显。许多程序会回显字符。例如，如果你向 shell
+输入 \&``more\&''，autoexpect 实际看到的是：
+.nf
+
+	you typed 'm',
+	computer typed 'm',
+	you typed 'o',
+	computer typed 'o',
+	you typed 'r',
+	computer typed 'r',
+	...
+.fi
+
+如果不了解具体程序，就无法知道你每次输入下一个
+字符前是否在等待前一个字符的回显。如果 autoexpect
+看到字符被回显，它会假定可以把这些字符作为一组
+一次性发送，而不必按它们原先出现的交错方式发送。
+这样脚本读起来更舒服。不过，如果你确实必须等到
+每个字符回显后才能继续输入，这种假定就可能不对。
+
+.TP
+\(bu
+变化。autoexpect 会把交互中的每个字符都记录在
+脚本里。这样做是好的，因为它让你能够判断哪些
+内容重要、哪些可以用模式匹配代替。
+
+另一方面，如果你使用的命令输出每次运行都不一样，
+生成的脚本就无法正确工作。例如，\&``date\&'' 命令
+每次产生的输出都不同。所以，在运行 autoexpect 时
+使用 date 命令，必定会生成一个需要编辑才能工作
+的脚本。
+
+\-p 选项让 autoexpect 进入 \&``提示符模式\&''。在这种
+模式下，autoexpect 只查找程序输出的最后一行 \-
+通常就是提示符。这能解决 date 的问题（见上文）
+以及大多数其他问题。
+
+下面的示例以提示符模式启动 autoexpect。
+.nf
+
+	autoexpect \-p
+
+.fi
+\-P 选项定义一个用于切换提示符模式的按键。下面的
+示例以 ^P 作为切换键启动 autoexpect（此时为非
+提示符模式）。注意 ^P 要原样输入 \(en 即输入一个
+真正的 control-P。
+.nf
+
+	autoexpect \-P ^P
+
+.fi
+下面的示例以 ^P 作为切换键、以提示符模式启动
+autoexpect。
+.nf
+
+	autoexpect \-p \-P ^P
+
+.fi
+.RE
+.SH "其他选项"
+.B \-quiet
+选项会关闭 autoexpect 产生的提示性消息。
+
+.B \-Q
+选项指定一个引号字符，用来输入那些否则会被
+autoexpect 当作切换键而吞掉的字符。
+
+下面的示例展示了同时使用若干选项，并用引号
+字符来原样输入各个切换键。
+.nf
+
+	autoexpect \-P ^P \-C ^L \-Q ^Q
+
+.fi
+.SH "风格"
+
+不知道 Expect 程序是否有什么 \&``风格\&'' 可言，
+但 autoexpect 绝不应该被当作风格的典范。例如，
+autoexpect 使用了 Expect 中专为计算机生成脚本
+而设计的特性。所以，不要试图忠实地写出看起来
+像是 autoexpect 生成的脚本。那没有用。
+
+另一方面，autoexpect 脚本确实展示了某些值得
+一看的东西。例如，只需把字符串交给 autoexpect
+跑一遍，就能看出在 Tcl 脚本中使用任意字符串时
+应该怎样加引号。
+
+.SH "相关命令"
+.I
+"Exploring Expect: A Tcl-Based Toolkit for Automating Interactive Programs"
+\fRDon Libes 著，
+O\&'Reilly and Associates，1995 年 1 月。
+.SH "作者"
+Don Libes，美国国家标准与技术研究院
+
+.B expect
+and
+.B autoexpect
+are in the public domain.
+NIST and I would
+appreciate credit if these programs or parts of them are used.
