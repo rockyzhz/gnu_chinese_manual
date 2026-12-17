@@ -1,0 +1,217 @@
+.ll 140
+.TH DEVLINK\-DEV "9" "5 Jan 2021" "iproute2" "系统管理命令"
+.SH "名称"
+.ad l
+vdpa-dev \- vdpa 设备配置
+.SH "概述"
+.sp
+.ad l
+.in +8
+.ti -8
+.B vdpa
+.B dev
+.RI "[ " OPTIONS " ] "
+.RI  " { " COMMAND | " "
+.BR help " }"
+.sp
+
+.ti -8
+.IR OPTIONS " := { "
+\fB\-V\fR[\fIersion\fR]
+}
+
+.ti -8
+.B vdpa dev show
+.RI "[ " DEV " ]"
+
+.ti -8
+.B vdpa dev help
+
+.ti -8
+.B vdpa dev add
+.B name
+.I NAME
+.B mgmtdev
+.I MGMTDEV
+.RI "[ device_features " DEVICE_FEATURES " ]"
+.RI "[ mac " MACADDR " ]"
+.RI "[ mtu " MTU " ]"
+.RI "[ max_vqp " MAX_VQ_PAIRS " ]"
+
+.ti -8
+.B vdpa dev del
+.I DEV
+
+.ti -8
+.B vdpa dev config show
+.RI "[ " DEV " ]"
+
+.ti -8
+.B vdpa dev vstats show
+.I DEV
+.B qidx
+.I QUEUE_INDEX
+
+.ti -8
+.B vdpa dev set
+.B name
+.I NAME
+.B mac
+.RI "[ " MACADDR " ]"
+
+.SH "描述"
+.ad l
+.SS "vdpa dev show \- 显示 vdpa 设备属性"
+.ad l
+
+.PP
+.I "DEV"
+\- 指定要显示的 vdpa 设备。
+若省略该参数，则列出所有设备。
+
+.in +4
+格式为：
+.in +2
+VDPA_DEVICE_NAME
+
+.SS "vdpa dev add \- 添加新的 vdpa 设备"
+.ad l
+
+.TP
+.BI name " NAME"
+要添加的新 vdpa 设备的名称。
+
+.TP
+.BI mgmtdev " MGMTDEV"
+用于添加设备的管理设备名称。
+
+.PP
+.BI device_features " DEVICE_FEATURES"
+指定为新 vdpa 设备配置的 virtio 设备特性位掩码。
+
+相关位定义见 include/uapi/linux/virtio*h。
+
+具体位值参见 VIRTIO_F_ 和 VIRTIO_XXX（如 NET）_F_ 等宏。
+
+此参数可选。
+
+.BI mac " MACADDR"
+\- 指定新 vdpa 设备的 MAC 地址。
+仅适用于网络类型的 vdpa 设备。此参数可选。
+
+.BI mtu " MTU"
+\- 指定新 vdpa 设备的 MTU。
+仅适用于网络类型的 vdpa 设备。此参数可选。
+
+.SS "vdpa dev del \- 删除 vdpa 设备"
+.ad l
+
+.PP
+.I "DEV"
+\- 指定要删除的 vdpa 设备。
+
+.SS "vdpa dev config show \- 显示指定设备或所有设备的配置"
+.ad l
+
+.PP
+.I "DEV"
+\- 指定要显示其配置的 vdpa 设备。
+若省略该参数，则列出所有设备的配置。
+
+.in +4
+格式为：
+.in +2
+VDPA_DEVICE_NAME
+
+.SS "vdpa dev vstats show \- 显示指定设备和 virtqueue 索引的厂商特定统计信息。信息以名称-值对形式给出，其中 name 为字段名，value 为其数值"
+.ad l
+
+.TP
+.BI "DEV"
+\- 指定要查询的 vdpa 设备
+
+.TP
+.BI qidx " QUEUE_INDEX"
+\- 指定要查询的 virtqueue 索引
+
+.SS "vdpa dev set \- 设置 vdpa 设备的配置"
+.ad l
+
+.BI name " NAME"
+\- 要配置的 vdpa 设备名称。
+
+.BI mac " MACADDR"
+\- 指定 vdpa 设备的 MAC 地址。
+仅适用于网络类型的 vdpa 设备。
+
+.SH "示例"
+.ad l
+.PP
+vdpa dev show
+.RS 4
+显示系统上的所有 vdpa 设备。
+.RE
+.PP
+vdpa dev show foo
+.RS 4
+显示指定的 vdpa 设备。
+.RE
+.PP
+vdpa dev add name foo mgmtdev vdpa_sim_net
+.RS 4
+在管理设备 vdpa_sim_net 上添加名为 foo 的 vdpa 设备。
+.RE
+.PP
+vdpa dev add name foo mgmtdev vdpa_sim_net device_features 0x300020000
+.RS 4
+在管理设备 vdpa_sim_net 上添加名为 foo 的 vdpa 设备，
+其 device_features 为 0x300020000。
+.RE
+.PP
+vdpa dev add name foo mgmtdev vdpa_sim_net mac 00:11:22:33:44:55
+.RS 4
+在管理设备 vdpa_sim_net 上添加名为 foo 的 vdpa 设备，
+其 MAC 地址为 00:11:22:33:44:55。
+.RE
+.PP
+vdpa dev add name foo mgmtdev vdpa_sim_net mac 00:11:22:33:44:55 mtu 9000
+.RS 4
+在管理设备 vdpa_sim_net 上添加名为 foo 的 vdpa 设备，
+其 MAC 地址为 00:11:22:33:44:55，MTU 为 9000 字节。
+.RE
+.PP
+vdpa dev add name foo mgmtdev auxiliary/mlx5_core.sf.1 mac 00:11:22:33:44:55 max_vqp 8
+.RS 4
+在管理设备 auxiliary/mlx5_core.sf.1 上添加名为 foo 的 vdpa 设备，
+其 MAC 地址为 00:11:22:33:44:55，最多 8 个 virtqueue 对。
+.RE
+.PP
+vdpa dev del foo
+.RS 4
+删除之前创建的名为 foo 的 vdpa 设备。
+.RE
+.PP
+vdpa dev config show foo
+.RS 4
+显示名为 foo 的设备的 vdpa 配置。
+.RE
+.PP
+vdpa dev vstats show vdpa0 qidx 1
+.RS 4
+显示 vdpa 设备 vdpa0 和 virtqueue 索引 1 的厂商特定统计信息。
+.RE
+.PP
+vdpa dev set name vdpa0 mac 00:11:22:33:44:55
+.RS 4
+为 vdpa 设备 vdpa0 设置特定的 MAC 地址。
+.RE
+
+.SH "相关命令"
+.ad l
+.BR vdpa (8),
+.BR vdpa-mgmtdev (8),
+.br
+
+.SH "作者"
+.ad l
+Parav Pandit <parav@nvidia.com>
