@@ -1,0 +1,175 @@
+.ll 140
+.TH "SYSTEMD\-FACTORY\-RESET" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd\-factory\-reset, systemd\-factory\-reset\-request\&.service, systemd\-factory\-reset\-complete\&.service, systemd\-factory\-reset\&.socket, systemd\-factory\-reset@\&.service \- 请求或完成恢复出厂设置操作，或查询当前恢复出厂设置模式
+.SH "概述"
+.PP
+/usr/lib/systemd/systemd\-factory\-reset
+.PP
+systemd\-factory\-reset\-request\&.service
+.PP
+systemd\-factory\-reset\-complete\&.service
+.PP
+systemd\-factory\-reset\&.socket
+.PP
+systemd\-factory\-reset@\&.service
+.SH "描述"
+.PP
+systemd\-factory\-reset
+是一个工具，
+可查询当前的恢复出厂设置状态、
+请求恢复出厂设置操作，
+或完成该操作\&.
+.PP
+其中部分功能也可通过
+/run/systemd/io\&.systemd\&.FactoryReset
+Varlink 服务获得
+（由
+systemd\-factory\-reset\&.socket/systemd\-factory\-reset@\&.service
+单元实现）\&.
+.PP
+关于恢复出厂设置逻辑的概览，
+参见
+\m[blue]\fBFactory Reset\fR\m[]\&\s-2\u[1]\d\s+2\&.
+.SH "命令"
+.PP
+/usr/lib/systemd/systemd\-factory\-reset
+可执行文件也可从命令行调用，
+接受下列命令参数之一：
+.PP
+\fBstatus\fR
+.RS 4
+报告当前的恢复出厂设置状态\&.
+报告下列值之一：
+"unsupported"
+（操作系统不支持恢复出厂设置逻辑）、
+"unspecified"
+（未请求恢复出厂设置，但也没有被显式关闭）、
+"off"
+（恢复出厂设置逻辑已通过内核命令行选项显式关闭）、
+"on"
+（恢复出厂设置当前已启用并正在执行）、
+"complete"
+（恢复出厂设置逻辑在本次启动期间运行过，现已完成）、
+"pending"
+（已请求在下次启动时执行恢复出厂设置）\&.
+.sp
+若恢复出厂设置机制当前不生效，
+则退出状态为 0；
+若正在执行恢复出厂设置，
+则为 10；
+若正等待下次启动执行，
+则为 11\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fBrequest\fR
+.RS 4
+请求在下次启动时执行恢复出厂设置操作\&.
+.sp
+请注意，
+这是一个相当底层的操作\&.
+请求恢复出厂设置操作的主要接口是启动
+factory\-reset\&.target
+单元\&.
+.sp
+这会设置
+\fIFactoryResetRequest\fR
+EFI 变量，
+参见下文\&.
+.sp
+该操作在
+systemd\-factory\-reset\-request\&.service
+单元启动时执行
+（通常是挂在
+factory\-reset\&.target
+之前并按序排列的服务之一）\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fBcancel\fR
+.RS 4
+取消此前请求过（但尚未执行）的恢复出厂设置操作\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fBcomplete\fR
+.RS 4
+把正在进行的恢复出厂设置操作标记为已完成\&.
+.sp
+该操作在
+systemd\-factory\-reset\-complete\&.service
+单元启动时执行
+（通常是挂在
+factory\-reset\-now\&.target
+之后并按序排列的服务之一）\&.
+.sp
+Added in version 258\&.
+.RE
+.SH "选项"
+.PP
+可识别下列选项：
+.PP
+\fB\-\-retrigger\fR
+.RS 4
+与
+\fBcomplete\fR
+命令一起使用时，
+重新触发所有块设备，
+这可能使此前因恢复出厂设置逻辑存在而无法使用的
+自动发现的设备变得可用\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-quiet\fR, \fB\-q\fR
+.RS 4
+抑制
+\fBstatus\fR
+的状态输出，
+但仍按文档所述设置退出状态\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "EFI 变量"
+.PP
+下列 EFI 变量由
+\fBsystemd\-factory\-reset\fR
+设置和读取，
+位于厂商 UUID
+"8cf2644b\-4b0b\-428f\-9387\-6d876050dc67"
+之下，
+用于在本次启动与下次启动之间传递信息\&.
+.PP
+\fIFactoryResetRequest\fR
+.RS 4
+每次请求下次启动执行恢复出厂设置时都会被设置，
+恢复出厂设置完成后被删除\&.
+其中包含描述请求方操作系统的 JSON 数据，
+以免在多启动系统中产生混淆\&.
+.sp
+Added in version 258\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-factory-reset-generator\fR(8), \fBsystemd.special\fR(7), \m[blue]\fBFactory Reset\fR\m[]\&\s-2\u[1]\d\s+2
+.SH "注意事项"
+.IP " 1." 4
+Factory Reset
+.RS 4
+.ad l
+\%https://systemd.io/FACTORY_RESET
+.RE
