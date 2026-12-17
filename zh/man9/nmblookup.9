@@ -1,0 +1,401 @@
+'\" t
+.\"     Title: nmblookup
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: User Commands
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "NMBLOOKUP" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+nmblookup \- 用于查询 NetBIOS 名称的 NetBIOS over TCP/IP 客户端
+.SH "概述"
+.HP \w'\ 'u
+nmblookup [\-M|\-\-master\-browser] [\-\-recursion] [\-S|\-\-status] [\-r|\-\-root\-port] [\-A|\-\-lookup\-by\-ip] [\-B|\-\-broadcast=BROADCAST\-ADDRESS] [\-U|\-\-unicast=UNICAST\-ADDRESS] [\-T|\-\-translate] [\-f|\-\-flags] [\-?|\-\-help] [\-\-usage] [\-d|\-\-debuglevel=DEBUGLEVEL] [\-\-debug\-stdout] [\-\-configfile=CONFIGFILE] [\-\-option=name=value] [\-l|\-\-log\-basename=LOGFILEBASE] [\-\-leak\-report] [\-\-leak\-report\-full] [\-R|\-\-name\-resolve=NAME\-RESOLVE\-ORDER] [\-O|\-\-socket\-options=SOCKETOPTIONS] [\-m|\-\-max\-protocol=MAXPROTOCOL] [\-n|\-\-netbiosname=NETBIOSNAME] [\-\-netbios\-scope=SCOPE] [\-W|\-\-workgroup=WORKGROUP] [\-\-realm=REALM] {name}
+.SH "描述"
+.PP
+本工具是
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+nmblookup
+用于查询 NetBIOS 名称，并通过 NetBIOS over TCP/IP 查询
+将其映射到网络中的 IP 地址\&。这些选项允许将名称查询定向
+到特定的 IP 广播区域或特定的机器\&。所有查询都通过 UDP
+完成\&。
+.SH "选项"
+.PP
+\-M|\-\-master\-browser
+.RS 4
+通过查找类型为
+\fB0x1d\fR
+的 NetBIOS
+\fIname\fR
+来搜索主浏览器\&。如果
+\fI name\fR
+为 "\-"，则对特殊名称
+\fB__MSBROWSE__\fR
+执行查询\&。请注意，要使用名称 "\-"，您需要确保
+"\-" 不会被解析为参数，例如使用：
+\fBnmblookup \-M \-\- \-\fR\&。
+.RE
+.PP
+\-\-recursion
+.RS 4
+在数据包中设置递归期望位，以执行递归查询\&。当向运行
+WINS 服务器的机器发送名称查询，且用户希望查询该 WINS 服务器
+中的名称时，就会使用此选项\&。如果未设置该位，则改用机器上
+普通的（广播响应的）NetBIOS 处理代码\&。详情请参见
+RFC1001 和 RFC1002\&。
+.RE
+.PP
+\-S|\-\-status
+.RS 4
+名称查询返回 IP 地址后，还会执行节点状态查询\&。
+节点状态查询会返回主机上已注册的 NetBIOS 名称\&。
+.RE
+.PP
+\-r|\-\-root\-port
+.RS 4
+尝试绑定到 UDP 端口 137 以发送和接收 UDP 数据报\&。
+此选项存在的原因是 Windows 95 的一个缺陷：它会忽略请求
+数据包的源端口，只回复到 UDP 端口 137\&。遗憾的是，在
+大多数 UNIX 系统上，绑定此端口需要 root 权限；此外，如果
+\fBnmbd\fR(8)
+守护进程正在本机运行，它也会绑定到此端口\&。
+.RE
+.PP
+\-A|\-\-lookup\-by\-ip
+.RS 4
+将
+\fIname\fR
+解释为 IP 地址，并对该地址执行节点状态查询\&。
+.RE
+.PP
+\-B|\-\-broadcast <broadcast address>
+.RS 4
+将查询发送到给定的广播地址\&。不指定此选项时，
+nmblookup 的默认行为是将查询发送到网络接口的广播地址，
+这些地址或者自动探测得到，或者在
+\fBsmb.conf\fR(5)
+文件的
+\fIinterfaces\fR
+参数中定义\&。
+.RE
+.PP
+\-U|\-\-unicast <unicast address>
+.RS 4
+向指定的地址或主机
+\fIunicast address\fR
+执行单播查询\&。
+要查询 WINS 服务器，需要此选项（以及
+\fI\-R\fR
+选项）\&。
+.RE
+.PP
+\-T|\-\-translate
+.RS 4
+这会使查询中发现的任何 IP 地址都通过反向 DNS 查询
+转换为 DNS 名称，并在每个
+.sp
+\fIIP address \&.\&.\&.\&. NetBIOS name\fR
+.sp
+对（即正常输出）之前打印出来\&。
+.RE
+.PP
+\-f|\-\-flags
+.RS 4
+显示适用于所查询名称的标志\&。可能的答案为以下零个或多个：
+Response、Authoritative、Truncated、Recursion_Desired、
+Recursion_Available、Broadcast\&。
+.RE
+.PP
+name
+.RS 4
+这是被查询的 NetBIOS 名称\&。取决于前面的选项，它可能是
+一个 NetBIOS 名称或 IP 地址\&。如果是 NetBIOS 名称，
+则可以通过在名称后追加 \*(Aq#<type>\*(Aq 来指定不同的名称
+类型\&。该名称也可以是 \*(Aq*\*(Aq，这会返回广播区域内的
+所有已注册名称\&。
+.RE
+.PP
+\-d|\-\-debuglevel=level
+.RS 4
+\fIlevel\fR
+是 0 到 10 之间的整数\&。未指定该参数时，客户端应用程序的
+默认值为 1\&。
+.sp
+该值越高，日志文件中记录的服务器活动信息就越详细\&。
+级别 0 只记录严重错误和重要警告\&。级别 1 适合日常运行，
+只产生少量有关所执行操作的信息\&。
+.sp
+大于 1 的级别会产生相当多的日志数据，只应在排查问题时
+使用\&。大于 3 的级别仅供开发者使用，会产生极其庞大的
+日志数据，其中大部分内容非常晦涩难懂\&。
+.sp
+注意，在此处指定该参数将覆盖
+\m[blue]\fBlog level\fR\m[]
+参数在
+/etc/samba/smb\&.conf
+文件中的设置\&。
+.RE
+.PP
+\-\-debug\-stdout
+.RS 4
+将调试输出重定向到 STDOUT\&。默认情况下，所有客户端
+都将日志记录到 STDERR\&。
+.RE
+.PP
+\-\-configfile=<configuration file>
+.RS 4
+所指定的文件包含客户端所需的配置细节\&。该文件中的信息
+可能同时适用于客户端和服务器，也可能只提供客户端特有的
+选项，例如
+\m[blue]\fBclient smb encrypt\fR\m[]\&。更多信息请参见
+/etc/samba/smb\&.conf
+\&。默认配置文件名在编译时确定\&。
+.RE
+.PP
+\-\-option=<name>=<value>
+.RS 4
+从命令行将
+\fBsmb.conf\fR(5)
+选项 "<name>" 设为值 "<value>"\&。它会覆盖编译时
+内置的默认值以及从配置文件读取的选项\&。如果名称或值
+中包含空格，请将整个 \-\-option=name=value 用引号括起来\&。
+.RE
+.PP
+\-l|\-\-log\-basename=logdirectory
+.RS 4
+日志/调试文件的基本目录名\&。系统会自动附加扩展名
+\fB"\&.progname"\fR
+（例如 log\&.smbclient、log\&.smbd 等）\&。
+客户端永远不会删除日志文件\&。
+.RE
+.PP
+\-\-leak\-report
+.RS 4
+退出时启用 talloc 泄漏报告\&。
+.RE
+.PP
+\-\-leak\-report\-full
+.RS 4
+退出时启用完整的 talloc 泄漏报告\&。
+.RE
+.PP
+\-V|\-\-version
+.RS 4
+打印程序版本号\&。
+.RE
+.PP
+\-R|\-\-name\-resolve=NAME\-RESOLVE\-ORDER
+.RS 4
+此选项用于确定解析主机名到 IP 地址时使用哪些命名服务，
+以及使用顺序\&。该选项接受由不同名称解析选项组成的、
+以空格分隔的字符串\&。最好将整个
+\-\-name\-resolve=NAME\-RESOLVE\-ORDER 用引号括起来\&。
+.sp
+选项有："lmhosts"、"host"、"wins" 和 "bcast"\&。
+它们按下述方式解析名称：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBlmhosts\fR：在 Samba 的 lmhosts 文件中查找 IP 地址\&。
+如果 lmhosts 中的行没有附加名称类型的 NetBIOS 名称
+（详情请参见
+\fBlmhosts\fR(5)
+），则任何名称类型在查询时都会匹配\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBhost\fR：使用系统
+/etc/hosts、NIS 或 DNS 查找进行标准的主机名到 IP 地址
+解析\&。这种名称解析方法取决于操作系统，例如在 IRIX 或
+Solaris 上，这可能由
+/etc/nsswitch\&.conf
+文件控制\&。请注意，仅当所查询的 NetBIOS 名称类型为
+0x20（服务器）名称类型时，才会使用此方法，否则将被
+忽略\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBwins\fR：向
+\fIwins server\fR
+参数中列出的 IP 地址查询名称\&。如果未指定 WINS 服务器，
+则忽略此方法\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBbcast\fR：在每个已知的本地接口上执行广播，这些接口
+列在
+\fIinterfaces\fR
+参数中\&。这是最不可靠的名称解析方法，因为它取决于
+目标主机是否位于本地连接的子网上\&。
+.RE
+.sp
+.RE
+如果未设置此参数，则将使用
+/etc/samba/smb\&.conf
+文件参数（\m[blue]\fBname resolve order\fR\m[]）中定义的
+名称解析顺序\&。
+.sp
+默认顺序为 lmhosts、host、wins、bcast\&。如果没有此
+参数，或
+\m[blue]\fBname resolve order\fR\m[]
+参数在
+/etc/samba/smb\&.conf
+文件中没有任何条目，则将按此顺序尝试名称解析方法\&。
+.RE
+.PP
+\-O|\-\-socket\-options=SOCKETOPTIONS
+.RS 4
+在客户端套接字上设置的 TCP 套接字选项\&。有效选项列表
+请参见
+/etc/samba/smb\&.conf
+手册页中的 socket options 参数\&。
+.RE
+.PP
+\-m|\-\-max\-protocol=MAXPROTOCOL
+.RS 4
+该参数（一个字符串）的值是客户端支持的最高协议级别\&。
+.sp
+注意，在此处指定该参数将覆盖
+\m[blue]\fBclient max protocol\fR\m[]
+参数在
+/etc/samba/smb\&.conf
+文件中的设置\&。
+.RE
+.PP
+\-n|\-\-netbiosname=NETBIOSNAME
+.RS 4
+此选项允许您覆盖 Samba 自身使用的 NetBIOS 名称\&。
+这等同于设置
+\m[blue]\fBnetbios name\fR\m[]
+参数在
+/etc/samba/smb\&.conf
+文件中的值\&。但是，命令行设置将优先于
+/etc/samba/smb\&.conf 中的设置\&。
+.RE
+.PP
+\-\-netbios\-scope=SCOPE
+.RS 4
+这指定了一个 NetBIOS 作用域，
+nmblookup
+在生成 NetBIOS 名称时将使用它进行通信\&。有关 NetBIOS
+作用域用法的详情，请参见 rfc1001\&.txt 和 rfc1002\&.txt\&。
+NetBIOS 作用域\fI极少\fR被使用，仅当您是负责管理
+所有要与之通信的 NetBIOS 系统的系统管理员时，才应设置
+此参数\&。
+.RE
+.PP
+\-W|\-\-workgroup=WORKGROUP
+.RS 4
+设置用户名的 SMB 域\&。这会覆盖默认域，默认域是在
+smb\&.conf 中定义的域\&。如果指定的域与服务器的 NetBIOS
+名称相同，则会使客户端使用服务器的本地 SAM（而非域 SAM）
+进行登录\&。
+.sp
+注意，在此处指定该参数将覆盖
+\m[blue]\fBworkgroup\fR\m[]
+参数在
+/etc/samba/smb\&.conf
+文件中的设置\&。
+.RE
+.PP
+\-r|\-\-realm=REALM
+.RS 4
+设置域的 realm\&。
+.sp
+注意，在此处指定该参数将覆盖
+\m[blue]\fBrealm\fR\m[]
+参数在
+/etc/samba/smb\&.conf
+文件中的设置\&。
+.RE
+.PP
+\-?|\-\-help
+.RS 4
+打印命令行选项摘要\&。
+.RE
+.PP
+\-\-usage
+.RS 4
+显示简短的用法信息\&。
+.RE
+.SH "示例"
+.PP
+nmblookup
+可用于查询 WINS 服务器（就像
+nslookup
+用于查询 DNS 服务器一样）\&。要查询 WINS 服务器，
+nmblookup
+必须按如下方式调用：
+.PP
+nmblookup \-U server \-R \*(Aqname\*(Aq
+.PP
+例如，运行：
+.PP
+nmblookup \-U samba\&.org \-R \*(AqIRIX#1B\*(Aq
+.PP
+将向 WINS 服务器 samba\&.org 查询 IRIX 工作组（1B 名称
+类型）的域主浏览器\&。
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本 4\&.23\&.6\-Ubuntu\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "相关命令"
+.PP
+\fBnmbd\fR(8)、
+\fBsamba\fR(7) 与
+\fBsmb.conf\fR(5)\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。目前 Samba 由 Samba Team 作为开源项目继续开发，与 Linux 内核的开发方式类似\&。
