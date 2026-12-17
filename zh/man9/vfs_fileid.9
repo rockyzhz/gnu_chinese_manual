@@ -1,0 +1,265 @@
+'\" t
+.\"     Title: vfs_fileid
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" .ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_FILEID" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_fileid \- 为集群环境生成带唯一设备 ID 值的 file_id 结构体\&。
+它还提供为特定 inode 故意破坏锁一致性的方法
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = fileid
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+Samba 使用 file_id 结构体来唯一标识用于加锁的文件\&。
+默认情况下，file_id 包含
+stat()
+系统调用返回的设备号和 inode 号\&。
+由于 file_id 是文件的唯一标识符，
+它在集群环境的所有节点上必须相同\&。
+本模块重载了
+SMB_VFS_FILE_ID_CREATE()
+操作，并根据配置的算法生成设备号
+（参见 "fileid:algorithm" 选项）\&。
+.PP
+使用 fsname 或 fsid 算法时，需要为所有已挂载的文件系统
+调用
+stat()
+和
+statfs()
+来生成 file_id\&。
+例如，如果某个 NFS 文件系统无响应，这类调用可能会阻塞，
+进而使 smbd 进程无响应\&。
+可以使用 "fileid:fstype deny"、"fileid:fstype allow"、
+"fileid:mntdir deny" 或 "fileid:mntdir allow" 选项
+忽略可能无响应的文件系统\&。
+.SH "选项"
+.PP
+fileid:algorithm = ALGORITHM
+.RS 4
+可用算法有
+fsname、
+fsid、
+next_module\&。默认值为
+fsname\&。此外还有以下遗留算法：
+fsname_nodirs、
+fsname_norootdir、
+fsname_norootdir_ext
+和
+hostname\&。
+.sp
+fsname
+算法通过对内核设备名做哈希来生成设备 ID\&。
+.sp
+fsid
+算法根据
+statfs()
+系统调用返回的
+f_fsid
+生成设备 ID\&。
+.sp
+next_module
+算法让模块链中的下一个 VFS 模块生成 ID\&。
+它主要与 fileid 模块提供的各种 \*(Aqnolock\*(Aq 特性结合使用\&。
+.sp
+遗留的
+hostname
+算法通过对主机名和底层设备 ID 做哈希来生成唯一 devid\&。
+它同时隐含
+fileid:nolock_all_inodes=yes\&。
+这可以用于在集群中故意破坏锁一致性，
+配合
+fileid:nolock_max_slots
+还能在节点内的本地进程之间破坏锁一致性\&。
+注意：不了解后果时请勿使用！
+它会破坏 SMB 语义，并可能导致数据损坏！
+它隐含
+fileid:nolock_all_inodes=yes\&。
+.sp
+遗留的
+fsname_nodirs
+算法是同时使用
+fsname
+算法和
+fileid:nolock_all_dirs=yes\& 的别名\&。
+注意：不了解后果时请勿使用！它会破坏 SMB 语义！
+更细粒度的做法请参见
+fileid:nolock_paths\&。
+.sp
+遗留的
+fsname_norootdir
+算法是同时使用
+fsname
+算法和
+fileid:nolock_paths= \(lq\&.\(rq\& 的别名\&。
+这意味着可以用它来在集群中故意破坏共享根目录的锁一致性\&。
+.sp
+遗留的
+fsname_norootdir_ext
+算法是同时使用
+fsname
+算法、
+fileid:nolock_paths= \(lq\&.\(rq
+和
+fileid:nolock_max_slots = 18446744073709551615
+的别名\&。这意味着可以用它来对共享根目录
+完全破坏锁一致性\&。连本地进程之间也不再保持锁一致\&。
+.RE
+.PP
+fileid:mapping = ALGORITHM
+.RS 4
+此选项是
+fileid:algorithm
+选项的遗留版本，曾用于早期自定义 Samba 3\&.0 版本
+中的 fileid 映射功能\&。
+.RE
+.PP
+fileid:fstype deny = LIST
+.RS 4
+生成 file_id 时要忽略的文件系统类型列表\&。
+.RE
+.PP
+fileid:fstype allow = LIST
+.RS 4
+生成 file_id 时允许的文件系统类型列表\&。
+如果设置了此选项，未列出的文件系统类型将被忽略\&。
+.RE
+.PP
+fileid:mntdir deny = LIST
+.RS 4
+生成 file_id 时要忽略的文件系统挂载点列表\&。
+.RE
+.PP
+fileid:mntdir allow = LIST
+.RS 4
+生成 file_id 时允许的文件系统挂载点列表\&。
+如果设置了此选项，未列出的文件系统挂载点将被忽略\&。
+.RE
+.PP
+fileid:nolock_max_slots = NUMBER(1\-18446744073709551615)
+.RS 4
+此选项以这样的方式改变
+nolock
+算法的行为：它还会破坏同一主机上各个进程之间的
+锁一致性\&。默认情况下，每台主机只有 1 个并发槽可用\&。
+通过增大槽数量，可以指定允许多少个并发进程
+在给定 inode 上无争用地工作，
+该数值通常应大于逻辑 CPU 数量，也许是 num_cpus 的 2 倍\&。
+.RE
+.PP
+fileid:nolock_all_dirs = BOOL
+.RS 4
+此选项会为所有目录 inode 启用 fileid nolock 行为，
+可用于故意破坏所有目录的锁一致性\&。
+注意：不了解后果时请勿使用！它会破坏 SMB 语义！
+更细粒度的做法请参见
+fileid:nolock_paths\&。
+.RE
+.PP
+fileid:nolock_all_inodes = BOOL
+.RS 4
+此选项会为所有目录 inode 启用 fileid nolock 算法，
+可用于故意破坏所有目录的锁一致性\&。
+注意：不了解后果时请勿使用！它会破坏 SMB 语义，
+并可能导致数据损坏！更细粒度的做法请参见
+fileid:nolock_paths\&。
+.RE
+.PP
+fileid:nolock_paths = LIST
+.RS 4
+此选项指定一个路径列表，指向应使用 fileid nolock 算法的
+文件和/或目录，以便故意破坏它们的锁一致性\&。
+指定的路径可以相对于共享根目录，也可以是绝对路径\&。
+这些名称是区分大小写的 UNIX 路径名！
+注意，所有路径仅在树连接时（即连接共享时）才被评估，
+此后只比较 stat() 系统调用返回的相关设备号和 inode 号\&。
+不存在的路径会产生一条日志级别为 0 的消息\&。
+注意：此选项应谨慎使用，因为它会破坏 SMB 语义！
+但对于某个特定的、通常为只读的 inode 争用非常激烈的情况，
+它可能会有所帮助\&。
+.RE
+.PP
+fileid:nolockinode = NUMBER
+.RS 4
+此遗留选项会为指定的 inode 启用 fileid nolock 行为，
+同时忽略设备 ID\&。
+可用于在集群中故意破坏相应文件或目录的锁一致性\&。
+使用
+fileid:nolock_paths
+选项要灵活得多，也更简单\&。
+.RE
+.SH "示例"
+.PP
+将
+fileid
+模块与
+fsid
+算法一起使用：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[global]\fR
+	\m[blue]\fBvfs objects = fileid\fR\m[]
+	\m[blue]\fBfileid:algorithm = fsid\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+使用
+fileid
+模块以减轻争用激烈的（通常很可能是只读的）inode 带来的负载：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[global]\fR
+	\m[blue]\fBvfs objects = fileid\fR\m[]
+	\m[blue]\fBfileid:algorithm = next_module\fR\m[]
+	\m[blue]\fBfileid:nolock_paths = \&. ContendedFolder1 /path/to/contended\&.exe\fR\m[]
+	\m[blue]\fBfileid:nolock_max_slots = 256\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
