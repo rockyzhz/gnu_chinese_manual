@@ -1,0 +1,2626 @@
+.ll 140
+.TH "EXPECT" "9" "29 December 1994" "" "用户命令"
+.SH "名称"
+expect \- 与交互式程序进行编程对话，版本 5
+.SH "概述"
+.B expect
+[
+.B \-dDinN
+]
+[
+.B \-c
+.I cmds
+]
+[
+[
+.BR \- [ f | b ]
+]
+.I cmdfile
+]
+[
+.I args
+]
+.SH "简介"
+.B Expect
+是一个程序，它按照脚本与其它交互式程序「对话」。
+依照脚本，
+.B Expect
+知道可以从一个程序那里期待什么，
+以及应当给出什么正确回应。
+一种解释型语言提供了分支与高级控制结构，
+用来引导这场对话。
+此外，用户可以在需要时接管控制、
+直接进行交互，之后再把控制权交回脚本。
+.PP
+.B Expectk
+是
+.B Expect
+与
+.BR Tk
+的结合体。
+它的行为与
+.B Expect
+以及
+.BR Tk
+的
+.BR wish
+完全一样。
+.B Expect
+也可以直接用于 C 或 C++（即不使用 Tcl）。
+参见 libexpect(3)。
+.PP
+「Expect」这个名字来自
+.I send/expect
+序列的概念，这种序列由 uucp、kermit 等调制解调器控制程序普及。
+但与 uucp 不同，
+.B Expect
+是通用的，可以作为用户级命令运行，
+适用于任何程序与任务。
+.B Expect
+实际上可以同时与多个程序对话。
+.PP
+例如，
+.B Expect
+可以完成以下工作：
+.RS
+.TP 4
+\(bu
+让你的计算机回拨给你，
+这样你无需支付通话费用即可登录。
+.TP
+\(bu
+启动一个游戏（例如 rogue），
+如果最佳配置没有出现，就重新启动它（一次又一次），
+直到它出现为止，然后把控制权交给你。
+.TP
+\(bu
+运行 fsck，并针对它的问题回答「是」「否」，
+或者把控制权交还给你，
+依据预先确定的标准来决定。
+.TP
+\(bu
+连接到另一个网络或 BBS（例如 MCI Mail、CompuServe），
+自动取回你的邮件，
+使其看起来就像原本发送到本地系统的一样。
+.TP
+\(bu
+在 rlogin、telnet、tip、su、chgrp 等操作之间传递
+环境变量、当前目录或任何类型的信息。
+.RE
+.PP
+shell 无法执行这些任务的原因有很多。
+（试一试，你就会明白。）
+而使用
+.BR Expect
+这些都可以做到。
+.PP
+一般而言，
+.B Expect
+适用于运行任何需要程序与用户之间交互的程序。
+唯一必要条件是这种交互可以用程序来描述。
+如果愿意，
+.B Expect
+也可以把控制权交还给用户
+（而不停止被控制的程序）。
+同样，用户也可以随时把控制权交回脚本。
+.SH "用法"
+.B Expect
+读取
+.I cmdfile
+以获取要执行的命令列表。
+.B Expect
+也可以在支持 #!\& 记法的系统上隐式调用：
+把脚本标记为可执行，并让脚本的第一行为：
+
+    #!/usr/bin/expect \-f
+
+当然，路径必须准确描述
+.B Expect
+所在的位置。/usr/bin 只是一个例子。
+
+.B \-c
+标志用于指定一条命令，它在脚本中的任何命令之前执行。
+该命令应当加引号，以免被 shell 拆分。
+此选项可以多次使用。
+多条命令可以通过分号分隔，
+在单个
+.B \-c
+中执行。
+命令按照它们出现的顺序执行。
+（使用 Expectk 时，此选项写作
+.BR \-command 。）
+.PP
+.B \-d
+标志启用一些诊断输出，
+主要报告诸如
+.B expect
+和
+.BR interact
+这类命令的内部活动。
+该标志的效果等同于在 Expect 脚本开头执行「exp_internal 1」，
+并且还会打印
+.B Expect
+的版本。
+（
+.B strace
+命令可用于跟踪语句，
+.B trace
+命令可用于跟踪变量赋值。）
+（使用 Expectk 时，此选项写作
+.BR \-diag 。）
+.PP
+.B \-D
+标志启用交互式调试器。其后应跟一个整数值。
+如果该值非零，或者按下了 ^C（或者命中了断点，
+或者脚本中出现了其它适当的调试器命令），
+调试器将在下一个 Tcl 过程之前取得控制权。
+有关调试器的更多信息，
+请参见 README 文件或下文的「相关命令」。
+（使用 Expectk 时，此选项写作
+.BR \-Debug 。）
+.PP
+.B \-f
+标志指定一个要从中读取命令的文件。
+该标志本身是可选的，
+因为它只在使用 #!\& 记法时有用（见上文），
+这样命令行上还可以提供其它参数。
+（使用 Expectk 时，此选项写作
+.BR \-file 。）
+.PP
+默认情况下，命令文件会被读入内存并完整执行。
+有时希望一次只读取一行文件。
+例如，stdin 就是这样读取的。
+为了强制任意文件都按这种方式处理，
+请使用
+.B \-b
+标志。
+（使用 Expectk 时，此选项写作
+.BR \-buffer 。）
+注意可能仍会发生 stdio 缓冲，
+不过从 fifo 或 stdin 读取时这不应造成问题。
+.PP
+如果提供的文件名是「\-」，则改为读取标准输入。
+（要读取名为「\-」的文件，请使用「./\-」。）
+.PP
+.B \-i
+标志使
+.B Expect
+交互式地提示输入命令，而不是从文件读取命令。
+通过
+.B exit
+命令或遇到 EOF 可终止提示。
+更多信息参见
+.B interpreter
+（下文）。
+如果既没有命令文件也没有使用
+.B \-c
+，则假定使用
+.B \-i
+。
+（使用 Expectk 时，此选项写作
+.BR \-interactive 。）
+.PP
+.B \-\-
+可用于分隔选项的结尾。
+如果你想把一个类似选项的参数传给脚本，
+而又不想让它被
+.BR Expect
+解释，这个选项很有用。
+它也可以放在 #!\& 行中，
+以防止 Expect 把任何类似标志的内容当作选项解释。
+例如，下列写法会把原始参数
+（包括脚本名）留在变量
+.IR argv
+中。
+
+    #!/usr/bin/expect \-\-
+
+注意，在 #!\& 行中添加参数时，
+必须遵守通常的 getopt(3) 与 execve(2) 约定。
+.PP
+如果存在，文件 $exp_library/expect.rc 会被自动 source，
+除非使用了
+.B \-N
+标志。
+（使用 Expectk 时，此选项写作
+.BR \-NORC 。）
+紧接着，文件 ~/.expect.rc 也会被自动 source，
+除非使用了
+.B \-n
+标志。
+如果定义了环境变量 DOTDIR，
+它会被当作目录，并从那里读取 .expect.rc。
+（使用 Expectk 时，此选项写作
+.BR \-norc 。）
+此 source 操作只在执行完所有
+.B \-c
+标志之后进行。
+.PP
+.B \-v
+使 Expect 打印版本号并退出。
+（在 Expectk 中对应的标志使用长标志名，为 \-version。）
+.PP
+可选的
+.I args
+会被构造为列表并存入名为
+.IR argv
+的变量。
+.I argc
+被初始化为 argv 的长度。
+.PP
+.I argv0
+被定义为脚本名（如果未使用脚本，则为二进制文件名）。
+例如，下面的代码会打印脚本名以及前三个参数：
+.nf
+
+    send_user "$argv0 [lrange $argv 0 2]\en"
+
+.fi
+.SH "命令"
+.B Expect
+使用
+.I Tcl
+（Tool Command Language）。
+Tcl 提供控制流（例如 if、for、break）、
+表达式求值，以及若干其它特性，例如递归、
+过程定义等。
+这里使用但未定义命令（例如
+.BR set 、
+.BR if 、
+.BR exec ）
+都是 Tcl 命令（参见 tcl(3)）。
+.B Expect
+支持额外的命令，下文将逐一描述。
+除非另有说明，命令返回空字符串。
+.PP
+命令按字母顺序列出，以便快速查找。
+不过，新用户可能会发现，按顺序先阅读
+.BR spawn 、
+.BR send 、
+.BR expect
+和
+.BR interact
+的描述会更容易入门。
+
+注意，学习这门语言（Expect 与 Tcl）的最佳入门材料
+是《Exploring Expect》一书（见下文「相关命令」）。
+本手册页中包含了一些示例，但非常有限，
+因为本手册页主要用作参考资料。
+
+注意，在本手册页的文本中，
+首字母大写的「Expect」指
+.B Expect
+程序，而小写的「expect」指
+.B Expect
+程序内部的
+.B expect
+命令。
+.I
+.TP 6
+.BI close " [\-slave] [\-onexec 0|1] [\-i spawn_id]"
+关闭与当前进程的连接。
+大多数交互式程序会在检测到其 stdin 上的 EOF 后退出；
+因此
+.B close
+通常也足以结束该进程。
+.B \-i
+标志声明要关闭对应于指定 spawn_id 的进程。
+
+.B expect
+和
+.B interact
+都会在当前进程退出时检测到，并隐式执行
+.BR close 。
+但如果你通过诸如「exec kill $pid」之类的方式杀死进程，
+就需要显式调用
+.BR close 。
+
+.B \-onexec
+标志决定 spawn id 是否会在任何新派生的进程中被关闭，
+或在进程被覆盖时被关闭。
+要保留 spawn id 打开，请使用值 0。
+非零整数值会强制在任何新进程中关闭该 spawn（默认行为）。
+
+.B \-slave
+标志关闭与该 spawn id 关联的从设备。
+（参见「spawn \-pty」。）
+当连接关闭时，如果从设备仍然打开，它也会被自动关闭。
+
+无论连接是隐式关闭还是显式关闭，
+你都应当调用
+.B wait
+来清理相应的内核进程槽位。
+.B close
+不调用
+.B wait
+，
+因为无法保证关闭进程连接就一定会使其退出。
+更多信息参见下文的
+.B wait
+。
+.TP
+.BI debug " [[\-now] 0|1]"
+控制一个 Tcl 调试器，允许你单步执行语句、设置断点等。
+
+不带参数时，如果调试器未运行则返回 1，否则返回 0。
+
+带参数 1 时启动调试器。
+带参数 0 时停止调试器。
+如果参数 1 前面有
+.B \-now
+标志，则立即启动调试器
+（即在
+.B debug
+命令本身执行过程中）。
+否则，调试器会在下一条 Tcl 语句处启动。
+
+.B debug
+命令不会改变任何 trap。
+请与使用
+.B \-D
+标志启动 Expect 的情况作比较（见上文）。
+
+有关调试器的更多信息，请参见 README 文件或下文的「相关命令」。
+.TP
+.B disconnect
+将派生的进程与终端断开。
+它继续在后台运行。
+该进程会获得自己的进程组（如果可能）。
+标准 I/O 被重定向到 /dev/null。
+.IP
+下面的片段使用
+.B disconnect
+让脚本继续在后台运行。
+.nf
+
+    if {[fork]!=0} exit
+    disconnect
+    . . .
+
+.fi
+下面的脚本读取一个密码，
+然后每小时运行一个每次运行都需要密码的程序。
+该脚本会提供密码，所以你只需输入一次。
+（参见
+.B stty
+命令，它演示了如何关闭密码回显。）
+.nf
+
+    send_user "password?\e "
+    expect_user \-re "(.*)\en"
+    for {} 1 {} {
+        if {[fork]!=0} {sleep 3600;continue}
+        disconnect
+        spawn priv_prog
+        expect Password:
+        send "$expect_out(1,string)\er"
+        . . .
+        exit
+    }
+
+.fi
+使用
+.B disconnect
+相对于 shell 的异步进程特性（&）的优势在于，
+.B Expect
+可以在断开连接之前保存终端参数，
+之后再把它们应用到新的 pty 上。
+使用 & 时，
+.B Expect
+没有机会读取终端参数，
+因为等到
+.B Expect
+获得控制权时，终端已经被断开了。
+.TP
+.BI exit " [\-opts] [status]"
+使
+.B Expect
+退出，或为退出做好准备。
+
+.B \-onexit
+标志使下一个参数被用作退出处理程序。
+不带参数时，返回当前的退出处理程序。
+
+.B \-noexit
+标志使
+.B Expect
+为退出做好准备，
+但停在真正把控制权交还给操作系统之前。
+用户定义的退出处理程序以及 Expect 自己的内部处理程序都会运行。
+此后不应再执行任何 Expect 命令。
+当你把 Expect 与其它 Tcl 扩展一起使用时，这很有用。
+当前解释器（在 Tk 环境中还有主窗口）会保留下来，
+以便其它 Tcl 扩展进行清理。
+如果再次调用 Expect 的
+.B exit
+（无论以何种方式发生），处理程序不会再次运行。
+
+退出时，所有与派生进程的连接都会被关闭。
+派生进程会把关闭检测为 EOF。
+.B exit
+不执行除正常 _exit(2) 过程之外的其它动作。
+因此，不检查 EOF 的派生进程可能继续运行。
+（各种条件对于确定派生进程会收到哪些信号等很重要，
+但它们依赖于系统，通常在 exit(3) 中记录。）
+继续运行的派生进程会被 init 接管。
+
+.I status
+（未指定时为 0）会作为
+.BR Expect
+的退出状态返回。
+如果到达脚本末尾，会隐式执行
+.B exit
+。
+.TP
+\fBexp_continue\fR [\-continue_timer]
+命令
+.B exp_continue
+让
+.B expect
+自身继续执行，而不是像通常那样返回。
+默认情况下，
+.B exp_continue
+会重置超时计时器。
+.I \-continue_timer
+标志阻止计时器重新启动。
+（更多信息参见
+.B expect
+。）
+.TP
+.BI exp_internal " [\-f file] value"
+使后续命令在
+.I value
+非零时把
+.B Expect
+内部的诊断信息发送到 stderr。
+如果
+.I value
+为 0，则禁用该输出。
+诊断信息包括收到的每个字符，
+以及每次尝试将当前输出与模式进行匹配的过程。
+.IP
+如果提供了可选的
+.I file
+，所有常规与调试输出都会写入该文件
+（无论
+.IR value
+的值为何）。
+之前所有的诊断输出文件都会被关闭。
+
+.B \-info
+标志使 exp_internal 返回最近一次非 info 参数的描述。
+.TP
+.BI exp_open " [args] [\-i spawn_id]"
+返回一个 Tcl 文件标识符，它对应于原来的 spawn id。
+该文件标识符此后可以像由 Tcl 的
+.B open
+命令打开的一样使用。
+（此后不应再使用该 spawn id，
+也不应执行
+.B wait
+。
+
+.B \-leaveopen
+标志让 spawn id 保持打开，以便通过 Expect 命令访问。
+必须对该 spawn id 执行
+.B wait
+。
+.TP
+.BI exp_pid " [\-i spawn_id]"
+返回对应当前派生进程的进程 ID。
+如果使用
+.B \-i
+标志，返回的 pid 对应于给定 spawn id 的 pid。
+.TP
+.B exp_send
+是
+.BR send
+的别名。
+.TP
+.B exp_send_error
+是
+.BR send_error
+的别名。
+.TP
+.B exp_send_log
+是
+.BR send_log
+的别名。
+.TP
+.B exp_send_tty
+是
+.BR send_tty
+的别名。
+.TP
+.B exp_send_user
+是
+.BR send_user
+的别名。
+.TP
+.BI exp_version " [[\-exit] version]"
+用于确保脚本与当前版本的 Expect 兼容。
+.IP
+不带参数时，返回
+.B Expect
+的当前版本。
+你可以把这个版本写入脚本。
+如果你确实知道自己没有使用新版本中的特性，
+可以指定一个较早的版本。
+.IP
+版本由三个以点分隔的数字组成。
+第一个是主版本号。
+为不同主版本号的
+.B Expect
+编写的脚本几乎肯定无法工作。
+如果主版本号不匹配，
+.B exp_version
+会返回错误。
+.IP
+第二个是次版本号。
+如果脚本是为次版本号高于当前版本的版本编写的，
+它可能依赖于某些新特性，因而可能无法运行。
+如果主版本号匹配，但脚本的次版本号
+高于正在运行的
+.BR Expect
+的次版本号，
+.B exp_version
+会返回错误。
+.IP
+第三个数字不参与版本比较。
+但当
+.B Expect
+软件发行版以任何方式发生变化时
+（例如增加文档或优化），它就会递增。
+每个新的次版本都会把它重置为 0。
+.IP
+使用
+.B \-exit
+标志时，如果版本过旧，
+.B Expect
+会打印错误并退出。
+.TP
+.BI expect " [[\-opts] pat1 body1] ... [\-opts] patn [bodyn]"
+等待直到某个模式与派生进程的输出匹配、
+经过指定时间段，或看到文件结尾。
+如果最后一个 body 为空，可以省略它。
+.IP
+最近一次
+.B expect_before
+命令中的模式会隐式地先于任何其它模式使用。
+最近一次
+.B expect_after
+命令中的模式会隐式地在任何其它模式之后使用。
+.IP
+如果整个
+.B expect
+语句的参数需要多行，
+可以把所有参数「大括号化」为一个参数，
+以避免每行都以反斜杠结尾。
+只有在这种情况下，尽管使用了大括号，通常的 Tcl 替换仍会发生。
+.IP
+如果某个模式是关键字
+.BR eof ，
+则对应的 body 在文件结尾时执行。
+如果某个模式是关键字
+.BR timeout ，
+则对应的 body 在超时时执行。
+如果没有使用 timeout 关键字，超时时会执行一个隐式的空动作。
+默认超时时间是 10 秒，
+但可以通过命令「set timeout 30」将其设为例如 30 秒。
+值为 \-1 可以表示无限超时。
+如果某个模式是关键字
+.BR default ，
+则对应的 body 在超时或文件结尾时执行。
+.IP
+如果某个模式匹配，则执行对应的 body。
+.B expect
+返回该 body 的结果（如果没有模式匹配，则返回空字符串）。
+在多个模式匹配的情况下，以最先出现的那个来选取 body。
+.IP
+每当新输出到达时，都会按模式列出的顺序逐一比较。
+因此，你可以把最后一个模式设成必然会出现的东西（例如提示符），
+以此测试是否没有匹配。
+在没有提示符的情况下，必须使用
+.B timeout
+（就像手动交互时那样）。
+.IP
+模式有三种指定方式。
+默认情况下，模式的指定方式与 Tcl 的
+.B string match
+命令相同。
+（这类模式也类似于 C-shell 正则表达式，
+通常称为「glob」模式。）
+.B \-gl
+标志可用于保护那些否则可能被当作
+.B expect
+标志的模式。
+任何以「\-」开头的模式都应这样保护。
+（所有以「\-」开头的字符串都保留给未来的选项。）
+
+.IP
+例如，下面的片段用于查找成功的登录。
+（注意
+.B abort
+被假定为脚本中其它位置定义的过程。）
+.nf
+
+.ta \w'      expect 'u +\w'invalid password    'u
+    expect {
+        busy               {puts busy\en ; exp_continue}
+        failed             abort
+        "invalid password" abort
+        timeout            abort
+        connected
+    }
+
+.fi
+第四个模式需要加引号，因为它包含空格，
+否则会把模式和动作分开。
+动作相同的模式（例如第 3 个和第 4 个）需要再次列出动作。
+通过使用 regexp 风格的模式（见下文）可以避免这一点。
+有关构成 glob 风格模式的更多信息，可以在 Tcl 手册中找到。
+.IP
+regexp 风格的模式遵循 Tcl 的
+.B regexp
+（「regular expression」的缩写）命令定义的语法。
+regexp 模式以
+.BR \-re
+标志引入。
+前面的例子可以用 regexp 改写为：
+.nf
+
+.ta \w'      expect 'u +\w'connected    'u
+    expect {
+        busy       {puts busy\en ; exp_continue}
+        \-re "failed|invalid password" abort
+        timeout    abort
+        connected
+    }
+
+.fi
+两种模式都是「非锚定」的。
+这意味着模式不必匹配整个字符串，
+而是可以在字符串中的任何位置开始和结束匹配
+（只要其它部分也匹配）。
+使用 ^ 匹配字符串开头，使用 $ 匹配字符串结尾。
+注意，如果你不等待字符串结尾，
+你的回应可能会因为派生进程的回显而落在字符串中间。
+虽然结果仍然正确，但输出可能看起来不自然。
+因此，如果你能准确描述字符串末尾的字符，建议使用 $。
+
+注意，在许多编辑器中，^ 和 $ 分别匹配行的开头和结尾。
+但 expect 不是面向行的，
+因此这些字符匹配的是当前 expect 匹配缓冲区中的数据
+（而不是行）的开头和结尾。
+（另请参见下文关于「system indigestion」的说明。）
+
+.B \-ex
+标志使模式按「精确」字符串匹配。
+不解释 *、^ 等字符
+（但仍须遵守通常的 Tcl 约定）。
+精确模式总是非锚定的。
+
+.IP
+.B \-nocase
+标志使输出中的大写字符在比较时按小写处理。
+模式本身不受影响。
+.IP
+读取输出时，超过 2000 字节可能迫使更早的字节被「遗忘」。
+这可以通过函数
+.BR match_max
+来改变。
+（注意，过大的值可能拖慢模式匹配器。）
+如果
+.I patlist
+是
+.BR full_buffer ，
+那么在已收到
+.I match_max
+字节且没有其它模式匹配时，执行对应的 body。
+无论是否使用
+.B full_buffer
+关键字，被遗忘的字符都会写入 expect_out(buffer)。
+
+如果
+.I patlist
+是关键字
+.BR null ，
+并且允许 null（通过
+.B remove_nulls
+命令），
+则在匹配到单个 ASCII 0 时执行对应的 body。
+无法通过 glob 或 regexp 模式匹配 0 字节。
+
+匹配到某个模式（或 eof 或 full_buffer）时，
+所有匹配的以及先前未匹配的输出都会保存在变量
+.IR expect_out(buffer)
+中。
+最多 9 个 regexp 子串匹配保存在变量
+.I expect_out(1,string)
+到
+.IR expect_out(9,string)
+中。
+如果在模式前使用
+.B \-indices
+标志，
+这 10 个字符串的起止索引
+（形式适用于
+.BR lrange ）
+会保存在变量
+.I expect_out(X,start)
+和
+.I expect_out(X,end)
+中，其中 X 是一个数字，对应于缓冲区中的子串位置。
+0 指匹配整个模式的字符串，
+它既会为 glob 模式生成，也会为 regexp 模式生成。
+例如，如果某进程输出了「abcdefgh\en」，那么：
+.nf
+
+    expect "cd"
+
+.fi
+的结果就像执行了以下语句：
+.nf
+
+    set expect_out(0,string) cd
+    set expect_out(buffer) abcd
+
+.fi
+并且「efgh\en」留在输出缓冲区中。
+如果某进程输出了「abbbcabkkkka\en」，那么：
+.nf
+
+    expect \-indices \-re "b(b*).*(k+)"
+
+.fi
+的结果就像执行了以下语句：
+.nf
+
+    set expect_out(0,start) 1
+    set expect_out(0,end) 10
+    set expect_out(0,string) bbbcabkkkk
+    set expect_out(1,start) 2
+    set expect_out(1,end) 3
+    set expect_out(1,string) bb
+    set expect_out(2,start) 10
+    set expect_out(2,end) 10
+    set expect_out(2,string) k
+    set expect_out(buffer) abbbcabkkkk
+
+.fi
+并且「a\en」留在输出缓冲区中。
+模式「*」（以及 \-re ".*"）会清空输出缓冲区，
+而不会从进程读取更多输出。
+.IP
+通常，匹配到的输出会从 Expect 的内部缓冲区中丢弃。
+可以通过在模式前加
+.B \-notransfer
+标志来阻止这一点。
+该标志在试验时特别有用
+（试验时为方便可缩写为「\-not」）。
+
+与匹配输出（或 eof 或 full_buffer）关联的 spawn id
+保存在
+.IR expect_out(spawn_id)
+中。
+
+.B \-timeout
+标志使当前 expect 命令使用其后的值作为超时，
+而不使用 timeout 变量的值。
+
+默认情况下，模式与当前进程的输出进行匹配，
+但
+.B \-i
+标志声明将指定 spawn_id 列表的输出与后续任何模式进行匹配
+（直到下一个
+.BR \-i ）。
+spawn_id 列表应当是以空白分隔的 spawn_id 列表，
+或者是指向这样一个 spawn_id 列表的变量。
+
+例如，下面的例子等待当前进程输出「connected」，
+或者等待由 $proc2 命名的 spawn_id 输出「busy」、
+「failed」或「invalid password」。
+.nf
+
+    expect {
+        \-i $proc2 busy {puts busy\en ; exp_continue}
+        \-re "failed|invalid password" abort
+        timeout abort
+        connected
+    }
+
+.fi
+全局变量
+.IR any_spawn_id
+的值可用于匹配当前
+.B expect
+命令中所有其它
+.B \-i
+标志所命名的任何 spawn_id 的模式。
+不关联任何模式的
+.B \-i
+标志（即紧接着又是另一个
+.BR \-i ）
+给出的 spawn_id 可用于同一
+.B expect
+命令中与
+.I any_spawn_id
+关联的任何其它模式。
+
+.B \-i
+标志也可以指定一个全局变量，
+此时会读取该变量的 spawn id 列表。
+每当变量发生变化时都会重新读取。
+这提供了一种在命令执行期间改变 I/O 来源的方法。
+以这种方式提供的 spawn id 称为「间接」spawn id。
+
+诸如
+.B break
+和
+.B continue
+之类的动作会使控制结构（即
+.BR for 、
+.BR proc ）
+按通常方式行为。
+命令
+.B exp_continue
+则让
+.B expect
+自身继续执行，而不是像通常那样返回。
+.IP
+这对于避免显式循环或重复的 expect 语句很有用。
+下面的例子是自动化 rlogin 的片段的一部分。
+如果 rlogin 提示输入密码，
+.B exp_continue
+可避免必须再写一个
+.B expect
+语句（再次查找提示符）。
+.nf
+
+    expect {
+        Password: {
+            stty \-echo
+            send_user "password (for $user) on $host: "
+            expect_user \-re "(.*)\en"
+            send_user "\en"
+            send "$expect_out(1,string)\er"
+            stty echo
+            exp_continue
+        } incorrect {
+            send_user "invalid password or account\en"
+            exit
+        } timeout {
+            send_user "connection to $host timed out\en"
+            exit
+        } eof {
+            send_user \e
+                "connection to host failed: $expect_out(buffer)"
+            exit
+        } \-re $prompt
+    }
+
+.fi
+又例如，下面的片段可以帮助用户引导一场已经完全自动化的交互。
+在这种情况下，终端被设为 raw 模式。
+如果用户按下「+」，变量会递增。
+如果按下「p」，会向进程发送多个回车，
+或许是以某种方式戳它一下。
+而「i」让用户与进程交互，
+实际上是从脚本手中夺走控制权。
+在每种情况下，
+.B exp_continue
+都让当前的
+.B expect
+在执行完当前动作后继续模式匹配。
+.nf
+
+    stty raw \-echo
+    expect_after {
+        \-i $user_spawn_id
+        "p" {send "\er\er\er"; exp_continue}
+        "+" {incr foo; exp_continue}
+        "i" {interact; exp_continue}
+        "quit" exit
+    }
+
+.fi
+.IP
+默认情况下，
+.B exp_continue
+会重置超时计时器。
+如果调用
+.B exp_continue
+时带有
+.B \-continue_timer
+标志，计时器不会重新启动。
+.TP
+.BI expect_after " [expect_args]"
+与
+.B expect_before
+的工作方式完全相同，
+区别在于：如果
+.B expect
+与
+.B expect_after
+的模式都能匹配，则使用
+.B expect
+的模式。
+更多信息参见
+.B expect_before
+命令。
+.TP
+.BI expect_background " [expect_args]"
+接受与
+.BR expect
+相同的参数，但它会立即返回。
+每当新输入到达时都会测试模式。
+模式
+.B timeout
+和
+.B default
+对
+.B expect_background
+没有意义，会被静默丢弃。
+除此之外，
+.B expect_background
+命令会像
+.B expect
+那样使用
+.B expect_before
+和
+.B expect_after
+模式。
+
+当正在求值
+.B expect_background
+动作时，同一 spawn id 的后台处理会被阻塞。
+动作完成后，后台处理解除阻塞。
+在后台处理被阻塞期间，
+可以对同一 spawn id 执行（前台的）
+.B expect
+。
+
+在
+.B expect_background
+处于未阻塞状态时，无法执行
+.B expect
+。
+对某个特定 spawn id 的
+.B expect_background
+可以声明一个相同 spawn id 的新 expect_background 来删除。
+声明不带模式的
+.B expect_background
+会移除给定 spawn id 在后台匹配模式的能力。
+.TP
+.BI expect_before " [expect_args]"
+接受与
+.BR expect
+相同的参数，但它会立即返回。
+最近一次针对同一 spawn id 的
+.B expect_before
+中的模式-动作对，会隐式添加到后续任何
+.B expect
+命令中。
+如果某个模式匹配，
+它会被当作是在
+.B expect
+命令中指定的一样处理，
+关联的 body 在
+.B expect
+命令的上下文中执行。
+如果
+.B expect_before
+与
+.B expect
+的模式都能匹配，则使用
+.B expect_before
+的模式。
+
+如果没有指定模式，则不会针对任何模式检查该 spawn id。
+
+除非被
+.B \-i
+标志覆盖，
+.B expect_before
+的模式匹配的是执行
+.B expect_before
+命令时定义的 spawn id
+（而不是匹配其模式时）。
+
+\-info 标志使
+.B expect_before
+返回它将要匹配的模式的当前规格。
+默认情况下，它报告当前 spawn id。
+可以提供可选的 spawn id 规格以了解该 spawn id 的信息。
+例如
+.nf
+
+    expect_before \-info \-i $proc
+
+.fi
+最多只能给出一个 spawn id 规格。
+\-indirect 标志会抑制仅来自间接规格的直接 spawn id。
+
+不使用 spawn id 规格时，标志「\-all」会使「\-info」报告所有 spawn id。
+
+\-info 标志的输出可以重用为 expect_before 的参数。
+.TP
+.BI expect_tty " [expect_args]"
+类似
+.B expect
+，但它从 /dev/tty 读取字符（即用户的按键）。
+默认情况下，读取以 cooked 模式进行。
+因此，行必须以回车结尾，
+.B expect
+才能看到它们。
+这可以通过
+.B stty
+改变（参见下文
+.B stty
+命令）。
+.TP
+.BI expect_user " [expect_args]"
+类似
+.B expect
+，但它从 stdin 读取字符（即用户的按键）。
+默认情况下，读取以 cooked 模式进行。
+因此，行必须以回车结尾，
+.B expect
+才能看到它们。
+这可以通过
+.B stty
+改变（参见下文
+.B stty
+命令）。
+.TP
+.B fork
+创建一个新进程。
+新进程是当前
+.B Expect
+进程的精确副本。
+成功时，
+.B fork
+向新（子）进程返回 0，
+并向父进程返回子进程的进程 ID。
+失败时（总是由于资源不足，例如交换空间、内存），
+.B fork
+向父进程返回 \-1，且不创建子进程。
+.IP
+派生出的进程通过
+.B exit
+命令退出，与原始进程一样。
+派生出的进程可以写入日志文件。
+如果你没有在大多数进程中禁用调试或日志记录，
+结果可能令人困惑。
+.IP
+某些 pty 实现可能会被多个读写者弄糊涂，
+哪怕只是瞬间。
+因此，最安全的做法是在派生进程之前
+.B fork
+。
+.TP
+.BI interact " [string1 body1] ... [stringn [bodyn]]"
+把当前进程的控制权交给用户，
+这样按键会发送给当前进程，
+当前进程的 stdout 和 stderr 会返回给用户。
+.IP
+可以在参数中给出字符串-body 对，
+这样当输入对应字符串时就会执行该 body。
+（默认情况下，该字符串不会发送给当前进程。）
+如果缺少最后一个 body，则假定为
+.B interpreter
+命令。
+.IP
+如果整个
+.B interact
+语句的参数需要多行，
+可以把所有参数「大括号化」为一个参数，
+以避免每行都以反斜杠结尾。
+只有在这种情况下，尽管使用了大括号，通常的 Tcl 替换仍会发生。
+.IP
+例如，下面的命令运行 interact，并定义了如下字符串-body 对：
+当按下 ^Z 时，
+.B Expect
+被挂起。
+（
+.B \-reset
+标志恢复终端模式。）
+当按下 ^A 时，用户会看到「you typed a control-A」，
+并向进程发送一个 ^A。
+当按下 $ 时，用户会看到日期。
+当按下 ^C 时，
+.B Expect
+退出。
+如果输入「foo」，用户会看到「bar」。
+当按下 ~~ 时，
+.B Expect
+解释器以交互方式运行。
+.nf
+
+.ta \w'    interact 'u +\w'$CTRLZ  'u +\w'{'u
+    set CTRLZ \e032
+    interact {
+        \-reset $CTRLZ {exec kill \-STOP [pid]}
+        \e001   {send_user "you typed a control\-A\en";
+                send "\e001"
+               }
+        $      {send_user "The date is [clock format [clock seconds]]."}
+        \e003   exit
+        foo    {send_user "bar"}
+        ~~
+    }
+
+.fi
+.IP
+在字符串-body 对中，字符串按照它们作为参数列出的顺序进行匹配。
+部分匹配的字符串不会被发送给当前进程，
+因为还在等待剩余的字符到来。
+如果随后输入的字符使得不再可能匹配，
+那么只有字符串中不可能作为另一个匹配开头的部分
+会被发送给进程。
+因此，如果原本尝试匹配的字符串最终匹配失败，
+部分匹配中的子串稍后仍可能匹配。
+.IP
+默认情况下，字符串匹配是精确的，没有通配符。
+（相比之下，
+.B expect
+命令默认使用 glob 风格的模式。）
+.B \-ex
+标志可用于保护那些否则可能被当作
+.B interact
+标志的模式。
+任何以「\-」开头的模式都应这样保护。
+（所有以「\-」开头的字符串都保留给未来的选项。）
+
+.B \-re
+标志强制把字符串解释为 regexp 风格的模式。
+在这种情况下，匹配的子串会保存在变量
+.I interact_out
+中，
+方式类似于
+.B expect
+把输出保存在变量
+.BR expect_out
+中。
+.B \-indices
+标志也同样受支持。
+
+模式
+.B eof
+引入一个在文件结尾时执行的动作。
+单独的
+.B eof
+模式也可以跟在
+.B \-output
+标志之后，
+此时如果在写输出时检测到 EOF 就会匹配它。
+默认的
+.B eof
+动作是「return」，
+这样
+.B interact
+在遇到任何 EOF 时会直接返回。
+
+模式
+.B timeout
+引入一个超时（以秒计）以及对应的动作，
+该动作在给定时间内没有读到任何字符后执行。
+.B timeout
+模式适用于最近指定的进程。
+没有默认超时。
+特殊变量「timeout」（供
+.B expect
+命令使用）不影响这里的超时。
+
+例如，下面的语句可以用于自动登出那些一小时没有输入任何内容、
+但仍频繁收到系统消息的用户：
+.nf
+
+    interact \-input $user_spawn_id timeout 3600 return \-output \e
+        $spawn_id
+
+.fi
+
+如果模式是关键字
+.BR null ，
+并且允许 null（通过
+.B remove_nulls
+命令），
+则在匹配到单个 ASCII 0 时执行对应的 body。
+无法通过 glob 或 regexp 模式匹配 0 字节。
+
+在模式前加
+.B \-iwrite
+标志，
+会使变量
+.I interact_out(spawn_id)
+被设置为匹配该模式（或 eof）的 spawn id。
+
+诸如
+.B break
+和
+.B continue
+之类的动作会使控制结构（即
+.BR for 、
+.BR proc ）
+按通常方式行为。
+然而
+.B return
+使 interact 返回其调用者，
+而
+.B inter_return
+使
+.B interact
+令其调用者发生返回。
+例如，如果「proc foo」调用了
+.B interact
+而它执行了动作
+.BR inter_return ，
+那么
+.B proc foo
+就会返回。
+（这意味着，如果
+.B interact
+调用
+.B interpreter
+并以交互方式输入
+.B return
+，会使 interact 继续，
+而
+.B inter_return
+会使 interact 返回其调用者。）
+.IP
+在
+.BR interact
+期间使用 raw 模式，
+以便所有字符都能传递给当前进程。
+如果当前进程不捕获作业控制信号，
+那么收到停止信号（默认为 ^Z）时会停止。
+要重新启动它，请发送继续信号（例如通过「kill \-CONT <pid>」）。
+如果你确实想向这样的进程发送 SIGSTOP（通过 ^Z），
+可以考虑先派生 csh，然后再运行你的程序。
+另一方面，如果你想向
+.B Expect
+自身发送 SIGSTOP，
+请先调用 interpreter（或许通过使用转义字符），
+然后按 ^Z。
+.IP
+字符串-body 对可以作为一种简写，
+避免进入解释器并交互式执行命令。
+在字符串-body 对的 body 执行期间，使用之前的终端模式。
+.IP
+为了速度，动作默认在 raw 模式下执行。
+.B \-reset
+标志把终端重置为执行
+.B interact
+之前的模式（通常为 cooked 模式）。
+注意，在模式切换时输入的字符可能会丢失
+（这是某些系统上终端驱动程序的不幸特性）。
+使用
+.B \-reset
+的唯一理由是动作依赖于在 cooked 模式下运行。
+.IP
+.B \-echo
+标志在读取每个字符时，
+把与后续模式匹配的字符送回给产生它们的进程。
+当用户需要看到部分键入模式的反馈时，这很有用。
+.IP
+如果某个模式正在被回显但最终匹配失败，
+这些字符会被发送给派生进程。
+如果派生进程随后又回显它们，用户会看到这些字符两次。
+.B \-echo
+可能只适合用于用户不太可能不完成该模式的情况。
+例如，下面的片段来自 rftp，即递归 ftp 脚本，
+它提示用户输入 ~g、~p 或 ~l，
+以递归地 get、put 或列出当前目录。
+这些与正常 ftp 命令相去甚远，
+用户不太可能在 ~ 后面输入其它东西，
+除非是误输入；即使如此，他们可能也会忽略结果。
+.nf
+
+    interact {
+        \-echo ~g {getcurdirectory 1}
+        \-echo ~l {getcurdirectory 0}
+        \-echo ~p {putcurdirectory}
+    }
+
+.fi
+.B \-nobuffer
+标志在读取字符时，把与后续模式匹配的字符直接发送到输出进程。
+
+当你希望让程序回显该模式时，这很有用。
+例如，下面的例子可用于监视某人正在拨打的号码（Hayes 风格调制解调器）。
+每当看到「atd」时，脚本就记录该行的其余部分。
+.nf
+
+    proc lognumber {} {
+        interact \-nobuffer \-re "(.*)\er" return
+        puts $log "[clock format [clock seconds]]: dialed $interact_out(1,string)"
+    }
+
+    interact \-nobuffer "atd" lognumber
+
+.fi
+.IP
+在
+.BR interact
+期间，之前对
+.B log_user
+的使用会被忽略。
+特别是，
+.B interact
+会强制把它的输出记录到日志（发送到标准输出），
+因为假定用户不希望盲目交互。
+.IP
+.B \-o
+标志使后续任何按键-body 对应用于当前进程的输出。
+例如，在处理于 telnet 会话期间发送不需要字符的主机时，
+这很有用。
+.IP
+默认情况下，
+.B interact
+期望用户正在写入
+.B Expect
+进程自身的 stdin 并读取其 stdout。
+.B \-u
+标志（代表「user」）使
+.B interact
+把用户视为其参数所命名的进程（该参数必须是派生的 id）。
+.IP
+这允许把两个不相关的进程连接在一起，而无需使用显式循环。
+为了便于调试，Expect 诊断信息总是发送到 stderr
+（某些日志和调试信息则发送到 stdout）。
+出于同样的理由，
+.B interpreter
+命令会从 stdin 交互式读取。
+.IP
+例如，下面的片段创建一个 login 进程。
+然后它回拨用户（未展示），最后把两者连接起来。
+当然，任何进程都可以替换 login。
+例如，一个 shell 就允许用户在不提供账户和密码的情况下工作。
+.nf
+
+    spawn login
+    set login $spawn_id
+    spawn tip modem
+    # dial back out to user
+    # connect user to login
+    interact \-u $login
+
+.fi
+要把输出发送给多个进程，
+请列出每个 spawn id 列表，并在前面加上
+.B \-output
+标志。
+一组输出 spawn id 的输入可以由前面加上
+.B \-input
+标志的 spawn id 列表决定。
+（
+.B \-input
+和
+.B \-output
+都可以采用与
+.B expect
+命令中
+.B \-i
+标志相同形式的列表，
+只是 any_spawn_id 在
+.BR interact
+中没有意义。）
+后续所有标志与字符串（或模式）都应用于该输入，
+直到出现另一个 \-input 标志。
+如果没有出现
+.B \-input
+，
+.B \-output
+隐含「\-input $user_spawn_id \-output」。
+（对于没有
+.BR \-input
+的模式也是如此。）
+如果指定了一个
+.B \-input
+，它会覆盖 $user_spawn_id。
+如果指定了第二个
+.B \-input
+，它会覆盖 $spawn_id。
+还可以指定更多的
+.B \-input
+标志。
+
+两个隐含的输入进程默认的输出分别指定为
+$spawn_id 和 $user_spawn_id（顺序相反）。
+如果出现
+.B \-input
+标志而没有
+.B \-output
+标志，则该进程的字符会被丢弃。
+
+.B \-i
+标志在未使用其它
+.B \-input
+或
+.B \-output
+标志时，引入当前 spawn_id 的替代者。
+\-i 标志隐含一个 \-o 标志。
+
+通过使用间接 spawn id，可以改变正在与之交互的进程。
+（间接 spawn id 在 expect 命令一节中描述。）
+间接 spawn id 可以用 \-i、\-u、\-input 或 \-output 标志指定。
+.TP
+.B interpreter " [args]"
+使用户被交互式提示输入
+.B Expect
+和 Tcl 命令。
+每条命令的结果都会被打印。
+.IP
+诸如
+.B break
+和
+.B continue
+之类的动作会使控制结构（即
+.BR for 、
+.BR proc ）
+按通常方式行为。
+然而
+.B return
+使 interpreter 返回其调用者，
+而
+.B inter_return
+使
+.B interpreter
+令其调用者发生返回。
+例如，如果「proc foo」调用了
+.B interpreter
+而它执行了动作
+.BR inter_return ，
+那么
+.B proc foo
+就会返回。
+任何其它命令都会使
+.B interpreter
+继续提示新命令。
+.IP
+默认情况下，提示符包含两个整数。
+第一个整数描述求值栈的深度
+（即 Tcl_Eval 被调用了多少次）。
+第二个整数是 Tcl 历史标识符。
+提示符可以通过定义名为「prompt1」的过程来设置，
+其返回值成为下一个提示符。
+如果语句有未闭合的引号、圆括号、大括号或方括号，
+换行时会发出次级提示符（默认为「+> 」）。
+次级提示符可以通过定义名为「prompt2」的过程来设置。
+.IP
+在
+.BR interpreter
+期间使用 cooked 模式，
+即使其调用者正在使用 raw 模式。
+.IP
+如果 stdin 关闭，
+.B interpreter
+会返回，
+除非使用了
+.B \-eof
+标志；此时会调用其后的参数。
+.TP
+.BI log_file " [args] [[\-a] file]"
+如果提供了文件名，
+.B log_file
+会把会话的记录（从那时开始）记录到该文件中。
+如果不带参数，
+.B log_file
+会停止记录。
+之前的日志文件会被关闭。
+
+可以不提供文件名，
+而是通过
+.B \-open
+或
+.B \-leaveopen
+标志提供 Tcl 文件标识符。
+这类似于
+.B spawn
+命令。
+（更多信息参见
+.B spawn
+。）
+
+.B \-a
+标志强制记录那些被
+.B log_user
+命令抑制的输出。
+
+默认情况下，
+.B log_file
+命令会
+.I 追加
+到旧文件，而不是截断它们，
+以便于在同一次会话中多次关闭和打开日志记录。
+要截断文件，请使用
+.B \-noappend
+标志。
+
+.B \-info
+标志使 log_file 返回最近一次非 info 参数的描述。
+.TP
+.BI log_user " \-info|0|1"
+默认情况下，send/expect 对话会记录到 stdout
+（以及已打开的日志文件）。
+命令「log_user 0」禁用向 stdout 的记录，
+「log_user 1」重新启用。
+记录到日志文件的行为不变。
+
+.B \-info
+标志使 log_user 返回最近一次非 info 参数的描述。
+.TP
+.BI match_max " [\-d] [\-i spawn_id] [size]"
+定义
+.BR expect
+内部使用的缓冲区大小（以字节计）。
+不带
+.I size
+参数时，返回当前大小。
+.IP
+使用
+.B \-d
+标志时，设置默认大小。
+（初始默认值为 2000。）
+使用
+.B \-i
+标志时，为指定的 spawn id 设置大小，
+否则为当前进程设置。
+.TP
+.BI overlay " [\-# spawn_id] [\-# spawn_id] [...] program [args]"
+用
+.I "program args"
+取代当前的
+.B Expect
+程序执行，当前程序随即终止。
+单独一个连字符参数会强制在命令名前加一个连字符，
+就像它是登录 shell 一样。
+除参数中命名的 spawn_id 外，所有 spawn_id 都会被关闭。
+这些 spawn_id 会映射到指定的文件标识符。
+.IP
+spawn_id 会映射到文件标识符，供新程序继承。
+例如，下面这行运行 chess，并允许它被当前进程控制
+——比如说，一个国际象棋大师。
+.nf
+
+    overlay \-0 $spawn_id \-1 $spawn_id \-2 $spawn_id chess
+
+.fi
+这比「interact \-u」更高效，
+但它牺牲了执行编程交互的能力，
+因为
+.B Expect
+进程不再拥有控制权。
+.IP
+注意不提供控制终端。
+因此，如果你断开或重新映射标准输入，
+执行作业控制的程序（shell、login 等）将无法正常工作。
+.TP
+.BI parity " [\-d] [\-i spawn_id] [value]"
+定义是否从派生进程的输出中保留或去除奇偶校验位。
+如果
+.I value
+为零，则去除奇偶校验位，否则不去除。
+不带
+.I value
+参数时，返回当前值。
+.IP
+使用
+.B \-d
+标志时，设置默认奇偶校验值。
+（初始默认值为 1，即不去除奇偶校验位。）
+使用
+.B \-i
+标志时，为指定的 spawn id 设置奇偶校验值，
+否则为当前进程设置。
+.TP
+.BI remove_nulls " [\-d] [\-i spawn_id] [value]"
+定义是否在模式匹配之前，
+或在存入变量
+.I expect_out
+或
+.IR interact_out
+之前，
+从派生进程的输出中保留或移除 null。
+如果
+.I value
+为 1，则移除 null。
+如果
+.I value
+为 0，则不移除 null。
+不带
+.I value
+参数时，返回当前值。
+.IP
+使用
+.B \-d
+标志时，设置默认值。
+（初始默认值为 1，即移除 null。）
+使用
+.B \-i
+标志时，为指定的 spawn id 设置该值，
+否则为当前进程设置。
+
+无论是否移除 null，
+.B Expect
+都会把 null 字节记录到日志和 stdout。
+.TP
+.BI send " [\-flags] string"
+把
+.I string
+发送给当前进程。
+例如，命令
+.nf
+
+    send "hello world\er"
+
+.fi
+把字符 h e l l o <blank> w o r l d <return> 发送给当前进程。
+（Tcl 包含一个类似 printf 的命令（称为
+.BR format ）
+，可以构造任意复杂的字符串。）
+.IP
+字符会立即发送，
+不过使用行缓冲输入的程序在发送回车字符之前不会读取这些字符。
+回车字符记作「\er」。
+
+.B \-\-
+标志强制把下一个参数解释为字符串而不是标志。
+任何字符串都可以在前面加「\-\-」，
+无论它实际上是否看起来像标志。
+这提供了一种可靠的机制来指定可变字符串，
+而不会被那些碰巧看起来像标志的字符串绊住。
+（所有以「\-」开头的字符串都保留给未来的选项。）
+
+.B \-i
+标志声明把字符串发送给指定的 spawn_id。
+如果 spawn_id 是
+.IR user_spawn_id ，
+并且终端处于 raw 模式，
+字符串中的换行会被转换为回车-换行序列，
+使其表现为终端处于 cooked 模式。
+.B \-raw
+标志禁用这种转换。
+
+.B \-null
+标志发送 null 字符（0 字节）。
+默认情况下发送一个 null。
+.B \-null
+后面可以跟一个整数，
+表示要发送多少个 null。
+
+.B \-break
+标志产生一个 break 条件。
+只有当 spawn id 指的是通过「spawn \-open」打开的 tty 设备时，
+这才有意义。
+如果你派生了诸如 tip 之类的进程，
+应当使用 tip 的约定来产生 break。
+
+.B \-s
+标志强制「缓慢」发送输出，
+从而避免常见的情况：
+计算机把原本为人类设计的输入缓冲区打得比人还快。
+该输出由变量「send_slow」的值控制，
+该变量是一个两元素列表。
+第一个元素是整数，描述每次原子发送的字节数。
+第二个元素是实数，描述原子发送之间必须间隔的秒数。
+例如，「set send_slow {10 .001}」会强制
+「send \-s」在每发送 10 个字符之间间隔 1 毫秒。
+
+.B \-h
+标志强制以（某种程度上）像人实际打字的方式发送输出。
+字符之间会出现类似人类的延迟。
+（该算法基于 Weibull 分布，并为这一特定应用做了修改。）
+该输出由变量「send_human」的值控制，
+该变量是一个五元素列表。
+前两个元素是字符的平均到达间隔时间（秒）。
+第一个默认使用。
+第二个用于词尾，以模拟此类转换时偶尔出现的微妙停顿。
+第三个参数是变异性的度量：
+.1 表示相当多变，1 表示适当多变，10 表示相当不变。
+极值范围为 0 到无穷大。
+最后两个参数分别是到达间隔时间的最小值和最大值。
+最小值和最大值最后使用，用来「裁剪」最终时间。
+如果最小值和最大值裁剪掉足够多的值，
+最终平均值可能与给定平均值相差很大。
+
+举个例子，下面的命令模拟一个快速而稳定的打字者：
+.nf
+
+    set send_human {.1 .3 1 .05 2}
+    send \-h "I'm hungry.  Let's do lunch."
+
+.fi
+而下面的命令可能更适合宿醉之后：
+.nf
+
+    set send_human {.4 .4 .2 .5 100}
+    send \-h "Goodd party lash night!"
+
+.fi
+注意，不会模拟错误，
+不过你可以通过在 send 参数中嵌入错误及其纠正，
+自己设置错误纠正场景。
+
+用于发送 null 字符、发送 break、强制缓慢输出
+以及人类风格输出的标志是互斥的。
+只使用最后指定的那个。
+此外，发送 null 字符或 break 的标志不能同时指定
+.I string
+参数。
+
+在第一次
+.B send
+之前先执行一次
+.BR expect
+是个好主意。
+.B expect
+会等待进程启动，而
+.B send
+不能。
+特别是，如果第一次
+.B send
+在进程启动运行之前就完成了，
+你就有数据被忽略的风险。
+在交互式程序不提供初始提示符的情况下，
+可以在
+.B send
+之前加一段延迟，例如：
+.nf
+
+    # To avoid giving hackers hints on how to break in,
+    # this system does not prompt for an external password.
+    # Wait for 5 seconds for exec to complete
+    spawn telnet very.secure.gov
+    sleep 5
+    send password\er
+
+.fi
+.B exp_send
+是
+.BI send
+的别名。
+如果你在使用 Expectk 或 Tk 环境中 Expect 的其它变体，
+.B send
+会被 Tk 定义为完全不同用途。
+.B exp_send
+是为环境之间的兼容性而提供的。
+Expect 的其它 send 命令也提供了类似的别名。
+.TP
+.BI send_error " [\-flags] string"
+类似
+.BR send ，
+区别在于输出发送到 stderr 而不是当前进程。
+.TP
+.BI send_log " [\-\-] string"
+类似
+.BR send ，
+区别在于字符串只发送到日志文件（参见
+.BR log_file 。）
+如果没有打开日志文件，参数会被忽略。
+.TP
+.BI send_tty " [\-flags] string"
+类似
+.BR send ，
+区别在于输出发送到 /dev/tty 而不是当前进程。
+.TP
+.BI send_user " [\-flags] string"
+类似
+.BR send ，
+区别在于输出发送到 stdout 而不是当前进程。
+.TP
+.BI sleep " seconds"
+使脚本睡眠给定的秒数。
+秒数可以是小数。
+Expect 睡眠期间会处理中断（以及使用 Expectk 时的 Tk 事件）。
+.TP
+.BI spawn " [args] program [args]"
+创建一个运行
+.IR "program args"
+的新进程。
+它的 stdin、stdout 和 stderr 连接到 Expect，
+以便其它
+.B Expect
+命令可以读写它们。
+连接会因
+.B close
+或进程自身关闭任何文件标识符而断开。
+.IP
+当进程由
+.BR spawn
+启动时，变量
+.I spawn_id
+会被设为指向该进程的描述符。
+由
+.I spawn_id
+描述的进程被认为是
+.IR "当前进程" 。
+.I spawn_id
+可以被读取或写入，实际上提供了作业控制。
+.IP
+.I user_spawn_id
+是一个全局变量，包含一个指向用户的描述符。
+例如，当
+.I spawn_id
+被设为该值时，
+.B expect
+的行为就像
+.BR expect_user 。
+
+.I
+.I error_spawn_id
+是一个全局变量，包含一个指向标准错误的描述符。
+例如，当
+.I spawn_id
+被设为该值时，
+.B send
+的行为就像
+.BR send_error 。
+.IP
+.I tty_spawn_id
+是一个全局变量，包含一个指向 /dev/tty 的描述符。
+如果 /dev/tty 不存在（例如在 cron、at 或 batch 脚本中），
+那么
+.I tty_spawn_id
+未定义。
+这可以这样测试：
+.nf
+
+    if {[info vars tty_spawn_id]} {
+        # /dev/tty exists
+    } else {
+        # /dev/tty doesn't exist
+        # probably in cron, batch, or at script
+    }
+
+.fi
+.IP
+.B spawn
+返回 UNIX 进程 id。
+如果没有派生进程，则返回 0。
+变量
+.I spawn_out(slave,name)
+被设为 pty 从设备的名称。
+.IP
+默认情况下，
+.B spawn
+会回显命令名和参数。
+.B \-noecho
+标志阻止
+.B spawn
+这样做。
+.IP
+.B \-console
+标志使控制台输出被重定向到派生的进程。
+并非所有系统都支持这一点。
+
+在内部，
+.B spawn
+使用一个 pty，其初始化方式与用户的 tty 相同。
+它还会进一步初始化，使所有设置都是「合理的」（根据 stty(1)）。
+如果定义了变量
+.I stty_init
+，它会以 stty 参数的风格被解释，作为进一步的配置。
+例如，「set stty_init raw」会使后续派生进程的终端以 raw 模式启动。
+.B \-nottycopy
+跳过基于用户 tty 的初始化。
+.B \-nottyinit
+跳过「合理」初始化。
+.IP
+通常，
+.B spawn
+执行花不了多少时间。
+如果你注意到 spawn 花费了相当多的时间，
+它可能遇到了卡住的 pty。
+为避免被异常进程纠缠，会对 pty 运行若干测试。
+（每个卡住的 pty 需要 10 秒。）
+使用
+.B \-d
+选项运行 Expect 会显示
+.B Expect
+是否遇到许多处于异常状态的 pty。
+如果你无法杀死附着在这些 pty 上的进程，
+唯一的办法可能是重新启动。
+
+如果
+.I program
+无法成功派生，因为
+.BR exec (2)
+失败（例如当
+.I program
+不存在时），
+那么下一条
+.B interact
+或
+.B expect
+命令会返回一条错误消息，
+就好像
+.I program
+运行了并把错误消息作为输出一样。
+这种行为是
+.BR spawn
+实现方式的自然结果。
+在内部，spawn 会 fork，
+之后派生的进程除了通过 spawn_id 通信之外，
+无法与原始
+.B Expect
+进程通信。
+
+.B \-open
+标志使下一个参数被解释为 Tcl 文件标识符
+（即由
+.BR open
+返回的）。
+此后该 spawn id 可以像派生的进程一样使用。
+（此后不应再使用该文件标识符。）
+这让你可以像对待派生进程一样对待原始设备、文件和管道，
+而无需使用 pty。
+返回 0 表示没有关联的进程。
+当与派生进程的连接关闭时，Tcl 文件标识符也会关闭。
+.B \-leaveopen
+标志与
+.B \-open
+类似，
+区别在于
+.B \-leaveopen
+使文件标识符即使在 spawn id 关闭后仍保持打开。
+
+.B \-pty
+标志使打开一个 pty 但不派生进程。
+返回 0 表示没有关联的进程。
+spawn_id 照常设置。
+
+变量
+.I spawn_out(slave,fd)
+被设为对应于 pty 从设备的文件标识符。
+它可以通过「close \-slave」关闭。
+
+.B \-ignore
+标志指定在派生进程中要忽略的信号。
+否则，信号采用默认行为。
+信号的命名方式与
+.B trap
+命令相同，
+只是每个信号都需要一个单独的标志。
+.TP
+.BI strace " level"
+使后续语句在执行前被打印出来。
+（Tcl 的 trace 命令跟踪变量。）
+.I level
+表示要跟踪调用栈到多深。
+例如，下面的命令运行
+.B Expect
+时跟踪前 4 层调用，而不跟踪更下面的层。
+.nf
+
+    expect \-c "strace 4" script.exp
+
+.fi
+
+.B \-info
+标志使 strace 返回最近一次非 info 参数的描述。
+.TP
+.BI stty " args"
+类似外部 stty 命令那样改变终端模式。
+
+默认情况下，访问控制终端。
+其它终端可以通过在命令后追加「< /dev/tty...\&」来访问。
+（注意，参数不应组合成单个参数。）
+
+对状态的请求会作为命令的结果返回。
+如果没有请求状态并且访问的是控制终端，
+则以命令日后可用的形式返回 raw 和 echo 属性的先前状态。
+
+例如，参数
+.B raw
+或
+.B \-cooked
+使终端进入 raw 模式。
+参数
+.B \-raw
+或
+.B cooked
+使终端进入 cooked 模式。
+参数
+.B echo
+和
+.B \-echo
+分别使终端进入 echo 和 noecho 模式。
+.IP
+下面的例子说明如何临时禁用回显。
+这可以用在本来全自动的脚本中，避免在脚本里嵌入密码。
+（更多讨论参见下文「EXPECT 提示」。）
+.nf
+
+    stty \-echo
+    send_user "Password: "
+    expect_user \-re "(.*)\en"
+    set password $expect_out(1,string)
+    stty echo
+
+.fi
+.TP
+.BI system " args"
+把
+.I args
+作为输入交给 sh(1)，
+就像它是从终端输入的命令一样。
+.B Expect
+等待 shell 结束。
+来自 sh 的返回状态的处理方式与
+.B exec
+处理其返回状态的方式相同。
+.IP
+与把 stdin 和 stdout 重定向到脚本的
+.B exec
+不同，
+.B system
+不进行任何重定向（除了字符串本身指明的重定向）。
+因此，可以使用必须直接与 /dev/tty 对话的程序。
+出于同样的理由，
+.B system
+的结果不会被记录到日志中。
+.TP
+.BI timestamp " [args]"
+返回一个时间戳。
+不带参数时，返回自纪元以来的秒数。
+
+.B \-format
+标志引入一个字符串，作为返回值，
+但会根据 strftime 的 POSIX 规则进行替换。
+例如 %a 会被替换为缩写的星期名（即 Sat）。
+其它格式包括：
+.nf
+    %a      缩写的星期名
+    %A      完整的星期名
+    %b      缩写的月份名
+    %B      完整的月份名
+    %c      日期时间，如：Wed Oct  6 11:45:56 1993
+    %d      月份中的日（01\(en31）
+    %H      小时（00\(en23）
+    %I      小时（01\(en12）
+    %j      一年中的日（001\(en366）
+    %m      月份（01\(en12）
+    %M      分钟（00\(en59）
+    %p      am 或 pm
+    %S      秒（00\(en61）
+    %u      星期几（1\(en7，星期一为一周的第一天）
+    %U      周（00\(en53，第一个星期日为第一周的第一天）
+    %V      周（01\(en53，ISO 8601 风格）
+    %w      星期几（0\(en6）
+    %W      周（00\(en53，第一个星期一为第一周的第一天）
+    %x      日期时间，如：Wed Oct  6 1993
+    %X      时间，如：23:59:59
+    %y      年份（00\(en99）
+    %Y      年份，如：1993
+    %Z      时区（无法确定时为空）
+    %%      单独的百分号
+
+.fi
+其它 % 规格未定义。
+其它字符会原样传递。
+只支持 C locale。
+
+.B \-seconds
+标志引入一个自纪元以来的秒数，作为格式化的来源。
+否则使用当前时间。
+
+.B \-gmt
+标志强制时间戳输出使用 GMT 时区。
+不带该标志时，使用本地时区。
+.TP
+.BI trap " [[command] signals]"
+使给定的
+.I command
+在将来收到任何给定信号时被执行。
+命令在全局作用域中执行。
+如果
+.I command
+缺失，则返回信号动作。
+如果
+.I command
+是字符串 SIG_IGN，则忽略这些信号。
+如果
+.I command
+是字符串 SIG_DFL，则信号恢复为系统默认。
+.I signals
+是单个信号或信号列表。
+信号可以按
+.BR signal (3)
+以数字或符号形式指定。
+「SIG」前缀可以省略。
+
+不带参数（或参数为 \-number）时，
+.B trap
+返回当前正在执行的 trap 命令的信号编号。
+
+.B \-code
+标志使用命令的返回码，
+替代命令最初开始运行时 Tcl 本来要返回的返回码。
+
+.B \-interp
+标志使命令使用命令开始运行时活动的解释器进行求值，
+而不是声明 trap 时的解释器。
+
+.B \-name
+标志使
+.B trap
+命令返回当前正在执行的 trap 命令的信号名。
+
+.B \-max
+标志使
+.B trap
+命令返回可设置的最大信号编号。
+
+例如，命令「trap {send_user "Ouch!"} SIGINT」
+会在用户每次按 ^C 时打印「Ouch!」。
+
+默认情况下，SIGINT（通常可按 ^C 产生）
+和 SIGTERM 会使 Expect 退出。
+这是由于 Expect 启动时默认创建了以下 trap：
+.nf
+
+    trap exit {SIGINT SIGTERM}
+
+.fi
+如果使用 \-D 标志启动调试器，
+SIGINT 会被重新定义为启动交互式调试器。
+这是由于以下 trap：
+.nf
+
+    trap {exp_debug 1} SIGINT
+
+.fi
+可以通过把环境变量 EXPECT_DEBUG_INIT 设为新的 trap 命令来改变调试器 trap。
+
+当然，你只需在脚本中添加 trap 命令，
+就可以覆盖这两个中的任何一个。
+特别是，如果你有自己的「trap exit SIGINT」，
+它会覆盖调试器 trap。
+如果你想完全阻止用户进入调试器，这很有用。
+
+如果你想在 SIGINT 上定义自己的 trap，
+但仍希望在调试器运行时 trap 到调试器，请使用：
+.nf
+
+    if {![exp_debug]} {trap mystuff SIGINT}
+
+.fi
+另外，你也可以用其它信号 trap 到调试器。
+
+.B trap
+不允许你覆盖 SIGALRM 的动作，
+因为它被
+.BR Expect
+内部使用。
+disconnect 命令把 SIGALRM 设为 SIG_IGN（忽略）。
+你可以在后续 spawn 命令期间禁用它的情况下重新启用它。
+
+更多信息参见 signal(3)。
+.TP
+.BI wait " [args]"
+延迟直到某个派生的进程（如果没有指定则为当前进程）终止。
+.IP
+.B wait
+通常返回一个包含四个整数的列表。
+第一个整数是所等待进程的 pid。
+第二个整数是对应的 spawn id。
+如果发生操作系统错误，第三个整数为 \-1，否则为 0。
+如果第三个整数为 0，第四个整数是派生进程返回的状态。
+如果第三个整数为 \-1，第四个整数是操作系统设置的 errno 值。
+全局变量 errorCode 也会被设置。
+
+.BR wait
+的返回值末尾可能出现额外的元素。
+可选的第五个元素标识信息的类别。
+目前，该元素唯一可能的值是 CHILDKILLED，
+此时接下来的两个值是 C 风格的信号名和简短的文本描述。
+.IP
+.B \-i
+标志声明要等待对应于指定 spawn_id 的进程
+（不是进程 id）。
+在 SIGCHLD 处理程序中，
+可以通过使用 spawn id \-1 来等待任何派生的进程。
+
+.B \-nowait
+标志使 wait 立即返回，并指示等待成功。
+当进程（稍后）退出时，它会自动消失，无需显式 wait。
+
+.B wait
+命令也可以用于等待 fork 出的进程，参数为「\-i \-1」。
+与用于派生进程不同，该命令可以随时执行。
+无法控制回收哪个进程。
+不过可以检查返回值中的进程 id。
+.SH "库"
+Expect 自动了解两个用于 Expect 脚本的内置库。
+它们由变量 exp_library 和 exp_exec_library 中命名的目录定义。
+这两个库都用来存放可供其它脚本使用的实用文件。
+
+exp_library 包含与体系结构无关的文件。
+exp_exec_library 包含与体系结构相关的文件。
+取决于你的系统，这两个目录可能完全是空的。
+文件 $exp_exec_library/cat-buffers 的存在与否
+描述了你的 /bin/cat 默认是否缓冲。
+.SH "美化打印"
+有一个 vgrind 定义可用于美化打印
+.B Expect
+脚本。
+假设
+.B Expect
+发行版附带的 vgrind 定义已正确安装，
+你可以这样使用：
+.nf
+
+    vgrind \-lexpect file
+
+.fi
+.SH "示例"
+手册页描述的这些内容如何组合到一起，可能并不直观。
+我鼓励你阅读并尝试
+.B Expect
+发行版示例目录中的例子。
+其中一些是真实的程序。
+其它一些只是用来说明某些技术，
+当然还有少数只是临时的小技巧。
+INSTALL 文件对这些程序做了简要概述。
+.PP
+.B Expect
+的论文（参见「相关命令」）也很有用。
+虽然一些论文使用的语法对应于较早版本的 Expect，
+但其中的原理说明仍然有效，而且比本手册页详细得多。
+.SH "注意事项"
+扩展可能与 Expect 的命令名冲突。
+例如，
+.B send
+被 Tk 定义为完全不同的用途。
+因此，大多数
+.B Expect
+命令也以「exp_XXXX」的形式提供。
+以「exp」、「inter」、「spawn」和「timeout」开头的命令和变量没有别名。
+如果你需要环境之间的这种兼容性，请使用扩展后的命令名。
+
+.B Expect
+对作用域采取相当宽松的看法。
+特别是，
+.B Expect
+程序特有的命令所读取的变量，
+会先在局部作用域中查找，
+如果找不到，再到全局作用域中查找。
+例如，这省去了在每个使用
+.BR expect
+的过程中写「global timeout」的需要。
+另一方面，写入的变量总是在局部作用域中
+（除非执行了「global」命令）。
+这导致的最常见问题是在过程中执行 spawn。
+在过程之外，
+.I spawn_id
+不再存在，
+所以由于作用域的原因，派生的进程不再可访问。
+在这样的过程中添加「global spawn_id」。
+
+如果你无法启用多派生能力
+（即你的系统既不支持 select（BSD *.*）、
+也不支持 poll（SVR>2）或类似机制），
+.B Expect
+一次只能控制一个进程。
+在这种情况下，不要试图设置
+.IR spawn_id ，
+也不要在派生进程运行期间通过 exec 执行进程。
+此外，你也无法同时从多个进程
+（包括作为其中一个的用户）执行
+.B expect
+。
+
+终端参数可能对脚本产生很大影响。
+例如，如果脚本写成等待回显，
+那么回显被关闭时它就会出错。
+因此，Expect 默认强制使用合理的终端参数。
+不幸的是，这可能让其它程序感到不愉快。
+例如，emacs shell 希望改变「通常」的映射：
+换行映射为换行而不是回车-换行，并且禁用回显。
+这让人们可以用 emacs 编辑输入行。
+不幸的是，Expect 不可能猜到这一点。
+
+你可以请求 Expect 不覆盖其终端参数的默认设置，
+但那样在为此类环境编写脚本时必须非常小心。
+在 emacs 的情况下，请避免依赖诸如回显和行尾映射之类的东西。
+
+接受把参数大括号化为单个列表的命令
+（
+.B expect
+的各个变体以及
+.BR interact ）
+使用启发式方法判断该列表实际上是一个参数还是多个参数。
+只有在列表确实表示单个参数、
+并且其中嵌有多个 \en 且它们之间有非空白字符时，
+这种启发式方法才可能失败。
+这看起来足够不可能，
+不过参数「\-nobrace」可用于强制把单个参数作为单个参数处理。
+可以想见，这可用于机器生成的 Expect 代码。
+类似地，\-brace 强制把单个参数当作多个模式/动作处理。
+.SH "缺陷"
+把程序命名为「sex」（代表「Smart EXec」或「Send-EXpect」）
+确实很诱人，
+不过理智（或者也许只是清教徒思想）占了上风。
+
+在某些系统上，当派生 shell 时，
+它会抱怨无法访问 tty，但仍然继续运行。
+这意味着你的系统有一种获得控制 tty 的机制，
+而
+.B Expect
+并不知道它。
+请查明它是什么，并把这一信息反馈给我。
+
+Ultrix 4.1（至少是这里最新的版本）
+认为大于 1000000 的超时等同于 0。
+
+Digital UNIX 4.0A（可能还有其它版本）
+在你定义 SIGCHLD 处理程序时拒绝分配 pty。
+更多信息参见 grantpt 手册页。
+
+IRIX 6.0 不能正确处理 pty 权限，
+因此如果 Expect 试图分配一个先前被别人使用过的 pty，就会失败。
+请升级到 IRIX 6.1。
+
+Telnet（仅在 SunOS 4.1.2 下验证过）在未设置 TERM 时会挂起。
+这在 cron、at 和 cgi 脚本中是个问题，它们不定义 TERM。
+因此，你必须显式设置它——通常是什么类型并不重要。
+它只要被设成某个值就行！
+在大多数情况下，下面这样可能就够了。
+.nf
+
+    set env(TERM) vt100
+
+.fi
+
+Tip（仅在 BSDI BSD/OS 3.1 i386 下验证过）在未设置 SHELL 和 HOME 时会挂起。
+这在 cron、at 和 cgi 脚本中是个问题，它们不定义这些环境变量。
+因此，你必须显式设置它们——通常是什么类型并不重要。
+它只要被设成某个值就行！
+在大多数情况下，下面这样可能就够了。
+.nf
+
+    set env(SHELL) /bin/sh
+    set env(HOME) /usr/bin
+
+.fi
+
+
+某些 pty 实现被设计成：在进程关闭文件描述符后 10 到 15 秒后
+（实际数字取决于实现），内核会丢弃任何未读输出。
+因此，像下面这样的
+.B Expect
+程序
+.nf
+
+    spawn date
+    sleep 20
+    expect
+
+.fi
+会失败。
+为避免这种情况，请用
+.B exec
+而不是
+.BR spawn
+来调用非交互式程序。
+虽然这种情况可以想象，
+但在实践中，我从未遇到过真正交互式程序的最终输出
+会因这种行为而丢失的情形。
+
+另一方面，Cray UNICOS 的 pty 在进程关闭文件描述符后会立即丢弃任何未读输出。
+我已经向 Cray 报告了这个问题，他们正在修复。
+
+有时提示符与响应之间需要延迟，
+例如当 tty 接口正在改变 UART 设置，
+或通过查找起始/停止位来匹配波特率时。
+通常，所需要做的只是睡眠一两秒。
+更稳健的技术是重试，直到硬件准备好接收输入。
+下面的例子同时使用了这两种策略：
+.nf
+
+    send "speed 9600\er";
+    sleep 1
+    expect {
+        timeout {send "\er"; exp_continue}
+        $prompt
+    }
+
+.fi
+
+trap \-code 无法与任何停留在 Tcl 事件循环中的命令一起工作，
+例如 sleep。
+问题在于，在事件循环中，
+Tcl 会丢弃来自异步事件处理程序的返回码。
+一种变通办法是在 trap 代码中设置一个标志，
+然后在命令（即 sleep）之后立即检查该标志。
+
+expect_background 命令忽略 \-timeout 参数，
+而且一般没有超时的概念。
+.SH "EXPECT 提示"
+关于
+.B Expect
+有一些东西可能不那么直观。
+本节试图用一些建议来讨论其中一部分。
+
+常见的 expect 问题是如何识别 shell 提示符。
+由于不同的人和不同的 shell 对提示符的自定义方式不同，
+在不知道提示符的情况下可移植地自动化 rlogin 可能很困难。
+合理的约定是让用户把他们提示符的正则表达式
+（特别是提示符的末尾）存放在环境变量 EXPECT_PROMPT 中。
+可以使用像下面这样的代码。
+如果 EXPECT_PROMPT 不存在，代码仍有很大机会正确工作。
+.nf
+
+    set prompt "(%|#|\e\e$) $"          ;# default prompt
+    catch {set prompt $env(EXPECT_PROMPT)}
+
+    expect \-re $prompt
+
+.fi
+我鼓励你编写包含你期望看到的内容末尾的
+.B expect
+模式。
+这避免了在看到整个问题之前就作答的可能性。
+此外，虽然你可能完全可以在看到问题全部内容之前作答，
+但如果你过早作答，你的回答可能会在问题中间被回显出来。
+换句话说，对话结果会是正确的，但看起来会乱七八糟。
+
+大多数提示符末尾都包含一个空格字符。
+例如，ftp 的提示符是「f」「t」「p」「>」和 <blank>。
+要匹配这个提示符，必须考虑这些字符中的每一个。
+常见错误是漏掉末尾的空格。
+请显式地把空格放进去。
+
+如果你使用 X* 形式的模式，
+* 会匹配从 X 的结尾到收到最后一个东西之间的所有输出。
+这听起来很直观，但可能有些令人困惑，
+因为「最后收到的东西」会因计算机的速度
+以及内核和设备驱动对 I/O 的处理而变化。
+.PP
+特别是，人类往往看到程序输出以很大的块（原子地）到达，
+实际上大多数程序一次只产生一行输出。
+假设是这种情况，
+上一段模式中的 * 可能只匹配当前行的末尾，
+尽管似乎还有更多输出，
+因为在匹配时，那已经是收到的全部输出。
+.PP
+.B expect
+无法知道是否还会有更多输出到来，
+除非你的模式专门考虑到这一点。
+.PP
+即使依赖面向行的缓冲也是不明智的。
+程序不仅很少承诺它们进行哪种缓冲，
+而且系统消化不良还可能把输出行断开，
+让行在看似随机的位置断开。
+因此，如果在编写模式时能表达出提示符的最后几个字符，
+这样做是明智的。
+
+如果你在等待程序最后一次输出中的某个模式，
+而程序却发出了别的东西，
+你将无法用
+.B timeout
+关键字检测到这一点。
+原因在于
+.B expect
+不会超时——相反它会得到一个
+.B eof
+指示。
+请改用那个。
+更好的是同时使用两者。
+这样如果该行被移到别处，你就不必编辑行本身。
+
+当输出经过终端驱动程序时，
+换行通常会被转换为回车、换行序列。
+因此，如果你想要一个显式匹配两行的模式，
+比如说来自 printf("foo\enbar")，
+那么应当使用模式「foo\er\enbar」。
+.PP
+通过
+.BR expect_user
+从用户读取时也会发生类似的转换。
+在这种情况下，当你按回车时，它会被转换为换行。
+如果
+.B Expect
+随后把它传给一个把终端设为 raw 模式的程序（如 telnet），
+就会出问题，因为该程序期望的是真正的回车。
+（有些程序实际上很宽容，会自动把换行转换为回车，但大多数不会。）
+不幸的是，没有办法得知某个程序把它的终端设成了 raw 模式。
+.PP
+解决办法不是手动把换行替换为回车，
+而是使用命令「stty raw」，它会停止这种转换。
+但请注意，这意味着你将不再获得 cooked 模式的行编辑特性。
+.PP
+.B interact
+会隐式地把你的终端设为 raw 模式，
+因此那种情况下不会出现这个问题。
+
+在
+.B Expect
+脚本中存放密码（或其它私有信息）通常很有用。
+但不推荐这样做，
+因为存储在计算机上的任何东西都可能被任何人访问。
+因此，从脚本交互式地提示输入密码，
+比把密码字面地嵌入脚本是更聪明的做法。
+尽管如此，有时这种嵌入是唯一的选择。
+.PP
+不幸的是，UNIX 文件系统没有直接的办法创建可执行但不可读的脚本。
+支持 setgid shell 脚本的系统可以按如下方式间接模拟这一点：
+.PP
+像往常一样创建
+.B Expect
+脚本（其中包含机密数据）。
+把它的权限设为 750（\-rwxr\-x\-\-\-）并属于一个受信任的组，
+即允许读取它的组。
+如有必要，为此创建一个新组。
+接着，创建一个权限为 2751（\-rwxr\-s\-\-x）的 /bin/sh 脚本，
+它属于与前面相同的组。
+.PP
+结果是一个任何人都可以执行（以及读取）的脚本。
+运行时，它会运行
+.B Expect
+脚本。
+.SH "相关命令"
+.BR Tcl (3),
+.BR libexpect (3)
+.br
+.I
+"Exploring Expect: A Tcl-Based Toolkit for Automating Interactive Programs"
+\fRby Don Libes, pp.\& 602, ISBN 1-56592-090-2, O'Reilly and Associates, 1995.
+.br
+.I
+"expect: Curing Those Uncontrollable Fits of Interactivity" \fRby Don Libes,
+Proceedings of the Summer 1990 USENIX Conference,
+Anaheim, California, June 11\(en15, 1990.
+.br
+.I
+"Using
+.B expect
+to Automate System Administration Tasks" \fRby Don Libes,
+Proceedings of the 1990 USENIX Large Installation Systems Administration
+Conference, Colorado Springs, Colorado, October 17\(en19, 1990.
+.br
+.I
+"Tcl: An Embeddable Command Language" \fRby John Ousterhout,
+Proceedings of the Winter 1990 USENIX Conference,
+Washington, D.C., January 22\(en26, 1990.
+.br
+.I
+"expect: Scripts for Controlling Interactive Programs" \fRby Don Libes,
+Computing Systems, Vol. 4, No.\& 2, University of California Press Journals,
+November 1991.
+.br
+.I
+"Regression Testing and Conformance Testing Interactive Programs", \fRby Don
+Libes, Proceedings of the Summer 1992 USENIX Conference, pp. 135\(en144,
+San Antonio, TX, June 12\(en15, 1992.
+.br
+.I
+"Kibitz \- Connecting Multiple Interactive Programs Together", \fRby Don Libes,
+Software \- Practice & Experience, John Wiley & Sons, West Sussex, England,
+Vol. 23, No.\& 5, May, 1993.
+.br
+.I
+"A Debugger for Tcl Applications", \fRby Don Libes,
+Proceedings of the 1993 Tcl/Tk Workshop, Berkeley, CA, June 10\(en11, 1993.
+.SH "作者"
+Don Libes，美国国家标准与技术研究院
+.SH "致谢"
+感谢 John Ousterhout 开发了 Tcl，感谢 Scott Paisley 带来的灵感。
+感谢 Rob Savoye 编写了 Expect 的自动配置代码。
+.PP
+HISTORY 文件记录了大量
+.BR expect
+的演进过程。
+它读起来很有趣，
+并且可能让你对这套软件有更深入的了解。
+感谢文件中提到的那些人，他们给我发来了缺陷修复，并提供了其它帮助。
+.PP
+Design and implementation of
+.B Expect
+was paid for in part by the U.S.\& government and is therefore in the public
+domain.
+However the author and NIST would like credit
+if this program and documentation or portions of them are used.
