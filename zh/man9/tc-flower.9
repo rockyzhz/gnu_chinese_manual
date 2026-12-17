@@ -1,0 +1,599 @@
+.ll 140
+.TH "Flower filter in tc" "9" "22 Oct 2015" "iproute2" "系统管理命令"
+
+.SH "名称"
+.ad l
+flower \- 基于流的流量控制过滤器
+.SH "概述"
+.ad l
+.in +8
+.ti -8
+.BR tc " " filter " ... " flower " [ "
+.IR MATCH_LIST " ] [ "
+.B action
+.IR ACTION_SPEC " ] [ "
+.B classid
+.IR CLASSID " ] [ "
+.B hw_tc
+.IR TCID " ]"
+
+
+.ti -8
+.IR MATCH_LIST " := [ " MATCH_LIST " ] " MATCH
+
+.ti -8
+.IR MATCH " := { "
+.B indev
+.IR ifname " | "
+.BR verbose
+.RI " | "
+.BR skip_sw " | " skip_hw
+.RI " | { "
+.BR dst_mac " | " src_mac " } "
+.IR MASKED_LLADDR " | "
+.B vlan_id
+.IR VID " | "
+.B vlan_prio
+.IR PRIORITY " | "
+.BR vlan_ethtype " { " ipv4 " | " ipv6 " | "
+.IR ETH_TYPE " } | "
+.B cvlan_id
+.IR VID " | "
+.B cvlan_prio
+.IR PRIORITY " | "
+.BR cvlan_ethtype " { " ipv4 " | " ipv6 " | "
+.IR ETH_TYPE " } | "
+.B pppoe_sid
+.IR PSID " | "
+.BR ppp_proto " { " ip " | " ipv6 " | " mpls_uc " | " mpls_mc " | "
+.IR PPP_PROTO " } | "
+.B mpls
+.IR LSE_LIST " | "
+.B mpls_label
+.IR LABEL " | "
+.B mpls_tc
+.IR TC " | "
+.B mpls_bos
+.IR BOS " | "
+.B mpls_ttl
+.IR TTL " | "
+.B l2tpv3_sid
+.IR LSID " | "
+.BR ip_proto " { " tcp " | " udp " | " sctp " | " icmp " | " icmpv6 " | " l2tp " | "
+.IR IP_PROTO " } | "
+.B ip_tos
+.IR MASKED_IP_TOS " | "
+.B ip_ttl
+.IR MASKED_IP_TTL " | { "
+.BR dst_ip " | " src_ip " } "
+.IR PREFIX " | { "
+.BR dst_port " | " src_port " } { "
+.IR MASKED_NUMBER " | "
+.IR min_port_number-max_port_number " } | "
+.B tcp_flags
+.IR MASKED_TCP_FLAGS " | "
+.B type
+.IR MASKED_TYPE " | "
+.B code
+.IR MASKED_CODE " | { "
+.BR arp_tip " | " arp_sip " } "
+.IR IPV4_PREFIX " | "
+.BR arp_op " { " request " | " reply " | "
+.IR OP " } | { "
+.BR arp_tha " | " arp_sha " } "
+.IR MASKED_LLADDR " | "
+.B enc_key_id
+.IR KEY-ID " | {"
+.BR enc_dst_ip " | " enc_src_ip " } { "
+.IR ipv4_address " | " ipv6_address " } | "
+.B enc_dst_port
+.IR port_number " | "
+.B enc_tos
+.IR TOS " | "
+.B enc_ttl
+.IR TTL " | "
+{
+.B geneve_opts
+|
+.B vxlan_opts
+|
+.B erspan_opts
+|
+.B gtp_opts
+|
+.B pfcp_opts
+}
+.IR OPTIONS " | "
+.BR ip_flags
+.IR IP_FLAGS " | "
+.B l2_miss
+.IR L2_MISS " | "
+.BR cfm
+.IR CFM_OPTIONS " | "
+.BR enc_flags
+.IR ENCFLAG-LIST " }"
+
+.ti -8
+.IR LSE_LIST " := [ " LSE_LIST " ] " LSE
+
+.ti -8
+.IR LSE " := "
+.B lse depth
+.IR DEPTH " { "
+.B label
+.IR LABEL " | "
+.B tc
+.IR TC " | "
+.B bos
+.IR BOS " | "
+.B ttl
+.IR TTL " }"
+
+.ti -8
+.IR CFM " := "
+.B cfm mdl
+.IR LEVEL " | "
+.B op
+.IR OPCODE "
+
+.ti -8
+.IR ENCFLAG-LIST " := [ " ENCFLAG-LIST "/ ] " ENCFLAG
+
+.ti -8
+.IR ENCFLAG " := { "
+.BR [no]tuncsum " | "
+.BR [no]tundf " | "
+.BR [no]tunoam " | "
+.BR [no]tuncrit " } "
+
+.SH "描述"
+.ad l
+.B flower
+过滤器根据指定的一组键匹配流，并为属于这些流的数据包
+分配任意选定的类别 ID。此外（或作为替代），还可以
+调用通用动作框架中的一个动作。
+.SH "选项"
+.ad l
+.TP
+.BI action " ACTION_SPEC"
+对匹配的数据包应用通用动作框架中的一个动作。
+.TP
+.BI classid " CLASSID"
+指定一个类别，将匹配的数据包交给它。
+.I CLASSID
+的形式为
+.BR X : Y "，其中 " X " 和 " Y
+均按十六进制数解释。
+.TP
+.BI hw_tc " TCID"
+指定一个硬件流量类，将匹配的数据包交给它。TCID
+的取值范围为 0 到 15。
+.TP
+.BI indev " ifname"
+匹配入接口名称。显然，这只对转发的流有意义。
+.I ifname
+是接口名称，该接口在调用
+.B tc
+时必须已存在。
+.TP
+.BI verbose
+启用详细日志记录，包括在未使用
+.B skip_sw
+标志时的卸载错误。
+.TP
+.BI skip_sw
+不由软件处理该过滤器。如果硬件不支持卸载此过滤器，
+或者该接口未启用 TC 卸载，则操作将失败。
+.TP
+.BI skip_hw
+不由硬件处理该过滤器。
+.TP
+.BI dst_mac " MASKED_LLADDR"
+.TQ
+.BI src_mac " MASKED_LLADDR"
+匹配源或目的 MAC 地址。可以选择性地提供一个掩码，
+以限制参与匹配的地址位。掩码的给出方式是在地址后
+跟一个斜杠，再跟掩码。掩码可以采用 LLADDR 格式，
+此时它表示位掩码；也可以表示要匹配的高位位数。
+如果省略掩码，则假定匹配所有位。
+.TP
+.BI num_of_vlans " NUM"
+匹配数据包中的 VLAN 标签数量。
+.I NUM
+可以是 0 或较小的正整数，通常在 0-4 的范围内。
+.TP
+.BI vlan_id " VID"
+匹配 VLAN 标签 ID。
+.I VID
+是十进制格式的无符号 12 位值。
+.TP
+.BI vlan_prio " PRIORITY"
+匹配 VLAN 标签优先级。
+.I PRIORITY
+是十进制格式的无符号 3 位值。
+.TP
+.BI vlan_ethtype " VLAN_ETH_TYPE"
+匹配三层协议。
+.I VLAN_ETH_TYPE
+可以是
+.BR ipv4 ", " ipv6
+或十六进制格式的无符号 16 位值。要匹配 QinQ 数据包，
+它必须是 802.1Q 或 802.1AD。
+.TP
+.BI cvlan_id " VID"
+匹配 QinQ 内层 VLAN 标签 ID。
+.I VID
+是十进制格式的无符号 12 位值。
+.TP
+.BI cvlan_prio " PRIORITY"
+匹配 QinQ 内层 VLAN 标签优先级。
+.I PRIORITY
+是十进制格式的无符号 3 位值。
+.TP
+.BI cvlan_ethtype " VLAN_ETH_TYPE"
+匹配 QinQ 三层协议。
+.I VLAN_ETH_TYPE
+可以是
+.BR ipv4 ", " ipv6
+或十六进制格式的无符号 16 位值。
+.TP
+.BI pppoe_sid " PSID"
+匹配 PPPoE 会话 ID。
+.I PSID
+是十进制格式的无符号 16 位值。
+.TP
+.BI ppp_proto " PPP_PROTO"
+匹配 PPP 三层协议。
+.I PPP_PROTO
+可以是
+.BR ip ", " ipv6 ", " mpls_uc ", " mpls_mc
+或十六进制格式的无符号 16 位值。
+.TP
+.BI mpls " LSE_LIST"
+匹配 MPLS 标签栈。
+.I LSE_LIST
+是标签栈条目（Label Stack Entry）的列表，每个条目
+由
+.BR lse " 关键字引入。"
+此选项不能与独立的
+.BR mpls_label ", " mpls_tc ", " mpls_bos " 和 " mpls_ttl " 选项同时使用。"
+.RS
+.TP
+.BI lse " LSE_OPTIONS"
+匹配一个 MPLS 标签栈条目。
+.I LSE_OPTIONS
+是一组选项，用于描述要匹配的 LSE 的属性。
+.RS
+.TP
+.BI depth " DEPTH"
+要考虑的标签栈条目的深度。深度从 1 开始（最外层的
+标签栈条目）。可用的最大深度可能受内核限制。
+此选项是必选的。
+.I DEPTH
+是十进制格式的无符号 8 位值。
+.TP
+.BI label " LABEL"
+匹配指定
+.BR depth
+处的 MPLS 标签字段。
+.I LABEL
+是十进制格式的无符号 20 位值。
+.TP
+.BI tc " TC"
+匹配指定
+.BR depth
+处的 MPLS 流量类别字段。
+.I TC
+是十进制格式的无符号 3 位值。
+.TP
+.BI bos " BOS"
+匹配指定
+.BR depth
+处的 MPLS 栈底字段。
+.I BOS
+是十进制格式的 1 位值。
+.TP
+.BI ttl " TTL"
+匹配指定
+.BR depth
+处的 MPLS 生存时间字段。
+.I TTL
+是十进制格式的无符号 8 位值。
+.RE
+.RE
+
+.TP
+.BI mpls_label " LABEL"
+匹配最外层 MPLS 标签栈条目中的标签 ID。
+.I LABEL
+是十进制格式的无符号 20 位值。
+.TP
+.BI mpls_tc " TC"
+匹配最外层 MPLS 标签栈条目中的 MPLS TC 字段，
+该字段通常用于数据包优先级。
+.I TC
+是十进制格式的无符号 3 位值。
+.TP
+.BI mpls_bos " BOS"
+匹配最外层 MPLS 标签栈条目中的 MPLS 栈底字段。
+.I BOS
+是十进制格式的 1 位值。
+.TP
+.BI mpls_ttl " TTL"
+匹配最外层 MPLS 标签栈条目中的 MPLS 生存时间字段。
+.I TTL
+是十进制格式的无符号 8 位值。
+.TP
+.BI l2tpv3_sid " LSID"
+匹配承载于 IPv4 或 IPv6 之上的 L2TPv3 会话 ID 字段。
+.I LSID
+是十进制格式的无符号 32 位值。
+.TP
+.BI ip_proto " IP_PROTO"
+匹配四层协议。
+.I IP_PROTO
+可以是
+.BR tcp ", " udp ", " sctp ", " icmp ", " icmpv6 ", " l2tp
+或十六进制格式的无符号 8 位值。
+.TP
+.BI ip_tos " MASKED_IP_TOS"
+匹配 IPv4 TOS 或 IPv6 流量类别——十六进制格式的
+8 位值。可以选择性地提供掩码以限制参与匹配的位。
+掩码的给出方式是在值后跟一个斜杠，再跟掩码。
+如果省略掩码，则假定匹配所有位。
+.TP
+.BI ip_ttl " MASKED_IP_TTL"
+匹配 IPv4 TTL 或 IPv6 跳数限制——十进制或十六进制
+格式的 8 位值。可以选择性地提供掩码以限制参与
+匹配的位。掩码的处理逻辑与匹配 ip_tos 时相同。
+.TP
+.BI dst_ip " PREFIX"
+.TQ
+.BI src_ip " PREFIX"
+匹配源或目的 IP 地址。
+.I PREFIX
+必须是有效的 IPv4 或 IPv6 地址，具体取决于 tc filter 的
+\fBprotocol\fR 选项，其后可以选择性地跟一个斜杠和
+前缀长度。如果省略前缀，\fBtc\fR 假定为全长主机匹配。
+.TP
+.IR \fBdst_port " { "  MASKED_NUMBER " | " " MIN_VALUE-MAX_VALUE "  }
+.TQ
+.IR \fBsrc_port " { "  MASKED_NUMBER " | " " MIN_VALUE-MAX_VALUE "  }
+匹配四层协议的源或目的端口号，可带可选掩码。
+或者，可以指定最小值和最大值，以匹配一定范围的
+四层协议源或目的端口号。仅对
+.BR ip_proto " 值 " udp ", " tcp " 和 " sctp
+可用，且必须先指定这些值。
+.TP
+.BI tcp_flags " MASKED_TCP_FLAGS"
+匹配以十六进制格式的 12 位位域表示的 TCP 标志。
+可以选择性地提供掩码以限制参与匹配的位。掩码的
+给出方式是在值后跟一个斜杠，再跟掩码。如果省略
+掩码，则假定匹配所有位。
+.TP
+.BI type " MASKED_TYPE"
+.TQ
+.BI code " MASKED_CODE"
+匹配 ICMP 类型或代码。可以选择性地提供掩码以限制
+参与匹配的地址位。掩码的给出方式是在地址后跟一个
+斜杠，再跟掩码。掩码必须是一个表示位掩码的数字。
+如果省略掩码，则假定匹配所有位。仅对
+.BR ip_proto " 值 " icmp " 和 " icmpv6
+可用，且必须先指定这些值。
+.TP
+.BI arp_tip " IPV4_PREFIX"
+.TQ
+.BI arp_sip " IPV4_PREFIX"
+匹配 ARP 或 RARP 的发送方或目标 IP 地址。
+.I IPV4_PREFIX
+必须是有效的 IPv4 地址，其后可以选择性地跟一个
+斜杠和前缀长度。如果省略前缀，\fBtc\fR 假定为
+全长主机匹配。
+.TP
+.BI arp_op " ARP_OP"
+匹配 ARP 或 RARP 操作。
+.I ARP_OP
+可以是
+.BR request ", " reply
+或整数值 0、1 或 2。可以选择性地提供掩码以限制
+参与匹配的操作位。掩码的给出方式是在地址后跟一个
+斜杠，再跟掩码。它可以是一个表示位掩码的无符号 8 位值。
+如果省略掩码，则假定匹配所有位。
+.TP
+.BI arp_sha " MASKED_LLADDR"
+.TQ
+.BI arp_tha " MASKED_LLADDR"
+匹配 ARP 或 RARP 的发送方或目标 MAC 地址。可以选择性
+地提供一个掩码，以限制参与匹配的地址位。掩码的
+给出方式是在地址后跟一个斜杠，再跟掩码。掩码可以
+采用 LLADDR 格式，此时它表示位掩码；也可以表示为
+要匹配的高位位数。如果省略掩码，则假定匹配所有位。
+.TP
+.BI enc_key_id " NUMBER"
+.TQ
+.BI enc_dst_ip " PREFIX"
+.TQ
+.BI enc_src_ip " PREFIX"
+.TQ
+.BI enc_dst_port " NUMBER"
+.TQ
+.BI enc_tos " NUMBER"
+.TQ
+.BI enc_ttl " NUMBER"
+.TQ
+.BR
+.TP
+.BI ct_state " CT_STATE"
+.TQ
+.BI ct_zone " CT_MASKED_ZONE"
+.TQ
+.BI ct_mark " CT_MASKED_MARK"
+.TQ
+.BI ct_label " CT_MASKED_LABEL"
+匹配连接跟踪信息。
+.RS
+.TP
+.I CT_STATE
+匹配连接状态，可以是 [{+|-}flag] 形式的标志组合，
+其中 flag 可以是下列之一
+.RS
+.TP
+trk - 已跟踪的连接。
+.TP
+new - 新连接。
+.TP
+est - 已建立的连接。
+.TP
+rpl - 数据包处于应答方向，即其方向与发起该连接的
+数据包相反。
+.TP
+inv - 状态无效。无法将该数据包关联到某个连接。
+.TP
+rel - 该数据包与某个已有连接相关。
+.TP
+示例：+trk+est
+.RE
+.TP
+.I CT_MASKED_ZONE
+匹配连接区域，可以带掩码。
+.TP
+.I CT_MASKED_MARK
+对连接标记的 32 位匹配，可以带掩码。
+.TP
+.I CT_MASKED_LABEL
+对连接标签的 128 位匹配，可以带掩码。
+.RE
+.TP
+.BI geneve_opts " OPTIONS"
+.TQ
+.BI vxlan_opts " OPTIONS"
+.TQ
+.BI erspan_opts " OPTIONS"
+.TQ
+.BI gtp_opts " OPTIONS"
+.TQ
+.BI pfcp_opts " OPTIONS"
+匹配 IP 隧道元数据。键 ID
+.I NUMBER
+是 32 位隧道键 ID（例如 VXLAN 隧道的 VNI）。
+.I PREFIX
+必须是有效的 IPv4 或 IPv6 地址，其后可选择性地跟一个
+斜杠和前缀长度。如果省略前缀，\fBtc\fR 假定为全长
+主机匹配。目的端口
+.I NUMBER
+是 16 位 UDP 目的端口。Tos
+.I NUMBER
+是 8 位 tos（dscp+ecn）值，ttl
+.I NUMBER
+是 8 位生存时间值。geneve_opts
+.I OPTIONS
+必须是有效的以逗号分隔的 geneve 选项列表，其中每个
+选项由键以及可选的后跟斜杠和对应掩码组成。如果省略
+掩码，\fBtc\fR 假定为全长匹配。选项可以采用
+CLASS:TYPE:DATA/CLASS_MASK:TYPE_MASK:DATA_MASK 的形式描述，
+其中 CLASS 表示为 16 位十六进制值，TYPE 表示为 8 位
+十六进制值，DATA 为可变长度的十六进制值。
+vxlan_opts
+.I OPTIONS
+不支持多个选项，它由一个键及后跟的斜杠和对应掩码
+组成。如果省略掩码，\fBtc\fR 假定为全长匹配。选项
+可以采用 GBP/GBP_MASK 的形式描述，其中 GBP 表示为
+32 位数。
+erspan_opts
+.I OPTIONS
+不支持多个选项，它由一个键及后跟的斜杠和对应掩码
+组成。如果省略掩码，\fBtc\fR 假定为全长匹配。选项
+可以采用
+VERSION:INDEX:DIR:HWID/VERSION:INDEX_MASK:DIR_MASK:HWID_MASK
+的形式描述，其中 VERSION 表示为 8 位数，INDEX 为
+32 位数，DIR 和 HWID 为 8 位数。不支持多个选项。注意
+INDEX/INDEX_MASK 在 VERSION 为 1 时使用，DIR/DIR_MASK
+和 HWID/HWID_MASK 在 VERSION 为 2 时使用。
+gtp_opts
+.I OPTIONS
+不支持多个选项，它由一个键及后跟的斜杠和对应掩码
+组成。如果省略掩码，\fBtc\fR 假定为全长匹配。选项
+可以采用 PDU_TYPE:QFI/PDU_TYPE_MASK:QFI_MASK 的形式
+描述，其中 PDU_TYPE 和 QFI 都表示为 8 位十六进制值。
+pfcp_opts
+.I OPTIONS
+不支持多个选项。它由一个键及后跟的斜杠和对应掩码
+组成。如果省略掩码，\fBtc\fR 假定为全长匹配。选项
+可以采用 TYPE:SEID/TYPE_MASK:SEID_MASK 的形式描述，
+其中 TYPE 表示为 8 位数，SEID 为 64 位。TYPE 和
+SEID 均以十六进制给出。
+.TP
+.BI ip_flags " IP_FLAGS"
+.I IP_FLAGS
+可以是
+.BR frag ", " nofrag ", " firstfrag " 或 " nofirstfrag
+其中 frag 和 nofrag 可分别用于匹配分片或非分片的数据包。
+firstfrag 和 nofirstfrag 可用于进一步区分分片数据包。
+firstfrag 可用于表示第一个分片数据包。nofirstfrag 可用于
+表示后续分片数据包或非分片数据包。
+.TP
+
+.BI l2_miss " L2_MISS"
+匹配桥驱动 FDB / MDB 中的二层未命中。\fIL2_MISS\fR 可以为
+0 或 1。为 1 时，匹配遇到二层未命中的数据包。为 0 时，
+匹配使用 FDB / MDB 表项转发的数据包。注意，广播数据包
+不会遇到未命中，因为不会对它们执行查找。
+.TP
+
+.BI cfm " CFM_OPTIONS"
+匹配连接故障管理（CFM）字段。
+.I CFM_OPTIONS
+是一组选项列表，用于描述要匹配的 CFM 信息字段的
+属性。
+.RS
+.TP
+.BI mdl " LEVEL "
+匹配维护域（MD）级别字段。
+\fILEVEL\fR 是十进制格式的无符号 3 位值。
+.TP
+.BI op " OPCODE "
+匹配 CFM 操作码字段。\fIOPCODE\fR 是十进制格式的无符号
+8 位值。
+.RE
+.TP
+.BI enc_flags " ENCFLAG-LIST "
+匹配隧道控制标志。
+.I ENCFLAG-LIST
+是下列隧道控制标志的列表：
+.BR [no]tuncsum ", "
+.BR [no]tundf ", "
+.BR [no]tunoam ", "
+.BR [no]tuncrit ", "
+各项之间用 \&'/' 分隔。
+.TP
+
+.SH "注意事项"
+.ad l
+如上文在适用之处所述，某一层的匹配隐式依赖于
+下一较低层的匹配。确切地说，一层和二层匹配
+（\fBindev\fR、\fBdst_mac\fR、\fBsrc_mac\fR 和 \fBenc_flags\fR）
+没有依赖关系，
+MPLS 和三层匹配
+（\fBmpls\fR、\fBmpls_label\fR、\fBmpls_tc\fR、\fBmpls_bos\fR、
+\fBmpls_ttl\fR、\fBip_proto\fR、\fBdst_ip\fR、\fBsrc_ip\fR、
+\fBarp_tip\fR、\fBarp_sip\fR、\fBarp_op\fR、\fBarp_tha\fR、
+\fBarp_sha\fR 和 \fBip_flags\fR）
+依赖于 tc filter 的
+.B protocol
+选项；四层端口匹配
+（\fBdst_port\fR 和 \fBsrc_port\fR）
+依赖于
+.B ip_proto
+被设置为
+.BR tcp ", " udp " 或 " sctp，
+最后，ICMP 匹配（\fBcode\fR 和 \fBtype\fR）依赖于
+.B ip_proto
+被设置为
+.BR icmp " 或 " icmpv6。
+.P
+每个 prio 只能使用一个掩码。如果用户需要指定不同的
+掩码，就必须使用不同的 prio。
+.SH "相关命令"
+.ad l
+.BR tc (8),
+.BR tc-flow (8)
