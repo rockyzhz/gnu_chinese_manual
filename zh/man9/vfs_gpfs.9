@@ -1,0 +1,748 @@
+'\" t
+.\"     Title: vfs_gpfs
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "VFS_GPFS" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+vfs_gpfs \- gpfs 专用的 Samba 扩展（例如 ACL）
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = gpfs
+.SH "描述"
+.PP
+本 VFS 模块是
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+gpfs
+VFS 模块汇集了 Samba 与 GPFS 正确集成
+所需的全部 gpfs 扩展\&。它使用 GPFS 提供的
+GPL 库接口\&。
+.PP
+目前 gpfs vfs 模块在以下方面提供扩展：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+与 GPFS 配合使用的 NFSv4 ACL 接口，
+并提供可配置选项
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+GPFS 上的内核 oplock 支持
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+GPFS 上的 lease 支持
+.RE
+.sp
+.RE
+.PP
+注意：
+本模块遵循 posix\-acl 的行为，因此允许通过
+chown 窃取权限\&。由于此类限制应由底层
+文件系统而不是 Samba 负责，Samba 今后可能
+允许通过本模块限制 chown\&。
+.PP
+本模块使用 smb\&.conf 参数
+\m[blue]\fBacl map full control\fR\m[]\&。
+设为 yes（默认）时，该参数会为已包含除
+FILE_DELETE 和 FILE_DELETE_CHILD 之外全部
+文件权限的文件（不是目录）所返回的 ACE
+条目补上 FILE_DELETE_CHILD 位\&。
+这可以防止请求 GENERIC_ALL 访问的 Windows
+应用程序在访问具有 NFSv4 兼容 ACL 的
+文件系统时收到 ACCESS_DENIED 错误\&。
+.PP
+本模块可堆叠\&。
+.PP
+自 Samba 4\&.0 起，所有选项均为按共享设置\&。
+.SH "选项"
+.PP
+nfs4:mode = [ simple | special ]
+.RS 4
+控制 NFS4 ACL 上特殊 ID（OWNER@ 和 GROUP@）的
+替换\&。建议使用 simple 模式\&。在该模式下，
+只有文件所有者和所属组的非继承 ACL 条目会映射
+到特殊 ID\&。
+.sp
+本模块理解以下 MODE：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+simple(default)
+\- 仅对非继承 ACE 使用 OWNER@ 和
+GROUP@ 特殊 ID\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+special(deprecated)
+\- 对所有文件所有者和所属组的 ACE，
+都在 ACE 中使用 OWNER@ 和 GROUP@ 特殊 ID\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+nfs4:acedup = [dontcare|reject|ignore|merge]
+.RS 4
+此参数配置 Samba 如何处理 NFS4 ACL 中遇到
+的重复 ACE\&。重复 ACE 允许为同一 ID 创建
+位不同的重复 ACE，这可能会使 Windows 客户端
+感到困惑\&。
+.sp
+Samba 对不同取值的行为如下：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dontcare
+\- 原样复制 ACE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+reject (deprecated)
+\- 在 ACL 设置操作中停止操作并以错误退出
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+ignore (deprecated)
+\- 不包含第二个匹配的 ACE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+merge (default)
+\- 将两个重复 ACE 的 ace\&.flag 字段和
+ace\&.mask 字段按位或成 1 个 ACE
+.RE
+.sp
+.RE
+.RE
+.PP
+nfs4:chown = [yes|no]
+.RS 4
+此参数用于启用或禁用底层文件系统支持的
+chown\&。启用此参数时应小心，因为它可能使
+系统变得不安全\&。
+.sp
+某些文件系统既允许通过 a) 赠送、b) 窃取
+的方式执行 chown\&。被认为有风险的是后者\&。
+.sp
+Samba 对不同取值的行为如下：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes
+\- 若底层文件系统支持，则启用 chown
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no (default)
+\- 禁用 chown
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:sharemodes = [ yes | no ]
+.RS 4
+启用/禁用 GPFS 的跨节点 sharemode 处理\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes(default)
+\- 在所有 GPFS 节点间传播 sharemode\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no
+\- 不在所有 GPFS 节点间传播 sharemode\&。
+仅当 GPFS 文件系统由 Samba 独占导出时才
+应使用此选项\&。本地 unix 应用程序或 NFS
+导出的访问可能导致文件损坏\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:leases = [ yes | no ]
+.RS 4
+启用/禁用 GPFS 的跨节点 lease（oplock）\&。
+还应将
+oplocks
+和
+kernel oplocks
+选项设为相同的值\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes(default)
+\- 在所有 GPFS 节点间传播 lease\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no
+\- 不在所有 GPFS 节点间传播 lease\&。
+仅当 GPFS 文件系统由 Samba 独占导出时才
+应使用此选项\&。本地 unix 应用程序或 NFS
+导出的访问可能导致文件损坏\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:hsm = [ yes | no ]
+.RS 4
+启用/禁用通告此 FS 是否已启用 HSM\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no(default)
+\- 不通告 HSM\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes
+\- 通告 HSM\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:recalls = [ yes | no ]
+.RS 4
+当此选项设为 no 时，尝试打开离线文件将被
+拒绝并返回访问被拒绝错误\&。这有助于防止
+Finder 和 Explorer 等粗心的应用程序引发
+召回风暴\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes(default)
+\- 打开处于离线状态的文件\&。这将从 HSM
+召回文件\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no
+\- 以访问被拒绝来拒绝访问离线文件\&。
+这将阻止从 HSM 召回文件\&。使用此设置
+还要求将 gpfs:hsm 设为 yes\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:getrealfilename = [ yes | no ]
+.RS 4
+启用/禁用
+gpfs_get_realfilename_path()
+函数的使用\&。这会改善区分大小写的通配符
+文件名访问\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes(default)
+\- 使用
+gpfs_get_realfilename_path()\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no
+\- 不使用
+gpfs_get_realfilename_path()\&。
+gpfs_get_realfilename_path()
+在 AIX 上似乎不起作用\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:winattr = [ yes | no ]
+.RS 4
+启用/禁用 GPFS 中 Windows 属性的使用\&。
+GPFS 能够原生存储 Windows 文件属性，例如
+HIDDEN、READONLY、SYSTEM 等\&。这意味着
+Samba 无需将它们映射到权限位或扩展属性\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no(default)
+\- 不使用 GPFS Windows 属性\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes
+\- 使用 GPFS Windows 属性\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:acl = [ yes | no ]
+.RS 4
+此选项允许 Samba 使用或忽略 GPFS ACL\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes(default)
+\- 使用 GPFS ACL\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no
+\- 不使用 GPFS ACL，并将所有操作传给
+下一个 SMB_VFS 模块\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:check_fstype = [ yes | no ]
+.RS 4
+在访问 SMB 共享时检查挂载的是否为 GPFS
+文件系统\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes(default)
+\- 检查 SMB 共享路径是否位于 GPFS 文件
+系统上\&。若发现是其他文件系统，共享
+访问将被拒绝\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no
+\- 跳过对 SMB 共享路径所在 GPFS 文件
+系统的检查\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:dfreequota = [ yes | no ]
+.RS 4
+根据配额调整共享大小和可用空间的报告\&。
+若此设置为 "yes"，请求大小和可用空间时
+还会评估请求数据的用户配额以及该用户
+主组的组配额\&。不查询 fileset 配额，因为
+GPFS 已提供 \-\-dfreequota 选项，可在
+可用空间查询中反映 fileset 配额\&。请使用
+该选项将 fileset 配额纳入报告的磁盘空间\&。
+.sp
+若已达到任一软配额或硬配额限制，可用空间
+将报告为 0\&。若存在配额但尚未达到限制，
+可用空间将根据配额剩余空间报告\&。若适用
+多个配额，可用空间将报告为这些配额中最小
+的剩余空间\&。共享大小将根据配额使用量
+报告\&。若适用多个配额，则共享大小将
+报告为这些配额中的最小值\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes
+\- 报告共享大小和可用空间时纳入配额
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no(default)
+\- 不纳入配额，直接报告文件系统的大小
+和可用空间
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:settimes = [ yes | no ]
+.RS 4
+更改文件或目录时间戳时使用 gpfs_set_times
+API\&。若 GPFS API 不可用，则改用旧的
+utime 和 GPFS winattr 调用方法\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes(default)
+\- 使用 gpfs_set_times\&。不可用时回退到
+utime 和 winattr\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no
+\- 不使用 gpfs_set_times\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:clamp_invalid_times = [ yes | no ]
+.RS 4
+GPFS 使用 32 位无符号整数存储时间戳的秒
+部分\&。当使用 gpfs:settimes = yes 时，此
+模块会验证客户端尝试设置的时间是否在 GPFS
+支持的 0 到 UINT32_MAX 范围内\&。若时间戳
+超出此范围，客户端请求将被拒绝\&。为了
+应对客户端设置临时时间戳超出有效范围
+的情况，此参数可用于将客户端时间戳钳制
+到允许范围内\&。1970 年 1 月 1 日
+12:00:00 AM UTC（UNIX 纪元）之前的时间
+将被设为 1970 年 1 月 1 日 12:00:00 AM
+UTC，2106 年 2 月 7 日 06:28:15 AM UTC
+之后的时间将被设为 2106 年 2 月 7 日
+06:28:15 AM UTC\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no(default)
+\- 以无效时间使请求失败\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes
+\- 将无效时间钳制为 0 或 UINT32_MAX\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+gpfs:syncio = [yes|no]
+.RS 4
+此参数使 Samba 以 O_SYNC 打开所有文件\&。
+这会为大量共享文件的工作负载触发 GPFS
+中的优化\&。
+.sp
+Samba 对不同取值的行为如下：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes
+\- 以 O_SYNC 打开文件
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no (default)
+\- 按 Samba 常规方式打开文件
+.RE
+.sp
+.RE
+.RE
+.SH "示例"
+.PP
+可如下所示通过 Samba 导出 GPFS 挂载：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[samba_gpfs_share]\fR
+	\m[blue]\fBvfs objects = gpfs\fR\m[]
+	\m[blue]\fBpath = /test/gpfs_mount\fR\m[]
+	\m[blue]\fBnfs4: mode = special\fR\m[]
+	\m[blue]\fBnfs4: acedup = merge\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "注意事项"
+.PP
+取决于 gpfs 的版本，gpfs
+VFS 模块在运行时需要
+libgpfs_gpl
+库或
+libgpfs
+库：从 gpfs 3\&.2\&.1 PTF8 开始，完整的
+libgpfs
+以开源形式提供，而
+libgpfs_gpl
+已不再存在\&。在较早版本的 gpfs 中，只有
+libgpfs_gpl
+库是开源的，并可在运行时使用\&。
+.PP
+构建时只需要头文件
+gpfs_gpl\&.h，在高于 3\&.2\&.1 PTF8 的 gpfs
+版本中它是
+gpfs\&.h
+的符号链接\&。
+.SH "版本"
+.PP
+本手册页属于 Samba 套件的
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4
+版本的一部分\&。
+.SH "作者"
+.PP
+最初的 Samba 软件及相关实用程序由
+Andrew Tridgell 创建\&。Samba 现由 Samba
+团队作为开源项目开发，开发方式与 Linux
+内核类似\&。
+.PP
+GPFS VFS 模块由 Volker Lendecke 和 IBM
+的开发者共同贡献创建\&。
+.PP
+本手册页由 IBM FSCC 团队创建\&。
