@@ -1,0 +1,2008 @@
+.ll 140
+.\" Copyright 1999 by David S. Miller.  All Rights Reserved.
+.\" Portions Copyright 2001 Sun Microsystems
+.\" Portions Copyright 2007, 2009 Free Software Foundation, Inc.
+.\" This file may be copied under the terms of the GNU Public License.
+.\" 
+.\" There must be no text lines before .TH.  Use '.' for vertical spacing.
+.\"
+.\"	.An - list of n alternative values as in "flav vanilla|strawberry"
+.\"
+.de A1
+\\fB\\$1\\fP|\\fB\\$2\\fP
+..
+.de A2
+\\fB\\$1\\fP\ \\fB\\$2\\fP|\\fB\\$3\\fP
+..
+.de A3
+\\fB\\$1\\fP\ \\fB\\$2\\fP|\\fB\\$3\\fP|\\fB\\$4\\fP
+..
+.de A4
+\\fB\\$1\\fP\ \\fB\\$2\\fP|\\fB\\$3\\fP|\\fB\\$4\\fP|\\fB\\$5\\fP
+..
+.\" 
+.\"	.Bn - same as above but framed by square brackets
+.\"
+.de B1
+[\\fB\\$1\\fP|\\fB\\$2\\fP]
+..
+.de B2
+[\\fB\\$1\\fP\ \\fB\\$2\\fP|\\fB\\$3\\fP]
+..
+.de B3
+[\\fB\\$1\\fP\ \\fB\\$2\\fP|\\fB\\$3\\fP|\\fB\\$4\\fP]
+..
+.de B4
+[\\fB\\$1\\fP\ \\fB\\$2\\fP|\\fB\\$3\\fP|\\fB\\$4\\fP|\\fB\\$5\\fP]
+..
+.\"
+.\"	.BN - value with a numeric input as in "[value N]"
+.\"
+.de BN
+[\\fB\\$1\\fP\ \\fIN\\fP]
+..
+.\"
+.\"	.BM - same as above but has a mask field for format "[value N [m N]]"
+.\"
+.de BM
+[\\fB\\$1\\fP\ \\fIN\\fP\ [\\fBm\\fP\ \\fIN\\fP]]
+..
+.\"
+.\"	\(*MA - mac address
+.\"
+.ds MA \fIxx\fP\fB:\fP\fIyy\fP\fB:\fP\fIzz\fP\fB:\fP\fIaa\fP\fB:\fP\fIbb\fP\fB:\fP\fIcc\fP
+.\"
+.\"	\(*MS - master-slave property
+.\"
+.ds MS \fBpreferred-master\fP|\fBpreferred-slave\fP|\fBforced-master\fP|\fBforced-slave\fP
+.\"
+.\"	\(*PA - IP address
+.\"
+.ds PA \fIip-address\fP
+.\"
+.\"	\(*WO - wol flags
+.\"
+.ds WO \fBp\fP|\fBu\fP|\fBm\fP|\fBb\fP|\fBa\fP|\fBg\fP|\fBs\fP|\fBf|\fBd\fP...
+.\"
+.\"	\(*FL - flow type values
+.\"
+.ds FL \fBtcp4\fP|\fBudp4\fP|\fBah4\fP|\fBesp4\fP|\fBsctp4\fP|\fBtcp6\fP|\fBudp6\fP|\fBah6\fP|\fBesp6\fP|\fBsctp6\fP
+.\"
+.\"	\(*HO - hash options
+.\"
+.ds HO \fBm\fP|\fBv\fP|\fBt\fP|\fBs\fP|\fBd\fP|\fBf\fP|\fBn\fP|\fBr\fP...
+.\"
+.\"	\(*SD - Self-diag test values
+.\"
+.ds SD \fBoffline\fP|\fBonline\fP|\fBexternal_lb\fP
+.\"
+.\"	\(*NC - Network Classifier type values
+.\"
+.ds NC \fBether\fP|\fBip4\fP|\fBtcp4\fP|\fBudp4\fP|\fBsctp4\fP|\fBah4\fP|\fBesp4\fP|\fBip6\fP|\fBtcp6\fP|\fBudp6\fP|\fBah6\fP|\fBesp6\fP|\fBsctp6\fP
+.
+.\"
+.\" Start URL.
+.de UR
+.  ds m1 \\$1\"
+.  nh
+.  if \\n(mH \{\
+.    \" Start diversion in a new environment.
+.    do ev URL-div
+.    do di URL-div
+.  \}
+..
+.\" End URL.
+.de UE
+.  ie \\n(mH \{\
+.    br
+.    di
+.    ev
+.
+.    \" Has there been one or more input lines for the link text?
+.    ie \\n(dn \{\
+.      do HTML-NS "<a href=""\\*(m1"">"
+.      \" Yes, strip off final newline of diversion and emit it.
+.      do chop URL-div
+.      do URL-div
+\c
+.      do HTML-NS </a>
+.    \}
+.    el \
+.      do HTML-NS "<a href=""\\*(m1"">\\*(m1</a>"
+\&\\$*\"
+.  \}
+.  el \
+\\*(la\\*(m1\\*(ra\\$*\"
+.
+.  hy \\n(HY
+..
+.
+.TH "ETHTOOL" "9" "Feb 2026" "Ethtool version 6.19" "系统管理命令"
+.SH "名称"
+ethtool \- 查询或控制网络驱动程序与硬件设置
+.SH "概要"
+.\" Do not adjust lines (i.e. left justification) and do not hyphenate.
+.na
+.nh
+.HP
+.B ethtool
+.I devname
+.HP
+.B ethtool \-h|\-\-help
+.HP
+.B ethtool \-\-version
+.HP
+.B ethtool
+.BN --debug
+.I args
+.HP
+.B ethtool [--disable-netlink]
+.I args
+.HP
+.B ethtool [--json]
+.I args
+.HP
+.B ethtool [-I | --include-statistics]
+.I args
+.HP
+.B ethtool
+.BN --phy
+.I args
+.HP
+.B ethtool \-\-monitor
+[
+.I command
+] [
+.I devname
+]
+.HP
+.B ethtool \-a|\-\-show\-pause
+.I devname
+.HP
+.B ethtool \-A|\-\-pause
+.I devname
+.B2 autoneg on off
+.B2 rx on off
+.B2 tx on off
+.HP
+.B ethtool \-c|\-\-show\-coalesce
+.I devname
+.HP
+.B ethtool \-C|\-\-coalesce
+.I devname
+.B2 adaptive\-rx on off
+.B2 adaptive\-tx on off
+.BN rx\-usecs
+.BN rx\-frames
+.BN rx\-usecs\-irq
+.BN rx\-frames\-irq
+.BN tx\-usecs
+.BN tx\-frames
+.BN tx\-usecs\-irq
+.BN tx\-frames\-irq
+.BN stats\-block\-usecs
+.BN pkt\-rate\-low
+.BN rx\-usecs\-low
+.BN rx\-frames\-low
+.BN tx\-usecs\-low
+.BN tx\-frames\-low
+.BN pkt\-rate\-high
+.BN rx\-usecs\-high
+.BN rx\-frames\-high
+.BN tx\-usecs\-high
+.BN tx\-frames\-high
+.BN sample\-interval
+.B2 cqe\-mode\-rx on off
+.B2 cqe\-mode\-tx on off
+.BN tx\-aggr\-max\-bytes
+.BN tx\-aggr\-max\-frames
+.BN tx\-aggr\-time\-usecs
+.HP
+.B ethtool \-g|\-\-show\-ring
+.I devname
+.HP
+.B ethtool \-G|\-\-set\-ring
+.I devname
+.BN rx
+.BN rx\-mini
+.BN rx\-jumbo
+.BN tx
+.BN rx\-buf\-len
+.B3 tcp\-data\-split auto on off
+.BN hds\-thresh
+.BN cqe\-size
+.BN tx\-push
+.BN rx\-push
+.BN tx\-push\-buf\-len
+.HP
+.B ethtool \-i|\-\-driver
+.I devname
+.HP
+.B ethtool \-d|\-\-register\-dump
+.I devname
+.B2 raw on off
+.B2 hex on off
+.RB [ file 
+.IR name ]
+.HP
+.B ethtool \-e|\-\-eeprom\-dump
+.I devname
+.B2 raw on off
+.BN offset
+.BN length
+.HP
+.B ethtool \-E|\-\-change\-eeprom
+.I devname
+.BN magic
+.BN offset
+.BN length
+.BN value
+.HP
+.B ethtool \-k|\-\-show\-features|\-\-show\-offload
+.I devname
+.HP
+.B ethtool \-K|\-\-features|\-\-offload
+.I devname feature
+.A1 on off
+.RB ...
+.HP
+.B ethtool \-p|\-\-identify
+.I devname
+.RI [ N ]
+.HP
+.B ethtool \-P|\-\-show\-permaddr
+.I devname
+.HP
+.B ethtool \-r|\-\-negotiate
+.I devname
+.HP
+.B ethtool \-S|\-\-statistics
+.I devname
+.RB [\fB\-\-all\-groups\fP|\fB\-\-groups
+.RB [\fBeth\-phy\fP]
+.RB [\fBeth\-mac\fP]
+.RB [\fBeth\-ctrl\fP]
+.RB [\fBrmon\fP]
+.RB ]
+.HP
+.B ethtool \-\-phy\-statistics
+.I devname
+.HP
+.B ethtool \-t|\-\-test
+.I devname
+.RI [\*(SD]
+.HP
+.B ethtool \-s
+.I devname
+.BN speed
+.BN lanes
+.B2 duplex half full
+.B4 port tp aui bnc mii fibre da
+.B3 mdix auto on off
+.B2 autoneg on off
+.RB [ advertise \ \fIN\fP[\fB/\fP\fIM\fP]
+|
+.BI advertise \ mode
+.A1 on off
+.RB ...]
+.BN phyad
+.B2 xcvr internal external
+.RB [ wol \ \fIN\fP[\fB/\fP\fIM\fP]
+.RB | \ wol \ \*(WO]
+.RB [ sopass \ \*(MA]
+.RB [ master-slave \ \*(MS]
+.RB [ msglvl
+.IR N\fP[/\fIM\fP] \ |
+.BI msglvl \ type
+.A1 on off
+.RB ...]
+.HP
+.B ethtool \-n|\-u|\-\-show\-nfc|\-\-show\-ntuple
+.I devname
+.RB [\  rx\-flow\-hash \ \*(FL \ |
+.br
+.BI rule \ N
+.RB ]
+.HP
+.B ethtool \-N|\-U|\-\-config\-nfc|\-\-config\-ntuple
+.I devname
+.BR rx\-flow\-hash \ \*(FL \ \: \*(HO \ |
+.br
+.B flow\-type \*(NC
+.RB [ src \ \*(MA\ [ m \ \*(MA]]
+.RB [ dst \ \*(MA\ [ m \ \*(MA]]
+.BM proto
+.RB [ src\-ip \ \*(PA\ [ m \ \*(PA]]
+.RB [ dst\-ip \ \*(PA\ [ m \ \*(PA]]
+.BM tos
+.BM tclass
+.BM l4proto
+.BM src\-port
+.BM dst\-port
+.BM spi
+.BM l4data
+.BM vlan\-etype
+.BM vlan
+.BM user\-def
+.RB [ dst-mac \ \*(MA\ [ m \ \*(MA]]
+.BN action
+.BN context
+.BN loc
+.RB |
+.br
+.BI delete \ N
+.HP
+.B ethtool \-w|\-\-get\-dump
+.I devname
+.RB [ data
+.IR filename ]
+.HP
+.B ethtool\ \-W|\-\-set\-dump
+.I devname N
+.HP
+.B ethtool \-T|\-\-show\-time\-stamping
+.I devname
+.RB [ index
+.IR N
+.BI qualifier
+.IR precise|approx ]
+.HP
+.B ethtool \-\-get\-hwtimestamp\-cfg
+.I devname
+.HP
+.B ethtool \-\-set\-hwtimestamp\-cfg
+.I devname
+.RB [ index
+.IR N
+.BI qualifier
+.IR precise|approx ]
+.RB [ tx
+.IR TX-TYPE ]
+.RB [ rx-filter
+.IR RX-FILTER ]
+.HP
+.B ethtool \-x|\-\-show\-rxfh\-indir|\-\-show\-rxfh
+.I devname
+.HP
+.B ethtool \-X|\-\-set\-rxfh\-indir|\-\-rxfh
+.I devname
+.RB [ hkey \ \*(MA:\...]
+.RB [ start
+.IR N ]
+.RB [\  equal
+.IR N \ |
+.BI weight\  W0
+.IR W1
+.RB ...\ | \ default \ ]
+.RB [ hfunc
+.IR FUNC ]
+.B3 xfrm symmetric-xor symmetric-or-xor none
+.RB [ context
+.I CTX
+.RB |\  new ]
+.RB [ delete ]
+.HP
+.B ethtool \-f|\-\-flash
+.I devname file
+.RI [ N ]
+.HP
+.B ethtool \-l|\-\-show\-channels
+.I devname
+.HP
+.B ethtool \-L|\-\-set\-channels
+.I devname
+.BN rx
+.BN tx
+.BN other
+.BN combined
+.HP
+.B ethtool \-m|\-\-dump\-module\-eeprom|\-\-module\-info
+.I devname
+.B2 raw on off
+.B2 hex on off
+.BN offset
+.BN length
+.BN page
+.BN bank
+.BN i2c
+.HP
+.B ethtool \-\-show\-priv\-flags
+.I devname
+.HP
+.B ethtool \-\-set\-priv\-flags
+.I devname flag
+.A1 on off
+.RB ...
+.HP
+.B ethtool \-\-show\-eee
+.I devname
+.HP
+.B ethtool \-\-set\-eee
+.I devname
+.B2 eee on off
+.B2 tx-lpi on off
+.BN tx-timer
+.BN advertise
+.HP
+.B ethtool \-\-set\-phy\-tunable
+.I devname
+.RB [
+.B downshift
+.A1 on off
+.BN count
+.RB ]
+.RB [
+.B fast\-link\-down
+.A1 on off
+.BN msecs
+.RB ]
+.RB [
+.B energy\-detect\-power\-down
+.A1 on off
+.BN msecs
+.RB ]
+.HP
+.B ethtool \-\-get\-phy\-tunable
+.I devname
+.RB [ downshift ]
+.RB [ fast-link-down ]
+.RB [ energy-detect-power-down ]
+.HP
+.B ethtool \-\-get\-tunable
+.I devname
+.RB [ rx-copybreak ]
+.RB [ tx-copybreak ]
+.RB [ tx-buf-size ]
+.RB [ pfc-prevention-tout ]
+.HP
+.B ethtool \-\-set\-tunable
+.I devname
+.BN rx\-copybreak
+.BN tx\-copybreak
+.BN tx\-buf\-size
+.BN pfc\-prevention\-tout
+.HP
+.B ethtool \-\-reset
+.I devname
+.BN flags
+.RB [ mgmt ]
+.RB [ mgmt-shared ]
+.RB [ irq ]
+.RB [ irq-shared ]
+.RB [ dma ]
+.RB [ dma-shared ]
+.RB [ filter ]
+.RB [ filter-shared ]
+.RB [ offload ]
+.RB [ offload-shared ]
+.RB [ mac ]
+.RB [ mac-shared ]
+.RB [ phy ]
+.RB [ phy-shared ]
+.RB [ ram ]
+.RB [ ram-shared ]
+.RB [ ap ]
+.RB [ ap-shared ]
+.RB [ dedicated ]
+.RB [ all ]
+.HP
+.B ethtool \-\-show\-fec
+.I devname
+.HP
+.B ethtool \-\-set\-fec
+.I devname
+.B encoding
+.BR auto | off | rs | baser | llrs \ [...]
+.HP
+.B ethtool \-Q|\-\-per\-queue
+.I devname
+.RB [ queue_mask
+.IR %x ]
+.I sub_command
+.RB ...
+.HP
+.B ethtool \-\-cable\-test
+.I devname
+.HP
+.B ethtool \-\-cable\-test\-tdr
+.I devname
+.BN first N
+.BN last N
+.BN step N
+.BN pair N
+.HP
+.B ethtool \-\-show\-tunnels
+.I devname
+.HP
+.B ethtool \-\-show\-module
+.I devname
+.HP
+.B ethtool \-\-set\-module
+.I devname
+.RB [ power\-mode\-policy
+.BR high | auto ]
+.HP
+.B ethtool \-\-get\-plca\-cfg
+.I devname
+.HP
+.B ethtool \-\-set\-plca\-cfg
+.I devname
+.RB [ enable
+.BR on | off ]
+.BN node\-id N
+.BN node\-cnt N
+.BN to\-tmr N
+.BN burst\-cnt N
+.BN burst\-tmr N
+.HP
+.B ethtool \-\-get\-plca\-status
+.I devname
+.HP
+.B ethtool \-\-show\-mm
+.I devname
+.HP
+.B ethtool \-\-set\-mm
+.I devname
+.RB [ verify\-enabled
+.BR on | off ]
+.RB [ verify\-time
+.BR N ]
+.RB [ tx\-enabled
+.BR on | off ]
+.RB [ pmac\-enabled
+.BR on | off ]
+.RB [ tx\-min\-frag\-size
+.BR N ]
+.HP
+.B ethtool \-\-show\-pse
+.I devname
+.HP
+.B ethtool \-\-set\-pse
+.I devname
+.RB [ podl\-pse\-admin\-control
+.BR enable | disable ]
+.RB [ c33\-pse\-admin\-control
+.BR enable | disable ]
+.BN c33\-pse\-avail\-pw\-limit N
+.BN prio N
+.HP
+.B ethtool \-\-flash\-module\-firmware
+.I devname
+.BI file
+.IR FILE
+.RB [ pass
+.IR PASS ]
+.HP
+.B ethtool \-\-show\-phys
+.I devname
+.
+.\" Adjust lines (i.e. full justification) and hyphenate.
+.ad
+.hy
+
+.SH "描述"
+.BI ethtool
+用于查询和控制网络设备驱动程序和硬件设置，
+尤其针对有线以太网设备。
+
+.I devname
+是 ethtool 应操作的网络设备名称。
+
+.SH "选项"
+.B ethtool
+后跟单个参数（设备名）时，打印指定设备的当前设置。
+.TP
+.B \-h \-\-help
+显示简短的帮助信息。
+.TP
+.B \-\-version
+显示 ethtool 版本号。
+.TP
+.BI \-\-debug \ N
+打开调试消息。参数被解释为一个掩码：
+.TS
+nokeep;
+lB	l.
+0x01	解析器信息
+0x02	netlink 消息摘要
+0x04	send 的 netlink 消息十六进制转储
+0x08	receive 的 netlink 消息十六进制转储
+0x10	netlink 消息结构
+.TE
+.TP
+.BI \-\-disable-netlink
+不使用 netlink，并在可能时回退到 ioctl 接口。
+.TP
+.BI \-\-json
+以 JavaScript 对象表示法（JSON）输出结果。只有一部分选项
+支持该格式；不支持的选项在给出此选项时仍继续输出纯文本。
+.TP
+.B \-I \-\-include\-statistics
+在输出中包含与命令相关的统计信息。该选项允许在
+选定的获取类命令中显示相关的设备统计信息。
+.TP
+.BI \-\-phy \ N
+指定接口内的某个 PHY。PHY 索引可通过
+.B \-\-show\-phys
+获取。PHY 索引 0 指向直接连接到以太网 MAC 的
+phy 设备（如果存在）。
+以下命令可以接受 PHY 索引：
+.TS
+nokeep;
+lB	l.
+\-\-cable\-test
+\-\-cable\-test\-tdr
+\-\-get\-plca\-cfg
+\-\-set\-plca\-cfg
+\-\-get\-plca\-status
+\-\-show-pse
+\-\-set-pse
+.TE
+.TP
+.B \-a \-\-show\-pause
+查询指定以太网设备的暂停（pause）参数信息。
+.RS 4
+.TP
+.A3 \fB\-\-src \fBaggregate\fP \fBemac\fP \fBpmac\fP
+若支持 MAC Merge 层，则请求特定来源的设备统计信息
+（eMAC 或 pMAC，或二者的汇总）。仅当 ethtool 以
+.B \-I \-\-include\-statistics
+参数调用时才有效。
+.RE
+.TP
+.B \-A \-\-pause
+修改指定以太网设备的暂停参数。
+.RS 4
+.TP
+.A2 autoneg on off
+指定是否启用暂停自动协商。
+.TP
+.A2 rx on off
+指定是否启用接收（RX）暂停。
+.TP
+.A2 tx on off
+指定是否启用发送（TX）暂停。
+.RE
+.TP
+.B \-c \-\-show\-coalesce
+查询指定网络设备的合并（coalescing）信息。
+.TP
+.B \-C \-\-coalesce
+修改指定网络设备的合并设置。
+.TP
+.B \-g \-\-show\-ring
+查询指定网络设备的接收/发送环参数信息。
+.TP
+.B \-G \-\-set\-ring
+修改指定网络设备的接收/发送环参数。
+.RS 4
+.TP
+.BI rx \ N
+修改接收环的环项数。
+.TP
+.BI rx\-mini \ N
+修改接收（Mini）环的环项数。
+.TP
+.BI rx\-jumbo \ N
+修改接收（Jumbo）环的环项数。
+.TP
+.BI tx \ N
+修改发送环的环项数。
+.TP
+.BI rx\-buf\-len \ N
+修改接收环中缓冲区的大小。
+.TP
+.BI tcp\-data\-split \ auto|on|off
+指定 TCP 数据分割的状态。
+.TP
+.BI hds\-thresh \ N
+指定 TCP 数据分割的阈值。
+.TP
+.BI cqe\-size \ N
+修改完成队列事件的大小。
+.TP
+.BI tx\-push \ on|off
+指定是否启用 TX push。
+.TP
+.BI rx\-push \ on|off
+指定是否启用 RX push。
+.TP
+.BI tx\-push\-buf\-len \ N
+指定驱动程序可直接推送到下层设备的最大字节数
+.RE
+.TP
+.B \-i \-\-driver
+查询指定网络设备关联的驱动程序信息。
+.TP
+.B \-d \-\-register\-dump
+获取并打印指定网络设备的寄存器转储。
+部分设备的寄存器格式已知并会被解码，其他设备的寄存器
+则以十六进制打印。
+当启用
+.I raw
+时，ethtool 将原始寄存器数据转储到标准输出。
+如果指定了
+.I file
+，则使用先前原始寄存器转储的内容，而不是从设备读取。
+.TP
+.B \-e \-\-eeprom\-dump
+获取并打印指定网络设备的 EEPROM 转储。
+启用 raw 时，将原始 EEPROM 数据转储到标准输出。
+length 和 offset 参数允许转储 EEPROM 的某些部分。
+默认转储整个 EEPROM。
+.RS 4
+.TP
+.BI raw \ on|off
+.TP
+.BI offset \ N
+.TP
+.BI length \ N
+.RE
+.TP
+.B \-E \-\-change\-eeprom
+如果指定了 value，则修改指定网络设备的 EEPROM 字节。
+offset 和 value 分别指定哪个字节及其新值。若未指定 value，
+则从标准输入读取并写入 EEPROM。length 和 offset 参数
+允许写入 EEPROM 的某些部分。
+由于写入 EEPROM 具有持久性，必须指定特定于设备的一个
+magic 键，以防意外写入 EEPROM。
+.TP
+.B \-k \-\-show\-features \-\-show\-offload
+查询指定网络设备的协议卸载及其他特性的状态。
+.TP
+.B \-K \-\-features \-\-offload
+修改指定网络设备的卸载参数及其他特性。以下特性名称是
+内置的，其他特性可能由内核定义。
+.RS 4
+.TP
+.A2 rx on off
+指定是否启用接收校验和。
+.TP
+.A2 tx on off
+指定是否启用发送校验和。
+.TP
+.A2 sg on off
+指定是否启用分散/聚集（scatter-gather）。
+.TP
+.A2 tso on off
+指定是否启用 TCP 分段卸载。
+.TP
+.A2 ufo on off
+指定是否启用 UDP 分片卸载。
+.TP
+.A2 gso on off
+指定是否启用通用分段卸载。
+.TP
+.A2 gro on off
+指定是否启用通用接收卸载。
+.TP
+.A2 lro on off
+指定是否启用大接收卸载。
+.TP
+.A2 rxvlan on off
+指定是否启用接收 VLAN 加速。
+.TP
+.A2 txvlan on off
+指定是否启用发送 VLAN 加速。
+.TP
+.A2 ntuple on off
+指定是否启用接收 ntuple 过滤器和动作。
+.TP
+.A2 rxhash on off
+指定是否启用接收哈希卸载。
+.RE
+.TP
+.B \-p \-\-identify
+启动特定于适配器的操作，旨在让操作员通过目视轻易识别
+适配器。通常此操作会使特定网络端口上的一个或多个 LED
+闪烁。
+.RS 4
+.TP
+.BN
+执行 phys-id 的时长，单位为秒。
+.RE
+.TP
+.B \-P \-\-show\-permaddr
+查询指定网络设备的永久硬件地址。
+.TP
+.B \-r \-\-negotiate
+如果启用了自动协商，则在指定以太网设备上重启自动协商。
+.TP
+.B \-S \-\-statistics
+查询指定网络设备的标准统计信息（IEEE、IETF 等），或
+NIC 和驱动程序特定的统计信息。未指定统计信息组时，
+请求 NIC 和驱动程序特定的统计信息。
+
+NIC 和驱动程序特定统计信息与标准统计信息相互独立，设备
+可以实现其中任一种、两者都实现或都不实现。不同厂商的
+NIC 和驱动程序特定统计信息命名几乎没有共性。
+.RS 4
+.TP
+.B \fB\-\-all\-groups
+.TP
+.B \fB\-\-groups [\fBeth\-phy\fP] [\fBeth\-mac\fP] [\fBeth\-ctrl\fP] [\fBrmon\fP]
+请求标准设备统计信息组。
+.TP
+.A3 \fB\-\-src \fBaggregate\fP \fBemac\fP \fBpmac\fP
+若支持 MAC Merge 层，则请求特定来源的设备统计信息
+（eMAC 或 pMAC，或二者的汇总）。
+.RE
+.TP
+.B \-\-phy\-statistics
+查询指定网络设备的 PHY 特定统计信息。
+.TP
+.B \-t \-\-test
+在指定网络设备上执行适配器自检。可能的测试模式有：
+.RS 4
+.TP
+.B offline
+执行完整测试集，测试期间可能会中断正常运行。
+.TP
+.B online
+执行有限的测试集，不中断正常运行。
+.TP
+.B external_lb
+执行完整测试集（同 \fBoffline\fR），并额外执行外部回环
+测试。
+.RE
+.TP
+.B \-s \-\-change
+允许修改指定网络设备的部分或全部设置。
+以下所有选项仅在指定了
+.B \-s
+时才生效。
+.RS 4
+.TP
+.BI speed \ N
+设置速率，单位为 Mb/s。
+.B ethtool
+仅以设备名作为参数调用时，会显示设备支持的速率。
+.TP
+.BI lanes \ N
+设置通道数。
+.TP
+.A2 duplex half full
+设置全双工或半双工模式。
+.TP
+.A4 port tp aui bnc mii fibre da
+选择设备端口。
+.TP
+.BR master-slave \ \*(MS
+配置 PHY 的 MASTER/SLAVE 角色。当 PHY 配置为 MASTER 时，
+PMA 发送功能应从本地时钟源获取 TX_TCLK。当配置为 SLAVE 时，
+PMA 发送功能应从主端提供的数据流恢复的时钟中获取
+TX_TCLK。并非所有设备都支持此功能。
+.TS
+nokeep;
+lB	l.
+preferred-master	自动协商时优先使用 MASTER 角色
+preferred-slave	自动协商时优先使用 SLAVE 角色
+forced-master	强制 PHY 使用 MASTER 角色，可在无自动协商时使用
+forced-slave	强制 PHY 使用 SLAVE 角色，可在无自动协商时使用
+.TE
+.TP
+.A3 mdix auto on off
+选择端口的 MDI-X 模式。可用于覆盖大多数适配器的自动
+检测功能。参数 \fBauto\fR 表示自动检测 MDI 状态，
+\fBon\fR 强制为 MDI-X（交叉）模式，而 \fBoff\fR 表示
+MDI（直通）模式。驱动程序应保证此命令立即生效，必要时
+可重置链路以使更改生效。
+.TP
+.A2 autoneg on off
+指定是否启用自动协商。自动协商默认启用，但某些网络设备
+可能与之存在兼容问题，因此确有必要时可以禁用它。
+.TP
+.BI advertise \ N
+设置自动协商通告的速率和双工模式。参数是一个十六进制值，
+使用下列一个值或它们的组合：
+.TS
+nokeep;
+lB	l	lB.
+0x001	10baseT Half
+0x002	10baseT Full
+0x100000000000000000000000	10baseT1L Full
+0x8000000000000000000000000	10baseT1S Full
+0x10000000000000000000000000	10baseT1S Half
+0x20000000000000000000000000	10baseT1S_P2MP Half
+0x40000000000000000000000000	10baseT1BRR Full
+0x004	100baseT Half
+0x008	100baseT Full
+0x80000000000000000	100baseT1 Full
+0x40000000000000000000000	100baseFX Half
+0x80000000000000000000000	100baseFX Full
+0x010	1000baseT Half	(IEEE 标准不支持)
+0x020	1000baseT Full
+0x20000	1000baseKX Full
+0x20000000000	1000baseX Full
+0x100000000000000000	1000baseT1 Full
+0x8000	2500baseX Full	(IEEE 标准不支持)
+0x800000000000	2500baseT Full
+0x1000000000000	5000baseT Full
+0x1000	10000baseT Full
+0x40000	10000baseKX4 Full
+0x80000	10000baseKR Full
+0x100000	10000baseR_FEC
+0x40000000000	10000baseCR Full
+0x80000000000	10000baseSR Full
+0x100000000000	10000baseLR Full
+0x200000000000	10000baseLRM Full
+0x400000000000	10000baseER Full
+0x200000	20000baseMLD2 Full	(IEEE 标准不支持)
+0x400000	20000baseKR2 Full	(IEEE 标准不支持)
+0x80000000	25000baseCR Full
+0x100000000	25000baseKR Full
+0x200000000	25000baseSR Full
+0x800000	40000baseKR4 Full
+0x1000000	40000baseCR4 Full
+0x2000000	40000baseSR4 Full
+0x4000000	40000baseLR4 Full
+0x400000000	50000baseCR2 Full
+0x800000000	50000baseKR2 Full
+0x10000000000	50000baseSR2 Full
+0x10000000000000	50000baseKR Full
+0x20000000000000	50000baseSR Full
+0x40000000000000	50000baseCR Full
+0x80000000000000	50000baseLR_ER_FR Full
+0x100000000000000	50000baseDR Full
+0x8000000	56000baseKR4 Full
+0x10000000	56000baseCR4 Full
+0x20000000	56000baseSR4 Full
+0x40000000	56000baseLR4 Full
+0x1000000000	100000baseKR4 Full
+0x2000000000	100000baseSR4 Full
+0x4000000000	100000baseCR4 Full
+0x8000000000	100000baseLR4_ER4 Full
+0x200000000000000	100000baseKR2 Full
+0x400000000000000	100000baseSR2 Full
+0x800000000000000	100000baseCR2 Full
+0x1000000000000000	100000baseLR2_ER2_FR2 Full
+0x2000000000000000	100000baseDR2 Full
+0x8000000000000000000	100000baseKR Full
+0x10000000000000000000	100000baseSR Full
+0x20000000000000000000	100000baseLR_ER_FR Full
+0x40000000000000000000	100000baseCR Full
+0x80000000000000000000	100000baseDR Full
+0x4000000000000000	200000baseKR4 Full
+0x8000000000000000	200000baseSR4 Full
+0x10000000000000000	200000baseLR4_ER4_FR4 Full
+0x20000000000000000	200000baseDR4 Full
+0x40000000000000000	200000baseCR4 Full
+0x100000000000000000000	200000baseKR2 Full
+0x200000000000000000000	200000baseSR2 Full
+0x400000000000000000000	200000baseLR2_ER2_FR2 Full
+0x800000000000000000000	200000baseDR2 Full
+0x1000000000000000000000	200000baseCR2 Full
+0x80000000000000000000000000	200000baseCR Full
+0x100000000000000000000000000	200000baseKR Full
+0x200000000000000000000000000	200000baseDR Full
+0x400000000000000000000000000	200000baseDR_2 Full
+0x800000000000000000000000000	200000baseSR Full
+0x1000000000000000000000000000	200000baseVR Full
+0x200000000000000000	400000baseKR8 Full
+0x400000000000000000	400000baseSR8 Full
+0x800000000000000000	400000baseLR8_ER8_FR8 Full
+0x1000000000000000000	400000baseDR8 Full
+0x2000000000000000000	400000baseCR8 Full
+0x2000000000000000000000	400000baseKR4 Full
+0x4000000000000000000000	400000baseSR4 Full
+0x8000000000000000000000	400000baseLR4_ER4_FR4 Full
+0x10000000000000000000000	400000baseDR4 Full
+0x20000000000000000000000	400000baseCR4 Full
+0x2000000000000000000000000000	400000baseCR2 Full
+0x4000000000000000000000000000	400000baseKR2 Full
+0x8000000000000000000000000000	400000baseDR2 Full
+0x10000000000000000000000000000	400000baseDR2_2 Full
+0x20000000000000000000000000000	400000baseSR2 Full
+0x40000000000000000000000000000	400000baseVR2 Full
+0x200000000000000000000000	800000baseCR8 Full
+0x400000000000000000000000	800000baseKR8 Full
+0x800000000000000000000000	800000baseDR8 Full
+0x1000000000000000000000000	800000baseDR8_2 Full
+0x2000000000000000000000000	800000baseSR8 Full
+0x4000000000000000000000000	800000baseVR8 Full
+0x80000000000000000000000000	800000baseCR4 Full
+0x100000000000000000000000000000	800000baseKR4 Full
+0x200000000000000000000000000000	800000baseDR4 Full
+0x400000000000000000000000000000	800000baseDR4_2 Full
+0x800000000000000000000000000000	800000baseSR4 Full
+0x1000000000000000000000000000000	800000baseVR4 Full
+.TE
+.TP
+.BI phyad \ N
+PHY 地址。
+.TP
+.A2 xcvr internal external
+选择收发器类型。目前只能指定 internal 和 external，
+将来可能会增加更多类型。
+.TP
+.BR wol \ \*(WO
+设置 Wake-on-LAN 选项。并非所有设备都支持此项。
+该选项的参数是一个字符串，指定要启用哪些选项。
+.TS
+nokeep;
+lB	l.
+p	通过 PHY 活动唤醒
+u	通过单播消息唤醒
+m	通过组播消息唤醒
+b	通过广播消息唤醒
+a	通过 ARP 唤醒
+g	通过 MagicPacket\[tm] 唤醒
+s	为 MagicPacket\[tm] 启用 SecureOn\[tm] 密码
+f	通过过滤器唤醒
+d	T{
+禁用（不因任何事件唤醒）。该选项会清除之前的所有选项。
+T}
+.TE
+.TP
+.B sopass \*(MA
+设置 SecureOn\[tm] 密码。该选项的参数必须是 6 字节的以太网
+MAC 十六进制格式（\*(MA）。
+.PP
+.BI msglvl \ N
+.br
+.BI msglvl \ type
+.A1 on off
+.RB ...
+.RS
+按名称或数值设置驱动程序消息类型标志。\fItype\fR 指定要
+启用或禁用的消息类型；\fIN\fR 以数值指定新标志。已定义的
+类型名称和数值如下：
+.TS
+nokeep;
+lB	l	l.
+drv	0x0001	常规驱动程序状态
+probe	0x0002	硬件探测
+link	0x0004	链路状态
+timer	0x0008	周期性状态检查
+ifdown	0x0010	接口正在被关闭
+ifup	0x0020	接口正在被启用
+rx_err	0x0040	接收错误
+tx_err	0x0080	发送错误
+tx_queued	0x0100	发送排队
+intr	0x0200	中断处理
+tx_done	0x0400	发送完成
+rx_status	0x0800	接收完成
+pktdata	0x1000	数据包内容
+hw	0x2000	硬件状态
+wol	0x4000	Wake-on-LAN 状态
+.TE
+.PP
+这些类型标志的确切含义因驱动程序而异。
+.RE
+.PD
+.RE
+.TP
+.B \-n \-u \-\-show\-nfc \-\-show\-ntuple
+获取接收网络流分类的选项或规则。
+.RS 4
+.TP
+.BR rx\-flow\-hash \ \*(FL
+获取指定流类型的哈希选项。
+.TS
+nokeep;
+lB	l.
+tcp4	IPv4 上的 TCP
+udp4	IPv4 上的 UDP
+ah4	IPv4 上的 IPSEC AH
+esp4	IPv4 上的 IPSEC ESP
+sctp4	IPv4 上的 SCTP
+tcp6	IPv6 上的 TCP
+udp6	IPv6 上的 UDP
+ah6	IPv6 上的 IPSEC AH
+esp6	IPv6 上的 IPSEC ESP
+sctp6	IPv6 上的 SCTP
+.TE
+.TP
+.BI rule \ N
+获取具有给定 ID 的接收分类规则。
+.RE
+.PD
+.RE
+.TP
+.B \-N \-U \-\-config\-nfc \-\-config\-ntuple
+配置接收网络流分类的选项或规则。
+.RS 4
+.TP
+.BR rx\-flow\-hash \ \*(FL \: \*(HO
+配置指定流类型的哈希选项。
+.TS
+nokeep;
+lB	l.
+m	对接收数据包的第 2 层目的地址做哈希。
+v	对接收数据包的 VLAN 标签做哈希。
+t	对接收数据包的第 3 层协议字段做哈希。
+s	对接收数据包的 IP 源地址做哈希。
+d	对接收数据包的 IP 目的地址做哈希。
+f	对接收数据包第 4 层头的第 0、1 字节做哈希。
+n	对接收数据包第 4 层头的第 2、3 字节做哈希。
+l	对接收数据包的 IPv6 流标签（Flow Label）做哈希。
+r	T{
+丢弃该流类型的所有数据包。设置此选项时，所有其他选项
+都会被忽略。
+T}
+.TE
+.TP
+.B flow\-type \*(NC
+为指定流类型插入或更新分类规则。
+.TS
+nokeep;
+lB	l.
+ether	以太网
+ip4	原始 IPv4
+tcp4	IPv4 上的 TCP
+udp4	IPv4 上的 UDP
+sctp4	IPv4 上的 SCTP
+ah4	IPv4 上的 IPSEC AH
+esp4	IPv4 上的 IPSEC ESP
+ip6	原始 IPv6
+tcp6	IPv6 上的 TCP
+udp6	IPv6 上的 UDP
+sctp6	IPv6 上的 SCTP
+ah6	IPv6 上的 IPSEC AH
+esp6	IPv6 上的 IPSEC ESP
+.TE
+.PP
+对于所有允许同时指定值和掩码的字段，掩码既可以紧跟在值后面
+用 \fBm\fR 关键字指定，也可以用字段名关键字加上 \fB\-mask\fR
+来单独指定，例如 \fBsrc\-mask\fR。
+.PD
+.TP
+.BR src \ \*(MA\ [ m \ \*(MA]
+包含源 MAC 地址（用冒号分隔的 6 个十六进制字节），
+以及可选的掩码。仅对 flow-type ether 有效。
+.TP
+.BR dst \ \*(MA\ [ m \ \*(MA]
+包含目的 MAC 地址（用冒号分隔的 6 个十六进制字节），
+以及可选的掩码。仅对 flow-type ether 有效。
+.TP
+.BI proto \ N \\fR\ [\\fPm \ N \\fR]\\fP
+包含以太网协议号（ethertype）以及可选的掩码。
+仅对 flow-type ether 有效。
+.TP
+.BR src\-ip \ \*(PA\ [ m \ \*(PA]
+指定要匹配的入站数据包的源 IP 地址，以及可选的掩码。
+对所有基于 IP 的流类型有效。
+.TP
+.BR dst\-ip \ \*(PA\ [ m \ \*(PA]
+指定要匹配的入站数据包的目的 IP 地址，以及可选的掩码。
+对所有基于 IP 的流类型有效。
+.TP
+.BI tos \ N \\fR\ [\\fPm \ N \\fR]\\fP
+指定入站数据包中服务类型（Type of Service）字段的值
+以供匹配，以及可选的掩码。适用于所有基于 IPv4 的流类型。
+.TP
+.BI tclass \ N \\fR\ [\\fPm \ N \\fR]\\fP
+指定入站数据包中流量类别（Traffic Class）字段的值
+以供匹配，以及可选的掩码。适用于所有基于 IPv6 的流类型。
+.TP
+.BI l4proto \ N \\fR\ [\\fPm \ N \\fR]\\fP
+包含第 4 层协议号以及可选的掩码。仅对 ip4 和 ip6 流类型有效。
+.TP
+.BI src\-port \ N \\fR\ [\\fPm \ N \\fR]\\fP
+指定入站数据包中源端口字段（适用于 TCP/UDP 数据包）的值
+以供匹配，以及可选的掩码。对 ip4、tcp4、udp4、sctp4 流类型
+及其 IPv6 对应类型有效。
+.TP
+.BI dst\-port \ N \\fR\ [\\fPm \ N \\fR]\\fP
+指定入站数据包中目的端口字段（适用于 TCP/UDP 数据包）的值
+以供匹配，以及可选的掩码。对 ip4、tcp4、udp4、sctp4 流类型
+及其 IPv6 对应类型有效。
+.TP
+.BI spi \ N \\fR\ [\\fPm \ N \\fR]\\fP
+指定入站数据包中安全参数索引字段（适用于 AH/ESP 数据包）
+的值以供匹配，以及可选的掩码。对 ip4、ah4、esp4 流类型及其
+IPv6 对应类型有效。
+.TP
+.BI l4data \ N \\fR\ [\\fPm \ N \\fR]\\fP
+指定入站数据包中第 4 层前 4 个字节的值以供匹配，以及可选的
+掩码。对 ip4 和 ip6 流类型有效。
+.TP
+.BI vlan\-etype \ N \\fR\ [\\fPm \ N \\fR]\\fP
+包含 VLAN 标签的 Ethertype 以及可选的掩码。
+.TP
+.BI vlan \ N \\fR\ [\\fPm \ N \\fR]\\fP
+包含 VLAN 标签以及可选的掩码。
+.TP
+.BI user\-def \ N \\fR\ [\\fPm \ N \\fR]\\fP
+包含 64 位用户特定数据以及可选的掩码。
+.TP
+.BR dst-mac \ \*(MA\ [ m \ \*(MA]
+包含目的 MAC 地址（用冒号分隔的 6 个十六进制字节），
+以及可选的掩码。对所有基于 IP 的流类型有效。
+.TP
+.BI action \ N
+指定将数据包发送到的接收队列，或其他动作。
+.TS
+nokeep;
+lB	l.
+-1	丢弃匹配的流
+-2	将匹配的流用作 Wake-on-LAN 过滤器
+0 or higher	用于路由该流的接收队列
+.TE
+.TP
+.BI context \ N
+指定用于将数据包分散到多个队列的 RSS 上下文；取
+.B 0
+表示默认 RSS 上下文，或使用
+.BI ethtool\ -X\  ... \ context
+.BR new
+返回的值。
+若与
+.BR action \ or\  queue
+结合使用，指定的接收队列将加到从 RSS 间接表中读出的值上，
+以产生实际用于投递的接收队列。
+.TP
+.BI vf \ N
+指定过滤器所应用的虚拟功能（Virtual Function）。
+与 action 不兼容。
+.TP
+.BI queue \ N
+指定将数据包发送到的接收队列。与 action 不兼容。
+.TP
+.BI loc \ N
+指定插入规则的位置/ID。此操作会覆盖该位置已有的任何规则，
+并且不会经过任何规则排序过程。
+.TP
+.BI delete \ N
+删除具有给定 ID 的接收分类规则。
+.RE
+.TP
+.B \-w \-\-get\-dump
+获取并打印指定网络设备的固件转储。
+默认情况下，打印转储标志、版本和转储数据的长度。
+当指定
+.I data
+时，ethtool 将获取转储数据并将其定向到
+.I file
+。
+.TP
+.B \-W \-\-set\-dump
+设置设备的转储标志。
+.TP
+.B \-T \-\-show\-time\-stamping
+显示设备的时间戳功能及关联的 PTP 硬件时钟。若未提供
+\fBindex\fR 和 \fBqualifier\fR，则显示当前所选时间戳
+方式的能力。
+.RS 4
+.TP
+.BI index \ N
+ptp 硬件时钟的索引
+.TP
+.BI qualifier \ precise | approx
+ptp 硬件时钟的限定符。通常 "precise" 为默认值，用于
+IEEE 1588 质量；"approx" 用于 NIC 的 DMA 点。
+.RE
+.TP
+.B \-\-get\-hwtimestamp\-cfg
+显示所选时间戳 PTP 硬件时钟的配置。
+.TP
+.B \-\-set\-hwtimestamp\-cfg
+设置设备的时间戳 PTP 硬件时钟配置。
+.RS 4
+.TP
+.BI index \ N
+ptp 硬件时钟的索引
+.TP
+.BI qualifier \ precise | approx
+ptp 硬件时钟的限定符。通常 "precise" 为默认值，用于
+IEEE 1588 质量；"approx" 用于 NIC 的 DMA 点。
+.TP
+.BI tx \ TX-TYPE
+要配置的 TX 时间戳类型
+.TP
+.BI rx-filter \ RX-FILTER
+要配置的 RX 时间戳过滤器类型
+.RE
+.TP
+.B \-x \-\-show\-rxfh\-indir \-\-show\-rxfh
+获取接收流哈希间接表和/或 RSS 哈希密钥。
+.TP
+.B \-X \-\-set\-rxfh\-indir \-\-rxfh
+配置接收流哈希间接表和/或 RSS 哈希密钥。
+.RS 4
+.TP
+.BI hkey
+设置指定网络设备的 RSS 哈希密钥。RSS 哈希密钥长度应为设备
+支持的长度。哈希密钥格式必须为 xx:yy:zz:aa:bb:cc，即一个
+字节的两个半字节都应写出，即使某个半字节为零。
+.TP
+.BI hfunc
+设置指定网络设备的 RSS 哈希函数。
+内核支持的 RSS 哈希函数列表会作为 --show-rxfh 命令输出
+的一部分显示。
+.TP
+.BI xfrm
+设置 RSS 输入变换。目前仅支持
+.B symmetric-xor
+和
+.B symmetric-or-xor
+两种变换：NIC 在将选定的 L3 和/或 L4 源、目的字段送入
+哈希算法之前先对其做异或/或运算（字段由
+.B --config-nfc rx-flow-hash
+选择）。这样 RSS 哈希函数在交换源、目的字段的反向流上
+会产生相同哈希（即对称 RSS）。注意此操作会降低输入集合的
+熵，哈希算法可能被利用。可用
+.B xfrm none
+关闭。
+.TP
+.BI start\  N
+对 \fBequal\fR 和 \fBweight\fR 选项，设置流分散的起始
+接收队列为 \fIN\fR。
+.TP
+.BI equal\  N
+设置接收流哈希间接表，使流在前 \fIN\fR 个接收队列间均匀
+分散。
+.TP
+\fBweight\fR \fIW0 W1\fR ...
+设置接收流哈希间接表，按给定权重在接收队列间分散流。
+权重之和必须非零且不得超过间接表的大小。
+.TP
+.BI default
+将接收流哈希间接表设置为默认值。
+.TP
+\fBcontext \fICTX\fR | \fBnew\fR
+指定要操作的 RSS 上下文；
+.B new
+表示分配新的 RSS 上下文，
+.IR CTX
+则是之前
+.IB ... \ context
+.BR new
+返回的值。
+.TP
+.B delete
+删除指定的 RSS 上下文。仅可与
+.B context
+以及非零的
+.I CTX
+值一起使用。
+.RE
+.TP
+.B \-f \-\-flash
+将固件映像写入设备的闪存或其他非易失性存储器。
+.RS 4
+.TP
+.I file
+指定固件映像的文件名。固件必须首先安装在内核固件加载器
+或固件代理会查找的目录之一中，例如 /lib/firmware。
+.TP
+.I N
+如果设备将多个固件映像存储于非易失性存储器的不同区域，
+可用此参数指定要写入哪个区域。默认值为 0，表示写入所有
+区域。其他所有值取决于驱动程序。
+.RE
+.PD
+.TP
+.B \-l \-\-show\-channels
+查询指定网络设备的通道数量。通道是一个 IRQ 以及可触发
+该 IRQ 的一组队列。
+.TP
+.B \-L \-\-set\-channels
+修改指定网络设备的通道数量。
+.RS 4
+.TP
+.BI rx \ N
+修改仅含接收队列的通道数量。
+.TP
+.BI tx \ N
+修改仅含发送队列的通道数量。
+.TP
+.BI other \ N
+修改仅用于其他用途（例如链路中断或 SR-IOV 协调）的
+通道数量。
+.TP
+.BI combined \ N
+修改多用途通道的数量。
+.RE
+.TP
+.B \-m \-\-dump\-module\-eeprom \-\-module\-info
+获取并尽可能解码可插拔模块（例如 SFP+、QSFP）的 EEPROM。
+如果驱动程序和模块支持，还会读取并解码光诊断信息。
+当指定了
+.I page
+、
+.I bank
+或
+.I i2c
+参数之一时，仅允许转储单页或其一部分。在这种情况下，
+.I offset
+和
+.I length
+参数相对于 EEPROM 页边界处理。
+.TP
+.B \-\-show\-priv\-flags
+查询指定网络设备的私有标志。私有标志（如果有）的名称
+和含义由各网络设备驱动程序定义。
+.TP
+.B \-\-set\-priv\-flags
+按指定设置设备的私有标志。
+.RS 4
+.PP
+.I flag
+.A1 on off
+设置指定名称的私有标志的状态。
+.RE
+.TP
+.B \-\-show\-eee
+查询指定网络设备是否支持节能以太网（Energy-Efficient
+Ethernet，依据 IEEE 802.3az 规范）。
+.TP
+.B \-\-set\-eee
+设置设备的 EEE 行为。
+.RS 4
+.TP
+.A2 eee on off
+启用/禁用设备对 EEE 的支持。
+.TP
+.A2 tx-lpi on off
+决定设备是否应置位其 Tx LPI。
+.TP
+.BI advertise \ N
+设置设备应通告 EEE 能力的速率。取值同
+.B \-\-change advertise
+.TP
+.BI tx-timer \ N
+设置设备在置位 Tx LPI 之前应保持空闲模式的时间长度
+（单位微秒）。仅当启用了 Tx LPI 时才有意义。
+.RE
+.TP
+.B \-\-set\-phy\-tunable
+设置 PHY 可调参数。
+.RS 4
+.TP
+.A2 downshift on off
+指定是否启用降速（downshift）。
+.TS
+nokeep;
+lB	l.
+.BI count \ N
+	设置 PHY 降速重试次数。
+.TE
+.TP
+.A2 fast-link-down on off
+指定是否启用快速链路断开（Fast Link Down）以及链路断开
+前的延时（如果支持）。
+.TS
+nokeep;
+lB	l.
+.BI msecs \ N
+	设置链路被报告为断开之前的时长。注意 PHY 可能会选择
+	最接近的支持值；只有回读可调参数才能得到实际值。
+.TE
+.TP
+.A2 energy-detect-power-down on off
+指定是否启用能量检测掉电（EDPD，如果支持）。
+此设置会将 RX 和 TX 电路块置入低功耗模式，PHY 会周期性
+唤醒以发送链路脉冲，避免与同样启用 EDPD 的对端 PHY 发生
+死锁。默认情况下，此设置还会启用 TX 脉冲的周期性发送。
+.TS
+nokeep;
+lB	l.
+.BI msecs \ N
+	部分 PHY 支持配置发送 TX 脉冲的唤醒间隔。此设置允许
+	控制该间隔，且为 0 时禁用 TX 脉冲（如果 PHY 支持）。
+	禁用 TX 脉冲可能造成死锁：两个 PHY 都不会唤醒对方。
+	若未指定，PHY 将使用默认值（单位毫秒）。
+.TE
+.TP
+.PD
+.RE
+.TP
+.B \-\-get\-phy\-tunable
+获取 PHY 可调参数。
+.RS 4
+.TP
+.B downshift
+对于与 1000BASE-T 不兼容的线缆环境，PHY 设备提供自动
+链路降速操作：在 N 次 1000BASE-T 自动协商失败后降低链路
+速率。当线缆不具备 4 对线时，降速非常有用。
+
+获取 PHY 降速次数/状态。
+.TP
+.B fast\-link\-down
+取决于模式，报告链路断开可能需要 0.5s - 1s。
+在某些使用场景中，链路断开事件需要尽快报告。
+部分 PHY 支持快速链路断开功能，并可能允许配置在报告链路
+断开之前的延迟。
+
+获取 PHY 快速链路断开状态/周期。
+.TP
+.B energy\-detect\-power\-down
+获取当前配置的能量检测掉电设置（如果支持）。
+
+.RE
+.TP
+.B \-\-get\-tunable
+获取可调参数。
+.RS 4
+.TP
+.B rx\-copybreak
+获取当前 rx copybreak 值，单位为字节。
+.TP
+.B tx\-copybreak
+获取当前 tx copybreak 值，单位为字节。
+.TP
+.B tx\-buf\-size
+获取当前 tx copybreak 缓冲区大小，单位为字节。
+.TP
+.B pfc\-prevention\-tout
+获取当前 pfc prevention 超时值，单位为毫秒。
+.RE
+.TP
+.B \-\-set\-tunable
+设置驱动程序的可调参数。
+.RS 4
+.TP
+.BI rx\-copybreak \ N
+设置 rx copybreak 值，单位为字节。
+.TP
+.BI tx\-copybreak \ N
+设置 tx copybreak 值，单位为字节。
+.TP
+.BI tx\-buf\-size \ N
+设置 tx copybreak 缓冲区大小，单位为字节。
+.TP
+.BI pfc\-prevention\-tout \ N
+设置 pfc prevention 超时值，单位为毫秒。数值 0 表示禁用，
+65535 表示自动。
+.RE
+.TP
+.B \-\-reset
+重置由 flags 及下列组件指定的硬件组件
+.RS 4
+.TP
+.BI flags \ N
+基于直接 flags 掩码重置组件
+.TP
+.B mgmt
+管理处理器
+.TP
+.B irq
+中断请求器
+.TP
+.B dma
+DMA 引擎
+.TP
+.B filter
+过滤/流方向
+.TP
+.B offload
+协议卸载
+.TP
+.B mac
+媒体访问控制器
+.TP
+.B phy
+收发器/PHY
+.TP
+.B ram
+多个组件共享的 RAM
+.B ap
+应用处理器
+.TP
+.B dedicated
+专用于此接口的所有组件
+.TP
+.B all
+此接口使用的所有组件（即使共享）
+.RE
+.TP
+.B \-\-show\-fec
+查询指定网络设备是否支持前向纠错（Forward Error
+Correction）。
+.TP
+.B \-\-set\-fec
+为指定网络设备配置前向纠错。
+
+用户选择的 FEC 模式预期在任何热插拔事件后保持持久。
+如果更换的模块不支持当前 FEC 模式，驱动程序或固件必须以
+管理方式将链路置为断开，并在系统日志中报告问题，以便用户
+更正。
+.RS 4
+.TP
+.BR encoding\ auto | off | rs | baser | llrs \ [...]
+
+设置设备的 FEC 编码方式。组合选项的指定方式例如
+.B encoding auto rs
+；此类组合的语义因驱动程序而异。
+.TS
+nokeep;
+lB	l.
+auto	使用驱动程序的默认编码
+off	关闭 FEC
+RS	强制使用 RS-FEC 编码
+BaseR	强制使用 BaseR 编码
+LLRS	强制使用 LLRS-FEC 编码
+.TE
+.RE
+.TP
+.B \-Q|\-\-per\-queue
+将提供的子命令应用到特定队列。
+.RS 4
+.TP
+.B queue_mask %x
+设置子命令所应用的特定队列。若未设置 queue_mask，则子命令
+将应用于所有队列。
+.TP
+.B sub_command
+要应用的子命令。支持的子命令包括 --show-coalesce 和
+--coalesce。
+.RE
+.TP
+.B \-\-cable\-test
+执行线缆测试并报告结果。返回哪些结果取决于网络接口的
+能力。通常可以报告断开的线对和短路的线对，以及状态正常
+的线对。检测到故障时，还可能报告到故障的大致距离。
+.TP
+.B \-\-cable\-test\-tdr
+执行线缆测试并报告原始时域反射计（Time Domain Reflectometer）
+数据。脉冲沿线缆线对发送，并报告给定距离处反射的幅度。
+线缆断裂会产生大的反射，轻微损坏会产生小的反射。如果线缆
+短路，反射幅度可以为负。默认情况下，返回所有线对在 0 到
+150m 之间、步长 1m 的数据。但可以传入参数来限制数据采集
+范围。应当注意，接口会将距离舍入到实际实现的任何粒度，
+这通常是 0.8 米。结果应包含实际舍入后的首个和末个距离及
+步长。
+.RS 4
+.TP
+.B first \ N
+沿电缆的起始测量距离（米）。
+.TP
+.B last \ N
+沿电缆的末次测量距离（米）。
+.TP
+.B step \ N
+每次测量之间的距离（米）。
+.TP
+.B pair \ N
+要测量的线对。通常一根电缆有 4 对线。0 = 线对 A，
+1 = 线对 B，依此类推。
+.RE
+.TP
+.B \-\-monitor
+监听 netlink 通知并显示它们。
+.RS 4
+.TP
+.I command
+如果使用了与某个命令匹配的参数，ethtool 仅显示该类型的
+通知。没有此类参数或使用 --all 时，显示所有通知类型。
+.TP
+.I devname
+如果使用设备名作为参数，则只显示该设备的通知。默认显示
+所有设备的通知。
+.RE
+.TP
+.B \-\-show\-tunnels
+显示与隧道相关的设备能力和状态。
+列出内核已编程让设备按 VxLAN 或 GENEVE 隧道解析的 UDP
+端口。
+.RE
+.TP
+.B \-\-show\-module
+显示收发器模块的参数。
+.RE
+.TP
+.B \-\-set\-module
+设置收发器模块的参数。
+.RS 4
+.TP
+.A2 power-mode-policy high auto
+设置模块的电源模式策略。设为 \fBhigh\fR 时，模块始终
+工作在高功耗模式。设为 \fBauto\fR 时，当使用该模块的
+第一个端口被管理性启用时，主机将其切换到高功耗模式；当
+最后一个使用该模块的端口被管理性关闭时，切换到低功耗
+模式。电源模式策略可以在模块插入之前设置。
+.RE
+.TP
+.B \-\-get\-plca\-cfg
+显示给定接口当前的 PLCA 参数。
+.RE
+.TP
+.B \-\-set\-plca\-cfg
+修改给定接口的 PLCA 设置。
+.RS 4
+.TP
+.A2 enable on off
+启用或禁用 PLCA 功能。当 PLCA RS 被禁用（默认）时，PHY
+以普通 CSMA/CD 模式运行。要启用 PLCA，必须为 PHY 分配
+一个非 255 的唯一 \fBplca\-id\fR。此 ID 可与 enable 参数
+同时配置。\fBenable\fR 参数映射到 IEEE 802.3cg-2019 的
+30.16.1.1.1 条（aPLCAAdminState）和 30.16.1.2.1 条
+（acPLCAAdminControl）。
+.TP
+.BI node\-id \ N
+唯一的节点标识符，范围 [0 .. 255]。节点 ID 0 保留给
+协调器节点（生成 BEACON 信号的节点）。PLCA 网络上必须
+恰好有一个协调器。将节点 ID 设为 255（默认）会禁用该节点。
+此参数映射到 IEEE 802.3cg-2019 的 30.16.1.1.4 条
+（aPLCALocalNodeID）。
+.TP
+.BI node\-cnt \ N
+node-cnt [1 .. 255] 应设为可接入多点网络的最大节点数之后。
+此参数调节 PLCA 周期的最小长度，因此仅对协调器节点
+（\fBnod-id\fR = 0）有意义。在跟随节点上设置此参数无效果。
+\fBnode\-cnt\fR 参数映射到 IEEE 802.3cg-2019 的
+30.16.1.1.3 条（aPLCANodeCount）。
+.TP
+.BI to\-tmr \ N
+TO 定时器参数以比特时间（bit-times）为单位设置发送机会
+定时器的值，且在同一介质上共享的所有节点之间必须设为相等，
+PLCA 才能工作。默认值 32 足以覆盖约 50 米的链路。此参数
+映射到 IEEE 802.3cg-2019 的 30.16.1.1.5 条
+（aPLCATransmitOpportunityTimer）。
+.TP
+.BI burst\-cnt \ N
+\fBburst\-cnt\fR 参数 [0 .. 255] 表示节点在单个发送机会
+内允许额外发送的数据包数量。默认情况下该属性为 0，表示
+节点每个 TO 只能发送一帧。大于 0 时，PLCA RS 在每次发送后
+保持 TO，最多等待 \fBburst\-tmr\fR 个 BT 让 MAC 发送新帧。
+每个 PLCA 周期内这样发生的次数最多为此参数的值。之后突发
+结束，恢复正常 TO 计数。此参数映射到 IEEE 802.3cg-2019 的
+30.16.1.1.6 条（aPLCAMaxBurstCount）。
+.TP
+.BI burst\-tmr \ N
+\fBburst\-tmr\fR 参数 [0 .. 255] 设置当 \fBburst\-cnt\fR
+大于 0 时，PLCA RS 等待 MAC 发起新传输的比特时间数。如果
+MAC 未在此时间内发送新帧，突发结束并恢复 TO 计数；否则
+新帧作为当前突发的一部分发送。此参数映射到 IEEE 802.3cg-2019
+的 30.16.1.1.7 条（aPLCABurstTimer）。为使 PLCA 突发模式按
+预期工作，\fBburst\-tmr\fR 的值应大于 MAC 的帧间隙（IFG）
+时间（再加上一些余量）。
+.RE
+.TP
+.B \-\-get\-plca\-status
+显示给定接口当前的 PLCA 状态。若为 \fBon\fR，表示 PHY
+正在成功接收或生成 BEACON 信号；若为 \fBoff\fR，表示
+PLCA 功能被临时禁用，PHY 以普通 CSMA/CD 模式运行。
+.RE
+.TP
+.B \-\-show\-mm
+显示 MAC Merge 层状态。此命令可与 ethtool 参数
+.B \-I \-\-include\-statistics
+一起使用，届时也会获取 MAC Merge 层的统计计数器。
+.RS 4
+.TP
+.B pmac-enabled
+显示 pMAC 是否已启用并能接收流量和 SMD-V 帧（并以 SMD-R
+回复响应它们）。
+.TP
+.B tx-enabled
+显示 pMAC 上的发送是否已管理性启用。
+.TP
+.B tx-active
+显示 pMAC 上的发送是否处于活动状态（验证成功或被禁用）。
+.TP
+.B tx-min-frag-size
+显示链路对端可接收的已发送非最终片段的最小大小（单位
+八位组）。对应标准 addFragSize 变量，公式为：
+
+tx-min-frag-size = 64 * (1 + addFragSize) - 4
+.TP
+.B rx-min-frag-size
+显示本地设备支持接收的非最终片段的最小大小（单位八位组）。
+.TP
+.B verify-enabled
+显示验证状态机是否启用。若此过程成功，可确保本地设备发送
+的可抢占帧不会被链路对端当作错误帧丢弃。
+.TP
+.B verify-time
+显示验证尝试之间的间隔（毫秒），表示为 1 到 128 ms 之间的
+整数。标准规定在验证过程失败之前有固定次数的验证尝试
+（verifyLimit）。
+.TP
+.B max-verify-time
+显示本地设备接受的 verify-time 最大值，可能小于 128 ms。
+.TP
+.B verify-status
+显示本地设备验证状态机的当前状态。取值可以是
+.B INITIAL,
+.B VERIFYING,
+.B SUCCEEDED,
+.B FAILED
+或
+.B DISABLED.
+
+.RE
+.TP
+.B \-\-set\-mm
+设置 MAC Merge 层参数。
+.RS 4
+.TP
+.A2 pmac-enabled \ on off
+启用 pMAC 的接收。
+.TP
+.A2 tx-enabled \ on off
+管理性启用 pMAC 的发送。
+.TP
+.B tx-min-frag-size \ N
+设置链路对端可接收的已发送非最终片段的最小大小（单位
+八位组）。
+.TP
+.A2 verify-enabled \ on off
+启用或禁用验证状态机。
+.TP
+.B verify-time \ N
+设置验证尝试之间的间隔（毫秒）。
+
+.RE
+.TP
+.B \-\-show\-pse
+显示给定接口当前的供电设备（Power Sourcing Equipment，
+PSE）状态。
+.RS 4
+.TP
+.B podl-pse-admin-state
+此属性表示 PoDL PSE 功能的运行状态，可用
+.B podl-pse-admin-control
+参数修改。对应 IEEE 802.3-2018 30.15.1.1.2
+（aPoDLPSEAdminState），可能取值为
+.B enabled, disabled
+.TP
+.B podl-pse-power-detection-status
+此属性表示 PoDL PSE 的功率检测状态。该状态取决于内部
+PSE 状态机和自动 PD 分类支持。对应 IEEE 802.3-2018
+30.15.1.1.3（aPoDLPSEPowerDetectionStatus），可能取值为
+.B disabled, searching, delivering power, sleep, idle, error
+.TP
+.B c33-pse-admin-state
+此属性表示 c33 PSE 功能的运行状态，可用
+.B c33-pse-admin-control
+参数修改。对应 IEEE 802.3-2022 30.9.1.1.2
+（aPSEAdminState），可能取值为
+.B enabled, disabled
+.TP
+.B c33-pse-power-detection-status
+此属性表示 c33 PSE 的功率检测状态。该状态取决于内部 PSE
+状态机和自动 PD 分类支持。对应 IEEE 802.3-2022
+30.9.1.1.5（aPSEPowerDetectionStatus），可能取值为
+.B disabled, searching, delivering power, test, fault, other fault
+.TP
+.B c33-pse-extended-state
+此属性表示 c33 PSE 的扩展状态。扩展状态与 c33 PSE 扩展
+子状态相关联，可提供 c33 PSE 当前错误状态的更多细节。
+对应 IEEE 802.3-2022 33.2.4.4 Variables。
+.TP
+.B c33-pse-extended-substate
+此属性表示 c33 PSE 的扩展子状态。它与 c33 PSE 扩展状态
+值相关联，可提供 c33 PSE 当前错误状态的更多细节。
+.TP
+.B c33-pse-power-class
+此属性标识 c33 PSE 的功率等级。它取决于 PSE 与 PD 之间
+协商的等级。对应 IEEE 802.3-2022 30.9.1.1.8
+（aPSEPowerClassification）。
+.TP
+.B c33-pse-actual-power
+此属性标识 c33 PSE 实际消耗的功率。对应
+\(oqIEEE 802.3-2022\(cq 30.9.1.1.23（aPSEActualPower）。
+实际功率以 mW 为单位报告。
+.TP
+.B c33-pse-available-power-limit
+此属性标识配置的 c33 PSE 功率限值（mW）。
+.TP
+.B c33-pse-power-limit-ranges
+此属性指定用于配置 c33-pse-avail-pw-limit 参数的允许
+功率限值范围（mW）。它定义了符合 c33 标准、可分配给
+c33 PSE 的有效功率等级。
+.TP
+.B power-domain-index
+报告端口所属的 PSE 功率域索引。每个端口恰好属于一个
+功率域。端口优先级在该功率域内定义。
+
+每个功率域可以有自己的最大预算（例如每个域 100 W），
+此外还有系统范围的预算（例如总计 200 W）。域限值会先
+执行：如果单个域达到其预算，只有该域中的端口受影响。
+系统范围的预算则跨所有域执行。
+.TP
+.B priority-max
+报告所报告功率域内可配置的最大端口优先级值。prio 的
+有效范围是 0 到 priority-max（含端点）。
+.TP
+.B priority
+报告所报告功率域内当前配置的端口优先级。数值越小表示
+优先级越高：0 为最高优先级。
+
+.RE
+.TP
+.B \-\-set\-pse
+设置供电设备（Power Sourcing Equipment，PSE）参数。
+.RS 4
+.TP
+.A2 podl-pse-admin-control \ enable disable
+此参数依照 IEEE 802.3-2018 30.15.1.2.1
+（acPoDLPSEAdminControl）规范管理 PoDL PSE 管理操作。
+.TP
+.A2 c33-pse-admin-control \ enable disable
+此参数依照 IEEE 802.3-2022 30.9.1.2.1
+（acPSEAdminControl）规范管理 c33 PSE 管理操作。
+.TP
+.B c33-pse-avail-pw-limit \ N
+此参数依照 IEEE 802.3-2022 33.2.4.4 Variables
+（pse_available_power）规范，以 mW 为单位管理 c33 PSE
+可用功率限值。
+.TP
+.B prio \ N
+设置端口优先级，作用范围限于该端口的功率域（由
+power-domain-index 报告）。数值越小表示优先级越高；0 为
+最高。有效范围是 0 到 --show-pse 报告的 priority-max。
+
+当单个域超出其预算时，该域中的端口按优先级进行上电/
+下电（上电时最高优先级优先；下电时最低优先级先被切除）。
+
+.RE
+.TP
+.B \-\-flash\-module\-firmware
+刷新收发器模块的固件。固件更新过程由三个逻辑步骤组成：
+将固件映像下载到收发器模块、运行该映像，以及提交映像
+使其在复位后被运行。给出 flash 命令时，固件更新过程
+将按该顺序完整执行。
+.RS 4
+.TP
+.BI file \ FILE
+指定收发器模块固件映像的文件名。固件必须首先安装在内核
+固件加载器或固件代理会查找的目录之一中，例如
+/lib/firmware。固件映像会被下载到收发器模块、验证、运行
+并提交。
+.RE
+.RS 4
+.TP
+.BI pass \ PASS
+可选的收发器模块密码，可能是收发器模块固件更新过程所
+必需的。
+
+.RE
+.TP
+.B \-\-show\-phys
+显示附加到接口的 PHY 设备，以及它们相互连接的方式。
+.RS 4
+.TP
+.B phy_index
+PHY 的索引，用于在网络接口内标识该 PHY。如果接口有多个
+PHY，它们在该接口上各自拥有唯一索引。此索引可用于针对
+PHY 的命令。
+.TP
+.B drvname
+绑定到此 PHY 设备的驱动程序名称。
+.TP
+.B name
+PHY 的设备名称，与 sysfs 中找到的名称一致。
+.TP
+.B downstream_sfp_name
+如果 PHY 驱动一个 SFP 笼子，此字段包含关联 SFP 总线的
+名称。
+.TP
+.B upstream_type \ mac | phy
+指示 PHY 所连接设备的性质。
+.TP
+.B upstream_index
+如果 PHY 的 upstream_type 为
+.B phy
+，此字段指示上游 phy 的 phy_index。
+.TP
+.B upstream_sfp_name
+如果 PHY 位于 SFP/SFF 模块内，此字段包含上游 SFP 总线的
+名称。
+
+.SH "缺陷"
+并非所有网络驱动程序都支持（部分或全部）。
+.SH "作者"
+.B ethtool
+由 David Miller 编写。
+
+修改贡献者：
+Jeff Garzik, 
+Tim Hockin,
+Jakub Jelinek,
+Andre Majorel,
+Eli Kupermann,
+Scott Feldman,
+Andi Kleen,
+Alexander Duyck,
+Sucheta Chakraborty,
+Jesse Brandeburg,
+Ben Hutchings,
+Scott Branden.
+.SH "获取方式"
+.B ethtool
+可从以下地址获取：
+.UR http://www.kernel.org/pub/software/network/ethtool/
+.UE
