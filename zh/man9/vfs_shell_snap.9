@@ -1,0 +1,223 @@
+'\" t
+.\"     Title: vfs_shell_snap
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_SHELL_SNAP" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_shell_snap \- 用于快照创建和删除的 shell 脚本回调
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = shell_snap
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(8)
+套件的一部分\&。
+.PP
+vfs_shell_snap
+VFS 为远程客户端使用文件服务器远程 VSS 协议（FSRVP）
+发出的快照创建和删除操作提供 shell 脚本回调\&。
+.PP
+可以在 smb\&.conf 中配置以下 shell 回调：
+.PP
+\m[blue]\fBshell_snap:check path command\fR\m[]
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+当 FSRVP 客户端希望检查给定共享是否支持快照创建/删除
+请求时调用\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+调用该命令时只传入一个
+\fIshare_path\fR
+参数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+如果
+\fIshare_path\fR
+能够创建快照，该命令必须返回 0\&。
+.RE
+.sp
+.RE
+.PP
+\m[blue]\fBshell_snap:create command\fR\m[]
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+当 FSRVP 客户端希望创建快照时调用\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+调用该命令时只传入一个
+\fIshare_path\fR
+参数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+如果快照成功创建，该命令必须返回 0 状态\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+该命令必须将新创建快照的路径输出到标准输出\&。
+.RE
+.sp
+.RE
+.PP
+\m[blue]\fBshell_snap:delete command\fR\m[]
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+当 FSRVP 客户端希望删除快照时调用\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+调用该命令时传入
+\fIbase_share_path\fR
+和
+\fIsnapshot_share_path\fR
+参数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+如果快照成功删除，该命令必须返回 0 状态\&。
+.RE
+.sp
+.RE
+所有命令都以经过身份验证的 FSRVP 客户端用户身份执行\&。
+.PP
+本模块可以堆叠使用\&。
+.SH "配置"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+		\fI[share]\fR
+		\m[blue]\fBvfs objects = shell_snap\fR\m[]
+		\m[blue]\fBshell_snap:check path command = snap_check_path\&.sh\fR\m[]
+		\m[blue]\fBshell_snap:create command = snap_create\&.sh\fR\m[]
+		\m[blue]\fBshell_snap:delete command = snap_delete\&.sh\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+Samba 的 FSRVP 服务器必须在 [global] 节中配置：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+		\fI[global]\fR
+		\m[blue]\fBregistry shares = yes\fR\m[]
+		\m[blue]\fBinclude = registry\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
