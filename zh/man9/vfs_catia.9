@@ -1,0 +1,138 @@
+'\" t
+.\"     Title: vfs_catia
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_CATIA" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_catia \- 转换 Catia 文件名中的非法字符
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = catia
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+Catia CAD 软件包通常会创建包含非法字符的文件名，
+这些字符在 CIFS 文件名中是不允许的\&。
+vfs_catia
+VFS 模块实现了字符映射，使这些文件能够与 CIFS 客户端共享\&。
+.PP
+本模块可以堆叠使用\&。
+.PP
+参数 "catia:mappings" 指定逐字符的映射，见下文\&。
+.SH "选项"
+.PP
+catia:mappings = SERVER_HEX_CHAR:CLIENT_HEX_CHAR
+.RS 4
+SERVER_HEX_CHAR 指定一个以 0x 为前缀的十六进制字符码，
+当它出现在 Samba 服务器端文件名中时，
+将映射为 CIFS 客户端使用的 CLIENT_HEX_CHAR\&。
+.sp
+反向也会进行同样的映射\&。
+多个字符映射之间用逗号分隔\&。
+.RE
+.SH "示例"
+.PP
+在 [CAD] 共享中，把服务器端的引号 (") 映射为
+客户端的双点符 (\(ad)：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[CAD]\fR
+	\m[blue]\fBpath = /data/cad\fR\m[]
+	\m[blue]\fBvfs objects = catia\fR\m[]
+	\m[blue]\fBcatia:mappings = 0x22:0xa8\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+对常见的 Catia 文件名字符进行全面映射：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[CAD]\fR
+	\m[blue]\fBpath = /data/cad\fR\m[]
+	\m[blue]\fBvfs objects = catia\fR\m[]
+	\m[blue]\fBcatia:mappings = 0x22:0xa8,0x2a:0xa4,0x2f:0xf8,0x3a:0xf7,0x3c:0xab,0x3e:0xbb,0x3f:0xbf,0x5c:0xff,0x7c:0xa6\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+待转换的服务器端文件名（注意这里没有使用路径分隔符 "/"）：
+.PP
+a\ea:a*a?a"a<a>a|a
+.PP
+转换后的文件名，即客户端看到的样子：
+.PP
+aÿa\(dia\(Csa\(r?a\(ada\(Foa\(Fca\(bba
+.SH "注意事项"
+.PP
+字符映射必须在两个方向上都有效（服务器 \-> 客户端
+以及客户端 \-> 服务器），才能得到唯一且存在的文件名！
+.PP
+一个不可用的示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[CAD]\fR
+	\m[blue]\fBpath = /data/cad\fR\m[]
+	\m[blue]\fBvfs objects = catia\fR\m[]
+	\m[blue]\fBcatia:mappings = 0x3a:0x5f\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这里冒号 ":" 被映射为下划线 "_"\&。
+.PP
+假设服务器端文件名是 "a:should_work"，
+它会被转换为客户端的 "a_should_work"\&。
+.PP
+但从客户端的 "a_should_work" 反向映射回服务器时，
+会得到 "a:should:work"——这类请求会返回
+类似 "file not found" 的错误\&。
+.SH "版本"
+.PP
+本手册页适用于 Samba 3\&.5\&.0 至 4\&.0\&.6 版本\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
+.PP
+新版本由 Guenter Kukkukk kukks@samba\&.org 编写。
