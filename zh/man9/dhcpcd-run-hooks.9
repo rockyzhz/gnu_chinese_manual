@@ -1,0 +1,219 @@
+.ll 140
+.\" Copyright (c) 2006-2025 Roy Marples
+.\" All rights reserved
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.TH "DHCPCD-RUN-HOOKS" "9" "October 6, 2025" "" "系统管理命令"
+.SH "名称"
+dhcpcd-run-hooks \- DHCP 客户端配置脚本
+.SH "描述"
+\fBdhcpcd-run-hooks\fR 由 \fBdhcpcd\fR(8) 使用，
+用来运行系统定义和用户定义的钩子脚本。
+系统钩子脚本位于 \fI/usr/libexec/dhcpcd-hooks\fR，
+用户定义的钩子位于 \fI/etc/dhcpcd.enter-hook\fR 和
+\fI/etc/dhcpcd.exit-hook\fR。
+默认安装提供用于配置 \fI/etc/resolv.conf\fR
+和主机名的钩子脚本。
+你的发行版可能还包含其他钩子脚本，
+例如用于配置 ntp 或 ypbind 的脚本。
+还提供一个测试钩子，它只是把 DISCOVER 消息中的
+dhcp 变量回显到控制台。
+.PP
+钩子脚本会被加载到当前 shell 中，而不是在各自的
+进程中执行。这样每个钩子脚本（例如
+\fI/etc/dhcpcd.enter-hook\fR）就能自定义环境变量，
+或为链中后续的钩子提供替代函数。因此，使用
+shell 内建命令 \fBexit\fR、\fBexec\fR 或类似命令
+会导致 \fBdhcpcd-run-hooks\fR 在该处退出。
+.PP
+每次调用 \fBdhcpcd-run-hooks\fR 时，
+\fB$interface\fR 被设为 \fBdhcpcd\fR 所运行的接口，
+\fB$reason\fR 被设为调用 \fBdhcpcd-run-hooks\fR 的原因。
+待配置的 DHCP 信息保存在以 new_ 开头的变量中，
+待移除的旧 DHCP 信息保存在以 old_ 开头的变量中。
+\fBdhcpcd\fR 可以使用 \fB\-V\fR, \fB\-variables\fR
+参数显示它所知道的全部变量列表。
+.PP
+以下是可能调用 \fBdhcpcd-run-hooks\fR 的原因列表：
+.TP
+.B PREINIT
+dhcpcd 正在启动，任何所需的预初始化都应现在完成。
+.TP
+.B CARRIER
+dhcpcd 检测到载波已连接。
+这通常只是一个通知，无需采取行动。
+.TP
+.B NOCARRIER
+dhcpcd 失去了载波。
+可能是网线被拔掉，或无线接入点关联丢失。
+.TP
+.B NOCARRIER_ROAMING
+dhcpcd 失去了载波，但接口配置得以保留。
+这需要操作系统支持无线漫游或 IP 持久化。
+.TP
+.B "INFORM | INFORM6"
+dhcpcd 向 DHCP 服务器告知其地址，
+并获得其他配置细节。
+.TP
+.B "BOUND | BOUND6"
+dhcpcd 从 DHCP 服务器获得了新租约。
+.TP
+.B "RENEW | RENEW6"
+dhcpcd 续订了租约。
+.TP
+.B "REBIND | REBIND6"
+dhcpcd 重新绑定到了新的 DHCP 服务器。
+.TP
+.B "REBOOT | REBOOT6"
+dhcpcd 成功向 DHCP 服务器请求了租约。
+.TP
+.B "RELEASE | RELEASE6"
+dhcpcd 已释放租约。
+.TP
+.B DELEGATED6
+dhcpcd 为接口分配了委派前缀。
+.TP
+.B IPV4LL
+dhcpcd 获得了 IPV4LL 地址，或移除了一个地址。
+.TP
+.B STATIC
+dhcpcd 已配置静态配置，该配置并非来自 DHCP
+服务器。
+.TP
+.B 3RDPARTY
+dhcpcd 正在监视接口，等待第三方为其分配 IP 地址。
+.TP
+.B "TIMEOUT | TIMEOUT6"
+dhcpcd 无法联系任何 DHCP 服务器，
+但能够使用旧租约。
+.TP
+.B "EXPIRE | EXPIRE6"
+dhcpcd 的租约或状态已过期，且无法获得新租约。
+.TP
+.B NAK
+dhcpcd 从 DHCP 服务器收到了 NAK。
+应将其视为 EXPIRE。
+.TP
+.B RECONFIGURE
+dhcpcd 被指示重新配置接口。
+.TP
+.B ROUTERADVERT
+dhcpcd 收到了 IPv6 路由器通告，或其中一个已过期。
+.TP
+.B "STOP | STOP6"
+dhcpcd 在该接口上停止运行。
+.TP
+.B STOPPED
+dhcpcd 已完全停止。
+.TP
+.B DEPARTED
+接口已被移除。
+.TP
+.B FAIL
+dhcpcd 无法在该接口上工作。
+这通常发生在 dhcpcd 不支持原始接口时，
+意味着它无法作为 DHCP 或 ZeroConf 客户端工作。
+静态配置和 DHCP INFORM 仍然允许。
+.TP
+.B TEST
+dhcpcd 从 DHCP 服务器收到了 OFFER，但不会配置接口。
+这主要用于测试变量是否已正确填充，
+以便脚本处理它们。
+.SH "环境变量"
+\fBdhcpcd\fR 会清除除 \fB$PATH\fR 之外的环境变量。
+随后会设置以下变量，以及协议提供的任何变量。
+.TP
+.B $interface
+接口的名称。
+.TP
+.B $protocol
+触发该事件的协议。
+.TP
+.B $reason
+如上所述。
+.TP
+.B $pid
+\fBdhcpcd\fR 的进程 ID。
+.TP
+.B $ifcarrier
+\fB$interface\fR 的链路状态：
+\fBunknown\fR、\fBup\fR 或 \fBdown\fR。
+.TP
+.B $ifmetric
+\fB$interface\fR 的优先级，越低越好。
+.TP
+.B $ifwireless
+若 \fB$interface\fR 是无线接口则为 \fB1\fR，
+否则为 \fB0\fR。
+.TP
+.B $ifflags
+\fB$interface\fR 的标志。
+.TP
+.B $ifmtu
+\fB$interface\fR 的 MTU。
+.TP
+.B $ifssid
+\fB$interface\fR 所连接的 SSID。
+.TP
+.B $interface_order
+接口列表，按优先级顺序排列。
+.TP
+.B $if_configured
+若 dhcpcd 已配置该接口则为 \fBtrue\fR，
+否则为 \fBfalse\fR。
+.TP
+.B $if_up
+若接口处于 up 状态则为 \fBtrue\fR，
+否则为 \fBfalse\fR。
+其含义不止 IFF_UP，两者可能并不相等。
+.TP
+.B $if_down
+若接口处于 down 状态则为 \fBtrue\fR，
+否则为 \fBfalse\fR。
+其含义不止 IFF_UP，两者可能并不相等。
+.TP
+.B $af_waiting
+正在等待的地址族，定义见 \fBdhcpcd.conf\fR(5)。
+.TP
+.B $profile
+从 \fBdhcpcd.conf\fR(5) 中选择的配置方案名称。
+.TP
+.B $new_delegated_dhcp6_prefix
+以空格分隔的委派前缀列表。
+.SH "文件"
+运行 \fBdhcpcd-run-hooks\fR 时，它会加载
+\fI/etc/dhcpcd.enter-hook\fR，接着按字典序加载
+\fI/usr/libexec/dhcpcd-hooks\fR 中找到的任何脚本，
+最后加载 \fI/etc/dhcpcd.exit-hook\fR。
+.SH "相关命令"
+\fBdhcpcd\fR(8)
+.SH "作者"
+Roy Marples <roy@marples.name>
+.SH "报告缺陷"
+请将缺陷报告至 https://roy.marples.name/projects/dhcpcd
+.SH "安全注意事项"
+\fBdhcpcd\fR 会根据编码验证每个选项的内容。
+对于 string、ascii、raw 或 binhex 编码，
+由用户根据预期用途进行验证。
+.PP
+在 shell 脚本中使用时，每个变量都必须正确加引号。
