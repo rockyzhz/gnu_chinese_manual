@@ -1,0 +1,927 @@
+.ll 140
+.TH "MONGOSH" "9" "" "" "用户命令"
+.SH "名称"
+mongosh \- MongoDB Shell 命令行工具
+.SH "选项"
+使用以下选项查看和控制 MongoDB Shell 的各个方面\&。
+.SH "通用选项"
+.PP
+\fBmongosh \-\-build\-info\f1
+.RS
+.PP
+返回一个 JSON 格式的文档，包含 \fBmongosh\f1\f1 的构建信息与驱动程
+序依赖\&。
+.PP
+\fB示例：查看构建信息\f1
+.PP
+在终端中运行以下命令，即可检查 \fBmongosh\f1\f1 二进制的构建信息和驱
+动程序依赖：
+.PP
+.EX
+  mongosh \-\-build\-info
+.EE
+.PP
+该命令返回以下 JSON 格式的文档：
+.PP
+.EX
+  {
+    version: \(aq1.10.1\(aq,
+    distributionKind: \(aqpackaged\(aq,
+    buildArch: \(aqx64\(aq,
+    buildPlatform: \(aqlinux\(aq,
+    buildTarget: \(aqunknown\(aq,
+    buildTime: \(aq2023\-06\-21T09:49:37.225Z\(aq,
+    gitVersion: \(aq05ad91b4dd40382a13f27abe1ae8c3f9f52a38f7\(aq,
+    nodeVersion: \(aqv16.20.1\(aq,
+    opensslVersion: \(aq3.1.1\(aq,
+    sharedOpenssl: true,
+    runtimeArch: \(aqx64\(aq,
+    runtimePlatform: \(aqdarwin\(aq,
+    deps: {
+       nodeDriverVersion: \(aq5.6.0\(aq
+     }
+  }
+.EE
+.RE
+.PP
+\fBmongosh \-\-eval\f1
+.RS
+.PP
+求值一个 JavaScript 表达式\&。可以使用单个 \fB\-\-eval\f1 参数，也可
+以同时使用多个 \fB\-\-eval\f1 参数\&。
+.PP
+\fBmongosh\f1 对 \fB\-\-eval\f1 参数求值后，会将结果打印到命令行\&。若使用
+多个 \fB\-\-eval\f1 语句，\fBmongosh\f1 只打印最后一条 \fB\-\-eval\f1\&。
+.PP
+可与 \fB\-\-eval\f1 一起使用 \fB\-\-json\f1 标志，以 Extended JSON
+（https://www.mongodb.com/docs/manual/reference/mongodb\-extended\-json/）
+格式返回 \fBmongosh\f1 结果\&。\fBmongosh\f1 同时支持 \fB\-\-json=canonical\f1
+和 \fB\-\-json=relaxed\f1 模式\&。若省略模式，\fBmongosh\f1 默认为
+\fBcanonical\f1 模式\&。\fB\-\-json\f1 标志与 \fB\-\-shell\f1 互斥\&。
+.PP
+\fB示例：格式化输出\f1
+.PP
+要获得适合自动解析的输出，请使用 \fBEJSON.stringify()\f1\&。
+.PP
+.EX
+  mongosh \-\-quiet  \-\-host rs0/centos1104 \-\-port 27500 \
+          \-\-eval "EJSON.stringify(rs.status().members.map( \
+            m => ({\(aqid\(aq:m._id, \(aqname\(aq:m.name, \(aqstateStr\(aq:m.stateStr})));" \
+  | jq
+.EE
+.PP
+使用 \fBjq\f1 解析后，输出类似如下：
+.PP
+.EX
+  [
+    {
+       "id": 0,
+       "name": "centos1104:27500",
+       "stateStr": "PRIMARY"
+    },
+    {
+       "id": 1,
+       "name": "centos1104:27502",
+       "stateStr": "SECONDARY"
+    },
+    {
+       "id": 2,
+       "name": "centos1104:27503",
+       "stateStr": "SECONDARY"
+    }
+  ]
+.EE
+.PP
+\fBEJSON\f1 内置了格式化选项，可能无需借助 \fBjq\f1 之类的解析器\&。例如，
+以下代码产生的输出与上面的格式相同\&。
+.PP
+.EX
+  mongosh \-\-quiet  \-\-host rs0/centos1104 \-\-port 27500 \
+          \-\-eval "EJSON.stringify( rs.status().members.map( \
+            ({ _id, name, stateStr }) => ({ _id, name, stateStr })), null, 2);"
+.EE
+.PP
+\fB示例：多个 \-\-eval 参数\f1
+.PP
+要获取 \fBmoviesDatabase\f1 中的集合列表，请使用多个 \fB\-\-eval\f1 语句：
+.PP
+.EX
+  mongosh \-\-quiet \
+          \-\-eval \(aquse moviesDatabase\(aq \
+          \-\-eval \(aqshow collections\(aq \
+          mongodb://localhost/
+.EE
+.PP
+\fB示例：\-\-json 选项\f1
+.PP
+使用多个 \fB\-\-eval\f1 语句以 Extended JSON 格式返回集合的统计信
+息：
+.PP
+.EX
+  mongosh \-\-quiet \-\-json=relaxed \
+          \-\-eval \(aquse <database\-name>\(aq \
+          \-\-eval \(aqdb.<collection>.stats()\(aq \
+          mongodb://localhost/
+.EE
+.RE
+.PP
+\fBmongosh \-\-file\f1, \fBmongosh \-f\f1
+.RS
+.PP
+从命令行运行脚本，而不进入 MongoDB Shell 控制台\&。
+.PP
+更多详情和示例，请参见 \fB从命令行执行脚本\f1\&。
+.RE
+.PP
+\fBmongosh \-\-help\f1, \fBmongosh \-h\f1
+.RS
+.PP
+返回 MongoDB Shell 的选项与用法信息\&。
+.RE
+.PP
+\fBmongosh \-\-nodb\f1
+.RS
+.PP
+阻止 shell 连接到任何数据库实例\&。
+.RE
+.PP
+\fBmongosh \-\-no\-quiet\f1
+.RS
+.PP
+禁用非交互式 shell 会话的默认 \fB\-\-quiet\f1\f1 选项模式\&。指定该选项
+时，\fBmongosh\f1 会在启动期间显示所有消息\&。
+.RE
+.PP
+\fBmongosh \-\-norc\f1
+.RS
+.PP
+阻止 shell 在启动时加载并求值 \fB~/.mongoshrc.js\f1\&。
+.PP
+\fB\-\-norc\f1 还会阻止 shell 加载你用 \fBsnippet install\f1 命令安装的
+任何片段\&。作为替代，可使用 \fBsnippet load\-all\f1 命令加载片段\&。
+更多信息请参见 \fB片段命令\f1\&。
+.RE
+.PP
+\fBmongosh \-\-quiet\f1
+.RS
+.PP
+跳过启动期间的所有消息（如欢迎消息和启动警告），直接进入提示
+符\&。
+.PP
+对于非交互式 shell 会话，MongoDB 默认启用 \fB\-\-quiet\f1\&。可以使
+用 \fB\-\-no\-quiet\f1\f1 禁用此行为\&。
+.RE
+.PP
+\fBmongosh \-\-skipStartupWarnings\f1
+.RS
+.PP
+阻止 \fBmongosh\f1 在创建会话时显示服务器启动警告\&。若要抑制所有启
+动消息，请使用 \fB\-\-quiet\f1\f1 选项\&。
+.RE
+.PP
+\fBmongosh \-\-shell\f1
+.RS
+.PP
+启用 shell 界面\&。如果你调用 \fBmongosh\f1\f1 命令并指定 JavaScript
+文件作为参数，或者在命令行使用 \fB\-\-eval\f1\f1 指定 JavaScript，则
+\fB\-\-shell\f1\f1 选项会在文件执行完毕后为用户提供 shell 提示符\&。
+\fB\-\-shell\f1 标志与 \fB\-\-json\f1 互斥\&。
+.RE
+.PP
+\fBmongosh \-\-verbose\f1
+.RS
+.PP
+提高连接过程以及运行命令时 shell 输出的详细程度\&。
+.RE
+.PP
+\fBmongosh \-\-version\f1
+.RS
+.PP
+返回 MongoDB Shell 的发行版本号\&。
+.RE
+.SH "稳定 API 选项"
+.PP
+\fBmongosh \-\-apiVersion\f1
+.RS
+.PP
+指定 \fBapiVersion\f1\&。当前 \fB"1"\f1 是唯一受支持的值\&。
+.RE
+.PP
+\fBmongosh \-\-apiStrict\f1
+.RS
+.PP
+指定当应用程序使用了 \fBStable API\f1 之外的命令或行为时，服务器
+将以 \fBAPIStrictError\f1 响应\&。
+.PP
+若指定 \fB\-\-apiStrict\f1\f1，还必须指定 \fB\-\-apiVersion\f1\f1\&。
+.RE
+.PP
+\fBmongosh \-\-apiDeprecationErrors\f1
+.RS
+.PP
+指定当应用程序使用了在所指定 \fBapiVersion\f1 中已弃用的命令或行
+为时，服务器将以 \fBAPIDeprecationError\f1 响应\&。
+.PP
+若指定 \fB\-\-apiDeprecationErrors\f1\f1，还必须指定 \fB\-\-apiVersion\f1\f1\&。
+.RE
+.SH "连接选项"
+.PP
+\fBmongosh \-\-host\f1
+.RS
+.PP
+指定运行 \fBmongod\f1\f1 或 \fBmongos\f1\f1 的主机名\&。若未指定，MongoDB
+Shell 会尝试连接到运行在 localhost 上的 MongoDB 进程\&。
+.PP
+\fB要连接到副本集，\f1
+.RS
+.PP
+指定 \fB副本集名称\f1\f1 和集合成员的种子列表\&。使用以下形式：
+.PP
+.EX
+  <replSetName>/<hostname1><:port>,<hostname2><:port>,<...>
+.EE
+.RE
+.PP
+\fB对于 TLS/SSL 连接（\-\-tls\fB\f1），\f1
+.RS
+.PP
+MongoDB Shell 会验证主机名（由 \fB\-\-host\f1\f1 选项或连接字符串指定）
+是否与 \fBmongod\f1\f1 或 \fBmongos\f1\f1 所出示证书中的 \fBSAN\f1（若不存在 \fBSAN\f1
+则为 \fBCN\f1）匹配\&。若存在 \fBSAN\f1，MongoDB Shell 不会与 \fBCN\f1 匹配\&。
+若主机名与 \fBSAN\f1（或 \fBCN\f1）不匹配，MongoDB Shell 将无法连接\&。
+.RE
+.PP
+\fB对于 DNS 种子列表连接（https://www.mongodb.com/docs/manual/reference/connection\-string/#dns\-seedlist\-connection\-format/），\f1
+.RS
+.PP
+将连接协议指定为 \fBmongodb+srv\f1，后跟 DNS SRV 主机名记录及任
+意选项\&。若连接字符串中包含 \fBauthSource\f1 和 \fBreplicaSet\f1 选项，
+它们会覆盖 TXT 记录中设置的任何对应 DNS 配置选项\&。使用
+\fBmongodb+srv:\f1 连接字符串会为客户端连接隐式启用 TLS（传输层
+安全）/ SSL（安全套接层）（通常用 \fBtls=true\f1 设置）\&。可以通
+过在查询字符串中设置 \fBtls=false\f1 来关闭 TLS（传输层安全）选
+项\&。
+.PP
+.EX
+  mongodb+srv://server.example.com/?connectionTimeoutMS=3000
+.EE
+.RE
+.RE
+.PP
+\fBmongosh \-\-port\f1
+.RS
+.PP
+指定 \fBmongod\f1\f1 或 \fBmongos\f1\f1 实例监听的端口\&。若未指定 \fB\-\-port\f1\f1，
+MongoDB Shell 会尝试连接到端口 \fB27017\f1\&。
+.RE
+.SS "TLS 选项"
+.PP
+\fBmongosh \-\-tls\f1
+.RS
+.PP
+允许连接到已启用 TLS（传输层安全）/ SSL（安全套接层）支持的
+\fBmongod\f1\f1 或 \fBmongos\f1\f1\&。
+.PP
+要详细了解 TLS/SSL 与 MongoDB，请参见：
+.RS
+.IP \(bu 2
+为 TLS/SSL 配置 mongod 和 mongos
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl/）
+.IP \(bu 2
+客户端的 TLS/SSL 配置
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl\-clients/）
+.RE
+.RE
+.PP
+\fBmongosh \-\-tlsCertificateKeyFile\f1
+.RS
+.PP
+指定包含 \fBmongosh\f1 所需的 TLS（传输层安全）/ SSL（安全套接层）
+证书和密钥的 \&.pem 文件\&。请使用相对路径或绝对路径指定 \&.pem
+文件名\&。
+.PP
+使用 \fB\-\-tls\f1\f1 选项连接到需要 \fB客户端证书\f1 的 \fBmongod\f1\f1 或 \fBmongos\f1\f1
+实例时，必须指定此选项\&。也就是说，MongoDB Shell 会向服务器
+出示此证书\&。
+.PP
+从版本 4.4 开始，如果出示的 X.509 证书在 \fBmongod/mongos\f1 主
+机系统时间起 \fB30\f1 天内过期，\fBmongod\f1\f1 / \fBmongos\f1\f1 会在连接时记录一
+条警告\&。
+.PP
+要详细了解 TLS/SSL 与 MongoDB，请参见：
+.RS
+.IP \(bu 2
+为 TLS/SSL 配置 mongod 和 mongos
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl/）
+.IP \(bu 2
+客户端的 TLS/SSL 配置
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl\-clients/）
+.RE
+.RE
+.PP
+\fBmongosh \-\-tlsCertificateKeyFilePassword\f1
+.RS
+.PP
+指定用于解密证书密钥文件（即 \fB\-\-tlsCertificateKeyFile\f1\f1）的
+密码\&。
+.PP
+仅当证书密钥文件已加密时，才使用
+\fB\-\-tlsCertificateKeyFilePassword\f1\f1 选项\&。在所有情况下，
+MongoDB Shell 都会从所有日志和报告输出中隐去密码\&。
+.PP
+如果 PEM 文件中的私钥已加密且未指定
+\fB\-\-tlsCertificateKeyFilePassword\f1\f1 选项，MongoDB Shell 会
+提示输入密码短语\&。
+.PP
+参见 \fBTLS/SSL 证书密码短语\f1\&。
+.PP
+要详细了解 TLS/SSL 与 MongoDB，请参见：
+.RS
+.IP \(bu 2
+为 TLS/SSL 配置 mongod 和 mongos
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl/）
+.IP \(bu 2
+客户端的 TLS/SSL 配置
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl\-clients/）
+.RE
+.RE
+.PP
+\fBmongosh \-\-tlsCAFile\f1
+.RS
+.PP
+指定包含证书颁发机构根证书链的 \&.pem 文件\&。该文件用于验证
+\fBmongod\f1\f1 / \fBmongos\f1\f1 实例出示的证书\&。
+.PP
+请使用相对路径或绝对路径指定 \&.pem 文件名\&。
+.PP
+要详细了解 TLS/SSL 与 MongoDB，请参见：
+.RS
+.IP \(bu 2
+为 TLS/SSL 配置 mongod 和 mongos
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl/）
+.IP \(bu 2
+客户端的 TLS/SSL 配置
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl\-clients/）
+.RE
+.RE
+.PP
+\fBmongosh \-\-tlsCRLFile\f1
+.RS
+.PP
+指定包含证书吊销列表的 \&.pem 文件\&。请使用相对路径或绝对路径
+指定 \&.pem 文件名\&。
+.PP
+要详细了解 TLS/SSL 与 MongoDB，请参见：
+.RS
+.IP \(bu 2
+为 TLS/SSL 配置 mongod 和 mongos
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl/）
+.IP \(bu 2
+客户端的 TLS/SSL 配置
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl\-clients/）
+.RE
+.RE
+.PP
+\fBmongosh \-\-tlsAllowInvalidHostnames\f1
+.RS
+.PP
+禁用对 \fBmongod\f1\f1 / \fBmongos\f1\f1 实例出示证书中主机名的验证\&。即使服
+务器证书中的主机名与服务器的主机不匹配，也允许 MongoDB
+Shell 连接到 MongoDB 实例\&。
+.PP
+要详细了解 TLS/SSL 与 MongoDB，请参见：
+.RS
+.IP \(bu 2
+为 TLS/SSL 配置 mongod 和 mongos
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl/）
+.IP \(bu 2
+客户端的 TLS/SSL 配置
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl\-clients/）
+.RE
+.RE
+.PP
+\fBmongosh \-\-tlsAllowInvalidCertificates\f1
+.RS
+.PP
+绕过对 \fBmongod\f1\f1 / \fBmongos\f1\f1 实例出示证书的验证检查，允许连接到
+出示无效证书的服务器\&。
+.PP
+从 MongoDB 4.0 开始，在使用 x.509 身份验证时若指定
+\fB\-\-tlsAllowInvalidCertificates\f1\f1，无效证书仅足以建立 TLS
+（传输层安全）/ SSL（安全套接层）连接，但\fI不足以\f1 完成身份验
+证\&。
+.PP
+尽管可用，但请尽可能避免使用
+\fB\-\-tlsAllowInvalidCertificates\f1\f1 选项\&。如果必须使用
+\fB\-\-tlsAllowInvalidCertificates\f1\f1，仅应在不可能被入侵的系统上
+使用该选项\&。
+.PP
+如果 MongoDB Shell（以及其他 \fB连接到启用了 TLS 的副本集\f1）使
+用 \fB\-\-tlsAllowInvalidCertificates\f1\f1 选项运行，则 shell（以
+及其他 \fB连接到启用了 TLS 的副本集\f1）不会尝试验证服务器证书\&。
+这会带来针对过期 \fBmongod\f1\f1 和 \fBmongos\f1\f1 证书的漏洞，也带来针对伪
+装成有效 \fBmongod\f1\f1 或 \fBmongos\f1\f1 实例的外部进程的漏洞\&。如果只需要
+禁用 TLS（传输层安全）/ SSL（安全套接层）证书中的主机名验证，
+请参见 \fB\-\-tlsAllowInvalidHostnames\f1\f1\&。
+.PP
+要详细了解 TLS/SSL 与 MongoDB，请参见：
+.RS
+.IP \(bu 2
+为 TLS/SSL 配置 mongod 和 mongos
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl/）
+.IP \(bu 2
+客户端的 TLS/SSL 配置
+（https://www.mongodb.com/docs/manual/tutorial/configure\-ssl\-clients/）
+.RE
+.RE
+.PP
+\fBmongosh \-\-tlsCertificateSelector\f1
+.RS
+.PP
+在 Windows 和 macOS 上可用，作为 \fB\-\-tlsCertificateKeyFile\f1\f1
+的替代方案\&。
+.PP
+导入私钥时，必须将其标记为可导出\&。Windows \fB证书导入向导\f1 默认
+不会勾选此选项\&。
+.PP
+\fB\-\-tlsCertificateKeyFile\f1\f1 和 \fB\-\-tlsCertificateSelector\f1\f1 选
+项互斥\&。只能指定其中一个\&。
+.PP
+指定证书属性，以便从操作系统的证书存储中选择匹配的证书\&。
+.PP
+\fB\-\-tlsCertificateSelector\f1\f1 接受格式为 \fB<property>=<value>\f1
+的参数，其中属性可以为以下之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+属性
+.IP \(bu 4
+值类型
+.IP \(bu 4
+描述
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBsubject\f1
+.IP \(bu 4
+ASCII 字符串
+.IP \(bu 4
+证书上的主体名称或通用名
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBthumbprint\f1
+.IP \(bu 4
+十六进制字符串
+.IP \(bu 4
+以十六进制表示的字节序列，用于通过 SHA\-1 摘要标识公钥\&。
+.IP
+\fBthumbprint\f1 有时也称为 \fBfingerprint\f1\&。
+.RE
+.RE
+.PP
+使用系统 SSL 证书存储时，会使用 OCSP（在线证书状态协议）验
+证证书的吊销状态\&。
+.PP
+从版本 4.4 开始，如果出示的 X.509 证书在 \fBmongod/mongos\f1 主
+机系统时间起 \fB30\f1 天内过期，\fBmongod\f1\f1 / \fBmongos\f1\f1 会在连接时记录一
+条警告\&。
+.RE
+.PP
+\fBmongosh \-\-tlsDisabledProtocols\f1
+.RS
+.PP
+禁用指定的 TLS 协议\&。该选项识别以下协议：
+.RS
+.IP \(bu 2
+\fBTLS1_0\f1
+.IP \(bu 2
+\fBTLS1_1\f1
+.IP \(bu 2
+\fBTLS1_2\f1
+.IP \(bu 2
+\fI（自版本 4.0.4、3.6.9、3.4.24 起）\f1 \fBTLS1_3\f1
+.IP \(bu 2
+在 macOS 上，不能只禁用 \fBTLS1_1\f1 而同时保留 \fBTLS1_0\f1 和
+\fBTLS1_2\f1 启用\&。还必须至少禁用另外两个中的一个；例如
+\fBTLS1_0,TLS1_1\f1\&。
+.IP \(bu 2
+要列出多个协议，请指定以逗号分隔的协议列表\&。例如
+\fBTLS1_0,TLS1_1\f1\&。
+.IP \(bu 2
+指定的禁用协议会覆盖任何默认禁用的协议\&。
+.RE
+.PP
+从版本 4.0 开始，如果系统上可用 TLS 1.1+，MongoDB 会禁用
+TLS 1.0\&。要启用被禁用的 TLS 1.0，请向
+\fB\-\-tlsDisabledProtocols\f1\f1 指定 \fBnone\f1\&。
+.RE
+.PP
+\fBmongosh \-\-tlsUseSystemCA\f1
+.RS
+.PP
+允许 \fBmongosh\f1 加载操作系统的证书颁发机构中已有的 TLS 证书，
+而无需向 shell 显式指定证书\&。无法关闭此行为\&。出于向后兼容性
+仍可设置 \fB\-\-tlsUseSystemCA\f1\f1，但不会产生任何效果\&。
+.PP
+此标志同时适用于 MongoDB 连接和 OIDC 身份提供商连接\&。
+.RE
+.SH "身份验证选项"
+.PP
+\fBmongosh \-\-authenticationDatabase\f1
+.RS
+.PP
+指定创建所指定 \fB\-\-username\f1\f1 的身份验证数据库\&。参见 \fB身份验证数
+据库\f1\&。
+.PP
+若未为 \fB\-\-authenticationDatabase\f1\f1 指定值，MongoDB Shell 会
+使用连接字符串中指定的数据库\&。
+.RE
+.PP
+\fBmongosh \-\-authenticationMechanism\f1
+.RS
+.PP
+指定 MongoDB Shell 用于向 \fBmongod\f1\f1 或 \fBmongos\f1\f1 进行身份验证的
+身份验证机制\&。若未指定 \fBauthenticationMechanism\f1 但提供了用
+户凭据，MongoDB Shell 和驱动程序会尝试使用 SCRAM\-SHA\-256\&。
+若失败，则回退到 SCRAM\-SHA\-1\&。
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+描述
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBSCRAM\-SHA\-1\f1
+.IP \(bu 4
+RFC 5802（https://tools.ietf.org/html/rfc5802）标准的加
+盐挑战响应身份验证机制，使用 SHA\-1 哈希函数\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBSCRAM\-SHA\-256\f1
+.IP \(bu 4
+RFC 7677（https://tools.ietf.org/html/rfc7677）标准的加
+盐挑战响应身份验证机制，使用 SHA\-256 哈希函数\&。
+.IP
+要求将 featureCompatibilityVersion 设置为 \fB4.0\f1\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBMONGODB\-X509\f1
+.IP \(bu 4
+MongoDB TLS（传输层安全）/ SSL（安全套接层）证书身份验证\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBGSSAPI\f1（Kerberos）
+.IP \(bu 4
+使用 Kerberos 的外部身份验证\&。此机制仅在 MongoDB
+Enterprise
+（http://www.mongodb.com/products/mongodb\-enterprise\-advanced）
+中可用\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBPLAIN\f1（LDAP SASL）
+.IP \(bu 4
+使用 LDAP 的外部身份验证\&。也可以使用 \fBPLAIN\f1 对数据库内用户进
+行身份验证\&。\fBPLAIN\f1 以纯文本传输密码\&。此机制在 MongoDB
+Enterprise
+（http://www.mongodb.com/products/mongodb\-enterprise\-advanced）
+和 MongoDB Atlas
+（https://www.mongodb.com/atlas/database）中可用\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+MONGODB\-OIDC (https://www.mongodb.com/docs/manual/core/security\-oidc/) (OpenID Connect)
+.IP \(bu 4
+使用 OpenID Connect 的外部身份验证\&。此机制在 MongoDB
+Enterprise
+（http://www.mongodb.com/products/mongodb\-enterprise\-advanced）
+和 MongoDB Atlas
+（https://www.mongodb.com/atlas/database）中可用\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBMONGODB\-AWS\f1（AWS IAM）
+.IP \(bu 4
+使用 Amazon Web Services 身份与访问管理（AWS IAM）凭据的
+外部身份验证\&。此机制在 MongoDB Enterprise
+（http://www.mongodb.com/products/mongodb\-enterprise\-advanced）
+和 MongoDB Atlas
+（https://www.mongodb.com/atlas/database）中可用\&。
+.RE
+.RE
+.RE
+.PP
+\fBmongosh \-\-gssapiServiceName\f1
+.RS
+.PP
+指定使用 GSSAPI/Kerberos
+（https://www.mongodb.com/docs/manual/core/kerberos/）
+的服务名称\&。仅当服务未使用默认名称 \fBmongodb\f1 时才需要\&。
+.PP
+此选项仅在 MongoDB Enterprise 中可用\&。
+.RE
+.PP
+\fBmongosh \-\-sspiHostnameCanonicalization\f1
+.RS
+.PP
+指定是否使用主机名规范化\&。
+.PP
+\fB\-\-sspiHostnameCanonicalization\f1\f1 的效果等同于在 \fB连接字符串\f1
+的 \fBauthMechanismProperties\f1\f1 部分设置
+\fBCANONICALIZE_HOST_NAME:true|false\f1 键值对\&。
+.PP
+若 \fB\-\-sspiHostnameCanonicalization\f1\f1 设置为：
+.RS
+.IP \(bu 2
+\fBforwardAndReverse\f1：执行正向 DNS 查询，然后执行反向查询\&。
+\fBmongosh\f1 1.3.0 中新增\&。
+.IP \(bu 2
+\fBforward\f1：效果等同于设置
+\fBauthMechanismProperties=CANONICALIZE_HOST_NAME:true\f1\&。
+.IP \(bu 2
+\fBnone\f1：效果等同于设置
+\fBauthMechanismProperties=CANONICALIZE_HOST_NAME:false\f1\&。
+.RE
+.RE
+.PP
+\fBmongosh \-\-oidcFlows\f1
+.RS
+.PP
+以逗号分隔的列表指定 OpenID Connect 流程\&。OpenID Connect
+流程指定 \fBmongosh\f1 在身份验证过程中如何与身份提供商交互\&。
+\fBmongosh\f1 支持以下 OpenID Connect 流程：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+OpenID Connect 流程
+.IP \(bu 4
+描述
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBauth\-code\f1
+.IP \(bu 4
+默认值\&。\fBmongosh\f1 会打开浏览器，并将你重定向到身份提供商的登
+录页面\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBdevice\-auth\f1
+.IP \(bu 4
+\fBmongosh\f1 会向你提供 URL 和代码以完成身份验证\&。这被认为是安全
+性较低的 OpenID Connect 流程，但在 \fBmongosh\f1 无法打开浏览器
+的环境中可以使用\&。
+.RE
+.RE
+.PP
+要将 \fBdevice\-auth\f1 设置为 \fBauth\-code\f1 的回退选项，请参见以下示
+例：
+.PP
+.EX
+  mongosh \(aqmongodb://localhost/\(aq \-\-authenticationMechanism MONGODB\-OIDC \-\-oidcFlows=auth\-code,device\-auth
+.EE
+.RE
+.PP
+\fBmongosh \-\-oidcDumpTokens\f1
+.RS
+.PP
+指定 \fBmongosh\f1 是否打印带有额外调试信息的令牌\&。此选项仅用于调
+试目的\&。
+.PP
+\fB\-\-oidcDumpTokens\f1 选项接受以下值：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+描述
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBredacted\f1
+.IP \(bu 4
+仅设置 \fB\-\-oidcDumpTokens\f1 时的默认值\&。打印令牌调试信息，并隐
+去敏感数据\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBinclude\-secrets\f1
+.IP \(bu 4
+打印令牌调试信息，其中包含可能用于向数据库服务器进行身份验证
+的凭据\&。
+.RE
+.RE
+.PP
+\fBinclude\-secrets\f1 值会暴露攻击者可用于身份验证的凭据\&。仅当未
+授权人员无法查看 \fBmongosh\f1 的输出且出于诊断目的确实需要这些凭
+据时，才使用此选项\&。
+.RE
+.PP
+\fBmongosh \-\-oidcIdTokenAsAccessToken\f1
+.RS
+.PP
+指定 \fBmongosh\f1 是否使用从身份提供商收到的 ID 令牌而不是访问令
+牌\&。对于无法配置为提供 JWT（JSON Web Token）访问令牌的身份
+提供商，请使用此选项\&。
+.RE
+.PP
+\fBmongosh \-\-oidcNoNonce\f1
+.RS
+.PP
+默认情况下，\fBmongosh\f1 会在 OIDC（OpenID Connect）授权码流程
+中发送 nonce 参数\&。
+.PP
+若设置 \fB\-\-oidcNoNonce\f1 选项，\fBmongosh\f1 不会发送 nonce 参数\&。
+如果身份提供商不支持将 nonce 值作为授权的一部分，请使用此选
+项\&。
+.RE
+.PP
+\fBmongosh \-\-oidcRedirectUri\f1
+.RS
+.PP
+指定身份验证后身份提供商将你重定向到的 URI\&。该 URI 必须与身
+份提供商的配置匹配\&。默认值为
+\fBhttp://localhost:27097/redirect\f1\&。
+.RE
+.PP
+\fBmongosh \-\-oidcTrustedEndpoint\f1
+.RS
+.PP
+表示当前连接的是受信任的端点，且该端点不是 Atlas 或
+\fBlocalhost\f1\&。这确保访问令牌会发送到服务器\&。仅当连接到信任的服
+务器时才使用此选项\&。
+.RE
+.PP
+\fBmongosh \-\-browser\f1
+.RS
+.PP
+指定启用 \fBMONGODB\-OIDC\f1 时 \fBmongosh\f1 将你重定向到的浏览器\&。
+.PP
+此选项通过系统 shell 运行\&。
+.PP
+设置 \fB\-\-no\-browser\f1 可完全禁止打开浏览器\&。
+.RE
+.PP
+\fBmongosh \-\-password\f1, \fBmongosh \-p\f1
+.RS
+.PP
+指定用于向启用了身份验证的 MongoDB 数据库进行身份验证的密码\&。
+请与 \fB\-\-username\f1\f1 和 \fB\-\-authenticationDatabase\f1\f1 选项一起使用\&。
+.PP
+若要强制 MongoDB Shell 提示输入密码，请将 \fB\-\-password\f1\f1 选项
+作为最后一个选项输入，并省略参数\&。
+.RE
+.PP
+\fBmongosh \-\-username\f1, \fBmongosh \-u\f1
+.RS
+.PP
+指定用于向启用了身份验证的 MongoDB 数据库进行身份验证的用户
+名\&。请与 \fB\-\-password\f1\f1 和 \fB\-\-authenticationDatabase\f1\f1 选项一起
+使用\&。
+.RE
+.SH "会话选项"
+.PP
+\fBmongosh \-\-retryWrites\f1
+.RS
+.PP
+启用 \fB可重试写入\f1\&。
+.PP
+默认情况下，可重试写入：
+.RS
+.IP \(bu 2
+在 \fBmongosh\f1\f1 中启用
+.IP \(bu 2
+在旧版 \fBmongo\f1 shell 中禁用
+.RE
+.PP
+要禁用可重试写入，请使用 \fB\-\-retryWrites=false\f1\f1\&。
+.PP
+有关会话的更多信息，请参见 \fB客户端会话与因果一致性保证\f1\&。
+.RE
+.SH "字段级加密选项"
+.PP
+\fBmongosh \-\-cryptSharedLibPath\f1
+.RS
+.PP
+自动加密共享库
+（https://www.mongodb.com/docs/manual/core/queryable\-encryption/install\-library/）
+的路径\&。该库的版本必须为 8.2.0 或更高\&。要对 \fBmongosh\f1 shell
+会话使用自动加密，必须指定此路径\&。
+.RE
+.PP
+\fBmongosh \-\-awsAccessKeyId\f1
+.RS
+.PP
+与具有 AWS Key Management Service（KMS）\fBList\f1 和 \fBRead\f1 权
+限的 IAM 用户关联的 AWS 访问密钥
+（https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access\-keys.html）
+\&。\fBmongosh\f1\f1 使用指定的 \fB\-\-awsAccessKeyId\f1\f1 访问 KMS\&。
+.PP
+\fB\-\-awsAccessKeyId\f1\f1 是启用 \fBmongosh\f1\f1 shell 会话的 \fB客户端字段级
+加密\f1 所必需的\&。\fB\-\-awsAccessKeyId\f1\f1 需要以下命令行选项中的\fI两项\f1：
+.RS
+.IP \(bu 2
+\fB\-\-awsSecretAccessKey\f1\f1
+.IP \(bu 2
+\fB\-\-keyVaultNamespace\f1\f1
+.RE
+.PP
+若省略 \fB\-\-awsAccessKeyId\f1\f1，请在 shell 会话中使用 \fBMongo()\f1\f1 构
+造函数启用客户端字段级加密\&。
+.PP
+为降低访问密钥泄露到日志中的风险，可考虑为
+\fB\-\-awsAccessKeyId\f1\f1 指定环境变量\&。
+.RE
+.PP
+\fBmongosh \-\-awsSecretAccessKey\f1
+.RS
+.PP
+与所指定 \fB\-\-awsAccessKeyId\f1\f1 关联的 AWS 秘密密钥
+（https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access\-keys.html）
+\&。
+.PP
+\fB\-\-awsSecretAccessKey\f1\f1 是启用 \fBmongosh\f1\f1 会话的 \fB客户端字段级加
+密\f1 所必需的\&。\fB\-\-awsSecretAccessKey\f1\f1 需要以下命令行选项中的\fI两
+项\f1：
+.RS
+.IP \(bu 2
+\fB\-\-awsAccessKeyId\f1\f1
+.IP \(bu 2
+\fB\-\-keyVaultNamespace\f1\f1
+.RE
+.PP
+若省略 \fB\-\-awsSecretAccessKey\f1\f1 及其配套选项，请在 shell 会话
+中使用 \fBMongo()\f1\f1 启用客户端字段级加密\&。
+.PP
+为降低访问密钥泄露到日志中的风险，可考虑为
+\fB\-\-awsSecretAccessKey\f1\f1 指定环境变量\&。
+.RE
+.PP
+\fBmongosh \-\-awsSessionToken\f1
+.RS
+.PP
+与所指定 \fB\-\-awsAccessKeyId\f1\f1 关联的 AWS 会话令牌
+（https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access\-keys.html）
+\&。
+.PP
+\fB\-\-awsSessionToken\f1\f1 是启用 \fBmongosh\f1\f1 shell 会话的 \fB客户端字段
+级加密\f1 所必需的\&。\fB\-\-awsSessionToken\f1\f1 需要以下命令行选项中的
+\fI全部\f1：
+.RS
+.IP \(bu 2
+\fB\-\-awsAccessKeyId\f1\f1
+.IP \(bu 2
+\fB\-\-awsSecretAccessKey\f1\f1
+.IP \(bu 2
+\fB\-\-keyVaultNamespace\f1\f1
+.RE
+.PP
+若省略 \fB\-\-awsSessionToken\f1\f1 及其配套选项，请在 shell 会话中
+使用 \fBMongo()\f1\f1 启用客户端字段级加密\&。
+.PP
+为降低访问密钥泄露到日志中的风险，可考虑为
+\fB\-\-awsSessionToken\f1\f1 指定环境变量\&。
+.RE
+.PP
+\fBmongosh \-\-keyVaultNamespace\f1
+.RS
+.PP
+用作 \fB客户端字段级加密\f1 密钥保管库的集合的完整命名空间
+（\fB<database>.<collection>\f1）\&。要启用 \fBmongosh\f1\f1 shell 会话的
+客户端字段级加密，必须指定 \fB\-\-keyVaultNamespace\f1\f1\&。若所指定命
+名空间不存在，\fBmongosh\f1\f1 会创建它\&。
+.PP
+\fB\-\-keyVaultNamespace\f1\f1 需要以下命令行选项中的\fI两项\f1：
+.RS
+.IP \(bu 2
+\fB\-\-awsAccessKeyId\f1\f1
+.IP \(bu 2
+\fB\-\-awsSecretAccessKey\f1\f1
+.RE
+.PP
+若省略 \fB\-\-keyVaultNamespace\f1\f1 及其配套选项，请在 shell 会话
+中使用 \fBMongo()\f1\f1 构造函数启用客户端字段级加密\&。
+.RE
