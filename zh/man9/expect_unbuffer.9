@@ -1,0 +1,81 @@
+.ll 140
+.TH "UNBUFFER" "9" "1 June 1994" "" "用户命令"
+.SH "名称"
+unbuffer \- 取消输出缓冲
+.SH "概述"
+.B unbuffer
+.I program
+[
+.I args
+]
+.SH "简介"
+.B unbuffer
+禁用当程序输出从非交互式程序重定向时出现的输出缓冲\&。
+例如，假设您通过 od 再通过 more 来查看 fifo 的输出\&。
+.nf
+
+	od \-c /tmp/fifo | more
+
+.fi
+在产生一整页输出之前，您不会看到任何内容\&。
+
+您可以按如下方式禁用这种自动缓冲：
+
+.nf
+
+	unbuffer od \-c /tmp/fifo | more
+
+.fi
+通常，unbuffer 不从标准输入读取\&。
+这简化了某些情况下 unbuffer 的使用\&。
+要在管道中使用 unbuffer，请使用 \-p 标志\&。
+示例：
+.nf
+
+        process1 | unbuffer \-p process2 | process3
+.fi
+.SH "注意事项"
+
+unbuffer \-p 在向 unbuffer 提供输入的进程退出时可能表现异常\&。
+考虑：
+.nf
+        process1 | unbuffer \-p process2 | process3
+
+.fi
+如果 process1 退出，process2 可能尚未完成\&。
+unbuffer 不可能知道要等待 process2 多久，
+而且 process2 可能永远不会结束，例如当它是一个过滤器时\&。
+为求简便，unbuffer 在遇到来自其输入或 process2 的 EOF 时
+就会直接退出\&。
+
+要想有一个在所有情况下都工作的 unbuffer 版本，
+就必须有一个预言机\&。
+如果您想要针对特定应用的解决方案，
+变通方法或手工编写的 Expect 可能更合适\&。
+例如，下面的示例展示了如何在 cat 先结束的情况下
+允许 grep 完成处理\&。
+在现实中，用 cat 给 grep 提供输入永远不需要 unbuffer\&。
+它只是某个可能完成也可能不完成的虚构进程的占位符\&。
+同样，管道末尾的 cat 也是另一个进程的占位符\&。
+
+.nf
+
+$ cat /tmp/abcdef.log | grep abc | cat
+abcdef
+xxxabc defxxx
+$ cat /tmp/abcdef.log | unbuffer grep abc | cat
+$ (cat /tmp/abcdef.log ; sleep 1) | unbuffer grep abc | cat
+abcdef
+xxxabc defxxx
+$
+.fi
+.SH "缺陷"
+
+手册页比程序本身还长\&。
+.SH "相关命令"
+.I
+"Exploring Expect: A Tcl-Based Toolkit for Automating Interactive Programs"
+\fR作者 Don Libes，
+O'Reilly and Associates，1995 年 1 月\&。
+.SH "作者"
+Don Libes, National Institute of Standards and Technology
