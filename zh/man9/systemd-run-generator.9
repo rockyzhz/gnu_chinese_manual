@@ -1,0 +1,89 @@
+'\" t
+.ll 140
+.TH "SYSTEMD\-RUN\-GENERATOR" "9" "" "systemd 259.9" "系统管理命令"
+
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+systemd-run-generator \- 用于将内核命令行上指定的命令作为系统服务调用的生成器
+.SH "概述"
+.PP
+/usr/lib/systemd/system-generators/systemd\-run\-generator
+.SH "描述"
+.PP
+systemd\-run\-generator
+是一个生成器，它读取内核命令行，并识别三个选项：
+.PP
+如果指定了
+\fBsystemd\&.run=\fR
+选项后跟一个命令行，则会为其生成一个名为
+kernel\-command\-line\&.service
+的单元并启动进入该单元\&。该服务设置了
+\fIType=oneshot\fR
+，并且默认配置了
+\fISuccessAction=exit\fR
+和
+\fIFailureAction=exit\fR
+，从而确保命令一完成系统就关闭\&。如果适用，命令行的退出状态会传递给调用它的容器管理器（后者可能继续向上传递给调用 shell——例如
+\fBsystemd-nspawn\fR(1)
+就是这样做的）\&。如果多次使用此选项，单元文件中将包含多个
+\fIExecStart=\fR
+行，以按顺序执行所有命令\&。命令作为常规服务启动，即
+\fIDefaultDependencies=\fR
+处于开启状态\&。
+.PP
+使用
+\fBsystemd\&.run_success_action=\fR
+和
+\fBsystemd\&.run_failure_action=\fR
+来调整对进程完成时的反应\&。特别是将其设为
+"none"
+会让系统在命令完成后继续运行\&。有关受支持参数的更多详情，请参见
+\fBsystemd.unit\fR(5)\&。
+.PP
+systemd\-run\-generator
+实现了
+\fBsystemd.generator\fR(7)\&。
+.SH "示例"
+.PP
+使用类似下面的命令，在通过
+\fBsystemd-nspawn\fR(1)
+运行的容器中向用户数据库添加用户：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# systemd\-nspawn \-D mycontainer \-b systemd\&.run=\*(Aq"adduser test"\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+（注意上面命令行中需要双重引号\&。第一层引号（\*(Aq\*(Aq）由用于调用
+\fBsystemd\-nspawn\fR
+的命令 shell 处理并移除\&。第二层引号（""）被传递到容器的内核命令行，并由
+\fBsystemd\-run\-generator\fR
+处理并移除\&。两者结合可确保所指定命令行
+\fBadduser test\fR
+的两个词一起出现在生成的单元文件中，既不会被命令 shell 拆分，也不会被生成器拆分\&。）
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemctl\fR(1), \fBkernel-command-line\fR(7), \fBsystemd-nspawn\fR(1), \fBsystemd.unit\fR(5), \fBsystemd.service\fR(5)
