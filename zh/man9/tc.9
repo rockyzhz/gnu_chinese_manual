@@ -1,0 +1,796 @@
+.ll 140
+.TH TC "9" "16 December 2001" "iproute2" "系统管理命令"
+.SH "名称"
+tc \- 显示/操作流量控制设置
+.SH "概述"
+.B tc
+.RI "[ " OPTIONS " ]"
+.B qdisc [ add | change | replace | link | delete ] dev
+\fIDEV\fR
+.B
+[ parent
+\fIqdisc-id\fR
+.B | root ]
+.B [ handle
+\fIqdisc-id\fR ]
+.B [ ingress_block
+\fIBLOCK_INDEX\fR ]
+.B [ egress_block
+\fIBLOCK_INDEX\fR ] qdisc
+[ qdisc specific parameters ]
+.P
+
+.B tc
+.RI "[ " OPTIONS " ]"
+.B class [ add | change | replace | delete | show ] dev
+\fIDEV\fR
+.B parent
+\fIqdisc-id\fR
+.B [ classid
+\fIclass-id\fR ] qdisc
+[ qdisc specific parameters ]
+.P
+
+.B tc
+.RI "[ " OPTIONS " ]"
+.B filter [ add | change | replace | delete | get ] dev
+\fIDEV\fR
+.B [ parent
+\fIqdisc-id\fR
+.B | root ] [ handle \fIfilter-id\fR ]
+.B protocol
+\fIprotocol\fR
+.B prio
+\fIpriority\fR filtertype
+[ filtertype specific parameters ]
+.B flowid
+\fIflow-id\fR
+
+.B tc
+.RI "[ " OPTIONS " ]"
+.B filter [ add | change | replace | delete | get ] block
+\fIBLOCK_INDEX\fR
+.B [ handle \fIfilter-id\fR ]
+.B protocol
+\fIprotocol\fR
+.B prio
+\fIpriority\fR filtertype
+[ filtertype specific parameters ]
+.B flowid
+\fIflow-id\fR
+
+.B tc
+.RI "[ " OPTIONS " ]"
+.B chain [ add | delete | get ] dev
+\fIDEV\fR
+.B [ parent
+\fIqdisc-id\fR
+.B | root ]\fR filtertype
+[ filtertype specific parameters ]
+
+.B tc
+.RI "[ " OPTIONS " ]"
+.B chain [ add | delete | get ] block
+\fIBLOCK_INDEX\fR filtertype
+[ filtertype specific parameters ]
+
+
+.B tc
+.RI "[ " OPTIONS " ]"
+.RI "[ " FORMAT " ]"
+.B qdisc { show | list } [ dev
+\fIDEV\fR
+.B ] [ root | ingress | handle
+\fIQHANDLE\fR
+.B | parent
+\fICLASSID\fR
+.B ] [ invisible ]
+.P
+.B tc
+.RI "[ " OPTIONS " ]"
+.RI "[ " FORMAT " ]"
+.B class show dev
+\fIDEV\fR
+.P
+.B tc
+.RI "[ " OPTIONS " ]"
+.B filter show dev
+\fIDEV\fR
+.P
+.B tc
+.RI "[ " OPTIONS " ]"
+.B filter show block
+\fIBLOCK_INDEX\fR
+.P
+.B tc
+.RI "[ " OPTIONS " ]"
+.B chain show dev
+\fIDEV\fR
+.P
+.B tc
+.RI "[ " OPTIONS " ]"
+.B chain show block
+\fIBLOCK_INDEX\fR
+
+.P
+.B tc
+.RI "[ " OPTIONS " ]"
+.B monitor [ file
+\fIFILENAME\fR
+.B ]
+
+.P
+.ti 8
+.IR OPTIONS " := {"
+\fB[ -force ] -b\fR[\fIatch\fR] \fB[ filename ] \fR|
+\fB[ \fB-n\fR[\fIetns\fR] name \fB] \fR|
+\fB[ \fB-N\fR[\fIumeric\fR] \fB] \fR|
+\fB[ \fB-nm \fR| \fB-nam\fR[\fIes\fR] \fB] \fR|
+\fB[ \fR{ \fB-cf \fR| \fB-c\fR[\fIonf\fR] \fR} \fB[ filename ] \fB] \fR
+\fB[ -t\fR[imestamp\fR] \fB\] \fR| \fB[ -t\fR[short\fR] \fR| \fB[
+-o\fR[neline\fR] \fB] \fR| \fB[ -echo ]\fR }
+
+.ti 8
+.IR FORMAT " := {"
+\fB\-s\fR[\fItatistics\fR] |
+\fB\-d\fR[\fIetails\fR] |
+\fB\-r\fR[\fIaw\fR] |
+\fB\-i\fR[\fIec\fR] |
+\fB\-g\fR[\fIraph\fR] |
+\fB\-j\fR[\fIson\fR] |
+\fB\-p\fR[\fIretty\fR] |
+\fB\-col\fR[\fIor\fR] }
+
+.SH "描述"
+.B Tc
+用于配置 Linux 内核中的流量控制。流量控制由以下几部分组成：
+.TP
+整形（SHAPING）
+当流量被整形时，其传输速率受到控制。整形不仅是降低可用带宽——
+它还用于平滑流量突发，从而改善网络行为。整形发生在出方向。
+.TP
+调度（SCHEDULING）
+通过调度数据包的传输，可以在为批量传输保证带宽的同时，
+改善需要交互性的流量的体验。重新排序也称为确定优先级，
+且只发生在出方向。
+.TP
+监管（POLICING）
+整形处理的是流量的发送，而监管针对的是到达的流量。
+因此监管发生在入方向。
+.TP
+丢弃（DROPPING）
+超过设定带宽的流量也可以被直接丢弃，入方向和出方向皆可。
+.P
+流量的处理由三类对象控制：qdisc（排队规则）、
+class（类）和 filter（过滤器）。
+.SH "排队规则（QDISCS）"
+.B qdisc
+是 'queueing discipline'（排队规则）的缩写，是理解流量控制的基础。
+每当内核需要向某个接口发送数据包时，它会被
+.B 入队
+到为该接口配置的 qdisc。紧接着，内核会尽量从 qdisc 中取出数据包，
+交给网络适配器驱动。
+.PP
+简单的 QDISC 是 'pfifo'，它不做任何处理，是纯粹的先进先出队列。
+不过当网络接口一时处理不过来时，它会暂存流量。
+.SH "类"
+有些 qdisc 可以包含类，类中又可以包含更多的 qdisc——
+流量因此可以被入队到内层 qdisc 中的任意一个，这些内层 qdisc 都属于
+.B 类。
+当内核试图从这样的
+.B 有类 qdisc
+中出队一个数据包时，它可能来自任意一个类。例如，某个 qdisc 可以
+通过优先尝试从某些类出队、再尝试其他类，来为某些流量确定优先级。
+.SH "过滤器"
+.B filter
+由有类 qdisc 使用，用来决定数据包将被入队到哪个类。
+当流量到达一个有子类的类时，就需要对它进行分类。
+可以采用多种方法，其中之一就是过滤器。
+挂在类上的所有过滤器都会被依次调用，直到其中一个给出裁决。
+如果没有任何裁决，则可能使用其他准则。这因 qdisc 而异。
+.PP
+需要注意的是，过滤器位于
+.B qdisc 内部
+——它们并不能主宰一切。
+.PP
+可用的过滤器有：
+.TP
+basic
+根据 ematch 表达式过滤数据包。参见
+.BR tc-ematch (8)
+了解详情。
+.TP
+bpf
+使用 (e)BPF 过滤数据包，参见
+.BR tc-bpf (8)
+了解详情。
+.TP
+cgroup
+根据进程的 control group 过滤数据包。参见
+.BR tc-cgroup (8)
+了解详情。
+.TP
+flow, flower
+基于流的分类器，根据数据包所属的流（由可选择的键标识）进行过滤。参见
+.BR tc-flow "(8) 和"
+.BR tc-flower (8)
+了解详情。
+.TP
+fw
+基于 fwmark 进行过滤。直接把 fwmark 值映射到流量类。参见
+.BR tc-fw (8)。
+.TP
+route
+根据路由表过滤数据包。参见
+.BR tc-route (8)
+了解详情。
+.TP
+u32
+对任意数据包数据进行通用过滤，并辅以语法来抽象常见操作。参见
+.BR tc-u32 (8)
+了解详情。
+.TP
+matchall
+匹配所有数据包的流量控制过滤器。参见
+.BR tc-matchall (8)
+了解详情。
+.SH "QEVENTS"
+当 qdisc 中发生某些有意义的事件时，qdisc 可以调用用户配置的动作。
+每个 qevent 可以处于未使用状态，也可以挂载一个 block。
+然后使用 "tc block BLOCK_IDX" 语法把过滤器挂到该 block 上。
+当与该挂载点关联的 qevent 发生时，block 就会被执行。
+例如，数据包可能被丢弃或延迟等，取决于具体的 qdisc 和 qevent。
+.PP
+例如：
+.PP
+.RS
+tc qdisc add dev eth0 root handle 1: red limit 500K avpkt 1K \\
+   qevent early_drop block 10
+.RE
+.RS
+tc filter add block 10 matchall action mirred egress mirror dev eth1
+.RE
+.SH "无类排队规则"
+无类排队规则有：
+.TP
+choke
+CHOKe（CHOose and Keep for responsive flows，CHOose and Kill for unresponsive
+flows）是一种无类排队规则，旨在识别并惩罚独占队列的流。
+CHOKe 是 RED 的变体，其配置与 RED 类似。
+.TP
+codel
+CoDel（发音为 "coddle"）是一种自适应的 "no-knobs" 主动队列管理
+（AQM）方案，为解决 RED 及其变体的缺点而开发。
+.TP
+[p|b]fifo
+最简单可用的排队规则，纯先进先出行为。以数据包数或字节数限制。
+.TP
+fq
+公平队列调度器实现了 TCP 节拍控制（pacing），
+每个排队规则可扩展至数百万个并发流。
+.TP
+fq_codel
+公平排队受控延迟（Fair Queuing Controlled Delay）是一种把公平排队与
+CoDel AQM 方案结合起来的排队规则。FQ_Codel 使用随机模型把到达的数据包
+分类到不同的流，为使用该队列的所有流公平分配带宽。
+每个这样的流由 CoDel 排队规则管理。流内不会重排序，
+因为 CoDel 内部使用 FIFO 队列。
+.TP
+fq_pie
+FQ-PIE（Flow Queuing with Proportional Integral controller Enhanced）是
+一种把流排队与 PIE AQM 方案结合起来的排队规则。FQ-PIE 使用 Jenkins 哈希
+函数把到达的数据包分类到不同的流，为使用该排队规则的所有流公平分配带宽。
+每个这样的流由 PIE 算法管理。
+.TP
+gred
+广义随机早期检测（Generalized Random Early Detection）组合多个 RED 队列，
+以实现多种丢弃优先级。这是实现保证转发（Assured Forwarding，RFC 2597）所必需的。
+.TP
+hhf
+重击者过滤器（Heavy-Hitter Filter）用于区分小流与相反的大流（heavy-hitter）。
+其目标是捕获大流并把它们移到优先级较低的独立队列中，
+从而避免批量流量影响关键流量的延迟。
+.TP
+ingress
+这是一种特殊的排队规则，作用于接口上的入站流量，使其可以被过滤和监管。
+.TP
+mqprio
+多队列优先级排队规则（Multiqueue Priority Qdisc）是一种简单的排队规则，
+允许使用优先级和可配置的优先级到流量类映射，
+把流量流映射到硬件队列范围。
+此处的流量类是一组连续的排队规则类，与一组硬件暴露的队列一一对应。
+.TP
+multiq
+多队列（Multiqueue）是为具有多个发送队列的设备优化的排队规则。
+它的加入是为了支持希望避免队头阻塞的硬件。
+它会在各个频带之间轮转，并在出队前确认与该频带关联的硬件队列未停止。
+.TP
+netem
+网络模拟器（Network Emulator）是对 Linux 流量控制设施的增强，
+允许为从选定网络接口发出的数据包添加延迟、丢包、重复等更多特性。
+.TP
+pfifo_fast
+启用了 'Advanced Router' 的内核所用的标准排队规则。
+它由三个频带的队列组成，遵循服务类型（Type of Service）标志，
+以及可能分配给数据包的优先级。
+.TP
+pie
+比例积分控制器增强（Proportional Integral controller-Enhanced，PIE）
+是一种控制理论上的主动队列管理方案。它基于比例积分控制器，
+但目标是控制延迟。
+.TP
+red
+随机早期检测（Random Early Detection）通过在接近配置的带宽分配时随机丢弃
+数据包，来模拟物理拥塞。非常适合超大带宽的应用。
+.TP
+sfb
+随机公平蓝（Stochastic Fair Blue）是一种无类排队规则，
+根据丢包和链路利用率的历史来管理拥塞，同时尽量防止无响应的流
+（即对拥塞标记或丢包不作反应的流）影响有响应的流的性能。
+与需要配置标记概率的 RED 不同，BLUE 会自动尝试确定理想的标记概率。
+.TP
+sfq
+随机公平排队（Stochastic Fairness Queueing）会重排队列中的流量，
+使每个 '会话' 轮流发送一个数据包。
+.TP
+tbf
+令牌桶过滤器（Token Bucket Filter）适合把流量放慢到精确配置的速率。
+对高带宽的可扩展性很好。
+.SH "配置无类排队规则"
+在没有有类排队规则的情况下，无类排队规则只能挂在设备的根上。完整语法：
+.P
+.B tc qdisc add dev
+\fIDEV\fR
+.B root
+QDISC QDISC-PARAMETERS
+.PP
+要删除，请执行
+.P
+.B tc qdisc del dev
+\fIDEV\fR
+.B root
+.PP
+在未配置排队规则时，
+.B pfifo_fast
+排队规则是自动的默认选择。
+.SH "有类排队规则"
+有类排队规则有：
+.TP
+ATM
+把流映射到基础异步传输模式（ATM）设备的虚电路上。
+.TP
+DRR
+赤字轮询调度器（Deficit Round Robin Scheduler）是随机公平排队的更灵活替代。
+与 SFQ 不同，它没有内置队列——你需要先添加类，再设置过滤器据此对数据包分类。
+例如，需要为特定流量使用不同设置的 RED 排队规则时，这可能很有用。
+它没有默认类——如果数据包无法分类，就会被丢弃。
+.TP
+ETS
+ETS 排队规则是一种排队规则，把 PRIO 和 DRR 排队规则的功能合并在一个调度器中。
+ETS 便于配置一组严格频带和带宽共享频带，
+以实现 802.1Qaz 中描述的传输选择。
+.TP
+HFSC
+分层公平服务曲线（Hierarchical Fair Service Curve）为叶类保证精确的带宽和
+延迟分配，并公平地分配多余的带宽。与 HTB 不同，它利用丢包来实现低延迟，
+交互式会话可从中受益。
+.TP
+HTB
+分层令牌桶（Hierarchy Token Bucket）实现了丰富的类链路共享层次结构，
+侧重与现有做法保持一致。HTB 便于为类保证带宽，
+同时也允许规定类间共享的上限。它包含基于 TBF 的整形元素，并能为类确定优先级。
+.TP
+PRIO
+PRIO 排队规则是一个不做整形的容器，容纳可配置数量的类，并按顺序出队。
+这样便于对流量确定优先级，低优先级类只有在高优先级类没有数据包可发送时才能发送。
+为便于配置，默认遵循服务类型（Type Of Service）位。
+.TP
+QFQ
+快速公平排队（Quick Fair Queueing）是一种 O(1) 调度器，提供接近最优的保证，
+也是第一个在组数和数据包长度方面都能以恒定代价达到该目标的调度器。
+QFQ 算法没有循环，使用非常简单的指令和数据结构，非常适合硬件实现。
+.SH "工作原理"
+类构成一棵树，每个类只有一个父类。
+一个类可以有多个子类。有些排队规则允许在运行时添加类（HTB），
+而其他排队规则（PRIO）创建时就具有固定数量的子类。
+.PP
+允许动态添加类的排队规则可以有零个或多个子类，流量可以被入队到其中。
+.PP
+此外，每个类都包含一个
+.B 叶排队规则
+，默认具有
+.B pfifo
+行为，不过也可以改用其他排队规则。这个排队规则还可以包含类，
+但每个类只能有一个叶排队规则。
+.PP
+当数据包进入一个有类排队规则时，它可以被
+.B 分类
+到其中的某一个类。有三种可用的准则，不过并非所有排队规则都会同时使用这三种：
+.TP
+tc 过滤器
+如果类上挂有 tc 过滤器，会最先查询它们以获取相关指示。
+过滤器可以匹配数据包首部的所有字段，以及 iptables 应用的防火墙标记。
+.TP
+服务类型（Type of Service）
+有些排队规则内置了根据 TOS 字段对数据包分类的规则。
+.TP
+skb->priority
+用户空间程序可以使用 SO_PRIORITY 选项，
+在 'skb->priority' 字段中编码一个 \fIclass-id\fR。
+.P
+树中的每个节点都可以有自己的过滤器，
+但较高层的过滤器也可以直接指向较低层的类。
+.PP
+如果分类失败，数据包会被入队到挂在该类上的叶排队规则。
+具体细节请查阅各排队规则的专用手册页。
+.SH "命名"
+所有排队规则、类和过滤器都有 ID，可以显式指定，也可以自动分配。
+.PP
+ID 由
+.BR major " 号和 " minor
+号组成，中间用冒号分隔——
+.BR major ":" minor "。"
+.BR major " 和 " minor
+都是十六进制数，且限制为 16 位。有两个特殊值：root 用
+.BR major " 和 " minor
+全为 1 表示，unspecified 用全 0 表示。
+.TP
+排队规则（QDISCS）
+一个可能有子节点的排队规则会分配到一个
+.B major
+号，称为 'handle'，剩下的
+.B minor
+号命名空间可供类使用。handle 写作 '10:'。
+习惯上会为预期会有子节点的排队规则显式分配 handle。
+.TP
+类（CLASSES）
+位于某个排队规则下的类共享该排队规则的
+.B major
+号，但每个类有自己的
+.B minor
+号，称为 'classid'。它与父类无关，只与和它共享的父排队规则有关。
+命名习惯与排队规则相同。
+.TP
+过滤器（FILTERS）
+过滤器有一个三部分 ID，只有在使用哈希过滤器层次结构时才需要。
+.SH "参数"
+以下参数在 TC 中广泛使用。对于其他参数，
+请查阅各自排队规则的手册页。
+.TP
+速率（RATES）
+带宽或速率。这些参数接受浮点数，后面可以跟单位（同时支持 SI 和 IEC 单位），
+也可以是浮点数后跟 '%' 字符，表示该速率占设备速度的百分比（例如 5%、99.5%）。
+警告：以百分比指定速率意味着取当前速度的一个比例；如果速度改变，该值不会重新计算。
+.RS
+.TP
+bit 或裸数字
+比特每秒
+.TP
+kbit
+千比特每秒
+.TP
+mbit
+兆比特每秒
+.TP
+gbit
+吉比特每秒
+.TP
+tbit
+太比特每秒
+.TP
+bps
+字节每秒
+.TP
+kbps
+千字节每秒
+.TP
+mbps
+兆字节每秒
+.TP
+gbps
+吉字节每秒
+.TP
+tbps
+太字节每秒
+.PP
+要以 IEC 单位指定，请把 SI 前缀（k-、m-、g-、t-）分别
+替换为 IEC 前缀（ki-、mi-、gi-、ti-）。
+.PP
+TC 内部把速率存储为以 bps 为单位的 32 位无符号整数，
+因此最大可指定 4294967295 bps。
+.RE
+.TP
+时间（TIMES）
+时间长度。可以指定为浮点数，后跟可选单位：
+.RS
+.TP
+s、sec 或 secs
+整秒
+.TP
+ms、msec 或 msecs
+毫秒
+.TP
+us、usec、usecs 或裸数字
+微秒。
+.PP
+TC 定义了自己的时间单位（等于微秒），并以 32 位无符号整数存储时间值，
+因此最大可指定 4294967295 usecs。
+.RE
+.TP
+大小（SIZES）
+数据量。可以指定为浮点数，后跟可选单位：
+.RS
+.TP
+b 或裸数字
+字节。
+.TP
+kbit
+千比特
+.TP
+kb 或 k
+千字节
+.TP
+mbit
+兆比特
+.TP
+mb 或 m
+兆字节
+.TP
+gbit
+吉比特
+.TP
+gb 或 g
+吉字节
+.PP
+TC 内部把大小存储为以字节为单位的 32 位无符号整数，
+因此最大可指定 4294967295 字节。
+.RE
+.TP
+数值（VALUES）
+其他不带单位的值。这些参数默认按十进制解释，
+不过可以在前面加 '0' 或 '0x' 前缀，让 TC 分别按八进制或十六进制解释。
+.SH "TC 命令"
+以下命令可用于排队规则、类和过滤器：
+.TP
+add
+向某个节点添加排队规则、类或过滤器。对于所有实体，
+都必须传递
+.B parent
+，可以传递其 ID，也可以直接挂到设备的根上。
+创建排队规则或过滤器时，可以用
+.B handle
+参数为其命名。类用
+.B \fBclassid\fR
+参数命名。
+.TP
+delete
+指定其 handle 即可删除排队规则，handle 也可以是 'root'。
+所有子类及其叶排队规则都会被自动删除，挂在其上的任何过滤器也一样。
+.TP
+change
+有些实体可以 '就地' 修改。语法与 'add' 相同，
+区别在于不能更改 handle，也不能更改 parent。换句话说，
+.B change
+不能移动节点。
+.TP
+replace
+对已有的节点 ID 执行近乎原子的删除/添加操作。如果该节点尚不存在，
+则会创建它。
+.TP
+get
+在给定接口 \fIDEV\fR、\fIqdisc-id\fR、
+\fIpriority\fR、\fIprotocol\fR 和 \fIfilter-id\fR 的情况下显示单个过滤器。
+.TP
+show
+显示挂在给定接口上的所有过滤器。必须传递有效的 parent ID。
+.TP
+link
+仅适用于排队规则，执行替换时要求该节点已经存在。
+.SH "监视"
+.B tc
+ 工具可以监视内核生成的事件，例如添加/删除排队规则、过滤器或动作，
+或者修改已有对象。
+.PP
+.B monitor
+ 可用的命令如下：
+.TP
+\fBfile\fR
+如果给出 file 选项，\fBtc\fR 不会监听内核事件，而是打开给定文件并导出其内容。
+该文件必须是二进制格式，且包含 netlink 消息。
+.SH "选项"
+.TP
+.BR "\-b", " \-b filename", " \-batch", " \-batch filename"
+从提供的文件或标准输入读取命令并执行。
+首次失败就会导致 tc 终止。
+.TP
+.BR "\-force"
+批处理模式下遇到错误时不终止 tc。
+如果执行命令期间有任何错误，应用程序的返回码将非零。
+.TP
+.BR "\-o" , " \-oneline"
+每条记录输出为一行，用
+.B '\e'
+字符替换换行符。当你想要用
+.BR wc (1)
+统计记录数，或用
+.BR grep (1)
+过滤输出时，这很方便。
+.TP
+.BR "\-n" , " \-net" , " \-netns " <NETNS>
+把
+.B tc
+切换到指定的网络命名空间
+.IR NETNS 。
+实际上，它只是简化了以下命令的执行：
+.PP
+.B ip netns exec
+.IR NETNS
+.B tc
+.RI "[ " OPTIONS " ] " OBJECT " { " COMMAND " | "
+.BR help " }"
+.PP
+简化为
+.PP
+.B tc
+.RI "\-n[etns] " NETNS " [ " OPTIONS " ] " OBJECT " { " COMMAND " | "
+.BR help " }"
+.TP
+.BR "\-N" , " \-Numeric"
+直接打印协议号、作用域、dsfield 等数字，而不是将其转换为人类可读的名称。
+.TP
+.BR "\-cf" , " \-conf " <FILENAME>
+指定配置文件路径。此选项与其他选项（例如
+.BR \-nm ") 一起使用。"
+.TP
+.BR "\-t", " \-timestamp"
+当
+.B tc monitor
+运行时，在事件消息前打印时间戳，格式为：
+   Timestamp: <Day> <Month> <DD> <hh:mm:ss> <YYYY> <usecs> usec
+.TP
+.BR "\-ts", " \-tshort"
+当
+.B tc monitor
+运行时，在事件消息前打印短时间戳，格式为：
+   [<YYYY>-<MM>-<DD>T<hh:mm:ss>.<ms>]
+.TP
+.BR "\-echo"
+请求内核把已应用的配置发回来。
+.SH "格式"
+show 命令还有额外的格式化选项：
+.TP
+.BR "\-s" , " \-stats", " \-statistics"
+输出更多关于数据包使用情况的统计信息。
+.TP
+.BR "\-d", " \-details"
+输出更详细的速率和单元大小信息。
+.TP
+.BR "\-r", " \-raw"
+以原始十六进制值输出 handle。
+.TP
+.BR "\-p", " \-pretty"
+对 u32 过滤器，将偏移量和掩码值解码为基于 TCP/IP 的等价过滤器命令。
+在 JSON 输出中，添加空白以提高可读性。
+.TP
+.BR "\-iec"
+以 IEC 单位打印速率（即 1K = 1024）。
+.TP
+.BR "\-g", " \-graph"
+以 ASCII 图形显示类。如果指定了
+.BR "\-s"
+选项，则在每个类下打印通用统计信息。
+类只能通过
+.BR "dev"
+选项过滤。
+.TP
+.BR \-c [ color ][ = { always | auto | never }
+配置彩色输出。如果省略参数或参数为
+.BR always
+，则无论 stdout 状态如何都启用彩色输出。如果参数为
+.BR auto
+，则先检查 stdout 是否为终端，再决定是否启用彩色输出。如果参数为
+.BR never
+，则禁用彩色输出。指定多次时，最后一个生效。
+如果同时给出了
+.B \-json
+，则忽略此标志。
+.TP
+.BR "\-j", " \-json"
+以 JSON 格式显示结果。
+.TP
+.BR "\-nm" , " \-name"
+从
+.B /etc/iproute2/tc_cls
+文件或
+.B \-cf
+选项指定的文件中解析类名。该文件只是
+.B classid
+到类名的映射：
+.RS 10
+# 这里是注释
+.RE
+.RS 10
+1:40   voip # 这里是另一条注释
+.RE
+.RS 10
+1:50   web
+.RE
+.RS 10
+1:60   ftp
+.RE
+.RS 10
+1:2    home
+.RE
+.RS
+如果指定了
+.B \-nm
+但没有指定
+.B \-cf
+选项，而
+.B /etc/iproute2/tc_cls
+文件不存在，
+.B tc
+也不会失败，这使得可以为创建
+.B tc
+别名而传入
+.B \-nm
+选项。
+.RE
+.TP
+.BR "\-br" , " \-brief"
+只打印识别过滤器和动作所需的基本数据（handle、cookie 等）以及统计信息。
+目前只有
+.BR "tc filter show "
+和
+.BR " tc actions ls "
+命令支持此选项。
+.SH "示例"
+.PP
+tc -g class show dev eth0
+.RS 4
+在 eth0 接口上以 ASCII 图形显示类。
+.RE
+.PP
+tc -g -s class show dev eth0
+.RS 4
+以 ASCII 图形显示类，并在每个类下显示统计信息。
+.RE
+.SH "历史"
+.B tc
+由 Alexey N. Kuznetsov 编写，在 Linux 2.2 中加入。
+.SH "相关命令"
+.BR tc-basic (8),
+.BR tc-bfifo (8),
+.BR tc-bpf (8),
+.BR tc-cake (8),
+.BR tc-cgroup (8),
+.BR tc-choke (8),
+.BR tc-codel (8),
+.BR tc-drr (8),
+.BR tc-ematch (8),
+.BR tc-ets (8),
+.BR tc-flow (8),
+.BR tc-flower (8),
+.BR tc-fq (8),
+.BR tc-fq_codel (8),
+.BR tc-fq_pie (8),
+.BR tc-fw (8),
+.BR tc-gact (8),
+.BR tc-hfsc (7),
+.BR tc-hfsc (8),
+.BR tc-htb (8),
+.BR tc-mqprio (8),
+.BR tc-pfifo (8),
+.BR tc-pfifo_fast (8),
+.BR tc-pie (8),
+.BR tc-red (8),
+.BR tc-route (8),
+.BR tc-sfb (8),
+.BR tc-sfq (8),
+.BR tc-stab (8),
+.BR tc-tbf (8),
+.BR tc-u32 (8)
+.br
+.RB "用户文档见 " http://lartc.org/ "，但请把错误报告和补丁发送到：" <netdev@vger.kernel.org>
+.SH "作者"
+手册页由 bert hubert (ahu@ds9a.nl) 维护。
