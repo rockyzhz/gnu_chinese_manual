@@ -1,0 +1,175 @@
+.\"
+.\" Copyright (C) 2010, 2019 Sergey A. Osokin
+.\" Copyright (C) Nginx, Inc.
+.\" All rights reserved.
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS' AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.\"
+.ll 140
+.TH "NGINX" "9" "November 5, 2020" "" "系统管理命令"
+.SH "名称"
+nginx \- HTTP 与反向代理服务器、邮件代理服务器
+.SH "概述"
+.B nginx
+[\fB\-?hqTtVv\fR]
+[\fB\-c\fR \fIfile\fR]
+[\fB\-e\fR \fIfile\fR]
+[\fB\-g\fR \fIdirectives\fR]
+[\fB\-p\fR \fIprefix\fR]
+[\fB\-s\fR \fIsignal\fR]
+.SH "描述"
+.B nginx
+（读作“engine x”）是一款 HTTP 与反向代理服务器、邮件代理服务器，
+以及通用的 TCP/UDP 代理服务器\&。它以高性能、稳定性、丰富的功能集、
+简洁的配置和低资源占用而闻名\&。
+.PP
+选项如下：
+.TP
+\fB\-?\&、\-h\fR
+打印帮助\&。
+.TP
+\fB\-c\fR \fIfile\fR
+使用另一个配置文件 \fIfile\fR\&。
+.TP
+\fB\-e\fR \fIfile\fR
+使用另一个错误日志文件 \fIfile\fR\&。特殊值
+\fBstderr\fR 表示应使用标准错误输出\&。
+.TP
+\fB\-g\fR \fIdirectives\fR
+设置全局配置指令\&。详见“示例”节\&。
+.TP
+\fB\-p\fR \fIprefix\fR
+设置前缀路径\&。默认值为
+\fI/usr/share/nginx\fR\&。
+.TP
+\fB\-q\fR
+测试配置时抑制非错误消息\&。
+.TP
+\fB\-s\fR \fIsignal\fR
+向主进程发送信号\&。参数 \fIsignal\fR 可为：
+\fBstop\fR、\fBquit\fR、\fBreopen\fR、\fBreload\fR\&。
+下表给出相应的系统信号：
+.TP
+\fBstop\fR
+SIGTERM
+.TP
+\fBquit\fR
+SIGQUIT
+.TP
+\fBreopen\fR
+SIGUSR1
+.TP
+\fBreload\fR
+SIGHUP
+.TP
+\fB\-T\fR
+与 \fB\-t\fR 相同，但还会把配置文件转储到标准输出\&。
+.TP
+\fB\-t\fR
+不运行，只测试配置文件\&。\fBnginx\fR 会检查配置文件语法，
+然后尝试打开配置文件中引用的文件\&。
+.TP
+\fB\-V\fR
+打印 \fBnginx\fR 版本、编译器版本和 \fIconfigure\fR 脚本参数\&。
+.TP
+\fB\-v\fR
+打印 \fBnginx\fR 版本\&。
+.SH "信号"
+\fBnginx\fR 的主进程可处理以下信号：
+.TP
+\fBSIGINT\fR、\fBSIGTERM\fR
+快速关闭\&。
+.TP
+\fBSIGHUP\fR
+重新加载配置，用新配置启动新的工作进程，并优雅地关闭旧工作进程\&。
+.TP
+\fBSIGQUIT\fR
+优雅地关闭\&。
+.TP
+\fBSIGUSR1\fR
+重新打开日志文件\&。
+.TP
+\fBSIGUSR2\fR
+即时升级 \fBnginx\fR 可执行文件\&。
+.TP
+\fBSIGWINCH\fR
+优雅地关闭工作进程\&。
+.PP
+通常无需显式控制工作进程，但它们也支持一些信号：
+.TP
+\fBSIGTERM\fR
+快速关闭\&。
+.TP
+\fBSIGQUIT\fR
+优雅地关闭\&。
+.TP
+\fBSIGUSR1\fR
+重新打开日志文件\&。
+.SH "调试日志"
+要启用调试日志，请重新配置 \fBnginx\fR 以带调试支持构建：
+.EX
+./configure \-\-with\-debug ...
+.EE
+然后设置 \fBerror_log\fR 的 \fBdebug\fR 级别：
+.EX
+error_log /path/to/log debug;
+.EE
+也可以为特定 IP 地址启用调试：
+.EX
+events {
+	debug_connection 127.0.0.1;
+}
+.EE
+.SH "环境变量"
+环境变量 \fBNGINX\fR 供 \fBnginx\fR 内部使用，用户不应直接设置它\&。
+.SH "文件"
+.TP
+\fI/run/nginx.pid\fR
+包含 \fBnginx\fR 的进程 ID\&。此文件内容不敏感，因此可设为所有用户可读\&。
+.TP
+\fI/etc/nginx/nginx.conf\fR
+主配置文件\&。
+.TP
+\fIstderr\fR
+错误日志文件\&。
+.SH "退出状态"
+成功时退出状态为 0，命令失败时为 1\&。
+.SH "示例"
+用全局指令设置 PID 和工作进程数量，测试配置文件
+\fI~/mynginx.conf\fR：
+.EX
+nginx \-t \-c ~/mynginx.conf \e
+	\-g "pid /var/run/mynginx.pid; worker_processes 2;"
+.EE
+.SH "相关命令"
+文档见 \fIhttp://nginx.org/en/docs/\fR\&。
+.PP
+如有问题或需要技术支持，请参考
+\fIhttp://nginx.org/en/support.html\fR\&。
+.SH "历史"
+\fBnginx\fR 的开发始于 2002 年，首个公开发行版发布于 2004 年 10 月 4 日\&。
+.SH "作者"
+Igor Sysoev \fI<igor@sysoev.ru>\fR\&。
+.PP
+本手册页最初由 Sergey A. Osokin \fI<osa@FreeBSD.org.ru>\fR
+在整理世界各地众多 \fBnginx\fR 文档的基础上编写\&。
