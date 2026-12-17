@@ -1,0 +1,472 @@
+.ll 140
+.ie \n(.g .ds Aq \(aq
+.el .ds Aq '
+.TH "MTR-PACKET" "9" "0.95" "mtr-packet" "系统管理命令"
+.HP 7
+.ad l
+.SH "名称"
+mtr-packet \- 发送和接收网络探测包
+.SH "描述"
+.B mtr-packet
+是一个发送网络探测包的工具，
+用于衡量网络的连通性与性能。
+单个
+.B mtr-packet
+进程实例可以同时发送许多网络探测包，
+而一个已有网络探测包在途的
+.B mtr-packet
+实例还可以继续生成新的探测包。
+它的设计用途是由其他程序通过
+附加在标准输入输出流上的
+Unix 管道来调用。
+.LP
+.B mtr-packet
+从
+.I stdin
+读取命令请求，
+每条请求以换行符分隔，
+并向
+.I stdout
+返回命令应答，
+每条应答同样以换行符分隔。
+请求与应答的语法结构相同。
+采用以下格式：
+.LP
+.RS
+.I TOKEN
+.I COMMAND
+[\c
+.I ARGUMENT-NAME
+.I ARGUMENT-VALUE
+\&...]
+.RE
+.LP
+.I TOKEN
+是一个唯一的整数值。
+应答中会使用相同的值作为 \fITOKEN\fR。
+由于命令完成的顺序可能与请求的顺序不同，
+这是把应答与请求对应起来所必需的。
+.B mtr-packet
+的调用方应始终使用
+.I TOKEN
+值来判断是哪一个命令请求已经完成。
+.LP
+.I COMMAND
+是标识命令请求类型的字符串。
+常用的命令是 \fBsend-probe\fR，
+它会发送一个网络探测包。
+.LP
+.I ARGUMENT-NAME
+字符串与
+.I ARGUMENT-VALUE
+字符串总是成对出现。
+只提供 \fIARGUMENT-NAME\fR
+却缺少对应的 \fIARGUMENT-VALUE\fR，
+属于语法错误。
+合法的
+.I ARGUMENT-NAME
+字符串取决于所用的 \fICOMMAND\fR。
+.SH "请求"
+.TP
+.B send-probe
+向特定 IP 地址发送一个网络探测包。
+必须提供
+.B ip-4
+或
+.B ip-6
+参数之一。
+合法的
+.B send-probe
+命令会以
+.BR reply 、
+.BR no-reply
+或
+.BR ttl-expired
+作为应答。
+.IP
+可使用以下参数：
+.IP
+.B ip-4
+.I IP-ADDRESS
+.HP 14
+.IP
+要探测的 Internet 协议第 4 版地址。
+.HP 7
+.IP
+.B ip-6
+.I IP-ADDRESS
+.HP 14
+.IP
+要探测的 Internet 协议第 6 版地址。
+.HP 7
+.IP
+.B protocol
+.I PROTOCOL
+.HP 14
+.IP
+网络探测所使用的协议。
+可以使用 \fBicmp\fR、\fBsctp\fR、\fBtcp\fR
+和 \fBudp\fR。
+默认协议是 \fBicmp\fR。
+.HP 7
+.IP
+.B port
+.I PORT-NUMBER
+.HP 14
+.IP
+用于 \fBsctp\fR、\fBtcp\fR 或 \fBudp\fR
+探测的目的端口。
+.HP 7
+.IP
+.B local-ip-4
+.I IP-ADDRESS
+.HP 14
+.IP
+发送探测包时使用的本地 Internet 协议第 4 版地址。
+.HP 7
+.IP
+.B local-ip-6
+.I IP-ADDRESS
+.HP 14
+.IP
+发送探测包时使用的本地 Internet 协议第 6 版地址。
+.HP 7
+.IP
+.B local-port
+.I PORT-NUMBER
+.HP 14
+.IP
+对于 \fBudp\fR 探测，
+发送探测包时使用的本地端口号。
+.HP 7
+.IP
+.B timeout
+.I TIMEOUT-SECONDS
+.HP 14
+.IP
+等待探测包应答的秒数。
+超过该时间后，
+就把该探测包视为丢失并丢弃，
+同时生成一个 \fBno-reply\fR 命令应答。
+.HP 7
+.IP
+.B ttl
+.I TIME-TO-LIVE
+.HP 14
+.IP
+构造探测包时使用的 Internet 协议包头
+中的生存时间（time-to-live）值。
+该值决定探测包在中间网络主机生成应答之前
+能够经过的网络跳数。
+.HP 7
+.IP
+.B size
+.I PACKET-SIZE
+.HP 14
+.IP
+发送探测包所用数据包的大小（以字节计），
+包括 Internet 协议头和传输协议头。
+.HP 7
+.IP
+.B bit-pattern
+.I PATTERN-VALUE
+.HP 14
+.IP
+数据包载荷会填满指定值的字节。
+合法的模式值范围是 0 到 255。
+.HP 7
+.IP
+.IP
+.B tos
+.I TYPE-OF-SERVICE
+.HP 14
+.IP
+对 IPv4 而言，IP 头中的
+\(lqtype of service\(rq 字段被设为此值；
+对 IPv6 而言，则设置 \(lqtraffic class\(rq 字段。
+.HP 7
+.IP
+.B mark
+.I ROUTING-MARK
+.HP 14
+.IP
+供基于标记的路由（mark-based routing）
+使用的数据包标记值。
+（仅在 Linux 上可用。）
+.HP 7
+.TP
+.B check-support
+检查此版本的
+.B mtr-packet
+以及当前特定运行环境中是否支持某项功能。
+.B check-support
+会以
+.BR feature-supported
+应答。
+必须提供
+.B feature
+参数。
+.HP 7
+.IP
+.B feature
+.I FEATURE-NAME
+.HP 14
+.IP
+所请求检查的功能名称。
+.HP 7
+.IP
+可检查的功能包括
+.BR send-probe 、
+.BR ip-4 、
+.BR ip-6 、
+.BR icmp 、
+.BR sctp 、
+.BR tcp 、
+.BR udp
+和
+.BR mark 。
+检查
+.B version
+功能可以获取
+.BR mtr-packet
+的版本。
+.SH "应答"
+.TP
+.B reply
+目的主机收到了
+.B send-probe
+探测包并作出了应答。
+.B reply
+的参数有：
+.HP 7
+.IP
+.B ip-4
+.I IP-ADDRESS
+.HP 14
+.IP
+对探测包作出应答的主机的
+Internet 协议第 4 版地址。
+.HP 7
+.IP
+.B ip-6
+.I IP-ADDRESS
+.HP 14
+.IP
+对探测包作出应答的主机的
+Internet 协议第 6 版地址。
+.HP 7
+.IP
+.B round-trip-time
+.I TIME
+.HP 14
+.IP
+探测包发送至收到应答之间经过的时间，以微秒整数计。
+.HP 7
+.TP
+.B no-reply
+在超时到期之前，
+没有收到对该探测请求的任何应答。
+.TP
+.B ttl-expired
+所发送探测包的生存时间值
+在探测包到达其预期目的地之前就已到期。
+.B ttl-expired
+的参数有：
+.HP 7
+.IP
+.B ip-4
+.I IP-ADDRESS
+.HP 14
+.IP
+生存时间值在此到期的主机的
+Internet 协议第 4 版地址。
+.HP 7
+.IP
+.B ip-6
+.I IP-ADDRESS
+.HP 14
+.IP
+生存时间值在此到期的主机的
+Internet 协议第 6 版地址。
+.HP 7
+.IP
+.B round-trip-time
+.I TIME
+.HP 14
+.IP
+探测包发送至收到应答之间经过的时间，以微秒整数计。
+.HP 7
+.IP
+.B mpls
+.I MPLS-LABEL-LIST
+.HP 14
+.IP
+随探测包应答返回的多协议标签交换
+（Multiprotocol Label Switching）值列表。
+如果存在 \fBmpls\fR 参数，
+则会用以逗号分隔的值列表
+表示一个或多个 MPLS 标签。
+这些值每四个为一组。
+列表中前四个值对应第一个 MPLS 标签，
+接下来的四个值对应第二个 MPLS 标签，
+依此类推。
+各值按以下顺序给出：
+.IR label 、
+.IR traffic-class 、
+.IR bottom-of-stack 、
+.IR ttl 。
+.HP 7
+.TP
+.B no-route
+找不到通往
+.B send-probe
+请求中所用主机的路由。
+.TP
+.B network-down
+由于网络不可用，
+无法发送探测包。
+.TP
+.B probes-exhausted
+在途的未完成探测包已经太多，
+无法再发送探测包。
+.TP
+.B permission-denied
+操作系统拒绝使用指定选项
+发送该探测包的权限。
+.TP
+.B invalid-argument
+命令请求中包含无效的参数。
+.TP
+.B feature-support
+提供给
+.B check-support
+的应答，
+用于说明某项功能是否可用。
+所提供的参数是：
+.HP 7
+.IP
+.B support
+.I PRESENT
+.HP 14
+.IP
+多数情况下，
+.I PRESENT
+的值会是
+.BR ok
+（表示支持该功能），
+或
+.BR no
+（表示不支持该功能）。
+.IP
+如果请求的
+.I FEATURE-NAME
+是 \fBversion\fR，
+则会把
+.B mtr-packet
+的版本作为
+.I PRESENT
+值提供。
+.HP 7
+.IP
+.SH "示例"
+控制程序可以把
+.B mtr-packet
+作为子进程启动，
+并在
+.I stdin
+上发出以下命令：
+.LP
+.RS
+42 send-probe ip-4 127.0.0.1
+.RE
+.LP
+这会把一个网络探测包发送到回环接口。
+探测完成后，
+.B mtr-packet
+会像下面这样在
+.I stdout
+上给出应答：
+.LP
+.RS
+42 reply ip-4 127.0.0.1 round-trip-time 126
+.RE
+.LP
+这表示回环地址已对该探测包作出应答，
+且探测包的往返时间为 126 微秒。
+.LP
+为了跟踪到远程主机的路由，
+需要使用多条
+.B send-probe
+命令，
+每条命令的
+.B ttl
+值各不相同。
+.LP
+.RS
+11 send-probe ip-4 8.8.8.8 ttl 1
+.RS 0
+12 send-probe ip-4 8.8.8.8 ttl 2
+.RS 0
+13 send-probe ip-4 8.8.8.8 ttl 3
+.RS 0
+\&...
+.RE 0
+.LP
+每个中间主机都会以一条
+.B ttl-expired
+消息应答，
+目的主机则会以
+.BR reply
+应答：
+.LP
+.RS
+11 ttl-expired ip-4 192.168.254.254 round-trip-time 1634
+.RS 0
+12 ttl-expired ip-4 184.19.243.240 round-trip-time 7609
+.RS 0
+13 ttl-expired ip-4 172.76.20.169 round-trip-time 8643
+.RS 0
+14 ttl-expired ip-4 74.40.1.101 round-trip-time 9755
+.RS 0
+15 ttl-expired ip-4 74.40.5.126 round-trip-time 10695
+.RS 0
+17 ttl-expired ip-4 108.170.245.97 round-trip-time 14077
+.RS 0
+16 ttl-expired ip-4 74.40.26.131 round-trip-time 15253
+.RS 0
+18 ttl-expired ip-4 209.85.245.101 round-trip-time 17080
+.RS 0
+19 reply ip-4 8.8.8.8 round-trip-time 17039
+.RE 0
+.LP
+请注意，此示例中的应答是乱序打印的。
+（对探测包 17 的应答
+先于对探测包 16 的应答到达。）
+正因如此，
+发送带有唯一 TOKEN 值的命令
+并用这些 TOKEN 值把应答
+与其原始命令对应起来，
+才显得十分重要。
+.SH "语言绑定"
+.PP
+有一个 Python 3.x 软件包可用，
+它使用 mtr-packet 发送异步网络探测包。
+请参见
+.UR https://\:pypi.\:org/\:project/\:mtrpacket/
+.UE
+.SH "联系方式"
+.PP
+最新版本请参见 mtr 主页
+.UR http://\:www.\:bitwizard.\:nl/\:mtr/
+.UE
+.PP
+如需补丁、缺陷报告或功能请求，
+请在 GitHub 上提交 issue：
+.UR https://\:github\:.com/\:traviscross/\:mtr
+.UE 。
+.SH "相关命令"
+.BR mtr (8),
+.BR icmp (7),
+.BR tcp (7),
+.BR udp (7),
+TCP/IP Illustrated（Stevens，ISBN 0201633469）。
