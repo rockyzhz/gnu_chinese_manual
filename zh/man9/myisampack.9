@@ -1,0 +1,997 @@
+'\" t
+.\"     Title: myisampack
+.\"    Author: [FIXME: author] [see http://docbook.sf.net/el/author]
+.\" Generator: DocBook XSL Stylesheets v1.79.1 <http://docbook.sf.net/>
+.\"      Date: 09/15/2026
+.\"    Manual: MySQL Database System
+.\"    Source: MySQL 8.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "MYISAMPACK" "9" "09/15/2026" "MySQL 8\&.4" "MySQL 数据库系统"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+myisampack \- 生成压缩的只读 MyISAM 表
+.SH "概述"
+.HP \w'\fBmyisampack\ [\fR\fB\fIoptions\fR\fR\fB]\ \fR\fB\fIfile_name\fR\fR\fB\ \&.\&.\&.\fR\ 'u
+\fBmyisampack [\fR\fB\fIoptions\fR\fR\fB] \fR\fB\fIfile_name\fR\fR\fB \&.\&.\&.\fR
+.SH "描述"
+.PP
+\fBmyisampack\fR
+实用程序压缩
+MyISAM
+表\&。
+\fBmyisampack\fR
+的工作原理是分别压缩表中的每一列\&。通常，
+\fBmyisampack\fR
+可将数据文件压缩 40% 到 70%\&。
+.PP
+以后使用该表时，服务器会把解压各列所需的信息读入内存\&。
+这会使访问单行时的性能好得多，因为只需精确解压一行\&。
+.PP
+在可能的情况下，MySQL 使用
+mmap()
+对压缩表进行内存映射\&。如果
+mmap()
+无法工作，MySQL 会退回使用普通的文件读写操作\&。
+.PP
+请注意以下事项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+如果启动
+\fBmysqld\fR
+服务器时禁用了外部锁定，而打包过程中该表可能被服务器更新，
+那么最好不要调用
+\fBmyisampack\fR\&。
+最安全的做法是在服务器停止时压缩表\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+打包后，表变为只读\&。这通常是预期的行为（例如访问 CD 上的打包表时）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBmyisampack\fR
+不支持分区表\&。
+.RE
+.PP
+按如下方式调用
+\fBmyisampack\fR ：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisampack [\fIoptions\fR] \fIfile_name\fR \&.\&.\&.
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+每个文件名参数都应是索引（\&.MYI）文件的名字\&。
+如果你不在数据库目录中，则应当指定该文件的路径名\&。
+可以省略
+\&.MYI
+扩展名\&。
+.PP
+用
+\fBmyisampack\fR
+压缩表之后，请使用
+\fBmyisamchk \-rq\fR
+重建其索引\&。
+参见 myisamchk(1)\&。
+.PP
+\fBmyisampack\fR
+支持以下选项\&。它还会读取选项文件，
+并支持处理这些文件所用的选项，详见
+第\ 6\&.2\&.2\&.3 节 \(lq影响选项文件处理的命令行选项\(rq\&。
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR,
+\fB\-?\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--help
+T}
+.TE
+.sp 1
+显示帮助消息并退出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-backup\fR,
+\fB\-b\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--backup
+T}
+.TE
+.sp 1
+使用名称
+\fItbl_name\fR\&.OLD
+为每个表的数据文件创建备份\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-character\-sets\-dir=\fR\fB\fIdir_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--character-sets-dir=dir_name
+T}
+T{
+类型
+T}:T{
+Directory name
+T}
+.TE
+.sp 1
+字符集的安装目录\&。参见
+第\ 12\&.15 节 \(lq字符集配置\(rq\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-debug[=\fR\fB\fIdebug_options\fR\fR\fB]\fR,
+\fB\-# [\fR\fB\fIdebug_options\fR\fR\fB]\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--debug[=debug_options]
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+d:t:o
+T}
+.TE
+.sp 1
+写入调试日志\&。典型的
+\fIdebug_options\fR
+字符串为
+d:t:o,\fIfile_name\fR\&。默认值为
+d:t:o\&。
+.sp
+仅当 MySQL 使用
+\fBWITH_DEBUG\fR
+构建时才提供此选项\&。Oracle 提供的 MySQL 发布版二进制文件
+\fI不\fR
+是使用此选项构建的\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-force\fR,
+\fB\-f\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--force
+T}
+.TE
+.sp 1
+即使打包后的表比原始表更大，或者先前调用
+\fBmyisampack\fR
+产生的中间文件仍然存在，也仍会生成打包表\&。（
+\fBmyisampack\fR
+在压缩表时会在数据库目录中创建名为
+\fItbl_name\fR\&.TMD
+的中间文件\&。如果终止
+\fBmyisampack\fR，
+该
+\&.TMD
+文件可能不会被删除\&。）通常，如果发现
+\fItbl_name\fR\&.TMD
+存在，
+\fBmyisampack\fR
+会报错退出\&。使用
+\fB\-\-force\fR，
+\fBmyisampack\fR
+无论如何都会打包该表\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-join=\fR\fB\fIbig_tbl_name\fR\fR,
+\fB\-j \fR\fB\fIbig_tbl_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--join=big_tbl_name
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+将命令行上指定的所有表合并为一个打包表
+\fIbig_tbl_name\fR\&。所有要合并的表
+\fI必须\fR
+具有相同的结构（相同的列名和类型、相同的索引，等等）\&。
+.sp
+\fIbig_tbl_name\fR
+在连接操作之前不得存在\&。命令行上要合并到
+\fIbig_tbl_name\fR
+的所有源表都必须存在\&。连接操作会读取这些源表，但不会修改它们\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-silent\fR,
+\fB\-s\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--silent
+T}
+.TE
+.sp 1
+静默模式\&。仅在发生错误时输出信息\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-test\fR,
+\fB\-t\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--test
+T}
+.TE
+.sp 1
+并不实际打包表，只测试打包过程\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-tmpdir=\fR\fB\fIdir_name\fR\fR,
+\fB\-T \fR\fB\fIdir_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--tmpdir=dir_name
+T}
+T{
+类型
+T}:T{
+Directory name
+T}
+.TE
+.sp 1
+使用指定的目录作为
+\fBmyisampack\fR
+创建临时文件的位置\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-verbose\fR,
+\fB\-v\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--verbose
+T}
+.TE
+.sp 1
+详细模式\&。输出有关打包操作进度及其结果的信息\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-version\fR,
+\fB\-V\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--version
+T}
+.TE
+.sp 1
+显示版本信息并退出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-wait\fR,
+\fB\-w\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--wait
+T}
+.TE
+.sp 1
+如果表正在使用中，则等待并重试\&。如果启动
+\fBmysqld\fR
+服务器时禁用了外部锁定，而打包过程中该表可能被服务器更新，
+那么最好不要调用
+\fBmyisampack\fR\&。
+.RE
+.PP
+以下命令序列演示了一次典型的表压缩会话：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$> \fBls \-l station\&.*\fR
+\-rw\-rw\-r\-\-   1 jones    my         994128 Apr 17 19:00 station\&.MYD
+\-rw\-rw\-r\-\-   1 jones    my          53248 Apr 17 19:00 station\&.MYI
+$> \fBmyisamchk \-dvv station\fR
+MyISAM file:     station
+Isam\-version:  2
+Creation time: 1996\-03\-13 10:08:58
+Recover time:  1997\-02\-02  3:06:43
+Data records:              1192  Deleted blocks:              0
+Datafile parts:            1192  Deleted data:                0
+Datafile pointer (bytes):     2  Keyfile pointer (bytes):     2
+Max datafile length:   54657023  Max keyfile length:   33554431
+Recordlength:               834
+Record format: Fixed length
+table description:
+Key Start Len Index   Type                 Root  Blocksize    Rec/key
+1   2     4   unique  unsigned long        1024       1024          1
+2   32    30  multip\&. text                10240       1024          1
+Field Start Length Type
+1     1     1
+2     2     4
+3     6     4
+4     10    1
+5     11    20
+6     31    1
+7     32    30
+8     62    35
+9     97    35
+10    132   35
+11    167   4
+12    171   16
+13    187   35
+14    222   4
+15    226   16
+16    242   20
+17    262   20
+18    282   20
+19    302   30
+20    332   4
+21    336   4
+22    340   1
+23    341   8
+24    349   8
+25    357   8
+26    365   2
+27    367   2
+28    369   4
+29    373   4
+30    377   1
+31    378   2
+32    380   8
+33    388   4
+34    392   4
+35    396   4
+36    400   4
+37    404   1
+38    405   4
+39    409   4
+40    413   4
+41    417   4
+42    421   4
+43    425   4
+44    429   20
+45    449   30
+46    479   1
+47    480   1
+48    481   79
+49    560   79
+50    639   79
+51    718   79
+52    797   8
+53    805   1
+54    806   1
+55    807   20
+56    827   4
+57    831   4
+$> \fBmyisampack station\&.MYI\fR
+Compressing station\&.MYI: (1192 records)
+\- Calculating statistics
+normal:     20  empty\-space:   16  empty\-zero:     12  empty\-fill:  11
+pre\-space:   0  end\-space:     12  table\-lookups:   5  zero:         7
+Original trees:  57  After join: 17
+\- Compressing file
+87\&.14%
+Remember to run myisamchk \-rq on compressed tables
+$> \fBmyisamchk \-rq station\fR
+\- check record delete\-chain
+\- recovering (with sort) MyISAM\-table \*(Aqstation\*(Aq
+Data records: 1192
+\- Fixing index 1
+\- Fixing index 2
+$> \fBmysqladmin \-uroot flush\-tables\fR
+$> \fBls \-l station\&.*\fR
+\-rw\-rw\-r\-\-   1 jones    my         127874 Apr 17 19:00 station\&.MYD
+\-rw\-rw\-r\-\-   1 jones    my          55296 Apr 17 19:04 station\&.MYI
+$> \fBmyisamchk \-dvv station\fR
+MyISAM file:     station
+Isam\-version:  2
+Creation time: 1996\-03\-13 10:08:58
+Recover time:  1997\-04\-17 19:04:26
+Data records:               1192  Deleted blocks:              0
+Datafile parts:             1192  Deleted data:                0
+Datafile pointer (bytes):      3  Keyfile pointer (bytes):     1
+Max datafile length:    16777215  Max keyfile length:     131071
+Recordlength:                834
+Record format: Compressed
+table description:
+Key Start Len Index   Type                 Root  Blocksize    Rec/key
+1   2     4   unique  unsigned long       10240       1024          1
+2   32    30  multip\&. text                54272       1024          1
+Field Start Length Type                         Huff tree  Bits
+1     1     1      constant                             1     0
+2     2     4      zerofill(1)                          2     9
+3     6     4      no zeros, zerofill(1)                2     9
+4     10    1                                           3     9
+5     11    20     table\-lookup                         4     0
+6     31    1                                           3     9
+7     32    30     no endspace, not_always              5     9
+8     62    35     no endspace, not_always, no empty    6     9
+9     97    35     no empty                             7     9
+10    132   35     no endspace, not_always, no empty    6     9
+11    167   4      zerofill(1)                          2     9
+12    171   16     no endspace, not_always, no empty    5     9
+13    187   35     no endspace, not_always, no empty    6     9
+14    222   4      zerofill(1)                          2     9
+15    226   16     no endspace, not_always, no empty    5     9
+16    242   20     no endspace, not_always              8     9
+17    262   20     no endspace, no empty                8     9
+18    282   20     no endspace, no empty                5     9
+19    302   30     no endspace, no empty                6     9
+20    332   4      always zero                          2     9
+21    336   4      always zero                          2     9
+22    340   1                                           3     9
+23    341   8      table\-lookup                         9     0
+24    349   8      table\-lookup                        10     0
+25    357   8      always zero                          2     9
+26    365   2                                           2     9
+27    367   2      no zeros, zerofill(1)                2     9
+28    369   4      no zeros, zerofill(1)                2     9
+29    373   4      table\-lookup                        11     0
+30    377   1                                           3     9
+31    378   2      no zeros, zerofill(1)                2     9
+32    380   8      no zeros                             2     9
+33    388   4      always zero                          2     9
+34    392   4      table\-lookup                        12     0
+35    396   4      no zeros, zerofill(1)               13     9
+36    400   4      no zeros, zerofill(1)                2     9
+37    404   1                                           2     9
+38    405   4      no zeros                             2     9
+39    409   4      always zero                          2     9
+40    413   4      no zeros                             2     9
+41    417   4      always zero                          2     9
+42    421   4      no zeros                             2     9
+43    425   4      always zero                          2     9
+44    429   20     no empty                             3     9
+45    449   30     no empty                             3     9
+46    479   1                                          14     4
+47    480   1                                          14     4
+48    481   79     no endspace, no empty               15     9
+49    560   79     no empty                             2     9
+50    639   79     no empty                             2     9
+51    718   79     no endspace                         16     9
+52    797   8      no empty                             2     9
+53    805   1                                          17     1
+54    806   1                                           3     9
+55    807   20     no empty                             3     9
+56    827   4      no zeros, zerofill(2)                2     9
+57    831   4      no zeros, zerofill(1)                2     9
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBmyisampack\fR
+显示以下类型的信息：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+normal
+.sp
+未使用额外打包方式的列数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+empty\-space
+.sp
+所含值仅为空格字符的列数\&。这些列占用一个比特\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+empty\-zero
+.sp
+所含值仅为二进制零的列数\&。这些列占用一个比特\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+empty\-fill
+.sp
+未占满其类型全部字节范围的整数列数\&。
+这些列会被改为更小的类型\&。例如，如果
+BIGINT
+列（八字节）的所有值都在
+\-128
+到
+127
+的范围内，则可将其存储为
+TINYINT
+列（一字节）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+pre\-space
+.sp
+以带有前导空格的形式存储的十进制列数\&。
+在这种情况下，每个值都包含前导空格数量的计数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+end\-space
+.sp
+具有大量尾随空格的列数\&。
+在这种情况下，每个值都包含尾随空格数量的计数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+table\-lookup
+.sp
+该列只有少量不同的值，这些值在霍夫曼压缩前被转换为
+ENUM\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+zero
+.sp
+所有值均为零的列数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Original trees
+.sp
+初始霍夫曼树的数量\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+After join
+.sp
+为节省部分头部空间而合并树之后剩余的互异霍夫曼树的数量\&。
+.RE
+.PP
+表压缩之后，
+\fBmyisamchk \-dvv\fR
+显示的
+Field
+行会包含每一列的附加信息：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Type
+.sp
+数据类型\&。该值可能包含以下任一描述符：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+constant
+.sp
+所有行都具有相同的值\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no endspace
+.sp
+不存储尾随空格\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no endspace, not_always
+.sp
+不存储尾随空格，并且不对所有值进行尾随空格压缩\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no endspace, no empty
+.sp
+不存储尾随空格\&。不存储空值\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+table\-lookup
+.sp
+该列已被转换为
+ENUM\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+zerofill(\fIN\fR)
+.sp
+值中最高位的
+\fIN\fR
+个字节始终为 0，且不被存储\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no zeros
+.sp
+不存储零\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+always zero
+.sp
+零值使用一个比特存储\&。
+.RE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Huff tree
+.sp
+与该列关联的霍夫曼树的编号\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Bits
+.sp
+霍夫曼树中使用的比特数\&。
+.RE
+.PP
+运行
+\fBmyisampack\fR
+之后，请使用
+\fBmyisamchk\fR
+重建所有索引\&。此时，你还可以对索引块进行排序，
+并创建 MySQL 优化器更高效地工作所需的统计信息：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk \-rq \-\-sort\-index \-\-analyze \fItbl_name\fR\&.MYI
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+将打包后的表安装到 MySQL 数据库目录之后，应执行
+\fBmysqladmin flush\-tables\fR
+以强制
+\fBmysqld\fR
+开始使用新表\&。
+.PP
+要解包打包后的表，请使用
+\fBmyisamchk\fR
+的
+\fB\-\-unpack\fR
+选项\&。
+.SH "版权"
+.br
+.PP
+Copyright \(co 1997, 2026, Oracle and/or its affiliates.
+.PP
+This documentation is free software; you can redistribute it and/or modify it only under the terms of the GNU General Public License as published by the Free Software Foundation; version 2 of the License.
+.PP
+This documentation is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+.PP
+You should have received a copy of the GNU General Public License along with the program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA or see http://www.gnu.org/licenses/.
+.sp
+.SH "相关命令"
+更多信息请参阅 MySQL 参考手册，它可能已安装在本地，也可在
+http://dev.mysql.com/doc/
+在线获取\&。
+.SH "作者"
+Oracle Corporation (http://dev.mysql.com/).
