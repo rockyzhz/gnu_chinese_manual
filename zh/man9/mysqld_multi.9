@@ -1,0 +1,980 @@
+'\" t
+.\"     Title: mysqld_multi
+.\"    Author: [FIXME: author] [see http://docbook.sf.net/el/author]
+.\" Generator: DocBook XSL Stylesheets v1.79.1 <http://docbook.sf.net/>
+.\"      Date: 09/15/2026
+.\"    Manual: MySQL Database System
+.\"    Source: MySQL 8.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "MYSQLD_MULTI" "9" "09/15/2026" "MySQL 8\&.4" "MySQL 数据库系统"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+mysqld_multi \- 管理多个 MySQL 服务器
+.SH "概述"
+.HP \w'\fBmysqld_multi\ [\fR\fB\fIoptions\fR\fR\fB]\ {start|stop|report}\ [\fR\fB\fIGNR\fR\fR\fB[,\fR\fB\fIGNR\fR\fR\fB]\ \&.\&.\&.]\fR\ 'u
+\fBmysqld_multi [\fR\fB\fIoptions\fR\fR\fB] {start|stop|report} [\fR\fB\fIGNR\fR\fR\fB[,\fR\fB\fIGNR\fR\fR\fB] \&.\&.\&.]\fR
+.SH "描述"
+.PP
+\fBmysqld_multi\fR
+用于管理多个
+\fBmysqld\fR
+进程，这些进程监听不同的 Unix 套接字文件和 TCP/IP 端口上的连接\&。它可以启动或停止服务器，或报告它们的当前状态\&。
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB注意\fR
+.ps -1
+.br
+.PP
+在某些 Linux 平台上，通过 RPM 或 Debian 包安装的 MySQL 包含用于管理 MySQL 服务器启动和关闭的 systemd 支持\&。在这些平台上，
+\fBmysqld_multi\fR
+不会安装，因为它是多余的\&。有关使用 systemd 处理多个 MySQL 实例的信息，请参见
+第\ \&2.5.9 节 \(lq使用 systemd 管理 MySQL 服务器\(rq\&。
+.sp .5v
+.RE
+.PP
+\fBmysqld_multi\fR
+搜索名为
+[mysqld\fIN\fR]
+（或
+my\&.cnf
+（或通过
+\fB\-\-defaults\-file\fR
+选项指定的文件）中的组\&。
+\fIN\fR
+可以是任意正整数\&。下文将此数字称为选项组编号，即
+\fIGNR\fR\&. Group numbers distinguish option groups from one another and are used as arguments to
+\fBmysqld_multi\fR
+用于指定要启动、停止或获取状态报告的服务器\&。这些组中列出的选项与启动
+[mysqld]
+组中使用的选项相同\&。（例如，参见
+\fBmysqld\fR\&. (See, for example,
+第\ \&2.9.5 节 \(lq自动启动和停止 MySQL\(rq\&。）然而，使用多台服务器时，每台服务器必须为其 Unix 套接字文件和 TCP/IP 端口号等选项使用各自的值\&。有关在多服务器环境中哪些选项必须每台服务器唯一的信息，请参见
+第\ \&7.8 节 \(lq在一台机器上运行多个 MySQL 实例\(rq\&。
+.PP
+要调用
+\fBmysqld_multi\fR, use the following syntax:
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqld_multi [\fIoptions\fR] {start|stop|reload|report} [\fIGNR\fR[,\fIGNR\fR] \&.\&.\&.]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+start,
+stop,
+reload
+（停止并重启）和
+report
+表示要执行的操作\&。你可以根据选项名后跟随的
+\fIGNR\fR
+列表，对单台或多台服务器执行指定的操作\&。如果没有列表，
+\fBmysqld_multi\fR
+将对选项文件中的所有服务器执行该操作\&。
+.PP
+每个
+\fIGNR\fR
+值表示一个选项组编号或编号范围\&。该值应为选项文件中组名末尾的数字\&。例如，名为
+\fIGNR\fR
+的组，其
+[mysqld17]
+is
+为 17\&。要指定一个数字范围，请用短横线分隔起始和结束数字\&。
+\fIGNR\fR
+值
+10\-13
+表示从
+[mysqld10]
+到
+\&。多个组或组范围可以在命令行上指定，用逗号分隔\&。
+\fIGNR\fR
+列表中不能包含空白字符（空格或制表符）；空白字符之后的内容会被忽略\&。
+.PP
+以下命令使用选项组
+[mysqld17]:
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqld_multi start 17
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+以下命令停止多台服务器，使用的选项组为
+[mysqld8]
+和
+[mysqld10]
+到
+[mysqld13]:
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqld_multi stop 8,10\-13
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+要查看如何设置选项文件的示例，请使用以下命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mysqld_multi \-\-example
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBmysqld_multi\fR
+按如下方式搜索选项文件：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+使用
+\fB\-\-no\-defaults\fR, no option files are read\&.
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--no-defaults
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+使用
+\fB\-\-defaults\-file=\fR\fB\fIfile_name\fR\fR, only the named file is read\&.
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--defaults-file=filename
+T}
+T{
+类型
+T}:T{
+File name
+T}
+T{
+默认值
+T}:T{
+[none]
+T}
+.TE
+.sp 1
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+否则，将读取标准位置列表中的选项文件，包括由
+\fB\-\-defaults\-extra\-file=\fR\fB\fIfile_name\fR\fR
+选项指定的任何文件（如果给出了该选项）\&。（如果多次给出该选项，则使用最后一个值\&。）
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--defaults-extra-file=filename
+T}
+T{
+类型
+T}:T{
+File name
+T}
+T{
+默认值
+T}:T{
+[none]
+T}
+.TE
+.sp 1
+.RE
+.PP
+有关这些选项文件选项及其他选项文件选项的更多信息，请参见
+第\ \&6.2.2.3 节 \(lq影响选项文件处理的命令行选项\(rq\&。
+.PP
+所读取的选项文件中会搜索
+[mysqld_multi]
+和
+[mysqld\fIN\fR]
+选项组\&。
+[mysqld_multi]
+组可用于设置
+\fBmysqld_multi\fR
+自身的选项\&。
+[mysqld\fIN\fR]
+组可用于传递给特定
+\fBmysqld\fR
+实例的选项\&。
+.PP
+而
+[mysqld]
+或
+[mysqld_safe]
+组可用于所有
+\fBmysqld\fR
+或
+\fBmysqld_safe\fR\&. You can specify a
+\fB\-\-defaults\-file=\fR\fB\fIfile_name\fR\fR
+选项为该实例使用不同的配置文件，此时会使用该文件中的
+[mysqld]
+或
+[mysqld_safe]
+组用于该实例\&。
+.PP
+\fBmysqld_multi\fR
+支持以下选项\&。
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--help
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+显示帮助消息并退出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-example\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--example
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+显示示例选项文件\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-log=\fR\fB\fIfile_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--log=path
+T}
+T{
+类型
+T}:T{
+File name
+T}
+T{
+默认值
+T}:T{
+/var/log/mysqld_multi.log
+T}
+.TE
+.sp 1
+指定日志文件的名称\&。如果文件已存在，日志输出会追加到其中\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-mysqladmin=\fR\fB\fIprog_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--mysqladmin=file
+T}
+T{
+类型
+T}:T{
+File name
+T}
+T{
+默认值
+T}:T{
+[none]
+T}
+.TE
+.sp 1
+用于停止服务器的
+\fBmysqladmin\fR
+二进制程序\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-mysqld=\fR\fB\fIprog_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--mysqld=file
+T}
+T{
+类型
+T}:T{
+File name
+T}
+T{
+默认值
+T}:T{
+[none]
+T}
+.TE
+.sp 1
+要使用的
+\fBmysqld\fR
+二进制程序\&。注意该选项的值也可以指定为
+\fBmysqld_safe\fR
+\&。如果使用
+\fBmysqld_safe\fR
+启动服务器，可以在相应的
+mysqld
+或
+ledir
+选项组中包含
+[mysqld\fIN\fR]
+选项\&。这些选项指明
+\fBmysqld_safe\fR
+应启动的服务器名称以及服务器所在目录的路径名\&。（有关这些选项的说明，请参见
+mysqld_safe(1)\&。）示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+[mysqld38]
+mysqld = mysqld\-debug
+ledir  = /opt/local/mysql/libexec
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-no\-log\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--no-log
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+将日志信息打印到
+stdout
+而不是日志文件\&。默认情况下，输出会发送到日志文件\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-password=\fR\fB\fIpassword\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--password=string
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+[none]
+T}
+.TE
+.sp 1
+调用
+\fBmysqladmin\fR\&。注意与其他 MySQL 程序不同，该选项的密码值不是可选的\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-silent\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--silent
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+静默模式；禁用警告\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-tcp\-ip\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--tcp-ip
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+通过 TCP/IP 端口而不是 Unix 套接字文件连接到每个 MySQL 服务器\&。（如果套接字文件缺失，服务器可能仍在运行，但只能通过 TCP/IP 端口访问\&。）默认情况下，连接使用 Unix 套接字文件建立\&。该选项影响
+stop
+和
+report
+操作\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-user=\fR\fB\fIuser_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--user=name
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+root
+T}
+.TE
+.sp 1
+调用
+\fBmysqladmin\fR\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-verbose\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--verbose
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+更详细地输出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-version\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--version
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+显示版本信息并退出\&。
+.RE
+.PP
+关于
+\fBmysqld_multi\fR:
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB最重要\fR：在使用
+\fBmysqld_multi\fR
+务必确保你理解传递给
+\fBmysqld\fR
+服务器的选项的含义，以及
+\fI为何\fR
+为什么要使用单独的
+\fBmysqld\fR
+进程\&。注意多台
+\fBmysqld\fR
+服务器使用同一数据目录的危险\&。除非你
+\fI清楚\fR
+自己在做什么，否则请使用各自独立的数据目录\&。在线程化系统中，用同一数据目录启动多台服务器并
+\fI不会\fR
+不会带来额外性能\&。请参见
+第\ \&7.8 节 \(lq在一台机器上运行多个 MySQL 实例\(rq\&。
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB重要\fR
+.ps -1
+.br
+确保每台服务器的数据目录对启动该特定
+\fBmysqld\fR
+进程的 Unix 账户完全可访问\&。
+\fIDo not\fR
+不要为此使用 Unix
+\fIroot\fR
+账户，除非你
+\fI清楚\fR
+自己在做什么\&。请参见
+第\ \&8.1.5 节 \(lq如何以普通用户身份运行 MySQL\(rq\&。
+.sp .5v
+.RE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+确保用于停止
+\fBmysqld\fR
+服务器（使用
+\fBmysqladmin\fR
+程序）的 MySQL 账户在每台服务器上具有相同的用户名和密码\&。同时确保该账户具有
+SHUTDOWN
+权限\&。如果要管理的服务器在管理账户上具有不同的用户名或密码，你可能需要在每台服务器上创建一个具有相同用户名和密码的账户\&。例如，可以在每台服务器上执行以下命令来设置一个通用的
+multi_admin
+账户：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$> \fBmysql \-u root \-S /tmp/mysql\&.sock \-p\fR
+Enter password:
+mysql> \fBCREATE USER \*(Aqmulti_admin\*(Aq@\*(Aqlocalhost\*(Aq IDENTIFIED BY \*(Aqmultipass\*(Aq;\fR
+mysql> \fBGRANT SHUTDOWN ON *\&.* TO \*(Aqmulti_admin\*(Aq@\*(Aqlocalhost\*(Aq;\fR
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+请参见
+第\ \&8.2 节 \(lq访问控制与账户管理\(rq\&。你必须为每台
+\fBmysqld\fR
+服务器执行此操作\&。连接到每台服务器时，请相应地更改连接参数\&。注意账户名中的主机名部分必须允许你以
+multi_admin
+身份从要运行
+\fBmysqld_multi\fR\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+每台服务器的 Unix 套接字文件和 TCP/IP 端口号必须不同\&。
+\fBmysqld\fR\&. (Alternatively, if the host has multiple network addresses, you can set the
+bind_address
+系统变量，使不同服务器监听不同接口\&。）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+如果使用
+\fB\-\-pid\-file\fR
+选项非常重要，如果你使用
+\fBmysqld_safe\fR
+来启动
+\fBmysqld\fR
+（例如，
+\fB\-\-mysqld=mysqld_safe\fR) Every
+\fBmysqld\fR
+\&。每台
+\fBmysqld_safe\fR
+都应拥有自己的进程 ID 文件\&。使用
+\fBmysqld\fR
+而不是
+\fBmysqld_safe\fR
+的优点是，
+\fBmysqld\fR
+会监控其
+kill \-9
+进程，并在该进程因使用
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+你可能想为
+\fB\-\-user\fR
+使用
+\fBmysqld\fR, but to do this you need to run the
+\fBmysqld_multi\fR
+脚本作为 Unix 超级用户（root）运行\&。在选项文件中设置该选项没有关系；如果你不是超级用户，只会收到一条警告，并且
+\fBmysqld\fR
+进程会以你自己的 Unix 账户启动\&。
+.RE
+.PP
+以下示例展示如何为
+\fBmysqld_multi\fR\&. The order in which the
+\fBmysqld\fR
+程序启动或停止的顺序取决于它们在选项文件中出现的顺序\&。组编号不必连续\&。示例中故意省略了第一和第五个
+[mysqld\fIN\fR]
+组，以说明选项文件中可以出现
+\(lqgaps\(rq
+\&。这给你更大的灵活性\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# This is an example of a my\&.cnf file for mysqld_multi\&.
+# Usually this file is located in home dir ~/\&.my\&.cnf or /etc/my\&.cnf
+[mysqld_multi]
+mysqld     = /usr/local/mysql/bin/mysqld_safe
+mysqladmin = /usr/local/mysql/bin/mysqladmin
+user       = multi_admin
+password   = my_password
+[mysqld2]
+socket     = /tmp/mysql\&.sock2
+port       = 3307
+pid\-file   = /usr/local/mysql/data2/hostname\&.pid2
+datadir    = /usr/local/mysql/data2
+language   = /usr/local/mysql/share/mysql/english
+user       = unix_user1
+[mysqld3]
+mysqld     = /path/to/mysqld_safe
+ledir      = /path/to/mysqld\-binary/
+mysqladmin = /path/to/mysqladmin
+socket     = /tmp/mysql\&.sock3
+port       = 3308
+pid\-file   = /usr/local/mysql/data3/hostname\&.pid3
+datadir    = /usr/local/mysql/data3
+language   = /usr/local/mysql/share/mysql/swedish
+user       = unix_user2
+[mysqld4]
+socket     = /tmp/mysql\&.sock4
+port       = 3309
+pid\-file   = /usr/local/mysql/data4/hostname\&.pid4
+datadir    = /usr/local/mysql/data4
+language   = /usr/local/mysql/share/mysql/estonia
+user       = unix_user3
+[mysqld6]
+socket     = /tmp/mysql\&.sock6
+port       = 3311
+pid\-file   = /usr/local/mysql/data6/hostname\&.pid6
+datadir    = /usr/local/mysql/data6
+language   = /usr/local/mysql/share/mysql/japanese
+user       = unix_user4
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+请参见
+第\ \&6.2.2.2 节 \(lq使用选项文件\(rq\&。
+.SH "版权"
+.br
+.PP
+Copyright \(co 1997, 2026, Oracle and/or its affiliates.
+.PP
+This documentation is free software; you can redistribute it and/or modify it only under the terms of the GNU General Public License as published by the Free Software Foundation; version 2 of the License.
+.PP
+This documentation is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+.PP
+You should have received a copy of the GNU General Public License along with the program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA or see http://www.gnu.org/licenses/.
+.sp
+.SH "相关命令"
+有关更多信息，请参阅 MySQL 参考手册，
+该手册可能已安装在本地，
+也可在 http://dev.mysql.com/doc/ 在线获取\&。
+.SH "作者"
+Oracle Corporation (http://dev.mysql.com/).
