@@ -1,0 +1,2658 @@
+'\" t
+.\"     Title: myisamchk
+.\"    Author: [FIXME: author] [see http://docbook.sf.net/el/author]
+.\" Generator: DocBook XSL Stylesheets v1.79.1 <http://docbook.sf.net/>
+.\"      Date: 09/15/2026
+.\"    Manual: MySQL Database System
+.\"    Source: MySQL 8.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "MYISAMCHK" "9" "09/15/2026" "MySQL 8\&.4" "MySQL 数据库系统"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+myisamchk \- MyISAM 表维护工具
+.SH "概述"
+.HP \w'\fBmyisamchk\ [\fR\fB\fIoptions\fR\fR\fB]\ \fR\fB\fItbl_name\fR\fR\fB\ \&.\&.\&.\fR\ 'u
+\fBmyisamchk [\fR\fB\fIoptions\fR\fR\fB] \fR\fB\fItbl_name\fR\fR\fB \&.\&.\&.\fR
+.SH "描述"
+.PP
+\fBmyisamchk\fR 工具用于获取数据库表的信息，或对表进行检查、
+修复和优化\&。
+\fBmyisamchk\fR 适用于 MyISAM 表（即使用 \&.MYD 和 \&.MYI
+文件存储数据和索引的表）\&。
+.PP
+也可以使用 CHECK TABLE 和 REPAIR TABLE 语句检查和修复 MyISAM 表\&。
+参见第\ \&15.7.3.2 节“CHECK TABLE 语句”和第\ \&15.7.3.5 节“REPAIR
+TABLE 语句”\&。
+.PP
+不支持对分区表使用 \fBmyisamchk\fR\&。
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB注意\fR
+.ps -1
+.br
+.PP
+最好在执行表修复操作之前先备份表；在某些情况下，
+该操作可能会导致数据丢失\&。可能的原因包括但不限于文件系统错误\&。
+.sp .5v
+.RE
+.PP
+按如下方式调用 \fBmyisamchk\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk [\fIoptions\fR] \fItbl_name\fR \&.\&.\&.
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fIoptions\fR 指定希望 \fBmyisamchk\fR 执行的操作\&。
+这些选项将在以下各节中说明\&。
+也可以通过调用 \fBmyisamchk \-\-help\fR 获取选项列表\&。
+.PP
+如果不指定任何选项，\fBmyisamchk\fR 默认只是检查表\&。
+若要获取更多信息，或让 \fBmyisamchk\fR 采取纠正措施，
+请按后续说明指定选项\&。
+.PP
+\fItbl_name\fR 是要检查或修复的数据库表\&。
+如果不在数据库目录中运行
+\fBmyisamchk\fR，则必须指定数据库目录的路径，因为 \fBmyisamchk\fR
+并不知道数据库位于何处\&。
+事实上，\fBmyisamchk\fR 并不关心所处理的文件是否位于数据库目录中\&。
+可以把与某个数据库表对应的文件复制到其他位置，
+并在那里对这些文件执行恢复操作\&。
+.PP
+如果愿意，可以在 \fBmyisamchk\fR 命令行上指定多个表\&。
+也可以通过指定表的索引文件（扩展名为 \&.MYI 的文件）来指定表\&。
+这样就可以使用模式 *\&.MYI 指定目录中的所有表\&。
+例如，如果当前位于某个数据库目录中，
+可以像下面这样检查该目录中的所有 MyISAM 表：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk *\&.MYI
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+如果不在数据库目录中，
+可以通过指定该目录的路径来检查其中的所有表：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk \fI/path/to/database_dir/\fR*\&.MYI
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+还可以在 MySQL 数据目录的路径后加上通配符，
+从而检查所有数据库中的所有表：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk \fI/path/to/datadir/*/*\fR\&.MYI
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+快速检查所有 MyISAM 表的推荐方式是：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk \-\-silent \-\-fast \fI/path/to/datadir/*/*\fR\&.MYI
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+如果要检查所有 MyISAM 表并修复其中损坏的表，可以使用以下命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk \-\-silent \-\-force \-\-fast \-\-update\-state \e
+          \-\-key_buffer_size=64M \-\-myisam_sort_buffer_size=64M \e
+          \-\-read_buffer_size=1M \-\-write_buffer_size=1M \e
+          \fI/path/to/datadir/*/*\fR\&.MYI
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+该命令假定你有超过 64MB 的可用内存\&。
+有关 \fBmyisamchk\fR 内存分配的更多信息，参见“MYISAMCHK 内存使用”
+一节\&。
+.PP
+有关使用 \fBmyisamchk\fR 的更多信息，参见第\ \&9.6 节“MyISAM
+表维护与崩溃恢复”\&。
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB重要\fR
+.ps -1
+.br
+.PP
+\fI必须确保在运行 \fR\fI\fBmyisamchk\fR\fR 期间没有其他程序正在使用这些表\&。
+最有效的办法是在运行 \fBmyisamchk\fR 时关闭 MySQL 服务器，或者锁定
+\fBmyisamchk\fR 所操作的所有表\&。
+.PP
+否则，运行 \fBmyisamchk\fR 时可能会显示以下错误消息：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+warning: clients are using or haven\*(Aqt closed the table properly
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这意味着你正试图检查一个已被其他程序（例如 \fBmysqld\fR 服务器）
+更新过的表，而该程序尚未关闭文件，
+或者在未正确关闭文件的情况下已经终止；这有时会导致一个或多个
+MyISAM 表损坏\&。
+.PP
+如果 \fBmysqld\fR 正在运行，必须使用 FLUSH TABLES
+强制将其仍在内存中缓冲的表修改刷新到磁盘\&。
+之后还应确保在运行 \fBmyisamchk\fR 期间没有人使用这些表\&。
+.PP
+不过，避免此问题的最简单办法是使用 CHECK TABLE 而不是 \fBmyisamchk\fR
+来检查表\&。
+参见第\ \&15.7.3.2 节“CHECK TABLE 语句”\&。
+.sp .5v
+.RE
+.PP
+\fBmyisamchk\fR 支持以下选项，它们既可在命令行上指定，也可在选项文件的
+[myisamchk] 组中指定\&。
+有关 MySQL 程序所使用的选项文件的信息，参见第\ \&6.2.2.2 节“
+使用选项文件”\&。
+.SH "MYISAMCHK 通用选项"
+.PP
+本节所述的选项可用于 \fBmyisamchk\fR 执行的任何类型的表维护操作\&。
+后续各节将介绍仅适用于特定操作（例如表检查或表修复）的选项\&。
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-help\fR，\fB\-?\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--help
+T}
+.TE
+.sp 1
+显示帮助消息并退出\&。选项按操作类型分组\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-HELP\fR，\fB\-H\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--HELP
+T}
+.TE
+.sp 1
+显示帮助消息并退出\&。选项以单一列表形式呈现\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-debug=\fR\fB\fIdebug_options\fR\fR，\fB\-# \fR\fB\fIdebug_options\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--debug[=debug_options]
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+d:t:o,/tmp/myisamchk.trace
+T}
+.TE
+.sp 1
+写入调试日志\&。
+典型的 \fIdebug_options\fR 字符串为 d:t:o,\fIfile_name\fR\&。
+默认值为 d:t:o,/tmp/myisamchk\&.trace\&。
+.sp
+此选项仅在 MySQL 使用 \fBWITH_DEBUG\fR 构建时可用\&。
+Oracle 提供的 MySQL 发布版二进制文件\fI不\fR使用此选项构建\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-defaults\-extra\-file=\fR\fB\fIfile_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--defaults-extra-file=file_name
+T}
+T{
+类型
+T}:T{
+File name
+T}
+.TE
+.sp 1
+在全局选项文件之后（在 Unix 上则在用户选项文件之前）
+读取此选项文件\&。
+如果该文件不存在或无法访问，则会发生错误\&。
+如果 \fIfile_name\fR 不是绝对路径名，则相对于当前目录进行解释\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，参见第\ \&6.2.2.3 节“
+影响选项文件处理的命令行选项”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-defaults\-file=\fR\fB\fIfile_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--defaults-file=file_name
+T}
+T{
+类型
+T}:T{
+File name
+T}
+.TE
+.sp 1
+只使用指定的选项文件\&。
+如果该文件不存在或无法访问，则会发生错误\&。
+如果 \fIfile_name\fR 不是绝对路径名，则相对于当前目录进行解释\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，参见第\ \&6.2.2.3 节“
+影响选项文件处理的命令行选项”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-defaults\-group\-suffix=\fR\fB\fIstr\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--defaults-group-suffix=str
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+不仅读取通常的选项组，还读取名称由通常名称加上后缀 \fIstr\fR 构成的组\&。
+例如，\fBmyisamchk\fR 通常会读取 [myisamchk] 组\&。
+如果将该选项指定为 \fB\-\-defaults\-group\-suffix=_other\fR，\fBmyisamchk\fR
+还会读取 [myisamchk_other] 组\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，参见第\ \&6.2.2.3 节“
+影响选项文件处理的命令行选项”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-no\-defaults\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--no-defaults
+T}
+.TE
+.sp 1
+不读取任何选项文件\&。
+如果程序因从选项文件中读取到未知选项而无法启动，可以使用
+\fB\-\-no\-defaults\fR 阻止读取这些选项\&。
+.sp
+例外情况是：只要 \&.mylogin\&.cnf 文件存在，在任何情况下都会读取它\&。
+这样即使在使用了 \fB\-\-no\-defaults\fR 的情况下，
+也能以比命令行更安全的方式指定密码\&。
+要创建 \&.mylogin\&.cnf，可使用 \fBmysql_config_editor\fR 工具\&。
+参见 mysql_config_editor(1)\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，参见第\ \&6.2.2.3 节“
+影响选项文件处理的命令行选项”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-print\-defaults\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--print-defaults
+T}
+.TE
+.sp 1
+打印程序名称以及它从选项文件中获取的所有选项\&。
+.sp
+有关此选项和其他选项文件选项的更多信息，参见第\ \&6.2.2.3 节“
+影响选项文件处理的命令行选项”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-silent\fR，\fB\-s\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--silent
+T}
+.TE
+.sp 1
+静默模式\&。
+仅当发生错误时才输出\&。
+可以使用两次 \fB\-s\fR（\fB\-ss\fR）使 \fBmyisamchk\fR 完全静默\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-verbose\fR，\fB\-v\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--verbose
+T}
+.TE
+.sp 1
+详细模式\&。
+打印更多关于程序执行情况的信息\&。
+可与 \fB\-d\fR 和 \fB\-e\fR 一起使用\&。
+多次使用 \fB\-v\fR（\fB\-vv\fR、\fB\-vvv\fR）可输出更多信息\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-version\fR，\fB\-V\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--version
+T}
+.TE
+.sp 1
+显示版本信息并退出\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-wait\fR，\fB\-w\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--wait
+T}
+T{
+类型
+T}:T{
+Boolean
+T}
+T{
+默认值
+T}:T{
+false
+T}
+.TE
+.sp 1
+如果表被锁定，不要以错误终止，而是等待表解锁后再继续\&。
+如果在禁用外部锁定的情况下运行 \fBmysqld\fR，则表只能被另一个
+\fBmyisamchk\fR 命令锁定\&。
+.RE
+.PP
+还可以使用 \fB\-\-\fR\fB\fIvar_name\fR\fR\fB=\fR\fB\fIvalue\fR\fR 语法设置以下变量：
+.TS
+allbox tab(:);
+lB lB.
+T{
+Variable
+T}:T{
+默认值
+T}
+.T&
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l.
+T{
+decode_bits
+T}:T{
+9
+T}
+T{
+ft_max_word_len
+T}:T{
+version-dependent
+T}
+T{
+ft_min_word_len
+T}:T{
+4
+T}
+T{
+ft_stopword_file
+T}:T{
+built-in list
+T}
+T{
+key_buffer_size
+T}:T{
+523264
+T}
+T{
+myisam_block_size
+T}:T{
+1024
+T}
+T{
+myisam_sort_key_blocks
+T}:T{
+16
+T}
+T{
+read_buffer_size
+T}:T{
+262136
+T}
+T{
+sort_buffer_size
+T}:T{
+2097144
+T}
+T{
+sort_key_blocks
+T}:T{
+16
+T}
+T{
+stats_method
+T}:T{
+nulls_unequal
+T}
+T{
+write_buffer_size
+T}:T{
+262136
+T}
+.TE
+.sp 1
+.PP
+可以通过 \fBmyisamchk \-\-help\fR 查看可用的 \fBmyisamchk\fR 变量及其默认值：
+.PP
+当通过排序键来修复键时（使用 \fB\-\-recover\fR 时的常见情形），会使用
+myisam_sort_buffer_size\&。
+sort_buffer_size 是 myisam_sort_buffer_size 的已弃用同义词\&。
+.PP
+使用 \fB\-\-extend\-check\fR 检查表时，或者通过逐行将键插入表（
+如同执行普通插入）来修复键时，会使用 key_buffer_size\&。
+通过键缓冲区进行修复的情形如下：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+使用 \fB\-\-safe\-recover\fR\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+排序键所需的临时文件大小会超过直接创建键文件时的两倍\&。
+当 CHAR、VARCHAR 或 TEXT 列的键值很大时常常如此，
+因为排序操作需要在处理过程中存储完整的键值\&。
+如果有大量临时空间，并且可以强制 \fBmyisamchk\fR 通过排序进行修复，
+则可以使用 \fB\-\-sort\-recover\fR 选项\&。
+.RE
+.PP
+通过键缓冲区进行修复占用的磁盘空间比使用排序少得多，但也慢得多\&。
+.PP
+如果想要更快的修复，可将 key_buffer_size 和
+myisam_sort_buffer_size 变量设置为可用内存的 25% 左右\&。
+两个变量都可以设得很大，因为同一时间只会使用其中一个\&。
+.PP
+myisam_block_size 是索引块的大小\&。
+.PP
+当指定 \fB\-\-analyze\fR 选项时，stats_method
+影响收集索引统计信息时如何处理 NULL 值\&。
+它的作用与 myisam_stats_method 系统变量类似\&。
+更多信息参见第\ \&7.1.8 节“服务器系统变量”中对
+myisam_stats_method 的说明，以及第\ \&10.3.8 节“InnoDB 和 MyISAM
+索引统计信息收集”\&。
+.PP
+ft_min_word_len 和 ft_max_word_len 指定 MyISAM 表上 FULLTEXT
+索引的最小和最大词长\&。
+ft_stopword_file 指定停用词文件\&。
+在以下情况下需要设置这些参数\&。
+.PP
+如果使用 \fBmyisamchk\fR 执行会修改表索引的操作（例如修复或分析），
+除非另行指定，否则 FULLTEXT
+索引会使用最小和最大词长以及停用词文件的默认全文参数值重新构建\&。
+这可能导致查询失败\&。
+.PP
+出现该问题是因为这些参数只有服务器知道\&。
+它们并不存储在 MyISAM 索引文件中\&。
+如果修改了服务器中的最小或最大词长或停用词文件，为避免该问题，
+请为 \fBmyisamchk\fR 指定与 \fBmysqld\fR 相同的
+ft_min_word_len、ft_max_word_len 和 ft_stopword_file 值\&。
+例如，如果将最小词长设为 3，可以像下面这样用 \fBmyisamchk\fR 修复表：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk \-\-recover \-\-ft_min_word_len=3 \fItbl_name\fR\&.MYI
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+要确保 \fBmyisamchk\fR 和服务器对全文参数使用相同的值，可以在选项文件的
+[mysqld] 和 [myisamchk] 两个节中分别设置每个参数：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+[mysqld]
+ft_min_word_len=3
+[myisamchk]
+ft_min_word_len=3
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+使用 \fBmyisamchk\fR 的另一种替代方法是使用 REPAIR TABLE、ANALYZE
+TABLE、OPTIMIZE TABLE 或 ALTER TABLE\&。
+这些语句由服务器执行，服务器知道应使用的正确全文参数值\&。
+.SH "MYISAMCHK 检查选项"
+.PP
+\fBmyisamchk\fR 为表检查操作支持以下选项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-check\fR，\fB\-c\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--check
+T}
+.TE
+.sp 1
+检查表是否有错误\&。
+如果不明确指定选择操作类型的选项，这是默认操作\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-check\-only\-changed\fR，\fB\-C\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--check-only-changed
+T}
+.TE
+.sp 1
+只检查自上次检查以来发生变化的表\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-extend\-check\fR，\fB\-e\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--extend-check
+T}
+.TE
+.sp 1
+非常彻底地检查表\&。
+如果表有很多索引，速度会相当慢\&。
+此选项只应在极端情况下使用\&。
+通常，\fBmyisamchk\fR 或 \fBmyisamchk \-\-medium\-check\fR
+应该就能判断表中是否存在错误\&。
+.sp
+如果使用 \fB\-\-extend\-check\fR 且内存充足，将 key_buffer_size
+变量设得较大有助于修复操作更快完成\&。
+.sp
+另请参见表修复选项下对此选项的说明\&。
+.sp
+有关输出格式的说明，参见“使用 MYISAMCHK 获取表信息”一节\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-fast\fR，\fB\-F\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--fast
+T}
+.TE
+.sp 1
+只检查未正确关闭的表\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-force\fR，\fB\-f\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--force
+T}
+.TE
+.sp 1
+如果 \fBmyisamchk\fR 在表中发现任何错误，则自动执行修复操作\&。
+修复类型与通过 \fB\-\-recover\fR 或 \fB\-r\fR 选项指定的相同\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-information\fR，\fB\-i\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--information
+T}
+.TE
+.sp 1
+打印所检查表的统计信息\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-medium\-check\fR，\fB\-m\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--medium-check
+T}
+.TE
+.sp 1
+执行比 \fB\-\-extend\-check\fR 更快的检查\&。
+它只能找出全部错误的 99\&.99%，在大多数情况下应该已经足够\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-read\-only\fR，\fB\-T\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--read-only
+T}
+.TE
+.sp 1
+不把表标记为已检查\&。
+如果要检查的表正被其他不使用锁定的应用程序使用（
+例如在禁用外部锁定时运行的 \fBmysqld\fR），此选项很有用\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-update\-state\fR，\fB\-U\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--update-state
+T}
+.TE
+.sp 1
+在 \&.MYI 文件中存储信息，以指示表的检查时间和表是否崩溃过\&。
+要充分发挥 \fB\-\-check\-only\-changed\fR 选项的作用，应使用此选项；但如果
+\fBmysqld\fR 服务器正在使用该表且运行时禁用了外部锁定，
+则不应使用此选项\&。
+.RE
+.SH "MYISAMCHK 修复选项"
+.PP
+\fBmyisamchk\fR 为表修复操作（在指定 \fB\-\-recover\fR 或 \fB\-\-safe\-recover\fR
+等选项时执行的操作）支持以下选项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-backup\fR，\fB\-B\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--backup
+T}
+.TE
+.sp 1
+将 \&.MYD 文件备份为 \fIfile_name\fR\-\fItime\fR\&.BAK
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-character\-sets\-dir=\fR\fB\fIdir_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--character-sets-dir=path
+T}
+T{
+类型
+T}:T{
+String
+T}
+T{
+默认值
+T}:T{
+[none]
+T}
+.TE
+.sp 1
+字符集的安装目录\&。参见第\ \&12.15 节“字符集配置”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-correct\-checksum\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--correct-checksum
+T}
+.TE
+.sp 1
+更正表的校验和信息\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-data\-file\-length=\fR\fB\fIlen\fR\fR，\fB\-D \fR\fB\fIlen\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--data-file-length=len
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+数据文件的最大长度（在数据文件已“满”
+而需要重新创建数据文件时使用）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-extend\-check\fR，\fB\-e\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--extend-check
+T}
+.TE
+.sp 1
+执行试图从数据文件中恢复每一行的修复\&。
+通常这也会找出许多垃圾行\&。
+除非走投无路，否则不要使用此选项\&。
+.sp
+另请参见表检查选项下对此选项的说明\&。
+.sp
+有关输出格式的说明，参见“使用 MYISAMCHK 获取表信息”一节\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-force\fR，\fB\-f\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--force
+T}
+.TE
+.sp 1
+覆盖旧的中间文件（名称类似 \fItbl_name\fR\&.TMD 的文件），而不是中止\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-keys\-used=\fR\fB\fIval\fR\fR，\fB\-k \fR\fB\fIval\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--keys-used=val
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+对于 \fBmyisamchk\fR，该选项值是一个位值，用于指示要更新哪些索引\&。
+选项值的每个二进制位对应表的一个索引，第一个索引对应第 0 位\&。
+选项值为 0 时会禁用对所有索引的更新，这可用于加快插入速度\&。
+可以使用 \fBmyisamchk \-r\fR 重新激活已停用的索引\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-max\-record\-length=\fR\fB\fIlen\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--max-record-length=len
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+如果 \fBmyisamchk\fR 无法分配内存来容纳某行，则跳过大于给定长度的行\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-quick\fR，\fB\-q\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--quick
+T}
+.TE
+.sp 1
+通过只修改索引文件而不修改数据文件来实现更快的修复\&。
+在出现重复键的情况下，可以指定两次此选项，以强制 \fBmyisamchk\fR
+修改原始数据文件\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-recover\fR，\fB\-r\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--recover
+T}
+.TE
+.sp 1
+执行几乎可以修复任何问题的修复，但不包括唯一键不唯一的情况（这在
+MyISAM 表中是极不可能发生的错误）\&。
+如果要恢复某个表，应首先尝试此选项\&。
+只有当 \fBmyisamchk\fR 报告无法使用 \fB\-\-recover\fR 恢复该表时，才应尝试
+\fB\-\-safe\-recover\fR\&。
+（在 \fB\-\-recover\fR 失败这种不太可能的情况下，数据文件仍保持完好\&。）
+.sp
+如果内存很多，应增大 myisam_sort_buffer_size 的值\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-safe\-recover\fR，\fB\-o\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--safe-recover
+T}
+.TE
+.sp 1
+使用一种较旧的恢复方法执行修复：按顺序读取所有行，
+并基于找到的行更新所有索引树\&。
+这比 \fB\-\-recover\fR 慢一个数量级，但可以处理 \fB\-\-recover\fR
+无法处理的少数极不可能的情况\&。
+此恢复方法占用的磁盘空间也比 \fB\-\-recover\fR 少得多\&。
+通常应首先使用 \fB\-\-recover\fR 修复，只有在其失败时才使用 \fB\-\-safe\-recover\fR\&。
+.sp
+如果内存很多，应增大 key_buffer_size 的值\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-set\-collation=\fR\fB\fIname\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--set-collation=name
+T}
+T{
+类型
+T}:T{
+String
+T}
+.TE
+.sp 1
+指定对表索引排序时使用的排序规则\&。
+字符集名称由排序规则名称的第一部分隐含确定\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-sort\-recover\fR，\fB\-n\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--sort-recover
+T}
+.TE
+.sp 1
+即使临时文件会非常大，也强制 \fBmyisamchk\fR 使用排序来处理键\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-tmpdir=\fR\fB\fIdir_name\fR\fR，\fB\-t \fR\fB\fIdir_name\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--tmpdir=dir_name
+T}
+T{
+类型
+T}:T{
+Directory name
+T}
+.TE
+.sp 1
+用于存放临时文件的目录路径\&。
+如果未设置，\fBmyisamchk\fR 会使用 TMPDIR 环境变量的值\&。
+\fB\-\-tmpdir\fR 可以设置为目录路径列表，
+这些目录会依次轮流用于创建临时文件\&。
+目录名之间的分隔符在 Unix 上是冒号（:），在 Windows 上是分号（;）
+\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-unpack\fR，\fB\-u\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--unpack
+T}
+.TE
+.sp 1
+解包用 \fBmyisampack\fR 打包过的表\&。
+.RE
+.SH "MYISAMCHK 其他选项"
+.PP
+\fBmyisamchk\fR 为表检查和修复之外的操作支持以下选项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-analyze\fR，\fB\-a\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--analyze
+T}
+.TE
+.sp 1
+分析键值的分布\&。
+这可以改进连接性能，
+因为连接优化器能更好地选择表的连接顺序以及应使用的索引\&。
+要获取键分布信息，可使用 \fBmyisamchk \-\-description \-\-verbose \fR\fB\fItbl_name\fR\fR
+命令或 SHOW INDEX FROM \fItbl_name\fR 语句\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-block\-search=\fR\fB\fIoffset\fR\fR，\fB\-b \fR\fB\fIoffset\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--block-search=offset
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+查找给定偏移处的块所属的记录\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-description\fR，\fB\-d\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--description
+T}
+.TE
+.sp 1
+打印一些关于表的描述性信息\&。
+指定一次或两次 \fB\-\-verbose\fR 选项可产生额外信息\&。
+参见“使用 MYISAMCHK 获取表信息”一节\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-set\-auto\-increment[=\fR\fB\fIvalue\fR\fR\fB]\fR，\fB\-A[\fR\fB\fIvalue\fR\fR\fB]\fR
+强制新记录的 AUTO_INCREMENT 编号从给定值开始（如果已有记录的
+AUTO_INCREMENT 值达到这么大，则从更大的值开始）\&。
+如果未指定 \fIvalue\fR，新记录的 AUTO_INCREMENT
+编号从表中当前最大值加一开始\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-sort\-index\fR，\fB\-S\fR
+.TS
+allbox tab(:);
+lB l.
+T{
+命令行格式
+T}:T{
+--sort-index
+T}
+.TE
+.sp 1
+按从高到低的顺序对索引树块排序\&。
+这可以优化寻道，并使使用索引的表扫描更快\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fB\-\-sort\-records=\fR\fB\fIN\fR\fR，\fB\-R \fR\fB\fIN\fR\fR
+.TS
+allbox tab(:);
+lB l
+lB l.
+T{
+命令行格式
+T}:T{
+--sort-records=#
+T}
+T{
+类型
+T}:T{
+Numeric
+T}
+.TE
+.sp 1
+按特定索引对记录排序\&。
+这会使数据局部性更强，并可能加快使用该索引的基于范围的 SELECT 和
+ORDER BY 操作\&。
+（第一次使用此选项对表排序时可能非常慢\&。）
+要确定表的索引编号，可使用 SHOW INDEX，它显示表的索引顺序与
+\fBmyisamchk\fR 看到的顺序相同\&。
+索引从 1 开始编号\&。
+.sp
+如果键未打包（PACK_KEYS=0），它们的长度相同，因此 \fBmyisamchk\fR
+在排序和移动记录时只需覆盖索引中的记录偏移量\&。
+如果键已打包（PACK_KEYS=1），\fBmyisamchk\fR 必须首先解包键块，
+然后重新创建索引并再次打包键块\&。
+（在这种情况下，重新创建索引比更新每个索引的偏移量更快\&。）
+.RE
+.SH "使用 MYISAMCHK 获取表信息"
+.PP
+要获取 MyISAM 表的描述或统计信息，请使用下面显示的命令\&。
+这些命令的输出将在本节后面说明\&。
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBmyisamchk \-d \fR\fB\fItbl_name\fR\fR
+.sp
+以“describe mode”（描述模式）运行 \fBmyisamchk\fR，以生成表的描述\&。
+如果在禁用外部锁定的情况下启动 MySQL 服务器，\fBmyisamchk\fR
+可能会对运行期间被更新的表报告错误\&。
+但是，由于 \fBmyisamchk\fR 在描述模式下不会修改表，
+因此不存在破坏数据的风险\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBmyisamchk \-dv \fR\fB\fItbl_name\fR\fR
+.sp
+添加 \fB\-v\fR 会以详细模式运行 \fBmyisamchk\fR，从而生成更多关于表的信息\&。
+再次添加 \fB\-v\fR 会产生更多信息\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBmyisamchk \-eis \fR\fB\fItbl_name\fR\fR
+.sp
+只显示表中最重要的信息\&。
+此操作较慢，因为它必须读取整个表\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBmyisamchk \-eiv \fR\fB\fItbl_name\fR\fR
+.sp
+与 \fB\-eis\fR 类似，但会告知正在执行的操作\&。
+.RE
+.PP
+\fItbl_name\fR 参数可以是 MyISAM 表的名称，也可以是其索引文件的名称，如
+myisamchk(1) 中所述\&。
+可以给出多个 \fItbl_name\fR 参数\&。
+.PP
+假设有一个名为 person 的表具有以下结构\&。
+（包含 MAX_ROWS 表选项是为了让后面显示的 \fBmyisamchk\fR
+示例输出中的某些值更小，更容易适应输出格式\&。）
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+CREATE TABLE person
+(
+  id         INT NOT NULL AUTO_INCREMENT,
+  last_name  VARCHAR(20) NOT NULL,
+  first_name VARCHAR(20) NOT NULL,
+  birth      DATE,
+  death      DATE,
+  PRIMARY KEY (id),
+  INDEX (last_name, first_name),
+  INDEX (birth)
+) MAX_ROWS = 1000000 ENGINE=MYISAM;
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+再假设该表具有以下数据和索引文件大小：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\-rw\-rw\-\-\-\-  1 mysql  mysql  9347072 Aug 19 11:47 person\&.MYD
+\-rw\-rw\-\-\-\-  1 mysql  mysql  6066176 Aug 19 11:47 person\&.MYI
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBmyisamchk \-dvv\fR 的输出示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+MyISAM file:         person
+Record format:       Packed
+Character set:       utf8mb4_0900_ai_ci (255)
+File\-version:        1
+Creation time:       2017\-03\-30 21:21:30
+Status:              checked,analyzed,optimized keys,sorted index pages
+Auto increment key:              1  Last value:                306688
+Data records:               306688  Deleted blocks:                 0
+Datafile parts:             306688  Deleted data:                   0
+Datafile pointer (bytes):        4  Keyfile pointer (bytes):        3
+Datafile length:           9347072  Keyfile length:           6066176
+Max datafile length:    4294967294  Max keyfile length:   17179868159
+Recordlength:                   54
+table description:
+Key Start Len Index   Type                     Rec/key         Root  Blocksize
+1   2     4   unique  long                           1                    1024
+2   6     80  multip\&. varchar prefix                 0                    1024
+    87    80          varchar                        0
+3   168   3   multip\&. uint24 NULL                    0                    1024
+Field Start Length Nullpos Nullbit Type
+1     1     1
+2     2     4                      no zeros
+3     6     81                     varchar
+4     87    81                     varchar
+5     168   3      1       1       no zeros
+6     171   3      1       2       no zeros
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这里给出对 \fBmyisamchk\fR 生成的各种信息的说明\&。
+“Keyfile”指的是索引文件\&。
+“Record”和“row”是同义词，“field”和“column”也是同义词\&。
+.PP
+表描述的开头部分包含以下值：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+MyISAM file
+.sp
+MyISAM（索引）文件的名称\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Record format
+.sp
+用于存储表行的格式\&。
+前面的示例使用 Fixed length\&。
+其他可能的值是 Compressed 和 Packed\&。
+（Packed 对应于 SHOW TABLE STATUS 报告的 Dynamic\&。）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Chararacter set
+.sp
+表的默认字符集\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+File\-version
+.sp
+MyISAM 格式的版本\&。始终为 1\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Creation time
+.sp
+数据文件的创建时间\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Recover time
+.sp
+索引文件或数据文件最后一次重建的时间\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Status
+.sp
+表的状态标志\&。
+可能的值有 crashed、open、changed、analyzed、optimized keys 和
+sorted index pages\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Auto increment key、Last value
+.sp
+与表的 AUTO_INCREMENT 列相关联的键编号，以及该列最近生成的值\&。
+如果不存在这样的列，则不显示这些字段\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Data records
+.sp
+表中的行数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Deleted blocks
+.sp
+仍保留空间的已删除块的数量\&。
+可以优化表来尽量减小这部分空间\&。
+参见第\ \&9.6.4 节“MyISAM 表优化”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Datafile parts
+.sp
+对于动态行格式，这表示有多少个数据块\&。
+对于没有碎片行的优化表，它与 Data records 相同\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Deleted data
+.sp
+未回收的已删除数据的字节数\&。
+可以优化表来尽量减小这部分空间\&。
+参见第\ \&9.6.4 节“MyISAM 表优化”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Datafile pointer
+.sp
+数据文件指针的大小（以字节计）\&。
+通常为 2、3、4 或 5 字节\&。
+大多数表用 2 字节就够了，但目前还无法从 MySQL 中控制这一点\&。
+对于固定表，这是行地址\&。
+对于动态表，这是字节地址\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Keyfile pointer
+.sp
+索引文件指针的大小（以字节计）\&。
+通常为 1、2 或 3 字节\&。
+大多数表用 2 字节就够了，但这是由 MySQL 自动计算的\&。
+它始终是块地址\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Max datafile length
+.sp
+表数据文件可能达到的最大长度（以字节计）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Max keyfile length
+.sp
+表索引文件可能达到的最大长度（以字节计）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Recordlength
+.sp
+每一行占用的空间（以字节计）\&。
+.RE
+.PP
+输出的 table description 部分包含表中所有键的列表\&。
+对于每个键，\fBmyisamchk\fR 都会显示一些底层信息：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Key
+.sp
+该键的编号\&。
+此值仅在该键的第一列显示\&。
+如果缺少此值，则该行对应多列键的第二列或更后面的列\&。
+对于示例中显示的表，第二个索引有两行 table description，
+这表明它是一个包含两部分的复合索引\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Start
+.sp
+索引的这一部分在行中的起始位置\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Len
+.sp
+索引这一部分的长度\&。
+对于打包的数字，这应该始终等于列的全长\&。
+对于字符串，它可能短于被索引列的全长，
+因为可以对字符串列的前缀建立索引\&。
+复合键的总长度是所有键部分的 Len 值之和\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Index
+.sp
+键值是否能在索引中出现多次\&。
+可能的值是 unique 或 multip\&.（multiple）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Type
+.sp
+索引的这一部分具有什么数据类型\&。
+这是 MyISAM 数据类型，可能的值有 packed、stripped 或 empty\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Root
+.sp
+根索引块的地址\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Blocksize
+.sp
+每个索引块的大小\&。
+默认值为 1024，但在从源代码构建 MySQL 时该值可以在编译时更改\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Rec/key
+.sp
+这是优化器使用的统计值\&。
+它表示该索引每个值对应多少行\&。
+唯一索引的值始终为 1\&。
+在用 \fBmyisamchk \-a\fR 加载（或大幅修改）表之后，该值可能会被更新\&。
+如果完全不更新，则使用默认值 30\&。
+.RE
+.PP
+输出的最后一部分提供关于每一列的信息：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Field
+.sp
+列号\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Start
+.sp
+列在表行中的字节位置\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Length
+.sp
+列的长度（以字节计）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Nullpos、Nullbit
+.sp
+对于可以为 NULL 的列，MyISAM 用一个字节中的标志来存储 NULL 值\&。
+取决于可空列的数量，可能会用一个或多个字节来保存此信息\&。
+如果 Nullpos 和 Nullbit 值非空，则指示包含该标志的字节和位，
+该标志表明列是否为 NULL\&。
+.sp
+用于存储 NULL 标志的位置和字节数显示在字段 1 的行中\&。
+这就是为什么 person 表只有五列，却有六行 Field\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Type
+.sp
+数据类型\&。
+该值可能包含以下任一描述符：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+constant
+.sp
+所有行都具有相同的值\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no endspace
+.sp
+不存储行尾空格\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no endspace, not_always
+.sp
+不存储行尾空格，并且不对所有值进行行尾空格压缩\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no endspace, no empty
+.sp
+不存储行尾空格\&。
+不存储空值\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+table\-lookup
+.sp
+该列已转换为 ENUM\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+zerofill(\fIN\fR)
+.sp
+值中最高有效的 \fIN\fR 个字节始终为 0，因此不存储\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no zeros
+.sp
+不存储零\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+always zero
+.sp
+零值用一个位存储\&。
+.RE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Huff tree
+.sp
+与该列关联的霍夫曼树编号\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Bits
+.sp
+霍夫曼树中使用的位数\&。
+.RE
+.PP
+如果表已用 \fBmyisampack\fR 压缩，则会显示 Huff tree 和 Bits 字段\&。
+有关此类信息的示例，参见 myisampack(1)\&。
+.PP
+\fBmyisamchk \-eiv\fR 的输出示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Checking MyISAM file: person
+Data records:  306688   Deleted blocks:       0
+\- check file\-size
+\- check record delete\-chain
+No recordlinks
+\- check key delete\-chain
+block_size 1024:
+\- check index reference
+\- check data record references index: 1
+Key:  1:  Keyblocks used:  98%  Packed:    0%  Max levels:  3
+\- check data record references index: 2
+Key:  2:  Keyblocks used:  99%  Packed:   97%  Max levels:  3
+\- check data record references index: 3
+Key:  3:  Keyblocks used:  98%  Packed:  \-14%  Max levels:  3
+Total:    Keyblocks used:  98%  Packed:   89%
+\- check records and index references
+\fI*** LOTS OF ROW NUMBERS DELETED ***\fR
+Records:            306688  M\&.recordlength:       25  Packed:            83%
+Recordspace used:       97% Empty space:           2% Blocks/Record:   1\&.00
+Record blocks:      306688  Delete blocks:         0
+Record data:       7934464  Deleted data:          0
+Lost space:         256512  Linkdata:        1156096
+User time 43\&.08, System time 1\&.68
+Maximum resident set size 0, Integral resident set size 0
+Non\-physical pagefaults 0, Physical pagefaults 0, Swaps 0
+Blocks in 0 out 7, Messages in 0 out 0, Signals 0
+Voluntary context switches 0, Involuntary context switches 0
+Maximum memory usage: 1046926 bytes (1023k)
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBmyisamchk \-eiv\fR 的输出包含以下信息：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Data records
+.sp
+表中的行数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Deleted blocks
+.sp
+仍保留空间的已删除块的数量\&。
+可以优化表来尽量减小这部分空间\&。
+参见第\ \&9.6.4 节“MyISAM 表优化”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Key
+.sp
+键编号\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Keyblocks used
+.sp
+已使用的键块百分比\&。
+当表刚用 \fBmyisamchk\fR 重新组织过时，该值会非常高（
+非常接近理论最大值）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Packed
+.sp
+MySQL 会尽量打包具有公共后缀的键值\&。
+这只能用于 CHAR 和 VARCHAR 列上的索引\&。
+对于最左部分相似的长索引字符串，这可以显著减少占用的空间\&。
+在前面的示例中，第二个键长 40 字节，空间减少了 97%\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Max levels
+.sp
+该键的 B 树有多深\&。
+键值较长的大表会得到较高的值\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Records
+.sp
+表中有多少行\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+M\&.recordlength
+.sp
+平均行长度\&。
+对于长度固定的行，这是精确的行长度，因为所有行的长度都相同\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Packed
+.sp
+MySQL 会去掉字符串末尾的空格\&。
+Packed 值表示通过这样做节省的百分比\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Recordspace used
+.sp
+数据文件已使用的百分比\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Empty space
+.sp
+数据文件未使用的百分比\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Blocks/Record
+.sp
+每行的平均块数（即一个碎片行由多少链接组成）\&。
+对于固定格式的表，该值始终为 1\&.0\&。
+此值应尽可能接近 1\&.0\&。
+如果变得过大，可以重新组织表\&。
+参见第\ \&9.6.4 节“MyISAM 表优化”\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Recordblocks
+.sp
+已使用的块（链接）数量\&。
+对于固定格式的表，这与行数相同\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Deleteblocks
+.sp
+已删除的块（链接）数量\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Recorddata
+.sp
+数据文件中已使用的字节数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Deleted data
+.sp
+数据文件中已删除（未使用）的字节数\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Lost space
+.sp
+如果行被更新为更短的长度，会损失一些空间\&。
+这是所有这些损失的总和，以字节计\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+Linkdata
+.sp
+使用动态表格式时，行片段通过指针（每个 4 到 7 字节）链接\&。
+Linkdata 是所有这些指针所占存储空间的总和\&。
+.RE
+.SH "MYISAMCHK 内存使用"
+.PP
+运行 \fBmyisamchk\fR 时，内存分配很重要\&。
+\fBmyisamchk\fR 使用的内存不会超过其内存相关变量所设置的值\&。
+如果要在非常大的表上使用 \fBmyisamchk\fR，
+应首先决定希望它使用多少内存\&。
+默认情况下执行修复只使用约 3MB\&。
+使用更大的值可以让 \fBmyisamchk\fR 运行得更快\&。
+例如，如果有超过 512MB 的可用内存，可以使用以下选项（
+此外还可以指定其他可能需要的选项）：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myisamchk \-\-myisam_sort_buffer_size=256M \e
+           \-\-key_buffer_size=512M \e
+           \-\-read_buffer_size=64M \e
+           \-\-write_buffer_size=64M \&.\&.\&.
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+在大多数情况下，使用 \fB\-\-myisam_sort_buffer_size=16M\fR 可能就足够了\&。
+.PP
+请注意，\fBmyisamchk\fR 会在 TMPDIR 中使用临时文件\&。
+如果 TMPDIR 指向内存文件系统，很容易出现内存不足错误\&。
+如果发生这种情况，请使用 \fB\-\-tmpdir=\fR\fB\fIdir_name\fR\fR 选项运行 \fBmyisamchk\fR，
+指定一个位于空间更充足的文件系统上的目录\&。
+.PP
+执行修复操作时，\fBmyisamchk\fR 还需要大量磁盘空间：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+数据文件大小的两倍（原始文件加一份副本）\&。
+如果使用 \fB\-\-quick\fR 进行修复，则不需要这部分空间；
+此时只会重新创建索引文件\&。
+\fI这部分空间必须在原始数据文件所在的同一文件系统上可用\fR，
+因为副本创建在与原始文件相同的目录中\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+用于存放替换旧索引文件的新索引文件的空间\&。
+旧索引文件在修复操作开始时会被截断，因此通常可以忽略这部分空间\&。
+这部分空间必须在原始数据文件所在的同一文件系统上可用\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+使用 \fB\-\-recover\fR 或 \fB\-\-sort\-recover\fR（但不使用 \fB\-\-safe\-recover\fR）时，
+需要磁盘上有用于排序的空间\&。
+这部分空间在临时目录（由 TMPDIR 或 \fB\-\-tmpdir=\fR\fB\fIdir_name\fR\fR 指定）中分配\&。
+以下公式给出所需空间的大小：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+(\fIlargest_key\fR + \fIrow_pointer_length\fR) * \fInumber_of_rows\fR * 2
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+可以使用 \fBmyisamchk \-dv \fR\fB\fItbl_name\fR\fR 检查键的长度和
+\fIrow_pointer_length\fR（参见“使用 MYISAMCHK 获取表信息”一节）\&。
+\fIrow_pointer_length\fR 和 \fInumber_of_rows\fR 的值分别是表描述中的
+Datafile pointer 和 Data records 值\&。
+要确定 \fIlargest_key\fR 值，请检查表描述中的 Key 行\&。
+Len 列表示每个键部分的字节数\&。
+对于多列索引，键大小是所有键部分的 Len 值之和\&。
+.RE
+.PP
+如果在修复过程中遇到磁盘空间问题，可以尝试用 \fB\-\-safe\-recover\fR 代替
+\fB\-\-recover\fR\&。
+.SH "版权"
+.br
+.PP
+Copyright \(co 1997, 2026, Oracle and/or its affiliates.
+.PP
+This documentation is free software; you can redistribute it and/or modify it only under the terms of the GNU General Public License as published by the Free Software Foundation; version 2 of the License.
+.PP
+This documentation is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+.PP
+You should have received a copy of the GNU General Public License along with the program; if not, write to the Free Software Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA or see http://www.gnu.org/licenses/.
+.sp
+.SH "相关命令"
+更多信息请参阅 MySQL 参考手册，它可能已经安装在本地，也可在
+http://dev.mysql.com/doc/ 在线获取\&。
+.SH "作者"
+Oracle Corporation (http://dev.mysql.com/).
+
