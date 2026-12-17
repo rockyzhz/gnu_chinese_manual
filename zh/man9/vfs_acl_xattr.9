@@ -1,0 +1,244 @@
+'\" t
+.\"     Title: vfs_acl_xattr
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "VFS_ACL_XATTR" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "NAME"
+vfs_acl_xattr \- 将 NTFS ACL 保存到扩展属性（EA）
+.SH "SYNOPSIS"
+.HP \w'\ 'u
+vfs objects = acl_xattr
+.SH "DESCRIPTION"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+本模块面向那些不支持标准化 NFS4 ACL、只支持已弃用的 POSIX ACL 草案实现的系统\&。
+Linux 系统通常就是这种情况\&。
+确实支持的系统会直接使用 NFSv4 ACL，而不使用本模块\&。
+此类支持通常由底层文件系统专用的 VFS 模块提供\&。
+.PP
+vfs_acl_xattr
+VFS 模块将 NTFS 访问控制列表（ACL）保存到扩展属性（EA）中\&。
+即使系统 ACL 实现本身不具备该能力，
+这也能在 Samba 服务器上完整映射 Windows ACL\&。
+.PP
+NT ACL 存储在文件和目录的
+\fIsecurity\&.NTACL\fR
+扩展属性中，其形式包含表示 ACL 中用户和组的 Windows SID\&。
+这与本地文件系统 ACL 中保存的 uid 和 gid 不同，
+而且用户和组到 Windows SID 的映射必须保持一致，
+才能维持所保存 NT ACL 的含义\&。
+该扩展属性不会被 Linux 命令
+getfattr \-d filename 列出\&。
+要显示当前值，必须指定该 EA 的名称
+（例如
+getfattr \-n security\&.NTACL filename）\&。
+.PP
+本模块强制使用以下参数：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+inherit acls = true
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dos filemode = true
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+force unknown acl user = true
+.RE
+.sp
+.RE
+.PP
+本模块可以堆叠使用\&。
+.SH "OPTIONS"
+.PP
+acl_xattr:security_acl_name = NAME
+.RS 4
+此选项允许重新定义 NTACL 扩展属性（xattr）的默认位置\&。
+如果未设置，NTACL xattr 会写入受保护的位置
+security\&.NTACL，这意味着普通用户无法在 Samba 之外
+访问 security\&.NTACL 属性的内容\&。
+当此选项被设为用户定义的值（例如 user\&.NTACL）时，
+任何用户都有可能访问并覆盖这些信息\&。
+本模块会阻止通过 SMB 访问此 xattr，但该 xattr 仍可能
+通过其他方式被访问（例如本地访问、SSH、NFS）\&。
+只有在充分理解这一后果、并采取了特定预防措施
+避免破坏 ACL 内容时，才能使用此选项\&。
+.RE
+.PP
+acl_xattr:ignore system acls = [yes|no]
+.RS 4
+当设置为
+\fIyes\fR 时，本模块不会在 POSIX 草案 ACL 层之间
+做尽力而为的映射\&。默认值为
+\fIno\fR，表示 Samba 仍会同时设置和评估
+系统 ACL 与 NT ACL\&。
+如果还需要为本地或 NFS 文件访问设置系统 ACL，
+这样也更合适\&。如果只通过 Samba 访问数据，
+可以设为 yes 以获得更好的 NT ACL 兼容性\&。
+.sp
+如果将
+\fIacl_xattr:ignore system acls\fR
+设置为
+\fIyes\fR，则还会强制执行以下附加设置：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+create mask = 0666
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+directory mask = 0777
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+map archive = no
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+map hidden = no
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+map readonly = no
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+map system = no
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+store dos attributes = yes
+.RE
+.sp
+.RE
+.RE
+.PP
+acl_xattr:default acl style = [posix|windows|everyone]
+.RS 4
+本参数决定在文件或目录缺少
+\fIsecurity\&.NTACL\fR
+扩展属性时合成哪种类型的 ACL\&。
+.sp
+当设置为
+\fIposix\fR 时，将根据 user、group 和 others 的
+POSIX 模式权限合成 ACL，并为
+\fINT Authority\eSYSTEM\fR
+追加一个具有全部权限的 ACE\&。
+.sp
+当设置为
+\fIwindows\fR 时，按 Windows 的方式合成 ACL，
+只包含所有者与
+\fINT Authority\eSYSTEM\fR 的权限\&。
+.sp
+当设置为
+\fIeveryone\fR 时，合成一个授予所有人
+（S\-1\-1\-0）全部权限的 ACL\&。
+.sp
+此选项的默认值为
+\fIposix\fR\&.
+.RE
+.SH "AUTHOR"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
