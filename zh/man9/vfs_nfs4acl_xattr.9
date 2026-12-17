@@ -1,0 +1,297 @@
+'\" t
+.\"     Title: vfs_nfs4acl_xattr
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_NFS4ACL_XATTR" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_nfs4acl_xattr \- 将 NTFS ACL 以 NFS4 编码的二进制块形式
+保存在扩展属性中
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = nfs4acl_xattr
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+vfs_nfs4acl_xattr
+VFS 模块在客户端期望的 SMB ACL 与文件系统可能提供的
+NFSv4 ACL 实现之间提供互操作层\&。
+.PP
+本模块可以堆叠使用\&。
+.SH "选项"
+.PP
+nfs4:mode = [ simple | special ]
+.RS 4
+控制 NFS4 ACL 上特殊 ID（OWNER@ 和 GROUP@）的替换\&。
+建议使用 simple 模式\&。在此模式下，只有文件所有者和组
+的非继承 ACL 条目会被映射为特殊 ID\&。
+.sp
+本模块理解以下 MODE：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+simple（默认）
+\- 仅对非继承 ACE 使用 OWNER@ 和 GROUP@ 特殊 ID\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+special（已废弃）
+\- 对所有文件所有者和组的 ACE 使用 OWNER@ 和 GROUP@ 特殊 ID\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+nfs4:acedup = [dontcare|reject|ignore|merge]
+.RS 4
+此参数配置 Samba 如何处理 NFS4 ACL 中遇到的重复 ACE\&。
+它允许为同一 ID 创建具有不同位的重复 ACE，
+这可能使 Windows 客户端困惑\&。
+.sp
+不同取值下 Samba 的行为如下：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+dontcare
+\- 按 ACE 出现的原样复制
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+reject（已废弃）
+\- 在设置 ACL 操作时停止并报错退出
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+ignore（已废弃）
+\- 不包含第二个匹配的 ACE
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+merge（默认）
+\- 将 2 个重复 ACE 的 2 个 ace\&.flag 字段和
+2 个 ace\&.mask 字段按位或运算合并进 1 个 ACE
+.RE
+.sp
+.RE
+.RE
+.PP
+nfs4:chown = [yes|no]
+.RS 4
+此参数用于启用或禁用底层文件系统支持的 chown\&。
+启用此参数时应谨慎，因为它可能使系统变得不安全\&。
+.sp
+有些文件系统允许 chown 可以通过 a) 授予 或 b) 窃取来实现\&。
+有风险的是后者\&。
+.sp
+不同取值下 Samba 的行为如下：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes
+\- 如果底层文件系统支持，则启用 chown
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no（默认）
+\- 禁用 chown
+.RE
+.sp
+.RE
+.RE
+.PP
+nfs4acl_xattr:encoding = [nfs|ndr|xdr]
+.RS 4
+此参数配置 ACL 二进制块使用的编组格式，
+以及用于存储该块的默认扩展属性名\&。
+.sp
+设置为
+\fInfs\fR
+时——以与 NFS 4\&.0 或 4\&.1 兼容的 XDR 编码
+获取和存储 NT ACL\&。默认使用扩展属性
+"system\&.nfs4_acl"\&。此设置还会禁用
+\fIvalidate_mode\fR\&。
+.sp
+设置为
+\fIndr（默认）\fR
+时——以兼容 POSIX 草案 NFSv4 的 NDR 编码存储
+NT ACL\&。默认使用扩展属性
+"security\&.nfs4acl_ndr"\&。
+.sp
+设置为
+\fIxdr\fR
+时——以类似于 NFS 4\&.1 RFC 5661 的 XDR 编码格式
+存储 NT ACL\&。与 RFC 5661 的主要区别在于：
+用户和组标识使用 ID 而不是字符串，
+并且每个 nfsace4 多一个属性\&。
+默认情况下，此编码将块存储在扩展属性
+"security\&.nfs4acl_xdr" 中\&。
+.RE
+.PP
+nfs4acl_xattr:version = [40|41]
+.RS 4
+此参数配置 NFS4 ACL 级别\&。只有
+\fI41\fR
+完全支持 NT ACL 映射，应使用该值\&。默认值为
+\fI41\fR\&。
+.RE
+.PP
+nfs4acl_xattr:default acl style = [posix|windows|everyone]
+.RS 4
+此参数决定当文件或目录缺少 ACL 扩展属性时，
+合成哪种类型的 ACL\&。
+.sp
+设置为
+\fIposix\fR
+时，将根据用户、组和其他人的 POSIX 模式权限
+合成一个 ACL，并额外添加一个具有完全权限的
+\fINT Authority\eSYSTEM\fR ACE\&。
+.sp
+设置为
+\fIwindows\fR
+时，按与 Windows 相同的方式合成 ACL，
+只包含所有者和
+\fINT Authority\eSYSTEM\fR 的权限\&。
+.sp
+设置为
+\fIeveryone\fR
+时，会合成一个为所有人（S\-1\-1\-0）授予完全权限的 ACL\&。
+.sp
+此选项的默认值为
+\fIeveryone\fR\&。
+.RE
+.PP
+nfs4acl_xattr:xattr_name = STRING
+.RS 4
+此参数配置用于存储编组后 ACL 的扩展属性名\&。
+.sp
+默认值取决于
+\fInfs4acl_xattr:encoding\fR 的设置\&。
+.RE
+.PP
+nfs4acl_xattr:nfs4_id_numeric = yes|no (default: no)
+.RS 4
+此参数告知模块 NFS4 服务器在网络上如何编码用户和组标识\&。
+使用默认设置时，模块期望标识按 NFS4 RFC 规定编码为
+user@domain\&。
+.sp
+设置为
+\fIyes\fR
+时，模块期望标识是数字字符串\&。
+.sp
+此选项默认为\fIno\fR\&。
+.RE
+.PP
+nfs4acl_xattr:validate_mode = yes|no
+.RS 4
+此参数配置模块是否强制要求目录的 POSIX 模式为 0777、
+文件为 0666\&。如果不满足此约束，
+包含 ACL 块的 xattr 将被丢弃\&。
+.sp
+默认值取决于
+\fInfs4acl_xattr:encoding\fR 的设置：设置为
+\fInfs\fR
+时此设置默认禁用，否则启用\&。
+.RE
+.SH "示例"
+.PP
+可以如下使用本模块通过 Samba 导出目录：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+      \fI[samba_gpfs_share]\fR
+      \m[blue]\fBvfs objects = nfs4acl_xattr\fR\m[]
+      \m[blue]\fBpath = /foo/bar\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
