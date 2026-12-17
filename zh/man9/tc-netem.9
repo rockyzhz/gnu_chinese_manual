@@ -1,0 +1,420 @@
+.ll 140
+.TH "NETEM" "9" "25 November 2011" "iproute2" "系统管理命令"
+.SH "名称"
+.ad l
+netem \- 网络仿真器
+.SH "概述"
+.ad l
+.B "tc qdisc ... dev"
+.IR DEVICE " ] "
+.BR "add netem"
+.I OPTIONS
+
+.IR OPTIONS " := [ " LIMIT " ] [ " DELAY " ] [ " LOSS \
+" ] [ " CORRUPT " ] [ " DUPLICATION " ] [ " REORDERING " ] [ " RATE \
+" ] [ " SLOT " ] [ " SEED " ]"
+
+.IR LIMIT " := "
+.B limit
+.I packets
+
+.IR DELAY " := "
+.BI delay
+.IR TIME " [ " JITTER " [ " CORRELATION " ]]]"
+.br
+       [
+.BR distribution " { "uniform " | " normal " | " pareto " | " paretonormal " } ]"
+
+.IR LOSS " := "
+.BR loss " { "
+.BI random
+.IR PERCENT " [ " CORRELATION " ]  |"
+.br
+.RB "               " state
+.IR p13 " [ " p31 " [ " p32 " [ " p23 " [ " p14 "]]]] |"
+.br
+.RB "               " gemodel
+.IR p " [ " r " [ " 1-h " [ " 1-k " ]]] } "
+.RB  " [ " ecn " ] "
+
+.IR CORRUPT " := "
+.B corrupt
+.IR PERCENT " [ " CORRELATION " ]]"
+
+.IR DUPLICATION " := "
+.B duplicate
+.IR PERCENT " [ " CORRELATION " ]]"
+
+.IR REORDERING " := "
+.B reorder
+.IR PERCENT " [ " CORRELATION " ] [ "
+.B gap
+.IR DISTANCE " ]"
+
+.IR RATE " := "
+.B rate
+.IR RATE " [ " PACKETOVERHEAD " [ " CELLSIZE " [ " CELLOVERHEAD " ]]]]"
+
+.IR SLOT " := "
+.BR slot " { "
+.IR MIN_DELAY " [ " MAX_DELAY " ] |"
+.br
+.RB "               " distribution " { "uniform " | " normal " | " pareto " | " paretonormal " | "
+.IR FILE " } " DELAY " " JITTER " } "
+.br
+.RB "             [ " packets
+.IR PACKETS " ] [ "
+.BR bytes
+.IR BYTES " ]"
+
+.IR SEED " := "
+.B seed
+.I VALUE
+
+.SH "描述"
+.ad l
+.B netem
+排队规则通过模拟真实网络的特性来测试协议，
+提供网络仿真功能。
+
+该排队规则对数据包施加一种或多种网络损伤，
+例如：延迟、丢包、重复和包损坏。
+
+.SH "参数"
+.ad l
+.TP
+.BI limit " COUNT"
+限制排队规则在实施延迟时可容纳的最大数据包数。
+
+.TP
+.B delay
+.IR TIME " [ " JITTER " [ " CORRELATION " ]]]"
+.br
+在发送前延迟数据包。
+可选参数允许引入延迟变化和相关性。
+延迟和抖动值以毫秒为单位；
+相关性通过指定一个百分比来设置，
+表示前一次延迟对当前随机值的影响程度。
+
+.TP
+.BI distribution " TYPE"
+指定延迟分布的模式。
+.RS
+.TP
+.B uniform
+使用等权重的数据包延迟分布。
+.TP
+.B normal
+使用高斯延迟分布。
+有时也称钟形曲线。
+.TP
+.B pareto
+使用帕累托数据包延迟分布。
+这可用于模拟长尾分布。
+.TP
+.B paretonormal
+这是
+.B pareto
+与
+.B normal
+分布的混合，
+兼具钟形曲线和长尾的特性。
+.RE
+
+.TP
+.BI loss " MODEL"
+根据丢包模型丢弃数据包。
+.I MODEL
+可为以下之一：
+.RS
+.TP
+.BI random " PERCENT"
+每个数据包的丢失都是独立的。
+.TP
+.BI state " P13 [ P31 [ P32 [ P23 P14 ]]]"
+使用 4 状态马尔可夫链描述丢包。
+.br
+.I P13
+为丢包率。
+可选参数可将模型扩展为 2 状态的
+.IR P31 、
+3 状态的
+.IR P23 、
+.I P32
+以及 4 状态的
+.IR P14 。
+
+马尔可夫链的状态为：
+.RS
+.TP
+.B 1
+数据包正常接收（无丢包）。
+.TP
+.B 2
+突发内的正常接收。
+.TP
+.B 3
+突发性丢包。
+.TP
+.B 4
+独立丢包。
+.RE
+
+.TP
+.BI gemodel " PERCENT [ R [ 1-H [ 1-K ]]]"
+使用 Gilbert-Elliot（突发丢包）模型，依据：
+.RS
+.TP
+.I PERCENT
+进入坏（有损）状态的概率。
+.TP
+.I R
+退出坏状态的概率。
+.TP
+.I "1-H"
+坏状态下的丢包概率。
+.TP
+.I "1-K"
+好状态下的丢包概率。
+.RE
+.RE
+
+.TP
+.B ecn
+使用显式拥塞通知（ECN）标记数据包，
+而不是将其丢弃。
+必须使用丢包模型才能启用此功能。
+.TP
+.BI corrupt " PERCENT"
+根据
+.IR PERCENT
+在随机位置修改数据包的内容。
+.TP
+.BI duplicate " PERCENT"
+在入队前创建数据包的副本。
+.TP
+.BI reorder " PERCENT"
+修改队列中数据包的顺序。
+.TP
+.BI gap " DISTANCE"
+立即发送部分数据包。
+前
+.I "(DISTANCE - 1)"
+个数据包被延迟，下一个数据包立即发送。
+
+.TP
+.BI rate " RATE [ PACKETOVERHEAD [ CELLSIZE  [ CELLOVERHEAD ]]]"
+根据数据包大小延迟数据包，以模拟固定链路速度。
+可选参数：
+.RS
+.TP
+.I PACKETOVERHEAD
+以字节为单位指定每个数据包的开销。
+用于模拟额外的链路层首部。
+负值可用于模拟以太网首部被剥离时
+（例如 -14）或使用首部压缩时的情形。
+.TP
+.I CELLSIZE
+模拟类似 ATM 的链路层方案。
+.TP
+.I CELLOVERHEAD
+指定每个信元的开销。
+.RE
+
+速率节流受包括内核时钟粒度在内的多种因素影响。
+这会表现为人为的数据包压缩（突发）。
+
+.TP
+.BI slot " MIN_DELAY [  MAX_DELAY  ]"
+允许模拟时隙网络。
+将累积的数据包推迟到某个时隙内交付。
+每个可用时隙都配置一个获取所需的最小延迟，
+以及一个可选的最大延迟。
+.TP
+.B slot distribution
+允许像数据包延迟的
+.B distribution
+选项那样基于分布进行配置。
+
+这些时隙选项可以粗略近似
+DOCSIS、WiFi 和 LTE 等突发型 MAC。
+
+时隙仿真受若干因素限制：与速率一样，
+它受内核对时钟的粒度影响，
+而且在时隙内交付许多数据包的尝试会被
+定时器分辨率抹平，也受底层原生带宽影响。
+
+时隙可以与速率结合使用，此时会出现复杂行为：
+由速率，或由每时隙字节数或数据包数限制，
+决定实际交付速率。
+
+.TP
+.BI seed " VALUE"
+指定一个种子，以引导并复现随机生成的
+丢包或损坏事件。
+
+.SH "限制"
+.ad l
+netem 受内核对定时器粒度的限制。
+速率和延迟可能受时钟中断影响。
+.PP
+混用多种重排序形式可能导致意外结果。
+任何重排序方法要生效，都需要一些延迟。
+如果延迟小于包间到达时间，
+就不会看到重排序。
+由于 TSQ（TCP 小队列）等机制，
+要使 TCP 性能测试结果真实，
+必须将 netem 放在接收主机的入口。
+.PP
+netem 可以与其他 qdisc 组合，但并不总能生效，
+因为 netem 使用 skb 控制块来设置延迟。
+
+.SH "示例"
+.ad l
+.PP
+.EX
+# tc qdisc add dev eth0 root netem delay 100ms
+.EE
+.RS 4
+为从 eth0 设备发出的所有数据包增加固定量的延迟。
+每个数据包都会增加 100ms ± 10ms 的延迟。
+.RE
+.PP
+.EX
+# tc qdisc change dev eth0 root netem delay 100ms 10ms 25%
+.EE
+.RS 4
+这会造成 100ms ± 10ms 的附加延迟，
+并且下一个数据包的延迟值将按最近一次延迟的
+25% 产生偏移。
+这不是真正的统计相关性，而是一种近似。
+.RE
+.PP
+.EX
+# tc qdisc change dev eth0 root netem delay 100ms 20ms distribution normal
+.EE
+.RS 4
+按正态分布（钟形曲线）延迟数据包，
+范围为 100ms ± 20ms。
+.RE
+.PP
+.EX
+# tc qdisc change dev eth0 root netem loss 0.1%
+.EE
+.RS 4
+这会使千分之一（即 1000 个中有 1 个）的数据包
+被随机丢弃。
+
+也可以添加可选的相关性。
+这会使随机数生成器的随机性降低，
+可用于模拟突发性丢包。
+.RE
+.PP
+.EX
+# tc qdisc change dev eth0 root netem duplicate 1%
+.EE
+.RS 4
+这会使在 eth0 上发送的百分之一的数据包被复制。
+.RE
+.PP
+.EX
+# tc qdisc change dev eth0 root netem loss 0.3% 25%
+.EE
+.RS 4
+这将导致 0.3% 的数据包丢失，
+且每个后续概率都会按前一个概率的 25% 产生偏移。
+.RE
+.PP
+有两种方式指定重排序。
+gap 方法使用固定序列，每隔 N 个数据包重排一次。
+.EX
+# tc qdisc change dev eth0 root netem gap 5 delay 10ms
+.EE
+.RS 4
+这会使每第 5 个（第 10、15、… 个）数据包立即发送，
+其余每个数据包延迟 10ms。
+这是可预测的，适用于重组等基础协议测试。
+.RE
+.PP
+reorder 形式使用一定百分比的数据包发生乱序。
+.EX
+# tc qdisc change dev eth0 root netem delay 10ms reorder 25% 50%
+.EE
+在此示例中，25% 的数据包（相关性为 50%）
+将立即发送，其余数据包延迟 10ms。
+.PP
+如果抖动足够大，数据包也会被重排序。
+.EX
+# tc qdisc change dev eth0 root netem delay 100ms 75ms
+.EE
+.RS 4
+如果第一个数据包获得 100ms 的随机延迟
+（基础 100ms - 抖动 0ms），
+而第二个数据包在 1ms 后发送并获得 50ms 的延迟
+（基础 100ms - 抖动 50ms）；
+第二个数据包将先被发送。
+这是因为 netem 内部的排队规则 tfifo 会
+按发送时间保持数据包顺序。
+.RE
+.PP
+如果不希望出现这种行为，可将内部的
+排队规则 tfifo 替换为简单的 FIFO 排队规则。
+.EX
+# tc qdisc add dev eth0 root handle 1: netem delay 10ms 100ms
+# tc qdisc add dev eth0 parent 1:1 pfifo limit 1000
+.EE
+
+.PP
+使用速率控制和信元大小的示例。
+.EX
+# tc qdisc add dev eth0 root netem rate 5kbit 20 100 5
+.EE
+.RS 4
+以 5kbit 的速率、每包 20 字节的开销、
+100 字节的信元大小和每信元 5 字节的开销，
+延迟 eth0 设备上的所有出站数据包。
+.RE
+
+.PP
+可以使用流量分类有选择地施加损伤。
+.EX
+# tc qdisc add dev eth0 root handle 1: prio
+# tc qdisc add dev eth0 parent 1:3 handle 30: \
+   tbf rate 20kbit buffer 1600 limit  3000
+# tc qdisc add dev eth0 parent 30:1 handle 31: \
+   netem delay 200ms 10ms distribution normal
+# tc filter add dev eth0 protocol ip parent 1:0 prio 3 u32 \
+   match ip dst 65.172.181.4/32 flowid 1:3
+.EE
+.RS 4
+此示例使用优先级排队规则；
+添加一个 TBF 进行速率控制；再加一个简单的 netem 延迟。
+过滤器将所有发往 65.172.181.4 的数据包归类为优先级 3。
+.PP
+.SH "来源"
+.ad l
+.IP " 1. " 4
+Hemminger S. , "Network Emulation with NetEm", Open Source Development Lab,
+April 2005
+.UR http://devresources.linux-foundation.org/shemminger/netem/LCA2005_paper.pdf
+.UE
+
+.IP " 2. " 4
+Salsano S., Ludovici F., Ordine A., "Definition of a general and intuitive loss
+model for packet networks and its implementation in the Netem module in the
+Linux kernel", available at
+.UR http://netgroup.uniroma2.it/NetemCLG
+.UE
+
+.SH "相关命令"
+.ad l
+.BR tc (8)
+
+.SH "作者"
+.ad l
+Netem 由 Linux 基金会的 Stephen Hemminger 编写，
+其灵感来自 NISTnet。
+
+原始手册页由 Fabio Ludovici
+<fabio.ludovici at yahoo dot it> 和 Hagen Paul Pfeifer
+<hagen@jauu.net> 编写。
