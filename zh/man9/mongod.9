@@ -1,0 +1,2950 @@
+.ll 140
+.TH "MONGOD" "9" "" "" "MongoDB 数据库系统"
+.SH "名称"
+mongod \- MongoDB 数据库服务器
+.SH "概述"
+\fBmongod\f1 是 MongoDB 系统的主守护进程。它负责处理数据请求、
+管理数据访问，并执行后台管理操作。
+.PP
+本文档完整概述了 \fBmongod\f1\& 的所有命令行选项。这些命令行
+选项主要用于测试：在常规运行中，应使用 \fB配置文件选项\f1
+来控制数据库的行为。
+.PP
+\fB配置文件设置与命令行选项映射\f1
+.PP
+在 TLS 1.1+ 可用的系统上，MongoDB 禁用对 TLS 1.0
+加密的支持。
+.SH "兼容性"
+.PP
+以下环境中托管的部署使用 \fBmongod\f1：
+.RS
+.IP \(bu 2
+MongoDB Atlas (https://www.mongodb.com/docs/atlas?tck=docs_server)：云端
+MongoDB 部署的全托管服务
+.RE
+.PP
+MongoDB Atlas 为所有 MongoDB Atlas 部署管理 \fBmongod\f1。
+.RS
+.IP \(bu 2
+\fBMongoDB Enterprise\f1：基于订阅、由用户自行管理的
+MongoDB 版本
+.IP \(bu 2
+\fBMongoDB Community\f1：源代码可用、免费使用且由用户自行管理的
+MongoDB 版本
+.RE
+.SH "注意事项"
+.RS
+.IP \(bu 2
+\fBmongod\f1\f1 包含一种 \fB全时诊断数据采集\f1 机制，用于协助
+MongoDB 工程师排查部署问题。如果该线程失败，将终止发起它的
+进程。为避免最常见的失败，请确认运行该进程的用户有权限创建
+FTDC 的 \fBdiagnostic.data\f1 目录。对于 \fBmongod\f1，该目录位于
+\fBstorage.dbPath\f1\f1\& 内。对于 \fBmongos\f1，该目录与
+\fBsystemLog.path\f1\f1\& 同级。
+.RE
+.SH "选项"
+.RS
+.IP \(bu 2
+MongoDB 始终启用日志记录（journaling）。因此，MongoDB 移除了
+\fBstorage.journal.enabled\f1 选项以及对应的 \fB\-\-journal\f1 和
+\fB\-\-nojournal\f1 命令行选项。
+.RE
+.RS
+.IP \(bu 2
+MongoDB 移除了 \fB\-\-cpu\f1 命令行选项。
+.RE
+.RS
+.IP \(bu 2
+MongoDB 移除了 \fB\-\-serviceExecutor\f1 命令行选项以及对应的
+\fBnet.serviceExecutor\f1 配置选项。
+.RE
+.SS "核心选项"
+.PP
+\fBmongod \-\-help\f1、\fBmongod \-h\f1
+.RS
+.PP
+返回有关 \fBmongod\f1\& 的选项和用法信息。
+.RE
+.PP
+\fBmongod \-\-version\f1
+.RS
+.PP
+返回 \fBmongod\f1 的发行版本号。
+.RE
+.PP
+\fBmongod \-\-config\f1、\fBmongod \-f\f1
+.RS
+.PP
+指定用于运行时配置选项的配置文件。对于 \fBmongod\f1\& 的运行时
+配置，配置文件是首选方法。这些选项与命令行配置选项等效。
+有关更多信息，请参见 \fB配置文件选项\f1。
+.PP
+请确保配置文件使用 ASCII 编码。\fBmongod\f1 实例不支持非 ASCII
+编码（包括 UTF\-8）的配置文件。
+.RE
+.PP
+\fBmongod \-\-configExpand\f1
+.RS
+.PP
+\fI默认值\f1：无
+.PP
+允许在配置文件中使用 \fB扩展指令\f1。扩展指令允许为配置文件
+选项设置来自外部的值。
+.PP
+\fB\-\-configExpand\f1\f1 支持以下扩展指令：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+描述
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBnone\f1
+.IP \(bu 4
+默认值。\fBmongod\f1 不展开扩展指令。如果任何配置文件设置使用了
+扩展指令，\fBmongod\f1 将无法启动。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBrest\f1
+.IP \(bu 4
+\fBmongod\f1 在解析配置文件时展开 \fB__rest\f1 扩展指令。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBexec\f1
+.IP \(bu 4
+\fBmongod\f1 在解析配置文件时展开 \fB__exec\f1 扩展指令。
+.RE
+.RE
+.PP
+可以用逗号分隔的列表指定多个扩展指令，例如：\fBrest, exec\f1\&。
+如果配置文件包含未在 \fB\-\-configExpand\f1\f1 中指定的扩展指令，
+\fBmongod\f1 将返回错误并终止。
+.PP
+有关扩展指令的更多信息，请参见配置文件的
+\fB外部来源的配置文件值\f1。
+.RE
+.PP
+\fBmongod \-\-verbose\f1、\fBmongod \-v\f1
+.RS
+.PP
+增加向标准输出或日志文件返回的内部报告数量。使用 \fB\-v\f1 形式
+时，可通过多次包含该选项来提高详细程度，例如：\fB\-vvvvv\f1\&。
+.PP
+从 4.2 版本开始，MongoDB 在 \fB日志消息\f1\& 中包含 Debug 详细
+级别（1\-5）。例如，如果详细级别为 2，MongoDB 记录 \fBD2\f1\&。
+在以前的版本中，MongoDB 日志消息仅为 Debug 级别指定 \fBD\f1\&。
+.RE
+.PP
+\fBmongod \-\-quiet\f1
+.RS
+.PP
+以安静模式运行 \fBmongod\f1，尝试限制输出量。
+.PP
+此选项会抑制：
+.RS
+.IP \(bu 2
+来自 \fB数据库命令\f1 的输出
+.IP \(bu 2
+复制活动
+.IP \(bu 2
+连接已接受事件
+.IP \(bu 2
+连接已关闭事件
+.RE
+.RE
+.PP
+\fBmongod \-\-port\f1
+.RS
+.PP
+\fI默认值\f1：
+.RS
+.IP \(bu 2
+27017：如果 \fBmongod\f1 不是分片成员或配置服务器成员
+.IP \(bu 2
+27018：如果 \fBmongod\f1 是 \fB分片成员\f1\f1
+.IP \(bu 2
+27019：如果 \fBmongod\f1 是 \fB配置服务器成员\f1\f1
+.RE
+.PP
+MongoDB 实例用于监听客户端连接的 TCP 端口。
+.PP
+\fB\-\-port\f1 选项接受 \fB0\f1 到 \fB65535\f1 之间的值。将端口
+设为 \fB0\f1 会配置 \fBmongod\f1 使用操作系统分配的任意端口。
+.RE
+.PP
+\fBmongod \-\-bind_ip\f1
+.RS
+.PP
+\fI默认值\f1：localhost
+.PP
+\fBmongod\f1 监听客户端连接所使用的主机名和/或 IP 地址和/或完整的
+Unix 域套接字路径。你可以将 \fBmongod\f1 绑定到任意接口。要绑定
+多个地址，请输入以逗号分隔的值列表。
+.PP
+可以同时指定 IPv4 和 IPv6 地址，或解析为 IPv4 或 IPv6 地址的
+主机名。
+.PP
+如果向 \fB\-\-bind_ip\f1\f1 指定 IPv6 地址\fI或\f1解析为 IPv6 地址
+的主机名，必须以 \fB\-\-ipv6\f1\f1 启动 \fBmongod\f1 以启用 IPv6
+支持。向 \fB\-\-bind_ip\f1\f1 指定 IPv6 地址不会启用 IPv6 支持。
+.PP
+如果指定链路本地 IPv6 地址 (https://en.wikipedia.org/wiki/Link\-local_address#IPv6)
+（\fBfe80::/10\f1），必须为该地址附加区域索引
+(https://en.wikipedia.org/wiki/IPv6_address#Scoped_literal_IPv6_addresses_(with_zone_index))
+（即 \fBfe80::<address>%<adapter\-name>\f1）。
+.PP
+为避免因 IP 地址变化而更新配置，请使用 DNS 主机名而不是 IP 地址。
+在配置副本集成员或分片集群成员时，使用 DNS 主机名而不是 IP 地址
+尤其重要。
+.PP
+在跨越分裂网络视野配置集群时，请使用主机名而不是 IP 地址。从
+MongoDB 5.0 开始，仅配置 IP 地址的节点将无法通过启动验证而不会
+启动。
+.PP
+在将实例绑定到公开可访问的 IP 地址之前，必须保护集群免受未授权
+访问。完整的安全建议列表请参见 \fB安全检查清单\f1\&。至少应考虑
+\fB启用身份验证\f1 和加固网络基础设施。
+.PP
+有关 IP 绑定的更多信息，请参见 \fBIP 绑定\f1 文档。
+.PP
+要绑定到所有 IPv4 地址，请输入 \fB0.0.0.0\f1\&。
+.PP
+要绑定到所有 IPv4 和 IPv6 地址，请输入 \fB::,0.0.0.0\f1 或星号
+\fB"*"\f1（用引号括起星号以避免文件名模式展开）。或者，使用
+\fBnet.bindIpAll\f1\f1 设置。
+.RS
+.IP \(bu 2
+\fB\-\-bind_ip\f1 和 \fB\-\-bind_ip_all\f1 互斥。同时指定两个选项
+会导致 \fBmongod\f1 抛出错误并终止。
+.IP \(bu 2
+命令行选项 \fB\-\-bind\f1 会覆盖配置文件设置 \fBnet.bindIp\f1\f1\&。
+.RE
+.RE
+.PP
+\fBmongod \-\-bind_ip_all\f1
+.RS
+.PP
+如果指定此项，\fBmongod\f1 实例将绑定到所有 IPv4 地址（即
+\fB0.0.0.0\f1）。如果 \fBmongod\f1 以 \fB\-\-ipv6\f1\f1 启动，
+\fB\-\-bind_ip_all\f1\f1 还会绑定到所有 IPv6 地址（即 \fB::\f1）。
+.PP
+\fBmongod\f1 仅在以 \fB\-\-ipv6\f1\f1 启动时才支持 IPv6。仅指定
+\fB\-\-bind_ip_all\f1\f1 不会启用 IPv6 支持。
+.PP
+在将实例绑定到公开可访问的 IP 地址之前，必须保护集群免受未授权
+访问。完整的安全建议列表请参见 \fB安全检查清单\f1\&。至少应考虑
+\fB启用身份验证\f1 和加固网络基础设施。
+.PP
+有关 IP 绑定的更多信息，请参见 \fBIP 绑定\f1 文档。
+.PP
+或者，可以将 \fB\-\-bind_ip\f1 选项设置为 \fB::,0.0.0.0\f1 或星号
+\fB"*"\f1（用引号括起星号以避免文件名模式展开）。
+.PP
+\fB\-\-bind_ip\f1 和 \fB\-\-bind_ip_all\f1 互斥。即只能指定其中
+之一，不能同时指定两者。
+.RE
+.PP
+\fBmongod \-\-clusterIpSourceAllowlist\f1
+.RS
+.PP
+IP 地址/CIDR（无类别域间路由
+(https://tools.ietf.org/html/rfc4632)）范围列表，\fBmongod\f1 依据
+此列表验证来自副本集其他成员以及（如果属于分片集群）
+\fBmongos\f1\f1 实例的身份验证请求。\fBmongod\f1 会校验来源 IP
+是在列表中显式列出，还是属于列表中的某个 CIDR 范围。如果该 IP
+地址不在列表中，服务器将不会对 \fBmongod\f1 或 \fBmongos\f1\f1
+进行身份验证。
+.PP
+\fB\-\-clusterIpSourceAllowlist\f1\f1 对未启用 \fB身份验证\f1 的
+\fBmongod\f1 没有作用。
+.PP
+\fB\-\-clusterIpSourceAllowlist\f1\f1 接受多个以逗号分隔的 IPv4/6
+地址或无类别域间路由 (CIDR (https://tools.ietf.org/html/rfc4632))
+范围：
+.PP
+.EX
+  mongod \-\-clusterIpSourceAllowlist 192.0.2.0/24,127.0.0.1,::1
+.EE
+.PP
+确保 \fB\-\-clusterIpSourceAllowlist\f1\f1 包含每个副本集成员或
+\fBmongos\f1\f1 的 IP 地址\fI或\f1包含这些地址的 CIDR 范围，以确保
+集群组件之间的通信正常。
+.RE
+.PP
+\fBmongod \-\-clusterIpSourceWhitelist\f1
+.RS
+.PP
+\fI自 5.0 版本起已弃用：\f1
+请改用 \fB\-\-clusterIpSourceAllowlist\f1\f1。
+.PP
+IP 地址/CIDR（无类别域间路由
+(https://tools.ietf.org/html/rfc4632)）范围列表，\fBmongod\f1 依据
+此列表验证来自副本集其他成员以及（如果属于分片集群）
+\fBmongos\f1\f1 实例的身份验证请求。\fBmongod\f1 会校验来源 IP
+是在列表中显式列出，还是属于列表中的某个 CIDR 范围。如果该 IP
+地址不在列表中，服务器将不会对 \fBmongod\f1 或 \fBmongos\f1\f1
+进行身份验证。
+.PP
+\fB\-\-clusterIpSourceWhitelist\f1\f1 对未启用 \fB身份验证\f1 的
+\fBmongod\f1 没有作用。
+.PP
+\fB\-\-clusterIpSourceWhitelist\f1\f1 接受多个以逗号分隔的 IPv4/6
+地址或无类别域间路由 (CIDR (https://tools.ietf.org/html/rfc4632))
+范围：
+.PP
+.EX
+  mongod \-\-clusterIpSourceWhitelist 192.0.2.0/24,127.0.0.1,::1
+.EE
+.PP
+确保 \fB\-\-clusterIpSourceWhitelist\f1\f1 包含每个副本集成员或
+\fBmongos\f1\f1 的 IP 地址\fI或\f1包含这些地址的 CIDR 范围，以确保
+集群组件之间的通信正常。
+.RE
+.PP
+\fBmongod \-\-ipv6\f1
+.RS
+.PP
+启用 IPv6 支持。\fBmongod\f1 默认禁用 IPv6 支持。
+.PP
+设置 \fB\-\-ipv6\f1\f1 \fI不会\f1让 \fBmongod\f1 监听任何本地 IPv6
+地址或接口。要将 \fBmongod\f1 配置为监听 IPv6 接口，必须执行
+以下操作之一：
+.RS
+.IP \(bu 2
+为 \fB\-\-bind_ip\f1\f1 配置一个或多个 IPv6 地址或解析为 IPv6
+地址的主机名，\fB或\f1
+.IP \(bu 2
+将 \fB\-\-bind_ip_all\f1\f1 设为 \fBtrue\f1\&。
+.RE
+.RE
+.PP
+\fBmongod \-\-listenBacklog\f1
+.RS
+.PP
+\fI默认值\f1：目标系统特定的最大值
+.PP
+监听队列中可以存在的最大连接数。
+.PP
+在使用此参数之前，请查阅本地系统的文档以了解其限制和配置要求。
+.PP
+为避免未定义行为，请为此参数指定 \fB1\f1 到本地系统
+\fBSOMAXCONN\f1 常量之间的值。
+.PP
+\fBlistenBacklog\f1 参数的默认值取决于目标系统。在 Linux 上使用
+\fB/proc/sys/net/core/somaxconn\f1。在所有其他目标系统上使用编译时
+常量 \fBSOMAXCONN\f1。\fBSOMAXCONN\f1 是 \fIlisten\f1 系统调用的
+\fIbacklog\f1 参数文档中记录的最大有效值。
+.PP
+某些系统可能以符号方式解释 \fBSOMAXCONN\f1，而另一些系统以数值
+方式解释。实际应用的\fI监听积压\f1可能与 \fBSOMAXCONN\f1 常量或
+\fB\-\-listenBacklog\f1 参数的任何数值解释不同，还可能受到 Linux 上
+\fB/proc/sys/net/core/somaxconn\f1 等系统设置的限制。
+.PP
+按标准字面规定，为 \fBlistenBacklog\f1 参数传递超过本地系统
+\fBSOMAXCONN\f1 常量的值属于未定义行为。较大的值可能被静默地
+整数截断、可能被忽略、可能导致意外的资源消耗，或产生其他不良
+后果。
+.PP
+对于会出现连接峰值的工作负载，如果经验上已知本地系统能够接受
+高于 \fBSOMAXCONN\f1 常量的 \fIbacklog\f1 参数值，将
+\fBlistenBacklog\f1 参数设为更高值可通过减少被迫进入退避状态的
+连接数，降低客户端观察到的操作延迟。
+.RE
+.PP
+\fBmongod \-\-maxConns\f1
+.RS
+.PP
+\fBmongod\f1 接受的最大同时连接数。如果此设置高于操作系统配置的
+最大连接跟踪阈值，则不起作用。
+.PP
+不要为此选项分配过低的值，否则在正常应用程序操作期间会遇到
+错误。
+.RE
+.PP
+\fBmongod \-\-logpath\f1
+.RS
+.PP
+将所有诊断日志信息发送到日志文件，而不是发送到标准输出或主机的
+\fBsyslog\f1 系统。MongoDB 会在你指定的路径创建日志文件。
+.PP
+默认情况下，MongoDB 会移动任何现有日志文件而不是覆盖它。若要改为
+追加到日志文件，请设置 \fB\-\-logappend\f1\f1 选项。
+.RE
+.PP
+\fBmongod \-\-syslog\f1
+.RS
+.PP
+将所有日志输出发送到主机的 \fBsyslog\f1 系统，而不是发送到标准
+输出或日志文件（\fB\-\-logpath\f1\f1）。
+.PP
+\fB\-\-syslog\f1\f1 选项在 Windows 上不受支持。
+.PP
+\fBsyslog\f1 守护进程在记录消息时生成时间戳，而不是在 MongoDB 发出
+消息时生成。这可能导致日志条目的时间戳产生误导，尤其是在系统负载
+很高时。我们建议生产系统使用 \fB\-\-logpath\f1\f1 选项以确保时间戳
+准确。
+.PP
+MongoDB 在其发往 \fBsyslog\f1\& 的日志消息中包含 \fBcomponent\f1。
+.PP
+.EX
+  ...  ACCESS   [repl writer worker 5] Unsupported modification to roles collection ...
+.EE
+.RE
+.PP
+\fBmongod \-\-syslogFacility\f1
+.RS
+.PP
+\fI默认值\f1：user
+.PP
+指定将消息记录到 syslog 时使用的设施级别。你指定的值必须得到操作
+系统的 syslog 实现支持。要使用此选项，必须启用
+\fB\-\-syslog\f1\f1 选项。
+.RE
+.PP
+\fBmongod \-\-logappend\f1
+.RS
+.PP
+当 \fBmongod\f1 实例重新启动时，将新条目追加到现有日志文件的末尾。
+不使用此选项时，\fBmongod\f1 会备份现有日志并创建新文件。
+.RE
+.PP
+\fBmongod \-\-logRotate\f1
+.RS
+.PP
+\fI默认值\f1：rename
+.PP
+确定在轮转服务器日志和/或审计日志时 \fBlogRotate\f1\f1 命令的行为。
+指定 \fBrename\f1 或 \fBreopen\f1：
+.RS
+.IP \(bu 2
+\fBrename\f1 重命名日志文件。
+.IP \(bu 2
+\fBreopen\f1 按照典型的 Linux/Unix 日志轮转行为关闭并重新打开日志
+文件。使用 Linux/Unix logrotate 工具时请使用 \fBreopen\f1 以避免
+日志丢失。
+.IP
+如果指定 \fBreopen\f1，还必须同时使用 \fB\-\-logappend\f1\f1\&。
+.RE
+.RE
+.PP
+\fBmongod \-\-timeStampFormat\f1
+.RS
+.PP
+\fI默认值\f1：iso8601\-local
+.PP
+日志消息中时间戳的时间格式。请指定以下值之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+描述
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBiso8601\-utc\f1
+.IP \(bu 4
+以 ISO\-8601 格式显示协调世界时（UTC）时间戳。例如，纽约在纪元
+开始时的值为：\fB1970\-01\-01T00:00:00.000Z\f1
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBiso8601\-local\f1
+.IP \(bu 4
+以 ISO\-8601 格式显示本地时间的时间戳。例如，纽约在纪元开始时的
+值为：\fB1969\-12\-31T19:00:00.000\-05:00\f1
+.RE
+.RE
+.PP
+\fB\-\-timeStampFormat\f1\f1 不再支持 \fBctime\f1\&。\fBctime\f1
+格式日期的示例为：\fBWed Dec 31 18:17:54.811\f1\&。
+.RE
+.PP
+\fBmongod \-\-traceExceptions\f1
+.RS
+.PP
+仅用于内部诊断。
+.RE
+.PP
+\fBmongod \-\-pidfilepath\f1
+.RS
+.PP
+指定用于存储 \fBmongod\f1 进程的进程 ID（PID）的文件位置。运行
+\fBmongod\f1 或 \fBmongos\f1 进程的用户必须能够写入此路径。如果未
+指定 \fB\-\-pidfilepath\f1\f1 选项，该进程不会创建 PID 文件。此选项
+通常仅在与 \fB\-\-fork\f1\f1 选项结合使用时有用。
+.PP
+在 Linux 上，PID 文件管理通常由发行版的初始化系统负责：通常是
+\fB/etc/init.d\f1 目录中的服务文件，或通过 \fBsystemctl\f1 注册的
+systemd 单元文件。仅当你未使用这些初始化系统之一时，才使用
+\fB\-\-pidfilepath\f1\f1 选项。有关更多信息，请参见适用于你的操作
+系统的相应 \fB安装指南\f1。
+.PP
+在 macOS 上，PID 文件管理通常由 \fBbrew\f1 处理。仅当你未在 macOS
+系统上使用 \fBbrew\f1 时，才使用 \fB\-\-pidfilepath\f1\f1 选项。有关
+更多信息，请参见适用于你的操作系统的相应安装指南。
+.RE
+.PP
+\fBmongod \-\-keyFile\f1
+.RS
+.PP
+指定密钥文件的路径，该文件存储 MongoDB 实例在 \fB分片集群\f1 或
+\fB副本集\f1\& 中相互进行身份验证时使用的共享密钥。
+\fB\-\-keyFile\f1\f1 隐含 \fB\-\-auth\f1\f1\&。有关更多信息，请参见
+\fB内部/成员身份验证\f1。
+.PP
+\fB用于内部成员身份验证的密钥文件\f1 使用 YAML 格式，允许在密钥
+文件中包含多个密钥。YAML 格式接受以下任一形式：
+.RS
+.IP \(bu 2
+单个密钥字符串（与早期版本相同）
+.IP \(bu 2
+密钥字符串序列
+.RE
+.PP
+YAML 格式与使用文本文件格式的现有单密钥密钥文件兼容。
+.RE
+.PP
+\fBmongod \-\-setParameter\f1
+.RS
+.PP
+指定 \fBMongoDB 服务器参数\f1 中描述的某个 MongoDB 参数。可以指定
+多个 \fBsetParameter\f1 字段。
+.RE
+.PP
+\fBmongod \-\-nounixsocket\f1
+.RS
+.PP
+禁用对 UNIX 域套接字的监听。\fB\-\-nounixsocket\f1\f1 仅适用于基于
+Unix 的系统。
+.PP
+\fBmongod\f1 进程始终监听 UNIX 套接字，除非以下情况之一成立：
+.RS
+.IP \(bu 2
+设置了 \fB\-\-nounixsocket\f1\f1
+.IP \(bu 2
+未设置 \fBnet.bindIp\f1\f1
+.IP \(bu 2
+\fBnet.bindIp\f1\f1 未指定 \fBlocalhost\f1 或其关联的 IP 地址
+.RE
+.PP
+从官方 \fB\&.deb\f1 和 \fB\&.rpm\f1 软件包安装的 \fBmongod\f1 默认将
+\fBbind_ip\f1 配置设为 \fB127.0.0.1\f1。
+.RE
+.PP
+\fBmongod \-\-unixSocketPrefix\f1
+.RS
+.PP
+\fI默认值\f1：/tmp
+.PP
+UNIX 套接字的路径。\fB\-\-unixSocketPrefix\f1\f1 仅适用于基于 Unix
+的系统。
+.PP
+如果此选项没有值，\fBmongod\f1 进程会创建以 \fB/tmp\f1 为前缀的
+套接字。MongoDB 会创建并监听 UNIX 套接字，除非以下情况之一成立：
+.RS
+.IP \(bu 2
+\fBnet.unixDomainSocket.enabled\f1\f1 为 \fBfalse\f1
+.IP \(bu 2
+设置了 \fB\-\-nounixsocket\f1\f1
+.IP \(bu 2
+未设置 \fBnet.bindIp\f1\f1
+.IP \(bu 2
+\fBnet.bindIp\f1\f1 未指定 \fBlocalhost\f1 或其关联的 IP 地址
+.RE
+.RE
+.PP
+\fBmongod \-\-filePermissions\f1
+.RS
+.PP
+\fI默认值\f1：\fB0700\f1
+.PP
+设置 UNIX 域套接字文件的权限。
+.PP
+\fB\-\-filePermissions\f1\f1 仅适用于基于 Unix 的系统。
+.RE
+.PP
+\fBmongod \-\-fork\f1
+.RS
+.PP
+启用一种 \fB守护进程\f1 模式，在后台运行 \fBmongod\f1 进程。
+\fB\-\-fork\f1\f1 选项在 Windows 上不受支持。
+.PP
+默认情况下，\fBmongod\f1 不作为守护进程运行。可以通过
+\fB\-\-fork\f1\f1 或负责守护进程化的控制进程（如 \fBupstart\f1 或
+\fBsystemd\f1\&）将 \fBmongod\f1 作为守护进程运行。
+.PP
+要使用 \fB\-\-fork\f1\f1，请使用以下方式之一为 \fBmongod\f1 配置
+日志输出：
+.RS
+.IP \(bu 2
+\fB\-\-logpath\f1\f1
+.IP \(bu 2
+\fB\-\-syslog\f1\f1
+.RE
+.RE
+.PP
+\fBmongod \-\-auth\f1
+.RS
+.PP
+启用授权，以控制用户对数据库资源和操作的访问。启用授权后，
+MongoDB 要求所有客户端先进行身份验证，以确定该客户端的访问权限。
+.PP
+要配置用户，请使用 \fBmongosh\f1\f1 客户端。如果没有任何用户，
+在你创建第一个用户之前，localhost 接口可以访问数据库。
+.PP
+有关更多信息，请参见 \fB安全性\f1。
+.RE
+.PP
+\fBmongod \-\-noauth\f1
+.RS
+.PP
+禁用身份验证。目前为默认值。保留此选项是为了将来的兼容性和清晰性。
+.RE
+.PP
+\fBmongod \-\-transitionToAuth\f1
+.RS
+.PP
+允许 \fBmongod\f1 接受并创建与部署中其他 \fBmongod\f1 和
+\fBmongos\f1\f1 实例之间经过身份验证和未经身份验证的连接。用于将
+副本集或分片集群从无身份验证配置滚动过渡到\fB内部身份验证\f1\&。
+需要指定一种\fB内部身份验证\f1机制，例如 \fB\-\-keyFile\f1\f1\&。
+.PP
+例如，如果将\fB密钥文件\f1用于\fB内部身份验证\f1，\fBmongod\f1 会对
+部署中任何使用匹配密钥文件的 \fBmongod\f1 或 \fBmongos\f1\f1 创建
+经过身份验证的连接。如果安全机制不匹配，\fBmongod\f1 则改用未经
+身份验证的连接。
+.PP
+使用 \fB\-\-transitionToAuth\f1\f1 运行的 \fBmongod\f1 不强制执行
+\fB用户访问控制\f1\&。用户可以在没有任何访问控制检查的情况下连接
+到你的部署，并执行读、写和管理操作。
+.PP
+启用了\fB内部身份验证\f1 且\fI未\f1使用
+\fB\-\-transitionToAuth\f1\f1 的 \fBmongod\f1 要求客户端使用
+\fB用户访问控制\f1\& 进行连接。在未使用
+\fB\-\-transitionToAuth\f1\f1 重启 \fBmongod\f1 之前，请先更新
+客户端，使其使用合适的 \fB用户\f1 连接 \fBmongod\f1。
+.RE
+.PP
+\fBmongod \-\-sysinfo\f1
+.RS
+.PP
+返回诊断系统信息，然后退出。该信息提供页面大小、物理页面数以及
+可用物理页面数。
+.RE
+.PP
+\fBmongod \-\-noscripting\f1
+.RS
+.PP
+禁用脚本引擎。
+.RE
+.PP
+\fBmongod \-\-notablescan\f1
+.RS
+.PP
+禁止需要集合扫描的操作。有关更多信息，请参见
+\fBnotablescan\f1\f1。
+.RE
+.PP
+\fBmongod \-\-shutdown\f1
+.RS
+.PP
+\fB\-\-shutdown\f1\f1 选项会干净且安全地终止 \fBmongod\f1 进程。
+使用此选项调用 \fBmongod\f1 时，必须直接或通过\fB配置文件\f1 和
+\fB\-\-config\f1\f1 选项设置 \fB\-\-dbpath\f1\f1 选项。
+.PP
+\fB\-\-shutdown\f1\f1 选项仅在 Linux 系统上可用。
+.PP
+有关其他关闭方式，另请参见\fB停止 mongod\f1 进程\f1\&。
+.RE
+.PP
+\fBmongod \-\-redactClientLogData\f1
+.RS
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+使用 \fB\-\-redactClientLogData\f1\f1 运行的 \fBmongod\f1 会在记录
+日志之前，隐去特定日志事件附带的任何消息。这可防止 \fBmongod\f1
+将数据库上存储的可能敏感的数据写入诊断日志。错误或操作代码、行号
+以及源文件名等元数据仍会在日志中可见。
+.PP
+将 \fB\-\-redactClientLogData\f1\f1 与\fB静态加密\f1 和
+\fBTLS/SSL（传输加密）\f1 结合使用，以帮助满足合规性要求。
+.PP
+例如，MongoDB 部署可能在一个或多个集合中存储个人身份信息
+（PII）。\fBmongod\f1 会记录与 CRUD 操作、分片元数据等相关的事件。
+\fBmongod\f1 可能在这些日志操作中暴露 PII。使用
+\fB\-\-redactClientLogData\f1\f1 运行的 \fBmongod\f1 会在将这些事件
+输出到日志之前移除其附带的任何消息，从而有效地移除 PII。
+.PP
+由于缺少与日志事件相关的数据，对使用
+\fB\-\-redactClientLogData\f1\f1 运行的 \fBmongod\f1 进行诊断可能会
+更加困难。有关 \fB\-\-redactClientLogData\f1\f1 对日志输出影响的示例，
+请参见\fB进程日志记录\f1 手册页。
+.PP
+在正在运行的 \fBmongod\f1 上，可使用 \fBsetParameter\f1\f1 及
+\fBredactClientLogData\f1\f1 参数来配置此设置。
+.RE
+.PP
+\fBmongod \-\-networkMessageCompressors\f1
+.RS
+.PP
+\fI默认值\f1：snappy,zstd,zlib
+.PP
+指定此 \fBmongod\f1 实例与以下对象通信时使用的默认压缩器：
+.RS
+.IP \(bu 2
+如果该实例是副本集或分片集群的一部分，则为部署的其他成员
+.IP \(bu 2
+\fBmongosh\f1\f1
+.IP \(bu 2
+支持 \fBOP_COMPRESSED\f1 消息格式的驱动程序。
+.RE
+.PP
+MongoDB 支持以下压缩器：
+.RS
+.IP \(bu 2
+\fBsnappy\f1
+.IP \(bu 2
+\fBzlib\f1
+.IP \(bu 2
+\fBzstd\f1
+.RE
+.PP
+\fBmongod\f1 和 \fBmongos\f1\f1 实例默认使用
+\fBsnappy,zstd,zlib\f1 压缩器，顺序如上。
+.PP
+要禁用网络压缩，请将该值设为 \fBdisabled\f1\&。
+.PP
+当双方都启用网络压缩时，消息才会被压缩。否则，双方之间的消息
+保持未压缩。
+.PP
+如果指定多个压缩器，则列出压缩器的顺序以及通信发起方都很重要。
+例如，如果 \fBmongosh\f1\f1 指定网络压缩器 \fBzlib,snappy\f1，
+而 \fBmongod\f1\f1 指定 \fBsnappy,zlib\f1，则
+\fBmongosh\f1\f1 与 \fBmongod\f1\f1 之间的消息使用 \fBzlib\f1\&。
+.PP
+如果双方没有至少一个共同的压缩器，则双方之间的消息不压缩。例如，
+如果 \fBmongosh\f1\f1 指定网络压缩器 \fBzlib\f1，而
+\fBmongod\f1\f1 指定 \fBsnappy\f1，则 \fBmongosh\f1\f1 与
+\fBmongod\f1\f1 之间的消息不压缩。
+.RE
+.PP
+\fBmongod \-\-timeZoneInfo\f1
+.RS
+.PP
+用于加载时区数据库的完整路径。如果未提供此选项，MongoDB 使用其内
+置的时区数据库。
+.PP
+Linux 和 macOS 软件包附带的配置文件默认将时区数据库路径设置为
+\fB/usr/share/zoneinfo\f1。
+.PP
+内置时区数据库是 Olson/IANA 时区数据库
+(https://www.iana.org/time-zones)\& 的副本。它随 MongoDB 版本一起
+更新，但时区数据库的发布周期与 MongoDB 的发布周期不同。时区数据库
+的最新版本可从我们的下载站点
+(https://downloads.mongodb.org/olson_tz_db/timezonedb\-latest.zip)\&
+获取。
+.PP
+.EX
+  wget https://downloads.mongodb.org/olson_tz_db/timezonedb\-latest.zip
+  unzip timezonedb\-latest.zip
+  mongod \-\-timeZoneInfo timezonedb\-2017b/
+.EE
+.PP
+MongoDB 使用第三方 timelib (https://github.com/derickr/timelib) 库
+在时区之间进行准确转换。由于最近的更新，\fBtimelib\f1 可能在较旧
+版本的 MongoDB 中产生不准确的时区转换。
+.PP
+要在 5.0 之前的 MongoDB 版本中显式链接到时区数据库，请下载时区
+数据库 (https://downloads.mongodb.org/olson_tz_db/timezonedb\-latest.zip)\&
+并使用 \fBtimeZoneInfo\f1\f1 参数。
+.PP
+\fBprocessManagement.timeZoneInfo\f1\f1\&。
+.RE
+.PP
+\fBmongod \-\-outputConfig\f1
+.RS
+.PP
+以 YAML 格式将 \fBmongod\f1 实例\fB配置选项\f1输出到 \fBstdout\f1，
+然后退出 \fBmongod\f1 实例。对于使用\fB外部来源的配置文件值\f1 的
+配置选项，\fB\-\-outputConfig\f1\f1 会返回这些选项的解析值。
+.PP
+这可能包含任何已配置的、之前通过外部来源混淆过的密码或机密。
+.PP
+有关用法示例，请参见：
+.RS
+.IP \(bu 2
+\fB输出带有已解析扩展指令值的配置文件\f1
+.IP \(bu 2
+\fB将命令行选项转换为 YAML\f1
+.RE
+.RE
+.SS "LDAP 身份验证或授权选项"
+.PP
+\fBmongod \-\-ldapServers\f1
+.RS
+.PP
+\fI仅在 MongoDB Enterprise 中可用。\f1
+.PP
+\fBmongod\f1 用于对用户进行身份验证或确定用户在给定数据库上被授权
+执行哪些操作的 LDAP 服务器。如果指定的 LDAP 服务器有任何复制实例，
+可以在逗号分隔的列表中指定每个复制服务器的主机和端口。
+.PP
+如果 LDAP 基础设施将 LDAP 目录划分到多个 LDAP 服务器，请向
+\fB\-\-ldapServers\f1\f1 指定\fI一个\f1 LDAP 服务器或其任意
+复制实例。MongoDB 支持按照 RFC 4511 4.1.10
+(https://www.rfc\-editor.org/rfc/rfc4511.txt)\& 的定义跟随 LDAP
+引用。不要使用 \fB\-\-ldapServers\f1\f1 列出基础设施中的每个
+LDAP 服务器。
+.PP
+可以在正在运行的 \fBmongod\f1 上使用 \fBsetParameter\f1\f1 配置
+此设置。
+.PP
+如果未设置，\fBmongod\f1 无法使用\fBLDAP 身份验证或授权\f1\&。
+.RE
+.PP
+\fBmongod \-\-ldapValidateLDAPServerConfig\f1
+.RS
+.PP
+\fI在 MongoDB Enterprise 中可用\f1
+.PP
+一个标志，决定 \fBmongod\f1 实例在启动时是否检查\fBLDAP 服务器\f1\f1
+的可用性：
+.RS
+.IP \(bu 2
+如果为 \fBtrue\f1，\fBmongod\f1 实例会执行可用性检查，并且仅在 LDAP
+服务器可用时才继续启动。
+.IP \(bu 2
+如果为 \fBfalse\f1，\fBmongod\f1 实例会跳过可用性检查，即即使 LDAP
+服务器不可用，实例也会启动。
+.RE
+.RE
+.PP
+\fBmongod \-\-ldapQueryUser\f1
+.RS
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+\fBmongod\f1 在连接 LDAP 服务器或对其执行查询时用于绑定的身份。
+.PP
+仅当以下任一情况成立时才需要：
+.RS
+.IP \(bu 2
+使用\fBLDAP 授权\f1\&。
+.IP \(bu 2
+使用 LDAP 查询进行 \fB用户名转换\f1\f1\&。
+.IP \(bu 2
+LDAP 服务器拒绝匿名绑定
+.RE
+.PP
+必须将 \fB\-\-ldapQueryUser\f1\f1 与
+\fB\-\-ldapQueryPassword\f1\f1\& 配合使用。
+.PP
+如果未设置，\fBmongod\f1 不会尝试绑定到 LDAP 服务器。
+.PP
+可以在正在运行的 \fBmongod\f1 上使用 \fBsetParameter\f1\f1 配置
+此设置。
+.PP
+Windows 上的 MongoDB 部署可以使用
+\fB\-\-ldapBindWithOSDefaults\f1\f1 代替 \fB\-\-ldapQueryUser\f1\f1
+和 \fB\-\-ldapQueryPassword\f1\f1\&。不能同时指定
+\fB\-\-ldapQueryUser\f1\f1 和 \fB\-\-ldapBindWithOSDefaults\f1\f1\&。
+.RE
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+使用 \fB\-\-ldapQueryUser\f1\f1 时用于绑定到 LDAP 服务器的密码。
+必须将 \fB\-\-ldapQueryPassword\f1\f1 与
+\fB\-\-ldapQueryUser\f1\f1\& 配合使用。
+.PP
+如果未设置，\fBmongod\f1\f1 不会尝试绑定到 LDAP 服务器。
+.PP
+可以在正在运行的 \fBmongod\f1\f1 上使用 \fBsetParameter\f1\f1 配置
+此设置。
+.PP
+\fBldapQueryPassword\f1 \fBsetParameter\f1\f1 命令接受字符串或字符串
+数组。如果 \fBldapQueryPassword\f1 设为数组，MongoDB 会按顺序尝试
+每个密码，直到有一个成功。使用密码数组可以在不停机的情况下轮换
+LDAP 账户密码。
+.PP
+Windows 上的 MongoDB 部署可以使用
+\fB\-\-ldapBindWithOSDefaults\f1\f1 代替 \fB\-\-ldapQueryUser\f1\f1
+和 \fB\-\-ldapQueryPassword\f1\f1\&。不能同时指定
+\fB\-\-ldapQueryPassword\f1\f1 和 \fB\-\-ldapBindWithOSDefaults\f1\f1\&。
+.PP
+\fBmongod \-\-ldapBindWithOSDefaults\f1
+.RS
+.PP
+\fI默认值\f1：false
+.PP
+仅在 MongoDB Enterprise 的 Windows 平台上可用。
+.PP
+允许 \fBmongod\f1 在连接 LDAP 服务器时使用你的 Windows 登录凭据进行
+身份验证或绑定。
+.PP
+仅在以下情况下需要：
+.RS
+.IP \(bu 2
+使用\fBLDAP 授权\f1\&。
+.IP \(bu 2
+使用 LDAP 查询进行 \fB用户名转换\f1\f1\&。
+.IP \(bu 2
+LDAP 服务器拒绝匿名绑定
+.RE
+.PP
+使用 \fB\-\-ldapBindWithOSDefaults\f1\f1 代替
+\fB\-\-ldapQueryUser\f1\f1 和 \fB\-\-ldapQueryPassword\f1\f1\&。
+.RE
+.PP
+\fBmongod \-\-ldapBindMethod\f1
+.RS
+.PP
+\fI默认值\f1：simple
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+\fBmongod\f1 用于向 LDAP 服务器进行身份验证的方法。与
+\fB\-\-ldapQueryUser\f1\f1 和 \fB\-\-ldapQueryPassword\f1\f1 配合
+使用以连接 LDAP 服务器。
+.PP
+\fB\-\-ldapBindMethod\f1\f1 支持以下值：
+.RS
+.IP \(bu 2
+\fBsimple\f1 \- \fBmongod\f1 使用简单身份验证。
+.IP \(bu 2
+\fBsasl\f1 \- \fBmongod\f1 使用 SASL 协议进行身份验证
+.RE
+.PP
+如果指定 \fBsasl\f1，可以使用
+\fB\-\-ldapBindSaslMechanisms\f1\f1 配置可用的 SASL 机制。
+\fBmongod\f1 默认使用 \fBDIGEST\-MD5\f1 机制。
+.RE
+.PP
+\fBmongod \-\-ldapBindSaslMechanisms\f1
+.RS
+.PP
+\fI默认值\f1：DIGEST\-MD5
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+\fBmongod\f1 在向 LDAP 服务器进行身份验证时可以使用的 SASL 机制的
+逗号分隔列表。\fBmongod\f1 和 LDAP 服务器必须就至少一种机制达成
+一致。\fBmongod\f1 会在运行时动态加载主机上安装的任何 SASL 机制
+库。
+.PP
+请在 \fBmongod\f1 主机和远程 LDAP 服务器主机上安装并配置所选 SASL
+机制所需的适当库。你的操作系统可能默认包含某些 SASL 库。有关配置
+或使用所选 SASL 机制的指导，请参阅与其关联的文档。
+.PP
+如果使用 \fBGSSAPI\f1 SASL 机制配合\fBKerberos 身份验证\f1，请针对
+\fBmongod\f1 主机验证以下内容：
+.PP
+\fBLinux\f1\f1
+.RS
+.RS
+.IP \(bu 2
+\fBKRB5_CLIENT_KTNAME\f1 环境变量解析为该主机的客户端
+\fBLinux Keytab 文件\f1 名称。有关 Kerberos 环境变量的更多信息，
+请参阅 Kerberos 文档
+(https://web.mit.edu/kerberos/krb5\-1.13/doc/admin/env_variables.html)\&。
+.IP \(bu 2
+客户端 keytab 包含 \fBmongod\f1 在连接 LDAP 服务器并执行 LDAP 查询
+时使用的\fB用户主体\f1。
+.RE
+.RE
+.PP
+\fBWindows\f1\f1
+.RS
+.PP
+如果连接到 Active Directory 服务器，当用户登录系统时，Windows
+Kerberos 配置会自动生成票据授予票据
+(https://msdn.microsoft.com/en\-us/library/windows/desktop/aa380510(v=vs.85).aspx)。
+将 \fB\-\-ldapBindWithOSDefaults\f1\f1 设置为
+true 以使用 Windows 登录凭据。
+.RE
+.PP
+将此选项设置为 \fBsasl\f1 以使用此选项。
+.PP
+完整的 SASL 机制列表请参见 IANA 列表
+(http://www.iana.org/assignments/sasl\-mechanisms/sasl\-mechanisms.xhtml)\&。
+有关确定与你的 LDAP 或 Active Directory 服务兼容的 SASL 机制，
+请参阅该服务的文档。
+.PP
+MongoDB 不是 SASL 机制库的来源，MongoDB 文档也不是安装或配置任何
+给定 SASL 机制的权威来源。有关文档和支持，请参阅 SASL 机制库的
+供应商或所有者。
+.PP
+有关 SASL 的更多信息，请参阅以下资源：
+.RS
+.IP \(bu 2
+对于 Linux，请参见 Cyrus SASL 文档
+(https://www.cyrusimap.org/sasl/)\&。
+.IP \(bu 2
+对于 Windows，请参见 Windows SASL 文档
+(https://msdn.microsoft.com/en\-us/library/cc223500.aspx)\&。
+.RE
+.RE
+.PP
+\fBmongod \-\-ldapTransportSecurity\f1
+.RS
+.PP
+\fI默认值\f1：tls
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+默认情况下，\fBmongod\f1 会创建到 LDAP 服务器的 TLS/SSL 安全连接。
+.PP
+对于 Linux 部署，必须在 \fB/etc/openldap/ldap.conf\f1 文件中配置
+适当的 TLS 选项。操作系统的软件包管理器会通过 \fBlibldap\f1 依赖
+在 MongoDB Enterprise 安装期间创建此文件。有关选项的详细信息，
+请参见\fBTLS 选项\f1 文档。
+.PP
+对于 Windows 部署，必须将 LDAP 服务器 CA 证书添加到 Windows 证书
+管理工具中。该工具的确切名称和功能可能因操作系统版本而异。
+有关证书管理的更多信息，请参见对应 Windows 版本的文档。
+.PP
+将 \fB\-\-ldapTransportSecurity\f1\f1 设为 \fBnone\f1 可禁用
+\fBmongod\f1 与 LDAP 服务器之间的 TLS/SSL。
+.PP
+将 \fB\-\-ldapTransportSecurity\f1\f1 设为 \fBnone\f1 会在
+\fBmongod\f1 与 LDAP 服务器之间传输明文信息以及可能的凭据。
+.RE
+.PP
+\fBmongod \-\-ldapTimeoutMS\f1
+.RS
+.PP
+\fI默认值\f1：10000
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+\fBmongod\f1 等待 LDAP 服务器响应请求的时间（毫秒）。
+.PP
+如果故障原因是连接超时，增大 \fB\-\-ldapTimeoutMS\f1\f1 的值可能
+防止 MongoDB 服务器与 LDAP 服务器之间的连接失败。减小
+\fB\-\-ldapTimeoutMS\f1\f1 的值会缩短 MongoDB 等待 LDAP 服务器响应
+的时间。
+.PP
+可以在正在运行的 \fBmongod\f1 上使用 \fBsetParameter\f1\f1 配置
+此设置。
+.RE
+.PP
+\fBmongod \-\-ldapRetryCount\f1
+.RS
+.PP
+\fI默认值\f1：0
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+网络错误后，服务器 LDAP 管理器执行的操作重试次数。
+.RE
+.PP
+\fBmongod \-\-ldapUserToDNMapping\f1
+.RS
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+将提供给 \fBmongod\f1 用于身份验证的用户名映射到 LDAP 可分辨名称
+（DN）。在以下场景中，可能需要使用
+\fB\-\-ldapUserToDNMapping\f1\f1 将用户名转换为 LDAP DN：
+.RS
+.IP \(bu 2
+使用简单 LDAP 绑定执行 LDAP 身份验证，其中用户使用并非完整 LDAP
+DN 的用户名向 MongoDB 进行身份验证。
+.IP \(bu 2
+使用需要 DN 的\fBLDAP 授权查询模板\f1\f1。
+.IP \(bu 2
+将使用不同身份验证机制（如 x.509 或 kerberos）向 MongoDB 进行
+身份验证的客户端用户名转换为完整的 LDAP DN 以便授权。
+.RE
+.PP
+\fB\-\-ldapUserToDNMapping\f1\f1 需要一个用引号括起的 JSON 字符串，
+表示由文档组成的有序数组。每个文档包含一个正则表达式
+\fBmatch\f1 以及用于转换传入用户名的 \fBsubstitution\f1 或
+\fBldapQuery\f1 模板。
+.PP
+数组中的每个文档具有以下形式：
+.PP
+.EX
+  {
+    match: "<regex>"
+    substitution: "<LDAP DN>" | ldapQuery: "<LDAP Query>"
+  }
+.EE
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+字段
+.IP \(bu 4
+描述
+.IP \(bu 4
+示例
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBmatch\f1
+.IP \(bu 4
+用于匹配所提供用户名的 ECMAScript 格式正则表达式（regex）。每个
+括号括起的部分表示由 \fBsubstitution\f1 或 \fBldapQuery\f1\&
+使用的正则表达式捕获组。
+.IP \(bu 4
+\fB"(.+)ENGINEERING"\f1
+\fB"(.+)DBA"\f1
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBsubstitution\f1
+.IP \(bu 4
+一种 LDAP 可分辨名称（DN）格式化模板，用于将通过 \fBmatch\f1 正则
+表达式匹配的身份验证名称转换为 LDAP DN。每个花括号括起的数值都会
+被通过 \fBmatch\f1 正则表达式从身份验证用户名中提取的相应正则
+表达式捕获组
+(http://www.regular\-expressions.info/refcapture.html) 替换。
+.IP
+替换的结果必须是经过 RFC4514 (https://www.ietf.org/rfc/rfc4514.txt)
+转义的字符串。
+.IP \(bu 4
+\fB"cn={0},ou=engineering,
+dc=example,dc=com"\f1
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBldapQuery\f1
+.IP \(bu 4
+一种 LDAP 查询格式化模板，用于将通过 \fBmatch\f1 正则表达式匹配的
+身份验证名称插入到遵循 RFC4515 和 RFC4516 编码的 LDAP 查询 URI
+中。每个花括号括起的数值都会被通过 \fBmatch\f1 表达式从身份验证
+用户名中提取的相应正则表达式捕获组
+(http://www.regular\-expressions.info/refcapture.html) 替换。
+\fBmongod\f1 针对 LDAP 服务器执行该查询，以获取经过身份验证的
+用户的 LDAP DN。\fBmongod\f1 要求恰好返回一个结果，转换才会成功，
+否则 \fBmongod\f1 会跳过此转换。
+.IP \(bu 4
+\fB"ou=engineering,dc=example,
+dc=com??one?(user={0})"\f1
+.RE
+.RE
+.PP
+对 RFC4514 (https://www.ietf.org/rfc/rfc4514.txt)、
+RFC4515 (https://tools.ietf.org/html/rfc4515)、
+RFC4516 (https://tools.ietf.org/html/rfc4516) 或 LDAP 查询的说明
+不在 MongoDB 文档的范围内。请直接查阅 RFC 或使用你偏好的 LDAP
+资源。
+.PP
+对于数组中的每个文档，必须使用 \fBsubstitution\f1 或
+\fBldapQuery\f1\&。\fI不能\f1在同一文档中同时指定两者。
+.PP
+执行身份验证或授权时，\fBmongod\f1 会按给定顺序遍历数组中的每个
+文档，用 \fBmatch\f1 过滤器检查身份验证用户名。如果找到匹配项，
+\fBmongod\f1 会应用转换，并使用输出对用户进行身份验证。
+\fBmongod\f1 不会检查数组中剩余的文档。
+.PP
+如果给定文档与所提供的身份验证名称不匹配，\fBmongod\f1 会继续遍历
+文档列表以查找更多匹配项。如果在任何文档中都未找到匹配项，或者
+文档描述的转换失败，\fBmongod\f1 会返回错误。
+.PP
+如果由于与 LDAP 服务器的网络或身份验证故障而无法评估某个转换，
+\fBmongod\f1 也会返回错误。\fBmongod\f1 会拒绝该连接请求，并且不会
+检查数组中剩余的文档。
+.PP
+从 MongoDB 5.0 开始，\fB\-\-ldapUserToDNMapping\f1\f1 接受空
+字符串 \fB""\f1 或空数组 \fB[ ]\f1 来代替映射文档。如果向
+\fB\-\-ldapUserToDNMapping\f1\f1 提供空字符串或空数组，MongoDB 会将
+经过身份验证的用户名映射为 LDAP DN。在早期版本中，提供空映射文档
+会导致映射失败。
+.PP
+以下展示了两个转换文档。第一个文档匹配任何以 \fB@ENGINEERING\f1
+结尾的字符串，并将其前面的内容放入正则表达式捕获组。第二个文档
+匹配任何以 \fB@DBA\f1 结尾的字符串，并将其前面的内容放入正则表达式
+捕获组。
+.PP
+.EX
+  "[
+     {
+        match: "(.+)@ENGINEERING.EXAMPLE.COM",
+        substitution: "cn={0},ou=engineering,dc=example,dc=com"
+     },
+     {
+        match: "(.+)@DBA.EXAMPLE.COM",
+        ldapQuery: "ou=dba,dc=example,dc=com??one?(user={0})"
+  
+     }
+  
+  ]"
+.EE
+.PP
+用户名为 \fBalice@ENGINEERING.EXAMPLE.COM\f1 的用户与第一个文档
+匹配。正则表达式捕获组 \fB{0}\f1 对应字符串 \fBalice\f1\&。结果
+输出为 DN
+\fB"cn=alice,ou=engineering,dc=example,dc=com"\f1\&。
+.PP
+用户名为 \fBbob@DBA.EXAMPLE.COM\f1 的用户与第二个文档匹配。正则
+表达式捕获组 \fB{0}\f1 对应字符串 \fBbob\f1\&。结果输出为 LDAP
+查询 \fB"ou=dba,dc=example,dc=com??one?(user=bob)"\f1\&。
+\fBmongod\f1 针对 LDAP 服务器执行此查询，返回结果
+\fB"cn=bob,ou=dba,dc=example,dc=com"\f1\&。
+.PP
+如果未设置 \fB\-\-ldapUserToDNMapping\f1\f1，\fBmongod\f1 在尝试
+对用户进行 LDAP 服务器身份验证或授权时不会对用户名应用任何转换。
+.PP
+可以在正在运行的 \fBmongod\f1 上使用 \fBsetParameter\f1\f1 数据库
+命令配置此设置。
+.RE
+.PP
+\fBmongod \-\-ldapAuthzQueryTemplate\f1
+.RS
+.PP
+\fI仅适用于 MongoDB Enterprise。\f1
+.PP
+一个相对 LDAP 查询 URL，格式遵循 RFC4515
+(https://tools.ietf.org/html/rfc4515) 和 RFC4516
+(https://tools.ietf.org/html/rfc4516)，\fBmongod\f1 执行它以获取
+经过身份验证的用户所属的 LDAP 组。该查询相对于
+\fB\-\-ldapServers\f1\f1\& 中指定的主机。
+.PP
+在 URL 中，可以使用以下替换令牌：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+替换令牌
+.IP \(bu 4
+描述
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fB{USER}\f1
+.IP \(bu 4
+替换经过身份验证的用户名，或者在指定了\fB用户名映射\f1\f1 时替换
+\fB转换后\f1\f1 的用户名。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fB{PROVIDED_USER}\f1
+.IP \(bu 4
+替换提供的用户名，即在身份验证或\fBLDAP 转换\f1\f1 之前的用户名。
+.RE
+.RE
+.PP
+构建查询 URL 时，请确保 LDAP 参数的顺序遵循 RFC4516：
+.PP
+.EX
+  [ dn  [ ? [attributes] [ ? [scope] [ ? [filter] [ ? [Extensions] ] ] ] ] ]
+.EE
+.PP
+如果查询包含属性，\fBmongod\f1 假定该查询检索的是此实体所属的
+DN。
+.PP
+如果查询不包含属性，\fBmongod\f1 假定该查询检索的是该用户所属的
+所有实体。
+.PP
+对于查询返回的每个 LDAP DN，\fBmongod\f1 会为被授权用户在
+\fBadmin\f1 数据库上分配一个对应角色。如果 \fBadmin\f1 数据库上的
+某个角色与 DN 完全匹配，\fBmongod\f1 会向该用户授予分配给该角色的
+角色和权限。有关创建角色的更多信息，请参见
+\fBdb.createRole()\f1\f1 方法。
+.PP
+此 LDAP 查询返回 LDAP 用户对象的 \fBmemberOf\f1 属性中列出的任何组。
+.PP
+.EX
+  "{USER}?memberOf?base"
+.EE
+.PP
+你的 LDAP 配置可能不包含用户架构中的 \fBmemberOf\f1 属性，可能使用
+不同的属性来报告组成员身份，也可能不通过属性跟踪组成员身份。
+请根据你自己独特的 LDAP 配置来配置查询。
+.PP
+如果未设置，\fBmongod\f1 无法使用 LDAP 授权用户。
+.PP
+可以在正在运行的 \fBmongod\f1 上使用 \fBsetParameter\f1\f1 数据库
+命令配置此设置。
+.PP
+对 RFC4515 (https://tools.ietf.org/html/rfc4515)、
+RFC4516 (https://tools.ietf.org/html/rfc4516) 或 LDAP 查询的说明
+不在 MongoDB 文档的范围内。请直接查阅 RFC 或使用你偏好的 LDAP
+资源。
+.RE
+.SS "存储选项"
+.PP
+\fBmongod \-\-storageEngine\f1
+.RS
+.PP
+\fI默认值\f1：\fBwiredTiger\f1
+.PP
+指定 \fBmongod\f1 数据库的存储引擎。可用值包括：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+描述
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBwiredTiger\f1
+.IP \(bu 4
+用于指定 \fBWiredTiger 存储引擎\f1\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBinMemory\f1
+.IP \(bu 4
+用于指定 \fB内存存储引擎\f1\&。
+.IP
+\fI仅适用于 MongoDB Enterprise。\f1
+.RE
+.RE
+.PP
+如果尝试使用包含由 \fB\-\-storageEngine\f1\f1 指定之外的存储引擎
+生成的数据文件的 \fB\-\-dbpath\f1\f1 启动 \fBmongod\f1，
+\fBmongod\f1 将不会启动。
+.RE
+.PP
+\fBmongod \-\-dbpath\f1
+.RS
+.PP
+\fI默认值\f1：Linux 和 macOS 上为 \fB/data/db\f1，Windows 上为
+\fB\data\db\f1
+.PP
+\fBmongod\f1 实例存储其数据的目录。
+.PP
+如果使用 MongoDB 软件包管理器安装附带的默认\fB配置文件\f1，对应
+的 \fBstorage.dbPath\f1\f1 设置使用不同的默认值。
+.PP
+\fB\-\-dbpath\f1\f1 中的文件必须与 \fB\-\-storageEngine\f1\f1 中
+指定的存储引擎相对应。如果数据文件与
+\fB\-\-storageEngine\f1\f1 不对应，\fBmongod\f1 将不会启动。
+.RE
+.PP
+\fBmongod \-\-directoryperdb\f1
+.RS
+.PP
+为每个数据库使用单独的目录存储数据。这些目录位于
+\fB\-\-dbpath\f1\f1 目录下，每个子目录名称对应数据库名称。
+.PP
+不适用于使用\fB内存存储引擎\f1\& 的 \fBmongod\f1\f1 实例。
+.PP
+从 MongoDB 5.0 开始，启用 \fB\-\-directoryperdb\f1\f1 时，删除
+数据库中的最后一个集合（或删除数据库本身）会删除该数据库新变为空
+的子目录。
+.PP
+要为现有部署更改 \fB\-\-directoryperdb\f1\f1 选项：
+.RS
+.IP \(bu 2
+对于独立实例：
+.RS
+.IP \(bu 4
+在现有 \fBmongod\f1 实例上使用 \fBmongodump\f1\f1 生成备份。
+.IP \(bu 4
+停止 \fBmongod\f1 实例。
+.IP \(bu 4
+添加 \fB\-\-directoryperdb\f1\f1 值\fB并\f1配置新的数据目录
+.IP \(bu 4
+重新启动 \fBmongod\f1 实例。
+.IP \(bu 4
+使用 \fBmongorestore\f1\f1 填充新数据目录。
+.RE
+.IP \(bu 2
+对于副本集：
+.RS
+.IP \(bu 4
+停止一个从节点成员。
+.IP \(bu 4
+向该从节点成员添加 \fB\-\-directoryperdb\f1\f1 值\fB并\f1配置
+新的数据目录。
+.IP \(bu 4
+重新启动该从节点。
+.IP \(bu 4
+使用\fB初始同步\f1 填充新数据目录。
+.IP \(bu 4
+以同样方式更新其余从节点。
+.IP \(bu 4
+降级主节点，并以同样方式更新被降级的成员。
+.RE
+.RE
+.RE
+.PP
+\fBmongod \-\-syncdelay\f1
+.RS
+.PP
+\fI默认值\f1：60
+.PP
+控制 MongoDB 将数据刷新到数据文件之前可以经过多少时间。
+.PP
+\fB请勿在生产系统上设置此值。\f1 在几乎所有情况下，都应使用默认
+设置。
+.PP
+\fBmongod\f1 进程会非常快地将数据写入日志，并以惰性方式写入数据
+文件。\fB\-\-syncdelay\f1\f1 对\fB日志记录\f1没有影响，但如果将
+\fB\-\-syncdelay\f1\f1 设为 \fB0\f1，日志最终会消耗所有可用的磁盘
+空间。
+.PP
+不适用于使用\fB内存存储引擎\f1\& 的 \fBmongod\f1\f1 实例。
+.PP
+为了提供\fB持久\f1数据，\fBWiredTiger\f1 使用\fB检查点\f1\&。
+有关更多详细信息，请参见\fB日志记录与 WiredTiger 存储引擎\f1\&。
+.RE
+.PP
+\fBmongod \-\-upgrade\f1
+.RS
+.PP
+如需要，将 \fB\-\-dbpath\f1\f1 指定的文件的磁盘数据格式升级到
+最新版本。
+.PP
+此选项仅在数据文件为旧格式时影响 \fBmongod\f1 的操作。
+.PP
+在大多数情况下不应设置此值，以便对升级过程保持最大控制。有关升级
+过程的更多信息，请参见 MongoDB 发行说明。
+.RE
+.PP
+\fBmongod \-\-repair\f1
+.RS
+.PP
+对 \fBmongod\f1 实例的所有数据库运行修复例程。
+.PP
+从 MongoDB 5.0 开始：
+.RS
+.IP \(bu 2
+修复操作会验证集合以查找任何不一致之处，并在可能时修复它们，从而
+避免重建索引。
+.IP \(bu 2
+如果集合的数据文件被抢救，或者集合存在验证步骤无法修复的不一致
+之处，则会重建所有索引。
+.RE
+.PP
+如果启用了\fB日志记录\f1运行，几乎从不需要运行修复，因为服务器可以
+使用日志文件自动将数据文件恢复到干净状态。但是，在需要从磁盘级
+数据损坏中恢复的情况下，可能需要运行修复。
+.RS
+.IP \(bu 2
+仅在你别无选择时才使用 \fBmongod \-\-repair\f1\f1。该操作在修复
+过程中会移除且不保存任何损坏的数据。
+.IP \(bu 2
+避免对副本集成员运行 \fB\-\-repair\f1\f1：
+.RS
+.IP \(bu 4
+要修复\fB副本集\f1成员，如果你有数据的完整副本（例如最近的备份或
+\fB副本集\f1中完整的成员），请改从该完整副本恢复。要了解更多
+信息，请参见\fB重新同步副本集成员\f1\&。
+.IP \(bu 4
+如果选择对副本集成员运行 \fBmongod \-\-repair\f1\f1，并且该操作
+修改了数据或元数据，你仍必须执行完全重新同步，成员才能重新加入
+副本集。
+.RE
+.IP \(bu 2
+在使用 \fB\-\-repair\f1\f1 之前，请制作 \fBdbpath\f1\f1 目录的
+备份副本。
+.IP \(bu 2
+如果修复因任何原因未能完成，必须使用 \fB\-\-repair\f1\f1 选项
+重新启动实例。
+.RE
+.RE
+.PP
+\fBmongod \-\-journalCommitInterval\f1
+.RS
+.PP
+\fI默认值\f1：100
+.PP
+\fBmongod\f1 进程在日志操作之间允许的最大时间（毫秒）。值范围为
+1 到 500 毫秒。较低的值会提高日志的持久性，但会牺牲磁盘性能。
+.PP
+在 WiredTiger 上，默认日志提交间隔为 100 毫秒。包含或暗示
+\fBj:true\f1 的写入会导致日志立即同步。有关影响同步频率的详细信息
+和附加条件，请参见\fB日志记录过程\f1\&。
+.PP
+不适用于使用\fB内存存储引擎\f1\& 的 \fBmongod\f1\f1 实例。
+.RE
+.SS "WiredTiger 选项"
+.PP
+\fBmongod \-\-wiredTigerCacheSizeGB\f1
+.RS
+.PP
+定义 WiredTiger 用于所有数据的内部缓存的最大大小。索引构建消耗的
+内存（参见 \fBmaxIndexBuildMemoryUsageMegabytes\f1\f1）与
+WiredTiger 缓存内存分开计算。
+.PP
+值范围为 \fB0.25\f1 GB 到 \fB10000\f1 GB。
+.PP
+WiredTiger 内部缓存的默认大小是以下两者中较大的一个：
+.RS
+.IP \(bu 2
+(RAM \- 1 GB) 的 50%，或
+.IP \(bu 2
+256 MB。
+.RE
+.PP
+例如，在总 RAM 为 4GB 的系统上，WiredTiger 缓存使用 1.5GB RAM
+（\fB0.5 * (4 GB \- 1 GB) = 1.5 GB\f1）。相反，在总 RAM 为
+1.25 GB 的系统上，WiredTiger 会为 WiredTiger 缓存分配 256 MB，
+因为这大于总 RAM 减去 1 GB 后的一半（\fB0.5 * (1.25 GB \-
+1 GB) = 128 MB < 256 MB\f1）。
+.PP
+在某些情况下（例如在容器中运行时），数据库的内存约束可能低于系统
+总内存。在这种情况下，将使用该内存限制而不是系统总内存作为可用
+的最大 RAM。
+.PP
+要查看内存限制，请参见 \fBhostInfo.system.memLimitMB\f1\f1\&。
+.PP
+避免将 WiredTiger 内部缓存大小增加到超过其默认值。
+.PP
+使用 WiredTiger 时，MongoDB 同时利用 WiredTiger 内部缓存和文件
+系统缓存。
+.PP
+对于文件系统缓存，MongoDB 会自动使用未被 WiredTiger 缓存或其他
+进程占用的所有空闲内存。
+.PP
+\fB\-\-wiredTigerCacheSizeGB\f1\f1 限制 WiredTiger 内部缓存的
+大小。操作系统使用可用的空闲内存作为文件系统缓存，这使压缩的
+MongoDB 数据文件可以保留在内存中。此外，操作系统使用任何空闲 RAM
+来缓冲文件系统块和文件系统缓存。
+.PP
+为了容纳 RAM 的其他使用者，你可能需要减小 WiredTiger 内部缓存的
+大小。
+.PP
+默认的 WiredTiger 内部缓存大小值假设每台机器只有一个
+\fBmongod\f1\f1 实例。如果单台机器包含多个 MongoDB 实例，则应
+减小该设置以容纳其他 \fBmongod\f1\f1 实例。
+.PP
+如果在无法访问系统中全部 RAM 的容器（例如 \fBlxc\f1、
+\fBcgroups\f1、Docker 等）中运行 \fBmongod\f1\f1，必须将
+\fB\-\-wiredTigerCacheSizeGB\f1\f1 设为小于容器中可用 RAM 量的
+值。确切数量取决于容器中运行的其他进程。请参见
+\fBmemLimitMB\f1\f1\&。
+.RE
+.PP
+\fBmongod \-\-wiredTigerJournalCompressor\f1
+.RS
+.PP
+\fI默认值\f1：snappy
+.PP
+指定用于压缩 WiredTiger 日志数据的压缩类型。
+.PP
+可用的压缩器包括：
+.RS
+.IP \(bu 2
+\fBnone\f1
+.IP \(bu 2
+\fBsnappy\f1
+.IP \(bu 2
+\fBzlib\f1
+.IP \(bu 2
+\fBzstd\f1
+.RE
+.RE
+.PP
+\fBmongod \-\-wiredTigerDirectoryForIndexes\f1
+.RS
+.PP
+使用 \fB\-\-wiredTigerDirectoryForIndexes\f1\f1 启动 \fBmongod\f1
+时，\fBmongod\f1 会将索引和集合存储在数据（即
+\fB\-\-dbpath\f1\f1）目录下的单独子目录中。具体而言，
+\fBmongod\f1 将索引存储在名为 \fBindex\f1 的子目录中，并将集合
+数据存储在名为 \fBcollection\f1 的子目录中。
+.PP
+通过使用符号链接，可以为索引指定不同的位置。具体来说，当
+\fBmongod\f1 实例\fB未\f1运行时，将 \fBindex\f1 子目录移动到目标
+位置，并在数据目录下创建一个指向新位置的名为 \fBindex\f1 的符号
+链接。
+.RE
+.PP
+\fBmongod \-\-wiredTigerCollectionBlockCompressor\f1
+.RS
+.PP
+\fI默认值\f1：snappy
+.PP
+指定集合数据的默认压缩方式。可以在创建集合时按集合覆盖此设置。
+.PP
+可用的压缩器包括：
+.RS
+.IP \(bu 2
+\fBnone\f1
+.IP \(bu 2
+\fBsnappy\f1
+.IP \(bu 2
+\fBzlib\f1
+.IP \(bu 2
+\fBzstd\f1
+.RE
+.PP
+\fB\-\-wiredTigerCollectionBlockCompressor\f1\f1 影响所有已创建的
+集合。如果在现有 MongoDB 部署上更改
+\fB\-\-wiredTigerCollectionBlockCompressor\f1\f1 的值，所有新集合
+都会使用指定的压缩器。现有集合继续使用创建时指定的压缩器。
+.RE
+.PP
+\fBmongod \-\-wiredTigerIndexPrefixCompression\f1
+.RS
+.PP
+\fI默认值\f1：true
+.PP
+为索引数据启用或禁用\fB前缀压缩\f1。
+.PP
+将 \fB\-\-wiredTigerIndexPrefixCompression\f1\f1 指定为 \fBtrue\f1
+可为索引数据启用\fB前缀压缩\f1，指定为 \fBfalse\f1 则禁用索引数据
+的前缀压缩。
+.PP
+\fB\-\-wiredTigerIndexPrefixCompression\f1\f1 设置影响所有已创建
+的索引。如果在现有 MongoDB 部署上更改
+\fB\-\-wiredTigerIndexPrefixCompression\f1\f1 的值，所有新索引都会
+使用前缀压缩。现有索引不受影响。
+.RE
+.SS "复制选项"
+.PP
+\fBmongod \-\-replSet\f1
+.RS
+.PP
+配置复制。为此设置指定一个副本集名称作为参数。副本集中的所有主机
+必须具有相同的集合名称。
+.PP
+如果你的应用程序连接到多个副本集，则每个副本集必须具有不同的名称。
+某些驱动程序按副本集名称对副本集连接进行分组。
+.RE
+.PP
+\fBmongod \-\-oplogSize\f1
+.RS
+.PP
+\fBoplog\f1\& 的最大大小（以兆字节为单位）。\fBoplogSize\f1
+设置配置的是 oplog 的未压缩大小，而不是磁盘上的大小。
+.PP
+oplog 可以增长到超过其配置的大小限制，以避免删除\fB多数提交点\f1\f1\&。
+.PP
+默认情况下，\fBmongod\f1 进程根据可用的最大空间量创建
+\fBoplog\f1。对于 64 位系统，oplog 通常为可用磁盘空间的 5%。
+.PP
+一旦 \fBmongod\f1 首次创建了 oplog，更改 \fB\-\-oplogSize\f1\f1
+选项就不会影响 oplog 的大小。要在启动 \fBmongod\f1 后更改 oplog
+的最小保留期，请使用 \fBreplSetResizeOplog\f1\f1\&。
+\fBreplSetResizeOplog\f1\f1 允许你在不重新启动 \fBmongod\f1 进程
+的情况下动态调整 oplog 大小。要使通过
+\fBreplSetResizeOplog\f1\f1 所做的更改在重新启动后保持，请更新
+\fB\-\-oplogSize\f1\f1 的值。
+.PP
+有关更多信息，请参见\fBOplog 大小\f1。
+.RE
+.PP
+\fBmongod \-\-oplogMinRetentionHours\f1
+.RS
+.PP
+指定保留 oplog 条目的最小小时数，其中小数值表示小时的分数。例如，
+值 \fB1.5\f1 表示一小时三十分钟。
+.PP
+值必须大于或等于 \fB0\f1\&。值 \fB0\f1 表示 \fBmongod\f1 应从最旧
+的条目开始截断 oplog，以保持配置的最大 oplog 大小。
+.PP
+默认为 \fB0\f1\&。
+.PP
+以 \fB\-\-oplogMinRetentionHours\f1 启动的 \fBmongod\f1 \fI仅在\f1
+以下条件成立时才移除 oplog 条目：
+.RS
+.IP \(bu 2
+oplog 已达到配置的最大 oplog 大小\fI并且\f1
+.IP \(bu 2
+oplog 条目超过配置的小时数（基于主机系统时钟）。
+.RE
+.PP
+在配置了最小 oplog 保留期时，\fBmongod\f1 具有以下行为：
+.RS
+.IP \(bu 2
+oplog 可以不受约束地增长，以将 oplog 条目保留配置的小时数。这
+可能由于高写入量和较长的保留期共同作用，导致系统磁盘空间减少或
+耗尽。
+.IP \(bu 2
+如果 oplog 增长超过其最大大小，即使 oplog 回到其最大大小\fI或\f1
+被配置为较小的最大大小，\fBmongod\f1 也可能继续占用该磁盘空间。
+请参见\fB缩小 oplog 大小不会立即释放磁盘空间\f1\&。
+.IP \(bu 2
+在执行 oplog 条目保留时，\fBmongod\f1 会将系统挂钟时间与 oplog
+条目的创建挂钟时间进行比较。集群组件之间的时钟漂移可能导致意外的
+oplog 保留行为。有关集群成员之间时钟同步的更多信息，请参见
+\fB时钟同步\f1。
+.RE
+.PP
+要在启动 \fBmongod\f1 后更改最小 oplog 保留期，请使用
+\fBreplSetResizeOplog\f1\f1\&。\fBreplSetResizeOplog\f1\f1 允许
+你在不重新启动 \fBmongod\f1 进程的情况下动态调整 oplog 大小。要使
+通过 \fBreplSetResizeOplog\f1\f1 所做的更改在重新启动后保持，
+请更新 \fB\-\-oplogMinRetentionHours\f1\f1 的值。
+.RE
+.PP
+\fBmongod \-\-enableMajorityReadConcern\f1
+.RS
+.PP
+\fI默认值\f1：true
+.PP
+配置对 \fB"majority"\f1\f1 读关注的支持。
+.PP
+从 MongoDB 5.0 开始，\fB\-\-enableMajorityReadConcern\f1\f1 无法
+更改，始终设为 \fBtrue\f1\&。在早期版本的 MongoDB 中，
+\fB\-\-enableMajorityReadConcern\f1\f1 是可配置的。
+.PP
+如果你使用三成员的主节点\-从节点\-仲裁节点（PSA）架构，请考虑
+以下事项：
+.RS
+.IP \(bu 2
+如果从节点不可用或滞后，\fB"majority"\f1\f1 写关注可能导致性能
+问题。有关如何缓解这些问题的建议，请参见
+\fB使用 PSA 副本集缓解性能问题\f1\&。
+.IP \(bu 2
+如果使用全局默认的 \fB"majority"\f1\f1 且写关注小于多数大小，
+你的查询可能返回陈旧（未完全复制）的数据。
+.RE
+.RE
+.SS "分片集群选项"
+.PP
+\fBmongod \-\-configsvr\f1
+.RS
+.PP
+\fI启动配置服务器时必须指定。\f1
+.PP
+声明此 \fBmongod\f1 实例充当分片集群的\fB配置服务器\f1。使用
+此选项运行时，客户端（即其他集群组件）无法向除 \fBconfig\f1 和
+\fBadmin\f1\& 之外的任何数据库写入数据。使用此选项的
+\fBmongod\f1 的默认端口为 \fB27019\f1，默认
+\fB\-\-dbpath\f1\f1 目录为 \fB/data/configdb\f1，除非另有指定。
+.PP
+使用 \fB\-\-configsvr\f1 启动 MongoDB 服务器时，还必须指定
+\fB\-\-replSet\f1\f1\&。
+.PP
+不再支持将已弃用的镜像 \fBmongod\f1 实例用作配置服务器（SCCC）。
+.PP
+副本集配置服务器（CSRS）必须运行\fBWiredTiger 存储引擎\f1\&。
+.PP
+\fB\-\-configsvr\f1\f1 选项会创建本地 \fBoplog\f1\&。
+.PP
+不要将 \fB\-\-configsvr\f1\f1 选项与
+\fB\-\-shardsvr\f1\f1\& 一起使用。配置服务器不能作为分片服务器。
+.PP
+不要将 \fB\-\-configsvr\f1\f1 与
+\fBskipShardingConfigurationChecks\f1\f1 参数一起使用。也就是说，
+如果你为了维护操作而临时将 \fBmongod\f1 作为独立实例启动，请包含
+参数 \fBskipShardingConfigurationChecks\f1\f1 并排除
+\fB\-\-configsvr\f1\f1\&。一旦维护完成，移除
+\fBskipShardingConfigurationChecks\f1\f1 参数并使用
+\fB\-\-configsvr\f1\f1 重新启动。
+.RE
+.PP
+\fBmongod \-\-shardsvr\f1
+.RS
+.PP
+\fI启动分片服务器时必须指定。\f1
+.PP
+将此 \fBmongod\f1 实例配置为分片集群中的分片。这些实例的默认端口
+为 \fB27018\f1\&。
+.PP
+使用 \fB\-\-shardsvr\f1 启动 MongoDB 服务器时，还必须指定
+\fB\-\-replSet\f1\f1\&。
+.PP
+不要将 \fB\-\-shardsvr\f1\f1 与
+\fBskipShardingConfigurationChecks\f1\f1 参数一起使用。也就是说，
+如果你为了维护操作而临时将 \fBmongod\f1 作为独立实例启动，请包含
+参数 \fBskipShardingConfigurationChecks\f1\f1 并排除
+\fB\-\-shardsvr\f1\f1\&。一旦维护完成，移除
+\fBskipShardingConfigurationChecks\f1\f1 参数并使用
+\fB\-\-shardsvr\f1\f1 重新启动。
+.RE
+.SS "TLS 选项"
+.PP
+\fB配置 mongod\f1 和 mongos\f1 以使用 TLS/SSL\f1 的完整文档。
+.PP
+\fBmongod \-\-tlsMode\f1
+.RS
+.PP
+为所有网络连接启用 TLS。\fB\-\-tlsMode\f1\f1 选项的参数可以
+是以下之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBdisabled\f1
+.IP \(bu 4
+服务器不使用 TLS。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBallowTLS\f1
+.IP \(bu 4
+服务器之间的连接不使用 TLS。对于传入连接，服务器同时接受 TLS 和
+非 TLS 连接。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBpreferTLS\f1
+.IP \(bu 4
+服务器之间的连接使用 TLS。对于传入连接，服务器同时接受 TLS 和
+非 TLS 连接。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBrequireTLS\f1
+.IP \(bu 4
+服务器仅使用并接受 TLS 加密的连接。
+.RE
+.RE
+.PP
+如果未指定 \fB\-\-tlsCAFile\f1 或 \fBtls.CAFile\f1 且未使用
+x.509 身份验证，则必须将 \fBtlsUseSystemCA\f1\f1 参数设为
+\fBtrue\f1\&。这会使 MongoDB 在连接到启用 TLS 的服务器时使用系统
+范围的 CA 证书存储。
+.PP
+如果使用 x.509 身份验证，则必须指定 \fB\-\-tlsCAFile\f1 或
+\fBtls.CAFile\f1，除非使用 \fB\-\-tlsCertificateSelector\f1\f1\&。
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsCertificateKeyFile\f1
+.RS
+.PP
+指定同时包含 TLS 证书和密钥的 \&.pem 文件。
+.PP
+在 macOS 或 Windows 上，可以使用
+\fB\-\-tlsCertificateSelector\f1\f1 选项从操作系统的安全证书存储中
+指定证书，而不是使用 PEM 密钥文件。
+\fB\-\-tlsCertificateKeyFile\f1\f1 与
+\fB\-\-tlsCertificateSelector\f1\f1 选项互斥。只能指定其中一个。
+.RS
+.IP \(bu 2
+在 Linux/BSD 上，启用 TLS/SSL 时必须指定
+\fB\-\-tlsCertificateKeyFile\f1\f1。
+.IP \(bu 2
+在 Windows 或 macOS 上，启用 TLS/SSL 时必须指定
+\fB\-\-tlsCertificateKeyFile\f1\f1 或
+\fB\-\-tlsCertificateSelector\f1\f1。
+.IP
+仅\fB适用于 Windows\f1，MongoDB 不支持加密的 PEM 文件。如果遇到
+加密的 PEM 文件，\fBmongod\f1 将无法启动。要在 Windows 上安全地
+存储和访问用于 TLS 的证书，请使用
+\fB\-\-tlsCertificateSelector\f1\f1\&。
+.RE
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsCertificateKeyFilePassword\f1
+.RS
+.PP
+指定用于解密证书密钥文件（即
+\fB\-\-tlsCertificateKeyFile\f1\f1）的密码。仅在证书密钥文件已加密
+时才使用 \fB\-\-tlsCertificateKeyFilePassword\f1\f1 选项。在所有
+情况下，\fBmongod\f1 都会从所有日志和报告输出中隐去密码。
+.RS
+.IP \(bu 2
+在 Linux/BSD 上，如果 PEM 文件中的私钥已加密且未指定
+\fB\-\-tlsCertificateKeyFilePassword\f1\f1 选项，MongoDB 会提示输入
+口令。请参见\fBTLS/SSL 证书口令\f1\&。
+.IP \(bu 2
+在 macOS 上，如果 PEM 文件中的私钥已加密，必须显式指定
+\fB\-\-tlsCertificateKeyFilePassword\f1\f1 选项。或者，可以改用
+系统安全存储中的证书（参见
+\fB\-\-tlsCertificateSelector\f1\f1）而不使用 PEM 文件，或使用
+未加密的 PEM 文件。
+.IP \(bu 2
+在 Windows 上，MongoDB 不支持加密的证书。如果遇到加密的 PEM
+文件，\fBmongod\f1 将失败。请改用
+\fB\-\-tlsCertificateSelector\f1\f1。
+.RE
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-clusterAuthMode\f1
+.RS
+.PP
+\fI默认值\f1：keyFile
+.PP
+用于集群身份验证的身份验证模式。如果使用\fB内部 x.509 身份
+验证\f1，请在此指定。此选项可以具有以下值之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBkeyFile\f1
+.IP \(bu 4
+使用密钥文件进行身份验证。仅接受密钥文件。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBsendKeyFile\f1
+.IP \(bu 4
+用于滚动升级目的。发送密钥文件进行身份验证，但可以同时接受密钥
+文件和 x.509 证书。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBsendX509\f1
+.IP \(bu 4
+用于滚动升级目的。发送 x.509 证书进行身份验证，但可以同时接受
+密钥文件和 x.509 证书。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBx509\f1
+.IP \(bu 4
+推荐。发送 x.509 证书进行身份验证，并仅接受 x.509 证书。
+.RE
+.RE
+.PP
+如果未指定 \fB\-\-tlsCAFile\f1 或 \fBtls.CAFile\f1 且未使用
+x.509 身份验证，则必须将 \fBtlsUseSystemCA\f1\f1 参数设为
+\fBtrue\f1\&。这会使 MongoDB 在连接到启用 TLS 的服务器时使用系统
+范围的 CA 证书存储。
+.PP
+如果使用 x.509 身份验证，则必须指定 \fB\-\-tlsCAFile\f1 或
+\fBtls.CAFile\f1，除非使用 \fB\-\-tlsCertificateSelector\f1\f1\&。
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsClusterFile\f1
+.RS
+.PP
+指定包含集群或副本集的\fB成员身份验证\f1所用 x.509 证书密钥文件的
+\&.pem 文件。
+.PP
+在 macOS 或 Windows 上，可以使用
+\fB\-\-tlsClusterCertificateSelector\f1\f1 选项从操作系统的安全
+证书存储中指定证书，而不是使用 PEM 密钥文件。
+\fB\-\-tlsClusterFile\f1\f1 与
+\fB\-\-tlsClusterCertificateSelector\f1\f1 选项互斥。只能指定其中
+一个。
+.PP
+如果 \fB\-\-tlsClusterFile\f1\f1 未指定用于内部集群身份验证的
+\fB\&.pem\f1 文件或备用的
+\fB\-\-tlsClusterCertificateSelector\f1\f1，则集群使用
+\fB\-\-tlsCertificateKeyFile\f1\f1 选项中指定的 \fB\&.pem\f1
+文件或由 \fB\-\-tlsCertificateSelector\f1\f1 返回的证书。
+.PP
+如果使用 x.509 身份验证，则必须指定 \fB\-\-tlsCAFile\f1 或
+\fBtls.CAFile\f1，除非使用 \fB\-\-tlsCertificateSelector\f1\f1\&。
+.PP
+如果提供的 x.509 证书在 \fBmongod/mongos\f1 主机系统时间的
+\fB30\f1 天内过期，\fBmongod\f1\f1 / \fBmongos\f1\f1 会在连接时
+记录警告。有关更多信息，请参见\fBx.509 证书临近过期时触发警告\f1。
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.PP
+仅\fB适用于 Windows\f1，MongoDB 不支持加密的 PEM 文件。如果遇到
+加密的 PEM 文件，\fBmongod\f1 将无法启动。要在 Windows 上安全地
+存储和访问用于成员身份验证的证书，请使用
+\fB\-\-tlsClusterCertificateSelector\f1\f1\&。
+.RE
+.PP
+\fBmongod \-\-tlsCertificateSelector\f1
+.RS
+.PP
+在 Windows 和 macOS 上可用，作为
+\fB\-\-tlsCertificateKeyFile\f1\f1\& 的替代方案。
+.PP
+指定证书属性，以便从操作系统的证书存储中选择匹配的证书用于 TLS。
+.PP
+\fB\-\-tlsCertificateKeyFile\f1\f1 与
+\fB\-\-tlsCertificateSelector\f1\f1 选项互斥。只能指定其中一个。
+.PP
+\fB\-\-tlsCertificateSelector\f1\f1 接受格式为
+\fB<property>=<value>\f1 的参数，其中属性可以是以下之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+属性
+.IP \(bu 4
+值类型
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBsubject\f1
+.IP \(bu 4
+ASCII 字符串
+.IP \(bu 4
+证书上的使用者名称或通用名称
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBthumbprint\f1
+.IP \(bu 4
+十六进制字符串
+.IP \(bu 4
+以十六进制表示的字节序列，用于通过公钥的 SHA\-1 摘要来标识该
+公钥。
+.IP
+\fBthumbprint\f1 有时也称为\fB指纹\f1\&。
+.RE
+.RE
+.PP
+使用系统 SSL 证书存储时，使用 OCSP（在线证书状态协议）来验证证书
+的吊销状态。
+.PP
+\fBmongod\f1 在操作系统的 安全证书存储中搜索验证指定 TLS 证书
+完整证书链所需的 CA 证书。具体而言，安全证书存储必须包含构建到该
+TLS 证书的完整证书链所需的根 CA 和任何中间 CA 证书。\fB不要\f1
+使用 \fB\-\-tlsCAFile\f1\f1 或 \fB\-\-tlsClusterCAFile\f1\f1
+指定根 CA 和中间 CA 证书
+.PP
+例如，如果 TLS/SSL 证书由单个根 CA 证书签名，则安全证书存储必须包含
+该根 CA 证书。如果 TLS/SSL 证书由中间 CA 证书签名，则安全证书存储
+必须包含中间 CA 证书\fI和\f1根 CA 证书。
+.PP
+当 \fBnet.tls.certificateSelector\f1\f1 或
+\fB\-\-tlsCertificateSelector\f1\f1 设为 \fBthumbprint\f1
+时，不能使用 \fBrotateCertificates\f1\f1 命令或
+\fBdb.rotateCertificates()\f1\f1 shell 方法。
+.RE
+.PP
+\fBmongod \-\-tlsClusterCertificateSelector\f1
+.RS
+.PP
+在 Windows 和 macOS 上可用，作为
+\fB\-\-tlsClusterFile\f1\f1\& 的替代方案。
+.PP
+指定证书属性，以便从操作系统的证书存储中选择匹配的证书用于
+\fB内部 x.509 成员身份验证\f1\&。
+.PP
+\fB\-\-tlsClusterFile\f1\f1 与
+\fB\-\-tlsClusterCertificateSelector\f1\f1 选项互斥。只能指定其中
+一个。
+.PP
+\fB\-\-tlsClusterCertificateSelector\f1\f1 接受格式为
+\fB<property>=<value>\f1 的参数，其中属性可以是以下之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+属性
+.IP \(bu 4
+值类型
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBsubject\f1
+.IP \(bu 4
+ASCII 字符串
+.IP \(bu 4
+证书上的使用者名称或通用名称
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBthumbprint\f1
+.IP \(bu 4
+十六进制字符串
+.IP \(bu 4
+以十六进制表示的字节序列，用于通过公钥的 SHA\-1 摘要来标识该
+公钥。
+.IP
+\fBthumbprint\f1 有时也称为\fB指纹\f1\&。
+.RE
+.RE
+.PP
+\fBmongod\f1 在操作系统的 安全证书存储中搜索验证指定集群证书
+完整证书链所需的 CA 证书。具体而言，安全证书存储必须包含构建到集群
+证书的完整证书链所需的根 CA 和任何中间 CA 证书。\fB不要\f1 使用
+\fB\-\-tlsCAFile\f1\f1 或 \fB\-\-tlsClusterCAFile\f1\f1 指定
+根 CA 和中间 CA 证书。
+.PP
+例如，如果集群证书由单个根 CA 证书签名，则安全证书存储必须包含该
+根 CA 证书。如果集群证书由中间 CA 证书签名，则安全证书存储必须包含
+中间 CA 证书\fI和\f1根 CA 证书。
+.PP
+如果提供的 x.509 证书在 \fBmongod/mongos\f1 主机系统时间的
+\fB30\f1 天内过期，\fBmongod\f1\f1 / \fBmongos\f1\f1 会在连接时
+记录警告。有关更多信息，请参见\fBx.509 证书临近过期时触发警告\f1。
+.RE
+.PP
+\fBmongod \-\-tlsClusterPassword\f1
+.RS
+.PP
+指定用于解密由 \fB\-\-tlsClusterFile\f1\f1 指定的 x.509 证书密钥
+文件的密码。仅在证书密钥文件已加密时才使用
+\fB\-\-tlsClusterPassword\f1\f1 选项。在所有情况下，\fBmongod\f1
+都会从所有日志和报告输出中隐去密码。
+.RS
+.IP \(bu 2
+在 Linux/BSD 上，如果 x.509 文件中的私钥已加密且未指定
+\fB\-\-tlsClusterPassword\f1\f1 选项，MongoDB 会提示输入口令。请参见
+\fBTLS/SSL 证书口令\f1\&。
+.IP \(bu 2
+在 macOS 上，如果 x.509 文件中的私钥已加密，必须显式指定
+\fB\-\-tlsClusterPassword\f1\f1 选项。或者，可以改用系统安全存储
+中的证书（参见
+\fB\-\-tlsClusterCertificateSelector\f1\f1）而不使用集群 PEM
+文件，或使用未加密的 PEM 文件。
+.IP \(bu 2
+在 Windows 上，MongoDB 不支持加密的证书。如果遇到加密的 PEM
+文件，\fBmongod\f1 将失败。请改用
+\fB\-\-tlsClusterCertificateSelector\f1\f1。
+.RE
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsCAFile\f1
+.RS
+.PP
+指定包含来自证书颁发机构的根证书链的 \&.pem 文件。使用相对或绝对
+路径指定 \&.pem 文件的文件名。
+.PP
+使用\fB启用 TLS/SSL\f1 启动 \fBmongod\f1\f1 实例时，必须为
+\fB\-\-tlsCAFile\f1\f1 标志、\fBnet.tls.CAFile\f1\f1 配置选项或
+\fBtlsUseSystemCA\f1\f1 参数指定一个值。
+.PP
+\fB\-\-tlsCAFile\f1、\fBtls.CAFile\f1 和 \fBtlsUseSystemCA\f1
+三者互斥。
+.PP
+\fB仅限 Windows/macOS\f1
+.RS
+.PP
+如果使用 \fB\-\-tlsCertificateSelector\f1\f1 和/或
+\fB\-\-tlsClusterCertificateSelector\f1\f1，\fB不要\f1 使用
+\fB\-\-tlsCAFile\f1\f1 指定根 CA 和中间 CA 证书。请将所有验证
+\fB\-\-tlsCertificateSelector\f1\f1 和/或
+\fB\-\-tlsClusterCertificateSelector\f1\f1 证书的完整信任链所需的
+CA 证书存储在安全证书存储中。
+.RE
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsClusterCAFile\f1
+.RS
+.PP
+指定包含来自证书颁发机构的根证书链的 \&.pem 文件，用于验证建立
+连接的客户端所提供的证书。使用相对或绝对路径指定 \&.pem 文件的
+文件名。\fB\-\-tlsClusterCAFile\f1\f1 要求设置
+\fB\-\-tlsCAFile\f1\f1。
+.PP
+如果 \fB\-\-tlsClusterCAFile\f1\f1 未指定用于验证建立连接的客户端
+证书的 \&.pem 文件，则集群使用 \fB\-\-tlsCAFile\f1\f1 选项中指定
+的 \&.pem 文件。
+.PP
+\fB\-\-tlsClusterCAFile\f1\f1 允许你使用不同的证书颁发机构来验证
+TLS 握手的客户端到服务器和服务器到客户端部分。
+.PP
+\fB仅限 Windows/macOS\f1
+.RS
+.PP
+如果使用 \fB\-\-tlsCertificateSelector\f1\f1 和/或
+\fB\-\-tlsClusterCertificateSelector\f1\f1，\fB不要\f1 使用
+\fB\-\-tlsClusterCAFile\f1\f1 指定根 CA 和中间 CA 证书。请将所有
+验证 \fB\-\-tlsCertificateSelector\f1\f1 和/或
+\fB\-\-tlsClusterCertificateSelector\f1\f1 证书的完整信任链所需的
+CA 证书存储在安全证书存储中。
+.RE
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsCRLFile\f1
+.RS
+.PP
+指定包含证书吊销列表的 \&.pem 文件。使用相对或绝对路径指定
+\&.pem 文件的文件名。
+.RS
+.IP \(bu 2
+在 macOS 上无法指定 CRL 文件。相反，可以使用系统 SSL 证书存储，
+它使用 OCSP（在线证书状态协议）来验证证书的吊销状态。要使用系统
+SSL 证书存储，请参见 \fB\-\-tlsCertificateSelector\f1\f1。
+.IP \(bu 2
+要检查证书吊销，MongoDB 默认\fB启用\f1\f1 OCSP（在线证书状态
+协议）的使用，作为指定 CRL 文件或使用系统 SSL 证书存储的替代
+方案。
+.RE
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsAllowInvalidCertificates\f1
+.RS
+.PP
+绕过对集群中其他服务器上 TLS 证书的验证检查，并允许使用无效证书
+进行连接。
+.PP
+如果使用 x.509 身份验证时指定
+\fB\-\-tlsAllowInvalidCertificates\f1 或
+\fBtls.allowInvalidCertificates: true\f1，无效证书仅足以建立 TLS
+连接，但\fI不足以\f1进行身份验证。
+.PP
+使用 \fB\-\-tlsAllowInvalidCertificates\f1\f1 设置时，MongoDB 会
+记录有关使用无效证书的警告。
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsAllowInvalidHostnames\f1
+.RS
+.PP
+在为进程间身份验证连接到副本集或分片集群的其他成员时，禁用对 TLS
+证书中主机名的验证。这允许 \fBmongod\f1 在其证书中的主机名与配置的
+主机名不匹配时仍连接到其他成员。
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsAllowConnectionsWithoutCertificates\f1
+.RS
+.PP
+默认情况下，除非服务器配置为使用 CA 文件，否则服务器会绕过客户端
+证书验证。如果提供了 CA 文件，则以下规则适用：
+.RS
+.IP \(bu 2
+对于不提供证书的客户端，\fBmongod\f1\f1 或 \fBmongos\f1\f1 会在
+连接成功建立的前提下加密 TLS/SSL 连接。
+.IP \(bu 2
+对于出示证书的客户端，\fBmongod\f1 使用
+\fB\-\-tlsCAFile\f1\f1 指定的根证书链执行证书验证，并拒绝持有无效
+证书的客户端。
+.RE
+.PP
+如果你的部署中混合包含不提供或无法向 \fBmongod\f1\& 提供证书的
+客户端，请使用 \fB\-\-tlsAllowConnectionsWithoutCertificates\f1\f1
+选项。
+.PP
+有关 TLS 与 MongoDB 的更多信息，请参见\fB为 TLS/SSL 配置
+mongod\f1 和 mongos\f1\f1 以及\fB客户端 TLS/SSL 配置\f1。
+.RE
+.PP
+\fBmongod \-\-tlsDisabledProtocols\f1
+.RS
+.PP
+阻止运行 TLS 的 MongoDB 服务器接受使用特定协议的传入连接。要指定
+多个协议，请使用以逗号分隔的协议列表。
+.PP
+\fB\-\-tlsDisabledProtocols\f1\f1 识别以下协议：\fBTLS1_0\f1、
+\fBTLS1_1\f1、\fBTLS1_2\f1 和 \fBTLS1_3\f1\&。
+.RS
+.IP \(bu 2
+在 macOS 上，不能禁用 \fBTLS1_1\f1 而同时保持 \fBTLS1_0\f1 和
+\fBTLS1_2\f1 启用。必须至少禁用另外两个之一，例如
+\fBTLS1_0,TLS1_1\f1\&。
+.IP \(bu 2
+要列出多个协议，请指定为以逗号分隔的协议列表。例如
+\fBTLS1_0,TLS1_1\f1\&。
+.IP \(bu 2
+指定无法识别的协议会阻止服务器启动。
+.IP \(bu 2
+指定的禁用协议会覆盖任何默认禁用的协议。
+.RE
+.PP
+如果系统上可用 TLS 1.1+，则 MongoDB 会禁用 TLS 1.0。要启用被禁用
+的 TLS 1.0，请为 \fB\-\-tlsDisabledProtocols\f1\f1 指定
+\fBnone\f1\&。
+.PP
+副本集和分片集群的成员必须至少使用一种共同协议。
+.PP
+\fB禁止的协议\f1
+.RE
+.PP
+\fBmongod \-\-tlsFIPSMode\f1
+.RS
+.PP
+指示 \fBmongod\f1 使用 TLS 库的 FIPS 模式。系统必须具备符合 FIPS 的
+库才能使用 \fB\-\-tlsFIPSMode\f1\f1 选项。
+.PP
+FIPS 兼容的 TLS/SSL 仅在 MongoDB Enterprise
+(http://www.mongodb.com/products/mongodb\-enterprise\-advanced?tck=docs_server)\& 中可用。有关更多信息，请参见\fB为
+FIPS 配置 MongoDB\f1。
+.RE
+.SS "性能分析器选项"
+.PP
+\fBmongod \-\-profile\f1
+.RS
+.PP
+\fI默认值\f1：0
+.PP
+配置\fB数据库分析器\f1级别。可用的分析器级别如下：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+级别
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fB0\f1
+.IP \(bu 4
+分析器处于关闭状态，不收集任何数据。这是默认的分析器级别。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fB1\f1
+.IP \(bu 4
+分析器收集超过 \fBslowms\f1 阈值或匹配指定\fB过滤条件\f1的
+操作的数据。
+.IP
+设置过滤条件时：
+.RS
+.IP \(bu 6
+\fBslowms\f1 和 \fBsampleRate\f1 选项不用于分析。
+.IP \(bu 6
+分析器仅捕获匹配\fB过滤条件\f1的操作。
+.RE
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fB2\f1
+.IP \(bu 4
+分析器收集所有操作的数据。
+.RE
+.RE
+.PP
+分析可能会降低性能，并在系统日志中暴露未加密的查询数据。在生产部署
+上配置并启用分析器之前，请仔细考虑任何性能和安全影响。
+.PP
+有关潜在性能下降的更多信息，请参见\fB分析器开销\f1。
+.RE
+.PP
+\fBmongod \-\-slowms\f1
+.RS
+.PP
+\fI默认值\f1：100
+.PP
+慢操作时间阈值（毫秒）。运行时间超过此阈值的操作被视为\fI慢\f1
+操作\&。
+.PP
+慢操作根据 \fBworkingMillis\f1 记录日志，\fBworkingMillis\f1 是
+MongoDB 在该操作上花费的工作时间。这意味着等待锁和流控制等因素不会
+影响操作是否超过慢操作阈值。
+.PP
+当 \fBlogLevel\f1\f1 设为 \fB0\f1 时，MongoDB 会按照
+\fBslowOpSampleRate\f1\f1 确定的速率将\fI慢\f1操作记录到诊断
+日志。
+.PP
+在较高的 \fBlogLevel\f1\f1 设置下，所有操作无论延迟如何都会出现在
+诊断日志中，但以下情况除外：从节点记录慢 oplog 条目消息。从节点仅
+记录慢 oplog 条目；提高 \fBlogLevel\f1\f1 不会记录所有 oplog
+条目。
+.PP
+对于 \fBmongod\f1 实例，\fB\-\-slowms\f1\f1 影响诊断日志以及
+分析器（如果已启用）。
+.PP
+\fB数据库分析器\f1
+.RE
+.PP
+\fBmongod \-\-slowOpSampleRate\f1
+.RS
+.PP
+\fI默认值\f1：1.0
+.PP
+应被分析或记录日志的\fI慢\f1操作的比例。
+\fB\-\-slowOpSampleRate\f1\f1 接受 0 到 1（含）之间的值。
+.PP
+\fB\-\-slowOpSampleRate\f1\f1 不影响副本集从节点记录慢 oplog
+条目。从节点会记录所有耗时超过慢操作阈值的 oplog 条目，无论
+\fB\-\-slowOpSampleRate\f1\f1 为何。
+.PP
+对于 \fBmongod\f1 实例，\fB\-\-slowOpSampleRate\f1\f1 影响
+诊断日志以及分析器（如果已启用）。
+.RE
+.SS "审计选项"
+.PP
+\fBmongod \-\-auditCompressionMode\f1
+.RS
+.PP
+指定\fB审计日志加密\f1的压缩模式。还必须使用
+\fB\-\-auditEncryptionKeyUID\f1\f1 或
+\fB\-\-auditLocalKeyFile\f1\f1\& 启用审计日志加密。
+.PP
+\fB\-\-auditCompressionMode\f1\f1 可以设置为以下值之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBzstd\f1
+.IP \(bu 4
+使用 \fBzstd\f1 算法压缩审计日志。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBnone\f1 \fI（默认）\f1
+.IP \(bu 4
+不压缩审计日志。
+.RE
+.RE
+.PP
+仅在 MongoDB Enterprise
+(http://www.mongodb.com/products/mongodb\-enterprise\-advanced?tck=docs_server)\& 中可用。MongoDB Enterprise 和 Atlas 具有不同的配置
+要求。
+.RE
+.PP
+\fBmongod \-\-auditDestination\f1
+.RS
+.PP
+启用\fB审计\f1并指定 \fBmongod\f1 发送所有审计事件的位置。
+.PP
+\fB\-\-auditDestination\f1\f1 可以具有以下值之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBsyslog\f1
+.IP \(bu 4
+以 JSON 格式将审计事件输出到 syslog。在 Windows 上不可用。审计消息
+的 syslog 严重性级别为 \fBinfo\f1，设施级别为 \fBuser\f1\&。
+.IP
+syslog 消息长度限制可能导致审计消息被截断。审计系统既不会检测到
+截断，也不会在截断发生时出错。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBconsole\f1
+.IP \(bu 4
+以 JSON 格式将审计事件输出到 \fBstdout\f1。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBfile\f1
+.IP \(bu 4
+按照 \fB\-\-auditFormat\f1\f1 指定的格式将审计事件输出到
+\fB\-\-auditPath\f1\f1 指定的文件。
+.RE
+.RE
+.PP
+仅在 MongoDB Enterprise
+(http://www.mongodb.com/products/mongodb\-enterprise\-advanced?tck=docs_server) 和
+MongoDB Atlas (https://cloud.mongodb.com/user#/atlas/login)\& 中
+可用。
+.RE
+.PP
+\fBmongod \-\-auditEncryptionKeyUID\f1
+.RS
+.PP
+指定用于\fB审计日志加密\f1的密钥管理互操作性协议（KMIP）密钥的
+唯一标识符。
+.PP
+不能同时使用 \fB\-\-auditEncryptionKeyUID\f1\f1 和
+\fB\-\-auditLocalKeyFile\f1\f1。
+.PP
+仅在 MongoDB Enterprise
+(http://www.mongodb.com/products/mongodb\-enterprise\-advanced?tck=docs_server)\& 中可用。MongoDB Enterprise 和 Atlas 具有不同的配置
+要求。
+.RE
+.PP
+\fBmongod \-\-auditFormat\f1
+.RS
+.PP
+如果 \fB\-\-auditDestination\f1\f1 为 \fBfile\f1\&，则指定\fB审计\f1输出文件的
+格式。\fB\-\-auditFormat\f1\f1 选项可以具有以下值之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBJSON\f1
+.IP \(bu 4
+以 JSON 格式将审计事件输出到 \fB\-\-auditPath\f1\f1 指定的文件。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBBSON\f1
+.IP \(bu 4
+以 BSON 二进制格式将审计事件输出到 \fB\-\-auditPath\f1\f1 指定的
+文件。
+.RE
+.RE
+.PP
+以 JSON 格式将审计事件打印到文件比以 BSON 格式打印到文件对服务器
+性能的降低更大。
+.PP
+仅在 MongoDB Enterprise
+(http://www.mongodb.com/products/mongodb\-enterprise\-advanced?tck=docs_server) 和
+MongoDB Atlas (https://cloud.mongodb.com/user#/atlas/login)\& 中
+可用。
+.RE
+.PP
+\fBmongod \-\-auditLocalKeyFile\f1
+.RS
+.PP
+指定用于\fB审计日志加密\f1的本地审计密钥文件的路径和文件名。
+.PP
+仅将 \fB\-\-auditLocalKeyFile\f1\f1 用于测试，因为密钥不安全。要保护
+密钥，请使用 \fB\-\-auditEncryptionKeyUID\f1\f1 和外部密钥管理互
+操作性协议（KMIP）服务器。
+.PP
+不能同时使用 \fB\-\-auditLocalKeyFile\f1\f1 和
+\fB\-\-auditEncryptionKeyUID\f1\f1。
+.PP
+仅在 MongoDB Enterprise
+(http://www.mongodb.com/products/mongodb\-enterprise\-advanced?tck=docs_server)\& 中可用。MongoDB Enterprise 和 Atlas 具有不同的配置
+要求。
+.RE
+.PP
+\fBmongod \-\-auditPath\f1
+.RS
+.PP
+如果 \fB\-\-auditDestination\f1\f1 的值为 \fBfile\f1\&，则指定审计
+的输出文件。\fB\-\-auditPath\f1\f1 选项可以采用完整路径名或相对
+路径名。
+.PP
+仅在 MongoDB Enterprise
+(http://www.mongodb.com/products/mongodb\-enterprise\-advanced?tck=docs_server) 和
+MongoDB Atlas (https://cloud.mongodb.com/user#/atlas/login)\& 中
+可用。
+.RE
+.PP
+\fBmongod \-\-auditFilter\f1
+.RS
+.PP
+指定过滤条件，以限制\fB审计系统\f1记录的\fB操作类型\f1。该选项
+接受以下形式的查询文档的字符串表示：
+.PP
+.EX
+  { <field1>: <expression1>, ... }
+.EE
+.PP
+\fB<field>\f1 可以是\fB审计消息中的任何字段\f1，包括在
+\fBparam\f1 文档中返回的字段。\fB<expression>\f1 是\fB查询条件
+表达式\f1\&。
+.PP
+要指定审计过滤条件，请将过滤文档括在单引号中，以将文档作为字符串
+传递。
+.PP
+要在\fB配置文件\f1中指定审计过滤条件，必须使用配置文件的 YAML
+格式。
+.PP
+仅在 MongoDB Enterprise
+(http://www.mongodb.com/products/mongodb\-enterprise\-advanced?tck=docs_server) 和
+MongoDB Atlas (https://cloud.mongodb.com/user#/atlas/login)\& 中
+可用。
+.RE
+.PP
+\fBmongod \-\-auditSchema\f1
+.RS
+.PP
+\fI默认值\f1：\fBmongo\f1
+.PP
+指定用于审计日志的格式。可以为 \fB\-\-auditSchema\f1 指定以下值
+之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+值
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBmongo\f1
+.IP \(bu 4
+日志以 MongoDB 设计的格式写入。
+.IP
+有关日志消息示例，请参见\fBmongo 架构审计消息\f1\&。
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBOCSF\f1
+.IP \(bu 4
+日志以 OCSF（开放网络安全架构框架）格式写入。此选项提供与日志处理器
+兼容的标准化格式的日志。
+.IP
+有关日志消息示例，请参见\fBOCSF 架构审计消息\f1\&。
+.RE
+.RE
+.RE
+.SS "内存选项"
+.PP
+\fBmongod \-\-inMemorySizeGB\f1
+.RS
+.PP
+\fI默认值\f1：物理 RAM 的 50% 减去 1 GB。
+.PP
+为\fB内存存储引擎\f1数据分配的最大内存量，包括索引、oplog（如果
+\fBmongod\f1 是副本集的一部分）、分片集群元数据等。
+.PP
+值范围为 256MB 到 10TB，可以是浮点数。
+.PP
+默认情况下，内存存储引擎使用物理 RAM 的 50% 减去 1 GB。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.SS "加密密钥管理选项"
+.PP
+\fBmongod \-\-enableEncryption\f1
+.RS
+.PP
+\fI默认值\f1：false
+.PP
+为 WiredTiger 存储引擎启用加密。必须启用此选项才能传入加密密钥和
+配置。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-encryptionCipherMode\f1
+.RS
+.PP
+\fI默认值\f1：AES256\-CBC
+.PP
+用于静态加密的密码模式：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+模式
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBAES256\-CBC\f1
+.IP \(bu 4
+密码块链接模式下的 256 位高级加密标准
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBAES256\-GCM\f1
+.IP \(bu 4
+伽罗瓦/计数器模式下的 256 位高级加密标准
+.IP
+仅在 Linux 上可用。
+.IP
+Windows 上的 MongoDB Enterprise 不再支持将 \fBAES256\-GCM\f1 用作
+静态加密的分组密码。此用途仅受 Linux 支持。
+.RE
+.RE
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-encryptionKeyFile\f1
+.RS
+.PP
+通过\fIKMIP 以外\f1的进程管理密钥时本地密钥文件的路径。仅当通过
+KMIP 以外的进程管理密钥时设置。如果数据已经使用 KMIP 加密，
+MongoDB 会抛出错误。
+.PP
+密钥文件只能包含一个密钥。密钥可以是 16 或 32 个字符的字符串。
+.PP
+需要 \fB\-\-enableEncryption\f1\f1\&。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipKeyIdentifier\f1
+.RS
+.PP
+KMIP 服务器中现有密钥的唯一 KMIP 标识符。包含此选项可将与该标识符
+关联的密钥用作系统密钥。只能在首次为 \fBmongod\f1 实例启用加密时
+使用该设置。需要 \fB\-\-enableEncryption\f1\f1\&。
+.PP
+如果未指定，MongoDB 会请求 KMIP 服务器创建新密钥以用作系统密钥。
+.PP
+如果 KMIP 服务器无法找到具有指定标识符的密钥，或者数据已经使用
+密钥加密，MongoDB 会抛出错误
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipRotateMasterKey\f1
+.RS
+.PP
+\fI默认值\f1：false
+.PP
+如果为 true，则轮换主密钥并重新加密内部密钥库。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.PP
+\fBKMIP 主密钥轮换\f1
+.RE
+.PP
+\fBmongod \-\-kmipServerName\f1
+.RS
+.PP
+要连接的 KMIP 服务器的主机名或 IP 地址。需要
+\fB\-\-enableEncryption\f1\f1\&。
+.PP
+可以以逗号分隔的列表指定多个 KMIP 服务器，例如
+\fBserver1.example.com,server2.example.com\f1\&。启动时，\fBmongod\f1 会
+尝试按列出的顺序与每个服务器建立连接，并选择第一个能够成功建立
+连接的服务器。KMIP 服务器选择仅在启动时进行。
+.PP
+连接到 KMIP 服务器时，\fBmongod\f1 会验证指定的
+\fB\-\-kmipServerName\f1\f1 是否与 KMIP 服务器提供的证书中的主题
+备用名称 \fBSAN\f1（或在不出现 \fBSAN\f1 时的通用名称 \fBCN\f1）
+匹配。如果存在 \fBSAN\f1，\fBmongod\f1 不会与 \fBCN\f1 匹配。如果
+主机名与 \fBSAN\f1（或 \fBCN\f1）不匹配，\fBmongod\f1 将无法连接。
+.PP
+从 MongoDB 4.2 开始，在执行 SAN 比较时，MongoDB 支持比较 DNS 名称或
+IP 地址。在之前的版本中，MongoDB 仅支持比较 DNS 名称。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipPort\f1
+.RS
+.PP
+\fI默认值\f1：5696
+.PP
+用于与 KMIP 服务器通信的端口号。需要
+\fB\-\-kmipServerName\f1\f1\&。需要 \fB\-\-enableEncryption\f1\f1\&。
+.PP
+如果使用 \fB\-\-kmipServerName\f1\f1 指定多个 KMIP 服务器，
+\fBmongod\f1 会对所有提供的 KMIP 服务器使用由
+\fB\-\-kmipPort\f1\f1 指定的端口。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipConnectRetries\f1
+.RS
+.PP
+\fI默认值\f1：0
+.PP
+重试初始连接到 KMIP 服务器的次数。与
+\fB\-\-kmipConnectTimeoutMS\f1\f1 一起使用，以控制 \fBmongod\f1 在
+每次重试之间等待响应的时间。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipConnectTimeoutMS\f1
+.RS
+.PP
+\fI默认值\f1：5000
+.PP
+等待 KMIP 服务器响应的时间（毫秒）。如果指定了
+\fB\-\-kmipConnectRetries\f1\f1 设置，\fBmongod\f1 会在每次重试
+之间等待指定的时间间隔。
+.PP
+值必须为 \fB1000\f1 或更大。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipClientCertificateSelector\f1
+.RS
+.PP
+在 Windows 和 macOS 上可用，作为
+\fB\-\-kmipClientCertificateFile\f1\f1\& 的替代方案。
+.PP
+\fB\-\-kmipClientCertificateFile\f1\f1 与
+\fB\-\-kmipClientCertificateSelector\f1\f1 选项互斥。只能指定其中
+一个。
+.PP
+指定证书属性，以便从操作系统的证书存储中选择匹配的证书来向 KMIP
+服务器验证 MongoDB 的身份。
+.PP
+\fB\-\-kmipClientCertificateSelector\f1\f1 接受格式为
+\fB<property>=<value>\f1 的参数，其中属性可以是以下之一：
+.RS
+.IP \(bu 2
+.RS
+.IP \(bu 4
+属性
+.IP \(bu 4
+值类型
+.IP \(bu 4
+说明
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBsubject\f1
+.IP \(bu 4
+ASCII 字符串
+.IP \(bu 4
+证书上的使用者名称或通用名称
+.RE
+.IP \(bu 2
+.RS
+.IP \(bu 4
+\fBthumbprint\f1
+.IP \(bu 4
+十六进制字符串
+.IP \(bu 4
+以十六进制表示的字节序列，用于通过公钥的 SHA\-1 摘要来标识该
+公钥。
+.IP
+\fBthumbprint\f1 有时也称为\fB指纹\f1\&。
+.RE
+.RE
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipClientCertificateFile\f1
+.RS
+.PP
+用于向 KMIP 服务器验证 MongoDB 身份的 \fB\&.pem\f1 文件的路径。
+指定的 \fB\&.pem\f1 文件必须同时包含 TLS/SSL 证书和密钥。
+.PP
+要使用此选项，还必须指定 \fB\-\-kmipServerName\f1\f1 选项。
+.PP
+在 Windows 上使用 KMIP 服务器启用加密时，如果使用
+\fB\-\-kmipClientCertificateFile\f1 且 KMIP 服务器强制执行
+TLS 1.2，则失败。
+.PP
+要在 Windows 上使用 KMIP 启用静态加密，必须：
+.RS
+.IP \(bu 2
+将客户端证书导入 Windows 证书存储。
+.IP \(bu 2
+使用 \fB\-\-kmipClientCertificateSelector\f1\f1 选项。
+.RE
+.PP
+在 macOS 或 Windows 上，可以使用操作系统安全存储中的证书，而不是
+PEM 密钥文件。请参见
+\fB\-\-kmipClientCertificateSelector\f1\f1\&。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipClientCertificatePassword\f1
+.RS
+.PP
+传入 \fB\-\-kmipClientCertificateFile\f1\f1\& 的客户端证书的密码
+（如果存在）。用于向 KMIP 服务器验证 MongoDB 的身份。要求提供
+\fB\-\-kmipClientCertificateFile\f1\f1\&。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
+.PP
+\fBmongod \-\-kmipServerCAFile\f1
+.RS
+.PP
+CA 文件的路径。用于验证到 KMIP 服务器的安全客户端连接。
+.PP
+在 macOS 或 Windows 上，可以使用操作系统安全存储中的证书，而不是
+PEM 密钥文件。请参见
+\fB\-\-kmipClientCertificateSelector\f1\f1\&。使用安全存储时，不需要
+但也可以指定 \fB\-\-kmipServerCAFile\f1\f1\&。
+.RE
+.PP
+\fBmongod \-\-kmipActivateKeys\f1
+.RS
+.PP
+\fI默认值\f1：true
+.PP
+在创建所有新创建的 KMIP 密钥时激活它们，然后定期检查这些密钥是否
+处于活动状态。
+.PP
+当 \fB\-\-kmipActivateKeys\f1 为 \fBtrue\f1 且 KMIP 服务器上已有
+密钥时，必须先激活密钥，否则 \fBmongod\f1\f1 节点将无法启动。
+.PP
+如果 mongod 使用的密钥转变为非活动状态，除非 \fBkmipActivateKeys\f1
+为 false，否则 \fBmongod\f1\f1 节点会关闭。要确保拥有活动的密钥，
+请使用 \fB\-\-kmipRotateMasterKey\f1\f1\& 轮换 KMIP 主密钥。
+.RE
+.PP
+\fBmongod \-\-kmipKeyStatePollingSeconds\f1
+.RS
+.PP
+\fI默认值\f1：900 秒
+.PP
+\fBmongod\f1 轮询 KMIP 服务器以获取活动密钥的频率（秒）。
+.PP
+要禁用轮询，请将值设置为 \fB\-1\f1\&。
+.RE
+.PP
+\fBmongod \-\-kmipUseLegacyProtocol\f1
+.RS
+.PP
+\fI默认值\f1：false
+.PP
+当为 \fBtrue\f1 时，\fBmongod\f1 使用 KMIP 协议版本 1.0 或 1.1，
+而不是默认版本。默认 KMIP 协议为版本 1.2。
+.PP
+要将\fB审计日志加密\f1与 KMIP 版本 1.0 或 1.1 一起使用，必须在启动
+时指定 \fBauditEncryptKeyWithKMIPGet\f1\f1\&。
+.RE
+.PP
+\fBmongod \-\-eseDatabaseKeyRollover\f1
+.RS
+.PP
+轮换使用 \fBAES256\-GCM\f1 密码配置的\fB加密存储引擎\f1数据库
+密钥。
+.PP
+使用此选项启动 \fBmongod\f1 实例时，实例会轮换密钥并退出。
+.PP
+仅在 MongoDB Enterprise 中可用。
+.RE
