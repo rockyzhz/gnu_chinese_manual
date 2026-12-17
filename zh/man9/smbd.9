@@ -1,0 +1,486 @@
+.\" t
+.\"     Title: smbd
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "SMBD" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+smbd \- 为客户端提供 SMB/CIFS 服务的服务器
+.SH "概述"
+.HP \w'\ 'u
+smbd [\-D|\-\-daemon] [\-i|\-\-interactive] [\-F|\-\-foreground] [\-\-no\-process\-group] [\-b|\-\-build\-options] [\-p\ <port\ number(s)>] [\-P\ <profiling\ level>] [\-d\ <debug\ level>] [\-\-debug\-stdout] [\-\-configfile=<configuration\ file>] [\-\-option=<name>=<value>] [\-l|\-\-log\-basename\ <log\ directory>] [\-\-leak\-report] [\-\-leak\-report\-full] [\-V|\-\-version]
+.SH "描述"
+.PP
+本程序是 \fBsamba\fR(7) 套件的一部分。
+.PP
+smbd 是向 Windows 客户端提供文件共享和打印服务的
+服务器守护进程。该服务器通过 SMB（或 CIFS）协议
+向客户端提供文件空间和打印机服务。它与 LanManager
+协议兼容，也能为 LanManager 客户端提供服务。这些
+客户端包括用于 DOS 的 MSCLIENT 3\&.0、Windows for
+Workgroups、Windows 95/98/ME、Windows NT、Windows
+2000、OS/2、Macintosh 上的 DAVE，以及 Linux 上的
+smbfs。
+.PP
+关于服务器所能提供的服务的详尽说明，见控制这些
+服务属性的配置文件的 man 页（参见 \fBsmb.conf\fR(5)）。
+本 man 页不描述这些服务，而是着重介绍运行服务器
+时的管理方面。
+.PP
+请注意，运行此服务器会带来重大的安全影响，在开始
+安装前，应将 \fBsmb.conf\fR(5) 手册页视为必读资料。
+.PP
+每当客户端请求会话时，就会创建一个会话。对每个
+会话，每个客户端都会得到服务器的一个副本。该副本
+随后处理客户端在此会话期间建立的所有连接。当该
+客户端的所有连接都关闭后，该客户端对应的服务器
+副本就会终止。
+.PP
+配置文件及其包含的任何文件如有更改，每三分钟会
+自动重新加载。也可以向服务器发送 SIGHUP 来强制
+重新加载。重新加载配置文件不会影响已经建立的
+任何服务连接。用户要么必须断开该服务的连接，要么
+必须杀死并重新启动 smbd。
+.PP
+除了发送 SIGHUP 信号，也可以使用 \fBsmbcontrol\fR(1)
+程序发送重新加载配置文件的请求。
+.SH "选项"
+.PP
+\-D|\-\-daemon
+.RS 4
+若指定此参数，服务器将作为守护进程运行。也就是说，
+它会脱离自身并在后台运行，在适当的端口上处理请求。
+对于提供非偶尔使用的文件和打印服务的服务器，将
+smbd 作为守护进程运行是推荐的方式。如果 smbd 是在
+shell 命令行上执行的，则默认假定采用此开关。
+.RE
+.PP
+\-i|\-\-interactive
+.RS 4
+若指定此参数，即使服务器是在 shell 命令行上执行的，
+它也会以“交互式”方式运行，而不是作为守护进程。
+设置此参数会否定从命令行启动时隐含的守护进程模式。
+smbd
+只接受一个连接，然后终止。它还会像给出了
+\-S
+参数一样，将日志输出到标准输出。
+.RE
+.PP
+\-F|\-\-foreground
+.RS 4
+若指定此参数，会使主
+smbd
+进程不转为守护进程，即不进行双 fork 并与终端脱离。
+子进程仍照常创建以处理每个连接请求，但主进程不会退出。
+这种运行模式适合在进程监控程序下运行
+smbd
+，例如 Daniel J\&. Bernstein 的
+daemontools
+包中的
+supervise
+和
+svscan
+，或 AIX 进程监视器。
+.RE
+.PP
+\-\-no\-process\-group
+.RS 4
+不为 smbd 创建新的进程组。
+.RE
+.PP
+\-b|\-\-build\-options
+.RS 4
+打印有关 Samba 构建方式的信息。
+.RE
+.PP
+\-p|\-\-port<port number(s)>
+.RS 4
+\fIport number(s)\fR
+是 smbd 应监听的 TCP 端口的以空格或逗号分隔的
+列表。默认值取自 /etc/samba/smb\&.conf 中的
+\m[blue]\fBports\fR\m[]
+参数。
+.sp
+默认端口是 139（用于基于 TCP 的 NetBIOS 上的 SMB）
+和 445（用于基于 TCP 的普通 SMB）。
+.RE
+.PP
+\-P|\-\-profiling\-level<profiling level>
+.RS 4
+\fIprofiling level\fR
+是一个数字，指定要收集的性能剖析数据的级别。
+0 关闭剖析，1 仅开启计数剖析，2 开启完整剖析，
+3 重置所有剖析数据。
+.RE
+.PP
+\-d|\-\-debuglevel=level
+.RS 4
+\fIlevel\fR
+是 0 到 10 的整数。如果未指定此参数，默认值为 0。
+.sp
+此值越高，日志文件中记录的服务器活动细节就越多。
+级别 0 只记录严重错误和严重警告。级别 1 适合日常
+运行——它只产生少量关于所执行操作的信息。
+.sp
+高于 1 的级别会产生大量日志数据，只应在调查问题时
+使用。高于 3 的级别专供开发者使用，会产生极其
+庞大的日志数据，其中大部分极其晦涩难懂。
+.sp
+请注意，在此处指定此参数会覆盖
+/etc/samba/smb\&.conf
+文件中的
+\m[blue]\fBlog level\fR\m[]
+参数。
+.RE
+.PP
+\-\-debug\-stdout
+.RS 4
+这会将调试输出重定向到 STDOUT。默认情况下，
+服务器守护进程记录到日志文件。
+.RE
+.PP
+\-\-configfile=CONFIGFILE
+.RS 4
+指定的文件包含服务器所需的配置细节。此文件中的
+信息包括服务器特定的信息（例如使用哪个 printcap
+文件），以及服务器要提供的所有服务的描述。更多
+信息参见 /etc/samba/smb\&.conf。默认配置文件名在
+编译时确定。
+.RE
+.PP
+\-\-option=<name>=<value>
+.RS 4
+从命令行将 \fBsmb.conf\fR(5) 选项 "<name>" 设置为值
+"<value>"。这会覆盖编译时默认值以及从配置文件
+读取的选项。如果名称或值包含空格，请将整个
+\-\-option=name=value 用引号括起来。
+.RE
+.PP
+\-l|\-\-log\-basename=logdirectory
+.RS 4
+日志/调试文件的基础目录名。会追加扩展名
+\fB"\&.progname"\fR
+（例如 log\&.smbclient、log\&.smbd 等）。日志文件
+永远不会被客户端删除。
+.RE
+.PP
+\-\-leak\-report
+.RS 4
+退出时启用 talloc 泄漏报告。
+.RE
+.PP
+\-\-leak\-report\-full
+.RS 4
+退出时启用完整的 talloc 泄漏报告。
+.RE
+.PP
+\-V|\-\-version
+.RS 4
+打印程序版本号。
+.RE
+.PP
+\-?|\-\-help
+.RS 4
+打印命令行选项摘要。
+.RE
+.PP
+\-\-usage
+.RS 4
+显示简要用法信息。
+.RE
+.SH "文件"
+.PP
+/etc/inetd\&.conf
+.RS 4
+若服务器由
+inetd
+超级守护进程运行，此文件必须包含供该超级守护进程
+使用的合适启动信息。
+.RE
+.PP
+/etc/rc
+.RS 4
+或系统所使用的任何初始化脚本）。
+.sp
+若在启动时以守护进程方式运行服务器，此文件需要
+包含适合该服务器的启动序列。
+.RE
+.PP
+/etc/services
+.RS 4
+若通过
+inetd
+超级守护进程运行服务器，此文件必须包含服务名
+（例如 netbios\-ssn）到服务端口（例如 139）和协议
+类型（例如 tcp）的映射。
+.RE
+.PP
+/usr/local/samba/lib/smb\&.conf
+.RS 4
+这是
+\fBsmb.conf\fR(5)
+服务器配置文件的默认位置。系统安装此文件的其他
+常见位置有 /usr/samba/lib/smb\&.conf 和
+/etc/samba/smb\&.conf。
+.sp
+此文件描述服务器要向客户端提供的所有服务。更多
+信息参见 \fBsmb.conf\fR(5)。
+.RE
+.SH "限制"
+.PP
+在某些系统上
+smbd
+在调用 setuid() 后无法将 uid 改回 root。这类系统
+称为 trapdoor uid 系统。如果你有这样的系统，则
+无法从客户端（例如 PC）同时以两个不同用户连接。
+尝试连接第二个用户会得到访问被拒绝或类似结果。
+.SH "环境变量"
+.PP
+\fBPRINTER\fR
+.RS 4
+如果未向可打印服务指定打印机名称，大多数系统会
+使用此变量的值（如果此变量未定义，则使用
+\fBlp\fR
+）作为要使用的打印机名称。然而，这并非本服务器
+特有的行为。
+.RE
+.SH "PAM 交互"
+.PP
+Samba 使用 PAM 进行身份验证（当提供明文密码时）、
+账户检查（此账户是否被禁用？）和会话管理。Samba
+支持 PAM 的程度受 SMB 协议的限制以及
+\m[blue]\fBobey pam restrictions\fR\m[]
+\fBsmb.conf\fR(5)
+参数的限制。设置此项后，适用以下限制：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fI账户验证\fR：对 samba 服务器的所有访问都会对照
+PAM 进行检查，以确认账户有效、未被禁用且当前允许
+登录。这同样适用于加密登录。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fI会话管理\fR：当不使用共享级安全（share level
+security）时，用户必须先通过 PAM 的会话检查才能
+获得访问权限。但请注意，在共享级安全中会绕过
+这一检查。另请注意，某些较旧的 pam 配置文件可能
+需要添加一行以支持会话。
+.RE
+.SH "版本"
+.PP
+本 man 页是 Samba 套件 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4
+版本的一部分。
+.SH "诊断"
+.PP
+服务器发出的大多数诊断信息都会记录到指定的日志
+文件中。日志文件名在编译时指定，但可以在命令行
+上覆盖。
+.PP
+可用诊断信息的数量和性质取决于服务器所使用的
+调试级别。如果遇到问题，请将调试级别设置为 3，
+并仔细查看日志文件。
+.PP
+大多数消息都不言自明。遗憾的是，在编写本 man 页时，
+源代码中可用的诊断信息太多，无法逐一描述。现阶段
+最好的办法仍然是用 grep 搜索源代码，并检查引发你
+所看到的诊断的条件。
+.SH "TDB 文件"
+.PP
+Samba 将数据存储在若干 TDB（Trivial Database）
+文件中，这些文件通常位于 /var/lib/samba。
+.PP
+(*) 重启后仍然保留的信息（但不一定需要备份）。
+.PP
+account_policy\&.tdb*
+.RS 4
+NT 账户策略设置，例如密码过期等……
+.RE
+.PP
+brlock\&.tdb
+.RS 4
+字节范围锁
+.RE
+.PP
+browse\&.dat
+.RS 4
+浏览列表
+.RE
+.PP
+gencache\&.tdb
+.RS 4
+通用缓存数据库
+.RE
+.PP
+group_mapping\&.tdb*
+.RS 4
+组映射信息
+.RE
+.PP
+locking\&.tdb
+.RS 4
+共享模式和机会锁
+.RE
+.PP
+login_cache\&.tdb*
+.RS 4
+错误的密码尝试
+.RE
+.PP
+messages\&.tdb
+.RS 4
+Samba 消息系统
+.RE
+.PP
+netsamlogon_cache\&.tdb*
+.RS 4
+来自 net_samlogon() 请求的用户 net_info_3 结构缓存
+（作为域成员时）
+.RE
+.PP
+ntdrivers\&.tdb*
+.RS 4
+已安装的打印机驱动程序
+.RE
+.PP
+ntforms\&.tdb*
+.RS 4
+已安装的打印机表单
+.RE
+.PP
+ntprinters\&.tdb*
+.RS 4
+已安装的打印机信息
+.RE
+.PP
+printing/
+.RS 4
+包含每个打印队列缓存的 lpq 输出所对应的 tdb 的
+目录
+.RE
+.PP
+registry\&.tdb
+.RS 4
+Windows 注册表骨架（通过 regedit\&.exe 连接）
+.RE
+.PP
+smbXsrv_session_global\&.tdb
+.RS 4
+会话信息（例如对 \*(Aqutmp = yes\*(Aq 的支持）
+.RE
+.PP
+smbXsrv_tcon_global\&.tdb
+.RS 4
+共享连接（用于强制执行最大连接数等）
+.RE
+.PP
+smbXsrv_open_global\&.tdb
+.RS 4
+打开的文件句柄（用于持久句柄等）
+.RE
+.PP
+share_info\&.tdb*
+.RS 4
+共享 ACL
+.RE
+.PP
+winbindd_cache\&.tdb
+.RS 4
+winbindd 的用户列表等缓存
+.RE
+.PP
+winbindd_idmap\&.tdb*
+.RS 4
+winbindd 的本地 idmap 数据库
+.RE
+.PP
+wins\&.dat*
+.RS 4
+当 \*(Aqwins support = yes\*(Aq 时的 wins 数据库
+.RE
+.SH "信号"
+.PP
+向
+smbd
+发送 SIGHUP 会使它在短时间内重新加载其
+smb\&.conf
+配置文件。
+.PP
+要关闭某个用户的
+smbd
+进程，建议\fI不要\fR使用
+SIGKILL (\-9)
+，除非作为最后手段，因为这可能使共享内存区域
+处于不一致状态。终止
+smbd
+的安全做法是向它发送 SIGTERM (\-15) 信号，并等待
+它自行退出。
+.PP
+可以使用 \fBsmbcontrol\fR(1) 程序调高或调低
+smbd
+的调试日志级别（自 Samba 2\&.2 起不再使用
+SIGUSR[1|2] 信号）。这样做是为了在通常以较低日志
+级别运行的同时，仍能诊断短暂出现的问题。
+.PP
+请注意，由于信号处理程序会发送调试写入，它们在
+smbd
+中不是可重入的。因此，应在
+smbd
+处于等待传入 SMB 的状态时才发出这些信号。可以
+在 select 调用之前解除信号阻塞、之后再重新阻塞，
+以使信号处理程序安全，但这会影响性能。
+.SH "相关命令"
+.PP
+\fBhosts_access\fR(5)、
+\fBinetd\fR(8)、
+\fBnmbd\fR(8)、
+\fBsmb.conf\fR(5)、
+\fBsmbclient\fR(1)、
+\fBtestparm\fR(1)，以及 Internet RFC 文档
+rfc1001\&.txt、
+rfc1002\&.txt。此外，CIFS（原 SMB）规范可从网页
+https://www\&.samba\&.org/cifs/
+上的链接获取。
+.SH "作者"
+.PP
+最初的 Samba 软件及相关工具由 Andrew Tridgell 创建。
+Samba 现在由 Samba Team 作为开源项目开发，开发方式
+类似于 Linux 内核的开发方式。
