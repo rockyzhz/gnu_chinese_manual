@@ -1,0 +1,172 @@
+.ll 140
+.TH "PAM_SYSTEMD_LOADKEY" "9" "" "systemd 259.9" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+pam_systemd_loadkey \- 从内核密钥环读取口令并把它设为 PAM authtok
+.SH "概述"
+.PP
+pam_systemd_loadkey\&.so
+.SH "描述"
+.PP
+\fBpam_systemd_loadkey\fR
+从内核密钥环读取一份以 NUL 分隔的口令列表，
+并把列表中最后一个口令设为 PAM authtok，
+它可被例如
+\fBpam_get_authtok\fR(3)
+使用\&.
+.PP
+这份口令列表理应存放在 root 用户的 "user" 密钥环中，
+由先前对
+\fBsystemd-ask-password\fR(1)
+的一次调用加上
+\fB\-\-keyname=\fR
+写入\&.
+你可以通过
+\fBkeyname=\fR
+选项把 keyname 传给
+\fBpam_systemd_loadkey\fR
+\&.
+.SH "选项"
+.PP
+可识别下列选项：
+.PP
+\fIkeyname=\fR
+.RS 4
+接受一个字符串参数，设定要读取的 keyname\&.
+默认为
+"cryptsetup"\&.
+启动期间，
+\fBsystemd-cryptsetup@.service\fR(8)
+会把口令短语或 PIN 存入密钥环\&.
+也可以使用 LUKS2 卷密钥，
+通过
+\fBcrypttab\fR(5)
+中的
+\fBlink\-volume\-key\fR
+选项\&.
+.sp
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.B 表\ \&1.\ \& \fIkeyname\fR 的可能取值\&.
+.TS
+allbox tab(:);
+lB lB.
+T{
+取值
+T}:T{
+说明
+T}
+.T&
+l l
+l l
+l l
+l l.
+T{
+cryptsetup
+T}:T{
+口令短语或恢复密钥
+T}
+T{
+fido2\-pin
+T}:T{
+安全令牌 PIN
+T}
+T{
+luks2\-pin
+T}:T{
+LUKS2 令牌 PIN
+T}
+T{
+tpm2\-pin
+T}:T{
+TPM2 PIN
+T}
+.TE
+.sp 1
+Added in version 255\&.
+.RE
+.PP
+\fIdebug\fR
+.RS 4
+该模块在运行时会记录调试信息\&.
+.sp
+Added in version 255\&.
+.RE
+.SH "示例"
+.PP
+该模块用于这样的场景：
+你用口令短语使用 LUKS，
+在显示管理器中启用了自动登录，
+并希望自动解锁 Gnome Keyring／KDE KWallet\&.
+这样一来，启动期间你总共只需输入一次口令\&.
+.PP
+你需要把 Gnome Keyring／KWallet 的密码
+设成与 LUKS 口令短语相同\&.
+然后在显示管理器的
+/etc/pam\&.d/
+下的 PAM 配置中
+（例如
+sddm\-autologin）
+加入下面几行：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\-auth       optional    pam_systemd_loadkey\&.so
+\-auth       optional    pam_gnome_keyring\&.so
+\-session    optional    pam_gnome_keyring\&.so auto_start
+\-session    optional    pam_kwallet5\&.so auto_start
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+并在显示管理器的 systemd 服务文件中加入下面几行，
+使它能够访问 root 的密钥环：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+[Service]
+KeyringMode=inherit
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+在这套配置下，
+在启动过程的早期，
+\fBsystemd-cryptsetup@.service\fR(8)
+会询问口令短语，
+并把它以 keyname "cryptsetup" 存入内核密钥环\&.
+随后显示管理器执行自动登录时，
+\fBpam_systemd_loadkey\fR
+会从内核密钥环读取该口令短语，
+把它设为 PAM authtok，
+接着
+\fBpam_gnome_keyring\fR
+和
+\fBpam_kwallet5\fR
+就会用同一个口令短语解锁\&.
