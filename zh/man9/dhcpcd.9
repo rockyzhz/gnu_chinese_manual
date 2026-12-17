@@ -1,0 +1,646 @@
+.ll 140
+.\" SPDX-License-Identifier: BSD-2-Clause
+.\"
+.\" Copyright (c) 2006-2025 Roy Marples
+.\" All rights reserved
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.TH "DHCPCD" "9" "May 8, 2025" "" "系统管理命令"
+.nh
+.ad l
+.SH "名称"
+dhcpcd \- DHCP 客户端
+.SH "概要"
+.nf
+\fBdhcpcd\fR [\fB\-146ABbDdEGgHJKLMNPpqTV\fR]
+[\fB\-C\fR, \fB\-\-nohook\fR \fIhook\fR]
+[\fB\-c\fR, \fB\-\-script\fR \fIscript\fR]
+[\fB\-e\fR, \fB\-\-env\fR \fIvalue\fR]
+[\fB\-F\fR, \fB\-\-fqdn\fR \fIFQDN\fR]
+[\fB\-f\fR, \fB\-\-config\fR \fIfile\fR]
+[\fB\-h\fR, \fB\-\-hostname\fR \fIhostname\fR]
+[\fB\-I\fR, \fB\-\-clientid\fR \fIclientid\fR]
+[\fB\-i\fR, \fB\-\-vendorclassid\fR \fIvendorclassid\fR]
+[\fB\-j\fR, \fB\-\-logfile\fR \fIlogfile\fR]
+[\fB\-l\fR, \fB\-\-leasetime\fR \fIseconds\fR]
+[\fB\-m\fR, \fB\-\-metric\fR \fImetric\fR]
+[\fB\-O\fR, \fB\-\-nooption\fR \fIoption\fR]
+[\fB\-o\fR, \fB\-\-option\fR \fIoption\fR]
+[\fB\-Q\fR, \fB\-\-require\fR \fIoption\fR]
+[\fB\-r\fR, \fB\-\-request\fR \fIaddress\fR]
+[\fB\-S\fR, \fB\-\-static\fR \fIvalue\fR]
+[\fB\-s\fR, \fB\-\-inform\fR \fIaddress\fR[\fI/cidr\fR][\fI/broadcast_address\fR]]
+[\fB\-\-inform6\fR]
+[\fB\-t\fR, \fB\-\-timeout\fR \fIseconds\fR]
+[\fB\-u\fR, \fB\-\-userclass\fR \fIclass\fR]
+[\fB\-v\fR, \fB\-\-vendor\fR \fIcode\fR, \fIvalue\fR]
+[\fB\-W\fR, \fB\-\-whitelist\fR \fIaddress\fR[\fI/cidr\fR]]
+[\fB\-w\fR]
+[\fB\-\-waitip\fR[=4|6]]
+[\fB\-y\fR, \fB\-\-reboot\fR \fIseconds\fR]
+[\fB\-X\fR, \fB\-\-blacklist\fR \fIaddress\fR[\fI/cidr\fR]]
+[\fB\-Z\fR, \fB\-\-denyinterfaces\fR \fIpattern\fR]
+[\fB\-z\fR, \fB\-\-allowinterfaces\fR \fIpattern\fR]
+[\fB\-\-inactive\fR]
+[\fB\-\-configure\fR]
+[\fB\-\-noconfigure\fR]
+[\fIinterface\fR]
+[...]
+
+\fBdhcpcd\fR \fB\-n\fR, \fB\-\-rebind\fR [\fIinterface\fR]
+\fBdhcpcd\fR \fB\-k\fR, \fB\-\-release\fR [\fIinterface\fR]
+\fBdhcpcd\fR \fB\-U\fR, \fB\-\-dumplease\fR [\fIinterface\fR]
+\fBdhcpcd\fR \fB\-\-version\fR
+\fBdhcpcd\fR \fB\-x\fR, \fB\-\-exit\fR [\fIinterface\fR]
+.fi
+.SH "描述"
+\fBdhcpcd\fR 是 \fIRFC 2131\fR 所规定的
+DHCP 客户端的一种实现。
+\fBdhcpcd\fR 从 DHCP 服务器获取主机信息
+（IP 地址、路由等），并配置其运行所在机器的
+网络接口 \fIinterface\fR。随后 \fBdhcpcd\fR 运行
+配置脚本：若 \fBresolvconf\fR(8) 可用，脚本将 DNS
+信息写入其中，否则直接写入 \fI/etc/resolv.conf\fR。
+若当前主机名为空、为 (null) 或 localhost，或者
+\fBforce_hostname\fR 为 YES、TRUE 或 1，则 \fBdhcpcd\fR
+将主机名设为 DHCP 服务器提供的名称。随后
+\fBdhcpcd\fR 转为守护进程，等待租约续约时间到来。
+当租约开始过期，或 DHCP 服务器发来提前续约消息
+时，它会尝试续约；若新租约发生变化，还会重新
+配置。
+.PP
+若有任何接口报告载波正常，\fBdhcpcd\fR 会在转入
+后台之前尝试获取租约；否则立即转入后台。可用
+\fB\-b\fR、\fB\-\-background\fR 与
+\fB\-w\fR、\fB\-\-waitip\fR 选项改变这一行为。
+.PP
+\fBdhcpcd\fR 也是 \fIRFC 951\fR 所规定 BOOTP
+客户端的实现。
+.PP
+\fBdhcpcd\fR 也是 \fIRFC 4861\fR 与 \fIRFC 6106\fR
+所规定 IPv6 路由器请求（Router Solicitor）的实现。
+.PP
+\fBdhcpcd\fR 也是 \fIRFC 4941\fR 所规定 IPv6 自动
+配置隐私扩展的实现。该功能需在内核中启用，
+\fBdhcpcd\fR 将开始使用它。
+.PP
+\fBdhcpcd\fR 也是 \fIRFC 3315\fR 所规定 DHCPv6
+客户端的实现。默认情况下，\fBdhcpcd\fR 仅在收到
+IPv6 路由器通告的指示时才启动 DHCPv6。若未配置
+身份关联（Identity Association），则请求一个
+非临时地址（Non-temporary Address）。
+.SS "本地链路配置"
+若 \fBdhcpcd\fR 未能获取租约，它会探测一个有效的
+IPv4LL 地址（又称 ZeroConf、APIPA）。获得该地址
+后，它会重新开始寻找 DHCP 服务器以取得正式地址
+的过程。
+.PP
+使用 IPv4LL 时，\fBdhcpcd\fR 几乎总能成功并返回
+退出码 0。在极少数失败情形下，通常意味着安装了
+反向 ARP 代理，它总会挫败 IPv4LL 探测。要禁用此
+行为，可以使用 \fB\-L\fR、\fB\-\-noipv4ll\fR 选项。
+.SS "多接口"
+若在命令行给出接口列表，则 \fBdhcpcd\fR 只处理这些
+接口；否则 \fBdhcpcd\fR 会发现可配置的以太网接口。
+若 \fBdhcpcd\fR 在命令行上未限定为单个接口，则以
+管理者模式（Manager mode）运行。\fBdhcpcd-ui\fR
+项目期望 dhcpcd 以这种方式运行。
+.PP
+若只给出单个接口，则 \fBdhcpcd\fR 只处理该接口，
+并作为独立实例与其他 \fBdhcpcd\fR 进程分别运行。
+此实例中启用 \fB\-w\fR、\fB\-\-waitip\fR 选项，
+以兼容旧版本。使用单个接口（还可进一步限定到
+某地址协议）也会影响 \fB\-k\fR、\fB\-N\fR、
+\fB\-n\fR 与 \fB\-x\fR 选项：此时需指定同一接口及
+地址协议，因为不带接口意味着管理者模式，而这里
+并非管理者模式。要在一个接口下强制以管理者模式
+启动，可使用 \fB\-M\fR、\fB\-\-manager\fR 选项。
+.PP
+接口优先级依次依据载波、DHCP 租约/IPv4LL，
+然后是最小度量值。对于支持路由度量值的系统，
+每条路由都会打上该度量值；否则 \fBdhcpcd\fR 会
+调整路由，使同一路由使用度量值最小的接口。
+关于允许和拒绝哪些接口，参见下方用模式
+（pattern）控制的选项。
+.PP
+非以太网接口以及 TAP、网桥等部分虚拟以太网接口
+默认会被忽略，FireWire 接口也是如此。要使用这些
+设备，需要在命令行指定，或列入
+\fB\-\-allowinterfaces\fR，或在 \fI/etc/dhcpcd.conf\fR
+中设置 interface 指令。
+.SS "接入事件处理"
+\fBdhcpcd\fR 运行 \fI/usr/libexec/dhcpcd-run-hooks\fR，
+或由 \fB\-c\fR、\fB\-\-script\fR 选项指定的脚本。
+该脚本按字典序运行 \fI/usr/libexec/dhcpcd-hooks\fR
+中找到的每个脚本。默认安装提供 \fI01-test\fR、
+\fI20-resolv.conf\fR 与 \fI30-hostname\fR 脚本。
+可用 \fB\-C\fR、\fB\-\-nohook\fR 选项禁用各个脚本。
+这些脚本如何工作，详见 \fBdhcpcd-run-hooks\fR(8)。
+\fBdhcpcd\fR 目前会忽略脚本的退出码。
+.PP
+更多脚本位于 \fI/usr/share/dhcpcd/hooks\fR；若要
+使用，需要复制到 \fI/usr/libexec/dhcpcd-hooks\fR。
+例如可安装 \fI29-lookup-hostname\fR，这样当租约
+未提供主机名且尚未设置主机名时，\fBdhcpcd\fR 可在
+DNS 中查询该 IP 地址的主机名。
+.SS "精细调整"
+可用以下选项对 \fBdhcpcd\fR 的行为作精细调整：
+.TP
+\fB\-b\fR, \fB\-\-background\fR
+立即转入后台。这适用于不禁用链路消息中载波状态
+的启动脚本。
+.TP
+\fB\-c\fR, \fB\-\-script\fR \fIscript\fR
+使用此 \fIscript\fR 代替默认的
+\fI/usr/libexec/dhcpcd-run-hooks\fR。
+.TP
+\fB\-D\fR, \fB\-\-duid\fR [\fIll\fR | \fIlt\fR | \fIuuid\fR | \fIvalue\fR]
+使用 DHCP 唯一标识符（DUID）。若持久存储可用，
+则生成 DUID-LLT（链路本地地址 + 时间），否则
+生成 DUID-LL（链路本地地址）。如果文件
+\fI/var/lib/dhcpcd/duid\fR 不存在，可用可选参数
+提示 DUID 类型。若它不是 \fIll\fR、\fIlt\fR 或
+\fIuuid\fR，则 \fIvalue\fR 会按 00:11:22:33 格式转换。
+此值加上 IAID 将用作 \fB\-I\fR、
+\fB\-\-clientid\fR。生成的 DUID 保存在
+\fI/var/lib/dhcpcd/duid\fR 中，且不应复制到其他主机。
+除设置具体 value 外，此文件也优先于上述规则。
+.TP
+\fB\-d\fR, \fB\-\-debug\fR
+将调试消息输出到标准错误与 syslog。
+.TP
+\fB\-E\fR, \fB\-\-lastlease\fR
+若 \fBdhcpcd\fR 无法获取租约，则尝试使用该接口
+上次获得的租约。
+.TP
+\fB\-\-lastleaseextend\fR
+与上项相同，但即使租约过期也会保留它。若有其他
+主机通过 ARP 试图抢占该地址，\fBdhcpcd\fR 会放弃。
+这违反 RFC 2131 第 3.7 节——其中规定租约过期后
+应丢弃。
+.TP
+\fB\-e\fR, \fB\-\-env\fR \fIvalue\fR
+将 \fIvalue\fR 推入环境，供 \fBdhcpcd-run-hooks\fR(8)
+使用。例如可用 \fB\-e\fR \fBforce_hostname=YES\fR
+强制 hostname 钩子总是设置主机名。
+.TP
+\fB\-g\fR, \fB\-\-reconfigure\fR
+\fBdhcpcd\fR 将重新应用 IP 地址、路由，并对每个
+接口运行 \fBdhcpcd-run-hooks\fR(8)。这适用于希望
+第三方（如 PPP 或 VPN）修改路由表和/或 DNS 等之后，
+通知 \fBdhcpcd\fR 恢复原状的情形。此时 \fBdhcpcd\fR
+不会读取新配置——如需该功能，应重新绑定（rebind）。
+.TP
+\fB\-F\fR, \fB\-\-fqdn\fR \fIfqdn\fR
+要求 DHCP 服务器使用 FQDN 而不只是主机名更新
+DNS。\fIfqdn\fR 的有效值为 disable、none、ptr 与
+both。\fBdhcpcd\fR 本身从不执行 DNS 更新。它按
+RFC 1035 规定编码 FQDN 主机名。
+.TP
+\fB\-f\fR, \fB\-\-config\fR \fIfile\fR
+指定要加载的配置文件，代替 \fI/etc/dhcpcd.conf\fR。
+\fBdhcpcd\fR 总是在任何命令行选项之前处理配置文件。
+.TP
+\fB\-h\fR, \fB\-\-hostname\fR \fIhostname\fR
+将 \fIhostname\fR 发送给 DHCP 服务器，以便在 DNS 中
+注册。若 \fIhostname\fR 为空字符串，则发送当前
+系统主机名。若 \fIhostname\fR 是 FQDN（即包含 .），
+则按 FQDN 编码。
+.TP
+\fB\-I\fR, \fB\-\-clientid\fR \fIclientid\fR
+发送 \fIclientid\fR。若该字符串形如 01:02:03，
+则以十六进制编码。对于硬件地址超过 8 字节的接口，
+或当 \fIclientid\fR 为空字符串时，\fBdhcpcd\fR
+发送由硬件类型和硬件地址组成的默认 \fIclientid\fR。
+.TP
+\fB\-i\fR, \fB\-\-vendorclassid\fR \fIvendorclassid\fR
+覆盖所发送的 DHCPv4 \fIvendorclassid\fR 字段。
+默认值为
+dhcpcd-<version>:<os>:<machine>:<platform>。
+例如：
+.RS
+.IP
+.nf
+dhcpcd-5.5.6:NetBSD-6.99.5:i386:i386
+.fi
+.RE
+若未设置则不发送。某些配置不当的 DHCP 服务器会
+拒绝未知的 vendorclassid。要绕过此问题，可尝试
+使用 MSFT vendorclassid 伪装成 Windows。
+.TP
+\fB\-j\fR, \fB\-\-logfile\fR \fIlogfile\fR
+写入指定的 \fIlogfile\fR。\fBdhcpcd\fR 仍会写入
+\fBsyslog\fR(3)。当 \fBdhcpcd\fR 收到 \fBSIGUSR2\fR
+信号时，会重新打开 \fIlogfile\fR。
+.TP
+\fB\-k\fR, \fB\-\-release\fR [\fIinterface\fR]
+使在 \fIinterface\fR 上运行的现有 \fBdhcpcd\fR 进程
+释放租约并取消配置 \fIinterface\fR，而不顾
+\fB\-p\fR、\fB\-\-persistent\fR 选项。若未指定
+\fIinterface\fR，则对管理者模式下的所有接口生效。
+若没有接口仍在运行，\fBdhcpcd\fR 将退出。
+.TP
+\fB\-l\fR, \fB\-\-leasetime\fR \fIseconds\fR
+请求租约时间为 \fIseconds\fR。\fI\-1\fR 表示无限
+租期。默认情况下 \fBdhcpcd\fR 不请求租约时间，
+交由 DHCP 服务器决定。
+.TP
+\fB\-M\fR, \fB\-\-manager\fR
+即使命令行只指定一个接口，也以管理者模式启动
+\fBdhcpcd\fR。参见上文的「多接口」一节。
+.TP
+\fB\-m\fR, \fB\-\-metric\fR \fImetric\fR
+度量值用于优先选择接口，值越小越优先。
+\fBdhcpcd\fR 默认提供 1000 + \fBif_nametoindex\fR(3)
+的度量值。无线接口会加 2000 的偏移，IPv4LL 再加
+1000000，漫游接口再加 2000000。
+.TP
+\fB\-n\fR, \fB\-\-rebind\fR [\fIinterface\fR]
+通知 \fBdhcpcd\fR 重新加载配置并重新绑定指定的
+\fIinterface\fR。若未指定 \fIinterface\fR，则对管理者
+模式下所有接口生效。若 \fBdhcpcd\fR 未运行，则正常
+启动。
+.TP
+\fB\-N\fR, \fB\-\-renew\fR [\fIinterface\fR]
+通知 \fBdhcpcd\fR 续订指定 \fIinterface\fR 上的现有
+地址。若未指定 \fIinterface\fR，则对管理者模式下
+所有接口生效。若 \fBdhcpcd\fR 未运行，则正常启动。
+与上面的 \fB\-n\fR、\fB\-\-rebind\fR 选项不同，此
+操作不会重新加载 \fBdhcpcd\fR 的配置。
+.TP
+\fB\-o\fR, \fB\-\-option\fR \fIoption\fR
+请求 DHCP \fIoption\fR 变量，供
+\fI/usr/libexec/dhcpcd-run-hooks\fR 使用。
+.TP
+\fB\-p\fR, \fB\-\-persistent\fR
+除非启用此选项，否则 \fBdhcpcd\fR 退出时会取消
+配置 \fIinterface\fR。有时这并不理想，例如根文件
+系统通过 NFS 挂载，或有 SSH 客户端连接到此主机而
+需要收到关机通知。可用此选项阻止这种情况。
+.TP
+\fB\-r\fR, \fB\-\-request\fR \fIaddress\fR
+在 DHCP DISCOVER 消息中请求 \fIaddress\fR。不保证
+DHCP 服务器实际会给出该地址。若未给出
+\fIaddress\fR，则使用当前分配给 \fIinterface\fR 的
+第一个地址。
+.TP
+\fB\-s\fR, \fB\-\-inform\fR \fIaddress\fR[\fI/cidr\fR][\fI/broadcast_address\fR]
+行为与上面的 \fB\-r\fR、\fB\-\-request\fR 类似，
+但发送 DHCP INFORM 而非 DISCOVER/REQUEST。这并
+不会真正取得租约，只是向 DHCP 服务器通知正在
+使用的 \fIaddress\fR。如果该地址尚未配置在接口上，
+还应包含可选的 \fIcidr\fR 网络号。\fBdhcpcd\fR
+保持运行，并假装持有无限租期。\fBdhcpcd\fR 退出时
+不会取消配置接口。若 \fBdhcpcd\fR 无法联系 DHCP
+服务器，则返回失败，而不会回退到 IPv4LL。
+.TP
+\fB\-\-inform6\fR
+执行 DHCPv6 信息请求（Information Request）。
+不请求也不指定地址，但允许所有其他 DHCPv6 选项。
+通常当 IPv6 路由器通告客户端应执行此操作时，
+会自动执行。仅当 \fBdhcpcd\fR 未处理 IPv6RA 消息
+且确实需要 DHCPv6 信息请求时，才需要此选项。
+.TP
+\fB\-S\fR, \fB\-\-static\fR \fIvalue\fR
+配置静态 DHCP \fIvalue\fR。若设置 \fBip_address\fR，
+则 \fBdhcpcd\fR 不会尝试获取租约，而是直接使用该
+值作为地址，租期为无限。下面是一个配置静态地址、
+路由与 DNS 的示例：
+.RS
+.IP
+.nf
+dhcpcd -S ip_address=192.168.0.10/24 \e
+-S routers=192.168.0.1 \e
+-S domain_name_servers=192.168.0.1 \e
+eth0
+.fi
+.RE
+目前无法设置静态 DHCPv6 值，请改用 \fB\-e\fR、
+\fB\-\-env\fR 选项。
+.TP
+\fB\-t\fR, \fB\-\-timeout\fR \fIseconds\fR
+在 \fIseconds\fR 秒后超时，默认 30 秒。超时时，
+若给出了 \fB\-1\fR、\fB\-\-oneshot\fR 选项，
+\fBdhcpcd\fR 将退出；否则转入后台并继续尝试。
+将 \fIseconds\fR 设为 0 会使 \fBdhcpcd\fR 永远等待
+租约。
+.TP
+\fB\-u\fR, \fB\-\-userclass\fR \fIclass\fR
+在 DHCPv4 消息中标记用户分类 \fIclass\fR。DHCP
+服务器利用它向该分类的成员提供非默认的 DHCP
+选项，而无需了解硬件地址或主机名等信息。
+.TP
+\fB\-v\fR, \fB\-\-vendor\fR \fIcode\fR, \fIvalue\fR
+添加封装的厂商选项。\fIcode\fR 应在 1 到 254 之间
+（含端点）。要添加原始厂商字符串，省略 \fIcode\fR
+但保留逗号。示例：
+.RS
+.IP
+.nf
+dhcpcd \-v 01,192.168.0.2 eth0
+.fi
+.RE
+设置厂商选项 01 为 IP 地址。
+.RS
+.IP
+.nf
+dhcpcd \-v 02,01:02:03:04:05 eth0
+.fi
+.RE
+设置厂商选项 02 为十六进制码。
+.RS
+.IP
+.nf
+dhcpcd \-v 03,\e"192.168.0.2\e" eth0
+.fi
+.RE
+设置厂商选项 03 为字符串形式的 IP 地址。
+.RS
+.IP
+.nf
+dhcpcd \-v ,"hello world" eth0
+.fi
+.RE
+设置未封装的厂商选项为 hello world。
+.TP
+\fB\-\-version\fR
+显示程序版本与版权信息。随后 \fBdhcpcd\fR 在执行
+任何配置之前退出。
+.TP
+\fB\-w\fR
+在转入后台之前等待地址分配。与下面的选项不同，
+它不带参数。
+.TP
+\fB\-\-waitip\fR[=4|6]
+在转入后台之前等待地址分配。4 表示等待分配 IPv4
+地址，6 表示等待分配 IPv6 地址。若未给出参数，
+\fBdhcpcd\fR 会等待任意地址协议被分配。可以等待
+多个地址协议，此时 \fBdhcpcd\fR 只有在所有等待
+条件都满足后才转入后台。
+.TP
+\fB\-x\fR, \fB\-\-exit\fR [\fIinterface\fR]
+向在 \fIinterface\fR 上运行的现有 \fBdhcpcd\fR 进程
+发送退出信号。若未指定 \fIinterface\fR，则上述操作
+对所有管理者模式下的接口生效。退出时配置是否保留，
+参见 \fB\-p\fR、\fB\-\-persistent\fR 选项；该选项
+默认启用，参见 \fBdhcpcd.conf\fR(5)。\fBdhcpcd\fR
+随后会等待该进程退出。
+.TP
+\fB\-y\fR, \fB\-\-reboot\fR \fIseconds\fR
+若我们持有旧租约可用，允许在进入发现（discover）
+阶段之前等待 \fIseconds\fR 秒。在从发现阶段开始
+回退状态之前也允许等待 \fIseconds\fR 秒。IPv4LL 在
+第一个 \fIreboot\fR 超时到达时启动。默认值为 5 秒。
+设为 0 秒会使 \fBdhcpcd\fR 跳过重启（reboot）阶段
+直接进入发现阶段。对 DHCPv6 除此之外没有影响，
+只是跳过重启阶段。
+.SS "限制行为"
+\fBdhcpcd\fR 默认会尽量多做。但有时你并不希望
+一切完全按照 DHCP 服务器期望的方式配置。以下选项
+用于关闭这些行为。
+.PP
+注意：当 \fBdhcpcd\fR 被限制为单个接口时，在命令行
+要求 \fBdhcpcd\fR 退出时也需要指定该接口。若同时
+限制了协议，则退出指令中也需包含该协议。
+.TP
+\fB\-1\fR, \fB\-\-oneshot\fR
+配置完一个接口后即退出。可用 \fB\-w\fR、
+\fB\-\-waitip\fR 选项指定退出前配置哪些协议。
+.TP
+\fB\-4\fR, \fB\-\-ipv4only\fR
+仅配置 IPv4。
+.TP
+\fB\-6\fR, \fB\-\-ipv6only\fR
+仅配置 IPv6。
+.TP
+\fB\-A\fR, \fB\-\-noarp\fR
+不通过 ARP 请求或认领地址。这也会禁用 IPv4LL。
+.TP
+\fB\-B\fR, \fB\-\-nobackground\fR
+取得租约后不在后台运行。这主要用于在另一进程的
+控制下运行，例如调试器或网络管理器。
+.TP
+\fB\-C\fR, \fB\-\-nohook\fR \fIscript\fR
+不运行此钩子脚本。匹配完整名称，或带两个数字前缀
+且可选以 \fI.sh\fR 结尾的名称。因此要阻止
+\fBdhcpcd\fR 改动你的 DNS 设置，可这样使用：
+.RS
+.IP
+.nf
+dhcpcd -C resolv.conf eth0
+.fi
+.RE
+.TP
+\fB\-G\fR, \fB\-\-nogateway\fR
+不设置任何默认路由。
+.TP
+\fB\-H\fR, \fB\-\-xidhwaddr\fR
+使用硬件地址的最后四个字节作为 DHCP xid，而不用
+随机生成的数字。
+.TP
+\fB\-J\fR, \fB\-\-broadcast\fR
+指示 DHCP 服务器将应答广播回客户端。通常只为
+FireWire、InfiniBand 等非以太网接口设置。在多数
+情况下，\fBdhcpcd\fR 会自动设置它。
+.TP
+\fB\-K\fR, \fB\-\-nolink\fR
+不接收载波状态的链路消息。只有在驱动程序有缺陷，
+或通过网络管理器运行 \fBdhcpcd\fR 时才需要此选项。
+.TP
+\fB\-L\fR, \fB\-\-noipv4ll\fR
+不使用 IPv4LL（又称 APIPA、Bonjour、ZeroConf）。
+.TP
+\fB\-O\fR, \fB\-\-nooption\fR \fIoption\fR
+在处理 DHCP 消息前移除其中的 \fIoption\fR。
+.TP
+\fB\-P\fR, \fB\-\-printpidfile\fR
+根据命令行参数向标准输出打印 \fBdhcpcd\fR 将要
+使用的 \fIpidfile\fR。
+.TP
+\fB\-Q\fR, \fB\-\-require\fR \fIoption\fR
+要求所有 DHCP 消息中都存在 \fIoption\fR，否则忽略
+该消息。要强制 \fBdhcpcd\fR 只响应 DHCP 服务器而
+非 BOOTP 服务器，可使用 \fB\-Q\fR
+\fIdhcp_message_type\fR。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+使命令行上的 \fBdhcpcd\fR 保持安静，只显示警告和
+错误。若再次使用此选项，则禁用所有控制台输出。
+这些消息仍通过 \fBsyslog\fR(3) 记录。
+.TP
+\fB\-T\fR, \fB\-\-test\fR
+收到 DHCP 消息时，仅以 TEST 为原因调用
+\fI/usr/libexec/dhcpcd-run-hooks\fR，把消息中找到的
+DHCP 变量回显到控制台。不会改动接口配置，也不改动
+任何配置文件。TEST 模式下不发送 \fIrapid_commit\fR
+选项，因此服务器不会分配地址。要测试 INFORM，需在
+启动 \fBdhcpcd\fR 前先用所需地址配置好接口。
+.TP
+\fB\-U\fR, \fB\-\-dumplease\fR [\fIinterface\fR]
+将 \fIinterface\fR 当前的租约转储到标准输出。若未
+给出 \fIinterface\fR，则转储所有接口。可用
+\fB\-4\fR 或 \fB\-6\fR 标志指定地址族。若租约通过
+标准输入管道传入，则使用名为 \fI\-\fR 的特殊接口
+来转储；这种情况下必须指定地址族。
+.TP
+\fB\-V\fR, \fB\-\-variables\fR
+显示选项代码列表及其对应的变量与编码，供
+\fBdhcpcd-run-hooks\fR(8) 使用。除非选项编号为 -，
+变量会带 new_ 与 old_ 前缀。没有对应选项的变量是
+DHCP 消息的一部分，无法直接请求。
+.TP
+\fB\-W\fR, \fB\-\-whitelist\fR \fIaddress\fR[\fI/cidr\fR]
+只接受来自 \fIaddress\fR[\fI/cidr\fR] 的包。若设置了
+\fB\-W\fR、\fB\-\-whitelist\fR，则忽略
+\fB\-X\fR、\fB\-\-blacklist\fR。
+.TP
+\fB\-X\fR, \fB\-\-blacklist\fR \fIaddress\fR[\fI/cidr\fR]
+忽略来自 \fIaddress\fR[\fI/cidr\fR] 的所有包。
+.TP
+\fB\-Z\fR, \fB\-\-denyinterfaces\fR \fIpattern\fR
+发现接口时，接口名不得匹配 \fIpattern\fR；后者是
+以空格或逗号分隔的模式列表，会传给
+\fBfnmatch\fR(3)。
+.TP
+\fB\-z\fR, \fB\-\-allowinterfaces\fR \fIpattern\fR
+发现接口时，接口名必须匹配 \fIpattern\fR；后者是
+以空格或逗号分隔的模式列表，会传给
+\fBfnmatch\fR(3)。若同一接口也匹配
+\fB\-Z\fR、\fB\-\-denyinterfaces\fR，它仍会被拒绝。
+.TP
+\fB\-\-inactive\fR
+不启动除命令行指定之外的任何接口。这使
+\fBdhcpcd\fR 能以管理者模式启动，然后等待后续的
+\fBdhcpcd\fR 命令按需启动各个接口。
+.TP
+\fB\-\-configure\fR
+允许 \fBdhcpcd\fR 配置系统。这是默认行为，并设置
+\fBif_configured=true\fR。
+.TP
+\fB\-\-noconfigure\fR
+\fBdhcpcd\fR 完全不配置系统。仅当 \fBdhcpcd\fR 在
+每个网络事件时调用的 \fB\-\-script\fR 脚本反而会
+配置系统时，此选项才有用。它与 \fB\-T\fR、
+\fB\-\-test\fR 模式不同：它不是一次性的，且环境的
+唯一变化是增加了 \fBif_configured=false\fR。
+.TP
+\fB\-\-nodev\fR
+不加载任何 \fI/dev\fR 管理模块。
+.SH "第三方链路管理"
+有些接口需要由第三方（如 PPP 或 VPN）配置。当
+\fBdhcpcd\fR 中的接口配置被标记为 STATIC 或 INFORM
+且没有地址时，\fBdhcpcd\fR 会监视该接口，直到地址
+被添加或移除，并相应处理。对于点对点接口（如
+PPP），会自动向配置中添加一条指向其目的地的默认
+路由。若点对点接口配置为 INFORM，则 \fBdhcpcd\fR
+向目的地单播 INFORM，否则默认为 STATIC。
+.SH "注意"
+\fBdhcpcd\fR 的全部 IPv4 配置需要 BSD 系统上的
+Berkeley Packet Filter（BPF）设备，或 Linux 系统上
+的 Linux Socket Filter（LPF）设备。
+.PP
+若通过命令行把 \fBdhcpcd\fR 限制到单个接口（并可
+选地址族），那么后续所有要求重新绑定、重新配置或
+退出的 \fBdhcpcd\fR 调用都必须带上相同的限制标志，
+以便 \fBdhcpcd\fR 知道要向哪个进程发信号。
+.PP
+有些 DHCP 服务器实现了 ClientID 过滤。若
+\fBdhcpcd\fR 要替换一个正在使用的 DHCP 客户端，
+可能需要调整 \fBdhcpcd\fR 发送的 clientid 选项以
+保持一致。若使用 DUID 代替 ClientID，请相应编辑
+\fI/var/lib/dhcpcd/duid\fR。
+.SH "文件"
+.TP
+\fI/etc/dhcpcd.conf\fR
+dhcpcd 的配置文件。若你总是使用同样的选项，可放在
+这里。
+.TP
+\fI/usr/libexec/dhcpcd-run-hooks\fR
+用于配置或取消配置接口的 Bourne shell 脚本。
+.TP
+\fI/usr/lib/x86_64-linux-gnu/dhcpcd/dev\fR
+Linux 的 \fI/dev\fR 管理模块。
+.TP
+\fI/usr/libexec/dhcpcd-hooks\fR
+包含 Bourne shell 脚本的目录，这些脚本由上述脚本
+运行。各脚本可用上文所述的 \fB\-C\fR、
+\fB\-\-nohook\fR 选项禁用。
+.TP
+\fI/var/lib/dhcpcd/duid\fR
+保存用于标识主机的 DUID 的文本文件。
+.TP
+\fI/var/lib/dhcpcd/secret\fR
+保存仅本主机知晓的密钥的文本文件。
+.TP
+\fI/var/lib/dhcpcd/interface\-ssid.lease\fR
+服务器发送的实际 DHCP 消息。读取上次租约时使用该
+文件，并用文件的 mtime 作为其签发时间。
+.TP
+\fI/var/lib/dhcpcd/interface\-ssid.lease6\fR
+服务器发送的实际 DHCPv6 消息。读取上次租约时使用
+该文件，并用文件的 mtime 作为其签发时间。
+.TP
+\fI/var/lib/dhcpcd/rdm_monotonic\fR
+存储身份验证选项中 \fIreplay\fR 字段所用的单调
+计数器。
+.TP
+\fI/run/dhcpcd/pid\fR
+存储运行在所有接口上的 \fBdhcpcd\fR 的 PID。
+.TP
+\fI/run/dhcpcd/interface.pid\fR
+存储运行在 \fIinterface\fR 上的 \fBdhcpcd\fR 的 PID。
+.TP
+\fI/run/dhcpcd/sock\fR
+指向管理者守护进程的控制套接字。
+.TP
+\fI/run/dhcpcd/unpriv.sock\fR
+指向管理者守护进程的非特权套接字，仅允许读取
+状态。
+.TP
+\fI/run/dhcpcd/interface.sock\fR
+指向每接口守护进程的控制套接字。
+.TP
+\fI/run/dhcpcd/interface.unpriv.sock\fR
+指向每接口守护进程的非特权套接字，仅允许读取
+状态。
+.SH "相关命令"
+.BR fnmatch (3),
+.BR if_nametoindex (3),
+.BR dhcpcd.conf (5),
+.BR resolv.conf (5),
+.BR dhcpcd-run-hooks (8),
+.BR resolvconf (8)
+.SH "标准"
+RFC\ 951, RFC\ 1534, RFC\ 2104, RFC\ 2131, RFC\ 2132, RFC\ 2563,
+RFC\ 2855, RFC\ 3004, RFC\ 3118, RFC\ 3203, RFC\ 3315, RFC\ 3361,
+RFC\ 3633, RFC\ 3396, RFC\ 3397, RFC\ 3442, RFC\ 3495, RFC\ 3925,
+RFC\ 3927, RFC\ 4039, RFC\ 4075, RFC\ 4242, RFC\ 4361, RFC\ 4390,
+RFC\ 4702, RFC\ 4074, RFC\ 4861, RFC\ 4833, RFC\ 4941, RFC\ 5227,
+RFC\ 5942, RFC\ 5969, RFC\ 6106, RFC\ 6334, RFC\ 6355, RFC\ 6603,
+RFC\ 6704, RFC\ 7217, RFC\ 7550, RFC\ 7844.
+.SH "作者"
+Roy Marples <roy@marples.name>
+.SH "缺陷"
+请将缺陷报告至
+.UR https://roy.marples.name/projects/dhcpcd
+.UE
