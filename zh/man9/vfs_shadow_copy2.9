@@ -1,0 +1,637 @@
+'\" t
+.\"     Title: vfs_shadow_copy2
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "VFS_SHADOW_COPY2" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+vfs_shadow_copy2 \- 将快照作为影子副本提供给 Windows 客户端
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = shadow_copy2
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+vfs_shadow_copy2
+VFS 模块提供与 Microsoft 卷影复制服务类似的功能\&。
+配置得当后，此模块允许
+Microsoft 卷影复制客户端浏览 Samba 共享上的
+文件系统快照，将其作为“影子副本”\&。
+.PP
+这是影子副本模块的第二种实现，
+与原来的
+\fBshadow_copy\fR(8)
+模块相比，具有以下附加功能：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 1.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  1." 4.2
+.\}
+如果文件系统将快照存储在其他位置，
+就不再需要用指向快照的符号链接
+填充共享的根目录\&。
+相反，可以灵活配置本模块
+到何处查找文件系统快照\&。
+当拥有数千个共享或使用 [homes] 时，
+这一点非常重要\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 2.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  2." 4.2
+.\}
+快照目录不必位于某个固定的中心位置，
+而可以位于目录树中的任意位置\&。
+这种模式有助于支持
+对特定子树提供快照功能的文件系统，
+例如 GPFS 的独立文件集（fileset）\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 3.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  3." 4.2
+.\}
+快照的灵活命名：
+快照可以采用任何与 str[fp]time 转换
+兼容的格式命名\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 4.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  4." 4.2
+.\}
+时间戳可以用本地时间而非 UTC 表示\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 5.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  5." 4.2
+.\}
+可以选择修改文件的 inode 编号，
+使其与原始文件不同\&。
+对于 GPFS 这类
+为快照文件和原文件返回相同设备号和 inode
+编号的文件系统，
+这能修复 Windows GUI 中“restore”按钮
+因共享冲突而无法工作的问题\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 6.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  6." 4.2
+.\}
+默认情况下，影子副本结果在发送给客户端
+之前会先排序\&。
+这对于不按字母顺序读取目录的文件系统
+（Unix 默认如此）很有好处\&。
+可以配置排序顺序；
+如果文件系统已对目录列表排序，
+也可以完全关闭排序\&。
+.RE
+.sp
+.RE
+.PP
+本模块可以堆叠使用\&。
+.SH "配置"
+.PP
+vfs_shadow_copy2
+依赖文件系统快照实现\&。
+许多常见文件系统都原生支持此功能\&。
+.PP
+文件系统快照必须位于专门命名的目录中，
+才能被
+vfs_shadow_copy2
+识别\&。
+这种快照目录通常是共享根目录挂载点下的
+直接子目录；不过也可以通过下文详述的参数
+配置其他模式\&。
+.PP
+给定时间点的快照应位于快照目录下的子目录中，
+其中该快照目录名应是快照时间经格式化后的结果\&。
+默认格式可用
+shadow:format
+选项修改，为 @GMT\-YYYY\&.MM\&.DD\-hh\&.mm\&.ss，
+其中：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+YYYY
+是四位年份
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+MM
+是两位月份
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+DD
+是两位日期
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+hh
+是两位小时
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+mm
+是两位分钟
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+ss
+是两位秒\&。
+.RE
+.sp
+.RE
+.PP
+vfs_shadow_copy2
+的快照命名约定可以用下面的
+\fBdate\fR(1)
+命令生成：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+	TZ=GMT date +@GMT\-%Y\&.%m\&.%d\-%H\&.%M\&.%S
+.fi
+.if n \{\
+.RE
+.\}
+.SH "选项"
+.PP
+shadow:mountpoint = MOUNTPOINT
+.RS 4
+使用此参数可以指定包含共享路径的
+文件系统挂载点\&。
+通常会自动检测该挂载点\&。
+但在某些情况下，特别是测试时，
+能够手动指定它会很方便\&。
+.sp
+示例：shadow:mountpoint = /path/to/filesystem
+.sp
+默认：shadow:mountpoint = NOT SPECIFIED
+.RE
+.PP
+shadow:snapdir = SNAPDIR
+.RS 4
+共享所在文件系统存放其快照的目录路径\&。
+如果指定绝对路径，则按原样使用\&。
+如果指定相对路径，则相对于共享根目录所在
+文件系统的挂载点\&。
+（参见
+shadow:mountpoint\&。）
+.sp
+请注意，
+shadow:snapdirseverywhere
+依赖此参数，且需要相对路径\&。
+设置绝对路径会禁用
+shadow:snapdirseverywhere\&。
+.sp
+请注意，
+shadow:crossmountpoints
+选项同样要求 snapdir 为相对路径\&。
+设置绝对路径会禁用
+shadow:crossmountpoints\&。
+.sp
+示例：shadow:snapdir = /some/absolute/path
+.sp
+默认：shadow:snapdir = \&.snapshots
+.RE
+.PP
+shadow:basedir = BASEDIR
+.RS 4
+basedir 选项允许指定共享挂载点与共享根目录
+之间的一个目录，
+文件系统的快照即相对于该目录拍摄\&。
+.sp
+例如，如果
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+basedir = mountpoint/rel_basedir
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+share_root = basedir/rel_share_root
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+snapshot_path = mountpoint/snapdir
+.sp
+或
+snapshot_path = snapdir
+（若 snapdir 为绝对路径）
+.RE
+.sp
+.RE
+那么，在时间 TIME，
+file = mountpoint/rel_basedir/rel_share_root/rel_file
+的快照将在
+snapshot_path/FS_GMT_TOKEN(TIME)/rel_share_root/rel_file
+处找到，
+其中 FS_GMT_TOKEN(TIME) 是按文件系统要求的格式
+表示 TIME 的时间戳字符串\&。
+（参见
+shadow:format\&。）
+.sp
+basedir 的默认值是共享根目录所在文件系统的
+挂载点（参见
+shadow:mountpoint）\&。
+.sp
+请注意，
+shadow:snapdirseverywhere
+和
+shadow:crossmountpoints
+选项与
+shadow:basedir
+不兼容，并且会禁用 basedir 设置\&。
+.RE
+.PP
+shadow:snapsharepath = SNAPSHAREPATH
+.RS 4
+使用此参数可以指定快照中共享根目录的路径，
+该路径相对于快照的根目录\&。
+这是
+shadow:basedir
+的一种替代方法，允许更精细的控制\&。
+.sp
+例如，如果每个快照中共享的文件都带有
+path/to/share/
+前缀，
+那么可以设置
+shadow:snapsharepath
+为
+path/to/share\&。
+.sp
+使用此参数后，不再假定快照代表整个原始
+文件系统或其一部分的映像\&。
+例如，系统可以只备份共享中包含的文件，
+然后将备份文件放在一个逻辑结构中：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+share1/
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+share2/
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\&.\&.\&./
+.RE
+.sp
+.RE
+请注意，
+shadow:snapdirseverywhere
+和
+shadow:basedir
+选项与
+shadow:snapsharepath
+不兼容，并且会禁用
+shadow:snapsharepath
+设置\&。
+.sp
+示例：shadow:snapsharepath = path/to/share
+.sp
+默认：shadow:snapsharepath = NOT SPECIFIED
+.RE
+.PP
+shadow:sort = asc/desc
+.RS 4
+默认情况下，本模块会在将影子副本数据发送给
+客户端之前按字母顺序排序\&。
+使用此参数可以指定排序顺序\&。
+已知的可用值为 desc（降序，默认值）
+和 asc（升序）\&。
+如果文件系统列出的目录已按字母顺序排序，
+可以通过指定其他任意值来关闭本模块中的排序\&。
+.sp
+示例：shadow:sort = asc
+.sp
+示例：shadow:sort = none
+.sp
+默认：shadow:sort = desc
+.RE
+.PP
+shadow:localtime = yes/no
+.RS 4
+这是一个可选参数，用于指示快照名称使用的是
+UTC/GMT 还是本地时间\&。
+若禁用，则预期使用 UTC/GMT\&。
+.sp
+shadow:localtime = no
+.RE
+.PP
+shadow:format = 快照名称的格式规范
+.RS 4
+这是一个可选参数，用于指定文件系统中快照
+命名的格式规范\&。
+该格式必须与 str[fp]time 所识别的转换规范
+兼容\&。
+.sp
+默认：shadow:format = "@GMT\-%Y\&.%m\&.%d\-%H\&.%M\&.%S"
+.RE
+.PP
+shadow:sscanf = yes/no
+.RS 4
+此参数可用于指明格式字符串中的时间
+是以无符号长整型（%lu）给出，
+而不是 strptime() 能解析的时间\&。
+结果必须是一个 Unix time_t 时间\&。
+.sp
+默认：shadow:sscanf = no
+.RE
+.PP
+shadow:fixinodes = yes/no
+.RS 4
+如果启用
+shadow:fixinodes
+，则本模块将使用文件路径的哈希值，
+修改快照目录中文件的表观 inode 编号\&。
+对于快照与原文件具有相同 device:inode 编号
+的快照系统（例如 GPFS 快照），这是必需的\&。
+如果不设置此选项，
+影子副本 UI 中的“restore”按钮
+将因共享冲突而失败\&。
+.sp
+默认：shadow:fixinodes = no
+.RE
+.PP
+shadow:snapdirseverywhere = yes/no
+.RS 4
+如果启用
+shadow:snapdirseverywhere
+，则本模块会在当前工作目录及其所有父级
+目录中查找快照目录，默认在挂载点处停止\&。
+但要改变此行为，请参见
+shadow:crossmountpoints\&。
+.sp
+需要此功能的一个例子是 IBM GPFS 中的独立
+文件集，但其他文件系统也可能只支持对
+文件系统的特定子树拍摄快照\&。
+.sp
+请注意，
+shadow:snapdirseverywhere
+依赖
+shadow:snapdir
+，并且要求其为相对路径\&。
+设置绝对 snapdir 路径会禁用
+shadow:snapdirseverywhere\&。
+.sp
+请注意，此选项与
+shadow:basedir
+选项不兼容，并且会自动移除
+shadow:basedir
+设置\&。
+.sp
+示例：shadow:snapdirseverywhere = yes
+.sp
+默认：shadow:snapdirseverywhere = no
+.RE
+.PP
+shadow:crossmountpoints = yes/no
+.RS 4
+当
+shadow:snapdirseverywhere = yes
+时此选项才有效\&。
+设置此选项后，本模块在查找 snapdir 时
+不会在遇到的第一个挂载点处停止，
+而是可能搜索整条路径\&。
+.sp
+需要此功能的一个例子是 IBM GPFS 中的独立
+文件集，但其他文件系统也可能只支持对
+文件系统的特定子树拍摄快照\&。
+.sp
+请注意，
+shadow:crossmountpoints
+依赖
+shadow:snapdir
+，并且要求其为相对路径\&。
+设置绝对 snapdir 路径会禁用
+shadow:crossmountpoints\&。
+.sp
+请注意，此选项与
+shadow:basedir
+选项不兼容，并且会自动移除
+shadow:basedir
+设置\&。
+.sp
+示例：shadow:crossmountpoints = yes
+.sp
+默认：shadow:crossmountpoints = no
+.RE
+.PP
+shadow:snapprefix
+.RS 4
+随着快照数量增长，文件系统需要某种机制
+来区分不同组的快照，例如按月、按周、
+手动创建、特殊事件等\&。
+因此这些文件系统提供了不同的方式来标记快照，
+例如提供可配置的快照命名方式，
+而不仅仅基于时间\&。
+如果只有
+shadow:format
+，很难筛选这些快照\&。
+通过这个可选参数，
+可以为文件系统中快照目录的名称指定一个
+可变的前缀组成部分\&。
+如果设置了此参数，它将与
+shadow:format
+和
+shadow:delimiter
+参数共同决定文件系统中快照目录的
+可能名称\&。
+本选项仅支持基本正则表达式（BRE）\&。
+.RE
+.PP
+shadow:delimiter
+.RS 4
+此可选参数用作
+shadow:snapprefix
+与
+shadow:format
+之间的分隔符\&。
+仅当设置了
+shadow:snapprefix
+时才使用此参数\&。
+.sp
+默认：shadow:delimiter = "_GMT"
+.RE
+.SH "示例"
+.PP
+为用户主目录添加影子副本支持：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[homes]\fR
+	\m[blue]\fBvfs objects = shadow_copy2\fR\m[]
+	\m[blue]\fBshadow:snapdir = /data/snapshots\fR\m[]
+	\m[blue]\fBshadow:basedir = /data/home\fR\m[]
+	\m[blue]\fBshadow:sort = desc\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "注意事项"
+.PP
+这不是备份、归档或版本控制解决方案\&。
+.PP
+使用 Samba 或 Windows 服务器时，
+vfs_shadow_copy2
+仅设计为最终用户工具\&。
+它并不替代或增强您的备份与归档解决方案，
+也不应以任何方式被视为此类方案\&。
+此外，如果您需要版本控制，
+请实施版本控制系统\&。
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4
+的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
