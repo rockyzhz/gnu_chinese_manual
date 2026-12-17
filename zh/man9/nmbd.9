@@ -1,0 +1,289 @@
+.\" t
+.\"     Title: nmbd
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.ll 140
+.TH "NMBD" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+nmbd \- 向客户端提供 NetBIOS over IP 命名服务的 NetBIOS 名称服务器
+.SH "概述"
+.HP \w'\ 'u
+nmbd [\-D|\-\-daemon] [\-i|\-\-interactive] [\-F|\-\-foreground] [\-\-no\-process\-group] [\-b|\-\-build\-options] [\-p\ <port\ number(s)>] [\-P\ <profiling\ level>] [\-d\ <debug\ level>] [\-\-debug\-stdout] [\-\-configfile=<configuration\ file>] [\-\-option=<name>=<value>] [\-l|\-\-log\-basename\ <log\ directory>] [\-\-leak\-report] [\-\-leak\-report\-full] [\-V|\-\-version]
+.SH "描述"
+.PP
+本程序是 \fBsamba\fR(7) 套件的一部分。
+.PP
+nmbd 是一个服务器，能够理解并回应 NetBIOS over IP 名称
+服务请求，例如 Windows 95/98/ME、Windows NT、Windows 2000、
+Windows XP 和 LanManager 等 SMB/CIFS 客户端发出的请求。
+它还参与构成 Windows “网上邻居”视图的浏览协议。
+.PP
+SMB/CIFS 客户端在启动时可能希望找到 SMB/CIFS 服务器。
+也就是说，它们想知道指定主机正在使用哪个 IP 地址。
+.PP
+除其他服务外，nmbd 会监听此类请求；如果请求中指定了它
+自己的 NetBIOS 名称，它就会以所运行主机的 IP 地址作答。
+其“自己的 NetBIOS 名称”默认是所运行主机的主 DNS 名称，
+但可以在 /etc/samba/smb.conf 中用
+\m[blue]\fBnetbios name\fR\m[] 覆盖。因此 nmbd 会应答针对
+其自身名称的广播查询。可通过 \fBsmb.conf\fR(5)
+配置文件中的参数，为 nmbd 设置更多可应答的名称。
+.PP
+nmbd 也可以用作 WINS（Windows Internet Name Server）
+服务器。这基本上意味着它将充当 WINS 数据库服务器：
+根据收到的名称注册请求创建数据库，并答复客户端对这些
+名称的查询。
+.PP
+此外，nmbd 还可以充当 WINS 代理，将来自不理解 WINS 协议
+的客户端的广播查询转发给 WINS 服务器。
+.SH "选项"
+.PP
+\-D|\-\-daemon
+.RS 4
+若指定，此参数会使
+nmbd
+作为守护进程运行。也就是说，它会脱离终端并在后台运行，
+在相应端口上处理请求。默认情况下，从命令 shell 启动时
+nmbd 会作为守护进程运行。nmbd 也可以由
+inetd
+超级守护进程来运行，不过不建议这样做。
+.RE
+.PP
+\-F|\-\-foreground
+.RS 4
+若指定，此参数会使主
+nmbd
+进程不转为守护进程，即不进行双 fork 并与终端脱离。子进程
+仍照常创建以处理每个连接请求，但主进程不会退出。
+这种运行模式适合在进程监控程序下运行 nmbd，
+例如 Daniel J\&. Bernstein 的 daemontools 包中的
+supervise 和 svscan，或 AIX 进程监视器。
+.RE
+.PP
+\-i|\-\-interactive
+.RS 4
+若指定此参数，服务器将以“交互式”方式运行，而不是作为
+守护进程，即使服务器是在 shell 命令行上执行的。设置此
+参数会取消从命令行启动时隐含的守护进程模式。nmbd 还会
+将日志输出到标准输出，如同给出了
+\fB\-S\fR
+参数一样。
+.RE
+.PP
+\-H|\-\-hosts <filename>
+.RS 4
+NetBIOS lmhosts 文件。lmhosts 文件是 NetBIOS 名称到 IP
+地址的列表，由 nmbd 服务器加载，并通过 \fBsmb.conf\fR(5)
+中描述的 \m[blue]\fBname resolve order\fR\m[] 名称解析机制
+使用，以解析服务器所需的任何 NetBIOS 名称查询。请注意，
+此文件的内容\fI不\fR会被 nmbd 用于应答任何名称查询。
+向此文件添加行\fI只\fR影响来自本机的 NetBIOS 名称解析。
+.sp
+此文件的默认路径在 Samba 构建过程中编译进程序。常见的
+默认值有 /usr/local/samba/lib/lmhosts、
+/usr/samba/lib/lmhosts 或 /etc/samba/lmhosts。有关此文件
+内容的详细信息，参见 \fBlmhosts\fR(5) 手册页。
+.RE
+.PP
+\-p|\-\-port <UDP port number>
+.RS 4
+UDP 端口号是正整数。此选项更改
+nmbd
+应答名称查询所用的默认 UDP 端口号（通常为 137）。除非
+你是专家，否则不要使用此选项；若是专家，你也不需要帮助！
+.RE
+.PP
+\-\-no\-process\-group
+.RS 4
+不为 nmbd 创建新的进程组。
+.RE
+.PP
+\-d|\-\-debuglevel=level
+.RS 4
+\fIlevel\fR
+是 0 到 10 的整数。如果未指定此参数，默认值为 0。
+.sp
+此值越高，日志文件中记录的服务器活动细节就越多。
+级别 0 只记录严重错误和严重警告。级别 1 适合日常运行——
+它只产生少量关于所执行操作的信息。
+.sp
+高于 1 的级别会产生大量日志数据，只应在调查问题时使用。
+高于 3 的级别专供开发者使用，会产生极其庞大的日志数据，
+其中大部分极其晦涩难懂。
+.sp
+请注意，在此处指定此参数会覆盖 /etc/samba/smb.conf 文件
+中的 \m[blue]\fBlog level\fR\m[] 参数。
+.RE
+.PP
+\-\-debug\-stdout
+.RS 4
+这会将调试输出重定向到 STDOUT。
+默认情况下，服务器守护进程记录到日志文件。
+.RE
+.PP
+\-\-configfile=CONFIGFILE
+.RS 4
+指定的文件包含服务器所需的配置细节。此文件中的信息包括
+服务器特定的信息（例如使用哪个 printcap 文件），以及
+服务器要提供的所有服务的描述。更多信息参见
+/etc/samba/smb.conf。默认配置文件名在编译时确定。
+.RE
+.PP
+\-\-option=<name>=<value>
+.RS 4
+从命令行将 \fBsmb.conf\fR(5) 选项 "<name>" 设置为值
+"<value>"。这会覆盖编译时默认值以及从配置文件读取的
+选项。如果名称或值包含空格，请将整个
+\-\-option=name=value 用引号括起来。
+.RE
+.PP
+\-l|\-\-log\-basename=logdirectory
+.RS 4
+日志/调试文件的基础目录名。会追加扩展名
+\fB"\&.progname"\fR
+（例如 log\&.smbclient、log\&.smbd 等）。日志文件永远不会
+被客户端删除。
+.RE
+.PP
+\-\-leak\-report
+.RS 4
+退出时启用 talloc 泄漏报告。
+.RE
+.PP
+\-\-leak\-report\-full
+.RS 4
+退出时启用完整的 talloc 泄漏报告。
+.RE
+.PP
+\-V|\-\-version
+.RS 4
+打印程序版本号。
+.RE
+.PP
+\-?|\-\-help
+.RS 4
+打印命令行选项摘要。
+.RE
+.PP
+\-\-usage
+.RS 4
+显示简要用法信息。
+.RE
+.SH "文件"
+.PP
+/etc/inetd\&.conf
+.RS 4
+若服务器由
+inetd
+超级守护进程运行，此文件必须包含供该超级守护进程
+使用的合适启动信息。
+.RE
+.PP
+/etc/rc
+.RS 4
+或系统所使用的任何初始化脚本）。
+.sp
+若在启动时以守护进程方式运行服务器，此文件需要包含
+适合该服务器的启动序列。
+.RE
+.PP
+/etc/services
+.RS 4
+若通过
+inetd
+超级守护进程运行服务器，此文件必须包含服务名
+（例如 netbios\-ssn）到服务端口（例如 139）和协议类型
+（例如 tcp）的映射。
+.RE
+.PP
+/usr/local/samba/lib/smb\&.conf
+.RS 4
+这是
+\fBsmb.conf\fR(5)
+服务器配置文件的默认位置。系统安装此文件的其他常见
+位置有 /usr/samba/lib/smb\&.conf 和 /etc/samba/smb\&.conf。
+.sp
+作为 WINS 服务器运行时（参见 \fBsmb.conf\fR(5) 手册页中的
+\m[blue]\fBwins support\fR\m[] 参数），nmbd 会将 WINS 数据库
+存储在 wins\&.dat 文件中，该文件位于 Samba 配置安装位置下的
+var/locks 目录中。
+.sp
+如果 nmbd 充当\fI 浏览主控\fR（参见
+\fBsmb.conf\fR(5) 手册页中的 \m[blue]\fBlocal master\fR\m[]
+参数），nmbd 会将浏览数据库存储在 browse\&.dat 文件中，
+该文件位于 Samba 配置安装位置下的 var/locks 目录中。
+.RE
+.SH "信号"
+.PP
+要关闭
+nmbd
+进程，建议\fI不要\fR使用 SIGKILL（\-9），除非作为最后
+手段，因为这可能使名称数据库处于不一致状态。终止
+nmbd
+的正确方法是向它发送 SIGTERM（\-15）信号，并等待它自行退出。
+.PP
+nmbd
+会接受 SIGHUP，这会使它将其名称列表转储到
+/usr/local/samba/var/locks
+目录下的
+namelist\&.debug
+文件中（或 Samba 配置安装位置下的
+var/locks
+目录中）。这还会使
+nmbd
+将其服务器数据库转储到
+log\&.nmb
+文件中。此外，该信号还会导致重新加载
+nmbd
+配置。
+.PP
+除了发送 SIGHUP 信号之外，还可以使用
+\fBsmbcontrol\fR(1)
+程序发送将名称列表转储到文件并重新加载配置文件的请求。
+.PP
+可以使用
+\fBsmbcontrol\fR(1)
+提高或降低
+nmbd
+的调试日志级别（自 Samba 2\&.2 起不再使用
+SIGUSR[1|2] 信号）。这样可以在仍以正常较低日志级别运行的
+同时诊断暂时性问题。
+.SH "版本"
+.PP
+本手册页是 Samba 套件 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4
+版本的一部分。
+.SH "相关命令"
+.PP
+\fBinetd\fR(8)、\fBsmbd\fR(8)、\fBsmb.conf\fR(5)、
+\fBsmbclient\fR(1)、\fBtestparm\fR(1)，以及 Internet RFC 的
+rfc1001\&.txt、rfc1002\&.txt。此外，CIFS（原 SMB）规范可从
+网页 https://www\&.samba\&.org/cifs/ 上的链接获取。
+.SH "作者"
+.PP
+最初的 Samba 软件及相关实用程序由 Andrew Tridgell 创建。
+Samba 现在由 Samba 团队作为开源项目开发，开发方式类似于
+Linux 内核的开发方式。
