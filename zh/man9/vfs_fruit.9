@@ -1,0 +1,651 @@
+'\" t
+.\"     Title: vfs_fruit
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_FRUIT" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_fruit \- 增强 OS X 与 Netatalk 的互操作性
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = fruit
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(7)
+套件的一部分\&。
+.PP
+vfs_fruit
+模块为 Apple SMB 客户端提供增强的兼容性，
+并与 Netatalk 3 AFP 文件服务器实现互操作\&。
+.PP
+如果启用了字符转换，本模块应与
+vfs_catia
+堆叠使用；而且必须与
+vfs_streams_xattr 堆叠使用，正确的配置
+请参见示例部分\&。
+.PP
+本模块为共享启用备用数据流 (ADS) 支持，
+拦截 OS X 特殊流 "AFP_AfpInfo" 和 "AFP_Resource"
+并以特殊方式进行处理\&。所有其他命名流都会
+转交给
+vfs_streams_xattr，
+它必须与
+vfs_fruit 一同加载\&。
+.PP
+在混用启用与未启用 vfs_fruit 的共享时要小心\&。
+OS X 客户端在第一次 tcon 时协商 SMB2 AAPL 协议扩展，
+因此，混用启用与未启用 fruit 的共享时，
+如果第一次 tcon 未启用 fruit，
+将会全局禁用 AAPL\&。
+.PP
+为 OS X 客户端启用共享的 ADS 支持是值得的，
+因为它类似 Apple 自己的 SMB 服务器实现的行为，
+并且能避免由 Samba 大小写敏感语义引起的
+某些严重性能下降\&。
+.PP
+通过设置
+fruit:resource = file
+和
+fruit:metadata = netatalk\&，
+OS X 元数据和资源分支流可以用兼容
+Netatalk 3 的方式存储\&。
+.PP
+OS X 会在 SMB 请求中把 NTFS 非法字符映射到
+Unicode 私有区\&。通过设置
+fruit:encoding = native，
+所有被映射的字符都会转换为原生 ASCII 字符\&。
+.PP
+最后，通过设置
+fruit:locking = netatalk\&，
+共享访问模式可以选择性地对照
+Netatalk AFP 共享模式进行检查\&。
+.PP
+除本手册页所述之外，本模块不可堆叠\&。
+.SH "全局选项"
+.PP
+以下选项必须在全局 smb\&.conf 段中设置，
+按共享设置时不会生效\&。
+.PP
+fruit:aapl = yes | no
+.RS 4
+这是一个
+\fI全局\fR
+选项，用于决定是否启用 Apple 代号为 AAPL 的
+SMB2+ 扩展\&。默认为
+\fIyes\fR\&。该扩展增强了从 Mac 连接时的
+若干不足：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+目录枚举时会补充与 Mac 相关的文件系统元数据
+（UNIX mode、FinderInfo、资源分支大小和有效权限），
+因此 Mac 客户端不再需要为每个目录项
+单独获取这些元数据，通常能带来显著的性能提升\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+能够查询和修改目录项的 UNIX mode\&。
+.RE
+.sp
+.RE
+启用
+\fIfruit:aapl\fR
+时，会有一组按共享生效的选项\&。下面列出的这些选项
+可用于禁用目录枚举上下文中对特定 Mac 元数据的计算，
+它们默认全部启用：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+readdir_attr:aapl_rsize = yes | no
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+readdir_attr:aapl_finder_info = yes | no
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+readdir_attr:aapl_max_access = yes | no
+.RE
+.sp
+.RE
+这些选项的说明见下文\&。
+.RE
+.PP
+fruit:nfs_aces = yes | no
+.RS 4
+这是一个
+\fI全局\fR
+选项，用于决定是否启用通过 NFS ACE
+查询和修改目录项 UNIX mode 的支持，默认为
+\fIyes\fR\&。
+.RE
+.PP
+fruit:copyfile = yes | no
+.RS 4
+这是一个
+\fI全局\fR
+选项，用于决定是否启用 OS X 特有的 copychunk ioctl，
+该请求会复制整个文件及其附加的全部元数据\&。
+.sp
+警告：在服务器执行复制期间，copyfile 请求会阻塞客户端\&。
+.sp
+默认值为
+\fIno\fR\&。
+.RE
+.PP
+fruit:model = MacSamba
+.RS 4
+此选项定义 AAPL 扩展中的模型字符串，
+并决定 Finder 窗口中表示 Samba 服务器的图标外观\&。
+.sp
+默认值为
+\fIMacSamba\fR\&。
+.RE
+.SH "选项"
+.PP
+以下选项既可以在全局 smb\&.conf 段中设置，
+也可以按共享设置\&。
+.PP
+fruit:resource = [ file | xattr | stream ]
+.RS 4
+控制 OS X 资源分支的存储位置\&。
+.sp
+由于 4\&.6\&.0 之前所有 Samba 版本中的拼写错误，
+此选项也可以写作
+\fIfruit:ressource\fR，即两个 s\&。
+.sp
+可选设置：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+file（默认）
+\- 使用与 OS X 和 Netatalk 兼容的 \&._ AppleDouble 文件
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+xattr
+\- 使用 xattr，需要支持大 xattr 的文件系统
+以及兼容 xattr 的文件 IO API，这归结为 Solaris
+及其衍生平台和 ZFS
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+stream（实验性）
+\- 将流传递给 VFS 栈中的下一个模块\&。
+\fI警告：\fR
+由于大多数文件系统的扩展属性大小限制，
+此选项不应与
+\fIstreams_xattr\fR
+模块一起使用\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+fruit:time machine = [ yes | no ]
+.RS 4
+控制是否向客户端通告通过 FULLSYNC 卷能力提供的
+Time Machine 支持\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+yes
+\- 为此共享启用 Time Machine 支持\&。
+若 Samba 编译时支持 mDNS，
+还会将共享注册到 mDNS\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+no（默认）
+禁用 Time Machine 支持的通告\&。
+.RE
+.sp
+.RE
+此选项会为每个共享强制以下设置
+（若全局启用则针对所有共享）：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+durable handles = yes
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+kernel oplocks = no
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+kernel share modes = no
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+posix locking = no
+.RE
+.sp
+.RE
+.RE
+.PP
+fruit:time machine max size = SIZE [K|M|G|T|P]
+.RS 4
+对 Time Machine 很有用：限制所报告的磁盘大小，
+从而防止 Time Machine 占用整个真实磁盘空间
+进行备份\&。该选项接受一个数字加可选单位\&。
+.sp
+\fI重要\fR：这是近似计算，只考虑 Time Machine
+sparsebundle 镜像的内容\&。因此使用此选项时
+\fIMUST NOT\fR
+用该卷存储其他内容，因为其他内容不会被计入\&。
+.sp
+计算方法是从 sparsebundle 的 Info\&.plist XML
+文件中读取 band 大小，读取 bands/ 目录并统计
+band 文件数量，然后将两者相乘\&。
+.RE
+.PP
+fruit:metadata = [ stream | netatalk ]
+.RS 4
+控制 OS X 元数据流的存储位置：
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+netatalk（默认）
+\- 使用兼容 Netatalk 的 xattr
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+stream
+\- 将流传递给 VFS 栈中的下一个模块
+.RE
+.sp
+.RE
+.RE
+.PP
+fruit:locking = [ netatalk | none ]
+.RS 4
+
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+none（默认）
+\- 无跨协议锁定
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+netatalk
+\- 与 Netatalk 使用跨协议锁定
+.RE
+.sp
+.RE
+.RE
+.PP
+fruit:encoding = [ native | private ]
+.RS 4
+控制 OS X 客户端常用的 NTFS 非法 ASCII 字符集
+在文件系统中的存储方式\&。
+.sp
+\fI重要：\fR
+已知这与
+\fIfruit:metadata=stream\fR
+或
+\fIfruit:resource=stream\fR
+不能完全正常工作\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+private（默认）
+\- 按 OS X 客户端编码存储字符：映射到 Unicode 私有区
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+native
+\- 以原生 ASCII 值存储字符\&。
+\fI重要\fR：此选项要求在 VFS 模块栈中使用
+\fIvfs_catia\fR，如示例部分所示\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+fruit:veto_appledouble = yes | no
+.RS 4
+\fI注意：\fR
+此选项仅在
+\fIfruit:resource\fR
+设为
+\fIfile\fR
+（默认值）时适用\&。
+.sp
+当
+\fIfruit:resource\fR
+设为
+\fIfile\fR 时，vfs_fruit 可能会创建
+\&._ AppleDouble 文件\&。此选项控制是否否决
+这些 \&._ AppleDouble 文件，从而阻止客户端访问它们\&。
+.sp
+否决 \&._ 文件可能会破坏某些应用程序，
+例如从 Mac 客户端解压 Mac ZIP 归档会失败，
+因为其中包含 \&._ 文件\&。
+rsync
+也无法同步以下划线开头的文件，
+因为其临时文件以 \&._ 开头，因而无法创建\&。
+.sp
+将此选项设为 false 可以解决此问题，
+但暴露内部创建的 \&._ 文件这一抽象泄漏
+可能带来其他未知副作用\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.PP
+readdir_attr:aapl_rsize = yes | no
+.RS 4
+在 SMB2 FIND 响应中返回资源分支大小\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.PP
+readdir_attr:aapl_finder_info = yes | no
+.RS 4
+在 SMB2 FIND 响应中返回 FinderInfo\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.PP
+readdir_attr:aapl_max_access = yes | no
+.RS 4
+在 SMB2 FIND 响应中返回用户的有效最大权限\&。
+这是一项开销很大的计算，将其设为 off 会
+假装用户拥有最大有效权限\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.PP
+fruit:wipe_intentionally_left_blank_rfork = yes | no
+.RS 4
+是否清除与 macOS 客户端偶尔创建的、
+特殊 286 字节大小占位数据块相匹配的资源分支数据\&。
+该数据块包含字符串
+\(lqThis resource fork intentionally left blank\(rq，
+其余字节大多为零\&。由于没有用途，丢弃它
+大概是安全的\&。启用此选项时，
+本模块会将资源分支流截断为 0 字节\&。
+.sp
+默认值为
+\fIno\fR\&。
+.RE
+.PP
+fruit:delete_empty_adfiles = yes | no
+.RS 4
+是否删除空的 AppleDouble 文件\&。所谓空，是指
+AppleDouble 文件中的资源分支条目大小为 0，
+或者大小恰为 286 字节且内容与 macOS 创建的
+特殊样板资源分支相匹配\&。
+.sp
+默认值为
+\fIno\fR\&。
+.RE
+.PP
+fruit:zero_file_id = yes | no
+.RS 4
+当客户端协商了 AAPL 时，是否对磁盘文件
+标识符的查询返回零\&。
+.sp
+Mac 应用程序和/或 Mac SMB 客户端代码期望磁盘
+文件标识符具有 HFS+ Catalog Node Identifier
+(CNID) 的语义\&。Samba 提供基于文件 inode 编号的
+File\-ID，而 inode 编号在文件创建和删除之间会被
+回收，因此无法供 Mac 客户端使用\&。
+返回零文件标识符会使 Mac 客户端停止使用并
+信任服务器返回的文件 id\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.PP
+fruit:convert_adouble = yes | no
+.RS 4
+是否尝试将 \&._ AppleDouble 边车文件转换为
+原生流（使用 vfs_streams_xattr 时为 xattr）\&。
+此转换的主要用例是从不支持流的服务器配置
+（macOS 客户端在其中创建了这些 AppleDouble 边车文件）
+进行透明迁移\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.PP
+fruit:validate_afpinfo = yes | no
+.RS 4
+Apple 客户端使用 AFP_AfpInfo 流来存储结构化的
+文件元数据\&。作为存储在流中的 marshaled 数据的
+一部分，前八个字节包含一些头部信息\&。
+Apple 的 SMB 服务器以及 Samba 在处理客户端对
+此流的写请求时都会校验这些头部字节，
+如果校验失败，则使写入失败\&。
+虽然这种校验通常是正确的，但在某些数据迁移
+场景中，客户端可能会尝试从第三方 SMB 服务器
+迁移头部信息因某种原因损坏的数据到 Samba
+服务器\&。为允许在这些场景中进行迁移并修复头部，
+可以通过将此选项设为
+\fIno\fR 来临时禁用校验\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.PP
+fruit:posix_opens = yes | no
+.RS 4
+当
+\fIfruit:posix_opens\fR
+设为
+\fIyes\fR 时，vfs_fruit 会在内部转换所有
+文件系统语义，改用 POSIX 行为而非 Windows
+行为\&。由于 Mac 在文件系统语义方面比 Windows
+更接近 POSIX，这会改善许多边界情况的访问语义\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.PP
+fruit:ignore_zero_aces = yes | no
+.RS 4
+启用
+\fIfruit:ignore_zero_aces\fR
+时，如果网络上发送的 ACL 不包含任何 ACE，
+尝试修改文件系统权限就会失败\&。这完全是
+有效的客户端行为，但意味着此后除非管理员
+修复权限，否则无法再访问该文件\&。
+.sp
+最新 macOS 版本已报告了这种问题行为，
+这个新选项允许绕过它\&。
+.sp
+默认值为
+\fIyes\fR\&。
+.RE
+.SH "示例"
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        \fI[share]\fR
+	\m[blue]\fBvfs objects = catia fruit streams_xattr\fR\m[]
+	\m[blue]\fBfruit:resource = file\fR\m[]
+	\m[blue]\fBfruit:metadata = netatalk\fR\m[]
+	\m[blue]\fBfruit:locking = netatalk\fR\m[]
+	\m[blue]\fBfruit:encoding = native\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "作者"
+.PP
+Samba 软件及相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
