@@ -1,0 +1,655 @@
+.ll 140
+.TH "Universal 32bit classifier in tc" "9" "25 Sep 2015" "iproute2" "系统管理命令"
+.SH "名称"
+u32 \- 通用 32 位流量控制过滤器
+.SH "概述"
+.ad l
+.in +8
+.ti -8
+.BR tc " " filter " ... [ " handle
+.IR HANDLE " ] "
+.B u32
+.IR OPTION_LIST " [ "
+.B offset
+.IR OFFSET " ] [ "
+.B hashkey
+.IR HASHKEY " ] [ "
+.B classid
+.IR CLASSID " ] [ "
+.B divisor
+.IR uint_value " ] [ "
+.B order
+.IR u32_value " ] [ "
+.B ht
+.IR HANDLE " ] [ "
+.B sample
+.IR SELECTOR " [ "
+.B divisor
+.IR uint_value " ] ] [ "
+.B link
+.IR HANDLE " ] [ "
+.B indev
+.IR ifname " ] [ "
+.BR skip_hw " | "
+.BR skip_sw " ] [ "
+.BR help " ]"
+
+.ti -8
+.IR HANDLE " := { "
+\fIu12_hex_htid\fB:\fR[\fIu8_hex_hash\fB:\fR[\fIu12_hex_nodeid\fR] | \fB0x\fIu32_hex_value\fR }
+
+.ti -8
+.IR OPTION_LIST " := [ " OPTION_LIST " ] " OPTION
+
+.ti -8
+.IR HASHKEY " := [ "
+.B mask
+.IR u32_hex_value " ] [ "
+.B at
+.IR 4*int_value " ]"
+
+.ti -8
+.IR CLASSID " := { "
+.BR root " | "
+.BR none " | "
+[\fIu16_major\fR]\fB:\fIu16_minor\fR | \fIu32_hex_value\fR }
+
+.ti -8
+.IR OFFSET " := [ "
+.B plus
+.IR int_value " ] [ "
+.B at
+.IR 2*int_value " ] [ "
+.B mask
+.IR u16_hex_value " ] [ "
+.B shift
+.IR int_value " ] [ "
+.BR eat " ]"
+
+.ti -8
+.IR OPTION " := { "
+.B match
+.IR SELECTOR " | "
+.B action
+.IR ACTION " } "
+
+.ti -8
+.IR SELECTOR " := { "
+.B u32
+.IR VAL_MASK_32 " | "
+.B u16
+.IR VAL_MASK_16 " | "
+.B u8
+.IR VAL_MASK_8 " | "
+.B ip
+.IR IP " | "
+.B ip6
+.IR IP6 " | { "
+.BR tcp " | " udp " } "
+.IR TCPUDP " | "
+.B icmp
+.IR ICMP " | "
+.B mark
+.IR VAL_MASK_32 " | "
+.B ether
+.IR ETHER " }"
+
+.ti -8
+.IR IP " := { { "
+.BR src " | " dst " } { " default " | " any " | " all " | "
+.IR ip_address " [ "
+.BR / " { "
+.IR prefixlen " | " netmask " } ] } " AT " | { "
+.BR dsfield " | " ihl " | " protocol " | " precedence " | "
+.BR icmp_type " | " icmp_code " } "
+.IR VAL_MASK_8 " | { "
+.BR sport " | " dport " } "
+.IR VAL_MASK_16 " | "
+.BR nofrag " | " firstfrag " | " df " | " mf " }"
+
+.ti -8
+.IR IP6 " := { { "
+.BR src " | " dst " } { " default " | " any " | " all " | "
+.IR ip6_address " [/" prefixlen " ] } " AT " | "
+.B priority
+.IR VAL_MASK_8 " | { "
+.BR protocol " | " icmp_type " | " icmp_code " } "
+.IR VAL_MASK_8 " | "
+.B flowlabel
+.IR VAL_MASK_32 " | { "
+.BR sport " | " dport " } "
+.IR VAL_MASK_16 " }"
+
+.ti -8
+.IR TCPUDP " := { "
+.BR src " | " dst " } "
+.I VAL_MASK_16
+
+.ti -8
+.IR ICMP " := { "
+.B type
+.IR VAL_MASK_8 " | "
+.B code
+.IR VAL_MASK_8 " }"
+
+.ti -8
+.IR ETHER " := { "
+.BR src " | " dst " } "
+.IR ether_address " " AT
+
+.ti -8
+.IR VAL_MASK_32 " := " u32_value " " u32_hex_mask " [ " AT " ]"
+
+.ti -8
+.IR VAL_MASK_16 " := " u16_value " " u16_hex_mask " [ " AT " ]"
+
+.ti -8
+.IR VAL_MASK_8 " := " u8_value " " u8_hex_mask " [ " AT " ]"
+
+.ti -8
+.IR AT " := [ "
+.BR at " [ " nexthdr+ " ] "
+.IR int_value " ]"
+.SH "描述"
+.ad l
+Universal/Ugly 32 位过滤器允许匹配数据包中的任意位域。
+由于把一切归结为值、掩码和偏移量，它既强大又难用。
+幸运的是，它还提供了许多抽象指令，允许在更高层次上定义规则，
+因此在很多情况下用户不必再纠结于位和掩码。
+.PP
+有两种一般的调用方式：第一种方式创建一个新过滤器，
+把数据包委派到不同的目的地。除了显而易见的方式——
+指定
+.I CLASSID
+来分类数据包，或调用
+.BR action
+——之外，还可以用
+.B link
+把一个过滤器链接到另一个过滤器（甚至一列表过滤器），
+从而实际上把组织成树状层次结构。
+.PP
+通常过滤器的委派是通过哈希表完成的，这就引出了第二种调用方式：
+它只用于设置这些哈希表。过滤器可以选择一张哈希表，并提供一个键选择器，
+由它计算哈希值，再以该哈希值作为键查找表中包含后续处理过滤器的桶。
+当使用大量过滤器时这很有用，因为此时执行哈希运算和查表的开销变得微不足道。
+对
+.B u32
+使用哈希表基本上遵循以下模式：
+.IP "(1)" 4
+创建一张新哈希表，用
+.B divisor
+参数指定其大小，最好再给它一个可用于标识该表的 handle。
+如果不给后者，内核会自行选择一个，之后必须去猜测它。
+.IP "(2)" 4
+创建链接到
+.I (1)
+中所建表的过滤器，用
+.B link
+参数指定，并定义内核用于计算
+.BR hashkey
+的数据包数据。
+.IP "(3)" 4
+把过滤器添加到
+.IR (1)
+中哈希表的各个桶里。为了避免必须知道内核究竟如何生成哈希键，
+可以用
+.B sample
+参数提供用于计算哈希的样本数据，从而确定该过滤器应加入的桶。
+.RE
+事实上，即使没有显式要求，
+.B u32
+也会为每个添加过滤器的
+.B priority
+创建一张哈希表。不过表的大小为 1，因此它实际上只是一个链表。
+.SH "取值"
+.ad l
+选项和选择器要求按特定格式给出值，这种格式往往不直观。
+因此
+.I SYNOPSIS
+中的终结符被赋予了描述性名称，用以指明所需格式和/或允许的最大数值：
+前缀
+.IR u32 "、" u16 " 和 " u8
+表示四字节、两字节和单字节无符号值。例如
+.I u16
+表示范围从 0 到 65535（0xFFFF，含端点）的两字节值。
+前缀
+.I int
+表示四字节有符号值。中间部分含有
+.I _hex_
+表示该值按十六进制格式解析。否则会自动检测值的基数，
+即以
+.I 0x
+开头的值视为十六进制，以
+.I 0
+开头表示八进制，其他情况为十进制。还有一些具有特殊格式的值：
+.IR ip_address " 和 " netmask
+采用 IPv4 地址常见的点分四段格式。
+.I ip6_address
+采用常见的以冒号分隔的十六进制格式。最后，
+.I prefixlen
+是范围从 0 到地址位数（IPv4 为 32，IPv6 为 128）的无符号十进制整数。
+.PP
+有时值必须能被某个数整除。这种情况下采用了
+.I N*val
+形式的名字，表示
+.I val
+必须能被
+.IR N
+整除。换句话说：结果值必须是
+.IR N
+的倍数。
+.SH "选项"
+.ad l
+.B U32
+识别以下选项：
+.TP
+.BI handle " HANDLE"
+handle 用于引用过滤器，因此必须唯一。它由哈希表标识符
+.B htid
+以及可选的
+.B hash
+（标识哈希表的桶）和
+.BR nodeid
+组成。所有这些值都解析为无符号十六进制数，
+.BR htid " 和 " nodeid
+的长度为 12 位，
+.B hash
+为 8 位。也可以只给一个 32 位长的十六进制数，
+把这三个字段按位拼接在一起。与各字段本身不同，它必须以
+.B 0x
+为前缀。
+.TP
+.BI offset " OFFSET"
+设置一个偏移量，规定后续过滤器的匹配从何处开始应用。
+因此该选项只在配合
+.BR link
+或
+.BR ht " 与 " sample
+组合时有用。偏移量既可以用
+.B plus
+关键字显式给出，也可以用
+.B at
+从数据包数据中提取。还可以用
+.BR mask
+和/或
+.B shift
+关键字对提取出的偏移量做变换。默认情况下该偏移量只被记录下来，
+并不会被隐式应用；它仅用于替换
+.B nexthdr+
+语句。不过使用
+.B eat
+关键字会反转这一行为：偏移量始终生效，而
+.B nexthdr+
+则回退为 0。
+.TP
+.BI hashkey " HASHKEY"
+指定用哪些数据包数据来计算用于查找桶的哈希键。
+内核会根据哈希表的大小调整该值。要使此选项生效，必须同时给出
+.B link
+选项。
+.TP
+.BI classid " CLASSID"
+把匹配的数据包分类到给定的
+.IR CLASSID
+中，它由 16 位的
+.BR major " 和 " minor
+号，或一个合并两者的 32 位值构成。
+.TP
+.BI divisor " u32_value"
+指定一个取模值。创建哈希表时用它定义表的大小，
+或在声明
+.B sample
+时用它计算哈希表键。它必须是 2 的幂，且指数不超过 8。
+.TP
+.BI order " u32_value"
+用于对过滤器排序的值，按升序排列。与作用相同的
+.B handle
+互斥。
+.TP
+.BI sample " SELECTOR"
+与
+.B ht
+一起使用，指定要把此过滤器添加到哪个桶。
+这样可以避免必须知道内核究竟如何计算哈希。附加的
+.B divisor
+默认为 256，因此对于其他大小的哈希表必须显式给出。
+.TP
+.BI link " HANDLE"
+把匹配的数据包委派到某张哈希表中的过滤器。
+.I HANDLE
+只用来指定哈希表，因此只能给出
+.BR htid "，"
+.B hash
+和
+.B nodeid
+必须省略。默认使用 0 号桶，可以用
+.B hashkey
+选项覆盖。
+.TP
+.BI indev " ifname"
+按数据包的入接口过滤。显然只对转发的流量有效。
+.TP
+.BI skip_sw
+不由软件处理此过滤器。如果硬件不支持该过滤器的卸载，
+或者接口未启用 TC 卸载，操作将失败。
+.TP
+.BI skip_hw
+不由硬件处理此过滤器。
+.TP
+.BI help
+打印关于可用选项的简短帮助。
+.SH "选择器"
+.ad l
+严格来说，唯一真正的选择器是
+.B u32
+。其他所有选择器都只是提供更高层次的语法，并在内部转换为
+.B u32
+。
+.TP
+.BI u32 " VAL_MASK_32"
+.TQ
+.BI u16 " VAL_MASK_16"
+.TQ
+.BI u8 " VAL_MASK_8"
+把数据包数据与给定值进行匹配。选择器名称决定了要提取的样本长度
+（
+.B u32
+为 32 位，
+.B u16
+为 16 位，
+.B u8
+为 8 位）。比较前，样本会与给定掩码做按位与。
+这样就能在比较前清除不关心的位。样本的位置由
+.IR AT
+中指定的偏移量决定。
+.TP
+.BI ip " IP"
+.TQ
+.BI ip6 " IP6"
+假定数据包以 IPv4（
+.B ip
+）或 IPv6（
+.B ip6
+）首部开头。
+.IR IP / IP6
+随后允许匹配各种首部字段：
+.RS
+.TP
+.BI src " ADDR"
+.TQ
+.BI dst " ADDR"
+把源地址或目的地址字段与
+.IR ADDR
+的值比较。保留字
+.BR default "、" any " 和 " all
+实际上匹配任意地址。否则需要一个对应协议的 IP 地址，
+可以在后面加上前缀长度以匹配整个子网。对于 IPv4，也可以给出网络掩码。
+.TP
+.BI dsfield " VAL_MASK_8"
+仅 IPv4。匹配数据包首部的 DSCP/ECN 字段。它的同义词是
+.BR tos " 和 " precedence
+。
+.TP
+.BI ihl " VAL_MASK_8"
+仅 IPv4。匹配 Internet Header Length 字段。
+注意该值的单位是 32 位，因此要匹配首部长度为 24 字节的数据包，
+.I u8_value
+必须为 6。
+.TP
+.BI protocol " VAL_MASK_8"
+匹配 Protocol（IPv4）或 Next Header（IPv6）字段的值，例如 TCP 的 6。
+.TP
+.BI icmp_type " VAL_MASK_8"
+.TQ
+.BI icmp_code " VAL_MASK_8"
+假定下一首部协议为 icmp 或 ipv6-icmp，并匹配 Type 或 Code 字段的值。
+这很危险，因为代码假定 IPv4 使用最小首部长度，且 IPv6 没有扩展首部。
+.TP
+.BI sport " VAL_MASK_16"
+.TQ
+.BI dport " VAL_MASK_16"
+匹配四层的源端口或目的端口。这同样危险，
+因为它假定存在合适的四层协议（其首部开头就带有 16 位的源端口和目的端口字段）。
+而且还假定 IPv4 使用最小首部长度、IPv6 没有扩展首部。
+.TP
+.B nofrag
+.TQ
+.B firstfrag
+.TQ
+.B df
+.TQ
+.B mf
+仅 IPv4，检查特定的标志位和分片偏移量值。
+若数据包不是分片则匹配
+.RB （nofrag）
+；若是分片数据包的第一个分片则匹配
+.RB （firstfrag）
+；或分别检查 Don't Fragment
+.RB （df）
+或 More Fragments
+.RB （mf）
+位是否置位。
+.TP
+.BI priority " VAL_MASK_8"
+仅 IPv6。匹配首部的 Traffic Class 字段，
+自 RFC 3168 起，其用途和语义与 IPv4 的 ToS 字段相同：
+高 6 位为 DSCP，低 2 位为 ECN。
+.TP
+.BI flowlabel " VAL_MASK_32"
+仅 IPv6。匹配 Flow Label 字段的值。注意 Flow Label 本身只有 20 字节长，
+对应这里的低有效位。其余高 12 字节匹配 Version 和 Traffic Class 字段。
+.RE
+.TP
+.BI tcp " TCPUDP"
+.TQ
+.BI udp " TCPUDP"
+匹配协议 TCP 或 UDP 的下一首部字段。
+.I TCPUDP
+的可选值有：
+.RS
+.TP
+.BI src " VAL_MASK_16"
+匹配源端口字段的值。
+.TP
+.BI dst " VALMASK_16"
+匹配目的端口字段的值。
+.RE
+.TP
+.BI icmp " ICMP"
+匹配协议 ICMP 的下一首部字段。
+.I ICMP
+的可选值有：
+.RS
+.TP
+.BI type " VAL_MASK_8"
+匹配 ICMP Type 字段。
+.TP
+.BI code " VAL_MASK_8"
+匹配 ICMP Code 字段。
+.RE
+.TP
+.BI mark " VAL_MASK_32"
+匹配 netfilter 的 fwmark 值。
+.TP
+.BI ether " ETHER"
+匹配以太网首部字段。
+.I ETHER
+的可选值有：
+.RS
+.TP
+.BI src " ether_address" " " AT
+.TQ
+.BI dst " ether_address" " " AT
+匹配源或目的以太网地址。这很危险：它假定数据包开头就是以太网首部。
+要是用在 tun 或 ppp 这样的三层接口上，很可能产生意想不到的结果。
+.RE
+.SH "示例"
+.ad l
+.RS
+.EX
+tc filter add dev eth0 parent 999:0 prio 99 protocol ip u32 \\
+        match ip src 192.168.8.0/24 classid 1:1
+.EE
+.RE
+.PP
+这条命令给
+.BR 999:0
+标识的排队规则挂上一个过滤器。它的优先级是
+.BR 99
+，
+这会影响挂在同一
+.B parent
+下的多个过滤器的查询顺序（数值越小越早）。该过滤器处理
+.B protocol
+类型为
+.B ip
+的数据包，当 IP 首部的源地址位于
+.B 192.168.8.0/24
+子网内时匹配。匹配的数据包会被分类到类
+.BR 1.1
+。
+这条命令的效果乍看之下可能令人惊讶：
+.RS
+.EX
+filter parent 1: protocol ip pref 99 u32
+filter parent 1: protocol ip pref 99 u32 \\
+        fh 800: ht divisor 1
+filter parent 1: protocol ip pref 99 u32 \\
+        fh 800::800 order 2048 key ht 800 bkt 0 flowid 1:1 \\
+        match c0a80800/ffffff00 at 12
+.EE
+.RE
+.PP
+因此，parent
+.B 1:
+被分配了一个新的
+.B u32
+过滤器，其中包含一张大小为 1 的哈希表（由
+.B divisor
+可以看出）。表的 ID 是
+.BR 800
+。第三行随后显示上面实际添加的过滤器：它位于表
+.B 800
+的桶
+.BR 0
+中，把数据包分类到类 ID
+.B 1:1
+，并匹配偏移
+.B 12
+处四字节值的高三字节为
+.BR 0xc0a808
+，也就是 192、168 和 8。
+.PP
+现在来看一个更复杂的例子，即创建自定义哈希表：
+.RS
+.EX
+tc filter add dev eth0 prio 99 handle 1: u32 divisor 256
+.EE
+.RE
+.PP
+这会创建一张大小为 256 的哈希表，handle 为
+.B 1:
+，优先级为
+.BR 99
+。效果如下：
+.RS
+.EX
+filter parent 1: protocol all pref 99 u32
+filter parent 1: protocol all pref 99 u32 fh 1: ht divisor 256
+filter parent 1: protocol all pref 99 u32 fh 800: ht divisor 1
+.EE
+.RE
+.PP
+因此，除了请求的哈希表（handle
+.BR 1:
+）之外，内核还创建了自己的大小为 1 的表，
+用于存放同一优先级的其他过滤器。
+.PP
+下一步是创建一个链接到已建哈希表的过滤器：
+.RS
+.EX
+tc filter add dev eth0 parent 1: prio 1 u32 \\
+        link 1: hashkey mask 0x0000ff00 at 12 \\
+        match ip src 192.168.0.0/16
+.EE
+.RE
+.PP
+该过滤器的优先级低于哈希表本身，这样
+.B u32
+会先查询它，再手动遍历哈希表。
+.BR link " 和 " hashkey
+选项决定重定向到哪张表和哪个桶。在本例中，哈希键应由偏移 12 处的第二个字节构造，
+它对应 IP 数据包源地址字段的第三个字节。结合
+.B match
+语句，这实际上把 192.168.0.0/16 之下的所有 C 类网络映射到哈希表的不同桶。
+.PP
+可以像这样为特定子网创建过滤器：
+.RS
+.EX
+tc filter add dev eth0 parent 1: prio 99 u32 \\
+        ht 1: sample u32 0x00000800 0x0000ff00 at 12 \\
+        match ip src 192.168.8.0/24 classid 1:1
+.EE
+.RE
+.PP
+桶由
+.B sample
+选项定义：在本例中，偏移 12 处的第二个字节必须恰好为 0x08。
+此例中得到的桶 ID 显然是 8，但一旦
+.B sample
+选择的数据量可能超过
+.BR divisor
+，
+就必须了解内核内部的算法才能推出目标桶。
+此过滤器的
+.B match
+语句在这种情况下是多余的，因为哈希键的熵不超过表大小，因此不可能发生冲突。
+否则它就很有必要，用来避免匹配到不需要的数据包。
+.PP
+匹配上层字段很棘手，因为 IPv4 首部长度可变，
+而 IPv6 支持会改变上层首部偏移的扩展首部。为克服这一点，
+可以在给出偏移量时使用
+.B nexthdr+
+；为简化操作，还有
+.BR tcp " 和 " udp
+匹配，它们会隐式使用
+.B nexthdr+
+。不过这个偏移量必须事先计算出来，唯一的方法是在一个单独的过滤器中完成，
+再由它链接到要使用该偏移量的过滤器。下面是一个这样的例子：
+.RS
+.EX
+tc filter add dev eth0 parent 1:0 protocol ip handle 1: \\
+        u32 divisor 1
+tc filter add dev eth0 parent 1:0 protocol ip \\
+        u32 ht 1: \\
+        match tcp src 22 FFFF \\
+        classid 1:2
+tc filter add dev eth0 parent 1:0 protocol ip \\
+        u32 ht 800: \\
+        match ip protocol 6 FF \\
+        match u16 0 1fff at 6 \\
+        offset at 0 mask 0f00 shift 6 \\
+        link 1:
+.EE
+.RE
+.PP
+这里做了如下工作：第一次调用创建了一个单元素大小的哈希表，
+以便有地方存放被链接的过滤器，并有一个已知的 handle（
+.BR 1:
+）来引用它。第二次调用随后添加实际的过滤器，
+它把 TCP 源端口为 22 的数据包送入类
+.BR 1:2
+。借助
+.BR ht
+，它被移入第一次调用创建的哈希表。
+第三次调用才完成真正的魔术：它匹配下一层协议为 6（TCP）的 IPv4 数据包，
+且仅匹配第一个分片（TCP 通常会置 DF 位，但如果没有置位而数据包被分片，
+则只有第一个分片包含 TCP 首部），
+然后根据 IP 首部的 IHL 字段设置偏移量（右移 6 位既消除了该字段的偏移，
+又同时把值转换为字节单位）。最后用
+.BR link
+引用第一次调用创建的哈希表，其中保存着第二次调用的过滤器。
+.SH "相关命令"
+.BR tc (8),
+.br
+.BR cls_u32.txt " 见 " http://linux-tc-notes.sourceforge.net/
