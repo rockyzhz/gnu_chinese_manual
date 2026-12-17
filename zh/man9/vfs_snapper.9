@@ -1,0 +1,109 @@
+'\" t
+.\"     Title: vfs_snapper
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_SNAPPER" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_snapper \- 将 snapper 管理的快照作为影子副本提供
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = snapper
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(8)
+套件的一部分\&。
+.PP
+vfs_snapper
+VFS 模块将 snapper 管理的快照提供给 Samba 使用\&。
+这使远程 SMB 客户端能够通过 Windows 资源管理器的
+“以前的版本”对话框访问影子副本\&。
+.PP
+还可以使用文件服务器远程 VSS 协议（FSRVP）远程创建和删除快照\&。
+快照创建和删除请求通过 DBus 转发给 snapper\&。
+.PP
+本模块可以堆叠使用\&。
+.SH "配置"
+.PP
+底层共享路径必须有对应的 snapper 配置文件\&。
+快照目录树必须允许相关用户访问\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+		\fI[share]\fR
+		\m[blue]\fBvfs objects = snapper\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+要进行远程快照创建和删除，必须在 [global] 节中
+配置 Samba 的 FSRVP 服务器：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+		\fI[global]\fR
+		\m[blue]\fBregistry shares = yes\fR\m[]
+		\m[blue]\fBinclude = registry\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "权限"
+.PP
+Snapper 将快照存储在 \&.snapshots 子目录中\&。
+任何希望通过 Windows 资源管理器“以前的版本”对话框
+访问快照的用户，都必须能够遍历此目录\&。
+默认情况下，所有非 root 用户都被禁止遍历\&。
+此外，还必须通过 snapper 的 ALLOW_USERS 或 ALLOW_GROUPS
+选项授予用户列出 snapper 所管理快照的权限\&。
+Snapper 可以通过 SYNC_ACL 选项自动为这些用户和组
+授予 \&.snapshots 遍历权限\&。
+.PP
+Samba 仅允许 Active Directory 管理员、备份操作员
+或显式获得 SeBackupPrivilege 的用户远程创建和删除快照\&。
+还必须通过 snapper 的 ALLOW_USERS 或 ALLOW_GROUPS 选项
+允许相应用户创建和删除\&。
+.PP
+DiskShadow\&.exe FSRVP 客户端最初以 Active Directory
+计算机账户身份进行身份验证\&。
+因此，必须授予该账户与发起快照创建和删除请求的
+用户账户相同的权限\&。
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
