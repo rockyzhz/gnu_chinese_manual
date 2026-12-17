@@ -1,0 +1,122 @@
+'\" t
+.\"     Title: vfs_btrfs
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.4
+.\"  Language: English
+.\"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.ll 140
+.TH "VFS_BTRFS" "9" "12/02/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.SH "名称"
+vfs_btrfs \- 利用 Btrfs 文件系统提供的功能
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = btrfs
+.SH "描述"
+.PP
+本 VFS 模块属于
+\fBsamba\fR(8)
+套件的一部分\&。
+.PP
+vfs_btrfs
+VFS 模块为 Samba 提供 Btrfs 特有的功能\&。
+.PP
+Btrfs 允许通过克隆区域使多个文件共享同一份磁盘数据\&。
+当 SMB 客户端发出复制重复数据的请求
+（通过 FSCTL_SRV_COPYCHUNK）时，本模块会把该请求
+映射为 Btrfs 克隆区域 IOCTL，而不是执行传统复制
+所需的读写操作\&。
+这样可节省存储空间，并大幅减少磁盘 I/O\&。
+.PP
+本模块还通过 get/set compression fsctls
+向 SMB 客户端提供 Btrfs 的按文件压缩支持\&。
+.PP
+Samba 的 FSRVP 服务器可以操作 Btrfs 快照\&。
+目前通过本模块操作快照仍被视为实验性功能，
+因此默认禁用\&。
+为此推荐改用
+vfs_snapper
+模块\&。
+.PP
+本模块可以堆叠使用\&。
+.SH "选项"
+.PP
+btrfs: manipulate snapshots = [yes|no]
+.RS 4
+当设置为
+\fIyes\fR 时，将启用通过相应 Btrfs IOCTL 创建和删除
+快照的实验性支持\&。
+默认值为
+\fIno\fR，表示这类请求会传给下层 VFS 模块\&。
+.RE
+.SH "配置"
+.PP
+vfs_btrfs
+要求底层共享路径是一个 Btrfs 子卷\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+		\fI[share]\fR
+		\m[blue]\fBvfs objects = btrfs\fR\m[]
+		\m[blue]\fBbtrfs: manipulate snapshots = no\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+要使用本模块提供的实验性快照操作功能，必须显式启用它，
+并且 Samba 的 FSRVP 服务器必须正在运行\&。
+.PP
+vfs_shadow_copy
+模块可用于将
+vfs_btrfs
+创建的快照以文件和目录“以前的版本”的形式
+呈现给 Windows 资源管理器\&。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+		\fI[global]\fR
+		\m[blue]\fBregistry shares = yes\fR\m[]
+		\m[blue]\fBinclude = registry\fR\m[]
+
+		\fI[share]\fR
+		\m[blue]\fBvfs objects = btrfs shadow_copy\fR\m[]
+		\m[blue]\fBbtrfs: manipulate snapshots = yes\fR\m[]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "版本"
+.PP
+本手册页属于 Samba 套件版本
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.4 的一部分\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
