@@ -1,0 +1,85 @@
+'\" t
+.ll 140
+.TH "SYSTEMD\-RANDOM\-SEED\&.SERVICE" "9" "" "systemd 259.9" "系统管理命令"
+
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+systemd-random-seed.service, systemd-random-seed \- 在启动时加载并保存操作系统随机种子
+.SH "概述"
+.PP
+systemd\-random\-seed\&.service
+.PP
+/usr/lib/systemd/systemd\-random\-seed
+.SH "描述"
+.PP
+systemd\-random\-seed\&.service
+是一个在启动期间把磁盘上的随机种子加载到内核熵池、并在关机时保存该种子的服务\&。详情参见
+\fBrandom\fR(4)
+\&。默认情况下，将随机种子写入内核熵池时不会计入任何熵，但可以通过
+\fI$SYSTEMD_RANDOM_SEED_CREDIT\fR
+更改，见下文\&。在磁盘上，随机种子存储在
+/var/lib/systemd/random\-seed\&.
+.PP
+注意此服务在早期启动阶段运行得相对较晚，即一般在 initrd 阶段结束并且
+/var/
+文件系统已挂载之后\&。许多系统服务需要熵的时间远早于此，因此此服务对复杂系统的用处有限\&。建议使用能够向内核传递初始随机种子的引导加载程序，以确保从最早启动阶段起就有可用的熵，例如
+\fBsystemd-boot\fR(7)
+及其
+\fBbootctl random\-seed\fR
+功能\&。
+.PP
+从磁盘加载随机种子时，该文件会立即用从内核获取的新种子更新，以确保两次启动不会使用相同的随机种子\&。新种子是从内核同步获取的，这意味着在随机池完全初始化之前，服务不会完成启动\&。在熵匮乏的系统上，这可能要花一些时间\&。此功能旨在作为同步点，用于确定需要初始化熵池才能安全运行的服务（即访问
+/dev/urandom
+而不采取任何额外预防措施的服务）的启动顺序\&。
+.PP
+创建要复制到多台系统的操作系统镜像时应谨慎：如果随机种子文件未经修改就被包含在内，每台系统都会用相同的数据初始化其熵池，因此在熵匮乏的情况下，会生成相同或至少可猜测的随机种子流\&。作为安全预防措施，默认禁用了计入熵\&。建议从打算在多台系统上复制的操作系统镜像中删除随机种子，在这种情况下可以安全地启用熵计入，见下文\&。另请参见
+\m[blue]\fB安全构建镜像\fR\m[]\&\s-2\u[1]\d\s+2\&。
+.PP
+更多信息请参见
+\m[blue]\fB随机种子\fR\m[]\&\s-2\u[2]\d\s+2\&。
+.SH "环境"
+.PP
+\fI$SYSTEMD_RANDOM_SEED_CREDIT\fR
+.RS 4
+默认情况下，
+systemd\-random\-seed\&.service
+在加载随机种子时不计入任何熵\&。使用此选项可以改变此行为：它接受一个布尔参数或特殊字符串
+"force"
+\&。默认值为 false，此时不计入熵\&。若为 true，则在随机种子文件和系统状态通过各种表层一致性检查时计入熵\&。若设为
+"force"，
+则只要随机种子文件存在，无论这些检查结果如何都会计入熵\&。
+.sp
+从版本 243 开始\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBrandom\fR(4), \fBsystemd-boot\fR(7), \fBsystemd-stub\fR(7), \fBbootctl\fR(1), \fBsystemd-boot-random-seed.service\fR(8)
+.SH "注意"
+.IP " 1." 4
+安全构建镜像
+.RS 4
+\%https://systemd.io/BUILDING_IMAGES
+.RE
+.IP " 2." 4
+随机种子
+.RS 4
+\%https://systemd.io/RANDOM_SEEDS
+.RE
