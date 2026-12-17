@@ -1,0 +1,381 @@
+'\" t
+.\"     Title: vfs_virusfilter
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/02/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.8
+.\"  Language: English
+.\"
+.ll 140
+.TH "VFS_VIRUSFILTER" "9" "12/02/2026" "Samba 4\&.8" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+vfs_virusfilter \- 访问时病毒扫描器
+.SH "概述"
+.HP \w'\ 'u
+vfs objects = virusfilter
+.SH "描述"
+.PP
+这是一组 Samba VFS 模块，用于借助防病毒扫描器，
+在 Samba 文件服务中扫描和过滤带病毒的文件\&。
+.PP
+本模块可以堆叠使用\&。
+.SH "选项"
+.PP
+virusfilter:scanner
+.RS 4
+防病毒扫描引擎\&。
+.RS
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fIsophos\fR，Sophos 防病毒扫描器
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fIfsav\fR，F-Secure 防病毒扫描器
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fIclamav\fR，ClamAV 扫描器
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fIdummy\fR，测试中使用的虚拟扫描器\&。
+它会对照
+\fIinfected files\fR
+参数，把任何匹配的名称都标记为已感染\&。
+.RE
+.sp
+.RE
+.RE
+.PP
+virusfilter:socket path = PATH
+.RS 4
+病毒扫描器的本地套接字路径\&。
+.sp
+如果未设置此选项，默认路径取决于所配置的 AV 扫描引擎\&。
+.sp
+对于
+\fIsophos\fR
+后端，默认路径为
+\fI/var/run/savdi/sssp\&.sock\fR\&。
+.sp
+对于
+\fIfsav\fR
+后端，默认路径为
+\fI/tmp/\&.fsav\-0\fR\&。
+.sp
+对于
+\fIclamav\fR
+后端，默认路径为
+\fI/var/run/clamav/clamd\&.ctl\fR\&。
+.RE
+.PP
+virusfilter:connect timeout = 30000
+.RS 4
+控制连接病毒扫描进程时等待多久超时\&。
+数值单位是毫秒\&。
+.sp
+如果未设置此选项，默认值为 30000\&。
+.RE
+.PP
+virusfilter:io timeout = 60000
+.RS 4
+控制与病毒扫描进程通信时等待多久超时\&。
+数值单位是毫秒\&。
+.sp
+如果未设置此选项，默认值为 60000\&。
+.RE
+.PP
+virusfilter:scan on open = yes
+.RS 4
+此选项控制文件在打开时是否被扫描\&。
+.sp
+如果未设置此选项，默认值为 yes\&。
+.RE
+.PP
+virusfilter:scan on close = no
+.RS 4
+此选项控制文件在关闭时是否被扫描\&。
+.sp
+如果未设置此选项，默认值为 no\&。
+.RE
+.PP
+virusfilter:max file size = 100000000
+.RS 4
+这是将被扫描的最大文件大小，单位为字节\&。
+.sp
+如果未设置此选项，默认值为 100MB\&。
+.RE
+.PP
+virusfilter:min file size = 10
+.RS 4
+这是将被扫描的最小文件大小，单位为字节\&。
+.sp
+如果未设置此选项，默认值为 10\&。
+.RE
+.PP
+virusfilter:infected file action = nothing
+.RS 4
+对已感染文件要执行的操作\&。
+可选项为 nothing、quarantine、rename、delete\&。
+.sp
+如果未设置此选项，默认值为 nothing\&。
+.RE
+.PP
+virusfilter:infected file errno on open = EACCES
+.RS 4
+如果文件已感染，在打开文件时返回哪个 errno\&。
+.sp
+如果未设置此选项，默认值为 EACCES\&。
+.RE
+.PP
+virusfilter:infected file errno on close = 0
+.RS 4
+如果文件已感染，在关闭文件时返回哪个 errno\&。
+.sp
+如果未设置此选项，默认值为 0\&。
+.RE
+.PP
+virusfilter:quarantine directory = PATH
+.RS 4
+把已感染文件移动到哪里\&。
+此路径必须是绝对路径\&。
+.sp
+如果未设置此选项，默认值为相对于共享路径的
+"\&.quarantine"\&。
+.RE
+.PP
+virusfilter:quarantine prefix = virusfilter\&.
+.RS 4
+隔离文件的前缀\&。
+.sp
+如果未设置此选项，默认值为
+"virusfilter\&."\&。
+.RE
+.PP
+virusfilter:quarantine suffix = \&.infected
+.RS 4
+隔离文件的后缀\&。
+仅当 keep name 为 true 时才使用此选项，
+否则会被忽略\&。
+.sp
+如果未设置此选项，默认值为
+"\&.infected"\&。
+.RE
+.PP
+virusfilter:rename prefix = virusfilter\&.
+.RS 4
+已感染文件的前缀\&。
+.sp
+如果未设置此选项，默认值为
+"virusfilter\&."\&。
+.RE
+.PP
+virusfilter:rename suffix = \&.infected
+.RS 4
+已感染文件的后缀\&。
+.sp
+如果未设置此选项，默认值为
+"\&.infected"\&。
+.RE
+.PP
+virusfilter:quarantine keep tree = yes
+.RS 4
+如果设置了 keep tree，
+隔离目录中会保留相对于共享的目录结构\&。
+.sp
+如果未设置此选项，默认值为 yes\&。
+.RE
+.PP
+virusfilter:quarantine keep name = yes
+.RS 4
+除了添加后缀和/或前缀，
+以及按 virusfilter:rename prefix 和
+virusfilter:rename suffix 定义添加随机后缀名称之外，
+是否保持文件名不变\&？
+.sp
+如果未设置此选项，默认值为 yes\&。
+.RE
+.PP
+virusfilter:infected file command = @SAMBA_DATADIR@/bin/virusfilter\-notify \-\-mail\-to virusmaster@example\&.com \-\-cc "%U@example\&.com" \-\-from samba@example\&.com \-\-subject\-prefix "Samba: Infected File: "
+.RS 4
+发现已感染文件时要运行的外部命令\&。
+.sp
+如果未设置此选项，默认值为 none\&。
+.RE
+.PP
+virusfilter:scan archive = true
+.RS 4
+此选项定义是否扫描归档文件\&。
+.sp
+Sophos 和 F-Secure 支持此选项，
+其默认值为 false\&。
+.RE
+.PP
+virusfilter:max nested scan archive = 1
+.RS 4
+此选项定义搜索嵌套归档的最大深度\&。
+.sp
+Sophos 和 F-Secure 支持此选项，
+其默认值为 1\&。
+.RE
+.PP
+virusfilter:scan mime = true
+.RS 4
+此选项定义是否扫描 mime 文件\&。
+.sp
+只有
+\fIfsav\fR 扫描器支持此选项，其默认值为 false\&。
+.RE
+.PP
+virusfilter:scan error command = @SAMBA_DATADIR@/bin/virusfilter\-notify \-\-mail\-to virusmaster@example\&.com \-\-from samba@example\&.com \-\-subject\-prefix "Samba: Scan Error: "
+.RS 4
+扫描出错时要运行的外部命令\&。
+.sp
+如果未设置此选项，默认值为 none\&。
+.RE
+.PP
+virusfilter:exclude files = empty
+.RS 4
+要从扫描中排除的文件\&。
+.sp
+如果未设置此选项，默认值为 empty\&。
+.RE
+.PP
+virusfilter:infected files = empty
+.RS 4
+由 virusfilter
+\fIdummy\fR
+标记为已感染的文件\&。
+.sp
+如果未设置此选项，默认值为 empty\&。
+.RE
+.PP
+virusfilter:block access on error = false
+.RS 4
+控制是否在扫描出错时阻止访问\&。
+.sp
+如果未设置此选项，默认值为 false\&。
+.RE
+.PP
+virusfilter:scan error errno on open = EACCES
+.RS 4
+如果扫描文件出错，且 block access on error 为 true，
+则打开文件时返回哪个 errno\&。
+.sp
+如果未设置此选项，默认值为 EACCES\&。
+.RE
+.PP
+virusfilter:scan error errno on close = 0
+.RS 4
+如果扫描文件出错，且 block access on error 为 true，
+则关闭文件时返回哪个 errno\&。
+.sp
+如果未设置此选项，默认值为 0\&。
+.RE
+.PP
+virusfilter:cache entry limit = 100
+.RS 4
+扫描结果缓存中的最大条目数\&。
+由于 Samba\*(Aqs memcache 的工作方式，
+此值只是近似值\&。
+.sp
+如果未设置此选项，默认值为 100\&。
+.RE
+.PP
+virusfilter:cache time limit = 10
+.RS 4
+扫描结果在结果缓存中保留的最长时间（秒）\&。
+\-1 禁用此限制\&。0 禁用缓存\&。
+.sp
+如果未设置此选项，默认值为 10\&。
+.RE
+.PP
+virusfilter:quarantine directory mode = 0755
+.RS 4
+这是创建隔离目录及其子目录时使用的八进制模式\&。
+.sp
+如果未设置此选项，默认值为 0755 或
+S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IXGRP | S_IROTH | S_IXOTH\&。
+.sp
+权限必须使所有用户都能读取和搜索\&。
+也就是说，除非你确实知道自己在做什么，
+否则不要乱改此选项\&。
+.RE
+.PP
+virusfilter:block suspected file = false
+.RS 4
+启用此选项后，可疑恶意软件也会被阻止\&。
+只有
+\fIfsav\fR 扫描器支持此选项\&。
+.sp
+如果未设置此选项，默认值为 false\&。
+.RE
+.SH "注意"
+.PP
+如果替代数据流各自以单独文件作为后端存储，
+例如使用 vfs 模块 streams_depot 的情况，
+本模块可以扫描非默认数据流\&。
+.PP
+为了正常运行，在 vfs objects 列表中，
+流支持模块必须位于 virusfilter 模块之前
+（即 streams_depot 必须在 virusfilter 模块之前被调用）\&。
+.PP
+本模块旨在通过在服务器上提供病毒扫描能力
+来实现纵深防御\&。
+它不用于替代适当的基于客户端的安全措施\&。
+可能还存在其他安全模块，
+它们对于服务器的纵深防御可能是有益的\&。
+.SH "作者"
+.PP
+Samba 软件及其相关工具的原创者是 Andrew Tridgell\&。
+目前 Samba 由 Samba Team 作为开源项目继续开发，
+与 Linux 内核的开发方式类似\&。
