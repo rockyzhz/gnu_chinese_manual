@@ -1,0 +1,786 @@
+.ll 140
+.TH "SYSTEMD\-CREDS" "9" "" "systemd 259.9" "用户命令"
+.SH "名称"
+systemd\-creds \- 列出、显示、加密和解密单元凭据
+.SH "概述"
+.HP \w'\fBsystemd\-creds\fR\ 'u
+\fBsystemd\-creds\fR [OPTIONS...] COMMAND [ARGS...]
+.SH "描述"
+.PP
+\fBsystemd\-creds\fR
+是一个用于列出、显示、加密和解密单元凭据的工具\&.
+凭据是大小受限的二进制或文本对象，
+可以传递给单元进程\&.
+它们主要用于把加密密钥（公钥和私钥）或证书、
+用户账户信息或宿主到服务的身份信息
+传递给服务\&.
+.PP
+凭据通过单元文件中的
+\fIImportCredential=\fR、
+\fILoadCredential=\fR、
+\fISetCredential=\fR、
+\fILoadCredentialEncrypted=\fR
+和
+\fISetCredentialEncrypted=\fR
+设置来配置，
+详见
+\fBsystemd.exec\fR(5)
+\&.
+.PP
+更多信息参见
+\m[blue]\fBSystem and Service Credentials\fR\m[]\&\s-2\u[1]\d\s+2
+文档\&.
+.SH "命令"
+.PP
+可识别下列命令：
+.PP
+\fBlist\fR
+.RS 4
+显示传入当前执行上下文的凭据列表\&.
+该命令显示
+\fI$CREDENTIALS_DIRECTORY\fR
+环境变量所指目录中的文件，
+应当在服务上下文中执行\&.
+.sp
+除凭据名称外，
+还会显示其大小和安全状态\&.
+后者是下列之一：
+"secure"
+（凭据由不可换出的内存支持，即 "ramfs"）、
+"weak"
+（由其它类型的内存支持）
+或 "insecure"
+（存在任何非 0400 的访问模式，
+即除了属主之外任何人都可读）\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fBcat\fR \fIcredential\&.\&.\&.\fR
+.RS 4
+显示传入当前执行上下文的指定凭据的内容\&.
+接受一个或多个凭据名，
+其内容将写入标准输出\&.
+.sp
+与
+\fB\-\-json=\fR
+或
+\fB\-\-transcode=\fR
+组合使用时，
+输出前会以简单方式做转码\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fBsetup\fR
+.RS 4
+为凭据生成宿主加密密钥（如果尚未生成）\&.
+这确保
+/var/lib/systemd/credential\&.secret
+文件在尚不存在时被初始化为一个随机秘密密钥\&.
+该秘密密钥用于以
+\fBencrypt\fR
+或
+\fBdecrypt\fR
+加密／解密凭据，
+且只有 root 用户可以访问它\&.
+请注意，
+通常不需要显式调用该命令，
+因为调用
+\fBencrypt\fR
+时会隐式调用它，
+并选择凭据宿主密钥加密\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fBencrypt\fR \fIinput|\-\fR \fIoutput|\-\fR
+.RS 4
+加载指定的（未加密的明文）输入凭据文件，
+将其加密，并把（加密的密文）输出
+写入指定的目标凭据文件\&.
+生成的文件可在单元文件的
+\fILoadCredentialEncrypted=\fR
+设置中引用，
+或其内容可原样用于
+\fISetCredentialEncrypted=\fR
+设置\&.
+.sp
+接受两个文件系统路径\&.
+输出路径的文件名部分会作为 name 嵌入加密的凭据中，
+以确保加密的凭据不会被改名并挪作他用而无人察觉\&.
+要嵌入的凭据名可以用
+\fB\-\-name=\fR
+设置覆盖\&.
+输入或输出路径可以指定为
+"\-"，
+此时凭据数据从标准输入读取／写入标准输出\&.
+若输出路径指定为
+"\-"
+则无法从文件系统路径推导凭据名，
+因此应当通过
+\fB\-\-name=\fR
+开关显式指定\&.
+.sp
+凭据数据使用下列加密密钥之一
+以对称方式加密并认证：
+.sp
+.RS 4
+.ie n \{\n\h'-04' 1.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  1." 4.2
+.\}
+一个自动派生自系统 TPM2 芯片的秘密密钥\&.
+该加密密钥不存储在宿主系统上，
+因此只有在能访问原 TPM2 芯片时才能解密\&.
+换句话说，
+以这种方式保护的凭据只能由本机再次解密\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 2.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  2." 4.2
+.\}
+一个存储在
+/var/lib/systemd/credential\&.secret
+文件中的秘密密钥，
+该文件只有 root 用户可以访问\&.
+这个"宿主"加密密钥存储在宿主文件系统上，
+因此只要能访问宿主文件系统并具备足够权限就可以解密\&.
+该密钥在需要时自动生成，
+也可以用上面的
+\fBsetup\fR
+命令显式创建\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 3.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  3." 4.2
+.\}
+上述两者的组合：
+一个同时派生自 TPM2 芯片和宿主文件系统的加密密钥\&.
+这意味着解密需要既能访问原 TPM2 芯片，
+又能访问操作系统安装\&.
+若存在 TPM2 芯片且
+/var/lib/systemd/
+位于持久介质上，
+这就是默认的工作模式\&.
+.RE
+.sp
+三种密钥中使用哪一种来加密，
+可用
+\fB\-\-with\-key=\fR
+开关配置\&.
+根据加密凭据的用途场景，
+所用密钥可能不同\&.
+例如，对于必须能从 initrd 访问的凭据，
+用宿主密钥加密并不合适，
+因为通常无法从 initrd 访问宿主密钥\&.
+因此这类凭据只应使用 TPM2 密钥\&.
+.sp
+加密的凭据总是以 Base64 编码\&.
+.sp
+用
+\fBdecrypt\fR
+（见下文）撤销加密操作，
+并从加密的密文凭据中取得解密后的明文凭据\&.
+.sp
+凭据数据使用 AES256\-GCM 加密，
+即同时提供机密性与完整性，
+密钥取自上述一个或两个秘密密钥的 SHA256 散列\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fBdecrypt\fR \fIinput|\-\fR [\fIoutput|\-\fR]
+.RS 4
+撤销
+\fBencrypt\fR
+操作的效果：
+加载指定的（加密的密文）输入凭据文件，
+解密并认证它，
+并把（解密的明文）输出写入指定的目标凭据文件\&.
+.sp
+接受一个或两个文件系统路径\&.
+输入路径的文件名部分会与加密文件中嵌入的凭据名比较\&.
+若不匹配则解密失败\&.
+这样做是为了确保加密的凭据不会被改作他用而无人察觉\&.
+用于比较的凭据名也可以用
+\fB\-\-name=\fR
+开关覆盖\&.
+若输入路径指定为
+"\-"，
+则加密的凭据从标准输入读取\&.
+若只指定了一个路径，
+或输出路径指定为
+"\-"，
+则解密后的凭据写入标准输出\&.
+在该模式下，
+无法从路径推导出凭据中期望的名称，
+应当用
+\fB\-\-name=\fR
+显式指定\&.
+.sp
+解密凭据需要访问原 TPM2 芯片和／或凭据宿主密钥，
+参见上文\&.
+关于需要哪些密钥的信息嵌入在加密的凭据数据中，
+因此解密完全是自动的\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印一段简短帮助信息并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印一段简短版本信息并退出\&.
+.RE
+.SH "选项"
+.PP
+\fB\-\-system\fR
+.RS 4
+与
+\fBlist\fR
+和
+\fBcat\fR
+命令一起指定时，
+操作的是传给整个系统的凭据，
+而不是传给当前执行上下文的那些\&.
+这在容器环境中很有用，
+因为凭据可能是由容器管理器传入的\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-user\fR
+.RS 4
+与
+\fBencrypt\fR
+和
+\fBdecrypt\fR
+命令一起指定时，
+加密的是用户范围的（而非系统范围的）凭据\&.
+用
+\fB\-\-uid=\fR
+选择该凭据来自哪个用户\&.
+这类凭据只能在指定用户的上下文中解密，
+除非能获得相应权限\&.
+一般来说，
+当加密凭据要在按用户的服务管理器中使用时，
+应当设置该选项来加密；
+当它要在系统服务管理器中使用时，
+则不设置该选项\&.
+.sp
+在内部，
+这确保所选用户的数字 UID 和用户名，
+以及系统的
+\fBmachine-id\fR(5)
+被纳入加密密钥\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-uid=\fR
+.RS 4
+指定为哪个用户加密该凭据\&.
+接受用户名或数字 UID\&.
+若设置，则隐含
+\fB\-\-user\fR
+\&.
+若设为特殊字符串
+"self"
+则设为调用进程所属的用户\&.
+若使用了
+\fB\-\-user\fR
+而没有
+\fB\-\-uid=\fR
+，
+则隐含
+\fB\-\-uid=self\fR
+，
+即该凭据是为调用用户加密的\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-transcode=\fR
+.RS 4
+与
+\fBcat\fR
+或
+\fBdecrypt\fR
+命令一起指定时，
+在显示前对输出做转码\&.
+接受下列之一作为参数：
+"base64"、
+"unbase64"、
+"hex"
+或
+"unhex"，
+用以把凭据数据编码／解码为 Base64 或一系列十六进制值\&.
+特殊值
+"help"
+可用于列出支持的转码类型\&.
+.sp
+请注意，这对
+\fBencrypt\fR
+命令没有影响，
+因为加密的凭据无条件地以 Base64 编码\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-newline=\fR
+.RS 4
+与
+\fBcat\fR
+或
+\fBdecrypt\fR
+一起指定时，
+控制是否在输出末尾添加一个换行字符
+（若其本身没有以换行结尾）\&.
+接受
+"auto"、
+"yes"
+或
+"no"
+之一\&.
+"auto"
+这一默认模式
+只在把凭据数据写入 TTY 时
+才给输出加上一个换行字符\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-pretty\fR, \fB\-p\fR
+.RS 4
+与
+\fBencrypt\fR
+一起指定时，
+控制是否把加密的凭据显示为
+\fISetCredentialEncrypted=\fR
+设置，
+以便直接粘贴到单元文件中\&.
+只有与
+\fB\-\-name=\fR
+以及把输出文件指定为
+"\-"
+一起使用时才有效果\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-name=\fR\fB\fIname\fR\fR
+.RS 4
+与
+\fBencrypt\fR
+命令一起指定时，
+控制要嵌入加密凭据数据中的凭据名\&.
+若未指定，
+该名会从所指定输出路径的文件名部分自动选取\&.
+若指定为空字符串，
+则不会在加密凭据中嵌入任何凭据名，
+解密该凭据时也不做任何凭据名校验\&.
+.sp
+与
+\fBdecrypt\fR
+命令一起指定时，
+控制用于校验加密凭据中
+所嵌入凭据名的凭据名\&.
+若未指定，
+该名会从所指定输入路径的文件名部分自动选取\&.
+若加密凭据文件中没有嵌入凭据名
+（即加密时用了
+\fB\-\-name=\fR
+的空字符串），
+则所指定的名字不起作用，
+因为不做任何凭据名校验\&.
+.sp
+在加密凭据中嵌入凭据名，
+是为了防止凭据被挪用于其原本并不适用的目的，
+前提是凭据名经过谨慎选择以体现其预期用途\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-timestamp=\fR\fB\fItimestamp\fR\fR
+.RS 4
+与
+\fBencrypt\fR
+命令一起指定时，
+控制要嵌入加密凭据的时间戳\&.
+默认为当前时间\&.
+接受以
+\fBsystemd.time\fR(7)
+描述的格式给出的时间戳\&.
+.sp
+与
+\fBdecrypt\fR
+命令一起指定时，
+控制用于校验
+"not\-after"
+时间戳的时间戳，
+该时间戳是在加密时通过
+\fB\-\-not\-after=\fR
+配置的\&.
+若未指定，
+默认为当前系统时间\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-not\-after=\fR\fB\fItimestamp\fR\fR
+.RS 4
+与
+\fBencrypt\fR
+命令一起指定时，
+控制该凭据不再使用的时间\&.
+这会把指定的时间戳嵌入加密凭据中\&.
+解密时会拿该时间戳与当前系统时钟比对，
+若时间戳已过，则解密失败\&.
+默认不设置这样的时间戳\&.
+接受以
+\fBsystemd.time\fR(7)
+描述的格式给出的时间戳\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-with\-key=\fR, \fB\-H\fR, \fB\-T\fR
+.RS 4
+与
+\fBencrypt\fR
+命令一起指定时，
+控制要使用的加密／签名密钥\&.
+接受下列之一：
+"host"、
+"tpm2"、
+"host+tpm2"、
+"null"、
+"auto"、
+"auto\-initrd"
+\&.
+关于密钥类型的细节参见上文\&.
+若设为
+"auto"
+（默认），
+则当找到 TPM2 设备且不在容器中运行时使用 TPM2 密钥\&.
+若
+/var/lib/systemd/
+位于持久介质上则使用宿主密钥\&.
+这意味着在典型系统上，
+默认的加密同时绑定到 TPM2 芯片和操作系统安装，
+再次解密该凭据时两者都必须可用\&.
+若选择了
+"auto"
+但既没有可用的 TPM2（或在容器中运行），
+/var/lib/systemd/
+也不在持久介质上，
+则加密将失败\&.
+若设为
+"null"，
+则使用一个固定长度的零密钥
+（也就是说，该模式下既不提供机密性也不提供真实性！）\&.
+这一逻辑有助于覆盖那些缺少 TPM2 芯片、
+但仍需生成凭据的系统\&.
+请注意，
+在有 TPM2 芯片且启用了 UEFI SecureBoot 的系统上，
+会拒绝解密这类凭据
+（这样做是为了让这样锁定的系统无法被诱骗去加载
+缺少认证信息而以这种方式生成的凭据；
+若 UEFI SecureBoot 或 TPM2 任一不可用，
+则默认允许加载这类凭据）\&.
+若设为
+"auto\-initrd"
+则当找到 TPM2 时使用 TPM2 密钥\&.
+若没有找到，
+则使用固定长度的零密钥，
+等同于
+"null"
+模式\&.
+该选项特别适合生成这样的凭据文件：
+在有 TPM2 时针对 TPM2 加密／认证，
+但在缺少相关支持的系统上仍能工作\&.
+特殊值
+"help"
+可用于列出支持的密钥类型\&.
+.sp
+\fB\-H\fR
+开关是
+\fB\-\-with\-key=host\fR
+的快捷方式\&.
+类似地，
+\fB\-T\fR
+是
+\fB\-\-with\-key=tpm2\fR
+的快捷方式\&.
+.sp
+当加密那些要在 initrd 中使用的凭据时
+（其中通常没有
+/var/lib/systemd/
+），
+请确保使用
+\fB\-\-with\-key=auto\-initrd\fR
+模式，
+以避免绑定到宿主秘密\&.
+.sp
+该开关对
+\fBdecrypt\fR
+命令没有影响，
+因为使用哪个密钥解密的信息
+已经包含在加密凭据中\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-tpm2\-device=\fR\fB\fIPATH\fR\fR
+.RS 4
+控制要使用的 TPM2 设备\&.
+需要一个指向 TPM2 芯片的设备节点路径
+（例如
+/dev/tpmrm0
+）\&.
+也可以指定特殊值
+"auto"，
+以自动确定合适的 TPM2 设备的设备节点
+（必须恰好有一个这样的设备）\&.
+特殊值
+"list"
+可用于枚举当前发现的所有合适的 TPM2 设备\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-tpm2\-pcrs=\fR\fB\fIPCR\fR\fI[+PCR\&.\&.\&.]\fR\fR
+.RS 4
+配置用于绑定加密密钥的 TPM2 PCR（平台配置寄存器）\&.
+接受一个以 "+" 分隔的 PCR 编号列表，
+编号范围为 0\&...23\&.
+若指定空字符串，
+则完全不绑定任何 PCR
+（未使用该选项时这也是默认值）\&.
+关于可用的 PCR，
+请参见
+\fBsystemd\-cryptenroll\fR(1)
+中同名开关的文档\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-tpm2\-public\-key=\fR\fB\fIPATH\fR\fR, \fB\-\-tpm2\-public\-key\-pcrs=\fR\fB\fIPCR\fR\fI[+PCR\&.\&.\&.]\fR\fR
+.RS 4
+配置一份 TPM2 签名 PCR 策略，
+用于
+\fBencrypt\fR
+命令所绑定的加密\&.
+\fB\-\-tpm2\-public\-key=\fR
+选项接受一个 PEM 编码的 RSA 公钥路径，
+加密将绑定到该公钥\&.
+若未显式指定，
+但目录
+/etc/systemd/、
+/run/systemd/、
+/usr/lib/systemd/
+（按此顺序查找）中存在文件
+tpm2\-pcr\-public\-key\&.pem，
+则自动使用它\&.
+\fB\-\-tpm2\-public\-key\-pcrs=\fR
+选项接受一个要绑定到的 TPM2 PCR 编号列表
+（语法与上文描述的
+\fB\-\-tpm2\-pcrs=\fR
+相同）\&.
+若未指定，
+默认为 11
+（即该策略绑定到任何能提供 PCR 签名的统一内核映像）\&.
+.sp
+请注意
+\fB\-\-tpm2\-pcrs=\fR
+与
+\fB\-\-tpm2\-public\-key\-pcrs=\fR
+之间的区别：
+前者把解密绑定到当前特定的 PCR 值；
+后者把解密绑定到任何能由指定公钥提供签名的 PCR 值集合\&.
+因此在希望软件更新后仍能访问此前加密的所有秘密的场景中，
+后者更有用\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-tpm2\-signature=\fR\fB\fIPATH\fR\fR
+.RS 4
+接受一个 TPM2 PCR 签名文件的路径，
+该文件由
+\fBsystemd-measure\fR(1)
+工具生成，
+可用于允许
+\fBdecrypt\fR
+命令解密绑定到特定签名 PCR 值的凭据\&.
+若未显式指定，
+且试图解密采用签名 PCR 策略的凭据，
+则在
+/etc/systemd/、
+/run/systemd/、
+/usr/lib/systemd/
+（按此顺序）中查找并使用合适的签名文件
+tpm2\-pcr\-signature\&.json\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-allow\-null\fR
+.RS 4
+允许解密使用空密钥的凭据\&.
+默认情况下，
+仅当 UEFI SecureBoot 关闭或 TPM2 不可用时，
+才允许解密以空密钥加密／认证的凭据\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-refuse\-null\fR
+.RS 4
+拒绝解密使用空密钥的凭据，
+无论 UEFI SecureBoot 状态如何，也不管 TPM2 是否可用（见上文）\&.
+.sp
+Added in version 259\&.
+.RE
+.PP
+\fB\-\-quiet\fR, \fB\-q\fR
+.RS 4
+抑制额外输出\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出送入分页器\&.
+.RE
+.PP
+\fB\-\-no\-legend\fR
+.RS 4
+不打印图例，
+即列标题和带提示的页脚\&.
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出\&.
+接受下列之一：
+"short"
+（尽可能短的输出，
+不含任何多余空白或换行）、
+"pretty"
+（同一内容的美化版本，
+带缩进和换行）或
+"off"
+（关闭 JSON 输出，默认值）\&.
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0\&.
+.SH "示例"
+.PP
+\fB示例\ \&1.\ \&加密一个用作凭据的密码\fR
+.PP
+下列命令行加密指定密码
+"hunter2"，
+把结果写入文件
+password\&.cred\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# echo \-n hunter2 | systemd\-creds encrypt \- password\&.cred
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+再次解密文件
+password\&.cred
+可得到明文密码：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# systemd\-creds decrypt password\&.cred
+hunter2
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例\ \&2.\ \&加密一个密码并把它写进单元文件\fR
+.PP
+下列命令行提示用户输入密码，
+并据此为名为
+"mysql\-password"
+的凭据生成一行
+\fISetCredentialEncrypted=\fR，
+可写进单元文件\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# systemd\-ask\-password \-n | systemd\-creds encrypt \-\-name=mysql\-password \-p \- \-
+🔐 Password: ****
+SetCredentialEncrypted=mysql\-password: \e
+        k6iUCUh0RJCQyvL8k8q1UyAAAAABAAAADAAAABAAAAASfFsBoPLIm/dlDoGAAAAAAAAAA \e
+        NAAAAAgAAAAAH4AILIOZ3w6rTzYsBy9G7liaCAd4i+Kpvs8mAgArzwuKxd0ABDjgSeO5k \e
+        mKQc58zM94ZffyRmuNeX1lVHE+9e2YD87KfRFNoDLS7F3YmCb347gCiSk2an9egZ7Y0Xs \e
+        700Kr6heqQswQEemNEc62k9RJnEl2q7SbcEYguegnPQUATgAIAAsAAAASACA/B90W7E+6 \e
+        yAR9NgiIJvxr9bpElztwzB5lUJAxtMBHIgAQACCaSV9DradOZz4EvO/LSaRyRSq2Hj0ym \e
+        gVJk/dVzE8Uxj8H3RbsT7rIBH02CIgm/Gv1ukSXO3DMHmVQkDG0wEciyageTfrVEer8z5 \e
+        9cUQfM5ynSaV2UjeUWEHuz4fwDsXGLB9eELXLztzUU9nsAyLvs3ZRR+eEK/A==
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+生成的那一行可以 1:1 粘贴进单元文件，
+这将确保获取到的密码
+以
+\fI$CREDENTIALS_DIRECTORY\fR/mysql\-password
+凭据文件的形式提供给被启动的服务\&.
+.PP
+利用单元文件的 drop\-in 逻辑，
+这可以用于安全地把密码凭据传给某个单元\&.
+下面这组类似的、更完整的命令，
+可把密码插入服务
+xyz\&.service：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# mkdir \-p /etc/systemd/system/xyz\&.service\&.d
+# systemd\-ask\-password \-n | ( echo "[Service]" && systemd\-creds encrypt \-\-name=mysql\-password \-p \- \- ) >/etc/systemd/system/xyz\&.service\&.d/50\-password\&.conf
+# systemctl daemon\-reload
+# systemctl restart xyz\&.service
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd.exec\fR(5), \fBsystemd-measure\fR(1)
+.SH "注意事项"
+.IP " 1." 4
+System and Service Credentials
+.RS 4
+.ad l
+\%https://systemd.io/CREDENTIALS
+.RE
