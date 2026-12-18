@@ -1,0 +1,217 @@
+.ll 140
+.TH "DBUS\-UPDATE\-ACTIVA" "9" "" "D\-Bus 1\&.16\&.2" "用户命令"
+.SH "名称"
+dbus\-update\-activation\-environment \- 更新 D\-Bus 会话服务所用的环境
+.SH "概述"
+.HP \w'\fBdbus\-update\-activation\-environment\fR\ 'u
+\fBdbus\-update\-activation\-environment\fR [\-\-systemd] [\-\-verbose] \-\-all | \fIVAR\fR... | \fIVAR\fR=\fIVAL\fR... 
+.SH "描述"
+.PP
+\fBdbus\-update\-activation\-environment\fR
+更新
+\fBdbus\-daemon \-\-session\fR
+在不借助
+\fBsystemd\fR
+的情况下激活会话服务时所使用的环境变量列表\&.
+.PP
+带上
+\fB\-\-systemd\fR
+选项时，
+若 D\-Bus 上有
+\fBsystemd \-\-user\fR
+实例可用，
+它还会更新
+\fBsystemd \-\-user\fR
+激活用户服务时所使用的环境变量列表，
+其中包括
+\fBdbus\-daemon\fR
+已被配置为把激活委派给
+\fBsystemd\fR
+的 D\-Bus 会话服务\&.
+这与
+\fBsystemctl\fR(1)
+提供的
+\fBimport\-environment\fR
+命令非常类似\&.
+.PP
+可以设置对
+\fBdbus\-daemon\fR
+或
+\fBsystemd\fR
+特殊的变量，
+但它们的值在服务启动时会被覆盖&.
+例如，
+把
+\fBDBUS_SESSION_BUS_ADDRESS\fR
+加到
+\fBdbus\-daemon\fR
+的激活环境中没有意义，
+不过把它加到
+\fBsystemd\fR
+的激活环境中可能仍有用处\&.
+.SH "选项"
+.PP
+\fB\-\-all\fR
+.RS 4
+设置
+\fBdbus\-update\-activation\-environment\fR
+所在环境中的全部环境变量\&.
+.RE
+.PP
+\fB\-\-systemd\fR
+.RS 4
+为 systemd 用户服务以及传统的 D\-Bus 会话服务设置环境变量\&.
+.RE
+.PP
+\fB\-\-verbose\fR
+.RS 4
+向标准错误输出消息，
+说明 dbus\-update\-activation\-environment 正在做什么\&.
+.RE
+.PP
+\fIVAR\fR
+.RS 4
+若
+\fIVAR\fR
+存在于
+\fBdbus\-update\-activation\-environment\fR
+的环境中，
+则把 D\-Bus 服务的该变量设为相同值\&.
+其值必须是 UTF\-8
+（若不是，则跳过并给出警告）\&.
+若
+\fIVAR\fR
+不存在于该环境中，
+则静默忽略此参数\&.
+.RE
+.PP
+\fIVAR\fR=\fIVAL\fR
+.RS 4
+把
+\fIVAR\fR
+设为
+\fIVAL\fR，
+后者必须是 UTF\-8\&.
+.RE
+.SH "示例"
+.PP
+\fBdbus\-update\-activation\-environment\fR
+主要设计为在 Linux 发行版的 X11 会话启动脚本中使用，
+配合 "user bus" 设计\&.
+.PP
+要把
+\fBDISPLAY\fR
+和
+\fBXAUTHORITY\fR
+传播给
+\fBdbus\-daemon\fR
+以及（若存在）
+\fBsystemd\fR，
+并把
+\fBDBUS_SESSION_BUS_ADDRESS\fR
+传播给
+\fBsystemd\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        dbus\-update\-activation\-environment \-\-systemd \e
+            DBUS_SESSION_BUS_ADDRESS DISPLAY XAUTHORITY
+      
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+要把除
+\fBXDG_SEAT\fR、
+\fBXDG_SESSION_ID\fR
+和
+\fBXDG_VTNR\fR
+之外的全部环境变量
+传播给
+\fBdbus\-daemon\fR
+（以及（若存在）
+\fBsystemd\fR），
+以兼容旧式的 X11 会话启动脚本：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+        # in a subshell so the variables remain set in the
+        # parent script
+        (
+          unset XDG_SEAT
+          unset XDG_SESSION_ID
+          unset XDG_VTNR
+
+          dbus\-update\-activation\-environment \-\-systemd \-\-all
+        )
+      
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "退出状态"
+.PP
+\fBdbus\-update\-activation\-environment\fR
+成功时以状态 0 退出；
+命令行选项无效时为 EX_USAGE (64)；
+无法连接到会话总线时为 EX_OSERR (71)；
+无法设置环境变量时为 EX_UNAVAILABLE (69)&.
+未来版本可能增加其它非零退出码\&.
+.SH "环境变量"
+.PP
+\fBDBUS_SESSION_BUS_ADDRESS\fR、
+\fBXDG_RUNTIME_DIR\fR
+和／或
+\fBDISPLAY\fR
+用于查找会话总线的地址\&.
+.SH "限制"
+.PP
+\fBdbus\-daemon\fR
+没有提供在环境变量设置之后取消设置的方法
+（尽管
+\fBsystemd\fR
+提供了），
+因此
+\fBdbus\-update\-activation\-environment\fR
+同样不提供此功能\&.
+.PP
+POSIX 没有规定非 ASCII 环境变量名或值的编码方式，
+允许它们包含任意非零字节，
+但
+\fBdbus\-daemon\fR
+和
+\fBsystemd\fR
+都不支持名称或值非 UTF\-8 的环境变量\&.
+因此，
+\fBdbus\-update\-activation\-environment\fR
+假定任何看起来是有效 UTF\-8 的名称或值都意在使用 UTF\-8，
+并忽略其它名称或值并给出警告\&.
+.SH "报告缺陷"
+.PP
+请把缺陷报告发送到 D\-Bus 缺陷跟踪器或邮件列表\&.
+参见
+\m[blue]\fBhttps://www\&.freedesktop\&.org/wiki/Software/dbus/\fR\m[]\&.
+.SH "作者"
+.PP
+参见
+\m[blue]\fBhttps://dbus\&.freedesktop\&.org/doc/AUTHORS\fR\m[]
+.SH "相关命令"
+.PP
+\fBdbus-daemon\fR(1),
+\fBsystemd\fR(1), the
+\fBimport\-environment\fR
+command of
+\fBsystemctl\fR(1)
+.SH "版权"
+.br
+Copyright \(co 2015 Collabora Ltd.
+.br
+.PP
+This man page is distributed under the same terms as dbus\-update\-activation\-environment (MIT/X11)\&. There is NO WARRANTY, to the extent permitted by law\&.
+.sp
