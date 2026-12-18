@@ -1,0 +1,80 @@
+'\" t
+.ll 140
+.TH "SYSTEMD\-RC\-LOCAL\-GENERATOR" "9" "" "systemd 259.9" "系统管理命令"
+
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+systemd-rc-local-generator, rc-local.service \- 用于在启动期间启动 /etc/rc\&.local 的兼容性生成器与服务
+.SH "概述"
+.PP
+/usr/lib/systemd/system\-generators/systemd\-rc\-local\-generator
+.PP
+rc\-local\&.service
+.SH "描述"
+.PP
+\fBsystemd\-rc\-local\-generator\fR
+是一个生成器，它检查
+/etc/rc\&.local
+是否存在且可执行；如果存在且可执行，就把
+rc\-local\&.service
+单元拉入启动过程\&。此单元负责在启动后期运行此脚本\&。该脚本在
+network\&.target
+之后运行，但与大多数其他常规系统服务并行运行\&。
+.PP
+注意
+rc\-local\&.service
+的运行语义与原来的 System V 版本略有不同，后者在启动过程中“最后”执行，而这一概念无法对应到 systemd\&。
+.PP
+另请注意，
+rc\-local\&.service
+排序在
+network\&.target
+之后，这并不意味着网络已可用，参见
+\fBsystemd.special\fR(7)\&。如果脚本需要已配置好的网络连接，可以通过一个 drop\-in 将其拉入并排序在
+network\-online\&.target
+之后：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# /etc/systemd/system/rc\-local\&.service\&.d/network\&.conf
+[Unit]
+Wants=network\-online\&.target
+After=network\-online\&.target
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+提供对
+/etc/rc\&.local
+的支持仅为了与特定的 System\ \&V 系统兼容\&。不过，强烈建议如今避免使用此脚本，而是在启动期间要运行任何脚本时，提供具有适当依赖关系的正规单元文件\&。注意脚本路径在编译时确定，不同发行版之间会有所不同\&。
+.PP
+systemd\-rc\-local\-generator
+实现了
+\fBsystemd.generator\fR(7)\&。
+.SH "注意"
+.PP
+在启用了 SELinux 的系统上，创建该文件时务必设置适当的上下文，例如使用“\fBsudo restorecon \-v /etc/rc\&.local\fR”\&。
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemctl\fR(1)
