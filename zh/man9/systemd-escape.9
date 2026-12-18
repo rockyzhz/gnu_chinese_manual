@@ -1,0 +1,214 @@
+'" t
+.ll 140
+.TH "SYSTEMD\-ESCAPE" "9" "" "systemd 259.9" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+systemd-escape \- 为在 systemd 单元名中使用而转义字符串
+.SH "概述"
+.HP \w'\fBsystemd\-escape\fR\ 'u
+\fBsystemd\-escape\fR [选项...] [字符串...]
+.SH "描述"
+.PP
+\fBsystemd\-escape\fR 可用于转义字符串，
+以便将其纳入 systemd 单元名\&.
+该命令既可用于转义字符串，
+也可用于还原转义\&.
+.PP
+该命令接受命令行上的任意数量字符串，
+并逐个处理它们\&.
+处理结果以空格分隔输出到标准输出\&.
+.PP
+默认情况下，该命令会转义传入的字符串；
+如果指定 \fB\-\-unescape\fR，
+则执行相反的操作\&.
+如果指定 \fB\-\-mangle\fR，
+则采用一种特殊的转义模式，
+它假定字符串已转义，
+但会转义所有明显尚未转义的内容\&.
+.PP
+转义与反转义算法的详情请参见
+\fBsystemd.unit\fR(5) 中的相关小节\&.
+.SH "选项"
+.PP
+可以理解以下选项：
+.PP
+\fB\-\-suffix=\fR
+.RS 4
+把指定的单元类型后缀附加到转义后的字符串上\&.
+可取 systemd 支持的单元类型之一，如“service”或“mount”\&.
+不能与 \fB\-\-template=\fR、\fB\-\-unescape\fR 或 \fB\-\-mangle\fR 同时使用\&.
+.sp
+在版本 216 中新增\&.
+.RE
+.PP
+\fB\-\-template=\fR
+.RS 4
+把转义后的字符串填入单元名模板\&.
+可取 foobar@\&.service 这样的单元名模板\&.
+配合 \fB\-\-unescape\fR 使用时，
+预期给出该模板的实例化单元名，
+并只提取和反转义其实例部分\&.
+不能与 \fB\-\-suffix=\fR、\fB\-\-instance\fR 或 \fB\-\-mangle\fR 同时使用\&.
+.sp
+在版本 216 中新增\&.
+.RE
+.PP
+\fB\-\-path\fR, \fB\-p\fR
+.RS 4
+转义或反转义字符串时，假定它指向文件系统路径\&.
+这会简化路径（去掉前导、尾随和重复的“/”字符，
+去除无操作的“\&.”组成部分，
+对于绝对路径还去除前导的“\&.\&.”组成部分）\&.
+简化后路径不得包含“\&.\&.”\&.
+.sp
+这对于生成适合用单元文件中的“%f”说明符
+反转义的字符串特别有用，
+请参见 \fBsystemd.unit\fR(5)\&.
+.sp
+在版本 216 中新增\&.
+.RE
+.PP
+\fB\-\-unescape\fR, \fB\-u\fR
+.RS 4
+不转义指定字符串，而是反转义，
+即执行相反的操作\&.
+不能与 \fB\-\-suffix=\fR 或 \fB\-\-mangle\fR 同时使用\&.
+.sp
+在版本 216 中新增\&.
+.RE
+.PP
+\fB\-\-mangle\fR, \fB\-m\fR
+.RS 4
+类似 \fB\-\-escape\fR，
+但只转义明显尚未转义的字符，
+并可能自动为字符串附加合适的单元类型后缀\&.
+不能与 \fB\-\-suffix=\fR、\fB\-\-template=\fR 或 \fB\-\-unescape\fR 同时使用\&.
+.sp
+在版本 216 中新增\&.
+.RE
+.PP
+\fB\-\-instance\fR
+.RS 4
+与 \fB\-\-unescape\fR 一起使用时，
+只反转义并打印实例化单元名模板的实例部分\&.
+对于未实例化的模板（如 ssh@\&.service）
+或非模板名（如 ssh\&.service），
+会报错\&.
+必须与 \fB\-\-unescape\fR 一起使用，
+不能与 \fB\-\-template\fR 同时使用\&.
+.sp
+在版本 240 中新增\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短的帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "示例"
+.PP
+转义单个字符串：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ systemd\-escape \*(AqHallöchen, Meister\*(Aq
+Hall\exc3\exb6chen\ex2c\ex20Meister
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+对单个字符串执行反转义：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ systemd\-escape \-u \*(AqHall\exc3\exb6chen\ex2c\ex20Meister\*(Aq
+Hallöchen, Meister
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+为路径生成挂载单元：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ systemd\-escape \-p \-\-suffix=mount "/tmp//waldi/foobar/"
+tmp\-waldi\-foobar\&.mount
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+为三个字符串生成实例名：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ systemd\-escape \-\-template=systemd\-nspawn@\&.service \*(AqMy Container 1\*(Aq \*(Aqcontainerb\*(Aq \*(Aqcontainer/III\*(Aq
+systemd\-nspawn@My\ex20Container\ex201\&.service systemd\-nspawn@containerb\&.service systemd\-nspawn@container\-III\&.service
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+提取实例化单元的实例部分：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ systemd\-escape \-u \-\-instance \*(Aqsystemd\-nspawn@My\ex20Container\ex201\&.service\*(Aq
+My Container 1
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+提取某个模板实例的实例部分：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ systemd\-escape \-u \-\-template=systemd\-nspawn@\&.service \*(Aqsystemd\-nspawn@My\ex20Container\ex201\&.service\*(Aq
+My Container 1
+.fi
+.if n \{\
+.RE
+.\}
+.SH "退出状态"
+.PP
+成功时返回 0，否则返回非零失败码\&.
+.SH "另见"
+.PP
+\fBsystemd\fR(1), \fBsystemd.unit\fR(5), \fBsystemctl\fR(1)
