@@ -1,0 +1,207 @@
+.ll 140
+.TH "SYSTEMD\-SOCKET\-ACTIVATE" "9" "" "systemd 259.9" "用户命令"
+.SH "名称"
+systemd\-socket\-activate \- 测试守护进程的套接字激活
+.SH "概述"
+.HP \w'\fBsystemd\-socket\-activate\fR\ 'u
+\fBsystemd\-socket\-activate\fR [OPTIONS...] \fICOMMAND\fR\ [ARGS...] 
+.SH "描述"
+.PP
+\fBsystemd\-socket\-activate\fR
+可用于出于测试目的，
+从命令行启动一个套接字激活的服务程序\&.
+它也可用于按连接启动该服务程序的各个实例\&.
+.PP
+要启动的守护进程及其选项
+应写在供
+\fBsystemd\-socket\-activate\fR
+自身使用的选项之后\&.
+.PP
+若给出
+\fB\-\-inetd\fR
+选项，
+则套接字文件描述符会被用作所启动进程的标准输入和标准输出\&.
+否则，
+标准输入和标准输出会被继承，
+套接字则通过 3 号及以上的文件描述符传递\&.
+通过
+\fI$LISTEN_FDS\fR
+传给
+\fBsystemd\-socket\-activate\fR
+的套接字，
+会按原有位置传递给守护进程\&.
+用
+\fB\-\-listen=\fR
+指定的其他套接字则使用连续的描述符\&.
+默认情况下，
+\fBsystemd\-socket\-activate\fR
+在流式套接字上监听，
+使用
+\fB\-\-datagram\fR
+和
+\fB\-\-seqpacket\fR
+可改为在数据报或顺序包套接字上监听（见下文）\&.
+.SH "选项"
+.PP
+\fB\-l \fR\fB\fIaddress\fR\fR, \fB\-\-listen=\fR\fB\fIaddress\fR\fR
+.RS 4
+在该
+\fIaddress\fR
+上监听\&.
+接受
+"2000"
+或
+"127\&.0\&.0\&.1:2001"
+之类的字符串\&.
+.sp
+Added in version 230\&.
+.RE
+.PP
+\fB\-a\fR, \fB\-\-accept\fR
+.RS 4
+为每个连接启动一份服务程序实例，
+并把该连接套接字传给它\&.
+不可与
+\fB\-\-now\fR
+组合使用\&.
+.sp
+Added in version 230\&.
+.RE
+.PP
+\fB\-d\fR, \fB\-\-datagram\fR
+.RS 4
+在数据报套接字
+（\fBSOCK_DGRAM\fR）上监听，
+而不是流式套接字
+（\fBSOCK_STREAM\fR）\&.
+不可与
+\fB\-\-seqpacket\fR
+组合使用\&.
+.sp
+Added in version 230\&.
+.RE
+.PP
+\fB\-\-seqpacket\fR
+.RS 4
+在顺序包套接字
+（\fBSOCK_SEQPACKET\fR）上监听，
+而不是流式套接字
+（\fBSOCK_STREAM\fR）\&.
+不可与
+\fB\-\-datagram\fR
+组合使用\&.
+.sp
+Added in version 230\&.
+.RE
+.PP
+\fB\-\-inetd\fR
+.RS 4
+使用 inetd 协议传递文件描述符，
+即作为标准输入和标准输出，
+而不是使用
+\fI$LISTEN_FDS\fR
+的新式文件描述符传递协议（见上文）\&.
+.sp
+Added in version 230\&.
+.RE
+.PP
+\fB\-E \fR\fB\fIVAR\fR\fR\fB[=\fIVALUE\fR]\fR, \fB\-\-setenv=\fR\fB\fIVAR\fR\fR\fB[=\fIVALUE\fR]\fR
+.RS 4
+把该变量加入所启动进程的环境中\&.
+若
+\fIVAR\fR
+后面跟着
+"="，
+则假定它是变量\-值对\&.
+否则，
+从
+\fBsystemd\-socket\-activate\fR
+自身的环境中获取其值\&.
+.sp
+Added in version 230\&.
+.RE
+.PP
+\fB\-\-fdname=\fR\fB\fINAME\fR\fR\fB[:\fINAME\fR\&...]
+.RS 4
+为传入的文件描述符指定名称\&.
+这等同于在套接字单元文件中设置
+\fIFileDescriptorName=\fR，
+并使
+\fBsd_listen_fds_with_names\fR(3)
+得以使用\&.
+可以用多个选项指定多项，
+也可以在一个选项中用冒号（":"）分隔多个名称\&.
+若给出的名称多于描述符数量，
+多余的名称将被忽略\&.
+若给出的名称少于描述符数量，
+其余文件描述符将没有名称\&.
+.sp
+Added in version 230\&.
+.RE
+.PP
+\fB\-\-now\fR
+.RS 4
+立即启动服务程序，
+而不是等待套接字上的连接\&.
+不可与
+\fB\-\-accept\fR
+组合使用\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "环境变量"
+.PP
+\fI$LISTEN_FDS\fR, \fI$LISTEN_PID\fR, \fI$LISTEN_PIDFDID\fR, \fI$LISTEN_FDNAMES\fR
+.RS 4
+参见
+\fBsd_listen_fds\fR(3)\&.
+.sp
+Added in version 230\&.
+.RE
+.PP
+\fI$SYSTEMD_LOG_TARGET\fR, \fI$SYSTEMD_LOG_LEVEL\fR, \fI$SYSTEMD_LOG_TIME\fR, \fI$SYSTEMD_LOG_COLOR\fR, \fI$SYSTEMD_LOG_LOCATION\fR
+.RS 4
+与
+\fBsystemd\fR(1)
+中的相同\&.
+.sp
+Added in version 230\&.
+.RE
+.SH "示例"
+.PP
+\fB示例\ \&1.\ \&在 2000 端口上运行 echo 服务器\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ systemd\-socket\-activate \-l 2000 \-\-inetd \-a cat
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例\ \&2.\ \&运行一份套接字激活的 systemd-journal-gatewayd(8) 实例\fR
+.sp
+.if n \{\{
+.RS 4
+.\}
+.nf
+$ systemd\-socket\-activate \-l 19531 /usr/lib/systemd/systemd\-journal\-gatewayd
+.fi
+.if n \{\{
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd.socket\fR(5), \fBsystemd.service\fR(5), \fBsystemd-run\fR(1), \fBsd_listen_fds\fR(3), \fBsd_listen_fds_with_names\fR(3), \fBcat\fR(1)
