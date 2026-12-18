@@ -1,0 +1,110 @@
+.ll 140
+.TH "SYSTEMD-PSTORE" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-pstore&.service, systemd-pstore - 用于归档 pstore 内容的服务
+.SH "概述"
+.PP
+/usr/lib/systemd/systemd-pstore
+.PP
+systemd-pstore&.service
+.SH "描述"
+.PP
+systemd-pstore&.service
+是一个系统服务，
+把 Linux 持久存储文件系统 pstore 的内容归档到其它存储位置，
+从而保留 pstore 中已有的信息，
+并清空 pstore 存储以供将来的错误事件使用\&.
+.PP
+Linux 提供了持久存储文件系统 pstore，
+可在内核死亡（或重启、关机）时存储错误记录\&.
+这些记录可用于调试内核问题
+（目前内核把内核日志的尾部存入 pstore，
+其中也包含栈回溯）\&.
+.PP
+pstore 文件系统支持多种映射到持久存储的后端，
+例如 ACPI ERST 和 UEFI 变量\&.
+pstore 后端通常只提供相对少量的持久存储，
+例如 64KiB，
+它很快就可能被填满，
+从而使后续的内核崩溃无法记录错误\&.
+因此需要监控并提取 pstore 的内容，
+以便今后的内核问题也能在 pstore 中记录信息\&.
+.PP
+pstore 服务与 kdump 服务相互独立\&.
+特别是在云环境中，
+宿主和客户机的文件系统位于远程文件系统上
+（例如 iSCSI 或 NFS），
+因此 kdump 依赖（隐式和／或显式地）
+网络软件 *和* 硬件 *和* 基础设施的正常工作\&.
+这样一来，
+可能无法把内核 core dump 捕获到文件，
+因为通过网络写入可能并不可行\&.
+.PP
+另一方面，
+pstore 后端完全是本地的，
+提供了一条存储错误记录的途径，
+这些记录能在重启后存活，
+并有助于事后调试\&.
+.PP
+\fBsystemd\-pstore\fR
+可执行文件执行实际工作\&.
+启动时会读取
+pstore\&.conf
+文件，
+并按其中的选项处理
+/sys/fs/pstore/
+目录的内容\&.
+Pstore 文件会被写入 journal，
+并可选地保存到
+/var/lib/systemd/pstore/\&.
+.SH "配置"
+.PP
+\fBsystemd\-pstore\fR
+的行为通过配置文件
+/etc/systemd/pstore\&.conf
+及相应的片段
+/etc/systemd/pstore\&.conf\&.d/*\&.conf
+配置，
+参见
+\fBpstore.conf\fR(5)\&.
+.SS "禁用 pstore 处理"
+.PP
+要禁用
+\fBsystemd\-pstore\fR
+的 pstore 处理，
+请在
+\fBpstore.conf\fR(5)
+中设置
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Storage=none
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SS "内核参数"
+.PP
+内核有两个参数
+/sys/module/kernel/parameters/crash_kexec_post_notifiers
+和
+/sys/module/printk/parameters/always_kmsg_dump，
+它们控制对 pstore 的写入\&.
+前者启用在内核 panic 或崩溃时把内核日志（含栈跟踪）存入 pstore，
+后者启用在正常关机时（关机、重启、halt）存入内核日志\&.
+这些参数可通过
+\fBtmpfiles.d\fR(5)
+机制管理，
+具体来说是文件
+/usr/lib/tmpfiles/systemd\-pstore\&.conf\&.
+.SH "用法"
+.PP
+存入 journal 的数据照常可用
+\fBjournalctl\fR(1)
+查看\&.
+.SH "相关命令"
+.PP
+\fBpstore.conf\fR(5)
