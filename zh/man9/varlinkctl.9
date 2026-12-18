@@ -1,0 +1,492 @@
+'" t
+.ll 140
+.TH "VARLINKCTL" "9" "" "systemd 259.9" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+varlinkctl \- 内省并调用 Varlink 服务
+.SH "概述"
+.HP \w'\fBvarlinkctl\fR\ 'u
+\fBvarlinkctl\fR [选项...] info \fI地址\fR
+.HP \w'\fBvarlinkctl\fR\ 'u
+\fBvarlinkctl\fR [选项...] list\-interfaces \fI地址\fR
+.HP \w'\fBvarlinkctl\fR\ 'u
+\fBvarlinkctl\fR [选项...] list\-methods \fI地址\fR [\fI接口\fR...]
+.HP \w'\fBvarlinkctl\fR\ 'u
+\fBvarlinkctl\fR [选项...] introspect \fI地址\fR [\fI接口\fR...]
+.HP \w'\fBvarlinkctl\fR\ 'u
+\fBvarlinkctl\fR [选项...] call \fI地址\fR \fI方法\fR [\fI参数\fR]
+.HP \w'\fBvarlinkctl\fR\ 'u
+\fBvarlinkctl\fR [选项...] \-\-exec call \fI地址\fR \fI方法\fR \fI参数\fR \-\- \fI命令行\fR
+.HP \w'\fBvarlinkctl\fR\ 'u
+\fBvarlinkctl\fR [选项...] validate\-idl [\fI文件\fR]
+.SH "描述"
+.PP
+\fBvarlinkctl\fR 可用于内省并调用
+\m[blue]\fBVarlink\fR\m[]\&\s-2\u[1]\d\s+2 服务\&.
+.PP
+服务通过以下形式之一引用：
+.sp
+.RS 4
+.IP "\[bu]" 4
+以字符串“unix:”开头的 Varlink 服务引用\&.
+.br
+它后跟绝对 \fBAF_UNIX\fR 套接字路径，
+.br
+或者后跟“@”和任意字符串
+.br
+（用于引用抽象命名空间中的套接字）\&.
+.br
+此时会与指定的套接字建立流式套接字连接\&.
+.RE
+.sp
+.RS 4
+.IP "\[bu]" 4
+以字符串“exec:”开头的 Varlink 服务引用\&.
+.br
+它后跟要执行的二进制程序的绝对路径\&.
+.br
+此时会在本地分叉出指定的进程，
+.br
+并把一个已连接的流式套接字传给它\&.
+.RE
+.sp
+.RS 4
+.IP "\[bu]" 4
+以字符串“ssh\-unix:”开头的 Varlink 服务引用\&.
+.br
+它后跟 SSH 主机规格，再后跟“:”，
+.br
+再后跟绝对 \fBAF_UNIX\fR 套接字路径\&.
+.br
+（这要求服务器端使用 OpenSSH 9\&.4 或更新版本，
+.br
+并且不支持抽象命名空间套接字\&.）
+.RE
+.sp
+.RS 4
+.IP "\[bu]" 4
+以字符串“ssh\-exec:”开头的 Varlink 服务引用\&.
+.br
+它后跟 SSH 主机规格，再后跟“:”，再后跟命令行\&.
+.br
+此时会调用该命令，
+.br
+并在被调用命令的标准输入与标准输出上使用 Varlink 协议\&.
+.RE
+.PP
+为方便起见，还支持以下两种更简单的（冗余的）服务地址语法：
+.sp
+.RS 4
+.IP "\[bu]" 4
+指向 \fBAF_UNIX\fR 套接字的文件系统路径，
+既可以是绝对路径（即以“/”开头），
+也可以是相对路径
+（此时必须以“\&./”开头）\&.
+.RE
+.sp
+.RS 4
+.IP "\[bu]" 4
+指向可执行文件的文件系统路径，
+既可绝对也可相对
+（与上面一样，必须分别以“/”或“\&./”开头）\&.
+.RE
+.SH "命令"
+.PP
+可以理解以下命令：
+.PP
+\fBinfo\fR \fI地址\fR
+.RS 4
+显示指定服务的简要信息，
+包括厂商名称和已实现的接口列表\&.
+需要一个上面所述格式之一的地址\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fBlist\-interfaces\fR \fI地址\fR
+.RS 4
+显示指定服务已实现的接口列表\&.
+需要一个上面所述格式之一的地址\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fBlist\-methods\fR \fI地址\fR [\fI接口\&...\fR]
+.RS 4
+显示指定服务已实现的方法列表\&.
+需要一个上面所述格式之一的地址，
+以及一个或多个接口名\&.
+如果未指定接口名，
+则列出该服务实现的所有接口的全部方法；
+否则只列出指定接口中的方法\&.
+.sp
+在版本 257 中新增\&.
+.RE
+.PP
+\fBintrospect\fR \fI地址\fR [\fI接口\&...\fR]
+.RS 4
+显示指定服务所提供接口的接口定义\&.
+需要一个上面所述格式之一的地址，
+以及可选的若干个 Varlink 接口名\&.
+如果未指定接口名，
+则显示该服务提供的所有接口\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fBcall\fR \fI地址\fR \fI方法\fR [\fI参数\fR]
+.RS 4
+调用指定服务的指定方法\&.
+需要一个上面所述格式的地址、
+一个完全限定的 Varlink 方法名
+和一个 JSON 参数对象\&.
+如果未指定参数对象，
+则从标准输入（STDIN）读取\&.
+要传递空参数列表，请指定空对象“{}”\&.
+.sp
+回复参数以 JSON 对象形式写到标准输出（STDOUT）\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fBvalidate\-idl\fR [\fI文件\fR]
+.RS 4
+读取一个 Varlink 接口定义文件，
+解析并校验它，然后带语法高亮输出\&.
+这会检查接口的语法和内部一致性\&.
+需要一个用于读取接口定义的文件名\&.
+如果省略，则从标准输入（STDIN）读取接口定义\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fBhelp\fR
+.RS 4
+显示命令语法帮助\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.SH "选项"
+.PP
+可以理解以下选项：
+.PP
+\fB\-\-more\fR
+.RS 4
+与 \fBcall\fR 一起使用时：预期会有多个方法回复\&.
+如果设置了此标志，
+则发送方法调用时会带上 \fBmore\fR 标志，
+这会告诉服务在需要时生成多个回复\&.
+该命令会保持运行，
+直到服务发来一条表明
+它是系列中最后一条的回复消息
+（或者直到达到所设置的超时，
+见下文）\&.
+此标志只应为
+支持该机制的方法调用设置\&.
+.sp
+如果启用了此模式，
+输出会自动切换到 JSON\-SEQ 模式，
+从而可以轻松区分各个回复对象\&.
+.sp
+此开关不影响默认应用的方法调用超时\&.
+无论是否指定 \fB\-\-more\fR，
+默认超时均为 45 秒\&.
+可使用 \fB\-\-timeout=\fR（见下文）更改或禁用超时\&.
+当调用一个持续返回更新的方法时，
+通常宜用 \fB\-\-timeout=infinity\fR 禁用超时\&.
+另一方面，如果是以枚举对象为目的调用 \fB\-\-more\fR 方法
+（这通常会很快完成），
+出于健壮性考虑，通常宜保留超时逻辑\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fB\-E\fR
+.RS 4
+\fB\-\-more \-\-timeout=infinity\fR 的简写\&.
+此开关适用于订阅持续更新流的方法调用\&.
+.sp
+在版本 257 中新增\&.
+.RE
+.PP
+\fB\-\-collect\fR
+.RS 4
+与 \fB\-\-more\fR 类似，
+但会把所有响应收集到一个 JSON 数组中打印，
+而不是采用 JSON\-SEQ 模式\&.
+.sp
+在版本 256 中新增\&.
+.RE
+.PP
+\fB\-\-oneway\fR
+.RS 4
+与 \fBcall\fR 一起使用时：不预期有方法回复\&.
+如果设置了此标志，
+则发送方法调用时会带上 \fBoneway\fR 标志
+（命令会立即退出），
+这会告诉服务不要生成回复\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+选择 JSON 输出格式：
+“pretty”用于美观缩进并着色的输出；
+“short”用于空白最少、不带换行的紧凑输出\&.
+默认为“short”\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fB\-j\fR
+.RS 4
+在终端上交互式调用时，等价于 \fB\-\-json=pretty\fR\&.
+否则等价于 \fB\-\-json=short\fR，
+尤其是在输出通过管道传给其他程序时\&.
+.sp
+在版本 255 中新增\&.
+.RE
+.PP
+\fB\-\-quiet\fR, \fB\-q\fR
+.RS 4
+抑制方法调用回复的输出\&.
+.sp
+在版本 257 中新增\&.
+.RE
+.PP
+\fB\-\-graceful=\fR
+.RS 4
+接受一个限定的 Varlink 错误名，
+即接口名后跟一个错误名，两者用点号分隔，
+例如
+“org\&.varlink\&.service\&.InvalidParameter”\&.
+确保方法调用因所指定的错误
+而失败时，
+将其视为成功，
+即让 \fBvarlinkctl\fR 调用以零退出状态退出\&.
+此选项可以多次使用，
+以便把多种不同的错误视为成功\&.
+.sp
+在版本 257 中新增\&.
+.RE
+.PP
+\fB\-\-timeout=\fR
+.RS 4
+需要一个以秒为单位的超时作为参数\&.
+默认强制执行 45 秒超时\&.
+要关闭超时，请指定“infinity”或空字符串\&.
+.sp
+在版本 257 中新增\&.
+.RE
+.PP
+\fB\-\-exec\fR
+.RS 4
+一旦通过 \fBcall\fR 发出的方法调用成功完成，
+便链式加载指定的命令行，
+并把方法调用的输出参数序列化为 JSON 传入其标准输入
+（标准输出和标准错误则继承自调用进程）\&.
+此外，在底层通信套接字上
+回传的任何文件描述符，
+都会通过通常的 \fI$LISTEN_FDS\fR
+协议传给被调用的进程\&.
+此功能可用于
+以合理的方式消费
+带有相关文件描述符的回复\&.
+.sp
+注意，如果指定了 \fB\-\-exec\fR，
+则 \fBcall\fR 的第三个参数（即方法调用参数）不再是可选的\&.
+.sp
+在版本 258 中新增\&.
+.RE
+.PP
+\fB\-\-push\-fd=\fR
+.RS 4
+需要一个数字形式的文件描述符编号作为参数\&.
+如果底层传输支持，
+可用于随方法调用一起传递文件描述符\&.
+可以多次使用
+以传递多个文件描述符，
+并保留它们被指定的顺序\&.
+所指定的文件描述符必须传给 \fBvarlinkctl\fR 调用\&.
+可选地，可以用绝对或相对文件系统路径
+（后者必须以“\&./”为前缀）
+代替数字形式的文件描述符编号，
+该路径会以只读方式打开\&.
+.sp
+在版本 258 中新增\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不要把输出通过管道送入分页器\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短版本字符串并退出\&.
+.RE
+.SH "示例"
+.PP
+\fB示例 1：调查一个服务\fR
+.PP
+以下三条命令检查 \fBsystemd-resolved.service\fR(8)
+实现的“io\&.systemd\&.Resolve”服务，
+列出常规服务信息和已实现的接口，
+然后显示其主要接口的接口定义：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ varlinkctl info /run/systemd/resolve/io\&.systemd\&.Resolve
+    Vendor: The systemd Project
+   Product: systemd (systemd\-resolved)
+   Version: 254 (254\-1522\-g4790521^)
+       URL: https://systemd\&.io/
+Interfaces: io\&.systemd
+            io\&.systemd\&.Resolve
+            org\&.varlink\&.service
+$ varlinkctl list\-interfaces /run/systemd/resolve/io\&.systemd\&.Resolve
+io\&.systemd
+io\&.systemd\&.Resolve
+org\&.varlink\&.service
+$ varlinkctl introspect /run/systemd/resolve/io\&.systemd\&.Resolve io\&.systemd\&.Resolve
+interface io\&.systemd\&.Resolve
+type ResolvedAddress(
+        ifindex: ?int,
+        \&...
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+（为简明起见，上面的示例中接口定义已被截断\&.）
+.PP
+\fB示例 2：调用一个方法\fR
+.PP
+以下命令通过 \fBsystemd-resolved.service\fR(8) 的
+\fBResolveHostname\fR 方法调用解析一个主机名\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ varlinkctl call /run/systemd/resolve/io\&.systemd\&.Resolve io\&.systemd\&.Resolve\&.ResolveHostname \*(Aq{"name":"systemd\&.io","family":2}\*(Aq \-j
+{
+        "addresses" : [
+                {
+                        "ifindex" : 2,
+                        "family" : 2,
+                        "address" : [
+                                185,
+                                199,
+                                111,
+                                153
+                        ]
+                }
+        ],
+        "name" : "systemd\&.io",
+        "flags" : 1048577
+}
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例 3：调查一个服务的可执行文件\fR
+.PP
+以下命令检查
+/usr/lib/systemd/systemd\-pcrextend
+可执行文件及其提供的 IPC API\&.
+然后在其上调用一个方法：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# varlinkctl info /usr/lib/systemd/systemd\-pcrextend
+    Vendor: The systemd Project
+   Product: systemd (systemd\-pcrextend)
+   Version: 254 (254\-1536\-g97734fb)
+       URL: https://systemd\&.io/
+Interfaces: io\&.systemd
+            io\&.systemd\&.PCRExtend
+            org\&.varlink\&.service
+# varlinkctl introspect /usr/lib/systemd/systemd\-pcrextend io\&.systemd\&.PCRExtend
+interface io\&.systemd\&.PCRExtend
+
+method Extend(
+        pcr: int,
+        text: ?string,
+        data: ?string
+) \-> ()
+# varlinkctl call /usr/lib/systemd/systemd\-pcrextend io\&.systemd\&.PCRExtend\&.Extend \*(Aq{"pcr":15,"text":"foobar"}\*(Aq
+{}
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例 4：通过 SSH 远程调用方法\fR
+.PP
+以下命令通过 SSH 连接到服务监听的 \fBAF_UNIX\fR 套接字，
+从 \fBsystemd-hostnamed.service\fR(8) 获取
+远程主机“somehost”的身份报告：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# varlinkctl call ssh\-unix:somehost:/run/systemd/io\&.systemd\&.Hostname io\&.systemd\&.Hostname\&.Describe \*(Aq{}\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+若要直接在远程主机上调用 Varlink 服务二进制程序，
+而不是通过 \fBAF_UNIX\fR 与服务通信，
+可以像这样操作：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# varlinkctl call ssh\-exec:somehost:systemd\-creds org\&.varlink\&.service\&.GetInfo \*(Aq{}\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.SH "另见"
+.PP
+\fBbusctl\fR(1), \m[blue]\fBVarlink\fR\m[]\&\s-2\u[1]\d\s+2
+.SH "备注"
+.IP " 1." 4
+Varlink
+.RS 4
+.ad l
+\&\%https://varlink.org/
+.RE
