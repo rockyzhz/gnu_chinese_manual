@@ -1,0 +1,162 @@
+.ll 140
+.TH "SYSTEMD\-FSCK" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd\-fsck@\&.service, systemd\-fsck\-root\&.service, systemd\-fsck\-usr\&.service, systemd\-fsck \- 文件系统检查逻辑
+.SH "概述"
+.PP
+.RS 4
+systemd\-fsck@\&.service
+.RE
+.RS 4
+systemd\-fsck\-root\&.service
+.RE
+.RS 4
+systemd\-fsck\-usr\&.service
+.RE
+.RS 4
+/usr/lib/systemd/systemd\-fsck
+.RE
+.SH "描述"
+.PP
+systemd\-fsck@\&.service、
+systemd\-fsck\-root\&.service
+和
+systemd\-fsck\-usr\&.service
+是负责文件系统检查的服务\&.
+它们会为每个配置了文件系统检查的设备各实例化一份\&.
+systemd\-fsck\-root\&.service
+和
+systemd\-fsck\-usr\&.service
+分别负责根文件系统和 /usr 文件系统的检查，
+但仅限于根文件系统未在 initrd 中被检查过的情形\&.
+systemd\-fsck@\&.service
+用于所有其它文件系统，
+以及 initrd 中的根文件系统\&.
+.PP
+若
+/etc/fstab
+中该文件系统的
+\fBpassno\fR
+被设为大于零的值，
+这些服务会在启动时启动，
+但前提是它也被配置为在启动时挂载
+（即没有
+"noauto"
+选项）\&.
+根文件系统的检查在其它文件系统之前进行\&.
+其它文件系统可以并行检查，
+除非它们位于同一块旋转磁盘上\&.
+.PP
+systemd\-fsck
+不了解任何具体文件系统的细节，
+只是执行各文件系统类型专用的文件系统检查器
+（fsck\&.\fItype\fR）\&.
+这些检查器会基于距上次检查的时间、挂载次数、
+未正常卸载等因素，
+自行决定该文件系统是否真的需要检查\&.
+.PP
+若
+\fBfsck\fR(8)
+返回"System should reboot"状态，
+systemd\-fsck\-root\&.service
+和
+systemd\-fsck\-usr\&.service
+将激活
+reboot\&.target；
+若
+\fBfsck\fR
+返回"Filesystem errors left uncorrected"状态，
+则激活
+emergency\&.target\&.
+.PP
+若
+\fBfsck\fR(8)
+返回"System should reboot"或
+"Filesystem errors left uncorrected"状态，
+systemd\-fsck@\&.service
+将失败\&.
+对于
+/etc/fstab
+中既没有
+"nofail"
+也没有
+"noauto"
+选项的文件系统，
+local\-fs\&.target
+随后会激活
+emergency\&.target\&.
+.SH "内核命令行"
+.PP
+\fBsystemd\-fsck\fR
+理解下列内核命令行参数：
+.PP
+\fIfsck\&.mode=\fR
+.RS 4
+取值为
+"auto"、
+"force"、
+"skip"
+之一\&.
+控制操作模式\&.
+默认为
+"auto"，
+确保在文件系统检查器认为必要时进行文件系统检查\&.
+"force"
+无条件执行完整的文件系统检查\&.
+"skip"
+跳过任何文件系统检查\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fIfsck\&.repair=\fR
+.RS 4
+取值为
+"preen"、
+"yes"、
+"no"
+之一\&.
+控制操作模式\&.
+默认为
+"preen"，
+会自动修复那些可以安全修复的问题\&.
+"yes"
+对 fsck 的所有提问一律回答是，
+"no"
+则一律回答否\&.
+.sp
+Added in version 213\&.
+.RE
+.SH "凭据"
+.PP
+\fBsystemd\-fsck\fR
+支持由
+\fIImportCredential=\fR/\fILoadCredential=\fR/\fISetCredential=\fR
+实现的服务凭据逻辑
+（细节参见
+\fBsystemd.exec\fR(5)）\&.
+传入下列凭据时会使用它们：
+.PP
+\fIfsck\&.mode\fR, \fIfsck\&.repair\fR
+.RS 4
+凭据的内容按同名内核命令行选项相同的规则解析\&.
+更多细节参见上文\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+请注意，
+默认情况下
+systemd\-fsck@\&.service、
+systemd\-fsck\-root\&.service
+和
+systemd\-fsck\-usr\&.service
+单元文件被设置为
+从服务管理器继承
+\fIfsck\&.mode\fR
+和
+\fIfsck\&.repair\fR
+两项凭据\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBfsck\fR(8), \fBsystemd-quotacheck@\&.service\fR(8), \fBfsck.btrfs\fR(8), \fBfsck.cramfs\fR(8), \fBfsck.ext4\fR(8), \fBfsck.fat\fR(8), \fBfsck.hfsplus\fR(8), \fBfsck.minix\fR(8), \fBfsck.ntfs\fR(8), \fBfsck.xfs\fR(8)
