@@ -1,0 +1,128 @@
+.ll 140
+.TH "SYSTEMD-STORAGETM" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-storagetm\&.service, systemd-storagetm \- 将所有本地块设备暴露为 NVMe\-TCP 大容量存储设备
+.SH "概述"
+.PP
+systemd\-storagetm\&.service
+.HP \w'\fB/usr/lib/systemd/systemd\-storagetm\fR\ 'u
+\fB/usr/lib/systemd/systemd\-storagetm\fR [OPTIONS...] [\fIDEVICE\fR]
+.SH "描述"
+.PP
+systemd\-storagetm\&.service
+是一个服务，
+把所有本地块设备暴露为 NVMe\-TCP 大容量存储设备\&.
+它的主要用例是由
+storage\-target\-mode\&.target
+单元调用，
+该单元可以被引导进入\&.
+.ie n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB警告\fR
+.ps -1
+.br
+.PP
+目前这些 NVMe 磁盘在读写模式下暴露，且没有认证或加密\&.
+这意味着网络对端可以在没有任何限制的情况下读写该设备\&.
+因此该功能只应在本地环境中使用\&.
+.sp .5v
+.RE
+.PP
+请注意，
+要正常工作还必须配置好网络\&.
+推荐的引导进入存储目标模式的机制是在内核命令行上添加
+"rd\&.systemd\&.unit=storage\-target\-mode\&.target ip=link\-local"\&.
+请注意
+"ip=link\-local"
+只配置链路本地 IP，
+即 IPv4LL 和 IPv6LL，
+这意味着不可路由的地址\&.
+这样做是出于安全原因，
+以便只有本地链路上的系统才能访问这些设备\&.
+使用
+"ip=dhcp"
+可以另外分配可路由地址\&.
+更多细节参见
+\fBsystemd-network-generator.service\fR(8)\&.
+.PP
+除非使用
+\fB\-\-all\fR
+开关，
+否则需要指定一个或多个块设备或普通文件作为参数，
+以通过 NVMe\-TCP 暴露\&.
+.SH "选项"
+.PP
+可识别下列选项：
+.PP
+\fB\-\-nqn=\fR
+.RS 4
+接受一个字符串\&.
+若指定，
+则为所暴露的 NVMe\-TCP 大容量存储设备配置要使用的 NVMe 限定名称\&.
+NQN 应遵循
+\m[blue]\fBNVM Express Base Specification 2\&.0c\fR\m[]\&\s-2\u[1]\d\s+2
+中 4\&.5 节 "NVMe Qualified Names" 所述的语法\&.
+请注意，
+此处指定的 NQN 在暴露到 NVMe 目标之前会被加上一个点和块设备名作为后缀\&.
+若未指定，
+默认为
+"nqn\&.2023\-10\&.io\&.systemd:storagetm\.\fIID\fR"，
+其中 ID 替换为派生自
+\fBmachine-id\fR(5)
+的 128 位 ID\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-all\fR, \fB\-a\fR
+.RS 4
+若指定，
+则通过 NVMe\-TCP 暴露所有本地块设备，
+包括当前的和将来的
+（即它监视块设备的出现与消失，
+并按需更新 NVMe\-TCP 列表）\&.
+请注意，
+默认情况下，
+任何源自与当前根文件系统所在块设备相同块设备的块设备都会被排除\&.
+若该开关被指定两次，
+则禁用这一安全机制\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-list\-devices\fR
+.RS 4
+显示该命令可能操作的候选块设备列表\&.
+具体而言，
+它会枚举当前存在的块设备，
+并显示它们的设备节点路径及其任何符号链接\&.
+.sp
+Added in version 257\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd.special\fR(7)
+.SH "注意事项"
+.IP " 1." 4
+NVM Express Base Specification 2.0c
+.RS 4
+.ad l
+\%https://nvmexpress.org/wp-content/uploads/NVM-Express-Base-Specification-2.0c-2022.10.04-Ratified.pdf
+.RE
