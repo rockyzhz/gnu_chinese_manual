@@ -1,0 +1,588 @@
+.ll 140
+.TH "SYSTEMD\-MOUNT" "9" "" "systemd 259.9" "用户命令"
+.SH "名称"
+systemd-mount, systemd-umount \- 建立和销毁临时挂载点或自动挂载点
+.SH "概述"
+.HP \w'\fBsystemd\-mount\fR\ 'u
+\fBsystemd\-mount\fR [\fIOPTIONS\fR...] \fIWHAT\fR [\fIWHERE\fR]
+.HP \w'\fBsystemd\-mount\fR\ 'u
+\fBsystemd\-mount\fR [\fIOPTIONS\fR...] \fB\-\-tmpfs\fR [\fINAME\fR] \fIWHERE\fR
+.HP \w'\fBsystemd\-mount\fR\ 'u
+\fBsystemd\-mount\fR [\fIOPTIONS\fR...] \fB\-\-list\fR
+.HP \w'\fBsystemd\-mount\fR\ 'u
+\fBsystemd\-mount\fR [\fIOPTIONS\fR...] \fB\-\-umount\fR \fIWHAT|WHERE\fR...
+.SH "描述"
+.PP
+\fBsystemd\-mount\fR
+可用于在挂载点
+\fIWHERE\fR
+上创建并启动文件系统
+\fIWHAT\fR
+的临时
+\&.mount
+或
+\&.automount
+单元\&.
+.PP
+在许多方面，
+\fBsystemd\-mount\fR
+与较低层的
+\fBmount\fR(8)
+命令相似，
+但它不是直接并立即执行挂载操作，
+而是把该操作通过服务管理器的作业队列调度，
+以便它能拉入进一步的依赖
+（例如父挂载，或事先要执行的文件系统检查器），
+并可以利用自动挂载逻辑\&.
+.PP
+该命令接受一个或两个参数\&.
+若只指定一个参数，
+它应当指向一个含文件系统的块设备或普通文件
+（例如
+"/dev/sdb1"
+或
+"/path/to/disk\&.img"）\&.
+随后会探测该块设备或映像文件的文件系统标签及其它元数据，
+并把它挂载到
+/run/media/system/
+下某个以文件系统标签生成的名称的目录\&.
+在这种模式下，
+块设备或映像文件必须在调用该命令时已经存在，
+以便对它进行探测\&.
+若发现该设备是可移除块设备
+（例如 U 盘），
+则创建自动挂载点而不是普通挂载点
+（即隐含了
+\fB\-\-automount=\fR
+选项，见下文）\&.
+若指定了
+\fB\-\-tmpfs\fR
+选项，
+则该参数被解释为新临时文件系统的挂载路径\&.
+.PP
+若指定两个参数，
+第一个表示挂载源（\fIWHAT\fR），
+第二个表示要挂载到的路径（\fIWHERE\fR）\&.
+在这种模式下不尝试对源进行探测，
+后备设备节点也不必存在\&.
+不过，
+若该模式与
+\fB\-\-discover\fR
+结合使用，
+则启用对设备节点的探测以获取额外元数据，
+而且 \(em
+与上文讨论的单参数情形很类似 \(em
+所指定的设备必须在调用该命令时已经存在\&.
+.PP
+用
+\fB\-\-list\fR
+命令可显示一张简表，
+列出所有可用本命令挂载的、
+带有文件系统的本地已知块设备\&.
+.PP
+\fBsystemd\-umount\fR
+可用于卸载挂载点或自动挂载点\&.
+它等同于
+\fBsystemd\-mount\fR
+\fB\-\-umount\fR\&.
+.SH "选项"
+.PP
+可识别下列选项：
+.PP
+\fB\-\-no\-block\fR
+.RS 4
+不同步等待所请求的操作完成\&.
+若未指定该选项，
+作业将被校验、入队，
+并且
+\fBsystemd\-mount\fR
+会一直等待，
+直到挂载或自动挂载单元的启动完成\&.
+传入该参数时，
+则只做校验和入队\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-l\fR, \fB\-\-full\fR
+.RS 4
+指定
+\fB\-\-list\fR
+时不省略输出中的内容\&.
+.sp
+Added in version 245\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出送入分页器\&.
+.RE
+.PP
+\fB\-\-no\-legend\fR
+.RS 4
+不打印图例，
+即列标题和带提示的页脚\&.
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+不向用户查询特权操作的认证凭据\&.
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出\&.
+接受下列之一：
+"short"
+（尽可能短的输出，
+不含任何多余空白或换行）、
+"pretty"
+（同一内容的美化版本，
+带缩进和换行）或
+"off"
+（关闭 JSON 输出，默认值）\&.
+.RE
+.PP
+\fB\-\-quiet\fR, \fB\-q\fR
+.RS 4
+抑制运行期间的额外信息输出\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-discover\fR
+.RS 4
+启用对挂载源的探测\&.
+若在命令行上只指定一个参数，
+则隐含该开关\&.
+若传入该开关，
+则从设备读取额外元数据以完善要创建的单元\&.
+例如，
+会从文件系统标签和设备型号为临时单元生成一段描述性字符串\&.
+此外，
+若检测到可移除块设备
+（例如 U 盘），
+则创建自动挂载单元而非普通挂载单元，
+并带一个较短的空闲超时，
+以确保每次访问后文件系统很快回到干净状态\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-type=\fR, \fB\-t\fR
+.RS 4
+指定要挂载的文件系统类型
+（例如
+"vfat"
+或
+"ext4"）\&.
+若省略或设为
+"auto"，
+则自动确定文件系统类型\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-options=\fR, \fB\-o\fR
+.RS 4
+挂载点的额外挂载选项\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-owner=\fR\fB\fIUSER\fR\fR
+.RS 4
+让指定用户
+\fIUSER\fR
+拥有已挂载的文件系统\&.
+做法是把
+\fBuid=\fR
+和
+\fBgid=\fR
+选项追加到挂载选项列表\&.
+只有某些文件系统支持该选项\&.
+.sp
+Added in version 237\&.
+.RE
+.PP
+\fB\-\-fsck=\fR
+.RS 4
+接受一个布尔参数，默认开启\&.
+控制是否在挂载操作之前立即运行文件系统检查\&.
+在自动挂载的情形（见下文
+\fB\-\-automount=\fR）
+检查会在首次访问该设备时运行，
+这可能会略微延迟访问\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-description=\fR
+.RS 4
+为挂载或自动挂载单元提供一段描述\&.
+参见
+\fBsystemd.unit\fR(5)
+中的
+\fIDescription=\fR\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-property=\fR, \fB\-p\fR
+.RS 4
+为所创建的挂载单元设置单元属性\&.
+其格式与
+\fBsystemctl\fR(1)
+的
+\fBset\-property\fR
+命令相同\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-automount=\fR
+.RS 4
+接受一个布尔参数\&.
+控制是创建自动挂载点还是普通挂载点\&.
+若为真，
+则创建一个自动挂载点，
+它在首次访问时由实际文件系统支撑\&.
+若为假，
+则创建一个普通挂载点，
+立即由实际文件系统支撑\&.
+自动挂载点的优点是，
+在首次访问之前文件系统保持未挂载状态，
+因而处于干净状态\&.
+在自动挂载模式下，
+可用
+\fB\-\-timeout\-idle\-sec=\fR
+开关（见下文）
+确保在最后一次访问和一段空闲期过后
+自动卸载该挂载点\&.
+.PP
+若未指定该开关，
+则默认为 false\&.
+若未指定且使用了
+\fB\-\-discover\fR
+（或只传入一个参数，这隐含了
+\fB\-\-discover\fR，见上文），
+并检测到该文件系统块设备是可移除的，
+则它会被设为 true，
+以提高设备被突然拔出时文件系统处于完全干净状态的可能性\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-A\fR
+.RS 4
+等同于
+\fB\-\-automount=yes\fR\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-timeout\-idle\-sec=\fR
+.RS 4
+接受一个时间值，
+控制自动挂载模式下的空闲超时\&.
+若设为
+"infinity"
+（默认），
+则不做任何自动卸载\&.
+否则，
+在最后一次访问和空闲超时过后，
+支撑该自动挂载点的文件系统会被分离\&.
+关于所支持的时间语法，
+参见
+\fBsystemd.time\fR(7)\&.
+若只建立普通挂载而不使用自动挂载，
+该选项不起作用\&.
+.PP
+请注意，
+若使用了
+\fB\-\-discover\fR
+（或只传入一个参数，这隐含了
+\fB\-\-discover\fR，见上文），
+并检测到该文件系统块设备是可移除的，
+则隐含
+\fB\-\-timeout\-idle\-sec=1s\fR\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-automount\-property=\fR
+.RS 4
+与
+\fB\-\-property=\fR
+类似，
+但把附加属性应用到所创建的自动挂载单元，
+而非挂载单元\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-bind\-device\fR
+.RS 4
+控制所生成的挂载/自动挂载单元
+是否绑定到后备设备的生命周期\&.
+该设置在自动挂载模式下尤其有用\&.
+若设置，
+则后备设备消失时相应的单元会自动停止\&.
+默认情况下，
+自动挂载单元会保留，
+后续访问会一直阻塞直到后备设备被重新插入\&.
+对于网络或虚拟文件系统等非设备挂载，
+该选项不起作用\&.
+.PP
+若使用了
+\fB\-\-discover\fR
+（或只传入一个参数，这隐含了
+\fB\-\-discover\fR，见上文），
+并检测到该文件系统块设备是可移除的，
+则隐含该选项\&.
+.PP
+请注意，
+挂载单元默认会获得对后备设备的
+\fIRequires=\fR
+依赖\&.
+该行为可通过
+\fBx\-systemd\&.device\-bound=\fR
+挂载选项控制，
+细节参见
+\fBsystemd.mount\fR(5)\&.
+特别地，
+\fBx\-systemd\&.device\-bound=no\fR
+优先于该选项，
+它会同时抑制生成的挂载单元中的设备依赖
+和服务管理器所隐含的设备依赖\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-\-list\fR
+.RS 4
+不建立挂载点或自动挂载点，
+而是打印一份简表，
+列出含有可用 "systemd\-mount" 挂载的文件系统的块设备，
+并附带标签等有用元数据\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-u\fR, \fB\-\-umount\fR
+.RS 4
+停止与指定挂载点
+\fIWHERE\fR
+或设备
+\fIWHAT\fR
+相对应的挂载和自动挂载单元\&.
+带该选项的
+\fBsystemd\-mount\fR
+或
+\fBsystemd\-umount\fR
+可接受多个参数，
+它们可以是挂载点、设备、
+/etc/fstab
+风格的节点名，
+或与回环设备对应的后备文件，
+例如
+\fBsystemd\-mount \-\-umount /path/to/umount /dev/sda1 UUID=xxxxxx\-xxxx LABEL=xxxxx /path/to/disk\&.img\fR\&.
+请注意，
+当指定
+\fB\-H\fR
+或
+\fB\-M\fR
+时，
+只支持挂载点的绝对路径\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fB\-G\fR, \fB\-\-collect\fR
+.RS 4
+即使失败也在完成后卸载该临时单元\&.
+通常没有该选项时，
+所有挂载失败的挂载单元都会留在内存中，
+直到用户用
+\fBsystemctl reset\-failed\fR
+或等效命令显式重置其失败状态\&.
+另一方面，
+正常停止的单元会立即被卸载\&.
+开启该选项后，
+单元的"垃圾回收"更为激进，
+无论其是成功退出还是失败都会卸载\&.
+该选项是
+\fB\-\-property=CollectMode=inactive\-or\-failed\fR
+的快捷方式，
+更多信息参见
+\fBsystemd.unit\fR(5)
+中
+\fICollectMode=\fR
+的解释\&.
+.sp
+Added in version 236\&.
+.RE
+.PP
+\fB\-T\fR, \fB\-\-tmpfs\fR
+.RS 4
+在
+\fIWHERE\fR
+上创建并挂载一个新的
+\fBtmpfs\fR
+文件系统，
+\fINAME\fR
+可选，
+默认为
+"tmpfs"\&.
+.PP
+该文件系统的挂载使用调用方
+\fBumask\fR(2)
+设置所决定的顶层目录模式，
+即
+\fBrwxrwxrwx\fR
+被调用方的 umask 掩蔽后的结果\&.
+这与
+\fBmkdir\fR(1)
+的行为一致，
+但不同于内核默认的 "rwxrwxrwxt"，
+即带粘滞位的全局可写目录\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-canonicalize=\fR
+.RS 4
+控制是否在请求操作之前于客户端一侧规范化指定路径\&.
+接受一个布尔参数，默认 true\&.
+请注意，
+对于非本地操作
+（即使用
+\fB\-\-machine=\fR
+或 \-\-\fB\-\-host=\fR
+时），
+规范化会被隐式关闭\&.
+.PP
+路径规范化包括解析符号链接、
+"\&.\&."
+路径元素以及
+\fILABEL=\fR/\fIUUID=\fR
+风格的设备节点展开\&.
+若禁用规范化且路径中含有符号链接元素、
+"\&.\&."
+或
+\fILABEL=\fR/\fIUUID=\fR/\&... 展开，
+该操作将失败\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-user\fR
+.RS 4
+与调用者的服务管理器通信，
+而不是系统的服务管理器\&.
+.RE
+.PP
+\fB\-\-system\fR
+.RS 4
+与系统的服务管理器通信\&.
+这是隐含的默认值\&.
+.RE
+.PP
+\fB\-H\fR, \fB\-\-host=\fR
+.RS 4
+在远程执行该操作\&.
+指定一个主机名，
+或用
+"@"
+分隔的用户名和主机名，
+以连接到该处\&.
+主机名可以可选地后缀一个 ssh 正在监听的端口
+（用
+":"
+分隔），
+再后缀一个容器名
+（用
+"/"
+分隔），
+后者直接连接到指定主机上的特定容器\&.
+这将使用 SSH 与远程的 machine manager 实例通信\&.
+容器名可用
+\fBmachinectl \-H \fR\fB\fIHOST\fR\fR 枚举\&.
+IPv6 地址请放在方括号中\&.
+.RE
+.PP
+\fB\-M\fR, \fB\-\-machine=\fR
+.RS 4
+在本地容器中执行操作\&.
+指定要连接的容器名，
+可选用 "@" 分隔的用户名作为前缀表示以谁的身份连接\&.
+若在容器名的位置使用特殊字符串
+"\&.host"，
+则建立到本地系统的连接
+（这对于连接特定用户的用户总线很有用：
+"\-\-user \-\-machine=lennart@\&.host"）\&.
+若不使用
+"@"
+语法，
+则以 root 用户身份建立连接\&.
+若使用
+"@"
+语法，
+则左端或右端可以省略（但不能同时省略），
+此时默认使用本地用户名和
+"\&.host"\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0，
+否则返回非零失败码\&.
+.SH "UDEV 数据库"
+.PP
+若使用
+\fB\-\-discover\fR，
+\fBsystemd\-mount\fR
+会遵循块设备的若干额外 udev 属性：
+.PP
+\fISYSTEMD_MOUNT_OPTIONS=\fR
+.RS 4
+要使用的挂载选项，
+若未使用
+\fB\-\-options=\fR\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fISYSTEMD_MOUNT_WHERE=\fR
+.RS 4
+放置挂载点的文件系统路径，
+取代自动生成的路径\&.
+.sp
+Added in version 232\&.
+.RE
+.SH "示例"
+.PP
+可用如下 udev 规则自动挂载所有插入的 USB 存储设备：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ACTION=="add", SUBSYSTEMS=="usb", SUBSYSTEM=="block", ENV{ID_FS_USAGE}=="filesystem", \e
+        RUN{program}+="/usr/bin/systemd\-mount \-\-no\-block \-\-automount=yes \-\-collect $devnode"
+.fi
+.if n \{\{
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBmount\fR(8), \fBsystemctl\fR(1), \fBsystemd.unit\fR(5), \fBsystemd.mount\fR(5), \fBsystemd.automount\fR(5), \fBsystemd-run\fR(1)
