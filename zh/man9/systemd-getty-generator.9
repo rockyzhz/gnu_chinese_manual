@@ -1,0 +1,172 @@
+.ll 140
+.TH "SYSTEMD\-GETTY\-GENERATOR" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd\-getty\-generator \- 在控制台上启用 getty 实例的生成器
+.SH "概述"
+.PP
+/usr/lib/systemd/system\-generators/systemd\-getty\-generator
+.SH "描述"
+.PP
+systemd\-getty\-generator
+是一个生成器，
+它在内核控制台上自动实例化
+serial\-getty@\&.service
+——
+只要这些控制台能充当 tty
+且未由虚拟控制台子系统提供\&.
+若检测到在虚拟化环境中运行，
+它还会为虚拟化器控制台实例化
+serial\-getty@\&.service
+实例\&.
+若检测到在容器环境中运行，
+它将改为为
+/dev/console
+启用
+console\-getty\&.service，
+并按容器管理器的请求
+为额外的容器伪 TTY 实例化
+container\-getty@\&.service
+（参见
+\m[blue]\fBContainer Interface\fR\m[]\&\s-2\u[1]\d\s+2）\&.
+这应当确保无论系统启动于何种环境，
+用户都会在正确的位置看到登录提示\&.
+例如，
+用
+\fIconsole=\fR
+这类内核命令行参数重定向内核控制台，
+就足以在串行 TTY 上同时得到内核消息和 getty 提示\&.
+关于
+\fIconsole=\fR
+内核参数的更多信息，
+参见
+\m[blue]\fBThe kernel\*(Aqs command\-line parameters\fR\m[]\&\s-2\u[2]\d\s+2\&.
+.PP
+systemd\-getty\-generator
+实现了
+\fBsystemd.generator\fR(7)\&.
+.PP
+关于 getty 配置的更多信息，
+参见
+\m[blue]\fBsystemd for Administrators, Part XVI: Gettys on Serial Consoles (and Elsewhere)\fR\m[]\&\s-2\u[3]\d\s+2\&.
+.SH "内核命令行"
+.PP
+systemd\-getty\-generator
+理解下列
+\fBkernel-command-line\fR(7)
+参数：
+.PP
+\fIsystemd\&.getty_auto=\fR
+.RS 4
+该内核命令行选项可用于控制生成器的执行模式\&.
+接受一个可选的布尔参数\&.
+自 v258 起，
+它还接受一个以逗号分隔的特殊值列表：
+"credential"、
+"container"、
+"console"
+和
+"builtin"\&.
+.sp
+指定
+"credential"
+时，将解析两个凭据
+\fIgetty\&.ttys\&.serial\fR
+和
+\fIgetty\&.ttys\&.container\fR\&.
+更多细节参见下文「系统凭据」一节\&.
+.sp
+指定
+"container"
+时，
+系统运行在容器中则启用
+console\-getty\&.service
+和
+container\-getty@\&.service\&.
+系统不在容器中时该选项将被忽略\&.
+.sp
+指定
+"console"
+时，
+为活动的内核控制台启用
+serial\-getty@\&.service\&.
+系统运行在容器中时该选项将被忽略\&.
+.sp
+指定
+"builtins"
+时，
+为可用的虚拟化器控制台启用
+serial\-getty@\&.service\&.
+系统运行在容器中时该选项将被忽略\&.
+.sp
+取 yes 时，上述四个选项都将启用\&.
+取 no 时，所有选项都禁用，不启用任何服务\&.
+指定该内核命令行选项而不带参数时，
+默认为 yes\&.
+该生成器默认启用，
+可用 false 值将其禁用\&.
+.sp
+Added in version 250\&.
+.RE
+.SH "环境变量"
+.PP
+\fI$SYSTEMD_GETTY_AUTO\fR
+.RS 4
+该环境变量可用于控制生成器的执行模式\&.
+取值与
+\fIsystemd\&.getty_auto=\fR
+内核命令行选项相同\&.
+.sp
+Added in version 250\&.
+.RE
+.SH "系统凭据"
+.PP
+\fIgetty\&.auto\fR
+.RS 4
+该系统凭据可用于控制生成器的执行模式\&.
+取值与
+\fIsystemd\&.getty_auto=\fR
+内核命令行选项相同\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fIgetty\&.ttys\&.serial\fR, \fIgetty\&.ttys\&.container\fR
+.RS 4
+这些系统凭据可用于在选定的 TTY 上生成额外的登录提示\&.
+两个凭据都应包含一个以换行分隔的 TTY 名称列表，
+用于在其上生成
+serial\-getty@\&.service
+实例
+（\fIgetty\&.ttys\&.serial\fR 的情形）
+和
+container\-getty@\&.service
+实例
+（\fIgetty\&.ttys\&.container\fR 的情形）\&.
+任何以
+"#"
+开头的行都将被忽略\&.
+.sp
+Added in version 254\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBkernel-command-line\fR(7), \fBsystemd.system-credentials\fR(7), \fBagetty\fR(8)
+.SH "注意事项"
+.IP " 1." 4
+Container Interface
+.RS 4
+.ad l
+\%https://systemd.io/CONTAINER_INTERFACE
+.RE
+.IP " 2." 4
+The kernel's command-line parameters
+.RS 4
+.ad l
+\%https://docs.kernel.org/admin-guide/kernel-parameters.html
+.RE
+.IP " 3." 4
+systemd for Administrators, Part XVI: Gettys on Serial Consoles (and Elsewhere)
+.RS 4
+.ad l
+\%https://0pointer.de/blog/projects/serial-console.html
+.RE
