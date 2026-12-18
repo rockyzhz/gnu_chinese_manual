@@ -1,0 +1,165 @@
+.ll 140
+.TH "SYSTEMD-SLEEP" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-suspend\&.service, systemd-hibernate\&.service, systemd-hybrid-sleep\&.service, systemd-suspend-then-hibernate\&.service, systemd-sleep \- 系统睡眠状态逻辑
+.SH "概述"
+.PP
+.RS 4
+systemd\-suspend\&.service
+.RE
+.RS 4
+systemd\-hibernate\&.service
+.RE
+.RS 4
+systemd\-hybrid\-sleep\&.service
+.RE
+.RS 4
+systemd\-suspend\-then\-hibernate\&.service
+.RE
+.RS 4
+/usr/lib/systemd/system\-sleep
+.RE
+.SH "描述"
+.PP
+systemd\-suspend\&.service
+是一个系统服务，
+由
+suspend\&.target
+拉入，
+负责实际的系统挂起\&.
+类似地，
+systemd\-hibernate\&.service
+由
+hibernate\&.target
+拉入，
+以执行实际的休眠\&.
+最后，
+systemd\-hybrid\-sleep\&.service
+由
+hybrid\-sleep\&.target
+拉入，
+以执行带系统挂起的混合休眠；
+并由
+suspend\-then\-hibernate\&.target
+拉入，
+以执行带超时的系统挂起，
+超时后将激活休眠\&.
+.PP
+在进入系统挂起和／或休眠之前，
+systemd\-suspend\&.service
+（以及上述其它相应单元）
+会运行
+/usr/lib/systemd/system\-sleep/
+中的所有可执行文件，
+并向它们传入两个参数\&.
+第一个参数是
+"pre"，
+第二个依据所选动作而为
+"suspend"、
+"hibernate"、
+"hybrid\-sleep"
+或
+"suspend\-then\-hibernate"\&.
+名为
+"SYSTEMD_SLEEP_ACTION"
+的环境变量会被设置，
+其中包含正在处理的睡眠动作\&.
+这对
+"suspend\-then\-hibernate"
+尤其有用，
+因为在休眠失败的情况下，
+该变量的值会是
+"suspend"、
+"hibernate"
+或
+"suspend\-after\-failed\-hibernate"\&.
+在离开系统挂起和／或休眠之后，
+同样的可执行文件会被运行，
+但此时第一个参数变为
+"post"\&.
+该目录下的所有可执行文件并行执行，
+在全部执行完毕之前不会继续执行该动作\&.
+请注意，
+这些可执行文件运行期间
+user\&.slice
+会被冻结，
+因此它们不应试图与任何用户服务通信并期待回复\&.
+.PP
+请注意，
+放入
+/usr/lib/systemd/system\-sleep/
+的脚本或二进制文件仅供本地使用，
+应被视为 hack\&.
+若应用希望对系统挂起／休眠及恢复做出反应，
+它们更应使用
+\m[blue]\fBInhibitor Locks\fR\m[]\&\s-2\u[1]\d\s+2\&.
+.PP
+请注意，
+systemd\-suspend\&.service、
+systemd\-hibernate\&.service、
+systemd\-hybrid\-sleep\&.service
+和
+systemd\-suspend\-then\-hibernate\&.service
+绝不应被直接执行\&.
+应改用
+\fBsystemctl suspend\fR
+或
+\fBsystemctl hibernate\fR
+之类的命令触发系统睡眠\&.
+.PP
+在内部，
+该服务会把
+"mem"
+之类的字符串回显到
+/sys/power/state，
+以触发实际的系统挂起\&.
+具体写入什么内容可以在
+/etc/systemd/sleep\&.conf
+的 [Sleep] 段
+或某个
+sleep\&.conf\&.d
+文件中配置\&.
+参见
+\fBsystemd-sleep.conf\fR(5)\&.
+.PP
+请注意，
+默认情况下这些服务在运行期间会冻结
+user\&.slice\&.
+这会阻止任何用户会话中的任何进程在系统进入睡眠和从睡眠恢复期间执行\&.
+因此，
+这会阻止
+/usr/lib/systemd/system\-sleep/
+中的钩子
+（以及任何其它进程）
+在睡眠期间与用户会话进程通信\&.
+.SH "选项"
+.PP
+\fBsystemd\-sleep\fR
+理解下列命令：
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.PP
+\fBsuspend\fR, \fBhibernate\fR, \fBsuspend\-then\-hibernate\fR, \fBhybrid\-sleep\fR
+.RS 4
+挂起、休眠、先挂起后休眠，或让系统进入混合睡眠\&.
+.sp
+Added in version 203\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd-sleep.conf\fR(5), \fBsystemd\fR(1), \fBsystemctl\fR(1), \fBsystemd.special\fR(7), \fBsystemd-halt.service\fR(8)
+.SH "注意事项"
+.IP " 1." 4
+Inhibitor Locks
+.RS 4
+.ad l
+\%https://systemd.io/INHIBITOR_LOCKS
+.RE
