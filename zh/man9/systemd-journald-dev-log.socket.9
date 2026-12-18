@@ -1,0 +1,584 @@
+.ll 140
+.TH "SYSTEMD\-JOURNALD" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-journald\&.service, systemd-journald\&.socket, systemd-journald-dev-log\&.socket, systemd-journald-audit\&.socket, systemd-journald@\&.service, systemd-journald@\&.socket, systemd-journald-varlink@\&.socket, systemd-journald \- 日志服务
+.SH "概述"
+.PP
+.RS 4
+systemd\-journald\&.service
+.RE
+.RS 4
+systemd\-journald\&.socket
+.RE
+.RS 4
+systemd\-journald\-dev\-log\&.socket
+.RE
+.RS 4
+systemd\-journald\-audit\&.socket
+.RE
+.RS 4
+systemd\-journald@\&.service
+.RE
+.RS 4
+systemd\-journald@\&.socket
+.RE
+.RS 4
+systemd\-journald\-varlink@\&.socket
+.RE
+.RS 4
+/usr/lib/systemd/systemd\-journald
+.RE
+.SH "描述"
+.PP
+systemd\-journald
+是一个收集并存储日志数据的系统服务\&.
+它基于从各种来源接收到的日志信息，
+创建并维护结构化、带索引的日志库：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+通过 kmsg 接收的内核日志消息
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+通过 libc
+\fBsyslog\fR(3)
+调用产生的简单系统日志消息
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+通过原生 Journal API 产生的结构化系统日志消息，
+参见
+\fBsd_journal_print\fR(3)
+和
+\m[blue]\fBNative Journal Protocol\fR\m[]\&\s-2\u[1]\d\s+2
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+服务单元的标准输出和标准错误\&.
+更多细节参见下文\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+来自内核审计子系统的审计记录
+.RE
+.PP
+该守护进程会以安全且无法伪造的方式，
+为每条日志消息隐式收集大量元数据字段\&.
+关于所收集的元数据，
+参见
+\fBsystemd.journal-fields\fR(7)\&.
+.PP
+日志库收集的日志数据主要基于文本，
+但必要时也可包含二进制数据\&.
+构成日志库中一条日志记录的各个字段，
+最大可达 2⁶⁴\-1 字节\&.
+.PP
+日志服务把日志数据持久存储在
+/var/log/journal
+之下，
+或以易失方式存储在
+/run/log/journal/
+之下
+（后者在重启后丢失）\&.
+默认情况下，
+若启动时存在
+/var/log/journal/
+则持久存储日志数据，
+否则隐式回退到易失存储\&.
+用
+\fBjournald.conf\fR(5)
+中的
+\fIStorage=\fR
+可配置日志数据的存放位置，
+与
+/var/log/journal/
+是否存在无关\&.
+.PP
+请注意，
+journald 起初会使用易失存储，
+直到调用
+\fBjournalctl \-\-flush\fR
+（或向 journald 发送
+\fBSIGUSR1\fR）
+才会切换到持久日志
+（在上述条件下）\&.
+这会在启动时通过
+"systemd\-journal\-flush\&.service"
+自动完成\&.
+.PP
+在尚未存在
+/var/log/journal/
+但又需要持久日志的系统上
+（且使用默认的
+journald\&.conf
+），
+只需创建该目录，
+并确保它具有正确的访问模式和属主：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+mkdir \-p /var/log/journal
+systemd\-tmpfiles \-\-create \-\-prefix /var/log/journal
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+关于该服务的配置，
+参见
+\fBjournald.conf\fR(5)\&.
+.SH "流式日志"
+.PP
+systemd 服务管理器默认以标准输出和标准错误连接到日志库的方式
+调用所有服务进程\&.
+这一行为可通过单元文件设置
+\fIStandardOutput=\fR/\fIStandardError=\fR
+改变，
+细节参见
+\fBsystemd.exec\fR(5)\&.
+日志库把这样收到的日志字节流转换为一条条独立的日志记录，
+在换行（"\en"，ASCII
+\fB10\fR）
+和
+\fBNUL\fR
+字节处切分流\&.
+.PP
+若
+systemd\-journald\&.service
+被停止，
+则与所有服务关联的流连接都会被终止\&.
+服务随后对这些流的写入会产生
+\fBEPIPE\fR
+错误\&.
+为在此情形下优雅应对，
+建议向标准输出/错误写日志的程序忽略这类错误\&.
+若
+\fBSIGPIPE\fR
+的 UNIX 信号处理器未被阻塞或关闭，
+这类写入尝试还会产生相应的进程信号，
+参见
+\fBsignal\fR(7)\&.
+为缓解此问题，
+systemd 服务管理器默认对所有被调用的进程显式关闭
+\fBSIGPIPE\fR
+信号
+（可通过
+\fIIgnoreSIGPIPE=\fR
+选项为每个单元单独改变，
+细节参见
+\fBsystemd.exec\fR(5)）\&.
+标准输出/标准错误流一旦被终止，
+在与之关联的服务重启之前都无法恢复\&.
+请注意，
+在正常运行期间，
+systemd\-journald\&.service
+会把这些流的文件描述符副本保存在服务管理器中\&.
+若使用
+\fBsystemctl restart\fR
+或等效操作
+（而不是分别执行
+\fBsystemctl stop\fR
+和
+\fBsystemctl start\fR
+这两条命令或等效操作）
+重启
+systemd\-journald\&.service，
+则这些流连接不会被终止，
+能在重启后继续存在\&.
+因此重启
+systemd\-journald\&.service
+是安全的，
+但不建议停止它\&.
+.PP
+请注意，
+通过这类标准输出/错误流传输的记录，
+其日志记录元数据反映的是该流最初创建时对端的元数据\&.
+若该流连接被转交给其它进程
+（例如从服务主进程派生的更多子进程），
+则日志记录将不再反映这些进程的元数据，
+而是继续描述原来的进程\&.
+这与上文列出的其它日志传输方式不同，
+后者本质上基于记录，
+元数据始终与单条记录关联\&.
+.PP
+除了服务的隐式标准输出/错误日志，
+还可通过
+\fBsystemd-cat\fR(1)
+命令行工具使用流式日志\&.
+.PP
+目前，
+\fBsystemd\-journald\fR
+可接受的并行日志流数量限制为 4096\&.
+达到该上限后，
+仍可建立更多日志流，
+但它们会从一开始就收到
+\fBEPIPE\fR\&.
+.SH "日志命名空间"
+.PP
+日志*(Aq命名空间*(Aq 既是一种在逻辑上把由一个或多个服务组成的项目的日志流
+与系统其余部分隔离开来的机制，
+也是一种提升性能的机制\&.
+可以同时存在多个日志命名空间，
+每个命名空间定义自己的、独立日志流，
+由各自的
+\fBsystemd\-journald\fR
+实例管理\&.
+各命名空间彼此独立，
+无论在数据存储还是 IPC 接口上都是如此\&.
+默认情况下，
+只存在一个"默认"命名空间，
+由
+systemd\-journald\&.service
+（及其关联的套接字单元）管理\&.
+额外的命名空间通过启动
+systemd\-journald@\&.service
+服务模板的一个实例来创建\&.
+实例名即命名空间标识符，
+它是用于引用该日志命名空间的短字符串\&.
+服务单元可通过
+\fILogNamespace=\fR
+单元文件设置被指派到特定的日志命名空间，
+细节参见
+\fBsystemd.exec\fR(5)\&.
+\fBjournalctl\fR(1)
+的
+\fB\-\-namespace=\fR
+开关可用于查看特定命名空间的日志流\&.
+若不使用该开关，
+则显示默认命名空间的日志流，
+即其它命名空间的日志数据不可见\&.
+.PP
+与特定日志命名空间关联的服务
+可通过
+\fBsyslog\fR(3)、日志库的原生日志协议以及 stdout/stderr 写日志；
+这三种传输方式的日志都与该命名空间关联\&.
+.PP
+默认情况下，
+只有默认命名空间会收集内核和审计日志消息\&.
+.PP
+默认命名空间的
+\fBsystemd\-journald\fR
+实例通过
+/etc/systemd/journald\&.conf
+配置（见下文），
+而其它实例通过
+/etc/systemd/journald@\fINAMESPACE\fR\&.conf
+配置\&.
+默认命名空间的日志数据存放在
+/var/log/journal/\fIMACHINE_ID\fR
+（见下文），
+而其它命名空间的数据位于
+/var/log/journal/\fIMACHINE_ID\fR\&.\fINAMESPACE\fR\&.
+.SH "信号"
+.PP
+SIGUSR1
+.RS 4
+请求把
+/run/
+中的日志数据刷新到
+/var/
+以使其持久化
+（若已启用）\&.
+这必须在
+/var/
+挂载之后使用，
+否则无论配置如何，
+/run/
+中的日志数据都不会被刷新到
+/var/\&.
+用
+\fBjournalctl \-\-flush\fR
+命令请求刷新日志文件，
+并等待该操作完成\&.
+参见
+\fBjournalctl\fR(1)
+的细节\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+SIGUSR2
+.RS 4
+请求立即轮转日志文件\&.
+用
+\fBjournalctl \-\-rotate\fR
+命令请求日志文件轮转，
+并等待该操作完成\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+SIGRTMIN+1
+.RS 4
+请求把所有未写入的日志数据写入磁盘\&.
+用
+\fBjournalctl \-\-sync\fR
+命令触发日志同步，
+并等待该操作完成\&.
+.sp
+Added in version 228\&.
+.RE
+.PP
+SIGHUP
+.RS 4
+收到
+\fBSIGHUP\fR
+进程信号时，
+\fBsystemd\-journald\fR
+会重新加载其配置值，
+并更新内核日志缓冲区和日志库以反映新配置\&.
+若
+\fIReadKmsg=\fR
+发生变化，
+则内核日志缓冲区会作为重载的一部分被刷新并更新\&.
+当前活动的日志库
+（例如持久化的、易失的）
+会继续使用更新后的配置\&.
+不过，
+若存储模式从持久化变为易失，
+而当前使用的是持久化日志库，
+则活动日志库会切换到易失日志库\&.
+.sp
+Added in version 258\&.
+.RE
+.SH "凭据"
+.PP
+\fBsystemd\-journald\fR
+支持由
+\fIImportCredential=\fR/\fILoadCredential=\fR/\fISetCredential=\fR
+实现的服务凭据逻辑
+（细节参见
+\fBsystemd.exec\fR(5)）\&.
+传入下列凭据时会使用它们：
+.PP
+\fIjournal\&.forward_to_socket\fR
+.RS 4
+可包含一个套接字地址，
+日志应转发到该地址\&.
+参见
+\fBjournald.conf\fR(5)
+中的
+\fIForwardToSocket=\fR\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIjournal\&.storage\fR
+.RS 4
+可用于指定日志文件的存放位置\&.
+参见
+\fBjournald.conf\fR(5)
+中的
+\fIStorage=\fR\&.
+.sp
+Added in version 256\&.
+.RE
+.SH "内核命令行"
+.PP
+journald\&.conf
+中的若干配置参数可以在内核命令行上覆盖：
+.PP
+\fIsystemd\&.journald\&.forward_to_syslog=\fR, \fIsystemd\&.journald\&.forward_to_kmsg=\fR, \fIsystemd\&.journald\&.forward_to_console=\fR, \fIsystemd\&.journald\&.forward_to_wall=\fR
+.RS 4
+启用／禁用把所收集的日志消息转发到 syslog、内核日志缓冲区、系统控制台或 wall\&.
+.sp
+关于这些设置，
+参见
+\fBjournald.conf\fR(5)\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fIsystemd\&.journald\&.max_level_store=\fR, \fIsystemd\&.journald\&.max_level_syslog=\fR, \fIsystemd\&.journald\&.max_level_kmsg=\fR, \fIsystemd\&.journald\&.max_level_console=\fR, \fIsystemd\&.journald\&.max_level_wall=\fR, \fIsystemd\&.journald\&.max_level_socket=\fR
+.RS 4
+控制存入日志库、转发到
+\fBsyslog\fR(3)、kmsg、控制台、
+\fBwall\fR(1)
+或套接字的消息的最大日志级别\&.
+这些内核命令行选项会覆盖
+\fBjournald.conf\fR(5)
+文件中的同名设置\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+请注意，
+这些内核命令行选项只被默认命名空间接受，
+参见上文\&.
+.SH "访问控制"
+.PP
+日志文件默认归
+"systemd\-journal"
+系统组所有并可由其读取，
+但不可写\&.
+因此把用户加入该组即可让其读取日志文件\&.
+.PP
+默认情况下，
+每个 UID 不在系统用户、动态服务用户和 nobody 用户范围内的用户，
+都会在
+/var/log/journal/
+中获得自己的一组日志文件\&.
+关于 UID 范围的更多细节，
+参见
+\m[blue]\fBUsers, Groups, UIDs and GIDs on systemd systems\fR\m[]\&\s-2\u[2]\d\s+2\&.
+这些日志文件并不归该用户所有，
+以免该用户能直接写入它们\&.
+取而代之的是使用文件系统 ACL，
+确保该用户只获得读取权限\&.
+.PP
+可通过文件系统访问控制列表（ACL）
+向额外的用户和用户组授予日志文件访问权限\&.
+发行版和管理员可以选择用如下命令
+向
+"wheel"
+和
+"adm"
+系统组的所有成员授予读取权限：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# setfacl \-Rnm g:wheel:rx,d:g:wheel:rx,g:adm:rx,d:g:adm:rx /var/log/journal/
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+请注意，
+该命令会同时更新已有日志文件
+以及在
+/var/log/journal/
+目录中新建的日志文件的 ACL\&.
+.SH "文件"
+.PP
+/etc/systemd/journald\&.conf
+.RS 4
+配置
+\fBsystemd\-journald\fR
+的行为\&.
+参见
+\fBjournald.conf\fR(5)\&.
+.sp
+Added in version 206\&.
+.RE
+.PP
+/run/log/journal/\fImachine\-id\fR/*\&.journal, /run/log/journal/\fImachine\-id\fR/*\&.journal~, /var/log/journal/\fImachine\-id\fR/*\&.journal, /var/log/journal/\fImachine\-id\fR/*\&.journal~
+.RS 4
+\fBsystemd\-journald\fR
+把条目写入
+/run/log/journal/\fImachine\-id\fR/
+或
+/var/log/journal/\fImachine\-id\fR/
+下带
+"\&.journal"
+后缀的文件\&.
+若守护进程非正常停止，
+或发现文件已损坏，
+则用
+"\&.journal~"
+后缀重命名它们，
+随后
+\fBsystemd\-journald\fR
+开始写入新文件\&.
+当
+/var/log/journal
+不可用，
+或在
+\fBjournald.conf\fR(5)
+配置文件中设置了
+\fBStorage=volatile\fR
+时，
+使用
+/run/\&.
+.sp
+当
+systemd\-journald
+停止写入某个日志文件时，
+该文件会被重命名为
+"\fIoriginal\-name\fR@\fIsuffix\&.journal\fR"
+（或
+"\fIoriginal\-name\fR@\fIsuffix\&.journal~\fR"）\&.
+这类文件属于"归档"文件，
+不会再被写入\&.
+一般来说，
+读取或复制任何日志文件
+（活动的或归档的）都是安全的\&.
+\fBjournalctl\fR(1)
+和
+\fBsd-journal\fR(3)
+库中的函数
+应能读取所有已完整写入的条目\&.
+systemd\-journald
+会自动删除最旧的归档日志文件以限制磁盘占用\&.
+参见
+\fBjournald.conf\fR(5)
+中的
+\fISystemMaxUse=\fR
+及相关设置\&.
+.sp
+Added in version 206\&.
+.RE
+.PP
+/dev/kmsg, /dev/log, /run/systemd/journal/dev\-log, /run/systemd/journal/socket, /run/systemd/journal/stdout
+.RS 4
+\fBsystemd\-journald\fR
+会监听并在文件系统中可见的套接字和其它文件节点路径\&.
+除此之外，
+取决于
+"systemd\-journald\-audit\&.socket"
+是否启用，
+\fBsystemd\-journald\fR
+还可以通过
+\fBnetlink\fR(7)
+监听审计事件\&.
+.sp
+Added in version 228\&.
+.RE
+.PP
+若使用日志命名空间，
+这些路径会略作改动以包含命名空间标识符，
+参见上文\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBjournalctl\fR(1), \fBjournald.conf\fR(5), \fBsystemd.journal-fields\fR(7), \fBsd-journal\fR(3), \fBsystemd-coredump\fR(8), \fBsetfacl\fR(1), \fBsd_journal_print\fR(3), \fBpydoc systemd\&.journal\fR
+.SH "注意事项"
+.IP " 1." 4
+Native Journal Protocol
+.RS 4
+.ad l
+\%https://systemd.io/JOURNAL_NATIVE_PROTOCOL
+.RE
+.IP " 2." 4
+Users, Groups, UIDs and GIDs on systemd systems
+.RS 4
+.ad l
+\%https://systemd.io/UIDS-GIDS
+.RE
