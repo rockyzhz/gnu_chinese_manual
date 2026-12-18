@@ -1,0 +1,199 @@
+.ll 140
+.TH "DBUS\-SEND" "9" "" "D\-Bus 1\&.16\&.2" "用户命令"
+.SH "名称"
+dbus\-send \- 向消息总线发送消息
+.SH "概述"
+.HP \w'\fBdbus\-send\fR\ 'u
+\fBdbus\-send\fR [\-\-system | \-\-session | \-\-bus=\fIADDRESS\fR | \-\-peer=\fIADDRESS\fR] [\-\-sender=\fINAME\fR] [\-\-dest=\fINAME\fR] [\-\-print\-reply\ [\fI=literal\fR]] [\-\-reply\-timeout=\fIMSEC\fR] [\-\-type=\fITYPE\fR] \fIOBJECT_PATH\fR \fIINTERFACE\&.MEMBER\fR [\fICONTENTS\fR...]
+.br
+
+.SH "描述"
+.PP
+\fBdbus\-send\fR
+命令用于向 D\-Bus 消息总线发送消息\&.
+关于整体情况，
+参见
+\m[blue]\fBhttps://www\&.freedesktop\&.org/wiki/Software/dbus/\fR\m[]\&.
+.PP
+有两个众所周知的消息总线：
+全系统范围的消息总线
+（在许多系统上以 "messagebus" 服务安装）
+和每个用户登录会话的消息总线
+（每次用户登录时启动）\&.
+\fB\-\-system\fR
+和
+\fB\-\-session\fR
+选项分别让
+\fBdbus\-send\fR
+把消息发送到系统总线或会话总线\&.
+若两者都未指定，
+\fBdbus\-send\fR
+发送到会话总线\&.
+.PP
+\fBdbus\-send\fR
+几乎所有用法都必须提供
+\fB\-\-dest\fR
+参数，
+它是要接收消息的总线上某个连接的名称\&.
+若省略
+\fB\-\-dest\fR，
+则不设置目标\&.
+.PP
+对象路径和要发送的消息名称必须始终指定\&.
+其后的参数（如果有）是消息内容（消息参数）\&.
+这些内容以指定类型的值给出，
+可以包含容器（数组、字典和变体），
+如下所述\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+<contents>   ::= <item> | <container> [ <item> | <container>\&.\&.\&.]
+<item>       ::= <type>:<value>
+<container>  ::= <array> | <dict> | <variant>
+<array>      ::= array:<type>:<value>[,<value>\&.\&.\&.]
+<dict>       ::= dict:<type>:<type>:<key>,<value>[,<key>,<value>\&.\&.\&.]
+<variant>    ::= variant:<type>:<value>
+<type>       ::= string | int16 | uint16 | int32 | uint32 | int64 | uint64 | double | byte | boolean | objpath
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+D\-Bus 支持的类型比这些更多，
+但
+\fBdbus\-send\fR
+目前不支持\&.
+此外，
+\fBdbus\-send\fR
+不允许空容器或嵌套容器
+（例如变体数组）\&.
+.PP
+下面是一个调用示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+
+  dbus\-send \-\-dest=org\&.freedesktop\&.ExampleName               \e
+            /org/freedesktop/sample/object/name              \e
+            org\&.freedesktop\&.ExampleInterface\&.ExampleMethod   \e
+            int32:47 string:\*(Aqhello world\*(Aq double:65\&.32       \e
+            array:string:"1st item","next item","last item"  \e
+            dict:string:int32:"one",1,"two",2,"three",3      \e
+            variant:int32:\-8                                 \e
+            objpath:/org/freedesktop/sample/object/name
+
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+请注意，
+接口与方法名或信号名之间以点分隔，
+但在实际协议中，
+接口和接口成员是两个独立的字段\&.
+.SH "选项"
+.PP
+支持下列选项：
+.PP
+\fB\-\-dest=\fR\fINAME\fR
+.RS 4
+指定要接收消息的连接的名称\&.
+.RE
+.PP
+\fB\-\-print\-reply\fR
+.RS 4
+阻塞等待对所发消息的回复，
+并以便于阅读的形式打印收到的任何回复\&.
+这也意味着消息类型（\fB\-\-type=\fR）是
+\fBmethod_call\fR\&.
+.RE
+.PP
+\fB\-\-print\-reply=literal\fR
+.RS 4
+阻塞等待对所发消息的回复，
+并打印回复的正文\&.
+若回复是对象路径或字符串，
+则原样打印，
+不加标点、转义字符等\&.
+.RE
+.PP
+\fB\-\-reply\-timeout=\fR\fIMSEC\fR
+.RS 4
+最多等待
+\fIMSEC\fR
+毫秒的回复\&.
+默认值由实现决定，
+通常为 25 秒\&.
+.RE
+.PP
+\fB\-\-system\fR
+.RS 4
+发送到系统消息总线\&.
+.RE
+.PP
+\fB\-\-session\fR
+.RS 4
+发送到会话消息总线\&.
+（这是默认值\&.）
+.RE
+.PP
+\fB\-\-bus=\fR\fIADDRESS\fR
+.RS 4
+在
+\fIADDRESS\fR
+处的消息总线上注册，
+通常是一个
+\fBdbus\-daemon\fR\&.
+.RE
+.PP
+\fB\-\-peer=\fR\fIADDRESS\fR
+.RS 4
+向
+\fIADDRESS\fR
+处的非消息总线 D\-Bus 服务器发送消息\&.
+在这种情况下，
+\fBdbus\-send\fR
+不会调用
+Hello
+方法\&.
+.RE
+.PP
+\fB\-\-sender=\fR\fINAME\fR
+.RS 4
+在发送消息前请求拥有名称
+\fINAME\fR
+的所有权\&.
+当
+\fBdbus\-send\fR
+退出时，该名称将被释放\&.
+.RE
+.PP
+\fB\-\-type=\fR\fITYPE\fR
+.RS 4
+指定
+\fBmethod_call\fR
+或
+\fBsignal\fR
+（默认为 "\fBsignal\fR"）\&.
+.RE
+.SH "退出状态"
+.PP
+退出状态 0 表示成功\&.
+非零退出状态表示发生了某种失败，
+包括无效参数、
+无法连接到 \-\-bus 或 \-\-peer、
+无法获得 \-\-sender 名称、
+等待方法调用的回复时超时，
+或作为方法调用的回复收到一个错误\&.
+.SH "作者"
+.PP
+dbus\-send 由 Philip Blundell 编写\&.
+.SH "报告缺陷"
+.PP
+请把缺陷报告发送到 D\-Bus 邮件列表或缺陷跟踪器，
+参见
+\m[blue]\fBhttps://www\&.freedesktop\&.org/wiki/Software/dbus/\fR\m[]
