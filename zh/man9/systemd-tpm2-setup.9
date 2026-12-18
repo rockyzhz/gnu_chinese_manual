@@ -1,0 +1,87 @@
+.ll 140
+.TH "SYSTEMD-TPM2-SETUP" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-tpm2-setup&.service, systemd-tpm2-setup-early&.service, systemd-tpm2-setup - 设置 TPM2 存储根密钥（SRK）并在启动时初始化 NvPCR
+.SH "概述"
+.PP
+systemd-tpm2-setup&.service
+.PP
+/usr/lib/systemd/systemd-tpm2-setup
+.SH "描述"
+.PP
+systemd-tpm2-setup&.service
+和
+systemd-tpm2-setup-early&.service
+是一组服务，
+用于在存储根密钥（SRK）尚未生成时生成它，
+并将其存入 TPM\&.
+若定义了 NvPCR（TPM NV Index 中的附加 PCR 寄存器），
+则用锚定密钥（anchoring secret）对它们进行初始化\&.
+.PP
+这些服务会把 SRK 密钥对的公钥以 PEM 文件形式存放在
+/run/systemd/tpm2-srk-public-key\&.pem
+和
+/var/lib/systemd/tpm2-srk-public-key\&.pem\&.
+它们还会以 TPM2B_PUBLIC 格式存放在
+/run/systemd/tpm2-srk-public-key\&.tpm2_public
+和
+/var/lib/systemd/tpm2-srk-public-key\&.tpm2b_public\&.
+.PP
+systemd-tpm2-setup-early\&.service
+在启动的很早期运行（可能在 initrd 中），
+把 SRK 公钥写入
+/run/systemd/tpm2-srk-public-key\&.*
+（因为这么早
+/var/
+通常还不可访问），
+而
+systemd-tpm2-setup\&.service
+在稍后的启动阶段运行，
+把公钥保存到
+/var/lib/systemd/tpm2-srk-public-key\&.*\&.
+.SH "文件"
+.PP
+/run/systemd/tpm2-srk-public-key\&.pem, /run/systemd/tpm2-srk-public-key\&.tpm2b_public
+.RS 4
+以 PEM 和 TPM2B_PUBLIC 格式表示的 SRK 公钥，
+在早期启动阶段写入\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+/var/lib/systemd/tpm2-srk-public-key\&.pem, /var/lib/systemd/tpm2-srk-public-key\&.tpm2_public
+.RS 4
+以 PEM 和 TPM2B_PUBLIC 格式表示的 SRK 公钥，
+在稍后的启动阶段写入（待
+/var/
+可用之后）\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+/usr/lib/nvpcr/*\&.nvpcr
+.RS 4
+NvPCR 的定义文件\&.
+.sp
+Added in version 259\&.
+.RE
+.PP
+/run/credentials/@encrypted/nvpcr-anchor\&.*
+.RS 4
+加密的 NvPCR 锚定密钥，
+通过系统凭据接收到系统中\&.
+.sp
+Added in version 259\&.
+.RE
+.PP
+$BOOT/loader/credentials/nvpcr-anchor\&.*\&.cred
+.RS 4
+加密的 NvPCR 锚定密钥，
+供内核加载器存根（即
+\fBsystemd-stub\fR(7)）读取\&.
+.sp
+Added in version 259\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1)
