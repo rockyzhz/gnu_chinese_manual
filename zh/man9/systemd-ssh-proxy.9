@@ -1,0 +1,168 @@
+'" t
+.ll 140
+.TH "SYSTEMD\-SSH\-PROXY" "9" "" "systemd 259.9" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+systemd-ssh-proxy \- 用于连接 \fBAF_VSOCK\fR 与 \fBAF_UNIX\fR 套接字的 SSH 客户端插件
+.SH "概述"
+.sp
+.nf
+Host unix/* unix%* vsock/* vsock%* vsock\-mux/* vsock\-mux%*
+    ProxyCommand /usr/lib/systemd/systemd\-ssh\-proxy %h %p
+    ProxyUseFdpass yes
+.fi
+.HP \w'\fB/usr/lib/systemd/systemd\-ssh\-proxy\fR\ 'u
+\fB/usr/lib/systemd/systemd\-ssh\-proxy\fR [地址] [端口]
+.SH "描述"
+.PP
+\fBsystemd\-ssh\-proxy\fR 是 \fBssh\fR(1) 工具的一个小型“代理”插件，
+用于连接 \fBAF_UNIX\fR 与 \fBAF_VSOCK\fR 套接字\&.
+它实现了 ssh 的 \fIProxyCommand\fR 配置选项所定义的接口\&.
+它预期与如下所示的 \fBssh_config\fR(5) 配置片段配合使用：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+Host unix/* unix%* vsock/* vsock%* vsock\-mux/* vsock\-mux%*
+    ProxyCommand /usr/lib/systemd/systemd\-ssh\-proxy %h %p
+    ProxyUseFdpass yes
+    CheckHostIP no
+
+Host \&.host
+    ProxyCommand /usr/lib/systemd/systemd\-ssh\-proxy unix/run/ssh\-unix\-local/socket %p
+    ProxyUseFdpass yes
+    CheckHostIP no
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这样的配置片段默认安装到
+/etc/ssh/ssh_config\&.d/20\-systemd\-ssh\-proxy\&.conf\&.
+.PP
+有了这些配置之后，
+以“unix/”开头后跟套接字绝对文件系统路径的主机字符串，
+对应的 SSH 连接会转到指定的套接字，
+该套接字必须是 \fBSOCK_STREAM\fR 类型\&.
+类似地，
+以“vsock/”开头后跟 \fBAF_VSOCK\fR CID 的 SSH 连接，
+会与那个 CID 建立 SSH 连接\&.
+“vsock\-mux/”后跟套接字绝对 \fBAF_UNIX\fR 文件系统路径与之类似，
+但适用于不允许主机与来宾之间直接进行
+\fBAF_VSOCK\fR 通信、
+并通过 \fBAF_UNIX\fR 套接字提供自身多路复用器的
+cloud\-hypervisor/firecracker\&.
+请参见 \m[blue]\fBcloud\-hypervisor VSOCK support\fR\m[]\&\s-2\u[1]\d\s+2 和
+\m[blue]\fBUsing the Firecracker Virtio\-vsock Device\fR\m[]\&\s-2\u[2]\d\s+2\&.
+注意“%”可以代替“/”作分隔符，
+以兼容 “scp” 和 “rsync” 等工具\&.
+.PP
+此外，连接到“\&.host”会经由 SSH 连接到本机，
+而不涉及网络\&.
+.PP
+此工具预期与 \fBsystemd-ssh-generator\fR(8) 一起使用，
+后者在 VM 或容器内运行时会把 SSH 绑定到合适的地址\&.
+\fBsystemd\-ssh\-generator\fR 预期运行在容器或 VM 来宾中，
+而 \fBsystemd\-ssh\-proxy\fR 运行在主机上，
+以便连接到容器或 VM 来宾\&.
+.SH "退出状态"
+.PP
+成功时返回 0，否则返回非零失败码\&.
+.SH "示例"
+.PP
+\fB示例 1：与 CID 为 4711 的本地 VM 通信\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ssh vsock/4711
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例 2：与由 cloud\-hypervisor/firecracker 承载的 VM 来宾通信\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ssh vsock\-mux/run/vm\-1234\&.sock
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例 3：经由 ssh 连接到本机\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ssh \&.host
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+或等价写法：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+ssh unix/run/ssh\-unix\-local/socket
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例 4：把本地文件\*(Aqfoo\*(Aq 复制到 CID 为 1348 的本地 VM\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+scp foo vsock%1348:
+.fi
+.if n \{\
+.RE
+.\}
+.SH "另见"
+.PP
+\fBsystemd\fR(1), \fBsystemd-ssh-generator\fR(8), \fBvsock\fR(7), \fBunix\fR(7), \fBssh\fR(1), \fBsshd\fR(8)
+.SH "备注"
+.IP " 1." 4
+cloud-hypervisor VSOCK support
+.RS 4
+.ad l
+\&\%https://github.com/cloud\-hypervisor/cloud\-hypervisor/
+blob/main/docs/vsock\&.md
+.RE
+.IP " 2." 4
+Using the Firecracker Virtio-vsock Device
+.RS 4
+.ad l
+\&\%https://github.com/firecracker\-microvm/firecracker/
+blob/main/docs/vsock\&.md
+.RE
