@@ -1,0 +1,241 @@
+.ll 140
+.TH "SYSTEMD\-MACHINE\-ID\-SETUP" "9" "" "systemd 259.9" "用户命令"
+.SH "名称"
+systemd\-machine\-id\-setup \- 初始化 /etc/machine\-id 中的机器 ID
+.SH "概述"
+.HP \w'\fBsystemd\-machine\-id\-setup\fR\ 'u
+\fBsystemd\-machine\-id\-setup\fR
+.SH "描述"
+.PP
+\fBsystemd\-machine\-id\-setup\fR
+可由系统安装工具使用，
+在安装时用预置的或随机生成的 ID
+初始化存放在
+/etc/machine\-id
+中的机器 ID\&.
+关于该文件的更多信息，
+参见
+\fBmachine\-id\fR(5)\&.
+.PP
+若不带
+\fB\-\-commit\fR
+开关调用该工具，
+则当
+/etc/machine\-id
+缺失或为空时，
+用一个有效的新机器 ID 初始化它\&.
+新机器 ID 将按如下方式获得：
+.sp
+.RS 4
+.ie n \{\n\h'-04' 1.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  1." 4.2
+.\}
+若
+/run/machine\-id
+中存有有效的机器 ID，
+则复制该机器 ID，
+用它初始化
+/etc/machine\-id
+中的机器 ID\&.
+若指定了
+\fB\-\-root=\fR
+或运行在 chroot 环境中，
+则跳过此步\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 2.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  2." 4.2
+.\}
+若系统已配置了有效的 D\-Bus 机器 ID，
+则复制该 D\-Bus 机器 ID，
+用它初始化
+/etc/machine\-id
+中的机器 ID\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 3.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  3." 4.2
+.\}
+若通过
+\fBsystem\&.machine_id\fR
+凭据提供了有效的机器 ID，
+则复制该机器 ID，
+用它初始化
+/etc/machine\-id
+中的机器 ID\&.
+若指定了
+\fB\-\-root=\fR
+或运行在 chroot 环境中，
+则跳过此步\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 4.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  4." 4.2
+.\}
+若在 KVM 虚拟机中运行且配置了 UUID
+（通过
+\fB\-uuid\fR
+选项），
+则用该 UUID 初始化机器 ID\&.
+调用者必须确保传入的 UUID 足够唯一，
+且对虚拟机的每次启动实例都不同\&.
+若指定了
+\fB\-\-root=\fR
+或运行在 chroot 环境中，
+则跳过此步\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 5.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  5." 4.2
+.\}
+类似地，
+若在 Linux 容器环境中运行且为该容器配置了 UUID，
+则用它初始化机器 ID\&.
+细节参见
+\m[blue]\fBContainer Interface\fR\m[]\&\s-2\u[1]\d\s+2
+的文档\&.
+若指定了
+\fB\-\-root=\fR
+或运行在 chroot 环境中，
+则跳过此步\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 6.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  6." 4.2
+.\}
+否则，随机生成一个新 ID\&.
+.RE
+.PP
+\fB\-\-commit\fR
+开关可用于把临时的机器 ID 提交到磁盘，
+使其持久化\&.
+细节参见下文\&.
+.PP
+使用
+\fBsystemd-firstboot\fR(1)
+在已挂载（但未启动）的系统映像上初始化机器 ID\&.
+.SH "选项"
+.PP
+可识别下列选项：
+.PP
+\fB\-\-root=\fR\fB\fIpath\fR\fR
+.RS 4
+接受一个目录路径作为参数\&.
+所有操作的路径都会加上给定的前缀
+\fIroot\fR
+路径，
+其中也包括
+/etc/machine\-id
+自身的路径\&.
+.sp
+Added in version 212\&.
+.RE
+.PP
+\fB\-\-image=\fR\fB\fIpath\fR\fR
+.RS 4
+接受一个设备节点或普通文件的路径作为参数\&.
+这与上文描述的
+\fB\-\-root=\fR
+类似，
+但操作对象是磁盘映像而不是目录树\&.
+.sp
+Added in version 249\&.
+.RE
+.PP
+\fB\-\-image\-policy=\fR\fB\fIpolicy\fR\fR
+.RS 4
+接受一个映像策略字符串作为参数，
+格式参见
+\fBsystemd.image\-policy\fR(7)\&.
+该策略在操作上文
+\fB\-\-image=\fR
+指定的磁盘映像时被强制执行\&.
+若未指定，
+默认为
+"*"
+策略，
+即使用映像中所有可识别的文件系统\&.
+.RE
+.PP
+\fB\-\-commit\fR
+.RS 4
+把临时的机器 ID 提交到磁盘\&.
+该命令可用于把临时机器 ID 转换为持久的机器 ID\&.
+临时机器 ID 文件是指在启动早期阶段
+从内存文件系统（通常是
+"tmpfs"）
+绑定挂载到
+/etc/machine\-id
+的文件\&.
+出现这种情况可能是因为
+/etc/
+起初是只读的，
+且当时缺少有效的机器 ID 文件\&.
+.sp
+若
+/etc/machine\-id
+不是从内存文件系统挂载而来，
+或
+/etc/
+是只读的，
+该命令不执行任何操作\&.
+该命令会以无竞态的方式
+把当前的临时机器 ID 写入磁盘并卸载
+/etc/machine\-id
+挂载点，
+以确保该文件始终有效且可被其他进程访问\&.
+.sp
+该命令主要由早期启动服务
+\fBsystemd-machine-id-commit.service\fR(8)
+使用\&.
+.sp
+Added in version 227\&.
+.RE
+.PP
+\fB\-\-print\fR
+.RS 4
+在操作完成后打印生成或提交的机器 ID\&.
+.sp
+Added in version 231\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0，
+否则返回非零失败码\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBmachine\-id\fR(5), \fBsystemd-machine-id-commit.service\fR(8), \fBdbus-uuidgen\fR(1), \fBsystemd-firstboot\fR(1)
+.SH "注意事项"
+.IP " 1." 4
+Container Interface
+.RS 4
+.ad l
+\%https://systemd.io/CONTAINER_INTERFACE
+.RE
