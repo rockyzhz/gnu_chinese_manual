@@ -1,0 +1,217 @@
+.ll 140
+.TH "SYSTEMD\-DEBUG\-GENERATOR" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd\-debug\-generator \- 调试用生成器
+.SH "概述"
+.PP
+/usr/lib/systemd/system\-generators/systemd\-debug\-generator
+.SH "描述"
+.PP
+\fBsystemd\-debug\-generator\fR
+是一个提供一些调试功能的生成器\&.
+.PP
+\fBsystemd\-debug\-generator\fR
+实现了
+\fBsystemd.generator\fR(7)
+\&.
+.SH "内核命令行"
+.PP
+\fBsystemd\-debug\-generator\fR
+可识别下列内核命令行参数：
+.PP
+\fIsystemd\&.mask=\fR, \fIrd\&.systemd\&.mask=\fR
+.RS 4
+这些选项接受一个单元名作为参数\&.
+所指定的单元在本次运行期间（即从启动到关机）
+会被屏蔽，其效果类似
+\fBsystemctl\fR(1)\*(Aqs
+\fBmask\fR
+命令\&.
+这有助于在启动时移除某些单元，
+以便调试系统启动过程\&.
+可以多次指定\&.
+带
+"rd\&."
+前缀的选项只在 initrd 中生效，
+不带前缀的那个只在宿主上生效\&.
+.sp
+Added in version 215\&.
+.RE
+.PP
+\fIsystemd\&.wants=\fR, \fIrd\&.systemd\&.wants=\fR
+.RS 4
+这些选项接受一个单元名作为参数\&.
+该单元的一个启动作业会被加入初始事务\&.
+这有助于在启动时额外启动一个或多个单元\&.
+可以多次指定\&.
+带
+"rd\&."
+前缀的选项只在 initrd 中生效，
+不带前缀的那个只在宿主上生效\&.
+.sp
+Added in version 215\&.
+.RE
+.PP
+\fIsystemd\&.debug_shell\fR, \fIrd\&.systemd\&.debug_shell\fR, \fIsystemd\&.default_debug_tty=\fR, \fIrd\&.systemd\&.default_debug_tty=\fR
+.RS 4
+若指定了
+\fBsystemd\&.debug_shell\fR
+或
+\fBrd\&.systemd\&.debug_shell\fR
+选项，
+调试 shell 服务
+"debug\-shell\&.service"
+会被拉入启动事务，
+并在早期启动阶段生成一个调试 shell\&.
+默认使用
+/dev/tty9
+，
+也可以指定特定的 tty，
+带或不带
+/dev/
+前缀均可\&.
+若要设置所用的 tty 而不启用调试 shell，
+可以使用
+\fBsystemd\&.default_debug_tty=\fR
+选项，
+它同样接受带或不带
+/dev/
+前缀的 tty\&.
+请注意，
+也可以用
+\fBsystemctl\fR(1)\*(Aqs
+\fBenable\fR
+命令持久地开启该 shell\&.
+带
+"rd\&."
+前缀的选项只在 initrd 中生效，
+不带前缀的那些只在宿主上生效\&.
+.sp
+Added in version 215\&.
+.RE
+.PP
+\fIsystemd\&.break=\fR, \fIrd\&.systemd\&.break=\fR
+.RS 4
+接受下列取值之一：
+\fBpre\-udev\fR、
+\fBpre\-basic\fR、
+\fBpre\-mount\fR
+或
+\fBpre\-switch\-root\fR
+（"rd\&." 选项的默认值）\&.
+它也接受用逗号（","）分隔的多个取值\&.
+这些选项允许在某个位置暂停启动过程
+并生成一个调试 shell\&.
+退出该 shell 后，
+系统会继续启动\&.
+带
+"rd\&."
+前缀的选项只在 initrd 中生效，
+不带前缀的那个只在宿主上生效\&.
+.sp
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.B 表\ \&1.\ \& 可用的断点
+.TS
+allbox tab(:);
+lB lB lB lB.
+T{
+断点
+T}:T{
+说明
+T}:T{
+可在 initrd 中使用
+T}:T{
+可在宿主上使用
+T}
+.T&
+l l l l
+l l l l
+l l l l
+l l l l.
+T{
+\fBpre\-udev\fR
+T}:T{
+Before starting to process kernel uevents, i\&.e\&., before systemd\-udevd\&.service starts\&.
+T}:T{
+✓
+T}:T{
+✓
+T}
+T{
+\fBpre\-basic\fR
+T}:T{
+Before leaving early boot and regular services start, i\&.e\&., before basic\&.target is reached\&.
+T}:T{
+✓
+T}:T{
+✓
+T}
+T{
+\fBpre\-mount\fR
+T}:T{
+Before the root filesystem is mounted, i\&.e\&., before sysroot\&.mount starts\&.
+T}:T{
+✓
+T}:T{
+✗
+T}
+T{
+\fBpre\-switch\-root\fR
+T}:T{
+Before switching from the initrd to the real root\&.
+T}:T{
+✓
+T}:T{
+✗
+T}
+.TE
+.sp 1
+Added in version 258\&.
+.RE
+.SH "系统凭据"
+.PP
+\fIsystemd\&.extra\-unit\&.*\fR
+.RS 4
+以
+"systemd\&.extra\-unit\&."
+为前缀的凭据
+指定要加入最终系统的额外单元\&.
+请注意，
+这些额外单元会同时加入 initrd 和最终系统\&.
+\fIConditionPathExists=!/etc/initrd\-release\fR
+可以用来确保该单元在 initrd 中被条件排除\&.
+请注意，
+这也可以用来屏蔽单元，
+只需指定一个空值即可\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIsystemd\&.unit\-dropin\&.*\fR
+.RS 4
+以
+"systemd\&.unit\-dropin\&."
+为前缀的凭据
+为最终系统中对应的单元添加放入式文件\&.
+每个凭据必须以含扩展名的完整单元名结尾\&.
+其内容必须是有效的单元放入式文件\&.
+可选地，
+单元名之后可以跟
+"~"，
+再跟不含
+"\&.conf"
+后缀的放入式文件名\&.
+若未指定，
+所生成放入式文件的名称为
+"50\-credential\&.conf"\&.
+请注意，
+这些额外的放入式文件会同时加入 initrd 和最终系统\&.
+.sp
+Added in version 256\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemctl\fR(1), \fBkernel-command-line\fR(7), \fBsystemd.system-credentials\fR(7), \fBbootup\fR(7)
