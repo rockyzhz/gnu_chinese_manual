@@ -1,0 +1,254 @@
+.\" 本文件是 Debian adduser 软件包 deluser(8) 手册页的中文翻译。
+.\" 译文仅供参考，以英文原文为准。
+.\" 原文版权声明如下（保留英文原文）：
+.\"
+.\" Copyright: 1994 Ian A. Murdock <imurdock@debian.org>
+.\"            1995 Ted Hajek <tedhajek@boombox.micro.umn.edu>
+.\"            1997-1999 Guy Maor
+.\"            2000-2003 Roland Bauerschmidt <rb@debian.org>
+.\"            2004-2025 Marc Haber <mh+debian-packages@zugschlus.de>
+.\"            2006-2009 Jörg Hoh <joerg@joerghoh.de>
+.\"            2011 Justin B Rye <jbr@edlug.org.uk>
+.\"            2016 Helge Kreutzmann <debian@helgefjell.de>
+.\"            2021-2022 Jason Franklin <jason@oneway.dev>
+.\"
+.\" This is free software; see the GNU General Public License version
+.\" 2 or later for copying conditions.  There is NO warranty.
+.ll 140
+.TH "DELUSER" "9" "" "Debian GNU/Linux" "系统管理命令"
+.SH "名称"
+deluser, delgroup - 从系统中删除用户或组
+.SH "概要"
+\fBdeluser\fP \fIuser\fP
+.br
+\fBdeluser\fP \fB\-\-system\fP [\fI选项\fP] \fIuser\fP
+.br
+\fBdeluser\fP \fB\-\-group\fP [\fI选项\fP] \fIgroup\fP
+.br
+\fBdelgroup\fP [\fI选项\fP] \fIgroup\fP
+.br
+\fBdeluser\fP [\fI选项\fP] \fIuser\fP \fIgroup\fP
+.br
+\fBdeluser\fP \fB\-\-help\fP
+.br
+\fBdeluser\fP \fB\-\-version\fP
+.SH "描述"
+\fBdeluser\fP 和 \fBdelgroup\fP 按照命令行选项，
+.br
+以及 \fI/etc/deluser.conf\fP 和 \fI/etc/adduser.conf\fP 中的配置信息，
+.br
+从系统中删除用户和组。
+.PP
+它们是 \fBuserdel\fP 和 \fBgroupdel\fP 更具 Debian 特色的前端，
+.br
+而后者更接近发行版中立。
+.br
+\fBdeluser\fP 和 \fBdelgroup\fP 可以选择删除主目录，
+.br
+甚至可以删除系统中归该用户所有的全部文件、运行自定义脚本，
+.br
+并具备其他功能。
+.PP
+全部选项的完整列表与说明见「选项」一节。
+.PP
+\fBdeluser\fP 和 \fBdelgroup\fP 可按以下三种模式之一运行：
+.SS "删除用户"
+不带 \fB\-\-group\fP 选项、只带一个非选项参数时，
+.br
+\fBdeluser\fP 会删除一个非系统用户。
+.PP
+默认情况下，\fBdeluser\fP 删除该用户时不删除主目录、
+.br
+邮件暂存文件以及系统中归该用户所有的其他文件。
+.br
+若要连带删除主目录和邮件暂存文件，请使用 \fB\-\-remove\-home\fP 选项。
+.PP
+\fB\-\-remove\-all\-files\fP 选项会删除系统中归该用户所有的全部文件。
+.br
+注意：同时启用这两个选项时，\fB\-\-remove\-home\fP 不会再有额外效果，
+.br
+因为主目录和邮件暂存文件已被 \fB\-\-remove\-all\-files\fP 覆盖。
+.PP
+如果希望在删除文件之前先做备份，可以启用 \fB\-\-backup\fP 选项，
+.br
+它会在 \fB\-\-backup\-to\fP 选项指定的目录中，
+.br
+创建一个名为 \fIusername\fP.tar.bz2 或 \fIusername\fP.tar.gz 的文件。
+.PP
+默认情况下，备份归档使用 \fBgzip\fP(1) 压缩。
+.br
+如需改变，可以把 \fB\-\-backup\-suffix\fP 选项设为
+.br
+\fBtar \-\-auto\-compress\fP 支持的任何后缀。
+.PP
+\fBdeluser\fP 拒绝删除 root 账户。
+.PP
+如果在命令行上给出 \fB\-\-system\fP 选项，
+.br
+则只有在该用户确实是系统用户时才真正执行删除。
+.br
+这样可以避免误删非系统用户。
+.br
+此外，如果该用户并不存在，程序也不会返回错误值。
+.br
+Debian 软件包的维护者脚本可以利用这一特性来删除系统用户或组，
+.br
+同时忽略它们早已被删除的情况。
+.SS "删除组"
+使用 \fB\-\-group\fP 选项调用 \fBdeluser\fP，或者直接调用 \fBdelgroup\fP 时，
+.br
+会删除一个组。
+.br
+已有用户的主组不能被删除。
+.br
+如果给出了 \fB\-\-only\-if\-empty\fP 选项，
+.br
+那么组内只要还有成员，该组就不会被删除。
+.PP
+\fB\-\-system\fP 选项的作用与删除用户时相同。
+.SS "把用户从指定组中移除"
+带两个非选项参数调用时，\fBdeluser\fP 会把用户从指定的组中移除。
+.SH "选项"
+\fBdeluser\fP 的不同模式允许不同的选项。
+.br
+如果某个选项没有列出适用模式，则它在所有模式下都被接受。
+.PP
+出于历史原因，某些选项可能存在短版本写法。
+.br
+这些写法会继续被支持，但已从文档中移除。
+.br
+建议用户改用选项的长版本写法。
+.TP
+.B \-\-backup
+把用户主目录和邮件暂存文件中包含的全部文件，
+.br
+备份到名为 \fIusername\fP.tar.bz2 或 \fIusername\fP.tar.gz 的文件中。
+.br
+适用模式：\fBdeluser\fP、\fBdeluser \-\-system\fP。
+.TP
+.BI "\-\-backup\-suffix " str
+为备份主目录选择压缩算法。
+.br
+可设为 \fBtar \-\-auto\-compress\fP 能够识别的任何后缀。
+.br
+默认为 \fI.gz\fP。
+.br
+适用模式：\fBdeluser\fP、\fBdeluser \-\-system\fP。
+.TP
+.BI "\-\-backup\-to " dir
+把备份文件放在 \fIdir\fP 中，而不是放在当前目录中。
+.br
+该选项会隐含地同时启用 \fB\-\-backup\fP。
+.br
+默认为当前工作目录。
+.br
+适用模式：\fBdeluser\fP、\fBdeluser \-\-system\fP。
+.TP
+.BI "\-\-conf " file
+使用 \fIfile\fP 代替默认的 \fI/etc/deluser.conf\fP 和 \fI/etc/adduser.conf\fP。
+.br
+可以给出多个 \-\-conf 选项。
+.TP
+.B \-\-debug
+等价于 \fB\-\-stdoutmsglevel=debug\fP。已废弃。
+.TP
+.B \-\-group
+删除一个组。
+.br
+如果程序以 \fIdelgroup\fP 的名字被调用，这是默认行为。
+.br
+适用模式：\fBdeluser\fP。
+.TP
+.B \-\-help
+显示简要说明。
+.TP
+.B \-\-only\-if\-empty
+仅当组内没有成员时才删除。
+.br
+适用模式：\fBdeluser \-\-group\fP、\fBdelgroup\fP。
+.TP
+.B \-\-quiet
+等价于 \fB\-\-stdoutmsglevel=warn\fP。已废弃。
+.TP
+.B \-\-remove\-all\-files
+从系统中删除归该用户所有的全部文件。
+.br
+注意：此时 \fB\-\-remove\-home\fP 不再有任何效果。
+.br
+如果指定了 \fB\-\-backup\fP，文件会在备份完成之后再被删除。
+.br
+适用模式：\fBdeluser\fP、\fBdeluser \-\-system\fP。
+.TP
+.B \-\-remove\-home
+删除该用户的主目录及其邮件暂存文件。
+.br
+如果指定了 \fB\-\-backup\fP，文件会在备份完成之后再被删除。
+.br
+适用模式：\fBdeluser\fP、\fBdeluser \-\-system\fP。
+.TP
+.B \-\-system
+仅当用户（组）是系统用户（组）时才删除。
+.br
+如果该用户并不存在，程序也不会返回错误值。
+.br
+适用模式：\fBdeluser\fP、\fBdeluser \-\-system\fP。
+.TP
+.B \-\-verbose
+等价于 \fB\-\-stdoutmsglevel=info\fP。已废弃。
+.TP
+.BI "\-\-stdoutmsglevel " prio
+.TQ
+.BI "\-\-stderrmsglevel " prio
+.TQ
+.BI "\-\-logmsglevel " prio
+分别设置记录到 syslog/journal 和输出到控制台的消息的最低优先级。
+.br
+取值为 \fItrace\fP、\fIdebug\fP、\fIinfo\fP、\fIwarn\fP、\fIerr\fP 和 \fIfatal\fP。
+.br
+优先级等于或高于此处设定值的消息会被输出到相应的介质。
+.br
+输出到标准错误的消息不会再在标准输出上重复一次。
+.br
+这样本地管理员就能分别控制 \fBdeluser\fP 在控制台和日志中的啰嗦程度，
+.br
+把可能令人困惑的信息只留给自己，同时仍在日志中保留有用的信息。
+.TP
+.B \-\-version
+显示版本与版权信息。
+.SH "日志记录"
+\fBdeluser\fP 采用详尽且可配置的日志机制，
+.br
+以便把输出详细程度调整到系统管理员需要的水准。
+.PP
+其工作方式与 \fBadduser\fP 相似。
+.br
+详见 \fBadduser\fP(8)。
+.SH "退出值"
+adduser(8) 中记录的退出值同样适用于 \fBdeluser\fP。
+.SH "安全性"
+\fBdeluser\fP 需要 root 权限，并通过 \fB\-\-conf\fP 命令行选项
+.br
+支持使用不同的配置文件。
+.br
+不要用 \fBsudo\fP(8) 或类似工具，
+.br
+以限定命令行参数的方式给 \fBdeluser\fP 授予部分权限。
+.br
+这种做法很容易被绕过，
+.br
+可能让用户取得本不该拥有的权限。
+.br
+如有此需求，请考虑自己写一个包装脚本，并把执行该脚本的权限授予他人。
+.SH "相关文件"
+.TP
+\fI/etc/deluser.conf\fP
+.br
+\fBdeluser\fP(8) 和 \fBdelgroup\fP(8) 的默认配置文件
+.TP
+\fI/usr/local/sbin/deluser.local\fP
+.br
+可选的本地定制附加项，参见 \fBdeluser.local\fP(8)。
+.SH "相关命令"
+\fBadduser\fP(8)、\fBdeluser.conf\fP(5)、\fBdeluser.local.conf\fP(8)、
+.br
+\fBgroupdel\fP(8)、\fBuserdel\fP(8)。
