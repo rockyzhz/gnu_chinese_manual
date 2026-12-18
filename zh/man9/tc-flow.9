@@ -1,0 +1,303 @@
+.ll 140
+.TH "Flow filter in tc" "9" "20 Oct 2015" "iproute2" "系统管理命令"
+.SH "名称"
+flow \- 基于流的流量控制过滤器
+.SH "概述"
+.TP
+映射模式：
+
+.RS
+.in +8
+.ti -8
+.BR tc " " filter " ... " "flow map key "
+.IR KEY " [ " OPS " ] [ " OPTIONS " ] "
+.RE
+.TP
+散列模式：
+
+.RS
+.in +8
+.ti -8
+.BR tc " " filter " ... " "flow hash keys "
+.IR KEY_LIST " [ "
+.B perturb
+.IR secs " ] [ " OPTIONS " ] "
+.RE
+
+.in +8
+.ti -8
+.IR OPS " := [ " OPS " ] " OP
+
+.ti -8
+.IR OPTIONS " := [ "
+.B divisor
+.IR NUM " ] [ "
+.B baseclass
+.IR ID " ] [ "
+.B match
+.IR EMATCH_TREE " ] [ "
+.B action
+.IR ACTION_SPEC " ]"
+
+.ti -8
+.IR KEY_LIST " := [ " KEY_LIST " ] " KEY
+
+.ti -8
+.IR OP " := { "
+.BR or " | " and " | " xor " | " rshift " | " addend " } "
+.I NUM
+
+.ti -8
+.IR ID " := " X : Y
+
+.ti -8
+.IR KEY " := { "
+.BR src " | " dst " | " proto " | " proto-src " | " proto-dst " | " iif " | "
+.BR priority " | " mark " | " nfct " | " nfct-src " | " nfct-dst " | "
+.BR nfct-proto-src " | " nfct-proto-dst " | " rt-classid " | " sk-uid " | "
+.BR sk-gid " | " vlan-tag " | " rxhash " }"
+.SH "描述"
+flow
+分类器用于在不必硬编码新散列函数的前提下
+扩展
+.B SFQ
+的散列能力。
+它还允许把键确定性地映射到各类别。
+.SH "选项"
+.TP
+.BI action " ACTION_SPEC"
+对匹配的数据包应用通用动作框架中的某个动作。
+.TP
+.BI baseclass " ID"
+结果类别 ID 的偏移量。
+.I ID
+可以是
+.BR root ", " none
+或形如 [\fIX\fB:\fR]\fIY\fR 的十六进制类别 ID。
+\fIX\fR 必须与 qdisc/class 的主句柄相符
+（若省略，则自动选择正确的值）。
+若整个
+.B baseclass
+被省略，则
+\fIY\fR 默认为 1。
+.TP
+.BI divisor " NUM"
+用于分类排序的桶数量。
+键值按
+.I NUM
+取模计算。
+.TP
+.BI "hash keys " KEY-LIST"
+对
+.I KEY-LIST
+中的各个键执行
+.B jhash2
+运算，
+所得结果（若给出了
+.B divisor
+则对其取模）用作类别 ID，
+并可选择加上
+.BR baseclass 
+的值进行偏移。
+可以指定一个时间间隔（以秒为单位），
+超过该间隔后，
+.BR jhash2 
+的熵源会用
+.B perturb
+参数重新生成。
+.TP
+.BI "map key " KEY
+由
+.I KEY
+标识的数据包内容被转换为类别 ID，
+数据包将被送入该类别。
+映射前该值可被
+.I OPS
+变换，其应用顺序如下：
+.RS
+.TP 4
+.BI and " NUM"
+与数值
+.I NUM
+执行按位
+.B AND
+运算。
+.TP 4
+.BI or " NUM"
+与数值
+.I NUM
+执行按位
+.B OR
+运算。
+.TP 4
+.BI xor " NUM"
+与数值
+.I NUM
+执行按位
+.B XOR
+运算。
+.TP 4
+.BI rshift " NUM"
+把
+.I KEY
+的值向右移动
+.I NUM
+位。
+.TP 4
+.BI addend " NUM"
+把
+.I NUM
+加到
+.I KEY
+的值上。
+
+.RE
+.RS
+对于
+.BR or ", " and ", " xor " and " rshift
+这些运算，
+.I NUM
+假定为无符号 32 位整数。
+对于
+.B addend
+运算，
+.I NUM
+可以复杂得多：
+它可以带负号（\&\(aq-\(aq）前缀，
+以执行减法而非加法；
+对于
+.BR src ", " dst ", " nfct-src " and " nfct-dst
+这些键，
+它也可以用 IP 地址记法给出。
+下文的示例说明了这一点。
+.RE
+.TP
+.BI match " EMATCH_TREE"
+使用扩展匹配基础设施来匹配数据包。
+允许的语法详见
+.BR tc-ematch (8)
+中对
+.I EMATCH_TREE
+的详细说明。
+.SH "键"
+在映射模式下，使用单个键（可先做置换）
+来构造类别 ID，
+所得 ID 在多数情况下是可以推导出来的。
+在散列模式下，可以指定多个键，
+对这些键做散列后用输出作为类别 ID。
+该 ID 无法事先推导，
+若指定了
+.B perturb
+间隔，
+对某个固定的数据流来说它甚至可能随时间变化。
+
+类别 ID 的范围可由
+.B divisor
+选项限制，
+该选项用作取模的模数。
+.TP
+.BR src ", " dst
+使用源地址或目的地址作为键。
+对于 IPv4 和 TIPC，
+取的是实际的地址值。
+对于 IPv6，
+128 位地址通过对四个 32 位字做异或而折叠为 32 位值。
+在所有其他情形下，
+使用内核内部的套接字地址
+（在 64 位系统上先折叠为 32 位）。
+.TP
+.B proto
+使用第四层协议号作为键。
+.TP
+.B proto-src
+使用第四层源端口作为键。
+若不可用，则改用内核内部的套接字地址。
+.TP
+.B proto-dst
+使用第四层目的端口作为键。
+若不可用，
+则把关联的内核内部 dst_entry 地址
+与数据包的三层协议号做异或后使用。
+.TP
+.B iif
+使用入接口索引作为键。
+.TP
+.B priority
+使用数据包的优先级作为键。
+通常这是 IP 首部的 DSCP/ECN 值。
+.TP
+.B mark
+使用 netfilter 的
+.B fwmark
+作为键。
+.TP
+.B nfct
+使用关联的 conntrack 表项地址作为键。
+.TP
+.BR nfct-src ", " nfct-dst ", " nfct-proto-src ", " nfct-proto-dst
+这些是
+.BR src ", " dst ", " proto-src " and " proto-dst
+感知 conntrack 的变体。
+在存在 NAT 的情况下，
+它们基本上就是应用 NAT 之前数据包首部中的值。
+.TP
+.B rt-classid
+使用数据包目的路由表项的 realm 作为键。
+.TP
+.B sk-uid
+对本地生成的数据包，
+使用发起该数据包的套接字所属的用户 ID 作为键。
+.TP
+.B sk-gid
+对本地生成的数据包，
+使用发起该数据包的套接字所属的组 ID 作为键。
+.TP
+.B vlan-tag
+使用数据包的 vlan ID 作为键。
+.TP
+.B rxhash
+使用流散列值作为键。
+
+.SH "示例"
+.TP
+经典的 SFQ 散列：
+
+.EX
+tc filter add ... flow hash \\
+	keys src,dst,proto,proto-src,proto-dst divisor 1024
+.EE
+.TP
+经典的 SFQ 散列，
+但使用来自 conntrack 的信息，
+以便与 NAT 配合时正确工作：
+
+.EX
+tc filter add ... flow hash \\
+	keys nfct-src,nfct-dst,proto,nfct-proto-src,nfct-proto-dst \\
+	divisor 1024
+.EE
+.TP
+把 192.168.0.0/24 的目的 IP 映射到类别 ID 1-256：
+
+.EX
+tc filter add ... flow map \\
+	key dst addend -192.168.0.0 divisor 256
+.EE
+.TP
+上例的另一种写法：
+
+.EX
+tc filter add ... flow map \\
+	key dst and 0xff
+.EE
+.TP
+同上，但顺序相反：
+
+.EX
+tc filter add ... flow map \\
+	key dst and 0xff xor 0xff
+.EE
+.SH "相关命令"
+.BR tc (8),
+.BR tc-ematch (8),
+.BR tc-sfq (8)
