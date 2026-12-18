@@ -1,0 +1,157 @@
+'\" t
+.ll 140
+.TH "SYSTEMD\-CAT" "9" "" "systemd 259.9" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+systemd-cat \- 把管道或程序的输出连接到日志
+.SH "概述"
+.HP \w'\fBsystemd\-cat\fR\ 'u
+\fBsystemd\-cat\fR [OPTIONS...] [COMMAND] [ARGUMENTS...]
+.HP \w'\fBsystemd\-cat\fR\ 'u
+\fBsystemd\-cat\fR [OPTIONS...]
+.SH "描述"
+.PP
+\fBsystemd\-cat\fR 可以把一条命令的标准输出和标准错误输出连接到日志，
+也可以作为 shell 管道中的过滤工具，
+把上一个管道元素产生的输出转交给日志\&.
+.PP
+如果不传入任何参数，
+\fBsystemd\-cat\fR 会把它从标准输入（stdin）读到的所有内容写入日志\&.
+.PP
+如果传入了参数，
+它们会被当作命令行执行，
+其标准输出（stdout）和标准错误输出（stderr）连接到日志，
+从而把它写出的所有内容都存入日志\&.
+.SH "选项"
+.PP
+可以理解以下选项：
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短的帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.PP
+\fB\-t\fR, \fB\-\-identifier=\fR
+.RS 4
+指定一个用于标识日志工具的短字符串\&.
+如果不指定，
+日志条目就不会设置标识字符串，
+此时改用可执行文件名（若输入来自管道则用 "cat"）来描述日志来源\&.
+.RE
+.PP
+\fB\-p\fR, \fB\-\-priority=\fR
+.RS 4
+指定所记录消息的默认优先级\&.
+可以传入 "emerg"、"alert"、"crit"、"err"、"warning"、
+.br
+"notice"、"info"、"debug" 之一，
+也可以传入 0 到 7 之间的数值（与上述同名级别对应）\&.
+这些优先级取值与 \fBsyslog\fR(3) 中定义的相同\&.
+默认值为 "info"\&.
+注意，这仅仅控制默认值；
+如果各行带有相应前缀，单行消息仍可按不同级别记录\&.
+详情参见下文 \fB\-\-level\-prefix=\fR\&.
+.RE
+.PP
+\fB\-\-stderr\-priority=\fR
+.RS 4
+指定进程标准错误输出（stderr）中消息的默认优先级\&.
+该选项的用法与上面的 \fB\-\-priority=\fR 选项相同，两者可以同时使用\&.
+同时使用时，
+\fB\-\-priority=\fR 指定标准输出（stdout）的默认优先级\&.
+.sp
+如果未指定 \fB\-\-stderr\-priority=\fR，
+stderr 的消息仍会被记录，
+并采用与 stdout 相同的默认优先级\&.
+.sp
+另外请注意，当 stdout 和 stderr 使用同一默认优先级时，
+消息会被严格排序，因为两者共用同一个通道\&.
+当默认优先级不同时，会使用两个通道，
+因此 stdout 消息与 stderr 消息之间不会严格排序——不过大致上仍会接近有序\&.
+.sp
+在版本 241 中新增\&.
+.RE
+.PP
+\fB\-\-level\-prefix=\fR
+.RS 4
+控制是否解析读取到各行的 syslog 优先级前缀\&.
+如果启用（默认），
+带有 "<5>" 之类优先级前缀的行会以优先级 5（"notice"）记录，
+其他优先级级别同理\&.
+该选项接受一个布尔参数\&.
+.RE
+.PP
+\fB\-\-namespace=\fR
+.RS 4
+指定标准 IO 应连接到的日志命名空间\&.
+关于日志命名空间的详情，参见 \fBsystemd-journald.service\fR(8)\&.
+.sp
+在版本 256 中新增\&.
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0，否则返回非零错误码\&.
+.SH "示例"
+.PP
+\fB示例\ \&1.\ \&调用程序\fR
+.PP
+下面这条命令调用 /bin/ls，
+并把它的标准输出和标准错误连接到日志：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# systemd\-cat ls
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例\ \&2.\ \&在 shell 管道中使用\fR
+.PP
+下面这条命令构建一条 shell 管道，
+同样调用 /bin/ls，
+并把它产生的输出写入日志：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# ls | systemd\-cat
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这两个示例的效果虽然非常相似，
+但第一个更可取，
+因为同一时间只有一个进程在运行，
+而且 stdout 和 stderr 都能被捕获；
+而在第二个示例中，只有 stdout 会被捕获\&.
+.SH "另见"
+.PP
+\fBsystemd\fR(1), \fBsystemctl\fR(1), \fBlogger\fR(1)
