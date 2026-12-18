@@ -1,0 +1,247 @@
+.ll 140
+.TH TIPC\-BEARER "9" "02 Jun 2015" "iproute2" "系统管理命令"
+.SH "名称"
+tipc-bearer \- 显示或修改 TIPC bearer
+.SH "概述"
+.ad l
+.in +8
+
+.ti -8
+.B tipc bearer add media udp name
+.IB "NAME " "remoteip " REMOTEIP
+.br
+
+.ti -8
+.B tipc bearer enable
+.RB "[ " domain
+.IR DOMAIN " ]"
+.RB "[ " priority
+.IR PRIORITY " ]"
+.B media
+.br
+.RB "{ { " eth " | " ib " } " device
+.IR "DEVICE" " }"
+.RB "|"
+.br
+.RB "{ " udp
+.B name
+.IR NAME
+.B localip
+.IR LOCALIP
+.RB "[ " localport
+.IR LOCALPORT " ]"
+.RB "[ " remoteip
+.IR REMOTEIP " ]"
+.RB "[ " remoteport
+.IR REMOTEPORT " ] }"
+.br
+
+.ti -8
+.B tipc bearer disable media
+.br
+.RB "{ { " eth " | " ib " } " device
+.IR "DEVICE " }"
+.RB "|"
+.br
+.RB "{ " udp
+.B name
+.IR NAME " }"
+.br
+
+.ti -8
+.B tipc bearer set
+.RB "{ " "priority "
+.IR PRIORITY
+.RB "| " tolerance
+.IR TOLERANCE
+.RB "| " window
+.IR WINDOW
+.RB "} " media
+.br
+.RB "{ { " eth " | " ib " } " device
+.IR "DEVICE" " }"
+.RB "|"
+.br
+.RB "{ " udp
+.B name
+.IR NAME " }"
+.br
+
+.ti -8
+.B tipc bearer get
+.RB "[ " "priority" " | " tolerance " | " window " ] " media
+.br
+.RB "{ { " eth " | " ib " } " device
+.IR "DEVICE" " }"
+.RB "|"
+.br
+.RB "{ " udp
+.B name
+.IR NAME
+.RB "[ " "localip " "| " "localport " "| " "remoteip " "| " "remoteport " "] }"
+.br
+
+.ti -8
+.B tipc bearer list
+.br
+
+.SH "选项"
+命令链中任意位置均可传入的选项（标志）。
+.TP
+.BR "\-h" , " --help"
+显示最后一个有效命令的帮助。例如
+.B tipc bearer --help
+将显示 bearer 的帮助，而
+.B tipc --help
+将显示通用帮助。该选项在命令行中的位置无关紧要。
+.SH "描述"
+
+.SS "Bearer 标识"
+.TP
+.BI "media " MEDIA
+.br
+指定某个 bearer 运行所使用的 TIPC 媒体类型。
+不同的媒体类型有各自不同的方式来标识唯一的 bearer。
+例如，
+.BR "ib " "and " eth
+通过
+.I DEVICE
+标识一个 bearer，而
+.B udp
+则通过
+.IR "LOCALIP " "and a " NAME
+标识。
+
+.B ib
+- InfiniBand
+.sp
+.B eth
+- 以太网
+.sp
+.B udp
+- 用户数据报协议（UDP）
+.sp
+
+.TP
+.BI "name " NAME
+.br
+逻辑 bearer 标识符，对
+.B udp
+媒体上的 bearer 有效。
+
+.TP
+.BI "device " DEVICE
+.br
+物理 bearer 设备，对
+.B eth
+和
+.B ib
+媒体上的 bearer 有效。
+
+.SS "Bearer 属性"
+
+.TP
+.B domain
+.br
+寻址域（区域），bearer 在其中建立链路并接受链路建立请求。
+
+.TP
+.B priority
+.br
+默认链路优先级，由该 bearer 之后建立的所有链路继承。
+单个 bearer 只能承载一条到特定节点的链路。
+这意味着在多 bearer 组网中，bearer 的默认链路优先级
+通常会影响与特定节点通信时选用哪个 bearer。
+关于链路优先级的更多信息请见
+.BR tipc-link (8)
+
+.TP
+.B tolerance
+.br
+默认链路容限，由该 bearer 之后建立的所有链路继承。
+关于链路容限的更多信息请见
+.BR tipc-link (8)
+
+.TP
+.B window
+.br
+默认链路窗口，由该 bearer 之后建立的所有链路继承。
+关于链路窗口大小的更多信息请见
+.BR tipc-link (8)
+
+.SS "UDP bearer 选项"
+
+.TP
+.BI "localip " LOCALIP
+.br
+为
+.B udp
+bearer 指定一个本地 IPv4/IPv6 地址。
+
+.TP
+.BI "localport " LOCALPORT
+.br
+为
+.B udp
+bearer 指定本地端口。
+若未指定端口，则使用默认端口 6118。
+
+.TP
+.BI "remoteip " REMOTEIP
+.br
+为
+.B udp
+bearer 指定一个远端 IP。
+若未指定远端 IP，该
+.B udp
+bearer 将以组播模式运行，并尝试自动发现其邻居。
+组播 IP 地址基于 TIPC 网络 ID 生成。
+若指定了远端 IP，则该
+.B udp
+bearer 以点到点模式运行。
+可以通过
+.B bearer add
+命令添加多个
+.B remoteip
+地址。
+向已存在的
+.B udp
+bearer 添加一个或多个单播
+.B remoteip
+地址，会使该 bearer 进入 replicast（复播）模式，
+其中 IP 组播通过向每个已配置的
+.B remoteip
+发送多个单播报文来模拟。
+当对端收到来自未知对端的 TIPC 发现报文时，
+该对端地址会自动加入
+.B remoteip
+（replicast）列表，因此链路只需在一侧手工配置。
+组播 bearer 不能添加
+.B remoteip
+地址。
+
+.TP
+.BI "remoteport " REMOTEPORT
+.br
+为
+.B udp
+bearer 指定远端端口。
+若未指定端口，则使用默认端口 6118。
+.SH "退出状态"
+命令成功时退出状态为 0，失败时为正整数。
+.SH "参见"
+.BR tipc (8),
+.BR tipc-link (8),
+.BR tipc-media (8),
+.BR tipc-nametable (8),
+.BR tipc-node (8),
+.BR tipc-peer (8),
+.BR tipc-socket (8)
+.br
+.SH "报告缺陷"
+请将缺陷报告到网络开发者邮件列表
+.B <netdev@vger.kernel.org>
+相关开发与维护主要在该处进行。
+您不必订阅该邮件列表即可向其发送邮件。
+.SH "作者"
+Richard Alpe <richard.alpe@ericsson.com>
