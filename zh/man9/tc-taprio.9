@@ -1,0 +1,288 @@
+.ll 140
+.TH TAPRIO "9" "25 Sept 2018" "iproute2" "系统管理命令"
+.SH "名称"
+tc-taprio \- 时间感知优先级整形器
+.SH "概述"
+.B tc qdisc ... dev
+dev
+.B parent
+classid
+.B [ handle
+major:
+.B ] taprio num_tc
+tcs
+.ti +8
+.B map
+P0 P1 P2 ...
+.B queues
+count1@offset1 count2@offset2 ...
+.ti +8
+.B base-time
+base-time
+.B clockid
+clockid
+.ti +8
+.B sched-entry
+<command 1> <gate mask 1> <interval 1>
+.ti +8
+.B sched-entry
+<command 2> <gate mask 2> <interval 2>
+.ti +8
+.B sched-entry
+<command 3> <gate mask 3> <interval 3>
+.ti +8
+.B sched-entry
+<command N> <gate mask N> <interval N>
+.ti +8
+[
+.B max-sdu
+<queueMaxSDU[TC 0]> <queueMaxSDU[TC 1]> <queueMaxSDU[TC N]> ]
+.ti +8
+[
+.B fp
+<adminStatus[TC 0]> <adminStatus[TC 1]> <adminStatus[TC N]> ]
+
+.SH "描述"
+.PP
+TAPRIO qdisc 实现了 IEEE 802.1Q-2018 第 8.6.9 节所定义的
+调度状态机的简化版本，
+它允许配置一系列门控状态，
+每个门控状态只放行一部分流量类别
+（该部分可能为空）的出站流量。
+.PP
+流量到各个硬件队列的映射方式与
+.BR mqprio (8)
+相似，因此
+.B map
+与
+.B queues
+两个参数的含义完全相同。
+.PP
+其余参数用于指定调度方案本身，
+以及调度应当从哪个时间点开始
+（它也可以表现为调度在过去就已经开始）。
+
+.SH "参数"
+.TP
+num_tc
+.br
+要使用的流量类别数量，最多支持 16 个类别。
+
+.TP
+map
+.br
+优先级到流量类别的映射表，
+把优先级 0..15 映射到指定的流量类别。
+详见
+.BR mqprio (8)
+。
+
+.TP
+queues
+.br
+给出每个流量类别所用队列范围的数量与偏移量，
+格式为
+.B count@offset.
+各流量类别的队列范围不能重叠，
+并且必须是连续的队列区间。
+
+.TP
+base-time
+.br
+以
+.B clockid
+为基准，用纳秒指定调度开始的时刻。
+若 \&'base-time\&' 是过去的时间，
+调度将从下列时刻开始：
+
+base-time + (N * cycle-time)
+
+其中 N 是使所得时刻晚于“现在”的最小整数，
+而“cycle-time”是调度中所有条目的时间间隔之和；
+
+.TP
+clockid
+.br
+指定 qdisc 内部定时器用于计时和调度事件时所使用的时钟。
+使用 full-offload 特性（标志 0x2）时必须省略该参数，
+因为此时 clockid 隐含为 /dev/ptpN
+（N 由下面这条命令给出）
+.B ethtool -T eth0 | grep \&'PTP Hardware Clock\&'
+），因此它未必与系统的 CLOCK_TAI 同步。
+
+.TP
+sched-entry
+.br
+一个调度中可以有多个
+.B sched-entry
+参数，每一个的格式为
+
+sched-entry <command> <gatemask> <interval>
+
+其中 <command> 支持以下取值：
+.RS
+.TP
+.I "S"
+表示 SetGateStates。
+.TP
+.I "H"
+表示 Set-And-Hold-MAC。
+.TP
+.I "R"
+表示 Set-And-Release-MAC。
+.RE
+.PP
+这些命令遵循 IEEE 802.1Q-2018 的定义（表 8-7）。
+.PP
+<gate mask> 是位掩码，其中每一位对应一个流量类别，
+因此第 0 位（最低位）为“开”
+表示该调度条目中流量类别 0 是“激活”的。
+.PP
+<interval> 是以纳秒为单位的时间长度，
+表示由 <command> 与 <gate mask> 所定义的状态
+在转入下一个条目之前应保持多久。
+
+.TP
+flags
+.br
+位掩码，用于指定 taprio 的不同工作模式。
+.RS
+.TP
+.I 0x1
+启用 txtime-assist 特性。
+在此模式下，taprio 会根据数据包需要发送的时间间隔设置发送时间戳，
+随后使用
+.BR etf (8)
+qdisc 对数据包排序并在恰当的时刻发出。
+第二个示例可以作为配置该模式的参考。
+.TP
+.I 0x2
+启用 full-offload 特性。
+在此模式下，taprio 会把门控控制列表传递给网卡，
+由网卡在硬件中循环执行。
+使用 full-offload 时无须指定
+.B clockid
+参数。
+
+txtime-assist 与 full-offload 两个特性互斥，
+也就是说把 flags 设为 0x3 是无效的。
+.RE
+
+.TP
+txtime-delay
+.br
+该参数专用于 txtime 卸载模式，
+它指定数据包从 taprio qdisc 到达网卡所需的最长时间。
+该值应当始终大于
+.BR etf (8)
+qdisc 中指定的 delta 值。
+
+.TP
+max-sdu
+.br
+指定一个最多含 16 个元素的数组，
+每个元素对应一个流量类别，
+与 IEEE 802.1Q-2018 中的 queueMaxSDU 表相对应。
+每个数组元素表示该流量类别出站时
+所能承载的最大 L2 负载长度。
+未填写的元素默认为 0。
+取值 0 表示该流量类别可以发送
+大小不超过端口最大 MTU 的数据包。
+
+.TP
+fp
+.br
+选择流量类别是可表达的还是可抢占的，
+详见
+.BR tc-mqprio (8)
+。
+
+.SH "示例"
+.PP
+下面的示例展示了一个包含三个流量类别
+（"num_tc 3"）的流量调度，
+这三个不同的流量类别分别称为 TC 0、TC 1 和 TC 2。
+下面的 "map" 参数可以这样来读：
+优先级为 3 的流量归入 TC 0，
+优先级为 2 的流量归入 TC 1，
+其余流量归入 TC 2。
+.PP
+该调度以 CLOCK_TAI 为基准，
+从时刻 1528743495910289987 开始。
+调度由三个条目组成，每个条目持续 300us。
+
+.EX
+# tc qdisc replace dev eth0 parent root handle 100 stab overhead 24 taprio \\
+              num_tc 3 \\
+              map 2 2 1 0 2 2 2 2 2 2 2 2 2 2 2 2 \\
+              queues 1@0 1@1 2@2 \\
+              base-time 1528743495910289987 \\
+              sched-entry S 01 300000 \\
+              sched-entry S 02 300000 \\
+              sched-entry S 04 300000 \\
+              clockid CLOCK_TAI
+.EE
+
+.PP
+下面是启用 taprio 的 txtime 卸载模式的示例。
+关于配置 ETF qdisc 的更多信息，参见
+.BR etf (8)
+。
+
+.EX
+# tc qdisc replace dev eth0 parent root handle 100 stab overhead 24 taprio \\
+              num_tc 3 \\
+              map 2 2 1 0 2 2 2 2 2 2 2 2 2 2 2 2 \\
+              queues 1@0 1@0 1@0 \\
+              base-time 1528743495910289987 \\
+              sched-entry S 01 300000 \\
+              sched-entry S 02 300000 \\
+              sched-entry S 04 400000 \\
+              flags 0x1 \\
+              txtime-delay 200000 \\
+              clockid CLOCK_TAI
+
+# tc qdisc replace dev $IFACE parent 100:1 etf skip_skb_check \\
+              offload delta 200000 clockid CLOCK_TAI
+.EE
+
+.PP
+下面是一个 full offload 模式的调度示例。
+.B base-time
+为 200 ns，
+.B cycle-time
+则隐式地计算为所有
+.B sched-entry
+时长之和
+（即 20 us + 20 us + 60 us = 100 us）。
+尽管 base-time 位于过去，
+硬件仍会在一个大于网卡当前 PTP 时刻的
+PTP 时刻开始执行该调度，
+该时刻等于 100 us 的最小整数倍再加 200 ns。
+此外，流量类别 5 的 MTU 被限制为 200 字节，
+从而使其在两个门控同时开放的时间窗口内
+对流量类别 7 造成的干扰是有界的。
+干扰由最大 SDU 的发送时间、
+加上 L2 首部长度，
+再加上 L1 开销（依据
+.BR tc-stab (8)
+中指定的长度表确定）共同决定。
+
+.EX
+# tc qdisc add dev eth0 parent root stab overhead 24 taprio \\
+              num_tc 8 \\
+              map 0 1 2 3 4 5 6 7 \\
+              queues 1@0 1@1 1@2 1@3 1@4 1@5 1@6 1@7 \\
+              max-sdu 0 0 0 0 0 200 0 0 \\
+              base-time 200 \\
+              sched-entry S 80 20000 \\
+              sched-entry S a0 20000 \\
+              sched-entry S 5f 60000 \\
+              flags 0x2
+.EE
+
+.SH "参见"
+.BR tc-stab (8)
+
+.SH "作者"
+Vinicius Costa Gomes <vinicius.gomes@intel.com>
