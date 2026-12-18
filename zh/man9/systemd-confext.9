@@ -1,0 +1,870 @@
+.ll 140
+.TH "SYSTEMD\-SYSEXT" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd\-sysext, systemd\-sysext\&.service, systemd\-sysext\-initrd\&.service, systemd\-confext, systemd\-confext\&.service, systemd\-confext\-initrd\&.service \- 激活系统扩展映像
+.SH "概述"
+.HP \w'\fBsystemd\-sysext\fR\ 'u
+\fBsystemd\-sysext\fR [OPTIONS...] COMMAND
+.PP
+systemd\-sysext\&.service
+.HP \w'\fBsystemd\-confext\fR\ 'u
+\fBsystemd\-confext\fR [OPTIONS...] COMMAND
+.PP
+systemd\-confext\&.service
+.SH "描述"
+.PP
+\fBsystemd\-sysext\fR
+用于激活／停用系统扩展映像\&.
+系统扩展映像可以在运行时动态地 \(em 用额外的文件扩展
+/usr/
+和
+/opt/
+目录层级\&.
+这在不可变系统映像上尤其有用：
+那里的
+/usr/
+和／或
+/opt/
+层级位于只读文件系统上，
+需要临时在运行时扩展，
+而不做任何持久的修改\&.
+.PP
+系统扩展映像应当包含与常规操作系统目录树类似风格的文件和目录\&.
+当一个或多个系统扩展映像被激活时，
+它们的
+/usr/
+和
+/opt/
+层级会通过
+"overlayfs"
+与宿主操作系统的同名层级合并，
+并被挂载到宿主的
+/usr/
+和
+/opt/
+之上（"合并"）\&.
+当它们被停用时，
+挂载点被再次拆解 \(em 露出未经修改的宿主原始层级（"取消合并"）\&.
+因此合并会让扩展的资源突然出现在
+/usr/
+和
+/opt/
+层级之下，
+就好像它们本就包含在基础操作系统映像里一样\&.
+取消合并则让它们再次消失，
+只留下基础操作系统映像本身所附带的文件\&.
+.PP
+扩展映像中位于
+/usr/
+和
+/opt/
+层级之外的文件与目录
+\fInot\fR
+会被合并，
+因此包含在系统扩展映像中时不起任何作用\&.
+特别地，
+扩展映像中位于
+/etc/
+和
+/var/
+的文件在激活后
+\fInot\fR
+会出现在相应层级中\&.
+.PP
+默认情况下系统扩展映像严格只读\&.
+在可变的宿主文件系统上，
+扩展合并期间
+/usr/
+和
+/opt/
+层级会变为只读，
+除非启用了可变性\&.
+可变性可以通过
+\fB\-\-mutable=\fR
+选项以及配置文件中的
+\fIMutable=\fR
+选项启用；
+更多信息参见下文「可变性」\&.
+.PP
+各类命令选项可通过配置文件全局配置\&.
+细节参见
+\fBsysext.conf\fR(5)\&.
+.PP
+系统扩展本应纯粹是追加式的，
+即只应包含底层基础操作系统映像中不存在的文件\&.
+不过底层机制（overlayfs）也允许覆盖或删除文件，
+但不建议这样做\&.
+.PP
+系统扩展映像可以下列格式提供：
+.sp
+.RS 4
+.ie n \{\n\h'-04' 1.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  1." 4.2
+.\}
+包含操作系统目录树的普通目录或 btrfs 子卷
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 2.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  2." 4.2
+.\}
+带 GPT 磁盘标签的磁盘映像，
+遵循
+\m[blue]\fBUAPI\&.2 Discoverable Partitions Specification\fR\m[]\&\s-2\u[1]\d\s+2
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 3.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  3." 4.2
+.\}
+不含分区表的磁盘映像，
+带裸 Linux 文件系统（例如 erofs、squashfs 或 ext4）
+.RE
+.PP
+这些映像格式与
+\fBsystemd\-nspawn\fR(1)
+通过
+\fB\-\-directory=\fR/\fB\-\-image=\fR
+开关所支持的格式相同，
+也与服务管理器通过
+\fBRootDirectory=\fR/\fBRootImage=\fR
+所支持的格式相同\&.
+与之类似，它们可以选择携带 Verity 认证信息\&.
+.PP
+系统扩展在目录
+/etc/extensions/、
+/run/extensions/
+和
+/var/lib/extensions/
+中查找\&.
+前两个列出的目录不适合携带大型二进制映像，
+但仍适合放置指向它们的符号链接\&.
+安装系统扩展的主要位置是
+/var/lib/extensions/\&.
+在这些搜索目录中找到的任何目录都视为基于目录的扩展映像；
+任何带
+\&.raw
+后缀的文件都视为基于磁盘映像的扩展映像\&.
+在 initrd 中调用时，
+额外的目录
+/\&.extra/sysext/
+也会纳入搜索扩展映像的目录列表\&.
+不过请注意，
+默认情况下那里找到的映像适用更严格的映像策略，
+参见下文\&.
+该目录由
+\fBsystemd\-stub\fR(7)
+用系统 EFI 分区中找到的扩展映像填充\&.
+.PP
+启动时若
+systemd\-sysext\&.service
+已启用，
+操作系统扩展映像会自动激活\&.
+请注意，
+该服务仅在系统扩展可能所在的底层文件系统挂载完毕之后才运行\&.
+这意味着它们不适合提供由最早启动阶段运行的子系统所处理的资源\&.
+具体而言，
+操作系统扩展映像不适合提供系统服务或
+\fBsystemd\-sysusers\fR(8)
+定义\&.
+关于以类似操作系统扩展的方式
+在磁盘映像中提供系统服务的简单机制，
+参见
+\m[blue]\fBPortable Services\fR\m[]\&\s-2\u[2]\d\s+2
+页面\&.
+请注意这两种机制在隔离性上的差别：
+系统扩展直接用额外文件扩展底层操作系统映像，
+这些文件出现的方式与它们本就在操作系统映像中附带时非常相似，
+因此不意味着任何安全隔离；
+而可移植服务则以这样或那样的方式
+意味着服务级别的沙箱\&.
+保证
+systemd\-sysext\&.service
+服务在到达
+basic\&.target
+之前完成启动；
+也就是说，
+在常规服务初始化时（即那些未使用
+\fIDefaultDependencies=no\fR
+的服务），
+系统扩展提供的文件和目录在
+/usr/
+和
+/opt/
+中可用，可以访问\&.
+.PP
+请注意，
+不存在启用／禁用已安装系统扩展映像的概念：
+所有已安装的扩展映像都会在启动时自动激活\&.
+不过，
+你可以在
+/etc/extensions/
+中放置一个与该扩展同名的空目录（不带
+\&.raw），
+以"屏蔽"系统文件夹中优先级较低的同名扩展\&.
+.PP
+版本兼容性由一套简单机制保证：
+系统扩展映像必须携带
+/usr/lib/extension\-release\&.d/extension\-release\&.\fINAME\fR
+文件，
+该文件须与映像名匹配，
+并与宿主
+os\-release
+文件比较：
+其中的
+\fIID=\fR
+字段必须匹配，
+除非该扩展设置为
+"_any"\&.
+若扩展的
+\fIID=\fR
+不是
+"_any"，
+则
+\fISYSEXT_LEVEL=\fR
+字段（若已定义）必须匹配\&.
+若后者未定义，
+则
+\fIVERSION_ID=\fR
+字段必须匹配\&.
+若扩展定义了
+\fIARCHITECTURE=\fR
+字段且其值不是
+"_any"，
+则它必须与
+\fBuname\fR(2)
+报告的内核架构一致，
+但所用的架构标识符与
+\fBsystemd.unit\fR(5)
+中描述的
+\fIConditionArchitecture=\fR
+相同\&.
+若扩展在应用后需要服务管理器重载，
+\fIEXTENSION_RELOAD_MANAGER=\fR
+可设为 1\&.
+请注意，出于前面提到的原因，
+\m[blue]\fBPortable Services\fR\m[]\&\s-2\u[2]\d\s+2
+仍是提供系统服务的推荐方式\&.
+系统扩展不应携带
+/usr/lib/os\-release
+文件
+（那会被合并进宿主的
+/usr/
+目录树，覆盖宿主的操作系统版本数据，这并不可取）\&.
+extension\-release
+文件遵循与操作系统的
+os\-release
+文件相同的格式和语义、携带相同的内容，
+但它描述的是扩展映像中所携带的资源\&.
+.PP
+\fBsystemd\-confext\fR
+概念遵循与
+\fBsystemd\-sysext\fR(8)
+功能相同的原理，
+但它不作用于
+/usr
+和
+/opt，
+\fBconfext\fR
+只扩展
+/etc\&.
+confext 映像中位于
+/etc/
+层级之外的文件与目录
+\fInot\fR
+会被合并，
+因此包含在映像中时不起任何作用\&.
+这些映像的格式与 sysext 映像相同\&.
+合并后的层级将以
+"nosuid"
+以及（除非通过
+\fB\-\-noexec=false\fR
+禁用）
+"noexec"
+方式挂载\&.
+.PP
+与 sysext 一样，confext 默认严格只读\&.
+在可变的宿主文件系统上合并 confext 会导致
+/etc/
+变为只读\&.
+与 sysext 一样，可变性可以通过
+\fB\-\-mutable=\fR
+选项启用\&.
+更多信息参见下文「可变性」\&.
+.PP
+Confext 在目录
+/run/confexts/、
+/var/lib/confexts/、
+/usr/lib/confexts/
+和
+/usr/local/lib/confexts/
+中查找\&.
+第一个列出的目录不适合携带大型二进制映像，
+但仍适合放置指向它们的符号链接\&.
+安装配置扩展的主要位置是
+/var/lib/confexts/\&.
+在这些搜索目录中找到的任何目录都视为基于目录的 confext 映像；
+任何带
+\&.raw
+后缀的文件都视为基于磁盘映像的 confext 映像\&.
+.PP
+同样，与 sysext 映像一样，
+confext 映像将包含
+/etc/extension\-release\&.d/extension\-release\&.\fINAME\fR
+文件，
+该文件须与映像名匹配
+（通常的豁免手段是
+\fIuser\&.extension\-release\&.strict\fR
+\fBxattr\fR(7)），
+其内容同样是一个或多个
+\fIID=\fR、
+\fIVERSION_ID=\fR
+和
+\fICONFEXT_LEVEL\fR\&.
+随后 confext 映像将被检查并与基础操作系统层进行匹配\&.
+.SH "用途"
+.PP
+系统映像的主要用例是不可变环境：
+在这种环境中，调试和开发工具应当可选地可用，
+但并不包含在不可变的基础操作系统映像本身中
+（例如
+\fBstrace\fR(1)
+和
+\fBgdb\fR(1)
+应当作为可选安装的附加件，
+以便让调试／开发更方便）\&.
+系统扩展映像不应被误解为通用的软件打包框架，
+因为并无可用的依赖方案：
+系统扩展应当自行携带它所需要的全部文件，
+唯独宿主系统映像中已经附带的部分除外\&.
+通常，系统扩展映像与基础操作系统映像在同一构建系统中同时构建 \(em 在同一构建系统内\&.
+.PP
+系统扩展概念的另一个用例是，
+用较新的版本临时覆盖操作系统提供的资源，
+例如把某个底层组件的本地编译开发版本
+安装到不可变的操作系统映像之上，
+而无需完整重建操作系统或修改名义上不可变的映像\&.
+（例如用
+\fBDESTDIR=/var/lib/extensions/mytest make install && systemd\-sysext refresh\fR
+"安装"一个本地构建的包，
+使其在
+/usr/
+中可用，
+如同它本就安装在操作系统映像中一样\&.）
+无论底层宿主的
+/usr/
+是作为不可变磁盘映像管理，
+还是由传统包管理器控制的（即可写的）目录树，
+此用例都适用\&.
+.PP
+借助
+\fBsystemd\-confext\fR
+可以对操作系统服务进行运行时重新配置\&.
+有时人们需要替换某些配置参数值，
+或只重启某个特定服务，
+而不部署新代码或完整部署操作系统\&.
+换句话说，
+我们希望能把最常配置的选项
+与可在运行时更新、无需重启系统即可更改的开关绑定在一起\&.
+这有助于在需要更改操作系统配置时缩短维护时间\&.
+它还提供了可靠的管理配置的手段，
+因为当
+\fBsystemd\-confext\fR
+映像被移除时，
+所有旧配置文件都会随之消失\&.
+.SH "可变性"
+.PP
+默认情况下，
+在可变的宿主文件系统上合并系统扩展
+会使
+/usr/
+和
+/opt/
+层级变为只读\&.
+合并配置扩展对
+/etc/
+也有同样效果\&.
+可变模式允许在扩展合并期间写入这些位置\&.
+.PP
+支持下列模式：
+.sp
+.RS 4
+.ie n \{\n\h'-04' 1.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  1." 4.2
+.\}
+\fBdisabled\fR:
+强制使用不可变模式，
+即使
+/var/lib/extensions\&.mutable/
+下存在写入路由目录\&.
+这是默认值\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 2.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  2." 4.2
+.\}
+\fBauto\fR:
+自动模式\&.
+默认禁用可变性，
+仅当
+/var/lib/extensions\&.mutable/
+下存在相应的写入路由目录时才启用\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 3.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  3." 4.2
+.\}
+\fBenabled\fR:
+强制使用可变模式，
+并在需要时自动在
+/var/lib/extensions\&.mutable/
+下创建写入路由目录\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 4.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  4." 4.2
+.\}
+\fBimport\fR:
+像上文
+\fBdisabled\fR
+一样强制使用不可变模式，
+但把
+/var/lib/extensions\&.mutable/
+下目录的内容合并进宿主文件系统\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 5.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  5." 4.2
+.\}
+\fBephemeral\fR:
+像上文
+\fBenabled\fR
+一样强制使用可变模式，
+但不采用
+/var/lib/extensions\&.mutable/
+下的写入路由目录，
+\fBsystemd\-sysext\fR
+改用空的临时目录\&.
+这意味着在层级被取消合并时，
+对合并层级所做的修改就会消失\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 6.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  6." 4.2
+.\}
+\fBephemeral\-import\fR:
+像上文
+\fBephemeral\fR
+一样强制使用可变模式，
+但不是忽略
+/var/lib/extensions\&.mutable/
+下写入路由目录的内容，
+而是像
+\fBimport\fR
+那样把它们合并进宿主文件系统\&.
+.RE
+.PP
+关于用
+\fB\-\-mutable=\fR
+命令行选项指定模式，
+参见下文「选项」\&.
+.PP
+除临时模式外，
+可变模式把写入路由到
+/var/lib/extensions\&.mutable/
+下的子目录\&.
+.RS 4
+对 /usr/ 的写入被导向 /var/lib/extensions\&.mutable/usr/
+.RE
+.RS 4
+对 /opt/ 的写入被导向 /var/lib/extensions\&.mutable/opt/，而
+.RE
+.RS 4
+对 /etc/ 的写入落到 /var/lib/extensions\&.mutable/etc/ 中\&.
+.RE
+.PP
+若
+/var/lib/extensions\&.mutable/
+下的
+usr/、
+opt/
+或
+etc/
+是符号链接，
+则写入被导向这些符号链接的目标\&.
+因此，
+为保持宿主文件系统的可变性，
+请创建符号链接
+.RS 4
+/var/lib/extensions\&.mutable/etc/ → /etc/
+.RE
+.RS 4
+/var/lib/extensions\&.mutable/usr/ → /usr/
+.RE
+.RS 4
+/var/lib/extensions\&.mutable/opt/ → /opt/
+.RE
+把写入路由回原始的基础目录层级\&.
+.PP
+另一种做法是，
+把一个临时文件系统挂载到
+/var/lib/extensions\&.mutable/，
+或让
+/var/lib/extensions\&.mutable/
+中的符号链接指向临时文件系统上的子目录
+（例如
+/tmp/
+之下），
+以只允许临时性的更改\&.
+请注意这与临时模式并不相同，
+因为该临时文件系统在取消合并之后仍然存在\&.
+.PP
+Added in version 256\&.
+.SH "命令"
+.PP
+下列命令为 sysext 与 confext 两个概念共同支持：
+.PP
+\fBstatus\fR
+.RS 4
+不带任何命令动词调用时，
+或指定了
+\fBstatus\fR
+时，
+显示当前的合并状态，
+sysext 分别显示
+/usr/
+与
+/opt/
+的状态，confext 显示
+/etc/
+的状态\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fBmerge\fR
+.RS 4
+把所有当前已安装的系统扩展映像合并进
+/usr/
+和
+/opt/，
+即用一个把底层层级与扩展映像中包含的内容结合起来的
+"overlayfs"
+文件系统覆盖挂载这些层级\&.
+若这些层级已被合并，该命令将失败\&.
+对 confext 而言，合并发生在
+/etc/
+目录下\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fBunmerge\fR
+.RS 4
+把所有当前已安装的系统扩展映像从
+/usr/
+和
+/opt/
+（sysext）以及
+/etc/
+（confext）中取消合并，
+即卸载先前由
+\fBmerge\fR
+创建的
+"overlayfs"
+文件系统\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fBrefresh\fR
+.RS 4
+\fBunmerge\fR
+与
+\fBmerge\fR
+的组合：
+若已挂载，
+则先临时卸载现有的
+"overlayfs"
+实例，
+再由新版本替换\&.
+在安装／移除系统扩展映像之后，
+该命令用于相应更新
+"overlayfs"
+文件系统\&.
+若执行该命令时没有安装任何系统扩展，
+则执行等同于
+\fBunmerge\fR
+的操作，
+不建立任何新的
+"overlayfs"
+实例\&.
+请注意，
+目前存在一个短暂的瞬间，
+新旧
+"overlayfs"
+文件系统都未挂载\&.
+这意味着系统扩展提供的所有资源
+会短暂消失 \(em 即使它在刷新操作期间一直存在\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fBlist\fR
+.RS 4
+显示已安装扩展映像的简要列表\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "选项"
+.PP
+\fB\-\-root=\fR
+.RS 4
+相对于指定的根目录操作，
+即不在顶层宿主
+/usr/
+和
+/opt/
+层级（sysext）
+或
+/etc/
+（confext）上建立
+"overlayfs"
+挂载，
+而是在某个指定根目录之下建立\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-force\fR
+.RS 4
+把系统扩展合并进
+/usr/
+和
+/opt/
+（sysext）
+或
+/etc/
+（confext）时，
+忽略版本不兼容性，
+即无论映像中包含的版本信息是否与宿主匹配都强制合并\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-image\-policy=\fR\fB\fIpolicy\fR\fR
+.RS 4
+接受一个映像策略字符串作为参数，
+格式参见
+\fBsystemd.image\-policy\fR(7)\&.
+该策略在操作系统扩展磁盘映像时被强制执行\&.
+若未指定，
+系统扩展默认为
+"root=verity+signed+encrypted+unprotected+absent:usr=verity+signed+encrypted+unprotected+absent"
+，
+即只使用映像中的 root 和
+/usr/
+文件系统\&.
+配置扩展默认为
+"root=verity+signed+encrypted+unprotected+absent"\&.
+在 initrd 中运行并操作存放在
+/\&.extra/sysext/
+目录中的系统扩展映像时，
+默认使用稍严格一些的策略：
+"root=signed+absent:usr=signed+absent"，
+细节参见上文\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-\-mutable=\fR\fB\fIBOOL\fR\fR\fB|\fR\fB\fIauto\fR\fR\fB|\fR\fB\fIimport\fR\fR\fB|\fR\fB\fIephemeral\fR\fR\fB|\fR\fB\fIephemeral\-import\fR\fR\fB|\fR\fB\fIhelp\fR\fR
+.RS 4
+设置可变模式\&.
+特殊值
+"help"
+会列出已知取值\&.
+.PP
+\fBno\fR
+.RS 4
+即使存在写入路由目录也强制使用不可变模式\&.
+这是默认值\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fBauto\fR
+.RS 4
+若
+/var/lib/extensions\&.mutable/
+中存在写入路由子目录或符号链接，
+则分别为
+/usr/、
+/opt/
+和
+/etc/
+启用可变模式；
+否则禁用\&.
+关于写入路由的更多信息，参见上文「可变性」\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fByes\fR
+.RS 4
+强制使用可变模式\&.
+若不存在，则在
+/var/lib/extensions\&.mutable/
+下创建写入路由目录\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fBimport\fR
+.RS 4
+不可变模式，
+但
+/var/lib/extensions\&.mutable/
+下写入路由目录的内容
+也会被合并进宿主文件系统\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fBephemeral\fR
+.RS 4
+强制使用可变模式，
+但忽略
+/var/lib/extensions\&.mutable/
+下写入路由目录的内容，
+且取消合并后对宿主文件系统所做的修改被丢弃\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fBephemeral\-import\fR
+.RS 4
+强制使用可变模式，
+其中
+/var/lib/extensions\&.mutable/
+下写入路由目录的内容
+会被合并进宿主文件系统，
+但取消合并后对宿主文件系统所做的修改被丢弃\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fBhelp\fR
+.RS 4
+列出已知取值并立即退出\&.
+.sp
+Added in version 259\&.
+.RE
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-noexec=\fR\fB\fIBOOL\fR\fR
+.RS 4
+把配置扩展合并进
+/etc/
+时，
+默认使用
+"MS_NOEXEC"
+挂载标志\&.
+该选项可用于禁用它\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-\-no\-reload\fR
+.RS 4
+与
+\fBmerge\fR、
+\fBunmerge\fR
+或
+\fBrefresh\fR
+一起使用时，
+执行变更后不重载守护进程，
+即使某个被应用的扩展通过
+\fIEXTENSION_RELOAD_MANAGER=\fR
+设为 1 而要求重载\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出送入分页器\&.
+.RE
+.PP
+\fB\-\-no\-legend\fR
+.RS 4
+不打印图例，
+即列标题和带提示的页脚\&.
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出\&.
+接受下列之一：
+"short"
+（尽可能短的输出，
+不含任何多余空白或换行）、
+"pretty"
+（同一内容的美化版本，
+带缩进和换行）或
+"off"
+（关闭 JSON 输出，默认值）\&.
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsysext.conf\fR(5), \fBsystemd\-nspawn\fR(1), \fBsystemd\-stub\fR(7), \fBimportctl\fR(1)
+.SH "注意事项"
+.IP " 1." 4
+UAPI.2 Discoverable Partitions Specification
+.RS 4
+.ad l
+\%https://uapi-group.org/specifications/specs/discoverable_partitions_specification
+.RE
+.IP " 2." 4
+Portable Services
+.RS 4
+.ad l
+\%https://systemd.io/PORTABLE_SERVICES
+.RE
