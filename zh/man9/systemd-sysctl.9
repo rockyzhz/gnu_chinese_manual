@@ -1,0 +1,201 @@
+'" t
+.ll 140
+.TH "SYSTEMD\-SYSCTL\&.SERVICE" "9" "" "systemd 259.9" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+systemd-sysctl.service, systemd-sysctl \- 在启动时配置内核参数
+.SH "概述"
+.HP \w'\fB/usr/lib/systemd/systemd\-sysctl\fR\ 'u
+\fB/usr/lib/systemd/systemd\-sysctl\fR [选项...] [\fI配置文件\fR...]
+.PP
+systemd\-sysctl\&.service
+.SH "描述"
+.PP
+systemd\-sysctl\&.service 是一个早期启动服务，
+通过调用 \fB/usr/lib/systemd/systemd\-sysctl\fR
+来配置 \fBsysctl\fR(8) 内核参数\&.
+.PP
+不带参数调用时，
+\fB/usr/lib/systemd/systemd\-sysctl\fR 会应用
+\fBsysctl.d\fR(5) 所列配置文件中全部指令\&.
+带位置参数调用时，
+则执行命令行参数指定的配置\&.
+如果指定字符串“\-”而不是文件名，
+则从标准输入读取配置\&.
+如果参数是不带任何斜杠的文件名，
+则搜索所有配置目录寻找匹配文件，
+并执行找到的优先级最高的文件\&.
+如果参数是路径，
+则直接使用该文件，
+不再在配置目录中搜索其他匹配文件\&.
+.PP
+此外还可以用 \fB\-\-prefix=\fR 选项
+限制要应用哪些 sysctl 设置\&.
+.PP
+关于 sysctl 设置的配置信息，请参见 \fBsysctl.d\fR(5)\&.
+磁盘上的 sysctl 配置更改之后，
+必须先写入 /proc/sys/ 下的文件才能生效\&.
+既可以更新特定设置，
+也可以简单地重新加载全部配置，
+参见下面的示例\&.
+.SH "选项"
+.PP
+\fB\-\-prefix=\fR
+.RS 4
+只应用带指定前缀的规则\&.
+.sp
+在版本 230 中新增\&.
+.RE
+.PP
+\fB\-\-strict\fR
+.RS 4
+失败时总是返回非零退出码
+（包括无效的 sysctl 变量名和权限不足），
+除非 sysctl 变量名以“\-”字符为前缀\&.
+.sp
+在版本 252 中新增\&.
+.RE
+.PP
+\fB\-\-inline\fR
+.RS 4
+把每个位置参数当作单独的配置行处理，
+而不是当作文件名\&.
+.sp
+在版本 259 中新增\&.
+.RE
+.PP
+\fB\-\-cat\-config\fR
+.RS 4
+把配置文件内容复制到标准输出\&.
+在每个文件之前，
+文件名会以注释形式打印\&.
+.RE
+.PP
+\fB\-\-tldr\fR
+.RS 4
+把配置文件内容复制到标准输出\&.
+只打印配置文件中“有趣”的部分，
+跳过注释和空行\&.
+在每个文件之前，
+文件名会以注释形式打印\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出管道到分页器\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短的帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "凭据"
+.PP
+\fBsystemd\-sysctl\fR 支持由
+\fIImportCredential=\fR/\fILoadCredential=\fR/\fISetCredential=\fR 实现的
+服务凭据逻辑（详情请参见 \fBsystemd.exec\fR(5)）\&.
+传入时使用以下凭据：
+.PP
+\fIsysctl\&.extra\fR
+.RS 4
+此凭据的内容可以包含额外的待处理行\&.
+凭据内容应遵循与其他
+sysctl\&.d/ 置入式配置文件相同的格式\&.
+如果传入此凭据，
+它会在从文件系统读取的全部置入文件之后处理\&.
+因此凭据中配置的设置优先于文件系统中的设置\&.
+.sp
+在版本 252 中新增\&.
+.RE
+.PP
+注意默认情况下，
+systemd\-sysctl\&.service 单元文件配置为
+从服务管理器继承“sysctl\&.extra”凭据\&.
+.SH "示例"
+.PP
+\fB示例 1：重置所有 sysctl 设置\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+systemctl restart systemd\-sysctl
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例 2：查看核心转储处理程序配置\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# sysctl kernel\&.core_pattern
+kernel\&.core_pattern = |/usr/libexec/abrt\-hook\-ccpp %s %c %p %u %g %t %P %I
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例 3：更新核心转储处理程序配置\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# /usr/lib/systemd/systemd\-sysctl \-\-prefix kernel\&.core_pattern
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这会搜索 \fBsysctl.d\fR(5) 所列的所有目录中的配置文件，
+并写入 /proc/sys/kernel/core_pattern\&.
+.PP
+\fB示例 4：按特定文件更新核心转储处理程序配置\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# /usr/lib/systemd/systemd\-sysctl 50\-coredump\&.conf
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+这会应用 50\-coredump\&.conf 中找到的所有设置\&.
+/etc/sysctl\&.d/50\-coredump\&.conf、
+/run/sysctl\&.d/50\-coredump\&.conf 或
+/usr/lib/sysctl\&.d/50\-coredump\&.conf
+会按优先级顺序被使用\&.
+.PP
+关于直接应用 sysctl 设置的各种方法，
+请参见 \fBsysctl\fR(8)\&.
+.SH "另见"
+.PP
+\fBsystemd\fR(1), \fBsysctl.d\fR(5), \fBsysctl\fR(8)
