@@ -1,0 +1,208 @@
+.ll 140
+.TH "SYSTEMD\-CRYPTSETUP" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-cryptsetup, systemd-cryptsetup@\&.service \- 全盘解密逻辑
+.SH "概述"
+.HP \w'\fBsystemd\-cryptsetup\fR\ 'u
+\fBsystemd\-cryptsetup\fR [OPTIONS...] attach VOLUME SOURCE\-DEVICE [KEY\-FILE] [CRYPTTAB\-OPTIONS]
+.HP \w'\fBsystemd\-cryptsetup\fR\ 'u
+\fBsystemd\-cryptsetup\fR [OPTIONS...] detach VOLUME
+.PP
+systemd\-cryptsetup@\&.service
+.PP
+system\-systemd\ex2dcryptsetup\&.slice
+.SH "描述"
+.PP
+\fBsystemd\-cryptsetup\fR
+用于设置（用
+\fBattach\fR）
+和拆除（用
+\fBdetach\fR）
+对加密块设备的访问\&.
+它主要在早期启动期间通过
+systemd\-cryptsetup@\&.service
+使用，
+但也可手动调用\&.
+位置参数
+\fIVOLUME\fR、
+\fISOURCE\-DEVICE\fR、
+\fIKEY\-FILE\fR
+和
+\fICRYPTTAB\-OPTIONS\fR
+的含义与
+\fBcrypttab\fR(5)
+中的字段相同\&.
+.PP
+systemd\-cryptsetup@\&.service
+是负责提供加密块设备访问的服务\&.
+它会为每个需要解密的设备各实例化一份\&.
+.PP
+systemd\-cryptsetup@\&.service
+的实例属于
+system\-systemd\ex2dcryptsetup\&.slice
+切片，
+该切片只在关机流程很晚的时候才被销毁\&.
+这使得加密设备能一直保持到文件系统被卸载为止\&.
+.PP
+systemd\-cryptsetup@\&.service
+会通过
+\m[blue]\fBpassword agent logic\fR\m[]\&\s-2\u[1]\d\s+2
+询问硬盘密码，
+以便在启动时和运行时用正确的机制向用户查询密码\&.
+.PP
+在早期启动时以及系统管理器配置被重载时，
+/etc/crypttab
+由
+\fBsystemd-cryptsetup-generator\fR(8)
+翻译成
+systemd\-cryptsetup@\&.service
+单元\&.
+.PP
+要解锁一个卷，需要密码或二进制密钥\&.
+systemd\-cryptsetup@\&.service
+按顺序尝试通过下列机制获取合适的密码或二进制密钥：
+.sp
+.RS 4
+.ie n \{\n\h'-04' 1.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  1." 4.2
+.\}
+若显式配置了密钥文件
+（通过
+/etc/crypttab
+的第三列），
+则使用从中读取的密钥\&.
+若配置了 PKCS#11 令牌、FIDO2 令牌或 TPM2 设备
+（使用
+\fIpkcs11\-uri=\fR、
+\fIfido2\-device=\fR、
+\fItpm2\-device=\fR
+选项），
+则密钥在使用前会被解密\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 2.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  2." 4.2
+.\}
+若未以这种方式显式配置密钥文件，
+则自动从
+/etc/cryptsetup\-keys\&.d/\fIvolume\fR\&.key
+和
+/run/cryptsetup\-keys\&.d/\fIvolume\fR\&.key
+加载密钥文件（若存在）\&.
+这里同样地，
+若配置了 PKCS#11/FIDO2/TPM2 令牌/设备，
+以此方式找到的密钥在使用前会被解密\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 3.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  3." 4.2
+.\}
+若指定了
+\fItry\-empty\-password\fR
+选项，
+则尝试用空密码解锁该卷\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 4.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  4." 4.2
+.\}
+若
+\fIpassword\-cache=\fR
+选项设为
+"yes"
+或
+"read\-only"，
+则接着在内核密钥环中查找
+先前尝试时缓存的合适密码\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 5.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  5." 4.2
+.\}
+最后，
+向用户查询密码（可能不止一次），
+除非设置了
+\fIheadless\fR
+选项\&.
+.RE
+.PP
+若无法通过上述任何机制获取合适的密钥，
+则卷激活失败\&.
+.SH "凭据"
+.PP
+\fBsystemd\-cryptsetup\fR
+支持由
+\fIImportCredential=\fR/\fILoadCredential=\fR/\fISetCredential=\fR
+实现的服务凭据逻辑
+（细节参见
+\fBsystemd.exec\fR(5)）\&.
+"systemd\-crypsetup@root\&.service"
+（由
+\fBsystemd\-gpt\-auto\-generator\fR
+生成）
+在传入下列凭据时会使用它们：
+.PP
+\fIcryptsetup\&.passphrase\fR
+.RS 4
+该凭据指定 LUKS 卷的口令\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIcryptsetup\&.tpm2\-pin\fR
+.RS 4
+该凭据指定 TPM pin\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIcryptsetup\&.fido2\-pin\fR
+.RS 4
+该凭据指定 FIDO2 令牌 pin\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIcryptsetup\&.pkcs11\-pin\fR
+.RS 4
+该凭据指定 PKCS11 令牌 pin\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIcryptsetup\&.luks2\-pin\fR
+.RS 4
+该凭据指定通用 LUKS2 令牌模块所请求的 pin\&.
+.sp
+Added in version 256\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-cryptsetup-generator\fR(8), \fBcrypttab\fR(5), \fBsystemd-cryptenroll\fR(1), \fBcryptsetup\fR(8), \m[blue]\fBTPM2 PCR Measurements Made by systemd\fR\m[]\&\s-2\u[2]\d\s+2
+.SH "注意事项"
+.IP " 1." 4
+password agent logic
+.RS 4
+.ad l
+\%https://systemd.io/PASSWORD_AGENTS/
+.RE
+.IP " 2." 4
+TPM2 PCR Measurements Made by systemd
+.RS 4
+.ad l
+\%https://systemd.io/TPM2_PCR_MEASUREMENTS
+.RE
