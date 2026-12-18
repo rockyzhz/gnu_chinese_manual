@@ -1,0 +1,101 @@
+.ll 140
+.TH "SYSTEMD-SHUTDOWN" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-poweroff\&.service, systemd-halt\&.service, systemd-reboot\&.service, systemd-kexec\&.service, systemd-shutdown \- 系统关机逻辑
+.SH "概述"
+.PP
+systemd\-poweroff\&.service
+.PP
+systemd\-halt\&.service
+.PP
+systemd\-reboot\&.service
+.PP
+systemd\-kexec\&.service
+.PP
+/usr/lib/systemd/systemd\-shutdown
+.PP
+/usr/lib/systemd/system\-shutdown/
+.SH "描述"
+.PP
+systemd\-poweroff\&.service
+是一个系统服务，
+由
+poweroff\&.target
+拉入，
+负责实际的系统关机操作\&.
+类似地，
+systemd\-halt\&.service
+由
+halt\&.target
+拉入，
+systemd\-reboot\&.service
+由
+reboot\&.target
+拉入，
+systemd\-kexec\&.service
+由
+kexec\&.target
+拉入，
+分别执行相应的动作\&.
+.PP
+这些服务运行时，
+会确保 PID 1 被
+/usr/lib/systemd/systemd\-shutdown
+二进制文件替换，
+随后由它负责实际的关机\&.
+在关机之前，
+该二进制文件会尝试卸载所有剩余的文件系统
+（或至少把它们重新挂载为只读）、
+禁用所有剩余的交换设备、
+分离所有剩余的存储设备，
+并终止所有剩余进程\&.
+.PP
+之所以必须把这部分代码放在独立的二进制文件中，
+是因为否则升级后重启可能会出问题 \&\(em
+正在运行的 PID 1 可能仍依赖已不再可用的库，
+从而使文件系统保持忙碌状态，
+进而无法被重新挂载为只读\&.
+.PP
+在实际执行系统关机／halt／reboot／kexec 之前不久，
+\fBsystemd\-shutdown\fR
+会运行
+/usr/lib/systemd/system\-shutdown/
+中的所有可执行文件\&.
+调用这些可执行文件时传入一个参数：
+依据所选动作而为
+"poweroff"、
+"halt"、
+"reboot"
+或
+"kexec"\&.
+该目录下的所有可执行文件并行执行，
+在全部执行完毕之前不会继续执行该动作\&.
+（不过会施加 90 秒的安全超时\&.）
+请注意，
+这些可执行文件是在
+\fI所有\fR
+服务都已关闭、
+且大部分挂载点都已卸载之后运行的
+（不过根文件系统以及
+/run/
+和各种 API 文件系统仍然存在）\&.
+这意味着，
+放入该目录的任何程序都必须准备好在这种受限的执行环境中运行，
+不能依赖
+/var/
+之类的外部服务或层级仍然存在（或可写）\&.
+.PP
+请注意，
+systemd\-poweroff\&.service
+（以及相关单元）绝不应被直接执行\&.
+应改用
+"systemctl poweroff"
+之类的命令触发系统关机\&.
+.PP
+\fBsystemd-soft-reboot.service\fR(8)
+功能提供了另一种形式的关机\&.
+它只重启操作系统的用户空间，
+内核、固件和硬件保持原样\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemctl\fR(1), \fBsystemd.special\fR(7), \fBreboot\fR(2), \fBsystemd-suspend.service\fR(8), \fBsystemd-soft-reboot.service\fR(8), \fBbootup\fR(7)
