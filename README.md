@@ -31,7 +31,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ```bash
 ./install-user.sh                          # 默认只装最常用的 coreutils 类（233 个）
-./install-user.sh --all                    # 装全部（1702 个）
+./install-user.sh --all                    # 装全部（1707 个）
 ./install-user.sh --category network,disk  # 按分类
 ./install-user.sh --only ls,grep,tar       # 按命令
 ./install.sh --all                         # 装到 /usr/local/share/man（需 root）
@@ -60,9 +60,9 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 <!-- stats:begin -->
 
-**1702 个命令**的中文手册，全部在 `zh/man9/` 下。
+**1707 个命令**的中文手册，全部在 `zh/man9/` 下。
 
-清单共 2295 个命令，已译 1702，还剩 593（74% 完成）。
+清单共 2295 个命令，已译 1707，还剩 588（74% 完成）。
 
 日常最常敲的那批基本齐了：文件和目录操作、文本处理、进程查看、用户管理、网络排查、压缩解压、磁盘挂载、终端复用，都能看到中文。
 
@@ -71,7 +71,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 - **磁盘分区与文件系统**（268 条里还缺 248）：`badblocks` `btrfs` `btrfs-balance` `btrfs-check` `btrfs-convert` `btrfs-device` `btrfs-filesystem` `btrfs-find-root` `btrfs-image` `btrfs-inspect-internal` 等
 - **容器与虚拟化**（180 条里还缺 180）：`docker` `docker-attach` `docker-bake` `docker-build` `docker-builder` `docker-builder-build` `docker-builder-prune` `docker-checkpoint` `docker-checkpoint-create` `docker-checkpoint-ls` 等
 - **其它系统工具**（154 条里还缺 136）：`ModemManager` `activate-global-python-argcomplete` `add-apt-repository` `apport-bug` `apport-cli` `apport-collect` `apport-unpack` `apt-add-repository` `apt-extracttemplates` `apt-ftparchive` 等
-- **服务、日志与 systemd**（153 条里还缺 29）：`aa-status` `apparmor_parser` `cron` `init` `logrotate` `rsyslogd` `shutdown` `sos` `sos-collect` `sos-help` 等
+- **服务、日志与 systemd**（153 条里还缺 24）：`aa-status` `apparmor_parser` `cron` `init` `logrotate` `rsyslogd` `sos` `sos-collect` `sos-report` `systemd` 等
 
 <!-- stats:end -->
 
@@ -88,7 +88,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 参与翻译
 
-还有 593 个命令没翻。任务清单和翻译规范在 `agent` 分支：
+还有 588 个命令没翻。任务清单和翻译规范在 `agent` 分支：
 
 ```bash
 git fetch origin agent && git checkout agent
