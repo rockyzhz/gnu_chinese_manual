@@ -1,0 +1,376 @@
+.ll 140
+.TH "RSYSLOGD" "9" "18 February 2025" "Version 8.2502.0" "系统管理命令"
+.SH "名称"
+rsyslogd \- 可靠且扩展的 syslogd
+.SH "概述"
+.B rsyslogd
+.RB [ " \-d " ]
+.RB [ " \-D " ]
+.RB [ " \-f "
+.I config file
+]
+.RB [ " \-i "
+.I pid file
+]
+.RB [ " \-n " ]
+.RB [ " \-N "
+.I level
+]
+.RB [ " \-o "
+.I fullconf
+]
+.RB [ " \-C " ]
+.RB [ " \-v " ]
+.LP
+.SH "描述"
+.B Rsyslogd
+是一个提供消息日志支持的系统工具\&.
+同时支持 internet 套接字和
+unix 域套接字，
+使该工具既能支持本地日志，
+也能支持远程日志\&.
+
+.B 请注意，本版本的 rsyslog 附带了大量 HTML 格式的文档\&.
+它们位于 ./doc 子目录中，
+若你通过打包系统安装 rsyslog，
+则可能在一个单独的包中\&.
+要使用 rsyslog 的高级功能，
+你
+.B 需要
+查阅 HTML 文档，
+因为手册页只涵盖运行的基本方面\&.
+.B 有关细节和配置示例，请参见 rsyslog.conf (5)
+.B 手册页以及 https://www.rsyslog.com/doc/ 上的在线文档。
+
+.BR Rsyslogd (8)
+派生自 sysklogd 软件包，
+而后者又派生自标准 BSD 源码\&.
+
+.B Rsyslogd
+提供了许多现代程序使用的日志记录方式\&.
+每条被记录的日志消息至少包含一个时间字段和一个主机名字段，
+通常还包含一个程序名字段，
+但这取决于该日志程序的可信程度\&.
+rsyslog 软件包支持通过模板自由定义输出格式\&.
+它还支持精确时间戳以及直接写入数据库\&.
+若使用数据库选项，
+可用 phpLogCon 之类的工具查看日志数据\&.
+
+虽然
+.B rsyslogd
+的源码已被大幅修改，
+但仍有几点需要说明\&.
+首先是系统性地努力确保
+rsyslogd 遵循其默认的标准 BSD 行为\&.
+当然，
+为支持模板系统，
+配置文件必须做一些改动\&.
+不过 rsyslogd 应该能够使用标准的
+syslog.conf 并表现得像原来的 syslogd 一样\&.
+然而，
+原来的 syslogd 无法正确处理经 rsyslog 增强的配置文件\&.
+最好的情况下，
+它只会生成看起来古怪的文件名\&.
+第二个需要说明的重要概念是，
+本版本的 rsyslogd
+与标准库中找到的 syslog 版本透明地交互\&.
+若某个链接到标准共享库的二进制程序无法正常工作，
+我们希望能得到一份异常行为的示例\&.
+
+主配置文件
+.I /etc/rsyslog.conf
+或用
+.B "\-f"
+选项给出的备用文件，
+会在启动时被读取\&.
+以井号
+（\fB#\fR）
+开头的行和空行都会被忽略\&.
+若解析过程中发生错误，
+出错的那一项会被忽略，
+并尝试继续解析该行的其余部分\&.
+.LP
+.SH "选项"
+.TP
+.B "\-D"
+以调试模式运行 Bison 配置解析器\&.
+当难以定位的语法错误被报出时，这可能会有帮助\&.
+请注意，
+它生成的输出非常技术性，
+原本是面向开发者的\&.
+.TP
+.B "\-d"
+打开调试模式\&.
+更多信息参见「DEBUGGING」一节\&.
+.TP
+.BI "\-f " "config file"
+指定备用配置文件，
+而不使用默认的
+.IR /etc/rsyslog.conf ","
+.TP
+.BI "\-i " "pid file"
+指定备用 pid 文件，
+而不使用默认的那个\&.
+若要在单台机器上运行多个 rsyslogd 实例，
+必须使用该选项\&.
+要禁用写入 pid 文件，
+请使用保留名 "NONE"（全大写！），
+即 "-iNONE"\&.
+.TP
+.B "\-n"
+避免自动转入后台\&.
+这在
+.B rsyslogd
+由
+.BR init (8)
+启动并控制时尤其必要\&.
+.TP
+.B "\-N " "level"
+做一次配置检查\&.
+不要以常规模式运行，
+只检查配置文件是否正确\&.
+该选项用于验证配置文件\&.
+要这样做，
+请以前台方式交互运行 rsyslogd，
+指定 -f <config-file> 和 -N level\&.
+level 参数会修改行为\&.
+目前 0 与完全不指定 -N 选项相同
+（因此这样做的意义有限），
+而 1 才真正启用相关代码\&.
+将来更高的级别将意味着更详细的输出
+（这是一个向前兼容的选项）\&.
+.TP
+.B "\-o " "fullconf"
+生成一份合并后的配置文件
+.I fullconf
+其中包含 rsyslog 的全部配置，且都在单个文件中\&.
+被包含的文件会按 rsyslog 所看到的样子展开到该文件中\&.
+该选项对排查故障很有用，
+尤其在怀疑动作处理顺序有问题时\&.
+它也可用于检查"意外"被包含进来的配置内容\&.
+.TP
+.BI "\-C"
+阻止 rsyslogd 切换到根目录\&.
+在生产环境中这几乎总不是个好主意\&.
+引入该选项是为了支持内部测试台\&.
+.TP
+.B "\-v"
+打印版本并退出\&.
+.LP
+.SH "信号"
+.B Rsyslogd
+会响应一组信号\&.
+你可以用下列方式轻易向
+.B rsyslogd
+发送信号：
+.IP
+.nf
+kill -SIGNAL $(cat /var/run/rsyslogd.pid)
+.fi
+.PP
+请注意，
+-SIGNAL 必须替换成你实际要发送的信号，
+例如 HUP\&.
+于是就变成：
+.IP
+.nf
+kill -HUP $(cat /var/run/rsyslogd.pid)
+.fi
+.PP
+.TP
+.B HUP
+这会让
+.B rsyslogd
+关闭所有已打开的文件\&.
+.TP
+.B TERM ", " QUIT
+.B Rsyslogd
+将退出\&.
+.TP
+.B INT
+.B Rsyslogd
+将退出\&.
+只有在
+.B rsyslogd
+带
+.B "\-d"
+调试选项启动、
+设置了
+.B shutdown.enable.ctl-c
+全局配置参数，
+或以 PID 1 身份运行（例如在容器中）时，
+该信号才会被处理\&.
+.TP
+.B USR1
+打开／关闭调试\&.
+该选项只能在
+.B rsyslogd
+带
+.B "\-d"
+调试选项启动时使用\&.
+.TP
+.B CHLD
+若因 wall 消息而派生了子进程，
+则等待这些子进程\&.
+.LP
+.SH "安全威胁"
+rsyslogd 守护进程有可能被
+用作拒绝服务攻击的通道\&.
+一个恶意程序很容易用
+syslog 消息淹没 rsyslogd 守护进程，
+导致日志文件占满文件系统的全部剩余空间\&.
+当然，
+启用 inet 域套接字上的日志
+会使系统暴露在本地机器上程序或个人之外的风险中\&.
+
+保护机器有多种方法：
+.IP 1.
+实施内核防火墙，限制哪些主机或网络可以
+访问 514/UDP 套接字\&.
+.IP 2.
+可以把日志导向一个隔离的或非 root 的文件系统，
+该文件系统即使被填满也不会影响机器\&.
+.IP 3.
+可以使用 ext2 文件系统，
+它可配置为限制某个文件系统的特定百分比仅供 root 使用\&.
+\fBNOTE\fP
+这需要以非 root 进程运行 rsyslogd\&.
+\fBALSO NOTE\fP
+这会阻止在默认端口上使用远程日志，
+因为 rsyslogd 将无法绑定到 514/UDP 套接字\&.
+.IP 4.
+禁用 inet 域套接字可把风险限制在本地机器上\&.
+.SS "消息重放与欺骗"
+若启用远程日志，
+消息很容易被欺骗和重放\&.
+由于消息以明文传输，
+攻击者可能利用从数据包中获得的信息做恶意之事\&.
+此外，
+攻击者可能重放录制的消息，
+或欺骗发送方的 IP 地址，
+从而导致对系统活动产生错误认知\&.
+这些都可以通过使用 GSS\-API 认证和加密来防范\&.
+启用 syslog 网络安全之前，
+务必先仔细考虑这一点\&.
+.LP
+.SH "调试"
+用
+.B "\-d"
+选项打开调试后，
+.B rsyslogd
+会根据
+.B RSYSLOG_DEBUG
+环境变量和收到的信号产生调试信息\&.
+以前台方式运行时，
+这些信息写到 stdout\&.
+还可以用
+.B RSYSLOG_DEBUGLOG
+环境变量指定一个额外的输出文件\&.
+.SH "文件"
+.PD 0
+.TP
+.I /etc/rsyslog.conf
+.BR rsyslogd
+的配置文件\&.
+确切信息参见
+.BR rsyslog.conf (5)
+.TP
+.I /dev/log
+用于读取本地 syslog 消息的 Unix 域套接字\&.
+.TP
+.I /var/run/rsyslogd.pid
+包含
+.BR rsyslogd
+进程 id 的文件\&.
+.TP
+.I prefix/lib/rsyslog
+.B rsyslogd
+模块的默认目录\&.
+.I prefix
+在编译时指定（例如 /usr/local）\&.
+.SH "环境变量"
+.TP
+.B RSYSLOG_DEBUG
+控制运行时调试支持\&.
+它包含一个选项字符串，
+可能的选项如下（均不区分大小写）：
+
+.RS
+.IP Debug
+打开调试并防止 fork\&.
+它在启动流程中比命令行选项（即 -d）更早处理，
+因此能启用更早的调试输出\&.
+与 DebugOnDemand 互斥\&.
+.IP DebugOnDemand
+启用调试但关闭调试输出\&.
+输出可通过发送 SIGUSR1 来开关\&.
+与 Debug 互斥\&.
+.IP LogFuncFlow
+打印函数的逻辑流程（进入和退出）\&.
+.IP FileTrace
+指定要跟踪 LogFuncFlow 的文件\&.
+若未设置
+（默认），
+则对所有文件提供 LogFuncFlow 跟踪\&.
+可多次设置以指定多个文件（例如 export RSYSLOG_DEBUG="LogFuncFlow
+FileTrace=vm.c FileTrace=expr.c"
+.IP PrintFuncDB
+每次打印调试信息时
+（例如中止情形！）都打印调试函数数据库的内容\&.
+.IP PrintAllDebugInfoOnExit
+在 rsyslogd 退出前立即打印全部调试信息
+（目前尚未实现！）\&.
+.IP PrintMutexAction
+互斥锁动作发生时即打印\&.
+有助于发现死锁之类的问题\&.
+.IP NoLogTimeStamp
+不给日志行加时间戳前缀
+（默认是加的）\&.
+.IP NoStdOut
+不向 stdout 输出调试消息\&.
+若未设置 RSYSLOG_DEBUGLOG，
+这意味着完全不会显示任何消息\&.
+.IP Help
+显示一份很短的命令列表 \(em
+若你无法查阅文档，希望能因此救急\&.
+.RE
+
+.TP
+.B RSYSLOG_DEBUGLOG
+若设置，
+则除 stdout 外还把（几乎）全部调试消息写入指定的日志文件\&.
+.TP
+.B RSYSLOG_MODDIR
+提供可加载模块所在的默认目录\&.
+.PD
+.SH "缺陷"
+请查阅 BUGS 文件以获取已知缺陷和麻烦事项的最新信息\&.
+.SH "更多信息"
+请访问
+.BR https://www.rsyslog.com/doc/
+以获取更多信息、教程和支持论坛\&.
+.SH "相关命令"
+.BR rsyslog.conf (5),
+.BR logger (1),
+.BR syslog (2),
+.BR syslog (3),
+.BR services (5),
+.BR savelog (8)
+.LP
+.SH "致谢"
+.B rsyslogd
+派生自 sysklogd 源码，
+后者又取自 BSD 源码\&.
+特别感谢 Greg Wettstein (greg@wind.enjellic.com)
+和 Martin Schulze (joey@linux.de) 贡献了优秀的 sysklogd 软件包\&.
+
+.PD 0
+.TP
+Rainer Gerhards
+.TP
+Adiscon GmbH
+.TP
+Grossrinderfeld, Germany
+.TP
+rgerhards@adiscon.com
+.PD
