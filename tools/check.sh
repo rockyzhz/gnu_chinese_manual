@@ -16,6 +16,8 @@ for f in zh/man*/*; do
   num="${base##*.}"
   cmd="${base%.*}"
   err=""
+  # 纯 .so 软链页：只含一行 .so 指向，跳过 .TH/NAME 检查（见 TRANSLATE.md 2.5）
+  if grep -qxE '\.so +man[0-9]/[^ ]+' "$f"; then ok=$((ok+1)); continue; fi
   [ "$sec" = "$num" ] || err="${err}节号不一致(dir=man${sec} 文件名=.${num}); "
   head -200 "$f" | grep -q '^.TH ' || err="${err}缺少.TH行; "
   thsec="$(head -200 "$f" | grep -m1 '^\.TH ' | sed -E 's/^\.TH[[:space:]]+("[^"]*"|[^[:space:]]+)[[:space:]]+"?([0-9]+)"?.*/\2/')"
