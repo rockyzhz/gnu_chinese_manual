@@ -1,0 +1,586 @@
+.ll 140
+.TH "CRON" "9" "11/05/2025" "cron" "系统管理命令"
+.SH "名称"
+cron \- 执行定时命令的守护进程（Vixie Cron）
+.SH "概述"
+.HP \w'\fBcron\fR\ 'u
+\fBcron\fR [\fB\-f\fR] [\fB\-l\fR] [\fB\-L\ \fR\fB\fIloglevel\fR\fR] [\fB\-n\ \fR\fB\fIfqdn\fR\fR] [\fB\-x\ \fR\fB\fIdebugflags\fR\fR]
+.HP \w'\fBcron\fR\ 'u
+\fBcron\fR [\fB\-N\fR]
+.SH "描述"
+.PP
+\fBcron\fR
+在进入多用户运行级别时由
+\fBsystemd\fR(1)
+直接调用\&.
+.SH "选项"
+.PP
+\fB\-f\fR
+.RS 4
+保持前台模式，不转为守护进程\&.
+.RE
+.PP
+\fB\-l\fR
+.RS 4
+为 /etc/cron\&.d 文件启用符合 LSB 的命名\&.
+不过该设置不影响
+\fI/etc/cron\&.hourly\fR、
+\fI/etc/cron\&.daily\fR、
+\fI/etc/cron\&.weekly\fR
+或
+\fI/etc/cron\&.monthly\fR
+下文件的解析\&.
+.RE
+.PP
+\fB\-n \fR\fB\fIfqdn\fR\fR
+.RS 4
+发送邮件时在主题中包含 FQDN\&.
+默认情况下，
+\fBcron\fR
+会缩写主机名\&.
+.RE
+.PP
+\fB\-N \fR
+.RS 4
+立即运行 cron 作业并退出\&.
+该选项有助于进行测试\&.
+.RE
+.PP
+\fB\-L \fR\fB\fIloglevel\fR\fR
+.RS 4
+告诉
+\fBcron\fR
+要记录
+\fIjobs\fR
+的哪些内容
+（无论该值为多少，错误都会被记录），
+其值为下列数值之和：
+.PP
+1
+.RS 4
+记录所有 cron 作业的启动
+.RE
+.PP
+2
+.RS 4
+记录所有 cron 作业的结束
+.RE
+.PP
+4
+.RS 4
+记录所有失败的作业（退出状态 != 0）
+.RE
+.PP
+8
+.RS 4
+记录所有 cron 作业的进程号
+.RE
+.sp
+默认为记录所有作业的启动（1）\&.
+若
+\fIloglevel\fR
+设为零（0），
+则禁用日志记录\&.
+取值十五（15）将选中所有选项\&.
+.RE
+.PP
+\fB\-x \fR\fB\fIdebugflags\fR\fR
+.RS 4
+告诉
+\fBcron\fR
+输出更多调试信息、更啰嗦；
+debugflags 是下列数值之和：
+.PP
+1
+.RS 4
+"ext": \&.\&.\&.
+.RE
+.PP
+2
+.RS 4
+"sch": \&.\&.\&.
+.RE
+.PP
+4
+.RS 4
+"proc": \&.\&.\&.
+.RE
+.PP
+8
+.RS 4
+"pars": \&.\&.\&.
+.RE
+.PP
+16
+.RS 4
+"load": \&.\&.
+.RE
+.PP
+32
+.RS 4
+"misc": \&.\&.\&.
+.RE
+.PP
+64
+.RS 4
+"test": \&.\&.\&.
+.RE
+.PP
+128
+.RS 4
+"bit": \&.\&.\&.
+.RE
+.sp
+.RE
+.SH "注意事项"
+.PP
+\fBcron\fR
+在其 spool 区域
+（\fI/var/spool/cron/crontabs/\fR）
+中查找 crontab 文件
+（它们以
+\fI/etc/passwd\fR
+中的账户命名）；
+找到的 crontab 会被载入内存\&.
+请注意，
+该目录中的 crontab 不应被直接访问 \(em
+应当使用
+\fBcrontab\fR(1)
+命令来访问和更新它们\&.
+.PP
+\fBcron\fR
+还会读取
+\fI/etc/crontab\fR，
+其格式略有不同
+（参见
+\fBcrontab\fR(5)）\&.
+在 Debian 中，
+\fI/etc/crontab\fR
+的内容被预设为以
+\fI/etc/cron\&.hourly\fR、
+\fI/etc/cron\&.daily\fR、
+\fI/etc/cron\&.weekly\fR
+和
+\fI/etc/cron\&.monthly\fR
+运行程序\&.
+该配置是 Debian 特有的，
+参见下文「DEBIAN SPECIFIC」下的说明\&.
+.PP
+此外，
+在 Debian 中，
+\fBcron\fR
+还会读取
+\fI/etc/cron\&.d\fR
+目录中的文件\&.
+\fBcron\fR
+以与
+\fI/etc/crontab\fR
+相同的方式处理
+\fI/etc/cron\&.d\fR
+中的文件
+（它们遵循该文件的特殊格式，
+即包含
+\fIuser\fR
+字段）\&.
+不过它们独立于
+\fI/etc/crontab\fR：
+例如，它们不会从中继承环境变量设置\&.
+这一改动是 Debian 特有的，
+参见下文「DEBIAN SPECIFIC」下的说明\&.
+.PP
+与
+\fI/etc/crontab\fR
+一样，
+\fI/etc/cron\&.d\fR
+目录中的文件也会被监视其变化\&.
+系统管理员可以用 "local" 或 "local\-foo" 之类的文件名
+在
+\fI/etc/cron\&.d/\fR
+中创建 cron 作业\&.
+.PP
+\fI/etc/crontab\fR
+和
+\fI/etc/cron\&.d\fR
+中的文件必须归 root 所有，
+且不得对组或其他用户可写\&.
+与 spool 区域不同，
+\fI/etc/cron\&.d\fR
+下的文件，
+或
+\fI/etc/cron\&.hourly\fR、
+\fI/etc/cron\&.daily\fR、
+\fI/etc/cron\&.weekly\fR
+和
+\fI /etc/cron\&.monthly\fR
+下的文件也可以是符号链接，
+只要符号链接本身及其指向的文件都归 root 所有\&.
+\fI/etc/cron\&.d\fR
+下的文件不需要可执行，
+而
+\fI/etc/cron\&.hourly\fR、
+\fI/etc/cron\&.daily\fR、
+\fI/etc/cron\&.weekly\fR
+和
+\fI/etc/cron\&.monthly\fR
+下的文件则必须可执行，
+因为它们由 run\-parts 运行
+（更多信息参见
+\fBrun-parts\fR(8)）\&.
+.PP
+随后
+\fBcron\fR
+每分钟醒来一次，
+检查所有已存储的 crontab，
+逐个检查命令看它是否应在当前分钟运行\&.
+执行命令时，
+任何输出都会作为邮件发给该 crontab 的所有者
+（若 crontab 中存在
+\fBMAILTO\fR
+环境变量，则发给其中指定的用户），
+发件人为该 crontab 的所有者
+（若 crontab 中存在
+\fBMAILFROM\fR
+环境变量，则用其中给出的邮件地址）\&.
+运行这些进程的 cron 子进程副本其名称会被强制转为大写，
+这一点在 syslog 和
+\fBps\fR(1)
+输出中可以看到\&.
+.PP
+此外，
+\fBcron\fR
+每分钟都会检查其 spool 目录的修改时间
+（或
+\fI/etc/crontab\fR
+文件的修改时间）是否发生变化，
+若有变化，
+\fBcron\fR
+就会检查所有 crontab 的修改时间，
+并重载那些已更改的\&.
+因此，
+每当 crontab 文件被修改时，
+都不需要重启
+\fBcron\fR\&.
+请注意，
+\fBcrontab\fR(1)
+命令每次更改 crontab 时都会更新 spool 目录的修改时间\&.
+.PP
+当时钟被改动不足 3 小时时
+（例如夏令时开始和结束时），
+存在需要特别考虑的情形\&.
+若时间向前跳，
+那些本应在被跳过的时间里运行的作业
+会在改动后不久运行\&.
+反过来，
+若时间向后跳不足 3 小时，
+落入重复时间的那些作业不会重新运行\&.
+.PP
+只有那些在特定时间运行的作业会受影响
+（即没有用 @hourly 指定，
+也没有在小时或分钟字段中用 \*(Aq*\*(Aq 的作业）\&.
+用通配符指定的作业会立即按新时间运行\&.
+.PP
+超过 3 小时的时钟改动被视为对时钟的校正，
+新时间会被立即采用\&.
+.PP
+\fBcron\fR
+把其动作记录到 syslog facility \*(Aqcron\*(Aq，
+日志记录可用标准的
+\fBsyslogd\fR(8)
+facility 控制\&.
+.SH "环境变量"
+.PP
+在 Debian 系统上若于
+\fI/etc/default/cron\fR
+中作了配置，
+则
+\fBcron\fR
+守护进程的本地化设置环境
+可以通过使用
+\fI/etc/environment\fR
+或使用
+\fI/etc/default/locale\fR
+来管理，
+后者的取值会覆盖前者的取值\&.
+这些文件会被读取，
+并用于设置
+\fBLANG\fR、
+\fBLC_ALL\fR
+和
+\fBLC_CTYPE\fR
+环境变量\&.
+这些变量随后用于设置邮件的字符集，
+默认为 \*(AqC\*(Aq\&.
+.PP
+这
+\fINOT\fR
+影响
+\fBcron\fR
+下运行任务的环境\&.
+关于如何修改任务的环境，
+更多信息请查阅
+\fBcrontab\fR(5)\&.
+.PP
+若存在，守护进程会使用
+\fI/etc/localtime\fR
+中的定义作为时区\&.
+.PP
+环境可以在用户的 crontab 定义中重新定义，
+但
+\fBcron\fR
+只会在单个时区中处理任务\&.
+.SH "DEBIAN 特有"
+.PP
+Debian 对
+\fBcron\fR
+引入了一些上游原本没有的改动\&.
+引入的最重要改动有：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+通过\fI/etc/crontab\fR支持
+\fI/etc/cron\&.{hourly,daily,weekly,monthly}\fR,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+支持
+\fI/etc/cron\&.d\fR
+（软件包 crontab 的 drop\-in 目录）,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+PAM 支持,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+SELinux 支持,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+auditlog 支持,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+夏令时及其它与时间相关的改动／修复,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+使用 SGID 的 crontab(1) 而非 SUID root,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+Debian 特有的文件位置和命令,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+Debian 特有的配置（/etc/default/cron）,
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+以及众多其它较小的特性和修复\&.
+.RE
+.PP
+在 Debian 中，
+对
+\fI/etc/cron\&.hourly\fR、
+\fI/etc/cron\&.daily\fR、
+\fI/etc/cron\&.weekly\fR
+和
+\fI/etc/cron\&.monthly\fR
+的支持
+是通过
+\fI/etc/crontab\fR
+文件的默认设置提供的
+（参见
+\fBcrontab\fR(5)
+中的系统级示例）\&.
+默认的系统级 crontab 包含四个任务：
+每小时、每天、每周和每月各运行一次\&.
+这些任务各自都会执行
+\fBrun-parts\fR(8)
+并把相应目录作为参数传入\&.
+若安装了
+\fBanacron\fR(8)，
+这些任务会被禁用（每小时的任务除外），
+以避免两个守护进程之间发生冲突\&.
+.PP
+如上文所述，
+这些目录下的文件必须通过若干合理性检查，
+其中包括：必须可执行、必须归 root 所有、
+不得对组或其他用户可写，
+以及若为符号链接则必须指向归 root 所有的文件\&.
+此外，
+文件名必须符合
+\fBrun-parts\fR(8)
+的文件名要求：
+必须完全由字母、数字组成，
+且只能包含特殊符号下划线（\*(Aq_\*(Aq）和连字符（\*(Aq\-\*(Aq）\&.
+任何不符合这些要求的文件
+都不会被
+\fBrun-parts\fR(8)
+执行\&.
+例如，
+任何含点号的文件都会被忽略\&.
+这样做是为了防止 cron 运行 Debian 软件包管理系统
+在处理 /etc/cron\&.d/ 中的配置文件时留下的任何文件
+（即以 \&.dpkg\-dist、\&.dpkg\-orig、\&.dpkg\-old 和 \&.dpkg\-new 结尾的文件）\&.
+.PP
+该特性可供系统管理员和软件包
+用来加入将在指定间隔运行的任务\&.
+软件包在这些目录中创建的文件
+应以提供该文件的软件包命名\&.
+.PP
+对
+\fI/etc/cron\&.d\fR
+的支持包含在
+\fBcron\fR
+守护进程自身中，
+它把该位置当作系统级 crontab spool 来处理\&.
+该目录可以包含任何定义任务的文件，
+格式与
+\fI/etc/crontab\fR
+中使用的相同，
+即与用户 cron spool 不同，
+这些文件必须在任务定义中给出要以之运行任务的用户名\&.
+.PP
+该目录中的文件必须归 root 所有，
+不需要可执行
+（它们是配置文件，就像
+\fI/etc/crontab\fR
+一样），
+且必须符合
+\fBrun-parts\fR(8)
+所用的同一命名约定：
+必须仅由大小写字母、数字、下划线和连字符组成\&.
+这意味着它们
+\fIcannot\fR
+包含任何点号\&.
+若向
+\fBcron\fR
+指定了
+\fB\-l\fR
+选项
+（该选项可通过
+\fI/etc/default/cron\fR
+设置，见下文），
+则它们必须符合 LSB 命名空间规范，
+与
+\fBrun-parts\fR(8)
+中
+\fI\-\-lsbsysinit\fR
+选项的情形完全一样\&.
+.PP
+该特性的预期用途是，
+让那些需要比
+\fI/etc/cron\&.{hourly,daily,weekly,monthly}\fR
+目录更精细控制调度方式的软件包
+可以向
+\fI/etc/cron\&.d\fR
+添加一个 crontab 文件\&.
+这类文件应以提供它们的软件包命名\&.
+.PP
+此外，
+\fBcron\fR
+的默认配置由
+\fI/etc/default/cron\fR
+控制，
+该文件由启动
+\fBcron\fR
+守护进程的 init\&.d 脚本读取\&.
+该文件决定 cron 是否读取系统的环境变量，
+并可在
+\fBcron\fR
+程序执行前为其添加额外选项，
+以配置其日志记录或定义它处理
+\fI/etc/cron\&.d\fR
+下文件的方式\&.
+.SH "相关命令"
+.PP
+\fBcrontab\fR(1),
+\fBcrontab\fR(5),
+\fBrun-parts\fR(8)
+.SH "作者"
+.PP
+\fBPaul Vixie\fR <\&paul@vix\&.com\&>
+.RS 4
+撰写了本手册页（1994）\&.
+.RE
+.PP
+\fBSteve Greenland\fR <\&stevegr@debian\&.org\&>
+.RS 4
+维护了该软件包（1996\-2005）\&.
+.RE
+.PP
+\fBJavier Fern\('andez\-Sanguino Pe\(~na\fR <\&jfs@debian\&.org\&>
+.RS 4
+维护了该软件包（2005\-2014）\&.
+.RE
+.PP
+\fBChristian Kastner\fR <\&ckk@debian\&.org\&>
+.RS 4
+维护了该软件包（2010\-2016）\&.
+.RE
+.PP
+\fBGeorges Khaznadar\fR <\&georgesk@debian\&.org\&>
+.RS 4
+维护了该软件包（2022\-2024）\&.
+.RE
+.SH "版权"
+.br
+Copyright \(co 1994 Paul Vixie
+.br
+.PP
+Distribute freely, except: don\*(Aqt remove my name from the source or documentation (don\*(Aqt take credit for my work), mark your changes (don\*(Aqt get me blamed for your possible bugs), don\*(Aqt alter or remove this notice\&. May be sold if buildable source is provided to buyer\&. No warranty of any kind, express or implied, is included with this software; use at your own risk, responsibility for damages (if any) to anyone resulting from the use of this software rests entirely with the user\&.
+.PP
+Since year 1994, many modifications were made in this manpage, authored by Debian Developers which maintained
+cron; above is a short list, more information can be found in the file
+\fI/usr/share/doc/cron/copyright\fR\&.
+.sp
