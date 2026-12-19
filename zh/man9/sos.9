@@ -1,0 +1,205 @@
+.ll 140
+.TH "sos" "9" "April 2020" "" "用户命令"
+.SH "名称"
+sos \- 收集系统日志及其它调试信息的统一工具
+.SH "概述"
+\fBsos\fR component [options]
+.SH "描述"
+\fBsos\fR 是一个诊断数据收集工具，
+供系统管理员、支持代表等人员使用，
+以协助排查单个系统或一组系统的问题\&.
+
+最为人熟知的功能是 \fBsos report\fR\&.
+
+通常，支持组织会索取一个 sos 归档，
+以收集基线配置和系统数据，
+作为开始排查流程的依据\&.
+.SH "组件"
+sos 支持若干子命令或组件\&.
+每个组件为用户提供一组不同的信息\&.
+支持的组件如下：
+.TP
+.B report
+Report 生成一份系统信息归档，
+其中包括配置文件和命令输出\&.
+报告中包含的信息基于插件，
+这些插件在检测到特定条件
+（如已安装的软件包、文件、服务或系统架构）时自动激活\&.
+
+更多信息参见 \fBsos report --help\fR 和 \fBman sos-report\fR\&.
+
+也可通过别名 \fBrep\fR 调用\&.
+.TP
+.B collect
+Collect 用于同时在多个系统上捕获报告\&.
+这些系统可以由用户在命令行上定义，
+和／或由集群软件定义
+（该软件可能存在于本地系统，
+或存在于能够获知集群中其它节点的 "primary" 系统上）\&.
+
+运行 collect 时，
+会在远程节点上运行 sos report，
+然后把生成的归档从那些节点复制到运行
+sos collect
+的本地系统\&.
+随后归档会从远程系统上移除\&.
+
+更多信息参见 \fBsos collect --help\fR 和 \fBman sos-collect\fR\&.
+
+也可通过别名 \fBsos collector\fR 或已废弃的命令
+\fBsos-collector\fR 调用\&.
+.TP
+.B clean|cleaner|mask
+该子命令接受下列三种输入之一：
+1) 一个 sos report tar 包，
+2) 一组 sos report tar 包（例如来自 \fBcollect\fR），
+或 3) 一个未打包的 sos report 目录；
+并混淆 \fBsos report\fR
+的标准后处理未涵盖到的、可能敏感的系统信息\&.
+
+这类数据包括 IP 地址、网络、MAC 地址等\&.
+该命令混淆的数据在整份报告内、
+以及同一次调用提供的各份报告之间都保持一致\&.
+此外，
+它还会注意保持已匹配数据项之间的网络拓扑关系\&.
+
+更多信息参见 \fB sos clean --help\fR 和 \fBman sos-clean\fR\&.
+
+可通过 \fBsos clean\fR、\fBsos cleaner\fR、\fBsos mask\fR 调用，
+也可通过
+\fBreport\fR
+和
+\fBcollect\fR
+的
+\fB\-\-clean\fR、\fB\-\-cleaner\fR
+或 \fB \-\-mask\fR
+选项调用\&.
+.TP
+.B help
+该子命令用于获取关于各类 SoS 命令和组件的更详细信息，
+这些信息在其它手册页或 --help 输出中无法直接获得\&.
+
+更多信息参见 \fB sos help --help\fR 和 \fB man sos-help\fR\&.
+.TP
+.B upload
+该子命令把输入文件上传到发行版定义或用户定义的目标\&.
+该文件可以是 SOS 归档，也可以是其它类型的文件，
+例如 vmcore 或日志文件\&.
+
+更多信息参见 \fB sos upload --help\fR 和 \fB man sos-upload\fR\&.
+.SH "全局选项"
+sos 各组件提供各自的一组选项，
+但下列选项可用于所有组件\&.
+.B \-\-batch
+不以交互方式提示，不会向用户询问任何数据
+.TP
+.B \-\-encrypt
+加密生成的归档，
+并通过用户提示或环境变量确定加密方式\&.
+
+带 \fB\-\-batch\fR 运行时，
+使用该选项会让 sos 查找
+\fBSOSENCRYPTKEY\fR
+或
+\fBSOSENCRYPTPASS\fR
+环境变量\&.
+若已设置，
+则会隐式启用
+\fB\-\-encrypt\-key\fR
+或
+\fB\-\-encrypt\-pass\fR
+选项，
+分别取环境变量的值\&.
+这使得无需在配置文件或命令行字符串中直接设置这些选项
+也能使用它们\&.
+请注意，
+使用加密密钥的优先级高于口令\&.
+
+否则，
+使用该选项会让 sos 提示用户选择所用的加密方式\&.
+可选项为 [P]assphrase（口令）、[K]ey（密钥）、[E]nv vars（环境变量）
+或 [N]o encryption（不加密）\&.
+若选口令或密钥，
+则会接着提示输入相应的值；
+环境变量会按上述方式获取信息；
+选择不加密则禁用加密\&.
+
+更多信息参见下文 \fB\-\-encrypt\-key\fR
+和 \fB\-\-encrypt\-pass\fR
+两节\&.
+.TP
+.B \--encrypt\-key KEY
+用 GPG 加密 sos report 生成的归档\&.
+KEY 必须是用户密钥环中已有的密钥，
+因为 GPG 不允许使用密钥文件\&.
+KEY 可以是 gpg 的 'recipient' 选项所接受的任何值\&.
+
+请注意，
+运行 sos report 的用户必须与拥有密钥环的用户一致，
+密钥即从该密钥环中获取\&.
+特别地，
+这意味着若用 sudo 运行 sos report，
+则密钥环也必须用 sudo
+（或对该账户的直接 shell 访问权限）来配置\&.
+
+用户应当知道，
+加密最终归档会使 sos 使用双倍的临时磁盘空间 \(em
+加密后的归档必须作为独立文件
+（而不是替换文件）
+写入 sos 写入归档的临时目录中\&.
+不过，
+由于加密归档与原归档大小相同，
+执行结束后临时目录被删除时就不会有额外空间消耗\&.
+
+这意味着 sos 运行结束后，
+磁盘上只剩加密后的归档\&.
+
+若出于任何原因加密失败，
+则保留原来的未加密归档\&.
+.TP
+.B \--encrypt\-pass PASS
+与 \--encrypt\-key 相同，
+但使用所提供的 PASS 做对称加密而非密钥对加密\&.
+.TP
+.B \--config\-file CONFIG
+指定备用的配置文件\&.
+.TP
+.B \-s, \--sysroot SYSROOT
+指定备用的根文件系统路径\&.
+.TP
+.B \--tmp\-dir DIRECTORY
+指定执行期间用于复制数据的备用临时目录\&.
+.TP
+.B \--threads THREADS
+指定 sos report 用于并发的线程数\&.
+默认为 4\&.
+.TP
+.B \-v, \--verbose
+提高日志详细程度\&.
+可多次指定以启用额外的调试消息\&.
+
+下表汇总了不同详细程度级别的影响：
+
+    1 (-v)   :  为 sos.log 启用调试消息。显示各个插件的启动。
+    2 (-vv)  :  同时把调试消息打印到控制台。
+    3 (-vvv) :  为归档文件操作启用调试消息。请注意这会大幅增加日志量。
+
+.TP
+.B \-q, \--quiet
+只把致命错误记录到 stderr\&.
+.TP
+.B \-z, \-\-compression-type {auto|xz|gzip|none}
+压缩最终归档输出时所用的压缩类型\&.
+若取值为 \fBnone\fP，
+则 tar 归档将不经压缩直接写出\&.
+.TP
+.B \--help
+显示用法消息\&.
+.SH "相关命令"
+.BR sos.conf (5)
+.SH "维护者"
+.nf
+Maintained on GitHub at https://github.com/sosreport/sos
+.fi
+.SH "作者与贡献者"
+参见软件包文档中的 \fBAUTHORS\fR 文件\&.
