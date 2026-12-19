@@ -1,0 +1,401 @@
+.ll 140
+.TH "SYSTEMD\-PCRPHASE\&.SERVICE" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-pcrphase.service, systemd-pcrphase-sysinit.service, systemd-pcrphase-initrd.service, systemd-pcrmachine.service, systemd-pcrproduct.service, systemd-pcrfs-root.service, systemd-pcrfs@.service, systemd-pcrnvdone.service, systemd-pcrphase-factory-reset.service, systemd-pcrphase-storage-target-mode.service, systemd-pcrextend \- 将引导阶段、机器 ID、产品 UUID 与文件系统标识度量到 TPM PCR 与 NvPCR 中
+.SH "概述"
+.PP
+systemd\-pcrphase\&.service
+.PP
+systemd\-pcrphase\-sysinit\&.service
+.PP
+systemd\-pcrphase\-initrd\&.service
+.PP
+systemd\-pcrmachine\&.service
+.PP
+systemd\-pcrproduct\&.service
+.PP
+systemd\-pcrfs\-root\&.service
+.PP
+systemd\-pcrfs@\&.service
+.PP
+systemd\-pcrnvdone\&.service
+.PP
+systemd\-pcrphase\-factory\-reset\&.service
+.PP
+systemd\-pcrphase\-storage\-target\-mode\&.service
+.PP
+/usr/lib/systemd/systemd\-pcrextend
+[\fISTRING\fR]
+.SH "描述"
+.PP
+systemd\-pcrphase\&.service、
+systemd\-pcrphase\-sysinit\&.service 与
+systemd\-pcrphase\-initrd\&.service
+是系统服务，会在启动过程中、在各个里程碑时刻
+将特定字符串度量到 TPM2 PCR 11 中\&.
+.PP
+systemd\-pcrmachine\&.service
+是系统服务，用于将机器 ID（参见
+\fBmachine-id\fR(5)）度量到 PCR 15 中\&.
+.PP
+systemd\-pcrproduct\&.service
+是系统服务，用于将固件产品 UUID（由 SMBIOS、Devicetree 等之一提供）
+度量到名为
+“hardware”
+的 NvPCR 中\&.
+.PP
+systemd\-pcrnvdone\&.service
+是系统服务，会在所有 NvPCR 完成初始化后
+将一个分隔事件度量到 PCR 9 中\&.
+.PP
+systemd\-pcrfs\-root\&.service
+与
+systemd\-pcrfs@\&.service
+是将文件系统标识信息（即挂载点、文件系统类型、标签与 UUID、分区标签与 UUID）
+度量到 PCR 15 的服务\&.
+systemd\-pcrfs\-root\&.service
+对根文件系统执行此操作，
+systemd\-pcrfs@\&.service
+则是一个模板单元，改为度量由其实例标识符所指的文件系统\&.
+.PP
+这些服务要求使用
+\fBsystemd-stub\fR(7)
+于统一内核映像（UKI）中\&.
+若 stub 未用于调用内核，它们不执行任何操作\&.
+stub 在将控制权交给内核之前，会把被调用的内核及相关厂商资源度量到 PCR 11；
+用户空间被调用后，这些服务便会用指示启动阶段的特定字面字符串
+来扩展 TPM2 PCR 11\&. 在常规启动过程中，PCR 11 会按以下字符串依次扩展：
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 1.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  1." 4.2
+.\}
+“enter\-initrd”
+\(em 在 initrd 初始化早期、
+尚未为 initrd 激活系统扩展映像之前\&.
+它充当内核初始化阶段与 initrd 开始运行并启用系统扩展映像（即随 UKI 之外发布的代码）阶段之间的屏障\&.
+（该扩展发生在
+\fBsystemd-pcrphase-initrd.service\fR(8)
+服务启动时\&.）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 2.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  2." 4.2
+.\}
+“leave\-initrd”
+\(em 在 initrd 即将切换到宿主机文件系统时\&.
+它充当 initrd 代码与宿主操作系统代码之间的屏障\&.
+（该扩展发生在
+\fBsystemd-pcrphase-sysinit.service\fR(8)
+服务停止时\&.）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 3.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  3." 4.2
+.\}
+“sysinit”
+\(em 在基本系统初始化完成（包括本地文件系统挂载完成）、
+系统开始启动常规系统服务时\&.
+（该扩展发生在
+\fBsystemd-pcrphase-sysinit.service\fR(8)
+服务启动时\&.）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 4.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  4." 4.2
+.\}
+“ready”
+\(em 在启动后期的远程文件系统激活之后（即
+remote\-fs\&.target 之后）、
+但用户被允许登录之前（即
+systemd\-user\-sessions\&.service 之前）\&.
+它充当未特权普通用户仍被禁止登录与已允许登录两个时刻之间的屏障\&.
+（该扩展发生在
+\fBsystemd-pcrphase-sysinit.service\fR(8)
+服务启动时\&.）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 5.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  5." 4.2
+.\}
+“shutdown”
+\(em 在系统开始关机时\&.
+它充当系统完全启动运行与即将关机两个时刻之间的屏障\&.
+（该扩展发生在
+systemd\-pcrphase\&.service
+服务停止时\&.）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 6.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  6." 4.2
+.\}
+“final”
+\(em 在系统关机结束时\&.
+它充当服务管理器仍在运行与系统切换到不再有服务管理的最终关机阶段两个时刻之间的屏障\&.
+（该扩展发生在
+\fBsystemd-pcrphase-sysinit.service\fR(8)
+服务停止时\&.）
+.RE
+.PP
+在常规系统生命周期中，PCR 11 会依次用字符串
+“enter\-initrd”、
+“leave\-initrd”、
+“sysinit”、
+“ready”、
+“shutdown” 与
+“final”
+进行扩展\&.
+.PP
+启动过程的特定阶段可以用一系列以冒号分隔的被度量字符串来引用（称为“阶段路径”）\&.
+例如，常规系统运行时的阶段路径是
+“enter\-initrd:leave\-initrd:sysinit:ready”，
+而 initrd 的阶段路径只有
+“enter\-initrd”\&.
+initrd 之前那个启动阶段的阶段路径是空字符串；
+由于空字符串不便传递，也可以改用单个冒号（“:”）表示\&.
+请注意，上述六个字符串只是默认字符串，
+各个系统可能在其他时刻度量其他字符串，
+从而实现不同且更细粒度的启动阶段以绑定策略\&.
+.PP
+通过将 TPM2 对象的策略绑定到特定阶段路径，
+就可以把这些对象的访问限制在启动过程的特定阶段，
+例如使根文件系统的加密密钥在系统从 initrd 切换到宿主机根文件系统之后便无法访问\&.
+.PP
+可使用
+\fBsystemd-measure\fR(1)
+预先计算特定启动阶段下 PCR 11 的期望值（通过
+\fB\-\-phase=\fR
+开关）\&.
+.PP
+\fBsystemd-gpt-auto-generator\fR(8)
+会自动把
+systemd\-pcrfs\-root\&.service
+与
+systemd\-pcrfs@\&.service
+拉入初始事务，
+用于根文件系统与
+/var/
+文件系统\&.
+\fBsystemd-fstab-generator\fR(8)
+会为
+/etc/fstab
+中所有带有
+\fBx\-systemd\&.pcrfs\fR
+挂载选项的挂载执行同样的操作\&.
+.SH "选项"
+.PP
+/usr/lib/systemd/systemd\-pcrextend
+可执行文件也可以从命令行调用，
+它接受要扩展到 PCR 或 NvPCR 中的字符串，以及以下开关：
+.PP
+\fB\-\-bank=\fR
+.RS 4
+接收要把指定字符串扩展进去的 PCR bank\&.
+若未指定，工具会自动确定所有已启用的 PCR bank，并把该字符串度量到全部 bank 中\&.
+.sp
+该选项自版本 252 起可用\&.
+.RE
+.PP
+\fB\-\-pcr=\fR
+.RS 4
+接收要扩展的 PCR 索引\&. 若指定了
+\fB\-\-machine\-id\fR
+或
+\fB\-\-file\-system=\fR，
+默认为 15；否则默认 11（除非指定了
+\fB\-\-product\-id\fR
+）\&. 不得与
+\fB\-\-nvpcr=\fR
+同时使用\&.
+.sp
+该选项自版本 255 起可用\&.
+.RE
+.PP
+\fB\-\-nvpcr=\fR
+.RS 4
+接收要扩展到的 NvPCR 名称\&.
+NvPCR 是通过 TPM NV 索引实现的额外 PCR\&.
+名称应为短字符串，例如
+“hardware”
+或
+“disk\-encryption”\&.
+若指定了
+\fB\-\-product\-id\fR，
+默认为“hardware”\&. 不得与
+\fB\-\-pcr=\fR
+同时使用\&.
+.sp
+该选项自版本 259 起可用\&.
+.RE
+.PP
+\fB\-\-tpm2\-device=\fR\fB\fIPATH\fR\fR
+.RS 4
+控制要使用的 TPM2 设备\&.
+它需要一个指向 TPM2 芯片的设备节点路径（例如
+/dev/tpmrm0）\&.
+也可以指定特殊值
+“auto”，
+以自动确定合适 TPM2 设备的设备节点（此类设备必须恰好有一个）\&.
+特殊值
+“list”
+可用于枚举当前发现的所有合适的 TPM2 设备\&.
+.sp
+该选项自版本 252 起可用\&.
+.RE
+.PP
+\fB\-\-graceful\fR
+.RS 4
+若未找到 TPM2 固件、内核子系统、内核驱动或设备支持，
+则以退出状态 0 退出（即表示成功）\&.
+若未指定此选项，
+在没有 TPM2 设备时的任何度量尝试都会导致调用失败\&.
+.sp
+该选项自版本 253 起可用\&.
+.RE
+.PP
+\fB\-\-early\fR
+.RS 4
+选择早期启动模式\&.
+具体来说，这意味着除
+/run/
+之外，
+不会尝试把 NvPCR 锚定密钥写入
+/var/lib/
+与引导加载程序分区\&.
+（与后者不同，前两者在早期启动或 initrd 中通常未挂载且不可写\&.）
+.sp
+该选项自版本 259 起可用\&.
+.RE
+.PP
+\fB\-\-machine\-id\fR
+.RS 4
+不把命令行上指定的字符串度量到 PCR 11 中，
+改为把宿主机的机器 ID 度量到 PCR 15 中\&.
+.sp
+该选项自版本 253 起可用\&.
+.RE
+.PP
+\fB\-\-product\-id\fR
+.RS 4
+不把命令行上指定的字符串度量到 PCR 11 中，
+改为把固件产品 UUID 度量到名为
+“hardware”
+的 NvPCR 中\&.
+.sp
+该选项自版本 259 起可用\&.
+.RE
+.PP
+\fB\-\-file\-system=\fR
+.RS 4
+不把命令行上指定的字符串度量到 PCR 11 中，
+改为把指定文件系统的标识信息度量到 PCR 15 中\&.
+参数必须是要度量文件系统已确立的挂载点的路径\&.
+.sp
+该选项自版本 253 起可用\&.
+.RE
+.PP
+\fB\-\-event\-type=\fR
+.RS 4
+设置本次度量的事件日志事件类型\&. 传入
+“help”
+可列出当前已定义的标识符\&.
+对
+\fB\-\-machine\-id\fR、
+\fB\-\-product\-id\fR、
+\fB\-\-file\-system=\fR
+使用相应合适的默认值，
+其它情况默认为
+“phase”\&.
+.sp
+该选项自版本 259 起可用\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+输出一段简短的帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+输出一段简短的版本字符串并退出\&.
+.RE
+.SH "文件"
+.PP
+/run/log/systemd/tpm2\-measure\&.log
+.RS 4
+度量结果会记录到
+/run/log/systemd/tpm2\-measure\&.log
+中维护的事件日志文件里，
+该文件包含一系列
+\m[blue]\fBJSON\-SEQ\fR\m[]\&\s-2\u[1]\d\s+2
+对象，其总体结构遵循
+\m[blue]\fBTCG Canonical Event Log Format (CEL\-JSON)\fR\m[]\&\s-2\u[2]\d\s+2
+事件对象（但缺少
+“recnum”
+字段）\&.
+.sp
+在度量及更新日志文件时会获取该文件上的
+\fBLOCK_EX\fR
+BSD 文件锁（\fBflock\fR(2)）\&.
+因此，打算在获取 TPM 的一致性引证及其关联的事件日志快照时，
+相关应用程序在此过程中应获取
+\fBLOCK_SH\fR
+锁\&.
+.sp
+该选项自版本 252 起可用\&.
+.RE
+.PP
+/usr/lib/nvpcr/*\&.nvpcr
+.RS 4
+NvPCR 的定义文件\&.
+.sp
+该选项自版本 259 起可用\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-stub\fR(7), \fBsystemd-measure\fR(1), \fBsystemd-gpt-auto-generator\fR(8), \fBsystemd-fstab-generator\fR(8), \m[blue]\fBTPM2 PCR Measurements Made by systemd\fR\m[]\&\s-2\u[3]\d\s+2
+.SH "注释"
+.IP " 1." 4
+JSON-SEQ
+.RS 4
+\%https://www.rfc-editor.org/rfc/rfc7464.html
+.RE
+.IP " 2." 4
+TCG Canonical Event Log Format (CEL-JSON)
+.RS 4
+\%https://trustedcomputinggroup.org/resource/canonical-event-log-format/
+.RE
+.IP " 3." 4
+TPM2 PCR Measurements Made by systemd
+.RS 4
+\%https://systemd.io/TPM2_PCR_MEASUREMENTS
+.RE

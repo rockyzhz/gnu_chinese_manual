@@ -1,0 +1,193 @@
+.ll 140
+.TH "SYSTEMD\-SSH\-GENERATOR" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-ssh-generator \- 用于将套接字激活的 SSH 服务器绑定到本地 \fBAF_VSOCK\fR 与 \fBAF_UNIX\fR 套接字的生成器
+.SH "概述"
+.PP
+/usr/lib/systemd/system\-generators/systemd\-ssh\-generator
+.SH "描述"
+.PP
+\fBsystemd\-ssh\-generator\fR
+在满足特定条件时，将一个套接字激活的 SSH 服务器绑定到本地
+\fBAF_VSOCK\fR
+与
+\fBAF_UNIX\fR
+套接字\&. 它只有在已安装
+\fBsshd\fR(8)
+可执行文件时才起作用\&. 具体来说，它执行以下操作：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+若在支持
+\fBAF_VSOCK\fR
+的虚拟机中调用，
+则将一个按连接套接字激活的 SSH 服务绑定到
+\fBAF_VSOCK\fR
+端口 22\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+若在已预先挂载可写目录
+/run/host/unix\-export/
+的容器环境中调用，
+则将 SSH 绑定到
+\fBAF_UNIX\fR
+套接字
+/run/host/unix\-export/ssh\&. 该目录假定同时被绑定挂载到宿主机一侧，
+可用于从宿主机连接到容器\&. 关于此接口的更多信息，参见
+\m[blue]\fBContainer Interface\fR\m[]\&\s-2\u[1]\d\s+2
+\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+还会无条件地绑定一个本地
+\fBAF_UNIX\fR
+套接字
+/run/ssh\-unix\-local/socket\&.
+它可用于从宿主机到自身的 SSH 通信，无需经过网络，
+例如以便安全地穿越安全边界并使用安全认证\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+还可根据内核命令行选项
+\fIsystemd\&.ssh_listen=\fR
+或系统凭据
+ssh\&.listen
+（参见下文），
+可选地绑定额外的
+\fBAF_UNIX\fR
+与
+\fBAF_VSOCK\fR
+套接字\&.
+.RE
+.PP
+关于如何通过
+\fBssh\fR
+客户端连接这些套接字的细节，参见
+\fBsystemd-ssh-proxy\fR(1)\&.
+.PP
+\fIssh\&.authorized_keys\&.root\fR
+凭据可用于允许特定公钥通过 SSH 登录\&.
+更多信息参见
+\fBsystemd.system-credentials\fR(7)\&.
+.PP
+若存在随包提供的
+sshd@\&.service
+服务模板文件，生成器会使用它，
+否则会生成一个合适的服务模板文件\&.
+.PP
+\fBsystemd\-ssh\-generator\fR
+实现了
+\fBsystemd.generator\fR(7)\&.
+.SH "内核命令行"
+.PP
+\fBsystemd\-ssh\-generator\fR
+识别以下
+\fBkernel-command-line\fR(7)
+参数：
+.PP
+\fIsystemd\&.ssh_auto=\fR
+.RS 4
+该选项接收一个可选的布尔值参数，默认为 yes\&.
+若启用，则执行上文列出的对
+\fBAF_VSOCK\fR
+与
+\fBAF_UNIX\fR
+套接字的自动绑定\&. 若禁用，则不执行自动绑定，
+但通过内核命令行上的
+\fIsystemd\&.ssh_listen=\fR
+或系统凭据
+\fIssh\&.listen\fR
+显式请求的绑定除外\&.
+.sp
+该选项自版本 256 起可用\&.
+.RE
+.PP
+\fIsystemd\&.ssh_listen=\fR
+.RS 4
+该选项配置一个额外的、要绑定 SSH 的套接字\&.
+可多次使用以绑定多个套接字\&. 其语法应遵循
+\fIListenStream=\fR
+的语法，细节参见
+\fBsystemd.socket\fR(5)\&. 此功能支持
+\fBsystemd\fR(1)
+所支持的所有套接字族，包括
+\fBAF_INET\fR
+与
+\fBAF_INET6\fR\&.
+.sp
+该选项自版本 256 起可用\&.
+.RE
+.SH "凭据"
+.PP
+\fBsystemd\-ssh\-generator\fR
+支持系统凭据机制\&. 传入时会使用以下凭据：
+.PP
+\fIssh\&.listen\fR
+.RS 4
+该凭据应为一个文本文件，每行引用一个要绑定 SSH 的额外套接字\&.
+其语法应遵循
+\fIListenStream=\fR
+的语法，细节参见
+\fBsystemd.socket\fR(5)\&. 此功能支持 systemd 支持的所有套接字族，包括
+\fBAF_INET\fR
+与
+\fBAF_INET6\fR\&.
+.sp
+该选项自版本 256 起可用\&.
+.RE
+.PP
+\fIssh\&.ephemeral\-authorized_keys\-all\fR
+.RS 4
+为所有用户提供额外的公钥，格式为惯用的
+authorized_keys
+格式，
+用于通过生成的
+\fBAF_VSOCK\fR
+与
+\fBAF_UNIX\fR
+套接字单元接入的连接\&.
+.sp
+其预期用途是：宿主机系统（无论是虚拟机还是容器配置）生成一对密钥，
+并将公钥注入来宾，
+宿主机则使用私钥通过 ssh 连接到来宾上的任意用户账户，
+无需进一步认证\&.
+.sp
+该选项自版本 256 起可用\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBkernel-command-line\fR(7), \fBsystemd.system-credentials\fR(7), \fBvsock\fR(7), \fBunix\fR(7), \fBssh\fR(1), \fBsshd\fR(8)
+.SH "注释"
+.IP " 1." 4
+Container Interface
+.RS 4
+\%https://systemd.io/CONTAINER_INTERFACE
+.RE
