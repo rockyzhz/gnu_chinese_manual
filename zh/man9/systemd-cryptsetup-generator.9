@@ -1,0 +1,281 @@
+.ll 140
+.TH "SYSTEMD\-CRYPTSETUP\-GENERATOR" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-cryptsetup-generator \- 面向 /etc/crypttab 的单元生成器
+.SH "概述"
+.PP
+/usr/lib/systemd/system\-generators/systemd\-cryptsetup\-generator
+.SH "描述"
+.PP
+systemd\-cryptsetup\-generator
+是一个生成器，
+它在启动早期以及系统管理器配置被重载时，
+把
+/etc/crypttab
+翻译成原生的 systemd 单元\&.
+这会按需创建
+\fBsystemd-cryptsetup@\.service\fR(8)
+单元\&.
+.PP
+systemd\-cryptsetup\-generator
+实现了
+\fBsystemd.generator\fR(7)\&.
+.SH "内核命令行"
+.PP
+systemd\-cryptsetup\-generator
+理解下列内核命令行参数：
+.PP
+\fIluks=\fR, \fIrd\&.luks=\fR
+.RS 4
+接受一个布尔参数\&.
+默认为
+"yes"\&.
+若为
+"no"，
+则完全禁用该生成器\&.
+\fIrd\&.luks=\fR
+只在 initrd 中被接受，
+而
+\fIluks=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fIluks\&.crypttab=\fR, \fIrd\&.luks\&.crypttab=\fR
+.RS 4
+接受一个布尔参数\&.
+默认为
+"yes"\&.
+若为
+"no"，
+则让该生成器忽略
+/etc/crypttab
+中配置的任何设备
+（不过
+\fIluks\&.uuid=\fR
+仍然有效）\&.
+\fIrd\&.luks\&.crypttab=\fR
+只在 initrd 中被接受，
+而
+\fIluks\&.crypttab=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fIluks\&.uuid=\fR, \fIrd\&.luks\&.uuid=\fR
+.RS 4
+接受一个 LUKS 超级块 UUID 作为参数\&.
+这会在启动过程中激活所指定的设备，
+就如同它列在
+/etc/crypttab
+中一样\&.
+该选项可多次指定以设置多个设备\&.
+\fIrd\&.luks\&.uuid=\fR
+只在 initrd 中被接受，
+而
+\fIluks\&.uuid=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+若
+/etc/crypttab
+中含有相同 UUID 的条目，
+则使用其中指定的名称、密钥文件和选项\&.
+否则，
+该设备将命名为
+"luks\-UUID"\&.
+.sp
+若
+/etc/crypttab
+存在，
+则只有内核命令行上指定的那些 UUID 会在 initrd 或真实 root 中被激活\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fIluks\&.name=\fR, \fIrd\&.luks\&.name=\fR
+.RS 4
+接受一个 LUKS 超级块 UUID、
+后跟
+"="
+和一个名称\&.
+这隐含了
+\fIrd\&.luks\&.uuid=\fR
+或
+\fIluks\&.uuid=\fR，
+并会让由该 UUID 给定的 LUKS 设备额外以所提供的名称出现\&.
+.PP
+该参数相当于
+\fBcrypttab\fR(5)
+的第一个字段
+\fIvolume\-name\fR\&.
+.PP
+\fIrd\&.luks\&.name=\fR
+只在 initrd 中被接受，
+而
+\fIluks\&.name=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+Added in version 218\&.
+.RE
+.PP
+\fIluks\&.data=\fR, \fIrd\&.luks\&.data=\fR
+.RS 4
+接受一个 LUKS 超级块 UUID、
+后跟
+"="
+和一个用于承载加密数据的设备的块设备说明\&.
+.sp
+对于用
+\fIrd\&.luks\&.uuid=\fR
+或
+\fIluks\&.uuid=\fR
+指定的条目，
+数据设备会被设为对应 UUID 的
+\fIrd\&.luks\&.data=\fR
+或
+\fIluks\&.data=\fR
+所指定的那个\&.
+.sp
+LUKS 数据设备参数适用于
+\fIluks\&.options\fR
+条目中含
+"header="
+参数时，
+指定带分离式头的加密数据设备\&.
+例如，
+\fIrd\.luks\&.uuid=\fRb40f1abf\-2a53\-400a\-889a\-2eccc27eaa40
+\fIrd\.luks\&.options=\fRb40f1abf\-2a53\-400a\-889a\-2eccc27eaa40=header=/path/to/luks\&.hdr
+\fIrd\.luks\&.data=\fRb40f1abf\-2a53\-400a\-889a\-2eccc27eaa40=/dev/sdx\&.
+因此在这种情况下，
+我们会尝试解锁由数据设备
+"/dev/sdx"
+和放在
+"/path/to/luks\&.hdr"
+文件中的 LUKS 头（元数据）组装而成的 LUKS 设备\&.
+该语法目前只支持按设备指定，
+即你必须指定 LUKS 设备 UUID\&.
+.PP
+该参数相当于
+\fBcrypttab\fR(5)
+的第二个字段
+\fIencrypted\-device\fR\&.
+.PP
+\fIrd\&.luks\&.data=\fR
+只在 initrd 中被接受，
+而
+\fIluks\&.data=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+Added in version 247\&.
+.RE
+.PP
+\fIluks\&.key=\fR, \fIrd\&.luks\&.key=\fR
+.RS 4
+接受一个密码文件名作为参数，
+或一个 LUKS 超级块 UUID、
+后跟
+"="
+和一个密码文件名\&.
+.sp
+对于用
+\fIrd\&.luks\&.uuid=\fR
+或
+\fIluks\&.uuid=\fR
+指定的条目，
+密码文件会被设为对应 UUID 的
+\fIrd\&.luks\&.key=\fR
+或
+\fIluks\&.key=\fR
+所指定的那个，
+或未带 UUID 指定的那个密码文件\&.
+.PP
+也可以指定一个外部设备，
+它应当在我们尝试解锁 LUKS 设备之前被挂载\&.
+systemd\-cryptsetup 会使用存放在该设备上的密码文件\&.
+包含密码文件的设备通过在密码文件路径后追加冒号和设备标识符来指定\&.
+例如，
+\fIrd\.luks\&.uuid=\fRb40f1abf\-2a53\-400a\-889a\-2eccc27eaa40
+\fIrd\.luks\&.key=\fRb40f1abf\-2a53\-400a\-889a\-2eccc27eaa40=/keyfile:LABEL=keydev\&.
+因此在这种情况下，
+我们会尝试挂载位于标签为
+"keydev"
+的块设备上的文件系统\&.
+该语法目前只支持按设备指定，
+即你必须指定 LUKS 设备 UUID\&.
+.PP
+该参数相当于
+\fBcrypttab\fR(5)
+的第三个字段
+\fIkey\-file\fR\&.
+.PP
+\fIrd\&.luks\&.key=\fR
+只在 initrd 中被接受，
+而
+\fIluks\&.key=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+Added in version 202\&.
+.RE
+.PP
+\fIluks\&.options=\fR, \fIrd\&.luks\&.options=\fR
+.RS 4
+接受一个 LUKS 超级块 UUID、
+后跟
+"="
+和一个由逗号分隔的选项字符串作为参数\&.
+这会覆盖给定 UUID 的选项\&.
+.sp
+若只指定了一个选项列表而没有 UUID，
+则它们适用于其它地方未指定、
+且在
+/etc/crypttab
+中没有条目的所有 UUID\&.
+.PP
+该参数相当于
+\fBcrypttab\fR(5)
+的第四个字段
+\fIoptions\fR\&.
+.PP
+可以指定一个外部设备，
+它应当在我们尝试解锁 LUKS 设备之前被挂载\&.
+systemd\-cryptsetup 会把
+\fIluks\&.data\fR
+中指定的数据设备
+与 "header=" 参数中找到的分离式 LUKS 头组合起来，
+组装出 LUKS 设备\&.
+例如，
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fIrd\.luks\&.uuid=\fRb40f1abf\-2a53\-400a\-889a\-2eccc27eaa40
+\fIrd\.luks\&.options=\fRb40f1abf\-2a53\-400a\-889a\-2eccc27eaa40=header=/luks\&.hdr:LABEL=hdrdev
+\fIrd\.luks\&.data=\fRb40f1abf\-2a53\-400a\-889a\-2eccc27eaa40=/dev/sdx\&.
+.fi
+.if n \{\
+.RE
+.\}
+因此在这种情况下，
+我们会尝试挂载位于标签为
+"hdrdev"
+的块设备上的文件系统，
+并在该文件系统上查找
+"luks\&.hdr"\&.
+该头将被用于解锁（解密）/dev/sdx 上存储的加密数据\&.
+该语法目前只支持按设备指定，
+即你必须指定 LUKS 设备 UUID\&.
+.PP
+\fIrd\&.luks\&.options=\fR
+只在初始 RAM 磁盘（initrd）中被接受，
+而
+\fIluks\&.options=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+Added in version 208\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBcrypttab\fR(5), \fBsystemd-cryptsetup@\&.service\fR(8), \fBsystemd-cryptenroll\fR(1), \fBcryptsetup\fR(8), \fBsystemd-fstab-generator\fR(8)
