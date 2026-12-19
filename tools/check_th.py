@@ -86,6 +86,8 @@ def main():
     for f in sorted(glob.glob(os.path.join(ROOT, "zh", "man9", "*.9"))):
         cmd = os.path.basename(f)[:-2]
         body = open(f, encoding="utf-8").read()
+        if body.strip().startswith(".so "):  # 纯 .so 软链页，无 .TH
+            continue
         src = pick_src(cmd, body)
         if not src or not os.path.exists(src):
             continue
