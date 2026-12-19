@@ -1,0 +1,80 @@
+.ll 140
+.TH "SYSTEMD\-NETWORKD\&.SERVICE" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-networkd.service, systemd-networkd \- 网络管理器
+.SH "概述"
+.PP
+systemd\-networkd\&.service
+.PP
+/usr/lib/systemd/systemd\-networkd
+.SH "描述"
+.PP
+\fBsystemd\-networkd\fR
+是一个系统服务，用于管理网络\&. 它会检测并配置随出现而增加的网卡设备，也会创建虚拟网络设备\&.
+.PP
+某些物理网络设备的底层设置（例如设备名与备选名）
+以及在物理网络接口上创建 SR\-IOV 虚拟功能，
+可能由
+\fBsystemd-udevd\fR(8)
+依据
+\fBsystemd.link\fR(5)
+文件的内容来管理\&.
+.PP
+\fBsystemd\-networkd\fR
+会根据
+\fBsystemd.netdev\fR(5)
+文件中的配置（并遵循其中的 [Match] 段）
+创建“虚拟”网络设备（例如网桥与隧道）\&.
+.PP
+\fBsystemd\-networkd\fR
+会为它找到带有合适 [Match] 段的
+\&.network
+文件的每个链路管理网络地址与路由，参见
+\fBsystemd.network\fR(5)\&. 对于这些链路，
+它在启用设备时会清空现有的网络地址与路由（除非被指示不要这样做）\&.
+未被任何
+\&.network
+文件匹配的链路都将被忽略\&. 也可以通过
+\fIUnmanaged=yes\fR
+选项显式地让
+systemd\-networkd
+忽略某个链路，参见
+\fBsystemd.network\fR(5)\&.
+.PP
+systemd\-networkd
+退出时，通常会保持现有网络设备与配置不变\&.
+这使得从 initrd 切换过来、以及重启该服务时都可以不中断连通性\&.
+这也意味着，当配置更新并重启
+systemd\-networkd
+时，其配置已被移除的 netdev 接口不会被删除，
+可能需要手动清理\&.
+.PP
+\fBsystemd\-networkd\fR
+可在运行时通过
+\fBnetworkctl\fR(1)
+进行内省与控制\&.
+.PP
+关于 D\-Bus API 的说明参见
+\fBorg.freedesktop.network1\fR(5)
+和
+\fBorg.freedesktop.LogControl1\fR(5)\&.
+.SH "配置文件"
+.PP
+配置文件从系统网络目录
+/usr/lib/systemd/network、易失性运行时网络目录
+/run/systemd/network
+以及本地管理网络目录
+/etc/systemd/network
+中读取\&.
+.PP
+网络配置写在
+\&.network
+文件中，参见
+\fBsystemd.network\fR(5)
+；虚拟网络设备配置写在
+\&.netdev
+文件中，参见
+\fBsystemd.netdev\fR(5)\&.
+.SH "相关命令"
+.PP
+\fBnetworkctl\fR(1), \fBsystemd\fR(1), \fBsystemd.link\fR(5), \fBsystemd.network\fR(5), \fBsystemd.netdev\fR(5), \fBsystemd-networkd-wait-online.service\fR(8), \fBsystemd-network-generator.service\fR(8), \fBorg.freedesktop.network1\fR(5)
