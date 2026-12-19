@@ -1,0 +1,585 @@
+.ll 140
+.TH "SYSTEMD\-MEASURE" "9" "" "systemd 259.9" "用户命令"
+.SH "名称"
+systemd-measure \- 为已引导的统一内核映像预计算并签名预期的 TPM2 PCR 11 值
+.SH "概述"
+.HP \w'\fB/usr/lib/systemd/systemd\-measure\fR\ 'u
+\fB/usr/lib/systemd/systemd\-measure\fR [OPTIONS...]
+.SH "描述"
+.PP
+请注意：
+该命令目前仍是实验性的\&.
+它很可能会成为 systemd 的常规组件，
+但其行为和接口仍可能变化\&.
+.PP
+\fBsystemd\-measure\fR
+是一个工具，
+可用于预计算并签名
+基于
+\fBsystemd-stub\fR(7)
+的 Linux
+\m[blue]\fBUAPI\&.5 Unified Kernel Image (UKI)\fR\m[]\&\s-2\u[1]\d\s+2
+启动时
+应当看到的预期 TPM2 PCR 11 值\&.
+它接受构成该统一内核映像的
+ELF 内核映像文件、initrd 映像文件、设备树文件、
+内核命令行文件、
+\fBos-release\fR(5)
+文件、启动画面文件和 TPM2 PCR PEM 公钥文件的路径，
+并确定引导该映像后预期应处的 PCR 值\&.
+计算从零初始化的 PCR 11 开始，
+其执行方式与
+systemd\-stub
+在启动时所做的一致\&.
+结果可以选择性地进行加密签名，
+以支持那些只有在引导了特定内核集合时才能解封的 TPM2 策略，
+只要能提供这样的 PCR 签名即可\&.
+.PP
+在构建 UKI 时，
+通常不适合直接调用该工具\&.
+应当改用
+\fBukify\fR(1)，
+它会调用
+\fBsystemd\-measure\fR
+并负责把测得的结果嵌入 UKI 中\&.
+.SH "命令"
+.PP
+可识别下列命令：
+.PP
+\fBstatus\fR
+.RS 4
+若未指定命令，这是默认命令\&.
+它查询本地系统的 TPM2 PCR 11 值并显示它们\&.
+数据的写出格式与下文
+\fBcalculate\fR
+命令相似，
+可用于快速比较预期与实际\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fBcalculate\fR
+.RS 4
+预计算由
+\fB\-\-linux=\fR、
+\fB\-\-osrel=\fR、
+\fB\-\-cmdline=\fR、
+\fB\-\-initrd=\fR、
+\fB\-\-ucode=\fR、
+\fB\-\-splash=\fR、
+\fB\-\-dtb=\fR、
+\fB\-\-uname=\fR、
+\fB\-\-sbat=\fR、
+\fB\-\-pcrpkey=\fR、
+\fB\-\-profile=\fR、
+\fB\-\-dtbauto=\fR、
+\fB\-\-hwids=\fR
+（见下文）所指定组件构成的统一内核映像
+启动后 PCR 寄存器 11 中会看到的预期值\&.
+只有
+\fB\-\-linux=\fR
+是必需的\&.
+（也可以改用
+\fB\-\-current\fR
+来使用 PCR 寄存器 11 的当前值\&.）
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fBsign\fR
+.RS 4
+与
+\fBcalculate\fR
+命令一样，
+预计算统一内核映像启动后 TPM2 PCR 寄存器 11 中会看到的预期值\&.
+然后，
+用通过
+\fB\-\-private\-key=\fR
+和
+\fB\-\-public\-key=\fR
+配置的私钥／公钥对（RSA）
+对这些结果作加密签名\&.
+这会向标准输出写出一个 JSON 对象，
+其中包含所有指定 PCR 库的签名
+（参见下文
+\fB\-\-bank=\fR
+选项），
+可用于解封加密凭据（参见
+\fBsystemd-creds\fR(1)）
+或 LUKS 卷（参见
+\fBsystemd-cryptsetup@\.service\fR(8)）\&.
+这允许把秘密绑定到一组能提供此类 PCR 11 签名的内核上\&.
+.sp
+请注意，
+进行该签名必须要有可用的 TPM2 设备，
+尽管结果并不与任何 TPM2 设备或其状态绑定\&.
+.sp
+Added in version 252\&.
+.RE
+.SH "选项"
+.PP
+可识别下列选项：
+.PP
+\fB\-\-linux=\fR\fB\fIPATH\fR\fR, \fB\-\-osrel=\fR\fB\fIPATH\fR\fR, \fB\-\-cmdline=\fR\fB\fIPATH\fR\fR, \fB\-\-initrd=\fR\fB\fIPATH\fR\fR, \fB\-\-ucode=\fR\fB\fIPATH\fR\fR, \fB\-\-splash=\fR\fB\fIPATH\fR\fR, \fB\-\-dtb=\fR\fB\fIPATH\fR\fR, \fB\-\-uname=\fR\fB\fIPATH\fR\fR, \fB\-\-sbat=\fR\fB\fIPATH\fR\fR, \fB\-\-pcrpkey=\fR\fB\fIPATH\fR\fR, \fB\-\-profile=\fR\fB\fIPATH\fR\fR, \fB\-\-dtbauto=\fR\fB\fIPATH\fR\fR, \fB\-\-hwids=\fR\fB\fIPATH\fR\fR
+.RS 4
+与
+\fBcalculate\fR
+或
+\fBsign\fR
+动词一起使用时，
+配置从何处读取统一内核映像的各组件文件\&.
+每个选项对应统一内核 PE 文件中同名的小节\&.
+\fB\-\-linux=\fR
+开关期望的是统一 PE 内核将要包装的 ELF 内核文件的路径\&.
+除
+\fB\-\-linux=\fR
+外的所有开关都是可选的\&.
+每个选项最多使用一次\&.
+.sp
+Added in version 252\&.
+.sp
+但
+\fB\-\-profile=\fR、
+\fB\-\-dtbauto=\fR
+和
+\fB\-\-hwids=\fR
+除外，
+它们是版本 257 新增的\&.
+.RE
+.PP
+\fB\-\-current\fR
+.RS 4
+与
+\fBcalculate\fR
+或
+\fBsign\fR
+动词一起使用时，
+取系统当前生效的 PCR 11 值
+（通常应反映当前已引导内核的散列）\&.
+它可以用来替代
+\fB\-\-linux=\fR
+和上文列出的其它开关\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-bank=\fR\fB\fIDIGEST\fR\fR
+.RS 4
+控制要为哪些 PCR 库预计算 PCR 值 \(em
+当调用
+\fBcalculate\fR
+或
+\fBsign\fR
+时 \(em
+或在
+\fBstatus\fR
+输出中显示哪些库\&.
+可多次使用以指定多个库\&.
+若未指定，
+默认为四个库
+"sha1"、
+"sha256"、
+"sha384"、
+"sha512"\&.
+.sp
+请注意，
+某些操作系统会禁用对基于 SHA1 签名的支持，
+这种情况下该操作会失败\&.
+关于如何覆盖操作系统在此方面的安全策略，
+请查阅你的操作系统文档\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-private\-key=\fR\fB\fIPATH\fR\fR, \fB\-\-public\-key=\fR\fB\fIPATH\fR\fR, \fB\-\-certificate=\fR\fB\fIPATH\fR\fR
+.RS 4
+这些开关接受一对 PEM 编码的 RSA 密钥文件的路径，
+供
+\fBsign\fR
+命令使用\&.
+.sp
+请注意
+\fB\-\-pcrpkey=\fR
+与
+\fB\-\-public\-key=\fR
+开关之间的区别\&.
+前者选择要包含在统一内核映像
+"&.pcrpkey"
+PE 小节中的数据，
+后者则选取用于签署所得 PCR 11 值的那对密钥的公钥\&.
+前者是已引导系统很可能用来锁定磁盘和凭据加密的密钥，
+后者则是再次解锁此类资源所用的密钥\&.
+因此，
+通常两种情形都应提供同一个 PEM 密钥\&.
+.sp
+若未指定
+\fB\-\-public\-key=\fR
+但指定了
+\fB\-\-private\-key=\fR，
+则公钥会自动从私钥推导得出\&.
+.sp
+自 v256 起，
+\fB\-\-certificate=\fR
+可用于指定一张 X\&.509 证书作为
+\fB\-\-public\-key=\fR
+的替代\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-private\-key=\fR\fB\fIPATH/URI\fR\fR, \fB\-\-private\-key\-source=\fR\fB\fITYPE\fR\fR\fB[:\fR\fB\fINAME\fR\fR\fB], \fB\-\-certificate=\fR\fB\fIPATH/URI\fR\fR, \fB\-\-certificate\-source=\fR\fB\fITYPE\fR\fR\fB[:\fR\fB\fINAME\fR\fR\fB]
+.RS 4
+作为
+\fBsign\fR
+命令中
+\fB\-\-public\-key=\fR
+的替代，
+这些开关可用于使用硬件令牌签名\&.
+私钥选项可以接受一个路径或一个 URI，
+后者会按
+\fB\-\-private\-key\-source=\fR
+所指定的 type:name 元组
+（如 engine:pkcs11）
+传给 OpenSSL 引擎或 provider\&.
+所指定的 OpenSSL 签名引擎或 provider 将被用于签名\&.
+.sp
+\fB\-\-certificate=\fR
+选项同样接受一个路径或一个 URI，
+它会按
+\fB\-\-certificate\-source=\fR
+所指定的
+"type:name"
+元组
+（如
+"provider:pkcs11"）
+传给 OpenSSL provider\&.
+请注意，
+与
+\fB\-\-private\-key\-source=\fR
+不同，
+该选项只支持 provider 而不支持 engine\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-tpm2\-device=\fR\fB\fIPATH\fR\fR
+.RS 4
+控制要使用哪个 TPM2 设备\&.
+期望一个指向 TPM2 芯片的设备节点路径
+（例如
+/dev/tpmrm0）\&.
+也可以指定特殊值
+"auto"
+以自动确定一个合适 TPM2 设备的设备节点
+（这样的设备必须恰好有一个）\&.
+特殊值
+"list"
+可用于枚举当前发现的所有合适的 TPM2 设备\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-phase=\fR\fB\fIPHASE\fR\fR
+.RS 4
+控制要为哪些启动阶段计算预期的 PCR 11 值\&.
+它接受一系列以冒号分隔的字符串，
+用于编码进入启动过程中特定阶段的"路径"\&.
+所指定的每个字符串
+在启动过程的不同里程碑处
+由
+systemd\-pcrphase\-initrd\&.service、
+systemd\-pcrphase\-sysinit\&.service
+和
+\fBsystemd-pcrphase.service\fR(8)
+度量进 PCR 11\&.
+该开关可多次指定，
+以一次计算多个启动阶段的 PCR 值\&.
+若未使用，
+默认为
+"enter\-initrd"、
+"enter\-initrd:leave\-initrd"、
+"enter\-initrd:leave\-initrd:sysinit"、
+"enter\-initrd:leave\-initrd:sysinit:ready"，
+即计算 initrd 中的启动阶段、早期启动期间、
+后期启动期间和系统运行期间的预期 PCR 值，
+但不包括 initrd 之前或关机时的各阶段\&.
+该设置同时被
+\fBcalculate\fR
+和
+\fBsign\fR
+接受\&.
+与后者一起使用时，
+它对生成只能在启动过程特定部分用于解锁资源的 PCR 签名尤其有用\&.
+.sp
+关于 PCR 启动阶段的更多细节，
+参见
+\fBsystemd-pcrphase.service\fR(8)\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-append=\fR\fB\fIPATH\fR\fR
+.RS 4
+生成 PCR JSON 签名时
+（通过
+\fBsign\fR
+命令），
+把它与先前生成的 PCR JSON 签名合并，
+并作为一份输出\&.
+所指定的路径必须指向一个普通文件，
+其中包含有效的 JSON PCR 签名对象\&.
+所指定的文件不会被修改\&.
+它会先被读取，
+然后把新生成的签名追加到其中，
+结果对象写入标准输出\&.
+用这个方法可以生成一个由多个签名密钥
+（例如每个启动阶段一个密钥）
+所作签名组成的单一 JSON 对象\&.
+该命令会抑制重复：
+若某个特定签名已包含在某个 JSON 签名对象中，
+则不会第二次添加它\&.
+.sp
+Added in version 253\&.
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出\&.
+接受下列之一：
+"short"
+（尽可能短的输出，
+不含任何多余空白或换行）、
+"pretty"
+（同一内容的美化版本，
+带缩进和换行）或
+"off"
+（关闭 JSON 输出，默认值）\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出送入分页器\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SH "示例"
+.PP
+\fB示例\ \&1.\ \&生成统一内核映像并计算预期的 TPM PCR 11 值\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ ukify build \e
+     \-\-linux=vmlinux \e
+     \-\-initrd=initrd\&.cpio \e
+     \-\-os\-release=@os\-release\&.txt \e
+     \-\-cmdline=@cmdline\&.txt \e
+     \-\-splash=splash\&.bmp \e
+     \-\-devicetree=devicetree\&.dtb \e
+     \-\-measure \e
+     \-\-output=vmlinux\&.efi
+11:sha1=d775a7b4482450ac77e03ee19bda90bd792d6ec7
+11:sha256=bc6170f9ce28eb051ab465cd62be8cf63985276766cf9faf527ffefb66f45651
+11:sha384=1cf67dff4757e61e5\&.\&.\&.7f49ad720be02fd07263e1f93061243aec599d1ee4b4
+11:sha512=8e79acd3ddbbc8282\&.\&.\&.0c3e8ec0c714821032038f525f744960bcd082d937da
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBukify\fR(1)
+在内部调用
+\fBsystemd\-measure\fR\&.
+带散列的输出来自
+\fBsystemd\-measure\fR\&.
+.PP
+\fB示例\ \&2.\ \&生成一对私钥／公钥、一个统一内核映像及其 TPM PCR 11 签名，并把签名和公钥嵌入映像中\fR
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ openssl genpkey \-algorithm RSA \-pkeyopt rsa_keygen_bits:2048 \-out tpm2\-pcr\-private\-key\&.pem
+\&.\&.+\&.+++++++++\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.+\&.+\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+$ openssl rsa \-pubout \-in tpm2\-pcr\-private\-key\&.pem \-out tpm2\-pcr\-public\-key\&.pem
+$ systemd\-measure sign \e
+     \-\-linux=vmlinux \e
+     \-\-osrel=os\-release\&.txt \e
+     \-\-cmdline=cmdline\&.txt \e
+     \-\-initrd=initrd\&.cpio \e
+     \-\-splash=splash\&.bmp \e
+     \-\-dtb=devicetree\&.dtb \e
+     \-\-pcrpkey=tpm2\-pcr\-public\-key\&.pem \e
+     \-\-bank=sha1 \e
+     \-\-bank=sha256 \e
+     \-\-private\-key=tpm2\-pcr\-private\-key\&.pem \e
+     \-\-public\-key=tpm2\-pcr\-public\-key\&.pem >tpm2\-pcr\-signature\&.json
+$ ukify build \e
+     \-\-linux=vmlinux \e
+     \-\-initrd=initrd\&.cpio \e
+     \-\-os\-release=@os\-release\&.txt \e
+     \-\-cmdline=@cmdline\&.txt \e
+     \-\-splash=splash\&.bmp \e
+     \-\-devicetree=devicetree\&.dtb \e
+     \-\-pcr\-private\-key=tpm2\-pcr\-private\-key\&.pem \e
+     \-\-pcr\-public\-key=tpm2\-pcr\-public\-key\&.pem \e
+     \-\-pcr\-banks=sha1,sha256 \e
+     \-\-output=vmlinuz\&.efi
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+稍后，在 LUKS 卷上登记该已签名的 PCR 策略：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# systemd\-cryptenroll \-\-tpm2\-device=auto \e
+     \-\-tpm2\-public\-key=tpm2\-pcr\-public\-key\&.pem \e
+     \-\-tpm2\-signature=tpm2\-pcr\-signature\&.json \e
+     /dev/sda5
+.fi
+.if n \{\}
+.RE
+.\}
+.PP
+然后用该签名解锁设备：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# systemd\-cryptsetup attach \e
+     volume5 /dev/sda5 \- \e
+     tpm2\-device=auto,tpm2\-signature=/path/to/tpm2\-pcr\-signature\&.json
+.fi
+.if n \{\}
+.RE
+.\}
+.PP
+请注意，
+当生成的统一内核映像
+vmlinux\&.efi
+被引导时，
+签名文件和公钥文件会被放到
+\fBsystemd\-cryptenroll\fR
+和
+\fBsystemd\-cryptsetup\fR
+本来就会查找的位置，
+因此实际上不必指定这些路径\&.
+.PP
+\fB示例\ \&3.\ \&引入第二个公钥，签署同一组内核 PCR 测量值，但仅限 initrd 启动阶段\fR
+.PP
+本示例扩展了上一个示例，
+但现在引入第二个签名密钥，
+它只用于签署限制在 initrd 启动阶段的 PCR 策略\&.
+这可用于以这样一种方式锁定 root 卷，
+即它们只能在切换到宿主系统之前被解锁\&.
+这样我们就有了两类秘密或凭据：
+一类在整个运行期间都可解锁，
+另一类只能在 initrd 中使用\&.
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ openssl genpkey \-algorithm RSA \-pkeyopt rsa_keygen_bits:2048 \-out tpm2\-pcr\-private\-key\&.pem
+\&.+\&.\&.\&.\&.\&.\&.\&.+\&.+\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.\&.+\&.+\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+$ openssl rsa \-pubout \-in tpm2\-pcr\-private\-key\&.pem \-out tpm2\-pcr\-public\-key\&.pem
+$ openssl genpkey \-algorithm RSA \-pkeyopt rsa_keygen_bits:2048 \-out tpm2\-pcr\-initrd\-private\-key\&.pem
+\&.\&.+\&.\&.\&.\&.\&.\&.\&.++\&.\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.\&.+\&.\&.+\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.\&.
+$ openssl rsa \-pubout \-in tpm2\-pcr\-initrd\-private\-key\&.pem \-out tpm2\-pcr\-initrd\-public\-key\&.pem
+$ ukify build \e
+     \-\-linux=vmlinux\-1\&.2\&.3 \e
+     \-\-initrd=initrd\&.cpio \e
+     \-\-os\-release=@os\-release\&.txt \e
+     \-\-cmdline=@cmdline\&.txt \e
+     \-\-splash=splash\&.bmp \e
+     \-\-devicetree=devicetree\&.dtb \e
+     \-\-pcr\-private\-key=tpm2\-pcr\-private\-key\&.pem \e
+     \-\-pcr\-public\-key=tpm2\-pcr\-public\-key\&.pem \e
+     \-\-phases=enter\-initrd,enter\-initrd:leave\-initrd,enter\-initrd:leave\-initrd:sysinit,enter\-initrd:leave\-initrd:sysinit:ready \e
+     \-\-pcr\-banks=sha1,sha256 \e
+     \-\-pcr\-private\-key=tpm2\-pcr\-initrd\-private\-key\&.pem \e
+     \-\-pcr\-public\-key=tpm2\-pcr\-initrd\-public\-key\&.pem \e
+     \-\-phases=enter\-initrd \e
+     \-\-uname=1\&.2\&.3 \e
+     \-\-output=vmlinux\-1\&.2\&.3\&.efi
++ /usr/lib/systemd/systemd\-measure sign \-\-linux=vmlinux\-1\&.2\&.3 \e
+\-\-osrel=os\-release\&.txt \-\-cmdline=cmdline\&.txt \-\-dtb=devicetree\&.dtb \e
+\-\-splash=splash\&.bmp \-\-initrd=initrd\&.cpio \-\-bank=sha1 \-\-bank=sha256 \e
+\-\-private\-key=tpm2\-pcr\-private\-key\&.pem \-\-public\-key=tpm2\-pcr\-public\-key\&.pem \e
+\-\-phase=enter\-initrd \-\-phase=enter\-initrd:leave\-initrd \e
+\-\-phase=enter\-initrd:leave\-initrd:sysinit \e
+\-\-phase=enter\-initrd:leave\-initrd:sysinit:ready
++ /usr/lib/systemd/systemd\-measure sign \-\-linux=vmlinux\-1\&.2\&.3 \e
+\-\-osrel=os\-release\&.txt \-\-cmdline=cmdline\&.txt \-\-dtb=devicetree\&.dtb \e
+\-\-splash=splash\&.bmp \-\-initrd=initrd\&.cpio \-\-bank=sha1 \-\-bank=sha256 \e
+\-\-private\-key=tpm2\-pcr\-initrd\-private\-key\&.pem \e
+\-\-public\-key=tpm2\-pcr\-initrd\-public\-key\&.pem \e
+\-\-phase=enter\-initrd
+Wrote unsigned vmlinux\-1\&.2\&.3\&.efi
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fBukify\fR
+会把
+\fBsystemd\-measure\fR
+的两次调用都打印出来作为信息性输出
+（以 "+" 开头的行），
+这让我们得以看到
+\fBsystemd\-measure\fR
+是如何被调用的\&.
+随后它把两次调用的输出合并进
+"&.pcrsig"
+小节\&.
+\fBsystemd\-measure\fR
+自身也可以用
+\fB\-\-append=\fR
+选项做这个合并\&.
+.PP
+请注意，
+在本示例中
+"&.pcrpkey"
+PE 小节包含的是第一个
+\fB\-\-pcr\-private\-key=\fR
+选项所指定的密钥，
+覆盖所有启动阶段\&.
+"&.pcrpkey"
+小节用于
+\fBsystemd\-cryptenroll\fR
+和
+\fBsystemd\-creds\fR
+的默认策略\&.
+要使用绑定到
+tpm2\-pcr\-initrd\-public\-key\&.pem
+的更严格策略，
+请在那些工具的命令行上指定
+\fB\-\-tpm2\-public\-key=\fR\&.
+.SH "退出状态"
+.PP
+成功时返回 0，
+否则返回非零失败码\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-stub\fR(7), \fBukify\fR(1), \fBsystemd-creds\fR(1), \fBsystemd-cryptsetup@\.service\fR(8), \fBsystemd-pcrphase.service\fR(8)
+.SH "注意事项"
+.IP " 1." 4
+UAPI.5 Unified Kernel Image (UKI)
+.RS 4
+.ad l
+\%https://uapi-group.org/specifications/specs/unified_kernel_image/
+.RE
