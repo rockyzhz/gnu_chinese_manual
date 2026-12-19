@@ -1,0 +1,507 @@
+.ll 140
+.TH "SOS_COLLECT" "9" "April 2020" "" "用户命令"
+.SH "名称"
+sos_collect \- 从多个（集群）节点收集 sos 报告
+.SH "概述"
+.B sos collect
+    [\-a|\-\-all\-options]
+    [\-b|\-\-become]
+    [\-\-batch]
+    [\-c CLUSTER_OPTIONS]
+    [\-\-chroot CHROOT]
+    [\-\-case\-id CASE_ID]
+    [\-\-cluster\-type CLUSTER_TYPE]
+    [\-\-container\-runtime RUNTIME]
+    [\-e ENABLE_PLUGINS]
+    [--encrypt-key KEY]\fR
+    [--encrypt-pass PASS]\fR
+    [\-\-group GROUP]
+    [\-j|\-\-jobs JOBS]
+    [\-\-save\-group GROUP]
+    [\-\-nopasswd-sudo]
+    [\-k PLUGIN_OPTION]
+    [\-\-label LABEL]
+    [\-\-log-size SIZE]
+    [\-n SKIP_PLUGINS]
+    [\-\-nodes NODES]
+    [\-\-no\-pkg\-check]
+    [\-\-no\-local]
+    [\-\-primary PRIMARY]
+    [\-\-image IMAGE]
+    [\-\-force-pull-image TOGGLE, --pull TOGGLE]
+    [\-\-registry-user USER]
+    [\-\-registry-password PASSWORD]
+    [\-\-registry-authfile FILE]
+    [\-o ONLY_PLUGINS]
+    [\-p SSH_PORT]
+    [\-\-password]
+    [\-\-password\-per\-node]
+    [\-\-preset PRESET]
+    [\-\-skip-commands COMMANDS]
+    [\-\-skip-files FILES]
+    [\-s|\-\-sysroot SYSROOT]
+    [\-\-ssh\-user SSH_USER]
+    [\-\-sudo\-binary BINARY]
+    [\-t|\-\-threads THREADS]
+    [\-\-timeout TIMEOUT]
+    [\-\-transport TRANSPORT]
+    [\-\-tmp\-dir TMP_DIR]
+    [\-v|\-\-verbose]
+    [\-\-verify]
+    [\-z|\-\-compression-type COMPRESSION_TYPE]
+.PP
+.SH "描述"
+collect 是一个 sos 子命令，
+用于从多个节点收集 sos 报告，
+并把它们打包成一个有用的 tar 归档\&.
+
+sos collect 既可以在为集群中各节点配置好了 SSH 密钥认证的工作站上运行，
+也可以在集群中某个已为其它节点配置好 SSH 密钥的
+"primary" 节点上运行\&.
+
+sos report 的部分选项受 sos-collect 支持，
+并被直接传给在各节点上运行的 sos report 命令\&.
+.LP
+\fBNote:\fR
+\fBsos-collector\fR
+命令已被废弃，
+并将在 sos-4.9 中移除\&.
+请改用新的
+\fBsos collect\fR
+语法\&.
+.SH "选项"
+.TP
+\fB\-a\fR, \fB\-\-alloptions\fR
+启用所有 sos report 选项\&.
+
+这并不启用所有 sos collect 选项\&.
+.TP
+\fB\-b\fR, \fB\-\-become\fR
+以非 root 用户连接时，在远程节点上切换为 root 用户\&.
+.TP
+\fB\-\-batch\fR
+以非交互模式运行\&.
+这会跳过用户输入提示\&.
+.TP
+\fB\-\-all\-logs\fR
+report 选项\&.
+无论大小都收集所有日志\&.
+
+默认：否
+.TP
+\fB\-c\fR CLUSTER_OPTIONS
+指定集群配置文件所用的选项\&.
+格式为 'profile.option_name=value'\&.
+
+例如，
+对 ovirt 插件，
+若你想把节点枚举限制到特定集群，
+会使用 \fB'-c ovirt.cluster=example_cluster'\fR\&.
+
+可用的集群选项可运行 \fB'sos collect -l'\fR 列出\&.
+.TP
+\fB\-\-chroot\fR CHROOT
+report 选项\&.
+设置 chroot 模式\&.
+使用 \fB\-\-sysroot\fR
+时，
+命令默认以 SYSROOT 作为根目录执行\&.
+可通过把
+\fB\-\-chroot\fR
+设为 "always"（总是 chroot）
+或 "never"（总在宿主命名空间中运行）
+来覆盖\&.
+.TP
+\fB\-\-case\-id\fR CASE_ID
+report 选项\&.
+指定一个案例编号标识符\&.
+.TP
+\fB\-\-cluster\-type\fR CLUSTER_TYPE
+单独使用时，
+sos collect 会尝试识别所用的集群类型\&.
+这是通过对照 localhost
+（若提供了 \fB"--primary"\fR
+则对照 primary 节点）
+检查软件包或配置信息来完成的\&.
+
+设置 \fB--cluster-type\fR
+会跳过这一步，
+并强制设定某个特定的配置文件\&.
+
+使用
+\fBnone\fR
+或
+\fBjbon\fR
+（just a bunch of nodes，一堆节点）
+取值会实际禁用所有集群相关的检查，
+使 sos collect 只使用
+\fB--nodes\fR
+选项所指定的节点\&.
+请注意在这种情况下，
+节点名的正则表达式会被忽略\&.
+
+例如：
+\fBsos collect --cluster-type=kubernetes\fR
+会强制运行 kubernetes 配置文件，
+从而设置 sos report 选项，
+并尝试用该配置文件确定节点列表\&.
+.TP
+\fB\-\-container\-runtime\fR RUNTIME
+\fB sos report\fR 选项\&.
+与 \fBcollect\fR
+一起使用时，
+该选项会被传递给 sos 版本为 4.3 或更高版本的节点\&.
+该选项控制默认的容器运行时插件在收集时所用的运行时\&.
+参见 \fBman sos-report\fR\&.
+.TP
+\fB\-e\fR ENABLE_PLUGINS, \fB\-\-enable\-plugins\fR ENABLE_PLUGINS
+report 选项\&.
+用于启用某个本来不会运行的插件\&.
+
+该选项支持提供一个以逗号分隔的插件列表\&.
+.TP
+.B \--encrypt-key KEY
+用 GPG 加密 sos collect 生成的归档\&.
+KEY 必须是用户密钥环中已有的密钥，
+因为 GPG 不允许使用密钥文件\&.
+KEY 可以是 gpg 的 'recipient' 选项所接受的任何值\&.
+
+请注意，
+运行 sos collect 的用户必须与拥有密钥环的用户一致，
+密钥即从该密钥环中获取\&.
+特别地，
+这意味着若用 sudo 运行 sos collect，
+则密钥环也必须用 sudo
+（或对该账户的直接 shell 访问权限）来配置\&.
+
+用户应当知道，
+加密最终归档会使 sos 使用双倍的临时磁盘空间 \(em
+加密后的归档必须作为独立文件
+（而不是替换文件）
+写入 sos 写入归档的临时目录中\&.
+不过，
+由于加密归档与原归档大小相同，
+执行结束后临时目录被删除时就不会有额外空间消耗\&.
+
+这意味着 sos 运行结束后，
+磁盘上只剩加密后的归档\&.
+
+若出于任何原因加密失败，
+则保留原来的未加密归档\&.
+
+重要提示：
+本版本的 sos collect 中，
+只有运行 sos collect 的本地机器上的最终归档会被加密\&.
+在节点上收集到的各个 sos report
+是以未加密方式收集的\&.
+.TP
+.B \--encrypt-pass PASS
+与 \--encrypt-key 相同，
+但使用所提供的 PASS 做对称加密而非密钥对加密\&.
+.TP
+\fB\-\-group\fR GROUP
+指定要使用的已有主机组定义\&.
+
+主机组是针对集群类型、primary 节点和节点选项的预定义设置，
+以 JSON 格式的文件保存在 /etc/sos/groups.d/<GROUP> 下\&.
+
+若组中设置了 cluster_type 和／或 primary，
+则 sos collect 的行为与在命令行上指定这些值相同\&.
+
+若定义了 nodes，
+则 sos collect 会用组中列出的节点或正则表达式
+\fB扩展\fR
+\fB\-\-nodes\fR
+选项（若已设置）\&.
+
+请注意，
+sos collect 只会把组定义写入 /etc/sos/groups.d/，
+不过 GROUP 的取值也可以是位于默认位置之外的任何组定义的文件名\&.
+若你手工编写这些文件，
+在预期 python NoneType 的地方请使用取值 \fBnull\fR\&.
+注意：
+若要把 cluster_type 设为 none，
+请使用 \fBstring\fR 'none'\&.
+.TP
+\fB\-\-save\-group\fR GROUP
+把本次 sos collect 运行的结果保存为主机组定义\&.
+
+sos-collector 会把一个名为 GROUP 的 JSON 格式文件
+写入 /etc/sos/groups.d/，
+其中包含 cluster-type、primary 以及由集群枚举发现的节点列表等设置\&.
+请注意，
+这意味着正则表达式不会被直接保存到主机组中，
+保存的是与这些正则表达式匹配的结果\&.
+.TP
+\fB\-j\fR JOBS \fB\-\-jobs\fR JOBS
+指定要并发运行的节点收集数量\&.
+
+若枚举出的节点数超过 JOBS，
+则 sos collect 会先从前 X 个节点开始收集，
+随后随着 sos report 收集的完成继续遍历其余节点\&.
+
+默认为 4\&.
+.TP
+\fB\-\-nopasswd-sudo\fR
+当以已配置了免密 sudo 的非 root 用户连接时使用该选项\&.
+
+若省略该选项而提供了一个错误的 sudo 密码，
+收集 sos 报告可能表现出异常行为和／或彻底失败\&.
+.TP
+\fB\-k\fR PLUGIN_OPTION, \fB\-\-plugin\-option\fR PLUGIN_OPTION
+report 选项\&.
+把某个插件选项设为特定值\&.
+其形式为
+plugin_name.option_name=value\&.
+
+例如：
+要在 sos report 中启用 kubernetes 的 "all" 选项，
+使用 \fB-k kubernetes.all=on\fR\&.
+.TP
+\fB\-\-label\fR LABEL
+指定要添加到归档名称的标签\&.
+该标签会同时应用到
+sos collect 归档和 sos report 归档\&.
+
+若集群设置了默认标签，
+用户提供的标签会追加到该集群默认值之后\&.
+.TP
+\fB \--log-size\fR SIZE
+限制所收集日志和输出的大小（单位 MiB）\&.
+请注意，
+这会让 sos 只捕获所收集文件或命令输出的最后 X 大小\&.
+
+默认为 25 MiB，
+适用于所有收集的文件和命令输出，
+但 journal 收集除外，
+它限制为 100 MiB\&.
+
+把该值设为 0 会取消所有大小限制，
+所收集的文件或命令都会被完整收集，
+这可能大幅增加最终 sos report tar 包的大小
+以及 sos 在收集命令期间的内存占用，
+例如可能有数 GiB 大小的 journal\&.
+.TP
+\fB\-n\fR SKIP_PLUGINS, \fB\-\-skip\-plugins\fR SKIP_PLUGINS
+report 选项\&.
+禁用（跳过）某个本来会运行的插件\&.
+若某个插件出于某种原因容易挂起，
+这会很有用\&.
+
+该选项支持提供一个以逗号分隔的插件列表\&.
+.TP
+\fB\-\-nodes\fR NODES
+提供一个以逗号分隔的节点列表，
+用以从中收集 sos 报告；
+或提供一个正则表达式字符串，
+用于与发现的节点名比较\&.
+若使用正则表达式，
+则只使用匹配该正则表达式的节点 \(em
+即它可用作白名单而非黑名单\&.
+
+该选项可以传入多个用逗号分隔的正则表达式字符串\&.
+此外，
+完整节点名／地址和正则表达式也可以同时提供\&.
+.TP
+\fB\-\-no\-pkg\-check\fR
+不执行软件包检查\&.
+大多数集群配置文件会对照已安装的软件包检查，
+以确定是否应当应用该集群配置文件\&.
+
+若 primary／本地节点上存在 rpm 或 apt 问题，
+请把它与 \fB\-\-cluster-type\fR
+一起使用\&.
+.TP
+\fB\-\-no\-local\fR
+不从本地系统收集 sos 报告\&.
+
+若未提供 \fB--primary\fR，
+则假定运行 sos report 的主机是待收集集群的一部分\&.
+使用该选项可跳过本地 sos 报告的收集\&.
+
+若已提供 \fB--primary\fR，
+则不需要该选项\&.
+.TP
+\fB\-\-primary\fR PRIMARY
+为集群指定一个 primary 节点的 IP 地址或主机名\&.
+
+若提供该选项，
+则 sos collect 会检查 primary 节点而非 localhost
+来确定所用的集群类型\&.
+.TP
+\fB\-\-image IMAGE\fR
+指定用于在容器化宿主上为收集而创建的临时容器的镜像，
+以免使用宿主策略所指定的默认镜像\&.
+请注意这应包含镜像仓库地址\&.
+.TP
+\fB\-\-force-pull-image TOGGLE, \-\-pull TOGGLE\fR
+从容器化宿主收集 sos 报告时，
+强制宿主总是拉取所指定的镜像，
+即使该镜像已存在于宿主上\&.
+这有助于确保始终使用该镜像的最新版本\&.
+禁用该选项会使用节点上现有的镜像版本，
+只有在完全没有该镜像副本时才尝试拉取\&.
+
+用 true/on/yes 启用，
+用 false/off/no 禁用\&.
+
+默认：true
+.TP
+\fB\-\-registry-user USER\fR
+指定用于向镜像仓库认证以拉取容器镜像的用户名
+.TP
+\fB\-\-registry-password PASSWORD\fR
+指定用于向镜像仓库认证以拉取容器镜像的密码\&.
+若不需要密码，请留空\&.
+.TP
+\fB\-\-registry-authfile FILE\fR
+指定用于向镜像仓库提供认证凭据以拉取容器镜像的文件名\&.
+
+请注意，
+该文件必须存在于执行拉取操作的节点上，
+而不是运行 \fBsos collect\fR
+的那个节点上\&.
+.TP
+\fB\-o\fR ONLY_PLUGINS, \fB\-\-only\-plugins\fR ONLY_PLUGINS
+report 选项\&.
+只运行所列出的插件\&.
+
+请注意，
+集群配置文件\fB不会\fR覆盖该选项\&.
+这可能导致生成的 sos 报告
+不包含某类集群的相关输出\&.
+
+该选项支持提供一个以逗号分隔的插件列表\&.
+.TP
+\fB\-\-password\fR
+指定该选项会让 sos collect 提示用户输入一个 SSH 密码，
+该密码将用于连接所有节点\&.
+
+若同一用户在集群各节点上的密码不同，
+理想情况下应部署 SSH 密钥，
+不过也可以使用 \-\-password\-per\-node 选项\&.
+.TP
+\fB\-\-password\-per\-node\fR
+使用该选项时，
+sos collect 会在尝试连接各节点之前，
+为每个将被从中收集 sos 报告的节点
+分别提示用户输入 SSH 密码\&.
+.TP
+\fB\-\-preset\fR PRESET
+指定要使用的 sos 预设，
+请注意这要求节点上安装了 sos-3.6 或更高版本\&.
+所给预设也必须存在于远程节点上 \(em
+本地预设不会被使用\&.
+
+若指定了 \fB\-\-preset\fR
+而某个节点要么没有定义该预设，
+要么其 sos 版本早于 3.6，
+则该选项对该节点无效\&.
+.TP
+\fB\-p\fR SSH_PORT, \fB\-\-ssh\-port\fR SSH_PORT
+指定所有节点的 SSH 端口\&.
+若 SSH 运行在 22 以外的端口上请使用该选项\&.
+.TP
+\fB\-\-skip-commands\fR COMMANDS
+一个以逗号分隔的命令列表，
+这些命令将被跳过执行，
+但调用该命令的插件的其余部分仍会运行\&.
+这通常需要某种 UNIX shell 风格的通配符匹配形式\&.
+例如，
+取值 \fBhostname\fR
+只会跳过那一条命令，
+而取值 \fBhostname*\fR
+会跳过所有名称以 "hostname" 开头的命令\&.
+.TP
+\fB\-\-skip-files\fR FILES
+一个以逗号分隔的文件或文件路径通配匹配列表，
+这些将被跳过收集\&.
+取值可以是精确的文件路径，
+也可以是使用 UNIX shell 风格通配符的路径，
+例如 \fB/etc/sos/*\fR\&.
+.TP
+\fB\-\-ssh\-user\fR SSH_USER
+指定 sos collect 用来连接节点的 SSH 用户\&.
+默认为 root\&.
+
+sos collect 会为非 root 用户提示输入 sudo 密码\&.
+.TP
+\fB\-\-sudo\-binary\fR BINARY
+指定以非 root 用户连接时在远程主机上用于提权的二进制程序\&.
+请注意，
+该二进制程序必须位于远程主机上连接用户的 PATH 中\&.
+.TP
+\fB\-s\fR SYSROOT, \fB\-\-sysroot\fR SYSROOT
+report 选项\&.
+指定备用的根文件系统路径\&.
+.TP
+\fB\-t\fR THREADS \fB\-\-threads\fR THREADS
+report 选项\&.
+指定要运行的收集线程数\&.
+
+收集过程中，
+每个节点上的报告进程会并发运行 THREADS 个插件\&.
+
+默认为 4\&.
+.TP
+\fB\-\-timeout\fR TIMEOUT
+每个节点上 sos report 生成的超时时间（单位秒）\&.
+
+请注意，
+sos report 是并行收集的，
+因此可以用 timeout*(节点数/jobs) 估算 sos collect 的总运行时间\&.
+
+默认为 180 秒\&.
+.TP
+\fB\-\-transport\fR TRANSPORT
+指定用于管理到远程节点连接的远程传输类型\&.
+
+\fBsos collect\fR
+使用本地安装的二进制程序
+来连接远程节点并与之交互，
+而不是直接建立这些连接\&.
+默认优先使用 OpenSSH 的 ControlPersist 特性，
+不过某些集群类型对远程会话的建立方式可能有自己的偏好\&.
+
+目前支持的传输类型如下：
+
+    \fBauto\fR                  允许集群类型决定所用的传输方式
+    \fBcontrol_persist\fR       使用 OpenSSH 的 ControlPersist 特性。这是默认行为
+    \fBoc\fR                    使用本地配置的 \fBoc\fR 二进制程序在 OCP 节点上部署收集 pod
+
+.TP
+\fB\-\-tmp\-dir\fR TMP_DIR
+指定用于保存 sos 归档的临时目录\&.
+默认会在
+/tmp
+下创建一个，
+并在 sos collect 运行结束后移除\&.
+
+这与在远程节点上为 sos report 指定临时目录并不相同\&.
+.TP
+\fB\-v\fR \fB\-\-verbose\fR
+把调试信息打印到屏幕\&.
+.TP
+\fB\-\-verify\fR
+report 选项\&.
+把 "--verify" 选项传给节点上的 sos report，
+使 sos report 在收集过程中校验插件特有的数据\&.
+
+请注意，
+该选项可能大幅延长 sos report 在节点上的运行时间\&.
+使用该选项时请考虑增大 \fB\-\-timeout\fR\&.
+.TP
+\fB\-z\fR COMPRESSION, \fB\-\-compression-type\fR COMPRESSION
+report 选项\&.
+覆盖默认的压缩类型\&.
+.SH "相关命令"
+.BR sos (1)
+.BR sos-report (1)
+.BR sos-clean (1)
+.BR sos.conf (5)
+.SH "维护者"
+.nf
+Maintained on GitHub at https://github.com/sosreport/sos
+.fi
+.SH "作者与贡献者"
+参见软件包文档中的 \fBAUTHORS\fR 文件\&.
