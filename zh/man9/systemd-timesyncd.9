@@ -1,0 +1,118 @@
+.ll 140
+.TH "SYSTEMD\-TIMESYNCD" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-timesyncd\&.service, systemd-timesyncd \- 网络时间同步
+.SH "概述"
+.PP
+systemd\-timesyncd\&.service
+.PP
+/usr/lib/systemd/systemd\-timesyncd
+.SH "描述"
+.PP
+systemd\-timesyncd\&.service
+是一个系统服务，
+可用于把本地系统时钟与远程网络时间协议（NTP）服务器同步\&.
+它还会在每次时钟同步后把本地时间保存到磁盘，
+并用它在后续重启时可能推进系统实时时钟，
+以确保即使系统没有电池缓冲的 RTC 芯片，
+时钟也（大致）单调前进\&.
+.PP
+systemd\-timesyncd\&.service
+服务只实现 SNTP\&.
+这个极简服务会在偏差较大时对系统时钟进行阶跃调整，
+在偏差较小时则缓慢调整\&.
+需要完整 NTP 支持的复杂使用场景
+（以及 SNTP 不足以应付的场景）
+不在
+systemd\-timesyncd\&.service
+的覆盖范围内\&.
+.PP
+所联系的 NTP 服务器由以下几处确定：
+\fBtimesyncd.conf\fR(5) 中的全局设置、
+\&.network
+文件中的按链路静态设置，
+以及通过 DHCP 收到的按链路动态设置\&.
+更多细节参见
+\fBsystemd.network\fR(5)\&.
+.PP
+\fBtimedatectl\fR(1)
+的
+\fBset\-ntp\fR
+命令可用于启用并启动，或禁用并停止该服务\&.
+.PP
+\fBtimedatectl\fR(1)
+的
+\fBtimesync\-status\fR
+或
+\fBshow\-timesync\fR
+命令可用于显示该服务的当前状态\&.
+.PP
+\fBsystemd\-timesyncd\fR
+的初始化会推迟排在
+time\-set\&.target
+之后的单元启动
+（细节参见
+\fBsystemd.special\fR(7)），
+直到本地时间从
+/var/lib/systemd/timesync/clock
+（见下文）更新为止，
+以使其大致单调\&.
+它不会因尚未与精确的时间参考源完成同步而推迟其它单元\&.
+若要达到该效果，
+请使用
+\fBsystemd-time-wait-sync.service\fR(8)，
+它会推迟排在
+time\-sync\&.target
+之后的单元启动，
+直到与精确的参考时钟完成同步\&.
+.PP
+\fBsystemd\fR
+和
+\fBsystemd\-timesyncd\fR
+把系统时钟推进到 "epoch"
+（系统时钟时间被假定已正确设置所对应的最低日期之上）\&.
+细节参见
+\fBsystemd\fR(1)
+中的「System clock epoch」一节\&.
+\fBsystemd\fR
+会在初始化时设置时钟，
+但
+/var/lib/systemd/timesync/clock
+那时可能尚不可用\&.
+\fBsystemd\-timesyncd\fR
+会在启动时发现系统时钟早于
+/var/lib/systemd/timesync/clock
+的修改时间时推进时钟\&.
+.SH "文件"
+.PP
+/var/lib/systemd/timesync/clock
+.RS 4
+该文件的修改时间（"mtime"）在每次成功的 NTP 同步后，
+或按
+\fBtimesyncd.conf\fR(5)
+中指定的
+\fISaveIntervalSec=\fR
+时间间隔后更新\&.
+.sp
+若存在该文件，
+\fBsystemd\fR(1)
+和
+systemd\-timesyncd\&.service
+会使用其修改时间作为 epoch\&.
+.sp
+Added in version 219\&.
+.RE
+.PP
+/run/systemd/timesync/synchronized
+.RS 4
+每次同步成功时都会被 touch 的文件，
+用于帮助
+\fBsystemd-time-wait-sync.service\fR(8)
+服务及其它应用
+检测是否已与精确的参考时钟同步\&.
+.sp
+Added in version 239\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBtimesyncd.conf\fR(5), \fBsystemd.network\fR(5), \fBsystemd-networkd.service\fR(8), \fBsystemd-time-wait-sync.service\fR(8), \fBsystemd.special\fR(7), \fBtimedatectl\fR(1), \fBlocaltime\fR(5), \fBhwclock\fR(8)
