@@ -1,0 +1,166 @@
+.ll 140
+.TH "UPLOAD" "9" "December 2024" "" "用户命令"
+.SH "名称"
+sos_upload \- 把先前生成的 sos 报告或日志等文件上传到策略指定的位置
+.SH "概述"
+.B sos upload FILE [options]
+          [--case-id id]\fR
+          [--upload-url url]\fR
+          [--upload-user user]\fR
+          [--upload-pass pass]\fR
+          [--upload-directory dir]\fR
+          [--upload-method]\fR
+          [--upload-no-ssl-verify]\fR
+          [--upload-protocol protocol]\fR
+          [--upload-target target]\fR
+          [--upload-s3-endpoint  endpoint]\fR
+          [--upload-s3-region region]\fR
+          [--upload-s3-bucket bucket]\fR
+          [--upload-s3-access-key key]\fR
+          [--upload-s3-secret-key key]\fR
+          [--upload-s3-object-prefix prefix]\fR
+.PP
+.SH "描述"
+upload 是一个 sos 子命令，
+用于把 sos 报告、日志、vmcore 或其它文件
+上传到策略定义的远程位置，
+或用户定义的位置\&.
+.SH "必需参数"
+.B FILE
+.TP
+要上传的归档的路径\&.
+.SH "选项"
+.TP
+.B \--case\-id NUMBER
+指定要与该归档关联的案例标识符\&.
+标识符可包含字母数字字符、逗号和句点（'.'）\&.
+这只适用于 Red Hat 上传\&.
+.TP
+.B \--upload\-url URL
+若供应商未提供默认上传位置，
+或你希望把归档上传到别处，
+请在此指定地址\&.
+
+该 URL 中必须指定上传协议\&.
+目前支持通过 HTTPS、SFTP 和 FTP 协议上传\&.
+
+若目标服务器监听的是非标准端口，
+请在 URL 中指明该监听端口\&.
+.TP
+.B \-\-upload\-user USER
+若供应商未提供默认的上传用户，
+请在此指定用户名\&.
+
+若使用了 --batch 而省略该选项，
+则不会收集用户名，
+因此在没有供应商默认值的情况下上传会失败\&.
+
+你也可以通过 SOSUPLOADUSER 环境变量提供该值\&.
+若设置了该变量，
+则不会出现用户名提示，
+并且在提供了所有其它必需值
+（案例编号、上传密码）的情况下可以使用 --batch\&.
+.TP
+.B \-\-upload\-pass PASS
+指定用于与目标服务器认证的密码\&.
+
+若省略该选项而请求上传，
+则会提示你输入\&.
+
+若使用了 --batch，
+则不会出现该提示，
+因此除非使用该选项，
+上传很可能失败\&.
+
+请注意，
+这会导致明文字符串出现在 \fBps\fR 输出中，
+而该输出可能被 sos 收集并存入归档\&.
+若上传必须由你提供密码，
+强烈建议不要使用 --batch，
+而是在提示时输入密码，
+而不是使用该选项\&.
+
+你也可以通过 SOSUPLOADPASSWORD 环境变量提供该值\&.
+若设置了该变量，
+则不会出现密码提示，
+并且在提供了所有其它必需值
+（案例编号、上传用户）的情况下可以使用 --batch\&.
+.TP
+.B \--upload\-directory DIR
+指定要上传到的目录，
+适用于供应商默认位置未指定目录，
+或你的目标服务器不允许写入 '/' 的情况\&.
+.TP
+.B \--upload\-method METHOD
+指定上传到所给 --upload-url 时使用的 HTTP 方法\&.
+有效取值为 'auto'（默认）、'put' 或 'post'\&.
+使用 'auto' 时，
+若存在策略默认上传位置，
+则采用该位置所要求的方法\&.
+
+该选项对 HTTPS 以外的上传协议不起作用\&.
+.TP
+.B \--upload\-no\-ssl\-verify
+对 HTTPS 上传禁用 SSL 验证\&.
+这可用于允许上传到使用自签名证书，
+或证书不被本地系统信任的位置\&.
+
+默认行为是对所有上传位置执行 SSL 验证\&.
+.TP
+.B \--upload\-protocol PROTO
+手动指定上传到目标
+\fBupload-url\fR
+时所用的协议\&.
+
+通常该协议由上传地址确定，
+前提是协议是所给地址的一部分，
+例如 'https://example\.com'\&.
+使用该选项时，
+sos 会跳过协议检查，
+改用为所指定 PROTO 定义的方法\&.
+
+在 RHEL 系统上，
+把该选项设为
+\fBsftp\fR
+会跳过最初尝试上传到 Red Hat 客户门户的步骤，
+只尝试上传到 Red Hat 的 SFTP 服务器，
+后者通常用作备用目标\&.
+
+PROTO 的有效取值为：'auto'（默认）、'https'、'ftp'、'sftp'、's3'\&.
+.TP
+.B \--upload\-target TARGET
+手动指定用于上传的上传目标\&.
+可能的目标有：
+redhat、canonical、generic、local\&.
+若未调用该选项，
+sos 会尝试确定本地目标并用它上传\&.
+.TP
+.B \---upload\-s3\-endpoint ENDPOINT
+上传 S3 桶所用的终结点
+.TP
+.B \---upload\-s3\-region REGION
+上传 S3 桶所用的区域
+.TP
+.B \---upload\-s3\-bucket BUCKET
+要上传到的 S3 桶名称
+.TP
+.B \---upload\-s3\-access\-key KEY
+S3 桶的访问密钥
+.TP
+.B \-  --upload\-s3\-secret\-key KEY
+S3 桶的机密密钥
+.TP
+.B \-  --upload\-s3\-object\-prefix PREFIX
+S3 对象/密钥的前缀
+.SH "相关命令"
+.BR sos (1)
+.BR sos-report (1)
+.BR sos-clean (1)
+.BR sos.conf (5)
+.BR sos-collect (1)
+.SH "维护者"
+.nf
+Maintained on GitHub at https://github.com/sosreport/sos
+.fi
+.SH "作者与贡献者"
+参见软件包文档中的 \fBAUTHORS\fR 文件\&.
