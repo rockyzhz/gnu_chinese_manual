@@ -1,0 +1,145 @@
+.ll 140
+.TH "SYSTEMD\-VERITYSETUP\-GENERATOR" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-veritysetup-generator \- 面向 verity 保护块设备的单元生成器
+.SH "概述"
+.PP
+/usr/lib/systemd/system\-generators/systemd\-veritysetup\-generator
+.SH "描述"
+.PP
+\fBsystemd\-veritysetup\-generator\fR
+是一个生成器，
+它在启动早期以及系统管理器配置被重载时，
+把配置 verity 保护块设备的内核命令行选项
+翻译成原生的 systemd 单元\&.
+这会按需创建
+\fBsystemd-veritysetup@\.service\fR(8)
+单元\&.
+.PP
+目前，
+用该生成器最多只能设置两个 verity 设备，
+分别作为操作系统的 root 和
+/usr
+文件系统的后备\&.
+.PP
+\fBsystemd\-veritysetup\-generator\fR
+实现了
+\fBsystemd.generator\fR(7)\&.
+.SH "内核命令行"
+.PP
+\fBsystemd\-veritysetup\-generator\fR
+理解下列内核命令行参数：
+.PP
+\fIsystemd\&.verity=\fR, \fIrd\&.systemd\&.verity=\fR
+.RS 4
+接受一个布尔参数\&.
+默认为
+"yes"\&.
+若为
+"no"，
+则完全禁用该生成器\&.
+\fIrd\&.systemd\&.verity=\fR
+只在 initrd 中被接受，
+而
+\fIsystemd\&.verity=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fIveritytab=\fR, \fIrd\&.veritytab=\fR
+.RS 4
+接受一个布尔参数\&.
+默认为
+"yes"\&.
+若为
+"no"，
+则让该生成器忽略
+/etc/veritytab
+中配置的任何设备\&.
+\fIrd\&.veritytab=\fR
+只在 initrd 中被接受，
+而
+\fIveritytab=\fR
+在主系统和 initrd 中都被接受\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fIroothash=\fR
+.RS 4
+接受一个用于 root 文件系统的 root 散列值\&.
+期望一个以十六进制字符表示、长度合适的散列值
+（即很可能是 256 位／64 个字符，或更长）\&.
+若未通过
+\fIsystemd\&.verity_root_data=\fR
+和
+\fIsystemd\&.verity_root_hash=\fR
+指定，
+则要使用的散列设备和数据设备
+会自动从所指定的散列值推导出来\&.
+具体而言，
+数据分区设备会在由 root 散列前 128 位推导出的 GPT 分区 UUID 下查找，
+散列分区设备则在由 root 散列后 128 位推导出的 GPT 分区 UUID 下查找\&.
+因此，
+通常只需指定 root 散列即可从 verity 保护的 root 文件系统启动，
+因为设备路径会自动由它确定 \(em
+只要分区表设置正确\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fIsystemd\&.verity_root_data=\fR, \fIsystemd\&.verity_root_hash=\fR
+.RS 4
+这两项设置接受块设备路径作为参数，
+可用于显式配置为 root 文件系统设置 verity 保护时
+所用的数据分区和散列分区\&.
+若未指定，
+这些路径会自动从
+\fIroothash=\fR
+参数推导出来（见上文）\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fIsystemd\&.verity_root_options=\fR
+.RS 4
+接受一个以逗号分隔的 dm\-verity 选项列表\&.
+期望下列选项
+\fBsuperblock=\fR\fB\fIBOOLEAN\fR\fR、
+\fBformat=\fR\fB\fINUMBER\fR\fR、
+\fBdata\-block\-size=\fR\fB\fIBYTES\fR\fR、
+\fBhash\-block\-size=\fR\fB\fIBYTES\fR\fR、
+\fBdata\-blocks=\fR\fB\fIBLOCKS\fR\fR、
+\fBhash\-offset=\fR\fB\fIBYTES\fR\fR、
+\fBsalt=\fR\fB\fIHEX\fR\fR、
+\fBuuid=\fR\fB\fIUUID\fR\fR、
+\fBignore\-corruption\fR、
+\fBrestart\-on\-corruption\fR、
+\fBignore\-zero\-blocks\fR、
+\fBcheck\-at\-most\-once\fR、
+\fBpanic\-on\-corruption\fR、
+\fBhash=\fR\fB\fIHASH\fR\fR、
+\fBfec\-device=\fR\fB\fIPATH\fR\fR、
+\fBfec\-offset=\fR\fB\fIBYTES\fR\fR、
+\fBfec\-roots=\fR\fB\fINUM\fR\fR
+和
+\fBroot\-hash\-signature=\fR\fB\fIPATH\fR\fR\fB|base64:\fR\fB\fIHEX\fR\fR\&.
+更多细节参见
+\fBveritysetup\fR(8)\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fIusrhash=\fR, \fIsystemd\&.verity_usr_data=\fR, \fIsystemd\&.verity_usr_hash=\fR, \fIsystemd\&.verity_usr_options=\fR
+.RS 4
+与上文描述的 root 文件系统的对应项等价，
+但作用于
+/usr/
+文件系统\&.
+.sp
+Added in version 250\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-veritysetup@\&.service\fR(8), \fBveritysetup\fR(8), \fBsystemd-fstab-generator\fR(8)
