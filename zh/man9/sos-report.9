@@ -1,0 +1,628 @@
+.ll 140
+.TH "SOS_REPORT" "9" "Mon Mar 25 2013" "" "用户命令"
+.SH "名称"
+sos_report \- 收集并打包诊断和支持数据
+.SH "概述"
+.B sos report
+          [\-l|\--list-plugins]\fR
+          [\-n|\--skip-plugins plugin-names]\fR
+          [\-e|\--enable-plugins plugin-names]\fR
+          [\-o|\--only-plugins plugin-names]\fR
+          [\-a|\--alloptions] [\-v|\--verbose]\fR
+          [\-k plug.opt|\--plugin-option plug.opt]|\--plugopts plug.opt\fR
+          [\--no-report] [\--config-file conf]\fR
+          [\--no-postproc]\fR
+          [\--preset preset] [\--add-preset add_preset]\fR
+          [\--del-preset del_preset] [\--desc description]\fR
+          [\--batch] [\--build] [\--debug] [\--dry-run]\fR
+          [\--estimate-only] [\--label label] [\--case-id id]\fR
+          [\--threads threads]\fR
+          [\--plugin-timeout TIMEOUT]\fR
+          [\--cmd-timeout TIMEOUT]\fR
+          [\--namespaces NAMESPACES]\fR
+          [\--container-runtime RUNTIME]\fR
+          [\-s|\--sysroot SYSROOT]\fR
+          [\-c|\--chroot {auto|always|never}]\fR
+          [\--tmp-dir directory]\fR
+          [\-p|\--profile profile-name]\fR
+          [\--list-profiles]\fR
+          [\--verify]\fR
+          [\--log-size]\fR
+          [\--journal-size]\fR
+          [\--all-logs]\fR
+          [\--since YYYYMMDD[HHMMSS]]\fR
+          [\--skip-commands commands]\fR
+          [\--skip-files files]\fR
+          [\--allow-system-changes]\fR
+          [\--low-priority]\fR
+          [\-z|\--compression-type method]\fR
+          [\--encrypt]\fR
+          [\--encrypt-key KEY]\fR
+          [\--encrypt-pass PASS]\fR
+          [\--upload] [\--upload-url url] [\--upload-user user]\fR
+          [\--upload-directory dir] [\--upload-pass pass]\fR
+          [\--upload-no-ssl-verify] [\--upload-method]\fR
+          [\--upload-protocol protocol]\fR
+          [\--experimental]\fR
+          [\-h|\--help]
+.SH "描述"
+\fBreport\fR 是一个 sos 子命令，
+用于从运行中的系统生成一份
+配置与诊断信息的归档\&.
+该归档可以保存在本地或集中存放，
+以供记录或追踪之用；
+也可以发送给技术支持代表、开发者或系统管理员，
+以协助技术故障排查和调试\&.
+.LP
+Sos 在设计上采用模块化，
+能够从各种可能已安装的子系统和软件包中收集数据\&.
+还可以选择性地生成一份汇总所收集信息的 HTML 报告，
+并存放在归档中\&.
+.LP
+.SH "选项"
+.TP
+.B \-l, \--list-plugins
+列出所有可用插件及其选项\&.
+按当前配置本不会被启用的插件会单独列出\&.
+.TP
+.B \-n, \--skip-plugins PLUGNAME[,PLUGNAME]
+禁用指定的插件\&.
+可以重复该选项或使用逗号分隔的列表来指定多个插件\&.
+.TP
+.B \-e, \--enable-plugins PLUGNAME[,PLUGNAME]
+启用本会被禁用的指定插件\&.
+可以重复该选项或使用逗号分隔的列表来指定多个插件\&.
+
+请注意，
+若使用 \fB-p, --profile\fR，
+该选项\fB不会\fR启用更多插件\&.
+请用 \fB-o, --only-plugins\fR
+来扩展由配置文件启用的插件列表\&.
+
+.TP
+.B \-o, \--only-plugins PLUGNAME[,PLUGNAME]
+只启用指定的插件
+（其它所有插件都应被禁用）\&.
+可以重复该选项或使用逗号分隔的列表来指定多个插件\&.
+.TP
+.B \-k PLUGNAME.PLUGOPT[=VALUE], \--plugin-option=PLUGNAME.PLUGOPT[=VALUE], \--plugopts=PLUGNAME.PLUGOPT[=VALUE]
+指定插件选项\&.
+该选项 PLUGOPT 在插件 PLUGNAME 中被启用，
+或被设为指定的值\&.
+.TP
+.B \-a, \--alloptions
+把所有已启用插件的所有布尔选项都设为 True\&.
+.TP
+.B \-v, \--verbose
+提高日志详细程度\&.
+可多次指定以启用额外的调试消息\&.
+.TP
+.B \-q, \--quiet
+只把致命错误记录到 stderr\&.
+.TP
+.B \--no-report
+禁用 HTML 报告写入\&.
+.TP
+.B \--config-file CONFIG
+指定备用配置文件\&.
+.TP
+.B \-\-no-postproc
+对所有插件全局禁用后处理\&.
+这意味着收集期间数据不会从归档中
+被混淆／净化\&.
+
+请注意，
+这意味着密码、SSH 密钥、证书等数据……
+将以明文形式被收集\&.
+
+若要按插件逐个选择性地禁用后处理，
+请使用所有插件都提供的 'postproc' 插件选项，
+例如 '-k podman.postproc=off'\&.
+.TP
+.B \--preset PRESET
+指定一个用于 sos 选项的已有预设\&.
+
+预设是针对 sos 和 sos 插件预先配置好的一组选项\&.
+例如，
+某个预设可以启用某组插件、禁用其它插件，
+或启用特定的插件选项\&.
+它们也可以指定诸如 log-size 或软件包校验之类的 sos 选项\&.
+
+用户定义的预设以 JSON 格式的文件保存在 /etc/sos/presets.d 下\&.
+.TP
+.B \--add-preset ADD_PRESET [options]
+添加一个名为 ADD_PRESET 的预设，
+调用时会启用 [options]\&.
+
+例如，'sos report --add-preset mypreset --log-size=50 -n logs'
+可让用户运行 'sos report --preset mypreset'，
+把最大日志大小设为 50 并禁用 logs 插件\&.
+
+请注意：
+要用 \fB--list-presets\fR
+显示的预设描述，
+请使用 \fB--desc\fR 选项\&.
+
+请注意：
+要设置预设的行为说明，
+请使用 --note 选项\&.
+
+请注意：
+若在容器内运行，
+sos 所见的根文件系统必须可写，
+才能用该选项保存预设\&.
+.TP
+.B \--del-preset DEL_PRESET
+从文件系统中删除名为 DEL_PRESET 的预设，
+使其不再可用\&.
+.TP
+.B \--list-presets
+显示可用预设列表及其携带的选项\&.
+.TP
+.B \--desc DESCRIPTION
+使用 \fB--add-preset\fR 时，
+用该选项添加一段预设描述，
+它会在使用 \fB--list-presets\fR 时显示\&.
+.TP
+.B \-s, \--sysroot SYSROOT
+指定备用的根文件系统路径\&.
+有助于从容器和映像中收集报告\&.
+.TP
+.B \-c, \--chroot {auto|always|never}
+设置 chroot 模式\&.
+使用 \--sysroot 时，
+命令默认以 SYSROOT 作为根目录执行
+（除非被特定插件禁用）\&.
+可通过把 \--chroot 设为
+"always"（总是 chroot）
+或 "never"（总在宿主命名空间中运行）
+来覆盖\&.
+.TP
+.B \--tmp-dir DIRECTORY
+指定用于复制数据以及存放压缩报告的备用临时目录\&.
+.TP
+.B \--list-profiles
+显示可用配置文件列表及其启用的插件\&.
+.TP
+.B \-p, \--profile, \--profiles NAME
+只运行与给定配置文件相对应的插件\&.
+可以指定多个配置文件作为逗号分隔的列表；
+所执行的插件集合是各配置文件插件集合的并集\&.
+
+请注意，
+若你还想启用传给该选项的配置文件之外的特定插件，
+请用 \fB-o, --only-plugins\fR
+把这些插件加入列表\&.
+
+当前支持的配置文件列表参见
+\fBsos report --list-profiles\fR\&.
+.TP
+.B \--verify
+指示插件在数据收集期间执行各自特有的校验\&.
+这可能包括软件包管理器校验、日志完整性测试
+或其它由插件定义的行为\&.
+使用 \--verify
+可能大幅延长生成报告所需的时间\&.
+.TP
+.B \--log-size
+限制所收集日志和输出的大小（单位 MiB）\&.
+请注意，
+这会让 sos 只捕获所收集文件或命令输出的最后 X 大小\&.
+
+默认为 25 MiB，
+适用于所有收集的文件和命令输出，
+但 journal 收集除外，
+它改由 \fB--journal-size\fR
+选项限制\&.
+
+把该值设为 0 会取消所有大小限制，
+所收集的文件或命令都会被完整收集，
+这可能大幅增加最终 sos report tar 包的大小
+以及 sos 在收集命令期间的内存占用\&.
+
+.TP
+.B \--journal-size
+限制所收集 journal 的大小（单位 MiB）\&.
+请注意，
+这会让 sos 只捕获 journal 的最后 X 大小\&.
+
+默认为 100 MiB\&.
+把该值设为 0 会取消所有大小限制，
+使用 \fB--all-logs\fR
+选项也一样\&.
+这可能大幅增加最终 sos report tar 包的大小\&.
+.TP
+.B \--all-logs
+告诉插件忽略任何大小限制、
+并包含非默认位置中的日志，
+收集所有可能的日志数据\&.
+该选项可能显著增大报告的体积\&.
+.TP
+.B \--since YYYYMMDD[HHMMSS]
+把日志归档的收集限制为比该日期新的\&.
+日志归档是指在 /etc 中找不到、
+且带有数字或压缩类型文件扩展名
+（例如 ".zip"、".1"、".gz" 等）的任何文件\&.
+该限制同样影响 \--all-logs\&.
+若未指定 HHMMSS，
+日期字符串会用零补齐\&.
+.TP
+.B \--skip-commands COMMANDS
+一个以逗号分隔的命令列表，
+这些命令将被跳过执行，
+但调用该命令的插件的其余部分仍会运行\&.
+这通常需要某种 UNIX shell 风格的通配符匹配形式\&.
+例如，
+取值 \fBhostname\fR
+只会跳过那一条命令，
+而取值 \fBhostname*\fR
+会跳过所有名称以 "hostname" 开头的命令\&.
+.TP
+.B \--skip-files FILES
+一个以逗号分隔的文件或文件路径通配匹配列表，
+这些将被跳过收集\&.
+取值可以是精确的文件路径，
+也可以是使用 UNIX shell 风格通配符的路径，
+例如 \fB/etc/sos/*\fR\&.
+.TP
+.B \--allow-system-changes
+即使命令可能改变系统
+（例如加载内核模块）也执行它们\&.
+.TP
+.B \--low-priority
+把 sos 设为以低优先级进程运行，
+以免干扰系统上运行的其它进程\&.
+特定发行版可能有自己的约束，
+但默认这涉及把进程 nice 值设为 19，
+并在可用时通过 ionice 设置空闲 IO 类别\&.
+.B \-z, \--compression-type METHOD
+覆盖活动策略所指定的默认压缩类型\&.
+.TP
+.B \-\-encrypt
+加密生成的归档，
+并通过用户提示或环境变量确定加密方式\&.
+
+带 \fB--batch\fR 运行时，
+使用该选项会让 sos 查找
+\fBSOSENCRYPTKEY\fR
+或
+\fBSOSENCRYPTPASS\fR
+环境变量\&.
+若已设置，
+则会隐式启用
+\fB--encrypt-key\fR
+或
+\fB--encrypt-pass\fR
+选项，
+分别取环境变量的值\&.
+这使得无需在配置文件或命令行字符串中直接设置这些选项
+也能使用它们\&.
+请注意，
+使用加密密钥的优先级高于口令\&.
+
+否则，
+使用该选项会让 sos 提示用户选择所用的加密方式\&.
+可选项为 [P]assphrase（口令）、[K]ey（密钥）、[E]nv vars（环境变量）
+或 [N]o encryption（不加密）\&.
+若选口令或密钥，
+则会接着提示输入相应的值；
+环境变量会按上述方式获取信息；
+选择不加密则禁用加密\&.
+
+更多信息参见下文 \fB--encrypt-key\fR
+和 \fB--encrypt-pass\fR
+两节\&.
+.TP
+.B \--encrypt-key KEY
+用 GPG 加密 sos report 生成的归档\&.
+KEY 必须是用户密钥环中已有的密钥，
+因为 GPG 不允许使用密钥文件\&.
+KEY 可以是 gpg 的 'recipient' 选项所接受的任何值\&.
+
+请注意，
+运行 sos report 的用户必须与拥有密钥环的用户一致，
+密钥即从该密钥环中获取\&.
+特别地，
+这意味着若用 sudo 运行 sos report，
+则密钥环也必须用 sudo
+（或对该账户的直接 shell 访问权限）来配置\&.
+
+用户应当知道，
+加密最终归档会使 sos 使用双倍的临时磁盘空间 \(em
+加密后的归档必须作为独立文件
+（而不是替换文件）
+写入 sos 写入归档的临时目录中\&.
+不过，
+由于加密归档与原归档大小相同，
+执行结束后临时目录被删除时就不会有额外空间消耗\&.
+
+这意味着 sos 运行结束后，
+磁盘上只剩加密后的归档\&.
+
+若出于任何原因加密失败，
+则保留原来的未加密归档\&.
+.TP
+.B \--encrypt-pass PASS
+与 \--encrypt-key 相同，
+但使用所提供的 PASS 做对称加密而非密钥对加密\&.
+.TP
+.B \--batch
+生成归档时不提示任何交互输入\&.
+.TP
+.B \--name NAME
+已废弃\&.
+参见 \--label
+.TP
+.B \--label LABEL
+指定一个任意标识符与该归档关联\&.
+标签会被追加在系统短主机名之后，
+可以包含字母数字字符\&.
+.TP
+.B \--threads THREADS
+指定 sos report 用于并发的线程数\&.
+默认为 4\&.
+.TP
+.B \--plugin-timeout TIMEOUT
+指定每个插件允许运行的超时时间（秒）\&.
+取值 0 表示不设超时\&.
+取值 -1 用于指示默认的 300 秒超时\&.
+
+请注意，
+该选项为所有插件设置超时\&.
+若要为特定插件设置超时，
+请使用所有插件都提供的 'timeout' 插件选项 \(em
+例如 '-k logs.timeout=600'\&.
+
+插件特有的超时选项会覆盖该选项\&.
+例如，
+使用
+\(aq--plugin-timeout=60 -k logs.timeout=600'
+会把 logs 插件的超时设为 600 秒，
+其它所有已启用插件设为 60 秒\&.
+.TP
+.B \--cmd-timeout TIMEOUT
+指定命令执行的超时上限（秒）\&.
+这里适用与 --plugin-timeout 相同的默认值逻辑\&.
+
+该选项为所有插件设置命令超时\&.
+若要为特定插件设置命令超时，
+请使用所有插件都提供的 'cmd-timeout' 插件选项 \(em
+例如 '-k logs.cmd-timeout=600'\&.
+
+同样，
+这里也适用与 --plugin-timeout 相同的插件／全局优先级逻辑\&.
+
+请注意，
+把 --cmd-timeout
+（或 -k logs.cmd-timeout）
+设得较高之后，
+应当相应提高 --plugin-timeout 的等效值，
+否则插件很容易因命令执行缓慢而超时\&.
+.TP
+.B \--namespaces NAMESPACES
+对于那些遍历系统上存在的命名空间进行收集的插件
+（例如为每个网络命名空间收集 'ip' 命令输出的网络插件），
+用该选项限制所收集的命名空间数量\&.
+
+用 '0'（默认）表示不限制 \(em
+所有命名空间都会用于收集\&.
+
+请注意，
+特定插件可能提供类似的 'namespaces' 插件选项\&.
+若使用了该插件选项，
+它会覆盖本选项\&.
+.TP
+.B \--container-runtime RUNTIME
+强制把所指定的 RUNTIME 用作插件
+从容器和容器映像收集数据时所用的默认运行时\&.
+默认情况下，
+\fBauto\fR 这一设置会由本地策略决定
+哪个运行时作为默认运行时
+（在安装了多个运行时且它们都处于活动状态的配置中）\&.
+
+若没有活动的容器运行时，
+该选项被忽略\&.
+若有活动的运行时，
+但没有名称与 RUNTIME 匹配的，
+sos 将中止\&.
+
+把它设为 \fBnone\fR、\fBoff\fR
+或 \fBdisabled\fR
+会让插件\fB不\fR利用任何活动的运行时进行收集\&.
+请注意，
+若被禁用，
+针对特定运行时的插件
+（例如 podman 或 docker 插件）
+仍会收集关于该运行时的一般数据，
+但不会检查已有的容器或映像\&.
+
+默认：'auto'（由策略决定）
+.TP
+.B \--case-id NUMBER
+指定一个与该归档关联的案例标识符\&.
+标识符可包含字母数字字符、逗号和句点（'.'）\&.
+.TP
+.B \--build
+不归档已复制的数据\&.
+它让 sos report 留下一个未压缩的归档，
+作为临时文件或目录树\&.
+.TP
+.B \--debug
+使用 python 调试器启用交互式调试\&.
+sos 或插件代码中的异常会触发进入 pdb shell\&.
+.TP
+.B \--dry-run
+照常执行插件，
+但不从系统收集任何文件内容、命令输出或字符串数据\&.
+所得日志可用于了解在没有 dry run 选项时
+sos 本会采取哪些动作\&.
+.TP
+.B \--estimate-only
+估算运行 sos report 所需的磁盘空间\&.
+这有助于避免 sos report 的工作目录占满全部可用磁盘空间\&.
+结束时不会有任何插件数据\&.
+
+插件会被顺序收集，
+所收集文件和命令输出的大小会被计算，
+插件文件会在执行下一个插件之前立即删除\&.
+不过这仍可能占满全部可用磁盘空间\&.
+
+请注意，
+对于高负载系统，
+由于估算与实际执行之间会发生变化，
+大小估算可能并不准确\&.
+另外，
+估算所用的 'stat' 命令
+与其它所用命令
+（即 'du'）之间也存在差异\&.
+
+经验法则是至少预留估算值的两倍\&.
+.TP
+.B \--upload
+若指定，
+则尝试把生成的归档上传到供应商定义的位置\&.
+
+使用 --upload-url 时该选项隐含启用\&.
+
+若供应商也未定义用户名和密码，
+你可能会被提示输入\&.
+若未提供这些凭据，
+sos 仍会运行并创建归档，
+但不会尝试自动上传，
+而是依赖最终用户按需自行上传\&.
+
+即使上传成功，
+sos report 归档仍会保留在本地文件系统上\&.
+
+请注意，
+根据运行 sos 的发行版，
+或执行期间检测到的供应商策略，
+可能存在安装时并非严格必需的依赖项\&.
+
+例如，
+对于 HTTPS 上传，
+必须提供 python-requests 库\&.
+若该库不可用，
+则不会尝试 HTTPS 上传\&.
+.TP
+.B \--upload-url URL
+若供应商未提供默认上传位置，
+或你希望把归档上传到别处，
+请在此指定地址\&.
+
+该 URL 中必须指定支持协议\&.
+目前支持通过 HTTPS、SFTP 和 FTP 协议上传\&.
+
+若目标服务器监听的是非标准端口，
+请在 URL 中指明该监听端口\&.
+.TP
+.B \-\-upload-user USER
+若供应商未提供默认的上传用户，
+请在此指定用户名\&.
+
+若未使用该选项而请求了上传，
+且未设置供应商默认值，
+则会提示你输入用户名\&.
+若使用 --batch 而省略该选项，
+则不会收集用户名，
+因此在没有供应商默认值的情况下上传会失败\&.
+
+你也可以通过 SOSUPLOADUSER 环境变量提供该值\&.
+若设置了该变量，
+则不会出现用户名提示，
+并且在提供了所有其它必需值
+（案例编号、上传密码）的情况下可以使用 --batch\&.
+
+上传到 Red 客户门户或 Red Hat 安全 FTP 服务器时，
+该选项会被忽略，
+改用 web 令牌认证\&.
+.TP
+.B \-\-upload-pass PASS
+指定用于与目标服务器认证的密码\&.
+
+若省略该选项而请求上传，
+则会提示你输入\&.
+
+若使用 --batch，
+则不会出现该提示，
+因此除非使用该选项，
+上传很可能失败\&.
+
+请注意，
+这可能导致明文字符串出现在 \fBps\fR 输出中，
+而该输出可能被 sos 收集并存入归档\&.
+若上传必须由你提供密码，
+强烈建议不要使用 --batch，
+而是在提示时输入密码，
+而不是使用该选项\&.
+
+你也可以通过 SOSUPLOADPASSWORD 环境变量提供该值\&.
+若设置了该变量，
+则不会出现密码提示，
+并且在提供了所有其它必需值
+（案例编号、上传用户）的情况下可以使用 --batch\&.
+
+上传到 Red 客户门户或 Red Hat 安全 FTP 服务器时，
+该选项会被忽略，
+改用 web 令牌认证\&.
+.TP
+.B \--upload-directory DIR
+指定要上传到的目录，
+适用于供应商默认位置未指定目录，
+或你的目标服务器不允许写入 '/' 的情况\&.
+.TP
+.B \--upload-method METHOD
+指定上传到所给 --upload-url 时使用的 HTTP 方法\&.
+有效取值为 'auto'（默认）、'put' 或 'post'\&.
+使用 'auto' 时，
+若存在策略默认上传位置，
+则采用该位置所要求的方法\&.
+
+该选项对 HTTPS 以外的上传协议不起作用\&.
+.TP
+.B \--upload-no-ssl-verify
+对 HTTPS 上传禁用 SSL 验证\&.
+这可用于允许上传到使用自签名证书，
+或证书不被本地系统信任的位置\&.
+
+默认行为是对所有上传位置执行 SSL 验证\&.
+.TP
+.B \--upload-protocol PROTO
+手动指定上传到目标
+\fBupload-url\fR
+时所用的协议\&.
+
+通常该协议由上传地址确定，
+前提是协议是所给地址的一部分，
+例如 'https://example\.com'\&.
+使用该选项时，
+sos 会跳过协议检查，
+改用为所指定 PROTO 定义的方法\&.
+
+在 RHEL 系统上，
+把该选项设为
+\fBsftp\fR
+会跳过最初尝试上传到 Red Hat 客户门户的步骤，
+只尝试上传到 Red Hat 的 SFTP 服务器，
+后者通常用作备用目标\&.
+
+PROTO 的有效取值为：'auto'（默认）、'https'、'ftp'、'sftp'\&.
+.TP
+.B \--experimental
+启用被标记为实验性的插件\&.
+实验性插件可能尚未针对本发行版测试，
+或仍处于积极开发中\&.
+.TP
+.B \--help
+显示用法消息\&.
+.SH "相关命令"
+.BR sos (1)
+.BR sos-clean (1)
+.BR sos-collect (1)
+.BR sos.conf (5)
+.SH "维护者"
+.nf
+Maintained on GitHub at https://github.com/sosreport/sos
+.fi
+.SH "作者与贡献者"
+参见软件包文档中的 \fBAUTHORS\fR 文件\&.
