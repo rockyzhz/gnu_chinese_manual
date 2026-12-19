@@ -1,0 +1,226 @@
+.ll 140
+.TH "SYSTEMD\-NETWORKD\-WAIT\-ONLINE\&.SERVICE" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-networkd-wait-online.service, systemd-networkd-wait-online@.service, systemd-networkd-wait-online \- 等待网络上线
+.SH "概述"
+.PP
+systemd\-networkd\-wait\-online\&.service
+.PP
+systemd\-networkd\-wait\-online@\&.service
+.PP
+/usr/lib/systemd/systemd\-networkd\-wait\-online
+.SH "描述"
+.PP
+\fBsystemd\-networkd\-wait\-online\fR
+是一个一次性（oneshot）系统服务（参见
+\fBsystemd.service\fR(5)），
+它等待网络完成配置\&. 默认情况下，它会等待它已知的、
+且由
+\fBsystemd-networkd.service\fR(8)
+管理的所有链路完成配置或进入 failed 状态，
+并等待至少一个链路处于在线状态\&.
+这里的“在线”指链路的运行状态等于或高于
+“degraded”\&. 该阈值可通过
+\fB\-\-operational\-state=\fR
+选项配置\&.
+.PP
+服务
+systemd\-networkd\-wait\-online\&.service
+不带任何选项地调用
+\fBsystemd\-networkd\-wait\-online\fR\&.
+因此，它等待所有受管接口完成配置或进入 failed 状态，
+并等待其中至少一个在线\&.
+.PP
+服务
+systemd\-networkd\-wait\-online@\&.service
+接收一个接口名，并以
+\fB\-i\fR
+和指定接口名调用
+\fBsystemd\-networkd\-wait\-online\fR\&.
+因此，它等待指定接口完成配置并上线\&. 例如，
+systemd\-networkd\-wait\-online@eth0\&.service
+会等待
+eth0
+由
+\fBsystemd\-networkd\fR
+完成配置并上线\&.
+.SH "选项"
+.PP
+支持以下选项：
+.PP
+\fB\-i\fR \fIINTERFACE\fR[:\fIMIN_OPERSTATE\fR[:\fIMAX_OPERSTATE\fR]], \fB\-\-interface=\fR\fB\fIINTERFACE\fR\fR\fB[:\fIMIN_OPERSTATE\fR[:\fIMAX_OPERSTATE\fR]]\fR
+.RS 4
+在判定系统是否在线之前要等待的网络接口\&.
+当系统有多个将完成配置、但需要依靠其中一个才能访问某些网络资源时，此选项很有用\&.
+使用此选项时，其它所有接口都会被忽略\&.
+该选项可多次使用，以等待多个网络接口\&.
+当此选项指定多次时，
+\fBsystemd\-networkd\-wait\-online\fR
+会等待所有指定接口上线\&.
+可选地，可在冒号
+“:”
+之后指定要求的最小与最大运行状态\&. 可能的运行状态请参见
+\fBnetworkctl\fR(1)\&.
+如果此处未指定运行状态，
+则使用对应
+\&.network
+文件中的
+\fIRequiredForOnline=\fR
+值（若存在），
+否则使用“degraded”\&.
+.sp
+该选项自版本 213 起可用\&.
+.RE
+.PP
+\fB\-\-ignore=\fR\fB\fIINTERFACE\fR\fR
+.RS 4
+在判定系统是否在线时要忽略的网络接口\&.
+默认情况下只忽略回环接口\&.
+该选项可多次使用，以忽略多个网络接口\&.
+.sp
+该选项自版本 219 起可用\&.
+.RE
+.PP
+\fB\-o\fR \fIMIN_OPERSTATE\fR[:\fIMAX_OPERSTATE\fR], \fB\-\-operational\-state=\fR\fB\fIMIN_OPERSTATE\fR\fR\fB[:\fIMAX_OPERSTATE\fR]\fR
+.RS 4
+接收一个最小运行状态和一个可选的最高运行状态\&. 可能的运行状态请参见
+\fBnetworkctl\fR(1)\&.
+若已设置，指定值会覆盖
+\&.network
+文件中的
+\fIRequiredForOnline=\fR
+设置\&.
+但这不会覆盖
+\fB\-\-interface=\fR
+选项中指定的运行状态\&.
+.sp
+该选项自版本 242 起可用\&.
+.RE
+.PP
+\fB\-4\fR, \fB\-\-ipv4\fR
+.RS 4
+等待每个网络接口的 IPv4 地址完成配置\&.
+若此选项与
+\fB\-\-any\fR
+一起指定，
+则当至少一个接口上线并拥有 IPv4 地址时，
+\fBsystemd\-networkd\-wait\-online\fR
+即成功退出\&.
+若要求的最小运行状态低于
+“routable”，
+则每个链路（或配合
+\fB\-\-any\fR
+时至少一个链路）都必须拥有一个 IPv4 链路本地地址或可路由地址\&.
+若要求的最小运行状态为
+“routable”，
+则每个链路都必须拥有可路由的 IPv4 地址\&.
+.sp
+若既未指定
+\fB\-\-ipv4\fR
+也未指定
+\fB\-\-ipv6\fR，
+则使用对应
+\&.network
+文件中的
+\fIRequiredFamilyForOnline=\fR
+值（若存在）\&.
+.sp
+该选项自版本 249 起可用\&.
+.RE
+.PP
+\fB\-6\fR, \fB\-\-ipv6\fR
+.RS 4
+等待每个网络接口的 IPv6 地址完成配置\&.
+若此选项与
+\fB\-\-any\fR
+一起指定，
+则当至少一个接口上线并拥有 IPv6 地址时，
+\fBsystemd\-networkd\-wait\-online\fR
+即成功退出\&.
+若要求的最小运行状态低于
+“routable”，
+则每个链路（或配合
+\fB\-\-any\fR
+时至少一个链路）都必须拥有一个 IPv6 链路本地地址或可路由地址\&.
+若要求的最小运行状态为
+“routable”，
+则每个链路都必须拥有可路由的 IPv6 地址\&.
+.sp
+若既未指定
+\fB\-\-ipv4\fR
+也未指定
+\fB\-\-ipv6\fR，
+则使用对应
+\&.network
+文件中的
+\fIRequiredFamilyForOnline=\fR
+值（若存在）\&.
+.sp
+该选项自版本 249 起可用\&.
+.RE
+.PP
+\fB\-\-dns\fR
+.RS 4
+等待每个接口上的 DNS 服务器可达\&.
+若此选项与
+\fB\-\-any\fR
+一起指定，
+则当至少一个接口上线并拥有可达的 DNS 服务器时，
+\fBsystemd\-networkd\-wait\-online\fR
+即成功退出\&.
+.sp
+若某个链路具有
+\fIDefaultRoute=yes\fR
+属性（无论是显式配置了
+\fIDNSDefaultRoute=\fR
+网络属性，还是该链路没有任何“routing\-only”域），
+或配置了搜索域“\&.”，
+则等待该链路专用的 DNS 服务器可达\&.
+否则允许用全局 DNS 服务器来满足条件\&.
+.sp
+该选项自版本 258 起可用\&.
+.RE
+.PP
+\fB\-\-any\fR
+.RS 4
+即使有多个接口正处于配置状态，
+只要至少一个接口上线，
+\fBsystemd\-networkd\-wait\-online\fR
+即成功退出\&.
+当此选项与
+\fB\-\-interface=\fR
+一起指定时，
+\fBsystemd\-networkd\-wait\-online\fR
+会等待指定接口中的其中一个上线\&.
+当某些接口在启动时可能没有载波时，此选项很有用\&.
+.sp
+该选项自版本 242 起可用\&.
+.RE
+.PP
+\fB\-\-timeout=\fR\fB\fISECS\fR\fR
+.RS 4
+若在超时之前网络仍未上线，则使该服务失败\&.
+超时为 0 表示禁用超时\&. 默认值为 120 秒\&.
+.sp
+该选项自版本 219 起可用\&.
+.RE
+.PP
+\fB\-q\fR, \fB\-\-quiet\fR
+.RS 4
+抑制日志消息\&.
+.sp
+该选项自版本 242 起可用\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+输出一段简短的帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+输出一段简短的版本字符串并退出\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd.service\fR(5), \fBsystemd-networkd.service\fR(8), \fBnetworkctl\fR(1)
