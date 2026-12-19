@@ -1,0 +1,187 @@
+.ll 140
+.TH "SOS_CLEAN" "9" "Thu May 21 2020" "" "用户命令"
+.SH "名称"
+sos_clean, sos_mask \- 混淆一份或多份 sos 报告中的敏感数据
+.SH "概述"
+.B sos clean TARGET [options]
+    [\-\-domains]
+    [\-\-disable\-parsers]
+    [\-\-skip\-cleaning\-files|\-\-skip\-masking\-files]
+    [\-\-keywords]
+    [\-\-keyword\-file]
+    [\-\-map\-file]
+    [\-\-jobs]
+    [\-\-no\-update]
+    [\-\-keep\-binary\-files]
+    [\-\-archive\-type]
+.SH "描述"
+\fBsos clean\fR 或 \fBsos mask\fR 是一个 sos 子命令，
+用于混淆先前生成的 sos 报告中
+标准基于插件的后处理未涵盖到的敏感信息，
+例如 IP 地址\&.
+.LP
+通过该工具完成的混淆是一致性的，
+也就是说，
+例如未处理报告中被混淆为 100\.0\.0\.1 的 IP 地址 192\.168\.1\.1，
+在报告中找到的所有出现位置都会变成 100\.0\.0\.1\&.
+
+此外，
+默认情况下所有此类混淆都会存入 "maps"，
+它们会被持久保存到 /etc/sos/cleaner/default_mapping
+并在后续运行中复用\&.
+.LP
+该工具也可与 \fBsos report\fR 和 \fB sos collect\fR 联用，
+方法是指定
+\fB\-\-clean\fR
+或
+\fB\-\-mask\fR
+选项\&.
+.LP
+直接通过 \fBsos clean\fR 调用时，
+混淆后的归档会作为一个额外的文件写出，
+这意味着原始的未处理报告仍留在文件系统上\&.
+而通过 \fBreport\fR 或
+\fBcollect\fR 调用时，
+改动是就地进行的，
+因此只写出并提供一个混淆后的归档\&.
+无论哪种情况，
+一个包含未处理元素与混淆元素之间对应关系的映射文件
+都会写在与结果归档相同的位置\&.
+该映射文件应由系统管理员妥善保管\&.
+.SH "必需参数"
+.B TARGET
+.TP
+要混淆的归档的路径\&.
+它可以是归档文件，也可以是尚未打包的 sos 临时目录\&.
+若为归档文件，
+会先解包，
+混淆完成后用与原文件相同的压缩方法重新压缩\&.
+.SH "选项"
+.TP
+.B \-\-domains DOMAINS
+提供一个以逗号分隔的域名列表用于混淆，
+除匹配创建该 sos 报告之系统主机名的域名外还会混淆这些域名\&.
+匹配由该选项给出的域名的子域名也会被混淆\&.
+
+例如，
+若指定 \fB\-\-domains redhat\.com\fR，
+则 'redhat\.com' 会被混淆，
+'www\.redhat\.com' 以及 'foo\.redhat\.com' 之类的子域名也会被混淆\&.
+.TP
+.B \-\-disable\-parsers PARSERS
+提供一个以逗号分隔的解析器列表，
+用于在清理归档时禁用它们\&.
+默认所有解析器都启用\&.
+
+请注意，
+使用该选项极有可能使目标归档中残留敏感信息，
+因此只在绝对必要，
+或你完全信任可能处理所生成报告的各方时才使用它\&.
+
+该选项当前的有效取值为：\fBhostname\fR、\fBip\fR、\fBipv6\fR、
+\fBmac\fR、\fBkeyword\fR 和 \fBusername\fR\&.
+.TP
+.B \-\-skip\-cleaning\-files, \-\-skip\-masking\-files FILES
+提供一个以逗号分隔的文件列表，
+列出归档内 cleaner 在清理时应跳过的文件\&.
+
+支持星号之类的通配符，
+因此 \fBsos_commands/host/hostname*\fR 会匹配该目录中的全部三个常用文件名
+（\fBhostname\fR、\fBhostnamectl_status\fR 和 \fBhostname_\-f\fR）\&.
+
+谨慎使用该选项，
+只在确信所给文件不含任何敏感信息时才用\&.
+.TP
+.B \-\-keywords KEYWORDS
+提供一个以逗号分隔的关键词列表，
+除默认解析器之外还要清除这些关键词\&.
+
+由该选项提供的关键词将被混淆为 "obfuscatedwordX"，
+其中 X 是基于该关键词在解析器中索引的整数\&.
+请注意，
+关键词既会作为独立单词被替换，也会在子串匹配中被替换\&.
+.TP
+.B \-\-keyword\-file FILE
+提供一个文件，
+其中包含应被混淆的关键词列表\&.
+每个词都必须在文件中另起一行指定\&.
+.TP
+.B \-\-map\-file FILE
+提供一个有效映射文件的位置，
+用作已有混淆对的参考\&.
+若找到该文件，
+其内容会在开始解析之前载入\&.
+这使该命令的多次运行之间
+对已混淆的配对保持一致\&.
+默认情况下，
+sos 会把生成的私有映射文件写入 /etc/sos/cleaner/default_mapping，
+以默认保持这种一致性\&.
+用户可以用该选项引用来自另一次运行的映射文件
+（也许是在另一台系统上完成的）\&.
+
+默认：/etc/sos/cleaner/default_mapping
+.TP
+.B \-\-jobs JOBS
+要并发处理的归档数量（若多于一个）\&.
+若该工具由
+\fBsos collect\fR
+调用，
+则使用该工具的 jobs 选项值\&.
+
+默认：4
+.TP
+.B \-\-no\-update
+不把映射文件内容写入 /etc/sos/cleaner/default_mapping
+.TP
+.B \-\-keep\-binary\-files
+在归档中保留无法处理的二进制文件，而不是把它们移除\&.
+
+请注意，
+二进制文件无法被混淆，
+因此把它们留在归档中
+可能导致其它敏感信息被包含进最终归档\&.
+用户在把保留了二进制文件的归档发送给第三方之前，
+应当先行审阅\&.
+
+默认：False（移除遇到的二进制文件）
+.TP
+.B \-\-archive\-type TYPE
+指定 TARGET 生成时所用的归档类型\&.
+sos 检查 TARGET 归档时会尝试识别它是哪种类型的归档\&.
+例如，
+它可能是由 \fBsos report\fR 生成的报告，
+或是由 \fBsos collect\fR 生成的这类报告的集合，
+两者需要不同的处理方式\&.
+
+若已知某个 TARGET 归档属于特定类型，
+但由于未知原因，
+或归档中某些信息畸形／缺失，
+导致 sos 未能正确识别它，
+该选项会很有用\&.
+
+该选项接受下列取值：
+
+    \fBauto\fR          自动检测归档类型
+    \fBreport\fR        由 \fBsos report\fR 生成的归档
+    \fBcollect\fR       由 \fBsos collect\fR 生成的归档
+    \fBinsights\fR      由 \fBinsights\-client\fR 包生成的归档
+
+也可以使用下列取值，
+但请注意它们不会尝试把归档中的任何信息预加载到解析器中\&.
+这意味着除其它限制之外，
+主机名和域名之类的项目可能不会被混淆，
+除非系统上已有此前执行产生的混淆映射\&.
+
+    \fBdata-dir\fR      文件系统上的普通目录。
+    \fBtarball\fR       与任何已知工具无关的通用 tar 归档
+.SH "相关命令"
+.BR sos (1)
+.BR sos-report (1)
+.BR sos-collect (1)
+.BR sos.conf (5)
+.SH "维护者"
+.nf
+Maintained on GitHub at https://github.com/sosreport/sos
+.fi
+.SH "作者与贡献者"
+参见软件包文档中的 \fBAUTHORS\fR 文件\&.
