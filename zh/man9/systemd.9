@@ -1,0 +1,2475 @@
+.ll 140
+.TH "SYSTEMD" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd, init \- systemd 系统与服务管理器
+.SH "概述"
+.HP \w'\fB/usr/lib/systemd/systemd\fR\ 'u
+\fB/usr/lib/systemd/systemd\fR [OPTIONS...]
+.HP \w'\fBinit\fR\ 'u
+\fBinit\fR [OPTIONS...]
+.SH "描述"
+.PP
+systemd 是 Linux 操作系统的系统与服务管理器\&.
+作为启动时的第一个进程运行时（PID 1），
+它充当 init 系统，
+启动并维护用户空间服务\&.
+为已登录的用户会另外启动独立的实例，
+以启动他们的服务\&.
+.PP
+\fBsystemd\fR
+通常不由用户直接调用，
+而是安装为
+/sbin/init
+符号链接，
+在早期启动期间启动\&.
+用户管理器实例则通过
+\fBuser@\.service\fR(5)
+服务自动启动\&.
+.PP
+以系统实例运行时，
+systemd 会解释配置文件
+system\&.conf
+以及
+system\&.conf\&.d
+目录中的文件；
+以用户实例运行时，
+systemd 会解释配置文件
+user\&.conf
+以及
+user\&.conf\&.d
+目录中的文件\&.
+更多信息参见
+\fBsystemd-system.conf\fR(5)\&.
+.PP
+\fBsystemd\fR
+内含作为启动过程一部分需要执行的各种任务的内置实现\&.
+例如，
+它会设置主机名或配置回环网络设备\&.
+它还会设置并挂载各种 API 文件系统，
+例如
+/sys/、
+/proc/
+和
+/dev/\&.
+.PP
+若系统时钟看起来设置不正确，
+\fBsystemd\fR
+还会在早期启动期间重置它\&.
+参见下文「系统时钟 epoch」一节\&.
+.PP
+请注意，
+systemd 提供的接口中只有一部分
+（并非全部）
+受
+\m[blue]\fBInterface Portability and Stability Promise\fR\m[]\&\s-2\u[1]\d\s+2
+覆盖\&.
+.PP
+\fBsystemd\fR
+的 D\-Bus API 描述于
+\fBorg.freedesktop.systemd1\fR(5)
+和
+\fBorg.freedesktop.LogControl1\fR(5)\&.
+.PP
+在容器或 initrd 环境中调用 systemd 的系统，
+应分别实现
+\m[blue]\fBContainer Interface\fR\m[]\&\s-2\u[2]\d\s+2
+或
+\m[blue]\fBinitrd Interface\fR\m[]\&\s-2\u[3]\d\s+2
+规范\&.
+.SH "单元"
+.PP
+systemd 在各种称为"单元"的实体之间提供了一套依赖系统，
+共有 11 种不同类型\&.
+单元封装了与系统启动和维护相关的各种对象\&.
+大多数单元在单元配置文件中配置，
+其语法和基本选项集描述于
+\fBsystemd.unit\fR(5)，
+但也有一些是从其它配置文件自动生成的、
+根据系统状态动态生成的，
+或在运行时以程序方式创建的\&.
+单元可能处于若干状态之一，
+如下表所述\&.
+请注意，
+各种单元类型还可能有若干额外的子状态，
+它们会映射到这里描述的通用单元状态\&.
+.sp
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.B Table\ \&1.\ \&Unit ACTIVE states
+.TS
+allbox tab(:);
+lB lB.
+T{
+状态
+T}:T{
+说明
+T}
+.T&
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l.
+T{
+\fIactive\fR
+T}:T{
+已启动、已绑定、已插入、\&...，取决于单元类型\&.
+T}
+T{
+\fIinactive\fR
+T}:T{
+已停止、未绑定、未插入、\&...，取决于单元类型\&.
+T}
+T{
+\fIfailed\fR
+T}:T{
+与 BinactiveR 类似，但该单元以某种方式失败了（进程退出时返回错误码、崩溃、某项操作超时，或重启次数过多）\&.
+T}
+T{
+\fIactivating\fR
+T}:T{
+正从 BinactiveR 转为 BactiveR\&.
+T}
+T{
+\fIdeactivating\fR
+T}:T{
+正从 BactiveR 转为 BinactiveR\&.
+T}
+T{
+\fImaintenance\fR
+T}:T{
+单元处于 BinactiveR 状态，且一项维护操作正在进行\&.
+T}
+T{
+\fIreloading\fR
+T}:T{
+单元处于 BactiveR 状态，正在重新加载其配置\&.
+T}
+T{
+\fIrefreshing\fR
+T}:T{
+单元处于 BactiveR 状态，正在其命名空间中激活一个新的挂载\&.
+T}
+.TE
+.PP
+可用的单元类型如下：
+.sp
+.RS 4
+.ie n \{
+\h'-04' 1.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  1." 4.2
+.}
+服务单元，
+用于启动和控制守护进程及其组成的进程\&.
+细节参见
+\fBsystemd.service\fR(5)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 2.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  2." 4.2
+.}
+套接字单元，
+封装系统中的本地 IPC 或网络套接字，
+对基于套接字的激活很有用\&.
+关于套接字单元的细节，
+参见
+\fBsystemd.socket\fR(5)；
+关于基于套接字的激活及其它激活形式的细节，
+参见
+\fBdaemon\fR(7)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 3.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  3." 4.2
+.}
+目标单元
+可用于对单元分组，
+或在启动期间提供众所周知的同步点，
+参见
+\fBsystemd.target\fR(5)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 4.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  4." 4.2
+.}
+设备单元在 systemd 中暴露内核设备，
+可用于实现基于设备的激活\&.
+细节参见
+\fBsystemd.device\fR(5)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 5.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  5." 4.2
+.}
+挂载单元控制文件系统中的挂载点，
+细节参见
+\fBsystemd.mount\fR(5)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 6.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  6." 4.2
+.}
+自动挂载单元提供自动挂载能力，
+用于按需挂载文件系统以及并行化启动\&.
+参见
+\fBsystemd.automount\fR(5)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 7.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  7." 4.2
+.}
+定时器单元
+可用于基于定时器触发其它单元的激活\&.
+细节见
+\fBsystemd.timer\fR(5)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 8.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  8." 4.2
+.}
+交换单元与挂载单元非常相似，
+封装操作系统的内存交换分区或文件\&.
+它们描述于
+\fBsystemd.swap\fR(5)\&.
+.RE
+.sp
+.sp
+.RS 4
+.ie n \{
+\h'-04' 9.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  9." 4.2
+.}
+Path 单元可在文件系统对象变化或被修改时激活其它服务\&.
+参见
+\fBsystemd.path\fR(5)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'10.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "10." 4.2
+.}
+Slice 单元可用于把管理系统进程的单元
+（例如服务单元和作用域单元）
+分组到一棵层级树中，
+以进行资源管理\&.
+参见
+\fBsystemd.slice\fR(5)\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'11.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "11." 4.2
+.}
+Scope 单元与服务单元类似，
+但管理的是外部进程而非启动它们\&.
+参见
+\fBsystemd.scope\fR(5)\&.
+.RE
+.PP
+单元以其配置文件命名\&.
+有些单元具有特殊语义\&.
+详细列表见
+\fBsystemd.special\fR(7)\&.
+.PP
+systemd 知道各种类型的依赖关系，
+包括正向和反向的必需依赖
+（即
+\fIRequires=\fR
+和
+\fIConflicts=\fR），
+以及顺序依赖
+（\fIAfter=\fR
+和
+\fIBefore=\fR）\&.
+注意：
+顺序依赖和必需依赖是正交的\&.
+若两个单元之间只有必需依赖
+（例如
+foo\&.service
+需要
+bar\&.service），
+却没有顺序依赖
+（例如
+foo\&.service
+在
+bar\&.service
+之后），
+且两者都被请求启动，
+则它们会并行启动\&.
+在两个单元之间同时放置必需依赖和顺序依赖
+是一种常见做法\&.
+另外请注意，
+大多数依赖关系是由 systemd 隐式创建并维护的\&.
+多数情况下，
+没有必要手工声明额外的依赖关系，
+不过这样也是可行的\&.
+.PP
+应用程序和单元（通过依赖关系）可以请求单元的状态变更\&.
+在 systemd 中，
+这些请求被封装成\*(Aq作业\*(Aq，
+并保存在作业队列中\&.
+作业可能成功也可能失败，
+其执行顺序依据其所调度单元的顺序依赖而定\&.
+.PP
+启动时 systemd 会激活目标单元
+default\&.target，
+其作业是通过依赖关系把开机服务及其它开机单元拉进来\&.
+通常该单元名只是
+graphical\&.target
+（进入 UI 的完整功能启动）或
+multi\-user\&.target
+（用于嵌入式或服务器环境等受限的纯控制台启动，
+即 graphical\&.target 的一个子集）
+的别名（符号链接）\&.
+不过，
+管理员可以自行决定把它配置为指向任何其它目标单元的别名\&.
+关于这些目标单元的细节，
+参见
+\fBsystemd.special\fR(7)\&.
+.PP
+首次启动时，
+\fBsystemd\fR
+会按预设策略启用或禁用单元\&.
+参见
+\fBsystemd.preset\fR(5)
+以及
+\fBmachine-id\fR(5)
+中的「First Boot Semantics」\&.
+.PP
+systemd 只把最小的一组单元保留在内存中\&.
+具体来说，
+只有满足下列条件之一的单元才会一直保持在内存中：
+.sp
+.RS 4
+.ie n \{
+\h'-04' 1.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  1." 4.2
+.}
+它处于 active、activating、deactivating 或 failed 状态
+（即除 "inactive" 之外的任何单元状态）
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 2.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  2." 4.2
+.}
+它有排队的作业
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 3.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  3." 4.2
+.}
+它是至少一个已载入内存的其它单元的依赖
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 4.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  4." 4.2
+.}
+它仍以某种形式占用了资源
+（例如一个处于 inactive 的服务单元，
+但仍有进程在逗留且无视了终止请求）
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04' 5.\h'+01'\c
+.}
+.el \{
+.sp -1
+.IP "  5." 4.2
+.}
+它已通过 D\-Bus 调用被固定在内存中
+.RE
+.PP
+只要有操作被请求，
+systemd 就会自动并隐式地从磁盘加载单元
+\(em 若它们尚未加载 \(em\&.
+因此，
+在很多方面，
+单元是否已加载这一事实对客户端是不可见的\&.
+用
+\fBsystemctl list\-units \-\-all\fR
+可全面列出当前已加载的所有单元\&.
+不满足上述任何条件的单元会被迅速卸载\&.
+请注意，
+单元从内存卸载时，
+其记账数据也会被一并清出\&.
+不过这些数据通常不会丢失，
+因为单元每次停止时都会生成一条声明所消耗资源的 journal 日志记录\&.
+.PP
+systemd 派生的进程会被放入各自独立的 Linux 控制组中，
+控制组以它们所属的单元命名，
+位于私有的 systemd 层级里\&.
+（关于控制组的更多信息，
+或简称 "cgroups"，
+参见
+\m[blue]\fBControl Groups v2\fR\m[]\&\s-2\u[4]\d\s+2\&.）
+systemd 用它来有效跟踪进程\&.
+控制组信息在内核中维护，
+可通过文件系统层级
+（在
+/sys/fs/cgroup/ 之下）
+访问，
+也可通过
+\fBsystemd-cgls\fR(1)
+或
+\fBps\fR(1)
+之类的工具访问
+（\fBps xawf \-eo pid,user,cgroup,args\fR
+特别适合列出所有进程及其所属的 systemd 单元）\&.
+.PP
+systemd 与各种成熟的 Unix 功能兼容，
+例如
+/etc/fstab
+或
+utmp
+数据库\&.
+.PP
+systemd 有一个最小的事务系统：
+若某个单元被请求启动或停止，
+它会把该单元及其所有依赖加入一个临时事务\&.
+随后它会校验该事务是否一致
+（即所有单元的顺序是否无环）\&.
+若不一致，
+systemd 会尝试修复它，
+并从事务中移除可能造成环的非必要作业\&.
+另外，
+systemd 会设法抑制事务中那些会停止正在运行服务的非必要作业\&.
+最后还要检查事务的作业是否与已排队的作业相矛盾，
+必要时则中止该事务\&.
+若一切顺利，
+且事务一致并已把影响降到最小，
+它就会与所有尚未完成的作业合并，
+并加入运行队列\&.
+实际上这意味着，
+在执行所请求的操作之前，
+systemd 会先验证它是否合理，
+尽可能修复，
+只在确实无法实现时才失败\&.
+.PP
+请注意，
+事务的生成与单元在运行时的状态无关，
+因此例如，
+若对一个已启动的单元请求了启动作业，
+它仍会生成一个事务，
+并唤醒任何处于 inactive 的依赖
+（并按定义的关系传播其它作业）\&.
+这是因为入队的作业在执行时会与目标单元的状态作比较，
+在两者都满足时才被标记为成功和完成\&.
+不过，
+该作业也会因定义的关系拉入其它依赖，
+从而在我们的例子中，
+导致那些单元的启动作业也被一并排队\&.
+.PP
+单元可以在启动时和系统管理器重载时动态生成，
+例如基于其它配置文件或内核命令行上传入的参数\&.
+细节参见
+\fBsystemd.generator\fR(7)\&.
+.SH "目录"
+.PP
+系统单元目录
+.RS 4
+systemd 系统管理器从多个目录读取单元配置\&.
+希望安装单元文件的软件包
+应把文件放在
+\fBpkg\-config systemd \-\-variable=systemdsystemunitdir\fR
+返回的目录中\&.
+其它被检查的目录是
+/usr/local/lib/systemd/system
+和
+/usr/lib/systemd/system\&.
+用户配置总是优先\&.
+\fBpkg\-config systemd \-\-variable=systemdsystemconfdir\fR
+返回系统配置目录的路径\&.
+软件包只应通过
+\fBsystemctl\fR(1)
+工具的
+\fBenable\fR
+和
+\fBdisable\fR
+命令修改这些目录的内容\&.
+完整的目录列表见
+\fBsystemd.unit\fR(5)\&.
+.RE
+.PP
+用户单元目录
+.RS 4
+用户单元目录适用类似的规则\&.
+不过这里遵循
+\m[blue]\fBXDG Base Directory specification\fR\m[]\&\s-2\u[5]\d\s+2
+来寻找单元\&.
+应用程序应把其单元文件放在
+\fBpkg\-config systemd \-\-variable=systemduserunitdir\fR
+返回的目录中\&.
+全局配置在
+\fBpkg\-config systemd \-\-variable=systemduserconfdir\fR
+报告的目录中完成\&.
+\fBsystemctl\fR(1)
+工具的
+\fBenable\fR
+和
+\fBdisable\fR
+命令
+既可处理全局的（即对所有用户）
+也可处理私有的（针对单个用户）
+单元启用／禁用\&.
+完整的目录列表见
+\fBsystemd.unit\fR(5)\&.
+.RE
+.SH "信号"
+.PP
+该服务监听各种 UNIX 进程信号，
+可用它们异步地请求各种动作\&.
+信号处理在启动的很早期就已启用，
+早于任何后续进程被调用\&.
+不过，
+打算通过这一机制请求这些操作的监管容器管理器或类似组件
+必须考虑到：
+该功能在最早的初始化阶段尚不可用\&.
+一旦信号处理器启用，
+就会发出一条携带
+\fIX_SYSTEMD_SIGNALS_LEVEL=2\fR
+字段的
+\fBsd_notify()\fR
+通知消息，
+见下文\&.
+这可用于正确安排这些信号的提交时机\&.
+.PP
+\fBSIGTERM\fR
+.RS 4
+收到该信号时，
+systemd 系统管理器会将其状态序列化，
+重新执行自身，
+再把保存的状态反序列化回来\&.
+这大体等同于
+\fBsystemctl daemon\-reexec\fR\&.
+.sp
+收到该信号时，
+systemd 用户管理器会启动
+exit\&.target
+单元\&.
+这大体等同于
+\fBsystemctl \-\-user start exit\&.target \-\-job\-mode=replace\-irreversibly\fR\&.
+.RE
+.PP
+\fBSIGINT\fR
+.RS 4
+收到该信号时，
+systemd 系统管理器会启动
+ctrl\-alt\-del\&.target
+单元\&.
+这大体等同于
+\fBsystemctl start ctrl\-alt\-del\&.target \-\-job\-mode=replace\-irreversibly\fR\&.
+若 2 秒内收到该信号超过 7 次，
+则触发立即重启\&.
+请注意，
+在控制台上按
+Ctrl+Alt+Del
+会触发该信号\&.
+因此，
+若重启卡住，
+在 2 秒内按超过 7 次
+Ctrl+Alt+Del
+是触发立即重启的相对安全的方式\&.
+.sp
+systemd 用户管理器对该信号的处理方式与
+\fBSIGTERM\fR
+相同\&.
+.RE
+.PP
+\fBSIGWINCH\fR
+.RS 4
+收到该信号时，
+systemd 系统管理器会启动
+kbrequest\&.target
+单元\&.
+这大体等同于
+\fBsystemctl start kbrequest\&.target\fR\&.
+.sp
+systemd 用户管理器会忽略该信号\&.
+.RE
+.PP
+\fBSIGPWR\fR
+.RS 4
+收到该信号时，
+systemd 管理器会启动
+sigpwr\&.target
+单元\&.
+这大体等同于
+\fBsystemctl start sigpwr\&.target\fR\&.
+.RE
+.PP
+\fBSIGUSR1\fR
+.RS 4
+收到该信号时，
+systemd 管理器会尝试重新连接到 D\-Bus 总线\&.
+.RE
+.PP
+\fBSIGUSR2\fR
+.RS 4
+收到该信号时，
+systemd 管理器会以便于人阅读的形式记录其完整状态\&.
+所记录的数据与
+\fBsystemd\-analyze dump\fR
+打印的相同\&.
+.RE
+.PP
+\fBSIGHUP\fR
+.RS 4
+重新加载完整的守护进程配置\&.
+这大体等同于
+\fBsystemctl daemon\-reload\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+0\fR
+.RS 4
+进入默认模式，
+启动
+default\&.target
+单元\&.
+这大体等同于
+\fBsystemctl isolate default\&.target\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+1\fR
+.RS 4
+进入救援模式，
+启动
+rescue\&.target
+单元\&.
+这大体等同于
+\fBsystemctl isolate rescue\&.target\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+2\fR
+.RS 4
+进入紧急模式，
+启动
+emergency\&.service
+单元\&.
+这大体等同于
+\fBsystemctl isolate emergency\&.service\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+3\fR
+.RS 4
+停机，
+启动
+halt\&.target
+单元\&.
+这大体等同于
+\fBsystemctl start halt\&.target \-\-job\-mode=replace\-irreversibly\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+4\fR
+.RS 4
+关闭机器电源，
+启动
+poweroff\&.target
+单元\&.
+这大体等同于
+\fBsystemctl start poweroff\&.target \-\-job\-mode=replace\-irreversibly\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+5\fR
+.RS 4
+重启机器，
+启动
+reboot\&.target
+单元\&.
+这大体等同于
+\fBsystemctl start reboot\&.target \-\-job\-mode=replace\-irreversibly\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+6\fR
+.RS 4
+通过 kexec 重启机器，
+启动
+kexec\&.target
+单元\&.
+这大体等同于
+\fBsystemctl start kexec\&.target \-\-job\-mode=replace\-irreversibly\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+7\fR
+.RS 4
+重启用户空间，
+启动
+soft\-reboot\&.target
+单元\&.
+这大体等同于
+\fBsystemctl start soft\-reboot\&.target \-\-job\-mode=replace\-irreversibly\fR\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fBSIGRTMIN+13\fR
+.RS 4
+立即停机\&.
+.RE
+.PP
+\fBSIGRTMIN+14\fR
+.RS 4
+立即关闭机器电源\&.
+.RE
+.PP
+\fBSIGRTMIN+15\fR
+.RS 4
+立即重启机器\&.
+.RE
+.PP
+\fBSIGRTMIN+16\fR
+.RS 4
+立即用 kexec 重启机器\&.
+.RE
+.PP
+\fBSIGRTMIN+17\fR
+.RS 4
+立即重启用户空间\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fBSIGRTMIN+20\fR
+.RS 4
+启用在控制台上显示状态消息，
+如内核命令行上的
+\fIsystemd\&.show_status=1\fR
+所控制\&.
+.sp
+你可能想用
+\fBSetShowStatus()\fR
+代替
+\fBSIGRTMIN+20\fR
+以避免竞态条件\&.
+参见
+\fBorg.freedesktop.systemd1\fR(5)\&.
+.RE
+.PP
+\fBSIGRTMIN+21\fR
+.RS 4
+禁用在控制台上显示状态消息，
+如内核命令行上的
+\fIsystemd\&.show_status=0\fR
+所控制\&.
+.sp
+你可能想用
+\fBSetShowStatus()\fR
+代替
+\fBSIGRTMIN+21\fR
+以避免竞态条件\&.
+参见
+\fBorg.freedesktop.systemd1\fR(5)\&.
+.RE
+.PP
+\fBSIGRTMIN+22\fR
+.RS 4
+把服务管理器的日志级别设为
+"debug"，
+其效果等同于内核命令行上的
+\fIsystemd\&.log_level=debug\fR\&.
+.RE
+.PP
+\fBSIGRTMIN+23\fR
+.RS 4
+把日志级别恢复为其配置值\&.
+该配置值的来源按优先级依次是
+\(em
+内核命令行上用
+\fIsystemd\&.log\-level=\fR
+指定的值，
+或配置文件中用
+\fBLogLevel=\fR
+指定的值，
+或内置默认值
+"info"\&.
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBSIGRTMIN+24\fR
+.RS 4
+立即退出管理器
+（仅对 \-\-user 实例可用）\&.
+.sp
+Added in version 195\&.
+.RE
+.PP
+\fBSIGRTMIN+25\fR
+.RS 4
+收到该信号时，
+systemd 管理器会重新执行自身\&.
+这大体等同于
+\fBsystemctl daemon\-reexec\fR，
+只是它是异步进行的\&.
+.sp
+systemd 系统管理器对该信号的处理方式与
+\fBSIGTERM\fR
+相同\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fBSIGRTMIN+26\fR
+.RS 4
+把日志目标恢复为其配置值\&.
+该配置值的来源按优先级依次是
+\(em
+内核命令行上用
+\fIsystemd\&.log\-target=\fR
+指定的值，
+或配置文件中用
+\fBLogTarget=\fR
+指定的值，
+或内置默认值\&.
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fBSIGRTMIN+27\fR, \fBSIGRTMIN+28\fR
+.RS 4
+把日志目标设为
+"console"
+（在
+\fBSIGRTMIN+27\fR
+时）
+或
+"kmsg"
+（在
+\fBSIGRTMIN+28\fR
+时），
+其效果等同于内核命令行上的
+\fIsystemd\&.log_target=console\fR
+（或在
+\fBSIGRTMIN+28\fR
+时的
+\fIsystemd\&.log_target=kmsg\fR）\&.
+.sp
+Added in version 239\&.
+.RE
+.SH "环境变量"
+.PP
+系统管理器的环境块初始由内核设定\&.
+（特别地，
+内核命令行上的
+"key=value"
+赋值会变成 PID 1 的环境变量）\&.
+对于用户管理器，
+系统管理器按
+\fBsystemd.exec\fR(5)
+的「Environment Variables in Spawned Processes」一节所述设置环境\&.
+系统管理器中的
+\fIDefaultEnvironment=\fR
+设置适用于所有服务，
+包括
+user@\&.service\&.
+此外，
+还可为
+user@\&.service
+通过
+\fIEnvironment=\fR
+和
+\fIEnvironmentFile=\fR
+设置配置额外条目
+（参见
+\fBsystemd.exec\fR(5)）\&.
+另外，
+还可通过
+\fBsystemd-system.conf\fR(5)
+和
+\fBsystemd-user.conf\fR(5)
+中的
+\fIManagerEnvironment=\fR
+设置额外的环境变量\&.
+.PP
+\fBsystemd\fR
+所理解的部分变量：
+.PP
+\fI$SYSTEMD_LOG_LEVEL\fR
+.RS 4
+所输出消息的最大日志级别
+（级别更高的消息，即更不重要的那些，会被抑制）\&.
+接受逗号分隔的取值列表\&.
+取值可以是下列之一
+（按重要性递减排列）：
+\fBemerg\fR、
+\fBalert\fR、
+\fBcrit\fR、
+\fBerr\fR、
+\fBwarning\fR、
+\fBnotice\fR、
+\fBinfo\fR、
+\fBdebug\fR，
+或 0\&...7\&. 范围内的整数\&.
+更多信息参见
+\fBsyslog\fR(3)
+\&.
+每个取值还可以选择性地以
+\fBconsole\fR、
+\fBsyslog\fR、
+\fBkmsg\fR
+或
+\fBjournal
+之一加冒号作前缀，
+以设置该特定日志目标的最大日志级别
+（例如
+\fBSYSTEMD_LOG_LEVEL=debug,console:info\fR
+表示以 debug 级别记录，
+但输出到控制台时用 info 级别）\&.
+请注意，
+全局最大日志级别优先于任何按目标的最大日志级别\&.
+.RE
+.PP
+\fI$SYSTEMD_LOG_COLOR\fR
+.RS 4
+一个布尔值\&.
+若为真，
+写入终端的消息会按优先级着色\&.
+.sp
+该设置只有在消息直接写入终端时才有意义，
+因为
+\fBjournalctl\fR(1)
+及其它显示日志的工具
+会自行按日志级别为消息着色\&.
+.RE
+.PP
+\fI$SYSTEMD_LOG_TIME\fR
+.RS 4
+一个布尔值\&.
+若为真，
+控制台日志消息会加上时间戳前缀\&.
+.sp
+该设置只有在消息直接写入终端或文件时才有意义，
+因为
+\fBjournalctl\fR(1)
+及其它显示日志的工具
+会自行根据条目元数据附加时间戳\&.
+.RE
+.PP
+\fI$SYSTEMD_LOG_LOCATION\fR
+.RS 4
+一个布尔值\&.
+若为真，
+消息会加上消息产生处
+在源码中的文件名和行号前缀\&.
+.sp
+请注意，
+日志位置通常 anyways 会作为元数据附到日志条目上\&.
+不过直接把它包含在消息文本中
+在调试程序时仍然很方便\&.
+.RE
+.PP
+\fI$SYSTEMD_LOG_TID\fR
+.RS 4
+一个布尔值\&.
+若为真，
+消息会加上当前数字线程 ID（TID）前缀\&.
+.sp
+请注意，
+该信息 anyways 会作为元数据附到日志条目上\&.
+不过直接把它包含在消息文本中
+在调试程序时仍然很方便\&.
+.RE
+.PP
+\fI$SYSTEMD_LOG_TARGET\fR
+.RS 4
+日志消息的目的地\&.
+可以是下列之一：
+\fBconsole\fR
+（记录到已附着的 tty）、
+\fBconsole\-prefixed\fR
+（记录到已附着的 tty，
+但带编码日志级别和 "facility" 的前缀，参见
+\fBsyslog\fR(3)）、
+\fBkmsg\fR
+（记录到内核循环日志缓冲区）、
+\fBjournal\fR
+（记录到日志）、
+\fBjournal\-or\-kmsg\fR
+（有日志时记录到日志，否则记录到 kmsg）、
+\fBauto\fR
+（自动确定合适的日志目标，默认值）、
+\fBnull\fR
+（禁用日志输出）\&.
+.RE
+.PP
+\fI$SYSTEMD_LOG_RATELIMIT_KMSG\fR
+.RS 4
+是否对 kmsg 做速率限制\&.
+接受布尔值\&.
+默认为
+"true"\&.
+若禁用，
+systemd 将不再对写入 kmsg 的消息做速率限制\&.
+.RE
+.PP
+\fI$XDG_CONFIG_HOME\fR, \fI$XDG_CONFIG_DIRS\fR, \fI$XDG_DATA_HOME\fR, \fI$XDG_DATA_DIRS\fR
+.RS 4
+systemd 用户管理器依照
+\m[blue]\fBXDG Base Directory specification\fR\m[]\&\s-2\u[5]\d\s+2
+使用这些变量来查找其配置\&.
+.RE
+.PP
+\fI$SYSTEMD_UNIT_PATH\fR, \fI$SYSTEMD_GENERATOR_PATH\fR, \fI$SYSTEMD_ENVIRONMENT_GENERATOR_PATH\fR
+.RS 4
+控制 systemd 到何处查找单元文件和生成器\&.
+.sp
+这些变量可以包含一个以冒号（":"）分隔的路径列表\&.
+设置后，
+若该列表以一个空分量结尾（"\&.\&.\&.:"），
+则该列表会前置到通常的路径集合之前；
+否则，
+所指定的列表会替换通常的路径集合\&.
+.RE
+.PP
+\fI$SYSTEMD_PAGER\fR, \fI$PAGER\fR
+.RS 4
+未给出
+\fB\-\-no\-pager\fR
+时所用的分页器\&.
+若设置了
+\fI$SYSTEMD_PAGER\fR
+则使用它；
+否则使用
+\fI$PAGER\fR\&.
+若两者都未设置，
+则依次尝试一组众所周知的分页器实现，
+其中包括
+\fBless\fR(1)
+和
+\fBmore\fR(1)，
+直到找到其中一个为止\&.
+若未发现任何分页器实现，
+则不调用分页器\&.
+把这两个环境变量设为空字符串或值
+"cat"
+等同于传入
+\fB\-\-no\-pager\fR\&.
+.sp
+请注意：
+若未设置
+\fI$SYSTEMD_PAGERSECURE\fR，
+则
+\fI$SYSTEMD_PAGER\fR
+和
+\fI$PAGER\fR
+只能用于禁用分页器
+（用
+"cat"
+或
+""），
+其它情况下会被忽略\&.
+.RE
+.PP
+\fI$SYSTEMD_LESS\fR
+.RS 4
+覆盖传给
+\fBless\fR
+的选项
+（默认为
+"FRSXMK"）\&.
+.sp
+用户可能特别想改动其中两个选项：
+.PP
+\fBK\fR
+.RS 4
+该选项指示分页器在按下
+Ctrl+C
+时立即退出\&.
+要让
+\fBless\fR
+自己处理
+Ctrl+C
+以切回分页器命令提示符，
+请取消该选项\&.
+.sp
+若
+\fI$SYSTEMD_LESS\fR
+的值不含
+"K"，
+且所调用的分页器是
+\fBless\fR，
+则
+Ctrl+C
+会被该可执行文件忽略，
+需要由分页器来处理\&.
+.RE
+.PP
+\fBX\fR
+.RS 4
+该选项指示分页器不向终端发送 termcap 初始化和反初始化字符串\&.
+它默认被设置，
+以便命令输出在分页器退出后仍留在终端上可见\&.
+不过这会妨碍分页器的某些功能工作，
+特别是分页输出无法用鼠标滚动\&.
+.RE
+.sp
+请注意，
+设置常规的
+\fI$LESS\fR
+环境变量对 systemd 工具调用
+\fBless\fR
+没有影响\&.
+.sp
+更多讨论参见
+\fBless\fR(1)\&.
+.RE
+.PP
+\fI$SYSTEMD_LESSCHARSET\fR
+.RS 4
+覆盖传给
+\fBless\fR
+的字符集
+（默认为
+"utf\-8"，若判定调用的终端兼容 UTF\-8）\&.
+.sp
+请注意，
+设置常规的
+\fI$LESSCHARSET\fR
+环境变量对 systemd 工具调用
+\fBless\fR
+没有影响\&.
+.RE
+.PP
+\fI$SYSTEMD_PAGERSECURE\fR
+.RS 4
+像
+\fBless\fR(1)
+这类常见的分页器命令，
+除"分页"（即滚动浏览输出）外，
+还支持打开其它文件、写入其它文件以及运行任意 shell 命令\&.
+当以提升的权限调用命令时
+（例如在
+\fBsudo\fR(8)
+或
+\fBpkexec\fR(1)
+之下），
+分页器就成了一个安全边界\&.
+必须确保只使用功能受到严格限制的程序作为分页器，
+且不允许打开或创建新文件、启动子进程等非预期的交互式特性\&.
+分页器的"安全模式"可按下文所述启用
+\fI（前提是分页器支持该模式）\fR
+（大多数分页器的编写方式并未考虑这一点）\&.
+建议在允许不受信任的用户以提升权限执行命令时，
+要么显式启用"安全模式"，
+要么用
+\fB\-\-no\-pager\fR
+或
+\fIPAGER=cat\fR
+彻底禁用分页器\&.
+.sp
+该选项接受一个布尔参数\&.
+设为 true 时，
+分页器的"安全模式"被启用\&.
+在"安全模式"下，
+调用分页器时会设置
+\fBLESSSECURE=1\fR，
+这指示分页器禁用打开或创建新文件、启动新子进程的命令\&.
+目前只有
+\fBless\fR(1)
+已知理解该变量并实现"安全模式"\&.
+.sp
+设为 false 时，
+不对分页器施加任何限制\&.
+设置
+\fISYSTEMD_PAGERSECURE=0\fR
+或不从继承的环境中移除它，
+可能允许用户调用任意命令\&.
+.sp
+当
+\fI$SYSTEMD_PAGERSECURE\fR
+未设置时，
+systemd 工具会尝试自动判断是否应启用"安全模式"以及分页器是否支持它\&.
+若有效 UID 与登录会话的所有者不同
+（参见
+\fBgeteuid\fR(2)
+和
+\fBsd_pid_get_owner_uid\fR(3)），
+或在
+\fBsudo\fR(8)
+或类似工具之下运行
+（设置了
+\fI$SUDO_UID\fR
+\&\s-2\u[6]\d\s+2），
+则启用"安全模式"\&.
+在这些情形下会设置
+\fISYSTEMD_PAGERSECURE=1\fR，
+且完全不会使用那些已知未实现"安全模式"的分页器\&.
+请注意，
+这种自动检测只覆盖了最常见的提权机制，
+其定位是提供便利\&.
+建议显式设置
+\fI$SYSTEMD_PAGERSECURE\fR
+或禁用分页器\&.
+.sp
+请注意，
+若要尊重
+\fI$SYSTEMD_PAGER\fR
+或
+\fI$PAGER\fR
+变量
+（禁用分页器之外的情形），
+则必须同时设置
+\fI$SYSTEMD_PAGERSECURE\fR\&.
+.RE
+.PP
+\fI$SYSTEMD_COLORS\fR
+.RS 4
+接受一个布尔参数\&.
+为真时，
+\fBsystemd\fR
+及相关工具会在输出中使用颜色，
+否则输出为单色\&.
+此外，
+该变量还可以取下列特殊值之一：
+"16"、
+"256"，
+分别把颜色的使用限制为基础 16 色或 256 色 ANSI 颜色\&.
+可以指定它，
+以覆盖基于
+\fI$TERM\fR
+以及控制台连接情况作出的自动判断\&.
+.RE
+.PP
+\fI$SYSTEMD_URLIFY\fR
+.RS 4
+取值必须是布尔值\&.
+控制是否在支持此功能的终端模拟器中
+为输出生成可点击链接\&.
+可以显式指定它，
+以覆盖
+\fBsystemd\fR
+基于
+\fI$TERM\fR
+和其它条件作出的判断\&.
+.RE
+.PP
+\fI$LISTEN_PID\fR, \fI$LISTEN_PIDFDID\fR, \fI$LISTEN_FDS\fR, \fI$LISTEN_FDNAMES\fR
+.RS 4
+在基于套接字的激活期间，
+由 systemd 为受监管的进程设置\&.
+更多信息参见
+\fBsd_listen_fds\fR(3)\&.
+.RE
+.PP
+\fI$NOTIFY_SOCKET\fR
+.RS 4
+由服务管理器为其服务设置，
+用于状态和就绪通知\&.
+服务管理器也消费它，
+以便向上层的监管容器管理器或服务管理器通报自身的进展\&.
+更多信息参见
+\fBsd_notify\fR(3)
+以及下文的相应章节\&.
+.RE
+.PP
+关于 systemd 及其各组件所理解的更多环境变量，
+参见
+\m[blue]\fBKnown Environment Variables\fR\m[]\&\s-2\u[7]\d\s+2\&.
+.SH "内核命令行"
+.PP
+以系统实例运行时，
+systemd 会解析下列若干选项\&.
+它们可作为内核命令行参数指定，
+而内核命令行参数会根据 systemd 所处的环境
+从若干来源解析\&.
+若在 Linux 容器内运行，
+这些选项从传给 systemd 自身的命令行参数中解析，
+与上文「选项」一节列出的命令行选项并列\&.
+若在 Linux 容器之外运行，
+则改为从
+/proc/cmdline
+解析\&.
+.PP
+可识别下列变量：
+.PP
+\fIsystemd\&.unit=\fR, \fIrd\&.systemd\&.unit=\fR
+.RS 4
+覆盖启动时激活的单元\&.
+默认为
+default\&.target\&.
+这可用于临时以不同的启动单元引导，
+例如
+rescue\&.target
+或
+emergency\&.service\&.
+关于这些单元的细节，
+参见
+\fBsystemd.special\fR(7)\&.
+带
+"rd\&."
+前缀的选项只在 initrd 中被接受，
+而不带前缀的那个只在主系统中被接受\&.
+.RE
+.PP
+\fIsystemd\&.dump_core\fR
+.RS 4
+接受一个布尔参数，
+或在不带参数指定时启用该选项\&.
+若启用，
+systemd 管理器（PID 1）崩溃时会转储内核转储\&.
+否则不创建内核转储\&.
+默认为启用\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fIsystemd\&.crash_chvt\fR
+.RS 4
+接受一个正整数或一个布尔参数\&.
+也可不带参数指定，
+其效果与正布尔值相同\&.
+若指定了正整数
+（在 1\(en63 范围内），
+系统管理器（PID 1）崩溃时会激活所指定的虚拟终端\&.
+默认为禁用，
+即不会尝试切换\&.
+若设为启用，
+则改用内核消息所写入的虚拟终端\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fIsystemd\&.crash_shell\fR
+.RS 4
+接受一个布尔参数，
+或在不带参数指定时启用该选项\&.
+若启用，
+systemd 管理器（PID 1）崩溃时会派生一个 shell\&.
+否则不派生 shell\&.
+出于安全原因默认为禁用，
+因为该 shell 没有密码认证保护\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fIsystemd\&.crash_action=\fR
+.RS 4
+接受
+"freeze"、
+"reboot"
+或
+"poweroff"
+之一\&.
+默认为
+"freeze"\&.
+若设为
+"freeze"，
+系统管理器（PID 1）崩溃时系统会无限期挂起\&.
+若设为
+"reboot"，
+系统管理器（PID 1）崩溃后会自动重启机器，
+延迟 10 秒\&.
+若设为
+"poweroff"，
+系统管理器（PID 1）崩溃时会立即关闭机器电源\&.
+若与
+\fIsystemd\&.crash_shell\fR
+组合使用，
+则所配置的崩溃动作会在 shell 退出后执行\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIsystemd\&.confirm_spawn\fR
+.RS 4
+接受一个布尔参数，
+或一个应输出确认消息的虚拟控制台的路径\&.
+也可不带参数指定，
+其效果与正布尔值相同\&.
+若启用，
+systemd 管理器（PID 1）在使用
+\fB/dev/console\fR
+派生进程时会请求确认\&.
+若提供了路径或控制台名
+（例如
+"ttyS0"），
+则改用该路径所指向或该名字所描述的虚拟控制台\&.
+默认为禁用\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fIsystemd\&.service_watchdogs=\fR
+.RS 4
+接受一个布尔参数\&.
+若禁用，
+系统管理器（PID 1）会忽略所有服务运行时看门狗
+（\fBWatchdogSec=\fR）
+和紧急动作
+（例如
+\fBOnFailure=\fR
+或
+\fBStartLimitAction=\fR）；
+参见
+\fBsystemd.service\fR(5)\&.
+默认为启用，
+即看门狗和失败动作会被正常处理\&.
+硬件看门狗不受该选项影响\&.
+.sp
+Added in version 237\&.
+.RE
+.PP
+\fIsystemd\&.show_status\fR
+.RS 4
+接受一个布尔参数，或常量
+\fBerror\fR
+和
+\fBauto\fR\&.
+也可不带参数指定，
+其效果与正布尔值相同\&.
+若启用，
+systemd 管理器（PID 1）会在启动期间
+于控制台上显示简略的服务状态更新\&.
+使用
+\fBerror\fR
+时只显示关于失败的消息，
+启动过程其它情况下保持安静\&.
+\fBauto\fR
+的行为与
+\fBfalse\fR
+相同，
+直到启动出现显著延迟\&.
+默认为启用，
+除非把
+\fBquiet\fR
+作为内核命令行选项传入，
+此时默认为
+\fBerror\fR\&.
+若显式指定，则覆盖系统管理器配置文件的
+\fBShowStatus=\fR
+选项，
+参见
+\fBsystemd-system.conf\fR(5)\&.
+.sp
+Added in version 233\&.
+.RE
+.PP
+\fIsystemd\&.status_unit_format=\fR
+.RS 4
+接受
+\fBname\fR、
+\fBdescription\fR
+或
+\fBcombined\fR
+作为取值\&.
+若为
+\fBname\fR，
+系统管理器会在状态消息中使用单元名\&.
+若为
+\fBcombined\fR，
+系统管理器会在状态消息中同时使用单元名和描述\&.
+若显式指定，则覆盖系统管理器配置文件的
+\fBStatusUnitFormat=\fR
+选项，
+参见
+\fBsystemd-system.conf\fR(5)\&.
+.sp
+Added in version 243\&.
+.RE
+.PP
+\fIsystemd\&.log_color\fR, \fIsystemd\&.log_level=\fR, \fIsystemd\&.log_location\fR, \fIsystemd\&.log_target=\fR, \fIsystemd\&.log_time\fR, \fIsystemd\&.log_tid\fR, \fIsystemd\&.log_ratelimit_kmsg\fR
+.RS 4
+控制日志输出，
+效果与上文描述的
+\fI$SYSTEMD_LOG_COLOR\fR、
+\fI$SYSTEMD_LOG_LEVEL\fR、
+\fI$SYSTEMD_LOG_LOCATION\fR、
+\fI$SYSTEMD_LOG_TARGET\fR、
+\fI$SYSTEMD_LOG_TIME\fR、
+\fI$SYSTEMD_LOG_TID
+和
+\fI$SYSTEMD_LOG_RATELIMIT_KMSG
+环境变量相同\&.
+\fIsystemd\&.log_color\fR、
+\fIsystemd\&.log_location\fR、
+\fIsystemd\&.log_time\fR、
+\fIsystemd\&.log_tid\fR
+和
+\fIsystemd\&.log_ratelimit_kmsg\fR
+可不带参数指定，
+其效果与正布尔值相同\&.
+.RE
+.PP
+\fIsystemd\&.default_standard_output=\fR, \fIsystemd\&.default_standard_error=\fR
+.RS 4
+控制服务和套接字的默认标准输出和错误输出\&.
+也就是控制
+\fBStandardOutput=\fR
+和
+\fBStandardError=\fR
+的默认值
+（细节参见
+\fBsystemd.exec\fR(5)）\&.
+接受
+\fBinherit\fR、
+\fBnull\fR、
+\fBtty\fR、
+\fBjournal\fR、
+\fBjournal+console\fR、
+\fBkmsg\fR、
+\fBkmsg+console\fR
+之一\&.
+若省略参数，
+\fIsystemd\&.default\-standard\-output=\fR
+默认为
+\fBjournal\fR，
+\fIsystemd\&.default\-standard\-error=\fR
+默认为
+\fBinherit\fR\&.
+.RE
+.PP
+\fIsystemd\&.setenv=\fR
+.RS 4
+接受一个形如 VARIABLE=VALUE 的字符串参数\&.
+可用于设置要添加到派生出的子进程的默认环境变量\&.
+可多次使用以设置多个变量\&.
+.RE
+.PP
+\fIsystemd\&.machine_id=\fR
+.RS 4
+接受一个 32 字符的十六进制值，
+用于设置 machine\-id\&.
+主要面向网络引导场景，
+即每次启动都希望使用相同的 machine\-id\&.
+.sp
+Added in version 229\&.
+.RE
+.PP
+\fIsystemd\&.set_credential=\fR, \fIsystemd\&.set_credential_binary=\fR
+.RS 4
+设置一个系统凭据，
+之后可通过
+\fIImportCredential=\fR
+或
+\fILoadCredential=\fR
+设置传播给系统服务，
+细节参见
+\fBsystemd.exec\fR(5)\&.
+接受一对以冒号分隔的凭据名和值\&.
+\fIsystemd\&.set_credential=\fR
+参数期望凭据值为字面文本形式，
+\fIsystemd\&.set_credential_binary=\fR
+参数接受以 Base64 编码的二进制数据\&.
+请注意，
+内核命令行通常可被
+/proc/cmdline
+中的非特权程序访问\&.
+因此该机制不适合传输敏感数据\&.
+只应用于不敏感的数据
+（例如公钥／证书而非私钥），
+或用于测试／调试环境\&.
+.sp
+更多信息参见
+\m[blue]\fBSystem and Service Credentials\fR\m[]\&\s-2\u[8]\d\s+2
+文档\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fIsystemd\&.import_credentials=\fR
+.RS 4
+接受一个布尔参数\&.
+若为假，
+则禁用从内核命令行、DMI/SMBIOS OEM 字符串表、
+qemu_fw_cfg 子系统或 EFI 内核存根导入凭据\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fIquiet\fR
+.RS 4
+关闭启动时的状态输出，
+效果与
+\fIsystemd\&.show_status=no\fR
+大致相同\&.
+请注意，
+内核自身也会读取该选项，
+并禁用内核日志输出\&.
+因此传入该选项会同时关闭
+系统管理器和内核的常规输出\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fIdebug\fR
+.RS 4
+打开调试输出\&.
+这等同于
+\fIsystemd\&.log_level=debug\fR\&.
+请注意，
+内核自身也会读取该选项，
+并启用内核调试输出\&.
+因此传入该选项会同时打开
+系统管理器和内核的调试输出\&.
+.sp
+Added in version 205\&.
+.RE
+.PP
+\fIemergency\fR, \fIrd\&.emergency\fR
+.RS 4
+以紧急模式引导\&.
+这些选项分别等同于
+\fIsystemd\&.unit=emergency\&.target\fR
+或
+\fIrd\&.systemd\&.unit=emergency\&.target\fR\&.
+它们最初是为兼容 SysV 而提供的，
+但作为便捷快捷方式予以保留\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fIrescue\fR, \fIrd\&.rescue\fR, \fIsingle\fR, \fI1\fR
+.RS 4
+以救援模式引导\&.
+这些选项等同于
+\fIsystemd\&.unit=rescue\&.target\fR
+或
+\fIrd\&.systemd\&.unit=rescue\&.target\fR\&.
+它们最初是为兼容 SysV 而提供的，
+但作为便捷快捷方式予以保留\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fI3\fR, \fI5\fR
+.RS 4
+引导到特定目标的快捷方式：
+\fI3\fR
+等同于
+\fIsystemd\&.unit=multi\-user\&.target\fR，
+\fI5\fR
+等同于
+\fIsystemd\&.unit=graphical\&.target\fR\&.
+这些选项最初是为兼容 SysV 而提供的，
+但作为便捷快捷方式予以保留\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+\fIlocale\.LANG=\fR, \fIlocale\.LANGUAGE=\fR, \fIlocale\.LC_CTYPE=\fR, \fIlocale\.LC_NUMERIC=\fR, \fIlocale\.LC_TIME=\fR, \fIlocale\.LC_COLLATE=\fR, \fIlocale\.LC_MONETARY=\fR, \fIlocale\.LC_MESSAGES=\fR, \fIlocale\.LC_PAPER=\fR, \fIlocale\.LC_NAME=\fR, \fIlocale\.LC_ADDRESS=\fR, \fIlocale\.LC_TELEPHONE=\fR, \fIlocale\.LC_MEASUREMENT=\fR, \fIlocale\.LC_IDENTIFICATION=\R
+.RS 4
+设置要使用的系统区域设置\&.
+这会覆盖
+/etc/locale\&.conf
+中的设置\&.
+更多信息参见
+\fBlocale.conf\fR(5)
+和
+\fBlocale\fR(7)\&.
+.sp
+Added in version 186\&.
+.RE
+.PP
+关于核心操作系统各组件所理解的其它内核命令行参数，
+请参见
+\fBkernel-command-line\fR(7)\&.
+.SH "系统凭据"
+.PP
+在初始化过程中，
+服务管理器会从各种来源把凭据导入系统的凭据集合，
+之后这些凭据可被传播进服务并由生成器消费：
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+服务管理器首次初始化时，
+会从 SMBIOS Type 11 厂商字符串
+\fIio\&.systemd\&.credential:\fR\fI\fIname\fR\fR\fI=\fR\fI\fIvalue\fR\fR
+和
+\fIio\&.systemd\&.credential\&.binary:\fR\fI\fIname\fR\fR\fI=\fR\fI\fIvalue\fR\fR
+读取系统凭据\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+同时它会从 QEMU
+"fw_cfg"
+导入凭据\&.
+（请注意，
+通常更推荐 SMBIOS 机制，
+因为它更快而且更通用\&.）
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+凭据可通过内核命令行传递，
+使用
+\fIsystemd\&.set\-credential=\fR
+参数，
+见上文\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+凭据可通过
+\fBsystemd-stub\fR(7)
+从 UEFI 环境传递\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+服务管理器在 initrd → 宿主切换期间被调用时，
+会把
+/run/credentials/@initrd/
+中的所有文件作为系统凭据导入\&.
+.RE
+.PP
+按如下方式调用
+\fBsystemd-creds\fR(1)
+即可查看传入系统的凭据列表：
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+# systemd\-creds \-\-system list
+.fi
+.if n \{
+.RE
+.}
+.PP
+更多信息参见
+\m[blue]\fBSystem and Service Credentials\fR\m[]\&\s-2\u[8]\d\s+2
+文档\&.
+.PP
+服务管理器以 PID 1 运行时消费下列系统凭据：
+.PP
+\fIvmm\&.notify_socket\fR
+.RS 4
+包含一个
+\fBAF_VSOCK\fR
+或
+\fBAF_UNIX\fR
+地址，
+用于在服务管理器完成引导后发送
+\fBREADY=1\fR
+通知消息\&.
+参见
+\fBsd_notify\fR(3)
+和下一节了解更多信息\&.
+请注意，
+若虚拟机监控程序不支持
+\fBAF_VSOCK\fR
+上的
+\fBSOCK_DGRAM\fR，
+则改为尝试
+\fBSOCK_SEQPACKET\fR\&.
+\fBAF_VSOCK\fR
+的凭据载荷应是形如
+"vsock:CID:PORT"
+的字符串\&.
+可用
+"vsock\-stream"、
+"vsock\-dgram"
+和
+"vsock\-seqpacket"
+代替
+"vsock"
+以强制使用相应的套接字类型\&.
+.sp
+该特性对机器管理器或宿主上的其它进程有用，
+它们可通过 VSOCK 收到虚拟机完成引导的通知\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fIsystem\&.machine_id\fR
+.RS 4
+接受一个 128 位十六进制 ID，
+用于在
+/etc/machine\-id
+尚未设置时初始化它\&.
+细节参见
+\fBmachine-id\fR(5)\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+关于 systemd 各其它组件所消费的系统凭据列表，
+参见
+\fBsystemd.system-credentials\fR(7)\&.
+.SH "就绪协议"
+.PP
+服务管理器实现了就绪通知协议，
+既用于管理器与其服务之间
+（即向下的一层），
+也用于管理器与更上层的潜在监管者之间
+（后者可能是机器或容器管理器，
+或在每用户服务管理器的情形下是系统服务管理器实例）\&.
+该基本协议
+（以及相应的建议 API）
+描述于
+\fBsd_notify\fR(3)\&.
+.PP
+服务管理器（包括 PID 1）用于向其自身监管者报告就绪状态的通知套接字，
+通过常规的
+\fI$NOTIFY_SOCKET\fR
+环境变量设置
+（见上文）\&.
+由于该变量只能由容器管理器和每用户实例的服务管理器直接设置，
+因此另有额外的配置机制，
+特别是为在虚拟机环境中使用而设计的：
+\fIvmm\&.notify_socket\fR
+系统凭据
+（见上文）
+可通过 SMBIOS Type 11 厂商字符串设为合适的套接字
+（通常是
+\fBAF_VSOCK\fR
+的一个）\&.
+细节见上文\&.
+.PP
+服务管理器向上层监管者的通知协议
+支持若干扩展字段，
+使监管者能获知系统的特定属性并跟踪其引导进度\&.
+具体会发送下列字段：
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+一旦确定了系统的初始主机名，
+就会发送一条
+\fIX_SYSTEMD_HOSTNAME=\&...\fR
+消息\&.
+请注意，
+在之后的运行期间主机名可能又被程序改动，
+这种情况下（目前）不会再发出通知\&.
+.sp
+Added in version 256\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+一旦确定了系统的机器 ID，
+就会发送一条
+\fIX_SYSTEMD_MACHINE_ID=\&...\fR
+消息\&.
+细节参见
+\fBmachine-id\fR(5)\&.
+.sp
+Added in version 256\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+一旦服务管理器安装了上文描述的各种 UNIX 进程信号处理器，
+就会发送一条
+\fIX_SYSTEMD_SIGNALS_LEVEL=\&...\fR
+消息\&.
+该字段的值是一个格式化为十进制字符串的无符号整数，
+表示服务管理器所支持的 UNIX 进程信号特性级别\&.
+目前只定义了一个特性级别：
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+\fIX_SYSTEMD_SIGNALS_LEVEL=2\fR
+涵盖上文记录的各种 UNIX 进程信号
+\(em
+它们是历史 SysV init 系统所支持信号的超集\&.
+.RE
+.sp
+在该消息发出之前发往 PID 1 的信号，
+可能尚未被正确处理\&.
+这些消息的消费者应把该值解析为一个无符号整数，
+以表示支持级别\&.
+目前只定义了上述级别 2，
+但以后可能会定义用更大整数表示的额外级别，
+它们将实现当前所定义行为的超集\&.
+.sp
+Added in version 256\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+\fIX_SYSTEMD_UNIT_ACTIVE=\&...\fR
+和
+\fIX_SYSTEMD_UNIT_INACTIVE=\&...\fR
+消息会在每个目标单元变为活动状态或不再处于活动状态时发出\&.
+这有助于跟踪引导进度和功能可用性\&.
+例如，
+一旦
+ssh\-access\&.target
+单元被报告为已启动，
+通常 SSH 访问就可用了，
+细节参见
+\fBsystemd.special\fR(7)\&.
+.sp
+Added in version 256\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+在系统关机前不久会发出
+\fIX_SYSTEMD_SHUTDOWN=\&...\fR
+消息\&.
+其值是字符串
+"reboot"、
+"halt"、
+"poweroff"、
+"kexec"
+之一，
+表示正在执行哪种关机方式\&.
+.sp
+Added in version 256\&.
+.RE
+.sp
+.RS 4
+.ie n \{
+\h'-04'\(bu\h'+03'\c
+.}
+.el \{
+.sp -1
+.IP \(bu 2.3
+.}
+在系统关机前不久还会发出
+\fIX_SYSTEMD_REBOOT_PARAMETER=\&...\fR
+消息\&.
+其值是用
+\fBsystemctl \-\-reboot\-argument=\&...\fR
+配置的重启参数\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+请注意，
+这些扩展字段是在常规的
+"READY=1"
+和
+"RELOADING=1"
+通知之外发送的\&.
+.SH "选项"
+.PP
+\fBsystemd\fR
+极少被直接调用，
+因为它在很早就已启动，
+用户可能与它交互时它已经在运行了\&.
+通常用
+\fBsystemctl\fR(1)
+之类的工具向管理器下达命令\&.
+由于
+\fBsystemd\fR
+通常不是直接被调用的，
+下面列出的选项主要用于调试和特殊用途\&.
+.SS "自省和调试选项"
+.PP
+这些选项用于测试和自省，
+\fBsystemd\fR
+可在任何时候带它们被调用：
+.PP
+\fB\-\-dump\-configuration\-items\fR
+.RS 4
+转储所理解的单元配置项\&.
+这会输出一份简明但完整的列表，
+列出单元定义文件中所理解的配置项\&.
+.RE
+.PP
+\fB\-\-dump\-bus\-properties\fR
+.RS 4
+转储所暴露的总线属性\&.
+这会输出一份简明但完整的列表，
+列出 D\-Bus 上暴露的属性\&.
+.sp
+Added in version 239\&.
+.RE
+.PP
+\fB\-\-test\fR
+.RS 4
+确定初始启动事务
+（即启动时入队的作业列表），
+转储它并退出 \(em
+并不实际执行所确定的任何作业\&.
+该选项仅用于调试\&.
+请注意，
+在常规的服务管理器启动过程中，
+可能还会启动本操作未显示的其它单元，
+因为硬件、套接字、总线或其它类型的激活
+可能在事务执行时添加额外作业\&.
+用
+\fB\-\-system\fR
+可请求系统服务管理器的初始事务
+（这也是隐含的默认值），
+与
+\fB\-\-user\fR
+结合使用则改为请求每用户服务管理器的初始事务\&.
+.RE
+.PP
+\fB\-\-system\fR, \fB\-\-user\fR
+.RS 4
+与
+\fB\-\-test\fR
+一起使用时，
+选择是为系统实例还是每用户实例计算初始事务\&.
+不带
+\fB\-\-test\fR
+调用时这些选项没有效果，
+因为在常规的（即非
+\fB\-\-test\fR
+）调用中，
+服务管理器会通过检查其运行时 PID 是否为 1
+自动判断应工作在系统模式还是每用户模式\&.
+请注意，
+不支持以
+\fB\-\-system\fR
+模式引导并维护系统、
+但服务管理器 PID 不是 1 的情形\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.SS "与内核命令行设置重复的选项"
+.PP
+这些选项直接对应上文「内核命令行」中列出的选项\&.
+对系统管理器而言两种写法可等价使用，
+但在此语境下建议使用上文列出的形式，
+因为它们带有正确的命名空间\&.
+当某选项既在内核命令行上指定、
+又作为普通命令行参数指定时，
+后者优先级更高\&.
+.PP
+当
+\fBsystemd\fR
+作为用户管理器使用时，
+内核命令行会被忽略，
+只理解下文描述的选项\&.
+不过，
+\fBsystemd\fR
+通常是通过
+\fBuser@\.service\fR(5)
+服务以这种模式启动的，
+该服务为所有用户共享\&.
+用配置文件来修改设置
+（参见
+\fBsystemd-user.conf\fR(5)）
+或使用环境变量可能更方便\&.
+关于环境块如何设置，
+参见上文「环境变量」一节的讨论\&.
+.PP
+\fB\-\-unit=\fR
+.RS 4
+设置启动时默认激活的单元\&.
+若未指定，
+默认为
+default\&.target\&.
+参见上文的
+\fIsystemd\&.unit=\fR\&.
+.RE
+.PP
+\fB\-\-dump\-core\fR
+.RS 4
+崩溃时启用内核转储\&.
+以用户实例运行时该开关没有效果\&.
+与上文的
+\fIsystemd\&.dump_core=\fR
+相同\&.
+.RE
+.PP
+\fB\-\-crash\-vt=\fR\fB\fIVT\fR\fR
+.RS 4
+崩溃时切换到特定虚拟控制台（VT）\&.
+以用户实例运行时该开关没有效果\&.
+与上文的
+\fIsystemd\&.crash_chvt=\fR
+相同
+（但拼写不同！）\&.
+.sp
+Added in version 227\&.
+.RE
+.PP
+\fB\-\-crash\-shell\fR
+.RS 4
+崩溃时运行一个 shell\&.
+以用户实例运行时该开关没有效果\&.
+参见上文的
+\fIsystemd\&.crash_shell=\fR\&.
+.RE
+.PP
+\fB\-\-crash\-action=\fR
+.RS 4
+指定系统管理器（PID 1）崩溃时该做什么\&.
+当
+\fBsystemd\fR
+以用户实例运行时该开关没有效果\&.
+参见上文的
+\fIsystemd\&.crash_action=\fR\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-confirm\-spawn\fR
+.RS 4
+派生进程时请求确认\&.
+以用户实例运行时该开关没有效果\&.
+参见上文的
+\fIsystemd\&.confirm_spawn=\fR\&.
+.RE
+.PP
+\fB\-\-show\-status\fR
+.RS 4
+在启动和关机期间于控制台上显示简略的单元状态信息\&.
+参见上文的
+\fIsystemd\&.show_status\fR\&.
+.sp
+Added in version 244\&.
+.RE
+.PP
+\fB\-\-log\-color\fR
+.RS 4
+高亮重要的日志消息\&.
+参见上文的
+\fIsystemd\&.log_color\fR\&.
+.sp
+Added in version 244\&.
+.RE
+.PP
+\fB\-\-log\-level=\fR
+.RS 4
+设置日志级别\&.
+参见上文的
+\fIsystemd\&.log_level\fR\&.
+.RE
+.PP
+\fB\-\-log\-location\fR
+.RS 4
+在日志消息中包含代码位置\&.
+参见上文的
+\fIsystemd\&.log_location\fR\&.
+.sp
+Added in version 244\&.
+.RE
+.PP
+\fB\-\-log\-target=\fR
+.RS 4
+设置日志目标\&.
+参见上文的
+\fIsystemd\&.log_target\fR\&.
+.RE
+.PP
+\fB\-\-log\-time=\fR
+.RS 4
+给控制台消息加上时间戳前缀\&.
+参见上文的
+\fIsystemd\&.log_time\fR\&.
+.sp
+Added in version 246\&.
+.RE
+.PP
+\fB\-\-machine\-id=\fR
+.RS 4
+覆盖设置在硬盘上的 machine\-id\&.
+参见上文的
+\fIsystemd\&.machine_id=\fR\&.
+.sp
+Added in version 229\&.
+.RE
+.PP
+\fB\-\-service\-watchdogs\fR
+.RS 4
+全局启用／禁用所有服务看门狗超时和紧急动作\&.
+参见上文的
+\fIsystemd\&.service_watchdogs\fR\&.
+.sp
+Added in version 237\&.
+.RE
+.PP
+\fB\-\-default\-standard\-output=\fR, \fB\-\-default\-standard\-error=\fR
+.RS 4
+分别设置所有服务和套接字的默认输出或错误输出\&.
+参见上文的
+\fIsystemd\&.default_standard_output=\fR
+和
+\fIsystemd\&.default_standard_error=\fR\&.
+.RE
+.SH "系统时钟 epoch"
+.PP
+当
+\fBsystemd\fR
+启动或重启时，
+它可能把系统时钟设为 "epoch"\&.
+该机制用于确保在跨多次重启时，
+系统时钟能保持相当合理的初始值且大致单调，
+以防没有电池供电的本地 RTC，
+或它工作不正常\&.
+.PP
+epoch 是系统时钟时间被假定已正确设置的最低日期之上\&.
+初始化时，
+若本地时钟被设在了更低的值，
+则会被\fI推进\fR
+到 epoch\&.
+作为特例，
+若本地时钟已远远超前
+（默认 15 年，但这可在编译时配置），
+则假定硬件时钟已损坏，
+系统时钟会被\fI回拨\fR
+到 epoch\&.
+.PP
+epoch 取以下各项中的最高者：
+systemd
+的构建时间、
+/usr/lib/clock\-epoch
+的修改时间（"mtime"），
+以及
+/var/lib/systemd/timesync/clock
+的修改时间\&.
+.SH "文件"
+.PP
+/run/systemd/notify
+.RS 4
+守护进程状态通知套接字\&.
+这是一个
+\fBAF_UNIX\fR
+数据报套接字，
+用于实现
+\fBsd_notify\fR(3)
+所实现的守护进程通知逻辑\&.
+.RE
+.PP
+/run/systemd/private
+.RS 4
+内部用作
+\fBsystemctl\fR(1)
+与 systemd 进程之间的通信通道\&.
+这是一个
+\fBAF_UNIX\fR
+流式套接字\&.
+该接口为 systemd 私有，
+不应被外部项目使用\&.
+.RE
+.PP
+/usr/lib/clock\-epoch
+.RS 4
+该文件的修改时间（"mtime"）用于确定时间 epoch，
+参见上一节\&.
+.sp
+Added in version 247\&.
+.RE
+.PP
+/var/lib/systemd/timesync/clock
+.RS 4
+该文件的修改时间（"mtime"）由
+\fBsystemd-timesyncd.service\fR(8)
+更新\&.
+若该文件存在，
+其修改时间用于确定 epoch，
+参见上一节\&.
+.sp
+Added in version 257\&.
+.RE
+.SH "历史"
+.PP
+systemd 252
+.RS 4
+内核命令行参数
+\fIsystemd\&.unified_cgroup_hierarchy\fR
+和
+\fIsystemd\&.legacy_systemd_cgroup_controller\fR
+已被弃用\&.
+请改用统一的 cgroup 层级\&.
+.RE
+.SH "相关命令"
+.PP
+\m[blue]\fBsystemd Homepage\fR\m[]\&\s-2\u[9]\d\s+2, \fBsystemd-system.conf\fR(5), \fBlocale.conf\fR(5), \fBsystemctl\fR(1), \fBjournalctl\fR(1), \fBsystemd-notify\fR(1), \fBdaemon\fR(7), \fBsd-daemon\fR(3), \fBorg.freedesktop.systemd1\fR(5), \fBsystemd.unit\fR(5), \fBsystemd.special\fR(7), \fBpkg-config\fR(1), \fBkernel-command-line\fR(7), \fBbootup\fR(7), \fBsystemd.directives\fR(7), \fBorg.freedesktop.systemd1\fR(5)
+.PP
+关于 systemd 背后的概念和理念，
+请参阅
+\m[blue]\fBOriginal Design Document\fR\m[]\&\s-2\u[10]\d\s+2\&.
+.SH "注意事项"
+.IP " 1." 4
+Interface Portability and Stability Promise
+.RS 4
+.ad l
+\%https://systemd.io/PORTABILITY_AND_STABILITY/
+.RE
+.IP " 2." 4
+Container Interface
+.RS 4
+.ad l
+\%https://systemd.io/CONTAINER_INTERFACE
+.RE
+.IP " 3." 4
+initrd Interface
+.RS 4
+.ad l
+\%https://systemd.io/INITRD_INTERFACE/
+.RE
+.IP " 4." 4
+Control Groups v2
+.RS 4
+.ad l
+\%https://docs.kernel.org/admin-guide/cgroup-v2.html
+.RE
+.IP " 5." 4
+XDG Base Directory specification
+.RS 4
+.ad l
+\%https://standards.freedesktop.org/basedir-spec/basedir-spec-latest.html
+.RE
+.IP " 6." 4
+建议其它工具按需设置并检查
+\fI$SUDO_UID\fR，
+把它当作一个通用接口来对待。
+.IP " 7." 4
+Known Environment Variables
+.RS 4
+.ad l
+\%https://systemd.io/ENVIRONMENT
+.RE
+.IP " 8." 4
+System and Service Credentials
+.RS 4
+.ad l
+\%https://systemd.io/CREDENTIALS
+.RE
+.IP " 9." 4
+systemd Homepage
+.RS 4
+.ad l
+\%https://systemd.io/
+.RE
+.IP "10." 4
+Original Design Document
+.RS 4
+.ad l
+\%https://0pointer.de/blog/projects/systemd.html
+.RE
