@@ -1,0 +1,62 @@
+.ll 140
+.TH "E4CRYPT" "9" "January 2025" "E2fsprogs version 1.47.2" "系统管理命令"
+.SH "名称"
+e4crypt \- ext4 文件系统加密工具
+.SH "概述"
+.B e4crypt add_key \-S \fR[\fB \-k \fIkeyring\fR ] [\fB\-v\fR] [\fB\-q\fR] \fR[\fB \-p \fIpad\fR ] [ \fIpath\fR ... ]
+.br
+.B e4crypt new_session
+.br
+.B e4crypt get_policy \fIpath\fR ...
+.br
+.B e4crypt set_policy \fR[\fB \-p \fIpad\fR ] \fIpolicy path\fR ...
+.SH "描述"
+.B e4crypt
+对 ext4 文件系统执行加密管理\&.
+.SH "命令"
+.TP
+.B e4crypt add_key \fR[\fB\-vq\fR] [\fB\-S\fI salt\fR ] [\fB\-k \fIkeyring\fR ] [\fB \-p \fIpad\fR ] [ \fIpath\fR ... ]
+提示用户输入口令，并将其插入指定的密钥环\&.
+如果未指定密钥环，e4crypt 将使用会话密钥环（若存在），否则使用用户会话密钥环\&.
+.IP
+.I salt
+参数有多种解释方式，取决于其前缀值\&. 如果前两个字符是 "s:"，
+则参数的其余部分作为文本字符串用作 salt 值\&.
+如果前两个字符是 "0x"，则参数的其余部分按十六进制字符串解析并用作 salt\&.
+如果前两个字符是 "f:"，则参数的其余部分解释为一个文件名，从该文件读取 salt 值\&.
+如果字符串以 '/' 字符开头，同样按文件名处理\&.
+最后，如果
+.I salt
+参数可以解析为有效的 UUID，则该 UUID 值将用作 salt 值\&.
+.IP
+.I keyring
+参数指定要将密钥添加到的密钥环\&.
+.IP
+.I pad
+值指定为混淆目的而添加到目录名中的填充字节数\&.
+有效的
+.I pad
+值为 4、8、16 和 32\&.
+.IP
+如果指定了一个或多个目录路径，e4crypt 将尝试把这些目录的策略设置为使用
+.B add_key
+命令刚刚添加的密钥\&. 如果显式指定了 salt，则用它来派生这些目录的加密密钥\&.
+否则将使用特定于目录的默认 salt\&.
+.TP
+.B e4crypt get_policy \fIpath\fR ...
+打印命令行上指定目录的策略\&.
+.TP
+.B e4crypt new_session
+给调用进程（通常是 shell）一个新的会话密钥环，丢弃其旧的会话密钥环\&.
+.TP
+.B e4crypt set_policy \fR[\fB \-p \fIpad\fR ] \fIpolicy path\fR ...
+为命令行上指定的目录设置策略\&.
+要设置策略，所有目录都必须为空；如果目录已经建立了策略，e4crypt 将校验该策略是否与指定的相符\&.
+策略是由 16 个十六进制字符组成的加密密钥标识符\&.
+.SH "作者"
+Written by Michael Halcrow <mhalcrow@google.com>, Ildar Muslukhov
+<muslukhovi@gmail.com>, and Theodore Ts'o <tytso@mit.edu>
+.SH "相关命令"
+.BR keyctl (1),
+.BR mke2fs (8),
+.BR mount (8).
