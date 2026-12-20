@@ -1,0 +1,140 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.ll 140
+.TH "BTRFS-RESTORE" "9" "Jan 22, 2026" "6.17.1" "BTRFS"
+.SH NAME
+btrfs-restore \- 尝试从损坏的文件系统镜像中恢复文件
+.SH SYNOPSIS
+.sp
+\fBbtrfs restore\fP [options] <device> <path> | \-l <device>
+.SH DESCRIPTION
+.sp
+\fBbtrfs restore\fP 用于尝试从损坏的文件系统中抢救文件，并将其恢复到 \fIpath\fP，
+或者仅列出子卷树根\&. 文件系统镜像不会被修改\&.
+.sp
+如果文件系统已损坏且无法由其它工具（btrfs\-check(8) \%<> 或 btrfs\-rescue(8) \%<>）修复，
+\fBbtrfs restore\fP 可用于恢复文件数据，只要元数据仍可读\&.
+restore 执行的检查不那么严格，该过程通常能走得很远，
+足以从整个文件系统中检索数据\&.
+代价是某些数据可能不完整，或者（如果可用）来自较旧的版本\&.
+.sp
+有若干选项可用于尝试恢复各种文件元数据类型\&.
+你可以先做一次试运行，看看过程进行得如何，再用更多选项扩大恢复的元数据集合\&.
+.sp
+对于树结构损坏的镜像，有几个选项可以把过程指向某些备用副本\&.
+.SH OPTIONS
+.INDENT 0.0
+.TP
+.B \-s|\-\-snapshots
+同时获取默认会被跳过的快照
+.TP
+.B \-x|\-\-xattr
+获取扩展属性
+.TP
+.B \-m|\-\-metadata
+恢复文件和目录的所有者、模式和时​​间
+.TP
+.B \-S|\-\-symlinks
+同时恢复符号链接和普通文件
+.TP
+.B \-i|\-\-ignore\-errors
+忽略恢复过程中的错误并继续
+.TP
+.B \-o|\-\-overwrite
+覆盖 \fIpath\fP 中的目录/文件，例如用于重复运行
+.UNINDENT
+.INDENT 0.0
+.TP
+.BI \-t \ <bytenr>
+使用 \fIbytenr\fP 读取根树
+.TP
+.BI \-f \ <bytenr>
+仅恢复 \fIbytenr\fP 所指子卷根下的文件
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-u|\-\-super <mirror>
+使用由 <mirror> 标识的给定超级块镜像，其值可以是 0、1 或 2
+.TP
+.B \-r|\-\-root <rootid>
+仅恢复对象 ID 为 \fIrootid\fP 的指定子卷下的文件
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-d
+查找目录
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-l|\-\-list\-roots
+列出子卷树根，可用作 \fI\-r\fP 的参数
+.TP
+.B \-D|\-\-dry\-run
+试运行（仅列出将被恢复的文件）
+.UNINDENT
+.INDENT 0.0
+.TP
+.BI \-\-path\-regex \ <regex>
+仅恢复与正则表达式匹配的文件名（regex(7) \%<https://\:man7\:.org/\:linux/\:man\-pages/\:man7/\:regex\:.7\:.html>），
+必须采用如下格式
+.sp
+\fB^/(|home(|/username(|/Desktop(|/.*))))$\fP
+.sp
+该格式并不太方便，而且会恢复整个路径下所有目录中的文件，
+因此不适合用于恢复深层目录结构中的单个文件\&.
+.TP
+.B  \-c
+忽略大小写（仅用于 \fI\-\-path\-regex\fP）
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-v|\-\-verbose
+（已弃用）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.sp
+\fB全局选项\fP
+.INDENT 0.0
+.TP
+.B \-v|\-\-verbose
+输出详细信息并打印正在恢复的内容
+.UNINDENT
+.SH EXIT STATUS
+.sp
+\fBbtrfs restore\fP 成功时返回退出状态 0，失败时返回非零值\&.
+.SH AVAILABILITY
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分\&. 请参阅 \%<https://\:btrfs\:.readthedocs\:.io>\&. 中的文档\&.
+.SH SEE ALSO
+.sp
+btrfs\-check(8) \%<>,
+btrfs\-rescue(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
