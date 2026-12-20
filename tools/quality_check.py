@@ -187,6 +187,10 @@ def check(path, fix=False):
     text = open(path, encoding="utf-8").read()
     problems, fixed_items = [], []
 
+    # 纯 .so 软链页：只含一行 .so 指向，无 .TH/NAME，跳过全部检查（见 TRANSLATE.md 2.5）
+    if text.strip().startswith(".so "):
+        return [], []
+
     th_msg, th_new = check_th_line(cmd, text)
     if th_msg:
         problems.append(("小", th_msg))
