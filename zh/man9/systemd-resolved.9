@@ -1,0 +1,1041 @@
+.ll 140
+.TH "SYSTEMD\-RESOLVED" "9" "" "systemd 259.9" "系统管理命令"
+.SH "名称"
+systemd-resolved.service, systemd-resolved \- 网络名称解析
+.SH "概述"
+.PP
+systemd\-resolved\&.service
+.PP
+/usr/lib/systemd/systemd\-resolved
+.SH "描述"
+.PP
+\fBsystemd\-resolved\fR
+是一个为本地应用提供网络名称解析的系统服务\&.
+它实现了一个带缓存和校验的 DNS/DNSSEC 桩解析器，
+以及一个 LLMNR 和 MulticastDNS 解析器兼应答器\&.
+本地应用可通过三种接口提交网络名称解析请求：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+\fBsystemd\-resolved\fR
+通过 D\-Bus 暴露的原生、功能完备的 API，
+参见
+\fBorg.freedesktop.resolve1\fR(5)
+和
+\fBorg.freedesktop.LogControl1\fR(5)
+了解细节\&.
+一般建议客户端使用该 API，
+因为它是异步的且功能完备
+（例如能正确返回 DNSSEC 校验状态，
+以及按需返回地址的作用域以支持链路本地网络）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+\fBsystemd\-resolved\fR
+在
+/run/systemd/resolve/io\&.systemd\&.Resolve
+AF_UNIX 套接字上通过 Varlink 暴露的原生 API\&.
+它提供与 D\-Bus 接口类似的功能，
+但在整个运行期都可用，
+无需运行中的 D\-Bus 系统总线代理服务\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+由
+\m[blue]\fBRFC3493\fR\m[]\&\s-2\u[1]\d\s+2
+定义的 glibc
+\fBgetaddrinfo\fR(3)
+API 及其相关解析器函数，
+包括
+\fBgethostbyname\fR(3)\&.
+该 API 得到了广泛支持，
+包括 Linux 平台之外\&.
+不过其当前形式并不暴露 DNSSEC 校验状态信息，
+且只能是同步的\&.
+该 API 由 glibc 名称服务切换机制
+（\fBnss\fR(5)）支撑\&.
+必须使用 glibc 的 NSS 模块
+\fBnss-resolve\fR(8)，
+才能让 glibc 的 NSS 解析器函数
+通过
+\fBsystemd\-resolved\fR
+解析主机名\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+此外，
+\fBsystemd\-resolved\fR
+在本地回环接口的 IP 地址 127\&.0\&.0\&.53 和 127\&.0\&.0\&.54 上
+提供了一个本地 DNS 桩监听器\&.
+直接发起 DNS 请求、
+绕过任何本地 API 的程序
+可以被指向该桩，
+以便把它们接入
+\fBsystemd\-resolved\fR\&.
+但请注意，
+强烈建议本地程序改用 glibc NSS 或总线 API
+（如上文所述），
+因为各种网络解析概念
+（例如链路本地寻址或 LLMNR Unicode 域名）
+无法映射到单播 DNS 协议\&.
+
+位于 127\&.0\&.0\&.53 的 DNS 桩解析器
+提供本地解析器的完整功能集，
+其中包括提供 LLMNR/MulticastDNS 解析\&.
+位于 127\&.0\&.0\&.54 的 DNS 桩解析器
+则提供一个功能更受限的解析器，
+它仅以 "proxy" 模式运作，
+即它会把大多数 DNS 消息相对未经修改地
+转发给当前的上游 DNS 服务器并转发回来，
+但不在本地处理这些消息，
+因而不校验 DNSSEC，
+也不提供 LLMNR/MulticastDNS\&.
+（不过它会在需要时转换为 DNS\-over\-TLS 通信\&.）
+.RE
+.PP
+所联系的 DNS 服务器由以下几处确定：
+/etc/systemd/resolved\&.conf 中的全局设置、
+/etc/systemd/network/*\&.network
+文件中的各链路静态设置
+（在使用
+\fBsystemd-networkd.service\fR(8)
+的情况下）、
+通过 DHCP 收到的各链路动态设置、
+通过
+\fBresolvectl\fR(1)
+提供的信息，
+以及其它系统服务提供的任何 DNS 服务器信息\&.
+关于 systemd 自身的 DNS 服务器配置文件，
+参见
+\fBresolved.conf\fR(5)
+和
+\fBsystemd.network\fR(5)\&.
+为改善兼容性，
+会读取
+/etc/resolv\&.conf
+以发现已配置的系统 DNS 服务器，
+但仅当它不是指向
+/run/systemd/resolve/stub\-resolv\&.conf、
+/usr/lib/systemd/resolv\&.conf
+或
+/run/systemd/resolve/resolv\&.conf
+的符号链接时才读（见下文）\&.
+.SH "合成记录"
+.PP
+\fBsystemd\-resolved\fR
+对下列情形会合成 DNS 资源记录（RR）：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+本地配置的主机名被解析为所有本地配置的 IP 地址（按作用域排序），
+或者 \(em 若未配置任何地址 \(em
+IPv4 地址 127\&.0\&.0\&.2（位于本地回环接口上）
+和 IPv6 地址 ::1（本地主机）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+主机名
+"localhost"
+和
+"localhost\&.localdomain"
+以及任何以
+"\&.localhost"
+或
+"\&.localhost\&.localdomain"
+结尾的主机名
+被解析为 IP 地址 127\&.0\&.0\&.1 和 ::1\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+主机名
+"_gateway"
+被解析为当前所有默认路由网关地址（按度量排序）\&.
+这为当前网关赋予一个稳定的主机名，
+便于独立于当前网络配置状态来引用它\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+主机名
+"_outbound"
+被解析为最可能用于与其它主机通信的本地 IPv4 和 IPv6 地址\&.
+若指定了默认网关的首选源地址，
+则使用它们；
+否则通过向内核请求到所配置默认网关的路由决定，
+再使用该决定选中的本地 IP 地址来确定\&.
+只有配置了至少一个本地默认网关时，
+该主机名才可用\&.
+这为本地出站 IP 地址赋予一个稳定的主机名，
+便于独立于当前网络配置状态来引用它们\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+主机名
+"_localdnsstub"
+被解析为 IP 地址 127\&.0\&.0\&.53，
+即本地 DNS 桩（见上文）监听的地址\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+主机名
+"_localdnsproxy"
+被解析为 IP 地址 127\&.0\&.0\&.54，
+即本地 DNS 代理（见上文）监听的地址\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+在
+/etc/hosts
+中定义的映射会被解析为所配置的地址，也能反向解析，
+但它们不影响非地址类型（如 MX）的查询\&.
+可用
+\fIReadEtcHosts=no\fR
+禁用对
+/etc/hosts
+的支持，
+参见
+\fBresolved.conf\fR(5)\&.
+.RE
+.SH "协议与路由"
+.PP
+\fBsystemd\-resolved\fR
+收到的查询请求
+会按下列规则路由到可用的 DNS 服务器、LLMNR 和 MulticastDNS 接口：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+为生成合成记录的名字
+（本地主机名、
+"localhost"
+和
+"localdomain"、本地网关，
+如上一节所列）
+以及在
+/etc/hosts
+中配置的地址
+绝不路由到网络，
+而是立即返回回复\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+单标签名字在所有启用了 LLMNR 的本地接口上
+通过 LLMNR 解析\&.
+IPv4 地址的查询只通过 IPv4 上的 LLMNR 发送，
+IPv6 地址的查询只通过 IPv6 上的 LLMNR 发送\&.
+请注意，
+对单标签合成名字的查询不会路由到 LLMNR、MulticastDNS 或单播 DNS\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+对单标签非合成名字的地址记录（A 和 AAAA）的查询
+通过使用搜索域的单播 DNS 解析\&.
+对任何定义了搜索域的接口，
+此类查询会路由到为该接口定义的服务器，
+并分别加上各搜索域作为后缀\&.
+若定义了全局搜索域，
+此类查询会路由到全局服务器\&.
+对每个搜索域，
+查询会依次以各搜索域作为名字后缀来执行\&.
+此外，
+可用
+\fIResolveUnicastSingleLabel=yes\fR
+设置启用通过单播 DNS 对单标签名字的查询\&.
+查询了哪些服务器、以及最终回复如何选定，
+细节见下文\&.
+请注意，
+这意味着单标签名字的地址查询
+默认绝不会被发往远程 DNS 服务器，
+且只有在定义了搜索域时才可能解析成功\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+带域名后缀
+"\&.local"
+的多标签名字
+在所有启用了 MulticastDNS 的本地接口上
+通过 MulticastDNS 解析\&.
+与 LLMNR 一样，
+IPv4 地址查询通过 IPv4 发送，
+IPv6 地址查询通过 IPv6 发送\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+对多标签名字的查询
+通过配置了 DNS 服务器的本地接口上的单播 DNS 路由，
+若存在全局配置的 DNS 服务器也一并加上\&.
+使用哪些接口
+由下文所述基于搜索域和仅路由域的路由逻辑决定\&.
+请注意，
+默认情况下，
+带
+"\&.local"
+后缀的域的查询不会路由到 DNS 服务器，
+除非该域被显式指定为该 DNS 服务器和接口的
+路由域或搜索域\&.
+这意味着，
+在站点专用的 DNS 服务器中定义了
+"\&.local"
+域的网络上，
+需要显式配置搜索域或路由域，
+才能让该 DNS 域内的查询正常工作\&.
+请注意，
+如今一般建议避免在 DNS 服务器中定义
+"\&.local"，
+因为
+\m[blue]\fBRFC6762\fR\m[]\&\s-2\u[2]\d\s+2
+把该域保留给 MulticastDNS 专用\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+地址查询（反向查询）的路由方式与多标签名字类似，
+唯一例外是来自链路本地地址范围的地址
+绝不路由到单播 DNS，
+只用 LLMNR 和 MulticastDNS 解析
+（启用时）\&.
+.RE
+.PP
+若查询被路由到多个接口，
+则返回第一个成功的响应
+（实际上等同于合并所有匹配接口上的查询区域）\&.
+若所有接口上的查询都失败，
+则返回最后一个失败的响应\&.
+.PP
+查询的路由由各接口的路由域
+（搜索域和仅路由域）
+以及全局搜索域决定\&.
+关于这些设置如何动态设定，
+参见
+\fBsystemd.network\fR(5)
+和
+\fBresolvectl\fR(1)；
+关于全局 DNS 设置，
+参见
+\fBresolved.conf\fR(5)
+中
+\fIDomains=\fR
+的讨论\&.
+.PP
+对于
+systemd\-resolved\&.service
+发起的单播 DNS 查询，
+适用下列查询路由逻辑：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+若待查名字与任何链路的任一已配置路由域
+（搜索域或仅路由域）
+或全局 DNS 设置匹配
+（即相等或以之为后缀），
+则确定"最佳匹配"路由域：
+即标签最多的那个匹配项\&.
+随后查询会被发送到与该"最佳匹配"路由域关联的
+所有链路的 DNS 服务器，
+或全局配置的 DNS 服务器\&.
+（请注意，
+可能有多个链路都配置了同一个"最佳匹配"路由域，
+此时查询会并行发送到它们全部\&.）
+.sp
+对于单标签名字，
+若定义了搜索域，
+适用同样的逻辑，
+只是名字会先依次加上各搜索域作为后缀\&.
+请注意，
+该搜索逻辑不适用于任何至少含一个点的名字\&.
+另见下文关于与传统 glibc 解析器兼容性的讨论\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+若查询与任何已配置路由域
+（无论是各链路还是全局的）
+都不匹配，
+则它会被发送到配置为默认路由的链路上
+所配置的所有 DNS 服务器，
+以及全局配置的 DNS 服务器\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+若任何配置为默认路由的链路上都没有配置 DNS 服务器，
+且也没有配置全局 DNS 服务器，
+则使用编译期内置的备用 DNS 服务器之一\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+否则单播 DNS 查询失败，
+因为无法确定合适的 DNS 服务器\&.
+.RE
+.PP
+某链路是否为默认路由
+可用
+\fBresolvectl default\-route\fR
+命令
+或
+\&.network
+文件中的
+\fIDNSDefaultRoute=\fR
+设置来配置\&.
+若未显式配置，
+则根据该链路已配置的 DNS 域隐式确定：
+若它有
+"~\&."
+之外的仅路由域，
+则默认为 false，
+否则为 true\&.
+.PP
+实际上这意味着：
+为支持单标签非合成名字，
+请定义适当的搜索域\&.
+为把所有未被路由域配置显式匹配的 DNS 查询
+优先路由到特定链路，
+请在其上配置
+"~\&."
+仅路由域\&.
+这将确保其它链路不会因这些查询而被考虑
+（除非它们也带有这样的路由域）\&.
+为只在没有其它链路更受偏好时
+才把所有这类 DNS 查询路由到特定链路，
+请把该链路配置为默认路由，
+且不要在其上配置
+"~\&."
+仅路由域\&.
+最后，
+为避免某个链路收到任何不匹配其已配置路由域的 DNS 流量，
+不要把它设为默认路由\&.
+.PP
+关于
+\fBsystemd\-resolved\fR
+提供的 D\-Bus API 的信息，
+参见
+\fBorg.freedesktop.resolve1\fR(5)\&.
+.SH "与传统 GLIBC 桩解析器的兼容性"
+.PP
+本节简要总结
+\fBnss-resolve\fR(8)
+与
+\fBsystemd\-resolved\fR
+所实现的解析器，
+以及
+nss\-dns
+中实现的传统桩解析器之间的差异\&.
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+有些名字总是在内部解析
+（见上文「合成记录」）\&.
+传统上，
+若在
+/etc/hosts
+中提供，
+它们会由
+nss\-files
+解析\&.
+但请注意，
+查询如何构造的细节由客户端库掌控\&.
+nss\-dns
+会先尝试用搜索域解析名字，
+即便这些查询被路由到
+systemd\-resolved，
+它仍会按多标签名字路由的通常规则把它们发往网络
+\&\s-2\u[3]\d\s+2\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+单标签名字不通过单播 DNS 解析 A 和 AAAA 记录
+（除非用
+\fIResolveUnicastSingleLabel=\fR
+覆盖，
+参见
+\fBresolved.conf\fR(5)）\&.
+这类似于在
+\fBresolv.conf\fR(5)
+中设置了
+\fBno\-tld\-query\fR
+选项\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+搜索域不用于多标签名字的
+\fIsuffixing\fR\&.
+（不过搜索域仍用于查询
+\fIrouting\fR，
+即那些原本被指定为单标签或多标签的名字\&.）
+任何至少含一个点的名字都始终被解释为 FQDN\&.
+nss\-dns
+会把名字既按相对名（使用搜索域）也按绝对 FQDN 解析\&.
+有些名字会先按相对名解析，
+该查询失败后再按绝对名解析；
+另一些名字则顺序相反\&.
+/etc/resolv\&.conf
+中的
+\fIndots\fR
+选项用于控制名字需要多少个点才会先按相对名解析\&.
+该桩解析器完全没有实现这一点：
+多标签名字只作为 FQDN 解析\&.\&\s-2\u[4]\d\s+2
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+该解析器有 MulticastDNS 所用的特殊
+"\&.local"
+域的概念，
+除非显式配置，
+否则不会把带该后缀的查询路由到单播 DNS 服务器，
+见上文\&.
+此外，
+链路本地地址的反向查询也不会被发送到单播 DNS 服务器\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+该解析器在内部读取并缓存
+/etc/hosts\&.
+（换句话说，
+nss\-resolve
+除替代
+nss\-dns
+外也替代了
+nss\-files）\&.
+/etc/hosts
+中的条目具有最高优先级\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+该解析器除了经典单播 DNS 协议外
+还实现了 LLMNR 和 MulticastDNS，
+会用 LLMNR 解析单标签名字（启用时），
+用 MulticastDNS 解析以
+"\&.local"
+结尾的名字（启用时）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+目前不支持
+\fBresolv.conf\fR(5)
+中描述的环境变量
+\fI$LOCALDOMAIN\fR
+和
+\fI$RES_OPTIONS\fR\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+nss\-dns
+解析器在后续 DNS 查询之间几乎不保留状态，
+每次查询总是先与
+/etc/resolv\&.conf
+中列出的第一个 DNS 服务器通信，
+失败后继续尝试下一个，
+直到到达列表末尾，此时查询失败\&.
+然而
+\fBsystemd\-resolved\fR
+中的解析器会保留状态，
+在特定查询作用域内对所有查询持续与同一服务器通信，
+直到出现某种错误，
+此时它会切换到下一个服务器，
+并在该作用域的所有查询上继续使用它，
+直至下一次失败，如此往复，
+最终回到第一个已配置的服务器\&.
+这样做是为了优化查询时间，
+特别是考虑到解析器在与服务器通信时
+通常必须先探测服务器的功能集，
+这需要时间\&.
+这一不同的行为意味着，
+每个查询作用域内列出的 DNS 服务器
+在其所服务的区域上必须是等价的，
+这样把查询发给其中之一
+与发给另一个已配置的 DNS 服务器
+才会得到相同结果\&.
+.RE
+.SH "/ETC/RESOLV\&.CONF"
+.PP
+支持下列四种处理
+/etc/resolv\&.conf
+的方式
+（参见
+\fBresolv.conf\fR(5)）：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+\fBsystemd\-resolved\fR
+为与传统 Linux 程序的兼容而维护
+/run/systemd/resolve/stub\-resolv\&.conf
+文件\&.
+该文件把 127\&.0\&.0\&.53 DNS 桩（见上文）列为唯一的 DNS 服务器\&.
+它还包含
+\fBsystemd\-resolved\fR
+正在使用的搜索域列表\&.
+搜索域列表始终保持最新\&.
+请注意，
+\fI/run/systemd/resolve/stub\-resolv\&.conf\fR
+不应被应用程序直接使用，
+而只能通过来自
+/etc/resolv\&.conf
+的符号链接使用\&.
+可以把该文件从
+/etc/resolv\&.conf
+符号链接过来，
+以便把所有绕过本地 DNS API 的本地客户端
+以正确的搜索域设置接入
+\fBsystemd\-resolved\fR\&.
+推荐使用这种工作方式\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+提供一个静态文件
+/usr/lib/systemd/resolv\&.conf，
+它把 127\&.0\&.0\&.53 DNS 桩（见上文）列为唯一 DNS 服务器\&.
+可以从
+/etc/resolv\&.conf
+符号链接该文件，
+以便把所有绕过本地 DNS API 的本地客户端
+接入
+\fBsystemd\-resolved\fR\&.
+该文件不含任何搜索域\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+\fBsystemd\-resolved\fR
+为与传统 Linux 程序的兼容而维护
+/run/systemd/resolve/resolv\&.conf
+文件\&.
+可以从
+/etc/resolv\&.conf
+符号链接该文件，
+它始终保持最新，
+包含所有已知 DNS 服务器的信息\&.
+请注意该文件格式的局限：
+它没有各接口 DNS 服务器的概念，
+因而只包含系统范围的 DNS 服务器定义\&.
+请注意，
+\fI/run/systemd/resolve/resolv\&.conf\fR
+不应被应用程序直接使用，
+而只能通过来自
+/etc/resolv\&.conf
+的符号链接使用\&.
+若使用这种工作方式，
+绕过任何本地 DNS API 的本地客户端
+也会绕过
+\fBsystemd\-resolved\fR，
+直接与已知的 DNS 服务器通信\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+另一种可能是由其它软件包管理
+/etc/resolv\&.conf，
+此时
+\fBsystemd\-resolved\fR
+会读取它以获得 DNS 配置数据\&.
+在这种工作方式下，
+\fBsystemd\-resolved\fR
+是该配置文件的消费者而非提供者\&.
+.RE
+.PP
+请注意，
+该文件所选的工作方式会被完全自动检测，
+取决于
+/etc/resolv\&.conf
+是指向
+/run/systemd/resolve/resolv\&.conf
+的符号链接，
+还是把 127\&.0\&.0\&.53 列为 DNS 服务器\&.
+.SH "信号"
+.PP
+\fBSIGUSR1\fR
+.RS 4
+收到
+\fBSIGUSR1\fR
+进程信号时，
+\fBsystemd\-resolved\fR
+会把它维护的所有 DNS 资源记录缓存的内容，
+以及它了解到的已配置 DNS 服务器的所有功能级别信息
+转储到系统日志\&.
+.sp
+Added in version 231\&.
+.RE
+.PP
+\fBSIGUSR2\fR
+.RS 4
+收到
+\fBSIGUSR2\fR
+进程信号时，
+\fBsystemd\-resolved\fR
+会刷新它维护的所有缓存\&.
+请注意，
+通常无需显式请求这一操作 \(em
+除调试目的外 \(em
+因为宿主网络配置每次变化时
+\fBsystemd\-resolved\fR
+本来就会自动刷新缓存\&.
+向
+\fBsystemd\-resolved\fR
+发送该信号等同于
+\fBresolvectl flush\-caches\fR
+命令，
+但推荐使用后者，
+因为它以同步方式运作\&.
+.sp
+Added in version 231\&.
+.RE
+.PP
+\fBSIGRTMIN+1\fR
+.RS 4
+收到
+\fBSIGRTMIN+1\fR
+进程信号时，
+\fBsystemd\-resolved\fR
+会忘掉它了解到的关于已配置 DNS 服务器的一切\&.
+具体而言，
+关于服务器功能支持的任何信息都会被清除，
+服务器功能探测逻辑会在下次请求时重启，
+从功能最完整的级别开始\&.
+请注意，
+通常无需显式请求这一操作 \(em
+除调试目的外 \(em
+因为 DNS 服务器配置每次变化时
+\fBsystemd\-resolved\fR
+本来就会自动忘掉已了解的信息\&.
+向
+\fBsystemd\-resolved\fR
+发送该信号等同于
+\fBresolvectl reset\-server\-features\fR
+命令，
+但推荐使用后者，
+因为它以同步方式运作\&.
+.sp
+Added in version 235\&.
+.RE
+.PP
+\fBSIGHUP\fR
+.RS 4
+收到
+\fBSIGHUP\fR
+进程信号时，
+\fBsystemd\-resolved\fR
+会刷新它维护的所有缓存、
+断开所有已打开的 TCP 连接（若有），
+并重新加载其配置文件\&.
+.sp
+Added in version 256\&.
+.RE
+.SH "凭据"
+.PP
+\fBsystemd\-resolved\fR
+支持由
+\fIImportCredential=\fR/\fILoadCredential=\fR/\fISetCredential=\fR
+实现的服务凭据逻辑
+（细节参见
+\fBsystemd.exec\fR(5)）\&.
+传入下列凭据时会使用它们：
+.PP
+\fInetwork\&.dns\fR, \fInetwork\&.search_domains\fR
+.RS 4
+可包含一个以空格分隔的 DNS 服务器 IP 地址和 DNS 搜索域列表\&.
+该信息仅在
+/etc/systemd/resolved\&.conf、
+/etc/resolv\&.conf
+或内核命令行没有提供显式配置时才使用\&.
+.sp
+Added in version 253\&.
+.RE
+.SH "内核命令行"
+.PP
+\fBsystemd\-resolved\fR
+还接受两个内核命令行选项：
+.PP
+\fInameserver=\fR, \fIdomain=\fR
+.RS 4
+接受 DNS 服务器的 IP 地址
+（在
+\fInameserver=\fR
+的情况下）
+或 DNS 搜索域
+（在
+\fIdomain=\fR
+的情况下）\&.
+可多次使用以定义多个 DNS 服务器／搜索域\&.
+若指定了这两个选项中的任何一个，
+则不会读取
+/etc/resolv\&.conf，
+且
+\fBresolved.conf\fR(5)
+的
+\fIDNS=\fR
+和
+\fIDomains=\fR
+设置会被忽略\&.
+因此这两个内核命令行选项会覆盖系统配置\&.
+.sp
+Added in version 253\&.
+.RE
+.SH "IP 端口"
+.PP
+\fBsystemd\-resolved\fR
+服务监听下列 IP 端口：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+IPv4 地址 127\&.0\&.0\&.53 和 127\&.0\&.0\&.54 上的 53 端口
+（两者都在本地回环接口
+"lo"
+上）\&.
+这就是上文讨论的本地 DNS 桩\&.
+UDP 和 TCP 都涵盖在内\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+所有本地地址（IPv4 和 IPv6 都有，即 0\&.0\&.0\&.0 和 ::0）上的 5353 端口，
+用于 UDP 上的 MulticastDNS\&.
+请注意，
+即使套接字通过所选的"通配" IP 地址绑定到所有本地接口，
+传入的数据报仍会按其来源所在的网络接口进行过滤，
+并且为每个接口分别维护独立的 MulticastDNS 链路本地作用域，
+其中会考虑是否为该接口启用了 MulticastDNS\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+所有本地地址（IPv4 和 IP6 都有，即 0\&.0\&.0\&.0 和 ::0）上的 5355 端口，
+用于 LLMNR，TCP 和 UDP 都有\&.
+与 MulticastDNS 一样，
+会按传入的网络接口进行过滤\&.
+.RE
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBresolved.conf\fR(5), \fBsystemd.dns-delegate\fR(5), \fBsystemd.dnssd\fR(5), \fBdnssec-trust-anchors.d\fR(5), \fBnss-resolve\fR(8), \fBresolvectl\fR(1), \fBresolv.conf\fR(5), \fBhosts\fR(5), \fBsystemd.network\fR(5), \fBsystemd-networkd.service\fR(8), \fBorg.freedesktop.resolve1\fR(5)
+.SH "注意事项"
+.IP " 1." 4
+RFC3493
+.RS 4
+.ad l
+\%https://tools.ietf.org/html/rfc3493
+.RE
+.IP " 2." 4
+RFC6762
+.RS 4
+.ad l
+\%https://tools.ietf.org/html/rfc6762
+.RE
+.IP " 3." 4
+例如，
+若
+/etc/resolv.conf
+中有
+.sp
+.RS 4
+.if n \{\
+.RS 4
+.\}
+.nf
+nameserver 127.0.0.53
+search foobar.com barbar.com
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+而我们查询
+"localhost"，
+则
+nss-dns
+会向监听 127\&.0\&.0\&.53:53 的
+systemd-resolved
+发送下列查询：
+先是
+"localhost.foobar.com"，
+然后是
+"localhost.barbar.com"，
+最后是
+"localhost"\&.
+若（希望如此）前两个查询都失败，
+systemd-resolved
+会为第三个查询合成一个答案\&.
+.sp
+.RS 4n
+因此，
+把
+nss-dns
+与任何搜索域一起使用时，
+务必始终以更高优先级配置
+nss-files，
+并为那些不应通过搜索域解析的名字提供映射\&.
+.RE
+.IP " 4." 4
+目前已定义了一千五百多个顶级域名，
+并且会定期新增，
+常常使用"吸引人"的名字，
+而这些名字也很可能在本地被使用\&.
+不以这种方式查询多标签名字
+可在两个方向上都避免脆弱性：
+一个有效的全局名字可能被本地名字掩盖，
+而相对本地名字的解析
+也可能在新建顶级域名
+或注册顶级域名的新子域名时突然失效\&.
+把任意给定名字作为相对名或绝对名解析
+可避免这种歧义\&.
