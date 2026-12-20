@@ -1,0 +1,66 @@
+.ll 140
+.TH "E2SCRUB" "9" "January 2025" "E2fsprogs version 1.47.2" "系统管理命令"
+.SH "名称"
+e2scrub \- 检查已挂载的 ext[234] 文件系统的内容
+.SH "概述"
+.B
+e2scrub [OPTION] MOUNTPOINT | DEVICE
+.SH "描述"
+.B e2scrub
+若 ext[234] 文件系统位于 LVM 逻辑卷上，则尝试检查（但不修复）该已挂载文件系统的所有元数据\&.
+也可以传入该 LVM 逻辑卷的块设备\&.
+
+该程序对卷做快照，并在快照上运行文件系统检查，以查找损坏错误\&.
+LVM 卷组必须至少有 256MiB 的未分配空间专供快照使用，否则会跳过该逻辑卷\&.
+快照将被命名为
+.IR lvname ".e2scrub"
+且
+.B udev
+不会在
+.IR /dev/disk
+下为它创建符号链接\&.
+运行
+.BR e2scrub
+前会尽一切努力删除快照，但在极端情况下可能需要手动删除快照\&.
+
+如果未发现错误，
+且文件系统已挂载，则可在其上调用
+.B fstrim
+\&. 如果发现错误，文件系统将被标记为存在错误\&.
+应尽快将文件系统下线并运行
+.B e2fsck
+，因为
+.B e2scrub
+不会修复损坏\&. 如果文件系统未修复，
+.B e2fsck
+将在下次挂载前运行\&.
+.SH "选项"
+.TP
+\fB\-n\fR
+打印
+.B e2scrub
+检查文件系统时将执行的命令\&. （注意：这些命令实际上不会执行；但由于
+.B e2scrub
+需要运行一些命令来查询系统以确定将执行哪些命令，它仍然需要以 root 身份运行\&.）
+.TP
+\fB\-r\fR
+删除 e2scrub 快照并退出，不做任何检查\&.
+.TP
+\fB\-t\fR
+如果未发现错误，则在已挂载的文件系统上运行
+.B
+fstrim(1)
+\&.
+.TP
+\fB\-V\fR
+打印版本信息并退出\&.
+.SH "退出码"
+退出码与
+.BR e2fsck (8)
+相同\&.
+.SH "相关命令"
+.BR e2fsck (8)
+.SH "作者"
+Darrick J. Wong <darrick.wong@oracle.com>
+.SH "版权"
+Copyright \[co]2018 Oracle.  License is GPLv2+. <http://www.gnu.org/licenses/gpl-2.0.html>
