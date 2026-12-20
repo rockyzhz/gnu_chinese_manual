@@ -1,0 +1,169 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.ll 140
+.TH "BTRFS-PROPERTY" "9" "Jan 22, 2026" "6.17.1" "BTRFS"
+.SH NAME
+btrfs-property \- 获取/设置/列出给定文件系统对象的属性
+.SH SYNOPSIS
+.sp
+\fBbtrfs property\fP <subcommand> <args>
+.SH DESCRIPTION
+.sp
+\fBbtrfs property\fP 用于获取/设置/列出给定文件系统对象的属性\&.
+对象可以是一个 inode（文件或目录）、子卷或整个文件系统\&.
+.sp
+\fBbtrfs property\fP 提供统一且对用户友好的方式来调整各种 btrfs 属性，
+而不必使用 chattr(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:chattr\:.1\:.html> 或
+lsattr(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:lsattr\:.1\:.html> 等传统方法\&.
+.SS 对象类型
+.sp
+一个属性可能适用于多个对象类型，因此某些情况下需要显式指定，
+不过在文件和目录这类最常见的情况下则不需要\&.
+.sp
+子命令接受参数 \fI\-t\fP，用类型名字的首字母作为快捷方式（\fIf/s/d/i\fP）：
+.INDENT 0.0
+.IP \(bu 2
+filesystem
+.IP \(bu 2
+subvolume
+.IP \(bu 2
+device
+.IP \(bu 2
+inode（文件或目录）
+.UNINDENT
+.SS inode 属性
+.INDENT 0.0
+.TP
+.B compression
+为某个 inode 设置的压缩算法（不能用这种方式设置压缩级别），可能的值有：
+.INDENT 7.0
+.IP \(bu 2
+\fIlzo\fP
+.IP \(bu 2
+\fIzlib\fP
+.IP \(bu 2
+\fIzstd\fP
+.IP \(bu 2
+\fIno\fP 或 \fInone\fP \- 禁用压缩（等价于 \fBchattr +m\fP）
+.IP \(bu 2
+\fI\(dq\(dq\fP（空字符串）\- 设为默认值
+.INDENT 2.0
+.INDENT 3.5
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+这在 btrfs\-progs 5.18 中发生了改变，需要内核 5.14 或更新版本才能工作\&.
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.SS 子卷属性
+.INDENT 0.0
+.TP
+.B ro
+子卷的只读标志：true 或 false\&. 关于增量发送可能带来的影响，
+另请参阅 btrfs\-subvolume(8) \%<> 中的 \fISUBVOLUME FLAGS\fP 一节\&.
+.UNINDENT
+.SS 文件系统属性
+.INDENT 0.0
+.TP
+.B label
+文件系统的卷标\&. 对于未挂载的文件系统，请提供一个块设备的路径作为对象\&.
+对于已挂载的文件系统，请指定挂载点\&.
+.UNINDENT
+.SH SUBCOMMAND
+.INDENT 0.0
+.TP
+.B get [\-t <type>] <object> [<name>]
+读取给定 \fItype\fP 的 btrfs \fIobject\fP 的属性 \fIname\fP 的值，
+\fIname\fP 为空则读取所有属性
+.TP
+.B list [\-t <type>] <object>
+列出给定对象可用的属性及其说明\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B set [\-f] [\-t <type>] <object> <name> <value>
+在给定的 btrfs 对象上设置属性 \fIname\fP 的值 \fIvalue\fP\&.
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-f
+强制修改\&. 更改某些属性可能涉及安全检查或取决于属性语义的额外更改\&.
+.UNINDENT
+.UNINDENT
+.SH EXAMPLES
+.sp
+对文件设置压缩：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ touch file1
+$ btrfs prop get file1
+[ empty output ]
+$ btrfs prop set file1 compression zstd
+$ btrfs prop get file1
+compression=zstd
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+把可写子卷设为只读：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ btrfs subvol create subvol1
+[ fill subvol1 with data ]
+$ btrfs prop get subvol1
+ro=false
+$ btrfs prop set subvol1 ro true
+ro=true
+.EE
+.UNINDENT
+.UNINDENT
+.SH EXIT STATUS
+.sp
+\fBbtrfs property\fP 成功时返回退出状态 0，失败时返回非零值\&.
+.SH AVAILABILITY
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分\&. 请参阅 \%<https://\:btrfs\:.readthedocs\:.io>\&. 中的文档\&.
+.SH SEE ALSO
+.sp
+mkfs.btrfs(8) \%<>,
+lsattr(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:lsattr\:.1\:.html>,
+chattr(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:chattr\:.1\:.html>
+.\" End of generated man page.
