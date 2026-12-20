@@ -1,0 +1,161 @@
+.\" fatlabel.8 - manpage for fatlabel
+.\"
+.\" Copyright (C) 2006-2014 Daniel Baumann <daniel@debian.org>
+.\" Copyright (C) 2017 Andreas Bombe <aeb@debian.org>
+.\" Copyright (C) 2017-2021 Pali Rohár <pali.rohar@gmail.com>
+.\"
+.\" This program is free software: you can redistribute it and/or modify
+.\" it under the terms of the GNU General Public License as published by
+.\" the Free Software Foundation, either version 3 of the License, or
+.\" (at your option) any later version.
+.\"
+.\" This program is distributed in the hope that it will be useful,
+.\" but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\" MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+.\" GNU General Public License for more details.
+.\"
+.\" You should have received a copy of the GNU General Public License
+.\" along with this program. If not, see <http://www.gnu.org/licenses/>.
+.\"
+.\" The complete text of the GNU General Public License
+.\" can be found in /usr/share/common-licenses/GPL-3 file.
+.\"
+.\"
+.ll 140
+.TH "FATLABEL" "9" "2021-01-31" "dosfstools 4.2" "系统管理命令"
+.SH "名称"
+fatlabel \- 设置或获取 MS-DOS 文件系统卷标或卷 ID
+.\" ----------------------------------------------------------------------------
+.SH "概述"
+\fBfatlabel\fP [\fIOPTIONS\fP] \fIDEVICE\fP [\fINEW\fP]
+.\" ----------------------------------------------------------------------------
+.SH "描述"
+\fBfatlabel\fP 显示或更改位于 \fIDEVICE\fP 上的
+MS-DOS 文件系统的卷标或卷 ID\&.
+默认工作在卷标模式下\&.
+可以通过选项 \fB\-i\fP 或 \fB\-\-volume\-id\fP 切换到卷 ID 模式\&.
+.PP
+如果省略了 \fINEW\fP，则把现有的卷标或卷 ID 写到标准输出\&.
+卷标不能超过 11 字节，为获得最佳兼容性，应全部使用大写字母\&.
+不允许空字符串或仅由空白字符组成的卷标\&.
+卷 ID 必须以十六进制数给出（不带前导 "0x" 或类似前缀），且必须能放进 32 位\&.
+.\" ----------------------------------------------------------------------------
+.SH "选项"
+.IP "\fB\-i\fP, \fB\-\-volume\-id\fP" 4
+切换到卷 ID 模式\&.
+.IP "\fB\-r\fP, \fB\-\-reset\fP" 4
+在卷标模式下移除卷标，或在卷 ID 模式下生成新的 ID\&.
+.IP "\fB-c\fP \fIPAGE\fP, \fB\-\-codepage\fP=\fIPAGE\fP" 4
+使用 DOS 代码页 \fIPAGE\fP 对卷标进行编码/解码\&.
+默认使用代码页 850\&.
+.IP "\fB\-h\fP, \fB\-\-help\fP" 4
+显示帮助信息并退出\&.
+.IP "\fB\-V\fP, \fB\-\-version\fP" 4
+显示版本号并退出\&.
+.\" ----------------------------------------------------------------------------
+.SH "兼容性与缺陷"
+出于历史原因，FAT 卷标存储在两个不同的位置：
+引导扇区中，以及根目录中的一个特殊卷标条目\&.
+MS-DOS 5.00、MS-DOS 6.22、MS-DOS 7.10、Windows 98、Windows XP 以及
+Windows 10 只从根目录读取 FAT 卷标\&.
+即使引导扇区含有某个有效的卷标，根目录中缺少卷标也会被解释为空卷标或无卷标\&.
+
+当 Windows XP 或 Windows 10 系统更改 FAT 卷标时，只把它存储在根目录中——
+让引导扇区保持不变\&.
+这会在 Windows 上删除卷标时导致问题\&.
+旧卷标仍然存储在引导扇区中，但已从根目录中移除\&.
+
+3.0.7 之前的 \fBdosfslabel\fP 只操作存储在引导扇区中的 FAT 卷标，
+完全忽略根目录中的卷标条目\&.
+
+3.0.7\-3.0.15 版本的 \fBdosfslabel\fP 从根目录读取 FAT 卷标，若不存在，
+则回退到存储在引导扇区中的卷标\&.
+由于一个缺陷，执行更改操作会更新引导扇区中的卷标，\fI有时\fP也会更新根目录中的卷标\&.
+该缺陷在 \fBdosfslabel\fP 版本 3.0.16 中修复，此后版本
+\fBdosfslabel\fP 会同时更新两个位置的卷标\&.
+
+自版本 4.2 起，\fBfatlabel\fP 只从根目录读取 FAT 卷标
+（与 MS-DOS 和 Windows 系统相同），但会同时更改两个位置的 FAT 卷标\&.
+版本 4.2 还修复了对空卷标以及以字节 0xE5 开头的卷标的处理\&.
+该版本还新增了按指定 DOS 代码页对非 ASCII 卷标的支持，
+并增加了对新卷标是否有效的检查\&.
+
+强烈建议不要使用 3.0.16 之前的 \fBdosfslabel\fP\&.
+.\" ----------------------------------------------------------------------------
+.SH "DOS 代码页"
+MS-DOS 和 Windows 系统使用 DOS（OEM）代码页对 FAT 卷标进行编码和解码\&.
+在 Windows 系统中，DOS 代码页对所有正在运行的应用程序是全局的，
+无法显式配置\&.
+它由“控制面板”中“区域和语言选项”里的 \fI非 Unicode 程序的语言\fP 选项隐式设置\&.
+fatlabel 默认的 DOS 代码页是 850\&.
+下表给出 DOS 代码页与“非 Unicode 程序的语言”之间的映射关系：
+.TS
+tab(:);
+c lx.
+\fB代码页\fP:\fB语言\fP
+437:T{
+English (India), English (Malaysia), English (Republic of the Philippines),
+English (Singapore), English (South Africa), English (United States),
+English (Zimbabwe), Filipino, Hausa, Igbo, Inuktitut, Kinyarwanda, Kiswahili,
+Yoruba
+T}
+720:Arabic, Dari, Persian, Urdu, Uyghur
+737:Greek
+775:Estonian, Latvian, Lithuanian
+850:T{
+Afrikaans, Alsatian, Basque, Breton, Catalan, Corsican, Danish, Dutch,
+English (Australia), English (Belize), English (Canada), English (Caribbean),
+English (Ireland), English (Jamaica), English (New Zealand),
+English (Trinidad and Tobago), English (United Kingdom), Faroese, Finnish,
+French, Frisian, Galician, German, Greenlandic, Icelandic, Indonesian, Irish,
+isiXhosa, isiZulu, Italian, K'iche, Lower Sorbian, Luxembourgish, Malay,
+Mapudungun, Mohawk, Norwegian, Occitan, Portuguese, Quechua, Romansh, Sami,
+Scottish Gaelic, Sesotho sa Leboa, Setswana, Spanish, Swedish, Tamazight,
+Upper Sorbian, Welsh, Wolof
+T}
+852:T{
+Albanian, Bosnian (Latin), Croatian, Czech, Hungarian, Polish, Romanian,
+Serbian (Latin), Slovak, Slovenian, Turkmen
+T}
+855:Bosnian (Cyrillic), Serbian (Cyrillic)
+857:Azeri (Latin), Turkish, Uzbek (Latin)
+862:Hebrew
+866:T{
+Azeri (Cyrillic), Bashkir, Belarusian, Bulgarian, Kyrgyz, Macedonian, Mongolian,
+Russian, Tajik, Tatar, Ukrainian, Uzbek (Cyrillic), Yakut
+T}
+874:Thai
+932:Japanese
+936:Chinese (Simplified)
+949:Korean
+950:Chinese (Traditional)
+1258:Vietnamese
+.TE
+.\" ----------------------------------------------------------------------------
+.SH "相关命令"
+.BR fsck.fat (8),
+.BR mkfs.fat (8)
+.\" ----------------------------------------------------------------------------
+.SH "主页"
+\fBdosfstools\fP 项目的主页是
+.UR https://github.com/dosfstools/dosfstools
+GitHub 项目页面
+.UE .
+.\" ----------------------------------------------------------------------------
+.SH "作者"
+\fBdosfstools\fP 由
+.MT werner.almesberger@\:lrc.di.epfl.ch
+Werner Almesberger
+.ME ,
+.MT Roman.Hodek@\:informatik.\:uni-erlangen.de
+Roman Hodek
+.ME
+以及其他人编写\&.
+当前维护者是
+.MT aeb@\:debian.org
+Andreas Bombe
+.ME
+和
+.MT pali.rohar@\:gmail.com
+Pali Rohár
+.ME .

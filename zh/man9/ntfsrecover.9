@@ -1,0 +1,147 @@
+.\" Copyright (c) 2015 Jean-Pierre Andre
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.ll 140
+.TH "NTFSRECOVER" "9" "September 2015" "ntfs-3g 2022.10.3" "系统管理命令"
+.SH "名称"
+ntfsrecover \- 恢复 Windows 在 NTFS 卷上已提交的更新
+.SH "概述"
+\fBntfsrecover\fR [\fIoptions\fR] \fIdevice\fR
+.SH "描述"
+.B ntfsrecover
+把在 Windows 上请求过、但因断电、硬件崩溃、软件崩溃或设备被拔出等事件
+而中断未能完成的更新应用到元数据\&.
+这样做之后，文件系统会恢复到一致状态，但对用户数据的更新仍可能丢失\&.
+
+更新文件系统通常需要更新若干条记录，只有全部完成才能保持文件系统一致\&.
+例如，创建新文件需要保留一个 inode 号（在位图中置一位）、创建一条文件记录
+（存储文件名和文件属性）并在目录中登记该文件（从某个路径定位该文件）\&.
+当意外事件发生，其中某些更新完成了而另一些没有完成时，文件系统就处于不一致状态\&.
+
+为保持一致性而必须全部完成的一组更新称为一个事务（transaction），
+事务内更新的结束称为该事务的提交（commitment）\&.
+
+为防止意外事件，Windows 先在某个特殊文件中记录所有元数据更新请求而不应用任何
+更新，直到提交得到确认\&.
+如果事件在提交之前发生，则尚未做任何更新，文件系统是一致的\&.
+如果事件在更新之后发生，那么之后可以分析日志文件，重新执行已提交的事务，
+从而恢复文件系统的完整性\&.
+
+.B ntfsrecover
+同样检查日志文件，并应用已提交但 Windows 未能完成的更新\&.
+
+目前 ntfs-3g 不记录日志更新，因此当 Linux 更新文件系统期间发生意外事件时，
+.B ntfsrecover
+无法用于恢复一致性\&.
+
+.SH "选项"
+以下是
+.B ntfsrecover
+接受的所有选项摘要\&. 通常的用法是完全不使用任何选项，
+因为这些选项大多面向开发者的需求\&.
+
+几乎每个选项都有两个等价的名字\&. 短名以
+.B \-
+开头，长名以
+.BR \-\- 
+开头\&.
+任何不带参数的单字母选项都可以合并成一条命令，例如
+.B \-bv
+等价于
+.BR "\-b \-v" \&.
+长名选项可以缩写为其名字的任意唯一前缀\&.
+.TP
+\fB\-b\fR, \fB\-\-backward\fR
+从日志文件中最新的动作向最早的动作倒序检查，不应用任何更新\&.
+这可能涵盖在多个会话期间生成的记录，而且 Windows 重启时通常不会从上次会话
+结束处重新开始写入，因此检查完整日志文件时会导致错误和顺序错误\&.
+.TP
+\fB\-c\fR, \fB\-\-clusters\fR \fBCLUSTER-RANGE\fR
+把使用选项 -b -f -u -p 时生成的输出限制在给定簇范围内操作的簇上\&.
+CLUSTER-RANGE 由首尾两个簇号用连字符分隔定义，例如 100-109 或 0x3e8-0x3ff\&.
+单个数字表示限制到单个簇\&. 前四个日志块有特殊作用，它们总是会被显示\&.
+.TP
+\fB\-f\fR, \fB\-\-forward\fR \fBNUM\fR
+从日志文件中第一个动作向最后一个动作顺序检查，不应用任何更新\&.
+由于日志文件是循环复用的，第一个动作通常并非最早的\&.
+此外 Windows 重启时通常不会从上次会话结束处重新开始写入，
+因此检查跨多个会话生成的日志文件时会导致错误\&.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示帮助信息\&.
+.TP
+\fB\-k\fR, \fB\-\-kill\-fast\-restart\fR
+当 Windows 在启用快速重启模式时被中断，部分待处理更改会保留在 Windows
+缓存中，只有相同版本的 Windows 才能恢复它们\&.
+该选项可用于应用日志文件中记录的更改，并丢弃 Windows 缓存中的更改\&.
+这很危险，可能导致数据丢失\&.
+.TP
+\fB\-n\fR, \fB\-\-no\-action\fR
+不应用任何修改，在使用 -p、-s 或 -u 选项时有用\&.
+.TP
+\fB\-p\fR, \fB\-\-play\fR \fBCOUNT\fR
+撤销 COUNT 个事务集并重做单个事务集，事务集是两个连续检查点之间的所有事务\&.
+这对于重放过去的某些事务很有用\&.
+由于少数动作无法撤销，这并不总是可行\&.
+.TP
+\fB\-r\fR, \fB\-\-range\fR \fBBLOCK-RANGE\fR
+在请求的日志文件块范围内顺序检查日志文件中描述的动作，不应用任何更新\&.
+前四个日志块有特殊作用，它们总是会被检查\&.
+.TP
+\fB\-s\fR, \fB\-\-sync\fR
+通过应用之前尚未同步的已提交动作来同步文件系统\&.
+这是默认选项，在 -n、-f、-r、-p 和 -u 选项都不存在时使用\&.
+
+-s 选项可以重复指定，以请求应用已废弃的重启页中提到的已提交动作\&.
+这对于测试「最新重启页无法读取但实际可读」的情形很有用\&.
+.TP
+\fB\-t\fR, \fB\-\-transactions\fR \fBCOUNT\fR
+使用 --forward、--backward 或 --range 之一检查日志文件时显示事务参数\&.
+.TP
+\fB\-u\fR, \fB\-\-undo\fR \fBCOUNT\fR
+撤销 COUNT 个事务集，从而把文件系统重置到过去的某个检查点；
+事务集是两个连续检查点之间的所有事务\&.
+由于少数动作无法撤销，这并不总是可行\&.
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+显示更多调试/警告/错误消息\&. 该选项可以使用两次以显示更多信息\&.
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示
+.BR ntfsrecover
+的版本号、版权和许可证\&.
+.SH "示例"
+同步 /dev/sda1 上的 NTFS 卷\&.
+.RS
+.sp
+.B ntfsrecover -s /dev/sda1
+.sp
+.RE
+显示所有更新了 100 到 119 范围内簇的动作：
+.RS
+.sp
+.B ntfsrecover --verbose --backward --clusters=100-119 /dev/sda1
+.sp
+.RE
+.SH "缺陷"
+如果发现缺陷，请发送描述问题的电子邮件给开发团队：
+.br
+.nh
+ntfs\-3g\-devel@lists.sf.net
+.hy
+.SH "作者"
+.B ntfsrecover
+由 Jean-Pierre Andre 编写\&.
+.SH "获取"
+.B ntfsrecover
+是
+.B ntfs-3g
+软件包的一部分，可从以下地址获取：
+.br
+.nh
+https://github.com/tuxera/ntfs-3g/wiki/
+.hy
+.SH "相关命令"
+.BR ntfs-3g (8),
+.BR ntfsfix (8),
+.BR ntfsprogs (8)
