@@ -1,0 +1,72 @@
+.ll 140
+.TH "ZEROFREE" "9" "" "" "系统管理命令"
+.SH "名称"
+zerofree \- 把 ext2、ext3 和 ext4 文件系统中的空闲块清零
+.SH "概述"
+.PP
+\fBzerofree\fR [\fB\-n\fP]  [\fB\-v\fP]  [\fB\-f fillval\fP]  \fIfilesystem\fR
+.SH "描述"
+.PP
+\fBzerofree\fR 会在 ext2、ext3 或 ext4
+\fIfilesystem\fR（例如 /dev/hda1）中找出未分配且内容非零的块，
+并用零（或你选择的其它八位位组）填充它们\&.
+ 
+ 
+.PP
+如果该文件系统所在的设备是一个磁盘映像，用零填充未使用区域会很有用\&.
+这种情况下，取决于磁盘映像的类型，在运行 zerofree 之后，
+辅助工具可能能够缩小该磁盘映像的大小\&.
+ 
+.PP
+用零填充未使用区域对固态硬盘（SSD）也可能有用\&. 在某些 SSD 上，
+用 1（0xFF）填充块据说会触发固件对闪存块进行擦除，
+从而可能带来写入性能的提升\&.
+ 
+.PP
+达到同样效果（把未分配的块清零）的常见做法是运行 \fBdd\fR (1)，
+创建一个占满驱动器全部空闲空间的零填充文件，然后删除它\&.
+这种做法有许多缺点，而 zerofree 能加以缓解：
+.IP "   \(bu" 6
+它的速度慢；
+.IP "   \(bu" 6
+它会让磁盘映像（暂时）增长到最大尺寸；
+.IP "   \(bu" 6
+它（暂时）占用磁盘上的所有空闲空间，因此其他并发的写操作可能失败\&.
+ 
+.PP
+要让 \fBzerofree\fR 工作，\fIfilesystem\fR 必须已卸载或只读挂载\&.
+如果 \fIfilesystem\fR 以可写方式挂载，它会报错退出\&.
+要把根文件系统重新挂载为只读，可以先切换到单用户运行级别（\fBtelinit 1\fR），
+然后使用 \fBmount \-o remount,ro \fIfilesystem\fR\fR\&.
+ 
+.PP
+\fBzerofree\fR 的编写目标是运行在虚拟机中作为客户机操作系统安装的 GNU/Linux 系统上\&.
+这种情况下，它通常在客户机系统内运行，
+然后从宿主机系统运行工具来缩小磁盘映像
+（随 virtualbox 提供的 \fBVBoxManage modifyhd \-\-compact\fR 能对某些磁盘映像格式做到这一点）\&.
+ 
+.PP
+不过它在其他情况下也可能有用：例如可以用它让别人更难恢复已删除的数据\&.
+请注意，安全删除敏感数据通常并非易事，往往需要对被删除的块进行多次写入\&.
+ 
+.SH "选项"
+.IP "\fB\-n\fP         " 10
+执行试运行（不修改文件系统）；
+.IP "\fB\-v\fP         " 10
+输出详细信息：显示 \fBzerofree\fR 修改的块数（或使用 \fB\-n\fP 时将会修改的块数）、
+空闲块数，以及文件系统上的总块数；
+.IP "\fB\-f value\fP         " 10
+指定用于填充空块的八位位组值（默认为 0）\&. 参数必须在 0 到 255 范围内\&.
+.SH "相关命令"
+.PP
+dd (1)\&.
+.SH "作者"
+.PP
+该手册页由 Thibaut Paumard <paumard@users.sourceforge.net> 为 \fBDebian\fP 系统编写
+（但也可供其他人使用）\&. 允许在自由软件基金会发布的 GNU 通用公共许可证第 2 版
+或任何更新版本的条款下复制、分发和/或修改本文档\&.
+ 
+.PP
+在 Debian 系统上，GNU 通用公共许可证的完整文本可在 /usr/share/common-licenses/GPL-2 中找到\&.
+ 
+.\" created by instant / docbook-to-man
