@@ -1,0 +1,1129 @@
+.ll 140
+.TH "SYSTEMD\-CRYPTENROLL" "9" "" "systemd 259.9" "用户命令"
+.SH "名称"
+systemd-cryptenroll \- 把硬件安全令牌和设备登记到 LUKS2 加密卷
+.SH "概述"
+.HP \w'\fBsystemd\-cryptenroll\fR\ 'u
+\fBsystemd\-cryptenroll\fR [OPTIONS...] [DEVICE]
+.SH "描述"
+.PP
+\fBsystemd\-cryptenroll\fR
+是一个工具，
+用于把硬件安全令牌和设备登记到 LUKS2 加密卷中，
+此后便可用它们在启动时解锁该卷\&.
+具体来说，
+它支持登记下列种类的令牌和凭据：
+.sp
+.RS 4
+.ie n \{\n\h'-04' 1.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  1." 4.2
+.\}
+可能携带 RSA 或 EC 密钥对的 PKCS#11 安全令牌和智能卡
+（例如各种 YubiKey）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 2.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  2." 4.2
+.\}
+实现了
+"hmac\-secret"
+扩展的 FIDO2 安全令牌
+（大多数 FIDO2 密钥，包括 YubiKey）\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 3.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  3." 4.2
+.\}
+TPM2 安全设备\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 4.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  4." 4.2
+.\}
+常规口令\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04' 5.\h'+01'\c
+.\}
+.el \{\n.sp -1
+.IP "  5." 4.2
+.\}
+恢复密钥\&.
+它们与常规口令类似，
+但由计算机随机生成，
+因而通常比用户自选的口令具有更高的熵\&.
+其字符集经过设计，
+既便于输入，
+又具有高熵\&.
+它们也可以通过 QR 码从屏幕扫描读取\&.
+凡接受口令之处，
+恢复密钥都可用于解锁 LUKS2 卷\&.
+它们用于与已登记的硬件安全令牌配合使用，
+作为令牌丢失时的恢复手段\&.
+.RE
+.PP
+此外，
+该工具可用于枚举当前已登记的安全令牌，
+以及擦除其中的一部分\&.
+后者可与登记新安全令牌的操作结合，
+以更新或替换已有的登记\&.
+.PP
+该工具只支持 LUKS2 卷，
+因为它把令牌元信息存储在 LUKS2 的 JSON 令牌区中，
+而其它加密格式没有这一区域\&.
+.PP
+若未显式指定设备，
+也未请求擦除操作，
+\fBsystemd\-cryptsetup\fR
+会作用于支撑
+/var/
+的设备\&.
+（请注意，
+在
+/var/
+与根文件系统位于同一文件系统的常见情形下，
+这实际上就是把密钥登记到根文件系统的后备设备中\&.）
+.SS "TPM2 PCR 与策略"
+.PP
+PCR 允许把秘密的加密绑定到特定的软件版本和系统状态上，
+使得只有在使用特定可信软件和／或配置时
+已登记的密钥才可访问（可能被"解封"）\&.
+这类绑定可用下文描述的
+\fB\-\-tpm2\-pcrs=\fR
+选项创建\&.
+.PP
+秘密也可以间接绑定：
+提供一份针对某个 PCR 值组合状态的已签名策略，
+并把秘密绑定到用于签署该策略的密钥的公开部分\&.
+这意味着密钥的所有者
+可以为特定软件版本和系统状态生成一系列已签名策略，
+而只要机器状态匹配其中之一，
+秘密就能被解密\&.
+例如，
+供应商可以为每次内核＋initrd 更新提供这样一份策略，
+让用户加密秘密，
+使其在运行由该供应商签名的任何内核＋initrd 时都能被解密\&.
+这类绑定可用下文描述的
+\fB\-\-tpm2\-public\-key=\fR、
+\fB\-\-tpm2\-public\-key\-pcrs=\fR、
+\fB\-\-tpm2\-signature=\fR
+选项创建\&.
+.PP
+关于 PCR 的权威列表及其更新方式，
+参见
+\m[blue]\fBUAPI\&.7 Linux TPM PCR Registry\fR\m[]\&\s-2\u[1]\d\s+2\&.
+下表是一份速查表，
+特别描述了被 systemd 修改的 PCR\&.
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.B Table\ \&1.\ \&Well\-known PCR Definitions
+.TS
+allbox tab(:);
+lB lB lB.
+T{
+PCR
+T}:T{
+名称
+T}:T{
+说明
+T}
+.T&
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l
+l l l.
+T{
+0
+T}:T{
+platform\-code
+T}:T{
+核心系统固件可执行代码；固件更新时会变化
+T}
+T{
+1
+T}:T{
+platform\-config
+T}:T{
+核心系统固件数据／宿主平台配置；通常包含序列号和型号，在更换基本硬件／CPU／内存时会变化
+T}
+T{
+2
+T}:T{
+external\-code
+T}:T{
+扩展或可插拔可执行代码；包括可插拔硬件上的选项 ROM
+T}
+T{
+3
+T}:T{
+external\-config
+T}:T{
+扩展或可插拔固件数据；包含关于可插拔硬件的信息
+T}
+T{
+4
+T}:T{
+boot\-loader\-code
+T}:T{
+引导加载器及附加驱动、由引导加载器调用的 PE 二进制文件；引导加载器更新时会变化。\fBsd-stub\fR(7) 也在此度量从 ESP 读取的系统扩展映像（参见 \fBsystemd-sysext\fR(8)）\&.
+T}
+T{
+5
+T}:T{
+boot\-loader\-config
+T}:T{
+GPT／分区表；分区被添加、修改或移除时会变化
+T}
+T{
+7
+T}:T{
+secure\-boot\-policy
+T}:T{
+Secure Boot 状态；启用／禁用 UEFI SecureBoot 模式，或固件证书被添加／移除时会变化
+T}
+T{
+9
+T}:T{
+kernel\-initrd
+T}:T{
+Linux 内核把它收到的所有 initrd 度量到该 PCR\&.
+T}
+T{
+10
+T}:T{
+ima
+T}:T{
+IMA 项目把它的运行时状态度量到该 PCR\&.
+T}
+T{
+11
+T}:T{
+kernel\-boot
+T}:T{
+\fBsystemd-stub\fR(7) 把 ELF 内核映像、内嵌的 initrd 以及它所在的 PE 映像中的其它载荷度量到该 PCR\&. \fBsystemd-pcrphase.service\fR(8) 在启动过程的各个里程碑处把启动阶段字符串度量到该 PCR\&.
+T}
+T{
+12
+T}:T{
+kernel\-config
+T}:T{
+\fBsystemd-boot\fR(7) 把内核命令行度量到该 PCR\&. \fBsystemd-stub\fR(7) 把任何手动指定的内核命令行（即覆盖统一 PE 映像中内嵌者的内核命令行）和已加载的凭据度量到该 PCR\&.
+T}
+T{
+13
+T}:T{
+sysexts
+T}:T{
+\fBsystemd-stub\fR(7) 把它传给已引导内核的任何 \fBsystemd-sysext\fR(8) 映像度量到该 PCR\&.
+T}
+T{
+14
+T}:T{
+shim\-policy
+T}:T{
+shim 项目把它的 "MOK" 证书和散列度量到该 PCR\&.
+T}
+T{
+15
+T}:T{
+system\-identity
+T}:T{
+\fBsystemd-cryptsetup\fR(8) 可选择把已激活 LUKS 卷的卷密钥度量到该 PCR\&. \fBsystemd-pcrmachine.service\fR(8) 把 \fBmachine-id\fR(5) 度量到该 PCR\&. \fBsystemd-pcrfs@.service\fR(8) 把 root 和 /var/ 文件系统的挂载点、文件系统 UUID、标签、分区 UUID 度量到该 PCR\&.
+T}
+T{
+16
+T}:T{
+debug
+T}:T{
+调试
+T}
+T{
+23
+T}:T{
+application\-support
+T}:T{
+应用支持
+T}
+.TE
+.sp 1
+.PP
+一般来说，
+加密卷会绑定到 PCR 7、11 和 14
+（若使用 shim/MOK）的某种组合\&.
+为允许固件和操作系统版本更新，
+通常不宜使用 0 和 2 这样的 PCR，
+因为它们所覆盖的程序代码
+本应已通过度量进 PCR 7 的证书间接受到间接覆盖\&.
+通过证书散列来验证
+通常比通过直接度量来验证更可取，
+因为在操作系统／固件更新的语境下前者更不易失效：
+度量值每次更新都会变，
+而签名应保持不变\&.
+更多讨论参见
+\m[blue]\fBUAPI\&.7 Linux TPM PCR Registry\fR\m[]\&\s-2\u[1]\d\s+2\&.
+.SH "限制"
+.PP
+请注意，
+目前登记上述五种受支持类型之一的新密钥时，
+必须先提供一个口令、一个恢复密钥、一个 FIDO2 令牌或一个 TPM2 密钥\&.
+目前尚不支持用 PKCS#11 密钥解锁设备以便登记新的 PKCS#11 密钥\&.
+因此，
+若将来需要轮换密钥，
+一般建议确保始终登记有口令、恢复密钥、FIDO2 令牌或 TPM2 密钥\&.
+.PP
+另外请注意，
+目前登记多个 FIDO2 令牌的支持有限\&.
+登记了多个 FIDO2 令牌时，
+\fBsystemd\-cryptsetup\fR
+会执行预检请求，
+以尝试确定当前插着的是哪些已登记令牌\&.
+不过，
+对带用户验证（UV，通常通过生物识别）的 FIDO2 令牌，
+这并不可行，
+此时会退回到逐个尝试每个已登记令牌\&.
+这会导致多次 PIN 和用户验证提示\&.
+该限制不适用于 PKCS#11 令牌\&.
+.SH "兼容性"
+.PP
+无论在 systemd 中还是在整个行业中，
+安全技术都在不断演进\&.
+为提供最佳的安全保证，
+TPM2、FIDO2、PKCS#11 设备的登记方式
+在更新版本的 systemd 中会定期更新\&.
+每当发生这种情况，
+都会给出下列兼容性保证：
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+旧的登记会继续得到支持，
+并可用更新版本的
+\fBsystemd-cryptsetup@\&.service\fR(8)
+解锁\&.
+.RE
+.sp
+.RS 4
+.ie n \{\n\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\n.sp -1
+.IP \(bu 2.3
+.\}
+但反过来则没有保证：
+用更新版本的
+\fBsystemd\-cryptenroll\fR
+所做的登记，
+可能无法用较旧版本的
+\fBsystemd\-cryptsetup\fR
+解锁\&.
+.RE
+.PP
+话虽如此，
+一般仍建议使用
+\fBsystemd\-cryptenroll\fR
+和
+\fBsystemd\-cryptsetup\fR
+的匹配版本，
+因为这种组合测试最充分、也最受支持\&.
+.PP
+为受益于 systemd 中陆续加入的更新安全特性，
+重新登记已有登记项可能是有益的\&.
+.SH "解锁"
+.PP
+可识别下列选项，
+它们可用于在准备登记操作时解锁设备：
+.PP
+\fB\-\-unlock\-key\-file=\fR\fB\fIPATH\fR\fR
+.RS 4
+用一个文件（而非从标准输入读取的密码／口令）来解锁该卷\&.
+接受指向含密钥文件的 PATH，
+该密钥用于解锁该卷\&.
+目前没有
+\fB\-\-key\-file\-offset=\fR
+或
+\fB\-\-key\-file\-size=\fR
+之类的东西，
+因此该文件必须只包含完整的密钥\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-unlock\-fido2\-device=\fR\fB\fIPATH\fR\fR
+.RS 4
+用一个 FIDO2 设备（而非从标准输入读取的密码／口令）来解锁该卷\&.
+接受一个指向 FIDO2 设备的
+hidraw
+设备（例如
+/dev/hidraw1）\&.
+也可以指定特殊值
+"auto"，
+以自动确定当前插入的安全令牌（这样的设备必须恰好有一个）的设备节点\&.
+若同时指定了
+\fB\-\-fido2\-device=\fR
+选项，
+则不支持这种自动发现\&.
+请注意，
+目前未随 LUKS2 令牌一同登记的 FIDO2 设备
+（即
+\fB\-\-fido2\-parameters\-in\-header=no\fR）
+不能用于解锁\&.
+.sp
+Added in version 253\&.
+.RE
+.PP
+\fB\-\-unlock\-tpm2\-device=\fR\fB\fIPATH\fR\fR
+.RS 4
+用一个 TPM2 设备（而非从标准输入读取的密码／口令）来解锁该卷\&.
+接受一个指向 TPM2 芯片的设备节点路径
+（例如
+/dev/tpmrm0）\&.
+也可以指定特殊值
+"auto"，
+以自动确定当前发现的某个 TPM2 设备
+（这样的设备必须恰好有一个）的设备节点\&.
+.sp
+Added in version 256\&.
+.RE
+.SH "简单登记"
+.PP
+可识别下列选项，
+它们可用于登记基于简单用户输入的解锁方式：
+.PP
+\fB\-\-password\fR
+.RS 4
+登记一个常规密码／口令\&.
+该命令大体等同于
+\fBcryptsetup luksAddKey\fR，
+但可以在一次调用中与
+\fB\-\-wipe\-slot=\fR
+结合使用，
+见下文\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-recovery\-key\fR
+.RS 4
+登记一个恢复密钥\&.
+恢复密钥与口令大体相同，
+但由计算机生成而非由人选定，
+因而保证具有高熵\&.
+该密钥使用便于输入的字符集，
+并可通过 QR 码从屏幕扫描读取\&.
+.sp
+Added in version 248\&.
+.RE
+.SH "PKCS#11 登记"
+.PP
+可识别下列选项，
+它可用于登记 PKCS#11 令牌：
+.PP
+\fB\-\-pkcs11\-token\-uri=\fR\fB\fIURI\fR\fR
+.RS 4
+登记一个 PKCS#11 安全令牌或智能卡
+（例如 YubiKey）\&.
+接受一个 PKCS#11 URI，
+它允许在令牌上找到 X\&.509 证书或公钥\&.
+该 URI 还必须适用于在改变其中对象类型后找到相关的私钥\&.
+也可以指定特殊值
+"auto"，
+以在仅插入了一个含单个密钥对的安全令牌时
+自动确定合适的 URI\&.
+特殊值
+"list"
+可用于枚举当前插入的所有合适的 PKCS#11 令牌\&.
+.sp
+该 PKCS#11 令牌必须包含一对 RSA 或 EC 密钥，
+它们将用于解锁 LUKS2 卷\&.
+对于 RSA，
+随机生成的卷密钥用令牌中的公钥加密，
+并存放在 LUKS2 的 JSON 令牌头区中\&.
+要解锁一个卷，
+则用令牌中的私钥解密所存放的已加密卷密钥\&.
+对于 ECC，
+使用 ECDH 算法：
+我们在同一个 EC 组中生成一对 EC 密钥，
+然后用生成的私钥和令牌中的公钥导出共享密钥\&.
+导出的共享密钥用作卷密钥\&.
+生成的公钥存放在 LUKS2 的 JSON 令牌头区中\&.
+生成的私钥被擦除\&.
+要解锁一个卷，
+我们用存放的公钥和令牌中的私钥导出共享密钥\&.
+.sp
+要用已登记的 PKCS#11 安全令牌解锁 LUKS2 卷，
+请在相应的
+/etc/crypttab
+行中指定
+\fBpkcs11\-uri=\fR
+选项：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myvolume /dev/sda1 none pkcs11\-uri=auto
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+关于
+\fBsystemd\-cryptenroll\fR
+调用及其对应
+/etc/crypttab
+行的更完整示例，
+参见
+\fBcrypttab\fR(5)\&.
+.sp
+Added in version 248\&.
+.RE
+.SH "FIDO2 登记"
+.PP
+可识别下列选项，
+它们可用于登记 FIDO2 令牌：
+.PP
+\fB\-\-fido2\-device=\fR\fB\fIPATH\fR\fR
+.RS 4
+登记一个实现了
+"hmac\-secret"
+扩展的 FIDO2 安全令牌
+（例如 YubiKey）\&.
+接受一个指向 FIDO2 设备的
+hidraw
+设备
+（例如
+/dev/hidraw1）\&.
+也可以指定特殊值
+"auto"，
+以自动确定当前插入的安全令牌
+（这样的设备必须恰好有一个）的设备节点\&.
+若同时指定了
+\fB\-\-unlock\-fido2\-device=\fR
+选项，
+则不支持这种自动发现\&.
+特殊值
+"list"
+可用于枚举当前插入的所有合适的 FIDO2 令牌\&.
+请注意，
+许多实现 FIDO2 的硬件安全令牌
+也实现了较早的 PKCS#11 标准\&.
+通常 FIDO2 更可取，
+因为它更简单也更现代\&.
+.sp
+要用已登记的 FIDO2 安全令牌解锁 LUKS2 卷，
+请在相应的
+/etc/crypttab
+行中指定
+\fBfido2\-device=\fR
+选项：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+myvolume /dev/sda1 none fido2\-device=auto
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+关于
+\fBsystemd\-cryptenroll\fR
+调用及其对应
+/etc/crypttab
+行的更完整示例，
+参见
+\fBcrypttab\fR(5)\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-fido2\-credential\-algorithm=\fR\fB\fISTRING\fR\fR
+.RS 4
+指定凭据生成中使用的 COSE 算法\&.
+默认值为
+"es256"\&.
+支持的取值为
+"es256"、
+"rs256"
+和
+"eddsa"\&.
+.sp
+"es256"
+表示使用 SHA\-256 的 NIST P\-256 上的 ECDSA\&.
+"rs256"
+表示使用 PKCS#1\&.5 填充和 SHA\-256 的 2048\-位 RSA\&.
+"eddsa"
+表示使用 SHA\-512 的 Curve25519 上的 EDDSA\&.
+.sp
+请注意，
+你的认证器可能选择不支持某些算法\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-fido2\-salt\-file=\fR\fB\fIPATH\fR\fR
+.RS 4
+登记 FIDO2 安全令牌时，
+指定一个文件或
+\fBAF_UNIX\fR
+套接字的路径，
+我们应从中读取用于 FIDO2 安全令牌所执行 HMAC 运算的 salt 值\&.
+若未指定该选项，
+则随机生成 salt\&.
+.sp
+Added in version 257\&.
+.RE
+.PP
+\fB\-\-fido2\-parameters\-in\-header=\fR\fB\fIBOOL\fR\fR
+.RS 4
+登记 FIDO2 安全令牌时，
+控制是否把 FIDO2 参数存储在 LUKS2 超级块中的令牌里\&.
+默认为
+"yes"\&.
+若设为
+"no"，
+则必须在相应的
+/etc/crypttab
+行中手工指定
+\fBfido2\-cid=\fR
+选项及一个密钥文件\&.
+细节参见
+\fBcrypttab\fR(5)\&.
+.sp
+Added in version 257\&.
+.RE
+.PP
+\fB\-\-fido2\-with\-client\-pin=\fR\fB\fIBOOL\fR\fR
+.RS 4
+登记 FIDO2 安全令牌时，
+控制是否要求用户在解锁卷时输入 PIN
+（即 FIDO2 的
+"clientPin"
+特性）\&.
+默认为
+"yes"\&.
+请注意，
+若安全令牌不支持
+"clientPin"
+特性，
+或不允许为所请求的操作启用或禁用客户端 PIN 要求，
+该设置就不起作用\&.
+.sp
+Added in version 249\&.
+.RE
+.PP
+\fB\-\-fido2\-with\-user\-presence=\fR\fB\fIBOOL\fR\fR
+.RS 4
+登记 FIDO2 安全令牌时，
+控制是否要求用户在解锁卷时验证存在
+（轻触令牌，即 FIDO2 的
+"up"
+特性）\&.
+默认为
+"yes"\&.
+请注意，
+若安全令牌不支持
+"up"
+特性，
+或不允许为所请求的操作启用或禁用用户存在要求，
+该设置就不起作用\&.
+.sp
+Added in version 249\&.
+.RE
+.PP
+\fB\-\-fido2\-with\-user\-verification=\fR\fB\fIBOOL\fR\fR
+.RS 4
+登记 FIDO2 安全令牌时，
+控制是否要求用户在解锁卷时进行用户验证
+（即 FIDO2 的
+"uv"
+特性）\&.
+默认为
+"no"\&.
+请注意，
+若安全令牌不支持
+"uv"
+特性，
+或不允许为所请求的操作启用或禁用用户验证要求，
+该设置就不起作用\&.
+.sp
+Added in version 249\&.
+.RE
+.SH "TPM2 登记"
+.PP
+可识别下列选项，
+它们可用于登记 TPM2 设备：
+.PP
+\fB\-\-tpm2\-device=\fR\fB\fIPATH\fR\fR
+.RS 4
+登记一个 TPM2 安全芯片\&.
+接受一个指向 TPM2 芯片的设备节点路径
+（例如
+/dev/tpmrm0）\&.
+也可以指定特殊值
+"auto"，
+以自动确定当前发现的某个 TPM2 设备
+（这样的设备必须恰好有一个）的设备节点\&.
+特殊值
+"list"
+可用于枚举当前发现的所有合适的 TPM2 设备\&.
+.sp
+要用已登记的 TPM2 安全芯片解锁 LUKS2 卷，
+请在相应的
+/etc/crypttab
+行中指定
+\fBtpm2\-device=\fR
+选项：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+myvolume /dev/sda1 none tpm2\-device=auto
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+关于
+\fBsystemd\-cryptenroll\fR
+调用及其对应
+/etc/crypttab
+行的更完整示例，
+参见
+\fBcrypttab\fR(5)\&.
+.sp
+用
+\fB\-\-tpm2\-pcrs=\fR
+（见下文）
+配置要把登记绑定到哪些 TPM2 PCR 索引\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-tpm2\-device\-key=\fR\fB\fIPATH\fR\fR
+.RS 4
+用其公钥登记一个 TPM2 安全芯片\&.
+接受一个指向 TPM2B_PUBLIC 格式 TPM2 公钥的路径\&.
+它不能与
+\fB\-\-tpm2\-device=\fR
+一起使用，
+因为后者执行相同的操作，
+但不连接到 TPM2 安全芯片；
+登记改用所提供的 TPM2 密钥来计算\&.
+这在登记时 TPM2 安全芯片不可用的情形下很有用\&.
+.sp
+在大多数情况下，
+该密钥应当是本地 TPM2 安全芯片的存储根密钥（SRK）\&.
+若使用的是来自不同句柄（非 SRK）的密钥，
+必须用
+\fB\-\-tpm2\-seal\-key\-handle=\fR
+指定其句柄索引\&.
+.sp
+\fBsystemd-tpm2-setup.service\fR(8)
+服务在启动期间自动把 SRK 以正确格式写入
+/run/systemd/tpm2\-srk\-public\-key\&.tpm2b_public\&.
+.sp
+也可以用
+\fBsystemd-analyze srk\fR
+显式地从 TPM2 安全芯片获取 SRK\&.
+细节参见
+\fBsystemd-analyze\fR(1)\&.
+例如：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+systemd\-analyze srk > srk\&.tpm2b_public
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-tpm2\-seal\-key\-handle=\fR\fB\fIHANDLE\fR\fR
+.RS 4
+用密钥的 TPM 句柄（索引）配置用于封装（sealing）的父密钥\&.
+它用于"封装"（加密）一个秘密，
+且之后必须用它来"解封"（解密）该秘密\&.
+接受一个十六进制 32 位整数，
+可选择以
+"0x"
+为前缀\&.
+允许的取值是持久句柄
+（"0x81000000"\-"0x81ffffff"）
+或临时句柄
+（"0x80000000"\-"0x80ffffff"）
+范围内的任何句柄索引\&.
+由于临时句柄在 TPM 重置后会丢失，
+且可能在 TPM 上下文切换期间被刷新，
+除非常特定的用例外（例如测试）不应使用它们\&.
+.sp
+默认为存储根密钥（SRK）的句柄索引
+"0x81000001"\&.
+取值 0 表示使用默认值\&.
+对于 SRK 句柄，
+若 TPM 中尚不存在相应密钥，
+则会新建并存入 TPM；
+对于其它任何句柄，
+该密钥必须已存在于 TPM 中所指定的句柄索引处\&.
+.sp
+除非你清楚自己在做什么，
+否则不应更改此项\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-tpm2\-pcrs=\fR\fB\fIPCR\fR\fI[+PCR\&.\&.\&.]\fR\fR
+.RS 4
+配置通过
+\fB\-\-tpm2\-device=\fR
+请求登记时要绑定到的 TPM2 PCR
+（平台配置寄存器）\&.
+接受一个 PCR 条目列表，
+每个条目以名称或 0\&...23 范围内的数字索引开头，
+可选择地后跟
+":"
+和一个散列算法名称（指定 PCR 库），
+再可选择地后跟
+"="
+和一个散列摘要值\&.
+多个 PCR 条目用
+"+"
+分隔\&.
+若指定空字符串，
+则完全不绑定任何 PCR
+（未使用该选项时这也是默认值）\&.
+可用 PCR 的列表见上表\&.
+.sp
+例如：
+\fB\-\-tpm2\-pcrs=boot\-loader\-code+platform\-config+boot\-loader\-config\fR
+表示应使用 PCR 寄存器 4、1 和 5\&.
+.sp
+例如：
+\fB\-\-tpm2\-pcrs=7:sha256\fR
+表示应使用 SHA256 库中的 PCR 寄存器 7\&.
+.sp
+例如：
+\fB\-\-tpm2\-pcrs=4:sha1=3a3f780f11a4b49969fcaa80cd6e3957c33b2275\fR
+表示应使用 SHA1 库中的 PCR 寄存器 4，
+并使用散列摘要值 3a3f780f11a4b49969fcaa80cd6e3957c33b2275
+来代替读取当前 PCR 值\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-tpm2\-with\-pin=\fR\fB\fIBOOL\fR\fR
+.RS 4
+登记 TPM2 设备时，
+控制是否基于 TPM2 策略认证，
+在 PCR 绑定之外还要求用户在解锁卷时输入 PIN\&.
+默认为
+"no"\&.
+尽管名为 PIN，
+但可以使用任意字符，不只是数字\&.
+.sp
+请注意，
+解锁时 PIN 输入错误会递增 TPM 的字典攻击锁定机制，
+并可能依据其配置把用户锁定相当长一段时间\&.
+该锁定机制是 TPM 的全局属性，
+\fBsystemd\-cryptenroll\fR
+不控制也不配置它\&.
+你可以用 tpm2\-tss 工具检查或配置字典攻击锁定，
+分别使用
+\fBtpm2_getcap\fR(1)
+和
+\fBtpm2_dictionarylockout\fR(1)
+命令\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-tpm2\-public\-key=\fR\fB\fIPATH\fR\fR, \fB\-\-tpm2\-public\-key\-pcrs=\fR\fB\fIPCR\fR\fI[+PCR\&.\&.\&.]\fR\fR, \fB\-\-tpm2\-signature=\fR\fB\fIPATH\fR\fR
+.RS 4
+配置一份要绑定加密的 TPM2 已签名 PCR 策略\&.
+\fB\-\-tpm2\-public\-key=\fR
+选项接受一个到 PEM 编码 RSA 公钥的路径，
+加密将绑定到该公钥\&.
+若未显式指定，
+但目录
+/etc/systemd/、
+/run/systemd/、
+/usr/lib/systemd/
+（按此顺序搜索）
+中存在文件
+tpm2\-pcr\-public\-key\&.pem，
+则自动使用它\&.
+\fB\-\-tpm2\-public\-key\-pcrs=\fR
+选项接受一个要绑定到的 TPM2 PCR 索引列表
+（语法与上文描述的
+\fB\-\-tpm2\-pcrs=\fR
+相同）\&.
+若未指定，
+默认为 11
+（即这会把策略绑定到任何能提供 PCR 签名的统一内核映像）\&.
+.sp
+请注意
+\fB\-\-tpm2\-pcrs=\fR
+与
+\fB\-\-tpm2\-public\-key\-pcrs=\fR
+之间的区别：
+前者把解密绑定到当前特定的 PCR 值；
+后者把解密绑定到任何能提供由所指定公钥签署的签名的 PCR 值集合\&.
+因此，
+在希望软件更新可行、
+又不失去对所有先前加密 LUKS2 卷的访问权的场景中，
+后者更有用\&.
+与
+\fB\-\-tpm2\-pcrs=\fR
+一样，
+也可以用上表中定义的名称来指定寄存器，
+例如
+\fB\-\-tpm2\-public\-key\-pcrs=boot\-loader\-code+system\-identity\fR\&.
+.sp
+\fB\-\-tpm2\-signature=\fR
+选项接受一个到 TPM2 PCR 签名文件的路径，
+该文件由
+\fBsystemd-measure\fR(1)
+工具生成\&.
+若未显式指定，
+则在
+/etc/systemd/、
+/run/systemd/、
+/usr/lib/systemd/
+（按此顺序）中搜索并使用合适的签名文件
+tpm2\-pcr\-signature\&.json\&.
+若指定或找到了签名文件，
+则在把新槽位写入磁盘之前，
+用它验证在当前 PCR 状态下能否解锁该卷\&.
+这是作为安全网，
+以确保在登记了一个当前 PCR 状态没有有效签名的公钥时，
+不会失去对某个卷的访问权\&.
+若所提供的签名无法解锁当前的
+PCR 状态与公钥组合，
+则不会登记任何槽位，操作将失败\&.
+若未指定也未找到签名文件，
+则不做这种安全校验\&.
+.sp
+Added in version 252\&.
+.RE
+.PP
+\fB\-\-tpm2\-pcrlock=\fR\fB\fIPATH\fR\fR
+.RS 4
+配置一份要绑定加密的 TPM2 pcrlock 策略\&.
+接受一个到 pcrlock 策略文件的路径，
+该文件由
+\fBsystemd-pcrlock\fR(8)
+工具生成\&.
+若已登记了 TPM2 设备但未使用该选项，
+但在
+/run/systemd/
+或
+/var/lib/systemd/
+中找到了文件
+pcrlock\&.json，
+则自动使用它\&.
+赋一个空字符串可关闭这一行为\&.
+.sp
+Added in version 255\&.
+.RE
+.SH "其它选项"
+.PP
+可识别下列附加选项：
+.PP
+\fB\-\-wipe\-slot=\fR\fB\fISLOT\fR\fI[,SLOT\&.\&.\&.]\fR\fR
+.RS 4
+擦除一个或多个 LUKS2 密钥槽\&.
+接受一个以逗号分隔的数字槽索引列表，
+或特殊字符串
+"all"
+（擦除所有密钥槽）、
+"empty"
+（擦除所有可由空口令解锁的密钥槽）、
+"password"
+（擦除所有可由传统口令解锁的密钥槽）、
+"recovery"
+（擦除所有可由恢复密钥解锁的密钥槽）、
+"pkcs11"
+（擦除所有可由 PKCS#11 令牌解锁的密钥槽）、
+"fido2"
+（擦除所有可由 FIDO2 令牌解锁的密钥槽）、
+"tpm2"
+（擦除所有可由 TPM2 芯片解锁的密钥槽），
+或这些字符串或数字索引的任意组合，
+此时所有匹配其中任一者的槽都会被擦除\&.
+作为安全预防措施，
+无差别擦除所有槽的操作
+（此后该卷将完全无法解锁，
+除非已知卷密钥）
+会被拒绝\&.
+.sp
+该开关可单独使用，
+此时只执行所请求的擦除操作\&.
+它也可与上文列出的任何登记选项结合使用，
+此时先完成登记，
+只有成功后才执行擦除操作 \(em
+且新添加的槽总是被排除在擦除之外\&.
+因此，结合登记与槽擦除可用于更新已有的登记：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+systemd\-cryptenroll /dev/sda1 \-\-wipe\-slot=tpm2 \-\-tpm2\-device=auto \-\-unlock\-tpm2\-device=auto
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+上述命令会登记 TPM2 芯片，
+然后擦除该 LUKS2 卷上此前创建的所有 TPM2 登记，
+只留下新创建的那一个\&.
+结合擦除与登记也可用于替换不同类型的登记，
+例如从 PKCS#11 登记改为 FIDO2 登记：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+systemd\-cryptenroll /dev/sda1 \-\-wipe\-slot=pkcs11 \-\-fido2\-device=auto
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+或用于把已登记的空口令替换为 TPM2：
+.sp
+.if n \{\}
+.RS 4
+.\}
+.nf
+systemd\-cryptenroll /dev/sda1 \-\-wipe\-slot=empty \-\-tpm2\-device=auto
+.fi
+.if n \{\}
+.RE
+.\}
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-\-list\-devices\fR
+.RS 4
+显示该命令可能操作的候选块设备列表\&.
+具体而言，
+它会枚举当前存在且含 LUKS 超级块的块设备，
+并显示它们的设备节点路径及其任何符号链接\&.
+这些设备必须实现
+\fBhmac\-secret\fR
+扩展才可用\&.
+.sp
+Added in version 257\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出送入分页器\&.
+.RE
+.SH "凭据"
+.PP
+\fBsystemd\-cryptenroll\fR
+支持由
+\fIImportCredential=\fR/\fILoadCredential=\fR/\fISetCredential=\fR
+实现的服务凭据逻辑
+（细节参见
+\fBsystemd.exec\fR(5)）\&.
+传入下列凭据时会使用它们：
+.PP
+\fIcryptenroll\&.passphrase\fR, \fIcryptenroll\&.new\-passphrase\fR
+.RS 4
+可包含用于解锁该卷／新登记的口令\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIcryptenroll\&.tpm2\-pin\fR, \fIcryptenroll\&.new\-tpm2\-pin\fR
+.RS 4
+可包含用于解锁该卷／新登记的 TPM2 PIN\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIcryptenroll\&.fido2\-pin\fR
+.RS 4
+若登记了 FIDO2 令牌，
+可包含该令牌的 PIN\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIcryptenroll\&.pkcs11\-pin\fR
+.RS 4
+若登记了 PKCS#11 令牌，
+可包含该令牌的 PIN\&.
+.sp
+Added in version 256\&.
+.RE
+.SH "退出状态"
+.PP
+成功时返回 0，
+否则返回非零失败码\&.
+.SH "示例"
+.PP
+\fBcrypttab\fR(5)
+和
+\fBsystemd-measure\fR(1)
+包含各种使用
+\fBsystemd\-cryptenroll\fR
+的示例\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemd-cryptsetup@\&.service\fR(8), \fBcrypttab\fR(5), \fBcryptsetup\fR(8), \fBsystemd-measure\fR(1)
+.SH "注意事项"
+.IP " 1." 4
+UAPI.7 Linux TPM PCR Registry
+.RS 4
+.ad l
+\%https://uapi-group.org/specifications/specs/linux_tpm_pcr_registry/
+.RE
