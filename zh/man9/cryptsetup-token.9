@@ -1,0 +1,187 @@
+.ll 140
+.TH "CRYPTSETUP\\-TOKEN" "9" "2026-03-11" "cryptsetup 2.8.4" "Maintenance Commands"
+'\" t
+.\"     Title: cryptsetup-token
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: cryptsetup 2.8.4
+.\"  Language: English
+.\"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup-token \- 管理 LUKS2 令牌
+.SH "概述"
+.sp
+\fBcryptsetup \fItoken\fP <add|remove|import|export|unassign> [<options>] <device>\fP
+.SH "描述"
+.sp
+\fIadd\fP 动作创建一个新的密钥环（keyring）令牌，以实现设备的自动激活\&.
+自动激活时，口令必须存储在密钥环中并带有指定的描述\&.
+通常，口令应存放在 \fIuser\fP 或 \fIuser\-session\fP 密钥环中\&.
+\fItoken\fP 命令仅支持 LUKS2\&.
+.sp
+添加新的密钥环令牌时，必须指定 \-\-key\-description 选项\&.
+此外，新令牌会分配给由 \-\-key\-slot 选项指定的密钥槽；如果省略 \-\-key\-slot 选项，
+则分配给所有活动的密钥槽\&.
+.sp
+要移除现有令牌，请用 \-\-token\-id 选项指定要移除的令牌 ID\&.
+.sp
+\fB警告：\fP \fItoken remove\fP 会移除由 \-\-token\-id 指定的令牌槽中的任意令牌类型，
+而不仅仅是 \fIkeyring\fP 类型\&.
+.sp
+\fIimport\fP 动作可以在 LUKS2 令牌中存储任意有效的 JSON 数据\&.
+数据可以通过标准输入传入，或通过 \-\-json\-file 选项指定的文件传入\&.
+如果指定了 \-\-key\-slot，成功导入的令牌也会分配给该密钥槽\&.
+.sp
+\fIexport\fP 动作把请求的令牌 JSON 写入由 \-\-json\-file 指定的文件，或写到标准输出\&.
+.sp
+\fIunassign\fP 动作解除令牌与指定密钥槽的绑定\&.
+令牌和密钥槽都必须分别通过 \-\-token\-id 和 \-\-key\-slot 参数指定\&.
+.sp
+如果 \-\-token\-id 用于 \fIadd\fP 或 \fIimport\fP 动作，而该 ID 的令牌已存在，
+则可用 \-\-token\-replace 选项替换现有令牌\&.
+.sp
+\fB<options>\fP 可以是 [\-\-header, \-\-token\-id, \-\-key\-slot, \-\-key\-description,
+\-\-disable\-external\-tokens, \-\-disable\-locks, \-\-disable\-keyring, \-\-json\-file,
+\-\-token\-replace, \-\-unbound, \-\-external tokens\-path]\&.
+.SH "选项"
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+抑制所有确认问题\&.
+请谨慎使用！
+.sp
+如果未指定 \-\-verify\-passphrase 选项，该选项还会关闭口令验证\&.
+.RE
+.sp
+\fB\-\-debug\fP 或 \fB\-\-debug\-json\fP
+.RS 4
+以调试模式运行，输出完整诊断日志\&.
+调试输出行始终以 \fB#\fP 为前缀\&.
+.sp
+如果使用 \-\-debug\-json，还会打印额外的 LUKS2 JSON 数据结构\&.
+.RE
+.sp
+\fB\-\-disable\-external\-tokens\fP
+.RS 4
+禁用外部 LUKS2 令牌插件的加载\&.
+.RE
+.sp
+\fB\-\-disable\-keyring\fP
+.RS 4
+不把卷密钥加载到内核密钥环中；而是直接存储在 dm\-crypt 目标中\&.
+该选项仅支持 LUKS2 类型\&.
+.RE
+.sp
+\fB\-\-disable\-locks\fP
+.RS 4
+禁用对磁盘元数据的锁保护\&.
+该选项仅对 LUKS2 有效，对其他格式将被忽略\&.
+.sp
+\fB警告：\fP 除非你在无法执行锁定的受限环境中运行 cryptsetup（/run 目录不可用），
+否则不要使用该选项\&.
+.RE
+.sp
+\fB\-\-external\-tokens\-path\fP \fI<absolute path>\fP
+.RS 4
+覆盖 cryptsetup 搜索外部令牌处理器（或令牌插件）的系统目录路径\&.
+它必须是绝对路径（以 \*(Aq/\*(Aq 字符开头）\&.
+.RE
+.sp
+\fB\-\-header\fP \fI<device or file storing the LUKS header>\fP
+.RS 4
+使用存放 LUKS 头的分离（单独的）元数据设备或文件\&.
+该选项允许把密文和 LUKS 头存放在不同设备上\&.
+.sp
+对于会修改 LUKS 头的命令（例如 \fIluksAddKey\fP），请直接把带 LUKS 头的设备或文件指定为 LUKS 设备\&.
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数\&.
+.RE
+.sp
+\fB\-\-json\-file\fP
+.RS 4
+从文件读取令牌 JSON，或把令牌写入该文件\&.
+选项 \-\-json\-file=\- 分别表示从标准输入读取 JSON 或把 JSON 写到标准输出\&.
+.RE
+.sp
+\fB\-\-key\-description\fP \fItext\fP
+.RS 4
+设置密钥环中用于取回口令的密钥描述\&.
+.RE
+.sp
+\fB\-\-key\-slot\fP, \fB\-S\fP \fI<0\-N>\fP
+.RS 4
+对于添加密钥材料的 LUKS 操作，该选项允许指定新密钥所选的密钥槽\&.
+.sp
+密钥槽的最大数量取决于 LUKS 版本\&.
+LUKS1 最多可有 8 个密钥槽\&.
+LUKS2 最多可有 32 个密钥槽（取决于密钥槽区域大小和密钥大小），
+但对 LUKS2 来说，有效的密钥槽 ID 总是在 0 到 31 之间\&.
+.RE
+.sp
+\fB\-\-token\-id\fP
+.RS 4
+指定令牌编号\&.
+如果省略，在添加或导入新令牌时使用第一个未使用的令牌 ID\&.
+.RE
+.sp
+\fB\-\-token\-replace\fP
+.RS 4
+在使用 \-\-token\-id 选项添加或导入令牌时，替换已有的令牌\&.
+.RE
+.sp
+\fB\-\-unbound\fP
+.RS 4
+创建一个不分配给任何密钥槽的新 LUKS2 密钥环令牌\&.
+仅能与 \fIadd\fP 动作一起使用\&.
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助\&.
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本\&.
+.RE
+.SH "报告缺陷"
+.sp
+报告缺陷请访问 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup mailing list" ""
+或
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues project section" "\&."
+.sp
+请附上失败命令加 \-\-debug 选项后的输出\&.
+.SH "相关命令"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8) 和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+属于 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup project" "\&."    

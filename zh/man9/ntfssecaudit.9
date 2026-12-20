@@ -1,0 +1,159 @@
+.\" Copyright (c) 2007-2016 Jean-Pierre André.
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.ll 140
+.TH "NTFSSECAUDIT" "9" "February 2010" "ntfssecaudit 1.5.0" "系统管理命令"
+.SH "名称"
+ntfssecaudit \- NTFS 安全数据审计
+.SH "概述"
+.B ntfssecaudit
+\fB[\fIoptions\fP\fB]\fR
+.I args
+.PP
+其中 \fIoptions\fP 是以下选项的组合：
+.RS
+\-a 完整审计安全数据（仅限 Linux）
+.RE
+.RS
+\-b 备份 ACL
+.RE
+.RS
+\-e 设置额外的备份参数（与 \-s 一起使用）
+.RE
+.RS
+\-h 以十六进制显示保存在文件中的安全描述符
+.RE
+.RS
+\-r 递归处理目录
+.RE
+.RS
+\-s 设置已备份的 ACL
+.RE
+.RS
+\-u 获取用户映射建议
+.RE
+.RS
+\-v 详细输出（指定两次时非常详细）
+.RE
+.PP
+args 定义参数和要处理的一组文件\&.
+.PP
+不带参数键入 secaudit 将显示可用选项的摘要\&.
+.SH "描述"
+\fBntfssecaudit\fR
+显示 NTFS 文件系统上一组文件的所有者和权限，并检查其一致性\&.
+它只能以终端模式启动（没有可用的图形用户界面）\&.
+.PP
+当需要 \fIvolume\fP 时，该卷必须处于未挂载状态，并且命令必须以 \fBroot\fP 身份执行\&.
+\fIvolume\fP 可以是块设备（即磁盘分区）或镜像文件\&.
+.PP
+作用于目录或卷时，该命令可能产生大量信息\&.
+因此建议把输出重定向到文件，或通过管道传给文本编辑器进行检查\&.
+.SH "选项"
+以下是
+\fBntfssecaudit\fR
+接受的有效选项与参数组合\&. 所有指出的参数都是必需的且必须唯一
+（如果使用通配符，它们必须解析为单个名称\&.）
+.TP
+\fB\-h\fP \fIfile\fP
+以人类可读的形式显示保存在 \fIfile\fP 中的十六进制安全描述符\&.
+这可以把详细输出变成非常详细的输出\&.
+.TP
+\fB\-a[rv]\fP \fIvolume\fP
+审计该卷：扫描 \fIvolume\fP 上的所有全局安全数据并显示错误\&.
+如果存在 \fB\-r\fP 选项，还会扫描所有文件和目录，并检查它们与全局安全数据的关系\&.
+这可能会产生大量数据\&.
+
+该选项对按旧 NTFS 版本（NTFS 3.0 之前）格式化的卷无效\&. 这类卷没有全局安全数据\&.
+
+报告错误时，建议使用合适的工具（例如 Windows 上的 \fBchkdsk\fP）修复该卷\&.
+.TP
+\fB[\-v]\fP \fIvolume\fP \fIfile\fP
+显示 \fIfile\fP 的安全参数：解释后的 Linux 模式（八进制的 rwx 标志）和
+Posix ACL[1]、其安全密钥（如果有），以及详细输出时的安全描述符\&.
+.TP
+\fB\-r[v]\fP \fIvolume\fP \fIdirectory\fP
+显示 \fIdirectory\fP 中所有文件和子目录的安全参数：解释后的 Linux 模式
+（八进制的 rwx 标志）和 Posix ACL[1]、它们的安全密钥（如果有），
+以及详细输出时的安全描述符\&.
+.TP
+.B \-b[v] \fIvolume\fP \fI[directory]\fP
+递归提取 \fIvolume\fP 和 \fIdirectory\fP 中文件的 NTFS ACL 并输出到标准输出\&.
+.TP
+\fB\-s[ev]\fP \fIvolume\fP \fI[backup-file]\fP
+按 \fIbackup-file\fP 或标准输入中的指定设置 NTFS ACL\&.
+输入数据必须是在 Linux 上创建的\&. 使用 \fB\-e\fP 选项时，还会设置额外参数
+（目前为 Windows 属性位）\&.
+.TP
+\fIvolume\fP \fIperms\fP \fIfile\fP
+把文件的安全参数设置为 perms\&. perms 是 Linux 请求的模式（rwx 标志，
+以 chmod 那样的八进制形式表示）或 Posix ACL[1]（以 setfacl \-m 那样的形式表示）\&.
+这会设置一个新的 ACL，对 Linux 和 Windows 都有效\&.
+.TP
+\fB\-r[v]\fP \fIvolume\fP \fIperms\fP \fIdirectory\fP
+把 \fIdirectory\fP 中所有文件和子目录的安全参数设置为 \fIperms\fP\&.
+perms 是 Linux 请求的模式（rwx 标志，以 \fBchmod\fP 那样的八进制形式表示），
+或 Posix ACL[1]（以 \fBsetfacl \-m\fP 那样的形式表示）\&.
+这会设置新的 ACL，对 Linux 和 Windows 都有效\&.
+.TP
+\fB[\-v]\fP \fImounted-file\fP
+显示 \fImounted-file\fP 的安全参数：解释后的 Linux 模式（八进制的 rwx 标志）和
+Posix ACL[1]、其安全密钥（如果有），以及详细输出时的安全描述符\&.
+这是一个特例，作用于已挂载的文件（或目录），且不需要 root 身份\&.
+只有在提供从全局文件树根部到 \fImounted-file\fP 的完整路径时，才能显示 Posix ACL 解释\&.
+.TP
+\fB\-u[v]\fP \fImounted-file\fP
+根据 Windows 在 \fImounted-file\fP 上设置的所属关系参数，显示用户映射文件的建议内容，
+假定该文件是 Windows 上由应映射到当前 Linux 用户的用户创建的\&.
+显示的信息必须复制到文件 \fB.NTFS-3G/UserMapping\fP，其中 \fB.NTFS-3G\fP
+是要定义映射的分区根目录下的隐藏子目录\&.
+这样，在该分区上创建的文件的所属关系将与原始 \fImounted-file\fP 相同\&.
+.SH "注释"
+[1] 前提是编译时选择了 POSIX ACL 选项\&. Posix ACL 规范形如
+"\fB[d:]{ugmo}:[id]:[perms],...\fP"，其中 id 是数字用户或组 ID，
+perms 是一个八进制数字或由字母 r、w、x 组成的集合\&.
+.RS
+示例："\fBu::7,g::5,o:0,u:510:rwx,g:500:5,d:u:510:7\fP"
+.SH "示例"
+审计 /dev/sda1 上的全局安全数据
+.RS
+.sp
+.B ntfssecaudit -ar /dev/sda1
+.sp
+.RE
+显示设备 /dev/sda5 上目录 /audio/music 中文件的所有者和权限参数，不包含子目录：
+.RS
+.sp
+.B ntfssecaudit /dev/sda5 /audio/music
+.sp
+.RE
+把设备 /dev/sda5 上目录 /audio/music 中的所有文件设为所有者可写、其他所有人只读：
+.RS
+.sp
+.B ntfssecaudit -r /dev/sda5 644 /audio/music
+.sp
+.RE
+.SH "退出码"
+.B ntfssecaudit
+未检测到错误时退出值为 0，检测到错误时退出值为 1\&.
+.SH "已知问题"
+常见问题和已知问题请参见
+.RS
+.sp
+https://github.com/tuxera/ntfs-3g/wiki/NTFS-3G-FAQ/
+.sp
+.RE
+如果你在软件的最新版本中发现了新问题，请发送邮件详细描述\&.
+你可以通过 ntfs\-3g\-devel@lists.sf.net 地址联系开发团队\&.
+.SH "作者"
+.B ntfssecaudit
+由 Jean-Pierre André 开发\&.
+.SH "致谢"
+许多人付出了英勇的努力，往往持续五年甚至更久，才有了 ntfs-3g 驱动程序\&.
+最重要的有 Anton Altaparmakov、Richard Russon、Szabolcs Szakacsits、
+Yura Pakhuchiy、Yuval Fledel，以及开创性的 FUSE 文件系统开发框架的作者
+Miklos Szeredi\&.
+.SH "相关命令"
+.BR ntfsprogs (8),
+.BR attr (5),
+.BR getfattr (1)
