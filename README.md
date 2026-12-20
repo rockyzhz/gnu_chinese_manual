@@ -31,7 +31,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ```bash
 ./install-user.sh                          # 默认只装最常用的 coreutils 类（233 个）
-./install-user.sh --all                    # 装全部（1811 个）
+./install-user.sh --all                    # 装全部（1828 个）
 ./install-user.sh --category network,disk  # 按分类
 ./install-user.sh --only ls,grep,tar       # 按命令
 ./install.sh --all                         # 装到 /usr/local/share/man（需 root）
@@ -60,16 +60,16 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 <!-- stats:begin -->
 
-**1811 个命令**的中文手册，全部在 `zh/man9/` 下。
+**1828 个命令**的中文手册，全部在 `zh/man9/` 下。
 
-清单共 2295 个命令，已译 1811，还剩 484（78% 完成）。
+清单共 2295 个命令，已译 1828，还剩 467（79% 完成）。
 
 日常最常敲的那批基本齐了：文件和目录操作、文本处理、进程查看、用户管理、网络排查、压缩解压、磁盘挂载、终端复用，都能看到中文。
 
 按分类看，缺口最大的是这几类（完整清单见下文「参与翻译」）：
 
 - **容器与虚拟化**（180 条里还缺 180）：`docker` `docker-attach` `docker-bake` `docker-build` `docker-builder` `docker-builder-build` `docker-builder-prune` `docker-checkpoint` `docker-checkpoint-create` `docker-checkpoint-ls` 等
-- **磁盘分区与文件系统**（268 条里还缺 163）：`badblocks` `btrfs` `btrfs-balance` `btrfs-check` `btrfs-convert` `btrfs-device` `btrfs-filesystem` `btrfs-inspect-internal` `btrfs-property` `btrfs-qgroup` 等
+- **磁盘分区与文件系统**（268 条里还缺 146）：`badblocks` `btrfs` `btrfs-balance` `btrfs-check` `btrfs-convert` `btrfs-device` `btrfs-filesystem` `btrfs-inspect-internal` `btrfs-property` `btrfs-qgroup` 等
 - **其它系统工具**（154 条里还缺 136）：`ModemManager` `activate-global-python-argcomplete` `add-apt-repository` `apport-bug` `apport-cli` `apport-collect` `apport-unpack` `apt-add-repository` `apt-extracttemplates` `apt-ftparchive` 等
 - **服务、日志与 systemd**（153 条里还缺 5）：`init` `systemd` `systemd-cryptenroll` `systemd-run` `udevadm` 等
 
@@ -88,7 +88,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 参与翻译
 
-还有 484 个命令没翻。任务清单和翻译规范在 `agent` 分支：
+还有 467 个命令没翻。任务清单和翻译规范在 `agent` 分支：
 
 ```bash
 git fetch origin agent && git checkout agent
