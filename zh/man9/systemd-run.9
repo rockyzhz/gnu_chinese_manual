@@ -1,0 +1,1173 @@
+.ll 140
+.TH "SYSTEMD\-RUN" "9" "" "systemd 259.9" "用户命令"
+.SH "名称"
+systemd-run \- 在临时作用域单元、服务单元，或由 path、socket、timer 触发的服务单元中运行程序
+.SH "概述"
+.HP \w'\fBsystemd\-run\fR\ 'u
+\fBsystemd\-run\fR [OPTIONS...] \fICOMMAND\fR\ [ARGS...] 
+.HP \w'\fBsystemd\-run\fR\ 'u
+\fBsystemd\-run\fR [OPTIONS...] [PATH\ OPTIONS...] {\fICOMMAND\fR\ [ARGS...]}
+.HP \w'\fBsystemd\-run\fR\ 'u
+\fBsystemd\-run\fR [OPTIONS...] [SOCKET\ OPTIONS...] {\fICOMMAND\fR\ [ARGS...]}
+.HP \w'\fBsystemd\-run\fR\ 'u
+\fBsystemd\-run\fR [OPTIONS...] [TIMER\ OPTIONS...] {\fICOMMAND\fR\ [ARGS...]}
+.SH "描述"
+.PP
+\fBsystemd\-run\fR
+可用于创建并启动一个临时的
+\&.service
+或
+\&.scope
+单元，
+并在其中运行指定的
+\fICOMMAND\fR\&.
+它也可用于创建并启动一个临时的
+\&.path、
+\&.socket
+或
+\&.timer
+单元，
+在时间到点时激活一个
+\&.service
+单元\&.
+.PP
+若命令以临时服务单元运行，
+它会像其它任何服务一样被启动并由服务管理器管理，
+因而会像其它任何单元一样
+出现在
+\fBsystemctl list\-units\fR
+的输出中\&.
+它在一个干净且分离的执行环境中运行，
+以服务管理器作为其父进程\&.
+在这种模式下，
+\fBsystemd\-run\fR
+会异步地在后台启动该服务，
+并在命令开始执行后返回
+（除非指定了
+\fB\-\-no\-block\fR、
+\fB\-\-wait\fR、
+\fB\-\-pipe\fR
+或
+\fB\-\-pty\fR，
+见下文）\&.
+.PP
+若命令以临时作用域单元运行，
+则它将由
+\fBsystemd\-run\fR
+自身作为父进程执行，
+因而继承调用方的执行环境\&.
+不过，
+该命令的进程仍由服务管理器像管理常规服务那样管理，
+并会出现在
+\fBsystemctl list\-units\fR
+的输出中\&.
+此时的执行是同步的，
+只在命令结束时才返回\&.
+该模式通过
+\fB\-\-scope\fR
+开关启用
+（见下文）\&.
+.PP
+若命令配合
+\fB\-\-on\-calendar=\fR
+之类的 path、socket 或 timer 选项运行
+（见下文），
+则除该命令对应的服务单元外，
+还会创建一个临时的 path、socket 或 timer 单元\&.
+只有临时的 path、socket 或 timer 单元会立即启动，
+临时的服务单元则由 path、socket 或 timer 单元触发\&.
+若指定了
+\fB\-\-unit=\fR
+选项，
+则可省略
+\fICOMMAND\fR\&.
+在这种情况下，
+\fBsystemd\-run\fR
+只创建一个触发所指定单元的
+\&.path、
+\&.socket
+或
+\&.timer
+单元\&.
+.PP
+默认情况下，
+用
+\fBsystemd\-run\fR
+创建的服务采用
+\fBsimple\fR
+类型，
+细节参见
+\fBsystemd.service\fR(5)
+中
+\fIType=\fR
+的描述\&.
+请注意，
+使用该类型时，
+服务管理器
+（因而也是
+\fBsystemd\-run\fR
+命令）
+在主服务进程的
+\fBfork()\fR
+成功之后
+（即在调用
+\fBexecve()\fR
+之前）
+就认为服务启动成功，
+因此即使所指定的命令无法启动也是如此\&.
+考虑使用
+\fBexec\fR
+服务类型
+（即
+\fB\-\-property=Type=exec\fR），
+以确保只有在所指定的命令行确实成功启动时
+\fBsystemd\-run\fR
+才成功返回\&.
+.PP
+\fBsystemd\-run\fR
+把命令交给服务管理器后，
+管理器会执行变量展开\&.
+这意味着不应被展开的美元字符（"$"）
+必须转义为
+"$$"\&.
+也可用
+\fI\-\-expand\-environment=no\fR
+禁用展开\&.
+.SH "选项"
+.PP
+可识别下列选项：
+.PP
+\fB\-\-scope\fR
+.RS 4
+创建一个临时的
+\&.scope
+单元，
+而不是默认的临时
+\&.service
+单元
+（见上文）\&.
+.sp
+Added in version 206\&.
+.RE
+.PP
+\fB\-\-unit=\fR, \fB\-u\fR
+.RS 4
+使用该单元名，
+而不是自动生成的名字\&.
+.sp
+Added in version 206\&.
+.RE
+.PP
+\fB\-\-property=\fR, \fB\-p\fR
+.RS 4
+为所创建的作用域或服务单元设置一个属性\&.
+该选项接受一个赋值，
+格式与
+\fBsystemctl\fR(1)
+的
+\fBset\-property\fR
+命令相同\&.
+.sp
+Added in version 211\&.
+.RE
+.PP
+\fB\-\-description=\fR
+.RS 4
+为服务、作用域、path、socket 或 timer 单元提供一段描述\&.
+若未指定，
+则用该命令本身作为描述\&.
+参见
+\fBsystemd.unit\fR(5)
+中的
+\fIDescription=\fR\&.
+.sp
+Added in version 206\&.
+.RE
+.PP
+\fB\-\-slice=\fR
+.RS 4
+让新的
+\&.service
+或
+\&.scope
+单元成为所指定切片的一部分，
+而不是
+system\&.slice
+（在
+\fB\-\-system\fR
+模式下运行时）
+或根切片
+（在
+\fB\-\-user\fR
+模式下）\&.
+.sp
+Added in version 206\&.
+.RE
+.PP
+\fB\-\-slice\-inherit\fR
+.RS 4
+让新的
+\&.service
+或
+\&.scope
+单元成为
+\fBsystemd\-run\fR
+自身被调用时所处切片的一部分\&.
+该选项可与
+\fB\-\-slice=\fR
+结合使用，
+此时通过
+\fB\-\-slice=\fR
+指定的切片会放在
+\fBsystemd\-run\fR
+命令被调用时所处的切片之内\&.
+.sp
+例如：
+设
+\fBsystemd\-run\fR
+在切片
+foo\&.slice
+中被调用，
+而
+\fB\-\-slice=\fR
+参数为
+bar\&.
+则该单元会被置于
+foo\-bar\&.slice
+之下\&.
+.sp
+Added in version 246\&.
+.RE
+.PP
+\fB\-\-expand\-environment=\fR\fB\fIBOOL\fR\fR
+.RS 4
+展开命令参数中的环境变量\&.
+若启用（默认），
+以
+"${\fIVARIABLE\fR}"
+指定的环境变量
+会像单元中
+\fIExecStart=\fR
+所指定的命令那样被展开\&.
+使用
+\fI\-\-scope\fR
+时，
+该展开由
+\fBsystemd\-run\fR
+自身执行；
+其它情况下则由派生该命令的服务管理器执行\&.
+请注意，
+这与
+\fBbash\fR(1)
+及其它 shell 中的变量展开相似，但并不相同\&.
+.sp
+关于变量展开的描述，
+参见
+\fBsystemd.service\fR(5)\&.
+若所指定的命令包含或可能包含
+"$"
+符号，
+则禁用变量展开会很有用\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-r\fR, \fB\-\-remain\-after\-exit\fR
+.RS 4
+服务进程终止后，
+让该服务一直保留直到被显式停止\&.
+这有助于在服务运行结束后
+收集关于它的运行时信息\&.
+另见
+\fBsystemd.service\fR(5)
+中的
+\fIRemainAfterExit=\fR\&.
+该选项不可与
+\fB\-\-wait\fR、
+\fB\-\-scope\fR、
+\fB\-\-pty\fR、
+\fB\-\-pty\-late\fR
+或
+\fB\-\-pipe\fR
+组合使用\&.
+.sp
+Added in version 207\&.
+.RE
+.PP
+\fB\-\-send\-sighup\fR
+.RS 4
+终止作用域或服务单元时，
+在 SIGTERM 之后立即发送 SIGHUP\&.
+这有助于向 shell 及类 shell 进程表明连接已断开\&.
+另见
+\fBsystemd.kill\fR(5)
+中的
+\fISendSIGHUP=\fR\&.
+.sp
+Added in version 207\&.
+.RE
+.PP
+\fB\-\-service\-type=\fR
+.RS 4
+设置服务类型\&.
+另见
+\fBsystemd.service\fR(5)
+中的
+\fIType=\fR\&.
+该选项与
+\fB\-\-scope\fR
+一起使用时没有效果\&.
+默认为
+\fBsimple\fR\&.
+.sp
+Added in version 211\&.
+.RE
+.PP
+\fB\-\-uid=\fR, \fB\-\-gid=\fR
+.RS 4
+以指定的 UNIX 用户和用户组运行服务进程\&.
+另见
+\fBsystemd.exec\fR(5)
+中的
+\fIUser=\fR
+和
+\fIGroup=\fR\&.
+.sp
+Added in version 211\&.
+.RE
+.PP
+\fB\-\-nice=\fR
+.RS 4
+以指定的 nice 级别运行服务进程\&.
+另见
+\fBsystemd.exec\fR(5)
+中的
+\fINice=\fR\&.
+.sp
+Added in version 211\&.
+.RE
+.PP
+\fB\-\-working\-directory=\fR
+.RS 4
+以指定的工作目录运行服务进程\&.
+另见
+\fBsystemd.exec\fR(5)
+中的
+\fIWorkingDirectory=\fR\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+\fB\-\-same\-dir\fR, \fB\-d\fR
+.RS 4
+与
+\fB\-\-working\-directory=\fR
+类似，
+但使用调用方当前的工作目录来执行该服务\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+\fB\-\-root\-directory=\fR
+.RS 4
+以指定的根目录运行服务进程\&.
+另见
+\fBsystemd.exec\fR(5)
+中的
+\fIRootDirectory=\fR\&.
+.sp
+请注意，
+该路径是在 systemd\-run 所处的文件系统命名空间中查找的，
+这可能与管理器进程所处的文件系统命名空间不同\&.
+若希望路径在管理器进程的文件系统命名空间中查找，
+请直接使用
+\fIRootDirectory=\fR
+属性\&.
+.sp
+Added in version 259\&.
+.RE
+.PP
+\fB\-\-same\-root\-dir\fR, \fB\-R\fR
+.RS 4
+与
+\fB\-\-root\-directory=\fR
+类似，
+但使用 systemd\-run 进程的根目录作为执行该服务的根目录\&.
+.sp
+Added in version 259\&.
+.RE
+.PP
+\fB\-E \fR\fB\fINAME\fR\fR\fB[=\fR\fB\fIVALUE\fR\fR\fB], \fB\-\-setenv=\fR\fB\fINAME\fR\fR\fB[=\fR\fB\fIVALUE\fR\fR\fB]
+.RS 4
+以指定的环境变量设置运行服务进程\&.
+该参数可多次使用以设置多个变量\&.
+若省略
+"="
+和
+\fIVALUE\fR，
+则使用程序环境中同名变量的值\&.
+.sp
+另见
+\fBsystemd.exec\fR(5)
+中的
+\fIEnvironment=\fR\&.
+.sp
+Added in version 211\&.
+.RE
+.PP
+\fB\-\-pty\fR, \fB\-t\fR
+.RS 4
+调用该命令时，
+临时服务的标准输入、输出和错误
+通过一个伪 TTY 设备
+连接到调用
+\fBsystemd\-run\fR
+时所使用的终端\&.
+这允许把需要交互式用户输入／输出的程序
+（例如交互式命令 shell）
+作为服务来运行\&.
+.sp
+该选项会使
+\fBsystemd\-run\fR
+同步等待临时服务终止，
+类似于指定
+\fB\-\-wait\fR\&.
+若与
+\fB\-\-wait\fR
+一起指定，
+手动断开与该伪 TTY 设备的连接时
+\fBsystemd\-run\fR
+不会退出\&.
+.sp
+请注意，
+\fBmachinectl\fR(1)
+的
+\fBshell\fR
+命令通常是更好的替代方案，
+用于在本地主机或本地容器上请求一个新的交互式登录会话\&.
+.sp
+关于该开关如何与
+\fB\-\-pipe\fR
+结合，
+详见下文\&.
+.sp
+Added in version 219\&.
+.RE
+.PP
+\fB\-\-pty\-late\fR, \fB\-T\fR
+.RS 4
+与
+\fB\-\-pty\fR
+很相似，
+但 PTY 通信只在单元启动完成后才开始\&.
+这实际上意味着，
+使用
+\fB\-\-pty\-late\fR
+时
+\fIExecStartPre=\fR
+期间的 PTY 输入不可用，
+而使用
+\fB\-\-pty\fR
+时（对多数服务类型而言）则可用\&.
+不过，
+若使用该选项，
+则在单元启动期间可用于密码查询
+（参见下文
+\fB\-\-no\-ask\-password\fR）
+的调用 TTY 访问是可用的\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-pipe\fR, \fB\-P\fR
+.RS 4
+若指定，
+则临时服务的标准输入、输出和错误
+从
+\fBsystemd\-run\fR
+命令本身继承\&.
+这允许在 shell 管道中使用
+\fBsystemd\-run\fR\&.
+.sp
+请注意，
+该模式不适合交互式命令 shell 之类，
+因为在终端上调用时服务进程不会成为 TTY 控制器\&.
+那种场合请改用
+\fB\-\-pty\fR\&.
+.sp
+当
+\fB\-\-pipe\fR
+和
+\fB\-\-pty\fR
+同时使用时，
+会自动确定并使用更合适的那个\&.
+具体来说，
+当标准输入、输出和错误连接到 TTY 时使用
+\fB\-\-pty\fR，
+否则使用
+\fB\-\-pipe\fR\&.
+.sp
+该选项会使
+\fBsystemd\-run\fR
+同步等待临时服务终止，
+类似于指定
+\fB\-\-wait\fR\&.
+.sp
+使用该选项时，
+\fBsystemd\-run\fR
+收到的原始文件描述符会原样传给服务进程\&.
+若该服务的权限与
+\fBsystemd\-run\fR
+不同，
+这意味着由于常规的文件描述符访问限制，
+该服务可能无法重新打开所传入的文件描述符\&.
+若被调用的进程是用
+\fBecho "hello" >/dev/stderr\fR
+这种写法向 stderr 写消息的 shell 脚本，
+这可能出问题，
+因为这只在 stderr 能被重新打开时才有效\&.
+为规避这一点，请改用
+\fBecho "hello" >&2\fR
+这种写法，
+它基本等价且避免了该陷阱\&.
+.sp
+Added in version 235\&.
+.RE
+.PP
+\fB\-\-shell\fR, \fB\-S\fR
+.RS 4
+是
+"\-\-pty \-\-same\-dir \-\-wait \-\-collect \-\-service\-type=exec $SHELL"
+的快捷方式，
+即在当前工作目录中、
+以服务上下文请求一个交互式 shell，
+只需一个开关即可访问\&.
+.sp
+Added in version 240\&.
+.RE
+.PP
+\fB\-\-quiet\fR, \fB\-q\fR
+.RS 4
+抑制运行期间的额外信息输出\&.
+这在与
+\fB\-\-pty\fR
+结合时尤其有用，
+因为它会抑制那段解释如何终止 TTY 连接的初始消息\&.
+.sp
+Added in version 219\&.
+.RE
+.PP
+\fB\-v\fR, \fB\-\-verbose\fR
+.RS 4
+运行时显示单元日志输出\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-on\-active=\fR, \fB\-\-on\-boot=\fR, \fB\-\-on\-startup=\fR, \fB\-\-on\-unit\-active=\fR, \fB\-\-on\-unit\-inactive=\fR
+.RS 4
+定义一个相对于不同起点的单调定时器，
+用于启动所指定的命令\&.
+细节参见
+\fBsystemd.timer\fR(5)
+中的
+\fIOnActiveSec=\fR、
+\fIOnBootSec=\fR、
+\fIOnStartupSec=\fR、
+\fIOnUnitActiveSec=\fR
+和
+\fIOnUnitInactiveSec=\fR\&.
+这些选项是
+\fB\-\-timer\-property=\fR
+配合相应属性的快捷方式\&.
+这些选项不可与
+\fB\-\-scope\fR
+或
+\fB\-\-pty\fR
+组合使用\&.
+.sp
+Added in version 218\&.
+.RE
+.PP
+\fB\-\-on\-calendar=\fR
+.RS 4
+定义一个用于启动所指定命令的日历定时器\&.
+参见
+\fBsystemd.timer\fR(5)
+中的
+\fIOnCalendar=\fR\&.
+该选项是
+\fB\-\-timer\-property=OnCalendar=\fR
+的快捷方式\&.
+该选项不可与
+\fB\-\-scope\fR
+或
+\fB\-\-pty\fR
+组合使用\&.
+.sp
+Added in version 218\&.
+.RE
+.PP
+\fB\-\-on\-clock\-change=\fR, \fB\-\-on\-timezone\-change=\fR
+.RS 4
+定义一个基于系统时钟跳变或时区变化的触发器，
+用于启动所指定的命令\&.
+参见
+\fIOnClockChange=\fR
+\fIOnClockChange=\fR
+和
+\fIOnTimezoneChange=\fR
+in
+\fBsystemd.timer\fR(5)\&.
+这些选项分别是
+\fB\-\-timer\-property=OnClockChange=yes\fR
+和
+\fB\-\-timer\-property=OnTimezoneChange=yes\fR
+的快捷方式\&.
+这些选项不可与
+\fB\-\-scope\fR
+或
+\fB\-\-pty\fR
+组合使用\&.
+.sp
+Added in version 242\&.
+.RE
+.PP
+\fB\-\-path\-property=\fR, \fB\-\-socket\-property=\fR, \fB\-\-timer\-property=\fR
+.RS 4
+为所创建的 path、socket 或 timer 单元设置一个属性\&.
+该选项与
+\fB\-\-property=\fR
+类似，
+但作用于临时的 path、socket 或 timer 单元，
+而不是所创建的临时服务单元\&.
+该选项接受一个赋值，
+格式与
+\fBsystemctl\fR(1)
+的
+\fBset\-property\fR
+命令相同\&.
+这些选项不可与
+\fB\-\-scope\fR
+或
+\fB\-\-pty\fR
+组合使用\&.
+.sp
+Added in version 218\&.
+.RE
+.PP
+\fB\-\-no\-block\fR
+.RS 4
+不同步等待单元启动操作完成\&.
+若未指定该选项，
+对临时单元的启动请求会被校验、入队，
+并且
+\fBsystemd\-run\fR
+会等待到该单元的启动完成\&.
+传入该参数时，
+则只做校验和入队\&.
+该选项不可与
+\fB\-\-wait\fR
+或
+\fB\-\-scope\fR
+组合使用\&.
+.sp
+Added in version 220\&.
+.RE
+.PP
+\fB\-\-wait\fR
+.RS 4
+同步等待临时服务终止\&.
+若指定该选项，
+对临时单元的启动请求会被校验、入队并等待\&.
+随后该被调用的单元会受到监视，
+并一直等到它再次被停用
+（最可能是因为所指定的命令已完成）\&.
+退出时会显示关于该单元运行情况的简要信息，
+包括总运行时间
+（若相应的 cgroup 记账设置已启用，
+还包括 CPU、内存、IO 和 IP 的记账数据）
+以及主进程的退出码和状态\&.
+该输出可用
+\fB\-\-quiet\fR
+抑制\&.
+该选项不可与
+\fB\-\-no\-block\fR、
+\fB\-\-remain\-after\-exit\fR、
+\fB\-\-scope\fR
+或各种 path、socket、timer 选项组合使用\&.
+.sp
+Added in version 232\&.
+.RE
+.PP
+\fB\-G\fR, \fB\-\-collect\fR
+.RS 4
+在临时单元完成后卸载它，
+即使它失败了\&.
+通常没有该选项时，
+所有运行过并失败的单元都会留在内存中，
+直到用户用
+\fBsystemctl reset\-failed\fR
+或等效命令显式重置其失败状态\&.
+另一方面，
+运行成功的单元会立即被卸载\&.
+开启该选项后，
+单元的"垃圾回收"更为激进，
+无论其是成功退出还是失败都会卸载\&.
+该选项是
+\fB\-\-property=CollectMode=inactive\-or\-failed\fR
+的快捷方式，
+更多信息参见
+\fBsystemd.unit\fR(5)
+中
+\fICollectMode=\fR
+的解释\&.
+.sp
+Added in version 236\&.
+.RE
+.PP
+\fB\-\-job\-mode=\fR\fB\fIMODE\fR\fR
+.RS 4
+排队新作业时，
+该选项控制如何处理已排队的作业\&.
+.sp
+该选项接受与
+\fBsystemctl\fR(1)
+的
+\fB\-\-job\-mode=\fR
+选项相同的模式值\&.
+默认作业模式为
+"fail"\&.
+.sp
+运行
+\fB\-\-job\-mode=help\fR
+会显示可用的作业模式列表\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-ignore\-failure\fR
+.RS 4
+默认情况下，
+若所指定的命令失败，
+被调用的单元会被标记为失败
+（不过仍可能被卸载，
+参见上文的
+\fB\-\-collect=\fR），
+并在日志中报告这一点\&.
+若指定该开关，
+则这一行为被抑制，
+该命令任何非成功的退出状态／码都被视为成功\&.
+该选项在
+\fB\-\-scope\fR
+模式下不受支持\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-background=\fR\fB\fICOLOR\fR\fR
+.RS 4
+在会话持续期间，
+把终端背景色改为指定的 ANSI 颜色\&.
+所指定的颜色应为 ANSI X3\&.64 SGR 背景色，
+即
+"40"、
+"41"、\&...、
+"47"、
+"48;2;\&..."、
+"48;5;\&..."
+之类的字符串\&.
+细节参见
+\m[blue]\fBANSI Escape Code (Wikipedia)\fR\m[]\&\s-2\u[1]\d\s+2\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-user\fR
+.RS 4
+与调用者的服务管理器通信，
+而不是系统的服务管理器\&.
+.RE
+.PP
+\fB\-\-system\fR
+.RS 4
+与系统的服务管理器通信\&.
+这是隐含的默认值\&.
+.RE
+.PP
+\fB\-H\fR, \fB\-\-host=\fR
+.RS 4
+在远程执行该操作\&.
+指定一个主机名，
+或用
+"@"
+分隔的用户名和主机名，
+以连接到该处\&.
+主机名可以可选地后缀一个 ssh 正在监听的端口
+（用
+":"
+分隔），
+再后缀一个容器名
+（用
+"/"
+分隔），
+后者直接连接到指定主机上的特定容器\&.
+这将使用 SSH 与远程的 machine manager 实例通信\&.
+容器名可用
+\fBmachinectl \-H \fR\fB\fIHOST\fR\fR 枚举\&.
+IPv6 地址请放在方括号中\&.
+.RE
+.PP
+\fB\-M\fR, \fB\-\-machine=\fR
+.RS 4
+在本地容器中执行操作\&.
+指定要连接的容器名，
+可选用 "@" 分隔的用户名作为前缀表示以谁的身份连接\&.
+"@"
+字符\&.
+若在容器名的位置使用特殊字符串
+"\&.host"，
+则建立到本地系统的连接
+（这对于连接特定用户的用户总线很有用：
+"\-\-user \-\-machine=lennart@\&.host"）\&.
+若不使用
+"@"
+语法，
+则以 root 用户身份建立连接\&.
+若使用
+"@"
+语法，
+则左端或右端可以省略（但不能同时省略），
+此时默认使用本地用户名和
+"\&.host"\&.
+.RE
+.PP
+\fB\-C\fR, \fB\-\-capsule=\fR
+.RS 4
+在胶囊上执行操作\&.
+指定要连接的胶囊名\&.
+关于胶囊的细节，
+参见
+\fBcapsule@\.service\fR(5)\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fB\-\-no\-ask\-password\fR
+.RS 4
+不向用户查询特权操作的认证凭据\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短帮助文本并退出\&.
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出\&.
+接受下列之一：
+"short"
+（尽可能短的输出，
+不含任何多余空白或换行）、
+"pretty"
+（同一内容的美化版本，
+带缩进和换行）或
+"off"
+（关闭 JSON 输出，默认值）\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出送入分页器\&.
+目前这只适用于
+\fB\-\-help\fR\&.
+（正常运行期间不会启动分页器\&.）
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-json=\fR
+不可与
+\fB\-\-scope\fR、
+\fB\-\-pty\fR、
+\fB\-\-pty\-late\fR、
+\fB\-\-pipe\fR、
+\fB\-\-verbose\fR
+或 path、socket、timer 选项组合使用\&.
+.PP
+第一个非选项参数之后的所有命令行参数
+都成为所启动进程命令行的一部分\&.
+
+.SH "退出状态"
+.PP
+成功时返回 0\&.
+若
+\fBsystemd\-run\fR
+未能启动该服务，
+则返回非零值\&.
+若
+\fBsystemd\-run\fR
+等待该服务终止，
+则返回值将从该服务传播\&.
+成功时返回 0，
+包括 systemd 认为服务已干净退出的所有情形，
+关于
+\fISuccessExitStatus=\fR
+的讨论参见
+\fBsystemd.service\fR(5)\&.
+.SH "示例"
+.PP
+\fB示例\ \&1.\ \&记录 systemd 为服务提供的环境变量\fR
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+# systemd\-run env
+Running as unit: run\-19945\&.service
+# journalctl \-u run\-19945\&.service
+Sep 08 07:37:21 bupkis systemd[1]: Starting /usr/bin/env\&.\&.\&.
+Sep 08 07:37:21 bupkis systemd[1]: Started /usr/bin/env\&.
+Sep 08 07:37:21 bupkis env[19948]: PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+Sep 08 07:37:21 bupkis env[19948]: LANG=en_US\&.UTF\-8
+Sep 08 07:37:21 bupkis env[19948]: BOOT_IMAGE=/vmlinuz\-3\&.11\&.0\-0\&.rc5\&.git6\&.2\&.fc20\&.x86_64
+.fi
+.if n \{
+.RE
+.}
+.PP
+\fB示例\ \&2.\ \&限制命令可用的资源\fR
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+# systemd\-run \-p IOWeight=10 updatedb
+.fi
+.if n \{
+.RE
+.}
+.PP
+该命令调用
+\fBupdatedb\fR(8)
+工具，
+但把它的块 I/O 权重降低到 10\&.
+关于
+\fBIIOWeight=\fR
+属性的更多信息，
+参见
+\fBsystemd.resource-control\fR(5)\&.
+.PP
+\fB示例\ \&3.\ \&在指定时间运行命令\fR
+.PP
+下列命令会在 30 秒后触摸一个文件。
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+# date; systemd\-run \-\-on\-active=30 \-\-timer\-property=AccuracySec=100ms /bin/touch /tmp/foo
+Mon Dec  8 20:44:24 KST 2014
+Running as unit: run\-71\&.timer
+Will run service as unit: run\-71\&.service
+# journalctl \-b \-u run\-71\&.timer
+\-\- Journal begins at Fri 2014\-12\-05 19:09:21 KST, ends at Mon 2014\-12\-08 20:44:54 KST\&. \-\-
+Dec 08 20:44:38 container systemd[1]: Starting /bin/touch /tmp/foo\&.
+Dec 08 20:44:38 container systemd[1]: Started /bin/touch /tmp/foo\&.
+# journalctl \-b \-u run\-71\&.service
+\-\- Journal begins at Fri 2014\-12\-05 19:09:21 KST, ends at Mon 2014\-12\-08 20:44:54 KST\&. \-\-
+Dec 08 20:44:48 container systemd[1]: Starting /bin/touch /tmp/foo\&.\&.\&.
+Dec 08 20:44:48 container systemd[1]: Started /bin/touch /tmp/foo\&.
+.fi
+.if n \{
+.RE
+.}
+.PP
+\fB示例\ \&4.\ \&允许访问 tty\fR
+.PP
+下列命令调用
+\fBbash\fR(1)
+作为服务运行，
+并把其标准输入、输出和错误传给调用的 TTY\&.
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+# systemd\-run \-t \-\-send\-sighup bash
+.fi
+.if n \{
+.RE
+.}
+.PP
+\fB示例\ \&5.\ \&以用户服务启动 screen\fR
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+$ systemd\-run \-\-scope \-\-user screen
+Running scope as unit run\-r14b0047ab6df45bfb45e7786cc839e76\&.scope\&.
+
+$ screen \-ls
+There is a screen on:
+        492\&.\&.laptop     (Detached)
+1 Socket in /var/run/screen/S\-fatima\&.
+.fi
+.if n \{
+.RE
+.}
+.PP
+这会把
+\fBscreen\fR
+进程作为一个作用域单元启动，
+其父进程是由
+user@\&.service
+启动的
+\fBsystemd \-\-user\fR
+进程\&.
+这里用
+\fBsystemd.scope\fR(5)
+单元而不是
+\fBsystemd.service\fR(5)
+单元，
+是因为
+\fBscreen\fR
+在从终端分离时就会退出，
+而服务单元会被终止\&.
+把
+\fBscreen\fR
+作为用户单元运行的好处是
+它不属于会话作用域\&.
+若在
+\fBlogind.conf\fR(5)
+中配置了
+\fIKillUserProcesses=yes\fR
+（默认为
+"no"），
+则用户从该会话登出时
+会话作用域会被终止\&.
+.PP
+user@\&.service
+会在启动期间自动启动，
+即使用户尚未登录，
+且该服务在用户登出时不会被终止\&.
+.PP
+启用 lingering 允许用户在不登录的情况下运行进程，
+例如让
+\fBscreen\fR
+在用户登出后继续存在，
+即使会话作用域被终止\&.
+在默认配置下，
+用户可以为自己启用 lingering：
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+$ loginctl enable\-linger
+.fi
+.if n \{
+.RE
+.}
+.PP
+\fB示例\ \&6.\ \&由管理器进行变量展开\fR
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+$ systemd\-run \-t echo "<${INVOCATION_ID}>" \*(Aq<${INVOCATION_ID}>\*(Aq
+      <> <5d0149bfa2c34b79bccb13074001eb20>
+.fi
+.if n \{
+.RE
+.}
+.PP
+第一个参数由 shell 展开（双引号），
+而第二个不由 shell 展开（单引号）\&.
+\fBecho\fR(1)
+被调用的参数数组是 ["/usr/bin/echo",
+"<>",
+"<${INVOCATION_ID}>"]，
+随后
+\fBsystemd\fR(1)
+生成
+\fI${INVOCATION_ID}\fR
+并把它替换进命令行\&.
+这种替换无法在客户端一侧完成，
+因为在调用发生之前并不知道将为该服务设置的目标 ID\&.
+.PP
+\fB示例\ \&7.\ \&使用 shell 进行变量展开和输出重定向\fR
+.PP
+\fBsystemd\fR(1)
+的变量展开可用
+\fI\-\-expand\-environment=no\fR
+禁用\&.
+.PP
+若待执行的命令中含美元字符、
+而转义它们又不方便，
+禁用变量展开会很有用\&.
+例如在使用 shell 时：
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+$ systemd\-run \-\-expand\-environment=no \-t bash \e
+      \-c \*(Aqecho $SHELL $$ >/dev/stdout\*(Aq
+/bin/bash 12345
+.fi
+.if n \{
+.RE
+.}
+.PP
+最后一个参数被原样传给
+\fBbash\fR(1)
+shell，
+该 shell 由服务单元启动\&.
+shell 把
+"$SHELL"
+展开为 shell 的路径，
+把
+"$$"
+展开为它的进程号，
+随后这些字符串被传给
+\fBecho\fR
+内建命令
+并打印到标准输出
+（此处连接到调用的终端）\&.
+.PP
+\fB示例\ \&8.\ \&返回值\fR
+.sp
+.if n \{
+.RS 4
+.}
+.nf
+$ systemd\-run \-\-user \-\-wait true
+$ systemd\-run \-\-user \-\-wait \-p SuccessExitStatus=11 bash \-c \*(Aqexit 11\*(Aq
+$ systemd\-run \-\-user \-\-wait \-p SuccessExitStatus=SIGUSR1 \-\-expand\-environment=no \e
+      bash \-c \*(Aqkill \-SIGUSR1 $$\*(Aq
+.fi
+.if n \{
+.RE
+.}
+.PP
+这三次调用都会成功，
+即以退出码 0 终止\&.
+.SH "相关命令"
+.PP
+\fBsystemd\fR(1), \fBsystemctl\fR(1), \fBsystemd.unit\fR(5), \fBsystemd.service\fR(5), \fBsystemd.scope\fR(5), \fBsystemd.slice\fR(5), \fBsystemd.exec\fR(5), \fBsystemd.resource-control\fR(5), \fBsystemd.timer\fR(5), \fBsystemd-mount\fR(1), \fBmachinectl\fR(1), \fBrun0\fR(1)
+.SH "注意事项"
+.IP " 1." 4
+ANSI Escape Code (Wikipedia)
+.RS 4
+.ad l
+\%https://en.wikipedia.org/wiki/ANSI_escape_code#SGR_(Select_Graphic_Rendition)_parameters
+.RE
