@@ -1,0 +1,110 @@
+.ll 140
+.TH "LVMDUMP" "9" "LVM TOOLS 2.03.31(2) (2025-02-27)" "Red Hat, Inc." "系统管理命令"
+.SH "名称"
+lvmdump \- 创建 lvm2 信息转储，用于诊断目的
+.SH "概述"
+.B lvmdump
+.RB [ \-a ]
+.RB [ \-c ]
+.RB [ \-d
+.IR directory ]
+.RB [ \-h ]
+.RB [ \-l ]
+.RB [ \-m ]
+.RB [ \-p ]
+.RB [ \-s ]
+.RB [ \-u ]
+.SH "描述"
+lvmdump 是一个转储有关 LVM2 各种信息的工具\&.
+默认情况下，它会创建一个 tarball，适合随问题报告一起提交\&.
+.P
+该 tarball 的内容如下：
+.na
+.PD 0
+.IP \[bu] 2
+dmsetup info
+.IP \[bu]
+当前运行进程的列表
+.IP \[bu]
+\fI/var/log/messages\fP 中的近期条目（包含系统消息）
+.IP \[bu]
+完整的 lvm 配置与缓存（\fI/etc/lvm\fP 的内容）
+.IP \[bu]
+\fI/dev\fP 下存在的设备节点列表
+.IP \[bu]
+\fI/sys/block\fP 下存在的文件列表
+.IP \[bu]
+\fI/sys/devices/virtual/block\fP 下存在的文件列表
+.IP \[bu]
+若用 \-m 启用，还会包含元数据转储
+.IP \[bu]
+若用 \-a 启用，还会包含 vgscan、pvscan 的调试输出，
+以及所有可用卷组、物理卷和逻辑卷的列表
+.IP \[bu]
+若用 \-l 启用，且 lvmetad 正在运行，则包含其状态
+.IP \[bu]
+若用 \-p 启用，且 lvmpolld 正在运行，则包含其状态
+.IP \[bu]
+若用 \-s 启用，则包含系统信息与上下文
+.IP \[bu]
+若用 \-u 启用，则包含 udev 信息与上下文
+.PD
+.ad
+.SH "选项"
+.TP
+.B \-a
+高级收集\&.
+\fB警告\fP：如果 lvm 已经挂起，那么使用 \fB\-a\fP 时该脚本也可能挂起\&.
+.TP
+.B \-d \fIdirectory
+转储到目录而不是 tarball\&.
+默认情况下，lvmdump 会生成单个包含全部信息的压缩 tarball\&.
+使用该选项，可以让它只生成原始的转储目录树，根目录为 \fIdirectory\fP\&.
+.TP
+.B \-h
+打印帮助消息\&.
+.TP
+.B \-l
+若 \fBlvmetad\fP(8) 守护进程正在运行，则包含其转储\&.
+该转储包含当前存储在 lvmetad 中的缓存信息：VG 元数据、
+PV 元数据，以及这些元数据之间用于快速访问的各种映射\&.
+.TP
+.B \-m
+从 PV 收集 LVM 元数据\&.
+该选项会为系统中可见的所有 PV 生成元数据区的 1:1 转储，
+这可能使转储体积显著增大\&.
+不过，元数据转储可能是很有价值的诊断资源\&.
+.TP
+.B \-p
+若 \fBlvmpolld\fP(8) 守护进程正在运行，则包含其转储\&.
+该转储包含该守护进程当前监视的所有进行中的操作，
+以及所有已完成但尚未被收集的轮询操作结果的部分历史（含原因）\&.
+.TP
+.B \-s
+收集系统信息与上下文\&.
+目前包括调用 lsblk 命令收集的信息，以及各种 systemd 信息与上下文：
+系统中存在的 systemd 单元的整体状态、控制 LVM 功能的单元的更详细状态，
+以及本次启动的 systemd 日志内容\&.
+.TP
+.B \-u
+收集 udev 信息与上下文：\fI/etc/udev/udev.conf\fP 文件、
+udev 守护进程版本（'udevadm info \-\-version' 命令的输出）、
+系统当前使用的 udev 规则（\fI/lib/udev/rules.d\fP 与 \fI/etc/udev/rules.d\fP 目录的内容）、
+/lib/udev 目录中的文件列表，以及当前 udev 数据库内容的转储
+（'udevadm info \-\-export\-db' 命令的输出）\&.
+.SH "环境变量"
+.TP
+.B LVM_BINARY
+要使用的 LVM2 二进制程序\&.
+默认值为 "\fBlvm\fP"\&.
+例如，有时可能需要把它设为 "\fI/usr/bin/lvm.static\fP"\&.
+.TP
+.B DMSETUP_BINARY
+要使用的 dmsetup 二进制程序\&.
+默认值为 "\fBdmsetup\fP"\&.
+.SH "相关命令"
+.BR lvm (8),
+.BR lvmpolld (8),
+.P
+.BR udev (8),
+.BR udevadm (8)
