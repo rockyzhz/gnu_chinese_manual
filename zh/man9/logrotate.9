@@ -1,0 +1,1167 @@
+.ll 140
+.TH "LOGROTATE" "9" "3.22.0" "Linux" "系统管理命令"
+.SH "名称"
+logrotate \(hy 轮转、压缩并邮寄系统日志
+.SH "概述"
+.PP
+\fBlogrotate\fR
+\fR[\fB\-\-force\fR]
+\fR[\fB\-\-debug\fR]
+\fR[\fB\-\-state\fR \fIfile\fR]
+\fR[\fB\-\-skip-state-lock\fR]
+\fR[\fB\-\-wait-for-state-lock\fR]
+\fR[\fB\-\-verbose\fR]
+\fR[\fB\-\-log\fR \fIfile\fR]
+\fR[\fB\-\-mail\fR \fIcommand\fR]
+\fIconfig_file\fR
+\fR[\fIconfig_file2 ...\fR]
+.SH "描述"
+.PP
+\fBlogrotate\fR
+旨在简化对产生大量日志文件的系统的管理\&.
+它允许自动轮转、压缩、删除和邮寄日志文件\&.
+每个日志文件都可以按日、周、月处理，
+或在增长过大时处理\&.
+.P
+通常
+\fBlogrotate\fR
+作为每日 cron 作业运行\&.
+除非该日志的判据基于日志大小、
+且
+\fBlogrotate\fR
+每天被运行多次，
+或使用了
+\fB\-f\fR
+或
+\fB\-\-force\fR
+选项，
+否则它一天内不会修改某个日志多于一次\&.
+.P
+命令行上可以给出任意数量的配置文件\&.
+靠后的配置文件可以覆盖靠前文件中的选项，
+因此
+\fBlogrotate\fR
+配置文件的列出顺序很重要\&.
+通常应使用一个包含了所有其它必要配置文件的配置文件\&.
+关于如何用
+\fBinclude\fR
+指令实现这一点，
+详见下文\&.
+若命令行上给出的是一个目录，
+则该目录中的每个文件都被用作配置文件\&.
+.P
+若未给出任何命令行参数，
+\fBlogrotate\fR
+会打印版本和版权信息，
+以及一份简短的使用摘要\&.
+若轮转日志过程中发生任何错误，
+\fBlogrotate\fR
+将以非零状态退出，
+尽管状态文件仍会被更新\&.
+.SH "选项"
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+告诉
+\fBlogrotate\fR
+强制进行轮转，
+即使它认为没有必要\&.
+在向
+\fBlogrotate\fR
+配置文件添加新条目之后，
+或旧日志文件被手工删除之后，
+这有时会很有用，
+因为新文件会被创建，
+日志记录也会继续正确进行\&.
+.TP
+\fB\-d\fR, \fB\-\-debug\fR
+打开调试模式，
+即不对日志做任何改动，
+也不更新
+\fBlogrotate\fR
+状态文件\&.
+只打印调试消息\&.
+.TP
+\fB\-s\fR, \fB\-\-state\fR \fIstatefile\fR
+告诉
+\fBlogrotate\fR
+使用备用的状态文件\&.
+若
+\fBlogrotate\fR
+以不同用户身份为不同的日志文件集合运行，
+这会很有用\&.
+为防止并行执行，
+\fBlogrotate\fR
+默认会在状态文件上获取锁；
+若无法获取，
+\fBlogrotate\fR
+将以值 3 退出\&.
+默认状态文件是
+\fI/var/lib/logrotate/status\fR\&.
+若给定的状态文件是
+\fI/dev/null\fR，
+则
+\fBlogrotate\fR
+不会尝试锁定或写入该状态文件\&.
+.TP
+\fB\-\-skip-state-lock\fR
+不对状态文件加锁，
+例如在不支持加锁或禁止加锁时\&.
+.TP
+\fB\-\-wait-for-state-lock\fR
+等待状态文件上的锁被另一个 logrotate 进程释放\&.
+该选项可能导致 logrotate 无限期等待\&.
+请谨慎使用\&.
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+打开详细模式，
+例如在轮转过程中显示消息\&.
+.TP
+\fB\-l\fR, \fB\-\-log\fR \fIfile\fR
+告诉
+\fBlogrotate\fR
+把详细输出记录到 log_file\&.
+记录到该文件的详细输出
+与带
+\fB\-v\fR
+开关运行时相同\&.
+每次执行
+\fBlogrotate\fR
+都会覆写该日志文件\&.
+.TP
+\fB\-m\fR, \fB\-\-mail\fR \fIcommand\fR
+告诉
+\fBlogrotate\fR
+在邮寄日志时使用哪个命令\&.
+该命令应接受下列参数：
+.IP
+1) 用 '-s subject' 给出的消息主题
+.br
+2) 收件人。
+.IP
+该命令随后必须从标准输入读取消息，
+并把它邮寄给收件人\&.
+默认的邮件命令是
+\fI/usr/bin/mail\fR\&.
+.TP
+\fB\-\-usage\fR
+打印简短的使用消息\&.
+.TP
+\fB\-?\fR, \fB\-\-help\fR
+打印帮助消息\&.
+.TP
+\fB\-\-version\fR
+显示版本信息\&.
+.SH "配置文件"
+.PP
+\fBlogrotate\fR
+从命令行上指定的一系列配置文件
+中读取关于它应当处理的日志文件的一切信息\&.
+每个配置文件可以设置全局选项
+（局部定义覆盖全局定义，
+靠后的定义覆盖靠前的定义）
+并指定要轮转的日志文件\&.
+全局选项不影响之前的 include 指令\&.
+一个简单的配置文件看起来像这样：
+.nf
+.ta +8n
+# sample logrotate configuration file
+compress
+
+/var/log/messages {
+    rotate 5
+    weekly
+    postrotate
+        /usr/bin/killall \-HUP syslogd
+    endscript
+}
+
+"/var/log/httpd/access.log" /var/log/httpd/error.log {
+    rotate 5
+    mail recipient@example.org
+    size 100k
+    sharedscripts
+    postrotate
+        /usr/bin/killall \-HUP httpd
+    endscript
+}
+
+/var/log/news/* {
+    monthly
+    rotate 2
+    olddir /var/log/news/old
+    missingok
+    sharedscripts
+    postrotate
+        kill \-HUP $(cat /var/run/inn.pid)
+    endscript
+    nocompress
+}
+
+~/log/*.log {}
+
+.fi
+.PP
+开头几行设置全局选项；
+在示例中，
+日志在轮转之后会被压缩\&.
+请注意，
+只要该行第一个非空白字符是
+\fB#\fR，
+注释就可以出现在配置文件的任何位置\&.
+
+取值与指令之间以空白和／或一个可选的 = 分隔\&.
+数字必须用
+\fBstrtoul\fR(3)
+能理解的格式指定\&.
+
+配置文件的下一节定义了如何处理日志文件
+\fI/var/log/messages\fR\&.
+该日志会经过五次每周轮转后被删除\&.
+在日志文件被轮转之后
+（但在旧版本日志被压缩之前），
+会执行命令
+\fI/usr/bin/killall \-HUP syslogd\fR\&.
+
+下一节定义了
+\fI/var/log/httpd/access.log\fR
+和
+\fI/var/log/httpd/error.log\fR
+两者的参数\&.
+每个文件在增长超过 100\ 千字节时轮转一次，
+旧日志文件在经过 5 次轮转后
+会被邮寄（未压缩）给 recipient@\:example.org，
+而不是被删除\&.
+\fBsharedscripts\fR
+表示
+\fBpostrotate\fR
+脚本只为本节运行一次，
+而不是每个被轮转的日志各运行一次\&.
+请注意，
+日志文件名可以放在引号内
+（若文件名含空格则必须加引号）\&.
+适用常规的 shell 引号规则，
+支持
+\fB'\fR、
+\fB"\fR
+和
+\fB\e\fR
+字符\&.
+
+下一节定义了
+\fI/var/log/news\fR
+中所有文件的参数\&.
+每个文件按月轮转\&.
+
+最后一节使用波浪号展开，
+来轮转当前用户主目录中的日志文件\&.
+只有当你的 glob 库支持波浪号展开时才可用\&.
+GNU glob 确实支持这一点\&.
+
+请谨慎使用通配符\&.
+若你指定 *，
+\fBlogrotate\fR
+会轮转所有文件，
+包括此前已轮转的文件\&.
+规避办法是使用
+\fBolddir\fR
+指令，
+或使用更精确的通配符
+（例如 *.log）\&.
+
+请注意，
+默认在使用
+\fBsystemd\fR(1)
+时，
+\fIProtectSystem=full\fR
+选项已在
+\fIlogrotate.service\fR
+文件中设置\&.
+这会阻止
+\fBlogrotate\fR
+修改
+\fI/etc\fR
+和
+\fI/usr\fR
+中的日志\&.
+
+以下是关于可包含在
+\fBlogrotate\fR
+配置文件中的各指令的更多信息：
+.SH "配置文件指令"
+.SS "轮转"
+.TP
+\fBrotate \fIcount\fR
+日志文件在被删除或邮寄到
+\fBmail\fR
+指令所指定地址之前，
+会轮转
+\fIcount\fR
+次\&.
+若
+\fIcount\fR
+为 0，
+旧版本会被删除而不是轮转\&.
+若
+\fIcount\fR
+为 \-1，
+旧日志完全不会被删除，
+但它们仍受
+\fBmaxage\fR
+影响
+（请谨慎使用，
+可能浪费性能和磁盘空间）\&.
+默认为 0\&.
+.TP
+\fBolddir \fIdirectory\fR
+日志被移入
+\fIdirectory\fR
+以进行轮转\&.
+除非使用
+\fBcopy\fR、
+\fBcopytruncate\fR
+或
+\fBrenamecopy\fR
+选项，
+否则
+\fIdirectory\fR
+必须与被轮转的日志文件位于同一物理设备上\&.
+除非指定绝对路径名，
+否则假定
+\fIdirectory\fR
+相对于存放该日志文件的目录\&.
+使用该选项时，
+日志的所有旧版本都会归入
+\fIdirectory\fR\&.
+该选项可被
+\fBnoolddir\fR
+选项覆盖\&.
+.TP
+\fBnoolddir\fR
+日志在其通常所在的目录中轮转
+（这会覆盖
+\fBolddir\fR
+选项）\&.
+.TP
+\fBsu \fIuser\fR \fIgroup\fR
+以该用户和用户组轮转日志文件，
+而不使用默认的用户／用户组（通常是 root）\&.
+\fIuser\fR
+指定用于轮转的用户，
+\fIgroup\fR
+指定用于轮转的用户组
+（细节参见「用户与用户组」一节）\&.
+若此处指定的用户／用户组
+没有足够权限按
+\fBcreate\fR
+指令中指定的所有权创建文件，
+就会导致错误\&.
+若
+\fBlogrotate\fR
+以 root 权限运行，
+建议使用
+\fBsu\fR
+指令来轮转那些直接或间接由非特权用户控制的目录中的文件\&.
+.SS "频率"
+.TP
+\fBhourly\fR
+日志文件每小时轮转一次\&.
+请注意，
+通常
+\fBlogrotate\fR
+被配置为每日由 cron 运行
+（或在使用
+\fBsystemd\fR(1)
+时由
+\fIlogrotate.timer\fR
+运行）\&.
+你必须更改该配置并每小时运行
+\fBlogrotate\fR，
+才能真正做到每小时轮转日志\&.
+.TP
+\fBdaily\fR
+日志文件每天轮转一次\&.
+.TP
+\fBweekly\fR [\fIweekday\fR]
+日志文件每个
+\fIweekday\fR
+轮转一次，
+或者若距上次轮转已至少过去 7 天则轮转一次
+（忽略具体时间）\&.
+\fIweekday\fR
+的解释如下：
+0 表示星期日，
+1 表示星期一，
+\&.\|.\|.\|.\&，
+6 表示星期六；
+特殊值 7 表示每 7 天一次，
+不论星期几\&.
+若省略
+\fIweekday\fR
+参数，默认为 0\&.
+.TP
+\fBmonthly\fR
+日志文件在每月第一次运行
+\fBlogrotate\fR
+时轮转
+（通常是每月第一天）\&.
+.TP
+\fByearly\fR
+若当前年份与上次轮转的年份不同，
+则轮转日志文件\&.
+.TP
+\fBsize \fIsize\fR
+只有当日志文件增长超过
+\fIsize\fR
+字节时才轮转\&.
+若
+\fIsize\fR
+后跟
+\fIk\fR，
+则大小假定为千字节\&.
+若使用
+\fIM\fR，
+则大小为兆字节；
+若使用
+\fIG\fR，
+则大小为吉字节\&.
+因此
+\fIsize 100\fR、
+\fIsize 100k\fR、
+\fIsize 100M\fR
+和
+\fIsize 100G\fR
+都是有效的\&.
+该选项与时间间隔选项互斥，
+且若它写在时间判据之后，
+则会使日志文件无视上次轮转时间而被轮转
+（以最后指定的选项为准）\&.
+.SS "文件选择"
+.TP
+\fBmissingok\fR
+若日志文件缺失，
+则继续处理下一个而不发出错误消息\&.
+另见
+\fBnomissingok\fR\&.
+.TP
+\fBnomissingok\fR
+若日志文件不存在，
+则发出错误\&.
+这是默认行为\&.
+.TP
+\fBignoreduplicates\fR
+忽略日志文件后续的任何匹配\&.
+.TP
+\fBifempty\fR
+即使日志文件为空也轮转它，
+覆盖
+\fBnotifempty\fR
+选项
+（\fBifempty\fR
+是默认值）\&.
+.TP
+\fBnotifempty\fR
+若日志为空则不轮转
+（这会覆盖
+\fBifempty\fR
+选项）\&.
+.TP
+\fBminage\fR \fIcount\fR
+不轮转年龄小于 <count> 天的日志\&.
+.TP
+\fBmaxage\fR \fIcount\fR
+删除比 <count> 天更旧的已轮转日志\&.
+只有在该日志文件需要轮转时才检查其年龄\&.
+\fBrotate \-1\fR
+不会妨碍删除\&.
+若配置了
+\fBmaillast\fR
+和
+\fBmail\fR，
+则这些文件会被邮寄到所配置的地址\&.
+.TP
+\fBminsize\fR \fIsize\fR
+日志文件增长超过
+\fIsize\fR
+字节时轮转，
+但不会早于另外指定的时间间隔
+（\fBdaily\fR、
+\fBweekly\fR、
+\fBmonthly\fR
+或
+\fByearly\fR）\&.
+相关的
+\fBsize\fR
+选项与之类似，
+只是它与时间间隔选项互斥，
+且若它写在时间判据之后，
+则会使日志文件无视上次轮转时间而被轮转
+（以最后指定的选项为准）\&.
+使用
+\fBminsize\fR
+时，
+日志文件的大小和时间戳都会被考虑\&.
+.TP
+\fBmaxsize\fR \fIsize\fR
+日志文件增长超过
+\fIsize\fR
+字节时轮转，
+即使那早于另外指定的时间间隔
+（\fBdaily\fR、
+\fBweekly\fR、
+\fBmonthly\fR
+或
+\fByearly\fR）\&.
+相关的
+\fBsize\fR
+选项与之类似，
+只是它与时间间隔选项互斥，
+且若它写在时间判据之后，
+则会使日志文件无视上次轮转时间而被轮转
+（以最后指定的选项为准）\&.
+使用
+\fBmaxsize\fR
+时，
+日志文件的大小和时间戳都会被考虑\&.
+.TP
+\fBtabooext\fR [+] \fIlist\fR
+更改当前的禁忌扩展名列表
+（关于禁忌扩展名的信息，
+参见
+\fBinclude\fR
+指令）\&.
+若扩展名列表前带 +，
+则扩充当前的禁忌扩展名列表，
+否则替换它\&.
+启动时，
+禁忌扩展名列表为
+.IR ,v ,
+.IR .bak ,
+.IR .cfsaved ,
+.IR .disabled ,
+.IR .dpkg\-bak ,
+.IR .dpkg\-del ,
+.IR .dpkg\-dist ,
+.IR .dpkg\-new ,
+.IR .dpkg\-old ,
+.IR .dpkg\-tmp ,
+.IR .new ,
+.IR .old ,
+.IR .orig ,
+.IR .rhn\-cfg\-tmp\-* ,
+.IR .rpmnew ,
+.IR .rpmorig ,
+.IR .rpmsave ,
+.IR .swp ,
+.IR .ucf\-dist ,
+.IR .ucf\-new ,
+.IR .ucf\-old ,
+.IR ~
+.TP
+\fBtaboopat\fR [+] \fIlist\fR
+更改当前的禁忌 glob 模式列表
+（关于禁忌扩展名和模式的信息，
+参见
+\fBinclude\fR
+指令）\&.
+若模式列表前带 +，
+则扩充当前的禁忌模式列表，
+否则替换它\&.
+启动时，
+禁忌模式列表为空\&.
+.SS "文件与目录"
+.TP
+\fBcreate \fImode\fR \fIowner\fR \fIgroup\fR, \fBcreate \fIowner\fR \fIgroup\fR
+在轮转之后（在运行
+\fBpostrotate\fR
+脚本之前）立即创建日志文件
+（使用与刚被轮转的日志文件相同的文件名）\&.
+\fImode\fR
+以八进制指定日志文件的模式
+（与
+\fBchmod\fR(2)
+相同），
+\fIowner\fR
+指定拥有该日志文件的用户，
+\fIgroup\fR
+指定该日志文件所属的用户组
+（细节参见「用户与用户组」一节）\&.
+日志文件的任何属性都可以省略，
+此时新文件在被省略的属性上
+使用与原日志文件相同的取值\&.
+该选项可用
+\fBnocreate\fR
+选项禁用\&.
+.TP
+\fBnocreate\fR
+不创建新的日志文件
+（这会覆盖
+\fBcreate\fR
+选项）\&.
+.TP
+\fBcreateolddir \fImode\fR \fR[\fIowner\fR \fR[\fIgroup\fR]\fR], \fBcreateolddir \fR[\fIowner\fR \fR[\fIgroup\fR]
+若
+\fBolddir\fR
+指令所指定的目录不存在，
+则创建它\&.
+\fImode\fR
+以八进制指定
+\fBolddir\fR
+目录的模式
+（与
+\fBchmod\fR(2)
+相同），
+\fIowner\fR
+指定拥有该
+\fBolddir\fR
+目录的用户，
+\fIgroup\fR
+指定该
+\fBolddir\fR
+目录所属的用户组
+（细节参见「用户与用户组」一节）\&.
+若未指定
+\fImode\fR，
+则假定为
+\fB0755\fR\&.
+该选项可用
+\fBnocreateolddir\fR
+选项禁用\&.
+.TP
+\fBnocreateolddir\fR
+当
+\fBolddir\fR
+目录不存在时，
+\fBlogrotate\fR
+不创建它\&.
+.TP
+\fBcopy\fR
+复制日志文件，
+但完全不对原文件做任何改动\&.
+例如，
+该选项可用于对当前日志文件制作快照，
+或当某个其它工具需要截断或解析该文件时使用\&.
+使用该选项时，
+\fBcreate\fR
+选项不会起作用，
+因为旧日志文件仍留在原处\&.
+\fBcopy\fR
+选项允许用
+\fBolddir\fR
+指令把轮转后的日志文件存放到不同设备上\&.
+.TP
+\fBnocopy\fR
+不复制原日志文件，
+把它留在原处
+（这会覆盖
+\fBcopy\fR
+选项）\&.
+.TP
+\fBcopytruncate\fR
+在创建副本之后，
+就地（in place）把原日志文件截断为零大小，
+而不是移动旧日志文件并可选地创建一个新文件\&.
+当某个程序无法被告知关闭其日志文件、
+因而可能永远继续向之前的日志文件追加写入时，
+可以使用该选项\&.
+请注意，
+复制文件与截断它之间有一个极短的时间间隙，
+因此可能丢失一些日志数据\&.
+使用该选项时，
+\fBcreate\fR
+选项不会起作用，
+因为旧日志文件仍留在原处\&.
+\fBcopytruncate\fR
+选项允许用
+\fBolddir\fR
+指令把轮转后的日志文件存放到不同设备上\&.
+\fBcopytruncate\fR
+选项隐含
+\fBnorenamecopy\fR\&.
+.TP
+\fBnocopytruncate\fR
+在创建副本之后不就地截断原日志文件
+（这会覆盖
+\fBcopytruncate\fR
+选项）\&.
+.TP
+\fBrenamecopy\fR
+日志文件通过添加 ".tmp" 扩展名
+在同一目录中被重命名为临时文件名\&.
+随后运行
+\fBpostrotate\fR
+脚本，
+并把日志文件从临时文件名复制到最终文件名\&.
+最后，
+临时文件名被删除\&.
+\fBrenamecopy\fR
+选项允许用
+\fBolddir\fR
+指令把轮转后的日志文件存放到不同设备上\&.
+.TP
+\fBnorenamecopy\fR
+不重命名并复制原日志文件
+（这会覆盖
+\fBrenamecopy\fR
+选项）\&.
+.TP
+\fBshred\fR
+删除日志文件时使用
+\fBshred \-u\fR
+而不是 unlink()\&.
+这应能确保日志在计划删除之后仍不可读；
+该功能默认关闭\&.
+另见
+\fBnoshred\fR\&.
+.TP
+\fBnoshred\fR
+删除旧日志文件时不使用
+\fBshred\fR\&.
+另见
+\fBshred\fR\&.
+.TP
+\fBshredcycles\fR \fIcount\fR
+要求 GNU
+\fBshred\fR(1)
+在删除前把日志文件覆写
+\fIcount\fR
+次\&.
+不使用该选项时，
+会采用
+\fBshred\fR
+的默认行为\&.
+.TP
+\fBallowhardlink\fR
+轮转具有多个硬链接的文件；
+该功能默认关闭\&.
+目标文件可能被清空，
+例如用
+\fBshred\fR
+或
+\fBcopytruncate\fR\&.
+请谨慎使用，
+尤其是在以 root 身份轮转日志文件时\&.
+.TP
+\fBnoallowhardlink\fR
+不轮转具有多个硬链接的文件\&.
+另见
+\fBallowhardlink\fR\&.
+.SS "压缩"
+.TP
+\fBcompress\fR
+日志文件的旧版本默认用
+\fBgzip\fR(1)
+压缩\&.
+另见
+\fBnocompress\fR\&.
+.TP
+\fBnocompress\fR
+不压缩日志文件的旧版本\&.
+另见
+\fBcompress\fR\&.
+.TP
+\fBcompresscmd\fR
+指定用哪个命令压缩日志文件\&.
+默认为
+\fBgzip\fR(1)\&.
+另见
+\fBcompress\fR\&.
+.TP
+\fBuncompresscmd\fR
+指定用哪个命令解压缩日志文件\&.
+默认为
+\fBgunzip\fR(1)\&.
+.TP
+\fBcompressext\fR
+若启用了压缩，
+指定压缩后的日志文件使用哪个扩展名\&.
+默认跟随所配置压缩命令的扩展名\&.
+.TP
+\fBcompressoptions\fR
+若使用了压缩程序，
+可以向其传递命令行选项\&.
+对
+\fBgzip\fR(1)
+而言，
+默认为 "\-6"（偏向高压缩率、牺牲速度）\&.
+若你使用其它压缩命令，
+可能需要相应调整
+\fBcompressoptions\fR\&.
+.TP
+\fBdelaycompress\fR
+把上一个日志文件的压缩推迟到下一个轮转周期\&.
+该选项只在与
+\fBcompress\fR
+结合使用时才有效果\&.
+当某个程序无法被告知关闭其日志文件、
+因而可能在一段时间内继续向之前的日志文件写入时，
+可以使用该选项\&.
+.TP
+\fBnodelaycompress\fR
+不把上一个日志文件的压缩推迟到下一个轮转周期
+（这会覆盖
+\fBdelaycompress\fR
+选项）\&.
+.SS "文件名"
+.TP
+\fBextension \fIext\fR
+带
+\fIext\fR
+扩展名的日志文件可以在轮转后保留它\&.
+若使用了压缩，
+压缩扩展名（通常是
+\fI.gz\fR）
+会出现在
+\fIext\fR
+之后\&.
+例如，
+你有一个名为 mylog.foo 的日志文件，
+希望把它轮转成 mylog.1.foo.gz 而不是 mylog.foo.1.gz\&.
+.TP
+\fBaddextension \fIext\fR
+日志文件在轮转后被赋予最终的
+\fIext\fR
+扩展名\&.
+若原文件已经以
+\fIext\fR
+结尾，
+则该扩展名不会被重复，
+而只是被移到末尾，
+也就是说
+\fBfilename\fR
+和
+\fBfilename\fIext\fR
+都会轮转成 filename.1\fIext\fR\&.
+若使用了压缩，
+压缩扩展名（通常是
+\fB.gz\fR）
+会出现在
+\fIext\fR
+之后\&.
+.TP
+\fBstart \fIcount\fR
+这是用作轮转起点的编号\&.
+例如，
+若指定 0，
+日志从原日志文件轮转出来时会带 .0 扩展名\&.
+若指定 9，
+日志文件会带 .9 创建，
+跳过 0\(en8\&.
+文件仍会按
+\fBrotate\fR
+指令指定的次数轮转\&.
+.TP
+\fBdateext\fR
+归档日志文件的旧版本时
+添加 YYYYMMDD 之类的日期扩展名，
+而不是简单地添加一个数字\&.
+该扩展名可用
+\fBdateformat\fR
+和
+\fBdateyesterday\fR
+选项配置\&.
+.TP
+\fBnodateext\fR
+不使用日期扩展名归档日志文件的旧版本
+（这会覆盖
+\fBdateext\fR
+选项）\&.
+.TP
+\fBdateformat\fR \fIformat_string\fR
+用类似
+\fBstrftime\fR(3)
+函数的记法
+指定
+\fBdateext\fR
+所用的扩展名\&.
+只允许
+%Y %m %d %H %M %S %V %s
+和
+%z
+说明符\&.
+默认值为
+\-%Y%m%d，
+但按小时轮转时默认使用
+\-%Y%m%d%H\&.
+请注意，
+分隔日志名与扩展名的字符
+也是 dateformat 字符串的一部分\&.
+系统时钟必须设置到 2001 年 9 月 9 日之后，
+\%s
+才能正确工作\&.
+请注意，
+该格式生成的日期标记必须能按字典序排序
+（即先是年，再是月，再是日\&.
+例如 2001/12/01 是可以的，
+但 01/12/2001 不行，
+因为 01/11/2002 的排序更靠前却更晚）\&.
+这是因为使用
+\fBrotate\fR
+选项时，
+\fBlogrotate\fR
+会对所有已轮转的文件名排序，
+以找出哪些日志文件更旧、应当被删除\&.
+.TP
+\fBdateyesterday\fR
+用昨天的日期而非今天的日期创建
+\fBdateext\fR
+扩展名，
+使轮转后的日志文件名中的日期
+与其内部的时间戳相同\&.
+.TP
+\fBdatehourago\fR
+用一小时前的时刻而非当前日期创建
+\fBdateext\fR
+扩展名，
+使轮转后的日志文件名中的小时
+与其内部的时间戳相同\&.
+配合 rotate
+\fBhourly\fR
+很有用\&.
+.SS "邮件"
+.TP
+\fBmail \fIaddress\fR
+当一个日志被轮转掉时，
+它会被邮寄到
+\fIaddress\fR\&.
+若某个日志不应生成邮件，
+可使用
+\fBnomail\fR
+指令\&.
+.TP
+\fBnomail\fR
+不把旧日志文件邮寄到任何地址\&.
+.TP
+\fBmailfirst\fR
+使用
+\fBmail\fR
+命令时，
+邮寄刚被轮转掉的文件，
+而不是即将过期的文件\&.
+.TP
+\fBmaillast\fR
+使用
+\fBmail\fR
+命令时，
+邮寄即将过期的文件，
+而不是刚被轮转的文件
+（这是默认行为）\&.
+.SS "附加配置文件"
+.TP
+\fBinclude \fIfile_or_directory\fR
+把作为参数给出的文件当作内联在
+\fBinclude\fR
+指令所在处一样读取\&.
+若给出的是一个目录，
+则该目录中的大多数文件会按字母顺序读取，
+然后才继续处理包含它的文件\&.
+唯一被忽略的文件是非普通文件
+（例如目录和命名管道），
+以及文件名以
+\fBtabooext\fR
+或
+\fBtaboopat\fR
+指令所指定的禁忌扩展名或模式结尾的文件\&.
+所给路径可以以
+\fB~/\fR
+开头，
+以使其相对于执行用户的主目录\&.
+出于安全原因，
+配置文件不得对组可写、也不得对所有人可写\&.
+.SS "脚本"
+.TP
+\fBsharedscripts\fR
+通常，
+\fBprerotate\fR
+和
+\fBpostrotate\fR
+脚本会为每个被轮转的日志运行，
+日志文件的绝对路径作为第一个参数传给脚本\&.
+这意味着对于匹配多个文件的日志文件条目
+（例如
+\fI/var/log/news/*\fR
+示例），
+同一个脚本可能被运行多次\&.
+若指定了
+\fBsharedscripts\fR，
+则无论有多少日志匹配该带通配符的模式，
+脚本都只运行一次，
+并把整个模式传给它们\&.
+不过，
+若该模式中没有任何日志需要轮转，
+脚本根本不会运行\&.
+若脚本以错误退出
+（或任何日志轮转失败），
+则不会为任何日志执行后续动作\&.
+该选项覆盖
+\fBnosharedscripts\fR
+选项\&.
+.TP
+\fBnosharedscripts\fR
+为每个被轮转的日志文件运行
+\fBprerotate\fR
+和
+\fBpostrotate\fR
+脚本
+（这是默认行为，
+会覆盖
+\fBsharedscripts\fR
+选项）\&.
+日志文件的绝对路径作为第一个参数传给脚本\&.
+最终轮转后日志文件的绝对路径
+作为第二个参数传给
+\fBpostrotate\fR
+脚本\&.
+若脚本以错误退出，
+则只为受影响的日志不执行后续动作\&.
+.tq
+\fBfirstaction\fR
+.tq
+\ \ \ \fIscript\fR
+.tq
+\fBendscript\fR
+\fIscript\fR
+在所有匹配该带通配符模式的日志文件被轮转之前、
+在 prerotate 脚本运行之前
+被执行一次，
+且仅当至少有一个日志确实会被轮转时才执行\&.
+这些指令只能出现在日志文件定义内部\&.
+整个模式作为第一个参数传给脚本\&.
+若脚本以错误退出，
+则不再做任何进一步处理\&.
+另见
+\fBlastaction\fR
+和「脚本」一节\&.
+.tq
+\fBlastaction\fR
+.tq
+\ \ \ \fIscript\fR
+.tq
+\fBendscript\fR
+\fIscript\fR
+在所有匹配该带通配符模式的日志文件被轮转之后、
+在 postrotate 脚本运行之后
+被执行一次，
+且仅当至少有一个日志被轮转时才执行\&.
+这些指令只能出现在日志文件定义内部\&.
+整个模式作为第一个参数传给脚本\&.
+若脚本以错误退出，
+则只显示一条错误消息
+（因为这是最后一个动作）\&.
+另见
+\fBfirstaction\fR
+和「脚本」一节\&.
+.tq
+\fBprerotate\fR
+.tq
+\ \ \ \fIscript\fR
+.tq
+\fBendscript\fR
+\fIscript\fR
+在日志文件及其旧日志被轮转之前执行，
+且仅当该日志确实会被轮转时才执行\&.
+这些指令只能出现在日志文件定义内部\&.
+通常，
+日志文件的绝对路径作为第一个参数传给脚本\&.
+若指定了
+\fBsharedscripts\fR，
+则把整个模式传给脚本\&.
+另见
+\fBpostrotate\fR
+和「脚本」一节\&.
+关于错误处理，
+见
+\fBsharedscripts\fR
+和
+\fBnosharedscripts\fR\&.
+.tq
+\fBpostrotate\fR
+.tq
+\ \ \ \fIscript\fR
+.tq
+\fBendscript\fR
+\fIscript\fR
+在日志文件被轮转之后、
+在日志文件被压缩之前执行\&.
+这些指令只能出现在日志文件定义内部\&.
+通常，
+日志文件的绝对路径作为第一个参数传给脚本，
+最终轮转后日志文件的绝对路径作为第二个参数传给脚本\&.
+若指定了
+\fBsharedscripts\fR，
+则把整个模式作为第一个参数传给脚本，
+且省略第二个参数\&.
+另见
+\fBprerotate\fR
+和「脚本」一节\&.
+关于错误处理，
+见
+\fBsharedscripts\fR
+和
+\fBnosharedscripts\fR\&.
+.tq
+\fBpreremove\fR
+.tq
+\ \ \ \fIscript\fR
+.tq
+\fBendscript\fR
+\fIscript\fR
+在删除日志文件之前执行一次\&.
+\fBlogrotate\fR
+会把即将被删除的文件名
+作为第一个参数传给脚本\&.
+另见
+\fBfirstaction\fR
+和「脚本」一节\&.
+.SH "脚本"
+.PP
+起始关键字（例如
+\fBprerotate\fR）
+与
+\fBendscript\fR
+之间的各行会被执行
+（使用
+\fB/bin/sh\fR）\&.
+起始关键字和
+\fBendscript\fR
+都必须各自单独占一行\&.
+脚本从
+\fBlogrotate\fR
+进程继承一些特性，
+包括 stderr、stdout、当前目录、环境和 umask\&.
+脚本以调用者的用户和用户组运行，
+与任何
+\fBsu\fR
+指令无关\&.
+若指定了
+\fB\-\-log\fR
+标志，
+文件描述符 3 是该日志文件\&.
+当前工作目录未作规定\&.
+.SH "用户与用户组"
+.PP
+解析用户和用户组标识符时，
+先尝试其文本表示形式，
+若失败则随后尝试其数值形式\&.
+.SH "文件"
+.TS
+tab(:);
+l l l.
+\fI/var/lib/logrotate/status\fR:默认状态文件。
+\fI/etc/logrotate.conf\fR:配置选项。
+.TE
+.SH "相关命令"
+.BR chmod (2),
+.BR gunzip (1),
+.BR gzip (1),
+.BR mail (1),
+.BR shred (1),
+.BR strftime (3),
+.BR strtoul (3),
+<https://github.com/logrotate/logrotate>
+.SH "作者"
+.nf
+Erik Troan, Preston Brown, Jan Kaluza.
+
+<https://github.com/logrotate/logrotate>
+
+.fi
