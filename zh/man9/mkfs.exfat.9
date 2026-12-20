@@ -1,0 +1,147 @@
+'\" t
+.ll 140
+.TH "MKFS.EXFAT" "9" "" "" "系统管理命令"
+.SH NAME
+mkfs.exfat \- 创建 exFAT 文件系统
+.SH SYNOPSIS
+.B mkfs.exfat
+[
+.B \-b
+.I boundary_alignment
+] [
+.B \-s
+.I sector_size
+] [
+.B \-c
+.I cluster_size
+] [
+.B \-f
+] [
+.B \-C
+] [
+.B \-h
+] [
+.B \-L
+.I volume_label
+] [
+.B \-U
+.I volume_guid
+] [
+.B \-\-pack\-bitmap
+] [
+.B \-v
+]
+.I device
+.br
+.B mkfs.exfat \-V
+.SH DESCRIPTION
+.B mkfs.exfat
+通过在特殊文件上写入信息来创建 exFAT 文件系统，
+所用取值来自命令行的参数\&.
+当
+.BR mkfs (8)
+被指定
+.B \-t exfat
+选项时，会自动调用它\&.
+.PP
+例如，要在第一块 SCSI 磁盘的第一个分区上创建文件系统，可使用：
+.IP
+.B mkfs.exfat /dev/sda1
+.PP
+.SH OPTIONS
+.TP
+.BR \-b ", " \-\-boundary\-align =\fIalignment\fR
+指定 FAT 和簇堆起点的对齐方式\&.
+\fIalignment\fR 参数以字节为单位，也可以使用 \fBm\fR/\fBM\fR 后缀表示 MiB，
+或使用 \fBk\fR/\fBK\fR 后缀表示 KiB，且应为 2 的幂\&.
+某些介质（如 SD 卡）需要此设置才能获得最佳性能和寿命，
+此时 \fIalignment\fR 应设为该卡原生边界单元大小的一半\&.
+如果不知道卡的原生边界单元大小，请参考下表——SD 协会推荐的边界单元大小\&.
+.\" source: SD Specifications Part 2: File System Specification Version 3.00
+.TS
+center;
+cb1s6cbcb,nnnn.
+Card Capacity Range	Cluster Size	Boundary Unit
+_
+\[<=]8 MiB	8 KiB	8 KiB
+>8 MiB	\[<=]64 MiB	16 KiB	16 KiB
+>64 MiB	\[<=]256 MiB	16 KiB	32 KiB
+>256 MiB	\[<=]1 GiB	16 KiB	64 KiB
+>1 GiB	\[<=]2 GiB	32 KiB	64 KiB
+>2 GiB	\[<=]32 GiB	32 KiB	4 MiB
+>32 GiB	\[<=]128 GiB	128 KiB	16 MiB
+>128 GiB	\[<=]512 GiB	256 KiB	32 MiB
+>512 GiB	\[<=]2 TiB	512 KiB	64 MiB
+.TE
+默认值始终为 1 MiB\&.
+.TP
+.BR \-s ", " \-\-sector\-size =\fIsize\fR
+指定 exFAT 文件系统的扇区大小\&.
+\fIsize\fR 参数以字节为单位，也可以使用 \fBk\fR/\fBK\fR 后缀表示 KiB，
+且必须是 512、1024、2048 或 4096 字节之一\&.
+默认值为设备报告的扇区大小；如果无法确定设备扇区大小，则为 512 字节\&.
+.TP
+.BR \-c ", " \-\-cluster\-size =\fIsize\fR
+指定 exFAT 文件系统的簇大小\&.
+\fIsize\fR 参数以字节为单位，也可以使用 \fBm\fR/\fBM\fR 后缀表示 MiB，
+或使用 \fBk\fR/\fBK\fR 后缀表示 KiB，且必须是 2 的幂\&.
+默认值如下表所示：
+.TS
+center;
+cb1s6cb,nnn.
+Card Capacity Range	Cluster Size
+_
+\[<=]256 MiB	4 KiB
+>256 MiB	\[<=]32 GiB	32 KiB
+>32 GiB		128 KiB
+.TE
+.TP
+.BR \-f ", " \-\-full\-format
+执行完整格式化\&.
+在创建 exFAT 文件系统时将整个磁盘设备清零\&.
+.TE
+.TP
+.BR \-K ", " \-\-no\-discard
+不尝试丢弃块\&.
+.TP
+.BR \-C ", " \-\-verify\-written
+写入后读回以验证文件系统元数据\&.
+该选项在每个格式化阶段之后，对关键的 exFAT 元数据（引导记录、FAT、分配位图、
+大写表、根目录）执行回读验证\&.
+它有助于检测损坏的存储设备或错误报告写入成功但实际未持久化数据的设备\&.
+该选项可能略微降低格式化性能，因此默认禁用\&.
+.TP
+.BR \-h ", " \-\-help
+打印帮助并退出\&.
+.TP
+.BR \-L ", " \-\-volume\-label =\fIlabel\fR
+指定与 exFAT 文件系统关联的卷标\&.
+.TP
+.BR \-U ", " \-\-volume\-guid =\fIguid\fR
+指定与 exFAT 文件系统关联的卷 GUID\&.
+它可以用带连字符的标准 UUID 格式给出，例如
+\fBaaaabbbb\-cccc\-dddd\-eeee\-ffff00001111\fR\&. 注意：卷 GUID 不能用于设置
+\fIblkid\fR 报告的 8 位字母 ID，也不能用作 \fB/etc/fstab\fR 中的文件系统 UUID\&.
+.TP
+.B \-\-pack\-bitmap
+尝试重新定位 exFAT 分配位图，使它的结尾紧邻 FAT 之后的对齐边界，而不是从该边界开始\&.
+这严格违反了 SD 卡规范，但通过让文件系统元数据更新触及更少的闪存分配单元，
+可能改善非为 exFAT 设计的 SD 卡和其它闪存介质的性能与寿命\&.
+此外，许多 SD 卡和其它闪存设备对 FAT 所在的分配单元做了特殊优化，
+以支持写入放大更小的微小写入，但期望后续分配单元（默认放置 exFAT 位图的地方）只接受较大写入\&.
+指定 \fB\-\-pack\-bitmap\fR 会尝试让位图与 FAT 共享一个分配单元，
+以避免向位图发出大量小写入所带来的潜在问题\&.
+如果那里没有足够空间容纳位图，则该选项无效，
+位图仍按默认方式对齐到边界\&.
+.TP
+.BR \-q ", " \-\-quiet
+创建 exFAT 文件系统时只打印错误消息\&.
+.TP
+.BR \-v ", " \-\-verbose
+创建 exFAT 文件系统时打印详细的调试信息\&.
+.TP
+.BR \-V ", " \-\-version
+打印版本号并退出\&.
+.SH SEE ALSO
+.BR mkfs (8),
+.BR mount (8),

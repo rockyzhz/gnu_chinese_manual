@@ -1,0 +1,160 @@
+.\" Verbatim blocks taken from openssl req manpage content
+.de Vb \" Begin verbatim text
+.ft CW
+.nf
+.ne \\$1
+..
+.de Ve \" End verbatim text
+.ft R
+.fi
+..
+
+.ll 140
+.TH "XFS_GROWFS" "9" "" "" "系统管理命令"
+.SH NAME
+xfs_growfs \- 扩展 XFS 文件系统
+.SH SYNOPSIS
+.B xfs_growfs
+[
+.B \-dilnrx
+] [
+.B \-D
+.I size
+] [
+.B \-e
+.I rtextsize
+] [
+.B \-L
+.I size
+] [
+.B \-m
+.I maxpct
+] [
+.B \-t
+.I mtab
+] [
+.B \-R
+.I size
+]
+[
+.I mount-point
+|
+.I block-device
+]
+
+.br
+.B xfs_growfs \-V
+.SH DESCRIPTION
+.B xfs_growfs
+扩展现有的 XFS 文件系统（参见
+.BR xfs (5)\&.）
+.I mount-point
+参数是文件系统挂载点所在目录的路径名\&.
+.I block-device
+参数是已挂载 XFS 文件系统的设备名\&.
+文件系统必须处于挂载状态才能扩展（参见
+.BR mount (8)\&.）
+文件系统的现有内容不受干扰，新增空间可用于存储更多文件\&.
+.SH OPTIONS
+.TP
+.BI "\-d | \-D " size
+指定应调整文件系统的数据区大小\&. 如果给出
+.B \-D
+.I size
+选项，数据区将改为该
+.IR size
+；否则数据区通过
+.B \-d
+选项增长到可能的最大大小\&. 大小以文件系统块为单位表示\&.
+只有一个 AG 的文件系统无法进一步缩小，文件系统也不能缩小到只剩 1 个 AG\&.
+.B [NOTE: Only shrinking the last AG without removing it is implemented]
+.TP
+.B \-e
+允许指定实时扩展区大小\&. 在
+.BR mkfs.xfs (8)
+中通过
+.B \-r extsize=\c
+.IR nnnn
+指定\&.
+.TP
+.B \-i
+新的日志为内部日志（位于数据区内）\&.
+.B [NOTE: This option is not implemented]
+.TP
+.BI "\-l | \-L " size
+指定应扩展、缩小或移动文件系统的日志区\&. 如果给出
+.B \-L
+.I size
+选项，日志区将（如果可能）改为该
+.IR size
+\&. 大小以文件系统块为单位表示\&.
+内部日志的大小必须小于分配组（AG）的大小（该值在
+.BR mkfs (8)
+时打印）\&. 如果未把
+.B \-i
+或
+.B \-x
+与
+.BR \-l
+一起给出，则日志保持原来的内部或外部状态\&.
+.B [NOTE: These options are not implemented]
+.TP
+.B \-m
+为文件系统中可分配为 inode 的最大空间百分比指定新值\&. 在
+.BR mkfs.xfs (8)
+中通过
+.B \-i maxpct=\c
+.IR nn
+指定\&.
+.TP
+.B \-n
+指定不对文件系统做任何改动\&. 会打印文件系统几何信息并执行参数检查，但不进行扩展\&.
+.B 参见下方的输出示例\&.
+.TP
+.BI "\-r | \-R " size
+指定应扩展文件系统的实时区\&. 如果给出
+.B \-R
+.I size
+选项，实时区将扩展到该大小；否则实时区通过
+.B \-r
+选项增长到可能的最大大小\&. 大小以文件系统块为单位表示\&.
+在执行
+.B xfs_growfs
+操作之前，文件系统不需要包含实时区\&.
+.TP
+.B \-t
+指定备用的挂载表文件（默认是
+.I /proc/mounts
+，如果存在；否则为
+.IR /etc/mtab
+）\&.
+当处理以不写入
+.I /etc/mtab
+文件的方式挂载的文件系统时使用它——更多细节请参阅
+.BR mount (8)\&.
+.TP
+.B \-V
+打印版本号并退出\&. 使用
+.BR \-V
+时不需要
+.I mount-point
+参数\&.
+.PP
+.B xfs_growfs
+最常与逻辑卷配合使用（Linux 上参见
+.BR md (4)
+和
+.BR lvm (8)
+）\&.
+不过它也可以用于普通磁盘分区，例如在保持相同起始块的情况下扩大分区之后\&.
+.SH PRACTICAL USE
+文件系统通常占用其所在设备上的全部空间\&.
+要扩展文件系统，就必须为它提供要占用的额外空间\&.
+因此必须至少有一个空闲的新磁盘分区可用\&.
+添加空间通常通过使用逻辑卷管理器来完成\&.
+.SH SEE ALSO
+.BR mkfs.xfs (8),
+.BR xfs_info (8),
+.BR md (4),
+.BR lvm (8),
+.BR mount (8)\&.

@@ -1,0 +1,153 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.ll 140
+.TH "BTRFS-RECEIVE" "9" "Jan 22, 2026" "6.17.1" "BTRFS"
+.SH NAME
+btrfs-receive \- 从发送流接收子卷
+.SH SYNOPSIS
+.sp
+\fBbtrfs receive\fP [options] <path>
+.sp
+或
+.sp
+\fBbtrfs receive\fP \-\-dump [options]
+.SH DESCRIPTION
+.sp
+接收变化流，并复制一个或多个先前由 \fBbtrfs send\fP 生成的子卷\&.
+除非指定 \fI\-\-dump\fP 选项，否则接收到的子卷会存储到 \fIpath\fP\&.
+.sp
+如果指定了 \fI\-\-dump\fP 选项，\fBbtrfs receive\fP 只对流进行校验，
+并打印流的元数据，每个操作一行\&.
+.sp
+\fBbtrfs receive\fP 在以下情况下会失败：
+.INDENT 0.0
+.IP 1. 3
+要接收的子卷已存在
+.IP 2. 3
+先前接收的子卷在接收之后已被修改
+.IP 3. 3
+默认子卷已改变，或者你没有把文件系统挂载在顶层子卷
+.UNINDENT
+.sp
+接收过程成功完成后，子卷会被设为只读（参见下方的 BUGS 一节）\&.
+.sp
+\fB选项\fP
+.INDENT 0.0
+.TP
+.BI \-f \ <FILE>
+从 \fIFILE\fP 而不是标准输入读取流，
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-C|\-\-chroot
+使用 chroot(1) \%<https://\:man7\:.org/\:linux/\:man\-pages/\:man1/\:chroot\:.1\:.html>
+把进程限制在 \fIpath\fP 中
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-e
+在流中接收到 \fIend cmd\fP 标记后即终止\&.
+.sp
+如果不使用该选项，接收端只在出错或遇到文件结尾时才终止\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-E|\-\-max\-errors <NERR>
+处理流中命令期间一旦出现 NERR 个错误就立即终止
+.sp
+默认值为 1\&. 值为 0 表示不限制\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.BI \-m \ <ROOTMOUNT>
+目标文件系统的根挂载点
+.sp
+默认在 :\%<file:/\:proc/\:self>/mounts 中查找挂载点\&.
+如果 \fB/proc\fP 不可访问（例如在 chroot 环境中），
+请使用该选项告诉我们该文件系统挂载在何处\&.
+.TP
+.B  \-\-force\-decompress
+如果流中包含压缩数据（参见 btrfs\-send(8) \%<> 中的 \fI\-\-compressed\-data\fP），
+则总是先解压，而不是以编码 I/O 方式写入
+.TP
+.B  \-\-dump
+转储流的元数据，每个操作一行
+.sp
+不需要 \fIpath\fP 参数\&. 文件系统保持不变\&.
+每条流命令占一行，形式为 \fIkey=value\fP，并以一个或多个空格分隔\&.
+包含特殊字符的值（如路径或扩展属性）以类 C 的方式编码，例如 \fI\(aq\en\(aq\fP，
+或形如 \fI\(aq\eNNN\(aq\fP 的八进制转义序列，其中 N 是字符值\&.
+所使用的编码与 \fI/proc\fP 文件中相同\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-q|\-\-quiet
+（已弃用）全局 \fI\-q\fP 选项的别名
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-v
+（已弃用）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.sp
+\fB全局选项\fP
+.INDENT 0.0
+.TP
+.B \-v|\-\-verbose
+提高关于所执行操作的详细程度，打印每个操作的细节
+.TP
+.B \-q|\-\-quiet
+抑制除错误之外的所有消息
+.UNINDENT
+.SH BUGS
+.sp
+\fBbtrfs receive\fP 在成功完成后会把子卷设为只读\&. 但是，在接收进行期间，
+对接收 \fIpath\fP 下文件或目录有写权限的用户可以添加、删除或修改文件，
+在这种情况下，得到的只读子卷将不是所发送子卷的精确副本\&.
+.sp
+如果意图是创建精确副本，则应在接收操作完成且子卷被设为只读之前，
+保护接收 \fIpath\fP 免受用户访问\&.
+.sp
+此外，receive 目前还不能很好地验证增量发送流是否真的有意义，
+因此精心构造的发送流有可能创建带有指向同一文件系统中任意文件 reflinks 的子卷\&.
+因此，建议用户不要对来自不受信任来源的发送流使用 \fIbtrfs receive\fP，
+并在通过不受信任的网络传输可信流时保护这些流\&.
+.SH EXIT STATUS
+.sp
+\fBbtrfs receive\fP 成功时返回退出状态 0，失败时返回非零值\&.
+.SH AVAILABILITY
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分\&. 请参阅 \%<https://\:btrfs\:.readthedocs\:.io>\&. 中的文档\&.
+.SH SEE ALSO
+.sp
+btrfs\-send(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
