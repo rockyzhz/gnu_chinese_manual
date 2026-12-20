@@ -1,0 +1,116 @@
+.\" Copyright (c) 2014 Jean-Pierre Andre
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.ll 140
+.TH "NTFSDECRYPT" "9" "June 2014" "ntfs-3g 2022.10.3" "系统管理命令"
+.SH "名称"
+ntfsdecrypt \- 解密或更新按 EFS 加密的 NTFS 文件
+.SH "概述"
+\fBntfsdecrypt\fR [\fIoptions\fR] \-k \fIkey.pfx \fIdevice file\fR
+.SH "描述"
+.B ntfsdecrypt
+从卸载的设备中解密文件，并把解密后的数据打印到标准输出\&.
+它还可以在加密密钥不变的情况下更新加密文件\&.
+.PP
+NTFS 文件加密（称为 EFS）使用两级加密：
+首先用随机的对称密钥加密文件内容，
+然后用每个允许解密该文件的用户的公钥加密该对称密钥（RSA 公钥加密）\&.
+.P
+ntfsdecrypt 目前实现了三种对称加密模式：
+DESX（DES 的一种变体）、3DES（三重 DES）和 AES_256（AES 的一种变体）\&.
+.P
+所有加密的对称密钥都与文件一起存储在一个名为 "$LOGGED_UTILITY_STREAM" 的特殊扩展属性中\&.
+通常至少允许两个用户读取文件：其所有者，以及能够解密公司中所有文件的恢复管理者\&.
+备份加密文件时，务必同时备份对应的 $LOGGED_UTILITY_STREAM，
+否则该文件将无法解密，即使对恢复管理者也是如此\&.
+另外请注意，加密文件的大小比看上去略大，使用 ntfs-3g 备份加密文件时
+必须使用 "efs_raw" 选项\&.
+.P
+当使用 ntfsdecrypt 更新文件时，密钥和 $LOGGED_UTILITY_STREAM 保持不变，
+因此只需指定一个密钥文件\&.
+.P
+注意：EFS 加密仅在 Windows 专业版中可用；
+.SH "选项"
+以下是
+.B ntfsdecrypt
+接受的所有选项摘要\&. 几乎所有选项都有两个等效名称\&. 短名称前加
+.B \-
+，长名称前加
+.BR \-\- \&.
+任何不带参数的单字母选项都可以合并到一条命令中，例如
+.B \-fv
+等效于
+.BR "\-f \-v" \&.
+长名称选项可以缩写为名称的任何唯一前缀\&.
+.TP
+\fB\-i\fR, \fB\-\-inode\fR NUM
+显示或更新通过 inode 号（而非文件名）指定的文件内容\&.
+.TP
+\fB\-e\fR, \fB\-\-encrypt\fR
+更新已有的加密文件，并从标准输入读取新内容\&.
+必须指定完整的公钥和私钥文件，
+因为对称密钥保持不变，需要私钥来提取它\&.
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+这将覆盖一些合理的默认行为，例如不使用已挂载的卷\&. 请谨慎使用该选项\&.
+.TP
+\fB\-k\fR, \fB\-\-keyfile\-name\fR key.pfx
+定义包含 PKCS#12 格式公钥和私钥的文件\&.
+该文件显然包含某个允许解密或更新文件的用户的密钥\&.
+它必须从 Windows 以 PKCS#12 格式导出（其常见后缀为 .p12 或 .pfx），
+并受口令保护，需要输入口令才能提取密钥\&.
+它可以是任何被允许读取该文件的用户的密钥文件，
+包括恢复管理者的密钥文件\&.
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示选项列表及每个选项的简要说明\&.
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+抑制部分调试/警告/错误消息\&.
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示
+.BR ntfsdecrypt
+的版本号、版权和许可证\&.
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+显示更多调试/警告/错误消息\&.
+.SH "示例"
+显示设备 /dev/sda1 上 NTFS 文件系统根目录下 Documents 目录中文档 hamlet.doc 的内容
+.RS
+.sp
+.B ntfsdecrypt -k foo.key /dev/sda1 Documents/hamlet.doc
+.sp
+.RE
+更新文件 hamlet.doc
+.RS
+.sp
+.B ntfsdecrypt -k foo.key /dev/sda1 Documents/hamlet.doc < new.doc
+.sp
+.RE
+.SH "缺陷"
+已知
+.BR ntfsdecrypt
+没有问题\&. 如果发现缺陷，请发送描述问题的电子邮件给开发团队：
+.br
+.nh
+ntfs\-3g\-devel@lists.sf.net
+.hy
+.SH "作者"
+.B ntfsdecrypt
+由 Yuval Fledel、Anton Altaparmakov 和 Yura Pakhuchiy 编写\&.
+它由 Erik Larsson 移植到 ntfs-3g，并由 Jean-Pierre Andre 升级\&.
+.SH "获取"
+.B ntfsdecrypt
+是
+.B ntfs-3g
+软件包的一部分，可从以下地址获取：
+.br
+.nh
+https://github.com/tuxera/ntfs-3g/wiki/
+.hy
+.SH "相关命令"
+关于选项 efs_raw 的详细信息，请阅读 \fBntfs-3g\fR(8)，
+.RE
+.BR ntfscat (8),
+.BR ntfsprogs (8)
