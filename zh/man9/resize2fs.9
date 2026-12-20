@@ -1,0 +1,156 @@
+.\" -*- nroff -*-
+.\" Copyright 1997 by Theodore Ts'o.  All Rights Reserved.
+.\" 
+.\" .TH RESIZE2FS 8 "January 2025" "E2fsprogs version 1.47.2"
+.ll 140
+.TH "RESIZE2FS" "9" "January 2025" "E2fsprogs version 1.47.2" "系统管理命令"
+.SH "名称"
+resize2fs \- ext2/ext3/ext4 文件系统大小调整工具
+.SH "概述"
+.B resize2fs
+[
+.B \-fFpPMbs
+]
+[
+.B \-d
+.I debug-flags
+]
+[
+.B \-S
+.I RAID-stride
+]
+[
+.B \-z
+.I undo_file
+]
+.I device
+[
+.I size
+]
+.SH "描述"
+.B resize2fs
+程序会调整 ext2、ext3 或 ext4 文件系统的大小\&. 它可以放大或缩小位于
+.IR device
+上的未挂载文件系统\&.
+如果文件系统已挂载，只要内核和文件系统支持在线调整大小，它也可以用来扩大
+已挂载文件系统的大小\&. （现代 Linux 2.6 内核支持对以 ext3 和 ext4 挂载的文件系统
+进行在线调整；ext3 文件系统要求启用 resize_inode 特性\&.）
+.PP
+.I size
+参数指定请求的文件系统新大小\&.
+如果没有指定单位，
+.I size
+参数的单位就是该文件系统的块大小\&.
+.I size
+参数可选地带有以下单位后缀：'K'、'M'、'G'、'T'（大写或小写均可）或 's'，
+分别表示 2 的幂次方的千字节、兆字节、吉字节、太字节或 512 字节的扇区\&.
+文件系统的
+.I size
+绝不能大于分区的大小\&.
+如果没有指定
+.I size
+参数，则默认为分区的大小\&.
+.PP
+.B resize2fs
+程序不处理分区的大小\&. 如果你想扩大文件系统，必须先确保能够扩展底层分区\&.
+可以通过
+.BR fdisk (8)
+删除该分区并以更大的大小重新创建它，或者在使用逻辑卷管理器
+.BR lvm (8)
+时使用
+.BR lvextend (8)
+来实现\&.
+重新创建分区时，务必使其起始磁盘柱面与之前相同！否则调整操作肯定无法成功，
+并且可能丢失整个文件系统\&.
+运行
+.BR fdisk (8)
+之后，运行 resize2fs 调整 ext2 文件系统大小，以使用新扩大分区中的全部空间\&.
+.PP
+如果你想缩小 ext2 分区，请先用
+.B resize2fs
+缩小文件系统的大小\&. 然后你可以用
+.BR fdisk (8)
+缩小分区的大小\&. 缩小分区大小时，务必不要使其小于 ext2 文件系统的新大小！
+.PP
+.B \-b
+和
+.B \-s
+选项分别启用和禁用 64bit 特性\&. resize2fs 程序当然会在需要时调整
+块组描述符的大小并把其他数据块移开\&. 不能在更改 64bit 状态的同时调整文件系统大小\&.
+.SH "选项"
+.TP
+.B \-b
+启用 64bit 特性，按需调整组描述符的大小，并把其他元数据移开\&.
+.TP
+.B \-d \fIdebug-flags
+如果二进制程序中编入了各种 resize2fs 调试特性，则启用它们\&.
+.I debug-flags
+应由以下列表中所需特性的数值相加得到：
+.br
+	2	\- 调试块重定位
+.br
+	4	\- 调试 inode 重定位
+.br
+	8	\- 调试移动 inode 表
+.br
+	16	\- 打印计时信息
+.br
+	32	\- 调试最小文件系统大小（\-M）的计算
+.TP
+.B \-f
+强制 resize2fs 继续执行文件系统调整操作，覆盖 resize2fs 通常执行的某些安全检查\&.
+.TP
+.B \-F
+在开始前刷新文件系统设备的缓冲区缓存\&. 仅对计时测试
+.B resize2fs
+有用\&.
+.TP
+.B \-M
+在给定文件系统中已有文件的前提下，尽可能把文件系统缩小到最小\&.
+.TP
+.B \-p
+在离线（非简单）调整操作期间，为
+.B resize2fs
+的每个阶段打印百分比完成进度条，以便用户跟踪程序正在做什么\&.
+（对于非常快的调整操作，可能不会显示进度条\&.）
+.TP
+.B \-P
+打印如果使用
+.BR resize2fs
+的
+.B \-M
+选项缩小文件系统后文件系统中块数的估计值，然后退出\&.
+.TP
+.B \-s
+关闭 64bit 特性并释放不再使用的块\&.
+.TP
+.B \-S \fIRAID-stride
+.B resize2fs
+程序会启发式地确定创建文件系统时指定的 RAID 步长\&. 该选项允许用户显式指定
+resize2fs 要使用的 RAID 步长设置\&.
+.TP
+.BI \-z " undo_file"
+在覆盖某个文件系统块之前，先把该块的旧内容写入撤销文件\&.
+如果出现问题时，可以用 e2undo(8) 和该撤销文件恢复文件系统的旧内容\&.
+如果传给 undo_file 参数的是空字符串，则撤销文件会写到由
+\fIE2FSPROGS_UNDO_DIR\fR 环境变量指定的目录下，文件名为
+resize2fs-\fIdevice\fR.e2undo\&.
+
+警告：撤销文件不能用于从断电或系统崩溃中恢复\&.
+.SH "已知缺陷"
+resize2fs 估计的文件系统最小大小可能不正确，对于块大小为 1k 和 2k 的文件系统
+尤其如此\&.
+.SH "作者"
+.B resize2fs
+由 Theodore Ts'o <tytso@mit.edu> 编写\&.
+.SH "版权"
+Resize2fs 的版权归 Theodore Ts'o 和 PowerQuest, Inc. 所有（1998 年），保留所有权利\&.
+自 2000 年 4 月起，
+.B Resize2fs
+可以按 GPL 条款再分发\&.
+.SH "相关命令"
+.BR fdisk (8),
+.BR e2fsck (8),
+.BR mke2fs (8),
+.BR lvm (8),
+.BR lvextend (8)
