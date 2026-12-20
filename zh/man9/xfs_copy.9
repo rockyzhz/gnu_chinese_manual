@@ -1,0 +1,141 @@
+.ll 140
+.TH "XFS_COPY" "9" "" "" "系统管理命令"
+.SH NAME
+xfs_copy \- 复制 XFS 文件系统的内容
+.SH SYNOPSIS
+.B xfs_copy
+[
+.B \-bd
+] [
+.B \-L
+.I log
+]
+.I source target1
+[
+.I target2
+\&... ]
+.br
+.B xfs_copy \-V
+.SH DESCRIPTION
+.B xfs_copy
+把一个 XFS 文件系统并行复制到一个或多个目标\&. （参见
+.BR xfs (5)\&.）
+第一个参数（
+.I source
+）必须是包含该 XFS 文件系统的设备或文件的路径名\&.
+其余参数指定一个或多个
+.I target
+设备或文件名\&. 如果路径名指定的是设备，则会在每个设备上创建源 XFS 文件系统的副本\&.
+.I target
+也可以是普通文件的名称，此时会在该文件中创建源 XFS 文件系统的镜像\&. 如果文件不存在，
+.B xfs_copy
+会创建该文件\&. 生成文件的长度等于源文件系统的大小\&.
+但是，如果该文件是在 XFS 文件系统上创建的，则该文件大约只占用源文件系统中
+文件系统和 XFS 日志实际使用的空间量\&.
+之所以能节省空间，是因为
+.B xfs_copy
+跳过空闲块而不是复制它们，并且 XFS 文件系统能高效支持稀疏文件\&.
+.PP
+.B xfs_copy
+只应用于复制未挂载的文件系统、只读挂载的文件系统或冻结的文件系统（参见
+.BR xfs_freeze (8)\&.）
+否则，生成的文件系统将不一致或损坏\&.
+.PP
+.B xfs_copy
+不会以任何方式修改源文件系统\&. 每个新的（目标）文件系统都与原文件系统相同，
+只是新文件系统各自有一个新的唯一文件系统标识符（UUID）\&.
+因此，如果旧文件系统和新文件系统都将作为彼此独立的文件系统使用，
+应使用
+.B xfs_copy
+或
+.BR xfsdump (8)/ xfsrestore (8)
+来生成新的文件系统，而不是
+.BR dd (1)
+或其它逐块复制磁盘的程序\&.
+.PP
+.B xfs_copy
+使用同步写入以确保检测到写入错误\&.
+.PP
+.B xfs_copy
+使用
+.BR pthreads (7)
+执行并行的同时写入\&.
+.B xfs_copy
+为每个要写入的目标创建一个额外线程\&.
+如果
+.B xfs_copy
+终止或中止，所有线程也会终止\&.
+.SH OPTIONS
+.TP
+.B \-d
+创建重复的（真正的克隆）文件系统\&. 仅当新文件系统将用作原文件系统的替代品
+（例如更换磁盘）时才应这样做\&.
+.TP
+.B \-b
+使用带缓冲选项可确保不会对任何目标文件尝试直接 IO\&.
+当存放目标文件的文件系统不支持直接 IO 时，该选项很有用\&.
+.TP
+.BI \-L " log"
+如果不需要默认位置
+.I /var/tmp/xfs_copy.log.XXXXXX
+，则指定
+.I log
+的位置\&.
+.TP
+.B \-V
+打印版本号并退出\&.
+.SH DIAGNOSTICS
+.B xfs_copy
+向
+.B stderr
+报告错误，并以更详细的形式写入生成的日志文件，日志文件名形如
+.I /var/tmp/xfs_copy.log.XXXXXX
+或由
+.B \-L
+选项指定的日志文件\&. 如果
+.B xfs_copy
+检测到某个目标上的写入错误，该目标的复制会中止，并向 stderr 和日志文件发出错误消息，
+但其余副本会继续\&. 当
+.B xfs_copy
+终止时，所有已中止的目标都会报告到
+.B stderr
+和日志文件\&.
+.PP
+如果所有目标都中止，或者读取源文件系统时出错，
+.B xfs_copy
+会立即中止\&.
+.PP
+.B xfs_copy
+如果所有目标都成功复制，返回退出码 0；如果有任何目标失败，返回退出码 1\&.
+.SH NOTES
+当把文件系统从一个磁盘移到另一个磁盘时，
+如果原文件系统明显小于新文件系统且将被扩容，
+我们建议使用
+.BR mkfs.xfs "(8) 和 " xfsdump (8)/ xfsrestore (8)
+而不是使用
+.B xfs_copy
+和
+.BR xfs_growfs (8)\&.
+使用
+.BR xfs_copy / xfs_growfs
+得到的文件系统布局几乎总是比使用
+.BR mkfs.xfs / xfsdump / xfsrestore
+的结果更差，但对于小文件系统，这种差异可能对性能产生显著影响\&.
+这是由于
+.BR xfs_growfs (8)
+的工作方式，而不是
+.B xfs_copy
+本身有任何缺陷\&.
+.SH CAVEATS
+.B xfs_copy
+不复制具有实时区（real-time section）的 XFS 文件系统，也不复制带外部日志的 XFS 文件系统\&.
+在这两种情况下，
+.B xfs_copy
+都会中止并输出错误消息\&.
+.SH SEE ALSO
+.BR mkfs.xfs (8),
+.BR xfsdump (8),
+.BR xfsrestore (8),
+.BR xfs_freeze (8),
+.BR xfs_growfs (8),
+.BR xfs (5)\&.

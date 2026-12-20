@@ -1,0 +1,126 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.ll 140
+.TH "BTRFS-SEND" "9" "Jan 22, 2026" "6.17.1" "BTRFS"
+.SH NAME
+btrfs-send \- 生成两个子卷快照之间变化的流
+.SH SYNOPSIS
+.sp
+\fBbtrfs send\fP [\-ve] [\-p <parent>] [\-c <clone\-src>] [\-f <outfile>] <subvol> [<subvol>...]
+.SH DESCRIPTION
+.sp
+该命令生成一个指令流，描述两个子卷快照之间的变化\&. 该流可由 \fBbtrfs receive\fP
+命令使用，以便在另一个文件系统上复制发送的快照\&.
+该命令有两种模式：完整模式和增量模式\&.
+.sp
+一次 send 命令涉及的所有快照必须是只读的，只要仍有正在运行的 send 操作使用该快照，
+这个状态就无法改变\&. 只读挂载子卷是不够的，无法保证不会存在同一子卷的其它可写挂载
+而在 send 运行期间进行写入\&.
+.sp
+在完整模式下，整个快照的数据和元数据都会写入流中\&.
+.sp
+在增量模式（\fI\-p\fP 和 \fI\-c\fP 选项）下，发送端和接收端都已有的先前发送过的快照
+可用于减少必须发送的信息量，以便在另一个文件系统上重建发送的快照\&.
+.sp
+当给出 \fI\-c <clone\-src>\fP 选项时，可以省略 \fI\-p <parent>\fP 选项，
+此时 \fBbtrfs send\fP 会从克隆源中确定一个合适的父快照\&.
+.sp
+除非你保证这些快照在发送端和接收端处于完全相同的状态，否则不得指定克隆源\&.
+关于接收到的快照读写状态改变的影响，请参阅 btrfs\-subvolume(8) 中的 \fISUBVOLUME FLAGS\fP 一节 \%<>\&.
+.sp
+\fB选项\fP
+.INDENT 0.0
+.TP
+.B  \-e
+一次发送多个子卷时，使用新格式，并省去流中分隔子卷的 \fIend cmd\fP 标记
+.TP
+.BI \-p \ <parent>
+从 \fIparent\fP 到 \fIsubvol\fP 发送增量流
+.TP
+.BI \-c \ <clone\-src>
+将此快照用作增量发送的克隆源（可指定多个）
+.TP
+.BI \-f \ <outfile>
+输出通常写到标准输出，以便例如通过管道传给 btrfs receive\&. 使用该选项可改为写入文件\&.
+.TP
+.B  \-\-no\-data
+以 \fINO_FILE_DATA\fP 模式发送
+.sp
+输出流不包含任何文件数据，因此不能用于传输变化\&.
+该模式更快，可用于显示元数据中的差异\&.
+.TP
+.BI \-\-proto \ <N>
+使用发送协议版本 N
+.sp
+默认值为 1，这是最初的协议版本\&. 版本 2 对文件数据的编码效率略高；
+它也用于直接发送压缩数据（参见 \fI\-\-compressed\-data\fP）\&.
+版本 2 要求发送端和接收端都至少是 btrfs\-progs 6.0，且发送端内核至少为 Linux 6.0\&.
+传入 0 表示使用当前运行内核支持的最高版本\&.
+.TP
+.B  \-\-compressed\-data
+直接发送文件系统上已压缩的数据，而不解压
+.sp
+如果接收端支持 \fIBTRFS_IOC_ENCODED_WRITE\fP ioctl（在 Linux 6.0 中加入），
+它也可以不解压直接写入\&. 否则，接收端会退回到解压后正常写入\&.
+.sp
+这需要协议版本 2 或更高\&. 如果未使用 \fI\-\-proto\fP，
+则 \fI\-\-compressed\-data\fP 隐含 \fI\-\-proto 2\fP\&.
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-q|\-\-quiet
+（已弃用）全局 \fI\-q\fP 选项的别名
+.TP
+.B \-v|\-\-verbose
+（已弃用）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.sp
+\fB全局选项\fP
+.INDENT 0.0
+.TP
+.B \-q|\-\-quiet
+抑制除错误之外的所有消息
+.TP
+.B \-v|\-\-verbose
+提高输出详细程度，以可读形式打印生成的命令
+.UNINDENT
+.SH EXIT STATUS
+.sp
+\fBbtrfs send\fP 成功时返回退出状态 0，失败时返回非零值\&.
+.SH AVAILABILITY
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分\&. 请参阅 \%<https://\:btrfs\:.readthedocs\:.io>\&. 中的文档\&.
+.SH SEE ALSO
+.sp
+btrfs\-receive(8) \%<>,
+btrfs\-subvolume(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
