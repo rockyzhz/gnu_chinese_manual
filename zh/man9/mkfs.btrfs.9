@@ -1,0 +1,1429 @@
+.ll 140
+'\" t
+.TH "MKFS.BTRFS" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+mkfs.btrfs \- 创建 btrfs 文件系统
+.SH "概述"
+.sp
+\fBmkfs.btrfs\fP [options] <device> [<device>...]
+.SH "描述"
+.sp
+\fBmkfs.btrfs\fP 用于在单个或多个
+设备上创建 btrfs 文件系统。
+\fIdevice\fP 通常是块设备，
+也可以是文件形式的镜像。
+多个设备按文件系统的
+UUID 分组。
+.sp
+挂载这样的文件系统之前，
+内核模块必须知道全部设备，
+可先执行
+\fBbtrfs device scan\fP，
+或使用 \fIdevice\fP 挂载选项。
+详见“多设备”一节。
+.sp
+数据和元数据的默认
+块组配置取决于设备数量，
+也可能受其他因素影响。
+建议使用具体的配置，
+但默认值一般没有问题，
+且允许日后转换为
+其他配置。
+详见选项 \fI\-d\fP 和 \fI\-m\fP，
+以及 mkfs 之后转换配置的
+btrfs\-balance(8) \%<>。
+.SH "选项"
+.INDENT 0.0
+.TP
+.B \-b|\-\-byte\-count <size>
+指定文件系统所见的
+每个设备的大小。
+不设置时使用整个设备。
+文件系统总大小为
+各设备大小之和；
+对单设备文件系统，
+该选项实际上指定
+文件系统的大小。
+.UNINDENT
+.INDENT 0.0
+.TP
+.BI \-\-csum \ <type>\fR,\fB \ \-\-checksum \ <type>
+指定校验和算法。
+默认为 \fIcrc32c\fP\&。
+有效值有 \fIcrc32c\fP、
+\fIxxhash\fP、\fIsha256\fP
+或 \fIblake2\fP\&。
+挂载这样的文件系统时，
+内核也必须支持该校验和。
+见 btrfs(5) \%<>\& 中
+“校验和算法”
+\%<#\:man-btrfs5-checksum-algorithms> 一节。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d|\-\-data <profile>
+指定数据块组的配置。
+有效值有 \fIraid0\fP、
+\fIraid1\fP、\fIraid1c3\fP、
+\fIraid1c4\fP、\fIraid5\fP、
+\fIraid6\fP、\fIraid10\fP、
+\fIsingle\fP 或 \fIdup\fP
+（不区分大小写）。
+.sp
+详见“单设备上的
+DUP 配置”一节。
+.sp
+多设备时，5.7 版之前
+默认是 \fIraid0\fP，
+5.8 版起为 \fIsingle\fP\&。
+仍可手动选择 \fIraid0\fP，
+但它不适合作为默认值。
+.TP
+.B \-m|\-\-metadata <profile>
+指定元数据块组的配置。
+有效值有 \fIraid0\fP、
+\fIraid1\fP、\fIraid1c3\fP、
+\fIraid1c4\fP、\fIraid5\fP、
+\fIraid6\fP、\fIraid10\fP、
+\fIsingle\fP 或 \fIdup\fP
+（不区分大小写）。
+.sp
+单设备文件系统默认
+为 \fIDUP\fP，
+一般也推荐元数据用它。
+某些场景下复制可能
+并无必要，可由用户在
+mkfs 时或之后更改。
+这取决于硬件是否可能
+再把块去重，
+而 mkfs 时无法检测。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+5.14 版之前会检测
+SSD 设备（更准确地说，
+看文件
+\fB/sys/block/DEV/queue/rotational\fP
+的内容判断是否旋转设备），
+据此选择 \fIsingle\fP\&。
+5.15 版起改为
+始终用 \fIdup\fP\&。
+.sp
+注意旋转状态可由底层
+块设备驱动任意设置，
+未必反映真实情况
+（网络块设备、内存型
+SCSI 设备、隔着一层
+device mapper 的真实
+块设备等）。
+建议始终设置
+\fI\-\-data/\-\-metadata\fP 选项，
+以免混淆和意外结果。
+.sp
+详见“单设备上的
+DUP 配置”一节。
+.UNINDENT
+.UNINDENT
+.sp
+多设备时默认为 \fIraid1\fP\&。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-M|\-\-mixed
+通常数据与元数据块组
+是隔离的。
+\fImixed\fP 模式会取消隔离，
+把两种类型存放在
+同一种块组中。
+这有助于不论用途地
+利用空闲空间，
+适合小设备。
+块组分开分配会导致
+为另一类块组保留的
+空间无法用于分配，
+进而进入 ENOSPC 状态。
+.sp
+混合模式推荐用于
+小于 1GiB 的文件系统，
+软性建议是小于 5GiB。
+在较大的文件系统上
+混合模式可能降低性能，
+但除此之外可用，
+多设备时也可以。
+.sp
+\fInodesize\fP 与
+\fIsectorsize\fP 必须相等，
+块组类型也必须一致。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+4.2.x 及以前版本对
+小于 1GiB 的设备
+强制使用混合模式。
+4.3+ 已取消，
+因为它造成了一些
+易用性问题。
+.sp
+混合配置不能与其他
+配置一起使用，
+只能在创建时设置。
+向混合配置转换或
+从混合配置转出
+均未实现。
+.UNINDENT
+.UNINDENT
+.TP
+.B \-n|\-\-nodesize <size>
+指定 nodesize，
+即 btrfs 存放元数据的
+树块大小。
+默认值为 16KiB（16384）
+或页大小，取较大者。
+必须是 sectorsize 的倍数
+且为 2 的幂，
+但不大于 64KiB（65536）。
+leafsize 始终等于
+nodesize，两选项互为别名。
+.sp
+节点较小会增加碎片，
+但 b\-tree 更高，
+锁竞争随之降低。
+节点较大则打包更好、
+碎片更少，代价是更新
+元数据块时内存操作
+更昂贵。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+3.11 及以前版本把
+nodesize 设为 4KiB。
+.UNINDENT
+.UNINDENT
+.TP
+.B \-s|\-\-sectorsize <size>
+指定 sectorsize，
+即数据块的最小分配单位。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+6.7 之前的版本把
+sectorsize 设为与主机
+CPU 页大小一致，
+6.7 起为 4KiB，
+以便跨架构兼容。
+请进一步阅读子页块
+大小支持 \%<> 及其状态
+\%<#\:status-subpage-block-size>\&。
+.UNINDENT
+.UNINDENT
+.sp
+默认值为 4KiB，
+也可手动设为与系统
+页大小一致（例如用命令
+\fBgetconf PAGE_SIZE\fP）。
+但若扇区大小与页大小
+不同，除默认的 4KiB 外，
+所得文件系统可能无法
+被当前内核挂载。
+因此除非打算在页大小
+合适的系统上挂载，
+否则不建议使用此选项。
+.sp
+实验性构建还允许
+2K（2048）大小，
+需要内核也允许该值，
+此时以子页模式工作。
+.TP
+.B \-L|\-\-label <string>
+为文件系统指定标签。
+\fIstring\fP 应小于 256 字节，
+且不得包含换行字符。
+.TP
+.B \-K|\-\-nodiscard
+对支持该操作的设备，
+不执行整设备 TRIM 操作。
+这不影响文件系统挂载后
+的 discard/trim 操作。
+见 btrfs(5) \%<>\& 中的
+挂载选项 \fIdiscard\fP\&。
+.TP
+.B \-r|\-\-rootdir <rootdir>
+用 \fIrootdir\fP\& 中的文件
+填充顶层子卷。
+写入新文件或挂载
+文件系统都不需要
+root 权限。
+.sp
+目录可创建为子卷，
+另见选项 \fI\-\-subvol\fP\&。
+硬链接会被检测并在
+文件系统镜像中创建。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+此选项可能扩大镜像
+或文件，以确保大到
+足以容纳 \fIrootdir\fP\& 的文件。
+4.14.1 版起文件系统
+大小不再最小化。
+如需该功能，
+见选项 \fI\-\-shrink\fP\&。
+.UNINDENT
+.UNINDENT
+.TP
+.B \-\-compress <algo>[:<level>]
+使用 \fI\-\-rootdir\fP\& 时
+尝试压缩文件。
+\fIalgo\fP 的支持值有
+\fIno\fP（默认）、\fIzstd\fP、
+\fIlzo\fP 或 \fIzlib\fP\&。
+可选值 \fIlevel\fP 是压缩级别，
+\fIzstd\fP 为 1..15，
+\fIzlib\fP\& 为 1..9。
+.sp
+建议使用最高级别，
+以最大限度节省空间。
+mkfs 时的压缩不像
+内核中那样受限，
+内核中希望少用 CPU。
+否则默认级别为 3。
+.sp
+与内核一样，
+\fBmkfs.btrfs\fP 不会写入
+比未压缩版本更大的
+压缩 extent，
+若发现文件开头不可压缩，
+会设置文件属性
+\fINOCOMPRESS\fP\&。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+对 ZSTD 和 LZO 的支持
+是编译时选项，
+请查看
+\fBmkfs.btrfs \-\-version\fP
+的输出确认实际支持。
+.UNINDENT
+.UNINDENT
+.TP
+.B \-u|\-\-subvol <type>:<subdir>
+指定把 \fIsubdir\fP 创建为
+子卷而非普通目录。
+还必须指定
+\fI\-\-rootdir\fP 选项，
+且 \fIsubdir\fP 必须是其中
+已存在的子目录。
+此选项可多次指定。
+.sp
+\fItype\fP 是可选的附加修饰符。
+有效选择有：
+.INDENT 7.0
+.IP \(bu 2
+\fIdefault\fP：创建为默认子卷
+.IP \(bu 2
+\fIro\fP：创建为只读子卷
+.IP \(bu 2
+\fIrw\fP：创建为读写子卷（默认）
+.IP \(bu 2
+\fIdefault\-ro\fP：创建为只读默认子卷
+.UNINDENT
+.sp
+\fIdefault\fP 与
+\fIdefault\-ro\fP 只能指定其一。
+.sp
+若要创建名称中含冒号的
+子卷，又不想被解析为
+含修饰符，可给路径加
+前缀 \fB\&./\fP：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+$ mkfs.btrfs \-\-rootdir dir \-\-subvol ./ro:subdir /dev/loop0
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+若 \fIrootdir\fP 内有硬链接，
+且 \fIsubdir\fP 会把子卷分开，
+如下情形：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+rootdir/
+|\- hardlink1
+|\- hardlink2
+|\- subdir/  <\- will be a subvolume
+   |\- hardlink3
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+此时无法把 \fBhardlink3\fP
+创建为 \fBhardlink1\fP 与
+\fBhardlink2\fP 的硬链接，
+因为 \fBhardlink3\fP 将位于
+一个新的子卷内。
+.TP
+.B \-\-inode\-flags <flags>:<path>
+指定 \fIpath\fP 具有 inode
+\fIflags\fP，而非默认标志
+（默认意味着数据 COW
+和数据校验和）。
+还必须指定
+\fI\-\-rootdir\fP 选项。
+此选项可多次指定。
+.sp
+支持的标志有：
+.INDENT 7.0
+.IP \(bu 2
+\fInodatacow\fP：禁用数据 COW，
+对普通文件意味着
+\fInodatasum\fP\&。
+.IP \(bu 2
+\fInodatasum\fP：仅禁用数据校验和。
+.UNINDENT
+.sp
+\fIflags\fP 可用逗号
+（\fI,\fP）分隔。
+.sp
+子 inode 会继承父 inode
+的标志，如下情形：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+rootdir/
+|\- file1
+|\- file2
+|\- dir/
+   |\- file3
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+此时若指定
+\fI\-\-inode\-flags nodatacow:dir\fP，
+则 \fBdir\fP 与 \fBfile3\fP
+都会具有 \fInodatacow\fP 标志。
+.sp
+此选项也可与
+\fI\-\-subvol\fP 选项配合，
+但每个子卷的 inode 标志
+相互独立，不会从父目录
+继承。（与内核行为相同。）
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-\-reflink
+与 \fI\-\-rootdir\fP 一起使用时，
+尝试用 FICLONERANGE ioctl
+克隆文件 extent，
+而非复制字节。
+这要求源文件与最终镜像
+位于同一文件系统。
+.TP
+.B  \-\-shrink
+把文件系统缩小到最小大小，
+仅与 \fI\-\-rootdir\fP 选项
+一起工作。
+.sp
+若目标块设备是普通文件，
+此选项还会把文件截断
+到最小大小。
+否则会减少文件系统
+可用空间。
+多出的空间不可用，
+除非挂载文件系统并用
+\fBbtrfs filesystem resize\fP\& 调整。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+4.14.1 版之前，
+缩小是自动进行的。
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-O|\-\-features <feature1>[,<feature2>...]
+mkfs 时开启的文件系统
+特性列表。
+并非所有特性都受
+旧内核支持。
+要禁用某特性，
+给它加前缀 \fI^\fP\&。
+.sp
+详见“文件系统特性”一节。
+要查看 \fBmkfs.btrfs\fP
+支持的全部可用特性，运行：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+$ mkfs.btrfs \-O list\-all
+.EE
+.UNINDENT
+.UNINDENT
+.TP
+.B \-f|\-\-force
+检测到已有文件系统时，
+强制覆盖块设备。
+默认情况下，
+\fBmkfs.btrfs\fP 会利用
+\fIlibblkid\fP 检查设备上
+是否有已知文件系统。
+也可以使用 \fBwipefs\fP
+工具清除设备。
+.TP
+.B \-q|\-\-quiet
+只打印错误或警告信息。
+\fI\-\-features\fP 或
+\fI\-\-help\fP 选项不受影响。
+重置 \fI\-\-verbose\fP\& 的
+先前效果。
+.TP
+.B \-U|\-\-uuid <UUID>
+用给定的 \fIUUID\fP\& 创建
+文件系统。
+对单设备文件系统，
+可以重复 UUID。
+但对多设备文件系统，
+该 UUID 不得已存在于
+任何当前存在的文件系统上。
+.UNINDENT
+.INDENT 0.0
+.TP
+.BI \-\-device\-uuid \ <UUID>
+用给定的 device\-uuid
+\fIUUID\fP（即 \fBblkid\fP 中的
+UUID_SUB）创建文件系统。
+对单设备文件系统，
+可以重复 device\-uuid。
+但用于多设备文件系统时，
+此选项目前不起作用。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-v|\-\-verbose
+提高详细程度，默认为 1。
+.TP
+.B \-V|\-\-version
+打印 \fBmkfs.btrfs\fP 版本、
+内置特性并退出。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-\-help
+打印帮助。
+.UNINDENT
+.SH "已弃用选项"
+.INDENT 0.0
+.TP
+.B \-R|\-\-runtime\-features <feature1>[,<feature2>...]
+6.3 版已移除，
+原用于指定不影响
+磁盘格式的特性。
+现在所有此类特性都已
+合并到 \fI\-O|\-\-features\fP 选项。
+\-R 选项将保留，
+以兼容旧用法。
+.UNINDENT
+.SH "大小单位"
+.sp
+默认单位是 \fIbyte\fP\&。
+所有大小参数都接受
+1024 进制的后缀。
+认可的后缀有：\fIk\fP、
+\fIm\fP、\fIg\fP、\fIt\fP、
+\fIp\fP、\fIe\fP，
+大小写均可。
+.SH "多设备"
+.sp
+挂载多设备文件系统之前，
+内核模块必须知道
+与文件系统 UUID 关联的
+块设备对应关系。
+.sp
+通常无需用户操作。
+在利用类似 udev 的守护
+进程的系统上，
+任何新块设备都会
+自动注册。
+其规则调用
+\fBbtrfs device scan\fP\&。
+.sp
+若 btrfs 内核模块被
+重新加载（此前关于设备
+注册的全部信息自然丢失），
+同一命令可用于触发
+设备扫描。
+.sp
+另一种可能是使用挂载
+选项 \fIdevice\fP，
+指定挂载时要扫描的
+设备列表。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# mount \-o device=/dev/sdb,device=/dev/sdc /dev/sda /mnt
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+这只是扫描，
+若设备在系统中不存在，
+挂载照样会失败。
+这可能发生在没有
+initramfs/initrd、且根分区
+以 RAID1/10/5/6 配置
+创建的系统上。
+挂载动作可能发生在
+全部块设备被发现之前。
+等待通常由
+initramfs/initrd 系统完成。
+.UNINDENT
+.UNINDENT
+.sp
+\fB警告：\fP
+.INDENT 0.0
+.INDENT 3.5
+RAID5/6 有已知问题，
+不应在生产环境中使用。
+.UNINDENT
+.UNINDENT
+.SH "文件系统特性"
+.sp
+创建时可启用的特性。
+另见 btrfs(5) \%<> 的
+“文件系统特性”
+\%<#\:man-btrfs5-filesystem-features>\& 一节。
+.INDENT 0.0
+.TP
+.B mixed\-bg
+（内核 2.6.37 起支持）
+.sp
+数据与元数据混合块组，
+也可由选项 \fI\-\-mixed\fP 设置
+.UNINDENT
+.INDENT 0.0
+.TP
+.B extref
+（btrfs\-progs 3.12 起默认，
+内核 3.7 起支持）
+.sp
+把目录中每个文件的
+硬链接上限提高到 65536，
+旧内核支持的硬链接数
+不一，取决于能存入一个
+元数据块的全部文件名
+大小之和
+.TP
+.B raid56
+（内核 3.9 起支持）
+.sp
+RAID5/6 的扩展格式，
+选择 RAID5 或 RAID6
+块组时也会启用
+.UNINDENT
+.INDENT 0.0
+.TP
+.B skinny\-metadata
+（btrfs\-progs 3.18 起默认，
+内核 3.10 起支持）
+.sp
+extent 引用的元数据
+体积减小，可节省
+百分之几的元数据
+.UNINDENT
+.INDENT 0.0
+.TP
+.B no\-holes
+（btrfs\-progs 5.15 起默认，
+内核 3.14 起支持）
+.sp
+改进文件 extent 的表示，
+空洞不再显式存为一个
+extent，使用稀疏文件时
+可节省百分之几的元数据
+.TP
+.B zoned
+（内核 5.12 起支持）
+.sp
+分区模式，数据分配与
+写入对 zoned/SMR/ZBC/ZNS
+设备友好，见 btrfs(5) \%<>
+中的“分区模式”
+\%<#\:man-btrfs5-zoned-mode>，
+检测到分区设备时
+自动选择该模式
+.TP
+.B quota
+（内核 3.4 起支持）
+.sp
+启用配额支持（qgroups）。
+qgroup 记账将保持一致，
+可与 \fI\-\-rootdir\fP\& 一起使用。
+另见 btrfs\-quota(8) \%<>\&。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B free\-space\-tree
+（btrfs\-progs 5.15 起默认，
+内核 4.5 起支持）
+.sp
+启用空闲空间树
+（挂载选项
+\fIspace_cache=v2\fP），
+把空闲空间缓存持久化
+在 b\-tree 中。
+它建在 COW 机制之上，
+性能优于 v1。
+.sp
+对在 \fImkfs\fP 时未启用
+此特性的文件系统，
+可离线转换，
+见 btrfstune(8) \%<>\&。
+.sp
+在线转换可通过以
+\fBspace_cache=v2\fP 挂载完成，
+只需做一次即可。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B block\-group\-tree
+（内核 6.1 起支持）
+.sp
+为块组项启用专用 b\-tree，
+由于数据局部性更好、
+避免寻道，大幅缩短
+大型文件系统的挂载时间。
+在旋转设备上，
+2\-4TiB 起视为 \fIlarge\fP 大小。
+也可用于其他类型的
+设备（SSD、NVMe 等）。
+.sp
+对在 \fImkfs\fP 时未启用
+此特性的文件系统，
+可离线转换，
+见 btrfstune(8) \%<>\&。
+在线转换不可行。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B raid\-stripe\-tree
+（内核 6.7 起支持，
+CONFIG_BTRFS_DEBUG/CONFIG_BTRFS_EXPERIMENTAL）
+.sp
+逻辑文件 extent 映射的
+独立树，其物理映射在
+多设备上可能不一致。
+现用于分区模式实现
+RAID0/RAID1* 配置，
+也可用于非分区模式。
+对 RAID56 的支持正在
+开发中，最终将修复
+当前实现的问题。
+这是不向后兼容的特性，
+必须在 mkfs 时启用。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+由于实现状态，
+它只在带
+CONFIG_BTRFS_DEBUG/CONFIG_BTRFS_EXPERIMENTAL
+的构建中启用。
+内核模块的支持情况
+可在 sysfs 特性列表中查看。
+.UNINDENT
+.UNINDENT
+.TP
+.B squota
+（内核 6.7 起支持）
+.sp
+启用简单配额记账
+（squotas）。
+这是 qgroups 的替代方案，
+性能影响较小，
+但没有共享与独占
+用量的概念。
+.UNINDENT
+.SH "块组、chunk 与 RAID"
+.sp
+文件系统的高层组织单位
+是三种类型的块组：
+data、metadata 和 system。
+.INDENT 0.0
+.TP
+.B DATA
+只存放数据块，别无其他
+.TP
+.B METADATA
+把内部元数据存放在
+b\-tree 中，若文件数据能
+装进 inline 上限，
+也可存放文件数据
+.TP
+.B SYSTEM
+存放描述物理设备与
+代表文件系统的线性
+逻辑空间之间映射的结构
+.UNINDENT
+.sp
+其他常用术语：
+.INDENT 0.0
+.TP
+.B block group, chunk
+给定配置的一段逻辑空间
+范围，存放数据、元数据
+或两者；有时两术语
+可互换使用
+.sp
+元数据块组的典型大小
+为 256MiB（文件系统
+小于 50GiB）和 1GiB
+（大于 50GiB），
+数据块组为 1GiB。
+system 块组大小为
+几兆字节。
+.TP
+.B RAID
+在多设备上利用类 RAID
+特性的块组配置类型：
+条带化、镜像、奇偶校验
+.TP
+.B profile
+与块组连用时，
+指分配策略与约束，
+详见“配置类型”一节
+.UNINDENT
+.SH "配置类型"
+.sp
+有以下块组类型可用：
+.TS
+box center;
+l|l|l|l|l|l.
+T{
+配置类型
+T}	T{
+冗余
+.sp
+副本
+T}	T{
+冗余
+.sp
+奇偶校验
+T}	T{
+冗余
+.sp
+条带化
+T}	T{
+空间利用率
+T}	T{
+最少/最多设备
+T}
+_
+T{
+single
+T}	T{
+1
+T}	T{
+T}	T{
+T}	T{
+100%
+T}	T{
+1/任意
+T}
+_
+T{
+DUP
+T}	T{
+2 / 1 设备
+T}	T{
+T}	T{
+T}	T{
+50%
+T}	T{
+1/任意 (见注 1)
+T}
+_
+T{
+RAID0
+T}	T{
+1
+T}	T{
+T}	T{
+1 到 N
+T}	T{
+100%
+T}	T{
+1/任意 (见注 5)
+T}
+_
+T{
+RAID1
+T}	T{
+2
+T}	T{
+T}	T{
+T}	T{
+50%
+T}	T{
+2/任意
+T}
+_
+T{
+RAID1C3
+T}	T{
+3
+T}	T{
+T}	T{
+T}	T{
+33%
+T}	T{
+3/任意
+T}
+_
+T{
+RAID1C4
+T}	T{
+4
+T}	T{
+T}	T{
+T}	T{
+25%
+T}	T{
+4/任意
+T}
+_
+T{
+RAID10
+T}	T{
+2
+T}	T{
+T}	T{
+1 到 N
+T}	T{
+50%
+T}	T{
+2/任意 (见注 5)
+T}
+_
+T{
+RAID5
+T}	T{
+1
+T}	T{
+1
+T}	T{
+2 到 N\-1
+T}	T{
+(N\-1)/N
+T}	T{
+2/任意 (见注 2)
+T}
+_
+T{
+RAID6
+T}	T{
+1
+T}	T{
+2
+T}	T{
+3 到 N\-2
+T}	T{
+(N\-2)/N
+T}	T{
+3/任意 (见注 3)
+T}
+.TE
+.sp
+\fB警告：\fP
+.INDENT 0.0
+.INDENT 3.5
+不建议在同一设备的
+分区上创建 RAID0/1/10/5/6
+配置的文件系统。
+冗余和性能都不会提高。
+.UNINDENT
+.UNINDENT
+.sp
+\fI注 1：\fP DUP 若始于单设备、
+后来又添加了另一设备，
+可存在于多个设备上。
+4.5.1 版起，
+\fBmkfs.btrfs\fP 允许在
+多设备上无限制地
+创建 DUP。
+.sp
+\fI注 2：\fP 不建议 RAID5
+使用 2 个设备。
+此时奇偶校验条带将
+包含与数据条带相同的
+数据，使 RAID5 退化为
+开销更大的 RAID1。
+.sp
+\fI注 3：\fP 也不建议 RAID6
+使用 3 个设备，
+除非想以类 RAID1 的
+方式有效得到 3 份副本
+（但并不完全相同）。
+.sp
+\fI注 4：\fP 内核 5.5 起，
+可用 RAID1C3 代替 RAID6，
+空间成本更高，但可靠。
+.sp
+\fI注 5：\fP 内核 5.15 起，
+可以在一个设备上使用
+（挂载、转换配置）
+RAID0，在两个设备上
+使用 RAID10。
+.SS "配置布局"
+.sp
+以下示例假设设备编号
+为 1、2、3 和 4，
+数据或元数据块为
+A、B、C、D，
+可能的条带如 A1、A2
+逻辑上即 A 等。
+对奇偶校验配置，
+PA 和 QA 是与给定条带
+关联的奇偶校验与校验子。
+简单的 single 或 DUP
+布局从略。
+块在设备上的实际物理
+位置取决于空闲/已分配
+空间的当前状态，
+可能看似随机。
+假设写入块时
+全部设备都存在。
+.SS RAID1
+.TS
+box center;
+l|l|l|l.
+T{
+设备 1
+T}	T{
+设备 2
+T}	T{
+设备 3
+T}	T{
+设备 4
+T}
+_
+T{
+A
+T}	T{
+D
+T}	T{
+T}	T{
+T}
+_
+T{
+B
+T}	T{
+T}	T{
+T}	T{
+C
+T}
+_
+T{
+C
+T}	T{
+T}	T{
+T}	T{
+T}
+_
+T{
+D
+T}	T{
+A
+T}	T{
+B
+T}	T{
+T}
+.TE
+.SS RAID1C3
+.TS
+box center;
+l|l|l|l.
+T{
+设备 1
+T}	T{
+设备 2
+T}	T{
+设备 3
+T}	T{
+设备 4
+T}
+_
+T{
+A
+T}	T{
+A
+T}	T{
+D
+T}	T{
+T}
+_
+T{
+B
+T}	T{
+T}	T{
+B
+T}	T{
+T}
+_
+T{
+C
+T}	T{
+T}	T{
+A
+T}	T{
+C
+T}
+_
+T{
+D
+T}	T{
+D
+T}	T{
+C
+T}	T{
+B
+T}
+.TE
+.SS RAID0
+.TS
+box center;
+l|l|l|l.
+T{
+设备 1
+T}	T{
+设备 2
+T}	T{
+设备 3
+T}	T{
+设备 4
+T}
+_
+T{
+A2
+T}	T{
+C3
+T}	T{
+A3
+T}	T{
+C2
+T}
+_
+T{
+B1
+T}	T{
+A1
+T}	T{
+D2
+T}	T{
+B3
+T}
+_
+T{
+C1
+T}	T{
+D3
+T}	T{
+B4
+T}	T{
+D1
+T}
+_
+T{
+D4
+T}	T{
+B2
+T}	T{
+C4
+T}	T{
+A4
+T}
+.TE
+.SS RAID5
+.TS
+box center;
+l|l|l|l.
+T{
+设备 1
+T}	T{
+设备 2
+T}	T{
+设备 3
+T}	T{
+设备 4
+T}
+_
+T{
+A2
+T}	T{
+C3
+T}	T{
+A3
+T}	T{
+C2
+T}
+_
+T{
+B1
+T}	T{
+A1
+T}	T{
+D2
+T}	T{
+B3
+T}
+_
+T{
+C1
+T}	T{
+D3
+T}	T{
+PB
+T}	T{
+D1
+T}
+_
+T{
+PD
+T}	T{
+B2
+T}	T{
+PC
+T}	T{
+PA
+T}
+.TE
+.SS RAID6
+.TS
+box center;
+l|l|l|l.
+T{
+设备 1
+T}	T{
+设备 2
+T}	T{
+设备 3
+T}	T{
+设备 4
+T}
+_
+T{
+A2
+T}	T{
+QC
+T}	T{
+QA
+T}	T{
+C2
+T}
+_
+T{
+B1
+T}	T{
+A1
+T}	T{
+D2
+T}	T{
+QB
+T}
+_
+T{
+C1
+T}	T{
+QD
+T}	T{
+PB
+T}	T{
+D1
+T}
+_
+T{
+PD
+T}	T{
+B2
+T}	T{
+PC
+T}	T{
+PA
+T}
+.TE
+.SH "单设备上的 DUP 配置"
+.sp
+mkfs 工具允许用户创建
+把逻辑块写入 2 个物理
+位置的配置的文件系统。
+是否真有 2 份物理副本，
+很大程度上取决于
+底层设备类型。
+.sp
+例如 SSD 驱动器可在内部
+把块重映射为单份副本
+\-\-即把它们去重。
+这使冗余提高的目的落空，
+只是浪费文件系统空间，
+却不提供预期的冗余水平。
+.sp
+复制的数据/元数据仍可能
+有用，能在可能做某种
+内部优化的设备上
+统计性地提高机会。
+实际细节通常不由
+厂商披露。
+例如可以预期并非所有
+块都会被去重。
+与使用 single 配置时
+零机会相比，
+这将提供非零的
+恢复概率。
+用户应做出权衡决定。
+SSD 去重被认为广泛可用，
+所以 mkfs 默认值的理由
+是不给人虚假的冗余感。
+.sp
+另一个例子，
+广泛使用的 U 盘或 SD 卡
+在设备的逻辑视图与
+物理视图之间有转换层。
+频繁插拔可能影响
+数据寿命。
+存储单元可能损坏，
+希望在 DUP 情形下
+不会毁掉特定数据的
+两份副本。
+.sp
+磨损均衡技术即使设备
+不做任何去重，
+也会导致冗余降低。
+控制器可能把短时间内
+写入的数据放入同一
+物理存储单元
+（单元、块等）。
+该单元损坏时，
+两份副本都丢失。
+BTRFS 不会在元数据写入
+之间添加人为延迟。
+.sp
+传统的旋转硬盘通常
+在扇区层面发生故障。
+.sp
+无论如何，开始出现异常
+并从 DUP 副本修复的
+设备应予更换！
+\fBDUP 不是备份\fP\&。
+.SH "已知问题"
+.sp
+\fB小文件系统与大 nodesize\fP
+.sp
+小文件系统大小与大
+nodesize 的组合一般
+不推荐，可能导致挂载时
+或运行时各种与 ENOSPC
+相关的问题。
+.sp
+由于混合块组创建是
+可选的，我们允许创建
+\fIsectorsize\fP 与
+\fInodesize\fP 取值不同的
+小文件系统实例，
+并可能落入以下情形：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# mkfs.btrfs \-f \-n 65536 /dev/loop0
+btrfs\-progs v3.19\-rc2\-405\-g976307c
+See https://btrfs.readthedocs.io for more information.
+
+Performing full device TRIM (512.00MiB) ...
+Label:              (null)
+UUID:               49fab72e\-0c8b\-466b\-a3ca\-d1bfe56475f0
+Node size:          65536
+Sector size:        4096
+Filesystem size:    512.00MiB
+Block group profiles:
+  Data:             single            8.00MiB
+  Metadata:         DUP              40.00MiB
+  System:           DUP              12.00MiB
+SSD detected:       no
+Incompat features:  extref, skinny\-metadata
+Number of devices:  1
+Devices:
+  ID        SIZE  PATH
+   1   512.00MiB  /dev/loop0
+
+# mount /dev/loop0 /mnt/
+mount: mount /dev/loop0 on /mnt failed: No space left on device
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+ENOSPC 发生在创建
+UUID 树期间。
+这是由大元数据块和
+空间预留策略造成的，
+其分配量超过了能装入
+文件系统的量。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的
+一部分。
+请参阅文档
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+btrfs(5) \%<>,
+btrfs(8) \%<>,
+btrfs\-balance(8) \%<>,
+wipefs(8) \%<https://\:man7\:.org/\:linux/\:man\-pages/\:man8/\:wipefs\:.8\:.html>
+.\" End of generated man page.
