@@ -1,0 +1,705 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-container-create \- 创建新容器
+
+
+.SH "概述"
+\fBdocker container create [OPTIONS] IMAGE [COMMAND] [ARG...]\fP
+
+
+.SH "描述"
+在指定镜像之上创建
+一个可写容器层，
+并为运行指定命令
+做好准备。
+然后容器 ID 会
+打印到 STDOUT。
+这类似于 \fBdocker run -d\fP，
+区别是容器从不启动。
+之后你可以在任何时候
+使用 \fBdocker start \fP 命令
+启动该容器。
+
+.PP
+用 \fBdocker create\fP 创建的容器
+初始状态为 'created'。
+
+.SS "选项"
+\fBCONTAINER-DIR\fR 必须是
+绝对路径，例如 \fB/src/docs\fR\&。
+\fBHOST-DIR\fR 可以是
+绝对路径或 \fBname\fR 值。
+\fBname\fR 值必须以
+字母数字字符开头，
+后跟 \fBa-z0-9\fR、\fB_\fR（下划线）、
+\fB\&.\fR（句点）或 \fB-\fR（连字符）。
+绝对路径以 \fB/\fR（斜杠）开头。
+
+.PP
+如果你提供的 \fBHOST-DIR\fR 是
+绝对路径，Docker 会
+绑定挂载到你指定的路径。
+如果你提供 \fBname\fR，
+Docker 会按该 \fBname\fR
+创建一个命名卷。
+例如，对于 \fBHOST-DIR\fR 值，
+你可以指定 \fB/foo\fR 或 \fBfoo\fR。
+如果你提供 \fB/foo\fR 值，
+Docker 会创建绑定挂载。
+如果你提供 \fBfoo\fR 规格，
+Docker 会创建命名卷。
+
+.PP
+你可以指定多个 \fB-v\fP 选项，
+将一个或多个挂载
+挂载到一个容器。
+要在其他容器中使用
+这些相同的挂载，
+还要指定 \fB--volumes-from\fP 选项。
+
+.PP
+你可以在另一个冒号之后
+为每个绑定挂载
+提供附加选项。
+\fB:ro\fR 或 \fB:rw\fR 后缀
+分别以只读或读写模式
+挂载一个卷。
+默认情况下，
+卷以读写模式挂载。
+.br
+你还可以指定挂载的
+一致性要求，可以是
+\fB:consistent\fR（默认值）、
+\fB:cached\fR 或 \fB:delegated\fR\&。
+多个选项用逗号分隔，
+例如 \fB:ro,cached\fR\&。
+
+.PP
+SELinux 等标记系统要求
+在挂载到容器中的
+卷内容上放置适当的标记。
+没有标记，安全系统可能
+阻止容器内运行的进程
+使用该内容。
+默认情况下，Docker 不会
+更改操作系统设置的标记。
+
+.PP
+要更改容器上下文中的标记，
+你可以向卷挂载添加
+\fB:z\fR 或 \fB:Z\fR 两个后缀之一。
+这些后缀告诉 Docker
+重新标记共享卷上的
+文件对象。
+\fBz\fR 选项告诉 Docker
+两个容器共享卷内容。
+因此，Docker 用共享内容标记
+标记该内容。
+共享卷标记允许所有容器
+读写内容。
+\fBZ\fR 选项告诉 Docker
+用私有非共享标记
+标记该内容。
+只有当前容器可以使用
+私有卷。
+
+.PP
+默认情况下，
+绑定挂载的卷是 \fBprivate\fR\&。
+这意味着在容器内进行的
+任何挂载在主机上
+都不可见，反之亦然。
+可以通过指定卷挂载
+传播属性来更改此行为。
+将卷设为 \fBshared\fR 后，
+在容器内该卷之下进行的挂载
+在主机上可见，反之亦然。
+将卷设为 \fBslave\fR 只启用
+单向挂载传播，即在主机上
+该卷之下进行的挂载
+在容器内可见，
+但反方向则不可见。
+
+.PP
+要控制卷的挂载传播属性，
+可以使用 \fB:[r]shared\fR、
+\fB:[r]slave\fR 或 \fB:[r]private\fR
+传播标志。
+传播属性只能为
+绑定挂载的卷指定，
+不能为内部卷或
+命名卷指定。
+要使挂载传播生效，
+源挂载点（源目录
+挂载到的挂载点）必须具有
+正确的传播属性。
+对于共享卷，源挂载点
+必须是共享的。
+对于从属卷，源挂载
+必须是共享或从属的。
+
+.PP
+使用 \fBdf <source-dir>\fR
+找出源挂载，然后使用
+\fBfindmnt -o TARGET,PROPAGATION <source-mount-dir>\fR
+找出源挂载的传播属性。
+如果 \fBfindmnt\fR 工具不可用，
+可以查看
+\fB/proc/self/mountinfo\fR 中
+源挂载点的挂载条目。
+查看 \fBoptional fields\fR，
+看是否指定了
+任何传播属性。
+\fBshared:X\fR 表示挂载是
+\fBshared\fR，\fBmaster:X\fR 表示
+挂载是 \fBslave\fR，
+如果那里什么都没有，
+则表示挂载是 \fBprivate\fR\&。
+
+.PP
+要更改挂载点的传播属性，
+请使用 \fBmount\fR 命令。
+例如，如果要绑定挂载
+源目录 \fB/foo\fR，可以执行
+\fBmount --bind /foo /foo\fR 和
+\fBmount --make-private --make-shared /foo\fR\&。
+这会将 /foo 转换为
+\fBshared\fR 挂载点。
+或者可以直接更改
+源挂载的传播属性。
+假设 \fB/\fR 是 \fB/foo\fR 的源挂载，
+则使用 \fBmount --make-shared /\fR
+将 \fB/\fR 转换为 \fBshared\fR 挂载。
+
+.PP
+.RS
+
+.PP
+\fB注意\fP：
+使用 systemd 管理
+Docker 守护进程的启动和停止时，
+systemd 单元文件中有一个选项
+用于控制 Docker 守护进程本身的
+挂载传播，称为 \fBMountFlags\fR\&。
+此设置的值可能导致 Docker
+看不到在挂载点上进行的
+挂载传播更改。
+例如，如果此值是 \fBslave\fR，
+你可能无法在卷上使用
+\fBshared\fR 或 \fBrshared\fR 传播。
+
+.RE
+
+.PP
+要禁用将数据从容器路径
+自动复制到卷，
+请使用 \fBnocopy\fR 标志。
+\fBnocopy\fR 标志可以设置在
+命名卷上，不适用于
+绑定挂载。
+
+
+.SH "选项"
+\fB--add-host\fP=
+	添加自定义的主机到 IP 映射（host:ip）
+
+.PP
+\fB--annotation\fP=map[]
+	为容器添加注解
+	（传递给 OCI 运行时）
+
+.PP
+\fB-a\fP, \fB--attach\fP=
+	附加到 STDIN、STDOUT 或 STDERR
+
+.PP
+\fB--blkio-weight\fP=0
+	块 IO（相对权重），
+	介于 10 和 1000 之间，
+	或设为 0 禁用（默认 0）
+
+.PP
+\fB--blkio-weight-device\fP=[]
+	块 IO 权重（相对设备权重）
+
+.PP
+\fB--cap-add\fP=
+	添加 Linux 能力
+
+.PP
+\fB--cap-drop\fP=
+	删除 Linux 能力
+
+.PP
+\fB--cgroup-parent\fP=""
+	容器的可选父 cgroup
+
+.PP
+\fB--cgroupns\fP=""
+	要使用的 cgroup 命名空间（host|private）
+\&'host':    在 Docker 主机的
+           cgroup 命名空间中运行容器
+\&'private': 在其自己的私有
+           cgroup 命名空间中运行容器
+\&'':        使用守护进程的
+           default-cgroupns-mode 选项
+           配置的 cgroup 命名空间（默认）
+
+.PP
+\fB--cidfile\fP=""
+	将容器 ID 写入文件
+
+.PP
+\fB--cpu-count\fP=0
+	CPU 数量（仅限 Windows）
+
+.PP
+\fB--cpu-percent\fP=0
+	CPU 百分比（仅限 Windows）
+
+.PP
+\fB--cpu-period\fP=0
+	限制 CPU CFS
+	（完全公平调度器）周期
+
+.PP
+\fB--cpu-quota\fP=0
+	限制 CPU CFS
+	（完全公平调度器）配额
+
+.PP
+\fB--cpu-rt-period\fP=0
+	限制 CPU 实时周期（微秒）
+
+.PP
+\fB--cpu-rt-runtime\fP=0
+	限制 CPU 实时运行时间（微秒）
+
+.PP
+\fB-c\fP, \fB--cpu-shares\fP=0
+	CPU 份额（相对权重）
+
+.PP
+\fB--cpus\fP=
+	CPU 数量
+
+.PP
+\fB--cpuset-cpus\fP=""
+	允许执行的 CPU（0-3, 0,1）
+
+.PP
+\fB--cpuset-mems\fP=""
+	允许执行的内存节点（MEM）
+	（0-3, 0,1）
+
+.PP
+\fB--device\fP=
+	向容器添加主机设备
+
+.PP
+\fB--device-cgroup-rule\fP=
+	向 cgroup 允许设备列表
+	添加规则
+
+.PP
+\fB--device-read-bps\fP=[]
+	限制设备的读取速率（字节/秒）
+
+.PP
+\fB--device-read-iops\fP=[]
+	限制设备的读取速率
+	（每秒 IO 数）
+
+.PP
+\fB--device-write-bps\fP=[]
+	限制设备的写入速率（字节/秒）
+
+.PP
+\fB--device-write-iops\fP=[]
+	限制设备的写入速率
+	（每秒 IO 数）
+
+.PP
+\fB--dns\fP=
+	设置自定义 DNS 服务器
+
+.PP
+\fB--dns-option\fP=
+	设置 DNS 选项
+
+.PP
+\fB--dns-search\fP=
+	设置自定义 DNS 搜索域
+
+.PP
+\fB--domainname\fP=""
+	容器 NIS 域名
+
+.PP
+\fB--entrypoint\fP=""
+	覆盖镜像的默认 ENTRYPOINT
+
+.PP
+\fB-e\fP, \fB--env\fP=
+	设置环境变量
+
+.PP
+\fB--env-file\fP=
+	读取环境变量文件
+
+.PP
+\fB--expose\fP=
+	暴露一个端口或端口范围
+
+.PP
+\fB--gpus\fP=
+	要添加到容器的 GPU 设备
+	（'all' 表示传递所有 GPU）
+
+.PP
+\fB--group-add\fP=
+	添加要加入的附加组
+
+.PP
+\fB--health-cmd\fP=""
+	运行以检查健康状况的命令
+
+.PP
+\fB--health-interval\fP=0s
+	两次检查之间的时间
+	（ms|s|m|h）（默认 0s）
+
+.PP
+\fB--health-retries\fP=0
+	报告不健康所需的
+	连续失败次数
+
+.PP
+\fB--health-start-interval\fP=0s
+	启动期间两次检查之间的时间
+	（ms|s|m|h）（默认 0s）
+
+.PP
+\fB--health-start-period\fP=0s
+	容器初始化的启动期，
+	之后开始 health-retries 倒计时
+	（ms|s|m|h）（默认 0s）
+
+.PP
+\fB--health-timeout\fP=0s
+	允许一次检查运行的
+	最长时间（ms|s|m|h）（默认 0s）
+
+.PP
+\fB--help\fP[=false]
+	打印用法说明
+
+.PP
+\fB-h\fP, \fB--hostname\fP=""
+	容器主机名
+
+.PP
+\fB--init\fP[=false]
+	在容器内运行一个 init，
+	它转发信号并回收进程
+
+.PP
+\fB-i\fP, \fB--interactive\fP[=false]
+	即使未附加也保持 STDIN 打开
+
+.PP
+\fB--io-maxbandwidth\fP=0
+	系统驱动器的最大
+	IO 带宽限制（仅限 Windows）
+
+.PP
+\fB--io-maxiops\fP=0
+	系统驱动器的最大
+	IOps 限制（仅限 Windows）
+
+.PP
+\fB--ip\fP=
+	IPv4 地址（例如 172.30.100.104）
+
+.PP
+\fB--ip6\fP=
+	IPv6 地址（例如 2001:db8::33）
+
+.PP
+\fB--ipc\fP=""
+	要使用的 IPC 模式
+
+.PP
+\fB--isolation\fP=""
+	容器隔离技术
+
+.PP
+\fB-l\fP, \fB--label\fP=
+	为容器设置元数据
+
+.PP
+\fB--label-file\fP=
+	读取以行分隔的标签文件
+
+.PP
+\fB--link\fP=
+	添加到另一个容器的链接
+
+.PP
+\fB--link-local-ip\fP=
+	容器 IPv4/IPv6 链路本地地址
+
+.PP
+\fB--log-driver\fP=""
+	容器的日志驱动程序
+
+.PP
+\fB--log-opt\fP=
+	日志驱动程序选项
+
+.PP
+\fB--mac-address\fP=""
+	容器 MAC 地址
+	（例如 92:d0:c6:0a:29:33）
+
+.PP
+\fB-m\fP, \fB--memory\fP=0
+	内存限制
+
+.PP
+\fB--memory-reservation\fP=0
+	内存软限制
+
+.PP
+\fB--memory-swap\fP=0
+	交换限制，等于内存
+	加交换空间：'-1' 启用
+	无限交换空间
+
+.PP
+\fB--memory-swappiness\fP=-1
+	调整容器内存
+	swappiness（0 到 100）
+
+.PP
+\fB--mount\fP=
+	将文件系统挂载附加到容器
+
+.PP
+\fB--name\fP=""
+	为容器指定名称
+
+.PP
+\fB--network\fP=
+	将容器连接到网络
+
+.PP
+\fB--network-alias\fP=
+	为容器添加网络范围的别名
+
+.PP
+\fB--no-healthcheck\fP[=false]
+	禁用任何容器指定的
+	HEALTHCHECK
+
+.PP
+\fB--oom-kill-disable\fP[=false]
+	禁用 OOM Killer
+
+.PP
+\fB--oom-score-adj\fP=0
+	调整主机的 OOM 偏好
+	（-1000 到 1000）
+
+.PP
+\fB--pid\fP=""
+	要使用的 PID 命名空间
+
+.PP
+\fB--pids-limit\fP=0
+	调整容器 pids 限制
+	（设为 -1 表示无限制）
+
+.PP
+\fB--platform\fP=""
+	如果服务器支持多平台，
+	则设置平台
+
+.PP
+\fB--privileged\fP[=false]
+	为此容器提供扩展权限
+
+.PP
+\fB-p\fP, \fB--publish\fP=
+	将容器的端口发布到主机
+
+.PP
+\fB-P\fP, \fB--publish-all\fP[=false]
+	将所有暴露的端口
+	发布到随机端口
+
+.PP
+\fB--pull\fP="missing"
+	创建前拉取镜像
+	（"always"、"|missing"、"never"）
+
+.PP
+\fB-q\fP, \fB--quiet\fP[=false]
+	抑制拉取输出
+
+.PP
+\fB--read-only\fP[=false]
+	将容器根文件系统
+	挂载为只读
+
+.PP
+\fB--restart\fP="no"
+	容器退出时应用的重启策略
+
+.PP
+\fB--rm\fP[=false]
+	容器退出时自动删除容器
+	及其关联的匿名卷
+
+.PP
+\fB--runtime\fP=""
+	此容器要使用的运行时
+
+.PP
+\fB--security-opt\fP=
+	安全选项
+
+.PP
+\fB--shm-size\fP=0
+	/dev/shm 的大小
+
+.PP
+\fB--stop-signal\fP=""
+	停止容器的信号
+
+.PP
+\fB--stop-timeout\fP=0
+	停止容器的超时时间（秒）
+
+.PP
+\fB--storage-opt\fP=
+	容器的存储驱动程序选项
+
+.PP
+\fB--sysctl\fP=map[]
+	Sysctl 选项
+
+.PP
+\fB--tmpfs\fP=
+	挂载 tmpfs 目录
+
+.PP
+\fB-t\fP, \fB--tty\fP[=false]
+	分配伪 TTY
+
+.PP
+\fB--ulimit\fP=[]
+	Ulimit 选项
+
+.PP
+\fB--use-api-socket\fP[=false]
+	绑定挂载 Docker API 套接字
+	及所需的身份验证
+
+.PP
+\fB-u\fP, \fB--user\fP=""
+	用户名或 UID（格式：[:]）
+
+.PP
+\fB--userns\fP=""
+	要使用的用户命名空间
+
+.PP
+\fB--uts\fP=""
+	要使用的 UTS 命名空间
+
+.PP
+\fB-v\fP, \fB--volume\fP=
+	绑定挂载一个卷
+
+.PP
+\fB--volume-driver\fP=""
+	容器的可选卷驱动程序
+
+.PP
+\fB--volumes-from\fP=
+	从指定容器挂载卷
+
+.PP
+\fB-w\fP, \fB--workdir\fP=""
+	容器内的工作目录
+
+
+.SH "示例"
+.EX
+### 为容器指定隔离技术（--isolation）
+
+此选项在你于 Windows 上
+运行 Docker 容器时很有用。
+`--isolation=<value>` 选项设置
+容器的隔离技术。
+在 Linux 上，唯一支持的是
+`default` 选项，它使用
+Linux 命名空间。
+在 Microsoft Windows 上，
+你可以指定以下值：
+
+* `default`：使用 Docker 守护进程的
+`--exec-opt` 指定的值。
+如果 `daemon` 未指定
+隔离技术，Microsoft Windows
+使用 `process` 作为默认值。
+* `process`：仅命名空间隔离。
+* `hyperv`：基于 Hyper-V
+虚拟机监控程序分区的隔离。
+
+### 处理动态创建的设备（--device-cgroup-rule）
+
+容器可用的设备
+在创建时分配。
+分配的设备将添加到
+cgroup.allow 文件，
+并在容器运行时
+在容器内创建。
+当需要向正在运行的容器
+添加新设备时，
+这会带来问题。
+
+一种解决方案是向容器添加
+更宽松的规则，允许它
+访问更广泛的设备。
+例如，假设容器需要访问
+主设备号为 `42`、
+次设备号任意（随新设备
+出现而添加）的字符设备，
+则添加以下规则：
+
+```console
+$ docker create --device-cgroup-rule='c 42:* rmw' --name my-container my-image
+.EE
+
+.PP
+然后，用户可以要求
+\fBudev\fR 执行一个脚本，
+在添加所需设备时执行
+\fBdocker exec my-container mknod newDevX c 42 <minor>\fR。
+
+.PP
+注意：最初存在的设备
+仍需显式添加到
+create/run 命令中
+
+.PP
+```
+
+
+.SH "参见"
+\fBdocker-container(1)\fP
