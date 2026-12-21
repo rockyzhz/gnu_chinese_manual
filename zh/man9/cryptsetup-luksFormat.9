@@ -1,0 +1,732 @@
+.ll 140
+.\"     Title: cryptsetup-luksformat
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: cryptsetup 2.8.4
+.\"  Language: Chinese
+.\"
+.TH "CRYPTSETUP\-LUKSFORMAT" "9" "2026-03-11" "cryptsetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup-luksFormat \- 初始化 LUKS 分区并设置初始口令
+.SH "概述"
+.sp
+\fBcryptsetup \fIluksFormat\fP [<options>] <device> [<key file>]\fP
+.SH "描述"
+.sp
+初始化 LUKS 分区，并通过提示输入
+或 <key file> 设置口令。
+注意，如果存在第二个参数，
+口令将从该参数给出的文件中读取，
+而不使用 \-\-key\-file 选项。
+还要注意，对于两种从文件读取口令的形式，
+都可以将 \*(Aq\-\*(Aq 作为文件名给出，
+此时口令从标准输入读取，
+且跳过安全确认问题。
+.sp
+不能对已映射或正在使用的设备或文件系统
+调用 luksFormat，例如已挂载的文件系统、
+LVM 中使用的设备、活动的 RAID 成员等。
+要调用 luksFormat，设备或文件系统
+必须先卸载。
+.sp
+要强制使用特定版本的 LUKS 格式，
+请使用 \fI\-\-type luks1\fP 或 \fItype luks2\fP。
+默认格式为 LUKS2。
+.sp
+要在 OPAL 自加密驱动器上使用硬件加密，
+请使用 \-\-hw\-opal 或 \-\-hw\-opal\-only。
+注意，某些 OPAL 驱动器在将 LUKS 格式
+与 OPAL 选项配合使用之前，
+可能需要进行 PSID 重置（会删除数据）。
+请参阅 cryptsetup \fIerase\fP 命令中的
+\-\-hw\-opal\-factory\-reset 选项。
+.sp
+对现有的 LUKS 容器执行 luksFormat
+将重新生成卷密钥。
+除非您有头部备份，否则容器中所有旧的
+加密数据都将永久无法恢复。
+注意，luksFormat 不会擦除或覆盖数据区。
+它只会创建一个带有全新密钥槽的
+新 LUKS 头部。
+有关如何擦除整个设备（包括加密数据）的
+更多信息，请参阅 cryptsetup FAQ。
+.sp
+\fB<options>\fP 可以是 [\-\-hash, \-\-cipher, \-\-verify\-passphrase, \-\-key\-size, \-\-key\-slot, \-\-key\-file（优先于可选的第二个参数）, \-\-keyfile\-offset, \-\-keyfile\-size, \-\-use\-random, \-\-use\-urandom, \-\-uuid, \-\-volume\-key\-file, \-\-iter\-time, \-\-header, \-\-pbkdf\-force\-iterations, \-\-force\-password, \-\-disable\-locks, \-\-timeout, \-\-type, \-\-offset, \-\-align\-payload（已弃用）]。
+.sp
+对于 LUKS2，额外的 \fB<options>\fP 可以是 [\-\-integrity, \-\-integrity\-no\-wipe, \-\-sector\-size, \-\-label, \-\-subsystem, \-\-pbkdf, \-\-pbkdf\-memory, \-\-pbkdf\-parallel, \-\-disable\-locks, \-\-disable\-keyring, \-\-luks2\-metadata\-size, \-\-luks2\-keyslots\-size, \-\-keyslot\-cipher, \-\-keyslot\-key\-size, \-\-integrity\-legacy\-padding, \-\-hw\-opal, \-\-hw\-opal\-only]。
+.SH "选项"
+.sp
+\fB\-\-align\-payload\fP \fI<number of 512 byte sectors>\fP（已弃用，请使用 \-\-offset）
+.RS 4
+将有效载荷对齐到 \fIvalue\fP 个
+512 字节扇区的边界。
+.sp
+如果未指定，cryptsetup 会尝试使用内核
+为底层设备提供的拓扑信息，
+以获得最佳对齐方式。
+如果该信息不可用（或计算出的值
+是默认值的倍数），数据默认对齐到
+1MiB 边界（即 2048 个 512 字节扇区）。
+.sp
+对于分离的 LUKS 头部，此选项指定
+数据设备上的偏移量。
+另请参阅 \-\-header 选项。
+.sp
+此选项已弃用，由于复杂的取整，
+它会对数据偏移量和密钥槽区大小
+（对于 LUKS2）产生意外影响。
+如需固定的数据设备偏移量，
+请改用 \-\-offset 选项。
+.RE
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+抑制所有确认问题。
+请谨慎使用！
+.sp
+如果未指定 \-\-verify\-passphrase 选项，
+此选项还会关闭口令验证。
+.RE
+.sp
+\fB\-\-cipher\fP, \fB\-c\fP \fI<cipher\-spec>\fP
+.RS 4
+设置密码规范字符串。
+.sp
+\fIcryptsetup \-\-help\fP 会显示
+编译时内置的默认值。
+.sp
+如果密码规范中包含哈希，
+则该哈希用作 IV 生成的一部分。
+例如，ESSIV 需要哈希函数，
+而 "plain64" 不需要，
+因此不指定哈希。
+.sp
+对于 XTS 模式，可以使用 \-s 选项
+可选地将密钥大小设置为 512 位。
+在相同安全级别下，XTS 模式的密钥大小
+是其他模式的两倍。
+.RE
+.sp
+\fB\-\-debug\fP 或 \fB\-\-debug\-json\fP
+.RS 4
+以调试模式运行，输出完整的诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.sp
+如果使用 \-\-debug\-json，
+还会打印额外的 LUKS2 JSON 数据结构。
+.RE
+.sp
+\fB\-\-disable\-blkid\fP
+.RS 4
+禁用使用 blkid 库检查和擦除
+磁盘上的签名。
+.RE
+.sp
+\fB\-\-disable\-keyring\fP
+.RS 4
+不要将卷密钥加载到内核密钥环中；
+而是直接将其存储在 dm\-crypt 目标中。
+此选项仅支持 LUKS2 类型。
+.RE
+.sp
+\fB\-\-disable\-locks\fP
+.RS 4
+禁用磁盘上元数据的锁保护。
+此选项仅对 LUKS2 有效，
+对其他格式会被忽略。
+.sp
+\fB警告：\fP 除非您在无法执行加锁的
+受限环境中运行 cryptsetup
+（无法使用 /run 目录），
+否则不要使用此选项。
+.RE
+.sp
+\fB\-\-force\-password\fP
+.RS 4
+不对新的 LUKS 密码进行密码质量检查。
+.sp
+如果 cryptsetup 在构建时未包含
+密码质量检查支持，则忽略此选项。
+.sp
+有关密码质量检查的更多信息，
+请参阅 \fBpwquality.conf\fP(5) 和
+\fBpasswdqc.conf\fP(5) 的手册页。
+.RE
+.sp
+\fB\-\-hash\fP, \fB\-h\fP \fI<hash\-spec>\fP
+.RS 4
+指定 LUKS 密钥设置方案和卷密钥摘要
+所使用的哈希。
+指定的哈希用于 PBKDF2 和 AF 分割器。
+.sp
+哈希算法必须至少提供 160 位输出。
+不要使用 \fBxxhash\fP 之类的非加密哈希，
+这会破坏安全性。
+使用 \fIcryptsetup \-\-help\fP 显示默认值。
+.RE
+.sp
+\fB\-\-header\fP \fI<device or file storing the LUKS header>\fP
+.RS 4
+使用分离的（独立的）元数据设备或文件
+来存储 LUKS 头部。
+此选项允许将密文和 LUKS 头部
+存储在不同的设备上。
+.sp
+如果 \-\-header 的参数是文件名，
+且该文件不存在，则会自动创建。
+有关头部大小的计算，
+请参阅 cryptsetup FAQ。
+.sp
+\-\-align\-payload 选项被视为密文设备上的
+绝对扇区对齐，可以为零。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-hw\-opal\fP
+.RS 4
+格式化 LUKS2 设备，在 SED OPAL 锁定范围上
+配置的基于硬件的加密之上
+叠加 dm\-crypt 加密。
+此选项同时启用基于软件和硬件的
+数据加密。
+.RE
+.sp
+\fB\-\-hw\-opal\-only\fP
+.RS 4
+格式化 LUKS2 设备，仅使用 SED OPAL
+锁定范围上配置的基于硬件的加密。
+LUKS2 格式仅管理锁定范围的解锁密钥。
+此选项仅启用由 SED OPAL 驱动器管理的
+基于硬件的数据加密。
+.sp
+请注意，使用仅 OPAL（\-\-hw\-opal\-only）加密时，
+配置的 OPAL 管理员 PIN（口令）允许
+在不解密 LUKS 密钥槽的情况下
+（即不知道 LUKS 口令）
+解锁所有已配置的锁定范围。
+由于观察到许多兼容性问题，
+cryptsetup 目前不使用 OPAL 单用户模式，
+该模式本可实现 OPAL 管理员 PIN 访问的
+这种解耦。
+.RE
+.sp
+\fB\-\-integrity\fP \fI<integrity algorithm>\fP
+.RS 4
+指定 LUKS2 中用于认证磁盘加密的
+完整性算法。
+.sp
+\fB警告：此扩展是实验性的\fP，
+需要 dm\-integrity 内核目标。
+对于原生 AEAD 模式，还需在
+“Cryptographic API”部分启用
+“User\-space interface for AEAD cipher algorithms”
+（CONFIG_CRYPTO_USER_API_AEAD .config 选项）。
+.sp
+更多信息请参阅 \fBcryptsetup\fP(8) 中的
+\fI带认证的磁盘加密\fP 一节。
+.RE
+.sp
+\fB\-\-integrity\-inline\fP
+.RS 4
+将完整性标签存储在硬件扇区的
+完整性字段中。
+设备必须支持带有所需大小的额外保护信息
+（PI，也称为 DIF，即数据完整性字段）的扇区。
+其他存储子系统不得使用该额外字段
+（设备必须在内核中呈现 "nop" 配置文件）。
+注意，某些设备必须进行低级重新格式化
+才能支持此选项；对于 NVMe 设备，
+请参阅 nvme(1) 的 id\-ns LBA 配置文件。
+.sp
+此模式不使用日志或位图。
+设备应以原生速度运行（无任何开销）。
+此选项自 Linux 内核 6.11 版起可用。
+.RE
+.sp
+\fB\-\-integrity\-key\-size\fP \fIbits\fP
+.RS 4
+数据完整性密钥的大小。
+参数必须是 8 的倍数。
+仅可为 HMAC 完整性配置。
+默认的完整性密钥大小设置为
+与哈希输出长度相同。
+.RE
+.sp
+\fB\-\-integrity\-legacy\-padding\fP
+.RS 4
+使用低效的旧式填充。
+.sp
+除非需要与某个特定的旧内核兼容，
+否则不要使用此选项。
+.RE
+.sp
+\fB\-\-integrity\-no\-wipe\fP
+.RS 4
+跳过擦除设备认证（完整性）标签。
+如果跳过此步骤，扇区将报告
+无效的完整性标签，
+直到应用程序向该扇区写入数据。
+.sp
+跳过此步骤还可能因 IO 操作对齐问题
+导致写入失败。
+例如，内核页缓存可能请求读取一整页，
+而该读取会因未初始化的完整性标签而失败。
+这通常是试图读取尚未写入的数据的
+应用程序的缺陷。
+.RE
+.sp
+\fB\-\-iter\-time\fP, \fB\-i\fP \fI<number of milliseconds>\fP
+.RS 4
+用于 PBKDF 口令处理的毫秒数。
+将参数指定为 0 表示选择
+编译时内置的默认值。
+.RE
+.sp
+\fB\-\-key\-description\fP \fItext\fP
+.RS 4
+设置密钥环中将用于检索口令的
+密钥描述。
+.RE
+.sp
+\fB\-\-key\-file\fP, \fB\-d\fP \fIfile\fP
+.RS 4
+从文件中读取口令。
+.sp
+如果给出的名称是 "\-"，
+则口令将从标准输入读取。
+在这种情况下，读取不会在换行符处停止。
+.sp
+更多信息请参阅 \fBcryptsetup\fP(8) 中的
+\fI口令处理注记\fP 一节。
+.RE
+.sp
+\fB\-\-keyfile\-offset\fP \fIvalue\fP
+.RS 4
+跳过密钥文件开头的 \fIvalue\fP 字节。
+.RE
+.sp
+\fB\-\-keyfile\-size\fP, \fB\-l\fP \fIvalue\fP
+.RS 4
+从密钥文件中最多读取 \fIvalue\fP 字节。
+默认是读取整个文件，
+直至可用 \-\-help 查询的
+编译时内置最大值。
+提供超过编译时内置最大值的数据
+将中止操作。
+.sp
+此选项可用于例如截断末尾的换行符。
+如果同时给出了 \-\-keyfile\-offset，
+则大小计数从偏移量之后开始。
+.RE
+.sp
+\fB\-\-key\-size\fP, \fB\-s\fP \fIbits\fP
+.RS 4
+将密钥大小设置为 \fIbits\fP 位。
+参数必须是 8 的倍数。
+可能的密钥大小受所用密码和模式的限制。
+.sp
+更多信息请参阅 /proc/crypto。
+注意，/proc/crypto 中的密钥大小
+以字节为单位表示。
+.sp
+此选项可用于 \fIopen \-\-type plain\fP
+或 \fIluksFormat\fP。
+所有其他 LUKS 操作将使用
+LUKS 头部中指定的密钥大小。
+使用 \fIcryptsetup \-\-help\fP
+显示编译时内置的默认值。
+.RE
+.sp
+\fB\-\-key\-slot\fP, \fB\-S\fP \fI<0\-N>\fP
+.RS 4
+对于添加密钥材料的 LUKS 操作，
+此选项允许您指定为新密钥
+选择哪个密钥槽。
+.sp
+密钥槽的最大数量取决于 LUKS 版本。
+LUKS1 最多可有 8 个密钥槽。
+LUKS2 根据密钥槽区大小和密钥大小
+最多可有 32 个密钥槽，
+但 LUKS2 的有效密钥槽 ID
+始终可以在 0 到 31 之间。
+.RE
+.sp
+\fB\-\-keyslot\-cipher\fP \fI<cipher\-spec>\fP
+.RS 4
+此选项可用于为 LUKS2 密钥槽区
+设置特定的密码加密。
+.RE
+.sp
+\fB\-\-keyslot\-key\-size\fP \fI<bits>\fP
+.RS 4
+此选项可用于为 LUKS2 密钥槽区
+设置特定的密钥大小。
+.RE
+.sp
+\fB\-\-label\fP \fI<label>\fP,  \fB\-\-subsystem\fP \fI<subsystem>\fP
+.RS 4
+为 LUKS2 设备设置标签和子系统描述。
+它们类似于文件系统标签。
+标签和子系统是可选字段，
+以后可在 udev 脚本中使用，
+以便在检测到标有这些标签的设备时
+触发用户操作。
+.RE
+.sp
+\fB\-\-luks2\-keyslots\-size\fP \fIsize\fP
+.RS 4
+此选项可用于设置 LUKS2 二进制密钥槽区
+（密钥材料在此加密）的特定大小。
+该值必须对齐到 4096 字节的倍数，
+最大大小为 128MB。
+<size> 可以带单位后缀指定
+（例如 128k）。
+.RE
+.sp
+\fB\-\-luks2\-metadata\-size\fP \fIsize\fP
+.RS 4
+此选项可用于扩大 LUKS2 元数据
+（JSON）区。
+该大小包含 4096 字节的二进制元数据
+（可用的 JSON 区小于二进制区）。
+根据 LUKS2 规范，只有以下值有效：
+16、32、64、128、256、512、1024、2048
+和 4096 kB。
+<size> 可以带单位后缀指定
+（例如 128k）。
+.RE
+.sp
+\fB\-\-offset\fP, \fB\-o\fP \fI<number of 512 byte sectors>\fP
+.RS 4
+后端设备中以 512 字节扇区为单位的
+起始偏移量。
+.sp
+\-\-offset 选项设置数据设备的数据偏移量
+（有效载荷），且必须对齐到
+4096 字节扇区（必须是 8 的倍数）。
+此选项不能与 \-\-align\-payload 选项组合。
+.RE
+.sp
+\fB\-\-pbkdf\fP \fI<PBKDF spec>\fP
+.RS 4
+为 LUKS 密钥槽设置基于密码的
+密钥派生函数（PBKDF）算法。
+PBKDF 可以是：\fIpbkdf2\fP
+（根据 RFC2898 的 PBKDF2）、
+\fIargon2i\fP 表示 Argon2i，
+或 \fIargon2id\fP 表示 Argon2id（请参阅 \c
+.URL "https://www.cryptolux.org/index.php/Argon2" "Argon2" ""
+了解更多信息）。
+.sp
+对于 LUKS1，仅接受 PBKDF2
+（无需使用此选项）。
+LUKS2 的默认 PBKDF 在编译时设置，
+可在 \fIcryptsetup \-\-help\fP 输出中查看。
+.sp
+PBKDF 用于增加对密钥槽密码进行
+字典攻击和暴力破解攻击的成本。
+参数可以是时间、内存和并行成本。
+.sp
+对于 PBKDF2，仅时间成本
+（迭代次数）适用。
+对于 Argon2i/id，还有内存成本
+（密钥派生过程中所需的内存）
+和并行成本（密钥派生过程中
+并行运行的线程数）。
+.sp
+注意，增加内存成本也会增加时间，
+因此最终参数值通过基准测试测得。
+基准测试尝试在所需的内存成本
+\-\-pbkdf\-memory 下找到迭代时间
+（\-\-iter\-time）。
+如果无法做到，内存成本也会降低。
+并行成本 \-\-pbkdf\-parallel 是恒定的，
+并会根据可用的 CPU 核心数进行检查。
+.sp
+您可以使用 \fBcryptsetup\-luksDump\fP(8) 命令
+查看特定 LUKS2 密钥槽的
+所有 PBKDF 参数。
+.sp
+如果您不想使用基准测试，
+而想直接指定所有参数，
+请将 \-\-pbkdf\-force\-iterations 与
+\-\-pbkdf\-memory 和 \-\-pbkdf\-parallel 一起使用。
+这将覆盖这些值而不进行基准测试。
+注意，它可能导致解锁时间极长，
+或导致内存不足状况，
+使进程被无条件终止。
+仅在特定情况下使用，
+例如您知道格式化后的设备将用于
+某个小型嵌入式系统。
+.sp
+\fBPBKDF 成本的最小值和最大值：\fP
+对于 \fBPBKDF2\fP，最小迭代次数为 1000，
+最大为 4294967295
+（32 位无符号整数的最大值）。
+PBKDF2 不支持内存和并行成本。
+对于 \fBArgon2i\fP 和 \fBArgon2id\fP，
+最小迭代次数（CPU 成本）为 4，
+最大为 4294967295
+（32 位无符号整数的最大值）。
+最小内存成本为 32 KiB，最大为 4 GiB。
+如果内存成本参数由基准测试确定
+（未由参数指定），
+其范围始终为 64 MiB 到 1 GiB。
+高于 1GiB 的内存成本（最高 4GiB）
+只能通过 \-\-pbkdf\-memory 参数设置。
+并行成本最小为 1，最大为 4
+（如果有足够的 CPU 核心可用，
+否则按可用 CPU 核心数降低）。
+.sp
+\fB警告：\fP 将 PBKDF 计算成本提高到
+上述限制以上，
+带来的额外安全提升微乎其微。
+虽然提高成本会显著增加
+暴力破解的开销，
+但对字典攻击的防护微乎其微。
+处理整个字典的边际成本增加
+根本不足以构成防护。
+.sp
+硬编码的 PBKDF 限制代表了
+密码学安全性与操作可用性之间
+经过设计的权衡。
+LUKS 保持可移植性，
+且必须能在资源受限的系统上
+在合理时间内使用。
+.sp
+cryptsetup 有意限制最大内存成本
+（4 GiB）和并行成本（4）参数，
+这是由于架构限制
+（例如嵌入式和旧系统）。
+.sp
+PBKDF 内存成本要求实际分配物理 RAM，
+并进行密集的写操作，
+且必须保留在物理 RAM 中。
+任何交换空间的使用都会导致
+不可接受的性能下降。
+内存管理常常会超额分配
+超出可用物理内存的内存，
+预期大多数已分配内存将保持未使用。
+在这种情况下，由于 PBKDF 始终使用
+所有已分配的内存，
+它经常导致内存不足故障，
+从而中止 cryptsetup 操作。
+.RE
+.sp
+\fB\-\-pbkdf\-force\-iterations\fP \fInumber\fP
+.RS 4
+避免 PBKDF 基准测试，
+直接设置时间成本（迭代次数）。
+它只能用于 LUKS/LUKS2 设备。
+更多信息请参阅 \-\-pbkdf 选项。
+.RE
+.sp
+\fB\-\-pbkdf\-memory\fP \fInumber\fP
+.RS 4
+设置 PBKDF 的内存成本
+（对于 Argon2i/id，该数字表示千字节）。
+注意，这是最大值；
+PBKDF 基准测试或可用的物理内存
+可能会降低它。
+此选项不适用于 PBKDF2。
+.RE
+.sp
+\fB\-\-pbkdf\-parallel\fP \fInumber\fP
+.RS 4
+设置 PBKDF 的并行成本
+（线程数，最多 4）。
+注意，这是最大值；
+如果 CPU 在线数量较低，
+它会自动降低。
+此选项不适用于 PBKDF2。
+.RE
+.sp
+\fB\-\-progress\-frequency\fP \fIseconds\fP
+.RS 4
+每隔 \fIseconds\fP 秒打印一行单独的行，
+显示擦除进度。
+.RE
+.sp
+\fB\-\-progress\-json\fP
+.RS 4
+以 JSON 格式打印进度数据，
+主要适合机器处理。
+它每半秒打印一行单独的行
+（或根据 \-\-progress\-frequency 的值）。
+进度期间 JSON 输出如下所示
+（不过它是一个紧凑的单行）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+{
+  "device":"/dev/sda",\&      // 后端设备或文件
+  "device_bytes":"8192",\&    // 迄今为止的 I/O 字节数
+  "device_size":"44040192", // 要进行的 I/O 总字节数
+  "speed":"126877696",\&      // 计算出的速度（字节/秒，基于迄今为止的进度）
+  "eta_ms":"2520012",\&       // 估计的完成操作所需时间（毫秒）
+  "time_ms":"5561235"\&       // IO 操作中花费的总时间（毫秒）
+}
+.fam
+.fi
+.if n .RE
+.sp
+关于 JSON 输出中数字的说明：
+由于 JSON 解析器的限制，
+所有数字都以字符串格式表示，
+因为需要完整的 64 位无符号整数。
+.RE
+.sp
+\fB\-\-sector\-size\fP \fIbytes\fP
+.RS 4
+为 \fILUKS2\fP 设备类型设置加密扇区大小。
+它必须是 2 的幂，
+且在 512 \- 4096 字节范围内。
+.sp
+如果未明确指定，
+加密扇区大小根据底层数据设备设置。
+对于原生 4096 字节物理扇区设备，
+设置为 4096 字节。
+对于 4096/512e
+（4096 字节物理扇区大小，
+带 512 字节扇区模拟），
+设置为 4096 字节。
+对于仅报告 512 字节物理扇区大小的驱动器，
+设置为 512 字节。
+如果数据设备是普通文件（容器），
+设置为 4096 字节。
+.sp
+如果与 \-\-integrity 选项和
+dm\-integrity 日志一起使用，
+则在所有情况下都保证写入的原子性
+（但会牺牲写入性能 \- 数据必须写两次）。
+.sp
+将扇区大小从 512 字节增加到 4096 字节，
+可以在大多数现代存储设备和
+某些硬件加密加速器上提供更好的性能。
+.sp
+注意，使用大于底层存储设备
+物理扇区大小的扇区大小，
+可能会在意外断电期间导致数据损坏。
+写操作期间断电可能导致
+加密扇区写入仅部分完成，
+使加密数据处于无法正确解密的
+不一致状态。
+.RE
+.sp
+\fB\-\-timeout\fP, \fB\-t\fP \fIseconds\fP
+.RS 4
+通过终端输入口令时，
+超时前等待的秒数。
+每当询问口令时它都相关。
+如果与 \-\-key\-file 一起使用，则没有效果。
+.sp
+当系统不应因用户未输入口令而停滞时，
+此选项很有用，例如在启动期间。
+默认值是 0 秒，表示永远等待。
+.RE
+.sp
+\fB\-\-type\fP \fItype\fP
+.RS 4
+指定所需的设备类型，
+更多信息请阅读 \fBcryptsetup\fP(8) 中的
+\fI基本操作\fP 一节。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-use\-random\fP, \fB\-\-use\-urandom\fP
+.RS 4
+对于 \fIluksFormat\fP，这些选项定义
+将使用哪个内核随机数生成器
+来创建卷密钥（这是一个长期密钥）。
+.sp
+不要在较新的内核
+（5.6 版之后）上使用这些选项。
+更多详情请参阅 \fBcryptsetup\fP(8) 中的
+\fB关于随机数生成器的注记\fP
+和 \fBurandom\fP(4)。
+.RE
+.sp
+\fB\-\-uuid\fP \fIUUID\fP
+.RS 4
+为 \fIluksFormat\fP 命令使用提供的 \fIUUID\fP，
+而不是生成新的 UUID。
+与 \fIluksUUID\fP 命令一起使用时，
+更改现有的 \fIUUID\fP。
+.sp
+\fIUUID\fP 必须以标准 UUID 格式提供，
+例如 12345678\-1234\-1234\-1234\-123456789abc。
+.RE
+.sp
+\fB\-\-verify\-passphrase\fP, \fB\-y\fP
+.RS 4
+交互式询问口令时，询问两次，
+如果两次输入不匹配则报错。
+从文件或标准输入输入时忽略。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.sp
+\fB\-\-volume\-key\-file\fP \fIfile\fP, \-\-master\-key\-file file（已过时的别名）
+.RS 4
+使用存储在文件中的卷密钥。
+.sp
+\fB警告：\fP 如果您创建自己的卷密钥，
+需要确保做法正确。
+否则，您可能得到一个低熵或
+在其他方面部分可预测的卷密钥，
+这将危及安全性。
+.RE
+.SH "报告缺陷"
+.sp
+请通过 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+报告缺陷，或在
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "。"
+中报告。
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8)
+和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "。"
+的一部分。
