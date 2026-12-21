@@ -1,0 +1,327 @@
+.ll 140
+.\" Copyright (c) 2001\-2006 Anton Altaparmakov.
+.\" Copyright (c) 2005 Richard Russon.
+.\" Copyright (c) 2005\-2006 Szabolcs Szakacsits.
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.TH "MKNTFS" "9" "January 2006" "ntfs-3g 2022.10.3" "系统管理命令"
+.SH "名称"
+mkntfs \- create an NTFS file system
+.SH "概述"
+.B mkntfs
+[\fIoptions\fR] \fIdevice \fR[\fInumber\-of\-sectors\fR]
+.PP
+.B mkntfs
+[
+.B \-C
+]
+[
+.B \-c
+.I cluster\-size
+]
+[
+.B \-F
+]
+[
+.B \-f
+]
+[
+.B \-H
+.I heads
+]
+[
+.B \-h
+]
+[
+.B \-I
+]
+[
+.B \-L
+.I volume\-label
+]
+[
+.B \-l
+]
+[
+.B \-n
+]
+[
+.B \-p
+.I part\-start\-sect
+]
+[
+.B \-Q
+]
+[
+.B \-q
+]
+[
+.B \-S
+.I sectors\-per\-track
+]
+[
+.B \-s
+.I sector\-size
+]
+[
+.B \-T
+]
+[
+.B \-U
+]
+[
+.B \-V
+]
+[
+.B \-v
+]
+[
+.B \-z
+.I mft\-zone\-multiplier
+]
+[
+.B \-\-debug
+]
+.I device
+[
+.I number\-of\-sectors
+]
+.SH "描述"
+.B mkntfs
+用于在设备（通常是磁盘分区）
+或文件上创建 NTFS 文件系统。
+.I device
+是与该设备对应的特殊文件（例如
+.IR /dev/hdXX ).
+.I number\-of\-sectors
+是设备上的扇区数。如果省略，
+.B mkntfs
+会自动推算文件系统的大小。
+.SH "选项"
+下面汇总
+.B mkntfs
+接受的全部选项。几乎所有选项
+都有两个等价名称。短名称以
+.B \-
+开头，长名称以
+.BR \-\- .
+开头。不带参数的单字母选项
+可以合并为一条命令，例如
+.B \-fv
+等价于
+.BR "\-f \-v" .
+长名称选项可缩写为
+其名称的任意唯一前缀。
+.SS "基本选项"
+.TP
+\fB\-f\fR, \fB\-\-fast\fR, \fB\-Q\fR, \fB\-\-quick\fR
+执行快速格式化。这将跳过
+卷的清零和坏扇区检查。
+.TP
+\fB\-L\fR, \fB\-\-label\fR STRING
+设置文件系统的卷标。
+.TP
+\fB\-C\fR, \fB\-\-enable\-compression\fR
+在卷上启用压缩。
+.TP
+\fB\-n\fR, \fB\-\-no\-action\fR
+使
+.B mkntfs
+不真正创建文件系统，而是显示
+它创建文件系统时将要执行的
+操作。格式化的所有步骤都会
+执行，唯独不真正写入设备。
+.SS "高级选项"
+.TP
+\fB\-c\fR, \fB\-\-cluster\-size\fR BYTES
+指定簇的大小（以字节为单位）。
+有效的簇大小为 2 的幂，
+每簇至少 256 字节，
+至多 2097152 字节（2MB）。
+如果省略，
+.B mkntfs
+使用 4096 字节作为默认簇大小。
+.sp
+注意，默认簇大小至少等于
+扇区大小，因为簇不能小于扇区。
+另外注意，大于 4096 的值
+会产生禁用卷上压缩的副作用
+（这是由于 Windows 当前使用的
+NTFS 压缩算法存在限制）。
+.TP
+\fB\-s\fR, \fB\-\-sector\-size\fR BYTES
+指定扇区的大小（以字节为单位）。
+有效的扇区大小为每扇区
+256、512、1024、2048 和
+4096 字节。如果省略，
+.B mkntfs
+会尝试自动确定
+.I sector\-size
+的值，失败时使用默认的
+每扇区 512 字节。
+.TP
+\fB\-p\fR, \fB\-\-partition\-start\fR SECTOR
+指定分区起始扇区。最大值为
+4294967295（2^32\-1）。如果省略，
+.B mkntfs
+会尝试自动确定
+.I part\-start\-sect
+的值；若失败或该值过大，
+则使用默认值 0。即使该值错误，
+分区仍可使用，但请注意，
+Windows 要从所创建的卷启动，
+必须有正确的
+.I part\-start\-sect
+。
+.TP
+\fB\-H\fR, \fB\-\-heads\fR NUM
+指定磁头数。最大值为
+65535（0xffff）。如果省略，
+.B mkntfs
+会尝试自动确定
+.I heads
+的数量，若失败则使用
+默认值 0。请注意，Windows
+要从所创建的卷启动，必须有
+.I heads
+。
+.TP
+\fB\-S\fR, \fB\-\-sectors\-per\-track\fR NUM
+指定每磁道的扇区数。最大值为
+65535（0xffff）。如果省略，
+.B mkntfs
+会尝试自动确定
+.I sectors\-per\-track
+的数量，若失败则使用
+默认值 0。请注意，Windows
+要从所创建的卷启动，必须有
+.I sectors\-per\-track
+。
+.TP
+\fB\-z\fR, \fB\-\-mft\-zone\-multiplier\fR NUM
+设置 MFT 区倍增系数，它决定
+卷上所用 MFT 区的大小。MFT 区
+是卷开头为文件主表（MFT）
+保留的区域，MFT 存储磁盘上的
+inode（MFT 记录）。值得注意的是，
+小文件会完整存储在 inode 内；
+因此，若预计用该卷存储大量
+极小文件，将区倍增系数设为
+较高值会很有用。请注意，
+NTFS 驱动程序运行期间会按需
+动态调整 MFT 区大小，但选择
+合适的值可减少碎片。有效值为
+1、2、3 和 4。各值的含义如下：
+.TS
+box;
+lB lB
+lB lB
+c l.
+MFT 区	MFT 区大小
+倍增系数	（占卷大小的百分比）
+1	12.5%（默认）
+2	25.0%
+3	37.5%
+4	50.0%
+.TE
+.sp
+.TP
+\fB\-T\fR, \fB\-\-zero\-time\fR
+将时间伪造为 1970 年 1 月 1 日
+00:00:00 UTC，而非当前系统时间。
+这实际上只对调试有用。
+.TP
+\fB\-U\fR, \fB\-\-with\-uuid\fR
+生成随机的卷 UUID。
+.TP
+\fB\-I\fR, \fB\-\-no\-indexing\fR
+禁用卷上的内容索引。（这只对
+Windows 2000 及更高版本有意义。
+Windows NT 4.0 及更早版本会
+忽略此项，因为它们根本没有
+实现内容索引。）
+.TP
+\fB\-F\fR, \fB\-\-force\fR
+强制
+.B mkntfs
+运行，即使指定的
+.I device
+不是块特殊设备，或看似已挂载。
+.SS "输出选项"
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+静默执行；仅将错误写入
+stderr，完全不向 stdout 输出。
+在脚本中运行
+.B mkntfs
+时很有用。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+详细执行。
+.TP
+\fB\-\-debug\fR
+非常详细地执行；除
+.B \-v
+选项的详细输出外，还包含其他
+有助于调试的输出，调试对象为
+.B mkntfs.
+.SS "帮助选项"
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印
+.B mkntfs
+的版本号并退出。
+.TP
+\fB\-l\fR, \fB\-\-license\fR
+打印
+.B mkntfs
+的许可信息并退出。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示选项列表及每项的简要说明。
+.SH "已知问题"
+对文件系统运行 chkdsk 时，
+它有时会发出警告
+“Correcting errors in the
+uppercase file.”大写文件在
+格式化时创建，它定义小写字符
+到大写字符的映射，这是对目录
+中文件名排序所必需的。该警告
+意味着文件系统上定义的大写
+文件与运行 chkdsk 的 Windows
+操作系统所用的大写文件不同，
+这可能是因为较新版本的
+Windows 考虑了 Unicode 联盟
+定义的新字符。
+.P
+目前，mkntfs 创建大写表的方式
+使 Windows Vista、Windows 7
+或 Windows 8 不会发出警告。
+其他 Windows 版本可能会发出
+警告，或者在不同 Windows 版本
+上连续运行 chkdsk 时也可能。
+.SH "缺陷"
+如果发现缺陷，请发送电子邮件
+向开发团队说明问题：
+.br
+.nh
+ntfs\-3g\-devel@lists.sf.net
+.hy
+.SH "作者"
+.B mkntfs
+由 Anton Altaparmakov、Richard Russon、
+Erik Sornes 和 Szabolcs Szakacsits 编写。
+它由 Erik Larsson 和
+Jean-Pierre Andre 移植到 ntfs-3g。
+.SH "可用性"
+.B mkntfs
+是
+.B ntfs-3g
+软件包的一部分，可从以下地址获取：
+.br
+.nh
+https://github.com/tuxera/ntfs-3g/wiki/
+.hy
+.SH "参见"
+.BR badblocks (8),
+.BR ntfsprogs (8)
