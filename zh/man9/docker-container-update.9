@@ -1,0 +1,244 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-container-update \- 更新一个或多个容器的配置
+
+
+.SH "概述"
+\fBdocker container update [OPTIONS] CONTAINER [CONTAINER...]\fP
+
+
+.SH "描述"
+\fBdocker container update\fP 命令
+动态更新容器的配置。
+你可以使用此命令，
+防止容器消耗其 Docker 主机
+过多的资源。
+只需一条命令，
+就可以对单个容器
+或多个容器设置限制。
+要指定多个容器，
+请提供以空格分隔的
+容器名称或 ID 列表。
+
+.PP
+除 \fB--kernel-memory\fP 选项外，
+你可以在运行中或
+已停止的容器上
+指定这些选项。
+在低于 4.6 的内核版本上，
+你只能在已停止的容器上，
+或在已初始化内核内存的
+运行中容器上，
+更新 \fB--kernel-memory\fP。
+
+
+.SH "选项"
+.SH "kernel-memory"
+内核内存限制（格式：
+\fB<number>[<unit>]\fR，
+其中 unit = b、k、m 或 g）
+
+.PP
+注意，在低于 4.6 的
+内核版本上，
+如果容器启动时
+未初始化内核内存，
+则不能在运行中的容器上
+更新内核内存，
+在这种情况下，
+只能在容器停止后更新。
+新设置在容器启动时生效。
+
+.SH "memory"
+内存限制（格式：，
+其中 unit = b、k、m 或 g）
+
+.PP
+注意，内存应小于
+已设置的交换内存限制。
+如果要将内存限制更新为
+大于已设置的
+交换内存限制，
+应同时更新交换内存限制。
+如果在 docker create/run 时
+未设置交换内存限制，
+而只设置了内存限制，
+则交换内存是
+内存限制的两倍。
+
+
+.SH "示例"
+以下各节说明
+使用此命令的方法。
+
+.SS "更新容器的 cpu-shares"
+要将容器的 cpu-shares
+限制为 512，
+首先确定容器的名称或 ID。
+可以使用 \fBdocker ps\fP
+查找这些值。
+也可以使用 \fBdocker run\fP
+命令返回的 ID。
+然后执行以下操作：
+
+.EX
+$ docker container update --cpu-shares 512 abebf7571666
+.EE
+
+.SS "同时更新容器的 cpu-shares 和内存"
+要更新多个容器的
+多项资源配置：
+
+.EX
+$ docker container update --cpu-shares 512 -m 300M abebf7571666 hopeful_morse
+.EE
+
+.SS "更新容器的内核内存约束"
+你可以使用
+\fB--kernel-memory\fP 选项
+更新容器的内核内存限制。
+在低于 4.6 的内核版本上，
+只有容器启动时带有
+\fB--kernel-memory\fP\&，
+才能在运行中的容器上
+更新此选项。
+如果容器启动时
+\fI没有\fP \fB--kernel-memory\fP，
+则需要在更新内核内存之前
+停止容器。
+
+.PP
+注意：\fB--kernel-memory\fP 选项
+自 Docker 20.10 起已被弃用。
+
+.PP
+例如，如果你用以下命令
+启动了一个容器：
+
+.EX
+$ docker run -dit --name test --kernel-memory 50M ubuntu bash
+.EE
+
+.PP
+你可以在容器运行时
+更新内核内存：
+
+.EX
+$ docker container update --kernel-memory 80M test
+.EE
+
+.PP
+如果你启动容器时
+\fI未\fP初始化内核内存：
+
+.EX
+$ docker run -dit --name test2 --memory 300M ubuntu bash
+.EE
+
+.PP
+更新运行中容器 \fBtest2\fR 的
+内核内存将会失败。
+你需要在更新
+\fB--kernel-memory\fP 设置之前
+停止容器。
+下次启动时，
+容器会使用新值。
+
+.PP
+内核版本高于（包括）4.6 时
+没有此限制，
+你可以像使用其他选项一样
+使用 \fB--kernel-memory\fR。
+
+.SS "更新容器的重启策略"
+你可以在运行中的容器上
+更改容器的重启策略。
+在容器上运行
+\fBdocker container update\fR 后，
+新的重启策略立即生效。
+
+.PP
+要更新一个或多个容器的
+重启策略：
+
+.EX
+$ docker container update --restart=on-failure:3 abebf7571666 hopeful_morse
+.EE
+
+.PP
+注意，如果容器是使用 "--rm" 标志启动的，
+则不能更新其重启策略。
+容器的 \fBAutoRemove\fR 和
+\fBRestartPolicy\fR 是互斥的。
+
+
+.SH "选项"
+\fB--blkio-weight\fP=0
+	块 IO（相对权重），
+	介于 10 和 1000 之间，
+	或设为 0 禁用（默认 0）
+
+.PP
+\fB--cpu-period\fP=0
+	限制 CPU CFS
+	（完全公平调度器）周期
+
+.PP
+\fB--cpu-quota\fP=0
+	限制 CPU CFS
+	（完全公平调度器）配额
+
+.PP
+\fB--cpu-rt-period\fP=0
+	限制 CPU 实时周期（微秒）
+
+.PP
+\fB--cpu-rt-runtime\fP=0
+	限制 CPU 实时运行时间（微秒）
+
+.PP
+\fB-c\fP, \fB--cpu-shares\fP=0
+	CPU 份额（相对权重）
+
+.PP
+\fB--cpus\fP=
+	CPU 数量
+
+.PP
+\fB--cpuset-cpus\fP=""
+	允许执行的 CPU（0-3, 0,1）
+
+.PP
+\fB--cpuset-mems\fP=""
+	允许执行的内存节点（MEM）
+	（0-3, 0,1）
+
+.PP
+\fB-m\fP, \fB--memory\fP=0
+	内存限制
+
+.PP
+\fB--memory-reservation\fP=0
+	内存软限制
+
+.PP
+\fB--memory-swap\fP=0
+	交换限制，等于内存
+	加交换空间：-1 启用
+	无限交换空间
+
+.PP
+\fB--pids-limit\fP=0
+	调整容器 pids 限制
+	（设为 -1 表示无限制）
+
+.PP
+\fB--restart\fP=""
+	容器退出时应用的重启策略
+
+
+.SH "参见"
+\fBdocker-container(1)\fP
