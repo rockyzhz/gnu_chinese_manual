@@ -1,0 +1,774 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "SEPTEMBER 2015" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+dockerd \- 启用守护进程模式
+
+
+.SH "概述"
+\fBdockerd\fP
+[\fB--add-runtime\fP[=\fI[]\fP]]
+[\fB--allow-nondistributable-artifacts\fP[=\fI[]\fP]]
+[\fB--api-cors-header\fP=[=\fIAPI-CORS-HEADER\fP]]
+[\fB--authorization-plugin\fP[=\fI[]\fP]]
+[\fB-b\fP|\fB--bridge\fP[=\fIBRIDGE\fP]]
+[\fB--bip\fP[=\fIBIP\fP]]
+[\fB--cgroup-parent\fP[=\fI[]\fP]]
+[\fB--config-file\fP[=\fIpath\fP]]
+[\fB--containerd\fP[=\fISOCKET-PATH\fP]]
+[\fB--data-root\fP[=\fI/var/lib/docker\fP]]
+[\fB-D\fP|\fB--debug\fP]
+[\fB--default-cgroupns-mode\fP[=\fIhost\fP]]
+[\fB--default-gateway\fP[=\fIDEFAULT-GATEWAY\fP]]
+[\fB--default-gateway-v6\fP[=\fIDEFAULT-GATEWAY-V6\fP]]
+[\fB--default-address-pool\fP[=\fIDEFAULT-ADDRESS-POOL\fP]]
+[\fB--default-network-opt\fP[=\fIDRIVER=OPT=VALUE\fP]]
+[\fB--default-runtime\fP[=\fIrunc\fP]]
+[\fB--default-ipc-mode\fP=\fIMODE\fP]
+[\fB--default-shm-size\fP[=\fI64MiB\fP]]
+[\fB--default-ulimit\fP[=\fI[]\fP]]
+[\fB--dns\fP[=\fI[]\fP]]
+[\fB--dns-opt\fP[=\fI[]\fP]]
+[\fB--dns-search\fP[=\fI[]\fP]]
+[\fB--exec-opt\fP[=\fI[]\fP]]
+[\fB--exec-root\fP[=\fI/var/run/docker\fP]]
+[\fB--experimental\fP[=\fBfalse\fP]]
+[\fB--feature\fP[=\fINAME\fP[=\fBtrue\fP|\fBfalse\fP]]
+[\fB--fixed-cidr\fP[=\fIFIXED-CIDR\fP]]
+[\fB--fixed-cidr-v6\fP[=\fIFIXED-CIDR-V6\fP]]
+[\fB-G\fP|\fB--group\fP[=\fIdocker\fP]]
+[\fB-H\fP|\fB--host\fP[=\fI[]\fP]]
+[\fB--help\fP]
+[\fB--http-proxy\fP[\fI""\fP]]
+[\fB--https-proxy\fP[\fI""\fP]]
+[\fB--icc\fP[=\fBtrue\fP]]
+[\fB--init\fP[=\fBfalse\fP]]
+[\fB--init-path\fP[=\fI""\fP]]
+[\fB--insecure-registry\fP[=\fI[]\fP]]
+[\fB--ip\fP[=\fI0.0.0.0\fP]]
+[\fB--ip-forward\fP[=\fBtrue\fP]]
+[\fB--ip-masq\fP[=\fBtrue\fP]]
+[\fB--iptables\fP[=\fBtrue\fP]]
+[\fB--ipv6\fP]
+[\fB--isolation\fP[=\fIdefault\fP]]
+[\fB-l\fP|\fB--log-level\fP[=\fIinfo\fP]]
+[\fB--label\fP[=\fI[]\fP]]
+[\fB--live-restore\fP[=\fBfalse\fP]]
+[\fB--log-driver\fP[=\fIjson-file\fP]]
+[\fB--log-format\fP="\fItext\fP|\fIjson\fP"]
+[\fB--log-opt\fP[=\fImap[]\fP]]
+[\fB--mtu\fP[=\fI0\fP]]
+[\fB--max-concurrent-downloads\fP[=\fI3\fP]]
+[\fB--max-concurrent-uploads\fP[=\fI5\fP]]
+[\fB--max-download-attempts\fP[=\fI5\fP]]
+[\fB--no-proxy\fP[\fI""\fP]]
+[\fB--node-generic-resources\fP[=\fI[]\fP]]
+[\fB-p\fP|\fB--pidfile\fP[=\fI/var/run/docker.pid\fP]]
+[\fB--raw-logs\fP]
+[\fB--registry-mirror\fP[=\fI[]\fP]]
+[\fB-s\fP|\fB--storage-driver\fP[=\fISTORAGE-DRIVER\fP]]
+[\fB--seccomp-profile\fP[=\fISECCOMP-PROFILE-PATH\fP]]
+[\fB--selinux-enabled\fP]
+[\fB--shutdown-timeout\fP[=\fI15\fP]]
+[\fB--storage-opt\fP[=\fI[]\fP]]
+[\fB--swarm-default-advertise-addr\fP[=\fIIP|INTERFACE\fP]]
+[\fB--tls\fP]
+[\fB--tlscacert\fP[=\fI~/.docker/ca.pem\fP]]
+[\fB--tlscert\fP[=\fI~/.docker/cert.pem\fP]]
+[\fB--tlskey\fP[=\fI~/.docker/key.pem\fP]]
+[\fB--tlsverify\fP]
+[\fB--userland-proxy\fP[=\fBtrue\fP]]
+[\fB--userland-proxy-path\fP[=\fI""\fP]]
+[\fB--userns-remap\fP[=\fIdefault\fP]]
+[\fB--validate\fP]
+
+
+.SH "描述"
+\fBdockerd\fP 用于启动
+Docker 守护进程（即命令守护进程
+管理镜像、容器等）。
+因此 \fBdockerd\fP 是一个服务器，
+以守护进程形式运行。
+
+.PP
+要运行 Docker 守护进程，
+可以指定 \fBdockerd\fP\&。
+可以使用 \fBdockerd --help\fP
+查看守护进程选项。
+守护进程选项应按以下格式
+指定在 \fBdockerd\fP 关键字之后。
+
+.PP
+\fBdockerd [OPTIONS]\fP
+
+
+.SH "选项"
+\fB--add-runtime\fP=[]
+  运行时既可以通过配置文件
+向守护进程注册，
+也可以使用 \fB--add-runtime\fR
+命令行参数注册。
+
+.PP
+以下是通过配置添加 2 个运行时的示例：
+
+.EX
+{
+	"default-runtime": "runc",
+	"runtimes": {
+		"runc": {
+			"path": "runc"
+		},
+		"custom": {
+			"path": "/usr/local/bin/my-runc-replacement",
+			"runtimeArgs": [
+				"--debug"
+			]
+		}
+	}
+}
+.EE
+
+.PP
+以下是通过命令行实现的同一示例：
+
+.EX
+$ sudo dockerd --add-runtime runc=runc --add-runtime custom=/usr/local/bin/my-runc-replacement
+.EE
+
+.PP
+\fB注意\fP：不支持通过命令行
+定义运行时参数。
+
+.PP
+\fB--allow-nondistributable-artifacts\fP=[]
+  将不可分发构件推送到
+指定的注册表。
+
+.PP
+列表可以包含使用 CIDR 表示法
+指定整个子网的元素。
+
+.PP
+当把包含不可分发构件的镜像
+推送到隔离网络上的注册表时，
+此选项很有用，
+这样该网络上的主机无需连接
+其他服务器即可拉取这些镜像。
+
+.PP
+\fB警告\fP：不可分发构件通常
+对其分发和共享方式与范围
+有所限制。
+仅应使用此功能将构件
+推送到私有注册表，
+并确保遵守涵盖
+再分发不可分发构件的
+任何条款。
+
+.PP
+\fB--api-cors-header\fP=""
+  在 Engine API 中设置 CORS 头。
+默认禁用 CORS。
+给出形如
+“http://foo, http://bar, ...”的 URL。
+给出“*”表示允许全部。
+
+.PP
+\fB--authorization-plugin\fP=""
+  设置要加载的授权插件
+
+.PP
+\fB-b\fP, \fB--bridge\fP=""
+  将容器附加到已存在的网络网桥；
+使用 'none' 禁用容器网络
+
+.PP
+\fB--bip\fP=""
+  为动态创建的网桥（docker0）
+使用所提供的 CIDR 表示法地址；
+与 -b 互斥
+
+.PP
+\fB--cgroup-parent\fP=""
+  为所有容器设置父 cgroup。
+fs cgroup 驱动的默认值是 "/docker"，
+systemd cgroup 驱动的默认值是
+“system.slice”。
+
+.PP
+\fB--config-file\fP=\fI"/etc/docker/daemon.json"\fP
+  指定要从中加载配置的
+JSON 文件路径。
+默认是 \fI/etc/docker/daemon.json\fP\&。
+
+.PP
+\fB--containerd\fP=""
+  containerd 套接字的路径。
+
+.PP
+\fB--data-root\fP=""
+  用于存储持久化 Docker 数据的
+目录路径，
+例如资源配置、
+swarm 集群状态，
+以及镜像、容器和本地卷的
+文件系统数据。
+默认是 \fI/var/lib/docker\fP\&。
+
+.PP
+\fB-D\fP, \fB--debug\fP=\fBtrue\fP|\fBfalse\fP
+  启用调试模式。
+默认是 \fBfalse\fP\&。
+
+.PP
+\fB--default-cgroupns-mode\fP="\fBhost\fP|\fBprivate\fP"
+  为新创建的容器设置默认的
+cgroup 命名空间模式。
+参数可以是 \fBhost\fP 或
+\fBprivate\fP\&。
+若未设置，
+在 cgroup v1 上默认为 \fBhost\fP，
+在 cgroup v2 上默认为
+\fBprivate\fP。
+
+.PP
+\fB--default-gateway\fP=""
+  容器默认网关的 IPv4 地址；
+此地址必须属于网桥子网
+（由 -b 或 --bip 定义）
+
+.PP
+\fB--default-gateway-v6\fP=""
+  容器默认网关的 IPv6 地址
+
+.PP
+\fB--default-address-pool\fP=""
+  IPAM 驱动为网络选择子网时
+使用的默认地址池。
+示例：base=172.30.0.0/16,size=24
+会将所选作用域网络的
+默认地址池设置为
+{172.30.[0-255].0/24}
+
+.PP
+\fB--default-network-opt\fP=\fIDRIVER=OPT=VALUE\fP
+  默认网络驱动选项
+
+.PP
+\fB--default-runtime\fP=\fI"runtime"\fP
+  若 \fB--add-runtime\fP 指定了
+多个运行时，
+设置默认运行时。
+
+.PP
+\fB--default-ipc-mode\fP="\fBprivate\fP|\fBshareable\fP"
+  为新创建的容器设置默认的
+IPC 模式。
+参数可以是 \fBprivate\fP 或
+\fBshareable\fP\&。
+
+.PP
+\fB--default-shm-size\fP=\fIsize\fP
+  为容器设置守护进程范围的
+默认 shm \fIsize\fP。
+默认是 \fB64MiB\fR\&。
+
+.PP
+\fB--default-ulimit\fP=[]
+  容器的默认 ulimit。
+
+.PP
+\fB--dns\fP=""
+  强制 Docker 使用特定的
+DNS 服务器。
+
+.PP
+\fB--dns-opt\fP=""
+  要使用的 DNS 选项。
+
+.PP
+\fB--dns-search\fP=[]
+  要使用的 DNS 搜索域。
+
+.PP
+\fB--exec-opt\fP=[]
+  设置运行时执行选项。
+参见“运行时执行选项”。
+
+.PP
+\fB--exec-root\fP=""
+  用作 Docker 执行状态文件
+根目录的路径。
+默认是 \fB/var/run/docker\fR\&。
+
+.PP
+\fB--experimental\fP=""
+  启用守护进程的实验性功能。
+
+.PP
+\fB--feature\fP=\fINAME\fP[=\fBtrue\fP|\fBfalse\fP]
+  启用或禁用守护进程中的一项功能。
+此选项对应 daemon.json 配置文件中的
+“features”字段。
+同时使用命令行选项和
+配置文件中的“features”字段
+会产生错误。
+可以多次指定功能选项，
+以配置多项功能。
+使用示例：
+\fB--feature containerd-snapshotter\fR 或
+\fB--feature containerd-snapshotter=true\fR\&。
+
+.PP
+\fB--fixed-cidr\fP=""
+  用于固定 IP 的 IPv4 子网
+（例如 10.20.0.0/16）；
+此子网必须嵌套在网桥子网内
+（由 -b 或 --bip 定义）。
+
+.PP
+\fB--fixed-cidr-v6\fP=""
+  用于全局 IPv6 地址的 IPv6 子网
+（例如 2a00:1450::/64）
+
+.PP
+\fB-G\fP, \fB--group\fP=""
+  以守护进程模式运行时，
+分配给 -H 指定的 unix 套接字的组。
+使用 ''（空字符串）禁用组设置。
+默认是 \fBdocker\fR\&。
+
+.PP
+\fB-H\fP, \fB--host\fP=[\fIunix:///var/run/docker.sock\fP]：要绑定的 tcp://[host:port] 或
+要使用的 unix://[/path/to/socket]。
+  以守护进程模式运行时要绑定的套接字，
+使用一个或多个
+tcp://host:port、unix:///path/to/socket、
+fd://* 或 fd://socketfd 指定。
+
+.PP
+\fB--help\fP
+  打印用法说明
+
+.PP
+\fB--http-proxy\fP\fI""\fP
+  HTTP 请求的代理 URL，
+除非被 NoProxy 覆盖。
+
+.PP
+\fB--https-proxy\fP\fI""\fP
+  HTTPS 请求的代理 URL，
+除非被 NoProxy 覆盖。
+
+.PP
+\fB--icc\fP=\fBtrue\fP|\fBfalse\fP
+  允许容器之间以及容器与
+Docker 守护进程主机之间
+不受限制地通信。
+若禁用，
+容器仍可使用 \fB--link\fP 选项
+链接在一起
+（参见 \fBdocker-run\fP(1)）。
+默认是 \fBtrue\fP\&。
+
+.PP
+\fB--init\fP
+  在容器内运行 init 进程，
+用于信号转发和进程回收。
+
+.PP
+\fB--init-path\fP
+  docker-init 二进制文件的路径。
+
+.PP
+\fB--insecure-registry\fP=[]
+  启用不安全的注册表通信，
+即启用未加密和/或
+不受信任的通信。
+
+.PP
+不安全注册表列表可以包含
+使用 CIDR 表示法指定整个子网的元素。
+不安全注册表接受 HTTP，
+和/或接受证书来自未知 CA 的 HTTPS。
+
+.PP
+启用 \fB--insecure-registry\fR
+在运行本地注册表时很有用。
+然而，由于其使用会造成安全漏洞，
+它只应为测试目的而启用。
+为提高安全性，
+用户应改为将自己的 CA
+添加到系统的受信任 CA 列表中，
+而不是使用
+\fB--insecure-registry\fR\&。
+
+.PP
+\fB--ip\fP=""
+  绑定容器端口时使用的默认 IP 地址。
+默认是 \fB0.0.0.0\fP\&。
+
+.PP
+\fB--ip-forward\fP=\fBtrue\fP|\fBfalse\fP
+  在 Docker 主机上启用 IP 转发。
+默认是 \fBtrue\fP\&。
+此标志与主机系统内核的
+IP 转发设置相互作用。
+若系统已禁用 IP 转发，
+此设置会启用它。
+若系统已启用 IP 转发，
+将此标志设置为 \fBfalse\fP
+不会产生任何效果。
+
+.PP
+若同时设置了
+\fB--ip-forward=true\fP 和
+\fB--fixed-cidr-v6\fP，
+此设置还会启用 IPv6 转发。
+请注意，这可能会拒绝
+路由器通告，
+并干扰主机现有的 IPv6 配置。
+有关更多信息，
+请查阅“高级网络 - IPv6”的文档。
+
+.PP
+\fB--ip-masq\fP=\fBtrue\fP|\fBfalse\fP
+  为网桥的 IP 范围启用 IP 伪装。
+默认是 \fBtrue\fP\&。
+
+.PP
+\fB--iptables\fP=\fBtrue\fP|\fBfalse\fP
+  启用 Docker 添加 iptables 规则。
+默认是 \fBtrue\fP\&。
+
+.PP
+\fB--ipv6\fP=\fBtrue\fP|\fBfalse\fP
+  启用 IPv6 支持。
+默认是 \fBfalse\fP\&。
+Docker 会创建一个启用 IPv6 的网桥，
+地址为 fe80::1，
+从而允许你创建启用 IPv6 的容器。
+与 \fB--fixed-cidr-v6\fP 一起使用，
+可提供可全局路由的 IPv6 地址。
+若未与 \fB--ip-forward=false\fP
+一起使用，
+将启用 IPv6 转发。
+这可能与主机当前的 IPv6 设置冲突。
+有关更多信息，
+请查阅“高级网络 - IPv6”的文档。
+
+.PP
+\fB--isolation\fP="\fIdefault\fP"
+   隔离指定容器使用的隔离技术类型。
+   请注意，Windows 服务器上的默认值是
+\fBprocess\fR，
+Windows 客户端上的默认值是
+\fBhyperv\fR\&。
+Linux 仅支持 \fBdefault\fR\&。
+
+.PP
+\fB-l\fP, \fB--log-level\fP="\fIdebug\fP|\fIinfo\fP|\fIwarn\fP|\fIerror\fP|\fIfatal\fP"
+  设置日志级别。
+默认是 \fBinfo\fR\&。
+
+.PP
+\fB--label\fP="[]"
+  为守护进程设置 key=value 标签
+（显示在 \fBdocker info\fR 中）
+
+.PP
+\fB--live-restore\fP=\fBfalse\fP
+  在守护进程启动时
+启用正在运行容器的实时恢复，
+使它们不会被重启。
+此选项仅适用于在 Linux 主机上
+运行的 docker 守护进程。
+
+.PP
+\fB--log-driver\fP="\fBjson-file\fP|\fBsyslog\fP|\fBjournald\fP|\fBgelf\fP|\fBfluentd\fP|\fBawslogs\fP|\fBsplunk\fP|\fBetwlogs\fP|\fBgcplogs\fP|\fBnone\fP"
+  容器日志的默认驱动。
+默认是 \fBjson-file\fP\&。
+  \fB警告\fP：\fBdocker logs\fP 命令
+仅适用于 \fBjson-file\fP 日志驱动。
+
+.PP
+\fB--log-format\fP="\fItext\fP|\fIjson\fP"
+  设置守护进程生成的日志格式。
+默认是“text”。
+
+.PP
+\fB--log-opt\fP=[]
+  日志驱动特定的选项。
+
+.PP
+\fB--mtu\fP=\fI0\fP
+  设置容器网络 mtu。
+默认是 \fB0\fR\&。
+
+.PP
+\fB--max-concurrent-downloads\fP=\fI3\fP
+  设置最大并发下载数。
+默认是 \fB3\fR\&。
+
+.PP
+\fB--max-concurrent-uploads\fP=\fI5\fP
+  设置最大并发上传数。
+默认是 \fB5\fR\&。
+
+.PP
+\fB--max-download-attempts\fP=\fI5\fP
+  设置每次拉取的最大下载尝试次数。
+默认是 \fB5\fR\&。
+
+.PP
+\fB--no-proxy\fP=\fI""\fP"
+  以逗号分隔的值，
+指定应排除在代理之外的主机。
+
+.PP
+\fB--node-generic-resources\fP=\fI[]\fP
+  通告用户定义的资源。
+默认是 \fB[]\fR\&。
+  若 swarm 集群中有一些节点
+具有自定义资源
+（例如：NVIDIA GPU、SSD 等），
+且你需要服务落在通告这些资源的
+节点上，
+可使用此选项。
+  使用示例：
+\fB--node-generic-resources "NVIDIA-GPU=UUID1"
+  --node-generic-resources "NVIDIA-GPU=UUID2"\fR
+
+.PP
+\fB-p\fP, \fB--pidfile\fP="\fIpath\fP"
+  守护进程 PID 文件使用的路径。
+默认是 \fI/var/run/docker.pid\fP\&。
+
+.PP
+\fB--raw-logs\fP
+  以完整时间戳格式输出守护进程日志，
+不带 ANSI 着色。
+若未设置此标志，
+当检测到终端时，
+守护进程输出简略的彩色日志；
+否则输出完整的（“原始”）日志。
+
+.PP
+\fB--registry-mirror\fP=\fI://\fP
+  前置一个用于镜像拉取的注册表镜像。
+可以多次指定。
+
+.PP
+\fB-s\fP, \fB--storage-driver\fP=""
+  强制 Docker 运行时使用
+特定的存储驱动。
+
+.PP
+\fB--seccomp-profile\fP=""
+  seccomp 配置文件的路径。
+
+.PP
+\fB--selinux-enabled\fP=\fBtrue\fP|\fBfalse\fP
+  启用 selinux 支持。
+默认是 \fBfalse\fP\&。
+
+.PP
+\fB--shutdown-timeout\fP=\fIseconds\fP
+  以秒为单位设置关闭超时值。
+默认是 \fB15\fP\&。
+
+.PP
+\fB--storage-opt\fP=[]
+  设置存储驱动选项。
+参见“存储驱动选项”。
+
+.PP
+\fB--swarm-default-advertise-addr\fP=\fIIP\fP|\fIINTERFACE\fP
+  设置 swarm 默认的地址或接口，
+以便向其他集群成员
+通告其可从外部访问的地址。
+这可以是主机名、IP 地址，
+或诸如 \fBeth0\fR 的接口。
+不能用此选项指定端口。
+
+.PP
+\fB--tls\fP=\fBtrue\fP|\fBfalse\fP
+  使用 TLS；
+由 \fB--tlsverify\fP 隐含。
+默认是 \fBfalse\fP\&。
+
+.PP
+\fB--tlscacert\fP=\fI~/.docker/ca.pem\fP
+  仅信任由该 CA 签名的证书。
+
+.PP
+\fB--tlscert\fP=\fI~/.docker/cert.pem\fP
+  TLS 证书文件的路径。
+
+.PP
+\fB--tlskey\fP=\fI~/.docker/key.pem\fP
+  TLS 密钥文件的路径。
+
+.PP
+\fB--tlsverify\fP=\fBtrue\fP|\fBfalse\fP
+  使用 TLS 并验证远程端
+（守护进程：验证客户端，
+客户端：验证守护进程）。
+默认是 \fBfalse\fP\&。
+
+.PP
+\fB--userland-proxy\fP=\fBtrue\fP|\fBfalse\fP
+  依赖用户空间代理实现
+容器之间的通信，
+以及外部到容器的回环通信。
+默认是 \fBtrue\fP\&。
+
+.PP
+\fB--userland-proxy-path\fP=""
+  用户空间代理二进制文件的路径。
+
+.PP
+\fB--userns-remap\fP=\fIdefault\fP|\fIuid:gid\fP|\fIuser:group\fP|\fIuser\fP|\fIuid\fP
+  为守护进程上的容器启用用户命名空间。
+指定“default”会创建一个
+新的用户和组，
+用于处理包含进程所用
+用户命名空间映射的
+UID 和 GID 范围重映射。
+指定用户（或 uid）
+以及可选的组（或 gid），
+会使守护进程查找该用户和组的
+从属 ID 范围，
+用作包含进程的
+用户命名空间映射。
+
+.PP
+\fB--validate\fP
+  验证守护进程配置并退出。
+
+
+.SH "存储驱动选项"
+Docker 使用存储后端
+（在 Docker 内部称为“存储驱动”）
+从镜像创建可写容器。
+许多这类后端使用
+操作系统层面的技术，
+并且可以进行配置。
+
+.PP
+使用 \fB--storage-opt\fP 标志
+指定存储后端的选项。
+目前接受选项的后端是
+\fBzfs\fP 和 \fBbtrfs\fP\&。
+\fBzfs\fP 的选项以 \fBzfs.\fP 开头，
+\fBbtrfs\fP 的选项以
+\fBbtrfs.\fP\& 开头。
+
+.SH "ZFS 选项"
+.SS "zfs.fsname"
+设置 docker 将在其下
+创建自身数据集的 zfs 文件系统。
+默认情况下，
+docker 会选取 docker graph
+（\fB/var/lib/docker\fR）
+所在的 zfs 文件系统。
+
+.PP
+使用示例：
+\fBdockerd -s zfs --storage-opt zfs.fsname=zroot/docker\fR
+
+.SH "Btrfs 选项"
+.SS "btrfs.min_space"
+指定创建用于容器的子卷时
+要使用的最小大小。
+若用户在创建或运行容器时
+使用 btrfs 磁盘配额，
+并使用 \fB--storage-opt size\fP 选项，
+docker 应确保 \fBsize\fP
+不能小于 \fBbtrfs.min_space\fP\&。
+
+.PP
+使用示例：
+\fBdocker daemon -s btrfs --storage-opt btrfs.min_space=10G\fR
+
+
+.SH "访问授权"
+Docker 的访问授权可以通过
+组织购买或自行构建的
+授权插件进行扩展。
+当你使用
+\fB--authorization-plugin=PLUGIN_ID\fR 选项
+启动 Docker \fBdaemon\fR 时，
+可以安装一个或多个授权插件。
+
+.EX
+dockerd --authorization-plugin=plugin1 --authorization-plugin=plugin2,...
+.EE
+
+.PP
+\fBPLUGIN_ID\fR 值是插件的名称，
+或其规范文件的路径。
+插件的实现决定了
+你可以指定名称还是路径。
+请咨询你的 Docker 管理员，
+以获取有关可用插件的信息。
+
+.PP
+插件安装后，
+通过命令行或 Docker 的 Engine API
+向 \fBdaemon\fR 发出的请求，
+会由该插件允许或拒绝。
+若安装了多个插件，
+每个插件必须依次允许该请求，
+请求才能完成。
+
+.PP
+有关如何创建授权插件的信息，
+请参阅本文档 Docker 扩展部分中的
+访问授权插件
+\[la]https://docs.docker.com/engine/extend/plugins_authorization/\[ra] 一节。
+
+
+.SH "运行时执行选项"
+你可以使用 \fB--exec-opt\fR 标志
+指定的选项来配置运行时。
+该标志的所有选项都带有
+\fBnative\fR 前缀。
+只有一个 \fBnative.cgroupdriver\fR
+选项可用。
+
+.PP
+\fBnative.cgroupdriver\fR 选项
+指定容器 cgroup 的管理方式。
+你只能指定 \fBcgroupfs\fR 或
+\fBsystemd\fR\&。
+若指定 \fBsystemd\fR
+而它不可用，
+系统会报错退出。
+若省略 \fBnative.cgroupdriver\fR 选项，
+在 cgroup v1 主机上使用 \fBcgroupfs\fR，
+在有 systemd 可用的
+cgroup v2 主机上使用 \fBsystemd\fR。
+
+.PP
+此示例将 \fBcgroupdriver\fR
+设置为 \fBsystemd\fR：
+
+.EX
+$ sudo dockerd --exec-opt native.cgroupdriver=systemd
+.EE
+
+.PP
+设置此选项适用于
+守护进程启动的所有容器。
+
+
+.SH "历史"
+2015 年 9 月，
+最初由 Shishir Mahajan
+shishir.mahajan@redhat.com
+\[la]mailto:shishir.mahajan@redhat.com\[ra]
+根据 docker.com 的源材料
+和内部工作成果编写。
