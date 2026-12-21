@@ -31,7 +31,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ```bash
 ./install-user.sh                          # 默认只装最常用的 coreutils 类（233 个）
-./install-user.sh --all                    # 装全部（2284 个）
+./install-user.sh --all                    # 装全部（2295 个）
 ./install-user.sh --category network,disk  # 按分类
 ./install-user.sh --only ls,grep,tar       # 按命令
 ./install.sh --all                         # 装到 /usr/local/share/man（需 root）
@@ -60,15 +60,14 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 <!-- stats:begin -->
 
-**2284 个命令**的中文手册，全部在 `zh/man9/` 下。
+**2295 个命令**的中文手册，全部在 `zh/man9/` 下。
 
-清单共 2295 个命令，已译 2284，还剩 11（99% 完成）。
+清单共 2295 个命令，已译 2295，还剩 0（100% 完成）。
 
 日常最常敲的那批基本齐了：文件和目录操作、文本处理、进程查看、用户管理、网络排查、压缩解压、磁盘挂载、终端复用，都能看到中文。
 
 按分类看，缺口最大的是这几类（完整清单见下文「参与翻译」）：
 
-- **其它系统工具**（154 条里还缺 11）：`bwrap` `do-release-upgrade` `eatmydata` `growpart` `landscape-sysinfo` `logsave` `lsb_release` `nss-systemd` `time` `usbmuxd` 等
 
 <!-- stats:end -->
 
@@ -85,7 +84,7 @@ curl -fsSL .../install-remote.sh | bash -s -- --category network,disk
 
 ## 参与翻译
 
-还有 11 个命令没翻。任务清单和翻译规范在 `agent` 分支：
+还有 0 个命令没翻。任务清单和翻译规范在 `agent` 分支：
 
 ```bash
 git fetch origin agent && git checkout agent
