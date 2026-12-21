@@ -1,0 +1,778 @@
+.ll 140
+.TH "BTRFS-BALANCE" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-balance \- 均衡 btrfs 文件系统上的块组
+.SH "概述"
+.sp
+\fBbtrfs balance\fP <subcommand> <args>
+.SH "描述"
+.sp
+balance 功能的主要目的是
+将块组分散到所有设备上，
+使其符合各自配置所定义的约束。
+详见 mkfs.btrfs(8) \%<> 的
+PROFILES \%<#\:man-mkfs-profiles> 一节。
+均衡过程的范围还可通过
+过滤器进一步调整，
+过滤器可选择要处理的块组。
+balance 仅作用于已挂载的
+文件系统。
+extent 共享会被保留，
+reflink 不会被破坏。
+文件不会被碎片整理，
+也不会被重新压缩，
+文件 extent 会被保留，
+但其在设备上的物理位置会改变。
+.sp
+balance 操作可由用户取消。
+文件系统的磁盘上状态
+始终保持一致，
+因此意外中断（如系统崩溃、
+重启）不会损坏文件系统。
+balance 操作的进度会
+临时保存为内部状态，
+并在挂载时恢复，
+除非指定了挂载选项
+\fIskip_balance\fP。
+.sp
+\fB警告：\fP
+.INDENT 0.0
+.INDENT 3.5
+不带过滤器运行 balance
+将花费大量时间，
+因为它基本上要移动
+整个文件系统的数据/元数据，
+并需要更新所有块指针。
+.UNINDENT
+.UNINDENT
+.sp
+过滤器可用于执行以下操作：
+.INDENT 0.0
+.IP \(bu 2
+转换块组配置（过滤器 \fIconvert\fP）
+.IP \(bu 2
+使块组利用率更紧凑（过滤器 \fIusage\fP）
+.IP \(bu 2
+仅对给定设备执行操作
+（过滤器 \fIdevid\fP、\fIdrange\fP）
+.UNINDENT
+.sp
+过滤器可应用于块组类型的组合
+（data、metadata、system）。
+注意，仅更改 \fIsystem\fP 类型
+需要 force 选项。
+否则，每当转换 \fImetadata\fP
+配置时，\fIsystem\fP 也会自动转换。
+.sp
+当元数据冗余被降低时
+（例如从 RAID1 降为 single），
+也需要 force 选项，
+并会记录在系统日志中。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+balance 操作需要足够的工作空间，
+即文件系统中完全未使用的空间，
+否则可能导致 ENOSPC 报告。
+详见 \fIENOSPC\fP 一节。
+.UNINDENT
+.UNINDENT
+.SH "兼容性"
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+balance 子命令也存在于
+\fBbtrfs filesystem\fP 命名空间下。
+这出于向后兼容仍然可用，
+但已过时，不应再使用。
+.UNINDENT
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+简短语法 \fBbtrfs balance <path>\fP
+出于向后兼容仍然可用，
+但已过时，不应再使用。
+请改用 \fBbtrfs balance start\fP 命令。
+.UNINDENT
+.UNINDENT
+.SH "性能影响"
+.sp
+均衡操作非常耗费 IO，
+也可能相当耗费 CPU，
+会影响其他正在进行的
+文件系统操作。
+通常会将大量数据从一个位置
+复制到另一个位置，
+并伴随相应的元数据更新。
+.sp
+根据块组布局的不同，
+它也可能需要大量寻道。
+与 SSD 或快速阵列相比，
+旋转设备上的性能明显更差。
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B cancel <path>
+取消正在运行或已暂停的 balance，
+该命令会阻塞并等待
+当前正在处理的块组完成
+.sp
+自内核 5.7 起，
+取消的响应时间显著改善；
+在旧内核上，
+可能需要很长时间，
+直到当前处理的 chunk 完全完成。
+.TP
+.B pause <path>
+暂停正在运行的 balance 操作，
+这会将 balance 进度的状态
+和所用过滤器保存到文件系统
+.TP
+.B resume <path>
+恢复被中断的 balance，
+balance 状态必须已保存在
+文件系统中，来自之前的运行，
+例如在它被暂停或强制中断后，
+又以 \fIskip_balance\fP 重新挂载
+.TP
+.B start [options] <path>
+按照指定的过滤器
+启动 balance 操作；
+不带任何过滤器时，
+整个文件系统的数据和元数据
+都会被移动。
+该进程在前台运行。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+不带过滤器的 balance 命令
+基本上会将文件系统中的一切
+移动到设备上的新物理位置
+（即它不影响文件 extent 的
+逻辑属性，如文件内偏移和
+extent 共享）。
+运行时间可能非常长，
+取决于文件系统大小。
+为防止意外启动完整 balance，
+会警告用户，
+并在启动前留出几秒钟
+供其取消操作。
+警告和延迟可通过
+\fI\-\-full\-balance\fP 选项跳过。
+.UNINDENT
+.UNINDENT
+.sp
+请注意，过滤器必须与
+\fI\-d\fP、\fI\-m\fP 和 \fI\-s\fP 选项
+写在一起，
+因为它们是可选的，
+而裸的 \fI\-d\fP 和 \fI\-m\fP
+也能工作，表示无过滤器。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+当转换过滤器的目标配置为
+\fIraid5\fP 或 \fIraid6\fP 时，
+有 10 秒的安全超时，
+用于警告用户该功能的状态
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-d[<filters>]
+作用于数据块组，
+关于 \fIfilters\fP 的详情
+见“过滤器”一节
+.TP
+.B \-m[<filters>]
+作用于元数据 chunk，
+关于 \fIfilters\fP 的详情
+见“过滤器”一节
+.TP
+.B \-s[<filters>]
+作用于系统 chunk
+（需要 \fI\-f\fP），
+关于 \fIfilters\fP 的详情
+见“过滤器”一节\&。
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-f
+强制降低元数据完整性，
+例如从 \fIraid1\fP 转到
+\fIsingle\fP 时，
+或在目标转换配置为
+\fIraid5\fP 或 \fIraid6\fP 时
+跳过安全超时
+.UNINDENT
+.INDENT 7.0
+.TP
+.B \-\-background|\-\-bg
+在后台异步运行 balance 操作，
+使用 fork(2) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man2/\:fork\:.2\:.html> 来
+启动调用内核 ioctl 的进程
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-\-enqueue
+如果有另一个独占操作正在运行则等待，
+否则继续
+.TP
+.B  \-v
+（已过时）全局 \(aq\-v\(aq 选项的别名
+.UNINDENT
+.TP
+.B status [\-v] <path>
+显示正在运行或已暂停的
+balance 的状态。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-v
+（已过时）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.UNINDENT
+.SH "过滤器"
+.sp
+从内核 3.3 起，
+BTRFS balance 可以将其作用
+限制在整个文件系统的一个子集，
+并可用于更改复制配置
+（例如将数据从 \fBsingle\fP
+转换为 \fBRAID1\fP）。
+.sp
+balance 可通过以下选项
+限制为某种块组配置：
+.INDENT 0.0
+.IP \(bu 2
+\fB\-d\fP 用于数据块组
+.IP \(bu 2
+\fB\-m\fP 用于元数据块组（也隐含应用于 \fI\-s\fP）
+.IP \(bu 2
+\fB\-s\fP 用于系统块组
+.UNINDENT
+.sp
+这些选项有一个可选参数，
+这意味着参数必须紧跟在选项之后，
+中间不能有空格
+（这是 getopt 的强制语法），
+如 \fB\-dusage=10\fP\&。
+所有块组类型的选项
+都可以在一条命令中指定。
+.sp
+过滤器具有以下结构：
+\fBfilter[=params][,filter=...]\fP
+.sp
+要组合多个过滤器，
+使用 \fB,\fP，不要加空格。
+示例：\fB\-dconvert=raid1,soft\fP
+.sp
+BTRFS 可以在单个设备上
+有不同的配置，
+或在多个设备上有相同的配置。
+.sp
+数据和元数据使用不同配置的
+主要原因，是在设备故障时
+为文件系统的元数据
+提供额外保护，
+因为单个扇区的元数据
+若无法恢复就会破坏文件系统，
+而单个扇区的数据丢失
+可以通过删除损坏的文件
+轻松恢复。
+.sp
+更改配置前，
+确保现有驱动器上有足够的
+未分配空间来创建新的
+元数据块组
+（对于超过 50GiB 的文件系统，
+这是 \fB1GB * (number_of_devices + 2))\fP\&。
+.sp
+BTRFS 的默认配置为：
+.INDENT 0.0
+.IP \(bu 2
+数据：\fBsingle\fP
+.IP \(bu 2
+.INDENT 2.0
+.TP
+.B 元数据：
+.INDENT 7.0
+.IP \(bu 2
+单个设备：\fBdup\fP
+.IP \(bu 2
+多个设备：\fBraid1\fP
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.sp
+可用的过滤器类型有：
+.SS "过滤器类型"
+.INDENT 0.0
+.TP
+.B profiles=<profiles>
+仅均衡具有给定配置的块组。
+参数是由 \fB|\fP（管道符）
+分隔的配置名称列表。
+.TP
+.B usage=<percent>, usage=<range>
+仅均衡利用率低于
+给定百分比的块组。
+允许值为 0，
+这将清理完全未使用的块组，
+不应需要分配任何新的工作空间。
+当 balance 返回 ENOSPC
+且文件系统不太满时，
+你可能想使用 \fIusage=0\fP。
+.sp
+参数可以是单个值或范围。
+单个值 \fBN\fP 表示
+\fI最多使用 N 百分比\fP，
+等同于 \fB\&..N\fP 范围语法。
+4.4 之前的内核
+只接受单值格式。
+范围的最小边界包含在内，
+最大边界不包含。
+.TP
+.B devid=<id>
+仅均衡在给定设备上
+至少有一个 chunk 的块组。
+要列出带 id 的设备，
+使用 \fBbtrfs filesystem show\fP\&。
+.TP
+.B drange=<range>
+仅均衡与任一设备上
+给定字节范围重叠的块组。
+与 \fBdevid\fP 结合使用，
+可过滤特定设备。
+参数是指定为
+\fBstart..end\fP\& 的范围。
+.TP
+.B vrange=<range>
+仅均衡与文件系统内部
+虚拟地址空间中给定字节范围
+重叠的块组。
+这是 btrfs 在内核日志中
+大多数报告所使用的地址空间。
+参数是指定为
+\fBstart..end\fP\& 的范围。
+.TP
+.B convert=<profile>
+将每个选定的块组
+转换为参数所标识的
+给定配置名称。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+从内核 4.5 起，
+\fBdata\fP chunk 可以在
+单个设备上转换为/来自
+\fBDUP\fP 配置。
+.sp
+从内核 4.6 起，
+所有配置都可以在
+多设备文件系统上
+转换为/来自 \fBDUP\fP。
+.UNINDENT
+.UNINDENT
+.sp
+\fB警告：\fP
+.INDENT 7.0
+.INDENT 3.5
+坏设备或缺失设备
+在运行时不会被立即检测到，
+这取决于稍后发生的某些事件，
+如写入失败或事务提交失败。
+如果有已知的故障设备，
+或通过 \fB/sys/block/<dev>/device/delete\fP
+接口删除的设备，
+该设备仍会被访问和写入。
+.sp
+在这种情况下，
+不应转换为冗余更低的配置
+（例如从 \fIRAID1\fP 转为 \fISINGLE\fP），
+因为尝试在新设备上
+创建新 chunk 会导致各种问题。
+.sp
+正确的做法是先使用
+\fBbtrfs replace\fP 或
+\fBbtrfs device remove\fP
+处理故障/缺失的设备。
+然后转换就能与所有设备
+正确配合工作。
+.UNINDENT
+.UNINDENT
+.TP
+.B limit=<number>, limit=<range>
+在应用所有过滤器后，
+仅处理给定数量的 chunk。
+这可用于结合其他过滤器
+（\fBdrange\fP、\fBvrange\fP）
+专门针对某个 chunk，
+或只是简单地限制
+单次 balance 运行的工作量。
+.sp
+参数可以是单个值或范围。
+单个值 \fBN\fP 表示
+\fI最多 N 个 chunk\fP，
+等同于 \fB\&..N\fP 范围语法。
+4.4 之前的内核只接受单值格式。
+范围的最小值和最大值都包含在内。
+.TP
+.B stripes=<range>
+仅均衡具有给定条带数的块组。
+参数是指定为 \fBstart..end\fP\& 的范围。
+对于利用条带化的块组配置有意义，
+即 RAID0/10/5/6。
+范围的最小值和最大值都包含在内。
+.TP
+.B soft
+不带参数。
+仅在配置之间转换时有意义，
+或当从一种配置转换到另一种配置
+且 soft 模式开启时，
+已具有目标配置的 chunk
+保持不变。
+这很有用，例如文件系统的一半
+先前已转换但被取消时。
+.sp
+soft 模式开关
+（与所有其他过滤器一样）
+是按类型划分的。
+例如，这意味着我们可以
+以“硬”方式转换元数据 chunk，
+同时用 soft 开关
+有选择地转换数据 chunk。
+.UNINDENT
+.sp
+在 \fBprofiles\fP 和 \fBconvert\fP 中
+使用的配置名称是以下之一：
+.INDENT 0.0
+.IP \(bu 2
+\fBraid0\fP
+.IP \(bu 2
+\fBraid1\fP
+.IP \(bu 2
+\fBraid1c3\fP
+.IP \(bu 2
+\fBraid1c4\fP
+.IP \(bu 2
+\fBraid10\fP
+.IP \(bu 2
+\fBraid5\fP
+.IP \(bu 2
+\fBraid6\fP
+.IP \(bu 2
+\fBdup\fP
+.IP \(bu 2
+\fBsingle\fP
+.UNINDENT
+.sp
+混合数据/元数据配置
+可以以相同方式转换，
+但混合与非混合之间的转换
+尚未实现。
+关于配置的约束，
+请参阅 mkfs.btrfs(8) \%<> 的
+PROFILES \%<#\:man-mkfs-profiles>\& 一节。
+.SH "ENOSPC"
+.sp
+balance 的运作方式通常需要
+临时创建一个新块组，
+并将旧数据移动到那里，
+然后才能移除旧块组。
+为此它需要工作空间，
+否则会因 ENOSPC 原因失败。
+这与空闲空间耗尽时的
+ENOSPC 不同。
+它指的是块组层面的空间，
+块组是文件系统中
+包含许多文件 extent 的
+较大部分。
+.sp
+空闲工作空间可以从
+\fBbtrfs filesystem show\fP
+命令的输出中计算：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Label: \(aqBTRFS\(aq  uuid: 8a9d72cd\-ead3\-469d\-b371\-9c7203276265
+        Total devices 2 FS bytes used 77.03GiB
+        devid    1 size 53.90GiB used 51.90GiB path /dev/sdc2
+        devid    2 size 53.90GiB used 51.90GiB path /dev/sde1
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fIsize\fP \- \fIused\fP = \fI空闲工作空间\fP
+.sp
+\fI53.90GiB\fP \- \fI51.90GiB\fP = \fI2.00GiB\fP
+.sp
+不需要工作空间的过滤器示例是
+\fIusage=0\fP\&。
+这将扫描给定类型的
+所有未使用块组并回收空间。
+之后可能就能运行其他过滤器。
+.sp
+\fB多设备上的转换\fP
+.sp
+转换为基于条带化的配置
+（RAID0、RAID5/6）需要
+每台设备上的工作空间。
+被中断的 balance 可能留下
+部分填充的块组，
+消耗工作空间。
+.SH "示例"
+.sp
+从单个设备转到多个设备
+再转回的更全面示例，
+可在 btrfs\-device(8) \%<>\& 的
+\fI典型用例\fP 一节中找到。
+.SS "使块组布局更紧凑"
+.sp
+块组布局通常不可见；
+大多数工具仅报告
+空闲或已用空间的汇总数字，
+但仍提供了一些线索。
+.sp
+让我们使用以下真实示例，
+从输出开始：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ btrfs filesystem df /path
+Data, single: total=75.81GiB, used=64.44GiB
+System, RAID1: total=32.00MiB, used=20.00KiB
+Metadata, RAID1: total=15.87GiB, used=8.84GiB
+GlobalReserve, single: total=512.00MiB, used=0.00B
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+粗略计算数据，
+\fI75G \- 64G = 11G\fP，
+已用/总计比率约为 \fI85%\fP\&。
+我们可以如何解读：
+.INDENT 0.0
+.IP \(bu 2
+chunk 平均填充了 85%，
+即 \fIusage\fP 过滤器取任何
+小于 85 的值都可能不起作用
+.IP \(bu 2
+在更现实的场景中，
+空间分布不均匀，
+我们可以假设有完全用满的 chunk，
+其余的则是部分填充的
+.UNINDENT
+.sp
+紧凑化布局可用于这两种情况。
+在前一种情况下，
+它会将给定 chunk 的数据
+分散到其他 chunk 并将其移除。
+这里我们可以估计，
+大约需要移动 850 MiB 数据
+（1 GiB chunk 的 85%）。
+.sp
+在后一种情况下，
+针对部分使用的 chunk
+需要移动的数据较少，
+因此会更快。
+典型的过滤器命令如下：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs balance start \-dusage=50 /path
+Done, had to relocate 2 out of 97 chunks
+
+$ btrfs filesystem df /path
+Data, single: total=74.03GiB, used=64.43GiB
+System, RAID1: total=32.00MiB, used=20.00KiB
+Metadata, RAID1: total=15.87GiB, used=8.84GiB
+GlobalReserve, single: total=512.00MiB, used=0.00B
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+如你所见，数据的 \fItotal\fP 量
+仅减少了 1 GiB，
+这是预期结果。
+让我们看看当我们提高
+估计的 usage 过滤器时会发生什么。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs balance start \-dusage=85 /path
+Done, had to relocate 13 out of 95 chunks
+
+$ btrfs filesystem df /path
+Data, single: total=68.03GiB, used=64.43GiB
+System, RAID1: total=32.00MiB, used=20.00KiB
+Metadata, RAID1: total=15.87GiB, used=8.84GiB
+GlobalReserve, single: total=512.00MiB, used=0.00B
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+现在已用/总计比率约为 94%，
+我们将大约 \fI74G \- 68G = 6G\fP
+数据移动到了剩余的块组，
+即这 6GiB 现在已无
+文件系统结构，
+可重新用于新的数据
+或元数据块组。
+.sp
+我们也可以对元数据块组
+做类似的操作，
+但通常这不应是必要的，
+除非已用/总计比率
+真的偏离得很厉害。
+这里比率约为 50%，
+但绝对数值的差异是
+“几吉字节”，
+对于有快照或 reflink
+频繁更新的工作负载，
+这可视为正常。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs balance start \-musage=50 /path
+Done, had to relocate 4 out of 89 chunks
+
+$ btrfs filesystem df /path
+Data, single: total=68.03GiB, used=64.43GiB
+System, RAID1: total=32.00MiB, used=20.00KiB
+Metadata, RAID1: total=14.87GiB, used=8.85GiB
+GlobalReserve, single: total=512.00MiB, used=0.00B
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+仅减少 1 GiB，
+这可能意味着存在
+利用率良好的块组。
+使元数据布局更紧凑
+反过来需要更新更多
+元数据结构，即大量 IO。
+由于元数据空间耗尽
+是更严重的问题，
+没必要将利用率保持得太高。
+为了本示例的目的，
+让我们看看进一步紧凑化的效果：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs balance start \-musage=70 /path
+Done, had to relocate 13 out of 88 chunks
+
+$ btrfs filesystem df .
+Data, single: total=68.03GiB, used=64.43GiB
+System, RAID1: total=32.00MiB, used=20.00KiB
+Metadata, RAID1: total=11.97GiB, used=8.83GiB
+GlobalReserve, single: total=512.00MiB, used=0.00B
+.EE
+.UNINDENT
+.UNINDENT
+.SS "清除完全未使用的块组"
+.sp
+通常 balance 操作需要工作空间，
+以便在移除旧块组之前
+临时移动数据。
+如果没有工作空间，
+它会以 \fIno space left\fP\& 结束。
+.sp
+有一种特殊情况，
+即块组完全未使用，
+可能是删除大量文件或
+删除快照后留下的。
+自 3.18 起，
+移除空块组是自动的。
+同样的效果也可以手动实现，
+一个显著的区别是
+此操作不需要工作空间。
+因此它可用于回收
+未使用的块组，使其可用。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs balance start \-dusage=0 /path
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+这应导致 \fBbtrfs filesystem df\fP
+输出中的 \fItotal\fP 数字减少。
+.SH "退出状态"
+.sp
+除非下文另有说明，
+所有 \fBbtrfs balance\fP 子命令
+成功时返回零退出状态，
+失败时返回非零值。
+.sp
+\fBpause\fP、\fBcancel\fP 和 \fBresume\fP
+子命令如果因 balance 操作
+未运行而失败，
+则以状态 \fB2\fP 退出。
+.sp
+\fBstatus\fP 子命令在
+balance 操作未运行时
+以状态 \fB0\fP 退出，
+在命令行用法不正确或
+balance 操作仍在运行时
+以状态 \fB1\fP 退出，
+在其他错误时以状态 \fB2\fP 退出。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+mkfs.btrfs(8) \%<>,
+btrfs\-device(8) \%<>
+.\" End of generated man page.
