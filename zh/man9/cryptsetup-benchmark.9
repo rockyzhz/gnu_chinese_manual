@@ -1,0 +1,296 @@
+.ll 140
+.TH "CRYPTSETUP\-BENCHMARK" "9" "2026-03-11" "cryptsetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup-benchmark \- 对密码算法和 KDF 进行基准测试
+.SH "概述"
+.sp
+\fBcryptsetup \fIbenchmark\fP [<options>]\fP
+.SH "描述"
+.sp
+对密码算法和 KDF（密钥派生函数）
+进行基准测试。
+无参数时，它会尝试测量
+几种常见配置。
+.sp
+要对其他密码算法或模式进行
+基准测试，请指定 \-\-cipher 和
+\-\-key\-size 选项。
+.sp
+要对 PBKDF 进行基准测试，
+需要指定 \-\-pbkdf 或 \-\-hash，
+并可附带成本参数 \-\-iter\-time、
+\-\-pbkdf\-memory 或
+\-\-pbkdf\-parallel。
+.sp
+此基准测试仅使用内存，
+仅供参考。
+无法由此直接预测实际存储
+加密的速度。
+.sp
+测试块密码算法时，此基准测试
+要求内核用户空间加密 API 可用。
+如果您自行配置内核，请在
+名为 "Cryptographic API" 的
+一节中启用 "User\-space
+interface for
+symmetric key cipher algorithms"
+（CRYPTO_USER_API_SKCIPHER 的
+\&.config 选项）。
+.sp
+\fB<options>\fP 可以是
+[\-\-cipher, \-\-key\-size,
+\-\-hash, \-\-pbkdf, \-\-iter\-time,
+\-\-pbkdf\-memory,
+\-\-pbkdf\-parallel]。
+.SH "选项"
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+抑制所有确认问题。
+请谨慎使用！
+.sp
+如果未指定
+\-\-verify\-passphrase 选项，
+此选项还会关闭口令验证。
+.RE
+.sp
+\fB\-\-cipher\fP, \fB\-c\fP \fI<cipher\-spec>\fP
+.RS 4
+设置密码算法规格字符串。
+.RE
+.sp
+\fB\-\-debug\fP 或 \fB\-\-debug\-json\fP
+.RS 4
+以调试模式运行，
+输出完整的诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.sp
+如果使用 \-\-debug\-json，
+还会打印额外的 LUKS2 JSON
+数据结构。
+.RE
+.sp
+\fB\-\-hash\fP, \fB\-h\fP \fI<hash\-spec>\fP
+.RS 4
+指定的哈希用于 PBKDF2
+和 AF 分割器。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-iter\-time\fP, \fB\-i\fP \fI<number of milliseconds>\fP
+.RS 4
+用于 PBKDF 口令处理的毫秒数。
+参数指定为 0 时，
+选择编译时内置的默认值。
+.RE
+.sp
+\fB\-\-key\-size\fP, \fB\-s\fP \fIbits\fP
+.RS 4
+以 \fIbits\fP（位）为单位
+设置密钥大小。
+参数必须是 8 的倍数。
+可用的密钥大小受所用密码算法
+和模式的限制。
+.sp
+有关更多信息，
+请参阅 /proc/crypto。
+注意，/proc/crypto 中的
+密钥大小以字节为单位。
+.sp
+此选项可用于
+\fIopen \-\-type plain\fP 或
+\fIluksFormat\fP。
+所有其他 LUKS 操作将使用
+LUKS 头部中指定的密钥大小。
+使用 \fIcryptsetup \-\-help\fP
+可显示编译时内置的默认值。
+.RE
+.sp
+\fB\-\-pbkdf\fP \fI<PBKDF spec>\fP
+.RS 4
+设置 LUKS 密钥槽的基于口令的
+密钥派生函数（PBKDF）算法。
+PBKDF 可以是：\fIpbkdf2\fP
+（按 RFC2898 的 PBKDF2）、
+\fIargon2i\fP 表示 Argon2i，或
+\fIargon2id\fP 表示 Argon2id
+（更多信息见 \c
+.URL "https://www.cryptolux.org/index.php/Argon2" "Argon2" "）。"
+.sp
+对于 LUKS1，仅接受 PBKDF2
+（无需使用此选项）。
+LUKS2 的默认 PBKDF 在编译时
+设定，可在
+\fIcryptsetup \-\-help\fP 的
+输出中查看。
+.sp
+PBKDF 用于提高针对密钥槽口令
+的字典攻击和暴力破解攻击的成本。
+参数可以是时间、内存
+和并行成本。
+.sp
+对于 PBKDF2，仅时间成本
+（迭代次数）适用。
+对于 Argon2i/id，还有内存成本
+（密钥派生过程中所需的内存）
+和并行成本（密钥派生过程中
+并行运行的线程数）。
+.sp
+注意，增加内存成本也会增加
+时间，因此最终参数值由
+基准测试测得。
+基准测试尝试在所需内存成本
+\-\-pbkdf\-memory 下找到
+迭代时间（\-\-iter\-time）。
+如果无法做到，内存成本也会
+随之降低。
+并行成本 \-\-pbkdf\-parallel
+为固定值，并会与可用的
+CPU 核心数核对。
+.sp
+您可以使用
+\fBcryptsetup\-luksDump\fP(8)
+命令查看某个 LUKS2 密钥槽的
+全部 PBKDF 参数。
+.sp
+如果不想使用基准测试、
+想直接指定全部参数，请将
+\-\-pbkdf\-force\-iterations 与
+\-\-pbkdf\-memory 和
+\-\-pbkdf\-parallel 一起使用。
+这将覆盖这些值而不进行
+基准测试。
+注意，这可能导致解锁时间极长，
+或造成内存不足并使进程
+无条件终止。
+仅在特定情况下使用，例如您
+知道格式化后的设备将用于
+某种小型嵌入式系统。
+.sp
+\fBPBKDF 成本的最小值和最大值：\fP
+对于 \fBPBKDF2\fP，最小迭代
+次数为 1000，最大为 4294967295
+（32 位无符号整数的最大值）。
+PBKDF2 不支持内存和并行成本。
+对于 \fBArgon2i\fP 和
+\fBArgon2id\fP，最小迭代次数
+（CPU 成本）为 4，最大为
+4294967295（32 位无符号整数的
+最大值）。
+最小内存成本为 32 KiB，
+最大为 4 GiB。
+如果内存成本参数由基准测试
+确定（未通过参数指定），其范围
+始终为 64 MiB 至 1 GiB。
+超过 1GiB 的内存成本
+（最高至 4GiB 上限）只能通过
+\-\-pbkdf\-memory 参数设置。
+并行成本最小为 1，最大为 4
+（如果有足够的 CPU 核心可用，
+否则按可用 CPU 核心数降低）。
+.sp
+\fB警告：\fP 将 PBKDF 计算成本
+提高到上述上限以上，带来的
+额外安全提升微乎其微。
+虽然提高成本会显著增加暴力
+破解的开销，但对字典攻击的
+防护作用微乎其微。
+处理整个字典的边际成本增加
+在根本上仍然不足。
+.sp
+硬编码的 PBKDF 上限体现了
+密码学安全性与操作可用性之间
+经过设计的权衡。
+LUKS 保持可移植性，必须能在
+资源受限的系统上于合理时间内
+使用。
+.sp
+Cryptsetup 出于架构限制
+（如嵌入式和旧式系统），有意
+限制了最大内存成本（4 GiB）
+和并行成本（4）参数。
+.sp
+PBKDF 内存成本要求实际分配
+物理 RAM，并进行必须保留在
+物理 RAM 中的密集写入操作。
+任何交换（swap）使用都会导致
+不可接受的性能下降。
+内存管理经常超额分配超出可用
+物理内存的内存，预期大部分
+已分配内存不会被使用。
+在这种情况下，由于 PBKDF 始终
+使用全部已分配内存，经常会
+造成内存不足失败，从而中止
+cryptsetup 操作。
+.RE
+.sp
+\fB\-\-pbkdf\-memory\fP \fInumber\fP
+.RS 4
+设置 PBKDF 的内存成本
+（对于 Argon2i/id，该数字
+表示千字节）。
+注意这是最大值；PBKDF 基准
+测试或可用物理内存可能会
+将其降低。
+此选项不适用于 PBKDF2。
+.RE
+.sp
+\fB\-\-pbkdf\-parallel\fP \fInumber\fP
+.RS 4
+设置 PBKDF 的并行成本
+（线程数，最多 4）。
+注意这是最大值；如果在线
+CPU 数更低，会自动降低。
+此选项不适用于 PBKDF2。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.SH "报告缺陷"
+.sp
+请在 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+或
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "中报告缺陷。"
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8) 和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "的一部分。"
