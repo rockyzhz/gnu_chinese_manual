@@ -1,0 +1,207 @@
+.ll 140
+.\" Copyright 1999, SuSE GmbH
+.\" Copyright, the authors of the Linux man-pages project
+.\"
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\"
+.TH "LDCONFIG" "9" "2026-02-08" "Linux man-pages 6.17" "Linux man-pages 手册"
+.SH "名称"
+ldconfig \- 配置动态链接器的运行时绑定
+.SH "概述"
+.SY /sbin/ldconfig
+.\" TODO?: -c, --format, -i, --ignore-aux-cache, --print-cache,
+.\" --verbose, -V, --version, -?, --help, --usage
+.RB [ \-nNvVX ]
+.RB [ \-C\~\c
+.IR cache ]
+.RB [ \-f\~\c
+.IR conf ]
+.RB [ \-r\~\c
+.IR root ]
+.IR directory \~.\|.\|.
+.YS
+.SY /sbin/ldconfig
+.B \-l
+.RB [ \-v ]
+.IR library \~.\|.\|.
+.YS
+.SY /sbin/ldconfig
+.B \-p
+.YS
+.SH "描述"
+.B \%ldconfig
+为在命令行指定目录、文件
+.IR /etc/ld.so.conf 、
+以及受信任目录
+.I /lib
+和
+.IR /usr/lib
+中找到的最新共享库
+创建必要的链接和缓存。
+在 x86-64 等某些 64 位架构上，
+.I /lib
+和
+.I /usr/lib
+是 32 位库的受信任目录，
+而
+.I /lib64
+和
+.I /usr/lib64
+用于 64 位库。
+.P
+该缓存供运行时链接器
+.I ld.so
+或
+.IR ld\-linux.so
+使用。
+.B \%ldconfig
+在确定哪些版本应更新链接时，
+会检查所遇到库的文件头和文件名。
+.\" Support for libc4 and libc5 dropped in
+.\" 8ee878592c4a642937152c8308b8faef86bcfc40 (2022-07-14) as "obsolete
+.\" for over twenty years".
+.B \%ldconfig
+通常应由超级用户运行，
+因为它可能需要对某些
+root 拥有的目录和文件
+具有写权限。
+.P
+.B \%ldconfig
+只查看名为
+.I lib*.so*
+（普通共享对象）或
+.I ld\-*.so*
+（动态加载器本身）的文件。
+其他文件将被忽略。
+此外，
+.B \%ldconfig
+期望符号链接按某种模式设置，
+如下例所示，
+其中中间文件
+.RB ( libfoo.so.1
+此处）是该库的 SONAME：
+.P
+.in +4n
+.EX
+libfoo.so \-> libfoo.so.1 \-> libfoo.so.1.12
+.EE
+.in
+.P
+不遵循此模式可能导致
+升级后出现兼容性问题。
+.SH "选项"
+.TP
+.BI \-\-format= fmt
+.TQ
+.BI \-c\~ fmt
+（自 glibc 2.2 起）
+.\" commit 45eca4d141c047950db48c69c8941163d0a61fcd
+使用缓存格式
+.IR fmt ，
+它是
+.BR old 、
+.BR new 、
+或
+.BR \%compat
+之一。
+自 glibc 2.32 起，
+默认值为
+.BR new 。
+.\" commit cad64f778aced84efdaa04ae64f8737b86f063ab
+在此之前，
+默认值为
+.BR \%compat 。
+.TP
+.BI \-C\~ cache
+使用
+.I cache
+代替
+.IR /etc/ld.so.cache 。
+.TP
+.BI \-f\~ conf
+使用
+.I conf
+代替
+.IR /etc/ld.so.conf 。
+.TP
+.B \-\-ignore\-aux\-cache
+.TQ
+.B \-i
+（自 glibc 2.7 起）
+.\" commit 27d9ffda17df4d2388687afd12897774fde39bcc
+忽略辅助缓存文件。
+.TP
+.B \-l
+（自 glibc 2.2 起）
+将每个操作数解释为库名
+并配置其链接。
+仅供专家使用。
+.TP
+.B \-n
+只处理命令行指定的目录；
+不处理受信任目录，
+也不处理
+.IR /etc/ld.so.conf
+中指定的目录。
+蕴含
+.BR \-N 。
+.TP
+.B \-N
+不重建缓存。
+除非同时指定
+.B \-X ，
+否则仍更新链接。
+.TP
+.B \-\-print\-cache
+.TQ
+.B \-p
+打印当前缓存中存储的
+目录列表和候选库列表。
+.TP
+.BI \-r\~ root
+切换到
+.I root
+并将其用作根目录。
+.TP
+.B \-\-verbose
+.TQ
+.B \-v
+详细模式。
+打印当前版本号、
+扫描时每个目录的名称，
+以及创建的任何链接。
+覆盖安静模式。
+.TP
+.B \-\-version
+.TQ
+.B \-V
+打印程序版本。
+.TP
+.B \-X
+不更新链接。
+除非同时指定
+.B \-N ，
+否则仍重建缓存。
+.SH "文件"
+.\" FIXME Since glibc-2.3.4, "include" directives are supported in ld.so.conf
+.\"
+.\" FIXME Since glibc-2.4, "hwcap" directives are supported in ld.so.conf
+.PD 0
+.TP
+.I /lib/ld.so
+是运行时链接器/加载器。
+.TP
+.I /etc/ld.so.conf
+包含目录列表，
+每行一个，
+在其中搜索库。
+.TP
+.I /etc/ld.so.cache
+包含在
+.IR /etc/ld.so.conf
+指定目录以及受信任目录中
+找到的库的有序列表。
+.PD
+.SH "参见"
+.BR ldd (1),
+.BR ld.so (8)
