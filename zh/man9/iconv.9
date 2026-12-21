@@ -1,0 +1,231 @@
+.ll 140
+.\" Copyright, the authors of the Linux man-pages project
+.\"
+.\" SPDX-License-Identifier: GPL-2.0-or-later
+.\"
+.TH "ICONV" "9" "2025-09-21" "Linux man-pages 6.17" "Linux man-pages 手册"
+.SH "名称"
+iconv \- 将文本从一种字符编码转换为另一种字符编码
+.SH "概述"
+.SY iconv
+.RI [ options ]
+.RI [\f[B]\-f\f[]\~ from-encoding ]
+.RI [\f[B]\-t\f[]\~ to-encoding ]
+.RI [ inputfile \~.\|.\|.]
+.YS
+.SH "描述"
+.B iconv
+程序读入一种编码的文本，
+并以另一种编码输出文本。
+若未给出输入文件，
+或输入文件为连字符 (\-)，
+.B iconv
+则从标准输入读取。
+若未给出输出文件，
+.B iconv
+则写入标准输出。
+.P
+若未给出
+.IR from-encoding ，
+默认值取自当前语言环境
+(locale) 的字符编码。
+若未给出
+.IR to-encoding ，
+默认值取自当前语言环境的
+字符编码。
+.SH "选项"
+.TP
+.BI \-\-from\-code= from-encoding
+.TQ
+.BI \-f\~ from-encoding
+输入字符使用
+.IR from-encoding 。
+.TP
+.BI \-\-to\-code= to-encoding
+.TQ
+.BI \-t\~ to-encoding
+输出字符使用
+.IR to-encoding 。
+.IP
+若在
+.I to-encoding
+后附加字符串
+.BR //IGNORE ，
+无法转换的字符将被丢弃，
+并在转换后打印一条错误。
+（无法解码的字符无论有无
+此标志都视为错误。）
+.IP
+若在
+.I to-encoding
+后附加字符串
+.BR //TRANSLIT ，
+字符在转换时将在必要且
+可能的情况下进行音译。
+也就是说，当字符无法在
+目标字符集中表示时，
+可用一个或多个外观相似的
+字符来近似表示它。
+超出目标字符集且无法
+音译的字符，
+在输出中将替换为问号 (?)。
+.TP
+.B \-\-list
+.TQ
+.B \-l
+列出所有已知的字符集编码。
+.TP
+.B \-c
+丢弃无法转换的字符，
+而不是在遇到这类字符时
+终止程序。
+.\" glibc commit 6cbf845fcdc76131d0e674cee454fe738b69c69d
+POSIX 要求此选项不改变
+程序的退出状态。
+.TP
+.BI \-\-output= outputfile
+.TQ
+.BI \-o\~ outputfile
+输出使用
+.IR outputfile 。
+.TP
+.B \-\-silent
+.TQ
+.B \-s
+此选项被忽略；
+它仅为兼容性而提供。
+.TP
+.B \-\-verbose
+处理多个文件时，
+在标准错误上打印进度信息。
+.TP
+.B \-\-help
+.TQ
+.B \-?
+打印用法摘要并退出。
+.TP
+.B \-\-usage
+打印简短的用法摘要并退出。
+.TP
+.B \-\-version
+.TQ
+.B \-V
+打印
+.B iconv
+的版本号、许可和
+免责声明。
+.SH "退出状态"
+成功时为零，出错时为非零。
+.SH "环境"
+在内部，
+.B iconv
+程序使用
+.BR iconv (3)
+函数，该函数进而使用
+.I gconv
+模块（动态加载的共享库）
+在字符集之间进行转换。
+在调用
+.BR iconv (3)
+之前，
+.B iconv
+程序必须先使用
+.BR iconv_open (3)
+分配一个转换描述符。
+后一函数的操作受环境变量
+.B GCONV_PATH
+设置的影响：
+.IP \[bu] 3
+若未设置
+.BR GCONV_PATH ，
+.BR iconv_open (3)
+将加载由
+.BR iconvconfig (8)
+创建的系统 gconv 模块
+配置缓存文件，
+然后根据配置加载执行
+转换所需的 gconv 模块。
+若系统 gconv 模块配置
+缓存文件不可用，
+则使用系统 gconv 模块
+配置文件。
+.IP \[bu]
+若定义了
+.B GCONV_PATH
+（为以冒号分隔的路径名列表），
+则不使用系统 gconv 模块
+配置缓存。
+相反，
+.BR iconv_open (3)
+先按顺序搜索
+.B GCONV_PATH
+中的目录来尝试加载
+配置文件，
+然后再使用系统默认的
+gconv 模块配置文件。
+若某目录不含 gconv 模块
+配置文件，
+则忽略该目录中可能含有的
+任何 gconv 模块。
+若某目录含有 gconv 模块
+配置文件，
+且确定该目录中有本次
+转换所需的模块，
+则从该目录加载所需模块，
+其顺序使得
+.B GCONV_PATH
+中找到的第一个合适的
+模块被使用。
+这允许用户使用自定义模块，
+甚至通过在
+.B GCONV_PATH
+目录中提供这类模块来
+替换系统提供的模块。
+.SH "文件"
+.TP
+.I /usr/lib/gconv
+通常的默认 gconv 模块路径。
+.TP
+.I /usr/lib/gconv/gconv\-modules
+通常的系统默认 gconv
+模块配置文件。
+.TP
+.I /usr/lib/gconv/gconv\-modules.cache
+通常的系统 gconv 模块
+配置缓存。
+.P
+视体系结构而定，
+上述文件也可能位于
+带路径前缀
+.I /usr/lib64
+的目录中。
+.SH "标准"
+POSIX.1-2008。
+.SH "历史"
+POSIX.1-2001。
+.SH "示例"
+将文本从 ISO/IEC\~8859-15
+字符编码转换为 UTF-8：
+.P
+.in +4n
+.EX
+.RB $ " iconv \-f ISO\-8859\-15 \-t UTF\-8 < input.txt > output.txt" ;
+.EE
+.in
+.P
+下一个示例从 UTF-8 转换
+为 ASCII，并在可能时音译：
+.P
+.in +4n
+.EX
+.RB $ " echo abc ß α € àḃç | iconv \-f UTF\-8 \-t ASCII//TRANSLIT" ;
+abc ss ? EUR abc
+.EE
+.in
+.SH "参见"
+.BR locale (1),
+.BR uconv (1),
+.BR iconv (3),
+.BR nl_langinfo (3),
+.BR charsets (7),
+.BR iconvconfig (8)
