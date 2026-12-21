@@ -1,0 +1,310 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-container-cp \- 在容器与本地文件系统之间复制文件/文件夹
+
+
+.SH "概述"
+\fBdocker container cp [OPTIONS] CONTAINER:SRC_PATH DEST_PATH|-
+	docker cp [OPTIONS] SRC_PATH|- CONTAINER:DEST_PATH\fP
+
+
+.SH "描述"
+\fBdocker container cp\fR 工具将
+\fBSRC_PATH\fR 的内容复制到
+\fBDEST_PATH\fR\&。您可以从容器
+的文件系统复制到本地机器，或反之，
+从本地文件系统复制到容器。如果
+\fBSRC_PATH\fR 或 \fBDEST_PATH\fR
+指定为 \fB-\fR，还可以从 \fBSTDIN\fR
+流式传入 tar 归档，或流式输出到
+\fBSTDOUT\fR\&。\fBCONTAINER\fR 可以
+是正在运行或已停止的容器。
+\fBSRC_PATH\fR 或 \fBDEST_PATH\fR
+可以是文件或目录。
+
+.PP
+\fBdocker container cp\fR 命令假定
+容器路径相对于容器的 \fB/\fR（根）
+目录。这意味着开头的正斜杠可写
+可不写；该命令将
+\fBcompassionate_darwin:/tmp/foo/myfile.txt\fR
+与
+\fBcompassionate_darwin:tmp/foo/myfile.txt\fR
+视为相同。本地机器路径可以是绝对
+或相对值。该命令将本地机器的相对
+路径解释为相对于运行
+\fBdocker container cp\fR 时的当前
+工作目录。
+
+.PP
+\fBcp\fR 命令的行为类似于 Unix 的
+\fBcp -a\fR 命令，即目录会被递归
+复制，并在可能时保留权限。所有权
+设置为目标位置的用户和主组。例如，
+复制到容器的文件以 root 用户的
+\fBUID:GID\fR 创建。复制到本地机器
+的文件以调用 \fBdocker container cp\fR
+命令的用户的 \fBUID:GID\fR 创建。
+如果指定 \fB-L\fR 选项，
+\fBdocker container cp\fR 会跟随
+\fBSRC_PATH\fR 中的任何符号链接。
+\fBdocker container cp\fR \fI不会\fP
+为不存在的 \fBDEST_PATH\fR 父目录
+创建父目录。
+
+.PP
+假设路径分隔符为 \fB/\fR，第一个
+参数为 \fBSRC_PATH\fR，第二个参数
+为 \fBDEST_PATH\fR，则行为如下：
+.IP \(bu 2
+\fBSRC_PATH\fR 指定一个文件
+.RS
+.IP \(bu 2
+\fBDEST_PATH\fR 不存在
+.RS
+.IP \(bu 2
+该文件保存为在 \fBDEST_PATH\fR
+创建的文件
+.RE
+.IP \(bu 2
+\fBDEST_PATH\fR 不存在且以 \fB/\fR 结尾
+.RS
+.IP \(bu 2
+错误情况：目标目录必须存在。
+.RE
+.IP \(bu 2
+\fBDEST_PATH\fR 存在且是一个文件
+.RS
+.IP \(bu 2
+目标被源文件的内容覆盖
+.RE
+.IP \(bu 2
+\fBDEST_PATH\fR 存在且是一个目录
+.RS
+.IP \(bu 2
+该文件使用 \fBSRC_PATH\fR 的基本名
+复制到此目录中
+.RE
+.RE
+.IP \(bu 2
+\fBSRC_PATH\fR 指定一个目录
+.RS
+.IP \(bu 2
+\fBDEST_PATH\fR 不存在
+.RS
+.IP \(bu 2
+\fBDEST_PATH\fR 被创建为目录，
+源目录的\fI内容\fP复制到此目录中
+.RE
+.IP \(bu 2
+\fBDEST_PATH\fR 存在且是一个文件
+.RS
+.IP \(bu 2
+错误情况：无法将目录复制到文件
+.RE
+.IP \(bu 2
+\fBDEST_PATH\fR 存在且是一个目录
+.RS
+.IP \(bu 2
+\fBSRC_PATH\fR 不以 \fB/.\fR 结尾
+（即：\fI斜杠\fP后跟\fI点\fP）
+.RS
+.IP \(bu 2
+源目录被复制到此目录中
+.RE
+.IP \(bu 2
+\fBSRC_PATH\fR 以 \fB/.\fR 结尾
+（即：\fI斜杠\fP后跟\fI点\fP）
+.RS
+.IP \(bu 2
+源目录的\fI内容\fP被复制到此
+目录中
+.RE
+.RE
+.RE
+
+.PP
+该命令要求 \fBSRC_PATH\fR 和
+\fBDEST_PATH\fR 按照上述规则存在。
+如果 \fBSRC_PATH\fR 在本地且是符号
+链接，默认复制的是符号链接本身，
+而不是其目标。要复制链接目标而非
+链接本身，请指定 \fB-L\fR 选项。
+
+.PP
+冒号（\fB:\fR）用作 \fBCONTAINER\fR
+与其路径之间的分隔符。您也可以在
+为本地机器上的 \fBSRC_PATH\fR 或
+\fBDEST_PATH\fR 指定路径时使用
+\fB:\fR，例如 \fBfile:name.txt\fR\&。
+如果在本地机器路径中使用 \fB:\fR，
+必须明确使用相对或绝对路径，例如：
+
+.EX
+`/path/to/file:name.txt` or `./file:name.txt`
+.EE
+
+.PP
+某些系统文件无法复制，例如容器中
+\fB/proc\fR、\fB/sys\fR、\fB/dev\fR、
+tmpfs 以及用户创建的挂载之下的
+资源。但是，您仍可通过在
+\fBdocker exec\fR 中手动运行 \fBtar\fR
+来复制此类文件。例如（设
+\fBSRC_PATH\fR 和 \fBDEST_PATH\fR
+均为目录）：
+
+.EX
+$ docker exec foo tar Ccf $(dirname SRC_PATH) - $(basename SRC_PATH) | tar Cxf DEST_PATH -
+.EE
+
+.PP
+或
+
+.EX
+$ tar Ccf $(dirname SRC_PATH) - $(basename SRC_PATH) | docker exec -i foo tar Cxf DEST_PATH -
+.EE
+
+.PP
+将 \fB-\fR 用作 \fBSRC_PATH\fR 会将
+\fBSTDIN\fR 的内容作为 tar 归档
+流式传入。该命令将 tar 的内容解压
+到容器文件系统中的 \fBDEST_PATH\fR。
+在这种情况下，\fBDEST_PATH\fR 必须
+指定一个目录。将 \fB-\fR 用作
+\fBDEST_PATH\fR 会将资源的内容作为
+tar 归档流式输出到 \fBSTDOUT\fR\&。
+
+
+.SH "示例"
+假设一个容器已完成生成一些输出，
+并将其作为文件保存到其文件系统的
+某处。这可能是构建作业或其他计算
+的输出。您可以将这些输出从容器
+复制到本地主机上的某个位置。
+
+.PP
+如果您想将 \fB/tmp/foo\fR 目录从
+容器复制到主机上已存在的 \fB/tmp\fR
+目录。如果您在本地主机的 \fB~\fR
+（主）目录中运行
+\fBdocker container cp\fR：
+
+.EX
+$ docker container cp compassionate_darwin:tmp/foo /tmp
+.EE
+
+.PP
+Docker 会在您的主机上创建
+\fB/tmp/foo\fR 目录。或者，您可以
+在命令中省略开头的斜杠。如果您从
+主目录执行此命令：
+
+.EX
+$ docker container cp compassionate_darwin:tmp/foo tmp
+.EE
+
+.PP
+如果 \fB~/tmp\fR 不存在，Docker 将
+创建它，并将容器中 \fB/tmp/foo\fR
+的内容复制到这个新目录中。如果
+\fB~/tmp\fR 已作为目录存在，那么
+Docker 会将容器中 \fB/tmp/foo\fR 的
+内容复制到 \fB~/tmp/foo\fR 处的
+目录中。
+
+.PP
+将单个文件复制到已存在的
+\fBLOCALPATH\fR 时，
+\fBdocker container cp\fR 命令要么
+在 \fBLOCALPATH\fR 是文件时覆盖其
+内容，要么在它是目录时将文件放入
+\fBLOCALPATH\fR 中，并覆盖其中已
+存在的同名文件（如果有）。例如，
+此命令：
+
+.EX
+$ docker container cp sharp_ptolemy:/tmp/foo/myfile.txt /test
+.EE
+
+.PP
+如果本地机器上不存在 \fB/test\fR，
+它将被创建为一个文件，内容为容器
+中的 \fB/tmp/foo/myfile.txt\fR。
+如果 \fB/test\fR 作为文件存在，它
+将被覆盖。最后，如果 \fB/test\fR
+作为目录存在，该文件将被复制到
+\fB/test/myfile.txt\fR\&。
+
+.PP
+接下来，假设您想将文件或文件夹
+复制到容器中。例如，这可能是一个
+配置文件，或是您希望在已创建的
+容器启动之前放入其中的、供长时间
+运行的计算使用的其他输入。这样做
+的好处是，它不要求配置文件或其他
+输入存在于容器镜像中。
+
+.PP
+如果您在本地主机的当前目录中有
+一个文件 \fBconfig.yml\fR，并希望
+将其复制到容器中已存在的
+\fB/etc/my-app.d\fR 目录，可以使用
+此命令：
+
+.EX
+$ docker container cp config.yml myappcontainer:/etc/my-app.d
+.EE
+
+.PP
+如果您在本地目录 \fB/config\fR 中
+有多个文件，需要将其复制到容器中
+的 \fB/etc/my-app.d\fR 目录：
+
+.EX
+$ docker container cp /config/. myappcontainer:/etc/my-app.d
+.EE
+
+.PP
+上述命令将把本地 \fB/config\fR
+目录的内容复制到容器中的
+\fB/etc/my-app.d\fR 目录中。
+
+.PP
+最后，如果您想将符号链接复制到
+容器中，通常您希望复制链接的目标，
+而不是链接本身。要复制目标，请使用
+\fB-L\fR 选项，例如：
+
+.EX
+$ ln -s /tmp/somefile /tmp/somefile.ln
+$ docker container cp -L /tmp/somefile.ln myappcontainer:/tmp/
+.EE
+
+.PP
+此命令将本地 \fB/tmp/somefile\fR
+的内容复制到容器中的
+\fB/tmp/somefile.ln\fR 文件中。
+不使用 \fB-L\fR 选项时，
+\fB/tmp/somefile.ln\fR 保留其符号
+链接，但不保留其内容。
+
+
+.SH "选项"
+\fB-a\fP, \fB--archive\fP[=false]
+	归档模式（复制所有 uid/gid 信息）
+
+.PP
+\fB-L\fP, \fB--follow-link\fP[=false]
+	始终跟随 SRC_PATH 中的符号链接
+
+.PP
+\fB-q\fP, \fB--quiet\fP[=false]
+	抑制复制期间的进度输出。如果未连接终端，进度输出会被自动抑制
+
+
+.SH "参见"
+\fBdocker-container(1)\fP
