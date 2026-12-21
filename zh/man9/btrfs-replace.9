@@ -1,0 +1,227 @@
+.ll 140
+.TH "BTRFS-REPLACE" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-replace \- 用其他设备替换
+由 btrfs 管理的设备
+.SH "概述"
+.sp
+\fBbtrfs replace\fP <subcommand> <args>
+.SH "描述"
+.sp
+\fBbtrfs replace\fP 用于用其他设备
+替换由 btrfs 管理的设备。
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B cancel <mount_point>
+取消正在运行的设备替换操作。
+.TP
+.B start [options] <srcdev>|<devid> <targetdev> <path>
+替换 btrfs 文件系统的设备。
+.sp
+在活动文件系统上，
+将当前存储在源设备上的数据
+复制到目标设备。
+如果源设备已不可用，
+或设置了 \-r 选项，
+则仅使用 RAID 冗余机制
+构建数据。
+操作完成后，
+源设备将从文件系统中移除。
+如果 \fIsrcdev\fP 是数值，
+则将其视为挂载于
+\fIpath\fP 的文件系统的设备 id，
+否则它是源设备的路径。
+如果源设备已从系统中
+断开连接，
+则必须使用 devid 参数形式。
+\fItargetdev\fP 的大小需要
+与 \fIsrcdev\fP 相同或更大\&。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+文件系统必须调整大小，
+才能充分利用更大的目标设备；
+这可以通过
+\fBbtrfs filesystem resize <devid>:max /path\fP
+实现
+.UNINDENT
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+在 v6.19 内核之后，
+设备替换可能被各种事件中断，
+包括但不限于电源管理
+挂起/休眠、
+文件系统冻结、
+cgroup 冻结（systemd 用于
+切片冻结）和待处理的信号。
+.sp
+正在运行的设备替换
+将在此类中断后被取消，
+最终用户需要从头
+重新启动设备替换。
+.sp
+因此，建议在执行设备
+替换操作之前
+禁止挂起/休眠。
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-r
+仅当不存在其他无缺陷镜像时，
+才从 \fIsrcdev\fP 读取。
+（如果你的驱动器有很多读取错误，
+访问会非常慢，
+请启用此选项）
+.TP
+.B  \-f
+强制使用并覆盖 \fItargetdev\fP，
+即使它看起来包含
+有效的 btrfs 文件系统。
+.sp
+如果找到包含正确校验和的
+btrfs 超级块，
+则认为文件系统有效。
+当前已挂载的设备
+永远不允许用作
+\fItargetdev\fP\&。
+.TP
+.B  \-B
+不进行后台替换。
+.TP
+.B  \-\-enqueue
+如果有另一个排他操作正在运行，
+则等待，否则继续
+.UNINDENT
+.INDENT 7.0
+.TP
+.B \-K|\-\-nodiscard
+不对支持该操作的设备
+执行整设备 TRIM 操作。
+这不影响文件系统挂载时
+的 discard/trim 操作。
+有关该内容，
+请参阅 btrfs(5) \%<>\& 中的
+挂载选项 \fIdiscard\fP。
+.UNINDENT
+.TP
+.B status [\-1] <mount_point>
+打印正在运行的设备替换操作
+的状态和进度信息。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-1
+仅打印一次，而不是持续打印，
+直到替换操作完成
+（或被取消）
+.UNINDENT
+.UNINDENT
+.SH "示例"
+.SS "用更大的驱动器替换在线驱动器"
+.sp
+给定以下挂载于
+\fB/mnt/my\-vault\fP 的文件系统
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Label: \(aqMyVault\(aq  uuid: ae20903e\-b72d\-49ba\-b944\-901fc6d888a1
+        Total devices 2 FS bytes used 1TiB
+        devid    1 size 1TiB used 500.00GiB path /dev/sda
+        devid    2 size 1TiB used 500.00GiB path /dev/sdb
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+为了用位于 \fB/dev/sdc\fP 的
+更大驱动器替换
+\fB/dev/sda\fP（\fIdevid 1\fP），
+你需要运行以下命令：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+btrfs replace start 1 /dev/sdc /mnt/my\-vault/
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+你可以通过以下命令
+监控进度：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+btrfs replace status /mnt/my\-vault/
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+替换完成后，
+根据 btrfs\-filesystem(8) \%<> 中的文档，
+为了使用新驱动器的
+全部存储空间，
+你需要运行：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+btrfs filesystem resize 1:max /mnt/my\-vault/
+.EE
+.UNINDENT
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs replace\fP 成功时
+返回零退出状态。
+失败时返回非零值。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅
+\%<https://\:btrfs\:.readthedocs\:.io>\& 处的文档。
+.SH "参见"
+.sp
+btrfs\-device(8) \%<>,
+btrfs\-filesystem(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.

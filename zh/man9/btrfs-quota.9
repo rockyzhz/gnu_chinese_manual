@@ -1,0 +1,565 @@
+.ll 140
+.TH "BTRFS-QUOTA" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-quota \- 控制 btrfs 文件系统的全局配额状态
+.SH "概述"
+.sp
+\fBbtrfs quota\fP <subcommand> <args>
+.SH "描述"
+.sp
+\fBbtrfs quota\fP 下的命令用于
+影响 btrfs 文件系统配额的
+全局状态。
+配额组（qgroup）由子命令
+btrfs\-qgroup(8) \%<> 管理。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+qgroup 与传统的用户配额不同，
+旨在按子卷跟踪共享与
+独占数据。
+详细说明请参阅
+“层次化配额组概念”一节。
+.UNINDENT
+.UNINDENT
+.SS "稳定性与性能影响"
+.sp
+qgroup 实现被认为足够稳定，
+可供日常使用，
+并已在多个发行版中启用。
+.sp
+启用配额后，
+它会影响所有 extent 处理，
+带来性能损失。
+除非用户确实打算使用 qgroup，
+否则不建议启用它。
+.SH "层次化配额组概念"
+.sp
+配额这一概念在 Unix 世界中
+有着悠久的传统。
+自从计算机允许多个用户
+在同一文件系统中同时工作，
+就需要防止某个用户
+用光全部空间。
+每个用户都应得到
+可用资源的公平份额。
+.sp
+就文件而言，
+解决办法相当直接。
+每个文件都记录了其
+\fIowner\fP（所有者），
+并有其大小。
+传统配额只是限制
+某用户拥有的所有文件的
+总大小。
+这一概念相当灵活：
+若用户达到配额限制，
+管理员可随时调高它。
+.sp
+另一方面，
+传统方法对限制目录
+只有很差的解决办法。
+安装时可对存储设备分区，
+使每个需要限制的目录
+（如 \fB/usr\fP、\fB/var\fP 等）
+都有自己的分区。
+明显的问题是，
+不重新安装就无法改变
+这些限制。
+btrfs 子卷特性架起了一座桥梁。
+子卷在许多方面对应分区，
+因为每个子卷看起来
+都像自己的文件系统。
+有了子卷配额，
+现在可以像分区一样
+限制每个子卷，
+同时保留配额的灵活性。
+每个子卷的空间可随时
+扩大或缩小。
+.sp
+由于子卷是快照的基础，
+在存在快照时如何计算
+已用空间便产生了有趣的问题。
+若一个文件在子卷与快照之间
+共享，应把该文件算给谁？
+创建者？两者都算？
+若文件在快照中被修改，
+是否只应把这些修改算给快照？
+但且慢，
+快照和子卷都属于
+同一个用户主目录。
+我只想限制两者
+使用的总空间！
+但其他人可能不想把快照
+算到用户头上。
+.sp
+btrfs 子卷配额通过引入
+子卷组来解决这些问题，
+并让用户对它们设置限制。
+甚至可以有组的组。
+下文称之为 \fIqgroup\fP\&。
+.sp
+每个 qgroup 主要跟踪两个数字：
+被引用的总空间量，
+以及被独占引用的空间量。
+.INDENT 0.0
+.TP
+.B referenced
+referenced（被引用）空间是
+可从 qgroup 所含任一子卷
+到达的数据量
+.TP
+.B exclusive
+exclusive（独占）是这样的数据量：
+对该数据的所有引用
+都可从该 qgroup 内部到达。
+.UNINDENT
+.SS "子卷配额组"
+.sp
+子卷配额特性的基本概念
+是配额组，简称 qgroup。
+qgroup 记作 \fIlevel/id\fP，
+例如 qgroup 3/2 是
+层级为 3 的 qgroup。
+层级为 0 时，
+可省略前面的 \fI0/\fP。
+创建子卷/快照时，
+层级 0 的 qgroup 会自动创建。
+qgroup 的 ID 与子卷的 ID 对应，
+因此 0/5 是顶层子卷的 qgroup。
+对于 \fBbtrfs qgroup\fP 命令，
+也可用子卷路径代替 \fI0/ID\fP\&。
+对于所有更高层级，
+ID 可自由选择。
+.sp
+每个 qgroup 可包含一组
+更低层级的 qgroup，
+从而形成 qgroup 层次结构。
+下面是 qgroup 树的示例：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+                          +\-\-\-+
+                          |2/1|
+                          +\-\-\-+
+                         /     \e
+                   +\-\-\-+/       \e+\-\-\-+
+                   |1/1|         |1/2|
+                   +\-\-\-+         +\-\-\-+
+                  /     \e       /     \e
+            +\-\-\-+/       \e+\-\-\-+/       \e+\-\-\-+
+qgroups     |0/1|         |0/2|         |0/3|
+            +\-+\-+         +\-\-\-+         +\-\-\-+
+              |          /     \e       /     \e
+              |         /       \e     /       \e
+              |        /         \e   /         \e
+extents       1       2            3            4
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+底部描绘了一些 extent，
+显示哪些 qgroup 引用哪些 extent。
+理解 \fIreferenced\fP（被引用）与
+\fIexclusive\fP（独占）的概念很重要。
+示例中，qgroup 0/2 引用
+extent 2 和 3，
+而 1/2 引用 extent 2\-4，
+2/1 引用所有 extent。
+.sp
+另一方面，
+extent 1 为 0/1 独占，
+extent 2 为 0/2 独占，
+而 extent 3 既不为 0/2 独占，
+也不为 0/3 独占。
+但由于两个引用都可从
+1/2 到达，
+extent 3 为 1/2 独占。
+所有 extent 都为 2/1 独占。
+.sp
+因此，独占并不意味着
+没有其他途径到达该 extent，
+而是意味着若删除 qgroup
+所含的全部子卷，
+该 extent 将被删除。
+.sp
+qgroup 的独占量传达了
+一个有用的信息：
+若删除该 qgroup 的全部子卷，
+将释放多少空间。
+.sp
+所有数据 extent 都以此方式计算。
+属于特定子卷的元数据
+（即其文件系统树）也会计入。
+校验和与 extent 分配信息
+不计入。
+.sp
+反过来，
+可以限制 qgroup 的被引用计数。
+超出此限制的所有写入
+都会导致 “Quota Exceeded”
+（超出配额）错误。
+.SS "继承"
+.sp
+创建新子卷或快照时，
+事情会变得稍复杂一些。
+（空）子卷的情况仍相当简单。
+若子卷应成为某个 qgroup 的一部分，
+必须在创建时将其加入该 qgroup。
+若要稍后加入，
+至少需要重新扫描整个子卷，
+才能正确计算。
+.sp
+创建快照是棘手的情况。
+显然，快照将引用
+与其源完全相同的空间量，
+源与目标的独占计数
+现在都为 0
+（确切地说是文件系统节点大小，
+因为树的根不共享）。
+但更高层级的 qgroup 呢？
+若 qgroup 同时包含源与目标，
+则什么都不变。
+若 qgroup 只包含源，
+它可能会失去一些独占量。
+.sp
+但失去多少？
+诱人的答案是
+从 qgroup 中减去源的全部独占量，
+但这是错误的，
+至少是不够的。
+可能存在一个 extent，
+它被源和该 qgroup 的
+另一个子卷引用。
+该 extent 本来为该 qgroup 独占，
+但不为源子卷独占。
+创建快照后，
+qgroup 也会从其独占集合中
+失去该 extent。
+.sp
+那么如何解决这个问题？
+在创建快照的那一刻，
+我们就必须知道正确的独占计数。
+我们需要第二个 qgroup，
+它包含与第一个 qgroup 相同的
+全部子卷，
+只是不含我们要做快照的子卷。
+创建快照的那一刻，
+需将第二个 qgroup 的独占计数
+复制到第一个 qgroup，
+因为它代表正确的值。
+第二个 qgroup 称为跟踪 qgroup。
+它仅在需要快照时存在。
+.SS "使用场景"
+.sp
+下面是一些使用场景，
+并不打算面面俱到。
+您可以找到自己的方式
+来整合 qgroup。
+.SS "单用户机器"
+.sp
+\fB替代分区。\fP
+最简单的使用场景是
+将 qgroup 用作分区的简单替代。
+btrfs 将磁盘作为一个整体，
+\fB/\fP、\fB/usr\fP、\fB/var\fP 等
+都创建为子卷。
+由于每个子卷都会自动获得
+自己的 qgroup，
+可简单地对它们加以限制。
+为此不需要层次结构。
+.sp
+\fB跟踪快照用量。\fP
+拍摄快照时，
+会为其自动创建 qgroup，
+并带有正确的值。
+\fIReferenced\fP 将显示其中有多少，
+可能与其他子卷共享。
+\fIExclusive\fP 将是删除该子卷时
+释放的空间量。
+.SS "多用户机器"
+.sp
+\fB限制主目录。\fP
+当机器上有多个用户时，
+其主目录可能位于 \fB/home\fP 下，
+您可能想整体限制 \fB/home\fP，
+同时也为每个用户设置
+单独的限制。
+这很容易实现：
+为 \fB/home\fP 创建一个 qgroup，
+例如 1/1，
+并将所有用户子卷指派给它。
+限制该 qgroup 将限制 /home，
+而每个用户子卷可有自己
+（更低）的限制。
+.sp
+\fB将快照算给用户。\fP
+假设允许用户通过某种机制
+创建快照。
+将快照使用的空间算给用户
+才公平。
+这并不意味着用户一拍快照
+用量就翻倍。
+当然，存在于其主目录和快照中的
+文件只应计算一次。
+这可通过为每个用户创建一个 qgroup
+来实现，例如 \fI1/UID\fP\&。
+用户主目录和所有快照
+都指派给该 qgroup。
+限制它将把限制扩展到所有快照，
+文件只计算一次。
+要整体限制 \fB/home\fP，
+需要一个更高层级的组 2/1，
+代替前例中的 1/1，
+并将所有用户 qgroup 指派给它。
+.sp
+\fB不计算快照。\fP
+另一方面，
+当快照自动创建时，
+用户无法控制它们，
+因此它们使用的空间
+不应算到用户头上。
+在上一节示例中创建快照时，
+情况已经如此。
+.sp
+\fB用于备份的快照。\fP
+这一场景是前两者的混合。
+用户可创建快照，
+但一些用于备份的快照
+由系统创建。
+用户的快照应算给用户，
+而不是系统。
+解决办法与
+\fI将快照算给用户\fP 一节类似，
+但不要将系统快照
+指派给用户的 qgroup。
+.SS "简单配额（squota）"
+.sp
+如本文所述，
+qgroup 可处理许多复杂的
+extent 共享与取消共享场景，
+同时保持独占与共享用量的
+准确计数。
+然而，这种灵活性是有代价的：
+许多计算是全局性的，
+即 extent 的引用发生变化后，
+我们必须统计引用它的树的数量。
+这会减慢事务提交，
+并导致不可接受的延迟，
+尤其是在快照规模扩大时。
+.sp
+为绕开 qgroup 的这一限制，
+btrfs 还支持第二套配额语义：
+\fI简单配额\fP 或 \fIsquota\fP\&。
+squota 完全共享 qgroup 的 API
+和层次模型，
+但不跟踪共享与独占用量。
+相反，它们将所有 extent
+算给最初分配它的子卷。
+借助少量新的簿记，
+这使所有计算决策
+都可局限于处理 extent 本身的
+分配或释放操作，
+并完全避免复杂且昂贵的
+反向引用解析。
+.sp
+\fB示例\fP
+.sp
+为说明 squota 与 qgroup 的区别，
+考虑以下基本示例，
+假设节点大小为 16KiB。
+.INDENT 0.0
+.IP 1. 3
+创建子卷 256
+.IP 2. 3
+在 256 中累积 1GiB 的
+数据和元数据用量
+.IP 3. 3
+对 256 做快照，
+创建子卷 257
+.IP 4. 3
+在 257 中 COW 512MiB 的
+数据和元数据
+.IP 5. 3
+删除 256 中的一切
+.UNINDENT
+.sp
+在每一步，
+qgroup 的计算如下：
+.INDENT 0.0
+.IP 1. 3
+0/256: 16KiB excl 0 shared
+.IP 2. 3
+0/256: 1GiB excl 0 shared
+.IP 3. 3
+0/256: 0 excl 1GiB shared; 0/257: 0 excl 1GiB shared
+.IP 4. 3
+0/256: 512MiB excl 512MiB shared; 0/257: 512MiB excl 512MiB shared
+.IP 5. 3
+0/256: 16KiB excl 0 shared; 0/257: 1GiB excl 0 shared
+.UNINDENT
+.sp
+而在 squota 下，
+计算如下：
+.INDENT 0.0
+.IP 1. 3
+0/256: 16KiB excl 16KiB shared
+.IP 2. 3
+0/256: 1GiB excl 1GiB shared
+.IP 3. 3
+0/256: 1GiB excl 1GiB shared; 0/257: 16KiB excl 16KiB shared
+.IP 4. 3
+0/256: 1GiB excl 1GiB shared; 0/257: 512MiB excl 512MiB shared
+.IP 5. 3
+0/256: 512MiB excl 512MiB shared; 0/257: 512MiB excl 512MiB shared
+.UNINDENT
+.sp
+注意，由于最初被快照的 512MiB
+仍被 257 引用，
+即使 256 已清空甚至已删除，
+也无法从 256 中释放它们。
+.sp
+\fB小结\fP
+.sp
+如果您想获得配额的
+部分功能与灵活性，
+用于跟踪和限制子卷用量，
+但又想避免准确跟踪
+extent 所有权生命周期的
+性能损失，
+那么 squota 可以是一个有用的选项。
+.sp
+此外，squota 针对的是
+原始 extent 不可变的场景，
+如用于容器启动的镜像快照，
+在这种情况下，
+我们避免了子卷为空或已删除
+却仍有大量 extent 算到它头上的
+尴尬场景。
+然而，只要您了解其计算语义，
+它们也能处理可变的原始 extent。
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B disable <path>
+禁用文件系统的子卷配额支持。
+.TP
+.B enable [options] <path>
+启用文件系统的子卷配额支持。
+此时可选择两种计算模式。
+\fIfull\fP 表示将始终跟踪
+子卷对 extent 的所有权，
+\fIsimple\fP 将把一切
+算给最初的所有者。
+详见上文相关一节。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-s|\-\-simple
+使用简单配额（squota），
+而非完整的 qgroup 计算
+.UNINDENT
+.TP
+.B rescan [options] <path>
+丢弃所有 qgroup 数字，
+并按当前配置
+重新扫描元数据。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-s|\-\-status
+显示正在运行的
+重新扫描操作的状态。
+.TP
+.B \-w|\-\-wait
+启动重新扫描并等待其完成
+（可能已在进行中）
+.TP
+.B \-W|\-\-wait\-norescan
+等待重新扫描完成，
+但不启动它
+.UNINDENT
+.TP
+.B status [options] <path>
+若 \fIpath\fP 上已启用配额，
+则打印配额的状态信息。
+该信息从
+\fB/sys/fs/btrfs/FSID/qgroups\fP 读取，
+无需 root 权限。
+.sp
+通过 \fBbtrfs quota enable /mnt\fP
+启用配额的示例输出：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+Quotas on /mnt:
+  Enabled:                 yes
+  Mode:                    qgroup (full accounting)
+  Inconsistent:            no
+  Override limits:         no
+  Drop subtree threshold:  3
+  Total count:             1
+  Level 0:                 1
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-\-is\-enabled
+仅检查配额是否已启用，
+不打印任何内容
+.UNINDENT
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs quota\fP 成功时
+返回零退出状态。
+失败时返回非零值。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+btrfs\-qgroup(8) \%<>,
+btrfs\-subvolume(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
