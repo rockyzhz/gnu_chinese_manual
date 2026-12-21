@@ -1,0 +1,194 @@
+.ll 140
+.TH "BLKDEACTIVATE" "9" "LVM TOOLS 2.03.31(2) (2025-02-27)" "Red Hat, Inc" "系统管理命令"
+.
+.SH "名称"
+.
+blkdeactivate \(em 停用块设备的工具
+.
+.SH "概述"
+.
+.na
+.nh
+.B blkdeactivate
+.RB [ \-d
+.IR dm_options ]
+.RB [ \-e ]
+.RB [ \-h ]
+.RB [ \-l
+.IR lvm_options ]
+.RB [ \-m
+.IR mpath_options ]
+.RB [ \-r
+.IR mdraid_options ]
+.RB [ \-o
+.IR vdo_options ]
+.RB [ \-u ]
+.RB [ \-v ]
+.RI [ device ]
+.hy
+.ad
+.
+.SH "描述"
+.
+blkdeactivate 工具用于
+停用块设备。对于已挂载的
+块设备，它会尝试在停用前
+自动将其卸载。该工具目前
+支持 device-mapper 设备
+（DM），包括 LVM 卷和
+软件 RAID MD 设备。
+LVM 卷直接使用
+\fBlvm\fP(8) 命令处理，
+其余基于 device-mapper
+的设备使用
+\fBdmsetup\fP(8) 命令处理。
+MD 设备使用
+\fBmdadm\fP(8) 命令处理。
+.
+.SH "选项"
+.
+.TP
+.BR \-d | \-\-dmoptions " " \fIdm_options
+device-mapper 专有选项的
+逗号分隔列表。
+接受的 \fBdmsetup\fP(8)
+选项有：
+.RS
+.TP
+.B retry
+失败时多次重试移除。
+.TP
+.B force
+强制移除设备。
+.RE
+.
+.TP
+.BR \-e | \-\-errors
+显示 \fBblkdeactivate\fP
+调用的工具报告的错误。
+若无此选项，这些外部工具的
+任何错误消息都会被抑制，
+\fBblkdeactivate\fP 本身
+仅提供一条摘要消息，
+表明该设备已被跳过。
+.
+.TP
+.BR \-h | \-\-help
+显示帮助文本。
+.
+.TP
+.BR \-l | \-\-lvmoptions " " \fIlvm_options
+LVM 专有选项的
+逗号分隔列表：
+.RS
+.TP
+.B retry
+失败时多次重试移除。
+.TP
+.B wholevg
+处理逻辑卷时停用整个
+LVM 卷组。整体停用卷组
+比逐个停用每个逻辑卷更快。
+.RE
+.
+.TP
+.BR \-r | \-\-mdraidoptions " " \fImdraid_options
+MD RAID 专有选项的
+逗号分隔列表：
+.RS
+.TP
+.B wait
+停用前等待 MD 设备的
+重新同步、恢复或重塑
+操作完成。
+.RE
+.
+.TP
+.BR \-m | \-\-mpathoptions " " \fImpath_options
+device-mapper 多路径
+专有选项的逗号分隔列表：
+.RS
+.TP
+.B disablequeueing
+停用前禁用所有多路径
+设备上的排队。这可避免
+当某个底层 device-mapper
+多路径设备的所有路径均
+不可用时，blkdeactivate
+陷入等待的情况。
+.RE
+.
+.TP
+.BR \-o | \-\-vdooptions " " \fIvdo_options
+VDO 专有选项的
+逗号分隔列表：
+.RS
+.TP
+.BR configfile = \fIfile
+使用指定的 VDO 配置文件。
+.RE
+.
+.TP
+.BR \-u | \-\-umount
+在尝试停用已挂载设备前
+先将其卸载。若未使用
+此选项，已挂载的设备
+不会被停用。
+.
+.TP
+.BR \-v ", " \-\-verbose
+以详细模式运行。使用
+\fB\-vv\fP 可获得
+更详细的模式。
+.
+.SH "示例"
+.
+停用系统中找到的所有
+受支持的块设备，
+跳过已挂载的设备。
+.br
+#
+.B blkdeactivate
+.P
+停用系统中找到的所有
+受支持的块设备，如有可能，
+先卸载任何已挂载的设备。
+.br
+#
+.B blkdeactivate \-u
+.P
+停用设备 /dev/vg/lvol0
+及其所有持有者，如有可能，
+先卸载任何已挂载的设备。
+.br
+#
+.B blkdeactivate \-u /dev/vg/lvol0
+.P
+停用系统中找到的所有
+受支持的块设备。若停用
+device-mapper 设备失败，
+则重试。处理 LVM 逻辑卷时，
+一次停用整个卷组。
+.br
+#
+.B blkdeactivate \-u \-d retry \-l wholevg
+.P
+停用系统中找到的所有
+受支持的块设备。若停用
+device-mapper 设备失败，
+则重试并强制移除。
+.br
+#
+.B blkdeactivate \-d force,retry
+.
+.SH "参见"
+.
+.nh
+.na
+.BR dmsetup (8),
+.BR lsblk (8),
+.BR lvm (8),
+.BR mdadm (8),
+.BR multipathd (8),
+.BR vdo (8),
+.BR umount (8)
