@@ -1,0 +1,405 @@
+.ll 140
+.\" Process this file with
+.\" groff -man -Tascii foo.1
+.\"
+.\" "verbatim" environment (from strace.1)
+.de CW
+.sp
+.nf
+.ie \n(.g .ft CR
+.el .ft CW
+..
+.de CE
+.ft
+.fi
+.sp
+..
+.\"
+.TH "FAKEROOT" "9" "2024-12-19" "Debian Project" "Debian 手册"
+.\" Manpage by J.H.M. Dassen <jdassen@debian.org>
+.\" and Clint Adams <clint@debian.org>
+.SH "名称"
+fakeroot \- 在伪造 root
+文件操作权限的环境中
+运行命令
+.SH "概述"
+.B fakeroot
+.RB [ \-l | \-\-lib
+.IR library ]
+.RB [ \-\-faked
+.IR faked-binary ]
+.RB [ \-i
+.IR load-file ]
+.RB [ \-s
+.IR save-file ]
+.RB [ \-u | \-\-unknown\-is\-real ]
+.RB [ \-b | \-\-fd\-base ]
+.RB [ \-h | \-\-help ]
+.RB [ \-v | \-\-version ]
+.RB [ \-\- ]
+.RI [ command ]
+.SH "描述"
+.B fakeroot
+在一种环境中运行命令，
+在该环境中，它看似
+拥有 root 的文件操作
+权限。这可让用户创建
+其中文件带有 root
+权限/所有权的归档文件
+（tar、ar、.deb 等），
+很有用。若没有
+.B fakeroot，
+用户就需要 root 权限
+来以正确的权限和所有权
+创建归档的组成文件，
+然后将其打包；或者
+不得不直接构造归档，
+而不使用归档工具。
+
+.B fakeroot
+的工作方式是把文件操作
+库函数（chmod(2)、
+stat(2) 等）替换为
+模拟函数：模拟用户
+真的为 root 时，
+真实库函数本会产生的
+效果。这些包装函数位于
+共享库
+.B /usr/lib/*/libfakeroot-*.so
+中，或你所在平台上的
+类似位置。该共享对象
+通过动态加载器的
+.B LD_PRELOAD
+机制加载。（参见
+.BR ld.so (8)）
+
+如果你打算用
+.BR fakeroot
+构建软件包，请先尝试
+构建 fakeroot 软件包
+本身：「debian/rules build」
+阶段包含一些测试
+（主要测试旧版 fakeroot
+中的缺陷）。如果这些
+测试失败（例如因为
+你的系统上有某些
+libc5 程序），你用
+fakeroot 构建的其他
+软件包也很可能会失败，
+但方式可能隐蔽得多。
+
+另外请注意，最好不要在
+fakeroot 下构建二进制
+文件本身。尤其是
+configure 及其同类程序，
+当系统突然表现得与
+它们预期不同时，
+它们会不喜欢
+（或者，它们会随机
+取消设置某些环境变量，
+其中一些是 fakeroot
+所需要的）。
+
+.SH "选项"
+.TP
+\fB\-l\fR \fIlibrary\fR, \fB\-\-lib\fR \fIlibrary\fR
+指定另一个包装库。
+.TP
+.BI \-\-faked \ binary
+指定用作 faked 的
+另一个二进制文件。
+.TP
+.BI [\-\-] \ command
+你想以 fakeroot 方式
+运行的任意命令。如果
+命令中还有其他可能
+混淆 fakeroot 选项解析
+的选项，请使用
+\(oq\-\-\(cq。
+.TP
+.BI \-s \ save-file
+退出时把 fakeroot 环境
+保存到 save-file。之后
+可用 \-i 用该文件恢复
+环境。然而，除非你在
+环境之外不去动在
+fakeroot 内触碰过的文件，
+否则该文件会泄漏，
+fakeroot 的行为也会
+变得古怪。尽管如此，
+它仍可能有用。例如，
+可将它与 rsync(1) 一起
+使用，备份和恢复完整的
+目录树，包括用户、组和
+设备信息，而无需 root。
+更多详情见
+.I /usr/share/doc/fakeroot/README.saving
+中的说明。
+.TP
+.BI \-i \ load-file
+从 load-file 加载先前
+用 \-s 保存的 fakeroot
+环境。请注意，这不会
+隐含地保存该文件；
+要那样做，还需同时
+使用 \-s。在单次
+.B fakeroot
+调用中对 \-i 和 \-s
+使用同一文件是安全的。
+.TP
+\fB\-u\fR, \fB\-\-unknown\-is\-real\fR
+对 fakeroot 先前未知的
+文件，使用其真实所有权，
+而不是假装它们归
+root:root 所有。
+.TP
+.BI \-b \ fd
+指定 fd 基数（仅 TCP
+模式）。fd 是用于 TCP
+连接的最小文件描述符
+编号；这对于避免与
+在 fakeroot 下运行的
+程序所用的文件描述符
+冲突可能很重要。
+.TP
+.B \-h
+显示帮助。
+.TP
+.B \-v
+显示版本。
+
+.SH "示例"
+下面是使用
+.BR fakeroot
+的一个示例会话。请注意，
+在伪造的 root 环境内，
+需要 root 权限的文件
+操作会成功，但实际上
+并未真正发生。
+.CW
+$  whoami
+joost
+$ fakeroot /bin/bash
+#  whoami
+root
+# mknod hda3 b 3 1
+# ls \-ld hda3
+brw\-r\-\-r\-\-   1 root     root       3,   1 Jul  2 22:58 hda3
+# chown joost:root hda3
+# ls \-ld hda3
+brw\-r\-\-r\-\-   1 joost    root       3,   1 Jul  2 22:58 hda3
+# ls \-ld /
+drwxr\-xr\-x  20 root     root         1024 Jun 17 21:50 /
+# chown joost:users /
+# chmod a+w /
+# ls \-ld /
+drwxrwxrwx  20 joost    users        1024 Jun 17 21:50 /
+# exit
+$ ls \-ld /
+drwxr\-xr\-x  20 root     root         1024 Jun 17 21:50 //
+$ ls \-ld hda3
+\-rw\-r\-\-r\-\-   1 joost    users           0 Jul  2 22:58 hda3
+.CE
+只有用户
+.B joost
+本来就能做到的效果，
+才会真正发生。
+
+.B fakeroot
+是专门为让用户无需
+root 权限即可创建
+Debian GNU/Linux 软件包
+（采用
+.BR deb (5)
+格式）而编写的。这可
+通过如下命令完成：
+.B dpkg-buildpackage \-rfakeroot
+或
+.B debuild \-rfakeroot
+（实际上，如今 debuild
+默认就是 \-rfakeroot，
+所以你不需要那个参数）。
+.SH "安全方面"
+.B fakeroot
+是一个普通的、非 setuid
+程序。它不会提升用户的
+权限，也不会降低系统的
+安全性。
+.SH "文件"
+.I /usr/lib/*/libfakeroot-*.so
+包含包装函数的共享库。
+.SH "环境"
+.B
+.IP FAKEROOTKEY
+用于与 fakeroot 守护进程
+通信的密钥。任何以正确的
+.B LD_PRELOAD
+和某个正在运行的守护进程
+的
+.B FAKEROOTKEY
+启动的程序，都会自动
+连接到该守护进程，并
+对文件系统的权限/所有权
+拥有相同的「伪造」视图
+（假定守护进程和连接的
+程序由同一用户启动）。
+.B
+.IP LD_LIBRARY_PATH
+.B
+.IP LD_PRELOAD
+fakeroot 通过包装系统
+调用来实现。这是通过
+设置
+LD_LIBRARY_PATH=/usr/lib/fakeroot
+和
+LD_PRELOAD=libfakeroot.so.0
+来完成的。该库在系统的
+C 库之前加载，因此大多数
+库函数都被它拦截。如果你
+需要在 fakeroot 环境内
+设置
+.B LD_LIBRARY_PATH
+或
+.B LD_PRELOAD，
+应相对于给定的路径来
+设置，如
+.B LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/foo/bar/
+
+.SH "局限性"
+.B
+.IP "库版本"
+在
+.B fakeroot
+内执行的每个命令，
+都需要与
+.B fakeroot
+本身链接到同一版本的
+C 库。
+.B
+.IP open()/create()
+fakeroot 不包装 open()、
+create() 等。因此，
+如果用户
+.B joost
+执行
+.CW
+touch foo
+fakeroot
+ls \-al foo
+.CE
+或反过来，
+.CW
+fakeroot
+touch foo
+ls \-al foo
+.CE
+fakeroot 无从知道：
+第一种情况下，foo 的
+所有者真的应该是
+.B joost，
+而第二种情况下本应是
+.BR root。
+对于 Debian 打包而言，
+把所有「未知」文件默认
+设为 uid=gid=0，总是
+没问题的。真正的解决
+办法是包装
+.B open()
+和
+.BR create()，
+但那会带来其他问题，
+libtricks 软件包就证明
+了这一点。该软件包包装
+了多得多的函数，并试图
+做比
+.B fakeroot
+多得多的事情。结果，
+libc 的一次小升级
+（从其
+.BR stat ()
+函数不使用
+.BR open ()
+的版本，升级到其
+.BR stat ()
+函数（在某些情况下）会
+使用
+.BR open "() ）的版本），"
+会导致无法解释的段错误
+（即 libc6 的
+.BR stat ()
+调用了被包装的
+.BR open "() ，"
+后者又调用 libc6 的
+.BR stat "() ，"
+等等）。
+修复它们并不那么容易，
+但一旦修复，也只是
+时间问题，另一个函数
+就会开始使用 open()，
+更不用说把它移植到
+不同的操作系统了。因此
+我决定让 fakeroot 包装
+的函数数量尽可能少，
+以限制发生
+\(oq碰撞\(cq 的可能性。
+.IP "GNU configure（及其他此类程序）"
+实际上，fakeroot 正在
+改变系统的行为方式。
+像 GNU configure 这样
+探测系统的程序可能会
+因此感到困惑（或者，
+如果它们不困惑，它们
+可能会给 fakeroot 造成
+如此大的压力，以致
+fakeroot 本身变得困惑）。
+因此，建议不要在
+fakeroot 内运行
+「configure」。由于
+configure 应在
+「debian/rules build」
+目标中调用，正确运行
+「dpkg\-buildpackage \-rfakeroot」
+就能处理好这一点。
+.SH "缺陷"
+它不包装 open()。这本身
+并不糟，但如果一个程序
+执行 open("file", O_WRONLY, 000)，
+向文件「file」写入，
+关闭它，然后再次试图
+打开它来读取，那么该次
+open 会失败，因为文件
+的模式将是 000。缺陷
+在于，如果 root 做同样的
+事，open() 会成功，因为
+对 root 根本不检查文件
+权限。我选择不包装
+open()，因为 open() 被
+libc 中的许多其他函数
+使用（也包括那些已被
+包装的函数），从而造成
+循环（或潜在的未来循环，
+当各种 libc 函数的实现
+略有变化时）。
+.SH "版权"
+.B fakeroot
+is distributed under the GNU General Public License.
+(GPL 2.0 or greater).
+.SH "作者"
+.TP
+joost witteveen
+.RI < joostje@debian.org >
+.TP
+Clint Adams
+.RI < clint@debian.org >
+.TP
+Timo Savola
+.SH "手册页"
+主要由 J.H.M. Dassen
+.BI < jdassen@debian.org >
+编写，joost 和 Clint
+做了相当多的修改和补充。
+.SH "参见"
+.BR debuild (1),
+.BR dpkg\-buildpackage (1),
+.BR faked (1),
+.BR /usr/share/doc/fakeroot/DEBUG
