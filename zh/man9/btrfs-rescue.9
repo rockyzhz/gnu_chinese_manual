@@ -1,0 +1,281 @@
+.ll 140
+.TH "BTRFS-RESCUE" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-rescue \- 恢复损坏的 btrfs 文件系统
+.SH "概述"
+.sp
+\fBbtrfs rescue\fP <subcommand> <args>
+.SH "描述"
+.sp
+一组针对修复特定问题的命令，
+可能不适用于
+:doc\(gabtrfs\-check\(ga。
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B chunk\-recover [options] <device>
+通过扫描设备恢复块树
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-y
+对所有问题都假定回答为
+\fIyes\fP。
+.TP
+.B  \-h
+帮助。
+.TP
+.B  \-v
+（已过时）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+由于 \fBchunk\-recover\fP 会扫描
+整个设备，
+因此会非常慢，
+尤其是在大容量设备上执行时。
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B fix\-device\-size <device>
+修复不匹配的设备大小和
+超级块总字节数值。
+.sp
+内核 4.11 开始更严格地
+检查设备大小，
+这可能与存储的总字节数值
+不匹配。
+确切的错误消息见下文。
+较新的内核会拒绝挂载
+数值不匹配的文件系统。
+此错误并不致命，
+可以修复。
+此命令会尽可能修复
+设备大小数值。
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+BTRFS error (device sdb): super_total_bytes 92017859088384 mismatch with fs_devices total_rw_bytes 92017859094528
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+这种不匹配也可能表现为
+内核警告：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+WARNING: CPU: 3 PID: 439 at fs/btrfs/ctree.h:1559 btrfs_update_device+0x1c5/0x1d0 [btrfs]
+.EE
+.UNINDENT
+.UNINDENT
+.TP
+.B fix\-data\-checksum <device>
+有选择地修复数据校验和不匹配。
+.sp
+长期存在一个问题：
+如果用户空间程序正在进行
+直接 IO，
+并在写回完成之前修改了缓冲区，
+就会导致数据校验和不匹配。
+.sp
+这个问题已知，
+但直到上游版本 v6.15
+才得到修复
+（已回移植到旧内核）。
+因此，
+任何长时间运行的 btrfs
+都有可能遇到虚假的
+数据校验和不匹配。
+.sp
+在这种情况下，
+可以使用此程序来修复
+此类问题。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-r|\-\-readonly
+只读模式，
+仅扫描并报告数据校验和不匹配，
+不进行修复
+.TP
+.B \-i|\-\-interactive
+交互模式，
+询问如何修复，
+默认忽略错误
+.TP
+.B \-m|\-\-mirror <num>
+使用指定的镜像为所有
+损坏的块更新校验和项。
+.sp
+该值必须 >= 1，
+如果损坏块的镜像数
+少于该值，
+镜像编号将为
+\fBnum % (num_mirrors + 1)\fP\&。
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B clear\-ino\-cache <device>
+移除与已过时的
+\fIinode number cache\fP
+（inode 编号缓存）功能
+相关的残留项。
+.sp
+由挂载选项 \fIinode_cache\fP
+启用的该功能，
+已在 5.11 内核中完全移除。
+.TP
+.B clear\-space\-cache <v1|v2> <device>
+完全移除给定版本的
+空闲空间缓存的磁盘数据。
+.sp
+尤其是对于 v1 空闲空间缓存，
+\fIclear_cache\fP 挂载选项
+只会移除已更新块组的缓存，
+其余部分不会被移除。
+因此提供此命令来
+手动清除空闲空间缓存。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B clear\-uuid\-tree <device>
+清除 UUID 树，
+以便内核在下次以读写方式
+挂载时重新生成它。
+.sp
+自内核 v4.16 起，
+进行了更多的健全性检查，
+有时像 UUID 树这样的
+非关键树也会引发问题，
+并拒绝挂载。
+在这种情况下，
+清除 UUID 树可能使
+文件系统再次可挂载，
+且风险不大，
+因为它是由其他树构建的。
+另见挂载选项 rescan_uuid_tree
+（在 btrfs\-man5 中）
+\%<btrfs-man5//#\:mount-option-rescan-uuid-tree>\&。
+.TP
+.B super\-recover [options] <device>
+从完好的副本恢复损坏的超级块。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-y
+对所有问题都假定回答为
+\fIyes\fP。
+.TP
+.B  \-v
+（已过时）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.TP
+.B zero\-log <device>
+清除文件系统日志树。
+.sp
+此命令将清除文件系统日志树。
+当文件系统在日志重放期间
+挂载失败时，
+这可能修复一类特定问题。
+可能出现在系统日志中的
+示例堆栈跟踪见下文。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+清除日志可能导致丢失
+自上次事务提交以来所做的更改。
+这最长可达 30 秒
+（默认提交周期），
+如果提交是由其他文件系统活动
+隐含触发的，
+则可能更短。
+.UNINDENT
+.UNINDENT
+.sp
+可以根据内核回溯判断
+是否需要 \fBzero\-log\fP：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+? replay_one_dir_item+0xb5/0xb5 [btrfs]
+? walk_log_tree+0x9c/0x19d [btrfs]
+? btrfs_read_fs_root_no_radix+0x169/0x1a1 [btrfs]
+? btrfs_recover_log_trees+0x195/0x29c [btrfs]
+? replay_one_dir_item+0xb5/0xb5 [btrfs]
+? btree_read_extent_buffer_pages+0x76/0xbc [btrfs]
+? open_ctree+0xff6/0x132c [btrfs]
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+如果错误如上所示，
+则应使用 \fBzero\-log\fP
+清除日志，
+文件系统可能就能再次
+正常挂载。
+要查找的关键词是
+\(aqopen_ctree\(aq，
+它表示这是在挂载期间，
+以及包含 \fIreplay\fP、
+\fIrecover\fP 或 \fIlog_tree\fP
+的函数名\&。
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs rescue\fP 成功时
+返回零退出状态。
+失败时返回非零值。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+btrfs\-check(8) \%<>,
+btrfs\-scrub(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.

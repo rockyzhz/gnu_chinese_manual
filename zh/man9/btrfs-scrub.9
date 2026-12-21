@@ -1,0 +1,695 @@
+.ll 140
+.TH "BTRFS-SCRUB" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-scrub \- 对 btrfs 文件系统
+执行 scrub，验证块校验和
+.SH "概述"
+.sp
+\fBbtrfs scrub\fP <subcommand> <args>
+.SH "描述"
+.sp
+scrub 是对全部文件系统数据
+和元数据的一次验证遍历，
+可检测数据校验和错误、
+基本的超级块错误、
+基本的元数据块头错误，
+以及磁盘读取错误。
+.sp
+scrub 以单个设备为单位进行，
+若为 \fBbtrfs scrub start\fP
+指定了一个设备，
+则只对该设备执行 scrub。
+不过，若指定设备上的镜像
+无法读取或未通过验证，
+btrfs 也会尝试读取其他设备，
+以寻找一份完好的副本。
+.sp
+若为 \fBbtrfs scrub start\fP
+指定的是 btrfs 的路径，
+btrfs 将并行 scrub
+全部设备。
+.sp
+对于使用复制型块组配置
+（例如 RAID1）的文件系统，
+读写 scrub 还会从其他副本之一
+复制经验证完好的数据，
+自动修复任何损坏。
+.sp
+从以读写方式挂载的文件系统
+读取元数据或数据时，
+也会进行这种自动修复。
+.sp
+\fB警告：\fP
+.INDENT 0.0
+.INDENT 3.5
+按目前的实现，
+对文件设置 \fBNOCOW\fP
+文件属性（通过
+\fBchattr +C\fP），
+会隐式启用
+\fBNODATASUM\fP\&。
+这意味着，
+这些文件的元数据仍会
+由 scrub 验证和纠正，
+但实际文件数据不会。
+.sp
+此外，btrfs 目前不会把
+缺失或故障的磁盘
+标记为不可靠，
+因此仍会把读取负载均衡
+到可能已损坏的副本上。
+通常这不成问题，
+因为损坏可由校验和验证
+检测出来，
+但由于 \fBNOCOW\fP 文件
+不受校验和保护，
+btrfs 无从知道哪个镜像
+是完好的，
+于是可能把损坏的内容
+返回给用户空间工具。
+.sp
+检测并恢复此类故障
+需要人工干预。
+.sp
+值得注意的是，
+systemd 默认对日志设置 +C
+\%<https://\:github\:.com/\:systemd/\:systemd/\:commit/\:11689d2a021d95a8447d938180e0962cd9439763>，
+libvirt ≥ 6.6 默认
+对存储池目录设置 +C
+\%<https://\:www\:.libvirt\:.org/\:news\:.html#\:v6-6-0-2020-08-02>\&。
+其他应用程序或发行版
+也可能设置 \fB+C\fP，
+以试图提高性能。
+.UNINDENT
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+scrub 不是文件系统检查器
+（fsck、btrfs\-check(8) \%<>）。
+它只能利用校验和验证
+检测文件系统损坏，
+也只能通过从其他已知
+完好的副本复制，
+来修复文件系统损坏。
+.sp
+btrfs\-check(8) \%<>
+进行更详尽的检查，
+有时在专家指导下，
+可在没有任何完好副本时，
+重建某些已损坏的
+文件系统结构。
+.UNINDENT
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+在读写文件系统上进行
+只读 scrub，
+会导致向文件系统
+写入一些内容。
+.sp
+这是由于设计上的限制：
+要防止在把块组标记为
+只读与写回块组项之间
+发生竞态。
+.sp
+要避免 scrub 产生
+任何写入，
+必须在只读文件系统上
+运行只读 scrub。
+.UNINDENT
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+在 v6.19 内核之后，
+scrub 可被各种事件中断，
+包括但不限于
+电源管理挂起/休眠、
+文件系统冻结、
+cgroup 冻结
+（systemd 用于
+切片冻结）
+以及待处理的信号。
+.sp
+正在运行的 scrub
+在此类中断后将被取消，
+可通过
+\fBbtrfs scrub resume\fP
+命令恢复。
+.UNINDENT
+.UNINDENT
+.sp
+用户应手动运行它，
+或通过周期性的系统服务
+运行。
+建议周期为一个月，
+但也可以更短。
+在空闲文件系统上，
+估计的设备带宽利用率
+约为 80%。
+.sp
+scrub 状态记录在
+\fB/var/lib/btrfs/\fP 中，
+是名为
+\fIscrub.status.UUID\fP
+的文本文件，
+对应由给定 UUID 标识的
+文件系统。
+（进度状态通过同一目录中
+名为
+\fIscrub.progress.UUID\fP
+的命名管道文件传递。）
+状态文件每 5 秒更新一次。
+恢复的 scrub 将从
+上次保存的位置继续。
+.sp
+scrub 只能在已挂载的
+文件系统上启动，
+不过可以只 scrub
+选定的设备。
+详见 btrfs scrub start。
+.SS "带宽与 IO 限制"
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+ionice(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:ionice\:.1\:.html>
+可能并非所有 IO 调度器
+都普遍支持，
+\fBbtrfs scrub start\fP
+的选项也可能
+不按预期工作。
+.UNINDENT
+.UNINDENT
+.sp
+过去普遍使用 CFQ
+IO 调度器
+\%<https://\:en\:.wikipedia\:.org/\:wiki/\:Completely_fair_queueing>
+时，
+ionice(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:ionice\:.1\:.html>
+系统调用把优先级
+设置为 \fIidle\fP，
+这样 IO 就不会
+干扰常规 IO。
+自内核 5.0 起，
+CFQ 已不可用。
+.sp
+已知支持这一点的
+IO 调度器是 BFQ
+\%<https://\:docs\:.kernel\:.org/\:block/\:bfq-iosched\:.html>，
+但使用前请先
+阅读文档！
+.sp
+对于 mq\-deadline
+\%<https://\:docs\:.kernel\:.org/\:block/\:blk-mq\:.html>
+等其他常用调度器，
+建议使用
+\fIcgroup2 IO 控制器\fP，
+它可由例如
+\fIsystemd\fP 管理
+（见
+\fBsystemd.resource\-control\fP
+中的文档）。
+不过，
+以这种方式启动 scrub
+还不完全简单直接。
+IO 控制器必须知道
+文件系统的物理设备，
+并创建一个切片，
+使从中启动的全部进程
+都属于同一记账组。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ systemd\-run \-p \(dqIOReadBandwidthMax=/dev/sdx 10M\(dq btrfs scrub start \-B /
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+自 linux 5.14 起，
+可以使用文件
+\fB/sys/fs/btrfs/FSID/devinfo/DEVID/scrub_speed_max\fP\&，
+以 BTRFS 专用的方式
+设置每设备的带宽限制。
+此设置不持久，
+持续到文件系统卸载为止。
+当前设置的限制可通过
+btrfs scrub limit
+命令显示\&。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ echo 100m > /sys/fs/btrfs/9b5fd16e\-1b64\-4f9b\-904a\-74e74c0bbadc/devinfo/1/scrub_speed_max
+$ btrfs scrub limit /
+UUID: 9b5fd16e\-1b64\-4f9b\-904a\-74e74c0bbadc
+Id      Limit      Path
+\-\-  \-\-\-\-\-\-\-\-\-  \-\-\-\-\-\-\-\-
+ 1  100.00MiB  /dev/sdx
+.EE
+.UNINDENT
+.UNINDENT
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B cancel <path>|<device>
+如果 scrub 正在由
+\fIpath\fP 或
+\fIdevice\fP 标识的
+文件系统上运行，
+则取消它。
+.sp
+如果指定了
+\fIdevice\fP，
+会找到对应的文件系统，
+\fBbtrfs scrub cancel\fP
+的行为如同在该
+文件系统上调用一样。
+进度保存在状态文件中，
+因此
+\fBbtrfs scrub resume\fP
+可从上次的位置继续。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B limit [options] <path>
+显示或设置给定文件系统
+各设备上的 scrub 限制。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-d|\-\-devid DEVID
+按 DEVID 选择要
+应用限制的设备
+.TP
+.B \-l|\-\-limit SIZE
+把设备的限制设置为 SIZE
+（带后缀的大小单位），
+或设为 0 以重置为
+\fIunlimited\fP
+.TP
+.B \-a|\-\-all
+把限制应用到全部设备
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-\-raw
+以字节为单位打印
+全部数字的原始值，
+不带 \fIB\fP 后缀
+.TP
+.B  \-\-human\-readable
+打印便于人阅读的数字，
+以 1024 为基数，
+这是默认方式
+.TP
+.B  \-\-iec
+为后续选项选择
+1024 基数，
+遵循 IEC 标准
+.TP
+.B  \-\-si
+为后续选项选择
+1000 基数，
+遵循 SI 标准
+.TP
+.B  \-\-kbytes
+以 KiB 显示大小，
+使用 \-\-si 时以 kB 显示
+.TP
+.B  \-\-mbytes
+以 MiB 显示大小，
+使用 \-\-si 时以 MB 显示
+.TP
+.B  \-\-gbytes
+以 GiB 显示大小，
+使用 \-\-si 时以 GB 显示
+.TP
+.B  \-\-tbytes
+以 TiB 显示大小，
+使用 \-\-si 时以 TB 显示
+.UNINDENT
+.TP
+.B resume [\-BdqrR] <path>|<device>
+在由 \fIpath\fP 标识的
+文件系统上，
+或在给定的
+\fIdevice\fP 上，
+恢复已取消或中断的
+scrub\&。
+若状态文件存在，
+起始点从中读取。
+.sp
+若上一次 scrub
+已成功完成，
+这不会启动新的 scrub。
+.sp
+\fB选项\fP
+.sp
+见 \fBscrub start\fP\&。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B start [options] <path>|<device>
+在由 \fIpath\fP 标识的
+已挂载文件系统的
+全部设备上，
+或在单个
+\fIdevice\fP 上，
+启动 scrub\&。
+若 scrub 已在运行，
+新的 scrub 不会启动。
+未挂载文件系统的设备
+无法以这种方式 scrub。
+.sp
+不带选项时，
+scrub 作为后台进程启动。
+对于有冗余的块组配置，
+默认自动修复损坏的副本。
+可通过 \fI\-r\fP 选项
+启用不修复模式\&。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-B
+不转入后台，
+并在完成时打印
+scrub 统计信息
+.TP
+.B  \-d
+在结束时为文件系统的
+每个设备打印
+单独的统计信息
+（仅 \fI\-B\fP）
+.TP
+.B  \-r
+以只读模式运行，
+不尝试纠正任何内容，
+可在只读文件系统上运行
+.sp
+注意，在读写文件系统上的
+只读 scrub，
+由于某些内部限制，
+仍可能导致向文件系统写入。
+只有在只读文件系统上的
+只读 scrub，
+才能避免 scrub 产生写入。
+.TP
+.B  \-R
+原始打印模式，
+打印完整数据
+而非摘要
+.TP
+.BI \-\-limit \ <limit>
+设置每个设备的
+scrub 吞吐量限制。
+.sp
+若 scrub 针对整个
+文件系统，
+它等同于
+\fBbtrfs scrub limit \-\-all \-\-limit <value>\fP\&。
+若 scrub 针对单个设备，
+它等同于
+\fBbtrfs scrub limit \-\-devid <devid> \-l <value>\fP\&。
+.sp
+该值以字节每秒为单位，
+接受常见的 KMGT 后缀。
+scrub 完成后，
+吞吐量限制将重置为
+每个设备的旧值。
+.TP
+.B  \-f
+即使 scrub 已在运行，
+也强制启动新的 scrub，
+这在 scrub 状态文件
+已损坏、
+报告 scrub 正在运行
+而实际并未运行时可能有用，
+但通常不应需要
+.UNINDENT
+.sp
+\fB已过时的选项\fP
+.sp
+优先级设置仅适用于
+某些调度器，
+特别是它们对最常见的
+\fImq\-deadline\fP
+\fI不起作用\fP\&。
+.INDENT 7.0
+.TP
+.BI \-c \ <ioprio_class>
+如果为设备配置的
+IO 调度器支持 ionice，
+则设置 IO 优先级类别
+（见 ionice(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:ionice\:.1\:.html>
+手册页）。
+这仅受 BFQ 或 Kyber 支持，
+但\fI不受\fP
+mq\-deadline 支持。
+请阅读关于
+IO 限制
+\%<btrfs-scrub//#\:scrub-io-limiting>
+的一节\&。
+.TP
+.BI \-n \ <ioprio_classdata>
+设置 IO 优先级类别数据
+（见 ionice(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:ionice\:.1\:.html>
+手册页）
+.TP
+.B  \-q
+（已过时）全局
+\fI\-q\fP 选项的别名
+.UNINDENT
+.TP
+.B status [options] <path>|<device>
+显示由 \fIpath\fP 标识的
+文件系统上，
+或指定 \fIdevice\fP 上，
+正在运行的 scrub 的状态\&。
+.sp
+若没有 scrub 在运行，
+则显示该文件系统或设备
+上次已完成或已取消的
+scrub 的统计信息。
+状态从位于
+\fB/var/lib/btrfs\fP
+的文件中读取\&。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-d
+为文件系统的每个设备
+打印单独的统计信息
+.TP
+.B  \-R
+打印状态 ioctl 返回的
+全部原始统计信息，
+不做后处理
+.TP
+.B  \-\-raw
+以字节为单位打印
+全部数字的原始值，
+不带 \fIB\fP 后缀
+.TP
+.B  \-\-human\-readable
+打印便于人阅读的数字，
+以 1024 为基数，
+这是默认方式
+.TP
+.B  \-\-iec
+为后续选项选择
+1024 基数，
+遵循 IEC 标准
+.TP
+.B  \-\-si
+为后续选项选择
+1000 基数，
+遵循 SI 标准
+.TP
+.B  \-\-kbytes
+以 KiB 显示大小，
+使用 \-\-si 时以 kB 显示
+.TP
+.B  \-\-mbytes
+以 MiB 显示大小，
+使用 \-\-si 时以 MB 显示
+.TP
+.B  \-\-gbytes
+以 GiB 显示大小，
+使用 \-\-si 时以 GB 显示
+.TP
+.B  \-\-tbytes
+以 TiB 显示大小，
+使用 \-\-si 时以 TB 显示
+.UNINDENT
+.sp
+无任何错误的文件系统上，
+状态如下所示：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs scrub start /
+# btrfs scrub status /
+UUID:             76fac721\-2294\-4f89\-a1af\-620cde7a1980
+Scrub started:    Wed Apr 10 12:34:56 2023
+Status:           running
+Duration:         0:00:05
+Time left:        0:00:05
+ETA:              Wed Apr 10 12:35:01 2023
+Total to scrub:   28.32GiB
+Bytes scrubbed:   13.76GiB  (48.59%)
+Rate:             2.75GiB/s
+Error summary:    no errors found
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+发现一些错误时：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+Error summary:    csum=72
+  Corrected:      2
+  Uncorrectable:  72
+  Unverified:     0
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 7.0
+.IP \(bu 2
+\fICorrected\fP \- 已从另一副本
+修复的坏块数量
+.IP \(bu 2
+\fIUncorrectable\fP \- 在读取时
+检测到、但无法从其他副本
+修复的错误
+.IP \(bu 2
+\fIUnverified\fP \- 瞬态错误，
+首次读取失败，
+但重试成功，
+可能受对 IO 请求进行
+分组或拆分的下层影响
+.IP \(bu 2
+\fIError summary\fP \- 其后是
+所发现错误的更详细列表
+.INDENT 2.0
+.IP \(bu 2
+\fIcsum\fP \- 校验和不匹配
+.IP \(bu 2
+\fIsuper\fP \- 超级块错误，
+除非错误立即得到修复，
+下一次提交将覆盖超级块
+.IP \(bu 2
+\fIverify\fP \- 元数据块头错误
+.IP \(bu 2
+\fIread\fP \- 由于 IO 错误，
+块无法读取
+.UNINDENT
+.UNINDENT
+.sp
+可通过文件
+\fBsysfs/fs/btrfs/FSID/devinfo/scrub_speed_max\fP\&
+设置每设备限制。
+在这种情况下，
+若指定了 \fI\-d\fP 选项，
+限制会打印在
+\fIRate:\fP 行上，
+在单设备文件系统上
+不带该选项也会打印。
+更多内容见关于 scrub
+IO 限制
+\%<btrfs-scrub//#\:scrub-io-limiting>
+的一节\&。
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+Rate:             989.0MiB/s (limit 1.0G/s)
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+在至少有一个设备限制的
+多设备文件系统上，
+不带 \fI\-d\fP 时，
+总体统计信息无法
+打印限制，
+因此会注明
+已设置一些限制：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+Rate:             36.37MiB/s (some device limits set)
+.EE
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs scrub\fP 成功时
+返回零退出状态。
+失败时返回非零值：
+.INDENT 0.0
+.TP
+.B 1
+无法执行 scrub
+.TP
+.B 2
+没有可恢复的内容
+.TP
+.B 3
+scrub 发现了
+无法纠正的错误
+.UNINDENT
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs
+的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
