@@ -1,0 +1,413 @@
+.ll 140
+'\" t
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-network-create \- 创建一个网络
+
+
+.SH "概述"
+\fBdocker network create [OPTIONS] NETWORK\fP
+
+
+.SH "描述"
+创建一个新网络。
+\fBDRIVER\fR 接受 \fBbridge\fR 或
+\fBoverlay\fR，它们是内置的
+网络驱动。如果你安装了
+第三方或自己的自定义
+网络驱动，也可以在此
+指定该 \fBDRIVER\fR。
+如果不指定 \fB--driver\fR 选项，
+命令会自动为你创建一个
+\fBbridge\fR 网络。
+安装 Docker Engine 时，
+它会自动创建一个
+\fBbridge\fR 网络。
+该网络对应 Engine 历来
+依赖的 \fBdocker0\fR 网桥。
+当你用 \fBdocker run\fR
+启动一个新容器时，
+它会自动连接到这个
+网桥网络。你不能删除这个
+默认网桥网络，但可以用
+\fBnetwork create\fR 命令
+创建新的网络。
+
+.EX
+$ docker network create -d bridge my-bridge-network
+.EE
+
+.PP
+网桥网络是单个 Engine
+安装上的隔离网络。
+如果你想创建一个跨越
+多台各自运行 Engine 的
+Docker 主机的网络，
+必须启用 Swarm 模式，
+并创建一个 \fBoverlay\fR 网络。
+要了解更多关于 Swarm 模式下
+overlay 网络的信息，请参见
+\[la]https://docs.docker.com/network/overlay/\[ra]\&。
+
+.PP
+启用 swarm 模式后，
+你可以创建一个
+swarm 作用域的 overlay 网络：
+
+.EX
+$ docker network create --scope=swarm --attachable -d overlay my-multihost-network
+.EE
+
+.PP
+默认情况下，swarm 作用域的
+网络不允许手动启动的
+容器接入。加入这一限制，
+是为了防止有权访问 swarm
+集群中非管理器节点的人，
+运行一个能够访问 swarm
+服务网络栈的容器。
+
+.PP
+上例中使用的
+\fB--attachable\fR 选项会
+禁用这一限制，并允许
+swarm 服务和手动启动的
+容器都接入 overlay 网络。
+
+.PP
+网络名称必须唯一。
+Docker 守护进程会尝试
+识别命名冲突，但这并
+不保证。避免名称冲突
+是用户的责任。
+
+.SS "Overlay 网络的限制"
+创建 overlay 网络时应使用
+\fB/24\fR 网段（默认），
+当你使用默认的基于 VIP 的
+endpoint-mode 创建网络时，
+这会将你限制为 256 个
+IP 地址。这一建议是为了解决
+swarm 模式的限制
+\[la]https://github.com/moby/moby/issues/30820\[ra]\&。
+如果你需要超过 256 个
+IP 地址，不要增大 IP
+网段大小。你可以使用
+\fBdnsrr\fR endpoint 模式配合
+外部负载均衡器，或者使用
+多个较小的 overlay 网络。
+有关不同 endpoint 模式的
+更多信息，请参见
+配置服务发现
+\[la]https://docs.docker.com/engine/swarm/networking/#configure\-service\-discovery\[ra]。
+
+.SH "连接容器"
+启动容器时，使用
+\fB--network\fR 标志将其
+连接到一个网络。
+此示例将 \fBbusybox\fR 容器
+添加到 \fBmynet\fR 网络：
+
+.EX
+$ docker run -itd --network=mynet busybox
+.EE
+
+.PP
+如果想在容器已经运行后
+再将其添加到网络，
+使用 \fBdocker network connect\fR
+子命令。
+
+.PP
+你可以将多个容器连接到
+同一个网络。连接后，
+容器仅凭另一个容器的
+IP 地址或名称即可通信。
+对于 \fBoverlay\fR 网络或
+支持多主机连通性的
+自定义插件，连接到同一个
+多主机网络但从不同
+Engine 启动的容器，
+也可以用这种方式通信。
+
+.PP
+你可以使用
+\fBdocker network disconnect\fR
+命令将容器从网络断开。
+
+.SS "指定高级选项"
+创建网络时，Engine 默认
+为该网络创建一个
+不重叠的子网。该子网不是
+现有网络的再划分。
+它纯粹用于 IP 寻址。
+你可以使用 \fB--subnet\fR 选项
+覆盖这一默认行为，
+直接指定子网值。
+在 \fBbridge\fR 网络上，
+你只能创建一个子网：
+
+.EX
+$ docker network create --driver=bridge --subnet=192.168.0.0/16 br0
+.EE
+
+.PP
+此外，你还可以指定
+\fB--gateway\fR、\fB--ip-range\fR 和
+\fB--aux-address\fR 选项。
+
+.EX
+$ docker network create \\
+  --driver=bridge \\
+  --subnet=172.28.0.0/16 \\
+  --ip-range=172.28.5.0/24 \\
+  --gateway=172.28.5.254 \\
+  br0
+.EE
+
+.PP
+如果省略 \fB--gateway\fR 标志，
+Engine 会从一个首选池中
+为你选择一个。对于
+\fBoverlay\fR 网络以及支持此
+功能的网络驱动插件，
+你可以创建多个子网。
+此示例使用两个 \fB/25\fR
+子网掩码，以遵循当前
+单个 overlay 网络中
+IP 不超过 256 个的指导。
+每个子网有 126 个
+可用地址。
+
+.EX
+$ docker network create -d overlay \\
+  --subnet=192.168.10.0/25 \\
+  --subnet=192.168.20.0/25 \\
+  --gateway=192.168.10.100 \\
+  --gateway=192.168.20.100 \\
+  --aux-address="my-router=192.168.10.5" --aux-address="my-switch=192.168.10.6" \\
+  --aux-address="my-printer=192.168.20.5" --aux-address="my-nas=192.168.20.6" \\
+  my-multihost-network
+.EE
+
+.PP
+请确保你的子网不重叠。
+如果重叠，网络创建会
+失败，Engine 会返回错误。
+
+.SS "Bridge 驱动选项"
+创建自定义网络时，
+默认网络驱动（即
+\fBbridge\fR）还有一些
+可以传入的附加选项。
+以下是这些选项，以及
+docker0 网桥所用的
+等效 docker 守护进程标志：
+
+.TS
+allbox;
+l l l 
+l l l .
+\fB选项\fP	\fB等效项\fP	\fB描述\fP
+\fBcom.docker.network.bridge.name\fR	-	T{
+创建 Linux 网桥时使用的网桥名称
+T}
+\fBcom.docker.network.bridge.enable_ip_masquerade\fR	\fB--ip-masq\fR	启用 IP 伪装
+\fBcom.docker.network.bridge.enable_icc\fR	\fB--icc\fR	T{
+启用或禁用容器间连通性
+T}
+\fBcom.docker.network.bridge.host_binding_ipv4\fR	\fB--ip\fR	T{
+绑定容器端口时的默认 IP
+T}
+\fBcom.docker.network.driver.mtu\fR	\fB--mtu\fR	设置容器网络 MTU
+\fBcom.docker.network.container_iface_prefix\fR	-	T{
+为容器接口设置自定义前缀
+T}
+.TE
+
+.PP
+以下参数可以传给
+\fBdocker network create\fR，
+适用于任何网络驱动，
+同样附上它们与
+\fBdocker daemon\fR\& 大致
+等效的对应项。
+
+.TS
+allbox;
+l l l 
+l l l .
+\fB参数\fP	\fB等效项\fP	\fB描述\fP
+\fB--gateway\fR	-	T{
+主子网的 IPv4 或 IPv6 网关
+T}
+\fB--ip-range\fR	\fB--fixed-cidr\fR	从一个范围内分配 IP
+\fB--internal\fR	-	T{
+限制对该网络的外部访问
+T}
+\fB--ipv6\fR	\fB--ipv6\fR	启用 IPv6 网络
+\fB--subnet\fR	\fB--bip\fR	网络的子网
+.TE
+
+.PP
+例如，让我们使用 \fB-o\fR 或
+\fB--opt\fR 选项来指定
+发布端口时的 IP 地址绑定：
+
+.EX
+$ docker network create \\
+    -o "com.docker.network.bridge.host_binding_ipv4"="172.19.0.1" \\
+    simple-network
+.EE
+
+
+.SS "网络内部模式"
+默认情况下，当你将容器
+连接到 \fBoverlay\fR 网络时，
+Docker 还会为其连接一个
+网桥网络，以提供外部
+连通性。如果你想创建一个
+与外部隔离的 \fBoverlay\fR
+网络，可以指定
+\fB--internal\fR 选项。
+
+.SS "网络 ingress 模式"
+你可以创建将用于在 swarm
+集群中提供路由网格的
+网络。为此，在创建网络时
+指定 \fB--ingress\fR。
+同一时间只能创建一个
+ingress 网络。只有当没有
+服务依赖它时，才能删除
+该网络。创建 overlay 网络时
+可用的任何选项，在创建
+ingress 网络时也可用，
+但 \fB--attachable\fR 选项除外。
+
+.EX
+$ docker network create -d overlay \\
+  --subnet=10.11.0.0/16 \\
+  --ingress \\
+  --opt com.docker.network.driver.mtu=9216 \\
+  --opt encrypted=true \\
+  my-ingress-network
+.EE
+
+.SS "在预定义网络上运行服务"
+你可以在预定义的 docker
+网络 \fBbridge\fR 和 \fBhost\fR\&
+上创建服务。
+
+.EX
+$ docker service create --name my-service \\
+  --network host \\
+  --replicas 2 \\
+  busybox top
+.EE
+
+.SS "使用本地作用域驱动的 Swarm 网络"
+你可以创建使用本地作用域
+网络驱动的 swarm 网络。
+为此，在创建网络时将
+网络作用域提升为
+\fBswarm\fR。然后你就可以
+在创建服务时使用该网络。
+
+.EX
+$ docker network create -d bridge \\
+  --scope swarm \\
+  --attachable \\
+  swarm-network
+.EE
+
+.PP
+对于提供跨主机连通性的
+网络驱动（例如 macvlan），
+如果需要在每台主机上
+配置网络所需的节点特定
+配置，你将通过一个
+仅配置网络提供该配置。
+创建 swarm 作用域网络时，
+你将指定包含该配置的
+网络名称。
+
+.EX
+node1$ docker network create --config-only --subnet 192.168.100.0/24 --gateway 192.168.100.115 mv-config
+node2$ docker network create --config-only --subnet 192.168.200.0/24 --gateway 192.168.200.202 mv-config
+node1$ docker network create -d macvlan --scope swarm --config-from mv-config --attachable swarm-network
+.EE
+
+
+.SH "选项"
+\fB--attachable\fP[=false]
+	启用手动容器接入
+
+.PP
+\fB--aux-address\fP=map[]
+	网络驱动使用的辅助 IPv4 或 IPv6 地址
+
+.PP
+\fB--config-from\fP=""
+	要从中复制配置的网络
+
+.PP
+\fB--config-only\fP[=false]
+	创建一个仅配置网络
+
+.PP
+\fB-d\fP, \fB--driver\fP="bridge"
+	管理网络的驱动
+
+.PP
+\fB--gateway\fP=[]
+	主子网的 IPv4 或 IPv6 网关
+
+.PP
+\fB--ingress\fP[=false]
+	创建 swarm 路由网格网络
+
+.PP
+\fB--internal\fP[=false]
+	限制对该网络的外部访问
+
+.PP
+\fB--ip-range\fP=[]
+	从子范围内分配容器 IP
+
+.PP
+\fB--ipam-driver\fP="default"
+	IP 地址管理驱动
+
+.PP
+\fB--ipam-opt\fP=map[]
+	设置 IPAM 驱动的特定选项
+
+.PP
+\fB--ipv4\fP[=true]
+	启用或禁用 IPv4 地址分配
+
+.PP
+\fB--ipv6\fP[=false]
+	启用或禁用 IPv6 地址分配
+
+.PP
+\fB--label\fP=
+	在网络上设置元数据
+
+.PP
+\fB-o\fP, \fB--opt\fP=map[]
+	设置驱动的特定选项
+
+.PP
+\fB--scope\fP=""
+	控制网络的作用域
+
+.PP
+\fB--subnet\fP=[]
+	表示一个网段的 CIDR 格式子网
+
+
+.SH "参见"
+\fBdocker-network(1)\fP
