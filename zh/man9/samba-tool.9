@@ -1,0 +1,4043 @@
+.ll 140
+'\" t
+.\"     Title: samba-tool
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 12/16/2026
+.\"    Manual: System Administration tools
+.\"    Source: Samba 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.8
+.\"  Language: English
+.\"
+.TH "SAMBA\-TOOL" "9" "12/16/2026" "Samba 4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfs" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+samba-tool \- Samba 主管理工具。
+.SH "概述"
+.HP \w'\ 'u
+samba\-tool [\-h] [\-W\ myworkgroup] [\-U\ user] [\-d\ debuglevel] [\-\-v]
+.SH "描述"
+.PP
+此工具是
+\fBsamba\fR(7)
+套件的一部分。
+.SH "选项"
+.PP
+Samba\-tool 由许多子命令
+组成，每个子命令都有自己
+的一组选项。本节列出的
+选项为多个子命令共用。
+.PP
+\-h|\-\-help
+.RS 4
+显示帮助信息并退出。
+.RE
+.PP
+\-r|\-\-realm=REALM
+.RS 4
+设置域的领域（realm）。
+.sp
+注意，在此处指定此参数
+将覆盖
+/etc/samba/smb\&.conf
+文件中的
+\m[blue]\fBrealm\fR\m[]
+参数。
+.RE
+.PP
+\-\-simple\-bind\-dn=DN
+.RS 4
+简单绑定所用的 DN。
+.RE
+.PP
+\-\-password
+.RS 4
+在命令行上指定密码。
+.sp
+在脚本中包含密码，或将
+用户提供的值传到命令行，
+都应谨慎。出于安全考虑，
+最好让 Samba 客户端工具
+在需要时询问密码，或用
+kinit
+预先取得一次密码。
+.sp
+若未指定 \-\-password，
+工具将检查
+\fBPASSWD\fR
+环境变量，其次检查
+\fBPASSWD_FD\fR，
+后者应包含一个打开的
+文件描述符（FD）编号。
+.sp
+最后它将检查
+\fBPASSWD_FILE\fR
+（包含要打开的文件路径）。
+该文件应只包含密码。
+务必确保文件权限能限制
+不受欢迎的用户访问！
+.sp
+Samba 虽会尝试从进程
+标题（如 ps 所见）中抹除
+密码，但这发生在启动之后，
+因此存在竞态。
+.RE
+.PP
+\-U|\-\-user=[DOMAIN\e]USERNAME[%PASSWORD]
+.RS 4
+设置 SMB 用户名，或
+用户名与密码。
+.sp
+若未指定 %PASSWORD，
+将提示用户输入。客户端
+先检查
+\fBUSER\fR
+环境变量（其中也可包含
+以 % 分隔的密码），再检查
+\fBLOGNAME\fR
+变量（其中不允许包含
+密码）；若任一存在，
+即使用其值。若找不到这些
+环境变量，可使用 Kerberos
+凭据缓存中找到的用户名。
+.sp
+第三种选择是使用包含
+用户名与密码明文的凭据
+文件。此选项主要供脚本
+使用：管理员不愿在命令行
+或经环境变量传递凭据时。
+若采用此法，务必确保文件
+权限能限制不受欢迎的
+用户访问。详见
+\fI\-A\fR
+选项。
+.sp
+在脚本中包含密码，或将
+用户提供的值传到命令行，
+都应谨慎。出于安全考虑，
+最好让 Samba 客户端工具
+在需要时询问密码，或用
+kinit
+预先取得一次密码。
+.sp
+Samba 虽会尝试从进程
+标题（如 ps 所见）中抹除
+密码，但这发生在启动之后，
+因此存在竞态。
+.RE
+.PP
+\-W|\-\-workgroup=WORKGROUP
+.RS 4
+设置用户名的 SMB 域。
+这会覆盖 smb\&.conf 中
+定义的默认域。若指定
+的域与服务器 NetBIOS 名
+相同，将使客户端用服务器
+本地 SAM 登录（而非域 SAM）。
+.sp
+注意，在此处指定此参数
+将覆盖
+/etc/samba/smb\&.conf
+文件中的
+\m[blue]\fBworkgroup\fR\m[]
+参数。
+.RE
+.PP
+\-N|\-\-no\-pass
+.RS 4
+若指定，此参数抑制客户端
+向用户发出的通常密码提示。
+这在访问不需要密码的
+服务时有用。
+.sp
+除非在命令行上指定了
+密码，或指定了此参数，
+客户端都会请求密码。
+.sp
+若在命令行上指定了密码
+且同时定义了此选项，
+命令行上的密码将被悄悄
+忽略，不使用任何密码。
+.RE
+.PP
+\-\-use\-kerberos=desired|required|off
+.RS 4
+此参数决定 Samba 客户端
+工具是否尝试用 Kerberos
+认证。Kerberos 认证时，
+连接服务应使用 DNS 名
+而非 IP 地址。默认情况下，
+Samba 客户端工具将尝试
+使用默认 Kerberos 凭据
+缓存（ccache）。若 ccache
+不存在，或指定了
+\-U|\-\-user 选项，客户端
+将要求输入密码，并为你
+取得 Kerberos 票据
+（kinit）。若想使用替代的
+Kerberos 凭据缓存，
+请用 \-\-use\-krb5\-ccache
+选项。
+.sp
+注意，在此处指定此参数
+将覆盖
+/etc/samba/smb\&.conf
+文件中的
+\m[blue]\fBclient use kerberos\fR\m[]
+参数。
+.RE
+.PP
+\-\-use\-krb5\-ccache=CCACHE
+.RS 4
+指定 Kerberos 认证的
+凭据缓存位置。
+.sp
+这将强制
+\-\-use\-kerberos=required。
+.RE
+.PP
+\-A|\-\-authentication\-file=filename
+.RS 4
+此选项允许指定一个文件，
+从中读取连接所用的
+用户名与密码。文件格式为：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+				username = <value>
+				password = <value>
+				domain   = <value>
+			
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+务必确保文件权限能限制
+不受欢迎的用户访问！
+.RE
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.sp
+URL 可以是纯文件路径，
+也可以使用此处列出的
+方案之一。若使用纯路径，
+按使用了 \*(Aqtdb://\*(Aq
+处理。
+.PP
+tdb://PATH
+.RS 4
+PATH 是 TDB 数据库的位置。
+.RE
+.PP
+mdb://PATH
+.RS 4
+PATH 是 LMDB 数据库的位置。
+.RE
+.PP
+ldb://PATH
+.RS 4
+PATH 是 LDB 数据库的位置，
+格式为 LMDB 或 TDB。
+将依次尝试各种格式，
+直至一种成功或全部失败。
+若不知道文件格式，
+使用此项是安全的。
+.RE
+.PP
+ldap://HOSTNAME, ldaps://HOSTNAME
+.RS 4
+LDB 后端是命名的 ldap
+服务器。ldaps:// 将连接
+封装在 TLS 中。
+.RE
+.PP
+ldapi://SOCKET
+.RS 4
+后端服务器是使用 unix
+域套接字的本地 ldap 服务器。
+.RE
+.sp
+.RE
+.PP
+\-\-color=always|never|auto
+.RS 4
+如可用则使用颜色
+（默认：auto）
+.RE
+.PP
+\-\-ipaddress=IPADDRESS
+.RS 4
+服务器的 IP 地址
+.RE
+.PP
+\-s FILE, \-\-configfile=FILE
+.RS 4
+使用此 smb\&.conf 配置文件。
+.RE
+.PP
+\-\-color=always|never|auto
+.RS 4
+指示 samba\-tool 是否应在
+输出中使用 ANSI 颜色代码。
+若为 \*(Aqauto\*(Aq（默认），
+当输出指向终端时，
+samba\-tool 将使用颜色，
+除非设置了 NO_COLOR
+环境变量且其非空。
+.sp
+值 \*(Aqyes\*(Aq 与
+\*(Aqforce\*(Aq 被接受为
+\*(Aqalways\*(Aq 的同义词；
+\*(Aqno\*(Aq 与 \*(Aqnone\*(Aq
+为 \*(Aqnever\*(Aq 的同义词；
+\*(Aqtty\*(Aq 与
+\*(Aqif\-tty\*(Aq 为
+\*(Aqauto\*(Aq 的同义词。
+.sp
+注意，要求使用颜色并不
+意味着 samba\-tool 一定会
+非常多彩。许多命令都很
+单色，尤其在成功时。
+.RE
+.PP
+\-V, \-\-version
+.RS 4
+显示版本号并退出。
+.RE
+.PP
+\-d|\-\-debuglevel=level
+.RS 4
+\fIlevel\fR
+是 0 到 10 的整数。若未
+指定此参数，客户端应用的
+默认值是 1。
+.sp
+此值越高，关于服务器
+活动的日志细节就越多。
+在级别 0，只记录关键错误
+和严重警告。级别 1 是
+日常运行的合理级别——
+它生成少量关于所执行
+操作的信息。
+.sp
+高于 1 的级别将生成大量
+日志数据，只应在调查问题
+时使用。高于 3 的级别
+专供开发者使用，生成
+海量日志数据，其中大部
+分极其晦涩。
+.sp
+注意，在此处指定此参数
+将覆盖
+/etc/samba/smb\&.conf
+文件中的
+\m[blue]\fBlog level\fR\m[]
+参数。
+.RE
+.PP
+\-\-debug\-stdout
+.RS 4
+这将把调试输出重定向到
+STDOUT。默认所有客户端
+都记录到 STDERR。
+.RE
+.SH "命令"
+.SS "computer"
+.PP
+管理计算机账户。
+.SS "computer add computername [options]"
+.PP
+向 Active Directory 域
+添加一台新计算机。
+.PP
+命令上指定的新计算机名
+是 sAMAccountName，
+可带或不带末尾的美元符号。
+.PP
+\-\-computerou=COMPUTEROU
+.RS 4
+新计算机对象将创建于其中
+的替代位置的 DN（可带或
+不带 domainDN 对应部分），
+而非默认的 CN=Computers。
+例如 \*(AqOU=OUname\*(Aq。
+.RE
+.PP
+\-\-description=DESCRIPTION
+.RS 4
+新计算机的描述。
+.RE
+.PP
+\-\-ip\-address=IP_ADDRESS_LIST
+.RS 4
+计算机 A 记录的 IPv4 地址，
+或 AAAA 记录的 IPv6 地址，
+可多次提供。
+.RE
+.PP
+\-\-service\-principal\-name=SERVICE_PRINCIPAL_NAME_LIST
+.RS 4
+计算机的服务主体名
+（Service Principal Name），
+可多次提供。
+.RE
+.PP
+\-\-prepare\-oldjoin
+.RS 4
+为 oldjoin 机制准备
+已启用的机器账户。
+.RE
+.SS "computer create computername [options]"
+.PP
+添加一台新计算机。这是
+samba\-tool computer add
+命令的同义词，仅为兼容
+而提供。请改用
+samba\-tool computer add
+。
+.SS "computer delete computername [options]"
+.PP
+删除一个现有计算机账户。
+.PP
+命令上指定的计算机名是
+sAMAccountName，可带或
+不带末尾的美元符号。
+.SS "computer edit computername"
+.PP
+编辑一个计算机 AD 对象。
+.PP
+命令上指定的计算机名是
+sAMAccountName，可带或
+不带末尾的美元符号。
+.PP
+\-\-editor=EDITOR
+.RS 4
+指定要使用的编辑器，
+而非系统默认编辑器；
+若未设置系统默认，
+则用 \*(Aqvi\*(Aq。
+.RE
+.SS "computer list"
+.PP
+列出所有计算机。
+.SS "computer move computername new_parent_dn [options]"
+.PP
+此命令将计算机账户移入
+指定的组织单位或容器。
+.PP
+指定的 computername 是
+sAMAccountName，可带或
+不带末尾的美元符号。
+.PP
+组织单位或容器的名称可
+指定为完整 DN，或不带
+domainDN 部分。
+.SS "computer show computername [options]"
+.PP
+显示一个计算机 AD 对象。
+.PP
+命令上指定的计算机名是
+sAMAccountName，可带或
+不带末尾的美元符号。
+.PP
+\-\-attributes=USER_ATTRS
+.RS 4
+将打印的属性的
+逗号分隔列表。
+.RE
+.SS "contact"
+.PP
+管理联系人。
+.SS "contact add [contactname] [options]"
+.PP
+向 Active Directory 域
+添加一个新联系人。
+.PP
+新联系人的名称可由第一
+个参数 \*(Aqcontactname\*(Aq
+指定，或由 \-\-given\-name、
+\-\-initial 与 \-\-surname
+参数指定。若未给出
+\*(Aqcontactname\*(Aq，
+联系人名称将由给定参数
+组合 given\-name、initials
+与 surname 构成。每个参数
+都是可选的。initials 后将
+自动附加一个点
+（\*(Aq\&.\*(Aq）。
+.PP
+\-\-ou=OU
+.RS 4
+新联系人将创建于其中的
+替代位置的 DN（可带或
+不带 domainDN 对应部分）。
+例如 \*(AqOU=OUname\*(Aq。
+默认是域基（domain base）。
+.RE
+.PP
+\-\-description=DESCRIPTION
+.RS 4
+新联系人的描述。
+.RE
+.PP
+\-\-surname=SURNAME
+.RS 4
+联系人的姓。
+.RE
+.PP
+\-\-given\-name=GIVEN_NAME
+.RS 4
+联系人的名。
+.RE
+.PP
+\-\-initials=INITIALS
+.RS 4
+联系人的首字母缩写。
+.RE
+.PP
+\-\-display\-name=DISPLAY_NAME
+.RS 4
+联系人的显示名。
+.RE
+.PP
+\-\-job\-title=JOB_TITLE
+.RS 4
+联系人的职位。
+.RE
+.PP
+\-\-department=DEPARTMENT
+.RS 4
+联系人的部门。
+.RE
+.PP
+\-\-company=COMPANY
+.RS 4
+联系人的公司。
+.RE
+.PP
+\-\-mail\-address=MAIL_ADDRESS
+.RS 4
+联系人的电子邮件地址。
+.RE
+.PP
+\-\-internet\-address=INTERNET_ADDRESS
+.RS 4
+联系人的主页。
+.RE
+.PP
+\-\-telephone\-number=TELEPHONE_NUMBER
+.RS 4
+联系人的电话号码。
+.RE
+.PP
+\-\-mobile\-number=MOBILE_NUMBER
+.RS 4
+联系人的手机号码。
+.RE
+.PP
+\-\-physical\-delivery\-office=PHYSICAL_DELIVERY_OFFICE
+.RS 4
+联系人的办公地点。
+.RE
+.SS "contact create [contactname] [options]"
+.PP
+添加一个新联系人。这是
+samba\-tool contact add
+命令的同义词，仅为兼容
+而提供。请改用
+samba\-tool contact add
+。
+.SS "contact delete contactname [options]"
+.PP
+删除一个现有联系人。
+.PP
+命令上指定的 contactname
+是联系人对象的通用名或
+可分辨名。联系人的可分辨
+名可带或不带 domainDN
+部分指定。
+.SS "contact edit contactname"
+.PP
+修改一个联系人 AD 对象。
+.PP
+命令上指定的 contactname
+是联系人对象的通用名或
+可分辨名。联系人的可分辨
+名可带或不带 domainDN
+部分指定。
+.PP
+\-\-editor=EDITOR
+.RS 4
+指定要使用的编辑器，
+而非系统默认编辑器；
+若未设置系统默认，
+则用 \*(Aqvi\*(Aq。
+.RE
+.SS "contact list [options]"
+.PP
+列出所有联系人。
+.PP
+\-\-full\-dn
+.RS 4
+显示联系人的完整 DN，
+而非名称。
+.RE
+.SS "contact move contactname new_parent_dn [options]"
+.PP
+此命令将联系人移入指定
+的组织单位或容器。
+.PP
+命令上指定的 contactname
+是联系人对象的通用名或
+可分辨名。联系人的可分辨
+名可带或不带 domainDN
+部分指定。
+.SS "contact show contactname [options]"
+.PP
+显示一个联系人 AD 对象。
+.PP
+命令上指定的 contactname
+是联系人对象的通用名或
+可分辨名。联系人的可分辨
+名可带或不带 domainDN
+部分指定。
+.PP
+\-\-attributes=CONTACT_ATTRS
+.RS 4
+将打印的属性的
+逗号分隔列表。
+.RE
+.SS "contact rename contactname [options]"
+.PP
+重命名联系人及相关属性。
+.PP
+此命令允许设置联系人的
+名称相关属性。联系人的
+CN 将自动重命名。联系人
+的新 CN 将由组合
+given\-name、initials 与
+surname 构成。如有需要，
+initials 后将自动附加
+一个点（\*(Aq\&.\*(Aq）。
+使用 \-\-force\-new\-cn
+选项可手动指定新 CN，
+使用 \-\-reset\-cn 可
+重置此更改。
+.PP
+使用空属性值可移除
+指定的属性。
+.PP
+命令上指定的联系人名
+是 CN。
+.PP
+\-\-surname=SURNAME
+.RS 4
+新姓。
+.RE
+.PP
+\-\-given\-name=GIVEN_NAME
+.RS 4
+新名。
+.RE
+.PP
+\-\-initials=INITIALS
+.RS 4
+新首字母缩写。
+.RE
+.PP
+\-\-force\-new\-cn=NEW_CN
+.RS 4
+指定一个新 CN（RDN），
+而不使用名、首字母缩写
+与姓的组合。
+.RE
+.PP
+\-\-reset\-cn
+.RS 4
+将 CN 设为名、首字母
+缩写与姓的默认组合。
+.RE
+.PP
+\-\-display\-name=DISPLAY_NAME
+.RS 4
+新显示名。
+.RE
+.PP
+\-\-mail\-address=MAIL_ADDRESS
+.RS 4
+新电子邮件地址。
+.RE
+.SS "dbcheck"
+.PP
+检查本地 AD 数据库
+是否存在错误。
+.SS "delegation"
+.PP
+管理委派。
+.SS "delegation add-principal accountname principal [options]"
+.PP
+向
+msDS\-AllowedToActOnBehalfOfOtherIdentity
+添加一个可委派给某账户
+的主体。
+.SS "delegation del-principal accountname principal [options]"
+.PP
+从
+msDS\-AllowedToActOnBehalfOfOtherIdentity
+删除一个主体，使其不再
+能委派给某账户。
+.SS "delegation add-service accountname principal [options]"
+.PP
+添加一个服务主体作为
+msDS\-AllowedToDelegateTo。
+.SS "delegation del-service accountname principal [options]"
+.PP
+删除作为
+msDS\-AllowedToDelegateTo
+的服务主体。
+.SS "delegation for-any-protocol accountname [(on|off)] [options]"
+.PP
+为账户设置/取消
+UF_TRUSTED_TO_AUTHENTICATE_FOR_DELEGATION
+（S4U2Proxy）。
+.SS "delegation for-any-service accountname [(on|off)] [options]"
+.PP
+为账户设置/取消
+UF_TRUSTED_FOR_DELEGATION。
+.SS "delegation show accountname [options]	"
+.PP
+显示账户的委派设置。
+.SS "dns"
+.PP
+管理域名服务（DNS）。
+.SS "dns add server zone name A|AAAA|PTR|CNAME|NS|MX|SRV|TXT data"
+.PP
+添加一条 DNS 记录。
+.PP
+\-\-allow\-existing
+.RS 4
+不将此名称与类型的现有
+记录视为错误。这没有功能
+上的改变（不添加新 DNS
+记录），但消息与
+samba\-tool 返回码将不
+指示错误。
+.RE
+.SS "dns cleanup server name "
+.PP
+清理主机的 DNS 记录，
+使 DNS 查询不再返回结果。
+通常这通过在数据库中将
+记录标记为已删除来实现。
+.PP
+示例：
+\fBsamba\-tool dns cleanup dc1 computer\&.samdom\&.test\&.site\fR
+.SS "dns delete server zone name A|AAAA|PTR|CNAME|NS|MX|SRV|TXT data"
+.PP
+删除一条 DNS 记录。
+.SS "dns query server zone name A|AAAA|PTR|CNAME|NS|MX|SRV|TXT|ALL [options] data"
+.PP
+查询一个名称。
+.SS "dns roothints server [name] [options]"
+.PP
+查询根提示。
+.SS "dns serverinfo server [options]"
+.PP
+查询服务器信息。
+.SS "dns update server zone name A|AAAA|PTR|CNAME|NS|MX|SRV|TXT olddata newdata"
+.PP
+更新一条 DNS 记录。
+.SS "dns zonecreate server zone [options]"
+.PP
+创建一个区域。
+.SS "dns zonedelete server zone [options]"
+.PP
+删除一个区域。
+.SS "dns zoneinfo server zone [options]"
+.PP
+查询区域信息。
+.SS "dns zonelist server [options]"
+.PP
+列出区域。
+.SS "dns zoneoptions server zone [options]"
+.PP
+操纵老化（aging）选项。
+这在采用动态 DNS 的
+区域中有用。
+.PP
+有选项可根据正则表达式
+或年龄将记录从静态改为
+动态，这在旧版 Samba 中
+值被混淆的某些情况下有用。
+.PP
+\-n, \-\-dry\-run
+.RS 4
+不实际改变任何东西，
+但显示将会发生什么。
+.RE
+.PP
+\-\-client\-version=w2k|dotnet|longhorn
+.RS 4
+Windows 客户端协议版本。
+默认是
+\fBlonghorn\fR，
+这大概正是你想要的。
+.RE
+.PP
+\-\-mark\-old\-records\-static=YYYY\-MM\-DD
+.RS 4
+将早于指定日期的记录
+标记为静态。
+.RE
+.PP
+\-\-mark\-records\-static\-regex=REGEXP
+.RS 4
+将与给定 Perl 兼容正则
+表达式匹配的记录
+标记为静态。
+.RE
+.PP
+\-\-mark\-records\-dynamic\-regex=REGEXP
+.RS 4
+将与给定 Perl 兼容正则
+表达式匹配的记录
+标记为动态。
+.RE
+.PP
+\-\-aging=0|1
+.RS 4
+\-\-aging=1 启用此区域的
+老化。
+.sp
+\-\-aging=0 禁用此区域的
+老化。
+.RE
+.PP
+\-\-norefreshinterval=HOURS
+.RS 4
+在动态更新后这么长
+时间内避免进一步刷新。
+设为零以使用默认值。
+.RE
+.PP
+\-\-refreshinterval=HOURS
+.RS 4
+动态刷新间隔（小时）
+（0：使用默认值）
+.RE
+.PP
+.RS 4
+.RE
+.SS "domain"
+.PP
+管理域。
+.SS "domain backup"
+.PP
+创建或恢复域的备份。
+.SS "domain backup offline"
+.PP
+将本地域目录（带适当的
+锁定）备份到 tar 文件中。
+.SS "domain backup online"
+.PP
+将运行中 DC 的当前 DB
+复制到备份 tar 文件中。
+.SS "domain backup rename"
+.PP
+将运行中 DC 的 DB 复制
+到备份文件，过程中
+重命名域。
+.SS "domain backup restore"
+.PP
+从备份文件恢复域的 DB。
+.SS "domain auth policy"
+.PP
+管理认证策略。
+.SS "domain auth policy list"
+.PP
+列出域上的认证策略。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式
+查看认证策略。
+.RE
+.SS "domain auth policy view"
+.PP
+查看域上的一个认证策略。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要查看的认证策略名
+（必填）。
+.RE
+.SS "domain auth policy create"
+.PP
+在域上创建认证策略。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证策略名（必填）。
+.RE
+.PP
+\-\-description
+.RS 4
+认证策略的可选描述。
+.RE
+.PP
+\-\-protect
+.RS 4
+保护认证策略免于
+意外删除。
+.sp
+不能与 \-\-unprotect
+一起使用。
+.RE
+.PP
+\-\-unprotect
+.RS 4
+取消保护认证策略免于
+意外删除。
+.sp
+不能与 \-\-protect
+一起使用。
+.RE
+.PP
+\-\-audit
+.RS 4
+仅审计认证策略。
+.sp
+不能与 \-\-enforce
+一起使用。
+.RE
+.PP
+\-\-enforce
+.RS 4
+强制执行认证策略。
+.sp
+不能与 \-\-audit
+一起使用。
+.RE
+.PP
+\-\-strong\-ntlm\-policy
+.RS 4
+强 NTLM 策略
+（Disabled、Optional、
+Required）。
+.RE
+.PP
+\-\-user\-tgt\-lifetime\-mins
+.RS 4
+用户账户的票据授予票据
+（Ticket\-Granting\-Ticket）
+生存期。
+.RE
+.PP
+\-\-user\-allow\-ntlm\-auth
+.RS 4
+尽管
+\fBallowed\-to\-authenticate\-from\fR
+正在使用（否则会将用户
+限制在选定的设备上），
+仍允许
+\fBNTLM\fR
+和
+\fB Interactive NETLOGON SamLogon\fR
+认证。
+.RE
+.PP
+\-\-user\-allowed\-to\-authenticate\-from
+.RS 4
+设备必须满足的条件，
+本策略涵盖的用户才被
+允许认证。尽管这是对
+设备的限制，任何条件
+ACE 规则都表述得如同
+设备是一个用户。
+.sp
+必须是有效的 SDDL 字符串，
+且不引用 Device 关键字。
+.sp
+示例：
+\fBO:SYG:SYD:(XA;OICI;CR;;;WD;(Member_of {SID(AU)}))\fR
+.RE
+.PP
+\-\-user\-allowed\-to\-authenticate\-to=SDDL
+.RS 4
+本策略适用于提供服务的
+用户账户（例如带用户账户
+的 Web 服务器），限制
+哪些账户可访问它。
+.sp
+必须是有效的 SDDL 字符串。
+SDDL 可引用裸（用户）
+条件与 Device 条件两者。
+.sp
+SDDL 示例：
+\fBO:SYG:SYD:(XA;OICI;CR;;;WD;(Member_of {SID(AO)}))\fR
+.RE
+.PP
+\-\-service\-tgt\-lifetime\-mins
+.RS 4
+服务账户的票据授予票据
+生存期。
+.RE
+.PP
+\-\-service\-allow\-ntlm\-auth
+.RS 4
+当服务被限制在选定设备
+上时，允许 NTLM 网络认证。
+.RE
+.PP
+\-\-service\-allowed\-to\-authenticate\-from
+.RS 4
+设备必须满足的条件，
+本策略涵盖的服务账户
+才被允许认证。尽管这是
+对设备的限制，任何条件
+ACE 规则都表述得如同
+设备是一个用户。
+.sp
+必须是有效的 SDDL 字符串，
+且不引用 Device 关键字。
+.sp
+SDDL 示例：
+\fBO:SYG:SYD:(XA;OICI;CR;;;WD;(Member_of {SID(AU)}))\fR
+.RE
+.PP
+\-\-service\-allowed\-to\-authenticate\-to=SDDL
+.RS 4
+本策略适用于服务账户
+（例如托管服务账户、
+组托管服务账户），限制
+哪些账户可访问它。
+.sp
+必须是有效的 SDDL 字符串。
+SDDL 可引用裸（用户）
+条件与 Device 条件两者。
+.sp
+SDDL 示例：
+\fBO:SYG:SYD:(XA;OICI;CR;;;WD;(Member_of {SID(AO)}))\fR
+.RE
+.PP
+\-\-computer\-tgt\-lifetime\-mins
+.RS 4
+计算机账户的票据授予
+票据生存期。
+.RE
+.PP
+\-\-computer\-allowed\-to\-authenticate\-to=SDDL
+.RS 4
+本策略适用于计算机账户
+（例如服务器或工作站），
+限制哪些账户可访问它。
+.sp
+必须是有效的 SDDL 字符串。
+SDDL 可引用裸（用户）
+条件与 Device 条件两者。
+.sp
+SDDL 示例：
+\fBO:SYG:SYD:(XA;OICI;CR;;;WD;(Member_of {SID(AO)}))\fR
+.RE
+.SS "domain auth policy modify"
+.PP
+修改域上的认证策略。
+适用与
+\fBdomain auth policy create\fR
+相同的选项。
+.SS "domain auth policy delete"
+.PP
+删除域上的认证策略。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要删除的认证策略名
+（必填）。
+.RE
+.PP
+\-\-force
+.RS 4
+即使认证策略受保护，
+也强制删除它。
+.RE
+.SS "domain auth policy user-allowed-to-authenticate-from set"
+.PP
+按场景设置
+user\-allowed\-to\-authenticate\-from
+属性。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证策略名。
+.RE
+.PP
+\-\-by\-group=GROUP
+.RS 4
+若用户认证所用的设备
+被指派并授予给定
+\fBGROUP\fR
+的成员资格，则用户被
+允许认证。
+.RE
+.PP
+\-\-silo=SILO
+.RS 4
+若用户认证所用的设备
+被指派并授予给定
+\fBSILO\fR
+的成员资格，则用户被
+允许认证。
+.RE
+.SS "domain auth policy user-allowed-to-authenticate-to set"
+.PP
+按场景设置
+user\-allowed\-to\-authenticate\-to
+属性。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证策略名。
+.RE
+.PP
+\-\-group=GROUP
+.RS 4
+本策略涵盖的、提供网络
+服务的用户账户，将只被
+允许从属于给定
+\fBGROUP\fR
+成员的其他账户访问。
+.RE
+.PP
+\-\-silo=SILO
+.RS 4
+本策略涵盖的、提供网络
+服务的用户账户，将只被
+允许从被指派给给定
+\fBSILO\fR、
+授予其成员资格（并满足其
+任何认证条件）的其他
+账户访问。
+.RE
+.SS "domain auth policy service-allowed-to-authenticate-from set"
+.PP
+按场景设置
+service\-allowed\-to\-authenticate\-from
+属性。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证策略名。
+.RE
+.PP
+\-\-group=GROUP
+.RS 4
+若服务账户（例如托管
+服务账户、组托管服务
+账户）认证所用的设备是
+给定
+\fBGROUP\fR
+的成员，则它被允许认证。
+.RE
+.PP
+\-\-silo=SILO
+.RS 4
+若服务账户（例如托管
+服务账户、组托管服务
+账户）认证所用的设备被
+指派并授予给定
+\fBSILO\fR
+的成员资格，则它被
+允许认证。
+.RE
+.SS "domain auth policy service-allowed-to-authenticate-to set"
+.PP
+按场景设置
+service\-allowed\-to\-authenticate\-to
+属性。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证策略名。
+.RE
+.PP
+\-\-group=GROUP
+.RS 4
+服务账户（例如托管服务
+账户、组托管服务账户）
+将只被允许由属于给定
+\fBGROUP\fR
+成员的其他账户访问。
+.RE
+.PP
+\-\-silo=SILO
+.RS 4
+服务账户（例如托管服务
+账户、组托管服务账户）
+将只被允许由被指派给
+给定
+\fBSILO\fR、
+授予其成员资格（并满足其
+任何认证条件）的其他
+账户访问。
+.RE
+.SS "domain auth policy computer-allowed-to-authenticate-to set"
+.PP
+按场景设置
+computer\-allowed\-to\-authenticate\-to
+属性。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证策略名。
+.RE
+.PP
+\-\-group=GROUP
+.RS 4
+计算机账户（例如服务器
+或工作站）将只被允许由
+属于给定
+\fBGROUP\fR
+成员的其他账户访问。
+.RE
+.PP
+\-\-silo=SILO
+.RS 4
+计算机账户（例如服务器
+或工作站）将只被允许由
+被指派给给定
+\fBSILO\fR、
+授予其成员资格（并满足其
+任何认证条件）的其他
+账户访问。
+.RE
+.SS "domain auth silo"
+.PP
+管理认证孤岛（silo）。
+.SS "domain auth silo list"
+.PP
+列出域上的认证孤岛。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式
+查看认证孤岛。
+.RE
+.SS "domain auth silo view"
+.PP
+查看域上的一个认证孤岛。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要查看的认证孤岛名
+（必填）。
+.RE
+.SS "domain auth silo create"
+.PP
+在域上创建认证孤岛。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证孤岛名（必填）。
+.RE
+.PP
+\-\-description
+.RS 4
+认证孤岛的可选描述。
+.RE
+.PP
+\-\-user\-authentication\-policy
+.RS 4
+用户账户认证策略。
+.RE
+.PP
+\-\-service\-authentication\-policy
+.RS 4
+托管服务账户认证策略。
+.RE
+.PP
+\-\-computer\-authentication\-policy
+.RS 4
+计算机认证策略。
+.RE
+.PP
+\-\-protect
+.RS 4
+保护认证孤岛免于
+意外删除。
+.sp
+不能与 \-\-unprotect
+一起使用。
+.RE
+.PP
+\-\-unprotect
+.RS 4
+取消保护认证孤岛免于
+意外删除。
+.sp
+不能与 \-\-protect
+一起使用。
+.RE
+.PP
+\-\-audit
+.RS 4
+仅审计孤岛策略。
+.sp
+不能与 \-\-enforce
+一起使用。
+.RE
+.PP
+\-\-enforce
+.RS 4
+强制执行孤岛策略。
+.sp
+不能与 \-\-audit
+一起使用。
+.RE
+.SS "domain auth silo modify"
+.PP
+修改域上的认证孤岛。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证孤岛名（必填）。
+.RE
+.PP
+\-\-description
+.RS 4
+认证孤岛的可选描述。
+.RE
+.PP
+\-\-user\-authentication\-policy
+.RS 4
+用户账户认证策略。
+.RE
+.PP
+\-\-service\-authentication\-policy
+.RS 4
+托管服务账户认证策略。
+.RE
+.PP
+\-\-computer\-authentication\-policy
+.RS 4
+计算机认证策略。
+.RE
+.PP
+\-\-protect
+.RS 4
+保护认证孤岛免于
+意外删除。
+.sp
+不能与 \-\-unprotect
+一起使用。
+.RE
+.PP
+\-\-unprotect
+.RS 4
+取消保护认证孤岛免于
+意外删除。
+.sp
+不能与 \-\-protect
+一起使用。
+.RE
+.PP
+\-\-audit
+.RS 4
+仅审计孤岛策略。
+.sp
+不能与 \-\-enforce
+一起使用。
+.RE
+.PP
+\-\-enforce
+.RS 4
+强制执行孤岛策略。
+.sp
+不能与 \-\-audit
+一起使用。
+.RE
+.SS "domain auth silo delete"
+.PP
+删除域上的认证孤岛。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要删除的认证孤岛名
+（必填）。
+.RE
+.PP
+\-\-force
+.RS 4
+即使认证孤岛受保护，
+也强制删除它。
+.RE
+.SS "domain auth silo member grant"
+.PP
+授予成员对认证孤岛的
+访问权。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证孤岛名（必填）。
+.RE
+.PP
+\-\-member
+.RS 4
+要授予孤岛访问权的成员
+（DN 或账户名）。
+.RE
+.SS "domain auth silo member list"
+.PP
+列出认证孤岛中的成员。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证孤岛名（必填）。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式
+查看成员。
+.RE
+.SS "domain auth silo member revoke"
+.PP
+从认证孤岛撤销一个成员。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+认证孤岛名（必填）。
+.RE
+.PP
+\-\-member
+.RS 4
+要从孤岛撤销的成员
+（DN 或账户名）。
+.RE
+.SS "domain claim claim-type list"
+.PP
+列出域上的声明类型。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式
+查看声明类型。
+.RE
+.SS "domain claim claim-type view"
+.PP
+查看域上的单个声明类型。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要查看的声明类型的
+显示名（必填）。
+.RE
+.SS "domain claim claim-type create"
+.PP
+在域上创建声明类型。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-attribute
+.RS 4
+要创建的声明类型的
+属性（必填）。
+.RE
+.PP
+\-\-class
+.RS 4
+将声明类型设为的对象类。
+.sp
+示例：\-\-class=user
+\-\-class=computer
+.RE
+.PP
+\-\-name
+.RS 4
+可选显示名，或使用属性名。
+.RE
+.PP
+\-\-description
+.RS 4
+可选描述，或使用
+属性中的描述。
+.RE
+.PP
+\-\-enable
+.RS 4
+启用声明类型。
+.sp
+不能与 \-\-disable
+一起使用。
+.RE
+.PP
+\-\-disable
+.RS 4
+禁用声明类型。
+.sp
+不能与 \-\-enable
+一起使用。
+.RE
+.PP
+\-\-protect
+.RS 4
+保护声明类型免于
+意外删除。
+.sp
+不能与 \-\-unprotect
+一起使用。
+.RE
+.PP
+\-\-unprotect
+.RS 4
+取消保护声明类型免于
+意外删除。
+.sp
+不能与 \-\-protect
+一起使用。
+.RE
+.SS "domain claim claim-type modify"
+.PP
+修改域上的声明类型。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要修改的声明类型的
+显示名（必填）。
+.RE
+.PP
+\-\-class
+.RS 4
+将声明类型设为的对象类。
+.sp
+示例：\-\-class=user
+\-\-class=computer
+.RE
+.PP
+\-\-description
+.RS 4
+设置声明类型描述。
+.RE
+.PP
+\-\-enable
+.RS 4
+启用声明类型。
+.sp
+不能与 \-\-disable
+一起使用。
+.RE
+.PP
+\-\-disable
+.RS 4
+禁用声明类型。
+.sp
+不能与 \-\-enable
+一起使用。
+.RE
+.PP
+\-\-protect
+.RS 4
+保护声明类型免于
+意外删除。
+.sp
+不能与 \-\-unprotect
+一起使用。
+.RE
+.PP
+\-\-unprotect
+.RS 4
+取消保护声明类型免于
+意外删除。
+.sp
+不能与 \-\-protect
+一起使用。
+.RE
+.SS "domain claim claim-type delete"
+.PP
+删除域上的声明类型。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要删除的声明类型的
+显示名（必填）。
+.RE
+.PP
+\-\-force
+.RS 4
+即使声明类型受保护，
+也强制删除它。
+.RE
+.SS "domain claim value-type list"
+.PP
+列出域上的声明值类型。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式
+查看声明值类型。
+.RE
+.SS "domain claim value-type view"
+.PP
+查看域上的单个
+声明值类型。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要查看的声明值类型的
+显示名（必填）。
+.RE
+.SS "domain classicupgrade [options] classic_smb_conf"
+.PP
+从 Samba classic（类 NT4）
+数据库升级到 Samba AD DC
+数据库。
+.SS "domain dcpromo dnsdomain [DC|RODC] [options]"
+.PP
+将现有域成员或 NT4 PDC
+提升为 AD DC。
+.SS "domain demote"
+.PP
+将我们自己从域控制器
+角色降级。
+.SS "domain exportkeytab keytab [options]"
+.PP
+将域的 Kerberos 密钥
+转储到 keytab 中。
+.SS "domain functionalprep [options]"
+.PP
+为功能级别升级准备域。
+若未使用
+\fB\-\-functional\-level\fR，
+则使用最新支持的版本
+（目前为 2016）。
+.PP
+此准备有两个方面，
+涉及林与域。默认两者
+都运行。若使用
+\fB\-\-forest\-prep\fR
+或
+\fB\-\-domain\-prep\fR
+之一，则只做相应的准备。
+若两个参数一起使用，
+则做全部准备，就如
+两者都不用时一样。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-functional\-level [2008_R2|2012|2012_R2|2016]
+.RS 4
+要为之准备的功能级别。
+默认是 2016。
+.RE
+.PP
+\-\-forest\-prep
+.RS 4
+只运行林准备
+（除非也使用了
+\-\-domain\-prep）。
+.RE
+.PP
+\-\-domain\-prep
+.RS 4
+只运行域准备
+（除非也使用了
+\-\-forest\-prep）。
+.RE
+.SS "domain info ip_address [options]"
+.PP
+打印关于域与指定 DC 的
+基本信息。
+.SS "domain join dnsdomain [DC|RODC|MEMBER|SUBDOMAIN] [options]"
+.PP
+以成员或备份域控制器
+身份加入域。
+.SS "domain kds root-key"
+.PP
+管理密钥分发服务
+（Key Distribution Service）
+根密钥。
+.SS "domain kds root-key create [options]"
+.PP
+创建 KDS 根密钥
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-use\-start\-time=["now"|iso8601 or LDIF time string]
+.RS 4
+密钥将从此时间起有效。
+.sp
+有效时间格式是字符串
+\&"now"、LDIF 格式
+\fBYYYYmmddHHMMSS\&.0Z\fR，
+或 ISO 格式
+\fBYYYY\-mm\-dd[*HH[:MM[:SS[\&.fff[fff]]]][+HH:MM[:SS[\&.ffffff]]]]\fR
+其中 \*(Aq*\*(Aq 可以是
+任意字符，可选的末尾
+\*(Aq[+HH:MM[:SS[\&.ffffff]]]\*(Aq
+是时区偏移（例如 UTC 的
+\*(Aq+00:00\*(Aq）。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 格式输出结果。
+.RE
+.SS "domain kds root-key delete --name={GUID}"
+.PP
+删除命名的 KDS 根密钥。
+使用
+\fBsamba\-tool domain kds root\-key list\fR
+查找密钥名。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name=NAME
+.RS 4
+要删除的密钥名。
+它将是一个 GUID。
+.RE
+.PP
+\-v, \-\-verbose
+.RS 4
+打印所有属性（秘密属性
+除外，除非使用
+\-\-show secrets）。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 格式输出结果。
+.RE
+.SS "domain kds root-key list [options]"
+.PP
+列出 KDS 根密钥。
+最新的密钥排在最前。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-show\-secrets
+.RS 4
+打印秘密或可能敏感的
+属性，即 msKds\-RootKeyData
+与 msKds\-SecretAgreementParam。
+.RE
+.PP
+\-v, \-\-verbose
+.RS 4
+打印更多属性（但不包括
+秘密属性，除非也使用
+\-\-show secrets）。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 格式输出结果。
+.RE
+.SS "domain kds root-key view [options]"
+.PP
+查看一个 KDS 根密钥。
+默认输出类似于
+\fBsamba\-tool domain kds root\-key list \-\-verbose\fR
+的输出，但只显示一个
+密钥。可用
+\fB\-\-latest\fR
+选择最新密钥，或用
+\fB\-\-name\fR
+按名称选择密钥。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-latest
+.RS 4
+查看最新的根密钥。
+.RE
+.PP
+\-\-name=NAME
+.RS 4
+要查看的密钥名。
+它将是一个 GUID。
+.RE
+.PP
+\-v, \-\-verbose
+.RS 4
+打印所有属性（秘密属性
+除外，除非使用
+\-\-show secrets）。
+这包括仅对 LDB 记账
+有用的属性。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 格式输出结果。
+.RE
+.SS "domain leave [options]"
+.PP
+在域成员上运行，这将
+使它离开域。
+.PP
+要从域中移除域服务器，
+你首先需要
+\fBsamba\-tool domain demote\fR。
+.PP
+\-\-keep\-account
+.RS 4
+禁用机器账户而非删除它。
+.RE
+.SS "domain level show|raise options [options]"
+.PP
+显示/提升域与林的
+功能级别。
+.SS "domain passwordsettings set options [options]"
+.PP
+在 Samba AD DC 服务器上
+设置密码设置，包括复杂性
+要求、锁定策略、历史
+长度、最小密码长度，
+以及最小与最大密码年龄。
+.PP
+对 Windows DC 使用也是
+可能的，但组策略将覆盖它。
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-q, \-\-quiet
+.RS 4
+保持安静
+.RE
+.PP
+\-\-complexity=COMPLEXITY
+.RS 4
+密码复杂性
+（on | off | default）。
+默认是 \*(Aqon\*(Aq
+.RE
+.PP
+\-\-store\-plaintext=STORE_PLAINTEXT
+.RS 4
+在设置了 \*(Aqstore
+passwords with reversible
+encryption\*(Aq 的账户处
+存储明文密码
+（on | off | default）。
+默认是 \*(Aqoff\*(Aq
+.RE
+.PP
+\-\-history\-length=HISTORY_LENGTH
+.RS 4
+密码历史长度
+（\fIinteger\fR
+| default）。默认是 24。
+.RE
+.PP
+\-\-min\-pwd\-length=MIN_PWD_LENGTH
+.RS 4
+最小密码长度
+（\fIinteger\fR
+| default）。默认是 7。
+.RE
+.PP
+\-\-min\-pwd\-age=MIN_PWD_AGE
+.RS 4
+最小密码年龄
+（\fInumber of days\fR
+| default）。默认是 1。
+.RE
+.PP
+\-\-max\-pwd\-age=MAX_PWD_AGE
+.RS 4
+最大密码年龄
+（\fInumber of days\fR
+| default）。默认是 43。
+.RE
+.PP
+\-\-account\-lockout\-duration=ACCOUNT_LOCKOUT_DURATION
+.RS 4
+超过错误密码尝试上限后
+账户被锁定的时长
+（\fInumber of minutes\fR
+| default）。默认是
+30 分钟。
+.RE
+.PP
+\-\-account\-lockout\-threshold=ACCOUNT_LOCKOUT_THRESHOLD
+.RS 4
+锁定账户前允许的错误
+密码尝试次数
+（\fIinteger\fR
+| default）。默认是 0
+（永不锁定）。
+.RE
+.PP
+\-\-reset\-account\-lockout\-after=RESET_ACCOUNT_LOCKOUT_AFTER
+.RS 4
+此时间过后，记录的尝试
+次数从零重新开始
+（\fIinteger\fR
+| default）。默认是 30。
+.RE
+.SS "domain passwordsettings show options [options]"
+.PP
+显示域的当前密码设置。
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.SS "domain passwordsettings pso"
+.PP
+管理细粒度密码设置对象
+（PSO）。
+.SS "domain passwordsettings pso apply pso-name user-or-group-name [options]"
+.PP
+将 PSO 的密码策略
+应用于用户或组。
+.SS "domain passwordsettings pso create pso-name precedence [options]"
+.PP
+创建一个新密码设置对象
+（PSO）。
+.SS "domain passwordsettings pso delete pso-name [options]"
+.PP
+删除一个密码设置对象
+（PSO）。
+.SS "domain passwordsettings pso list [options]"
+.PP
+列出所有密码设置对象
+（PSO）。
+.SS "domain passwordsettings pso set pso-name [options]"
+.PP
+修改一个密码设置对象
+（PSO）。
+.SS "domain passwordsettings pso show user-name [options]"
+.PP
+显示一个密码设置对象
+（PSO）。
+.SS "domain passwordsettings pso show-user pso-name [options]"
+.PP
+显示适用于用户的
+密码设置。
+.SS "domain passwordsettings pso unapply pso-name user-or-group-name [options]"
+.PP
+更新 PSO，使其不再
+适用于用户或组。
+.SS "domain provision"
+.PP
+将现有域成员或 NT4 PDC
+提升为 AD DC。
+.SS "domain schemaupgrade [options]"
+.PP
+升级架构（schema）。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-schema [2012|2012_R2|2016|2019]
+.RS 4
+升级到此 Windows 架构
+级别。默认是 2019。
+.RE
+.PP
+\-\-ldf\-file
+.RS 4
+应用此 LDIF 文件中的
+架构更改，而非更新到
+标准架构级别。
+.RE
+.PP
+\-\-base\-dir
+.RS 4
+指定查找架构 LDIF 文件
+的替代位置。
+.RE
+.SS "domain tombstones expunge NC [NC [...]] [options]"
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-\-current\-time=YYYY\-MM\-DD
+.RS 4
+据以评估墓碑（tombstone）
+生存期的当前时间，
+以 YYYY\-MM\-DD 表示
+.RE
+.PP
+\-\-tombstone\-lifetime=DAYS
+.RS 4
+墓碑应保留的天数
+.RE
+.SS "domain trust"
+.PP
+域与林信任管理。
+.SS "domain trust create DOMAIN options [options]"
+.PP
+创建域或林信任。
+.SS "domain trust modify DOMAIN options [options]"
+.PP
+修改域或林信任。
+.SS "domain trust delete DOMAIN options [options]"
+.PP
+删除域信任。
+.SS "domain trust list options [options]"
+.PP
+列出域信任。
+.SS "domain trust namespaces [DOMAIN] options [options]"
+.PP
+管理林信任命名空间。
+.SS "domain trust show DOMAIN options [options]"
+.PP
+显示受信任域的详情。
+.SS "domain trust validate DOMAIN options [options]"
+.PP
+验证域信任。
+.SS "drs"
+.PP
+管理目录复制服务（DRS）。
+.SS "drs bind"
+.PP
+显示服务器的 DRS 能力。
+.SS "drs clone-dc-database dnsdomain
+  --targetdir=DIR [options]"
+.PP
+复制域的初始克隆，
+但不要加入它。
+.PP
+\-\-server=DC
+.RS 4
+克隆此 DC。
+.RE
+.PP
+\-\-targetdir=TARGETDIR
+.RS 4
+存储置备（provision）的
+位置（必填）。
+.RE
+.PP
+\-q, \-\-quiet
+.RS 4
+保持安静。
+.RE
+.PP
+\-\-include\-secrets
+.RS 4
+也复制秘密值。
+.RE
+.PP
+\-\-backend\-store=BACKENDSTORE
+.RS 4
+指定要使用的数据库后端
+（默认是 tdb）。
+.RE
+.PP
+\-\-backend\-store\-size=SIZE
+.RS 4
+指定后端数据库的大小，
+目前仅 lmdb 后端支持
+（默认是 8 GB）。
+.RE
+.SS "drs uptodateness [options]"
+.PP
+显示最新状态
+（uptodateness）。
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-p PARTITION, \-\-partition=PARTITION
+.RS 4
+限制于此分区
+.RE
+.PP
+\-\-json
+.RS 4
+以 json 格式打印数据
+.RE
+.PP
+\-\-maximum
+.RS 4
+只打印最大过期程度
+.RE
+.PP
+\-\-median
+.RS 4
+只打印中位过期程度
+.RE
+.PP
+\-\-full
+.RS 4
+打印完整的过期程度数据
+.RE
+.SS "drs kcc"
+.PP
+触发知识一致性中心运行。
+.SS "drs options"
+.PP
+查询或更改域控制器的
+NTDS Settings 对象的
+\fIoptions\fR。
+.SS "drs replicate destination_DC source_DC NC [options]"
+.PP
+在两个 DC 之间复制
+命名上下文。
+.SS "drs showrepl"
+.PP
+显示复制状态。
+[\-\-json]
+选项产生 JSON 输出，
+[\-\-summary]
+选项在复制状态看似健康
+时产生很少的输出。
+.SS "dsacl"
+.PP
+管理 DS ACL
+.SS "dsacl delete"
+.PP
+删除目录对象上的
+访问列表条目。
+.SS "dsacl get"
+.PP
+打印目录对象上的
+访问列表。
+.SS "dsacl set"
+.PP
+修改目录对象上的
+访问列表。
+.SS "forest"
+.PP
+管理林配置。
+.SS "forest directory_service"
+.PP
+管理林的
+directory_service 行为。
+.SS "forest directory_service dsheuristics VALUE"
+.PP
+修改林的 dsheuristics
+directory_service 配置。
+.SS "forest directory_service show"
+.PP
+显示林的当前
+directory_service 配置。
+.SS "fsmo"
+.PP
+管理灵活单主机操作
+（FSMO）。
+.SS "fsmo seize [options]"
+.PP
+夺取角色。
+.SS "fsmo show"
+.PP
+显示角色。
+.SS "fsmo transfer [options]"
+.PP
+转移角色。
+.SS "gpo"
+.PP
+管理组策略对象（GPO）。
+.SS "gpo aclcheck [options]"
+.PP
+创建一个空 GPO。
+.PP
+检查所有 GPO 是否有
+匹配的 LDAP 与 DS ACL。
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.SS "gpo admxload [options]"
+.PP
+将 samba admx 文件
+加载到 sysvol
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-\-admx\-dir=ADMX_DIR
+.RS 4
+存储 admx 模板的目录
+.RE
+.SS "gpo backup gpo[options]"
+.PP
+备份一个 GPO。
+.PP
+\-H H
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-\-tmpdir=TMPDIR
+.RS 4
+用于复制策略文件的
+临时目录
+.RE
+.PP
+\-\-generalize
+.RS 4
+泛化 XML 实体以便恢复
+.RE
+.PP
+\-\-entities=ENT_FILE
+.RS 4
+导出定义恢复用 XML
+实体的文件
+.RE
+.SS "gpo create displayname [options]"
+.PP
+创建一个空 GPO。
+.SS "gpo cse list "
+.PP
+列出当前主机上已注册的
+客户端扩展（CSE）。
+.SS "gpo cse register cse_file cse_name [options]"
+.PP
+在当前主机上注册一个
+客户端扩展（CSE）。
+.PP
+此命令以 CSE 文件名为
+参数，并注册它以便在
+当前主机上应用策略。
+对于随当前版本 Samba
+分发的 CSE，这并非必需，
+但对于安装实验性 CSE
+或自定义构建的 CSE 有用。
+.PP
+\fIcse_file\fR
+参数必须是 CSE 的永久
+位置。register 命令不会
+将文件复制到其他目录。
+samba\-gpupdate 命令将
+从此命令指定的确切位置
+执行 CSE。
+.PP
+\-\-machine
+.RS 4
+是否将 CSE 注册为
+Machine 策略
+.RE
+.PP
+\-\-user
+.RS 4
+是否将 CSE 注册为
+User 策略
+.RE
+.SS "gpo cse unregister GUID"
+.PP
+从当前主机注销一个
+客户端扩展（CSE）。
+.PP
+此命令以唯一 GUID 为
+参数（代表一个已注册的
+CSE），并注销它在当前
+主机上应用策略。使用
+`samba\-tool gpo cse list`
+命令确定 CSE 的唯一 GUID。
+.SS "gpo del gpo [options]"
+.PP
+删除 GPO。
+.SS "gpo dellink container_dn gpo [options]"
+.PP
+从容器删除 GPO 链接。
+.SS "gpo fetch gpo [options]"
+.PP
+下载一个 GPO。
+.SS "gpo getinheritance container_dn [options]"
+.PP
+获取容器的继承标志。
+.SS "gpo getlink container_dn [options]"
+.PP
+列出容器的 GPO 链接。
+.SS "gpo list username [options]"
+.PP
+列出账户的 GPO。
+.SS "gpo listall"
+.PP
+列出所有 GPO。
+.SS "gpo listcontainers gpo [options]"
+.PP
+列出 GPO 的所有
+已链接容器。
+.SS "gpo load gpo [options]"
+.PP
+将策略加载到 GPO 上。
+.PP
+从标准输入读取 json
+直至 EOF，除非经
+\-\-content 提供了
+json 格式的文件。
+.PP
+示例 json_input：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+[
+    {
+        "keyname": "Software\ePolicies\eMozilla\eFirefox\eHomepage",
+        "valuename": "StartPage",
+        "class": "USER",
+        "type": "REG_SZ",
+        "data": "homepage"
+    },
+    {
+        "keyname": "Software\ePolicies\eMozilla\eFirefox\eHomepage",
+        "valuename": "URL",
+        "class": "USER",
+        "type": "REG_SZ",
+        "data": "google\&.com"
+    },
+    {
+        "keyname": "Software\eMicrosoft\eInternet Explorer\eToolbar",
+        "valuename": "IEToolbar",
+        "class": "USER",
+        "type": "REG_BINARY",
+        "data": [0]
+    },
+    {
+        "keyname": "Software\ePolicies\eMicrosoft\eInputPersonalization",
+        "valuename": "RestrictImplicitTextCollection",
+        "class": "USER",
+        "type": "REG_DWORD",
+        "data": 1
+    }
+    ]
+    
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+有效的 class 属性：
+MACHINE|USER|BOTH。
+数据数组被解释为字节。
+.PP
+\-\-machine\-ext\-name 与
+\-\-user\-ext\-name 选项
+是多值输入，分别设置
+GPO 上的
+gPCMachineExtensionNames
+与 gPCUserExtensionNames
+ldap 属性。这些属性必须
+设为正确的 GUID 名，
+Windows 组策略才能正常
+工作。这些 GUID 代表要在
+机器上应用的客户端扩展。
+Linux 组策略不强制此
+约束。默认提供
+{35378EAC\-683F\-11D2\-A89A\-00C04FBBCFA2}，
+它启用大多数注册表策略。
+.PP
+\-H H
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-\-content=CONTENT
+.RS 4
+策略输入的 JSON 文件
+.RE
+.PP
+\-\-machine\-ext\-name=MACHINE_EXTS
+.RS 4
+要添加到
+gPCMachineExtensionNames
+的机器扩展名
+.RE
+.PP
+\-\-user\-ext\-name=USER_EXTS
+.RS 4
+要添加到
+gPCUserExtensionNames
+的用户扩展名
+.RE
+.PP
+\-\-replace
+.RS 4
+替换现有组策略，
+而非合并
+.RE
+.SS "gpo manage security list gpo [options]"
+.PP
+从 sysvol 列出 Samba
+安全组策略。
+.PP
+此命令列出将应用于
+winbind 客户端的 sysvol
+安全设置。这些设置只
+适用于 AD DC。
+.PP
+示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool gpo manage security list {31B2F340\-016D\-11D2\-945F\-00C04FB984F9}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.SS "gpo manage security set gpo [options]"
+.PP
+将 Samba 安全组策略
+设置到 sysvol。
+.PP
+此命令将一项安全设置
+设置到 sysvol，以便应用
+于 winbind 客户端。不提供
+值将取消设置该策略。
+这些设置只适用于 AD DC。
+.PP
+示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool gpo manage security set {31B2F340\-016D\-11D2\-945F\-00C04FB984F9} MaxTicketAge 10
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+可能的策略：
+.PP
+MaxTicketAge
+.RS 4
+用户票据的最大生存期
+（小时）。
+.RE
+.PP
+MaxServiceAge
+.RS 4
+服务票据的最大生存期
+（分钟）。以分钟定义
+.RE
+.PP
+MaxRenewAge
+.RS 4
+用户票据续订的最大
+生存期（分钟）。
+.RE
+.PP
+MinimumPasswordAge
+.RS 4
+最小密码年龄（天）。
+.RE
+.PP
+MaximumPasswordAge
+.RS 4
+最大密码年龄（天）。
+.RE
+.PP
+MinimumPasswordLength
+.RS 4
+最小密码长度（字符）。
+.RE
+.PP
+PasswordComplexity
+.RS 4
+密码必须满足复杂性要求。
+1 为启用，0 为禁用。
+.RE
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+从 sysvol 列出 Samba
+安全组策略。
+.PP
+此命令列出将应用于
+winbind 客户端的 sysvol
+安全设置。这些设置只
+适用于 AD DC。
+.PP
+示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool gpo manage security list {31B2F340\-016D\-11D2\-945F\-00C04FB984F9}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.SS "gpo manage smb_conf list"
+.PP
+列出将应用于 winbind
+客户端的 sysvol 中的
+smb\&.conf 设置。
+.PP
+示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool gpo manage smb_conf list {31B2F340\-016D\-11D2\-945F\-00C04FB984F9}
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.SS "gpo manage smb_conf set gpo [value] [options]"
+.PP
+将一项 smb\&.conf 设置
+设置到 sysvol 或从中取消，
+以便应用于 winbind 客户端。
+.PP
+若提供了值，那就是所用的
+smb\&.conf 值；若未提供值，
+则移除该策略。
+.PP
+示例：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool gpo manage smb_conf set {31B2F340\-016D\-11D2\-945F\-00C04FB984F9} \*(Aqapply gpo policies\*(Aq yes
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.SS "gpo setinheritance container_dn block|inherit [options]"
+.PP
+在容器上设置继承标志。
+.SS "gpo setlink container_dn gpo [options]"
+.PP
+向容器添加或更新
+GPO 链接。
+.SS "gpo removegpo [options]"
+.PP
+显示 GPO 的信息。
+.PP
+从 GPO 移除策略。
+.PP
+从标准输入读取 json
+直至 EOF，除非经
+\-\-content 提供了
+json 格式的文件。
+.PP
+.if n \{\
+.RS 4
+.\}
+.nf
+Example json_input:
+[
+    {
+        "keyname": "Software\ePolicies\eMozilla\eFirefox\eHomepage",
+        "valuename": "StartPage",
+        "class": "USER",
+    },
+    {
+        "keyname": "Software\ePolicies\eMozilla\eFirefox\eHomepage",
+        "valuename": "URL",
+        "class": "USER",
+    },
+    {
+        "keyname": "Software\eMicrosoft\eInternet Explorer\eToolbar",
+        "valuename": "IEToolbar",
+        "class": "USER"
+    },
+    {
+        "keyname": "Software\ePolicies\eMicrosoft\eInputPersonalization",
+        "valuename": "RestrictImplicitTextCollection",
+        "class": "USER"
+    }
+]
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+有效的 class 属性：
+MACHINE|USER|BOTH
+.PP
+\-H H
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-\-content=CONTENT
+.RS 4
+策略输入的 JSON 文件
+.RE
+.PP
+\-\-machine\-ext\-name=MACHINE_EXTS
+.RS 4
+要从
+gPCMachineExtensionNames
+移除的机器扩展名
+.RE
+.PP
+\-\-user\-ext\-name=USER_EXTS
+.RS 4
+要从
+gPCUserExtensionNames
+移除的用户扩展名
+.RE
+.PP
+\-\-color=always|never|auto
+.RS 4
+如可用则使用颜色
+（默认：auto）
+.RE
+.SS "gpo restore displayname backup location [options]"
+.PP
+将 GPO 恢复到新容器。
+.PP
+\-H H
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-\-tmpdir=TMPDIR
+.RS 4
+用于复制策略文件的
+临时目录
+.RE
+.PP
+\-\-entities=ENTITIES
+.RS 4
+定义要插入 DOCTYPE 头
+的 XML 实体的文件
+.RE
+.PP
+\-\-restore\-metadata
+.RS 4
+保留旧 GPT\&.INI 文件
+及相关版本号
+.RE
+.SS "gpo show gpo [options]"
+.PP
+显示 GPO 的信息。
+.SS "gpo manage symlink list"
+.PP
+从 sysvol 列出 VGP
+符号链接组策略
+.SS "gpo manage symlink add"
+.PP
+向 sysvol 添加 VGP
+符号链接组策略
+.SS "gpo manage symlink remove"
+.PP
+从 sysvol 移除 VGP
+符号链接组策略
+.SS "gpo manage files list"
+.PP
+从 sysvol 列出 VGP
+文件组策略
+.SS "gpo manage files add"
+.PP
+向 sysvol 添加 VGP
+文件组策略
+.SS "gpo manage files remove"
+.PP
+从 sysvol 移除 VGP
+文件组策略
+.SS "gpo manage openssh list"
+.PP
+从 sysvol 列出 VGP
+OpenSSH 组策略
+.SS "gpo manage openssh set"
+.PP
+向 sysvol 设置 VGP
+OpenSSH 组策略
+.SS "gpo manage sudoers add"
+.PP
+向 sysvol 添加 Samba
+Sudoers 组策略。
+.SS "gpo manage sudoers list"
+.PP
+从 sysvol 列出 Samba
+Sudoers 组策略。
+.SS "gpo manage sudoers remove"
+.PP
+从 sysvol 移除 Samba
+Sudoers 组策略。
+.SS "gpo manage scripts startup list"
+.PP
+从 sysvol 列出 VGP
+启动脚本组策略
+.SS "gpo manage scripts startup add"
+.PP
+向 sysvol 添加 VGP
+启动脚本组策略
+.SS "gpo manage scripts startup remove"
+.PP
+从 sysvol 移除 VGP
+启动脚本组策略
+.SS "gpo manage motd list"
+.PP
+从 sysvol 列出 VGP
+MOTD 组策略。
+.SS "gpo manage motd set"
+.PP
+向 sysvol 设置 VGP
+MOTD 组策略
+.SS "gpo manage issue list"
+.PP
+从 sysvol 列出 VGP
+Issue 组策略。
+.SS "gpo manage issue set"
+.PP
+向 sysvol 设置 VGP
+Issue 组策略
+.SS "gpo manage access add"
+.PP
+向 sysvol 添加 VGP
+主机访问组策略
+.SS "gpo manage access list"
+.PP
+从 sysvol 列出 VGP
+主机访问组策略
+.SS "gpo manage access remove"
+.PP
+从 sysvol 移除 VGP
+主机访问组策略
+.SS "group"
+.PP
+管理组。
+.SS "group add groupname [options]"
+.PP
+创建一个新 AD 组。
+.SS "group create groupname [options]"
+.PP
+添加一个新 AD 组。这是
+samba\-tool group add
+命令的同义词，仅为兼容
+而提供。请改用
+samba\-tool group add
+。
+.SS "group addmembers groupname members [options]"
+.PP
+向 AD 组添加成员。
+.SS "group addunixattrs groupname gidnumber [options]"
+.PP
+向 Active Directory 域中的
+组账户添加 RFC2307 Unix
+属性。命令上指定的
+groupname 是
+sAMaccountName。
+.PP
+Unix（RFC2307）属性将
+添加到组账户。
+.PP
+向 smb\&.conf 添加
+\*(Aqidmap_ldb:use rfc2307 = Yes\*(Aq，
+以便将这些属性用于
+UID/GID 映射。
+.PP
+此命令可由 root userid
+或其他授权 userid 运行。
+\-H 或 \-\-URL= 选项可用于
+针对远程服务器执行命令。
+.PP
+示例1：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool group addunixattrs Group1 10000
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+示例1 显示如何向域中
+启用的组账户添加
+RFC2307 属性。
+.PP
+组的 Unix ID 将设为
+\*(Aq10000\*(Aq，前提是
+此 ID 尚未在使用中。
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.SS "group delete groupname [options]"
+.PP
+删除一个 AD 组。
+.SS "group edit groupname"
+.PP
+编辑一个组 AD 对象。
+.PP
+\-\-editor=EDITOR
+.RS 4
+指定要使用的编辑器，
+而非系统默认编辑器；
+若未设置系统默认，
+则用 \*(Aqvi\*(Aq。
+.RE
+.SS "group list"
+.PP
+列出所有组。
+.SS "group listmembers groupname [options]"
+.PP
+列出指定 AD 组的
+所有成员。
+.PP
+默认列出 sAMAccountName。
+若没有 sAMAccountName
+可用，则改用 CN。
+.PP
+\-\-full\-dn
+.RS 4
+列出可分辨名，而非
+sAMAccountName。
+.RE
+.PP
+\-\-hide\-expired
+.RS 4
+不列出已过期的组成员。
+.RE
+.PP
+\-\-hide\-disabled
+.RS 4
+不列出已禁用的组成员。
+.RE
+.SS "group move groupname new_parent_dn [options]"
+.PP
+此命令将组移入指定的
+组织单位或容器。
+.PP
+命令上指定的 groupname
+是 sAMAccountName。
+.PP
+组织单位或容器的名称可
+指定为完整 DN，或不带
+domainDN 部分。
+.PP
+
+.SS "group removemembers groupname members [options]"
+.PP
+从指定的 AD 组移除成员。
+.SS "group show groupname [options]"
+.PP
+显示组对象及其属性。
+.SS "group stats [options]"
+.PP
+显示组与组成员资格
+总体的统计信息。
+.SS "group rename groupname [options]"
+.PP
+重命名组及相关属性。
+.PP
+此命令允许设置组的名称
+相关属性。组的 CN 将自动
+重命名。组的 CN 将是
+sAMAccountName。使用
+\-\-force\-new\-cn 选项
+可手动指定新 CN，使用
+\-\-reset\-cn 可重置此更改。
+.PP
+使用空属性值可移除
+指定的属性。
+.PP
+命令上指定的 groupname
+是 sAMAccountName。
+.PP
+\-\-force\-new\-cn=NEW_CN
+.RS 4
+指定一个新 CN（RDN），
+而不使用 sAMAccountName。
+.RE
+.PP
+\-\-reset\-cn
+.RS 4
+将 CN 设为 sAMAccountName。
+.RE
+.PP
+\-\-mail\-address=MAIL_ADDRESS
+.RS 4
+新邮件地址
+.RE
+.PP
+\-\-samaccountname=SAMACCOUNTNAME
+.RS 4
+新账户名
+（sAMAccountName/登录名）
+.RE
+.SS "ldapcmp \fIURL1\fR \fIURL2\fR \fIdomain|configuration|schema|dnsdomain|dnsforest\fR [options]"
+.PP
+比较两个 LDAP 数据库。
+.SS "ntacl"
+.PP
+管理 NT ACL。
+.SS "ntacl changedomsid original-domain-SID new-domain-SID file [options]"
+.PP
+更改 ACL 的域 SID。当机器
+的 SID 意外改变，或数据集
+已通过备份/恢复或 rsync
+复制到另一台机器时，可用
+它更改 acl_xattr 中的
+所有条目。
+.PP
+\-\-use\-ntvfs
+.RS 4
+将 ACL 直接设置到 TDB
+或 xattr。POSIX 权限将
+不被改变，只存储 NT ACL。
+.RE
+.PP
+\-\-service=SERVICE
+.RS 4
+指定要使用的 smb\&.conf
+服务名。此选项与
+\-\-use\-s3fs 选项结合
+使用时是必需的。
+.RE
+.PP
+\-\-use\-s3fs
+.RS 4
+经 VFS 层为默认 s3fs
+文件服务器设置 ACL。
+此选项需要一个
+smb\&.conf 服务，由
+\-\-service=SERVICE
+选项指定。
+.RE
+.PP
+\-\-xattr\-backend=[native|tdb]
+.RS 4
+指定 xattr 后端类型
+（native fs 或 tdb）。
+.RE
+.PP
+\-\-eadb\-file=EADB_FILE
+.RS 4
+存储属性的 tdb 文件名。
+.RE
+.PP
+\-\-recursive
+.RS 4
+递归地为目录及其内容
+设置 ACL。
+.RE
+.PP
+\-\-follow\-symlinks
+.RS 4
+在指定 \-\-recursive 时
+跟随符号链接。
+.RE
+.PP
+\-\-verbose
+.RS 4
+详细列出正在处理的文件
+与 ACL。
+.RE
+.SS "ntacl getdosinfo file [options]"
+.PP
+从 xattr 获取文件的
+DOS 信息。
+.SS "ntacl get file [options]"
+.PP
+获取文件上的 ACL。
+.SS "ntacl set acl file [options]"
+.PP
+在文件上设置 ACL。
+.SS "ntacl sysvolcheck"
+.PP
+检查 sysvol ACL 是否与
+默认值匹配（包括 GPO 上
+正确的 ACL）。
+.SS "ntacl sysvolreset"
+.PP
+将 sysvol ACL 重置为
+默认值（包括 GPO 上
+正确的 ACL）。
+.SS "ou"
+.PP
+管理组织单位（OU）。
+.SS "ou add ou_dn [options]"
+.PP
+添加一个新组织单位。
+.PP
+组织单位的名称可指定为
+完整 DN，或不带
+domainDN 部分。
+.PP
+\-\-description=DESCRIPTION
+.RS 4
+指定 OU 的描述。
+.RE
+.SS "ou create ou_dn [options]"
+.PP
+添加一个新组织单位。
+这是
+samba\-tool ou add
+命令的同义词，仅为兼容
+而提供。请改用
+samba\-tool ou add
+。
+.SS "ou delete ou_dn [options]"
+.PP
+删除一个组织单位。
+.PP
+组织单位的名称可指定为
+完整 DN，或不带
+domainDN 部分。
+.PP
+\-\-force\-subtree\-delete
+.RS 4
+递归删除组织单位及
+所有子项。
+.RE
+.SS "ou list [options]"
+.PP
+列出所有组织单位。
+.PP
+\-\-full\-dn
+.RS 4
+显示包括基 DN 的 DN。
+.RE
+.SS "ou listobjects ou_dn [options]"
+.PP
+列出组织单位中的
+所有对象。
+.PP
+组织单位的名称可指定为
+完整 DN，或不带
+domainDN 部分。
+.PP
+\-\-full\-dn
+.RS 4
+显示包括基 DN 的 DN。
+.RE
+.PP
+\-r|\-\-recursive
+.RS 4
+递归列出对象。
+.RE
+.SS "ou move old_ou_dn new_parent_dn [options]"
+.PP
+移动一个组织单位。
+.PP
+组织单位的名称可指定为
+完整 DN，或不带
+domainDN 部分。
+.SS "ou rename old_ou_dn new_ou_dn [options]"
+.PP
+重命名一个组织单位。
+.PP
+组织单位的名称可指定为
+完整 DN，或不带
+domainDN 部分。
+.SS "processes"
+.PP
+列出 samba 服务器进程。
+.PP
+若未显示任何进程，但
+Samba 正在运行，可能是
+samba\-tool 未找到正确的
+smb\&.conf，需要使用
+\-s/\-\-configfile。
+.PP
+\-\-name=NAME
+.RS 4
+显示与给定名称关联的进程。
+.RE
+.PP
+\-\-pid=PID
+.RS 4
+显示与 PID 关联的名称。
+.RE
+.SS "rodc"
+.PP
+管理只读域控制器（RODC）。
+.SS "rodc preload SID|DN|accountname [options]"
+.PP
+为 RODC 预加载一个账户。
+.SS "schema"
+.PP
+管理与查询架构。
+.SS "schema attribute modify attribute [options]"
+.PP
+修改架构中属性的行为。
+.SS "schema attribute show attribute [options]"
+.PP
+显示属性的架构定义。
+.SS "schema attribute show_oc attribute [options]"
+.PP
+显示可（MAY）或必须（MUST）
+包含此属性的对象类。
+.SS "schema objectclass show objectclass [options]"
+.PP
+显示对象类的架构定义。
+.SS "service\-account"
+.PP
+服务账户管理。
+.SS "service-account list"
+.PP
+列出域上的服务账户。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式
+查看服务账户。
+.RE
+.SS "service-account view"
+.PP
+查看域上的单个服务账户。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要查看的服务账户的
+账户名（必填）。
+.RE
+.SS "service-account create"
+.PP
+在域上创建一个新服务账户。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+服务账户的账户名（必填）。
+.RE
+.PP
+\-\-dns\-host\-name
+.RS 4
+此服务账户的 DNS 主机名
+（必填）。
+.RE
+.PP
+\-\-group\-msa\-membership
+.RS 4
+可选的组 MSA 成员资格
+SDDL。
+.RE
+.PP
+\-\-managed\-password\-interval
+.RS 4
+托管密码刷新间隔（天）。
+.RE
+.SS "service-account modify"
+.PP
+修改域上的现有服务账户。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+服务账户的账户名（必填）。
+.RE
+.PP
+\-\-dns\-host\-name
+.RS 4
+更新此服务账户的
+DNS 主机名。
+.RE
+.PP
+\-\-group\-msa\-membership
+.RS 4
+更新组 MSA 成员资格 SDDL。
+.RE
+.SS "service-account delete"
+.PP
+删除域上的服务账户。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+要删除的服务账户的账户名。
+.RE
+.SS "service\-account group\-msa\-membership"
+.PP
+服务账户组 MSA 成员资格
+管理。
+.SS "service-account group-msa-membership show"
+.PP
+显示服务账户的组 MSA
+成员资格。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+服务账户的账户名（必填）。
+.RE
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式返回。
+.RE
+.SS "service-account group-msa-membership add"
+.PP
+向服务账户的组 MSA
+成员资格添加一个主体。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+服务账户的账户名（必填）。
+.RE
+.PP
+\-\-principal
+.RS 4
+要添加的主体的名称、
+DN 或 SID。
+.RE
+.SS "service-account group-msa-membership remove"
+.PP
+从服务账户的组 MSA
+成员资格移除一个主体。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.PP
+\-\-name
+.RS 4
+服务账户的账户名（必填）。
+.RE
+.PP
+\-\-principal
+.RS 4
+要移除的主体的名称、
+DN 或 SID。
+.RE
+.SS "shell"
+.PP
+打开交互式 Samba
+Python shell。
+.SS "shell [options]"
+.PP
+为 Samba ldb 连接打开
+交互式 Python shell。
+.PP
+\-H, \-\-URL
+.RS 4
+数据库或目标服务器的
+LDB URL。
+.RE
+.SS "sites"
+.PP
+管理站点。
+.SS "sites list [options]"
+.PP
+列出站点。
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式输出
+.RE
+.SS "sites view site [options]"
+.PP
+查看站点详情。
+.SS "sites create site [options]"
+.PP
+创建一个新站点。
+.SS "sites remove site [options]"
+.PP
+删除一个现有站点。
+.SS "sites subnet list site [options]"
+.PP
+列出站点的子网。
+.PP
+\-\-json
+.RS 4
+以 JSON 而非列表形式输出
+.RE
+.SS "sites subnet view subnet [options]"
+.PP
+查看子网详情。
+.SS "sites subnet create subnet site-of-subnet [options]"
+.PP
+创建一个新子网。
+.SS "sites subnet remove subnet [options]"
+.PP
+删除一个现有子网。
+.SS "sites subnet set-site subnet site-of-subnet [options]"
+.PP
+将子网指派给站点。
+.SS "spn"
+.PP
+管理服务主体名（SPN）。
+.SS "spn add name user [options]"
+.PP
+创建一个新 SPN。
+.SS "spn delete name [user] [options]"
+.PP
+删除一个现有 SPN。
+.SS "spn list user [options]"
+.PP
+列出给定用户的 SPN。
+.SS "testparm"
+.PP
+检查配置文件的语法。
+.SS "time"
+.PP
+检索服务器上的时间。
+.SS "user"
+.PP
+管理用户。
+.SS "user add username [password]"
+.PP
+向 Active Directory 域
+添加一个新用户。
+.SS "user addunixattrs username uid-number [options]"
+.PP
+向用户添加 RFC2307 属性。
+.PP
+此命令向 Active Directory
+域中的用户账户添加
+Unix 属性。
+.PP
+命令上指定的 username
+是 sAMaccountName。
+.PP
+你必须提供一个唯一的 uid。
+.PP
+Unix（RFC2307）属性将
+添加到用户账户。
+.PP
+若你用 \*(Aq\-\-gid\-number\*(Aq
+提供组 id，这将用于用户
+的 Unix \*(AqgidNumber\*(Aq
+属性。
+.PP
+若未提供
+\*(Aq\-\-gid\-number\*(Aq，
+用户的 Unix gidNumber 将
+设为在 \*(AqDomain Users\*(Aq
+中找到的那个，这意味着
+Domain Users 必须有
+gidNumber 属性。
+.PP
+若未提供 \*(Aq\-\-unix\-home\*(Aq，
+用户的 Unix 主目录将设为
+/home/DOMAIN/username。
+.PP
+若未提供
+\*(Aq\-\-login\-shell\*(Aq，
+用户的 Unix 登录 shell
+将设为 \*(Aq/bin/sh\*(Aq
+.PP
+若未提供 \-\-\-gecos\*(Aq，
+用户的 Unix gecos 字段将
+设为用户的 \*(AqCN\*(Aq 属性。
+.PP
+向 DC 上的 smb\&.conf 添加
+\*(Aqidmap_ldb:use rfc2307 = Yes\*(Aq，
+以便将这些属性用于
+UID/GID 映射。
+.PP
+此命令可由 root userid
+或其他授权 userid 运行。
+\-H 或 \-\-URL= 选项可用于
+针对远程服务器执行命令。
+.PP
+示例1：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool user addunixattrs User1 10001
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+示例1 显示如何向域中
+启用的用户账户添加
+RFC2307 属性，Domain Users
+将被设为用户的 gidNumber。
+.PP
+用户的 Unix ID 将设为
+\*(Aq10001\*(Aq，前提是
+此 ID 尚未在使用中。
+.PP
+示例2：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool user addunixattrs User2 10002 \-\-gid\-number=10001 \-\-unix\-home=/home/User2
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+示例2 显示如何向域中
+启用的用户账户添加
+RFC2307 属性。
+.PP
+用户的 Unix ID 将设为
+\*(Aq10002\*(Aq，前提是
+此 ID 尚未在使用中。
+.PP
+用户的 gidNumber 属性
+将设为 \*(Aq10001\*(Aq
+.PP
+用户的 Unix 主目录将
+设为 \*(Aq/home/user2\*(Aq
+.PP
+示例3：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+samba\-tool user addunixattrs User3 10003 \-\-gid\-number=10001 \-\-login\-shell=/bin/false \-\-gecos=\*(AqUser3 test\*(Aq
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+示例3 显示如何向域中
+启用的用户账户添加
+RFC2307 属性。
+.PP
+用户的 Unix ID 将设为
+\*(Aq10003\*(Aq，前提是此 ID
+尚未在使用中。用户的
+gidNumber 属性将设为
+\*(Aq10001\*(Aq。用户的 Unix
+登录 shell 将设为
+\*(Aq/bin/false\*(Aq。用户的
+gecos 字段将设为
+\*(AqUser3 test\*(Aq。
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.PP
+\-\-gid\-number=GROUP_ID
+.RS 4
+用户的 Unix/RFC2307 GID
+.RE
+.PP
+\-\-unix\-home=DIR
+.RS 4
+用户的 Unix/RFC2307 主目录
+.RE
+.PP
+\-\-login\-shell=SHELL
+.RS 4
+用户的 Unix/RFC2307 登录 shell
+.RE
+.PP
+\-\-gecos=GECOS
+.RS 4
+用户的 Unix/RFC2307 GECOS 字段
+.RE
+.PP
+\-\-uid=USER_ID
+.RS 4
+用户的 Unix/RFC2307 用户 id
+.RE
+.SS "user create username [password]"
+.PP
+添加一个新用户。这是
+samba\-tool user add
+命令的同义词，仅为兼容
+而提供。请改用
+samba\-tool user add
+。
+.SS "user delete username [options]"
+.PP
+删除一个现有用户账户。
+.SS "user disable username"
+.PP
+禁用一个用户账户。
+.PP
+\-\-remove\-supplemental\-groups
+.RS 4
+将用户从所有组移除，
+但保留主组。
+.RE
+.SS "user edit username"
+.PP
+编辑用户账户 AD 对象。
+.PP
+\-\-editor=EDITOR
+.RS 4
+指定要使用的编辑器，
+而非系统默认编辑器；
+若未设置系统默认，
+则用 \*(Aqvi\*(Aq。
+.RE
+.SS "user enable username"
+.PP
+启用一个用户账户。
+.SS "user list"
+.PP
+列出所有用户。
+.PP
+默认列出用户的
+sAMAccountName。
+.PP
+\-\-full\-dn
+.RS 4
+列出用户的可分辨名，
+而非 sAMAccountName。
+.RE
+.PP
+\-b BASE_DN|\-\-base\-dn=BASE_DN
+.RS 4
+指定要使用的基 DN。
+只列出指定基 DN 下的用户。
+.RE
+.PP
+\-\-hide\-expired
+.RS 4
+不列出已过期的用户账户。
+.RE
+.PP
+\-\-hide\-disabled
+.RS 4
+不列出已禁用的用户账户。
+.RE
+.PP
+\-\-locked\-only
+.RS 4
+只列出已锁定的用户账户。
+.RE
+.SS "user setprimarygroup username primarygroupname"
+.PP
+设置用户账户的主组。
+.SS "user getgroups username"
+.PP
+获取用户账户的直接
+组成员资格。
+.SS "user show username [options]"
+.PP
+显示一个用户 AD 对象。
+.PP
+\-\-attributes=USER_ATTRS
+.RS 4
+将打印的属性的
+逗号分隔列表。
+.RE
+.SS "user move username new_parent_dn [options]"
+.PP
+此命令将用户账户移入
+指定的组织单位或容器。
+.PP
+命令上指定的 username
+是 sAMAccountName。
+.PP
+组织单位或容器的名称可
+指定为完整 DN，或不带
+domainDN 部分。
+.SS "user password [options]"
+.PP
+更改用户账户的密码
+（认证中提供的那个）。
+.SS "user rename username [options]"
+.PP
+重命名用户及相关属性。
+.PP
+此命令允许设置用户的
+名称相关属性。用户的 CN
+将自动重命名。用户的新
+CN 将由组合 given\-name、
+initials 与 surname 构成。
+如有需要，initials 后将
+自动附加一个点
+（\*(Aq\&.\*(Aq）。使用
+\-\-force\-new\-cn 选项可
+手动指定新 CN，使用
+\-\-reset\-cn 可重置此更改。
+.PP
+使用空属性值可移除
+指定的属性。
+.PP
+命令上指定的 username
+是 sAMAccountName。
+.PP
+\-\-surname=SURNAME
+.RS 4
+新姓
+.RE
+.PP
+\-\-given\-name=GIVEN_NAME
+.RS 4
+新名
+.RE
+.PP
+\-\-initials=INITIALS
+.RS 4
+新首字母缩写
+.RE
+.PP
+\-\-force\-new\-cn=NEW_CN
+.RS 4
+指定一个新 CN（RDN），
+而不使用名、首字母缩写
+与姓的组合。
+.RE
+.PP
+\-\-reset\-cn
+.RS 4
+将 CN 设为名、首字母
+缩写与姓的默认组合。
+.RE
+.PP
+\-\-display\-name=DISPLAY_NAME
+.RS 4
+新显示名
+.RE
+.PP
+\-\-mail\-address=MAIL_ADDRESS
+.RS 4
+新电子邮件地址
+.RE
+.PP
+\-\-samaccountname=SAMACCOUNTNAME
+.RS 4
+新账户名
+（sAMAccountName/登录名）
+.RE
+.PP
+\-\-upn=UPN
+.RS 4
+新用户主体名
+.RE
+.SS "user sensitive accountname [show|on|off] [options]"
+.PP
+为账户设置/取消或显示
+UF_NOT_DELEGATED。
+.PP
+\-H URL, \-\-URL=URL
+.RS 4
+数据库或目标服务器的
+LDB URL
+.RE
+.SS "user setexpiry username [options]"
+.PP
+设置用户账户的过期。
+.SS "user setpassword username [options]"
+.PP
+设置或重置用户账户的密码。
+.SS "user unlock username [options]"
+.PP
+此命令解锁 Active Directory
+域中的用户账户。
+.SS "user getpassword username [options]"
+.PP
+获取用户账户的密码。
+.SS "user get-kerberos-ticket username [options]"
+.PP
+以该账户身份获取 Kerberos
+票据授予票据。
+.SS "user syncpasswords --cache-ldb-initialize [options]"
+.PP
+使用可选脚本同步所有
+用户账户的密码。
+.PP
+注意，此命令应只在单个
+域控制器上运行（通常是
+PDC\-emulator）。
+.SS "user auth policy assign username [options]"
+.PP
+为用户设置指派的认证策略。
+.PP
+\-\-policy
+.RS 4
+要指派的认证策略名，
+或留空以移除。
+.RE
+.SS "user auth policy remove username"
+.PP
+从用户移除指派的认证策略。
+.SS "user auth policy view username"
+.PP
+查看用户的指派认证策略。
+.SS "user auth silo assign username [options]"
+.PP
+为用户设置指派的认证孤岛。
+.PP
+\-\-silo
+.RS 4
+要指派的认证孤岛名，
+或留空以移除。
+.RE
+.SS "user auth silo remove username"
+.PP
+从用户移除指派的认证孤岛。
+.SS "user auth silo view username"
+.PP
+查看用户的指派认证孤岛。
+.SS "vampire [options] \fIdomain\fR"
+.PP
+加入远程 AD 域并将其同步
+到本地服务器。请注意，
+samba\-tool vampire
+已弃用，请改用
+samba\-tool domain join
+。
+.SS "visualize [options] \fIsubcommand\fR"
+.PP
+生成 Samba 网络状态的
+图形表示。要弄清复制图
+中发生了什么，有时使用
+可视化会有所帮助。
+.PP
+有两个子命令、两种图形
+模式，以及（大致）关于
+权威位置的两种操作模式。
+.SS "操作模式"
+.PP
+samba\-tool visualize ntdsconn
+.RS 4
+查看 NTDS 连接。
+.RE
+.PP
+samba\-tool visualize reps
+.RS 4
+查看 repsTo 与 repsFrom 对象。
+.RE
+.PP
+samba\-tool visualize uptodateness
+.RS 4
+查看 uptodateness 向量
+所示的复制滞后。
+.RE
+.SS "图形模式"
+.PP
+\-\-distance
+.RS 4
+DC 之间的距离在终端中
+以矩阵显示。
+.RE
+.PP
+\-\-dot
+.RS 4
+生成 Graphviz dot 输出
+（用于 ntdsconn 与 reps
+模式）。用 dot 或 xdot
+查看时，这将网络显示为
+图，DC 为顶点、连接为边。
+某些类型的退化边以不同
+颜色或线型显示。
+.RE
+.PP
+\-\-xdot
+.RS 4
+如
+[\-\-dot]
+那样生成 Graphviz dot
+输出，并尝试用
+/usr/bin/xdot
+立即查看它。
+.RE
+.PP
+\-r
+.RS 4
+通常，
+samba\-tool
+与一个数据库对话；使用
+[\-r]
+选项时，将尝试联系第一
+个数据库所知的所有 DC。
+这对
+samba\-tool visualize uptodateness
+与
+samba\-tool visualize reps
+是必需的，因为
+repsFrom/To 对象不被复制，
+且它能揭示其他模式中的
+复制问题。
+.RE
+.SS "help"
+.PP
+给出用法信息。
+.SH "版本"
+.PP
+此 man 页对 Samba 套件的
+4\&.23\&.6\-Ubuntu\-4\&.23\&.6+dfsg\-1ubuntu2\&.8
+版本是完整的。
+.SH "作者"
+.PP
+原始 Samba 软件及相关
+实用程序由 Andrew Tridgell
+创建。Samba 现由 Samba
+Team 作为开源项目开发，
+方式类似于 Linux 内核的
+开发方式。
