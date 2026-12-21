@@ -1,0 +1,964 @@
+.ll 140
+'\" t
+.\"     Title: apt-ftparchive
+.\"    Author: Jason Gunthorpe
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 29\ \&January\ \&2023
+.\"    Manual: APT
+.\"    Source: APT 3.2.2
+.\"  Language: English
+.\"
+.TH "APT\-FTPARCHIVE" "9" "29\ \&January\ \&2023" "APT 3.2.2" "APT 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+apt-ftparchive \- 生成索引文件的工具
+.SH "概述"
+.HP \w'\fBapt\-ftparchive\fR\ 'u
+\fBapt\-ftparchive\fR [\fB\-dsq\fR] [\fB\-\-md5\fR] [\fB\-\-delink\fR] [\fB\-\-readonly\fR] [\fB\-\-contents\fR] [\fB\-\-arch\ \fR\fB\fIarchitecture\fR\fR] [\fB\-o=\fR\fB\fIconfig_string\fR\fR] [\fB\-c=\fR\fB\fIconfig_file\fR\fR] {packages\ \fIpath\fR\ [\fIoverride\-file\fR\ [\fIpathprefix\fR]]  | sources\ \fIpath\fR\ [\fIoverride\-file\fR\ [\fIpathprefix\fR]]  | contents\ \fIpath\fR  | release\ \fIpath\fR  | generate\ \fIconfig_file\fR\ \fIsection\fR...  | clean\ \fIconfig_file\fR  | {\-v\ |\ \-\-version} | {\-h\ |\ \-\-help}}
+.SH "描述"
+.PP
+\fBapt\-ftparchive\fR
+是生成 APT 用来访问发行版源的
+索引文件的命令行工具\&.
+索引文件应在源站上
+根据该站的内容生成\&.
+.PP
+\fBapt\-ftparchive\fR
+是
+\fBdpkg-scanpackages\fR(1)
+程序的超集，
+通过
+packages
+命令包含了其全部功能\&.
+它还包含一个内容文件生成器
+contents，
+以及一种精细的手段，
+可为完整存档的生成过程编写\*(Aq脚本\*(Aq\&.
+.PP
+在内部，
+\fBapt\-ftparchive\fR
+可使用二进制数据库
+缓存 \&.deb 文件的内容，
+且除
+\fBgzip\fR(1)\&.
+外不依赖任何外部程序
+执行完整的 generate 时，
+它会自动进行文件变更检查，
+并构建所需的压缩输出文件\&.
+.PP
+除非给出了
+\fB\-h\fR, 或
+\fB\-\-help\fR
+选项，
+否则必须给出下面的命令之一\&.
+.PP
+\fBpackages\fR
+.RS 4
+packages 命令从目录树生成软件包文件\&.
+它取给定的目录，
+递归搜索其中的 \&.deb 文件，
+并为每个文件向 stdout 输出一条软件包记录\&.
+此命令大致等同于
+\fBdpkg-scanpackages\fR(1)\&.
+.sp
+选项
+\fB\-\-db\fR
+可用于指定二进制缓存数据库\&.
+.RE
+.PP
+\fBsources\fR
+.RS 4
+sources
+命令从目录树生成源索引文件\&.
+它取给定的目录，
+递归搜索其中的 \&.dsc 文件，
+并为每个文件向 stdout 输出一条源记录\&.
+此命令大致等同于
+\fBdpkg-scansources\fR(1)\&.
+.sp
+若指定了覆盖文件，
+则会查找扩展名为 \&.src 的源覆盖文件\&.
+\-\-source\-override 选项
+可用于更改将使用的源覆盖文件\&.
+.RE
+.PP
+\fBcontents\fR
+.RS 4
+contents
+命令从目录树生成内容文件\&.
+它取给定的目录，
+递归搜索其中的 \&.deb 文件，
+并从每个文件读取文件列表\&.
+然后它排序并向 stdout 写出
+文件与软件包对应的列表\&.
+目录不会写入输出\&.
+若多个软件包拥有同一文件，
+则输出中每个软件包以逗号分隔\&.
+.sp
+选项
+\fB\-\-db\fR
+可用于指定二进制缓存数据库\&.
+.RE
+.PP
+\fBrelease\fR
+.RS 4
+release
+命令从目录树生成 Release 文件\&.
+它递归搜索给定目录，
+默认查找未压缩和已压缩的
+Packages,
+Sources,
+Contents,
+Components
+和
+icons
+文件，
+以及
+Release,
+Index
+和
+md5sum\&.txt
+文件
+（APT::FTPArchive::Release::Default\-Patterns）\&.
+可在
+APT::FTPArchive::Release::Patterns
+中列出以添加更多文件名模式\&.
+然后它向 stdout 写出一个
+Release
+文件，
+其中（默认）包含每个文件的
+MD5、SHA1、SHA256 和 SHA512 摘要\&.
+.sp
+Release 文件中附加元数据字段的值
+取自
+APT::FTPArchive::Release
+下相应的变量，
+例如
+APT::FTPArchive::Release::Origin\&.
+支持的字段有
+Origin,
+Label,
+Suite,
+Version,
+Codename,
+Date,
+NotAutomatic,
+ButAutomaticUpgrades,
+Acquire\-By\-Hash,
+Valid\-Until,
+Signed\-By,
+Architectures,
+Components
+和
+Description\&.
+.RE
+.PP
+\fBgenerate\fR
+.RS 4
+generate
+命令设计为可从 cron 脚本运行，
+并按给定的配置文件构建索引\&.
+配置语言提供了一种灵活的手段，
+可指定从哪些目录构建哪些索引文件，
+也提供了一种简单手段
+来维护所需的设置\&.
+.RE
+.PP
+\fBclean\fR
+.RS 4
+clean
+命令通过删除任何不再需要的记录，
+整理给定配置文件所用的数据库\&.
+.RE
+.SH "generate 配置"
+.PP
+generate
+命令使用配置文件
+来描述将要生成的存档\&.
+它遵循典型的 ISC 配置格式，
+如 bind 8 和 dhcpd 等 ISC 工具所示\&.
+\fBapt.conf\fR(5)
+包含语法说明\&.
+请注意，generate 配置
+以分节方式解析，
+而
+\fBapt.conf\fR(5)
+以树方式解析\&.
+这仅影响作用域标签的处理方式\&.
+.PP
+generate 配置有四个独立的节，
+每节在下文说明\&.
+.SS "Dir 节"
+.PP
+Dir
+节定义定位生成过程中
+所需文件所需的标准目录\&.
+这些目录会加到后面各节定义的
+某些相对路径之前，
+以产生完整的绝对路径\&.
+.PP
+\fBArchiveDir\fR
+.RS 4
+指定 FTP 存档的根，
+在标准 Debian 配置中，
+这是包含
+ls\-LR
+和 dist 节点的目录\&.
+.RE
+.PP
+\fBOverrideDir\fR
+.RS 4
+指定覆盖文件的位置\&.
+.RE
+.PP
+\fBCacheDir\fR
+.RS 4
+指定缓存文件的位置\&.
+.RE
+.PP
+\fBFileListDir\fR
+.RS 4
+指定文件列表文件的位置，
+若使用了下文的
+FileList
+设置\&.
+.RE
+.SS "Default 节"
+.PP
+Default
+节指定默认值，
+以及控制生成器运行的设置\&.
+其他节可用逐节设置覆盖这些默认值\&.
+.PP
+\fBPackages::Compress\fR
+.RS 4
+设置软件包索引文件
+要使用的默认压缩方案\&.
+它是一个字符串，
+包含以空格分隔的列表，
+其中至少一种是经
+\fBAPT::Compressor\fR
+配置作用域配置的压缩器\&.
+所有压缩方案的默认值都是 \*(Aq\&. gzip\*(Aq\&.
+.RE
+.PP
+\fBPackages::Extensions\fR
+.RS 4
+设置作为软件包文件的
+文件扩展名的默认列表\&.
+其默认值为 \*(Aq\&.deb\*(Aq\&.
+.RE
+.PP
+\fBSources::Compress\fR
+.RS 4
+这与
+Packages::Compress
+类似，
+只是它控制 Sources 文件的压缩\&.
+.RE
+.PP
+\fBSources::Extensions\fR
+.RS 4
+设置作为源文件的
+文件扩展名的默认列表\&.
+其默认值为 \*(Aq\&.dsc\*(Aq\&.
+.RE
+.PP
+\fBContents::Compress\fR
+.RS 4
+这与
+Packages::Compress
+类似，
+只是它控制 Contents 文件的压缩\&.
+.RE
+.PP
+\fBTranslation::Compress\fR
+.RS 4
+这与
+Packages::Compress
+类似，
+只是它控制 Translation\-en 主文件的压缩\&.
+.RE
+.PP
+\fBDeLinkLimit\fR
+.RS 4
+指定每次运行要去链接
+（并以硬链接替换）的千字节数\&.
+这与逐节的
+External\-Links
+设置结合使用\&.
+.RE
+.PP
+\fBFileMode\fR
+.RS 4
+指定所有已创建索引文件的模式\&.
+其默认值为 0644\&.
+所有索引文件都设置为此模式，
+不考虑 umask\&.
+.RE
+.PP
+\fBLongDescription\fR
+.RS 4
+指定长描述应包含在
+Packages
+文件中，
+还是拆分到主
+Translation\-en
+文件中\&.
+.RE
+.SS "TreeDefault 节"
+.PP
+设置专用于
+Tree
+节的默认值\&.
+所有这些变量都是替换变量，
+其中的字符串 $(DIST)、$(SECTION) 和 $(ARCH)
+会被替换为各自的值\&.
+.PP
+\fBMaxContentsChange\fR
+.RS 4
+设置每天生成的内容文件的千字节数\&.
+内容文件以轮转方式处理，
+因此在数天内它们都会被重建\&.
+.RE
+.PP
+\fBContentsAge\fR
+.RS 4
+控制内容文件在不改变的情况下
+允许被检查的天数\&.
+若超过此限制，
+内容文件的 mtime 会被更新\&.
+若软件包文件以某种方式改变，
+而不会导致新的内容文件，
+就会发生这种情况
+[例如编辑覆盖文件]\&.
+允许暂缓，
+希望会安装新的 \&.debs，
+反正需要新文件\&.
+默认值为 10，
+单位为天\&.
+.RE
+.PP
+\fBDirectory\fR
+.RS 4
+设置 \&.deb 目录树的顶层\&. 默认为
+$(DIST)/$(SECTION)/binary\-$(ARCH)/
+.RE
+.PP
+\fBSrcDirectory\fR
+.RS 4
+设置源软件包目录树的顶层\&. 默认为
+$(DIST)/$(SECTION)/source/
+.RE
+.PP
+\fBPackages\fR
+.RS 4
+设置输出的 Packages 文件\&. 默认为
+$(DIST)/$(SECTION)/binary\-$(ARCH)/Packages
+.RE
+.PP
+\fBSources\fR
+.RS 4
+设置输出的 Sources 文件\&. 默认为
+$(DIST)/$(SECTION)/source/Sources
+.RE
+.PP
+\fBTranslation\fR
+.RS 4
+设置输出的 Translation\-en 主文件，
+其中含长描述，
+若它们不应包含在 Packages 文件中\&. 默认为
+$(DIST)/$(SECTION)/i18n/Translation\-en
+.RE
+.PP
+\fBInternalPrefix\fR
+.RS 4
+设置路径前缀，
+它使符号链接被视为内部链接
+而非外部链接\&. 默认为
+$(DIST)/$(SECTION)/
+.RE
+.PP
+\fBContents\fR
+.RS 4
+设置输出的 Contents 文件\&. 默认为
+$(DIST)/$(SECTION)/Contents\-$(ARCH)\&.
+若此设置使多个 Packages 文件
+映射到单个 Contents 文件
+（如默认情况），
+则
+\fBapt\-ftparchive\fR
+会自动将那些软件包文件整合在一起\&.
+.RE
+.PP
+\fBContents::Header\fR
+.RS 4
+设置要加到内容输出之前的头文件\&.
+.RE
+.PP
+\fBBinCacheDB\fR
+.RS 4
+设置此节要使用的二进制缓存数据库\&.
+多个节可共享同一数据库\&.
+.RE
+.PP
+\fBFileList\fR
+.RS 4
+指定
+\fBapt\-ftparchive\fR
+不遍历目录树，
+而应从给定文件读取文件列表\&.
+相对文件名以存档目录为前缀\&.
+.RE
+.PP
+\fBSourceFileList\fR
+.RS 4
+指定
+\fBapt\-ftparchive\fR
+不遍历目录树，
+而应从给定文件读取文件列表\&.
+相对文件名以存档目录为前缀\&.
+这在处理源索引时使用\&.
+.RE
+.SS "Tree 节"
+.PP
+Tree
+节定义标准的 Debian 文件树，
+它由一个基目录、
+该基目录中的多个节，
+以及每个节中的多个架构组成\&.
+所用的确切路径由
+Directory
+替换变量定义\&.
+.PP
+Tree
+节接受一个作用域标签，
+它设置
+$(DIST)
+变量并定义树的根
+（路径以
+ArchiveDir
+为前缀）\&.
+通常这是诸如
+dists/trixie\&.
+的设置
+.PP
+在
+TreeDefault
+节中定义的所有设置
+都可在
+Tree
+节中使用，
+另外还有三个新变量\&.
+.PP
+处理
+Tree
+节时，
+\fBapt\-ftparchive\fR
+执行的操作类似于：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+for i in Sections do 
+   for j in Architectures do
+      Generate for DIST=scope SECTION=i ARCH=j
+     
+.fi
+.if n \{\
+.RE
+.\}
+
+.PP
+\fBSections\fR
+.RS 4
+这是出现在发行版下的节的
+以空格分隔的列表；
+通常是诸如
+main contrib non\-free non\-free\-firmware
+之类的内容
+.RE
+.PP
+\fBArchitectures\fR
+.RS 4
+这是出现在搜索节下的
+所有架构的以空格分隔的列表\&.
+特殊架构 \*(Aqsource\*(Aq
+用于指示此树有源存档\&.
+架构 \*(Aqall\*(Aq
+表示诸如
+Packages
+的架构专属文件
+不应在所有文件中
+包含有关架构
+all
+软件包的信息，
+因为它们将在专用文件中提供\&.
+.RE
+.PP
+\fBLongDescription\fR
+.RS 4
+指定长描述应包含在
+Packages
+文件中，
+还是拆分到主
+Translation\-en
+文件中\&.
+.RE
+.PP
+\fBBinOverride\fR
+.RS 4
+设置二进制覆盖文件\&.
+覆盖文件包含节、优先级
+和维护者地址信息\&.
+.RE
+.PP
+\fBSrcOverride\fR
+.RS 4
+设置源覆盖文件\&.
+覆盖文件包含节信息\&.
+.RE
+.PP
+\fBExtraOverride\fR
+.RS 4
+设置二进制额外覆盖文件\&.
+.RE
+.PP
+\fBSrcExtraOverride\fR
+.RS 4
+设置源额外覆盖文件\&.
+.RE
+.SS "BinDirectory 节"
+.PP
+bindirectory
+节定义无特殊结构的二进制目录树\&.
+作用域标签指定二进制目录的位置，
+设置与
+Tree
+节类似，
+但无替换变量或
+SectionArchitecture
+设置\&.
+.PP
+\fBPackages\fR
+.RS 4
+设置 Packages 文件输出\&.
+.RE
+.PP
+\fBSources\fR
+.RS 4
+设置 Sources 文件输出\&.
+Packages
+或
+Sources
+至少需要其一\&.
+.RE
+.PP
+\fBContents\fR
+.RS 4
+设置 Contents 文件输出（可选）\&.
+.RE
+.PP
+\fBBinOverride\fR
+.RS 4
+设置二进制覆盖文件\&.
+.RE
+.PP
+\fBSrcOverride\fR
+.RS 4
+设置源覆盖文件\&.
+.RE
+.PP
+\fBExtraOverride\fR
+.RS 4
+设置二进制额外覆盖文件\&.
+.RE
+.PP
+\fBSrcExtraOverride\fR
+.RS 4
+设置源额外覆盖文件\&.
+.RE
+.PP
+\fBBinCacheDB\fR
+.RS 4
+设置缓存数据库\&.
+.RE
+.PP
+\fBPathPrefix\fR
+.RS 4
+将路径附加到所有输出路径\&.
+.RE
+.PP
+\fBFileList\fR, \fBSourceFileList\fR
+.RS 4
+指定文件列表文件\&.
+.RE
+.SH "二进制覆盖文件"
+.PP
+二进制覆盖文件与
+\fBdpkg-scanpackages\fR(1)\&.
+完全兼容
+它包含四个以空格分隔的字段\&.
+第一个字段是软件包名，
+第二个是将该软件包强制设为的优先级，
+第三个是将该软件包强制设为的节，
+最后一个字段是维护者置换字段\&.
+.PP
+维护者字段的一般形式为：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+old [// oldn]* => new
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+或简单地，
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+new
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+第一种形式允许指定
+以双斜杠分隔的旧电子邮件地址列表\&.
+若找到其中任何一个，
+则用 new 替换维护者字段\&.
+第二种形式无条件替换维护者字段\&.
+.SH "源覆盖文件"
+.PP
+源覆盖文件与
+\fBdpkg-scansources\fR(1)\&.
+完全兼容
+它包含两个以空格分隔的字段\&.
+第一个字段是源软件包名，
+第二个是要为其分配的节\&.
+.SH "额外覆盖文件"
+.PP
+额外覆盖文件允许在输出中
+添加或替换任何任意标签\&.
+它有三列，
+第一列是软件包，
+第二列是标签，
+该行其余部分是新值\&.
+.SH "选项"
+.PP
+所有命令行选项都可使用配置文件设置，
+说明中指出了要设置的配置选项。
+对于布尔选项，
+可用
+\fB\-f\-\fR,\fB\-\-no\-f\fR,
+\fB\-f=no\fR
+或若干其他变体来覆盖配置文件。
+.PP
+\fB\-\-md5\fR, \fB\-\-sha1\fR, \fB\-\-sha256\fR, \fB\-\-sha512\fR
+.RS 4
+生成给定的校验和\&.
+这些选项默认开启，
+关闭时，
+生成的索引文件在可能的情况下
+将不含校验和字段\&. 配置项：
+APT::FTPArchive::\fIChecksum\fR
+和
+APT::FTPArchive::\fIIndex\fR::\fIChecksum\fR
+其中
+\fIIndex\fR
+可以是
+Packages,
+Sources
+或
+Release
+而
+\fIChecksum\fR
+可以是
+MD5,
+SHA1,
+SHA256
+或
+SHA512\&.
+.RE
+.PP
+\fB\-d\fR, \fB\-\-db\fR
+.RS 4
+使用二进制缓存数据库\&.
+这对 generate 命令无影响\&. 配置项：
+APT::FTPArchive::DB\&.
+.RE
+.PP
+\fB\-q\fR, \fB\-\-quiet\fR
+.RS 4
+安静；产生适合记录的输出，
+省略进度指示器\&.
+更多的 q 会产生更安静的效果，
+最多为 2\&.
+也可使用
+\fB\-q=#\fR
+设置安静级别，
+覆盖配置文件\&. 配置项：
+quiet\&.
+.RE
+.PP
+\fB\-\-delink\fR
+.RS 4
+执行去链接\&.
+若使用了
+External\-Links
+设置，
+则此选项实际上启用文件的去链接\&.
+它默认开启，
+可用
+\fB\-\-no\-delink\fR\&.
+关闭
+配置项：
+APT::FTPArchive::DeLinkAct\&.
+.RE
+.PP
+\fB\-\-contents\fR
+.RS 4
+执行内容生成\&.
+当设置了此选项，
+且正使用缓存数据库生成软件包索引时，
+文件列表也将被提取
+并存入数据库以备后用\&.
+使用 generate 命令时，
+此选项也允许创建任何 Contents 文件\&.
+默认开启\&. 配置项：
+APT::FTPArchive::Contents\&.
+.RE
+.PP
+\fB\-s\fR, \fB\-\-source\-override\fR
+.RS 4
+选择与
+sources
+命令一起使用的源覆盖文件\&. 配置项：
+APT::FTPArchive::SourceOverride\&.
+.RE
+.PP
+\fB\-\-readonly\fR
+.RS 4
+使缓存数据库只读\&. 配置项：
+APT::FTPArchive::ReadOnlyDB\&.
+.RE
+.PP
+\fB\-a\fR, \fB\-\-arch\fR
+.RS 4
+在
+packages
+和
+contents
+命令中，
+仅接受与
+*_arch\&.deb
+或
+*_all\&.deb
+匹配的软件包文件，
+而非给定路径中的所有软件包文件\&. 配置项：
+APT::FTPArchive::Architecture\&.
+.RE
+.PP
+\fBAPT::FTPArchive::AlwaysStat\fR
+.RS 4
+\fBapt-ftparchive\fR(1)
+在 cachedb 中
+尽可能多地缓存元数据\&.
+若软件包以相同版本
+重新编译和/或重新发布，
+这将导致问题，
+因为会使用现已过时的缓存元数据，
+如大小和校验和\&.
+启用此选项后，
+这将不再发生，
+因为会检查文件是否已改变\&.
+请注意，此选项默认设为 "false"，
+因为不建议上传
+具有相同版本号的软件包的
+多个版本/构建，
+所以理论上无人会有这些问题，
+因此所有这些额外检查都是无用的\&.
+.RE
+.PP
+\fBAPT::FTPArchive::LongDescription\fR
+.RS 4
+此配置选项默认为 "true"，
+仅当用
+\fBapt-ftparchive\fR(1)
+生成的存档
+也提供
+Translation
+文件时，
+才应设为 "false"\&.
+请注意，
+Translation\-en
+主文件只能在 generate 命令中创建\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+显示简短的用法摘要\&.
+.RE
+.PP
+\fB\-v\fR, \fB\-\-version\fR
+.RS 4
+显示程序版本\&.
+.RE
+.PP
+\fB\-\-audit\fR
+.RS 4
+显示审计（及通知）消息\&.
+这会覆盖安静选项，
+但仅针对通知消息，
+不针对进度消息\&.
+.RE
+.PP
+\fB\-c\fR, \fB\-\-config\-file\fR
+.RS 4
+配置文件；指定要使用的配置文件\&.
+程序将先读取默认配置文件，
+再读取此配置文件\&.
+若配置设置需要在解析默认配置文件
+之前设定，
+请用
+\fBAPT_CONFIG\fR
+环境变量指定文件\&. 语法信息见
+\fBapt.conf\fR(5)\&.
+.RE
+.PP
+\fB\-o\fR, \fB\-\-option\fR
+.RS 4
+设置配置选项；
+这将设置任意配置选项\&.
+语法为
+\fB\-o Foo::Bar=bar\fR\&.
+\fB\-o\fR
+和
+\fB\-\-option\fR
+可多次使用，
+以设置不同的选项\&.
+.RE
+.PP
+\fB\-\-cli\-version\fR
+.RS 4
+请求特定的 CLI 版本\&.
+这是一个接受 MAJOR\&.MINOR 版本的模式\&.
+可省略 MINOR 版本，
+此时将使用受支持的最新次要级别\&.
+.sp
+版本轨道呈现如下：
+版本 3\&.2 有等效版本 0\&.32、1\&.22 和 2\&.12，
+为其指定的主版本实现新功能\&.
+.sp
+X\&.9 版本模式是特殊情形：
+2\&.9 这样的版本之后是 3\&.0，
+但 2\&.10 直接跟在 2\&.8 之后；
+因为我们使用奇数版本号作为开发系列
+（2\&.9 是 3\&.0 的开发系列）\&.
+.sp
+此功能在 APT 3\&.1\&.10 中引入，
+取代了二进制文件专属的配置\&.
+也可使用
+\fBAPT::Version\fR
+在旧二进制文件上达到类似效果，
+例如使用
+\fB\-o APT::Version=2\fR
+使
+\fBapt\fR(8)
+表现得像 2\&.x 系列\&.
+.sp
+默认值是
+\fBapt\fR(8)
+的当前 APT 版本，
+而经典命令的默认值是
+0\&.(10 * major + minor)\&. 0\&.X 系列已被软弃用，
+其他命令将来会滚动到 2\&.x 系列\&.
+.RE
+.PP
+\fB\-\-no\-color\fR, \fB\-\-color\fR
+.RS 4
+开启或关闭颜色\&.
+在受支持的终端上，
+\fBapt\fR(8)
+默认开启颜色，
+也可使用
+\fBNO_COLOR\fR
+或
+\fBAPT_NO_COLOR\fR
+环境变量禁用，
+或通过
+\fBAPT::Color\fR
+配置选项和作用域进一步配置，
+相关信息见
+\fBapt.conf\fR(5)\&.
+.RE
+.SH "示例"
+.PP
+为包含二进制软件包（\&.deb）的目录
+创建压缩的 Packages 文件：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+\fBapt\-ftparchive\fR packages \fIdirectory\fR | \fBgzip\fR > Packages\&.gz
+.fi
+.if n \{\
+.RE
+.\}
+.SH "参见"
+.PP
+\fBapt.conf\fR(5)
+.SH "诊断"
+.PP
+\fBapt\-ftparchive\fR
+正常运行时返回零，
+出错时返回十进制 100\&.
+.SH "缺陷"
+.PP
+\m[blue]\fBAPT 缺陷页面\fR\m[]\&\s-2\u[1]\d\s+2\&.
+若想报告 APT 中的缺陷，
+请参阅
+/usr/share/doc/debian/bug\-reporting\&.txt
+或
+\fBreportbug\fR(1)
+命令\&.
+.SH "作者"
+.PP
+\fBJason Gunthorpe\fR
+.RS 4
+.RE
+.PP
+\fBAPT 团队\fR
+.RS 4
+.RE
+.SH "注释"
+.IP " 1." 4
+APT 缺陷页面
+.RS 4
+\%https://bugs.debian.org/src:apt
+.RE
