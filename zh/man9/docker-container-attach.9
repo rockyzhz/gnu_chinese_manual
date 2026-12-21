@@ -1,0 +1,114 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-container-attach \- 将本地标准输入、
+输出和错误流连接到正在运行的容器
+
+
+.SH "概述"
+\fBdocker container attach [OPTIONS] CONTAINER\fP
+
+
+.SH "描述"
+\fBdocker attach\fP 命令允许你使用容器的
+ID 或名称连接到正在运行的容器，
+既可以查看其持续输出，
+也可以交互式地控制它。
+你可以同时多次连接到
+同一个容器进程，
+如同屏幕共享一样，
+也可以快速查看已分离进程的进度。
+
+.PP
+要停止容器，请使用 \fBCTRL-c\fR\&。
+该按键序列会向容器发送 \fBSIGKILL\fP。
+你可以使用可配置的按键序列
+从容器脱离（并让它继续运行）。
+默认序列是 \fBCTRL-p CTRL-q\fR\&。
+你可以使用 \fB--detach-keys\fP 选项
+或配置文件来配置该按键序列。
+有关使用配置文件的说明，
+请参见 \fBconfig-json(5)\fP。
+
+.PP
+在连接到启用 TTY 的容器时
+（即使用 \fB-i\fR 和 \fB-t\fR 启动），
+禁止重定向 \fBdocker attach\fP 命令的
+标准输入。
+
+
+.SH "示例"
+.SH "连接到容器"
+在本示例中，top 命令在
+来自 ubuntu 镜像的容器内
+以分离模式运行，
+然后连接到它，
+再用 \fBCTRL-c\fR 终止该容器：
+
+.EX
+$ docker run -d --name topdemo alpine top -b
+$ docker attach topdemo
+Mem: 2395856K used, 5638884K free, 2328K shrd, 61904K buff, 1524264K cached
+CPU:   0% usr   0% sys   0% nic  99% idle   0% io   0% irq   0% sirq
+Load average: 0.15 0.06 0.01 1/567 6
+PID  PPID USER     STAT   VSZ %VSZ CPU %CPU COMMAND
+1     0 root     R     1700   0%   3   0% top -b
+^C
+.EE
+
+.SH "覆盖脱离序列"
+使用 \fB--detach-keys\fP 选项
+覆盖 Docker 用于脱离的按键序列。
+如果 Docker 默认序列与你用于
+其他应用程序的按键序列冲突，
+这会很有用。
+定义自己的脱离按键序列有两种方式：
+作为单个容器的覆盖，
+或作为整个配置的配置属性。
+
+.PP
+要覆盖单个容器的序列，
+请在 \fBdocker attach\fP 命令中
+使用 \fB--detach-keys\fP=\fIkey\fP 标志。
+\fIkey\fP 的格式是字母 [a-Z]，
+或者是 \fBctrl\fP-\fIvalue\fP，
+其中 \fIvalue\fP 是以下之一：
+.IP \(bu 2
+\fBa-z\fP（单个小写字母字符）
+.IP \(bu 2
+\fB@\fP（at 符号）
+.IP \(bu 2
+\fB[\fP（左方括号）
+.IP \(bu 2
+*\fI\\\\*\fP（两个反斜杠）
+.IP \(bu 2
+\fB_\fP（下划线）
+.IP \(bu 2
+\fB^\fP（脱字符）
+
+.PP
+这些 \fBa\fP、\fBctrl-a\fP、\fBX\fP
+或 *\fIctrl-\\*\fP 值
+都是有效按键序列的示例。
+要为所有容器配置不同的
+配置默认按键序列，
+请参见 \fBdocker(1)\fP\&。
+
+
+.SH "选项"
+\fB--detach-keys\fP=""
+	覆盖用于脱离容器的按键序列
+
+.PP
+\fB--no-stdin\fP[=false]
+	不连接 STDIN
+
+.PP
+\fB--sig-proxy\fP[=true]
+	将收到的所有信号代理到该进程
+
+
+.SH "参见"
+\fBdocker-container(1)\fP
