@@ -1,0 +1,218 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-system-events \- 从服务器获取实时事件
+
+
+.SH "概述"
+\fBdocker system events [OPTIONS]\fP
+
+
+.SH "描述"
+从 Docker 守护进程获取事件信息。
+信息可以包括历史信息
+和实时信息。
+
+.PP
+Docker 容器将报告以下事件：
+
+.EX
+attach, commit, copy, create, destroy, detach, die, exec_create, exec_detach, exec_start, export, kill, oom, pause, rename, resize, restart, start, stop, top, unpause, update
+.EE
+
+.PP
+Docker 镜像报告以下事件：
+
+.EX
+delete, import, load, pull, push, save, tag, untag
+.EE
+
+.PP
+Docker 卷报告以下事件：
+
+.EX
+create, mount, unmount, destroy
+.EE
+
+.PP
+Docker 网络报告以下事件：
+
+.EX
+create, connect, disconnect, destroy
+.EE
+
+
+.SH "选项"
+\fB--since\fR 和 \fB--until\fR 参数
+可以是 Unix 时间戳、
+日期格式的时间戳，
+或 ParseDuration
+\[la]https://pkg.go.dev/time#ParseDuration\[ra]
+支持的 Go duration 字符串
+（例如 \fB10m\fR、\fB1h30m\fR），
+相对于客户端机器的时间计算。
+如果不提供 \fB--since\fR 选项，
+命令只返回新的和/或实时事件。
+支持的日期格式时间戳包括
+RFC3339Nano、RFC3339、
+\fB2006-01-02T15:04:05\fR、
+\fB2006-01-02T15:04:05.999999999\fR、
+\fB2006-01-02T07:00\fR 和
+\fB2006-01-02\fR\&。
+如果不在时间戳末尾提供
+\fBZ\fR 或 \fB+-00:00\fR 时区偏移，
+将使用客户端的本地时区。
+提供 Unix 时间戳时，
+输入 seconds[.nanoseconds]，
+其中 seconds 是自 1970 年 1 月 1 日
+（UTC/GMT 午夜）以来经过的秒数，
+不计闰秒
+（即 Unix 纪元或 Unix 时间），
+可选的 .nanoseconds 字段
+是长度不超过九位的小数秒。
+
+
+.SH "示例"
+.SH "监听 Docker 事件"
+运行 docker events 后，
+容器 786d698004576 被启动并停止
+（下面输出中的容器名称已缩短）：
+
+.EX
+# docker events
+2015-01-28T20:21:31.000000000-08:00 59211849bc10: (from whenry/testimage:latest) start
+2015-01-28T20:21:31.000000000-08:00 59211849bc10: (from whenry/testimage:latest) die
+2015-01-28T20:21:32.000000000-08:00 59211849bc10: (from whenry/testimage:latest) stop
+.EE
+
+.SH "监听自给定日期以来的事件"
+同样，出于本文档的目的，
+输出的容器 ID 已缩短：
+
+.EX
+# docker events --since '2015-01-28'
+2015-01-28T20:25:38.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) create
+2015-01-28T20:25:38.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) start
+2015-01-28T20:25:39.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) create
+2015-01-28T20:25:39.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) start
+2015-01-28T20:25:40.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) die
+2015-01-28T20:25:42.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) stop
+2015-01-28T20:25:45.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) start
+2015-01-28T20:25:45.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) die
+2015-01-28T20:25:46.000000000-08:00 c21f6c22ba27: (from whenry/testimage:latest) stop
+.EE
+
+.PP
+以下示例输出在过去 3 分钟内
+生成的所有事件，
+相对于客户端机器的当前时间：
+
+.EX
+# docker events --since '3m'
+2015-05-12T11:51:30.999999999Z07:00  4386fb97867d: (from ubuntu:24.04) die
+2015-05-12T15:52:12.999999999Z07:00  4386fb97867d: (from ubuntu:24.04) stop
+2015-05-12T15:53:45.999999999Z07:00  7805c1d35632: (from redis:7.2) die
+2015-05-12T15:54:03.999999999Z07:00  7805c1d35632: (from redis:7.2) stop
+.EE
+
+.PP
+如果不提供 --since 选项，
+命令只返回新的和/或实时事件。
+
+.SH "格式"
+如果指定了格式（\fB--format\fR），
+将执行给定的模板，
+而不是使用默认格式。
+Go 的 \fBtext/template\fP 包
+描述了该格式的全部细节。
+
+.EX
+# docker events --filter 'type=container' --format 'Type={{.Type}}  Status={{.Status}}  ID={{.ID}}'
+Type=container  Status=create  ID=2ee349dac409e97974ce8d01b70d250b85e0ba8189299c126a87812311951e26
+Type=container  Status=attach  ID=2ee349dac409e97974ce8d01b70d250b85e0ba8189299c126a87812311951e26
+Type=container  Status=start  ID=2ee349dac409e97974ce8d01b70d250b85e0ba8189299c126a87812311951e26
+Type=container  Status=resize  ID=2ee349dac409e97974ce8d01b70d250b85e0ba8189299c126a87812311951e26
+Type=container  Status=die  ID=2ee349dac409e97974ce8d01b70d250b85e0ba8189299c126a87812311951e26
+Type=container  Status=destroy  ID=2ee349dac409e97974ce8d01b70d250b85e0ba8189299c126a87812311951e26
+.EE
+
+.PP
+如果格式设置为 \fB{{json .}}\fR，
+事件将以有效的 JSON Lines
+形式流式输出。
+有关 JSON Lines 的信息，
+请参阅 https://jsonlines.org 。
+
+.EX
+# docker events --format '{{json .}}'
+{"status":"create","id":"196016a57679bf42424484918746a9474cd905dd993c4d0f4..
+{"status":"attach","id":"196016a57679bf42424484918746a9474cd905dd993c4d0f4..
+{"Type":"network","Action":"connect","Actor":{"ID":"1b50a5bf755f6021dfa78e..
+{"status":"start","id":"196016a57679bf42424484918746a9474cd905dd993c4d0f42..
+{"status":"resize","id":"196016a57679bf42424484918746a9474cd905dd993c4d0f4..
+.EE
+
+.SH "过滤器"
+.EX
+$ docker events --filter 'event=stop'
+2014-05-10T17:42:14.999999999Z07:00 container stop 4386fb97867d (image=ubuntu:24.04)
+2014-09-03T17:42:14.999999999Z07:00 container stop 7805c1d35632 (image=redis:7.2)
+
+$ docker events --filter 'image=ubuntu:24.04'
+2014-05-10T17:42:14.999999999Z07:00 container start 4386fb97867d (image=ubuntu:24.04)
+2014-05-10T17:42:14.999999999Z07:00 container die 4386fb97867d (image=ubuntu:24.04)
+2014-05-10T17:42:14.999999999Z07:00 container stop 4386fb97867d (image=ubuntu:24.04)
+
+$ docker events --filter 'container=7805c1d35632'
+2014-05-10T17:42:14.999999999Z07:00 container die 7805c1d35632 (image=redis:7.2)
+2014-09-03T15:49:29.999999999Z07:00 container stop 7805c1d35632 (image= redis:7.2)
+
+$ docker events --filter 'container=7805c1d35632' --filter 'container=4386fb97867d'
+2014-09-03T15:49:29.999999999Z07:00 container die 4386fb97867d (image=ubuntu:24.04)
+2014-05-10T17:42:14.999999999Z07:00 container stop 4386fb97867d (image=ubuntu:24.04)
+2014-05-10T17:42:14.999999999Z07:00 container die 7805c1d35632 (image=redis:7.2)
+2014-09-03T15:49:29.999999999Z07:00 container stop 7805c1d35632 (image=redis:7.2)
+
+$ docker events --filter 'container=7805c1d35632' --filter 'event=stop'
+2014-09-03T15:49:29.999999999Z07:00 container stop 7805c1d35632 (image=redis:7.2)
+
+$ docker events --filter 'type=volume'
+2015-12-23T21:05:28.136212689Z volume create test-event-volume-local (driver=local)
+2015-12-23T21:05:28.383462717Z volume mount test-event-volume-local (read/write=true, container=562fe10671e9273da25eed36cdce26159085ac7ee6707105fd534866340a5025, destination=/foo, driver=local, propagation=rprivate)
+2015-12-23T21:05:28.650314265Z volume unmount test-event-volume-local (container=562fe10671e9273da25eed36cdce26159085ac7ee6707105fd534866340a5025, driver=local)
+2015-12-23T21:05:28.716218405Z volume destroy test-event-volume-local (driver=local)
+
+$ docker events --filter 'type=network'
+2015-12-23T21:38:24.705709133Z network create 8b111217944ba0ba844a65b13efcd57dc494932ee2527577758f939315ba2c5b (name=test-event-network-local, type=bridge)
+2015-12-23T21:38:25.119625123Z network connect 8b111217944ba0ba844a65b13efcd57dc494932ee2527577758f939315ba2c5b (name=test-event-network-local, container=b4be644031a3d90b400f88ab3d4bdf4dc23adb250e696b6328b85441abe2c54e, type=bridge)
+
+$ docker events --filter 'type=plugin' (experimental)
+2016-07-25T17:30:14.825557616Z plugin pull ec7b87f2ce84330fe076e666f17dfc049d2d7ae0b8190763de94e1f2d105993f (name=tiborvass/sample-volume-plugin:latest)
+2016-07-25T17:30:14.888127370Z plugin enable ec7b87f2ce84330fe076e666f17dfc049d2d7ae0b8190763de94e1f2d105993f (name=tiborvass/sample-volume-plugin:latest)
+.EE
+
+
+.SH "选项"
+\fB-f\fP, \fB--filter\fP=
+	根据提供的条件过滤输出
+
+.PP
+\fB--format\fP=""
+	使用自定义模板格式化输出：
+\&'json':             以 JSON 格式打印
+\&'TEMPLATE':         使用给定的 Go 模板打印输出。
+有关使用模板格式化输出的更多信息，请参阅 https://docs.docker.com/go/formatting/
+
+.PP
+\fB--since\fP=""
+	显示自该时间戳以来创建的所有事件
+
+.PP
+\fB--until\fP=""
+	流式输出事件直至该时间戳
+
+
+.SH "参见"
+\fBdocker-system(1)\fP
