@@ -1,0 +1,614 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "JUNE 2014" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-build \- 从 Dockerfile 构建镜像
+
+
+.SH "概述"
+\fBdocker build\fP
+[\fB--add-host\fP[=\fI[]\fP]]
+[\fB--build-arg\fP[=\fI[]\fP]]
+[\fB--cache-from\fP[=\fI[]\fP]]
+[\fB-c\fP|\fB--cpu-shares\fP[=\fI0\fP]]
+[\fB--cgroup-parent\fP[=\fICGROUP-PARENT\fP]]
+[\fB--help\fP]
+[\fB--iidfile\fP[=\fIIIDFILE\fP]]
+[\fB-f\fP|\fB--file\fP[=\fIPATH/Dockerfile\fP]]
+[\fB-squash\fP] \fI实验性\fP
+[\fB--force-rm\fP]
+[\fB--isolation\fP[=\fIdefault\fP]]
+[\fB--label\fP[=\fI[]\fP]]
+[\fB--no-cache\fP]
+[\fB--pull\fP]
+[\fB--compress\fP]
+[\fB-q\fP|\fB--quiet\fP]
+[\fB--rm\fP[=\fItrue\fP]]
+[\fB-t\fP|\fB--tag\fP[=\fI[]\fP]]
+[\fB-m\fP|\fB--memory\fP[=\fIMEMORY\fP]]
+[\fB--memory-swap\fP[=\fILIMIT\fP]]
+[\fB--network\fP[=\fI"default"\fP]]
+[\fB--shm-size\fP[=\fISHM-SIZE\fP]]
+[\fB--cpu-period\fP[=\fI0\fP]]
+[\fB--cpu-quota\fP[=\fI0\fP]]
+[\fB--cpuset-cpus\fP[=\fICPUSET-CPUS\fP]]
+[\fB--cpuset-mems\fP[=\fICPUSET-MEMS\fP]]
+[\fB--target\fP[=\fI[]\fP]]
+[\fB--ulimit\fP[=\fI[]\fP]]
+PATH | URL | -
+
+
+.SH "描述"
+这将从 \fBPATH\fP\& 指定的目录中
+读取 Dockerfile。
+它还会把当前目录中找到的
+其他所有文件和目录
+发送给 Docker 守护进程。
+该目录的内容将被
+Dockerfile 中的 \fBADD\fP 命令使用。
+
+.PP
+警告：根据当前目录的内容，
+这可能会向 Docker 守护进程
+发送大量数据。
+构建由 Docker 守护进程运行，
+而非由 CLI 运行，
+因此整个上下文都必须
+传输给守护进程。
+发送上下文时，
+Docker CLI 会报告
+“Sending build context to Docker daemon”。
+
+.PP
+当给出 tarball 压缩包或
+单个 Dockerfile 的 URL 时，
+不会从客户端向 Docker 守护进程
+发送任何上下文。
+在这种情况下，
+压缩包根目录下的 Dockerfile
+以及压缩包的其余部分
+将用作构建上下文。
+当将 Git 仓库设为 \fBURL\fP 时，
+该仓库会在本地克隆，
+然后作为上下文发送。
+
+
+.SH "选项"
+\fB-f\fP, \fB--file\fP \fIPATH/Dockerfile\fP
+   要使用的 Dockerfile 的路径。
+   如果该路径是相对路径，
+   且你是从本地目录构建，
+   则该路径必须相对于该目录。
+   如果你是从指向 tarball 或
+   Git 仓库的远程 URL 构建，
+   则该路径必须相对于
+   远程上下文的根目录。
+   在所有情况下，
+   该文件都必须位于构建上下文内。
+   默认值为 \fIDockerfile\fP\&。
+
+.PP
+\fB--squash\fP \fItrue\fP|\fIfalse\fP
+   \fB仅限实验性\fP
+   镜像构建完成后，
+   将新层压缩为一个
+   只有一个新层的新镜像。
+   压缩不会销毁任何现有镜像，
+   而是创建一个包含
+   被压缩各层内容的新镜像。
+   这实际上使所有
+   \fBDockerfile\fR 命令看起来
+   像是用单个层创建的。
+   这种方法会保留构建缓存。
+
+.PP
+\fB注意\fP：使用此选项意味着
+   新镜像将无法利用
+   与其他镜像的层共享，
+   并可能占用多得多的空间。
+
+.PP
+\fB注意\fP：使用此选项，
+   你可能会看到占用空间
+   大幅增加，
+   因为要存储镜像的两个副本：
+   一份是包含所有缓存层
+   （完整保留）的构建缓存，
+   另一份是压缩后的版本。
+
+.PP
+\fB--add-host\fP []
+   添加自定义的主机到 IP 映射
+   （host=ip，或 host:ip）
+
+.PP
+向 /etc/hosts 添加一行。
+   格式为 hostname=ip，或 hostname:ip。
+   \fB--add-host\fP 选项可以多次设置。
+
+.PP
+\fB--build-arg\fP \fIvariable\fP
+   一个 \fBbuildarg\fP\& 的名称和值。
+
+.PP
+例如，如果你想为
+   \fBhttp_proxy\fR 传递一个值，
+   请使用
+   \fB--build-arg=http_proxy="http://some.proxy.url"\fR
+
+.PP
+用户在构建时传递这些值。
+   Docker 将 \fBbuildargs\fR 用作
+   通过 Dockerfile 的 \fBRUN\fR 指令
+   运行的命令的环境上下文，
+   或用于其他 Dockerfile 指令中的
+   变量展开。
+   这并非用于传递秘密值。
+   有关 buildargs 指令的更多信息，
+   请参阅
+\[la]https://docs.docker.com/engine/reference/builder/#arg\[ra]
+
+.PP
+\fB--cache-from\fP ""
+   设置将用作构建缓存源的镜像。
+
+.PP
+\fB--force-rm\fP \fItrue\fP|\fIfalse\fP
+   始终删除中间容器，
+   即使在构建失败后也是如此。
+   默认值为 \fIfalse\fP\&。
+
+.PP
+\fB--isolation\fP "\fIdefault\fP"
+   隔离指定容器所用的
+   隔离技术类型。
+
+.PP
+\fB--label\fP \fIlabel\fP
+   为镜像设置元数据
+
+.PP
+\fB--no-cache\fP \fItrue\fP|\fIfalse\fP
+   构建镜像时不使用缓存。
+   默认值为 \fIfalse\fP\&。
+
+.PP
+\fB--iidfile\fP ""
+   将镜像 ID 写入该文件
+
+.PP
+\fB--help\fP
+  打印用法说明
+
+.PP
+\fB--pull\fP \fItrue\fP|\fIfalse\fP
+   始终尝试拉取较新版本的镜像。
+   默认值为 \fIfalse\fP\&。
+
+.PP
+\fB--compress\fP \fItrue\fP|\fIfalse\fP
+   使用 gzip 压缩构建上下文。
+   默认值为 \fIfalse\fP\&。
+
+.PP
+\fB-q\fP, \fB--quiet\fP \fItrue\fP|\fIfalse\fP
+   抑制构建输出，
+   并在成功时打印镜像 ID。
+   默认值为 \fIfalse\fP\&。
+
+.PP
+\fB--rm\fP \fItrue\fP|\fIfalse\fP
+   成功构建后删除中间容器。
+   默认值为 \fItrue\fP\&。
+
+.PP
+\fB-t\fP, \fB--tag\fP ""
+   成功时应用于结果镜像的
+   仓库名称（可选带标签）。
+   有关有效标签名称的更多信息，
+   请参阅 \fBdocker-tag(1)\fP。
+
+.PP
+\fB-m\fP, \fB--memory\fP \fIMEMORY\fP
+   内存限制
+
+.PP
+\fB--memory-swap\fP \fInumber\fP[\fIS\fP]
+   内存加交换空间的合并限制；
+   \fIS\fP 是可选后缀，
+   可以是 \fBb\fP（字节）、
+   \fBk\fP（千字节）、
+   \fBm\fP（兆字节）或
+   \fBg\fP（千兆字节）之一。
+
+.PP
+此选项只能与 \fB--memory\fP\& 一起使用。
+该参数应始终大于
+\fB--memory\fP\& 的参数。
+默认值为 \fB--memory\fP\& 值的两倍。
+设为 \fB-1\fP 可启用无限交换空间。
+
+.PP
+\fB--network\fP \fItype\fP
+  设置构建期间 RUN 指令的
+  网络模式。
+  支持的标准值有：
+  \fBnone\fP、\fBbridge\fP、\fBhost\fP 和
+  \fBcontainer:\fP<\fIname\fP|\fIid\fP>。
+  任何其他值都被视为
+  此容器应连接的
+  自定义网络的名称或 ID。
+
+.PP
+在 Linux 上，默认值为 \fBbridge\fP\&。
+
+.PP
+\fB--shm-size\fP \fISHM-SIZE\fP
+  \fB/dev/shm\fR\& 的大小。
+  格式为 \fB<number><unit>\fR\&。
+  \fBnumber\fR 必须大于 \fB0\fR\&。
+  单位可选，可以是 \fBb\fR（字节）、
+  \fBk\fR（千字节）、\fBm\fR（兆字节）或
+  \fBg\fR（千兆字节）。
+  如果省略单位，系统使用字节。
+  如果完全省略大小，
+  系统使用 \fB64m\fR\&。
+
+.PP
+\fB-c\fP, \fB--cpu-shares\fP \fI0\fP
+  CPU 份额（相对权重）。
+
+.PP
+默认情况下，所有容器获得
+  相同比例的 CPU 周期。
+  CPU 份额是“相对权重”，
+  相对于默认设置 1024。
+  此默认值定义于此：
+
+.EX
+   cat /sys/fs/cgroup/cpu/cpu.shares
+   1024
+.EE
+
+.PP
+你可以通过相对于所有其他
+  正在运行的容器的权重
+  调整容器的 CPU 份额权重，
+  来改变这一比例。
+
+.PP
+要将比例从默认的 1024 修改，
+  请使用 \fB-c\fP 或 \fB--cpu-shares\fP
+  标志将权重设为 2 或更高。
+
+.EX
+  Container   CPU share    Flag
+  {C0}        60% of CPU  --cpu-shares 614 (614 is 60% of 1024)
+  {C1}        40% of CPU  --cpu-shares 410 (410 is 40% of 1024)
+.EE
+
+.PP
+该比例仅在 CPU 密集型进程
+  运行时才适用。
+  当一个容器中的任务空闲时，
+  其他容器可以使用剩余的
+  CPU 时间。
+  实际使用的 CPU 时间量
+  取决于系统上运行的容器数量。
+
+.PP
+例如，考虑三个容器，
+  其中一个使用 \fB--cpu-shares 1024\fP，
+  另外两个使用 \fB--cpu-shares 512\fP\&。
+  当所有三个容器中的进程
+  都试图使用 100% 的 CPU 时，
+  第一个容器将获得
+  总 CPU 时间的 50%。
+  如果你添加第四个使用
+  \fB--cpu-shares 1024\fP 的容器，
+  第一个容器只能获得
+  33% 的 CPU。
+  其余容器分别获得
+  16.5%、16.5% 和 33% 的 CPU。
+
+.EX
+  Container   CPU share   Flag                CPU time
+  {C0}        100%        --cpu-shares 1024   33%
+  {C1}        50%         --cpu-shares 512    16.5%
+  {C2}        50%         --cpu-shares 512    16.5%
+  {C4}        100%        --cpu-shares 1024   33%
+.EE
+
+.PP
+在多核系统上，
+  CPU 时间份额分布在
+  各个 CPU 核心上。
+  即使一个容器被限制为
+  不到 100% 的 CPU 时间，
+  它也可以使用每个单独
+  CPU 核心的 100%。
+
+.PP
+例如，考虑一个有三个以上
+  核心的系统。
+  如果你启动一个容器
+  \fB{C0}\fP，使用 \fB--cpu-shares 512\fP
+  运行一个进程，
+  另一个容器 \fB{C1}\fP，
+  使用 \fB--cpu-shares 1024\fP
+  运行两个进程，
+  这可能导致以下
+  CPU 份额划分：
+
+.EX
+  PID    container    CPU    CPU share
+  100    {C0}         0      100% of CPU0
+  101    {C1}         1      100% of CPU1
+  102    {C1}         2      100% of CPU2
+.EE
+
+.PP
+\fB--cpu-period\fP \fI0\fP
+  限制 CPU CFS（完全公平调度器）周期。
+
+.PP
+限制容器的 CPU 使用率。
+  此标志使内核将容器的
+  CPU 使用率限制为
+  你指定的周期。
+
+.PP
+\fB--cpu-quota\fP \fI0\fP
+  限制 CPU CFS（完全公平调度器）配额。
+
+.PP
+默认情况下，容器使用
+全部 CPU 资源。
+此标志使内核将容器的
+CPU 使用率限制为
+你指定的配额。
+
+.PP
+\fB--cpuset-cpus\fP \fICPUSET-CPUS\fP
+  允许执行的 CPU（0-3, 0,1）。
+
+.PP
+\fB--cpuset-mems\fP \fICPUSET-MEMS\fP
+  允许执行的内存节点（MEM）
+  （0-3, 0,1）。
+  仅在 NUMA 系统上有效。
+
+.PP
+例如，如果你的系统上有
+四个内存节点（0-3），
+请使用 \fB--cpuset-mems 0,1\fR
+确保 Docker 容器中的进程
+仅使用前两个内存节点的内存。
+
+.PP
+\fB--cgroup-parent\fP \fICGROUP-PARENT\fP
+  \fBcgroups\fR 下的路径，
+  容器的 \fBcgroup\fR 在其下创建。
+
+.PP
+如果路径不是绝对路径，
+则该路径被视为相对于
+init 进程的 \fBcgroups\fR 路径。
+如果 cgroups 尚不存在，
+则会创建它们。
+
+.PP
+\fB--target\fP ""
+   设置目标构建阶段名称。
+
+.PP
+\fB--ulimit\fP []
+  Ulimit 选项
+
+.PP
+有关 \fBulimit\fR 的更多信息，
+请参阅在容器中设置 ulimit
+\[la]https://docs.docker.com/engine/reference/commandline/run/#set\-ulimits\-in\-container\-\-\-ulimit\[ra]
+
+
+.SH "示例"
+.SH "使用位于当前目录内的 Dockerfile 构建镜像"
+可以使用 build 命令和 Dockerfile
+构建 Docker 镜像：
+
+.EX
+docker build .
+.EE
+
+.PP
+在构建过程中，
+Docker 会创建中间镜像。
+为了保留它们，
+你必须显式设置 \fB--rm false\fR\&。
+
+.EX
+docker build --rm false .
+.EE
+
+.PP
+一种好的做法是创建一个
+名称相关的子目录，
+并在该目录中创建 Dockerfile。
+例如，一个名为 mongo 的目录
+可能包含一个用于创建
+Docker MongoDB 镜像的 Dockerfile。
+同样，另一个名为 httpd 的目录
+可用于存储 Apache Web 服务器
+镜像的 Dockerfile。
+
+.PP
+另一种好的做法是把镜像所需的
+文件添加到该子目录。
+然后，这些文件将在
+\fBDockerfile\fR\& 中用 \fBCOPY\fR 或 \fBADD\fR
+指令指定。
+
+.PP
+注意：如果你包含一个 tar 文件
+（一种好的做法），
+那么 Docker 会自动将
+\fBADD\fR 指令中指定的
+tar 文件的内容
+解压到指定的目标中。
+
+.SH "构建镜像并为该镜像命名"
+一种好的做法是为你正在构建的
+镜像起一个名称。
+注意，为保持一致性，
+应仅使用 a-z0-9-_.。
+这里没有硬性规则，
+但最好认真考虑这些名称。
+
+.PP
+\fB-t\fP/\fB--tag\fP 标志用于
+重命名镜像。
+以下是一些示例：
+
+.PP
+尽管这不是一种好的做法，
+镜像名称可以是任意的：
+
+.EX
+docker build -t myimage .
+.EE
+
+.PP
+更好的方法是提供一个
+完全限定且有意义的仓库、
+名称和标签
+（此上下文中的标签是指
+“:”后面的限定符）。
+在此示例中，
+我们为 Fedora 仓库构建
+一个 JBoss 镜像，
+并赋予它版本 1.0：
+
+.EX
+docker build -t fedora/jboss:1.0 .
+.EE
+
+.PP
+下一个示例针对 “whenry” 用户仓库，
+使用 Fedora 和 JBoss，
+并赋予它版本 2.1：
+
+.EX
+docker build -t whenry/fedora-jboss:v2.1 .
+.EE
+
+.PP
+如果你不提供版本标签，
+那么 Docker 将分配 \fBlatest\fR：
+
+.EX
+docker build -t whenry/fedora-jboss .
+.EE
+
+.PP
+当你列出镜像时，
+上面的镜像将带有
+\fBlatest\fR\& 标签。
+
+.PP
+你可以为一个镜像应用多个标签。
+例如，你可以把 \fBlatest\fR
+标签应用于新构建的镜像，
+并添加另一个引用
+特定版本的标签。
+例如，要同时将一个镜像标记为
+\fBwhenry/fedora-jboss:latest\fR 和
+\fBwhenry/fedora-jboss:v2.1\fR，
+请使用以下命令：
+
+.EX
+docker build -t whenry/fedora-jboss:latest -t whenry/fedora-jboss:v2.1 .
+.EE
+
+.PP
+因此，重命名镜像是任意的，
+但应考虑一种对消费者
+有用的约定，
+还应考虑 Docker 社区的约定。
+
+
+.SH "使用 URL 构建镜像"
+这将从 URL 克隆指定的
+GitHub 仓库并将其用作上下文。
+仓库根目录下的 Dockerfile
+用作 Dockerfile。
+这仅在 GitHub 仓库是
+专用仓库时才有效。
+
+.EX
+docker build github.com/scollier/purpletest
+.EE
+
+.PP
+注意：你可以通过 \fBgit://\fR 方案
+设置任意 Git 仓库。
+
+.SH "使用指向 tarball 上下文的 URL 构建镜像"
+这将把 URL 本身发送给
+Docker 守护进程。
+守护进程将获取 tarball 压缩包，
+解压它，并将其内容用作
+构建上下文。
+压缩包根目录下的 Dockerfile
+以及压缩包的其余部分
+将用作构建上下文。
+如果你还传递 \fB-f PATH/Dockerfile\fP 选项，
+系统将在 tarball 的内容中
+查找该文件。
+
+.EX
+docker build -f dev/Dockerfile https://10.10.10.1/docker/context.tar.gz
+.EE
+
+.PP
+注意：支持的压缩格式有
+“xz”、“bzip2”、“gzip”和“identity”
+（无压缩）。
+
+.SH "为容器指定隔离技术（--isolation）"
+此选项在你于 Windows 上运行
+Docker 容器时很有用。
+\fB--isolation <value>\fR 选项设置
+容器的隔离技术。
+在 Linux 上，唯一支持的是
+使用 Linux 命名空间的
+\fBdefault\fR 选项。
+在 Microsoft Windows 上，
+你可以指定以下值：
+.IP \(bu 2
+\fBdefault\fR：使用 Docker 守护进程的
+\fB--exec-opt\fR 指定的值。
+如果 \fBdaemon\fR 未指定隔离技术，
+Microsoft Windows 使用 \fBprocess\fR
+作为其默认值。
+.IP \(bu 2
+\fBprocess\fR：仅命名空间隔离。
+.IP \(bu 2
+\fBhyperv\fR：基于 Hyper-V
+虚拟机监控程序分区的隔离。
+
+
+.SH "历史"
+2014 年 3 月，最初由 William Henry
+（whenry at redhat dot com）根据
+docker.com 的源材料和内部工作
+汇编而成。
+2014 年 6 月，由 Sven Dowideit
+SvenDowideit@home.org.au 更新
+\[la]mailto:SvenDowideit@home.org.au\[ra]
+2015 年 6 月，由 Sally O'Malley
+somalley@redhat.com 更新
+\[la]mailto:somalley@redhat.com\[ra]
+2020 年 8 月，由 Des Preston
+despreston@gmail.com 更新
+\[la]mailto:despreston@gmail.com\[ra]
