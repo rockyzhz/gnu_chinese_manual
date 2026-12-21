@@ -1,0 +1,283 @@
+.ll 140
+.\"     Title: cryptsetup-refresh
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: cryptsetup 2.8.4
+.\"  Language: Chinese
+.\"
+.TH "CRYPTSETUP\-REFRESH" "9" "2026-03-11" "cryptsetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup-refresh \- 刷新活动映射的参数
+.SH "概述"
+.sp
+\fBcryptsetup \fIrefresh\fP [<options>] <name>\fP
+.SH "描述"
+.sp
+刷新活动映射 <name> 的参数。
+.sp
+更新活动设备 <name> 的参数，
+无需停用该设备
+（也无需卸载文件系统）。
+目前支持刷新以下设备的参数：
+LUKS1、LUKS2
+（包括认证加密）、
+plain crypt 和 loop\-AES。
+.sp
+必需参数与相应设备类型的
+open 操作相同。
+.sp
+所有设备均可更改以下参数：
+\-\-perf\-same_cpu_crypt、
+\-\-perf\-submit_from_crypt_cpus、
+\-\-perf\-no_read_workqueue、
+\-\-perf\-no_write_workqueue
+和 \-\-allow\-discards。
+.sp
+不带任何可选参数刷新设备时，
+将以默认设置刷新设备
+（取决于设备类型）。
+.sp
+\fB仅 LUKS2：\fP
+.sp
+\-\-integrity\-no\-journal 参数
+仅影响底层为 dm\-integrity 设备的
+LUKS2 设备。
+.sp
+添加 \-\-persistent 选项会将上述
+任意组合的设备参数存储到
+LUKS2 元数据中
+（仅在刷新操作成功后）。
+.sp
+\-\-disable\-keyring 参数使用
+传入 dm\-crypt 驱动的卷密钥
+刷新设备。
+.sp
+\fB<options>\fP 可为
+[\-\-allow\-discards, \-\-perf\-same_cpu_crypt, \-\-perf\-submit_from_crypt_cpus, \-\-perf\-no_read_workqueue, \-\-perf\-no_write_workqueue, \-\-header, \-\-disable\-keyring, \-\-disable\-locks, \-\-persistent, \-\-integrity\-no\-journal].
+.SH "选项"
+.sp
+\fB\-\-allow\-discards\fP
+.RS 4
+允许对该设备使用
+丢弃（TRIM）请求。
+带数据完整性保护的
+LUKS2 设备也不支持此选项。
+.sp
+\fB警告\fP：此命令可能产生
+负面的安全影响，因为它能使
+文件系统级操作在物理设备上可见。
+例如，如果之后能定位到
+被丢弃的块，就可能从物理设备
+提取泄露文件系统类型、
+已用空间等信息。
+如有疑问，请勿使用。
+.sp
+需要 3.1 或更高版本的内核。
+对于更早的内核，此选项将被忽略。
+.RE
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+抑制所有确认问题。
+请谨慎使用！
+.sp
+如果未指定
+\-\-verify\-passphrase 选项，
+此选项还会关闭口令验证。
+.RE
+.sp
+\fB\-\-debug\fP 或 \fB\-\-debug\-json\fP
+.RS 4
+以调试模式运行，
+输出完整的诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.sp
+如果使用 \-\-debug\-json，
+还会打印额外的
+LUKS2 JSON 数据结构。
+.RE
+.sp
+\fB\-\-disable\-keyring\fP
+.RS 4
+不要将卷密钥加载到内核密钥环中；
+而是直接将其存储在
+dm\-crypt 目标中。
+此选项仅支持 LUKS2 类型。
+.RE
+.sp
+\fB\-\-disable\-locks\fP
+.RS 4
+禁用磁盘上元数据的锁保护。
+此选项仅对 LUKS2 有效，
+对其他格式将被忽略。
+.sp
+\fB警告\fP：除非在无法执行
+锁定的受限环境中运行 cryptsetup
+（无法使用 /run 目录），
+否则请勿使用此选项。
+.RE
+.sp
+\fB\-\-header\fP \fI<device or file storing the LUKS header>\fP
+.RS 4
+使用分离的（独立的）元数据
+设备或文件，其中存储着
+LUKS 头部。
+此选项允许将密文和
+LUKS 头部存储在不同的设备上。
+.sp
+对于更改 LUKS 头部的命令
+（例如 \fIluksAddKey\fP），
+请直接将存有 LUKS 头部的
+设备或文件指定为 LUKS 设备。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-integrity\-no\-journal\fP
+.RS 4
+在不使用数据日志的情况下
+激活带完整性保护的设备
+（直接写入数据和完整性标签）。
+注意，没有日志时，
+电源故障可能导致非原子写入
+和数据损坏。
+仅当日志记录在其他存储层
+执行时才使用。
+.RE
+.sp
+\fB\-\-perf\-high_priority\fP
+.RS 4
+将 dm\-crypt 工作队列和
+写入线程设置为高优先级。
+这能提高 dm\-crypt 的吞吐量
+并改善延迟，同时降低
+系统整体响应能力。
+.sp
+此选项仅用于低层级的
+dm\-crypt 性能调优，
+仅当需要更改 dm\-crypt 的
+默认行为时才使用。
+需要 6.10 或更高版本的内核。
+.RE
+.sp
+\fB\-\-perf\-no_read_workqueue\fP, \fB\-\-perf\-no_write_workqueue\fP
+.RS 4
+绕过 dm\-crypt 内部工作队列，
+同步处理读取或写入请求。
+.sp
+这些选项仅用于低层级的
+dm\-crypt 性能调优，
+仅当需要更改 dm\-crypt 的
+默认行为时才使用。
+需要 5.9 或更高版本的内核。
+.RE
+.sp
+\fB\-\-perf\-same_cpu_crypt\fP
+.RS 4
+使用提交该 IO 的同一 CPU
+执行加密。
+默认使用未绑定的工作队列，
+使加密工作在可用 CPU 之间
+自动均衡。
+.sp
+此选项仅用于低层级的
+dm\-crypt 性能调优，
+仅当需要更改 dm\-crypt 的
+默认行为时才使用。
+.RE
+.sp
+\fB\-\-perf\-submit_from_crypt_cpus\fP
+.RS 4
+禁用在加密后将写入
+卸载到单独线程。
+在某些情况下，将写入 bio
+从加密线程卸载到单个线程
+会显著降低性能。
+默认是将写入 bio 卸载到
+同一线程。
+.sp
+此选项仅用于低层级的
+dm\-crypt 性能调优，
+仅当需要更改 dm\-crypt 的
+默认行为时才使用。
+.RE
+.sp
+\fB\-\-persistent\fP
+.RS 4
+如果与 LUKS2 设备以及
+\fIopen\fP 或 \fIrefresh\fP 等
+激活命令一起使用，
+指定的激活标志会被持久地
+写入元数据，并在下次自动使用，
+即使是正常激活也是如此。
+（无需使用 cryptab 或其他
+系统配置文件。）
+.sp
+如果需要移除某个持久标志，
+请使用 \-\-persistent
+但不带要移除的标志
+（例如，要禁用持久存储的
+丢弃标志，请使用
+\-\-persistent 而不带
+\-\-allow\-discards）。
+.sp
+只有 \-\-allow\-discards、
+\-\-perf\-same_cpu_crypt、
+\-\-perf\-submit_from_crypt_cpus、
+\-\-perf\-no_read_workqueue、
+\-\-perf\-no_write_workqueue 和
+\-\-integrity\-no\-journal
+可以持久存储。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.SH "报告缺陷"
+.sp
+请在 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+或
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "中报告缺陷。"
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8) 和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "的一部分。"
