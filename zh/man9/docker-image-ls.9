@@ -1,0 +1,248 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-image-ls \- 列出镜像
+
+
+.SH "概述"
+\fBdocker image ls [OPTIONS] [REPOSITORY[:TAG]]\fP
+
+
+.SH "描述"
+此命令列出存储在本地
+Docker 存储库中的镜像。
+
+.PP
+默认情况下，构建时使用的
+中间镜像不会列出。
+部分输出（例如镜像 ID）
+出于空间原因会被截断。
+但截断后的镜像 ID，
+往往只需前几个字符，
+就足以在其他使用镜像 ID
+的 Docker 命令中使用。
+输出包括存储库、标签、
+镜像 ID、创建日期和虚拟大小。
+
+.PP
+第一列的标题 REPOSITORY
+可能看起来令人困惑。
+它本质上是镜像名称。
+但由于可以为特定镜像
+打标签，且多个标签
+（镜像实例）可与单个名称
+关联，该名称实际上是
+同名所有带标签镜像的
+存储库。例如名为 ubuntu
+的镜像，可用 24.04 或
+22.04 等标签来管理
+不同版本。
+
+.SH "过滤器"
+根据以下条件过滤输出：
+.IP \(bu 2
+dangling=(true|false) - 查找未使用的镜像
+.IP \(bu 2
+label= 或 label==
+.IP \(bu 2
+before=([:tag]||image@digest
+\[la]mailto:image@digest\[ra])
+.IP \(bu 2
+since=([:tag]||image@digest
+\[la]mailto:image@digest\[ra])
+.IP \(bu 2
+reference=（镜像引用的模式）
+
+.SH "格式"
+使用给定的 Go 模板
+格式化输出。
+   有效占位符：
+      .ID - 镜像 ID
+      .Repository - 镜像存储库
+      .Tag - 镜像标签
+      .Digest - 镜像摘要
+      .CreatedSince - 镜像创建后经过的时间
+      .CreatedAt - 镜像创建的时间
+      .Size - 镜像磁盘大小
+
+
+.SH "示例"
+.SH "列出镜像"
+要列出本地存储库（而非注册表）
+中的镜像，请运行：
+
+.EX
+docker image ls
+.EE
+
+.PP
+列表将包含镜像存储库名称、
+镜像的标签和镜像 ID、
+创建时间及其虚拟大小。
+列为：REPOSITORY、TAG、
+IMAGE ID、CREATED 和 SIZE。
+
+.PP
+\fBdocker image ls\fR 命令接受可选的
+\fB[REPOSITORY[:TAG]]\fR 参数，
+将列表限制为与该参数
+匹配的镜像。如果指定了
+\fBREPOSITORY\fR 但未指定 \fBTAG\fR，
+\fBdocker image ls\fR 命令会列出
+给定存储库中的所有镜像。
+
+.EX
+docker image ls java
+.EE
+
+.PP
+\fB[REPOSITORY[:TAG]]\fR 的值必须是
+“完全匹配”。这意味着，
+例如 \fBdocker image ls jav\fR
+不匹配镜像 \fBjava\fR\&。
+
+.PP
+如果同时提供了 \fBREPOSITORY\fR
+和 \fBTAG\fR，则仅列出与该
+存储库和标签匹配的镜像。
+要查找 “java” 存储库中
+标签为 “8” 的所有本地镜像，
+可以使用：
+
+.EX
+docker image ls java:8
+.EE
+
+.PP
+要获取包含构建时使用的
+所有中间镜像的详细列表，
+请使用 \fB-a\fP：
+
+.EX
+docker image ls -a
+.EE
+
+.PP
+以前，docker image ls 命令
+支持 --tree 和 --dot 参数，
+可显示镜像数据的不同
+可视化形式。Docker 核心
+在 1.7 版本中移除了此功能。
+如果喜欢此功能，仍可在
+第三方 dockviz 工具中找到：
+https://github.com/justone/dockviz。
+
+.SH "以所需格式列出镜像"
+使用 --format 选项时，
+镜像命令要么完全按模板
+声明输出数据，要么在使用
+\fBtable\fR 指令时还会包含列标题。
+可以使用 \fB\\t\fR 等特殊字符
+在列之间插入制表符间距。
+\fBjson\fR 指令以 JSON 格式
+输出对象。
+
+.PP
+以下示例使用不带标题的
+模板，输出所有镜像的 ID
+和 Repository 条目，
+以冒号分隔：
+
+.EX
+docker image ls --format "{{.ID}}: {{.Repository}}"
+77af4d6b9913: <none>
+b6fa739cedf5: committ
+78a85c484bad: ipbabble
+30557a29d5ab: docker
+5ed6274db6ce: <none>
+746b819f315e: postgres
+746b819f315e: postgres
+746b819f315e: postgres
+746b819f315e: postgres
+.EE
+
+.PP
+要以表格格式列出所有镜像
+及其存储库和标签，
+可以使用：
+
+.EX
+docker image ls --format "table {{.ID}}\\t{{.Repository}}\\t{{.Tag}}"
+IMAGE ID            REPOSITORY                TAG
+77af4d6b9913        <none>                    <none>
+b6fa739cedf5        committ                   latest
+78a85c484bad        ipbabble                  <none>
+30557a29d5ab        docker                    latest
+5ed6274db6ce        <none>                    <none>
+746b819f315e        postgres                  9
+746b819f315e        postgres                  9.3
+746b819f315e        postgres                  9.3.5
+746b819f315e        postgres                  latest
+.EE
+
+.PP
+有效的模板占位符
+列于上方。
+
+.PP
+要以 JSON 格式列出
+所有镜像，可以使用：
+
+.EX
+docker image ls --format json
+{"Containers":"N/A","CreatedAt":"2021-01-18 11:29:06 +0100 CET","CreatedSince":"24 hours ago","Digest":"\\u003cnone\\u003e","ID":"fbcf509fa16f","Repository":"docker","SharedSize":"N/A","Size":"235MB","Tag":"stable-dind","UniqueSize":"N/A"}
+{"Containers":"N/A","CreatedAt":"2021-01-18 11:24:48 +0100 CET","CreatedSince":"24 hours ago","Digest":"\\u003cnone\\u003e","ID":"08656a69ab2b","Repository":"docker-cli-e2e","SharedSize":"N/A","Size":"1.21GB","Tag":"latest","UniqueSize":"N/A"}
+{"Containers":"N/A","CreatedAt":"2021-01-18 10:43:44 +0100 CET","CreatedSince":"24 hours ago","Digest":"\\u003cnone\\u003e","ID":"abca5c07c1ba","Repository":"docker-cli-dev","SharedSize":"N/A","Size":"608MB","Tag":"latest","UniqueSize":"N/A"}
+.EE
+
+.SH "仅列出缩短的镜像 ID"
+仅列出缩短的镜像 ID。
+这对某些自动化工具
+可能有用。
+
+.EX
+docker image ls -q
+.EE
+
+
+.SH "选项"
+\fB-a\fP, \fB--all\fP[=false]
+	显示所有镜像
+	（默认隐藏中间镜像）
+
+.PP
+\fB--digests\fP[=false]
+	显示摘要
+
+.PP
+\fB-f\fP, \fB--filter\fP=
+	根据提供的条件过滤输出
+
+.PP
+\fB--format\fP=""
+	使用自定义模板格式化输出：
+\&'table':            以表格格式打印输出，并带列标题（默认）
+\&'table TEMPLATE':   使用给定的 Go 模板以表格格式打印输出
+\&'json':             以 JSON 格式打印
+\&'TEMPLATE':         使用给定的 Go 模板打印输出。
+有关使用模板格式化输出的
+更多信息，请参阅
+https://docs.docker.com/go/formatting/
+
+.PP
+\fB--no-trunc\fP[=false]
+	不截断输出
+
+.PP
+\fB-q\fP, \fB--quiet\fP[=false]
+	仅显示镜像 ID
+
+.PP
+\fB--tree\fP[=false]
+	以树形列出多平台镜像（实验性）
+
+
+.SH "参见"
+\fBdocker-image(1)\fP
