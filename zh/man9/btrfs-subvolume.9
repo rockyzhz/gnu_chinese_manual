@@ -1,0 +1,855 @@
+.ll 140
+.TH "BTRFS-SUBVOLUME" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-subvolume \- 管理 btrfs 子卷
+.SH "概述"
+.sp
+\fBbtrfs subvolume\fP <subcommand> [<args>]
+.SH "描述"
+.sp
+\fBbtrfs subvolume\fP 用于创建、
+删除、列出、显示 btrfs
+子卷和快照。
+.sp
+BTRFS 子卷是文件系统的一部分，
+拥有自己独立的文件/目录
+层次结构和 inode 号命名空间。
+子卷可以共享文件 extent。
+快照也是子卷，
+但具有原有子卷给定的
+初始内容。
+子卷的 inode 号始终为 256
+（详见 Inode numbers
+(in Subvolumes) \%<Subvolumes//#\:subvolume-inode-numbers>）。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+BTRFS 中的子卷不像
+LVM 逻辑卷，
+后者是块级别的快照，
+而 BTRFS 子卷
+基于文件 extent。
+.UNINDENT
+.UNINDENT
+.sp
+子卷看起来像普通目录，
+但有一些下文所述的
+附加操作。
+子卷可以重命名或移动，
+嵌套子卷不受限制，
+但对快照有一些影响。
+子卷的数字 id
+（称为 \fIsubvolid\fP 或 \fIrootid\fP）
+是持久的，不能更改。
+.sp
+BTRFS 中的子卷
+可以通过两种方式访问：
+.INDENT 0.0
+.IP \(bu 2
+像用户可访问的
+任何其他目录一样
+.IP \(bu 2
+像单独挂载的文件系统一样
+（选项 \fIsubvol\fP 或 \fIsubvolid\fP）
+.UNINDENT
+.sp
+在后一种情况下，
+父目录不可见也不可访问。
+这类似于绑定挂载，
+事实上子卷挂载
+正是这样做的。
+.sp
+新建的文件系统也是子卷，
+称为 \fItop\-level\fP，
+内部 id 为 5。
+此子卷不能被删除，
+也不能被另一个子卷替换。
+除非默认子卷已更改，
+这也是默认挂载的子卷
+（见 btrfs subvolume set\-default）。
+.sp
+快照是与其他子卷一样的
+子卷，具有给定的初始内容。
+默认情况下，
+快照以读写方式创建。
+快照中的文件修改
+不影响原有子卷中的文件。
+.sp
+子卷可以通过
+qgroup/quota 功能
+获得容量限制，
+但否则共享整个
+btrfs 文件系统的
+单一存储池。
+它们甚至可以彼此共享数据
+（通过去重或快照）。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+快照不是备份：
+快照利用 BTRFS 的
+写时复制行为工作。
+快照和其来源的原始内容
+最初共享所有相同的数据块。
+如果该数据以某种方式损坏
+（宇宙射线、坏磁盘扇区、
+误用 dd 写入磁盘），
+那么快照和原始内容
+都会损坏。
+快照的用处在于拥有
+本地在线的文件系统
+\(dq副本\(dq以供回溯，
+或实现一种去重形式，
+或固定文件系统状态，
+以便在不改变其内容的情况下
+进行完整备份。
+它们本身并不能使
+您的数据更安全。
+.UNINDENT
+.UNINDENT
+.SH "子卷标志"
+.sp
+目前实现的子卷标志是
+\fIro\fP 属性（只读状态）。
+读写子卷将其设为 \fIfalse\fP，
+快照设为 \fItrue\fP\&。
+此外，普通快照的
+最后更改代次和
+创建代次也相等。
+.sp
+只读快照是增量 send 的
+构建块（见
+btrfs\-send(8) \%<>），
+整个用例依赖于
+未修改的快照，
+相对更改从中生成。
+因此，将子卷标志从
+只读更改为读写
+会破坏这些假设，
+并可能导致生成的
+增量流出现意外更改。
+.sp
+由 send/receive 创建的快照
+将是只读的，
+最后更改代次不同，
+并设置了 \fIreceived_uuid\fP，
+它标识产生该流的
+文件系统上的子卷。
+该用例依赖于
+双方数据匹配。
+在接收后将子卷更改为读写
+需要重置 \fIreceived_uuid\fP\&。
+由于这是一个显著更改，
+并可能破坏增量 send 用例，
+通过 btrfs property set \%<#\:man-property-set>
+执行此操作需要强制，
+如果用户确实希望如此。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+安全检查已在 5.14.2 中实现，
+此前接收的任何子卷
+（具有有效的 \fIreceived_uuid\fP）
+且处于读写状态，
+可能仍然存在，
+并可能继续导致
+send/receive 问题。
+您可以使用
+btrfs subvolume show
+来识别它们。
+将标志切换为只读，
+再切回读写，
+将手动重置 \fIreceived_uuid\fP。
+将来可能存在便利工具。
+.UNINDENT
+.UNINDENT
+.SH "嵌套子卷"
+.sp
+子卷创建没有限制，
+因此如何组织子卷
+取决于用户，
+无论是采用扁平布局
+（所有子卷都是
+顶层子卷的直接后代），
+还是嵌套布局。
+.sp
+应当尽早提到的是，
+快照不是递归的，
+因此子卷或快照
+实际上是一个屏障，
+嵌套子卷中的文件
+不会出现在快照中。
+取而代之的是一个
+存根子卷，
+有时也称为
+\fI空子卷\fP，
+与原始子卷同名，
+inode 号为 2。
+这可以有意利用，
+但在嵌套布局情况下
+可能会令人困惑。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ btrfs subvolume create subvol1
+$ btrfs subvolume create subvol1/subvol2
+$ btrfs subvolume snapshot subvol1 snap1
+$ find \-ls
+121093  0  drwxr\-xr\-x  1  user  users    24  Jul 30  12:34  .
+   256  0  drwxr\-xr\-x  1  user  users    14  Jul 30  12:34  ./subvol1
+   256  0  drwxr\-xr\-x  1  user  users     0  Jul 30  12:34  ./subvol1/subvol2
+   257  0  \-rw\-r\-\-r\-\-  1  user  users     0  Jul 30  12:34  ./subvol1/subvol2/file
+   256  0  drwxr\-xr\-x  1  user  users    14  Jul 30 12:34  ./snap1
+     2  0  drwxr\-xr\-x  1  user  users     0  Jul 30 12:34  ./snap1/subvol2
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+第一列的数字是 inode 号，
+256 表示普通子卷
+（或快照），
+2 表示 \fI空子卷\fP\&。
+表示 \fIsubvol2\fP 的
+已快照目录
+不包含 \fIfile\fP\&。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+\fI空子卷\fP 不会被发送
+(btrfs\-send(8) \%<>)，
+因此也不会在接收端创建
+(btrfs\-receive(8) \%<>)。
+.UNINDENT
+.UNINDENT
+.SS "案例研究：系统根目录布局"
+.sp
+系统根目录和子卷布局
+有两种组织方式。
+根目录的有趣用例是
+允许作为一个原子步骤
+回滚到以前的版本。
+如果从 \fB/\fP 开始的
+整个文件系统层次结构
+都在一个子卷中，
+拍摄快照将包含所有文件。
+这对快照部分来说很容易，
+但对回滚有不良后果。
+例如，日志文件也会被回滚，
+或存储在根文件系统上
+但不打算回滚的任何数据
+（数据库文件、VM 镜像等）。
+.sp
+这里我们可以利用
+上面提到的快照屏障，
+使每个存储要在回滚中
+保留的数据的目录
+成为其自己的子卷。
+例如，这可以是 \fB/var\fP\&。
+还可以进行更细粒度的划分，
+例如为 \fB/var/log\fP、
+\fB/var/cache\fP 等
+添加单独的子卷。
+.sp
+存在单独子卷这一事实
+要求采取单独的行动
+来拍摄快照
+（这里，它与系统根快照脱钩）。
+这需要由系统工具、
+安装程序来处理，
+以及选择哪些目录
+被强烈推荐为单独子卷。
+.SH "挂载选项"
+.sp
+挂载选项有两种，
+通用选项（由 VFS 层处理）
+和特定选项，
+由文件系统处理。
+以下列表显示哪些选项
+适用于单个子卷挂载，
+而还有更多选项
+始终影响整个文件系统：
+.INDENT 0.0
+.IP \(bu 2
+通用：noatime/relatime/...、
+nodev、nosuid、ro、rw、dirsync
+.IP \(bu 2
+文件系统特定：compress、
+autodefrag、nodatacow、nodatasum
+.UNINDENT
+.sp
+整个文件系统选项的示例
+例如 \fIspace_cache\fP、\fIrescue\fP、\fIdevice\fP、
+\fIskip_balance\fP 等。
+例外选项是 \fIsubvol\fP 和 \fIsubvolid\fP，
+它们实际上用于
+挂载给定子卷，
+且只能为挂载指定一次。
+.sp
+子卷属于单个文件系统，
+按照目前的实现，
+所有子卷共享相同的
+特定挂载选项。
+此外，通过重新挂载所做的更改
+会立即生效。
+这将来可能会改变。
+.sp
+将读写快照挂载为只读
+是可能的，
+且不会改变子卷的
+\fIro\fP 属性和标志。
+.sp
+已挂载子卷的名称
+存储在文件 \fB/proc/self/mountinfo\fP 中，
+位于第 4 列：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+27 21 0:19 /subv1 /mnt rw,relatime \- btrfs /dev/sda rw,space_cache
+           ^^^^^^
+.EE
+.UNINDENT
+.UNINDENT
+.SH "inode 号"
+.sp
+表示子卷的目录
+inode 号始终为 256
+（有时也称为子卷的根）：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ ls \-lis
+total 0
+389111 0 drwxr\-xr\-x 1 user users 0 Jan 20 12:13 dir
+389110 0 \-rw\-r\-\-r\-\- 1 user users 0 Jan 20 12:13 file
+   256 0 drwxr\-xr\-x 1 user users 0 Jan 20 12:13 snap1
+   256 0 drwxr\-xr\-x 1 user users 0 Jan 20 12:13 subv1
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+如果子卷是嵌套的，
+然后拍摄快照，
+那么表示该子卷的
+克隆目录条目将变为空，
+且 inode 号为 2。
+目标快照中的所有其他文件
+和目录都保留其
+原始 inode 号。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+inode 号不是文件系统范围的
+唯一标识符，
+一些应用程序却这样假设。
+请为此目的使用
+\fIsubvolumeid:inodenumber\fP 对。
+子卷 id 可以通过
+btrfs inspect\-internal rootid \%<#\:man-inspect-rootid>
+或 ioctl BTRFS_IOC_INO_LOOKUP \%<#\:btrfs-ioc-ino-lookup>\& 读取。
+.UNINDENT
+.UNINDENT
+.SH "性能"
+.sp
+子卷创建需要刷写
+属于该子卷的脏数据，
+这一步可能需要一些时间。
+否则，一旦没有其他事情要做，
+快照是即时的，
+只在元数据中
+创建一个新的树根副本。
+.sp
+快照删除有两个阶段：
+首先删除其目录，
+并将子卷添加到排队列表，
+然后逐个处理该列表，
+并删除与子卷相关的数据。
+这通常称为 \fI清理\fP，
+可能需要一些时间，
+具体取决于共享块的数量
+（可能有很多元数据更新），
+以及当前排队删除的
+子卷数量。
+.SH "子卷与快照"
+.sp
+子卷是文件系统的一部分，
+拥有自己独立的
+文件/目录层次结构。
+子卷可以共享文件 extent。
+快照也是子卷，
+但具有原有子卷给定的
+初始内容。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+btrfs 中的子卷不像
+LVM 逻辑卷，
+后者是块级别的快照，
+而 btrfs 子卷
+基于文件 extent。
+.UNINDENT
+.UNINDENT
+.sp
+子卷看起来像普通目录，
+但有一些下文所述的
+附加操作。
+子卷可以重命名或移动，
+嵌套子卷不受限制，
+但对快照有一些影响。
+.sp
+btrfs 中的子卷
+可以通过两种方式访问：
+.INDENT 0.0
+.IP \(bu 2
+像用户可访问的
+任何其他目录一样
+.IP \(bu 2
+像单独挂载的文件系统一样
+（选项 \fIsubvol\fP 或 \fIsubvolid\fP）
+.UNINDENT
+.sp
+在后一种情况下，
+父目录不可见也不可访问。
+这类似于绑定挂载，
+事实上子卷挂载
+正是这样做的。
+.sp
+新建的文件系统也是子卷，
+称为 \fItop\-level\fP，
+内部 id 为 5。
+此子卷不能被删除，
+也不能被另一个子卷替换。
+除非默认子卷已更改，
+这也是默认挂载的子卷
+（见子命令 set\-default）。
+.sp
+快照是与其他子卷一样的
+子卷，具有给定的初始内容。
+默认情况下，
+快照以读写方式创建。
+快照中的文件修改
+不影响原有子卷中的文件。
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B create [options] [<dest>/]<name> [[<dest2>/]<name2> ...]
+在目标位置创建子卷。
+.sp
+如果未给出路径的 \fIdest\fP 部分，
+子卷 \fIname\fP 将
+在当前目录中创建。
+.sp
+如果给出了多个目标，
+则给定的选项
+适用于所有子卷。
+.sp
+如果任何目标失败，
+命令仍会重试其余目标，
+但会返回 1
+以指示失败
+（类似于 \fBmkdir\fP 的做法。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.BI \-i \ <qgroupid>
+将新创建的子卷
+添加到 qgroup。
+此选项可以多次给出。
+.UNINDENT
+.INDENT 7.0
+.TP
+.B \-p|\-\-parents
+为每个参数创建
+任何缺失的父目录
+（像 \fBmkdir \-p\fP 一样）。
+.UNINDENT
+.TP
+.B delete [options] [<subvolume> [<subvolume>...]], delete \-i|\-\-subvolid <subvolid> <path>
+从文件系统中删除子卷。
+.sp
+如果 \fIsubvolume\fP 不是子卷，
+命令返回错误，
+但如果还有更多参数要处理，
+则继续。
+.sp
+如果使用 \fI\-\-subvolid\fP，
+\fIpath\fP 必须指向
+btrfs 文件系统。
+见 btrfs subvolume list 或
+btrfs inspect\-internal rootid \%<#\:man-inspect-rootid>
+如何获取子卷 id。
+.sp
+相应的目录会立即删除，
+但数据块稍后在后台删除。
+命令立即返回。
+见 btrfs subvolume sync
+如何等待子卷完全删除。
+.sp
+出于性能原因，
+删除默认不涉及
+完整的事务提交。
+因此，子卷在崩溃后
+可能再次出现。
+使用 \fI\-\-commit\fP 选项之一，
+等待操作安全存储在设备上，
+然后命令才返回。
+.sp
+删除子卷需要足够的权限，
+默认情况下所有者不能删除它，
+除非通过挂载选项
+\fIuser_subvol_rm_allowed\fP 启用，
+或以 root 身份运行删除。
+默认子卷
+（见 btrfs subvolume set\-default）
+不能删除，
+并返回错误 (EPERM)，
+且记录到系统日志。
+当前参与 send 的子卷
+（见 btrfs\-send(8) \%<>）
+也不能删除，
+直到 send 完成。
+这也记录在系统日志中。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-c|\-\-commit\-after
+在操作结束时
+等待事务提交。
+.TP
+.B \-C|\-\-commit\-each
+删除每个子卷后
+等待事务提交。
+.TP
+.B \-i|\-\-subvolid <subvolid>
+要删除的子卷 id，
+而不是应指向
+包含该子卷的文件系统的 <path>
+.TP
+.B \-R|\-\-recursive
+递归删除每个子卷
+之下的子卷
+.sp
+这需要 \fICAP_SYS_ADMIN\fP，
+或文件系统必须以
+\fIuser_subvol_rm_allowed\fP
+挂载选项挂载。
+在非特权情况下，
+无法访问的子卷会被跳过。
+删除不是原子性的。
+.TP
+.B \-v|\-\-verbose
+（已过时）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.TP
+.B find\-new <subvolume> <last_gen>
+列出子卷中
+在 \fIlast_gen\fP 代次之后
+最近修改的文件。
+.TP
+.B get\-default <path>
+获取文件系统 \fIpath\fP 的
+默认子卷\&。
+.sp
+输出格式类似于
+\fBsubvolume list\fP 命令。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B list [options] [\-G [+|\-]<value>] [\-C [+|\-]<value>] [\-\-sort=rootid,gen,ogen,path] <path>
+列出文件系统 \fIpath\fP 中
+存在的子卷\&。
+.sp
+默认情况下，
+为每个子卷显示以下信息：
+.sp
+ID \fIID\fP gen \fIgeneration\fP top level \fIparent_ID\fP path \fIpath\fP
+.sp
+其中 \fIID\fP 是子卷的 (root)id，
+\fIgeneration\fP 是内部计数器，
+每个事务都会更新，
+\fIparent_ID\fP 与父子卷的 id 相同，
+\fIpath\fP 是子卷相对于
+顶层子卷的相对路径。
+子卷的 ID 可以被
+subvolume set\-default 命令使用，
+或在挂载时通过
+\fIsubvolid=\fP 选项使用。
+.sp
+\fB选项\fP
+.sp
+路径过滤：
+.INDENT 7.0
+.TP
+.B  \-o
+仅打印指定 <path> 之下的子卷。
+注意，这不是递归命令，
+不会显示 <path> 下的嵌套子卷。
+.TP
+.B  \-a
+打印文件系统中的所有子卷，
+并区分相对于给定 \fIpath\fP 的
+绝对路径和相对路径\&。
+.UNINDENT
+.sp
+字段选择：
+.INDENT 7.0
+.TP
+.B  \-p
+打印父 ID
+（这里的 \fIparent\fP 指的是
+包含此子卷的子卷）。
+.TP
+.B  \-c
+打印子卷的 ogeneration，
+别名：ogen 或 origin generation。
+.TP
+.B  \-g
+打印子卷的 generation（默认）。
+.TP
+.B  \-u
+打印子卷的 UUID。
+.TP
+.B  \-q
+打印子卷的父 UUID
+（这里的 \fIparent\fP 指的是
+此子卷是其快照的子卷）。
+.TP
+.B  \-R
+打印已发送子卷的 UUID，
+其中该子卷是
+receive 操作的结果。
+.UNINDENT
+.sp
+类型过滤：
+.INDENT 7.0
+.TP
+.B  \-s
+仅列出文件系统中的
+快照子卷。
+.TP
+.B  \-r
+仅列出文件系统中的
+只读子卷。
+.TP
+.B  \-d
+列出尚未清理的
+已删除子卷。
+.UNINDENT
+.sp
+其他：
+.INDENT 7.0
+.TP
+.B  \-t
+以表格形式打印结果。
+.UNINDENT
+.sp
+排序：
+.sp
+默认情况下，
+子卷将按子卷 ID 升序排序。
+.INDENT 7.0
+.TP
+.B \-G [+|\-]<value>
+列出文件系统中
+其 generation >=、<= 或 = value 的子卷。
+\(aq+\(aq 表示 >= value，
+\(aq\-\(aq 表示 <= value，
+如果既没有 \(aq+\(aq 也没有 \(aq\-\(aq，
+则表示 = value。
+.TP
+.B \-C [+|\-]<value>
+列出文件系统中
+其 ogeneration >=、<= 或 = value 的子卷。
+用法与 \fI\-G\fP 选项相同。
+.TP
+.B \-\-sort=rootid,gen,ogen,path
+按指定项目顺序列出子卷。
+您可以在每个项目前添加
+\fI+\fP 或 \fI\-\fP，
+\fI+\fP 表示升序，
+\fI\-\fP 表示降序。
+默认为升序。
+.sp
+对于 \fI\-\-sort\fP，
+您可以用 \fI,\fP
+将一些项目组合在一起，
+就像 \fI\-\-sort=+ogen,\-gen,path,rootid\fP\& 一样。
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B set\-default [<subvolume>|<id> <path>]
+为（已挂载的）文件系统
+设置默认子卷。
+.sp
+为 \fIpath\fP 处的
+（已挂载的）文件系统
+设置默认子卷\&。
+这将隐藏顶层子卷
+（即以 \fIsubvol=/\fP 或 \fIsubvolid=5\fP
+挂载的子卷）。
+在下次挂载时生效。
+.sp
+有两种指定子卷的方式，
+通过 \fIid\fP 或通过 \fIsubvolume\fP 路径。
+id 可以从
+btrfs subvolume list、
+btrfs subvolume show 或
+btrfs inspect\-internal rootid \%<#\:man-inspect-rootid>\& 获取。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B show [options] <path>
+显示有关子卷的更多信息
+（UUID、代次、时间、标志、
+相关快照）。
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+/mnt/btrfs/subvolume
+        Name:                   subvolume
+        UUID:                   5e076a14\-4e42\-254d\-ac8e\-55bebea982d1
+        Parent UUID:            \-
+        Received UUID:          \-
+        Creation time:          2018\-01\-01 12:34:56 +0000
+        Subvolume ID:           79
+        Generation:             2844
+        Gen at creation:        2844
+        Parent ID:              5
+        Top level ID:           5
+        Flags:                  \-
+        Snapshot(s):
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-r|\-\-rootid <ID>
+显示 root \fIID\fP 的子卷详情，
+在 \fIpath\fP 中查找
+.TP
+.B \-u|\-\-uuid UUID
+显示给定 \fIUUID\fP 的子卷详情，
+在 \fIpath\fP 中查找
+.UNINDENT
+.TP
+.B snapshot [\-r] [\-i <qgroupid>] <source> <dest>|[<dest>/]<name>
+在 \fIdest\fP 目录中
+创建子卷 \fIsource\fP 的快照，
+名称为 \fIname\fP。
+.sp
+如果仅给出 \fIdest\fP，
+子卷将命名为
+\fIsource\fP 的基名\&。
+如果 \fIsource\fP 不是子卷，
+btrfs 返回错误。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-r
+使新快照只读。
+.TP
+.BI \-i \ <qgroupid>
+将新创建的子卷
+添加到 qgroup。
+此选项可以多次给出。
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B sync <path> [subvolid...]
+等待给定子卷在删除后
+从文件系统中完全删除。
+如果未给出子卷 id，
+等待所有当前删除请求完成，
+但不等待在此期间
+删除的子卷。
+.sp
+如果文件系统状态
+变为只读，
+则等待会被中断。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.BI \-s \ <N>
+在检查之间休眠 N 秒（默认：1）
+.UNINDENT
+.UNINDENT
+.SH "示例"
+.SS "删除子卷"
+.sp
+如果我们想从挂载在
+\fB/mnt/bar\fP 的 btrfs 卷中
+删除名为 \fIfoo\fP 的子卷，
+我们可以运行以下命令：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+btrfs subvolume delete /mnt/bar/foo
+.EE
+.UNINDENT
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs subvolume\fP 成功时
+返回零退出状态。
+失败时返回非零值。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+btrfs\-qgroup(8) \%<>,
+btrfs\-quota(8) \%<>,
+btrfs\-send(8) \%<>,
+mkfs.btrfs(8) \%<>,
+mount(8) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man8/\:mount\:.8\:.html>
+.\" End of generated man page.
