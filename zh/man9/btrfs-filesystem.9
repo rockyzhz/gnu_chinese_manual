@@ -1,0 +1,991 @@
+.ll 140
+.TH "BTRFS-FILESYSTEM" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-filesystem \- 主要对整个文件系统进行操作的命令组
+.SH "概述"
+.sp
+\fBbtrfs filesystem\fP <subcommand> <args>
+.SH "描述"
+.sp
+\fBbtrfs filesystem\fP 用于执行
+多项整个文件系统层面的任务，
+包括所有常规文件系统操作，
+如调整大小、空间统计、
+设置/获取卷标和碎片整理。
+另有一些整个文件系统的任务，
+如 scrub 或 balance，
+被归入单独的命令
+(btrfs\-scrub(8) \%<>、
+btrfs\-balance(8) \%<>)。
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B df [options] <path>
+显示给定挂载点上
+各块组类型分配情况的
+简要汇总信息。
+此命令最初的用途是
+作为调试辅助工具。
+其输出需要进一步解读，
+不适合快速概览。
+.sp
+一个带说明的示例：
+.INDENT 7.0
+.IP \(bu 2
+设备大小：\fI1.9TiB\fP，
+一个设备，无 RAID
+.IP \(bu 2
+文件系统大小：\fI1.9TiB\fP
+.IP \(bu 2
+创建方式：
+\fBmkfs.btrfs \-d single \-m single\fP
+.UNINDENT
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+$ btrfs filesystem df /path
+Data, single: total=1.15TiB, used=1.13TiB
+System, single: total=32.00MiB, used=144.00KiB
+Metadata, single: total=12.00GiB, used=6.45GiB
+GlobalReserve, single: total=512.00MiB, used=0.00B
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 7.0
+.IP \(bu 2
+\fIData\fP、\fISystem\fP 和
+\fIMetadata\fP 是不同的块组类型。
+\fIGlobalReserve\fP 是人为设置的
+内部紧急空间，见下文。
+.IP \(bu 2
+\fIsingle\fP \-\- 分配配置，
+在 mkfs 时定义
+.IP \(bu 2
+\fItotal\fP \-\- 给定类型的
+所有分配配置所预留空间之和，
+即全部 Data/single。
+注意它不是文件系统的总大小。
+.IP \(bu 2
+\fIused\fP \-\- 上述空间中
+已使用部分之和，
+即文件 extent、元数据块
+.UNINDENT
+.sp
+\fIGlobalReserve\fP 是人为设置的
+内部紧急空间。
+例如在文件系统已满时使用。
+其 \fItotal\fP 大小随
+文件系统大小动态变化，
+通常不大于 512MiB，
+\fIused\fP 可能波动。
+.sp
+GlobalReserve 是 Metadata 的一部分。
+当文件系统元数据耗尽时，
+\fIGlobalReserve/total + Metadata/used = Metadata/total\fP\&。
+否则 Metadata 看起来
+会有一些未使用空间。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-b|\-\-raw
+以字节为单位的原始数值，
+不带 \fIB\fP 后缀
+.TP
+.B \-h|\-\-human\-readable
+以便于阅读的格式打印数值，
+以 1024 为基数，这是默认值
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-H
+以便于阅读的格式打印数值，
+以 1000 为基数
+.TP
+.B  \-\-iec
+按照 IEC 标准，
+为后续选项选择 1024 基数
+.TP
+.B  \-\-si
+按照 SI 标准，
+为后续选项选择 1000 基数
+.UNINDENT
+.INDENT 7.0
+.TP
+.B \-k|\-\-kbytes
+以 KiB 显示大小，
+使用 \-\-si 时以 kB 显示
+.TP
+.B \-m|\-\-mbytes
+以 MiB 显示大小，
+使用 \-\-si 时以 MB 显示
+.TP
+.B \-g|\-\-gbytes
+以 GiB 显示大小，
+使用 \-\-si 时以 GB 显示
+.TP
+.B \-t|\-\-tbytes
+以 TiB 显示大小，
+使用 \-\-si 时以 TB 显示
+.UNINDENT
+.sp
+如果传入了相互冲突的选项，
+以最后一个为准。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B defragment [options] <file>|<dir> [<file>|<dir>...]
+对已挂载文件系统上的
+文件数据进行碎片整理。
+需要内核 2.6.33 及更新版本。
+.sp
+如果传入 \fI\-r\fP，
+\fIdir\fP 中的文件将被
+递归碎片整理
+（不进入子卷、挂载点和
+目录符号链接）。
+碎片整理的起始位置和
+字节数可通过下文的
+\fI\-s\fP 和 \fI\-l\fP 选项
+以 start 和 length 指定。
+大于 \fI\-t\fP 所给值的 extent
+将被跳过，
+否则该值用作目标 extent 大小，
+但它仅供参考，
+如果空闲空间过于碎片化，
+可能无法达到。
+使用 0 表示采用内核默认值，
+该值为 256KiB，
+但将来可能改变。
+也可以在碎片整理操作中
+启用压缩。
+.sp
+\fB警告：\fP
+.INDENT 7.0
+.INDENT 3.5
+使用 Linux 内核版本 < 3.9
+或 ≥ 3.14\-rc2，
+以及 Linux 稳定版内核
+≥ 3.10.31、≥ 3.12.12
+或 ≥ 3.13.4 进行碎片整理，
+会破坏 COW 数据的 reflink
+（例如用 \fBcp \-\-reflink\fP
+复制的文件、快照或
+去重后的数据）。
+这可能导致空间使用量
+大幅增加，
+具体取决于被破坏的 reflink。
+.UNINDENT
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+不带 \fI\-r\fP 的目录参数
+不会递归整理文件，
+但会整理某些内部树
+（extent 树和子卷树）。
+这一直令人困惑，
+将来可能被移除。
+.UNINDENT
+.UNINDENT
+.sp
+对于 \fIstart\fP、\fIlen\fP、
+\fIsize\fP，可以附加单位标识：
+\fIK\fP、\fIM\fP、\fIG\fP、
+\fIT\fP、\fIP\fP 或 \fIE\fP，
+分别代表 KiB、MiB、GiB、
+TiB、PiB 或 EiB
+（不区分大小写）。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-c[<algo>]
+在碎片整理时压缩文件内容。
+可选参数选择压缩算法：
+\fIzlib\fP（默认）、\fIlzo\fP
+或 \fIzstd\fP\&。
+目前无法选择不压缩。
+另见“示例”一节\&。
+.TP
+.B \-L|\-\-level <level>
+自内核 6.15 起，
+压缩还可以接受 level 参数，
+该参数仅用于本次碎片整理，
+并覆盖可能的挂载选项
+压缩级别。
+有效级别取决于压缩算法：
+\fIzlib\fP 为 1..9，
+\fIlzo\fP 没有级别，
+\fIzstd\fP 为标准级别 1..15，
+以及实时级别 \-1..\-15。
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-\-nocomp
+碎片整理时不压缩，
+必要时解压 extent。
+.TP
+.B  \-r
+递归整理给定目录中的文件，
+不进入子卷或挂载点
+.TP
+.B  \-f
+在处理下一个文件之前，
+刷写每个文件的数据。
+.sp
+这会将脏数据量限制在
+当前文件，
+否则脏数据量会从多个文件
+累积，并增加系统负载。
+如果待写入的脏数据太多，
+且无法为新数据做出预留
+（即 COW 设计的工作方式），
+这也可能导致 ENOSPC。
+.UNINDENT
+.INDENT 7.0
+.TP
+.B \-s <start>[kKmMgGtTpPeE]
+碎片整理将从给定偏移量开始，
+默认为文件开头
+.TP
+.B \-l <len>[kKmMgGtTpPeE]
+仅整理至多 \fIlen\fP 字节，
+默认为文件大小
+.TP
+.B \-t <size>[kKmMgGtTpPeE]
+目标 extent 大小，
+不处理大于 \fIsize\fP 的 extent，
+默认值：32MiB
+.sp
+该值仅供参考，
+extent 的最终大小可能不同，
+取决于空闲空间和碎片化状态
+或其他内部逻辑。
+合理值范围为数十到
+数百兆字节。
+.UNINDENT
+.INDENT 7.0
+.TP
+.BI \-\-step \ SIZE
+以 SIZE 为步长
+在范围内执行碎片整理，
+并在每一步之后刷写
+（\fI\-f\fP）。
+范围默认为整个文件，
+或由 \fI\-s\fP 和 \fI\-l\fP 给定，
+被拆分为若干步；
+如果步长更大，
+则一次完成。
+最小范围大小为 256KiB。
+使用详细输出选项时，
+还会打印碎片整理进度。
+.TP
+.B  \-v
+（已过时）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.TP
+.B du [options] <path> [<path>..]
+使用 FIEMAP 计算
+目标文件的磁盘使用量。
+对于单个文件，
+它将报告总字节数和
+独占（未共享）字节数。
+我们还计算一个
+\(aqset shared\(aq 值，
+见下文说明。
+.sp
+\fBbtrfs filesystem du\fP 的
+每个参数都会计算一个
+\fIset shared\fP 值。
+我们将每个 \fIset\fP 定义为
+通过递归搜索某个参数
+找到的那些文件
+（递归进入子卷，
+但不进入挂载点）。
+\fIset shared\fP 值则是
+该集合引用的
+所有共享空间之和。
+.sp
+\fIset shared\fP 考虑了
+重叠的共享 extent，
+因此它不像简单地
+把共享 extent 相加那样简单。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-s|\-\-summarize
+仅显示每个参数的总计
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-\-raw
+以字节为单位的原始数值，
+不带 \fIB\fP 后缀。
+.TP
+.B  \-\-human\-readable
+以便于阅读的格式打印数值，
+以 1024 为基数，这是默认值
+.TP
+.B  \-\-iec
+按照 IEC 标准，
+为后续选项选择 1024 基数。
+.TP
+.B  \-\-si
+按照 SI 标准，
+为后续选项选择 1000 基数。
+.TP
+.B  \-\-kbytes
+以 KiB 显示大小，
+使用 \-\-si 时以 kB 显示。
+.TP
+.B  \-\-mbytes
+以 MiB 显示大小，
+使用 \-\-si 时以 MB 显示。
+.TP
+.B  \-\-gbytes
+以 GiB 显示大小，
+使用 \-\-si 时以 GB 显示。
+.TP
+.B  \-\-tbytes
+以 TiB 显示大小，
+使用 \-\-si 时以 TB 显示。
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B label [<device>|<mountpoint>] [<newlabel>]
+显示或更新文件系统的卷标。
+适用于已挂载的文件系统
+或文件系统镜像。
+.sp
+\fInewlabel\fP 参数是可选的。
+省略该参数时打印当前卷标。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+最大允许长度应小于 256 个字符，
+且不得包含换行符。
+末尾的换行符会被自动去除。
+.UNINDENT
+.UNINDENT
+.TP
+.B mkswapfile [\-s size] file
+创建一个新的文件，
+使其适合用作交换文件
+并已格式化为交换文件。
+默认大小为 2GiB，
+固定页大小为 4KiB，
+最小大小为 40KiB。
+.sp
+交换文件必须以特定方式创建：
+NOCOW 且预分配。
+包含交换文件的子卷
+不能做快照，
+已激活交换文件的块
+不能被 balance。
+.sp
+交换文件的创建也可以
+通过独立命令完成。
+激活需要使用命令
+swapon(8) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man8/\:swapon\:.8\:.html>\&。
+另见命令
+\fBbtrfs inspect\-internal map\-swapfile\fP
+和 Swapfile 功能 \%<> 说明。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+该命令是 \(aqmkswap\(aq 的简化版，
+如果想设置卷标、页大小
+或其他参数，
+请使用正式的 \(aqmkswap\(aq。
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-s|\-\-size SIZE
+创建给定大小 SIZE 的交换文件
+（接受 k/m/g/e/p 后缀）。
+.TP
+.B \-U|\-\-uuid UUID
+指定要使用的 UUID，
+或特殊值：clear（全零）、
+random、time（基于时间的随机）
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B resize [options] [<devid>:][+/\-]<size>[kKmMgGtTpPeE]|[<devid>:]max <path>
+调整由 \fIpath\fP 标识的
+已挂载文件系统的大小\&。
+可通过指定 \fIdevid\fP
+调整特定设备的大小\&。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+要调整包含 BTRFS 镜像的
+文件大小，请使用 \-\-offline 标志。
+.UNINDENT
+.UNINDENT
+.sp
+\fIdevid\fP 可在
+\fBbtrfs filesystem show\fP 的
+输出中找到，
+未指定时默认为 1。
+\fIsize\fP 参数指定
+文件系统的新大小。
+如果存在前缀 \fI+\fP 或 \fI\-\fP，
+大小将按 \fIsize\fP 的量
+增加或减少\&。
+如果未指定单位，
+\fIsize\fP 假定为字节\&。
+可选地，大小参数可附加
+以下单位标识之一：
+\fIK\fP、\fIM\fP、\fIG\fP、
+\fIT\fP、\fIP\fP 或 \fIE\fP，
+分别代表 KiB、MiB、GiB、
+TiB、PiB 或 EiB
+（不区分大小写）。
+.sp
+如果传入 \fImax\fP，
+文件系统将占用设备上
+所有可用空间，
+并遵循 \fIdevid\fP
+（记住，默认 devid 为 1）。
+.sp
+resize 命令不改变
+底层分区的大小。
+如果希望扩大/缩小文件系统，
+必须确保在扩大文件系统之前
+先扩展分区，
+并在缩小文件系统之后
+再缩小分区。
+这可以使用
+fdisk(8) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man8/\:fdisk\:.8\:.html>
+或
+parted(8) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man8/\:parted\:.8\:.html>
+删除现有分区，
+并以所需的新大小重建它。
+重建分区时，
+务必使用与之前相同的
+分区起始偏移量。
+.sp
+文件系统使用底层设备的
+那部分大小，
+可通过在文件系统挂载点上
+运行 \fBbtrfs filesystem show \-\-raw\fP
+命令确定
+（在那里，它在字符串
+\fIsize\fP 之后为每个
+\fIdevid\fP 给出），
+或通过在特定设备上运行
+\fBbtrfs inspect\-internal dump\-super\fP
+命令确定
+（在那里，它作为
+\fIdev_item.total_bytes\fP 的值给出，
+不要与 \fItotal_bytes\fP 混淆）。
+该值也是文件系统未使用的
+第一个字节的地址。
+.sp
+扩大通常是即时的，
+因为它只更新大小。
+然而，如果新末尾之外的
+设备区域中有数据，
+缩小可能需要很长时间。
+数据的迁移需要时间。
+.sp
+请注意，新大小存在一个下限
+（无论指定为绝对大小
+还是差值），
+内核会检查该下限，
+并最终将其作为无效值拒绝。
+较低的值会打印警告，
+但仍将请求传递给内核。
+目前已知的值为 256MiB。
+.sp
+另见“示例”一节\&。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-\-enqueue
+如果有另一个独占操作
+正在运行则等待，
+否则继续
+.TP
+.B  \-\-offline
+调整未挂载（离线）
+文件系统的大小
+.sp
+\fB警告：\fP
+.INDENT 7.0
+.INDENT 3.5
+离线调整大小功能目前
+\fB仅支持增大\fP
+\fB单设备\fP文件系统的大小。
+换言之，缩小和多设备文件系统
+\fB不支持\fP此选项。
+.UNINDENT
+.UNINDENT
+.sp
+对于存储在普通文件中的
+文件系统，
+文件将作为调整大小操作的一部分
+被截断为新大小。
+此标志不能与 \-\-enqueue
+一起使用，
+因为离线调整大小是同步的。
+.UNINDENT
+.TP
+.B show [options] [<path>|<uuid>|<device>|<label>]
+显示 btrfs 文件系统，
+并附带有关设备和
+空间分配的额外信息。
+.sp
+如果没有传入
+\fIpath\fP/\fIuuid\fP/\fIdevice\fP/\fIlabel\fP
+中的任何一个，
+则显示所有 BTRFS 文件系统的信息，
+包括已挂载和未挂载的。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-m|\-\-mounted
+探测内核中已挂载的
+BTRFS 文件系统
+.TP
+.B \-d|\-\-all\-devices
+扫描 \fB/dev\fP 下的所有设备，
+否则设备列表从
+\fB/proc/partitions\fP 文件中提取。
+如果系统中没有可用的
+设备节点管理器（如 udev），
+这是一个回退选项。
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-\-raw
+以字节为单位的原始数值，
+不带 \fIB\fP 后缀
+.TP
+.B  \-\-human\-readable
+以便于阅读的格式打印数值，
+以 1024 为基数，这是默认值
+.TP
+.B  \-\-iec
+按照 IEC 标准，
+为后续选项选择 1024 基数
+.TP
+.B  \-\-si
+按照 SI 标准，
+为后续选项选择 1000 基数
+.TP
+.B  \-\-kbytes
+以 KiB 显示大小，
+使用 \-\-si 时以 kB 显示
+.TP
+.B  \-\-mbytes
+以 MiB 显示大小，
+使用 \-\-si 时以 MB 显示
+.TP
+.B  \-\-gbytes
+以 GiB 显示大小，
+使用 \-\-si 时以 GB 显示
+.TP
+.B  \-\-tbytes
+以 TiB 显示大小，
+使用 \-\-si 时以 TB 显示
+.UNINDENT
+.TP
+.B commit\-stats
+打印自挂载以来的
+提交次数和时间统计。
+这也可在
+\fB/sys/fs/btrfs/FSID/commit_stats\fP
+中获得\&。
+这些统计不是持久的，
+而是自文件系统挂载以来收集的，
+其中一项可以重置为零
+（\fIMax commit duration\fP）。
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+UUID: bd18ebe1\-7e1d\-414f\-a3d5\-2644388b51cc
+Commit stats since mount:
+  Total commits:                  1133
+  Last commit duration:              0ms
+  Max commit duration:              10ms
+  Total time spent in commit:     4543ms
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-z|\-\-reset
+打印统计并重置
+\(aqmax_commit_ms\(aq（需要 root）
+.UNINDENT
+.TP
+.B sync <path>
+强制同步 \fIpath\fP 处的文件系统，
+类似于
+sync(1) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man1/\:sync\:.1\:.html>
+命令。
+此外，它会开始清理
+已删除的子卷。
+要等待子卷删除完成，
+请使用
+\fBbtrfs subvolume sync\fP 命令。
+.TP
+.B usage [options] <path> [<path>...]
+显示有关文件系统内部使用情况的
+详细信息。
+从长远来看，
+它旨在取代
+\fBbtrfs filesystem df\fP 命令。
+.sp
+详细程度可能因命令以
+普通用户还是 root 用户运行
+而有所不同
+（由于使用了受限 ioctl）。
+对于两者，都有一个
+关于空间使用情况的汇总部分：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+$ btrfs filesystem usage /path
+WARNING: cannot read detailed chunk info, RAID5/6 numbers will be incorrect, run as root
+Overall:
+    Device size:                   1.82TiB
+    Device allocated:              1.17TiB
+    Device unallocated:          669.99GiB
+    Device missing:                  0.00B
+    Device slack:                  1.00GiB
+    Used:                          1.14TiB
+    Free (estimated):            692.57GiB      (min: 692.57GiB)
+    Free (statfs, df)            692.57GiB
+    Data ratio:                       1.00
+    Metadata ratio:                   1.00
+    Global reserve:              512.00MiB      (used: 0.00B)
+    Multiple profiles:                  no
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 7.0
+.IP \(bu 2
+\fIDevice size\fP \-\-
+文件系统可用的
+原始设备容量之和，
+注意这可能与设备总大小不同
+（差值计入 slack）
+.IP \(bu 2
+\fIDevice allocated\fP \-\-
+为 data/metadata/system 配置
+分配的总空间之和，
+这也包括已预留但
+尚未用于 extent 的空间
+.IP \(bu 2
+\fIDevice unallocated\fP \-\-
+剩余的未分配空间，
+供将来分配
+（上述两个数字之差）
+.IP \(bu 2
+\fIDevice missing\fP \-\-
+所有缺失设备的容量之和
+.IP \(bu 2
+\fIDevice slack\fP \-\-
+所有设备上 slack 空间之和
+（整个设备大小与
+文件系统占用空间之差）
+.IP \(bu 2
+\fIUsed\fP \-\-
+data/metadata/system 配置
+已使用空间之和，
+不包括预留空间
+.IP \(bu 2
+\fIFree (estimated)\fP \-\-
+可用于数据的剩余空闲空间的
+近似大小，
+包括当前已分配的空间，
+并根据块组配置估算
+未分配空间的使用情况，
+\fImin\fP 是存在多个配置时
+估算值的下限
+.IP \(bu 2
+\fIFree (statfs, df)\fP \-\-
+\fBstatfs/statvfs\fP 系统调用
+报告的可用于数据的空间量，
+也作为 \fBdf\fP 输出中的
+\fIAvail\fP 返回\&。
+该值以不同方式计算，
+在某些情况下
+（例如多个配置）
+可能与估算值不匹配。
+.IP \(bu 2
+\fIData ratio\fP \-\-
+包括冗余或奇偶校验在内的
+数据总空间与
+有效可用数据空间之比，
+例如 single 为 1.0，
+RAID1 为 2.0，
+RAID5/6 则取决于设备数量
+.IP \(bu 2
+\fIMetadata ratio\fP \-\-
+同上，针对元数据
+.IP \(bu 2
+\fIGlobal reserve\fP \-\-
+当前用于全局块预留的
+元数据部分，
+用于紧急用途
+（如在已满的文件系统上删除）
+.IP \(bu 2
+\fIMultiple profiles\fP \-\-
+哪些块组类型（data、metadata）
+有多个配置
+（single、raid1、...），
+见 btrfs(5) \%<> 的
+FILESYSTEMS WITH MULTIPLE PROFILES \%<#\:man-btrfs5-filesystem-with-multiple-profiles>
+一节\&。
+.UNINDENT
+.sp
+在 zoned 文件系统上，
+\fIDevice\fP 部分还有两行：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+Device zone unusable:          5.13GiB
+Device zone size:            256.00MiB
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 7.0
+.IP \(bu 2
+\fIDevice zone unusable\fP \-\-
+过去曾使用但现在由于 COW
+而不再使用、
+且不再被引用的空间之和，
+必须回收 chunk 并重置 zone
+才能使其再次可用
+.IP \(bu 2
+\fIDevice zone size\fP \-\-
+主机管理型设备报告的 zone 大小，
+所有设备相同
+.UNINDENT
+.sp
+root 用户还将看到
+按块组类型细分的统计：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+Data,single: Size:1.15TiB, Used:1.13TiB (98.26%)
+   /dev/sdb        1.15TiB
+
+Metadata,single: Size:12.00GiB, Used:6.45GiB (53.75%)
+   /dev/sdb       12.00GiB
+
+System,single: Size:32.00MiB, Used:144.00KiB (0.44%)
+   /dev/sdb       32.00MiB
+
+Unallocated:
+   /dev/sdb      669.99GiB
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+\fIData\fP 是块组类型，
+\fIsingle\fP 是块组配置，
+\fISize\fP 是此类型占用的总大小，
+\fIUsed\fP 是实际使用的空间，
+百分比是 \fIUsed/Size\fP 之比\&。
+\fIUnallocated\fP 是剩余空间。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-b|\-\-raw
+以字节为单位的原始数值，
+不带 \fIB\fP 后缀
+.TP
+.B \-h|\-\-human\-readable
+以便于阅读的格式打印数值，
+以 1024 为基数，这是默认值
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-H
+以便于阅读的格式打印数值，
+以 1000 为基数
+.TP
+.B  \-\-iec
+按照 IEC 标准，
+为后续选项选择 1024 基数
+.TP
+.B  \-\-si
+按照 SI 标准，
+为后续选项选择 1000 基数
+.UNINDENT
+.INDENT 7.0
+.TP
+.B \-k|\-\-kbytes
+以 KiB 显示大小，
+使用 \-\-si 时以 kB 显示
+.TP
+.B \-m|\-\-mbytes
+以 MiB 显示大小，
+使用 \-\-si 时以 MB 显示
+.TP
+.B \-g|\-\-gbytes
+以 GiB 显示大小，
+使用 \-\-si 时以 GB 显示
+.TP
+.B \-t|\-\-tbytes
+以 TiB 显示大小，
+使用 \-\-si 时以 TB 显示
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-T
+以表格格式显示数据
+.UNINDENT
+.sp
+如果传入了相互冲突的选项，
+以最后一个为准。
+.UNINDENT
+.SH "示例"
+.sp
+\fB$ btrfs filesystem defrag \-v \-r dir/\fP
+.sp
+递归整理 \fBdir/\fP 下的文件，
+在处理时打印文件。
+文件名将分批打印，
+同样，由碎片整理触发的
+数据量将与最后打印的
+N 个文件成比例。
+系统脏内存节流会减慢
+碎片整理，
+但仍可能有大量 IO 负载，
+系统可能会短暂卡顿。
+.sp
+\fB$ btrfs filesystem defrag \-v \-r \-f dir/\fP
+.sp
+递归整理 \fBdir/\fP 下的文件，
+输出详细信息，
+并等待所有块刷写后
+再处理下一个文件。
+你会注意到输出进度较慢，
+IO 负载较低
+（与当前正在整理的文件成比例）。
+.sp
+\fB$ btrfs filesystem defrag \-v \-r \-f \-clzo dir/\fP
+.sp
+递归整理 \fBdir/\fP 下的文件，
+输出详细信息，
+等待所有块刷写，
+并强制文件压缩。
+.sp
+\fB$ btrfs filesystem defrag \-v \-r \-t 64M dir/\fP
+.sp
+递归整理 \fBdir/\fP 下的文件，
+输出详细信息，
+并尝试将 extent 合并为
+约 64MiB。
+如上所述，
+成功率取决于实际的
+空闲空间碎片化程度，
+即使反复运行，
+最终结果也不保证达到目标。
+.sp
+\fB$ btrfs filesystem resize \-1G /path\fP
+.sp
+\fB$ btrfs filesystem resize 1:\-1G /path\fP
+.sp
+将文件系统设备 id 1 的大小
+缩小 1GiB。
+第一种语法要求
+id 为 1 的设备存在，
+否则失败。
+第二种等效且更明确。
+不过对于单设备文件系统，
+通常不必指定 devid。
+.sp
+\fB$ btrfs filesystem resize max /path\fP
+.sp
+\fB$ btrfs filesystem resize 1:max /path\fP
+.sp
+假设 devid 1 存在，
+且文件系统未占用整个块设备，
+例如它已被扩大，
+我们想扩大文件系统。
+只需使用 \fImax\fP 作为大小
+即可实现。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+有两种方法可将给定设备上的
+文件系统最小化。
+\fBbtrfs inspect\-internal min\-dev\-size\fP
+命令，
+或逐步迭代缩小。
+.UNINDENT
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs filesystem\fP 成功时
+返回零退出状态。
+失败时返回非零值。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+btrfs\-subvolume(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
