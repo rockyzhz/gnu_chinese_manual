@@ -1,0 +1,641 @@
+.ll 140
+.TH "BTRFS-INSPECT-INTERNAL" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-inspect-internal \- 查询各种内部信息
+.SH "概述"
+.sp
+\fBbtrfs inspect\-internal\fP <subcommand> <args>
+.SH "描述"
+.sp
+此命令组提供查询内部信息的接口。
+其功能从简单的 UI 或 ioctl，
+到从多个内部结构
+组装结果的较复杂查询不等。
+后者通常需要调用
+特权 ioctl。
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B dump\-super [options] <device> [device...]
+以文本形式显示给定设备上
+存储的 btrfs 超级块信息。
+默认打印第一个超级块，
+也可以打印所有副本或
+额外备份数据的更多细节。
+.sp
+除验证文件系统签名外，
+不做其他合理性检查。
+会报告超级块校验和状态，
+并检查和报告设备项与
+文件系统 UUID。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+选项 \fI\-s\fP 的含义
+在 4.8 版中已改变，
+以与其他工具一致，
+用于指定超级块副本而非偏移。
+旧方式仍可工作，
+但会打印警告。
+请更新脚本，
+改用 \fI\-\-bytenr\fP。
+选项 \fI\-i\fP 已弃用。
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-f|\-\-full
+打印完整的超级块信息，
+包括系统 chunk 数组和备份根
+.TP
+.B \-a|\-\-all
+打印所有存在的超级块副本的信息
+（不能与 \fI\-s\fP 选项同时使用）
+.UNINDENT
+.INDENT 7.0
+.TP
+.BI \-i \ <super>
+（自 4.8 起弃用，
+行为与 \fI\-\-super\fP 相同）
+.TP
+.BI \-\-bytenr \ <bytenr>
+指定位于非标准位置
+\fIbytenr\fP 处的超级块偏移，
+对调试有用
+（会禁用 \fI\-f\fP 选项）
+.sp
+如果指定了多个选项，
+只有最后一个生效。
+.UNINDENT
+.INDENT 7.0
+.TP
+.B \-F|\-\-force
+即使未找到有效的 BTRFS 签名，
+也尝试打印超级块；
+如果数据不像超级块，
+结果可能完全错误
+.TP
+.B \-s|\-\-super <bytenr>
+（见上面的兼容性说明）
+.sp
+指定要打印哪个镜像，
+有效值为 0、1 和 2，
+且该超级块必须存在于设备上
+并具有有效签名，
+可与 \fI\-\-force\fP 同时使用
+.UNINDENT
+.TP
+.B dump\-tree [options] <device> [device...]
+以文本形式转储给定设备上的
+树结构，
+尽可能将键展开为
+人类可读的等价形式。
+这对分析文件系统状态或
+不一致性很有用，
+对理解文件系统内部结构
+也有积极的教育作用。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+默认包含文件名，
+如果有人要求你发送转储
+以供分析，
+请考虑到这一点，
+并酌情使用 \fI\-\-hide\-names\fP。
+不包含文件数据。
+.UNINDENT
+.UNINDENT
+.sp
+文件名、xattr 名称和值中的
+特殊字符会被转义，
+采用 C 风格，
+如 \fB\en\fP 和
+八进制编码 \fB\eNNN\fP\&。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-e|\-\-extents
+只打印与 extent 相关的信息：
+extent 树和设备树
+.TP
+.B \-d|\-\-device
+只打印与设备相关的信息：
+树根、chunk 树和设备树
+.TP
+.B \-r|\-\-roots
+只打印简短的根节点信息，
+即根树的键
+.TP
+.B \-R|\-\-backups
+与 \fI\-\-roots\fP 相同，
+另外打印备份根信息，
+即备份根的键和
+相应的树根块偏移
+.TP
+.B \-u|\-\-uuid
+只打印 uuid 树信息，
+如果该树不存在则输出为空
+.UNINDENT
+.INDENT 7.0
+.TP
+.BI \-b \ <block_num>
+只打印指定块的信息，
+可多次指定
+.TP
+.B  \-\-follow
+与 \fI\-b\fP 一起使用，
+打印 \fI<block_num>\fP 的
+所有子级树块
+.TP
+.B  \-\-dfs
+（5.2 及以前的默认方式）
+.sp
+使用深度优先搜索打印树，
+节点和叶子在输出中交错
+.TP
+.B  \-\-bfs
+（自 5.3 起的默认方式）
+.sp
+使用广度优先搜索打印树，
+节点在所有叶子之前打印
+.TP
+.B  \-\-hide\-names
+打印占位符 \fIHIDDEN\fP
+代替各种名称，
+便于开发者检查转储，
+同时隐藏潜在的敏感信息
+.sp
+包括：
+.INDENT 7.0
+.IP \(bu 2
+目录项（文件、目录、子卷）
+.IP \(bu 2
+默认子卷
+.IP \(bu 2
+扩展属性（名称、值）
+.IP \(bu 2
+硬链接名称
+（如果存储在另一个项内部，
+或作为独立项中的扩展引用）
+.UNINDENT
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+长度不会被隐藏，
+因为反正可以从项大小计算出来。
+.UNINDENT
+.UNINDENT
+.TP
+.B  \-\-csum\-headers
+打印存储在标头中的
+b\-tree 节点校验和（元数据）
+.TP
+.B  \-\-csum\-items
+打印存储在校验和项中的校验和（数据）
+.TP
+.B  \-\-noscan
+不自动扫描系统以查找
+同一文件系统的其他设备，
+只使用作为参数提供的设备
+.TP
+.BI \-t \ <tree_id>
+只打印指定 ID 的树，
+ID 可以是数字，
+也可以是灵活的人类可读形式的
+常用名称
+.sp
+树 id 名称识别规则：
+.INDENT 7.0
+.IP \(bu 2
+大小写无关
+.IP \(bu 2
+C 源代码定义，
+例如 BTRFS_ROOT_TREE_OBJECTID
+.IP \(bu 2
+不带 BTRFS_ 前缀、
+不带 _TREE 和 _OBJECTID 后缀的
+短形式，
+例如 ROOT_TREE、ROOT
+.IP \(bu 2
+方便的别名，
+例如用 DEVICE 表示 DEV 树，
+用 CHECKSUM 表示 CSUM
+.IP \(bu 2
+无法识别的 ID 是错误
+.UNINDENT
+.UNINDENT
+.TP
+.B inode\-resolve [\-v] <ino> <path>
+（需要 root 权限）
+.sp
+解析给定子卷 \fIpath\fP 中
+所有具有给定 inode 号
+\fIino\fP 的文件的路径，
+即所有硬链接
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-v
+（已弃用）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.TP
+.B logical\-resolve [\-Pvo] [\-s <bufsize>] <logical> <path>
+（需要 root 权限）
+.sp
+解析线性文件系统空间中
+给定 \fIlogical\fP 地址处
+所有文件的路径
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-P
+跳过路径解析，
+改为打印 inode
+.TP
+.B  \-o
+忽略偏移，
+查找对一个 extent 的所有引用，
+而不是单个块。
+需要内核支持 V2 ioctl
+（在 4.15 中加入）。
+结果可能需要进一步处理，
+以便按本应通过其他手段
+获得的偏移，
+过滤掉不需要的 extent。
+.TP
+.BI \-s \ <bufsize>
+将存储文件名的内部缓冲区
+设置为 \fIbufsize\fP，
+默认为 64KiB，
+最大 16MiB。
+超过 64KiB 的缓冲区大小
+需要内核支持 V2 ioctl
+（在 4.15 中加入）。
+.TP
+.B  \-v
+（已弃用）全局 \fI\-v\fP 选项的别名
+.UNINDENT
+.TP
+.B list\-chunks [options] <path>
+（需要 root 权限）
+.sp
+枚举所有设备上的 chunk。
+chunk 表示设备上的物理范围
+（不要与表示逻辑范围的
+块组混淆，
+但这两个术语常被互换使用）。
+.sp
+输出示例：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+Devid PNumber      Type/profile    PStart    Length      PEnd LNumber    LStart Usage%
+\-\-\-\-\- \-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\- \-\-\-\-\-\-\- \-\-\-\-\-\-\-\-\- \-\-\-\-\-\-
+    1       1       Data/single   1.00MiB  84.00MiB  85.00MiB      68 191.60GiB  62.77
+    1       2     System/DUP     85.00MiB  32.00MiB 117.00MiB      39 140.17GiB   0.05
+    1       3     System/DUP    117.00MiB  32.00MiB 149.00MiB      40 140.17GiB   0.05
+    1       4   Metadata/DUP    149.00MiB 192.00MiB 341.00MiB      59 188.41GiB  45.00
+    1       5   Metadata/DUP    341.00MiB 192.00MiB 533.00MiB      60 188.41GiB  45.00
+    1       6       Data/single 533.00MiB   1.00GiB   1.52GiB      49 169.91GiB  72.23
+    1       7       Data/single   1.52GiB  16.00MiB   1.54GiB      69 191.68GiB  79.83
+    1       8       Data/single   1.54GiB   1.00GiB   2.54GiB      17 100.90GiB  46.39
+    1       9       Data/single   2.54GiB   1.00GiB   3.54GiB      16  99.90GiB  40.68
+    1      10       Data/single   3.54GiB   1.00GiB   4.54GiB       1  71.40GiB  62.97
+    1      11       Data/single   4.54GiB   1.00GiB   5.54GiB      33 125.04GiB  26.00
+    1      12       Data/single   5.54GiB   1.00GiB   6.54GiB      50 170.91GiB  60.44
+    1      13       Data/single   6.54GiB 512.00MiB   7.04GiB      63 189.16GiB  67.34
+    1      14       Data/single   7.04GiB   1.00GiB   8.04GiB      51 171.91GiB  70.94
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 7.0
+.IP \(bu 2
+\fIDevid\fP \-\- 设备 id
+.IP \(bu 2
+\fIPNumber\fP \-\- chunk 在设备上的编号（按顺序）
+.IP \(bu 2
+\fIType/profile\fP \-\- chunk 类型和配置
+.IP \(bu 2
+\fIPStart\fP \-\- chunk 在设备上的起始位置
+.IP \(bu 2
+\fILength\fP \-\- chunk 长度
+（物理和逻辑地址空间中相同）
+.IP \(bu 2
+\fIPEnd\fP \-\- chunk 末尾，
+实际上是 \fIPStart + Length\fP
+.IP \(bu 2
+\fILNumber\fP \-\- chunk 的编号，
+位于整个文件系统的逻辑地址空间中
+.IP \(bu 2
+\fILStart\fP \-\- chunk 在整个文件系统
+逻辑地址空间中的起始位置，
+由于它是一个单一空间，
+也称为 \fIoffset\fP
+.IP \(bu 2
+\fIUsage\fP \-\- chunk 使用率，
+已用数据/元数据占 chunk 长度的百分比
+.UNINDENT
+.sp
+输出中的 chunk 可以按一个或多个
+排序标准排序，
+按指定顺序求值，
+为升序
+（或像 \fI\-devid,\-pstart\fP
+这样使用时为降序）。
+默认情况下，
+chunk 按 \fIdevid\fP 和
+\fIpstart\fP 排序，
+这对单设备文件系统最方便。
+.sp
+在多设备文件系统上，
+偏好哪种方式由用户决定，
+因为例如条带配置
+（RAID0 等）中 chunk 的布局
+无法轻易表示。
+带相应底层结构的逻辑视图会更好，
+但按 \fIlstart,devid\fP 排序
+至少能将给定逻辑范围的设备分组。
+也可以与 \fIusage\fP 组合使用\&。
+.sp
+此输出可以为平衡过滤器提供信息。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.BI \-\-sort \ MODE
+按列排序
+（升序，前缀 \(aq\-\(aq 表示降序）：
+.sp
+MODE 是以逗号分隔的列表：
+.INDENT 7.0
+.INDENT 3.5
+\fIdevid\fP \- 按设备 id
+（默认，与 pstart 一起）
+.sp
+\fIpstart\fP \- 物理起始位置
+（相对于设备开头）
+.sp
+\fIlstart\fP \- 逻辑偏移
+（在逻辑地址空间中）
+.sp
+\fIusage\fP \- 按 chunk 使用率（百分比）
+.sp
+\fIlength\fP \- 按 chunk 长度
+.sp
+\fItype\fP \- 按 chunk 类型
+（data、metadata、system）
+.sp
+\fIprofile\fP \- 按 chunk 配置
+（single、DUP、RAID0、RAID1、...）
+.UNINDENT
+.UNINDENT
+.TP
+.B  \-\-raw
+以字节为单位的原始数字，
+不带 \fIB\fP 后缀
+.TP
+.B  \-\-human\-readable
+打印对人类友好的数字，
+以 1024 为基数，
+这是默认方式
+.TP
+.B  \-\-iec
+按照 IEC 标准，
+为后续选项选择 1024 基数
+.TP
+.B  \-\-si
+按照 SI 标准，
+为后续选项选择 1000 基数
+.TP
+.B  \-\-kbytes
+以 KiB 显示大小，
+或与 \-\-si 一起使用时以 kB 显示
+.TP
+.B  \-\-mbytes
+以 MiB 显示大小，
+或与 \-\-si 一起使用时以 MB 显示
+.TP
+.B  \-\-gbytes
+以 GiB 显示大小，
+或与 \-\-si 一起使用时以 GB 显示
+.TP
+.B  \-\-tbytes
+以 TiB 显示大小，
+或与 \-\-si 一起使用时以 TB 显示
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B map\-swapfile [options] <file>
+（需要 root 权限）
+.sp
+查找 \fIfile\fP 的
+设备专属物理偏移，
+可用于休眠。
+同时验证 \fIfile\fP
+是否适合用作交换文件。
+另见命令
+\fBbtrfs filesystem mkswapfile\fP 和
+Swapfile 功能 \%<> 说明。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+不要使用 \fBfilefrag\fP 或
+\fIFIEMAP\fP ioctl
+报告为物理的值，
+由于文件系统内部映射，
+这有所不同。
+休眠期望的是相对于
+物理块设备的偏移。
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-r|\-\-resume\-offset
+只打印适合作为
+文件 \fB/sys/power/resume_offset\fP
+恢复偏移的值
+.UNINDENT
+.TP
+.B min\-dev\-size [options] <path>
+（需要 root 权限）
+.sp
+返回设备可缩小到的最小大小，
+不执行任何调整大小操作，
+这在执行实际调整大小操作之前
+可能有用
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.BI \-\-id \ <id>
+指定要查询的设备 \fIid\fP，
+不使用此选项时默认为 1
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B rootid <path>
+对于给定的文件或目录，
+返回包含它的树根 id，
+但对于子卷本身，
+返回其自身的树 id
+（即子卷 id）
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+对于所谓的空子卷
+（由 inode 号 2 标识），
+结果未定义，
+但这样的子卷反正不包含任何文件
+.UNINDENT
+.UNINDENT
+.TP
+.B subvolid\-resolve <subvolid> <path>
+（需要 root 权限）
+.sp
+解析子卷 id \fIsubvolid\fP 的绝对路径
+.TP
+.B tree\-stats [options] <device>
+（需要 root 权限）
+.sp
+打印树的大小和统计信息。
+与其它命令不同，
+它以设备为参数，
+而不是挂载点。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+如果文件系统仍处于挂载状态，
+可以运行此命令，
+但结果可能不准确，
+或者在对文件系统进行
+持续写入时，
+可能打印各种错误。
+在这种情况下会打印警告。
+.UNINDENT
+.UNINDENT
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B \-b|\-\-raw
+以字节为单位的原始数字，
+不带 \fIB\fP 后缀
+.UNINDENT
+.INDENT 7.0
+.TP
+.BI \-t \ <tree_id>
+只打印指定 ID 的树，
+ID 可以是数字，
+也可以是灵活的人类可读形式的
+常用名称
+.sp
+树 id 名称识别规则：
+.INDENT 7.0
+.IP \(bu 2
+大小写无关
+.IP \(bu 2
+C 源代码定义，
+例如 BTRFS_ROOT_TREE_OBJECTID
+.IP \(bu 2
+不带 BTRFS_ 前缀、
+不带 _TREE 和 _OBJECTID 后缀的
+短形式，
+例如 ROOT_TREE、ROOT
+.IP \(bu 2
+方便的别名，
+例如用 DEVICE 表示 DEV 树，
+用 CHECKSUM 表示 CSUM
+.IP \(bu 2
+无法识别的 ID 是错误
+.UNINDENT
+.TP
+.B  \-\-human\-readable
+打印对人类友好的数字，
+以 1024 为基数，
+这是默认方式
+.TP
+.B  \-\-iec
+按照 IEC 标准，
+为后续选项选择 1024 基数
+.TP
+.B  \-\-si
+按照 SI 标准，
+为后续选项选择 1000 基数
+.TP
+.B  \-\-kbytes
+以 KiB 显示大小，
+或与 \-\-si 一起使用时以 kB 显示
+.TP
+.B  \-\-mbytes
+以 MiB 显示大小，
+或与 \-\-si 一起使用时以 MB 显示
+.TP
+.B  \-\-gbytes
+以 GiB 显示大小，
+或与 \-\-si 一起使用时以 GB 显示
+.TP
+.B  \-\-tbytes
+以 TiB 显示大小，
+或与 \-\-si 一起使用时以 TB 显示
+.UNINDENT
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs inspect\-internal\fP 成功时
+返回零退出状态。
+失败时返回非零值。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
