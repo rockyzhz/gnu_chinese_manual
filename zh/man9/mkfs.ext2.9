@@ -1,0 +1,1039 @@
+.ll 140
+.\" -*- nroff -*-
+.\" Copyright 1993, 1994, 1995 by Theodore Ts'o.  All Rights Reserved.
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.TH "MKE2FS" "9" "January 2025" "E2fsprogs version 1.47.2" "系统管理命令"
+.SH "名称"
+mke2fs \- create an ext2/ext3/ext4 file system
+.SH "概述"
+.B mke2fs
+[
+.B \-c
+|
+.B \-l
+.I filename
+]
+[
+.B \-b
+.I block-size
+]
+[
+.B \-C
+.I cluster-size
+]
+[
+.B \-d
+.I root-directory|tarball
+]
+[
+.B \-D
+]
+[
+.B \-g
+.I blocks-per-group
+]
+[
+.B \-G
+.I number-of-groups
+]
+[
+.B \-i
+.I bytes-per-inode
+]
+[
+.B \-I
+.I inode-size
+]
+[
+.B \-j
+]
+[
+.B \-J
+.I journal-options
+]
+[
+.B \-N
+.I number-of-inodes
+]
+[
+.B \-n
+]
+[
+.B \-m
+.I reserved-blocks-percentage
+]
+[
+.B \-o
+.I creator-os
+]
+[
+.B \-O
+[^]\fIfeature\fR[,...]
+]
+[
+.B \-q
+]
+[
+.B \-E
+.I extended-options
+]
+[
+.B \-v
+]
+[
+.B \-F
+]
+[
+.B \-L
+.I volume-label
+]
+[
+.B \-M
+.I last-mounted-directory
+]
+[
+.B \-S
+]
+[
+.B \-t
+.I fs-type
+]
+[
+.B \-T
+.I usage-type
+]
+[
+.B \-U
+.I UUID
+]
+[
+.B \-V
+]
+[
+.B \-e
+.I errors-behavior
+]
+[
+.B \-z
+.I undo_file
+]
+.I device
+[
+.I fs-size
+]
+.sp
+.B "mke2fs \-O journal_dev"
+[
+.B \-b
+.I block-size
+]
+.\" No external-journal specific journal options yet (size is ignored)
+.\" [
+.\" .B \-J
+.\" .I journal-options
+.\" ]
+[
+.B \-L
+.I volume-label
+]
+[
+.B \-n
+]
+[
+.B \-q
+]
+[
+.B \-v
+]
+.I external-journal
+[
+.I fs-size
+]
+.SH "描述"
+.B mke2fs
+用于创建 ext2、ext3 或 ext4
+文件系统，通常建在由
+.IR device
+命名的磁盘分区（或文件）中。
+.PP
+文件系统大小由
+.IR fs-size
+指定。若
+.I fs-size
+没有后缀，则解释为以 2 的幂
+计的千字节；但若指定了
+.B \-b
+.I blocksize
+选项，则
+.I fs-size
+解释为
+.I blocksize
+大小的块数。若 fs-size 带
+后缀 k、m、g、t（大写或小写
+均可），则分别解释为以 2 的幂
+计的千字节、兆字节、吉字节、
+太字节等。若省略
+.I fs-size ，
+.B mke2fs
+将根据设备大小创建文件系统。
+.PP
+若
+.B mke2fs
+以
+.B mkfs.XXX
+之名运行（即
+.BR mkfs.ext2 、
+.BR mkfs.ext3 、
+或
+.BR mkfs.ext4 ），
+则隐含选项
+.B \-t
+.I XXX
+；因此
+.B mkfs.ext3
+将创建供 ext3 使用的文件系统，
+.B mkfs.ext4
+将创建供 ext4 使用的文件系统，
+以此类推。
+.PP
+新建文件系统各参数的默认值，
+若未被下述选项覆盖，
+由配置文件
+.B /etc/mke2fs.conf
+控制。详情见
+.BR mke2fs.conf (5)
+手册页。
+.SH "选项"
+.TP
+.BI \-b " block-size"
+指定块大小，单位为字节。
+有效的 block-size 值是 1024
+至 65536 之间 2 的幂
+（但请注意，内核只能挂载
+块大小小于或等于系统页大小
+的文件系统——x86 系统上为
+4k，ppc64 或 aarch64 上
+视内核配置最高为 64k）。
+若省略，block-size 将根据
+文件系统大小及其预期用途
+启发式地确定（见
+.B \-T
+选项）。在最常见的情况下，
+默认块大小为 4k。若
+.I block-size
+前面带负号（即 \-），则
+.B mke2fs
+将用启发式方法确定合适的
+块大小，但约束块大小至少为
+.I block-size
+字节。这对某些要求块大小
+为 2k 倍数的硬件设备很有用。
+.TP
+.B \-c
+在创建文件系统之前检查设备
+有无坏块。若此选项指定两次，
+则使用较慢的读写测试，
+而非快速的只读测试。
+.TP
+.B \-C " cluster-size"
+为使用 bigalloc 特性的文件系统
+指定簇大小，单位为字节。
+有效的 cluster-size 值范围为
+文件系统块大小的 2 至 32768 倍，
+且必须是 2 的幂。cluster-size
+仅在启用 bigalloc 特性时才能
+指定。（有关 bigalloc 的更多
+详情，见
+.B ext4 (5)
+手册页。）若启用 bigalloc，
+默认簇大小为块大小的 16 倍。
+.TP
+.BI \-d " root-directory|tarball"
+将给定目录或 tarball 的内容
+复制到文件系统的根目录中。
+tarball 输入仅在 mke2fs 编译时
+启用了 libarchive 支持、且
+运行时可用的 libarchive 共享库
+存在时才可用。特殊值 \- 表示
+从标准输入读取 tarball。
+.TP
+.B \-D
+向磁盘写入时使用直接 I/O。
+这可避免 mke2fs 弄脏大量
+缓冲区缓存内存，从而影响
+繁忙服务器上运行的其他应用。
+然而，此选项会使 mke2fs
+运行得慢得多，因此使用
+直接 I/O 存在权衡。
+.TP
+.BI \-e " error-behavior"
+改变检测到错误时内核代码的
+行为。在所有情况下，文件系统
+错误都会导致
+.BR e2fsck (8)
+在下次启动时检查文件系统。
+.I error-behavior
+可为下列之一：
+.RS 1.2i
+.TP 1.2i
+.B continue
+继续正常执行。
+.TP
+.B remount-ro
+以只读方式重新挂载文件系统。
+.TP
+.B panic
+引发内核恐慌（panic）。
+.RE
+.TP
+.BI \-E " extended-options"
+设置文件系统的扩展选项。
+扩展选项以逗号分隔，
+可用等号（=）带参数。
+.B \-E
+选项在早期版本中曾是
+.B \-R
+选项（即
+.BR mke2fs
+的旧选项）。为向后兼容，
+.B \-R
+选项仍被接受，但已弃用。
+支持下列扩展选项：
+.RS 1.2i
+.TP
+.B assume_storage_prezeroed\fR[\fB= \fI<0 to disable, 1 to enable>\fR]
+若启用，
+.BR mke2fs
+假定存储设备已预先清零，
+跳过对日志和 inode 表的清零，
+并标注块组标志，以表明
+inode 表已清零。
+.TP
+.B discard
+尝试在 mkfs 时丢弃（discard）
+块（初始丢弃块对固态设备以及
+稀疏／精简配置存储很有用）。
+当设备宣称 discard 同时会将
+数据清零时（discard 之后、
+写入之前的任何后续读取都
+返回零），则将所有尚未清零的
+inode 表标记为已清零。
+这会显著加快文件系统初始化。
+此项设为默认。
+.TP
+.BI encoding= encoding-name
+在超级块中启用
+.I casefold
+特性，并将
+.I encoding-name
+设为要使用的编码。若未指定
+.I encoding-name ，
+则使用
+.BR mke2fs.conf (5)
+中定义的编码。
+.TP
+.BI encoding_flags= encoding-flags
+定义文件名字符编码操作的
+参数。若某个标志未用此参数
+更改，则使用其默认值。
+.I encoding-flags
+应为以逗号分隔的、要启用的
+标志列表。要禁用某个标志，
+将其加前缀 no 后加入列表。
+
+目前唯一可设置的标志是
+.I strict ，
+意为文件系统应拒绝无效字符串。
+在默认配置中，
+.I strict
+标志处于禁用状态。
+.TP
+.B lazy_itable_init\fR[\fB= \fI<0 to disable, 1 to enable>\fR]
+若启用，且 uninit_bg 特性已
+启用，则 inode 表不会被
+.BR mke2fs
+完全初始化。这会明显加快
+文件系统初始化，但要求内核
+在文件系统首次挂载时在后台
+完成文件系统的初始化。
+若省略选项值，则默认为 1，
+即启用 inode 表延迟清零。
+.TP
+.B lazy_journal_init\fR[\fB= \fI<0 to disable, 1 to enable>\fR]
+若启用，日志 inode
+不会被
+.BR mke2fs
+完全清零。这会明显
+加快文件系统初始化，
+但若系统在日志被完整
+覆写一次之前崩溃，
+会带来一些小风险。
+若省略选项值，则默认
+为 1，即启用日志
+inode 延迟清零。
+.TP
+.BI mmp_update_interval= interval
+将初始 MMP 更新间隔调整为
+.I interval
+秒。指定
+.I interval
+为 0 表示使用默认间隔。
+指定的间隔必须小于 300 秒。
+要求启用
+.B mmp
+特性。
+.B nodiscard
+不要尝试在 mkfs 时丢弃块。
+.TP
+.B no_copy_xattrs
+通常
+.B mke2fs
+会复制经（可选的）
+.B \-d
+选项指定的目录层次中文件的
+扩展属性。此项将禁用该复制，
+使新建文件系统中的文件不带
+任何扩展属性。
+.TP
+.BI num_backup_sb= <0|1|2>
+若启用了
+.B sparse_super2
+文件系统特性，此选项控制
+文件系统中将创建 0、1 还是
+2 个备份超级块。
+.TP
+.BI offset= offset
+在距设备或文件开头
+某个偏移处创建文件系统。
+这在为虚拟机创建
+磁盘映像时可能有用。
+.TP
+.TP
+.BI orphan_file_size= size
+设置用于跟踪已解除链接但仍
+打开的 inode 以及正在截断的
+inode 的文件的大小。较大的
+文件可提供更好的可扩展性，
+每颗 CPU 预留几个块较为理想。
+.TP
+.B packed_meta_blocks\fR[\fB= \fI<0 to disable, 1 to enable>\fR]
+将分配位图和 inode 表置于
+磁盘开头。此选项要求启用
+flex_bg 文件系统特性才能生效，
+并且还会在文件系统开头创建
+日志。此选项对在磁盘开头
+使用 SLC 闪存的闪存设备有用。
+它还使连续数据块的范围
+最大化，这对某些专门用途
+可能有用，例如受支持的
+叠瓦式驱动器（Shingled Drives）。
+.TP
+.B quotatype
+指定应在所创建的文件系统中
+启用哪些配额类型
+（usrquota、grpquota、prjquota）。
+此扩展选项的参数应为以冒号
+分隔的列表。此选项仅在设置了
+.B quota
+特性时才有效。若未指定此选项，
+默认要初始化的配额类型为
+用户配额和组配额两者。
+若启用了 project 特性，
+项目配额也将一并初始化。
+.TP
+.BI resize= max-online-resize
+预留足够空间，使块组描述符表
+能增长到支持拥有
+.I max-online-resize
+个块的文件系统。
+.TP
+.BI revision= fs-revision
+指定文件系统修订号。修订版 0
+文件系统提供与 1.2 之前
+Linux 内核（早于 1995 年）的
+兼容性。这仅为测试所需，
+或供想使用非常早期的历史
+Linux 系统的人使用。当前
+默认值（所有现代 Linux 系统
+均支持）为修订版 1。
+.TP
+.BI root_owner [=uid:gid]
+指定根目录的数值用户 ID 和
+组 ID。若未指定 UID:GID，
+则使用运行 \fBmke2fs\fR 的
+用户的用户 ID 和组 ID。
+在 \fBmke2fs\fR 1.42 及更早
+版本中，根目录的 UID 和 GID
+默认设为运行 mke2fs 命令的
+用户的 UID 和 GID。
+\fBroot_owner=\fR 选项允许
+显式指定这些值，并避免对
+不期望文件系统内容随运行
+\fBmke2fs\fR 的用户而变化的
+用户产生副作用。
+.TP
+.BI root_perms [=permissions]
+以八进制格式指定根目录权限。
+若未指定权限，则根目录权限
+将按默认文件系统 umask 设置。
+.TP
+.BI stride= stride-size
+为 RAID 阵列配置文件系统，
+其步幅（stride）为
+.I stride-size
+个文件系统块。这是移到下一块
+磁盘之前从磁盘读取或写入
+磁盘的块数，有时称为
+.I chunk size 。
+这主要影响
+.B mke2fs
+时位图等文件系统元数据的
+放置，以避免将其置于单块
+磁盘上，那样会损害性能。
+块分配器也可能使用它。
+.TP
+.BI stripe_width= stripe-width
+为 RAID 阵列配置文件系统，
+每条带（stripe）为
+.I stripe-width
+个文件系统块。这通常为
+stride-size * N，其中 N 是
+RAID 中承载数据的磁盘数
+（例如 RAID 5 有一块校验盘，
+故 N 为阵列中磁盘数减 1）。
+这使块分配器能在写入数据时，
+尽可能避免对 RAID 条带中的
+校验数据进行读-改-写。
+.TP
+.B test_fs
+在文件系统超级块中
+设置一个标志，表明它
+可用实验性内核代码
+挂载，例如 ext4dev
+文件系统。
+.RE
+.TP
+.B \-F
+强制
+.B mke2fs
+创建文件系统，即使指定的
+设备不是块特殊设备上的分区，
+或者其他参数不合理。
+若要强制
+.B mke2fs
+即使文件系统看似正在使用或
+已挂载（这确实非常危险）
+也创建文件系统，此选项
+必须指定两次。
+.TP
+.BI \-g " blocks-per-group"
+指定一个块组中的块数。
+用户一般没有任何理由设置
+此参数，因为默认值对文件
+系统而言是最优的。
+（对于在 RAID 阵列上创建
+文件系统的管理员，最好将
+.I stride
+RAID 参数作为
+.B \-E
+选项的一部分使用，而不是
+操纵每组的块数。）
+此选项一般供开发测试用例的
+开发者使用。
+.IP
+若启用了 bigalloc 特性，
+.B \-g
+选项将指定一个块组中的簇数。
+.TP
+.BI \-G " number-of-groups"
+指定将打包在一起以在 ext4
+文件系统中创建一个更大的
+虚拟块组（或 flex_bg 组）的
+块组数。这改善了元数据的
+局部性以及元数据繁重型
+工作负载的性能。组数必须是
+2 的幂，且仅在启用了
+.B flex_bg
+文件系统特性时才能指定。
+.TP
+.BI \-i " bytes-per-inode"
+指定字节/inode 比。
+.B mke2fs
+为磁盘上每
+.I bytes-per-inode
+字节空间创建一个 inode。
+.I bytes-per-inode
+比越大，创建的 inode 就越少。
+此值一般不应小于文件系统的
+块大小，因为那样会创建出
+多于永远能用到的 inode。
+请注意，文件系统创建后
+无法更改此比，因此决定此
+参数的正确值时务必谨慎。
+注意，调整文件系统大小会
+改变 inode 数以维持此比。
+.TP
+.BI \-I " inode-size"
+指定每个 inode 的大小，
+单位为字节。
+.I inode-size
+值必须是大于或等于 128 的
+2 的幂。
+.I inode-size
+越大，inode 表消耗的空间
+就越多，这会减少文件系统中
+可用空间，还可能对性能
+产生负面影响。文件系统
+创建后无法更改此值。
+.IP
+inode 大小为 128 字节的
+文件系统不支持 2038 年
+1 月 19 日之后的时间戳。
+256 字节或更大的 inode 将
+支持扩展时间戳、项目 ID，
+以及将一些扩展属性存放在
+inode 表中以提高性能的能力。
+.IP
+默认 inode 大小由
+.BR mke2fs.conf (5)
+文件控制。在随 e2fsprogs
+发布的
+.B mke2fs.conf
+文件中，所有文件系统的默认
+inode 大小均为 256 字节，
+GNU Hurd 除外，因为它仅
+支持 128 字节的 inode。
+.TP
+.B \-j
+创建带 ext3 日志的文件系统。
+若未指定
+.B \-J
+选项，将使用默认日志参数
+创建大小合适（视文件系统
+大小而定）且存放在文件系统
+内部的日志。注意，你必须
+使用具有 ext3 支持的内核，
+才能真正利用该日志。
+.TP
+.BI \-J " journal-options"
+使用命令行上指定的选项创建
+ext3 日志。日志选项以逗号
+分隔，可用等号（=）带参数。
+支持下列日志选项：
+.RS 1.2i
+.TP
+.BI device= external-journal
+将文件系统附加到位于
+.IR external-journal
+上的日志块设备。外部日志
+必须已用下列命令创建：
+.IP
+.B mke2fs -O journal_dev
+.I external-journal
+.IP
+注意，
+.I external-journal
+必须以与新文件系统相同的
+块大小创建。此外，虽然有
+将多个文件系统附加到单个
+外部日志的支持，但 Linux
+内核和
+.BR e2fsck (8)
+目前尚不支持共享外部日志。
+.IP
+.I external-journal
+除了直接指定设备名外，
+也可以用
+.BI LABEL= label
+或
+.BI UUID= UUID
+指定，以便按存放在日志开头
+ext2 超级块中的卷标或 UUID
+定位外部日志。用
+.BR dumpe2fs (8)
+显示日志设备的卷标和 UUID。
+另见
+.B -L
+选项（属于
+.BR tune2fs (8)）。
+.TP
+.BI fast_commit_size= fast-commit-size
+创建一个额外的快速提交日志
+区域，大小为
+.I fast-commit-size
+千字节。此选项仅在文件系统
+上启用了
+.B fast_commit
+特性时才有效。若未指定此
+选项且启用了
+.B fast_commit
+特性，快速提交区域大小
+默认为
+.I journal-size
+/ 64 兆字节。设置了
+.B fast_commit
+特性时，日志总大小为
+.I journal-size
++ (
+.I fast-commit-size
+* 1024) 兆字节。日志总大小
+不得超过 10,240,000 个文件
+系统块或文件系统总大小的
+一半（以较小者为准）。
+.TP
+.BI location =journal-location
+指定日志的位置。参数
+.I journal-location
+既可指定为块号，也可
+（若数字带单位后缀，如
+M、G 等）解释为距文件
+系统开头的偏移。
+.TP
+.BI size= journal-size
+创建一个内部日志（即存放在
+文件系统内部），大小为
+.I journal-size
+兆字节。日志大小必须至少为
+1024 个文件系统块（即使用
+1k 块时为 1MB，使用 4k 块时
+为 4MB，等等），且不得超过
+10,240,000 个文件系统块或
+文件系统总大小的一半
+（以较小者为准）。
+.RE
+.IP
+对一个文件系统，
+.BR size " 或 " device
+选项只能给出其中之一。
+.TP
+.BI \-l " filename"
+从
+.IR filename
+读取坏块列表。注意，坏块
+列表中的块号必须用与
+.BR mke2fs
+所用相同的块大小生成。因此，
+.B mke2fs
+的
+.B \-c
+选项是在格式化磁盘前检查
+其坏块的、简单得多且不易
+出错的方法，因为
+.B mke2fs
+会自动将正确参数传给
+.B badblocks
+程序。
+.TP
+.BI \-L " new-volume-label"
+将文件系统的卷标设为
+.IR new-volume-label 。
+卷标的最大长度为 16 字节。
+.TP
+.BI \-m " reserved-blocks-percentage"
+指定为超级用户保留的文件
+系统块的百分比。这可避免
+碎片化，并使 root 拥有的
+守护进程（例如
+.BR syslogd (8)）
+在非特权进程被阻止写入
+文件系统后仍能继续正确
+运行。默认百分比为 5%。
+.TP
+.BI \-M " last-mounted-directory"
+设置文件系统的上次挂载目录。
+这对那些依据上次挂载目录
+来决定文件系统应挂载到
+何处的工具可能有用。
+.TP
+.B \-n
+使
+.B mke2fs
+并不真正创建文件系统，
+而是显示若它要创建文件
+系统将会做什么。这可用于
+确定某个特定文件系统的
+备份超级块位置，前提是再次
+使用当初创建该文件系统时
+传入的
+.B mke2fs
+参数。（当然，要加上
+.B \-n
+选项！）
+.TP
+.BI \-N " number-of-inodes"
+覆盖应为文件系统保留的
+inode 数的默认计算
+（该计算基于块数和
+.I bytes-per-inode
+比）。这使用户能直接指定
+所需的 inode 数。
+.TP
+.BI \-o " creator-os"
+覆盖文件系统“创建者操作系统”
+字段的默认值。创建者字段
+默认设为
+.B mke2fs
+可执行文件所针对编译的
+操作系统的名称。
+.TP
+.B "\-O \fR[^]\fIfeature\fR[,...]"
+以给定特性（文件系统选项）
+创建文件系统，覆盖默认的
+文件系统选项。默认启用的
+特性由
+.I base_features
+关系指定，该关系或在
+.I [defaults]
+节中（位于配置文件
+.B /etc/mke2fs.conf
+中），或在
+.I [fs_types]
+子节中（针对由
+.B \-T
+选项指定的用途类型），
+并进一步由
+.I features
+关系修改，该关系见于
+.I [fs_types]
+子节中针对文件系统和
+用途类型的部分。详情见
+.BR mke2fs.conf (5)
+手册页。在
+.I [fs_types]
+节中找到的文件系统类型
+专属配置设置，将覆盖在
+.IR [defaults]
+中找到的全局默认值。
+.sp
+文件系统特性集将进一步编辑：
+或使用此选项指定的特性集，
+或（若未给出此选项）使用
+针对所创建文件系统类型的
+.I default_features
+关系，或配置文件
+.I [defaults]
+节中的该关系。
+.sp
+文件系统特性集由一份以逗号
+分隔的、要启用的特性列表
+组成。要禁用某个特性，
+只需在特性名前加脱字符 ^。
+有依赖关系的特性将无法
+成功移除。伪文件系统特性
+none 将清除所有文件系统特性。
+.sp
+有关可设置特性的更多信息，
+请见手册页
+.BR ext4 (5)。
+.TP
+.B \-q
+安静执行。若
+.B mke2fs
+在脚本中运行，则很有用。
+.B \-S
+仅写入超级块和组描述符。
+这是一种极端措施，仅应在
+所有超级块和备份超级块都
+已损坏这一极不可能的情形下
+采取，且是供有经验的用户
+使用的最后一搏的恢复方法。
+它使
+.B mke2fs
+重新初始化超级块和组描述符，
+而不触碰 inode 表以及块和
+inode 位图。使用此选项后应
+立即运行
+.B e2fsck
+程序，且不保证任何数据
+能够挽救。由于
+.B mke2fs
+有种类繁多的可能选项会影响
+磁盘上的布局，使用此选项时
+至关重要的是指定完全相同的
+格式化选项，如块大小、
+fs-type、特性标志和其他
+可调参数，否则文件系统将
+进一步损坏。在某些情况下，
+如文件系统已被调整大小，
+或在格式化之后启用了特性，
+就不可能正确覆写所有超级块，
+至少会发生一些文件系统损坏。
+最好在文件系统的完整副本上
+运行它，这样若此法不奏效，
+还可以尝试其他选项。
+.\" .TP
+.\" .BI \-t " test"
+.\" Check the device for bad blocks before creating the file system
+.\" using the specified test.
+.TP
+.BI \-t " fs-type"
+指定要创建的文件系统类型
+（即 ext2、ext3、ext4 等）。
+若未指定此选项，
+.B mke2fs
+将选取一个默认值：或依据
+命令的运行方式（例如使用
+mkfs.ext2、mkfs.ext3 等形式
+的名称），或依据
+.B /etc/mke2fs.conf
+文件定义的默认值。此选项
+依据
+.B fstypes
+配置段（位于
+.BR /etc/mke2fs.conf
+中），控制默认使用哪些
+文件系统选项。
+.sp
+若使用
+.B \-O
+选项显式添加或移除应在
+新建文件系统中设置的文件
+系统选项，所得文件系统可能
+不受所请求的
+.IR fs-type
+支持。（例如，
+\fBmke2fs \-t ext3 \-O extent /dev/sdXX\fR
+将创建一个不受 Linux 内核中
+ext3 实现支持的文件系统；
+而
+\fBmke2fs \-t ext3 \-O ^has_journal /dev/hdXX\fR
+将创建一个没有日志、因而
+不受 Linux 内核中 ext3 文件
+系统代码支持的文件系统。）
+.TP
+.BI \-T " usage-type[,...]"
+指定文件系统将如何使用，
+以便
+.B mke2fs
+能为该用途选择最优的
+文件系统参数。受支持的
+用途类型在配置文件
+.BR /etc/mke2fs.conf
+中定义。用户可用逗号分隔的
+列表指定一个或多个用途类型。
+.sp
+若未指定此选项，
+.B mke2fs
+将根据要创建的文件系统的
+大小选取单个默认用途类型。
+若文件系统大小小于 3 兆字节，
+.B mke2fs
+将使用文件系统类型
+.IR floppy 。
+若文件系统大小大于或等于
+3 兆字节但小于 512 兆字节，
+.BR mke2fs (8)
+将使用文件系统类型
+.IR small 。
+若文件系统大小大于或等于
+4 太字节但小于 16 太字节，
+.BR mke2fs (8)
+将使用文件系统类型
+.IR big 。
+若文件系统大小大于或等于
+16 太字节，
+.BR mke2fs (8)
+将使用文件系统类型
+.IR huge 。
+否则，
+.BR mke2fs (8)
+将使用默认文件系统类型
+.IR default 。
+.TP
+.BI \-U " UUID"
+将文件系统的通用唯一标识符
+（UUID）设为
+.IR UUID 。
+UUID 的格式是一串以连字符
+分隔的十六进制数字，
+如下所示：
+c1b9d5a2-f162-11cf-9ece-0020afc76f16。
+.I UUID
+参数也可以是下列之一：
+.RS 1.2i
+.TP
+.I clear
+清除文件系统 UUID
+.TP
+.I random
+生成一个新的随机生成的 UUID
+.TP
+.I time
+生成一个新的基于时间的 UUID
+.RE
+.TP
+.B \-v
+详细执行。
+.TP
+.B \-V
+打印
+.B mke2fs
+的版本号并退出。
+.TP
+.BI \-z " undo_file"
+在覆写某个文件系统块之前，
+将该块的旧内容写入一个
+撤销文件。若出了问题，
+此撤销文件可与 e2undo(8)
+一起用来恢复文件系统的
+旧内容。若将空字符串作为
+undo_file 参数传入，撤销文件
+将写入一个名为
+mke2fs-\fIdevice\fR.e2undo 的文件，
+其所在目录由
+\fIE2FSPROGS_UNDO_DIR\fR 环境变量
+或配置文件中的 \fIundo_dir\fR
+指令指定。
+
+警告：撤销文件不能用来从
+断电或系统崩溃中恢复。
+.SH "环境"
+.TP
+.B MKE2FS_SYNC
+若设为非零整数值，其值用于
+确定在 inode 表初始化期间
+调用
+.BR sync (2)
+的频率。
+.TP
+.B MKE2FS_CONFIG
+确定配置文件的位置（见
+.BR mke2fs.conf (5)）。
+.TP
+.B MKE2FS_FIRST_META_BG
+若设为非零整数值，其值用于
+确定第一个元块组。这主要
+用于调试目的。
+.TP
+.B MKE2FS_DEVICE_SECTSIZE
+若设为非零整数值，其值用于
+确定
+.IR device
+的逻辑扇区大小。
+.TP
+.B MKE2FS_DEVICE_PHYS_SECTSIZE
+若设为非零整数值，其值用于
+确定
+.IR device
+的物理扇区大小。
+.TP
+.B MKE2FS_SKIP_CHECK_MSG
+若已设置，则不显示由挂载
+次数或检查间隔引起的文件
+系统自动检查消息。
+.SH "作者"
+此版本的
+.B mke2fs
+由 Theodore Ts'o <tytso@mit.edu> 编写。
+.SH "可用性"
+.B mke2fs
+是 e2fsprogs 软件包的一部分，
+可从 http://e2fsprogs.sourceforge.net 获取。
+.SH "参见"
+.BR mke2fs.conf (5),
+.BR badblocks (8),
+.BR dumpe2fs (8),
+.BR e2fsck (8),
+.BR tune2fs (8),
+.BR ext4 (5)
