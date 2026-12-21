@@ -1,0 +1,256 @@
+.ll 140
+.TH "DMEVENTD" "9" "DM TOOLS 2.03.31(2) (2025-02-27)" "Red Hat Inc" "系统管理命令"
+.
+.SH "名称"
+.
+dmeventd \(em device-mapper 事件守护进程
+.
+.SH "概述"
+.
+.B dmeventd
+.RB [ \-d
+.RB [ \-d
+.RB [ \-d ]]]
+.RB [ \-e
+.BR exit_on_path ]
+.RB [ \-f ]
+.RB [ \-h ]
+.RB [ \-i ]
+.RB [ \-l ]
+.RB [ \-R ]
+.RB [ \-V ]
+.RB [ \-? ]
+.
+.SH "描述"
+.
+dmeventd 是 device-mapper 设备的
+事件监控守护进程。
+库插件可以注册并执行
+由特定事件触发的动作。
+.
+.SH "选项"
+.
+.TP
+.B \-d
+重复 1 到 3 次
+.RB ( \-d ,
+.BR \-dd ,
+.BR \-ddd )
+以提高发送到 syslog 的
+调试消息的详细程度。
+每多一个 d 都会增加
+更多调试信息。
+.
+.TP
+.B \-e exit_on_path
+指定一个文件路径，
+守护进程在收到信号
+（SIGINT、SIGTERM）时
+检查该路径是否存在，
+即使仍有受监控的设备，
+也允许退出。
+这有助于系统关机时
+设备尚未被正确取消监控的情形。
+要禁用此行为，
+将此项设为空字符串 ""。
+默认值是 "\fI/run/nologin\fP"。
+.
+.TP
+.B \-f
+不 fork，在前台运行。
+.
+.TP
+.B \-h
+显示帮助信息。
+.
+.TP
+.B \-i
+向正在运行的守护进程实例
+查询状态信息。
+其格式是内部的、不稳定的，
+面向开发者。
+格式可能随版本变化。
+.
+.TP
+.B \-l
+通过 stdout 和 stderr 记录日志，
+而不是 syslog。
+此选项仅与选项 \-f 一起有效，
+否则会被忽略。
+.
+.TP
+.B \-?
+在 stderr 上显示帮助信息。
+.
+.TP
+.B \-R
+替换正在运行的 dmeventd 实例。
+正在运行的 dmeventd 必须为
+2.02.77 或更新版本。
+新的 dmeventd 实例将从
+当前正在运行的守护进程
+获取要监控的设备和事件列表。
+.
+.TP
+.B \-V
+显示 dmeventd 的版本。
+.
+.SH "LVM 插件"
+.
+.TP
+.B Mirror
+尝试自动处理设备故障。
+.br
+参见
+.BR lvm.conf (5)。
+.
+.TP
+.B Raid
+尝试自动处理设备故障。
+.br
+参见
+.BR lvm.conf (5)。
+.
+.TP
+.B Snapshot
+监控快照变满的程度，
+当其超过 80% 满时，
+向 syslog 发出警告。
+当快照填满 85%、90% 和 95% 时，
+重复该警告。
+参见
+.BR lvm.conf (5)。
+空间耗尽的快照会失效，
+当它被挂载时，
+会尽可能将其卸载。
+.
+.TP
+.B Thin
+监控精简池数据和元数据
+变满的程度，
+当其超过 80% 满时，
+向 syslog 发出警告。
+当精简池填满超过 85%、90% 和 95% 时，
+重复该警告。参见
+.BR lvm.conf (5)。
+当精简池填满超过 50%
+（数据或元数据）时，
+thin 插件每增加 5% 就调用
+已配置的 \fBdmeventd/thin_command\fP。
+在默认设置下，
+当精简池填满程度超过
+已配置的阈值
+\fBactivation/thin_pool_autoextend_threshold\fP
+时，它调用内部的
+\fBlvm lvextend \-\-use\-policies\fP
+来调整精简池大小。
+如果命令失败，
+dmeventd thin 插件将继续
+重试执行，
+重试之间的延迟不断增加，
+最长达 42 分钟。
+用户也可以配置外部命令，
+以支持更高级的
+精简池维护操作。
+例如，此类外部命令可以
+删除一些不需要的快照，
+使用 \fBfstrim\fP(8) 释放并回收
+精简池中的空间，
+但如果其他动作没有释放
+足够的空间，
+也可以使用
+\fBlvextend \-\-use\-policies\fP。
+命令执行时带有环境变量
+\fBLVM_RUN_BY_DMEVENTD=1\fP，
+因此在此环境中执行的
+任何 lvm2 命令
+都不会尝试与 dmeventd 交互。
+要查看精简池的填满程度，
+命令可以检查这两个环境变量
+\fBDMEVENTD_THIN_POOL_DATA\fP 和
+\fBDMEVENTD_THIN_POOL_\:METADATA\fP。
+命令也可以用 \fBlvs\fP(8) 等工具
+读取状态。
+.
+.TP
+.B Vdo
+监控 VDO 池数据变满的程度，
+当其超过 80% 满时，
+向 syslog 发出警告。
+当 VDO 池填满超过 85%、90% 和 95% 时，
+重复该警告。参见
+.BR lvm.conf (5)。
+当 VDO 池填满超过 50% 时，
+vdo 插件每增加 5% 就调用
+已配置的 \fBdmeventd/vdo_command\fP。
+在默认设置下，
+当 VDO 池填满程度超过
+已配置的阈值
+\fBactivation/vdo_pool_autoextend_threshold\fP
+时，它调用内部的
+\fBlvm lvextend \-\-use\-policies\fP
+来调整 VDO 池大小。
+如果命令失败，
+dmeventd vdo 插件将继续
+重试执行，
+重试之间的延迟不断增加，
+最长达 42 分钟。
+用户也可以配置外部命令，
+以支持更高级的
+VDO 池维护操作。
+例如，此类外部命令可以
+用 \fBfstrim\fP(8) 删除
+一些不需要的空间，
+但如果其他动作没有释放
+足够的空间，
+也可以使用
+\fBlvextend \-\-use\-policies\fP。
+命令执行时带有环境变量
+\fBLVM_RUN_BY_DMEVENTD=1\fP，
+因此在此环境中执行的
+任何 lvm2 命令
+都不会尝试与 dmeventd 交互。
+要查看 VDO 池的填满程度，
+命令可以检查这个环境变量
+\fBDMEVENTD_VDO_POOL\fP。
+命令也可以用 \fBlvs\fP(8) 等工具
+读取状态。
+.
+.SH "环境变量"
+.
+.TP
+.B DMEVENTD_THIN_POOL_DATA
+该变量由 thin 插件设置，
+可供执行的程序使用。
+其值表示精简池数据卷的
+实际使用量。
+处理错误事件时不设置该变量。
+.TP
+.B DMEVENTD_THIN_POOL_METADATA
+该变量由 thin 插件设置，
+可供执行的程序使用。
+其值表示精简池元数据卷的
+实际使用量。
+处理错误事件时不设置该变量。
+.TP
+.B DMEVENTD_VDO_POOL
+该变量由 vdo 插件设置，
+可供执行的程序使用。
+其值表示 VDO 池数据卷的
+实际使用量。
+处理错误事件时不设置该变量。
+.TP
+.B LVM_RUN_BY_DMEVENTD
+该变量由 thin 和 vdo 插件设置，
+以禁止从 thin_command、
+vdo_command 环境中执行的
+任何 lvm2 命令
+与 dmeventd 递归交互。
+.
+.SH "参见"
+.
+.BR lvm (8),
+.BR lvm.conf (5),
+.BR lvextend (8),
+.br
+.BR fstrim (8)
