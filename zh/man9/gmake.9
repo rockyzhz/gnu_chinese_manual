@@ -1,0 +1,495 @@
+.ll 140
+.TH "MAKE" "9" "26 May 2023" "GNU" "用户命令"
+.SH "名称"
+make \- 用于维护程序组的
+GNU Make 工具
+.SH "概述"
+.B make
+[\fIOPTION\fR]... [\fITARGET\fR]...
+.SH "描述"
+.LP
+.I make
+工具会自动判断大型程序中
+哪些部分需要重新编译，
+并发出重新编译它们的命令。
+本手册描述
+.BR make
+的 GNU 实现，它由
+Richard Stallman 与
+Roland McGrath 编写，
+目前由 Paul Smith 维护。
+我们的示例使用 C 程序，
+因为它们非常常见，
+但你也可以将
+.B make
+用于任何其编译器能以
+shell 命令运行的编程语言。
+事实上，
+.B make
+并不限于程序。
+你可以用它描述任何任务：
+只要某些文件必须在其他文件
+变化时自动由其更新即可。
+.LP
+要准备使用
+.BR make ，
+你必须编写一个称为
+.I makefile
+的文件，它描述程序中各文件
+之间的关系，并提供更新
+每个文件的命令。
+在程序中，通常可执行文件
+由目标文件更新，而目标文件
+又通过编译源文件生成。
+.LP
+一旦合适的 makefile 存在，
+每当你修改某些源文件时，
+这条简单的 shell 命令：
+.sp 1
+.RS
+.B make
+.RE
+.sp 1
+就足以执行所有必要的
+重新编译。
+.B make
+程序利用 makefile 的描述
+以及文件的最后修改时间，
+来决定哪些文件需要更新。
+对于每个这样的文件，
+它发出 makefile 中记录的命令。
+.LP
+.B make
+执行
+.I makefile
+中的命令，以更新一个或多个
+.IR 目标，
+其中
+.I 目标
+通常是一个程序。
+如果没有
+.B \-f
+选项，
+.B make
+会按顺序查找 makefile
+.IR GNUmakefile 、
+.IR makefile
+和
+.IR Makefile 。
+.LP
+通常你应将 makefile 命名为
+.I makefile
+或
+.IR Makefile 。
+（我们推荐
+.I Makefile ，
+因为它在目录列表开头附近
+很醒目，就在
+.IR README
+等其他重要文件旁边。）
+第一个被检查的名字
+.IR GNUmakefile
+不推荐用于大多数 makefile。
+如果你有一个专用于 GNU Make、
+其他版本的
+.BR make
+无法理解的 makefile，
+才应使用这个名字。
+如果
+.I makefile
+是 '\-'，则读取标准输入。
+.LP
+如果目标依赖于在其上次修改
+之后已被修改的先决文件，
+或者目标不存在，
+.B make
+就会更新该目标。
+.SH "选项"
+.sp 1
+.TP 0.5i
+\fB\-b\fR, \fB\-m\fR
+这些选项会被忽略，
+以兼容其他版本的
+.BR make 。
+.TP 0.5i
+\fB\-B\fR, \fB\-\-always\-make\fR
+无条件地生成所有目标。
+.TP 0.5i
+\fB\-C\fR \fIdir\fR, \fB\-\-directory\fR=\fIdir\fR
+在读取 makefile 或做任何
+其他事情之前，切换到目录
+.IR dir 。
+如果指定了多个
+.B \-C
+选项，每个都相对于
+前一个解释：
+.BR "\-C " /
+.BR "\-C " etc
+等价于
+.BR "\-C " /etc。
+这通常用于递归调用
+.BR make 。
+.TP 0.5i
+.B \-d
+除正常处理外，还打印
+调试信息。
+调试信息会说明哪些文件
+正在被考虑重新生成、
+哪些文件时间正在被比较
+以及结果如何、哪些文件
+确实需要重新生成、
+考虑了哪些隐式规则、
+应用了哪些规则——
+即关于
+.B make
+如何决定做什么的一切
+有趣信息。
+.TP 0.5i
+.BI \-\-debug "[=FLAGS]"
+除正常处理外，还打印
+调试信息。
+如果省略
+.IR FLAGS ，
+行为与指定了
+.B \-d
+时相同。
+.I FLAGS
+可以是以下名称中的任意
+一个或全部，以逗号或
+空格分隔。只有第一个字符
+有意义：其余部分可以省略：
+.I all
+表示所有调试输出
+（与使用
+.BR \-d
+相同），
+.I basic
+表示基本调试，
+.I verbose
+表示更详细的
+基本调试，
+.I implicit
+表示显示隐式规则
+搜索操作，
+.I jobs
+表示命令调用的细节，
+.I makefile
+表示重新生成 makefile
+期间的调试，
+.I print
+显示所有运行的配方，
+即使它们是静默的，
+.I why
+显示
+.BR make
+决定重新构建每个目标
+的原因。使用
+.I none
+可禁用之前的所有
+调试标志。
+.TP 0.5i
+\fB\-e\fR, \fB\-\-environment\-overrides\fR
+使取自环境的变量
+优先于 makefile 中的变量。
+.TP 0.5i
+\fB\-E\fR \fIstring\fR, \fB\-\-eval\fR \fIstring\fR
+在解析任何 makefile 之前，
+使用 \fBeval\fR 函数解释
+\fIstring\fR。
+.TP 0.5i
+\fB\-f\fR \fIfile\fR, \fB\-\-file\fR=\fIfile\fR, \fB\-\-makefile\fR=\fIFILE\fR
+使用
+.I file
+作为 makefile。
+.TP 0.5i
+\fB\-i\fR, \fB\-\-ignore\-errors\fR
+忽略为重新生成文件而
+执行的命令中的所有错误。
+.TP 0.5i
+\fB\-I\fR \fIdir\fR, \fB\-\-include\-dir\fR=\fIdir\fR
+指定一个目录
+.IR dir ，
+用于搜索被包含的 makefile。
+如果使用多个
+.B \-I
+选项指定多个目录，
+将按指定的顺序
+搜索这些目录。
+与
+.BR make
+其他标志的参数不同，
+用
+.B \-I
+标志给出的目录可以
+直接跟在标志之后：
+.BI \-I dir
+是允许的，
+.B \-I
+.IR dir
+也可以。
+允许这种语法是为了
+兼容 C 预处理器的
+.B \-I
+标志。
+.TP 0.5i
+\fB\-j\fR [\fIjobs\fR], \fB\-\-jobs\fR[=\fIjobs\fR]
+指定同时运行的
+.I jobs
+（命令）数量。
+如果有多个
+.B \-j
+选项，最后一个有效。
+如果
+.B \-j
+选项不带参数，
+.BR make
+将不限制可同时运行的
+作业数量。
+.TP 0.5i
+\fB\--jobserver-style=\fR\fIstyle\fR
+要使用的 jobserver 风格。
+.I style
+可以是
+.BR fifo 、
+.BR pipe
+或
+.B sem
+（仅限 Windows）之一。
+.TP 0.5i
+\fB\-k\fR, \fB\-\-keep\-going\fR
+出错后尽可能继续。
+虽然失败的目标以及
+依赖于它的目标无法
+重新生成，但这些目标的
+其他依赖项仍可照常处理。
+.TP 0.5i
+\fB\-l\fR [\fIload\fR], \fB\-\-load\-average\fR[=\fIload\fR]
+指定：如果已有其他作业
+正在运行，且负载平均值
+至少为
+.I load
+（一个浮点数），
+则不应启动新作业（命令）。
+不带参数时，
+移除之前的负载限制。
+.TP 0.5i
+\fB\-L\fR, \fB\-\-check\-symlink\-times\fR
+使用符号链接与目标之间
+较晚的 mtime。
+.TP 0.5i
+\fB\-n\fR, \fB\-\-just\-print\fR, \fB\-\-dry\-run\fR, \fB\-\-recon\fR
+打印将要执行的命令，
+但不执行它们
+（某些情况下除外）。
+.TP 0.5i
+\fB\-o\fR \fIfile\fR, \fB\-\-old\-file\fR=\fIfile\fR, \fB\-\-assume\-old\fR=\fIfile\fR
+即使文件
+.I file
+比其依赖项旧，
+也不重新生成它，
+也不因
+.IR file
+的变化而重新生成任何东西。
+本质上，该文件被视为
+非常旧，其规则被忽略。
+.TP 0.5i
+\fB\-O\fR[\fItype\fR], \fB\-\-output\-sync\fR[=\fItype\fR]
+使用 \fB-j\fR 并行运行
+多个作业时，确保每个作业
+的输出被收集在一起，
+而不是与其他作业的输出
+交错。如果未指定
+.I type
+或其为
+.BR target ，
+则每个目标的整个配方的
+输出被分组在一起。如果
+.I type
+为
+.BR line ，
+则配方内每条命令行的
+输出被分组在一起。如果
+.I type
+为
+.BR recurse ，
+则整个递归 make 的输出
+被分组在一起。如果
+.I type
+为
+.BR none ，
+则禁用输出同步。
+.TP 0.5i
+\fB\-p\fR, \fB\-\-print\-data\-base\fR
+打印读取 makefile 后
+得到的数据基
+（规则和变量值）；
+然后照常执行，
+或按其他指定方式执行。
+这也会打印
+.B \-v
+开关给出的版本信息
+（见下文）。
+要打印数据基而不尝试
+重新生成任何文件，请使用
+.IR "make \-p \-f/dev/null" 。
+.TP 0.5i
+\fB\-q\fR, \fB\-\-question\fR
+“询问模式”。
+不运行任何命令，
+也不打印任何内容；
+只返回退出状态：
+如果指定目标已是最新，
+状态为零，否则非零。
+.TP 0.5i
+\fB\-r\fR, \fB\-\-no\-builtin\-rules\fR
+取消使用内置的隐式规则。
+同时清空后缀规则的
+默认后缀列表。
+.TP 0.5i
+\fB\-R\fR, \fB\-\-no\-builtin\-variables\fR
+不定义任何内置变量。
+.TP 0.5i
+\fB\-s\fR, \fB\-\-silent\fR, \fB\-\-quiet\fR
+静默运行；
+不打印正在执行的命令。
+.TP 0.5i
+.B \-\-no\-silent
+取消 \fB\-s\fR 选项的效果。
+.TP 0.5i
+\fB\-S\fR, \fB\-\-no\-keep\-going\fR, \fB\-\-stop\fR
+取消
+.B \-k
+选项的效果。
+.TP 0.5i
+\fB\-t\fR, \fB\-\-touch\fR
+触碰文件
+（将它们标记为最新，
+而不真正改变它们），
+而不是运行其命令。
+这用于假装命令已经完成，
+以欺骗之后调用的
+.BR make 。
+.TP 0.5i
+.B \-\-trace
+打印每个目标处理情况的
+信息（为何重新构建目标，
+以及运行哪些命令
+来重新构建它）。
+.TP 0.5i
+\fB\-v\fR, \fB\-\-version\fR
+打印
+.B make
+程序的版本，以及版权、
+作者列表和无担保声明。
+.TP 0.5i
+\fB\-w\fR, \fB\-\-print\-directory\fR
+在其他处理之前和之后，
+打印包含工作目录的消息。
+这可能有助于追踪复杂的
+递归
+.B make
+命令嵌套所产生的错误。
+.TP 0.5i
+.B \-\-no\-print\-directory
+关闭
+.BR \-w ，
+即使它已被隐式开启。
+.TP 0.5i
+.BI \-\-shuffle "[=MODE]"
+启用目标和先决条件
+顺序的洗牌。
+.I MODE
+是以下之一：
+.I none
+禁用洗牌模式，
+.I random
+以随机顺序洗牌
+先决条件，
+.I reverse
+以相反顺序考虑
+先决条件，或者一个整数
+.I <seed>
+以特定
+.I seed
+值启用
+.I random
+模式。如果省略
+.IR MODE ，
+默认值为
+.IR random 。
+.TP 0.5i
+\fB\-W\fR \fIfile\fR, \fB\-\-what\-if\fR=\fIfile\fR, \fB\-\-new\-file\fR=\fIfile\fR, \fB\-\-assume\-new\fR=\fIfile\fR
+假装目标
+.I file
+刚刚被修改。
+与
+.B \-n
+标志一起使用时，
+这会显示如果你修改了
+该文件将会发生什么。
+不使用
+.BR \-n
+时，它几乎与在运行
+.BR make
+之前对给定文件运行
+.I touch
+命令相同，
+只不过修改时间仅在
+.BR make
+的想象中被改变。
+.TP 0.5i
+.B \-\-warn\-undefined\-variables
+当引用未定义的变量时
+发出警告。
+.SH "退出状态"
+如果所有 makefile 都成功
+解析，且没有构建的目标
+失败，GNU Make 以零状态
+退出。如果使用了
+.B \-q
+标志，且
+.B make
+确定某个目标需要重新构建，
+将返回状态一。
+如果遇到任何错误，
+将返回状态二。
+.SH "参见"
+.B make
+的完整文档以 Texinfo
+手册形式维护。如果
+.B info
+和
+.B make
+程序已在你的站点正确安装，
+命令
+.IP
+.B info make
+.PP
+应能让你访问完整手册。
+.SH "缺陷"
+见
+.IR "The GNU Make Manual"
+中的 ``Problems and Bugs'' 章。
+.SH "作者"
+本手册页由斯坦福大学的
+Dennis Morse 贡献。
+后续更新由 Mike Frysinger
+贡献。它由 Roland McGrath
+重写。由 Paul Smith 维护。
+.SH "版权"
+Copyright \(co 1992-1993, 1996-2023 Free Software Foundation, Inc.
+This file is part of
+.IR "GNU Make" .
+.LP
+GNU Make is free software; you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation; either version 3 of the License, or (at your option) any later
+version.
+.LP
+GNU Make is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
+.LP
+You should have received a copy of the GNU General Public License along with
+this program.  If not, see
+.IR https://www.gnu.org/licenses/ .
