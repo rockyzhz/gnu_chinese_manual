@@ -1,0 +1,278 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-network-ls \- 列出网络
+
+
+.SH "概述"
+\fBdocker network ls [OPTIONS]\fP
+
+
+.SH "描述"
+列出 Engine \fBdaemon\fR
+所知的所有网络。
+这包括跨集群中
+多台主机的网络，例如：
+
+.EX
+$ docker network ls
+NETWORK ID          NAME                DRIVER          SCOPE
+7fca4eb8c647        bridge              bridge          local
+9f904ee27bf5        none                null            local
+cf03ee007fb4        host                host            local
+78b03ee04fc4        multi-host          overlay         swarm
+.EE
+
+.PP
+使用 \fB--no-trunc\fR 选项
+显示完整的网络 id：
+
+.EX
+$ docker network ls --no-trunc
+NETWORK ID                                                         NAME                DRIVER
+18a2866682b85619a026c81b98a5e375bd33e1b0936a26cc497c283d27bae9b3   none                null
+c288470c46f6c8949c5f7e5099b5b7947b07eabe8d9a27d79a9cbf111adcbf47   host                host
+7b369448dccbf865d397c8d2be0cda7cf7edc6b0945f77d2529912ae917a0185   bridge              bridge
+95e74588f40db048e86320c6526440c504650a1ff3e9f7d60a497c4d2163e5bd   foo                 bridge
+63d1ff1f77b07ca51070a8c227e962238358bd310bde1529cf62e6c307ade161   dev                 bridge
+.EE
+
+.SH "过滤"
+过滤标志（\fB-f\fR 或
+\fB--filter\fR）的格式是
+\fBkey=value\fR 对。
+如果有多个过滤器，
+则传入多个标志
+（例如 \fB--filter "foo=bar" --filter "bif=baz"\fR）。
+多个过滤标志会组合为
+一个 \fBOR\fR 过滤器。
+例如，\fB-f type=custom -f type=builtin\fR
+会同时返回 \fBcustom\fR 和
+\fBbuiltin\fR 网络。
+
+.PP
+目前支持的过滤器有：
+.IP \(bu 2
+driver
+.IP \(bu 2
+id（网络的 id）
+.IP \(bu 2
+label（\fBlabel=<key>\fR 或 \fBlabel=<key>=<value>\fR）
+.IP \(bu 2
+name（网络的名称）
+.IP \(bu 2
+scope（\fBswarm|global|local\fR）
+.IP \(bu 2
+type（custom|builtin）
+
+.SS "驱动"
+\fBdriver\fR 过滤器根据
+网络的驱动进行匹配。
+
+.PP
+以下示例匹配使用
+\fBbridge\fR 驱动的网络：
+
+.EX
+$ docker network ls --filter driver=bridge
+NETWORK ID          NAME                DRIVER
+db9db329f835        test1               bridge
+f6e212da9dfd        test2               bridge
+.EE
+
+.SS "ID"
+\fBid\fR 过滤器匹配
+网络 ID 的全部或一部分。
+
+.PP
+以下过滤器匹配 ID 中
+包含 \fB63d1ff1f77b0...\fR
+字符串的所有网络。
+
+.EX
+$ docker network ls --filter id=63d1ff1f77b07ca51070a8c227e962238358bd310bde1529cf62e6c307ade161
+NETWORK ID          NAME                DRIVER
+63d1ff1f77b0        dev                 bridge
+.EE
+
+.PP
+你也可以按 ID 的子串
+进行过滤，如下所示：
+
+.EX
+$ docker network ls --filter id=95e74588f40d
+NETWORK ID          NAME                DRIVER
+95e74588f40d        foo                 bridge
+
+$ docker network ls --filter id=95e
+NETWORK ID          NAME                DRIVER
+95e74588f40d        foo                 bridge
+.EE
+
+.SS "标签"
+\fBlabel\fR 过滤器根据
+是否存在某个 \fBlabel\fR，
+或某个 \fBlabel\fR 及其值
+进行匹配。
+
+.PP
+以下过滤器匹配带有
+\fBusage\fR 标签的网络，
+不论其值是什么。
+
+.EX
+$ docker network ls -f "label=usage"
+NETWORK ID          NAME                DRIVER
+db9db329f835        test1               bridge
+f6e212da9dfd        test2               bridge
+.EE
+
+.PP
+以下过滤器匹配带有
+值为 \fBprod\fR 的
+\fBusage\fR 标签的网络。
+
+.EX
+$ docker network ls -f "label=usage=prod"
+NETWORK ID          NAME                DRIVER
+f6e212da9dfd        test2               bridge
+.EE
+
+.SS "名称"
+\fBname\fR 过滤器匹配
+网络名称的全部或一部分。
+
+.PP
+以下过滤器匹配名称中
+包含 \fBfoobar\fR
+字符串的所有网络。
+
+.EX
+$ docker network ls --filter name=foobar
+NETWORK ID          NAME                DRIVER
+06e7eef0a170        foobar              bridge
+.EE
+
+.PP
+你也可以按名称的子串
+进行过滤，如下所示：
+
+.EX
+$ docker network ls --filter name=foo
+NETWORK ID          NAME                DRIVER
+95e74588f40d        foo                 bridge
+06e7eef0a170        foobar              bridge
+.EE
+
+.SS "作用域"
+\fBscope\fR 过滤器根据
+网络的作用域进行匹配。
+
+.PP
+以下示例匹配作用域为
+\fBswarm\fR 的网络：
+
+.EX
+$ docker network ls --filter scope=swarm
+NETWORK ID          NAME                DRIVER              SCOPE
+xbtm0v4f1lfh        ingress             overlay             swarm
+ic6r88twuu92        swarmnet            overlay             swarm
+.EE
+
+.PP
+以下示例匹配作用域为
+\fBlocal\fR 的网络：
+
+.EX
+$ docker network ls --filter scope=local
+NETWORK ID          NAME                DRIVER              SCOPE
+e85227439ac7        bridge              bridge              local
+0ca0e19443ed        host                host                local
+ca13cc149a36        localnet            bridge              local
+f9e115d2de35        none                null                local
+.EE
+
+.SS "类型"
+\fBtype\fR 过滤器支持
+两个值；\fBbuiltin\fR
+显示预定义的网络
+（\fBbridge\fR、\fBnone\fR、
+\fBhost\fR），而 \fBcustom\fR
+显示用户定义的网络。
+
+.PP
+以下过滤器匹配所有
+用户定义的网络：
+
+.EX
+$ docker network ls --filter type=custom
+NETWORK ID          NAME                DRIVER
+95e74588f40d        foo                 bridge
+63d1ff1f77b0        dev                 bridge
+.EE
+
+.PP
+有了这个标志，就可以
+进行批量清理。例如，
+使用此过滤器删除所有
+用户定义的网络：
+
+.EX
+$ docker network rm `docker network ls --filter type=custom -q`
+.EE
+
+.PP
+尝试删除仍有容器
+连接的网络时，
+会发出警告。
+
+.SH "格式"
+格式使用 Go 模板
+打印输出。支持以下变量：
+.IP \(bu 2
+\&.ID - 网络 ID
+.IP \(bu 2
+\&.Name - 网络名称
+.IP \(bu 2
+\&.Driver - 网络驱动
+.IP \(bu 2
+\&.Scope - 网络作用域（local、global）
+.IP \(bu 2
+\&.IPv6 - 网络是否启用了 IPv6
+.IP \(bu 2
+\&.Internal - 网络是否为内部网络
+.IP \(bu 2
+\&.Labels - 分配给网络的所有标签
+.IP \(bu 2
+\&.Label - 此网络某个特定标签的值。
+例如 \fB{{.Label "project.version"}}\fR
+
+
+.SH "选项"
+\fB-f\fP, \fB--filter\fP=
+	提供过滤值（例如 "driver=bridge"）
+
+.PP
+\fB--format\fP=""
+	使用自定义模板格式化输出：
+\&'table':            以表格格式打印输出，带列标题（默认）
+\&'table TEMPLATE':   使用给定的 Go 模板以表格格式打印输出
+\&'json':             以 JSON 格式打印
+\&'TEMPLATE':         使用给定的 Go 模板打印输出。
+有关使用模板格式化输出的
+更多信息，请参阅
+https://docs.docker.com/go/formatting/
+
+.PP
+\fB--no-trunc\fP[=false]
+	不截断输出
+
+.PP
+\fB-q\fP, \fB--quiet\fP[=false]
+	仅显示网络 ID
+
+
+.SH "参见"
+\fBdocker-network(1)\fP
