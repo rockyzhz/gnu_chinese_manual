@@ -1,0 +1,457 @@
+.ll 140
+.TH "FUSE" "9" "" "" "系统管理命令"
+.SH "名称"
+fuse \- FUSE 文件系统的
+配置与挂载选项
+.SH "描述"
+FUSE（Filesystem in Userspace，
+用户空间文件系统）是一个
+简单的接口，供用户空间程序
+向 Linux 内核导出
+虚拟文件系统。FUSE 还旨在
+提供一种安全的方法，
+让非特权用户创建并挂载
+自己的文件系统实现。
+.SH "定义"
+.TP
+\fBFUSE\fP
+内核中的文件系统，
+将请求转发给
+用户空间进程。
+.TP
+\fBfilesystem\fP
+用户空间进程，响应
+从内核收到的请求。
+.TP
+\fBlibfuse\fP
+共享库，大多数（用户空间）
+文件系统用它与 FUSE
+（内核文件系统）通信。
+libfuse 还提供
+\fBfusermount3\fP（若 libfuse
+版本较旧则为 \fBfusermount\fP）
+辅助程序，允许非特权用户
+挂载文件系统。
+.TP
+\fBfilesystem owner\fP
+启动文件系统并指示内核
+将其与某个挂载点关联的
+用户。后者通常由文件系统
+在启动时自行完成。
+使用 libfuse 时，
+这通过调用 \fBfusermount3\fP
+工具完成。
+.TP
+\fBclient\fP
+与挂载点交互的任意进程。
+.SH "配置"
+有关挂载策略的一些选项
+可在文件 \fI/etc/fuse.conf\fP
+中设置。目前这些选项有：
+.TP
+\fBmount_max = NNN\fP
+设置允许非 root 用户进行的
+FUSE 挂载的最大数量。
+默认值为 1000。
+.TP
+\fBuser_allow_other\fP
+允许非 root 用户指定
+\fBallow_other\fP 或
+\fBallow_root\fP 挂载选项
+（见下文）。
+.TP
+这些限制由 \fBfusermount3\fP
+辅助程序强制执行，
+因此以 root 运行的
+文件系统可以绕过它们。
+.SH "选项"
+\fBmount\fP 中描述的
+大多数通用挂载选项都受支持
+（\fBro\fP、\fBrw\fP、\fBsuid\fP、
+\fBnosuid\fP、\fBdev\fP、
+\fBnodev\fP、\fBexec\fP、
+\fBnoexec\fP、\fBatime\fP、
+\fBnoatime\fP、\fBsync\fP、
+\fBasync\fP、\fBdirsync\fP）。
+文件系统默认以
+\fBnodev,nosuid\fP 挂载，
+只有特权用户才能覆盖。
+.SS "通用挂载选项："
+以下 FUSE 专有挂载选项
+可为所有文件系统指定：
+.TP
+\fBdefault_permissions\fP
+此选项指示内核自行执行
+权限检查，而不是把全部
+权限检查都交给文件系统。
+内核的检查是在文件系统的
+任何权限检查之外额外进行的，
+两者都必须成功，
+操作才被允许。内核执行
+标准的 UNIX 权限检查
+（基于目录项的模式位与
+所有权，以及客户端的
+uid/gid）。
+
+若文件系统在打开设备 fd 时的
+初始特性协商中启用了
+ACL 支持，此挂载选项会被
+隐式激活。在这种情况下，
+内核同时执行 ACL 检查与
+标准 unix 权限检查。
+
+不实现任何权限检查的
+文件系统通常应在内部
+添加此选项。
+.TP
+\fBallow_other\fP
+此选项覆盖将文件访问
+限制为文件系统所有者的
+安全措施，使所有用户
+（包括 root）都能访问文件。
+.TP
+\fBrootmode=M\fP
+指定文件系统根目录的
+文件模式（以八进制表示）。
+.TP
+\fBblkdev\fP
+挂载由块设备支撑的
+文件系统。这是一个特权选项。
+设备必须用 \fBfsname=NAME\fP
+选项指定。
+.TP
+\fBblksize=N\fP
+设置文件系统的块大小。
+此选项仅对 'fuseblk' 类型的
+挂载有效。默认值为 512。
+
+在大多数情况下，此选项
+不应由文件系统所有者指定，
+而应由文件系统在内部设置。
+.TP
+\fBmax_read=N\fP
+用此选项可设置读操作的
+最大大小。默认值为无限，
+但通常内核还会另外
+强制执行自己的限制。
+值为零表示无限制。
+
+此选项不应由文件系统
+所有者指定。正确（或最优）的
+值取决于文件系统的实现，
+因此应由文件系统在内部设置。
+
+此挂载选项已被弃用，
+改用通过设备 fd 直接协商的
+方式（例如写操作的最大大小
+就是这样做的）。因此目前，
+使用 libfuse 且想限制读大小的
+文件系统必须使用此挂载选项，
+\fI并\fP在 init() 处理程序中
+再次设置相同的值。
+.TP
+\fBfd=N\fP
+用于用户空间文件系统与
+内核之间通信的文件描述符。
+该文件描述符必须通过打开
+FUSE 设备（/dev/fuse）获得。
+
+此选项不应由文件系统
+所有者指定。它由 libfuse 设置
+（若不使用 libfuse，
+则必须由文件系统自行设置）。
+.TP
+\fBuser_id=N\fP
+\fBgroup_id=N\fP
+指定挂载所有者的
+数字 uid/gid。
+
+此选项不应由文件系统
+所有者指定。它由 libfuse 设置
+（若不使用 libfuse，
+则必须由文件系统自行设置）。
+.TP
+\fBfsname=NAME\fP
+设置文件系统来源
+（\fI/etc/mtab\fP 中的
+第一个字段）。默认值为
+文件系统进程的名称。
+.TP
+\fBsubtype=TYPE\fP
+设置文件系统类型
+（\fI/etc/mtab\fP 中的
+第三个字段）。默认值为
+文件系统进程的名称。
+若内核支持，\fI/etc/mtab\fP 与
+\fI/proc/mounts\fP 将把
+文件系统类型显示为
+\fBfuse.TYPE\fP
+
+若内核不支持子类型，
+来源字段将为 \fBTYPE#NAME\fP；
+若未指定 \fBfsname\fP 选项，
+则只是 \fBTYPE\fP。
+
+.SS "libfuse 专有挂载选项："
+以下选项实际上并不
+传递给内核，而是由 libfuse
+解释。它们可为所有使用
+libfuse 的文件系统指定：
+.TP
+\fBallow_root\fP
+此选项与 \fBallow_other\fP
+类似，但文件访问仅限于
+文件系统所有者与 root。
+此选项与 \fBallow_other\fP 互斥。
+.TP
+\fBauto_unmount\fP
+此选项启用：若文件系统
+因任何原因终止，
+自动释放挂载点。
+通常文件系统负责释放挂载点，
+这意味着若文件系统在
+未先卸载的情况下终止，
+挂载点将变得不可访问。
+
+此选项很危险，只应在
+仔细考虑风险后使用。
+
+自动卸载文件系统意味着，
+若文件系统崩溃，挂载点
+可能突然显得为空，
+这可能带来意想不到的后果。
+例如，正在运行的备份与
+镜像程序可能断定文件系统中的
+所有数据都已被删除，
+并进而把这一删除传播到
+备份/远程系统。若挂载点
+改为变得不可访问（默认行为），
+大多数程序都会正确行事
+（报告错误）。
+
+此功能还可能因竞态条件而
+意外卸载错误的文件系统。
+例如，若另一个文件系统被
+挂载在同一挂载点之下，
+或在 FUSE 进程崩溃后
+挂载了新的文件系统，
+它就可能被意外卸载。
+
+目前，此选项意味着文件系统
+还将以 \fBnodev\fP 与
+\fBnosuid\fP 挂载
+（即使由 root 挂载也是如此）。
+这一限制将来可能被取消。
+
+.SS "高层挂载选项："
+以下选项实际上并不
+传递给内核，而是由 libfuse
+解释。它们只能为使用
+libfuse 高层 API 的
+文件系统指定：
+.TP
+\fBkernel_cache\fP
+此选项禁用在每次
+\fBopen\fP(2) 时刷新
+文件内容缓存。这只应在
+文件数据从不被外部更改
+（即不经由所挂载的 FUSE
+文件系统更改）的文件系统上
+启用。因此它不适用于
+网络文件系统及其他
+“中间”文件系统。
+
+\fB注意\fP：若未指定此选项
+（也未指定 \fBdirect_io\fP），
+数据在 \fBopen\fP(2) 后
+仍会被缓存，因此
+\fBread\fP(2) 系统调用
+并不总是会发起读操作。
+.TP
+\fBauto_cache\fP
+此选项是 \fBkernel_cache\fP 的
+替代方案。它不是无条件
+保留缓存数据，而是在
+\fBopen\fP(2) 时，
+若文件的修改时间或大小
+自上次打开以来已发生变化，
+就使缓存数据失效。
+.TP
+\fBumask=M fmask=M dmask=M\fP
+覆盖文件系统在 \fIst_mode\fP 中
+设置的权限位。所得权限位是
+掩码值中缺失的那些位，
+掩码以八进制表示。
+\fBfmask\fP 与 \fBdmask\fP 可
+（分别）用于单独控制文件与
+目录的权限位。umask 会被
+单独的 fmask 与 dmask 选项覆盖。
+.TP
+\fBuid=N\fP
+覆盖文件系统设置的
+\fIst_uid\fP 字段（N 为数字）。
+.TP
+\fBgid=N\fP
+覆盖文件系统设置的
+\fIst_gid\fP 字段（N 为数字）。
+.TP
+\fBentry_timeout=T\fP
+名称查找被缓存的
+超时时间（秒）。
+默认值为 1.0 秒。
+对于所有超时选项，
+也可以给出秒的小数部分
+（例如 \fBentry_timeout=2.8\fP）
+.TP
+\fBnegative_timeout=T\fP
+负查找被缓存的
+超时时间（秒）。这意味着，
+若文件不存在（查找返回
+\fBENOENT\fP），只有在超时后
+才会重新查找，在此之前
+文件/目录将被假定为不存在。
+默认值为 0.0 秒，意味着
+禁用负查找缓存。
+.TP
+\fBattr_timeout=T\fP
+文件/目录属性被缓存的
+超时时间（秒）。
+默认值为 1.0 秒。
+.TP
+\fBac_attr_timeout=T\fP
+为判断 \fBauto_cache\fP 是否应
+在打开时刷新文件数据而
+缓存文件属性的超时时间（秒）。
+默认值为 \fBattr_timeout\fP 的值
+.TP
+\fBnoforget\fP
+.TP
+\fBremember=T\fP
+通常，libfuse 仅在内核
+知晓路径期间为其分配 inode。
+使用此选项时，inode 改为
+至少分配 \fBT\fP 秒
+（若为 \fBnoforget\fP，
+则为文件系统的整个生命周期）。
+这将需要更多内存，
+但在使用利用 inode 编号的
+应用程序时可能必不可少。
+.TP
+\fBmodules=M1[:M2...]\fP
+向文件系统栈添加模块。
+模块按其指定的顺序压入，
+原文件系统位于栈底。
+
+.SS "\fBmount.fuse3\fP 选项："
+这些选项由 \fBmount.fuse3\fP
+解释，因此仅在通过
+\fBmount.fuse3\fP 挂载文件系统时
+可用（例如通过通用的
+\fBmount\fP(1) 命令或
+\fI/etc/fstab\fP 挂载时）。
+支持的选项有：
+.TP
+\fBsetuid=USER\fP
+在启动 FUSE 文件系统进程
+之前，切换到 \fBUSER\fP
+及其主组。为使此功能工作，
+mount.fuse3 必须以 root 运行，
+或带有 \fBCAP_SETUID\fP 与
+\fBCAP_SETGID\fP。
+.TP
+\fBdrop_privileges\fP
+在启动 FUSE 文件系统进程
+之前，完成 FUSE 文件描述符的
+设置与文件系统的挂载。
+\fBmount.fuse3\fP 需要特权
+才能这样做，即必须以 root
+运行，或至少带有
+\fBCAP_SYS_ADMIN\fP 与
+\fBCAP_SETPCAP\fP。它将以
+完全无特权的方式启动
+文件系统进程，即不带
+\fBcapabilities\fP(7)，且
+\fBprctl\fP(2) 标志的设置
+使得特权无法被重新获取
+（例如通过 setuid 或 fscaps
+二进制文件）。这降低了 FUSE
+文件系统进程被恶意文件系统
+数据攻陷时的风险。
+
+.SH "FUSE 模块（堆叠）"
+模块为高层 API 提供
+文件系统堆叠支持。
+文件系统模块可以内置于
+libfuse，也可以从共享对象加载
+.SS "iconv"
+执行文件名字符集转换。
+选项有：
+.TP
+\fBfrom_code=CHARSET\fP
+要从中转换的字符集
+（可能值的列表见
+\fBiconv -l\fP）。
+默认值为 \fBUTF-8\fP。
+.TP
+\fBto_code=CHARSET\fP
+要转换到的字符集。
+默认值由当前语言环境
+（locale）决定。
+.SS "subdir"
+为每个路径加上给定目录
+作为前缀。选项有：
+.TP
+\fBsubdir=DIR\fP
+要加到所有路径前面的目录。
+此选项是\fI必需的\fP。
+.TP
+\fBrellinks\fP
+将绝对符号链接转换为
+相对符号链接
+.TP
+\fBnorellinks\fP
+不将绝对符号链接转换为
+相对符号链接。这是默认行为。
+.SH "安全"
+fusermount3 程序以
+set-user-gid 到 fuse 的
+方式安装。这样做是为了
+允许 fuse 组的用户挂载
+他们自己的文件系统实现。
+然而必须有一些限制，
+以防止坏用户做有害的事。
+目前这些限制是：
+.IP 1.
+用户只能挂载到其有
+写权限的挂载点上
+.IP 2.
+挂载点不是一个不属于
+该用户的粘滞目录
+（通常 \fI/tmp\fP 就是这样的目录）
+.IP 3.
+其他任何用户（包括 root）
+都不能访问所挂载文件系统的
+内容。
+.SH "注释"
+FUSE 文件系统使用
+\fBfusermount3\fP(1) 命令卸载
+（\fBfusermount3 -u mountpoint\fP）。
+.SH "作者"
+.LP
+FUSE 目前由 Nikolaus Rath
+<Nikolaus@rath.org> 维护
+.LP
+FUSE 的原作者是
+Miklos Szeredi
+<mszeredi@inf.bme.hu>。
+.LP
+本 man 页最初由
+Bastien Roucaries
+<roucaries.bastien+debian@gmail.com>
+为 Debian GNU/Linux
+发行版编写。
+.SH "参见"
+.BR fusermount3 (1)
+.BR fusermount (1)
+.BR mount (8)
+.BR fuse (4)
