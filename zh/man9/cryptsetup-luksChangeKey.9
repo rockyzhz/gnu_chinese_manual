@@ -1,0 +1,493 @@
+.ll 140
+.\"     Title: cryptsetup-lukschangekey
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: cryptsetup 2.8.4
+.\"  Language: Chinese
+.\"
+.TH "CRYPTSETUP\-LUKSCHANGEKEY" "9" "2026-03-11" "cryptsetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup-luksChangeKey \- 更改现有的口令
+.SH "概述"
+.sp
+\fBcryptsetup \fIluksChangeKey\fP [<options>] <device> [<new key file>]\fP
+.SH "描述"
+.sp
+更改现有的口令。
+要更改的口令必须以交互方式
+提供，或通过 \-\-key\-file 提供。
+新口令可以以交互方式提供，
+也可以在作为位置参数给出的
+文件中提供。
+.sp
+如果指定了密钥槽
+（通过 \-\-key\-slot），
+则必须给出该密钥槽的口令，
+新口令将覆盖指定的密钥槽。
+如果未指定密钥槽，
+且仍有空闲密钥槽，
+则新口令会先放入一个
+空闲密钥槽，
+然后才清除包含旧口令的
+密钥槽。
+如果没有空闲密钥槽，
+则直接覆盖包含旧口令的
+密钥槽。
+.sp
+\fB警告：\fP 如果覆盖密钥槽，
+此操作期间发生的介质故障
+可能导致覆盖在旧口令已被
+擦除之后失败，
+使 LUKS 容器无法访问。
+LUKS2 对此有所缓解：
+只要密钥槽区域中还有
+至少容纳一个 LUKS2 密钥槽的
+空闲空间，
+它就绝不覆盖现有的
+密钥槽区域。
+.sp
+如果需要同时使用
+luksChangeKey 和 reencrypt
+（例如从密钥泄漏中恢复），
+必须按该顺序使用，
+以免泄漏新的卷密钥。
+.sp
+某些参数仅在与支持
+每密钥槽参数的 LUKS2 格式
+一起使用时才有效。
+对于 LUKS1，
+PBKDF 类型和哈希算法
+对所有密钥槽始终相同。
+.sp
+\fB<options>\fP 可以是 [\-\-key\-file, \-\-keyfile\-offset, \-\-keyfile\-size, \-\-new\-keyfile\-offset, \-\-iter\-time, \-\-pbkdf, \-\-pbkdf\-force\-iterations, \-\-pbkdf\-memory, \-\-pbkdf\-parallel, \-\-new\-keyfile\-size, \-\-key\-slot, \-\-force\-password, \-\-hash, \-\-header, \-\-disable\-locks, \-\-type, \-\-keyslot\-cipher, \-\-keyslot\-key\-size, \-\-timeout, \-\-verify\-passphrase]。
+.SH "选项"
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+抑制所有确认问题。
+请谨慎使用！
+.sp
+如果未指定
+\-\-verify\-passphrase 选项，
+此选项还会关闭口令验证。
+.RE
+.sp
+\fB\-\-debug\fP 或 \fB\-\-debug\-json\fP
+.RS 4
+以调试模式运行，
+输出完整的诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.sp
+如果使用 \-\-debug\-json，
+还会打印额外的
+LUKS2 JSON 数据结构。
+.RE
+.sp
+\fB\-\-disable\-locks\fP
+.RS 4
+禁用磁盘上元数据的锁保护。
+此选项仅对 LUKS2 有效，
+对其他格式会被忽略。
+.sp
+\fB警告：\fP 除非在无法执行锁定
+的受限环境中运行 cryptsetup
+（无法使用 /run 目录），
+否则不要使用此选项。
+.RE
+.sp
+\fB\-\-force\-password\fP
+.RS 4
+不对新的 LUKS 密码
+使用密码质量检查。
+.sp
+如果 cryptsetup 是在没有
+密码质量检查支持的情况下
+构建的，
+则忽略此选项。
+.sp
+有关密码质量检查的更多信息，
+请参阅 \fBpwquality.conf\fP(5)
+和 \fBpasswdqc.conf\fP(5)
+的手册页。
+.RE
+.sp
+\fB\-\-hash\fP, \fB\-h\fP \fI<hash\-spec>\fP
+.RS 4
+指定的哈希用于 PBKDF2
+和 AF 分割器。
+.RE
+.sp
+\fB\-\-header\fP \fI<device or file storing the LUKS header>\fP
+.RS 4
+使用存储 LUKS 头部的
+分离（detached）元数据
+设备或文件。
+此选项允许将密文和
+LUKS 头部存储在不同的设备上。
+.sp
+对于更改 LUKS 头部的命令
+（例如 \fIluksAddKey\fP），
+应直接将存储 LUKS 头部的
+设备或文件指定为 LUKS 设备。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-iter\-time\fP, \fB\-i\fP \fI<number of milliseconds>\fP
+.RS 4
+用于 PBKDF 口令处理的
+毫秒数。
+将参数指定为 0
+会选择编译时内置的默认值。
+.RE
+.sp
+\fB\-\-key\-file\fP, \fB\-d\fP \fIfile\fP
+.RS 4
+从文件中读取口令。
+.sp
+如果给出的名称是 "\-"，
+则从标准输入读取口令。
+在这种情况下，
+读取不会在换行符处停止。
+.sp
+通过 \-\-key\-file 提供的口令
+始终是命令所请求的
+现有密钥槽的口令。
+.sp
+如果想通过密钥文件
+设置新口令，
+必须使用位置参数。
+.sp
+更多信息请参阅
+\fBcryptsetup\fP(8) 中的
+\fI口令处理注记\fP 一节。
+.RE
+.sp
+\fB\-\-keyfile\-offset\fP \fIvalue\fP
+.RS 4
+跳过密钥文件开头的
+\fIvalue\fP 字节。
+.RE
+.sp
+\fB\-\-keyfile\-size\fP, \fB\-l\fP \fIvalue\fP
+.RS 4
+从密钥文件中最多读取
+\fIvalue\fP 字节。
+默认是读取整个文件，
+直至可用 \-\-help 查询的
+编译时内置最大值。
+提供超过编译时内置最大值的
+数据会中止操作。
+.sp
+此选项可用于例如
+截掉尾随的换行符。
+如果同时给出了
+\-\-keyfile\-offset，
+大小计数从偏移量之后开始。
+.RE
+.sp
+\fB\-\-key\-slot\fP, \fB\-S\fP \fI<0\-N>\fP
+.RS 4
+对于添加密钥材料的
+LUKS 操作，
+此选项允许指定为新密钥
+选择哪个密钥槽。
+.sp
+密钥槽的最大数量
+取决于 LUKS 版本。
+LUKS1 最多可有 8 个密钥槽。
+LUKS2 最多可有 32 个密钥槽，
+具体取决于密钥槽区域大小
+和密钥大小，
+但对于 LUKS2，
+有效的密钥槽 ID
+始终可以在 0 到 31 之间。
+.RE
+.sp
+\fB\-\-keyslot\-cipher\fP \fI<cipher\-spec>\fP
+.RS 4
+此选项可用于为 LUKS2
+密钥槽区域设置特定的
+密码加密。
+.RE
+.sp
+\fB\-\-keyslot\-key\-size\fP \fI<bits>\fP
+.RS 4
+此选项可用于为 LUKS2
+密钥槽区域设置特定的
+密钥大小。
+.RE
+.sp
+\fB\-\-new\-keyfile\-offset\fP \fIvalue\fP
+.RS 4
+从密钥文件添加新口令时，
+跳过开头的 \fIvalue\fP 字节。
+.RE
+.sp
+\fB\-\-new\-keyfile\-size\fP \fIvalue\fP
+.RS 4
+从密钥文件添加新口令时，
+最多读取 \fIvalue\fP 字节。
+默认是读取整个文件，
+直至可用 \-\-help 查询的
+编译时内置最大长度。
+提供超过编译时内置最大值的
+数据会中止操作。
+同时给出
+\-\-new\-keyfile\-offset 时，
+读取从偏移量之后开始。
+.RE
+.sp
+\fB\-\-pbkdf\fP \fI<PBKDF spec>\fP
+.RS 4
+为 LUKS 密钥槽设置
+基于口令的密钥派生函数
+（PBKDF）算法。
+PBKDF 可以是：
+\fIpbkdf2\fP（用于符合
+RFC2898 的 PBKDF2）、
+用于 Argon2i 的 \fIargon2i\fP
+或用于 Argon2id 的
+\fIargon2id\fP（更多信息
+请参阅 \c
+.URL "https://www.cryptolux.org/index.php/Argon2" "Argon2" ""
+）。
+.sp
+对于 LUKS1，
+只接受 PBKDF2
+（无需使用此选项）。
+LUKS2 的默认 PBKDF
+在编译时设置，
+可在 \fIcryptsetup \-\-help\fP
+输出中查看。
+.sp
+PBKDF 用于提高密钥槽密码
+遭受字典攻击和暴力攻击的成本。
+参数可以是时间、内存
+和并行成本。
+.sp
+对于 PBKDF2，
+只有时间成本（迭代次数）适用。
+对于 Argon2i/id，
+还有内存成本（密钥派生
+过程中所需的内存）
+和并行成本（密钥派生期间
+并行运行的线程数）。
+.sp
+请注意，
+增加内存成本也会增加时间，
+因此最终参数值
+通过基准测试测得。
+基准测试会尝试在所需的
+内存成本 \-\-pbkdf\-memory 下
+找到迭代时间（\-\-iter\-time）。
+如果无法做到，
+内存成本也会降低。
+并行成本 \-\-pbkdf\-parallel
+是恒定的，
+并会根据可用的 CPU 核心数
+进行检查。
+.sp
+可以使用
+\fBcryptsetup\-luksDump\fP(8) 命令
+查看特定 LUKS2 密钥槽的
+所有 PBKDF 参数。
+.sp
+如果不想使用基准测试，
+而想直接指定所有参数，
+请将 \-\-pbkdf\-force\-iterations
+与 \-\-pbkdf\-memory
+和 \-\-pbkdf\-parallel 一起使用。
+这将覆盖这些值，
+而不进行基准测试。
+请注意，
+这可能导致解锁时间极长，
+或导致内存不足的情况，
+使进程无条件终止。
+仅在特定情况下使用，
+例如，
+如果您知道格式化后的设备
+将用于某种小型嵌入式系统。
+.sp
+\fB最小和最大 PBKDF 成本：\fP
+对于 \fBPBKDF2\fP，
+最小迭代次数为 1000，
+最大为 4294967295
+（32 位无符号整数的最大值）。
+PBKDF2 不支持内存
+和并行成本。
+对于 \fBArgon2i\fP
+和 \fBArgon2id\fP，
+最小迭代次数（CPU 成本）为 4，
+最大为 4294967295
+（32 位无符号整数的最大值）。
+最小内存成本为 32 KiB，
+最大为 4 GiB。
+如果内存成本参数是通过
+基准测试确定的
+（未通过参数指定），
+它始终在 64 MiB 到 1 GiB
+的范围内。
+超过 1GiB 的内存成本
+（最高可达 4GiB 的最大值）
+只能通过 \-\-pbkdf\-memory
+参数设置。
+并行成本最小为 1，
+最大为 4（如果有足够的
+CPU 核心可用，
+否则会按可用 CPU 核心数减少）。
+.sp
+\fB警告：\fP 将 PBKDF 计算成本
+提高到上述限值以上，
+带来的额外安全提升微乎其微。
+虽然提高成本会显著增加
+暴力攻击的开销，
+但对字典攻击的防护
+微乎其微。
+处理整个字典的边际成本增加
+从根本上仍然不足。
+.sp
+硬编码的 PBKDF 限值
+代表了密码学安全与
+操作可用性之间
+经过设计的权衡。
+LUKS 保持可移植性，
+并且必须能在资源受限的系统上
+在合理时间内使用。
+.sp
+Cryptsetup 有意限制了
+最大内存成本（4 GiB）
+和并行成本（4）参数，
+原因是架构上的限制
+（例如嵌入式和旧式系统）。
+.sp
+PBKDF 内存成本要求
+实际分配物理 RAM，
+并进行必须保留在物理 RAM 中的
+密集写入操作。
+任何交换空间的使用
+都会导致不可接受的
+性能下降。
+内存管理往往会超额分配
+超出可用物理内存的分配，
+期望大部分已分配内存
+保持未使用。
+在这种情况下，
+由于 PBKDF 始终使用
+所有已分配的内存，
+它经常导致内存不足的失败，
+使 cryptsetup 操作中止。
+.RE
+.sp
+\fB\-\-pbkdf\-force\-iterations\fP \fInumber\fP
+.RS 4
+避免 PBKDF 基准测试，
+直接设置时间成本（迭代次数）。
+它只能用于 LUKS/LUKS2 设备。
+更多信息请参阅
+\-\-pbkdf 选项。
+.RE
+.sp
+\fB\-\-pbkdf\-memory\fP \fInumber\fP
+.RS 4
+设置 PBKDF 的内存成本
+（对于 Argon2i/id，
+该数字表示千字节数）。
+请注意，它是最大值；
+PBKDF 基准测试或可用的
+物理内存可以降低它。
+此选项不适用于 PBKDF2。
+.RE
+.sp
+\fB\-\-pbkdf\-parallel\fP \fInumber\fP
+.RS 4
+设置 PBKDF 的并行成本
+（线程数，最多为 4）。
+请注意，它是最大值；
+如果 CPU 在线数较低，
+它会自动降低。
+此选项不适用于 PBKDF2。
+.RE
+.sp
+\fB\-\-timeout\fP, \fB\-t\fP \fIseconds\fP
+.RS 4
+通过终端输入口令时
+在超时之前等待的秒数。
+每次询问口令时它都适用。
+如果与 \-\-key\-file 一起使用，
+则没有效果。
+.sp
+当系统不应因用户未输入口令
+而停滞时，此选项很有用，
+例如在启动期间。
+默认值是 0 秒，
+表示永远等待。
+.RE
+.sp
+\fB\-\-type\fP \fItype\fP
+.RS 4
+指定所需的设备类型，
+更多信息请阅读
+\fBcryptsetup\fP(8) 中的
+\fI基本操作\fP 一节。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-verify\-passphrase\fP, \fB\-y\fP
+.RS 4
+以交互方式询问口令时，
+询问两次，
+如果两次输入不匹配则报错。
+从文件或标准输入输入时忽略。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.SH "报告缺陷"
+.sp
+请在 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+或
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "中报告缺陷。"
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8) 和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "的一部分。"
