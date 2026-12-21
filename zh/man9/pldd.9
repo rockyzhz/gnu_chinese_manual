@@ -1,0 +1,118 @@
+.ll 140
+.\" Copyright 2014, Michael Kerrisk <mtk.manpages@gmail.com>
+.\" Copyright, the authors of the Linux man-pages project
+.\"
+.\" SPDX-License-Identifier: Linux-man-pages-copyleft
+.\"
+.TH "PLDD" "9" "2026-02-08" "Linux man-pages 6.17" "Linux man-pages 手册"
+.SH "名称"
+pldd \- 显示链接到进程中的动态共享对象
+.SH "概述"
+.SY pldd
+.I pid
+.YS
+.SY pldd
+.I option
+.YS
+.SH "描述"
+.B pldd
+命令显示链接到指定进程 ID（PID）
+的进程中的动态共享对象（DSO）列表。
+该列表包括使用
+.BR dlopen (3)
+动态加载的库。
+.SH "选项"
+.TP
+.B \-\-help
+.TQ
+.B \-?
+显示帮助信息并退出。
+.TP
+.B \-\-usage
+显示简短的用法信息并退出。
+.TP
+.B \-\-version
+.TQ
+.B \-V
+显示程序版本信息并退出。
+.SH "退出状态"
+成功时，
+.B pldd
+以状态 0 退出。
+如果指定的进程不存在，
+用户无权访问
+其动态共享对象列表，
+或者未提供命令行参数，
+.B pldd
+以状态 1 退出。
+如果给出了无效选项，
+则以状态 64 退出。
+.SH "版本"
+其他一些系统
+.\" There are man pages on Solaris and HP-UX.
+也有类似的命令。
+.SH "标准"
+无。
+.SH "历史"
+glibc 2.15。
+.SH "注释"
+命令
+.P
+.in +4n
+.EX
+lsof \-p PID
+.EE
+.in
+.P
+也会显示包含链接到进程中的
+动态共享对象的输出。
+.P
+.BR gdb (1)
+的
+.I "info shared"
+命令也会显示进程正在使用的
+共享库，
+因此可以使用如下命令获得
+与
+.B pldd
+类似的输出
+（用于监视指定
+.IR pid
+的进程）：
+.P
+.in +4n
+.EX
+.RB $ " gdb \-ex \[dq]set confirm off\[dq] \[rs]"
+.B "      \-ex \[dq]set height 0\[dq] \[rs]"
+.B "      \-ex \[dq]info shared\[dq] \[rs]"
+.B "      \-ex \[dq]quit\[dq] \[rs]"
+.B "      \-p $pid \[rs]"
+.BR "| grep \[aq]\[ha]0x.*0x\[aq]" ;
+.EE
+.in
+.SH "缺陷"
+从 glibc 2.19 到 glibc 2.29，
+.B pldd
+存在缺陷：执行时只会挂起。
+.\" glibc commit 1a4c27355e146b6d8cc6487b998462c7fdd1048f
+该问题已在 glibc 2.30 中修复，
+且修复已在一些发行版中
+回移植到较早的 glibc 版本。
+.SH "示例"
+.EX
+.RB $ " echo $$" ";               # 显示 shell 的 PID"
+1143
+.RB $ " pldd $$" ";               # 显示链接到 shell 中的 DSO"
+1143:   /usr/bin/bash
+linux\-vdso.so.1
+/lib64/libtinfo.so.5
+/lib64/libdl.so.2
+/lib64/libc.so.6
+/lib64/ld\-linux\-x86\-64.so.2
+/lib64/libnss_files.so.2
+.EE
+.SH "参见"
+.BR ldd (1),
+.BR lsof (1),
+.BR dlopen (3),
+.BR ld.so (8)
