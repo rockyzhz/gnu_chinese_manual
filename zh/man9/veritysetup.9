@@ -1,0 +1,471 @@
+.ll 140
+'\" t
+.\"     Title: veritysetup
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: veritysetup 2.8.4
+.\"  Language: Chinese
+.\"
+.TH "VERITYSETUP" "9" "2026-03-11" "veritysetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+veritysetup \- 配置和管理 dm\-verity 设备的工具
+.SH "概述"
+.sp
+\fBveritysetup <action> [<options>] <action args>\fP
+.SH "描述"
+.sp
+\fBVeritysetup\fP 是用于配置和管理
+内核 \fBdm\-verity\fP 设备的工具。
+.sp
+内核 device\-mapper 的 \fBdm\-verity\fP
+目标为块设备提供只读的透明数据
+完整性保护。
+.sp
+配置 \fBdm\-verity\fP 设备时，
+veritysetup 会创建一个新的映射，
+应用程序可以像访问普通存储设备
+一样访问它。
+内核通过将每个块与预先计算的
+密码学哈希进行比较，透明地执行
+验证。
+验证使用 Merkle 树，在内核层面
+透明地进行，不影响应用程序。
+.sp
+Verity 设备可以在启动期间通过
+\fBveritytab\fP(5) 激活，它是
+\fBsystemd\fP(1) 的一部分。
+.SH "基本操作"
+.sp
+Veritysetup 支持以下操作：
+.SS "格式化"
+.sp
+\fBformat <data_device> <hash_device>\fP
+.sp
+计算 data_device 的哈希验证数据，
+并将其永久存储。
+如果通过 \-\-hash\-offset 选项指定，
+哈希区域可以位于同一设备上
+数据之后。
+.sp
+您需要提供根哈希字符串，
+用于设备验证或激活。
+根哈希必须是可信的。
+.sp
+数据设备或哈希设备参数可以是
+块设备或文件映像。
+如果哈希设备路径不存在，
+它将被创建为一个文件。
+.sp
+\fB<options>\fP 可以是 [\-\-hash, \-\-no\-superblock, \-\-format, \-\-data\-block\-size, \-\-hash\-block\-size, \-\-data\-blocks, \-\-hash\-offset, \-\-salt, \-\-uuid, \-\-root\-hash\-file]。
+.sp
+如果使用 \-\-root\-hash\-file 选项，
+根哈希将以十六进制编码的文本
+格式存储在 <path> 中。
+.SS "打开"
+.sp
+\fBopen <data_device> <name> <hash_device> <root_hash>\fP
+.br
+\fBopen <data_device> <name> <hash_device> \-\-root\-hash\-file <path>\fP
+.br
+create <name> <data_device> <hash_device> <root_hash>（已过时的语法）
+.sp
+创建一个名为 <name> 的映射，
+其后端为设备 <data_device>，
+并使用 <hash_device> 进行内核内验证。
+.sp
+<root_hash> 是一个十六进制字符串。
+.sp
+\fB<options>\fP 可以是 [\-\-hash\-offset, \-\-no\-superblock, \-\-ignore\-corruption 或 \-\-restart\-on\-corruption, \-\-panic\-on\-corruption, \-\-ignore\-zero\-blocks, \-\-check\-at\-most\-once, \-\-root\-hash\-signature, \-\-root\-hash\-file, \-\-use\-tasklets, \-\-shared]。
+.sp
+如果使用 \-\-root\-hash\-file 选项，
+根哈希将从 <path> 读取，
+而不是从命令行参数读取。
+预期为十六进制编码的文本，
+不带结尾换行符。
+.sp
+如果使用 \-\-no\-superblock，
+您必须使用与初始格式化操作
+相同的选项。
+.SS "验证"
+.sp
+\fBverify <data_device> <hash_device> <root_hash>\fP
+.br
+\fBverify <data_device> <hash_device> \-\-root\-hash\-file <path>\fP
+.sp
+使用存储在 hash_device 上的哈希块
+验证 data_device 上的数据。
+.sp
+此命令执行用户空间验证；
+不会创建内核设备。
+.sp
+<root_hash> 是一个十六进制字符串。
+.sp
+如果使用 \-\-root\-hash\-file 选项，
+根哈希将从 <path> 读取，
+而不是从命令行参数读取。
+预期为十六进制编码的文本，
+不带结尾换行符。
+.sp
+\fB<options>\fP 可以是 [\-\-hash\-offset, \-\-no\-superblock, \-\-root\-hash\-file]。
+.sp
+如果使用 \-\-no\-superblock，
+您必须使用与初始格式化操作
+相同的选项。
+.SS "关闭"
+.sp
+\fBclose <name>\fP
+.br
+remove <name>（已过时的语法）
+.sp
+移除现有的映射 <name>。
+.sp
+\fB<options>\fP 可以是 [\-\-deferred] 或 [\-\-cancel\-deferred]。
+.SS "状态"
+.sp
+\fBstatus <name>\fP
+.sp
+报告活动 verity 映射 <name> 的状态。
+.SS "转储"
+.sp
+\fBdump <hash_device>\fP
+.sp
+从磁盘上存储的超级块报告
+verity 设备的参数。
+.sp
+\fB<options>\fP 可以是 [\-\-hash\-offset]。
+.SH "选项"
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+不要求确认。
+.RE
+.sp
+\fB\-\-cancel\-deferred\fP
+.RS 4
+取消先前在 \fBclose\fP 命令中
+配置的延迟设备移除。
+.RE
+.sp
+\fB\-\-check\-at\-most\-once\fP
+.RS 4
+指示内核仅在块从数据设备读取时
+验证一次，而不是每次都验证。
+.sp
+\fB警告：\fP 它提供的安全级别较低，
+因为只能检测到对数据设备内容
+的离线篡改，而不能检测在线篡改。
+.RE
+.sp
+\fB\-\-data\-blocks\fP \fIblocks\fP
+.RS 4
+验证中使用的数据设备大小。
+如果未指定，则使用整个设备。
+.RE
+.sp
+\fB\-\-data\-block\-size\fP \fIbytes\fP
+.RS 4
+数据设备使用的块大小。
+最大值是内核使用的页面大小。
+.RE
+.sp
+\fB\-\-debug\fP
+.RS 4
+以调试模式运行，输出完整的
+诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.RE
+.sp
+\fB\-\-deferred\fP
+.RS 4
+将 \fBclose\fP 命令中的设备移除
+延迟到最后一个用户关闭它时。
+.RE
+.sp
+\fB\-\-error\-as\-corruption\fP
+.RS 4
+将设备 I/O 错误与数据损坏
+同等处理。
+此选项必须与 \-\-restart\-on\-corruption
+或 \-\-panic\-on\-corruption 结合使用。
+.RE
+.sp
+\fB\-\-fec\-device\fP \fIdevice\fP
+.RS 4
+使用前向纠错（FEC）在哈希验证
+失败时从损坏中恢复。
+使用指定设备中的编码数据。
+.sp
+FEC 设备参数可以是块设备
+或文件映像。
+对于格式化，如果 FEC 设备路径
+不存在，它将被创建为一个文件。
+.sp
+数据设备和哈希设备的块大小
+必须匹配。
+另外，如果 verity data_device
+已加密，fec_device 也应加密。
+.sp
+FEC 计算涵盖数据、哈希区域，
+以及存储在与哈希树相同设备上的
+可选外部元数据（哈希区域之后
+的额外空间）。
+此可选的受 FEC 保护的额外区域
+的大小是根据映像大小计算的，
+因此激活时必须使用相同的映像。
+.sp
+如果哈希设备位于单独的映像中，
+元数据涵盖哈希区域之后的
+整个映像。
+.sp
+如果哈希设备和 FEC 设备位于
+同一映像中，元数据在 FEC 区域
+偏移处结束。
+.RE
+.sp
+\fB\-\-fec\-offset\fP \fIbytes\fP
+.RS 4
+这是从 FEC 设备开头到编码数据
+起始处之间的偏移，以字节为单位。
+.RE
+.sp
+\fB\-\-fec\-roots\fP \fInumber\fP
+.RS 4
+生成器根的数量。
+这等于编码数据中校验字节的数量。
+在 RS(M, N) 编码中，根的数量
+为 M\-N。
+M 为 255，M\-N 介于 2 和 24 之间
+（含）。
+.RE
+.sp
+\fB\-\-format\fP \fInumber\fP
+.RS 4
+指定哈希版本类型。
+格式类型 0 是最初的 Chrome OS 版本。
+格式类型 1 是当前版本。
+.RE
+.sp
+\fB\-\-hash\fP \fIhash\fP
+.RS 4
+dm\-verity 的哈希算法。
+默认值请参阅 \-\-help 选项。
+.RE
+.sp
+\fB\-\-hash\-block\-size\fP \fIbytes\fP
+.RS 4
+哈希设备使用的块大小。
+最大值是内核使用的页面大小。
+.RE
+.sp
+\fB\-\-hash\-offset\fP \fIbytes\fP
+.RS 4
+hash_device 上哈希区域/超级块
+的偏移。
+该值必须与磁盘扇区偏移对齐。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-ignore\-corruption\fP, \fB\-\-restart\-on\-corruption\fP, \fB\-\-panic\-on\-corruption\fP
+.RS 4
+定义检测到数据完整性问题
+（数据损坏）时应采取的措施。
+.sp
+不使用这些选项时，内核会以
+I/O 错误使 I/O 操作失败。
+使用 \-\-ignore\-corruption 选项时，
+损坏仅被记录。
+使用 \-\-restart\-on\-corruption 或
+\-\-panic\-on\-corruption 时，内核会
+立即重启（恐慌）。
+（您必须提供避免重启循环的方法。）
+.sp
+仅在非常特定的情况下使用
+这些选项。
+.RE
+.sp
+\fB\-\-ignore\-zero\-blocks\fP
+.RS 4
+指示内核不验证预期包含零的块，
+而是始终直接返回零。
+.sp
+仅在非常特定的情况下使用
+此选项。
+.RE
+.sp
+\fB\-\-no\-superblock\fP
+.RS 4
+在没有永久磁盘超级块的情况下
+创建或使用 dm\-verity。
+.RE
+.sp
+\fB\-\-root\-hash\-file\fP \fIfile\fP*
+.RS 4
+存储了十六进制编码文本格式
+根哈希的文件的路径。
+.RE
+.sp
+\fB\-\-root\-hash\-signature\fP \fIfile\fP*
+.RS 4
+用于验证根哈希（在内核中）的
+根哈希签名文件的路径。
+此功能需要 Linux 内核版本 5.4
+或更新版本。
+.RE
+.sp
+\fB\-\-salt=hex string\fP
+.RS 4
+用于格式化或验证的盐。
+格式为十六进制字符串。
+.RE
+.sp
+\fB\-\-shared\fP
+.RS 4
+允许以共享模式使用数据设备。
+在设备激活之前不检查数据设备
+的独占访问权限，它可以映射到
+多个 verity 映射中。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-use\-tasklets\fP
+.RS 4
+出于性能原因，尝试在 dm\-verity
+驱动程序中使用内核 tasklet。
+此选项自 Linux 内核版本 6.0 起可用。
+.RE
+.sp
+\fB\-\-uuid\fP \fIUUID\fP
+.RS 4
+为 format 命令使用提供的 UUID，
+而不是生成新的 UUID。
+.sp
+UUID 必须以标准 UUID 格式提供，
+例如 12345678\-1234\-1234\-1234\-123456789abc。
+.RE
+.sp
+\fB\-\-verbose\fP, \fB\-v\fP
+.RS 4
+打印有关命令执行的更多信息。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.SH "返回码"
+.sp
+Veritysetup 成功时返回 \fB0\fP，
+出错时返回非零值。
+.sp
+错误代码为：\fB1\fP 参数错误，
+\fB2\fP 无权限，\fB3\fP 内存不足，
+\fB4\fP 指定的设备错误，\fB5\fP 设备
+已存在或设备忙。
+.SH "示例"
+.sp
+\fBveritysetup \-\-data\-blocks=256 format <data_device> <hash_device>\fP
+.sp
+为前 256 个块（按块大小计）
+计算并将验证数据存储在
+hash_device 上。
+如果 hash_device 不存在，
+则创建它（作为文件映像）。
+.sp
+\fBveritysetup format \-\-root\-hash\-file <path> <data_device> <hash_device>\fP
+.sp
+为整个 data_device 计算并将
+验证数据存储在 hash_device 上，
+并将根哈希以十六进制编码文本
+存储在 <path> 中。
+.sp
+\fBveritysetup \-\-data\-blocks=256 \-\-hash\-offset=1052672 format <device> <device>\fP
+.sp
+验证数据（哈希）存储在与数据
+相同的设备上（从 hash\-offset 开始）。
+哈希偏移必须大于数据区域中
+块的数量。
+.sp
+\fBveritysetup \-\-data\-blocks=256 \-\-hash\-offset=1052672 create test\-device <device> <device> <root_hash>\fP
+.sp
+激活名为 test\-device 的 verity 设备。
+\-\-data\-blocks 和 \-\-hash\-offset 选项
+与 format 命令中的相同。
+<root_hash> 是在 format 命令中
+计算得出的。
+.sp
+\fBveritysetup \-\-data\-blocks=256 \-\-hash\-offset=1052672 verify <data_device> <hash_device> <root_hash>\fP
+.sp
+在不激活的情况下验证设备
+（在用户空间中）。
+.sp
+\fBveritysetup \-\-data\-blocks=256 \-\-hash\-offset=1052672 \-\-root\-hash\-file <path> verify <data_device> <hash_device>\fP
+.sp
+在不激活的情况下验证设备
+（在用户空间中）。
+根哈希通过文件而非内联传递。
+.sp
+\fBveritysetup \-\-fec\-device=<fec_device> \-\-fec\-roots=10 format <data_device> <hash_device>\fP
+.sp
+为 data_device 计算并存储验证
+和编码数据。
+.SH "DM\-VERITY 磁盘格式规范"
+.sp
+磁盘格式规范可在 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/DMVerity" "DMVerity" ""
+页面上找到。
+.SH "作者"
+.sp
+veritysetup 的最初实现由
+Chrome OS 作者编写。
+.sp
+此版本基于 \c
+.MTO "mpatocka\(atredhat.com" "Mikulas Patocka" ""
+编写的验证代码，并由
+.MTO "gmazyland\(atgmail.com" "Milan Broz" "为 libcryptsetup 重写。"
+.SH "报告缺陷"
+.sp
+请在 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+或
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "中报告缺陷。"
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8) 和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "的一部分。"
