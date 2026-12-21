@@ -1,0 +1,311 @@
+.ll 140
+.TH PIGZ "9" "August 19, 2023" "" "用户命令"
+.SH "名称"
+pigz, unpigz \- 压缩或
+展开文件
+.SH "概述"
+.ll +8
+.B pigz
+.RB [ " \-cdfhikKlLmMnNqrRtz0..9,11 " ]
+[
+.B -b
+.I blocksize
+]
+[
+.B -p
+.I threads
+]
+[
+.B -S
+.I suffix
+]
+[
+.I "name \&..."
+]
+.ll -8
+.br
+.B unpigz
+.RB [ " \-cfhikKlLmMnNqrRtz " ]
+[
+.B -b
+.I blocksize
+]
+[
+.B -p
+.I threads
+]
+[
+.B -S
+.I suffix
+]
+[
+.I "name \&..."
+]
+.SH "描述"
+.I Pigz
+使用线程进行压缩，
+以利用多个处理器和核心。
+输入被分成 128 KB 的块，
+每块并行压缩。
+每块各自的校验值
+也并行计算。
+压缩后的数据按顺序
+写入输出，并由各块的
+校验值计算出一个
+组合校验值。
+.PP
+生成的压缩数据格式为
+gzip、zlib 或单条目
+zip 格式，使用 deflate
+压缩方法。压缩产生
+部分原始 deflate 流，
+由单个写入线程拼接，
+并用相应的文件头和
+文件尾包装，其中文件尾
+包含组合校验值。
+.PP
+每个部分原始 deflate 流
+以一个空的存储块终止
+（使用 zlib 的
+Z_SYNC_FLUSH 选项），
+以便在字节边界结束
+该部分位流。这样部分流
+就可以简单地作为
+字节序列拼接。这会为
+每个输入块给输出增加
+很小的四到五字节开销。
+.PP
+默认输入块大小为 128K，
+但可以用
+.B -b
+选项更改。压缩线程数
+默认设置为在线处理器的
+数量，可以用
+.B -p
+选项更改。指定
+.B -p 1
+可完全避免使用线程。
+.PP
+输入块虽然独立压缩，
+但会把前一块的最后 32K
+作为预置字典加载，
+以保持单线程 deflate 的
+压缩效果。这可以用
+.B -i
+或
+.B --independent
+选项关闭，这样块就可以
+独立解压，用于部分
+错误恢复或随机访问。
+这还会插入一个额外的
+空块来标记独立块，
+在每块前加上九字节
+序列（十六进制）：
+00 00 FF FF 00 00 00 FF FF。
+.PP
+解压无法并行化，
+至少在没有为此专门
+准备的 deflate 流时不行。
+因此，
+.I pigz
+使用单个线程（主线程）
+进行解压，但会创建
+另外三个线程用于读取、
+写入和校验计算，这在
+某些情况下可以加快解压。
+可以通过指定一个进程
+（
+.B -dp 1
+或
+.B -tp 1
+）来关闭并行解压。
+.PP
+命令行上的所有选项
+都在处理任何名称之前
+处理。如果命令行上没有
+提供名称，或者名称为
+「-」（但不是在「--」
+之后），则输入取自
+stdin。如果设置了 GZIP
+或 PIGZ 环境变量，
+则在处理任何命令行选项
+之前先从它们的值中
+取选项，先 GZIP，后 PIGZ。
+.PP
+压缩文件可以使用
+.I pigz -d
+或
+.I unpigz
+恢复为原始形式。
+
+.SH "选项"
+.TP
+.B -# --fast --best
+使用指定的数字
+.IR # ,
+调节压缩速度，其中
+.B \-1
+或
+.B \-\-fast
+表示最快的压缩方法
+（压缩率较低），而
+.B \-9
+或
+.B \-\-best
+表示最慢的压缩方法
+（压缩率最高）。
+.B -0
+为不压缩。
+.B \-11
+使用 Jyrki Alakuijala 的
+zopfli 算法，以执行时间
+严重增加为代价，
+使压缩率提高几个百分点。
+默认值为
+.B \-6。
+.TP
+.B -A --alias xxx
+使用 xxx 作为任何来自
+stdin 的 --zip 条目的
+名称（默认名称为「-」）。
+.TP
+.B -b --blocksize mmm
+将压缩块大小设置为
+mmmK（默认 128KiB）。
+.TP
+.B -c --stdout --to-stdout
+将所有处理后的输出
+写入 stdout（不会删除）。
+.TP
+.B -C --comment ccc
+将提供的注释包含在
+gzip 文件头或 zip
+中央文件头中。
+.TP
+.B -d --decompress --uncompress
+解压压缩的输入。
+.TP
+.B -f --force
+强制覆盖，压缩 .gz
+文件、链接，并输出到
+终端。
+.TP
+.B -h --help
+显示帮助界面并退出。
+.TP
+.B -H --huffman
+使用 Huffman-only 策略
+进行压缩。
+.TP
+.B -i --independent
+独立压缩块以便损坏恢复。
+.TP
+.B -k --keep
+处理后不删除原始文件。
+.TP
+.B -K --zip
+压缩为 PKWare zip (.zip)
+单条目格式。
+.TP
+.B -l --list
+列出压缩输入的内容。
+.TP
+.B -L --license
+显示
+.I pigz
+许可证并退出。
+.TP
+.B -m --no-time
+不存储或恢复修改时间。
+-Nm 将存储或恢复名称，
+但不存储或恢复修改时间。
+注意选项的顺序很重要。
+.TP
+.B -M --time
+存储或恢复修改时间。
+-nM 将存储或恢复修改时间，
+但不存储或恢复名称。
+注意选项的顺序很重要。
+修改时间仅针对普通文件
+存储，不针对管道。
+.TP
+.B -n --no-name
+不存储或恢复文件名或
+修改时间。这是解压时的
+默认值。当文件名未从
+文件头恢复时，解压文件的
+名称是去掉后缀的压缩
+文件名。当修改时间未从
+文件头恢复时，使用压缩
+文件的修改时间（而非
+当前时间）。
+.TP
+.B -N --name
+存储或恢复文件名和
+修改时间。这是压缩时的
+默认值。
+.TP
+.B -p --processes n
+允许最多 n 个进程
+（默认是在线处理器的数量）
+.TP
+.B -q --quiet --silent
+不打印任何消息，即使出错。
+.TP
+.B -r --recursive
+处理所有子目录的内容。
+.TP
+.B -R --rsyncable
+由输入决定块位置，
+以便 rsync 使用。
+.TP
+.B -S --suffix .sss
+使用后缀 .sss 代替 .gz
+（用于压缩）。
+.TP
+.B -t --test
+测试压缩输入的完整性。
+.TP
+.B -U --rle
+使用游程编码策略压缩。
+.TP
+.B -v --verbose
+提供更详细的输出。
+.TP
+.B -V --version
+显示 pigz 的版本。
+-vV 还显示 zlib 版本。
+.TP
+.B -z --zlib
+压缩为 zlib (.zz) 格式，
+而不是 gzip 格式。
+.TP
+.B --
+「--」之后的所有参数
+都被视为文件名
+（适用于以「-」开头的
+名称）。
+.TP
+以下选项仅适用于
+-11 压缩级别：
+.TP
+.B -F  --first
+先进行迭代，再分块
+（默认是最后）。
+.TP
+.B -I, --iterations n
+优化的迭代次数（默认 15）。
+.TP
+.B -J, --maxsplits n
+分割块的最大数量
+（默认 15）。
+.TP
+.B -O  --oneblock
+不分割为更小的块
+（默认是分块）。
+.SH "版权声明"
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the author be held liable for any damages
+arising from the use of this software.
+.PP
+Copyright (C) 2007-2023 Mark Adler <madler@alumni.caltech.edu>
