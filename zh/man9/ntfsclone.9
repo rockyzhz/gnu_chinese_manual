@@ -1,0 +1,530 @@
+.ll 140
+.\" Copyright (c) 2003\-2005 Richard Russon.
+.\" Copyright (c) 2003\-2006 Szabolcs Szakacsits.
+.\" Copyright (c) 2004 Per Olofsson.
+.\" Copyright (c) 2010\-2013 Jean-Pierre Andre.
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.TH "NTFSCLONE" "9" "February 2013" "ntfs-3g 2022.10.3" "系统管理命令"
+.SH "名称"
+ntfsclone \- 高效克隆、制作镜像、
+还原或抢救 NTFS 文件系统
+.SH "概述"
+.B ntfsclone
+[\fIOPTIONS\fR]
+.I SOURCE
+.br
+.B ntfsclone \-\-save\-image
+[\fIOPTIONS\fR]
+.I SOURCE
+.br
+.B ntfsclone \-\-restore\-image
+[\fIOPTIONS\fR]
+.I SOURCE
+.br
+.B ntfsclone \-\-metadata
+[\fIOPTIONS\fR]
+.I SOURCE
+.SH "描述"
+.B ntfsclone
+可高效地将 NTFS 文件系统克隆
+（复制、保存、备份、还原）
+或抢救到稀疏文件、镜像、
+设备（分区）或标准输出。
+它在磁盘扇区层面工作，
+只复制已使用的数据。
+未使用的磁盘空间会变为零
+（克隆到稀疏文件时）、
+以控制代码编码
+（保存为特殊镜像格式时）、
+保持不变
+（克隆到磁盘或分区时），
+或填满零
+（克隆到标准输出时）。
+
+.B ntfsclone
+可用于制作备份、
+为 NTFS 文件系统制作精确快照
+并在日后还原，
+也可供开发者测试 NTFS
+读写功能，
+或利用克隆排查、调查
+用户遇到的问题，
+而不冒损坏原文件系统的风险。
+
+若不使用特殊镜像格式，
+克隆就是原 NTFS 文件系统
+逐扇区的精确副本，
+因此也能像原 NTFS 文件系统
+一样挂载。
+例如，若克隆到文件，
+且内核支持回环设备和 NTFS，
+则该文件可这样挂载：
+.RS
+.sp
+.B   mount \-t ntfs \-o loop ntfsclone.img /mnt/ntfsclone
+.sp
+.RE
+.SS "Windows 克隆"
+若要将系统分区或启动分区
+复制、移动或还原到另一台计算机，
+或到不同的磁盘或分区
+（例如 hda1\->hda2、
+hda1\->hdb1，
+或到不同的磁盘扇区偏移处），
+则需要格外小心。
+
+通常，Windows 将无法启动，
+除非将 NTFS 复制、移动或还原
+到同一分区，
+且该分区在同类磁盘上
+以相同扇区起始，
+并具有与原分区和原磁盘相同的
+BIOS 传统柱面设置。
+
+ntfsclone 工具保证制作
+NTFS 的精确副本，
+但不处理启动问题。
+这是有意设计：
+ntfsclone 是文件系统工具，
+而非系统工具。
+它的目标只是克隆 NTFS，
+而非克隆 Windows。
+因此，ntfsclone 可用作
+Windows 克隆的快速、
+可靠构建块，
+但仅靠它本身还不够。
+.SS "稀疏文件"
+若文件含有未分配的块（空洞），
+则该文件是稀疏文件。
+这类文件报告的大小
+总是大于其实际消耗的磁盘空间。
+.BR du
+命令可以显示稀疏文件
+实际使用的磁盘空间。
+空洞在读取时总是返回零。
+所有主流 Linux 文件系统，
+如 ext2、ext3、reiserfs、
+Reiser4、JFS 和 XFS，
+都支持稀疏文件，
+但例如 ISO 9600 CD\-ROM
+文件系统则不支持。
+.SS "处理大型稀疏文件"
+迄今为止，Linux 对管理
+（tar、cp、gzip、gunzip、
+bzip2、bunzip2、cat 等）
+大型稀疏文件的支持仍不充分。
+唯一支持高效处理稀疏文件的
+主流 Linux 文件系统是 XFS，
+它通过 XFS_IOC_GETBMAPX
+.BR ioctl (2)
+提供支持。
+然而，常用工具都不支持它。
+这意味着，当你用 tar、cp、
+gzip、bzip2 等处理
+大型稀疏文件时，
+它们总是会读取整个文件，
+即使你使用了“稀疏支持”选项。
+
+.BR bzip2 (1)
+压缩大型稀疏文件的效果
+远好于
+.BR gzip (1)
+但速度也慢得多。
+而且，从磁盘空间使用角度看，
+两者在解压缩时
+都不能高效处理大型稀疏文件。
+
+目前，用常用工具压缩和
+解压缩大型稀疏文件，
+在速度和空间两方面
+最有效的方法，
+是使用
+.BR tar (1)
+并配合选项
+.B \-S
+（“高效地”处理稀疏文件）和
+.B \-j
+（将归档通过 bzip2 过滤）。
+虽然
+.BR tar
+仍会读取和分析整个文件，
+但它不会把只含零的
+大块数据传给过滤器，
+也避免了无谓地向磁盘
+写入大量零。
+但由于
+.BR tar
+不能从标准输入创建归档，
+你无法仅靠读取
+.BR ntfsclone
+的标准输出就原地完成此事。
+更令人遗憾的是，
+使用 \-S 选项自 2004 年底以来
+会导致严重的数据丢失，
+而 GNU
+.BR tar
+的维护者至今仍未发布
+修复版本。
+.SS "特殊镜像格式"
+也可以将 NTFS 文件系统
+保存为特殊镜像格式，
+实际上这是推荐做法。
+未分配的块不表示为空洞，
+而是以控制代码编码。
+这样，镜像无需稀疏文件支持
+即可节省空间。
+这种镜像格式非常适合
+通过网络流式传输文件系统镜像
+等场景，
+与其他工具结合时，
+还可替代 Ghost
+或 Partition Image。
+缺点是不能直接挂载该镜像，
+必须先将其还原。
+
+要使用特殊镜像格式保存镜像，
+请使用
+.B \-s
+或
+.B \-\-save\-image
+选项。
+要还原镜像，请使用
+.B \-r
+或
+.B \-\-restore\-image
+选项。
+请注意，可以将 '\-' 用作
+.I SOURCE
+文件，从而从标准输入
+还原镜像。
+.SS "仅元数据克隆"
+.BR ntfsclone
+的功能之一是，
+它还可以使用选项
+.B \-m
+或
+.B \-\-metadata
+只保存 NTFS 元数据，
+而克隆仍可挂载。
+在这种情况下，
+所有非元数据文件内容都会丢失，
+读回时总是得到零。
+
+仅元数据镜像可以压缩得很好，
+通常不超过 1\-8 MB，
+因此便于传输，
+以供调查和排查问题。
+
+在 ntfsclone 的这种模式下，
+.B 一概不保存
+用户的任何数据，
+包括嵌入元数据中的
+常驻用户数据。
+全部都填满零。
+此外，所有文件时间戳、
+元数据中已删除和未使用的空间
+也都填满零。
+因此，这种模式不适用于
+例如取证分析。
+此模式可与 \fB\-\-save\-image\fP
+结合使用，
+以创建特殊镜像格式文件，
+而非稀疏文件。
+
+请注意，文件名不会被清除。
+它们可能包含敏感信息，
+因此在将此类镜像发送给
+任何人之前，请三思。
+.SH "选项"
+以下是
+.B ntfsclone
+接受的所有选项的摘要。
+几乎所有选项都有两个等价名称。
+短名称以
+.B \-
+为前缀，
+长名称以
+.B \-\-
+为前缀。
+任何不带参数的单字母选项
+都可以合并为一个命令，
+例如
+.B \-fv
+等价于
+.B "\-f \-v" 。
+长名称选项可以缩写为
+其名称的任意唯一前缀。
+.TP
+\fB\-o\fR, \fB\-\-output\fR FILE
+将 NTFS 克隆到尚不存在的
+.IR FILE 。
+若
+.I FILE
+为 '\-'，则克隆到标准输出。
+此选项不能用于创建分区，
+对于已有分区，
+请使用 \fB\-\-overwrite\fR。
+.TP
+\fB\-O\fR, \fB\-\-overwrite\fR FILE
+将 NTFS 克隆到
+.IR FILE ，
+它可以是已有分区，
+也可以是普通文件；
+若文件已存在，将被覆盖。
+.TP
+\fB\-s\fR, \fB\-\-save\-image\fR
+保存为特殊镜像格式。
+若将镜像输出到标准输出，
+例如用于镜像压缩、加密
+或通过网络流式传输，
+这是空间和速度方面
+最有效的方法。
+.TP
+\fB\-r\fR, \fB\-\-restore\-image\fR
+从
+.I SOURCE
+参数指定的特殊镜像格式还原。
+若
+.I SOURCE
+为 '\-'，则从标准输入
+读取镜像。
+.TP
+\fB\-n\fR, \fB\-\-no\-action\fR
+通过模拟还原已保存的镜像
+来测试其一致性，
+而不写入任何内容。
+镜像中包含的 NTFS 数据
+不会被测试。
+还必须同时给出
+\fB\-\-restore\-image\fR 选项，
+且必须省略
+\fB\-\-output\fR 和
+\fB\-\-overwrite\fR 选项。
+.TP
+\fB\-\-rescue\fR
+忽略磁盘读取错误，
+从而以最有效的方式、
+以对磁盘最小的压力，
+抢救有坏扇区的磁盘，
+例如垂死的磁盘。
+在此模式下，ntfsclone
+同样在最低的扇区层面工作，
+因此可以抢救更多数据。
+不可读扇区的内容
+以字符 '?' 填充，
+此类扇区的开头
+以 "BadSectoR\\0" 标记。
+.TP
+\fB\-m\fR, \fB\-\-metadata\fR
+克隆
+.B 仅元数据
+（供 NTFS 专家使用）。
+只允许克隆到（稀疏）文件，
+除非同时使用
+\fB\-\-save\-image\fP 选项。
+不能将仅元数据克隆到设备。
+.TP
+\fB\-\-ignore\-fs\-check\fR
+忽略文件系统一致性检查的结果。
+为用户数据安全起见，
+此选项只允许与
+.B \-\-metadata
+选项一起使用。
+导致不一致的簇也会被保存。
+.TP
+\fB\-t\fR, \fB\-\-preserve\-timestamps\fR
+不清除时间戳，
+只能与
+.B \-\-metadata
+选项一起使用。
+.TP
+\fB\-\-full\-logfile\fR
+在副本中包含 Windows 日志文件。
+这仅在提取元数据，
+或保存、克隆未从 Windows
+正确卸载的文件系统时有用。
+.TP
+\fB\-\-new\-serial\fR，或
+.TP
+\fB\-\-new\-half\-serial\fR
+为克隆设置新的随机序列号。
+序列号是一个 64 位数字，
+用于在挂载过程中识别设备，
+因此必须更改它，
+才能在同一台计算机上
+同时挂载原文件系统和克隆。
+
+\fB\-\-new\-half\-serial\fP 选项
+只更改序列号的上半部分，
+保留 Windows 使用的
+下半部分不变。
+
+\fB\-\-new\-serial\fP 和
+\fB\-\-new\-half\-serial\fP 选项
+只能在克隆文件系统
+或从镜像还原时使用。
+
+序列号不是 Windows 用来
+定位已移动到另一卷的文件的
+卷 UUID。
+
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+若文件系统被标记为“脏”
+而需进行一致性检查，
+强制 ntfsclone 继续运行。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+运行期间不显示任何进度条。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示选项列表，
+并简要说明每个选项。
+.SH "退出状态"
+退出代码在成功时为 0，
+否则为非零值。
+.SH "示例"
+将 /dev/hda1 上的 NTFS
+克隆到 /dev/hdc1：
+.RS
+.sp
+.B ntfsclone \-\-overwrite /dev/hdc1 /dev/hda1
+.sp
+.RE
+将 NTFS 以特殊镜像格式
+保存到文件：
+.RS
+.sp
+.B ntfsclone \-\-save\-image \-\-output backup.img /dev/hda1
+.sp
+.RE
+将 NTFS 从特殊镜像文件
+还原到其原分区：
+.RS
+.sp
+.B ntfsclone \-\-restore\-image \-\-overwrite /dev/hda1 backup.img
+.sp
+.RE
+将 NTFS 保存为压缩镜像文件：
+.RS
+.sp
+.B ntfsclone \-\-save\-image \-o \- /dev/hda1 | gzip \-c > backup.img.gz
+.sp
+.RE
+从压缩镜像文件
+还原 NTFS 卷：
+.RS
+.sp
+.B gunzip \-c backup.img.gz | \\\\
+.br
+.B ntfsclone \-\-restore\-image \-\-overwrite /dev/hda1 \-
+.sp
+.RE
+使用 ssh 将 NTFS 卷
+备份到远程主机。
+请注意，ssh 可能会要求输入密码！
+.RS
+.sp
+.B ntfsclone \-\-save\-image \-\-output \- /dev/hda1 | \\\\
+.br
+.B gzip \-c | ssh host 'cat > backup.img.gz'
+.sp
+.RE
+通过 ssh 从远程主机
+还原 NTFS 卷。
+请注意，ssh 可能会要求输入密码！
+.RS
+.sp
+.B ssh host 'cat backup.img.gz' | gunzip \-c | \\\\
+.br
+.B ntfsclone \-\-restore\-image \-\-overwrite /dev/hda1 \-
+.sp
+.RE
+从 Web 服务器流式传输镜像文件，
+并将其还原到分区：
+.RS
+.sp
+.B wget \-qO \- http://server/backup.img | \\\\
+.br
+.B ntfsclone \-\-restore\-image \-\-overwrite /dev/hda1 \-
+.sp
+.RE
+将 NTFS 卷克隆到
+尚不存在的文件：
+.RS
+.sp
+.B ntfsclone \-\-output ntfs\-clone.img /dev/hda1
+.sp
+.RE
+为 NTFS 专家打包 NTFS 元数据。
+请注意，bzip2 运行时间很长，
+但在稀疏文件上，
+其归档通常至少比 gzip
+小 10 倍。
+.RS
+.sp
+.B ntfsclone \-\-metadata \-\-output ntfsmeta.img /dev/hda1
+.br
+.B bzip2 ntfsmeta.img
+.sp
+或输出为压缩镜像：
+.br
+.B ntfsclone \-mst \-\-output - /dev/hda1 | bzip2 > ntfsmeta.bz2
+.sp
+.RE
+将 NTFS 元数据
+解包为稀疏文件：
+.RS
+.sp
+.B bunzip2 \-c ntfsmeta.img.bz2 | \\\\
+.br
+.B cp \-\-sparse=always /proc/self/fd/0 ntfsmeta.img
+.sp
+.RE
+.SH "已知问题"
+.BR ntfsclone 没有已知问题。
+如果你认为发现了问题，
+请发送电子邮件向开发团队
+描述该问题：
+.nh
+ntfs\-3g\-devel@lists.sf.net
+.hy
+.sp
+有时，若克隆位于 ReiserFS 上，
+ntfsclone 似乎会冻结，
+甚至 CTRL\-C 也无法停止它。
+这不是 ntfsclone 的缺陷，
+而是由于 ReiserFS 创建
+大型稀疏文件极其低效，
+且在此操作期间不处理信号。
+此 ReiserFS 问题
+在内核 2.4.22 中得到了改进。
+XFS、JFS 和 ext3
+没有此问题。
+.hy
+.SH "作者"
+.B ntfsclone
+由 Szabolcs Szakacsits 编写，
+Per Olofsson
+（特殊镜像格式支持）和
+Anton Altaparmakov
+也有贡献。
+它由 Erik Larsson 和
+Jean-Pierre Andre 移植到 ntfs-3g。
+.SH "可用性"
+.B ntfsclone
+是
+.B ntfs-3g
+软件包的一部分，
+可在以下地址获取：
+.br
+.nh
+https://github.com/tuxera/ntfs-3g/wiki/
+.hy
+.SH "参见"
+.BR ntfsresize (8)
+.BR ntfsprogs (8)
+.BR xfs_copy (8)
+.BR debugreiserfs (8)
+.BR e2image (8)

@@ -1,0 +1,333 @@
+.ll 140
+.\" Copyright (c) 2002\-2005 Richard Russon.
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.TH "NTFSUNDELETE" "9" "November 2005" "ntfs-3g 2022.10.3" "系统管理命令"
+.SH "名称"
+ntfsundelete \- 从 NTFS 卷恢复已删除的文件
+.SH "概述"
+.B ntfsundelete
+[\fIoptions\fR] \fIdevice\fR
+.SH "描述"
+.B ntfsundelete
+有三种工作模式：
+.IR scan 、
+.I undelete
+和
+.IR copy 。
+.SS "扫描"
+.PP
+默认模式
+.I scan
+只是读取一个 NTFS 卷，查找已被删除的文件。
+然后打印一份列表，给出 inode 编号、名称和大小。
+.SS "恢复删除"
+.PP
+.I undelete
+模式取与正则表达式（选项 \-m）匹配的文件，
+或由 inode 表达式指定的文件，
+尽可能多地恢复其数据，并把结果保存到其他位置。
+这样做部分出于安全考虑，
+但主要是因为 NTFS 写支持尚未完成。
+.SS "复制"
+.PP
+这是行家的选项。它把 MFT 的一部分保存到文件中。
+这大概只在调试
+.I ntfsundelete
+时才有用。
+.SS "说明"
+.B ntfsundelete
+只会
+.B 读取
+NTFS 卷，
+.B ntfsundelete
+永远不会改变该卷。
+.SH "注意事项"
+.SS "奇迹"
+.B ntfsundelete
+无法完成不可能的事。
+.PP
+文件被删除时，MFT 记录被标记为未使用，
+表示磁盘使用情况的位图也会更新。
+如果不立即关机，文件原来所在的空闲空间
+可能被覆盖。更糟的是，MFT 记录可能被
+另一个文件复用。一旦发生这种情况，
+就无法知道该文件原来在磁盘上的位置。
+.PP
+即使文件的所有簇都未被使用，
+也不能保证它们没有被某个短命文件覆盖过。
+.SS "语言环境"
+在 NTFS 中，所有文件名都以 Unicode 存储。
+.BR ntfsundelete
+会把它们转换成当前语言环境以便显示。
+该工具曾成功显示一些中文象形文字文件名，
+随后又正确恢复了它们。
+.SS "扩展的 MFT 记录"
+在罕见情况下，单个 MFT 记录不足以容纳
+描述一个文件的元数据（文件须有数百个碎片
+才会发生这种情况）。此时一个 MFT 记录可能
+保存文件名，另一个则保存数据方面的信息。
+.B ntfsundelete
+不会试图拼凑这类记录，
+只会显示带数据但无名称的文件。
+.SS "压缩和加密文件"
+.B ntfsundelete
+无法恢复压缩或加密的文件。
+扫描这类文件时，会显示其可恢复比例为 0%。
+.SS "恢复文件的大小和日期"
+要恢复文件，
+.B ntfsundelete
+必须读取文件的元数据。但元数据并不总是完好。
+文件被删除时，元数据可能处于不一致状态，
+例如文件大小可能为零；文件日期可能被设为
+删除时间，或者是随机值。
+.br
+为稳妥起见，
+.B ntfsundelete
+会选取它找到的最大文件大小并写入磁盘。
+它还会尝试把文件日期设为最后修改日期。
+这个日期可能是正确的最后修改日期，
+也可能是出人意料的值。
+.SH "选项"
+以下是
+.B ntfsundelete
+接受的所有选项的概要。几乎所有选项都有两个
+等价的名称。短名称以
+.B \-
+开头，长名称以
+.BR \-\-
+开头。不带参数的单字母选项可以合并成一条
+命令，例如
+.B \-fv
+等价于
+.BR "\-f \-v" 。
+长名称选项可以缩写为其名称的任意唯一前缀。
+.TP
+\fB\-b\fR, \fB\-\-byte\fR NUM
+如果文件的某些簇无法恢复，缺失部分将用
+这个字节填充。默认用零填充。
+.TP
+\fB\-C\fR, \fB\-\-case\fR
+扫描 NTFS 卷时，任何文件名匹配（使用
+.B \-\-match
+选项）都不区分大小写。本选项使匹配区分大小写。
+.TP
+\fB\-c\fR, \fB\-\-copy\fR RANGE
+这个行家选项会把一块 MFT FILE 记录写入文件。
+默认文件是
+.I mft
+，将在当前目录中创建。本选项可与
+.B \-\-output
+和
+.B \-\-destination
+选项结合使用。
+.TP
+\fB\-d\fR, \fB\-\-destination\fR DIR
+本选项控制把
+.B \-\-undelete
+和
+.B \-\-copy
+选项的输出文件放到哪里。
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+这会覆盖一些合理的默认行为，
+例如不覆盖已有文件。
+使用本选项时请谨慎。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示选项列表，并简要说明每个选项。
+.TP
+\fB\-i\fR, \fB\-\-inodes\fR RANGE
+恢复具有这些 inode 编号的文件。
+.I RANGE
+可以是单个 inode 编号、多个以逗号「,」分隔的
+编号，或以连字符「\-」分隔的范围。
+.TP
+\fB\-m\fR, \fB\-\-match\fR PATTERN
+过滤输出，只查找匹配的文件名。模式可包含
+通配符「?」（恰好匹配一个字符）或「*」
+（匹配零个或多个字符）。默认匹配不区分大小写。
+要使搜索区分大小写，请使用
+.B \-\-case
+选项。
+.TP
+\fB\-O\fR, \fB\-\-optimistic\fR
+即使文件部分当前被标记为使用中，
+也恢复这些部分。
+.TP
+\fB\-o\fR, \fB\-\-output\fR FILE
+用本选项设置
+.B \-\-undelete
+或
+.B \-\-copy
+将创建的输出文件的名称。
+.TP
+\fB\-P\fR, \fB\-\-parent\fR
+显示已删除文件的父目录。
+.TP
+\fB\-p\fR, \fB\-\-percentage\fR NUM
+过滤
+.B \-\-scan
+选项的输出，只匹配可恢复内容达到
+一定比例的文件。
+.B 更多详情请阅读注意事项一节。
+.TP
+\fB\-q\fR, \fB\-\-quiet\fR
+把输出量减到最少。当然，把本选项与
+.BR \-\-scan
+结合使用没有意义。
+.TP
+\fB\-s\fR, \fB\-\-scan\fR
+搜索 NTFS 卷并打印可恢复文件的列表。
+这是
+.BR ntfsundelete
+的默认动作。该列表可按文件名、大小、
+可恢复百分比或最后修改时间过滤，
+分别使用
+.BR \-\-match 、
+.BR \-\-size 、
+.B \-\-percent
+和
+.B \-\-time
+选项。
+.sp
+扫描的输出如下：
+.sp
+.nf
+Inode  Flags  %age     Date    Time    Size  Filename
+ 6038  FN..    93%  2002\-07\-17 13:42  26629  thesis.doc
+.fi
+.TS
+box;
+lB lB
+l l.
+标志	说明
+F/D	文件/目录
+N/R	（非）常驻数据流
+C/E	压缩/加密数据流
+!	缺少属性
+.TE
+.sp
+.sp
+百分比字段显示文件最多可恢复多少。
+.TP
+\fB\-S\fR, \fB\-\-size\fR RANGE
+过滤
+.B \-\-scan
+选项的输出，查找特定大小范围的文件。
+范围可用以「\-」分隔的两个数字指定。
+大小可用后缀 k、m、g、t 缩写，
+分别表示千字节、兆字节、吉字节和太字节。
+.TP
+\fB\-t\fR, \fB\-\-time\fR SINCE
+过滤
+.B \-\-scan
+选项的输出，只匹配自该时间以来被修改过的文件。
+时间必须以数字给出，后缀 d、w、m、y
+分别表示天、周、月或年以前。
+.TP
+\fB\-T\fR, \fB\-\-truncate\fR
+如果
+.B ntfsundelete
+确信已删除文件的大小，就会把文件恢复为
+恰好那个大小。默认行为是把大小向上取整到
+最近的簇（簇大小是 512 字节的倍数）。
+.TP
+\fB\-u\fR, \fB\-\-undelete\fR
+选择
+.B undelete
+模式。可用
+.B \-\-match
+或
+.B \-\-inodes
+选项指定要恢复的文件。本选项可与
+.BR \-\-output 、
+.BR \-\-destination
+和
+.BR \-\-byte
+结合使用。
+.sp
+文件恢复后将使用其原名，除非使用了
+.B \-\-output
+选项。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+增加
+.B ntfsundelete
+打印的输出量。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示
+.BR ntfsundelete
+的版本号、版权和许可证。
+.SH "示例"
+在 /dev/hda1 上查找已删除文件。
+.RS
+.sp
+.B ntfsundelete /dev/hda1
+.sp
+.RE
+在 /dev/hda1 上查找已删除的文档。
+.RS
+.sp
+.B ntfsundelete /dev/hda1 \-s \-m '*.doc'
+.sp
+.RE
+在 /dev/hda1 上查找大小在 5000 到 6000000 字节之间、
+且至少 90% 数据可恢复的已删除文件。
+.RS
+.sp
+.B ntfsundelete /dev/hda1 \-S 5k\-6m \-p 90
+.sp
+.RE
+查找最近两天内被修改过的已删除文件
+.RS
+.sp
+.B ntfsundelete /dev/hda1 \-t 2d
+.sp
+.RE
+恢复设备 /dev/sda1 上 inode 2、5 和 100 到 131 的文件
+.RS
+.sp
+.B ntfsundelete /dev/sda1 \-u \-i 2,5,100\-131
+.sp
+.RE
+恢复 inode 编号 3689 的文件，命名为「work.doc」，
+设为恢复后的大小，并放入用户主目录。
+.RS
+.sp
+.B ntfsundelete /dev/hda1 \-u \-T \-i 3689 \-o work.doc \-d ~
+.sp
+.RE
+把 MFT 记录 3689 到 3690 保存到文件「debug」
+.RS
+.sp
+.B ntfsundelete /dev/hda1 \-c 3689\-3690 \-o debug
+.sp
+.RE
+.SH "缺陷"
+.BR ntfsundelete
+有一些小限制，但目前没有已知缺陷。
+如果发现缺陷，请发邮件向开发团队描述问题：
+.br
+.nh
+ntfs\-3g\-devel@lists.sf.net
+.hy
+.SH "作者"
+.B ntfsundelete
+由 Richard Russon 和 Holger Ohmacht 编写，
+Anton Altaparmakov 亦有贡献。
+它由 Erik Larsson 和 Jean-Pierre Andre
+移植到 ntfs-3g。
+.SH "可用性"
+.B ntfsundelete
+是
+.B ntfs-3g
+软件包的一部分，可从以下地址获取：
+.br
+.nh
+https://github.com/tuxera/ntfs-3g/wiki/
+.hy
+.SH "另见"
+.BR ntfsinfo (8),
+.BR ntfsprogs (8)
