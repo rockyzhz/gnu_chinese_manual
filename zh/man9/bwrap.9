@@ -1,0 +1,898 @@
+.ll 140
+'\" t
+.\"     Title: bwrap
+.\"    Author: Alexander Larsson
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 09/17/2026
+.\"    Manual: User Commands
+.\"    Source: Containers
+.\"  Language: English
+.\"
+.TH "BWRAP" "9" "" "Containers" "用户命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+bwrap \- 容器设置工具
+.SH "概述"
+.HP \w'\fBbwrap\fR\ 'u
+\fBbwrap\fR [\fIOPTION\fR...] [\fICOMMAND\fR]
+.SH "描述"
+.PP
+\fBbwrap\fR
+是一种无特权的底层沙箱工具
+（在较旧的发行版上可选地
+设置为 setuid）\&。您不太可能
+直接从命令行使用它，
+尽管这是可能的\&。
+.PP
+它的工作方式是创建一个全新的、
+完全空的文件系统命名空间，
+其中根目录位于 tmpfs 上，
+该 tmpfs 对主机不可见，
+并在最后一个进程退出时
+自动清理\&。然后您可以使用
+命令行选项来构造要在
+该命名空间中运行的命令的
+根文件系统和进程环境\&。
+.PP
+默认情况下，
+\fBbwrap\fR
+为沙箱创建一个新的
+挂载命名空间\&。可选地，
+它还设置新的 user、ipc、
+pid、network 和 uts
+命名空间（但请注意，如果
+bwrap 没有安装为 setuid
+root，则需要 user 命名空间）\&。
+沙箱中的应用可以以不同的
+UID 和 GID 运行\&。
+.PP
+如果需要（例如使用 PID
+命名空间时），
+\fBbwrap\fR
+会在沙箱中运行一个最小的
+pid 1 进程，负责回收僵尸
+进程\&。它还会检测初始
+应用进程（pid 2）何时死亡，
+并将其退出状态报告回
+原始的启动者\&。当沙箱中
+不再有其他进程时，
+pid 1 进程退出以清理沙箱\&。
+.SH "选项"
+.PP
+当选项被多次使用时，
+最后一个选项生效，
+除非另有说明\&。
+.PP
+通用选项：
+.PP
+\fB\-\-help\fR
+.RS 4
+打印帮助并退出
+.RE
+.PP
+\fB\-\-version\fR
+.RS 4
+打印版本
+.RE
+.PP
+\fB\-\-args \fR\fBFD\fR
+.RS 4
+从给定的文件描述符解析
+以 nul 分隔的参数\&。
+此选项可以多次使用，
+以便从多个来源解析选项\&。
+.RE
+.PP
+\fB\-\-argv0 \fR\fBVALUE\fR
+.RS 4
+在运行程序之前将 argv[0]
+设置为值
+VALUE
+.RE
+.PP
+\fB\-\-level\-prefix\fR
+.RS 4
+在每行诊断输出前加上
+尖括号括起的数字严重
+级别\&。所用的严重级别基于
+\fBsyslog\fR(3) 使用的常量：
+例如，
+<4>
+表示警告，因为
+LOG_WARNING
+的数值是 4\&。小于 4 的数字
+表示致命错误，大于 4 的
+数字表示信息性消息\&。
+这些前缀可以被与
+logger \-\-prio\-prefix
+（参见
+\fBlogger\fR(1)）或
+systemd\-cat \-\-level\-prefix=1
+（参见
+\fBsystemd-cat\fR(1)）
+兼容的工具解析\&。
+.RE
+.PP
+与内核命名空间相关的选项：
+.PP
+\fB\-\-unshare\-user\fR
+.RS 4
+创建一个新的 user 命名空间
+.RE
+.PP
+\fB\-\-unshare\-user\-try\fR
+.RS 4
+如果可能则创建一个新的
+user 命名空间，否则跳过
+.RE
+.PP
+\fB\-\-unshare\-ipc\fR
+.RS 4
+创建一个新的 ipc 命名空间
+.RE
+.PP
+\fB\-\-unshare\-pid\fR
+.RS 4
+创建一个新的 pid 命名空间
+.RE
+.PP
+\fB\-\-unshare\-net\fR
+.RS 4
+创建一个新的网络命名空间
+.RE
+.PP
+\fB\-\-unshare\-uts\fR
+.RS 4
+创建一个新的 uts 命名空间
+.RE
+.PP
+\fB\-\-unshare\-cgroup\fR
+.RS 4
+创建一个新的 cgroup 命名空间
+.RE
+.PP
+\fB\-\-unshare\-cgroup\-try\fR
+.RS 4
+如果可能则创建一个新的
+cgroup 命名空间，否则跳过
+.RE
+.PP
+\fB\-\-unshare\-all\fR
+.RS 4
+取消共享所有可能的命名空间\&。
+目前等同于：
+\fB\-\-unshare\-user\-try\fR
+\fB\-\-unshare\-ipc\fR
+\fB\-\-unshare\-pid\fR
+\fB\-\-unshare\-net\fR
+\fB\-\-unshare\-uts\fR
+\fB\-\-unshare\-cgroup\-try\fR
+.RE
+.PP
+\fB\-\-share\-net\fR
+.RS 4
+保留网络命名空间，覆盖
+先前的
+\fB\-\-unshare\-all\fR
+或
+\fB\-\-unshare\-net\fR
+.RE
+.PP
+\fB\-\-userns \fR\fBFD\fR
+.RS 4
+使用现有的 user 命名空间，
+而不是创建一个新的\&。
+该命名空间必须满足 setns()
+的权限要求，这通常意味着
+它必须是当前活动的 user
+命名空间的后代，并由
+同一用户拥有\&。
+.sp
+这与 \-\-unshare\-user 不兼容，
+且在 bubblewrap 的 setuid
+版本中不起作用\&。
+.RE
+.PP
+\fB\-\-userns2 \fR\fBFD\fR
+.RS 4
+设置好新的命名空间后，
+切换到指定的命名空间中\&。
+为此，指定的命名空间必须
+是用于设置的 user 命名空间
+的后代，因此这仅在与
+\-\-userns 结合使用时才有用\&。
+.sp
+这之所以有用，是因为有时
+bubblewrap 本身会创建嵌套的
+user 命名空间（以绕过某些
+内核问题），而 \-\-userns2
+可用于进入这些命名空间\&。
+.RE
+.PP
+\fB\-\-disable\-userns\fR
+.RS 4
+阻止沙箱中的进程创建
+更多的 user 命名空间，
+使其无法重新安排文件系统
+命名空间或进行其他更复杂的
+命名空间修改\&。这目前通过
+将
+user\&.max_user_namespaces
+sysctl 设置为 1，然后进入
+一个无法在外部命名空间中
+提高该限制的嵌套 user
+命名空间来实现\&。此选项
+需要
+\fB\-\-unshare\-user\fR，
+且在 bubblewrap 的 setuid
+版本中不起作用\&。
+.RE
+.PP
+\fB\-\-assert\-userns\-disabled\fR
+.RS 4
+确认沙箱中的进程已被阻止
+创建更多的 user 命名空间，
+但不采取任何特定行动来
+阻止这一点\&。例如，这可以与
+\fB\-\-userns\fR
+结合使用，以检查给定的
+user 命名空间是否已经设置
+为阻止创建更多的
+user 命名空间\&。
+.RE
+.PP
+\fB\-\-pidns \fR\fBFD\fR
+.RS 4
+使用现有的 pid 命名空间，
+而不是创建一个新的\&。
+这常与 \-\-userns 一起使用，
+因为 pid 命名空间必须由
+bwrap 使用的同一个 user
+命名空间拥有\&。
+.sp
+请注意，这可以与
+\-\-unshare\-pid 结合使用，
+在这种情况下，它意味着
+沙箱将位于其自己的 pid
+命名空间中，该命名空间是
+传入命名空间的子级\&。
+.RE
+.PP
+\fB\-\-uid \fR\fBUID\fR
+.RS 4
+在沙箱中使用自定义用户 id
+（需要
+\fB\-\-unshare\-user\fR）
+.RE
+.PP
+\fB\-\-gid \fR\fBGID\fR
+.RS 4
+在沙箱中使用自定义组 id
+（需要
+\fB\-\-unshare\-user\fR）
+.RE
+.PP
+\fB\-\-hostname \fR\fBHOSTNAME\fR
+.RS 4
+在沙箱中使用自定义主机名
+（需要
+\fB\-\-unshare\-uts\fR）
+.RE
+.PP
+关于环境设置的选项：
+.PP
+\fB\-\-chdir \fR\fBDIR\fR
+.RS 4
+将目录切换到
+DIR
+.RE
+.PP
+\fB\-\-setenv \fR\fBVAR\fR\fB \fR\fBVALUE\fR
+.RS 4
+设置一个环境变量
+.RE
+.PP
+\fB\-\-unsetenv \fR\fBVAR\fR
+.RS 4
+取消设置一个环境变量
+.RE
+.PP
+\fB\-\-clearenv\fR
+.RS 4
+取消设置所有环境变量，
+\fBPWD\fR
+和随后由
+\fB\-\-setenv\fR
+设置的任何变量除外
+.RE
+.PP
+用于从外部监控沙箱的选项：
+.PP
+\fB\-\-lock\-file \fR\fBDEST\fR
+.RS 4
+在沙箱运行期间对
+DEST
+加锁\&。此选项可以多次使用，
+以便对多个文件加锁\&。
+.RE
+.PP
+\fB\-\-sync\-fd \fR\fBFD\fR
+.RS 4
+在沙箱运行期间保持此
+文件描述符打开
+.RE
+.PP
+与文件系统相关的选项\&。
+这些都是直接修改文件系统
+或在文件系统中挂载内容的
+操作\&。它们按作为参数给出
+的顺序应用\&。
+.PP
+创建指定目标所需的任何
+缺失的父目录都会根据需要
+自动创建\&。它们的权限通常
+设置为 0755（rwxr\-xr\-x）\&。
+然而，如果
+\fB\-\-perms\fR
+选项生效，并且它将组或其他
+的权限设置为零，那么新创建
+的父目录也将把其相应权限
+设置为零\&。
+\fB\-\-size\fR
+在位于
+\fB\-\-tmpfs\fR
+操作之前时，修改所创建
+挂载的大小；
+\fB\-\-perms\fR
+和
+\fB\-\-size\fR
+可以结合使用\&。
+.PP
+\fB\-\-perms \fR\fBOCTAL\fR
+.RS 4
+此选项本身不起任何作用，
+必须后跟它所影响的选项
+之一\&。它将下一个操作的
+权限设置为
+OCTAL\&。后续操作不受影响：
+例如，
+\-\-perms 0700 \-\-tmpfs /a \-\-tmpfs /b
+将以权限 0700 挂载
+/a，
+然后对
+/b
+恢复默认权限\&。请注意，
+\fB\-\-perms\fR
+和
+\fB\-\-size\fR
+可以结合使用：
+\-\-perms 0700 \-\-size 10485760 \-\-tmpfs /s
+将把权限以及最大大小
+应用于所创建的 tmpfs\&。
+.RE
+.PP
+\fB\-\-size \fR\fBBYTES\fR
+.RS 4
+此选项本身不起任何作用，
+必须后跟
+\-\-tmpfs\&。它为下一个 tmpfs
+设置以字节为单位的大小\&。
+例如，
+\-\-size 10485760 \-\-tmpfs /tmp
+将在
+/tmp
+处创建一个大小为 10MiB 的
+tmpfs\&。后续操作不受影响：
+例如，
+\-\-size 10485760 \-\-tmpfs /a \-\-tmpfs /b
+将以大小 10MiB 挂载
+/a，
+然后对
+/b
+恢复默认大小\&。请注意，
+\fB\-\-perms\fR
+和
+\fB\-\-size\fR
+可以结合使用：
+\-\-size 10485760 \-\-perms 0700 \-\-tmpfs /s
+将把权限以及最大大小
+应用于所创建的 tmpfs\&。
+.RE
+.PP
+\fB\-\-bind \fR\fBSRC\fR\fB \fR\fBDEST\fR
+.RS 4
+将主机路径
+SRC
+绑定挂载到
+DEST
+.RE
+.PP
+\fB\-\-bind\-try \fR\fBSRC\fR\fB \fR\fBDEST\fR
+.RS 4
+等同于
+\fB\-\-bind\fR，
+但忽略不存在的
+SRC
+.RE
+.PP
+\fB\-\-dev\-bind \fR\fBSRC\fR\fB \fR\fBDEST\fR
+.RS 4
+将主机路径
+SRC
+绑定挂载到
+DEST，允许设备访问
+.RE
+.PP
+\fB\-\-dev\-bind\-try \fR\fBSRC\fR\fB \fR\fBDEST\fR
+.RS 4
+等同于
+\fB\-\-dev\-bind\fR，
+但忽略不存在的
+SRC
+.RE
+.PP
+\fB\-\-ro\-bind \fR\fBSRC\fR\fB \fR\fBDEST\fR
+.RS 4
+将主机路径
+SRC
+只读地绑定挂载到
+DEST
+.RE
+.PP
+\fB\-\-ro\-bind\-try \fR\fBSRC\fR\fB \fR\fBDEST\fR
+.RS 4
+等同于
+\fB\-\-ro\-bind\fR，
+但忽略不存在的
+SRC
+.RE
+.PP
+\fB\-\-remount\-ro \fR\fBDEST\fR
+.RS 4
+将路径
+DEST
+重新挂载为只读\&。它仅作用于
+指定的挂载点，不改变指定
+路径下的任何其他挂载点
+.RE
+.PP
+\fB\-\-overlay\-src \fR\fBSRC\fR
+.RS 4
+此选项本身不起任何作用，
+必须后跟其他
+overlay
+选项之一\&。它指定一个主机
+路径，当文件不存在于更高
+层中时，应从该路径读取
+文件\&。
+.sp
+此选项可以多次使用，以
+提供多个来源\&。这些来源
+按给出的顺序叠加，命令行上
+的第一个来源位于堆栈底部：
+如果要读取的给定路径存在于
+多个来源中，则从最后指定的
+此类来源中读取该文件\&。
+.sp
+（对于熟悉 overlayfs 的读者，
+请注意，这与内核的
+lowerdir
+挂载选项所使用的顺序
+相反\&。）
+.RE
+.PP
+\fB\-\-overlay \fR\fBRWSRC\fR\fB \fR\fBWORKDIR\fR\fB \fR\fBDEST\fR
+.RS 4
+.RE
+.PP
+\fB\-\-tmp\-overlay \fR\fBDEST\fR
+.RS 4
+.RE
+.PP
+\fB\-\-ro\-overlay \fR\fBDEST\fR
+.RS 4
+使用 overlayfs 将由
+RWSRC
+和所有紧邻其前的
+\fB\-\-overlay\-src\fR
+指定的主机路径挂载到
+DEST
+上\&。
+DEST
+将包含所有层中所有文件的
+并集\&。
+.sp
+使用
+\-\-overlay
+时，所有写入都将进入
+RWSRC\&。读取将优先来自
+RWSRC，然后来自任何
+\fB\-\-overlay\-src\fR
+路径\&。
+WORKDIR
+必须是与
+RWSRC
+位于同一文件系统上的空目录，
+并由内核在内部使用\&。
+.sp
+使用
+\-\-tmp\-overlay
+时，所有写入都将进入托管
+沙箱根目录的 tmpfs，位于
+主机和子进程都无法访问的
+位置\&。因此，写入不会在
+多次运行之间持久保存\&。
+.sp
+使用
+\-\-ro\-overlay
+时，文件系统将以只读方式
+挂载\&。此选项要求其前面
+至少有两个
+\fB\-\-overlay\-src\fR\&。
+.sp
+这些选项在 bubblewrap 的
+setuid 版本中均不可用\&。
+使用
+\-\-ro\-overlay
+或提供多个
+\fB\-\-overlay\-src\fR
+需要 Linux 内核版本为
+4\&.0 或更高版本\&。
+.sp
+由于 overlayfs 的限制，
+通过
+\-\-overlay\-src
+或
+\-\-overlay
+给出的任何主机目录，在解析
+符号链接后，都不得是另一个
+目录的祖先\&。根据版本不同，
+Linux 内核可能执行也可能
+不执行此限制，但如果不执行，
+则 overlayfs 的行为未定义\&。
+.sp
+有关更多信息，请参阅 Linux
+内核中的 Overlay 文件系统
+文档，网址为 https://www\&.kernel\&.org/doc/Documentation/filesystems/overlayfs\&.txt
+.RE
+.PP
+\fB\-\-proc \fR\fBDEST\fR
+.RS 4
+将 procfs 挂载到
+DEST
+.RE
+.PP
+\fB\-\-dev \fR\fBDEST\fR
+.RS 4
+将新的 devtmpfs 挂载到
+DEST
+.RE
+.PP
+\fB\-\-tmpfs \fR\fBDEST\fR
+.RS 4
+将新的 tmpfs 挂载到
+DEST\&。如果前一个选项是
+\fB\-\-perms\fR，则它设置
+tmpfs 的模式\&。否则，
+tmpfs 的模式为 0755\&。
+如果前一个选项是
+\fB\-\-size\fR，则它设置
+tmpfs 的大小（以字节为
+单位）\&。否则，tmpfs 具有
+默认大小\&。
+.RE
+.PP
+\fB\-\-mqueue \fR\fBDEST\fR
+.RS 4
+将新的 mqueue 挂载到
+DEST
+.RE
+.PP
+\fB\-\-dir \fR\fBDEST\fR
+.RS 4
+在
+DEST
+处创建一个目录\&。如果该目录
+已经存在，则其权限保持
+不变，忽略
+\fB\-\-perms\fR
+（如果需要更改现有目录的
+权限，请使用
+\fB\-\-chmod\fR）\&。如果该目录
+是新创建的，并且前一个
+选项是
+\fB\-\-perms\fR，则它设置该
+目录的模式\&。否则，新创建
+的目录模式为 0755\&。
+.RE
+.PP
+\fB\-\-file \fR\fBFD\fR\fB \fR\fBDEST\fR
+.RS 4
+从文件描述符
+FD
+复制到
+DEST\&。如果前一个选项是
+\fB\-\-perms\fR，则它设置新
+文件的模式\&。否则，该文件
+的模式为 0666（请注意，这与
+\fB\-\-bind\-data\fR
+不同）\&。
+.RE
+.PP
+\fB\-\-bind\-data \fR\fBFD\fR\fB \fR\fBDEST\fR
+.RS 4
+从文件描述符
+FD
+复制到一个绑定挂载在
+DEST
+上的文件\&。如果前一个选项是
+\fB\-\-perms\fR，则它设置新
+文件的模式\&。否则，该文件
+的模式为 0600（请注意，这与
+\fB\-\-file\fR
+不同）\&。
+.RE
+.PP
+\fB\-\-ro\-bind\-data \fR\fBFD\fR\fB \fR\fBDEST\fR
+.RS 4
+从文件描述符
+FD
+复制到一个只读地绑定挂载
+在
+DEST
+上的文件\&。如果前一个选项是
+\fB\-\-perms\fR，则它设置新
+文件的模式\&。否则，该文件
+的模式为 0600（请注意，这与
+\fB\-\-file\fR
+不同）\&。
+.RE
+.PP
+\fB\-\-symlink \fR\fBSRC\fR\fB \fR\fBDEST\fR
+.RS 4
+在
+DEST
+处创建一个目标为
+SRC
+的符号链接\&。
+.sp
+自版本 0\&.9\&.0 起，如果
+DEST
+已经作为符号链接存在，
+且其目标恰好是
+SRC，则不视为错误\&。
+.sp
+在版本 0\&.9\&.0 之前，如果
+DEST
+已经存在，这将被视为错误
+（即使其目标与
+SRC
+相同）\&。
+.RE
+.PP
+\fB\-\-chmod \fR\fBOCTAL\fR\fB \fR\fBPATH\fR
+.RS 4
+将
+PATH
+（必须已经存在）的权限
+设置为
+OCTAL\&。
+.RE
+.PP
+锁定选项：
+.PP
+\fB\-\-seccomp \fR\fBFD\fR
+.RS 4
+从
+FD
+加载并使用 seccomp 规则\&。
+这些规则需要采用编译好的
+cBPF 程序的形式，如
+seccomp_export_bpf 所生成的
+那样\&。如果多次给出此选项，
+则仅使用最后一个\&。如果需要
+多个 seccomp 程序，请使用
+\fB\-\-add\-seccomp\-fd\fR\&。
+.RE
+.PP
+\fB\-\-add\-seccomp\-fd \fR\fBFD\fR
+.RS 4
+从
+FD
+加载并使用 seccomp 规则\&。
+这些规则需要采用编译好的
+cBPF 程序的形式，如
+seccomp_export_bpf 所生成的
+那样\&。此选项可以重复，
+在这种情况下，所有 seccomp
+程序都将按给出的顺序加载
+（请注意，内核将以相反的
+顺序评估它们，因此 bwrap
+命令行上的最后一个程序
+最先被评估）\&。除最后一个
+可能除外，它们全都必须
+允许使用 PR_SET_SECCOMP
+prctl\&。此选项不能与
+\fB\-\-seccomp\fR
+结合使用\&。
+.RE
+.PP
+\fB\-\-exec\-label \fR\fBLABEL\fR
+.RS 4
+来自沙箱的 Exec 标签\&。
+在 SELinux 系统上，您可以
+指定沙箱进程的 SELinux
+上下文\&。
+.RE
+.PP
+\fB\-\-file\-label \fR\fBLABEL\fR
+.RS 4
+临时沙箱内容的文件标签\&。
+在 SELinux 系统上，您可以
+指定沙箱内容的 SELinux
+上下文\&。
+.RE
+.PP
+\fB\-\-block\-fd \fR\fBFD\fR
+.RS 4
+使沙箱在从 FD 读取时阻塞，
+直到有某些数据可用为止\&。
+.RE
+.PP
+\fB\-\-userns\-block\-fd \fR\fBFD\fR
+.RS 4
+不初始化 user 命名空间，
+而是在 FD 上等待，直到它
+就绪为止\&。这允许外部进程
+（如 newuidmap/newgidmap）
+在沙箱进程使用 user 命名
+空间之前设置它\&。
+.RE
+.PP
+\fB\-\-info\-fd \fR\fBFD\fR
+.RS 4
+以 JSON 格式将有关沙箱的
+信息写入 FD\&。
+.RE
+.PP
+\fB\-\-json\-status\-fd \fR\fBFD\fR
+.RS 4
+多个 JSON 文档被写入
+FD，每行一个（\m[blue]\fB"JSON lines" format\fR\m[]\&\s-2\u[1]\d\s+2）\&。
+每行都是一个单独的 JSON
+对象\&。在
+\fBbwrap\fR
+启动沙箱内的子进程之后，
+它会向
+\fB\-\-json\-status\-fd\fR
+写入一个带有
+child\-pid
+成员的对象（这重复了较旧的
+\fB\-\-info\-fd\fR）\&。相应的值是
+子进程在运行
+\fBbwrap\fR
+的 pid 命名空间中的进程 ID\&。
+如果可用，命名空间 ID 也
+包含在带有
+child\-pid
+的对象中；同样，这重复了
+较旧的
+\fB\-\-info\-fd\fR\&。当沙箱内的
+子进程退出时，
+\fBbwrap\fR
+写入一个带有 exit\-code
+成员的对象，然后关闭
+\fB\-\-json\-status\-fd\fR\&。与
+exit\-code
+对应的值是子进程的退出
+状态，采用通常的 shell
+编码（如果它以状态 n 正常
+退出，则为 n；如果它被信号
+n 杀死，则为 128+n）\&。
+在
+\fBbwrap\fR
+的未来版本中，可能会向
+这些对象添加其他成员，
+并且可能会在当前对象之前
+或之后添加其他 JSON 对象，
+因此读取者必须忽略它们
+不理解的成员和对象\&。
+.RE
+.PP
+\fB\-\-new\-session\fR
+.RS 4
+为沙箱创建一个新的终端
+会话（调用 setsid()）\&。
+这将沙箱与控制终端断开，
+这意味着沙箱例如不能向
+终端注入输入\&。
+.sp
+注意：在通用沙箱中，如果您
+不使用 \-\-new\-session，建议
+使用 seccomp 禁止 TIOCSTI
+ioctl，否则应用可以将键盘
+输入送入终端，这例如可能
+导致沙箱外命令执行
+（参见 CVE\-2017\-5226）\&。
+.RE
+.PP
+\fB\-\-die\-with\-parent\fR
+.RS 4
+确保子进程（COMMAND）在
+bwrap 的父进程死亡时死亡\&。
+当 bwrap 或 bwrap 的父进程
+死亡时，依次从父到子杀死
+（SIGKILL）所有 bwrap 沙箱
+进程，包括 COMMAND 进程\&。
+参见 prctl、PR_SET_PDEATHSIG\&。
+.RE
+.PP
+\fB\-\-as\-pid\-1\fR
+.RS 4
+不在沙箱中创建 PID=1 的
+进程来回收子进程\&。
+.RE
+.PP
+\fB\-\-cap\-add \fR\fBCAP\fR
+.RS 4
+在以特权用户运行时，添加
+指定的能力
+CAP，例如 CAP_DAC_READ_SEARCH\&。
+它接受特殊值 ALL，以添加
+所有被允许的能力\&。
+.RE
+.PP
+\fB\-\-cap\-drop \fR\fBCAP\fR
+.RS 4
+在以特权用户运行时，放弃
+指定的能力\&。它接受特殊值
+ALL，以放弃所有能力\&。默认
+情况下，沙箱进程中不保留
+任何能力\&。
+\fB\-\-cap\-add\fR
+和
+\fB\-\-cap\-drop\fR
+选项按它们在命令行上指定
+的顺序处理\&。请注意它们
+被指定的顺序\&。
+.RE
+.SH "环境"
+.PP
+\fBHOME\fR
+.RS 4
+如果尚未明确指定
+\fB\-\-chdir\fR，
+且当前 cwd 不存在于沙箱内，
+则用作沙箱中的 cwd\&。
+\fB\-\-setenv\fR
+选项可用于覆盖此处使用的值\&。
+.RE
+.SH "退出状态"
+.PP
+\fBbwrap\fR
+命令返回初始应用进程
+（沙箱中的 pid 2）的退出状态\&。
+.SH "注释"
+.IP " 1." 4
+"JSON lines" format
+.RS 4
+\%https://jsonlines.org/
+.RE
