@@ -1,0 +1,333 @@
+.ll 140
+.TH "BTRFS-CONVERT" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-convert \- 将 ext2/3/4 或 reiserfs 文件系统就地转换为 btrfs
+.SH "概述"
+.sp
+\fBbtrfs\-convert\fP [options] <device>
+.SH "描述"
+.sp
+\fBbtrfs\-convert\fP 工具可用于将
+现有的源文件系统映像
+就地转换为 btrfs 文件系统。
+原始文件系统映像可在
+名为 \fIext2_saved\fP 的子卷中
+作为文件 \fIimage\fP\& 访问。
+.sp
+支持的文件系统：
+.INDENT 0.0
+.IP \(bu 2
+ext2、ext3、ext4 \-\- 原有功能，始终内置
+.IP \(bu 2
+reiserfs \-\- 自 4.13 版起，可选构建，需要 libreiserfscore 3.6.27
+.IP \(bu 2
+NTFS \-\- 外部工具 \%<https://\:github\:.com/\:maharmstone/\:ntfs2btrfs>
+.UNINDENT
+.sp
+给定二进制文件所支持的
+源文件系统列表，
+列在帮助的末尾
+（选项 \fI\-\-help\fP）。
+.sp
+\fB警告：\fP
+.INDENT 0.0
+.INDENT 3.5
+如果打算回滚到
+原始文件系统，
+就不应在转换后的
+文件系统上执行
+\fBbtrfs balance\fP 命令。
+这会改变 extent 布局，
+使 \fBbtrfs\-convert\fP
+无法回滚。
+.UNINDENT
+.UNINDENT
+.sp
+转换利用原始文件系统的
+空闲空间。
+所需空间的确切估计
+无法预先确定。
+在数百 GB 的文件系统上，
+最终的 btrfs 元数据
+可能占用数 GB。
+.sp
+如果回滚能力
+不再重要，
+则建议再执行几步，
+使 btrfs 文件系统过渡到
+更紧凑的布局。
+这是因为转换继承了
+原始数据块的碎片化，
+也因为元数据块受制于
+原始的空闲空间布局。
+.sp
+由于各种约束，
+只能转换具有
+受支持数据块大小的
+文件系统（即对
+\fBmkfs.btrfs\fP 同样有效的大小）。
+这通常是系统页大小
+（x86_64 机器上为 4KiB）。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+鉴于上述情况，
+始终应考虑 mkfs 加文件复制
+是否比就地转换
+是更好的选择。
+转换依赖于第三方库，
+而其他文件系统
+仍可能演进并添加新功能。
+并非所有组合
+都得到覆盖或测试。
+.UNINDENT
+.UNINDENT
+.sp
+\fB开始之前\fP
+.sp
+源文件系统必须干净，
+例如没有需要重放的日志，
+也不需要修复。
+转换之前必须对
+源文件系统运行
+相应的 \fBfsck\fP 工具。
+遇到问题时，
+请参阅手册页。
+.sp
+对于 ext2/3/4：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# e2fsck \-fvy /dev/sdx
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+对于 reiserfs：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# reiserfsck \-fy /dev/sdx
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+跳过该步骤可能导致
+目标文件系统上
+出现不正确的结果，
+但也可能成功。
+.sp
+\fB删除原始文件系统元数据\fP
+.sp
+删除名为 \fIext2_saved\fP 或
+\fIreiserfs_saved\fP 的子卷后，
+原始文件系统的
+所有元数据将被删除：
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs subvolume delete /mnt/ext2_saved
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+此时已不可能回滚。
+文件系统可用，
+但可能受继承自
+原始文件系统的
+碎片化影响。
+.sp
+\fB使文件数据更连续\fP
+.sp
+一个可选但推荐的步骤是
+对整个文件系统
+运行碎片整理。
+这将尝试使文件 extent
+更连续。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs filesystem defrag \-v \-r \-f \-t 32M /mnt/btrfs
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+详细递归碎片整理
+（\fI\-v\fP、\fI\-r\fP），
+逐文件刷出数据（\fI\-f\fP），
+目标 extent 大小为
+32MiB（\fI\-t\fP）。
+.sp
+\fB尝试使 btrfs 元数据更紧凑\fP
+.sp
+可选但推荐的步骤。
+.sp
+转换后的元数据块组
+可能小于默认大小
+（256MiB 或 1GiB）。
+运行 balance 将尝试
+合并这些块组。
+这取决于空闲空间布局
+（和碎片化），
+并可能因缺乏足够的工作空间
+而失败。
+这是软错误，
+文件系统仍可用，
+但块组布局可能保持不变。
+.sp
+注意，balance 操作
+耗时很长，
+另请参见
+btrfs\-balance(8) \%<>\&。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# btrfs balance start \-m /mnt/btrfs
+.EE
+.UNINDENT
+.UNINDENT
+.SH "选项"
+.INDENT 0.0
+.TP
+.BI \-\-csum \ <type>\fR,\fB \ \-\-checksum \ <type>
+指定校验和算法。
+默认是 \fIcrc32c\fP\&。
+有效值有 \fIcrc32c\fP、
+\fIxxhash\fP、\fIsha256\fP 或
+\fIblake2\fP\&。
+要挂载这样的文件系统，
+内核也必须支持这些校验和。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-d|\-\-no\-datasum
+禁用数据校验和计算，
+并设置 NODATASUM 文件标志，
+这可以加快转换速度
+.TP
+.B \-i|\-\-no\-xattr
+忽略文件的 xattr 和 ACL
+.TP
+.B \-n|\-\-no\-inline
+禁用将小文件内联到
+元数据块，
+这将减少元数据消耗，
+并可能有助于转换
+空闲空间较少的文件系统
+.TP
+.B \-N|\-\-nodesize <SIZE>
+设置文件系统 nodesize，
+即 btrfs 存储其元数据的
+树块大小。
+默认值是 16KiB（16384）
+或页大小，取较大者。
+必须是 sectorsize 的倍数，
+但不大于 65536。
+更多详情见
+mkfs.btrfs(8) \%<>。
+.TP
+.B \-r|\-\-rollback
+如有可能，
+回滚到原始 ext2/3/4 文件系统
+.TP
+.B \-l|\-\-label <LABEL>
+在转换期间设置文件系统标签
+.TP
+.B \-L|\-\-copy\-label
+使用被转换文件系统的标签
+.TP
+.B \-O|\-\-features <feature1>[,<feature2>...]
+转换时启用的
+文件系统功能列表。
+并非所有功能
+都受旧内核支持。
+要禁用某项功能，
+在其前面加上 \fI^\fP\& 前缀。
+功能说明见
+mkfs.btrfs(8) \%<> 的
+FILESYSTEM FEATURES \%<#\:man-mkfs-filesystem-features> 一节。
+.sp
+要查看 btrfs\-convert 支持的
+所有可用功能，请运行：
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+btrfs\-convert \-O list\-all
+.EE
+.UNINDENT
+.UNINDENT
+.TP
+.B \-p|\-\-progress
+显示转换进度
+（心跳指示器和已处理的
+inode 数），默认开启
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-\-no\-progress
+禁用进度显示，
+仅显示转换的主要阶段
+.TP
+.BI \-\-uuid \ <SPEC>
+根据 \(aqSPEC\(aq 设置
+新文件系统的 FSID：
+.INDENT 7.0
+.IP \(bu 2
+\fInew\fP \-（默认）为 btrfs 的 FSID 生成 UUID
+.IP \(bu 2
+\fIcopy\fP \- 从源文件系统复制 UUID
+.IP \(bu 2
+\fIUUID\fP \- 符合规范的 UUID 值，即 36 字节字符串表示
+.UNINDENT
+.TP
+.B  \-\-version
+打印 \fBbtrfs\-convert\fP 版本、
+内置功能并退出。
+.UNINDENT
+.SH "退出状态"
+.sp
+如果没有发生错误，
+\fBbtrfs\-convert\fP 将返回 0。
+如果发生任何问题，
+将返回 1。
+.SH "参见"
+.sp
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
