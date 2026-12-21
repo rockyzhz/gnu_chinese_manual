@@ -1,0 +1,351 @@
+.ll 140
+.\" fsck.fat.8 - manpage for fsck.fat
+.\"
+.\" Copyright (C) 2006-2014 Daniel Baumann <daniel@debian.org>
+.\" Copyright (C) 2018-2021 Pali Rohár <pali.rohar@gmail.com>
+.\"
+.\" This program is free software: you can redistribute it and/or modify
+.\" it under the terms of the GNU General Public License as published by
+.\" the Free Software Foundation, either version 3 of the License, or
+.\" (at your option) any later version.
+.\"
+.\" This program is distributed in the hope that it will be useful,
+.\" but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\" MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+.\" GNU General Public License for more details.
+.\"
+.\" You should have received a copy of the GNU General Public License
+.\" along with this program. If not, see <http://www.gnu.org/licenses/>.
+.\"
+.\" The complete text of the GNU General Public License
+.\" can be found in /usr/share/common-licenses/GPL-3 file.
+.\"
+.\"
+.TH "FSCK.FAT" "9" "2021-01-31" "dosfstools 4.2" "系统管理命令"
+.SH "名称"
+fsck.fat \- 检查并修复 MS-DOS FAT 文件系统
+.\" ----------------------------------------------------------------------------
+.SH "概述"
+\fBfsck.fat\fP [\fIOPTIONS\fP] \fIDEVICE\fP
+.\" ----------------------------------------------------------------------------
+.SH "描述"
+\fBfsck.fat\fP 验证 MS-DOS
+文件系统的一致性，
+并可选择尝试修复它们。
+.PP
+下列文件系统问题可以修正
+（按此顺序）：
+.IP "\(bu" 4
+FAT 包含无效的簇号。
+簇被改为 EOF。
+.IP "\(bu" 4
+文件的簇链包含环路。
+环路被断开。
+.IP "\(bu" 4
+坏簇（读取错误）。
+这些簇被标记为坏簇，
+并从拥有它们的文件中移除。
+此检查是可选的。
+.IP "\(bu" 4
+包含大量坏条目的目录
+（可能已损坏）。
+该目录可以被删除。
+.IP "\(bu" 4
+文件 . 和 .. 不是目录。
+它们可以被删除或重命名。
+.IP "\(bu" 4
+根目录中的目录 . 和 ..。
+它们被删除。
+.IP "\(bu" 4
+坏的文件名。
+它们可以被重命名。
+.IP "\(bu" 4
+重复的目录条目。
+它们可以被删除或重命名。
+.IP "\(bu" 4
+大小字段非零的目录。
+大小被设为零。
+.IP "\(bu" 4
+目录 . 未指向父目录。
+起始指针被调整。
+.IP "\(bu" 4
+目录 .. 未指向父目录的父目录。
+起始指针被调整。
+.IP "\(bu" 4
+\&. 和 .. 不是非根目录中的
+前两个条目。
+这些条目会被创建，
+必要时移动已占用的槽位。
+.IP "\(bu" 4
+文件的起始簇号无效。
+文件被截断。
+.IP "\(bu" 4
+文件包含坏簇或空闲簇。
+文件被截断。
+.IP "\(bu" 4
+文件的簇链比大小字段
+所指示的更长。
+文件被截断。
+.IP "\(bu" 4
+两个或更多文件共享
+相同的簇。
+除一个文件外，
+其余文件都被截断。
+如果被截断的文件是
+已经读过的目录文件，
+则截断后重新开始
+文件系统检查。
+.IP "\(bu" 4
+文件的簇链比大小字段
+所指示的更短。
+文件被截断。
+.IP "\(bu" 4
+根目录中的卷标或
+引导扇区中的标签无效。
+无效标签被移除。
+.IP "\(bu" 4
+根目录中的卷标与
+引导扇区中的标签不同。
+根目录中的卷标被复制
+到引导扇区。
+.IP "\(bu" 4
+簇被标记为已用，
+但不属于任何文件。
+它们被标记为空闲。
+.PP
+此外，下列问题会被检测到，
+但不予修复：
+.IP "\(bu" 4
+引导扇区中的参数无效
+.PP
+当 \fBfsck.fat\fP 检查文件系统时，
+它在内存中累积所有更改，
+仅在所有检查完成后才执行。
+这可以用 \fB\-w\fP 选项禁用。
+.PP
+支持 FAT 文件系统的
+两种不同变体。
+标准的是由 Microsoft 定义的
+FAT12、FAT16 和 FAT32 文件系统，
+广泛用于硬盘和 U 盘、
+SD 卡等可移动介质。
+另一种是 Atari ST 上使用的
+旧式 Atari 变体。
+.PP
+Atari 格式有一些细微差别：
+某些引导扇区字段的
+解释略有不同，
+文件结束和坏簇的
+特殊 FAT 条目也可能不同。
+在 MS-DOS 下，0xfff8 用于 EOF，
+Atari 默认使用 0xffff，
+但两个系统都将
+0xfff8\(en0xffff 的所有值
+识别为文件结束。
+MS-DOS 仅用 0xfff7 表示坏簇，
+而在 Atari 上，
+0xfff0\(en0xfff7 的值用于此目的
+（但标准值仍是 0xfff7）。
+.\" ----------------------------------------------------------------------------
+.SH "选项"
+.IP "\fB\-a\fP" 4
+自动修复文件系统。
+无需用户干预。
+当解决问题的方法不止一种时，
+使用破坏性最小的方法。
+.IP "\fB\-A\fP" 4
+如果尚未启用，
+选择使用 FAT 文件系统的
+Atari 变体，
+否则选择标准 FAT 文件系统。
+如果 \fBmkfs.fat\fP 在
+68k Atari Linux 上运行，
+则默认选择此项。
+.IP "\fB-b\fP" 4
+进行只读的引导扇区检查。
+.IP "\fB-c\fP \fIPAGE\fP" 4
+使用 DOS 代码页 \fIPAGE\fP
+解码短文件名。
+默认使用代码页 850。
+.IP "\fB\-d\fP \fIPATH\fP" 4
+删除指定的文件。
+如果存在多个同名文件，
+则删除第一个。
+此选项可以给出多次。
+.IP "\fB\-f\fP" 4
+将未使用的簇链
+挽救到文件中。
+默认情况下，
+未使用的簇被加入
+空闲磁盘空间，
+自动模式（\fB\-a\fP）除外。
+.IP "\fB\-F\fP \fINUM\fP" 4
+指定用于文件系统访问的
+FAT 表 \fINUM\fP。
+默认假定值为 \fI0\fP，
+然后选择第一个未损坏的
+FAT 表。
+未损坏意味着 FAT 表
+具有有效的第一个簇。
+如果使用默认值 \fI0\fP，
+且所有 FAT 表都已损坏，
+则 \fBfsck.fat\fP 放弃，
+不尝试修复 FAT 文件系统。
+如果指定了非零的
+\fINUM\fP 值，
+则 \fBfsck.fat\fP 使用
+FAT 表 \fINUM\fP
+修复 FAT 文件系统。
+如果 FAT 表 \fINUM\fP
+的第一个簇已损坏，
+则 \fBfsck.fat\fP 将修复它。
+无论如何，
+如果 FAT 文件系统有
+更多的 FAT 表，
+则所选 FAT 表修复后的内容
+会被复制到其他 FAT 表。
+要修复损坏的第一个簇，
+需要以非零的 \fINUM\fP 值
+调用 \fBfsck.fat\fP。
+.IP "\fB\-l\fP" 4
+列出正在处理的文件的路径名。
+.IP "\fB\-n\fP" 4
+无操作模式：
+以非交互方式检查错误，
+但不向文件系统写入任何内容。
+.IP "\fB\-p\fP" 4
+与 \fB\-a\fP 相同，
+用于兼容其他 *fsck。
+.IP "\fB\-r\fP" 4
+以交互方式修复文件系统。
+当修复不一致的方法
+不止一种时，
+会向用户征求意见。
+这是默认模式，
+保留此选项仅为向后兼容。
+.IP "\fB\-S\fP" 4
+将中间带空格的短（8.3）
+文件名视为无效，
+如同本程序的旧版本那样。
+虽然 FAT 规范并不禁止
+这类文件名，
+Microsoft 的文件系统检查工具
+也从未将其视为错误，
+但许多 DOS 程序
+无法处理带此类名称的文件。
+使用此选项可以使它们
+能被这些程序访问。
+.IP "" 4
+以空格开头的短文件名
+无论此选项如何设置，
+都被视为无效。
+.IP "" 4
+本程序的旧版本例外地
+将 \fIEA DATA. SF\fP 和
+\fIWP ROOT. SF\fP
+视为有效的短名称；
+使用此选项不保留该例外。
+.IP "\fB\-t\fP" 4
+将不可读的簇标记为坏簇。
+.IP "\fB\-u\fP \fIPATH\fP" 4
+尝试恢复删除指定的文件。
+\fBfsck.fat\fP 尝试分配
+一串连续的未分配簇，
+从已删除文件的
+起始簇开始。
+此选项可以给出多次。
+.IP "\fB\-U\fP" 4
+将小写的卷标和引导标签
+视为无效，
+仅允许大写字符。
+FAT 规范禁止这类标签，
+但 Linux 工具广泛使用它们。
+而且 MS-DOS 和 Windows 系统
+读取它们没有问题。
+因此，默认允许
+带小写字符的卷标和引导标签。
+.IP "\fB\-v\fP" 4
+详细模式。
+生成略多一些输出。
+.IP "\fB\-V\fP" 4
+执行一次验证遍。
+在第一遍运行后，
+重复文件系统检查。
+第二遍不应报告
+任何可修复的错误。
+它可能比第一遍耗时
+长得多，
+因为第一遍可能生成了
+很长的修改列表，
+每次磁盘读取时
+都必须扫描该列表。
+.IP "\fB\-\-variant\fP \fITYPE\fP" 4
+创建变体为 \fITYPE\fP 的文件系统。
+可接受的值是 \fIstandard\fP 和
+\fIatari\fP
+（大小写任意组合）。
+差异见上文“描述”一节。
+.IP "\fB\-w\fP" 4
+立即将更改写入磁盘。
+.IP "\fB\-y\fP" 4
+与 \fB\-a\fP 相同
+（自动修复文件系统），
+用于兼容其他 fsck 工具。
+.IP "\fB\-\-help\fP" 4
+显示说明用法和选项的
+帮助信息，然后退出。
+.\" ----------------------------------------------------------------------------
+.SH "退出状态"
+.IP "0" 4
+未检测到可恢复的错误。
+.IP "1" 4
+检测到可恢复的错误，
+或 \fBfsck.fat\fP 发现了
+内部不一致。
+.IP "2" 4
+用法错误。
+\fBfsck.fat\fP 未访问文件系统。
+.\" ----------------------------------------------------------------------------
+.SH "文件"
+.IP "\fIfsck0000.rec\fP, \fIfsck0001.rec\fP, ..." 4
+从损坏的文件系统恢复时，
+\fBfsck.fat\fP 将恢复的数据
+转储到文件系统顶层目录中
+名为 \fIfsckNNNN.rec\fP 的文件里。
+.\" ----------------------------------------------------------------------------
+.SH "缺陷"
+.IP "\(bu" 4
+不删除完全为空的目录。
+.IP "\(bu" 4
+应给出更多诊断信息。
+.IP "\(bu" 4
+恢复删除文件应使用
+更精细的算法。
+.\" ----------------------------------------------------------------------------
+.SH "参见"
+.BR fatlabel (8),
+.BR mkfs.fat (8)
+.\" ----------------------------------------------------------------------------
+.SH "主页"
+\fBdosfstools\fP 项目的主页是其
+.UR https://github.com/dosfstools/dosfstools
+GitHub 项目页面
+.UE .
+.\" ----------------------------------------------------------------------------
+.SH "作者"
+\fBdosfstools\fP 由
+.MT werner.almesberger@\:lrc.di.epfl.ch
+Werner Almesberger
+.ME ,
+.MT Roman.Hodek@\:informatik.\:uni-erlangen.de
+Roman Hodek
+.ME
+等人编写。
+当前维护者是
+.MT aeb@\:debian.org
+Andreas Bombe
+.ME
+和
+.MT pali.rohar@\:gmail.com
+Pali Rohár
+.ME 。
