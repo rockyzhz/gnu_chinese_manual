@@ -1,0 +1,352 @@
+.ll 140
+.\" ----------------------------------------------------------------------------
+.\" Make sure there are no errors with:
+.\" groff -z -wall -b -e -t mpathpersist/mpathpersist.8
+.\" man --warnings -E UTF-8 -l -Tutf8 -Z mpathpersist/mpathpersist.8 > /dev/null
+.\"
+.\" Update the date below if you make any significant change.
+.\" ----------------------------------------------------------------------------
+.
+.TH "MPATHPERSIST" "9" "2021-11-12" "Linux" "系统管理命令"
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "名称"
+.\" ----------------------------------------------------------------------------
+.
+mpathpersist \- 管理 dm 多路径设备上的
+SCSI 持久预留。
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "概述"
+.\" ----------------------------------------------------------------------------
+.
+.B mpathpersist
+.RB [\| OPTIONS \|]
+.I device
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "描述"
+.\" ----------------------------------------------------------------------------
+.
+本工具用于管理 Device Mapper
+多路径设备上的 SCSI 持久预留。
+要使用此功能，
+必须在 \fI/etc/multipath.conf\fR
+文件中定义 \fIreservation_key\fR 属性。
+否则，\fBmultipathd\fR 守护进程
+不会为新发现的路径
+或已恢复的路径
+检查持久预留。
+.
+.LP
+\fBmpathpersist\fR 支持与
+\fBsg_persist\fR 工具相同的
+命令行选项。
+.
+有关各种选项的深入讨论，
+请参阅 \fBsg_persist (8)\fR
+手册页。
+.
+.\" ----------------------------------------------------------------------------
+.SH "选项"
+.\" ----------------------------------------------------------------------------
+.
+.TP
+.BI \-verbose|\-v " level"
+详细程度：
+.RS
+.TP 5
+.I 0
+严重消息。
+.TP
+.I 1
+错误消息。
+.TP
+.I 2
+警告消息。
+.TP
+.I 3
+信息性消息。
+.TP
+.I 4
+启用跟踪的信息性消息。
+.RE
+.
+.TP
+.BI \--device=\fIDEVICE\fB|\-d " DEVICE"
+查询或更改 DEVICE。
+.
+.TP
+.BI \--batch-file=\fIDEVICE\fB|\-f " FILE"
+从 \fIFILE\fR 读取命令。
+见下文 \(dq批处理文件\(dq 一节。
+此选项至多可给出一次。
+.
+.TP
+.B \--help|\-h
+输出此用法消息。
+.
+.TP
+.B \--hex|\-H
+以十六进制输出响应。
+.
+.TP
+.B \--in|\-i
+请求 PR In 命令。
+.
+.TP
+.B \--out|\-o
+请求 PR Out 命令。
+.
+.TP
+.B \--param-alltgpt|\-Y
+PR Out 参数 'ALL_TG_PT'。
+.
+.TP
+.B \--param-aptpl|\-Z
+PR Out 参数 'APTPL'。
+.
+.TP
+.B \--read-keys|\-k
+PR In：读取密钥。
+.
+.TP
+.BI \--param-rk=\fIRK\fB|\-K " RK"
+PR Out 参数预留密钥
+（RK 为十六进制，
+至多 8 字节）。
+.
+.TP
+.BI \--param-sark=\fISARK\fB|\-S " SARK"
+PR Out 参数服务操作预留密钥
+（SARK 为十六进制）。
+.
+.TP
+.B \--preempt|\-P
+PR Out：抢占。
+.
+.TP
+.B \--clear|\-C
+PR Out：清除注册。
+.
+.TP
+.B \--preempt-abort|\-A
+PR Out：抢占并中止。
+.
+.TP
+.BI \--prout-type=\fITYPE\fB|\-T " TYPE"
+PR Out 命令类型。
+.
+.TP
+.B \--read-full-status|\-s
+PR In：读取完整状态。
+.
+.TP
+.B \--read-keys|\-k
+PR In：读取密钥。
+.
+.TP
+.B \--read-reservation|\-r
+PR In：读取预留。
+.
+.TP
+.B \--register|\-G
+PR Out：注册。
+.
+.TP
+.B \--register-ignore|\-I
+PR Out：注册并忽略。
+.
+.TP
+.B \--release|\-L
+PR Out：释放。
+.
+.TP
+.B \--report-capabilities|\-c
+PR In：报告功能。
+.
+.TP
+.B \--reserve|\-R
+PR Out：预留。
+.
+.TP
+.BI \--transport-id=\fITIDS\fB|\-X " TIDS"
+TransportID 可以多种形式提及。
+.
+.TP
+.BI \--alloc-length=\fILEN\fB|\-l " LEN"
+PR In：最大分配长度。
+LEN 是 0 到 8192 之间的
+十进制数。
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "示例"
+.\" ----------------------------------------------------------------------------
+.
+.PP
+为 /dev/mapper/mpath9 设备
+注册密钥 \(dq123abc\(dq：
+.RS
+\fBmpathpersist --out --register --param-sark=\fI123abc /dev/mapper/mpath9\fR
+.RE
+.PP
+读取 /dev/mapper/mpath9 设备
+已注册的预留密钥：
+.RS
+\fBmpathpersist -i -k \fI/dev/mapper/mpath9\fR
+.RE
+.PP
+用给定的预留密钥
+为 /dev/mapper/mpath9 设备
+创建预留：
+.RS
+\fBmpathpersist --out --reserve --param-rk=\fI123abc \fB--prout-type=\fI8 \fB-d \fI/dev/mapper/mpath9\fR
+.RE
+.PP
+读取 /dev/mapper/mpath9 设备
+的预留状态：
+.RS
+\fBmpathpersist -i -s -d \fI/dev/mapper/mpath9\fR
+.RE
+.PP
+释放先前创建的预留
+（注意 prout-type 须与上文相同）：
+.RS
+\fBmpathpersist --out --release --param-rk=\fI123abc \fB--prout-type=\fI8 \fB-d \fI/dev/mapper/mpath9\fR
+.RE
+.PP
+删除为本主机注册的当前密钥
+（即将其重置为 0）：
+.RS
+\fBmpathpersist --out --register-ignore -K \fI123abc\fB -S \fI0\fB \fI/dev/mapper/mpath9\fR
+.RE
+.PP
+删除当前预留，
+并注销所有 I_T 关系中
+所有已注册的密钥：
+.RS
+\fBmpathpersist -oCK \fI123abc \fI/dev/mapper/mpath9\fR
+.RE
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "批处理文件"
+.\" ----------------------------------------------------------------------------
+.
+.PP
+选项 \fI--batch-file\fR（\fI-f\fR）
+设置一个由 \fBmpathpersist\fR
+处理的输入文件。
+将命令分组到批处理文件中
+可以提高速度，
+尤其是在大型安装中，
+因为 \fBmpathpersist\fR
+在启动期间
+只需扫描现有路径和映射一次。
+.
+.PP
+输入文件是逐行解析的文本文件。
+文件的每一行
+都被解释为 \fBmpathpersist\fR
+的一条命令行
+（即选项和参数的列表）。
+选项和参数由一个或多个
+空白字符（空格或 TAB）分隔。
+行可以、但不必
+以单词 \(dqmpathpersist\(dq 开头。
+\(dq#\(dq 字符，
+无论位于行首
+还是在一些空白之后，
+都表示注释的开始，
+注释持续到行尾。
+允许空行。
+不支持将 mpathpersist 命令
+续行到多行。
+.
+.PP
+本手册页列出的所有选项，
+除 \fI-f\fR 和 \fI-v\fR 外，
+都允许在批处理文件中使用。
+可以使用短格式和长格式。
+在批处理文件内部使用
+\fI-f\fR 选项是错误。
+\fI-v\fR 选项在批处理文件中
+会被忽略。
+.
+.PP
+要作用的多路径映射
+必须在每个输入行上指定，
+例如使用 \fI-d\fR 选项。
+作用于不同多路径映射的命令
+可以组合在一个批处理文件中，
+多个命令也可以
+作用于同一个多路径映射。
+命令逐一执行，
+因此文件中靠后的命令
+能看到先前命令引起的状态变化。
+如果 \fBmpathpersist\fR
+在处理批处理文件中的一行时
+遇到错误，
+批处理文件的处理
+\fB不会\fR 中止；
+后续命令仍会执行。
+\fBmpathpersist\fR 的退出状态
+是第一个失败命令的状态，
+如果所有命令都成功则为 0。
+.
+.PP
+如果在 \fBmpathpersist\fR 命令行上
+将其他选项和参数
+与 \fI-f\fR 一起使用，
+将先执行该命令行，
+随后执行批处理文件中的命令。
+.
+.PP
+下面是一个有效的
+批处理输入文件示例。
+.
+.PP
+.RS
+.EX
+# 这是一个 mpathpersist 输入文件。
+# 同一命令的短格式和长格式
+-i -k /dev/dm-1 # 短格式，此注释被忽略
+mpathpersist --in --read-keys --device=/dev/dm-1
+
+# 长短选项混用，空白可变
+  --out  --register    -S  abcde     /dev/dm-1
+
+# 不同映射的命令混用
+-ir /dev/dm-0
+-ir /dev/dm-1
+
+mpathpersist --out --param-rk abcde --reserve --prout-type 5 /dev/dm-1
+# 现在应显示一个预留
+-ir /dev/dm-1
+-oCK abcde /dev/dm-1
+--in --read-reservation /dev/dm-1
+.EE
+.RE
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "参见"
+.\" ----------------------------------------------------------------------------
+.
+.BR multipath (8),
+.BR multipathd (8),
+.BR sg_persist (8).
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "作者"
+.\" ----------------------------------------------------------------------------
+.
+\fImultipath-tools\fR 由
+Christophe Varoqui <christophe.varoqui@opensvc.com>
+及其他人开发。
+.\" EOF
