@@ -1,0 +1,524 @@
+.ll 140
+.\"     Title: integritysetup
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: integritysetup 2.8.4
+.\"  Language: Chinese
+.\"
+.TH "INTEGRITYSETUP" "9" "2026-03-11" "integritysetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+integritysetup \- 配置和管理 dm\-integrity 设备的工具
+.SH "概述"
+.sp
+\fBintegritysetup <action> [<options>] <action args>\fP
+.SH "描述"
+.sp
+\fBIntegritysetup\fP 是用于配置和管理
+内核 dm\-integrity 设备的工具。
+.sp
+内核 device\-mapper 的 \fBdm\-integrity\fP
+目标为每个磁盘扇区模拟一个额外的
+数据完整性标签，并为块设备提供
+透明的数据完整性保护。
+.sp
+这些额外的完整性标签可以直接用
+\fBintegritysetup\fP 配置，也可以
+（用于认证加密）通过 \fBLUKS2\fP 和
+\fBcryptsetup\fP(8) 间接配置。
+与 \fBdm\-verity\fP 不同，
+\fBdm\-integrity\fP 设备同时支持
+读和写操作。
+内核使用选定的校验和或加密哈希
+算法，透明地执行数据完整性检查。
+.sp
+完整性设备可以在启动期间通过
+\fBintegritytab\fP(5) 激活，它是
+\fBsystemd\fP(1) 的一部分。
+.SH "基本操作"
+.sp
+Integritysetup 支持以下操作：
+.SS "格式化"
+.sp
+\fBformat <device>\fP
+.sp
+格式化 <device>（计算空间和
+dm\-integrity 超级块，并擦除该设备）。
+.sp
+\fB<options>\fP 可以是 [\-\-data\-device, \-\-batch\-mode, \-\-no\-wipe, \-\-journal\-size, \-\-interleave\-sectors, \-\-tag\-size, \-\-integrity, \-\-integrity\-key\-size, \-\-integrity\-key\-file, \-\-sector\-size, \-\-progress\-frequency, \-\-progress\-json]。
+.SS "打开"
+.sp
+\fBopen <device> <name>\fP
+.br
+create <name> <device>（已过时的语法）
+.sp
+打开一个名为 <name> 的映射，
+其后端为设备 <device>。
+.sp
+如果设备的完整性算法不是默认算法，
+则应使用 \-\-integrity 选项指定该算法。
+这不会从设备中自动检测出来。
+.sp
+\fB<options>\fP 可以是 [\-\-data\-device, \-\-batch\-mode, \-\-journal\-watermark, \-\-journal\-commit\-time, \-\-buffer\-sectors, \-\-integrity, \-\-integrity\-key\-size, \-\-integrity\-key\-file, \-\-integrity\-no\-journal, \-\-integrity\-recalculate, \-\-integrity\-recalculate\-reset,\-\-integrity\-recovery\-mode, \-\-allow\-discards]。
+.SS "关闭"
+.sp
+\fBclose <name>\fP
+.br
+remove <name>（已过时的语法）
+.sp
+移除现有的映射 <name>。
+.sp
+\fB<options>\fP 可以是 [\-\-deferred]
+或 [\-\-cancel\-deferred]。
+.SS "状态"
+.sp
+\fBstatus <name>\fP
+.sp
+报告活动完整性映射 <name> 的状态。
+.SS "转储"
+.sp
+\fBdump <device>\fP
+.sp
+报告磁盘上存储的超级块中的参数。
+.SS "调整大小"
+.sp
+\fBresize <name>\fP
+.sp
+调整活动映射 <name> 的大小。
+.sp
+如果未指定 \-\-size（以 512 字节
+扇区为单位）或 \-\-device\-size，
+则根据底层设备计算大小。
+调整大小后，会设置
+\fBrecalculating\fP 标志。
+如果设置了 \-\-wipe 标志且设备大小
+增大，则新添加的部分将被擦除。
+.sp
+自 Linux 内核 5.7 版起可以增大
+完整性卷的大小；缩小在较旧的
+内核上也应该可以工作。
+.sp
+\fB<options>\fP 可以是 [\-\-size, \-\-device\-size, \-\-wipe]。
+.SH "选项"
+.sp
+\fB\-\-allow\-discards\fP
+.RS 4
+允许对该设备使用 discard（TRIM）请求。
+此选项自 Linux 内核 5.7 版起可用。
+.RE
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+不询问确认。
+.RE
+.sp
+\fB\-\-bitmap\-flush\-time\fP \fIms\fP
+.RS 4
+位图刷新时间，以毫秒为单位。
+.sp
+\fB警告：\fP
+如果禁用了日志，在发生崩溃时，
+数据与完整性标签有可能不匹配。
+.RE
+.sp
+\fB\-\-bitmap\-sectors\-per\-bit\fP \fIsectors\fP
+.RS 4
+每个位图位对应的 512 字节扇区数
+必须是 2 的幂。
+.RE
+.sp
+\fB\-\-buffer\-sectors\fP \fIsectors\fP
+.RS 4
+一个缓冲区中的扇区数。
+.sp
+标签区域通过缓冲区访问；缓冲区
+较大意味着 I/O 大小会更大，
+但发出的 I/O 可能更少。
+.RE
+.sp
+\fB\-\-cancel\-deferred\fP
+.RS 4
+移除先前在 \fBclose\fP 命令中
+配置的延迟设备移除。
+.RE
+.sp
+\fB\-\-data\-device\fP \fI<data_device>\fP
+.RS 4
+指定一个包含现有数据的
+单独数据设备。
+之后 <device> 将包含为
+<data_device> 上的数据计算出的
+完整性标签和一个日志。
+.sp
+若不想在初次格式化后擦除数据设备，
+还应指定 \-\-no\-wipe 选项，
+并使用 \-\-integrity\-recalculate
+激活，以自动重新计算完整性标签。
+.RE
+.sp
+\fB\-\-debug\fP
+.RS 4
+以调试模式运行，输出完整的诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.RE
+.sp
+\fB\-\-deferred\fP
+.RS 4
+将 \fBclose\fP 命令中的设备移除
+推迟到最后一个使用者关闭它为止。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-integrity\fP, \fB\-I\fP \fIalgorithm\fP
+.RS 4
+使用内部完整性计算（独立模式）。
+完整性算法可以是 CRC（crc32c/crc32）、
+非加密哈希函数（xxhash64）或
+哈希函数（sha1、sha256）。
+.sp
+对于 HMAC（hmac\-sha256），
+必须指定完整性密钥及其大小。
+.RE
+.sp
+\fB\-\-integrity\-bitmap\-mode\fP, \fB\-B\fP
+.RS 4
+使用替代的位图模式（自 Linux
+内核 5.2 起可用），在此模式下
+dm\-integrity 使用位图代替日志。
+如果位图中的某一位为 1，则相应
+区域的数据与完整性标签未同步——
+如果机器崩溃，未同步的区域
+将被重新计算。
+位图模式比日志模式更快，因为
+不必将数据写两次。
+然而，它也较不可靠，因为如果
+机器崩溃时发生数据损坏，
+可能无法检测出来。
+.RE
+.sp
+\fB\-\-integrity\-inline\fP
+.RS 4
+将完整性标签存储在硬件扇区的
+完整性字段中。
+设备必须支持带有所请求大小的
+额外保护信息（PI，也称为 DIF——
+数据完整性字段）的扇区。
+其他存储子系统不得使用该额外字段
+（设备在内核中必须呈现为 nop
+配置文件）。
+请注意，某些设备必须进行低级
+重新格式化才能支持此选项；
+对于 NVMe 设备，请参阅
+nvme(1) 的 id\-ns LBA 配置文件。
+.sp
+此模式下不使用日志或位图。
+设备应以原生速度运行
+（没有任何开销）。
+.sp
+此选项自 Linux 内核 6.11 版起可用。
+.RE
+.sp
+\fB\-\-integrity\-key\-file\fP \fIfile\fP
+.RS 4
+包含完整性密钥的文件。
+.RE
+.sp
+\fB\-\-integrity\-key\-size\fP \fIbytes\fP
+.RS 4
+数据完整性密钥的大小。
+最大为 4096 字节。
+.RE
+.sp
+\fB\-\-integrity\-no\-journal\fP, \fB\-D\fP
+.RS 4
+禁用完整性设备的日志。
+.RE
+.sp
+\fB\-\-integrity\-recalculate\fP
+.RS 4
+在激活时由内核自动重新计算
+完整性标签。
+在自动重新计算完整性期间可以使用
+该设备，但只有在后台操作完成后，
+它才得到完整的完整性保护。
+.sp
+主要预期用途是跳过初次格式化后
+对数据设备的初始化（擦除）
+（见 \-\-no\-wipe 选项）。
+此参数可用于激活，之后内核将在
+后台重新计算完整性标签。
+完整性超级块包含一个设备偏移量，
+指示完整性标签已经更新到的边界。
+可以使用 dump 命令检查此偏移量。
+.RE
+.sp
+\fB\-\-integrity\-recalculate\-reset\fP
+.RS 4
+从设备开头重新开始重新计算。
+它可用于更改完整性校验和函数。
+请注意，它不改变标签长度。
+此选项自 Linux 内核 5.13 版起可用。
+.RE
+.sp
+\fB\-\-integrity\-recovery\-mode\fP, \fB\-R\fP
+.RS 4
+恢复模式（无日志，不检查标签）。
+.RE
+.sp
+\fB\-\-interleave\-sectors\fP \fIsectors\fP
+.RS 4
+交错扇区的数量。
+.RE
+.sp
+\fB\-\-journal\-commit\-time\fP \fIms\fP
+.RS 4
+提交时间，以毫秒为单位。
+经过这段时间后（且未发出显式的
+刷新操作）将写入日志。
+.RE
+.sp
+\fB\-\-journal\-crypt\fP \fIalgorithm\fP
+.RS 4
+日志数据区域的加密算法。
+这里可以使用分组密码，例如
+cbc\-aes，或流密码，例如
+chacha20 或 ctr\-aes。
+.sp
+日志加密选项仅用于测试。
+在不加密数据的情况下使用
+日志加密没有意义。
+.RE
+.sp
+\fB\-\-journal\-crypt\-key\-file\fP \fIfile\fP
+.RS 4
+包含日志加密密钥的文件。
+.RE
+.sp
+\fB\-\-journal\-crypt\-key\-size\fP \fIbytes\fP
+.RS 4
+日志加密密钥的大小。
+最大为 4096 字节。
+.RE
+.sp
+\fB\-\-journal\-integrity\fP \fIalgorithm\fP
+.RS 4
+日志区域的完整性算法。
+详细说明见 \-\-integrity 选项。
+.RE
+.sp
+\fB\-\-journal\-integrity\-key\-file\fP \fIfile\fP
+.RS 4
+包含完整性密钥的文件。
+.RE
+.sp
+\fB\-\-journal\-integrity\-key\-size\fP \fIbytes\fP
+.RS 4
+日志完整性密钥的大小。
+最大为 4096 字节。
+.RE
+.sp
+\fB\-\-journal\-size\fP, \fB\-j\fP \fIbytes\fP
+.RS 4
+日志的大小。
+.RE
+.sp
+\fB\-\-journal\-watermark\fP \fIpercent\fP
+.RS 4
+日志水位线，以百分比表示。
+当日志大小超过此水位线时，
+将开始刷新日志。
+.RE
+.sp
+\fB\-\-no\-wipe\fP
+.RS 4
+格式化后不擦除设备。
+未在初始时擦除的设备将包含
+无效的校验和。
+.RE
+.sp
+\fB\-\-progress\-frequency\fP \fIseconds\fP
+.RS 4
+每隔 <seconds> 秒打印一行
+擦除进度。
+.RE
+.sp
+\fB\-\-progress\-json\fP
+.RS 4
+以 JSON 格式打印擦除进度数据，
+主要适用于机器处理。
+它每半秒打印一行（或根据
+\-\-progress\-frequency 的值）。
+擦除进度期间的 JSON 输出如下
+（只是它实际上是紧凑的单行）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+{
+  "device":"/dev/sda",\&      // backing device or file
+  "device_bytes":"8192",\&    // bytes wiped so far
+  "device_size":"44040192", // total bytes to wipe
+  "speed":"126877696",\&      // calculated speed in bytes per second (based on progress so far)
+  "eta_ms":"2520012",\&       // estimated time to finish wipe in milliseconds
+  "time_ms":"5561235"\&       // total time spent wiping device in milliseconds
+}
+.fam
+.fi
+.if n .RE
+.sp
+关于 JSON 输出中数字的注记：
+由于 JSON 解析器的限制，
+所有数字都以字符串格式表示，
+因为需要完整的 64 位无符号整数。
+.RE
+.sp
+\fB\-\-sector\-size\fP, \fB\-s\fP \fIbytes\fP
+.RS 4
+扇区大小（2 的幂：512、1024、
+2048、4096）。
+.RE
+.sp
+\fB\-\-tag\-size\fP, \fB\-t\fP \fIbytes\fP
+.RS 4
+每扇区完整性标签的大小（完整性
+函数将在此处存储认证标签）。
+.sp
+该大小可以小于哈希函数的输出
+大小；在这种情况下，只存储
+哈希的一部分。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-verbose\fP, \fB\-v\fP
+.RS 4
+在命令执行时打印更多信息。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.sp
+\fB\-\-wipe\fP
+.RS 4
+在调整到更大大小后，擦除
+新分配的区域。
+如果未设置此标志，将为新分配
+区域中先前存储的数据计算校验和。
+.RE
+.SH "旧版兼容选项"
+.sp
+除非需要与特定的旧内核兼容，
+否则不要使用这些选项。
+.sp
+\fB\-\-integrity\-legacy\-padding\fP
+.RS 4
+使用低效的旧版填充。
+.RE
+.sp
+\fB\-\-integrity\-legacy\-hmac\fP
+.RS 4
+使用旧的有缺陷的 HMAC 计算
+（也不保护超级块）。
+.RE
+.sp
+\fB\-\-integrity\-legacy\-recalculate\fP
+.RS 4
+允许不安全地重新计算带 HMAC
+密钥的卷（超级块中的重新计算
+偏移量不受保护）。
+.RE
+.SH "返回码"
+.sp
+Integritysetup 成功时返回 \fB0\fP，
+出错时返回非零值。
+.sp
+错误码为：\fB1\fP 参数错误，
+\fB2\fP 无权限，\fB3\fP 内存不足，
+\fB4\fP 指定的设备错误，\fB5\fP
+设备已存在或设备忙。
+.SH "注记"
+.sp
+完整性设备的格式化和激活始终
+需要超级用户权限，因为超级块在
+dm\-integrity 内核目标中计算和处理。
+.SH "示例"
+.sp
+以默认独立模式（CRC32C）格式化设备：
+.sp
+\fBintegritysetup format <device>\fP
+.sp
+以默认参数打开设备：
+.sp
+\fBintegritysetup open <device> test\fP
+.sp
+以独立模式格式化设备，以便
+与 HMAC(SHA256) 一起使用：
+.sp
+\fBintegritysetup format <device> \-\-tag\-size 32 \-\-integrity hmac\-sha256 \-\-integrity\-key\-file <keyfile> \-\-integrity\-key\-size <key_bytes>\fP
+.sp
+使用 HMAC(SHA256) 和文件中的
+HMAC 密钥打开（激活）设备：
+.sp
+\fBintegritysetup open <device> test \-\-integrity hmac\-sha256 \-\-integrity\-key\-file <keyfile> \-\-integrity\-key\-size <key_bytes>\fP
+.sp
+转储 dm\-integrity 超级块信息：
+.sp
+\fBintegritysetup dump <device>\fP
+.SH "DM\-INTEGRITY 磁盘格式"
+.sp
+磁盘格式规范可在 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/DMIntegrity" "DMIntegrity" ""
+页面上找到。
+.SH "作者"
+.sp
+integritysetup 工具由 \c
+.MTO "gmazyland\(atgmail.com" "Milan Broz" "编写。"
+.SH "报告缺陷"
+.sp
+请在 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+或
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "中报告缺陷。"
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、
+\fBintegritysetup\fP(8) 和
+\fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "的一部分。"
