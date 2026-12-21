@@ -1,0 +1,444 @@
+.ll 140
+'\" t
+.\"     Title: login
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: User Commands
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.TH "LOGIN" "9" "2025-12-15" "util\-linux 2.41.3" "用户命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+login \- 在系统上开始会话
+.SH "概述"
+.sp
+\fBlogin\fP [\fB\-p\fP] [\fB\-h\fP \fIhost\fP] [\fB\-H\fP] [\fB\-f\fP \fIusername\fP|\fIusername\fP]
+.SH "描述"
+.sp
+\fBlogin\fP 用于登录系统。
+若未给出参数，
+\fBlogin\fP 会提示输入用户名。
+.sp
+随后在适当情况下提示用户
+输入密码。回显会被禁用，
+以防泄露密码。
+在 \fBlogin\fP 退出并切断
+通信链路之前，
+只允许一定次数的密码失败。
+参见“配置文件项”一节中的
+\fBLOGIN_RETRIES\fP。
+.sp
+若该账户已启用密码老化，
+在继续之前可能提示用户
+输入新密码。在这种情况下，
+必须提供旧密码并输入
+新密码后才能继续。
+更多信息请参阅
+\fBpasswd\fP(1)。
+.sp
+用户 ID 和组 ID 将按照
+\fI/etc/passwd\fP 文件中的值设置。
+有一个例外：若用户 ID 为零，
+则只设置该账户的主组 ID。
+这样即使出现网络问题，
+系统管理员也应能登录。
+环境变量 \fB$HOME\fP、
+\fB$USER\fP、\fB$SHELL\fP、
+\fB$PATH\fP、\fB$LOGNAME\fP 和
+\fB$MAIL\fP 的值按照密码条目中
+相应的字段设置。
+若未另行配置，\fB$PATH\fP
+对普通用户默认为
+\fI/usr/local/bin:/bin:/usr/bin\fP，
+对 root 默认为
+\fI/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\fP。
+.sp
+环境变量 \fB$TERM\fP 若存在
+将被保留，否则初始化为
+你的 tty 的终端类型。
+若给出 \fB\-p\fP 选项，
+其他环境变量也会被保留。
+.sp
+PAM 定义的环境变量
+总是会被保留。
+.sp
+随后启动用户的 shell。
+若 \fI/etc/passwd\fP 中未为
+该用户指定 shell，
+则使用 \fI/bin/sh\fP。
+若指定的 shell 包含空格，
+则将其视为 shell 脚本。
+若 \fI/etc/passwd\fP 中未指定
+主目录，则使用 \fI/\fP，
+随后按下文所述检查
+\fI.hushlogin\fP。
+.sp
+若文件 \fI.hushlogin\fP 存在，
+则执行“安静”登录。
+这会禁用邮件检查，
+也不打印上次登录时间和
+每日消息。否则，
+若 \fI/var/log/lastlog\fP 存在，
+则打印上次登录时间，
+并记录本次登录。
+.SH "选项"
+.sp
+\fB\-p\fP
+.RS 4
+由 \fBgetty\fP(8) 使用，
+告诉 \fBlogin\fP 保留环境。
+另见配置文件项
+\fBLOGIN_ENV_SAFELIST\fP。
+.RE
+.sp
+\fB\-f\fP
+.RS 4
+用于跳过登录认证。
+此选项通常由
+\fBgetty\fP(8) 的自动登录
+功能使用。
+.RE
+.sp
+\fB\-h\fP
+.RS 4
+由其他服务器（例如
+\fBtelnetd\fP(8)）使用，
+将远程主机名传递给
+\fBlogin\fP，以便将其放入
+utmp 和 wtmp。
+只有超级用户才允许
+使用此选项。
+.sp
+注意，\fB\-h\fP 选项会影响
+\fBPAM 服务\fP\fB名称\fP。
+标准服务名为 \fIlogin\fP，
+但使用 \fB\-h\fP 选项时，
+名称为 \fIremote\fP。
+有必要创建适当的
+PAM 配置文件（例如
+\fI/etc/pam.d/login\fP 和
+\fI/etc/pam.d/remote\fP）。
+.RE
+.sp
+\fB\-H\fP
+.RS 4
+由其他服务器（例如
+\fBtelnetd\fP(8)）使用，
+告诉 \fBlogin\fP 在 login:
+提示符中抑制主机名的打印。
+另见下文的
+\fBLOGIN_PLAIN_PROMPT\fP。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "配置文件项"
+.sp
+\fBlogin\fP 读取
+\fI/etc/login.defs\fP 配置文件
+（见 \fBlogin.defs\fP(5)）。
+注意，该配置文件可能随
+另一个软件包一起分发
+（通常是 shadow\-utils）。
+以下配置项与 \fBlogin\fP 相关：
+.sp
+\fBMOTD_FILE\fP (string)
+.RS 4
+指定一个以 ":" 分隔的
+“每日消息”文件和目录列表，
+在登录时显示。
+若指定路径是目录，
+则按版本排序顺序显示
+该目录中所有扩展名为
+.motd 的文件。
+.sp
+默认值为
+\fI/usr/share/misc/motd:/run/motd:/etc/motd\fP。
+若 \fBMOTD_FILE\fP 项为空，
+或启用了安静登录，
+则不显示每日消息。
+注意，\fBpam_motd\fP(8)
+PAM 模块也提供相同功能。
+.sp
+\fBMOTD_FILE\fP 中的目录
+自 2.36 版起受支持。
+.sp
+注意，\fBlogin\fP 不实现
+pam_motd 那样的任何文件名
+覆盖行为（另见
+\fBMOTD_FIRSTONLY\fP），
+而是显示所有文件中的
+全部内容。建议将额外逻辑
+保留在内容生成器中，
+并使用 \fI/run/motd.d\fP，
+而不是依赖硬编码在
+系统工具中的覆盖行为。
+.RE
+.sp
+\fBMOTD_FIRSTONLY\fP (boolean)
+.RS 4
+强制 \fBlogin\fP 在显示
+\fBMOTD_FILE\fP 指定的内容时，
+在列表中第一个可访问项
+之后停止。注意，在这种
+情况下目录算作一项。
+此选项允许将 \fBlogin\fP
+的语义配置得与 pam_motd
+更兼容。默认值为 \fIno\fP。
+.RE
+.sp
+\fBLOGIN_ENV_SAFELIST\fP (string)
+.RS 4
+强制 \fBlogin\fP 在未使用
+\fB\-p\fP 时保护指定的
+环境变量。该字符串值是
+以逗号分隔的变量名列表。
+例如："LANG,LC_MESSAGES,LC_COLLATE"。
+对于环境变量 HOME、SHELL
+和 USER，安全列表会被忽略。
+.RE
+.sp
+\fBLOGIN_PLAIN_PROMPT\fP (boolean)
+.RS 4
+告诉 \fBlogin\fP 在 login:
+提示符中抑制主机名的打印。
+这是 \fB\-H\fP 命令行选项
+的替代方式。
+默认值为 \fIno\fP。
+.RE
+.sp
+\fBLOGIN_TIMEOUT\fP (number)
+.RS 4
+登录的最长时间（秒）。
+默认值为 \fI60\fP。
+.RE
+.sp
+\fBLOGIN_RETRIES\fP (number)
+.RS 4
+密码错误时登录重试的
+最大次数。默认值为 \fI3\fP。
+.RE
+.sp
+\fBLOGIN_KEEP_USERNAME\fP (boolean)
+.RS 4
+告诉 \fBlogin\fP 若认证失败
+但用户名有效，
+只重新提示输入密码。
+默认值为 \fIno\fP。
+.RE
+.sp
+\fBFAIL_DELAY\fP (number)
+.RS 4
+登录失败后，在允许再试
+三次之前延迟的秒数。
+默认值为 \fI5\fP。
+.RE
+.sp
+\fBTTYPERM\fP (string)
+.RS 4
+终端权限。默认值为 \fI0600\fP，
+若使用 tty 组则为 \fI0620\fP。
+另见 \fBmesg\fP(1)。
+.RE
+.sp
+\fBTTYGROUP\fP (string)
+.RS 4
+登录 tty 将由 \fBTTYGROUP\fP
+拥有。默认值为 \fItty\fP。
+若 \fBTTYGROUP\fP 不存在，
+则终端的所有权设置为
+用户的主组。
+.sp
+\fBTTYGROUP\fP 可以是组名，
+也可以是数字组标识符。
+另见 \fBmesg\fP(1)。
+.RE
+.sp
+\fBHUSHLOGIN_FILE\fP (string)
+.RS 4
+若已定义，此文件可抑制
+登录序列期间所有通常的
+提示信息。若指定了完整
+路径名（例如
+\fI/etc/hushlogins\fP），
+则当在该文件中找到用户名
+或 shell 时，启用安静模式。
+若此全局安静登录文件为空，
+则对所有用户启用安静模式。
+.sp
+若未指定完整路径名，
+则当该文件存在于用户的
+主目录中时，启用安静模式。
+.sp
+默认是检查
+\fI/etc/hushlogins\fP，
+若它不存在，则检查
+\fI~/.hushlogin\fP。
+.sp
+若 \fBHUSHLOGIN_FILE\fP 项
+为空，则所有检查都被禁用。
+.RE
+.sp
+\fBDEFAULT_HOME\fP (boolean)
+.RS 4
+指示当我们无法切换目录到
+主目录时是否允许登录。
+若设为 \fIyes\fP，
+当无法切换目录到其主目录时，
+用户将在根 (/) 目录中登录。
+默认值为 \fIyes\fP。
+.RE
+.sp
+\fBLASTLOG_UID_MAX\fP (unsigned number)
+.RS 4
+应更新 \fIlastlog\fP 条目的
+最高用户 ID 号。
+由于较高的用户 ID 通常由
+远程用户身份和认证服务跟踪，
+没有必要为它们创建庞大的
+稀疏 \fIlastlog\fP 文件。
+配置中没有
+LASTLOG_UID_MAX 选项，
+意味着写入 \fIlastlog\fP 条目
+没有用户 ID 限制。
+默认值为 \fIULONG_MAX\fP。
+.RE
+.sp
+\fBLOG_UNKFAIL_ENAB\fP (boolean)
+.RS 4
+启用在记录登录失败时
+显示未知用户名。
+默认值为 \fIno\fP。
+.sp
+注意，记录未知用户名可能
+是安全问题，若用户输入的是
+其密码而非登录名。
+.RE
+.sp
+\fBENV_PATH\fP (string)
+.RS 4
+若已设置，它将用于定义
+普通用户登录时的
+\fBPATH\fP 环境变量。
+默认值为
+\fI/usr/local/bin:/bin:/usr/bin\fP。
+.RE
+.sp
+\fBENV_ROOTPATH\fP (string), \fBENV_SUPATH\fP (string)
+.RS 4
+若已设置，它将用于定义
+超级用户登录时的
+PATH 环境变量。
+\fBENV_ROOTPATH\fP 优先。
+默认值为
+\fI/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin\fP。
+.RE
+.SH "文件"
+.sp
+\fI/var/run/utmp\fP,
+\fI/var/log/wtmp\fP,
+\fI/var/log/lastlog\fP,
+\fI/var/spool/mail/*\fP,
+\fI/etc/motd\fP,
+\fI/etc/passwd\fP,
+\fI/etc/nologin\fP,
+\fI/etc/pam.d/login\fP,
+\fI/etc/pam.d/remote\fP,
+\fI/etc/hushlogins\fP,
+\fI$HOME/.hushlogin\fP
+.SH "凭据"
+.sp
+\fBlogin\fP 支持通过 systemd
+凭据进行配置（参见 \c
+.URL "https://systemd.io/CREDENTIALS/" "" "）。"
+\fBlogin\fP 读取以下
+systemd 凭据：
+.sp
+\fBlogin.noauth\fP (boolean)
+.RS 4
+若已设置，配置 \fBlogin\fP
+跳过登录认证，
+类似于 \fB\-f\fP 选项。
+.RE
+.SH "缺陷"
+.sp
+未记录的 BSD \fB\-r\fP 选项
+不受支持。某些
+\fBrlogind\fP(8) 程序可能
+需要它。
+.sp
+递归登录（过去美好时光里
+曾经可能的那种）不再有效；
+在大多数情况下，
+\fBsu\fP(1) 是令人满意的替代。
+确实，出于安全原因，
+\fBlogin\fP 会执行
+\fBvhangup\fP(2) 系统调用，
+以移除 tty 上任何可能的
+监听进程。这是为了避免
+密码嗅探。若使用
+\fBlogin\fP 命令，
+周围的 shell 会被
+\fBvhangup\fP(2) 杀死，
+因为它不再是 tty 的真正
+所有者。这可以通过在
+顶层 shell 或 xterm 中使用
+\fBexec login\fP 来避免。
+.SH "作者"
+.sp
+源自 BSD login 5.40
+(5/9/89)，由 \c
+.MTO "glad\(atdaimi.dk" "Michael Glad" ""
+为 HP\-UX 编写。
+移植到 Linux 0.12：
+.MTO "poe\(atdaimi.aau.dk" "Peter Orbaek" "。"
+改写为仅使用 PAM 的版本者为
+.MTO "kzak\(atredhat.com" "Karel Zak" ""
+.SH "参见"
+.sp
+\fBmail\fP(1),
+\fBpasswd\fP(1),
+\fBpasswd\fP(5),
+\fButmp\fP(5),
+\fBenviron\fP(7),
+\fBgetty\fP(8),
+\fBinit\fP(8),
+\fBlastlog\fP(8),
+\fBshutdown\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "issue tracker" "。"
+.SH "可用性"
+.sp
+\fBlogin\fP 命令是
+util\-linux 软件包的一部分，
+可从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "下载。"
