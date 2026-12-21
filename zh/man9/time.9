@@ -1,0 +1,413 @@
+.ll 140
+.\" Man page added by Dirk Eddelbuettel <edd@debian.org> on 15 Apr 1996
+.\" Thanks to Herbert Thielen for a patch
+.\" Copyright (C) Dirk Eddelbuettel but freely redistributable
+.TH "TIME" "9" "Debian GNU/Linux" "" "用户命令"
+.\" Always turn off hyphenation; it makes way too many mistakes in
+.\" technical documents.
+.nh
+.SH "名称"
+time \- 运行程序并汇总系统资源使用情况
+.SH "概述"
+.na
+.TP
+.B time
+[
+.B \-apqvV
+] [
+.BI \-f " FORMAT"
+] [
+.BI \-o " FILE"
+]
+.br
+[
+.B \-\-append
+] [
+.B \-\-verbose
+] [
+.B \-\-quiet
+] [
+.B \-\-portability
+]
+.br
+[
+.BI \-\-format= "FORMAT"
+] [
+.BI \-\-output= "FILE"
+] [
+.B \-\-version
+]
+.br
+[
+.B \-\-help
+]
+.I COMMAND
+[
+.I ARGS
+]
+.ad b
+.\" For nroff, turn off justification.
+.if n .ad l
+.SH "描述"
+.B time
+运行程序
+.I COMMAND
+并传入给定的参数
+.IR "ARG..." .
+当
+.I COMMAND
+结束时，
+.B time
+显示
+.I COMMAND
+所用资源的信息
+（默认输出到标准错误）。
+如果
+.I COMMAND
+以非零状态退出，
+.B time
+会显示警告消息和退出状态。
+
+.B time
+根据字符串
+.IR FORMAT .
+确定要显示
+.I COMMAND
+所用资源的哪些信息。
+如果命令行上未指定格式，
+但设置了
+.B TIME
+环境变量，
+则使用其值作为格式。
+否则使用
+.B time
+内置的默认格式。
+
+给
+.B time
+的选项必须出现在
+命令行上的
+.IR COMMAND .
+之前。
+.I COMMAND
+之后的任何内容都会
+作为参数传给
+.IR COMMAND .
+
+.SH "选项"
+.TP
+.BI \-o " FILE, " \-\-output= "FILE "
+将资源使用统计写入
+.I FILE
+而不是标准错误流。
+默认情况下，这会覆盖文件，
+销毁文件原有内容。
+此选项有助于收集
+交互式程序的信息，
+以及在标准错误流上
+产生输出的程序的信息。
+.TP
+.BR \-a ", " \-\-append ""
+将资源使用信息追加到
+输出文件，而不是覆盖它。
+此选项仅与 `\-o' 或
+`\-\-output' 选项一起
+使用时才有用。
+.TP
+.BI \-f " FORMAT, " \-\-format " FORMAT "
+使用
+.I FORMAT
+作为控制
+.BR time .
+输出的格式字符串。
+见下文更多信息。
+.TP
+.B \-\-help
+打印命令行选项摘要并退出。
+.TP
+.BR \-p ", " \-\-portability ""
+使用下列格式字符串，
+以符合 POSIX 标准 1003.2：
+          real %e
+          user %U
+          sys %S
+.TP
+.BR \-v ", " \-\-verbose ""
+使用内置的详细格式，
+它将程序资源使用的
+每一项可用信息
+各占一行显示，
+并附英文说明其含义。
+.TP
+.B \-\-quiet
+即使程序状态不为零，
+也不报告其状态。
+.TP
+.BR \-V ", " \-\-version ""
+打印
+.B time
+的版本号并退出。
+
+.SH "格式化输出"
+格式字符串
+.I FORMAT
+控制
+.B time
+输出的内容。
+格式字符串可用 `\-f' 或
+`\-\-format'、`\-v' 或
+`\-\-verbose'，或 `\-p' 或
+`\-\-portability' 选项设置。
+如果未给出这些选项，
+但设置了
+.I TIME
+环境变量，
+则使用其值作为格式字符串。
+否则使用内置默认格式。
+默认格式是：
+  %Uuser %Ssystem %Eelapsed %PCPU (%Xtext+%Ddata %Mmax)k
+  %Iinputs+%Ooutputs (%Fmajor+%Rminor)pagefaults %Wswaps
+
+格式字符串通常由
+「资源说明符」与
+普通文本交错组成。
+格式字符串中的百分号
+（`%') 使其后的字符
+被解释为资源说明符，
+类似于
+.BR printf (3)
+函数中的格式化字符。
+
+反斜杠（`\\') 引入
+「反斜杠转义」，
+输出时转换为
+单个打印字符。
+`\\t' 输出制表符，
+`\\n' 输出换行符，
+`\\\\' 输出反斜杠。
+反斜杠后跟任何其他字符时，
+输出问号（`?') 后跟反斜杠，
+以表示给出了
+无效的反斜杠转义。
+
+格式字符串中的其他文本
+原样复制到输出。
+.B time
+在打印资源使用信息后
+总是打印换行符，
+因此格式字符串通常
+不以换行字符（或 `\en') 结尾。
+
+资源规格有很多。
+并非所有 Unix 版本
+都测量所有资源，
+因此有些值可能报告为零。
+百分号后跟下表
+未列出的任何字符时，
+输出问号（`?') 后跟该字符，
+以表示给出了
+无效的资源说明符。
+
+.\" No blank line between the resource specifiers below so that they
+.\" are more compactly listed.
+.PD 0
+资源说明符是
+.BR tcsh (1)
+内置 `time' 命令所识别
+说明符的超集，如下：
+.RS
+.IP %
+字面的 `%'。
+.IP C
+被计时的命令的名称
+和命令行参数。
+.IP D
+进程未共享数据区的
+平均大小，以千字节为单位。
+.IP E
+进程所用的实际（挂钟）
+流逝时间，
+以 [小时:]分钟:秒 表示。
+.IP F
+进程运行期间发生的
+主要（即需要 I/O 的）
+缺页次数。
+这些是页面确实已迁出
+主内存的缺页。
+.IP I
+进程的文件系统输入次数。
+.IP K
+进程的平均总
+（数据+栈+文本）内存使用量，
+以千字节为单位。
+.IP M
+进程生命周期内的
+最大驻留集大小，
+以千字节为单位。
+.IP O
+进程的文件系统输出次数。
+.IP P
+此作业获得的 CPU 百分比。
+这只是用户时间加系统时间
+除以总运行时间。
+它还会打印一个百分号。
+.IP R
+次要（即可恢复）缺页次数。
+这些页面无效（因此缺页），
+但尚未被其他虚拟页面占用。
+因此页面中的数据仍然有效，
+但系统表必须更新。
+.IP S
+系统代表进程
+（在内核模式下）所用的
+CPU 秒总数，以秒为单位。
+.IP U
+进程直接（在用户模式下）
+所用的 CPU 秒总数，
+以秒为单位。
+.IP W
+进程被换出主内存的次数。
+.IP X
+进程中共享文本的平均量，
+以千字节为单位。
+.IP Z
+系统的页面大小，
+以字节为单位。
+这是每个系统特有的常量，
+但各系统之间不同。
+.IP c
+进程被非自愿
+上下文切换的次数
+（因为时间片到期）。
+.IP e
+进程所用的实际（挂钟）
+流逝时间，以秒为单位。
+.IP k
+发送给进程的信号次数。
+.IP p
+进程未共享栈的平均大小，
+以千字节为单位。
+.IP r
+进程接收的套接字消息数。
+.IP s
+进程发送的套接字消息数。
+.IP t
+进程驻留集的平均大小，
+以千字节为单位。
+.IP w
+程序自愿上下文切换的次数，
+例如在等待 I/O 操作
+完成时。
+.IP x
+命令的退出状态。
+.RS
+
+.SH "示例"
+运行命令 `wc /etc/hosts'
+并显示默认信息：
+     time wc /etc/hosts
+
+运行命令 `ls \-Fs'
+并只显示用户、系统
+和总时间：
+     time \-f "\et%E real,\et%U user,\et%S sys" ls \-Fs
+
+编辑文件 BORK，
+并让 `time' 将流逝时间和
+信号次数追加到文件 `log'，
+格式字符串从环境变量
+`TIME' 读取：
+     export TIME="\et%E,\et%k" # If using bash or ksh
+     setenv TIME "\et%E,\et%k" # If using csh or tcsh
+     time \-a \-o log emacs bork
+
+.B bash
+shell 的用户需要
+使用显式路径，
+才能运行外部的
+.B time
+命令，而不是
+shell 内置变体。
+在
+.B time
+安装于
+.IR /usr/bin ,
+的系统上，
+第一个示例将成为
+     /usr/bin/time wc /etc/hosts
+
+.SH "准确性"
+流逝时间不是与程序执行
+原子地收集的；
+因此在离奇情况下
+（如果
+.B time
+命令在被计时程序退出与
+.B time
+计算其运行时长之间
+被停止或换出），
+它可能远大于
+实际执行时间。
+
+当命令运行时间
+非常接近零时，
+有些值（例如所用
+CPU 百分比）可能
+报告为零（这是错误的）
+或问号。
+
+.B time
+显示的大多数信息来自
+.BR wait3 (2)
+系统调用。
+这些数字的质量取决于
+.BR wait3 (2).
+返回的数字。
+在没有返回状态信息的
+.BR wait3 (2)
+调用的系统上，改用
+.BR times (2)
+系统调用。
+然而，它提供的信息
+远少于
+.BR wait3 (2),
+因此在这些系统上，
+.B time
+将大多数资源报告为零。
+
+`%I' 和 `%O' 值据称
+只是「真实」的
+输入和输出，
+不包括缓存设备提供的那些。
+`%I' 和 `%O' 报告的
+「真实」I/O 的含义
+对于工作站，
+尤其是无盘工作站，
+可能含混不清。
+
+.SH "诊断"
+当程序退出、停止或
+被信号终止时，
+.B time
+命令返回。
+如果程序正常退出，
+.B time
+的返回值是它所执行
+并测量的程序的返回值。
+否则，返回值是 128 加上
+导致程序停止或终止的
+信号编号。
+.SH "作者"
+.B time
+由 David MacKenzie 编写。
+本手册页由
+Debian GNU/Linux 维护者
+Dirk Eddelbuettel
+<edd@debian.org> 添加，
+供 Debian GNU/Linux
+发行版使用，
+但当然也可供其他人使用。
+
+.SH "参见"
+.BR tcsh (1),
+.BR printf (3)
