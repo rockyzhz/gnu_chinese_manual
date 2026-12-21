@@ -1,0 +1,199 @@
+.ll 140
+.TH "APPORT\-CLI" "9" "August 01, 2007" "Martin Pitt" "用户命令"
+
+.SH "名称"
+
+apport\-cli, apport\-gtk, apport\-kde \- 用于报告问题的 Apport 用户界面
+
+.SH "概述"
+
+.B apport\-cli
+
+.B apport\-cli 
+[ \fB\-\-save \fIfile\fR ]
+.I symptom \fR|\fI pid \fR|\fI package \fR|\fI program path \fR|\fI .apport/.crash file
+
+.B apport\-cli \-f
+
+.B apport\-cli \-f \-p
+.I package
+.B \-P
+.I pid
+
+.B apport\-cli \-u
+.I report-number
+
+.B apport\-gtk
+和
+.B  apport\-kde\fR
+的选项/参数相同。
+
+.SH "描述"
+
+.B apport 
+自动收集崩溃进程的数据，
+并在
+.I /var/crash/\fR
+中编制问题报告。
+这是用于向开发人员报告
+这些崩溃的命令行前端。
+它也可用于报告软件包或
+正在运行的进程的缺陷。
+
+如果有症状脚本可用，
+也可以给它一个症状名称，
+或仅以
+.B -f
+调用，以显示已知症状列表。
+
+不带任何选项调用时，
+它处理待处理的崩溃报告，
+并逐一提出报告。
+您也可以显示整个报告，
+查看发送给软件开发人员的
+内容。
+
+当恰好带一个参数且不带
+选项调用时，
+.B apport\-cli
+使用一些启发式方法来
+弄清“您的意思”，并针对
+给定的症状名称、软件包
+名称、程序路径或 PID
+报告缺陷。如果参数是
+.B .crash 
+或 
+.B .apport
+文件，它会将存储的问题
+报告上传到缺陷跟踪系统。
+
+对于带图形用户界面的桌面
+系统，您应考虑安装 GTK 或
+KDE 用户界面（apport-gtk 或
+apport-kde）。它们接受完全
+相同的选项和参数。
+.B apport\-cli
+主要旨在用于服务器。
+
+.SH "选项"
+
+.TP
+.B \-f, \-\-file\-bug
+报告一个（非崩溃）问题。
+如果既未指定
+.B \-\-package\fR、
+.B \-\-symptom\fR，
+也未指定
+.B \-\-pid
+，则它显示可用症状列表。
+如果没有可用症状，
+它会报错中止。
+
+这会自动将有关您的操作系统
+和软件包版本等信息附加到
+缺陷报告中，以便开发人员
+获得一些重要背景。
+
+.TP
+.B \-s \fIsymptom\fR, \fB\-\-symptom\fR=\fIsymptom
+在
+.B \-\-file\-bug
+模式下使用时，指定要
+报告问题的症状。
+
+.TP
+.B \-p \fIpackage\fR, \fB\-\-package\fR=\fIpackage
+在
+.B \-\-file\-bug
+模式下使用时，指定要
+针对其报告问题的软件包。
+
+.TP
+.B \-P \fIpid\fR, \fB\-\-pid\fR=\fIpid
+在
+.B \-\-file\-bug
+模式下使用时，指定要
+针对其报告问题的正在运行
+程序的 PID（进程 ID）。
+这可以用例如
+.B ps -ux\fR
+来确定。
+
+.TP
+.B \-c \fIreport\fR, \fB\-\-crash\-file\fR=\fIreport
+上传先前已处理、存储在
+任意文件位置的报告。
+这对于将崩溃报告复制到
+有互联网连接的机器并从
+那里报告很有用。文件必须
+以
+.B .crash
+或
+.B .apport\fR
+结尾。
+
+.TP
+.B \-u \fIreport-number\fR, \fB\-\-update\-report \fIreport-number
+对已存在的问题报告运行
+apport 信息收集。受影响的
+软件包默认取自报告，
+但您可以用 \-\-package
+显式指定一个，以收集
+不同软件包的信息（如果
+报告被分配给错误的软件包，
+这很有用）。
+
+.TP
+.B \-\-save \fIfilename
+在 \-\-file\-bug 模式下，
+将收集的信息保存到文件
+而不是报告它。此文件稍后
+可以用 \-\-crash-file 报告。
+
+.TP
+.B \-w, \fB\-\-window
+点选您希望针对其报告缺陷
+的应用程序窗口。Apport 将
+自动找到软件包名称并为您
+生成报告。此选项在您不知道
+软件包名称，或应用程序窗口
+已停止响应、无法从应用程序
+的“帮助”菜单报告问题时，
+特别有用。
+
+此选项在 Wayland 上不受
+支持。运行 Wayland 的用户
+应使用其他选项，例如
+.B -P
+来指定应用程序。
+
+.SH "环境"
+
+.TP
+.B APPORT_IGNORE_OBSOLETE_PACKAGES
+如果软件包或任何依赖项不是
+最新的，Apport 拒绝创建缺陷
+报告。如果设置了此环境变量，
+则免除此检查。会在提交缺陷
+报告前彻底检查情况的专家，
+可以在其
+.B ~/.bashrc
+中定义此变量，或在调用
+apport 前端（\-cli、\-gtk 或
+\-kde）时临时定义。
+
+.SH "文件"
+.TP
+.B /usr/share/apport/symptoms/*.py
+症状脚本。这些脚本提出一组
+交互式问题，以确定负责
+特定问题的软件包。（对于
+某些问题，如与声音或存储
+设备相关的缺陷，有许多地方
+可能出错，缺陷报告者并不
+立即清楚问题在哪里。）
+
+.SH "作者"
+.B apport
+及附带工具由 Martin Pitt
+<martin.pitt@ubuntu.com> 开发。
