@@ -1,0 +1,1026 @@
+.ll 140
+.TH "MULTIPATHD" "9" "2024-05-29" "Linux" "系统管理命令"
+.\" ----------------------------------------------------------------------------
+.\" Make sure there are no errors with:
+.\" groff -z -wall -b -e -t multipathd/multipathd.8
+.\" man --warnings -E UTF-8 -l -Tutf8 -Z multipathd/multipathd.8 > /dev/null
+.\"
+.\" Update the date below if you make any significant change.
+.\" ----------------------------------------------------------------------------
+.
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "名称"
+.\" ----------------------------------------------------------------------------
+.
+multipathd \- 多路径守护进程。
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "概述"
+.\" ----------------------------------------------------------------------------
+.
+.B multipathd
+.RB [\| \-d \|]
+.RB [\| \-s \|]
+.RB [\| \-v\ \c
+.IR verbosity \|]
+.RB [\| \-B \|]
+.RB [\| \-w \|]
+.LP
+.B multipathd
+.RB [\| \-v\ \c
+.IR verbosity \|]
+.B -k\fIcommand\fR
+.LP
+.B multipathd
+.RB [\| \-v\ \c
+.IR verbosity \|]
+.B -k
+
+.\" ----------------------------------------------------------------------------
+.SH "描述"
+.\" ----------------------------------------------------------------------------
+.
+\fBmultipathd\fR 守护进程负责
+检查失效的路径。
+发生这种情况时，
+它会重新配置该路径所属的
+多路径映射，
+使该映射恢复其
+最高性能和冗余度。
+
+使用 \fB-k\fR 选项时，
+\fBmultipathd\fR 作为客户端工具，
+向正在运行的
+multipathd 守护进程实例
+发送命令
+（见下文 \fB命令\fR）。
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "选项"
+.\" ----------------------------------------------------------------------------
+.
+.TP
+.B \-d
+前台模式。
+不守护进程化，
+并将所有消息打印到
+stdout 和 stderr。
+.
+.TP
+.B \-s
+抑制时间戳。
+不在日志消息前
+加上时间戳。
+.
+.TP
+.BI \-v " level"
+详细程度级别。
+运行 multipathd 时
+打印附加信息。
+级别为 0 表示
+只打印错误。
+级别为 3 或更高时，
+还打印调试信息。
+.
+.TP
+.B \-B
+只读绑定文件。
+multipathd 不会写入
+\fIuser_friendly_names\fR
+绑定文件。
+如果某设备尚不存在
+\fIuser_friendly_name\fR，
+它将使用其 WWID
+作为别名。
+.
+.TP
+.B \-k\fIcommand\fB
+multipathd 执行给定的命令
+（见下文 \fB命令\fR）。
+如果命令包含空白
+或 shell 特殊字符，
+需要像
+\fImultipathd -k'show topology'\fR
+那样加引号。
+\fB-k\fR 与命令字符串之间
+不允许有空白。
+
+也可以不使用 \fB-k\fR
+发出命令。
+在这种情况下，
+命令字符串不应加引号。
+包含空白或特殊字符的
+命令参数仍需加引号，
+如
+\fImultipathd show paths
+format "%n %w"\fR
+.
+.TP
+.B \-k
+multipathd 执行
+\fBmultipathc\fR 交互式 shell，
+用于输入命令
+（见下文 \fB命令\fR）。
+.
+.TP
+.B \-n
+\fB已忽略\fR。
+使用选项
+\fIfind_multipaths\fR
+控制 multipathd
+对新检测到的设备的处理。
+参见
+.BR multipath.conf(5).
+.
+.TP
+.B \-w
+自内核 4.14 起，
+使用新的 device-mapper
+事件轮询接口，
+在 dmevent 发生时
+更新多路径设备。
+使用此标志可强制它
+使用旧的事件等待方法，
+即为每个设备
+创建单独的线程。
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "与 multipathd 通信"
+.\" ----------------------------------------------------------------------------
+
+除 multipathd CLI 外，
+还可使用 \fBlibmpathcmd\fR 库，
+从其他程序向
+multipathd 守护进程
+发送命令
+（见下文 \fB命令\fR）。
+默认情况下，
+multipathd 同时监听
+\fI@/org/kernel/linux/storage/multipathd\fR
+抽象命名空间套接字和
+\fI/run/multipathd.socket\fR
+套接字文件。
+libmpathcmd 将使用
+其中任一套接字
+连接 multipathd。
+套接字文件可用于
+从不同的命名空间
+与 multipathd 通信，
+因为它可以绑定挂载
+到这些命名空间中，
+而抽象命名空间套接字
+则不能。
+multipathd 接受任何用户发出的
+\fBlist|show\fR 命令。
+所有其他命令
+必须由 root 发出。
+
+可以更改 multipathd
+监听的套接字。
+如果 \fImultipathd.socket\fR
+正在运行，
+multipathd 将使用
+它所监听的套接字。
+\fImultipathd.socket\fR
+最多可定义两个套接字，
+默认监听
+\fI@/org/kernel/linux/storage/multipathd\fR
+和 \fI/run/multipathd.socket\fR。
+如果 \fImultipathd.socket\fR
+未运行，
+可在启动 multipathd 时
+设置 \fIMULTIPATH_SOCKET_NAME\fR
+环境变量，
+配置单个监听套接字。
+要使 multipathd CLI 命令
+（或任何其他使用
+libmpathcmd 的程序）
+使用非默认套接字
+连接 multipathd 守护进程，
+也必须设置此环境变量，
+无论该套接字是
+通过 \fImultipathd.socket\fR
+还是通过
+\fIMULTIPATH_SOCKET_NAME\fR
+环境变量
+为守护进程设置的。
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "命令"
+.\" ----------------------------------------------------------------------------
+.
+.TP
+以下命令可在交互模式下使用：
+.
+.TP
+.B list|show paths
+显示 multipathd 正在监控的
+路径及其状态。
+.
+.TP
+.B list|show paths [raw] format $format
+使用带有路径格式通配符的
+格式字符串，
+显示 multipathd 正在监控的路径。
+添加 \fIraw\fR 将从输出中
+去除标题和对齐填充。
+见下文“路径格式通配符”。
+.
+.TP
+.B list|show path $path
+显示路径 $path
+是离线还是运行中。
+.
+.TP
+.B list|show maps|multipaths
+显示 multipathd 正在监控的
+多路径设备。
+.
+.TP
+.B list|show maps|multipaths [raw] format $format
+使用带有
+多路径格式通配符的格式字符串，
+显示 multipathd 正在监控的
+所有多路径设备的状态。
+添加 \fIraw\fR 将从输出中
+去除标题和对齐填充。
+见下文“多路径格式通配符”。
+.
+.TP
+.B list|show maps|multipaths status
+显示 multipathd 正在监控的
+所有多路径设备的状态。
+.
+.TP
+.B list|show maps|multipaths stats
+显示 multipathd 正在监控的
+所有多路径设备的
+一些统计信息。
+.
+.TP
+.B list|show maps|multipaths topology
+显示当前的多路径拓扑。
+与 '\fImultipath \-ll\fR' 相同。
+.TP
+.
+.B list|show maps|multipaths json
+以 JSON 格式显示
+所有多路径设备的信息。
+.
+.TP
+.B list|show topology
+显示当前的多路径拓扑。
+与 '\fImultipath \-ll\fR' 相同。
+.
+.TP
+.B list|show map|multipath $map topology
+显示由 $map 指定的
+单个多路径设备的拓扑，
+例如
+36005076303ffc56200000000000010aa。
+此映射可从 '\fIlist maps\fR' 获得。
+.
+.TP
+.B list|show map|multipath $map [raw] format $format.
+使用带有
+多路径格式通配符的格式字符串，
+显示多路径设备 $map 的状态。
+添加 \fIraw\fR 将从输出中
+去除标题和对齐填充。
+见下文“多路径格式通配符”。
+.
+.TP
+.B list|show map|multipath $map json
+以 JSON 格式显示
+多路径设备 $map 的信息。
+.
+.TP
+.B list|show wildcards
+显示接受 $format 的
+交互式命令所使用的
+格式通配符。
+见下文“格式通配符”。
+.
+.TP
+.B list|show config
+显示当前使用的配置，
+它源自默认值和
+配置文件
+\fI/etc/multipath.conf\fR
+中指定的值。
+.
+.TP
+.B list|show config local
+像 \fIshow config\fR 一样
+显示当前使用的配置，
+但将 devices 节
+限制为系统中
+实际存在的那些设备。
+.
+.TP
+.B list|show blacklist
+显示当前使用的
+黑名单规则，
+它源自默认值和
+配置文件
+\fI/etc/multipath.conf\fR
+中指定的值。
+.
+.TP
+.B list|show devices
+按名称显示
+所有可用的块设备，
+包括它们是否
+被列入黑名单的信息。
+.
+.TP
+.B list|show status
+显示每种可能状态下
+路径检查器的数量、
+受监控路径的数量，
+以及 multipathd 当前
+是否正在处理 uevent。
+.
+.TP
+.B list|show daemon
+显示 multipathd 守护进程的
+当前状态。
+.
+.TP
+.B reset maps|multipaths stats
+重置所有多路径设备的
+统计信息。
+.
+.TP
+.B reset map|multipath $map stats
+重置多路径设备 $map 的
+统计信息。
+.
+.TP
+.B add path $path
+将一条路径添加到
+受监控路径列表。
+$path 如 /sys/block 中
+所列（例如 sda）。
+.
+.TP
+.B remove|del path $path
+停止监控一条路径。
+$path 如 /sys/block 中
+所列（例如 sda）。
+.
+.TP
+.B add map|multipath $map
+将一个多路径设备添加到
+受监控设备列表。
+$map 可以是
+/sys/block 中所列的
+device-mapper 设备
+（例如 dm-0），
+也可以是多路径设备的别名
+（例如 mpath1），
+或多路径设备的 uid
+（例如
+36005076303ffc56200000000000010aa）。
+.
+.TP
+.B remove|del maps|multipaths
+移除所有多路径设备。
+.
+.TP
+.B remove|del map|multipath $map
+移除多路径设备 $map。
+.
+.TP
+.B resize map|multipath $map
+将映射 $map
+调整为给定大小。
+.
+.TP
+.B switch|switchgroup map|multipath $map group $group
+强制多路径设备
+切换到特定的路径组。
+$group 是路径组索引，
+从 1 开始。
+.
+.TP
+.B reconfigure
+重新读取配置，
+并重新加载所有
+已更改的多路径设备。
+这也会在启动时、
+服务重载时，
+或收到 SIGHUP 时发生。
+.
+.TP
+.B reconfigure all
+重新读取配置，
+并重新加载所有多路径设备，
+无论它们是否已更改。
+运行 \fImultipath -r\fR 时
+也会发生这种情况。
+.TP
+.B suspend map|multipath $map
+将映射 $map
+置于挂起状态。
+.
+.TP
+.B resume map|multipath $map
+使映射 $map
+从挂起状态恢复。
+.
+.TP
+.B reset map|multipath $map
+重新指定现有的
+device-mapper 表，
+使其使用多路径设备，
+而非其路径设备。
+.
+.TP
+.B reload map|multipath $map
+重新加载一个多路径设备。
+.
+.TP
+.B fail path $path
+将路径 $path
+置于失效状态。
+.
+.TP
+.B reinstate path $path
+使路径 $path
+从失效状态恢复。
+.
+.TP
+.B disablequeueing maps|multipaths
+禁用所有多路径设备上的
+排队。
+.
+.TP
+.B restorequeueing maps|multipaths
+在所有多路径设备上，
+将排队恢复为
+所配置的 \fIno_path_retry\fR 设置；
+这些设备的排队此前
+已被 \fIdisablequeueing\fR
+命令禁用。
+\fB注意：\fR如果
+\fIno_path_path_retry\fR
+设置为在所有路径失效后
+排队有限次数的重试，
+则在没有活动路径时，
+这不会启用排队。
+.
+.TP
+.B disablequeueing map|multipath $map
+禁用多路径映射 $map 上的
+排队。
+.
+.TP
+.B restorequeueing map|multipath $map
+在多路径映射 $map 上，
+将排队恢复为
+所配置的 \fIno_path_retry\fR 设置；
+该映射的排队此前
+已被 \fIdisablequeueing\fR
+命令禁用。
+\fB注意：\fR如果
+\fIno_path_path_retry\fR
+设置为在所有路径失效后
+排队有限次数的重试，
+则在没有活动路径时，
+这不会启用排队。
+.
+.TP
+.B forcequeueing daemon
+强制 multipathd 进入
+queue_without_daemon 模式，
+这样守护进程停止时，
+no_path_retry 排队
+不会被禁用。
+.
+.TP
+.B restorequeueing daemon
+恢复所配置的
+queue_without_daemon 模式。
+.
+.TP
+.B setprstatus map|multipath $map
+在 $map 上启用
+持久预留管理。
+.
+.TP
+.B setprstatus map|multipath $map pathlist $pathlist
+在 $map 上启用
+持久预留管理，
+并通知 multipathd
+已注册的路径，
+使其不尝试
+重新注册它们。
+.
+.TP
+.B unsetprstatus map|multipath $map
+在 $map 上禁用
+持久预留管理。
+.
+.TP
+.B getprstatus map|multipath $map
+获取 $map 当前的
+持久预留管理状态。
+.
+.TP
+.B getprkey map|multipath $map
+获取与 $map 关联的
+当前持久预留密钥。
+.
+.TP
+.B setprkey map|multipath $map key $key
+在 \fIprkeys_file\fR 中，
+将与 $map 关联的
+持久预留密钥
+设置为 $key。
+只有当 \fI/etc/multipath.conf\fR 中
+\fIreservation_key\fR
+设置为 \fBfile\fR 时，
+multipathd 才会使用此密钥。
+.
+.TP
+.B unsetprkey map|multipath $map
+从 \fIprkeys_file\fR 中
+移除与 $map 关联的
+持久预留密钥。
+只有当 \fI/etc/multipath.conf\fR 中
+\fIreservation_key\fR
+设置为 \fBfile\fR 时，
+这才会取消设置
+multipathd 使用的密钥。
+.
+.TP
+.B setmarginal path $path
+将 $path 移到
+边际路径组。
+该路径将留在
+边际路径组中，
+直到调用 \fIunsetmarginal\fR。
+只有启用了
+\fImarginal_pathgroups\fR，
+且未配置
+Shaky 路径检测方法时，
+此命令才会起作用
+（详情见 multipath.conf
+手册页）。
+.
+.TP
+.B unsetmarginal path $path
+将边际路径 $path
+返回其正常路径组。
+只有启用了
+\fImarginal_pathgroups\fR，
+且未配置
+Shaky 路径检测方法时，
+此命令才会起作用
+（详情见 multipath.conf
+手册页）。
+.
+.TP
+.B unsetmarginal map $map
+将 $map 中的
+所有边际路径
+返回其正常路径组。
+只有启用了
+\fImarginal_pathgroups\fR，
+且未配置
+Shaky 路径检测方法时，
+此命令才会起作用
+（详情见 multipath.conf
+手册页）。
+.
+.TP
+.B quit|exit
+结束交互式会话。
+.
+.TP
+.B shutdown
+停止 multipathd。
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "格式通配符"
+.\" ----------------------------------------------------------------------------
+.
+接受 $format 选项的
+multipathd 命令
+需要一个格式字符串。
+此字符串控制
+设备的打印方式，
+应包含格式通配符。
+打印设备时，
+这些通配符将被替换为
+相应的设备信息。
+支持以下通配符。
+.TP
+.B 多路径格式通配符
+.RS
+.TP 12
+.B %n
+设备名称。
+.TP
+.B %w
+设备 WWID（uuid）。
+.TP
+.B %d
+设备 sysfs 名称
+（dm-<minor_nr>）。
+.TP
+.B %F
+设备的 \fBfailback\fR 设置。
+对于延迟故障恢复，
+如果延迟故障恢复
+未在进行中，
+它将包含所配置的时间；
+否则，它将以秒为单位
+显示延迟故障恢复的
+当前进度。
+.TP
+.B %Q
+设备的 \fBno_path_retry\fR 设置。
+如果 no_path_retry
+设置为重试次数，
+则当设备不在恢复模式时，
+它将打印所配置的
+检查器重试次数；
+当设备在恢复模式下排队时，
+打印排队被禁用前的秒数；
+或当设备已禁用排队时，
+打印 \fIoff\fR。
+.TP
+.B %N
+设备的活动路径数。
+.TP
+.B %r
+设备的写保护设置，
+为 \fIro\fR 或 \fIrw\fR。
+.TP
+.B %t
+设备在 device-mapper 中的状态。
+如果设备被挂起，
+为 \fIsuspend\fR，
+否则为 \fIactive\fR。
+.TP
+.B %S
+设备大小，
+使用后缀 \fBK\fR、\fBM\fR、
+\fBG\fR、\fBT\fR 和 \fBP\fR，
+分别表示千字节、兆字节、
+吉字节、太字节和拍字节。
+.TP
+.B %f
+内核中 device-mapper 表的
+“features”字符串。
+.TP
+.B %x
+设备进入将使 IO 失败的
+状态的次数。
+这是 \fB%4\fR 通配符的别名。
+此值可用 '\fIreset map $map stats\fR' 命令重置。
+.TP
+.B %h
+设备表的
+硬件处理程序字符串。
+.TP
+.B %A
+multipathd 对设备
+采取的上一动作。
+此通配符供调试使用，
+因为理解其含义
+需要查看代码。
+.TP
+.B %0
+设备中的路径
+失效的次数。
+此值可用 '\fIreset map $map stats\fR' 命令重置。
+.TP
+.B %1
+multipathd 为设备
+发起路径组切换的次数。
+此值可用 '\fIreset map $map stats\fR' 命令重置。
+.TP
+.B %2
+multipathd 为设备
+加载新表的次数。
+此值可用 '\fIreset map $map stats\fR' 命令重置。
+.TP
+.B %3
+multipathd 在没有可用路径时
+排队所花费的
+近似秒数。
+此值可用 '\fIreset map $map stats\fR' 命令重置。
+.TP
+.B %4
+设备进入将使 IO 失败的
+状态的次数。
+这是 \fB%x\fR 通配符的别名。
+此值可用 '\fIreset map $map stats\fR' 命令重置。
+.TP
+.B %s
+设备的厂商/产品字符串。
+.TP
+.B %v
+设备的阵列厂商字符串。
+.TP
+.B %p
+设备的阵列产品字符串。
+.TP
+.B %e
+设备的阵列固件
+修订版字符串。
+.TP
+.B %G
+设备所用的外部库，
+对于原生 device-mapper
+多路径设备则为 \fB--\fR。
+参见
+.BR /etc/multipath.conf (5)
+中的“FOREIGN MULTIPATH SUPPORT”。
+.TP
+.B %g
+来自厂商特定 vpd 页的
+设备数据（如有）。
+目前 multipathd 支持
+HPE 3PAR / Primera / Alletra
+存储阵列的 VPD 页 0xc0。
+.TP
+.B %k
+设备实际的
+max_sectors_kb 设置
+（可能与所配置的不同）。
+.RE
+.
+.
+.TP
+.B 路径格式通配符
+.RS
+.TP 12
+.B %w
+设备 WWID（uuid）。
+.TP
+.B %i
+对于 SCSI 设备，
+为设备的
+Host:Channel:Id:Lun。
+对于 NVMe 设备，
+为设备的
+“控制器实例号”：“控制器 ID”：
+“命名空间实例号”：“命名空间 ID”。
+控制器和命名空间实例号
+与 NVMe 设备名称相符：
+“nvme<Controller_Instance_Number>n<Namespace_Instance_Number>”
+.TP
+.B %d
+设备 sysfs 名称。
+.TP
+.B %D
+设备主设备号:次设备号
+.TP
+.B %t
+设备的 device-mapper 状态，
+为 \fIactive\fR 或 \fIfailed\fR。
+.TP
+.B %o
+设备的离线状态。
+如果设备在 sysfs 中的
+“state”属性为
+“offline”（对于 SCSI）
+或“dead”（对于 NVMe），
+则显示“offline”。
+对于所有其他 sysfs 状态，
+显示“running”。
+.TP
+.B %T
+设备的 multipathd
+路径检查器状态。
+可能的状态有：
+.RS
+.TP 12
+.I ready
+设备已准备好处理 IO。
+.TP
+.I faulty
+设备不可用。
+.TP
+.I shaky
+设备无法处理 IO，
+但仍可访问
+以检查优先级。
+.TP
+.I ghost
+设备处于待机状态。
+.TP
+.I i/o pending
+检查器正在
+确定设备状态。
+.TP
+.I i/o timeout
+路径检查器已超时，
+使设备失效。
+.TP
+.I delayed
+设备看似可用，
+但因边际路径检查
+而被延迟。
+.TP
+.I undef
+设备不是多路径设备的
+一部分，或其路径检查器
+尚未运行。
+.PP
+.RE
+.TP
+.B %s
+设备的
+厂商/产品/修订版字符串。
+.TP
+.B %c
+设备的路径检查
+算法名称
+.TP
+.B %C
+距下一次在设备上运行
+路径检查器的进度，
+以秒为单位。
+.TP
+.B %p
+设备优先级。
+.TP
+.B %S
+设备大小，
+使用后缀 \fBK\fR、\fBM\fR、
+\fBG\fR、\fBT\fR 和 \fBP\fR，
+分别表示千字节、兆字节、
+吉字节、太字节和拍字节。
+.TP
+.B %z
+设备序列号。
+.TP
+.B %M
+设备的边际状态，
+为 \fImarginal\fR
+或 \fInormal\fR。
+.TP
+.B %m
+此设备作为其一条路径的
+多路径设备；
+如果此设备因离线
+而无法添加到某个设备，
+则为 \fI[offline]\fR；
+如果它不是任何
+多路径设备的一部分，
+则为 \fI[orphan]\fR。
+.TP
+.B %N
+设备的主机
+World Wide Node Name
+（WWNN）（如有）。
+.TP
+.B %n
+设备的目标
+World Wide Node Name
+（WWNN）（如有）。
+.TP
+.B %R
+设备的主机
+World Wide Port Name
+（WWPN）（如有）。
+.TP
+.B %r
+设备的目标
+World Wide Port Name
+（WWPN）（如有）。
+.TP
+.B %a
+设备的主机适配器名称
+（仅 SCSI 设备）。
+.TP
+.B %G
+设备所用的外部库，
+对于原生 device-mapper
+多路径设备则为 \fB--\fR。
+参见
+.BR /etc/multipath.conf (5)
+中的“FOREIGN MULTIPATH SUPPORT”。
+.TP
+.B %g
+来自厂商特定 vpd 页的
+设备数据（如有）。
+目前 multipathd 支持
+HPE 3PAR / Primera / Alletra
+存储阵列的 VPD 页 0xc0。
+.TP
+.B %0
+此设备失效的次数。
+.TP
+.B %P
+设备协议。参见
+.BR /etc/multipath.conf (5).
+.TP
+.B %I
+设备初始化状态。
+已完全初始化的设备
+显示为 \fIok\fR。
+.TP
+.B %L
+设备 SCSI LUN ID，
+以十六进制格式表示。
+这仅对 SCSI 设备有意义。
+.TP
+.B %A
+设备的 ALUA
+Target Port Group ID
+（如适用）。
+.TP
+.B %k
+设备实际的
+max_sectors_kb 设置
+（可能与所配置的不同）。
+.RE
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "systemd 集成"
+.\" ----------------------------------------------------------------------------
+.
+在编译时启用 systemd 支持时，
+会安装两个 systemd 服务文件，
+\fImultipathd.service\fR 和
+\fImultipathd.socket\fR。
+如果启用，
+\fImultipathd.socket\fR 服务
+指示 systemd 拦截
+CLI 命令套接字，
+这样任何对 CLI 接口的调用
+都会在需要时
+启动守护进程。
+\fImultipathd.service\fR 文件
+包含控制多路径守护进程的
+定义。
+守护进程本身使用
+\fBsd_notify\fR(3) 接口
+与 systemd 通信。
+识别以下单元关键字：
+.
+.TP
+.B WatchdogSec=
+启用 systemd 的
+内部看门狗。
+multipath 将通过
+\fBsd_notify\fR(3)
+向 systemd 发送通知，
+以重置看门狗。
+如果指定，
+\fIpolling_interval\fR 和
+\fImax_polling_interval\fR 设置
+将被看门狗设置覆盖。
+请注意，207 之前的 systemd
+存在问题，
+会妨碍 systemd 提供的
+看门狗正确工作。
+因此看门狗默认不启用，
+必须通过更新
+\fImultipathd.service\fR 文件
+手动启用。
+.
+.TP
+.B OOMScoreAdjust=
+覆盖内部 OOM 调整机制。
+.
+.TP
+.B LimitNOFILE=
+覆盖 \fImax_fds\fR 配置设置。
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "参见"
+.\" ----------------------------------------------------------------------------
+.
+.BR multipathc (8),
+.BR multipath (8),
+.BR kpartx (8)
+.RE
+.BR sd_notify (3),
+.BR systemd.service (5).
+.
+.
+.\" ----------------------------------------------------------------------------
+.SH "作者"
+.\" ----------------------------------------------------------------------------
+.
+\fImultipath-tools\fR 由
+Christophe Varoqui
+<christophe.varoqui@opensvc.com>
+和其他人开发。
+.\" EOF
