@@ -1,0 +1,95 @@
+.ll 140
+'\" -*- coding: UTF-8 -*-
+.\" A man page for fstab-decode(8).
+.\"
+.\" Copyright (C) 2006 Red Hat, Inc. All rights reserved.
+.\"
+.\" This copyrighted material is made available to anyone wishing to use,
+.\" modify, copy, or redistribute it subject to the terms and conditions of the
+.\" GNU General Public License v.2.
+.\"
+.\" This program is distributed in the hope that it will be useful, but WITHOUT
+.\" ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+.\" FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+.\" more details.
+.\"
+.\" You should have received a copy of the GNU General Public License along
+.\" with this program; if not, write to the Free Software Foundation, Inc.,
+.\" 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+.\"
+.\" Author: Miloslav Trmac <mitr@redhat.com>
+.TH "FSTAB\-DECODE" "9" "May 2006" "sysvinit " "系统管理命令"
+
+.SH "名称"
+fstab-decode \- 以 fstab 编码的参数
+运行命令
+
+.SH "概述"
+.B fstab-decode
+.IR COMMAND " [" ARGUMENT " \&.\|.\|.\&]"
+
+.SH "描述"
+.B fstab-decode
+解码指定
+.IR ARGUMENT
+中的转义（如换行符
+和其他空白），
+并用它们运行
+.IR COMMAND 。
+参数转义使用与
+.IR /etc/fstab "、" /etc/mtab " 和 " /proc/mtab
+中路径转义相同的规则。
+
+本质上，\fBfstab-decode\fR
+可在任何想把多个参数
+作为命令行参数列表
+传递给命令时使用。
+它把这样的输出：
+
+.nf
+/root
+/mnt/remote-disk
+/home
+.fi
+
+变成一长串参数，形如
+“/root /mnt/remote-disk /home”。
+当需要同时处理多个
+文件系统时，这会很有用。
+例如，可用它卸载多个
+NFS 共享。此程序还会
+移除空白和其他可能导致
+\fBmount\fR(8) 或 \fBumount\fR(8)
+失败的字符。
+
+.SH "退出状态"
+.B fstab-decode
+若
+.I COMMAND
+无法运行，则以状态 127 退出。
+否则以
+.IR COMMAND
+返回的状态退出。
+
+.SH "示例"
+以下示例读取
+.IR fstab "，"
+找出所有 VFAT 文件系统，
+并打印其挂载点
+（即
+.I fstab
+文件中的第 2 个参数）。
+.B fstab-decode
+随后运行指定程序
+\fBumount\fR(8)，
+并把 VFAT 挂载点列表
+传递给它。
+这会卸载所有 VFAT 分区。
+
+.nf
+.B fstab-decode umount $(awk \[aq]$3 == \[dq]vfat\[dq] { print $2 }\[aq] \
+/etc/fstab)
+.fi
+
+.SH "参见"
+.BR fstab (5)
