@@ -1,0 +1,340 @@
+.ll 140
+.\"     Title: cryptsetup-resize
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: cryptsetup 2.8.4
+.\"  Language: Chinese
+.\"
+.TH "CRYPTSETUP\-RESIZE" "9" "2026-03-11" "cryptsetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup-resize \- 调整活动映射的大小
+.SH "概述"
+.sp
+\fBcryptsetup \fIresize\fP [<options>] <name>\fP
+.SH "描述"
+.sp
+调整活动映射 <name> 的大小。
+.sp
+如果未指定 \-\-size
+（以 512 字节扇区为单位）
+或 \-\-device\-size，
+大小将根据底层设备计算。
+对于 LUKS，它是底层设备的大小
+减去为 LUKS 头部保留的区域
+（见 \fBluksDump\fP 命令中的
+数据载荷偏移量）。
+对于 plain crypt 设备，
+使用整个设备大小。
+.sp
+注意，这不会改变原始设备的
+几何结构；它只是改变原始设备中
+有多少扇区在映射设备中表示。
+.sp
+如果 cryptsetup 检测到活动设备的
+卷密钥已加载到内核密钥环服务中，
+resize 操作会先尝试使用令牌
+检索该密钥。
+只有失败时，它才会询问口令
+以解锁密钥槽（LUKS）
+或重新派生卷密钥（plain 模式）。
+LUKS2 设备默认使用内核密钥环。
+.sp
+\fB<options>\fP 可以是 [\-\-size, \-\-device\-size, \-\-token\-id, \-\-token\-only, \-\-token\-type, \-\-key\-slot, \-\-key\-file, \-\-keyfile\-size, \-\-keyfile\-offset, \-\-timeout, \-\-disable\-external\-tokens, \-\-disable\-locks, \-\-disable\-keyring, \-\-volume\-key\-keyring, \-\-verify\-passphrase, \-\-timeout, \-\-external\-tokens\-path]。
+.SH "选项"
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+抑制所有确认问题。
+请谨慎使用！
+.sp
+如果未指定
+\-\-verify\-passphrase 选项，
+此选项还会关闭口令验证。
+.RE
+.sp
+\fB\-\-debug\fP 或 \fB\-\-debug\-json\fP
+.RS 4
+以调试模式运行，
+输出完整的诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.sp
+如果使用 \-\-debug\-json，
+还会打印额外的
+LUKS2 JSON 数据结构。
+.RE
+.sp
+\fB\-\-device\-size\fP \fIsize[units]\fP
+.RS 4
+设置设备的新大小。
+如果未设置，
+则使用真实的设备大小。
+.sp
+如果未指定单位后缀，
+大小以字节为单位。
+.sp
+单位后缀可以是表示
+512 字节扇区的 S，
+表示以 1024 为基数的单位的
+K/M/G/T（或 KiB、MiB、GiB、TiB），
+或表示以 1000 为基数
+（SI 尺度）的 KB/MB/GB/TB。
+.RE
+.sp
+\fB\-\-disable\-external\-tokens\fP
+.RS 4
+禁用加载外部 LUKS2 令牌的插件。
+.RE
+.sp
+\fB\-\-disable\-keyring\fP
+.RS 4
+不要将卷密钥加载到内核密钥环中；
+而是直接将其存储在
+dm\-crypt 目标中。
+此选项仅支持 LUKS2 类型。
+.RE
+.sp
+\fB\-\-disable\-locks\fP
+.RS 4
+禁用磁盘上元数据的锁保护。
+此选项仅对 LUKS2 有效，
+对其他格式将被忽略。
+.sp
+\fB警告\fP：除非在无法执行
+锁定的受限环境中运行 cryptsetup
+（无法使用 /run 目录），
+否则请勿使用此选项。
+.RE
+.sp
+\fB\-\-external\-tokens\-path\fP \fI<absolute path>\fP
+.RS 4
+覆盖 cryptsetup 搜索外部令牌
+处理程序（或令牌插件）的
+系统目录路径。
+它必须是绝对路径
+（以 \*(Aq/\*(Aq 字符开头）。
+.RE
+.sp
+\fB\-\-header\fP \fI<device or file storing the LUKS header>\fP
+.RS 4
+使用分离的（独立的）元数据
+设备或文件，其中存储着
+LUKS 头部。
+此选项允许将密文和
+LUKS 头部存储在不同的设备上。
+.sp
+对于更改 LUKS 头部的命令
+（例如 \fIluksAddKey\fP），
+请直接将存有 LUKS 头部的
+设备或文件指定为 LUKS 设备。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-key\-description\fP \fItext\fP
+.RS 4
+设置密钥环中将用于
+获取口令的密钥描述。
+.RE
+.sp
+\fB\-\-key\-file\fP, \fB\-d\fP \fIfile\fP
+.RS 4
+从文件中读取口令。
+.sp
+如果给出的名称是 "\-"，
+则从标准输入读取口令。
+在这种情况下，
+读取不会在换行符处停止。
+.sp
+更多信息请参阅
+\fBcryptsetup\fP(8) 中的
+\fINOTES ON PASSPHRASE PROCESSING\fP
+一节。
+.RE
+.sp
+\fB\-\-keyfile\-offset\fP \fIvalue\fP
+.RS 4
+跳过密钥文件开头的
+\fIvalue\fP 字节。
+.RE
+.sp
+\fB\-\-keyfile\-size\fP, \fB\-l\fP \fIvalue\fP
+.RS 4
+从密钥文件中最多读取
+\fIvalue\fP 字节。
+默认读取整个文件，
+上限为编译时内置的最大值，
+可用 \-\-help 查询。
+提供超过编译时内置最大值的数据
+会中止操作。
+.sp
+例如，此选项可用于
+截断尾随的换行符。
+如果同时给出 \-\-keyfile\-offset，
+大小计数从偏移量之后开始。
+.RE
+.sp
+\fB\-\-key\-slot\fP, \fB\-S\fP \fI<0\-N>\fP
+.RS 4
+对于添加密钥材料的 LUKS 操作，
+此选项允许指定为新密钥
+选择哪个密钥槽。
+.sp
+密钥槽的最大数量取决于
+LUKS 版本。
+LUKS1 最多可有 8 个密钥槽。
+LUKS2 根据密钥槽区域大小
+和密钥大小最多可有 32 个密钥槽，
+但对于 LUKS2，
+有效的密钥槽 ID 始终可以
+在 0 到 31 之间。
+.RE
+.sp
+\fB\-\-size\fP, \fB\-b\fP \fI<number of 512 byte sectors>\fP
+.RS 4
+以 512 字节扇区为单位
+设置设备大小。
+.RE
+.sp
+\fB\-\-timeout\fP, \fB\-t\fP \fIseconds\fP
+.RS 4
+通过终端输入口令时，
+超时前等待的秒数。
+每次询问口令时它都相关。
+与 \-\-key\-file 一起使用时
+它没有效果。
+.sp
+当系统不应因用户不输入口令
+而停滞时，此选项很有用，
+例如在启动期间。
+默认值为 0 秒，
+表示永远等待。
+.RE
+.sp
+\fB\-\-token\-id\fP
+.RS 4
+指定要使用哪个令牌，
+并允许令牌 PIN 提示
+优先于交互式密钥槽口令提示。
+如果省略，
+在继续进行口令提示之前，
+将检查所有可用令牌
+（不受 PIN 保护的令牌）。
+.RE
+.sp
+\fB\-\-token\-only\fP
+.RS 4
+如果基于令牌的密钥槽解锁失败，
+则不再继续该操作。
+不使用此选项时，
+该操作会询问口令以继续进行。
+.sp
+它允许受 PIN 保护的
+LUKS2 令牌优先于
+交互式密钥槽口令提示。
+.RE
+.sp
+\fB\-\-token\-type\fP \fItype\fP
+.RS 4
+将有资格进行操作的令牌
+限制为特定的令牌 \fItype\fP。
+在未指定 \-\-token\-id 时
+最为有用。
+.sp
+它允许受 PIN 保护的
+LUKS2 \fItype\fP 令牌优先于
+交互式密钥槽口令提示。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-verify\-passphrase\fP, \fB\-y\fP
+.RS 4
+交互式询问口令时，
+询问两次，
+如果两次输入不匹配则报错。
+从文件或标准输入输入时
+会被忽略。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.sp
+\fB\-\-volume\-key\-keyring\fP \fI<key description>\fP
+.RS 4
+使用存储在密钥环中的卷密钥。
+这允许在不给出口令的情况下
+打开 \fIluks\fP 和 \fIplain\fP
+设备类型。
+.sp
+对于 LUKS，密钥及相关类型
+必须可从用户空间读取，
+以便在激活前验证卷密钥摘要。
+对于正在重新加密的设备，
+该选项可以使用两次，
+以同时指定旧的和新的卷密钥。
+.sp
+对于 PLAIN 类型，
+用户必须确保密钥环中的密钥
+自激活以来保持不变。
+否则，密钥意外变更后
+重新加载密钥可能导致数据损坏。
+.sp
+\fI<key description>\fP 使用
+与 keyctl 兼容的语法。
+它可以是数字密钥 ID，
+也可以是格式为
+\fI%<key type>:<key name>\fP
+的字符串名称。
+另请参阅 \fBkeyctl\fP(1) 的
+\fBKEY IDENTIFIERS\fP 一节。
+未指定 \fI%<key type>:\fP 前缀时，
+我们假定密钥类型为
+\fIuser\fP（默认类型）。
+.RE
+.SH "报告缺陷"
+.sp
+请在 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+或
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "中报告缺陷。"
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8) 和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "的一部分。"
