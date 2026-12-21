@@ -1,0 +1,646 @@
+.ll 140
+.\" Copyright (c) 2005-2006 Yura Pakhuchiy.
+.\" Copyright (c) 2005 Richard Russon.
+.\" Copyright (c) 2006-2009 Szabolcs Szakacsits.
+.\" Copyright (c) 2009-2014 Jean-Pierre Andre
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.TH "NTFS-3G" "9" "Aug 2021" "ntfs-3g 2022.10.3" "系统管理命令"
+.SH "名称"
+ntfs-3g \- Third Generation Read/Write NTFS Driver
+.SH "概述"
+.B ntfs-3g
+\fB[-o \fIoption\fP\fB[,...]]\fR
+.I volume mount_point
+.br
+.B mount \-t ntfs-3g
+\fB[-o \fIoption\fP\fB[,...]]\fR
+.I volume mount_point
+.br
+.B lowntfs-3g
+\fB[-o \fIoption\fP\fB[,...]]\fR
+.I volume mount_point
+.br
+.B mount \-t lowntfs-3g
+\fB[-o \fIoption\fP\fB[,...]]\fR
+.I volume mount_point
+.SH "描述"
+\fBntfs-3g\fR 是一个 NTFS 驱动程序，
+可以创建、删除、重命名、移动
+文件、目录、硬链接和流；
+可以读写文件，
+包括流、稀疏文件和
+透明压缩文件；可以处理
+符号链接、设备和 FIFO 等
+特殊文件；此外还提供
+标准的文件所有权和权限管理，
+包括 POSIX ACL。
+.PP
+它有 \fBntfs-3g\fR 和
+\fBlowntfs-3g\fR 两种变体，
+二者的少数差异见下文
+相关选项的说明。
+.PP
+要挂载的 \fIvolume\fR 可以是
+块设备，也可以是镜像文件，
+既可用 mount 命令挂载，
+也可直接启动驱动程序。
+.SS "Windows 休眠与快速重启"
+在可双启动 Windows 或 Linux
+的计算机上，启动 Linux 前
+必须完全关闭 Windows，
+否则内部磁盘上的 NTFS
+文件系统可能处于不一致状态，
+Linux 所作的更改也可能
+被 Windows 忽略。
+.P
+因此，启动 Linux 时
+不能让 Windows 处于休眠状态，
+以避免不一致。此外，
+较新 Windows 系统提供的
+快速重启功能也必须禁用。
+以管理员身份运行以下
+Windows 命令即可同时禁用
+休眠和快速重启：
+.RS
+.sp
+powercfg /h off
+.sp
+.RE
+若 Windows 处于休眠状态，
+或启用了快速重启，
+内部磁盘上的分区将被强制
+以只读模式挂载。
+.SS "访问处理与安全"
+默认情况下，文件和目录
+归挂载进程的有效用户
+和有效组所有，
+且所有人都有完整的读、
+写、执行和目录浏览权限。
+你也可以将权限只分配给
+单个用户，方法是使用
+.B uid
+和/或
+.B gid
+选项，并配合
+.B umask,
+或
+.B fmask
+和
+.B dmask
+选项。
+.PP
+这样做时，所有 Windows 用户
+都能完全访问由
+.B ntfs-3g.
+创建的文件。
+.PP
+但是，通过设置
+\fBpermissions\fR 选项，
+你可以充分利用 POSIX 定义的
+所有权和权限功能。此外，
+通过定义 Windows 到 Linux 的
+用户映射，所有权和权限
+甚至会应用于 Windows 用户，
+反之亦然。
+.PP
+若
+.B ntfs-3g
+被设置为 setuid-root，
+则非 root 用户也将能够
+挂载卷。
+.SS "Windows 文件名兼容性"
+NTFS 支持多种文件名命名空间：
+DOS、Win32 和 POSIX。
+\fBntfs-3g\fR 驱动程序虽能处理
+全部这些命名空间，但出于
+最大可移植性和互操作性，
+它总是以 POSIX 命名空间
+创建新文件。这意味着文件名
+区分大小写，且除 '/' 和
+空字符 '\\0' 外均允许。
+这在 Windows 上完全合法，
+尽管某些应用程序可能会困惑。
+可使用 \fBwindows_names\fP 选项
+对新文件名施加 Windows 限制。
+.SS "备用数据流 (ADS)"
+NTFS 将所有数据都存储在流中。
+每个文件恰有一个未命名数据流，
+并可有许多命名数据流。
+文件大小即其未命名数据流的大小。
+默认情况下，\fBntfs-3g\fR 只读取
+未命名数据流。
+.PP
+使用 \fBstreams_interface=windows\fP
+选项并配合 ntfs-3g 驱动程序
+（lowntfs-3g 无法使用），
+你将能够读取任何命名数据流，
+只需在冒号后指定流名称即可。
+例如：
+.RS
+.sp
+cat some.mp3:artist
+.sp
+.RE
+命名数据流的行为与普通文件相同，
+因此你可以读取、写入它们，
+甚至删除它们（使用 rm）。
+要列出文件拥有的全部命名数据流，
+可获取 \fBntfs.streams.list\fP
+扩展属性。
+.SH "选项"
+以下是 \fBntfs-3g\fR 接受的
+选项概要。
+.TP
+.B acl
+启用在创建的文件上设置
+Posix ACL，并用其进行访问控制。
+此选项仅在特定构建中可用。
+当存在用户映射文件且未设置
+.B permissions
+挂载选项时，默认设置此选项。
+.TP
+.B allow_other
+此选项覆盖将文件访问限制为
+挂载文件系统之用户的安全措施。
+此选项只允许 root 使用，
+但该限制可被 /etc/fuse.conf
+文件中的 \fBuser_allow_other\fP
+选项覆盖。
+.TP
+.B atime, noatime, relatime
+.B atime
+选项在每次访问时更新
+inode 访问时间。
+
+.B noatime
+选项禁用 inode 访问时间更新，
+这可以加快文件操作，
+并防止休眠（笔记本）磁盘
+过于频繁地转起，
+从而节省能源并延长磁盘寿命。
+
+.B relatime
+选项与
+.B noatime.
+非常相似。
+它相对于修改时间或
+变更时间更新 inode 访问时间。
+仅当先前的访问时间早于
+当前修改时间或变更时间时，
+才更新访问时间。与
+.B noatime
+不同，此选项不会破坏
+需要知道文件自上次修改以来
+是否被读过的应用程序。
+这是默认行为。
+.TP
+.B big_writes
+此选项防止 fuse 将写缓冲区
+拆分为 4K 的块，
+使大写缓冲区能从应用程序
+在一步内传输
+（不超过某个系统限制，
+通常为 128K 字节）。
+.TP
+.B compression
+此选项启用在标记为压缩的
+目录中创建新的透明压缩文件。
+目录通过在其 Windows 属性中
+设置第 11 位（值 0x00000800）
+而标记为压缩。在这样的目录中，
+新文件以压缩形式创建，
+新子目录本身也标记为压缩。
+该选项和标志对现有文件
+没有影响。目前这是默认选项。
+.TP
+.B debug
+使 ntfs-3g（或 lowntfs-3g）
+打印来自 libntfs-3g 和 FUSE 的
+大量调试输出。
+.TP
+.B delay_mtime[= value]
+仅当文件关闭时，或距上次更新
+已过去指定的延迟时，
+才更新文件的文件修改时间
+和文件变更时间。参数为
+秒数，默认值为 60。
+这主要适用于长时间保持打开、
+且在写入时大小不变的大文件，
+例如数据库或以 loop 方式
+挂载的文件系统镜像。
+.TP
+.BI dmask= value
+设置不存在的目录权限的位掩码。
+值以八进制给出。默认值为 0，
+表示所有人都有完全访问权限。
+.TP
+.B efs_raw
+此选项应仅用于备份或恢复情形。
+它改变文件的表观大小以及
+读写操作的行为，
+使加密文件能够在不解密的
+情况下保存和恢复。
+\fBuser.ntfs.efsinfo\fP 扩展属性
+也必须保存和恢复，
+文件才能解密。
+.TP
+.BI fmask= value
+设置不存在的文件权限的位掩码。
+值以八进制给出。默认值为 0，
+表示所有人都有完全访问权限。
+.TP
+.B force
+此选项已过时。它已被
+\fBrecover\fR 和 \fBnorecover\fR
+选项取代。
+.TP
+.B hide_dot_files
+对名称首字符为点号的
+已创建文件和目录，
+在 NTFS 属性中设置隐藏标志。
+这类文件和目录通常不出现在
+目录列表中，设置标志后，
+它们也不会出现在 Windows
+目录显示中。当文件以新名称
+重命名或链接时，隐藏标志会
+按最新名称调整。
+.TP
+.B hide_hid_files
+在目录列表中隐藏隐藏文件
+和隐藏目录，隐藏文件和目录
+即 NTFS 属性中设置了隐藏标志者。
+使用命令中的通配符时，
+隐藏文件不会被选中，
+但所有文件和目录仍可按
+完整名称访问，例如你总是可以
+用 "ls \-ld '$RECYCLE.BIN'"
+显示 Windows 回收站目录。
+.TP
+.B ignore_case \fP(only with lowntfs-3g)
+访问文件时忽略字符大小写
+（\fBFOO\fR、\fBFoo\fR、\fBfoo\fR
+等表示同一文件）。
+所有文件在目录列表中
+都以小写显示。
+.TP
+.B inherit
+创建新文件时，按父目录中
+定义的继承规则设置其初始保护。
+这些规则偏离 Posix 规范，
+但能带来更好的 Windows
+兼容性。此选项要生效，
+需要 \fBpermissions\fR（或 **acl**）
+选项或有效的用户映射文件。
+.TP
+.BI locale= value
+当想要特定语言的 locale 环境时，
+此选项可能有用。
+但不建议使用，因为它会导致
+含有不可翻译字符的文件
+不可见。
+.TP
+.BI max_read= value
+使用此选项可设置读操作的
+最大大小。默认值为无穷大。
+注意，读请求的大小无论如何
+都受系统限制（通常为 128kbyte）。
+.TP
+.B no_def_opts
+默认情况下，ntfs-3g 的行为
+如同设置了 \fBsilent\fP
+（未启用权限时忽略权限错误）、
+\fBallow_other\fP（允许任何用户
+访问文件）和 \fBnonempty\fP
+（允许挂载到非空目录），
+而 \fBno_def_opts\fP 取消
+这些默认选项。
+.TP
+.B no_detach
+使 ntfs-3g 不与终端分离，
+并打印一些调试输出。
+.TP
+.B nocompression
+此选项禁用在标记为压缩的
+目录中创建新的透明压缩文件。
+现有压缩文件仍可读取和更新。
+.TP
+.B norecover
+不要尝试挂载未被 Windows
+正确卸载的分区。
+.TP
+.B permissions
+在创建的文件上设置标准权限，
+并使用标准访问控制。
+当存在用户映射文件时，
+默认设置此选项。
+.TP
+.B posix_nlink
+按 POSIX 规范计算文件或目录的
+硬链接计数。未设置此选项时，
+目录的计数设为 1，
+且计入文件的短名称。
+使用此选项会有一些代价，
+因为计数未存储，必须计算。
+.TP
+.B recover
+恢复并尝试挂载未被 Windows
+正确卸载的分区。
+Windows 日志文件会被清除，
+这可能导致不一致。
+目前这是默认选项。
+.TP
+.B remove_hiberfile
+当 NTFS 卷处于休眠状态时，
+读写挂载会被拒绝，
+并强制只读挂载。
+需要恢复 Windows 并正确关闭它，
+或使用此选项，它将删除
+Windows 休眠文件。请注意，
+这意味着保存的 Windows 会话
+将完全丢失。使用此选项
+后果自负。
+.TP
+.B ro
+以只读方式挂载文件系统。
+当 Windows 处于休眠状态或
+NTFS 日志文件不干净时有用。
+.TP
+.B show_sys_files
+在目录列表中显示元文件。
+否则默认行为是隐藏元文件，
+元文件是用于存储 NTFS 结构的
+特殊文件。请注意，即使指定了
+此选项，由于 glibc 缺陷，
+文件 "$MFT" 也可能不可见。此外，
+无论 \fBshow_sys_files\fP 如何，
+所有文件都可按名称访问，
+例如你总是可以执行
+命令 "ls \-l '$UpCase'"。
+.TP
+.B silent
+当未设置 \fBpermissions\fR 选项
+且未定义用户映射文件时，
+对 chmod 和 chown 操作以及
+权限检查错误什么都不做，
+且不返回任何错误。
+此选项默认开启，
+当将其关闭时
+（通过 \fBno_def_opts\fP 选项），
+必须设置所有权和权限参数。
+.TP
+.BI special_files= mode
+此选项选择表示要创建的
+特殊文件（符号链接、套接字、
+fifo、字符设备或块设备）的模式。
+\fImode\fP 可以是 \fBinterix\fR
+或 \fBwsl\fR，且无论选择哪种模式，
+任一模式的现有文件都会被识别。
+Interix 是传统模式，默认使用，
+wsl 可与 Windows WSL 互操作，
+但与 Windows 10 之前的
+Windows 版本不兼容。
+两种模式都不能与 Windows 互操作。
+.TP
+.BI streams_interface= mode
+此选项控制用户如何访问
+备用数据流（ADS），
+即命名数据流。\fImode\fP 可设为
+\fBnone\fR、\fBwindows\fR 或
+\fBxattr\fR 之一。若选项设为
+\fBnone\fR，用户将无法访问
+命名数据流。若设为 \fBwindows\fR
+（lowntfs-3g 无法使用），
+则用户可像在 Windows 中一样
+访问它们（例如 cat file:stream）。
+若设为 \fBxattr\fR，则命名数据流
+映射为扩展属性，用户可使用
+\fB{get,set}fattr\fR 工具操作它们。
+默认值为 \fBxattr\fR。
+.TP
+\fBuid=\fP\fIvalue\fP and \fBgid=\fP\fIvalue\fP
+设置文件和目录的所有者和组。
+值为数值。默认值为当前进程的
+uid 和 gid。
+.TP
+.BI umask= value
+设置不存在的文件和目录权限的
+位掩码。值以八进制给出。
+默认值为 0，表示所有人都有
+完全访问权限。
+.TP
+.BI usermapping= file-name
+使用文件 \fIfile-name\fP 作为
+用户映射文件，而非默认的
+\fB.NTFS-3G/UserMapping\fP。
+若 \fIfile-name\fP 定义了完整路径，
+文件必须位于先前已挂载的
+分区上。若它定义了相对路径，
+则相对于正在挂载的 NTFS
+分区的根目录解释。
+.P
+.RS
+当定义了用户映射文件时，
+\fBuid=\fP、\fBgid=\fP、
+\fBumask=\fP、\fBfmask=\fP、
+\fBdmask=\fP 和 \fBsilent\fP
+选项将被忽略。
+.RE
+.TP
+.B user_xattr
+与 \fBstreams_interface=\fP\fIxattr\fP
+相同。
+.TP
+.B windows_names
+此选项防止以 Windows 不允许的
+名称创建文件、目录和
+扩展属性，因为
+.RS
+.RS
+.sp
+- 它包含某个不允许的字符，
+.br
+- 或最后一个字符是空格或点号，
+.br
+- 或名称是保留名称。
+.sp
+.RE
+禁止的字符是九个字符
+即 " * / : < > ? \\ | 以及
+编码小于 0x20 的字符，
+保留名称是 CON、PRN、AUX、NUL、
+COM1..COM9、LPT1..LPT9，
+无后缀或其后跟点号。
+.sp
+现有的这类文件仍可读取
+（并重命名）。
+.RE
+.SH "用户映射"
+NTFS 使用特定的 id 记录文件
+所有权，而不是 Linux 使用的
+\fBuid\fP（用户 id）和 \fBgid\fP
+（组 id）。因此，必须定义
+这些 id 之间的映射，
+所有权才能记录到 NTFS 文件中
+并被识别。
+.P
+默认情况下，此映射取自
+位于 NTFS 分区中的文件
+\fB.NTFS-3G/UserMapping\fP。
+可使用 \fBusermapping=\fP 选项
+定义另一个位置。当设置了
+**permissions** 选项且未找到
+映射文件时，使用默认映射。
+.P
+用户映射文件中的每一行
+定义一个映射。它由冒号分隔的
+三个字段组成。第一个字段标识
+\fBuid\fP，第二个字段标识
+\fBgid\fP，第三个字段标识
+相应的 NTFS id，称为 \fBSID\fP。
+\fBuid\fP 和 \fBgid\fP 是可选的，
+不建议为同一 \fBSID\fP
+同时定义两者。
+.P
+若不需要与 Windows 互操作，
+你可以使用 \fBpermissions\fP 选项
+定义标准映射。或者，你可以
+通过设置单个无 uid 和 gid 的
+默认映射来定义自己的映射。
+在这两种情况下，在 Linux 上
+创建的文件对 Windows 而言
+将显示为归外部用户所有，
+在 Windows 上创建的文件
+对 Linux 而言将显示为归
+root 所有。只需复制下面的示例，
+并将 9 位和 10 位数字替换为
+不大于 4294967295 的任意数字。
+所得行为与在未设置所有权选项
+且无用户映射文件可用时，
+设置了 \fBpermission\fP 选项的
+行为相同。
+.RS
+.sp
+.B ::S-1-5-21-3141592653-589793238-462643383-10000
+.sp
+.RE
+若需要与 Windows 强互操作，
+则必须为两个系统都知道的
+每个用户和组定义映射，
+且必须收集 Windows 使用的
+\fBSID\fP。这将得到如下
+用户映射文件：
+.RS
+.sp
+.B john::S-1-5-21-3141592653-589793238-462643383-1008
+.B mary::S-1-5-21-3141592653-589793238-462643383-1009
+.B :smith:S-1-5-21-3141592653-589793238-462643383-513
+.B ::S-1-5-21-3141592653-589793238-462643383-10000
+.sp
+.RE
+.P
+可使用 \fBntfsusermap\fP 工具
+创建这样的用户映射文件。
+.SH "示例"
+将 /dev/sda1 挂载到 /mnt/windows：
+.RS
+.sp
+.B ntfs-3g /dev/sda1 /mnt/windows
+.RE
+或
+.RS
+.B mount -t ntfs-3g /dev/sda1 /mnt/windows
+.sp
+.RE
+将 ntfs 数据分区 /dev/sda3
+挂载到 /mnt/data，
+并应用标准 Linux 权限：
+.RS
+.sp
+.B ntfs-3g -o permissions /dev/sda3 /mnt/data
+.RE
+或
+.RS
+.B mount -t ntfs-3g -o permissions /dev/sda3 /mnt/data
+.sp
+.RE
+将 /dev/sda5 只读挂载到
+/home/user/mnt，并使 uid 为
+1000 的用户成为所有文件的所有者：
+.RS
+.sp
+.B ntfs-3g /dev/sda5 /home/user/mnt \-o ro,uid=1000
+.sp
+.RE
+上述的 /etc/fstab 条目
+（第六个也是最后一个字段
+必须为零，以避免启动时
+进行文件系统检查）：
+.RS
+.sp
+.B /dev/sda5 /home/user/mnt ntfs\-3g ro,uid=1000 0 0
+.sp
+.RE
+卸载 /mnt/windows：
+.RS
+.sp
+.B umount /mnt/windows
+.sp
+.RE
+.SH "退出状态"
+为便于在脚本中使用
+.B ntfs-3g
+驱动程序，会返回一个退出代码，
+以指示卷的可挂载状态。
+值 0 表示成功，
+所有其他值都表示错误。
+唯一的错误代码记录在
+.BR ntfs-3g.probe (8)
+手册页中。
+.SH "已知问题"
+请参见
+.RS
+.sp
+https://github.com/tuxera/ntfs-3g/wiki/NTFS-3G-FAQ
+.sp
+.RE
+以了解常见问题和已知问题。
+若你在该软件的最新版本中
+发现了新问题，请提交一个
+ntfs-3g issue 详细描述它，
+以便开发团队了解该问题
+并加以处理：
+.RS
+.sp
+https://github.com/tuxera/ntfs-3g/issues
+.sp
+.RE
+.SH "作者"
+.B ntfs-3g
+以 ntfsmount 和 libntfs 为基础，
+并对其作了重大改进，
+ntfsmount 和 libntfs 由
+Yura Pakhuchiy 和 Linux-NTFS
+团队编写。改进工作已经完成，
+ntfs-3g 项目由长期从事
+Linux-NTFS 工作的开发者
+Szabolcs Szakacsits
+（szaka@tuxera.com）发起，
+目前也由他领导。
+.SH "致谢"
+多年来，多人作出了英勇努力，
+往往持续五年或更久，
+从而造就了 ntfs-3g 驱动程序。
+其中最重要的是
+Anton Altaparmakov、
+Jean-Pierre André、Erik Larsson、
+Richard Russon、
+Szabolcs Szakacsits、
+Yura Pakhuchiy、Yuval Fledel，
+以及开创性的 FUSE 文件系统
+开发框架的作者 Miklos Szeredi。
+.SH "参见"
+.BR ntfs-3g.probe (8),
+.BR ntfsprogs (8),
+.BR attr (5),
+.BR getfattr (1)
