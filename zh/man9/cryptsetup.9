@@ -1,0 +1,1018 @@
+.ll 140
+.\"     Title: cryptsetup
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: cryptsetup 2.8.4
+.\"  Language: Chinese
+.\"
+.TH "CRYPTSETUP" "9" "2026-03-11" "cryptsetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup \- 配置和管理加密存储设备的工具
+.SH "概述"
+.sp
+\fBcryptsetup <action> [<options>] <action args>\fP
+.SH "描述"
+.sp
+\fBCryptsetup\fP 是用于在存储设备上
+配置和管理全盘加密的工具。
+它可以加密块设备（例如硬盘或分区）
+和容器（以文件形式存储的磁盘映像）。
+.sp
+解锁加密卷时，\fBcryptsetup\fP 会创建一个
+新的设备映射，应用程序可以像访问
+普通存储设备一样访问它。
+实际的加密和解密工作由内核的
+device\-mapper dm\-crypt 驱动透明地完成。
+.sp
+\fBCryptsetup\fP 处理两种主要的卷类型：
+plain 加密卷和 LUKS
+（Linux Unified Key Setup）卷。
+plain 卷提供基本的加密功能，
+而 LUKS 卷包含一个元数据头部，
+可实现多密钥槽和密钥管理等高级功能。
+此外，LUKS 还可用于管理支持 OPAL 的
+存储驱动器上的基于硬件的加密。
+.sp
+\fBCryptsetup\fP 还对其他加密系统
+创建的卷提供有限支持，包括
+\fBloop\-AES\fP、\fBTrueCrypt\fP、
+\fBVeraCrypt\fP、\fBBitLocker\fP
+和 \fBFileVault2\fP。
+.sp
+有关某个 cryptsetup 操作的更多信息，
+请参阅 \fBcryptsetup\-<action>\fP(8)，
+其中 \fB<action>\fP 是
+cryptsetup 操作的名称。
+.sp
+Cryptsetup 设备可以在启动期间通过
+\fBcrypttab\fP(5) 激活，它是
+\fBsystemd\fP(1) 或其他系统
+init 脚本的一部分。
+.SH "基本操作"
+.sp
+以下操作对所有支持的设备类型均有效。
+.SS "打开"
+.sp
+\fBopen <device> <name> \-\-type <device_type>\fP
+.sp
+打开（创建）名为 <name> 的映射，
+其后端为设备 <device>。
+请参阅 \fBcryptsetup\-open\fP(8)。
+.SS "关闭"
+.sp
+\fBclose <name>\fP
+.sp
+移除现有的映射 <name>，
+并从内核内存中擦除密钥。
+请参阅 \fBcryptsetup\-close\fP(8)。
+.SS "状态"
+.sp
+\fBstatus <name>\fP
+.sp
+报告映射 <name> 的状态。
+请参阅 \fBcryptsetup\-status\fP(8)。
+.SS "调整大小"
+.sp
+\fBresize <name>\fP
+.sp
+调整活动映射 <name> 的大小。
+请参阅 \fBcryptsetup\-resize\fP(8)。
+.SS "刷新"
+.sp
+\fBrefresh <name>\fP
+.sp
+刷新活动映射 <name> 的参数。
+请参阅 \fBcryptsetup\-refresh\fP(8)。
+.SS "重新加密"
+.sp
+\fBreencrypt <device> or \-\-active\-name <name> [<new_name>]\fP
+.sp
+运行 LUKS 设备重新加密。
+请参阅 \fBcryptsetup\-reencrypt\fP(8)。
+.SH "PLAIN 模式"
+.sp
+plain dm\-crypt 使用口令的单个
+未加盐哈希，逐扇区加密设备。
+不执行任何检查，也不使用任何元数据。
+没有格式化操作。
+原始设备被映射（打开）后，
+可以在映射设备上使用通常的
+设备操作，包括创建文件系统。
+映射设备通常位于 /dev/mapper/<name>。
+.sp
+以下为有效的 plain 设备类型操作：
+.SS "打开"
+.sp
+\fBopen \-\-type plain <device> <name>\fP
+.br
+create <name> <device> (\fB已过时的语法\fP)
+.sp
+打开（创建）名为 <name> 的映射，
+其后端为设备 <device>。
+请参阅 \fBcryptsetup\-open\fP(8)。
+.SH "LUKS 扩展"
+.sp
+LUKS，即 Linux Unified Key Setup，
+是磁盘加密的一项标准。
+它在设备开头添加一个标准化头部，
+紧随头部之后是密钥槽区域，
+其后是批量数据区域。
+整套结构称为 \*(AqLUKS 容器\*(Aq。
+LUKS 容器所在的设备称为
+\*(AqLUKS 设备\*(Aq。
+在大多数情况下，这两个术语
+可以互换使用。
+.sp
+LUKS 可以管理多个口令，
+它们可以被单独撤销或更改。
+每个口令使用一个单独的密钥槽，
+其中包含用于数据加密的卷密钥。
+由于使用了反取证条带（anti\-forensic
+stripes），密钥槽可以从持久介质上
+安全地擦除。
+口令通过基于口令的密钥派生函数
+（PBKDF）抵御暴力攻击。
+存储在文件中的口令称为密钥文件。
+口令与密钥文件之间唯一的区别是，
+密钥文件可以包含二进制数据。
+两者的处理方式相同。
+.sp
+LUKS 版本 1（即 LUKS1）是原始的
+元数据格式，而 LUKS2 是新版本，
+允许使用不同的 PBKDF 算法或
+带认证的加密等额外扩展。
+可以使用 \fBluksFormat\fP 命令中的
+\fB\-\-type luks1\fP 或
+\fB\-\-type luks2\fP，
+以指定的 LUKS 版本格式化设备。
+通常不需要指定任何版本，
+因为它会被自动识别。
+默认格式为 LUKS2。
+.sp
+\fB<device>\fP 参数也可以用
+LUKS UUID 指定，格式为 UUID=<uuid>。
+.sp
+LUKS 头部可以与数据分离
+（单独存储）。
+要指定分离的头部，可以在所有
+LUKS 命令中使用 \-\-header 参数，
+它始终优先于位置参数
+\fB<device>\fP。
+.sp
+以下为有效的 LUKS 操作：
+.SS "格式化"
+.sp
+\fBluksFormat <device> [<key file>]\fP
+.sp
+初始化 LUKS 分区，并设置
+初始口令（用于密钥槽 0）。
+请参阅 \fBcryptsetup\-luksFormat\fP(8)。
+.SS "打开"
+.sp
+\fBopen \-\-type luks <device> <name>\fP
+.br
+luksOpen <device> <name> (\fB旧语法\fP)
+.sp
+打开 LUKS 设备 <device>，
+并在成功验证所提供的口令后
+建立映射 <name>。
+请参阅 \fBcryptsetup\-open\fP(8)。
+.SS "挂起"
+.sp
+\fBluksSuspend <name>\fP
+.sp
+挂起活动设备（所有 IO 操作都将
+阻塞，对设备的访问将无限期等待），
+并从内核内存中擦除加密密钥。
+请参阅 \fBcryptsetup\-luksSuspend\fP(8)。
+.SS "恢复"
+.sp
+\fBluksResume <name>\fP
+.sp
+恢复被挂起的设备，并重新
+装入加密密钥。
+请参阅 \fBcryptsetup\-luksResume\fP(8)。
+.SS "添加密钥"
+.sp
+\fBluksAddKey <device> [<key file with new key>]\fP
+.sp
+使用现有口令添加新口令。
+请参阅 \fBcryptsetup\-luksAddKey\fP(8)。
+.SS "移除密钥"
+.sp
+\fBluksRemoveKey <device> [<key file with passphrase to be removed>]\fP
+.sp
+从 LUKS 设备中移除所提供的口令。
+请参阅 \fBcryptsetup\-luksRemoveKey\fP(8)。
+.SS "更改密钥"
+.sp
+\fBluksChangeKey <device> [<new key file>]\fP
+.sp
+更改现有口令。
+请参阅 \fBcryptsetup\-luksChangeKey\fP(8)。
+.SS "转换密钥"
+.sp
+\fBluksConvertKey <device>\fP
+.sp
+将现有的 LUKS2 密钥槽转换为
+新的 PBKDF 参数。
+请参阅 \fBcryptsetup\-luksConvertKey\fP(8)。
+.SS "销毁密钥槽"
+.sp
+\fBluksKillSlot <device> <number>\fP
+.sp
+擦除 LUKS 设备上编号为
+<number> 的密钥槽。
+请参阅 \fBcryptsetup\-luksKillSlot\fP(8)。
+.SS "擦除"
+.sp
+\fBerase <device>\fP
+.br
+luksErase <device> (\fB旧语法\fP)
+.sp
+擦除所有密钥槽，使 LUKS 容器
+永久无法访问。
+请参阅 \fBcryptsetup\-erase\fP(8)。
+.SS "UUID"
+.sp
+\fBluksUUID <device>\fP
+.sp
+打印或设置 LUKS 设备的 UUID。
+请参阅 \fBcryptsetup\-luksUUID\fP(8)。
+.SS "是否为 LUKS"
+.sp
+\fBisLuks <device>\fP
+.sp
+如果 <device> 是 LUKS 设备，
+则返回 true，否则返回 false。
+请参阅 \fBcryptsetup\-isLuks\fP(8)。
+.SS "转储"
+.sp
+\fBluksDump <device>\fP
+.sp
+转储 LUKS 设备的头部信息。
+请参阅 \fBcryptsetup\-luksDump\fP(8)。
+.SS "头部备份"
+.sp
+\fBluksHeaderBackup <device> \-\-header\-backup\-file <file>\fP
+.sp
+存储 LUKS 头部和密钥槽区域的
+二进制备份。
+请参阅 \fBcryptsetup\-luksHeaderBackup\fP(8)。
+.SS "头部恢复"
+.sp
+\fBluksHeaderRestore <device> \-\-header\-backup\-file <file>\fP
+.sp
+从指定的文件恢复 LUKS 头部和
+密钥槽区域的二进制备份。
+请参阅 \fBcryptsetup\-luksHeaderRestore\fP(8)。
+.SS "令牌"
+.sp
+\fBtoken <add|remove|import|export> <device>\fP
+.sp
+操作用于获取口令的令牌对象。
+请参阅 \fBcryptsetup\-token\fP(8)。
+.SS "转换"
+.sp
+\fBconvert <device> \-\-type <format>\fP
+.sp
+在 LUKS1 和 LUKS2 格式之间
+转换设备（如果可能）。
+请参阅 \fBcryptsetup\-convert\fP(8)。
+.SS "配置"
+.sp
+\fBconfig <device>\fP
+.sp
+设置永久配置选项（存储到
+LUKS 头部）。
+请参阅 \fBcryptsetup\-config\fP(8)。
+.SH "LOOP\-AES 扩展"
+.sp
+Cryptsetup 支持使用兼容模式
+映射 loop\-AES 加密的分区。
+.SS "打开"
+.sp
+\fBopen \-\-type loopaes <device> <name> \-\-key\-file <keyfile>\fP
+.br
+loopaesOpen <device> <name> \-\-key\-file <keyfile> (\fB旧语法\fP)
+.sp
+打开 loop\-AES 设备 <device>，
+并建立映射 <name>。
+请参阅 \fBcryptsetup\-open\fP(8)。
+.sp
+另请参阅 FAQ 第 7 节和 \c
+.URL "http://loop\-aes.sourceforge.net" "loop\-AES" ""
+，以了解有关 loop\-AES 的更多信息。
+.SH "TCRYPT（兼容 TRUECRYPT 和 VERACRYPT）扩展"
+.sp
+Cryptsetup 支持使用原生 Linux
+内核 API 映射 TrueCrypt、tcplay
+或 VeraCrypt 加密的分区。
+不支持头部格式化和 TCRYPT 头部更改；
+cryptsetup 绝不会更改设备上的
+TCRYPT 头部。
+.sp
+TCRYPT 扩展要求内核用户空间
+加密 API 可用。
+如果自行配置内核，请在
+“Cryptographic API”一节中启用
+“User\-space interface for symmetric
+key cipher algorithms”
+（CRYPTO_USER_API_SKCIPHER .config 选项）。
+.sp
+由于 TCRYPT 头部是加密的，
+必须始终提供有效的口令和密钥文件。
+.sp
+Cryptsetup 应能识别所有头部变体，
+但使用 64 位加密块的 LRW 加密模式的
+旧式密码链除外（即不识别 LRW 模式
+下的 Blowfish；这是内核加密 API
+的限制）。
+.sp
+VeraCrypt 是 TrueCrypt 的扩展，
+迭代次数更高，因此解锁可能
+需要相当长的时间。
+.sp
+要使用自定义的个人迭代乘数（PIM）
+值打开 VeraCrypt 设备，可以使用
+\-\-veracrypt\-pim PIM 选项
+直接在命令行上指定 PIM，
+或者使用 \-\-veracrypt\-query\-pim
+以便系统提示输入 PIM。
+.sp
+PIM 值会影响密钥派生期间
+应用的迭代次数。
+更详细的信息请参阅 \c
+.URL "https://veracrypt.io/en/Personal%20Iterations%20Multiplier%20(PIM).html" "PIM" "。"
+.sp
+如果需要禁用 VeraCrypt 设备支持，
+请使用 \-\-disable\-veracrypt 选项。
+.sp
+使用 \fBtcryptOpen\fP 激活
+仅支持使用 LRW 或 XTS 加密模式的
+密码链。
+.sp
+\fBtcryptDump\fP 命令应对所有
+已识别的 TCRYPT 设备有效，
+且不需要超级用户权限。
+.sp
+要映射系统设备（带有引导加载程序、
+整个加密系统所在的设备），
+请使用 \-\-tcrypt\-system 选项。
+请阅读 \fBcryptsetup\-tcryptOpen\fP(8)
+中 \-\-tcrypt\-system 选项一节的
+具体信息，因为映射系统加密设备
+比较棘手。
+.sp
+要使用隐藏头部（并映射隐藏设备，
+如果有的话），请使用
+\-\-tcrypt\-hidden 选项。
+.sp
+要显式使用备份（次要）头部，
+请使用 \-\-tcrypt\-backup 选项。
+.sp
+如果外部卷已挂载，隐藏卷
+没有任何保护。
+原因在于，如果有任何保护，
+就需要一些描述要在外部卷中
+保护什么的元数据，而隐藏卷
+就会变得可检测。
+.SS "打开"
+.sp
+\fBopen \-\-type tcrypt <device> <name>\fP
+.br
+tcryptOpen_ <device> <name> (\fB旧语法\fP)
+.sp
+打开 TCRYPT（兼容 TrueCrypt 的）
+设备 <device>，并建立映射 <name>。
+请参阅 \fBcryptsetup\-open\fP(8)。
+.SS "转储"
+.sp
+\fBtcryptDump <device>\fP
+.sp
+转储 TCRYPT 设备的头部信息。
+请参阅 \fBcryptsetup\-tcryptDump\fP(8)。
+.sp
+另请参阅 \c
+.URL "https://en.wikipedia.org/wiki/TrueCrypt" "TrueCrypt" ""
+和
+.URL "https://en.wikipedia.org/wiki/VeraCrypt" "VeraCrypt" ""
+页面，以了解更多信息。
+.sp
+请注意，cryptsetup 不使用
+TrueCrypt 或 VeraCrypt 的代码；
+请将与此兼容扩展相关的所有问题
+报告给 cryptsetup 项目。
+.SH "BITLK（兼容 WINDOWS BITLOCKER）扩展"
+.sp
+Cryptsetup 支持使用原生 Linux
+内核 API 映射 BitLocker 和
+BitLocker to Go 加密的分区。
+不支持头部格式化和 BITLK 头部更改；
+cryptsetup 绝不会更改设备上的
+BITLK 头部。
+.sp
+BITLK 扩展要求内核用户空间
+加密 API 可用（详情请参阅
+TCRYPT 一节）。
+.sp
+Cryptsetup 应能识别所有 BITLK
+头部变体，但 Windows Vista 系统中
+使用的旧式头部和部分解密的
+BitLocker 设备除外。
+激活以 CBC 模式加密的旧式设备
+至少需要 Linux 内核版本 5.3，
+而对于使用 Elephant diffuser 的
+设备，需要内核 5.6。
+.sp
+\fBbitlkDump\fP 命令应对所有
+已识别的 BITLK 设备有效，
+且不需要超级用户权限。
+.sp
+使用 \fBopen\fP 解锁时，
+必须提供密码、恢复口令或启动密钥。
+.sp
+此外，还支持使用卷密钥解锁。
+必须使用 \-\-volume\-key\-file
+选项提供 BitLocker 全卷加密密钥
+（FVEK）。
+该密钥必须是已解密且不带头部的
+（仅包含 128/256/512 位密钥数据，
+具体取决于所用的密码和模式）。
+.sp
+不支持其他解锁方法（TPM、SmartCard）。
+.SS "打开"
+.sp
+\fBopen \-\-type bitlk <device> <name>\fP
+.br
+bitlkOpen <device> <name> (\fB旧语法\fP)
+.sp
+打开 BITLK（兼容 BitLocker 的）
+设备 <device>，并建立映射 <name>。
+请参阅 \fBcryptsetup\-open\fP(8)。
+.SS "转储"
+.sp
+\fBbitlkDump <device>\fP
+.sp
+转储 BITLK 设备的头部信息。
+请参阅 \fBcryptsetup\-bitlkDump\fP(8)。
+.sp
+请注意，cryptsetup 不使用任何
+Windows BitLocker 代码；
+请将与此兼容扩展相关的所有问题
+报告给 cryptsetup 项目。
+.SH "FVAULT2（兼容 APPLE MACOS FILEVAULT2）扩展"
+.sp
+Cryptsetup 支持使用原生 Linux
+内核 API 映射 Apple 为 macOS
+操作系统提供的 FileVault2
+（FileVault2 全盘加密）。
+.sp
+Cryptsetup 仅支持基于
+Core Storage 和 HFS+ 文件系统的
+FileVault2（在 MacOS X 10.7 Lion
+中引入）。
+它不支持近期 macOS 版本中
+使用的基于 APFS 文件系统的
+新版 FileVault。
+.sp
+不支持头部格式化和 FVAULT2 头部更改；
+cryptsetup 绝不会更改设备上的
+FVAULT2 头部。
+.sp
+FVAULT2 扩展要求内核用户空间
+加密 API 可用（详情请参阅
+TCRYPT 一节），并且需要 HFS+
+（hfsplus）文件系统的内核驱动。
+.sp
+Cryptsetup 应能识别便携式
+驱动器的基本配置。
+.sp
+\fBfvault2Dump\fP 命令应对所有
+已识别的 FVAULT2 设备有效，
+且不需要超级用户权限。
+.sp
+使用 \fBopen\fP 解锁时，
+必须提供密码。
+不支持其他解锁方法。
+.SS "打开"
+.sp
+\fBopen \-\-type fvault2 <device> <name>\fP
+.br
+fvault2Open <device> <name> (\fB旧语法\fP)
+.sp
+打开 FVAULT2（兼容 FileVault2 的）
+设备 <device>（通常是设备上的
+第二个分区），并建立映射 <name>。
+请参阅 \fBcryptsetup\-open\fP(8)。
+.SH "SED（自加密驱动器）OPAL 扩展"
+.sp
+Cryptsetup 支持在提供 \fBOPAL\fP
+接口的驱动器上使用原生硬件加密，
+既可以与 \fBdm\-crypt\fP 嵌套，
+也可以单独使用。
+口令、令牌和元数据使用 LUKS2
+头部格式存储，因此与任何使用
+LUKS2 的软件或系统兼容
+（例如令牌）。
+.sp
+OPAL 支持至少需要内核 v6.4。
+不支持调整设备大小。
+.sp
+可以为 OPAL + dm\-crypt 指定
+\-\-hw\-opal，也可以指定
+\-\-hw\-opal\-only 以仅使用
+OPAL，不带 dm\-crypt 层。
+.sp
+打开、关闭和注册令牌的工作方式
+与 LUKS2 和 dm\-crypt 相同。
+新参数仅在格式化时需要；
+LUKS2 元数据将确保在打开或关闭时
+执行正确的设置。
+.sp
+如果未指定 \fBsubsystem\fP 标签，
+它将被自动设置为 \fBHW\-OPAL\fP，
+以便立即看出设备使用了 OPAL。
+.SS "格式化"
+.sp
+\fBluksFormat \-\-type luks2 \-\-hw\-opal <device> [<key file>]\fP
+.sp
+另外，指定 \-\-hw\-opal\-only
+代替 \-\-hw\-opal 可避免
+dm\-crypt 层。
+除通常的口令外，格式化驱动器的
+第一个分区时还必须指定管理员密码，
+并且在格式化任何其他分区时
+必须重新提供该密码，
+直到执行恢复出厂设置为止。
+.SS "擦除"
+.sp
+\fBerase <device>\fP
+.sp
+安全地擦除分区或设备。
+需要管理员密码。
+另外，指定
+\-\-hw\-opal\-factory\-reset
+可对驱动器进行完全恢复出厂设置，
+使用驱动器的 \fBPSID\fP
+（通常印在标签上）代替管理员密码。
+.sp
+PSID 必须在不带连字符、空格
+或下划线的情况下输入。
+.sp
+\fB警告\fP：恢复出厂设置将导致
+设备上的所有数据丢失，
+无论它在哪个分区上运行（如果有），
+也无论是否有任何 LUKS2 头部备份。
+.SH "其他操作"
+.SS "修复"
+.sp
+\fBrepair <device>\fP
+.sp
+尝试在可能的情况下修复
+设备元数据。
+目前仅支持 LUKS 设备类型。
+请参阅 \fBcryptsetup\-repair\fP(8)。
+.SS "基准测试"
+.sp
+\fBbenchmark <options>\fP
+.sp
+对密码和 KDF（密钥派生函数）
+进行基准测试。
+请参阅 \fBcryptsetup\-benchmark\fP(8)。
+.SH "PLAIN 模式还是 LUKS？"
+.sp
+除非对密码学背景有深入了解，
+否则请使用 LUKS。
+使用 plain 模式时，有许多可能的
+用户错误会大幅降低安全性。
+虽然 LUKS 无法解决所有这些问题，
+但它可以减轻其中许多问题的影响。
+.SH "警告"
+.sp
+在 Cryptsetup FAQ 中可以找到
+许多关于使用加密存储的风险、
+处理问题和安全方面的好信息。
+请阅读它。
+尽管如此，有些风险值得在此提及。
+.sp
+\fB备份：\fP 存储介质会损坏。
+加密对此没有影响。
+如果数据有任何价值，
+对加密数据也必须进行备份。
+有关如何备份加密卷的建议，
+请参阅 Cryptsetup FAQ。
+.sp
+\fB字符编码：\fP 如果输入了
+带有特殊符号的口令，口令可能会
+因字符编码而改变。
+键盘设置也可能被更改，这会使
+盲输入变得困难或不可能。
+例如，从某种 ASCII 8 位变体
+切换到 UTF\-8 可能会导致不同的
+二进制编码，从而导致 cryptsetup
+看到不同的口令，即使在终端上
+看到的内容完全相同。
+因此，强烈建议仅从 7 位 ASCII
+中选择口令字符，因为 7 位 ASCII
+的编码在所有 ASCII 变体和
+UTF\-8 中都保持相同。
+.sp
+\fBLUKS 头部：\fP 如果 LUKS 卷的
+头部损坏，除非有头部备份，
+否则所有数据将永久丢失。
+如果密钥槽损坏，只能从头部备份
+恢复，或者在另一个带有已知口令的
+活动密钥槽未损坏时恢复。
+这一风险是安全与保障之间权衡的
+结果，因为 LUKS 的设计旨在
+仅通过覆盖头部和密钥槽区域
+实现快速而安全的擦除。
+.sp
+\fB以前使用过的分区：\fP 如果
+分区以前使用过，在创建 LUKS 或
+plain dm\-crypt 容器之前，
+擦除文件系统签名、数据等
+是非常好的做法。
+要快速移除文件系统签名，
+请使用带 \-\-all 选项的
+\fBwipefs\fP(8)。
+请注意，它不会移除数据；
+它只是使已知的格式签名失效。
+要完全擦除，请在创建容器之前
+覆盖整个分区。
+如果不知道如何操作，
+cryptsetup FAQ 描述了几种选项。
+.SH "示例"
+.sp
+示例 1：在块设备 /dev/sdX 上
+创建 LUKS 2 容器。
+.RS 4
+sudo cryptsetup \-\-type luks2 luksFormat /dev/sdX
+.RE
+.sp
+示例 2：向密钥槽 5 添加
+一个额外的口令。
+.RS 4
+sudo cryptsetup luksAddKey \-\-key\-slot 5 /dev/sdX
+.RE
+.sp
+示例 3：创建 LUKS 头部备份
+并将其保存到文件。
+.RS 4
+sudo cryptsetup luksHeaderBackup /dev/sdX \-\-header\-backup\-file
+/var/tmp/NameOfBackupFile
+.RE
+.sp
+示例 4：打开 /dev/sdX 上的
+LUKS 容器，并将其映射为 sdX_crypt。
+.RS 4
+sudo cryptsetup open /dev/sdX sdX_crypt
+.RE
+.sp
+\fB警告：示例 5 中的命令将擦除所有密钥槽。\fP
+.RS 4
+之后将无法再使用 LUKS 容器，
+除非有可供恢复的备份。
+.RE
+.sp
+示例 5：擦除 /dev/sdX 上的
+所有密钥槽。
+.RS 4
+sudo cryptsetup erase /dev/sdX
+.RE
+.sp
+示例 6：从备份文件恢复
+LUKS 头部。
+.RS 4
+sudo cryptsetup luksHeaderRestore /dev/sdX \-\-header\-backup\-file
+/var/tmp/NameOfBackupFile
+.RE
+.SH "返回码"
+.sp
+Cryptsetup 在成功时返回 \fB0\fP，
+在出错时返回非零值。
+.sp
+错误码为：\fB1\fP 参数错误，
+\fB2\fP 无权限（口令错误），
+\fB3\fP 内存不足，
+\fB4\fP 指定的设备错误，
+\fB5\fP 设备已存在或设备忙。
+.SH "注记"
+.SS "PLAIN 模式的口令处理"
+.sp
+请注意，在 plain 模式下不进行
+迭代哈希或加盐。
+如果进行哈希，那是单个直接哈希。
+这意味着低熵口令在 plain 模式下
+很容易受到攻击。
+.sp
+\fB从终端读取\fP：口令读取到
+第一个换行符为止，即 \*(Aq\(rsn\*(Aq。
+不含换行符的输入使用默认哈希
+或用 \-\-hash 指定的哈希处理。
+哈希结果将被截断为所用密码的
+密钥大小，或用 \-s 指定的大小。
+.sp
+\fB从 stdin 读取\fP：读取将
+持续到换行符（或达到最大输入大小）
+为止，并去除尾部的换行符。
+最大输入大小由与最大密钥文件大小
+相同的编译时默认值定义，
+可以使用 \-\-keyfile\-size
+选项覆盖。
+.sp
+读取的数据将使用默认哈希或用
+\-\-hash 指定的哈希进行哈希。
+哈希结果将被截断为所用密码的
+密钥大小，或用 \-s 指定的大小。
+.sp
+请注意，如果使用 \-\-key\-file=\-
+从 stdin 读取密钥，则不会
+从输入中去除尾部换行符。
+.sp
+如果将 "plain" 用作 \-\-hash
+的参数，则输入数据不会被哈希。
+相反，它将被零填充（如果短于
+密钥大小）或截断（如果长于
+密钥大小），并直接用作二进制密钥。
+这对于直接指定二进制密钥很有用。
+如果从 stdin 读取的数据量
+小于密钥大小，不会给出警告。
+.sp
+\fB从密钥文件读取\fP：它将被
+截断为所用密码的密钥大小或
+用 \-s 给出的大小，并直接
+用作二进制密钥。
+.sp
+\-\-hash 参数将被忽略。
+\-\-hash 选项仅可用于
+plain 模式下的 stdin 输入。
+.sp
+如果密钥文件短于密钥，
+cryptsetup 将报错退出。
+最大输入大小由与最大密钥文件大小
+相同的编译时默认值定义，
+可以使用 \-\-keyfile\-size
+选项覆盖。
+.SS "LUKS 的口令处理"
+.sp
+\fB从终端读取\fP：口令读取到
+第一个换行符为止，然后由 PBKDF2
+在不含换行符的情况下处理。
+.sp
+\fB从 stdin 读取\fP：LUKS 将
+从 stdin 读取口令，直到第一个
+换行符或编译时的最大密钥文件
+长度为止。
+如果给出了 \-\-keyfile\-size，
+它将被忽略。
+.sp
+\fB从密钥文件读取\fP：读取
+完整的密钥文件，直到编译时的
+最大大小为止。
+换行符不会终止输入。
+可以使用 \-\-keyfile\-size
+选项限制读取的内容。
+.sp
+LUKS 使用\fB基于口令的密钥派生函数\fP
+（PBKDF）来抵御暴力攻击，
+并为低熵口令提供一些保护
+（见 cryptsetup FAQ）。
+LUKS1 仅支持 PBKDF2 算法，
+而 LUKS2 还支持内存困难的 Argon2。
+PBKDF 使用成本进行配置：
+迭代应运行多长时间（CPU 成本
+或迭代次数）、使用多少内存
+（内存成本），以及使用多少
+并行进程（并行成本）。
+PBKDF2 仅支持迭代次数。
+Cryptsetup 使用 PBKDF 基准测试
+根据初始化新口令的计算机
+计算最佳成本。
+如果需要，也可以覆盖这些成本。
+请注意有一些硬编码限制，
+详情请参阅 \-\-pbkdf 选项说明中的
+\fB最小和最大 PBKDF 成本\fP一节。
+.sp
+每当向 LUKS 头部添加口令
+（luksAddKey、luksFormat）时，
+用户可以指定口令处理应消耗
+多少时间。
+该时间用于确定 PBKDF2 的迭代次数，
+时间越长，对低熵口令的保护越好，
+但 open 命令完成所需的时间越长。
+对于熵高于所用密钥长度的口令，
+更长的迭代时间不会提高安全性。
+.sp
+一两秒的默认设置对大多数
+实际情形已经足够。
+唯一的例外是在 CPU 较慢的设备上
+使用低熵口令，因为这会导致
+迭代次数较低。
+在慢速设备上，可能建议使用
+\-\-iter\-time 选项增加迭代时间，
+以获得更高的迭代次数。
+这确实会相应地减慢所有后续的
+luksOpen 操作。
+.SS "无效口令/密钥时的不一致行为"
+.sp
+LUKS 在解密密钥槽时检查
+口令是否有效。
+.sp
+plain dm\-crypt 的行为不同。
+它总是会用给定的口令解锁设备。
+如果给定的口令错误，由
+plain dm\-crypt 映射的设备将
+使用错误的加密密钥，
+数据将不可读。
+.SS "支持的密码、模式、哈希与密钥大小"
+.sp
+可用的密码、模式、哈希和密钥大小
+组合取决于内核支持。
+可用选项列表见 /proc/crypto。
+可能需要加载额外的内核加密模块
+以获得更多选项。
+.sp
+Cryptsetup 在内核之外处理许多操作，
+因此配置的加密库也必须支持
+所选算法。
+某些算法可能缺失，因为 cryptsetup
+可以与各种加密后端（库）一起编译。
+.SS "关于口令的注记"
+.sp
+数学无法被贿赂。
+请务必妥善保管口令。
+当大脑突然不配合时，
+有一些不错的技巧可以构建
+备用方案。
+这些备用方案需要 LUKS，
+因为只有 LUKS 才能有多个口令。
+不过，如果攻击者模型不妨碍，
+将口令存放在某个地方的密封信封中
+也可能是一个好主意。
+.SS "关于随机数生成器的注记"
+.sp
+cryptsetup 中使用的随机数生成器
+（RNG）始终是内核 RNG，
+对产生的数据流不做任何修改或添加。
+.sp
+cryptsetup/LUKS 需要两种随机性。
+一种用于盐、AF 分离器和擦除
+已删除的密钥槽。
+第二种用于卷密钥。
+.sp
+使用较新的内核（Linux 内核 5.6）时，
+无需担心选择 RNG
+（/dev/random 或 /dev/urandom）。
+在低熵情形（嵌入式系统）下，
+内核 RNG 的初始化可能需要
+很长时间，但这发生在 cryptsetup
+能够启动之前。
+使用 \fIcryptsetup \-\-help\fP
+显示编译时默认的随机数生成器。
+更多信息见 \fBurandom\fP(4)。
+.SS "带认证的磁盘加密（实验性）"
+.sp
+普通的磁盘加密模式是长度保持的
+（明文扇区与密文扇区大小相同），
+只能提供保密性保护，
+不能提供密码学上可靠的
+数据完整性保护。
+.sp
+带认证的模式需要为每个扇区
+提供额外的认证标签空间，
+并使用带附加数据的认证加密
+（AEAD）算法。
+.sp
+如果将 LUKS2 设备配置为带
+数据完整性保护，则会有一个
+底层的 dm\-integrity 设备，
+它提供额外的每扇区元数据空间
+和数据日志保护，以确保数据和
+元数据更新的原子性。
+由于必须有用于元数据和日志的
+额外空间，设备的可用空间将
+小于长度保持模式。
+.sp
+dm\-crypt 设备随后位于这样一个
+dm\-integrity 设备之上。
+此设备栈的所有激活和停用都由
+cryptsetup 执行；对于受完整性
+保护的设备，使用 \fBluksOpen\fP
+没有任何区别。
+如果要格式化带数据完整性保护的
+LUKS2 设备，请使用 \-\-integrity
+选项（见 \fBcryptsetup\-luksFormat\fP(8)）。
+.sp
+尽管 Linux 内核 5.7 为独立的
+dm\-integrity 设备添加了 TRIM 支持，
+\fBcryptsetup\fP(8) 无法在带认证的
+加密模式下提供丢弃（TRIM）支持，
+因为当 dm\-integrity 用作认证标签
+空间分配器时，底层的 dm\-crypt
+内核模块不支持此功能
+（见 \fBcryptsetup\-open\fP(8) 中的
+\-\-allow\-discards）。
+.sp
+某些完整性模式需要两个独立的密钥
+（一个用于加密，一个用于认证）。
+这两个密钥都存储在一个
+LUKS 密钥槽中。
+.sp
+对带认证模式的支持是实验性的，
+目前只有某些模式可用。
+请注意，很少有带认证的加密算法
+适合磁盘加密。
+也不能使用 CRC32 或其他
+非密码学校验和（特殊的完整性
+模式 "none" 除外）。
+如果出于某种原因，希望在不使用
+认证模式的情况下进行完整性控制，
+则应独立于 LUKS2 单独配置
+dm\-integrity。
+.SS "关于回环设备使用的注记"
+.sp
+Cryptsetup 通常直接用于块设备
+（磁盘分区或 LVM 卷）。
+但是，如果设备参数是一个文件，
+cryptsetup 会尝试分配一个回环设备
+并将其映射到此文件。
+当然，始终可以手动将文件
+映射到回设备。
+示例见 cryptsetup FAQ。
+.sp
+当设备映射处于活动状态时，
+可以在 status 命令输出中
+看到回环后端文件。
+另见 losetup(8)。
+.SS "LUKS2 头部锁定"
+.sp
+LUKS2 磁盘元数据分几个步骤更新，
+为了实现正确的原子更新，
+有一个锁定机制。
+对于文件中的映像，代码使用
+\fBflock\fP(2) 系统调用。
+对于块设备，锁定通过存储在
+锁定目录（默认 \fB/run/cryptsetup\fP）
+中的特殊文件执行。
+锁定目录应由发行版在启动阶段
+以适当的安全上下文创建。
+只有 LUKS2 使用锁；其他格式
+不使用此机制。
+.SS "LUKS 磁盘格式规范"
+.sp
+有关 LUKS 磁盘元数据规范，
+请参阅 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/Specification" "LUKS1" ""
+和
+.URL "https://gitlab.com/cryptsetup/LUKS2\-docs" "LUKS2" "。"
+.SH "作者"
+.sp
+Cryptsetup 最初由 \c
+.MTO "jana\(atsaout.de" "Jana Saout" "编写。"
+LUKS 扩展和原始 man 页由 \c
+.MTO "clemens\(atendorphin.org" "Clemens Fruhwirth" "编写。"
+Man 页扩展由 \c
+.MTO "gmazyland\(atgmail.com" "Milan Broz" "完成。"
+Man 页重写和扩展由 \c
+.MTO "arno\(atwagner.name" "Arno Wagner" "完成。"
+.SH "报告缺陷"
+.sp
+请在 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+或
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "中报告缺陷。"
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8) 和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "的一部分。"
