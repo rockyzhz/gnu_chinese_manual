@@ -1,0 +1,476 @@
+.ll 140
+'\" t
+.\"     Title: git-receive-pack
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 11/30/2026
+.\"    Manual: Git Manual
+.\"    Source: Git 2.53.0
+.\"  Language: English
+.\"
+.TH "GIT-RECEIVE-PACK" "9" "11/30/2026" "Git 2\&.53\&.0" "Git 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+git-receive-pack \- 接收推送到仓库的内容
+.SH "概述"
+.sp
+.nf
+\fIgit receive\-pack\fR <git\-dir>
+.fi
+.sp
+.SH "描述"
+.sp
+由 \fIgit send\-pack\fR 调用，
+用远端传来的信息更新仓库。
+.sp
+本命令通常不由最终用户直接调用。
+该协议的用户界面在
+\fIgit send\-pack\fR 一侧，
+这一对程序用于把更新推送到
+远程仓库。拉取操作见
+\fBgit-fetch-pack\fR(1)。
+.sp
+本命令允许在远端创建
+sha1 引用（分支/标签）并对其
+做快进更新（严格来说，
+\fIgit\-receive\-pack\fR 运行的是
+本地一端，但对坐在 send\-pack
+一端的用户而言，它更新的是
+远端。糊涂了吧？）
+.sp
+Documentation/howto 目录中
+还有使用 update 和 post\-update
+钩子的其他实际例子。
+.sp
+\fIgit\-receive\-pack\fR 遵循
+receive\&.denyNonFastForwards
+配置选项，该选项决定：
+当对某个引用的更新不是快进时，
+是否应拒绝该更新。
+.sp
+还有许多其他 receive\&.* 配置
+选项可用来调整其行为，见
+\fBgit-config\fR(1)。
+.SH "选项"
+.PP
+<git\-dir>
+.RS 4
+要同步到的仓库。
+.RE
+.PP
+\-\-http\-backend\-info\-refs
+.RS 4
+供
+\fBgit-http-backend\fR(1)
+使用，用于处理
+\fB$GIT_URL/info/refs\fR?service=git\-receive\-pack
+请求。见
+\fBgit-upload-pack\fR(1)
+中的
+\fB\-\-http\-backend\-info\-refs\fR。
+.RE
+.PP
+\-\-skip\-connectivity\-check
+.RS 4
+绕过连通性检查；该检查用于
+验证可达对象传递闭包中
+所有对象都存在。本选项供
+希望在 Git 之外自行实现对象
+连通性验证的服务器运维者使用。
+当服务器端掌握了关于 Git
+使用方式的额外信息，因而能
+依赖某些保证、以 Git 自身无法
+做到的方式更高效地计算对象
+连通性时，这很有用。若没有
+可靠的外部机制来确保可达对象
+完全连通，使用本选项就有
+损坏仓库的风险，一般情况下
+不应使用。
+.RE
+.SH "接收前钩子（pre-receive）"
+.sp
+在更新任何引用之前，
+若 $GIT_DIR/hooks/pre\-receive
+文件存在且可执行，
+它将被调用一次且不带参数。
+钩子的标准输入为每个待更新
+引用一行：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+sha1\-old SP sha1\-new SP refname LF
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+refname 的值相对于 $GIT_DIR；
+例如 master 分支头为
+“refs/heads/master”。
+每个 refname 前的两个 sha1 值
+是该引用更新前后的对象名。
+待创建引用的 sha1\-old 等于
+0{40}，待删除引用的
+sha1\-new 等于 0{40}，
+否则 sha1\-old 和 sha1\-new
+应是仓库中的有效对象。
+.sp
+接受签名推送时（见
+\fBgit-push\fR(1)），签名推送
+证书存放在一个 blob 中，
+可通过环境变量
+\fBGIT_PUSH_CERT\fR 查看其
+对象名。例子见 post\-receive
+钩子的说明。此外，证书用 GPG
+验证，结果通过以下环境变量
+导出：
+.PP
+\fBGIT_PUSH_CERT_SIGNER\fR
+.RS 4
+签署推送证书的密钥所有者的
+姓名和电子邮件地址。
+.RE
+.PP
+\fBGIT_PUSH_CERT_KEY\fR
+.RS 4
+签署推送证书的 GPG 密钥 ID。
+.RE
+.PP
+\fBGIT_PUSH_CERT_STATUS\fR
+.RS 4
+推送证书的 GPG 验证状态，
+使用的助记符与
+\fBgit\fR
+\fBlog\fR
+系列命令的
+\fB%G\fR? 格式相同（见
+\fBgit-log\fR(1)）。
+.RE
+.PP
+\fBGIT_PUSH_CERT_NONCE\fR
+.RS 4
+本进程要求签名者在推送证书中
+包含的 nonce 字符串。若它与
+推送证书中 “nonce” 头记录的
+值不匹配，可能表明该证书
+虽有效，却是从另一次
+“git push” 会话重放的。
+.RE
+.PP
+\fBGIT_PUSH_CERT_NONCE_STATUS\fR
+.RS 4
+.PP
+\fBUNSOLICITED\fR
+.RS 4
+“git push \-\-signed” 在我们
+没有要求时发送了 nonce。
+.RE
+.PP
+\fBMISSING\fR
+.RS 4
+“git push \-\-signed” 没有
+发送任何 nonce 头。
+.RE
+.PP
+\fBBAD\fR
+.RS 4
+“git push \-\-signed” 发送了
+一个虚假的 nonce。
+.RE
+.PP
+\fBOK\fR
+.RS 4
+“git push \-\-signed” 发送了
+我们要求它发送的 nonce。
+.RE
+.PP
+\fBSLOP\fR
+.RS 4
+“git push \-\-signed” 发送的
+nonce 与我们现在要求的不同，
+但与之前某次会话要求的相同。
+见
+\fBGIT_PUSH_CERT_NONCE_SLOP\fR
+环境变量。
+.RE
+.RE
+.PP
+\fBGIT_PUSH_CERT_NONCE_SLOP\fR
+.RS 4
+“git push \-\-signed” 发送的
+nonce 与我们现在要求的不同，
+但与另一次会话要求的相同，
+且那次会话的开始时间与当前
+会话相差这么多秒。仅当
+\fBGIT_PUSH_CERT_NONCE_STATUS\fR
+为
+\fBSLOP\fR 时才有意义。
+另请阅读
+\fBgit-config\fR(1) 中关于
+\fBreceive\&.certNonceSlop\fR
+变量的说明。
+.RE
+.sp
+本钩子在更新任何 refname 之前、
+且在执行任何快进检查之前调用。
+.sp
+若 pre\-receive 钩子以非零
+状态退出，则不会执行任何更新，
+update、post\-receive 和
+post\-update 钩子也不会被调用。
+当不支持该更新时，
+这可用于快速退出。
+.sp
+见下文关于隔离环境的说明。
+.SH "更新钩子（update）"
+.sp
+在更新每个引用之前，
+若 $GIT_DIR/hooks/update 文件
+存在且可执行，它将按每个引用
+调用一次，带三个参数：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$GIT_DIR/hooks/update refname sha1\-old sha1\-new
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+refname 参数相对于 $GIT_DIR；
+例如 master 分支头为
+“refs/heads/master”。
+两个 sha1 参数是该引用更新
+前后的对象名。注意，钩子在
+refname 更新之前调用，因此
+sha1\-old 要么是 0{40}
+（表示尚无此引用），
+要么应与 refname 中记录的
+一致。
+.sp
+若钩子希望禁止更新所命名的
+引用，应以非零状态退出。
+否则应以零状态退出。
+.sp
+本钩子成功执行（零退出状态）
+并不能保证引用实际上会被更新，
+它只是一个先决条件。因此，
+从本钩子发送通知（例如邮件）
+不是好主意。应改用
+post\-receive 钩子。
+.SH "接收后钩子（post-receive）"
+.sp
+在所有引用都已更新
+（或已尝试更新）之后，
+若有任一引用更新成功，
+且 $GIT_DIR/hooks/post\-receive
+文件存在且可执行，
+它将被调用一次且不带参数。
+钩子的标准输入为每个成功更新
+的引用一行：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+sha1\-old SP sha1\-new SP refname LF
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+refname 的值相对于 $GIT_DIR；
+例如 master 分支头为
+“refs/heads/master”。
+每个 refname 前的两个 sha1 值
+是该引用更新前后的对象名。
+已创建引用的 sha1\-old 等于
+0{40}，已删除引用的
+sha1\-new 等于 0{40}，
+否则 sha1\-old 和 sha1\-new
+应是仓库中的有效对象。
+.sp
+在接受签名推送之后，
+可以像在 \fBpre\-receive\fR
+钩子中一样查看
+\fBGIT_PUSH_CERT*\fR
+环境变量。
+.sp
+利用本钩子，很容易生成描述
+仓库更新的邮件。下面的示例
+脚本为每个引用发送一封邮件，
+列出推送到仓库的提交，并把
+签名良好之签名推送的推送证书
+记录到日志服务：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#!/bin/sh
+# mail out commit update information\&.
+while read oval nval ref
+do
+        if expr "$oval" : \*(Aq0*$\*(Aq >/dev/null
+        then
+                echo "Created a new ref, with the following commits:"
+                git rev\-list \-\-pretty "$nval"
+        else
+                echo "New commits:"
+                git rev\-list \-\-pretty "$nval" "^$oval"
+        fi |
+        mail \-s "Changes to ref $ref" commit\-list@mydomain
+done
+# log signed push certificate, if any
+if test \-n "${GIT_PUSH_CERT\-}" && test ${GIT_PUSH_CERT_STATUS} = G
+then
+        (
+                echo expected nonce is ${GIT_PUSH_NONCE}
+                git cat\-file blob ${GIT_PUSH_CERT}
+        ) | mail \-s "push certificate from $GIT_PUSH_CERT_SIGNER" push\-log@mydomain
+fi
+exit 0
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.sp
+本钩子调用的退出码会被忽略，
+但非零退出码会生成一条
+错误消息。
+.sp
+注意，本钩子运行时，
+refname 有可能没有 sha1\-new。
+若另一个用户在
+\fIgit\-receive\-pack\fR 更新该
+引用之后、但在钩子来得及
+求值之前修改了它，
+就很容易发生这种情况。
+建议钩子依赖 sha1\-new，
+而不是 refname 的当前值。
+.SH "更新后钩子（post-update）"
+.sp
+在所有其他处理完成之后，
+若至少有一个引用被更新，
+且 $GIT_DIR/hooks/post\-update
+文件存在且可执行，
+则会以已更新引用的列表
+调用 post\-update。这可用于
+实现任何仓库范围的清理任务。
+.sp
+本钩子调用的退出码会被忽略；
+此时 \fIgit\-receive\-pack\fR
+剩下要做的反正也只是退出自身。
+.sp
+例如，若仓库已打包并通过
+哑传输（dumb transport）提供
+服务，本钩子可用于运行
+\fBgit\fR \fBupdate\-server\-info\fR。
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#!/bin/sh
+exec git update\-server\-info
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "隔离环境"
+.sp
+当 \fBreceive\-pack\fR 接收
+对象时，它们会被放入
+\fB$GIT_DIR/objects\fR 目录内
+一个临时的“隔离”目录，
+并且只有在
+\fBpre\-receive\fR 钩子完成
+之后才迁移到主对象存储中。
+若推送在此之前失败，
+临时目录会被整个删除。
+.sp
+这有几个用户可见的影响和
+注意事项：
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 1.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  1." 4.2
+.\}
+因传入 pack 出问题、对象缺失
+或
+\fBpre\-receive\fR
+钩子而失败的推送，
+不会在磁盘上留下任何数据。
+这通常有助于防止反复失败的
+推送填满磁盘，
+但会使调试更困难。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 2.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  2." 4.2
+.\}
+\fBpre\-receive\fR
+钩子创建的任何对象都会在
+隔离目录中创建
+（且仅在其成功时才迁移）。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 3.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  3." 4.2
+.\}
+\fBpre\-receive\fR
+钩子绝不能更新任何引用
+使其指向隔离中的对象。
+访问仓库的其他程序将无法
+看到这些对象（而且若
+pre\-receive 钩子失败，
+那些引用就会损坏）。
+为安全起见，
+\fBpre\-receive\fR
+内部的任何引用更新都会被
+自动拒绝。
+.RE
+.SH "参见"
+.sp
+\fBgit-send-pack\fR(1), \fBgitnamespaces\fR(7)
+.SH "Git"
+.sp
+\fBgit\fR(1) 套件的一部分
