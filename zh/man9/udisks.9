@@ -1,0 +1,561 @@
+.ll 140
+'\" t
+.\"     Title: udisks
+.\"    Author: [see the "AUTHOR" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: August 2018
+.\"    Manual: System Administration
+.\"    Source: udisks 2.10.91
+.\"  Language: English
+.\"
+.TH "UDISKS" "9" "August 2018" "udisks 2\&.10\&.91" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+udisks \- 磁盘管理器
+.SH "描述"
+.PP
+udisks 提供枚举磁盘与存储设备、
+并对其执行操作的接口。
+任何应用程序（包括无特权的）
+都可以通过
+\m[blue]\fBsystem message bus\fR\m[]\&\s-2\u[1]\d\s+2
+上的
+\fIorg\&.freedesktop\&.UDisks2\fR
+名称访问
+\fBudisksd\fR(8) 守护进程。
+除 D\-Bus API 外，
+还提供了库 libudisks2。
+该库可用于 C/C++，
+以及任何支持
+\m[blue]\fBGObjectIntrospection\fR\m[]\&\s-2\u[2]\d\s+2
+的高级语言，
+例如 Javascript 和 Python。
+udisks 仅间接影响
+用户界面中显示哪些
+设备和对象。
+.SH "访问控制"
+.PP
+默认情况下，
+在活动登录会话中
+已登录的用户，
+可对连接到其会话所在
+席位（seat）的设备
+执行操作（例如挂载、
+解锁或修改）。
+访问控制是细粒度的，
+基于 \fBpolkit\fR(8)，
+更多信息见 udisks 文档中
+\(lqAuthorization Checks\(rq
+一章。
+请注意，
+可以在 /etc/fstab 和
+/etc/crypttab 文件中使用
+x\-udisks\-auth 选项，
+指定挂载或解锁设备时
+需要额外授权
+（通常要求用户
+以管理员身份认证）。
+.SH "驱动器配置"
+.PP
+在启动时以及
+连接驱动器时，
+\fBudisksd\fR(8)
+将应用存储在文件
+/etc/udisks2/IDENTIFIER\&.conf
+中的配置，
+其中 \fIIDENTIFIER\fR 是
+该驱动器的
+Drive:Id 属性值。
+如果文件在磁盘上发生变化，
+其新内容也将
+应用到驱动器。
+通常，用户或管理员
+永远不需要编辑
+驱动器配置文件，
+因为它们实际上由
+\fBgnome-disks\fR(1)
+等图形应用程序管理。
+但也支持手动编辑
+配置文件 \(em
+文件格式是简单的
+\fI\&.ini\-like format\fR
+（确切语法见
+\m[blue]\fBDesktop Entry Specification\fR\m[]\&\s-2\u[3]\d\s+2）\&。
+将来可能会添加
+新的组和键。
+.SS "ATA 组"
+.PP
+ATA 组用于适用于
+使用 ATA 命令集的
+驱动器的设置。
+支持以下键：
+.PP
+\fBStandbyTimeout\fR
+.RS 4
+待机超时。
+值为零表示
+“禁用超时”：
+设备不会自动
+进入待机模式。
+1 到 240 的值
+指定 5 秒的倍数，
+得到 5 秒到
+20 分钟的超时。
+241 到 251 的值
+指定 1 到 11 个
+30 分钟单位，
+得到 30 分钟到
+5\&.5 小时的超时。
+值 252 表示
+21 分钟的超时。
+值 253 设置
+8 到 12 小时之间
+厂商定义的超时时间，
+值 254 保留。
+255 解释为
+21 分钟加 15 秒。
+请注意，一些旧驱动器
+对这些值的解释
+可能非常不同。
+这类似于
+\fBhdparm\fR(8) 中的
+\fB\-S\fR 选项。
+.RE
+.PP
+\fBAPMLevel\fR
+.RS 4
+高级电源管理级别。
+低值表示
+激进的电源管理，
+高值表示
+更好的性能。
+可能的设置范围为
+1 到 127
+（允许停转），
+以及 128 到 254
+（不允许停转）。
+设置 1 时达到
+最高程度的电源管理，
+设置 254 时达到
+最高的 I/O 性能。
+值 255 可用于
+完全禁用驱动器上的
+高级电源管理
+（并非所有驱动器都
+支持禁用它，
+但大多数支持）。
+这类似于
+\fBhdparm\fR(8) 中的
+\fB\-B\fR 选项。
+.RE
+.PP
+\fBAAMLevel\fR
+.RS 4
+自动声学管理级别。
+大多数现代硬盘驱动器
+能够降低磁头移动速度
+以减少噪声输出。
+可能的值在
+0 和 254 之间。
+128 是最安静
+（因此也最慢）的设置，
+254 是最快
+（也最吵）的设置。
+一些驱动器只有
+两个级别（安静/快速），
+而另一些在 128 和 254
+之间可能有不同级别。
+目前，大多数驱动器
+仅支持 3 个选项：
+关闭、安静和快速。
+目前它们分别被
+赋予值 0、128 和 254，
+但已纳入整数空间
+以备将来扩展，
+如果情况发生变化。
+这类似于
+\fBhdparm\fR(8) 中的
+\fB\-M\fR 选项。
+.RE
+.PP
+\fBWriteCacheEnabled\fR
+.RS 4
+一个布尔值，
+指定启用还是
+禁用写缓存。
+此键的有效值为
+\(lqtrue\(rq
+和 \(lqfalse\(rq\&。
+这类似于
+\fBhdparm\fR(8) 中的
+\fB\-W\fR 选项。
+此键在 2\&.1 中添加。
+.RE
+.PP
+\fBReadLookaheadEnabled\fR
+.RS 4
+一个布尔值，
+指定启用还是
+禁用预读。
+此键的有效值为
+\(lqtrue\(rq
+和 \(lqfalse\(rq\&。
+这类似于
+\fBhdparm\fR(8) 中的
+\fB\-A\fR 选项。
+此键在 2\&.6\&.0 中添加。
+.RE
+.SH "设备信息"
+.PP
+udisks 依赖于
+较新版本的
+\fBudev\fR(7) 和
+Linux 内核。
+udev 数据库中
+有影响的设备属性包括：
+.PP
+\fBUDISKS_SYSTEM\fR
+.RS 4
+如果设置，
+它将覆盖
+HintSystem 属性的值。
+.RE
+.PP
+\fBUDISKS_IGNORE\fR
+.RS 4
+如果设置，
+它将覆盖
+HintIgnore 属性的值。
+.RE
+.PP
+\fBUDISKS_AUTO\fR
+.RS 4
+如果设置，
+它将覆盖
+HintAuto 属性的值。
+.RE
+.PP
+\fBUDISKS_CAN_POWER_OFF\fR
+.RS 4
+如果设置，
+它将覆盖
+CanPowerOff 属性的值。
+.RE
+.PP
+\fBUDISKS_NAME\fR
+.RS 4
+在用户界面中
+呈现设备时
+要使用的名称。
+这对应于
+HintName 属性。
+.RE
+.PP
+\fBUDISKS_ICON_NAME\fR
+.RS 4
+在用户界面中
+呈现设备时
+要使用的图标。
+如果设置，该名称
+必须遵循
+\m[blue]\fBfreedesktop\&.org icon theme specification\fR\m[]\&\s-2\u[4]\d\s+2\&。
+这对应于
+HintIconName 属性。
+.RE
+.PP
+\fBUDISKS_SYMBOLIC_ICON_NAME\fR
+.RS 4
+在用户界面中
+使用符号图标
+呈现设备时
+要使用的图标。
+如果设置，该名称
+必须遵循
+\m[blue]\fBfreedesktop\&.org icon theme specification\fR\m[]\&\s-2\u[4]\d\s+2\&。
+这对应于
+HintSymbolicIconName 属性。
+.RE
+.PP
+\fBUDISKS_FILESYSTEM_SHARED\fR
+.RS 4
+如果设置为 1，
+当处理
+Filesystem\&.Mount() 方法时，
+设备上的文件系统
+将挂载在共享目录中
+（例如 /media/VolumeName），
+而不是私有目录中
+（例如
+/run/media/$USER/VolumeName）\&。
+.RE
+.PP
+\fBID_SEAT\fR
+.RS 4
+设备连接到的
+物理席位。
+如果未设置或
+设置为空字符串，
+则假定为
+\(lqseat0\(rq
+（第一个席位）。
+.RE
+.PP
+\fBID_ATA_SMART_ACCESS\fR
+.RS 4
+覆盖 SMART 数据
+检索的访问方法。
+有效值包括：
+sat16、sat12、
+linux\-ide、sunplus、
+jmicron、none 和
+auto（默认）。
+指定 none 以避免
+任何 I/O，
+在这种情况下
+SmartUpdated 属性
+将始终等于
+\(lq0\(rq\&。
+.RE
+.SH "API 稳定性"
+.PP
+udisks 保证在
+同一主版本内
+D\-Bus API 稳定，
+这一保证也扩展到
+客户端库 libudisks2。
+此外，udisks 的
+多个主版本可以
+同时安装和运行，
+尽管互操作性
+可能有限 \-
+例如，使用 udisks N\&.x
+API 挂载的设备，
+如果尝试通过
+(N\-1)\&.x API 卸载它，
+可能需要额外授权。
+.PP
+udisks 开发者
+不预计会破坏 API，
+但保留这样做的权利，
+如果发生这种情况，
+承诺提升主版本，
+并确保 udisks 的
+新主版本可与
+任何旧主版本
+并行安装。
+然而，请注意
+程序、手册页和
+其他工件可能会
+更改名称（例如采用
+\(lq2\(rq 后缀），
+为下一个主版本
+腾出空间。
+因此，应用程序
+不能依赖
+\fBudisksctl\fR(1)
+等工具可用。
+此外，不保证
+命令行工具或
+类似工具的选项、
+命令行开关等
+将保持稳定。
+.PP
+相反，应用程序
+应仅使用 D\-Bus API、
+libudisks2 库，
+或 \fBdbus-send\fR(1)、
+\fBgdbus\fR(1) 等工具
+与 \fBudisksd\fR(8) 交互。
+.SH "受众"
+.PP
+udisks 的目标受众
+包括从事操作系统
+较高层部分工作的
+操作系统开发者，
+例如桌面外壳
+（如
+\m[blue]\fBGNOME\fR\m[]\&\s-2\u[5]\d\s+2）
+和磁盘管理应用程序
+（例如 GNOME\*(Aqs
+\m[blue]\fBDisks\fR\m[]\&\s-2\u[6]\d\s+2
+应用程序）。
+这一层级的软件
+通常依赖于
+udisks 的特定
+（主）版本，
+甚至可能支持
+以前版本的 udisks
+或执行与 udisks
+相同作用的
+替代接口。
+.PP
+尽管 udisks 确实
+提供了稳定的 API
+和清晰的升级路径，
+但它可能不是
+第三方应用程序
+合适的依赖项。
+例如，如果操作系统
+切换到 udisks N\&.x 版，
+而应用程序仍在
+使用 udisks (N\-1)\&.x API，
+除非安装了
+udisks (N\-1)\&.x，
+否则应用程序
+将无法工作。
+尽管这种情况
+仍然可行
+（因为 udisks N\&.x 和
+udisks (N\-1)\&.x 都可以
+安装），但要求用户
+安装旧版本
+可能并不理想 \-
+事实上，操作系统
+厂商甚至可能
+不提供旧版本的
+打包版本。
+因此，如果应用程序
+不想绑定到
+操作系统的特定版本，
+它就不应使用 udisks。
+.PP
+udisks 的可行
+替代方案是
+保证存在更长时间
+的 API，包括：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+低级 API 和命令，
+例如
+\m[blue]\fBsysfs\fR\m[]\&\s-2\u[7]\d\s+2、
+\m[blue]\fBlibudev\fR\m[]\&\s-2\u[8]\d\s+2、
+\m[blue]\fB/proc/self/mountinfo\fR\m[]\&\s-2\u[9]\d\s+2
+和
+\m[blue]\fButil\-linux\fR\m[]\&\s-2\u[10]\d\s+2\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+高级 API，例如
+\m[blue]\fBGVolumeMonitor\fR\m[]\&\s-2\u[11]\d\s+2\&。
+.RE
+.sp
+特别是对于
+桌面应用程序，
+使用 GVolumeMonitor
+之类的东西
+是一个好得多的主意，
+因为它将使应用程序
+显示与桌面外壳
+（例如文件管理器、
+文件选择器等）
+相同的设备。
+.SH "作者"
+.PP
+本手册页最初是
+David Zeuthen
+<zeuthen@gmail\&.com>
+为 UDisks2 编写的，
+得到了许多
+其他人的大量帮助。
+.SH "缺陷"
+.PP
+请将缺陷报告发送到
+发行版缺陷跟踪器，
+或上游缺陷跟踪器
+\m[blue]\fB\%https://github.com/storaged-project/udisks/issues\fR\m[]\&。
+.SH "参见"
+.PP
+\fBudev\fR(7)、
+\fBpolkit\fR(8)、
+\fBudisksd\fR(8)、
+\fBudisksctl\fR(1)、
+\fBumount.udisks2\fR(8)、
+\fBgnome-disks\fR(1)
+.SH "注释"
+.IP " 1." 4
+system message bus
+.RS 4
+\%http://www.freedesktop.org/wiki/Software/dbus
+.RE
+.IP " 2." 4
+GObjectIntrospection
+.RS 4
+\%https://live.gnome.org/GObjectIntrospection
+.RE
+.IP " 3." 4
+Desktop Entry Specification
+.RS 4
+\%http://freedesktop.org/wiki/Specifications/desktop-entry-spec
+.RE
+.IP " 4." 4
+freedesktop.org icon theme specification
+.RS 4
+\%http://www.freedesktop.org/wiki/Specifications/icon-theme-spec
+.RE
+.IP " 5." 4
+GNOME
+.RS 4
+\%http://www.gnome.org
+.RE
+.IP " 6." 4
+Disks
+.RS 4
+\%https://live.gnome.org/Design/Apps/Disks
+.RE
+.IP " 7." 4
+sysfs
+.RS 4
+\%http://en.wikipedia.org/wiki/Sysfs
+.RE
+.IP " 8." 4
+libudev
+.RS 4
+\%https://www.freedesktop.org/software/systemd/man/libudev.html
+.RE
+.IP " 9." 4
+/proc/self/mountinfo
+.RS 4
+\%http://www.kernel.org/doc/Documentation/filesystems/proc.txt
+.RE
+.IP "10." 4
+util-linux
+.RS 4
+\%http://en.wikipedia.org/wiki/Util-linux
+.RE
+.IP "11." 4
+GVolumeMonitor
+.RS 4
+\%http://developer.gnome.org/gio/stable/volume_mon.html
+.RE
