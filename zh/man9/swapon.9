@@ -1,0 +1,379 @@
+.ll 140
+'\" t
+.\"     Title: swapon
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.20
+.\"      Date: 2025-12-15
+.\"    Manual: System Administration
+.\"    Source: util-linux 2.41.3
+.\"  Language: English
+.\"
+.TH "SWAPON" "9" "2025-12-15" "util\-linux 2.41.3" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+swapon, swapoff \- 启用/禁用用于分页和交换的设备与文件
+.SH "概述"
+.sp
+\fBswapon\fP [options] [\fIspecialfile\fP...]
+.sp
+\fBswapoff\fP [\fB\-va\fP] [\fIspecialfile\fP...]
+.SH "描述"
+.sp
+\fBswapon\fP 用于指定
+在其上进行分页和交换的设备。
+.sp
+所用的设备或文件由
+\fIspecialfile\fP 参数给出。
+它可以是 \fB\-L\fP \fIlabel\fP 或
+\fB\-U\fP \fIuuid\fP 的形式，
+以按标签或 uuid 指定设备。
+.sp
+对 \fBswapon\fP 的调用通常
+发生在系统启动脚本中，
+使所有交换设备都可用，
+从而分页和交换活动
+在多个设备和文件之间交错进行。
+.sp
+\fBswapoff\fP 禁用指定设备
+和文件上的交换。
+给出 \fB\-a\fP 标志时，
+将禁用所有已知交换设备
+和文件上的交换
+（见于 \fI/proc/swaps\fP
+或 \fI/etc/fstab\fP）。
+.SH "选项"
+.sp
+\fB\-a\fP, \fB\-\-all\fP
+.RS 4
+使 \fI/etc/fstab\fP 中标记为 "swap"
+的所有设备都可用，
+但带 "noauto" 选项的除外。
+已经用作交换的设备
+会被静默跳过。
+.RE
+.sp
+\fB\-T\fP, \fB\-\-fstab\fP \fIpath\fP
+.RS 4
+为与 \fBmount\fP(8) 兼容，
+指定一个替代的 fstab 文件。
+如果 \fIpath\fP 是一个目录，
+则该目录中的文件按
+\fBstrverscmp\fP(3) 排序；
+以 "." 开头或没有
+\&.fstab 扩展名的文件会被忽略。
+该选项可以指定多次。
+此选项主要为 initramfs
+或 chroot 脚本而设计，
+在其中除标准系统配置外
+还指定了额外配置。
+.RE
+.sp
+\fB\-d\fP, \fB\-\-discard\fP[\fB=\fP\fIpolicy\fP]
+.RS 4
+如果交换的后备设备支持
+discard 或 trim 操作，
+则启用交换 discard。
+这可能改善某些固态设备
+的性能，但往往并不会。
+该选项允许在两种可用的
+交换 discard 策略之间选择：
+.sp
+\fB\-\-discard=once\fP
+.RS 4
+在 swapon 时对整个交换区域
+执行一次性的 discard 操作；或
+.RE
+.sp
+\fB\-\-discard=pages\fP
+.RS 4
+在已释放的交换页可供重用之前，
+异步地将其 discard。
+.RE
+.sp
+如果未选择策略，
+默认行为是启用两种 discard 类型。
+\fI/etc/fstab\fP 挂载选项
+\fBdiscard\fP、\fBdiscard=once\fP
+或 \fBdiscard=pages\fP
+也可用于启用 discard 标志。
+.RE
+.sp
+\fB\-e\fP, \fB\-\-ifexists\fP
+.RS 4
+静默跳过不存在的设备。
+\fI/etc/fstab\fP 挂载选项
+\fBnofail\fP 也可用于
+跳过不存在的设备。
+.RE
+.sp
+\fB\-f\fP, \fB\-\-fixpgsz\fP
+.RS 4
+如果交换空间的页大小与
+当前运行内核的不匹配，
+则重新初始化（执行 mkswap）
+该交换空间。
+\fBmkswap\fP(8) 初始化整个设备，
+且不检查坏块。
+.RE
+.sp
+\fB\-L\fP \fIlabel\fP
+.RS 4
+使用具有指定 \fIlabel\fP 的分区。
+（为此需要访问
+\fI/proc/partitions\fP。）
+.RE
+.sp
+\fB\-o\fP, \fB\-\-options\fP \fIopts\fP
+.RS 4
+用一个与 \fIfstab\fP 兼容的
+逗号分隔字符串指定交换选项。
+例如：
+.sp
+\fBswapon \-o pri=1,discard=pages,nofail /dev/sda2\fP
+.sp
+\fIopts\fP 字符串最后求值，
+并覆盖所有其他命令行选项。
+.RE
+.sp
+\fB\-p\fP, \fB\-\-priority\fP \fIpriority\fP
+.RS 4
+指定交换设备的优先级。
+\fIpriority\fP 是 0 到 32767
+之间的一个值。
+数字越大，优先级越高。
+有关交换优先级的完整描述，
+见 \fBswapon\fP(2)。
+将 \fBpri=\fP\fIvalue\fP 添加到
+\fI/etc/fstab\fP 的选项字段，
+以供 \fBswapon \-a\fP 使用。
+未定义优先级时，
+Linux 内核默认为负数。
+.RE
+.sp
+\fB\-s\fP, \fB\-\-summary\fP
+.RS 4
+按设备显示交换使用情况摘要。
+等同于 \fBcat /proc/swaps\fP。
+此输出格式已弃用，
+取而代之的是 \fB\-\-show\fP，
+它对输出数据提供更好的控制。
+.RE
+.sp
+\fB\-\-show\fP[\fB=\fP\fIcolumn\fP...]
+.RS 4
+显示一个可定义的交换区域表。
+可用列的列表见
+\fB\-\-help\fP 输出。
+.RE
+.sp
+\fB\-\-output\-all\fP
+.RS 4
+输出所有可用的列。
+.RE
+.sp
+\fB\-\-noheadings\fP
+.RS 4
+显示 \fB\-\-show\fP 输出时
+不打印标题行。
+.RE
+.sp
+\fB\-\-raw\fP
+.RS 4
+显示 \fB\-\-show\fP 输出时
+不对齐表列。
+.RE
+.sp
+\fB\-\-bytes\fP
+.RS 4
+在 \fB\-\-show\fP 输出中
+以字节显示交换大小，
+而不是以便于阅读的单位。
+.RE
+.sp
+\fB\-U\fP \fIuuid\fP
+.RS 4
+使用具有指定 \fIuuid\fP 的分区。
+.RE
+.sp
+\fB\-v\fP, \fB\-\-verbose\fP
+.RS 4
+输出详细信息。
+.RE
+.sp
+\fB\-h\fP, \fB\-\-help\fP
+.RS 4
+显示帮助文本并退出。
+.RE
+.sp
+\fB\-V\fP, \fB\-\-version\fP
+.RS 4
+显示版本并退出。
+.RE
+.SH "退出状态"
+.sp
+自 v2.36 起，
+\fBswapoff\fP 有以下退出状态值：
+.sp
+\fB0\fP
+.RS 4
+成功
+.RE
+.sp
+\fB2\fP
+.RS 4
+系统内存不足，
+无法停止交换（OOM）
+.RE
+.sp
+\fB4\fP
+.RS 4
+\fBswapoff\fP(2) 系统调用
+因其他原因失败
+.RE
+.sp
+\fB8\fP
+.RS 4
+非 \fBswapoff\fP(2) 系统调用的
+系统错误（内存不足，...）
+.RE
+.sp
+\fB16\fP
+.RS 4
+用法或语法错误
+.RE
+.sp
+\fB32\fP
+.RS 4
+\fB\-\-all\fP 时所有 swapoff 都失败
+.RE
+.sp
+\fB64\fP
+.RS 4
+\fB\-\-all\fP 时部分 swapoff 成功
+.RE
+.sp
+命令 \fBswapoff \-\-all\fP 返回
+0（全部成功）、
+32（全部失败）或
+64（部分失败、部分成功）。
+.sp
++
+v2.36 之前的旧版本
+没有记录在案的退出状态，
+在所有版本中 0 都表示成功。
+.SH "环境变量"
+.sp
+\fBLIBMOUNT_DEBUG\fP=all
+.RS 4
+启用 \fBlibmount\fP 调试输出。
+.RE
+.sp
+\fBLIBBLKID_DEBUG\fP=all
+.RS 4
+启用 \fBlibblkid\fP 调试输出。
+.RE
+.SH "文件"
+.sp
+\fI/dev/sd??\fP
+.RS 4
+标准分页设备
+.RE
+.sp
+\fI/etc/fstab\fP
+.RS 4
+ascii 文件系统描述表
+.RE
+.SH "注释"
+.SS "有空洞的文件"
+.sp
+内核中的交换文件实现期望
+能够直接写入文件，
+而无需文件系统的协助。
+对于有空洞的文件，
+或 Btrfs 等文件系统上
+写时复制的文件，
+这是一个问题。
+.sp
+\fBcp\fP(1) 或 \fBtruncate\fP(1)
+等命令会创建有空洞的文件。
+这些文件将被
+\fBswapon\fP 拒绝。
+.sp
+由 \fBfallocate\fP(1) 创建的
+预分配文件，
+视文件系统而定，
+也可能被解释为有空洞的文件。
+自 Linux 4.18 起，
+XFS 上支持预分配的交换文件。
+.sp
+创建交换文件最可移植的
+解决方案是使用
+\fBdd\fP(1) 和 \fI/dev/zero\fP。
+.SS "Btrfs"
+.sp
+自 Linux 5.0 起，
+Btrfs 上的交换文件
+在具有 \fBnocow\fP 属性的
+文件上得到支持。
+更多详情见
+\fBbtrfs\fP(5) 手册页。
+.sp
+自 2.41 版起，
+命令 \fBmkswap \-\-file\fP
+可以创建一个具有
+\fBnocow\fP 属性的新交换文件。
+.SS "NFS"
+.sp
+通过 \fBNFS\fP 进行交换
+可能无法工作。
+.SS "挂起"
+.sp
+\fBswapon\fP 会自动检测并重写
+带有旧的软件挂起数据的
+交换空间签名
+（例如 \fBS1SUSPEND\fP、
+\fBS2SUSPEND\fP，...）。
+问题在于，如果我们不这样做，
+那么下次尝试解除挂起时，
+就会出现数据损坏。
+.SH "历史"
+.sp
+\fBswapon\fP 命令出现在 4.0BSD 中。
+.SH "参见"
+.sp
+\fBswapoff\fP(2),
+\fBswapon\fP(2),
+\fBfstab\fP(5),
+\fBinit\fP(8),
+\fBfallocate\fP(1),
+\fBmkswap\fP(8),
+\fBmount\fP(8),
+\fBrc\fP(8)
+.SH "报告缺陷"
+.sp
+报告缺陷请使用 \c
+.URL "https://github.com/util\-linux/util\-linux/issues" "issue tracker" "."
+.SH "可用性"
+.sp
+\fBswapon\fP 命令是
+util\-linux 软件包的一部分，
+该软件包可以从 \c
+.URL "https://www.kernel.org/pub/linux/utils/util\-linux/" "Linux Kernel Archive" "."
