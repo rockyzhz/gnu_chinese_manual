@@ -1,0 +1,120 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-network-connect \- 将容器连接到网络
+
+
+.SH "概述"
+\fBdocker network connect [OPTIONS] NETWORK CONTAINER\fP
+
+
+.SH "描述"
+将容器连接到网络。
+可以用名称或 ID
+连接容器。连接后，
+容器可与同一网络中的
+其他容器通信。
+
+.EX
+$ docker network connect multi-host-network container1
+.EE
+
+.PP
+你也可以使用
+\fBdocker run --network=<network-name>\fR
+选项启动容器并立即
+将其连接到网络。
+
+.EX
+$ docker run -itd --network=multi-host-network --ip 172.20.88.22 --ip6 2001:db8::8822 busybox
+.EE
+
+.PP
+你可以暂停、重启和停止
+已连接到网络的容器。
+容器运行时会连接到
+其配置的网络。
+
+.PP
+如果指定了 IP 地址
+（可为多个），
+已停止的容器重启时
+会重新应用该地址。
+如果该 IP 地址已不可用，
+容器将无法启动。
+确保 IP 地址可用的
+一种方法是创建网络时
+指定 \fB--ip-range\fR，
+并从该范围之外选择
+静态 IP 地址。这样可确保
+此容器不在网络中时，
+该 IP 地址不会分配给
+另一个容器。
+
+.EX
+$ docker network create --subnet 172.20.0.0/16 --ip-range 172.20.240.0/20 multi-host-network
+
+$ docker network connect --ip 172.20.128.2 multi-host-network container2
+.EE
+
+.PP
+要验证容器已连接，
+请使用
+\fBdocker network inspect\fR 命令。
+使用
+\fBdocker network disconnect\fR
+将容器从网络中移除。
+
+.PP
+连接到网络后，容器只需
+使用另一个容器的
+IP 地址或名称即可通信。
+对于 \fBoverlay\fR 网络或
+支持多主机连接的
+自定义插件，连接到
+同一多主机网络但由
+不同 Engine 启动的容器
+也可以这样通信。
+
+.PP
+你可以将容器连接到
+一个或多个网络。
+这些网络不必是同一类型。
+例如，你可以将单个容器
+连接到 bridge 和
+overlay 网络。
+
+
+.SH "选项"
+\fB--alias\fP=[]
+	为容器添加网络范围的别名
+
+.PP
+\fB--driver-opt\fP=[]
+	网络的驱动选项
+
+.PP
+\fB--gw-priority\fP=0
+	最高的 gw-priority 提供默认网关。接受正值和负值。
+
+.PP
+\fB--ip\fP=
+	IPv4 地址（例如 "172.30.100.104"）
+
+.PP
+\fB--ip6\fP=
+	IPv6 地址（例如 "2001:db8::33"）
+
+.PP
+\fB--link\fP=
+	添加到另一个容器的链接
+
+.PP
+\fB--link-local-ip\fP=[]
+	为容器添加链路本地地址
+
+
+.SH "参见"
+\fBdocker-network(1)\fP
