@@ -95,6 +95,9 @@ def main():
         if not m:
             continue
         sf = parse_th(m.group(0))
+        # 原文首字段含空格（如 `.TH LVM FULLREPORT 8 ...`）会被拆成两词，合并回首字段
+        if len(sf) > 1 and not re.match(r"^\d", sf[1]):
+            sf = [" ".join(sf[:2])] + sf[2:]
         tl = next((l for l in body.split("\n")[:200] if l.startswith(".TH")), None)
         if tl is None:
             continue
