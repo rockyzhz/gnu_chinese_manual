@@ -1,0 +1,434 @@
+.ll 140
+.\" Copyright (c) 2002\-2006 Szabolcs Szakacsits.
+.\" Copyright (c) 2005 Richard Russon.
+.\" Copyright (c) 2011\-2013 Jean-Pierre Andre.
+.\" This file may be copied under the terms of the GNU Public License.
+.\"
+.TH "NTFSRESIZE" "9" "July 2013" "ntfs-3g 2022.10.3" "系统管理命令"
+.SH "名称"
+ntfsresize \- 在不丢失数据的情况下
+调整 NTFS 文件系统的大小
+.SH "概述"
+.B ntfsresize
+[\fIOPTIONS\fR]
+.B \-\-info(\-mb\-only)
+.I DEVICE
+.br
+.B ntfsresize
+[\fIOPTIONS\fR]
+[\fB\-\-size \fISIZE\fR[\fBk\fR|\fBM\fR|\fBG\fR]]
+.I DEVICE
+.SH "描述"
+.B ntfsresize
+程序可安全地调整 Windows XP、
+Windows Server 2003、Windows 2000、
+Windows NT4 和 Longhorn 的 NTFS
+文件系统大小，且不丢失数据。
+支持 32 位和 64 位 Windows
+所用的全部 NTFS 版本。
+.B 调整大小前无需碎片整理，
+因为该程序在需要时可以
+搬移任何数据，而不会
+危及数据的完整性。
+.PP
+Ntfsresize 可用于缩小或扩大
+位于未挂载的
+.I DEVICE
+（通常是磁盘分区）上的
+任何 NTFS 文件系统。
+新文件系统将恰好装入
+所需大小为
+.I SIZE
+字节的 DEVICE。
+.I SIZE
+参数可带可选修饰符之一
+.BR k ,
+.BR M ,
+.BR G ,
+分别表示
+.I SIZE
+参数以千字节、兆字节或
+吉字节为单位给出。
+.B Ntfsresize
+遵循 SI、ATA、IEEE 标准
+以及磁盘厂商的惯例，
+使用 k=10^3、M=10^6 和 G=10^9。
+
+如果同时省略
+.B \-\-info(\-mb\-only)
+和
+.B \-\-size
+则 NTFS 文件系统将扩大到
+与底层
+.I DEVICE
+的大小相匹配。
+.PP
+要调整分区上文件系统的大小，
+必须通过编辑磁盘上的分区表，
+同时调整文件系统和分区
+两者的大小。与其他命令行
+文件系统调整工具类似，
+.B ntfsresize
+不操作分区的大小，
+因此为此还必须使用
+磁盘分区工具，例如
+.BR fdisk (8)。
+或者可以使用许多内部调用
+.B ntfsresize
+的用户友好分区工具，
+如 Mandriva 的 DiskDrake、
+QTParted、SUSE/Novell 的
+YaST Partitioner、IBM 的 EVMS、
+GParted 或 Debian/Ubuntu 的
+Partman。
+.PP
+.B 重要！
+养成定期备份宝贵数据的
+好习惯，尤其是在使用
+任何分区工具之前。
+对于 NTFS，为此可以使用
+.BR ntfsclone (8)。
+也不要忘记保存分区表！
+.SS "缩小"
+如果希望缩小 NTFS 分区，
+先用
+.B ntfsresize
+缩小文件系统的大小。
+然后可以使用
+.BR fdisk (8)
+缩小分区的大小：删除该分区，
+再以较小的大小重建它。
+不要把分区做得比 NTFS 的
+新大小还小，否则将无法启动。
+如果不慎这样做了，
+只需把分区重建为
+与 NTFS 一样大即可。
+.SS "扩大"
+要扩大 NTFS 文件系统，
+必须先扩大底层分区的大小。
+这可以使用
+.BR fdisk (8)
+完成：删除该分区，
+再以较大的大小重建它。
+确保它不会与另一个
+现有分区重叠。
+可以向上扩大（首扇区不变）
+或向下扩大（末扇区不变），
+但不能在一步中同时
+扩大两端。
+如果合并两个 NTFS 分区，
+其中只有一个可以
+扩展到合并后的分区。
+扩大分区之后，可以使用
+.B ntfsresize
+扩大文件系统的大小。
+.SS "分区"
+用磁盘分区工具重建分区时，
+确保在相同的
+起始扇区创建它，
+并使用与之前相同的分区类型。
+否则将无法访问文件系统。
+使用 fdisk 的 'u' 命令，
+从默认的柱面单位切换到
+可靠的扇区单位。
+
+如果之前存在可启动标志，
+也确保为该分区设置它。
+否则可能无法从该磁盘
+启动计算机。
+.SH "选项"
+以下是
+.B ntfsresize
+接受的全部选项的概要。
+几乎所有选项都有两个等价名称。
+短名称以
+.B \-
+开头，长名称以
+.BR \-\- .
+开头。任何不带参数的
+单字母选项都可以合并为
+一个命令，例如
+.B \-fv
+等价于
+.BR "\-f \-v" .
+长名称选项可以缩写为
+其名称的任意唯一前缀。
+.TP
+\fB\-c\fR, \fB\-\-check\fR
+使用此选项时，ntfsresize 只会
+检查设备，以确保它已准备好
+调整大小。如果没有，
+将打印检测到的任何错误。
+如果设备正常，则不打印任何内容。
+.TP
+\fB\-i\fR, \fB\-\-info\fR
+在不带 \fB\-\-expand\fP 使用此选项时，
+ntfsresize 将确定理论上
+所支持的最小缩小后
+文件系统大小。
+大多数情况下，结果就是
+文件系统上已用的空间。
+Ntfsresize 将拒绝缩小到
+比用此选项得到的大小
+还要小，并且根据若干因素，
+它可能无法缩小到
+非常接近这个理论大小。
+尽管数据的完整性
+绝不应受到威胁，
+仍强烈建议在真正调整大小前，
+使用 \fB\-\-no\-action\fR 选项
+进行一次试运行。
+
+实际上，最小的缩小后大小
+一般约为“已用空间”+
+（20\-200 MB）。还请考虑到，
+Windows 可能需要留出约
+50\-100 MB 空闲空间，
+才能安全启动。
+
+如果与 \fB\-\-expand\fP 选项
+结合使用，ntfsresize 将确定
+最小的向下扩展大小，
+以及大小的可能增量。
+这些是精确的字节数，
+不得四舍五入。
+只要上界未被改变，
+此选项可在分区扩展之后使用。
+
+此选项绝不会对文件系统
+造成任何改变，分区以
+只读方式打开。
+.TP
+\fB\-m\fR, \fB\-\-info\-mb\-only\fR
+与 info 选项类似，只以 MB
+打印可缩小的大小。
+如果缩小后的大小与
+原始大小相同（以 MB 计），
+则不打印任何内容。
+此选项不能与 \fB\-\-expand\fP
+选项结合使用。
+.TP
+\fB\-s\fR, \fB\-\-size\fR SIZE\fR[\fBk\fR|\fBM\fR|\fBG\fR]
+通过移动文件系统的末端、
+保持其开头不变，
+将文件系统调整为装入
+大小为
+\fISIZE\fR[\fBk\fR|\fBM\fR|\fBG\fR] 字节的分区。
+文件系统大小被设为
+至少比分区小一个扇区。
+可选修饰符
+.BR k ,
+.BR M ,
+.B G
+表示
+.I SIZE
+参数分别以千字节、兆字节
+或吉字节为单位给出。
+遵循标准，k=10^3、M=10^6、
+G=10^9。也允许 ki=2^10、
+Mi=2^20 和 Gi=2^30。
+请先与
+.B \-\-no\-action
+一起使用此选项。
+.TP
+\fB\-x\fR, \fB\-\-expand\fR
+将文件系统扩展到当前分区大小，
+向下移动其开头，
+保持其末端不变。
+元数据在扩展出的空间中重建，
+不搬移任何用户数据。
+这与 \-s（或 \-\-size）选项
+不兼容，且只有当扩展空间
+是簇大小的精确倍数时
+才能进行。它还必须足够大，
+能容纳新的元数据。
+
+如果扩展因某种原因中断
+（停电等），可以重新开始
+调整大小，因为原始数据和
+元数据都保持未变。
+
+注意：将 Windows 系统分区和
+文件系统向下扩展，可能导致
+注册表或某些文件与新的
+系统布局不匹配，或某些
+重要文件离分区开头太远，
+从而使 Windows 无法启动。
+.TP
+\fB\-f\fR, \fB\-\-force\fR
+强制 ntfsresize 继续进行
+调整大小操作：或者不要求
+明确确认，或者在文件系统
+被标记为需要一致性检查时
+也继续。将该选项加倍
+（-ff、--force --force），
+即可即使文件系统被标记
+为需要检查也不要求确认。
+
+请注意，ntfsresize 在真正
+调整大小操作之前，
+总是将文件系统标记为
+需要一致性检查，
+并为额外安全保持该状态。
+因此，如果 NTFS 是由
+ntfsresize 标记的，
+使用此选项是安全的。
+如果需要在每次调整之间
+不启动 Windows 而多次调整，
+则必须使用此选项。
+.TP
+.B \-n, \-\-no\-action
+使用此选项在真正调整大小
+操作之前进行一次试运行。
+卷将以只读方式打开，
+.B ntfsresize
+会显示如果它要调整
+文件系统大小将会做什么。
+只有试运行通过后，
+才继续真正的调整。
+.TP
+\fB\-b\fR, \fB\-\-bad\-sectors\fR
+支持存在硬件错误、坏扇区的
+磁盘；默认情况下，
+.B ntfsresize
+会拒绝在这样的磁盘上工作。
+
+在使用此选项之前，
+强烈建议用
+.BR ntfsclone (8)
+配合 \-\-rescue 选项制作备份，
+然后在 Windows 上从命令行
+运行 'chkdsk /f /r volume:'。
+如果磁盘保修仍然有效，
+则更换它。它已经损坏了。
+还请注意，没有软件能修复
+这类硬件错误。它们最多
+只能绕开永久性缺陷。
+
+如果磁盘完好无损，
+此选项没有任何作用。
+.TP
+\fB\-P\fR, \fB\-\-no\-progress\-bar\fR
+不显示进度条。
+.TP
+\fB\-v\fR, \fB\-\-verbose\fR
+输出更多信息。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+打印
+.B ntfsresize
+的版本号并退出。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示帮助并退出。
+.SH "退出代码"
+成功时退出代码为 0，
+否则为非零。
+.SH "已知问题"
+尚不知有可靠性问题。
+如果发现错误，请发送
+描述该问题的电子邮件给
+开发团队，地址为：
+.br
+.nh
+ntfs\-3g\-devel@lists.sf.net
+.hy
+.PP
+目前有几项极少遇到的限制：
+尚不支持存在未知坏扇区的
+文件系统、搬移第一个
+MFT 区段，以及调整大小到
+$MFTMirr 区段中间。
+这些情况会被检测到，
+调整大小会被限制到
+安全大小，或者显示
+最接近的安全大小。
+.PP
+.B Ntfsresize
+会安排一次 NTFS 一致性检查，
+首次启动进入 Windows 后，
+必须看到
+.B chkdsk
+在蓝色背景上运行。
+这是有意为之，无需担心。
+Windows 可能在一致性检查后
+强制快速重启。
+此外，在重新分区磁盘之后，
+根据硬件配置，
+Windows 消息
+.B System Settings Change
+也可能出现。只需确认它
+并再次重启即可。
+.PP
+Linux 2.6 内核中磁盘几何
+处理语义（HDIO_GETGEO ioctl）
+以不兼容的方式发生了变化，
+如果以某种方式涉及了
+.BR parted (8)
+这引发了大量的分区表损坏，
+导致 Windows 系统无法启动，
+即使 NTFS 本身是一致的。
+这个问题常被归咎于
+ntfsresize，但事实上它与
+NTFS 完全无关，因此也与
+ntfsresize 无关。此外，
+ntfsresize 根本从不触碰
+分区表。将 BIOS 中的 'Disk Access Mode'
+改为 LBA，大多数情况下
+可使启动
+再次正常工作。有关此问题的
+更多信息，可参阅下文所引
+Ntfsresize FAQ 的
+Troubleshooting 一节。
+.SH "作者"
+.B ntfsresize
+由 Szabolcs Szakacsits 编写，
+Anton Altaparmakov 和
+Richard Russon 作出了贡献。
+它由 Erik Larsson 和
+Jean-Pierre Andre 移植到 ntfs-3g。
+.SH "致谢"
+非常感谢 Anton Altaparmakov
+和 Richard Russon 提供的
+libntfs、优秀的文档和注释，
+感谢 Gergely Madarasz、
+Dewey M. Sasser 以及
+Miguel Lastra 和他在
+格拉纳达大学的同事们
+持续而极有价值的帮助，
+还感谢 Erik Meade、
+Martin Fick、Sandro Hawke、
+Dave Croal、Lorrin Nelson、
+Geert Hendrickx、Robert Bjorkman
+和 Richard Burdick 对搬移支持
+进行的 beta 测试，
+感谢 Florian Eyben、
+Fritz Oppliger、Richard Ebling、
+Sid\-Ahmed Touati、Jan Kiszka、
+Benjamin Redelings、
+Christopher Haney、Ryan Durk、
+Ralf Beyer、Scott Hansen、
+Alan Evans 的宝贵贡献，
+以及 Theodore Ts'o，
+他的
+.BR resize2fs (8)
+手册页最初构成了本页的基础。
+.SH "可用性"
+.B ntfsresize
+是
+.B ntfs-3g
+软件包的一部分，可从以下
+地址获取：
+.br
+.nh
+https://github.com/tuxera/ntfs-3g/wiki/
+.hy
+.SH "另见"
+.BR fdisk (8),
+.BR cfdisk (8),
+.BR sfdisk (8),
+.BR parted (8),
+.BR evms (8),
+.BR ntfsclone (8),
+.BR mkntfs (8),
+.BR ntfsprogs (8)
