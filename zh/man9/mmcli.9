@@ -1,0 +1,1426 @@
+.ll 140
+.\" mmcli(1) manual page
+.\"
+.\" Copyright (C) 2012 Martyn Russell
+.\"
+.\" Comment out '.nr' or set to 0 to eliminate WIDTH fiddlin' !
+.nr half_xtra 4
+
+.TH "MMCLI" "9" "October 2012" "GNU" "用户命令"
+
+.SH "名称"
+mmcli \- 控制和监控
+ModemManager
+
+.SH "概述"
+\fBmmcli\fR [\fIOPTION\fR...]
+
+.SH "描述"
+ModemManager 是基于 DBus
+的 Linux 守护进程，
+提供统一的高级 API，
+用于与（移动宽带）
+调制解调器通信。
+它充当标准的 RIL
+（无线电接口层），
+可被不同的连接管理器
+使用，例如
+NetworkManager。得益于
+内置的插件架构，
+ModemManager 能与种类
+迥异、端口迥异的
+调制解调器通信。
+除标准 AT 串行端口外，
+还支持基于 Qualcomm 的
+QCDM 和 QMI 端口。
+
+.SH "帮助选项"
+.TP
+.B \-h, \-\-help
+按组显示选项摘要。
+.TP
+.B \-\-help\-all
+显示所有组和选项。
+.TP
+.B \-\-help\-manager
+显示管理器专用选项。
+.TP
+.B \-\-help\-common
+显示通用选项。
+这些选项用于定义
+选项所作用的设备。
+例如调制解调器、
+承载、SIM、SMS 等。
+.TP
+.B \-\-help\-modem
+显示调制解调器专用选项。
+.TP
+.B \-\-help\-3gpp
+显示 3GPP 专用选项。
+.TP
+.B \-\-help\-cdma
+显示 CDMA 专用选项。
+.TP
+.B \-\-help\-simple
+显示简单选项。
+这些选项有助于尽可能
+快速地连接或断开，
+并了解状态，
+而不必过多操心细节。
+.TP
+.B \-\-help\-location
+显示位置或定位专用选项。
+.TP
+.B \-\-help\-messaging
+显示消息专用选项。
+另见与之相关的
+\fB\-\-help\-sms\fR。
+.TP
+.B \-\-help\-cell-broadcast
+显示小区广播专用选项。
+与之相关。
+.TP
+.B \-\-help\-time
+显示时间专用选项。
+.TP
+.B \-\-help\-firmware
+显示固件专用选项。
+.TP
+.B \-\-help\-oma
+显示 OMA 专用选项。
+.TP
+.B \-\-help\-sim
+显示 SIM 卡专用选项。
+.TP
+.B \-\-help\-bearer
+显示承载专用选项。
+.TP
+.B \-\-help\-sms
+显示 SMS 专用选项。
+另见与之相关的
+\fB\-\-help\-messaging\fR。
+
+.SH "管理器选项"
+.TP
+.B \-B, \-\-get\-daemon\-version
+获取当前运行的
+ModemManager 守护进程
+的版本。
+.TP
+.B \-G, \-\-set\-logging=[ERR|WARN|INFO|DEBUG]
+设置 ModemManager
+守护进程中的日志级别。
+如需调试信息，
+可提供 \fBDEBUG\fR。
+\fBDEBUG\fR 以上的
+每个值提供的细节更少。
+在大多数情况下，
+\fBERR\fR（用于显示错误）
+是重要的消息。
+
+默认模式是 \fBERR\fR。
+.TP
+.B \-L, \-\-list\-modems
+列出可用的调制解调器。
+.TP
+.B \-M, \-\-monitor\-modems
+列出可用的调制解调器，
+并监控调制解调器的
+添加或移除。
+.TP
+.B \-S, \-\-scan-modems
+扫描任何潜在的
+新调制解调器。
+这仅在预期有纯 RS232
+调制解调器时有用，
+因为内核不会自动
+通知它们。
+.TP
+.B \-I, \-\-inhibit\-device=[UID]
+禁止 ModemManager 使用
+指定的设备。应给出的
+\fBUID\fR 是给定
+调制解调器所暴露的
+\fBDevice\fR 属性的值
+（即若设置了
+\fBID_MM_PHYSDEV_UID\fR
+则与之相等，
+否则等于完整的
+设备 sysfs 路径）。
+
+此命令不会立即退出，
+因为那会隐式移除禁止。
+用户必须确保按 Ctrl+C
+停止 mmcli 进程，
+以解除对设备的禁止。
+
+当设备通过此方法
+被禁止时，
+ModemManager 将禁用
+调制解调器（从而停止
+任何正在进行的连接），
+且在解除禁止之前
+不再使用它。
+.TP
+.B \-\-report\-kernel\-event=['KEY1=VALUE1,KEY2=VALUE2,...']
+手动报告内核事件，
+而不依赖 udev
+（例如守护进程以
+\fB\-\-no\-auto\-scan\fR
+运行，或系统构建时
+未启用 udev 支持）。
+
+支持的 \fBKEY\fR 有：
+.RS 9
+.TP
+\fB'action'\fR
+要报告的操作，
+为 'add' 或 'remove' 之一。
+必填。
+.TP
+\fB'subsystem'\fR
+所报告的特定端口的
+子系统，例如 'tty'
+（串行端口）、
+\&'net'（网络接口）
+或 'usbmisc'
+（cdc-wdm 端口）。
+.TP
+\fB'name'\fR
+所报告端口的名称，
+例如 'ttyACM0'、'wwan0'
+或 'cdc-wdm0'。
+.TP
+\fB'uid'\fR
+设备的特定 UID，
+等同于
+\fBID_MM_PHYSDEV_UID\fR
+udev 标签。所有以相同
+'UID' 值报告的端口
+将被视为同一设备的
+一部分，这对于例如
+具有多个平台 TTY 的
+调制解调器可能有用。
+.RE
+
+.TP
+.B \-\-report\-kernel\-event\-auto\-scan
+当构建时启用了
+udev 支持，但守护进程
+以 \fB\-\-no\-auto\-scan\fR
+运行时，可用此方法
+基于 udev 自动报告
+内核事件。
+
+此命令不会立即退出。
+用户必须确保按 Ctrl+C
+停止 mmcli 进程，
+以停止监控新事件。
+
+.SH "通用选项"
+以下所有选项都接受
+\fBPATH\fR 或
+\fBINDEX\fR 参数。
+如果未提供操作，
+则改为显示关于
+调制解调器、承载等的
+默认信息。
+
+\fBPATH\fR 和
+\fBINDEX\fR 是在
+调制解调器插入时
+自动创建的。
+可使用 \fBmmcli \-L\fR
+找到它们。这会产生
+类似如下的内容
+（仅针对调制解调器）：
+
+.RS 7
+Found 1 modems:
+  /org/freedesktop/ModemManager1/Modem/\fB4\fR
+.RE
+
+在这种情况下，
+\fBINDEX\fR 是 \fB4\fR，
+\fBPATH\fR 是上面的
+整个字符串。
+
+然而，对于承载、SIM
+和 SMS 的情况，
+\fBPATH\fR 略有不同。
+\fIModem\fR 被替换为
+所使用的对象名称，
+例如 \fIBearer\fR。例如：
+
+.RS 7
+/org/freedesktop/ModemManager1/\fIBearer\fR/4
+.RE
+
+.TP
+.B \-m, \-\-modem=[PATH|INDEX]
+指定一个调制解调器。
+.TP
+.B \-b, \-\-bearer=[PATH|INDEX]
+指定一个承载。
+.TP
+.B \-i, \-\-sim=[PATH|INDEX]
+指定一张 SIM 卡。
+.TP
+.B \-s, \-\-sms=[PATH|INDEX]
+指定一条 SMS。
+
+.SH "调制解调器选项"
+以下所有调制解调器选项
+都使用 \fB\-\-modem\fR
+或 \fB\-m\fR 开关来
+指定要作用的
+调制解调器。
+
+某些操作需要
+\fBMODE\fR。\fBMODE\fR
+可以是调制解调器实际
+支持的模式的任意组合。
+在理想情况下，
+以下模式可用：
+
+.Bd -literal -compact
+  \fB'2G'\fR  - 2G 技术，例如 EDGE、CDMA1x
+  \fB'3G'\fR  - 3G 技术，例如 HSPA、EV-DO
+  \fB'4G'\fR  - 4G 技术，例如 LTE
+  \fB'ANY'\fR - 所有支持的模式。
+.Ed
+.TP
+.B \-w, \-\-monitor\-state
+监控给定调制解调器
+的状态。
+.TP
+.B \-e, \-\-enable
+启用给定的调制解调器。
+
+这会为天线供电，
+启动自动注册过程，
+并总体上为调制解调器
+做好连接准备。
+.TP
+.B \-d, \-\-disable
+禁用给定的调制解调器。
+
+这会断开调制解调器
+现有的连接，
+并将其置于低功耗模式。
+.TP
+.B \-r, \-\-reset
+将调制解调器重置为
+其电源循环时的设置。
+.TP
+.B \-\-factory\-reset=CODE
+将调制解调器重置为
+其原始出厂默认设置。
+
+所提供的 \fBCODE\fR
+是厂商专用的。
+没有正确的厂商代码，
+此操作不太可能成功。
+这不是常见的用户操作。
+.TP
+.B \-\-command=COMMAND
+向给定的调制解调器
+发送 AT \fBCOMMAND\fR。
+例如，\fBCOMMAND\fR
+可以是 'AT+GMM'，
+用于探测手机型号信息。
+此操作仅在
+ModemManager 以调试模式
+运行时可用。
+.TP
+.B \-\-create\-bearer=['KEY1=VALUE1,KEY2=VALUE2,...']
+为给定的调制解调器
+创建新的分组数据承载。
+\fBKEY\fR 和一些
+\fBVALUE\fR 列在下面：
+.RS 9
+.TP
+\fB'apn'\fR
+接入点名称。
+在 3GPP 中必填。
+.TP
+\fB'ip-type'\fR
+寻址类型。以
+MMBearerIpFamily 值给出
+（例如 'ipv4'、'ipv6'、
+'ipv4v6'）。在 3GPP
+和 CDMA 中可选。
+.TP
+\fB'allowed-auth'\fR
+要使用的认证方法。
+以 MMBearerAllowedAuth
+值给出（例如
+'none|pap|chap|mschap|mschapv2|eap'）。
+在 3GPP 中可选。
+.TP
+\fB'user'\fR
+网络所需的用户名
+（如有）。
+在 3GPP 中可选。
+.TP
+\fB'password'\fR
+网络所需的密码（如有）。
+在 3GPP 中可选。
+.TP
+\fB'allow-roaming'\fR
+指示漫游期间是否允许
+连接的标志，以布尔值
+给出（即 'yes' 或 'no'）。
+在 3GPP 中可选。
+.TP
+\fB'rm-protocol'\fR
+Rm 接口的协议，以
+MMModemCdmaRmProtocol 值
+给出（例如 'async'、
+'packet-relay'、
+'packet-network-ppp'、
+'packet-network-slip'、
+'stu-iii'）。
+在 CDMA 中可选。
+.TP
+\fB'number'\fR
+要拨打的电话号码。
+在 POTS 中必填。
+.RE
+.TP
+.B \-\-delete\-bearer=[PATH|INDEX]
+从给定的调制解调器
+删除承载。
+.TP
+.B \-\-set\-allowed\-modes=[MODE1|MODE2|...]
+为给定的调制解调器
+设置允许的模式。
+有关可能的模式，
+见本节开头。
+.TP
+.B \-\-set\-preferred\-mode=MODE
+为给定的调制解调器
+设置首选 \fBMODE\fR。
+\fBMODE\fR \fI必须\fR是
+用 \fB\-\-set\-allowed\-modes\fR
+选项设置的允许模式之一。
+可能的 \fBMODE\fR 参数
+在本节开头有详细说明。
+.TP
+.B \-\-set\-current\-bands=[BAND1|BAND2|...]
+设置给定调制解调器
+要使用的频段。
+这些是调制解调器
+应使用的频率范围。
+支持的频段相当多，
+在此全部列出会
+非常冗长。有关详细信息，
+见 MMModemBand 文档。
+
+一个例子是
+'egsm|dcs|pcs|g850'，
+用于选择所有 GSM 频段。
+.TP
+.B \-\-set\-primary\-sim\-slot=[SLOT]
+请求切换主 SIM 卡槽。
+
+给定的 \fBSLOT\fR
+必须是 [1,N] 范围内的
+有效卡槽号，其中 N 是
+系统中可用的
+SIM 卡槽数量。
+.TP
+.B \-\-inhibit
+禁止 ModemManager 使用
+指定的调制解调器。
+此方法与
+\fB\-\-inhibit\-device\fR
+完全等同，唯一的区别
+是，在这种情况下，
+请求禁止时调制解调器
+必须由守护进程管理。
+
+此命令不会立即退出，
+因为那会隐式移除禁止。
+用户必须确保按 Ctrl+C
+停止 mmcli 进程，
+以解除对设备的禁止。
+
+当设备通过此方法
+被禁止时，
+ModemManager 将禁用
+调制解调器（从而停止
+任何正在进行的连接），
+且在解除禁止之前
+不再使用它。
+
+.SH "3GPP 选项"
+第三代合作伙伴计划
+（3GPP）是电信协会
+团体之间的合作。
+这些选项适用于
+支持 3GPP 的设备。
+
+其中包括控制 USSD
+（非结构化补充服务数据）
+会话的选项。
+
+以下所有 3GPP 选项
+都使用 \fB\-\-modem\fR
+或 \fB\-m\fR 开关来
+指定要作用的
+调制解调器。
+.TP
+.B \-\-3gpp\-scan
+扫描可用的 3GPP 网络。
+.TP
+.B \-\-3gpp\-register\-home
+请求给定的调制解调器
+在其归属网络中注册。
+
+这会向调制解调器
+指定的默认网络注册，
+.TP
+.B \-\-3gpp\-register\-in\-operator=MCCMNC
+请求给定的调制解调器
+在给定 \fBMCCMNC\fR
+（移动国家代码、
+移动网络代码）所基于的
+运营商的网络上注册。
+此代码用于 GSM/LTE、
+CDMA、iDEN、TETRA 和
+UMTS 公共陆地移动网络
+以及一些卫星移动网络。
+ITU-T 建议 E.212
+定义了移动国家代码。
+.TP
+.B \-\-3gpp\-ussd\-status
+请求\fI任何\fR正在进行的
+USSD 会话的状态。
+.TP
+.B \-\-3gpp\-ussd\-initiate=COMMAND
+请求给定的调制解调器
+以 \fBCOMMAND\fR
+发起 USSD 会话。
+
+例如，\fBCOMMAND\fR
+可以是 '*101#'，
+用于查看您当前的
+预付费余额。
+.TP
+.B \-\-3gpp\-ussd\-respond=RESPONSE
+发起 USSD 会话时，
+网络发起的请求可能需要
+\fRRESPONSE\fR。
+此选项可实现这一点。
+.TP
+.B \-\-3gpp\-ussd\-cancel
+取消给定调制解调器
+正在进行的 USSD 会话。
+.TP
+.B \-\-3gpp\-disable\-facility\-lock=FACILITY,CONTROL_KEY
+使用提供的控制密钥
+禁用所选的设施锁。
+.RS 9
+.TP
+\fB'FACILITY'\fR
+以下锁类型之一：
+.Bd -literal -compact
+  \fB'net-pers'\fR  - 网络个性化
+  \fB'net-sub-pers'\fR  - 网络子集个性化
+  \fB'provider-pers'\fR - 服务提供商个性化
+  \fB'corp-pers'\fR - 企业个性化
+.Ed
+.TP
+\fB'CONTROL_KEY'\fR
+用于解锁设施的
+字母数字代码。
+.RE
+
+.SH "CDMA 选项"
+所有 CDMA
+（码分多址）选项都需要
+\fB\-\-modem\fR 或
+\fB\-m\fR 选项。
+
+.TP
+.B \-\-cdma\-activate=CARRIER
+使用 OTA（空中下载）
+设置激活给定的
+调制解调器。
+\fBCARRIER\fR 是网络
+为其提供的默认设置
+所给出的代码。
+
+.SH "简单选项"
+所有简单选项都必须与
+\fB\-\-modem\fR 或
+\fB\-m\fR 一起使用。
+
+.TP
+.B \-\-simple\-connect=['KEY1=VALUE1,KEY2=VALUE2,...']
+使用 \fBKEY\fR /
+\fBVALUE\fR 对运行
+完整的连接序列。
+您可以使用
+\fB\-\-create\-bearer\fR
+选项，以及以下
+任何选项：
+.RS 9
+.TP
+\fB'pin'\fR
+SIM-PIN 解锁代码。
+.TP
+\fB'operator-id'\fR
+要强制注册的网络的
+ETSI MCC-MNC。
+.RE
+.TP
+.B \-\-simple\-disconnect
+断开给定调制解调器的
+\fI所有\fR已连接承载。
+
+.SH "位置选项"
+这些选项详细说明如何
+使用全球定位系统
+（GPS）或直接从您的
+移动网络基础设施
+（3GPP 或 3GPP2）
+发现您的位置。
+
+所有位置选项都必须与
+\fB\-\-modem\fR 或
+\fB\-m\fR 一起使用。
+
+.TP
+.B \-\-location\-status
+显示发现我们位置的
+当前状态。
+.TP
+.B \-\-location\-get
+显示所有可用的
+位置信息。
+.TP
+.B \-\-location\-enable\-3gpp
+启用使用 3GPP 网络的
+位置发现。
+.TP
+.B \-\-location\-disable\-3gpp
+禁用使用 3GPP 网络的
+位置发现。
+.TP
+.B \-\-location\-enable\-agps-msa
+启用 A-GPS (MSA) 支持。
+此命令不会隐式启动
+GPS 引擎，它只是指定
+引擎启动时应启用
+A-GPS。因此，用户应在
+使用
+\fB\-\-location\-enable\-gps\-raw\fR
+或
+\fB\-\-location\-enable\-gps\-nmea\fR
+启用原始或 NMEA 输出
+之前，请求启用 A-GPS。
+.TP
+.B \-\-location\-disable\-agps-msa
+禁用 A-GPS (MSA) 支持。
+.TP
+.B \-\-location\-enable\-agps-msb
+启用 A-GPS (MSB) 支持。
+此命令不会隐式启动
+GPS 引擎，它只是指定
+引擎启动时应启用
+A-GPS。因此，用户应在
+使用
+\fB\-\-location\-enable\-gps\-raw\fR
+或
+\fB\-\-location\-enable\-gps\-nmea\fR
+启用原始或 NMEA 输出
+之前，请求启用 A-GPS。
+.TP
+.B \-\-location\-disable\-agps-msb
+禁用 A-GPS (MSB) 支持。
+.TP
+.B \-\-location\-enable\-gps\-nmea
+启用使用 GPS 的
+位置发现，并以
+NMEA 跟踪报告。
+
+如果 GPS 引擎尚未启动，
+此命令将启动它。
+.TP
+.B \-\-location\-disable\-gps\-nmea
+禁用使用 GPS 和
+NMEA 跟踪的位置发现。
+
+如果原始输出未同时启用，
+GPS 引擎将被停止。
+.TP
+.B \-\-location\-enable\-gps\-raw
+启用使用 GPS 的
+位置发现，并以原始
+（即经度/纬度）值报告。
+
+如果 GPS 引擎尚未启动，
+此命令将启动它。
+.TP
+.B \-\-location\-disable\-gps\-raw
+禁用使用 GPS 和
+原始值的位置发现。
+
+如果 NMEA 输出未同时启用，
+GPS 引擎将被停止。
+.TP
+.B \-\-location\-enable\-cdma-bs
+启用使用 3GPP2 网络的
+位置发现。
+.TP
+.B \-\-location\-disable\-cdma-bs
+禁用使用 3GPP2 网络的
+位置发现。
+.TP
+.B \-\-location\-enable\-gps\-unmanaged
+启用使用 GPS 的
+位置发现，但不接管
+NMEA tty 端口。
+这允许其他程序
+（例如 gpsd）在 GPS 引擎
+启用后使用 NMEA tty。
+.TP
+.B \-\-location\-disable\-gps\-unmanaged
+禁用使用 GPS 和
+非托管端口的位置发现。
+.TP
+.B \-\-location\-set\-gps\-refresh\-rate=SEC
+将 DBus 接口上的
+位置刷新率设置为
+SEC 秒。如果设置为 0，
+则 ModemManager 一检测到
+新位置，就会在 DBus
+接口上发布它。
+.TP
+.B \-\-location\-set\-supl\-server=[IP:PORT] or \-\-location\-set\-supl\-server=[FQDN:PORT]
+配置 A\-GPS SUPL 服务器
+的位置，可以指定
+IP 地址（\fBIP:PORT\fR），
+也可以指定完全限定
+域名（\fB[FQDN:PORT]\fR）。
+.TP
+.B \-\-location\-inject\-assistance\-data=[PATH]
+将辅助数据注入
+GNSS 模块，数据从
+\fBPATH\fR 处的本地文件
+加载。辅助数据应为
+设备预期的格式，例如
+从 'AssistanceDataServers'
+属性暴露的 URL 下载。
+.TP
+.B \-\-location\-set\-enable\-signal
+启用通过 DBus 属性信号
+报告位置更新。如果
+应用程序依赖于监听
+'Location' 属性更新，
+而不是使用受策略保护的
+'GetLocation' 方法进行
+显式查询，则需要此项。
+
+这些 DBus 属性信号更新
+默认是禁用的。
+.TP
+.B \-\-location\-set\-disable\-signal
+禁用通过 DBus 属性信号
+报告位置更新。
+
+.SH "消息选项"
+所有消息选项都必须与
+\fB\-\-modem\fR 或
+\fB\-m\fR 一起使用。
+
+.TP
+.B \-\-messaging\-status
+显示消息支持的状态。
+.TP
+.B \-\-messaging\-list-sms
+列出给定调制解调器上
+可用的 SMS 消息。
+.TP
+.B \-\-messaging\-create-sms=['KEY1=VALUE1,...']
+在给定的调制解调器上
+创建一条新的 SMS。
+\fBKEY\fR 可以是
+以下任何一项：
+.RS 9
+.TP
+\fB'number'\fR
+ 消息所发往的号码。
+.TP
+\fB'text'\fR
+消息文本，采用 UTF-8。
+发送时，如果文本大于
+技术或调制解调器的限制，
+消息将被拆分为多个部分
+或多条消息。请注意，
+文本和数据从不同时给出。
+.TP
+\fB'smsc'\fR
+指示 SMS 服务中心号码。
+.TP
+\fB'validity'\fR
+指定 SMS 在 SMSC 中
+何时过期。
+.TP
+\fB'class'\fR
+3GPP 消息类别（0..3）。
+.TP
+\fB'delivery-report-request'\fR
+指定发送 SMS 时是否
+请求送达报告
+（'yes' 或 'no'）
+.TP
+\fB'storage'\fR
+指定保存此消息的存储。
+存储可以是 'sm'、'me'、
+'mt'、'sr'、'bm'、'ta'。
+.RE
+.TP
+.B \-\-messaging\-create\-sms\-with\-data=PATH
+使用指向文件名的
+\fBPATH\fR 作为数据
+来创建一条新的 SMS。
+.TP
+.B \-\-messaging\-create\-sms\-with\-text=PATH
+使用指向文件名的
+\fBPATH\fR 作为消息
+来创建一条新的 SMS。
+.TP
+.B \-\-messaging\-delete\-sms=[PATH|INDEX]
+从给定的调制解调器
+删除一条 SMS。
+
+.SH "时间选项"
+所有时间操作都需要
+\fB\-\-modem\fR 或
+\fB\-m\fR 选项。
+
+.TP
+.B \-\-time
+显示来自运营商的
+当前网络时间。
+这包括通常很重要的
+时区。
+
+.SH "语音选项"
+所有语音操作都需要
+\fB\-\-modem\fR 或
+\fB\-m\fR 选项。
+
+.TP
+.B \-\-voice\-list\-calls
+列出给定调制解调器上
+管理的通话（已发起、
+已接收、进行中）。
+.TP
+.B \-\-voice\-create-call=['KEY1=VALUE1,...']
+在给定的调制解调器上
+创建新的呼出通话。
+\fBKEY\fR 可以是
+以下任何一项：
+.RS 9
+.TP
+\fB'number'\fR
+要呼叫的号码。
+.RE
+.TP
+.B \-\-voice\-delete\-call=[PATH|INDEX]
+从给定的调制解调器
+删除一个通话。
+
+.SH "固件选项"
+所有固件选项都需要
+\fB\-\-modem\fR 或
+\fB\-m\fR 选项。
+
+.TP
+.B \-\-firmware\-status
+显示固件更新的
+具体细节和属性。
+.TP
+.B \-\-firmware\-list
+列出给定调制解调器上
+安装的所有固件镜像。
+.TP
+.B \-\-firmware\-select=ID
+从给定调制解调器上
+安装的固件镜像中
+选择一个。可用固件镜像
+的列表可使用
+\fB\-\-firmware\-list\fR
+选项查看。
+
+所提供的 \fBID\fR 是
+固件的\fI唯一\fR标识符。
+
+.SH "信号选项"
+所有信号选项都需要
+\fB\-\-modem\fR 或
+\fB\-m\fR 选项。
+
+.TP
+.B \-\-signal\-setup=[Rate]
+设置以指定速率
+（以秒为单位）检索
+扩展信号质量信息。
+
+默认情况下这是禁用的
+（速率设置为 0）。
+.TP
+.B \-\-signal\-get
+检索上次加载的
+扩展信号质量信息。
+
+.SH "OMA 选项"
+所有 OMA 选项都需要
+\fB\-\-modem\fR 或
+\fB\-m\fR 选项。
+
+.TP
+.B \-\-oma\-status
+显示 OMA 设备管理
+子系统的状态。
+.TP
+.B \-\-oma\-start\-client\-initiated\-session=[SESSION TYPE]
+请求启动客户端
+发起的会话。
+
+给定的会话类型
+必须是以下之一：
+ 'client\-initiated\-device\-configure'
+ 'client\-initiated\-prl\-update'
+ 'client\-initiated\-hands\-free\-activation'
+.TP
+.B \-\-oma\-accept\-network\-initiated\-session=[SESSION ID]
+请求接受网络
+发起的会话。
+.TP
+.B \-\-oma\-reject\-network\-initiated\-session=[SESSION ID]
+请求拒绝网络
+发起的会话。
+.TP
+.B \-\-oma\-cancel\-session
+请求取消当前的
+OMA 会话（如有）。
+
+.SH "SIM 选项"
+.TP
+.B \-\-pin=PIN
+向给定的 SIM 卡
+发送 \fBPIN\fR 代码。
+.TP
+.B \-\-puk=PUK
+向给定的 SIM 卡
+发送 \fBPUK\fR 代码。
+这必须与 \fB\-\-pin\fR
+\fI一起\fR使用。
+.TP
+.B \-\-enable\-pin
+为给定的 SIM 卡
+启用 PIN 请求。
+这必须与 \fB\-\-pin\fR
+\fI一起\fR使用。
+.TP
+.B \-\-disable\-pin
+为给定的 SIM 卡
+禁用 PIN 请求。
+这必须与 \fB\-\-pin\fR
+\fI一起\fR使用。
+.TP
+.B \-\-change\-pin=PIN
+更改给定 SIM 卡的 PIN。
+它将被设置为 \fBPIN\fR。
+这必须与 \fB\-\-pin\fR
+\fI一起\fR使用，
+以提供旧的 PIN 号。
+
+.SH "承载选项"
+所有承载选项都需要
+\fB\-\-bearer\fR 或
+\fB\-b\fR 选项。
+
+.TP
+.B \-c, \-\-connect
+连接到给定的承载。
+.TP
+.B \-x, \-\-disconnect
+断开与给定承载的连接。
+
+.SH "SMS 选项"
+所有 SMS 选项都需要
+\fB\-\-sms\fR 或
+\fB\-s\fR 选项。
+
+.TP
+.B \-\-send
+发送一条 SMS。
+.TP
+.B \-\-store
+此选项将把 SMS 存储在
+调制解调器定义的
+默认存储中，该存储
+可以是调制解调器内存
+或 SMS 内存。要了解
+现有的默认存储是什么，
+见 \fB\-\-messaging\-status\fR
+选项。
+
+.TP
+.B \-\-store\-in\-storage=STORAGE
+此选项声明 SMS 消息
+要使用的 \fBSTORAGE\fR。
+\fBSTORAGE\fR 的
+可能值包括：
+.RS 9
+.TP
+\fB'sm'\fR
+SIM 卡存储区。
+.TP
+\fB'me'\fR
+移动设备存储区。
+.TP
+\fB'mt'\fR
+SIM 和移动设备存储
+之和
+.TP
+\fB'sr'\fR
+状态报告消息存储区。
+.TP
+\fB'bm'\fR
+广播消息存储区。
+.TP
+\fB'ta'\fR
+终端适配器消息存储区。
+.RE
+.TP
+.B \-\-create\-file\-with\-data\=PATH
+此选项接受一条具有
+\fIDATA\fR（而非
+\fITEXT\fR）的 SMS，
+将创建由 \fBPATH\fR
+描述的本地文件，
+并将 SMS 的内容
+存储在那里。
+
+.SH "通话选项"
+.TP
+.B \-\-start
+发起呼出通话。
+.TP
+.B \-\-accept
+接受呼入通话。
+.TP
+.B \-\-hangup
+拒绝呼入通话或
+挂断正在进行的通话。
+.TP
+.B \-\-send\-dtmf=[0\-9A\-D*#]
+通过正在进行的通话
+发送 DTMF 序列。
+
+.SH "应用程序选项"
+.TP
+.B \-J, \-\-output\-json
+以机器友好的 JSON 输出
+运行操作，供例如依赖
+mmcli 操作的 shell 脚本
+使用。
+.TP
+.B \-K, \-\-output\-keyvalue
+以机器友好的键值输出
+运行操作，供例如依赖
+mmcli 操作的 shell 脚本
+使用。
+.TP
+.B \-v, \-\-verbose
+执行操作时报告和/或
+记录更多细节。
+.TP
+.B \-V, \-\-version
+返回此程序的版本。
+.TP
+.B \-a, \-\-async
+使用异步方法。
+这纯粹是开发工具，
+对大多数用户操作
+没有实际好处。
+.TP
+.B \-\-timeout=SECONDS
+使用 \fBSECONDS\fR 作为
+用此命令执行操作时的
+超时。此选项在执行
+长时间运行的操作时
+很有用，例如
+\fB\-\-3gpp\-scan\fR。
+
+.SH "小区广播选项"
+
+所有小区广播选项都必须
+与 \fB\-\-modem\fR 或
+\fB\-m\fR 一起使用。
+
+.TP
+.B \-\-cell\-broadcast\-status
+显示小区广播支持的状态。
+.TP
+.B \-\-cell\-broadcast\-list\-cbm
+列出给定调制解调器上
+可用的小区广播消息。
+.TP
+.B \-\-cell\-broadcast\-delete\-cbm=[PATH|INDEX]
+删除给定路径或索引处的
+小区广播消息
+.TP
+.B \-\-cell\-broadcast\-set\-channels=[CHANNELS]
+设置接收小区广播的
+频道列表（例如
+\fB5370,5371-5372\fR）
+.RS 9
+
+.SH "示例"
+.SS "将 PIN 发送到 SIM 卡"
+
+您首先需要知道
+调制解调器中 SIM 的
+正确路径/索引是什么：
+.Bd -literal -compact
+    $ mmcli -m 0 -K | grep "modem.generic.sim" | awk -F ": " '{ print $2 }'
+    /org/freedesktop/ModemManager1/SIM/0
+.Ed
+
+之后，您就可以
+直接使用 SIM 索引：
+.Bd -literal -compact
+    $ sudo mmcli -i 0 --pin=1234
+    successfully sent PIN code to the SIM
+.Ed
+
+.SS "简单连接和断开"
+
+您可以像这样启动
+简单连接过程：
+.Bd -literal -compact
+    $ sudo mmcli -m 0 --simple-connect="pin=1234,apn=internet"
+    successfully connected the modem
+.Ed
+
+然后，您可以像这样
+断开它：
+.Bd -literal -compact
+    $ sudo mmcli -m 0 --simple-disconnect
+    successfully disconnected all bearers in the modem
+.Ed
+
+.SS "3GPP 网络扫描"
+
+扫描 3GPP 网络可能
+真的需要很长时间，
+因此必须给出特定的超时：
+.Bd -literal -compact
+    $ sudo mmcli -m 0 --3gpp-scan --timeout=300
+      ---------------------
+      3GPP scan | networks: 21403 - Orange SP (gprs, unknown)
+                |           21407 - Movistar (gprs, unknown)
+                |           21404 - YOIGO (gprs, unknown)
+                |           21401 - vodafone ES (gprs, unknown)
+.Ed
+
+.SS "创建新的 SMS 消息并存储它"
+
+使用 “sm”（SIM），
+您可以这样做：
+
+.Bd -literal -compact
+    $ sudo mmcli -m 0 --messaging-create-sms="text='Hello world',number='+1234567890'"
+    Successfully created new SMS:
+        /org/freedesktop/ModemManager1/SMS/21 (unknown)
+
+    $ sudo mmcli -s 21 --store-in-storage="sm"
+    successfully stored the SMS
+
+    $ sudo mmcli -s 21
+      -------------------------------
+      General    |         dbus path: /org/freedesktop/ModemManager1/SMS/21
+      -------------------------------
+      Content    |            number: +1234567890
+                 |              text: Hello world
+      -------------------------------
+      Properties |          PDU type: submit
+                 |             state: stored
+                 |              smsc: unknown
+                 |          validity: 0
+                 |             class: 0
+                 |           storage: sm
+                 |   delivery report: not requested
+                 | message reference: 0
+
+    $ sudo mmcli -m 0 --messaging-status
+      ----------------------------
+      Messaging | supported storages: sm, me
+                |    default storage: me
+.Ed
+
+.SS "从文件发送二进制 SMS 消息"
+
+如下所示，重要的部分是
+\fB\-\-messaging\-create\-sms\-with\-data\fR
+和所提供的 \fBPATH\fR。
+
+.Bd -literal -compact
+    $ sudo mmcli -m 0 \\
+           --messaging-create-sms="number='+1234567890'" \\
+           --messaging-create-sms-with-data=/path/to/your/file
+    Successfully created new SMS:
+        /org/freedesktop/ModemManager1/SMS/22 (unknown)
+
+    $ sudo mmcli -s 22 --send
+    successfully sent the SMS
+.Ed
+
+.SS "列出 SMS 消息"
+
+当接收方收到消息的
+所有部分时，他们现在
+可以在其 ModemManager
+设置中用另一个
+\fBmmcli\fR 命令
+恢复发送的文件：
+
+.Bd -literal -compact
+    $> sudo mmcli -m 0 --messaging-list-sms
+        /org/freedesktop/ModemManager1/SMS/0 (received)
+
+    $> sudo mmcli -s 0 --create-file-with-data=/path/to/the/output/file
+.Ed
+
+.SS "GPS 位置状态"
+
+您首先需要检查
+调制解调器是否具有
+GPS 专用的位置能力。
+请注意，我们将假设
+调制解调器以索引 0 暴露；
+如果您有多个调制解调器，
+只需使用 --list-modems
+检查正确的调制解调器索引：
+
+.Bd -literal -compact
+    $ mmcli -m 0 --location-status
+      ----------------------------
+      Location | capabilities: 3gpp-lac-ci, gps-raw, gps-nmea
+               |      enabled: none
+               |      signals: no
+.Ed
+
+输出表明调制解调器支持
+3GPP 位置区代码/小区 ID、
+GPS 原始和 GPS-NMEA
+位置源。尚未启用任何一项，
+因为我们没有启用
+调制解调器，我们可以
+通过发出以下命令来启用：
+
+.Bd -literal -compact
+    $ sudo mmcli -m 0 --enable
+    successfully enabled the modem
+
+    $ mmcli -m 0 --location-status
+      ----------------------------
+      Location | capabilities: 3gpp-lac-ci, gps-raw, gps-nmea
+               |      enabled: 3gpp-lac-ci
+               |      signals: no
+.Ed
+
+.SS "启用 GPS 位置技术"
+
+我们可以通过启用 RAW
+或 NMEA GPS 位置源
+来启动 GPS 引擎：
+
+.Bd -literal -compact
+    $ sudo mmcli -m 0 \\
+                 --location-enable-gps-raw \\
+                 --location-enable-gps-nmea
+    successfully setup location gathering
+.Ed
+
+如果我们再次检查状态，
+我们将看到 GPS 专用的
+位置已启用：
+
+.Bd -literal -compact
+    $ mmcli -m 0 --location-status
+      --------------------------------
+      Location | capabilities: 3gpp-lac-ci, gps-raw, gps-nmea
+               |      enabled: 3gpp-lac-ci, gps-raw, gps-nmea
+               |      signals: no
+.Ed
+
+.SS "GPS 位置检索"
+
+您可以用单个命令
+同时查询所有位置信息。
+如果任何特定输出不可用，
+输出中将省略
+相应的部分。
+
+.Bd -literal -compact
+    $ sudo mmcli -m 0 --location-get
+      -------------------------
+      3GPP location   | Mobile country code: 214
+                      | Mobile network code: 3
+                      |  Location area code: 21071
+                      |             Cell ID: 7033737
+      -------------------------
+      GPS NMEA traces | $GPGGA,,,,,,0,,,,,,,,*66
+                      | $GPRMC,,V,,,,,,,,,,N*53
+                      | $GPGSA,A,1,,,,,,,,,,,,,,,*1E
+                      | $GPGSV,4,1,16,24,,,,29,,,,05,,,,18,,,*7A
+                      | $GPGSV,4,2,16,22,,,,14,,,,11,,,,17,,,*7B
+                      | $GPGSV,4,3,16,03,,,,12,,,,30,,,,13,,,*78
+                      | $GPGSV,4,4,16,23,,,,15,,,,27,,,,07,,,*79
+                      | $GPVTG,,T,,M,,N,,K,N*2C
+.Ed
+
+.SS "A-GPS 支持"
+
+如果在启动 GPS 引擎之前
+启用 A-GPS，并且
+调制解调器中有可用的
+数据连接，则可以使用
+配置的 SUPL 服务器
+获得更快的初始位置定位。
+
+请注意，仅启用 A-GPS
+能力时不会启动 GPS 引擎。
+需要启用显式输出
+（RAW 或 NMEA）
+才能启动 GPS 引擎。
+
+.Bd -literal -compact
+    $ mmcli -m 0 --location-status
+      --------------------------------
+      Location |      capabilities: 3gpp-lac-ci, gps-raw, gps-nmea, agps-msa, agps-msb
+               |           enabled: 3gpp-lac-ci
+               |           signals: no
+      -----------------------------
+      GPS      |      refresh rate: 30 seconds
+               | a-gps supl server: supl.google.com:7276
+
+    $ sudo mmcli -m 0 --location-enable-agps-msa
+    successfully setup location gathering
+
+    $ sudo mmcli -m 0 --location-enable-gps-nmea
+    successfully setup location gathering
+
+    $ sudo mmcli -m 0 --location-enable-gps-raw
+    successfully setup location gathering
+.Ed
+
+.SS "注入辅助数据"
+
+如果调制解调器设备
+没有正在进行的连接
+（例如没有移动网络覆盖），
+但系统有其他访问
+互联网的手段
+（例如 WiFi），
+用户也许能够下载
+位置辅助数据并将其
+注入模块。
+
+例如，如果设备支持
+XTRA 辅助数据，
+用户可以从 ModemManager
+列出的服务器之一下载它，
+然后手动注入它。
+XTRA 辅助数据通常
+有效数天。
+
+.Bd -literal -compact
+    $ mmcli -m 0 --location-status
+      --------------------------------
+      Location |         capabilities: 3gpp-lac-ci, gps-raw, gps-nmea, agps-msa, agps-msb
+               |              enabled: 3gpp-lac-ci
+               |              signals: no
+      --------------------------------
+      GPS      |         refresh rate: 30 seconds
+               |    a-gps supl server: supl.google.com:7276
+               | supported assistance: xtra
+               |   assistance servers: https://xtrapath3.izatcloud.net/xtra3grcej.bin
+               |                       https://xtrapath1.izatcloud.net/xtra3grcej.bin
+               |                       https://xtrapath2.izatcloud.net/xtra3grcej.bin
+
+    $ wget -q https://xtrapath3.izatcloud.net/xtra3grcej.bin
+
+    $ sudo mmcli -m 0 --location-inject-assistance-data=./xtra3grcej.bin
+    successfully injected assistance data
+
+    $ sudo mmcli -m 0 --location-enable-gps-nmea
+    successfully setup location gathering
+
+    $ sudo mmcli -m 0 --location-enable-gps-raw
+    successfully setup location gathering
+.Ed
+
+.SS "设置小区广播频道列表"
+
+频道列表可以设置为
+以逗号分隔的频道或
+频道区间列表：
+
+.Bd -literal -compact
+    $ sudo mmcli -m 0 \\
+                 --cell-broadcast-set-channels=5370,5371,5373-5000
+    successfully set channels in the modem
+.Ed
+
+.SS "键值输出"
+
+在使用
+\fB\-\-output\-keyvalue\fR
+选项时，编写使用 mmcli
+对调制解调器执行操作的
+shell 脚本很容易。
+例如，您可以用一次调用
+收集调制解调器的所有
+主要状态信息，
+然后解析它以读取
+单个字段：
+
+.Bd -literal -compact
+    $ STATUS=$(mmcli -m 0 --output-keyvalue)
+    $ echo "${STATUS}" | grep "modem.generic.state " | awk -F ": " '{ print $2 }'
+    failed
+    $ echo "${STATUS}" | grep "modem.generic.state-failed-reason " | awk -F ": " '{ print $2 }'
+    sim-missing
+.Ed
+
+.SH "作者"
+由 Martyn Russell <martyn@lanedo.com> 和 Aleksander Morgado <aleksander@aleksander.es> 编写
+
+.SH "参见"
+\fBModemManager\fR(8), \fBNetworkManager\fR(8)
+
+AT (http://en.wikipedia.org/wiki/AT_commands)。
+
+3GPP (http://en.wikipedia.org/wiki/3GPP)。
+
+MCCMNC (http://en.wikipedia.org/wiki/Mobile_Network_Code)。
+
+USSD (http://en.wikipedia.org/wiki/Unstructured_Supplementary_Service_Data)。
+
+CDMA (http://en.wikipedia.org/wiki/Code_division_multiple_access)。
+
+OTA (http://en.wikipedia.org/wiki/Over-the-air_programming)。
+
+GPS (http://en.wikipedia.org/wiki/Global_Positioning_System)
+
+NMEA (http://en.wikipedia.org/wiki/NMEA_0183)
