@@ -1,0 +1,430 @@
+.ll 140
+.TH "BTRFS-QGROUP" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-qgroup \- 控制 btrfs 文件系统的配额组
+.SH "概述"
+.sp
+\fBbtrfs qgroup\fP <subcommand> <args>
+.SH "描述"
+.sp
+\fBbtrfs qgroup\fP 用于控制
+btrfs 文件系统的
+配额组（qgroup）。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+要使用 qgroup，
+需先用 \fBbtrfs quota enable\fP
+命令启用配额，
+见 btrfs\-quota(8) \%<>。
+.UNINDENT
+.UNINDENT
+.SH "配额组"
+.sp
+btrfs 中的配额组即 qgroup
+构成树形层次结构，
+叶 qgroup 附着于子卷。
+大小限制按每个 qgroup 设置，
+当包含某子卷的树中
+任一限制被触及时生效。
+.sp
+限制分为共享（\fIshared\fP）
+与独占（\fIexclusive\fP），
+反映 extent 的所有权。
+例如，新快照与原子卷
+共享几乎所有块，
+向任一子卷的新写入
+都会朝着独占限制增长。
+extent 共享也源于
+\fIreflink\fP 或
+\fIdeduplication\fP（去重）\&。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+qgroup 限制仅在
+qgroup 处于一致状态时有效。
+若某种工作负载使 qgroup
+变为不一致（如将一个 qgroup
+指派给另一个 qgroup），
+限制将不再有效，
+直到不一致标志被
+\fBbtrfs quota rescan\fP 清除\&。
+.UNINDENT
+.UNINDENT
+.sp
+qgroup 标识符遵循
+\fIlevel/id\fP 形式，
+其中 level 0 保留给
+与子卷关联的 qgroup。
+此类 qgroup 会自动创建。
+.sp
+qgroup 层次结构由命令
+\fBbtrfs qgroup create\fP 和
+\fBbtrfs qgroup assign\fP 构建\&。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+若子卷的 qgroup 被销毁，
+与该子卷相关的配额
+将无法工作，
+直到 qgroup
+\fI0/<subvolume id>\fP
+被重新创建。
+.UNINDENT
+.UNINDENT
+.SH "子命令"
+.INDENT 0.0
+.TP
+.B assign [options] <src> <dst> <path>
+将 qgroup \fIsrc\fP 指派为
+\fIdst\fP 的子 qgroup，
+所在 btrfs 文件系统
+由 \fIpath\fP 标识\&。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-\-rescan
+（自 4.19 起为默认）若新的
+qgroup 指派会导致配额不一致，
+自动安排配额重新扫描。
+更多信息见
+“配额重新扫描”一节。
+.TP
+.B  \-\-no\-rescan
+明确要求不做重新扫描，
+即使该指派会使配额不一致。
+这对重复调用可能有用，
+因为重新扫描会增加
+不必要的开销。
+.UNINDENT
+.TP
+.B create <qgroupid> <path>
+创建子卷配额组。
+.sp
+对于 \fI0/<subvolume id>\fP
+qgroup，甚至可以在子卷
+创建之前就创建 qgroup。
+.TP
+.B destroy <qgroupid> <path>
+销毁一个 qgroup。
+.sp
+若 qgroup 不是孤立的，
+即它是父 qgroup 或子 qgroup，
+则只能在关系被移除后
+才能销毁它。
+.TP
+.B clear\-stale <path>
+清除所有陈旧 qgroup，
+即其子卷已不存在者，
+这是形如 \fI0/subvolid\fP 的
+level 0 qgroup\&。
+更高 level 的 qgroup 即使
+没有任何子 qgroup 也不删除，
+因为它们总是由用户创建，
+其删除应先经确认。
+.TP
+.B limit [options] <size>|none [<qgroupid>] <path>
+将 qgroup 的大小限制为
+\fIsize\fP，或不设限制，
+所在 btrfs 文件系统
+由 \fIpath\fP 标识\&。
+.sp
+若未给出 \fIqgroupid\fP，
+则尽可能使用由 \fIpath\fP
+标识的子卷的 qgroup。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-c
+限制压缩后数据的量。
+这是默认值，
+目前无法关闭此选项。
+.TP
+.B  \-e
+限制专属于此 qgroup 的空间。
+.UNINDENT
+.TP
+.B remove <src> <dst> <path>
+移除子 qgroup \fIsrc\fP 与
+父 qgroup \fIdst\fP 之间的关系，
+所在 btrfs 文件系统
+由 \fIpath\fP 标识\&。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-\-rescan
+（自 4.19 起为默认）若被移除的
+qgroup 关系会导致配额不一致，
+自动安排配额重新扫描。
+更多信息见
+“配额重新扫描”一节。
+.TP
+.B  \-\-no\-rescan
+明确要求不做重新扫描，
+即使移除会使配额不一致。
+这对重复调用可能有用，
+因为重新扫描会增加
+不必要的开销。
+.UNINDENT
+.TP
+.B show [options] <path>
+显示由 <path> 标识的
+btrfs 文件系统中的所有 qgroup。
+.sp
+\fB选项\fP
+.INDENT 7.0
+.TP
+.B  \-p
+打印父 qgroup id。
+.TP
+.B  \-c
+打印子 qgroup id。
+.TP
+.B  \-r
+打印 qgroup 引用大小的限制。
+.TP
+.B  \-e
+打印 qgroup 独占大小的限制。
+.TP
+.B  \-F
+列出所有影响给定路径的 qgroup
+（包括祖先 qgroup）
+.TP
+.B  \-f
+列出所有影响给定路径的 qgroup
+（不包括祖先 qgroup）
+.TP
+.B  \-\-raw
+以字节计的原始数字，
+不带 \fIB\fP 后缀。
+.TP
+.B  \-\-human\-readable
+打印人类友好的数字，
+以 1024 为基数，这是默认值
+.TP
+.B  \-\-iec
+按照 IEC 标准，
+为后续选项选择 1024 基数。
+.TP
+.B  \-\-si
+按照 SI 标准，
+为后续选项选择 1000 基数。
+.TP
+.B  \-\-kbytes
+以 KiB 显示大小，
+或在 \-\-si 时以 kB 显示。
+.TP
+.B  \-\-mbytes
+以 MiB 显示大小，
+或在 \-\-si 时以 MB 显示。
+.TP
+.B  \-\-gbytes
+以 GiB 显示大小，
+或在 \-\-si 时以 GB 显示。
+.TP
+.B  \-\-tbytes
+以 TiB 显示大小，
+或在 \-\-si 时以 TB 显示。
+.UNINDENT
+.INDENT 7.0
+.TP
+.B \-\-sort=[+/\-]<attr>[,[+/\-]<attr>]...
+按 <attr> 的顺序列出 qgroup。
+.sp
+<attr> 可以是
+qgroupid、rfer、excl、
+max_rfer、max_excl
+中的一个或多个。
+.sp
+前缀 \fI+\fP 表示升序，
+\fI\-\fP 表示 \fIattr\fP 的降序\&。
+若未给出前缀，
+默认使用升序。
+.sp
+若给出多个 \fIattr\fP 值，
+用逗号分隔。
+.UNINDENT
+.INDENT 7.0
+.TP
+.B  \-\-sync
+为在更新 qgroup 状态后
+获取信息，在获取信息前
+强制同步由 \fIpath\fP
+标识的文件系统。
+.UNINDENT
+.UNINDENT
+.SH "特殊路径"
+.sp
+对于 \fBbtrfs qgroup show\fP 命令，
+\fBpath\fP 列可打印特殊值：
+.INDENT 0.0
+.TP
+.B \fI<toplevel>\fP
+顶层子卷。
+.TP
+.B \fI<under deletion>\fP
+该子卷已被删除
+（其目录已移除），
+但子卷元数据尚未完全清理。
+.TP
+.B \fI<squota space holder>\fP
+仅用于 \fIsimple quota\fP 模式。
+按其设计，
+完全删除的子卷可能
+仍有记账在其上，
+因此即使子卷已消失，
+数字仍保留在此，
+以供今后记账。
+.TP
+.B \fI<stale>\fP
+该 qgroup 已无对应子卷，
+且在大多数情况下
+该 qgroup 可以清理。
+唯一的例外是，
+若 qgroup 数字不一致
+且 qgroup 数字不全为零，
+一些较旧的内核可能拒绝
+删除此类 qgroup，
+直到完成一次完整重新扫描。
+.UNINDENT
+.SH "配额重新扫描"
+.sp
+重新扫描读取所有
+extent 共享元数据，
+并相应更新各 qgroup。
+.sp
+该信息包括独占拥有的字节
+（\fIexcl\fP）或共享/被引用的字节
+（\fIrfer\fP）。
+没有关于哪些 extent 是共享的、
+哪些是独占拥有的显式信息。
+这意味着当 qgroup 关系变化时，
+extent 所有者发生变化，
+qgroup 数字便不再一致，
+除非我们做一次完整重新扫描。
+.sp
+然而有些情况下
+可以避免完整重新扫描：
+若一个子卷的 \fIrfer\fP 数字
+等于其 \fIexcl\fP 数字，
+即所有字节均为独占拥有，
+则指派/移除该子卷时，
+只需从其父 qgroup
+加上/减去 \fIrfer\fP 数字。
+这可以加快重新扫描。
+.SH "示例"
+.SS "创建一个拥有两个配额组子项的父组"
+.sp
+给定以下文件系统，
+挂载于 \fB/mnt/my\-vault\fP
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Label: none  uuid: 60d2ab3b\-941a\-4f22\-8d1a\-315f329797b2
+       Total devices 1 FS bytes used 128.00KiB
+       devid    1 size 5.00GiB used 536.00MiB path /dev/vdb
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+启用配额并创建子卷。
+检查子卷 id。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ cd /mnt/my\-vault
+$ btrfs quota enable .
+$ btrfs subvolume create a
+$ btrfs subvolume create b
+$ btrfs subvolume list .
+
+ID 261 gen 61 top level 5 path a
+ID 262 gen 62 top level 5 path b
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+创建 qgroup 并将限制
+设为 10MiB。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ btrfs qgroup create 1/100 .
+$ btrfs qgroup limit 10M 1/100 .
+$ btrfs qgroup assign 0/261 1/100 .
+$ btrfs qgroup assign 0/262 1/100 .
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+并检查 qgroup。
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ btrfs qgroup show .
+
+qgroupid         rfer         excl
+\-\-\-\-\-\-\-\-         \-\-\-\-         \-\-\-\-
+0/5          16.00KiB     16.00KiB
+0/261        16.00KiB     16.00KiB
+0/262        16.00KiB     16.00KiB
+1/100        32.00KiB     32.00KiB
+.EE
+.UNINDENT
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs qgroup\fP 成功时
+返回零退出状态。
+失败时返回非零值。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+btrfs\-quota(8) \%<>,
+btrfs\-subvolume(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
