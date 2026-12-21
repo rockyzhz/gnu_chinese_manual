@@ -1,0 +1,1617 @@
+.ll 140
+'\" t
+.TH "UDEVADM" "9" "" "systemd 259.9" "系统管理命令"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+udevadm \- udev 管理工具
+.SH "概述"
+.HP \w'\fBudevadm\fR\ 'u
+\fBudevadm\fR [\fB\-\-debug\fR] [\fB\-\-version\fR] [\fB\-\-help\fR]
+.HP \w'\fBudevadm\ info\fR\ 'u
+\fBudevadm info\fR [\fIoptions\fR...] [\fIdevpath\fR|\fIsyspath\fR|\fIid\fR|\fIunit\fR...]
+.HP \w'\fBudevadm\ trigger\fR\ 'u
+\fBudevadm trigger\fR [\fIoptions\fR...] [\fIdevpath\fR|\fIsyspath\fR|\fIid\fR|\fIunit\fR...]
+.HP \w'\fBudevadm\ settle\fR\ 'u
+\fBudevadm settle\fR [\fIoptions\fR...]
+.HP \w'\fBudevadm\ control\fR\ 'u
+\fBudevadm control\fR \fIoptions\fR...
+.HP \w'\fBudevadm\ monitor\fR\ 'u
+\fBudevadm monitor\fR [\fIoptions\fR...]
+.HP \w'\fBudevadm\ test\fR\ 'u
+\fBudevadm test\fR [\fIoptions\fR...] \fIdevpath\fR|\fIsyspath\fR|\fIid\fR|\fIunit\fR
+.HP \w'\fBudevadm\ test\-builtin\fR\ 'u
+\fBudevadm test\-builtin\fR [\fIoptions\fR...] \fIcommand\fR \fIdevpath\fR|\fIsyspath\fR|\fIid\fR|\fIunit\fR
+.HP \w'\fBudevadm\ verify\fR\ 'u
+\fBudevadm verify\fR [\fIoptions\fR...] [\fIfiles\fR...]
+.HP \w'\fBudevadm\ cat\fR\ 'u
+\fBudevadm cat\fR [\fIoptions\fR...] [\fIfiles\fR...]
+.HP \w'\fBudevadm\ wait\fR\ 'u
+\fBudevadm wait\fR [\fIoptions\fR...] \fIdevpath\fR|\fIsyspath\fR...
+.HP \w'\fBudevadm\ lock\fR\ 'u
+\fBudevadm lock\fR [\fIoptions\fR...] \fIcommand\fR...
+.SH "描述"
+.PP
+\fBudevadm\fR
+需要一个命令及该命令特有的选项\&.
+它控制
+\fBsystemd\-udevd\fR
+的运行时行为，
+向内核请求事件，
+管理事件队列，
+并提供简单的调试机制\&.
+.SH "选项"
+.PP
+\fB\-d\fR, \fB\-\-debug\fR
+.RS 4
+把调试消息打印到标准错误\&.
+\fBudevadm test\fR
+和
+\fBudevadm test\-builtin\fR
+命令隐含此选项\&.
+.RE
+.PP
+\fB\-V\fR, \fB\-\-version\fR
+.RS 4
+打印简短的版本字符串并退出\&.
+.RE
+.PP
+\fB\-h\fR, \fB\-\-help\fR
+.RS 4
+打印简短的帮助文本并退出\&.
+.RE
+.SS "udevadm info [\fIoptions\fR\&...] [\fIdevpath\fR|\fIsyspath\fR|\fIid\fR|\fIunit\fR\&...]"
+.PP
+查询 udev 数据库中的设备信息\&.
+.PP
+位置参数用于指定一个或多个设备\&.
+每个参数可以是设备名（此时必须以
+/dev/
+开头）、
+sys 路径（此时必须以
+/sys/
+开头）、
+设备 ID（例如
+\&"n1"、
+\&"c5:1" 或
+\&"b259:1"，参见
+\fBsd_device_get_device_id\fR(3)）\&.
+或 systemd 设备单元名（此时必须以
+\&"\&.device" 结尾，参见
+\fBsystemd.device\fR(5)）\&.
+.PP
+\fB\-q\fR, \fB\-\-query=\fR\fB\fITYPE\fR\fR
+.RS 4
+查询数据库中指定类型的设备数据\&.
+有效的
+\fITYPE\fR
+有：
+\fBname\fR、
+\fBsymlink\fR、
+\fBpath\fR、
+\fBproperty\fR、
+\fBall\fR\&.
+.RE
+.PP
+\fB\-\-property=\fR\fB\fINAME\fR\fR
+.RS 4
+用
+\fB\-\-query=property\fR
+选项显示设备属性时，
+只显示参数中指定的属性\&.
+参数应是以逗号分隔的属性名列表\&.
+若未指定，
+则显示所有已知属性\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-\-value\fR
+.RS 4
+用
+\fB\-\-query=property\fR
+选项显示设备属性时，
+只打印属性值，
+跳过属性名和
+\&"=" \&.
+.sp
+不能与
+\fB\-x/\-\-export\fR
+或
+\fB\-P/\-\-export\-prefix\fR
+一起使用\&.
+.sp
+Added in version 250\&.
+.RE
+.PP
+\fB\-p\fR, \fB\-\-path=\fR\fB\fIDEVPATH\fR\fR
+.RS 4
+要查询的设备的
+/sys/
+路径，例如
+[/sys/]/class/block/sda\&.
+此选项是带
+/sys/
+前缀的位置参数的替代写法\&.
+\fBudevadm info \-\-path=/class/block/sda\fR
+等价于
+\fBudevadm info /sys/class/block/sda\fR\&.
+.RE
+.PP
+\fB\-n\fR, \fB\-\-name=\fR\fB\fIFILE\fR\fR
+.RS 4
+要查询的设备节点名或符号链接名，例如
+[/dev/]/sda\&.
+此选项是带
+/dev/
+前缀的位置参数的替代写法\&.
+\fBudevadm info \-\-name=sda\fR
+等价于
+\fBudevadm info /dev/sda\fR\&.
+.RE
+.PP
+\fB\-r\fR, \fB\-\-root\fR
+.RS 4
+在
+\fBname\fR
+或
+\fBsymlink\fR
+查询中打印绝对路径\&.
+.RE
+.PP
+\fB\-a\fR, \fB\-\-attribute\-walk\fR
+.RS 4
+打印指定设备的所有 sysfs 属性，
+这些属性可用于 udev 规则中匹配该设备\&.
+它打印链条上的所有设备，
+一直到 sysfs 的根，
+这些都可用于 udev 规则\&.
+.sp
+此开关支持 JSON 输出模式（参见下文
+\fB\-\-json=\fR）\&.
+注意，由于此开关生成多个 JSON 对象，
+会自动启用 JSON\-SEQ 模式（RFC7464）\&.
+（注意：
+\m[blue]\fBjq\fR\m[]\&\s-2\u[1]\d\s+2
+等工具通过
+\fB\-\-seq\fR
+开关原生支持 JSON\-SEQ\&.）
+.RE
+.PP
+\fB\-t\fR, \fB\-\-tree\fR
+.RS 4
+显示 sysfs 树\&.
+它递归遍历 sysfs 层次结构，
+并以树形结构显示\&.
+若指定了路径，
+则只显示其下方的子树及其父目录\&.
+这会同时显示设备项和子系统项\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-x\fR, \fB\-\-export\fR
+.RS 4
+以键/值对形式打印输出\&.
+值用单引号括起\&.
+这仅在指定了
+\fB\-\-query=property\fR
+或
+\fB\-\-device\-id\-of\-file=\fR\fB\fIFILE\fR\fR
+时才生效\&.
+.RE
+.PP
+\fB\-P\fR, \fB\-\-export\-prefix=\fR\fB\fINAME\fR\fR
+.RS 4
+给导出值的键名添加前缀\&.
+这隐含
+\fB\-\-export\fR\&.
+.RE
+.PP
+\fB\-d\fR, \fB\-\-device\-id\-of\-file=\fR\fB\fIFILE\fR\fR
+.RS 4
+打印文件所在底层设备的主/次设备号\&.
+若指定了此选项，
+则不接受位置参数\&.
+.RE
+.PP
+\fB\-e\fR, \fB\-\-export\-db\fR
+.RS 4
+导出 udev 数据库的内容\&.
+.RE
+.PP
+\fB\-c\fR, \fB\-\-cleanup\-db\fR
+.RS 4
+清理 udev 数据库\&.
+.RE
+.PP
+\fB\-w\fR\fB[SECONDS]\fR, \fB\-\-wait\-for\-initialization\fR\fB[=SECONDS]\fR
+.RS 4
+等待设备初始化完成\&.
+若未指定参数
+\fISECONDS\fR，
+默认是无限期等待\&.
+.sp
+Added in version 243\&.
+.RE
+.PP
+\fB\-\-subsystem\-match\fR\fB[=SUBSYSTEM]\fR, \fB\-\-subsystem\-nomatch\fR\fB[=SUBSYSTEM]\fR
+.RS 4
+与
+\fB\-\-export\-db\fR
+一起使用时，
+分别只显示属于或不属于
+给定子系统的设备\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-attr\-match\fR\fB[=FILE[=VALUE]]\fR, \fB\-\-attr\-nomatch\fR\fB[=FILE[=VALUE]]\fR
+.RS 4
+与
+\fB\-\-export\-db\fR
+一起使用时，
+分别只显示匹配或不匹配
+给定属性的设备\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-property\-match\fR\fB[=KEY=VALUE]\fR
+.RS 4
+与
+\fB\-\-export\-db\fR
+一起使用时，
+只显示匹配给定属性和值的设备\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-tag\-match\fR\fB[=TAG]\fR
+.RS 4
+与
+\fB\-\-export\-db\fR
+一起使用时，
+只显示带给定标签的设备\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-sysname\-match\fR\fB[=NAME]\fR
+.RS 4
+与
+\fB\-\-export\-db\fR
+一起使用时，
+只显示具有给定
+\&"/sys"
+路径的设备\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-name\-match\fR\fB[=NAME]\fR
+.RS 4
+与
+\fB\-\-export\-db\fR
+一起使用时，
+只显示在
+\&"/dev"
+中具有给定名称的设备\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-parent\-match\fR\fB[=NAME]\fR
+.RS 4
+与
+\fB\-\-export\-db\fR
+一起使用时，
+只显示具有给定父设备的设备\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-initialized\-match\fR, \fB\-\-initialized\-nomatch\fR
+.RS 4
+与
+\fB\-\-export\-db\fR
+一起使用时，
+分别只显示已初始化或
+未初始化的设备\&.
+.sp
+Added in version 255\&.
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出\&.
+取以下之一：
+\&"short"
+（最短的可能输出，
+无冗余空白或换行）、
+\&"pretty"
+（同一内容的美化版，
+带缩进和换行）或
+\&"off"
+（关闭 JSON 输出，默认值）\&.
+.RE
+.PP
+\fB\-\-no\-pager\fR
+.RS 4
+不把输出管道送入分页器\&.
+.RE
+.PP
+生成的输出以简洁格式
+显示当前设备数据库条目\&.
+显示的每一行都以
+下列字符之一为前缀：
+.sp
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.B 表\ \&1.\ \&udevadm info 输出前缀
+.TS
+allbox tab(:);
+lB lB.
+T{
+前缀
+T}:T{
+含义
+T}
+.T&
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l
+l l.
+T{
+\&"P:"
+T}:T{
+/sys/ 中的设备路径
+T}
+T{
+\&"M:"
+T}:T{
+/sys/ 中的设备名（即 "P:" 的最后一个分量）
+T}
+T{
+\&"R:"
+T}:T{
+/sys/ 中的设备号（即 "P:" 最后一个分量的数字后缀）
+T}
+T{
+\&"J:"
+T}:T{
+设备 ID
+T}
+T{
+\&"U:"
+T}:T{
+内核子系统
+T}
+T{
+\&"B:"
+T}:T{
+驱动子系统
+T}
+T{
+\&"T:"
+T}:T{
+子系统内的内核设备类型
+T}
+T{
+\&"D:"
+T}:T{
+内核设备节点主/次号
+T}
+T{
+\&"I:"
+T}:T{
+网络接口索引
+T}
+T{
+\&"N:"
+T}:T{
+内核设备节点名
+T}
+T{
+\&"L:"
+T}:T{
+设备节点符号链接优先级
+T}
+T{
+\&"S:"
+T}:T{
+设备节点符号链接
+T}
+T{
+\&"Q:"
+T}:T{
+块设备序列号 (DISKSEQ)
+T}
+T{
+\&"V:"
+T}:T{
+附加的驱动
+T}
+T{
+\&"E:"
+T}:T{
+设备属性
+T}
+.TE
+.sp 1
+.SS "udevadm trigger [\fIoptions\fR\&...] [\fIdevpath\fR|\fIsyspath\fR|\fIid\fR|\fIunit\fR\&...]"
+.PP
+向内核请求设备事件\&.
+主要用于在系统冷插拔时重放事件\&.
+.PP
+以位置参数形式接受设备规格\&.
+参见上文
+\fBudevadm info\fR
+的说明\&.
+.PP
+\fB\-v\fR, \fB\-\-verbose\fR
+.RS 4
+打印将被触发的设备列表\&.
+.RE
+.PP
+\fB\-n\fR, \fB\-\-dry\-run\fR
+.RS 4
+不实际触发事件\&.
+.RE
+.PP
+\fB\-q\fR, \fB\-\-quiet\fR
+.RS 4
+抑制触发事件时的错误日志\&.
+.sp
+Added in version 248\&.
+.RE
+.PP
+\fB\-t\fR, \fB\-\-type=\fR\fB\fITYPE\fR\fR
+.RS 4
+触发特定类型的设备\&.
+有效类型为
+\&"all"、
+\&"devices" 和
+\&"subsystems"\&.
+默认值为
+\&"devices"\&.
+.RE
+.PP
+\fB\-c\fR, \fB\-\-action=\fR\fB\fIACTION\fR\fR
+.RS 4
+要触发的事件类型\&.
+可能的动作有
+\&"add"、
+\&"remove"、
+\&"change"、
+\&"move"、
+\&"online"、
+\&"offline"、
+\&"bind" 和
+\&"unbind"\&.
+此外，特殊值
+\&"help"
+可用于列出可能的动作\&.
+默认值为
+\&"change"\&.
+.RE
+.PP
+\fB\-\-prioritized\-subsystem=\fR\fB\fISUBSYSTEM\fR\fI[,\fISUBSYSTEM\fR\&...]\fR\fR
+.RS 4
+接受以逗号分隔的子系统列表\&.
+触发设备事件时，
+指定子系统中的设备
+及其父设备先被触发\&.
+例如，若
+\fB\-\-prioritized\-subsystem=block,net\fR，
+则先触发所有块设备及其父设备，
+接着触发所有网络设备及其父设备，
+最后触发其它设备\&.
+此选项可指定多次，
+此时子系统列表会合并\&.
+即
+\fB\-\-prioritized\-subsystem=block \-\-prioritized\-subsystem=net\fR
+等价于
+\fB\-\-prioritized\-subsystem=block,net\fR\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-s\fR, \fB\-\-subsystem\-match=\fR\fB\fISUBSYSTEM\fR\fR
+.RS 4
+为属于匹配子系统的设备触发事件\&.
+此选项支持 shell 风格的模式匹配\&.
+当此选项指定多次时，
+每个匹配结果做或运算，
+即触发每个子系统中的所有设备\&.
+.RE
+.PP
+\fB\-S\fR, \fB\-\-subsystem\-nomatch=\fR\fB\fISUBSYSTEM\fR\fR
+.RS 4
+不为属于匹配子系统的设备触发事件\&.
+此选项支持 shell 风格的模式匹配\&.
+当此选项指定多次时，
+每个匹配结果做与运算，
+即触发不匹配所有指定子系统的设备\&.
+.RE
+.PP
+\fB\-a\fR, \fB\-\-attr\-match=\fR\fB\fIATTRIBUTE\fR\fR\fB=\fR\fB\fIVALUE\fR\fR
+.RS 4
+为具有匹配 sysfs 属性的设备触发事件\&.
+若属性名同时指定了值，
+则用 shell 风格模式匹配
+把属性内容与给定值匹配\&.
+若未指定值，
+则检查 sysfs 属性是否存在\&.
+当此选项指定多次时，
+每个匹配结果做与运算，
+即只触发具有所有指定属性的设备\&.
+.RE
+.PP
+\fB\-A\fR, \fB\-\-attr\-nomatch=\fR\fB\fIATTRIBUTE\fR\fR\fB=\fR\fB\fIVALUE\fR\fR
+.RS 4
+不为具有匹配 sysfs 属性的设备触发事件\&.
+若属性名同时指定了值，
+则用 shell 风格模式匹配
+把属性内容与给定值匹配\&.
+若未指定值，
+则检查 sysfs 属性是否存在\&.
+当此选项指定多次时，
+每个匹配结果做与运算，
+即只触发不具有任何指定属性的设备\&.
+.RE
+.PP
+\fB\-p\fR, \fB\-\-property\-match=\fR\fB\fIPROPERTY\fR\fR\fB=\fR\fB\fIVALUE\fR\fR
+.RS 4
+为具有匹配属性值的设备触发事件\&.
+此选项支持 shell 风格的模式匹配\&.
+当此选项指定多次时，
+每个匹配结果做或运算，
+即触发具有任一指定属性的设备\&.
+.RE
+.PP
+\fB\-g\fR, \fB\-\-tag\-match=\fR\fB\fITAG\fR\fR
+.RS 4
+为具有匹配标签的设备触发事件\&.
+当此选项指定多次时，
+每个匹配结果做与运算，
+即触发具有所有指定标签的设备\&.
+.RE
+.PP
+\fB\-y\fR, \fB\-\-sysname\-match=\fR\fB\fINAME\fR\fR
+.RS 4
+为
+/sys/
+路径的最后一个分量（即文件名）
+与指定
+\fIPATH\fR
+匹配的设备触发事件\&.
+此选项支持 shell 风格的模式匹配\&.
+当此选项指定多次时，
+每个匹配结果做或运算，
+即触发具有任一指定
+\fINAME\fR
+的所有设备\&.
+.RE
+.PP
+\fB\-\-name\-match=\fR\fB\fINAME\fR\fR
+.RS 4
+为具有匹配设备路径的设备触发事件\&.
+当此选项指定多次时，
+每个匹配结果做或运算，
+即触发所有指定的设备\&.
+.sp
+Added in version 218\&.
+.RE
+.PP
+\fB\-b\fR, \fB\-\-parent\-match=\fR\fB\fISYSPATH\fR\fR
+.RS 4
+为给定设备的所有子设备触发事件\&.
+当此选项指定多次时，
+每个匹配结果做或运算，
+即触发每个指定设备的所有子设备\&.
+.RE
+.PP
+\fB\-\-initialized\-match\fR, \fB\-\-initialized\-nomatch\fR
+.RS 4
+当指定
+\fB\-\-initialized\-match\fR
+时，
+为已被
+\fBsystemd\-udevd\fR
+初始化的设备触发事件，
+并跳过尚未初始化的设备\&.
+.sp
+当指定
+\fB\-\-initialized\-nomatch\fR
+时，
+为尚未被
+\fBsystemd\-udevd\fR
+初始化的设备触发事件，
+并跳过已初始化的设备\&.
+.sp
+通常，打算使用此类匹配的应用程序
+务必确保安装了合适的 udev 规则，
+为要匹配的设备
+至少设置一个属性\&.
+更多细节另见下文
+「已初始化的设备」一节\&.
+.if n \{\
+.sp
+.\}
+.RS 4
+.it 1 an-trap
+.nr an-no-space-flag 1
+.nr an-break-flag 1
+.br
+.ps +1
+\fB警告\fR
+.ps -1
+.br
+\fB\-\-initialized\-nomatch\fR
+与重新触发系统中所有设备相比，
+可能节省大量时间，
+例如可用于优化启动时间\&.
+然而，一般而言，
+在启动序列中使用它并不安全\&.
+尤其是，当某设备的 udev 规则
+依赖其父设备时（例如
+\&"ATTRS"
+或
+\&"IMPORT{parent}"
+键，更多细节参见
+\fBudev\fR(7)），
+使用此选项时
+该设备的最终状态很容易变得不稳定\&.
+.sp .5v
+.RE
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-include\-parents\fR
+.RS 4
+即使父设备不匹配过滤条件，
+也触发找到的设备的父设备\&.
+当我们想把冷插拔活动
+限制在某些设备或子系统时，
+这很有用\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-w\fR, \fB\-\-settle\fR
+.RS 4
+除触发事件外，
+还等待这些事件完成\&.
+注意，这与调用
+\fBudevadm settle\fR
+不同\&.
+\fBudevadm settle\fR
+等待所有事件完成\&.
+此选项只等待同一命令
+触发的事件完成\&.
+.sp
+Added in version 238\&.
+.RE
+.PP
+\fB\-\-uuid\fR
+.RS 4
+触发合成的设备事件，
+并为每个事件关联一个随机 UUID\&.
+这些 UUID 打印到标准输出，
+每个事件一行\&.
+这些 UUID 包含在 uevent 环境块中
+（在
+\&"SYNTH_UUID="
+属性中），
+可用于跟踪所生成事件的投递\&.
+.sp
+Added in version 249\&.
+.RE
+.PP
+\fB\-\-wait\-daemon[=\fR\fB\fISECONDS\fR\fR\fB]\fR
+.RS 4
+触发 uevent 之前，
+等待 systemd\-udevd 守护进程初始化\&.
+可选地接受超时值\&.
+默认超时为 5 秒\&.
+这等价于在
+\fBudevadm trigger\fR
+之前调用
+\fBudevadm control \-\-ping\fR\&.
+.sp
+Added in version 241\&.
+.RE
+.PP
+此外，可选的位置参数
+可用于指定设备名或 sys 路径\&.
+它们必须分别以
+/dev/
+或
+/sys/
+开头\&.
+.SS "udevadm settle [\fIoptions\fR\&...]"
+.PP
+监视 udev 事件队列，
+若所有当前事件都已处理则退出\&.
+.PP
+\fB\-t\fR, \fB\-\-timeout=\fR\fB\fISECONDS\fR\fR
+.RS 4
+等待事件队列变空的最大秒数\&.
+默认值为 120 秒\&.
+值为 0 时检查队列是否为空，
+并总是立即返回\&.
+非零值时，
+若队列在超时到达前变空，
+返回退出码 0，
+否则返回非零值\&.
+.RE
+.PP
+\fB\-E\fR, \fB\-\-exit\-if\-exists=\fR\fB\fIFILE\fR\fR
+.RS 4
+若文件存在则停止等待\&.
+.RE
+.PP
+更多信息参见
+\fBsystemd-udev-settle.service\fR(8)\&.
+.SS "udevadm control \fIoptions\fR\&..."
+.PP
+修改正在运行的 udev 守护进程的内部状态\&.
+.PP
+\fB\-e\fR, \fB\-\-exit\fR
+.RS 4
+通知 systemd\-udevd 退出并等待其退出\&.
+此选项之后除
+\fB\-\-timeout\fR
+外不能指定其它选项\&.
+注意
+systemd\-udevd\&.service
+包含
+\fBRestart=always\fR，
+因此此选项会重启 systemd\-udevd\&.
+若想停止
+systemd\-udevd\&.service，
+请使用以下命令：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+systemctl stop systemd\-udevd\-control\&.socket systemd\-udevd\-kernel\&.socket systemd\-udevd\-varlink\&.socket systemd\-udevd\&.service
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.RE
+.PP
+\fB\-l\fR, \fB\-\-log\-level=\fR\fB\fIvalue\fR\fR
+.RS 4
+设置
+systemd\-udevd
+的内部日志级别\&.
+有效值为数值型 syslog 优先级
+或其文本表示：
+\fBemerg\fR、
+\fBalert\fR、
+\fBcrit\fR、
+\fBerr\fR、
+\fBwarning\fR、
+\fBnotice\fR、
+\fBinfo\fR 和
+\fBdebug\fR\&.
+.RE
+.PP
+\fB\-s\fR, \fB\-\-stop\-exec\-queue\fR
+.RS 4
+通知 systemd\-udevd 停止执行新事件\&.
+到来的事件将被排队\&.
+.RE
+.PP
+\fB\-S\fR, \fB\-\-start\-exec\-queue\fR
+.RS 4
+通知 systemd\-udevd 启用事件的执行\&.
+.RE
+.PP
+\fB\-R\fR, \fB\-\-reload\fR
+.RS 4
+通知 systemd\-udevd 重新加载规则文件
+和其它数据库，
+例如内核模块索引\&.
+重新加载规则和数据库
+不会对已存在的设备应用任何更改；
+新配置只应用于新事件\&.
+.RE
+.PP
+\fB\-p\fR, \fB\-\-property=\fR\fB\fIKEY\fR\fR\fB=\fR\fB\fIvalue\fR\fR
+.RS 4
+为所有事件设置一个全局属性\&.
+.RE
+.PP
+\fB\-m\fR, \fB\-\-children\-max=\fR\fB\fIvalue\fR\fR
+.RS 4
+设置 systemd\-udevd
+同时处理的最大事件数\&.
+指定 0 时，
+最大值根据系统资源确定\&.
+.RE
+.PP
+\fB\-\-ping\fR
+.RS 4
+向 systemd\-udevd 发送 ping 消息
+并等待回复\&.
+这可用于检查
+systemd\-udevd 守护进程是否在运行\&.
+.sp
+Added in version 241\&.
+.RE
+.PP
+\fB\-\-trace=\fR\fB\fIBOOL\fR\fR
+.RS 4
+启用/禁用
+\fBsystemd\-udevd\fR
+中的跟踪日志\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-revert\fR
+.RS 4
+撤销先前用
+\fBudevadm control\fR
+命令设置的设置\&.
+指定时，
+用
+\fB\-l/\-\-log\-level=\fR、
+\fB\-\-trace\fR、
+\fB\-m/\-\-children\-max=\fR 和
+\fB\-p/\-\-property=\fR
+设置的设置将被清除\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-t\fR, \fB\-\-timeout=\fR\fB\fIseconds\fR\fR
+.RS 4
+等待 systemd\-udevd 回复的最大秒数\&.
+.RE
+.PP
+\fB\-\-load\-credentials\fR
+.RS 4
+指定时，
+传入的以下凭据将被使用：
+.PP
+\fIudev\&.conf\&.*\fR
+.RS 4
+这些凭据应包含有效的
+\fBudev.conf\fR(5)
+配置数据\&.
+每个匹配的凭据
+都会创建为一个单独的文件\&.
+例如：传入的凭据
+udev\&.conf\&.50\-foobar
+将被复制为配置文件
+/run/udev/udev\&.conf\&.d/50\-foobar\&.conf\&.
+.sp
+Added in version 256\&.
+.RE
+.PP
+\fIudev\&.rules\&.*\fR
+.RS 4
+这些凭据应包含有效的
+\fBudev\fR(7)
+规则\&.
+每个匹配的凭据
+都会创建为一个单独的文件\&.
+例如：传入的凭据
+udev\&.rules\&.50\-foobar
+将被复制为配置文件
+/run/udev/rules\&.d/50\-foobar\&.rules\&.
+.sp
+Added in version 256\&.
+.RE
+.sp
+注意，这
+\fI不\fR
+隐含
+\fB\-\-reload\fR
+选项\&.
+因此，若
+\fBsystemd\-udevd\fR
+已在运行，
+请考虑同时指定
+\fB\-reload\fR，
+使复制的 udev 规则文件
+被
+\fBsystemd\-udevd\fR
+使用\&.
+.sp
+Added in version 256\&.
+.RE
+.SS "udevadm monitor [\fIoptions\fR\&...]"
+.PP
+监听内核 uevent
+和 udev 规则发出的事件，
+并把事件的 devpath 打印到控制台\&.
+它可用于分析事件时序，
+方法是比较内核 uevent
+与 udev 事件的时间戳\&.
+.PP
+\fB\-k\fR, \fB\-\-kernel\fR
+.RS 4
+打印内核 uevent\&.
+.RE
+.PP
+\fB\-u\fR, \fB\-\-udev\fR
+.RS 4
+打印规则处理后的 udev 事件\&.
+.RE
+.PP
+\fB\-p\fR, \fB\-\-property\fR
+.RS 4
+同时打印事件的属性\&.
+.RE
+.PP
+\fB\-s\fR, \fB\-\-subsystem\-match=\fR\fB\fIstring[/string]\fR\fR
+.RS 4
+按 subsystem[/devtype]
+过滤内核 uevent 和 udev 事件\&.
+只有子系统值匹配的事件才能通过\&.
+当此选项指定多次时，
+每个匹配结果做或运算，
+即监视指定子系统中的所有设备\&.
+.RE
+.PP
+\fB\-t\fR, \fB\-\-tag\-match=\fR\fB\fIstring\fR\fR
+.RS 4
+按标签过滤 udev 事件\&.
+只有附带给定标签的 udev 事件才能通过\&.
+当此选项指定多次时，
+每个匹配结果做或运算，
+即监视具有任一指定标签的设备\&.
+.RE
+.SS "udevadm test [\fIoptions\fR\&...] \fIdevpath\fR|\fIsyspath\fR|\fIid\fR|\fIunit\fR"
+.PP
+为给定设备模拟一次 udev 事件运行，
+并打印调试输出\&.
+\fB\-\-json=\fR
+选项可能有助于解析最终结果\&.
+另见示例一节\&.
+.PP
+\fB\-a\fR, \fB\-\-action=\fR\fB\fIACTION\fR\fR
+.RS 4
+要模拟的事件类型\&.
+可能的动作有
+\&"add"、
+\&"remove"、
+\&"change"、
+\&"move"、
+\&"online"、
+\&"offline"、
+\&"bind" 和
+\&"unbind"\&.
+此外，特殊值
+\&"help"
+可用于列出可能的动作\&.
+默认值为
+\&"add"\&.
+.RE
+.PP
+\fB\-N\fR, \fB\-\-resolve\-names=\fR\fB\fBearly\fR\fR\fB|\fR\fB\fBlate\fR\fR\fB|\fR\fB\fBnever\fR\fR
+.RS 4
+指定
+\fBudevadm\fR
+应在何时解析 udev 规则中
+指定的用户和组名\&.
+设为
+\fBearly\fR
+（默认值）时，
+在解析规则时解析名称\&.
+设为
+\fBlate\fR
+时，
+在处理事件期间解析名称\&.
+设为
+\fBnever\fR
+时，
+名称永不解析，
+相关 udev 规则将被忽略\&.
+.sp
+Added in version 209\&.
+.RE
+.PP
+\fB\-D \fR\fB\fIDIR\fR\fR, \fB\-\-extra\-rules\-dir=\fR\fB\fIDIR\fR\fR
+.RS 4
+还从指定目录加载 udev 规则文件\&.
+此选项可指定多次\&.
+它可能有助于调试 udev 规则：
+把一些 udev 规则文件复制到临时目录，
+编辑它们，
+并用此选项指定该目录\&.
+在指定目录中找到的文件
+比
+\fBsystemd\-udevd\fR
+使用的默认
+udev/rules\&.d
+目录中的规则文件优先级更高\&.
+搜索路径的更多细节参见
+\fBudev\fR(7)\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-v\fR, \fB\-\-verbose\fR
+.RS 4
+显示处理 udev 规则时的详细日志\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-json=\fR\fB\fIMODE\fR\fR
+.RS 4
+以 JSON 格式显示输出\&.
+取以下之一：
+\&"short"
+（最短的可能输出，
+无冗余空白或换行）、
+\&"pretty"
+（同一内容的美化版，
+带缩进和换行）或
+\&"off"
+（关闭 JSON 输出，默认值）\&.
+.RE
+.SS "udevadm test\-builtin [\fIoptions\fR\&...] \fIcommand\fR \fIdevpath\fR|\fIfile\fR|\fIunit\fR"
+.PP
+为设备
+\fIDEVPATH\fR
+运行内置命令
+\fICOMMAND\fR，
+并打印调试输出\&.
+.PP
+\fB\-a\fR, \fB\-\-action=\fR\fB\fIACTION\fR\fR
+.RS 4
+要模拟的事件类型\&.
+可能的动作有
+\&"add"、
+\&"remove"、
+\&"change"、
+\&"move"、
+\&"online"、
+\&"offline"、
+\&"bind" 和
+\&"unbind"\&.
+此外，特殊值
+\&"help"
+可用于列出可能的动作\&.
+默认值为
+\&"add"\&.
+.sp
+Added in version 250\&.
+.RE
+.SS "udevadm verify [\fIoptions\fR\&...] [\fIfiles\fR\&...]"
+.PP
+校验 udev 规则文件的
+语法、语义和风格正确性\&.
+.PP
+位置参数可用于指定
+一个或多个要检查的文件\&.
+每个参数必须是 udev 规则文件的
+绝对路径、
+包含规则文件的目录，
+或 udev 规则文件的文件名（例如
+99\-systemd\&.rules）\&.
+若指定文件名，
+将在
+\fBsystemd\-udevd\fR
+处理的
+udev/rules\&.d
+目录中搜索该文件，
+若未找到，
+则在当前工作目录中搜索\&.
+若未指定文件，
+则从
+\fBsystemd\-udevd\fR
+处理的相同
+udev/rules\&.d
+目录中的文件读取 udev 规则\&.
+搜索路径的更多细节参见
+\fBudev\fR(7)\&.
+.PP
+若所有指定的 udev 规则文件
+在语法、语义和风格上都正确，
+退出状态为
+\fB0\fR，
+否则为非零错误码\&.
+.PP
+\fB\-N\fR, \fB\-\-resolve\-names=\fR\fB\fBearly\fR\fR\fB|\fR\fB\fBlate\fR\fR\fB|\fR\fB\fBnever\fR\fR
+.RS 4
+指定
+\fBudevadm\fR
+应在何时解析 udev 规则中
+指定的用户和组名\&.
+设为
+\fBearly\fR
+（默认值）时，
+在解析规则时解析名称\&.
+设为
+\fBlate\fR
+时，
+名称将不被校验，
+因为
+\fBsystemd\-udevd\fR
+在处理每个事件期间解析名称\&.
+设为
+\fBnever\fR
+时，
+名称永不解析，
+相关规则将被忽略\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-\-root=\fR\fB\fIPATH\fR\fR
+.RS 4
+在
+udev/rules\&.d
+目录中查找 udev 规则文件时，
+操作指定根路径
+\fIPATH\fR
+之下的文件\&.
+当指定文件名且
+在
+udev/rules\&.d
+目录中未找到时，
+将在指定根路径
+\fIPATH\fR
+中搜索该文件，
+而不是当前工作目录\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-\-no\-summary\fR
+.RS 4
+不显示摘要\&.
+.sp
+Added in version 254\&.
+.RE
+.PP
+\fB\-\-no\-style\fR
+.RS 4
+忽略风格问题\&.
+指定时，
+即使在 udev 规则文件中
+发现风格问题，
+只要未发现语法或语义错误，
+退出状态也为
+\fB0\fR\&.
+.sp
+Added in version 254\&.
+.RE
+.SS "udevadm cat [\fIoptions\fR\&...] [\fIfile\fR\&...]"
+.PP
+显示 udev 规则文件或 udev\&.conf\&.
+.PP
+位置参数可用于指定
+一个或多个要显示的文件\&.
+每个参数必须是 udev 规则文件的
+绝对路径、
+包含规则文件的目录，
+或 udev 规则文件的文件名（例如
+99\-systemd\&.rules）\&.
+若指定文件名，
+将在
+\fBsystemd\-udevd\fR
+处理的
+udev/rules\&.d
+目录中搜索该文件，
+若未找到，
+则在当前工作目录中搜索\&.
+若未指定文件，
+则从
+\fBsystemd\-udevd\fR
+处理的相同
+udev/rules\&.d
+目录中的文件读取 udev 规则\&.
+搜索路径的更多细节参见
+\fBudev\fR(7)\&.
+.PP
+\fB\-\-root=\fR\fB\fIPATH\fR\fR
+.RS 4
+在
+udev/rules\&.d
+目录中查找 udev 规则文件时，
+操作指定根路径
+\fIPATH\fR
+之下的文件\&.
+当指定文件名且
+在
+udev/rules\&.d
+目录中未找到时，
+将在指定根路径
+\fIPATH\fR
+中搜索该文件，
+而不是当前工作目录\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-tldr\fR
+.RS 4
+只打印配置文件的「有趣」部分，
+跳过注释和空行，
+以及后面只有注释和空行的段标题\&.
+.sp
+Added in version 258\&.
+.RE
+.PP
+\fB\-\-config\fR
+.RS 4
+显示
+\fBudev.conf\fR(5)
+文件，
+而不是 udev 规则文件\&.
+指定时，
+不能指定任何 udev 规则文件\&.
+.sp
+Added in version 258\&.
+.RE
+.SS "udevadm wait [\fIoptions\fR\&...] \fIdevpath|syspath\fR\&..."
+.PP
+等待设备或设备符号链接
+被
+\fBsystemd\-udevd\fR
+创建并初始化\&.
+每个设备路径必须以
+\&"/dev/"
+或
+\&"/sys/"
+开头，例如
+\&"/dev/sda"、
+\&"/dev/disk/by\-path/pci\-0000:3c:00\&.0\-nvme\-1\-part1"、
+\&"/sys/devices/pci0000:00/0000:00:1f\&.6/net/eth0" 或
+\&"/sys/class/net/eth0"\&.
+它可接受多个设备\&.
+这可能有助于等待设备
+在例如分区或格式化之后
+被
+\fBsystemd\-udevd\fR
+处理\&.
+.PP
+\fB\-t\fR, \fB\-\-timeout=\fR\fB\fISECONDS\fR\fR
+.RS 4
+等待指定设备或设备符号链接
+被创建、初始化或移除的最大秒数\&.
+默认值为
+\&"infinity"\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-initialized=\fR\fB\fIBOOL\fR\fR
+.RS 4
+检查
+\fBsystemd\-udevd\fR
+是否已初始化设备\&.
+默认为真\&.
+为假时，
+命令只检查指定设备是否存在\&.
+若指定设备没有 udev 规则，
+请把此设置设为假，
+因为在那种情况下
+设备永不会被视为已初始化\&.
+更多细节见下文
+「已初始化的设备」一节\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-removed\fR
+.RS 4
+指定时，
+命令等待设备被移除，
+而不是被创建或初始化\&.
+若指定此选项，
+\fB\-\-initialized=\fR
+将被忽略\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-settle\fR
+.RS 4
+指定时，
+还监视 udev 事件队列，
+并等待所有排队的事件
+被
+\fBsystemd\-udevd\fR
+处理\&.
+.sp
+Added in version 251\&.
+.RE
+.SS "udevadm lock [\fIoptions\fR\&...] \fIcommand\fR\&..."
+.PP
+\fBudevadm lock\fR
+按
+\m[blue]\fB锁定块设备访问\fR\m[]\&\s-2\u[2]\d\s+2
+对一个块设备
+（或所有指定设备）
+取得（建议性）排他锁，
+并在持有锁的情况下调用一个程序\&.
+被调用的程序退出时，
+锁自动释放，
+其返回值作为
+\fBudevadm lock\fR
+的退出码传播\&.
+.PP
+此工具尤其有助于确保
+\fBsystemd-udevd.service\fR(8)
+在块设备被更改时
+不探测它，
+例如创建分区或格式化文件系统时\&.
+注意，许多与块设备交互的工具
+原生支持取得相关锁，
+例如参见
+\fBsfdisk\fR(8)\*(Aq
+的
+\fB\-\-lock\fR
+开关\&.
+.PP
+该命令要求至少用
+\fB\-\-device=\fR
+或
+\fB\-\-backing=\fR
+指定一个块设备，
+并以参数形式给出要执行的命令行\&.
+.PP
+\fB\-\-device=\fR\fB\fIDEVICE\fR\fR, \fB\-d \fR\fB\fIDEVICE\fR\fR
+.RS 4
+接受要锁定设备的设备节点路径\&.
+此开关可多次使用
+（并可与
+\fB\-\-backing=\fR
+组合）
+以锁定多个设备\&.
+若指定分区块设备节点，
+则按规范自动确定
+包含它的「整个」块设备
+并用于锁定\&.
+若指定多个设备，
+它们会被去重，
+按其设备节点的主/次号排序，
+然后按顺序锁定\&.
+.sp
+此开关必须至少使用一次，
+以指定至少一个要锁定的设备\&.
+（或者，使用
+\fB\-\-backing=\fR，
+见下文\&.）
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-backing=\fR\fB\fIPATH\fR\fR, \fB\-b \fR\fB\fIPATH\fR\fR
+.RS 4
+若指定设备节点路径，
+与
+\fB\-\-device=\fR
+相同\&.
+然而，此开关也可接受
+普通文件或目录的路径，
+此时自动确定该文件/目录
+所在文件系统的块设备，
+并如同用
+\fB\-\-device=\fR
+指定它一样使用\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-timeout=\fR\fB\fISECS\fR\fR, \fB\-t \fR\fB\fISECS\fR\fR
+.RS 4
+指定最多等待多久
+才能取得所有锁\&.
+接受以秒为单位的值，
+或通常支持的时间单位，
+参见
+\fBsystemd.time\fR(7)\&.
+若指定为零，
+则尝试取得锁，
+若不成功调用将立即失败\&.
+若传入
+\&"infinity"
+（默认值），
+调用将无限期等待，
+直到能取得锁\&.
+若在指定时间内无法取得锁，
+指定命令将不被执行，
+调用将失败\&.
+.sp
+Added in version 251\&.
+.RE
+.PP
+\fB\-\-print\fR, \fB\-p\fR
+.RS 4
+不锁定指定设备并执行命令，
+而是只打印将被锁定的设备路径，
+且不执行任何命令\&.
+此命令有助于在指定
+分区块设备时
+确定「整个」块设备\&.
+设备将按其设备节点主号
+作为主排序键、
+次号作为次排序键排序
+（即按它们将被锁定的顺序显示）\&.
+注意，若这些开关解析为
+相同的「整个」设备，
+这里打印的行数
+可以少于指定的
+\fB\-\-device=\fR
+和
+\fB\-\-backing=\fR
+开关数\&.
+.sp
+Added in version 251\&.
+.RE
+.SH "已初始化的设备"
+.PP
+已初始化的设备是那些
+至少有一条 udev 规则
+已经完成执行
+\(en 对除
+\&"remove"
+以外的任何动作
+\(em
+并设置了属性或其它设备设置的设备
+（因而在 udev 设备数据库中有条目）\&.
+若看到针对设备的
+\&"remove"
+动作
+（这会移除其在 udev 设备数据库中的条目），
+设备便不再被视为已初始化\&.
+注意，没有 udev 规则的设备
+永不会被视为已初始化，
+但仍可能通过 sd\-device API
+（或类似 API）公布\&.
+.SH "示例"
+.PP
+\fB示例\ \&1.\ \&格式化文件系统\fR
+.PP
+创建文件系统时
+对后备块设备取得锁，
+以确保
+\fBsystemd\-udevd\fR
+在新超级块被全面写入之前
+不探测或公布它：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# udevadm lock \-\-device=/dev/sda1 mkfs\&.ext4 /dev/sda1
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例\ \&2.\ \&格式化 RAID 文件系统\fR
+.PP
+类似，但同时对多个设备取得锁：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# udevadm lock \-\-device=/dev/sda1 \-\-device=/dev/sdb1 mkfs\&.btrfs /dev/sda1 /dev/sdb1
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例\ \&3.\ \&复制进一个文件系统\fR
+.PP
+复制进准备好的文件系统镜像时
+对后备块设备取得锁，
+以确保
+\fBsystemd\-udevd\fR
+在新超级块被完全写入之前
+不探测或公布它：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+# udevadm lock \-d /dev/sda1 dd if=fs\&.raw of=/dev/sda1
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例\ \&4.\ \&预测网络接口重命名\fR
+.PP
+要预测网络接口名，
+可使用
+\fBudevadm test\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ udevadm test /sys/class/net/wlan0 \-\-json=pretty 2>/dev/null | jq \&.networkInterface\&.name
+\&"wlp59s0"
+.fi
+.if n \{\
+.RE
+.\}
+.PP
+\fB示例\ \&5.\ \&预测设备节点的符号链接\fR
+.PP
+要预测指向设备节点的符号链接，
+可使用
+\fBudevadm test\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ udevadm test /dev/nvme0n1p1 \-\-json=pretty 2>/dev/null | jq \&.node\&.symlinks
+[
+  "/dev/disk/by\-diskseq/1\-part1",
+  "/dev/disk/by\-id/nvme\-WDC_PC_SN720_SDAQNTW\-512G\-1001_192290802247\-part1",
+  "/dev/disk/by\-id/nvme\-WDC_PC_SN720_SDAQNTW\-512G\-1001_192290802247_1\-part1",
+  "/dev/disk/by\-id/nvme\-eui\&.1922908022470001001b448b44ccb9d6\-part1",
+  "/dev/disk/by\-path/pci\-0000:3c:00\&.0\-nvme\-1\-part/by\-partnum/1",
+  "/dev/disk/by\-path/pci\-0000:3c:00\&.0\-nvme\-1\-part1"
+]
+$ udevadm test /dev/input/event3 \-\-json=pretty 2>/dev/null | jq \&.node\&.symlinks
+[
+  "/dev/input/by\-path/platform\-i8042\-serio\-0\-event\-kbd"
+]
+.fi
+.if n \{\
+.RE
+.\}
+.SH "相关命令"
+.PP
+\fBudev\fR(7), \fBsystemd-udevd.service\fR(8), \fBudev.conf\fR(5)
+.SH "注意事项"
+.IP " 1." 4
+jq
+.RS 4
+\%https://jqlang.github.io/jq/manual/
+.RE
+.IP " 2." 4
+锁定块设备访问
+.RS 4
+\%https://systemd.io/BLOCK_DEVICE_LOCKING
+.RE
