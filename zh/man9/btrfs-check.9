@@ -1,0 +1,313 @@
+.ll 140
+.TH "BTRFS-CHECK" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfs-check \- 检查或修复 btrfs 文件系统
+.SH "概述"
+.sp
+\fBbtrfs check\fP [options] <device>
+.SH "描述"
+.sp
+文件系统检查工具用于
+验证文件系统的结构完整性，
+并在要求时尝试修复它。
+建议在运行检查前
+先卸载文件系统，
+但也可以开始检查
+已挂载的文件系统
+（见 \-\-force）。
+.sp
+默认情况下，
+\fBbtrfs check\fP 不会修改设备，
+但你可以用选项
+\fI\-\-readonly\fP\& 再次确认这一点。
+.sp
+\fBbtrfsck\fP 是
+\fBbtrfs check\fP 命令的别名，
+现已过时。
+.sp
+\fB注意：\fP
+.INDENT 0.0
+.INDENT 3.5
+尽管文件系统检查工具
+要求一个设备参数，
+它会扫描属于同一
+文件系统的所有设备，
+因此使用同一文件系统的
+不同设备不应造成差别。
+此外 btrfs\-check(8) \%<> 会
+自动选择良好的镜像，
+因此只要元数据有
+一份良好的副本，
+它就不会将这种情况
+报告为错误。
+.UNINDENT
+.UNINDENT
+.sp
+\fB警告：\fP
+.INDENT 0.0
+.INDENT 3.5
+除非开发者或有经验的
+用户建议你这样做，
+否则不要使用 \fI\-\-repair\fP，
+而且即便如此，
+也要先接受没有 \fIfsck\fP
+能成功修复所有类型的
+文件系统损坏这一事实。
+例如，其他某些软件或
+硬件错误可能致命地
+损坏一个卷。
+.UNINDENT
+.UNINDENT
+.sp
+结构完整性检查验证
+内部文件系统对象或
+数据结构是否满足约束、
+是否指向正确的对象，
+或是否正确地
+相互连接。
+.sp
+有几项交叉检查可以
+检测共享区段的错误
+引用计数、反向引用、
+inode 缺失的区段、
+目录与 inode 的
+连通性等。
+.sp
+所需的内存量可能很高，
+取决于文件系统的大小，
+运行时间也是如此。
+请查看同样可能
+影响这些的模式。
+.SH "安全或建议性选项"
+.INDENT 0.0
+.TP
+.B \-b|\-\-backup
+使用存储在超级块中的
+第一组有效的备份根
+.sp
+如果某些超级块已损坏，
+这可以与 \fI\-\-super\fP 结合使用。
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-\-check\-data\-csum
+验证数据块的校验和
+.sp
+这假定文件系统在其他方面
+是正常的，
+基本上是一次离线的
+\fIscrub\fP，
+不会从备用副本修复数据。
+.TP
+.BI \-\-chunk\-root \ <bytenr>
+将给定的偏移量 \fIbytenr\fP
+用作块树根
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-E|\-\-subvol\-extents <subvolid>
+显示给定子卷的区段状态
+.UNINDENT
+.INDENT 0.0
+.TP
+.BI \-\-mode \ <MODE>
+选择关于内存和 IO 的
+运行模式
+.sp
+\fIMODE\fP 可以是以下之一：
+.INDENT 7.0
+.TP
+.B original
+元数据被读入内存
+并加以验证，
+因此在大型文件系统上
+要求很高，
+甚至可能导致内存不足。
+可能的变通办法是
+通过网络将块设备导出到
+一台有足够内存的机器。
+.TP
+.B lowmem
+此模式旨在解决
+高内存消耗问题，
+代价是当它需要
+重新读取块时 IO 增加。
+这可能增加运行时间。
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-p|\-\-progress
+在各个检查阶段
+指示进度
+.TP
+.B \-Q|\-\-qgroup\-report
+验证 qgroup 记账，
+并与文件系统记账比较
+.TP
+.B \-r|\-\-tree\-root <bytenr>
+将给定的偏移量
+\(aqbytenr\(aq 用作树根
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-\-readonly
+（默认）
+以只读模式运行，
+此选项的存在是为了
+让将要运行检查工具的
+用户平息潜在的恐慌
+.UNINDENT
+.INDENT 0.0
+.TP
+.B \-s|\-\-super <N>
+使用第 N 个超级块副本，
+有效值为 0、1 或 2，
+前提是相应的超级块偏移量
+在设备大小之内
+.sp
+如果主超级块的某些部分
+已损坏，
+这可以用来使用
+不同的起始点。
+.UNINDENT
+.SH "危险选项"
+.INDENT 0.0
+.TP
+.B  \-\-repair
+启用修复模式，
+并在可能时尝试
+修复问题
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+当此选项在没有
+\fI\-\-force\fP 的情况下运行时，
+会有警告和 10 秒延迟，
+给用户一个在运行修复前
+三思的机会，
+文档中的警告已被证明
+是不够的。
+.UNINDENT
+.UNINDENT
+.TP
+.B  \-\-init\-csum\-tree
+创建一个新的校验和树，
+并重新计算所有文件中的
+校验和
+.sp
+\fB警告：\fP
+.INDENT 7.0
+.INDENT 3.5
+不要盲目使用此选项
+来修复校验和不匹配问题。
+.UNINDENT
+.UNINDENT
+.TP
+.B  \-\-init\-extent\-tree
+从头构建区段树
+.sp
+\fB警告：\fP
+.INDENT 7.0
+.INDENT 3.5
+除非你知道自己
+在做什么，
+否则不要使用。
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.TP
+.B  \-\-force
+允许在已挂载的文件系统上
+工作，并跳过挂载检查。
+注意，这在静止或
+只读挂载的文件系统上
+应能正常工作，
+但如果设备被外部改变，
+例如被内核模块改变，
+则可能崩溃。
+.sp
+\fB注意：\fP
+.INDENT 7.0
+.INDENT 3.5
+可以与 \-\-repair 一起运行，
+但在已挂载的文件系统上，
+除非文件系统处于
+静止状态，
+否则这很可能导致损坏，
+而静止状态可能
+无法保证。
+.UNINDENT
+.UNINDENT
+.sp
+此选项还跳过修复模式中的
+延迟和警告
+（见 \fI\-\-repair\fP）。
+.UNINDENT
+.SH "已过时或已移除的选项"
+.INDENT 0.0
+.TP
+.B \-\-clear\-space\-cache v1|v2
+完全移除给定版本的
+空闲空间缓存
+.sp
+另见 \fIclear_cache\fP 挂载选项。
+.sp
+\fB警告：\fP
+.INDENT 7.0
+.INDENT 3.5
+此选项已过时，
+请改用
+\fIbtrfs rescue clear\-space\-cache\fP，
+此选项将来最终会被移除。
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfs check\fP 成功时
+返回零退出状态。
+失败时返回非零值。
+.SH "可用性"
+.sp
+\fBbtrfs\fP 是 btrfs\-progs 的一部分。
+请参阅文档：
+\%<https://\:btrfs\:.readthedocs\:.io>\&。
+.SH "参见"
+.sp
+mkfs.btrfs(8) \%<>,
+btrfs\-scrub(8) \%<>,
+btrfs\-rescue(8) \%<>
+.\" End of generated man page.
