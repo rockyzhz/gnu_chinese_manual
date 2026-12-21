@@ -1,0 +1,3409 @@
+.ll 140
+.TH "XFS_DB" "9" "" "" "系统管理命令"
+.SH "名称"
+xfs_db \- 调试 XFS 文件系统
+.SH "概述"
+.B xfs_db
+[
+.B \-c
+.I cmd
+] ... [
+.BR \-i | r | x | F
+] [
+.B \-f
+] [
+.B \-l
+.I logdev
+] [
+.B \-R
+.I rtdev
+] [
+.B \-p
+.I progname
+]
+.I device
+.br
+.B xfs_db \-V
+.SH "描述"
+.B xfs_db
+用于检查 XFS 文件系统。
+在罕见情况下，它也可用于
+修改 XFS 文件系统，
+但该任务通常交给
+.BR xfs_repair (8)
+或诸如
+.BR xfs_admin (8)
+之类运行
+.BR xfs_db
+的脚本。
+.PP
+.SH "选项"
+.TP
+.BI \-c " cmd"
+.B xfs_db
+命令可以交互运行（默认），
+也可以作为命令行参数运行。
+可以给出多个
+.B \-c
+参数。
+命令按给定的顺序运行，
+然后程序退出。
+.TP
+.B \-f
+指定要处理的文件系统映像
+存储在
+.I device
+处的普通文件中
+（见
+.BR mkfs.xfs "(8) " -d
+.I file
+选项）。
+如果已用
+.BR xfs_copy (8)
+把文件系统映像复制到
+普通文件中，
+就会出现这种情况。
+.TP
+.B \-F
+指定即使超级块魔数不正确，
+也要继续。
+供
+.BR xfs_metadump
+使用。
+.TP
+.B \-i
+允许在已挂载的文件系统上执行，
+前提是它以只读方式挂载。
+对只能在保证一致状态
+（未挂载或只读挂载）的
+文件系统上操作的 shell 脚本
+很有用。
+这些语义与
+.B -r
+选项略有不同。
+.TP
+.BI \-l " logdev"
+指定文件系统外部日志
+所在的设备。
+仅适用于使用外部日志的
+文件系统。
+见
+.BR mkfs.xfs "(8) " \-l
+选项，并参阅
+.BR xfs (5)，
+其中有 XFS 日志的详细说明。
+.TP
+.BI \-p " progname"
+将程序名设置为
+.I progname，
+用于提示符和某些错误消息，
+默认值为
+.BR xfs_db 。
+.TP
+.B -R
+.I rtdev
+指定实时数据所在的设备。
+这仅与具有实时区的
+文件系统有关。
+见
+.BR mkfs.xfs "(8) " \-r
+选项，并参阅
+.BR xfs (5)，
+其中有 XFS 实时区的详细说明。
+.TP
+.B -r
+以只读方式打开
+.I device
+或
+.I filename。
+如果文件系统已挂载，
+则必须使用此选项。
+只有在使用会更改数据的命令
+.RB ( write ", " blocktrash ", " crc )
+时，才需要省略此标志。
+.TP
+.B \-x
+指定专家模式。
+这会启用
+.RB ( write ", " blocktrash ", " crc
+invalidate/revalidate) 命令。
+.TP
+.B \-V
+打印版本号并退出。
+.SH "概念"
+.B xfs_db
+命令可分为两类。
+大多数命令用于导航和
+显示文件系统中的数据结构。
+其他命令用于以某种方式
+扫描文件系统。
+.PP
+用于导航文件系统结构的命令，
+其参数反映文件系统
+结构字段的名称。
+当底层结构嵌套时，
+可以有多个以点分隔的
+字段名，如 C 语言中那样。
+如果底层字段是数组，
+字段名可以带索引
+（作为数组索引）。
+数组索引可以指定为范围，
+即以连字符分隔的两个数字。
+.PP
+.B xfs_db
+维护文件系统中的当前地址。
+地址的粒度是文件系统结构。
+这可以是文件系统块、
+inode 或配额
+（小于文件系统块），
+或目录块
+（可能大于文件系统块）。
+有各种命令可设置当前地址。
+与当前地址相关联的是
+当前数据类型，
+即该数据的结构类型。
+遵循文件系统结构的命令，
+总是同时设置类型和地址。
+检查单个文件（inode）
+各部分的命令，
+需要设置当前 inode，
+这是用
+.B inode
+命令完成的。
+.PP
+当前地址/类型信息实际上
+维护在一个栈中，
+可以用
+.BR push ", " pop " 和 " stack
+命令显式操纵。
+这便于检查嵌套的
+文件系统结构。
+此外，最近访问的几个位置
+存储在一个环形缓冲区中，
+可以用
+.BR forward ", " back " 和 " ring
+命令操纵。
+.PP
+XFS 文件系统划分为
+少量分配组。
+.B xfs_db
+维护当前分配组的概念，
+某些命令会操纵它。
+初始分配组为 0。
+.SH "命令"
+.PP
+许多命令有详尽的在线帮助。
+使用
+.B help
+命令了解任一命令的更多细节。
+.TP
+.B a
+见
+.B addr
+命令。
+.TP
+.BI ablock " filoff"
+将当前地址设置为当前 inode
+属性区中的偏移
+.I filoff
+（文件系统块号）。
+.TP
+.BI "addr [" field-expression ]
+将当前地址设置为
+.IR field-expression
+的值。
+这用于“跟随”一个结构中
+对被引用对象的引用。
+如果未给出参数，
+则打印当前地址。
+.TP
+.BI "agf [" agno ]
+将当前地址设置为分配组
+.IR agno
+的 AGF 块。
+如果未给出参数，
+则使用当前分配组。
+.TP
+.BI "agfl [" agno ]
+将当前地址设置为分配组
+.IR agno
+的 AGFL 块。
+如果未给出参数，
+则使用当前分配组。
+.TP
+.BI "agi [" agno ]
+将当前地址设置为分配组
+.IR agno
+的 AGI 块。
+如果未给出参数，
+则使用当前分配组。
+.TP
+.BI "agresv [" agno ]
+显示给定 AG 的长度、
+空闲块计数、每 AG 预留大小，
+以及每 AG 预留使用量。
+如果未给出参数，
+则显示所有 AG 的信息。
+.TP
+.BI "attr_get [\-p|\-r|\-u|\-s|\-Z] [\-N " namefile "|" name "] "
+打印当前文件中
+指定扩展属性的值。
+.RS 1.0i
+.TP 0.4i
+.B \-p
+将属性设置在父命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-r
+将属性设置在根命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-u
+将属性设置在用户命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-s
+将属性设置在安全命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-Z
+在根命名空间中设置
+文件系统属性。
+只能指定一个命名空间选项。
+.TP
+.B \-N
+从此文件读取名称。
+.RE
+.TP
+.BI "attr_list [\-p|\-r|\-u|\-s|\-Z] [\-v] "
+列出当前文件的扩展属性。
+.RS 1.0i
+.TP 0.4i
+.B \-p
+将属性设置在父命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-r
+将属性设置在根命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-u
+将属性设置在用户命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-s
+将属性设置在安全命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-Z
+在根命名空间中设置
+文件系统属性。
+只能指定一个命名空间选项。
+.TP
+.B \-v
+同时打印扩展属性值。
+.RE
+.TP
+.BI "attr_remove [\-p|\-r|\-u|\-s|\-Z] [\-n] [\-N " namefile "|" name "] "
+从当前文件删除
+指定的扩展属性。
+.RS 1.0i
+.TP 0.4i
+.B \-p
+将属性设置在父命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-r
+将属性设置在根命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-u
+将属性设置在用户命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-s
+将属性设置在安全命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-Z
+在根命名空间中设置
+文件系统属性。
+只能指定一个命名空间选项。
+.TP
+.B \-N
+从此文件读取名称。
+.TP
+.B \-n
+不在 V4 文件系统上
+启用 'noattr2' 模式。
+.RE
+.TP
+.BI "attr_set [\-p\-r|\-u|\-s|\-Z] [\-n] [\-R|\-C] [\-v " valuelen "|\-V " valuefile "] [\-N " namefile "|" name "] [" value "]"
+在当前文件上设置
+具有给定名称的扩展属性。
+.RS 1.0i
+.TP 0.4i
+.B \-p
+将属性设置在父命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-r
+将属性设置在根命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-u
+将属性设置在用户命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-s
+将属性设置在安全命名空间中。
+只能指定一个命名空间选项。
+.TP
+.B \-Z
+在根命名空间中设置
+文件系统属性。
+只能指定一个命名空间选项。
+.TP
+.B \-N
+从此文件读取名称。
+.TP
+.B \-n
+不在 V4 文件系统上
+启用 'noattr2' 模式。
+.TP
+.B \-R
+替换属性。
+如果属性尚不存在，
+命令将失败。
+.TP
+.B \-C
+创建属性。
+如果属性已存在，
+命令将失败。
+.TP
+.B \-V
+从此文件读取值。
+.TP
+.B \-v
+将属性值设置为
+此长度的字符串，
+其中包含字母 'v'。
+.RE
+.TP
+.B b
+见
+.B back
+命令。
+.TP
+.B back
+移动到位置环中的前一个位置。
+.TP
+.B blockfree
+释放上次执行
+.B blockget
+命令收集的块使用信息。
+必须先做这一步，
+才能给出另一个
+.B blockget
+命令，
+想必其参数与前一个不同。
+.TP
+.BI "blockget [\-npvs] [\-b " bno "] ... [\-i " ino "] ..."
+获取块使用情况。
+信息保存起来，
+供后续的
+.BR blockuse ", " ncheck " 或 " blocktrash
+命令使用。
+.RS 1.0i
+.TP 0.4i
+.B \-b
+用于指定应打印详细信息的
+文件系统块号。
+.TP
+.B \-i
+用于指定应打印详细信息的
+inode 号。
+.TP
+.B \-n
+用于保存访问过的 inode 的
+路径名，
+这用于支持
+.BR xfs_ncheck (8)
+命令。
+它还意味着，
+有问题的 inode 会打印路径名。
+此选项使用大量内存，
+因此默认不启用。
+.TP
+.B \-p
+使错误消息以正在处理的
+文件系统名称为前缀。
+如果并行运行多个
+.B xfs_db
+副本，这很有用。
+.TP
+.B \-s
+将输出限制为仅严重错误。
+如果否则输出太长，
+这很有用。
+.TP
+.B \-v
+启用详细输出。
+将为处理的每个块和
+inode 打印消息。
+.RE
+.TP
+.BI "blocktrash [-z] [\-o " offset "] [\-n " count "] [\-x " min "] [\-y " max "] [\-s " seed "] [\-0|1|2|3] [\-t " type "] ..."
+破坏随机选择的文件系统
+元数据块。
+破坏发生在所选块中
+随机选择的位上。
+此命令仅在调试版本的
+.BR xfs_db
+中可用。
+它对测试
+.BR xfs_repair "(8)。
+很有用。
+.RS 1.0i
+.TP 0.4i
+.BR \-0 " | " -1 " | " -2 " | " -3
+这些用于设置
+.BR blocktrash
+的操作模式。
+只能使用其中一个：
+.B \-0
+更改的位被清零；
+.B \-1
+更改的位被置位；
+.B -2
+更改的位被取反；
+.B -3
+更改的位被随机化。
+.TP
+.B \-n
+提供要执行的块破坏
+.I count
+（默认 1）。
+.TP
+.B \-o
+提供开始破坏块的位
+.I offset。
+如果值前面有 '+'，
+破坏将从大于所提供值的
+随机选择偏移开始。
+默认是在块内任意位置
+随机选择偏移。
+.TP
+.B \-s
+为随机处理提供
+.I seed。
+.TP
+.B \-t
+给出要选择破坏的块
+.I type。
+可以给出多个
+.B \-t
+选项。
+如果未给出
+.B \-t
+选项，
+则所有元数据类型
+都可以被破坏。
+.TP
+.B \-x
+设置要破坏的位范围的
+.I minimum
+大小。
+默认值为 1。
+.TP
+.B \-y
+设置要破坏的位范围的
+.I maximum
+大小。
+默认值为 1024。
+.TP
+.B \-z
+破坏栈顶的块。
+如果提供此选项，
+则无需运行
+.BI blockget。
+.RE
+.TP
+.BI "blockuse [\-n] [\-c " count ]
+打印当前文件系统块的使用情况。
+对于每个块，
+打印类型和（如果有）inode。
+.RS 1.0i
+.TP 0.4i
+.B \-c
+指定要处理的块
+.I count。
+默认值为 1
+（仅当前块）。
+.TP
+.B \-n
+指定应打印文件名。
+之前的
+.B blockget
+命令也必须指定了
+.B \-n
+选项。
+.RE
+.TP
+.BI "bmap [\-a] [\-d] [" block " [" len ]]
+显示当前 inode 的块映射。
+映射显示可以用
+.I block
+和
+.I len
+参数限制在文件的某个区域。
+如果给出
+.I block
+而省略
+.I len，
+则 len 假定为 1。
+.IP
+.B \-a
+和
+.B \-d
+选项用于选择 inode 的
+属性区或数据区，
+如果两个选项都未给出，
+则显示两个区域。
+.TP
+.BI "bmapinflate [\-d " dirty_bytes "] [-e] [\-n " nr "]"
+将第一个数据 fork 映射
+复制这么多次，
+就好像该映射已被
+反复 reflink 一样。
+这是一个专家模式命令，
+仅用于测试高引用计数
+文件系统。
+现有的数据 fork 映射
+将被遗忘，
+引用计数 btree 不会更新。
+此命令至少使引用计数 btree
+和 inode 不一致；
+之后必须运行
+.B xfs_repair。
+.RS 1.0i
+.TP 0.4i
+.B \-d
+将新的脏 btree 块的
+内存消耗限制为此数量。
+默认为 60MiB。
+.TP 0.4i
+.B \-e
+估计新的数据 fork 映射结构
+的块数和高度，
+然后退出而不更改任何内容。
+.TP 0.4i
+.B \-n
+创建第一个映射的
+这么多副本。
+.RE
+.TP
+.B btdump [-a] [-i]
+如果光标指向 btree 节点，
+则从该块向下转储 btree。
+如果光标反而指向 inode，
+则转储数据 fork 块映射 btree
+（如果有）。
+如果光标指向目录或
+扩展属性 btree 节点，
+则转储该节点。
+默认情况下，
+仅转储存储在 btree 中的记录。
+.RS 1.0i
+.TP 0.4i
+.B \-a
+如果光标指向 inode，
+则转储扩展属性块映射 btree
+（如果存在）。
+.TP
+.B \-i
+转储中间 btree 节点中的
+所有键和指针，
+以及叶 btree 节点中的
+所有记录。
+.RE
+.TP
+.BI "btheight [\-b " blksz "] [\-n " recs "] [\-w " max "|" min "|" absmax "|" avg "] btree types..."
+对于给定数量的 btree 记录和
+btree 类型，
+报告 btree 每一层的
+记录数和块数，
+以及总块数。
+btree 类型必须在选项之后给出。
+
+可以以格式
+record_bytes:key_bytes:ptr_bytes:header_type
+提供原始 btree 几何，
+其中 header_type 是
+short、long、shortcrc
+或 longcrc 之一。
+
+支持的 btree 类型有：
+.IR bnobt ,
+.IR cntbt ,
+.IR inobt ,
+.IR finobt ,
+.IR bmapbt ,
+.IR refcountbt ,
+.IR rmapbt ,
+.IR rtrefcountbt ,
+和
+.IR rtrmapbt 。
+魔数值
+.I all
+可用于遍历所有 btree 类型。
+
+选项如下：
+.RS 1.0i
+.TP 0.4i
+.B \-b
+用于覆盖 btree 块大小。
+默认是文件系统块大小。
+.TP
+.B \-n
+用于指定要存储的记录数。
+此参数是必需的。
+.TP
+.B \-w absmax
+显示给定 btree 类型的
+最大可能高度。
+.TP
+.B \-w max
+仅显示最佳情况，
+即 btree 块最大程度装载时。
+.TP
+.B \-w min
+仅显示最坏情况，
+即 btree 块半满时。
+.TP
+.B \-w avg
+仅显示平均情况，
+即 btree 块四分之三满时。
+.RE
+.TP
+.BI "convert " "type number" " [" "type number" "] ... " type
+从一种地址形式转换为另一种。
+已知的
+.IR type s，
+及其别名，有：
+.RS 1.0i
+.PD 0
+.HP
+.B agblock
+或
+.B agbno
+（分配组内的文件系统块）
+.HP
+.B agino
+或
+.B aginode
+（分配组内的 inode 号）
+.HP
+.B agnumber
+或
+.B agno
+（分配组号）
+.HP
+.B bboff
+或
+.B daddroff
+（
+.BR daddr
+中的字节偏移）
+.HP
+.B blkoff
+或
+.B fsboff or
+.B agboff
+（
+.B agblock
+或
+.BR fsblock
+中的字节偏移）
+.HP
+.B byte
+或
+.B fsbyte
+（文件系统中的字节地址）
+.HP
+.B daddr
+或
+.B bb
+（磁盘地址，512 字节块）
+.HP
+.B fsblock
+或
+.B fsb
+或
+.B fsbno
+（文件系统块，见
+.B fsblock
+命令）
+.HP
+.B ino
+或
+.B inode
+（inode 号）
+.HP
+.B inoidx
+或
+.B offset
+（inode 在文件系统块中的索引）
+.HP
+.B inooff
+或
+.B inodeoff
+（inode 中的字节偏移）
+.PD
+.RE
+.IP
+仅允许“有意义”的转换。
+复合形式（多于三个参数）
+对诸如
+.B convert agno
+.I ag
+.B agbno
+.I agb
+.BR fsblock 。
+之类的转换有用。
+.TP
+.B crc [\-i|\-r|\-v]
+使当前结构的 CRC（校验和）
+字段失效、重新有效或验证，
+如果它有该字段。
+此命令仅在启用 CRC 的
+文件系统上可用。
+无参数时，执行验证。
+每个命令都会显示
+生成的 CRC 值和状态。
+.RS 1.0i
+.TP 0.4i
+.B \-i
+使结构的 CRC 值失效
+（将其加一），
+并写入磁盘。
+.TP
+.B \-r
+重新计算当前结构的
+正确 CRC 值，并写入磁盘。
+.TP
+.B \-v
+验证并显示结构 CRC 的
+当前值和状态。
+.RE
+.TP
+.BI "daddr [" -r "] [" d ]
+将当前地址设置为
+.IR d
+给出的 daddr（512 字节块）。
+如果未给出
+.I d
+的值，
+则打印当前地址，
+以 daddr 表示。
+类型设置为
+.B data
+（未解释）。
+
+如果指定了地址和
+.B \-l
+选项，
+当前地址设置为外部日志设备。
+如果指定了地址和
+.B \-r
+选项，
+当前地址设置为实时设备。
+.TP
+.BI dblock " filoff"
+将当前地址设置为当前 inode
+数据区中的偏移
+.I filoff
+（文件系统块号）。
+.TP
+.BI "debug [" flagbits ]
+设置调试选项位。
+这些用于调试
+.BR xfs_db 。
+如果未给出
+.IR flagbits
+的值，
+则打印当前调试选项位。
+这些供实现者使用。
+.TP
+.BI "dquot [" \-g | \-p | \-u ] " id"
+将当前地址设置为给定 ID 的
+组、项目或用户配额块。
+默认为用户配额。
+.TP
+.BI "dump_iunlinked [-a " agno " ] [-b " bucket " ] [-q] [-v]"
+转储未链接桶的内容。
+
+选项包括：
+.RS 1.0i
+.TP 0.4i
+.B \-a
+仅打印此 AG 的未链接桶。
+.TP 0.4i
+.B \-b
+仅打印每个 AGI 中的此桶。
+.TP 0.4i
+.B \-q
+仅打印要点。
+.TP 0.4i
+.B \-v
+打印未链接列表上
+每个文件的资源使用量。
+.RE
+.TP
+.BI "echo [" arg "] ..."
+将参数回显到输出。
+.TP
+.B f
+见
+.B forward
+命令。
+.TP
+.B forward
+向前移动到位置环中的
+下一个条目。
+.TP
+.B frag [\-adflqRrv]
+获取文件碎片数据。
+这打印文件系统中
+文件数据碎片的信息
+（与空闲空间碎片相对，
+后者见
+.B freesp
+命令）。
+检查文件系统中的每个文件，
+看其 extent 映射
+离理想状态有多远。
+打印汇总，给出总计。
+.RS 1.0i
+.TP 0.4i
+.B \-v
+设置详细程度，
+每个 inode 都打印信息。
+其余选项选择检查哪些
+inode 和 extent。
+如果未给出选项，
+则假定全部设置，
+否则仅启用给出的那些。
+.TP
+.B \-a
+启用属性数据的处理。
+.TP
+.B \-d
+启用目录数据的处理。
+.TP
+.B \-f
+启用普通文件数据的处理。
+.TP
+.B \-l
+启用符号链接数据的处理。
+.TP
+.B \-q
+启用配额文件数据的处理。
+.TP
+.B \-R
+启用实时控制文件数据的处理。
+.TP
+.B \-r
+启用实时文件数据的处理。
+.RE
+.TP
+.BI "freesp [\-bcds] [\-A " alignment "] [\-a " ag "] ... [\-e " i "] [\-h " h1 "] ... [\-m " m ]
+汇总文件系统的空闲空间。
+检查空闲块并总计，
+以直方图形式显示，
+其中有每个空闲 extent
+大小范围内的 extent 计数。
+.RS 1.0i
+.TP 0.4i
+.B \-A
+仅报告起始块对齐到
+.I alignment
+块的空闲 extent。
+.TP
+.B \-a
+将
+.I ag
+添加到要处理的分配组列表。
+如果未给出
+.B \-a
+选项，
+则处理所有分配组。
+.TP
+.B \-b
+指定直方图桶是二进制大小，
+起始大小为 2 的幂。
+.TP
+.B \-c
+指定
+.B freesp
+将搜索按大小（cnt）空间 Btree，
+而不是默认的按块（bno）
+空间 Btree。
+.TP
+.B \-d
+指定将显示每个空闲 extent。
+.TP
+.B \-e
+指定直方图桶大小相等，
+大小指定为
+.IR i 。
+.TP
+.B \-h
+将直方图桶的起始块号
+指定为
+.IR h1 。
+给出多个
+.BR \-h 's
+以指定完整的桶集。
+.TP
+.B \-m
+指定直方图起始块号是
+.IR m
+的幂。
+这是
+.BR \-b
+的一般情况。
+.TP
+.B \-s
+指定打印空闲 extent 总数、
+空闲块和平均空闲 extent 大小
+的最终汇总。
+.RE
+.TP
+.B fsb
+见
+.B fsblock
+命令。
+.TP
+.BI "fsblock [" fsb ]
+将当前地址设置为
+.IR fsb
+给出的 fsblock 值。
+如果未给出
+.I fsb
+的值，
+则打印当前地址，
+以 fsb 表示。
+类型设置为
+.B data
+（未解释）。
+XFS 文件系统块号计算为
+.RI (( agno " << " agshift ") | " agblock )
+其中
+.I agshift
+取决于分配组的大小。
+使用
+.B convert
+命令转换到此形式和从此形式转换。
+为文件块给出的块号
+（例如来自
+.B bmap
+命令）是此形式。
+.TP
+.BI "fsmap [ " start " ] [ " end " ]
+打印 XFS 文件系统使用的
+磁盘块映射。
+映射列出文件、分配组元数据、
+日志记录和静态文件系统元数据
+使用的每个 extent，
+以及任何未使用的区域。
+所有块、偏移和长度都以
+512 字节块为单位指定，
+无论文件系统的块大小如何。
+可选的
+.I start
+和
+.I end
+参数可用于将输出限制在
+特定的磁盘块范围内。
+.TP
+.BI "fuzz [\-c] [\-d] " "field action"
+将垃圾写入磁盘上
+特定的结构字段。
+必须启用专家模式
+才能使用此命令。
+操作立即发生；没有缓冲。
+.IP
+fuzz 命令可以对字段采取以下
+.IR action "s"：
+.RS 1.0i
+.TP 0.4i
+.B zeroes
+清除字段中的所有位。
+.TP 0.4i
+.B ones
+设置字段中的所有位。
+.TP 0.4i
+.B firstbit
+翻转字段中的第一位。
+对于标量值，
+这是最高位。
+.TP 0.4i
+.B middlebit
+翻转字段中的中间位。
+.TP 0.4i
+.B lastbit
+翻转字段中的最后一位。
+对于标量值，
+这是最低位。
+.TP 0.4i
+.B add
+向标量字段添加一个小值。
+.TP 0.4i
+.B sub
+从标量字段减去一个小值。
+.TP 0.4i
+.B random
+随机化字段的内容。
+.RE
+.IP
+以下开关影响写入行为：
+.RS 1.0i
+.TP 0.4i
+.B \-c
+跳过写入验证器和 CRC 重新计算；
+允许将无效数据写入磁盘。
+.TP 0.4i
+.B \-d
+跳过写入验证器，
+但执行 CRC 重新计算；
+允许将无效数据写入磁盘，
+以测试无效数据的检测。
+.RE
+.TP
+.BI hash [-d|-p parent_ino]" strings
+使用 XFS 目录和属性实现
+的哈希函数，
+打印
+.I string
+的哈希值。
+
+如果指定
+.B \-d
+选项，
+则使用目录专用的哈希函数。
+这仅在启用了 ascii
+大小写不敏感查找的
+文件系统上有区别。
+
+如果指定
+.B \-p
+选项，
+则使用父指针专用的哈希函数。
+必须将父目录 inode 号
+指定为参数。
+这仅在启用了 ascii
+大小写不敏感查找的
+文件系统上有区别。
+.TP
+.BI "hashcoll [-a] [-s seed] [-n " nr "] [-p " path "] -i | " names...
+创建所有具有相同哈希值的
+目录条目或扩展属性名称。
+此处使用 metadump 名称
+混淆算法。
+名称写入标准输出，
+每个名称之间有 NULL，
+供 xargs -0 使用。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.TP 0.4i
+.B \-a
+创建扩展属性名称。
+.TP 0.4i
+.B \-i
+从标准输入读取
+要创建的第一个名称。
+最多读取 255 字节。
+如果未指定此选项，
+第一个名称取自命令行。
+.TP 0.4i
+.BI \-n " nr"
+创建这么多重复名称。
+默认创建一个名称。
+.TP 0.4i
+.BI \-p " path"
+在此文件中创建目录条目
+或扩展属性，
+而不是将名称写入标准输出。
+.TP 0.4i
+.BI \-s " seed"
+用此值播种随机数生成器。
+.PD
+.RE
+.TP
+.BI "help [" command ]
+打印一个或所有命令的帮助。
+.TP
+.B info
+显示有关文件系统的
+选定几何信息。
+输出格式与
+.BR "mkfs.xfs" "(8)"
+创建文件系统时打印的相同，
+或与
+.BR "xfs_info" "(8)"
+查询文件系统时打印的相同。
+.TP
+.BI "inode [" inode# ]
+设置当前 inode 号。
+如果未给出
+.I inode#，
+则打印当前 inode 号。
+.TP
+.BI "iunlink [-n " nr " ]"
+分配 inode 并将其放入
+未链接列表。
+
+选项包括：
+.RS 1.0i
+.TP 0.4i
+.B \-n
+创建此数量的未链接 inode。
+如果未指定，
+将创建 1 个 inode。
+.RE
+.TP
+.BI "label [" label ]
+设置文件系统标签。
+文件系统标签可由
+.BR mount (8)
+使用，
+代替使用设备特殊文件。
+XFS 标签的最大长度为
+12 个字符 \- 使用更长的
+.I label
+将导致截断并发出警告。
+如果未给出
+.I label，
+则打印当前文件系统标签。
+.TP
+.BI "link [-i " ino "] [-m] [-p " path "] [-t " ftype "] name"
+在当前目录中，
+创建具有给定
+.I name
+的目录条目，指向一个文件。
+文件必须指定为
+.I path
+选项给出的目录树路径；
+或直接指定为
+.I ino
+选项给出的 inode 号。
+目录条目中的文件类型
+将由子文件的模式确定，
+除非给出
+.I ftype
+选项。
+.B -m
+选项指定路径查找
+应在元数据目录树中进行。
+目标文件不得在 iunlink 列表上。
+.TP
+.BI "log [stop | start " filename ]
+开始将输出记录到
+.IR filename ，
+停止记录，
+或打印当前记录状态。
+.TP
+.BI "logblock [" logbno ]
+将当前地址设置为
+.IR logbno
+给出的日志块值。
+如果未给出
+.I logbno
+的值，
+则打印当前地址，
+以 fsb 表示。
+类型设置为
+.B data
+（未解释）。
+如果文件系统有外部日志，
+地址将在日志设备内。
+如果文件系统有内部日志，
+地址将在内部日志内。
+.TP
+.BI "logformat [\-c " cycle "] [\-s " sunit "]"
+将日志重新格式化为
+指定的日志周期和
+日志条带单位。
+这具有破坏性清除日志的效果。
+如果未指定日志周期，
+日志重新格式化为当前周期。
+如果未指定日志条带单位，
+则使用文件系统超级块中的
+条带单位。
+.TP
+.B logres
+打印每种事务类型的
+事务预留大小信息。
+这便于发现 xfsprogs 与内核之间
+预留计算的差异，
+这将有助于诊断
+最小日志大小计算错误。
+.TP
+.BI "ls [\-im] [" paths "]..."
+列出目录的内容。
+如果路径解析为目录，
+将列出该目录。
+如果未提供路径，
+且 IO 光标指向目录 inode，
+将列出该目录的内容。
+
+输出格式是：
+目录 cookie、inode 号、
+文件类型、哈希、名称长度、名称。
+.RS 1.0i
+.TP 0.4i
+.B \-i
+将每个给定路径解析为
+inode 号并打印该号。
+如果未给出路径，
+且 IO 光标指向 inode，
+则打印 inode 号。
+.TP
+.B \-m
+绝对路径应从元数据
+目录树的根开始遍历。
+.RE
+.TP
+.BI "metadump [\-egow] " filename
+将元数据转储到文件。
+见
+.BR xfs_metadump (8)
+了解更多信息。
+.TP
+.BI "ncheck [\-s] [\-i " ino "] ..."
+打印名称-inode 对。
+必须先运行
+.B blockget \-n
+命令来收集信息。
+.RS 1.0i
+.TP 0.4i
+.B \-i
+指定要打印的 inode 号。
+如果未给出
+.B \-i
+选项，
+则打印所有 inode。
+.TP
+.B \-s
+指定仅打印 setuid 和
+setgid 文件。
+.RE
+.TP
+.B p
+见
+.B print
+命令。
+.TP
+.BI "parent [\-m] [" paths "]..."
+列出文件的父项。
+如果路径解析为文件，
+将列出该文件的父项。
+如果未提供路径，
+且 IO 光标指向 inode，
+将列出该文件的父项。
+.B \-m
+选项使绝对路径从元数据
+目录树的根开始遍历。
+
+输出格式是：
+inode 号、inode 代次、
+磁盘上名称哈希、名称哈希、
+名称长度、名称。
+.TP
+.BI "path [\-m] " dir_path
+使用提供的路径
+遍历目录树到 inode。
+支持绝对和相对路径。
+.B \-m
+选项使绝对路径从元数据
+目录树的根开始遍历。
+.TP
+.B pop
+从栈中弹出位置。
+.TP
+.BI "print [" field-expression "] ..."
+打印字段值。
+如果未给出参数，
+打印当前结构中的所有字段。
+.TP
+.BI "push [" command ]
+将位置推入栈。
+如果提供
+.I command，
+在推入旧位置后，
+将当前位置设置为
+.I command
+的结果。
+.TP
+.B q
+见
+.B quit
+命令。
+.TP
+.B quit
+退出
+.BR xfs_db 。
+.TP
+.BI "rdump [-s] [" "paths..." "] " "destination_dir"
+通过将
+.B path
+参数给出的文件
+从文件系统复制到
+.BR destination_dir
+指定的目录中来恢复它们。
+
+如果指定
+.B -s
+选项，
+错误是致命的。
+默认情况下，
+忽略读取错误，
+以便尽可能多地
+从文件系统恢复数据。
+
+如果指定零个
+.B paths，
+则转储整个文件系统。
+如果仅指定一个
+.B path
+且它是目录，
+该目录的子项将直接
+复制到目标。
+如果指定多个
+.B paths，
+每个文件作为新子项
+复制到目录中。
+
+如果可能，
+将保留稀疏空洞、
+xfs 文件属性和扩展属性。
+.TP
+.BI "rgresv [" rgno ]
+显示给定实时分配组的
+每 rtgroup 预留大小，
+以及每 rtgroup 预留使用量。
+如果未给出参数，
+显示所有 rtgroup 的信息。
+.TP
+.BI "rtblock [" rtbno ]
+将当前地址设置为
+.IR rtbno
+给出的实时设备上的位置。
+此值必须是实时块号。
+如果未给出
+.I rtbno
+的值，
+则打印当前地址，
+以 rtbno 表示。
+类型设置为
+.B data
+（未解释）。
+.TP
+.BI "rtextent [" rtxno ]
+将当前地址设置为
+.IR rtextent
+给出的实时设备上的位置。
+此值必须是以实时 extent
+为单位的线性地址。
+如果未给出
+.I rtextent
+的值，
+则打印当前地址，
+以 rtextent 表示。
+类型设置为
+.B data
+（未解释）。
+.TP
+.BI "ring [" index ]
+显示位置环
+（如果未给出
+.I index
+参数），
+或移动到
+.IR index
+给出的位置环中的特定条目。
+.TP
+.BI "rtconvert " "type number" " [" "type number" "] ... " type
+为实时区地址
+从一种地址形式转换为另一种。
+已知的
+.IR type s，
+及其别名，有：
+.RS 1.0i
+.PD 0
+.HP
+.B rgblock
+或
+.B rgbno
+（实时组内的实时块）
+.HP
+.B rgnumber
+或
+.B rgno
+（实时组号）
+.HP
+.B bboff
+或
+.B daddroff
+（
+.BR daddr
+中的字节偏移）
+.HP
+.B blkoff
+或
+.B fsboff or
+.B rtboff
+（
+.B rtblock
+或
+.BR rtextent
+中的字节偏移）
+.HP
+.B byte
+或
+.B fsbyte
+（文件系统中的字节地址）
+.HP
+.B daddr
+或
+.B bb
+（磁盘地址，512 字节块）
+.HP
+.B rtblock
+或
+.B rtb
+或
+.B rtbno
+（实时文件系统块，见
+.B fsblock
+命令）
+.HP
+.B rtx
+或
+.B rtextent
+（实时 extent）
+.HP
+.B rbmblock
+或
+.B rbmb
+（实时位图块）
+.HP
+.B rbmword
+或
+.B rbmw
+（实时位图块内的 32 位字）
+.HP
+.B rsumblock
+或
+.B rsmb
+（实时汇总文件块）
+.HP
+.B rsuminfo
+或
+.B rsmi
+（实时汇总块内的 32 位计数器）
+.HP
+.B rsumlog
+或
+.B rsml
+（用于汇总文件偏移计算的
+log2len 参数）
+.PD
+.RE
+.IP
+仅允许“有意义”的转换。
+复合形式（多于三个参数）
+对诸如
+.B convert rgno
+.I rg
+.B rgbno
+.I rgb
+.BR rtblock 。
+之类的转换有用。
+
+实时汇总文件位置转换
+有以下规则：
+rt 汇总文件中的每个信息字，
+计数在给定 rt 位图块中开始的
+给定 log2(length) 的
+空闲 extent 数。
+
+要计算给定 rt 位图块的
+汇总文件位置信息，
+必须将 log2(extent 长度)
+指定为转换类型之前的
+最后一对类型/数字，
+且类型必须是
+.BR rsumlog 。
+
+例如，这些命令告诉我们
+在 rt 汇总文件中何处查找
+在 rt 位图块 30 中开始的
+长度为 2^21 的
+空闲 rtextent 数：
+
+.B rtconvert rbmblock 30 rsumlog 21 rsumblock
+
+.B rtconvert rbmblock 30 rsumlog 21 rsuminfo
+
+要从汇总文件位置计算
+rt 位图块，
+类型/数字对必须严格按
+.BR rsumlog ", " rsuminfo ", " rsumblock
+的顺序指定。
+
+例如，此命令告诉我们
+rt 位图文件中的哪个块
+由 rt 汇总块 10 中的
+信息字 809 汇总，
+假定最大空闲 extent 长度为
+2^21 个 rtextent：
+
+.B rtconvert rsumlog 21 rsuminfo 809 rsumblock 10 rbmblock
+
+.TP
+.B rtsb
+将当前地址设置为
+实时卷开头的超级块头。
+.TP
+.BI "sb [" agno ]
+将当前地址设置为分配组
+.IR agno
+中的 SB 头。
+如果未给出
+.I agno，
+则使用当前分配组号。
+.TP
+.BI "source " source-file
+处理
+.IR source-file
+中的命令。
+.B source
+命令可以嵌套。
+.TP
+.B stack
+查看位置栈。
+.TP
+.BI "type [" type ]
+将当前数据类型设置为
+.IR type 。
+如果未给出参数，
+显示当前数据类型。
+可能的数据类型有：
+.BR agf ", " agfl ", " agi ", " attr ", " bmapbta ", " bmapbtd ,
+.BR bnobt ", " cntbt ", " data ", " dir ", " dir2 ", " dqblk ,
+.BR inobt ", " inode ", " log ", " refcntbt ", " rmapbt ", " rtbitmap ,
+.BR rtsummary ", " sb ", " symlink ", " rtrmapbt ", " rtrefcbt " 和 " text 。
+见下面的“类型”一节，
+了解这些数据类型的更多信息。
+.TP
+.BI "timelimit [" OPTIONS ]
+打印此文件系统支持的
+inode 时间戳、
+配额过期计时器和
+配额宽限期的
+最小和最大支持值。
+选项包括：
+.RS 1.0i
+.TP 0.4i
+.B \--bigtime
+打印启用了
+.B bigtime
+特性的 XFS 文件系统的
+时间限制。
+.TP 0.4i
+.B \--classic
+打印经典 XFS 文件系统的
+时间限制。
+.TP 0.4i
+.B \--compact
+将所有限制作为原始值
+打印在一行上。
+.TP 0.4i
+.B \--pretty
+以当前语言区域的
+日期和时间格式打印时间戳，
+而不是自 Unix 纪元以来的
+原始秒数。
+.RE
+.TP
+.BI "unlink name"
+在当前目录中，
+删除具有给定
+.IR name
+的目录条目。
+目标文件不会被放入
+iunlink 列表。
+.TP
+.BI "untorn_write_max [\-b " blockcount "|\-l " logres "]"
+如果指定
+.B -l，
+计算在给定日志预留大小
+（字节）时，
+我们可以用写时复制模拟的
+最大（以 fsblock 计）
+不可撕裂写入。
+如果指定
+.B -b，
+计算模拟给定数量 fsblock 的
+不可撕裂写入
+所需的日志预留大小。
+.TP
+.BI "uuid [" uuid " | " generate " | " rewrite " | " restore ]
+设置文件系统通用唯一标识符
+（UUID）。
+文件系统 UUID 可由
+.BR mount (8)
+使用，
+代替使用设备特殊文件。
+.I uuid
+可以直接设置为所需的 UUID，
+或使用
+.B generate
+选项自动生成。
+这些选项都会将 UUID 写入
+文件系统中超级块的每个副本。
+在启用 CRC 的文件系统上，
+这将设置不兼容的超级块标志，
+文件系统将无法用
+较旧的内核挂载。
+这可以用
+.B restore
+选项恢复，
+它将把原始 UUID 复制回原处，
+并根据需要清除不兼容标志。
+.B rewrite
+将当前 UUID 从主超级块
+复制到超级块的所有次要副本。
+如果未给出参数，
+则打印当前文件系统 UUID。
+.TP
+.BI "version [" feature " | " "versionnum features2" ]
+为文件系统启用选定的特性
+（某些特性可以在
+.BR mkfs.xfs (8)
+创建文件系统后，
+在未挂载的文件系统上启用）。
+可以使用
+.B extflg
+选项启用对未写入 extent 的支持。
+可以使用
+.B log2
+选项启用对版本 2 日志格式的支持。
+可以使用
+.B attr1
+或
+.B attr2
+选项启用对扩展属性的支持。
+一旦启用，
+扩展属性不能禁用，
+但用户可以随意在
+.B attr1
+和
+.B attr2
+之间切换
+（较旧的内核可能不支持
+较新的版本）。
+.IP
+如果未给出参数，
+则打印当前版本和特性位。
+带一个参数时，
+此命令将更新的版本号写入
+文件系统中超级块的每个副本。
+如果给出两个参数，
+它们将分别用作
+.I versionnum
+和
+.I features2
+位的数值，
+并报告其字符串等效值
+（但不做修改）。
+.TP
+.BI "write [\-c|\-d] [" "field value" "] ..."
+将值写入磁盘。
+可以在结构中设置特定字段
+（struct 模式），
+或将块设置为数据值
+（data 模式），
+或将块设置为字符串值
+（string 模式，用于符号链接块）。
+操作立即发生：没有缓冲。
+.IP
+当当前类型是结构型，
+即不是 data 时，
+struct 模式生效。
+对于 struct 模式，
+语法是“\c
+.B write
+.I field value\c
+”。
+.IP
+当当前类型是 data 时，
+data 模式生效。
+在这种情况下，
+块的内容可以左移或右移
+或旋转，
+或填充序列、常量值或随机值。
+在此模式下，
+不带参数的
+.B write
+给出有关允许命令的更多信息。
+.RS 1.0i
+.TP 0.4i
+.B \-c
+跳过写入验证器和 CRC 重新计算；
+允许将无效数据写入磁盘。
+.TP 0.4i
+.B \-d
+跳过写入验证器，
+但执行 CRC 重新计算。
+这允许将无效数据写入磁盘，
+以测试无效数据的检测。
+（这对某些类型不可能。）
+.RE
+.SH "类型"
+本节给出每种结构类型中的
+字段及其含义。
+注意，某些类型的块
+涵盖多个实际结构，
+例如目录块。
+.TP 1.0i
+.B agf
+AGF 块是块分配信息的头；
+它在每个分配组的
+第二个 512 字节块中。
+定义了以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magicnum
+AGF 块魔数，0x58414746 ('XAGF')。
+.TP
+.B versionnum
+版本号，目前为 1。
+.TP
+.B seqno
+从 0 开始的序列号。
+.TP
+.B length
+分配组的大小，以文件系统块计。
+文件系统中除最后一个外的
+所有分配组，
+此处都有超级块的
+.B agblocks
+值。
+.TP
+.B bnoroot
+保存按块号排序的
+空闲空间信息的 Btree 根的块号。
+.TP
+.B cntroot
+保存按块计数排序的
+空闲空间信息的 Btree 根的块号。
+.TP
+.B bnolevel
+按块号 Btree 中的层数。
+.TP
+.B cntlevel
+按块计数 Btree 中的层数。
+.TP
+.B flfirst
+AGFL 块中第一个活动条目的索引。
+.TP
+.B fllast
+AGFL 块中最后一个活动条目的索引。
+.TP
+.B flcount
+AGFL 块中活动条目的计数。
+.TP
+.B freeblks
+空闲空间 Btree 中表示的块计数。
+.TP
+.B longest
+空闲空间 Btree 中表示的
+最长空闲空间。
+.TP
+.B btreeblks
+AGF Btree 中保存的块数。
+.PD
+.RE
+.TP
+.B agfl
+AGFL 块包含供块分配器
+使用的块号；
+它在每个分配组的
+第四个 512 字节块中。
+活动列表中的每个条目是
+分配组内的块号，
+如果空间不足，
+可用于任何目的。
+AGF 块字段
+.BR flfirst ", " fllast " 和 " flcount
+指定哪些条目当前活动。
+条目空间在 AGFL 块内
+以循环方式分配。
+定义的字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B bno
+所有块号的数组。
+即使不活动的也会打印。
+.PD
+.RE
+.TP
+.B agi
+AGI 块是 inode 分配信息的头；
+它在每个分配组的
+第三个 512 字节块中。
+定义的字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magicnum
+AGI 块魔数，0x58414749 ('XAGI')。
+.TP
+.B versionnum
+版本号，目前为 1。
+.TP
+.B seqno
+从 0 开始的序列号。
+.TP
+.B length
+分配组的大小，以文件系统块计。
+.TP
+.B count
+已分配 inode 的计数。
+.TP
+.B root
+保存 inode 分配信息的
+Btree 根的块号。
+.TP
+.B level
+inode 分配 Btree 中的层数。
+.TP
+.B freecount
+未使用的已分配 inode 计数。
+.TP
+.B newino
+上次分配的 inode 号。
+.TP
+.B dirino
+未使用。
+.TP
+.B unlinked
+分配组内 inode 号的数组。
+AGI 块中的条目是
+穿过 inode
+.B next_unlinked
+字段的列表头。
+这些 inode 将在下次
+挂载文件系统时取消链接。
+.PD
+.RE
+.TP
+.B attr
+属性 fork 组织为 Btree，
+实际数据嵌入叶块中。
+Btree 的根在 fork 的块 0 中找到。
+Btree 的索引（排序顺序）是
+属性名称的哈希值。
+所有块开头都包含
+.B blkinfo
+结构，
+见类型
+.B dir
+的说明。
+非叶块格式与版本 1 和
+版本 2 目录的相同，
+见类型
+.B dir
+的说明。
+叶块可以引用“本地”或
+“远程”属性值。
+本地值直接存储在叶块中。
+叶块包含以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B hdr
+包含
+.B blkinfo
+结构的头
+.B info
+（魔数 0xfbee）、
+活动条目的
+.B count、
+名称和值的总字节数
+.B usedbytes、
+名称区中的
+.B firstused
+字节、
+如果块需要压缩则设置的
+.B holes，
+以及如
+.B dir
+叶块的数组
+.B freemap。
+.TP
+.B entries
+包含
+.BR hashval 、
+.B nameidx
+（名称在块中的索引）
+和标志
+.BR incomplete 、
+.BR root
+和
+.BR local
+的结构数组。
+.TP
+.B nvlist
+描述属性名称和值的结构数组。
+始终存在的字段：
+.B valuelen
+（值的长度，以字节计）、
+.BR namelen
+和
+.BR name 。
+本地值存在的字段：
+.B value
+（值字符串）。
+远程值存在的字段：
+.B valueblk
+（包含该值的 fork 块号）。
+.PD
+.RE
+.IP
+远程值存储在属性 fork 的
+独立块中。
+在 v5 之前，
+值块没有结构，
+但在 v5 中它们获得了
+具有以下字段的头结构：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+attr3 远程块魔数，
+0x5841524d ('XARM')。
+.TP
+.B offset
+此数据块在整个属性值中的
+字节偏移。
+.TP
+.B bytes
+存储在此块中的字节数。
+.TP
+.B crc
+属性块内容的校验和。
+.TP
+.B uuid
+文件系统 UUID。
+.TP
+.B owner
+拥有此属性值的 inode。
+.TP
+.B bno
+此块在 inode 属性 fork 中的
+块偏移。
+.TP
+.B lsn
+上次记录此块时的
+日志序列号。
+.TP
+.B data
+属性值数据。
+.PD
+.RE
+.TP
+.B bmapbt
+数据或属性 fork 中有许多
+extent 的文件，
+其 extent 将由该 fork 的
+Btree 内容描述，
+而不是直接存储在 inode 中。
+每个 bmap Btree 以
+包含在 inode 内的根块开始。
+Btree 的其他层存储在
+文件系统块中。
+块在每一层与左右兄弟块链接，
+也通过从父块到子块的指针链接。
+每个块包含以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+bmap Btree 块魔数，
+0x424d4150 ('BMAP')。
+.TP
+.B level
+此块在叶层之上的层级。
+.TP
+.B numrecs
+块中记录或键的数量。
+.TP
+.B leftsib
+左（逻辑上较低）兄弟块，
+无则为 0。
+.TP
+.B rightsib
+右（逻辑上较高）兄弟块，
+无则为 0。
+.TP
+.B recs
+[仅叶块] extent 记录数组。
+每条记录包含
+.BR startoff 、
+.BR startblock 、
+.BR blockcount
+和
+.B extentflag
+（如果 extent 未写入则为 1）。
+.TP
+.B keys
+[仅非叶块] 键记录数组。
+这些是此层下一层
+每个块的第一个键值。
+每条记录包含
+.BR startoff 。
+.TP
+.B ptrs
+[仅非叶块] 子块指针数组。
+每个指针是到 Btree
+下一层的文件系统块号。
+.PD
+.RE
+.TP
+.B bnobt
+每个分配组有一组文件系统块，
+形成按块号分配 Btree。
+此 Btree 的根块由相应
+AGF 块中的
+.B bnoroot
+字段指定。
+块在每一层与左右兄弟块链接，
+也通过从父块到子块的指针链接。
+每个块有以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+BNOBT 块魔数，0x41425442 ('ABTB')。
+.TP
+.B level
+此块的层号，0 是叶。
+.TP
+.B numrecs
+块中数据条目的数量。
+.TP
+.B leftsib
+左（逻辑上较低）兄弟块，
+无则为 0。
+.TP
+.B rightsib
+右（逻辑上较高）兄弟块，
+无则为 0。
+.TP
+.B recs
+[仅叶块] 空闲空间记录数组。
+每条记录包含
+.B startblock
+和
+.BR blockcount 。
+.TP
+.B keys
+[仅非叶块] 键记录数组。
+这些是此层下一层
+每个块的第一个值。
+每条记录包含
+.B startblock
+和
+.BR blockcount 。
+.TP
+.B ptrs
+[仅非叶块] 子块指针数组。
+每个指针是分配组内
+到 Btree 下一层的块号。
+.PD
+.RE
+.TP
+.B cntbt
+每个分配组有一组文件系统块，
+形成按块计数分配 Btree。
+此 Btree 的根块由相应
+AGF 块中的
+.B cntroot
+字段指定。
+块在每一层与左右兄弟块链接，
+也通过从父块到子块的指针链接。
+每个块有以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+CNTBT 块魔数，0x41425443 ('ABTC')。
+.TP
+.B level
+此块的层号，0 是叶。
+.TP
+.B numrecs
+块中数据条目的数量。
+.TP
+.B leftsib
+左（逻辑上较低）兄弟块，
+无则为 0。
+.TP
+.B rightsib
+右（逻辑上较高）兄弟块，
+无则为 0。
+.TP
+.B recs
+[仅叶块] 空闲空间记录数组。
+每条记录包含
+.B startblock
+和
+.BR blockcount 。
+.TP
+.B keys
+[仅非叶块] 键记录数组。
+这些是此层下一层
+每个块的第一个值。
+每条记录包含
+.B blockcount
+和
+.BR startblock 。
+.TP
+.B ptrs
+[仅非叶块] 子块指针数组。
+每个指针是分配组内
+到 Btree 下一层的块号。
+.PD
+.RE
+.TP
+.B data
+用户文件块，以及类型未知的
+其他块，
+在
+.BR xfs_db
+中出于显示目的具有此类型。
+块数据以十六进制格式显示。
+.TP
+.B dir
+版本 1 目录组织为 Btree，
+目录数据嵌入叶块中。
+Btree 的根在文件的块 0 中找到。
+Btree 的索引（排序顺序）是
+条目名称的哈希值。
+所有块开头都包含具有
+以下字段的
+.B blkinfo
+结构：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B forw
+下一个兄弟块。
+.TP
+.B back
+前一个兄弟块。
+.TP
+.B magic
+此块类型的魔数。
+.RE
+.IP
+
+非叶（节点）块有以下字段：
+.RS 1.4i
+.TP 1.2i
+.B hdr
+包含
+.B blkinfo
+结构的头
+.B info
+（魔数 0xfebe）、
+活动条目的
+.B count，
+以及此块在叶之上的
+.B level。
+.TP
+.B btree
+包含
+.B hashval
+和
+.B before
+字段的条目数组。
+.B before
+值是目录文件内到子块的块号，
+.B hashval
+是该块中的最后一个哈希值。
+.RE
+.IP
+
+叶块有以下字段：
+.RS 1.4i
+.TP 1.2i
+.B hdr
+包含
+.B blkinfo
+结构的头
+.B info
+（魔数 0xfeeb）、
+活动条目的
+.B count、
+.B namebytes
+（名称字符串总字节数）、
+.B holes
+标志（块需要压缩），以及
+.B freemap
+（空闲区域的
+.BR base ", " size
+条目数组）。
+.TP
+.B entries
+包含
+.BR hashval 、
+.B nameidx
+（名称字符串在块中的字节索引）
+和
+.BR namelen
+的结构数组。
+.TP
+.B namelist
+包含
+.B inumber
+和
+.BR name
+的结构数组。
+.RE
+.PD
+.TP
+.B dir2
+版本 2 目录有四种块。
+数据块从文件偏移 0 开始。
+数据块有两种：
+单块目录将叶信息
+嵌入块末尾，
+多块目录中的数据块则不。
+节点和叶块从偏移 32GiB 开始
+（单个叶块或根节点块）。
+空闲空间块从偏移 64GiB 开始。
+节点和叶块形成 Btree，
+引用数据块中的数据。
+空闲空间块形成数据块内
+最长空闲空间的索引。
+.IP
+单块目录块包含以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B bhdr
+包含
+.B magic
+数 0x58443242 ('XD2B')
+和块中最长 3 个空闲空间的数组
+.B bestfree
+.RB ( offset ", " length )
+的头。
+.TP
+.B bu
+联合结构数组。
+每个元素是条目或空闲空间。
+对于条目，有以下字段：
+.BR inumber 、
+.BR namelen 、
+.BR name
+和
+.BR tag 。
+对于空闲空间，有以下字段：
+.B freetag
+(0xffff)、
+.BR length
+和
+.BR tag 。
+.B tag
+值是它所包含条目开始处
+在块中的字节偏移。
+.TP
+.B bleaf
+包含
+.B hashval
+和
+.BR address
+的叶条目数组。
+.B address
+是进入文件的 64 位字偏移。
+.TP
+.B btail
+包含叶条目总
+.B count
+和未使用叶条目
+.B stale
+计数的尾部结构。
+.RE
+.IP
+
+数据块包含以下字段：
+.RS 1.4i
+.TP 1.2i
+.B dhdr
+包含
+.B magic
+数 0x58443244 ('XD2D')
+和块中最长 3 个空闲空间的数组
+.B bestfree
+.RB ( offset ", " length )
+的头。
+.TP
+.B du
+如
+.BR bu
+的联合结构数组。
+.RE
+.IP
+
+叶块有两种可能形式。
+如果 Btree 由单个叶组成，
+则空闲空间信息在叶块中，
+否则它在单独的块中，
+Btree 的根是节点块。
+叶块包含以下字段：
+.RS 1.4i
+.TP 1.2i
+.B lhdr
+包含
+.B blkinfo
+结构的头
+.B info
+（单叶情况魔数 0xd2f1，
+真正 Btree 情况 0xd2ff）、
+叶条目总
+.B count，
+以及未使用叶条目
+.B stale
+计数。
+.TP
+.B lents
+叶条目，如
+.BR bleaf 。
+.TP
+.B lbests
+[仅单叶] 表示目录中
+每个数据块最长空闲空间的
+值数组。
+.TP
+.B ltail
+[仅单叶] 包含
+.B bestcount
+.BR lbests
+计数的尾部结构。
+.RE
+.IP
+
+节点块与类型
+.B attr
+和
+.BR dir
+的相同。
+
+空闲空间块包含以下字段：
+.RS 1.4i
+.TP 1.2i
+.B fhdr
+包含
+.B magic
+数 0x58443246 ('XD2F')、
+此空闲空间块涵盖的
+第一个数据块号
+.B firstdb、
+有效条目数
+.B nvalid，
+以及表示真实数据块的
+条目数
+.B nused
+的头。
+.TP
+.B fbests
+如
+.BR lbests
+的值数组。
+.PD
+.RE
+.TP
+.B dqblk
+配额信息存储在超级块
+.B uquotino
+和
+.B pquotino
+字段引用的文件中。
+配额文件中的每个文件系统块
+包含恒定数量的配额条目。
+配额条目大小目前为 136 字节，
+因此 4KiB 文件系统块大小时
+每块有 30 个配额条目。
+.B dquot
+命令用于在文件系统中
+定位这些条目。
+文件条目按用户或项目标识符索引，
+以确定块和偏移。
+每个配额条目有以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.5i
+.B magic
+魔数，0x4451 ('DQ')。
+.TP
+.B version
+版本号，目前为 1。
+.TP
+.B flags
+标志，值包括用户配额 0x01、
+项目配额 0x02。
+.TP
+.B id
+用户或项目标识符。
+.TP
+.B blk_hardlimit
+使用中块的绝对限制。
+.TP
+.B blk_softlimit
+使用中块的首选限制。
+.TP
+.B ino_hardlimit
+使用中 inode 的绝对限制。
+.TP
+.B ino_softlimit
+使用中 inode 的首选限制。
+.TP
+.B bcount
+实际使用中的块。
+.TP
+.B icount
+实际使用中的 inode。
+.TP
+.B itimer
+如果 inode 违反软限制，
+将拒绝服务的时间。
+.TP
+.B btimer
+如果块违反软限制，
+将拒绝服务的时间。
+.TP
+.B iwarns
+发出的有关 inode 限制
+违反的警告数。
+.TP
+.B bwarns
+发出的有关块限制
+违反的警告数。
+.TP
+.B rtb_hardlimit
+使用中实时块的绝对限制。
+.TP
+.B rtb_softlimit
+使用中实时块的首选限制。
+.TP
+.B rtbcount
+实际使用中的实时块。
+.TP
+.B rtbtimer
+如果实时块违反软限制，
+将拒绝服务的时间。
+.TP
+.B rtbwarns
+发出的有关实时块限制
+违反的警告数。
+.PD
+.RE
+.TP
+.B inobt
+每个分配组有一组文件系统块，
+形成 inode 分配 Btree。
+此 Btree 的根块由相应
+AGI 块中的
+.B root
+字段指定。
+块在每一层与左右兄弟块链接，
+也通过从父块到子块的指针链接。
+每个块有以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+INOBT 块魔数，0x49414254 ('IABT')。
+.TP
+.B level
+此块的层号，0 是叶。
+.TP
+.B numrecs
+块中数据条目的数量。
+.TP
+.B leftsib
+左（逻辑上较低）兄弟块，
+无则为 0。
+.TP
+.B rightsib
+右（逻辑上较高）兄弟块，
+无则为 0。
+.TP
+.B recs
+[仅叶块] inode 记录数组。
+每条记录包含
+.B startino
+分配组相对 inode 号、
+此块中空闲 inode 计数的
+.B freecount，
+以及
+.B free
+位图，LSB 对应 inode 0。
+.TP
+.B keys
+[仅非叶块] 键记录数组。
+这些是此层下一层
+每个块的第一个值。
+每条记录包含
+.BR startino 。
+.TP
+.B ptrs
+[仅非叶块] 子块指针数组。
+每个指针是分配组内
+到 Btree 下一层的块号。
+.PD
+.RE
+.TP
+.B inode
+inode 以每块 64 个 inode 的
+“块”分配。
+通常一个块是多个文件系统块，
+尽管在文件系统块较大的情况下，
+一个块小于一个块。
+inode Btree（见上面的
+.B inobt
+）引用每个分配组的 inode 号。
+inode 号直接反映
+inode 块在磁盘上的位置。
+使用
+.B inode
+命令将
+.B xfs_db
+指向特定 inode。
+每个 inode 包含四个区域：
+.BR core 、
+.BR next_unlinked 、
+.BR u " 和 "
+.BR a 。
+.B core
+包含固定信息。
+.B next_unlinked
+由于日志记录考虑与核心分离，
+见类型
+.B agi
+字段
+.BR unlinked 。
+.B u
+是一个联合结构，
+其大小和格式取决于
+文件数据的类型和表示
+（“数据 fork”）。
+.B a
+是一个可选联合结构，
+用于描述属性数据，
+其大小、格式和位置取决于
+属性数据的存在和表示，
+以及
+.B u
+数据的大小（“属性 fork”）。
+.B xfs_db
+根据 inode 中的信息
+自动选择适当的联合成员。
+.IP
+以下是 inode 核心中的字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+inode 魔数，0x494e ('IN')。
+.TP
+.B mode
+文件的模式和类型，如
+.BR chmod (2)、
+.BR mknod (2)
+和
+.BR stat (2)
+中所述。
+.TP
+.B version
+inode 版本，1 或 2。
+.TP
+.B format
+.B u
+联合数据的格式
+（0: xfs_dev_t，
+1: 本地文件 \- inode 内目录或符号链接，
+2: extent 列表，3: Btree 根，
+4: 唯一 id [未使用]）。
+.TP
+.B nlinkv1
+版本 1 inode 中到文件的链接数。
+.TP
+.B nlinkv2
+版本 2 inode 中到文件的链接数。
+.TP
+.B projid_lo
+所有者的项目 id
+（低字；仅版本 2 inode）。
+.B projid_hi
+所有者的项目 id
+（高字；仅版本 2 inode）。
+.TP
+.B uid
+所有者的用户 id。
+.TP
+.B gid
+所有者的组 id。
+.TP
+.B atime
+上次访问时间
+（秒和纳秒）。
+.TP
+.B mtime
+上次修改时间。
+.TP
+.B ctime
+创建时间或 inode 上次修改时间。
+.TP
+.B size
+文件中的字节数。
+.TP
+.B nblocks
+文件中的总块数，
+包括间接和属性。
+.TP
+.B extsize
+文件的基本/最小 extent 大小。
+.TP
+.B nextents
+数据 fork 中的 extent 数。
+.TP
+.B naextents
+属性 fork 中的 extent 数。
+.TP
+.B forkoff
+属性 fork 在 inode 中的偏移，
+以从
+.BR u
+开始的 64 位字计。
+.TP
+.B aformat
+.B a
+数据的格式
+（1: 本地属性数据，
+2: extent 列表，3: Btree 根）。
+.TP
+.B dmevmask
+DMAPI 事件掩码。
+.TP
+.B dmstate
+DMAPI 状态信息。
+.TP
+.B newrtbm
+文件是实时位图，
+且是“新”格式。
+.TP
+.B prealloc
+文件在 EOF 后有预分配数据空间。
+.TP
+.B realtime
+文件数据在实时子卷中。
+.TP
+.B gen
+inode 代次号。
+.RE
+.IP
+
+以下字段在
+.B u
+数据 fork 联合中：
+.RS 1.4i
+.TP 1.2i
+.B bmbt
+bmap Btree 根。
+这看起来像移除了冗余信息的
+.B bmapbtd
+块。
+.TP
+.B bmx
+extent 描述符数组。
+.TP
+.B dev
+块或字符设备的 dev_t。
+.TP
+.B sfdir
+短形式（inode 内）版本 1 目录。
+这由包含
+.B parent
+inode 号和目录中活动条目
+.B count
+的
+.B hdr
+组成，
+后跟
+.B hdr.count
+条目的数组
+.B list。
+每个这样的条目包含
+.BR inumber 、
+.BR namelen
+和
+.B name
+字符串。
+.TP
+.B sfdir2
+短形式（inode 内）版本 2 目录。
+这由包含目录中活动条目
+.B count、
+inumber 不适合 32 位值的条目
+.B i8count，
+以及
+.B parent
+inode 号的
+.B hdr
+组成，
+后跟
+.B hdr.count
+条目的数组
+.B list。
+每个这样的条目包含
+.BR namelen 、
+目录转换为较大形式时使用的
+保存的
+.B offset、
+.B name
+字符串，以及
+.BR inumber 。
+.TP
+.B symlink
+符号链接字符串值。
+.RE
+.IP
+
+以下字段在
+.B a
+属性 fork 联合中（如果存在）：
+.RS 1.4i
+.TP 1.2i
+.B bmbt
+bmap Btree 根，如上。
+.TP
+.B bmx
+extent 描述符数组。
+.TP
+.B sfattr
+短形式（inode 内）属性值。
+这由包含
+.B totsize
+（总大小，以字节计）和
+活动条目
+.B count
+的
+.B hdr
+组成，
+后跟
+.B hdr.count
+条目的数组
+.B list。
+每个这样的条目包含
+.BR namelen 、
+.BR valuelen 、
+.BR root
+标志、
+.BR name
+和
+.BR value 。
+.PD
+.RE
+.TP
+.B log
+日志块包含 XFS 的日志条目。
+用
+.BR xfs_db
+检查这些没有用，
+改用
+.BR xfs_logprint (8)。
+.TP
+.B refcntbt
+每个分配组有一组文件系统块，
+形成引用计数 Btree。
+此 Btree 的根块由相应
+AGF 块中的
+.B refcntroot
+字段指定。
+块在每一层与左右兄弟块链接，
+也通过从父块到子块的指针链接。
+每个块有以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+REFC 块魔数，0x52334643 ('R3FC')。
+.TP
+.B level
+此块的层号，0 是叶。
+.TP
+.B numrecs
+块中数据条目的数量。
+.TP
+.B leftsib
+左（逻辑上较低）兄弟块，
+无则为 0。
+.TP
+.B rightsib
+右（逻辑上较高）兄弟块，
+无则为 0。
+.TP
+.B recs
+[仅叶块] 引用计数记录数组。
+每条记录包含
+.BR startblock 、
+.BR blockcount
+和
+.BR refcount 。
+.TP
+.B keys
+[仅非叶块] 键记录数组。
+这些是此层下一层
+每个块的第一个值。
+每条记录包含
+.BR startblock 。
+.TP
+.B ptrs
+[仅非叶块] 子块指针数组。
+每个指针是分配组内
+到 Btree 下一层的块号。
+.PD
+.RE
+.TP
+.B rtrefcbt
+整个实时设备有一个引用计数 Btree。
+.BR startblock " 和 "
+.B blockcount
+字段宽 32 位，
+记录实时组内的块计数。
+此 Btree 的根是实时引用计数 inode，
+它记录在元数据目录中。
+块在每一层与左右兄弟块链接，
+也通过从父块到子块的指针链接。
+每个块有以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+RTREFC 块魔数，0x52434e54 ('RCNT')。
+.TP
+.B level
+此块的层号，0 是叶。
+.TP
+.B numrecs
+块中数据条目的数量。
+.TP
+.B leftsib
+左（逻辑上较低）兄弟块，
+无则为 0。
+.TP
+.B rightsib
+右（逻辑上较高）兄弟块，
+无则为 0。
+.TP
+.B recs
+[仅叶块] 引用计数记录数组。
+每条记录包含
+.BR startblock 、
+.BR blockcount
+和
+.BR refcount 。
+.TP
+.B keys
+[仅非叶块] 键记录数组。
+这些是此层下一层
+每个块的第一个值。
+每条记录包含
+.BR startblock 。
+.TP
+.B ptrs
+[仅非叶块] 子块指针数组。
+每个指针是分配组内
+到 Btree 下一层的块号。
+.PD
+.RE
+.TP
+.B rmapbt
+每个分配组有一组文件系统块，
+形成反向映射 Btree。
+此 Btree 的根块由相应
+AGF 块中的
+.B rmaproot
+字段指定。
+块在每一层与左右兄弟块链接，
+也通过从父块到子块的指针链接。
+每个块有以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+RMAP 块魔数，0x524d4233 ('RMB3')。
+.TP
+.B level
+此块的层号，0 是叶。
+.TP
+.B numrecs
+块中数据条目的数量。
+.TP
+.B leftsib
+左（逻辑上较低）兄弟块，
+无则为 0。
+.TP
+.B rightsib
+右（逻辑上较高）兄弟块，
+无则为 0。
+.TP
+.B recs
+[仅叶块] 引用计数记录数组。
+每条记录包含
+.BR startblock 、
+.BR blockcount 、
+.BR owner 、
+.BR offset 、
+.BR attr_fork 、
+.BR bmbt_block
+和
+.BR unwritten 。
+.TP
+.B keys
+[仅非叶块] 双键记录数组。
+第一个（“低”）键包含
+此层下一层每个块的第一个值。
+第二个（“高”）键包含
+可用于标识子树中任何记录的
+最大键。
+每条记录包含
+.BR startblock 、
+.BR owner 、
+.BR offset 、
+.BR attr_fork
+和
+.BR bmbt_block 。
+.TP
+.B ptrs
+[仅非叶块] 子块指针数组。
+每个指针是分配组内
+到 Btree 下一层的块号。
+.PD
+.RE
+.TP
+.B rtrmapbt
+每个实时组有一个反向映射 Btree。
+.BR startblock " 和 "
+.B blockcount
+字段宽 32 位，
+记录实时组内的块。
+此 Btree 的根是反向映射 inode，
+它记录在元数据目录中。
+块在每一层与左右兄弟块链接，
+也通过从父块到子块的指针链接。
+每个块有以下字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magic
+RTRMAP 块魔数，0x4d415052 ('MAPR')。
+.TP
+.B level
+此块的层号，0 是叶。
+.TP
+.B numrecs
+块中数据条目的数量。
+.TP
+.B leftsib
+左（逻辑上较低）兄弟块，
+无则为 0。
+.TP
+.B rightsib
+右（逻辑上较高）兄弟块，
+无则为 0。
+.TP
+.B recs
+[仅叶块] 引用计数记录数组。
+每条记录包含
+.BR startblock 、
+.BR blockcount 、
+.BR owner 、
+.BR offset 、
+.BR attr_fork 、
+.BR bmbt_block
+和
+.BR unwritten 。
+.TP
+.B keys
+[仅非叶块] 双键记录数组。
+第一个（“低”）键包含
+此层下一层每个块的第一个值。
+第二个（“高”）键包含
+可用于标识子树中任何记录的
+最大键。
+每条记录包含
+.BR startblock 、
+.BR owner 、
+.BR offset 、
+.BR attr_fork
+和
+.BR bmbt_block 。
+.TP
+.B ptrs
+[仅非叶块] 子块指针数组。
+每个指针是分配组内
+到 Btree 下一层的块号。
+.PD
+.RE
+.TP
+.B rtbitmap
+如果文件系统有实时子卷，
+则超级块中的
+.B rbmino
+字段引用包含实时位图的文件。
+位图文件中的每一位控制
+单个实时 extent 的分配
+（置位 == 空闲）。
+位图以 32 位字处理，
+字的 LSB 用于该位图字
+控制的第一个 extent。
+实时位图 inode 的
+.B atime
+字段包含一个计数器，
+用于控制下一个新实时文件
+将从何处开始。
+.TP
+.B rtsummary
+如果文件系统有实时子卷，
+则超级块中的
+.B rsumino
+字段引用包含实时汇总数据的文件。
+汇总文件包含 16 位值的
+二维数组。
+每个值计数在给定大小范围内、
+在给定位图块中开始的
+空闲 extent 运行
+（连续空闲实时 extent）数。
+大小范围是二进制桶
+（桶中的低大小是 2 的幂）。
+大小范围的数量与
+实时子卷大小所需的一样多。
+第一维是大小范围，
+第二维是起始位图块号
+（相邻条目是相同大小、
+相邻位图块）。
+.TP
+.B sb
+每个分配组有一个 sb（超级块）结构。
+它是分配组中的第一个磁盘块。
+实际上仅使用第一个
+（文件系统的块 0）；
+其他块是供
+.BR xfs_repair (8)
+在第一个超级块损坏时
+使用的冗余信息。
+定义的字段：
+.RS 1.4i
+.PD 0
+.TP 1.2i
+.B magicnum
+超级块魔数，0x58465342 ('XFSB')。
+.TP
+.B blocksize
+文件系统块大小，以字节计。
+.TP
+.B dblocks
+数据子卷中存在的文件系统块数。
+.TP
+.B rblocks
+实时子卷中存在的文件系统块数。
+.TP
+.B rextents
+.B rblocks
+包含的实时 extent 数。
+.TP
+.B uuid
+文件系统的唯一标识符。
+.TP
+.B logstart
+日志（journal）的
+起始文件系统块号。
+如果此值为 0，
+日志是“外部的”。
+.TP
+.B rootino
+根 inode 号。
+.TP
+.B rbmino
+实时位图 inode 号。
+.TP
+.B rsumino
+实时汇总数据 inode 号。
+.TP
+.B rextsize
+实时 extent 大小，
+以文件系统块计。
+.TP
+.B agblocks
+分配组的大小，
+以文件系统块计。
+.TP
+.B agcount
+分配组的数量。
+.TP
+.B rbmblocks
+实时位图块的数量。
+.TP
+.B logblocks
+日志块的数量
+（文件系统块）。
+.TP
+.B versionnum
+文件系统版本信息。
+此值目前在低 4 位中
+为 1、2、3 或 4。
+如果低位为 4，
+则其他位有附加含义。
+1 是原始值。
+2 表示使用了属性。
+3 表示使用了版本 2 inode
+（大链接计数）。
+4 是版本号的位掩码版本。
+在这种情况下，
+其他位用作标志
+（0x0010: 使用了属性，
+0x0020: 使用了版本 2 inode，
+0x0040: 使用了配额，
+0x0080: inode 簇对齐生效，
+0x0100: 数据条带对齐生效，
+0x0200: 使用
+.B shared_vn
+字段，
+0x1000: 未写入 extent 跟踪开启，
+0x2000: 使用版本 2 目录）。
+.TP
+.B sectsize
+扇区大小，以字节计，
+目前始终为 512。
+这是超级块和其他头块的大小。
+.TP
+.B inodesize
+inode 大小，以字节计。
+.TP
+.B inopblock
+每个文件系统块的 inode 数。
+.TP
+.B fname
+已过时，文件系统名称。
+.TP
+.B fpack
+已过时，文件系统包名称。
+.TP
+.B blocklog
+.BR blocksize
+的 log2。
+.TP
+.B sectlog
+.BR sectsize
+的 log2。
+.TP
+.B inodelog
+.BR inodesize
+的 log2。
+.TP
+.B inopblog
+.BR inopblock
+的 log2。
+.TP
+.B agblklog
+.B agblocks
+的 log2（向上取整）。
+.TP
+.B rextslog
+.BR rextents
+的 log2。
+.TP
+.B inprogress
+.BR mkfs.xfs (8)
+或
+.BR xfs_copy (8)
+在完成此文件系统之前中止。
+.TP
+.B imax_pct
+用于 inode 块的
+文件系统空间最大百分比。
+.TP
+.B icount
+已分配 inode 的数量。
+.TP
+.B ifree
+未使用的已分配 inode 数量。
+.TP
+.B fdblocks
+空闲数据块的数量。
+.TP
+.B frextents
+空闲实时 extent 的数量。
+.TP
+.B uquotino
+用户配额 inode 号。
+.TP
+.B pquotino
+项目配额 inode 号；
+目前未使用。
+.TP
+.B qflags
+配额状态标志
+（0x01: 用户配额记账开启，
+0x02: 用户配额限制强制执行，
+0x04: 已对用户配额运行 quotacheck，
+0x08: 项目配额记账开启，
+0x10: 项目配额限制强制执行，
+0x20: 已对项目配额运行 quotacheck）。
+.TP
+.B flags
+随机标志。
+0x01: 仅允许只读挂载。
+.TP
+.B shared_vn
+共享版本号
+（共享只读文件系统）。
+.TP
+.B inoalignmt
+inode 块对齐，
+以文件系统块计。
+.TP
+.B unit
+条带或 RAID 单位。
+.TP
+.B width
+条带或 RAID 宽度。
+.TP
+.B dirblklog
+目录块大小的 log2
+（文件系统块）。
+.PD
+.RE
+.TP
+.B symlink
+符号链接块仅在符号链接值
+不适合 inode 内时使用。
+块内容只是字符串值。
+符号链接值逻辑末尾之后的字节
+具有任意值。
+.TP
+.B text
+用户文件块，以及类型未知的
+其他块，
+在
+.BR xfs_db
+中出于显示目的具有此类型。
+块数据以两列显示：
+十六进制格式和可打印 ASCII 字符。
+.SH "诊断"
+许多消息可以来自
+.B blockget
+命令。
+如果文件系统完全损坏，
+可能会产生核心转储，
+而不是消息
+.RS
+.I device
+.B is not a valid filesystem
+.RE
+.PP
+如果文件系统非常大
+（有许多文件），
+则
+.B blockget
+可能内存不足。
+在这种情况下打印消息
+.RS
+.B out of memory
+.RE
+。
+.PP
+以下是最可能问题和
+相关消息的说明。
+产生的大多数诊断
+仅在理解文件系统结构时
+才有意义。
+.TP
+.BI "agf_freeblks " n ", counted " m " in ag " a
+分配组
+.I a
+的分配组头中的
+空闲块计数，
+与计数的空闲块数不匹配。
+.TP
+.BI "agf_longest " n ", counted " m " in ag " a
+分配组
+.I a
+的分配组头中的
+最长空闲 extent，
+与分配组中找到的
+最长空闲 extent 不匹配。
+.TP
+.BI "agi_count " n ", counted " m " in ag " a
+分配组
+.I a
+的分配组头中的
+已分配 inode 计数，
+与分配组中计数的
+inode 数不匹配。
+.TP
+.BI "agi_freecount " n ", counted " m " in ag " a
+分配组
+.I a
+的分配组头中的
+空闲 inode 计数，
+与分配组中计数的
+空闲 inode 数不匹配。
+.TP
+.BI "block " a/b " expected inum 0 got " i
+块号指定为一对
+（分配组号，
+分配组中的块）。
+块被多次使用（共享），
+在多个 inode 之间。
+此消息通常跟随
+下一种类型的消息。
+.TP
+.BI "block " a/b " expected type unknown got " y
+块被多次使用（共享）。
+.TP
+.BI "block " a/b " type unknown not expected
+.SH "另见"
+.BR mkfs.xfs (8),
+.BR xfs_admin (8),
+.BR xfs_copy (8),
+.BR xfs_logprint (8),
+.BR xfs_metadump (8),
+.BR xfs_ncheck (8),
+.BR xfs_repair (8),
+.BR mount (8),
+.BR chmod (2),
+.BR mknod (2),
+.BR stat (2),
+.BR xfs (5).
