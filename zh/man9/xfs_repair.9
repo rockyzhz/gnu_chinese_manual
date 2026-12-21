@@ -1,0 +1,724 @@
+.ll 140
+.TH "XFS_REPAIR" "9" "" "" "系统管理命令"
+.SH "名称"
+xfs_repair \- 修复 XFS 文件系统
+.SH "概述"
+.B xfs_repair
+[
+.B \-dfLPv
+] [
+.BR \-n " | " -e
+] [
+.B \-m
+.I maxmem
+] [
+.BI \-c " subopt" = value
+] [
+.B \-o
+.I subopt\c
+[\c
+.B =\c
+.IR value ]
+] [
+.B \-t
+.I interval
+] [
+.B \-l
+.I logdev
+] [
+.B \-r
+.I rtdev
+]
+.I device
+.br
+.B xfs_repair \-V
+.SH "描述"
+.B xfs_repair
+修复损坏的 XFS 文件系统
+（参见
+.BR xfs (5)）。
+文件系统由
+.I device
+参数指定，它应是包含该
+文件系统的磁盘分区或卷的
+设备名。如果给出的是块设备
+名称，
+.B xfs_repair
+会尝试查找与该块设备
+关联的原始设备，并改用
+原始设备。
+.PP
+无论如何，要修复的
+文件系统必须未挂载，
+否则，得到的文件系统
+可能不一致或损坏。
+.SH "选项"
+.TP
+.B \-f
+指定要处理的文件系统
+映像存储在
+.I device
+处的普通文件中（参见
+.B mkfs.xfs \-d
+.I file
+选项）。如果文件系统的
+映像副本已被复制或写入
+普通文件，就可能出现
+这种情况。此选项意味着，
+任何外部日志或实时段
+也位于普通文件中。
+.TP
+.B \-L
+强制日志清零。
+强制
+.B xfs_repair
+即使日志是脏的（包含
+元数据更改），也将其清零。
+使用此选项时，文件系统
+很可能看起来已损坏，
+并可能导致用户文件和/或
+数据丢失。更多信息参见
+.B "脏日志"
+一节。
+.TP
+.BI \-l " logdev"
+指定文件系统的外部日志
+所在的设备特殊文件。
+仅适用于使用外部日志的
+文件系统。参见
+.B mkfs.xfs \-l
+选项，并参阅
+.BR xfs (5)，
+其中有 XFS 日志的
+详细说明。
+.TP
+.BI \-r " rtdev"
+指定文件系统的实时段
+所在的设备特殊文件。
+仅适用于使用实时段的
+文件系统。参见
+.B mkfs.xfs \-r
+选项，并参阅
+.BR xfs (5)，
+其中有 XFS 实时段的
+详细说明。
+.TP
+.B \-n
+不修改模式。指定
+.B xfs_repair
+不应修改文件系统，
+而只应扫描文件系统，
+并指出本会进行哪些修复。
+此选项不能与
+.BR \-e
+一起使用。
+.TP
+.B \-P
+禁用 inode 和目录块的
+预取。如果你发现
+.B xfs_repair
+卡住并停止推进，
+请使用此选项。中断卡住的
+.B xfs_repair
+是安全的。
+.TP
+.BI \-m " maxmem"
+指定
+.BR xfs_repair
+可使用的大致最大内存量，
+以兆字节为单位。
+.B xfs_repair
+有自己的内部块缓存，
+它会扩展到进程虚拟地址
+上限与系统物理 RAM 约
+75% 两者中的较小者。
+此选项会覆盖这些上限。
+.IP
+.B 注意：
+这些内存上限只是近似值，
+实际使用可能超过指定上限。
+.TP
+.BI \-c " subopt" = value
+更改文件系统参数。有关
+更改文件系统参数的信息，
+请参阅
+.BR xfs_admin (8)。
+.HP
+.B \-o
+.I subopt\c
+[\c
+.B =\c
+.IR value ]
+.br
+覆盖程序在自行判断时
+可能对文件系统得出的结论。
+.IP
+支持的
+.IR subopt ions
+有：
+.RS 1.0i
+.TP
+.BI bhash= bhashsize
+覆盖默认的缓冲区缓存
+哈希大小。缓冲区缓存
+条目总数限制为此数量的
+8 倍。默认大小设置为
+用完系统物理 RAM 大小的
+75% 的剩余部分。
+.TP
+.BI ag_stride= ags_per_concat_unit
+这会创建额外的处理线程，
+以并行处理跨越多个
+concat 单元的 AG。
+这可以显著减少基于
+concat 的文件系统的
+修复时间。
+.TP
+.BI force_geometry
+即使几何信息无法验证，
+也检查文件系统。如果仅
+存在一个分配组，因而
+没有可用的备份超级块，
+或者存在两个分配组且
+两个超级块在文件系统
+几何上不一致，则几何信息
+无法验证。仅当你已自行
+验证几何并清楚自己在
+做什么时，才使用此选项。
+如有疑问，先以不修改
+模式运行。
+.TP
+.BI noquota
+完全不验证配额计数器。
+下次挂载时将运行
+quotacheck，以重新计算
+所有值。
+.RE
+.TP
+.B \-t " interval"
+修改报告间隔，以秒为
+单位指定。在长时间运行时，
+.B xfs_repair
+每 15 分钟输出一次进度。
+仅当启用 ag_stride 时，
+才激活报告。
+.TP
+.B \-v
+详细输出。可以多次指定
+以增加详细程度。
+.TP
+.B \-d
+危险修复。允许
+.B xfs_repair
+修复以只读方式挂载的
+XFS 文件系统。这通常在
+单用户模式下对根文件系统
+进行，紧接着重启。
+.TP
+.B \-e
+如果修复了任何元数据
+损坏，返回的状态是 4，
+而不是通常的 0。此选项
+不能与
+.BR \-n
+一起使用。
+.TP
+.B \-V
+打印版本号并退出。
+.SS "执行的检查"
+在检查文件系统之前，
+将测试 crc32c 校验和
+实现的正确性。如果测试
+失败，程序将中止。
+
+纠正的不一致包括以下各项：
+.IP 1.
+inode 和 inode 块映射
+（寻址）检查：
+inode 中的魔数错误，
+inode 块映射块中的魔数
+错误，
+区段顺序错乱，
+inode 块映射块中的记录数
+不正确，
+所声称的块不在文件系统的
+合法数据区域内，
+块被多个 inode 声称。
+.IP 2.
+inode 分配映射检查：
+inode 映射块中的魔数错误，
+映射所指示的 inode 状态
+（空闲或使用中）与 inode
+所指示的状态不一致，
+文件系统引用的 inode
+未出现在 inode 分配映射中，
+inode 分配映射引用的块
+看起来不包含 inode。
+.IP 3.
+大小检查：
+inode 声称的块数与
+inode 大小不一致，
+目录大小未按块对齐，
+inode 大小与 inode 格式
+不一致。
+.IP 4.
+目录检查：
+目录块中的魔数错误，
+目录块中的条目数不正确，
+目录叶块中的空闲空间
+信息错误，
+条目指向未分配（空闲）或
+超出范围的 inode，
+条目重叠，
+点和点点条目缺失或不正确，
+条目未按哈希值顺序排列，
+目录内部指针不正确，
+目录类型与 inode 格式和
+大小不一致。
+.IP 5.
+路径名检查：
+文件或目录未被从文件系统
+根开始的路径名引用，
+路径名组件不合法。
+.IP 6.
+链接计数检查：
+链接计数与指向该 inode 的
+目录引用数不一致。
+.IP 7.
+空闲映射检查：
+块被空闲映射声称为空闲，
+但也被某个 inode 声称，
+块未被任何 inode 声称，
+但未出现在空闲映射中。
+.IP 8.
+超级块检查：
+空闲块总数和/或空闲
+inode 总数不正确，
+文件系统几何不一致，
+次级与主超级块相互矛盾。
+.PP
+孤立的文件和目录
+（已分配、使用中但未被
+引用）通过放入
+.I lost+found
+目录来重新连接。所赋予的
+名称是 inode 编号。
+.SS "磁盘错误"
+.B xfs_repair
+在大多数磁盘 I/O 错误时
+中止。因此，如果你试图
+修复因磁盘驱动器故障而
+损坏的文件系统，在尝试
+使用
+.B xfs_repair
+修复文件系统之前，应采取
+措施确保文件系统中的所有
+块都可读可写。一种可能的
+方法是使用
+.BR dd (8)
+将数据复制到一块好磁盘上。
+.SS "lost+found"
+.I lost+found
+目录不必已存在于要修复的
+文件系统中。如果该目录
+不存在，需要时会自动
+创建。如果它已存在，
+将检查其一致性，如果有效，
+将用于存放其他孤立文件。
+无效的
+.I lost+found
+目录会被删除并重新创建。
+有效的
+.I lost+found
+中已有的文件不会被删除
+或重命名。
+.SS "损坏的超级块"
+XFS 既有主超级块，
+也有次级超级块。
+.B xfs_repair
+使用主超级块中的信息，
+在继续之前自动查找主
+超级块，并对照次级超级块
+对其进行验证。如果主
+超级块损坏得太严重，
+无法用于定位次级超级块，
+程序会扫描文件系统，
+直到找到并验证一些次级
+超级块。届时，它会生成
+一个主超级块。
+.SS "配额"
+如果正在使用配额，
+.B xfs_repair
+可能会清除部分或全部
+文件系统配额信息。如果
+如此，程序会在终止前
+发出警告。如果所有配额
+信息都丢失，配额将被
+禁用，程序会发出相应的
+警告。
+.PP
+注意，
+.B xfs_repair
+不检查配额限制的有效性。
+建议在运行
+.BR xfs_repair
+之后手动检查配额限制
+信息。此外，下次在开启
+配额的情况下挂载文件系统
+时，空间使用信息会自动
+重新生成，因此下次配额
+挂载文件系统可能需要
+一些时间。
+.SH "诊断"
+.B xfs_repair
+在进行过程中发出信息性
+消息，指出它发现了什么
+异常，或它采取了什么
+纠正措施。大多数消息只有
+了解文件系统结构的人才能
+完全理解。这里解释一些
+较常见的消息。注意，
+如果
+.B xfs_repair
+以不修改模式运行，消息的
+措辞会略有不同，因为
+程序不会更改磁盘上的
+任何内容。不修改模式会
+指出如果不带不修改标志
+运行，它会如何修复
+文件系统。
+.PP
+.B disconnected inode
+.IB ino ,
+.B moving to lost+found
+.IP
+编号为
+.I ino
+的 inode 未连接到文件系统
+目录树，已重新连接到
+.I lost+found
+目录。该 inode 被赋予其
+inode 编号
+.RI ( ino )
+作为名称。如果
+.I lost+found
+目录不存在，会自动创建。
+.PP
+.B disconnected dir inode
+.IB ino ,
+.B moving to lost+found
+.IP
+与上相同，只是该 inode
+是目录 inode。如果目录
+inode 被附加到
+.IR lost+found ，
+其所有子项（如有）仍
+附着在该目录上，因此在
+目录重新连接时会自动
+重新连接。
+.PP
+.B imap claims in-use inode
+.I ino
+.B is free, correcting imap
+.IP
+inode 分配映射认为 inode
+.I ino
+是空闲的，而检查该 inode
+表明该 inode 可能正在
+使用中（尽管它可能已
+断开连接）。程序会更新
+inode 分配映射。
+.PP
+.B imap claims free inode
+.I ino
+.B is in use, correcting imap
+.IP
+inode 分配映射认为 inode
+.I ino
+正在使用中，而检查该
+inode 表明该 inode 未在
+使用中，因此是空闲的。
+程序会更新 inode 分配映射。
+.PP
+.B resetting inode
+.I ino
+.B nlinks from
+.I x
+.B to
+.I y
+.IP
+程序检测到引用 inode
+.I ino
+的有效目录条目数与 inode
+中记录的引用数不匹配，
+并纠正了 inode 中的数量。
+.PP
+.I fork-type
+.B fork in ino
+.I ino
+.B claims used block
+.I bno
+.IP
+inode
+.I ino
+声称了一个块
+.I bno ，
+该块正被另一个 inode 或
+文件系统本身用于元数据
+存储。该
+.I fork-type
+要么是
+.B data
+要么是
+.B attr ，
+表明问题出在 inode 中
+跟踪常规数据的部分，还是
+存储 XFS 属性的部分。
+如果该 inode 是实时（rt）
+inode，消息会说明这一点。
+任何声称文件系统所用块的
+inode 都会被删除。如果两个
+或更多 inode 声称同一个
+块，它们都会被删除。
+.PP
+.I fork-type
+.B fork in ino
+.I ino
+.B claims dup extent ...
+.IP
+inode
+.I ino
+声称了已知被多次声称的
+区段中的一个块。会给出
+该区段在 inode 中的偏移、
+起始位置和长度。如果该
+inode 是实时（rt）inode，
+因而该区段是实时（rt）
+区段，消息会略有不同。
+.PP
+.B inode
+.I ino
+.B \- bad extent ...
+.IP
+inode
+.I ino
+的块映射中的一个区段记录
+声称了超出文件系统合法
+范围的块。消息会提供该
+区段的起始、结束和文件
+偏移。如果该区段是实时
+（rt）区段，消息会略有
+不同。
+.PP
+.B bad
+.I fork-type
+.B fork in inode
+.I ino
+.IP
+将偏移映射到文件系统块的
+数据结构存在某种结构性
+错误或不一致。
+.PP
+.B cleared inode
+.I ino
+.IP
+该 inode 存在无法纠正的
+问题，因此程序释放了该
+inode。这通常是因为该
+inode 声称了被其他东西
+使用的块，或者 inode 本身
+严重损坏。通常，此消息
+之前会有一条或多条消息，
+说明为何需要清除该 inode。
+.PP
+.B bad attribute fork in inode
+.IR ino ,
+.B clearing attr fork
+.IP
+inode 中存储 XFS 属性的
+部分（属性分叉）存在
+问题，因此程序重置了
+属性分叉。结果，该 inode
+上的所有属性都丢失了。
+.PP
+.B correcting nextents for inode
+.IR ino ,
+.B was
+.I x
+.B \- counted
+.I y
+.IP
+程序发现用于存储 inode 中
+数据的区段数错误，并纠正
+了该数量。如果用于存储
+属性信息的区段数错误，
+消息会提及 nextents。
+.PP
+.B entry
+.I name
+.B in dir
+.I dir_ino
+.B not consistent with .. value
+.BI ( xxxx )
+.B in dir ino
+.IB ino ,
+.B junking entry
+.I name
+.B in directory inode
+.I dir_ino
+.IP
+目录 inode
+.I dir_ino
+中的条目
+.I name
+引用了一个目录 inode
+.IR ino 。
+然而，目录
+.I ino
+中的 .. 条目并未指回目录
+.IR dir_ino ，
+因此程序删除目录 inode
+.IR dir_ino
+中的条目
+.I name 。
+如果目录 inode
+.I ino
+因此成为断开连接的 inode，
+它稍后会被移动到
+.I lost+found 。
+.PP
+.B entry
+.I name
+.B in dir
+.I dir_ino
+.B references already connected dir ino
+.IB ino ,
+.B junking entry
+.I name
+.B in directory inode
+.I dir_ino
+.IP
+目录 inode
+.I dir_ino
+中的条目
+.I name
+指向一个已知是另一个
+目录子项的目录 inode
+.I ino 。
+因此，该条目无效，会被
+删除。此消息指的是小目录
+中的条目。如果这是大目录，
+最后一句会是
+“will clear entry”。
+.PP
+.B entry references free inode
+.I ino
+.B in directory
+.IB dir_ino ,
+.B will clear entry
+.IP
+目录 inode
+.I dir_ino
+中的一个条目引用了一个
+已知为空闲的 inode
+.I ino 。
+因此，该条目无效，会被
+删除。此消息指的是大目录。
+如果目录很小，消息会是
+“junking entry ...”。
+.SH "退出状态"
+.B xfs_repair \-n
+（不修改模式）
+如果检测到文件系统损坏，
+将返回状态 1；如果未检测到
+文件系统损坏，则返回 0。
+不带 \-n 选项运行的
+.B xfs_repair
+如果无问题地完成，将总是
+返回状态代码 0，除非使用
+了标志
+.B -e 。
+如果使用了它，则当发现
+文件系统的任何问题但可以
+修复时，报告状态 4。如果在
+运行期间遇到运行时错误，
+它将返回状态 1。在这种
+情况下，应重新启动
+.BR xfs_repair 。
+如果
+.B xfs_repair
+因日志脏而无法继续，
+它将返回状态 2。见下文。
+.SH "脏日志"
+由于 XFS 日志的设计，
+脏日志只能由内核在与
+写入日志的机器具有相同
+CPU 架构的机器上重放。
+.B xfs_repair
+无法重放脏日志，当它
+检测到脏日志时，将以
+状态代码 2 退出。
+.PP
+在这种情况下，可以通过在
+与崩溃机器同类的机器上
+挂载并立即卸载文件系统，
+来重放日志。请确保机器
+硬件可靠后再重放，以免
+加剧问题。
+.PP
+如果挂载失败，可以通过
+带 -L 选项运行
+.B xfs_repair
+来擦除日志。崩溃时正在
+进行的所有元数据更新都将
+丢失，这可能导致严重的
+文件系统损坏。这
+.B 仅
+应作为最后手段使用。
+.SH "缺陷"
+要检查和修复的文件系统
+必须已使用正常的系统管理
+程序（
+.BR umount (8)
+命令或系统关机）干净地
+卸载，而不是因崩溃或系统
+重置而卸载。如果文件系统
+尚未干净地卸载，请先挂载
+它并干净地卸载，然后再
+运行
+.BR xfs_repair 。
+.PP
+.B xfs_repair
+对 XFS 扩展属性的处理
+并不彻底。属性分叉的
+结构将保持一致，但仅检查
+能装入 inode 的属性分叉的
+内容。此限制将在未来修复。
+.PP
+不修改模式
+.RB ( \-n
+选项）并不完全准确。它
+无法捕捉空闲空间和 inode
+映射中的不一致，特别是
+丢失的块或细微损坏的映射
+（树）。
+.PP
+不修改模式可能生成关于
+相同问题的重复警告，因为
+它无法在遇到问题时修复
+这些问题。
+.PP
+如果文件系统修复失败，
+可以使用
+.BR xfs_metadump (8)
+生成 metadump 映像，并将其
+发送给 XFS 维护者进行
+分析，并修复和/或改进
+.BR xfs_repair 。
+.SH "另请参阅"
+.BR dd (1),
+.BR mkfs.xfs (8),
+.BR umount (8),
+.BR xfs_admin (8),
+.BR xfs_metadump (8),
+.BR xfs (5)。
