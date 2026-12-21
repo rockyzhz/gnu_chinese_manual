@@ -1,0 +1,553 @@
+.ll 140
+'\" t
+.\"     Title: scalar
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 11/30/2026
+.\"    Manual: Git Manual
+.\"    Source: Git 2.53.0
+.\"  Language: English
+.\"
+.TH "SCALAR" "9" "11/30/2026" "Git 2\&.53\&.0" "Git 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+scalar \- 管理大型 Git 仓库的工具
+.SH "概述"
+.sp
+.nf
+scalar clone [\-\-single\-branch] [\-\-branch <main\-branch>] [\-\-full\-clone]
+        [\-\-[no\-]src] [\-\-[no\-]tags] [\-\-[no\-]maintenance] <url> [<enlistment>]
+scalar list
+scalar register [\-\-[no\-]maintenance] [<enlistment>]
+scalar unregister [<enlistment>]
+scalar run ( all | config | commit\-graph | fetch | loose\-objects | pack\-files ) [<enlistment>]
+scalar reconfigure [\-\-maintenance=(enable|disable|keep)] [ \-\-all | <enlistment> ]
+scalar diagnose [<enlistment>]
+scalar delete <enlistment>
+.fi
+.sp
+.SH "描述"
+.sp
+Scalar 是一个仓库管理工具，
+针对大型仓库优化 Git 的使用。
+Scalar 通过配置高级 Git 设置、
+在后台维护仓库，以及帮助减少
+网络传输的数据量来提升性能。
+.sp
+Scalar 的一个重要概念是
+enlistment（登记目录）：它是
+项目的顶层目录。它通常包含
+子目录 \fBsrc/\fR，后者是一个
+Git 工作树。这样可以鼓励把
+受跟踪的文件（位于 \fBsrc/\fR 内）
+与未受跟踪的文件（例如构建产物，
+位于 \fBsrc/\fR 外）分离开来。
+当用 Scalar 注册一个现有的、
+名称不是 \fBsrc\fR 的 Git 工作树时，
+enlistment 将与该工作树相同。
+.sp
+\fBscalar\fR 命令实现了各种
+子命令，不同子命令有不同的选项。
+除 \fBclone\fR、\fBlist\fR 和
+\fBreconfigure\fR \fB\-\-all\fR 外，
+所有子命令都预期在
+enlistment 中运行。
+.sp
+以下选项可以在子命令\fI之前\fR指定：
+.PP
+\-C <directory>
+.RS 4
+在运行子命令之前，更改工作目录。
+此选项模仿 \fBgit\fR(1) 的同名选项。
+.RE
+.PP
+\-c <key>=<value>
+.RS 4
+在运行指定子命令期间，
+配置此设置。此选项模仿
+\fBgit\fR(1) 的同名选项。
+.RE
+.SH "命令"
+.SS "clone（克隆）"
+.PP
+clone [<options>] <url> [<enlistment>]
+.RS 4
+克隆指定的仓库，类似于
+\fBgit-clone\fR(1)。默认情况下，
+只克隆提交和树对象。完成后，
+工作树位于
+\fI<enlistment>\fR\fB/src\fR。
+.sp
+稀疏检出（sparse\-checkout）功能
+会被启用（使用 \fB\-\-full\-clone\fR
+运行时除外），此时仅存在
+顶层目录中的文件。使用
+\fBgit\fR \fBsparse\-checkout\fR \fBset\fR
+来扩大你想看到的目录集合，或使用
+\fBgit\fR \fBsparse\-checkout\fR \fBdisable\fR
+扩展到所有文件（详见
+\fBgit-sparse-checkout\fR(1)）。
+你可以使用
+\fBgit\fR \fBls\-tree\fR \fBHEAD\fR[\fB:\fR\fI<directory>\fR]
+来浏览稀疏检出之外的子目录。
+.RE
+.PP
+\-b <name>, \-\-branch <name>
+.RS 4
+不检出被克隆仓库的 HEAD
+所指向的分支，而是改为检出
+\fI<name>\fR 分支。
+.RE
+.PP
+\-\-single\-branch, \-\-no\-single\-branch
+.RS 4
+只克隆通向单个分支顶端的历史，
+该分支由 \fB\-\-branch\fR 选项指定，
+或是远程的 \fBHEAD\fR 所指向的
+主分支。
+.sp
+之后向所得仓库的获取操作，
+只会更新初始克隆时使用此选项的
+那个分支的远程跟踪分支。
+如果进行 \fB\-\-single\-branch\fR
+克隆时远程的 HEAD 未指向
+任何分支，则不会创建
+远程跟踪分支。
+.RE
+.PP
+\-\-src, \-\-no\-src
+.RS 4
+默认情况下，\fBscalar\fR \fBclone\fR
+将克隆的仓库放在
+\fI<entlistment>\fR\fB/src\fR 目录中。
+使用 \fB\-\-no\-src\fR 可将克隆的
+仓库直接放在 \fI<enlistment>\fR 目录中。
+.RE
+.PP
+\-\-tags, \-\-no\-tags
+.RS 4
+默认情况下，\fBscalar\fR \fBclone\fR
+会获取远程通告的标签对象，
+之后的 \fBgit\fR \fBfetch\fR 命令
+也会如此。使用 \fB\-\-no\-tags\fR
+可避免在 \fBscalar\fR \fBclone\fR 中
+获取标签，并将仓库配置为
+今后也避免获取标签。
+要在使用 \fB\-\-no\-tags\fR 克隆后
+获取标签，运行
+\fBgit\fR \fBfetch\fR \fB\-\-tags\fR。
+.RE
+.PP
+\-\-full\-clone, \-\-no\-full\-clone
+.RS 4
+默认会初始化稀疏检出。
+此行为可通过 \fB\-\-full\-clone\fR 关闭。
+.RE
+.PP
+\-\-maintenance, \-\-no\-maintenance
+.RS 4
+默认情况下，\fBscalar\fR \fBclone\fR
+会将 enlistment 配置为使用 Git 的
+后台维护功能。使用
+\fB\-\-no\-maintenance\fR 可跳过此配置。
+.RE
+.SS "list（列出）"
+.PP
+list
+.RS 4
+列出当前由 Scalar 注册的
+enlistment。此子命令不需要在
+enlistment 内部运行。
+.RE
+.SS "register（注册）"
+.PP
+register [<enlistment>]
+.RS 4
+将 enlistment 的仓库添加到
+已注册仓库列表中，并启动
+后台维护。如果未提供
+\fI<enlistment>\fR，则注册与
+当前工作目录关联的 enlistment。
+.sp
+注意：当此子命令在一个名为
+\fBsrc/\fR 的工作树中调用时，
+其父目录被视为 Scalar enlistment。
+如果工作树\fI不\fR名为 \fBsrc/\fR，
+则它本身将被视为 Scalar enlistment。
+.RE
+.PP
+\-\-maintenance, \-\-no\-maintenance
+.RS 4
+默认情况下，\fBscalar\fR \fBregister\fR
+会将 enlistment 配置为使用 Git 的
+后台维护功能。使用
+\fB\-\-no\-maintenance\fR 可跳过此配置。
+这不会禁用可能已通过其他方式
+启用的任何维护。
+.RE
+.SS "unregister（注销）"
+.PP
+unregister [<enlistment>]
+.RS 4
+将指定的仓库从向 Scalar 注册的
+仓库列表中移除，并停止
+计划的后台维护。
+.RE
+.SS "run（运行）"
+.PP
+scalar run ( all | config | commit\-graph | fetch | loose\-objects | pack\-files ) [<enlistment>]
+.RS 4
+运行给定的维护任务（如果指定了
+\fBall\fR，则运行所有任务）。
+除 \fBall\fR 和 \fBconfig\fR 外，
+此子命令只是转交给
+\fBgit-maintenance\fR(1)
+（将 \fBfetch\fR 映射为 \fBprefetch\fR，
+将 \fBpack\-files\fR 映射为
+\fBincremental\-repack\fR）。
+.sp
+仓库一向 Scalar 注册，这些任务就会
+作为计划维护的一部分自动运行。
+因此应该没有必要手动运行
+此子命令。
+.sp
+\fBconfig\fR 任务是 Scalar 专有的，
+它配置所有那些使 Git 在大型仓库中
+更高效工作的、带有明确主张的
+默认设置。由于此任务会作为
+\fBscalar\fR \fBclone\fR 的一部分
+自动运行，很少需要显式调用它。
+.RE
+.SS "reconfigure（重新配置）"
+.sp
+在 Scalar 升级之后，或当某个
+Scalar enlistment 的配置以某种方式
+被损坏或误改时，此子命令允许
+重新配置该 enlistment。
+.PP
+\-\-all
+.RS 4
+当指定 \fB\-\-all\fR 时，重新配置
+当前通过 \fBscalar\&.repo\fR 配置键
+向 Scalar 注册的所有 enlistment。
+每次升级后使用此选项，
+以获得最新功能。
+.RE
+.PP
+\-\-maintenance=(enable|disable|keep)
+.RS 4
+默认情况下，Scalar 将 enlistment
+配置为使用 Git 的后台维护功能；
+这与为此选项使用 \(oqenable` 值相同。
+使用 \fBdisable\fR 值可将每个
+被考虑的 enlistment 从后台维护中
+移除。使用 `keep\(cq 可使这些仓库的
+后台维护配置保持不变。
+.RE
+.SS "diagnose（诊断）"
+.PP
+diagnose [<enlistment>]
+.RS 4
+在报告 Scalar 问题时，提供此命令
+收集的信息通常很有帮助，其中包括
+日志，以及描述当前 enlistment
+数据形态的某些统计信息。
+.sp
+此命令的输出是一个 \fB\&.zip\fR 文件，
+它被写入 \fBsrc\fR 目录中
+与工作树相邻的一个目录里。
+.RE
+.SS "delete（删除）"
+.PP
+delete <enlistment>
+.RS 4
+此子命令让你从本地文件系统中
+删除一个现有的 Scalar enlistment，
+并注销该仓库。
+.RE
+.SH "推荐的配置值"
+.sp
+作为 \fBscalar\fR \fBclone\fR 和
+\fBscalar\fR \fBregister\fR 的一部分，
+会设置某些 Git 配置值，以针对
+大型仓库或跨平台支持进行优化。
+这些选项会在新的 Git 版本中
+根据针对大型仓库的已知最佳建议
+进行更新，用户可以通过运行
+\fBscalar\fR \fBreconfigure\fR [\fB\-\-all\fR]
+获得最新推荐。
+.sp
+本节列出最新版本中所设置
+配置值的理由。
+.PP
+am\&.keepCR=true
+.RS 4
+此设置对 Windows 与非 Windows
+平台之间的跨平台开发很重要，
+也关系到在某些工作流程中保留
+回车（\fB\er\fR）字符。
+.RE
+.PP
+commitGraph\&.changedPaths=true
+.RS 4
+此设置帮助计算序列化提交图的
+后台维护步骤同时存储
+已更改路径的 Bloom 过滤器。
+这加速了文件历史命令，并允许用户
+无需运行前台命令即可自动受益。
+.RE
+.PP
+commitGraph\&.generationVersion=1
+.RS 4
+虽然出于性能原因首选版本是 2，
+但默认使用版本 1 的现有用户
+在升级到版本 2 时需要特别处理。
+随着升级方案的成熟，
+这在将来很可能会改变。
+.RE
+.PP
+core\&.autoCRLF=false
+.RS 4
+这移除了当仅存在 LF 换行时，
+为工作树文件添加 CRLF 换行的转换。
+出于性能原因移除了这一转换。
+使用在意 CRLF 换行的工具的仓库，
+应改为直接以那些换行提交
+必要的文件。
+.RE
+.PP
+core\&.logAllRefUpdates=true
+.RS 4
+这启用了所有分支上的 reflog。
+虽然这对大型仓库有性能代价，
+但它常常是用户摆脱困境或向专家
+寻求支持的重要数据来源。
+.RE
+.PP
+core\&.safeCRLF=false
+.RS 4
+与 \fBcore\&.autoCRLF=false\fR 类似，
+这禁用了围绕 CRLF 转换是否
+可逆的检查。这是一项性能改进，
+但如果用户重新启用
+\fBcore\&.autoCRLF\fR，则可能危险。
+.RE
+.PP
+credential\&.https://dev\&.azure\&.com\&.useHttpPath=true
+.RS 4
+此设置仅为 Azure DevOps 的
+Web URL 启用
+\fBcredential\&.useHttpPath\fR 功能。
+这对使用多个组织、因而使用
+多个凭据令牌与该服务交互的
+用户很重要。
+.RE
+.PP
+feature\&.experimental=false
+.RS 4
+这禁用了归在此功能配置之下的
+“experimental”（实验性）优化。
+预期是所有有价值的优化也都由
+Scalar 配置显式设置，任何差异
+都是有意为之。显著的差异包括
+几个与位图相关的配置选项，
+它们对以客户端为重点的
+Scalar 仓库是禁用的。
+.RE
+.PP
+feature\&.manyFiles=false
+.RS 4
+这禁用了归在此功能配置之下的
+“many files”（许多文件）优化。
+预期是所有有价值的优化也都由
+Scalar 配置显式设置，任何差异
+都是有意为之。
+.RE
+.PP
+fetch\&.showForcedUpdates=false
+.RS 4
+这禁用了 \fBgit\fR \fBfetch\fR 末尾的
+检查，该检查在引用更新是
+强制更新（即先前位置无法从
+最新位置到达）时通知用户。
+此检查在大型仓库中可能非常昂贵，
+因此被禁用，并代之以一条
+建议消息。设置
+\fBadvice\&.fetchShowForcedUpdates=false\fR
+可禁用此建议消息。
+.RE
+.PP
+fetch\&.unpackLimit=1
+.RS 4
+此设置防止 Git 在从服务器下载
+packfile 时将其解包为松散对象。
+默认值 100 本意是防止过多
+packfile 造成性能问题，但 Scalar
+使用后台维护将 packfile 分组，
+并用 multi\-pack\-index 覆盖它们，
+从而消除了这个问题。
+.RE
+.PP
+fetch\&.writeCommitGraph=false
+.RS 4
+此配置设置是为了帮助用户在执行
+获取时自动更新其提交图文件
+而创建的。然而，这会占用前台
+获取和拉取的时间，而 Scalar
+改用后台维护来完成此功能。
+.RE
+.PP
+gc\&.auto=0
+.RS 4
+这禁用了自动垃圾回收，因为
+Scalar 使用后台维护来保持
+仓库数据处于良好状态。
+.RE
+.PP
+gui\&.GCWarning=false
+.RS 4
+由于 Scalar 通过设置
+\fBgc\&.auto=0\fR 禁用了垃圾回收，
+\fBgit\-gui\fR 工具可能会开始
+就此设置发出警告。禁用此警告，
+因为 Scalar 的后台维护配置使
+该警告无关紧要。
+.RE
+.PP
+index\&.skipHash=true
+.RS 4
+禁用在写入索引内容时计算其哈希。
+这有助于性能，尤其是对于
+大型索引文件。
+.RE
+.PP
+index\&.threads=true
+.RS 4
+这告诉 Git，由于
+\fBcore\&.preloadIndex\fR 的默认值
+启用了并行索引读取，应自动检测
+读取索引时应使用多少线程。
+此显式设置还启用了
+\fBindex\&.recordOffsetTable=true\fR，
+以加速并行索引读取。
+.RE
+.PP
+index\&.version=4
+.RS 4
+此索引版本为路径名添加了压缩，
+显著减小了大型仓库的索引大小。
+这是一项重要的性能提升。
+.RE
+.PP
+log\&.excludeDecoration=refs/prefetch/*
+.RS 4
+由于 Scalar 以 \fBincremental\fR
+策略启用了后台维护，此设置避免
+用后台预取操作存储的引用
+污染 \fBgit\fR \fBlog\fR 输出。
+.RE
+.PP
+merge\&.renames=true
+.RS 4
+在大型仓库中计算合并时，检测
+重命名对于最大化得到一个能
+正确验证的结果的可能性
+尤其重要。在本地执行合并的用户，
+更可能是因为服务器端合并
+（通过拉取请求或类似方式）
+导致了冲突。虽然这是默认设置，
+但专门设置它是为了覆盖用户
+可能出于性能原因对
+\fBdiff\&.renames\fR 所做的更改。
+.RE
+.PP
+merge\&.stat=false
+.RS 4
+这禁用了计算合并后的 diff 输出。
+这提升了大型仓库中
+\fBgit\fR \fBmerge\fR 的性能，
+同时减少了嘈杂的输出。
+.RE
+.PP
+pack\&.useBitmaps=false
+.RS 4
+这禁用了使用附加在 packfile 上的
+\fB\&.bitmap\fR 文件。位图文件是为
+服务器端使用而优化的，而非
+客户端使用。Scalar 禁用它，
+以避免用户意外创建
+\fB\&.bitmap\fR 文件时可能出现的
+某些性能问题。
+.RE
+.PP
+pack\&.usePathWalk=true
+.RS 4
+这默认启用了 \fBgit\fR
+\fBpack\-objects\fR 的
+\fB\-\-path\-walk\fR 选项。
+这可以加速由 \fBgit\fR \fBpush\fR
+和其他重新打包操作创建的
+packfile 的计算与压缩。
+.RE
+.PP
+receive\&.autoGC=false
+.RS 4
+与 \fBgc\&.auto\fR 类似，此设置被
+禁用，以优先使用后台维护。
+.RE
+.PP
+status\&.aheadBehind=false
+.RS 4
+这禁用了通常会在
+\fBgit\fR \fBstatus\fR 命令期间发生的
+领先/落后计算。此信息经常被用户
+忽略，但在每天接收数千个提交的
+大型仓库中计算它可能很昂贵。
+该计算被一条建议消息取代，
+可通过禁用
+\fBadvice\&.statusAheadBehind\fR
+配置来禁用该消息。
+.RE
+.sp
+以下设置因所用平台不同而不同：
+.PP
+core\&.untrackedCache=(true|false)
+.RS 4
+未跟踪缓存功能对大型仓库的
+性能收益很重要，但在 Windows
+文件系统上已表现出一些缺陷。
+因此，它在其他平台上设置，
+但在 Windows 上禁用。
+.RE
+.PP
+http\&.sslBackend=schannel
+.RS 4
+在 Windows 上，\fBopenssl\fR 后端
+与某些类型的远程提供商和
+证书类型存在一些问题。
+覆盖默认设置以避免这些常见问题。
+.RE
+.SH "参见"
+.sp
+\fBgit-clone\fR(1), \fBgit-maintenance\fR(1)\&.
+.SH "GIT"
+.sp
+\fBgit\fR(1) 套件的一部分
