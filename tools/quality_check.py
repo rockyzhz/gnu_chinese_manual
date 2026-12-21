@@ -21,8 +21,10 @@
 import glob
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -233,9 +235,27 @@ def check(path, fix=False):
         problems.append(("硬", f"大段未译：{where}"))
 
     # groff 警告里可能夹非 UTF-8 字节，按字节读再宽容解码
-    out = subprocess.run(["groff", "-man", "-Tutf8", "-c", path],
-                         capture_output=True)
-    out.stderr = out.stderr.decode("utf-8", "replace")
+    if re.search(r"^\.so\s+man\d/", text, re.M):
+        # 含 .so manN/xxx 引用的页：在临时 man 目录结构中渲染，才能解析相对 .so 目标
+        with tempfile.TemporaryDirectory() as td:
+            for m in re.finditer(r"^\.so\s+(man\d)/(\S+)\s*$", text, re.M):
+                tg = os.path.join(ROOT, "zh", m.group(1), m.group(2))
+                if os.path.exists(tg):
+                    dd = os.path.join(td, m.group(1))
+                    os.makedirs(dd, exist_ok=True)
+                    shutil.copy(tg, os.path.join(dd, m.group(2)))
+            dd = os.path.join(td, "man9")
+            os.makedirs(dd, exist_ok=True)
+            with open(os.path.join(dd, cmd + ".9"), "w", encoding="utf-8") as f:
+                f.write(text)
+            out = subprocess.run(["groff", "-man", "-Tutf8", "-c",
+                                  os.path.join("man9", cmd + ".9")],
+                                 capture_output=True, cwd=td)
+            out.stderr = out.stderr.decode("utf-8", "replace")
+    else:
+        out = subprocess.run(["groff", "-man", "-Tutf8", "-c", path],
+                             capture_output=True)
+        out.stderr = out.stderr.decode("utf-8", "replace")
     hard = [l for l in out.stderr.split("\n")
             if l and not any(k in l for k in
                              ("cannot adjust line", "cannot break line",
