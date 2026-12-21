@@ -1,0 +1,965 @@
+.ll 140
+.TH "CRYPTSETUP\-OPEN" "9" "2026-03-11" "cryptsetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup-open, cryptsetup-create, cryptsetup-plainOpen, cryptsetup-luksOpen, cryptsetup-loopaesOpen, cryptsetup-tcryptOpen, cryptsetup-bitlkOpen, cryptsetup-fvault2Open \- 打开加密设备并以指定名称创建映射
+.SH "概述"
+.sp
+\fBcryptsetup \fIopen\fP \-\-type <device_type> [<options>] <device> <name>\fP
+.SH "描述"
+.sp
+打开 <device> 设备支持的
+名为 <name> 的映射（创建该映射）。
+.sp
+设备类型可以是 \fIplain\fP、
+\fIluks\fP（默认）、\fIluks1\fP、
+\fIluks2\fP、\fIloopaes\fP
+或 \fItcrypt\fP。
+.sp
+为向后兼容，\fBopen\fP 命令
+有以下别名：
+.sp
+\fBcreate\fP（参数顺序为 <name> <device>）：open \-\-type plain
+.br
+\fBplainOpen\fP：open \-\-type plain
+.br
+\fBluksOpen\fP：open \-\-type luks
+.br
+\fBloopaesOpen\fP：open \-\-type loopaes
+.br
+\fBtcryptOpen\fP：open \-\-type tcrypt
+.br
+\fBbitlkOpen\fP：open \-\-type bitlk
+.sp
+\fB<options>\fP 与类型相关，
+下文针对各个设备类型分别说明。
+对于 \fBcreate\fP，出于历史原因，
+<name> 与 <device> 参数的顺序互换；
+其他所有别名都使用标准的
+\fB<device> <name>\fP 顺序。
+.SS "PLAIN"
+.sp
+\fBopen \-\-type plain <device> <name>\fP \-\-cipher <spec> \-\-key\-size <bits> \-\-hash <alg>
+.br
+plainOpen <device> <name>（旧语法）
+.br
+create <name> <device>（已过时的语法）
+.sp
+打开 <device> 设备支持的
+名为 <name> 的映射（创建该映射）。
+.sp
+应始终指定 \-\-cipher、\-\-key\-size 选项，
+若不使用密钥文件或密钥环，
+还应指定 \-\-hash，以避免不兼容，
+因为旧版 cryptsetup 的默认值
+可能不同。
+.sp
+plain 格式还允许从 \-\-volume\-key\-keyring
+指定的内核密钥环中获取卷密钥。
+在发出 cryptsetup 命令之前，
+必须先配置好内核密钥环中的密钥，
+因为在 plain 模式下 cryptsetup
+不会向密钥环上传任何密钥。
+对于后续命令（如 resize），
+用户必须确保密钥环中的密钥
+保持不变。
+否则，密钥意外变更后重新加载密钥
+可能导致数据损坏。
+.sp
+\fB<options>\fP 可以是 [\-\-hash, \-\-cipher, \-\-sector\-size, \-\-key\-file, \-\-keyfile\-size, \-\-keyfile\-offset, \-\-key\-size, \-\-offset, \-\-skip, \-\-device\-size, \-\-size, \-\-readonly, \-\-shared, \-\-allow\-discards, \-\-refresh, \-\-timeout, \-\-verify\-passphrase, \-\-iv\-large\-sectors, \-\-volume\-key\-keyring]。
+.sp
+\fB示例：\fP
+.sp
+要将加密设备 /dev/sda10 映射为
+解密设备 /dev/mapper/e1，可以使用：
+.sp
+\fBcryptsetup open \-\-type plain \-\-cipher aes\-cbc\-essiv:sha256 \-\-key\-size 256 \-\-hash sha256 /dev/sda10 e1\fP
+.sp
+之后解密设备可作为普通块设备
+用于挂载文件系统。
+.sp
+要使用预先配置的受信任密钥环
+或加密密钥环中的卷密钥映射设备，
+需要指定含密钥的密钥环，
+并去掉哈希规格，例如使用
+\fB%trusted:mykey\fP：
+.sp
+\fBcryptsetup open \-\-type plain /dev/sda10 e1 \-\-volume\-key\-keyring=%trusted:mykey \-\-cipher aes\-xts\-plain64 \-\-key\-size 256\fP
+.sp
+注意，密钥大小必须与密钥环中
+预先配置的密钥相符。
+.SS "LUKS"
+.sp
+\fBopen <device> <name>\fP
+.br
+open \-\-type <luks1|luks2> <device> <name>（显式请求版本）
+.br
+luksOpen <device> <name>（旧语法）
+.sp
+打开 LUKS 设备 <device>，
+在成功验证所提供的口令后
+建立映射 <name>。
+.sp
+首先在不受 PIN 保护的
+LUKS2 令牌中查找口令。
+如果不存在此类令牌
+（或解锁密钥槽失败），
+且未通过 \-\-key\-file 提供口令，
+命令会交互式提示输入口令。
+.sp
+如果存在有效的 LUKS2 令牌，
+但它需要 PIN 才能解锁
+所分配的密钥槽，
+则除非添加以下选项之一，
+否则不会使用该令牌：\-\-token\-only、
+类型与所需 PIN 保护令牌匹配的
+\-\-token\-type，或 id 与 PIN 保护令牌
+匹配的 \-\-token\-id。
+.sp
+\fB<options>\fP 可以是 [\-\-key\-file, \-\-keyfile\-offset, \-\-keyfile\-size, \-\-readonly, \-\-test\-passphrase, \-\-allow\-discards, \-\-header, \-\-key\-slot, \-\-volume\-key\-file, \-\-token\-id, \-\-token\-only, \-\-token\-type, \-\-disable\-external\-tokens, \-\-disable\-keyring, \-\-disable\-locks, \-\-type, \-\-refresh, \-\-serialize\-memory\-hard\-pbkdf, \-\-unbound, \-\-tries, \-\-timeout, \-\-verify\-passphrase, \-\-persistent, \-\-volume\-key\-keyring, \-\-link\-vk\-to\-keyring, \-\-external\-tokens\-path]。
+.SS "loopAES"
+.sp
+\fBopen \-\-type loopaes <device> <name> \-\-key\-file <keyfile>\fP
+.br
+loopaesOpen <device> <name> \-\-key\-file <keyfile>（旧语法）
+.sp
+打开 loop\-AES 设备 <device>，
+并建立映射 <name>。
+.sp
+如果密钥文件用 GnuPG 加密，
+则必须使用 \-\-key\-file=\-，
+并在使用前先解密，例如：
+\fBgpg \-\-decrypt <keyfile> | cryptsetup loopaesOpen \-\-key\-file=\- <device> <name>\fP。
+.sp
+loop\-AES 扩展无法在真实终端上
+直接输入密钥文件，
+因为密钥以换行符分隔，
+多密钥文件只会读入一部分。
+如果需要在脚本中使用，
+只需使用管道重定向：
+\fBecho $keyfile | cryptsetup loopaesOpen \-\-key\-file=\- <device> <name>\fP。
+.sp
+如有需要，使用 \-\-keyfile\-size
+指定正确的密钥长度。
+.sp
+使用 \-\-offset 指定设备偏移量。
+注意，单位必须以 512 字节扇区计。
+.sp
+使用 \-\-skip 指定 IV 偏移量。
+如果原设备使用了偏移量，
+但在 IV 扇区计算中未使用它，
+则除偏移参数外，
+还必须显式使用 \-\-skip 0。
+.sp
+使用 \-\-hash 覆盖口令哈希的
+默认哈希函数
+（否则会根据密钥大小检测）。
+.sp
+\fB<options>\fP 可以是 [\-\-cipher, \-\-key\-file, \-\-keyfile\-size, \-\-keyfile\-offset, \-\-key\-size, \-\-offset, \-\-skip, \-\-hash, \-\-readonly, \-\-allow\-discards, \-\-refresh]。
+.SS "TrueCrypt 和 VeraCrypt"
+.sp
+\fBopen \-\-type tcrypt <device> <name>\fP
+.br
+tcryptOpen <device> <name>（旧语法）
+.sp
+打开 TCRYPT（兼容 TrueCrypt
+和 VeraCrypt）设备 <device>，
+并建立映射 <name>。
+.sp
+\-\-key\-file 选项允许将文件内容
+与口令组合使用。
+\-\-key\-file 选项可以重复使用。
+注意，使用密钥文件的方式
+与 LUKS 的密钥文件逻辑不同。
+.sp
+如果使用 \-\-cipher 或 \-\-hash 选项，
+则只检查具有指定哈希算法的
+密码链或 PBKDF2 变体。
+这可以加快设备解锁速度
+（但也会泄露容器的一些信息）。
+.sp
+如果将 \-\-header 与 hidden
+或 system 选项组合使用，
+头部文件必须在与原加密容器
+相同的位置包含特定的头部。
+.sp
+\-\-allow\-discards 选项不能与
+\-\-tcrypt\-hidden 选项组合使用。
+对于普通映射，它可能导致
+隐藏卷被销毁
+（隐藏卷对外层卷而言
+看似未使用空间，
+因此这部分空间可能被丢弃）。
+.sp
+\fB<options>\fP 可以是 [\-\-key\-file, \-\-tcrypt\-hidden, \-\-tcrypt\-system, \-\-tcrypt\-backup, \-\-readonly, \-\-test\-passphrase, \-\-allow\-discards, \-\-veracrypt（忽略）, \-\-disable\-veracrypt, \-\-veracrypt\-pim, \-\-veracrypt\-query\-pim, \-\-header, \-\-cipher, \-\-hash, \-\-tries, \-\-timeout, \-\-verify\-passphrase]。
+.SS "BitLocker"
+.sp
+\fBopen \-\-type bitlk <device> <name>\fP
+.br
+bitlkOpen <device> <name>（旧语法）
+.sp
+打开 BITLK（兼容 BitLocker）
+设备 <device>，并建立映射 <name>。
+.sp
+注意，\-\-test\-passphrase 不能与
+\-\-volume\-key\-file 一起使用，
+因为我们无法检查所提供的卷密钥
+对该设备是否正确。
+使用 \-\-volume\-key\-file 时，
+即使所提供的密钥不正确，
+设备也会被打开。
+.sp
+\fB<options>\fP 可以是 [\-\-key\-file, \-\-keyfile\-offset, \-\-keyfile\-size, \-\-key\-size, \-\-readonly, \-\-test\-passphrase, \-\-allow\-discards \-\-volume\-key\-file, \-\-tries, \-\-timeout, \-\-verify\-passphrase]。
+.SS "FileVault2"
+.sp
+\fBopen \-\-type fvault2 <device> <name>\fP
+.br
+fvault2Open <device> <name>（旧语法）
+.sp
+打开 FVAULT2（兼容 FileVault2）
+设备 <device>，并建立映射 <name>。
+.sp
+\fB<options>\fP 可以是 [\-\-key\-file, \-\-keyfile\-offset, \-\-keyfile\-size, \-\-key\-size, \-\-readonly, \-\-test\-passphrase, \-\-allow\-discards \-\-volume\-key\-file, \-\-tries, \-\-timeout, \-\-verify\-passphrase]。
+.SH "选项"
+.sp
+\fB\-\-allow\-discards\fP
+.RS 4
+允许对该设备使用
+discard（TRIM）请求。
+对于带数据完整性保护的
+LUKS2 设备，这也不受支持。
+.sp
+\fB警告：\fP 此命令可能带来
+负面的安全影响，
+因为它会使文件系统层面的操作
+在物理设备上可见。
+例如，如果之后能定位到
+被丢弃的块，
+就可能从物理设备中提取出
+泄露文件系统类型、已用空间等
+信息。
+如有疑虑，请不要使用它。
+.sp
+需要 3.1 或更高版本的内核。
+对于更早的内核，此选项会被忽略。
+.RE
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+抑制所有确认问题。
+请谨慎使用！
+.sp
+如果未指定 \-\-verify\-passphrase 选项，
+此选项还会关闭口令验证。
+.RE
+.sp
+\fB\-\-cipher\fP, \fB\-c\fP \fI<cipher\-spec>\fP
+.RS 4
+为 \fIplain\fP 设备类型
+设置密码规格字符串。
+.sp
+对于 \fItcrypt\fP 设备类型，
+它在查找头部时
+限制所检查的密码链。
+.sp
+\fIcryptsetup \-\-help\fP 显示
+编译时内置的默认值。
+.sp
+如果哈希是密码规格的一部分，
+则它用作 IV 生成的一部分。
+例如，ESSIV 需要哈希函数，
+而 plain64 不需要，
+因此不指定哈希。
+.sp
+对于 XTS 模式，可以选择用
+\-s 选项将密钥大小设为 512 位。
+在相同安全级别下，
+XTS 模式的密钥大小是
+其他模式的两倍。
+.RE
+.sp
+\fB\-\-debug\fP 或 \fB\-\-debug\-json\fP
+.RS 4
+以调试模式运行，
+输出完整的诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.sp
+如果使用 \-\-debug\-json，
+还会打印额外的
+LUKS2 JSON 数据结构。
+.RE
+.sp
+\fB\-\-device\-size\fP \fIsize[units]\fP
+.RS 4
+不使用真实的设备大小，
+而使用指定的值。
+仅可用于 \fIplain\fP 设备类型。
+.sp
+如果未指定单位后缀，
+大小以字节为单位。
+.sp
+单位后缀可以是表示
+512 字节扇区的 S，
+表示以 1024 为基数的单位的
+K/M/G/T（或 KiB、MiB、GiB、TiB），
+或表示以 1000 为基数
+（SI 尺度）的 KB/MB/GB/TB。
+.RE
+.sp
+\fB\-\-disable\-external\-tokens\fP
+.RS 4
+禁用加载外部 LUKS2 令牌的插件。
+.RE
+.sp
+\fB\-\-disable\-keyring\fP
+.RS 4
+不要将卷密钥加载到
+内核密钥环中；
+而是直接将其存储在
+dm\-crypt 目标中。
+此选项仅支持 LUKS2 类型。
+.RE
+.sp
+\fB\-\-disable\-locks\fP
+.RS 4
+禁用磁盘上元数据的锁保护。
+此选项仅对 LUKS2 有效，
+对其他格式会被忽略。
+.sp
+\fB警告：\fP 除非在无法执行锁定
+的受限环境中运行 cryptsetup
+（无法使用 /run 目录），
+否则不要使用此选项。
+.RE
+.sp
+\fB\-\-disable\-veracrypt\fP
+.RS 4
+此选项可用于禁用
+VeraCrypt 兼容模式
+（只识别 TrueCrypt 设备）。
+更多信息请参阅
+\fBcryptsetup\fP(8) 中的
+\fITCRYPT\fP 一节。
+.RE
+.sp
+\fB\-\-external\-tokens\-path\fP \fI<absolute path>\fP
+.RS 4
+覆盖 cryptsetup 搜索外部令牌
+处理程序（或令牌插件）的
+系统目录路径。
+它必须是绝对路径
+（以 \*(Aq/\*(Aq 字符开头）。
+.RE
+.sp
+\fB\-\-hash\fP, \fB\-h\fP \fI<hash\-spec>\fP
+.RS 4
+指定口令哈希。
+仅适用于 \fIplain\fP 和
+\fIloopaes\fP 设备类型。
+.sp
+对于 \fItcrypt\fP 设备类型，
+它在查找头部时限制
+所检查的 PBKDF2 变体。
+.RE
+.sp
+\fB\-\-header\fP \fI<device or file storing the LUKS header>\fP
+.RS 4
+指定存储头部的分离
+（detached）元数据设备或文件。
+.sp
+\fB警告：\fP 不会检查所指定的
+密文设备是否确实属于
+所给出的头部。
+事实上，使用 \-\-header 选项时，
+可以指定任意设备作为密文设备。
+请谨慎使用。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-iv\-large\-sectors\fP
+.RS 4
+以更大的扇区大小
+（如果已设置）而非
+512 字节扇区来计数
+初始化向量（IV）。
+此选项只能与 \fIplain\fP
+设备类型一起使用。
+.sp
+此选项对性能或安全性
+没有任何影响；
+仅在访问来自其他系统、
+需要此选项的不兼容
+现有磁盘映像时使用它。
+.RE
+.sp
+\fB\-\-key\-description\fP \fItext\fP
+.RS 4
+设置密钥环中将用于
+获取口令的密钥描述。
+.RE
+.sp
+\fB\-\-key\-file\fP, \fB\-d\fP \fIfile\fP
+.RS 4
+从文件中读取口令。
+.sp
+如果给出的名称是 \-，
+则从标准输入读取口令。
+在这种情况下，
+读取不会在换行符处停止。
+.sp
+对于 \fIplain\fP 设备类型，
+通过 \-\-key\-file 选项获得的口令
+会直接传入 dm\-crypt。
+而在交互模式（标准输入）下，
+传入 dm\-crypt 的是口令的摘要。
+.sp
+更多信息请参阅
+\fBcryptsetup\fP(8) 中的
+\fINOTES ON PASSPHRASE PROCESSING\fP
+一节。
+.RE
+.sp
+\fB\-\-keyfile\-offset\fP \fIvalue\fP
+.RS 4
+跳过密钥文件开头的
+\fIvalue\fP 字节。
+.RE
+.sp
+\fB\-\-keyfile\-size\fP, \fB\-l\fP \fIvalue\fP
+.RS 4
+从密钥文件中最多读取
+\fIvalue\fP 字节。
+默认读取整个文件，
+上限为编译时内置的最大值，
+可用 \-\-help 查询。
+提供超过编译时内置最大值的数据
+会中止操作。
+.sp
+例如，此选项可用于
+截断尾随的换行符。
+如果同时给出 \-\-keyfile\-offset，
+大小计数从偏移量之后开始。
+.RE
+.sp
+\fB\-\-key\-size\fP, \fB\-s\fP \fIbits\fP
+.RS 4
+以 \fIbits\fP 为单位设置密钥大小。
+参数必须是 8 的倍数。
+可能的密钥大小受所用密码
+和模式的限制。
+.sp
+更多信息请参阅 /proc/crypto。
+注意，/proc/crypto 中的密钥大小
+以字节为单位。
+.sp
+此选项可用于 \fIplain\fP 和
+\fIluks\fP 设备。
+对于正在重新加密的 LUKS2 设备，
+可以使用该参数两次，
+以同时指定旧的和新的卷密钥大小。
+每个 \-\-key\-size 选项对应于
+各自的 \-\-volume\-key\-file 参数
+（也允许最多使用两次）。
+.RE
+.sp
+\fB\-\-key\-slot\fP, \fB\-S\fP \fI<0\-N>\fP
+.RS 4
+此选项选择一个特定的密钥槽，
+将口令与之比对。
+如果所给口令只与另一个密钥槽匹配，
+操作将失败。
+.sp
+密钥槽的最大数量取决于
+LUKS 版本。
+LUKS1 最多可有 8 个密钥槽。
+LUKS2 根据密钥槽区域大小
+和密钥大小最多可有 32 个密钥槽，
+但对于 LUKS2，
+有效的密钥槽 ID 始终可以
+在 0 到 31 之间。
+.RE
+.sp
+\fB\-\-link\-vk\-to\-keyring\fP \fI<keyring description>::<key description>\fP
+.RS 4
+以指定的密钥名称将卷密钥
+链接到密钥环中。
+只有当所请求的操作成功完成时，
+才会链接卷密钥
+（使用 \-\-test\-passphrase 时，
+已验证的卷密钥会被链接到密钥环中，
+而不采取进一步操作）。
+.sp
+\fI<keyring description>\fP 字符串
+必须包含现有的内核密钥环描述。
+密钥环名称可选择以 %: 或
+%keyring: 类型描述为前缀。
+或者，也可以直接以数字密钥 id
+指定密钥环。
+此外，还可以使用以 @ 开头的
+特殊密钥环表示法，
+来选择现有的预定义内核密钥环。
+.sp
+字符串 :: 是用于分隔
+密钥环描述和密钥描述的分隔符。
+.sp
+\fI<key description>\fP 部分描述
+链接到 \fI<keyring description>\fP
+所述密钥环中的卷密钥的
+密钥类型和密钥名称。
+类型可以通过在密钥名称前
+添加 %<type_name>: 前缀来指定。
+如果缺少类型，
+则应用默认的 \fIuser\fP 类型。
+如果同名同类型的密钥已存在
+（已链接到密钥环中），
+它将在此过程中被替换。
+.sp
+另请参阅 \fBkeyctl\fP(1) 的
+\fBKEY IDENTIFIERS\fP 一节。
+.RE
+.sp
+\fB\-\-offset\fP, \fB\-o\fP \fI<number of 512 byte sectors>\fP
+.RS 4
+后端设备中的起始偏移量，
+以 512 字节扇区为单位。
+此选项仅与 plain 或 loopaes
+设备类型相关。
+.RE
+.sp
+\fB\-\-perf\-high_priority\fP
+.RS 4
+将 dm\-crypt 工作队列和写入线程
+设为高优先级。
+这可提高 dm\-crypt 的吞吐量
+和延迟表现，
+同时降低系统的整体响应性。
+.sp
+此选项仅用于低层级的
+dm\-crypt 性能调优，
+仅在需要改变默认的
+dm\-crypt 行为时使用。
+需要 6.10 或更高版本的内核。
+.RE
+.sp
+\fB\-\-perf\-no_read_workqueue\fP, \fB\-\-perf\-no_write_workqueue\fP
+.RS 4
+绕过 dm\-crypt 内部工作队列，
+同步处理读或写请求。
+.sp
+这些选项仅用于低层级的
+dm\-crypt 性能调优，
+仅在需要改变默认的
+dm\-crypt 行为时使用。
+需要 5.9 或更高版本的内核。
+.RE
+.sp
+\fB\-\-perf\-same_cpu_crypt\fP
+.RS 4
+使用提交该 IO 的同一 CPU
+执行加密。
+默认使用无绑定工作队列，
+使加密工作自动在
+可用 CPU 之间均衡。
+.sp
+此选项仅用于低层级的
+dm\-crypt 性能调优，
+仅在需要改变默认的
+dm\-crypt 行为时使用。
+.RE
+.sp
+\fB\-\-perf\-submit_from_crypt_cpus\fP
+.RS 4
+禁用将写入卸载到
+加密之后的单独线程。
+在某些情况下，
+将写 bio 从加密线程卸载到
+单个线程会显著降低性能。
+默认是将写 bio 卸载到同一线程。
+.sp
+此选项仅用于低层级的
+dm\-crypt 性能调优，
+仅在需要改变默认的
+dm\-crypt 行为时使用。
+.RE
+.sp
+\fB\-\-persistent\fP
+.RS 4
+如果与 LUKS2 设备以及
+\fIopen\fP 或 \fIrefresh\fP 等
+激活命令一起使用，
+所指定的激活标志会被持久地
+写入元数据，
+并在下次自动使用，
+即使是普通激活也是如此。
+（无需使用 cryptab 或其他
+系统配置文件。）
+.sp
+如果需要移除某个持久标志，
+请使用 \-\-persistent，
+但不带要移除的标志
+（例如，要禁用持久存储的
+discard 标志，
+请使用不带 \-\-allow\-discards 的
+\-\-persistent）。
+.sp
+只有 \-\-allow\-discards、
+\-\-perf\-same_cpu_crypt、
+\-\-perf\-submit_from_crypt_cpus、
+\-\-perf\-no_read_workqueue、
+\-\-perf\-no_write_workqueue 和
+\-\-integrity\-no\-journal
+可以持久存储。
+.RE
+.sp
+\fB\-\-readonly\fP, \fB\-r\fP
+.RS 4
+建立只读映射。
+.RE
+.sp
+\fB\-\-refresh\fP
+.RS 4
+用一组新参数刷新活动设备。
+更多详情请参阅
+\fBcryptsetup\-refresh\fP(8)。
+.RE
+.sp
+\fB\-\-sector\-size\fP \fIbytes\fP
+.RS 4
+为 \fIplain\fP 设备类型
+设置加密扇区大小。
+它必须是 2 的幂，
+且在 512 \- 4096 字节范围内。
+默认加密扇区大小为 512 字节。
+.sp
+在大多数现代存储设备
+和一些硬件加密加速器上，
+将扇区大小从 512 字节
+增大到 4096 字节
+可提供更好的性能。
+.sp
+注意，使用大于底层存储设备
+物理扇区大小的扇区大小，
+可能在意外断电时导致数据损坏。
+写操作期间断电可能导致
+加密扇区写入仅部分完成，
+使加密数据处于不一致状态，
+无法正确解密。
+.RE
+.sp
+\fB\-\-serialize\-memory\-hard\-pbkdf\fP
+.RS 4
+使用全局锁来串行化
+使用内存硬 PBKDF 的
+密钥槽解锁。
+.sp
+这是针对一种特定情形的
+变通办法：
+多个设备并行激活时，
+系统不报告内存不足，
+而是开始无条件地用
+内存不足杀手（OOM killer）
+停止进程。
+.sp
+除非正在实现带并行设备激活的
+启动环境，
+否则\fB不要使用\fP此开关！
+.RE
+.sp
+\fB\-\-shared\fP
+.RS 4
+为一个公共密文设备
+创建额外的映射。
+支持任意映射。
+此选项仅与 \fIplain\fP
+设备类型相关。
+使用 \-\-offset、\-\-size 和 \-\-skip
+指定映射区域。
+.RE
+.sp
+\fB\-\-size\fP, \fB\-b\fP \fI<number of 512 byte sectors>\fP
+.RS 4
+以 512 字节扇区为单位
+设置设备大小。
+仅可用于 \fIplain\fP 设备类型。
+.RE
+.sp
+\fB\-\-skip\fP, \fB\-p\fP \fI<number of 512 byte sectors>\fP
+.RS 4
+IV 计算中使用的起始偏移量，
+以 512 字节扇区为单位
+（开头要跳过多少个
+加密数据扇区）。
+此选项仅与 plain 或 loopaes
+设备类型相关。
+.sp
+因此，如果 \-\-offset 为 \fIn\fP，
+\-\-skip 为 \fIs\fP，
+则扇区 \fIn\fP
+（加密设备的第一个扇区）
+在 IV 计算中将得到扇区号 \fIs\fP。
+.RE
+.sp
+\fB\-\-tcrypt\-backup\fP, \fB\-\-tcrypt\-hidden\fP, \fB\-\-tcrypt\-system\fP
+.RS 4
+指定将使用哪个 TrueCrypt
+磁盘头部来打开设备。
+更多信息请参阅
+\fBcryptsetup\fP(8) 中的
+\fITCRYPT\fP 一节。
+.sp
+使用 \-\-tcrypt\-system 选项的
+系统加密设备需要特定设置
+才能按预期工作。
+.sp
+TrueCrypt/VeraCrypt 支持
+全系统加密
+（只有分区表未加密）
+或系统分区加密
+（只有系统分区被加密）。
+元数据头部随后包含
+加密区域的偏移量和大小。
+Cryptsetup 需要知道具体的
+分区偏移量来计算加密参数。
+要正确映射分区，
+必须指定真实的分区设备，
+以便 cryptsetup 计算此偏移量。
+.sp
+虽然可以将完整设备用作参数
+（/dev/sdb），
+但应始终优先指定要映射的分区
+（/dev/sdb1），
+因为只有这样才能检测出
+系统分区模式。
+.sp
+对于映射映像（存储在文件中），
+可以将额外的 \-\-header 选项
+与真实分区设备一起使用。
+如果使用了 \-\-header
+（且它与数据映像不同），
+cryptsetup 预期数据映像
+仅包含数据分区的快照。
+.sp
+如果未使用 \-\-header
+（或它指向同一映像），
+cryptsetup 预期该映像
+包含完整磁盘
+（包括分区表）。
+这可以映射一个无法直接
+作为文件系统挂载的
+完整加密区域。
+请优先创建带分区的环回设备
+（\fBlosetup \-P\fP，
+请参阅 \fBlosetup\fP(8) 手册页），
+并使用真实分区（/dev/loopXp1）
+作为设备参数。
+.RE
+.sp
+\fB\-\-test\-passphrase\fP
+.RS 4
+不激活设备，只验证口令。
+使用此选项时，
+设备映射名称不是必需的。
+.RE
+.sp
+\fB\-\-timeout\fP, \fB\-t\fP \fIseconds\fP
+.RS 4
+通过终端输入口令时，
+超时前等待的秒数。
+每次询问口令时它都相关。
+与 \-\-key\-file 一起使用时
+它没有效果。
+.sp
+当系统不应因用户不输入口令
+而停滞时，此选项很有用，
+例如在启动期间。
+默认值为 0 秒，
+表示永远等待。
+.RE
+.sp
+\fB\-\-token\-id\fP
+.RS 4
+指定要使用哪个令牌，
+并允许令牌 PIN 提示
+优先于交互式密钥槽口令提示。
+如果省略，
+在继续进行口令提示之前，
+将检查所有可用令牌
+（不受 PIN 保护的令牌）。
+.RE
+.sp
+\fB\-\-token\-only\fP
+.RS 4
+如果基于令牌的密钥槽解锁失败，
+则不再继续该操作。
+不使用此选项时，
+该操作会询问口令以继续进行。
+.sp
+它允许受 PIN 保护的
+LUKS2 令牌优先于
+交互式密钥槽口令提示。
+.RE
+.sp
+\fB\-\-token\-type\fP \fItype\fP
+.RS 4
+将有资格进行操作的令牌
+限制为特定的令牌 \fItype\fP。
+在未指定 \-\-token\-id 时
+最为有用。
+.sp
+它允许受 PIN 保护的
+LUKS2 \fItype\fP 令牌优先于
+交互式密钥槽口令提示。
+.RE
+.sp
+\fB\-\-tries\fP, \fB\-T\fP
+.RS 4
+应重试输入口令的次数。
+默认是 3 次。
+.RE
+.sp
+\fB\-\-type\fP \fItype\fP
+.RS 4
+指定所需的设备类型，
+更多信息请阅读
+\fBcryptsetup\fP(8) 中的
+\fIBASIC ACTIONS\fP 一节。
+.RE
+.sp
+\fB\-\-unbound\fP
+.RS 4
+仅允许与 \-\-test\-passphrase
+参数一起使用，
+它允许测试未绑定
+LUKS2 密钥槽的口令。
+否则，未绑定密钥槽的口令
+只能在通过 \-\-key\-slot 参数
+选择特定密钥槽时测试。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-veracrypt\fP
+.RS 4
+此选项会被忽略，
+因为默认支持
+VeraCrypt 兼容模式。
+.RE
+.sp
+\fB\-\-veracrypt\-pim\fP, \fB\-\-veracrypt\-query\-pim\fP
+.RS 4
+为 VeraCrypt 设备使用自定义的
+Personal Iteration Multiplier（PIM）。
+更多信息请参阅
+\fBcryptsetup\fP(8) 中的
+\fITCRYPT\fP 一节。
+.RE
+.sp
+\fB\-\-verify\-passphrase\fP, \fB\-y\fP
+.RS 4
+交互式询问口令时，
+询问两次，
+如果两次输入不匹配则报错。
+建议在首次创建 \fIplain\fP
+类型映射时使用。
+从文件或标准输入输入时
+会被忽略。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.sp
+\fB\-\-volume\-key\-file\fP \fIfile\fP, \-\-master\-key\-file file（已过时的别名）
+.RS 4
+使用存储在文件中的卷密钥。
+.sp
+这允许在不给出口令的情况下
+打开 \fIluks\fP 和 \fIbitlk\fP
+设备类型。
+.sp
+对于正在重新加密的设备，
+该选项可以使用两次，
+以同时指定旧的和新的卷密钥。
+使用该选项两次时，
+请确保将每个 \-\-volume\-key\-file 选项
+与各自的 \-\-key\-size 参数配对。
+.RE
+.sp
+\fB\-\-volume\-key\-keyring\fP \fI<key description>\fP
+.RS 4
+使用存储在密钥环中的卷密钥。
+这允许在不给出口令的情况下
+打开 \fIluks\fP 和 \fIplain\fP
+设备类型。
+.sp
+对于 LUKS，密钥及相关类型
+必须可从用户空间读取，
+以便在激活前验证卷密钥摘要。
+对于正在重新加密的设备，
+该选项可以使用两次，
+以同时指定旧的和新的卷密钥。
+.sp
+对于 PLAIN 类型，
+用户必须确保密钥环中的密钥
+自激活以来保持不变。
+否则，密钥意外变更后
+重新加载密钥可能导致数据损坏。
+.sp
+\fI<key description>\fP 使用
+与 keyctl 兼容的语法。
+它可以是数字密钥 ID，
+也可以是格式为
+\fI%<key type>:<key name>\fP
+的字符串名称。
+另请参阅 \fBkeyctl\fP(1) 的
+\fBKEY IDENTIFIERS\fP 一节。
+未指定 \fI%<key type>:\fP 前缀时，
+我们假定密钥类型为
+\fIuser\fP（默认类型）。
+.RE
+.SH "报告缺陷"
+.sp
+请通过 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+报告缺陷，或在
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "。"
+中报告。
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8) 和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "。"
+的一部分。
