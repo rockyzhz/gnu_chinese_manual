@@ -1,0 +1,2216 @@
+.ll 140
+.TH "XFS_IO" "9" "" "" "系统管理命令"
+.SH "名称"
+xfs_io \- 调试 XFS 文件系统的 I/O 路径
+.SH "概述"
+.B xfs_io
+[
+.B \-adfimrRstxT
+] [
+.B \-c
+.I cmd
+] ... [
+.B \-C
+.I cmd
+] ... [
+.B \-p
+.I prog
+]
+.I [ file ]
+.br
+.B xfs_io \-V
+.SH "描述"
+.B xfs_io
+是一个调试工具，类似于
+.BR xfs_db (8)，
+但旨在检查常规文件的
+I/O 路径，而不是原始的
+XFS 卷本身。
+这些代码路径不仅包括
+操作文件时显而易见的
+read/write/mmap 接口，
+还涵盖所有 XFS 扩展
+（例如空间预分配、
+额外的 inode 标志等）。
+.SH "选项"
+.B xfs_io
+命令可以交互运行
+（默认），也可以作为
+命令行参数运行。
+交互模式始终在当前
+打开的文件上运行命令，
+而从命令行运行的命令
+可以在所有打开的文件上
+重复执行，而不是仅在
+当前打开的文件上执行。
+一般而言，对文件内容或
+状态进行操作的命令，
+会迭代所有打开的文件。
+相反，对文件系统或
+系统范围状态进行操作的
+命令，无论当前打开了
+多少个文件，都只会在
+当前文件上运行。
+命令行上可以给出多个
+参数，它们按给定的
+顺序运行。所有命令都
+运行完后，程序退出。
+.TP 1.0i
+.BI \-c " cmd"
+在当前所有打开的文件上
+运行指定的命令。
+为保持与历史用法的
+兼容性，无法在所有
+打开的文件上运行的命令
+仍会运行，但只在当前
+打开的文件上执行一次。
+可以给出多个
+.B \-c
+参数，并且可以与
+.B \-C
+命令以任意顺序在
+命令行上交错出现。
+.TP
+.BI \-C " cmd"
+仅在当前打开的文件上
+运行指定的命令。
+可以给出多个
+.B \-C
+参数，并且可以与
+.B \-c
+命令以任意顺序在
+命令行上交错出现。
+.TP
+.BI \-p " prog"
+设置提示符和某些
+错误消息所用的程序名，
+默认值为
+.BR xfs_io 。
+.TP
+.B \-f
+如果
+.I file
+尚不存在，则创建它。
+.TP
+.B \-r
+最初以只读方式打开
+.I file 。
+如果
+.I file
+是不可变的或仅追加的，
+则必须使用此选项。
+.TP
+.B \-i
+启动一个空闲线程。
+此空闲线程的目的是
+测试多线程进程的 io。
+对于单线程进程，
+文件表不共享，文件结构
+也不进行引用计数。
+派生一个空闲线程有助于
+检测文件结构引用泄漏。
+.TP
+.B \-x
+专家模式。危险命令
+仅在此模式下可用。
+这些命令往往还需要
+额外的权限。
+.TP
+.B \-V
+打印版本号并退出。
+.PP
+下面描述的其他
+.BR open (2)
+选项也可以在命令行上使用。
+.SH "概念"
+.B xfs_io
+维护若干打开的文件和
+内存映射。
+文件最初可以在命令行上
+打开（可选），之后也
+可以打开其他文件。
+.PP
+.B xfs_io
+命令可以分为三组。
+有些命令旨在进行常规
+文件 I/O——读取、写入、
+同步、空间预分配等。
+.PP
+第二组命令用于操作
+文件的内存映射区域——
+映射、访问、存储、
+取消映射、刷新等。
+.PP
+其余命令用于导航和
+显示与打开的文件、映射
+以及它们所在的文件系统
+相关的数据结构。
+.PP
+许多命令都有详尽的
+在线帮助。使用
+.B help
+命令可了解任一命令的
+更多详情。
+.SH "文件 I/O 命令"
+.TP
+.BI "file [ " N " ]"
+显示所有打开文件的列表，
+并（可选）切换到另一个
+当前打开的文件。
+.TP
+.BI "open [[ \-acdfrstRTPL ] " path " ]"
+关闭当前文件，并改为
+打开由
+.I path
+指定的文件。无参数时，
+显示当前文件的统计信息
+——参见
+.B stat
+命令。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-a
+以仅追加方式打开
+（O_APPEND）。
+.TP
+.B \-d
+为直接 I/O 打开
+（O_DIRECT）。
+.TP
+.B \-f
+如果文件尚不存在，
+则创建它（O_CREAT）。
+.TP
+.B \-r
+以只读方式打开
+（O_RDONLY）。
+.TP
+.B \-s
+为同步 I/O 打开
+（O_SYNC）。
+.TP
+.B \-t
+打开时截断（O_TRUNC）。
+.TP
+.B \-n
+如有可能，以非阻塞
+模式打开（O_NONBLOCK）。
+.TP
+.B \-T
+创建一个未链接到文件
+系统命名空间的临时文件
+（O_TMPFILE）。传入的
+路径名必须指向一个目录，
+该目录被视为新建的
+不可见文件的虚拟父目录。
+不能与
+.B \-r
+选项一起使用。
+.TP
+.B \-R
+打开文件后，如果它
+尚未被标记为实时 XFS
+文件，则将其标记为
+实时 XFS 文件。
+.TP
+.B \-P
+仅将路径作为引用对象
+打开（O_PATH）。这与
+除
+.BR \-L
+外指定其他 O_xxx 标志的
+其他标志不兼容。
+.TP
+.B \-L
+不跟随符号链接
+（O_NOFOLLOW）。这与
+除
+.BR \-P
+外指定其他 O_xxx 标志的
+其他标志不兼容。
+.PD
+.RE
+.TP
+.B o
+参见
+.B open
+命令。
+.TP
+.B close
+关闭当前打开的文件，
+并将下一个打开的文件
+标记为当前文件
+（如果存在）。
+.TP
+.B c
+参见
+.B close
+命令。
+.TP
+.B chmod \-r | \-w
+更改当前打开文件的模式。
+.B \-r
+选项将文件权限设置为
+只读（0444），而
+.B \-w
+选项将文件权限设置为
+读写（0644）。这使
+xfs_io 能够在文件权限
+与打开文件描述符的
+读写模式之间制造不匹配，
+以检验各种系统调用内部
+的权限检查。
+.TP
+.BI "pread [ \-b " bsize " ] [ \-qUv ] [ \-FBR [ \-Z " seed " ] ] [ \-V " vectors " ] " "offset length"
+以指定的块大小，
+从给定的
+.IR offset
+处读取一段字节范围。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-b
+可用于设置
+.BR read (2)
+请求将被拆分成的块大小。
+默认块大小为 4096 字节。
+.TP
+.B \-q
+安静模式，不向标准
+输出写入任何内容。
+.TP
+.B \-U
+使用
+.IR RWF_DONTCACHE
+执行
+.BR preadv2 (2)
+调用。
+.TP
+.B \-v
+读取后转储缓冲区的内容，
+默认仅转储实际读取的
+字节数。
+.TP
+.B \-F
+以正向顺序方向读取缓冲区。
+.TP
+.B \-B
+以反向顺序方向读取缓冲区。
+.TP
+.B \-R
+以随机顺序读取给定
+范围内的缓冲区。
+.TP
+.B \-Z seed
+指定随机读取所用的
+随机数种子。
+.TP
+.B \-V vectors
+使用向量化 IO 读取
+系统调用
+.BR preadv (2)，
+使用若干个块大小长度的
+iovec。iovec 的数量由
+.I vectors
+参数设置。
+.PD
+.RE
+.TP
+.B r
+参见
+.B pread
+命令。
+.TP
+.BI "pwrite [ \-i " file " ] [ \-qAdDwNOUW ] [ \-s " skip " ] [ \-b " size " ] [ \-S " seed " ] [ \-FBR [ \-Z " zeed " ] ] [ \-V " vectors " ] " "offset length"
+以指定的块大小，
+从给定的
+.IR offset
+处写入一段字节范围。
+写入的字节可以是设定的
+模式，也可以先从另一个
+文件读入再写入。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-i
+允许指定一个输入
+.I file
+作为要写入数据的来源。
+.TP
+.B \-q
+安静模式，不向标准
+输出写入任何内容。
+.TP
+.B \-d
+在读取输入文件时，
+使用直接 I/O，而不是
+通常的缓冲 I/O。
+.TP
+.B \-w
+所有写入完成后调用
+.BR fdatasync (2)
+（计入计时结果）
+.TP
+.B \-N
+使用
+.IR RWF_NOWAIT
+执行
+.BR pwritev2 (2)
+调用。
+.TP
+.B \-D
+使用
+.IR RWF_DSYNC
+执行
+.BR pwritev2 (2)
+调用。
+.TP
+.B \-A
+使用
+.IR RWF_ATOMIC
+执行
+.BR pwritev2 (2)
+调用。
+.TP
+.B \-U
+使用
+.IR RWF_DONTCACHE
+执行
+.BR pwritev2 (2)
+调用。
+.TP
+.B \-O
+执行一次 pwrite 并返回
+（可能为部分的）写入字节数。
+.TP
+.B \-W
+所有写入完成后调用
+.BR fsync (2)
+（计入计时结果）
+.TP
+.B \-s
+指定在开始读取之前，
+从输入文件开头
+.I skip
+的字节数。
+.TP
+.B \-b
+用于设置
+.BR write (2)
+请求将被拆分成的块大小。
+默认块大小为 4096 字节。
+.TP
+.B \-S
+用于设置（重复的）填充
+模式，当要写入的数据
+不来自文件时使用它。
+默认缓冲区填充模式值为
+0xcdcdcdcd。
+.TP
+.B \-F
+以正向顺序方向写入缓冲区。
+.TP
+.B \-B
+以反向顺序方向写入缓冲区。
+.TP
+.B \-R
+以随机顺序写入给定
+范围内的缓冲区。
+.TP
+.B \-Z seed
+指定随机写入所用的
+随机数种子
+.TP
+.B \-V vectors
+使用向量化 IO 写入
+系统调用
+.BR pwritev (2)，
+使用若干个块大小长度的
+iovec。iovec 的数量由
+.I vectors
+参数设置。
+.RE
+.PD
+.TP
+.B w
+参见
+.B pwrite
+命令。
+.TP
+.BI "bmap [ \-adelpv ] [ \-n " nx " ]"
+打印当前打开文件的块映射。
+完整的文档请参阅
+.BR xfs_bmap (8)
+手册页。
+.TP
+.BI "fiemap [ \-alv ] [ \-n " nx " ] [ " offset " [ " len " ]]"
+使用 fiemap ioctl 打印
+当前打开文件的块映射。
+选项的行为如
+.BR xfs_bmap (8)
+手册页中所述。
+.PP
+.RS
+可选地，此命令还支持
+传入开始映射的起始偏移
+以及该区域的长度。
+内核将返回与所请求范围
+相交的任何完整区段，
+.B fiemap
+命令将完整地打印它们。
+如果所请求的范围在
+一个空洞中开始或结束，
+.B fiemap
+将打印该空洞，并将其
+截断到所请求的范围。
+.RE
+.TP
+.BI "extsize [ \-R | \-D ] [ " value " ]"
+显示和/或修改为当前
+打开的文件分配空间时
+使用的首选区段大小。
+如果指定了
+.B \-R
+选项，则对当前打开文件
+下方的所有目录条目
+进行递归下降
+.RB ( \-D
+可用于将输出限制为
+仅目录）。
+如果目标文件是一个目录，
+则为该目录设置继承的
+区段大小（在该目录中
+创建的新文件继承该
+区段大小）。
+.I value
+应以字节为单位指定，
+或使用常用的单位后缀
+之一（k、m、g、b 等）。
+区段大小始终以字节为
+单位报告。
+.TP
+.BI "cowextsize [ \-R | \-D ] [ " value " ]"
+显示和/或修改为当前
+打开的文件分配空间时
+使用的首选写时复制
+区段大小。如果指定了
+.B \-R
+选项，则对当前打开文件
+下方的所有目录条目
+进行递归下降
+.RB ( \-D
+可用于将输出限制为
+仅目录）。
+如果目标文件是一个目录，
+则为该目录设置继承的
+CoW 区段大小（在该目录中
+创建的新文件继承该
+CoW 区段大小）。
+.I value
+应以字节为单位指定，
+或使用常用的单位后缀
+之一（k、m、g、b 等）。
+区段大小始终以字节为
+单位报告。
+.TP
+.BI "allocsp " size " 0"
+使用
+.BR xfsctl (3)
+手册页中描述的
+XFS_IOC_ALLOCSP/XFS_IOC_FREESP
+系统调用，将文件大小
+设置为
+.I size ，
+并将分配的任何额外
+空间清零。
+.B allocsp
+和
+.B freesp
+的作用完全相同。
+
+自 Linux 5.17 起，
+这些命令不再受支持。
+.TP
+.BI "freesp " size " 0"
+参见
+.B allocsp
+命令。
+.TP
+.BI "fadvise [ \-r | \-s | [[ \-d | \-n | \-w ] " "offset length " ]]
+在支持它的平台上，
+允许就文件上预期的
+I/O 模式向系统给出提示。
+某些建议命令需要范围
+参数（见下文 [*]），
+其他命令则必须没有
+范围参数。
+无参数时，隐含
+POSIX_FADV_NORMAL 建议
+（默认预读）。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-d
+近期内不会再访问该数据
+（POSIX_FADV_DONTNEED[*]）。
+.TP
+.B \-n
+数据将被访问一次且
+不会被重用
+（POSIX_FADV_NOREUSE[*]）。
+.TP
+.B \-r
+预期以随机顺序访问数据
+（POSIX_FADV_RANDOM），
+这会将预读设置为零。
+.TP
+.B \-s
+预期以顺序顺序访问数据
+（POSIX_FADV_SEQUENTIAL），
+这会使文件上的默认
+预读加倍。
+.TP
+.B \-w
+建议指定的数据将再次
+被需要（POSIX_FADV_WILLNEED[*]），
+这会强制最大预读。
+.RE
+.PD
+.TP
+.B fdatasync
+调用
+.BR fdatasync (2)
+将文件的内存中数据
+刷新到磁盘。
+.TP
+.B fsync
+调用
+.BR fsync (2)
+将所有内存中文件状态
+刷新到磁盘。
+.TP
+.B s
+参见
+.B fsync
+命令。
+.TP
+.BI "sync_range [ \-a | \-b | \-w ] offset length "
+在支持它的平台上，
+允许控制将文件的一个
+范围同步到磁盘。
+无选项时，在提供的范围上
+隐含 SYNC_FILE_RANGE_WRITE。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-a
+写入后等待给定范围内的
+IO 完成
+（SYNC_FILE_RANGE_WAIT_AFTER）。
+.TP
+.B \-b
+写入前等待给定范围内的
+IO 完成
+（SYNC_FILE_RANGE_WAIT_BEFORE）。
+.TP
+.B \-w
+启动给定范围内脏数据的
+回写（SYNC_FILE_RANGE_WRITE）。
+.RE
+.PD
+.TP
+.B sync
+调用
+.BR sync (2)
+将所有文件系统的
+内存中数据刷新到磁盘。
+.TP
+.B syncfs
+调用
+.BR syncfs (2)
+将此文件系统的
+内存中数据刷新到磁盘。
+.TP
+.BI resvsp " offset length"
+使用
+.BR xfsctl (3)
+手册页中描述的
+XFS_IOC_RESVSP 系统调用，
+为文件的一部分分配
+保留的、未写入的空间。
+.TP
+.BI unresvsp " offset length"
+使用
+.BR xfsctl (3)
+手册页中描述的
+XFS_IOC_UNRESVSP 系统调用，
+释放文件一部分的
+保留空间。
+.TP
+.BI "falloc [ \-k ]" " offset length"
+使用
+.BR fallocate (2)
+手册页中描述的
+fallocate 例程，
+为文件的一部分分配
+保留的、未写入的空间。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-k
+将设置
+.BR fallocate (2)
+中描述的
+FALLOC_FL_KEEP_SIZE 标志。
+.PD
+.RE
+.TP
+.BI fcollapse " offset length"
+如
+.BR fallocate (2)
+手册页中所述，使用
+FALLOC_FL_COLLAPSE_RANGE 标志
+调用 fallocate，以释放
+块并通过将数据块移入
+空洞来消除此过程中
+产生的空洞。
+.TP
+.BI finsert " offset length"
+如
+.BR fallocate (2)
+手册页中所述，使用
+FALLOC_FL_INSERT_RANGE 标志
+调用 fallocate，以通过
+移动数据块来创建空洞。
+.TP
+.BI fpunch " offset length"
+如
+.BR fallocate (2)
+手册页中所述，通过使用
+FALLOC_FL_PUNCH_HOLE 标志
+调用 fallocate，在文件中
+打孔（释放）块。
+.TP
+.BI funshare " offset length"
+如
+.BR fallocate (2)
+手册页中所述，使用
+FALLOC_FL_UNSHARE_RANGE 标志
+调用 fallocate，以取消
+共享该范围内的所有
+共享块。
+.TP
+.BI "fzero [ \-k ]" " offset length"
+如
+.BR fallocate (2)
+手册页中所述，使用
+FALLOC_FL_ZERO_RANGE 标志
+调用 fallocate，以分配
+并清零该范围内的块。
+使用
+.B -k
+选项时，还使用
+FALLOC_FL_KEEP_SIZE 标志。
+.TP
+.BI fwzero " offset length"
+如
+.BR fallocate (2)
+手册页中所述，使用
+FALLOC_FL_WRITE_ZEROES 标志
+调用 fallocate，以通过
+提交写零来分配并清零
+该范围内的块。
+.TP
+.BI zero " offset length"
+如
+.BR xfsctl (3)
+手册页中所述，使用
+.B XFS_IOC_ZERO_RANGE
+调用 xfsctl，以分配并
+清零该范围内的块。
+.TP
+.BI truncate " offset"
+使用
+.BR ftruncate (2)
+在给定偏移处截断当前文件。
+.TP
+.BI "sendfile [ \-q ] \-i " srcfile " | \-f " N " [ " "offset length " ]
+在支持它的平台上，
+允许在两个文件描述符
+之间进行直接的内核内复制。
+当前打开的文件是目标，
+源必须指定为另一个
+打开的文件
+.RB ( \-f )
+或通过路径指定
+.RB ( \-i )。
+.RS 1.0i
+.B \-q
+安静模式，不向标准
+输出写入任何内容。
+.RE
+.TP
+.BI "readdir [ -v ] [ -o " offset " ] [ -l " length " ] "
+从目录的给定偏移处
+读取一段目录条目范围。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-v
+详细模式——转储
+.BR readdir (3)
+中定义的 dirent 内容
+.TP
+.B \-o
+指定起始
+.I offset
+.TP
+.B \-l
+指定要读取的总
+.I length
+（以字节为单位）
+.RE
+.PD
+.TP
+.BI "seek  \-a | \-d | \-h [ \-r ] [ \-s ] offset"
+在支持
+.BR lseek (2)
+的
+.B SEEK_DATA
+和
+.B SEEK_HOLE
+选项的平台上，显示
+指定段的偏移。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-a
+显示从指定的
+.B offset
+开始的
+.B data
+和
+.B hole
+两类段。
+.TP
+.B \-d
+显示从指定的
+.B offset
+开始的
+.B data
+段。
+.TP
+.B \-h
+显示从指定的
+.B offset
+开始的
+.B hole
+段。
+.TP
+.B \-r
+递归显示从指定的
+.B offset
+开始的所有指定段。
+.TP
+.B \-s
+显示起始 lseek(2) 偏移。
+当同时显示数据和空洞，
+或进行递归显示时，
+此偏移将是一个计算值。
+.RE
+.PD
+.TP
+.BI "reflink  [ \-C ] [ \-q ] src_file [src_offset dst_offset length]"
+在支持
+.B FICLONERANGE
+或
+.B BTRFS_IOC_CLONE_RANGE
+ioctl 的文件系统上，
+将打开文件中偏移
+.I dst_offset
+处的
+.I length
+字节，映射到文件
+.I src_file
+中偏移
+.I src_offset
+处所映射的相同物理块，
+替换那里可能已有的
+任何内容。如果程序写入
+任一文件的 reflink 块
+范围，脏块将在受影响的
+文件中被克隆、写入并
+重新映射（“写时复制”），
+而其他文件保持不变。
+如果省略 src_offset、
+dst_offset 和 length，
+src_file 的所有内容都将
+被 reflink 到打开的文件中。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-C
+以紧凑格式打印计时统计信息。
+.TP
+.B \-q
+完全不打印计时统计信息。
+.RE
+.PD
+.TP
+.BI "dedupe  [ \-C ] [ \-q ] src_file src_offset dst_offset length"
+在支持
+.B FIDEDUPERANGE
+或
+.B BTRFS_IOC_FILE_EXTENT_SAME
+ioctl 的文件系统上，
+将打开文件中偏移
+.I dst_offset
+处的
+.I length
+字节，映射到文件
+.I src_file
+中偏移
+.I src_offset
+处所映射的相同物理块，
+但仅当两个范围的内容
+相同时才这样做。
+这称为基于块的去重。
+如果程序写入任一文件的
+reflink 块范围，脏块将
+在受影响的文件中被克隆、
+写入并重新映射
+（“写时复制”），而其他
+文件保持不变。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-C
+以紧凑格式打印计时统计信息。
+.TP
+.B \-q
+完全不打印计时统计信息。
+.RE
+.PD
+.TP
+.BI "copy_range [ -s " src_offset " ] [ -d " dst_offset " ] [ -l " length " ] src_file | \-f " N
+在支持
+.BR copy_file_range (2)
+系统调用的文件系统上，
+将数据从源文件复制到
+当前打开的文件。
+源必须通过路径指定
+.RB ( src_file )
+或指定为另一个打开的文件
+.RB ( \-f )。
+如果未指定
+.I length ，
+此命令将数据从
+.I src_offset
+复制到
+.BI src_file
+的末尾，复制到 dst_file 中
+.IR dst_offset
+处。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-s
+从
+.IR src_offset
+开始，从
+.I src_file
+复制数据。
+.TP
+.B \-d
+从
+.IR dst_offset
+开始，将数据复制到
+打开的文件中。
+.TP
+.B \-l
+复制至多
+.I length
+字节的数据。
+.RE
+.PD
+.TP
+.BI swapext " donor_file "
+在文件之间交换区段 fork。
+当前打开的文件是目标。
+捐赠文件通过路径指定。
+注意，文件数据不会被
+复制（文件内容随 fork
+一起移动）。
+.TP
+.BI "exchangerange [OPTIONS]" donor_file "
+在文件之间交换内容。
+当前打开的文件是目标。
+捐赠文件通过路径指定。
+注意，文件数据不会被
+复制（文件内容随 fork
+一起移动）。
+选项包括：
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.TP
+.B \-C
+以紧凑格式打印计时信息。
+.TP
+.B \-c
+仅当 file2 未发生变化时
+才交换内容。
+.TP
+.BI \-d " dest_offset"
+从
+.IR dest_offset
+开始，与打开的文件
+交换区段。
+.TP
+.B \-f
+将已更改的文件数据和
+文件元数据刷新到磁盘。
+.TP
+.BI \-l " length"
+交换至多
+.I length
+字节的数据。
+.TP
+.B \-n
+执行所有参数验证检查，
+但不更改任何内容。
+.TP
+.BI \-s " src_offset"
+从
+.IR src_offset
+开始，与捐赠文件交换区段。
+.TP
+.B \-t
+打印计时信息。
+.TP
+.B \-w
+仅交换所提供文件中
+已写入的范围。
+.RE
+.PD
+.TP
+.BI "set_encpolicy [ \-c " mode " ] [ \-n " mode " ] [ \-f " flags " ] [ \-s " log2_dusize " ] [ \-v " version " ] [ " keyspec " ]"
+在支持加密的文件系统上，
+为当前文件分配一个
+加密策略。
+.I keyspec
+是一个十六进制字符串，
+指定要使用的加密密钥。
+对于 v1 加密策略，
+.I keyspec
+必须是 16 个字符的
+十六进制字符串（8 字节）。
+对于 v2 策略，
+.I keyspec
+必须是 32 个字符的
+十六进制字符串（16 字节）。
+如果未指定，则使用
+全零值。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.BI \-c " mode"
+内容加密模式
+（例如 AES-256-XTS）
+.TP
+.BI \-n " mode"
+文件名加密模式
+（例如 AES-256-CTS）
+.TP
+.BI \-f " flags"
+策略标志（数值）
+.TP
+.BI \-s " log2_dusize"
+数据单元大小的 log2。
+v1 策略不支持。
+.TP
+.BI \-v " version"
+策略版本。根据
+.IR keyspec
+的长度，默认为 1 或 2；
+如果未指定
+.I keyspec ，
+则默认为 1。
+.RE
+.PD
+.TP
+.BI "get_encpolicy [ \-1 ] [ \-t ]"
+在支持加密的文件系统上，
+显示当前文件的加密策略。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.BI \-1
+仅使用旧 ioctl 获取
+加密策略。这仅当文件
+具有 v1 加密策略时
+才有效。
+.TP
+.BI \-t
+测试是否支持 v2 加密策略。
+打印“supported”、
+“unsupported”或一条
+错误消息。
+.RE
+.PD
+.TP
+.BI "add_enckey [ \-d " descriptor " ] [ \-k " key_id " ]"
+在支持加密的文件系统上，
+向包含当前打开文件的
+文件系统添加一个加密密钥。
+默认情况下，从标准输入
+读取二进制形式的原始密钥
+（通常为 64 字节长）。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.BI \-d " descriptor"
+密钥描述符，为 16 个
+字符的十六进制字符串
+（8 字节）。如果给出，
+该密钥将可供使用此
+描述符的 v1 加密策略使用。
+否则，该密钥将作为
+v2 策略密钥添加，
+成功时将打印生成的
+“密钥标识符”。
+.TP
+.BI \-k " key_id"
+类型为
+“fscrypt-provisioning”的
+内核密钥环密钥的 ID。
+如果给出，原始密钥将
+从此处获取，而不是
+从标准输入获取。
+.RE
+.PD
+.TP
+.BI "rm_enckey [ -a ] " keyspec
+在支持加密的文件系统上，
+从包含当前打开文件的
+文件系统中删除一个加密密钥。
+.I keyspec
+是一个十六进制字符串，
+指定要删除的密钥，
+为 16 个字符的“密钥描述符”
+或 32 个字符的“密钥标识符”。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.BI \-a
+为所有已添加该密钥的
+用户删除该密钥，而不仅仅
+是当前用户。这是一个
+特权操作。
+.RE
+.PD
+.TP
+.BI "enckey_status " keyspec
+在支持加密的文件系统上，
+显示一个加密密钥的状态。
+.I keyspec
+是一个十六进制字符串，
+指定要显示其状态的密钥，
+为 16 个字符的“密钥描述符”
+或 32 个字符的“密钥标识符”。
+.TP
+.BR lsattr " [ " \-R " | " \-D " | " \-a " | " \-v " ]"
+列出当前打开文件上的
+扩展 inode 标志。如果
+指定了
+.B \-R
+选项，则对当前打开文件
+下方的所有目录条目
+进行递归下降
+.RB ( \-D
+可用于将输出限制为
+仅目录）。
+这是深度优先下降，
+它不跟随符号链接，
+也不跨越挂载点。
+
+当前的 inode 标志字母
+记录如下。有关它们含义的
+更多详情，请参阅
+.BR ioctl_xfs_fsgetxattr "(2)"
+文档。
+
+.PD 0
+.RS
+.TP 0.5i
+.B r
+实时文件（XFS_XFLAG_REALTIME）
+
+.TP
+.B p
+预分配（XFS_XFLAG_PREALLOC）
+
+.TP
+.B i
+不可变（XFS_XFLAG_IMMUTABLE）
+
+.TP
+.B a
+仅追加（XFS_XFLAG_APPEND）
+
+.TP
+.B s
+同步文件写入（XFS_XFLAG_SYNC）
+
+.TP
+.B A
+noatime（XFS_XFLAG_NOATIME）
+
+.TP
+.B d
+nodump（XFS_XFLAG_NODUMP）
+
+.TP
+.B t
+继承实时标志（XFS_XFLAG_RTINHERIT）"
+
+.TP
+.B P
+继承项目 id（XFS_XFLAG_PROJINHERIT）
+
+.TP
+.B n
+禁止创建符号链接（XFS_XFLAG_NOSYMLINKS）
+
+.TP
+.B e
+区段大小提示（XFS_XFLAG_EXTSIZE）
+
+.TP
+.B E
+继承区段大小提示（XFS_XFLAG_EXTSZINHERIT）
+
+.TP
+.B f
+nodefrag（XFS_XFLAG_NODEFRAG）
+
+.TP
+.B S
+filestream 分配器（XFS_XFLAG_FILESTREAM）
+
+.TP
+.B x
+直接访问持久内存（XFS_XFLAG_DAX）
+
+.TP
+.B C
+写时复制区段提示（XFS_XFLAG_COWEXTSIZE）
+
+.TP
+.B X
+具有扩展属性（XFS_XFLAG_HASATTR）
+.RE
+
+.TP
+.BR chattr " [ " \-R " | " \-D " ] [ " + / \-riasAdtPneEfSxC " ]"
+更改当前打开文件上的
+扩展 inode 标志。
+.B \-R
+和
+.B \-D
+选项的含义与上文相同。
+
+inode 标志字母列表见
+上文的
+.B lsattr
+命令。
+
+.TP
+.BI "flink " path
+将当前打开的文件描述符
+链接到文件系统命名空间中。
+.TP
+.BR stat " [ " \-v "|" \-r " ]"
+当前文件上来自
+.BR stat (2)
+和 XFS_IOC_GETXATTR
+系统调用的选定统计信息。
+如果指定了
+.B \-v
+选项，还会显示 atime
+（上次访问）、mtime
+（上次修改）和 ctime
+（上次更改）时间戳。
+.B \-r
+选项转储 stat 结构中的
+原始字段。
+.TP
+.BI "statx [ \-v|\-r ][ \-m " basic " | \-m " all " | -m " <mask> " ][ \-FD ]"
+当前文件上来自
+.BR stat (2)
+和 XFS_IOC_GETXATTR
+系统调用的选定统计信息。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-v
+显示时间戳。
+.TP
+.B \-r
+转储原始 statx 结构值。
+.TP
+.B \-m basic
+将 statx 调用的字段掩码
+设置为 STATX_BASIC_STATS。
+.TP
+.B \-m all
+设置 statx 调用字段掩码中
+除 STATX__RESERVED 外的
+所有位。
+如果未指定
+.B -m
+参数，默认值为
+STATX_BASIC_STATS 和
+STATX_BTIME。
+.TP
+.B \-m <mask>
+为 statx 调用指定一个
+数值字段掩码。
+.TP
+.BI "\-m +" value
+将此值添加到 statx
+字段值中。
+值可以是数值，也可以是
+描述所需字段的单词。
+可识别单词的列表见
+help 命令的输出。
+.TP
+.BI "\-m -" value
+从 statx 字段值中
+删除此值。
+.TP
+.BI "\-m +" value ",-" value
+向 statx 字段值添加和
+删除多个值。
+.TP
+.B \-F
+强制属性与服务器同步。
+.TP
+.B \-D
+不将属性与服务器同步。
+.PD
+.RE
+.TP
+.BR chproj " [ " \-R | \-D " ]"
+修改与当前路径关联的
+项目标识符。
+.B \-R
+选项将在当前路径为目录时
+递归下降。
+.B \-D
+选项也将递归下降，
+仅在子目录上设置修改项目。
+有关项目标识符的更多信息，
+请参阅
+.BR xfs_quota (8)
+手册页。
+.TP
+.BR lsproj " [ " \-R | \-D " ]"
+显示与当前路径关联的
+项目标识符。
+.B \-R
+和
+.B \-D
+选项的行为如上文
+.B chproj
+中所述。
+.TP
+.BR parent " [ " \-fpz " ] [ " \-b " bufsize ] [ " \-i " ino ] [ " \-n " name ] [" " ino gen " "]"
+默认情况下，此命令打印
+指向当前文件 inode 的
+所有硬链接的父 inode 号、
+inode 生成号和基本名称。
+
+如果提供了可选的
+.B ino
+和
+.B gen
+参数，它们将用于在与
+打开文件相同的文件系统上
+创建一个文件句柄。
+将报告该句柄所代表文件的
+父级，而不是打开文件的父级。
+
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-b
+使用此大小的缓冲区从
+内核接收父指针记录。
+.TP 0.4i
+.B \-i
+仅显示包含此 inode 号的
+父指针记录。
+.TP 0.4i
+.B \-n
+仅显示包含此目录条目
+名称的父指针记录。
+.TP 0.4i
+.B \-p
+输出与默认输出类似，
+但打印的是直到挂载点的
+路径名，而不是组件名称。
+.TP
+.B \-s
+以短格式打印记录：
+ino/gen/namelen/name
+.TP
+.B \-z
+仅打印从根开始的第一条路径。
+.RE
+.PD
+.TP
+.BI utimes " atime_sec atime_nsec mtime_sec mtime_nsec"
+utimes 命令更改当前文件的
+atime 和 mtime。
+sec 使用 UNIX 时间戳表示法，
+是自 1970-01-01 00:00:00 UTC
+以来经过的秒数。
+nsec 是自 sec 以来的纳秒数。
+此值需要在 0-999999999
+范围内，UTIME_NOW 和
+UTIME_OMIT 是例外。
+每个 (sec, nsec) 对构成
+一个时间戳值。
+.TP
+.BI "startupdate [ " -e ]
+创建一个文件的临时克隆，
+在其中暂存文件更新。
+.B \-e
+选项创建一个空的暂存文件。
+.TP
+.B cancelupdate
+放弃更新暂存文件中的更改。
+.TP
+.BI "commitupdate [" OPTIONS ]
+将更新暂存文件中的更改
+提交到真实文件。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-C
+以紧凑格式打印计时信息。
+.TP 0.4i
+.B \-h
+仅交换更新暂存文件中
+实际写入的范围。
+.TP 0.4i
+.B \-k
+不更改文件大小。
+.TP 0.4i
+.B \-n
+检查参数而不更改任何内容。
+.TP 0.4i
+.B \-q
+完全不打印计时信息。
+.PD
+.RE
+.TP
+.BI "cachestat off len
+打印给定文件范围的
+页缓存统计信息。
+
+.SH "内存映射 I/O 命令"
+.TP
+.BI "mmap [ " N " | [[ \-rwxS ] [\-s " size " ] " "offset length " ]]
+无参数时，
+.B mmap
+显示当前的映射。指定
+单个数字参数
+.I N
+设置当前映射。如果指定
+两个参数（由
+.I offset
+和
+.IR length
+指定的范围），则创建一个
+跨越该范围的新映射，
+保护模式可以给出为
+PROT_READ
+.RB ( \-r )、
+PROT_WRITE
+.RB ( \-w )
+和 PROT_EXEC
+.RB ( \-x )
+的组合。
+默认情况下，映射将使用
+MAP_SHARED 标志创建，
+如果给出了
+.B -S ，
+则使用 Linux 特定的
+（MAP_SYNC | MAP_SHARED_VALIDATE）
+标志。
+.BI \-s " size"
+用于首先执行一次
+mmap(size) && munmap(size)
+操作，尝试保留一些
+可扩展的空闲内存空间，
+如果
+.I size
+大于
+.I length
+参数。但不能保证
+.I length
+之后的内存（直到
+.I size
+）将保持空闲。
+.B e.g.
+“mmap -rw -s 8192 1024”
+将 mmap 0 ~ 1024 字节的
+内存，但尝试保留
+1024 ~ 8192 的空闲空间
+（无保证）。此空闲空间
+将有助于在没有
+MREMAP_MAYMOVE 标志的情况下
+执行“mremap 8192”。
+.TP
+.B mm
+参见
+.B mmap
+命令。
+.TP
+.BI "mremap [ \-f <new_address> ] [ \-m ] " new_length
+将当前映射大小更改为
+.IR new_length 。
+映射是否可以移动由
+传入的标志控制；
+MREMAP_FIXED
+.RB ( \-f )，
+或 MREMAP_MAYMOVE
+.RB ( \-m )。
+.IR new_length
+指定映射必须移动到的
+页对齐地址。它可以
+设置为 139946004389888、
+4096k 或 1g 等。
+.TP
+.B mrm
+参见
+.B mremap
+命令。
+.TP
+.B munmap
+取消映射当前内存映射。
+.TP
+.B mu
+参见
+.B munmap
+命令。
+.TP
+.BI "mread [ \-f | \-v ] [ \-r ] [" " offset length " ]
+访问当前内存映射的一个段，
+可选地将其转储到标准
+输出流（使用
+.B \-v
+或
+.B \-f
+选项）以供检查。默认
+情况下，访问从起始
+.I offset
+顺序执行，但如果指定了
+.B \-r
+选项，也可以从末尾
+向后穿过映射进行访问。
+两种详细模式仅在它们
+显示的相对偏移上有所不同，
+.B \-f
+选项相对于文件开头，
+而
+.B \-v
+显示相对于映射开头的偏移。
+.TP
+.B mr
+参见
+.B mread
+命令。
+.TP
+.BI "mwrite [ \-r ] [ \-S " seed " ] [ " "offset length " ]
+将一个字节存储到映射内
+一个范围的内存中。
+默认存储值为 'X'，
+重复以填充指定的范围，
+但这可以使用
+.B \-S
+选项更改。
+默认情况下，内存存储
+从起始偏移顺序执行，
+但如果指定了
+.B \-r
+选项，也可以从末尾
+向后穿过映射进行存储。
+.TP
+.B mw
+参见
+.B mwrite
+命令。
+.TP
+.BI "msync [ \-i ] [ \-a | \-s ] [ " "offset length " ]
+将指定范围（或如果未
+指定范围，则为整个映射）
+内页的所有已修改副本
+写入其后备存储位置。
+另外，可选地使之失效
+.RB ( \-i )，
+以便随后对页的引用将
+从其后备存储位置获取
+（而不是缓存副本）。
+刷新可以同步进行
+.RB ( \-s)
+或异步进行
+.RB ( \-a )。
+.TP
+.B ms
+参见
+.B msync
+命令。
+.TP
+.BI "madvise [ \-d | \-r | \-s | \-w ] [ " "offset length " ]
+在操作当前映射时
+修改页缓存行为。
+某些建议命令需要范围
+参数（见下文 [*]）。
+无参数时，隐含
+POSIX_MADV_NORMAL 建议
+（默认预读）。
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-d
+这些页将不会被需要
+（POSIX_MADV_DONTNEED[*]）。
+.TP
+.B \-r
+预期随机页引用
+（POSIX_MADV_RANDOM），
+这会将预读设置为零。
+.TP
+.B \-s
+预期顺序页引用
+（POSIX_MADV_SEQUENTIAL），
+这会使文件上的默认
+预读加倍。
+.TP
+.B \-w
+建议指定的页将再次
+被需要（POSIX_MADV_WILLNEED[*]），
+这会强制最大预读。
+.RE
+.PD
+.TP
+.B mincore
+对于当前内存映射，
+转储当前在内存中的
+页或页范围的列表。
+
+.SH "文件系统命令"
+.TP
+.BI "aginfo [ \-a " agno " ]"
+显示有关分配组的信息，
+或更新分配组的状态。
+.RE
+.RS 1.0i
+.PD 0
+.TP
+.BI \-a
+仅对特定的分配组操作。
+.PD
+.RE
+
+.TP
+.BI "bulkstat [ \-a " agno " ] [ \-d ] [ \-e " endino " ] [ \-m ] [ \-n " batchsize " ] [ \-q ] [ \-s " startino " ] [ \-v " version" ]
+显示有关 XFS 文件系统中
+一堆 inode 的原始
+stat 信息。选项如下：
+.RS 1.0i
+.PD 0
+.TP
+.BI \-a " agno"
+仅显示来自给定分配组的
+结果。如果未指定，
+将显示返回的所有结果。
+.TP
+.BI \-d
+打印有关调用结果的
+调试信息。
+.TP
+.BI \-e " endino"
+当达到此 inode 号时
+停止显示记录。
+默认在系统调用停止
+返回结果时停止。
+.TP
+.BI \-m
+在输出中包括元数据目录。
+.TP
+.BI \-n " batchsize"
+每次调用至多检索
+这么多条记录。
+默认为 4,096。
+.TP
+.BI \-q
+安静运行。
+不解析或输出检索到的
+bulkstat 信息。
+.TP
+.BI \-s " startino"
+从此 inode 开始显示
+inode 分配记录。
+默认为文件系统中的
+第一个 inode。
+如果给定的 inode 未分配，
+结果将从文件系统中
+下一个已分配的 inode 开始。
+.TP
+.BI \-v " version"
+使用内核接口的特定版本。
+目前支持的版本是 1 和 5。
+.RE
+.PD
+.TP
+.BI "bulkstat_single [ \-d ] [ \-m ] [ \-v " version " ] [ " inum... " | " special... " ]
+显示有关 XFS 文件系统中
+单个 inode 的原始
+stat 信息。
+.BR \-d 、
+.BR \-m
+和
+.B \-v
+选项与
+.B bulkstat
+命令相同。
+参数必须是 inode 号或
+以下特殊值之一：
+.RS 1.0i
+.PD 0
+.TP
+.B root
+显示有关根目录 inode 的信息。
+.RE
+.PD
+.TP
+.B freeze
+暂停对当前文件所在
+文件系统的所有写 I/O 请求。
+仅在专家模式下可用，
+且需要权限。
+.TP
+.B thaw
+撤销文件系统冻结操作的
+影响。仅在专家模式下
+可用，且需要权限。
+.TP
+.BI "inject [ " tag " ]"
+向文件系统注入错误，
+以观察文件系统在不利
+条件下的特定点上的行为。
+没有
+.I tag
+参数时，显示可用错误
+标签的列表。
+仅在专家模式下可用，
+且需要权限。
+
+.TP
+.BI "rginfo [ \-r " rgno " ]"
+显示有关实时分配组的
+信息，或更新实时
+分配组的状态。
+.RE
+.RS 1.0i
+.PD 0
+.TP
+.BI \-r
+仅对特定的实时组操作。
+.PD
+.RE
+
+.TP
+.BI "resblks [ " blocks " ]"
+使用 XFS_IOC_GET_RESBLKS
+或 XFS_IOC_SET_RESBLKS
+系统调用，获取和/或
+设置保留文件系统块的数量。
+注意——这对于检验
+空间不足行为可能有用。
+仅在专家模式下可用，
+且需要权限。
+.TP
+.BR shutdown " [ " \-f " ]"
+强制文件系统关闭，
+阻止任何进一步的 IO。
+XFS 和其他文件系统
+实现了此功能，尽管实现
+细节可能略有不同。
+仅在专家模式下可用，
+且需要权限。
+.PP
+.RS
+默认情况下，文件系统在
+关闭文件系统之前，不会
+尝试将已完成的事务
+刷新到磁盘。这模拟了
+磁盘故障或崩溃。
+.RE
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.B \-f
+强制文件系统在关闭之前
+将所有已完成的事务
+刷新到磁盘，与 XFS 在
+遇到严重损坏时的行为相符。
+.PD
+.RE
+.TP
+.B statfs [ -c ] [ -g ] [ -s ]
+报告当前文件所在
+文件系统的选定统计信息。
+默认行为是启用所有
+三个报告选项：
+.RS 1.0i
+.PD 0
+.TP
+.BI \-c
+显示
+.B XFS_IOC_FSCOUNTERS
+汇总计数器数据。
+.TP
+.BI \-g
+显示
+.B XFS_IOC_FSGEOMETRY
+文件系统几何数据。
+.TP
+.BI \-s
+显示
+.BR statfs (2)
+数据。
+.TP
+.RE
+.PD
+.TP
+.BI "inode  [ [ -n ] " number " ] [ -v ]"
+inode 命令查询有关
+一个 inode 的物理信息。
+无参数时，它将返回 1 或 0，
+指示文件系统中当前是否
+有任何大于 32 位的
+inode 号在使用中。
+如果给出一个 inode
+.I number
+作为参数，如果该 inode
+.I number
+在使用中，命令将返回
+相同的 inode 号，否则返回 0。
+使用
+.BI \-n " number"
+时，将返回此
+.I number
+之后下一个使用的 inode 号，
+或者如果提供的 inode 号
+是使用中的最高号，
+则返回零。使用
+.B \-v
+时，命令还将报告结果中
+打印的 inode
+.I number
+所用的位数（32 或 64）；
+如果命令行上未指定 inode
+.I number ，
+则将打印系统中最大可能
+的 inode 号及其大小。
+.PD
+.TP
+.BI "inumbers [ \-a " agno " ] [ \-d ] [ \-e " endino " ] [ \-n " batchsize " ] [ \-s " startino " ] [ \-v " version " ]
+打印有关 XFS 文件系统中
+inode 组的分配信息。
+调用者可以使用此信息
+弄清哪些 inode 已分配。
+选项如下：
+.RS 1.0i
+.PD 0
+.TP
+.BI \-a " agno"
+仅显示来自给定分配组的
+结果。如果未指定，
+将显示返回的所有结果。
+.TP
+.BI \-d
+打印有关调用结果的
+调试信息。
+.TP
+.BI \-e " endino"
+当达到此 inode 号时
+停止显示记录。
+默认在系统调用停止
+返回结果时停止。
+.TP
+.BI \-n " batchsize"
+每次调用至多检索
+这么多条记录。
+默认为 4,096。
+.TP
+.BI \-s " startino"
+从此 inode 开始显示
+inode 分配记录。
+默认为文件系统中的
+第一个 inode。
+如果给定的 inode 未分配，
+结果将从文件系统中
+下一个已分配的 inode 开始。
+.TP
+.BI \-v " version"
+使用内核接口的特定版本。
+目前支持的版本是 1 和 5。
+.RE
+.PD
+.TP
+.BI "scrub " type " [ " agnumber " | " rgnumber " | " "ino" " " "gen" " | " metapath " [ " rgnumber " ] ]"
+清理内部 XFS 文件系统
+元数据。
+.BI type
+参数指定要清理的
+元数据类型。
+对于 AG 元数据，必须
+指定一个 AG 号。
+对于实时组元数据，必须
+指定一个 rtgroup 号。
+对于文件元数据，清理
+应用于打开的文件，
+除非指定了 inode 号和
+生成号。
+对于 metapath，必须指定
+一个文件的名称或一个
+原始数字。
+如果 metapath 文件是
+每个 rtgroup 的文件，
+则必须指定组号。
+.RE
+.PD
+.TP
+.BI "scrubv [ \-b NN ] [ \-d ] [ \-m oflags ] [ \-r ] [ \-v NN ] [ \-w ms ] " group " [ " agnumber " | " "ino" " " "gen" " ]"
+清理一堆内部 XFS
+文件系统元数据。
+.BI group
+参数指定要清理的
+元数据组。
+有效的组是
+.IR ag "、" agheader "、" inode "、" iscan "、" fs "、" probe "、" rtgroup " 或 " summary 。
+
+对于
+.BR ag " 和 " agheader
+元数据，必须指定一个
+AG 号。
+对于
+.B inode
+元数据，清理应用于
+打开的文件，除非指定了
+inode 号和生成号。
+对于
+.B rtgroup
+元数据，必须指定一个
+rt 组号。
+
+.RS 1.0i
+.PD 0
+.TP
+.BI "\-b " NN
+以给定间隔将清理屏障
+注入向量流中。
+如果任何先前的清理函数
+发现损坏，屏障将中止
+向量处理。
+.TP
+.BI \-d
+启用调试模式。
+.TP
+.BI \-m
+如果看到任何这些清理
+输出标志，则使清理
+屏障失败。
+.TP
+.BI \-r
+如果发现损坏，则修复
+元数据。此选项需要
+专家模式。
+.TP
+.BI "\-v " NN
+强制特定的 API 版本。
+.B single
+选择 XFS_SCRUB_METADATA
+（逐个进行）。
+.B vector
+选择 XFS_SCRUBV_METADATA
+（向量化）。
+如果未指定选项，将使用
+向量模式，如果内核不
+识别向量模式 ioctl，
+则回退到单个模式。
+.TP
+.BI "\-w " us
+在每个清理函数之间
+等待给定的微秒数。
+.RE
+.PD
+.TP
+.BI "repair " type " [ " agnumber " | " "ino" " " "gen" " ]"
+修复内部 XFS 文件系统
+元数据。
+.BI type
+参数指定要修复的
+元数据类型。
+对于 AG 元数据，必须
+指定一个 AG 号。
+对于文件元数据，修复
+应用于打开的文件，
+除非指定了 inode 号和
+生成号。
+可以指定
+.B -R
+选项以强制重建一个
+元数据结构。
+.TP
+.BI "label" " " "[ -c | -s " label " ] "
+在支持在线标签操作的
+文件系统上，获取、设置
+或清除文件系统标签。
+无选项时，打印当前的
+文件系统标签。
+.B \-c
+选项通过将文件系统标签
+设置为空字符串来清除它。
+.BI "\-s " label
+选项将文件系统标签设置为
+.IR label 。
+如果标签比文件系统
+所能接受的更长，
+.B xfs_io
+将打印一条错误消息。
+XFS 文件系统标签至多
+可以有 12 个字符长。
+.TP
+.BI "fsmap [ \-d | \-l | \-r ] [ \-m | \-v ] [ \-n " nx " ] [ " start " ] [ " end " ]
+打印托管当前文件的
+文件系统所用磁盘块的映射。
+该映射列出文件、分配组
+元数据、日志记录日志和
+静态文件系统元数据所用的
+每个区段，以及任何
+未使用的区域。
+列表的每一行采用
+以下形式：
+.PP
+.RS
+.IR extent ": " major ":" minor " [" startblock .. endblock "]: " owner " " startoffset .. endoffset " " length
+.PP
+静态文件系统元数据、
+分配组元数据、btree、
+日志记录日志和空闲空间，
+通过用适当的标记替换
+.IR startoffset .. endoffset
+来标记。
+所有块、偏移和长度都
+以 512 字节块为单位指定，
+无论文件系统的块大小如何。
+可选的
+.I start
+和
+.I end
+参数可用于将输出限制到
+特定的磁盘块范围。
+如果指定了这两个选项，
+还必须恰好设置
+.BR "-d" "、" "-l" " 或 " "-r"
+之一。
+.RE
+.RS 1.0i
+.PD 0
+.TP
+.BI \-d
+仅显示来自数据设备的区段。
+此选项仅适用于 XFS 文件系统。
+.TP
+.BI \-l
+仅显示来自外部日志设备的
+区段。此选项仅适用于
+XFS 文件系统。
+.TP
+.BI \-r
+仅显示来自实时设备的区段。
+此选项仅适用于 XFS 文件系统。
+.TP
+.BI \-m
+以机器可读格式（CSV）
+显示结果。此选项与
+.B \-v
+标志不兼容。
+输出的列是：区段号、
+设备主号、设备次号、
+物理起始、物理结束、
+所有者、偏移起始、
+偏移结束、长度。
+起始、结束和长度数字
+以 512b 为单位提供。
+所有者字段是一个特殊
+字符串，采用以下形式：
+
+.RS 1.0i
+.PD 0
+.TP 0.4i
+.I inode_%lld_data
+用于 inode 数据。
+.TP
+.I inode_%lld_data_bmbt
+用于 inode 数据区段映射。
+.TP
+.I inode_%lld_attr
+用于 inode 扩展属性数据。
+.TP
+.I inode_%lld_attr_bmbt
+用于 inode 扩展属性区段映射。
+.TP
+.I special_%u:%u
+用于其他文件系统元数据。
+.PD
+.RE
+
+.TP
+.BI \-n " num_extents"
+如果给出此选项，
+.B fsmap
+以每组
+.I num_extents
+个区段为单位获取文件的
+区段列表。
+没有
+.BR "-n" " 时，" "fsmap"
+以每组 131,072 条记录为
+单位向系统查询区段。
+.TP
+.B \-v
+显示详细的信息。
+当指定此标志时，
+额外的 AG 特定信息将
+以下列形式附加到每一行：
+.IP
+.RS 1.2i
+.IR agno " (" startagblock .. endagblock ") " nblocks " " flags
+.RE
+.IP
+第二个
+.B \-v
+选项将打印
+.I flags
+图例。
+此选项与
+.B \-m
+标志不兼容。
+.RE
+.PD
+.TP
+.B fsuuid
+打印已挂载文件系统的 UUID。
+.TP
+.B sysfspath
+打印已挂载文件系统的
+sysfs 或 debugfs 路径。
+
+.B -d
+选项选择 debugfs 而不是 sysfs。
+.TP
+.BI "getfsprops " name " [ " names "... ]"
+检索给定文件系统属性的值。
+.TP
+.BI "listfsprops [ " \-v " ]"
+列出已存储在文件系统中的
+所有文件系统属性。
+如果指定了
+.B \-v
+标志，则打印属性的值。
+.TP
+.BI "setfsprops " name = value " [ " name = value "... ]"
+将给定的文件系统属性
+设置为指定的值。
+.TP
+.BI "removefsprops " name " [ " names "... ]"
+删除给定的文件系统属性。
+
+.SH "其他命令"
+.TP
+.BR "help [ " command " ]"
+显示一个或所有命令的
+简要描述。
+.TP
+.B print
+显示所有打开文件和
+内存映射区域的列表。
+当前文件和当前映射
+可以与其他文件和映射区分开。
+.TP
+.B p
+参见
+.B print
+命令。
+.TP
+.B quit
+退出
+.BR xfs_io 。
+.TP
+.B q
+参见
+.B quit
+命令。
+.TP
+.BI "log_writes \-d " device " \-m "  mark
+在由
+.I device
+指定的 dm-log-writes 日志中
+创建一个名为
+.I mark
+的标记。
+这旨在等同于 shell 命令：
+
+.B dmsetup message
+.I device
+.B 0 mark
+.I mark
+.PD
+.RE
+.TP
+.B lw
+参见
+.B log_writes
+命令。
+.TP
+.B crc32cselftest
+测试内部 crc32c 实现，
+以确保它正确计算结果。
+.SH "另请参阅"
+.BR mkfs.xfs (8),
+.BR xfsctl (3),
+.BR xfs_bmap (8),
+.BR xfs_db (8),
+.BR xfs (5),
+.BR fdatasync (2),
+.BR fstat (2),
+.BR fstatfs (2),
+.BR fsync (2),
+.BR ftruncate (2),
+.BR futimens (3),
+.BR mmap (2),
+.BR msync (2),
+.BR open (2),
+.BR pread (2),
+.BR pwrite (2),
+.BR readdir (3),
+.BR dmsetup (8).
