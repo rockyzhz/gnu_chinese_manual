@@ -1,0 +1,2627 @@
+.ll 140
+'\" t
+.\"     Title: git
+.\"    Author: [see the "Authors" section]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 11/30/2026
+.\"    Manual: Git Manual
+.\"    Source: Git 2.53.0
+.\"  Language: English
+.\"
+.TH "GIT" "9" "11/30/2026" "Git 2\&.53\&.0" "Git 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+git \- 傻瓜式内容追踪器
+.SH "概述"
+.sp
+.nf
+\fIgit\fR [\-v | \-\-version] [\-h | \-\-help] [\-C <path>] [\-c <name>=<value>]
+    [\-\-exec\-path[=<path>]] [\-\-html\-path] [\-\-man\-path] [\-\-info\-path]
+    [\-p | \-\-paginate | \-P | \-\-no\-pager] [\-\-no\-replace\-objects] [\-\-no\-lazy\-fetch]
+    [\-\-no\-optional\-locks] [\-\-no\-advice] [\-\-bare] [\-\-git\-dir=<path>]
+    [\-\-work\-tree=<path>] [\-\-namespace=<name>] [\-\-config\-env=<name>=<envvar>]
+    <command> [<args>]
+.fi
+.sp
+.SH "描述"
+.sp
+Git 是一个快速、可扩展的分布式
+版本控制系统，命令集异常丰富，
+既提供高层操作，
+也提供对内部机制的完整访问\&.
+.sp
+入门请看 \fBgittutorial\fR(7)，
+然后看 \fBgiteveryday\fR(7)
+了解有用的最小命令集\&.
+\m[blue]\fBGit 用户手册\fR\m[]\&\s-2\u[1]\d\s+2
+有更深入的介绍\&.
+.sp
+掌握基本概念后，
+可回到本页了解 Git
+提供哪些命令\&. 可用
+\&"git help command" 了解
+单个 Git 命令的更多信息\&.
+\fBgitcli\fR(7) 手册页概述
+命令行命令的语法\&.
+.sp
+最新 Git 文档的格式化
+带超链接副本可在
+\m[blue]\fBhttps://git\&.github\&.io/htmldocs/git\&.html\fR\m[] 或
+\m[blue]\fBhttps://git\-scm\&.com/docs\fR\m[] 查看\&.
+.SH "选项"
+.PP
+\-v, \-\-version
+.RS 4
+打印 \fIgit\fR 程序所属的
+Git 套件版本\&.
+.sp
+此选项在内部转换为
+\fBgit\fR \fBversion\fR \&.\&.\&.
+并接受与 \fBgit-version\fR(1)
+命令相同的选项\&. 若同时给出
+\fB\-\-help\fR，它优先于
+\fB\-\-version\fR\&.
+.RE
+.PP
+\-h, \-\-help
+.RS 4
+打印概述和最常用命令列表\&.
+若给出 \fB\-\-all\fR 或 \fB\-a\fR
+选项，则打印所有可用命令\&.
+若指定了 Git 命令，
+此选项将调出该命令的手册页\&.
+.sp
+还有其他选项可控制手册页
+的显示方式\&. 详见
+\fBgit-help\fR(1)，因为
+\fBgit\fR \fB\-\-help\fR \&.\&.\&.
+在内部转换为
+\fBgit\fR \fBhelp\fR \&.\&.\&.\&.
+.RE
+.PP
+\-C <path>
+.RS 4
+如同 git 是在 \fI<path>\fR
+而非当前工作目录中启动一样运行\&.
+给出多个 \fB\-C\fR 选项时，
+每个后续的非绝对 \fB\-C\fR
+\fI<path>\fR 都相对于前一个
+\fB\-C\fR \fI<path>\fR 解释\&.
+若 \fI<path>\fR 存在但为空，
+如 \fB\-C\fR ""，则当前
+工作目录保持不变\&.
+.sp
+此选项影响期望路径名的选项，
+如 \fB\-\-git\-dir\fR 和
+\fB\-\-work\-tree\fR，因为它们
+对路径名的解释将相对于
+\fB\-C\fR 选项造成的工作目录\&.
+例如以下调用等价：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+git \-\-git\-dir=a\&.git \-\-work\-tree=b \-C c status
+git \-\-git\-dir=c/a\&.git \-\-work\-tree=c/b status
+.fi
+.if n \{\
+.RE
+.\}
+.RE
+.PP
+\-c <name>=<value>
+.RS 4
+向命令传递配置参数\&.
+给定的值将覆盖配置文件中的值\&.
+<name> 期望采用与
+\fIgit config\fR 所列相同的格式
+（子键以点分隔）\&.
+.sp
+注意，在 \fBgit\fR \fB\-c\fR
+\fBfoo\&.bar\fR \&.\&.\&. 中省略
+\fB=\fR 是允许的，它将
+\fBfoo\&.bar\fR 设为布尔真值
+（正如配置文件中的
+[\fBfoo\fR]\fBbar\fR 那样）\&.
+包含等号但值为空
+（如 \fBgit\fR \fB\-c\fR
+\fBfoo\&.bar=\fR \&.\&.\&.）则将
+\fBfoo\&.bar\fR 设为空字符串，
+\fBgit\fR \fBconfig\fR
+\fB\-\-type=bool\fR 会将其
+转换为 \fBfalse\fR\&.
+.RE
+.PP
+\-\-config\-env=<name>=<envvar>
+.RS 4
+与 \fB\-c\fR \fI<name>\fR\fB=\fR\fI<value>\fR
+类似，给配置变量 \fI<name>\fR
+一个值，其中 <envvar> 是
+从中获取值的环境变量名\&.
+与 \fB\-c\fR 不同，没有直接将值
+设为空字符串的捷径，
+环境变量本身必须设为空字符串\&.
+若环境中不存在 \fI<envvar>\fR，
+则报错\&. \fI<envvar>\fR 不得
+包含等号，以免与包含等号的
+\fI<name>\fR 混淆\&.
+.sp
+这适用于想向 git 传递
+临时配置选项、但在某些操作系统上
+其他进程可能能读取命令行
+（如 \fB/proc/self/cmdline\fR）
+却不能读取环境
+（如 \fB/proc/self/environ\fR）
+的情形\&. 这是 Linux 上的
+默认行为，但你的系统上未必如此\&.
+.sp
+注意，这可能为
+\fBhttp\&.extraHeader\fR 之类
+敏感信息是值的一部分的变量
+增加安全性，但对如
+\fBurl\&.\fR\fI<base>\fR\fB\&.insteadOf\fR
+之类敏感信息可能是键的一部分的
+变量则不然\&.
+.RE
+.PP
+\-\-exec\-path[=<path>]
+.RS 4
+核心 Git 程序的安装路径\&.
+也可通过设置 GIT_EXEC_PATH
+环境变量来控制\&. 若未给出路径，
+\fIgit\fR 将打印当前设置然后退出\&.
+.RE
+.PP
+\-\-html\-path
+.RS 4
+打印 Git 的 HTML 文档
+安装路径（不带尾部斜杠）并退出\&.
+.RE
+.PP
+\-\-man\-path
+.RS 4
+打印此版本 Git 手册页的
+manpath（见 \fBman\fR(\fB1\fR)）并退出\&.
+.RE
+.PP
+\-\-info\-path
+.RS 4
+打印记录此版本 Git 的
+Info 文件安装路径并退出\&.
+.RE
+.PP
+\-p, \-\-paginate
+.RS 4
+若标准输出是终端，
+将所有输出通过管道送入
+\fIless\fR（或若已设置，$PAGER）\&.
+这覆盖 \fBpager\&.\fR\fI<cmd>\fR
+配置选项（见下文
+“配置机制”一节）\&.
+.RE
+.PP
+\-P, \-\-no\-pager
+.RS 4
+不要将 Git 输出通过管道
+送入分页器\&.
+.RE
+.PP
+\-\-git\-dir=<path>
+.RS 4
+设置仓库（"\&.git" 目录）的路径\&.
+也可通过设置 \fBGIT_DIR\fR
+环境变量来控制\&. 可以是绝对路径，
+也可以是相对于当前工作目录的路径\&.
+.sp
+用此选项（或 \fBGIT_DIR\fR
+环境变量）指定 "\&.git" 目录的
+位置，会关闭试图查找带
+\&"\&.git" 子目录的目录的仓库发现
+（仓库和工作树顶层正是如此发现的），
+并告诉 Git 你位于工作树顶层\&.
+若你不在工作树顶层目录，
+应使用 \fB\-\-work\-tree=\fR\fI<path>\fR
+选项（或 \fBGIT_WORK_TREE\fR
+环境变量）告诉 Git 工作树顶层在哪里
+.sp
+若只想如同 git 是在
+\fI<path>\fR 中启动一样运行，
+请使用 \fBgit\fR \fB\-C\fR \fI<path>\fR\&.
+.RE
+.PP
+\-\-work\-tree=<path>
+.RS 4
+设置工作树的路径\&.
+可以是绝对路径，也可以是
+相对于当前工作目录的路径\&.
+也可通过设置 GIT_WORK_TREE
+环境变量和 core\&.worktree
+配置变量来控制（更详细的讨论
+见 \fBgit-config\fR(1) 中的
+core\&.worktree）\&.
+.RE
+.PP
+\-\-namespace=<path>
+.RS 4
+设置 Git 命名空间\&. 详见
+\fBgitnamespaces\fR(7)\&.
+等价于设置 \fBGIT_NAMESPACE\fR
+环境变量\&.
+.RE
+.PP
+\-\-bare
+.RS 4
+将仓库视为裸仓库\&.
+若未设置 GIT_DIR 环境，
+则将其设为当前工作目录\&.
+.RE
+.PP
+\-\-no\-replace\-objects
+.RS 4
+不要使用替换引用来替换
+Git 对象\&. 这等价于以任意值
+导出 \fBGIT_NO_REPLACE_OBJECTS\fR
+环境变量\&. 详见
+\fBgit-replace\fR(1)\&.
+.RE
+.PP
+\-\-no\-lazy\-fetch
+.RS 4
+不要按需从 promisor 远程
+获取缺失对象\&. 与
+\fBgit\fR \fBcat\-file\fR \fB\-e\fR
+\fI<object>\fR 一起使用很有用，
+可查看对象是否在本地可用\&.
+这等价于将 \fBGIT_NO_LAZY_FETCH\fR
+环境变量设为 \fB1\fR\&.
+.RE
+.PP
+\-\-no\-optional\-locks
+.RS 4
+不要执行需要锁的可选操作\&.
+这等价于将 \fBGIT_OPTIONAL_LOCKS\fR
+设为 \fB0\fR\&.
+.RE
+.PP
+\-\-no\-advice
+.RS 4
+禁用所有建议提示的打印\&.
+.RE
+.PP
+\-\-literal\-pathspecs
+.RS 4
+按字面处理路径规格
+（即不通配、不使用路径规格魔法）\&.
+这等价于设置
+\fBGIT_LITERAL_PATHSPECS\fR
+环境变量设为 \fB1\fR\&.
+.RE
+.PP
+\-\-glob\-pathspecs
+.RS 4
+给所有路径规格加上 "glob" 魔法\&.
+这等价于将 \fBGIT_GLOB_PATHSPECS\fR
+环境变量设为 \fB1\fR\&.
+可用路径规格魔法 ":(literal)"
+禁用单个路径规格的通配
+.RE
+.PP
+\-\-noglob\-pathspecs
+.RS 4
+给所有路径规格加上 "literal" 魔法\&.
+这等价于将 \fBGIT_NOGLOB_PATHSPECS\fR
+环境变量设为 \fB1\fR\&.
+可用路径规格魔法 ":(glob)"
+启用单个路径规格的通配
+.RE
+.PP
+\-\-icase\-pathspecs
+.RS 4
+给所有路径规格加上 "icase" 魔法\&.
+这等价于将 \fBGIT_ICASE_PATHSPECS\fR
+环境变量设为 \fB1\fR\&.
+.RE
+.PP
+\-\-list\-cmds=<group>[,<group>\&...]
+.RS 4
+按组列出命令\&. 这是内部/实验性选项，
+将来可能更改或删除\&.
+支持的组有：builtins、parseopt
+（使用 parse\-options 的内置命令）、
+deprecated（已弃用的内置命令）、
+main（libexec 目录中的所有命令）、
+others（\fB$PATH\fR 中所有其他
+带 git\- 前缀的命令）、
+list\-<category>（见
+command\-list\&.txt 中的类别）、
+nohelpers（排除辅助命令）、
+alias 和 config（从配置变量
+completion\&.commands 获取命令列表）
+.RE
+.PP
+\-\-attr\-source=<tree\-ish>
+.RS 4
+从 <tree\-ish> 而非工作树
+读取 gitattributes\&. 见
+\fBgitattributes\fR(5)\&. 这等价于
+设置 \fBGIT_ATTR_SOURCE\fR 环境变量\&.
+.RE
+.SH "GIT 命令"
+.sp
+我们将 Git 分为高层
+（“瓷器”）命令和低层
+（“管道”）命令\&.
+.SH "高层命令（瓷器）"
+.sp
+我们将瓷器命令分为主要命令
+和一些辅助用户工具\&.
+.SS "主要瓷器命令"
+.PP
+\fBgit-add\fR(1)
+.RS 4
+将文件内容添加到索引\&.
+.RE
+.PP
+\fBgit-am\fR(1)
+.RS 4
+从邮箱应用一系列补丁\&.
+.RE
+.PP
+\fBgit-archive\fR(1)
+.RS 4
+从命名树创建文件归档\&.
+.RE
+.PP
+\fBgit-backfill\fR(1)
+.RS 4
+下载部分克隆中缺失的对象\&.
+.RE
+.PP
+\fBgit-bisect\fR(1)
+.RS 4
+用二分查找找出引入缺陷的提交\&.
+.RE
+.PP
+\fBgit-branch\fR(1)
+.RS 4
+列出、创建或删除分支\&.
+.RE
+.PP
+\fBgit-bundle\fR(1)
+.RS 4
+通过归档移动对象和引用\&.
+.RE
+.PP
+\fBgit-checkout\fR(1)
+.RS 4
+切换分支或恢复工作树文件\&.
+.RE
+.PP
+\fBgit-cherry-pick\fR(1)
+.RS 4
+应用某些现有提交引入的更改\&.
+.RE
+.PP
+\fBgit-citool\fR(1)
+.RS 4
+git\-commit 的图形化替代工具\&.
+.RE
+.PP
+\fBgit-clean\fR(1)
+.RS 4
+从工作树中删除未跟踪的文件\&.
+.RE
+.PP
+\fBgit-clone\fR(1)
+.RS 4
+将仓库克隆到新目录\&.
+.RE
+.PP
+\fBgit-commit\fR(1)
+.RS 4
+将更改记录到仓库\&.
+.RE
+.PP
+\fBgit-describe\fR(1)
+.RS 4
+基于可用引用给对象一个
+人类可读的名称\&.
+.RE
+.PP
+\fBgit-diff\fR(1)
+.RS 4
+显示提交之间、提交与工作树
+之间等更改\&.
+.RE
+.PP
+\fBgit-fetch\fR(1)
+.RS 4
+从另一个仓库下载对象和引用\&.
+.RE
+.PP
+\fBgit-format-patch\fR(1)
+.RS 4
+准备用于电子邮件提交的补丁\&.
+.RE
+.PP
+\fBgit-gc\fR(1)
+.RS 4
+清理不必要的文件并
+优化本地仓库\&.
+.RE
+.PP
+\fBgit-grep\fR(1)
+.RS 4
+打印匹配模式的行\&.
+.RE
+.PP
+\fBgit-gui\fR(1)
+.RS 4
+Git 的可移植图形界面\&.
+.RE
+.PP
+\fBgit-init\fR(1)
+.RS 4
+创建空的 Git 仓库或
+重新初始化现有仓库\&.
+.RE
+.PP
+\fBgit-log\fR(1)
+.RS 4
+显示提交日志\&.
+.RE
+.PP
+\fBgit-maintenance\fR(1)
+.RS 4
+运行优化 Git 仓库数据的任务\&.
+.RE
+.PP
+\fBgit-merge\fR(1)
+.RS 4
+将两个或多个开发历史
+合并在一起\&.
+.RE
+.PP
+\fBgit-mv\fR(1)
+.RS 4
+移动或重命名文件、目录
+或符号链接\&.
+.RE
+.PP
+\fBgit-notes\fR(1)
+.RS 4
+添加或检查对象注释\&.
+.RE
+.PP
+\fBgit-pull\fR(1)
+.RS 4
+从另一个仓库或本地分支
+获取并整合\&.
+.RE
+.PP
+\fBgit-push\fR(1)
+.RS 4
+更新远程引用及相关对象\&.
+.RE
+.PP
+\fBgit-range-diff\fR(1)
+.RS 4
+比较两个提交范围
+（例如分支的两个版本）\&.
+.RE
+.PP
+\fBgit-rebase\fR(1)
+.RS 4
+在另一个基底顶端重新应用提交\&.
+.RE
+.PP
+\fBgit-reset\fR(1)
+.RS 4
+将 \fBHEAD\fR 或索引
+设为已知状态\&.
+.RE
+.PP
+\fBgit-restore\fR(1)
+.RS 4
+恢复工作树文件\&.
+.RE
+.PP
+\fBgit-revert\fR(1)
+.RS 4
+撤销某些现有提交\&.
+.RE
+.PP
+\fBgit-rm\fR(1)
+.RS 4
+从工作树和索引中删除文件\&.
+.RE
+.PP
+\fBgit-shortlog\fR(1)
+.RS 4
+汇总 \fIgit log\fR 输出\&.
+.RE
+.PP
+\fBgit-show\fR(1)
+.RS 4
+显示各种类型的对象\&.
+.RE
+.PP
+\fBgit-sparse-checkout\fR(1)
+.RS 4
+将工作树缩减为已跟踪文件
+的子集\&.
+.RE
+.PP
+\fBgit-stash\fR(1)
+.RS 4
+将脏工作目录中的更改暂存起来\&.
+.RE
+.PP
+\fBgit-status\fR(1)
+.RS 4
+显示工作树状态\&.
+.RE
+.PP
+\fBgit-submodule\fR(1)
+.RS 4
+初始化、更新或检查子模块\&.
+.RE
+.PP
+\fBgit-switch\fR(1)
+.RS 4
+切换分支\&.
+.RE
+.PP
+\fBgit-tag\fR(1)
+.RS 4
+创建、列出、删除或验证标签\&.
+.RE
+.PP
+\fBgit-worktree\fR(1)
+.RS 4
+管理多个工作树\&.
+.RE
+.PP
+\fBgitk\fR(1)
+.RS 4
+Git 仓库浏览器\&.
+.RE
+.PP
+\fBscalar\fR(1)
+.RS 4
+管理大型 Git 仓库的工具\&.
+.RE
+.SS "辅助命令"
+.sp
+操作工具：
+.PP
+\fBgit-config\fR(1)
+.RS 4
+获取和设置仓库或全局选项\&.
+.RE
+.PP
+\fBgit-fast-export\fR(1)
+.RS 4
+Git 数据导出工具\&.
+.RE
+.PP
+\fBgit-fast-import\fR(1)
+.RS 4
+快速 Git 数据导入工具的后端\&.
+.RE
+.PP
+\fBgit-filter-branch\fR(1)
+.RS 4
+重写分支\&.
+.RE
+.PP
+\fBgit-mergetool\fR(1)
+.RS 4
+运行合并冲突解决工具
+以解决合并冲突\&.
+.RE
+.PP
+\fBgit-pack-refs\fR(1)
+.RS 4
+打包头部和标签以便
+高效访问仓库\&.
+.RE
+.PP
+\fBgit-prune\fR(1)
+.RS 4
+从对象数据库中修剪所有
+不可达对象\&.
+.RE
+.PP
+\fBgit-reflog\fR(1)
+.RS 4
+管理引用日志信息\&.
+.RE
+.PP
+\fBgit-refs\fR(1)
+.RS 4
+对引用的低层访问\&.
+.RE
+.PP
+\fBgit-remote\fR(1)
+.RS 4
+管理已跟踪仓库的集合\&.
+.RE
+.PP
+\fBgit-repack\fR(1)
+.RS 4
+打包仓库中未打包的对象\&.
+.RE
+.PP
+\fBgit-replace\fR(1)
+.RS 4
+创建、列出、删除替换
+对象的引用\&.
+.RE
+.sp
+查询工具：
+.PP
+\fBgit-annotate\fR(1)
+.RS 4
+用提交信息注释文件行\&.
+.RE
+.PP
+\fBgit-blame\fR(1)
+.RS 4
+显示每个文件行最后由
+哪个版本和作者修改\&.
+.RE
+.PP
+\fBgit-bugreport\fR(1)
+.RS 4
+收集供用户提交缺陷报告的信息\&.
+.RE
+.PP
+\fBgit-count-objects\fR(1)
+.RS 4
+统计未打包对象的数量
+及其磁盘占用\&.
+.RE
+.PP
+\fBgit-diagnose\fR(1)
+.RS 4
+生成诊断信息的 zip 归档\&.
+.RE
+.PP
+\fBgit-difftool\fR(1)
+.RS 4
+使用常用 diff 工具显示更改\&.
+.RE
+.PP
+\fBgit-fsck\fR(1)
+.RS 4
+验证数据库中对象的
+连通性和有效性\&.
+.RE
+.PP
+\fBgit-help\fR(1)
+.RS 4
+显示关于 Git 的帮助信息\&.
+.RE
+.PP
+\fBgit-instaweb\fR(1)
+.RS 4
+在 gitweb 中即时浏览
+你的工作仓库\&.
+.RE
+.PP
+\fBgit-merge-tree\fR(1)
+.RS 4
+不触碰索引或工作树
+执行合并\&.
+.RE
+.PP
+\fBgit-rerere\fR(1)
+.RS 4
+重用已记录的冲突合并解决方案\&.
+.RE
+.PP
+\fBgit-show-branch\fR(1)
+.RS 4
+显示分支及其提交\&.
+.RE
+.PP
+\fBgit-verify-commit\fR(1)
+.RS 4
+检查提交的 GPG 签名\&.
+.RE
+.PP
+\fBgit-verify-tag\fR(1)
+.RS 4
+检查标签的 GPG 签名\&.
+.RE
+.PP
+\fBgit-version\fR(1)
+.RS 4
+显示关于 Git 的版本信息\&.
+.RE
+.PP
+\fBgit-whatchanged\fR(1)
+.RS 4
+显示日志及每个提交引入的差异\&.
+.RE
+.PP
+\fBgitweb\fR(1)
+.RS 4
+Git Web 界面（Git 仓库的
+Web 前端）\&.
+.RE
+.SS "与他人交互"
+.sp
+这些命令用于与外部 SCM
+交互，以及通过电子邮件补丁
+与他人交互\&.
+.PP
+\fBgit-archimport\fR(1)
+.RS 4
+将 GNU Arch 仓库导入 Git\&.
+.RE
+.PP
+\fBgit-cvsexportcommit\fR(1)
+.RS 4
+将单个提交导出到 CVS 检出\&.
+.RE
+.PP
+\fBgit-cvsimport\fR(1)
+.RS 4
+从另一个人们爱恨交加的
+SCM 中挽救你的数据\&.
+.RE
+.PP
+\fBgit-cvsserver\fR(1)
+.RS 4
+Git 的 CVS 服务器模拟器\&.
+.RE
+.PP
+\fBgit-imap-send\fR(1)
+.RS 4
+将补丁集合从标准输入
+发送到 IMAP 文件夹\&.
+.RE
+.PP
+\fBgit-p4\fR(1)
+.RS 4
+从 Perforce 仓库导入
+并向其提交\&.
+.RE
+.PP
+\fBgit-quiltimport\fR(1)
+.RS 4
+将 quilt 补丁集应用到当前分支\&.
+.RE
+.PP
+\fBgit-request-pull\fR(1)
+.RS 4
+生成待处理更改的摘要\&.
+.RE
+.PP
+\fBgit-send-email\fR(1)
+.RS 4
+将补丁集合作为电子邮件发送\&.
+.RE
+.PP
+\fBgit-svn\fR(1)
+.RS 4
+Subversion 仓库与 Git 之间的
+双向操作\&.
+.RE
+.SS "Reset、restore 和 revert"
+.sp
+有三个名称相似的命令：
+\fBgit\fR \fBreset\fR、
+\fBgit\fR \fBrestore\fR 和
+\fBgit\fR \fBrevert\fR\&.
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBgit-revert\fR(1)
+是创建一个新提交，
+撤销其他提交所做的更改\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBgit-restore\fR(1)
+是从索引或另一个提交
+恢复工作树中的文件\&.
+此命令不更新你的分支\&.
+也可用于从另一个提交
+恢复索引中的文件\&.
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.sp -1
+.IP \(bu 2.3
+.\}
+\fBgit-reset\fR(1)
+是更新你的分支，移动顶端
+以向分支添加或删除提交\&.
+此操作改变提交历史\&.
+.sp
+\fBgit\fR \fBreset\fR 也可用于
+恢复索引，与 \fBgit\fR
+\fBrestore\fR 有重叠\&.
+.RE
+.SH "低层命令（管道）"
+.sp
+虽然 Git 包含自己的瓷器层，
+其低层命令足以支持开发
+替代瓷器\&. 这类瓷器的开发者
+可从阅读 \fBgit-update-index\fR(1)
+和 \fBgit-read-tree\fR(1) 开始\&.
+.sp
+这些低层命令的接口
+（输入、输出、选项集和语义）
+旨在比瓷器层命令稳定得多，
+因为这些命令主要供脚本使用\&.
+另一方面，瓷器命令的接口
+可能为改善最终用户体验而更改\&.
+.sp
+以下描述将低层命令分为
+操作对象（仓库、索引和工作树中）
+的命令、查询和比较对象的命令，
+以及在仓库之间移动对象
+和引用的命令\&.
+.SS "操作命令"
+.PP
+\fBgit-apply\fR(1)
+.RS 4
+将补丁应用到文件和/或索引\&.
+.RE
+.PP
+\fBgit-checkout-index\fR(1)
+.RS 4
+将文件从索引复制到工作树\&.
+.RE
+.PP
+\fBgit-commit-graph\fR(1)
+.RS 4
+写入和验证 Git commit\-graph 文件\&.
+.RE
+.PP
+\fBgit-commit-tree\fR(1)
+.RS 4
+创建新的提交对象\&.
+.RE
+.PP
+\fBgit-hash-object\fR(1)
+.RS 4
+计算对象 ID 并可选择
+从文件创建对象\&.
+.RE
+.PP
+\fBgit-index-pack\fR(1)
+.RS 4
+为现有打包归档构建包索引文件\&.
+.RE
+.PP
+\fBgit-merge-file\fR(1)
+.RS 4
+运行三方文件合并\&.
+.RE
+.PP
+\fBgit-merge-index\fR(1)
+.RS 4
+为需要合并的文件运行合并\&.
+.RE
+.PP
+\fBgit-mktag\fR(1)
+.RS 4
+创建带额外验证的标签对象\&.
+.RE
+.PP
+\fBgit-mktree\fR(1)
+.RS 4
+从 ls\-tree 格式的文本
+构建树对象\&.
+.RE
+.PP
+\fBgit-multi-pack-index\fR(1)
+.RS 4
+写入和验证多包索引\&.
+.RE
+.PP
+\fBgit-pack-objects\fR(1)
+.RS 4
+创建对象的打包归档\&.
+.RE
+.PP
+\fBgit-prune-packed\fR(1)
+.RS 4
+删除已在包文件中的多余对象\&.
+.RE
+.PP
+\fBgit-read-tree\fR(1)
+.RS 4
+将树信息读入索引\&.
+.RE
+.PP
+\fBgit-replay\fR(1)
+.RS 4
+实验性：在新基底上重放提交，
+也适用于裸仓库\&.
+.RE
+.PP
+\fBgit-symbolic-ref\fR(1)
+.RS 4
+读取、修改和删除符号引用\&.
+.RE
+.PP
+\fBgit-unpack-objects\fR(1)
+.RS 4
+从打包归档中解包对象\&.
+.RE
+.PP
+\fBgit-update-index\fR(1)
+.RS 4
+将工作树中的文件内容
+登记到索引\&.
+.RE
+.PP
+\fBgit-update-ref\fR(1)
+.RS 4
+安全地更新引用中存储的对象名\&.
+.RE
+.PP
+\fBgit-write-tree\fR(1)
+.RS 4
+从当前索引创建树对象\&.
+.RE
+.SS "查询命令"
+.PP
+\fBgit-cat-file\fR(1)
+.RS 4
+提供仓库对象的内容或详情\&.
+.RE
+.PP
+\fBgit-cherry\fR(1)
+.RS 4
+查找尚未应用到上游的提交\&.
+.RE
+.PP
+\fBgit-diff-files\fR(1)
+.RS 4
+比较工作树和索引中的文件\&.
+.RE
+.PP
+\fBgit-diff-index\fR(1)
+.RS 4
+将树与工作树或索引比较\&.
+.RE
+.PP
+\fBgit-diff-pairs\fR(1)
+.RS 4
+比较所提供 blob 对的内容和模式\&.
+.RE
+.PP
+\fBgit-diff-tree\fR(1)
+.RS 4
+比较通过两个树对象找到的
+blob 的内容和模式\&.
+.RE
+.PP
+\fBgit-for-each-ref\fR(1)
+.RS 4
+输出每个引用的信息\&.
+.RE
+.PP
+\fBgit-for-each-repo\fR(1)
+.RS 4
+在仓库列表上运行 Git 命令\&.
+.RE
+.PP
+\fBgit-get-tar-commit-id\fR(1)
+.RS 4
+从用 git\-archive 创建的归档中
+提取提交 ID\&.
+.RE
+.PP
+\fBgit-last-modified\fR(1)
+.RS 4
+实验性：显示文件最后修改时间\&.
+.RE
+.PP
+\fBgit-ls-files\fR(1)
+.RS 4
+显示索引和工作树中文件的信息\&.
+.RE
+.PP
+\fBgit-ls-remote\fR(1)
+.RS 4
+列出远程仓库中的引用\&.
+.RE
+.PP
+\fBgit-ls-tree\fR(1)
+.RS 4
+列出树对象的内容\&.
+.RE
+.PP
+\fBgit-merge-base\fR(1)
+.RS 4
+为合并寻找尽可能好的共同祖先\&.
+.RE
+.PP
+\fBgit-name-rev\fR(1)
+.RS 4
+为给定版本查找符号名称\&.
+.RE
+.PP
+\fBgit-pack-redundant\fR(1)
+.RS 4
+查找冗余包文件\&.
+.RE
+.PP
+\fBgit-repo\fR(1)
+.RS 4
+获取关于仓库的信息\&.
+.RE
+.PP
+\fBgit-rev-list\fR(1)
+.RS 4
+按时间逆序列出提交对象\&.
+.RE
+.PP
+\fBgit-rev-parse\fR(1)
+.RS 4
+挑选并处理参数\&.
+.RE
+.PP
+\fBgit-show-index\fR(1)
+.RS 4
+显示打包归档索引\&.
+.RE
+.PP
+\fBgit-show-ref\fR(1)
+.RS 4
+列出本地仓库中的引用\&.
+.RE
+.PP
+\fBgit-unpack-file\fR(1)
+.RS 4
+用 blob 的内容创建临时文件\&.
+.RE
+.PP
+\fBgit-var\fR(1)
+.RS 4
+显示 Git 逻辑变量\&.
+.RE
+.PP
+\fBgit-verify-pack\fR(1)
+.RS 4
+验证打包的 Git 归档文件\&.
+.RE
+.sp
+一般来说，查询命令不触碰
+工作树中的文件\&.
+.SS "同步仓库"
+.PP
+\fBgit-daemon\fR(1)
+.RS 4
+Git 仓库的极简服务器\&.
+.RE
+.PP
+\fBgit-fetch-pack\fR(1)
+.RS 4
+从另一个仓库接收缺失对象\&.
+.RE
+.PP
+\fBgit-http-backend\fR(1)
+.RS 4
+Git over HTTP 的服务器端实现\&.
+.RE
+.PP
+\fBgit-send-pack\fR(1)
+.RS 4
+通过 Git 协议将对象推送到
+另一个仓库\&.
+.RE
+.PP
+\fBgit-update-server-info\fR(1)
+.RS 4
+更新辅助信息文件以帮助哑服务器\&.
+.RE
+.sp
+以下是上述命令使用的辅助命令；
+最终用户通常不直接使用它们\&.
+.PP
+\fBgit-http-fetch\fR(1)
+.RS 4
+通过 HTTP 从远程 Git 仓库下载\&.
+.RE
+.PP
+\fBgit-http-push\fR(1)
+.RS 4
+通过 HTTP/DAV 将对象推送到
+另一个仓库\&.
+.RE
+.PP
+\fBgit-receive-pack\fR(1)
+.RS 4
+接收推送到仓库的内容\&.
+.RE
+.PP
+\fBgit-shell\fR(1)
+.RS 4
+仅供 Git SSH 访问的受限登录 shell\&.
+.RE
+.PP
+\fBgit-upload-archive\fR(1)
+.RS 4
+将归档发回给 git\-archive\&.
+.RE
+.PP
+\fBgit-upload-pack\fR(1)
+.RS 4
+将打包的对象发回给 git\-fetch\-pack\&.
+.RE
+.SS "内部辅助命令"
+.sp
+这些是其他命令使用的内部辅助命令；
+最终用户通常不直接使用它们\&.
+.PP
+\fBgit-check-attr\fR(1)
+.RS 4
+显示 gitattributes 信息\&.
+.RE
+.PP
+\fBgit-check-ignore\fR(1)
+.RS 4
+调试 gitignore / 排除文件\&.
+.RE
+.PP
+\fBgit-check-mailmap\fR(1)
+.RS 4
+显示联系人的规范名称和电子邮件地址\&.
+.RE
+.PP
+\fBgit-check-ref-format\fR(1)
+.RS 4
+确保引用名称格式良好\&.
+.RE
+.PP
+\fBgit-column\fR(1)
+.RS 4
+以列显示数据\&.
+.RE
+.PP
+\fBgit-credential\fR(1)
+.RS 4
+获取和存储用户凭据\&.
+.RE
+.PP
+\fBgit-credential-cache\fR(1)
+.RS 4
+在内存中临时存储密码的辅助工具\&.
+.RE
+.PP
+\fBgit-credential-store\fR(1)
+.RS 4
+在磁盘上存储凭据的辅助工具\&.
+.RE
+.PP
+\fBgit-fmt-merge-msg\fR(1)
+.RS 4
+生成合并提交消息\&.
+.RE
+.PP
+\fBgit-hook\fR(1)
+.RS 4
+运行 git 钩子\&.
+.RE
+.PP
+\fBgit-interpret-trailers\fR(1)
+.RS 4
+在提交消息中添加或解析
+结构化信息\&.
+.RE
+.PP
+\fBgit-mailinfo\fR(1)
+.RS 4
+从单封电子邮件中提取补丁和作者信息\&.
+.RE
+.PP
+\fBgit-mailsplit\fR(1)
+.RS 4
+简单的 UNIX mbox 分割程序\&.
+.RE
+.PP
+\fBgit-merge-one-file\fR(1)
+.RS 4
+与 git\-merge\-index 一起使用的
+标准辅助程序\&.
+.RE
+.PP
+\fBgit-patch-id\fR(1)
+.RS 4
+计算补丁的唯一 ID\&.
+.RE
+.PP
+\fBgit-sh-i18n\fR(1)
+.RS 4
+供 shell 脚本使用的 Git i18n 设置代码\&.
+.RE
+.PP
+\fBgit-sh-setup\fR(1)
+.RS 4
+通用 Git shell 脚本设置代码\&.
+.RE
+.PP
+\fBgit-stripspace\fR(1)
+.RS 4
+删除不必要的空白\&.
+.RE
+.SH "指南"
+.sp
+以下文档页是关于 Git 概念的指南\&.
+.PP
+\fBgitcore-tutorial\fR(7)
+.RS 4
+供开发者的 Git 核心教程\&.
+.RE
+.PP
+\fBgitcredentials\fR(7)
+.RS 4
+向 Git 提供用户名和密码\&.
+.RE
+.PP
+\fBgitcvs-migration\fR(7)
+.RS 4
+供 CVS 用户的 Git\&.
+.RE
+.PP
+\fBgitdiffcore\fR(7)
+.RS 4
+调整 diff 输出\&.
+.RE
+.PP
+\fBgiteveryday\fR(7)
+.RS 4
+日常 Git 的有用最小命令集\&.
+.RE
+.PP
+\fBgitfaq\fR(7)
+.RS 4
+关于使用 Git 的常见问题\&.
+.RE
+.PP
+\fBgitglossary\fR(7)
+.RS 4
+Git 术语表\&.
+.RE
+.PP
+\fBgitnamespaces\fR(7)
+.RS 4
+Git 命名空间\&.
+.RE
+.PP
+\fBgitremote-helpers\fR(7)
+.RS 4
+与远程仓库交互的辅助程序\&.
+.RE
+.PP
+\fBgitsubmodules\fR(7)
+.RS 4
+将一个仓库挂载到另一个仓库内\&.
+.RE
+.PP
+\fBgittutorial\fR(7)
+.RS 4
+Git 教程入门\&.
+.RE
+.PP
+\fBgittutorial-2\fR(7)
+.RS 4
+Git 教程入门：第二部分\&.
+.RE
+.PP
+\fBgitworkflows\fR(7)
+.RS 4
+Git 推荐工作流程概述\&.
+.RE
+.SH "仓库、命令和文件接口"
+.sp
+本文档讨论用户预期直接交互的
+仓库和命令接口\&. 标准详情见
+\fBgit-help\fR(1) 中的
+\fB\-\-user\-formats\fR\&.
+.PP
+\fBgitattributes\fR(5)
+.RS 4
+按路径定义属性\&.
+.RE
+.PP
+\fBgitcli\fR(7)
+.RS 4
+Git 命令行接口和约定\&.
+.RE
+.PP
+\fBgithooks\fR(5)
+.RS 4
+Git 使用的钩子\&.
+.RE
+.PP
+\fBgitignore\fR(5)
+.RS 4
+指定有意不跟踪而要忽略的文件\&.
+.RE
+.PP
+\fBgitmailmap\fR(5)
+.RS 4
+映射作者/提交者名称和/或
+电子邮件地址\&.
+.RE
+.PP
+\fBgitmodules\fR(5)
+.RS 4
+定义子模块属性\&.
+.RE
+.PP
+\fBgitrepository-layout\fR(5)
+.RS 4
+Git 仓库布局\&.
+.RE
+.PP
+\fBgitrevisions\fR(7)
+.RS 4
+为 Git 指定版本和范围\&.
+.RE
+.SH "文件格式、协议和其他开发者接口"
+.sp
+本文档讨论文件格式、线路协议
+和其他 git 开发者接口\&. 见
+\fBgit-help\fR(1) 中的
+\fB\-\-developer\-interfaces\fR\&.
+.PP
+\fBgitformat-bundle\fR(5)
+.RS 4
+bundle 文件格式\&.
+.RE
+.PP
+\fBgitformat-chunk\fR(5)
+.RS 4
+基于块的文件格式\&.
+.RE
+.PP
+\fBgitformat-commit-graph\fR(5)
+.RS 4
+Git commit\-graph 格式\&.
+.RE
+.PP
+\fBgitformat-index\fR(5)
+.RS 4
+Git 索引格式\&.
+.RE
+.PP
+\fBgitformat-pack\fR(5)
+.RS 4
+Git 包格式\&.
+.RE
+.PP
+\fBgitformat-signature\fR(5)
+.RS 4
+Git 加密签名格式\&.
+.RE
+.PP
+\fBgitprotocol-capabilities\fR(5)
+.RS 4
+协议 v0 和 v1 功能\&.
+.RE
+.PP
+\fBgitprotocol-common\fR(5)
+.RS 4
+各种协议的共同事项\&.
+.RE
+.PP
+\fBgitprotocol-http\fR(5)
+.RS 4
+基于 Git HTTP 的协议\&.
+.RE
+.PP
+\fBgitprotocol-pack\fR(5)
+.RS 4
+包如何通过线路传输\&.
+.RE
+.PP
+\fBgitprotocol-v2\fR(5)
+.RS 4
+Git 线路协议，版本 2\&.
+.RE
+.SH "配置机制"
+.sp
+Git 使用简单的文本格式存储
+按仓库和按用户的自定义设置\&.
+这样的配置文件可能如下所示：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+#
+# A \*(Aq#\*(Aq or \*(Aq;\*(Aq character indicates a comment\&.
+#
+
+; core variables
+[core]
+        ; Don\*(Aqt trust file modes
+        filemode = false
+
+; user identity
+[user]
+        name = "Junio C Hamano"
+        email = "gitster@pobox\&.com"
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.sp
+各种命令从配置文件读取并
+相应调整其操作\&. 配置机制的
+列表和更多详情见
+\fBgit-config\fR(1)\&.
+.SH "标识符术语"
+.PP
+<object>
+.RS 4
+表示任何类型对象的对象名\&.
+.RE
+.PP
+<blob>
+.RS 4
+表示 blob 对象名\&.
+.RE
+.PP
+<tree>
+.RS 4
+表示树对象名\&.
+.RE
+.PP
+<commit>
+.RS 4
+表示提交对象名\&.
+.RE
+.PP
+<tree\-ish>
+.RS 4
+表示树、提交或标签对象名\&.
+接受 <tree\-ish> 参数的命令
+最终想操作 <tree> 对象，
+但会自动解引用指向 <tree> 的
+<commit> 和 <tag> 对象\&.
+.RE
+.PP
+<commit\-ish>
+.RS 4
+表示提交或标签对象名\&.
+接受 <commit\-ish> 参数的命令
+最终想操作 <commit> 对象，
+但会自动解引用指向 <commit> 的
+<tag> 对象\&.
+.RE
+.PP
+<type>
+.RS 4
+表示需要对象类型\&. 目前为以下之一：
+\fBblob\fR、\fBtree\fR、
+\fBcommit\fR 或 \fBtag\fR\&.
+.RE
+.PP
+<file>
+.RS 4
+表示文件名 \- 几乎总是相对于
+\fBGIT_INDEX_FILE\fR 描述的
+树结构根目录\&.
+.RE
+.SH "符号标识符"
+.sp
+任何接受 <object> 的 Git 命令
+也可使用以下符号表示法：
+.PP
+HEAD
+.RS 4
+表示当前分支的头部\&.
+.RE
+.PP
+<tag>
+.RS 4
+有效的标签 \fIname\fR
+（即 \fBrefs/tags/\fR\fI<tag>\fR 引用）\&.
+.RE
+.PP
+<head>
+.RS 4
+有效的头部 \fIname\fR
+（即 \fBrefs/heads/\fR\fI<head>\fR 引用）\&.
+.RE
+.sp
+对象名拼写方式的更完整列表，
+见 \fBgitrevisions\fR(7) 中的
+“指定版本”一节\&.
+.SH "文件/目录结构"
+.sp
+请参阅 \fBgitrepository-layout\fR(5) 文档\&.
+.sp
+阅读 \fBgithooks\fR(5) 了解
+每个钩子的更多详情\&.
+.sp
+更高层 SCM 可能在
+\fB$GIT_DIR\fR 中提供和管理
+额外信息\&.
+.SH "术语"
+.sp
+请参阅 \fBgitglossary\fR(7)\&.
+.SH "环境变量"
+.sp
+各种 Git 命令关注环境变量
+并改变其行为\&. 标为“布尔”的
+环境变量取值方式与布尔值
+配置变量相同，即 "true"、"yes"、
+\&"on" 和正数视为“是”，而
+\&"false"、"no"、"off" 和 "0"
+视为“否”\&.
+.sp
+以下是这些变量：
+.SS "系统"
+.PP
+\fBHOME\fR
+.RS 4
+指定用户主目录的路径\&.
+在 Windows 上，若未设置，
+Git 将设置一个进程环境变量，
+等于：若 \fB$HOMEDRIVE\fR 和
+\fB$HOMEPATH\fR 都存在，则为
+\fB$HOMEDRIVE$HOMEPATH\fR；
+否则若 \fB$USERPROFILE\fR 存在，
+则为 \fB$USERPROFILE\fR\&.
+.RE
+.SS "Git 仓库"
+.sp
+这些环境变量适用于\fI所有\fR
+核心 Git 命令\&. 注意：它们可能
+被 Git 之上的 SCM 使用/覆盖，
+使用外部前端时请小心\&.
+.PP
+\fBGIT_INDEX_FILE\fR
+.RS 4
+此环境变量指定替代索引文件\&.
+若未指定，使用默认的
+\fB$GIT_DIR/index\fR\&.
+.RE
+.PP
+\fBGIT_INDEX_VERSION\fR
+.RS 4
+此环境变量指定写出索引文件时
+使用的索引版本\&. 它不会影响
+现有索引文件\&. 默认使用索引文件
+版本 2 或 3\&. 详见
+\fBgit-update-index\fR(1)\&.
+.RE
+.PP
+\fBGIT_OBJECT_DIRECTORY\fR
+.RS 4
+若通过此环境变量指定对象存储目录，
+则 sha1 目录在其下创建 \-
+否则使用默认的
+\fB$GIT_DIR/objects\fR 目录\&.
+.RE
+.PP
+\fBGIT_ALTERNATE_OBJECT_DIRECTORIES\fR
+.RS 4
+由于 Git 对象的不可变性，
+旧对象可归档到共享的只读目录中\&.
+此变量指定以 ":" 分隔
+（Windows 上以 ";" 分隔）的
+Git 对象目录列表，可用于
+搜索 Git 对象\&. 新对象不会
+写入这些目录\&.
+.sp
+以双引号开头的条目将被解释为
+C 风格引用的路径，去除首尾
+双引号并遵循反斜杠转义\&.
+例如，值
+\&"path\-with\-\e"\-and\-:\-in\-it":vanilla\-path
+有两个路径：
+\fBpath\-with\-\fR"\-and\-:\-in\-it 和
+\fBvanilla\-path\fR\&.
+.RE
+.PP
+\fBGIT_DIR\fR
+.RS 4
+若设置了 \fBGIT_DIR\fR 环境变量，
+则它指定用作仓库基底的路径，
+代替默认的 \fB\&.git\fR\&.
+\fB\-\-git\-dir\fR 命令行选项
+也设置此值\&.
+.RE
+.PP
+\fBGIT_WORK_TREE\fR
+.RS 4
+设置工作树根目录的路径\&.
+也可由 \fB\-\-work\-tree\fR
+命令行选项和 core\&.worktree
+配置变量控制\&.
+.RE
+.PP
+\fBGIT_NAMESPACE\fR
+.RS 4
+设置 Git 命名空间；详情见
+\fBgitnamespaces\fR(7)\&.
+\fB\-\-namespace\fR 命令行选项
+也设置此值\&.
+.RE
+.PP
+\fBGIT_CEILING_DIRECTORIES\fR
+.RS 4
+这应是以冒号分隔的绝对路径列表\&.
+若设置，它是 Git 在查找仓库目录时
+不应向上 chdir 进入的目录列表
+（适用于排除加载缓慢的网络目录）\&.
+它不会排除当前工作目录或
+命令行或环境中设置的 GIT_DIR\&.
+通常，Git 必须读取此列表中的条目
+并解析其中可能存在的符号链接，
+以便与当前目录比较\&. 然而，
+若连这种访问也缓慢，可向列表
+添加空条目，告诉 Git 后续条目
+不是符号链接、无需解析；例如
+\fBGIT_CEILING_DIRECTORIES=/maybe/symlink::/very/slow/non/symlink\fR\&.
+.RE
+.PP
+\fBGIT_DISCOVERY_ACROSS_FILESYSTEM\fR
+.RS 4
+在没有 "\&.git" 仓库目录的目录中
+运行时，Git 试图在父目录中
+查找这样的目录以找到工作树顶端，
+但默认不跨文件系统边界\&.
+此布尔环境变量可设为 true，
+告诉 Git 不要停在文件系统边界\&.
+与 \fBGIT_CEILING_DIRECTORIES\fR
+一样，这不会影响通过 \fBGIT_DIR\fR
+或命令行设置的显式仓库目录\&.
+.RE
+.PP
+\fBGIT_COMMON_DIR\fR
+.RS 4
+若此变量设为路径，通常在
+$GIT_DIR 中的非工作树文件
+将改从此路径获取\&. HEAD 或
+index 等工作树特有文件从
+$GIT_DIR 获取\&. 详情见
+\fBgitrepository-layout\fR(5) 和
+\fBgit-worktree\fR(1)\&. 此变量
+优先级低于 GIT_INDEX_FILE、
+GIT_OBJECT_DIRECTORY 等其他路径变量\&...
+.RE
+.PP
+\fBGIT_DEFAULT_HASH\fR
+.RS 4
+若设置此变量，新仓库的
+默认哈希算法将设为此值\&.
+克隆时忽略此值，始终使用
+远程仓库的设置\&. 默认是 "sha1"\&.
+见 \fBgit-init\fR(1) 中的
+\fB\-\-object\-format\fR\&.
+.RE
+.PP
+\fBGIT_DEFAULT_REF_FORMAT\fR
+.RS 4
+若设置此变量，新仓库的
+默认引用后端格式将设为此值\&.
+默认是 "files"\&. 见
+\fBgit-init\fR(1) 中的
+\fB\-\-ref\-format\fR\&.
+.RE
+.SS "Git 提交"
+.PP
+\fBGIT_AUTHOR_NAME\fR
+.RS 4
+创建提交或标签对象时，
+或写入引用日志时，作者身份中
+使用的人类可读名称\&. 覆盖
+\fBuser\&.name\fR 和
+\fBauthor\&.name\fR 配置设置\&.
+.RE
+.PP
+\fBGIT_AUTHOR_EMAIL\fR
+.RS 4
+创建提交或标签对象时，
+或写入引用日志时，作者身份中
+使用的电子邮件地址\&. 覆盖
+\fBuser\&.email\fR 和
+\fBauthor\&.email\fR 配置设置\&.
+.RE
+.PP
+\fBGIT_AUTHOR_DATE\fR
+.RS 4
+创建提交或标签对象时，
+或写入引用日志时，作者身份
+使用的日期\&. 有效格式见
+\fBgit-commit\fR(1)\&.
+.RE
+.PP
+\fBGIT_COMMITTER_NAME\fR
+.RS 4
+创建提交或标签对象时，
+或写入引用日志时，提交者身份中
+使用的人类可读名称\&. 覆盖
+\fBuser\&.name\fR 和
+\fBcommitter\&.name\fR 配置设置\&.
+.RE
+.PP
+\fBGIT_COMMITTER_EMAIL\fR
+.RS 4
+创建提交或标签对象时，
+或写入引用日志时，作者身份中
+使用的电子邮件地址\&. 覆盖
+\fBuser\&.email\fR 和
+\fBcommitter\&.email\fR 配置设置\&.
+.RE
+.PP
+\fBGIT_COMMITTER_DATE\fR
+.RS 4
+创建提交或标签对象时，
+或写入引用日志时，提交者身份
+使用的日期\&. 有效格式见
+\fBgit-commit\fR(1)\&.
+.RE
+.PP
+\fBEMAIL\fR
+.RS 4
+若未设置其他相关环境变量
+或配置设置，作者和提交者身份中
+使用的电子邮件地址\&.
+.RE
+.SS "Git 差异"
+.PP
+\fBGIT_DIFF_OPTS\fR
+.RS 4
+唯一有效设置是 "\-\-unified=??"
+或 "\-u??"，用于设置创建统一
+diff 时显示的上下文行数\&.
+这优先于 Git diff 命令行上
+传递的任何 "\-U" 或 "\-\-unified"
+选项值\&.
+.RE
+.PP
+\fBGIT_EXTERNAL_DIFF\fR
+.RS 4
+设置环境变量
+\fBGIT_EXTERNAL_DIFF\fR 时，
+调用其命名的程序生成 diff，
+Git 不使用其内置 diff 机制\&.
+对于添加、删除或修改的路径，
+以 7 个参数调用
+\fBGIT_EXTERNAL_DIFF\fR：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+path old\-file old\-hex old\-mode new\-file new\-hex new\-mode
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+其中：
+.RE
+.PP
+<old|new>\-file
+.RS 4
+是 GIT_EXTERNAL_DIFF 可用来
+读取 <old|new> 内容的文件，
+.RE
+.PP
+<old|new>\-hex
+.RS 4
+是 40 位十六进制 SHA\-1 哈希，
+.RE
+.PP
+<old|new>\-mode
+.RS 4
+是文件模式的八进制表示\&.
+.sp
+文件参数可指向用户的工作文件
+（例如 "git\-diff\-files" 中的
+\fBnew\-file\fR）、\fB/dev/null\fR
+（例如添加新文件时的
+\fBold\-file\fR）或临时文件
+（例如索引中的 \fBold\-file\fR）\&.
+\fBGIT_EXTERNAL_DIFF\fR 不应
+担心删除临时文件 \(em 它在
+\fBGIT_EXTERNAL_DIFF\fR 退出时删除\&.
+.sp
+对于未合并的路径，以 1 个参数
+<path> 调用 \fBGIT_EXTERNAL_DIFF\fR\&.
+.sp
+每次为路径调用
+\fBGIT_EXTERNAL_DIFF\fR 时，
+设置两个环境变量
+\fBGIT_DIFF_PATH_COUNTER\fR 和
+\fBGIT_DIFF_PATH_TOTAL\fR\&.
+.RE
+.PP
+\fBGIT_EXTERNAL_DIFF_TRUST_EXIT_CODE\fR
+.RS 4
+若此布尔环境变量设为 true，
+则 \fBGIT_EXTERNAL_DIFF\fR 命令
+应像 \fBdiff\fR(\fB1\fR) 那样，
+在认为输入文件相等时返回
+退出码 0，不同则返回 1\&.
+若设为 false（默认），则无论
+是否相等，命令都应返回退出码 0\&.
+任何其他退出码都会导致 Git
+报告致命错误\&.
+.RE
+.PP
+\fBGIT_DIFF_PATH_COUNTER\fR
+.RS 4
+从 1 开始的计数器，
+每个路径递增 1\&.
+.RE
+.PP
+\fBGIT_DIFF_PATH_TOTAL\fR
+.RS 4
+路径总数\&.
+.RE
+.SS "其他"
+.PP
+\fBGIT_MERGE_VERBOSITY\fR
+.RS 4
+控制递归合并策略显示输出量
+的数字\&. 覆盖 merge\&.verbosity\&.
+见 \fBgit-merge\fR(1)
+.RE
+.PP
+\fBGIT_PAGER\fR
+.RS 4
+此环境变量覆盖 \fB$PAGER\fR\&.
+若设为空字符串或值 "cat"，
+Git 将不启动分页器\&. 另见
+\fBgit-config\fR(1) 中的
+\fBcore\&.pager\fR 选项\&.
+.RE
+.PP
+\fBGIT_PROGRESS_DELAY\fR
+.RS 4
+控制显示可选进度指示器前
+延迟多少秒的数字\&. 默认为 1\&.
+.RE
+.PP
+\fBGIT_EDITOR\fR
+.RS 4
+此环境变量覆盖 \fB$EDITOR\fR
+和 \fB$VISUAL\fR\&. 几个 Git 命令
+在交互模式需要启动编辑器时使用它\&.
+另见 \fBgit-var\fR(1) 和
+\fBgit-config\fR(1) 中的
+\fBcore\&.editor\fR 选项\&.
+.RE
+.PP
+\fBGIT_SEQUENCE_EDITOR\fR
+.RS 4
+编辑交互式 rebase 的 todo 列表时，
+此环境变量覆盖配置的 Git 编辑器\&.
+另见 \fBgit-rebase\fR(1) 和
+\fBgit-config\fR(1) 中的
+\fBsequence\&.editor\fR 选项\&.
+.RE
+.PP
+\fBGIT_SSH\fR, \fBGIT_SSH_COMMAND\fR
+.RS 4
+若设置了这两个环境变量之一，
+\fIgit fetch\fR 和 \fIgit push\fR
+在需要连接远程系统时，
+将使用指定命令代替 \fIssh\fR\&.
+传递给配置命令的命令行参数
+由 ssh 变体决定\&. 详情见
+\fBgit-config\fR(1) 中的
+\fBssh\&.variant\fR 选项\&.
+.sp
+\fB$GIT_SSH_COMMAND\fR 优先于
+\fB$GIT_SSH\fR，并由 shell 解释，
+允许包含额外参数\&. 另一方面，
+\fB$GIT_SSH\fR 必须只是程序路径
+（若需要额外参数，可以是包装
+shell 脚本）\&.
+.sp
+通常通过个人 \fB\&.ssh/config\fR
+文件配置所需选项更容易\&.
+详情请查阅 ssh 文档\&.
+.RE
+.PP
+\fBGIT_SSH_VARIANT\fR
+.RS 4
+若设置此环境变量，它覆盖 Git
+对 \fBGIT_SSH\fR/\fBGIT_SSH_COMMAND\fR/\fBcore\&.sshCommand\fR
+是指 OpenSSH、plink 还是
+tortoiseplink 的自动检测\&.
+此变量覆盖起相同作用的
+配置设置 \fBssh\&.variant\fR\&.
+.RE
+.PP
+\fBGIT_SSL_NO_VERIFY\fR
+.RS 4
+将此环境变量设为任意值并导出，
+告诉 Git 在通过 HTTPS 获取
+或推送时不要验证 SSL 证书\&.
+.RE
+.PP
+\fBGIT_ATTR_SOURCE\fR
+.RS 4
+设置将从中读取 gitattributes 的 treeish\&.
+.RE
+.PP
+\fBGIT_ASKPASS\fR
+.RS 4
+若设置此环境变量，需要获取
+密码或口令的 Git 命令
+（如 HTTP 或 IMAP 认证）
+将以合适的提示作为命令行参数
+调用此程序，并从其 STDOUT
+读取密码\&. 另见
+\fBgit-config\fR(1) 中的
+\fBcore\&.askPass\fR 选项\&.
+.RE
+.PP
+\fBGIT_TERMINAL_PROMPT\fR
+.RS 4
+若此布尔环境变量设为 false，
+git 将不在终端上提示
+（例如请求 HTTP 认证时）\&.
+.RE
+.PP
+\fBGIT_CONFIG_GLOBAL\fR, \fBGIT_CONFIG_SYSTEM\fR
+.RS 4
+从给定文件而非全局或系统级
+配置文件获取配置\&. 若设置
+\fBGIT_CONFIG_SYSTEM\fR，
+构建时定义的系统配置文件
+（通常是 \fB/etc/gitconfig\fR）
+将不被读取\&. 同样，若设置
+\fBGIT_CONFIG_GLOBAL\fR，
+\fB$HOME/\&.gitconfig\fR 和
+\fB$XDG_CONFIG_HOME/git/config\fR
+都将不被读取\&. 可设为
+\fB/dev/null\fR 以跳过读取
+相应级别的配置文件\&.
+.RE
+.PP
+\fBGIT_CONFIG_NOSYSTEM\fR
+.RS 4
+是否跳过读取系统范围
+\fB$\fR(\fBprefix\fR)\fB/etc/gitconfig\fR
+文件中的设置\&. 此布尔环境变量
+可与 \fB$HOME\fR 和
+\fB$XDG_CONFIG_HOME\fR 一起使用，
+为挑剔的脚本创建可预测环境，
+或可将其设为 true，临时避免
+使用有缺陷的 \fB/etc/gitconfig\fR
+文件，等待有足够权限的人修复它\&.
+.RE
+.PP
+\fBGIT_FLUSH\fR
+.RS 4
+若此布尔环境变量设为 true，
+则 \fIgit blame\fR（增量模式）、
+\fIgit rev\-list\fR、\fIgit log\fR、
+\fIgit check\-attr\fR 和
+\fIgit check\-ignore\fR 等命令
+将在每条记录刷新后强制刷新
+输出流\&. 若此变量设为 false，
+这些命令的输出将使用完全缓冲 I/O\&.
+若未设置此环境变量，Git 将根据
+stdout 是否似乎重定向到文件，
+选择缓冲或按记录刷新\&.
+.RE
+.PP
+\fBGIT_TRACE\fR
+.RS 4
+启用通用跟踪消息，例如
+别名展开、内置命令执行和
+外部命令执行\&.
+.sp
+若此变量设为 "1"、"2" 或
+\&"true"（比较不区分大小写），
+跟踪消息将打印到 stderr\&.
+.sp
+若变量设为大于 2 且小于 10
+（严格）的整数值，Git 将把
+此值解释为打开的文件描述符，
+并试图将跟踪消息写入该
+文件描述符\&.
+.sp
+或者，若变量设为绝对路径
+（以 \fI/\fR 字符开头），Git
+将把它解释为文件路径，并试图
+将跟踪消息追加到其中\&.
+.sp
+取消设置变量，或将其设为空、
+\&"0" 或 "false"（不区分大小写）
+可禁用跟踪消息\&.
+.RE
+.PP
+\fBGIT_TRACE_FSMONITOR\fR
+.RS 4
+启用文件系统监视器扩展的跟踪消息\&.
+可用跟踪输出选项见 \fBGIT_TRACE\fR\&.
+.RE
+.PP
+\fBGIT_TRACE_PACK_ACCESS\fR
+.RS 4
+启用所有包访问的跟踪消息\&.
+每次访问都记录包文件名和
+包中的偏移量\&. 这可能有助于
+排查一些与包相关的性能问题\&.
+可用跟踪输出选项见 \fBGIT_TRACE\fR\&.
+.RE
+.PP
+\fBGIT_TRACE_PACKET\fR
+.RS 4
+启用进出给定程序的所有数据包
+的跟踪消息\&. 这有助于调试
+对象协商或其他协议问题\&.
+在以 "PACK" 开头的数据包处
+关闭跟踪（但见下文
+\fBGIT_TRACE_PACKFILE\fR）\&.
+可用跟踪输出选项见 \fBGIT_TRACE\fR\&.
+.RE
+.PP
+\fBGIT_TRACE_PACKFILE\fR
+.RS 4
+启用给定程序发送或接收的
+包文件的跟踪\&. 与其他跟踪输出
+不同，此跟踪是逐字的：没有头部，
+不引用二进制数据\&. 你几乎肯定
+想将其定向到文件
+（如 \fBGIT_TRACE_PACKFILE=/tmp/my\&.pack\fR），
+而不是显示在终端上或与其他
+跟踪输出混合\&.
+.sp
+注意，目前这仅为克隆和获取的
+客户端实现\&.
+.RE
+.PP
+\fBGIT_TRACE_PERFORMANCE\fR
+.RS 4
+启用性能相关跟踪消息，例如
+每个 Git 命令的总执行时间\&.
+可用跟踪输出选项见 \fBGIT_TRACE\fR\&.
+.RE
+.PP
+\fBGIT_TRACE_REFS\fR
+.RS 4
+启用引用数据库操作的跟踪消息\&.
+可用跟踪输出选项见 \fBGIT_TRACE\fR\&.
+.RE
+.PP
+\fBGIT_TRACE_SETUP\fR
+.RS 4
+启用跟踪消息，在 Git 完成
+设置阶段后打印 \&.git、工作树
+和当前工作目录\&. 可用跟踪
+输出选项见 \fBGIT_TRACE\fR\&.
+.RE
+.PP
+\fBGIT_TRACE_SHALLOW\fR
+.RS 4
+启用可帮助调试浅仓库获取/克隆
+的跟踪消息\&. 可用跟踪输出
+选项见 \fBGIT_TRACE\fR\&.
+.RE
+.PP
+\fBGIT_TRACE_CURL\fR
+.RS 4
+启用 git 传输协议所有传入和
+传出数据的 curl 完整跟踪转储，
+包括描述信息\&. 这类似于在命令行
+上执行 curl \fB\-\-trace\-ascii\fR\&.
+可用跟踪输出选项见 \fBGIT_TRACE\fR\&.
+.RE
+.PP
+\fBGIT_TRACE_CURL_NO_DATA\fR
+.RS 4
+启用 curl 跟踪时（见上文
+\fBGIT_TRACE_CURL\fR），不要转储
+数据（即只转储信息行和头部）\&.
+.RE
+.PP
+\fBGIT_TRACE2\fR
+.RS 4
+启用来自 "trace2" 库的更详细
+跟踪消息\&. \fBGIT_TRACE2\fR 的
+输出是简单的基于文本的格式，
+便于人类阅读\&.
+.sp
+若此变量设为 "1"、"2" 或
+\&"true"（比较不区分大小写），
+跟踪消息将打印到 stderr\&.
+.sp
+若变量设为大于 2 且小于 10
+（严格）的整数值，Git 将把
+此值解释为打开的文件描述符，
+并试图将跟踪消息写入该
+文件描述符\&.
+.sp
+或者，若变量设为绝对路径
+（以 \fI/\fR 字符开头），Git
+将把它解释为文件路径，并试图
+将跟踪消息追加到其中\&. 若路径
+已存在且是目录，跟踪消息将
+写入该目录中的文件（每进程一个），
+按 SID 的最后组成部分和可选
+计数器命名（以避免文件名冲突）\&.
+.sp
+此外，若变量设为
+\fBaf_unix:\fR[\fI<socket\-type>\fR\fB:\fR]\fI<absolute\-pathname>\fR，
+Git 将试图将路径作为 Unix
+域套接字打开\&. 套接字类型可以是
+\fBstream\fR 或 \fBdgram\fR\&.
+.sp
+取消设置变量，或将其设为空、
+\&"0" 或 "false"（不区分大小写）
+可禁用跟踪消息\&.
+.sp
+完整详情见
+\m[blue]\fBTrace2 文档\fR\m[]\&\s-2\u[2]\d\s+2\&.
+.RE
+.PP
+\fBGIT_TRACE2_EVENT\fR
+.RS 4
+此设置写入适合机器解释的
+基于 JSON 的格式\&. 可用跟踪
+输出选项见 \fBGIT_TRACE2\fR，
+完整详情见
+\m[blue]\fBTrace2 文档\fR\m[]\&\s-2\u[2]\d\s+2\&.
+.RE
+.PP
+\fBGIT_TRACE2_PERF\fR
+.RS 4
+除了 \fBGIT_TRACE2\fR 中可用的
+基于文本的消息外，此设置还
+写入基于列的格式，用于理解
+嵌套区域\&. 可用跟踪输出选项见
+\fBGIT_TRACE2\fR，完整详情见
+\m[blue]\fBTrace2 文档\fR\m[]\&\s-2\u[2]\d\s+2\&.
+.RE
+.PP
+\fBGIT_TRACE_REDACT\fR
+.RS 4
+默认情况下，激活跟踪时，
+Git 会编辑 cookie 的值、
+\&"Authorization:" 头部、
+\&"Proxy\-Authorization:" 头部和
+包文件 URI\&. 将此布尔环境变量
+设为 false 可防止这种编辑\&.
+.RE
+.PP
+\fBGIT_NO_REPLACE_OBJECTS\fR
+.RS 4
+设置并导出此环境变量告诉 Git
+忽略替换引用，不替换 Git 对象\&.
+.RE
+.PP
+\fBGIT_LITERAL_PATHSPECS\fR
+.RS 4
+将此布尔环境变量设为 true
+将导致 Git 按字面处理所有
+路径规格，而不是作为通配模式\&.
+例如，运行
+\fBGIT_LITERAL_PATHSPECS=1\fR
+\fBgit\fR \fBlog\fR \fB\-\-\fR
+\*(Aq*\&.c\*(Aq 将搜索触及路径
+\fB*\&.c\fR 的提交，而不是通配
+\fB*\&.c\fR 匹配的任何路径\&.
+若你向 Git 提供字面路径
+（如之前由 \fBgit\fR \fBls\-tree\fR、
+\fB\-\-raw\fR diff 输出等给你的路径），
+你可能想要这样\&.
+.RE
+.PP
+\fBGIT_GLOB_PATHSPECS\fR
+.RS 4
+将此布尔环境变量设为 true
+将导致 Git 将所有路径规格
+视为通配模式（即 "glob" 魔法）\&.
+.RE
+.PP
+\fBGIT_NOGLOB_PATHSPECS\fR
+.RS 4
+将此布尔环境变量设为 true
+将导致 Git 将所有路径规格
+视为字面（即 "literal" 魔法）\&.
+.RE
+.PP
+\fBGIT_ICASE_PATHSPECS\fR
+.RS 4
+将此布尔环境变量设为 true
+将导致 Git 将所有路径规格
+视为不区分大小写\&.
+.RE
+.PP
+\fBGIT_NO_LAZY_FETCH\fR
+.RS 4
+将此布尔环境变量设为 true
+告诉 Git 不要按需从 promisor
+远程惰性获取缺失对象\&.
+.RE
+.PP
+\fBGIT_REFLOG_ACTION\fR
+.RS 4
+更新引用时，创建引用日志条目
+以跟踪引用更新的原因
+（通常是更新引用的高层命令名），
+以及引用的旧值和新值\&.
+脚本化瓷器命令可使用
+\fBgit\-sh\-setup\fR 中的
+set_reflog_action 辅助函数，
+在被最终用户作为顶层命令调用时
+将其名称设为此变量，以便记录在
+引用日志正文中\&.
+.RE
+.PP
+\fBGIT_REF_PARANOIA\fR
+.RS 4
+若此布尔环境变量设为 false，
+在迭代引用列表时忽略损坏或
+命名不良的引用\&. 通常 Git 会
+试图包含任何此类引用，这可能
+导致某些操作失败\&. 这通常更可取，
+因为潜在破坏性操作
+（如 \fBgit-prune\fR(1)）最好中止，
+而不是忽略损坏的引用
+（从而认为它们指向的历史不值得保存）\&.
+默认值是 \fB1\fR（即对检测和
+中止所有操作保持偏执）\&.
+通常不应需要将其设为 \fB0\fR，
+但试图从损坏仓库挽救数据时
+可能有用\&.
+.RE
+.PP
+\fBGIT_COMMIT_GRAPH_PARANOIA\fR
+.RS 4
+从 commit\-graph 加载提交对象时，
+Git 对对象数据库中的对象
+执行存在性检查\&. 这样做是为了
+避免包含对已删除提交引用的
+过时 commit\-graph 带来的问题，
+但会带来性能损失\&.
+.sp
+默认是 "false"，禁用上述行为\&.
+将其设为 "true" 启用存在性检查，
+使过时提交永不从 commit\-graph
+返回，代价是性能\&.
+.RE
+.PP
+\fBGIT_ALLOW_PROTOCOL\fR
+.RS 4
+若设为以冒号分隔的协议列表，
+行为如同 \fBprotocol\&.allow\fR
+设为 \fBnever\fR，且每个所列协议
+都有 \fBprotocol\&.\fR\fI<name>\fR\fB\&.allow\fR
+设为 \fBalways\fR（覆盖任何现有配置）\&.
+更多详情见 \fBgit-config\fR(1) 中
+\fBprotocol\&.allow\fR 的描述\&.
+.RE
+.PP
+\fBGIT_PROTOCOL_FROM_USER\fR
+.RS 4
+将此布尔环境变量设为 false，
+以防止 fetch/push/clone 使用
+配置为 \fBuser\fR 状态的协议\&.
+这适用于限制来自不受信任仓库的
+递归子模块初始化，或用于向 git
+命令提供可能不受信任 URL 的程序\&.
+更多详情见 \fBgit-config\fR(1)\&.
+.RE
+.PP
+\fBGIT_PROTOCOL\fR
+.RS 4
+仅供内部使用\&. 用于线路协议握手\&.
+包含以冒号 \fI:\fR 分隔的键列表，
+键可带可选值 \fI<key>[=<value>]\fR\&.
+未知键和值的存在必须被忽略\&.
+.sp
+注意，服务器可能需要配置为
+允许此变量通过某些传输传递\&.
+访问本地仓库（即 \fBfile://\fR
+或文件系统路径）以及通过
+\fBgit://\fR 协议时，它将自动传播\&.
+对于 git\-over\-http，在大多数配置中
+应自动工作，但见
+\fBgit-http-backend\fR(1) 中的讨论\&.
+对于 git\-over\-ssh，ssh 服务器
+可能需要配置为允许客户端传递
+此变量（例如在 OpenSSH 中使用
+\fBAcceptEnv\fR \fBGIT_PROTOCOL\fR）\&.
+.sp
+此配置是可选的\&. 若变量未传播，
+客户端将回退到原始 "v0" 协议
+（但可能错过一些性能改进或功能）\&.
+此变量目前仅影响克隆和获取；
+尚未用于推送（但将来可能）\&.
+.RE
+.PP
+\fBGIT_OPTIONAL_LOCKS\fR
+.RS 4
+若此布尔环境变量设为 false，
+Git 将完成任何请求的操作，
+而不执行任何需要获取锁的
+可选子操作\&. 例如，这将防止
+\fBgit\fR \fBstatus\fR 作为副作用
+刷新索引\&. 这适用于在后台运行、
+不想与仓库上的其他操作造成
+锁争用的进程\&. 默认为 \fB1\fR\&.
+.RE
+.PP
+\fBGIT_REDIRECT_STDIN\fR, \fBGIT_REDIRECT_STDOUT\fR, \fBGIT_REDIRECT_STDERR\fR
+.RS 4
+仅 Windows：允许将标准输入/输出/错误
+句柄重定向到环境变量指定的路径\&.
+这在多线程应用中特别有用，
+在那里通过 \fBCreateProcess\fR()
+传递标准句柄的规范方式不可行，
+因为它要求句柄标记为可继承
+（因此\fB每个\fR生成的进程都会
+继承它们，可能阻塞常规 Git 操作）\&.
+主要预期用例是使用命名管道通信
+（如 \fB\e\e\&.\epipe\emy\-git\-stdin\-123\fR）\&.
+.sp
+支持两个特殊值：\fBoff\fR 将
+简单关闭相应标准句柄，若
+\fBGIT_REDIRECT_STDERR\fR 是
+\fB2\fR>&1，标准错误将重定向到
+与标准输出相同的句柄\&.
+.RE
+.PP
+\fBGIT_PRINT_SHA1_ELLIPSIS\fR (deprecated)
+.RS 4
+若设为 \fByes\fR，在（缩略）SHA\-1
+值后打印省略号\&. 这影响分离
+HEAD 的指示（\fBgit-checkout\fR(1)）
+和原始 diff 输出（\fBgit-diff\fR(1)）\&.
+在所述情形打印省略号不再被认为
+足够，对它的支持很可能在可预见
+将来被删除（连同变量）\&.
+.RE
+.PP
+\fBGIT_ADVICE\fR
+.RS 4
+若设为 \fB0\fR，则禁用所有建议消息\&.
+这些消息旨在向人类用户提供提示，
+可能帮助他们摆脱问题情形或利用
+新功能\&. 用户可使用 \fBadvice\&.*\fR
+配置键禁用单个消息\&. 这些消息
+可能干扰执行 Git 进程的工具，
+因此提供此变量以禁用消息\&.
+（\fB\-\-no\-advice\fR 全局选项也可用，
+但旧 Git 版本在不理解此选项时
+可能失败\&. 环境变量将被不理解它
+的 Git 版本忽略\&.）
+.RE
+.SH "讨论"
+.sp
+以下内容的更多详情可从
+\m[blue]\fB用户手册的 Git 概念章\fR\m[]\&\s-2\u[3]\d\s+2
+和 \fBgitcore-tutorial\fR(7) 获得\&.
+.sp
+Git 项目通常由顶层带 "\&.git"
+子目录的工作目录组成\&. \&.git
+目录包含（除其他外）表示项目
+完整历史的压缩对象数据库、
+将该历史链接到工作树当前内容的
+\&"index" 文件，以及标签和分支头等
+指向该历史的命名指针\&.
+.sp
+对象数据库包含三种主要类型的对象：
+保存文件数据的 blob；指向 blob 和
+其他树以构建目录层次的树；以及
+每个引用单个树和若干父提交的提交\&.
+.sp
+提交相当于其他系统称为“变更集”
+或“版本”的东西，表示项目历史
+中的一步，每个父提交表示紧接
+在前的一步\&. 有多个父提交的提交
+表示独立开发线的合并\&.
+.sp
+所有对象都以其内容的 SHA\-1
+哈希命名，通常写成 40 位十六进制
+数字字符串\&. 这样的名称全局唯一\&.
+通向某提交的整个历史可通过
+仅签署该提交来担保\&. 为此提供了
+第四种对象类型：标签\&.
+.sp
+首次创建时，对象存储在单独文件中，
+但为效率后来可能一起压缩成
+“包文件”\&.
+.sp
+称为引用的命名指针标记历史中
+有趣的点\&. 引用可包含对象的
+SHA\-1 名称或另一个引用的名称
+（后者称为“符号引用”）\&. 名称以
+\fBrefs/head/\fR 开头的引用包含
+开发中分支的最新提交（或“头”）
+的 SHA\-1 名称\&. 感兴趣的标签的
+SHA\-1 名称存储在 \fBrefs/tags/\fR 下\&.
+名为 \fBHEAD\fR 的符号引用包含
+当前检出分支的名称\&.
+.sp
+索引文件以所有路径列表初始化，
+对每条路径，有一个 blob 对象和
+一组属性\&. blob 对象表示截至
+当前分支头的文件内容\&. 属性
+（最后修改时间、大小等）取自
+工作树中的相应文件\&. 工作树的
+后续更改可通过比较这些属性找到\&.
+索引可用新内容更新，新提交可从
+索引中存储的内容创建\&.
+.sp
+索引还能为给定路径名存储多个条目
+（称为“阶段”）\&. 这些阶段用于
+保存合并进行中文件各种未合并版本\&.
+.SH "安全"
+.sp
+某些配置选项和钩子文件可能导致
+Git 运行任意 shell 命令\&. 因为
+配置和钩子不使用 \fBgit\fR
+\fBclone\fR 复制，一般可安全地
+克隆带不受信任内容的远程仓库、
+用 \fBgit\fR \fBlog\fR 检查它们等\&.
+.sp
+然而，当 \fB\&.git\fR 目录本身
+来自不受信任来源时，在该
+\fB\&.git\fR 目录（或围绕它的工作树）
+中运行 Git 命令不安全\&. 其配置和
+钩子中的命令以通常方式执行\&.
+.sp
+默认情况下，当仓库所有者不是
+运行命令的用户时，Git 将拒绝运行\&.
+见 \fBgit-config\fR(1) 中
+\fBsafe\&.directory\fR 的条目\&.
+虽然这有助于在多用户环境中保护你，
+注意你也可获得由你拥有的不受信任
+仓库（例如，若你从不受信任来源
+解压 zip 文件或 tar 包）\&. 在这种
+情形，你需要先“清理”不受信任仓库\&.
+.sp
+若你有不受信任的 \fB\&.git\fR 目录，
+应先用 \fBgit\fR \fBclone\fR
+\fB\-\-no\-local\fR 克隆它以获得干净副本\&.
+Git 确实限制 \fBupload\-pack\fR
+将运行的选项和钩子集，它处理
+克隆或获取的服务器端，但注意针对
+\fBupload\-pack\fR 的攻击面很大，
+因此这确实带有一些风险\&. 最安全
+的做法是以非特权用户提供仓库服务
+（通过 \fBgit-daemon\fR(1)、ssh，
+或使用其他工具更改用户 id）\&.
+见 \fBgit-upload-pack\fR(1) 中
+\fBSECURITY\fR 一节的讨论\&.
+.SH "进一步文档"
+.sp
+开始使用 Git 请参阅“描述”一节
+中的引用\&. 以下内容对首次用户
+可能比必要更详细\&.
+.sp
+\m[blue]\fB用户手册的 Git 概念章\fR\m[]\&\s-2\u[3]\d\s+2
+和 \fBgitcore-tutorial\fR(7) 都介绍
+底层 Git 架构\&.
+.sp
+推荐工作流程概述见
+\fBgitworkflows\fR(7)\&.
+.sp
+另见 \m[blue]\fBhowto\fR\m[]\&\s-2\u[4]\d\s+2
+文档中的一些有用示例\&.
+.sp
+内部机制记录在
+\m[blue]\fBGit API 文档\fR\m[]\&\s-2\u[5]\d\s+2 中\&.
+.sp
+从 CVS 迁移的用户可能还想
+阅读 \fBgitcvs-migration\fR(7)\&.
+.SH "作者"
+.sp
+Git 由 Linus Torvalds 启动，
+目前由 Junio C Hamano 维护\&.
+众多贡献来自 Git 邮件列表
+<\m[blue]\fBgit@vger\&.kernel\&.org\fR\m[]\&\s-2\u[6]\d\s+2>\&.
+\m[blue]\fBhttps://openhub\&.net/p/git/contributors/summary\fR\m[]
+为你提供更完整的贡献者列表\&.
+.sp
+若你有 git\&.git 本身的克隆，
+\fBgit-shortlog\fR(1) 和
+\fBgit-blame\fR(1) 的输出可向你
+显示项目特定部分的作者\&.
+.SH "报告缺陷"
+.sp
+向 Git 邮件列表
+<\m[blue]\fBgit@vger\&.kernel\&.org\fR\m[]\&\s-2\u[6]\d\s+2>
+报告缺陷，开发和维护主要在那里进行\&.
+你不必订阅列表即可向那里发送消息\&.
+之前的缺陷报告和其他讨论见列表归档
+\m[blue]\fBhttps://lore\&.kernel\&.org/git\fR\m[]\&.
+.sp
+与安全相关的问题应私下披露给
+Git 安全邮件列表
+<\m[blue]\fBgit\-security@googlegroups\&.com\fR\m[]\&\s-2\u[7]\d\s+2>\&.
+.SH "参见"
+.sp
+\fBgittutorial\fR(7), \fBgittutorial-2\fR(7), \fBgiteveryday\fR(7), \fBgitcvs-migration\fR(7), \fBgitglossary\fR(7), \fBgitcore-tutorial\fR(7), \fBgitcli\fR(7), \m[blue]\fBGit 用户手册\fR\m[]\&\s-2\u[1]\d\s+2, \fBgitworkflows\fR(7)
+.SH "GIT"
+.sp
+\fBgit\fR(1) 套件的一部分
+.SH "注释"
+.IP " 1." 4
+Git 用户手册
+.RS 4
+\%file:///usr/share/doc/git/html/user-manual.html
+.RE
+.IP " 2." 4
+Trace2 文档
+.RS 4
+\%file:///usr/share/doc/git/html/technical/api-trace2.html
+.RE
+.IP " 3." 4
+用户手册的 Git 概念章
+.RS 4
+\%file:///usr/share/doc/git/html/user-manual.html#git-concepts
+.RE
+.IP " 4." 4
+howto
+.RS 4
+\%file:///usr/share/doc/git/html/howto-index.html
+.RE
+.IP " 5." 4
+Git API 文档
+.RS 4
+\%file:///usr/share/doc/git/html/technical/api-index.html
+.RE
+.IP " 6." 4
+git@vger.kernel.org
+.RS 4
+\%mailto:git@vger.kernel.org
+.RE
+.IP " 7." 4
+git-security@googlegroups.com
+.RS 4
+\%mailto:git-security@googlegroups.com
+.RE
