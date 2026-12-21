@@ -1,0 +1,889 @@
+.ll 140
+.TH "ISCSIADM" "9" "Mar 2022" "" "系统管理命令"
+.SH "名称"
+iscsiadm \- open-iscsi 管理工具
+.SH "概述"
+.B iscsiadm
+.B \-m discoverydb
+.RB [ \-hV ]
+.RB [ \-d
+.IR debug_level ]
+.RB [ \-P
+.IR printlevel ]
+.RB [ \-I
+.I iface
+.BI \-t\  type\  \-p\  ip:port
+.RB [ \-lD ]
+] | [
+.RB [ \-p
+.I ip:port
+.B \-t
+.IR type ]
+.RB [ \-o
+.IR operation ]
+.RB [ \-n
+.IR name ]
+.RB [ \-v
+.IR value ]
+.RB [ \-lD ]
+]
+.PP
+.B iscsiadm
+.B \-m discovery
+.RB [ \-hV ]
+.RB [ \-d
+.IR debug_level ]
+.RB [ \-P
+.IR printlevel ]
+.RB [ \-I
+.IR iface ]
+.RB [ \-t
+.IR type ]
+.RB [ \-p
+.IR ip:port ]
+.RB [ \-l ]
+.PP
+.B iscsiadm
+.B \-m node
+.RB [ \-hV ]
+.RB [ \-d
+.IR debug_level ]
+.RB [ \-P
+.IR printlevel ]
+.RB [ \-L
+.IR all,manual,automatic,onboot ]
+.RB [ \-W ]
+.RB [ \-U
+.IR all,manual,automatic,onboot ]
+.RB [ \-S ]
+[
+.RB [ \-T
+.IB targetname\  \-p\  ip:port\  \-I
+.IR iface ]
+.RB [ \-l | \-u | \-R | \-s ]
+]
+[
+.RB [ \-o
+.IR operation ]
+.RB [ \-n
+.IR name ]
+.RB [ \-v
+.IR value ]
+.RB [ \-p
+.IR ip:port ]
+]
+.PP
+.B iscsiadm
+.B \-m session
+.RB [ \-hV ]
+.RB [ \-d
+.IR debug_level ]
+.RB [ \-P
+.IR printlevel ]
+.RB [ \-r
+.IR sessionid | sysfsdir
+.RB [ \-R ]
+.RB [ \-u | \-s | \-o
+.IR new ]
+]
+.PP
+.B iscsiadm
+.B \-m iface
+.RB [ \-hV ]
+.RB [ \-d
+.IR debug_level ]
+.RB [ \-P
+.IR printlevel ]
+.RB [ \-I
+.IR ifacename\  |
+.B \-H
+.IR hostno|MAC ]
+[
+.RB [ \-o
+.IR operation ]
+.RB [ \-n
+.IR name ]
+.RB [ \-v
+.IR value ]
+]
+[
+.BI \-C\  ping
+.RB [ \-a
+.IR ip ]
+.RB [ \-b
+.IR packetsize ]
+.RB [ \-c
+.IR count ]
+.RB [ \-i
+.IR interval ]
+]
+.PP
+.B iscsiadm
+.B \-m fw
+.RB [ \-d
+.IR debug_level ]
+.RB [ \-l ]
+.RB [ \-W ]
+.RB [ \-n
+.IR name ]
+.RB [ \-v
+.IR value ]
+.PP
+.B iscsiadm
+.B \-m host
+.RB [ \-P
+.IR printlevel ]
+.RB [ \-H
+.IR hostno|MAC ]
+[
+.RB [ \-C
+.I chap
+.RB [ \-x
+.IR chap_tbl_idx ]
+] |
+.RB [ \-C
+.I flashnode
+.RB [ \-A
+.IR portal_type ]
+.RB [ \-x
+.IR flashnode_idx ]
+] |
+.RB [ \-C
+.IR stats ]
+]
+[
+.RB [ \-o
+.IR operation ]
+.RB [ \-n
+.IR name ]
+.RB [ \-v
+.IR value ]
+]
+.PP
+.B iscsiadm
+.B \-k priority
+.SH "描述"
+iscsiadm 工具是一个命令行工具，
+可发现 iSCSI 目标并登录到目标，
+也可访问和管理 open-iscsi
+数据库。
+.PP
+Open-iscsi 不按 iSCSI RFC 的
+定义使用 \fInode\fR 一词，
+在 RFC 中 node 指单个 iSCSI
+启动器或目标。Open-iscsi 用
+\fInode\fR 一词指目标上的
+一个门户（portal）。
+.PP
+在 \fIsession\fR 模式中，
+使用会话 id（\fIsid\fR）。
+会话的 \fIsid\fR 可通过运行
+\fIiscsiadm \-m session \-P 1\fR
+查得。会话 id 和 sysfs 路径
+目前不是持久的，
+部分取决于会话建立的时机。
+.SH "注记"
+.PP
+许多 node 和 discovery 操作
+要求 iSCSI 守护进程（iscsid）
+正在运行。如果系统使用
+systemd，守护进程在启用时
+可能会在需要时自动启动。
+.PP
+Open-iscsi 运行时需要存储
+或访问两组文件：
+\fBHOMEDIR\fR 和 \fBDBROOT\fR。
+下面分别说明：
+.TP
+.B "主目录"
+open-iscsi 的\fI主目录\fR是
+/etc/iscsi。它在此保存
+配置文件（\fIiscsid.conf\fR）
+和启动器名称文件
+（\fIinitiatorname.iscsi\fR）。
+.TP
+.B "数据库根目录"
+open-iscsi 的\fI数据库根目录\fR
+是 /var/lib/iscsi。它在此
+保存平面数据库文件，
+如 \fInode\fR 列表（见下文）。
+.SH "选项"
+.TP
+\fB\-a\fR, \fB\-\-ip=\fIipaddr\fP
+\fIipaddr\fR 可以是 IPv4 或 IPv6。
+.IP
+此选项仅对 \fIping\fR 子模式有效。
+.TP
+\fB\-A\fR, \fB\-\-portal_type=\fI[ipv4|ipv6]\fR
+指定要创建的新 flash node
+条目的门户类型。
+.IP
+此选项仅对 \fIhost\fR 模式的
+\fIflashnode\fR 子模式有效，
+且仅可与 \fInew\fR 操作一起使用。
+.TP
+\fB\-b\fR, \fB\-\-packetsize=\fIpacketsize\fP
+指定 ping 的 \fIpacketsize\fR。
+.IP
+此选项仅对 \fIping\fR 子模式有效。
+.TP
+\fB\-c\fR, \fB\-\-count=\fIcount\fP
+\fIcount\fR 指定 ping 迭代的次数。
+.IP
+此选项仅对 \fIping\fR 子模式有效。
+.TP
+\fB\-C\fR, \fB\-\-submode=\fIop\fP
+指定模式的子模式。
+\fIop\fR 必须是子模式的名称。
+.IP
+目前 iscsiadm 支持 \fIping\fR
+作为 \fIiface\fR 的子模式。例如：
+.IP
+iscsiadm \-m iface \-I ifacename \-C ping \-a ipaddr \-b packetsize \-c count \-i interval
+.IP
+对于 \fIhost\fR，它支持
+\fIchap\fR、\fIflashnode\fR 和
+\fIstats\fR 作为子模式。例如：
+.IP
+iscsiadm \-m host \-H hostno \-C chap \-x chap_tbl_idx \-o operation
+.IP
+iscsiadm \-m host \-H hostno \-C flashnode \-x flashnode_idx \-o operation
+.IP
+iscsiadm \-m host \-H hostno \-C stats
+.TP
+\fB\-d\fR, \fB\-\-debug=\fIdebug_level\fP
+打印调试信息。
+\fIdebug_level\fR 的有效值为 0 到 8。
+.TP
+\fB\-h\fR, \fB\-\-help\fR
+显示帮助文本并退出
+.TP
+\fB\-H\fR, \fB\-\-host=\fI[hostno|MAC]\fR
+\fIhost\fR 参数指定操作要使用的
+SCSI 主机。它可以是内核 scsi 层
+分配给该主机的 scsi 主机号，
+也可以是 scsi 主机的 MAC 地址。
+.TP
+\fB\-i\fR, \fB\-\-interval=\fIinterval\fP
+\fIinterval\fP 指定两次 ping
+迭代之间的延迟。
+.IP
+此选项仅对 \fIping\fR 子模式有效。
+.TP
+\fB\-I\fR, \fB\-\-interface=\fI[iface]\fR
+\fIinterface\fR 参数指定操作要
+使用的 iSCSI 接口。iSCSI 接口
+（\fIiface\fR）定义在
+/var/lib/iscsi/ifaces 中。
+对于硬件 iSCSI（如 qla4xxx），
+\fIiface\fR 配置必须包含硬件
+地址（\fIiface.hwaddress\fR =
+端口的 MAC 地址）和驱动程序/
+transport_name
+（\fIiface.transport_name\fR）。
+\fIiface\fR 的名称即 iface
+配置的文件名。对于软件 iSCSI，
+iface 配置必须包含硬件地址
+（\fIiface.hwaddress\fR）或
+网络层的接口名称
+（\fIiface.net_ifacename\fR），
+并且必须包含驱动程序/
+transport_name。
+.IP
+可用的驱动程序/iscsi_transports
+有 \fItcp\fR（基于 TCP/IP 的
+软件 iSCSI）、
+\fIiser\fR（基于 InfiniBand 的
+软件 iSCSI）、
+\fIqla4xxx\fR（Qlogic 4XXXX 和
+82XXX HBA）、
+\fIcxgb3i\fR 和 \fIcxgb4i\fR
+（Chelsio T3 和 T4 适配器）、
+\fIbnx2i\fR（QLogic Netextreme II
+适配器）、
+\fIbe2iscsi\fR（Emulex 10G 适配器）、
+\fIqedi\fR（QLogic QEDI
+25/40/100Gb 适配器）和
+\fIocs\fR（Emulex One Connect
+存储）。其中一些被视为实验性的，
+因为尚未充分测试。
+.IP
+\fIhwaddress\fR 是 MAC 地址；
+对于软件 iSCSI，它也可以是
+特殊值 \fIdefault\fR，表示指示
+启动器不要将会话绑定到特定的
+硬件资源，而是让网络层或
+InfiniBand 层决定如何处理。
+无需为默认行为创建 iface 配置。
+如果不指定 \fIiface\fR，
+则使用默认行为。
+.IP
+如上所述，有一个特殊的 iface
+名称 \fIdefault\fR。还有其他
+名称不将会话绑定到特定的卡，
+而是将会话绑定到传输：
+\fIiser\fR、
+\fIcxgb3i\fR、
+\fIcxgb4i\fR 和
+\fIbnx2i\fR。
+.IP
+在 \fIdiscovery\fR 模式中，
+可通过传入多个
+\fI\-I/\-\-interface\fR 实例
+指定多个接口。例如：
+.IP
+\fBsh#\fR iscsiadm \-m discoverydb \-t st \-p ip:port \-I iface0 \-I iface2 \-\-discover
+.IP
+将指示 iscsiadm 设置 node 数据库，
+创建通过传入的两个接口
+建立会话的记录。
+.IP
+在 \fInode\fR 模式中，每次调用
+iscsiadm 仅支持单个接口。
+.IP
+此选项对 \fIdiscovery\fR、
+\fInode\fR 和 \fIiface\fR 模式有效。
+.TP
+\fB\-k\fR, \fB\-\-killiscsid=\fI[priority]\fR
+目前 \fIpriority\fR 必须为零。
+这会立即停止所有 iscsid 操作
+并关闭 iscsid。它不会注销
+任何会话。运行此命令与执行
+\fIkillall iscsid\fR 相同。
+两者通常都不应使用，因为如果
+iscsid 正在进行错误恢复，
+或 iscsid 未运行时发生错误，
+系统可能无法恢复。此命令和
+iscsid 的 SIGTERM 处理都是
+实验性的。
+.TP
+\fB\-D\fR, \fB\-\-discover\fR
+使用与传入的发现类型和门户
+匹配的 \fIrecid\fR 的发现记录
+来发现目标。如果没有匹配的
+记录，将使用 iscsid.conf 的
+发现设置创建记录。此选项必须
+传入 \fIdiscoverydb\fR 模式，
+以指示 iscsiadm 执行发现。
+.IP
+此选项仅对 \fISendTargets\fR
+发现模式有效。
+.TP
+\fB\-l\fR, \fB\-\-login\fR
+对于 \fInode\fR 和 \fIfw\fR 模式，
+登录到指定的记录。对于
+\fIdiscovery\fR 模式，
+登录到所有发现的目标。
+.IP
+此选项仅对 \fIdiscovery\fR、
+\fInode\fR 和 \fIfw\fR 模式有效。
+仅对于 \fIfw\fR 模式，可选择
+传入 \fIname\fR 和 \fIvalue\fR 对，
+以便将这些值用于创建的会话。
+在这种情况下不需要 \fIop\fR，
+因为假定为 \fIupdate\fR。
+.TP
+\fB\-L\fR, \fB\-\-loginall=\fI[all|manual|automatic|onboot]\fR
+对于 \fInode\fR 模式，登录到
+具有传入的 node 或 conn 启动值
+的所有会话；如果传入 \fIall\fR，
+则登录到所有正在运行的会话，
+但标记为 \fIonboot\fR 的除外。
+.IP
+此选项仅对 \fInode\fR 模式有效
+（对 \fIsession\fR 模式有效
+但不起作用）。
+.TP
+\fB\-W\fR, \fB\-\-\-no_wait\fR
+在 \fInode\fR、\fIdiscovery\fR 或
+\fIfw\fR（固件）模式中，
+不等待目标的响应。这意味着
+只要命令能够发送登录请求，
+无论其是否成功，都会返回成功。
+在这种情况下，调用方需要
+轮询是否成功（即会话创建）。
+.TP
+\fB\-m\fR, \fB\-\-mode \fIop\fR
+指定模式。\fIop\fR 必须是
+\fIdiscovery\fR、\fIdiscoverydb\fR、
+\fInode\fR、\fIfw\fR、
+\fIhost\fR、\fIiface\fR 或
+\fIsession\fR 之一。
+.IP
+如果未指定其他选项：对于
+\fIdiscovery\fR、\fIdiscoverydb\fR
+和 \fInode\fR 模式，显示它们
+各自的所有记录；对于
+\fIsession\fR 模式，显示所有
+活动会话和连接；对于 \fIfw\fR
+模式，显示所有启动固件值；
+对于 \fIhost\fR 模式，显示所有
+iSCSI 主机；对于 \fIiface\fR
+模式，显示在 /var/lib/iscsi/ifaces
+中设置的所有接口。
+.TP
+\fB\-n\fR, \fB\-\-name=\fIname\fR
+在 \fInode\fR 模式中，指定记录中
+的字段 \fIname\fR。在 \fIhost\fR
+模式的 \fIflashnode\fR 子模式中，
+指定 flash node 参数的名称。
+.IP
+与 \fIupdate\fR 运算符一起使用。
+.TP
+\fB\-o\fR, \fB\-\-op=\fIop\fR
+指定数据库运算符 \fIop\fR。
+\fIop\fR 必须是 \fInew\fR、
+\fIdelete\fR、\fIupdate\fR、
+\fIshow\fR 或 \fInonpersistent\fR
+之一。
+.IP
+对于 \fIiface\fR 模式，
+\fIapply\fR 和 \fIapplyall\fR
+也适用。
+.IP
+对于 \fIhost\fR 模式的
+\fIflashnode\fR 子模式，
+\fIlogin\fR 和 \fIlogout\fR 也适用。
+.IP
+此选项对除 \fIfw\fR 外的所有
+模式有效。不应在正在运行的
+会话上使用 delete。如果这样做，
+iscsiadm 将停止会话，
+然后删除记录。
+.IP
+\fIop\fR 为 \fInew\fR 时，
+为给定对象创建新的数据库记录。
+在 \fInode\fR 模式中，\fIrecid\fR
+是目标名称和门户（IP:port）。
+在 \fIiface\fR 模式中，\fIrecid\fR
+是 iface 名称。在 \fIdiscovery\fR
+模式中，\fIrecid\fR 是门户和
+发现类型。
+.IP
+在 \fIsession\fR 模式中，
+\fInew\fR 操作使用与指定会话
+相同的 node 数据库和 iface
+信息登录新会话。
+.IP
+在 \fIdiscovery\fR 模式中，
+如果传入 \fIrecid\fR 和 \fInew\fR
+操作，但未传入 \fI\-\-discover\fR
+参数，则 iscsiadm 只会创建
+发现记录（不会执行发现）。
+如果将 \fI\-\-discover\fR 参数
+与门户和发现类型一起传入，
+则 iscsiadm 会在需要时创建
+发现记录，并为目标返回的
+尚无 node 数据库记录的门户
+创建记录。
+.IP
+将 \fIop\fR 设为 \fIdelete\fR
+会删除指定的 \fIrecid\fR。
+在 \fIdiscovery\fR 模式中，
+如果 iscsiadm 正在执行发现，
+它将删除不再返回的门户的记录。
+.IP
+将 \fIop\fR 设为 \fIupdate\fR
+会将 \fIrecid\fR 的 \fIname\fR
+更新为指定的 \fIvalue\fR。
+在 discovery 模式中，如果
+iscsiadm 正在执行发现，则
+不需要 \fIrecid\fR、\fIname\fR
+和 \fIvalue\fR 参数。update 操作
+将作用于目标返回的门户，
+并用配置文件和命令行中的
+信息更新 node 记录。
+.IP
+\fIop\fR 值 \fIshow\fR 是
+\fInode\fR、\fIdiscovery\fR 和
+\fIiface\fR 模式的默认行为。
+当没有命令传入 \fIsession\fR
+模式且传入正在运行的 \fIsid\fR 时，
+也会使用它。如果传入 \fIname\fR
+和 \fIvalue\fR，它们目前在
+\fIshow\fR 模式中会被忽略。
+.IP
+\fIop\fR 值 \fInonpersistent\fR
+指示 iscsiadm 不要操作
+node 数据库。
+.IP
+\fIop\fR 值 \fIapply\fR 会使
+网络设置在指定的 iface 上生效。
+.IP
+\fIop\fR 值 \fIapplyall\fR 会使
+网络设置在所有 MAC 地址或
+主机号与指定主机匹配的
+iface 上生效。
+.IP
+\fIop\fR 值 \fIlogin\fR 会登录
+到指定的 flash node 条目。
+.IP
+\fIop\fR 值 \fIlogout\fR 会从
+给定的 flash node 条目注销。
+.TP
+\fB\-p\fR, \fB\-\-portal=\fIip[:port]\fR
+使用 IP 地址为 \fIip\fR、端口为
+\fIport\fR 的目标门户。如果未传入
+\fIport\fI，则使用默认值 3260。
+.IP
+IPv6 地址可指定为
+\fI[ddd.ddd.ddd.ddd]:port\fI 或
+\fIddd.ddd.ddd.ddd\fR。
+.IP
+\fIip\fI 参数也可以使用主机名。
+.IP
+此选项仅对 \fIdiscovery\fR 有效，
+或对使用 \fInew\fR 运算符的
+\fInode\fR 操作有效。
+.IP
+在 \fInode\fR 模式中，应将其与
+\fI\-\-target\fR 一起使用，以指定
+open-iscsi 文档所称的 node 或
+node 记录。注意：open-iscsi 对
+node 一词的使用，与 iSCSI RFC
+的 iSCSI Node 术语不一致。
+.TP
+\fB\-P\fR, \fB\-\-print=\fIprintlevel\fR
+如果在 \fInode\fR 模式中，
+以树形格式打印 node。如果在
+\fIsession\fR 模式中，以树形
+格式打印会话。如果在
+\fIdiscovery\fR 模式中，
+以树形格式打印 node。
+.TP
+\fB\-T\fR, \fB\-\-targetname=\fItargetname\fR
+使用目标 \fItargetname\fR。
+.IP
+在 \fInode\fR 模式中，应将其与
+\fI\-\-portal\fR 一起使用，以指定
+open-iscsi 文档所称的 node 或
+node 记录。注意：open-iscsi 对
+node 一词的使用，与 iSCSI RFC
+的 iSCSI Node 术语不一致。
+.TP
+\fB\-r\fR, \fB\-\-sid=\fIsid | sysfsdir\fR
+使用会话 ID \fIsid\fR。会话的
+会话 ID 可通过在 session 模式
+下带 \fI\-\-info\fR 参数运行
+iscsiadm 查得。
+.IP
+也可以使用包含该会话的 sysfs
+路径来代替会话 ID。例如，
+将以下之一用于 \fIsysfsdir\fR
+参数：
+/sys/devices/platform/hostH/sessionS/targetH:B:I/H:B:I:L、
+/sys/devices/platform/hostH/sessionS/targetH:B:I，或
+/sys/devices/platform/hostH/sessionS，
+将使用会话 ID 为 \fIS\fR 的会话。
+.IP
+\fIsid | sysfsdir\fR 仅对
+\fIsession\fR 模式是必需的。
+.TP
+\fB\-R\fR, \fB\-\-rescan\fR
+在 \fIsession\fR 模式中，
+如果也传入 \fIsid\fR，
+则重新扫描该会话。如果未传入
+\fIsid\fR，则重新扫描所有
+正在运行的会话。
+.IP
+在 \fInode\fR 模式中，重新扫描
+通过传入的目标、门户、iface
+三元组运行的会话。
+.TP
+\fB\-s\fR, \fB\-\-stats\fR
+显示会话统计信息。此选项与
+\fIhost\fR 模式一起使用时，
+显示主机统计信息。
+.TP
+\fB\-S\fR, \fB\-\-show\fR
+显示记录时，不隐藏掩码值，
+如 CHAP 密钥（密码）。
+.IP
+此选项仅对 \fInode\fR 和
+\fIsession\fR 模式有效。
+.TP
+\fB\-t\fR, \fB\-\-type=\fItype\fR
+\fItype\fR 必须是
+\fIsendtargets\fR（或缩写为
+\fIst\fR）、\fIisns\fR（如果启用）
+或 \fIfw\fR。参见
+\fB发现类型\fR一节。
+.IP
+此选项仅对 \fIdiscovery\fR 模式有效。
+.TP
+\fB\-u\fR, \fB\-\-logout\fR
+注销指定的记录。
+.IP
+此选项仅对 \fInode\fR 和
+\fIsession\fR 模式有效。
+.TP
+\fB\-U\fR, \fB\-\-logoutall=\fI[all,manual,automatic|onboot]\fR
+注销所有具有传入的 node 或
+conn 启动值的会话；如果传入
+\fIall\fR，则注销所有正在运行
+的会话，但标记为 \fIonboot\fR
+的除外。
+.IP
+此选项仅对 \fInode\fR 模式有效
+（对 \fIsession\fR 模式有效
+但不起作用）。
+.TP
+\fB\-v\fR, \fB\-\-value=\fIvalue\fR
+指定与 \fIupdate\fR 运算符一起
+使用的 \fIvalue\fR，或用于
+固件登录模式。
+.IP
+此选项仅对 \fInode\fR 模式和
+\fIhost\fR 模式的 \fIflashnode\fR
+子模式有效。
+.TP
+\fB\-V\fR, \fB\-\-version\fR
+显示版本并退出。
+.TP
+\fB\-x\fR, \fB\-\-index=\fIindex\fR
+指定要操作的实体的 \fIindex\fR。
+.IP
+此选项仅对 \fIhost\fR 模式的
+\fIchap\fR 和 \fIflashnode\fR
+子模式有效。
+.SH "发现类型"
+iSCSI 定义了 3 种发现类型：
+\fISendTargets\fR、\fISLP\fR 和
+\fIiSNS\fR。\fISLP\fR 未得到
+广泛支持，本软件包也不支持。
+\fIiSNS\fR 的支持取决于构建选项，
+但默认启用。
+.PP
+还支持一种名为
+.I fw
+（固件）的特殊发现类型，
+用于发现固件接口，
+并在此过程中填充接口数据库。
+.TP
+.B
+SendTargets
+一种原生 iSCSI 协议，允许每个
+iSCSI 目标向启动器发送
+可用目标的列表。
+.TP
+.B
+iSNS
+iSNS（Internet 存储名称服务）
+记录较大网络内存储卷的信息。
+要使用 iSNS，请传入 iSNS
+服务器的地址和可选端口
+以对其执行发现。
+.TP
+.B
+fw
+固件模式。多个网卡和系统包含
+可用于启动的迷你 iSCSI 启动器。
+要获取启动时使用的值，
+可使用 \fIfw\fR 选项。执行
+\fIfw\fR 发现不会在 node 或
+discovery 数据库中存储持久记录，
+因为这些值存储在系统或网卡的
+资源中。
+.IP
+执行 \fIfw\fR 发现将像其他发现
+方法一样打印门户。要查看 CHAP
+值和启动器设置等其他设置，
+如同在 \fInode\fR 模式中那样，
+请运行 \fIiscsiadm \-m fw\fR。
+.SH "退出状态"
+成功时返回 0。出错时将返回
+以下返回码之一。
+.PP
+对于操作多个对象（会话、记录等）
+的命令，iscsiadm/iscsistart 将
+返回遇到的第一个错误。
+iscsiadm/iscsistart 将尝试对它
+能够处理的对象执行操作。如果
+未找到对象，则返回
+ISCSI_ERR_NO_OBJS_FOUND。
+.TP
+.B
+0
+ISCSI_SUCCESS - 命令执行成功。
+.TP
+.B
+1
+ISCSI_ERR - 通用错误码。
+.TP
+.B
+2
+ISCSI_ERR_SESS_NOT_FOUND - 找不到会话。
+.TP
+.B
+3
+ISCSI_ERR_NOMEM - 无法为操作分配资源。
+.TP
+.B
+4
+ISCSI_ERR_TRANS - 连接问题导致操作失败。
+.TP
+.B
+5
+ISCSI_ERR_LOGIN - 通用 iSCSI 登录失败。
+.TP
+.B
+6
+ISCSI_ERR_IDBM - 访问/管理 iSCSI 数据库时出错。
+.TP
+.B
+7
+ISCSI_ERR_INVAL - 参数无效。
+.TP
+.B
+8
+ISCSI_ERR_TRANS_TIMEOUT - 尝试连接时连接计时器到期。
+.TP
+.B
+9
+ISCSI_ERR_INTERNAL - 通用 iscsid/内核内部故障。
+.TP
+.B
+10
+ISCSI_ERR_LOGOUT - iSCSI 注销失败。
+.TP
+.B
+11
+ISCSI_ERR_PDU_TIMEOUT - iSCSI PDU 超时。
+.TP
+.B
+12
+ISCSI_ERR_TRANS_NOT_FOUND - 内核或 iscsid 中未加载 iSCSI 传输模块。
+.TP
+.B
+13
+ISCSI_ERR_ACCESS - 没有访问 iscsid 或执行 iscsiadm 命令的适当操作系统权限。
+.TP
+.B
+14
+ISCSI_ERR_TRANS_CAPS - 传输模块不支持该操作。
+.TP
+.B
+15
+ISCSI_ERR_SESS_EXISTS - 会话已登录。
+.TP
+.B
+16
+ISCSI_ERR_INVALID_MGMT_REQ - IPC MGMT 请求无效。
+.TP
+.B
+17
+ISCSI_ERR_ISNS_UNAVAILABLE - 不支持 iSNS 服务。
+.TP
+.B
+18
+ISCSI_ERR_ISCSID_COMM_ERR - 对 iscsid 的读/写失败。
+.TP
+.B
+19
+ISCSI_ERR_FATAL_LOGIN - 致命的 iSCSI 登录错误。
+.TP
+.B
+20
+ISCSI_ERR_ISCSID_NOTCONN - 无法连接到 iscsid。
+.TP
+.B
+21
+ISCSI_ERR_NO_OBJS_FOUND - 未找到可执行操作的记录/目标/会话/门户。
+.TP
+.B
+22
+ISCSI_ERR_SYSFS_LOOKUP - 无法在 sysfs 中查找对象。
+.TP
+.B
+23
+ISCSI_ERR_HOST_NOT_FOUND - 无法查找主机。
+.TP
+.B
+24
+ISCSI_ERR_LOGIN_AUTH_FAILED - 因授权失败导致登录失败。
+.TP
+.B
+25
+ISCSI_ERR_ISNS_QUERY - iSNS 查询失败。
+.TP
+.B
+26
+ISCSI_ERR_ISNS_REG_FAILED - iSNS 注册/注销失败。
+.TP
+.B
+27
+ISCSI_ERR_OP_NOT_SUPP - 不支持该操作
+.TP
+.B
+28
+ISCSI_ERR_BUSY - 设备或资源正在使用
+.TP
+.B
+29
+ISCSI_ERR_AGAIN - 操作失败，但稍后重试可能成功
+.TP
+.B
+30
+ISCSI_ERR_UNKNOWN_DISCOVERY_TYPE - 未知的发现类型
+.TP
+.B
+31
+ISCSI_ERR_CHILD_TERMINATED - 子进程已终止
+.TP
+.B
+32
+ISCSI_ERR_SESSION_NOT_CONNECTED - 会话可能未连接
+.SH "示例"
+发现给定 IP 地址处的目标：
+.IP
+\fBsh#\fR iscsiadm \-\-mode discoverydb \-\-type sendtargets \-\-portal 192.168.1.10 \-\-discover
+.PP
+登录，必须使用发现找到的
+node 记录 id：
+.IP
+\fBsh#\fR iscsiadm \-\-mode node \-\-targetname iqn.2001-05.com.doe:test \-\-portal 192.168.1.1:3260 \-\-login
+.PP
+注销：
+.IP
+\fBsh#\fR iscsiadm \-\-mode node \-\-targetname iqn.2001-05.com.doe:test \-\-portal 192.168.1.1:3260 \-\-logout
+.PP
+列出 node 记录：
+.IP
+\fBsh#\fR iscsiadm \-\-mode node
+.PP
+显示给定 node 记录的所有数据：
+.IP
+\fBsh#\fR iscsiadm \-\-mode node \-\-targetname iqn.2001-05.com.doe:test \-\-portal 192.168.1.1:3260
+.PP
+列出所有会话：
+.IP
+\fBsh#\fR iscsiadm \-\-mode session
+.PP
+以树形格式列出所有会话：
+.IP
+\fBsh#\fR iscsiadm \-\-mode session  \-\-print
+.SH "文件"
+.TP
+/etc/iscsi/iscsid.conf
+\fBiscsid\fR 和 \fBiscsiadm\fR
+启动时读取的配置文件。
+.TP
+/etc/iscsi/initiatorname.iscsi
+包含 iSCSI InitiatorName 和
+InitiatorAlias 的文件，
+由 \fBiscsid\fR 和 \fBiscsiadm\fR
+在启动时读取。
+.TP
+/var/lib/iscsi/nodes/
+此目录包含 node 及其目标。
+.TP
+/var/lib/iscsi/send_targets
+此目录包含门户。
+.SH "参见"
+.BR iscsid (8)
+.SH "作者"
+Open-iSCSI project <http://www.open-iscsi.com/>
+.br
+Alex Aizman <itn780@yahoo.com>
+.br
+Dmitry Yusupov <dmitry_yus@yahoo.com>
