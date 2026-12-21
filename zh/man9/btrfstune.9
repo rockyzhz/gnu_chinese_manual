@@ -1,0 +1,260 @@
+.ll 140
+.TH "BTRFSTUNE" "9" "Jan 22, 2026" "6.17.1" "系统管理命令"
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.22.4 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.SH "名称"
+btrfstune \- 调整各种文件系统参数
+.SH "概述"
+.sp
+\fBbtrfstune\fP [options] <device> [<device>...]
+.SH "描述"
+.sp
+\fBbtrfstune\fP 可用于启用、
+禁用或设置各种文件系统参数。
+文件系统必须处于未挂载状态。
+.sp
+常见用途是启用 mkfs 时
+未启用的功能。
+请确保内核支持这些功能。
+功能完整列表及其引入的
+内核版本见
+Feature by version \%<> 页面。
+手册页 mkfs.btrfs(8) \%<>
+也包含有关这些功能的
+更多细节。
+.sp
+有些功能也可以通过其他方式
+在已挂载的文件系统上启用。
+请参阅 btrfs(5) \%<>\& 中的
+\fIFILESYSTEM FEATURES\fP。
+.SH "选项"
+.INDENT 0.0
+.TP
+.B  \-\-convert\-to\-block\-group\-tree
+（自内核 6.1 起）
+.sp
+将 extent 树中跟踪块组的
+部分转换为单独的块组树。
+这能大大缩短挂载时间。
+也可以在 mkfs 时启用。
+.TP
+.B  \-\-convert\-from\-block\-group\-tree
+（自内核 6.1 起）
+.sp
+将独立块组树中跟踪的块组
+转换回 extent 树，
+并从文件系统中移除
+\fIblock\-group\-tree\fP 功能位。
+.TP
+.B  \-\-convert\-to\-free\-space\-tree
+（自内核 4.5 起）
+.sp
+转换为 free\-space\-tree 功能
+（空间缓存 v2）。
+.TP
+.B  \-\-enable\-simple\-quota
+（自内核 6.7 起）
+.sp
+启用简单配额记账
+（\fIsquota\fP mkfs 功能）。
+这是 qgroup 的替代方案，
+性能影响更小，
+但没有共享与独占
+使用量的概念。
+.TP
+.B  \-\-remove\-simple\-quota
+移除简单配额记账
+相关的结构。
+.TP
+.B  \-f
+允许危险的更改，
+例如清除 seeding 标志
+或更改 fsid。
+请确保您了解其中的危险。
+.TP
+.B  \-m
+（自内核 5.0 起）
+.sp
+将以 \fImetadata_uuid\fP 存储的
+fsid 更改为随机生成的 UUID，
+另见 \fI\-U\fP
+.UNINDENT
+.INDENT 0.0
+.TP
+.BI \-M \ <UUID>
+（自内核 5.0 起）
+.sp
+将以 \fImetadata_uuid\fP 存储的
+fsid 更改为给定的 UUID，
+另见 \fI\-U\fP
+.sp
+metadata_uuid 仅存储在
+超级块中，
+这是一项向后不兼容的更改。
+元数据块中的 fsid 保持不变，
+不会被覆盖，
+因此整个操作比 \fI\-U\fP\&
+快得多。
+.sp
+新的 metadata_uuid 可用于
+按 UUID 挂载，
+也用于标识多设备
+文件系统的设备。
+.TP
+.B  \-n
+（自内核 3.14 起）
+.sp
+启用 no\-holes 功能
+（更高效地表示文件空洞），
+由 mkfs 功能 \fIno\-holes\fP\&
+启用。
+.TP
+.B  \-r
+（自内核 3.7 起）
+.sp
+启用扩展 inode 引用
+（目录中每个文件的硬链接
+上限为 65536），
+由 mkfs 功能 \fIextref\fP\&
+启用。
+.TP
+.BI \-S \ <0|1>
+在给定设备上启用 seeding。
+值为 1 时启用 seeding，
+0 时禁用。
+seeding 文件系统被强制
+以只读方式挂载。
+可以向文件系统添加新设备，
+它将捕获所有写入，
+而 seeding 设备保持完好。
+另见 btrfs(5) \%<>\& 中的
+SEEDING DEVICE \%<#\:man-btrfs5-seeding-device>
+一节。
+.sp
+\fB警告：\fP
+.INDENT 7.0
+.INDENT 3.5
+清除设备上的 seeding 标志
+可能很危险。
+如果更改了先前为 seeding
+的设备，
+所有使用过该设备的
+文件系统都将无法挂载。
+重新设置 seeding 标志
+也无法修复。
+.sp
+一个有效用例是
+\fI将 seeding 设备用作基础镜像\fP\&。
+清除 seeding 标志，
+更新文件系统，
+然后再次将其设为 seeding，
+前提是可以抛弃基于
+先前基础构建的
+所有文件系统。
+.UNINDENT
+.UNINDENT
+.TP
+.B  \-u
+将 fsid 更改为随机生成的
+UUID，
+或在先前的 fsid 更改操作
+被中断时继续该操作。
+.TP
+.BI \-U \ <UUID>
+将所有元数据块中的
+fsid 更改为 \fIUUID\fP。
+.sp
+\fIUUID\fP 应为 36 字节的字符串，
+格式为 printf(3) \%<https://\:man7\:.org/\:linux/\:man-pages/\:man3/\:printf\:.3\:.html>
+\fB%08x\-%04x\-%04x\-%04x\-%012x\fP\&。
+如果先前有未完成的
+fsid 更改，
+只有当 \fIUUID\fP 与未完成的
+那个相匹配，
+或使用选项 \fI\-u\fP\& 时，
+才会继续。
+.sp
+所有元数据块都会被重写，
+这可能需要一些时间，
+但与 \fI\-M\fP\& 不同，
+最终的文件系统兼容性
+不受影响。
+.sp
+\fB警告：\fP
+.INDENT 7.0
+.INDENT 3.5
+取消或中断 UUID 更改操作
+会使文件系统暂时无法挂载。
+要修复它，
+请重新运行
+\fBbtrfstune \-u\fP
+并让它完成。
+.UNINDENT
+.UNINDENT
+.TP
+.B  \-x
+（自内核 3.10 起）
+.sp
+启用瘦元数据 extent 引用
+（更高效地表示 extent），
+由 mkfs 功能
+\fIskinny\-metadata\fP\& 启用。
+.sp
+所有新创建的 extent
+都将使用新的表示方式。
+要将整个文件系统完全切换，
+请对元数据运行
+完整的均衡。
+请参阅 btrfs\-balance(8) \%<>\&。
+.TP
+.B  \-\-version
+打印 \fBbtrfstune\fP 版本、
+内置功能并退出。
+.UNINDENT
+.SH "退出状态"
+.sp
+\fBbtrfstune\fP 无错误时返回 0，
+否则返回 1。
+.SH "兼容性说明"
+.sp
+这个已弃用的工具
+出于历史原因而存在，
+但至今仍在使用。
+其功能将合并到主工具中，
+届时 \fBbtrfstune\fP 将被
+宣布过时，
+并计划移除。
+.SH "参见"
+.sp
+btrfs(5) \%<>,
+btrfs\-balance(8) \%<>,
+mkfs.btrfs(8) \%<>
+.\" End of generated man page.
