@@ -1,0 +1,2309 @@
+.ll 140
+.\" Copyright (c) 1991, 1993
+.\"	The Regents of the University of California.  All rights reserved.
+.\" Copyright (c) 1997-2005
+.\"	Herbert Xu <herbert@gondor.apana.org.au>.  All rights reserved.
+.\"
+.\" This code is derived from software contributed to Berkeley by
+.\" Kenneth Almquist.
+.\"
+.\" Redistribution and use in source and binary forms, with or without
+.\" modification, are permitted provided that the following conditions
+.\" are met:
+.\" 1. Redistributions of source code must retain the above copyright
+.\"    notice, this list of conditions and the following disclaimer.
+.\" 2. Redistributions in binary form must reproduce the above copyright
+.\"    notice, this list of conditions and the following disclaimer in the
+.\"    documentation and/or other materials provided with the distribution.
+.\" 3. Neither the name of the University nor the names of its contributors
+.\"    may be used to endorse or promote products derived from this software
+.\"    without specific prior written permission.
+.\"
+.\" THIS SOFTWARE IS PROVIDED BY THE REGENTS AND CONTRIBUTORS ``AS IS'' AND
+.\" ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+.\" IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+.\" ARE DISCLAIMED.  IN NO EVENT SHALL THE REGENTS OR CONTRIBUTORS BE LIABLE
+.\" FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+.\" DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+.\" OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+.\" HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+.\" LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+.\" OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+.\" SUCH DAMAGE.
+.\"
+.\"	@(#)sh.1	8.6 (Berkeley) 5/4/95
+.\"
+.TH DASH 9 "January 19, 2003" "" "用户命令"
+.SH "名称"
+dash \- 命令解释器（shell）
+.SH "概述"
+.sp
+\fBdash\fP [\fB\-aCefnuvxIimqVEbp\fP]
+[\fB+aCefnuvxIimqVEbp\fP]
+[\fB\-o\fP \fIoption_name\fP]
+[\fB+o\fP \fIoption_name\fP]
+[\fIcommand_file\fP [\fIargument\fP ...]]
+.PP
+\fBdash\fP \fB\-c\fP
+[\fB\-aCefnuvxIimqVEbp\fP]
+[\fB+aCefnuvxIimqVEbp\fP]
+[\fB\-o\fP \fIoption_name\fP]
+[\fB+o\fP \fIoption_name\fP]
+\fIcommand_string\fP
+[\fIcommand_name\fP [\fIargument\fP ...]]
+.PP
+\fBdash\fP \fB\-s\fP
+[\fB\-aCefnuvxIimqVEbp\fP]
+[\fB+aCefnuvxIimqVEbp\fP]
+[\fB\-o\fP \fIoption_name\fP]
+[\fB+o\fP \fIoption_name\fP]
+[\fIargument\fP ...]
+.SH "描述"
+\fBdash\fP 是系统的标准命令解释器。
+当前版本的 \fBdash\fP 正在改造，
+以符合 POSIX 1003.2 和 1003.2a
+关于 shell 的规范。
+本版本有许多特性，
+使它在某些方面看起来类似于 Korn shell，
+但它不是 Korn shell 的克隆
+（参见 \fBksh\fP(1)）。
+只有 POSIX 指定的特性，
+外加少数 Berkeley 扩展，
+才会被纳入本 shell。
+本手册页无意充当教程，
+也不是 shell 的完整规范。
+.SS "总览"
+shell 是一条命令，
+它从文件或终端读取行，
+加以解释，
+通常还会执行其他命令。
+用户登录系统时运行的程序就是它
+（不过用户可以用 \fBchsh\fP(1) 命令
+选择另一个 shell）。
+shell 实现了一种语言，
+它有流程控制结构，
+有宏设施，
+除数据存储外还提供多种特性，
+还内建了历史和行编辑功能。
+它包含许多便于交互使用的特性，
+并且有一个优点：
+解释语言对交互式和非交互式
+（shell 脚本）使用是相同的。
+也就是说，
+命令可以直接键入正在运行的 shell，
+也可以放入文件，
+由 shell 直接执行该文件。
+.SS "调用"
+如果没有参数，
+且 shell 的标准输入连接到终端
+（或者设置了 \fB\-i\fP 标志），
+并且没有 \fB\-c\fP 选项，
+则该 shell 被视为交互式 shell。
+交互式 shell 通常在每条命令之前给出提示符，
+并且处理编程错误和命令错误的方式有所不同
+（如下所述）。
+shell 刚启动时检查参数 0，
+如果它以连字符 ‘-’ 开头，
+则该 shell 也被视为登录 shell。
+这通常由系统在用户初次登录时自动完成。
+登录 shell 首先从文件
+\fI/etc/profile\fP 和 \fI.profile\fP
+读取命令（如果它们存在）。
+如果进入交互式 shell 时
+环境变量 ENV 已设置，
+或者它在登录 shell 的 \fI.profile\fP 中被设置，
+则 shell 接下来从 ENV 所命名的文件读取命令。
+因此，
+用户应把只在登录时执行的命令
+放在 \fI.profile\fP 文件中，
+把每个交互式 shell 都要执行的命令
+放在 ENV 文件中。
+要把 ENV 变量设置为某个文件，
+请把下面这行放入主目录的 \fI.profile\fP 中
+.PP
+.RS 4
+ENV=$HOME/.shinit; export ENV
+.RE
+.PP
+并把 “.shinit” 替换为你想要的任何文件名。
+.PP
+如果除选项外还指定了命令行参数，
+则 shell 把第一个参数视为要从中读取命令的文件名
+（一个 shell 脚本），
+其余参数设置为 shell 的位置参数
+（$1、$2 等）。
+否则，
+shell 从其标准输入读取命令。
+.SS "参数列表处理"
+所有有对应名称的单字母选项，
+都可以用作 \fB\-o\fP 选项的参数。
+\fBset\fP \fB\-o\fP 的名称
+在下面的描述中列在单字母选项旁边。
+指定连字符 “-” 会打开该选项，
+而使用加号 “+” 会禁用该选项。
+下列选项可以从命令行设置，
+也可以用 \fBset\fP 内建命令设置
+（后文描述）。
+.TP
+\fB\-a\fP \fIallexport\fP
+导出所有被赋值的变量。
+.TP
+\fB\-c\fP
+从 \fIcommand_string\fP 操作数读取命令，
+而不是从标准输入读取。
+特殊参数 0 将由 \fIcommand_name\fP 操作数设置，
+位置参数（$1、$2 等）
+由其余参数操作数设置。
+.TP
+\fB\-C\fP \fInoclobber\fP
+不要用 “>” 覆盖已有文件。
+.TP
+\fB\-e\fP \fIerrexit\fP
+如果不是交互式，
+则在任何未经测试的命令失败时立即退出。
+如果一条命令被用来控制
+\fBif\fP、\fBelif\fP、\fBwhile\fP 或 \fBuntil\fP，
+或者该命令是 “&&” 或 “||” 运算符的左操作数，
+则该命令的退出状态被视为已被显式测试。
+.TP
+\fB\-f\fP \fInoglob\fP
+禁用路径名展开。
+.TP
+\fB\-n\fP \fInoexec\fP
+如果不是交互式，
+则读取命令但不执行它们。
+这对检查 shell 脚本的语法很有用。
+.TP
+\fB\-u\fP \fInounset\fP
+尝试展开未设置的变量时，
+向标准错误写一条消息，
+并且如果 shell 不是交互式的，
+则立即退出。
+.TP
+\fB\-v\fP \fIverbose\fP
+shell 在读取输入时
+把输入写到标准错误。
+对调试很有用。
+.TP
+\fB\-x\fP \fIxtrace\fP
+在执行每条命令之前，
+把该命令写到标准错误
+（前面加上 ‘+ ’）。
+对调试很有用。
+.TP
+\fB\-I\fP \fIignoreeof\fP
+交互时忽略输入中的 EOF。
+.TP
+\fB\-i\fP \fIinteractive\fP
+强制 shell 以交互方式运行。
+.TP
+\fB\-l\fP
+使 dash 表现得如同它是以登录 shell 方式调用的。
+.TP
+\fB\-m\fP \fImonitor\fP
+打开作业控制
+（交互时自动设置）。
+.TP
+\fB\-s\fP \fIstdin\fP
+从标准输入读取命令
+（如果没有文件参数则自动设置）。
+在 shell 已经开始运行之后设置此选项
+（即用 \fBset\fP 设置）没有效果。
+.TP
+\fB\-V\fP \fIvi\fP
+启用内建的 \fBvi\fP(1) 命令行编辑器
+（如果 \fB\-E\fP 已设置则禁用它）。
+.TP
+\fB\-E\fP \fIemacs\fP
+启用内建的 \fBemacs\fP(1) 命令行编辑器
+（如果 \fB\-V\fP 已设置则禁用它）。
+.TP
+\fB\-b\fP \fInotify\fP
+启用后台作业完成的异步通知。
+（在 4.4alpha 中未实现）
+.TP
+\fB\-p\fP \fIpriviliged\fP
+如果有效 uid 与 uid 不匹配，
+不要试图重置有效 uid。
+默认不设置此项，
+以帮助避免 setuid root 程序
+通过 system(3) 或 popen(3) 被误用。
+.SS "词法结构"
+shell 按行从文件读取输入，
+并在空白（空格和制表符）处，
+以及在某些对 shell 有特殊意义的字符序列处，
+把输入拆成词；
+这些字符序列称为“运算符”。
+运算符有两类：
+控制运算符和重定向运算符
+（其含义后文讨论）。
+运算符列表如下：
+.TP
+控制运算符：
+.RS 4
+&  &&  (  )  ;  ;; | || <newline>
+.RE
+.TP
+重定向运算符：
+.RS 4
+<  >  >|  <<  >>  <&  >&  <<-  <>
+.RE
+.SS "引用"
+引用用于去除某些字符或词
+对 shell 的特殊含义，
+例如运算符、空白或关键字。
+引用有三种：
+成对的单引号、成对的双引号和反斜杠。
+.SS "反斜杠"
+反斜杠保留其后字符的字面含义，
+但 <newline> 除外。
+<newline> 前面的反斜杠
+被视为续行。
+.SS "单引号"
+把字符括在单引号中，
+会保留所有字符的字面含义
+（单引号本身除外，
+因此无法把单引号放进单引号字符串中）。
+.SS "双引号"
+把字符括在双引号中，
+会保留所有字符的字面含义，
+但美元符号（$）、反引号（`）
+和反斜杠（\e）除外。
+双引号内的反斜杠在历史上很古怪，
+它只引用下列字符：
+.RS 4
+$  `  "  \e  <newline>。
+.RE
+否则它保持字面含义。
+.SS "保留字"
+保留字是对 shell 有特殊含义的词，
+在一行开头和控制运算符之后被识别。
+下列是保留字：
+.RS 4
+.nf
+!       elif    fi      while   case
+else    for     then    {       }
+do      done    until   if      esac
+.fi
+.RE
+.PP
+其含义后文讨论。
+.SS "别名"
+别名是使用 \fBalias\fP(1) 内建命令
+设置的名称及其对应值。
+在任何可能出现保留字的地方
+（见上文），
+并且在检查保留字之后，
+shell 检查该词是否与某个别名匹配。
+如果匹配，
+就把输入流中的该词替换为其值。
+例如，
+如果有一个名为 “lf” 的别名，
+其值为 “ls -F”，
+那么输入：
+.PP
+.RS 4
+lf foobar <return>
+.RE
+.PP
+会变成
+.PP
+.RS 4
+ls -F foobar <return>
+.RE
+.PP
+别名为不熟悉的用户提供了一种方便的方式，
+可以为命令创建简写，
+而不必学习如何创建带参数的函数。
+别名也可以用来创建词法上晦涩的代码。
+不鼓励这种用法。
+.SS "命令"
+shell 按照一种语言解释它读取的词，
+该语言的规范超出了本手册页的范围
+（参见 POSIX 1003.2 文档中的 BNF）。
+但大体上，
+读取一行后，
+如果该行的第一个词
+（或控制运算符之后的词）
+不是保留字，
+则 shell 识别出了一个简单命令。
+否则，
+可能识别出了一个复杂命令
+或某种其他特殊结构。
+.SS "简单命令"
+如果识别出了一个简单命令，
+shell 执行下列动作：
+.IP "1." 4
+剥离形如 “name=value” 的前导词，
+并把它们赋给简单命令的环境。
+剥离重定向运算符及其参数
+（如下所述），
+并保存起来以便处理。
+.IP "2." 4
+按名为“展开”的一节所述展开其余的词，
+第一个剩余的词被视为命令名，
+并定位该命令。
+其余的词被视为该命令的参数。
+如果没有产生命令名，
+则第 1 项中识别出的 “name=value”
+变量赋值会影响当前 shell。
+.IP "3." 4
+按下一节所述执行重定向。
+.SS "重定向"
+重定向用于改变命令从何处读取输入
+或向何处发送输出。
+一般来说，
+重定向打开、关闭或复制
+一个已有的文件引用。
+重定向使用的总体格式是：
+.PP
+.RS 4
+[n] \fIredir-op\fP \fIfile\fP
+.RE
+.PP
+其中 \fIredir-op\fP
+是前面提到的重定向运算符之一。
+下面是可能的重定向列表。
+[n] 是一个 0 到 9 之间的可选数字，
+如 ‘3’（不是 ‘[3]’），
+它指一个文件描述符。
+.TP
+[n]> \fIfile\fP
+把标准输出（或 n）重定向到 file。
+.TP
+[n]>| \fIfile\fP
+同上，但覆盖 \fB\-C\fP 选项。
+.TP
+[n]>> \fIfile\fP
+把标准输出（或 n）追加到 file。
+.TP
+[n]< \fIfile\fP
+把标准输入（或 n）从 file 重定向。
+.TP
+[n1]<&n2
+把文件描述符 n2 复制为 stdout
+（或文件描述符 n1）。
+文件描述符 n2。
+.TP
+[n]<&-
+关闭标准输入（或 n）。
+.TP
+[n1]>&n2
+把文件描述符 n2 复制为 stdin
+（或文件描述符 n1）。
+文件描述符 n2。
+.TP
+[n]>&-
+关闭标准输出（或 n）。
+.TP
+[n]<> \fIfile\fP
+在标准输入（或 n）上
+打开 file 以供读写。
+.PP
+下面的重定向常称为“here 文档”。
+.PP
+.RS 4
+[n]<<delimiter
+.br
+here-doc-text ...
+.br
+delimiter
+.RE
+.PP
+后续各行直到定界符为止的全部文本
+都被保存起来，
+并在标准输入上提供给命令，
+或者如果指定了文件描述符 n，
+则在该文件描述符上提供。
+如果初始行上指定的定界符被引用，
+则 here-doc-text 按字面处理，
+否则该文本要进行参数展开、
+命令替换和算术展开
+（见“展开”一节所述）。
+如果运算符是 “<<-” 而不是 “<<”，
+则剥离 here-doc-text 中的前导制表符。
+.SS "搜索与执行"
+命令有三类：
+shell 函数、内建命令和普通程序——
+并且按该顺序（按名称）搜索命令。
+它们各自以不同的方式执行。
+.PP
+执行 shell 函数时，
+shell 的所有位置参数
+（$0 除外，它保持不变）
+都被设置为该 shell 函数的参数。
+显式放入命令环境中的变量
+（通过把赋值放在函数名之前），
+成为该函数的局部变量，
+并被设置为所给的值。
+然后执行函数定义中给出的命令。
+命令完成时，
+位置参数恢复为其原值。
+这一切都发生在当前 shell 内。
+.PP
+shell 内建命令在 shell 内部执行，
+不产生新进程。
+.PP
+否则，
+如果命令名与函数或内建命令都不匹配，
+则在文件系统中把该命令
+作为普通程序来搜索
+（见下一节所述）。
+执行普通程序时，
+shell 运行该程序，
+并把参数和环境传递给该程序。
+如果该程序不是普通的可执行文件
+（即它不以 ASCII 表示为 “#!” 的
+“魔数”开头，
+因此 \fBexecve\fP(2) 返回 ENOEXEC），
+则 shell 将在一个子 shell 中解释该程序。
+在这种情况下，
+子 shell 将重新初始化自身，
+因此效果就如同调用了一个新 shell
+来处理这个临时 shell 脚本，
+只是父 shell 中已定位的哈希命令的位置
+会被子 shell 记住。
+.PP
+请注意，
+本文档的以前版本和源代码本身
+误导性地、零星地把没有魔数的 shell 脚本
+称为“shell 过程”。
+.SS "路径搜索"
+定位命令时，
+shell 首先查看它是否有同名的 shell 函数。
+然后查看是否有同名的内建命令。
+如果找不到内建命令，
+会发生以下两种情况之一：
+.IP "1." 4
+包含斜杠的命令名
+直接执行，不进行任何搜索。
+.IP "2." 4
+shell 依次搜索 PATH 中的每一项来查找该命令。
+PATH 变量的值
+应是一系列以冒号分隔的项。
+每一项由一个目录名组成。
+当前目录可以用空目录名隐式表示，
+也可以用单个句点显式表示。
+.SS "命令退出状态"
+每条命令都有一个退出状态，
+它可以影响其他 shell 命令的行为。
+其模式是：
+命令以零退出表示正常或成功，
+以非零退出表示失败、错误或假的指示。
+每条命令的手册页
+应说明各种退出代码及其含义。
+此外，
+内建命令返回退出代码，
+被执行的 shell 函数也是如此。
+.PP
+如果一条命令完全由变量赋值组成，
+则该命令的退出状态是
+最后一个命令替换的退出状态（如有），
+否则为 0。
+.SS "复杂命令"
+复杂命令是简单命令
+与控制运算符或保留字的组合，
+共同构成一个更大的复杂命令。
+更一般地说，
+命令是下列之一：
+.IP \(bu 4
+简单命令
+.IP \(bu 4
+管道
+.IP \(bu 4
+列表或复合列表
+.IP \(bu 4
+复合命令
+.IP \(bu 4
+函数定义
+.PP
+除非另有说明，
+命令的退出状态是
+该命令执行的最后一个简单命令的退出状态。
+.SS "管道"
+管道是由控制运算符 |
+分隔的一条或多条命令的序列。
+除最后一条命令外，
+所有命令的标准输出
+都连接到下一条命令的标准输入。
+最后一条命令的标准输出
+照常从 shell 继承。
+.PP
+管道的格式是：
+.PP
+.RS 4
+[!] command1 [ | command2 ...]
+.RE
+.PP
+command1 的标准输出
+连接到 command2 的标准输入。
+命令的标准输入、标准输出或两者，
+被认为是由管道在
+作为该命令一部分的重定向运算符
+所指定的任何重定向之前赋予的。
+.PP
+如果管道不在后台
+（后文讨论），
+shell 等待所有命令完成。
+.PP
+如果 shell 开始执行管道时
+\fIpipefail\fP 选项已启用，
+则管道的退出状态是
+管道中指定的、以非零状态退出的
+最后一条命令的退出状态，
+或者如果管道中所有命令
+都以零状态退出，则为零。
+如果 \fIpipefail\fP 选项未启用，
+则管道的退出状态是
+管道中指定的最后一条命令的退出状态；
+其他任何命令的退出状态都不使用。
+如果保留字 ! 位于管道之前，
+则其退出状态是
+上述退出状态的逻辑非。
+.PP
+由于管道对标准输入或标准输出
+或两者的赋予发生在重定向之前，
+它可以被重定向修改。
+例如：
+.PP
+.RS 4
+$ command1 2>&1 | command2
+.RE
+.PP
+把 command1 的标准输出和标准错误
+都发送到 command2 的标准输入。
+.PP
+; 或 <newline> 终止符
+使前面的 AND-OR 列表（下文描述）
+顺序执行；
+& 使前面的 AND-OR 列表异步执行。
+.PP
+请注意，
+与某些其他 shell 不同，
+管道中的每个进程
+都是调用 shell 的子进程
+（除非它是 shell 内建命令，
+在这种情况下它在当前 shell 中执行——
+但它对环境的任何影响都会被清除）。
+.SS "后台命令 —— &"
+如果一条命令以控制运算符 & 号（&）终止，
+shell 异步执行该命令——
+也就是说，
+shell 不等待该命令完成
+就执行下一条命令。
+.PP
+在后台运行命令的格式是：
+.PP
+.RS 4
+command1 & [command2 & ...]
+.RE
+.PP
+如果 shell 不是交互式的，
+异步命令的标准输入
+被设置为 \fI/dev/null\fP。
+.SS "列表 —— 概说"
+列表是由换行、分号或 & 号分隔的
+零条或多条命令的序列，
+并可选择以这三个字符之一终止。
+列表中的命令
+按其书写顺序执行。
+如果命令后跟一个 & 号，
+shell 启动该命令
+并立即继续下一条命令；
+否则它等待该命令终止，
+然后再继续下一条。
+.SS "短路列表运算符"
+“&&”和“||”是 AND-OR 列表运算符。
+“&&”执行第一条命令，
+然后当且仅当第一条命令的退出状态为零时，
+才执行第二条命令。
+“||”类似，
+但当且仅当第一条命令的退出状态非零时，
+才执行第二条命令。
+“&&”和“||”具有相同的优先级。
+.SS "流程控制结构 —— if、while、for、case"
+if 命令的语法是
+.RS 4
+.nf
+if list
+then list
+[ elif list
+then    list ] ...
+[ else list ]
+fi
+.fi
+.RE
+.PP
+while 命令的语法是
+.RS 4
+.nf
+while list
+do   list
+done
+.fi
+.RE
+.PP
+只要第一个列表的退出状态为零，
+这两个列表就重复执行。
+until 命令类似，
+但它用 until 一词代替 while，
+这使它重复执行，
+直到第一个列表的退出状态为零为止。
+.PP
+for 命令的语法是
+.RS 4
+.nf
+for variable [ in [ word ... ] ]
+do   list
+done
+.fi
+.RE
+.PP
+\fIin\fP 后面的词被展开，
+然后重复执行列表，
+并依次把变量设置为每个词。
+省略 in word ... 等价于 in "$@"。
+.PP
+break 和 continue 命令的语法是
+.RS 4
+.nf
+break [ num ]
+continue [ num ]
+.fi
+.RE
+.PP
+break 终止最内层的 num 个 for 或 while 循环。
+continue 继续最内层循环的下一次迭代。
+它们作为内建命令实现。
+.PP
+case 命令的语法是
+.RS 4
+.nf
+case word in
+[(]pattern) list ;;
+...
+esac
+.fi
+.RE
+.PP
+pattern 实际上可以是一个或多个模式
+（见后文“shell 模式”），
+由 “|” 字符分隔。
+pattern 前面的 “(” 字符是可选的。
+.SS "把命令组合在一起"
+命令可以通过写成下面任一形式来组合
+.PP
+.RS 4
+(list)
+.RE
+.PP
+或
+.PP
+.RS 4
+{ list; }
+.RE
+.PP
+第一种形式在子 shell 中执行命令。
+组合进 (list) 的内建命令
+不会影响当前 shell。
+第二种形式不派生另一个 shell，
+因此稍为高效一些。
+以这种方式把命令组合在一起，
+可以像它们是一个程序那样重定向其输出：
+.RS 4
+.nf
+{ printf "hello " ; printf "world\en" ; } > greeting
+.fi
+.RE
+.PP
+请注意，
+“}” 必须跟在控制运算符之后
+（这里是 “;”），
+这样它才会被识别为保留字，
+而不是另一个命令参数。
+.SS "函数"
+函数定义的语法是
+.PP
+.RS 4
+name ( ) command
+.RE
+.PP
+函数定义是一条可执行语句；
+执行时它安装一个名为 name 的函数，
+并返回零的退出状态。
+command 通常是括在 “{” 和 “}” 之间的列表。
+.PP
+变量可以通过使用 local 命令
+声明为函数的局部变量。
+它应作为函数的第一条语句出现，
+语法是
+.PP
+.RS 4
+local [ variable | - ] ...
+.RE
+.PP
+local 作为内建命令实现。
+.PP
+当一个变量成为局部变量时，
+如果外围作用域中有同名变量，
+它继承该变量的初始值
+以及导出和只读标志。
+否则，
+该变量最初未设置。
+shell 使用动态作用域，
+因此如果你把变量 x 设为函数 f 的局部变量，
+而 f 又调用函数 g，
+那么 g 内部对变量 x 的引用
+将指 f 内部声明的变量 x，
+而不是名为 x 的全局变量。
+.PP
+唯一可以设为局部变量的特殊参数是 “-”。
+把 “-” 设为局部变量，
+会使函数内部通过 set 命令更改的
+任何 shell 选项，
+在函数返回时恢复为其原值。
+.PP
+return 命令的语法是
+.PP
+.RS 4
+return [ exitstatus ]
+.RE
+.PP
+它终止当前正在执行的函数。
+return 作为内建命令实现。
+.SS "变量与参数"
+shell 维护一组参数。
+由名称表示的参数称为变量。
+启动时，
+shell 把所有环境变量
+变成 shell 变量。
+新变量可以用下面的形式设置
+.PP
+.RS 4
+name=value
+.RE
+.PP
+用户设置的变量必须有一个名称，
+它只由字母、数字和下划线组成——
+其中第一个字符不得是数字。
+参数也可以由数字或特殊字符表示，
+如下所述。
+.SS "位置参数"
+位置参数是由数字（n > 0）表示的参数。
+shell 最初把它们设置为
+其命令行参数中跟在 shell 脚本名之后的值。
+\fBset\fP 内建命令
+也可以用来设置或重置它们。
+.SS "特殊参数"
+特殊参数是由下列特殊字符之一表示的参数。
+参数的值列在其字符旁边。
+.TP
+*
+展开为位置参数，从第一个开始。
+当展开发生在双引号字符串内时，
+它展开为单个字段，
+每个参数的值由 IFS 变量的第一个字符分隔，
+或者如果 IFS 未设置，则由空格分隔。
+.TP
+@
+展开为位置参数，从第一个开始。
+当展开发生在双引号内时，
+每个位置参数展开为一个单独的参数。
+如果没有位置参数，
+@ 的展开产生零个参数，
+即使 @ 被双引号括住也是如此。
+这基本上意味着，
+例如，如果 $1 是 “abc”，$2 是 “def ghi”，
+那么 "$@" 展开为两个参数：
+.PP
+.RS 4
+\&"abc"  "def ghi"
+.RE
+.TP
+#
+展开为位置参数的个数。
+.TP
+?
+展开为最近一条管道的退出状态。
+.TP
+-（连字符。）
+展开为当前的选项标志
+（单字母选项名连接成的字符串），
+如调用时、由 set 内建命令，
+或由 shell 隐式指定的那样。
+.TP
+$
+展开为被调用 shell 的进程 ID。
+子 shell 保留与其父 shell 相同的 $ 值。
+.TP
+!
+展开为从当前 shell 执行的
+最近一条后台命令的进程 ID。
+对于管道，
+进程 ID 是管道中最后一条命令的进程 ID。
+.TP
+0（零。）
+展开为 shell 或 shell 脚本的名称。
+.SS "词展开"
+本条描述对词执行的各种展开。
+并非所有展开都对每个词执行，
+如下所述。
+.PP
+在单个词内发生的波浪号展开、
+参数展开、命令替换、算术展开和引号去除，
+展开为单个字段。
+只有字段拆分或路径名展开
+才能从单个词创建多个字段。
+这条规则的唯一例外是
+双引号内特殊参数 @ 的展开，
+如上所述。
+.PP
+词展开的顺序是：
+.IP "1." 4
+波浪号展开、参数展开、命令替换、
+算术展开（这些都同时发生）。
+.IP "2." 4
+对步骤（1）生成的字段执行字段拆分，
+除非 IFS 变量为空。
+.IP "3." 4
+路径名展开
+（除非 set \fB\-f\fP 生效）。
+.IP "4." 4
+引号去除。
+.PP
+$ 字符用于引入参数展开、
+命令替换或算术求值。
+.SS "波浪号展开（替换用户的主目录）"
+以未引用的波浪号字符（~）开头的词
+要进行波浪号展开。
+直到斜杠（/）或词尾为止的所有字符
+都被视为用户名，
+并被替换为该用户的主目录。
+如果用户名缺失（如 \fI~/foobar\fP），
+波浪号被替换为 HOME 变量的值
+（当前用户的主目录）。
+.SS "参数展开"
+参数展开的格式如下：
+.PP
+.RS 4
+${expression}
+.RE
+.PP
+其中 expression 由直到匹配的 “}” 为止的所有字符组成。
+任何被反斜杠转义的或位于引用字符串内的 “}”，
+以及嵌入的算术展开、命令替换和变量展开中的字符，
+在确定匹配的 “}” 时都不予检查。
+.PP
+参数展开最简单的形式是：
+.PP
+.RS 4
+${parameter}
+.RE
+.PP
+parameter 的值（如有）被替换进来。
+.PP
+参数名或符号可以括在花括号中，
+花括号是可选的，
+但多于一位数的位置参数，
+或参数后跟一个可能被解释为名称一部分的字符时，
+则必须使用。
+如果参数展开发生在双引号内：
+.IP "1." 4
+不对展开结果执行路径名展开。
+.IP "2." 4
+不对展开结果执行字段拆分，
+@ 除外。
+.PP
+此外，
+参数展开可以用下列格式之一修改。
+.TP
+${parameter:-word}
+使用默认值。
+如果 parameter 未设置或为空，
+则替换 word 的展开；
+否则替换 parameter 的值。
+.TP
+${parameter:=word}
+赋予默认值。
+如果 parameter 未设置或为空，
+则把 word 的展开赋给 parameter。
+在所有情况下，
+都替换 parameter 的最终值。
+只有变量，
+而不是位置参数或特殊参数，
+才能以这种方式赋值。
+.TP
+${parameter:?[word]}
+若为空或未设置则指示错误。
+如果 parameter 未设置或为空，
+则把 word 的展开
+（或者如果省略 word，
+则一条指示它未设置的消息）
+写到标准错误，
+并且 shell 以非零退出状态退出。
+否则替换 parameter 的值。
+交互式 shell 不必退出。
+.TP
+${parameter:+word}
+使用替代值。
+如果 parameter 未设置或为空，
+则替换为空；
+否则替换 word 的展开。
+.PP
+在前面所示的参数展开中，
+格式中使用冒号
+导致测试参数是否未设置或为空；
+省略冒号
+导致只测试参数是否未设置。
+.TP
+${#parameter}
+字符串长度。
+parameter 的值以字符计的长度。
+.PP
+下面四种参数展开
+提供子字符串处理。
+在每种情况下，
+都使用模式匹配记法
+（见“shell 模式”），
+而不是正则表达式记法，
+来求值模式。
+如果 parameter 是 * 或 @，
+展开的结果未指定。
+把整个参数展开字符串括在双引号中，
+不会使下面四种模式字符被引用，
+而引用花括号内的字符则有此效果。
+.TP
+${parameter%word}
+去除最小后缀模式。
+word 被展开以产生一个模式。
+然后参数展开的结果是 parameter，
+并删去后缀中与模式匹配的最小部分。
+.TP
+${parameter%%word}
+去除最大后缀模式。
+word 被展开以产生一个模式。
+然后参数展开的结果是 parameter，
+并删去后缀中与模式匹配的最大部分。
+.TP
+${parameter#word}
+去除最小前缀模式。
+word 被展开以产生一个模式。
+然后参数展开的结果是 parameter，
+并删去前缀中与模式匹配的最小部分。
+.TP
+${parameter##word}
+去除最大前缀模式。
+word 被展开以产生一个模式。
+然后参数展开的结果是 parameter，
+并删去前缀中与模式匹配的最大部分。
+.SS "命令替换"
+命令替换允许用一条命令的输出
+替换命令名本身。
+当命令如下括起时发生命令替换：
+.PP
+.RS 4
+$(command)
+.RE
+.PP
+或者（“反引号”版本）：
+.PP
+.RS 4
+`command`
+.RE
+.PP
+shell 通过在子 shell 环境中执行 command
+来展开命令替换，
+并用该命令的标准输出
+替换命令替换，
+删去替换末尾的一个或多个 <newline> 序列。
+（输出末尾之前的嵌入 <newline> 不被删去；
+然而，在字段拆分期间，
+它们可能被转换成 <space>，
+这取决于 IFS 的值和生效的引用。）
+.SS "算术展开"
+算术展开提供了一种机制，
+用于求值算术表达式并替换其值。
+算术展开的格式如下：
+.PP
+.RS 4
+$((expression))
+.RE
+.PP
+表达式被当作位于双引号中来处理，
+只是表达式内部的双引号不作特殊处理。
+shell 对表达式中的所有记号
+执行参数展开、命令替换和引号去除。
+.PP
+接下来，
+shell 把它当作算术表达式，
+并替换该表达式的值。
+.SS "空白拆分（字段拆分）"
+在参数展开、命令替换和算术展开之后，
+shell 扫描未发生在双引号中的
+展开和替换的结果，
+以进行字段拆分，
+可能产生多个字段。
+.PP
+shell 把 IFS 的每个字符视为定界符，
+并使用这些定界符
+把参数展开和命令替换的结果拆成字段。
+.SS "路径名展开（文件名生成）"
+除非设置了 \fB\-f\fP 标志，
+否则在词拆分完成后执行文件名生成。
+每个词被看作一系列由斜杠分隔的模式。
+展开过程把该词替换为
+所有已存在文件的名称，
+这些文件的名称可以通过
+把每个模式替换为与指定模式匹配的字符串来形成。
+对此有两条限制：
+第一，
+模式不能匹配包含斜杠的字符串；
+第二，
+模式不能匹配以句点开头的字符串，
+除非模式的第一个字符是句点。
+下一节描述
+用于路径名展开和 \fBcase\fP 命令的模式。
+.SS "shell 模式"
+模式由普通字符和元字符组成，
+普通字符匹配自身。
+元字符是 “!”、“*”、“?” 和 “[”。
+如果这些字符被引用，
+它们失去特殊含义。
+当执行命令或变量替换，
+并且美元符号或反引号没有被双引号括住时，
+变量的值或命令的输出
+会被扫描这些字符，
+它们被变成元字符。
+.PP
+星号
+（“*”）匹配任意字符串。
+问号匹配任意单个字符。
+左方括号（“[”）引入一个字符类。
+字符类的结束由 “]” 指示；
+如果缺少 “]”，
+则 “[” 匹配一个 “[”，
+而不是引入字符类。
+字符类匹配方括号之间的任何字符。
+可以使用减号指定字符范围。
+通过把感叹号作为字符类的第一个字符，
+可以对字符类取补。
+.PP
+要在字符类中包含 “]”，
+把它作为列出的第一个字符
+（在 “!”（如有）之后）。
+要包含减号，
+把它作为列出的第一个或最后一个字符。
+.SS "内建命令"
+本节列出内建命令，
+它们之所以是内建的，
+是因为它们需要执行某种
+无法由单独进程执行的操作。
+除这些外，
+还有其他几个命令
+可能出于效率而内建
+（例如 \fBprintf\fP(1)、\fBecho\fP(1)、
+\fBtest\fP(1) 等）。
+.TP
+\fB:\fP
+.TP
+\fBtrue\fP
+一个空命令，返回 0（真）的退出值。
+.TP
+\fBfalse\fP
+一个空命令，返回 1（假）的退出值。
+.TP
+\fB.\fP \fIfile\fP
+shell 读取并执行指定文件中的命令。
+.TP
+\fBalias\fP [\fIname\fP[=\fIstring\fP ...]]
+如果指定了 \fIname\fP=\fIstring\fP，
+shell 定义名为 \fIname\fP、
+值为 \fIstring\fP 的别名。
+如果只指定了 \fIname\fP，
+则打印别名 \fIname\fP 的值。
+没有参数时，
+\fBalias\fP 内建命令打印
+所有已定义别名的名称和值
+（参见 \fBunalias\fP）。
+.TP
+\fBbg\fP [\fIjob\fP] ...
+在后台继续指定的作业
+（如果没有给出作业，则为当前作业）。
+.TP
+\fBcommand\fP [\fB\-p\fP] [\fB\-v\fP] [\fB\-V\fP]
+\fIcommand\fP [\fIarg\fP ...]
+执行指定的命令，
+但在搜索它时忽略 shell 函数。
+（当你有一个与内建命令同名的
+shell 函数时，这很有用。）
+.RS 4
+.TP
+\fB\-p\fP
+使用一个保证能找到所有标准实用程序的
+PATH 来搜索命令。
+.TP
+\fB\-V\fP
+不执行命令，
+而是搜索命令并打印命令搜索的解析结果。
+这与 type 内建命令相同。
+.TP
+\fB\-v\fP
+不执行命令，
+而是搜索命令，
+并打印实用程序的绝对路径名、
+内建命令的名称或别名的展开。
+.RE
+.TP
+\fBcd|chdir\fP \fI-\fP
+.TP
+\fBcd|chdir\fP [\fB\-LP\fP] [\fIdirectory\fP]
+切换到指定目录（默认 HOME）。
+如果 \fBcd\fP 命令的环境中
+有 CDPATH 的项，
+或者 shell 变量 CDPATH 已设置，
+并且目录名不以斜杠开头，
+则将在 CDPATH 中列出的目录中
+搜索指定目录。
+CDPATH 的格式与 PATH 的格式相同。
+如果指定单个连字符作为参数，
+它将被替换为 OLDPWD 的值。
+如果 \fBcd\fP 命令实际切换到的目录名
+与用户给出的名称不同，
+它将打印该目录名。
+这些名称可能不同，
+要么是因为使用了 CDPATH 机制，
+要么是因为参数是单个连字符。
+\fB\-P\fP 选项使物理目录结构被使用，
+也就是说，
+所有符号链接都被解析为其各自的值。
+\fB\-L\fP 选项关闭
+任何在先的 \fB\-P\fP 选项的效果。
+.TP
+\fBecho\fP [\fB\-n\fP] \fIargs...\fP
+把参数打印到标准输出，
+以空格分隔。
+除非有 \fB\-n\fP 选项，
+否则在参数之后输出一个换行。
+.PP
+如果在输出期间遇到下列任何字符序列，
+该序列不被输出。
+取而代之执行指定的动作：
+.RS 4
+.TP
+\eb
+输出一个退格字符。
+.TP
+\ec
+后续输出被抑制。
+这通常用在最后一个参数的末尾，
+以抑制 \fBecho\fP 本来会输出的尾随换行。
+.TP
+\ee
+输出一个转义字符（ESC）。
+.TP
+\ef
+输出一个换页符。
+.TP
+\en
+输出一个换行字符。
+.TP
+\er
+输出一个回车符。
+.TP
+\et
+输出一个（水平）制表字符。
+.TP
+\ev
+输出一个垂直制表符。
+.TP
+\e0\fIdigits\fP
+输出其值由零到三位八进制数字给出的字符。
+如果没有数字，
+则输出一个 nul 字符。
+.TP
+\e\e
+输出一个反斜杠。
+.RE
+.PP
+所有其他反斜杠序列
+都会引起未定义行为。
+.TP
+\fBeval\fP \fIstring\fP ...
+用空格连接所有参数。
+然后重新解析并执行该命令。
+.TP
+\fBexec\fP [\fIcommand arg\fP ...]
+除非省略 command，
+否则 shell 进程被替换为指定的程序
+（它必须是真正的程序，
+而不是 shell 内建命令或函数）。
+\fBexec\fP 命令上的任何重定向
+都被标记为永久的，
+这样当 \fBexec\fP 命令完成时，
+它们不会被撤销。
+.TP
+\fBexit\fP [\fIexitstatus\fP]
+终止 shell 进程。
+如果给出了 \fIexitstatus\fP，
+它被用作 shell 的退出状态；
+否则使用前一条命令的退出状态。
+.TP
+\fBexport\fP \fIname\fP ...
+.TP
+\fBexport\fP \fB\-p\fP
+指定的名称被导出，
+以便它们出现在后续命令的环境中。
+取消导出变量的唯一方法是取消设置它。
+shell 允许在导出变量的同时设置其值，
+写法是
+.PP
+.RS 4
+export name=value
+.RE
+.PP
+没有参数时，
+export 命令列出所有已导出变量的名称。
+指定 \fB\-p\fP 选项时，
+输出将以适合非交互式使用的格式排版。
+.TP
+\fBfc\fP [\fB\-e\fP \fIeditor\fP]
+[\fIfirst\fP [\fIlast\fP]]
+.TP
+\fBfc\fP \fB\-l\fP [\fB\-nr\fP]
+[\fIfirst\fP [\fIlast\fP]]
+.TP
+\fBfc\fP \fB\-s\fP [\fIold=new\fP] [\fIfirst\fP]
+\fBfc\fP 内建命令列出，
+或者编辑并重新执行，
+先前输入到交互式 shell 的命令。
+.RS 4
+.TP
+\fB\-e\fP editor
+使用 editor 命名的编辑器来编辑命令。
+editor 字符串是一个命令名，
+要通过 PATH 变量搜索。
+当没有指定 \fB\-e\fP 时，
+使用 FCEDIT 变量中的值作为默认值。
+如果 FCEDIT 为空或未设置，
+则使用 EDITOR 变量的值。
+如果 EDITOR 为空或未设置，
+则使用 \fBed\fP(1) 作为编辑器。
+.TP
+\fB\-l\fP（ell）
+列出命令，
+而不是对它们调用编辑器。
+命令按 first 和 last 操作数指示的顺序写出，
+受 \fB\-r\fP 影响，
+每条命令前面都有命令编号。
+.TP
+\fB\-n\fP
+用 -l 列出时抑制命令编号。
+.TP
+\fB\-r\fP
+反转列出（用 \fB\-l\fP）
+或编辑（既不用 \fB\-l\fP 也不用 \fB\-s\fP）
+的命令的顺序。
+.TP
+\fB\-s\fP
+不调用编辑器就重新执行命令。
+.TP
+first
+.TP
+last
+选择要列出或编辑的命令。
+可以访问的先前命令的数量
+由 HISTSIZE 变量的值决定。
+first 或 last 或两者的值
+是下列之一：
+.RS 4
+.TP
+[+]number
+表示命令编号的正数；
+命令编号可以用 \fB\-l\fP 选项显示。
+.TP
+\fB\-number\fP
+一个负的十进制数，
+表示在 number 条命令之前执行的命令。
+例如，\-1 是紧邻的前一条命令。
+.RE
+.TP
+string
+一个字符串，
+指示以该字符串开头的
+最近输入的命令。
+如果 old=new 操作数
+也没有与 \fB\-s\fP 一起指定，
+则 first 操作数的字符串形式
+不能包含嵌入的等号。
+.RE
+.PP
+下列环境变量影响 fc 的执行：
+.RS 4
+.TP
+FCEDIT
+要使用的编辑器的名称。
+.TP
+HISTSIZE
+可访问的先前命令的数量。
+.RE
+.TP
+\fBfg\fP [\fIjob\fP]
+把指定作业或当前作业移到前台。
+.TP
+\fBgetopts\fP \fIoptstring var\fP [\fIarg\fP ...]
+POSIX \fBgetopts\fP 命令，
+不要与源自 Bell Labs 的
+\fBgetopt\fP(1) 混淆。
+.PP
+第一个参数应是一系列字母，
+每个字母后面可选择跟一个冒号，
+以指示该选项需要一个参数。
+指定的变量被设置为解析出的选项。
+.PP
+\fBgetopts\fP 命令使旧的
+\fBgetopt\fP(1) 实用程序过时，
+因为它处理包含空白的参数。
+.PP
+\fBgetopts\fP 内建命令可用于
+从参数列表获取选项及其参数。
+调用时，
+\fBgetopts\fP 把列表中
+选项字符串的下一个选项的值
+放入 \fIvar\fP 指定的 shell 变量中，
+并把它的索引放入 shell 变量 OPTIND 中。
+shell 被调用时，
+OPTIND 初始化为 1。
+对于每个需要参数的选项，
+\fBgetopts\fP 内建命令
+将把该参数放入 shell 变量 OPTARG 中。
+如果某个选项在 \fIoptstring\fP 中不被允许，
+则 OPTARG 将被取消设置。
+.PP
+默认情况下，
+检查变量 $1、...、$n；
+如果指定了 \fIargs\fP，
+则改为解析它们。
+.PP
+\fIoptstring\fP 是
+一串可识别的选项字母
+（参见 \fBgetopt\fP(3)）。
+如果字母后面跟一个冒号，
+则该选项预期有一个参数，
+该参数可以与它以空白分隔，
+也可以不分隔。
+如果在预期的位置找不到选项字符，
+\fBgetopts\fP 将把变量 \fIvar\fP 设置为 “?”；
+然后 \fBgetopts\fP 将取消设置 OPTARG
+并向标准错误写输出。
+通过指定冒号作为 \fIoptstring\fP 的第一个字符，
+所有错误都将被忽略。
+.PP
+在最后一个选项之后，
+\fBgetopts\fP 将返回一个非零值，
+并把 \fIvar\fP 设置为 “?”。
+.PP
+下面的代码片段展示了
+如何处理一条命令的参数，
+该命令可以接受选项 [a] 和 [b]，
+以及需要一个参数的选项 [c]。
+.RS 4
+.nf
+while getopts abc: f
+do
+	case $f in
+	a | b)	flag=$f;;
+	c)	carg=$OPTARG;;
+	\e?)	echo $USAGE; exit 1;;
+	esac
+done
+shift $((OPTIND - 1))
+.fi
+.RE
+.PP
+这段代码将接受下列任何一种作为等价形式：
+.RS 4
+.nf
+cmd \-acarg file file
+cmd \-a \-c arg file file
+cmd \-carg -a file file
+cmd \-a \-carg \-\- file file
+.fi
+.RE
+.TP
+\fBhash\fP [\fIcommand\fP ...]
+.TP
+\fBhash\fP \fB\-r\fP
+shell 维护一个哈希表，
+它记住命令的位置。
+完全没有参数时，
+\fBhash\fP 命令打印该表的内容。
+自上次 \fBcd\fP 命令以来
+未被查看过的项用星号标记；
+这些项可能是无效的。
+.PP
+有参数时，
+\fBhash\fP 命令把指定命令
+从哈希表中移除
+（除非它们是函数），
+然后定位它们。
+\fB\-r\fP 选项使 hash 命令
+删除哈希表中除函数外的所有项。
+.TP
+\fBjobs\fP [\fB\-lp\fP] [\fIjob\fP ...]
+显示所有作业的状态，
+或仅显示指定 \fIjobs\fP 的状态：
+.RS 4
+.TP
+默认情况下
+显示作业编号、当前（+-）状态（如有）、
+作业状态及其 shell 命令。
+.TP
+\fB\-l\fP
+还输出组长进程的 PID，
+以及作业其他成员的仅 PID 和 shell 命令。
+.TP
+\fB\-p\fP
+仅显示组长 PID，每行一个。
+.RE
+.TP
+\fBkill\fP [\fB\-s\fP \fIsigspec\fP |
+\fB\-\fP\fIsignum\fP | \fB\-\fP\fIsigspec\fP]
+[\fIpid\fP | \fIjob\fP ...]
+等价于 \fBkill\fP(1)，
+但也可以指定 \fIjob\fP 规格。
+信号可以是不带 SIG 前缀的
+不区分大小写的名称，
+也可以是十进制数；
+默认是 TERM。
+.TP
+\fBkill\fP \fB\-l\fP [\fIsignum\fP | \fIexitstatus\fP]
+列出可用的信号名，
+不带 SIG 前缀（\fIsigspecs\fP）。
+如果指定了 \fIsignum\fP，
+仅显示该信号的 \fIsigspec\fP。
+如果指定了 \fIexitstatus\fP（> 128），
+仅显示导致它的 \fIsigspec\fP。
+.TP
+\fBpwd\fP [\fB\-LP\fP]
+内建命令记住当前目录是什么，
+而不是每次重新计算。
+这使它更快。
+然而，
+如果当前目录被重命名，
+内建版本的 \fBpwd\fP
+将继续打印该目录的旧名称。
+\fB\-P\fP 选项使当前工作目录的物理值被显示，
+也就是说，
+所有符号链接都被解析为其各自的值。
+\fB\-L\fP 选项关闭
+任何在先的 \fB\-P\fP 选项的效果。
+.TP
+\fBread\fP [\fB\-p\fP \fIprompt\fP] [\fB\-r\fP]
+\fIvariable\fP [\fI...\fP]
+如果指定了 \fB\-p\fP 选项
+且标准输入是终端，
+则打印提示符。
+然后从标准输入读取一行。
+从该行删去尾随换行，
+并按上文词拆分一节所述拆分该行，
+各部分依次赋给变量。
+必须至少指定一个变量。
+如果部分多于变量，
+剩余部分
+（连同分隔它们的 IFS 中的字符）
+赋给最后一个变量。
+如果变量多于部分，
+剩余变量被赋为空字符串。
+\fBread\fP 内建命令将指示成功，
+除非在输入上遇到 EOF，
+在这种情况下返回失败。
+.PP
+默认情况下，
+除非指定了 \fB\-r\fP 选项，
+反斜杠 “\e” 充当转义字符，
+使其后的字符按字面处理。
+如果反斜杠后跟换行，
+反斜杠和换行将被删去。
+.TP
+\fBreadonly\fP \fIname\fP ...
+.TP
+\fBreadonly\fP \fB\-p\fP
+指定的名称被标记为只读，
+以便它们随后不能被修改或取消设置。
+shell 允许在把变量标记为只读的同时
+设置其值，写法是
+.PP
+.RS 4
+readonly name=value
+.RE
+.PP
+没有参数时，
+readonly 命令列出所有只读变量的名称。
+指定 \fB\-p\fP 选项时，
+输出将以适合非交互式使用的格式排版。
+.TP
+\fBprintf\fP \fIformat\fP [\fIvalue\fP]...
+\fBprintf\fP 按照 \fIformat\fP
+格式化并打印其参数，
+\fIformat\fP 是一个字符串，
+包含三类对象：
+普通字符，
+它们只是被复制到标准输出；
+字符转义序列，
+它们被转换并复制到标准输出；
+以及格式规格，
+每个格式规格导致打印下一个 \fIvalue\fP。
+.PP
+如果相应的格式规格是
+\fBb\fP、\fBc\fP 或 \fBs\fP 之一，
+每个 \fIvalue\fP 都被当作字符串处理；
+否则它被当作 C 常量求值，
+并有下列补充：
+.IP \(bu 4
+允许前导加号或减号。
+.IP \(bu 4
+如果前导字符是单引号或双引号，
+则为下一个字节的值。
+.PP
+格式字符串按需要重复使用，
+直到所有 \fIvalues\fP 都被消耗。
+任何多余的格式规格
+都以零或空字符串求值。
+.PP
+字符转义序列采用
+ANSI C 中定义的反斜杠记法。
+字符及其含义如下：
+.RS 4
+.TP
+\fB\ea\fP
+写一个 <bell> 字符。
+.TP
+\fB\eb\fP
+写一个 <backspace> 字符。
+.TP
+\fB\ee\fP
+写一个 <escape>（ESC）字符。
+.TP
+\fB\ef\fP
+写一个 <form-feed> 字符。
+.TP
+\fB\en\fP
+写一个 <new-line> 字符。
+.TP
+\fB\er\fP
+写一个 <carriage return> 字符。
+.TP
+\fB\et\fP
+写一个 <tab> 字符。
+.TP
+\fB\ev\fP
+写一个 <vertical tab> 字符。
+.TP
+\fB\e\e\fP
+写一个反斜杠字符。
+.TP
+\fB\e\fP\fInum\fP
+写一个 8 位字符，
+其 ASCII 值是 1、2 或 3 位八进制数 \fInum\fP。
+.RE
+.PP
+每个格式规格由百分号字符（``%''）引入。
+格式规格的其余部分按下列顺序包括：
+.RS 4
+.TP
+下列标志中的零个或多个：
+.RS 4
+.TP
+\fB#\fP
+一个 `#' 字符，
+指定值应以“替代形式”打印。
+对于 \fBb\fP、\fBc\fP、\fBd\fP 和 \fBs\fP 格式，
+此选项没有效果。
+对于 \fBo\fP 格式，
+增加数字的精度，
+以迫使输出字符串的第一个字符为零。
+对于 \fBx\fP（\fBX\fP）格式，
+非零结果前面加上字符串 0x（0X）。
+对于 \fBe\fP、\fBE\fP、\fBf\fP、\fBg\fP
+和 \fBG\fP 格式，
+结果总是包含一个小数点，
+即使小数点后没有数字
+（通常，
+只有当小数点后跟一个数字时，
+小数点才出现在这些格式的结果中）。
+对于 \fBg\fP 和 \fBG\fP 格式，
+结果中的尾随零不被去除，
+而在其他情况下会被去除。
+.TP
+\fB\-\fP
+一个减号 `\-'，
+指定输出在指示字段中左对齐；
+.TP
+\fB+\fP
+一个 `+' 字符，
+指定使用有符号格式时
+数字前面总是放置一个符号。
+.TP
+‘ ’
+一个空格，
+指定对于有符号格式，
+正数前面应留一个空白。
+如果两者都使用，
+`+' 覆盖空格；
+.TP
+\fB0\fP
+一个零 `0' 字符，
+指示应使用零填充而不是空白填充。
+如果两者都使用，
+`\-' 覆盖 `0'；
+.RE
+.TP
+字段宽度：
+一个可选的数字字符串，
+指定\fI字段宽度\fP；
+如果输出字符串的字符数少于字段宽度，
+它将在左侧用空白填充
+（或者如果给出了左对齐指示符，则在右侧），
+以补足字段宽度
+（注意，
+前导零是一个标志，
+但嵌入的零是字段宽度的一部分）；
+.TP
+精度：
+一个可选的句点 ‘\fB.\fP’，
+后跟一个可选的数字字符串，
+给出\fI精度\fP，
+它指定对于 \fBe\fP 和 \fBf\fP 格式，
+小数点后出现的数字位数，
+或者对于字符串（\fBb\fP 和 \fBs\fP 格式）
+要打印的最大字节数；
+如果缺少数字字符串，
+精度被当作零；
+.TP
+格式：
+一个字符，
+指示要使用的格式类型
+（\fBdiouxXfwEgGbcs\fP 之一）。
+.RE
+.PP
+字段宽度或精度可以是 ‘\fB*\fP’，
+而不是数字字符串。
+在这种情况下，
+一个 \fIargument\fP
+提供字段宽度或精度。
+.PP
+格式字符及其含义是：
+.RS 4
+.TP
+\fBdiouXx\fP
+\fIargument\fP 分别打印为
+有符号十进制（d 或 i）、无符号八进制、
+无符号十进制或无符号十六进制（X 或 x）。
+.TP
+\fBf\fP
+\fIargument\fP 以 [\-]ddd.ddd 的样式打印，
+其中小数点后 d 的个数
+等于该参数的精度规格。
+如果缺少精度，
+给出 6 位数字；
+如果精度显式为 0，
+则不打印数字，也不打印小数点。
+.TP
+\fBeE\fP
+\fIargument\fP 以 [\-]d.dddde\(+-dd 的样式打印，
+其中小数点前有一位数字，
+小数点后的位数
+等于该参数的精度规格；
+当缺少精度时，
+产生 6 位数字。
+对于 `E' 格式使用大写 E。
+.TP
+\fBgG\fP
+\fIargument\fP 以 \fBf\fP 样式
+或 \fBe\fP（\fBE\fP）样式打印，
+以哪种能在最小空间内给出完全精度为准。
+.TP
+\fBb\fP
+字符串 \fIargument\fP 中的字符
+在展开反斜杠转义序列后打印。
+.br
+支持下列额外的反斜杠转义序列：
+.RS 4
+.TP
+\fB\ec\fP
+使 \fBdash\fP 忽略
+包含它的字符串操作数中的
+任何剩余字符、
+任何剩余的字符串操作数，
+以及格式操作数中的任何额外字符。
+.TP
+\fB\e0\fP\fInum\fP
+写一个 8 位字符，
+其 ASCII 值是 1、2 或 3 位八进制数 \fInum\fP。
+.RE
+.TP
+\fBc\fP
+打印 \fIargument\fP 的第一个字符。
+.TP
+\fBs\fP
+打印字符串 \fIargument\fP 中的字符，
+直到到达末尾，
+或直到达到精度规格指示的字节数；
+如果省略精度，
+打印字符串中的所有字符。
+.TP
+\fB%\fP
+打印一个 `%'；不使用参数。
+.RE
+.PP
+在任何情况下，
+不存在的或小的字段宽度
+都不会导致字段截断；
+只有当指定的字段宽度
+超过实际宽度时才发生填充。
+.TP
+\fBset\fP [{ \fB\-options\fP | \fB+options\fP |
+\fB\-\-\fP }] \fIarg\fP ...
+\fBset\fP 命令执行三种不同的功能。
+.PP
+没有参数时，
+它列出所有 shell 变量的值。
+.PP
+如果给出了选项，
+它设置指定的选项标志，
+或按名为“参数列表处理”的一节所述清除它们。
+作为特殊情况，
+如果选项是 -o 或 +o
+且没有提供参数，
+shell 打印其所有选项的设置。
+如果选项是 -o，
+设置以人类可读的格式打印；
+如果选项是 +o，
+设置以适合重新输入 shell
+以实现相同选项设置的格式打印。
+.PP
+除了“参数列表处理”一节中
+列出的选项名之外，
+下列选项可以指定为 -o 或 +o 的参数：
+.RS 4
+.TP
+\fIpipefail\fP
+从管道中所有命令的退出状态
+（而不仅仅是最后一条命令）
+导出管道的退出状态，
+如“管道”一节所述。
+.RE
+.PP
+set 命令的第三种用途是
+把 shell 位置参数的值
+设置为指定的 args。
+要在不改变任何选项的情况下
+改变位置参数，
+使用 “--” 作为 set 的第一个参数。
+如果没有 args，
+set 命令将清除所有位置参数
+（等价于执行 “shift $#”。）
+.TP
+\fBshift\fP [\fIn\fP]
+把位置参数移动 n 次。
+一次 \fBshift\fP 把 $1 的值
+设置为 $2 的值，
+把 $2 的值设置为 $3 的值，
+依此类推，
+并把 $# 的值减一。
+如果 n 大于位置参数的数量，
+\fBshift\fP 将发出一条错误消息，
+并以返回状态 2 退出。
+.TP
+\fBtest\fP \fIexpression\fP
+.TP
+\fB[\fP \fIexpression\fP \fB]\fP
+\fBtest\fP 实用程序求值表达式，
+如果它求值为真，
+则返回零（真）退出状态；
+否则返回 1（假）。
+如果没有表达式，
+test 也返回 1（假）。
+.PP
+所有运算符和标志
+都是 \fBtest\fP 实用程序的单独参数。
+.PP
+下列基本项用于构造表达式：
+.RS 4
+.TP
+\fB\-b\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且是块特殊文件，则为真。
+.TP
+\fB\-c\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且是字符特殊文件，则为真。
+.TP
+\fB\-d\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且是目录，则为真。
+.TP
+\fB\-e\fP \fIfile\fP
+如果 \fIfile\fP 存在
+（不论类型），则为真。
+.TP
+\fB\-f\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且是普通文件，则为真。
+.TP
+\fB\-g\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且其设置组 ID 标志已设置，则为真。
+.TP
+\fB\-h\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且是符号链接，则为真。
+.TP
+\fB\-k\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且其粘滞位已设置，则为真。
+.TP
+\fB\-n\fP \fIstring\fP
+如果 \fIstring\fP 的长度非零，则为真。
+.TP
+\fB\-p\fP \fIfile\fP
+如果 \fIfile\fP 是命名管道（FIFO），则为真。
+.TP
+\fB\-r\fP \fIfile\fP
+如果 \fIfile\fP 存在且可读，则为真。
+.TP
+\fB\-s\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且大小大于零，则为真。
+.TP
+\fB\-t\fP \fIfile_descriptor\fP
+如果文件描述符编号为
+\fIfile_descriptor\fP 的文件已打开
+且与终端关联，则为真。
+.TP
+\fB\-u\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且其设置用户 ID 标志已设置，则为真。
+.TP
+\fB\-w\fP \fIfile\fP
+如果 \fIfile\fP 存在且可写，则为真。
+真仅表示写标志已打开。
+即使此测试指示为真，
+文件在只读文件系统上也不可写。
+.TP
+\fB\-x\fP \fIfile\fP
+如果 \fIfile\fP 存在且可执行，则为真。
+真仅表示执行标志已打开。
+如果 \fIfile\fP 是目录，
+真表示 \fIfile\fP 可以被搜索。
+.TP
+\fB\-z\fP \fIstring\fP
+如果 \fIstring\fP 的长度为零，则为真。
+.TP
+\fB\-L\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且是符号链接，则为真。
+保留此运算符
+是为了与本程序的以前版本兼容。
+不要依赖它的存在；
+改用 \fB\-h\fP。
+.TP
+\fB\-O\fP \fIfile\fP
+如果 \fIfile\fP 存在，
+且其所有者与本进程的有效用户 id 匹配，
+则为真。
+.TP
+\fB\-G\fP \fIfile\fP
+如果 \fIfile\fP 存在，
+且其组与本进程的有效组 id 匹配，
+则为真。
+.TP
+\fB\-S\fP \fIfile\fP
+如果 \fIfile\fP 存在
+且是套接字，则为真。
+.TP
+\fIfile1\fP \fB\-nt\fP \fIfile2\fP
+如果 \fIfile1\fP 和 \fIfile2\fP 都存在，
+且 \fIfile1\fP 比 \fIfile2\fP 新，
+或者如果 \fIfile1\fP 存在
+但 \fIfile2\fP 不存在，则为真。
+.TP
+\fIfile1\fP \fB\-ot\fP \fIfile2\fP
+如果 \fIfile1\fP 和 \fIfile2\fP 都存在，
+且 \fIfile1\fP 比 \fIfile2\fP 旧，
+或者如果 \fIfile2\fP 存在
+但 \fIfile1\fP 不存在，则为真。
+.TP
+\fIfile1\fP \fB\-ef\fP \fIfile2\fP
+如果 \fIfile1\fP 和 \fIfile2\fP 都存在
+且指同一个文件，则为真。
+.TP
+\fIstring\fP
+如果 \fIstring\fP 不是空字符串，则为真。
+.TP
+\fIs1\fP \fB=\fP \fIs2\fP
+如果字符串 \fIs1\fP 和 \fIs2\fP 相同，则为真。
+.TP
+\fIs1\fP \fB!=\fP \fIs2\fP
+如果字符串 \fIs1\fP 和 \fIs2\fP 不相同，则为真。
+.TP
+\fIs1\fP \fB<\fP \fIs2\fP
+如果字符串 \fIs1\fP
+按其字符的 ASCII 值排在 \fIs2\fP 之前，
+则为真。
+.TP
+\fIs1\fP \fB>\fP \fIs2\fP
+如果字符串 \fIs1\fP
+按其字符的 ASCII 值排在 \fIs2\fP 之后，
+则为真。
+.TP
+\fIn1\fP \fB\-eq\fP \fIn2\fP
+如果整数 \fIn1\fP 和 \fIn2\fP
+在代数上相等，则为真。
+.TP
+\fIn1\fP \fB\-ne\fP \fIn2\fP
+如果整数 \fIn1\fP 和 \fIn2\fP
+在代数上不相等，则为真。
+.TP
+\fIn1\fP \fB\-gt\fP \fIn2\fP
+如果整数 \fIn1\fP
+在代数上大于整数 \fIn2\fP，则为真。
+.TP
+\fIn1\fP \fB\-ge\fP \fIn2\fP
+如果整数 \fIn1\fP
+在代数上大于或等于整数 \fIn2\fP，
+则为真。
+.TP
+\fIn1\fP \fB\-lt\fP \fIn2\fP
+如果整数 \fIn1\fP
+在代数上小于整数 \fIn2\fP，则为真。
+.TP
+\fIn1\fP \fB\-le\fP \fIn2\fP
+如果整数 \fIn1\fP
+在代数上小于或等于整数 \fIn2\fP，
+则为真。
+.RE
+.PP
+这些基本项可以与下列运算符组合：
+.RS 4
+.TP
+\fB!\fP \fIexpression\fP
+如果 \fIexpression\fP 为假，则为真。
+.TP
+\fIexpression1\fP \fB\-a\fP \fIexpression2\fP
+如果 \fIexpression1\fP 和 \fIexpression2\fP
+都为真，则为真。
+.TP
+\fIexpression1\fP \fB\-o\fP \fIexpression2\fP
+如果 \fIexpression1\fP 或 \fIexpression2\fP
+为真，则为真。
+.TP
+\fB(\fP\fIexpression\fP\fB)\fP
+如果 expression 为真，则为真。
+.RE
+.PP
+\fB\-a\fP 运算符的优先级
+高于 \fB\-o\fP 运算符。
+.TP
+\fBtimes\fP
+打印 shell 以及从 shell 运行的进程
+累积的用户和系统时间。
+返回状态为 0。
+.TP
+\fBtrap\fP [\fIaction signal\fP ...]
+使 shell 在收到任何指定信号时
+解析并执行 action。
+信号由信号编号
+或信号名称指定。
+如果 \fIsignal\fP 是 0 或 EXIT，
+则在 shell 退出时执行 action。
+\fIaction\fP 可以为空（''），
+这使指定信号被忽略。
+当省略 \fIaction\fP 或把它设置为 `-' 时，
+指定信号被设置为其默认动作。
+当 shell 派生子 shell 时，
+它把被捕获（但未被忽略）的信号
+重置为默认动作。
+\fBtrap\fP 命令对进入 shell 时
+被忽略的信号没有效果。
+不带任何参数的 \fBtrap\fP
+使它把信号及其关联动作的列表
+写到标准输出，
+格式适合作为 shell 的输入，
+以实现相同的捕获结果。
+.PP
+示例：
+.PP
+.RS 4
+trap
+.RE
+.PP
+列出被捕获的信号及其对应动作
+.PP
+.RS 4
+trap '' INT QUIT tstp 30
+.RE
+.PP
+忽略信号 INT QUIT TSTP USR1
+.PP
+.RS 4
+trap date INT
+.RE
+.PP
+收到信号 INT 时打印 date
+.TP
+\fBtype\fP [\fIname\fP ...]
+把每个 name 解释为一条命令，
+并打印命令搜索的解析结果。
+可能的解析结果是：
+shell 关键字、别名、shell 内建命令、
+命令、被跟踪的别名和未找到。
+对于别名，打印别名展开；
+对于命令和被跟踪的别名，
+打印命令的完整路径名。
+.TP
+\fBulimit\fP [\fB\-H\fP | \fB\-S\fP]
+[\fB\-a\fP | \fB\-tfdscmlpnvwr\fP [\fIvalue\fP]]
+查询或设置进程的硬限制或软限制，
+或设置新的限制。
+在硬限制
+（不允许任何进程违反，
+并且一旦降低便不能提高）
+和软限制
+（使进程收到信号但不一定被杀死，
+并且可以提高）
+之间的选择，
+由这些标志作出：
+.RS 4
+.TP
+\fB\-H\fP
+设置或查询硬限制
+.TP
+\fB\-S\fP
+设置或查询软限制。
+如果既没有指定 \fB\-H\fP
+也没有指定 \fB\-S\fP，
+则显示软限制，
+或者设置两个限制。
+如果两者都指定，
+最后一个获胜。
+.RE
+.PP
+然后，
+要查询或设置的限制
+通过指定这些标志中的任何一个来选择：
+.RS 4
+.TP
+\fB\-a\fP
+显示所有当前限制
+.TP
+\fB\-t\fP
+显示或设置 CPU 时间限制（以秒计）
+.TP
+\fB\-f\fP
+显示或设置可创建的最大文件的限制
+（以 512 字节块计）
+.TP
+\fB\-d\fP
+显示或设置进程数据段大小的限制
+（以千字节计）
+.TP
+\fB\-s\fP
+显示或设置进程栈大小的限制
+（以千字节计）
+.TP
+\fB\-c\fP
+显示或设置可产生的最大核心转储大小的限制
+（以 512 字节块计）
+.TP
+\fB\-m\fP
+显示或设置进程可使用的
+总物理内存的限制（以千字节计）
+.TP
+\fB\-l\fP
+显示或设置进程可用 \fBmlock\fP(2)
+锁定的内存量的限制（以千字节计）
+.TP
+\fB\-p\fP
+显示或设置此用户
+可同时拥有的进程数量的限制
+.TP
+\fB\-n\fP
+显示或设置进程可同时打开的文件数量的限制
+.TP
+\fB\-v\fP
+显示或设置进程可使用的
+总虚拟内存的限制（以千字节计）
+.TP
+\fB\-w\fP
+显示或设置进程持有的锁的总数的限制
+.TP
+\fB\-r\fP
+显示或设置进程的实时调度优先级的限制
+.RE
+.PP
+如果没有指定这些标志中的任何一个，
+则显示或设置的是文件大小限制。
+如果指定了 value，
+限制被设置为该数；
+否则显示当前限制。
+.PP
+任意进程的限制
+可以使用 \fBsysctl\fP(8)
+实用程序来显示或设置。
+.TP
+\fBumask\fP [\fImask\fP]
+把 umask 的值
+（参见 \fBumask\fP(2)）
+设置为指定的八进制值。
+如果省略参数，
+则打印 umask 值。
+.TP
+\fBunalias\fP [\fB\-a\fP] [\fIname\fP]
+如果指定了 \fIname\fP，
+shell 移除该别名。
+如果指定了 \fB\-a\fP，
+则移除所有别名。
+.TP
+\fBunset\fP [\fB\-fv\fP] \fIname\fP ...
+指定的变量和函数被取消设置并取消导出。
+如果指定了 \fB\-f\fP 或 \fB\-v\fP，
+则分别取消设置相应的函数或变量。
+如果给定的名称
+既对应一个变量又对应一个函数，
+并且没有给出选项，
+则只取消设置变量。
+.TP
+\fBwait\fP [\fIjob\fP]
+等待指定作业完成，
+并返回该作业中最后一个进程的退出状态。
+如果省略参数，
+等待所有作业完成，
+并返回零的退出状态。
+.SS "命令行编辑"
+当从终端交互式使用 \fBdash\fP 时，
+当前命令和命令历史
+（见“内建命令”中的 \fBfc\fP）
+可以使用 vi 模式命令行编辑来编辑。
+此模式使用下面描述的命令，
+类似于 vi 手册页中描述的命令的一个子集。
+命令 `set -o vi'
+启用 vi 模式编辑，
+并把 sh 置于 vi 插入模式。
+启用 vi 模式后，
+sh 可以在插入模式和命令模式之间切换。
+它类似于 vi：
+键入 <ESC> 进入 vi 命令模式。
+在命令模式下按 <return>
+会把该行传递给 shell。
+.SH "退出状态"
+shell 检测到的错误，
+例如语法错误，
+将使 shell 以非零退出状态退出。
+如果 shell 不是交互式 shell，
+shell 文件的执行将被中止。
+否则，
+shell 将返回最后执行的命令的退出状态，
+或者如果 exit 内建命令
+与数值参数一起使用，
+它将返回该参数。
+.SH "环境"
+.TP
+HOME
+由 \fBlogin\fP(1) 根据密码文件
+（\fBpasswd\fP(4)）中用户的登录目录自动设置。
+此环境变量还充当 cd 内建命令的默认参数。
+.TP
+PATH
+可执行文件的默认搜索路径。
+见上文“路径搜索”一节。
+.TP
+CDPATH
+与 cd 内建命令一起使用的搜索路径。
+.TP
+MAIL
+一个邮件文件的名称，
+将检查它是否有新邮件到达。
+被 MAILPATH 覆盖。
+.TP
+MAILCHECK
+shell 检查 MAILPATH 指定的文件
+或 MAIL 文件中邮件到达的频率（以秒计）。
+如果设置为 0，
+检查将在每个提示符处发生。
+.TP
+MAILPATH
+一个以冒号 “:” 分隔的文件名列表，
+供 shell 检查传入邮件。
+此环境设置覆盖 MAIL 设置。
+一次最多可以监视 10 个邮箱。
+.TP
+PS1
+主提示符字符串，
+默认为 “$ ”，
+除非你是超级用户，
+在这种情况下它默认为 “# ”。
+.TP
+PS2
+次提示符字符串，
+默认为 “> ”。
+.TP
+PS4
+启用执行跟踪（set -x）时
+在每行之前输出，
+默认为 “+ ”。
+.TP
+IFS
+输入字段分隔符。
+它通常设置为 <space>、<tab> 和 <newline>。
+更多详情见“空白拆分”一节。
+.TP
+TERM
+shell 的默认终端设置。
+它被 shell 的子进程继承，
+并在历史编辑模式中使用。
+.TP
+HISTSIZE
+shell 历史缓冲区中的行数。
+.TP
+PWD
+当前工作目录的逻辑值。
+它由 \fBcd\fP 命令设置。
+.TP
+OLDPWD
+当前工作目录的先前逻辑值。
+它由 \fBcd\fP 命令设置。
+.TP
+PPID
+shell 父进程的进程 ID。
+.SH "文件"
+.IP \(bu 4
+\fI$HOME/.profile\fP
+.IP \(bu 4
+\fI/etc/profile\fP
+.SH "参见"
+\fBcsh\fP(1)、
+\fBecho\fP(1)、
+\fBgetopt\fP(1)、
+\fBksh\fP(1)、
+\fBlogin\fP(1)、
+\fBprintf\fP(1)、
+\fBtest\fP(1)、
+\fBgetopt\fP(3)、
+\fBpasswd\fP(5)、
+\fBenviron\fP(7)、
+\fBsysctl\fP(8)
+.SH "历史"
+\fBdash\fP 是 /bin/sh 的一个
+符合 POSIX 的实现，
+旨在尽可能小。
+\fBdash\fP 是 NetBSD 版 ash
+（Almquist SHell）的直系后代，
+于 1997 年初移植到 Linux。
+它于 2002 年更名为 \fBdash\fP。
+.SH "缺陷"
+应不惜一切代价避免 setuid shell 脚本，
+因为它们是重大的安全风险。
+.PP
+PS1、PS2 和 PS4
+在显示之前应进行参数展开。
