@@ -1,0 +1,250 @@
+.ll 140
+.TH "ADD-APT-REPOSITORY" "9" "" "" "用户命令"
+.SH "名称"
+add-apt-repository \- 将仓库添加到
+/etc/apt/sources.list 或 /etc/apt/sources.list.d
+中，或移除已有的仓库
+.SH "概述"
+.B add-apt-repository \fI[OPTIONS]\fR \fI[LINE]\fR
+.SH "描述"
+.B add-apt-repository
+是一个脚本，用于将外部 APT 仓库
+添加到 /etc/apt/sources.list
+或 /etc/apt/sources.list.d/ 中的文件，
+或者移除一个已经存在的仓库。
+
+.SH "选项"
+请注意，\fB--list\fR、\fB--ppa\fR、\fB--cloud\fR、\fB--uri\fR、
+\fB--sourceslist\fR 和 \fBLINE\fR 参数互斥；
+只能指定其中一个（或一个也不指定）。
+.TP
+.B -h, --help
+显示帮助信息并退出。
+.TP
+.B -d, --debug
+将调试信息打印到命令行。
+.TP
+.B -r, --remove
+移除指定的仓库。
+
+这首先会禁用（注释掉）匹配的行，
+然后 sources.list.d/ 下任何被修改的
+文件若只包含空行和注释行，
+就会被移除。
+
+请注意，与 \fI--enable-source\fR
+和/或 \fI--component\fR 参数一起使用时，
+其行为有所不同。不带这两个参数时，
+它会移除指定的仓库，
+包括任何 \fBdeb-src\fR 行和所有组件。
+若使用了 \fI--enable-source\fR，
+则\fB只\fR禁用 'deb-src' 行。
+若使用了 \fI--component\fR，
+则\fB只\fR移除指定的组件，
+并且只有在没有组件剩余时
+才移除该仓库。
+
+若 \fI--enable-source\fR 和
+\fI--component\fR 都与 \fI--remove\fR
+一起使用，两个动作会分别执行：
+指定的组件将从 \fBdeb\fR 和
+\fBdeb-src\fR 行中移除，
+同时 \fBdeb-src\fR 行将被禁用。
+.TP
+.B -y, --yes
+对所有询问都假定回答为是。
+.TP
+.B -n, --no-update
+添加仓库后，不更新软件包缓存。
+.TP
+.B -l, --login
+登录 Launchpad（这仅在私有 PPA 时需要）。
+
+将使用已有的身份验证令牌，
+或者发出交互式授权新令牌的请求。
+它将保存在桌面钥匙串中（若可用）。
+若要改将身份验证令牌存入文件，
+请通过环境变量 \fILP_CREDENTIALS_FILE\fR
+指定一个文件。
+
+.TP
+.B -s, --enable-source
+允许从该仓库下载源代码包。
+
+这会为该仓库添加并启用一条 'deb-src' 行。
+
+若使用此参数时不带任何仓库，
+它将启用所有当前已存在的、
+被禁用的源仓库（\fIdeb-src\fR）条目，
+前提是它们有对应的已启用
+二进制仓库（\fIdeb\fR）条目。
+
+若不带任何仓库而使用此参数两次，
+它还会为所有已有的二进制仓库
+（\fIdeb\fR）条目添加缺失的
+源仓库条目。
+.TP
+.B -c, --component
+指定仓库应使用哪些组件。
+
+若未指定，默认为 \fImain\fR。
+可以多次使用此参数来指定多个组件。
+
+若使用时不带任何仓库，
+它会将组件添加到所有当前已有的
+（已启用的）仓库，但仅限列在
+主 sources.list 文件中的仓库。
+.TP
+.B -p, --pocket
+要使用的 pocket（软件包口袋）。
+
+默认为无，这等同于 \fIrelease\fR pocket。
+
+若使用时不带任何仓库，
+它会将该 pocket 添加到所有当前
+已有的仓库，但仅限列在主
+sources.list 文件中的仓库。
+它将使用当前为 release pocket
+配置的组件；若当前未配置
+release pocket，则使用 \fImain\fR 和
+\fIrestricted\fR 组件。
+.TP
+.B --dry-run
+显示将会执行的操作，但不做任何更改。
+.TP
+.B -L, --list
+列出当前已配置的仓库。
+
+这只会列出已启用的仓库；
+不会显示被禁用的仓库行。
+
+默认情况下，这只显示二进制
+（\fIdeb\fR）仓库。若同时使用
+\fI--enable-source\fR，
+还会显示源（\fIdeb-src\fR）仓库。
+.TP
+.B -P, --ppa
+添加一个 Ubuntu Launchpad 个人软件包档案。
+
+格式必须为 \fBppa:USER/PPA\fR、
+\fBUSER/PPA\fR 或 \fBUSER\fR。
+
+\fBUSER\fR 参数应为拥有该 PPA 的
+Launchpad 团队或个人。
+\fBPPA\fR 参数应为 PPA 的名称；
+若未提供，默认为 'ppa'。
+
+该 PPA 的 GPG 公钥也会被下载，
+并添加到 apt 的钥匙串中。
+
+要添加私有 PPA，还必须使用
+\fI--login\fR 参数，当然，
+你还必须已订阅该私有 PPA。
+.TP
+.B -C, --cloud
+添加一个 Ubuntu Cloud Archive。
+
+格式必须为 \fBcloud-archive:CANAME\fR、
+\fBuca:CANAME\fR 或
+\fBCANAME\fR。
+
+\fBCANAME\fR 参数应为
+Cloud Archive 的名称。
+\fBCANAME\fR 参数可选择带上
+pocket 后缀，即 \fB-updates\fR 或
+\fB-proposed\fR。若未指定，
+pocket 默认为 \fB-updates\fR。
+.TP
+.B -U, --uri
+添加一个以单个 URI 指定的档案。
+
+若所提供的 URI 被检测为 PPA，
+其行为将如同使用了
+\fI--ppa\fR 参数一样。
+.TP
+.B -S, --sourceslist
+添加一个档案，以单行 sources.list
+格式的完整源条目行来指定。
+
+这必须遵循 \fBsources.list\fR 手册页中
+所述的 \fIONE-LINE-STYLE\fR 格式。
+
+若所提供的 URI 被检测为 PPA，
+其行为将如同使用了
+\fI--ppa\fR 参数一样。
+
+.SH "LINE"
+\fILINE\fR 是指定要添加/移除的仓库的
+已弃用方法，仅为向后兼容而提供。
+它可以以任何受支持的格式指定：
+sources.list 行、纯 URI、ppa 快捷方式
+或 cloud-archive 快捷方式。
+它也可以指定为一个或多个有效的组件。
+脚本会尝试检测所提供的格式。
+
+不推荐这样做，因为自动检测
+所意图的行格式可能存在歧义，
+但较旧的脚本可能仍使用这种
+指定仓库的方法。
+
+\fILINE\fR 的一种特殊情况是
+提供值 \fB-\fR，这时将从
+stdin 读取 \fILINE\fR。
+
+.SH "示例"
+.TP
+add-apt-repository -P ppa:user/repository
+.TP
+add-apt-repository -P user/repository
+.TP
+add-apt-repository -C cloud-archive:queens
+.TP
+add-apt-repository -C uca:queens
+.TP
+add-apt-repository -C queens
+.TP
+add-apt-repository -S 'deb http://myserver/path/to/repo stable main'
+.TP
+add-apt-repository -S deb http://myserver/path/to/repo stable main
+.TP
+add-apt-repository -U http://myserver/path/to/repo -c main
+.TP
+add-apt-repository -U https://packages.medibuntu.org -c free -c non-free
+.TP
+add-apt-repository -U http://extras.ubuntu.com/ubuntu
+.TP
+add-apt-repository -s
+.TP
+add-apt-repository -L
+.TP
+add-apt-repository -s -r
+.TP
+add-apt-repository -c universe
+.TP
+add-apt-repository -r -c multiverse
+
+.SH "已弃用的示例"
+.TP
+add-apt-repository deb http://myserver/path/to/repo stable main
+.TP
+add-apt-repository http://myserver/path/to/repo main
+.TP
+add-apt-repository https://packages.medibuntu.org free non-free
+.TP
+add-apt-repository http://extras.ubuntu.com/ubuntu
+.TP
+add-apt-repository multiverse
+
+.SH "参见"
+\fBsources.list\fR(5)
+\fBapt-get\fR(8)
+
+.SH "版权"
+This manual page was written by Chow Loong Jin <hyperair@gmail.com> for the
+Debian system (but may be used by others). Permission is granted to copy,
+distribute and/or modify this document under the terms of the GNU General Public
+License, Version 2 or any later version published by the Free Software
+Foundation.
+
+On Debian systems, the complete text of the GNU General Public License can be
+found in /usr/share/common-licenses.
