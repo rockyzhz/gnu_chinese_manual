@@ -1,0 +1,372 @@
+.ll 140
+.TH "MKFS.FAT" "9" "2021-01-31" "dosfstools 4.2" "系统管理命令"
+.\" mkfs.fat.8 - manpage for fs.fatck
+.\"
+.\" Copyright (C) 2006-2014 Daniel Baumann <daniel@debian.org>
+.\" Copyright (C) 2016 Andreas Bombe <aeb@debian.org>
+.\" Copyright (C) 2018-2021 Pali Rohár <pali.rohar@gmail.com>
+.\"
+.\" This program is free software: you can redistribute it and/or modify
+.\" it under the terms of the GNU General Public License as published by
+.\" the Free Software Foundation, either version 3 of the License, or
+.\" (at your option) any later version.
+.\"
+.\" This program is distributed in the hope that it will be useful,
+.\" but WITHOUT ANY WARRANTY; without even the implied warranty of
+.\" MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+.\" GNU General Public License for more details.
+.\"
+.\" You should have received a copy of the GNU General Public License
+.\" along with this program. If not, see <http://www.gnu.org/licenses/>.
+.\"
+.\" The complete text of the GNU General Public License
+.\" can be found in /usr/share/common-licenses/GPL-3 file.
+.\"
+.\"
+.SH "名称"
+mkfs.fat \- 创建 MS-DOS FAT 文件系统
+.\" ----------------------------------------------------------------------------
+.SH "概述"
+\fBmkfs.fat\fP [\fIOPTIONS\fP] \fIDEVICE\fP [\fIBLOCK-COUNT\fP]
+.\" ----------------------------------------------------------------------------
+.SH "描述"
+\fBmkfs.fat\fP 用于在设备上或
+映像文件中创建 FAT 文件系统。
+\fIDEVICE\fP 是与设备对应的
+特殊文件（例如 /dev/sdXX），
+或是映像文件（给出 \fB-C\fP
+选项时，该文件不必已存在）。
+\fIBLOCK-COUNT\fP 是设备上的
+块数，一块的大小始终为
+1024 字节，与扇区大小或
+簇大小无关。
+因此 \fIBLOCK-COUNT\fP 以 KiB
+为单位指定文件系统大小，
+而不是以扇区数指定
+（不像 \fBmkfs.fat\fP 的所有
+其他选项那样）。
+如果省略，\fBmkfs.fat\fP 会
+自动选择文件系统大小，
+以填满可用空间。
+.PP
+支持两种不同的 FAT
+文件系统变体。
+标准的是由 Microsoft 定义的
+FAT12、FAT16 和 FAT32
+文件系统，广泛用于硬盘和
+USB 盘、SD 卡等可移动介质。
+另一种是 Atari ST 上使用的
+旧式 Atari 变体。
+.PP
+在 Atari 模式下，如果用户
+没有另行指定，\fBmkfs.fat\fP
+始终使用每簇 2 个扇区，
+因为 GEMDOS 不太喜欢
+其他值。
+它也会遵守 GEMDOS 能处理
+的最大扇区数。
+更大的文件系统通过提高
+逻辑扇区大小来管理。
+会为文件系统生成一个
+与 Atari 兼容的序列号，
+并且仅当文件系统具有某种
+常见软盘大小（720k、1.2M、
+1.44M、2.88M）时才使用
+12 位 FAT，否则使用
+16 位 FAT。
+这可以用 \fB\-F\fP 选项覆盖。
+某些 PC 专用的引导扇区
+字段不会写入，引导消息
+（选项 \fB\-m\fP）会被忽略。
+.\" ----------------------------------------------------------------------------
+.SH "选项"
+.IP "\fB\-a\fP" 4
+通常，对于除非常小的文件
+系统以外的任何文件系统，
+\fBmkfs.fat\fP 会将所有数据
+结构按簇大小对齐，以确保
+只要分区对齐正确，文件
+系统中的所有数据结构也
+都会对齐。
+此选项禁用对齐；这可能
+多提供少量簇的存储空间，
+但代价是在 RAID、闪存介质
+或大扇区硬盘上性能显著
+下降。
+.IP "\fB\-A\fP" 4
+如果尚未启用，则选择使用
+FAT 文件系统的 Atari 变体，
+否则选择标准 FAT 文件系统。
+在 68k Atari Linux 上运行
+\fBmkfs.fat\fP 时，默认选择
+此项。
+.IP "\fB\-b\fP \fISECTOR-OF-BACKUP\fP" 4
+选择 FAT32 备份引导扇区的
+位置。
+默认值取决于保留扇区的
+数量，但通常是扇区 6。
+如果备份引导扇区之后有
+可用空闲空间，则 FAT32
+信息扇区的备份放在备份
+引导扇区之后，通常在
+扇区 7。
+备份必须位于保留扇区的
+范围内。
+值 0 完全禁用创建备份
+引导扇区和信息扇区。
+.IP "\fB\-c" 4
+在创建文件系统之前，
+检查设备是否有坏块。
+.IP "\fB\-C\fP" 4
+创建命令行上以 \fIDEVICE\fP
+给出的文件，并将待创建的
+文件系统写入其中。
+这可用于在文件中而不是在
+真实设备上创建新文件系统，
+并避免事先使用 \fBdd\fP
+创建大小合适的文件。
+使用此选项时，必须给出
+\fIBLOCK-COUNT\fP，因为否则
+无法知道文件系统的预期
+大小。
+创建的文件是稀疏文件，
+实际上只包含元数据区域
+（引导扇区、FAT 和根目录）。
+数据部分不会存储在磁盘上，
+但文件仍会具有正确的大小。
+生成的文件以后可以复制到
+软盘或其他设备上，或通过
+环回设备挂载。
+.IP "\fB\-D\fP \fIDRIVE-NUMBER\fP" 4
+指定要存储在 FAT 引导
+扇区中的 BIOS 驱动器号。
+对于硬盘和可移动介质，
+它通常是 0x80\(en0xFF
+（0x80 是第一块硬盘 C:，
+0x81 是第二块硬盘 D:，
+……），对于软盘设备或
+用于软盘仿真的分区，
+它是 0x00\(en0x7F
+（0x00 是第一个软驱 A:，
+0x01 是第二个软驱 B:）。
+.IP "\fB\-f\fP \fINUMBER-OF-FATS\fP" 4
+指定文件系统中文件分配表
+的数量。
+默认值为 2。
+.IP "\fB\-F\fP \fIFAT-SIZE\fP" 4
+指定所用文件分配表的类型
+（12、16 或 32 位）。
+如果未指定，\fBmkfs.fat\fP
+会自动在 12、16 和 32 位
+之间选择最适合文件系统
+大小的一种。
+.IP "\fB\-g\fP \fIHEADS\fP/\fISECTORS-PER-TRACK\fP" 4
+指定代表 \fIDEVICE\fP 磁盘
+几何参数的 \fIHEADS\fP 和
+\fISECTORS-PER-TRACK\fP 数值。
+这两个数值都存储到 FAT
+引导扇区中。
+\fISECTORS-PER-TRACK\fP 数值
+也用于对齐 FAT 扇区的
+总数量。
+默认情况下，磁盘几何参数
+从 \fIDEVICE\fP 本身读取。
+如果无法获得，则使用
+\fILBA-Assist Translation\fP
+以及 \fISD Card Part 2 File System Specification\fP
+中基于磁盘扇区总数的
+转换表。
+.IP "\fB\-h\fP \fINUMBER-OF-HIDDEN-SECTORS\fP" 4
+指定存储在 FAT 引导扇区中
+的所谓\fI隐藏扇区\fP的数量：
+该数值代表包含文件系统的
+分区的起始扇区。
+通常这是相对于磁盘起始
+位置的偏移量（以扇区计），
+不过对于包含在类型 0x05
+的扩展分区（非 LBA 扩展
+分区）中的 MBR 逻辑卷，
+FAT 的 MS-DOS 实现中的
+一个怪癖要求它相对于
+该分区直接所属的扩展
+引导记录。
+处理 FAT 卷的引导代码和
+其他软件也可能依赖于
+此字段设置正确；大多数
+现代 FAT 实现会忽略它。
+默认情况下，如果 \fIDEVICE\fP
+是分区块设备，\fBmkfs.fat\fP
+使用相对于磁盘起始位置的
+分区偏移量。
+否则，\fBmkfs.fat\fP 假定为零。
+使用此选项可覆盖此行为。
+.IP "\fB\-i\fP \fIVOLUME-ID\fP" 4
+设置新创建文件系统的卷 ID；
+\fIVOLUME-ID\fP 是一个 32 位
+十六进制数（例如 2e24ec82）。
+默认值是一个取决于文件
+系统创建时间的数值。
+.IP "\fB\-I\fP" 4
+忽略并禁用安全检查。
+默认情况下，\fBmkfs.fat\fP
+拒绝在带有分区或虚拟映射
+的设备上创建文件系统。
+\fBmkfs.fat\fP 会发出抱怨，
+并告诉你它拒绝工作。
+使用 MO 磁盘时情况不同。
+MO 磁盘上并不总是需要
+分区。
+文件系统可以直接放在
+整块磁盘上。
+在其他操作系统中，这称为
+\fIsuperfloppy\fP 格式。
+此开关将强制 \fBmkfs.fat\fP
+正常工作。
+.IP "\fB\-l\fP \fIFILENAME\fP" 4
+从 \fIFILENAME\fP 读取
+坏块列表。
+.IP "\fB\-m\fP \fIMESSAGE-FILE\fP" 4
+设置用户在未正确安装
+操作系统的情况下试图引导
+此文件系统时收到的消息。
+消息文件在将换行符转换为
+回车-换行组合、并展开
+制表符之后，不得超过
+418 字节。
+如果文件名是连字符 (-)，则
+文本取自标准输入。
+.IP "\fB\-M\fP \fIFAT-MEDIA-TYPE\fP" 4
+指定要存储在 FAT 引导
+扇区中的介质类型。
+此值对于硬盘通常是 0xF8，
+对于软盘或用于软盘仿真的
+分区是 0xF0 或 0xF9 到
+0xFF 之间的值。
+.IP "\fB\-\-mbr\fP[=\fIy\fP|\fIyes\fP|\fIn\fP|\fIno\fP|\fIa\fP|\fIauto\fP]" 4
+用磁盘签名和一个分区填充
+（伪造的）MBR 表，该分区
+从扇区 0 开始（包括 MBR
+本身）并跨越整个磁盘设备。
+这仅对在 Microsoft Windows
+系统上使用的不可移动磁盘
+是必需的，且仅在格式化
+整块未分区磁盘时才需要。
+磁盘签名和分区表的位置
+与第一个 FAT 扇区（引导
+代码位置）的末尾重叠，
+因此没有额外的空间占用。
+默认是 \fIauto\fP 模式，在
+此模式下，\fBmkfs.fat\fP
+仅在格式化整块未分区磁盘
+时才为不可移动磁盘放入
+MBR 表。
+.IP "\fB\-n\fP \fIVOLUME-NAME\fP" 4
+设置文件系统的卷名（标签）。
+卷名最长可为 11 个字符。
+将空字符串、仅由空白组成
+的字符串或字符串 "NO NAME"
+作为 \fIVOLUME-NAME\fP 提供，
+其效果与不给出 \fB\-n\fP
+选项相同。
+默认是没有标签。
+.IP "\fB\-\-codepage\fP=\fIPAGE\fP" 4
+使用 DOS 代码页 \fIPAGE\fP
+对标签进行编码。
+默认使用代码页 850。
+.IP "\fB\-r\fP \fIROOT-DIR-ENTRIES\fP" 4
+选择根目录中可用条目的
+最小数量。
+默认值对于软盘是 112 或
+224，对于硬盘是 512。
+请注意，这是最小数量，
+它可能因结构对齐而被
+\fBmkfs.fat\fP 增加。
+另见 \fBmkfs.fat\fP 选项
+\fB\-a\fP。
+.IP "\fB\-R\fP \fINUMBER-OF-RESERVED-SECTORS\fP" 4
+选择保留扇区的最小数量。
+对于 FAT32 格式，至少需要
+2 个保留扇区，默认值是 32。
+否则默认值是 1（仅引导
+扇区）。
+请注意，这是最小数量，
+它可能因结构对齐而被
+\fBmkfs.fat\fP 增加。
+另见 \fBmkfs.fat\fP 选项
+\fB\-a\fP。
+.IP "\fB\-s\fP \fISECTORS-PER-CLUSTER\fP" 4
+指定每簇的磁盘扇区数。
+必须是 2 的幂，即 1、2、
+4、8、……128。
+.IP "\fB\-S\fP \fILOGICAL-SECTOR-SIZE\fP" 4
+指定每个逻辑扇区的字节数。
+必须是 2 的幂且大于或
+等于 512，即 512、1024、
+2048、4096、8192、16384
+或 32768。
+大于 4096 的值不符合 FAT
+文件系统规范，可能并非
+在所有地方都能工作。
+.IP "\fB\-v\fP" 4
+详细执行。
+.IP "\fB\-\-offset\fP \fISECTOR\fP" 4
+将文件系统写入设备文件中
+的特定扇区处。
+这对于在已分区的磁盘映像
+中创建文件系统很有用，
+无需设置环回设备。
+.IP "\fB\-\-variant\fP \fITYPE\fP" 4
+创建变体为 \fITYPE\fP 的
+文件系统。
+可接受的值是 \fIstandard\fP
+和 \fIatari\fP（大小写任意
+组合）。
+差异见上文“描述”一节。
+.IP "\fB\-\-help\fP" 4
+显示选项摘要并退出。
+.IP "\fB\-\-invariant\fP" 4
+对通常随机生成或基于时间的
+数据（如卷 ID 和创建时间）
+使用常量。
+使用此选项时，在同一设备上
+多次运行 \fBmkfs.fat\fP 会
+创建相同的结果。
+其主要目的是测试
+\fBmkfs.fat\fP。
+.\" ----------------------------------------------------------------------------
+.SH "缺陷"
+\fBmkfs.fat\fP 不能创建可
+引导的文件系统。
+出于各种原因，这并不像
+乍看之下那么容易，而且
+已经讨论过很多了。
+\fBmkfs.fat\fP 就是不会
+支持它 ;)
+.\" ----------------------------------------------------------------------------
+.SH "另见"
+.BR fatlabel (8),
+.BR fsck.fat (8)
+.\" ----------------------------------------------------------------------------
+.SH "主页"
+\fBdosfstools\fP 项目的主页是其
+.UR https://github.com/dosfstools/dosfstools
+GitHub 项目页面
+.UE .
+.\" ----------------------------------------------------------------------------
+.SH "作者"
+\fBdosfstools\fP 由
+.MT werner.almesberger@\:lrc.di.epfl.ch
+Werner Almesberger
+.ME ,
+.MT Roman.Hodek@\:informatik.\:uni-erlangen.de
+Roman Hodek
+.ME
+和其他人编写。
+当前维护者是
+.MT aeb@\:debian.org
+Andreas Bombe
+.ME
+和
+.MT pali.rohar@\:gmail.com
+Pali Rohár
+.ME 。
