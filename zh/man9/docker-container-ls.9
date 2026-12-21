@@ -1,0 +1,195 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-container-ls \- 列出容器
+
+
+.SH "概述"
+\fBdocker container ls [OPTIONS]\fP
+
+
+.SH "描述"
+列出本地存储库中的容器。
+默认仅显示正在运行的容器。
+
+.SH "过滤器"
+根据以下条件过滤输出：
+   - ancestor=([:tag]||image@digest
+\[la]mailto:image@digest\[ra])
+     从某个镜像或其后代
+     创建的容器。
+   - before=(|)
+   - expose=([/]|/[])
+   - exited= 退出代码为
+   - health=(starting|healthy|unhealthy|none)
+   - id= 容器的 ID
+   - isolation=(\fBdefault\fR|\fBprocess\fR|\fBhyperv\fR)（仅限 Windows 守护进程）
+   - is-task=(true|false)
+   - label= 或 label==
+   - name= 容器的名称
+   - network=(|)
+   - publish=([/]|/[])
+   - since=(|)
+   - status=(created|restarting|removing|running|paused|exited)
+   - volume=(|)
+
+.SH "格式"
+格式化选项（\fB--format\fP）
+使用 Go 模板
+美化打印容器输出。
+
+.PP
+Go 模板的有效占位符列于下方：
+   - .ID           - 容器 ID。
+   - .Image        - 镜像 ID。
+   - .Command      - 带引号的命令。
+   - .CreatedAt    - 容器创建的时间。
+   - .RunningFor   - 容器启动后经过的时间。
+   - .Ports        - 暴露的端口。
+   - .Status       - 容器状态。
+   - .Size         - 容器磁盘大小。
+   - .Names        - 容器名称。
+   - .Labels       - 分配给容器的所有标签。
+   - .Label        - 此容器某个特定标签的值。
+                     例如 \fB\&'{{.Label "com.docker.swarm.cpu"}}'\fP\&。
+   - .Mounts       - 挂载在此容器中的卷的名称。
+   - .Networks     - 连接到此容器的网络的名称。
+
+
+.SH "示例"
+.SH "显示所有容器，包括未运行的容器"
+.EX
+$ docker container ls -a
+CONTAINER ID        IMAGE                 COMMAND                CREATED             STATUS      PORTS    NAMES
+a87ecb4f327c        ubuntu:24.04          /bin/sh -c #(nop) MA   20 minutes ago      Exit 0               desperate_brattain
+01946d9d34d8        busybox               /bin/sh -c #(nop) MA   33 minutes ago      Exit 0               thirsty_bell
+c1d3b0166030        acffc0358b9e          /bin/sh -c yum -y up   2 weeks ago         Exit 1               determined_torvalds
+41d50ecd2f57        ubuntu:24.04          /bin/sh -c #(nop) MA   2 weeks ago         Exit 0               drunk_pike
+.EE
+
+.SH "显示所有容器的 ID，包括未运行的容器"
+.EX
+$ docker container ls -a -q
+a87ecb4f327c
+01946d9d34d8
+c1d3b0166030
+41d50ecd2f57
+.EE
+
+.SH "显示所有名为 \fBdetermined_torvalds\fR 的容器的 ID"
+.EX
+$ docker container ls -a -q --filter=name=determined_torvalds
+c1d3b0166030
+.EE
+
+.SH "显示容器及其命令"
+.EX
+$ docker container ls --format "{{.ID}}: {{.Command}}"
+a87ecb4f327c: /bin/sh -c #(nop) MA
+01946d9d34d8: /bin/sh -c #(nop) MA
+c1d3b0166030: /bin/sh -c yum -y up
+41d50ecd2f57: /bin/sh -c #(nop) MA
+.EE
+
+.SH "在表格中显示容器及其标签"
+.EX
+$ docker container ls --format "table {{.ID}}\\t{{.Labels}}"
+CONTAINER ID        LABELS
+a87ecb4f327c        com.docker.swarm.node=ubuntu,com.docker.swarm.storage=ssd
+01946d9d34d8
+c1d3b0166030        com.docker.swarm.node=debian,com.docker.swarm.cpu=6
+41d50ecd2f57        com.docker.swarm.node=fedora,com.docker.swarm.cpu=3,com.docker.swarm.storage=ssd
+.EE
+
+.SH "在表格中显示容器及其节点标签"
+.EX
+$ docker container ls --format 'table {{.ID}}\\t{{(.Label "com.docker.swarm.node")}}'
+CONTAINER ID        NODE
+a87ecb4f327c        worker-1
+01946d9d34d8
+c1d3b0166030        worker-1
+41d50ecd2f57        worker-2
+.EE
+
+.SH "显示挂载了 \fBremote-volume\fR 的容器"
+.EX
+$ docker container ls --filter volume=remote-volume --format "table {{.ID}}\\t{{.Mounts}}"
+CONTAINER ID        MOUNTS
+9c3527ed70ce        remote-volume
+.EE
+
+.SH "显示在 \fB/data\fR 中挂载了卷的容器"
+.EX
+$ docker container ls --filter volume=/data --format "table {{.ID}}\\t{{.Mounts}}"
+CONTAINER ID        MOUNTS
+9c3527ed70ce        remote-volume
+.EE
+
+.SH "显示已发布 80 端口的容器："
+.EX
+$ docker ps --filter publish=80
+CONTAINER ID        IMAGE               COMMAND             CREATED              STATUS              PORTS                   NAMES
+fc7e477723b7        busybox             "top"               About a minute ago   Up About a minute   0.0.0.0:32768->80/tcp   admiring_roentgen
+.EE
+
+.SH "显示暴露了 \fB8000-8080\fR 范围内 TCP 端口的容器："
+.EX
+$ docker ps --filter expose=8000-8080/tcp
+CONTAINER ID        IMAGE               COMMAND             CREATED             STATUS              PORTS               NAMES
+9833437217a5        busybox             "top"               21 seconds ago      Up 19 seconds       8080/tcp            dreamy_mccarthy
+.EE
+
+.SH "以 JSON 格式显示容器："
+.EX
+$ docker ps --format json
+{"Command":"\\"/docker-entrypoint.…\\"","CreatedAt":"2021-03-10 00:15:05 +0100 CET","ID":"a762a2b37a1d","Image":"nginx","Labels":"maintainer=NGINX Docker Maintainers \\u003cdocker-maint@nginx.com\\u003e","LocalVolumes":"0","Mounts":"","Names":"boring_keldysh","Networks":"bridge","Ports":"80/tcp","RunningFor":"4 seconds ago","Size":"0B","State":"running","Status":"Up 3 seconds"}
+.EE
+
+
+.SH "选项"
+\fB-a\fP, \fB--all\fP[=false]
+	显示所有容器
+	（默认仅显示正在运行的容器）
+
+.PP
+\fB-f\fP, \fB--filter\fP=
+	根据提供的条件过滤输出
+
+.PP
+\fB--format\fP=""
+	使用自定义模板格式化输出：
+\&'table':            以表格格式打印输出，并带列标题（默认）
+\&'table TEMPLATE':   使用给定的 Go 模板以表格格式打印输出
+\&'json':             以 JSON 格式打印
+\&'TEMPLATE':         使用给定的 Go 模板打印输出。
+有关使用模板格式化输出的
+更多信息，请参阅
+https://docs.docker.com/go/formatting/
+
+.PP
+\fB-n\fP, \fB--last\fP=-1
+	显示最近创建的 n 个容器
+	（包括所有状态）
+
+.PP
+\fB-l\fP, \fB--latest\fP[=false]
+	显示最近创建的容器
+	（包括所有状态）
+
+.PP
+\fB--no-trunc\fP[=false]
+	不截断输出
+
+.PP
+\fB-q\fP, \fB--quiet\fP[=false]
+	仅显示容器 ID
+
+.PP
+\fB-s\fP, \fB--size\fP[=false]
+	显示总文件大小
+
+
+.SH "参见"
+\fBdocker-container(1)\fP
