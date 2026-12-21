@@ -1,0 +1,114 @@
+.ll 140
+.TH "EATMYDATA" "9" "November 2014" "" "用户命令"
+.SH "名称"
+eatmydata \- 透明地禁用 fsync() 和
+其他将数据同步到磁盘的调用
+.SH "概述"
+.B eatmydata
+[--] \fIcommand\fR [ \fIcommand arguments\fR ... ]
+.SH "描述"
+\fBeatmydata\fR 在将数据同步到磁盘的
+调用（如 fsync()、fdatasync()、
+sync()、msync() 以及 open() 的
+O_SYNC / O_DSYNC 标志）不起作用的
+环境中运行一条命令。
+LD_PRELOAD 库 \fBlibeatmydata\fR
+以自定义函数覆盖相应的 C 库调用，
+这些函数不触发同步，
+但仍返回成功。
+.P
+您可以用两种方式使用
+\fBeatmydata\fR。在正常模式下，
+只需直接执行 \fBeatmydata\fR，
+并通过命令行传入要运行的命令
+及其参数。要使用符号链接模式，
+请创建一个指向
+\fI/usr/bin/eatmydata\fR 的符号链接，
+其文件名（即 basename）为 PATH 中
+另一个程序的名称，然后通过该
+符号链接执行 \fBeatmydata\fR。
+随后 \fBeatmydata\fR 会在 PATH 中
+找到该程序，并在 libeatmydata
+环境中运行它，同时原样传递所有
+命令行选项。
+.SH "选项"
+.P
+请注意，\fBeatmydata\fR 在符号链接
+模式下不处理任何命令行选项。
+所有命令行选项都会原样传递给
+底层可执行文件。
+.TP
+.I command
+要执行的命令。它可以是完整路径，
+也可以是 PATH 中命令的名称。
+若在 PATH 中找不到该命令，
+\fBeatmydata\fR 将失败。
+.TP
+.I command arguments
+传递给所执行命令的
+任意数量的参数。
+.TP
+--
+为与类似工具兼容而设的
+可选命令分隔符。
+目前会被忽略。
+.SH "示例"
+.P
+假设 PATH 为 /usr/bin，且
+/usr/bin/aptitude 和
+/usr/bin/eatmydata 均已安装，
+则以下命令：
+.P
+.nf
+    $ ln \-s /usr/bin/eatmydata ./aptitude
+    $ ./aptitude moo
+.fi
+.P
+等价于：
+.P
+.nf
+    $ eatmydata \-\- aptitude moo
+.fi
+.P
+因此，您可以使用符号链接模式，
+在每次从 PATH 运行特定程序时，
+自动在 libeatmydata 环境中
+运行它们。例如，在标准 PATH
+设置下，只需执行：
+.P
+.nf
+    # ln \-s /usr/bin/eatmydata /usr/local/bin/aptitude
+.fi
+.P
+即可在全系统享受无同步的 aptitude。
+.SH "注意"
+.P
+当将 \fBeatmydata\fR 与
+\fBsetarch\fR（包括 \fBlinux32\fR
+等别名）一起使用时，或者总之
+与架构不同于宿主机的 chroot
+一起使用时，请确保在
+\fBsetarch\fR 环境和宿主机中
+都安装了匹配架构的
+\fBlibeatmydata1\fR。
+.P
+尝试手动加载 libeatmydata
+（不使用包装脚本）并通过 chroot
+使用它，尤其当 chroot 内外的
+eatmydata 版本不同时，
+很可能会因库在文件系统中的位置
+不同而失败。
+.br
+手动加载 libeatmydata 最安全的方法
+是设置以下两个环境变量
+（shell 语法）：
+.P
+.nf
+    LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+"$LD_LIBRARY_PATH:"}/usr/lib/libeatmydata
+    LD_PRELOAD=${LD_PRELOAD:+"$LD_PRELOAD "}libeatmydata.so
+.fi
+.P
+这两个变量考虑了 Debian Jessie
+宿主机搭配 Debian Wheezy chroot
+的情形，在该情形下库的位置
+发生了变化。
