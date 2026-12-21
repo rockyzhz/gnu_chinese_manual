@@ -1,0 +1,1268 @@
+.ll 140
+'\" t
+.\"     Title: cryptsetup-reencrypt
+.\"    Author: [see the "AUTHOR(S)" section]
+.\" Generator: Asciidoctor 2.0.26
+.\"      Date: 2026-03-11
+.\"    Manual: Maintenance Commands
+.\"    Source: cryptsetup 2.8.4
+.\"  Language: Chinese
+.\"
+.TH "CRYPTSETUP\-REENCRYPT" "9" "2026-03-11" "cryptsetup 2.8.4" "系统管理命令"
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.ss \n[.ss] 0
+.nh
+.ad l
+.de URL
+\fI\\$2\fP <\\$1>\\$3
+..
+.als MTO URL
+.if \n[.g] \{\
+.  mso www.tmac
+.  am URL
+.    ad l
+.  .
+.  am MTO
+.    ad l
+.  .
+.  LINKSTYLE blue R < >
+.\}
+.SH "名称"
+cryptsetup-reencrypt \- 就地重新加密 LUKS 加密卷
+.SH "概述"
+.sp
+\fBcryptsetup \fIreencrypt\fP [<options>] <device> or \-\-active\-name <name> [<new_name>]\fP
+.SH "描述"
+.sp
+运行 LUKS 设备重新加密。
+.sp
+有 3 种基本操作模式：
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+设备重新加密（\fIreencrypt\fP）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+设备加密（\fIreencrypt\fP \-\-encrypt/\-\-new/\-N）
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04'\(bu\h'+03'\c
+.\}
+.el \{\
+.  sp -1
+.  IP \(bu 2.3
+.\}
+设备解密（\fIreencrypt\fP \-\-decrypt）
+.RE
+.sp
+<device> 或 \-\-active\-name <name>
+（仅 LUKS2）是必填参数。
+.sp
+Cryptsetup \fIreencrypt\fP 操作可用于更改
+重新加密参数，否则更改这些参数
+需要完整的磁盘数据变更（重新加密）。
+\fIreencrypt\fP 操作就地重新加密
+LUKS 设备上的数据。
+.sp
+您可以重新生成\fB卷密钥\fP
+（磁盘加密中使用的真实密钥，
+由口令解锁）、\fB密码\fP、
+\fB密码模式\fP或\fB加密扇区大小\fP
+（仅 LUKS2）。
+.sp
+如果需要同时使用 luksChangeKey
+和 reencrypt（例如从泄漏中恢复），
+必须按该顺序使用它们，
+以避免泄漏新的卷密钥。
+.sp
+重新加密过程可由用户通过
+SIGINT 信号（ctrl+c）安全中断。
+SIGTERM 信号也是如此
+（即系统关机期间由 systemd 发出的信号）。
+.sp
+对于就地加密模式，
+\fIreencrypt\fP 操作还接受
+相应 LUKS 版本的 \fIluksFormat\fP
+操作的所有可用选项
+（有关更多详细信息，
+请参阅 cryptsetup\-luksFormat 手册页）。
+请参阅 \fBcryptsetup\-luksFormat\fP(8)。
+.sp
+请注意，对于加密和解密模式，
+整个设备必须被视为未加密 \(em
+设备的一部分包含明文，
+因此不保证机密性。
+.sp
+\fB在 LUKS 设备上使用此操作之前，
+务必确保您有可靠的备份。\fP
+.sp
+\fB<options>\fP 可以是 [\-\-batch\-mode,
+\-\-block\-size,
+\-\-cipher,
+\-\-debug,
+\-\-debug\-json,
+\-\-decrypt,
+\-\-device\-size,
+\-\-disable\-locks,
+\-\-encrypt,
+\-\-force\-offline\-reencrypt,
+\-\-hash,
+\-\-header,
+\-\-hotzone\-size,
+\-\-iter\-time,
+\-\-init\-only,
+\-\-keep\-key,
+\-\-key\-file,
+\-\-key\-size,
+\-\-key\-slot,
+\-\-keyfile\-offset,
+\-\-keyfile\-size,
+\-\-tries,
+\-\-timeout,
+\-\-pbkdf,
+\-\-pbkdf\-force\-iterations,
+\-\-pbkdf\-memory,
+\-\-pbkdf\-parallel,
+\-\-progress\-frequency,
+\-\-progress\-json,
+\-\-reduce\-device\-size,
+\-\-resilience,
+\-\-resilience\-hash,
+\-\-resume\-only,
+\-\-sector\-size,
+\-\-use\-directio,
+\-\-use\-random,
+\-\-use\-urandom,
+\-\-use\-fsync,
+\-\-uuid,
+\-\-verbose,
+\-\-volume\-key\-file,
+\-\-write\-log]。
+.SH "LUKS2 重新加密"
+.sp
+使用 <device> 参数时，
+cryptsetup 会查找活动的
+<device> dm 映射。
+如果未检测到活动映射，
+则开始离线 LUKS2 重新加密；
+否则，进行在线重新加密。
+.sp
+要恢复已初始化或已中断的重新加密，
+只需再次运行
+cryptsetup \fIreencrypt\fP 命令，
+即可继续重新加密操作。
+除非使用隐式 datashift 弹性模式，
+否则可以使用不同的 \-\-resilience
+或 \-\-hotzone\-size 恢复重新加密：
+即带 \-\-reduce\-device\-size 选项的
+加密模式，或原始 LUKS2 头部
+导出到 \-\-header 文件的解密模式。
+.sp
+如果重新加密过程突然中断
+（重新加密进程崩溃、系统崩溃
+或断电），可能需要恢复。
+恢复会在下次激活
+（\fIopen\fP 操作）时
+在需要时自动运行，
+或由用户显式运行（\fIrepair\fP 操作）。
+.sp
+可选参数 <new_name> 仅在
+使用 encrypt 选项时生效，
+它会在加密初始化完成后
+立即激活设备 <new_name>。
+当设备需要尽快就绪并在
+完整数据区加密完成之前
+挂载（使用）时，这很有用。
+.SH "LUKS1 重新加密"
+.sp
+当前工作目录必须可写，
+并且重新加密期间创建的
+临时文件必须存在。
+重新加密期间，LUKS1 设备
+被标记为不可用，
+并且必须处于离线状态
+（没有 dm\-crypt 映射或已挂载的文件系统）。
+.sp
+\fB警告\fP：LUKS1 重新加密代码
+不能抵御重新加密期间的
+硬件或内核故障
+（在这种情况下您可能会丢失数据）。
+.SH "选项"
+.sp
+\fB\-\-align\-payload\fP \fI<number of 512 byte sectors>\fP（已弃用，请使用 \-\-offset）
+.RS 4
+将有效载荷对齐到 \fIvalue\fP 个
+512 字节扇区的边界。
+.sp
+如果未指定，cryptsetup 会尝试使用内核
+为底层设备提供的拓扑信息，
+以获得最佳对齐方式。
+如果该信息不可用（或计算出的值
+是默认值的倍数），数据默认对齐到
+1MiB 边界（即 2048 个 512 字节扇区）。
+.sp
+对于分离的 LUKS 头部，此选项指定
+数据设备上的偏移量。
+另请参阅 \-\-header 选项。
+.sp
+此选项已弃用，由于复杂的取整，
+它会对数据偏移量和密钥槽区大小
+（对于 LUKS2）产生意外影响。
+如需固定的数据设备偏移量，
+请改用 \-\-offset 选项。
+.RE
+.sp
+\fB\-\-batch\-mode\fP, \fB\-q\fP
+.RS 4
+抑制所有确认问题。
+请谨慎使用！
+.sp
+如果未指定 \-\-verify\-passphrase 选项，
+此选项还会关闭口令验证。
+.RE
+.sp
+\fB\-\-block\-size\fP \fIvalue\fP（仅 LUKS1）
+.RS 4
+使用 \fIvalue\fP MiB 的
+重新加密块大小。
+.sp
+值可以在 1 到 64 MiB 之间。
+.RE
+.sp
+\fB\-\-cipher\fP, \fB\-c\fP \fI<cipher\-spec>\fP
+.RS 4
+\fBLUKS2\fP：
+仅为数据段设置密码规范字符串。
+.sp
+\fBLUKS1\fP：
+为数据段和密钥槽设置密码规范字符串。
+.sp
+如果在加密模式下省略密码规范，
+则应用默认密码。
+.sp
+在重新加密模式下，
+如果未请求新的密码规范，
+则保留现有密码。
+唯一的例外是密码为 "cipher_null" 时，
+此时使用默认密码。
+.sp
+\fIcryptsetup \-\-help\fP 会显示
+编译时内置的默认值。
+.sp
+如果密码规范中包含哈希，
+则该哈希用作 IV 生成的一部分。
+例如，ESSIV 需要哈希函数，
+而 "plain64" 不需要，
+因此不指定哈希。
+.sp
+对于 XTS 模式，可以使用 \-s 选项
+可选地将密钥大小设置为 512 位。
+在相同安全级别下，XTS 模式的密钥大小
+是其他模式的两倍。
+.RE
+.sp
+\fB\-\-debug\fP 或 \fB\-\-debug\-json\fP
+.RS 4
+以调试模式运行，输出完整的诊断日志。
+调试输出行始终以 \fB#\fP 为前缀。
+.sp
+如果使用 \-\-debug\-json，
+还会打印额外的 LUKS2 JSON 数据结构。
+.RE
+.sp
+\fB\-\-decrypt\fP
+.RS 4
+初始化（并运行）设备解密模式。
+.RE
+.sp
+\fB\-\-device\-size\fP \fIsize[units]\fP
+.RS 4
+使用指定的值，而不是真实的设备大小。
+这意味着只有指定的区域
+（从设备开头到指定的大小）
+会被重新加密。
+.sp
+\fBLUKS2\fP：
+与 \-\-reduce\-device\-size 一起使用时，
+只有初始 \fIsize\fP 值
+（\-\-device\-size 参数）的数据
+在加密的同时向后移动。
+.sp
+\-\-device\-size 和
+\-\-reduce\-device\-size 值的总和
+不得超过真实的设备大小。
+.sp
+\fB警告：\fP 这是破坏性操作。
+操作完成后，
+\-\-device\-size 限制之外的数据
+可能会丢失。
+.sp
+如果未指定单位后缀，大小以字节为单位。
+.sp
+单位后缀可以是 S（512 字节扇区）、
+K/M/G/T（或 KiB、MiB、GiB、TiB，
+以 1024 为基数的单位），
+或 KB/MB/GB/TB
+（以 1000 为基数，SI 尺度）。
+.RE
+.sp
+\fB\-\-disable\-blkid\fP
+.RS 4
+禁用使用 blkid 库检查和擦除
+磁盘上的签名。
+.RE
+.sp
+\fB\-\-disable\-keyring\fP
+.RS 4
+不要将卷密钥加载到内核密钥环中；
+而是直接将其存储在 dm\-crypt 目标中。
+此选项仅支持 LUKS2 类型。
+.RE
+.sp
+\fB\-\-disable\-locks\fP
+.RS 4
+禁用磁盘上元数据的锁保护。
+此选项仅对 LUKS2 有效，
+对其他格式会被忽略。
+.sp
+禁用锁后，
+文件中的 LUKS2 映像可以
+完全离线（重新）加密，
+无需超级用户权限，
+前提是所用的块密码
+在加密后端中可用。
+.sp
+\fB警告：\fP 除非您在无法执行加锁的
+受限环境中运行 cryptsetup
+（无法使用 /run 目录），
+否则不要使用此选项。
+.RE
+.sp
+\fB\-\-encrypt\fP, \fB\-\-new\fP, \fB\-N\fP
+.RS 4
+初始化（并运行）设备就地加密模式。
+.RE
+.sp
+\fB\-\-force\-no\-keyslots\fP（仅 LUKS2）
+.RS 4
+强制使用额外的
+\-\-volume\-key\-file、
+\-\-new\-volume\-key\-file、
+\-\-volume\-key\-keyring 或
+\-\-new\-volume\-key\-keyring 参数
+初始化重新加密操作。
+这将导致删除所有剩余的
+包含卷密钥的 LUKS2 密钥槽。
+.sp
+重新加密操作完成后，
+可以添加包含新卷密钥的
+LUKS2 密钥槽。
+请参阅 \fBcryptsetup\-luksAddKey\fP(8) 命令。
+.sp
+\fB警告：\fP 请极其谨慎地使用！
+如果在添加包含新卷密钥的
+LUKS2 密钥槽之前，
+丢失了存储在文件或内核密钥环中的
+卷密钥，设备将变得不可用，
+所有数据都将丢失。
+.RE
+.sp
+\fB\-\-force\-offline\-reencrypt\fP（仅 LUKS2）
+.RS 4
+绕过活动设备自动检测，
+强制离线重新加密。
+.sp
+此选项对于重新加密
+放入文件中的 LUKS2 映像
+尤其有用（在这种情况下
+自动检测不可靠）。
+.sp
+如果特定数据设备上的
+活动设备自动检测不起作用
+或报告错误，它也可能有帮助。
+.sp
+\fB警告：\fP 请极其谨慎地使用！
+如果设备已激活和/或正在积极使用，
+这可能会破坏数据。
+.RE
+.sp
+\fB\-\-force\-password\fP
+.RS 4
+不对新的 LUKS 密码进行密码质量检查。
+.sp
+如果 cryptsetup 在构建时未包含
+密码质量检查支持，则忽略此选项。
+.sp
+有关密码质量检查的更多信息，
+请参阅 \fBpwquality.conf\fP(5) 和
+\fBpasswdqc.conf\fP(5) 的手册页。
+.RE
+.sp
+\fB\-\-hash\fP, \fB\-h\fP \fI<hash\-spec>\fP
+.RS 4
+\fBLUKS1：\fP
+指定 LUKS1 密钥设置方案和
+卷密钥摘要所使用的哈希。
+.sp
+如果未指定此参数，
+对于新的 LUKS1 设备头部，
+始终使用默认哈希算法。
+.sp
+\fBLUKS2：\fP 除非新密钥槽的
+pbkdf 算法设置为 PBKDF2
+（请参阅 \-\-pbkdf），否则忽略。
+.RE
+.sp
+\fB\-\-header\fP \fI<device or file storing the LUKS header>\fP
+.RS 4
+使用分离的（独立的）元数据设备或文件
+来存储 LUKS 头部。
+此选项允许将密文和 LUKS 头部
+存储在不同的设备上。
+.sp
+如果与 \-\-encrypt/\-\-new 选项一起使用，
+将创建（或覆盖）头部文件。
+请谨慎使用。
+.sp
+\fBLUKS2\fP：
+对于解密模式，此选项可用于
+将原始 LUKS2 头部导出到分离的文件。
+在初始化解密操作时，
+传入的未来文件不得存在。
+这会释放数据设备头部的空间，
+从而可以将数据移动到
+原始 LUKS2 头部的位置。
+之后，解密操作将继续进行，
+就好像传入了普通的分离头部一样。
+.sp
+\fB警告：\fP 切勿将导出的头部文件
+放在您即将解密的设备之上的
+文件系统中！
+这会导致死锁。
+.RE
+.sp
+\fB\-\-help\fP, \fB\-?\fP
+.RS 4
+显示帮助文本和默认参数。
+.RE
+.sp
+\fB\-\-hotzone\-size\fP \fIsize\fP（仅 LUKS2）
+.RS 4
+此选项可用于设置重新加密区域
+（热区）大小的上限。
+\fIsize\fP 可以带单位后缀指定
+（例如 50M）。
+请注意，由于其他限制
+（密钥槽区中的可用空间或可用内存），
+实际热区大小可能小于
+指定的 <size>。
+.sp
+对于 LUKS2 头部位于
+数据设备头部的设备的解密模式，
+此选项指定从原始数据偏移指针
+移动的第一个数据段有多大。
+.RE
+.sp
+\fB\-\-init\-only\fP（仅 LUKS2）
+.RS 4
+仅在 LUKS2 元数据中初始化
+重新加密（任何模式）操作并退出。
+如果元数据中已初始化
+任何重新加密操作，
+带 \-\-init\-only 参数的命令将失败。
+.RE
+.sp
+\fB\-\-iter\-time\fP, \fB\-i\fP \fI<number of milliseconds>\fP
+.RS 4
+为新的 LUKS 头部进行 PBKDF
+口令处理所花费的毫秒数。
+.RE
+.sp
+\fB\-\-keep\-key\fP
+.RS 4
+\fBLUKS2\fP：
+不更改有效的卷密钥，
+并在请求时更改其他参数。
+.sp
+\fBLUKS1\fP：
+仅重新加密 LUKS1 头部和密钥槽。
+跳过数据就地重新加密。
+.RE
+.sp
+\fB\-\-key\-file\fP, \fB\-d\fP \fIfile\fP
+.RS 4
+从文件中读取口令。
+.sp
+如果给出的名称是 "\-"，
+则从 stdin 读取口令。
+在这种情况下，
+读取不会在换行符处停止。
+.sp
+\-\-key\-file 选项仅可在
+只有一个活动密钥槽时使用，
+或者也可以在指定
+\-\-key\-slot 选项时使用
+（然后新 LUKS 设备中的
+所有其他密钥槽将被禁用）。
+.sp
+如果不使用此选项，
+cryptsetup 将询问所有
+活动密钥槽的口令。
+.RE
+.sp
+\fB\-\-keyfile\-offset\fP \fIvalue\fP
+.RS 4
+跳过密钥文件开头的 \fIvalue\fP 字节。
+.RE
+.sp
+\fB\-\-keyfile\-size\fP, \fB\-l\fP \fIvalue\fP
+.RS 4
+从密钥文件中读取最多 \fIvalue\fP 字节。
+默认是读取整个文件，
+最多到可用 \-\-help 查询的
+编译时最大值。
+提供超过编译时最大值的数据
+将中止操作。
+.sp
+此选项可用于截断尾随换行符等。
+如果还给出了 \-\-keyfile\-offset，
+大小计数从偏移量之后开始。
+.RE
+.sp
+\fB\-\-key\-size\fP, \fB\-s\fP \fIbits\fP
+.RS 4
+\fBLUKS2\fP：
+以 \fIbits\fP 为单位提供当前密钥大小。
+参数必须是 8 的倍数。
+在没有活动密钥槽时，
+指定当前卷密钥的大小时很有用。
+.sp
+\fBLUKS1\fP：
+请参阅 \-\-new\-key\-size。
+.RE
+.sp
+\fB\-\-key\-slot\fP, \fB\-S\fP \fI<0\-N>\fP
+.RS 4
+对于添加密钥材料的 LUKS 操作，
+此选项允许您指定为新密钥
+选择哪个密钥槽。
+.sp
+对于重新加密模式，
+它选择可用于解锁新卷密钥的
+特定密钥槽（和口令）。
+如果使用它，
+重新加密操作完成后，
+所有其他密钥槽将被删除。
+.sp
+密钥槽的最大数量取决于 LUKS 版本。
+LUKS1 最多可有 8 个密钥槽。
+LUKS2 根据密钥槽区大小和密钥大小，
+最多可有 32 个密钥槽，
+但对于 LUKS2，
+有效的密钥槽 ID 始终可以在
+0 到 31 之间。
+.RE
+.sp
+\fB\-\-keyslot\-cipher\fP \fI<cipher\-spec>\fP
+.RS 4
+此选项可用于为 LUKS2 密钥槽区
+设置特定的密码加密。
+.RE
+.sp
+\fB\-\-keyslot\-key\-size\fP \fI<bits>\fP
+.RS 4
+此选项可用于为 LUKS2 密钥槽区
+设置特定的密钥大小。
+.RE
+.sp
+\fB\-\-label\fP \fI<label>\fP,  \fB\-\-subsystem\fP \fI<subsystem>\fP
+.RS 4
+为 LUKS2 设备设置标签和子系统描述。
+这些类似于文件系统标签。
+标签和子系统是可选字段，
+以后可以在 udev 脚本中使用，
+以便在检测到标有这些标签的设备时
+触发用户操作。
+.RE
+.sp
+\fB\-\-luks2\-keyslots\-size\fP \fIsize\fP
+.RS 4
+此选项可用于设置 LUKS2 二进制
+密钥槽区的特定大小
+（密钥材料在那里加密）。
+该值必须对齐到 4096 字节的倍数，
+最大大小为 128MB。
+<size> 可以带单位后缀指定
+（例如 128k）。
+.RE
+.sp
+\fB\-\-luks2\-metadata\-size\fP \fIsize\fP
+.RS 4
+此选项可用于扩大 LUKS2 元数据
+（JSON）区。
+大小包括 4096 字节的二进制元数据
+（可用的 JSON 区小于二进制区）。
+根据 LUKS2 规范，
+只有这些值有效：16、32、64、128、
+256、512、1024、2048 和 4096 kB。
+<size> 可以带单位后缀指定
+（例如 128k）。
+.RE
+.sp
+\fB\-\-new\-key\-size\fP \fIbits\fP
+.RS 4
+以 \fIbits\fP 为单位设置新密钥大小。
+参数必须是 8 的倍数。
+可能的密钥大小受重新加密中
+使用的新密码和模式限制。
+.sp
+有关更多信息，请参阅 /proc/crypto。
+请注意，/proc/crypto 中的密钥大小
+以字节为单位说明。
+.sp
+\fBLUKS1\fP：
+如果您正在增大密钥大小，
+LUKS 头部中必须有足够的空间
+容纳扩大的密钥槽
+（数据偏移量必须足够大），
+否则无法执行重新加密。
+.sp
+如果没有足够的空间容纳
+新密钥大小的密钥槽，
+您可以使用 \-\-reduce\-device\-size 选项
+破坏性地缩小设备。
+.RE
+.sp
+\fB\-\-new\-volume\-key\-file\fP \fIfile\fP
+.RS 4
+使用（设置）存储在文件中的新卷密钥。
+初始化重新加密操作时，
+此选项必须与 \-\-new\-key\-size
+参数配对。
+.sp
+\fB警告：\fP 如果您创建自己的卷密钥，
+需要确保做得正确。
+否则，您可能会得到低熵或
+其他部分可预测的卷密钥，
+这将危及安全性。
+.RE
+.sp
+\fB\-\-new\-volume\-key\-keyring\fP \fI<key description>\fP
+.RS 4
+使用（设置）存储在密钥环中的新卷密钥。
+.sp
+存储在密钥环中的密钥大小
+必须与重新加密操作中
+使用的新密码兼容。
+有关更多信息，请参阅 /proc/crypto。
+请注意，/proc/crypto 中的密钥大小
+以字节为单位说明。
+.sp
+\fI<key description>\fP 使用
+与 keyctl 兼容的语法。
+这可以是数字密钥 ID，
+或格式为
+\fI%<key type>:<key name>\fP
+的字符串名称。
+另请参阅 \fBkeyctl\fP(1) 的
+\fBKEY IDENTIFIERS\fP 部分。
+当未指定 \fI%<key type>:\fP 前缀时，
+我们假设密钥类型为 \fIuser\fP
+（默认类型）。
+.sp
+\fB警告：\fP 如果您创建自己的卷密钥，
+需要确保做得正确。
+否则，您可能会得到低熵或
+其他部分可预测的卷密钥，
+这将危及安全性。
+.RE
+.sp
+\fB\-\-offset\fP, \fB\-o\fP \fI<number of 512 byte sectors>\fP
+.RS 4
+后端设备中以 512 字节扇区为单位的
+起始偏移量。
+此选项仅与加密模式相关。
+.sp
+\-\-offset 选项设置数据设备的
+数据偏移量（有效载荷），
+并且必须对齐到 4096 字节扇区
+（必须是 8 的倍数）。
+此选项不能与 \-\-align\-payload
+选项组合。
+.RE
+.sp
+\fB\-\-pbkdf\fP \fI<PBKDF spec>\fP
+.RS 4
+为 LUKS 密钥槽设置基于密码的
+密钥派生函数（PBKDF）算法。
+PBKDF 可以是：\fIpbkdf2\fP
+（用于根据 RFC2898 的 PBKDF2）、
+\fIargon2i\fP（用于 Argon2i）
+或 \fIargon2id\fP（用于 Argon2id）
+（请参阅 \c
+.URL "https://www.cryptolux.org/index.php/Argon2" "Argon2" ""
+了解更多信息）。
+.sp
+对于 LUKS1，仅接受 PBKDF2
+（无需使用此选项）。
+LUKS2 的默认 PBKDF 在编译时设置，
+可在 \fIcryptsetup \-\-help\fP
+输出中获得。
+.sp
+PBKDF 用于增加密钥槽密码的
+字典攻击和暴力攻击成本。
+参数可以是时间、内存和并行成本。
+.sp
+对于 PBKDF2，仅时间成本
+（迭代次数）适用。
+对于 Argon2i/id，还有内存成本
+（密钥派生过程中所需的内存）
+和并行成本（密钥派生期间
+并行运行的线程数）。
+.sp
+请注意，增加内存成本也会增加时间，
+因此最终参数值通过基准测试测量。
+基准测试尝试在所需的内存成本
+\-\-pbkdf\-memory 下
+找到迭代时间（\-\-iter\-time）。
+如果不可能，内存成本也会降低。
+并行成本 \-\-pbkdf\-parallel
+是恒定的，并根据可用的
+CPU 核心进行检查。
+.sp
+您可以使用 \fBcryptsetup\-luksDump\fP(8)
+命令查看特定 LUKS2 密钥槽的
+所有 PBKDF 参数。
+.sp
+如果您不想使用基准测试，
+而想直接指定所有参数，
+请使用 \-\-pbkdf\-force\-iterations
+与 \-\-pbkdf\-memory 和
+\-\-pbkdf\-parallel。
+这将覆盖这些值而不进行基准测试。
+请注意，它可能导致极长的解锁时间，
+或导致内存不足情况，
+并无条件终止进程。
+仅在特定情况下使用，
+例如，如果您知道格式化的设备
+将在某些小型嵌入式系统上使用。
+.sp
+\fB最小和最大 PBKDF 成本：\fP
+对于 \fBPBKDF2\fP，
+最小迭代次数为 1000，
+最大为 4294967295
+（32 位无符号整数的最大值）。
+PBKDF2 不支持内存和并行成本。
+对于 \fBArgon2i\fP 和 \fBArgon2id\fP，
+最小迭代次数（CPU 成本）为 4，
+最大为 4294967295
+（32 位无符号整数的最大值）。
+最小内存成本为 32 KiB，
+最大为 4 GiB。
+如果内存成本参数是基准测试得出的
+（未由参数指定），
+它始终在 64 MiB 到 1 GiB 范围内。
+超过 1GiB 的内存成本
+（最高可达 4GiB 最大值）
+只能通过 \-\-pbkdf\-memory 参数设置。
+并行成本最小为 1，最大为 4
+（如果有足够的 CPU 核心可用，
+否则根据可用的 CPU 核心减少）。
+.sp
+\fB警告：\fP 将 PBKDF 计算成本
+提高到上述限制以上，
+提供的安全性改进可忽略不计。
+虽然升高的成本显著增加了
+暴力攻击的开销，
+但它们对字典攻击提供的保护
+可忽略不计。
+处理整个字典的边际成本增加
+仍然根本不足。
+.sp
+硬编码的 PBKDF 限制代表了
+密码安全性和操作可用性之间的
+工程权衡。
+LUKS 保持可移植性，
+并且必须在资源受限的系统上
+在合理的时间内使用。
+.sp
+Cryptsetup 出于架构限制
+（如嵌入式和旧系统），
+故意限制最大内存成本（4 GiB）
+和并行成本（4）参数。
+.sp
+PBKDF 内存成本要求实际的
+物理 RAM 分配，
+并进行密集的写操作，
+这些操作必须保留在物理 RAM 中。
+任何交换使用都会导致
+不可接受的性能下降。
+内存管理经常过度承诺
+超出可用物理内存的分配，
+期望大多数分配的内存保持未使用。
+在这种情况下，由于 PBKDF
+始终使用所有分配的内存，
+它经常导致内存不足故障，
+从而中止 cryptsetup 操作。
+.RE
+.sp
+\fB\-\-pbkdf\-force\-iterations\fP \fInumber\fP
+.RS 4
+避免 PBKDF 基准测试，
+直接设置时间成本（迭代次数）。
+它只能用于 LUKS/LUKS2 设备。
+有关更多信息，请参阅 \-\-pbkdf 选项。
+.RE
+.sp
+\fB\-\-pbkdf\-memory\fP \fInumber\fP
+.RS 4
+设置 PBKDF 的内存成本
+（对于 Argon2i/id，该数字表示千字节）。
+请注意，它是最大值；
+PBKDF 基准测试或可用的物理内存
+可以降低它。
+此选项不适用于 PBKDF2。
+.RE
+.sp
+\fB\-\-pbkdf\-parallel\fP \fInumber\fP
+.RS 4
+设置 PBKDF 的并行成本
+（线程数，最多 4 个）。
+请注意，它是最大值；
+如果 CPU 在线计数较低，
+它会自动降低。
+此选项不适用于 PBKDF2。
+.RE
+.sp
+\fB\-\-progress\-frequency\fP \fIseconds\fP
+.RS 4
+每 \fIseconds\fP 秒打印单独一行，
+显示重新加密进度。
+.RE
+.sp
+\fB\-\-progress\-json\fP
+.RS 4
+以 JSON 格式打印进度数据，
+主要适合机器处理。
+它每半秒打印单独一行
+（或根据 \-\-progress\-frequency 值）。
+进度期间 JSON 输出如下所示
+（只是它是一个紧凑的单行）：
+.sp
+.if n .RS 4
+.nf
+.fam C
+{
+  "device":"/dev/sda",\&      // backing device or file
+  "device_bytes":"8192",\&    // bytes of I/O so far
+  "device_size":"44040192", // total bytes of I/O to go
+  "speed":"126877696",\&      // calculated speed in bytes per second (based on progress so far)
+  "eta_ms":"2520012",\&       // estimated time to finish an operation in milliseconds
+  "time_ms":"5561235"\&       // total time spent in IO operation in milliseconds
+}
+.fam
+.fi
+.if n .RE
+.sp
+关于 JSON 输出中数字的说明：
+由于 JSON 解析器的限制，
+所有数字都以字符串格式表示，
+因为需要完整的 64 位无符号整数。
+.RE
+.sp
+\fB\-\-reduce\-device\-size\fP \fIsize\fP
+.RS 4
+这意味着原始设备上的最后
+\fIsize\fP 个扇区将丢失，
+数据将有效地移动
+指定数量的扇区。
+.sp
+如果您向底层分区或逻辑卷
+添加了一些空间，
+它可能有用（这样最后的
+\fIsize\fP 个扇区不包含数据）。
+.sp
+有关单位后缀，
+请参阅 \-\-device\-size 参数说明。
+.sp
+\fB警告：\fP 这是破坏性操作，
+无法撤销。
+请极其谨慎地使用 \-
+意外覆盖的文件系统通常无法恢复。
+.sp
+\fBLUKS2\fP：
+初始化带数据设备大小减小的
+LUKS2 重新加密
+（目前仅支持加密模式）。
+原始明文设备上的最后
+\fIsize\fP 个扇区用于
+临时存储原始的第一个数据段。
+原来的第一个数据段被
+LUKS2 头部替换
+（\fIsize\fP 值的一半），
+明文数据在加密的同时向后移动
+（同样是 \fIsize\fP 值的一半）。
+.sp
+对于加密模式，
+推荐的最小大小是
+默认 LUKS2 头部大小的两倍
+（\-\-reduce\-device\-size 32M）。
+.sp
+\-\-device\-size 和
+\-\-reduce\-device\-size 值的总和
+不得超过真实的设备大小。
+.sp
+\fBLUKS1\fP：
+通过缩小设备大小，
+将数据偏移量扩大到指定值。
+.sp
+您不能将设备缩小超过
+64 MiB（131072 个扇区）。
+.RE
+.sp
+\fB\-\-resilience\fP \fImode\fP（仅 LUKS2）
+.RS 4
+重新加密弹性 \fImode\fP 可以是
+\fIchecksum\fP、\fIjournal\fP
+或 \fInone\fP 之一。
+.sp
+\fIchecksum\fP：默认模式，
+其中存储密文热区扇区的
+各个校验和，
+因此恢复过程可以检测
+哪些扇区已被重新加密。
+它要求设备扇区写入是原子的。
+.sp
+\fIjournal\fP：热区在二进制区中
+记录日志（因此数据写入两次）。
+.sp
+\fInone\fP：性能模式。
+没有保护，
+安全中断重新加密的唯一方式
+类似于旧的离线重新加密实用程序。
+.sp
+除非使用 \fIdatashift\fP 模式
+初始化操作
+（带 \-\-reduce\-device\-size 选项的加密），
+否则可以更改弹性模式。
+.RE
+.sp
+\fB\-\-resilience\-hash\fP \fIhash\fP（仅 LUKS2）
+.RS 4
+\fIhash\fP 算法仅与 "\-\-resilience checksum"
+一起使用。
+默认哈希是 sha256。
+使用其他弹性模式时，
+哈希参数被忽略。
+.RE
+.sp
+\fB\-\-resume\-only\fP（仅 LUKS2）
+.RS 4
+恢复已在 LUKS2 元数据中描述的
+重新加密（任何模式）操作。
+如果未初始化重新加密操作，
+带 \-\-resume\-only 参数的命令将失败。
+可用于恢复重新加密操作，
+而不会意外触发新的重新加密操作。
+.RE
+.sp
+\fB\-\-sector\-size\fP \fIbytes\fP（仅 LUKS2）
+.RS 4
+强制使用新的加密扇区大小
+重新加密设备。
+.sp
+\fB警告：\fP 增大加密扇区大小
+可能会破坏托管的文件系统。
+如果不确定文件系统是用什么
+块大小格式化的，
+不要使用 \-\-force\-offline\-reencrypt
+运行重新加密。
+.sp
+请注意，使用大于底层存储设备
+物理扇区大小的扇区大小，
+可能在意外断电期间
+导致数据损坏。
+写操作期间断电可能导致
+加密扇区写入仅部分完成，
+使加密数据处于不一致状态，
+无法正确解密。
+.RE
+.sp
+\fB\-\-timeout\fP, \fB\-t\fP \fIseconds\fP
+.RS 4
+通过终端输入口令时，
+超时前等待的秒数。
+每次询问口令时它都相关。
+与 \-\-key\-file 一起使用时无效。
+.sp
+当系统不应因用户不输入口令
+而停滞时，此选项很有用，
+例如在启动期间。
+默认值是 0 秒，
+意味着永远等待。
+.RE
+.sp
+\fB\-\-token\-id\fP
+.RS 4
+\fBLUKS2 重新加密初始化：\fP
+指定将哪些密钥槽
+（与所选令牌关联）
+用于 LUKS2 重新加密。
+如果重新加密操作更改了
+有效的卷密钥，
+重新加密操作完成后，
+只有与令牌关联且
+成功解锁的密钥槽可用。
+.sp
+\fBLUKS2 重新加密恢复：\fP
+指定要使用的令牌，
+并允许令牌 PIN 提示
+优先于交互式密钥槽口令提示。
+如果省略，
+在继续口令提示之前，
+将检查所有可用令牌
+（不受 PIN 保护的令牌）。
+.RE
+.sp
+\fB\-\-token\-only\fP
+.RS 4
+\fBLUKS2 重新加密初始化：\fP
+指定所有与任何令牌关联的密钥槽
+都将用于 LUKS2 重新加密。
+如果重新加密操作更改了
+有效的卷密钥，
+重新加密操作完成后，
+只有与任何令牌关联的密钥槽可用。
+.sp
+\fBLUKS2 重新加密恢复：\fP
+如果基于令牌的密钥槽解锁失败，
+不要继续该操作。
+没有此选项时，
+该操作会询问口令以继续。
+.sp
+它允许受 PIN 保护的 LUKS2 令牌
+优先于交互式密钥槽口令提示。
+.RE
+.sp
+\fB\-\-token\-type\fP \fItype\fP
+.RS 4
+\fBLUKS2 重新加密初始化：\fP
+指定将哪些密钥槽
+（与所选令牌类型关联）
+用于 LUKS2 重新加密。
+如果重新加密操作更改了
+有效的卷密钥，
+重新加密操作完成后，
+只有与令牌类型关联且
+成功解锁的密钥槽可用。
+.sp
+\fBLUKS2 重新加密恢复：\fP
+将可用于操作的令牌
+限制为特定的令牌 \fItype\fP。
+主要在未指定 \-\-token\-id 时有用。
+.sp
+它允许受 PIN 保护的 LUKS2
+\fItype\fP 令牌
+优先于交互式密钥槽口令提示。
+.RE
+.sp
+\fB\-\-tries\fP, \fB\-T\fP
+.RS 4
+口令输入应重试的次数。
+默认是 3 次尝试。
+.RE
+.sp
+\fB\-\-type\fP \fItype\fP
+.RS 4
+指定所需的（加密模式）
+或预期的（其他模式）LUKS 格式。
+仅接受 \fIluks1\fP 或 \fIluks2\fP。
+.RE
+.sp
+\fB\-\-usage\fP
+.RS 4
+显示简短的选项帮助。
+.RE
+.sp
+\fB\-\-use\-directio\fP（仅 LUKS1）
+.RS 4
+对与正在重新加密的块设备相关的
+所有读/写数据操作
+使用直接 IO（O_DIRECT）。
+.sp
+如果直接 IO 操作的性能
+优于普通缓冲操作，
+则很有用（例如在虚拟环境中）。
+.RE
+.sp
+\fB\-\-use\-fsync\fP（仅 LUKS1）
+.RS 4
+在每个写入的块之后使用 fsync 调用。
+这也适用于重新加密日志文件。
+.RE
+.sp
+\fB\-\-use\-random\fP, \fB\-\-use\-urandom\fP
+.RS 4
+定义将使用哪个内核随机数生成器
+来创建卷密钥。
+.RE
+.sp
+\fB\-\-uuid\fP \fIUUID\fP
+.RS 4
+在加密模式下使用时，
+为新的 LUKS 头部使用提供的
+\fIUUID\fP，而不是生成新的。
+.sp
+\fBLUKS1（仅在解密模式下）\fP：
+要找出要传递的 \fIUUID\fP，
+请查找中断的解密过程的
+临时文件 LUKS\-\fIUUID\fP.[|log|org|new]。
+.sp
+\fIUUID\fP 必须以标准 UUID 格式提供，
+例如 12345678\-1234\-1234\-1234\-123456789abc。
+.RE
+.sp
+\fB\-\-verify\-passphrase\fP, \fB\-y\fP
+.RS 4
+交互式询问口令时，
+询问两次，
+如果两次输入不匹配则报错。
+从文件或 stdin 输入时忽略。
+.RE
+.sp
+\fB\-\-version\fP, \fB\-V\fP
+.RS 4
+显示程序版本。
+.RE
+.sp
+\fB\-\-volume\-key\-file\fP \fIfile\fP, \-\-master\-key\-file file（已过时的别名）
+.RS 4
+\fBLUKS2\fP：
+提供存储在文件中的当前卷密钥。
+它可以与 \-\-new\-volume\-key\-file
+或 \-\-new\-volume\-key\-keyring
+选项一起使用，
+重新加密没有活动密钥槽的设备。
+.sp
+\fBLUKS1\fP：
+请参阅 \-\-new\-volume\-key\-file。
+.RE
+.sp
+\fB\-\-write\-log\fP（仅 LUKS1）
+.RS 4
+在每个块写入后更新日志文件。
+这会减慢重新加密速度，
+但在系统崩溃时
+将最大限度地减少数据丢失。
+.RE
+.SH "示例"
+.sp
+只要 LUKS2 格式是默认格式，
+您可以省略 \fB\-\-type luks2\fP 选项。
+.SS "LUKS2 加密示例"
+.sp
+加密 LUKS2 设备（就地）。
+确保 \fI/dev/plaintext\fP 上的
+最后 32 MiB 未使用
+（例如，不包含文件系统数据）：
+.sp
+\fBcryptsetup reencrypt \-\-encrypt \-\-type luks2 \-\-reduce\-device\-size 32m /dev/plaintext_device\fP
+.sp
+加密 LUKS2 设备（就地）。
+只有原始 \fI/dev/plaintext\fP 数据的
+初始 1 GiB 在向后移动的同时被加密。
+确保数据设备上的最后 32 MiB
+（尾部）未使用
+（例如，不包含任何数据）：
+.sp
+\fBcryptsetup reencrypt \-\-encrypt \-\-type luks2 \-\-device\-size 1g \-\-reduce\-device\-size 32m /dev/plaintext_device\fP
+.sp
+使用分离的头部加密 LUKS2 设备
+（就地），将头部放入文件：
+.sp
+\fBcryptsetup reencrypt \-\-encrypt \-\-type luks2 \-\-header my_luks2_header /dev/plaintext_device\fP
+.sp
+仅初始化 LUKS2 就地加密操作
+并激活设备（尚未加密）：
+.sp
+\fBcryptsetup reencrypt \-\-encrypt \-\-type luks2 \-\-init\-only \-\-reduce\-device\-size 32m /dev/plaintext_device my_future_luks_device\fP
+.sp
+在上面示例中初始化的设备上
+恢复在线加密：
+.sp
+\fBcryptsetup reencrypt \-\-resume\-only /dev/plaintext_device\fP 或
+\fBcryptsetup reencrypt \-\-active\-name my_future_luks_device\fP
+.SS "LUKS2 重新加密示例"
+.sp
+重新加密 LUKS2 设备
+（仅刷新卷密钥）：
+.sp
+\fBcryptsetup reencrypt /dev/encrypted_device\fP
+.sp
+使用与令牌 3 关联的密钥槽
+重新加密 LUKS2 设备。
+重新加密完成后，
+所有其他密钥槽将被删除。
+.sp
+\fBcryptsetup reencrypt \-\-token\-id 3 /dev/encrypted_device\fP
+.sp
+使用与所有 \*(Aqsystemd\-tpm2\*(Aq
+令牌关联的密钥槽
+重新加密 LUKS2 设备。
+重新加密完成后，
+所有其他密钥槽将被删除。
+.sp
+\fBcryptsetup reencrypt \-\-token\-type systemd\-tpm2 /dev/encrypted_device\fP
+.SS "LUKS2 解密示例"
+.sp
+解密头部位于数据设备头部的
+LUKS2 设备（头部文件不存在）：
+.sp
+\fBcryptsetup reencrypt \-\-decrypt \-\-header /export/header/to/file /dev/encrypted_device\fP
+.sp
+使用分离的头部解密 LUKS2 设备
+（头部文件存在）：
+.sp
+\fBcryptsetup reencrypt \-\-decrypt \-\-header detached\-luks2\-header /dev/encrypted_device\fP
+.sp
+恢复中断的 LUKS2 解密：
+.sp
+\fBcryptsetup reencrypt \-\-resume\-only \-\-header luks2\-hdr\-file /dev/encrypted_device\fP
+.SH "报告缺陷"
+.sp
+请通过 \c
+.MTO "cryptsetup\(atlists.linux.dev" "cryptsetup 邮件列表" ""
+报告缺陷，或在
+.URL "https://gitlab.com/cryptsetup/cryptsetup/\-/issues/new" "Issues 项目部分" "。"
+中报告。
+.sp
+请附上添加了 \-\-debug 选项的
+失败命令的输出。
+.SH "另见"
+.sp
+.URL "https://gitlab.com/cryptsetup/cryptsetup/wikis/FrequentlyAskedQuestions" "Cryptsetup FAQ" ""
+.sp
+\fBcryptsetup\fP(8)、\fBintegritysetup\fP(8)
+和 \fBveritysetup\fP(8)
+.SH "CRYPTSETUP"
+.sp
+是 \c
+.URL "https://gitlab.com/cryptsetup/cryptsetup/" "cryptsetup 项目" "。"
+的一部分。
