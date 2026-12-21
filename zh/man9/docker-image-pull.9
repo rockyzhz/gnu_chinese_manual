@@ -1,0 +1,317 @@
+.ll 140
+.nh
+.TH "DOCKER" "9" "Jan 2026" "Docker Community" "Docker 用户手册"
+
+.SH "名称"
+docker-image-pull \- 从注册表下载镜像
+
+
+.SH "概述"
+\fBdocker image pull [OPTIONS] NAME[:TAG|@DIGEST]\fP
+
+
+.SH "描述"
+此命令从注册表拉取一个镜像
+或一个存储库。如果一个存储库
+有多个镜像（例如 fedora），
+则可以拉取该存储库名称的
+所有镜像，包括任何标签
+（见选项 \fB-a\fP 或 \fB--all-tags\fP）。
+
+.PP
+如果未指定 \fBREGISTRY_HOST\fR，
+该命令默认使用 Docker 的
+公共注册表，位于
+\fBregistry-1.docker.io\fR。
+
+
+.SH "示例"
+.SS "从 Docker Hub 拉取镜像"
+要下载某个特定镜像，
+或一组镜像（即一个存储库），
+请使用 \fBdocker image pull\fR
+（或简写 \fBdocker pull\fR）。
+如果未提供标签，Docker Engine
+默认使用 \fB:latest\fR 标签。
+此示例拉取 \fBdebian:latest\fR 镜像：
+
+.EX
+$ docker image pull debian
+
+Using default tag: latest
+latest: Pulling from library/debian
+e756f3fdd6a3: Pull complete
+Digest: sha256:3f1d6c17773a45c97bd8f158d665c9709d7b29ed7917ac934086ad96f92e4510
+Status: Downloaded newer image for debian:latest
+docker.io/library/debian:latest
+.EE
+
+.PP
+Docker 镜像可由多个层组成。
+在上面的示例中，该镜像
+由单个层组成；
+\fBe756f3fdd6a3\fR\&。
+
+.PP
+层可以被镜像重用。例如，
+\fBdebian:bookworm\fR 镜像与
+\fBdebian:latest\fR 共享其层。
+因此，拉取 \fBdebian:bookworm\fR
+镜像只会拉取其元数据，
+而不拉取其层，因为该层
+已存在于本地：
+
+.EX
+$ docker image pull debian:bookworm
+
+bookworm: Pulling from library/debian
+Digest: sha256:3f1d6c17773a45c97bd8f158d665c9709d7b29ed7917ac934086ad96f92e4510
+Status: Downloaded newer image for debian:bookworm
+docker.io/library/debian:bookworm
+.EE
+
+.PP
+要查看本地存在哪些镜像，
+请使用 \fBdocker-images(1)\fP 命令：
+
+.EX
+$ docker images
+
+REPOSITORY   TAG        IMAGE ID       CREATED        SIZE
+debian       bookworm   4eacea30377a   8 days ago     124MB
+debian       latest     4eacea30377a   8 days ago     124MB
+.EE
+
+.PP
+Docker 使用内容可寻址的
+镜像存储，镜像 ID 是覆盖
+镜像配置和层的 SHA256 摘要。
+在上面的示例中，
+\fBdebian:bookworm\fR 和
+\fBdebian:latest\fR 具有相同的
+镜像 ID，因为它们是打了
+不同名称标签的\fI相同\fP镜像。
+由于它们是同一个镜像，
+其层只存储一次，
+不消耗额外的磁盘空间。
+
+.PP
+有关镜像、层和内容可寻址
+存储的更多信息，请参阅
+在线文档中的理解镜像、
+容器和存储驱动程序
+\[la]https://docs.docker.com/storage/storagedriver/\[ra]。
+
+.SH "按摘要拉取镜像（不可变标识符）"
+到目前为止，你已按名称
+（和“标签”）拉取镜像。
+使用名称和标签是使用镜像的
+便捷方式。使用标签时，
+你可以再次 \fBdocker image pull\fR
+一个镜像，以确保你拥有
+该镜像的最新版本。例如，
+\fBdocker image pull ubuntu:24.04\fR
+拉取 Ubuntu 24.04 镜像的
+最新版本。
+
+.PP
+在某些情况下，你不希望镜像
+更新到较新版本，而更愿意
+使用镜像的固定版本。
+Docker 允许你按其\fI摘要\fP\&
+拉取镜像。按摘要拉取镜像时，
+你指定要拉取的镜像的
+\fI确切\fP版本。这样做可将镜像
+“固定”到该版本，并保证你
+使用的镜像始终相同。
+
+.PP
+要了解镜像的摘要，
+请先拉取该镜像。让我们从
+Docker Hub 拉取最新的
+\fBubuntu:24.04\fR 镜像：
+
+.EX
+$ docker image pull ubuntu:24.04
+
+24.04: Pulling from library/ubuntu
+125a6e411906: Pull complete
+Digest: sha256:2e863c44b718727c860746568e1d54afd13b2fa71b160f5cd9058fc436217b30
+Status: Downloaded newer image for ubuntu:24.04
+docker.io/library/ubuntu:24.04
+.EE
+
+.PP
+Docker 在拉取完成后
+打印镜像的摘要。
+在上面的示例中，
+该镜像的摘要为：
+
+.EX
+sha256:2e863c44b718727c860746568e1d54afd13b2fa71b160f5cd9058fc436217b30
+.EE
+
+.PP
+Docker 在向注册表\fI推送\fP时
+也会打印镜像的摘要。
+如果你想固定到刚推送的
+镜像的某个版本，
+这可能很有用。
+
+.PP
+拉取镜像时，摘要取代标签，
+例如，要按摘要拉取
+上面的镜像，运行以下命令：
+
+.EX
+$ docker image pull ubuntu@sha256:2e863c44b718727c860746568e1d54afd13b2fa71b160f5cd9058fc436217b30
+
+docker.io/library/ubuntu@sha256:2e863c44b718727c860746568e1d54afd13b2fa71b160f5cd9058fc436217b30: Pulling from library/ubuntu
+Digest: sha256:2e863c44b718727c860746568e1d54afd13b2fa71b160f5cd9058fc436217b30
+Status: Image is up to date for ubuntu@sha256:2e863c44b718727c860746568e1d54afd13b2fa71b160f5cd9058fc436217b30
+docker.io/library/ubuntu@sha256:2e863c44b718727c860746568e1d54afd13b2fa71b160f5cd9058fc436217b30
+.EE
+
+.PP
+摘要也可以在 Dockerfile 的
+\fBFROM\fR 中使用，例如：
+
+.EX
+FROM ubuntu@sha256:2e863c44b718727c860746568e1d54afd13b2fa71b160f5cd9058fc436217b30
+LABEL org.opencontainers.image.authors="some maintainer <maintainer@example.com>"
+.EE
+
+.PP
+.RS
+
+.PP
+\fB注意\fP
+
+.PP
+使用此功能会将镜像“固定”
+到某个特定时间点的版本。
+因此，Docker 不会拉取镜像的
+更新版本，其中可能包括
+安全更新。如果你想拉取
+更新后的镜像，需要
+相应地更改摘要。
+
+.RE
+
+.SH "从不同的注册表拉取"
+默认情况下，\fBdocker image pull\fR
+从 Docker Hub 拉取镜像。
+也可以手动指定要从中拉取的
+注册表路径。例如，如果你
+已设置本地注册表，可以指定
+其路径以从中拉取。注册表
+路径类似于 URL，但不包含
+协议说明符（\fBhttps://\fR）。
+
+.PP
+以下命令从监听 5000 端口的
+本地注册表（\fBmyregistry.local:5000\fR）
+拉取 \fBtesting/test-image\fR 镜像：
+
+.EX
+$ docker image pull myregistry.local:5000/testing/test-image
+.EE
+
+.PP
+注册表凭据由
+\fBdocker-login(1)\fP 管理。
+
+.PP
+Docker 使用 \fBhttps://\fR 协议
+与注册表通信，除非该注册表
+被允许通过不安全连接访问。
+有关更多信息，请参阅
+在线文档中的不安全注册表
+\[la]https://docs.docker.com/engine/reference/commandline/dockerd/#insecure\-registries\[ra]
+一节。
+
+.SH "拉取包含多个镜像的存储库"
+默认情况下，\fBdocker image pull\fR
+从注册表拉取\fI单个\fP镜像。
+一个存储库可包含多个镜像。
+要拉取存储库中的所有镜像，
+在使用 \fBdocker image pull\fR 时
+提供 \fB-a\fR（或 \fB--all-tags\fR）
+选项。
+
+.PP
+此命令拉取 \fBubuntu\fR
+存储库中的所有镜像：
+
+.EX
+$ docker image pull --all-tags ubuntu
+
+Pulling repository ubuntu
+ad57ef8d78d7: Download complete
+105182bb5e8b: Download complete
+511136ea3c5a: Download complete
+73bd853d2ea5: Download complete
+\&....
+
+Status: Downloaded newer image for ubuntu
+.EE
+
+.PP
+拉取完成后，使用
+\fBdocker image ls\fR（或简写
+\fBdocker images\fR）命令查看
+已拉取的镜像。下面的示例
+显示本地存在的所有
+\fBubuntu\fR 镜像：
+
+.EX
+$ docker image ls --filter reference=ubuntu
+REPOSITORY   TAG       IMAGE ID       CREATED        SIZE
+ubuntu       22.04     8a3cdc4d1ad3   3 weeks ago    77.9MB
+ubuntu       jammy     8a3cdc4d1ad3   3 weeks ago    77.9MB
+ubuntu       24.04     35a88802559d   6 weeks ago    78.1MB
+ubuntu       latest    35a88802559d   6 weeks ago    78.1MB
+ubuntu       noble     35a88802559d   6 weeks ago    78.1MB
+.EE
+
+.SH "取消拉取"
+终止 \fBdocker image pull\fR 进程，
+例如在终端中运行时按
+\fBCTRL-c\fR，将终止拉取操作。
+
+.EX
+$ docker image pull ubuntu
+
+Using default tag: latest
+latest: Pulling from library/ubuntu
+a3ed95caeb02: Pulling fs layer
+236608c7b546: Pulling fs layer
+^C
+.EE
+
+.PP
+当 Docker Engine 守护进程与
+发起拉取的 Docker Engine
+客户端之间的连接丢失时，
+Engine 会终止拉取操作。
+如果与 Engine 守护进程的连接
+因手动操作以外的原因丢失，
+拉取也会中止。
+
+
+.SH "选项"
+\fB-a\fP, \fB--all-tags\fP[=false]
+	下载存储库中所有带标签的镜像
+
+.PP
+\fB--platform\fP=""
+	如果服务器支持多平台，
+	则设置平台
+
+.PP
+\fB-q\fP, \fB--quiet\fP[=false]
+	抑制详细输出
+
+
+.SH "参见"
+\fBdocker-image(1)\fP
