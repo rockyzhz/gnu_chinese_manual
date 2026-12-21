@@ -1,0 +1,171 @@
+.ll 140
+'\" t
+.\"     Title: git-upload-pack
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 11/30/2026
+.\"    Manual: Git Manual
+.\"    Source: Git 2.53.0
+.\"  Language: English
+.\"
+.TH "GIT-UPLOAD-PACK" "9" "11/30/2026" "Git 2\&.53\&.0" "Git 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+git-upload-pack \- 将打包的对象发回给 git\-fetch\-pack
+.SH "概述"
+.sp
+.nf
+\fIgit\-upload\-pack\fR [\-\-[no\-]strict] [\-\-timeout=<n>] [\-\-stateless\-rpc]
+                  [\-\-advertise\-refs] <directory>
+.fi
+.sp
+.SH "描述"
+.sp
+由 \fIgit fetch\-pack\fR 调用，
+了解对方缺少哪些对象，
+打包后将其发送。
+.sp
+本命令通常不由最终用户
+直接调用。该协议的用户界面在
+\fIgit fetch\-pack\fR 一侧，
+这一对程序用于从远程仓库
+拉取更新。推送操作见
+\fIgit send\-pack\fR。
+.SH "选项"
+.PP
+\-\-strict, \-\-no\-strict
+.RS 4
+若 <directory> 不是 Git 目录，
+不要尝试 <directory>/\&.git/。
+.RE
+.PP
+\-\-timeout=<n>
+.RS 4
+在无活动 <n> 秒后中断传输。
+.RE
+.PP
+\-\-stateless\-rpc
+.RS 4
+仅与 stdin 和 stdout 进行
+一次读写周期。这符合 HTTP
+POST 请求处理模型：程序可以
+读取请求、写入响应，
+然后必须退出。
+.RE
+.PP
+\-\-http\-backend\-info\-refs
+.RS 4
+供
+\fBgit-http-backend\fR(1)
+使用，用于处理
+\fB$GIT_URL/info/refs\fR?service=git\-upload\-pack
+请求。见
+\fBgitprotocol-http\fR(5)
+中的 “Smart Clients” 和
+\fBgitprotocol-v2\fR(5)
+文档中的 “HTTP Transport”。
+\fBgit-receive-pack\fR(1)
+也理解此选项。
+.RE
+.PP
+<directory>
+.RS 4
+要从中同步的仓库。
+.RE
+.SH "环境"
+.PP
+\fBGIT_PROTOCOL\fR
+.RS 4
+用于协商线路协议的内部变量。
+服务器管理员可能需要配置
+某些传输方式，以允许传递
+此变量。见
+\fBgit\fR(1)
+中的讨论。
+.RE
+.PP
+\fBGIT_NO_LAZY_FETCH\fR
+.RS 4
+当从部分仓库克隆或获取时
+（即本身使用
+\fB\-\-filter\fR
+克隆的仓库），服务器端的
+\fBupload\-pack\fR
+可能需要从其上游获取额外
+对象，以完成请求。默认情况下，
+\fBupload\-pack\fR
+会拒绝执行这种惰性获取，
+因为
+\fBgit\fR
+\fBfetch\fR
+可能会运行源仓库配置和钩子中
+指定的任意命令（而
+\fBupload\-pack\fR
+力求即使在不受信任的
+\fB\&.git\fR
+目录中运行也是安全的）。
+.sp
+实现方式是让
+\fBupload\-pack\fR
+在内部将
+\fBGIT_NO_LAZY_FETCH\fR
+变量设置为
+\fB1\fR。若要覆盖它
+（因为你正从部分克隆获取，
+且确信信任它），可以显式将
+\fBGIT_NO_LAZY_FETCH\fR
+设置为
+\fB0\fR。
+.RE
+.SH "安全"
+.sp
+大多数 Git 命令不应在
+不受信任的 \fB\&.git\fR
+目录中运行（见
+\fBgit\fR(1) 中的
+\fBSECURITY\fR 一节）。
+\fBupload\-pack\fR 力求避开
+其所服务仓库中任何危险的
+配置选项或钩子，从而可以
+安全地克隆不受信任的目录，
+并在所得克隆上运行命令。
+.sp
+为了多一层安全保障，你也许
+能以另一个用户身份运行
+\fBupload\-pack\fR。具体细节
+取决于平台，但在许多系统上
+你可以运行：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+git clone \-\-no\-local \-\-upload\-pack=\*(Aqsudo \-u nobody git\-upload\-pack\*(Aq \&.\&.\&.
+.fi
+.if n \{\
+.RE
+.\}
+.SH "参见"
+.sp
+\fBgitnamespaces\fR(7)
+.SH "Git"
+.sp
+\fBgit\fR(1) 套件的一部分
