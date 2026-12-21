@@ -1,0 +1,156 @@
+.ll 140
+'\" t
+.\"     Title: git-shell
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 11/30/2026
+.\"    Manual: Git Manual
+.\"    Source: Git 2.53.0
+.\"  Language: English
+.\"
+.TH "GIT\-SHELL" "9" "11/30/2026" "Git 2\&.53\&.0" "Git 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+git-shell \- 仅允许 Git 访问的受限 SSH 登录 shell
+.SH "概述"
+.sp
+.nf
+\fIchsh\fR \-s $(command \-v git\-shell) <user>
+\fIgit clone\fR <user>\fB@localhost:/path/to/repo\&.git\fR
+\fIssh\fR <user>\fB@localhost\fR
+.fi
+.sp
+.SH "描述"
+.sp
+这是用于 SSH 账户的登录 shell，
+旨在提供受限的 Git 访问。
+它只允许执行实现拉取/推送
+功能的服务器端 Git 命令，
+以及用户主目录中名为
+\fBgit\-shell\-commands\fR
+子目录里的自定义命令。
+.SH "命令"
+.sp
+\fIgit shell\fR 在 \fB\-c\fR 选项之后
+接受以下命令：
+.PP
+\fIgit receive\-pack <argument>\fR, \fIgit upload\-pack <argument>\fR, \fIgit upload\-archive <argument>\fR
+.RS 4
+调用相应的服务器端命令，
+以支持客户端的
+\fIgit push\fR、
+\fIgit fetch\fR 或
+\fIgit archive \-\-remote\fR
+请求。
+.RE
+.PP
+\fIcvs server\fR
+.RS 4
+模拟 CVS 服务器。见
+\fBgit-cvsserver\fR(1)\&。
+.RE
+.sp
+如果存在 \fB~/git\-shell\-commands\fR 目录，
+\fIgit shell\fR 还会处理其他自定义命令：
+在用户主目录中运行
+“\fBgit\-shell\-commands/\fR\fI<command>\fR \fI<arguments>\fR”。
+.SH "交互使用"
+.sp
+默认情况下，上述命令只能
+配合 \fB\-c\fR 选项执行；
+该 shell 不是交互式的。
+.sp
+如果存在 \fB~/git\-shell\-commands\fR 目录，
+\fIgit shell\fR 也可以交互运行
+（不带参数）。
+如果 \fBgit\-shell\-commands\fR 目录中
+存在 \fBhelp\fR 命令，
+会运行它，向用户概述
+允许执行的操作。
+随后会显示“git> ”提示符，
+可在其中输入
+\fBgit\-shell\-commands\fR 目录中的
+任意命令，或输入 \fBexit\fR
+关闭连接。
+.sp
+此模式通常用作管理界面，
+允许用户列出自己有权访问的
+仓库，创建、删除或重命名
+仓库，或更改仓库的描述
+和权限。
+.sp
+如果存在 \fBno\-interactive\-login\fR 命令，
+则运行它，并中止交互式
+shell。
+.SH "示例"
+.sp
+要禁用交互式登录，
+改为显示问候语：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ chsh \-s /usr/bin/git\-shell
+$ mkdir $HOME/git\-shell\-commands
+$ cat >$HOME/git\-shell\-commands/no\-interactive\-login <<\eEOF
+#!/bin/sh
+printf \*(Aq%s\en\*(Aq "Hi $USER! You\*(Aqve successfully authenticated, but I do not"
+printf \*(Aq%s\en\*(Aq "provide interactive shell access\&."
+exit 128
+EOF
+$ chmod +x $HOME/git\-shell\-commands/no\-interactive\-login
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.sp
+要启用 git\-cvsserver 访问
+（通常应以上面的
+\fBno\-interactive\-login\fR 示例为前提，
+因为创建 git\-shell\-commands
+目录会允许交互式登录）：
+.sp
+.if n \{\
+.RS 4
+.\}
+.nf
+$ cat >$HOME/git\-shell\-commands/cvs <<\eEOF
+if ! test $# = 1 && test "$1" = "server"
+then
+        echo >&2 "git\-cvsserver only handles \e"server\e""
+        exit 1
+fi
+exec git cvsserver server
+EOF
+$ chmod +x $HOME/git\-shell\-commands/cvs
+.fi
+.if n \{\
+.RE
+.\}
+.sp
+.SH "参见"
+.sp
+ssh(1), \fBgit-daemon\fR(1), contrib/git\-shell\-commands/README
+.SH "GIT"
+.sp
+\fBgit\fR(1) 套件的一部分

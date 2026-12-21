@@ -1,0 +1,141 @@
+.ll 140
+'\" t
+.\"     Title: git-upload-archive
+.\"    Author: [FIXME: author] [see http://www.docbook.org/tdg5/en/html/author]
+.\" Generator: DocBook XSL Stylesheets vsnapshot <http://docbook.sf.net/>
+.\"      Date: 11/30/2026
+.\"    Manual: Git Manual
+.\"    Source: Git 2.53.0
+.\"  Language: English
+.\"
+.TH "GIT\-UPLOAD\-ARCHIVE" "9" "11/30/2026" "Git 2\&.53\&.0" "Git 手册"
+.\" -----------------------------------------------------------------
+.\" * Define some portability stuff
+.\" -----------------------------------------------------------------
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.\" http://bugs.debian.org/507673
+.\" http://lists.gnu.org/archive/html/groff/2009-02/msg00013.html
+.\" ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.ie \n(.g .ds Aq \(aq
+.el       .ds Aq '
+.\" -----------------------------------------------------------------
+.\" * set default formatting
+.\" -----------------------------------------------------------------
+.\" disable hyphenation
+.nh
+.\" disable justification (adjust text to left margin only)
+.ad l
+.\" -----------------------------------------------------------------
+.\" * MAIN CONTENT STARTS HERE *
+.\" -----------------------------------------------------------------
+.SH "名称"
+git-upload-archive \- 将归档发送回 git\-archive
+.SH "概述"
+.sp
+.nf
+\fIgit upload\-archive\fR <repository>
+.fi
+.sp
+.SH "描述"
+.sp
+由 \fIgit archive \-\-remote\fR 调用，
+通过 Git 协议将生成的归档
+发送到另一端。
+.sp
+此命令通常不由最终用户
+直接调用。
+该协议的用户界面位于
+\fIgit archive\fR 一侧，
+这一对程序旨在用于从
+远程仓库获取归档。
+.SH "安全性"
+.sp
+为保护已从历史中删除、
+但可能尚未被清理的对象的
+隐私，\fBgit\-upload\-archive\fR
+避免为无法从仓库引用到达的
+提交和树提供归档服务。
+不过，由于计算对象的可达性
+开销很大，\fBgit\-upload\-archive\fR
+实现了一套更严格但更易检查的
+规则：
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 1.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  1." 4.2
+.\}
+客户端可以请求由引用直接
+指向的提交或树。例如，
+\fBgit\fR
+\fBarchive\fR
+\fB\-\-remote=origin\fR
+\fBv1\&.0\fR\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 2.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  2." 4.2
+.\}
+客户端可以使用
+\fBref:path\fR
+语法，请求提交或树中的
+子树。例如，
+\fBgit\fR
+\fBarchive\fR
+\fB\-\-remote=origin\fR
+\fBv1\&.0:Documentation\fR\&。
+.RE
+.sp
+.RS 4
+.ie n \{\
+\h'-04' 3.\h'+01'\c
+.\}
+.el \{\
+.sp -1
+.IP "  3." 4.2
+.\}
+客户端\fI不得\fR
+使用其他 sha1 表达式，
+即使最终结果是可达的。
+例如，相对提交如
+\fBmaster^\fR
+或字面 sha1 如
+\fBabcd1234\fR
+均不允许，即使结果可从
+引用到达。
+.RE
+.sp
+注意，规则 3 禁止了许多
+不涉及隐私影响的情形。
+这些规则在 Git 的未来版本中
+可能会改变，
+\fBgit\fR \fBarchive\fR \fB\-\-remote\fR
+访问的服务器可能遵循、也可能
+不遵循这些确切规则。
+.sp
+如果配置选项
+\fBuploadArchive\&.allowUnreachable\fR
+为 true，则忽略这些规则，
+客户端可以使用任意的
+sha1 表达式。
+如果你不关心不可达对象的
+隐私，或者你的对象数据库
+已可通过 non\-smart\-http
+公开访问，这会很有用。
+.SH "选项"
+.PP
+<repository>
+.RS 4
+要从中获取 tar 归档的仓库。
+.RE
+.SH "GIT"
+.sp
+\fBgit\fR(1) 套件的一部分
